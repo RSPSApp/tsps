@@ -808,7 +808,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   }
 
   function syncQuestNpcs(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const stage = stageOf(player);
     syncTracked(player, "jarvald", isExiled(player)
       ? { id: JARVALD, ...RELLEKKA_JARVALD_PIER, z: 0, wanderRadius: 0 }

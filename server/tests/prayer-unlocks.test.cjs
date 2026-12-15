@@ -112,11 +112,11 @@ test("the five prayers are locked until their own unlock is earned", () => {
   }
 });
 
-test("player bots keep the prayers their loadouts assume", () => {
+test("player bots need the unlocks like any player", () => {
   const bot = player();
   bot.isPlayerBot = () => true;
-  for (const prayer of ["CHIVALRY", "PIETY", "RIGOUR", "AUGURY", "PRESERVE"]) {
-    assert.notEqual(denied(prayer, bot).disabled, true, prayer);
+  for (const prayer of ["RIGOUR", "AUGURY"]) {
+    assert.equal(denied(prayer, bot).disabled, true, prayer);
   }
 });
 

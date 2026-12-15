@@ -1,0 +1,141 @@
+{
+  "id": "pest-control",
+  "name": "Pest Control game",
+  "description": "Bots log in aboard each lander (on its deck, so in its queue), as many as asked a lander. A full lander (25) leaves at once; 5 start the countdown.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "pest_control"
+    ],
+    "triggers": [
+      "pest-control-landers"
+    ]
+  },
+  "trigger": {
+    "id": "pest-control-landers",
+    "name": "A player waits on a Pest Control lander",
+    "description": "Each row is a lander (its lander param): while a real player is aboard it, bots log in on its deck until it holds the row's count; with no real player aboard, its bots not in a game leave. A row of 0 leaves its lander alone.",
+    "uses": "fill-areas",
+    "ask": false,
+    "question": "Fill the lander with bots?",
+    "args": {
+      "areas": [
+        {
+          "match": {
+            "lander": "novice"
+          },
+          "box": [
+            2660,
+            2638,
+            2663,
+            2643
+          ],
+          "plane": 0,
+          "at": {
+            "x": 2661,
+            "y": 2639,
+            "z": 0
+          }
+        },
+        {
+          "match": {
+            "lander": "intermediate"
+          },
+          "box": [
+            2638,
+            2642,
+            2641,
+            2647
+          ],
+          "plane": 0,
+          "at": {
+            "x": 2640,
+            "y": 2644,
+            "z": 0
+          }
+        },
+        {
+          "match": {
+            "lander": "veteran"
+          },
+          "box": [
+            2632,
+            2651,
+            2635,
+            2656
+          ],
+          "plane": 0,
+          "at": {
+            "x": 2634,
+            "y": 2653,
+            "z": 0
+          }
+        }
+      ]
+    }
+  },
+  "variables": {
+    "novice": {
+      "type": "number",
+      "label": "Novice lander bots",
+      "default": 25,
+      "min": 0,
+      "max": 25
+    },
+    "intermediate": {
+      "type": "number",
+      "label": "Intermediate lander bots",
+      "default": 25,
+      "min": 0,
+      "max": 25
+    },
+    "veteran": {
+      "type": "number",
+      "label": "Veteran lander bots",
+      "default": 25,
+      "min": 0,
+      "max": 25
+    }
+  },
+  "rows": [
+    {
+      "script": "pest_control",
+      "count": "$novice",
+      "params": {
+        "lander": "novice"
+      },
+      "location": {
+        "x": 2661,
+        "y": 2639,
+        "z": 0
+      },
+      "prefix": "PCBot"
+    },
+    {
+      "script": "pest_control",
+      "count": "$intermediate",
+      "params": {
+        "lander": "intermediate"
+      },
+      "location": {
+        "x": 2640,
+        "y": 2644,
+        "z": 0
+      },
+      "prefix": "PCBot"
+    },
+    {
+      "script": "pest_control",
+      "count": "$veteran",
+      "params": {
+        "lander": "veteran"
+      },
+      "location": {
+        "x": 2634,
+        "y": 2653,
+        "z": 0
+      },
+      "prefix": "PCBot"
+    }
+  ]
+}

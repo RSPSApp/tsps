@@ -816,7 +816,7 @@ module.exports = function registerCrabQuestQuest(api) {
 
   /** What the dream shows for the quest's state; re-run after every change, idempotent. */
   function syncDream(player) {
-    if (!Dream.active(player) || player.isPlayerBot?.() === true) return;
+    if (!Dream.active(player)) return;
     const stage = quest.getStage(player);
     const complete = quest.isComplete(player);
     for (const loc of DREAM_LOCS) Dream.loc(player, loc);
@@ -1999,7 +1999,7 @@ module.exports = function registerCrabQuestQuest(api) {
   }
 
   function handleBootstrap({ player }) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     migrateStage({ player });
     migrateSubState(player);
     syncVarbits(player);

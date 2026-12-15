@@ -1,0 +1,84 @@
+{
+  "id": "default-train_combat",
+  "name": "Combat (default setup)",
+  "description": "Gear any level can wear and food for each style (the script wears better metal it is given).",
+  "category": "combat",
+  "requires": {
+    "scripts": [
+      "train_combat"
+    ]
+  },
+  "rows": [
+    {
+      "script": "train_combat",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "inventory": [
+          "Trout",
+          "Trout",
+          "Trout",
+          "Trout",
+          "Trout",
+          "Trout",
+          "Trout",
+          "Trout",
+          "Trout",
+          "Trout"
+        ],
+        "when": [
+          {
+            "params": {
+              "style": "melee"
+            },
+            "setup": {
+              "equipment": [
+                "Iron scimitar",
+                "Iron full helm",
+                "Iron platebody",
+                "Iron platelegs",
+                "Iron kiteshield"
+              ]
+            }
+          },
+          {
+            "params": {
+              "style": "ranged"
+            },
+            "setup": {
+              "equipment": [
+                "Shortbow",
+                [
+                  "Iron arrow",
+                  1000
+                ],
+                "Coif",
+                "Leather body",
+                "Leather chaps",
+                "Leather vambraces"
+              ]
+            }
+          },
+          {
+            "params": {
+              "style": "magic"
+            },
+            "setup": {
+              "equipment": [
+                "Staff of air",
+                "Wizard hat",
+                "Blue wizard robe"
+              ],
+              "inventory": [
+                [
+                  "Mind rune",
+                  2000
+                ]
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

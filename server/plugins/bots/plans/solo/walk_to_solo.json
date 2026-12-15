@@ -1,0 +1,18 @@
+{
+  "id": "walk_to_solo",
+  "name": "Walk to a tile solo",
+  "description": "One bot on Walk to a tile: it runs on a new bot, on you or on another player.",
+  "category": "world",
+  "requires": {
+    "scripts": [
+      "walk_to"
+    ]
+  },
+  "rows": [
+    {
+      "script": "walk_to",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

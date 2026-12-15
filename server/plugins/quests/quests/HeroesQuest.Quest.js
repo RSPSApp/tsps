@@ -674,7 +674,7 @@ module.exports = function registerHeroesQuest(api) {
    * The shared leaf never opens, so nobody else can follow through it.
    */
   function walkThroughMansionDoor(player, door) {
-    if (!player || !door || player.isPlayerBot?.() === true) return;
+    if (!player || !door) return;
     const doorTile = door.getLocation();
     const inside = new Location(doorTile.getX(), doorTile.getY() + 1, doorTile.getZ());
     const goingIn = player.getLocation().getY() <= MANSION_FRONT_DOOR_Y;
@@ -714,11 +714,6 @@ module.exports = function registerHeroesQuest(api) {
   function guardMansionDoor(event) {
     if (event.handled || event.objectId !== MANSION_FRONT_DOOR_ID) return;
     const { player } = event;
-    // A bot has no chatbox or client to show the door view to.
-    if (player.isPlayerBot?.() === true) {
-      event.handled = true;
-      return;
-    }
     const stage = quest.getStage(player);
     // Admitted Black Arm members, and anyone inside leaving, walk through on their own client: the
     // shared leaf never opens, so an outsider cannot follow.
@@ -774,7 +769,6 @@ module.exports = function registerHeroesQuest(api) {
       // Phoenix members fight him on their route (from Charlie's side entrance) and when helping after the quest.
       if (isPhoenix(attacker) && quest.getStage(attacker) >= STAGE_PHOENIX_CHARLIE) return null;
       if (isBlackArm(attacker) && quest.getStage(attacker) === STAGE_BLACK_GRIP) return null;
-      if (attacker.isPlayerBot?.() === true) return false;
       // canAttack is also a permission probe (target scans, the dwarf cannon, the agent MCP): speak only
       // for an attack the player chose, not one the engine is considering for them.
       const combat = attacker.getCombat?.();

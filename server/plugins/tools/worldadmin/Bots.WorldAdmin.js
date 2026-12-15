@@ -1,10 +1,12 @@
 "use strict";
 
 // Item icons and item search for the Bots section's setup forms (the section itself is
-// BotScripts.WorldAdmin.js): they do not depend on a bot framework.
+// BotScripts.WorldAdmin.js): they do not depend on a bot framework. And the bot API of /host's browser
+// world, both of them behind its token (browserBotHandler).
 
-const { HttpError, send } = require("./Http.WorldAdmin");
+const { createRequestHandler, HttpError, send } = require("./Http.WorldAdmin");
 const { itemIconDataUri } = require("./ItemIcons.WorldAdmin");
+const { scriptBotRoutes } = require("./BotScripts.WorldAdmin");
 
 async function botRoutes(request, response, url, api) {
   if (url.pathname === "/api/bots/item-icon") {
@@ -31,4 +33,18 @@ async function botRoutes(request, response, url, api) {
   return false;
 }
 
-module.exports = { botRoutes };
+/**
+ * /host's browser world has no world admin page: its browser plugin (rsps-website
+ * host/templates/BrowserHostPlugin.ts) serves the Bots tab's API on a loopback port with this handler.
+ */
+function browserBotHandler(api, token, port) {
+  return createRequestHandler({ token, loopback: true, port }, {
+    async dispatch(request, response, url) {
+      if (await scriptBotRoutes(request, response, url, api)) return true;
+      if (await botRoutes(request, response, url, api)) return true;
+      throw new HttpError(404, "Not found");
+    },
+  }, []);
+}
+
+module.exports = { botRoutes, browserBotHandler };

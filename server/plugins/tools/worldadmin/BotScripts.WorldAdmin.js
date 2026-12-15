@@ -17,7 +17,7 @@
 //   POST /api/bot-scripts/watch        { bot, viewer }    (read-only game client)
 //   POST /api/bot-scripts/unwatch      { viewer }
 //
-// The Bots section (panel/Bots.WorldAdmin.js) reads and writes through these:
+// The Bots tab (rsps-website host/bots/botScripts.js, in panel.js here and in /host) reads and writes through these:
 //   GET  /api/bot-scripts/overview     bots, scripts with parameters, plans with variables, online players
 //   POST /api/bot-scripts/run          { script, params, target: "bots"|"players", count, location, players }
 //   POST /api/bot-scripts/bot          { username, action: params|assign|hold|release|remove|stop, params, script }
@@ -29,7 +29,7 @@
 //   POST /api/bot-scripts/script/triggers { script }  the triggers a script can run with (run it with run's trigger, ask)
 // Every run is a plan's (sdk.plan): a script run here makes an automatic plan, listed with the plans.
 //
-// The host panel's plan editor and world views (panel/BotsPlans.WorldAdmin.js, panel/BotsWorld.WorldAdmin.js) add:
+// Its plan editor and world views (host/bots/botScriptsPlans.js, botScriptsWorld.js) add:
 //   POST /api/bot-scripts/plan/put     { plan }  the whole plan as data (sdk.plan checks it; new plans and copies)
 //   POST /api/bot-scripts/plan/update  { id, changes, applyToRuns? }  part of a plan; with applyToRuns its running copies follow, live
 //   POST /api/bot-scripts/run/params   { id, params, rows?, bots?, replace? }  a run's script settings, live;  run/save { run, id, name }

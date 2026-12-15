@@ -169,16 +169,16 @@ test("watching a bot is read only; a viewer watches one bot at a time", async ()
   await assert.rejects(request(api, "POST", "/api/bot-scripts/watch", { bot: "sb1", viewer: "sb1" }), { status: 403 });
 });
 
-test("the page has one Bots section: the Bots panel on the BotScripts API", () => {
+test("the page's Bots tab is the shared one from the website bundle, on the BotScripts API", () => {
+  // The panel is built in rsps-website (host/bots/botScripts*.js, mounted by BotsPanel.tsx in both hosts) and
+  // synced here as panel.js; tsps keeps no hand-written panel files.
   const page = fs.readFileSync(path.join(worldAdmin, "panel/page.html"), "utf8");
-  assert.doesNotMatch(page, /panel-bots"|Bots \(legacy\)/, "the old PlayerBots section is gone");
-  assert.match(page, /LocalBotsPanel\.mount\(document\.getElementById\("panel-bot-scripts"\)/);
-  assert.match(page, /\/panel\/Bots\.WorldAdmin\.js/);
-  // The page's inline scripts compile (a renamed key like bot-scripts must stay quoted).
+  assert.match(page, /LocalPanelComponents\.botsPanel\(document\.getElementById\("panel-bots"\)/);
   for (const [, code] of page.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new (require("node:vm").Script)(code));
-  const panel = fs.readFileSync(path.join(worldAdmin, "panel/Bots.WorldAdmin.js"), "utf8");
-  assert.match(panel, /\/api\/bot-scripts\/overview/);
-  assert.match(panel, /\/api\/bot-scripts\/watch/, "a bot can be watched from the panel");
+  const bundle = fs.readFileSync(path.join(worldAdmin, "panel/panel.js"), "utf8");
+  assert.match(bundle, /LocalBotsPanel/);
+  assert.match(bundle, /\/api\/bot-scripts\/overview/);
+  assert.match(bundle, /\/api\/bot-scripts\/watch/, "a bot can be watched from the panel");
 });
 
 test("overview, run on bots or players, plans saved, previewed, run on players and stopped", async () => {

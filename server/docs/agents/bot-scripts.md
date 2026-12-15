@@ -334,9 +334,7 @@ fails on any script that names a plan read, imports the reads module or touches 
   packets the server sends the client** (the `ClientView` mirror: inventory, chat, varbits, interfaces; a client can never see more than
   it was sent), and static world knowledge on **the cache and the map** (coordinates of things, names, collision, wiki-style lookups:
   `sdk.objectSites`, `sdk.npcClusters`, `sdk.salvageSites`, read from the server's own map so they are always current).
-  `READ_SOURCES` in `Reads.PlayerSdk.js` classifies every client read as `packets`, `static`, `rule` or `own` (the `server` category is empty and stays empty; the text that follows is its history): `server` was migration
-  debt (live reads of the server's objects, guarded but not yet built on packets) and **only shrinks**: a new read must be `packets`, `static`
-  or `rule` (`tests/player-sdk-read-sources.test.cjs`). Today the own inventory, worn equipment, skills, run energy, special bar, prayers and retaliate setting are packet-built, and other players and NPCs are read from the **client scene** (`ClientScene.PlayerSdk.js`: only the entities in view, only the fields a client draws: tile, name, health bar, who it faces, head icons, death/teleport/freeze). A `rule` read takes its inputs only from packet-built or static reads, never from a server object.
+  `READ_SOURCES` in `Reads.PlayerSdk.js` classifies every client read as `packets`, `static`, `rule` or `own` (the old `server` category is gone and no read may use a server object): a new read must be `packets`, `static` or `rule` (`tests/player-sdk-read-sources.test.cjs`). Today the own inventory, worn equipment, skills, run energy, special bar, prayers and retaliate setting are packet-built, and other players and NPCs are read from the **client scene** (`ClientScene.PlayerSdk.js`: only the entities in view, only the fields a client draws: tile, name, health bar, who it faces, head icons, death/teleport/freeze). A `rule` read takes its inputs only from packet-built or static reads, never from a server object.
 
 **Order of choice when a script needs a fact (prefer the earliest):**
 

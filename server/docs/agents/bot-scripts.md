@@ -14,7 +14,7 @@ Design background and the full reference: [docs/player-sdk.md](../player-sdk.md)
 | **Player SDK** | The only API a script may use. Three groups, below | `plugins/player-sdk`, reference in `plugins/player-sdk/API.md` |
 | `sdk.*` | What a client has: reads (`getInventory`, `getNearbyNpcs`...), single clicks, waits | `Sdk.PlayerSdk.js` |
 | `actions.*` | Whole actions built on `sdk.*`: `walkTo`, `interactLoc`, `openBank`, `attack`... each returns `{ success, message }` | `PlayerActions.PlayerSdk.js` |
-| `sdk.*` (the reads) | What the client shows and a player can work out: `sdk.location(h)`, `sdk.inventory(h)`, `sdk.hitpoints(h)`, `sdk.canAttack(h)`, `sdk.findObjects(...)`, game rules a player knows. **There is no `sdk.server`**: these are methods of `sdk` itself (`CLIENT_READS` in `Reads.PlayerSdk.js`). A script never changes its account (`sdk.admin.setup` throws; a script's starting kit is the plan's setup or `plans/default/default-<script>.json`, with the `tools` field for the best axe/pickaxe). `setAttribute(handle, "ns:name", value)` saves a persisted attribute of the script's own player. Facts no client could know are *not* here (see [hidden reads](#hidden-reads-the-only-debt)) | `Reads.PlayerSdk.js`, `Server.PlayerSdk.js` |
+| `sdk.*` (the reads) | What the client shows and a player can work out: `sdk.location(h)`, `sdk.inventory(h)`, `sdk.hitpoints(h)`, `sdk.canAttack(h)`, `sdk.findObjects(...)`, game rules a player knows, and the world map's labelled icons (`sdk.mapIcons({ kind, group, near, radius })`, `sdk.mapKinds()`) and the wiki's static shipwreck spots (`sdk.salvageSites()`). **There is no `sdk.server`**: these are methods of `sdk` itself (`CLIENT_READS` in `Reads.PlayerSdk.js`). A script never changes its account (`sdk.admin.setup` throws; a script's starting kit is the plan's setup or `plans/default/default-<script>.json`, with the `tools` field for the best axe/pickaxe). `setAttribute(handle, "script:name", value)` saves a persisted note of the script's own player (a script may keep notes only under `script:` keys; the game's attributes are not a client read). Facts no client could know are *not* here (see [hidden reads](#hidden-reads-the-only-debt)) | `Reads.PlayerSdk.js`, `Server.PlayerSdk.js` |
 | `sdk.admin` | Setup, spawning, acting on any player: the agent MCP's code (`execute_code`, `run_plan`) only. Throws for a script and for a client | `Server.PlayerSdk.js` |
 | **Plan** | A named set of deployments that start and stop together; every deployment is one (`sdk.plan`). The only thing with a `category` (skilling, combat, quests, minigames, world, tools) | `player-sdk/plan/`, data in `bots/plans/` |
 | **Solo plan** | A plan of exactly one bot, named `<script>_solo` (`woodcutting_solo`, "Woodcutting solo"); every script has one. It alone has the `Run on` argument (a new bot, you, or one player). Never call it "a script" | `plans.json`, or made from the script when a plan is missing |
@@ -685,3 +685,13 @@ node --test tests/bot-scripts-sdk-only.test.cjs tests/player-sdk-api.test.cjs te
 ```
 
 and say in the PR how you ran the script in game (the MCP calls and what you saw).
+
+
+## What PvP bots know and do (as a player does)
+
+A PvP bot (`pvp_fighter` and the minigame scripts) plays from what its client shows. It seeks only real players **on screen**
+(`S.nearbyPlayers`), not across the world; it knows only the fights it saw (`DamageMemory`, `FightObserver`: target changes, overhead
+prayers, health-bar jumps for food, death animations), so avenge and jump-on-kill react to fights it was around for, a few ticks after
+they happen; an opponent's freeze is remembered from the frozen flag (`FreezeMemory`). Whether another player is a bot and which minigame
+instance a player is in come from the briefing (`bots`, `instance`). `retreatChance` is a `pvp_fighter` parameter (the old world
+setting `Bots:retreatTeleportChance` is gone). Food detection is a health-bar jump heuristic, not the server's event.

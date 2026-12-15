@@ -135,15 +135,6 @@ class PlayerSDK {
   }
 
   /**
-   * The world map, as a player reads it: `sdk.map.icons({ kind: "bank", near: sdk.location(sdk.self()), radius: 200, limit: 5 })`,
-   * `sdk.map.kinds()`. Static (the cache's map icons): where banks, altars, shops, fishing spots, mines, agility courses, quest
-   * starts and Slayer masters are, nothing a client could not see on its world map.
-   */
-  get map() {
-    return Object.freeze({ icons: (query) => this.mapIcons(query), kinds: () => this.mapKinds() });
-  }
-
-  /**
    * Never here: sdk.plan (deploying, arming, triggers, the waiting-player prompt, setting players up)
    * belongs to plans, their triggers and the admin tools (player-sdk/plan/Plan.PlayerSdk). A script
    * is one player's brain: what it does goes in the script, who runs it where and when in a plan.

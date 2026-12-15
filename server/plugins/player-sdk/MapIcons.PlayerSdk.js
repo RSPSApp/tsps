@@ -3,7 +3,7 @@
 // The world map's icons, as a player sees them on the map: banks, altars, shops, fishing spots, mines, agility courses,
 // quest starts, Slayer masters and the rest. They are static: the map element definitions of the cache (config archive 35)
 // name each icon, and every object that draws one is placed in the world. This is what a client knows from its world map, so
-// `sdk.map` is a client read (docs/agents/bot-scripts.md).
+// `sdk.mapIcons` and `sdk.mapKinds` are client reads (docs/agents/bot-scripts.md).
 
 const path = require("path");
 const { createObjectIndex } = require("./ObjectIndex.PlayerSdk");

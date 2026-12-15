@@ -103,7 +103,7 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
 | What does one player do, reactively? | yes | never |
 | Who plays it, how many, where, when? | never | yes (rows, variables, trigger) |
 | What does the account start with (items, levels, tools, kit)? | never; it checks what it carries | yes (a row's `setup`, or the script's `plans/default/default-<script>.json`) |
-| Remember something between sessions? | `sdk.setAttribute(handle, "ns:name", value)` on its own player (saved with the player) | `persistent: true` rows, a setup `generate` |
+| Remember something between sessions? | `sdk.setAttribute(handle, "script:name", value)` on its own player (saved with the player; scripts may keep notes only under `script:` keys) | `persistent: true` rows, a setup `generate` |
 | Log bots in or out, run a plan? | never (`sdk.plan` throws) | yes |
 
 ## The pieces

@@ -108,10 +108,6 @@ module.exports = {
       type: "json", label: "Bot activities allowed", defaultText: "Every activity",
       help: "A list of the activities bots may log in for; any other is refused, e.g. [\"bounty-hunter\", \"last-man-standing\"]. Activities: world (the startup population), bounty-hunter, last-man-standing, castle-wars, soul-wars, pest-control, developer (::bot, the admin panels, the agent MCP, --stressTest).",
     },
-    "Bots:retreatTeleportChance": {
-      type: "number", label: "PvP bot retreat teleport chance (%)", default: 25, integer: true, min: 0, max: 100,
-      help: "Percentage chance, rolled once when a PvP bot runs out of food, to try teleporting after the retreat grace period. Otherwise it flees on foot.",
-    },
   },
   register(api) {
     pluginApi = api;

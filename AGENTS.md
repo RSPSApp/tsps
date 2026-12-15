@@ -71,7 +71,7 @@ Rules that follow, all enforced by tests:
   are client clicks (`PvpEffects.walkToward / follow / attack / stand`, `walkToward` in the skilling steps).
   `tests/bot-scripts-no-server-hacks.test.cjs` also fails on any call in a script file (its fixture is `{}`).
 - **There is no `sdk.server`.** A script is given `sdk` and nothing else; the reads it needs are methods of `sdk`
-  itself (`sdk.location(h)`, `sdk.inventory(h)`, `sdk.hitpoints(h)`, `sdk.canAttack(h)`, ...), and the SDK has only
+  itself (the world map's icons `sdk.mapIcons(query)`, `sdk.mapKinds()`, `sdk.salvageSites()`, `sdk.location(h)`, `sdk.inventory(h)`, `sdk.hitpoints(h)`, `sdk.canAttack(h)`, ...), and the SDK has only
   what a client could see or work out, plus the client's actions. `sdk.plan` throws for a script; `sdk.admin` (setup,
   spawning, acting on any player) belongs to the agent MCP's code alone and throws for a script. Which names are
   client reads is `CLIENT_READS` in `server/plugins/player-sdk/Reads.PlayerSdk.js`; **add a new read to `sdk`

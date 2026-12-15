@@ -24,7 +24,11 @@
 //   specialActive, specialStyle, clanChannel of another   not shown (answers no): only the attack animation is seen.
 //   playerNamed, online, connected                        on screen only (VIEW_TILES): a client does not look a stranger up across the world.
 //   npcClusters, agilityCourses, slayerTaskMonsters       kept: static wiki knowledge, not live state (a judgement call).
-//   timers, sailing                                       own only: a player knows its own cooldowns and boats.
+//   timers, sailing, agilityLap, skillActive              own only: a player knows its own cooldowns, boats, lap and what it is doing.
+//   attribute, setAttribute                               a script's own notes under "script:" keys only; never the game's attributes.
+//   npcsNear                                              capped at the view distance (VIEW_TILES), as a client draws NPCs.
+//   nearestIndexedObject, objectExists                    kept: static map knowledge a player has from the map and the wiki.
+//   worldCycle, measure                                   kept: a tick counter a client can count, and a stopwatch that reads nothing.
 const CLIENT_READS = [
   // who and where
   "name", "index", "npcId", "online", "connected", "location", "playerNamed", "self", "isPlayer",
@@ -73,7 +77,7 @@ const OWN_ONLY = new Set([
   "attribute", "special", "specialEnergy", "specialQueued", "runEnergy", "spellbook", "canWear", "canCast", "canPray",
   "prayersOn", "hasVengeance", "vengeanceReady", "teleblocked", "walkQueueSize", "walkQueue", "maxHit", "strengthBonus",
   "attackDelay", "hitpoints", "attackReadyIn", "presetAutocastSpell", "autocastSpell", "combatStyle", "running",
-  "runToggled", "canTeleport", "busy", "autoRetaliate", "timerActive", "timerTicksLeft", "sailing", "questComplete",
+  "runToggled", "canTeleport", "busy", "autoRetaliate", "timerActive", "timerTicksLeft", "sailing", "questComplete", "agilityLap", "skillActive",
 ]);
 
 // What a client does not show of another player answers "no" instead of failing: whether their special attack is on
@@ -100,6 +104,14 @@ function guarded(server, name, read) {
     const found = read(given);
     return found && onScreen(found) ? found : null;
   };
+  // A script's notebook: its own memory under "script:..." keys. No other server attribute (a quest stage, a plugin's counter) is a client's to read or write.
+  if (name === "attribute" || name === "setAttribute") return (handle, key, ...rest) => {
+    if (!/^script:/i.test(String(key))) throw new Error(`sdk.${name}: a script keeps notes only under "script:" keys; the game's own attributes are not what a client sees`);
+    if (handle != null && !isSelf(handle)) throw new Error(`sdk.${name}: a script's notes are its own`);
+    return read(handle, key, ...rest);
+  };
+  // A client draws NPCs only within its view distance.
+  if (name === "npcsNear") return (handle, radius) => read(handle, Math.min(Number(radius) || 0, VIEW_TILES));
   if (name === "online" || name === "connected") return (handle, ...rest) => (handle != null && server.isPlayer(handle) && !onScreen(handle) ? false : read(handle, ...rest));
   if (Object.hasOwn(NOT_SHOWN, name)) return (handle, ...rest) => (handle != null && !isSelf(handle) ? NOT_SHOWN[name] : read(handle, ...rest));
   if (!(OWN_ONLY.has(name) || name === "prayerActive")) return read;
@@ -157,4 +169,4 @@ function planViewOf(server) {
   return view;
 }
 
-module.exports = { OWN_ONLY, CLIENT_READS, PLAN_READS, installClientReads, viewOfServer, planViewOf };
+module.exports = { OWN_ONLY, guarded, CLIENT_READS, PLAN_READS, installClientReads, viewOfServer, planViewOf };

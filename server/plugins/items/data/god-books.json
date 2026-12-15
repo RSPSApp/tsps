@@ -27,13 +27,13 @@
         "Preach": ["War is best, peace is for weak.", "If you not worthy of Big High War God...", "you get made dead soon."] } },
     "Armadyl": { "bookName": "Book of Law", "damaged": 12609, "complete": 12610, "pages": [12617, 12618, 12619, 12620], "pageName": "Armadyl page", "preachSequence": 7154,
       "passages": {
-        "Wedding Ceremony": ["As ye vow to be at peace with each other...", "and to uphold high values of morality and friendship...", "~I now pronounce you united in the law of Armadyl."],
+        "Wedding Ceremony": ["As ye vow to be at peace with each other...", "and to uphold high values of morality and friendship...", "I now pronounce you united in the law of Armadyl."],
         "Last Rites": ["Thou didst fight true...", "but the foe was too great.", "May thy return be as swift as the flight of Armadyl."],
         "Blessings": ["For thy task is lawful...", "May the blessing of Armadyl be upon thee."],
         "Preach": ["Peace shall bring thee wisdom;", "Wisdom shall bring thee peace.", "This is the law of Armadyl."] } },
     "Zaros": { "bookName": "Book of Darkness", "damaged": 12611, "complete": 12612, "pages": [12621, 12622, 12623, 12624], "pageName": "Ancient page", "preachSequence": 7155,
       "passages": {
-        "Wedding Ceremony": ["Ye faithful and loyal to the Great Lord...", "May ye together succeed in your deeds.", "~Ye are now joined by the greatest power."],
+        "Wedding Ceremony": ["Ye faithful and loyal to the Great Lord...", "May ye together succeed in your deeds.", "Ye are now joined by the greatest power."],
         "Last Rites": ["Thy faith faltered, no power could save thee.", "Like the Great Lord, one day you shall rise again."],
         "Blessings": ["By day or night, in defeat or victory...", "the power of the Great Lord be with thee."],
         "Preach": ["Follower of the Great Lord be relieved:", "One day your loyalty will be rewarded.", "Power to the Great Lord!"] } }

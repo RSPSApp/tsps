@@ -5,7 +5,7 @@
 // come from the server's own map (the region templates), so they are always the world's current ones, never a copy. Static: it
 // says where a thing is placed, not whether it is there now. Built once, on first use (a few seconds), then kept in memory.
 
-const { CacheDefinitions } = require("../../dist/game/cache/CacheDefinitions");
+const { CacheDefinitions } = require("../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
 
 const GRID = 8; // tiles per spatial cell
 const NAME_RADIUS = 3; // an unnamed map icon takes the name of the clickable object beside it

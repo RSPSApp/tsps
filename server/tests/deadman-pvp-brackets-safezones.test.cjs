@@ -156,7 +156,7 @@ test("the skull counts down, but stands still in an instance and after a minute 
   t.mock.method(core.World, "getProcessCycle", () => cycle);
   for (let i = 0; i < 100; i++, cycle++) p.processSkullTimer();
   const held = p.getSkullTimer();
-  cycle++; p.processSkullTimer();
+  p.processSkullTimer();
   assert.equal(p.getSkullTimer(), held, "held after standing still");
   p.setLocation(new core.Location(OPEN_GROUND[0] + 1, OPEN_GROUND[1], 0));
   p.processSkullTimer();
@@ -164,4 +164,18 @@ test("the skull counts down, but stands still in an instance and after a minute 
   t.mock.method(p, "getPrivateArea", () => ({ countsAsMainWorld: () => false }));
   p.processSkullTimer();
   assert.equal(p.getSkullTimer(), held - 1, "held in an instance");
+});
+
+test("stillness from an earlier skull does not hold a new one", (t) => {
+  const p = fighter(t, OPEN_GROUND);
+  const Skull = require("../dist/game/model/SkullType").SkullType.WHITE_SKULL;
+  let cycle = core.World.getProcessCycle();
+  t.mock.method(core.World, "getProcessCycle", () => cycle);
+  CombatFactory.skull(p, Skull, 600);
+  p.processSkullTimer(); // first skull sighting, on this tile
+  cycle += 1000; // the skull ran out long ago; the same player skulls again on the same tile
+  CombatFactory.skull(p, Skull, 600);
+  const start = p.getSkullTimer();
+  p.processSkullTimer();
+  assert.equal(p.getSkullTimer(), start - 1, "a fresh skull counts down");
 });

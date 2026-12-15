@@ -84,7 +84,7 @@ class EatFoodActionNode {
     const followUp = isF2pPvp && state.pvp.f2pComboPending === true;
     // Veteran and elite bots can react to imminent lethal hits; weaker tiers watch current HP.
     const tickEat = !isF2pPvp && Number(pvpProfile?.confidenceTier ?? 0) >= 3 &&
-      S.hitpointsAfterPendingDamage(player) <= 0 &&
+      S.hitpoints(player) <= 0 &&
       Math.random() < Number(pvpProfile.tickEatChance ?? 0);
     const lowEnough = tickEat ||
       currentHp <= Math.max(1, Math.ceil(maxHp * Math.max(0.1, lowHpRatio * 0.72)));

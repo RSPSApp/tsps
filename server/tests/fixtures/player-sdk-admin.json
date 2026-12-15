@@ -9,6 +9,7 @@
   "clearUnderAttack",
   "dispatchMove",
   "faceNobody",
+  "hitpointsAfterPendingDamage",
   "holdMovement",
   "mayAct",
   "pendingMove",

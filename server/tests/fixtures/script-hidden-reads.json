@@ -30,17 +30,10 @@
     "owner",
     "recentDamagers"
   ],
-  "pvp/EatFoodActionNode.BotScripts.js": [
-    "hitpointsAfterPendingDamage",
-    "timerActive"
-  ],
   "pvp/PvpChatter.BotScripts.js": [
     "every",
     "isBot",
     "on"
-  ],
-  "pvp/PvpCombatExecutionNode.BotScripts.js": [
-    "timerActive"
   ],
   "pvp/PvpController.BotScripts.js": [
     "instance",
@@ -49,10 +42,6 @@
   "pvp/PvpDefensiveActionNode.BotScripts.js": [
     "config",
     "worldTag"
-  ],
-  "pvp/PvpFreezeAndKiteNode.BotScripts.js": [
-    "timerActive",
-    "timerTicksLeft"
   ],
   "pvp/PvpJumpKilledTargetNode.BotScripts.js": [
     "damagedBy"
@@ -64,10 +53,6 @@
   ],
   "pvp/PvpLoadoutPolicy.BotScripts.js": [
     "isBot"
-  ],
-  "pvp/PvpPressureCombatPolicy.BotScripts.js": [
-    "hitpointsAfterPendingDamage",
-    "timerActive"
   ],
   "pvp/PvpRuntime.BotScripts.js": [
     "isBot",

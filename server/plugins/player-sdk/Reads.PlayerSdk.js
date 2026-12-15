@@ -42,12 +42,14 @@ const CLIENT_READS = [
   "skillActive", "fishingOption", "fishingTool", "cookable", "fireNames", "logIds", "canBurn",
   "fireTileClear", "smeltingRecipe", "catalogObjectIds", "bestTool", "agilityLap", "sailing",
   // the script's own: clicks, speech, bookkeeping, log
+  // the player's own cooldowns (potion, food, stun): it knows them from its own actions and messages
+  "timerActive", "timerTicksLeft",
   "client", "forceChat", "setAttribute", "log",
 ];
 
 const HIDDEN_READS = [
   "isBot", "instance", "worldTag", "config", "ask", "owner", "mahoganyContract", "nexFight", "recentDamagers",
-  "damagedBy", "timerActive", "timerTicksLeft", "hitpointsAfterPendingDamage",
+  "damagedBy",
   "realPlayersInWilderness", "realPlayers", "allPlayers", "on", "every", "vengeanceReady", "shipwrecks",
 ].filter((name) => !CLIENT_READS.includes(name));
 
@@ -61,7 +63,7 @@ const OWN_ONLY = new Set([
   "attribute", "special", "specialEnergy", "specialQueued", "runEnergy", "spellbook", "canWear", "canCast", "canPray",
   "prayersOn", "hasVengeance", "vengeanceReady", "teleblocked", "walkQueueSize", "walkQueue", "maxHit", "strengthBonus",
   "attackDelay", "hitpoints", "attackReadyIn", "presetAutocastSpell", "autocastSpell", "combatStyle", "running",
-  "runToggled", "canTeleport", "busy", "autoRetaliate",
+  "runToggled", "canTeleport", "busy", "autoRetaliate", "timerActive", "timerTicksLeft",
 ]);
 
 /** `read` with the own-only rule for a script's server (actor "self"). */

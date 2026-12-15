@@ -1,6 +1,7 @@
 "use strict";
 
 const PvpEffects = require("./PvpEffects.BotScripts");
+const FreezeMemory = require("./FreezeMemory.BotScripts");
 
 const { server, data, tileDistance } = require("./Game.BotScripts");
 const {
@@ -117,7 +118,7 @@ function buildPressureContext(player, target, state) {
     distance: getDistance(player, target),
     preferredStyle: state?.pvp?.preferredCombatStyle,
     targetFrozen: !!target && S.frozen(target),
-    targetFreezeImmune: !!target && S.timerActive(target, "freeze_immunity"),
+    targetFreezeImmune: !!target && FreezeMemory.freezeImmune(target),
     targetLikelyMeleeThreat: isLikelyMeleeThreat(target),
     magicPressureAvailable: canUseMagicPressure(player),
     currentCombatType,

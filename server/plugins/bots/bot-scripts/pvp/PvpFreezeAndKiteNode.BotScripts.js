@@ -1,6 +1,7 @@
 "use strict";
 
 const PvpEffects = require("./PvpEffects.BotScripts");
+const FreezeMemory = require("./FreezeMemory.BotScripts");
 const { isF2pKit } = require("./PvpKits.BotScripts");
 const { server, data, tileDistance } = require("./Game.BotScripts");
 const { canSpecTarget, isSpecFinisher, resolveInventorySpecWeapon } = require("./PvpSpecialAttackPolicy.BotScripts");
@@ -68,7 +69,7 @@ class PvpFreezeAndKiteNode {
       return finish(false, "running");
     }
     const S = server();
-    if (S.frozen(target) || S.timerActive(target, "freeze_immunity")) {
+    if (S.frozen(target) || FreezeMemory.freezeImmune(target)) {
       return finish(false, "running");
     }
 
@@ -112,7 +113,7 @@ class PvpFreezeAndKiteNode {
     const opponentReach = S.attackReach(target);
     const opponentMelee = opponentReach.style === "melee";
     const opponentRange = opponentReach.distance;
-    const freezeTicks = S.timerTicksLeft(target, "freeze");
+    const freezeTicks = FreezeMemory.freezeTicksLeft(target);
     // Judge the position now, not a guaranteed escape from every possible chase.
     const inMeleeReach = (tile) => {
       const dx = Math.abs(tile.x - targetLoc.x);
@@ -299,7 +300,7 @@ class PvpFreezeAndKiteNode {
     if (alreadyEngaged) {
       return false;
     }
-    if (S.frozen(target) || S.timerActive(target, "freeze_immunity")) {
+    if (S.frozen(target) || FreezeMemory.freezeImmune(target)) {
       return false;
     }
     return true;

@@ -17,24 +17,25 @@ const LEVEL_CAP = 50;
 const INSTANCE_CAP = 2;
 const COMBAT_SKILLS = ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "MAGIC", "HITPOINTS", "PRAYER"];
 const NIGEL = [8390, 8391];
-const COMBAT_OFF = "deadman:combat-xp-off";
-const HITPOINTS_OFF = "deadman:hitpoints-xp-off";
+// Shared with the Character Summary's Combat XP button (Summary.SideJournalDefaults.js), so both agree.
+const COMBAT_XP_LOCKED_ATTRIBUTE = "skills:combat-xp-locked";
+const HITPOINTS_XP_OFF_ATTRIBUTE = "deadman:hitpoints-xp-off";
 // Area classes (by name) that keep the full multiplier; the house only for Construction and Prayer.
 const HOUSE_AREA = "PlayerHouseInstance";
 const HOUSE_SKILLS = ["CONSTRUCTION", "PRAYER"];
 const TEMPOROSS_AREA = "TemporossCove";
 // Nigel's Wiki transcript prompts; the following "Yes." applies the change.
 const TOGGLE_PROMPTS = {
-  "Disable combat experience gains?": [COMBAT_OFF, true],
-  "Enable combat experience gains?": [COMBAT_OFF, false],
-  "Disable hitpoints experience gains?": [HITPOINTS_OFF, true],
-  "Enable hitpoints experience gains?": [HITPOINTS_OFF, false],
+  "Disable combat experience gains?": [COMBAT_XP_LOCKED_ATTRIBUTE, true],
+  "Enable combat experience gains?": [COMBAT_XP_LOCKED_ATTRIBUTE, false],
+  "Disable hitpoints experience gains?": [HITPOINTS_XP_OFF_ATTRIBUTE, true],
+  "Enable hitpoints experience gains?": [HITPOINTS_XP_OFF_ATTRIBUTE, false],
 };
 const CONDITIONS = {
-  "If the player has combat experience enabled:": [COMBAT_OFF, false],
-  "If the player has combat experience disabled:": [COMBAT_OFF, true],
-  "If the player has hitpoints experience enabled:": [HITPOINTS_OFF, false],
-  "If the player has hitpoints experience disabled:": [HITPOINTS_OFF, true],
+  "If the player has combat experience enabled:": [COMBAT_XP_LOCKED_ATTRIBUTE, false],
+  "If the player has combat experience disabled:": [COMBAT_XP_LOCKED_ATTRIBUTE, true],
+  "If the player has hitpoints experience enabled:": [HITPOINTS_XP_OFF_ATTRIBUTE, false],
+  "If the player has hitpoints experience disabled:": [HITPOINTS_XP_OFF_ATTRIBUTE, true],
 };
 
 let api;
@@ -71,8 +72,8 @@ function gate(event) {
   // Fail closed on an invalid mixed-profile deployment: no ordinary-rate fallback.
   if (player?.getProfile?.() !== PROFILE) { event.allow = false; return; }
   const name = skillName(event.skill);
-  if (player.getAttribute(COMBAT_OFF) === true && COMBAT_SKILLS.includes(name)) { event.allow = false; return; }
-  if (player.getAttribute(HITPOINTS_OFF) === true && name === "HITPOINTS") { event.allow = false; return; }
+  if (player.getAttribute(COMBAT_XP_LOCKED_ATTRIBUTE) === true && COMBAT_SKILLS.includes(name)) { event.allow = false; return; }
+  if (player.getAttribute(HITPOINTS_XP_OFF_ATTRIBUTE) === true && name === "HITPOINTS") { event.allow = false; return; }
   let rate = multiplierFor(player.getSkillManager().getMaxLevel(event.skill), isProtected(player));
   if (cappedByInstance(player, name)) rate = Math.min(rate, INSTANCE_CAP);
   event.multiplier *= rate;
@@ -102,14 +103,13 @@ module.exports = function attach(pluginApi) {
   if (pluginApi.getPluginConfig("DeadmanMode:enabled", false) !== true) return;
   api = pluginApi;
   core = pluginApi.core;
-  api.persistAttribute(COMBAT_OFF, false);
-  api.persistAttribute(HITPOINTS_OFF, false);
+  api.persistAttribute(COMBAT_XP_LOCKED_ATTRIBUTE, false);
+  api.persistAttribute(HITPOINTS_XP_OFF_ATTRIBUTE, false);
   api.onCanGainExperience(gate);
   api.onNpcDialogueCondition(nigelCondition);
   api.onCustomEvent("npc-dialogue:menu", noteToggle);
   api.onCustomEvent("npc-dialogue:choice", chooseToggle);
 };
 Object.assign(module.exports, {
-  multiplierFor, COMBAT_OFF, HITPOINTS_OFF,
-  _test: { gate, nigelCondition, noteToggle, chooseToggle, attachWith: (pluginApi) => { api = pluginApi; core = pluginApi.core; } },
+  multiplierFor, COMBAT_XP_LOCKED_ATTRIBUTE, HITPOINTS_XP_OFF_ATTRIBUTE,
 });

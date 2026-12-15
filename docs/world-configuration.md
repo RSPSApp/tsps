@@ -799,10 +799,12 @@ This table lists bundled plugins that have a description. The world config page 
 | `GoadingPotion` | GoadingPotion | items | yes | Drinking a goading potion starts a six-minute timer during which nearby monsters within four tiles turn on the player, with the worn-off warnings. (members only) |
 | `GoblinBook` | GoblinBook | items | yes | Lets players read the Goblin book, which opens its pages in the book viewer. (members only) |
 | `GoblinMail` | GoblinMail | items | yes | Stops goblin mail being worn unless the player is in the Land of the Goblins goblin form, and unequips it if they stop being one. |
+| `GodBooks` | GodBooks | items | yes | Adding pages to the damaged god books, checking which are missing, and preaching from the complete books. (members only) |
 | `GracefulOutfit` | GracefulOutfit | items | yes | Gives each graceful piece its run-energy restoration bonus, plus the full-set bonus, and counts an Agility or max cape as the graceful cape. (members only) |
 | `Greegrees` | Greegrees | items | yes | Wielding a monkey greegree on Ape Atoll turns the player into a monkey, calms the island's monsters and removes the greegree on leaving. (members only) |
 | `GuardianBoots` | GuardianBoots | items | yes | Lets players use a black tourmaline core on Bandos boots to make guardian boots, after a confirmation. (members only) |
 | `Hallowfell` | Hallowfell | items | yes | Hallowfell cleaves up to two additional nearby enemies, with independent accuracy and half-maximum damage rolls. (members only) |
+| `HandFan` | HandFan | items | yes | Chill on the hand fan wields it. |
 | `HarmonisedNightmareStaff` | HarmonisedNightmareStaff | items | yes | The Harmonised nightmare staff autocasts standard-spellbook combat spells in 4 ticks, and dismantles into the Nightmare staff and Harmonised orb. (members only) |
 | `HolidayToys` | HolidayToys | items | yes | Plays the animations and chat lines of permanent holiday toys such as Santa's list, the Zombie head and other event reward items. |
 | `IbansStaff` | IbansStaff | items | yes | Charges Iban's staff (120, or 2,500 for the upgraded staff), spends charges on Iban Blast, and lets the Dark Mage recharge it for coins. (members only) |
@@ -865,6 +867,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Salamanders` | Salamanders | items | yes | Adds the salamander weapons, whose Scorch, Flare and Blaze styles burn one tar per attack and give Blaze a magic maximum hit by creature. (members only) |
 | `SalveAmulet` | SalveAmulet | items | yes | Salve amulet scroll imbuing and returning the scroll on uncharge. (members only) |
 | `SanguinestiStaff` | SanguinestiStaff | items | yes | Adds the Sanguinesti staff: its built-in spell with its projectile and graphics, blood rune charging, uncharging and the chance to heal the caster. (members only) |
+| `SaradominsBlessedSword` | SaradominsBlessedSword | items | yes | Saradomin's blessed sword: made from Saradomin's tear and a Saradomin sword, 10,000 charges (one per attack), Check, Revert, and the tear back when it runs out or is lost on death. (members only) |
 | `ScalyBlueDragonhide` | ScalyBlueDragonhide | items | yes | Scaly blue dragonhide: a knife on it in a bank scrapes 50 noted blue dragon scales. (members only) |
 | `ScytheOfVitur` | ScytheOfVitur | items | yes | Adds the Scythe of Vitur's multi-hit sweeps on large targets, charging at the Theatre of Blood vyre well, and reverting to uncharged. (members only) |
 | `SeekingArrows` | SeekingArrows | items | yes | Makes successful bow hits with seeking arrows deal at least three damage. (members only) |
@@ -877,6 +880,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `SoulreaperAxe` | SoulreaperAxe | items | yes | Soulreaper axe components: Inspect each, and assemble the four with 2,000 blood runes into the axe. (members only) |
 | `Spade` | Spade | items | yes | Plays the digging animation and sound for the Dig option on spades (the Large spade only says it cannot dig), lets content refuse a dig before it starts, leaves the click open for treasure trails and quest digs, and says nothing was found when none of them claims it. |
 | `SpellRuneSaving` | SpellRuneSaving | items | yes | Gives the Staff of the dead family a 1 in 7 chance, and the Kodai wand a 15% chance, to save a spell's runes. (members only) |
+| `SpinningPlate` | SpinningPlate | items | yes | Spin on the spinning plate: 11 plays 2 ticks apart, then it stops and the player cheers. |
 | `SteelKeyRing` | SteelKeyRing | items | yes | Stores reusable keys and opens the native Check-keys interface. |
 | `StorageItems` | StorageItems | items | yes | Adds the Forestry kit and what every storage item shares. |
 | `StorageItemsMembers` | StorageItems (members) | items | yes | Adds the coal bag, gem bag, gem pouch, fish barrel, log basket, plank sack, tackle box, meat and fur pouches and reagent pouch, filled by gathering skills. (members only) |

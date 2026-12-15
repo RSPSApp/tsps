@@ -355,6 +355,8 @@ function selectMusicTrack(event) {
     const mode = core.Music.setting(player.getAudioSettings(), core.Music.SHUFFLE_ON_SELECTION_BIT) === 1 ? 1 : 2;
     player.setAudioSetting(MUSIC_MODE_VARP, mode);
     player.getPacketSender().sendConfig(MUSIC_MODE_VARP, mode);
+    // Live follows the varp change with the mode line (rsprox music capture, tick 13: musicplay 0 -> 2, then this message).
+    player.sendMessage(`You are now using the ${MODE_NAMES[mode]} music mode.`);
   }
   player.setAttribute(SELECTED_TRACK_ATTRIBUTE, track.id);
   player.getSession().setCurrentMusicTrack(track.id);

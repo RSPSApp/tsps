@@ -50,9 +50,8 @@
  *   trigger has an N% chance to heal the distance in tiles, through `league:pact-heal`.
  * - 19 talent_thorns_damage (with a shield, on `onCombatHitResolved` of an NPC's hit on the
  *   player, once per hitsplat, also on 0), 84 talent_thorns_double_hit (a second hit of 50%) and 64
- *   talent_defence_recoil_scaling (+N% of the summed defence bonuses on Thorns, and on reflected
- *   damage landing (`combat:damage-apply`) from a wearer of a ring of recoil or suffering:
- *   approximation, a vengeance at the same time is counted as well). Thorns is reflected damage
+ *   talent_defence_recoil_scaling (+N% of the summed defence bonuses on Thorns, and on a recoil
+ *   ring's or Vengeance's damage as it lands, `combat:damage-apply`). Thorns is reflected damage
  *   (respects `combat:recoil-immune`) and never hits players, nor a task-only monster once the
  *   player is off task (`slayer:task-only`; rsprox 237/04091 t8386, 237/04092 t389-397, 237/04066
  *   t1137: their hits still land, with no Thorns hit and no XP). Each Thorns hit (the second one too)
@@ -136,7 +135,11 @@ const REFLECT_SPOTANIM = "leagues_6_fire_shield";
 const HEAL_SPOTANIM = "leagues_6_health_regen";
 /** Heavy melee weapons that are no Blindbag weapon (Wiki, 6 May 2026). */
 const NOT_BLINDBAG_WEAPONS = new Set(["Dramen staff"]);
-const RECOIL_RING_NAME = /recoil|suffering/i;
+/**
+ * The hits pact 64 adds to, by origin. Ours: the Wiki says "All recoil & Thorns style effects" without naming them; its
+ * Category:Monsters immune to recoil names the ring of recoil and Vengeance.
+ */
+const RECOIL_ORIGINS = new Set(["recoil", "vengeance"]);
 const PACT_HEAL_EVENT = "league:pact-heal";
 const RANGED_ECHO_EVENT = "league:pact-ranged-echo";
 
@@ -148,8 +151,6 @@ const derived = new WeakMap();
 const chains = new WeakMap();
 /** Hits queued while their attacker's special was armed. */
 const specials = new WeakSet();
-/** Thorns hits (their recoil scaling is already in them). */
-const thornsHits = new WeakSet();
 /** NPC hits the shield reflected (their 0 is no block for the block heal). */
 const reflectedHits = new WeakSet();
 /** The cycle of each player's last attack that rolled the once-per-attack effects. */
@@ -457,7 +458,6 @@ function reflect(player, attacker, damage, credits = false) {
   if (credits) hit.markCreditsSource();
   hit.setSource(player);
   attacker.getCombat().getHitQueue().addPendingDamage([hit]);
-  return hit;
 }
 
 /**
@@ -486,10 +486,10 @@ function thorns(player, attacker, hit) {
   };
   for (let i = 0; i < splats; i++) {
     if (attacker.getHitpoints() <= 0 || remaining <= 0) return;
-    thornsHits.add(reflect(player, attacker, damage, true));
+    reflect(player, attacker, damage, true);
     thornsExperience(player, attacker, paid(damage));
     if (second > 0) {
-      thornsHits.add(reflect(player, attacker, second, true));
+      reflect(player, attacker, second, true);
       thornsExperience(player, attacker, paid(second));
     }
     distanceHeal(player, attacker);
@@ -563,13 +563,11 @@ function hitModify({ player, hit }) {
   if (core.CombatFactory.canReceiveRecoil(attacker)) reflect(player, attacker, damage);
 }
 
-/** 64: recoil from a ring of recoil or suffering lands with N% of the wearer's defence bonuses. */
+/** 64: recoil and Vengeance land with N% of their owner's defence bonuses; Thorns has it from thornsDamage. */
 function damageApply({ target, hit }) {
-  if (!hit?.isReflected?.() || thornsHits.has(hit) || hit.getDamage() <= 0) return;
+  if (!hit?.isReflected?.() || !RECOIL_ORIGINS.has(hit.getOrigin?.()) || hit.getDamage() <= 0) return;
   const source = hit.getSource?.();
   if (!source?.isPlayer?.() || source === target) return;
-  const ring = slotDefinition(source, core.Equipment.RING_SLOT);
-  if (ring === null || !RECOIL_RING_NAME.test(ring.getName() ?? "")) return;
   const bonus = recoilBonus(source);
   if (bonus > 0) hit.setDamage(hit.getDamage() + bonus);
 }

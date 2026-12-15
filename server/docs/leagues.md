@@ -1203,11 +1203,9 @@ Animal Wrangler's Hunter and cooking ones) do not.
   takes the vault's seed, or its sapling once no seed is left (Wiki). Talk-to on a tool
   leprechaun offers the owner the tool store or switching the automatic harvest off and on (Wiki:
   "Talk to a leprechaun to disable the auto-harvest"; wording ours). A patch needs ultracompost applied by
-  hand before its first automatic harvest. Farming still uses the
-  server's ordinary growth grid, not the league's one-minute tick. Our capacity policy stops a full
-  bank without losing produce or XP; a partially banked cycle may resume during the same session,
-  but a manual patch action, logout, disconnect or missing seed/relic cancels the remainder. Retail
-  full-bank behavior is not established.
+  hand before its first automatic harvest. Our capacity policy stops a full bank without losing
+  produce or XP; a partially banked cycle may resume during the same session, but a manual
+  patch action, logout, disconnect or missing seed/relic cancels the remainder. Retail full-bank behaviour is not established.
 - **Pocket Kingdom** (Raging Echoes tier 7): the Pocket kingdom's Check (the approval and coffers;
   the wording is ours), Collect (Advisor Ghrim's collection, to the bank) and Manage-kingdom (the
   kingdom's interface) work anywhere, without Throne of Miscellania and with Royal Trouble's
@@ -1520,11 +1518,10 @@ the Chambers of Xeric's kodai insignia, the Colosseum's echo crystal, the brimst
 hasta, a Frozen Cache's ancient icon). A finished item is one, unnoted, whatever the part's stack (ours: the Colosseum's 2-3 echo
 crystals give one pair of echo boots). Boosted drops still match the parts' names, as they roll.
 
-Left out, with why: Raging Echoes' and Demonic Pacts' clue-step progress saved between clues (the trail runtime has
-no per-step save to carry across scrolls); their one-minute farming ticks (Farming's
-growth model has no tick-length seam, and Farming is under active work elsewhere); the
-crystal of memories's recording (none exists). The ironman restriction is under "The league character"
-above: every league character is a standard Ironman.
+Left out, with why: Raging Echoes' and Demonic Pacts' clue-step progress saved between clues (the trail
+runtime has no per-step save to carry across scrolls); the crystal of memories's recording (none exists).
+The ironman restriction is under "The league character" above: every league character is a standard
+Ironman.
 
 ## Combat masteries (Raging Echoes)
 
@@ -3028,9 +3025,8 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
 ## Not yet
 
 Most task triggers (see Tasks), remaining Echo encounter coverage (notably Sol Heredit), the tier
-passives left out above (clue-step progress and farming ticks), the boosted sources their own
-plugins have yet to ask about, and Shattered Relics' rules (see its section). Each is its own item
-on the progress tracker.
+passives left out above (clue-step progress), the boosted sources their own plugins have yet to ask
+about, and Shattered Relics' rules (see its section). Each is its own item on the progress tracker.
 Of the relics, the ones this cache cannot carry are their own item (Not in this cache, above).
 
 The records have no POH league hall to stand in: its trophy case, pedestals and scroll need the

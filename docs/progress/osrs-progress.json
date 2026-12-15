@@ -2567,7 +2567,8 @@
             "2026-11-30: the Tower of Life builders ('Black-eye', 'Gummy', 'No fingers' and 'The Guns') give a triangle sandwich and 8 XP (Wiki), never doubled by the rogue outfit; 'No fingers' keeps giving his boots while the quest wants them. Verified by server/tests/thieving-tower-of-life-builders.test.cjs and docs/thieving.md.",
             "2026-11-30: after The Dig Site the female student gives a teddy and no XP, as rsprox 3228 records it: no attempt line, no loot tracker entry, itdigsiteteddy set, and a message box refusal with a teddy carried. Verified by server/tests/thieving-digsite-student.test.cjs and docs/thieving.md.",
             "2026-12-01: Movario gives a pendant of Lucien and no XP (Wiki: Movario), with the lines, animation and sound of rsprox 1843; on a failure his bodyguard Darve strikes (Wiki: Darve; the new 'catcher' field) and nobody says anything. docs/thieving.md item 14 lists what is Ours.",
-            "2026-12-12, branch fix/ham-storeroom: the H.A.M. storeroom guards (4522-4526) are their own pickpocket target after Death to the Dorgeshuun's snipe: level 20, 22.2 XP, the Wiki's table with the four H.A.M. keys and the H.A.M. member's coin pouch, the H.A.M. member's chart (the Wiki has none for them), 1-3 damage with no ejection and the lines three YouTube videos record (\"You pick the HAM guard's pocket.\", \"You steal a bronze key!\"); the storerooms' doors are lock-picked at 23 Thieving with the Wiki's 3.8 XP, 0.5 XP on a failure and chart, a lockpick raising it, resolving about five ticks after the player arrives and refused in combat, as the videos show. The surface H.A.M. trapdoor's Open says \"You try to open the trap door.\" and \"This trapdoor seems totally locked.\" (a 2021 video), both as spam (Bandit-HaxUnit's local rsprox recordings 1000108 (revision 225), 1000150 and 1000363 (revision 227), 1002377 (revision 241) and 1002284 (revision 242)). The surface H.A.M. trapdoor sends the attempt line and seq 536 on every roll, sound 2402 on the success tick and sound 52 and the 3.8 XP a tick later (rsprox 1723, 3199 and 3275). Verified by server/tests/ham-storeroom.test.cjs, server/tests/thieving-pickpocket.test.cjs, server/tests/thieving-locked-doors.test.cjs, server/tests/loc-teleports.test.cjs and docs/thieving.md."
+            "2026-12-12, branch fix/ham-storeroom: the H.A.M. storeroom guards (4522-4526) are their own pickpocket target after Death to the Dorgeshuun's snipe: level 20, 22.2 XP, the Wiki's table with the four H.A.M. keys and the H.A.M. member's coin pouch, the H.A.M. member's chart (the Wiki has none for them), 1-3 damage with no ejection and the lines three YouTube videos record (\"You pick the HAM guard's pocket.\", \"You steal a bronze key!\"); the storerooms' doors are lock-picked at 23 Thieving with the Wiki's 3.8 XP, 0.5 XP on a failure and chart, a lockpick raising it, resolving about five ticks after the player arrives and refused in combat, as the videos show. The surface H.A.M. trapdoor's Open says \"You try to open the trap door.\" and \"This trapdoor seems totally locked.\" (a 2021 video), both as spam (Bandit-HaxUnit's local rsprox recordings 1000108 (revision 225), 1000150 and 1000363 (revision 227), 1002377 (revision 241) and 1002284 (revision 242)). The surface H.A.M. trapdoor sends the attempt line and seq 536 on every roll, sound 2402 on the success tick and sound 52 and the 3.8 XP a tick later (rsprox 1723, 3199 and 3275). Verified by server/tests/ham-storeroom.test.cjs, server/tests/thieving-pickpocket.test.cjs, server/tests/thieving-locked-doors.test.cjs, server/tests/loc-teleports.test.cjs and docs/thieving.md.",
+            "2026-12-15: the H.A.M. trapdoor's lock rolls every seven ticks instead of nine, as Bandit-HaxUnit's local rsprox recordings 1000108 (revision 225), 1002284 (revision 242) and 1002634 (revision 243) on normal worlds and rsprox 1723 (Leagues) record it; the Wiki's Tick manipulation page says it usually takes nine (docs/loc-teleports.md). Verified by server/tests/thieving-pickpocket.test.cjs. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -11346,7 +11347,8 @@
             "2026-11-24, main 74609edfe: The Dagannoth mother has her overheads and the post-kill exit plays (https://github.com/RSPSApp/tsps/pull/4607); one casket, Jossik after the quest and a safe ladder landing (https://github.com/RSPSApp/tsps/pull/5298); the lighthouse entrance varbit 39 is sent (https://github.com/RSPSApp/tsps/pull/5135). Verified by server/tests/qh728-q059.test.cjs and server/tests/horror-from-the-deep-completed-wall.test.cjs. All tasks were already done; no status change.",
             "Issue #7140 item 3: JossikPrayerbooks opens cache interface 302 through the actual prayerbook dialogue and Rewards shortcut; source-backed 5,000-coin unlocks, free missing-book recovery and completed-book copies, all-bank incomplete duplicate checks, saved first-reward identity and stale hand-off guards. Partial: injured Jossik and generated duplicate Guthix remain; legacy already-lost first-book identity cannot be inferred. See docs/quests/horror-from-the-deep/README.md.",
             "2026-12-08, Refs #7140: imported complete canonical dialogue exports from osrsreboxed-db #197 (1bb8de43790db1513a5e92b02d36bc79ca2f5336); the initial Jossik casket menu has one choice per god. Native client replies cover all three confirmations and unchanged book-grant IDs. Only Jossik dialogue changes; the NPC index is unchanged. The authored injured4424 spawn disables idle wander based on all movement sequences being wounded_sitting and the broken-leg transcript; production-loader/native-coordinator tests preserve scripted movement and upstairs4423 wandering. This is an injured-state inference, not a retail numeric-radius capture. Legacy lost-book identity remains qualified; see docs/quests/horror-from-the-deep/README.md and server/tests/jossik-prayerbooks.test.cjs.",
-            "2026-12-08, branch fix/horror-from-the-deep-parity (dcf372c10c): the lighthouse and cave play in their cache copies as a local full-run RSProx recording does (doorway crossing, Larrissa stages 2/3, torch repair back to the real top floor, mother death to the real basement); one-way strange-wall far doors; dagannoth and mother arrival scenes; the mother's six colour phases (first change at 28 ticks, then every 30) with keep-target so she hunts across the cave; basalt rocks as five pairs with slip/tide failure; the Rellekka broken bridge dive and failure before repair. Verified by a fresh-account headless playthrough to completion (see docs/quests/horror-from-the-deep/README.md), server/tests/qh728-q059.test.cjs and server/tests/horror-from-the-deep-completed-wall.test.cjs. Supersedes the earlier remaining-parity note on colour phases and the basalt/bridge jumps. Still open: the bridge fail chance and the north basalt pair's fall are not recorded and are ours; the lighthouse shop and post-quest bookcase are unchanged here. All tasks were already done; no status change."
+            "2026-12-08, branch fix/horror-from-the-deep-parity (dcf372c10c): the lighthouse and cave play in their cache copies as a local full-run RSProx recording does (doorway crossing, Larrissa stages 2/3, torch repair back to the real top floor, mother death to the real basement); one-way strange-wall far doors; dagannoth and mother arrival scenes; the mother's six colour phases (first change at 28 ticks, then every 30) with keep-target so she hunts across the cave; basalt rocks as five pairs with slip/tide failure; the Rellekka broken bridge dive and failure before repair. Verified by a fresh-account headless playthrough to completion (see docs/quests/horror-from-the-deep/README.md), server/tests/qh728-q059.test.cjs and server/tests/horror-from-the-deep-completed-wall.test.cjs. Supersedes the earlier remaining-parity note on colour phases and the basalt/bridge jumps. Still open: the bridge fail chance and the north basalt pair's fall are not recorded and are ours; the lighthouse shop and post-quest bookcase are unchanged here. All tasks were already done; no status change.",
+            "2026-12-15, Refs #784, #783, PR 7946: the six god books work from the inventory (plugins/items/GodBooks.plugin.js): pages are added per player and the fourth completes the book and tells JossikPrayerbooks (jossik:book-completed) so a lost complete book is reclaimed complete; Check lists the pages in a message box; Preach (inventory) and Read (worn) need 25% special, open the four passages, play the god preach sequence and pay the special with the last line, restoring it and updating the orb. Armadyl and Zaros match an rsprox recording (one recorded difference: the last Wedding Ceremony line carries a leading ~, not reproduced because the Wiki transcript has none). Partial: Bandos, Guthix and Zamorak passage timing follows the recorded gods; Check (message box; its chat line is the box's own echo), the refusals and the completing page are recorded; there is no recording of a second Preach during a sermon or of the energy running out mid-sermon."
           ],
           "taskDetails": [
             {
@@ -22099,6 +22101,81 @@
               "name": "Implement objectives and world interactions",
               "steps": [
                 "List each Crab Quest objective in order, including items, kills, puzzles, travel and world-state changes.",
+                "Implement each objective through existing item, NPC, object, area and combat hooks.",
+                "Validate prerequisite stage and required items at the shared handler before advancing."
+              ],
+              "acceptanceCriteria": [
+                "Objectives cannot be completed out of order.",
+                "Quest-only items can be recovered and are cleaned up when appropriate."
+              ]
+            },
+            {
+              "name": "Implement journal, rewards and completion",
+              "steps": [
+                "Add stage-specific journal lines that state the next actionable objective.",
+                "Apply XP, items, unlocks and quest points once through QuestRuntime completion.",
+                "Implement any post-quest access, shops, teleports or combat changes."
+              ],
+              "acceptanceCriteria": [
+                "The completion scroll and quest list update immediately.",
+                "Completion is idempotent and rewards cannot be claimed twice."
+              ]
+            }
+          ]
+        },
+        {
+          "name": "The Birds and the Wasps",
+          "tasks": [
+            "done",
+            "done",
+            "done",
+            "done"
+          ],
+          "plugin": {
+            "name": "TheBirdsAndTheWasps",
+            "path": "server/plugins/quests/quests/TheBirdsAndTheWasps.Quest.js",
+            "exists": true
+          },
+          "wiki": "https://oldschool.runescape.wiki/w/The_Birds_and_the_Wasps",
+          "implementedIn": [
+            "server/plugins/quests/quests/TheBirdsAndTheWasps.Quest.js",
+            "server/plugins/quests/birdsandthewasps/",
+            "server/plugins/skills/hunter/Data.Hunter.js",
+            "server/plugins/skills/hunter/Traps.Hunter.js",
+            "docs/quests/the-birds-and-the-wasps/README.md"
+          ],
+          "devNotes": [
+            "2026-12-15, branch feat/quest-the-birds-and-the-wasps: added to the inventory (released after the 11 November import) and implemented from a whole-quest capture (local 1002658, revision 243). Farmer Bea's start, cider and every stage 5-55 talk; the bee dealer and bee box (agitation, Shake, Destroy); the farm gate; the three farm cutscenes in a private copy; the equipment crate; Catch and Spray on wasp and killer wasp swarms; honey buzzard catches in bird snares; wasp dart fletching; the recorded journal; 1 QP, 1,000 Hunter and 250 Fletching XP; Bea's post-quest menus, dart trades, supplies and shop. Verified by server/tests/birds-and-the-wasps-capture.test.cjs and hunter-honey-buzzards.test.cjs, with a revert check, and a fresh-account playthrough on the agent MCP; the insect net no longer asks for 15 Hunter (Wiki: no requirement). The cutscenes' look is unchecked (the headless vision client rendered the copies as flat grass). Not capture-verified (Wiki or ours): refusals without a net, hat or room, the level gates, the enrage and agitation chances, Swap-darts and the journal at stages 20/30/40/50 (docs/quests/the-birds-and-the-wasps/README.md)."
+          ],
+          "taskDetails": [
+            {
+              "name": "Register quest state and requirements",
+              "steps": [
+                "Extract The Birds and the Wasps start requirements, quest points, varp/varbit state and prerequisites from the canonical quest data.",
+                "Register one persisted stage attribute and explicit started/completed values with QuestRuntime.",
+                "Implement the start-point NPC/object interaction and reject unmet requirements without changing state."
+              ],
+              "acceptanceCriteria": [
+                "A new player can start only when all requirements are met.",
+                "Logout and login preserve the exact quest stage."
+              ]
+            },
+            {
+              "name": "Implement dialogue branches",
+              "steps": [
+                "Import or reuse the canonical The Birds and the Wasps transcript and map each stage to its valid NPC/player dialogue branches.",
+                "Implement choices, repeated conversations, item recovery and post-quest dialogue.",
+                "Ensure every dialogue exit either preserves state or advances exactly one intended stage."
+              ],
+              "acceptanceCriteria": [
+                "Every registered stage has a reachable dialogue entrypoint.",
+                "Repeating or cancelling dialogue cannot skip objectives or duplicate rewards."
+              ]
+            },
+            {
+              "name": "Implement objectives and world interactions",
+              "steps": [
+                "List each The Birds and the Wasps objective in order, including items, kills, puzzles, travel and world-state changes.",
                 "Implement each objective through existing item, NPC, object, area and combat hooks.",
                 "Validate prerequisite stage and required items at the shared handler before advancing."
               ],
@@ -35340,7 +35417,8 @@
             "2026-12-01, fix/pacts-fire-bounce (#6422 item 3): the fire-bounce pact now bounces the spell itself, a real hit on up to two neighbouring targets with the spell's projectile between them (rsprox 4086), not only the burn. A bounce's own rolls are ours. Verified by server/tests/league-pacts-magic.test.cjs; not played in game. Task statuses unchanged.",
             "2026-12-02, branch pr/pacts-readings-mastery-reason: the readings server/docs/leagues.md marked ours were checked against the recordings and the Wiki and none was contradicted. Thorns' second hit paying XP is still ours (no capture on real stats shows it), Dizana's quiver regenerating is the Wiki's (Update:Leagues VI Changes); the Echo reset grant is asserted by server/tests/league-pacts.test.cjs and the three reset tasks are recorded (237/01140, 01144, 01158). Apply effects and earn every pact reward remains in-progress: the pact tasks Defeat Awakened Duke Sucellus, Defeat Awakened Leviathan and Complete TzHaar-Ket-Rak's special challenge have no award trigger, and PvP behaviour beyond the Wiki and the other readings still marked ours have no evidence either way.",
             "2026-12-07, branch fix/thorns-task-only (#7493): Thorns no longer damages, credits or pays XP for a task-only monster once the player's Slayer task has ended (rsprox 237/04091, 237/04092 and 237/04066: hits landing with no Thorns). Recoil rings still hurt one off task, as live does (231/03038, 231/03040), and so does the shield reflect (ours). Verified by server/tests/league-pacts-melee.test.cjs and the task-only areas' tests, and in game at Cerberus. Until the last kill's death event (its death ticks + 1 after the lethal hit; live drops the count as the death starts) Thorns still answers other attackers, and several task-only places have no task rule yet. Task statuses unchanged.",
-            "2026-12-08, branch codex/fix-7456-fire-bounce (#7456): fire-pact bounces retain their impact and burn but cannot launch a Shadowflame quadrant or Twinflame second spell; both hits of the original quadrant cast still bounce. Projectile engine height 31 produces the already-recorded wire height 124 (rsprox 4086 t4164-4167). Verified by server/tests/shadowflame-quadrant.test.cjs and server/tests/league-pacts-magic.test.cjs. Target selection stays in existing local-list order; live target selection and bounce accuracy/damage remain unrecorded. Task statuses unchanged."
+            "2026-12-08, branch codex/fix-7456-fire-bounce (#7456): fire-pact bounces retain their impact and burn but cannot launch a Shadowflame quadrant or Twinflame second spell; both hits of the original quadrant cast still bounce. Projectile engine height 31 produces the already-recorded wire height 124 (rsprox 4086 t4164-4167). Verified by server/tests/shadowflame-quadrant.test.cjs and server/tests/league-pacts-magic.test.cjs. Target selection stays in existing local-list order; live target selection and bounce accuracy/damage remain unrecorded. Task statuses unchanged.",
+            "2026-12-15: pact 64's defence bonus (talent_defence_recoil_scaling) on reflected damage goes by what sent it: recoil rings and Vengeance, with or without a ring worn, get the bonus, and other reflected damage (Retribution, Dharok's set, the shield reflect pact) no longer gets it for a worn recoil ring. Ours: the Wiki says 'All recoil & Thorns style effects' without naming them; its Category:Monsters immune to recoil names the ring of recoil and Vengeance. Verified by server/tests/league-pacts-melee.test.cjs. Task statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -43838,7 +43916,11 @@
             "server/plugins/quests/quests/PrinceAliRescue.Quest.js",
             "server/plugins/quests/quests/VampyreSlayer.Quest.js",
             "server/scripts/combat-xp-smoke.ts",
-            "server/tests/consumable-edge-cases.test.cjs"
+            "server/tests/consumable-edge-cases.test.cjs",
+            "server/plugins/items/data/reading-indexed-books.json",
+            "server/plugins/items/ReadingBooks.plugin.js",
+            "server/tests/alcohol-drinks.test.cjs",
+            "server/tests/reading-books.test.cjs"
           ],
           "devNotes": [
             "Alcohol is registered through the Potions registry: beer, cider, Asgarnian ale, Greenman's ale, Dragon bitter, Chef's delight, Wizard's mind bomb, Dwarven stout, Axeman's folly, Bandit's brew, Moonlight mead and Slayer's respite (with mature variants where they exist). Wine of Zamorak is not drinkable in OSRS - it is a Herblore secondary - so it stays a quest item:",
@@ -43848,7 +43930,8 @@
             "PR #285 (a4dd6a0c): Moonlight mead heals 4 (mature 6) with no boosts, and Slayer's respite boosts Slayer by 2 (mature 4) and drains Attack/Strength by floor(current*2%)+2 (mature +3); both leave a beer glass. Covered by server/tests/consumable-edge-cases.test.cjs.",
             "Main 3b61a15a8 (6 November 2026): #2518 Stop pouring preset potions turning them plain; #2680 Barbarian Training: Otto's rod fishing and Herblore, barbarian mixes, ranging mix Sherlock task. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3001 Prince Ali Rescue: match the revision 242 live capture. #2803 Quests: Unlock Sorceress's Garden through Osman dialogue. #2732 Prince Ali Rescue: give Osman his post-quest line.",
-            "2026-11-24, main 74609edfe: players can drink rum, ales, spirits, a keg of beer and a bottle of wine (https://github.com/RSPSApp/tsps/pull/4472), keg ales and sailing cocktails (https://github.com/RSPSApp/tsps/pull/4739), the Varlamore wines, ales, Moon-lite and Sun-shine with their effects (https://github.com/RSPSApp/tsps/pull/4985) and the Trapper's tipple (+2 Hunter, -1 Strength, -2 Attack, https://github.com/RSPSApp/tsps/pull/6347); the saturated heart's end no longer wipes a stronger Magic boost (https://github.com/RSPSApp/tsps/pull/4970). Source server/plugins/items/Potions.plugin.js and Food.plugin.js; documented in docs/food.md. All tasks remain done."
+            "2026-11-24, main 74609edfe: players can drink rum, ales, spirits, a keg of beer and a bottle of wine (https://github.com/RSPSApp/tsps/pull/4472), keg ales and sailing cocktails (https://github.com/RSPSApp/tsps/pull/4739), the Varlamore wines, ales, Moon-lite and Sun-shine with their effects (https://github.com/RSPSApp/tsps/pull/4985) and the Trapper's tipple (+2 Hunter, -1 Strength, -2 Attack, https://github.com/RSPSApp/tsps/pull/6347); the saturated heart's end no longer wipes a stronger Magic boost (https://github.com/RSPSApp/tsps/pull/4970). Source server/plugins/items/Potions.plugin.js and Food.plugin.js; documented in docs/food.md. All tasks remain done.",
+            "2026-12-15, branch fix/784-blurberry-cocktail-guide (https://github.com/RSPSApp/tsps/pull/7945, https://github.com/RSPSApp/tsps/issues/783): the second ids of the Blurberry special (9520), Wizard blizzard (9508), Short green guy (9510), Drunk dragon (9516) and Choc saturday (9518) drink like their first ids, and the Cocktail guide's Read opens the indexed book (680) with the seven recipes. Verified by server/tests/alcohol-drinks.test.cjs and server/tests/reading-books.test.cjs, and in game on a local server. Limitations: 9520's effect is copied from the Blurberry special (2064), as the Wiki lists only that id and no recording of 9520 exists; Drunk dragon keeps its recorded Strength +(2 + 6%) against the Wiki's 2 + 5%. All four tasks keep their statuses."
           ],
           "taskDetails": [
             {
@@ -46284,7 +46367,8 @@
             "2026-11-24, branch feat/npc-chatter: NPCs say their ambient overhead lines on their own (server/plugins/npcs/NpcChatter.plugin.js) - ducks, sheep, cows, the Grand Exchange experts, town criers, the Theatre of Blood orators and about 140 other NPCs, with the line set, spacing, animation and area sound from rsprox captures (server/data/definitions/npc-captured-chatter.json, generated); Goblin Village's red and green goblins now fight each other and shout as they do. Verified by server/tests/npc-chatter.test.cjs and server/tests/npc-rivalries.test.cjs; docs/npc-chatter.md. Lines live sends on a trigger (spawning, being attacked, a player approaching) are not played yet. Existing task statuses are unchanged.",
             "2026-12-01: the transcripts' \"Note\" lines, which annotate the Wiki page (\"Talking to Movario or Darve yields the following conversation:\"), are no longer spoken: NpcDialogues.plugin.js skips them. Verified by server/tests/npc-dialogue-wiki-notes.test.cjs.",
             "2026-12-09, fix/falador-party-room: the Falador Party Room's Megan and Lucy sell one beer for 2 coins through DialogueHandouts' pub table like every other bar, now paid on Megan's hand-out line so a full bag refuses before it; their transcripts' coin conditions answer from the coins held. Megan's dance and Party Pete's dance play the cache's partyroom_dance (784) on the tick after the final Continue click, as in the live captures megan_dancing and party_pete_dancing. Verified by server/tests/party-room.test.cjs, including a run with the PartyRoom plugin off. Not verified: client rendering, exact chest-value boundaries, and the captures are one run each.",
-            "2026-12-14, branch fix/keldagrim-tasks: the Keldagrim tasks are played through the seven givers' transcript variants (Agmundi, Gunslik, Hervi, Santiri, Saro, Tati and the rowdy dwarf) with the blanks filled from the task: the giver, theme, item, amount, time and rewards follow the Wiki's Keldagrim tasks page (revid 15392311), and running out of time, logging out, giving up or leaving the offer fails the task and passes it to another dwarf. The quests' own conversations with Santiri, Saro and the rowdy dwarf still come first, and Forgettable Tale's rowdy dwarf now asks for the Wiki's items this server gives. Verified by server/tests/keldagrim-tasks.test.cjs and server/tests/keldagrim-without-quests.test.cjs; docs/keldagrim.md lists the sources and the choices no source covers. No recording of a task exists, and a task can ask for Ugthanki dung, which is only obtainable during The Feud. Existing task statuses are unchanged."
+            "2026-12-14, branch fix/keldagrim-tasks: the Keldagrim tasks are played through the seven givers' transcript variants (Agmundi, Gunslik, Hervi, Santiri, Saro, Tati and the rowdy dwarf) with the blanks filled from the task: the giver, theme, item, amount, time and rewards follow the Wiki's Keldagrim tasks page (revid 15392311), and running out of time, logging out, giving up or leaving the offer fails the task and passes it to another dwarf. The quests' own conversations with Santiri, Saro and the rowdy dwarf still come first, and Forgettable Tale's rowdy dwarf now asks for the Wiki's items this server gives. Verified by server/tests/keldagrim-tasks.test.cjs and server/tests/keldagrim-without-quests.test.cjs; docs/keldagrim.md lists the sources and the choices no source covers. No recording of a task exists, and a task can ask for Ugthanki dung, which is only obtainable during The Feud. Existing task statuses are unchanged.",
+            "2026-12-15: a Keldagrim task whose time runs out during the hand-in's conversation fails with nothing taken and no coins or XP, and the giver says so at the next Talk-to (Ours: the Wiki asks for the items in time, and they change hands at the reward). Verified by server/tests/keldagrim-tasks.test.cjs. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -46392,7 +46476,8 @@
             "Main 8403b60db (4 November 2026): #2195, #2208 — Generic container searches and chest Open actions are wired to the existing interaction path; unrelated world-object coverage remains partial.",
             "Main 3b61a15a8 (6 November 2026): #2414 Walk through Dragon Slayer's Crandor shortcut wall; #2489 Credit supported Falador Diary gameplay tasks; #2506 Keep Troll Stronghold's prison door and arena exit shut to locked players; #2534 Implement Ardougne Hard and Elite diary gameplay tasks; #2548 Add remaining Kourend Diary skill and combat actions; #2706 Allow reaching the Dwarven Boatman before starting The Giant Dwarf. (7 merged PRs touch the recorded implementation; highlights shown.) Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4057 feat(leagues): expand Demonic Pacts task trigger coverage.",
-            "2026-11-24, main 74609edfe: more object feedback matches live: nettles use a green hitsplat, only gloves protect, and picking has the live message, depletion and 2-tick pick (https://github.com/RSPSApp/tsps/pull/4700, https://github.com/RSPSApp/tsps/pull/5349); pick and banana tree lines are spam (https://github.com/RSPSApp/tsps/pull/5581, https://github.com/RSPSApp/tsps/pull/4613); loc examines are sent as loc_examine (https://github.com/RSPSApp/tsps/pull/4709); Motherlode hopper and sack lines are captured and the eastern dark tunnel is gated on the Falador Diary (https://github.com/RSPSApp/tsps/pull/5531, https://github.com/RSPSApp/tsps/pull/6423); markers and noticeboards Look-at/Read as recorded (https://github.com/RSPSApp/tsps/pull/5893, https://github.com/RSPSApp/tsps/pull/6374). Verified by server/tests/pickables.test.cjs and docs/picking.md. Connect dialogue, animation and UI and Handle world-state edge cases remain in-progress: feedback and shared-state coverage across all world objects is still not audited. Existing task statuses are otherwise unchanged."
+            "2026-11-24, main 74609edfe: more object feedback matches live: nettles use a green hitsplat, only gloves protect, and picking has the live message, depletion and 2-tick pick (https://github.com/RSPSApp/tsps/pull/4700, https://github.com/RSPSApp/tsps/pull/5349); pick and banana tree lines are spam (https://github.com/RSPSApp/tsps/pull/5581, https://github.com/RSPSApp/tsps/pull/4613); loc examines are sent as loc_examine (https://github.com/RSPSApp/tsps/pull/4709); Motherlode hopper and sack lines are captured and the eastern dark tunnel is gated on the Falador Diary (https://github.com/RSPSApp/tsps/pull/5531, https://github.com/RSPSApp/tsps/pull/6423); markers and noticeboards Look-at/Read as recorded (https://github.com/RSPSApp/tsps/pull/5893, https://github.com/RSPSApp/tsps/pull/6374). Verified by server/tests/pickables.test.cjs and docs/picking.md. Connect dialogue, animation and UI and Handle world-state edge cases remain in-progress: feedback and shared-state coverage across all world objects is still not audited. Existing task statuses are otherwise unchanged.",
+            "2026-12-15: a logout while a key chest opens leaves the player with the key or the loot, never both: the crystal chest and Larran's chests no longer give the loot after the save, and the Zombie Pirate's Locker gives back the key it took, or drops it under the player when it no longer fits (a shutdown loses a key on the floor). Ours: no recording shows such a logout, and the player would otherwise leave with neither. The chest still closes for everyone else. Verified by server/tests/key-chests.test.cjs and docs/key-chests.md. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -50295,7 +50380,8 @@
             "Main 3e9ee2d67 (11 November 2026): #2824 adds Twiggy’s diary cape purchase. #4367 consolidates diary task integrations into one plugin. Task-trigger coverage and the remaining item unlocks stay partial.",
             "Branch parity/diaries-ent-chop (20 November 2026): the medium Wilderness Diary reward that makes Wilderness Ent trunks 15% likelier to chop (Wiki: Ent) is in server/plugins/skills/woodcutting/EntTrunk.Woodcutting.js, checked by server/tests/ent-trunk-chop-native.test.cjs; docs/woodcutting-guild.md. No capture of it. The rewards task stays in progress.",
             "2026-11-24, main 74609edfe: daily diary claims now exist: Wizard Cromperty's pure essence (https://github.com/RSPSApp/tsps/pull/5431, https://github.com/RSPSApp/tsps/pull/5553), Thirus's dynamite (https://github.com/RSPSApp/tsps/pull/5276), Rantz's ogre arrows (https://github.com/RSPSApp/tsps/pull/5886); Peer the Seer's deposit box (https://github.com/RSPSApp/tsps/pull/5226); the Lesser Fanatic sells ecumenical keys (https://github.com/RSPSApp/tsps/pull/5475); Xeric's talisman drops use the easy Kourend diary (https://github.com/RSPSApp/tsps/pull/6047); diary-gated perks for the Hosidius ranges, the Cooks' Guild, Tan Leather, Thorodin's noted bones and the Kalphite Queen ropes (https://github.com/RSPSApp/tsps/pull/5231, https://github.com/RSPSApp/tsps/pull/5195, https://github.com/RSPSApp/tsps/pull/5761, https://github.com/RSPSApp/tsps/pull/5701, https://github.com/RSPSApp/tsps/pull/5051, https://github.com/RSPSApp/tsps/pull/5711). Task-credit fixes: https://github.com/RSPSApp/tsps/pull/4502, https://github.com/RSPSApp/tsps/pull/4540, https://github.com/RSPSApp/tsps/pull/4473, https://github.com/RSPSApp/tsps/pull/5397, https://github.com/RSPSApp/tsps/pull/5026, https://github.com/RSPSApp/tsps/pull/5023, https://github.com/RSPSApp/tsps/pull/5728, https://github.com/RSPSApp/tsps/pull/5706; lamp result boxes match live (https://github.com/RSPSApp/tsps/pull/4736). Verified by server/tests/achievement-diaries.test.cjs and the per-diary tests; docs/diary-rewards.md. Generation and rewards remain in-progress: task-trigger coverage and the remaining item unlocks are partial. Existing task statuses are otherwise unchanged.",
-            "2026-11-24, https://github.com/RSPSApp/tsps/pull/6712: the easy Karamja task \"Travel to Port Sarim via the dock, east of Musa Point\" is now also credited when Seaman Morris sails the player from The Pandemonium to Port Sarim (route pandemonium-port-sarim; Wiki Karamja Diary: this route also completes it; recordings 223/00003 and 242/900230 set atjun_easy_boat_sarim). The Pandemonium to Musa Point trip does not credit. Verified by server/tests/karamja-diary-finish.test.cjs. Statuses unchanged."
+            "2026-11-24, https://github.com/RSPSApp/tsps/pull/6712: the easy Karamja task \"Travel to Port Sarim via the dock, east of Musa Point\" is now also credited when Seaman Morris sails the player from The Pandemonium to Port Sarim (route pandemonium-port-sarim; Wiki Karamja Diary: this route also completes it; recordings 223/00003 and 242/900230 set atjun_easy_boat_sarim). The Pandemonium to Musa Point trip does not credit. Verified by server/tests/karamja-diary-finish.test.cjs. Statuses unchanged.",
+            "2026-12-15, branch fix/7938-diary-sword-dupe (Refs #7938): claiming a higher diary tier from the diary NPC upgraded an owned lower-tier cape, sword or other tier item in place and then also handed out the new tier item, so each claim left a duplicate (sword 1 then sword 2 gave two sword 2). The claim now hands out the main reward item only when no owned copy (inventory, worn or banked) was upgraded; the tier lamp is still given. A zero-amount bank placeholder does not count as an owned copy. Verified by server/tests/achievement-diaries.test.cjs (the new #7938 test and the changed upgrade test fail against main) and by claiming all four Wilderness tiers in game on a fresh account, which kept one sword per step. Statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -53090,7 +53176,9 @@
             "server/plugins/interface/Emotes.plugin.js",
             "server/plugins/items/HolidayToys.plugin.js",
             "server/plugins/world/HolidayRewards.plugin.js",
-            "docs/holiday-reward-retrieval.md"
+            "docs/holiday-reward-retrieval.md",
+            "server/plugins/items/HandFan.plugin.js",
+            "server/plugins/items/SpinningPlate.plugin.js"
           ],
           "devNotes": [
             "Most historical holiday items already exist in the cache and as generated constants (partyhats, masks, Santa hat, Christmas cracker, pumpkin, Easter egg/basket/ring, bunny ears); the gap is consistent behaviour (equip, consume, cosmetic emote, one-time grant), not the item definitions.",
@@ -53099,7 +53187,8 @@
             "Main 82657e165: #1537 Diango's native Holiday-items retrieval with persisted unlocks; #1536 the Present box hat's style selector; #1600 the Snow globe viewer; #1570/#1581 icons and menus refresh after definition changes.",
             "Main 3b61a15a8 (6 November 2026): #2638, #2630, #2679, #2678 — Holiday toys, shared style selectors, transcript-backed item dialogue and planted house decorations now have handlers; full historical item coverage remains partial.",
             "Main 3e9ee2d67 (11 November 2026): #2628 adds a shared holiday reward and retrieval helper. #2635 adds Spook-a-thon rewards, including the follower chair. Historical coverage remains partial.",
-            "2026-11-24, main 74609edfe: Diango's Redeem-code prompt handles unknown codes and the mystic cards code (https://github.com/RSPSApp/tsps/pull/5891), the Halloween scarecrow's Change picks head colour and carving and invites or shoos crows (https://github.com/RSPSApp/tsps/pull/5695), and Morytania legs understand the Haunted wine bottle (https://github.com/RSPSApp/tsps/pull/4465). Verified by docs/holiday-reward-retrieval.md and server/plugins/world/HolidayRewards.plugin.js. All four tasks remain in-progress: historical holiday item coverage is still partial. Existing task statuses are otherwise unchanged."
+            "2026-11-24, main 74609edfe: Diango's Redeem-code prompt handles unknown codes and the mystic cards code (https://github.com/RSPSApp/tsps/pull/5891), the Halloween scarecrow's Change picks head colour and carving and invites or shoos crows (https://github.com/RSPSApp/tsps/pull/5695), and Morytania legs understand the Haunted wine bottle (https://github.com/RSPSApp/tsps/pull/4465). Verified by docs/holiday-reward-retrieval.md and server/plugins/world/HolidayRewards.plugin.js. All four tasks remain in-progress: historical holiday item coverage is still partial. Existing task statuses are otherwise unchanged.",
+            "2026-12-15, branch fix/783-spinning-plate-hand-fan (https://github.com/RSPSApp/tsps/issues/783): the Hand fan's Chill option wields it with the holiday unlock message and the fan stance, and the Spinning plate's Spin option plays the recorded 11 spins, the stop animation and the cheer emote, ending silently if the player walks, wields something, emotes or starts another action. Verified from RSProx recordings of both items, in game on a local server, and by server/tests/hand-fan.test.cjs and server/tests/spinning-plate.test.cjs. All four tasks remain in-progress: historical holiday item coverage is still partial, and other holiday items still have no handler (issue #783)."
           ],
           "taskDetails": [
             {
@@ -54694,12 +54783,15 @@
           "implementedIn": [
             "server/plugins/interface/Emotes.plugin.js",
             "server/src/main/typescript/elvarg/game/content/Emotes.ts",
-            "server/src/main/typescript/elvarg/game/model/Skillcape.ts"
+            "server/src/main/typescript/elvarg/game/model/Skillcape.ts",
+            "server/plugins/interface/data/emotes.json",
+            "server/tests/emote-unlocks.test.cjs"
           ],
           "devNotes": [
             "Main 62d662706: #1504 locked emotes refuse with their unlock message, as cache script 702 tests them; Drill Demon, Mime and Gravedigger unlocks are saved, and Fortis Salute follows Colosseum Glory. Holiday, Premier Shield, Uri, Relic and Crab dance emotes have no unlock source yet.",
             "Implemented in server/plugins/interface/Emotes.plugin.js: all 56 emote slots, skillcape/quest-cape/air-guitar checks, animation/graphic playback and the player:emote event.",
-            "The action flags are reapplied after login and gameframe remounts, including the Welcome Screen and Tutorial Island tab mounts."
+            "The action flags are reapplied after login and gameframe remounts, including the Welcome Screen and Tutorial Island tab mounts.",
+            "2026-12-15, branch fix/783-locked-emote-messages (https://github.com/RSPSApp/tsps/issues/783): clicking a locked emote shows the text the live game sends for it (birthday, Halloween, relic hunter, Fortis salute, and the Air Guitar cape refusal), and the four Stronghold of Security emotes open a second box naming where to unlock them. Verified against an RSProx capture of every locked slot, by server/tests/emote-unlocks.test.cjs (22 pass; the Stronghold test fails without the follow-up box). Not covered: the Idea emote (slot 28) assumes the other Stronghold emotes' text, and Premier Shield and Flex were unlocked on the recording character. All four tasks keep their statuses."
           ],
           "taskDetails": [
             {

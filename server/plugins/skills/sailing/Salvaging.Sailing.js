@@ -17,6 +17,7 @@ const { StatementDialogue } = require("../../../src/main/typescript/elvarg/game/
 const { content, setVarbit, playSound, spam, animateDeckLoc, later } = require("./SailingContent.Sailing");
 const facilities = require("./BoatFacilities.Sailing");
 const shipwrecks = require("./Shipwrecks.Salvaging");
+const { actionExperience } = require("../SkillActions");
 
 let pluginApi = null;
 
@@ -294,7 +295,12 @@ function salvageTick(player, session) {
   if (session.ticks < SETTLE_TICKS || (session.ticks - SETTLE_TICKS) % ROLL_TICKS !== 0) return;
   const type = shipwrecks.wreckType(wreck.type);
   const [low, high] = type.success[session.tier];
-  if (Math.random() >= successChance(low, high, player.getSkillManager().getCurrentLevel(Skill.SAILING))) return;
+  const chance = successChance(low, high, player.getSkillManager().getCurrentLevel(Skill.SAILING));
+  if (Math.random() >= chance) {
+    const missed = { player, wreck, successChance: chance, recovered: false };
+    pluginApi.emitCustomEvent("sailing:salvage-miss", missed);
+    if (!missed.recovered) return;
+  }
   if (!hasFreeSlot(player)) {
     inventoryFull(player, type);
     return stopSalvaging(player, session);
@@ -302,7 +308,7 @@ function salvageTick(player, session) {
   player.getInventory().addItem(new Item(type.salvage, 1));
   spam(player, REELED);
   session.full = !hasFreeSlot(player);
-  player.getSkillManager().addExperiences(Skill.SAILING, type.xp);
+  player.getSkillManager().addExperiences(Skill.SAILING, actionExperience(pluginApi, player, "SAILING", type.salvage, type.xp));
   if (type.petChance) {
     // Soup's chance is per wreck type, not level-scaled (Wiki, Soup#Drop rates).
     pluginApi?.emitCustomEvent("sailing:success", { player, skill: Skill.SAILING, petChance: type.petChance });
@@ -462,7 +468,7 @@ function sortTick(player, session) {
   // A collection log find is a game message; every other find, and nothing, is spam (rsprox captures).
   if (loot?.collectionLog) player.sendMessage(findLine(salvageName, loot));
   else spam(player, findLine(salvageName, loot));
-  player.getSkillManager().addExperiences(Skill.SAILING, next.data.xp);
+  player.getSkillManager().addExperiences(Skill.SAILING, actionExperience(pluginApi, player, "SAILING", null, next.data.xp));
   if (!clue?.preRoll) rollClue(player, clue);
   // Soup can also come from sorting, at one chance for every salvage (Wiki, Soup).
   pluginApi?.emitCustomEvent("sailing:success", { player, skill: Skill.SAILING, petChance: salvageData().sortPetChance });

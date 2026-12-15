@@ -526,8 +526,8 @@ test("an encounter can count a monster its task does not list as on task, for th
     if (request.npc?.__infernoRun === runOf) request.onTask = true;
   }]);
   t.after(() => (prior ? handlers.events.set("slayer:on-task-match", prior) : handlers.events.delete("slayer:on-task-match")));
-  const onTask = () => {
-    const request = { player, npc: creature, onTask: false };
+  const onTask = (query = {}) => {
+    const request = { player, npc: creature, onTask: false, ...query };
     for (const fn of handlers.events.get("slayer:on-task")) fn(request);
     return request.onTask;
   };
@@ -541,6 +541,13 @@ test("an encounter can count a monster its task does not list as on task, for th
   assert.equal(request.name, "Jal-Xil");
   assert.equal(request.location, at, "and where the monster is");
   assert.equal(request.player, player);
+  const targetById = { npcId: creature.getId(), location: at };
+  assert.equal(onTask(targetById), true, "a query by NPC id can also receive the encounter bonus");
+  const askedBefore = asked.length;
+  assert.equal(onTask({ assignedOnly: true }), false, "a live wave monster does not match the assignment");
+  assert.equal(onTask({ ...targetById, assignedOnly: true }), false, "the id query also excludes the bonus-only match");
+  assert.equal(onTask({ npc: npc(core.NpcIdentifiers.TZKAL_ZUK, at), assignedOnly: true }), true, "Zuk matches the assignment");
+  assert.equal(asked.length, askedBefore, "assignment-only queries don't run the encounter hook");
   delete creature.__infernoRun;
 });
 

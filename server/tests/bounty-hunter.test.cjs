@@ -229,6 +229,13 @@ test("combat XP blocked in the arena still sends fake XP drops", async () => {
   assert.deepEqual(sent, [], "Fake drops: Off sends nothing");
   fakeDropsOff.value = 0;
 
+  // Issue 7941 review: a question (SkillManager.canGainExperience) is refused but shows no drop.
+  const asked = { ...strengthEvent, allow: null, preview: true };
+  Area._test.noPvpCombatExperience(asked);
+  await Promise.resolve();
+  assert.equal(asked.allow, false);
+  assert.deepEqual(sent, [], "a preview sends nothing");
+
   attributes.delete("xp-drops:enabled");
   Area._test.noPvpCombatExperience({ ...strengthEvent, allow: null });
   await Promise.resolve();

@@ -17,8 +17,8 @@
  *   prayer already on in the 2 ticks before a hit is turned off and the hit lands.
  * - Grapple (below 75%): he calls a slot; clicking the worn item there within 4 ticks defends
  *   it, and on the last tick it is a perfect parry: the player's next attack within 5 ticks
- *   is a max hit. Otherwise up to 45 damage; the Wiki's "torn off into the inventory" isn't
- *   what live does: the item stays worn (see GRAPPLE_LINES).
+ *   is a max hit. Otherwise up to 45 damage and the item is torn off into the inventory (kept,
+ *   though the Leagues VI recordings show it staying worn: see GRAPPLE_LINES).
  * - Crystals patrol the arena's edge and periodically charge a beam across it, firing 3 ticks
  *   later (2 when enraged) for up to 75 to a player in its path.
  * - With Totemic, a totem heals him 75 every 7 ticks.
@@ -355,8 +355,15 @@ function triple(run, fight) {
  * on that tick (+1 to +3), with the green line and the player's parry animation; a click on the 4th
  * tick, the tick the grab lands, is the perfect parry instead. A wrong slot only gets the red line,
  * and the player can still click the right one. An undefended grab lands on the 4th tick with the
- * red line naming the worn item in cyan, and the item stays worn (the same Torag's platelegs grabbed
- * twice, 42 ticks apart, with no change to the worn items).
+ * red line naming the worn item in cyan.
+ *
+ * The item is torn off into the inventory, as the Wiki's Sol Heredit page says ("the equipment will
+ * be torn from the player ... placing it into the player's inventory"; nothing in its change history
+ * takes that back). The recordings contradict it, and it is unexplained: in all 18 failed grapples
+ * (1150, 1156, 1247; Leagues VI) the item stayed worn, with 1-16 free inventory slots and no change
+ * to the worn items in the 6 ticks after (the same Torag's platelegs were grabbed twice, 42 ticks
+ * apart). Every one is a Leagues VI recording; no non-league recording shows a grapple, so a
+ * Leagues-only difference or an outdated Wiki can't be told apart. The Wiki's mechanic is kept.
  */
 const GRAPPLE_LINES = {
   wrong: "<col=ff3045>You defended the wrong body part!</col>",
@@ -395,17 +402,30 @@ function grappleLands(run, fight) {
   const name = item && item.getId() >= 0 ? item.getDefinition?.()?.getName?.() ?? grip.part : grip.part;
   const damage = randomInclusive(GRAPPLE.minDamage, GRAPPLE.maxDamage) + Effects.maxHitBonus(run);
   grip.hit = hurtBySolAttack(run, damage, { footwork: false });
-  if (grip.hit) grabs.set(grip.hit, { run, name });
-  else player.sendMessage(GRAPPLE_LINES.grabbed(name));
+  if (grip.hit) {
+    grabs.set(grip.hit, { run, name, slot: grip.slot });
+  } else {
+    player.sendMessage(GRAPPLE_LINES.grabbed(name));
+    tearOff(player, grip.slot);
+  }
 }
 
-/** A grab landing: its line, and the hit taken fails Perfect Footwork. */
+/** A grab landing: its line, the item torn off, and the hit taken fails Perfect Footwork. */
 function grabLanded({ hit }) {
   const grab = grabs.get(hit);
   if (!grab) return;
   grabs.delete(hit);
   if (grab.run.solFight?.achievements) grab.run.solFight.achievements.perfectFootwork = false;
   grab.run.player.sendMessage(GRAPPLE_LINES.grabbed(grab.name));
+  tearOff(grab.run.player, grab.slot);
+}
+
+/** The grabbed item into the inventory (the Wiki; see GRAPPLE_LINES for what the recordings show). */
+function tearOff(player, slot) {
+  const item = player.getEquipment?.().getItems?.()[slot];
+  if (!item || item.getId() < 0) return;
+  const { EquipPacketListener } = require("../../../src/main/typescript/elvarg/net/packet/impl/EquipPacketListener");
+  EquipPacketListener.unequip(player, slot);
 }
 
 /** A slot clicked while he grapples: the item stays on, and the click is the player's answer. */

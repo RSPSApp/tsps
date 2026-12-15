@@ -1416,7 +1416,7 @@ test('the triple attack: Protect from Melee too early is turned off and the blow
   }
 });
 
-test('the grapple: defending in time blocks it, on the last tick it is a perfect parry', () => {
+test('the grapple: defending in time blocks it, on the last tick it is a perfect parry', (t) => {
   const { Equipment, World } = PluginManager.getCoreApi();
   // A game tick: the cycle moves on, then its tasks run; clicks (Sol.defend) come after them, as in World.process.
   const step = (count = 1) => { for (let i = 0; i < count; i++) { World.processCycle++; TaskManager.process(); } };
@@ -1461,12 +1461,17 @@ test('the grapple: defending in time blocks it, on the last tick it is a perfect
   assert.equal(again.forceMaxHit, false, 'only the next blow');
   step(1);
 
-  // Undefended: his hit on the 4th tick, its line once it lands, and the item stays worn.
+  // Undefended: his hit on the 4th tick, its line once it lands, and the item torn off (the Wiki; the
+  // Leagues VI recordings show it staying worn, an unexplained contradiction kept as the Wiki has it).
+  const { EquipPacketListener } = require('../dist/net/packet/impl/EquipPacketListener');
+  const unequipped = [];
+  t.mock.method(EquipPacketListener, 'unequip', (who, slot) => { unequipped.push(slot); who.equipment[slot] = null; return true; });
   fight.forced = 'grapple';
   Sol.attack(sol);
   grip = fight.grapple;
   player.equipment[grip.slot] = { getId: () => 4722, getDefinition: () => ({ getName: () => "Torag's platelegs 100" }) };
   step(4);
+  assert.deepEqual(unequipped, [], 'nothing comes off before it lands');
   const grab = player.pendingHits.at(-1);
   assert.equal(grab.getAttacker(), sol);
   assert.ok(player.damage.at(-1) >= 20 && player.damage.at(-1) <= 45);
@@ -1474,7 +1479,7 @@ test('the grapple: defending in time blocks it, on the last tick it is a perfect
   landed(grab);
   assert.equal(player.messages.at(-1), "<col=ff3045>Sol Heredit grabs hold of your <col=00e6e6>Torag's platelegs 100</col> <col=ff3045>and deals massive damage!</col>");
   assert.equal(fight.achievements.perfectFootwork, false, 'a failed grapple parry takes damage');
-  assert.ok(player.equipment[grip.slot], 'still worn');
+  assert.deepEqual(unequipped, [grip.slot], 'torn off into the inventory');
   run.end('left');
 });
 

@@ -20,7 +20,8 @@
 //   84 of the 85 protections within 3).
 //   Rocks kill all momentum (BoatMovement), and with it the rapids' extra.
 // Ours: deadly rapids' four stacks, powerful and deadly rapids' 15 to a weak helm, and how near a
-// pool a burst has to be to say it protects (4 tiles fit the recorded messages best: 81 of 85).
+// pool a burst has to be to say it protects (3 tiles: 82 of the 85 recorded messages, though 30
+// other bursts as near had none).
 
 /**
  * Each rapids loc: its name, the helm's resistance it needs, the stacks it starts at and what it
@@ -48,7 +49,7 @@ const POOL_SPEED = 64;
 const POOL_TICKS = 6;
 /** How long a burst of speed keeps the pools off, and how near one it says so. */
 const BURST_PROTECTION_TICKS = 6;
-const BURST_PROTECTION_RANGE = 4;
+const BURST_PROTECTION_RANGE = 3;
 /** The widest of these locs: one a region away can't reach further into this one. */
 const MAX_LOC_SIZE = 5;
 /** Path samples between last tick's position and this one (a fast boat moves up to 4 tiles). */
@@ -227,10 +228,15 @@ function sailPools(player, boat, state, tiles) {
   player.sendMessage("<col=ff3045>The fetid pools significantly reduce the speed of the boat!");
 }
 
-/** The waters' effects on the boat end: nobody of its own aboard, or a trial's start or end. */
+/**
+ * The waters' effects on the boat end: nobody of its own aboard, or a trial's start or end. The
+ * rapids or pool it's on stay known, so they don't count again.
+ */
 function reset(boat) {
-  if (!states.has(boat)) return;
-  states.delete(boat);
+  const state = states.get(boat);
+  if (!state) return;
+  state.stacks = 0;
+  state.poolUntil = 0;
   boat.speedBonuses.delete("rapids");
   boat.speedLimits.delete("fetid");
 }

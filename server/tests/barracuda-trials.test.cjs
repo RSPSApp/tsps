@@ -526,6 +526,14 @@ test("a trial's restart clears the rapids' stacks and a pool's slow (rsprox 908)
       assert.equal(boat.speedBonuses.has("rapids"), false);
       assert.equal(boat.speedLimits.has("fetid"), false);
     });
+    sailOnto(boat, common.mapLocs(TEMPOR(), "rapids", new Set([60352]))[0]);
+    withStats({ rapidResistance: 0 }, () => {
+      Sailing.activeBoat(player).damage = 0;
+      rapids.tickRapids();
+      common.clearSpeed(boat);
+      rapids.tickRapids();
+      assert.equal(Sailing.activeBoat(player).damage, 4, "a run ending on rapids doesn't count them again");
+    });
   } finally {
     leave(player);
   }

@@ -1489,5 +1489,168 @@
         []
       ]
     ]
+  },
+  "Cocktail guide": {
+    "title": "THE BLURBERRY COCKTAIL GUIDE",
+    "spreads": [
+      [
+        [
+          "<col=000080>The Blurberry Cocktail<col=000000>",
+          "<col=000080>Guide<col=000000>",
+          "",
+          "Recipes for the finest",
+          "gnome cocktails:",
+          "",
+          "Blurberry Special",
+          "Chocolate Saturday",
+          "Drunk Dragon",
+          "Fruit Blast",
+          "Pineapple Punch",
+          "Short Green Guy",
+          "Wizard Blizzard"
+        ],
+        []
+      ],
+      [
+        [
+          "<col=000080>Blurberry Special<col=000000>",
+          "",
+          "Ingredients:",
+          "1 shot vodka",
+          "1 shot gin",
+          "1 shot brandy",
+          "Juice 2 lemons",
+          "Juice 1 orange"
+        ],
+        [
+          "Mix the ingredients together",
+          "in the cocktail shaker.",
+          "Shake well and pour into a",
+          "glass. Add diced orange",
+          "followed by chunks of lemon.",
+          "Top the glass with a slice",
+          "of lime and finish with some",
+          "equa leaves."
+        ]
+      ],
+      [
+        [
+          "<col=000080>Chocolate Saturday<col=000000>",
+          "",
+          "Ingredients:",
+          "1 shot whisky",
+          "1 sprig of equa leaves",
+          "Dash of milk",
+          "1 bar of chocolate"
+        ],
+        [
+          "Mix the ingredients together",
+          "in the cocktail shaker along",
+          "with a crumbled chocolate",
+          "bar. Shake well and pour",
+          "into a glass. Warm it in an",
+          "oven, then add fresh cream.",
+          "Finally sprinkle with",
+          "chocolate dust."
+        ]
+      ],
+      [
+        [
+          "<col=000080>Drunk Dragon<col=000000>",
+          "",
+          "Ingredients:",
+          "1 shot vodka",
+          "1 shot gin",
+          "Dwellberry juice"
+        ],
+        [
+          "Mix the ingredients together",
+          "in the cocktail shaker.",
+          "Shake well and pour into a",
+          "glass. Add diced pineapple",
+          "then top with fresh cream.",
+          "Heat the drink briefly in a",
+          "warm oven before serving."
+        ]
+      ],
+      [
+        [
+          "<col=000080>Fruit Blast<col=000000>",
+          "",
+          "Ingredients:",
+          "Juice 1 pineapple",
+          "Juice 1 orange",
+          "Juice 1 lemon"
+        ],
+        [
+          "Mix the ingredients together",
+          "in the cocktail shaker.",
+          "Shake well and pour into a",
+          "glass. Simply top with",
+          "slices of fresh lemon to",
+          "finish this light and",
+          "refreshing mix."
+        ]
+      ],
+      [
+        [
+          "<col=000080>Pineapple Punch<col=000000>",
+          "",
+          "Ingredients:",
+          "Juice 1 lemon",
+          "Juice 1 orange",
+          "Juice 2 pineapples"
+        ],
+        [
+          "Mix the ingredients together",
+          "in the cocktail shaker.",
+          "Shake well and pour into a",
+          "glass. Add chunks of",
+          "pineapple followed by diced",
+          "lime. Finish the drink by",
+          "placing a single slice of",
+          "orange on top."
+        ]
+      ],
+      [
+        [
+          "<col=000080>Short Green Guy (SGG)<col=000000>",
+          "",
+          "Ingredients:",
+          "1 shot vodka",
+          "Juice 3 limes"
+        ],
+        [
+          "Mix the ingredients together",
+          "in the cocktail shaker.",
+          "Shake well and pour into a",
+          "glass. Add a sprinkling of",
+          "equa leaves followed by a",
+          "single lime slice to finish",
+          "this gnome classic."
+        ]
+      ],
+      [
+        [
+          "<col=000080>Wizard Blizzard<col=000000>",
+          "",
+          "Ingredients:",
+          "2 shots vodka",
+          "1 shot gin",
+          "Juice 1 orange",
+          "Juice 1 lime",
+          "Juice 1 lemon"
+        ],
+        [
+          "Mix the ingredients together",
+          "in the cocktail shaker.",
+          "Shake well and pour into a",
+          "glass. Add pineapple chunks",
+          "to the drink. Finally finish",
+          "this magical concoction with",
+          "slices of lime."
+        ]
+      ]
+    ]
   }
 }

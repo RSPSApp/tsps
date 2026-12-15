@@ -1129,7 +1129,7 @@ for (const [name, ids, effect] of [
   ["Short green guy", [Items.SHORT_GREEN_GUY, Items.PREMADE_SGG], gnomeCocktail(5, 1, 0.05)],
   ["Drunk dragon", [Items.DRUNK_DRAGON, Items.PREMADE_DR_DRAGON], gnomeCocktail(5, 2, 0.06)],
   ["Choc saturday", [Items.CHOC_SATURDAY, Items.PREMADE_CHOC_SDY], gnomeCocktail(5, 2, 0.05)],
-  ["Blurberry special", [Items.BLURBERRY_SPECIAL, Items.PREMADE_BLURB_SP], gnomeCocktail(7, 2, 0.05)],
+  ["Blurberry special", [Items.BLURBERRY_SPECIAL, Items.PREMADE_BLURB_SP, Items.BLURBERRY_SPECIAL_3], gnomeCocktail(7, 2, 0.05)],
 ]) {
   registerDrink({ name, chains: ids.map((id) => [id]), emptyItemId: Items.COCKTAIL_GLASS,
     drink: { messages: () => ["You drink the cocktail. It tastes great, ", "although you feel slightly dizzy."] },

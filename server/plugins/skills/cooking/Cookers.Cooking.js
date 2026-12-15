@@ -737,6 +737,13 @@ function cookOne(player, session) {
     inventory.deleteAtSlot(rawSlot, 1);
     session.selected = null;
   }
+  // Cooking from a stack (raw karambwanji) frees no slot, so with a full inventory a burn used up the raw and the
+  // burnt item was lost: the raw goes back instead, as it does below for a success with no room.
+  if ((burnRequest.burn || cookable.alwaysBurns) && typeof inventory.getAddableAmount === "function"
+    && inventory.getAddableAmount(new Item(session.cookable.burnt, 1)) === 0) {
+    inventory.addItem(rawRestore);
+    return;
+  }
   if (!burnRequest.burn && !cookable.alwaysBurns) {
     const output = new Item(cookable.cooked, cookedAmount(cookable));
     const noRoom = typeof inventory.getAddableAmount === "function" && inventory.getAddableAmount(output) === 0;

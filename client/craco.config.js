@@ -151,6 +151,27 @@ module.exports = {
                 type: "asset/source",
             });
 
+            // The packet decoder and shared landscape planner use require(), while
+            // the rest of the client imports pako. Bundle one build for both styles.
+            // Dependencies such as JSZip must still resolve their own pako version.
+            const pakoModule = require.resolve("pako/dist/pako.esm.mjs");
+            webpackConfig.module.rules.push({
+                include: appRoot,
+                exclude: /node_modules/,
+                resolve: { alias: { "pako$": pakoModule } },
+            });
+            // The game and workers have separate entry points. Give them the same
+            // cacheable script instead of embedding the module in each vendor chunk.
+            const split = (webpackConfig.optimization.splitChunks ??= {});
+            split.cacheGroups ??= {};
+            split.cacheGroups.pako = {
+                test: (module) => module.resource === pakoModule,
+                name: "pako",
+                chunks: "all",
+                enforce: true,
+                priority: 20,
+            };
+
             webpackConfig.resolve.fallback = {
                 fs: false,
                 module: false,

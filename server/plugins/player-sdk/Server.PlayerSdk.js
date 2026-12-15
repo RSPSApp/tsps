@@ -507,6 +507,8 @@ class BotServer {
 
   /** The player's worn equipment slot by slot: `{ id, amount }`, or null for an empty slot. */
   equipment(handle) {
+    const view = this.#clientState(handle);
+    if (view) return require("./ClientView.PlayerSdk").clientEquipment(BotServer.playerOf(handle), this.core.World);
     return itemsOf(BotServer.playerOf(handle)?.getEquipment?.());
   }
 

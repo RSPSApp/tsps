@@ -326,6 +326,7 @@ function track(player, World) {
   for (const skill of core?.Skill?.values?.() ?? []) remember(skill);
   rememberRun();
   state.specialEnergy = Number(player.getSpecialPercentage?.() ?? 0);
+  state.widgetItems.set(EQUIPMENT_WIDGET, itemList(player.getEquipment?.()?.getItems?.() ?? []));
   // Its inventory as last sent (login sent it before anything was recorded).
   state.widgetItems.set(INVENTORY_WIDGET, itemList(player.getInventory?.()?.getItems?.() ?? []));
   const animate = player.performAnimation?.bind(player);
@@ -340,6 +341,16 @@ function track(player, World) {
 
 const INVENTORY_WIDGET = 3214; // Inventory.INTERFACE_ID: the container the client's inventory tab shows
 const INVENTORY_SLOTS = 28;
+const EQUIPMENT_WIDGET = 1688; // Equipment.INVENTORY_INTERFACE_ID: the container the worn-equipment tab shows
+const EQUIPMENT_SLOTS = 14;
+
+/** What the client shows as worn, slot by slot: `{ id, amount }` or null. */
+function clientEquipment(player, World) {
+  const sent = track(player, World).widgetItems.get(EQUIPMENT_WIDGET) ?? [];
+  const slots = Array.from({ length: EQUIPMENT_SLOTS }, () => null);
+  for (const item of sent) if (item.slot >= 0 && item.slot < EQUIPMENT_SLOTS) slots[item.slot] = { id: item.id, amount: item.amount };
+  return slots;
+}
 
 /** The inventory the client was last sent, slot by slot: `{ id, amount }` or null (what the player sees, not the server's container). */
 function clientInventory(player, World) {
@@ -390,5 +401,5 @@ function takeClient(player, World) {
 
 module.exports = {
   SENDER_METHODS, MAX_CHAT, MAX_EVENTS,
-  track, clientInventory, clientSkill, lastNpcAnimation, takeMessages, takeClient, emptyClientLog, describe, setCore,
+  track, clientInventory, clientEquipment, clientSkill, lastNpcAnimation, takeMessages, takeClient, emptyClientLog, describe, setCore,
 };

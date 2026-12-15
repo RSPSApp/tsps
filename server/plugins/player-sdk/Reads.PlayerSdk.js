@@ -77,7 +77,7 @@ const CLIENT_READS = [
 const READ_SOURCES = {
   packets: [
     "inventory", "itemAmount", "inventorySlot", "inventoryFull", "hitpoints", "level", "experience", "maxLevel", "runEnergy", "running",
-    "specialEnergy", "specialActive",
+    "specialEnergy", "specialActive", "equipment",
   ],
   static: [
     "generalStoreShop", "presetsLoadButton", "wildernessHotspots", "npcClusters", "npcClusterKeys", "agilityCourses",
@@ -95,7 +95,7 @@ const READ_SOURCES = {
   server: [
     "name", "index", "npcId", "online", "connected", "location", "playerNamed", "self", "isPlayer", "nearbyPlayers", "localPlayers",
     "healthRatio", "overheadPrayers", "teleporting", "forceMoving", "busy", "dying", 
-    "runToggled", "frozen", "equipment", "spellbook", "bankAmount", "bankItems", "presetsOpen",
+    "runToggled", "frozen", "spellbook", "bankAmount", "bankItems", "presetsOpen",
     "autoRetaliate", "clanChannel", "target", "attacker", "interacting", "following", "combatFollowing", "combatStyle",
     "weaponInterface", "staffEquipped", "castingSpell", "autocastSpell", "specialQueued", "special", 
     "specialStyle", "presetAutocastSpell", "prayerActive", "prayersOn", "hasVengeance", "vengeanceReady", "teleblocked", "walkQueue",

@@ -127,8 +127,11 @@ butterflies and moths 95, 1634, 3279, 4051; herbiboar 127, 552, 554, 1858; bird 
   after 6, and recording 4002's (rev 237) jerboas after 49. Ours: 7 for ferrets too (one recorded, 6), and the older 10
   for moths and the other traps' prey (none recorded).
 - Check and Dismantle: the trap's own animation (5212, or 5207 for snares and nets), then two ticks
-  later sound 2632, `You dismantle the trap.` and `You've caught a <creature>.` (spam), then any diary line the
-  catch completes (local 1002659 tick 600). Pitfalls
+  later sound 2632, `You dismantle the trap.` and `You've caught a <creature>.` (spam), then whatever the
+  catch completes (local 1002659 tick 600). Where the rest goes depends on the trap (rsprox captures): a box trap's
+  rumour part comes before the lines (8 of 8 in 1104, 1108, 1118, 1129 and 4002) and its other lines after; a deadfall's
+  catch completes before them (22 of 23 in 1105, 1108 and 1757; its one recorded part came between the two lines, ours
+  before); nets and pitfalls send everything after. Pitfalls
   send the dismantle line at once and `You've caught a <creature>!` a tick later. Collapses:
   `The box trap that you laid has collapsed.`, `The net trap that you set has collapsed.` (spam),
   `The bird snare that you laid has fallen over.` (game), `The deadfall trap that you constructed has

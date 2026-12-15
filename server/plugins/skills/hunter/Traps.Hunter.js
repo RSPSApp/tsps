@@ -2,6 +2,7 @@
 
 const SkillingTimer = require("../SkillingTimer");
 const C = require("./Context.Hunter");
+const Rumours = require("./Rumours.Hunter");
 const { H, ANIM, level, requireLevel, hasTool, distance, nearby, active, available, roll, rewardItems,
   exchange, catchExchange, catchRefusal, drop, xp, chance, begin, finish, hide, removeObject, questComplete } = C;
 
@@ -348,11 +349,15 @@ function collect(event, reset = false, check = true) {
     remove(trap);
     if (caught && def.caughtDismantleAreaSound) trapSound(trap, def.dismantleSound ?? DISMANTLE_SOUND);
     else if (!def.dismantleSoundFirst) player.getPacketSender().sendSound(def.dismantleSound ?? DISMANTLE_SOUND, 1, 0);
+    const success = () => xp(player, trap.xp ?? trap.creature.xp, trap.kind, trap.creature.npc,
+      { catches: trap.catches ?? 1, partRolled: def.partBeforeLines === true });
+    if (caught && def.partBeforeLines) Rumours.rollPart({ player, method: trap.kind, npcId: trap.creature.npc });
+    if (caught && def.successBeforeLines) success();
     for (const line of dismantleLines(trap).slice(def.dismantleTicks === 1 ? 1 : 0)) {
       player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, line);
     }
-    // After the lines: live's diary message for a first catch follows them (local 1002659 tick 600).
-    if (caught) xp(player, trap.xp ?? trap.creature.xp, trap.kind, trap.creature.npc, { catches: trap.catches ?? 1 });
+    // After the lines for most traps: live's diary message for a first catch follows them (local 1002659 tick 600).
+    if (caught && !def.successBeforeLines) success();
     if (reset) begin(player, def.resetDelay ?? RESET_LAY_TICKS, null,
       () => lay(player, kind, location, base, null, def.resetLayTicks ?? null, def.resetSettingLead ?? 0), undefined, { reset: !def.keepsAnimation });
   }, undefined, { reset: !def.keepsAnimation })) return true;

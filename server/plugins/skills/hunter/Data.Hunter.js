@@ -8,9 +8,10 @@ function build(core) {
   // (shown two ticks before the full or failed loc) and the sounds they play (rsprox captures).
   const loc = name => core.CacheDefinitions.getLocId(name);
   // Box traps look for prey every 3 ticks within 2 tiles (a 5x5 square), dismantle a catch with an area
-  // sound at the trap, and Reset lays the new trap in 3 ticks where Lay takes 2.
+  // sound at the trap, and Reset lays the new trap in 3 ticks where Lay takes 2. A rumour's rare part comes before the
+  // dismantle lines (rsprox captures 1104, 1108, 1118, 1129, 4002: 8 of 8).
   const BOX = { face: 2, respawnTicks: 7, layTicks: 2, resetLayTicks: 3, lureTicks: 3, lureRange: 2, layMessage: "You begin setting up the trap.", laySound: 2636,
-    dismantle: 5212, caughtDismantleAreaSound: true, trappingSound: 2627, fullSound: 362,
+    dismantle: 5212, caughtDismantleAreaSound: true, partBeforeLines: true, trappingSound: 2627, fullSound: 362,
     collapse: ["The box trap that you laid has collapsed.", core.ChatType.SPAM] };
   // Net traps: a catch plays 739 with the trapping sound, the player's animations play out, and Reset turns the
   // young tree into its setting loc 4 ticks after the dismantle, starts setting up a tick later and stands a tick after that.
@@ -33,7 +34,8 @@ function build(core) {
     magic: { level: 71, item: I.MAGIC_BOX, lureRange: 2, idle: O.MAGIC_BOX, fail: O.MAGIC_BOX_FAILED, animation: 5212 },
     deadfall: { level: 23, idle: loc("hunting_deadfall_trap"), fail: loc("hunting_deadfall_boulder"), setting: loc("hunting_deadfall_setting"),
       failing: loc("hunting_deadfall_failing"), animation: 5212, knife: true, logs: true, max: 2, layTicks: 1, keepsAnimation: true,
-      layMessage: "You begin setting up a trap.", laySound: 2645, dismantle: 5212, trappingSound: 2631,
+      // What the catch completes comes before the dismantle lines (rsprox captures 1105, 1108, 1757: 22 of 23).
+      successBeforeLines: true, layMessage: "You begin setting up a trap.", laySound: 2645, dismantle: 5212, trappingSound: 2631,
       // rsprox captures (20261112T001359 tick 36, rev 242; rsprox.net 1108 ticks 17710, 18947): Set-trap
       // without the logs or the knife; an untouched deadfall collapses with a game message (1108 tick 19220).
       refusal: "You need some logs and a knife to set a deadfall trap.",

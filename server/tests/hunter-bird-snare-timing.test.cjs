@@ -14,6 +14,7 @@ const SkillingTimer = require("../plugins/skills/SkillingTimer");
 const C = require("../plugins/skills/hunter/Context.Hunter");
 const { H } = C;
 const Traps = require("../plugins/skills/hunter/Traps.Hunter");
+const Rumours = require("../plugins/skills/hunter/Rumours.Hunter");
 
 const BIRD_LANDONTRAP = 5171, HUMAN_LAYTRAP = 5208, SETNOOSE = 2646;
 let core, index = 9600, nearbyNpcs = [], saved = [];
@@ -228,3 +229,33 @@ test("the dismantle lines come before what the catch completes (live 600: diary 
   Traps.check({ player: p, object: trap.objects.at(-1) }); ticks(2);
   assert.deepEqual(log, ["You dismantle the trap.", "You've caught a golden warbler.", "hunter:success"]);
 });
+
+// A rumour's rare part and what the catch completes, each where live sends it (rsprox captures): box traps 1104, 1108,
+// 1118, 1129 and 4002 (8 of 8), nets 1108, 1115 and 1128 (part after), deadfalls 1105, 1108 and 1757 (22 of 23).
+// No recording has a part from a snare: ours follows its other lines.
+const PART = "part", DONE = "hunter:success", LINES = ["You dismantle the trap.", "caught"];
+for (const [kind, creature, order] of [
+  ["box", "CHINCHOMPA", [PART, ...LINES, DONE]],
+  ["bird", "TROPICAL_WAGTAIL", [...LINES, DONE, PART]],
+  ["swamp", "SWAMP_LIZARD", [...LINES, DONE, PART]],
+  ["deadfall", "PYRE_FOX", [DONE, PART, ...LINES]],
+]) {
+  test(`a ${kind} catch with a rumour part sends ${order.join(", ")}`, (t) => {
+    const log = [], { p } = hunter(t, log);
+    const emit = H.api.emitCustomEvent;
+    H.api.emitCustomEvent = (name, request) => { emit(name, request); if (name === "hunter:success") Rumours.success(request); };
+    t.mock.method(p, "sendMessage", (text) => { if (/rare piece/.test(text)) log.push(PART); });
+    t.mock.method(Math, "random", () => 0);
+    const state = Rumours.state(p);
+    state.assignments[3] = { task: Rumours.tasks.findIndex((task) => task.npc === creature), count: 0, found: false };
+    state.active = 3;
+    const object = new core.GameObject(H.data.traps[kind].idle, new core.Location(3322, 3302, 0), 10, 0, null);
+    H.traps.add({ player: p, area: null, kind, state: "caught", location: object.getLocation(), objects: [object], expires: H.tick + 100,
+      creature: H.data.creatures.find((c) => c.npc === core.NpcIdentifiers[creature]) });
+    log.length = 0;
+    Traps.check({ player: p, object }); ticks(3);
+    assert.deepEqual(log.map((line) => (/^You've caught/.test(line) ? "caught" : line)), order);
+    assert.equal(state.assignments[3].count, 1, "one catch counts once");
+    assert.equal(state.assignments[3].found, true);
+  });
+}

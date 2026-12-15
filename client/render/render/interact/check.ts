@@ -458,16 +458,18 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                     mapY: localY,
                     tile: walkTile ? { tileX, tileY, plane: (walkTile as any)?.plane } : undefined,
                     onClick: (_entry, evt?: MouseEvent) => {
-                        try {
-                            if (isServerConnected()) sendInteractStop();
-                        } catch {}
                         // use the tile determined at menu creation
                         // time, not a re-raycast.  The camera may have shifted
                         // while the menu was open, making a second computeTileAt
                         // return the wrong tile.
                         const wx = tileX;
                         const wy = tileY;
+                        // With no tile under the menu (the void) there is nowhere to walk, so
+                        // nothing is sent: the INTERACT_STOP goes out only with a walk (#778).
                         if (wx > 0 && wy > 0) {
+                            try {
+                                if (isServerConnected()) sendInteractStop();
+                            } catch {}
                             const xy = host.toGLClickXY(evt);
                             menuAction(
                                 (wx - baseX) | 0,
@@ -1624,6 +1626,11 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                     try {
                         host.spawnClickCross(clicked, xy, "yellow");
                     } catch {}
+                    host.osrsClient.closeMenu();
+                } else if (isWalk) {
+                    // No tile under the click, such as the void around a dungeon: there is
+                    // nowhere to walk, so nothing is sent. Invoking the entry's menu row, which
+                    // has no tile, sent INTERACT_STOP and a walk to tile (0,0) (#778).
                     host.osrsClient.closeMenu();
                 } else if (typeof idx === "number") {
                     try {

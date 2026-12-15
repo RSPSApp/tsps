@@ -144974,11 +144974,11 @@
               ]
             },
             {
-              "text": "How is business?",
+              "text": "How's business?",
               "steps": [
                 {
                   "type": "call",
-                  "branch": "9Zw96w"
+                  "branch": "duZVL3"
                 }
               ]
             },
@@ -145042,7 +145042,13 @@
               ]
             },
             {
-              "text": "How's business?"
+              "text": "How's business?",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "duZVL3"
+                }
+              ]
             },
             {
               "text": "I'm good, thanks.",
@@ -145164,11 +145170,11 @@
               ]
             },
             {
-              "text": "How is business?",
+              "text": "How's business?",
               "steps": [
                 {
                   "type": "call",
-                  "branch": "9Zw96w"
+                  "branch": "duZVL3"
                 }
               ]
             },
@@ -145607,7 +145613,13 @@
               ]
             },
             {
-              "text": "How's business?"
+              "text": "How's business?",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "duZVL3"
+                }
+              ]
             },
             {
               "text": "I'm good, thanks.",
@@ -155108,9 +155120,9 @@
           "id": "mgdvl_"
         }
       ],
-      "9Zw96w": [
+      "duZVL3": [
         {
-          "player": "How is business?"
+          "player": "How's business?"
         },
         {
           "type": "line",
@@ -155123,7 +155135,7 @@
         {
           "type": "jump",
           "reference": "other",
-          "id": "R6E0T6"
+          "id": "BjqN2L"
         }
       ],
       "Fnjt3U": [
@@ -659241,10 +659253,10 @@
             ]
           },
           {
-            "text": "How is business?",
+            "text": "How's business?",
             "steps": [
               {
-                "player": "How is business?"
+                "player": "How's business?"
               },
               {
                 "npc": "Slow at the moment. Maybe time will make things better. Perhaps you'd like to help by buying something yourself?"
@@ -659252,7 +659264,7 @@
               {
                 "type": "jump",
                 "reference": "other",
-                "id": "R6E0T6"
+                "id": "BjqN2L"
               }
             ]
           },

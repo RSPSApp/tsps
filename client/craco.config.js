@@ -17,6 +17,7 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 
 const JsonMinimizerPlugin = require("json-minimizer-webpack-plugin");
+const { shouldShowRuntimeError } = require("./config/devRuntimeErrors");
 const evalSourceMapMiddleware = require("react-dev-utils/evalSourceMapMiddleware");
 const noopServiceWorkerMiddleware = require("react-dev-utils/noopServiceWorkerMiddleware");
 const redirectServedPath = require("react-dev-utils/redirectServedPathMiddleware");
@@ -217,12 +218,7 @@ module.exports = {
                     ...devServerConfig.client?.overlay,
                     errors: true,
                     warnings: false,
-                    runtimeErrors: (error) => {
-                        if (error instanceof DOMException && error.name === "AbortError") {
-                            return false;
-                        }
-                        return true;
-                    },
+                    runtimeErrors: shouldShowRuntimeError,
                 },
             },
             setupMiddlewares: (middlewares, devServer) => {

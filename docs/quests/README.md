@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-202 quests · ✅ passed: 26 · ⚠️ passed with issues: 29 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 76 · untested: 55
+202 quests · ✅ passed: 26 · ⚠️ passed with issues: 29 · 🔄 in progress: 17 · ❌ failed: 0 · 🔁 needs recheck: 75 · untested: 55
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -24,7 +24,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [At First Light](at-first-light/README.md) | 🔄 in progress | 2026-11-28 | agent | claude-opus-5-5 | 1 |
 | [Bear Your Soul](bear-your-soul/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-sonnet-5-5 | 2 |
 | [Below Ice Mountain](below-ice-mountain/README.md) | 🔁 needs recheck | 2026-11-01 | agent | claude-opus-5-5 | 6 |
-| [Beneath Cursed Sands](beneath-cursed-sands/README.md) | 🔁 needs recheck | 2026-11-03 | agent | DeepSeek V4.1 Flash | 1 |
+| [Beneath Cursed Sands](beneath-cursed-sands/README.md) | 🔄 in progress | 2026-12-14 | agent | claude-opus-5-5 | 11 |
 | [Between a Rock...](between-a-rock/README.md) | 🔄 in progress | 2026-11-13 | agent | claude-opus-5-5 |  |
 | [Big Chompy Bird Hunting](big-chompy-bird-hunting/README.md) | ✅ passed | 2026-10-23 | agent |  | 1 |
 | [Biohazard](biohazard/README.md) | 🔄 in progress |  | agent |  | 2 |

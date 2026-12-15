@@ -125,9 +125,16 @@ test("the actual Arceuus grasp keeps its own cast-time30-cycle visual and impact
   assert.equal(f.graphics.length,1);assert.equal(f.graphics[0].g.getDelay(),30);
   f.land();assert.equal(f.graphics.length,1);assert.equal(f.callbacks.length,1);
 });
-test("the actual ancient AoE keeps its existing impact-time graphic",t=>{
-  const f=fixture(t,{spellName:"ICE_BURST"});assert.equal(f.graphics.length,0);
-  f.land();assert.equal(f.graphics.length,1);assert.equal(f.graphics[0].g.getDelay(),0);assert.equal(f.callbacks.length,1);
+// Live (a capture of every Ancient spell): an Ice Burst's impact graphic goes out with the cast, delayed to the
+// landing (46 + 10 a tile: 76 at 3 tiles), with ice_burst_travel (366) falling on the target from its own tile;
+// the landing sends no second graphic and still runs the spell's impact callback.
+test("an Ice Burst queues its impact graphic with the cast, behind its falling projectile",t=>{
+  const f=fixture(t,{spellName:"ICE_BURST"});
+  assert.deepEqual(f.graphics.map(({g})=>[g.getId(),g.getDelay()]),[[363,76]]);
+  assert.equal(f.projectiles.length,1);
+  // Heights go out x4: live's 172 to 0.
+  assert.deepEqual([f.projectiles[0][4],f.projectiles[0][8],f.projectiles[0][3],f.projectiles[0][5],f.projectiles[0][6]],[366,51,76,43,0],"id, start, end, heights");
+  f.land();assert.equal(f.graphics.length,1);assert.equal(f.callbacks.length,1);
 });
 
 test("an overlapping legacy shot whose encoded end precedes launch keeps the existing fallback",t=>{

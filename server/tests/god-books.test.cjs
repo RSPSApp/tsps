@@ -17,6 +17,7 @@ const tasks = [];
 const prompts = [];
 const itemActions = new Map();
 const itemOnItem = [];
+const events = [];
 class Item { constructor(id, amount) { this.id = id; this.amount = amount; } }
 class CountdownTask { constructor(owner, ticks, run) { this.ticks = ticks; this.run = run; } }
 const api = new Proxy({
@@ -24,11 +25,13 @@ const api = new Proxy({
     Item,
     CountdownTask,
     Animation: class { constructor(id) { this.id = id; } },
+    CombatSpecial: { ensureRestoreTask: (player) => player.restores++, updateBar: (player) => player.bars++ },
     TaskManager: { submit: (task) => tasks.push(task) },
     DialogueChainBuilder: class { add(...entries) { this.entries = entries; return this; } },
     StatementDialogue: class { constructor(index, text) { this.text = text; } },
     EndDialogue: class {},
   },
+  emitCustomEvent: (name, payload) => events.push([name, payload]),
   onItemAction: (name, actions) => itemActions.set(name, actions),
   onItemOnItem: (page, book, handler) => itemOnItem.push([page, book, handler]),
   sendMultiChatboxPrompt: (player, title, ...pairs) => prompts.push({ player, title, pairs }),
@@ -43,17 +46,19 @@ function fakePlayer(inventoryIds, special = 100) {
   const attributes = { [PAGES_ATTRIBUTE]: 0 };
   const slots = inventoryIds.map((id) => new Item(id, 1));
   const player = {
-    messages: [], boxes: [], chat: [], animations: [], varbits: [], special,
+    restores: 0, bars: 0, messages: [], boxes: [], chat: [], animations: [], varbits: [], special,
     getAttribute: (key) => attributes[key],
     setAttribute: (key, value) => { attributes[key] = value; },
     sendMessage(text) { this.messages.push(text); },
     getSpecialPercentage() { return this.special; },
-    setSpecialPercentage(value) { this.special = value; },
+    decrementSpecialPercentage(value) { this.special = Math.max(0, this.special - value); },
     forceChat(text) { this.chat.push(text); },
     performAnimation(animation) { this.animations.push(animation.id); },
     getPacketSender: () => ({ sendVarbit: (id, value) => player.varbits.push([id, value]) }),
     getDialogueManager: () => ({ startDialogues: (chain) => player.boxes.push(chain.entries[0].text) }),
+    getEquipment: () => ({ getAmount: (id) => (player.worn ?? []).filter((w) => w === id).length }),
     getInventory: () => ({
+      getAmount: (id) => slots.filter((slot) => slot?.id === id).length,
       deleteAtSlot: (slot) => { slots[slot] = null; },
       setItem: (slot, item) => { slots[slot] = item; return { refreshItems() {} }; },
     }),
@@ -112,6 +117,7 @@ test("the fourth page completes the book in its slot and clears the pages", () =
 test("every god book and damaged book is registered", () => {
   for (const name of ["Holy book", "Unholy book", "Book of Balance", "Book of War", "Book of Law", "Book of Darkness"]) {
     assert.equal(typeof itemActions.get(name)?.Preach, "function", `${name} has Preach`);
+    assert.equal(itemActions.get(name).Read, itemActions.get(name).Preach, `${name} worn Read preaches`);
   }
   assert.equal(typeof itemActions.get("Damaged book")?.Check, "function");
   assert.equal(itemOnItem.length, 24, "four pages for each of six gods");
@@ -143,6 +149,7 @@ test("Preach opens the four-passage menu; a passage animates, speaks in three be
     task.run();
     assert.equal(player.chat.length, index + 1);
     assert.equal(player.special, index === tasks.length - 1 ? 75 : 100, "paid with the last line");
+    if (index === tasks.length - 1) assert.deepEqual([player.restores, player.bars], [1, 1], "restore started, orb sent");
   });
   assert.equal(player.chat[2], "I now pronounce you united in the law of Armadyl.");
   assert.deepEqual(player.varbits.at(-1), [BUSY_VARBIT, 0]);
@@ -158,4 +165,44 @@ test("a two-line passage speaks twice and pays on the second", () => {
   tasks.forEach((task) => task.run());
   assert.deepEqual(player.chat, ["For thy task is lawful...", "May the blessing of Armadyl be upon thee."]);
   assert.equal(player.special, 75);
+});
+
+test("the fourth page tells Jossik's plugin the book is complete", () => {
+  const player = fakePlayer([ZAROS.damaged, ...ZAROS.pages]);
+  events.length = 0;
+  ZAROS.pages.forEach((page, index) => use(player, page, index + 1, ZAROS.damaged, 0));
+  assert.deepEqual(events.map(([name, payload]) => [name, payload.itemId]), [["jossik:book-completed", ZAROS.complete]]);
+});
+
+test("Preach is ignored while a sermon runs, and picking a passage re-checks energy and book", () => {
+  const player = fakePlayer([ARMADYL.complete], 25);
+  prompts.length = 0;
+  tasks.length = 0;
+  preach({ player, itemId: ARMADYL.complete });
+  const pick = prompts[0].pairs[1];
+  pick(player);
+  pick(player);
+  assert.equal(tasks.length, 3, "the second pick starts nothing");
+  prompts.length = 0;
+  preach({ player, itemId: ARMADYL.complete });
+  assert.equal(prompts.length, 0, "no new menu mid-sermon");
+  tasks.forEach((task) => task.run());
+  assert.equal(player.special, 0);
+  preach({ player, itemId: ARMADYL.complete });
+  assert.equal(player.messages.at(-1), MESSAGES.noSpecial);
+
+  const drained = fakePlayer([ARMADYL.complete], 100);
+  prompts.length = 0;
+  tasks.length = 0;
+  preach({ player: drained, itemId: ARMADYL.complete });
+  drained.special = 0;
+  prompts[0].pairs[1](drained);
+  assert.equal(tasks.length, 0);
+  assert.equal(drained.messages.at(-1), MESSAGES.noSpecial);
+  const lost = fakePlayer([ARMADYL.complete], 100);
+  prompts.length = 0;
+  preach({ player: lost, itemId: ARMADYL.complete });
+  lost.slots[0] = null;
+  prompts[0].pairs[1](lost);
+  assert.equal(tasks.length, 0, "no book, no sermon");
 });

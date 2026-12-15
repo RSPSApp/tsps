@@ -1,13 +1,14 @@
 /**
  * The six god books. A damaged book takes the god's four pages (an item on it; each page is
- * kept per player, not in the book), Check lists which are placed, and the fourth completes the
- * book. A complete book can Preach: a menu of four passages, the player's animation, the
- * passage said overhead in three beats, and 25% special energy paid with the last line.
- * Messages, menu, line timing and the cost are from an rsprox recording of the Armadyl and
+ * kept per player, not in the book), Check lists which are placed in a message box, and the fourth completes the
+ * book (and tells Jossik's plugin, so a lost complete book can be reclaimed). A complete book can Preach: a menu of four passages, the player's animation, the
+ * passage said overhead in three beats, and 25% special energy paid with the last line (the orb updates and
+ * the restore starts). Preach is the inventory option, Read the worn one. Messages, menu, line timing and the cost are from an rsprox recording of the Armadyl and
  * Zaros books (plugins/items/data/god-books.json); the other gods follow the same pattern.
  */
 const data = require("./data/god-books.json");
 
+const BOOK_COMPLETED_EVENT = "jossik:book-completed";
 const PAGES_ATTRIBUTE = "god-books:pages";
 const BITS_PER_GOD = 4;
 const FULL_PAGES = 0b1111;
@@ -28,6 +29,8 @@ const MESSAGES = {
 
 let core;
 let pluginApi;
+/** Players mid-sermon: a second Preach is ignored until the last line. */
+const sermons = new WeakSet();
 const gods = Object.entries(data.gods).map(([name, god], index) => ({ name, index, ...god }));
 const godByDamaged = new Map(gods.map((god) => [god.damaged, god]));
 const godByComplete = new Map(gods.map((god) => [god.complete, god]));
@@ -57,7 +60,7 @@ function messageBox(player, text) {
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text), new EndDialogue(1)));
 }
 
-/** Check on a damaged book: the pages placed and missing, in the chat and a message box. */
+/** Check on a damaged book: the pages placed and missing, in a message box (no recording of Check, so no chat line). */
 function checkPages({ player, itemId }) {
   const god = godByDamaged.get(itemId);
   if (!god) return false;
@@ -92,6 +95,7 @@ function addPage({ player, usedItemId, usedItemSlot, usedWithItemId, usedWithIte
   setPages(player, god, 0);
   inventory.setItem(bookSlot, new core.Item(god.complete, 1)).refreshItems();
   player.sendMessage(MESSAGES.complete);
+  pluginApi.emitCustomEvent(BOOK_COMPLETED_EVENT, { player, itemId: god.complete });
   return true;
 }
 
@@ -99,6 +103,7 @@ function addPage({ player, usedItemId, usedItemSlot, usedWithItemId, usedWithIte
 function preach({ player, itemId }) {
   const god = godByComplete.get(itemId);
   if (!god) return false;
+  if (sermons.has(player)) return true;
   if (player.getSpecialPercentage() < SPECIAL_COST) {
     player.sendMessage(MESSAGES.noSpecial);
     return true;
@@ -108,8 +113,18 @@ function preach({ player, itemId }) {
   return true;
 }
 
+function ownsBook(player, id) {
+  return player.getInventory().getAmount(id) > 0 || player.getEquipment().getAmount(id) > 0;
+}
+
 /** The animation at once, then the passage's lines; the last one pays the special energy. */
 function sermon(god, passage, player) {
+  if (sermons.has(player) || !ownsBook(player, god.complete)) return;
+  if (player.getSpecialPercentage() < SPECIAL_COST) {
+    player.sendMessage(MESSAGES.noSpecial);
+    return;
+  }
+  sermons.add(player);
   const sender = player.getPacketSender();
   const lines = god.passages[passage];
   player.performAnimation(new core.Animation(god.preachSequence));
@@ -119,7 +134,10 @@ function sermon(god, passage, player) {
     core.TaskManager.submit(new core.CountdownTask(player, LINE_TICKS[index], () => {
       player.forceChat(line);
       if (!last) return;
-      player.setSpecialPercentage(Math.max(0, player.getSpecialPercentage() - SPECIAL_COST));
+      player.decrementSpecialPercentage(SPECIAL_COST);
+      core.CombatSpecial.ensureRestoreTask(player);
+      core.CombatSpecial.updateBar(player);
+      sermons.delete(player);
       sender.sendVarbit(BUSY_VARBIT, 0);
     }));
   });
@@ -135,7 +153,7 @@ module.exports = {
     api.persistAttribute(PAGES_ATTRIBUTE, 0);
     api.onItemAction("Damaged book", { Check: checkPages });
     for (const god of gods) {
-      api.onItemAction(god.bookName, { Preach: preach });
+      api.onItemAction(god.bookName, { Preach: preach, Read: preach });
       for (let page = 1; page <= god.pages.length; page++) api.onItemOnItem(`${god.pageName} ${page}`, "Damaged book", addPage);
     }
   },

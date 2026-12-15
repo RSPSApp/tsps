@@ -1,5 +1,5 @@
 {
-  "_source": "Item ids and the sequence ids are from the cache. Messages, menu, timing and the 25% special energy cost are from an rsprox recording of the Armadyl and Zaros books (pages added in order and out of order, a repeated page, another god's page, the completing page, Check and every Preach passage). The passage texts are the Wiki's transcripts of each god book; the recording confirms the Armadyl lines. 'pages' are the four page items, in order; Zaros pages are named 'Ancient page'.",
+  "_source": "Item ids and the sequence ids are from the cache. Messages, menu, timing and the 25% special energy cost are from an rsprox recording of the Armadyl and Zaros books (pages added in order and out of order, a repeated page, another god's page, the completing page, Check and every Preach passage). The passage texts are the Wiki's transcripts of each god book; the recording matches the Armadyl and Zaros lines except that it gives the last Wedding Ceremony line a leading ~, which the Wiki transcript does not have and which is not reproduced. 'pages' are the four page items, in order; Zaros pages are named 'Ancient page'.",
   "gods": {
     "Saradomin": { "bookName": "Holy book", "damaged": 3839, "complete": 3840, "pages": [3827, 3828, 3829, 3830], "pageName": "Saradomin page", "preachSequence": 1335,
       "passages": {

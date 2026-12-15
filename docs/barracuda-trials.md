@@ -36,7 +36,6 @@ Plugin: `server/plugins/skills/sailing/BarracudaTrials.Sailing.js`, with its uni
 | `Selection` | The rank selection (932). |
 | `Run` | Start, the per-tick HUD, out of bounds, completion, the reset button. |
 | `Supplies` | Lost supplies, picked up by sailing past (projectile 3497, sound 10703, XP). |
-| `Hazards` | Rapids, fetid pools, rocks. |
 | `StormClouds` | The Storm Tempor's 61 lightning clouds. |
 | `Tempor` | Rum: collect from the south boat, deliver to Ralph's. |
 | `Jubbly` | Balloon toads, outcrops and the jubblies' hops. |
@@ -124,8 +123,9 @@ varbits and interface packets. In short:
   crystal-flecked resistance. Ralph and Ros name the parts in their tips; the refusal texts are ours.
 - A locked rank's message in the selection.
 - Out of bounds: the captured warning, then the run ends after 17 ticks (10 seconds) outside.
-- Rapids: powerful and deadly rapids' extra (1.5 and 2 tiles a tick; only gentle and strong are
-  captured). A helm too weak takes 15 whatever the rapids' tier (one capture).
+- Rapids: deadly rapids' four stacks of speed, and the 15 powerful and deadly rapids take off a
+  boat whose helm is too weak (only gentle and strong are captured). The rapids and pools are the
+  whole sea's (`Rapids.Sailing.js`, [sailing.md](sailing.md)).
 - Storm clouds: a hit within 3 tiles of the boat's centre (live's hits were 2-7 tiles off it, the
   hull), the slow's length (5 ticks; half a tile a tick, live's most).
 - Portal reach (1 tile around the portal), the return exits never captured (the other portal of

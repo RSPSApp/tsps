@@ -13,7 +13,7 @@
  * - Fog: the safe zone, its markers and the fog's damage;
  * - Loot: keys, chests, crates and the drops of the fallen;
  * - Rewards: Justine's shop (645);
- * - Bots: PvP bots filling the waiting area (world config `LastManStanding:seedBots`).
+ * Bots play it as players do: the last_man_standing bot script (plugins/bots) and its fill rule.
  */
 const Common = require("./lms/Common.LastManStanding");
 const Profile = require("./lms/Profile.LastManStanding");
@@ -26,16 +26,11 @@ const Match = require("./lms/Match.LastManStanding");
 const Fog = require("./lms/Fog.LastManStanding");
 const Loot = require("./lms/Loot.LastManStanding");
 const Rewards = require("./lms/Rewards.LastManStanding");
-const Bots = require("./lms/Bots.LastManStanding");
 
 module.exports = {
   name: "LastManStanding",
   description: "Adds Last Man Standing in Casual, Competitive and High Stakes modes, with ranks, load-outs, stashed belongings and Lisa's supply chest.",
   config: {
-    "LastManStanding:seedBots": {
-      type: "boolean", label: "Seed Last Man Standing with bots", default: true,
-      help: "Fills lobbies with bots that fight on the PvP brain. Turn off for players only.",
-    },
     "LastManStanding:minPlayers": {
       type: "number", label: "Players needed to start", defaultText: "The mode's own minimum (24 for the competitive modes)", integer: true, min: 1,
       help: "Lowest number of players a game needs. Cannot go above the mode's own minimum.",
@@ -57,6 +52,5 @@ module.exports = {
     Fog.attachFog(api);
     Loot.attachLoot(api);
     Rewards.attachRewards(api);
-    Bots.attachBots(api);
   },
 };

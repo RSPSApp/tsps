@@ -253,8 +253,8 @@ function regenerateAmmo(request) {
   // from (each emitter adds `extra`). Not `saved`: a saved shot skips the drop, and the fired ammunition was lost.
   request.extra = Math.max(0, request.extra | 0) + made;
   const extra = made - regenerated;
-  // The shot's target and whether a special fired it (the ammo event carries neither; Ranged's echo needs both).
-  const target = player.getCombat?.()?.getTarget?.() ?? null;
+  // The shot's target (the event's, else the combat target) and whether a special fired it (Ranged's echo needs both).
+  const target = request.target ?? player.getCombat?.()?.getTarget?.() ?? null;
   emitRegenerated({ player, kind: "ammo", itemId: request.itemId ?? -1, amount: made, extra, combat: true, target, special: player.isSpecialActivated?.() === true });
 }
 

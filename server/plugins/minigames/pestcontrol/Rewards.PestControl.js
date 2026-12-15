@@ -91,7 +91,7 @@ function sendExperienceRewards(player) {
   const experience = Object.fromEntries([0, 2, 1, 4, 6, 3, 5].map((stat) => {
     const skill = statSkill(stat);
     const base = xpPerPoint(stat, player.getSkillManager().getMaxLevel(skill));
-    const { multiplier } = core.PluginManager.emitCanGainExperience(player, skill, base);
+    const { multiplier } = core.PluginManager.emitCanGainExperience(player, skill, base, true);
     const xp = base * core.GameConstants.EXPERIENCE_MULTIPLIER * multiplier;
     return [skill.getName(), Math.floor(xp * 10 + 1e-6) / 10];
   }));
@@ -124,7 +124,7 @@ function refusal(player, reward) {
     const claim = { player, minigame: "pest-control", allow: true };
     pluginApi.emitCustomEvent("minigame:xp-reward", claim);
     if (!claim.allow) return "You can't claim experience rewards on this character.";
-    if (core.PluginManager.emitCanGainExperience(player, skill, xp).allow === false)
+    if (core.PluginManager.emitCanGainExperience(player, skill, xp, true).allow === false)
       return "You can't gain experience in that skill right now.";
   } else if (reward.skill && skills.getCurrentLevel(Skill[reward.skill]) < SKILL_LEVEL) {
     return `You need level ${SKILL_LEVEL} ${Skill[reward.skill].getName()} to purchase that item.`;

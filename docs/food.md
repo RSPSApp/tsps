@@ -36,9 +36,9 @@ The full-plugin decoded Eat tests for same-name cabbage variants, energy restora
   pizza."). The eat line and every line after it (the heal line, kebab outcomes, drains) are
   spam messages, which the chat's game filter hides: the rsprox.net index has them as type=spam,
   "It heals some health." alone 38,575 times. The exceptions are the Araxyte venom sac's line
-  (865 sends, all game messages) and the Bottle of wine's two lines (game messages, rec
-  20261111T225402-5ab63b4 tick 26), both marked `"messageType": "game"`. Refusals ("You cannot eat here.", the
-  blighted and area lines) stay game messages.
+  (865 sends, all game messages) and the Bottle of wine's two lines (game messages,
+  Bandit-HaxUnit's local rsprox recording 20261111T225402-5ab63b4 (revision 242) tick 26), both marked
+  `"messageType": "game"`. Refusals ("You cannot eat here.", the blighted and area lines) stay game messages.
 - **Pizzas and baked potatoes (rsprox.net index):** a pizza's first bite is "You eat half of the
   pineapple pizza." (recs 1751, 1827, 1000276-1000352, rev 227) or "You eat half of the meat
   pizza." (rec 1000195), the second "You eat the remaining pineapple pizza.". The topped potatoes
@@ -127,7 +127,7 @@ separate audits; this correction does not establish complete food/potion parity.
 | `special` | `anglerfish`: its heal from the eater's Hitpoints level (the level levelled up to, not the health left) and its overheal (not in combat in a PvP area). |
 | `message`, `messages`, `healMessage`, `afterMessage` | The eat line (or one per bite), the heal line (`null` for none), and a line after it. |
 | `fullHealthMessage` | The line sent in place of the heal line when the bite heals nothing (cooked mystery meat). |
-| `messageType` | `"game"`: the eat line and the lines after it are game messages, not spam (the Araxyte venom sac; the Bottle of wine, rec 20261111T225402-5ab63b4 tick 26). |
+| `messageType` | `"game"`: the eat line and the lines after it are game messages, not spam (the Araxyte venom sac; the Bottle of wine, Bandit-HaxUnit's local rsprox recording 20261111T225402-5ab63b4 (revision 242) tick 26). |
 | `say` | A line the player says overhead as they eat it, on the same tick as the (spam) eat line (the cup of tea). |
 | `sayWhenHealed` | `true`: say `say` only when the bite restored Hitpoints (the Ugthanki kebab's "Yum!"). |
 | `countsEaten` | `false`: eating it leaves the `tracking_food_eaten` varp alone (the Halloween 2020 candies). |
@@ -195,7 +195,8 @@ leave their vessel. Checked 7 November 2026 against the Wiki pages
   punch) heal 9, leave a cocktail glass and print "You drink the cocktail. It tastes great." (Wiki
   pages of each). rsprox captures: the line is spam, with sound 2401 and human_eat; a pineapple
   punch adds a second spam line, "You feel slightly reinvigorated.", even at full health (rsprox
-  948 tick 18256), and a fruit blast sends none (local 20261111T225402-5ab63b4 tick 37). The glass
+  948 tick 18256), and a fruit blast sends none (Bandit-HaxUnit's local rsprox
+  recording 20261111T225402-5ab63b4 (revision 242) tick 37). The glass
   goes to the first free slot once the drink is gone (`leavesInFreeSlot`): the fruit blast drunk
   from slot 14 left the glass in slot 8, the first free one, and the punch's glass took its own
   slot 11, the first free once drunk. Ours: the premades follow their cocktails' captured lines and
@@ -325,9 +326,9 @@ Potions answers a registered drink's first op, and also any later op the cache n
 Karamjan rum's Drink is its fourth op (`inventory:items` op6 on the wire), which the first-op
 hook alone missed.
 
-From [rsprox captures](https://rsprox.net/database). Rec `20261111T225402-5ab63b4` (rev 242, "225402" below) is one
-player with base Attack 64, Defence 61, Strength 58, Magic 70, Cooking 60 and Herblore 50 drinking
-each in turn:
+From [rsprox captures](https://rsprox.net/database), by number, and "225402", Bandit-HaxUnit's local rsprox
+recording 20261111T225402-5ab63b4 (revision 242), in which one player with base Attack 64, Defence 61,
+Strength 58, Magic 70, Cooking 60 and Herblore 50 drinks each in turn:
 
 | Drink | Recording (tick) | Lines (spam) | Slot after | Levels sent |
 | --- | --- | --- | --- | --- |

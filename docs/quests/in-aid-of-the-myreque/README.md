@@ -12,8 +12,8 @@ travel:
 ---
 # In Aid of the Myreque
 
-Aligned with a full live playthrough: an rsprox capture of the whole quest, revision 242 (the
-user's own recording, stages 0 to 430; ticks below are its server ticks). The library books were
+Aligned with a full live playthrough: Bandit-HaxUnit's local rsprox recording "In Aid of the Myreque"
+(revision 242, stages 0 to 430; ticks below are its server ticks). The library books were
 aligned earlier with rsprox.net recording 365 (below). Code: `server/plugins/quests/quests/InAidOfTheMyreque.Quest.js`
 and its units in `server/plugins/quests/inaid/`.
 

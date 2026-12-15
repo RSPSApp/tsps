@@ -6,6 +6,7 @@
 // (sailing-parts.json). Column meanings are in docs/sailing-osrs-reference.md.
 const { CacheDefinitions } = require("../../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
 const { content, boatType } = require("./SailingContent.Sailing");
+const { facilityStats } = require("./BoatFacilities.Sailing");
 
 /**
  * Where each part's option list and fields are, per part table. The lists are table 166's
@@ -48,7 +49,9 @@ const STAT = {
   speedCap: 25,
   extraAcceleration: 26,
   speedBoostDuration: 27,
+  fetidWaterResistance: 29,
   crystalFleckedResistance: 30,
+  tangledKelpResistance: 31,
   icySeasResistance: 32,
 };
 /** Acceleration without camphor-or-better sails (0.5 tiles). */
@@ -87,6 +90,11 @@ function brazierStats(boat) {
   return stats >= 0 ? CacheDefinitions.getDbRow(stats) : undefined;
 }
 
+/** Whether a facility on the boat (the inoculation station) keeps fetid water out: its stats row says so. */
+function fetidWaterResistance(boat) {
+  return Math.max(0, ...facilityStats(boat).map((row) => row.int(STAT.fetidWaterResistance, 0)));
+}
+
 /** The boat's stats from its parts: HP is the hull's plus the keel's, and so on. */
 function statsFromParts(hull, keel, sails, helm, brazier) {
   const stat = (row, column) => row?.int(column) ?? 0;
@@ -100,12 +108,16 @@ function statsFromParts(hull, keel, sails, helm, brazier) {
     stormResistance: stat(sails, STAT.stormResistance),
     rapidResistance: stat(helm, STAT.rapidResistance),
     crystalFleckedResistance: stat(keel, STAT.crystalFleckedResistance),
+    tangledKelpResistance: stat(helm, STAT.tangledKelpResistance),
     icySeasResistance: stat(brazier, STAT.icySeasResistance),
   };
 }
 
 function boatStats(boat) {
-  return statsFromParts(...["hull", "keel", "sails", "helm"].map(part => partStats(boat, part)), brazierStats(boat));
+  return {
+    ...statsFromParts(...["hull", "keel", "sails", "helm"].map(part => partStats(boat, part)), brazierStats(boat)),
+    fetidWaterResistance: fetidWaterResistance(boat),
+  };
 }
 
 /** A temporary boat's authored type row has parts, without any owned boat slot or tiers. */

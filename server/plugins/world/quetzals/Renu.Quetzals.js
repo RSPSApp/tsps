@@ -62,7 +62,7 @@ function unlock({ player }) {
 
 /** A finished Twilight's Promise means Renu is the player's, however the quest was finished. */
 function unlockOnLogin({ player }) {
-  if (!player || player.isPlayerBot?.() === true) return;
+  if (!player) return;
   if (!Common.renuUnlocked(player)) {
     if (Common.questComplete(player, TWILIGHTS_PROMISE)) unlock({ player });
     return;

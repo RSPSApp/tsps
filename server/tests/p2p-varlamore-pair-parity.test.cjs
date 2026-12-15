@@ -330,10 +330,9 @@ test('Ruff desktop recovery waits for the real Welcome Play root swap before mou
 });
 
 test('Ruff skip-Welcome accounts resume after bootstrap, while logout cancels queued recovery', async () => {
-  for(const kind of ['mobile','new','bot','wilderness']) {
+  for(const kind of ['mobile','new','wilderness']) {
     const h=harness('ARuffSituation'), p=player(); require('../plugins/interface/WelcomeScreen.plugin').register(h.api);
     if(kind==='mobile')p.attrs.set('mobile-client',true);
-    if(kind==='bot')p.isPlayerBot=()=>true;
     if(kind==='wilderness')p.moveTo(new core.Location(3200,3600,0));
     p.attrs.set('a-ruff-situation:stage-version',1); h.quest.setStage(p,85);
     h.hooks.onPlayerLogin.forEach(fn=>fn({player:p,isNewAccount:kind==='new'}));

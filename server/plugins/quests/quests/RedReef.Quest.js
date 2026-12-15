@@ -618,7 +618,7 @@ module.exports = function registerRedReefQuest(api) {
 
   /** Keeps each player's quest NPCs in step with their stage (call on change/login). */
   function ensureSpawns(player) {
-    if (!player || player.isPlayerBot?.() === true || !quest) return;
+    if (!player || !quest) return;
     const stage = quest.getStage(player);
     const state = questSpawns.get(player) ?? {
       spencer: null,

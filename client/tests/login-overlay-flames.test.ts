@@ -136,6 +136,25 @@ test("WebGL stops an uploaded flame texture on world changes and resumes when en
             renderer.caretBlinkMs = 510;
             update();
             assert.equal(uiUploads, 4, "form, name, response and caret all update immediately");
+
+            // A world's own art arrives after its welcome screen is drawn (refreshClientBackground
+            // resolves later), and the welcome screens have no caret to redraw it.
+            for (const loginIndex of [LoginIndex.WELCOME, LoginIndex.WELCOME_DISPLAY_NAME]) {
+                state.loginIndex = loginIndex;
+                renderer.customTitleBackgroundImage = undefined;
+                update();
+                update();
+                uiUploads = 0;
+                const worldA = { width: 765, height: 503, close() {} } as unknown as ImageBitmap;
+                renderer.customTitleBackgroundImage = worldA;
+                update();
+                assert.equal(uiUploads, 1, `world art arriving on login screen ${loginIndex} redraws it`);
+                update();
+                assert.equal(uiUploads, 1, "and only once");
+                renderer.customTitleBackgroundImage = { width: 765, height: 503, close() {} } as unknown as ImageBitmap;
+                update();
+                assert.equal(uiUploads, 2, "another world's art replacing it redraws too");
+            }
         } finally {
             Object.assign(globalThis, { performance: originalClock });
         }

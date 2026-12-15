@@ -109,7 +109,8 @@ function within(sites, query) {
  */
 function objectSites(query = {}) {
   if (!built) return [];
-  const pattern = query.name instanceof RegExp ? query.name : null;
+  // A script's RegExp comes from another realm, so `instanceof` fails for it.
+  const pattern = Object.prototype.toString.call(query.name) === "[object RegExp]" ? query.name : null;
   const wanted = pattern ? null : lower(query.name);
   const out = [];
   for (const [key, sites] of built.byName) {

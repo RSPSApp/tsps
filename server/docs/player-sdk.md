@@ -672,10 +672,9 @@ script, `stop_execution` ends it.
 4. Bots read what a client sees and act only through clicks; account setup is the plan's.
 
 
-## `sdk.mapIcons` and `sdk.mapKinds`: the world map's icons
+## `sdk.objectSites`: where things are on the world map
 
-A client can open the world map, so its icons are a client read: `sdk.mapIcons({ kind, group, near, radius, limit })` returns
-`{ kind, name, group, x, y, z }` (nearest first with `near`) and `sdk.mapKinds()` lists the icon kinds with counts. Groups are
-bank, altar, shop, fishing, mining, agility, quest, slayer and so on. **Limit:** the cache names an icon only when the map draws
-a label (shops, quests, Slayer masters, dungeons...). Unlabelled icons (bank, altar and similar sprites) have no name in the
-cache and are not listed yet; find those through `sdk.findObject` as before.
+A player looks up where things are on the wiki's map, so `sdk.objectSites({ name, near, radius, limit })` returns
+`{ name, id, x, y, z }` for every placement of an object of that name anywhere in the world (nearest first with `near`):
+banks, anvils, ranges, altars. It is static placement read from the server's own map, so it is always current.
+

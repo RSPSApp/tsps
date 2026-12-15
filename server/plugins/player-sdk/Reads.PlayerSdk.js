@@ -53,7 +53,7 @@ const CLIENT_READS = [
   // static game data a player looks up (the wiki): where monsters spawn, agility courses, Slayer task monsters
   "npcClusters", "npcClusterKeys", "agilityCourses", "slayerTaskMonsters",
   // the world map (static: the cache's map icons, placed in the world)
-  "mapIcons", "mapKinds", "objectSites", "salvageSites",
+  "objectSites", "salvageSites",
   // game rules and recipes a player knows
   "skillActive", "fishingOption", "fishingTool", "cookable", "fireNames", "logIds", "canBurn",
   "fireTileClear", "smeltingRecipe", "catalogObjectIds", "bestTool", "agilityLap", "sailing", "questComplete",
@@ -75,10 +75,13 @@ const CLIENT_READS = [
 //             client does. Entities other than the player (other players, NPCs) reach a client as update blocks, not packets
 //             the mirror records, so they stay here until the mirror records them.
 const READ_SOURCES = {
-  packets: ["inventory", "itemAmount", "inventorySlot", "inventoryFull"],
+  packets: [
+    "inventory", "itemAmount", "inventorySlot", "inventoryFull", "hitpoints", "level", "experience", "maxLevel", "runEnergy", "running",
+    "specialEnergy", "specialActive",
+  ],
   static: [
     "generalStoreShop", "presetsLoadButton", "wildernessHotspots", "npcClusters", "npcClusterKeys", "agilityCourses",
-    "slayerTaskMonsters", "mapIcons", "mapKinds", "objectSites", "salvageSites", "fishingTool", "fireNames", "logIds",
+    "slayerTaskMonsters", "objectSites", "salvageSites", "fishingTool", "fireNames", "logIds",
     "smeltingRecipe", "catalogObjectIds", "tileBlocked", "water", "nearestIndexedObject", "objectExists", "objectOptions",
     "objectsNamed", "bankBooths", "worldTag", "questComplete",
   ],
@@ -91,10 +94,10 @@ const READ_SOURCES = {
   own: ["client", "forceChat", "setAttribute", "attribute", "log"],
   server: [
     "name", "index", "npcId", "online", "connected", "location", "playerNamed", "self", "isPlayer", "nearbyPlayers", "localPlayers",
-    "healthRatio", "overheadPrayers", "teleporting", "forceMoving", "busy", "dying", "hitpoints", "level", "experience", "maxLevel",
-    "runEnergy", "running", "runToggled", "frozen", "equipment", "spellbook", "bankAmount", "bankItems", "presetsOpen",
+    "healthRatio", "overheadPrayers", "teleporting", "forceMoving", "busy", "dying", 
+    "runToggled", "frozen", "equipment", "spellbook", "bankAmount", "bankItems", "presetsOpen",
     "autoRetaliate", "clanChannel", "target", "attacker", "interacting", "following", "combatFollowing", "combatStyle",
-    "weaponInterface", "staffEquipped", "castingSpell", "autocastSpell", "specialQueued", "special", "specialEnergy", "specialActive",
+    "weaponInterface", "staffEquipped", "castingSpell", "autocastSpell", "specialQueued", "special", 
     "specialStyle", "presetAutocastSpell", "prayerActive", "prayersOn", "hasVengeance", "vengeanceReady", "teleblocked", "walkQueue",
     "walkQueueSize", "findObjects", "objectOnRoute", "npcsNear", "skillActive", "sailing", "timerActive", "timerTicksLeft",
   ],

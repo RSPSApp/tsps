@@ -154,6 +154,7 @@ function newState() {
     prompt: null, creationMenu: null, hint: null,
     graphics: [], projectiles: [],
     playerOptions: new Map(), interactionMode: null, multi: 0, specialActive: false,
+    skills: new Map(), runEnergy: 0, running: false, specialEnergy: 0,
     quickPrayers: false, tab: null, destination: null, chatModes: null, running: null,
     rejectedOps: 0,
   };
@@ -177,6 +178,17 @@ function track(player, World) {
   const event = (method, args) => {
     state.eventSerial += 1;
     push(state.events, { serial: state.eventSerial, tick: tick(), method, args: args.map((arg) => describe(arg)) }, MAX_EVENTS);
+  };
+  const remember = (skill) => {
+    const manager = player.getSkillManager?.();
+    if (!manager || !skill) return;
+    state.skills.set(skill.getIndex?.() ?? skill, {
+      level: Number(manager.getCurrentLevel(skill)), max: Number(manager.getMaxLevel(skill)), xp: Number(manager.getExperience(skill)),
+    });
+  };
+  const rememberRun = () => {
+    state.runEnergy = Number(player.getRunEnergy?.() ?? 0);
+    state.running = player.isRunningReturn?.() === true;
   };
   // `record` updates the mirror before the real method runs.
   const records = {
@@ -269,6 +281,12 @@ function track(player, World) {
     sendPlayerOption: (slot, option) => state.playerOptions.set(slot, option),
     sendMultiIcon: (value) => { state.multi = value; },
     sendSpecialAttackState: (active) => { state.specialActive = active === true; },
+    // The client shows what it was last sent: a skill's level, base level and experience, the run orb, the special bar.
+    sendSkill: (skill) => remember(skill),
+    sendSkillsSnapshot: () => { for (const skill of core?.Skill?.values?.() ?? []) remember(skill); },
+    sendRunEnergy: () => rememberRun(),
+    sendRunStatus: () => rememberRun(),
+    updateSpecialAttackOrb: () => { state.specialEnergy = Number(player.getSpecialPercentage?.() ?? 0); },
     sendQuickPrayersState: (active) => { state.quickPrayers = active === true; },
     sendTab: (id) => { state.tab = id; },
     sendDestination: (x, y) => { state.destination = { x, y }; },
@@ -304,7 +322,11 @@ function track(player, World) {
       }
     };
   }
-  // What the client holds from the start: its inventory as last sent (login sent it before anything was recorded).
+  // What the client holds from the start (login sent it before anything was recorded): skills, run orb, special bar.
+  for (const skill of core?.Skill?.values?.() ?? []) remember(skill);
+  rememberRun();
+  state.specialEnergy = Number(player.getSpecialPercentage?.() ?? 0);
+  // Its inventory as last sent (login sent it before anything was recorded).
   state.widgetItems.set(INVENTORY_WIDGET, itemList(player.getInventory?.()?.getItems?.() ?? []));
   const animate = player.performAnimation?.bind(player);
   if (animate) {
@@ -325,6 +347,11 @@ function clientInventory(player, World) {
   const slots = Array.from({ length: INVENTORY_SLOTS }, () => null);
   for (const item of sent) if (item.slot >= 0 && item.slot < INVENTORY_SLOTS) slots[item.slot] = { id: item.id, amount: item.amount };
   return slots;
+}
+
+/** A skill as the client last showed it: `{ level, max, xp }` (current level, base level, experience). */
+function clientSkill(player, World, skill) {
+  return track(player, World).skills.get(skill.getIndex?.() ?? skill) ?? { level: 0, max: 0, xp: 0 };
 }
 
 // The core API, for the private-message text decode; set by PlayerSdk.plugin.js at register.
@@ -363,5 +390,5 @@ function takeClient(player, World) {
 
 module.exports = {
   SENDER_METHODS, MAX_CHAT, MAX_EVENTS,
-  track, clientInventory, lastNpcAnimation, takeMessages, takeClient, emptyClientLog, describe, setCore,
+  track, clientInventory, clientSkill, lastNpcAnimation, takeMessages, takeClient, emptyClientLog, describe, setCore,
 };

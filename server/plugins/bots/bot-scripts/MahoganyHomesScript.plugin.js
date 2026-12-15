@@ -158,7 +158,13 @@ async function run(ctx) {
     if (!home) throw new Error(`Cannot find ${contract.client}'s home`);
     await supply(ctx, { [PLANKS[contract.tier]]: 12, "Steel bar": 3 });
     await withdraw(ctx, { Coins: FARES });
-    await actions.walkTo(home.x, home.y, 4, { z: home.z ?? 0, timeoutTicks: TRIP_TICKS });
+    // A long trip can end early (a stop at a route's break); keep going until the home is near.
+    for (let leg = 0; leg < 6; leg++) {
+      const here = S.location(self);
+      if (Math.max(Math.abs(here.x - home.x), Math.abs(here.y - home.y)) <= 8) break;
+      const walked = await actions.walkTo(home.x, home.y, 4, { z: home.z ?? 0, timeoutTicks: TRIP_TICKS });
+      if (!walked.success) log(`Walk to ${contract.client}'s home stopped: ${walked.message}`);
+    }
     let jobs = jobsInView(sdk);
     for (const z of jobs.length ? [] : [1]) {
       // Some homes (Jess's) keep the work upstairs.

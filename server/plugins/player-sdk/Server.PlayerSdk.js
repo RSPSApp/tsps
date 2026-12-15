@@ -456,6 +456,8 @@ class BotServer {
 
   /** Run energy, 0 to 100. */
   runEnergy(handle) {
+    const view = this.#clientState(handle);
+    if (view) return view.runEnergy;
     return BotServer.playerOf(handle)?.getRunEnergy?.() ?? 0;
   }
 
@@ -463,6 +465,13 @@ class BotServer {
    * The inventory this script's own client shows (the packets the server sent it), slot by slot, or null when this is not a
    * script's own player (the world and the agent MCP read the server's container).
    */
+  #clientState(handle) {
+    if (this.actor !== "self") return null;
+    const player = BotServer.playerOf(handle);
+    if (!player || player !== (this.ownPlayer ?? this.core.World.getPlayerByName(this.username))) return null;
+    return require("./ClientView.PlayerSdk").track(player, this.core.World);
+  }
+
   #clientInventory(handle) {
     if (this.actor !== "self") return null;
     const player = BotServer.playerOf(handle);
@@ -568,6 +577,8 @@ class BotServer {
 
   /** Exact hitpoints now (a client sees only a health bar, and only in combat). */
   hitpoints(handle) {
+    const view = this.#clientState(handle);
+    if (view) return view.skills.get(this.core.Skill.HITPOINTS.getIndex())?.level ?? 0;
     return BotServer.playerOf(handle)?.getHitpoints?.() ?? 0;
   }
 
@@ -600,16 +611,22 @@ class BotServer {
 
   /** A skill's current (boosted or drained) level: any player's, which a client cannot see. */
   level(handle, skill) {
+    const view = this.#clientState(handle);
+    if (view) return view.skills.get(skillOf(this.core, skill).getIndex())?.level ?? 0;
     return Number(BotServer.playerOf(handle)?.getSkillManager?.()?.getCurrentLevel?.(skillOf(this.core, skill)) ?? 0);
   }
 
   /** A skill's experience. */
   experience(handle, skill) {
+    const view = this.#clientState(handle);
+    if (view) return view.skills.get(skillOf(this.core, skill).getIndex())?.xp ?? 0;
     return Number(BotServer.playerOf(handle)?.getSkillManager?.()?.getExperience?.(skillOf(this.core, skill)) ?? 0);
   }
 
   /** A skill's base level. */
   maxLevel(handle, skill) {
+    const view = this.#clientState(handle);
+    if (view) return view.skills.get(skillOf(this.core, skill).getIndex())?.max ?? 0;
     return Number(BotServer.playerOf(handle)?.getSkillManager?.()?.getMaxLevel?.(skillOf(this.core, skill)) ?? 0);
   }
 
@@ -739,6 +756,8 @@ class BotServer {
 
   /** The player's special attack energy, in percent. */
   specialEnergy(handle) {
+    const view = this.#clientState(handle);
+    if (view) return view.specialEnergy;
     return Number(BotServer.playerOf(handle)?.getSpecialPercentage?.() ?? 0);
   }
 
@@ -797,6 +816,8 @@ class BotServer {
 
   /** Whether the player's special attack is switched on. */
   specialActive(handle) {
+    const view = this.#clientState(handle);
+    if (view) return view.specialActive === true;
     return BotServer.playerOf(handle)?.isSpecialActivated?.() === true;
   }
 
@@ -922,6 +943,8 @@ class BotServer {
 
   /** Whether the player is running now (its run setting, as the client's run orb shows it). */
   running(handle) {
+    const view = this.#clientState(handle);
+    if (view) return view.running;
     return BotServer.playerOf(handle)?.isRunningReturn?.() === true;
   }
 
@@ -1307,27 +1330,12 @@ class BotServer {
   }
 
   /**
-   * The world map's icons (banks, altars, shops, fishing spots, mines, agility courses, quest starts, Slayer masters...), as a
-   * player reads them on the map: `{ kind, name, group, x, y, z }` each. `query`: `kind` (the icon's name or part of it), `group`
-   * ("bank", "altar", "shop", "fishing", "mining", "agility", "quest", "slayer", ...), `near` ({ x, y, z? }) with `radius`, `limit`
-   * (default 50); nearest first with `near`.
-   */
-  mapIcons(query = {}) {
-    return require("./MapIcons.PlayerSdk").icons(query);
-  }
-
-  /**
    * Where objects with this name are placed, anywhere in the world, as the wiki's map lists them: `{ name, id, x, y, z }` each (and
    * `distance` with `near`). `query`: `name` (the object's name, or a RegExp), `near` ({ x, y, z? }) with `radius`, `limit` (default
    * 50). Static placement (a bank booth, an anvil, a range, an altar); it does not say what is there now. Read live from the world's map.
    */
   objectSites(query = {}) {
     return require("./MapIcons.PlayerSdk").objectSites(query);
-  }
-
-  /** The kinds of icon the world map shows: `{ kind, name, group, count }` each. */
-  mapKinds() {
-    return require("./MapIcons.PlayerSdk").kinds();
   }
 
   /** The keys a cluster kind groups by (lower case): the names to ask `npcClusters` about, e.g. every attackable monster's name. */

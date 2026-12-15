@@ -1,18 +1,11 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { groupOf, slug } = require("../plugins/player-sdk/MapIcons.PlayerSdk");
 const { CLIENT_READS } = require("../plugins/player-sdk/Reads.PlayerSdk");
 
-test("the map reads are client reads (a player sees the world map)", () => {
-  assert.ok(CLIENT_READS.includes("mapIcons"));
-  assert.ok(CLIENT_READS.includes("mapKinds"));
-});
-
-test("icon names are grouped and slugged", () => {
-  assert.equal(groupOf("Fishing spot"), "fishing");
-  assert.equal(groupOf("Slayer Master"), "slayer");
-  assert.equal(slug("Fishing  Spot!"), "fishing spot");
+test("the world's object sites are a client read (a player looks them up on the wiki)", () => {
+  assert.ok(CLIENT_READS.includes("objectSites"));
+  assert.ok(!CLIENT_READS.includes("mapIcons") && !CLIENT_READS.includes("mapKinds"));
 });
 
 test("a script's notebook is only its own 'script:' keys; npcsNear is capped at the view distance", () => {

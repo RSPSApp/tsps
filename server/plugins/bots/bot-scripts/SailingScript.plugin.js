@@ -4,6 +4,8 @@
 // the nearest raised shipwreck its Sailing level allows, lowers the sails beside it, deploys its salvaging hook and
 // drops the salvage when the bag is full, then the next wreck. Through the player SDK only.
 
+const { withHidden } = require("../../player-sdk/Reads.PlayerSdk");
+
 const near = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 // A hook reaches 8 tiles from the deck; the boat stops a little inside that.
 const STOP_TILES = 5;
@@ -48,7 +50,7 @@ async function run(ctx) {
       for (const name of new Set(sdk.getInventory().map((item) => item.name))) if (SALVAGE.test(name)) await actions.dropItem(name);
     }
     const at = S.sailing(self).at;
-    const wreck = nearestWreck(S.shipwrecks(), at, level, params.range);
+    const wreck = nearestWreck(withHidden(sdk).shipwrecks(), at, level, params.range);
     if (!wreck) {
       log(`No shipwreck for Sailing ${level} within ${params.range} tiles`);
       await sdk.waitForTicks(50);
@@ -60,7 +62,7 @@ async function run(ctx) {
     const before = sdk.getInventory().length;
     await actions.interactLoc(hook, "Deploy");
     // Salvage comes in until the bag is full or the wreck sinks.
-    await sdk.waitForCondition(() => sdk.getInventory().length >= 28 || !S.shipwrecks().some((each) => each.x === wreck.x && each.y === wreck.y), 300).catch(() => null);
+    await sdk.waitForCondition(() => sdk.getInventory().length >= 28 || !withHidden(sdk).shipwrecks().some((each) => each.x === wreck.x && each.y === wreck.y), 300).catch(() => null);
     state.salvaged = (state.salvaged ?? 0) + Math.max(0, sdk.getInventory().length - before);
   }
   return "stop";

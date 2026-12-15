@@ -39,7 +39,6 @@ const CLIENT_READS = [
   // game rules and recipes a player knows
   "skillActive", "fishingOption", "fishingTool", "cookable", "fireNames", "logIds", "canBurn",
   "fireTileClear", "smeltingRecipe", "catalogObjectIds", "bestTool", "agilityLap", "sailing",
-  "shipwrecks",
   // the script's own: clicks, speech, bookkeeping, log
   "client", "forceChat", "setAttribute", "log",
 ];
@@ -48,7 +47,7 @@ const HIDDEN_READS = [
   "isBot", "instance", "worldTag", "config", "ask", "owner", "npcClusters", "npcClusterKeys",
   "slayerTaskMonsters", "agilityCourses", "mahoganyContract", "nexFight", "recentDamagers",
   "damagedBy", "timerActive", "timerTicksLeft", "hitpointsAfterPendingDamage",
-  "realPlayersInWilderness", "realPlayers", "allPlayers", "on", "every", "vengeanceReady",
+  "realPlayersInWilderness", "realPlayers", "allPlayers", "on", "every", "vengeanceReady", "shipwrecks",
 ].filter((name) => !CLIENT_READS.includes(name));
 
 const delegate = (viewOf, name) => function (...args) {

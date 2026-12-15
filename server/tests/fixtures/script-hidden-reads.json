@@ -23,6 +23,9 @@
   "QuestScript.plugin.js": [
     "ask"
   ],
+  "SailingScript.plugin.js": [
+    "shipwrecks"
+  ],
   "SlayerScript.plugin.js": [
     "npcClusters",
     "slayerTaskMonsters"

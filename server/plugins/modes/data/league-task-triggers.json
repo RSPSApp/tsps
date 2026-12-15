@@ -1050,6 +1050,8 @@
     "chop-a-log-from-a-potato-tree": {"kind": "deed", "event": "woodcutting:success", "place": "potato-trees", "count": 1}
   },
   "6": {
+    "achieve-your-first-level-5": {"kind":"any-level","level":5,"excluding":["HITPOINTS","RUNECRAFTING"]},
+    "achieve-your-first-level-10": {"kind":"any-level","level":10,"excluding":["HITPOINTS"]},
     "defeat-a-jaguar-without-taking-any-damage-from-it": {"kind":"kill","npcs":["Jaguar","Jaguar warrior"],"noDamage":true,"count":1},
     "obtain-the-temple-key": {"kind": "deed", "event": "forthos:temple-key-taken", "count": 1},
     "enter-the-fishing-guild": {"kind": "deed", "event": "fishing-guild:entered", "count": 1},

@@ -2174,7 +2174,8 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   Wiki's Demonic_Pacts_League/Tasks page (`{{DPLTaskRow}}`) joins by its `id`, which is the cache
   position for every row, for the requirements, `pactTask` (79 tasks that award a pact point) and
   the description a trigger is derived from (it keeps "(not including Agility and Hitpoints)",
-  which the cache's shorter text drops); the cache's name wins where the Wiki's differs ("Fully
+  which the cache's shorter text drops; live counts Agility for the first level 5 and 10, rec 1098
+  ticks 476 and 820, so league-task-triggers.json overrides those two); the cache's name wins where the Wiki's differs ("Fully
   clear a dense jungle", the Wiki's "Chop a dense jungle"). The client needs no overrides for it,
   so `league:content-rows` adds none.
 - **The list** (`league_tasks`, 657; `data/league-task-list.json` holds every id below). As the

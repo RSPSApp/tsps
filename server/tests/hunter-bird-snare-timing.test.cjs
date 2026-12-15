@@ -67,8 +67,8 @@ function click(p, x, kind = core.ItemIdentifiers.BIRD_SNARE) {
   Traps.activate({ player: p, itemId: kind });
 }
 
-function bird(t, at) {
-  const npc = core.NPC.create(core.NpcIdentifiers.GOLDEN_WARBLER, at.clone());
+function bird(t, at, id = core.NpcIdentifiers.GOLDEN_WARBLER) {
+  const npc = core.NPC.create(id, at.clone());
   npc.setRegistered(true); npc.setNeedsPlacement(false);
   const animations = [];
   t.mock.method(npc, "performAnimation", (a) => { animations.push(a.getId()); });
@@ -182,6 +182,34 @@ for (const [name, roll, closed] of [["caught", 0, "caught"], ["missed", 0.9999, 
     }
   });
 }
+
+// rsprox captures, rev 230-243: 1,299 catches at rotation 2.
+for (const [from, dx, dy, suffix] of [["north", 0, 1, "s"], ["south", 0, -1, "n"], ["east", 1, 0, "w"], ["west", -1, 0, "e"]]) {
+  test(`a box trap closing on a chinchompa from the ${from} shows the _${suffix} loc, and it is back after 7 ticks`, (t) => {
+    const { p } = hunter(t);
+    t.mock.method(Math, "random", () => 0);
+    click(p, 3323, core.ItemIdentifiers.BOX_TRAP); ticks(2);
+    const [trap] = traps(p);
+    p.setLocation(new core.Location(3318, 3302, 0));
+    const { npc } = bird(t, trap.location.clone().add(dx, dy), core.NpcIdentifiers.CHINCHOMPA);
+    while (trap.state === "idle") tick();
+    npc.setLocation(trap.location.clone()); tick();
+    assert.equal(trap.state, "closing");
+    assert.equal(trap.objects[0].getId(), core.CacheDefinitions.getLocId(`hunting_boxtrap_trapping_chinchompa_${suffix}`));
+    assert.equal(trap.objects[0].getFace(), 2);
+    ticks(6); assert.equal(npc.isVisible(), false);
+    tick(); assert.equal(npc.isVisible(), true);
+  });
+}
+
+test("a fight cancels a snare clicked on the tick the timer is up, as any other set-up", (t) => {
+  const { p } = hunter(t);
+  click(p, 3323); ticks(3); ticks(4);
+  t.mock.method(p.getCombat(), "getAttacker", () => ({}));
+  click(p, 3325); tick();
+  assert.equal(traps(p).length, 1);
+  assert.equal(H.actions.has(p), false);
+});
 
 test("a bird on a snare that goes away is let go", (t) => {
   const { trap, npc } = landed(t, 0);

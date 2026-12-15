@@ -9,7 +9,7 @@ function build(core) {
   const loc = name => core.CacheDefinitions.getLocId(name);
   // Box traps look for prey every 3 ticks within 2 tiles (a 5x5 square), dismantle a catch with an area
   // sound at the trap, and Reset lays the new trap in 3 ticks where Lay takes 2.
-  const BOX = { face: 2, respawnTicks: 6, layTicks: 2, resetLayTicks: 3, lureTicks: 3, lureRange: 2, layMessage: "You begin setting up the trap.", laySound: 2636,
+  const BOX = { face: 2, respawnTicks: 7, layTicks: 2, resetLayTicks: 3, lureTicks: 3, lureRange: 2, layMessage: "You begin setting up the trap.", laySound: 2636,
     dismantle: 5212, caughtDismantleAreaSound: true, trappingSound: 2627, fullSound: 362,
     collapse: ["The box trap that you laid has collapsed.", core.ChatType.SPAM] };
   // Net traps: a catch plays 739 with the trapping sound, the player's animations play out, and Reset turns the

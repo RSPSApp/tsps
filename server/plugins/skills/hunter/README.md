@@ -113,17 +113,19 @@ butterflies and moths 95, 1634, 3279, 4051; herbiboar 127, 552, 554, 1858; bird 
 - Each trap state sends the cache's `add_overlaytimer_loc` timer: yellow while it waits, green on a
   catch, red when it failed.
 - A catch shows the creature's trapping loc (the cache's `_full_` loc renamed `_trapping_`, or
-  `_catching_` for saplings; box traps add the side the creature came from) and a miss the failing
+  `_catching_` for saplings; box traps add the side opposite the one the creature came from) and a miss the failing
   loc, with the trap's sound; the full or failed loc follows two ticks later. No message is sent.
-- A bird lands before that, caught or missed: it reaches the snare, plays `bird_landontrap` (5171) 3 ticks later and the
-  trapping or failing loc shows a tick after (rev 230-243: 496 catches, 408 misses). Live hops it onto the snare in one
-  tick; ours walks the last tile or two.
-- A caught bird or chinchompa is back 6 ticks after it is gone (local 1002659 and the index: every bird, 38 of 42
-  chinchompas), a butterfly 7 (7,391 of 7,397). Ferrets have one recorded respawn (6), jerboas and moths none: ours is 6
-  for both box-trap creatures and the older 10 for moths and the other traps' prey.
   Since the 7 October 2026 update a missed net trap then stands as the cache's `hunting_sapling_up_reset_<colour>`
   and `hunting_sapling_net_reset_<colour>` locs (Dismantle, Reset) for the usual 100 ticks before it collapses
   (rsprox 241/911545, 242/911710, 242/912180). Dismantle returns the rope and net; Reset sets the trap again.
+- A bird lands before that, caught or missed: it reaches the snare, plays `bird_landontrap` (5171) 3 ticks later and the
+  trapping or failing loc shows a tick after (rev 230-243: 496 catches, 408 misses). Live hops it onto the snare in one
+  tick; ours walks the last tile or two.
+- A caught bird is back 6 ticks after it is gone (local 1002659 and every other recorded one), a butterfly 7 (7,391 of
+  7,397). Chinchompas and embertailed jerboas take 7 (Wiki infoboxes: [Chinchompa](https://oldschool.runescape.wiki/w/Chinchompa_(Hunter)),
+  [Embertailed jerboa](https://oldschool.runescape.wiki/w/Embertailed_jerboa)); recorded difference: 38 of 42 chinchompas came back
+  after 6, and recording 4002's (rev 237) jerboas after 49. Ours: 7 for ferrets too (one recorded, 6), and the older 10
+  for moths and the other traps' prey (none recorded).
 - Check and Dismantle: the trap's own animation (5212, or 5207 for snares and nets), then two ticks
   later sound 2632, `You dismantle the trap.` and `You've caught a <creature>.` (spam), then any diary line the
   catch completes (local 1002659 tick 600). Pitfalls

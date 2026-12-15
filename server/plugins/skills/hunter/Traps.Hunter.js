@@ -286,7 +286,8 @@ function lay(player, kind, location, base = null, ground = null, layTicks = null
     H.core.ObjectManager.register(setting, true);
   }
   if (!lead) announce();
-  if (onTimer && wait === 0) finish(player);
+  // In combat it is left to processActions, which cancels it like any other set-up.
+  if (onTimer && wait === 0 && !player.getCombat().getTarget() && !player.getCombat().getAttacker()) finish(player);
 }
 
 function releasePrey(trap) {
@@ -566,11 +567,14 @@ function closingLoc(trap, creature, success) {
   return H.core.CacheDefinitions.getLocId(trap.kind === "box" ? `${stage}_${heading(trap)}` : stage) ?? null;
 }
 
-/** Which side of the box the creature came from, by where it was when it was lured. */
+/**
+ * The closing loc's suffix: the side opposite the one the creature was lured from, as the loc stands at rotation 2
+ * (rsprox captures, rev 230-243: 1,299 catches, `_s` from the north, `_w` from the east; 18 others).
+ */
 function heading(trap) {
   const from = trap.luredFrom ?? trap.location;
   const dx = from.getX() - trap.location.getX(), dy = from.getY() - trap.location.getY();
-  return Math.abs(dy) >= Math.abs(dx) ? (dy > 0 ? "n" : "s") : (dx > 0 ? "e" : "w");
+  return Math.abs(dy) >= Math.abs(dx) ? (dy > 0 ? "s" : "n") : (dx > 0 ? "w" : "e");
 }
 
 function process() {

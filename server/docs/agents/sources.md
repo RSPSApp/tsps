@@ -4,21 +4,29 @@
 
 When behaviour is unclear, resolve in this order:
 
-1. **OSRS Wiki** - gameplay intent, drop tables, requirements, mechanics:
+1. **Live recordings** - rsprox captures of live OSRS (below, [Packet captures](#packet-captures)):
+   what the game actually sent, tick by tick. Where one covers the behaviour, it wins.
+2. **OSRS Wiki** - gameplay intent, drop tables, requirements, mechanics:
    <https://oldschool.runescape.wiki/> (see also
    [Category:Game mechanics](https://oldschool.runescape.wiki/w/Category:Game_mechanics))
-2. **osrs-docs** - engine-level mechanics the Wiki omits: collision, pathing, update masks,
+3. **osrs-docs** - engine-level mechanics the Wiki omits: collision, pathing, update masks,
    client/server internals: <https://osrs-docs.com/>
-3. **osrsindex** - ids, definitions, cross-referenced cache data: <https://osrsindex.com/>
-4. **OpenRune** - cache formats, tooling, definition layouts: <https://openrune.dev/>
-5. **RuneLite** - client-side truth. Packet/opcode shapes, `gameval` id constants
+4. **osrsindex** - ids, definitions, cross-referenced cache data: <https://osrsindex.com/>
+5. **OpenRune** - cache formats, tooling, definition layouts: <https://openrune.dev/>
+6. **RuneLite** - client-side truth. Packet/opcode shapes, `gameval` id constants
    (`InterfaceID`, `VarbitID`, `VarPlayerID`, `ItemID`), and how the real client reacts to
    what the server sends.
-6. **This server's own cache** - the final authority on ids and interface layout, read with
+7. **This server's own cache** - the final authority on ids and interface layout, read with
    the dump scripts in [cache.md](cache.md).
 
 If a source conflicts with the cache in `server/caches`, the cache wins - it is what the
-client actually loads. If sources conflict on behaviour, prefer the Wiki.
+client actually loads. If sources conflict on behaviour, follow the live recording and note the
+difference in the PR (the recording's id and tick, and the Wiki text it contradicts). The Wiki
+fills what no recording covers.
+
+Existing choices that followed the Wiki over a recording (the "recorded difference" notes in
+`docs/`) are not reopened wholesale: change one to the recording when its content is next
+worked on.
 
 Do not cite another private server as justification. If a behaviour can only be found in
 RSPS code, say so explicitly in the PR so it can be checked.

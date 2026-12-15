@@ -84,7 +84,7 @@ Agree these before touching an account. They stop most time loss.
    menus and exact tiles. Record the facts the feature relies on in docs; do not commit raw logs
    (they contain accounts). Re-check every id against this cache.
 3. **The OSRS Wiki** fills recovery, uncaptured branches, requirements, rewards and post-quest
-   dialogue. The cache wins on ids; the Wiki wins on intent.
+   dialogue. The cache wins on ids; where the Wiki and a capture disagree, the capture wins.
 4. **The cache** is the final id authority: names, placements, transforms, DB rows, action/menu
    data and bit layouts.
 

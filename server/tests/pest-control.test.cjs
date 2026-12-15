@@ -46,6 +46,7 @@ const api = {
   onPlayerLogin() {},
   onObjectInteraction(handler) { if (typeof handler === "function") objectHandler = handler; },
   onNpcInteraction(name, options) { npcHandlers[name] = options; },
+  onItemOnNpc() {},
   onInterfaceActionButton(uid, handler) { buttonHandlers.set(uid, handler); },
   onCustomEvent() {},
   onCanAttack() {},

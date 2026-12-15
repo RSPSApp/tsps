@@ -3458,3 +3458,19 @@ test("item-use fixture preserves native named-pair, noted and handled filters wi
   handle(event(I.KNIFE, notedLogs));
   assert.equal(calls, 2, "the production noted filter is retained");
 });
+
+test("Transmute: Low and High Level Alchemy cost nature runes only while the relic is active, as its owner's spellbook shows", () => {
+  const who = cases(TRANSMUTE);
+  const bypass = (player, spellId, runeId) => {
+    const event = { player, spellbook: null, spellId, runeId, bypass: null };
+    hooks.onSpellRuneBypass(event);
+    return event.bypass;
+  };
+  for (const spellId of [1162, 1178]) {
+    who.relic.getInventory().resetItems();
+    assert.equal(bypass(who.relic, spellId, I.FIRE_RUNE), true, `alchemy ${spellId}: no fire runes with the relic`);
+    assert.equal(bypass(who.relic, spellId, I.NATURE_RUNE), null, "the nature rune is still paid (without the ledger)");
+    for (const player of others(who)) assert.equal(bypass(player, spellId, I.FIRE_RUNE), null, "without the relic it costs fire runes");
+  }
+  assert.equal(bypass(who.relic, 1158, I.FIRE_RUNE), null, "other spells keep their fire runes");
+});

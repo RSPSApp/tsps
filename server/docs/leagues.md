@@ -282,8 +282,11 @@ its own; rows for one struct from several units are merged into one) at a league
 `league:send-content`. Virtual struct and enum ids start at 200000 + league type x 1000; the relics
 use offsets 0-199, the ranks 900-901. The tasks' DB rows are their own id space (300000 + league
 type x 10000 + position) and replace the cache's task enums 5950 and 2671. A league the cache
-carries sends an empty payload (Demonic Pacts: no overrides at all), which also clears whatever
-another league left in the client.
+carries sends no enums or structs of its own, which also clears whatever another league left in
+the client. Its only rows are the cache's task rows it never had (`hiddenRows` in league-tasks.json:
+the generator's cache rows with no Wiki row, rev 243's "Reach Level 99 Sailing", added after
+Demonic Pacts ended), sent whole as the cache has them but with column 34 ("in current league") at
+0, so the list script (9428) hides them as the cache hides "Equip a Dragon Crossbow".
 
 The official client can't take content data, so the payload for the world's league is also public
 at `/api/league-content` on the game port (`{ league, datasets }`, `league` null on a plain world).

@@ -135,6 +135,13 @@ function completedAllSix(player) {
   return true;
 }
 
+/** Whether `player` is a league character (LeagueMode's `league:profile`). */
+function inLeague(player) {
+  const query = { player, league: null };
+  api?.emitCustomEvent?.("league:profile", query);
+  return Number(query.league) > 0;
+}
+
 /** TzKal-Zuk defeated at least once (the Inferno's own completion count). */
 function defeatedZuk(player) {
   return (Number(player.getAttribute?.("inferno:completions")) || 0) > 0;
@@ -155,7 +162,7 @@ function honorific(player) {
 
 module.exports = {
   init, later, cycle, toLocation, fade, closeFade, formatTicks, formatCentis, ordinal, message, NUMBER_WORDS, randomInt, inBox, completions, completedAllSix, defeatedZuk, caste, honorific,
-  completionsAttribute, PET_UNLOCK_ATTRIBUTE, MET_ATTRIBUTE, BEST_TIMES_ATTRIBUTE, LAST_COMPLETED_ATTRIBUTE, SIX, INFINITE, SPECIAL, INFINITE_BEST_ATTRIBUTE,
+  inLeague, completionsAttribute, PET_UNLOCK_ATTRIBUTE, MET_ATTRIBUTE, BEST_TIMES_ATTRIBUTE, LAST_COMPLETED_ATTRIBUTE, SIX, INFINITE, SPECIAL, INFINITE_BEST_ATTRIBUTE,
   get api() { return api; },
   get core() { return core; },
   get data() { return data; },

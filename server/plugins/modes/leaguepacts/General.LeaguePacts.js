@@ -23,7 +23,13 @@
  *   roll. Only runes are made again: a cast paid with something else (a blighted sack) is only
  *   saved (ours).
  *   Ammunition: each shot rolled on `ranged:ammo-saving` (quivers, thrown weapons, chinchompas,
- *   blowpipe scales); copies past the first come back to the stack as `extra`. Charges:
+ *   blowpipe darts and scales). A proc doesn't save the shot: the fired ammunition still breaks,
+ *   drops where the target stood or is recovered by a device, and every copy comes back to the
+ *   stack as `extra`, a net gain (rsprox recording rec-1098, League VI, iron arrows without a
+ *   device: of ten shots the worn count fell by three while seven of the player's own arrows landed
+ *   by the target; the Wiki's Demonic Pacts money-making guide: onyx bolts at Jewelled Crabs with
+ *   "at least 80% ammo regeneration", "Ava's devices or Dizana's quiver also recommended in order to
+ *   automatically retrieve fired ammo"). No spotanim for an ammo proc (the same recording). Charges:
  *   `combat:consume-charge`, `extra` charges back where the weapon keeps a plain count. Ours: the
  *   net gain above 100% for ammunition and charges, as for runes.
  *   Each proc then emits `league:pact-regenerated` { player, kind "rune" | "ammo" | "charge",
@@ -232,22 +238,24 @@ function regenerateAmmo(request) {
   const percent = value(player, REGENERATE);
   if (percent <= 0) return;
   const amount = Math.max(0, request.amount | 0);
+  // Only a shot that is spent can come back: one another saver kept (a relic) isn't rolled.
   const saved = Math.min(amount, Math.max(0, request.saved | 0));
   let regenerated = 0;
-  let extra = 0;
+  let made = 0;
   for (let shot = saved; shot < amount; shot++) {
     const n = copies(percent);
     if (n === 0) continue;
     regenerated++;
-    extra += n - 1;
+    made += n;
   }
   if (regenerated === 0) return;
-  request.saved = saved + regenerated;
-  // Each emitter puts `extra` back on the stack the shots came from (ours above 100%).
-  if (extra > 0) request.extra = Math.max(0, request.extra | 0) + extra;
+  // The shot still breaks, drops or is recovered as usual; what it regenerates goes back on top, to the stack it came
+  // from (each emitter adds `extra`). Not `saved`: a saved shot skips the drop, and the fired ammunition was lost.
+  request.extra = Math.max(0, request.extra | 0) + made;
+  const extra = made - regenerated;
   // The shot's target and whether a special fired it (the ammo event carries neither; Ranged's echo needs both).
   const target = player.getCombat?.()?.getTarget?.() ?? null;
-  emitRegenerated({ player, kind: "ammo", itemId: request.itemId ?? -1, amount: regenerated + extra, extra, combat: true, target, special: player.isSpecialActivated?.() === true });
+  emitRegenerated({ player, kind: "ammo", itemId: request.itemId ?? -1, amount: made, extra, combat: true, target, special: player.isSpecialActivated?.() === true });
 }
 
 function regenerateCharge(request) {

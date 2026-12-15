@@ -935,3 +935,25 @@ test('Leagues-only waves use recorded corners, small ImKots and six-tick delays,
   assert.equal(spawned.length, count, 'an exited challenge cannot spawn its pending wave');
   assert.deepEqual(next.waves, []);
 });
+
+// Wiki (TzHaar-Ket-Rak's Challenges): "In the Trailblazer Reloaded League, Raging Echoes League, and Demonic Pacts
+// League ... completion of the Inferno was not required to access the third challenge and beyond".
+test('in a league the third challenge and up need no Inferno, so the Sixth and the League-only Challenge can be reached', () => {
+  const emit = Common.api.emitCustomEvent;
+  Common.api.emitCustomEvent = (name, payload) => { if (name === 'league:profile') payload.league = 6; else emit.call(Common.api, name, payload); };
+  try {
+    const player = fakePlayer();
+    setCompleted(player, 1);
+    setCompleted(player, 2);
+    assert.equal(player.attributes['inferno:completions'] ?? 0, 0, 'no Inferno done');
+    assert.equal(Challenge.refusal(player, 3), null, 'the third is open to a league character');
+    for (let n = 3; n <= Common.SIX; n++) setCompleted(player, n);
+    assert.equal(Challenge.refusal(player, Common.SPECIAL), null, 'and the League-only Challenge after the Sixth');
+  } finally {
+    Common.api.emitCustomEvent = emit;
+  }
+  const outside = fakePlayer();
+  setCompleted(outside, 1);
+  setCompleted(outside, 2);
+  assert.equal(Challenge.refusal(outside, 3), 'needZuk', 'outside a league it still needs the Inferno');
+});

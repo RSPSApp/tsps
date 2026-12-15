@@ -784,6 +784,17 @@ function answerCurrentPet(request) {
   if (pet?.isRegistered?.()) request.pet = pet;
 }
 
+/** "pets:rat-pits-cat" { player, cat }: the following cat's stage and follower, if any. */
+function answerRatPitsCat(request) {
+  const player = request?.player;
+  if (!player) return;
+  const npc = player.getAttribute?.(CURRENT_PET_ATTRIBUTE);
+  if (!npc?.isRegistered?.() || npc.getOwner?.() !== player) return;
+  const info = catInfoOf(getPetByNpcId(npc.getId()));
+  if (!info) return;
+  request.cat = { npc, stage: info.stage, colour: info.colour };
+}
+
 /**
  * "pets:owns" { player, itemId, owns }: whether the player owns the pet that item is (or one of
  * its family), as the Font of Consumption asks before it rolls an unsired.
@@ -2415,6 +2426,7 @@ module.exports = {
     api.onCustomEvent("pets:skilling-roll", rollSkillingPet);
     api.onCustomEvent("npc-dialogue:action", reclaimPets);
     api.onCustomEvent("pets:current", answerCurrentPet);
+    api.onCustomEvent("pets:rat-pits-cat", answerRatPitsCat);
     api.onCustomEvent("pets:owns", answerOwnsPet);
     api.onCustomEvent("pets:definitions", answerPetDefinitions);
     api.onCustomEvent("pets:eligible", answerPetEligibility);

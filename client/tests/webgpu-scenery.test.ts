@@ -211,6 +211,23 @@ test("WebGPU tests a culled terrain neighbour only once and resumes after it", (
     f.square.delete();
 });
 
+test("WebGPU skips a block of ranges outside the view in one test, drawing the same ranges", () => {
+    // 96 ranges a tile apart: the view takes x 32..63, so the third block of 32 lies outside it.
+    const full = Array.from({ length: 96 }, (_, x) => range(x * 24, 6, x, false));
+    const f = fixture(full, []);
+    let tests = 0;
+    f.context.distance = 1000;
+    f.context.camera = { intersectsBox(box: number[][]) {
+        tests++;
+        return box[1][0] >= 32 && box[0][0] < 64;
+    } } as Frustum;
+    f.square.drawOpaque(f.pass, 3, f.context);
+    const expected = full.map((_, x) => x).filter((x) => x + 8 >= 32 && x < 64);
+    assert.deepEqual(f.draws.map((d) => d.first / 6), expected);
+    assert.ok(tests <= 70, `one test for the hidden block instead of 32 (${tests} tests for 96 ranges)`);
+    f.square.delete();
+});
+
 test("WebGPU coalesces identical contiguous terrain, but never across a hidden roof range", () => {
     const full = [range(0, 6, 0), range(24, 6, 0), range(48, 6, 0), range(72, 6, 0)];
     full.forEach(r => r.batchKey = 1);

@@ -45,7 +45,7 @@ function world({ planId, players = [], ask = false, variables = null, answer = n
     location: (player) => ({ x: player.x, y: player.y, z: player.z ?? 0 }),
     name: (player) => player.name,
     isBot: (player) => !!player.bot,
-    player: (name) => byName(name),
+    playerNamed: (name) => byName(name),
     online: (player) => !!player,
     instance: () => null,
     config: () => undefined,

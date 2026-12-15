@@ -1,5 +1,4 @@
 "use strict";
-const { withHidden } = require("../../player-sdk/Reads.PlayerSdk");
 
 // Bot script: pickpocket people for Thieving. It goes to the nearest place the target is found, pickpockets
 // the nearest one, eats when hurt from the stuns, opens its coin pouches before they reach 28, and drops what
@@ -29,7 +28,7 @@ function chooseTarget(level, wanted) {
 
 async function run(ctx) {
   const { sdk, actions, params, log, state } = ctx;
-  const S = withHidden(sdk);
+  const S = sdk;
   const self = S.self();
   const name = chooseTarget(S.maxLevel(self, "thieving"), params.target);
   const pattern = exact(name);

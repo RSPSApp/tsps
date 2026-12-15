@@ -312,10 +312,10 @@ know is not on `sdk`: it arrives as plan data (a parameter, a chat message, a cl
 
 ### Hidden reads: the only debt
 
-`HIDDEN_READS` (`isBot`, `instance`, `npcClusters`, `recentDamagers`, `timerActive`, `mahoganyContract`, ...) are facts a client
+`HIDDEN_READS` (`isBot`, `instance`, `recentDamagers`, `timerActive`, `mahoganyContract`, `shipwrecks`, `ask`, the event bus `on`/`every`, ...) are facts a client
 could not know. They are not on `sdk`. A script that still needs one takes it through `withHidden(sdk)` (or the PvP engine's
 `server()`); each such use is listed per file in `tests/fixtures/script-hidden-reads.json`, a **ratchet that can only shrink**.
-Remove one by (a) a client-visible equivalent, (b) a plan parameter, or (c) the plan sending it through a game channel. **Never
+Where monsters spawn, agility courses and Slayer task monsters (`npcClusters`, `npcClusterKeys`, `agilityCourses`, `slayerTaskMonsters`) are static game data a player looks up on the wiki, so they are plain `sdk` reads and no longer in the ratchet. Remove one by (a) a client-visible equivalent, (b) a plan parameter, or (c) the plan sending it through a game channel. **Never
 add an entry.** When a use is gone, re-record with `SURFACE_RECORD=1 node --test tests/player-sdk-surface.test.cjs`.
 
 ### How a plan talks to a running script

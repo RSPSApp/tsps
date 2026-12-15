@@ -1,5 +1,4 @@
 "use strict";
-const { withHidden } = require("../../player-sdk/Reads.PlayerSdk");
 
 // Bot script: boss kills. Stocks up at the nearest bank (food and potions), walks to the boss's
 // spawn, switches on the protection prayer for its attack style, kills it as many times as asked
@@ -30,7 +29,7 @@ async function restock({ sdk, actions, log }, params) {
 }
 
 async function walkToBoss({ sdk, actions, log }, params) {
-  const S = withHidden(sdk);
+  const S = sdk;
   // Spawns are on the ground plane (a bot upstairs walks down to them), so ask from there.
   const me = S.location(S.self());
   const spots = S.npcClusters("attackableNames", [params.boss.toLowerCase()], { ...me, z: 0 });

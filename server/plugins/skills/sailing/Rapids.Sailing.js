@@ -12,14 +12,15 @@
 //   15 from strong ones (907, 1013).
 //   Charted rapids (locs 59376-59445) are multilocs on their sea's charting-complete varbit: gentle,
 //   strong or powerful rapids once the player has charted the sea, nothing to them before.
-//   Fetid pools (locs 60358-60363) slow the boat to half a tile a tick for about 6 ticks: "The fetid
-//   pools significantly reduce the speed of the boat!", except in the first 6 ticks of a burst of
-//   speed (a trim, a wind mote), which also ends a slow already on: "The burst of speed temporarily
-//   protects the boat from the fetid pools effect." (rsprox 907, 908, 944, 948: all 75 slows during
-//   a burst come 6 ticks or more into it, 84 of the 85 protections within 3).
+//   Fetid pools (locs 60359-60363; boats pass the small bubbles, 60358, freely) slow the boat to
+//   half a tile a tick for about 6 ticks: "The fetid pools significantly reduce the speed of the
+//   boat!", except in the first 6 ticks of a burst of speed (a trim, a wind mote), which also ends
+//   a slow already on: "The burst of speed temporarily protects the boat from the fetid pools
+//   effect." (rsprox 907, 908, 944, 948: all 75 slows during a burst come 6 ticks or more into it,
+//   84 of the 85 protections within 3).
 //   Rocks kill all momentum (BoatMovement), and with it the rapids' extra.
 // Ours: deadly rapids' four stacks, powerful and deadly rapids' 15 to a weak helm, and how near a
-// pool a burst has to be to say it protects (1 tile fits the recorded messages best: 74 of 85).
+// pool a burst has to be to say it protects (4 tiles fit the recorded messages best: 81 of 85).
 
 /**
  * Each rapids loc: its name, the helm's resistance it needs, the stacks it starts at and what it
@@ -33,7 +34,7 @@ const RAPIDS = new Map([
 ]);
 const FIRST_CHARTED_RAPIDS = 59376;
 const LAST_CHARTED_RAPIDS = 59445;
-const FETID_POOLS = new Set([60358, 60359, 60360, 60361, 60362, 60363]);
+const FETID_POOLS = new Set([60359, 60360, 60361, 60362, 60363]);
 const SOUND_RAPIDS = 10698;
 const SOUND_WEAK_HELM = 10700;
 /** What a stack adds: half a tile a tick, in fine units. */
@@ -47,7 +48,7 @@ const POOL_SPEED = 64;
 const POOL_TICKS = 6;
 /** How long a burst of speed keeps the pools off, and how near one it says so. */
 const BURST_PROTECTION_TICKS = 6;
-const BURST_PROTECTION_RANGE = 1;
+const BURST_PROTECTION_RANGE = 4;
 /** The widest of these locs: one a region away can't reach further into this one. */
 const MAX_LOC_SIZE = 5;
 /** Path samples between last tick's position and this one (a fast boat moves up to 4 tiles). */
@@ -226,8 +227,8 @@ function sailPools(player, boat, state, tiles) {
   player.sendMessage("<col=ff3045>The fetid pools significantly reduce the speed of the boat!");
 }
 
-/** Nobody of its own aboard: the waters' effects on the boat end. */
-function leave(boat) {
+/** The waters' effects on the boat end: nobody of its own aboard, or a trial's start or end. */
+function reset(boat) {
   if (!states.has(boat)) return;
   states.delete(boat);
   boat.speedBonuses.delete("rapids");
@@ -242,7 +243,7 @@ function tickRapids() {
     const player = World.getPlayers().get(boat.ownerPlayerId);
     const owned = player && Sailing.instanceAboard(player) === boat ? Sailing.activeBoat(player) : undefined;
     if (!owned) {
-      leave(boat);
+      reset(boat);
       continue;
     }
     const state = stateOf(boat);
@@ -251,7 +252,7 @@ function tickRapids() {
     sailRapids(player, owned, boat, state, tiles);
     // The rapids may have sunk it.
     if (Sailing.instanceAboard(player) !== boat) {
-      leave(boat);
+      reset(boat);
       continue;
     }
     sailPools(player, boat, state, tiles);
@@ -264,4 +265,4 @@ function register(api) {
   api.core.BoatManager.onAfterTick(tickRapids);
 }
 
-module.exports = { register, tickRapids, stateOf, locAt, RAPIDS };
+module.exports = { register, tickRapids, reset, stateOf, locAt, RAPIDS };

@@ -508,6 +508,29 @@ test("rapids stack to 15 and fade two every 4 ticks from the 16th (Wiki; rsprox 
   }
 });
 
+test("a trial's restart clears the rapids' stacks and a pool's slow (rsprox 908)", () => {
+  const player = captain();
+  const boat = atTheHelm(player);
+  try {
+    run.start(player, TEMPOR(), 0);
+    withStats({ rapidResistance: 4 }, () => {
+      sailOnto(boat, common.mapLocs(TEMPOR(), "rapids", new Set([60352]))[0]);
+      rapids.tickRapids();
+      rapids.stateOf(boat).poolUntil = World.processCycle + 5;
+      rapids.tickRapids();
+      assert.ok(boat.speedBonuses.has("rapids") && boat.speedLimits.has("fetid"));
+      run.start(player, TEMPOR(), 0);
+      // The boat goes to the start a tick later, behind the fade.
+      tick(2);
+      rapids.tickRapids();
+      assert.equal(boat.speedBonuses.has("rapids"), false);
+      assert.equal(boat.speedLimits.has("fetid"), false);
+    });
+  } finally {
+    leave(player);
+  }
+});
+
 test("fetid pools slow the boat but for a burst's first 6 ticks (rsprox 907, 908, 944, 948)", () => {
   const player = captain();
   const boat = atTheHelm(player);
@@ -520,7 +543,7 @@ test("fetid pools slow the boat but for a burst's first 6 ticks (rsprox 907, 908
     rapids.tickRapids();
   };
   try {
-    const [pool] = common.mapLocs(common.trialByKey("jubbly_jive"), "fetid", new Set([60358]));
+    const [pool] = common.mapLocs(common.trialByKey("jubbly_jive"), "fetid", new Set([60361]));
     const toPool = () => BoatManager.teleport(boat, { fineX: pool.x * 128 + 64, fineY: pool.y * 128 + 64 });
     toPool();
     rapids.tickRapids();
@@ -555,7 +578,8 @@ test("fetid pools slow the boat but for a burst's first 6 ticks (rsprox 907, 908
 const GENTLE_OFF_MUSA = { x: 3004, y: 3024, seaCharted: 18936, name: "gentle", stacks: 1, damage: 4 };
 const STRONG_OFF_SOUL_BAY = { x: 2076, y: 3027, seaCharted: 18965, name: "strong", stacks: 2, damage: 15 };
 const POWERFUL_IN_WEISS_MELT = { x: 2941, y: 3966, seaCharted: 19007, name: "powerful", stacks: 3, damage: 15 };
-const OPEN_SEA_POOL = { x: 2441, y: 2729 };
+const OPEN_SEA_POOL = { x: 2447, y: 2733 };
+const OPEN_SEA_BUBBLES = { x: 2441, y: 2729 };
 
 test("a charted sea's rapids work once the player has charted it, by their tier", () => {
   for (const at of [GENTLE_OFF_MUSA, STRONG_OFF_SOUL_BAY, POWERFUL_IN_WEISS_MELT]) {
@@ -630,6 +654,9 @@ test("fetid pools slow a boat off the courses too", () => {
   const player = captain();
   const boat = atTheHelm(player);
   try {
+    BoatManager.teleport(boat, { fineX: OPEN_SEA_BUBBLES.x * 128 + 64, fineY: OPEN_SEA_BUBBLES.y * 128 + 64 });
+    rapids.tickRapids();
+    assert.equal(boat.speedLimits.has("fetid"), false, "the small bubbles (60358) don't");
     BoatManager.teleport(boat, { fineX: OPEN_SEA_POOL.x * 128 + 64, fineY: OPEN_SEA_POOL.y * 128 + 64 });
     rapids.tickRapids();
     assert.equal(player.messages().at(-1), "<col=ff3045>The fetid pools significantly reduce the speed of the boat!");

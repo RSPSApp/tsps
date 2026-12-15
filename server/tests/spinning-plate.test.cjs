@@ -5,7 +5,7 @@ const { test } = require("node:test");
 const plugin = require("../plugins/items/SpinningPlate.plugin");
 
 const PLATE = 4613, SPIN = 1902, STOP = 1904, CHEER = 862;
-let handlers, logout;
+let handlers, logout, events;
 const submitted = [];
 class Task {
   constructor(delay) { this.delay = delay; this.stopped = false; }
@@ -14,6 +14,7 @@ class Task {
 class CountdownTask { constructor(player, ticks, run) { this.ticks = ticks; this.run = run; } }
 function setup() {
   submitted.length = 0;
+  events = {};
   plugin.register({
     core: {
       Task, CountdownTask, Animation: class { constructor(id) { this.id = id; } },
@@ -22,15 +23,16 @@ function setup() {
       TaskManager: { submit: (task) => submitted.push(task) },
     },
     onItemAction: (name, map) => { handlers = { name, ...map }; },
+    onCustomEvent: (name, fn) => { events[name] = fn; },
     onPlayerLogout: (fn) => { logout = fn; },
   });
 }
 function fakePlayer() {
   const player = {
-    played: [], plates: 1, x: 3200, busyNow: false, animation: null,
+    played: [], plates: 1, x: 3200, busyNow: false, animation: null, generation: 0,
     isRegistered: () => true, getHitpoints: () => 10, busy() { return this.busyNow; },
-    getIndex: () => 1, getAnimation() { return this.animation; },
-    performAnimation(a) { this.animation = a; this.played.push(a.id); },
+    getIndex: () => 1, getAnimation() { return this.animation; }, getAnimationGeneration() { return this.generation; },
+    performAnimation(a) { this.animation = a; this.generation++; this.played.push(a.id); },
     getLocation() { return { clone: () => ({ x: player.x }), equals: (o) => o.x === player.x }; },
     getInventory: () => ({ contains: () => player.plates > 0 }),
   };
@@ -61,7 +63,7 @@ test("it ends where it is when another animation replaces it, the player moves, 
   setup();
   const replaced = fakePlayer();
   handlers.Spin({ player: replaced, itemId: PLATE });
-  replaced.animation = { id: 99 };
+  replaced.performAnimation({ id: 99 }); replaced.played.pop();
   submitted[0].execute();
   assert.equal(submitted[0].stopped, true);
   assert.deepEqual(replaced.played, [SPIN], "no replay over the new animation");
@@ -86,7 +88,7 @@ test("a cheer is skipped when the player acted after the stop", () => {
   handlers.Spin({ player, itemId: PLATE });
   const task = submitted[0];
   for (let tick = 2; tick <= 22; tick += 2) task.execute();
-  player.animation = { id: 99 };
+  player.performAnimation({ id: 99 }); player.played.pop();
   submitted[1].run();
   assert.equal(player.played.includes(CHEER), false);
 });
@@ -101,4 +103,15 @@ test("spinning again restarts it, and logging out ends it; other items fall thro
   logout({ player });
   assert.equal(submitted[1].stopped, true);
   assert.equal(handlers.Spin({ player, itemId: 1 }), false);
+});
+
+test("an item action or an emote ends the spin through the interaction events", () => {
+  setup();
+  const first = fakePlayer(), second = fakePlayer();
+  handlers.Spin({ player: first, itemId: PLATE });
+  handlers.Spin({ player: second, itemId: PLATE });
+  events["player:interaction-cleared"]({ player: first });
+  events["player:emote"]({ player: second });
+  assert.equal(submitted[0].stopped, true);
+  assert.equal(submitted[1].stopped, true);
 });

@@ -26,10 +26,10 @@ function spin({ player, itemId }) {
   const stopping = seqs.getSeqId("stop_spinning_plate");
   const cheer = seqs.getSeqId("emote_cheer");
   const origin = player.getLocation().clone();
-  const session = { animation: null, plays: 0 };
-  const play = (id) => { session.animation = new core.Animation(id); player.performAnimation(session.animation); };
+  const session = { generation: -1, plays: 0 };
+  const play = (id) => { player.performAnimation(new core.Animation(id)); session.generation = player.getAnimationGeneration(); };
   const intact = () => player.isRegistered() && player.getHitpoints() > 0 && !player.busy()
-    && player.getAnimation() === session.animation && player.getLocation().equals(origin)
+    && player.getAnimationGeneration() === session.generation && player.getLocation().equals(origin)
     && player.getInventory().contains(core.ItemIdentifiers.SPINNING_PLATE);
   session.task = new (class extends core.Task {
     constructor() { super(SPIN_TICKS, player.getIndex(), false); }
@@ -63,6 +63,9 @@ module.exports = {
   register(api) {
     core = api.core;
     api.onItemAction("Spinning plate", { Spin: spin });
+    // An item action (a wield, eating) or an emote replaces it; the Spin click's own clear comes before the session.
+    api.onCustomEvent("player:interaction-cleared", ({ player }) => stop(player));
+    api.onCustomEvent("player:emote", ({ player }) => stop(player));
     api.onPlayerLogout(({ player }) => stop(player));
   },
 };

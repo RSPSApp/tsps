@@ -17,7 +17,8 @@ plugin.register({
 test("Chill wields the fan from the slot it was clicked in", () => {
   const player = {};
   assert.equal(handlers.name, "Hand fan");
-  assert.equal(handlers.Chill({ player, itemId: 21354, slot: 7 }), true);
+  // The live client's click carries the inventory widget uid (149:0), not the container id.
+  assert.equal(handlers.Chill({ player, itemId: 21354, slot: 7, interfaceId: 9764864 }), true);
   assert.deepEqual(equipped, [[player, 21354, 7, 3214]]);
 });
 

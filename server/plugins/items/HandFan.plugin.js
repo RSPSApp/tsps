@@ -6,11 +6,12 @@
 // with Diango (HolidayRewards) like any holiday item.
 let core;
 
-function chill({ player, itemId, slot, interfaceId }) {
+function chill({ player, itemId, slot }) {
   const { EquipPacketListener, Inventory } = core;
   const fans = core.ItemIdentifiers;
   if (itemId !== fans.HAND_FAN && itemId !== fans.HAND_FAN_2) return false;
-  EquipPacketListener.equip(player, itemId, slot, interfaceId ?? Inventory.INTERFACE_ID);
+  // The click's interfaceId is the inventory widget's uid; equip takes the inventory container's id.
+  EquipPacketListener.equip(player, itemId, slot, Inventory.INTERFACE_ID);
   return true;
 }
 

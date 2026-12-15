@@ -48,6 +48,8 @@ const CLIENT_READS = [
   "worldCycle", "inLevelRange",
   // static game data a player looks up (the wiki): where monsters spawn, agility courses, Slayer task monsters
   "npcClusters", "npcClusterKeys", "agilityCourses", "slayerTaskMonsters",
+  // the world map (static: the cache's map icons, placed in the world)
+  "mapIcons", "mapKinds",
   // game rules and recipes a player knows
   "skillActive", "fishingOption", "fishingTool", "cookable", "fireNames", "logIds", "canBurn",
   "fireTileClear", "smeltingRecipe", "catalogObjectIds", "bestTool", "agilityLap", "sailing", "questComplete",

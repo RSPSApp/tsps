@@ -586,13 +586,13 @@ export class CacheDefinitions {
         return out;
     }
 
-    /** Every object definition that draws a world map icon: `{ id, element }` (the object id, the map element it shows). */
-    static getMapIconObjects(): ReadonlyArray<{ id: number; element: number }> {
+    /** Every object definition that draws a world map icon: `{ id, element, name }` (the object id, the map element it shows, the object's name). */
+    static getMapIconObjects(): ReadonlyArray<{ id: number; element: number; name: string }> {
         const loader = this.getState().objects;
-        const out: { id: number; element: number }[] = [];
+        const out: { id: number; element: number; name: string }[] = [];
         for (let id = 0; id < loader.getCount(); id++) {
-            const element = loader.load(id).mapFunctionId;
-            if (element >= 0) out.push({ id, element });
+            const definition = loader.load(id);
+            if (definition.mapFunctionId >= 0) out.push({ id, element: definition.mapFunctionId, name: CacheDefinitions.getObject(id)?.name ?? "" });
         }
         return out;
     }

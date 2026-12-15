@@ -275,7 +275,7 @@ test("no bot state in JSON files: plans are the only bot files, everything else 
   const offenders = [];
   for (const file of sources) {
     const name = path.relative(SERVER, file);
-    if (name.endsWith(path.join("plan", "Plans.PlayerSdk.js")) || name.endsWith("ObjectIndex.PlayerSdk.js")) continue;
+    if (name.endsWith(path.join("plan", "Plans.PlayerSdk.js")) || name.endsWith("ObjectIndex.PlayerSdk.js") || name.endsWith("MapIcons.PlayerSdk.js")) continue;
     const code = fs.readFileSync(file, "utf8").replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
     if (/\b(writeFileSync|writeFile|appendFileSync|createWriteStream|renameSync)\b/.test(code)) offenders.push(`${name} writes a file`);
     if (/data["',/ ]+saves|"saves"/.test(code)) offenders.push(`${name} names data/saves`);

@@ -1289,6 +1289,21 @@ class BotServer {
     return clusters.nearestClusters(clusters.npcClustersFor(botWorld(), kind, keyOf), keys, from);
   }
 
+  /**
+   * The world map's icons (banks, altars, shops, fishing spots, mines, agility courses, quest starts, Slayer masters...), as a
+   * player reads them on the map: `{ kind, name, group, x, y, z }` each. `query`: `kind` (the icon's name or part of it), `group`
+   * ("bank", "altar", "shop", "fishing", "mining", "agility", "quest", "slayer", ...), `near` ({ x, y, z? }) with `radius`, `limit`
+   * (default 50); nearest first with `near`.
+   */
+  mapIcons(query = {}) {
+    return require("./MapIcons.PlayerSdk").icons(query);
+  }
+
+  /** The kinds of icon the world map shows: `{ kind, name, group, count }` each. */
+  mapKinds() {
+    return require("./MapIcons.PlayerSdk").kinds();
+  }
+
   /** The keys a cluster kind groups by (lower case): the names to ask `npcClusters` about, e.g. every attackable monster's name. */
   npcClusterKeys(kind) {
     const clusters = require("./NpcClusters.PlayerSdk");

@@ -727,6 +727,7 @@ function showBookPage(player) {
  */
 function openIndexedBook(player, { title, spreads, spreadOf, reading }, onClose) {
   if (!spreads.length) return;
+  closeOtherModal(player, INDEXED_BOOK_GROUP);
   openBooks.set(player, { indexed: true, reading: reading === true, title, spreads, spreadOf, page: 0, onClose });
   if (reading) {
     player.getPacketSender().sendVarbit?.(BUSY_VARBIT, 1);

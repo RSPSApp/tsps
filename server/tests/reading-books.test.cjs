@@ -396,10 +396,29 @@ test("the Cocktail guide opens the indexed book with a contents page and a sprea
   assert.equal(state.texts.get(indexed(10)), "1");
 });
 
-test("closing the Cocktail guide clears busy and the reading pose, by the X or by the interface closing", () => {
+test("closing the Cocktail guide clears busy and the reading pose when the interface closes", () => {
   const { player, state } = reader();
   itemActions.get("Cocktail guide").Read({ player });
   for (const handler of events.get("interface:closed") ?? []) handler({ player, interfaceId: INDEXED });
   assert.deepEqual(state.varbits, [[BUSY, 1], [BUSY, 0]]);
   assert.deepEqual(state.animations, [READ, -1]);
+});
+
+test("reading the Cocktail guide over another open book keeps the guide working", () => {
+  const { player, state } = reader();
+  // A real Player emits interface:closed for the modal a new interface replaces or removes.
+  const emitClosed = (group) => { for (const handler of events.get("interface:closed") ?? []) handler({ player, interfaceId: group }); };
+  const sender = player.getPacketSender();
+  const sendInterface = sender.sendInterface, removal = sender.sendInterfaceRemoval;
+  sender.sendInterface = (group) => { const previous = state.open; sendInterface(group); if (previous >= 0 && previous !== group) emitClosed(previous); return sender; };
+  sender.sendInterfaceRemoval = () => { const previous = state.open; removal(); if (previous >= 0) emitClosed(previous); return sender; };
+  player.getInterfaceId = () => state.open;
+
+  itemActions.get("Construction guide").Read({ player });
+  assert.equal(state.open, BOOK);
+  itemActions.get("Cocktail guide").Read({ player });
+  assert.equal(state.open, INDEXED);
+  assert.deepEqual(state.varbits.at(-1), [BUSY, 1], "still busy while the guide is open");
+  pressIndexed(player, 103); // the Wizard Blizzard link still turns the page
+  assert.equal(state.texts.get(indexed(45)), "<col=000080>Wizard Blizzard");
 });

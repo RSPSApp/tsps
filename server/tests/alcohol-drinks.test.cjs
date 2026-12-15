@@ -583,3 +583,18 @@ test("Blurberry special 9520 drinks as the cocktail: heals 7, Strength +2 + 5%, 
   assert.deepEqual(f.spam, ["You drink the cocktail. It tastes great, ", "although you feel slightly dizzy."]);
   assert.deepEqual(f.game, []);
 });
+
+test("the second ids of Wizard blizzard, Short green guy, Drunk dragon and Choc saturday drink like the first (#783)", async t => {
+  for (const [first, id, name] of [[2054, 9508, "Wizard blizzard"], [2080, 9510, "Short green guy"], [2092, 9516, "Drunk dragon"], [2074, 9518, "Choc saturday"]]) {
+    assert.equal(core.CacheDefinitions.getItem(id).name, name);
+    const results = [];
+    for (const item of [first, id]) {
+      const f = actor(t);
+      f.inv.setItem(2, new core.Item(item, 1));
+      await drink(f, 2);
+      results.push([slotId(f, 2), level(f, "STRENGTH"), level(f, "ATTACK"), f.p.getHitpoints()]);
+    }
+    assert.equal(results[1][0], I.COCKTAIL_GLASS, name);
+    assert.deepEqual(results[1], results[0], name);
+  }
+});

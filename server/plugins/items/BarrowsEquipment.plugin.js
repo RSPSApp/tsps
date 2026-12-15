@@ -493,7 +493,9 @@ module.exports = {
     api.onCombatHitRoll(defilerRoll);
     api.onCombatHitDamage(defilerDamage);
     api.onPlayerDealtDamage(({ player, target, hit }) => {
-      if (!hit.getHandleAfterHitEffects() || !hit.isAccurate()) return;
+      // A burst or barrage's caught victims (isPrimaryTarget false) carry no set effect: only the hit on the
+      // target the spell was cast on.
+      if (!hit.getHandleAfterHitEffects() || !hit.isPrimaryTarget() || !hit.isAccurate()) return;
       if (hit.getCombatType() === CombatType.MAGIC && Barrows.hasDamnedSet(player, "ahrims") && chance(0.25 * Barrows.damnedMultiplier(player))) {
         applyAhrimDamage(hit, target);
       }
@@ -509,7 +511,9 @@ module.exports = {
       }
     });
     api.onCombatHitResolved(({ attacker, target, hit }) => {
-      if (!hit.getHandleAfterHitEffects() || !hit.isAccurate()) return;
+      // A burst or barrage's caught victims (isPrimaryTarget false) carry no set effect: only the hit on the
+      // target the spell was cast on.
+      if (!hit.getHandleAfterHitEffects() || !hit.isPrimaryTarget() || !hit.isAccurate()) return;
       const damage = hit.getTotalDamage();
       if (target.isPlayer?.() && damage > 0 && Barrows.hasDamnedSet(target.getAsPlayer(), "dharoks") && chance(0.25 * Barrows.damnedMultiplier(target.getAsPlayer()))) {
         attacker.getCombat().getHitQueue().addPendingDamage([new HitDamage(Math.floor(damage * 0.15), HitMask.RED).markReflected().setSource(target)]);

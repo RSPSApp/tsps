@@ -161,6 +161,7 @@ function trimSails(player, boat, { actor = player, crew = false } = {}) {
   const spec = BoatManager.getSpec(boat);
   wind.gustEnds = undefined;
   wind.trimmedAt = wind.clock;
+  wind.burstAt = World.processCycle | 0;
   wind.boostEnds = wind.clock + (spec?.stats?.speedBoostDuration ?? DEFAULT_BOOST_TICKS);
   wind.nextGust = wind.clock + GUST_DELAY_AFTER_TRIM;
   wind.released = false;
@@ -228,6 +229,7 @@ function releaseBurst(player, boat) {
   wind.gustEnds = undefined;
   wind.released = true;
   wind.trimmedAt = wind.clock;
+  wind.burstAt = World.processCycle | 0;
   wind.boostEnds = wind.clock + (spec?.stats?.speedBoostDuration ?? DEFAULT_BOOST_TICKS);
   wind.nextGust = wind.clock + GUST_DELAY_AFTER_LULL;
   boat.boostSpeed = BURST_STEP;
@@ -235,6 +237,12 @@ function releaseBurst(player, boat) {
   animateSails(player, boat, sailState(boat), sailState(boat));
   if (trim) windOnSails(player, boat, trim.boost);
   playSound(player, SOUND_RELEASE);
+}
+
+/** The tick the burst of speed that's up began (its trim, or the mote released), if one is. */
+function burstStart(boat) {
+  const wind = winds.get(boat);
+  return wind?.boostEnds === undefined ? undefined : wind.burstAt;
 }
 
 function tickWind(boat, wind) {
@@ -305,6 +313,7 @@ function isTrimmed(boat) {
 
 module.exports = {
   releaseBurst,
+  burstStart,
   windFor,
   canTrim,
   trimSails,

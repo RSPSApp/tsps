@@ -3,40 +3,51 @@
 // The sea's rapids and fetid pools, for any player's own boat, on the Barracuda Trials' courses and
 // off them (rsprox; the locs are the cache map's, docs/sailing.md, Rapids and fetid pools):
 //   Rapids (gentle, strong, powerful, deadly: 5x5 locs 60352-60355): each one sailed through
-//   (sound 10698 the tick after) adds half a tile a tick to the sails, a strong one a whole tile,
-//   up to the hull's speed cap; 16 ticks after the last one the extra goes and the boat slows back
-//   at its acceleration (rsprox 856, 3457, 907, 908). A helm whose rapid resistance is below the
+//   (sound 10698 the tick after) adds a stack, up to 15: half a tile a tick each, up to the hull's
+//   speed cap. With none up, strong rapids start at two and powerful ones at three (Wiki: Rapids).
+//   16 ticks after the last one two stacks go, and two more every 4 ticks (rsprox 3578 ticks
+//   167-187, 908 ticks 3016-3040 and 5254-5278; Wiki). A helm whose rapid resistance is below the
 //   rapids' tier gets no speed from them: "The boat's helm was not strong enough to safely
 //   traverse the X rapids.", sound 10700 and a hit: 4 from gentle rapids (996, 1001, 3455, 3795),
 //   15 from strong ones (907, 1013).
 //   Charted rapids (locs 59376-59445) are multilocs on their sea's charting-complete varbit: gentle,
 //   strong or powerful rapids once the player has charted the sea, nothing to them before.
 //   Fetid pools (locs 60358-60363) slow the boat to half a tile a tick for about 6 ticks: "The fetid
-//   pools significantly reduce the speed of the boat!", unless a burst of speed (a trim, a wind
-//   mote) is up. A boat with a burst up that comes within 5 tiles of one: "The burst of speed
-//   temporarily protects the boat from the fetid pools effect.", once a burst (all 85 in rsprox
-//   907, 908, 944, 948, and none of their bursts further off).
+//   pools significantly reduce the speed of the boat!", except in the first 6 ticks of a burst of
+//   speed (a trim, a wind mote), which also ends a slow already on: "The burst of speed temporarily
+//   protects the boat from the fetid pools effect." (rsprox 907, 908, 944, 948: all 75 slows during
+//   a burst come 6 ticks or more into it, 84 of the 85 protections within 3).
 //   Rocks kill all momentum (BoatMovement), and with it the rapids' extra.
-// Ours: powerful and deadly rapids' extra (1.5 and 2 tiles) and their weak helm's 15.
+// Ours: deadly rapids' four stacks, powerful and deadly rapids' 15 to a weak helm, and how near a
+// pool a burst has to be to say it protects (1 tile fits the recorded messages best: 74 of 85).
 
-/** Each rapids loc: its name, its extra in half-tile steps and what it does to a weak helm's boat. */
+/**
+ * Each rapids loc: its name, the helm's resistance it needs, the stacks it starts at and what it
+ * does to a weak helm's boat.
+ */
 const RAPIDS = new Map([
-  [60352, { name: "gentle", tier: 1, steps: 1, damage: 4 }],
-  [60353, { name: "strong", tier: 2, steps: 2, damage: 15 }],
-  [60354, { name: "powerful", tier: 3, steps: 3, damage: 15 }],
-  [60355, { name: "deadly", tier: 4, steps: 4, damage: 15 }],
+  [60352, { name: "gentle", tier: 1, stacks: 1, damage: 4 }],
+  [60353, { name: "strong", tier: 2, stacks: 2, damage: 15 }],
+  [60354, { name: "powerful", tier: 3, stacks: 3, damage: 15 }],
+  [60355, { name: "deadly", tier: 4, stacks: 4, damage: 15 }],
 ]);
 const FIRST_CHARTED_RAPIDS = 59376;
 const LAST_CHARTED_RAPIDS = 59445;
 const FETID_POOLS = new Set([60358, 60359, 60360, 60361, 60362, 60363]);
 const SOUND_RAPIDS = 10698;
 const SOUND_WEAK_HELM = 10700;
-/** Half a tile a tick, in fine units. */
+/** What a stack adds: half a tile a tick, in fine units. */
 const STEP = 64;
+const MAX_STACKS = 15;
+/** How long the stacks last after the last rapids, then how many go, and how often. */
 const RAPIDS_TICKS = 16;
+const FADE_STACKS = 2;
+const FADE_TICKS = 4;
 const POOL_SPEED = 64;
 const POOL_TICKS = 6;
-const POOL_PROTECTION_RANGE = 5;
+/** How long a burst of speed keeps the pools off, and how near one it says so. */
+const BURST_PROTECTION_TICKS = 6;
+const BURST_PROTECTION_RANGE = 1;
 /** The widest of these locs: one a region away can't reach further into this one. */
 const MAX_LOC_SIZE = 5;
 /** Path samples between last tick's position and this one (a fast boat moves up to 4 tiles). */
@@ -45,7 +56,7 @@ const PATH_SAMPLES = 4;
 let pluginApi;
 /** region id -> { rapids, pools }: the tile each covers -> its loc. Read as boats reach a region. */
 const regions = new Map();
-/** Per boat: { stacks, lastRapid, rapidsUntil, inPool, poolUntil, protectionTold }. */
+/** Per boat: { stacks, lastRapid, nextFade, inPool, poolUntil, toldBurst }. */
 const states = new WeakMap();
 
 function core() {
@@ -122,9 +133,9 @@ function locUnder(kind, tiles) {
   return undefined;
 }
 
-/** Whether a pool covers a tile within a burst's protection range of the boat. */
+/** Whether a pool is near enough for a burst to say it protects the boat. */
 function poolNear(boat) {
-  const range = POOL_PROTECTION_RANGE;
+  const range = BURST_PROTECTION_RANGE;
   for (let dx = -range; dx <= range; dx++) {
     for (let dy = -range; dy <= range; dy++) {
       if (locAt("pools", boat.tileX + dx, boat.tileY + dy)) return true;
@@ -136,7 +147,7 @@ function poolNear(boat) {
 function stateOf(boat) {
   let state = states.get(boat);
   if (!state) {
-    state = { stacks: 0, lastRapid: undefined, rapidsUntil: 0, inPool: undefined, poolUntil: 0, protectionTold: false };
+    state = { stacks: 0, lastRapid: undefined, nextFade: 0, inPool: undefined, poolUntil: 0, toldBurst: undefined };
     states.set(boat, state);
   }
   return state;
@@ -148,10 +159,13 @@ function clock() {
 
 function applySpeed(boat, state) {
   const now = clock();
-  if (state.stacks > 0 && now >= state.rapidsUntil) state.stacks = 0;
+  if (state.stacks > 0 && now >= state.nextFade) {
+    state.stacks = Math.max(0, state.stacks - FADE_STACKS);
+    state.nextFade = now + FADE_TICKS;
+  }
   if (state.stacks > 0) boat.speedBonuses.set("rapids", STEP * state.stacks);
   else boat.speedBonuses.delete("rapids");
-  if (now < state.poolUntil && boat.boostSpeed === undefined) boat.speedLimits.set("fetid", POOL_SPEED);
+  if (now < state.poolUntil) boat.speedLimits.set("fetid", POOL_SPEED);
   else boat.speedLimits.delete("fetid");
 }
 
@@ -182,19 +196,23 @@ function sailRapids(player, owned, boat, state, tiles) {
     weakHelm(player, state, rapids);
     return;
   }
-  // The cap holds the speed back; more steps than that don't count.
-  state.stacks = Math.min(Math.ceil(boat.speedCap / STEP), state.stacks + rapids.steps);
-  state.rapidsUntil = clock() + RAPIDS_TICKS;
+  state.stacks = state.stacks === 0 ? rapids.stacks : Math.min(MAX_STACKS, state.stacks + 1);
+  state.nextFade = clock() + RAPIDS_TICKS;
   const { CountdownTask, TaskManager } = core();
   TaskManager.submit(new CountdownTask(player, 1, () => player.getPacketSender().sendSoundEffect(SOUND_RAPIDS, 1, 0)));
 }
 
 function sailPools(player, boat, state, tiles) {
-  const boosted = boat.boostSpeed !== undefined;
-  if (!boosted) state.protectionTold = false;
-  else if (!state.protectionTold && poolNear(boat)) {
-    state.protectionTold = true;
-    player.sendMessage("<col=229628>The burst of speed temporarily protects the boat from the fetid pools effect.");
+  const burst = require("./Trim.Helm").burstStart(boat);
+  if (burst !== undefined && clock() - burst < BURST_PROTECTION_TICKS) {
+    // A pool it's still in when the protection ends slows it then.
+    state.inPool = undefined;
+    state.poolUntil = 0;
+    if (state.toldBurst !== burst && poolNear(boat)) {
+      state.toldBurst = burst;
+      player.sendMessage("<col=229628>The burst of speed temporarily protects the boat from the fetid pools effect.");
+    }
+    return;
   }
   const pool = locUnder("pools", tiles);
   if (!pool) {
@@ -203,7 +221,6 @@ function sailPools(player, boat, state, tiles) {
   }
   if (state.inPool) return;
   state.inPool = pool;
-  if (boosted) return;
   state.stacks = 0;
   state.poolUntil = clock() + POOL_TICKS;
   player.sendMessage("<col=ff3045>The fetid pools significantly reduce the speed of the boat!");

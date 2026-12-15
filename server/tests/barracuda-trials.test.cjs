@@ -464,32 +464,97 @@ test("a lightning strike: the message, 3-5 damage to a whole boat, no sinking, a
   }
 });
 
-test("fetid pools stop the boat unless its sails' burst is up (rsprox messages)", () => {
+test("rapids stack to 15 and fade two every 4 ticks from the 16th (Wiki; rsprox 3578, 908)", () => {
   const player = captain();
   const boat = atTheHelm(player);
+  const stacks = () => (boat.speedBonuses.get("rapids") ?? 0) / 64;
+  const wait = (ticks) => {
+    for (let i = 0; i < ticks; i++) {
+      World.processCycle += 1;
+      rapids.tickRapids();
+    }
+  };
+  try {
+    const [gentle, other] = common.mapLocs(TEMPOR(), "rapids", new Set([60352]));
+    const [strong] = common.mapLocs(common.trialByKey("jubbly_jive"), "strong", new Set([60353]));
+    withStats({ rapidResistance: 4 }, () => {
+      const sail = (loc) => {
+        sailOnto(boat, loc);
+        rapids.tickRapids();
+      };
+      const clear = () => BoatManager.teleport(boat, { fineX: 3035 * 128, fineY: 2915 * 128 });
+      sail(strong);
+      assert.equal(stacks(), 2, "strong rapids start at two");
+      sail(gentle);
+      sail(strong);
+      assert.equal(stacks(), 4, "and add one to what's up");
+      sail(gentle);
+      clear();
+      wait(15);
+      assert.equal(stacks(), 5);
+      wait(1);
+      assert.equal(stacks(), 3);
+      wait(3);
+      assert.equal(stacks(), 3);
+      wait(1);
+      assert.equal(stacks(), 1);
+      wait(4);
+      assert.equal(stacks(), 0);
+      for (let i = 0; i < 20; i++) sail(i % 2 ? gentle : other);
+      assert.equal(stacks(), 15, "no more than 15");
+    });
+  } finally {
+    leave(player);
+  }
+});
+
+test("fetid pools slow the boat but for a burst's first 6 ticks (rsprox 907, 908, 944, 948)", () => {
+  const player = captain();
+  const boat = atTheHelm(player);
+  const trim = require("../plugins/skills/sailing/Trim.Helm");
+  const slowed = "<col=ff3045>The fetid pools significantly reduce the speed of the boat!";
+  const protects = "<col=229628>The burst of speed temporarily protects the boat from the fetid pools effect.";
+  const count = (message) => player.messages().filter((each) => each === message).length;
+  const wait = (ticks) => {
+    World.processCycle += ticks;
+    rapids.tickRapids();
+  };
   try {
     const [pool] = common.mapLocs(common.trialByKey("jubbly_jive"), "fetid", new Set([60358]));
-    assert.ok(pool, "pools on the Jubbly Jive (cache map)");
-    BoatManager.teleport(boat, { fineX: pool.x * 128 + 64, fineY: pool.y * 128 + 64 });
+    const toPool = () => BoatManager.teleport(boat, { fineX: pool.x * 128 + 64, fineY: pool.y * 128 + 64 });
+    toPool();
     rapids.tickRapids();
-    assert.equal(player.messages().at(-1), "<col=ff3045>The fetid pools significantly reduce the speed of the boat!");
+    assert.equal(count(slowed), 1);
     assert.equal(boat.speedLimits.get("fetid"), 64, "held to half a tile a tick");
-    BoatManager.teleport(boat, { fineX: 2436 * 128, fineY: 3018 * 128 });
+    trim.releaseBurst(player, boat);
     rapids.tickRapids();
-    boat.boostSpeed = 300;
-    BoatManager.teleport(boat, { fineX: pool.x * 128 + 64, fineY: pool.y * 128 + 64 });
+    assert.equal(count(protects), 1);
+    assert.equal(boat.speedLimits.has("fetid"), false, "the burst ends the slow");
+    wait(5);
+    assert.deepEqual([count(protects), count(slowed)], [1, 1], "told once, and still protected");
+    wait(1);
+    assert.equal(count(slowed), 2, "still in the pool when the protection ends");
+    assert.equal(boat.speedLimits.get("fetid"), 64, "with the burst still up");
+    BoatManager.teleport(boat, { fineX: 3035 * 128, fineY: 2915 * 128 });
+    trim.releaseBurst(player, boat);
+    wait(1);
+    assert.equal(count(protects), 1, "no pool near, nothing said");
+    wait(10);
+    toPool();
     rapids.tickRapids();
-    assert.equal(player.messages().at(-1), "<col=229628>The burst of speed temporarily protects the boat from the fetid pools effect.");
-    assert.equal(boat.speedLimits.has("fetid"), false);
+    assert.deepEqual([count(protects), count(slowed)], [1, 3], "a pool met late in the burst");
+    trim.releaseBurst(player, boat);
+    rapids.tickRapids();
+    assert.equal(count(protects), 2, "a new burst over the old one protects again");
   } finally {
     leave(player);
   }
 });
 
 // Rapids and fetid pools off the courses; the placements are the cache map's.
-const GENTLE_OFF_MUSA = { x: 3004, y: 3024, seaCharted: 18936, name: "gentle", steps: 1, damage: 4 };
-const STRONG_OFF_SOUL_BAY = { x: 2076, y: 3027, seaCharted: 18965, name: "strong", steps: 2, damage: 15 };
-const POWERFUL_IN_WEISS_MELT = { x: 2941, y: 3966, seaCharted: 19007, name: "powerful", steps: 3, damage: 15 };
+const GENTLE_OFF_MUSA = { x: 3004, y: 3024, seaCharted: 18936, name: "gentle", stacks: 1, damage: 4 };
+const STRONG_OFF_SOUL_BAY = { x: 2076, y: 3027, seaCharted: 18965, name: "strong", stacks: 2, damage: 15 };
+const POWERFUL_IN_WEISS_MELT = { x: 2941, y: 3966, seaCharted: 19007, name: "powerful", stacks: 3, damage: 15 };
 const OPEN_SEA_POOL = { x: 2441, y: 2729 };
 
 test("a charted sea's rapids work once the player has charted it, by their tier", () => {
@@ -517,11 +582,14 @@ test("a charted sea's rapids work once the player has charted it, by their tier"
       withStats({ rapidResistance: 3 }, () => {
         sailOnto(boat, at);
         rapids.tickRapids();
-        assert.equal(boat.speedBonuses.get("rapids"), 64 * at.steps);
+        assert.equal(boat.speedBonuses.get("rapids"), 64 * at.stacks);
         sailOnto(boat, { x: at.x + 20, y: at.y });
-        World.processCycle += 16;
+        World.processCycle += 15;
         rapids.tickRapids();
-        assert.equal(boat.speedBonuses.has("rapids"), false, "gone 16 ticks after the last one");
+        assert.equal(boat.speedBonuses.get("rapids"), 64 * at.stacks, "all of it for 15 ticks");
+        World.processCycle += 1;
+        rapids.tickRapids();
+        assert.equal(boat.speedBonuses.get("rapids") ?? 0, 64 * Math.max(0, at.stacks - 2), "two stacks go on the 16th");
       });
     } finally {
       leave(player);
@@ -541,15 +609,15 @@ test("rapids sink a boat at sea with its cargo; on a trial they only send the pl
       try {
         player.varbits.set(GENTLE_OFF_MUSA.seaCharted, 1);
         Sailing.activeBoat(player).damage = boatParts.boatStats(Sailing.activeBoat(player)).hitpoints - 1;
-        if (onTrial) common.runs.set(player, { trial: TEMPOR() });
+        if (onTrial) run.start(player, TEMPOR(), 0);
         withStats({ rapidResistance: 0 }, () => {
           sailOnto(boat, GENTLE_OFF_MUSA);
           rapids.tickRapids();
         });
         assert.equal(Sailing.instanceAboard(player), undefined, "sent back to land");
         assert.equal(lost.includes(player), !onTrial);
+        assert.equal(common.runs.has(player), false, "and any run ended");
       } finally {
-        common.runs.delete(player);
         if (Sailing.instanceAboard(player)) leave(player);
       }
     }
@@ -558,23 +626,14 @@ test("rapids sink a boat at sea with its cargo; on a trial they only send the pl
   }
 });
 
-test("fetid pools slow a boat off the courses too; a burst tells of its protection only near one", () => {
+test("fetid pools slow a boat off the courses too", () => {
   const player = captain();
   const boat = atTheHelm(player);
-  const protection = "<col=229628>The burst of speed temporarily protects the boat from the fetid pools effect.";
   try {
     BoatManager.teleport(boat, { fineX: OPEN_SEA_POOL.x * 128 + 64, fineY: OPEN_SEA_POOL.y * 128 + 64 });
     rapids.tickRapids();
     assert.equal(player.messages().at(-1), "<col=ff3045>The fetid pools significantly reduce the speed of the boat!");
     assert.equal(boat.speedLimits.get("fetid"), 64);
-    BoatManager.teleport(boat, { fineX: 3035 * 128, fineY: 2915 * 128 });
-    boat.boostSpeed = 300;
-    rapids.tickRapids();
-    assert.equal(player.messages().includes(protection), false, "no pool within 5 tiles");
-    BoatManager.teleport(boat, { fineX: (OPEN_SEA_POOL.x + 3) * 128, fineY: OPEN_SEA_POOL.y * 128 });
-    rapids.tickRapids();
-    rapids.tickRapids();
-    assert.equal(player.messages().filter((message) => message === protection).length, 1, "once a burst");
   } finally {
     leave(player);
   }

@@ -11,7 +11,7 @@
  *   refusals the Wiki lists. Capture 328 (rsprox.net) has another player's trough dung, loc 6257
  *   shape 10 rotation 1: added at tick 4339, added again at 4351 and 4366, removed at 4465, so a pile
  *   stays 100 ticks after the last drop.
- * - The camels Al, Alice, Cam and Ollie, talked to with the Camulet on. Their transcripts' Camulet
+ * - The camels Al, Alice, Cam, Ollie, Elly and Neferti, talked to with the Camulet on. Their transcripts' Camulet
  *   variants ask for dung; the camel drops it under itself once the player continues past "close
  *   your eyes first". Al the Camel: once every 100 ticks per camel, the pile stays 25 ticks. The Wiki
  *   allows it from halfway through My Arm's Big Adventure and never during The Feud.
@@ -21,7 +21,8 @@
  * manual asks for camel dung (110); a player who does not meet the camel requirements gets the
  * camel's "ask me again later" branch; Al's first-time Camulet variant plays once per player; the
  * other camels share Al's 100/25 ticks; the green pile (2 in 25 on the Wiki) is not dropped. Al's
- * later Camulet chat plays its dung option as his first one does (see alAsksAgain).
+ * later Camulet chat plays its dung option as his first one does (see alAsksAgain), and its
+ * "first time speaking to Al again" scene after a poem plays once per player.
  */
 
 const SAUCE_DELAY_TICKS = 2;
@@ -38,9 +39,21 @@ const DUNG_SHAPE = 10;
 
 /** My Arm's Big Adventure stage 110, "fertiliser-talking-to-my-arm-after-being-told-to-fetch-camel-dung". */
 const MY_ARM_DUNG_STAGE = 110;
+/** 0: never talked with a Camulet; 1: Al's first Camulet chat played; 2: his "first time again" poem scene played too. */
 const AL_TALKED_ATTRIBUTE = "camels:al-camulet-talked";
+const AL_POEM_SCENE_PLAYED = 2;
+/** Al's later Camulet chat, after each poem: the scene plays only the first time. */
+const FIRST_TIME_AGAIN = /^If this is the first time speaking to Al again/i;
+const SUBSEQUENT_VISITS = /^On subsequent visits/i;
+const POEM_SCENE_LINE = "What does Elly think of your poems?";
+/** Neferti's Camulet chat: "If the player has (not) completed Beneath Cursed Sands:". */
+const BENEATH_CURSED_SANDS = /^If the player has (not )?completed Beneath Cursed Sands/i;
 
-const CAMEL_NAMES = new Set(["Al the Camel", "Alice the Camel", "Cam the Camel", "Ollie the Camel"]);
+const CAMEL_NAMES = new Set([
+  "Al the Camel", "Alice the Camel", "Cam the Camel", "Ollie the Camel", "Elly the Camel", "Neferti the Camel",
+]);
+/** Camels whose Camulet transcript has another key than CAMULET_VARIANT. */
+const CAMULET_VARIANTS = new Map([["Neferti the Camel", "standard-dialogue-with-a-camulet"]]);
 const AL_FIRST_VARIANT = "dialogue-whilst-wearing-a-camulet-first-time-speaking-to-al";
 const AL_LATER_VARIANT = "dialogue-whilst-wearing-a-camulet-subsequent-conversations-with-al";
 const CAMULET_VARIANT = "dialogue-whilst-wearing-a-camulet";
@@ -162,10 +175,6 @@ function pickUpDung(event) {
   return true;
 }
 
-function handleItemOnObject(event) {
-  return sauceOnTrough(event) || bucketOnDung(event);
-}
-
 /** The kebab seller's free bottle, only to a player with none in the inventory or bank. */
 function giveSauce(action) {
   if (action.stepId !== SAUCE_ACTION_ID) return;
@@ -178,8 +187,8 @@ function giveSauce(action) {
 function camelVariant(event) {
   const name = npcName(event);
   if (!CAMEL_NAMES.has(name) || !wearsCamulet(event.player)) return null;
-  if (name !== "Al the Camel") return CAMULET_VARIANT;
-  if (event.player.getAttribute(AL_TALKED_ATTRIBUTE) === 1) return AL_LATER_VARIANT;
+  if (name !== "Al the Camel") return CAMULET_VARIANTS.get(name) ?? CAMULET_VARIANT;
+  if (Number(event.player.getAttribute(AL_TALKED_ATTRIBUTE)) >= 1) return AL_LATER_VARIANT;
   event.player.setAttribute(AL_TALKED_ATTRIBUTE, 1);
   return AL_FIRST_VARIANT;
 }
@@ -188,9 +197,15 @@ function answerCondition(event) {
   if (event.stepId === FULL_INVENTORY_ID) return event.player.getInventory().getFreeSlots() < 1;
   if (event.stepId === ROOM_ID) return event.player.getInventory().getFreeSlots() >= 1;
   if (!CAMEL_NAMES.has(npcName(event))) return null;
+  const text = String(event.text);
+  const poemScenePlayed = Number(event.player.getAttribute(AL_TALKED_ATTRIBUTE)) >= AL_POEM_SCENE_PLAYED;
+  if (FIRST_TIME_AGAIN.test(text)) return !poemScenePlayed;
+  if (SUBSEQUENT_VISITS.test(text)) return poemScenePlayed;
+  const sands = BENEATH_CURSED_SANDS.exec(text);
+  if (sands) return questState(event.player, "beneath_cursed_sands").complete === !sands[1];
   const refused = (event.npc && camelsResting.has(event.npc)) || !mayAskForDung(event.player);
-  if (RECENTLY_PROVIDED.test(String(event.text))) return refused;
-  if (OTHERWISE.test(String(event.text))) return !refused;
+  if (RECENTLY_PROVIDED.test(text)) return refused;
+  if (OTHERWISE.test(text)) return !refused;
   return null;
 }
 
@@ -209,8 +224,20 @@ function alAsksAgain(choice) {
   if (request.handled) choice.end = true;
 }
 
+/** Al's "first time again" poem scene has played once the player asks what Elly thinks. */
+function alPoemScene(request) {
+  if (request.playing?.variant !== AL_LATER_VARIANT || request.text !== POEM_SCENE_LINE) return;
+  const { player } = request;
+  const previous = request.after;
+  request.after = () => {
+    previous?.();
+    player.setAttribute(AL_TALKED_ATTRIBUTE, AL_POEM_SCENE_PLAYED);
+  };
+}
+
 /** The camel drops its dung under itself once the player has closed their eyes. */
 function camelDrop(request) {
+  alPoemScene(request);
   const { npc } = request;
   if (request.text !== DROP_LINE || !npc || !CAMEL_NAMES.has(npcName(request))) return;
   request.after = () => {
@@ -233,7 +260,6 @@ module.exports = {
     api.persistAttribute(AL_TALKED_ATTRIBUTE, 0);
     api.onItemOnObject("Red hot sauce", "Trough", sauceOnTrough, { noted: false });
     api.onItemOnObject("Bucket", "Dung", bucketOnDung, { noted: false });
-    api.onItemOnObject(handleItemOnObject, { noted: false });
     api.onObjectInteraction("Dung", { "Pick-up": pickUpDung });
     api.onCustomEvent("npc-dialogue:action", giveSauce);
     api.onCustomEvent("npc-dialogue:line", camelDrop);

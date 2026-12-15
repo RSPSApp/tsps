@@ -17,6 +17,7 @@ const { PlayerSession } = require('../dist/net/PlayerSession');
 let core, next = 2900;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
+  require('../dist/game/definition/ObjectDefinition').ObjectDefinition.init(); // as the server does, for loc names
   PM.loadFromDirectory(path.resolve(__dirname, '../plugins')); core = PM.getCoreApi();
   PM.emitServerStartup({});
 });
@@ -48,7 +49,8 @@ const ticks = (n) => { for (let i = 0; i < n; i++) core.TaskManager.process(); }
 
 function useOn(p, itemId, objectId, [x, y, z]) {
   const event = { player: p, itemId, objectId, x, y, z, handled: false,
-    item: new core.Item(itemId, 1), object: { getId: () => objectId } };
+    // A real loc, so the plugin's hooks by name ("Trough", "Dung") see its cache definition.
+    item: new core.Item(itemId, 1), object: new core.GameObject(objectId, new core.Location(x, y, z), 10, 0, null) };
   PM.emitItemOnObject(event);
   return event;
 }
@@ -108,7 +110,9 @@ test('sauce on the trough after The Feud drops a pile for 100 ticks; a bucket ta
 });
 
 function camel(name, x = 3274, y = 3166) {
-  const id = { 'Al the Camel': core.NpcIdentifiers.AL_THE_CAMEL, 'Alice the Camel': core.NpcIdentifiers.ALICE_THE_CAMEL }[name];
+  const N = core.NpcIdentifiers;
+  const id = { 'Al the Camel': N.AL_THE_CAMEL, 'Alice the Camel': N.ALICE_THE_CAMEL, 'Elly the Camel': N.ELLY_THE_CAMEL,
+    'Neferti the Camel': N.NEFERTI_THE_CAMEL }[name];
   const definition = { getName: () => name };
   return { npc: { getLocation: () => new core.Location(x, y, 0), getDefinition: () => definition, getIndex: () => 9000 + id }, npcId: id, definition };
 }
@@ -179,4 +183,46 @@ test("Al's later Camulet chat asks for dung as his first one does, not as the no
   const first = { ...choice, playing: { variant: 'dialogue-whilst-wearing-a-camulet-first-time-speaking-to-al' } };
   PM.emitCustomEvent('npc-dialogue:choice', first);
   assert.equal(starts.length, 1, 'the first chat plays its own option');
+});
+
+test('Elly and Neferti give dung to a Camulet wearer too; Neferti answers Beneath Cursed Sands', (t) => {
+  const quests = { the_feud: { stage: 28, complete: true }, my_arms_big_adventure: { stage: 320, complete: true } };
+  const { p } = actor(t, quests);
+  p.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(core.ItemIdentifiers.CAMULET, 1));
+  const elly = camel('Elly the Camel', 3311, 3208);
+  const ellyTalk = talk(p, elly);
+  assert.equal(ellyTalk.variant, 'dialogue-whilst-wearing-a-camulet');
+  assert.equal(PM.emitNpcDialogueCondition({ player: p, ...elly, text: 'If Elly has recently provided her dung:' }), false);
+  assert.equal(ellyTalk.otherwise, true);
+  closeEyes(p, elly);
+  assert.equal(pileAt([3311, 3208, 0]), true);
+  assert.equal(PM.emitNpcDialogueCondition({ player: p, ...elly, text: 'If Elly has recently provided her dung:' }), true);
+
+  const neferti = camel('Neferti the Camel', 3289, 2754);
+  assert.equal(talk(p, neferti).variant, 'standard-dialogue-with-a-camulet');
+  const sands = (text) => PM.emitNpcDialogueCondition({ player: p, ...neferti, text });
+  assert.equal(sands('If the player has not completed Beneath Cursed Sands:'), true);
+  assert.equal(sands('If the player has completed Beneath Cursed Sands:'), false);
+  quests.beneath_cursed_sands = { stage: 99, complete: true };
+  assert.equal(sands('If the player has not completed Beneath Cursed Sands:'), false);
+  assert.equal(sands('If the player has completed Beneath Cursed Sands:'), true);
+});
+
+test("Al's after-poem scene plays only the first time back", (t) => {
+  const { p } = actor(t, {});
+  p.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(core.ItemIdentifiers.CAMULET, 1));
+  const al = camel('Al the Camel');
+  talk(p, al); // first Camulet chat
+  const later = { variant: 'dialogue-whilst-wearing-a-camulet-subsequent-conversations-with-al' };
+  const ask = (text) => PM.emitNpcDialogueCondition({ player: p, ...al, text });
+  assert.equal(talk(p, al).variant, later.variant);
+  assert.equal(ask('If this is the first time speaking to Al again:'), true);
+  assert.equal(ask('On subsequent visits:'), false);
+  const line = { player: p, ...al, text: 'What does Elly think of your poems?', playing: later, skip: false };
+  PM.emitCustomEvent('npc-dialogue:line', line);
+  assert.equal(ask('If this is the first time speaking to Al again:'), true, 'not until the player continues');
+  line.after?.();
+  assert.equal(ask('If this is the first time speaking to Al again:'), false);
+  assert.equal(ask('On subsequent visits:'), true);
+  assert.equal(talk(p, al).variant, later.variant, 'still his later chat');
 });

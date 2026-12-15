@@ -212,7 +212,7 @@ own boat is checked once a tick, after the boats move.
 | Jagged reefs | nothing | 5 (Crandor) or 20 (Aehecatl) to the boat every 15 ticks | 940, 944, 3467, 3795, 1002485 |
 | Crystal-flecked | adamant keel | 20 to the boat every 6 ticks, spotanim 3333 by it, sound 3821 | beta 1001238, Wiki |
 | Profane | nothing | 5 to the boat, the player and their Prayer every 12 ticks, 7 to a player with no Prayer left; no prayers; sound 10454 | beta 1001238, Wiki |
-| Sunbaked | nothing | a warning, then 12 to the player every 18 ticks | 944 (the warning), beta 1001238, Wiki |
+| Sunbaked | nothing | a warning, then 1 to 13 to the player every 18 ticks | 944 (the warning), beta 381 and 1001238, Wiki |
 
 - The first effect comes as the boat enters. The count runs on outside: coming straight back neither
   adds a hit nor skips one (3467 ticks 10112-10117).
@@ -239,8 +239,11 @@ own boat is checked once a tick, after the boats move.
 - The sunbaked count is the boat's while it is out: logging back in at sea starts it over with the
   warning. Live's isn't known.
 - The Wiki's general text has hazards slow every ship; its stormy seas don't, nor do the recordings (3834, 1002175).
-- Recorded difference: the beta's crystals didn't slow the boat; the Wiki says they do. The beta's
-  thirst took 7 the once; the Wiki's Sunbaked seas page says 12 (its hazards table 1 to 13).
+- Recorded difference: the beta's crystals didn't slow the boat; the Wiki says they do. Thirst
+  took 12 and 3 in beta 381, and 7 and a 0 in 1001238; the Wiki's hazards table says 1 to 13, its Sunbaked
+  seas page 12. How the damage is spread is ours (evenly).
+- The sunbaked seas have their own line for a player with heat protection, which doesn't help there: water,
+  a choc-ice, or any worn desert clothing, circlet or amulet (Wiki; that one piece is enough is ours).
 - Ours: the north edge of the sea; guests suffer what the captain does; the line a blocked prayer
   gives; when crew start waving or crying, and which; 6 to 10 from lightning without storm
   resistance; a crewmate's refusal of a wreck out in unsafe waters. The player's hit shows a tick

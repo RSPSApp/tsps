@@ -158,12 +158,19 @@ function strike(player) {
   thirst(player);
 }
 
-/** Whether the player has something that helps against the heat; the sunbaked seas ask (it doesn't there). */
+/**
+ * Whether the player has something that helps against the heat (Wiki: waterskins, choc-ice, desert
+ * clothing, the circlet and the amulet); the sunbaked seas ask (it doesn't there).
+ */
 function carriesProtection(request) {
   const { player } = request;
   const inventory = player.getInventory();
-  if (player.getEquipment().contains(core.ItemIdentifiers.DESERT_AMULET_4)
-    || WATERSKINS.slice(1).some((id) => inventory.contains(id))) request.found = true;
+  const equipment = player.getEquipment();
+  if (equipment.contains(core.ItemIdentifiers.DESERT_AMULET_4)
+    || [...WATERSKINS.slice(1), core.ItemIdentifiers.CHOC_ICE].some((id) => inventory.contains(id))
+    || equipment.getItems().some((item) => item?.getId() > 0 && RESISTANT.has(core.ItemDefinition.forId(item.getId()).getName()))) {
+    request.found = true;
+  }
 }
 
 function heatTick() {

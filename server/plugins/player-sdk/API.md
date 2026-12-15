@@ -72,9 +72,16 @@ Raw reads: what the server sent the client (packets), what the cache and map say
 | `sdk.getPrayerState()` | Prayer points and the prayers switched on, by name. |
 | `sdk.getActivePrayers()` | The names of the prayers that are on. |
 | `sdk.isPrayerActive(prayer)` | Whether a prayer (name or id) is on. |
-| `sdk.getInterfaces()` | Every interface mounted right now: `{ groupId, target, type }`, target as "group:child". |
+| `sdk.getInterfaces()` | Every interface mounted right now, as the packets told the client: `{ groupId, target, targetUid, type }`, target as "group:child". |
 | `sdk.isInterfaceOpen(groupId)` | Whether an interface group is open. |
 | `sdk.getWidgetText(widgetId)` | The last text sent to a widget (packed group << 16 \| child), or null. |
+| `sdk.getWidgetActions(widgetId)` | The option labels sent for a widget (packed uid), or null. |
+| `sdk.getWidgetState(widgetId)` | What the client was told about a widget's look: colour, model, position, angle, animation, flags, heads. Empty fields are null. |
+| `sdk.getWidgetScripts()` | The client scripts the server ran lately: `{ tick, scriptId, args, when }`, newest last. |
+| `sdk.interfaceName(groupId)` | An interface's name in the cache (`bank`), by group id; null when the cache has none. |
+| `sdk.interfaceComponents(groupId)` | The interface's static layout from the cache: every named component, `{ id, uid, name }`. |
+| `sdk.componentName(widgetId)` | `interface:component` for a packed widget uid (`bank:items`), from the cache, or null. |
+| `sdk.componentId(name)` | The packed widget uid of `interface:component`, from the cache, or null. |
 | `sdk.getWidgetItems(widgetIdOrInventoryId)` | Items shown in a widget (a reward chest, a party list, a shop) or in a numbered inventory. |
 | `sdk.isWidgetHidden(widgetId)` | Whether a widget (group << 16 \| child) is hidden. |
 | `sdk.getVarp(id)` | A varp's value, as the client was told it. |

@@ -6,6 +6,8 @@
 // fails when PacketSender gains a method that is not listed. Recording starts the first time a
 // player is tracked, so players nobody drives pay nothing.
 
+const Widgets = require("./ClientWidgets.PlayerSdk");
+
 const MAX_MESSAGES = 100;
 const MAX_CHAT = 500;
 const MAX_EVENTS = 200;
@@ -142,6 +144,12 @@ function lastNpcAnimation(npc, World) {
   return animation;
 }
 
+/** A varp or varbit the client was told: kept for good (`widgets.vars`) and logged for the agent MCP's per-call view (`client`). */
+function setVar(state, kind, id, value) {
+  state.widgets.vars[kind][id] = value;
+  state.client[kind][id] = value;
+}
+
 function newState() {
   return {
     // The agent MCP's per-call views: emptied by takeMessages / takeClient.
@@ -157,6 +165,7 @@ function newState() {
     skills: new Map(), effects: new Map(), bank: null, runEnergy: 0, running: false, specialEnergy: 0,
     quickPrayers: false, tab: null, destination: null, chatModes: null, running: null,
     rejectedOps: 0,
+    widgets: Widgets.newWidgets(),
   };
 }
 
@@ -171,6 +180,7 @@ function track(player, World) {
   tracked.set(player, state);
   const sender = player.getPacketSender();
   const tick = () => World.getProcessCycle?.() ?? 0;
+  Widgets.tap(player, state, tick);
   const chat = (entry) => {
     state.chatSerial += 1;
     push(state.chat, { serial: state.chatSerial, tick: tick(), ...entry }, MAX_CHAT);
@@ -209,9 +219,9 @@ function track(player, World) {
     },
     sendRequestMessage: (chatType, message, from, fromIndex) => chat({ type: "request", chatType, from, fromIndex, text: String(message) }),
     sendSpecialMessage: (...args) => chat({ type: "special", from: null, text: String(args.find((arg) => typeof arg === "string") ?? "") }),
-    sendVarbit: (id, value) => { state.client.varbits[id] = value; },
-    sendConfig: (id, value) => { state.client.varps[id] = value; },
-    sendVarpLong: (id, value) => { state.client.varps[id] = Number(value); },
+    sendVarbit: (id, value) => { setVar(state, "varbits", id, value); },
+    sendConfig: (id, value) => { setVar(state, "varps", id, value); },
+    sendVarpLong: (id, value) => { setVar(state, "varps", id, Number(value)); },
     sendInterface: (id) => state.client.interfaces.push(`open ${id}`),
     sendInterfaceRemoval: () => state.client.interfaces.push("close main"),
     closeSubInterface: (target) => {
@@ -309,6 +319,10 @@ function track(player, World) {
     sendRunStatus: () => rememberRun(),
     updateSpecialAttackOrb: () => { state.specialEnergy = Number(player.getSpecialPercentage?.() ?? 0); },
     sendQuickPrayersState: (active) => { state.quickPrayers = active === true; },
+    sendInteractionOption: (option, slot, top) => { state.widgets.interactionOptions.set(slot, { option, top: top === true }); },
+    clearInterfaceText: (start, end) => {
+      for (const uid of [...state.widgets.text.keys()]) if (uid >= start && uid <= end) state.widgets.text.delete(uid);
+    },
     sendTab: (id) => { state.tab = id; },
     sendDestination: (x, y) => { state.destination = { x, y }; },
     sendChatOptions: (publicChat, privateChat, tradeChat) => { state.chatModes = { publicChat, privateChat, tradeChat }; },
@@ -350,15 +364,15 @@ function track(player, World) {
   const lit = player.getPrayerActive?.() ?? [];
   let ruinous = 0;
   for (const data of core?.PrayerData?.prayerData?.values?.() ?? []) {
-    if (data.ruinousBit >= 0) { if (lit[data.prayerId]) ruinous |= 1 << data.ruinousBit; } else state.client.varbits[data.configId] = lit[data.prayerId] ? 1 : 0;
+    if (data.ruinousBit >= 0) { if (lit[data.prayerId]) ruinous |= 1 << data.ruinousBit; } else setVar(state, "varbits", data.configId, lit[data.prayerId] ? 1 : 0);
   }
-  state.client.varbits[core?.PrayerHandler?.RUINOUS_ACTIVE_VARBIT ?? 14827] = ruinous;
+  setVar(state, "varbits", core?.PrayerHandler?.RUINOUS_ACTIVE_VARBIT ?? 14827, ruinous);
   const book = player.getSpellbook?.();
-  state.client.varbits[4070] = book === core?.MagicSpellbook?.ANCIENT ? 1 : book === core?.MagicSpellbook?.LUNAR ? 2 : 0;
+  setVar(state, "varbits", 4070, book === core?.MagicSpellbook?.ANCIENT ? 1 : book === core?.MagicSpellbook?.LUNAR ? 2 : 0);
   const cast = player.getCombat?.()?.getAutocastSpell?.() ?? null;
-  state.client.varbits[275] = cast ? 1 : 0;
-  state.client.varbits[276] = cast ? core?.Autocasting?.resolveAutocastIndex?.(cast) ?? 0 : 0;
-  state.client.varps[172] = player.autoRetaliateReturn?.() ? 0 : 1;
+  setVar(state, "varbits", 275, cast ? 1 : 0);
+  setVar(state, "varbits", 276, cast ? core?.Autocasting?.resolveAutocastIndex?.(cast) ?? 0 : 0);
+  setVar(state, "varps", 172, player.autoRetaliateReturn?.() ? 0 : 1);
   state.specialEnergy = Number(player.getSpecialPercentage?.() ?? 0);
   state.widgetItems.set(EQUIPMENT_WIDGET, itemList(player.getEquipment?.()?.getItems?.() ?? []));
   // Its inventory as last sent (login sent it before anything was recorded).
@@ -446,7 +460,20 @@ function takeClient(player, World) {
   return Object.fromEntries(Object.entries(log).filter(([, value]) => Object.keys(value).length > 0));
 }
 
+/**
+ * `state` methods with no record of their own: what they change reaches the client as widget packets, and ClientWidgets taps
+ * the session so the mirror sees those packets (mounts, text, hidden, items, flags, scripts, varps...). Whichever sender
+ * method or plugin writes them, the model is the same. tests/player-sdk-mirror-coverage.test.cjs checks every `state` method
+ * has a record or is listed here.
+ */
+const WIRE_TAPPED = Object.freeze(new Set([
+  "replayVarps", "sendSubInterface", "mountSubInterface", "closeSubInterfaceMount", "closeInterface", "closeInterruptibleInterfaces",
+  "closeChatboxFor", "sendChatboxInterface", "sendRootInterface", "sendSidebarInterface", "sendTabInterface", "sendWalkableInterface",
+  "sendMagicTabInterface", "sendConfiguredInterface", "sendInterfaceSet", "sendString", "sendInventorySlot", "sendHideNpcOps",
+  "sendHideObjOps",
+]));
+
 module.exports = {
-  SENDER_METHODS, MAX_CHAT, MAX_EVENTS,
+  SENDER_METHODS, WIRE_TAPPED, MAX_CHAT, MAX_EVENTS,
   track, isTracked, clientInventory, clientEquipment, clientSkill, lastNpcAnimation, takeMessages, takeClient, emptyClientLog, describe, setCore,
 };

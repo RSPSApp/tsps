@@ -39,6 +39,8 @@ const MAX_SCAN_RADIUS = 64;
 const DEFAULT_WAIT_TICKS = 50;
 const MAX_WAIT_TICKS = 6000;
 
+const cacheDefinitions = () => require("../../src/main/typescript/elvarg/game/cache/CacheDefinitions").CacheDefinitions;
+
 /** Thrown out of a wait when the execution running this SDK was stopped (superseded, cancelled, timed out). */
 class ExecutionStopped extends Error {
   constructor(kind, message) {
@@ -526,22 +528,66 @@ class PlayerSDK {
     return !!this.player().getPrayerActive?.()?.[Messages.prayerId(this.core, prayer)];
   }
 
-  /** Every interface mounted right now: `{ groupId, target, type }`, target as "group:child". */
+  /** Every interface mounted right now, as the packets told the client: `{ groupId, target, targetUid, type }`, target as "group:child". */
   getInterfaces() {
-    const sender = this.player().getPacketSender();
-    return (sender.getOpenSubInterfaces?.() ?? []).map(({ targetUid, groupId, type }) => ({
+    const { widgets } = track(this.player(), this.core.World);
+    const mounted = [...widgets.mounts].map(([groupId, { targetUid, type }]) => ({
       groupId, target: `${targetUid >>> 16}:${targetUid & 0xffff}`, targetUid, type,
     }));
+    const opened = [...widgets.opened].map(([groupId]) => ({ groupId, target: "root", targetUid: -1, type: 0 }));
+    return [...mounted, ...opened];
   }
 
   /** Whether an interface group is open. */
   isInterfaceOpen(groupId) {
-    return this.player().getPacketSender().isSubInterfaceOpen(groupId);
+    const { widgets } = track(this.player(), this.core.World);
+    return widgets.mounts.has(groupId) || widgets.opened.has(groupId);
   }
 
   /** The last text sent to a widget (packed group << 16 | child), or null. */
   getWidgetText(widgetId) {
-    return this.player().getFrameUpdater?.()?.interfaceTextMap?.get(widgetId)?.currentState ?? null;
+    return track(this.player(), this.core.World).widgets.text.get(widgetId) ?? null;
+  }
+
+  /** The option labels sent for a widget (packed uid), or null. */
+  getWidgetActions(widgetId) {
+    return track(this.player(), this.core.World).widgets.actions.get(widgetId) ?? null;
+  }
+
+  /** What the client was told about a widget's look: colour, model, position, angle, animation, flags, heads. Empty fields are null. */
+  getWidgetState(widgetId) {
+    const { widgets } = track(this.player(), this.core.World);
+    const get = (map) => map.get(widgetId) ?? null;
+    return {
+      colour: get(widgets.colour), model: get(widgets.model), position: get(widgets.position), angle: get(widgets.angle),
+      rotateSpeed: get(widgets.rotateSpeed), animation: get(widgets.animation), flags: get(widgets.flags), npcHead: get(widgets.npcHead),
+      playerHead: widgets.playerHead.has(widgetId),
+    };
+  }
+
+  /** The client scripts the server ran lately: `{ tick, scriptId, args, when }`, newest last. */
+  getWidgetScripts() {
+    return track(this.player(), this.core.World).widgets.scripts.map((script) => ({ ...script }));
+  }
+
+  /** An interface's name in the cache (`bank`), by group id; null when the cache has none. */
+  interfaceName(groupId) {
+    return cacheDefinitions().getInterfaceName(groupId);
+  }
+
+  /** The interface's static layout from the cache: every named component, `{ id, uid, name }`. */
+  interfaceComponents(groupId) {
+    return [...cacheDefinitions().getInterfaceComponents(groupId)].map(([id, name]) => ({ id, uid: (groupId << 16) | id, name }));
+  }
+
+  /** `interface:component` for a packed widget uid (`bank:items`), from the cache, or null. */
+  componentName(widgetId) {
+    return cacheDefinitions().getComponentName(widgetId);
+  }
+
+  /** The packed widget uid of `interface:component`, from the cache, or null. */
+  componentId(name) {
+    return cacheDefinitions().getComponentId(name);
   }
 
   /** Items shown in a widget (a reward chest, a party list, a shop) or in a numbered inventory. */
@@ -558,12 +604,12 @@ class PlayerSDK {
 
   /** A varp's value, as the client was told it. */
   getVarp(id) {
-    return this.player().getPacketSender().getVarp(id);
+    return track(this.player(), this.core.World).widgets.vars.varps[id] ?? 0;
   }
 
   /** A varbit's value, as the client was told it. */
   getVarbit(id) {
-    return this.player().getPacketSender().getVarbit(id);
+    return track(this.player(), this.core.World).widgets.vars.varbits[id] ?? 0;
   }
 
   /**

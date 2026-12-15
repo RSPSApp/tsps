@@ -481,7 +481,7 @@ class BotServer {
   /** Whether auto retaliate is on. */
   autoRetaliate(handle) {
     const view = this.#clientState(handle);
-    if (view) return (view.client.varps[172] ?? 1) === 0; // the combat tab's retaliate varp: 0 = on
+    if (view) return (view.widgets.vars.varps[172] ?? 1) === 0; // the combat tab's retaliate varp: 0 = on
     return BotServer.playerOf(handle)?.autoRetaliateReturn?.() === true;
   }
 
@@ -522,8 +522,8 @@ class BotServer {
   #prayerLit(view, prayerId) {
     const data = this.core.PrayerData.prayerData.get(prayerId);
     if (!data) return false;
-    if (data.ruinousBit >= 0) return ((view.client.varbits[this.core.PrayerHandler.RUINOUS_ACTIVE_VARBIT] ?? 0) >> data.ruinousBit & 1) === 1;
-    return (view.client.varbits[data.configId] ?? 0) === 1;
+    if (data.ruinousBit >= 0) return ((view.widgets.vars.varbits[this.core.PrayerHandler.RUINOUS_ACTIVE_VARBIT] ?? 0) >> data.ruinousBit & 1) === 1;
+    return (view.widgets.vars.varbits[data.configId] ?? 0) === 1;
   }
 
   #clientState(handle) {
@@ -590,7 +590,7 @@ class BotServer {
   /** The player's spellbook: "normal", "ancient" or "lunar". */
   spellbook(handle) {
     const view = this.#clientState(handle);
-    if (view) return ["normal", "ancient", "lunar"][view.client.varbits[4070] ?? 0] ?? "normal";
+    if (view) return ["normal", "ancient", "lunar"][view.widgets.vars.varbits[4070] ?? 0] ?? "normal";
     return spellbookName(this.core, BotServer.playerOf(handle)?.getSpellbook?.());
   }
 
@@ -887,7 +887,7 @@ class BotServer {
   /** The combat spell the player autocasts, by name, or null. */
   autocastSpell(handle) {
     const view = this.#clientState(handle);
-    if (view) return view.client.varbits[275] === 1 ? combatSpellNameOf(this.core.Autocasting.autocastSpell(view.client.varbits[276] ?? 0)) : null;
+    if (view) return view.widgets.vars.varbits[275] === 1 ? combatSpellNameOf(this.core.Autocasting.autocastSpell(view.widgets.vars.varbits[276] ?? 0)) : null;
     if (this.actor === "self") return null; // another player's autocast is not shown
     return combatSpellNameOf(BotServer.playerOf(handle)?.getCombat?.()?.getAutocastSpell?.() ?? null);
   }

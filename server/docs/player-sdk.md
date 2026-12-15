@@ -704,11 +704,26 @@ If nothing a client is sent says it, it is not a read: it is a plan parameter or
 
 ## Coverage: can a script read everything a client shows?
 
-The tsps client runs no CS2: what it draws comes from the server's packets (including custom ones) and its cache. So a mirror of the packets plus the
-cache can in principle answer any read, and the goal is full coverage. State of the mirror: every `PacketSender` method is classified (68 `state`, 54 `event`,
-18 `query`, 17 `presentation`); 47 of the 68 `state` methods have a record, 21 do not (interface mounts and text: `sendString`, `sendSubInterface`,
-`sendChatboxInterface`, `sendTabInterface`, `sendConfiguredInterface`, `sendInterfaceSet`, `sendInventorySlot`, ...). Open interfaces are an event log, not
-current state, so "read any interface" needs those records and a model of mounts, widget text, visibility and items. The plan is in the task list.
+The tsps client runs no CS2: what it draws comes from the server's packets (including custom ones) and its cache, so a mirror of the packets plus the
+cache answers any read. How that is built:
+
+- **Wire tap (`ClientWidgets.PlayerSdk.js`).** Every interface change reaches the client as a widget packet through the player's session
+  (`sendClientPacket`), so the mirror taps the session and decodes those packets into **current state**, not an event log: open groups and the root,
+  mounts (uid, group, type), text, actions, hidden, items, flags, colour, model, position, angle, rotate speed, animation, NPC and player heads, the
+  varps and varbits an interface opens with, the client scripts run, and the hide-ops switches. Whichever `PacketSender` method or plugin writes the
+  packet, the model sees it. `tests/player-sdk-mirror-coverage.test.cjs` checks the decoder against the real encoders and the opcodes against `ServerPacketId`.
+- **Every `state` method is covered.** A method has a record in `ClientView` or is listed in `WIRE_TAPPED` (its effect is those packets); the test fails
+  on a `state` method with neither. Two legacy builders that bypass `sendClientPacket` (`clearInterfaceText`, `sendInteractionOption`) have records.
+- **Reads (all `packets`):** `getInterfaces`, `isInterfaceOpen`, `getWidgetText`, `getWidgetActions`, `getWidgetState`, `getWidgetItems`,
+  `isWidgetHidden`, `getWidgetScripts`, `getVarp`, `getVarbit`. Varps and varbits are kept for good in `widgets.vars`; the agent MCP's per-call log
+  (`client`) is emptied on each call and is not a source.
+- **Static layout (`static`, from the cache's gamevals):** `interfaceName(group)`, `interfaceComponents(group)`, `componentName(uid)`,
+  `componentId("bank:items")`. The cache holds names, not widget geometry or default text; the client draws geometry from its own cache, which a script
+  does not need.
+- **Clicks on any widget:** `sendClickComponent`, `sendClickComponentWithOption`, `sendClickInterfaceOption`, `sendWidgetDrag`, `sendLocalTrigger` and
+  the other click builders; `sdk.send(message)` is the generic fallback.
+
+Limit: the model starts when a player is first tracked, so an interface opened before that is unknown. Bots are tracked from login.
 
 ## `sdk.objectSites`: where things are on the world map
 

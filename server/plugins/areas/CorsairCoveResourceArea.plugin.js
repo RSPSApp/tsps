@@ -18,9 +18,11 @@
  * - The dungeon's pillars (ds2_ogre_corsair_dungeon_shortcut, 31809) into the area's mine refuse a
  *   player who has the quest with the mesbox "You have not yet proved yourself worthy enough to
  *   enter that area." (rsprox 230/00350 tick 1205, varbit 6076 still 0; the same pillar works at tick
- *   1353 after Haris). Without the quest the shortcut's own Dragon Slayer I check answers.
- * - The mine's cave up to the surface (ds2_ogre_corsair_dungeon_exit_to_feldip, 31806) gives the
- *   same mesbox (ours: unrecorded, for a player who got into the mine some other way).
+ *   1353 after Haris). Only from the south end, crossing in: a player in the mine always has a way
+ *   out (the mine side is unrecorded). Without the quest the shortcut's own Dragon Slayer I check answers.
+ * - The caves between the area's surface and its mine, down (ds2_ogre_cave_entrance_2, 31766) and
+ *   up (ds2_ogre_corsair_dungeon_exit_to_feldip, 31806), give the same mesbox (ours: unrecorded;
+ *   RuneLite's transports mark 31766 with 6076=1). Down catches a player who came up the Feldip rocks.
  * - Walking north past Haris (the gap at x 2481-2483, y 2878-2879; rsprox 795 ticks 85-88 walk
  *   2481,2875 -> 2482,2881) turns the player back south with his transcript line for it,
  *   "Hey! I didn't say you could go in there!". How live stops the player is not recorded (no
@@ -35,7 +37,10 @@ const HARIS = "corscurs_resource_guard";
 const VARBIT = "corsair_cove_resource_entry";
 const PERMISSION_ATTRIBUTE = "corsair-cove:resource-entry";
 const CAVE = "ds2_ogre_corsair_dungeon_exit_to_feldip";
+const CAVE_DOWN = "ds2_ogre_cave_entrance_2";
 const PILLAR = "ds2_ogre_corsair_dungeon_shortcut";
+/** The pillar loc's y (1981,8996); its south end is the dungeon, its north end the mine. */
+const PILLAR_Y = 8996;
 
 const NO_QUEST = "If the player has not completed Dragon Slayer";
 const NOT_ASKED = "If the player has completed Dragon Slayer but have not spoken to Haris yet";
@@ -102,9 +107,10 @@ function gateDungeon(event) {
   const id = event.object?.getId?.() ?? event.objectId;
   const cache = core.CacheDefinitions;
   const pillar = id === cache.getLocId(PILLAR);
-  if (!pillar && id !== cache.getLocId(CAVE)) return;
+  if (!pillar && id !== cache.getLocId(CAVE) && id !== cache.getLocId(CAVE_DOWN)) return;
   const { player } = event;
-  if (permitted(player) || (pillar && !questDone(player))) return;
+  if (permitted(player)) return;
+  if (pillar && (!questDone(player) || player.getLocation().getY() >= PILLAR_Y)) return;
   event.handled = true;
   player.getDialogueManager().startDialogues(new core.DialogueChainBuilder()
     .add(new core.StatementDialogue(0, UNWORTHY))

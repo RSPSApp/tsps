@@ -148,3 +148,18 @@ test('the dungeon pillars refuse a quest-done player without permission with the
   assert.equal(click(pillar), false, 'left to the Agility shortcut (tick 1353)');
   assert.equal(click(cave), false, 'left to the loc teleport');
 });
+
+test('without permission the mine is never a trap: the pillar lets the player out south, and the cave down from the surface refuses', (t) => {
+  const pillar = core.CacheDefinitions.getLocId('ds2_ogre_corsair_dungeon_shortcut');
+  const down = core.CacheDefinitions.getLocId('ds2_ogre_cave_entrance_2');
+  const p = realPlayer(t, 1981, 8999);
+  ds1().complete(p, { experience: false, scroll: false });
+  const click = (objectId) => { const event = { player: p, objectId, handled: false }; hooks.before.forEach((h) => h(event)); return event.handled; };
+  assert.equal(click(pillar), false, 'from the mine side the shortcut crosses back to the dungeon');
+  p.setLocation(new Location(2482, 2891, 0));
+  p.chats.length = 0;
+  assert.equal(click(down), true, 'up the Feldip rocks, the cave down into the mine refuses');
+  assert.equal(p.chats.length, 1);
+  p.setAttribute(Area._test.PERMISSION_ATTRIBUTE, true);
+  assert.equal(click(down), false);
+});

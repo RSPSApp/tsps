@@ -31,7 +31,6 @@ export function createMobileLoginInput(
         mobileLoginViewportBaselineWidth: 0,
         mobileLoginViewportBaselineHeight: 0,
         allowMobileLoginInputBlur: false,
-        preserveMobileLoginInputModeOnBlur: false,
     };
     const host = shim as unknown as WebGLOsrsRendererHost;
     // WebGLOsrsRenderer's one-line wrappers: the shared functions call each other through the host.

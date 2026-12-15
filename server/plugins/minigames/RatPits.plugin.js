@@ -14,6 +14,7 @@ const Common = require("./ratpits/Common.RatPits");
 const Area = require("./ratpits/Area.RatPits");
 const Challenge = require("./ratpits/Challenge.RatPits");
 const Match = require("./ratpits/Match.RatPits");
+const Rewards = require("./ratpits/Rewards.RatPits");
 
 module.exports = {
   name: "RatPits",
@@ -23,9 +24,11 @@ module.exports = {
     Common.init(api);
     Challenge.attach(api);
     Match.attach(api);
+    Rewards.attach(api);
     const leave = (player, logout) => {
       Challenge.left(player, logout);
       Match.cancelForPlayer(player, logout !== true);
+      Rewards.closeBoard(player);
     };
     const hooks = { onLeave: leave };
 
@@ -39,6 +42,7 @@ module.exports = {
     Common,
     Challenge,
     Match,
+    Rewards,
     Combat: require("./ratpits/Combat.RatPits"),
     Betting: require("./ratpits/Betting.RatPits"),
   },

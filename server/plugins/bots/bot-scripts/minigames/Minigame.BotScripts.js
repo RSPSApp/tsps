@@ -29,13 +29,13 @@
 // script's business: that is a plan's trigger (its JSON in plans).
 
 const { pvpTurn, pvpRuntime } = require("../pvp/PvpFight.BotScripts");
+const Briefing = require("../Briefing.BotScripts");
 const { pvpStateFor, releasePvpState } = require("../pvp/PvpRuntime.BotScripts");
 const PvpEffects = require("../pvp/PvpEffects.BotScripts");
 const { setModePvp, createPvpBehaviorState } = require("../BotState.BotScripts");
 const { pickTierKit, TIER_BANDS, TIER_PROFILE_IDS } = require("../pvp/PvpTierLoadouts.BotScripts");
 const { getKit, kitCombatLevel } = require("../pvp/PvpKits.BotScripts");
 const { assignPvpMetadata, buildPvpMetadata, getPvpProfile } = require("../pvp/PvpAssignment.BotScripts");
-const { withHidden } = require("../../../player-sdk/Reads.PlayerSdk");
 
 const DEFAULT_HOLD_MS = 2 * 60 * 1000;
 const WALK_RETRY_MS = 600;
@@ -47,7 +47,7 @@ function same(a, b) {
 
 /** The inventory slot holding `item` (an id or a name), or -1. */
 function slotOf(ctx, item) {
-  const S = withHidden(ctx.sdk);
+  const S = ctx.sdk;
   if (typeof item === "number") return S.inventorySlot(S.self(), item);
   const found = ctx.sdk.findInventoryItem(new RegExp(`^${String(item).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"));
   return found ? found.slot : -1;
@@ -55,7 +55,7 @@ function slotOf(ctx, item) {
 
 /** The PvP engine fights `target`: its state is pointed at it (as a bot that picked the fight). */
 function fight(ctx, order, nowMs) {
-  const S = withHidden(ctx.sdk);
+  const S = ctx.sdk;
   const { player, state } = ctx.minigame;
   if (!order.target || !S.online(order.target)) return undefined;
   if (!state.pvp) state.pvp = createPvpBehaviorState();
@@ -88,7 +88,7 @@ function travel(ctx, order) {
 }
 
 function useItem(ctx, order) {
-  const S = withHidden(ctx.sdk);
+  const S = ctx.sdk;
   const slot = slotOf(ctx, order.item);
   if (slot < 0) return;
   const on = order.on;
@@ -100,7 +100,7 @@ function useItem(ctx, order) {
 
 /** Carries out one order. Returns "stop" when the bot's game is over, "failed" if it cannot play. */
 function perform(ctx, order, nowMs) {
-  const S = withHidden(ctx.sdk);
+  const S = ctx.sdk;
   if (order.do !== "travel") ctx.minigame.travel = null;
   if (order.do !== "walk") ctx.minigame.walkingTo = null;
   switch (order.do) {
@@ -207,14 +207,17 @@ function defineMinigameScript({ id, name, description, params = {}, prepare, ent
     if (adjustKit) pvp.adjustKit = (kit) => adjustKit(ctx, kit);
   };
   return {
-    id, name, description, params, prepare, enter,
+    id, name, description, params: { ...params, briefing: Briefing.PARAM }, prepare, enter,
+    // The plan keeps its briefing (who is a bot, which instance) current while it plays.
+    liveParams: true,
     activity: activity ?? id,
     style: "tick",
     pvpEngine: true,
     // A game has its waits (a waiting area, a countdown): never a stall.
     progress: () => true,
     onStart(ctx) {
-      const S = withHidden(ctx.sdk);
+      Briefing.keep(ctx);
+      const S = ctx.sdk;
       const player = S.self();
       // A bot the host logged in has its PvP state; any other player (yours) gets one for the run.
       const { state, adopted } = pvpStateFor(S, player);
@@ -279,9 +282,9 @@ function engagedElsewhere(S, other, self) {
 
 /** The players the bot's client shows, in its instance, standing. */
 function playersAround(S, self) {
-  const mine = S.instance(self);
+  const mine = Briefing.instance(S, self);
   // The world's nearby players: a bot has no client, so its client-side local player list stays empty.
-  return S.nearbyPlayers(self).filter((other) => other !== self && S.instance(other) === mine && alive(S, other));
+  return S.nearbyPlayers(self).filter((other) => other !== self && Briefing.instance(S, other) === mine && alive(S, other));
 }
 
 /** A walk order `step` tiles at most from `from` towards `to`. */

@@ -16,7 +16,7 @@
 // It takes no team: the game balances the teams by combat level for everyone. The account it is given has the demonstration done (its varbit).
 
 const M = require("./Minigame.BotScripts");
-const { withHidden } = require("../../../player-sdk/Reads.PlayerSdk");
+const Briefing = require("../Briefing.BotScripts");
 
 const LOBBY = [2180, 2828, 2230, 2870];
 const ARRIVE = { x: 2206, y: 2858, z: 0 };
@@ -142,7 +142,7 @@ function assault(ctx, here, map) {
 
 function arena(ctx, here, nowMs) {
   const { sdk } = ctx;
-  const S = withHidden(sdk);
+  const S = sdk;
   const self = S.self();
   const memo = ctx.minigame.memo;
   const map = where(ctx, here);
@@ -208,13 +208,13 @@ function lobby(ctx, here, nowMs) {
 }
 
 function play(ctx, nowMs) {
-  const S = withHidden(ctx.sdk);
+  const S = ctx.sdk;
   const self = S.self();
   const memo = ctx.minigame.memo;
   if (S.healthRatio(self) <= 0 || S.dying(self)) return { do: "wait" };
   const here = S.location(self);
   const team = TEAM[varbit(ctx.sdk, "soul_wars_team")];
-  if (team && S.instance(self) != null) {
+  if (team && Briefing.instance(S, self) != null) {
     if (!memo.played) Object.assign(memo, { played: true, team, supplied: false, last: null, post: null, prey: null });
     return arena(ctx, here, nowMs);
   }

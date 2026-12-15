@@ -21,6 +21,8 @@ const {
   assignPvpMetadata, buildPvpMetadata, getWildernessHotspot,
 } = require("./pvp/PvpAssignment.BotScripts");
 
+const Briefing = require("./Briefing.BotScripts");
+
 const ANY = "any";
 
 /** The bot's PvP assignment with the parameters' pins applied over what it has (or a fresh draw); true when its kit changed. */
@@ -50,6 +52,8 @@ const pvpFighter = {
     "Fights players in the Wilderness: seeks a target, then prays, eats, switches gear, specs, freezes and kites as its profile plays. " +
     "Pin the profile (skill), kit (stats and gear), style or hotspot; 'any' keeps the bot's own or draws one.",
   pvpEngine: true,
+  // The plan keeps its briefing (who is a bot, who hurt whom, who is in the Wilderness) current while it fights.
+  liveParams: true,
   // A fight is progress though the bot stands still (frozen, trading blows that miss), as it was
   // for the pvpCombat action this script replaced.
   progress: (server) => !!server.target(server.self()) || !!server.attacker(server.self()),
@@ -61,6 +65,7 @@ const pvpFighter = {
     style: { type: "choice", label: "Style", choices: [ANY, "melee", "range", "hybrid"], default: ANY },
     hotspot: { type: "choice", label: "Hotspot", choices: [ANY, "roaming", ...listWildernessHotspots().map((hotspot) => hotspot.id)], default: ANY },
     until: { type: "choice", label: "Until", choices: ["forever", "fight over"], default: "forever" },
+    briefing: Briefing.PARAM,
     fightsPerHour: { type: "number", label: "Fights it starts per hour; empty for its hotspot's", min: 0, max: 3600, integer: false },
     };
   },
@@ -81,6 +86,7 @@ const pvpFighter = {
     if (state.pvp) pvpRuntime().controller.ensureLoadout(player, state);
   },
   onStart(ctx) {
+    Briefing.keep(ctx);
     const S = ctx.sdk;
     const player = S.self();
     // A bot the host logged in has its PvP state; any other player (yours) gets one for this run.

@@ -1,5 +1,6 @@
 // The PvP keep-out rules for bot movement (MovementRules) apply wherever the engine runs.
 require("./MovementRules.BotScripts");
+const Briefing = require("../Briefing.BotScripts");
 const PvpEffects = require("./PvpEffects.BotScripts");
 const { server, data, randomInRange, tileDistance } = require("./Game.BotScripts");
 const { PvpCombatExecutionNode } = require("./PvpCombatExecutionNode.BotScripts");
@@ -312,7 +313,7 @@ class PvpController {
 
   isAcrossDeepWildFence(sourcePlayer, targetPlayer) {
     const S = server();
-    if (!sourcePlayer || !targetPlayer || !S.isBot(sourcePlayer) || !S.isBot(targetPlayer)) {
+    if (!sourcePlayer || !targetPlayer || !Briefing.isBot(S, sourcePlayer) || !Briefing.isBot(S, targetPlayer)) {
       return false;
     }
     const sourceLoc = S.location(sourcePlayer);
@@ -834,7 +835,7 @@ class PvpController {
     if (!S.inLevelRange(sourcePlayer, candidatePlayer)) {
       return false;
     }
-    if (S.instance(sourcePlayer) !== S.instance(candidatePlayer)) {
+    if (Briefing.instance(S, sourcePlayer) !== Briefing.instance(S, candidatePlayer)) {
       return false;
     }
     if (S.location(sourcePlayer)?.z !== S.location(candidatePlayer)?.z) {
@@ -890,11 +891,11 @@ class PvpController {
     const sourceUsername = S.name(sourcePlayer);
     const sourceLocation = S.location(sourcePlayer);
     const topCandidates = [];
-    nearby(index.realPlayerBuckets, sourcePlayer, pvpMaxDistanceTiles).forEach((candidatePlayer) => {
+    S.nearbyPlayers(sourcePlayer).forEach((candidatePlayer) => {
       if (!candidatePlayer || candidatePlayer === sourcePlayer) {
         return;
       }
-      if (S.isBot(candidatePlayer)) {
+      if (Briefing.isBot(S, candidatePlayer)) {
         return;
       }
       if (!S.connected(candidatePlayer)) {
@@ -912,7 +913,7 @@ class PvpController {
       if (!S.inLevelRange(sourcePlayer, candidatePlayer)) {
         return;
       }
-      if (S.instance(sourcePlayer) !== S.instance(candidatePlayer)) {
+      if (Briefing.instance(S, sourcePlayer) !== Briefing.instance(S, candidatePlayer)) {
         return;
       }
       const candidateLocation = S.location(candidatePlayer);
@@ -1130,7 +1131,7 @@ class PvpController {
     if (S.healthRatio(player) <= 0 || S.healthRatio(target) <= 0) {
       return false;
     }
-    if (S.instance(player) !== S.instance(target)) {
+    if (Briefing.instance(S, player) !== Briefing.instance(S, target)) {
       return false;
     }
     // The Wilderness combat-level range applies through the whole fight, not just when the

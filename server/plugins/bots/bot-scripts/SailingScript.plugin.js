@@ -4,7 +4,7 @@
 // the nearest raised shipwreck its Sailing level allows, lowers the sails beside it, deploys its salvaging hook and
 // drops the salvage when the bag is full, then the next wreck. Through the player SDK only.
 
-const { withHidden } = require("../../player-sdk/Reads.PlayerSdk");
+const Briefing = require("./Briefing.BotScripts");
 
 const near = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 // A hook reaches 8 tiles from the deck; the boat stops a little inside that.
@@ -50,7 +50,7 @@ async function run(ctx) {
       for (const name of new Set(sdk.getInventory().map((item) => item.name))) if (SALVAGE.test(name)) await actions.dropItem(name);
     }
     const at = S.sailing(self).at;
-    const wreck = nearestWreck(withHidden(sdk).shipwrecks(), at, level, params.range);
+    const wreck = nearestWreck(Briefing.of(sdk).shipwrecks ?? [], at, level, params.range);
     if (!wreck) {
       log(`No shipwreck for Sailing ${level} within ${params.range} tiles`);
       await sdk.waitForTicks(50);
@@ -62,7 +62,7 @@ async function run(ctx) {
     const before = sdk.getInventory().length;
     await actions.interactLoc(hook, "Deploy");
     // Salvage comes in until the bag is full or the wreck sinks.
-    await sdk.waitForCondition(() => sdk.getInventory().length >= 28 || !withHidden(sdk).shipwrecks().some((each) => each.x === wreck.x && each.y === wreck.y), 300).catch(() => null);
+    await sdk.waitForCondition(() => sdk.getInventory().length >= 28 || !(Briefing.of(sdk).shipwrecks ?? []).some((each) => each.x === wreck.x && each.y === wreck.y), 300).catch(() => null);
     state.salvaged = (state.salvaged ?? 0) + Math.max(0, sdk.getInventory().length - before);
   }
   return "stop";
@@ -76,7 +76,11 @@ const sailing = {
   params: {
     range: { type: "number", label: "How far it sails for a wreck (tiles)", default: 150, min: 10, max: 400 },
     xp: { type: "number", label: "Sailing XP to gain before it stops (0 = forever)", default: 0, min: 0 },
+    briefing: Briefing.PARAM,
   },
+  // The plan tells it which wrecks have risen (where they are is not on any client's screen) and keeps the list current.
+  liveParams: true,
+  onStart: (ctx) => Briefing.keep(ctx),
   progress: () => true,
   run,
 };

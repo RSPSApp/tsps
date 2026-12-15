@@ -6,7 +6,7 @@
 // Through the player SDK only.
 
 const { withdraw, supply } = require("./Banking.BotScripts");
-const { withHidden } = require("../../player-sdk/Reads.PlayerSdk");
+const Briefing = require("./Briefing.BotScripts");
 
 const HAMMER = 2347;
 const SAW = 8794;
@@ -52,7 +52,7 @@ async function askAmy({ sdk, actions }, tier) {
 
 /** Amy only gives work to someone with a house: a starter house from the nearest estate agent, for 1,000 coins. */
 async function buyHouse({ sdk, actions, log }) {
-  const S = withHidden(sdk);
+  const S = sdk;
   await withdraw({ sdk, actions }, { Coins: 1000 });
   const coins = sdk.countInventoryItems(/^coins$/i);
   if (coins < 1000) throw new Error("Not enough coins for a house");
@@ -94,19 +94,28 @@ async function work(ctx, home, job) {
   await sdk.waitForTicks(2);
 }
 
+/**
+ * The contract in hand: what Amy told it and the broken fittings in the house. The plan reads it off the game and
+ * keeps it in the script's briefing (a moment behind: a tick or two after the player's last click).
+ */
+async function contractNow(sdk) {
+  await sdk.waitForTicks(3);
+  return Briefing.of(sdk).contract ?? null;
+}
+
 async function run(ctx) {
   const { sdk, actions, params, log, state } = ctx;
-  const S = withHidden(sdk);
+  const S = sdk;
   const self = S.self();
   const tier = chooseTier(S.maxLevel(self, "construction"), params.tier);
   // Its hammer and saw come with its account (the plan's setup: the mahogany_homes default plan).
   if (![HAMMER, SAW].every((id) => (S.inventory(self) ?? []).some((item) => item?.id === id))) throw new Error("No hammer and saw: a builder's account starts with them (the plan's setup)");
   state.contracts ??= 0;
   while (!params.contracts || state.contracts < params.contracts) {
-    let contract = S.mahoganyContract(self);
+    let contract = await contractNow(sdk);
     if (!contract) {
       await askAmy(ctx, tier);
-      contract = S.mahoganyContract(self);
+      contract = await contractNow(sdk);
       if (!contract && !state.boughtHouse) {
         // "You'll need a house of your own before we can give you work."
         state.boughtHouse = true;
@@ -124,7 +133,7 @@ async function run(ctx) {
         if (job.material && sdk.countInventoryItems(new RegExp(`^${job.material}$`, "i")) < job.amount) break;
         await work(ctx, contract.home, job);
       }
-      if (S.mahoganyContract(self)?.todo.length === before) throw new Error("The contract's work does not get done");
+      if ((await contractNow(sdk))?.todo.length === before) throw new Error("The contract's work does not get done");
       continue;
     }
     // Everything done: the client pays, and a cup of tea.
@@ -132,7 +141,7 @@ async function run(ctx) {
     if (!talking.success) throw new Error(`${contract.client}: ${talking.message}`);
     await actions.navigateDialog([]);
     await actions.dismissBlockingUI();
-    if (S.mahoganyContract(self)) throw new Error(`${contract.client} did not take the finished work`);
+    if (await contractNow(sdk)) throw new Error(`${contract.client} did not take the finished work`);
     state.contracts += 1;
     log(`Contract ${state.contracts} done`);
   }
@@ -147,7 +156,10 @@ const mahoganyHomes = {
   params: {
     tier: { type: "choice", label: "Contract tier", choices: ["best", ...TIERS.map((entry) => entry.name)], default: "best" },
     contracts: { type: "number", label: "Contracts before it stops (0 = forever)", default: 0, min: 0 },
+    briefing: Briefing.PARAM,
   },
+  liveParams: true,
+  onStart: (ctx) => Briefing.keep(ctx),
   progress: () => true,
   run,
 };

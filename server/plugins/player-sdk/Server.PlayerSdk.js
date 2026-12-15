@@ -1151,6 +1151,12 @@ class BotServer {
     return this.core.PluginManager.getPluginConfig(key);
   }
 
+  /** Whether the quest tab shows the quest finished (the quest list's green entry); null when the game cannot tell. */
+  questComplete(handle, name) {
+    const answer = this.ask("quest:is-complete", { player: handle, name });
+    return answer?.complete === undefined ? null : answer.complete === true;
+  }
+
   /** Asks the server's plugins: emits a custom event with `payload` and returns the payload. */
   ask(event, payload) {
     // Other plugins are not scripts: they get the game's entities. What they write into the

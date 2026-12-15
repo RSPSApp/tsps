@@ -9,7 +9,7 @@ const { test } = require('node:test');
 require('./helpers/sdk-core.cjs'); // the build's core API, bound for the SDK as PlayerSdk does
 
 test('a player:defeated event runs the kill reactions and marks a bot killer to restock', (t) => {
-  const { createPvpRuntime, startPvpWorld } = require('../plugins/bots/bot-scripts/pvp/PvpRuntime.BotScripts');
+  const { createPvpRuntime } = require('../plugins/bots/bot-scripts/pvp/PvpRuntime.BotScripts');
   const killerState = { pvp: {} };
   const runtime = createPvpRuntime({
     statesByName: new Map([['killer', killerState]]),
@@ -19,23 +19,18 @@ test('a player:defeated event runs the kill reactions and marks a bot killer to 
   const calls = [];
   t.mock.method(runtime.avenge, 'handle', (event) => calls.push(['avenge', event.killer.name, event.victim.name]));
   t.mock.method(runtime.jumpOnKill, 'handle', (event) => calls.push(['jump', event.killer.name, event.victim.name]));
-  const handlers = new Map();
-  const S = {
-    on: (name, handler) => handlers.set(name, handler),
-    every: () => () => {},
-    isBot: (p) => p.bot,
-    name: (p) => p.name,
-  };
-  const stop = startPvpWorld(S);
-  t.after(() => stop?.());
-  assert.ok(handlers.has('player:defeated'));
-  handlers.get('player:defeated')({ killer: { name: 'killer', bot: true }, victim: { name: 'victim', bot: true } });
+  const { handleDefeated } = require('../plugins/bots/bot-scripts/pvp/PvpRuntime.BotScripts');
+  const Briefing = require('../plugins/bots/bot-scripts/Briefing.BotScripts');
+  // The plan says which players are bots; the kill arrives as an event the bot's turn takes.
+  Briefing.set('killer', { bots: ['killer', 'victim'] });
+  const S = { name: (p) => p.name, self: () => ({ name: 'killer' }) };
+  handleDefeated({ killer: { name: 'killer' }, victim: { name: 'victim' } }, S);
   assert.deepEqual(calls, [['avenge', 'killer', 'victim'], ['jump', 'killer', 'victim']]);
   assert.equal(killerState.pvp.replenishAfterKillPending, true);
 
   // A human's kill is no bot's to restock after.
   killerState.pvp.replenishAfterKillPending = false;
-  handlers.get('player:defeated')({ killer: { name: 'killer', bot: false }, victim: { name: 'victim', bot: true } });
+  handleDefeated({ killer: { name: 'someone' }, victim: { name: 'victim' } }, S);
   assert.equal(killerState.pvp.replenishAfterKillPending, false);
 });
 

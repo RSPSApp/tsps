@@ -10,13 +10,18 @@ const { bindServer } = require("../plugins/bots/bot-scripts/pvp/Game.BotScripts"
 const { ReplenishAfterKillNode } = require("../plugins/bots/bot-scripts/pvp/ReplenishAfterKillNode.BotScripts");
 const { PvpJumpKilledTargetNode } = require("../plugins/bots/bot-scripts/pvp/PvpJumpKilledTargetNode.BotScripts");
 
+const Briefing = require("../plugins/bots/bot-scripts/Briefing.BotScripts");
+const DamageMemory = require("../plugins/bots/bot-scripts/pvp/DamageMemory.BotScripts");
+
 const bot = { name: "Pker 1", at: { x: 3100, y: 3530, z: 0 } };
 const human = { name: "human", at: { x: 3103, y: 3531, z: 0 } };
 const victim = { name: "Pker 2", at: { x: 3101, y: 3530, z: 0 } };
 const fake = {
   localPlayers: () => [],
   nearbyPlayers: (who) => (who === bot ? [bot, human, victim] : []),
-  isBot: (who) => who !== human,
+  self: () => bot,
+  name: (who) => who.name,
+  isPlayer: () => true,
   online: () => true,
   hitpoints: () => 50,
   instance: () => null,
@@ -25,9 +30,12 @@ const fake = {
   target: (who) => (who === human ? victim : null),
   attacker: () => null,
   combatFollowing: () => null,
-  damagedBy: () => false,
   healthRatio: () => 1,
 };
+
+// The plan says which players are bots; the bot itself saw the human hit the victim.
+Briefing.set("Pker 1", { bots: ["pker 1", "pker 2"] });
+DamageMemory.note("Pker 2", "human", Date.now(), human);
 
 test("restocking after a kill sees the real player close by", () => {
   bindServer(fake);

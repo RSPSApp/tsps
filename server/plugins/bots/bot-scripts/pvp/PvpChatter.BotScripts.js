@@ -1,7 +1,8 @@
 "use strict";
 
-const { data, randomInRange } = require("./Game.BotScripts");
+const { data, randomInRange, server } = require("./Game.BotScripts");
 const { currentTurnServer } = require("../../../player-sdk/Turn.PlayerSdk");
+const Briefing = require("../Briefing.BotScripts");
 
 const MELEE_QUESTIONS = Object.freeze(["Str lvl?", "Strength level?"]);
 const RANGED_QUESTIONS = Object.freeze(["Range lvl?", "Range level?"]);
@@ -56,19 +57,19 @@ const MESSAGE_OFFSET_MS = 1000;
 const fights = new Map();
 const lastMessages = new WeakMap();
 let pendingMessages = [];
-// The sdk the chatter reads and speaks through (registerPvpChatter).
-let S;
+// The running bot's sdk: the chatter works on each bot's own turn, from the fights' events the plan relayed.
+const S = new Proxy({}, { get: (_, key) => server()[key] });
 
 function isAlive(player) {
   return !!player && S.healthRatio(player) > 0 && S.online(player) && !S.dying(player) && !S.teleporting(player);
 }
 
 function canChat(player) {
-  return !!player && S.isBot(player) && isAlive(player);
+  return !!player && Briefing.isBot(S, player) && isAlive(player);
 }
 
 function hasProtectionPrayer(player) {
-  const active = player ? S.prayersOn(player) : [];
+  const active = player ? S.overheadPrayers(player) : [];
   return data().protectionPrayers.some(id => active[id] === true);
 }
 
@@ -85,13 +86,22 @@ function getRandomLine(category, data = {}) {
   return Array.isArray(lines) ? selectChatterLine(lines) : null;
 }
 
+/** What an opponent fights with, as its weapon shows it: "ranged", "melee", or null for magic. */
+function styleSeen(opponent) {
+  const weapon = String(S.weaponInterface(opponent) ?? "");
+  if (!weapon) return null;
+  if (/STAFF|WAND/.test(weapon)) return null;
+  if (/BOW|THROWN|CHINCHOMPA|BLOWPIPE|DART|KNIFE|JAVELIN/.test(weapon)) return "ranged";
+  return "melee";
+}
+
 function chatterLinesFor(player) {
   const opponents = fights.get(player).opponents;
   const opponent = [S.target(player), S.attacker(player), ...opponents.keys()].find(candidate => {
     const fight = opponents.get(candidate);
     return fight && isFighting(player, fight, Date.now());
   });
-  const style = opponent ? S.combatStyle(opponent) : null;
+  const style = opponent ? styleSeen(opponent) : null;
   return CHATTER_LINES.filter(line =>
     (!MELEE_QUESTIONS.includes(line) || style === "melee") &&
     (!RANGED_QUESTIONS.includes(line) || style === "ranged"));
@@ -206,21 +216,20 @@ function fightingBots(player) {
 }
 
 function onPrayer({ player, prayerId }) {
-  if (!data().protectionPrayers.includes(prayerId) || S.prayersOn(player)[prayerId] !== true) return;
+  if (!data().protectionPrayers.includes(prayerId) || S.overheadPrayers(player)[prayerId] !== true) return;
   for (const bot of fightingBots(player)) {
     if (sayReaction(bot, "prayer", { opponent: player, protection: true })) fights.get(bot).opponents.get(player).openingPrayer = null;
   }
 }
 
-function onFood({ player, hitpointsBefore }) {
-  const maxHp = S.maxLevel(player, "hitpoints");
-  if (!Number.isFinite(hitpointsBefore) || maxHp <= 0 || hitpointsBefore * 4 < maxHp * 3) return;
+function onFood({ player, before }) {
+  if (!Number.isFinite(before) || before < 0.75) return;
   for (const bot of fightingBots(player)) sayReaction(bot, "safing", { opponent: player });
 }
 
 function onDying({ player, killer }) {
   pendingMessages = pendingMessages.filter(message => message.player !== player);
-  const deathMessage = S.isBot(player)
+  const deathMessage = Briefing.isBot(S, player)
     ? sayReaction(player, "death", { opponent: killer, death: true }) : null;
   if (killer !== player && canChat(killer)) sayReaction(killer, "kill", { opponent: player, kill: true, after: deathMessage });
   fights.delete(player);
@@ -262,26 +271,31 @@ function maybeChat({ player }) {
 }
 
 /** On a bot's own turn: it says what its fights gave it to say. */
-function speakTurn() {
-  processPendingMessages();
-}
-
-function chatterTick() {
+/** The fights' own chatter: each fight may say its next line. */
+function tickFights() {
   processPendingMessages();
   for (const player of fights.keys()) maybeChat({ player });
 }
 
-/** Starts the fight chatter on an sdk: it listens to the fights' events and talks every tick. */
-function registerPvpChatter(server) {
-  S = server;
-  S.on("combat:attack-started", onAttack);
-  S.on("prayer:activated", onPrayer);
-  S.on("food:eaten", onFood);
-  S.on("player:dying", onDying);
-  return S.every(1, chatterTick);
+let lastTickAt = 0;
+function speakTurn() {
+  processPendingMessages();
+  // Once per game tick, whichever bot's turn comes first.
+  const now = Date.now();
+  if (now >= lastTickAt && now - lastTickAt < 500) return;
+  lastTickAt = now;
+  tickFights();
+}
+
+/** One of the fights' events (Briefing.take), handled on the bot's turn that took it. */
+function handleEvent(event) {
+  if (event.type === "attack") onAttack(event);
+  else if (event.type === "prayer") onPrayer(event);
+  else if (event.type === "food") onFood(event);
+  else if (event.type === "dying") onDying(event);
 }
 
 module.exports = {
   CHATTER_LINES, START_LINES, PRAYER_LINES, SAFING_LINES, KILL_LINES, DEATH_LINES, RNG_LINES,
-  getRandomLine, selectChatterLine, registerPvpChatter, speakTurn,
+  getRandomLine, selectChatterLine, handleEvent, speakTurn, tickFights,
 };

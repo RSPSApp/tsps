@@ -6,6 +6,8 @@ Server.installProductionPathResolver();
 const { PrayerHandler } = require('../dist/game/content/PrayerHandler');
 const { Skill } = require('../dist/game/model/Skill');
 const { CombatType } = require('../dist/game/content/combat/CombatType');
+const { bindServer } = require('../plugins/bots/bot-scripts/pvp/Game.BotScripts');
+const Briefing = require('../plugins/bots/bot-scripts/Briefing.BotScripts');
 const Chatter = require('../plugins/bots/bot-scripts/pvp/PvpChatter.BotScripts');
 const { asTurn } = require('../plugins/player-sdk/Turn.PlayerSdk');
 
@@ -50,16 +52,19 @@ function harness(t) {
   let now = 1000;
   t.mock.method(Date, 'now', () => now);
   const styles = new Map([[CombatType.MELEE, 'melee'], [CombatType.RANGED, 'ranged'], [CombatType.MAGIC, 'magic']]);
-  // The sdk.admin the chatter reads its players through, over the fake players below.
-  Chatter.registerPvpChatter({
-    on: (name, handler) => events.set(name, handler),
-    every: (ticksBetween, fn) => { ticks.push(fn); return () => {}; },
+  // The sdk the chatter reads, over the fake players below; the plan's briefing says which are bots.
+  const briefing = { bots: [] };
+  Briefing.set('speaker', briefing);
+  const weapons = new Map([[CombatType.MELEE, 'SCIMITAR'], [CombatType.RANGED, 'SHORTBOW'], [CombatType.MAGIC, 'STAFF']]);
+  bindServer({
     hitpoints: (p) => p.hp, healthRatio: (p) => (p.hp > 0 ? 1 : 0), maxLevel: (p) => p.maxHp, online: (p) => p.registered, dying: (p) => p.dying,
-    teleporting: (p) => p.teleporting, isBot: (p) => p.isPlayerBot(), isPlayer: (p) => p.isPlayer(),
-    target: (p) => p.target, attacker: (p) => p.attacker, prayersOn: (p) => p.prayers,
+    teleporting: (p) => p.teleporting, isPlayer: (p) => p.isPlayer(),
+    target: (p) => p.target, attacker: (p) => p.attacker, overheadPrayers: (p) => p.prayers,
     forceChat: (p, line) => p.forceChat(line), nearbyPlayers: () => players,
-    combatStyle: (p) => styles.get(p.combatType) ?? null,
+    weaponInterface: (p) => weapons.get(p.combatType) ?? null,
+    self: () => ({ name: 'speaker' }), name: (p) => p.name ?? 'speaker',
   });
+  t.after(() => bindServer(null));
   t.after(() => { for (const player of players) player.registered = false; });
   function player(bot = true) {
     const actor = {
@@ -76,11 +81,17 @@ function harness(t) {
       getCombat: () => ({ getTarget: () => actor.target, getAttacker: () => actor.attacker }),
       forceChat: line => { actor.messages.push(line); actor.messageTimes.push(now); },
     };
+    actor.name = `p${players.length}`;
+    if (bot) briefing.bots.push(actor.name);
     players.push(actor);
     return actor;
   }
   // A line queued by a fight event is said on the speaker's next turn, in the same tick here.
-  const emit = (name, event) => { events.get(name)(event); speakAll(); };
+  const emit = (name, event) => {
+    const type = { 'combat:attack-started': 'attack', 'prayer:activated': 'prayer', 'food:eaten': 'food', 'player:dying': 'dying' }[name];
+    Chatter.handleEvent({ type, ...event, before: event.hitpointsBefore === undefined ? undefined : event.hitpointsBefore / (event.player?.maxHp ?? 100) });
+    speakAll();
+  };
   function attack(attacker, target) {
     attacker.target = target;
     target.attacker = attacker;
@@ -91,7 +102,7 @@ function harness(t) {
   const turnOf = (actor) => ({ self: () => actor, forceChat: (p, line) => p.forceChat(line) });
   const speakAll = () => { for (const actor of players) if (actor.registered) asTurn(turnOf(actor), Chatter.speakTurn); };
   const process = () => {
-    for (const tick of ticks) tick();
+    Chatter.tickFights();
     speakAll();
   };
   return { player, emit, attack, process, advance: ms => { now += ms; } };
@@ -592,34 +603,28 @@ test('NPC fights, dead bots, and teleporting bots do not produce PvP chatter', t
   assert.deepEqual(bot.messages, []);
 });
 
-for (const [name, botDamage, humanDamage, otherDamage, canEngage, taunts] of [
-  ['bot keeps highest-damage credit', 80, 20, 0, true, []],
-  ['human earns highest-damage credit', 20, 80, 0, true, ['You stole my kill!']],
-  ['equal damage keeps the original bot credit', 20, 20, 0, true, []],
-  ['a different human receives credit', 10, 20, 80, true, []],
-  ['credited human cannot be engaged', 20, 80, 0, false, []],
+// What a bot does when someone it stood beside is killed: it remembers who it saw hitting the victim (a client sees
+// who attacks whom; the server's damage map is not its to read), and it avenges a bot when a person was among them.
+for (const [name, seenBy, canEngage, taunts] of [
+  ['a person seen hitting the bot victim is engaged and told off for the stolen kill', ['bot', 'human'], true, ['You stole my kill!']],
+  ['only bots seen: nobody to avenge on', ['bot'], true, null],
+  ['the person cannot be engaged', ['bot', 'human'], false, []],
 ]) {
-  test(`stolen-kill reaction: ${name}`, t => {
+  test(`avenge reaction from what was seen: ${name}`, t => {
     const { Player } = require('../dist/game/entity/impl/player/Player');
     const { Location } = require('../dist/game/model/Location');
-    const { Wilderness } = require('../dist/game/content/wilderness/Wilderness');
     const { AvengeOpponentPolicy } = require('../plugins/bots/bot-scripts/pvp/AvengeOpponentPolicy.BotScripts');
+    const DamageMemory = require('../plugins/bots/bot-scripts/pvp/DamageMemory.BotScripts');
     const player = (username, bot = false, x = 3200) => {
       const who = new Player(null, new Location(x, 3600, 0));
       who.setUsername(username); who.setPlayerBot(bot); who.setRegistered(true);
       return who;
     };
     const bot = player('bot', true), human = player('human'), victim = player('victim', true);
-    const other = player('other-human', false, 3220);
-    assert.equal(Wilderness.isIn(victim), true);
-    const combat = victim.getCombat();
-    combat.addDamage(bot, botDamage); combat.addDamage(human, humanDamage);
-    if (otherDamage) combat.addDamage(other, otherDamage);
-    // PlayerDeathTask snapshots contributions before clearing this victim's map.
-    victim.__recentDeathDamagerEntries = combat.getRecentDamagerEntries();
-    const killer = combat.getKiller(true);
-    assert.equal(killer, otherDamage ? other : botDamage >= humanDamage ? bot : human);
-    assert.deepEqual(combat.getRecentDamagerEntries(), []);
+    Briefing.set('bot', { bots: ['bot', 'victim'] });
+    DamageMemory.reset();
+    const { BotServer: Seen } = require('../plugins/player-sdk/Server.PlayerSdk');
+    for (const attacker of seenBy) DamageMemory.note('victim', attacker, Date.now(), Seen.handleOf(attacker === 'bot' ? bot : human));
     const state = { pvp: {}, autonomy: { allowedAutonomousModes: ['pvp'] } };
     const policy = new AvengeOpponentPolicy({
       botStatesByName: new Map([[bot.getUsername(), state]]),
@@ -628,19 +633,18 @@ for (const [name, botDamage, humanDamage, otherDamage, canEngage, taunts] of [
     const engage = t.mock.method(policy, 'engageImmediately', () => canEngage);
     const lines = [];
     t.mock.method(bot, 'forceChat', line => lines.push(line));
-    // The policy hears the death as sdk.admin does: player handles.
-    const { BotServer: Handles } = require('../plugins/player-sdk/Server.PlayerSdk');
-    policy.handle({ killer: Handles.handleOf(killer), victim: Handles.handleOf(victim), nowMs: 1000 });
-    // The death only queues the reaction: the bot reacts on its own turn (one script = one
-    // player's brain).
+    const { BotServer: Handles, playerServer } = require('../plugins/player-sdk/Server.PlayerSdk');
+    asTurn(playerServer(bot), () => policy.handle({ killer: Handles.handleOf(human), victim: Handles.handleOf(victim), nowMs: 1000 }));
     assert.equal(engage.mock.callCount(), 0, 'nothing happens outside the bot\'s turn');
-    const { playerServer } = require('../plugins/player-sdk/Server.PlayerSdk');
     const { runOwnTurn } = require('../plugins/bots/bot-scripts/BotState.BotScripts');
     asTurn(playerServer(bot), () => runOwnTurn(state, 1000));
-    assert.equal(engage.mock.callCount(), 1, 'the same human contribution still triggers the reaction');
-    const { BotServer } = require('../plugins/player-sdk/Server.PlayerSdk');
+    if (taunts === null) {
+      assert.equal(engage.mock.callCount(), 0);
+      return;
+    }
+    assert.equal(engage.mock.callCount(), 1, 'the person seen hitting the victim is engaged');
     const [engager, engagerState, target, at] = engage.mock.calls[0].arguments;
-    assert.deepEqual([BotServer.playerOf(engager), engagerState, BotServer.playerOf(target), at], [bot, state, human, 1000]);
+    assert.deepEqual([Handles.playerOf(engager), engagerState, Handles.playerOf(target), at], [bot, state, human, 1000]);
     assert.deepEqual(lines, taunts);
   });
 }

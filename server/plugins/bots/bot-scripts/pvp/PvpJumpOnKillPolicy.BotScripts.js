@@ -1,6 +1,7 @@
 "use strict";
 
 const { server, tileDistance } = require("./Game.BotScripts");
+const Briefing = require("../Briefing.BotScripts");
 const { isPvpOnlyBotState } = require("../BotState.BotScripts");
 
 const IMMEDIATE_PJ_DURATION_MS = 30000;
@@ -25,17 +26,17 @@ class PvpJumpOnKillPolicy {
 
   resolvePrimaryRealPlayerDamager(victim, killer) {
     const S = server();
-    if (killer && !S.isBot(killer) && S.online(killer) && S.healthRatio(killer) > 0) {
+    if (killer && !Briefing.isBot(S, killer) && S.online(killer) && S.healthRatio(killer) > 0) {
       return killer;
     }
 
-    const damageEntries = victim ? S.recentDamagers(victim) : [];
+    const damageEntries = victim ? Briefing.recentDamagers(S, victim) : [];
     let bestTarget = null;
     let bestDamage = -1;
 
     for (const entry of damageEntries) {
       const target = entry?.player;
-      if (!target || S.isBot(target)) {
+      if (!target || Briefing.isBot(S, target)) {
         continue;
       }
       if (!S.online(target) || S.healthRatio(target) <= 0) {
@@ -76,20 +77,20 @@ class PvpJumpOnKillPolicy {
     const S = server();
     const nearbyPlayers = S.nearbyPlayers(victim);
     const victimLoc = S.location(victim);
-    const victimInstance = S.instance(victim);
+    const victimInstance = Briefing.instance(S, victim);
     const candidates = [];
 
     for (const candidate of nearbyPlayers) {
       if (!candidate || candidate === victim || candidate === target) {
         continue;
       }
-      if (!S.isBot(candidate) || !S.online(candidate)) {
+      if (!Briefing.isBot(S, candidate) || !S.online(candidate)) {
         continue;
       }
       if (S.healthRatio(candidate) <= 0) {
         continue;
       }
-      if (S.instance(candidate) !== victimInstance) {
+      if (Briefing.instance(S, candidate) !== victimInstance) {
         continue;
       }
       // A jump-on-kill response is still a Wilderness attack: only bots that may actually
@@ -152,7 +153,7 @@ class PvpJumpOnKillPolicy {
 
   handle({ killer, victim, nowMs = Date.now() }) {
     const S = server();
-    if (!victim || !S.isBot(victim) || !S.inWilderness(victim)) {
+    if (!victim || !Briefing.isBot(S, victim) || !S.inWilderness(victim)) {
       return;
     }
 

@@ -16,10 +16,11 @@
 // on the bot from outside (the MCP) holds its script meanwhile (Control.Bots).
 
 const { scriptAction, PARAMS_ATTRIBUTE } = require("../player-sdk/ScriptRuntime.PlayerSdk");
+const { planView } = require("../player-sdk/Handles.PlayerSdk");
 const { BotServer, worldServer, playerServer, asTurn, ATTR_BOT_OWNER } = require("../player-sdk/Server.PlayerSdk");
 const { startObjectIndex } = require("../player-sdk/ObjectIndex.PlayerSdk");
 const { createInitialState, clearAllBehaviorStates } = require("./bot-scripts/BotState.BotScripts");
-const { createPvpRuntime, startPvpWorld } = require("./bot-scripts/pvp/PvpRuntime.BotScripts");
+const { createPvpRuntime } = require("./bot-scripts/pvp/PvpRuntime.BotScripts");
 const { spawnBot, isScriptedBot, LOADED_ATTRIBUTE } = require("./Spawn.Bots");
 
 /** Persisted player attributes: the pool a saved bot account belongs to (its script) and its traits (what a plan may pick it by). */
@@ -87,7 +88,7 @@ function startHost(api, { pvpConfig = {}, eatOptions = {} } = {}) {
 function startWorld() {
   if (host.started) return;
   host.started = true;
-  startPvpWorld(worldServer());
+  require("./Briefing.Bots").startEvents(planView());
   class BotScriptsTask extends host.api.core.Task { execute() { tickAll(); } }
   host.api.core.TaskManager.submit(new BotScriptsTask(1));
 }
@@ -403,7 +404,9 @@ function walkRunners(nowMs) {
 
 function tickAll() {
   const nowMs = Date.now();
-  for (const entry of entryList()) turn(entry, nowMs);
+  const entries = entryList();
+  require("./Briefing.Bots").refresh(entries, (args) => require("./Control.Bots").actions.params(args));
+  for (const entry of entries) turn(entry, nowMs);
   walkRunners(nowMs);
 }
 

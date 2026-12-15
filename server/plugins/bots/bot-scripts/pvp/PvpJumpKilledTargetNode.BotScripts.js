@@ -1,6 +1,7 @@
 "use strict";
 
 const PvpEffects = require("./PvpEffects.BotScripts");
+const Briefing = require("../Briefing.BotScripts");
 
 const { server, tileDistance } = require("./Game.BotScripts");
 const { PvpProfileId } = require("./PvpProfileRegistry.BotScripts");
@@ -94,8 +95,8 @@ class PvpJumpKilledTargetNode {
           (S.target(candidate) === victim ||
             S.attacker(candidate) === victim ||
             S.combatFollowing(candidate) === victim ||
-            S.damagedBy(candidate, victim) ||
-            S.damagedBy(victim, candidate))) ||
+            Briefing.damagedBy(S, candidate, victim) ||
+            Briefing.damagedBy(S, victim, candidate))) ||
         false;
       if (!candidateWasActiveOnVictim) {
         continue;

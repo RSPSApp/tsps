@@ -6,10 +6,18 @@
 // beside you in a PvP kit.
 
 
+const Briefing = require("./Briefing.BotScripts");
+
 const OWNER_GONE_TICKS = 100; // a minute
 const CATCH_UP_TILES = 12;
 
+/** The owner when its client shows them (on screen). Where they are otherwise, and whether they are online, the plan says. */
 const ownerOf = (sdk, params) => sdk.playerNamed(params.owner);
+const ownerGone = (sdk) => Briefing.of(sdk).ownerOnline === false;
+const ownerAt = (sdk, params) => {
+  const owner = ownerOf(sdk, params);
+  return owner ? sdk.location(owner) : Briefing.of(sdk).ownerAt ?? null;
+};
 
 /** The NPC or player its owner fights (its target, else its attacker), when the bot may join in. */
 function ownersFoe(sdk, params) {
@@ -37,7 +45,7 @@ const tasks = [
   },
   {
     name: "owner gone",
-    when: ({ sdk, params }) => !ownerOf(sdk, params),
+    when: ({ sdk }) => ownerGone(sdk),
     async run({ sdk, state, log }) {
       state.goneSince ??= sdk.tick();
       if (sdk.tick() - state.goneSince >= OWNER_GONE_TICKS) {
@@ -69,13 +77,12 @@ const tasks = [
   {
     name: "catch up",
     when: ({ sdk, params }) => {
-      const owner = ownerOf(sdk, params);
-      const at = owner && sdk.location(owner);
+      const at = ownerAt(sdk, params);
       const me = sdk.getPlayer();
       return !!at && (at.z !== me.z || Math.max(Math.abs(at.x - me.x), Math.abs(at.y - me.y)) > CATCH_UP_TILES);
     },
     async run({ sdk, actions, params }) {
-      const at = sdk.location(ownerOf(sdk, params));
+      const at = ownerAt(sdk, params);
       await actions.walkTo(at.x, at.y, 2, { z: at.z, timeoutTicks: 100 });
     },
   },
@@ -100,7 +107,10 @@ const followPlayer = {
     assist: { type: "boolean", label: "Join its owner's fights (multi-combat)", default: true },
     eatAt: { type: "number", label: "Eat below this percent of hitpoints", default: 50, min: 10, max: 90 },
     kit: { type: "string", label: "PvP kit it logs in with (a kit id; empty draws one; none for no kit)" },
+    briefing: Briefing.PARAM,
   },
+  liveParams: true,
+  onStart: (ctx) => Briefing.keep(ctx),
   progress: () => true,
   tasks,
 };

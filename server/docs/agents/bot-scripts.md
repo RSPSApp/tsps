@@ -307,7 +307,7 @@ are their clicks, a boat is the setup field `boat`, tools are `tools`/`ensure`. 
 brain attacks again on its next decision. What a script reads is `sdk` itself: game state and rules a client shows or a player works out, plus `client`,
 `forceChat` (speech) and `setAttribute` (a script's own bookkeeping). **`sdk.server` no longer exists.** A fact no player could
 know is not on `sdk`: it arrives as plan data (a parameter, a chat message, a clan-chat line) or the feature goes.
-`tests/player-sdk-surface.test.cjs` classifies every method (client read, hidden read, or admin) and fails on a script that names
+`tests/player-sdk-surface.test.cjs` classifies every method (client read, plan read, or admin) and fails on a script that names
 `sdk.plan`, `sdk.admin` or `sdk.server`.
 
 ### What a client sees of *others*: the own-only rule (enforced)
@@ -320,13 +320,45 @@ the overhead prayers. For others use `sdk.healthRatio(h)` (the health bar), `sdk
 `sdk.castingSpell(h)`, `sdk.target(h)`. The PvP engine plays from those, as a player does. The Living World director and the agent
 MCP are not scripts and are not held to it.
 
-### Hidden reads: the only debt
+### No hidden reads: what a script's client shows
 
-`HIDDEN_READS` (`isBot`, `instance`, `recentDamagers`, `timerActive`, `mahoganyContract`, `shipwrecks`, `ask`, the event bus `on`/`every`, ...) are facts a client
-could not know. They are not on `sdk`. A script that still needs one takes it through `withHidden(sdk)` (or the PvP engine's
-`server()`); each such use is listed per file in `tests/fixtures/script-hidden-reads.json`, a **ratchet that can only shrink**.
-Where monsters spawn, agility courses and Slayer task monsters (`npcClusters`, `npcClusterKeys`, `agilityCourses`, `slayerTaskMonsters`) are static game data a player looks up on the wiki, so they are plain `sdk` reads and no longer in the ratchet. Remove one by (a) a client-visible equivalent, (b) a plan parameter, or (c) the plan sending it through a game channel. **Never
-add an entry.** When a use is gone, re-record with `SURFACE_RECORD=1 node --test tests/player-sdk-surface.test.cjs`.
+**There are no hidden reads and no debt.** A script has `sdk` and nothing else: no `withHidden`, no server access, no event bus
+(`on`/`every`). The facts a client could not know (`PLAN_READS` in `Reads.PlayerSdk.js`: is that player a bot, which instance, a
+raised shipwreck, a Mahogany contract, a Nex phase, the server's events) can be read only by the plan's side (the bots host,
+`plugins/bots/Briefing.Bots.js`, through `planView()`), which writes the script's **briefing** (below). `tests/player-sdk-surface.test.cjs`
+fails on any script that names a plan read, imports the reads module or touches the event bus.
+
+**Order of choice when a script needs a fact (prefer the earliest):**
+
+1. **A client read from `sdk`**: what a client shows (hitsplats' targets, who targets or attacks whom, health bars, overhead prayers, worn gear, chat).
+2. **A script-side memory built from client reads**: "I saw X attacking V a moment ago" (`pvp/DamageMemory.BotScripts.js`), "they thawed 3 ticks ago, so they are freeze-immune" (`pvp/FreezeMemory.BotScripts.js`). A script knows only the fights it was around for, as a player does. **Do not put in the briefing what the script can see.**
+3. **The plan's briefing / a plan parameter**: only facts no client could ever see (which players are the plan's bots, a minigame instance, where a wreck rose, where the owner is, a contract's work list).
+4. **A game channel**: chat, clan chat or a trade from the plan.
+
+Never add a server read to `sdk`.
+
+**What a script's client shows of another player** (enforced in `Reads.PlayerSdk.js`, `guarded`): its private state throws (`OWN_ONLY`: inventory, stats,
+bank, special bar, run energy, hitpoints...; use `healthRatio`, `overheadPrayers`, `equipment`, `weaponInterface`); what the client does
+not show answers "no" (`specialActive`, `specialStyle`, `clanChannel` of another player); and **a player is there only when on screen**
+(within 15 tiles on the same plane): `playerNamed`, `online` and `connected` do not look anyone up across the world. A bot that knows slightly
+less is still a fair test of what a player can do; one that knows slightly more can hide a problem a player would hit. **When a read is
+borderline, restrict it.**
+
+**The test, and the decisions behind the grey reads** (also written next to `CLIENT_READS`): *could a player get this by looking at the screen, or by
+asking another player?*
+
+| Read | Decision | Why |
+| --- | --- | --- |
+| own inventory, stats, bank | client read | the player's own |
+| `canAttack`, `inLevelRange`, `routeExists`, `canReachObject` | kept | rule-based; a player works out the same from the rules and the map. If one returns what a player could not work out, it moves out |
+| `frozen`, `dying` of another | kept | the ice and the death animation show |
+| `specialActive`, `specialStyle`, `clanChannel` of another | not shown (answers no) | only the attack animation is seen, never the bar or the clan list |
+| `playerNamed`, `online`, `connected` | on screen only | a client sees players near it; a far player's location or presence is the plan's (`briefing.ownerAt`, `ownerOnline`) |
+| `npcClusters`, `agilityCourses`, `slayerTaskMonsters` | client read (static data) | wiki knowledge, not live state; a judgement call that can be overruled |
+| `sailing` | own only | the player's own boats |
+| timers (`potion`, `food`, `stun`) | own only | a player knows its own cooldowns |
+| an opponent's freeze | script memory | seen frozen, remembered (`FreezeMemory`) |
+| who hit whom | script memory | seen (`DamageMemory`), not the server's damage map |
 
 ### Insider knowledge: the plan knows, the script is told
 
@@ -335,15 +367,18 @@ only the server knows is *insider knowledge*. It never goes into `sdk`, `CLIENT_
 
 1. **The plan (`sdk.plan`) may know anything**: the whole world, every bot, the server's spawn lists, who is a bot, who damaged
    whom, where a wreck rose, a minigame's instance. It works the fact out itself.
-2. **It passes the fact to the script as an argument**: a declared parameter (`params: { wrecks: { type: "string", ... } }`; a
-   tile, list or object where the variable types allow) the script reads from `ctx.params`. While the script runs, the plan can
+2. **It passes the fact to the script as an argument**: a declared parameter the script reads from `ctx.params`. For the shipped
+   scripts that is the hidden **`briefing`** parameter (`type: "json"`, `Briefing.PARAM`, with `liveParams: true` and `Briefing.keep(ctx)` in
+   `onStart`): the bots host (`plugins/bots/Briefing.Bots.js`) refreshes it every two ticks while the script runs (`bots` the plan's bots,
+   `instance`, `nearby`, `owner`/`ownerOnline`/`ownerAt`, `pvpWorld`, `retreatChance`, `contract`, `nex`, `shipwrecks`, `events` the fights' events) and a script reads it through
+   `Briefing.BotScripts` (`isBot`, `instance`, `of(sdk)`, `take(sdk)`). To add a fact, extend `briefingFor` (plan side), never `sdk`. While the script runs, the plan can
    **update it**: `bot_plan params` / `update` with `applyToRuns` / `sdk.plan.setParams`, and a script with `onParams` (or `liveParams`)
    takes the new value without restarting. So a plan can keep a script informed ("the opponent is now at X", "these two are
    allies", "the next wreck is here").
 3. **Or it says it in game**: chat, clan chat or a trade, which the script reads like any player reads them (`sdk.getChat`).
 4. **If `sdk.plan` cannot yet compute or deliver what you need, extend `sdk.plan`** with a general optional capability other
    plans could use (a new variable source, a trigger that feeds a parameter, a periodic update), backward compatible, with a test and
-   docs. **Do not** add a read to `sdk` or `withHidden`, and do not make the script reach into the server.
+   docs. **Do not** add a read to `sdk`, and do not make the script reach into the server.
 
 The test for any read you are about to add to `sdk`: *could a player see it on screen, the minimap, the world map or in an
 interface, or work it out from what is shown?* If not, it is insider knowledge: it belongs to the plan and arrives as an argument.
@@ -371,7 +406,7 @@ mid-run? That is a plan trigger, not a script call.
 | --- | --- | --- |
 | Walk, click, bank, fight, skill, trade | `actions.*` (check its result) or `sdk.send*` | write to `player` objects, call core handlers |
 | Read the world, inventory, skills, nearby NPCs | `sdk.*` reads | `require` core classes, read `api.core` |
-| Facts a player cannot see | the plan hands them in (parameter, chat) | read server state, `withHidden` in new code, act on another player |
+| Facts a player cannot see | the plan hands them in (parameter, chat) | read server state, act on another player; first try `sdk` reads and a script-side memory, then the briefing |
 | Items, levels, tools, a start location a player could not make | the script's **default plan** (or the row's `setup`) (`default-<script>` in `plans/default/`: its setup, resolved against the params) | a `setup` field on the script, or spawning/teleporting/giving inside it (`sdk.admin.setup` throws). Equip with a client Wield click, teleport by casting a spell, re-gear via the presets interface |
 | A capability that is missing | **extend the SDK** (next section) | work around it with core access in the script |
 | Start bots | `::bots`, `::bot`, a plan, or the MCP | a new command, hook or spawn of your own |

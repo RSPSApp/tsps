@@ -1,5 +1,5 @@
 "use strict";
-const { withHidden } = require("../../player-sdk/Reads.PlayerSdk");
+const Briefing = require("./Briefing.BotScripts");
 
 // Bot script: a Nex teammate. It waits in the Ancient Prison's safe room for its owner, follows them through the
 // Ancient Barrier (the public chamber, or the owner's private fight, which it joins by name: the owner must have it
@@ -18,17 +18,17 @@ const protectionFor = (phase) => (phase === "shadow" ? "Protect from Missiles" :
 const targetFor = (fight) => fight?.mage ?? "Nex";
 
 /** Follows the owner through the barrier: Pass (normal) into the public chamber, Pass (private) and Join their fight. */
-async function followIn({ sdk, actions, params, log }, owner) {
-  const S = withHidden(sdk);
+async function followIn({ sdk, actions, params, log }) {
+  const S = sdk;
   await actions.walkTo(BARRIER.x, BARRIER.y, 2);
   const barrier = sdk.findNearbyLoc(/^Ancient Barrier$/i, { radius: 6 });
   if (!barrier) throw new Error("No Ancient Barrier here (the bot is not in the Ancient Prison)");
-  if (S.instance(owner)) {
+  if (Briefing.of(sdk).nex?.ownerPrivate) {
     await actions.interactLoc(barrier, "Pass (private)");
     await actions.navigateDialog([/join/i]);
     if (sdk.getPrompt()) sdk.sendTextDialog(params.owner);
     await sdk.waitForTicks(4);
-    if (!S.nexFight(S.self())) log(`Could not join ${params.owner}'s fight: they must have this bot as a friend`);
+    if (!Briefing.of(sdk).nex?.self) log(`Could not join ${params.owner}'s fight: they must have this bot as a friend`);
   } else {
     await actions.interactLoc(barrier, "Pass (normal)");
     await actions.navigateDialog([/^yes/i]);
@@ -38,7 +38,7 @@ async function followIn({ sdk, actions, params, log }, owner) {
 
 /** One turn of the fight: prayers, eating and drinking, and the right target. */
 async function fightTurn({ sdk, actions, params }, fight) {
-  const S = withHidden(sdk);
+  const S = sdk;
   const self = S.self();
   const me = sdk.getPlayer();
   const protect = protectionFor(fight.phase);
@@ -56,21 +56,21 @@ async function fightTurn({ sdk, actions, params }, fight) {
 
 async function run(ctx) {
   const { sdk, params, log } = ctx;
-  const S = withHidden(sdk);
+  const S = sdk;
   const self = S.self();
   if (!params.owner) throw new Error("A Nex teammate needs an owner (the player it fights for)");
   log(`Waiting for ${params.owner} at the Ancient Barrier`);
   for (;;) {
-    const owner = S.playerNamed(params.owner);
-    if (!owner) return "stop"; // its player logged out: so does it
-    const fight = S.nexFight(self);
+    const nex = Briefing.of(sdk).nex ?? {};
+    if (nex.ownerOnline === false) return "stop"; // its player logged out: so does it
+    const fight = nex.self;
     if (fight) {
       await fightTurn(ctx, fight);
       await sdk.waitForTicks(2);
       continue;
     }
-    if (S.nexFight(owner) || inChamber(S.location(owner))) {
-      await followIn(ctx, owner);
+    if (nex.owner || inChamber(nex.ownerAt)) {
+      await followIn(ctx);
       continue;
     }
     await sdk.waitForTicks(5);
@@ -85,8 +85,11 @@ const nexTeammate = {
   params: {
     owner: { type: "string", label: "The player it fights for" },
     role: { type: "choice", label: "Role", choices: ["melee", "ranged"], default: "melee" },
+    briefing: Briefing.PARAM,
   },
   progress: () => true,
+  liveParams: true,
+  onStart: (ctx) => Briefing.keep(ctx),
   run,
 };
 

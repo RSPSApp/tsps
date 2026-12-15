@@ -1,6 +1,7 @@
 "use strict";
 
 const PvpEffects = require("./PvpEffects.BotScripts");
+const Briefing = require("../Briefing.BotScripts");
 const { server, tileDistance } = require("./Game.BotScripts");
 const { applyGeneratedPvpLoadout } = require("./PvpLoadoutPolicy.BotScripts");
 const { scheduleCombatAction, scheduleReviewTimers } = require("./PvpTimingPolicy.BotScripts");
@@ -52,7 +53,7 @@ class AvengeOpponentPolicy {
       return false;
     }
     const S = server();
-    if (S.owner(bot) === S.name(candidate)) {
+    if (Briefing.of(S).owner === S.name(candidate).toLowerCase()) {
       return true;
     }
     const botClan = S.clanChannel(bot);
@@ -65,14 +66,14 @@ class AvengeOpponentPolicy {
     }
     const S = server();
     const botLoc = S.location(bot);
-    const botInstance = S.instance(bot);
+    const botInstance = Briefing.instance(S, bot);
     let bestTarget = null;
     let bestDamage = -1;
     let bestDistance = Number.POSITIVE_INFINITY;
 
     for (const entry of realDamagerEntries) {
       const candidate = entry?.player;
-      if (!candidate || candidate === bot || S.isBot(candidate)) {
+      if (!candidate || candidate === bot || Briefing.isBot(S, candidate)) {
         continue;
       }
       if (this.isFriendlyTarget(bot, candidate)) {
@@ -81,7 +82,7 @@ class AvengeOpponentPolicy {
       if (!S.online(candidate) || S.healthRatio(candidate) <= 0) {
         continue;
       }
-      if (S.instance(candidate) !== botInstance) {
+      if (Briefing.instance(S, candidate) !== botInstance) {
         continue;
       }
       const candidateLoc = S.location(candidate);
@@ -154,19 +155,19 @@ class AvengeOpponentPolicy {
       return;
     }
 
-    const damageEntries = S.recentDamagers(victim);
+    const damageEntries = Briefing.recentDamagers(S, victim);
     if (damageEntries.length === 0) {
       return;
     }
 
     const realDamagerEntries = damageEntries.filter(
-      (entry) => !entry?.player || !S.isBot(entry.player)
+      (entry) => !entry?.player || !Briefing.isBot(S, entry.player)
     );
     const botDamagerEntries = damageEntries.filter(
       (entry) =>
         entry?.player &&
         entry.player !== victim &&
-        S.isBot(entry.player)
+        Briefing.isBot(S, entry.player)
     );
     if (realDamagerEntries.length === 0 || botDamagerEntries.length === 0) {
       return;

@@ -68,12 +68,6 @@ function buildPvpSeekIndex({ entries, pvpMode, isInCombat }) {
     }
   }
 
-  for (const candidate of S.realPlayersInWilderness()) {
-    const location = S.location(candidate);
-    if (location) {
-      addToBucket(realPlayerBuckets, location, candidate);
-    }
-  }
 
   return {
     botBuckets,

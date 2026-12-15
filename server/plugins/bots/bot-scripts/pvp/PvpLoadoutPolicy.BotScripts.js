@@ -1,6 +1,7 @@
 "use strict";
 
 const { server, data } = require("./Game.BotScripts");
+const Briefing = require("../Briefing.BotScripts");
 const { getPvpProfile, drawKit } = require("./PvpAssignment.BotScripts");
 const { KIT_DEFINITIONS, getKit, kitStats, kitStyle } = require("./PvpKits.BotScripts");
 const { SPEC_WEAPON_IDS } = require("./PvpCombatRuntimeCache.BotScripts");
@@ -418,7 +419,7 @@ function applyGeneratedPvpLoadout(player, state) {
   recordKit(state);
   // A player the host did not log in (yours, another player's) fights in its own gear.
   if (state?.pvp?.ownGear) return true;
-  if (!player || !S.isBot(player)) return false;
+  if (!player || !Briefing.isBot(S, player)) return false;
   if (S.target(player) || S.attacker(player) || S.combatFollowing(player)) {
     if (state?.pvp) state.pvp.loadoutPending = true;
     return false;

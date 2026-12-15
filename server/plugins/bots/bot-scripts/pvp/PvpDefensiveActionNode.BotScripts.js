@@ -1,6 +1,7 @@
 "use strict";
 
 const PvpEffects = require("./PvpEffects.BotScripts");
+const Briefing = require("../Briefing.BotScripts");
 const { server, data, tileDistance } = require("./Game.BotScripts");
 const { applyGeneratedPvpLoadout } = require("./PvpLoadoutPolicy.BotScripts");
 const { getEnabledWildernessHotspots, hotspotAnchorTile } = require("./WildernessHotspotRegistry.BotScripts");
@@ -46,7 +47,7 @@ class PvpDefensiveActionNode {
     const own = pvp.defensive?.({ player, state, nowMs, target });
     if (own) return own;
     if (!pvp.retreat && this.shouldRetreat(player)) {
-      const configuredChance = S.config(RETREAT_TELEPORT_CHANCE_CONFIG);
+      const configuredChance = Briefing.of(S).retreatChance;
       const chance = Number.isInteger(configuredChance) && configuredChance >= 0 && configuredChance <= 100
         ? configuredChance : DEFAULT_RETREAT_TELEPORT_CHANCE;
       pvp.retreat = {
@@ -99,7 +100,7 @@ class PvpDefensiveActionNode {
       return { handled: true, status: "success" };
     }
 
-    const level = !S.worldTag("pvp") && S.inWilderness(player)
+    const level = !Briefing.of(S).pvpWorld && S.inWilderness(player)
       ? S.wildernessLevelAt(location.x, location.y) : 0;
     const teleblocked = S.teleblocked(player);
     const runGraceElapsed = Number(nowMs ?? 0) >= Number(retreat.runUntilMs ?? 0);

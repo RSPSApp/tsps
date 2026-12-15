@@ -1,7 +1,9 @@
 "use strict";
 
 const { server } = require("./Game.BotScripts");
-const { speakTurn } = require("./PvpChatter.BotScripts");
+const { speakTurn, handleEvent } = require("./PvpChatter.BotScripts");
+const Briefing = require("../Briefing.BotScripts");
+const DamageMemory = require("./DamageMemory.BotScripts");
 const { runOwnTurn } = require("../BotState.BotScripts");
 
 /**
@@ -16,6 +18,12 @@ function pvpTurn({ player, state, controller, nowMs, exitWhenIdle = false }) {
   }
   const S = server();
   // Its fight chatter first: a dying bot still says its last line.
+  DamageMemory.observe(S);
+  // What the plan relayed of the fights (an attack began, a prayer went up, a player was defeated): handled once.
+  for (const event of Briefing.take(S)) {
+    handleEvent(event);
+    if (event.type === "defeated") require("./PvpRuntime.BotScripts").handleDefeated(event, S);
+  }
   speakTurn();
   // What the world's events gave it to do (a kill it saw), now on its own turn.
   runOwnTurn(state, nowMs);

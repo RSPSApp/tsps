@@ -7,7 +7,7 @@
 // scripts to this), because one script = one player's brain. There is no sdk.admin.
 
 const { BotServer, turnServer, worldServer, NPC_CLUSTER_KINDS } = require("./Server.PlayerSdk");
-const { viewOfServer } = require("./Reads.PlayerSdk");
+const { viewOfServer, planViewOf } = require("./Reads.PlayerSdk");
 
 /** The opaque handle for a player (what the SDK's reads take and return). */
 const handleOf = (player) => BotServer.handleOf(player);
@@ -18,4 +18,10 @@ const turnView = () => viewOfServer(turnServer());
 /** The world's reads (world event handlers, data at load). Reads only: it acts for no one. */
 const worldView = () => viewOfServer(worldServer());
 
-module.exports = { handleOf, turnView, worldView, NPC_CLUSTER_KINDS };
+/**
+ * The plan side's reads, which include what only the plan knows. For the bots host, which writes the scripts' briefings
+ * (plugins/bots/Briefing.Bots.js); a script never gets it (tests/player-sdk-surface.test.cjs).
+ */
+const planView = () => planViewOf(worldServer());
+
+module.exports = { handleOf, turnView, worldView, planView, NPC_CLUSTER_KINDS };

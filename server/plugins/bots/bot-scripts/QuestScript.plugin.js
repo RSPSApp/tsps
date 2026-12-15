@@ -6,18 +6,15 @@
 
 const { QUESTS, chooseOption } = require("./quests/Quests.BotScripts");
 const Ge = require("./ge/Ge.BotScripts");
-const { withHidden } = require("../../player-sdk/Reads.PlayerSdk");
 
 const strip = (text) => String(text ?? "").replace(/<[^>]*>/g, "");
 const MAX_ROUNDS = 4;
 
 /** The quest log says it is complete (the quest plugin answers `quest:is-complete`), else the game said so in chat. */
 function completed(sdk, quest) {
-  const S = withHidden(sdk);
-  if (S?.ask) {
-    const answer = S.ask("quest:is-complete", { player: S.self(), name: quest.name });
-    if (answer?.complete !== undefined) return answer.complete === true;
-  }
+  // The quest tab shows a finished quest (the client reads it as a client read), else the game said so in chat.
+  const listed = sdk.questComplete?.(sdk.self(), quest.name);
+  if (listed !== undefined && listed !== null) return listed === true;
   return sdk.getChat({ types: ["game"], limit: 60 }).some((line) => {
     const text = strip(line.text).toLowerCase();
     return text.includes("completed a quest") && text.includes(quest.name.toLowerCase());

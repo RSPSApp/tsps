@@ -77,16 +77,21 @@ Rules that follow, all enforced by tests:
   client reads is `CLIENT_READS` in `server/plugins/player-sdk/Reads.PlayerSdk.js`; **add a new read to `sdk`
   only if a player could see it** (a test classifies every method). `tests/player-sdk-surface.test.cjs` fails when a
   script names `sdk.plan`, `sdk.admin`, `sdk.server` or an own-player hack, and when a BotServer method is not classified.
-- **Facts no client could know** (is that player a bot, which instance, who damaged whom, the server's NPC spawn
-  lists) are `HIDDEN_READS`: **not on `sdk`**. A few scripts still use them through `withHidden(sdk)`; that is a debt,
-  listed in `tests/fixtures/script-hidden-reads.json`, which **can only shrink**. Do not add to it: take the fact as a
-  plan parameter, have the plan tell the bots through a game channel, or use the client-visible equivalent.
+- **Facts no client could know** (is that player a bot, which instance, where a wreck rose, a contract's work list) are
+  `PLAN_READS`: **not on `sdk`, and no script can read them. There are no hidden reads and no debt.** Only the plan's side (the bots
+  host, `plugins/bots/Briefing.Bots.js`) reads them, to write the script's **briefing** parameter. **Order of choice (prefer the earliest):
+  (1) a client read from `sdk`; (2) a script-side memory built from client reads** (`DamageMemory`, `FreezeMemory`: hitsplats, who
+  targets whom, health bars, overhead prayers, worn gear, chat; a script knows only the fights it saw, as a player does); **(3) a plan
+  parameter or briefing field, only for what no client could ever see; (4) a game channel (chat, trade).** Never add a server read to
+  `sdk`. A player is on screen or unknown to the script: `playerNamed`/`online` do not look anyone up across the world, another player's
+  private state throws or answers "no". **When a read is borderline, restrict it** (the test: *could a player get this by looking at
+  the screen, or by asking another player?*; the grey cases and decisions are in bot-scripts.md and next to `CLIENT_READS`).
 - **A plan talks to a running script**: `sdk.plan` changes a running script's arguments (`bot_plan params`, a row's
   `params` on a live edit with `applyToRuns`), and a script that declares `onParams`/`liveParams` takes them mid-run without restarting (any other restarts; `restart: true` forces it; `tests/live-params.test.cjs`); the plan also sends chat, clan chat and trades. That is
   how hidden information, a new target or a changed goal reaches a script without the script being able to ask the server.
 - **Need insider knowledge? Extend `sdk.plan` and hand it to the script as an argument. Never put it in `sdk`.** The core
   `sdk` is *purely* what a client can see and do; it must stay that way. When a script needs a fact only the server has (which
-  players are bots, who damaged whom, where a shipwreck rose, a minigame instance, another bot's decision), the **plan** (which
+  players are the plan's bots, where a shipwreck rose, a minigame instance, another bot's decision), the **plan** (which
   may know anything) works it out and gives it to the script: as a **parameter** the script declares and reads from `ctx.params`
   (a plan can change it while the script runs: `onParams`/`liveParams`, so it can keep it current), or through a **game channel** the script reads as a
   player does (chat, clan chat, a trade). If the plan engine cannot compute or deliver what you need, extend `sdk.plan` with a

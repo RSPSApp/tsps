@@ -51,7 +51,8 @@ test("a quest is complete when the quest log says so: the script stops before an
   const def = Scripts.defineBotScript(script);
   const asked = [];
   const sdk = {
-    ...fakeServer({ self: () => "me", ask: (event, payload) => { asked.push([event, payload.name]); return { ...payload, complete: true }; } }),
+    ...fakeServer({ self: () => "me" }),
+    questComplete: (who, name) => { asked.push(["quest:is-complete", name]); return true; },
     getChat: () => [],
   };
   const actions = new Proxy({}, { get: () => () => { throw new Error("no step should run"); } });

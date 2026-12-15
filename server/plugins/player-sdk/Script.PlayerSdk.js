@@ -20,7 +20,7 @@ const { asTurn } = require("./Turn.PlayerSdk");
 // ::bots setup screen, MCP run_plan and AI bots all fill them the same way.
 
 const SCRIPT_ID = /^[a-z][a-z0-9_]{0,47}$/;
-const PARAM_TYPES = new Set(["string", "number", "boolean", "choice", "tile", "list"]);
+const PARAM_TYPES = new Set(["string", "number", "boolean", "choice", "tile", "list", "json"]);
 const MAX_PARAMS = 24;
 const MAX_NESTING = 8;
 
@@ -124,6 +124,13 @@ function coerceParam(name, spec, value, { partial = false } = {}) {
       if (![x, y, z].every(Number.isInteger) || x < 0 || x > 16383 || y < 0 || y > 16383 || z < 0 || z > 3) fail(`${spec.label} must be a tile: x y plane`);
       return { x, y, z };
     }
+    case "json": {
+      // Facts the plan hands a script (the briefing): any JSON object, kept small.
+      const object = typeof value === "string" ? JSON.parse(value) : value;
+      if (!object || typeof object !== "object" || Array.isArray(object)) fail(`${spec.label} must be an object`);
+      if (JSON.stringify(object).length > 30000) fail(`${spec.label} is longer than 30000 characters`);
+      return object;
+    }
     case "list": {
       const list = Array.isArray(value) ? value : String(value).split(",");
       const items = list.map((entry) => String(entry).trim()).filter(Boolean);
@@ -179,7 +186,7 @@ function parseParamText(script, text, previous = {}) {
 
 /** A short "name=value, ..." line of the parameters that differ from the defaults. */
 function describeParams(script, overrides = {}) {
-  const shown = Object.entries(overrides).filter(([key]) => Object.hasOwn(script.params, key)).map(([key, value]) => {
+  const shown = Object.entries(overrides).filter(([key]) => Object.hasOwn(script.params, key) && script.params[key].hidden !== true).map(([key, value]) => {
     const text = value && typeof value === "object" && !Array.isArray(value) ? `${value.x} ${value.y} ${value.z}` : Array.isArray(value) ? value.join(",") : String(value);
     return `${key}=${text}`;
   });

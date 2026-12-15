@@ -8,7 +8,7 @@ const { PvpController } = require("./PvpController.BotScripts");
 const { handleOf } = require("../../../player-sdk/Handles.PlayerSdk");
 const { AvengeOpponentPolicy } = require("./AvengeOpponentPolicy.BotScripts");
 const { PvpJumpOnKillPolicy } = require("./PvpJumpOnKillPolicy.BotScripts");
-const { registerPvpChatter } = require("./PvpChatter.BotScripts");
+const Briefing = require("../Briefing.BotScripts");
 const { bindPvpRuntime, pvpRuntime } = require("./PvpFight.BotScripts");
 
 // The bots plugin's entries, as the engine sees them: the player is a handle. A view reads every
@@ -75,24 +75,18 @@ function releasePvpState(name, state) {
 
 /** A bot killed another bot: it restocks before its next fight. */
 function markReplenish({ killer, victim }, S) {
-  if (!killer || !victim || !S.isBot(killer) || !S.isBot(victim)) return;
+  if (!killer || !victim || !Briefing.isBot(S, killer) || !Briefing.isBot(S, victim)) return;
   const state = pvpRuntime().statesByName.get(S.name(killer));
   if (state?.pvp) state.pvp.replenishAfterKillPending = true;
 }
 
-/**
- * Subscribes the engine to the world (sdk events): the kill reactions and the chatter.
- * Returns a function that stops the chatter.
- */
-function startPvpWorld(S) {
-  S.on("player:defeated", (event) => {
-    const runtime = pvpRuntime();
-    const nowMs = Date.now();
-    runtime.avenge.handle({ killer: event.killer, victim: event.victim, nowMs });
-    markReplenish(event, S);
-    runtime.jumpOnKill.handle({ killer: event.killer, victim: event.victim, nowMs });
-  });
-  return registerPvpChatter(S);
+/** A player was defeated (the plan relayed it): the kill reactions, on the turn of the bot that took the event. */
+function handleDefeated(event, S) {
+  const runtime = pvpRuntime();
+  const nowMs = Date.now();
+  runtime.avenge.handle({ killer: event.killer, victim: event.victim, nowMs });
+  markReplenish(event, S);
+  runtime.jumpOnKill.handle({ killer: event.killer, victim: event.victim, nowMs });
 }
 
-module.exports = { createPvpRuntime, startPvpWorld, pvpRuntime, pvpStateFor, releasePvpState };
+module.exports = { createPvpRuntime, handleDefeated, pvpRuntime, pvpStateFor, releasePvpState };

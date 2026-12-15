@@ -13,7 +13,7 @@
 // trigger (pest-control-landers, defined in its plan file in plans). The same script runs on your own player.
 
 const M = require("./Minigame.BotScripts");
-const { withHidden } = require("../../../player-sdk/Reads.PlayerSdk");
+const Briefing = require("../Briefing.BotScripts");
 
 const OUTPOST = [2626, 2632, 2682, 2681];
 const ISLAND = [2616, 2556, 2691, 2624];
@@ -116,7 +116,7 @@ function defender(ctx, here) {
 }
 
 function island(ctx, here, nowMs) {
-  const S = withHidden(ctx.sdk);
+  const S = ctx.sdk;
   const memo = ctx.minigame.memo;
   // Busy hitting something: let the fight run.
   if (S.target(S.self())) return { do: "wait" };
@@ -141,12 +141,12 @@ function outpost(ctx, here, nowMs) {
 }
 
 function play(ctx, nowMs) {
-  const S = withHidden(ctx.sdk);
+  const S = ctx.sdk;
   const self = S.self();
   const memo = ctx.minigame.memo;
   if (S.healthRatio(self) <= 0 || S.dying(self)) return { do: "wait" };
   const here = S.location(self);
-  if (M.inBox(here, ISLAND, 0) && S.instance(self) != null) {
+  if (M.inBox(here, ISLAND, 0) && Briefing.instance(S, self) != null) {
     if (!memo.played) Object.assign(memo, { played: true, dead: new Set(), open: null, last: null, post: null });
     return island(ctx, here, nowMs);
   }

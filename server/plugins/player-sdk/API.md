@@ -470,6 +470,7 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 | `every(ticks, fn)` | Bot-only: runs `fn` every `ticks` game ticks, from the next one; returns a function that stops it. |
 | `log(message, extra)` | Writes a line to the server log (`[bot] message`). |
 | `config(key)` | A value of the server's plugin config (world.json "pluginConfig"). |
+| `questComplete(handle, name)` | Whether the quest tab shows the quest finished (the quest list's green entry); null when the game cannot tell. |
 | `ask(event, payload)` | Asks the server's plugins: emits a custom event with `payload` and returns the payload. |
 
 ### Skilling (bot-only: the bots' object index, NPC clusters and routes, and the skills' rules)

@@ -68,7 +68,7 @@ test("a script imports only the SDK's script surface, never a way to build anoth
 
 test("the surface scripts import has no constructor and no host server", () => {
   const surface = require("../plugins/player-sdk/Handles.PlayerSdk");
-  assert.deepEqual(Object.keys(surface).sort(), ["NPC_CLUSTER_KINDS", "handleOf", "turnView", "worldView"]);
+  assert.deepEqual(Object.keys(surface).sort(), ["NPC_CLUSTER_KINDS", "handleOf", "planView", "turnView", "worldView"]);
   const turn = require("../plugins/player-sdk/Turn.PlayerSdk");
   assert.deepEqual(Object.keys(turn).sort(), ["asTurn", "currentTurnServer"]);
 });

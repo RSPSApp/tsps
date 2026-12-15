@@ -501,13 +501,24 @@ function eligible(trap, npc, creature) {
 }
 
 /**
+ * The creature an NPC is for the trap's owner: its own id, else the form a multinpc takes for them (Bea's farm's
+ * buzzards are 16878/16880 to everyone and Honey Buzzards only to a player far enough into The Birds and the Wasps).
+ */
+function creatureFor(npc, player) {
+  const own = H.data.creatures.find(c => c.npc === npc.getId());
+  if (own || typeof npc.getContentId !== "function") return own;
+  const shown = npc.getContentId(player);
+  return shown === npc.getId() ? undefined : H.data.creatures.find(c => c.npc === shown);
+}
+
+/**
  * A catch shows the creature's trapping loc and a miss the failing loc, with the trap's catch sound,
  * then the full or failed trap two ticks later (rsprox captures: box 1104, 1108, 1871, 4051; bird
  * snare 1102; nets 1108, 1858; deadfall 1105). Live sends no message for either.
  */
 function attempt(trap) {
   const { npc } = trap;
-  const creature = H.data.creatures.find(c => c.npc === npc.getId());
+  const creature = creatureFor(npc, trap.player);
   if (!creature) { releasePrey(trap); setState(trap, "idle"); return; }
   const bonus = trap.bait && (trap.kind === "magic" || H.data.traps[trap.kind].bait || trap.bait.baits?.[creature.npc] === trap.bait.id) ? 3 / 256 : 0;
   const success = chance(trap.player, creature, bonus + (trap.smoked ? 2 / 256 : 0));
@@ -580,7 +591,7 @@ function process() {
     } else if (trap.state === "idle" && !["pit", "rabbit"].includes(trap.kind) && H.tick >= trap.next) {
       trap.next = H.tick + lureInterval(trap);
       for (const npc of H.core.World.getNearbyNpcsForUpdate(trap.objects[0])) {
-        const creature = H.data.creatures.find(c => c.npc === npc.getId());
+        const creature = creatureFor(npc, trap.player);
         if (!eligible(trap, npc, creature)) continue;
         H.reserved.set(npc, trap);
         trap.npc = npc;
@@ -642,4 +653,4 @@ function cleanup({ player }) {
 }
 
 module.exports = { activate, groundActivate, build, useNet, combineNet, check, dismantle, reset, investigate, bait, process, cleanup,
-  find, owned, limit, materials, remove, lay, setState, setPitState, returnedItems, catchRewards };
+  find, owned, limit, materials, remove, lay, setState, setPitState, returnedItems, catchRewards, creatureFor, dismantleLines };

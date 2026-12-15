@@ -254,7 +254,7 @@ Enraged (150 HP): 5 pools at once, then one more every 3 ticks, and the crystals
 
 **Modifiers in wave 12** (Wiki):
 - The Solarflare orb circles a 5x5 by one corner of the barricaded arena.
-- A totem heals him 75 at a time, every 6 ticks as other totems do (live, 4143; the Wiki's 4.2 seconds is 7).
+- A totem heals him 75 every 4.2 seconds, 7 ticks (Wiki). Recorded difference: Leagues VI recording 4143 (rsprox.net, rev 238) shows every 6 ticks; a league recording ranks below the Wiki for main-game content (server/docs/agents/sources.md).
 - Volatility makes him explode too (graphic 2724).
 
 **Boss health bar** ([RSProx 237/1150](https://rsprox.net/download/1150), ticks 14765–15008, with comparisons in [237/1156](https://rsprox.net/download/1156) and [234/3285](https://rsprox.net/download/3285)):
@@ -326,7 +326,7 @@ The Wiki's modifier table gives the effects. RuneLite's gameval tables name the 
 | Myopia | Attack range 2/4/6 tiles shorter, never below 1. Manual casts are unaffected. |
 | Relentless | Max hits +1/+3/+6. Accuracy is rolled as if 33/66% of the Defence level were gone; at III every blow hits. |
 | Mantimayhem | I: two of each orb, each rolled on its own. II: an orb not prayed against envenoms, and the venom is cured when a wave ends. III: the orbs come in any order. |
-| Bees! | 1-3 swarms (NPC 12823, 2x2, 1 HP) appear on random tiles of the middle square (south-west tiles x 1818-1832, y 3100-3114) and step towards the player every 2 ticks from the next tick; live, not the Wiki's 12 (rsprox.net recordings, 241 of 270 gaps, the rest on the player). Under one: up to 10 poison damage a tick (halved by antipoison) and poison, with its sting (anim 10823). A killed swarm returns 50 ticks later on its own spawn tile. |
+| Bees! | 1-3 swarms (NPC 12823, 2x2, 1 HP) appear on random tiles of the middle square (south-west tiles x 1818-1832, y 3100-3114) and step towards the player every 2 ticks from the next tick. The Wiki's Strategies page (Bees! row) has every 12 ticks; normal-world rev 243 recordings made after that value's 10 April 2024 change show 2 (local recordings 1002662: 704 of 763 gaps, 1002656: 201 of 216, as reported on PR #7981), and the Leagues VI recordings agree (rsprox.net 1150, 1156, 1239, 1247, 4119, 4127: 241 of 270 gaps, the rest on the player). Under one: up to 10 poison damage a tick (halved by antipoison) and poison, with its sting (anim 10823). A killed swarm returns 50 ticks later on its own spawn tile. |
 | Solarflare | An orb (NPC 12826) walks the ring around one pillar: every 2 ticks with 7 at each corner (I), every 2 ticks without stopping (II), or every tick with 2 at each corner (III, which also turns prayers off). |
 | Totemic | An enemy at half health or below gets a healing totem (NPC 12825) to its south-west. Its first heal is cast 7 ticks after it appears and the next every 6, each landing 6 ticks after its cast (live), 30% at a time until the enemy is full (anim 10828, projectile 2687, impact 2688). A destroyed totem returns 200 ticks later, and a totem goes with its enemy. |
 | Volatility | A dead enemy explodes 2 ticks later, one (I) or two (II, III) tiles past its size. III leaves molten sand on the centre tile. Explosion graphics 2713 (human), 2721 (Manticore, which plays its exploding death 10867), 2722 (colossi), 2723 (Minotaur). |

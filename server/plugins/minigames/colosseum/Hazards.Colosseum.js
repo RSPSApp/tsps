@@ -8,12 +8,15 @@
  * - Bees!: 1-3 swarms (1 HP). Under one, the player takes up to 10 unblockable poison damage a
  *   tick and is poisoned from 1. Antipoison halves it (the Bee Swarm page, which gives 15-20 a
  *   tick where the modifier says up to 10). A swarm killed comes back 30 seconds later.
- *   The Wiki's "every 12 ticks" isn't what live does (rsprox.net 1150, 1156, 1239, 1247, 4119,
- *   4127, rev 237-238, 2026): each wave's swarms appear on random tiles of the middle square
- *   (south-west tiles x 1818-1832, y 3100-3114, with no distance from the player kept) with
- *   their spawn animation and step a tile towards the player every 2 ticks from the next tick
- *   (241 of 270 gaps; the rest are while on the player), stinging (10823) every tick they cover
- *   the player. A killed one plays its despawn (10824), and comes back 50 ticks later on its own
+ *   The swarms step a tile towards the player every 2 ticks, from the tick after they appear: the
+ *   Wiki's Strategies page (Bees! row) has the swarm move every 12 ticks, but normal-world recordings
+ *   made after that value's 10 April 2024 change (7 to 12 ticks) show 2: rev 243 local recordings
+ *   1002662 (704 of 763 gaps) and 1002656 (201 of 216), with the spawn animation 10821, as
+ *   reported on PR #7981. The Leagues VI recordings agree (rsprox.net 1150, 1156, 1239, 1247,
+ *   4119, 4127, rev 237-238: 241 of 270 gaps; the rest are while on the player). From the
+ *   Leagues ones: each wave's swarms appear on random tiles of the middle square (south-west
+ *   tiles x 1818-1832, y 3100-3114, with no distance from the player kept) with their spawn
+ *   animation, stinging (10823) every tick they cover the player. A killed one plays its despawn (10824), and comes back 50 ticks later on its own
  *   spawn tile, stepping 5 ticks after that.
  * - Solarflare: an orb circles the pillars, a tile every 2 ticks and resting 7 at each corner;
  *   II never rests and hits harder; III moves every tick, rests 2, hits harder still and turns
@@ -24,7 +27,7 @@
  *   minutes later. Live's timing (rsprox.net 1150, 1245, 1247, 4143, rev 237-238): the first heal
  *   is cast (10828) 7 ticks after the totem appears and the next every 6, each a projectile
  *   (2687, start 90 and end 180 client cycles, heights 220 to 138) that lands 6 ticks after its
- *   cast with the impact graphic (2688). Sol's totem keeps the same timing, healing 75.
+ *   cast with the impact graphic (2688). Sol's totem heals 75 (see wave 12 below).
  * - Volatility: an enemy explodes as it dies, one tile past its size (II: two). III leaves a
  *   pool of molten sand on its centre tile for the wave (Reentry II or III: for the run).
  * - Reentry: the Javelin Colossus's sky javelin leaves molten sand where it lands, for the
@@ -33,7 +36,9 @@
  * - Molten sand: up to 15 damage every other tick to a player standing on it, and none
  *   between waves (the Molten Sand page). Sol Heredit's own sand is weaker: 6-8 every tick.
  * - In wave 12 the Solarflare orb circles a 5x5 by a corner of the barricaded arena, and a
- *   totem heals Sol 75 at a time (Strategies, Modifiers; every 6 ticks on live, not 7: 4143).
+ *   totem heals Sol 75 every 4.2 seconds, 7 ticks (Strategies, Modifiers). Recorded difference:
+ *   Leagues VI recording 4143 (rsprox.net, rev 238) shows every 6 ticks (ticks 711-753); a league
+ *   recording ranks below the Wiki for main-game content (server/docs/agents/sources.md), so 7 stays.
  * RuneLite (gameval): the NPCs (bees 12823, totem 12825, solar flare 12826), the totem's
  * animation 10828 and projectile 2687/2688, the explosion graphics 2713-2723 and the
  * Manticore's exploding death 10867.
@@ -73,7 +78,7 @@ const SOL_EXPLOSION = { gib: 12832, delay: 9, gibTicks: 3 };
 const EXPLOSION_GFX = { human: 2713, manticore: 2721, colossus: 2722, minotaur: 2723, sol: 2724 };
 /** Corners of wave 12's barricaded arena that the orb circles, as 3x3 "pillars" (estimate). */
 const SOL_CORNERS = [{ x: 1819, y: 3101 }, { x: 1827, y: 3101 }, { x: 1819, y: 3109 }, { x: 1827, y: 3109 }];
-const SOL_TOTEM = { heal: 75, every: 6 };
+const SOL_TOTEM = { heal: 75, every: 7 };
 const MANTICORE_EXPLODE_ANIM = 10867;
 
 function randomInclusive(min, max) {

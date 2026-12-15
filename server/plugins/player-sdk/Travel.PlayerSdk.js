@@ -7,7 +7,7 @@
 // click a transport takes (the loc or NPC near its origin, and the option).
 const path = require("node:path");
 const { planTravel, toLegs, indexTransports, unmetRequirements, key, BLOCKED } = require("../agent/mcp/TravelRoutes.AgentMcp");
-const { scene, tile } = require("./Scene.PlayerSdk");
+const { clientWorld, tile } = require("./ClientWorld.PlayerSdk");
 
 const DATA_FILE = path.join(__dirname, "..", "agent", "data", "transports.json");
 // Transports are clicked from their origin tile; their loc or NPC is this close.
@@ -52,7 +52,7 @@ function createTravel(core) {
       : null)
     .filter(Boolean);
   const nearby = (p, radius) => {
-    const { npcs, objects } = scene(core, p, radius);
+    const { npcs, objects } = clientWorld(core, p, radius);
     return { npcs, objects };
   };
   const npcClick = (p, npc, option) => {
@@ -166,7 +166,7 @@ function createTravel(core) {
       return reasons.get(transport).length === 0;
     };
     const route = planTravel({
-      from: tile(p.getLocation()), to: goal, getFlag,
+      from: require("./ClientScene.PlayerSdk").ownTile(p), to: goal, getFlag,
       transportsAt: at,
       doorAt: doorAt(p), usable, goalReach: exact ? 0 : undefined,
     });

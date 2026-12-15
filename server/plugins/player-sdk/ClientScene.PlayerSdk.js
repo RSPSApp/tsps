@@ -134,4 +134,9 @@ function healthRatio(entry) {
   return Math.min(1, Math.max(0, Math.ceil((entry.bar.hp / max) * 30) / 30));
 }
 
-module.exports = { clientScene, healthRatio };
+/** Where the client stands: its own tile (a client always knows it; a lighter read than the whole scene). */
+function ownTile(observer) {
+  return tile(observer.getLocation());
+}
+
+module.exports = { clientScene, healthRatio, ownTile };

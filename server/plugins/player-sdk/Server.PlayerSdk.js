@@ -431,9 +431,27 @@ class BotServer {
     return !!player && (player.isPlayerBot?.() === true || this.core.World.isPlayerSessionConnected(player) === true);
   }
 
+  /**
+   * Where the client stands: its own entry in its scene for a script, the server's tile for the agent MCP and the bot host.
+   * `{ x, y, z }`, or null for an unknown player.
+   */
+  #tile(handle) {
+    const shown = this.#shown(handle);
+    if (shown !== undefined) return shown ? { x: shown.x, y: shown.y, z: shown.z } : null;
+    return tileOf(BotServer.playerOf(handle)?.getLocation?.());
+  }
+
+  /**
+   * The map layer the player's client was told to load: its instance (null in the open world). The map queries below (collision,
+   * objects, fire tiles) take it, as the client's own region rebuild decides what map it draws; it is not a live fact of any player.
+   */
+  #region(handle) {
+    return BotServer.playerOf(handle)?.getPrivateArea?.() ?? null;
+  }
+
   /** A token for the instance the player is in (null in the open world): equal tokens, same instance. */
   instance(handle) {
-    return tokenOf(BotServer.playerOf(handle)?.getPrivateArea?.() ?? null);
+    return tokenOf(this.#region(handle));
   }
 
   /** Where the player stands: `{ x, y, z }`. */
@@ -1183,7 +1201,7 @@ class BotServer {
   /** Whether a tile is blocked for the player (walls, objects; its instance's own map). */
   tileBlocked(handle, tile) {
     const player = BotServer.playerOf(handle);
-    return this.core.RegionManager.blocked(locationOf(this.core, tile), player?.getPrivateArea?.() ?? null) === true;
+    return this.core.RegionManager.blocked(locationOf(this.core, tile), this.#region(handle)) === true;
   }
 
   /** Whether a tile is water. */
@@ -1445,10 +1463,10 @@ class BotServer {
    */
   findObjects(handle, ids, { regionRadius = 1, z, ownArea = true } = {}) {
     const player = BotServer.playerOf(handle);
-    const loc = player?.getLocation?.();
+    const loc = this.#tile(handle);
     if (!loc) return [];
     const found = botWorld().objectSearch?.findCandidatesByIds?.(player, ids, {
-      regionRadius, z: z ?? loc.getZ(), privateArea: ownArea ? player.getPrivateArea?.() ?? null : null,
+      regionRadius, z: z ?? loc.z, privateArea: ownArea ? this.#region(handle) : null,
     }) ?? [];
     return found.map(objectRecord).filter(Boolean);
   }
@@ -1546,7 +1564,7 @@ class BotServer {
     const player = BotServer.playerOf(handle);
     const loc = player?.getLocation?.();
     if (!loc) return [];
-    return this.core.World.getNpcsNear(loc, radius, player.getPrivateArea?.() ?? null)
+    return this.core.World.getNpcsNear(loc, radius, this.#region(handle))
       .filter((npc) => npc.isRegistered?.() !== false)
       .map((npc) => BotServer.handleOf(npc));
   }
@@ -1698,7 +1716,7 @@ class BotServer {
 
   /** Whether a fire can be lit on the tile: walkable, no object, no fire (a bank floor refuses). */
   fireTileClear(handle, tile) {
-    const area = BotServer.playerOf(handle)?.getPrivateArea?.() ?? null;
+    const area = this.#region(handle);
     const { Location, RegionManager, ObjectManager } = this.core;
     const at = new Location(tile.x, tile.y, tile.z);
     return !RegionManager.blocked(at, area) && !ObjectManager.existsLocation(at) &&
@@ -1747,12 +1765,20 @@ class BotServer {
   /** Usable bank booths near the bot, on every floor (an instance: its own floor): `{ id, x, y, z }` each. */
   bankBooths(handle, { regionRadius = 2 } = {}) {
     const player = BotServer.playerOf(handle);
-    const loc = player?.getLocation?.();
-    if (!loc) return [];
+    if (!player) return [];
     const { BANK_BOOTH_IDS, isUsableBankBooth } = require("./BankBooths.PlayerSdk");
     const ids = [...BANK_BOOTH_IDS];
-    const area = player.getPrivateArea?.() ?? null;
     const found = [];
+    if (this.actor === "self" && this.#clientState(handle)) {
+      // A client knows the plane it is on; whether it is in an instance it cannot tell, so both the map and its own area are searched.
+      const z = require("./ClientScene.PlayerSdk").ownTile(player).z;
+      for (let plane = 0; plane <= 3; plane++) found.push(...this.findObjects(handle, ids, { regionRadius, z: plane, ownArea: false }));
+      found.push(...this.findObjects(handle, ids, { regionRadius, z, ownArea: true }));
+      return found.filter((booth) => isUsableBankBooth(booth.id));
+    }
+    const loc = player.getLocation?.();
+    if (!loc) return [];
+    const area = this.#region(handle);
     for (let z = 0; z <= (area ? -1 : 3); z++) found.push(...this.findObjects(handle, ids, { regionRadius, z, ownArea: false }));
     if (area) found.push(...this.findObjects(handle, ids, { regionRadius, z: loc.getZ(), ownArea: true }));
     return found.filter((booth) => isUsableBankBooth(booth.id));

@@ -9,7 +9,7 @@ const { lastNpcAnimation } = require("./ClientView.PlayerSdk");
 const tile = (location) => ({ x: location.getX(), y: location.getY(), z: location.getZ() });
 
 /** The scene around the player: `{ npcs, objects, groundItems, players }`. */
-function scene(core, p, radius) {
+function scene(core, p, radius, { npcs: withNpcs = true, players: withPlayers = true } = {}) {
   const { World, MapObjects, ObjectDefinition, RegionManager, BoatManager } = core;
   const here = p.getLocation();
   const privateArea = p.getPrivateArea?.() ?? null;
@@ -113,10 +113,12 @@ function scene(core, p, radius) {
       npcsByIndex.set(npc.getIndex(), npc);
     }
   };
-  addNpcs(root, isDeck ? null : viewedArea);
-  if (isDeck) addNpcs(here, deckArea);
+  if (withNpcs) {
+    addNpcs(root, isDeck ? null : viewedArea);
+    if (isDeck) addNpcs(here, deckArea);
+  }
   const npcs = [];
-  for (const npc of npcsByIndex.values()) {
+  for (const npc of withNpcs ? npcsByIndex.values() : []) {
     const definition = npc.getCurrentDefinition(p);
     const animation = lastNpcAnimation(npc, World);
     npcs.push({
@@ -142,7 +144,7 @@ function scene(core, p, radius) {
     });
   }
 
-  return { npcs, objects, groundItems: Array.from(groundByKey.values()), players: players(core, p, radius) };
+  return { npcs, objects, groundItems: Array.from(groundByKey.values()), players: withPlayers ? players(core, p, radius) : [] };
 }
 
 /** Other players this player's client draws: same plane and private area, within `radius`. */

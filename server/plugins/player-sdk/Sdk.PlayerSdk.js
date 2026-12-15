@@ -2,9 +2,11 @@
 
 const { track, takeMessages, takeClient, describe, prayerLit, clientInventory, clientEquipment } = require("./ClientView.PlayerSdk");
 
+const MAIN_MODAL_UID = (161 << 16) | 16; // the game screen's modal
+const CHATBOX_MODAL_UID = (162 << 16) | 568; // the chatbox's modal (dialogues)
 const TRADE_CONFIRM_GROUP = 334; // Trading.CONFIRM_INTERFACE
 const BANK_GROUP = 12; // the bank interface (`bankmain` in the cache)
-const { scene, players } = require("./Scene.PlayerSdk");
+const { clientWorld } = require("./ClientWorld.PlayerSdk");
 const Messages = require("./Messages.PlayerSdk");
 const { planRoute } = require("./LongRoutePlanner.PlayerSdk");
 const Travel = require("./Travel.PlayerSdk");
@@ -169,7 +171,7 @@ class PlayerSDK {
    */
   getState({ radius = DEFAULT_RADIUS } = {}) {
     const p = this.player();
-    const near = scene(this.core, p, radius);
+    const near = clientWorld(this.core, p, radius);
     const view = track(p, this.core.World);
     return {
       tick: this.tick(),
@@ -254,26 +256,28 @@ class PlayerSDK {
   getPlayer() {
     const p = this.player();
     const { Skill } = this.core;
-    const at = p.getLocation();
-    const combat = p.getCombat?.();
-    const skills = p.getSkillManager();
+    const view = track(p, this.core.World); // what the client was sent
+    const scene = require("./ClientScene.PlayerSdk").clientScene(this.core, p);
+    const me = scene.self;
+    const level = (skill) => view.skills.get(skill.getIndex()) ?? { level: 0, max: 0 };
+    const attacker = scene.players.concat(scene.npcs).find((entry) => entry !== me && entry.faces === p);
     return {
-      name: p.getDisplayName?.() ?? p.getUsername(), index: p.getIndex(),
-      x: at.getX(), y: at.getY(), z: at.getZ(),
-      hitpoints: p.getHitpoints(), maxHitpoints: skills.getMaxLevel(Skill.HITPOINTS),
-      prayerPoints: skills.getCurrentLevel(Skill.PRAYER), maxPrayerPoints: skills.getMaxLevel(Skill.PRAYER),
-      combatLevel: skills.getCombatLevel?.() ?? 0,
-      runEnergy: p.getRunEnergy(), running: p.isRunningReturn?.() === true, weightKg: p.getWeightKg?.() ?? 0,
-      specialEnergy: p.getSpecialPercentage?.() ?? null, specialActive: p.isSpecialActivated?.() === true,
-      skulled: p.isSkulled?.() === true, autoRetaliate: p.autoRetaliateReturn?.() === true,
-      inCombat: !!(combat?.getTarget?.() || combat?.getAttacker?.()),
-      targetIndex: combat?.getTarget?.()?.getIndex?.() ?? -1,
-      attackerIndex: combat?.getAttacker?.()?.getIndex?.() ?? -1,
-      animation: p.getAnimation?.()?.getId?.() ?? null,
+      name: p.getDisplayName?.() ?? p.getUsername(), index: me.index,
+      x: me.x, y: me.y, z: me.z,
+      hitpoints: level(Skill.HITPOINTS).level, maxHitpoints: level(Skill.HITPOINTS).max,
+      prayerPoints: level(Skill.PRAYER).level, maxPrayerPoints: level(Skill.PRAYER).max,
+      combatLevel: me.combat ?? 0,
+      runEnergy: view.runEnergy, running: view.running === true, weightKg: view.weightKg ?? 0,
+      specialEnergy: view.specialEnergy ?? null, specialActive: view.specialActive === true,
+      skulled: (me.skull ?? -1) >= 0, autoRetaliate: (view.widgets.vars.varps[172] ?? 1) === 0,
+      inCombat: !!me.bar || !!me.faces || !!attacker,
+      targetIndex: me.faces?.getIndex?.() ?? -1,
+      attackerIndex: attacker?.index ?? -1,
+      animation: require("./ClientView.PlayerSdk").lastNpcAnimation(p, this.core.World).id ?? null, // the animation the client was last told to play
       area: this.#area(p),
       busy: this.#activity(p),
       open: this.#waitingOn(p),
-      movementBlocked: p.getMovementQueue?.()?.isMovementBlocked?.() === true,
+      movementBlocked: serverViewOf(this).movementBlocked(serverViewOf(this).self()) === true,
     };
   }
 
@@ -372,7 +376,7 @@ class PlayerSDK {
   /** NPCs the player can see within `radius` tiles: index, id, name, position, options, health. */
   getNearbyNpcs({ radius = DEFAULT_RADIUS } = {}) {
     const p = this.player();
-    return this.#withDistance(p, scene(this.core, p, radius).npcs);
+    return this.#withDistance(p, clientWorld(this.core, p, radius).npcs);
   }
 
   /** The visible NPC with this index, or null. */
@@ -388,7 +392,7 @@ class PlayerSDK {
   /** Other players the player can see within `radius` tiles. */
   getNearbyPlayers({ radius = DEFAULT_RADIUS } = {}) {
     const p = this.player();
-    return this.#withDistance(p, players(this.core, p, radius));
+    return this.#withDistance(p, clientWorld(this.core, p, radius).players);
   }
 
   /** The nearest visible player matching a name or pattern, or null. */
@@ -399,7 +403,7 @@ class PlayerSDK {
   /** Map objects with options within `radius` tiles: id, name, position, options. */
   getNearbyLocs({ radius = DEFAULT_RADIUS } = {}) {
     const p = this.player();
-    return this.#withDistance(p, scene(this.core, p, radius).objects);
+    return this.#withDistance(p, clientWorld(this.core, p, radius).objects);
   }
 
   /** The map object with this id on this tile, or null. */
@@ -415,7 +419,7 @@ class PlayerSDK {
   /** Items on the ground within `radius` tiles that this player can see. */
   getGroundItems({ radius = DEFAULT_RADIUS } = {}) {
     const p = this.player();
-    return this.#withDistance(p, scene(this.core, p, radius).groundItems.map((item) => ({ ...item, count: item.amount })));
+    return this.#withDistance(p, clientWorld(this.core, p, radius).groundItems.map((item) => ({ ...item, count: item.amount })));
   }
 
   /** The nearest ground item matching a name or pattern, or null. */
@@ -474,12 +478,11 @@ class PlayerSDK {
 
   /** The open production (make-X) menu: `{ title, items: [{ index, id, name }] }`, or null. */
   getCreationMenu() {
-    const menu = this.player().getCreationMenu?.();
+    const menu = track(this.player(), this.core.World).creationMenu; // the CREATION menu the client was sent
     if (!menu || !this.isInterfaceOpen(270)) return null;
-    const labels = menu.getOptions?.()?.labels ?? [];
     return {
-      title: menu.getTitle?.() ?? "",
-      items: menu.getItems().map((id, index) => ({ index, id, name: labels[index] ?? Messages.itemName(this.core, id) })),
+      title: menu.title ?? "",
+      items: menu.items.map((id, index) => ({ index, id, name: menu.labels[index] ?? Messages.itemName(this.core, id) })),
     };
   }
 
@@ -614,7 +617,7 @@ class PlayerSDK {
    * The map tile an instance tile copies (what the client's region rebuild tells it: each chunk's
    * template), as { x, y, z }; the tile itself outside an instance. Turned chunks give null.
    */
-  getTemplateTile(x = this.player().getLocation().getX(), y = this.player().getLocation().getY(), z = this.player().getLocation().getZ()) {
+  getTemplateTile(x = this.#here().x, y = this.#here().y, z = this.#here().z) {
     return templateTile(this.player(), x, y, z);
   }
 
@@ -695,7 +698,7 @@ class PlayerSDK {
   findPath(x, y, { exact = false } = {}) {
     const p = this.player();
     const { RegionManager } = this.core;
-    const from = { x: p.getLocation().getX(), y: p.getLocation().getY(), z: p.getLocation().getZ() };
+    const from = this.#here();
     const destination = { x, y, z: from.z };
     const doors = new Map();
     const doorsAt = (dx, dy, dz) => {
@@ -743,9 +746,9 @@ class PlayerSDK {
     const p = this.player();
     const { transportKey, describe, itemGroupsOf } = Travel;
     const travel = travelFor(this.core);
-    const goal = { x, y, z: z ?? p.getLocation().getZ() };
-    const here = p.getLocation();
-    const memo = [here.getX(), here.getY(), here.getZ(), goal.x, goal.y, goal.z, exact, [...avoid].sort()].join(",");
+    const here = this.#here();
+    const goal = { x, y, z: z ?? here.z };
+    const memo = [here.x, here.y, here.z, goal.x, goal.y, goal.z, exact, [...avoid].sort()].join(",");
     const mine = memo + "," + p.getUsername();
     for (const k of [memo, mine]) { const hit = noRoutes.get(k); if (hit && hit.until > Date.now()) return hit.result; }
     const failed = new Set(avoid);
@@ -1334,8 +1337,7 @@ class PlayerSDK {
    */
   async waitForSettle(maxTicks = DEFAULT_WAIT_TICKS, target = null) {
     const at = () => {
-      const location = this.player().getLocation();
-      return { x: location.getX(), y: location.getY(), z: location.getZ() };
+      return this.#here();
     };
     let last = at();
     let idle = 0;
@@ -1403,33 +1405,45 @@ class PlayerSDK {
   }
 
   #withDistance(p, list) {
-    const here = p.getLocation();
+    const here = require("./ClientScene.PlayerSdk").clientScene(this.core, p).self; // where the client is
     return list.map((entry) => ({
-      ...entry, distance: Math.max(Math.abs(entry.x - here.getX()), Math.abs(entry.y - here.getY())),
+      ...entry, distance: Math.max(Math.abs(entry.x - here.x), Math.abs(entry.y - here.y)),
     })).sort((a, b) => a.distance - b.distance);
   }
 
+  /** The tile the client stands on: its own entry in the client scene. */
+  #here() {
+    return require("./ClientScene.PlayerSdk").ownTile(this.player());
+  }
+
   #area(p) {
-    const current = p.getArea?.();
-    return current ? { name: current.getName(), plugin: current.pluginName ?? null, private: !!p.getPrivateArea?.() } : null;
+    // The area is the map's (static area definitions at the tile the client stands on); the client knows it is in an instance from its region.
+    const me = require("./ClientScene.PlayerSdk").clientScene(this.core, p).self;
+    const current = this.core.AreaManager.get(new this.core.Location(me.x, me.y, me.z));
+    return current ? { name: current.getName(), plugin: current.pluginName ?? null, private: false } : null;
   }
 
   // What the player is in the middle of; empty means idle.
   #activity(p) {
     const busy = [];
-    const { World, TaskManager } = this.core;
-    if (p.getMovementQueue?.()?.hasPendingWork()) busy.push("moving");
-    if (TaskManager?.hasActiveTask(p.getIndex(), "MovementTask")) busy.push("walking to interact");
-    if (p.getForceMovement?.() != null || TaskManager?.hasActiveTask(p, "ForceMovementTask")) busy.push("force moving");
-    if (p.getCombat?.()?.hasPendingWork()) busy.push("combat");
-    if (World.getProcessCycle() - track(p, World).animatedAt <= ANIMATION_TICKS) busy.push("animating");
+    const { World } = this.core;
+    const view = track(p, World);
+    const scene = require("./ClientScene.PlayerSdk").clientScene(this.core, p);
+    const steps = scene.steps ?? [];
+    const last = steps[steps.length - 1], before = steps[steps.length - 2];
+    // What a client sees: its own steps, a forced move, a fight (a bar or someone faced), an animation playing.
+    if ((last && before && (last.x !== before.x || last.y !== before.y))) busy.push("moving");
+    if (scene.self.forced) busy.push("force moving");
+    if (scene.self.bar || scene.self.faces) busy.push("combat");
+    if (World.getProcessCycle() - view.animatedAt <= ANIMATION_TICKS) busy.push("animating");
     return busy;
   }
 
-  // An open dialogue or interface needs input before anything else happens.
+  // An open dialogue or interface needs input before anything else happens: what the client has mounted.
   #waitingOn(p) {
-    return p.getDialogueManager?.()?.isActive() || this.core.MultiChatboxPrompt?.getPending(p)
-      ? "dialogue" : p.getInterfaceId?.() > 0 ? "interface" : null;
+    const mounts = [...track(p, this.core.World).widgets.mounts.values()];
+    if (mounts.some((mount) => mount.targetUid === CHATBOX_MODAL_UID)) return "dialogue";
+    return mounts.some((mount) => mount.targetUid === MAIN_MODAL_UID) || track(p, this.core.World).prompt ? "interface" : null;
   }
 
   // Closed doors and gates on a tile (in one of its walls or across it), as route waypoints list them.
@@ -1495,30 +1509,34 @@ function chunk(text, size) {
   return out;
 }
 
-// Options come either from a DialogueManager OptionDialogue or a plugin's sendMultiChatboxPrompt.
+// The dialogue the client shows in its chatbox, read from what it was sent: the mounted chatbox group, its widget texts, the NPC or
+// player head, the item on the box, and the option list (client script 58: title, "a|b|c").
+const OPTIONS_GROUP = 219, PLAYER_GROUP = 217, STATEMENT_GROUP = 229, ITEM_GROUP = 193, DOUBLE_ITEM_GROUP = 11, OPTIONS_SCRIPT = 58;
 function readDialogue(core, p) {
-  const {
-    MultiChatboxPrompt, NpcDefinition, ItemDefinition,
-    NpcDialogue, PlayerDialogue, OptionDialogue, StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue,
-  } = core;
-  const prompt = MultiChatboxPrompt.getPending(p);
-  if (prompt) return { kind: "options", title: prompt.title, options: prompt.options };
-  const entry = p.getDialogueManager().getCurrent();
-  if (!entry) return null;
-  if (entry instanceof NpcDialogue) {
-    const speaker = NpcDefinition.forId(entry.getNpcId())?.getName()?.replace(/_/g, " ");
-    return { kind: "npc", speaker, text: entry.getText() };
+  const view = track(p, core.World);
+  const { widgets } = view;
+  let group = 0;
+  for (const [groupId, mount] of widgets.mounts) if (mount.targetUid === CHATBOX_MODAL_UID) group = groupId;
+  if (!group) return null;
+  const uid = (child) => (group << 16) | child;
+  const text = (child) => widgets.text.get(uid(child)) ?? "";
+  const itemName = (child) => {
+    const item = view.widgetItems.get(uid(child))?.[0];
+    return item ? core.ItemDefinition.forId(item.id)?.getName?.() ?? `item ${item.id}` : "";
+  };
+  if (group === OPTIONS_GROUP) {
+    const script = [...widgets.scripts].reverse().find((entry) => entry.scriptId === OPTIONS_SCRIPT);
+    const [title, options] = script?.args ?? [];
+    return { kind: "options", title: title && title !== "Select an Option" ? title : undefined, options: String(options ?? "").split("|").filter(Boolean) };
   }
-  if (entry instanceof PlayerDialogue) return { kind: "player", speaker: p.getUsername(), text: entry.getText() };
-  if (entry instanceof OptionDialogue) return { kind: "options", title: entry.getTitle() || undefined, options: entry.getOptions() };
-  if (entry instanceof ItemStatementDialogue) {
-    return { kind: "item", item: ItemDefinition.forId(entry.getItemId()).getName(), text: entry.getText() };
+  if (widgets.npcHead.has(uid(2))) {
+    const speaker = core.NpcDefinition.forId(widgets.npcHead.get(uid(2)))?.getName()?.replace(/_/g, " ");
+    return { kind: "npc", speaker, text: text(6) };
   }
-  if (entry instanceof DoubleItemStatementDialogue) {
-    const [first, second] = entry.getItemIds().map((id) => ItemDefinition.forId(id).getName());
-    return { kind: "item", item: `${first} and ${second}`, text: entry.getText() };
-  }
-  if (entry instanceof StatementDialogue) return { kind: "statement", text: entry.getText() };
+  if (group === PLAYER_GROUP) return { kind: "player", speaker: text(4), text: text(6) };
+  if (group === STATEMENT_GROUP) return { kind: "statement", text: text(3) };
+  if (group === ITEM_GROUP) return { kind: "item", item: itemName(1), text: text(2) };
+  if (group === DOUBLE_ITEM_GROUP) return { kind: "item", item: `${itemName(1)} and ${itemName(3)}`, text: text(2) };
   return { kind: "other" };
 }
 

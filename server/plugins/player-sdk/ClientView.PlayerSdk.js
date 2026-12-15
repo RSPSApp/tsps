@@ -162,7 +162,7 @@ function newState() {
     prompt: null, creationMenu: null, hint: null,
     graphics: [], projectiles: [],
     playerOptions: new Map(), interactionMode: null, multi: 0, specialActive: false,
-    skills: new Map(), effects: new Map(), bank: null, runEnergy: 0, running: false, specialEnergy: 0,
+    skills: new Map(), effects: new Map(), bank: null, runEnergy: 0, running: false, weightKg: 0, specialEnergy: 0,
     quickPrayers: false, tab: null, destination: null, chatModes: null, running: null,
     rejectedOps: 0, attackTimer: null,
     widgets: Widgets.newWidgets(),
@@ -199,6 +199,7 @@ function track(player, World) {
   const rememberRun = () => {
     state.runEnergy = Number(player.getRunEnergy?.() ?? 0);
     state.running = player.isRunningReturn?.() === true;
+    state.weightKg = Number(player.getWeightKg?.() ?? 0); // the run orb packet carries the carried weight
   };
   // `record` updates the mirror before the real method runs.
   const records = {
@@ -268,7 +269,11 @@ function track(player, World) {
     sendEnterAmountPrompt: (title) => { state.prompt = { kind: "amount", title }; },
     sendEnterInputPrompt: (title) => { state.prompt = { kind: "text", title }; },
     abortInputPrompt: () => { state.prompt = null; },
-    sendCreationMenu: (menu) => { state.creationMenu = describe(menu); },
+    // The packet is built from the menu's title, its first 18 item ids and their labels.
+    sendCreationMenu: (menu) => {
+      const items = (menu?.getItems?.() ?? []).filter((id) => Number.isInteger(id)).slice(0, 18);
+      state.creationMenu = items.length ? { title: menu.getTitle?.() ?? "", items, labels: menu.getOptions?.()?.labels ?? [] } : state.creationMenu;
+    },
     closeCreationMenu: () => { state.creationMenu = null; },
     sendInventory: (inventoryId, capacity, items, ownerGroupId) => {
       state.inventories.set(inventoryId, {

@@ -86,7 +86,7 @@ Raw reads: what the server sent the client (packets), what the cache and map say
 | `sdk.isWidgetHidden(widgetId)` | Whether a widget (group << 16 \| child) is hidden. |
 | `sdk.getVarp(id)` | A varp's value, as the client was told it. |
 | `sdk.getVarbit(id)` | A varbit's value, as the client was told it. |
-| `sdk.getTemplateTile(x = this.player().getLocation().getX(), y = this.player().getLocation().getY(), z = this.player().getLocation().getZ())` | The map tile an instance tile copies (what the client's region rebuild tells it: each chunk's template), as { x, y, z }; the tile itself outside an instance. Turned chunks give null. |
+| `sdk.getTemplateTile(x = this.#here().x, y = this.#here().y, z = this.#here().z)` | The map tile an instance tile copies (what the client's region rebuild tells it: each chunk's template), as { x, y, z }; the tile itself outside an instance. Turned chunks give null. |
 | `sdk.getInstanceTile(x, y, z = 0)` | The tile of the player's instance that copies a map tile (getTemplateTile's other way), or null. |
 | `sdk.getHintArrow()` | The hint arrow the client shows, or null. |
 | `sdk.getProjectiles({ sinceTick = this.tick() - 10 } = {})` | Projectiles sent to this client, newest last; `sinceTick` keeps the recent ones. |

@@ -29,6 +29,7 @@ const {
   maybeRunPressureCombatScript,
 } = require("./PvpPressureCombatPolicy.BotScripts");
 const {
+  clearCombatState,
   clearFollowState,
   isPvpOnlyBotState,
   resetMovementState,
@@ -346,11 +347,8 @@ class PvpController {
     state.pvp.targetLockUntil = 0;
     state.pvp.endsAt = 0;
     this.clearManagedPvpPrayers(player);
-    const S = server();
-    S.resetCombat(player);
-    S.setCombatFollowing(player, null);
+    clearCombatState(player);
     clearFollowState(player, state);
-    S.faceNobody(player);
     state.pvp.nextActionAt =
       nowMs +
       randomInRange(SEEKING_RESET_STAGGER_MIN_MS, SEEKING_RESET_STAGGER_MAX_MS) +
@@ -380,11 +378,7 @@ class PvpController {
     if (!returnTile) {
       return false;
     }
-    server().queueRoute(player, returnTile.x, returnTile.y, {
-      state,
-      reason: "pvp_non_wild_strip_return",
-      basicPather: true,
-    });
+    PvpEffects.walkToward(player, returnTile.x, returnTile.y, returnTile.z);
     this.setPhase(state, PVP_PHASE.SEEKING);
     return true;
   }
@@ -558,8 +552,6 @@ class PvpController {
       sourceAutonomy.nextDecisionAt = nowMs + durationMs;
     }
 
-    const S = server();
-    S.stopWalking(sourcePlayer);
     PvpEffects.attack(sourcePlayer, targetPlayer);
     trackEngagement(
       index,
@@ -775,7 +767,6 @@ class PvpController {
     // enter combat-follow instead of spending the initial action-delay window
     // in mutual generic-follow orbiting. This bot attacks now; its opponent answers on its own
     // turn (one script = one player's brain): gear, run and Attack, in answerEngagement.
-    S.stopWalking(sourcePlayer);
     PvpEffects.attack(sourcePlayer, opponentPlayer);
     if (opponentState?.pvp) opponentState.pvp.answerEngagement = true;
 
@@ -1252,9 +1243,7 @@ class PvpController {
         return other?.x === x && other?.y === y && other?.z === tile.z;
       });
       if (occupied) continue;
-      return S.queueRoute(player, x, y, {
-        state, nowMs, reason: "pvp_idle_wander", basicPather: true,
-      });
+      return PvpEffects.walkToward(player, x, y, tile.z);
     }
     return false;
   }
@@ -1269,7 +1258,6 @@ class PvpController {
     const S = server();
     if (S.runEnergy(player) > 0) PvpEffects.setRunning(player, true);
     if (!target || !S.online(target)) return false;
-    S.stopWalking(player);
     PvpEffects.attack(player, target);
     return true;
   }

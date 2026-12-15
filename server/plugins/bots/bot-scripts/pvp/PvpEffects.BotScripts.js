@@ -12,9 +12,9 @@
 //
 // A bot running the pvp_fighter script clicks through its script's SDK (bindSdk, an immediate
 // SDK). Any other bot the brain's support turn acts for (eating when hit, on any routine) clicks
-// through the core dispatcher the same way. Movement (combat steps, clearing a follow) is not here:
-// it stays on the bots' navigation, as a walk click resets the player's combat and the bots step
-// in a fight without dropping their target.
+// through the core dispatcher the same way. Movement is clicks too: a step is a walk click (which, as for any
+// player, drops the fight, so the brain attacks again on its next decision), standing still is a click on
+// the player's own tile, following is the Follow option.
 
 const { server, data } = require("./Game.BotScripts");
 const { handleOf } = require("../../../player-sdk/Handles.PlayerSdk");
@@ -154,7 +154,37 @@ function autocast(player, spell) {
   sdkFor(player).sendSetAutocast(name);
 }
 
+/** The farthest a player clicks to walk in one go. */
+const WALK_CLICK_RANGE = 14;
+
+/** Stands still: a click on the player's own tile (it also drops a follow and a fight, as it does for a player). */
+function stand(player) {
+  const at = server().location(player);
+  record(player, "stand", {});
+  sdkFor(player).sendWalk(at.x, at.y);
+}
+
+/** One walk click toward a tile on the player's floor (at most WALK_CLICK_RANGE tiles along the way); false on another floor. */
+function walkToward(player, x, y, z) {
+  const at = server().location(player);
+  if (z !== undefined && z !== at.z) return false;
+  const dx = x - at.x;
+  const dy = y - at.y;
+  const far = Math.max(Math.abs(dx), Math.abs(dy));
+  const scale = far > WALK_CLICK_RANGE ? WALK_CLICK_RANGE / far : 1;
+  record(player, "walk", { x, y });
+  sdkFor(player).sendWalk(at.x + Math.round(dx * scale), at.y + Math.round(dy * scale));
+  return true;
+}
+
+/** The Follow option on a player. */
+function follow(player, target) {
+  record(player, "follow", { target: describeTarget(target) });
+  sdkFor(player).sendInteractPlayer(server().index(target), "follow");
+}
+
 module.exports = {
+  stand, walkToward, follow,
   prayerOn, prayerOff, itemAction, equip, attack, castOn, castSelf, setAutoRetaliate, setRunning, specialAttack, autocast,
   bindSdk, unbindSdk, boundSdk, spellName, describeTarget, startTrace, stopTrace,
 };

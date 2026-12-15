@@ -20,7 +20,6 @@ const { BotServer, worldServer, playerServer, asTurn, ATTR_BOT_OWNER } = require
 const { startObjectIndex } = require("../player-sdk/ObjectIndex.PlayerSdk");
 const { createInitialState, clearAllBehaviorStates } = require("./bot-scripts/BotState.BotScripts");
 const { createPvpRuntime, startPvpWorld } = require("./bot-scripts/pvp/PvpRuntime.BotScripts");
-const { walkTurn } = require("./bot-scripts/movement/Walking.BotScripts");
 const { spawnBot, isScriptedBot, LOADED_ATTRIBUTE } = require("./Spawn.Bots");
 
 /** Persisted player attributes: the pool a saved bot account belongs to (its script) and its traits (what a plan may pick it by). */
@@ -362,8 +361,6 @@ function turnHere(entry, nowMs) {
     entry.script.enter?.({ player: BotServer.handleOf(player), state: entry.state });
   }
   if (entry.held) return;
-  const bot = BotServer.handleOf(player);
-  walkTurn(bot, entry.state, nowMs);
   try {
     if (entry.script.style === "director") {
       entry.script.turn?.({ username: entry.username, nowMs });
@@ -401,8 +398,6 @@ function walkRunners(nowMs) {
       runners.delete(username);
       continue;
     }
-    const state = host.pvp?.statesByName.get(username) ?? null;
-    asTurn(playerServer(player), () => walkTurn(BotServer.handleOf(player), state, nowMs));
   }
 }
 

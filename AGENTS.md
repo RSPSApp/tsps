@@ -65,10 +65,15 @@ items will use it, because it is easier than playing.
 
 Rules that follow, all enforced by tests:
 
-- **Never add a server hack to a script, and never add a hack to `sdk.server` for scripts.** `sdk.server` is for the host
-  and the agent MCP. For scripts it is a **legacy surface that only shrinks**: `server/tests/fixtures/script-server-hacks.json`
-  lists the hack calls left (file -> methods); `tests/bot-scripts-no-server-hacks.test.cjs` fails on any new one and on any
-  stale entry. The goal is `{}`, and then `sdk.server`'s reads move into `sdk` (what a player sees) and scripts have nothing else.
+- **There are no server hacks left in any script, and they cannot come back.** Every own-player action that is not a
+  client click (`resetCombat`, `setFollowing`, `queueRoute`, `holdMovement`, `approachObject`, ...) **throws for a script**
+  (`HACKS` in `Server.PlayerSdk.js`; the agent MCP and the bot host are not scripts). Walk, follow, attack and stand still
+  are client clicks (`PvpEffects.walkToward / follow / attack / stand`, `walkToward` in the skilling steps).
+  `tests/bot-scripts-no-server-hacks.test.cjs` also fails on any call in a script file (its fixture is `{}`).
+- **`sdk.server` is on its way out for scripts.** What is left in it is reads of game state and rules a client could
+  also see or work out (`location`, `inventory`, `hitpoints`, `canAttack`, ...), plus `client`, `forceChat` (speech) and
+  `setAttribute` (a script's own bookkeeping). The migration: those reads move into `sdk` (what a player sees); a fact no
+  player could know goes away or comes in as plan data. **Do not add to `sdk.server` for scripts**; add reads to `sdk`.
 - `sdk.server.setup` throws for scripts: a script never changes its account. It checks what it carries and fails or waits.
 - A script that wants something only a hack gives: **do not write the hack.** Move it to the plan (setup, a trigger, a
   parameter), or make the script play to get it. If neither is possible, the feature does not belong in a bot yet.

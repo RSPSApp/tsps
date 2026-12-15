@@ -120,8 +120,10 @@ test("a script's sdk.server acts on its own player and throws on any other", () 
   assert.ok(!PLAYER_ACTIONS.includes("setup"), "account setup is not a script action: it is the plan's");
   assert.throws(() => sdk.server.setup(botPlayer, { inventory: [] }), /plays as a player does/);
   for (const action of PLAYER_ACTIONS) {
-    assert.throws(() => sdk.server[action](other), /one script = one player's brain/, action);
+    // A hack (a direct change of the player's own state) throws for any script; the rest only on a player that is not its own.
+    assert.throws(() => sdk.server[action](other), /one script = one player's brain|plays as a player does/, action);
   }
+  assert.throws(() => sdk.server.resetCombat(botPlayer), /plays as a player does/, "a script cannot reset its own combat either");
 });
 
 test("world-level code reads through worldServer() and never acts; the host and the MCP act on anyone", () => {
@@ -130,7 +132,7 @@ test("world-level code reads through worldServer() and never acts; the host and 
   const world = new BotServer(fakeCore(botPlayer), null, null, { actor: "world" });
   const host = new BotServer(fakeCore(botPlayer), null, null, { actor: "any" });
   for (const action of PLAYER_ACTIONS) {
-    assert.throws(() => world[action](botPlayer), /world-level code only reads/, action);
+    assert.throws(() => world[action](botPlayer), /world-level code only reads|plays as a player does/, action);
     assert.equal(Object.hasOwn(host, action), false, `${action}: the host's server is not wrapped`);
   }
   const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");

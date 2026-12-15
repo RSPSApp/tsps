@@ -294,18 +294,18 @@ carry what its account has. A script may **not**: read hidden server state, rese
 its own follow/interaction target, hand itself a boat or items, change its account (`sdk.server.setup` throws), keep bot
 state in files, or use a hidden channel to another bot.
 
-**Current state, honestly.** The hack methods (`PLAYER_ACTIONS` except `client`, `setAttribute` and `forceChat`, which is speech: `resetCombat`,
-`clearUnderAttack`, `clearDamageMap`, `setCombatFollowing`, `setInteraction`, `faceNobody`, `clearInteraction`,
-`setFollowing`, `queueRoute`, `requestMove`, `dispatchMove`, `clearMove`, `stopWalking`, `resetMovement`, `holdMovement`,
-`approachObject`, `approachBlockedObject`; `clearSpells` and `cancelSpecial` are now the autocast-off and special-bar clicks) are gone from skilling, sailing and the PvP spell/special code
-(walks are map clicks via `walkToward`, a boat is the setup field `boat`, tools are `tools`/`ensure`). What is left is the
-PvP engine's movement and combat-state handling (hold/kite, chase and the post-kill resets) and the generic movement controller, listed per file in `tests/fixtures/script-server-hacks.json`.
-`tests/bot-scripts-no-server-hacks.test.cjs` fails on a new hack and on a stale list entry, so the list only shrinks. (`setAttribute` is not
-a hack: it saves a script's own bookkeeping, Living World's life, in its player and changes nothing a player sees.)
-**To remove one:** replace it with what a client does (a walk click and a wait instead of `requestMove`; an attack click
-instead of `setCombatFollowing`; waiting out the combat timer instead of `resetCombat`), delete its line from the fixture,
-re-record the PvP goldens if the fight changes (`PVP_GOLDEN_RECORD=1 node --test tests/pvp-golden.test.cjs`). When the
-fixture is `{}`, the reads in `sdk.server` move into `sdk` and scripts lose `sdk.server`.
+**Current state.** No script calls a server hack, and none can: every own-player action that is not a client click
+(`resetCombat`, `clearUnderAttack`, `clearDamageMap`, `setCombatFollowing`, `setInteraction`, `faceNobody`,
+`clearInteraction`, `setFollowing`, `queueRoute`, `requestMove`, `dispatchMove`, `clearMove`, `stopWalking`,
+`resetMovement`, `holdMovement`, `approachObject`, `approachBlockedObject`, `clearSpells`, `cancelSpecial`) **throws for a
+script** (`HACKS` in `Server.PlayerSdk.js`); `tests/bot-scripts-no-server-hacks.test.cjs` and its fixture
+`tests/fixtures/script-server-hacks.json` (`{}`) fail on any call in a script file. What a script did with them it now does
+with clicks: a step or a flee is a walk click (`PvpEffects.walkToward`, skilling `walkToward`), standing still is a click on
+its own tile (`PvpEffects.stand`), following is the Follow option, attacking redirects the fight, autocast off and the special bar
+are their clicks, a boat is the setup field `boat`, tools are `tools`/`ensure`. A walk click drops the fight as it does for a player, so the
+brain attacks again on its next decision. What stays in `sdk.server` for scripts is reads of game state and rules, `client`,
+`forceChat` (speech) and `setAttribute` (a script's own bookkeeping); **those reads are to move into `sdk`** (what a player
+sees) and a fact no player could know goes away or arrives as plan data. Add new reads to `sdk`, never to `sdk.server`.
 
 **Where a new action lives.** In `sdk`, as a bundle of client input, reads and waits and nothing else (`actions.*`). If it
 needs `sdk.server` to *change* something, it is a hack, not an action: do not write it. Need to hand a bot something

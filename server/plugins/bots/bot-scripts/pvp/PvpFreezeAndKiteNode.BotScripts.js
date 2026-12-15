@@ -82,10 +82,6 @@ class PvpFreezeAndKiteNode {
       return finish(false, "running");
     }
 
-    const currentTarget = S.target(player);
-    if (currentTarget && currentTarget !== target) {
-      S.resetCombat(player);
-    }
 
     PvpEffects.castOn(player, target, freezeSpell);
     pvp.lastFreezeAt = nowMs;
@@ -102,7 +98,6 @@ class PvpFreezeAndKiteNode {
     if (S.frozen(player)) {
       state.pvp.backstep = null;
       if (state.pvp.lastCombatStep) state.pvp.lastCombatStep.holding = false;
-      S.holdMovement(player, 0);
       return false;
     }
     if (S.target(player) !== target && S.attacker(player) !== target) return false;
@@ -131,12 +126,10 @@ class PvpFreezeAndKiteNode {
     if (lastStep?.holding && targetUnchanged && delay > 1 &&
         (lastStep.reason !== "pvp_death_dot" || freezeTicks > 1) &&
         playerLoc.x === lastStep.x && playerLoc.y === lastStep.y) {
-      S.stopWalking(player);
-      S.holdMovement(player);
+      PvpEffects.stand(player);
       return false;
     }
     if (lastStep) lastStep.holding = false;
-    S.holdMovement(player, 0);
 
     const steppingOut = distance === 0;
     const canDeathDot = Number(profile?.confidenceTier ?? 0) >= 3 &&
@@ -144,8 +137,7 @@ class PvpFreezeAndKiteNode {
     let reason;
     if (canDeathDot && delay > 1) {
       if (steppingOut) {
-        S.stopWalking(player);
-        S.holdMovement(player);
+        PvpEffects.stand(player);
         return false;
       }
       reason = "pvp_death_dot";
@@ -236,18 +228,15 @@ class PvpFreezeAndKiteNode {
       if (plan.target !== target || pvp.retreat || cycle > plan.expiresAt || distance > 4 ||
           targetLocation.x !== plan.targetX || targetLocation.y !== plan.targetY) {
         pvp.backstep = null;
-        S.holdMovement(player, 0);
-        return false;
+          return false;
       }
       if (delay <= 1) {
         // Combat following resumes now; run can cover the two-tile return before a hit.
         pvp.backstep = null;
         pvp.nextSpecReviewAt = 0;
-        S.holdMovement(player, 0);
-        return true;
+          return true;
       }
-      S.stopWalking(player);
-      S.holdMovement(player);
+      PvpEffects.stand(player);
       return true;
     }
     if (pvp.retreat || delay < 3 || distance !== 1 ||
@@ -288,26 +277,9 @@ class PvpFreezeAndKiteNode {
     return false;
   }
 
-  moveCombatStep(player, x, y, options) {
-    const S = server();
-    if (!S.requestMove(player, x, y, options)) return false;
-    const request = S.pendingMove(player);
-    const result = S.dispatchMove(player, request, options.state);
-    if (S.pendingMove(player) === request) S.clearMove(player);
-    if (!result?.hasRoute) return false;
-    // A blocked adjacent tile must not turn a combat step into a long detour.
-    let previous = S.location(player);
-    let steps = 0;
-    for (const tile of S.walkQueue(player)) {
-      steps += tileDistance(tile, previous);
-      previous = tile;
-    }
-    if (steps > options.maxRouteSegmentTiles) {
-      S.stopWalking(player);
-      return false;
-    }
-    S.holdMovement(player);
-    return true;
+  /** A combat step: one walk click (as a player's). False when the tile is on another floor. */
+  moveCombatStep(player, x, y) {
+    return PvpEffects.walkToward(player, x, y);
   }
 
   shouldOpenWithFreeze(player, state, target, profile) {

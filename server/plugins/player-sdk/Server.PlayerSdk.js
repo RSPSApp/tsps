@@ -44,6 +44,16 @@ const PLAYER_ACTIONS = Object.freeze(["client", "clearSpells", "cancelSpecial", 
   "forceChat", "setFollowing", "queueRoute", "requestMove", "dispatchMove", "clearMove", "stopWalking", "resetMovement",
   "setAttribute", "approachObject", "approachBlockedObject"]);
 
+/**
+ * The own-player actions that change game state without a client action. A script's server throws on every one
+ * (a player cannot do them: walk, follow and attack are clicks); the agent MCP and the bot host (actor "any") are not
+ * scripts and may still call them. `client`, `setAttribute` (a script's own bookkeeping) and `forceChat` (speech)
+ * are not hacks.
+ */
+const HACKS = new Set(["clearSpells", "cancelSpecial", "holdMovement", "resetCombat", "clearUnderAttack", "clearDamageMap",
+  "setCombatFollowing", "setInteraction", "faceNobody", "clearInteraction", "setFollowing", "queueRoute", "requestMove",
+  "dispatchMove", "clearMove", "stopWalking", "resetMovement", "approachObject", "approachBlockedObject"]);
+
 const DEFINITIONS = path.join(__dirname, "..", "..", "data", "definitions");
 
 const handles = new WeakMap(); // player -> handle
@@ -269,6 +279,9 @@ class BotServer {
       for (const name of PLAYER_ACTIONS) {
         const act = BotServer.prototype[name];
         this[name] = (handle, ...rest) => {
+          if (HACKS.has(name)) {
+            throw new Error(`sdk.server.${name}: a script plays as a player does (the client's clicks); it cannot change its own state directly. See AGENTS.md "Bots act as players do".`);
+          }
           this.mayAct(name, handle);
           return act.call(this, handle, ...rest);
         };

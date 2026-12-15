@@ -336,7 +336,7 @@ fails on any script that names a plan read, imports the reads module or touches 
   `sdk.objectSites`, `sdk.npcClusters`, `sdk.salvageSites`, read from the server's own map so they are always current).
   `READ_SOURCES` in `Reads.PlayerSdk.js` classifies every client read as `packets`, `static`, `rule`, `own` or `server`; `server` is migration
   debt (live reads of the server's objects, guarded but not yet built on packets) and **only shrinks**: a new read must be `packets`, `static`
-  or `rule` (`tests/player-sdk-read-sources.test.cjs`). Today the own inventory reads are packet-built; the rest of the live state moves over
+  or `rule` (`tests/player-sdk-read-sources.test.cjs`). Today the own inventory, worn equipment, skills, run energy and special attack reads are packet-built; the rest of the live state moves over
   as the mirror records it (own skills and energies, then other players and NPCs, whose update blocks the mirror does not record yet).
 
 **Order of choice when a script needs a fact (prefer the earliest):**

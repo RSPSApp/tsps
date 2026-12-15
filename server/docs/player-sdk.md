@@ -716,3 +716,8 @@ A player looks up where things are on the wiki's map, so `sdk.objectSites({ name
 `{ name, id, x, y, z }` for every placement of an object of that name anywhere in the world (nearest first with `near`):
 banks, anvils, ranges, altars. It is static placement read from the server's own map, so it is always current.
 
+
+
+## Coverage of the write side (clicks)
+
+Every message a client can send in play has a click in the SDK, or a named reason it has none: `tests/player-sdk-click-coverage.test.cjs` fails on a new `ClientMessage` type (`ClientProtocol.ts`) that is neither built in `plugins/player-sdk` nor listed there with its reason (session messages, admin-only teleports, messages that share a server handler with a click we have). The generic fallback is `sdk.send(message)`.

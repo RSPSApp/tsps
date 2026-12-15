@@ -144,7 +144,7 @@ test("Preach opens the four-passage menu; a passage animates, speaks in three be
     assert.equal(player.chat.length, index + 1);
     assert.equal(player.special, index === tasks.length - 1 ? 75 : 100, "paid with the last line");
   });
-  assert.equal(player.chat[2], "I now pronounce you united in the law of Armadyl.");
+  assert.equal(player.chat[2], "~I now pronounce you united in the law of Armadyl.");
   assert.deepEqual(player.varbits.at(-1), [BUSY_VARBIT, 0]);
 });
 

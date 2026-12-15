@@ -43838,7 +43838,11 @@
             "server/plugins/quests/quests/PrinceAliRescue.Quest.js",
             "server/plugins/quests/quests/VampyreSlayer.Quest.js",
             "server/scripts/combat-xp-smoke.ts",
-            "server/tests/consumable-edge-cases.test.cjs"
+            "server/tests/consumable-edge-cases.test.cjs",
+            "server/plugins/items/data/reading-indexed-books.json",
+            "server/plugins/items/ReadingBooks.plugin.js",
+            "server/tests/alcohol-drinks.test.cjs",
+            "server/tests/reading-books.test.cjs"
           ],
           "devNotes": [
             "Alcohol is registered through the Potions registry: beer, cider, Asgarnian ale, Greenman's ale, Dragon bitter, Chef's delight, Wizard's mind bomb, Dwarven stout, Axeman's folly, Bandit's brew, Moonlight mead and Slayer's respite (with mature variants where they exist). Wine of Zamorak is not drinkable in OSRS - it is a Herblore secondary - so it stays a quest item:",
@@ -43848,7 +43852,8 @@
             "PR #285 (a4dd6a0c): Moonlight mead heals 4 (mature 6) with no boosts, and Slayer's respite boosts Slayer by 2 (mature 4) and drains Attack/Strength by floor(current*2%)+2 (mature +3); both leave a beer glass. Covered by server/tests/consumable-edge-cases.test.cjs.",
             "Main 3b61a15a8 (6 November 2026): #2518 Stop pouring preset potions turning them plain; #2680 Barbarian Training: Otto's rod fishing and Herblore, barbarian mixes, ranging mix Sherlock task. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3001 Prince Ali Rescue: match the revision 242 live capture. #2803 Quests: Unlock Sorceress's Garden through Osman dialogue. #2732 Prince Ali Rescue: give Osman his post-quest line.",
-            "2026-11-24, main 74609edfe: players can drink rum, ales, spirits, a keg of beer and a bottle of wine (https://github.com/RSPSApp/tsps/pull/4472), keg ales and sailing cocktails (https://github.com/RSPSApp/tsps/pull/4739), the Varlamore wines, ales, Moon-lite and Sun-shine with their effects (https://github.com/RSPSApp/tsps/pull/4985) and the Trapper's tipple (+2 Hunter, -1 Strength, -2 Attack, https://github.com/RSPSApp/tsps/pull/6347); the saturated heart's end no longer wipes a stronger Magic boost (https://github.com/RSPSApp/tsps/pull/4970). Source server/plugins/items/Potions.plugin.js and Food.plugin.js; documented in docs/food.md. All tasks remain done."
+            "2026-11-24, main 74609edfe: players can drink rum, ales, spirits, a keg of beer and a bottle of wine (https://github.com/RSPSApp/tsps/pull/4472), keg ales and sailing cocktails (https://github.com/RSPSApp/tsps/pull/4739), the Varlamore wines, ales, Moon-lite and Sun-shine with their effects (https://github.com/RSPSApp/tsps/pull/4985) and the Trapper's tipple (+2 Hunter, -1 Strength, -2 Attack, https://github.com/RSPSApp/tsps/pull/6347); the saturated heart's end no longer wipes a stronger Magic boost (https://github.com/RSPSApp/tsps/pull/4970). Source server/plugins/items/Potions.plugin.js and Food.plugin.js; documented in docs/food.md. All tasks remain done.",
+            "2026-12-15, branch fix/784-blurberry-cocktail-guide (https://github.com/RSPSApp/tsps/pull/7945, https://github.com/RSPSApp/tsps/issues/783): the second ids of the Blurberry special (9520), Wizard blizzard (9508), Short green guy (9510), Drunk dragon (9516) and Choc saturday (9518) drink like their first ids, and the Cocktail guide's Read opens the indexed book (680) with the seven recipes. Verified by server/tests/alcohol-drinks.test.cjs and server/tests/reading-books.test.cjs, and in game on a local server. Limitations: 9520's effect is copied from the Blurberry special (2064), as the Wiki lists only that id and no recording of 9520 exists; Drunk dragon keeps its recorded Strength +(2 + 6%) against the Wiki's 2 + 5%. All four tasks keep their statuses."
           ],
           "taskDetails": [
             {

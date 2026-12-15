@@ -282,8 +282,11 @@ its own; rows for one struct from several units are merged into one) at a league
 `league:send-content`. Virtual struct and enum ids start at 200000 + league type x 1000; the relics
 use offsets 0-199, the ranks 900-901. The tasks' DB rows are their own id space (300000 + league
 type x 10000 + position) and replace the cache's task enums 5950 and 2671. A league the cache
-carries sends an empty payload (Demonic Pacts: no overrides at all), which also clears whatever
-another league left in the client.
+carries sends no enums or structs of its own, which also clears whatever another league left in
+the client. Its only rows are the cache's task rows it never had (`hiddenRows` in league-tasks.json:
+the generator's cache rows with no Wiki row, rev 243's "Reach Level 99 Sailing", added after
+Demonic Pacts ended), sent whole as the cache has them but with column 34 ("in current league") at
+0, so the list script (9428) hides them as the cache hides "Equip a Dragon Crossbow".
 
 The official client can't take content data, so the payload for the world's league is also public
 at `/api/league-content` on the game port (`{ league, datasets }`, `league` null on a plain world).
@@ -2688,7 +2691,7 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   `equip-each { items, any? }` (every one worn at some point, `any` completing alone) and
   `equip-count { items, count }` (that many different ones over time) for the items sharing a slot
   that cannot be worn at once (five godswords, six god books, the four Zenyte pieces); the gathered
-  ones are kept in `league:task-worn` (task id -> the worn units seen), so the same item worn twice
+  ones are kept in `league:task-worn` (task id -> the worn units seen, by the unit itself; older saves' list indexes are moved on read, and dropped for Demonic Pacts' four echo item tasks, whose lists changed), so the same item worn twice
   is no new one and the progress survives a logout; a unit is an item's name, its cache id, or a list
   of either ("any of"); `produce { items,
   count }` from `skills:produced` (cooking, crafting, fletching, herblore, smithing, with its

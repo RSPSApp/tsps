@@ -2145,7 +2145,8 @@ export class CombatFactory {
         // the rest is recovered by a plugin (Ava's devices).
         // Content may keep some shots out of the roll altogether (a league relic): `saved` of
         // `amount` are neither broken nor dropped. The device's recovery applies to the rest.
-        // `extra`: shots the content gives back on top (Demonic Pacts' Regenerate above 100%), added to the same stack.
+        // `extra`: shots the content gives back on top (Demonic Pacts' Regenerate), added to the same stack;
+        // the shot itself still breaks, drops or is recovered.
         const saving = { player, target, itemId: ammoItem.getId(), amount, saved: 0, extra: 0 };
         PluginManager.emitCustomEvent("ranged:ammo-saving", saving);
         const rolled = amount - Math.min(amount, Math.max(0, saving.saved | 0));

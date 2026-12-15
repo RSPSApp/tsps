@@ -5,7 +5,11 @@
  * league's own enum rows and DB rows (sent with the other units' as one enumOverrides /
  * dbRowOverrides payload at login and before the list opens). A task's position in the enum is its
  * completion bit (Complete.LeagueTasks). The league the cache carries (`fromCache`, Demonic Pacts)
- * needs none: its catalog is the cache's own list.
+ * needs no list of its own: its catalog is the cache's own list. It only gets the cache rows the
+ * league never had (`hiddenRows`: rev 243's "Reach Level 99 Sailing", added after the league with no
+ * Wiki row) sent back as not in this league, which is how the list script (9428, column 34) hides
+ * one, as the cache already does for "Equip a Dragon Crossbow". An override replaces the whole row
+ * in the client, so the row's other columns go as the cache has them.
  */
 const Common = require("./Common.LeagueTasks");
 
@@ -36,11 +40,28 @@ function dbRows(type) {
   }));
 }
 
+/** A `fromCache` league's rows it never had, as the cache has them but not in this league. */
+function hiddenRows(catalog) {
+  const { table, columns } = Common.data;
+  return catalog.hiddenRows.map(({ rowId }) => {
+    const row = Common.core.CacheDefinitions.getDbRow(rowId);
+    if (!row || row.tableId !== table) throw new Error(`league task row ${rowId} is not a row of table ${table}`);
+    const sent = {};
+    for (const [column, values] of row.columns) sent[column] = [...values];
+    sent[columns.inCurrentLeague] = [0];
+    return { rowId, tableId: table, columns: sent };
+  });
+}
+
 /** `league:content-rows` { league, enums, dbRows }: this league's task list. */
 function content(query) {
   const type = query?.league;
   const catalog = Common.catalog(type);
-  if (!catalog || catalog.fromCache) return;
+  if (!catalog) return;
+  if (catalog.fromCache) {
+    query.dbRows.push(...hiddenRows(catalog));
+    return;
+  }
   query.enums.push(...enumRows(type));
   query.dbRows.push(...dbRows(type));
 }
@@ -48,3 +69,4 @@ function content(query) {
 module.exports = function attach(api) {
   api.onCustomEvent("league:content-rows", content);
 };
+module.exports._test = { content };

@@ -11,7 +11,7 @@
  *   completing alone (the ones sharing a slot - five godswords, six god books - cannot be worn at
  *   once, so they are collected over time); `equip-count { items, count }`: that many different ones
  *   of the items over time ("N unique Echo Items"). Both keep what has been worn in
- *   `league:task-worn` (task id -> the worn units' keys), so the same item worn twice does not count
+ *   `league:task-worn` (task id -> the worn units' keys, `unitKey`; older saves' index keys are moved on read), so the same item worn twice does not count
  *   twice and the progress survives a logout. A unit is an item name, an item id, a list of
  *   either ("any of"), or `{ all: [units] }` (every one worn together: a Barrows set); every equip kind understands all three, and `count` on a plain `equip` is the
  *   stack size the item must be worn with ("a stack of at least 100 Black Chinchompas").
@@ -131,8 +131,17 @@ const CATSPEAK = ["Catspeak amulet", "Catspeak amulet(e)"];
 
 /** Progress toward open counted tasks: task id -> count. */
 const PROGRESS_ATTRIBUTE = "league:task-progress";
-/** The items worn over time toward open `equip-each` / `equip-count` tasks: task id -> { unit index: 1 }. */
+/** The items worn over time toward open `equip-each` / `equip-count` tasks: task id -> { unit key: 1 } (`unitKey`). */
 const WORN_ATTRIBUTE = "league:task-worn";
+/**
+ * Older saves keyed that progress by the unit's index in the task's list. Those keys move to the unit
+ * at that index, except for the tasks whose lists have changed since, where an index names another
+ * item: Demonic Pacts' echo item tasks went from 23 entries (the "Echo ..." items first) to the ten
+ * uniques, so their old keys are dropped. League type -> task ids (Raging Echoes shares an id, its list unchanged).
+ */
+const INDEX_KEYS_DROPPED = new Map([
+  [6, new Set(["equip-one-unique-echo-item", "equip-2-unique-echo-items", "equip-3-unique-echo-items", "equip-four-unique-echo-items"])],
+]);
 /** The items obtained over time toward open `obtain-all` tasks: task id -> { item id: 1 } (persisted). */
 const OBTAINED_ATTRIBUTE = "league:task-obtained";
 
@@ -376,10 +385,34 @@ function wornAmount(worn, unit) {
   return Number.isFinite(amount) ? Math.max(0, amount) : 1;
 }
 
-/** The worn-over-time units kept for the open equip tasks (task id -> { unit index: 1 }), persisted. */
+/**
+ * A unit's stored key, the same whatever its place in the list: an item name lower-cased, an item id
+ * as `#id`, "any of" as its keys joined by `|`, a set as `all(...)`. Never all digits, unlike the
+ * index keys older saves hold.
+ */
+function unitKey(unit) {
+  if (Array.isArray(unit)) return unit.map(unitKey).join("|");
+  if (unit && typeof unit === "object") return `all(${unit.all.map(unitKey).join(",")})`;
+  if (typeof unit === "number") return `#${unit}`;
+  return key(unit);
+}
+
+/** The worn-over-time units kept for the open equip tasks (task id -> { unit key: 1 }), persisted. */
 function wornOf(player) {
   const value = player.getAttribute(WORN_ATTRIBUTE);
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+
+/** A task's kept units, an older save's index keys moved to their units' keys (`INDEX_KEYS_DROPPED`). */
+function seenOf(store, task, type) {
+  const kept = store[task.id] && typeof store[task.id] === "object" ? store[task.id] : {};
+  const dropped = INDEX_KEYS_DROPPED.get(type)?.has(task.id) === true;
+  const seen = {};
+  for (const stored of Object.keys(kept)) {
+    if (!/^\d+$/.test(stored)) seen[stored] = 1;
+    else if (!dropped && task.trigger.items[Number(stored)] !== undefined) seen[unitKey(task.trigger.items[Number(stored)])] = 1;
+  }
+  return seen;
 }
 
 function checkWorn(player) {
@@ -420,12 +453,14 @@ function checkWorn(player) {
     // books, the three Cerberus boots) all count. Each worn unit is kept once, so wearing the same one
     // again is no new unit, and the progress is persisted (a logout does not lose it).
     store ??= { ...wornOf(player) };
-    const seen = { ...(store[task.id] && typeof store[task.id] === "object" ? store[task.id] : {}) };
-    items.forEach((unit, index) => { if (wornUnit(worn, unit)) seen[index] = 1; });
+    const seen = seenOf(store, task, type);
+    for (const unit of items) if (wornUnit(worn, unit)) seen[unitKey(unit)] = 1;
+    // Only keys of the task's current units count (a list that has since lost an item).
+    const counted = items.filter((unit) => seen[unitKey(unit)] === 1).length;
     const alternatives = task.trigger.any === undefined ? [] : [].concat(task.trigger.any);
     const reached = (kind === "equip-count"
-      ? Object.keys(seen).length >= Math.max(1, Number(count) || 1)
-      : items.every((_unit, index) => seen[index] === 1))
+      ? counted >= Math.max(1, Number(count) || 1)
+      : counted === items.length)
       || alternatives.some((unit) => wornUnit(worn, unit));
     if (reached) { delete store[task.id]; Complete.complete(player, task.id, type); }
     else store[task.id] = seen;

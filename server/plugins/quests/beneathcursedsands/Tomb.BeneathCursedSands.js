@@ -192,6 +192,7 @@ function register(api, common, talk) {
     const state = tombs.get(player);
     if (!state) return;
     tombs.delete(player);
+    common.endSceneWalk(player); // the walk's own timers stop once a player logs out
     state.darts.length = 0;
     player.getPacketSender().sendVarbit(common.VARBIT.MULTIWAY, 0);
     api.emitCustomEvent("bcs:tomb-left", { player });

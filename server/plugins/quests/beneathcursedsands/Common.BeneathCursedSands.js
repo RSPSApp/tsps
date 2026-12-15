@@ -356,9 +356,25 @@ function createCommon(api) {
   /**
    * The player walks a scene's path at walking speed, one tile a tick, as live's scenes walk them (t402, t552, t3630,
    * t8454, t8489, t8538): run is off for it and movement is held again on arrival while `still()` (the scene plays on).
-   * The walk needs movement unblocked, so the player's own clicks are turned away meanwhile (sceneWalkClick).
+   * The walk needs movement unblocked, so the player's own clicks can't take it over (Ours: no recording clicks during
+   * one): a walk click is refused, and any other route (an object or NPC click) is dropped and the scene's tiles still
+   * ahead queued again on the next tick.
    */
-  const sceneWalks = new Map(); // player -> { Scenes, tiles, at: steps to each tile, elapsed }
+  const sceneWalks = new WeakMap(); // player -> { Scenes, tiles, at: steps to each tile, elapsed }
+  sceneWalkView.has = (player) => sceneWalks.has(player);
+  const EXTRA_TICKS = 3; // a walk set back a tick by a click still ends on its tile
+  const onTile = (Scenes, player, tile) => {
+    const here = Scenes.toSource(player);
+    return here.getX() === tile[0] && here.getY() === tile[1];
+  };
+  function requeue(player, walk) {
+    // Not walkToReset: it cancels every task of the player's, the scene's own with them.
+    player.getMovementQueue().reset();
+    walk.tiles.forEach((tile, i) => {
+      if (walk.at[i] < walk.elapsed || onTile(walk.Scenes, player, tile)) return;
+      walk.Scenes.walk(player, tile);
+    });
+  }
   function sceneWalk(Scenes, player, tiles, still = () => true) {
     const queue = player.getMovementQueue();
     queue.setBlockMovement(false);
@@ -372,33 +388,32 @@ function createCommon(api) {
       at.push(steps);
       from = { getX: () => tile[0], getY: () => tile[1] };
     }
-    const walk = { Scenes, tiles, at, elapsed: 0 };
+    const walk = { Scenes, tiles, at, elapsed: 0, clicked: false };
     sceneWalks.set(player, walk);
-    const count = () => later(player, 1, () => {
-      if (sceneWalks.get(player) !== walk) return;
-      if (++walk.elapsed > steps) return sceneWalks.delete(player);
-      count();
-    });
-    count();
-    later(player, steps + 1, () => {
-      if (sceneWalks.get(player) === walk) sceneWalks.delete(player);
+    const last = tiles[tiles.length - 1];
+    const done = () => {
+      sceneWalks.delete(player);
       player.setWalkOnly?.(SCENE_WALK, false);
       if (still()) queue.setBlockMovement(true);
+    };
+    const tick = () => later(player, 1, () => {
+      if (sceneWalks.get(player) !== walk) return;
+      walk.elapsed++;
+      const arrived = onTile(Scenes, player, last);
+      if (walk.elapsed > steps && (arrived || !walk.clicked || walk.elapsed > steps + EXTRA_TICKS)) return done();
+      // A click besides a walk (requestWalk's is refused below) has dropped the queued tiles.
+      if (!arrived && queue.getDestination() == null) { walk.clicked = true; requeue(player, walk); }
+      tick();
     });
+    tick();
   }
-  /**
-   * A walk click during a scene walk: refused, and the scene's tiles still ahead are queued again (the click's
-   * requestWalk has already cleared them). Ours: no recording clicks during a scene walk.
-   */
+  /** A walk click during a scene walk: refused, and the scene's tiles still ahead queued again (requestWalk cleared them). */
   api.onWalkRoute((event) => {
     const walk = sceneWalks.get(event.player);
     if (!walk) return;
     event.handled = true;
-    const here = walk.Scenes.toSource(event.player);
-    walk.tiles.forEach((tile, i) => {
-      if (walk.at[i] < walk.elapsed || (tile[0] === here.getX() && tile[1] === here.getY())) return;
-      walk.Scenes.walk(event.player, tile);
-    });
+    walk.clicked = true;
+    requeue(event.player, walk);
   });
   const endSceneWalk = (player) => {
     sceneWalks.delete(player);
@@ -435,7 +450,10 @@ function createCommon(api) {
   };
 }
 
+/** Read-only view of the players in a scene walk, for the tests. */
+const sceneWalkView = { has: () => false };
 module.exports = {
+  sceneWalks: sceneWalkView,
   createCommon, PAGE, KEY, VARP, VARP_URNS, VARP_BURNERS, STAGE, FIELD, VARBIT, NPC, ITEM, LOC, SEQ, SOUND, EMBLEMS, URNS,
   STATE_ATTRIBUTE, URNS_ATTRIBUTE, BURNERS_ATTRIBUTE, RIDDLE_ATTRIBUTE,
 };

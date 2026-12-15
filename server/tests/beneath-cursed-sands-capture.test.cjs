@@ -1532,6 +1532,40 @@ test("a walk click during the champion scene's walk is turned away: the scripted
   assert.deepEqual(tile(f.player), f.copy([3416, 9248, 2]), "the scene's tile, not the click's");
 });
 
+test("an object click during the champion scene's walk doesn't cut it short: the scene's tile all the same (Ours)", async (t) => {
+  const f = await lowerTomb(t, C.STAGE.KEY, { items: [] });
+  f.player.getInventory().add(new core.Item(C.ITEM.KEY, 1), true);
+  goTo(f, [3433, 9248, 2]);
+  await h.clickObject(f, C.LOC.DOOR_UPPER_OUTER, f.copy([3432, 9248, 2]));
+  const at = f.copy([3420, 9248, 2]);
+  await drive(f, 120, () => tile(f.player)[0] === at[0] && tile(f.player)[1] === at[1]);
+  for (let i = 0; i < 6 && tile(f.player)[0] === at[0]; i++) h.tick(f);
+  h.tick(f);
+  const [x, y] = f.copy([3432, 9248, 2]);
+  await f.connection.dispatch([{ type: "object_option", id: C.LOC.DOOR_UPPER_OUTER, x, y, clickType: 1 }]);
+  await drive(f, 10);
+  assert.deepEqual(tile(f.player), f.copy([3416, 9248, 2]), "the scene's tile, not short of it");
+  assert.equal(h.stage(f), C.STAGE.CHAMPION, "the scene played on to the fight");
+});
+
+test("a logout during the champion scene's walk leaves no scene walk behind", async (t) => {
+  const { sceneWalks } = require("../plugins/quests/beneathcursedsands/Common.BeneathCursedSands");
+  const f = await lowerTomb(t, C.STAGE.KEY, { items: [] });
+  f.player.getInventory().add(new core.Item(C.ITEM.KEY, 1), true);
+  goTo(f, [3433, 9248, 2]);
+  await h.clickObject(f, C.LOC.DOOR_UPPER_OUTER, f.copy([3432, 9248, 2]));
+  const at = f.copy([3420, 9248, 2]);
+  await drive(f, 120, () => tile(f.player)[0] === at[0] && tile(f.player)[1] === at[1]);
+  h.ticks(f, 2);
+  const old = f.player;
+  assert.ok(sceneWalks.has(old), "walking");
+  // Player.onLogout: the area's leave, then deregistered (the walk's own timers stop with it).
+  require("../dist/plugins/PluginManager").PluginManager.callArea(old.getArea(), "leave", old, true);
+  old.setRegistered(false);
+  relog(t, f);
+  assert.equal(sceneWalks.has(old), false);
+});
+
 test("back to the champion at 60: minimap off a tick after the click, the copy two, the fade in four, the first cast five after the copy (t5090-t5097)", async (t) => {
   const f = await lowerTomb(t, C.STAGE.CHAMPION);
   goTo(f, [3433, 9248, 2]);

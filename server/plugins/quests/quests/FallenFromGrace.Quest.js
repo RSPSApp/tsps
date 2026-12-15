@@ -859,8 +859,13 @@ module.exports = function registerFallenFromGraceQuest(api) {
     const option = String(definition?.getInteractions?.()?.[clickType - 1] ?? "");
     if (option !== "Mine" && option !== "Search") return false;
     const stage = quest.getStage(player);
-    if (stage < STAGE_MURIEL || stage >= STAGE_GOLEM_POWERED) return false;
+    // Wiki Sunstone monolith: before the quest, after it is powered, and once the quest is done
+    // Mining owns the monolith (a repeatable 53 Mining source). While the quest is active before
+    // the notebook the monolith only gives the notebook; the captured quest mining below handles
+    // the active quest's sunstone.
+    if (!questActive(player) || stage >= STAGE_GOLEM_POWERED) return false;
     event.handled = true;
+    if (stage < STAGE_MURIEL) return true;
     if (stage < STAGE_NOTEBOOK) {
       speak(player, CORMAC_NPC_ID, "following-the-trail-inspecting-the-sunstone-monolith");
       return true;
@@ -911,6 +916,13 @@ module.exports = function registerFallenFromGraceQuest(api) {
       if (!give(player, SUNSTONE_ITEM_ID)) return;
       player.sendMessage(MONOLITH_MINED_MESSAGE);
       sound(player, MONOLITH_MINED_SOUND);
+      const xp = { player, multiplier: 1 };
+      api.emitCustomEvent("mining:xp-multiplier", xp);
+      player.getSkillManager().addExperiences(Skill.MINING, 15 * xp.multiplier);
+      api.emitCustomEvent("mining:success", {
+        player, skill: Skill.MINING, petBase: 741600, itemId: SUNSTONE_ITEM_ID,
+        amount: 1, momentum: false,
+      });
       if (player.getInventory().isFull()) later(key, 1, () => player.isRegistered?.() !== false && monolithFull(player));
     });
   }

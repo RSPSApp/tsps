@@ -26647,27 +26647,32 @@
         {
           "name": "Golem crafting",
           "tasks": [
-            "in-progress",
-            "in-progress",
-            "in-progress",
+            "done",
+            "done",
+            "done",
             "done"
           ],
           "plugin": {
             "name": "GolemCrafting",
             "path": "server/plugins/minigames/GolemCrafting.plugin.js",
-            "exists": false
+            "exists": true
           },
           "wiki": "https://oldschool.runescape.wiki/w/Golem_crafting",
           "implementedIn": [
             "server/plugins/minigames/GolemCrafting.plugin.js",
             "server/plugins/minigames/golemcrafting/Activity.GolemCrafting.js",
+            "server/plugins/skills/Mining.plugin.js",
+            "server/plugins/quests/quests/FallenFromGrace.Quest.js",
             "server/tests/golem-crafting.test.cjs",
-            "docs/golem-crafting.md"
+            "server/tests/mining-parity.test.cjs",
+            "docs/golem-crafting.md",
+            "docs/mining.md"
           ],
           "devNotes": [
             "Greenfield Wyrmscraig activity: mine sunstone, carve four sides of a golem at a plinth, then insert a sunstone core and fur to finish it. Requires 60 Crafting and a chisel/hammer.",
             "Fur tier controls the Crafting XP (base 1,560 plus the fur's Hunter XP value), and a fast shaping rhythm reduces each side from 20 to 15 ticks. Read the exact tables from the wiki.",
-            "2026-11-24, main 74609edfe: Players after Fallen From Grace with 60 Crafting can pay four sunstones at either Wyrmscraig plinth, shape four sides (20 ticks each, 15 with continuous input), insert a sunstone core and fur, and receive Crafting XP and a gem or Jeweller's chisel (https://github.com/RSPSApp/tsps/pull/5054, https://github.com/RSPSApp/tsps/pull/5110). Verified by server/tests/golem-crafting.test.cjs; docs/golem-crafting.md. Cleanup is done: logout/movement interrupt carving, paid progress is kept per player, missing core/fur cannot finish and two players' stations stay independent. Entry, state and rewards remain in-progress: the monolith, sunstone momentum mining and an activity overlay are absent."
+            "2026-11-24, main 74609edfe: Players after Fallen From Grace with 60 Crafting can pay four sunstones at either Wyrmscraig plinth, shape four sides (20 ticks each, 15 with continuous input), insert a sunstone core and fur, and receive Crafting XP and a gem or Jeweller's chisel (https://github.com/RSPSApp/tsps/pull/5054, https://github.com/RSPSApp/tsps/pull/5110). Verified by server/tests/golem-crafting.test.cjs; docs/golem-crafting.md. Cleanup is done: logout/movement interrupt carving, paid progress is kept per player, missing core/fur cannot finish and two players' stations stay independent. Entry, state and rewards remain in-progress: the monolith, sunstone momentum mining and an activity overlay are absent.",
+            "2026-12-14, feat/golem-monolith-mining: the Sunstone monolith (62216) is now a repeatable Mining source before Fallen From Grace and from the powered-golem stage onwards including post-quest: 53 Mining, 15 XP, an 11-tick roll, never depletes, no momentum, and Mining enhancers apply; active quest stages 2-4 keep inspect/no-op and stages 5-14 keep the captured quest mining, now with 15 Mining XP and the mining success event. Sunstone momentum had already been delivered with Mining and is documented in docs/mining.md. The original activity overlay remains unclaimed (the cache has no golem-crafting interface); per-side varbits/rubble, in-world animations and the 30-tick cooldown satisfy the stated acceptance. Verified by server/tests/golem-crafting.test.cjs and server/tests/mining-parity.test.cjs; docs/golem-crafting.md and docs/mining.md. All four tasks now meet their acceptance criteria."
           ],
           "taskDetails": [
             {
@@ -26675,7 +26680,7 @@
               "steps": [
                 "Add the sunstone rocks, monolith, plinths and Auchrie NPCs with their object ids and tiles from the wiki and cache.",
                 "Record the 60 Crafting requirement and the chisel/hammer/four-sunstone cost.",
-                "Remaining (2026-11-24): both cache plinths, the 60 Crafting/Fallen From Grace gate and the four-sunstone/chisel/hammer cost are implemented; the monolith is not."
+                "Delivered (2026-12-14): both cache plinths, the 60 Crafting/Fallen From Grace gate, the four-sunstone/chisel/hammer cost and the repeatable 53 Mining Sunstone monolith (including its pre/post-quest gating) are implemented."
               ],
               "acceptanceCriteria": [
                 "Every plinth and rock resolves to one interaction; the level and cost match the wiki."
@@ -26692,7 +26697,7 @@
               "steps": [
                 "Implement mining sunstone with momentum, carving each of the four sides and inserting a sunstone core plus fur to finish a golem.",
                 "Award Crafting XP and Hunter XP for the fur according to the wiki table, including the tick-perfect shaping speed-up.",
-                "Remaining (2026-11-24): sides, core and fur are enforced and XP is 1,560 plus the fur's Crafting value (no Hunter XP, per the Wiki); sunstone momentum mining is not implemented and the fast-shaping input window is a disclosed convention (docs/golem-crafting.md)."
+                "Delivered (2026-12-14): sides, core and fur are enforced and XP is 1,560 plus the fur's Crafting value (no Hunter XP, per the Wiki); sunstone momentum is implemented in Mining (no momentum on the monolith) and the fast-shaping input window is the disclosed convention in docs/golem-crafting.md."
               ],
               "acceptanceCriteria": [
                 "A golem cannot be finished with a missing side/core/fur; XP matches the fur tier used."
@@ -26709,7 +26714,7 @@
               "steps": [
                 "Open the golem crafting interface/overlay, show carving progress and play the chisel/hammer/finish animations.",
                 "Give the uncut gemstone reward and close the plinth state when the golem is complete.",
-                "Remaining (2026-11-24): per-side progress/rubble varbits, the completed golem retiring after 30 ticks and the gem/Jeweller's chisel gift exist; no original activity overlay is claimed."
+                "Delivered (2026-12-14): per-side progress/rubble varbits, the completed golem retiring after 30 ticks, the chisel/hammer/finish animations and the gem/Jeweller's chisel gift exist. No original activity overlay is claimed: no golem-crafting interface exists in the cache."
               ],
               "acceptanceCriteria": [
                 "The four sides show progress and the completed golem disappears into the reward."

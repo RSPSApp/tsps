@@ -821,7 +821,7 @@ test("each rock rolls the Wiki skilling success chart", () => {
   };
   // Wiki pages without the pre-roll template: gem rocks, sunstone, Daeyalt, and the Weiss salt mine's rocks (no gem
   // in rsprox recording 1634's 29 rolls either).
-  const noGems = new Set(["Gem rocks", "Sunstone rocks", "Daeyalt rocks",
+  const noGems = new Set(["Gem rocks", "Sunstone rocks", "Sunstone monolith", "Daeyalt rocks",
     "Te salt rocks", "Efh salt rocks", "Urt salt rocks", "Basalt rocks"]);
   for (const rock of Mining.ROCKS.filter((entry) => !entry.cascade)) {
     if (charts[rock.objectName]) assert.deepEqual(rock.chance, charts[rock.objectName], rock.objectName);
@@ -843,6 +843,63 @@ test("each rock rolls the Wiki skilling success chart", () => {
       restore();
     }
   }
+});
+
+test("sunstone monolith: 53 Mining, 15 XP, an 11-tick roll, never depletes, no momentum, enhancers apply", () => {
+  const rock = Mining.ROCKS.find((entry) => entry.objectName === "Sunstone monolith");
+  assert.deepEqual([rock.level, rock.xp, rock.oreId, rock.petBase, rock.fixedRollTicks, rock.infinite, rock.momentum],
+    [53, 15, core.ItemIdentifiers.SUNSTONE, 741600, 11, true, false]);
+  assert.deepEqual(rock.objectIds, [core.ObjectIdentifiers.SUNSTONE_MONOLITH]);
+
+  const successes = [];
+  const h = harness({ emit: (key, event) => { if (key === "mining:success") successes.push(event); } });
+  const player = createPlayer({ pickaxe: ItemIds.BRONZE_PICKAXE, level: 53 });
+  withRandom(0, () => {
+    const { restore } = mineRock(h, player, "Sunstone monolith", core.ObjectIdentifiers.SUNSTONE_MONOLITH);
+    try {
+      h.tick(10);
+      assert.deepEqual(player.added, [], "no sunstone before eleven ticks");
+      h.tick(1);
+      assert.deepEqual(player.added, [[core.ItemIdentifiers.SUNSTONE, 1]]);
+      assert.deepEqual(player.xp.at(-1), [core.Skill.MINING, 15]);
+      assert.equal(player.messages.at(-1), "You manage to mine some sunstone.");
+      assert.ok(player.packets.sounds.includes(MINING_SUCCESS_SOUND));
+      assert.deepEqual(h.registered, [], "the monolith never depletes");
+      assert.equal(successes.at(-1).momentum, false, "the monolith does not start momentum");
+      h.tick(11);
+      assert.deepEqual(player.added, [[core.ItemIdentifiers.SUNSTONE, 1], [core.ItemIdentifiers.SUNSTONE, 1]],
+        "the next roll is eleven ticks later");
+      assert.equal(Mining.isMiningActive(player), true);
+    } finally {
+      restore();
+    }
+  });
+
+  const enhanced = harness({ emit: (key, request) => { if (key === "mining:extra-ore") request.bonuses.push({ message: "extra" }); } });
+  const miner = createPlayer({ level: 53 });
+  withRandom(0, () => {
+    const { restore } = mineRock(enhanced, miner, "Sunstone monolith", core.ObjectIdentifiers.SUNSTONE_MONOLITH);
+    try {
+      enhanced.tick(11);
+      assert.equal(miner.added.reduce((sum, [, amount]) => sum + amount, 0), 2, "an enhancer adds a sunstone");
+      assert.deepEqual(miner.xp.map(([, amount]) => amount), [15, 15]);
+    } finally {
+      restore();
+    }
+  });
+
+  const low = harness();
+  const tooLow = createPlayer({ level: 52 });
+  withRandom(0, () => {
+    const { restore } = mineRock(low, tooLow, "Sunstone monolith", core.ObjectIdentifiers.SUNSTONE_MONOLITH);
+    try {
+      low.tick(11);
+      assert.deepEqual(tooLow.added, []);
+      assert.ok(tooLow.dialogues.some((chain) => String(chain.getDialogues().get(0)?.getText?.()).includes("Mining level of 53")));
+    } finally {
+      restore();
+    }
+  });
 });
 
 test("the pickaxe sets only how often the game rolls: a bronze pickaxe at 99 mines iron on the first roll", () => {
@@ -1864,7 +1921,7 @@ test("every loc named for mining in the cache has a handler (this plugin, or the
     "Large guardian remains", "Magical rocks", "Ore vein", "Rock Formation (Glowing)", "Rock Formation", "Rock",
     "Rockfall", "Rocks", "Rockslide", "Rubble", "Salt Deposit", "Stalagmite", "Stalagmites", "Wall",
     // Quest locs handled by id.
-    "Structural pillar", "Rock of Dalgroth", "Rock slide", "Sunstone monolith",
+    "Structural pillar", "Rock of Dalgroth", "Rock slide",
   ]);
   // Not mineable yet (docs/mining.md, Not done): each needs its own area or mechanic.
   const notYet = new Set([

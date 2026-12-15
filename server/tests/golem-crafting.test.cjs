@@ -363,6 +363,47 @@ test("completed personal NPC retires after thirty area ticks and releases its st
   f.inv.add(new core.Item(id("SUNSTONE"), 4), false); click(f.player);
   assert.equal(stage(f.player), 1, "the station can start the next paid golem");
 });
+test("sunstone monolith is a repeatable 53 Mining source before and after Fallen From Grace, but not while the quest is begun before its notebook", t => {
+  const monolithId = core.ObjectIdentifiers.SUNSTONE_MONOLITH;
+  const monolithLocation = new core.Location(2597, 2246, 0);
+  const monolith = core.MapObjects.get(monolithId, monolithLocation, null);
+  assert.ok(monolith, "the real cache Sunstone monolith stands at 2597,2246");
+  const setMining = (player, level) => player.getSkillManager()
+    .setMaxLevels(core.Skill.MINING, level, false)
+    .setCurrentLevels(core.Skill.MINING, level, false)
+    .setExperiences(core.Skill.MINING, 0, false);
+  const stand = (f) => { f.player.setLocation(new core.Location(2601, 2247, 0)); AreaManager.process(f.player); };
+  const clickMonolith = (f) => {
+    const definition = core.ObjectDefinition.forPlayer(monolith.getId(), f.player);
+    assert.equal(definition?.getInteractions?.()[0], "Mine", "the real object offers Mine");
+    new ObjectActionPacketListener().executeAction(f.player, definition.id, monolithLocation.getX(), monolithLocation.getY(), 1);
+    core.TaskManager.processWalkTo(f.player.getIndex());
+  };
+  const givePick = (f) => f.inv.add(new core.Item(id("BRONZE_PICKAXE"), 1), false);
+
+  const before = actor(t, { quest: false });
+  givePick(before); setMining(before.player, 53); stand(before);
+  clickMonolith(before);
+  tick(10); assert.equal(before.inv.getAmount(id("SUNSTONE")), 4, "the first roll is eleven ticks away");
+  tick(); assert.equal(before.inv.getAmount(id("SUNSTONE")), 5);
+  assert.equal(before.player.getSkillManager().getExperience(core.Skill.MINING), 15 * core.GameConstants.EXPERIENCE_MULTIPLIER);
+  assert.equal(before.player.getAttribute("mining:sunstone-momentum") ?? null, null, "the monolith never starts momentum");
+  tick(11); assert.equal(before.inv.getAmount(id("SUNSTONE")), 6, "the monolith never depletes");
+
+  const active = actor(t, { quest: false });
+  givePick(active); setMining(active.player, 53); stand(active);
+  fallenFromGrace.setStage(active.player, 2);
+  clickMonolith(active); tick(11);
+  assert.equal(active.inv.getAmount(id("SUNSTONE")), 4, "a begun quest blocks monolith mining until progressed");
+  assert.equal(active.player.getSkillManager().getExperience(core.Skill.MINING), 0);
+
+  const after = actor(t, { quest: true });
+  givePick(after); setMining(after.player, 53); stand(after);
+  clickMonolith(after); tick(11);
+  assert.equal(after.inv.getAmount(id("SUNSTONE")), 5, "post-quest monolith gives a sunstone");
+  assert.equal(after.player.getSkillManager().getExperience(core.Skill.MINING), 15 * core.GameConstants.EXPERIENCE_MULTIPLIER);
+});
+
 test("the second real plinth completes its own four-sided production without changing the first", t => {
   const f = actor(t, { level: 99 }); position(f.player, 0, 2); shaped(f, 2);
   assert.equal(stage(f.player, 1), 0, "second-station work does not overwrite the first station");

@@ -37,14 +37,22 @@ this change does not alter NPC drop tables.
 The completed personal golem blocks reuse of that player's station for 30 ticks.
 Leaving the area or logging out removes that visual NPC and its transient
 cooldown. Paid unfinished station progress is retained. Existing Mining supplies
-Sunstone rocks; the globally registered Fallen From Grace item handler supplies
-instant core creation at 60 current Crafting for 10 Crafting XP. The shared fur
-storage API permits fur consumption; meat pouches retain their existing rules.
+Sunstone rocks and the Sunstone monolith (53 Mining, 15 XP, a roll every 11 ticks,
+never depletes, no momentum, Mining enhancers apply). Mining owns the monolith
+before Fallen From Grace and from the powered-golem stage onwards, including after
+the quest; while the quest is active stages 2-4 keep its inspect/no-op and stages
+5-14 keep the captured quest mining (which now also awards 15 Mining XP and emits
+the mining success event). The globally registered Fallen From Grace item handler
+supplies instant core creation at 60 current Crafting for 10 Crafting XP. The
+shared fur storage API permits fur consumption; meat pouches retain their existing
+rules.
 
 ## Evidence and limits
 
 Rules were read on 13 November 2026 from the OSRS Wiki pages
 [Golem crafting](https://oldschool.runescape.wiki/w/Golem_crafting),
+[Sunstone monolith](https://oldschool.runescape.wiki/w/Sunstone_monolith),
+[Sunstone rocks](https://oldschool.runescape.wiki/w/Sunstone_rocks),
 [Golem (sunstone)](https://oldschool.runescape.wiki/w/Golem_(sunstone)),
 [its transcript](https://oldschool.runescape.wiki/w/Transcript:Golem_(sunstone)),
 [Sunstone core](https://oldschool.runescape.wiki/w/Sunstone_core), and
@@ -62,17 +70,23 @@ the active cache definitions and real mapped station roots before interactions.
 The full base XP is deliberately deferred to completion: the published total is
 known, but its retail distribution between strokes is unverified. The regular
 four-tick and continuous-spam aggregate rhythms are implemented with the input
-convention above. The assumed model-front rotation has not been independently checked
+convention above. The monolith's skilling success chart is unpublished (the Wiki
+page is in "Needs skilling success chart"), so each 11-tick attempt succeeds; the
+11-tick pace matches the captured quest first sunstone and the Wiki's ~8,000 XP/h
+AFK figure. The assumed model-front rotation has not been independently checked
 against a retail scene; the wrong-side test establishes enforcement relative to
 that assumption. NPC movement paths, exact sound/packet ordering and an original
-activity overlay are not claimed. No applicable activity capture was established.
-Historical token-search hits inspected by the stack were unrelated quest/music
-events, and search misses are not evidence of retail absence.
+activity overlay are not claimed; no golem-crafting interface exists in the cache.
+No applicable activity capture was established. Historical token-search hits
+inspected by the stack were unrelated quest/music events, and search misses are
+not evidence of retail absence.
 
 `server/tests/golem-crafting.test.cjs` exercises the registered object-action
 listener with real compiled engine, cache, world-admitted players, area processing,
-inventory, skills and storage. Setup supplies completed quest state, items and
-side positions. It does not prove natural quest traversal, rendered client
-appearance, packet decoding or a browser playthrough. Runtime results and their
-source identities must accompany a delivery claim; adding this fixture alone is
-not runtime verification.
+inventory, skills and storage, including the real Sunstone monolith before and
+after the quest and the active-quest block. Setup supplies completed quest state,
+items and side positions. It does not prove natural quest traversal, rendered
+client appearance, packet decoding or a browser playthrough. Runtime results and
+their source identities must accompany a delivery claim; adding this fixture
+alone is not runtime verification. `server/tests/mining-parity.test.cjs` checks
+the monolith's level, XP, 11-tick rolls, no depletion, no momentum and enhancers.

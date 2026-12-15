@@ -43,6 +43,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { HttpError, readJson, send } = require("./Http.WorldAdmin");
 const { originAllowed } = require("./Access.WorldAdmin");
+const { templateTile } = require("../../player-sdk/Sdk.PlayerSdk");
 
 const USERNAME = /^[a-z0-9][a-z0-9 _-]{0,19}$/i;
 const DEFAULT_LOCATION = Object.freeze({ x: 3222, y: 3218, z: 0 });
@@ -529,7 +530,11 @@ function livePlayers(api) {
     api.core.World.getPlayers()?.forEach((player) => {
       if (!player) return;
       const at = player.getLocation?.();
-      if (at) out.push({ username: player.getUsername(), name: player.getDisplayName?.() ?? player.getUsername(), bot: player.isPlayerBot?.() === true, x: at.getX(), y: at.getY(), z: at.getZ(), player });
+      if (!at) return;
+      // in an instance (Death's Office, a boss room) the map shows the place the instance copies
+      const tile = templateTile(player, at.getX(), at.getY(), at.getZ()) ?? { x: at.getX(), y: at.getY(), z: at.getZ() };
+      const instanced = tile.x !== at.getX() || tile.y !== at.getY();
+      out.push({ username: player.getUsername(), name: player.getDisplayName?.() ?? player.getUsername(), bot: player.isPlayerBot?.() === true, x: tile.x, y: tile.y, z: tile.z, instanced, player });
     });
   } catch {
     // no world yet

@@ -575,13 +575,7 @@ class PlayerSDK {
    * template), as { x, y, z }; the tile itself outside an instance. Turned chunks give null.
    */
   getTemplateTile(x = this.player().getLocation().getX(), y = this.player().getLocation().getY(), z = this.player().getLocation().getZ()) {
-    const area = this.player().getPrivateArea?.() ?? null;
-    if (!area?.usesTemplateMap?.() || typeof area.getChunk !== "function") return { x, y, z };
-    const localX = x - area.getBaseX();
-    const localY = y - area.getBaseY();
-    const chunk = area.getChunk(z, Math.floor(localX / 8), Math.floor(localY / 8));
-    if (!chunk || (chunk.rotation ?? 0) !== 0) return null;
-    return { x: chunk.sourceChunkX * 8 + (localX & 7), y: chunk.sourceChunkY * 8 + (localY & 7), z: chunk.sourcePlane ?? z };
+    return templateTile(this.player(), x, y, z);
   }
 
   /** The tile of the player's instance that copies a map tile (getTemplateTile's other way), or null. */
@@ -1398,7 +1392,21 @@ function readDialogue(core, p) {
   return { kind: "other" };
 }
 
+/**
+ * The map tile an instance tile copies (an instance is chunks of the map placed elsewhere): the tile itself outside
+ * an instance, null on a rotated chunk.
+ */
+function templateTile(player, x, y, z) {
+  const area = player.getPrivateArea?.() ?? null;
+  if (!area?.usesTemplateMap?.() || typeof area.getChunk !== "function") return { x, y, z };
+  const localX = x - area.getBaseX();
+  const localY = y - area.getBaseY();
+  const chunk = area.getChunk(z, Math.floor(localX / 8), Math.floor(localY / 8));
+  if (!chunk || (chunk.rotation ?? 0) !== 0) return null;
+  return { x: chunk.sourceChunkX * 8 + (localX & 7), y: chunk.sourceChunkY * 8 + (localY & 7), z: chunk.sourcePlane ?? z };
+}
+
 module.exports = {
-  PlayerSDK, ExecutionStopped, toRegex, isRegExp, pickByName, readDialogue, prayerNames, describe,
+  PlayerSDK, templateTile, ExecutionStopped, toRegex, isRegExp, pickByName, readDialogue, prayerNames, describe,
   DEFAULT_RADIUS, MAX_SCAN_RADIUS, DEFAULT_WAIT_TICKS,
 };

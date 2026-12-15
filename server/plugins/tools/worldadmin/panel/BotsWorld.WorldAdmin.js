@@ -180,9 +180,16 @@
       var shown = world.players.filter(function (p) { return visible(ui, p); });
       shown.forEach(function (p) {
         if (!m.trails || !p.trail || p.trail.length < 2) return;
-        var points = [];
-        p.trail.forEach(function (t) { if (t[2] === m.plane) { var q = toPx(t[0] + 0.5, t[1] + 0.5); points.push(q.x.toFixed(1) + "," + q.y.toFixed(1)); } });
-        if (points.length > 1) layer.append(svg("polyline", { points: points.join(" "), fill: "none", stroke: colourOf(p.run), "stroke-width": ui.selectedPlayer === p.username ? 3 : 1.5, "stroke-opacity": ui.selectedPlayer === p.username ? 1 : 0.7, "stroke-linejoin": "round" }));
+        // a jump of more than a few seconds' running (a teleport, a death) breaks the path, not a line across the map
+        var parts = [[]], prev = null;
+        p.trail.forEach(function (t) {
+          if (prev && (t[2] !== prev[2] || Math.abs(t[0] - prev[0]) + Math.abs(t[1] - prev[1]) > 40)) parts.push([]);
+          prev = t;
+          if (t[2] === m.plane) { var q = toPx(t[0] + 0.5, t[1] + 0.5); parts[parts.length - 1].push(q.x.toFixed(1) + "," + q.y.toFixed(1)); }
+        });
+        parts.forEach(function (points) {
+          if (points.length > 1) layer.append(svg("polyline", { points: points.join(" "), fill: "none", stroke: colourOf(p.run), "stroke-width": ui.selectedPlayer === p.username ? 3 : 1.5, "stroke-opacity": ui.selectedPlayer === p.username ? 1 : 0.7, "stroke-linejoin": "round" }));
+        });
       });
       var onPlane = 0;
       shown.forEach(function (p) {
@@ -240,7 +247,7 @@
         view.style.cursor = p ? "pointer" : "";
         hover.hidden = !p;
         if (p) {
-          hover.textContent = p.username + (p.run ? " · " + runName(ui.world, p.run) : "") + (p.script ? " · " + p.script : "");
+          hover.textContent = p.username + (p.run ? " · " + runName(ui.world, p.run) : "") + (p.script ? " · " + p.script : "") + (p.instanced ? " · in an instance" : "");
           hover.style.left = (e.clientX - box.left) + "px"; hover.style.top = (e.clientY - box.top) + "px";
         }
         return;

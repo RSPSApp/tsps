@@ -105,8 +105,16 @@ async function eatOrRest(ctx) {
     await actions.eatFood(food.name);
     return;
   }
-  // No food: stop fighting and stand still until it has recovered (it heals about a point a minute).
+  // No food: stop fighting and rest until it has recovered (it heals about a point a minute). Standing
+  // still in the fight is how it dies, so first it walks a dozen tiles away from what it fights.
   state.restUntil = sdk.tick() + 500;
+  const me = sdk.getPlayer();
+  if (me.inCombat) {
+    const foe = sdk.getNearbyNpc(me.targetIndex);
+    const dx = foe ? Math.sign(me.x - foe.x) || 1 : 1;
+    const dy = foe ? Math.sign(me.y - foe.y) : 0;
+    await actions.walkTo(me.x + dx * 12, me.y + dy * 12, 4, { timeoutTicks: 40 });
+  }
   await actions.waitForIdle(10);
   await sdk.waitForTicks(20);
 }

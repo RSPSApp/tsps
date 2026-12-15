@@ -12,7 +12,8 @@ function world({ hp = 10, max = 10, inv = [], npcs = [], skills = {}, combat = f
   const sdk = {
     tick: () => clock.now,
     async waitForTicks(n) { clock.now += n; },
-    getPlayer: () => ({ index: 7, hitpoints: hp, maxHitpoints: max, inCombat: combat }),
+    getPlayer: () => ({ index: 7, x: 3200, y: 3200, hitpoints: hp, maxHitpoints: max, inCombat: combat, targetIndex: combat ? 4 : -1 }),
+    getNearbyNpc: (index) => npcs.find((npc) => npc.index === index) ?? null,
     getSkill: (name) => ({ baseLevel: skills[name] ?? 1 }),
     getInventory: () => inv,
     findInventoryItem: (re) => inv.find((i) => re.test(i.name)) ?? null,
@@ -68,13 +69,14 @@ test('a named target replaces the level band', async () => {
   assert.deepEqual(calls.find((call) => call[0] === 'attack'), ['attack', 5]);
 });
 
-test('it eats when hurt in a fight, and rests when there is no food', async () => {
+test('it eats when hurt in a fight; with no food it walks away from the fight, then rests', async () => {
   let w = world({ hp: 3, inv: [{ name: 'Trout', options: ['Eat'], slot: 0 }], combat: true });
   assert.equal(task('eat').when(w.ctx), true);
   await task('eat').run(w.ctx);
   assert.deepEqual(w.calls.find((call) => call[0] === 'eat'), ['eat', 'Trout']);
-  w = world({ hp: 3, combat: true });
+  w = world({ hp: 3, combat: true, npcs: [{ index: 4, name: 'Cow', x: 3201, y: 3199 }] });
   await task('eat').run(w.ctx);
+  assert.deepEqual(w.calls.find((call) => call[0] === 'walk'), ['walk', 3188, 3212], 'away from the cow, not standing in the fight');
   assert.ok(w.ctx.state.restUntil > w.clock.now - 1);
   assert.equal(task('rest').when(w.ctx), true);
 });

@@ -73,3 +73,12 @@ test("stepping into the office tells the league (Visit Death's Domain, rsprox 17
   assert.equal(request.entered, true);
   assert.deepEqual(seen, [player]);
 });
+
+test("a bot's first grave skips Death's tutorial (nothing would answer him); a player's goes to it", (t) => {
+  const api = PM.createApi("DeathsOfficeTutorialBotTest");
+  const firstGrave = (player) => { const ask = { player, accepted: false }; api.emitCustomEvent("gravestones:first-grave", ask); return ask.accepted; };
+  assert.equal(firstGrave(actor(t)), true);
+  const bot = actor(t);
+  bot.setPlayerBot(true);
+  assert.equal(firstGrave(bot), false);
+});

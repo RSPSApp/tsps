@@ -61,7 +61,8 @@ function option(player, bit, text) {
 
 /** The Gravestones plugin asks whether the office takes a first grave's owner. */
 function firstGrave(request) {
-  if (request.accepted || Common.state(request.player).ironman === "ultimate") return;
+  // A bot has no one to listen: it dies as a player who has met Death already (its grave, its respawn point).
+  if (request.accepted || Common.state(request.player).ironman === "ultimate" || request.player.isPlayerBot?.() === true) return;
   request.accepted = true;
   arriving.add(request.player);
 }

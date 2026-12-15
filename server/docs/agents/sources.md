@@ -5,7 +5,11 @@
 When behaviour is unclear, resolve in this order:
 
 1. **Live recordings** - rsprox captures of live OSRS (below, [Packet captures](#packet-captures)):
-   what the game actually sent, tick by tick. Where one covers the behaviour, it wins.
+   what the game actually sent, tick by tick. Where one covers the behaviour, it wins, if it is
+   from the mode whose content it is (a normal world for main-game content, a league world for
+   that league's) and no later update listed on the Wiki (its Changes / Update history) changed
+   that behaviour. A recording from another mode, or from before such an update, ranks below
+   the Wiki.
 2. **OSRS Wiki** - gameplay intent, drop tables, requirements, mechanics:
    <https://oldschool.runescape.wiki/> (see also
    [Category:Game mechanics](https://oldschool.runescape.wiki/w/Category:Game_mechanics))
@@ -21,12 +25,14 @@ When behaviour is unclear, resolve in this order:
 
 If a source conflicts with the cache in `server/caches`, the cache wins - it is what the
 client actually loads. If sources conflict on behaviour, follow the live recording and note the
-difference in the PR (the recording's id and tick, and the Wiki text it contradicts). The Wiki
+difference in the PR: the recording's id, tick, revision and world type, and the Wiki text it
+contradicts. The Wiki
 fills what no recording covers.
 
 Existing choices that followed the Wiki over a recording (the "recorded difference" notes in
-`docs/`) are not reopened wholesale: change one to the recording when its content is next
-worked on.
+`docs/` and plugin headers) are not reopened wholesale: change one to the recording when its
+content is next worked on. Feature docs that say this project prefers the Wiki describe the rule
+before this change, not the current one.
 
 Do not cite another private server as justification. If a behaviour can only be found in
 RSPS code, say so explicitly in the PR so it can be checked.

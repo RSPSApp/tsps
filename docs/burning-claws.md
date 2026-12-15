@@ -36,7 +36,8 @@ claws again in between starts nothing new. Recorded difference: both captures sw
 tick and show no delay or lock (in 3327 the player continues the box at t+4, in 1756 equips the
 claws at t+2; the sequence is 66 client cycles, about 2 ticks). Both recordings are from
 Leagues/event worlds (the rsprox.net index flags `bone_claw` as recorded only there), and on a
-conflict this project follows the Wiki (review on PR #5324).
+conflict this project then followed the Wiki (review on PR #5324, under the Wiki-first rule
+before #7980).
 
 ## Not done
 

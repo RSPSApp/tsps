@@ -171,8 +171,11 @@ function claim(event) {
     addKill(player, lair);
     if (entry === mvp) addDiscount(player);
     const drops = shares.get(player);
+    // The kill's own extra loot (a Deadman sigil) is rolled once, for the top damager, as NpcDrops does for any kill.
+    if (entry === mvp) api.emitCustomEvent("npc-drops:add", { player, npc, npcId, drops });
     // Collection log, Ironman and saves hear each share as the player's own roll.
     api.emitCustomEvent("npc-drops:roll", { player, npc, npcId, drops, damagers: [player] });
+    if (entry === mvp) api.emitCustomEvent("npc-drops:generated", { player, npc, npcId, drops, handled: false });
     api.emitCustomEvent("npc-drops:place", { player, drops, location, npcId });
     for (const drop of drops) announce(lair, player, drop);
   }

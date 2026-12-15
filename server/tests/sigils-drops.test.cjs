@@ -11,6 +11,8 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
+const { NPC } = require("../dist/game/entity/impl/npc/NPC");
+const { World } = require("../dist/game/World");
 const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");
 const { ShopDefinitionLoader } = require("../dist/game/definition/loader/impl/ShopDefinitionLoader");
 const Drops = require("../plugins/items/sigils/Drops.Sigils");
@@ -45,6 +47,7 @@ const npc = (hitpoints, owner = "npc-spawns") => ({ getMaxHitpoints: () => hitpo
 function kill(player, monster) {
   const drops = [];
   PluginManager.emitCustomEvent("npc-drops:add", { player, npc: monster, npcId: 1, drops });
+  PluginManager.emitCustomEvent("npc-drops:generated", { player, npc: monster, npcId: 1, drops, handled: false });
   return drops;
 }
 
@@ -129,5 +132,57 @@ test("the Sigil Shop sells every sigil for its price in coins", (t) => {
   player.getInventory().add(new core.Item(core.ItemIdentifiers.COINS, 1), true);
   buy();
   assert.equal(player.getInventory().getAmount(resilience.unattuned), 1);
+  assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.COINS), 0);
+});
+
+test("a drop another listener removes before the roll ends is not announced", (t) => {
+  const player = actor(t);
+  const sent = [];
+  t.mock.method(core.World, "sendMessage", (message) => sent.push(message));
+  t.mock.method(Math, "random", () => 0);
+  const drops = [];
+  const monster = npc(35);
+  PluginManager.emitCustomEvent("npc-drops:add", { player, npc: monster, npcId: 1, drops });
+  assert.equal(drops.length, 1);
+  drops.length = 0;
+  PluginManager.emitCustomEvent("npc-drops:generated", { player, npc: monster, npcId: 1, drops, handled: false });
+  assert.deepEqual(sent, []);
+});
+
+test("an NPC made without the plugin API still counts as a minigame's by the area it or its killer stands in", (t) => {
+  const player = actor(t);
+  t.mock.method(core.World, "sendMessage", () => {});
+  t.mock.method(Math, "random", () => 0);
+  const inArea = (pluginName) => ({ ...npc(500), getArea: () => ({ pluginName }) });
+  assert.deepEqual(kill(player, inArea("PestControl")), [], "the NPC's area");
+  assert.equal(kill(player, inArea("Zulrah")).length, 1, "a boss instance isn't a minigame");
+  player.getArea = () => ({ pluginName: "NightmareZone" });
+  assert.deepEqual(kill(player, npc(500)), [], "the killer's area");
+});
+
+test("a real hill giant kill puts a sigil on the ground for the killer and announces it", (t) => {
+  const player = actor(t);
+  const sent = [];
+  t.mock.method(core.World, "sendMessage", (message) => sent.push(message));
+  const giant = NPC.create(2098 /* Hill giant */, new core.Location(3117, 9857, 0));
+  assert.equal(giant.getMaxHitpoints(), 35);
+  t.mock.method(Math, "random", () => 0);
+  PluginManager.emitNpcDeath({ killer: player, damagers: [player], lastDamager: player, npc: giant, npcId: giant.getId(), location: { x: 3117, y: 9857, z: 0 }, remains: null });
+  const sigil = World.getItems().find((item) => DATA.sigils.some((entry) => entry.unattuned === item.getItem().getId()) && item.getOwner() === player.getUsername());
+  t.after(() => sigil && require("../dist/game/entity/impl/grounditem/ItemOnGroundManager").ItemOnGroundManager.deregister(sigil));
+  assert.ok(sigil, "the sigil is on the ground, the killer's");
+  assert.equal(sent.length, 1);
+});
+
+test("the Sigil Shop buys nothing back: selling a sigil to it is refused and keeps the sigil", (t) => {
+  const player = actor(t);
+  assert.equal(new ShopDefinitionLoader().load(), true);
+  ShopManager.initialize();
+  assert.equal(ShopManager.open(player, 29), true);
+  const sigil = DATA.sigils[0].unattuned;
+  player.getInventory().add(new core.Item(sigil, 1), true);
+  const slot = player.getInventory().getItems().findIndex((item) => item && item.getId() === sigil);
+  ShopManager.handleItemContainerAction(player, { kind: "buy_sell", containerId: 3823, slot, amount: 1, itemId: sigil });
+  assert.equal(player.getInventory().getAmount(sigil), 1, "the sigil is still held");
   assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.COINS), 0);
 });

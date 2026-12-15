@@ -39,9 +39,15 @@ function excludedOwners() {
   return excluded;
 }
 
-function eligible(npc) {
-  const owner = npc?.getSpawnLineage?.()?.owner;
-  return owner === undefined || !excludedOwners().has(owner);
+/**
+ * Whether a kill can drop one. A minigame or event is told apart three ways, because not every one spawns through
+ * the plugin API: the plugin that spawned the NPC (its lineage), the plugin whose area the NPC stands in, and the
+ * one whose area the killer stands in (Pest Control, Nightmare Zone and Soul Wars create their NPCs themselves).
+ */
+function eligible(npc, player) {
+  const owners = excludedOwners();
+  return ![npc?.getSpawnLineage?.()?.owner, npc?.getArea?.()?.pluginName, player?.getArea?.()?.pluginName]
+    .some((owner) => owner && owners.has(owner));
 }
 
 /** The chance of a sigil from one kill of an NPC with this many hitpoints. */
@@ -66,19 +72,35 @@ function multiplier() {
   return Number.isFinite(value) && value > 1 ? value : 1;
 }
 
+/** The sigil drops rolled and not yet announced: the drop object -> the sigil and who found it. */
+const pending = new WeakMap();
+
 function addSigil(event) {
   const { player, npc, drops } = event;
-  if (!player || !Array.isArray(drops) || !eligible(npc)) return;
+  if (!player || !Array.isArray(drops) || !eligible(npc, player)) return;
   const hitpoints = Number(npc.getMaxHitpoints?.());
   if (!(hitpoints > 0) || Math.random() >= dropChance(hitpoints, multiplier())) return;
   const sigil = pickSigil(Math.random());
-  drops.push({ itemId: sigil.unattuned, amount: 1 });
-  core.World.sendMessage(`<col=ef1020>News: ${player.getDisplayName()} has found a ${sigil.name}!</col>`);
+  const drop = { itemId: sigil.unattuned, amount: 1 };
+  drops.push(drop);
+  pending.set(drop, { player, sigil });
+}
+
+/** "npc-drops:generated": every editor of the drops has run (Yama's contract loot clears them), so announce only a sigil still dropping. */
+function announce({ drops }) {
+  if (!Array.isArray(drops)) return;
+  for (const drop of drops) {
+    const found = pending.get(drop);
+    if (!found || !(drop.amount > 0)) continue;
+    pending.delete(drop);
+    core.World.sendMessage(`<col=ef1020>News: ${found.player.getDisplayName()} has found a ${found.sigil.name}!</col>`);
+  }
 }
 
 module.exports = function attachSigilDrops(api_) {
   api = api_;
   core = api.core;
   api.onCustomEvent("npc-drops:add", addSigil);
+  api.onCustomEvent("npc-drops:generated", announce);
 };
 Object.assign(module.exports, { dropChance, pickSigil, eligible, MULTIPLIER_CONFIG });

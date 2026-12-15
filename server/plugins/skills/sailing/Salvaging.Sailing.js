@@ -17,6 +17,8 @@ const { StatementDialogue } = require("../../../src/main/typescript/elvarg/game/
 const { content, setVarbit, playSound, spam, animateDeckLoc, later } = require("./SailingContent.Sailing");
 const facilities = require("./BoatFacilities.Sailing");
 const shipwrecks = require("./Shipwrecks.Salvaging");
+/** Loaded as needed: the hazards load the crew, and they this. */
+const hazards = () => require("./Hazards.Sailing");
 
 let pluginApi = null;
 
@@ -65,6 +67,8 @@ const CAST = "You cast out your salvaging hook towards the shipwreck...";
 /** On the spam channel. */
 const REELED = "You reel in some salvage.";
 const SUNK = "You salvage all you can from the shipwreck before it is reclaimed by the sea.";
+/** rsprox 1002499: an unprotected skiff just outside the storm, at a wreck in it. */
+const UNSAFE_WATERS = "It's not safe to salvage shipwrecks that are in hazardous waters.";
 const SORT_BEGIN = "You begin sorting through your salvage...";
 /** A message box (rsprox). */
 const NOTHING_TO_SORT = "You do not have any salvage to sort through.";
@@ -245,6 +249,10 @@ function deployHook(event) {
     player.sendMessage(`You need a Sailing level of at least ${type.level} to salvage this shipwreck.`);
     return;
   }
+  if (hazards().unsafeToSalvage(boat, Sailing.ownedOf(boat), wreck)) {
+    player.sendMessage(UNSAFE_WATERS);
+    return;
+  }
   if (!hasFreeSlot(player)) {
     inventoryFull(player, type);
     return;
@@ -283,6 +291,11 @@ function salvageTick(player, session) {
   }
   const at = hookTile(boat, hook);
   if (shipwrecks.distanceTo(wreck, at.x, at.y) > HOOK_RANGE || wreck.z !== at.level) return stopSalvaging(player, session);
+  // The boat drifted into waters it isn't safe in.
+  if (hazards().unsafeToSalvage(boat, Sailing.ownedOf(boat), wreck)) {
+    player.sendMessage(UNSAFE_WATERS);
+    return stopSalvaging(player, session);
+  }
   session.ticks++;
   if (session.ticks === SETTLE_TICKS && session.hotspot !== undefined) {
     setVarbit(player, VARBIT_AT_FACILITY0 + session.hotspot, 1);

@@ -163,6 +163,11 @@ function protect(request) {
   player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, PROTECT_MESSAGE);
 }
 
+/** A worn, charged circlet is something against the heat (the sunbaked seas ask). */
+function carriesProtection(request) {
+  if (charges(wornCirclet(request.player)) > 0) request.found = true;
+}
+
 module.exports = {
   name: "CircletOfWater",
   description: "Circlet of water: charged with water runes up to 500,000 charges, uncharge, and stands in for drinks against desert heat.",
@@ -178,6 +183,7 @@ module.exports = {
     api.onItemOnItem("Water rune", "Circlet of water", chargeWithRunes, { noted: false });
     api.onItemOnItem("Water rune", "Circlet of water (uncharged)", chargeWithRunes, { noted: false });
     api.onCustomEvent("desert-heat:protect", protect);
+    api.onCustomEvent("desert-heat:carries-protection", carriesProtection);
     api.onCustomEvent("equipment:changed", showWornCharges);
     api.onPlayerLogin(showWornCharges);
   },

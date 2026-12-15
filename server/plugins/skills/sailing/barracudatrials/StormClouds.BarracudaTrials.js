@@ -4,7 +4,7 @@
 // strikes a second time 4 ticks later, then shrinks (8879); 19 ticks after growing it walks 1 to 4
 // tiles, a tile a tick, and it grows again 31-35 ticks after it last did. A strike puts the strike
 // NPC (15491) on the cloud's tile for 2 ticks; a boat under it: "A lightning strike reduces the
-// speed of the boat!", 3 to 5 damage to the boat and sound 10700, all on the strike's tick.
+// speed of the boat!", damage to the boat and sound 10700, all on the strike's tick.
 // Ours: how close counts as under one (3 tiles from the boat's centre, about the hull: live hits
 // came 2-7 tiles off the centre) and how long the slow lasts (5 ticks; half a tile a tick, live's most).
 const common = require("./Common.BarracudaTrials");
@@ -17,7 +17,11 @@ const SEQ_CHARGE = 8877;
 const SEQ_SHRINK = 8879;
 const SEQ_ATTACK = 13141;
 const SOUND_STRIKE = 10700;
-const DAMAGE = [3, 5];
+/**
+ * A strike's damage by the sails' storm resistance (rsprox: 3 to 5 at 1, none at 2 in 939 and 940;
+ * Wiki: less with partial resistance, none with full). Ours: twice that with none.
+ */
+const DAMAGE = [[6, 10], [3, 5], [0, 0]];
 const STRIKE_RANGE = 3;
 const STRIKE_TICKS = 2;
 /** A strike takes half a tile a tick off (rsprox 3457: at most that). */
@@ -77,10 +81,12 @@ function strike(cloud) {
 
 function hit(player, boat) {
   player.sendMessage(STRIKE_MESSAGE);
-  require("../ShipCombat.Sailing").damagePlayerBoat(player, randomBetween(DAMAGE));
   player.getPacketSender().sendSoundEffect(SOUND_STRIKE, 1, 0);
   boat.speedBonuses.set("lightning", SLOW);
   slowed.set(boat, SLOW_TICKS);
+  const { stormResistance } = require("../BoatParts.Sailing").boatStats(common.core().Sailing.activeBoat(player));
+  const damage = randomBetween(DAMAGE[Math.min(stormResistance, DAMAGE.length - 1)]);
+  if (damage > 0) require("../ShipCombat.Sailing").damagePlayerBoat(player, damage);
 }
 
 /** A walk of 1-4 tiles, a tile a tick, staying within 2 tiles of the cloud's spot. */

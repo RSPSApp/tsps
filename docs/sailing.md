@@ -105,7 +105,7 @@ One state machine in core owns every transition, so no path can leave a boat hal
 | at sea | disembark at port B's gangplank | docked at B, where it is | move the player to B's landing tile; dispose the instance; set `returnPoint`; leave a moored boat there (below) |
 | at sea | teleport (any source) | sunk | dispose the instance; the teleport proceeds |
 | at sea | Escape (helm) | sunk | dispose the instance; move the player to `returnPoint` |
-| at sea | death | sunk (to confirm) | dispose the instance; gravestone at `returnPoint` |
+| at sea | death | sunk | dispose the instance as the death takes effect; gravestone at `returnPoint` (`Death.Sailing.js`) |
 | at sea | logout / disconnect | at sea (saved) | save the boat's position and angle; dispose the instance |
 | at sea (saved) | login | at sea (aboard) | respawn the instance at the saved position; board the player |
 | sunk | shipwright retrieve at port P | docked at P | fee: raft 250 gp (PR 1 has no damage or facilities) |
@@ -200,6 +200,46 @@ tsps has no world views, but it has `PrivateArea` (used by Construction's house)
   - level-up unlock boxes: each level's picture(s) beside its text, as live (`plugins/interface/data/level-up-pictures.json`, see [settings.md](settings.md)).
 - developer commands: `::maxboat [default|salvaging|combat|fishing]` gives the boat being customised in the shipyard (else the active one) every part's best tier and a preset's facilities, replacing what was built (not while aboard it; the shipyard's display is rebuilt); `::raft`, `::skiff` and `::sloop` give a boat docked at The Pandemonium, `::pandemonium` teleports to its gangplank, `::sailingtools` shows every tool in the cargo hold's tools compartment (their quests don't exist yet), and `::boatmats <hull|keel|sails|helm> <tier> [boat]` or `::boatmats facility <name>` spawns a part's or facility's materials for the shipyard. The dock is where xrsps's raft docks (gangplank 59836 at 3070, 2987); the Pandemonium quest comes later. Junior Jim's Buy-boat opens the Boat Emporium omnishop (`BoatShop.Sailing.js`), and the boat is moored at his dock
 
+## Sea hazards
+
+Hazardous waters and the edge of the charted sea. Code: `Hazards.Sailing.js` and `hazards/`
+(`Areas`, `Kinds`, `Crew`, `Border`); tests: `server/tests/sailing-hazards.test.cjs`. Every player's
+own boat is checked once a tick, after the boats move.
+
+| Hazard | Kept off by | Effect | Source |
+| --- | --- | --- | --- |
+| Stormy | storm resistance (oak sails) | 10 to the boat every 12 ticks; no slow | 3834, 1002175 |
+| Jagged reefs | nothing | 5 (Crandor) or 20 (Aehecatl) to the boat every 15 ticks | 940, 944, 3467, 3795, 1002485 |
+| Crystal-flecked | adamant keel | 20 to the boat every 6 ticks, spotanim 3333 by it, sound 3821 | beta 1001238, Wiki |
+| Profane | nothing | 5 to the boat, the player and their Prayer every 12 ticks, 7 to a player with no Prayer left; no prayers; sound 10454 | beta 1001238, Wiki |
+| Sunbaked | nothing | a warning, then 12 to the player every 18 ticks | 944 (the warning), beta 1001238, Wiki |
+
+- The first effect comes as the boat enters. The count runs on outside: coming straight back neither
+  adds a hit nor skips one (3467 ticks 10112-10117).
+- All but storms take the way off the boat at once and hold it to half a tile a tick (940 tick 3009:
+  3 tiles a tick to half of one).
+- The crew panic (position 1, all five crew slots and those aboard on the side panel), dropping their
+  jobs; those at a hook say "It's not safe to salvage while in hazardous waters." (958, 959). They take
+  no orders until about 3 ticks after the boat is out, and are idle then.
+- A wreck in waters the boat isn't safe in can't be salvaged, from outside them either (1002499).
+  Protected boats salvage there as anywhere (3538 and many others).
+- Lightning clouds slow any boat, but do 3 to 5 damage at storm resistance 1 and none at 2 (939, 940).
+- The edge of the sea: "The seas here are dangerous. You cannot sail any further this way." every 5
+  ticks, and from 16 ticks in sound 2218 and a camera shake every 6, until the boat turns back (966).
+- Hazards can sink the boat (its cargo is lost as in any capsize) and kill the player. Dying aboard
+  sinks the boat and puts the grave by the last gangplank (`Death.Sailing.js`; Wiki).
+- **Areas** (`data/sea-hazards.json`): the cache has none, only the hazards' scenery, so each is a
+  polygon around its scenery, fitted to some 45 recorded crossings (all within about 1.5 tiles) and to the charting
+  tasks the cache tags with a hazard. In the beta, boats left the profane and sunbaked waters sooner
+  than today's scenery ends; the areas follow the scenery.
+- Recorded difference: the beta's crystals didn't slow the boat; the Wiki says they do. The beta's
+  thirst took 7 the once; the Wiki says 12.
+- Ours: the north edge of the sea; guests suffer what the captain does; the line a blocked prayer
+  gives; when crew start waving or crying, and which; 6 to 10 from lightning without storm
+  resistance; a crewmate's refusal of a wreck out in unsafe waters. The player's hit shows a tick
+  after the boat's (live: the same tick).
+- Not there yet: fetid, icy, eternal cold, kelp and scalding waters.
+
 ## Combat
 
 Boat combat: sea creatures, the boat's cannons (manned by the player or a crewmate), ranged and
@@ -283,7 +323,7 @@ Bounty tasks, Repair kits).
   hitsplats on it (the client draws a deck NPC's hitsplats and health bars where its deck is drawn) (12 for the owner's block, as captured) with the boat's health bar (headbar 19,
   100 wide, on a skiff; 21, 140 wide, on a sloop; the raft's 17, 60 wide, follows the sizes'
   pattern). The HP goes to `sailing_sidepanel_boat_hp` and the slot's stored HP. At 0 the boat is
-  lost: all of its cargo goes when a creature, a ship or rapids sank it (Wiki; a Barracuda Trial's hazards
+  lost: all of its cargo goes when a creature, a ship, rapids or a sea hazard sank it (Wiki; a Barracuda Trial's hazards
   only send the player back, as before) and the player escapes to land; the boat is sunk until a
   shipwright recovers it.
 - **Repairs.** A repair kit's Apply aboard (rsprox.net recording 3455): `human_repairkit`, sound 2101
@@ -348,7 +388,6 @@ Headless tests like `trade.test.cjs` and `bank.test.cjs`, one per lifecycle row:
 
 ## Open questions
 
-- Death at sea: does the boat sink, or return to its last dock?
 - Recovery fee once boats take damage and have facilities (the wiki gives only the base fee).
 - The Escape message and its confirmation prompt are placeholders; the live wording is unconfirmed. The board and disembark lines are captured.
 - Logging out at sea when the boat last left from an island mooring point rather than a port (a Dec 2025 fix changed this; unclear if it differs).

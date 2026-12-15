@@ -83,6 +83,7 @@ varbits and interface packets. In short:
   same over two ticks.
 - **Tempor Tantrum**: rum shipments from the south boat to Ralph's, one at a time. 61 storm clouds
   grow, charge and strike twice ("A lightning strike reduces the speed of the boat!", 3-5 damage,
+  none to sails of full storm resistance,
   sound 10700 on the strike) and walk 1-4 tiles 19 ticks after growing.
 - **Jubbly Jive**: toads by rank (4/4/12/9); outcrop states 0 to 3; a jubbly moves one outcrop at
   a time, at least 11 ticks after its last hop and 2 after the toad lands, checked every 2 ticks; a

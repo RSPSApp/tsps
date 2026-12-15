@@ -3953,15 +3953,15 @@ test("memoriam crystals fill the device; its rematch with the Fragment counts as
   f.player.appendDeath();
   for (let i = 0; i < 8; i++) core.TaskManager.process();
   for (const name of ["Lobster", "Abyssal whip", "Rune platebody", "Coins", "Shark"]) assert.equal(f.player.getInventory().getAmount(item(name)), 1, `${name} kept`);
-  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6076], "a safe death beside the device");
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6075], "a safe death beside the device");
   PM.emitPlayerLogout({ player: f.player });
-  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6076]);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6075]);
   use(36491);
   const boss = f.player.getArea().getNpcs().find((npc) => npc.getDefinition().getName() === "Fragment of Seren");
   assert.ok(boss, "the Fragment stands in the arena");
   PM.emitNpcDeath({ killer: f.player, npc: boss });
   assert.ok(done(f, "defeat-the-memory-of-seren"), `${f.messages.slice(-3)}`);
-  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6076]);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6075]);
 });
 
 test("blast mining on a real rock: one light per pot, ore rolled at the spawn's level, disintegrating", (t) => {

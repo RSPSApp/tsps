@@ -1010,7 +1010,8 @@ registerDrink({ name: "Cider", chains: [[Items.CIDER]], emptyItemId: Items.BEER_
 const reinvigoratedLines = (drinkName) => () => [`You drink the ${drinkName}. You feel slightly reinvigorated...`, "...and slightly dizzy too."];
 
 // Brewed ales, from the Wiki's effects and rsprox captures of each drink (rec 3455 for Asgarnian ale,
-// rec 20261111T225402-5ab63b4 ticks 9-81 for the rest): human_eat, sound 2401, the lines, a beer glass.
+// Bandit-HaxUnit's local rsprox recording 20261111T225402-5ab63b4 (revision 242) ticks 9-81 for the rest):
+// human_eat, sound 2401, the lines, a beer glass.
 /** Asgarnian ale (Wiki): Strength +2, Attack -(2 + 5% of current). */
 function drinkAsgarnianAle(player) {
   boostSkill(player, Skill.STRENGTH, 2, 0);
@@ -1018,8 +1019,8 @@ function drinkAsgarnianAle(player) {
 }
 /**
  * Greenman's ale: Herblore +1, Attack, Strength and Defence -(2 + 4% of current). The Wiki says 3; two
- * captures drain 4 at 55-57 (rec 20261111T225402-5ab63b4 tick 48) and 5 at 99 (rsprox_transcripts/229/00264.txt,
- * the house ale), which 2 + 4% fits.
+ * captures drain 4 at 55-57 (Bandit-HaxUnit's local rsprox recording 20261111T225402-5ab63b4 (revision 242)
+ * tick 48) and 5 at 99 (rsprox_transcripts/229/00264.txt, the house ale), which 2 + 4% fits.
  */
 function drinkGreenmansAle(player) {
   boostSkill(player, Skill.HERBLORE, 1, 0);
@@ -1051,9 +1052,10 @@ for (const [name, id, heals, effect, lines] of [
     requiresFoodPermission: true, shareable: false, effect: (player) => { heal(player, heals); effect(player); } });
 }
 
-// Keg of beer (Wiki): heals 15, Strength +(2 + 10% of base), Attack -(5 + 50% of current). rsprox captures
-// (rec 20261111T225402-5ab63b4 tick 139): viking_keg_drink_full, one spam line, sound 2401 twice, the keg
-// gone, Attack 29 -> 10, and a camera shake (3, 0, 20, 2) that a camera reset ends 50 ticks later.
+// Keg of beer (Wiki): heals 15, Strength +(2 + 10% of base), Attack -(5 + 50% of current). Bandit-HaxUnit's
+// local rsprox recording 20261111T225402-5ab63b4 (revision 242) tick 139: viking_keg_drink_full, one spam
+// line, sound 2401 twice, the keg gone, Attack 29 -> 10, and a camera shake (3, 0, 20, 2) that a camera reset
+// ends 50 ticks later.
 const KEG_SWAY_TICKS = 50;
 // The reset task has its own key per player: other systems call TaskManager.cancelTasks(player) (quest
 // boats, bots) and would otherwise drop the reset and leave the camera swaying.
@@ -1099,8 +1101,9 @@ function drinkSpirit(player) {
 registerDrink({ name: "Karamjan rum", chains: [[Items.KARAMJAN_RUM], [Items.RUM_5]], emptyItemId: null,
   drink: { messages: () => ["You drink the rum. You feel slightly reinvigorated...", "...and slightly dizzy too."] },
   requiresFoodPermission: true, shareable: false, effect: drinkSpirit });
-// rsprox captures (rec 20261111T225402-5ab63b4, ticks 94-129): "You drink the <name>. ..." and nothing left;
-// at base Strength 58, Attack 41 -> 38 and Strength 53 -> 56 (vodka), capped at 61 (whisky, gin).
+// Bandit-HaxUnit's local rsprox recording 20261111T225402-5ab63b4 (revision 242), ticks 94-129: "You drink the
+// <name>. ..." and nothing left; at base Strength 58, Attack 41 -> 38 and Strength 53 -> 56 (vodka), capped at 61
+// (whisky, gin).
 for (const [name, id, drinkName] of [["Vodka", Items.VODKA, "vodka"], ["Whisky", Items.WHISKY, "whisky"],
   ["Gin", Items.GIN, "gin"], ["Brandy", Items.BRANDY, "brandy"]]) {
   registerDrink({ name, chains: [[id]], emptyItemId: null,
@@ -1125,11 +1128,11 @@ function gnomeCocktail(heals, strengthFlat, strengthPercent) {
   };
 }
 for (const [name, ids, effect] of [
-  ["Wizard blizzard", [Items.WIZARD_BLIZZARD, Items.PREMADE_WIZ_BLZD], gnomeCocktail(5, 1, 0.06)],
-  ["Short green guy", [Items.SHORT_GREEN_GUY, Items.PREMADE_SGG], gnomeCocktail(5, 1, 0.05)],
-  ["Drunk dragon", [Items.DRUNK_DRAGON, Items.PREMADE_DR_DRAGON], gnomeCocktail(5, 2, 0.06)],
-  ["Choc saturday", [Items.CHOC_SATURDAY, Items.PREMADE_CHOC_SDY], gnomeCocktail(5, 2, 0.05)],
-  ["Blurberry special", [Items.BLURBERRY_SPECIAL, Items.PREMADE_BLURB_SP], gnomeCocktail(7, 2, 0.05)],
+  ["Wizard blizzard", [Items.WIZARD_BLIZZARD, Items.PREMADE_WIZ_BLZD, Items.WIZARD_BLIZZARD_7], gnomeCocktail(5, 1, 0.06)],
+  ["Short green guy", [Items.SHORT_GREEN_GUY, Items.PREMADE_SGG, Items.SHORT_GREEN_GUY_3], gnomeCocktail(5, 1, 0.05)],
+  ["Drunk dragon", [Items.DRUNK_DRAGON, Items.PREMADE_DR_DRAGON, Items.DRUNK_DRAGON_3], gnomeCocktail(5, 2, 0.06)],
+  ["Choc saturday", [Items.CHOC_SATURDAY, Items.PREMADE_CHOC_SDY, Items.CHOC_SATURDAY_3], gnomeCocktail(5, 2, 0.05)],
+  ["Blurberry special", [Items.BLURBERRY_SPECIAL, Items.PREMADE_BLURB_SP, Items.BLURBERRY_SPECIAL_3], gnomeCocktail(7, 2, 0.05)],
 ]) {
   registerDrink({ name, chains: ids.map((id) => [id]), emptyItemId: Items.COCKTAIL_GLASS,
     drink: { messages: () => ["You drink the cocktail. It tastes great, ", "although you feel slightly dizzy."] },

@@ -36,6 +36,7 @@ const CURRENT_PRESET_ATTRIBUTE = "pvp:current-preset";
 const ANIMATION_RECENT = 4;
 const MAIN_MODAL_UID = (161 << 16) | 16; // the game screen's modal slot
 const CHATBOX_MODAL_UID = (162 << 16) | 568; // the chatbox's modal slot
+const BANK_GROUP = 12; // the bank interface (`bankmain` in the cache)
 const EFFECT_VENGEANCE = 157;
 const EFFECT_TELE_BLOCK = 161;
 
@@ -636,11 +637,10 @@ class BotServer {
   /** Whether the player is busy (a dialogue, an interface, a teleport...): it cannot act. */
   busy(handle) {
     const player = BotServer.playerOf(handle);
-    const sender = player?.getPacketSender?.();
     if (this.actor === "self" && this.#clientState(handle)) {
       const scene = this.#ownScene(handle);
       // What a client shows: a modal over the game screen or in the chatbox, a death, a teleport in progress.
-      const modal = (sender?.getOpenSubInterfaces?.() ?? []).some((mount) => mount.targetUid === MAIN_MODAL_UID || mount.targetUid === CHATBOX_MODAL_UID);
+      const modal = [...this.#clientState(handle).widgets.mounts.values()].some((mount) => mount.targetUid === MAIN_MODAL_UID || mount.targetUid === CHATBOX_MODAL_UID);
       return modal || this.hitpoints(handle) <= 0 || scene?.me?.teleporting === true;
     }
     return player?.busy?.() === true;
@@ -1648,7 +1648,7 @@ class BotServer {
   /** Whether the presets interface (::presets, opened after a PvP death) is open for the player: a PvP player re-gears with it. */
   presetsOpen(handle) {
     const view = this.#clientState(handle);
-    if (view) return BotServer.playerOf(handle).getPacketSender().isSubInterfaceOpen(require("../modes/pvp/Presets.PvpMode").groupId());
+    if (view) return view.widgets.mounts.has(require("../modes/pvp/Presets.PvpMode").groupId());
     return require("../modes/pvp/Presets.PvpMode").isPresetInterfaceOpen(BotServer.playerOf(handle)) === true;
   }
 
@@ -1679,7 +1679,7 @@ class BotServer {
   /** The bank's items by id, over every tab: amounts, for a withdrawal plan. */
   bankAmount(handle, itemId) {
     const view = this.#clientState(handle);
-    if (view) return this.core.Bank.isOpen(BotServer.playerOf(handle)) ? (view.bank ?? []).filter((item) => item.id === itemId).reduce((sum, item) => sum + item.amount, 0) : 0;
+    if (view) return view.widgets.mounts.has(BANK_GROUP) ? (view.bank ?? []).filter((item) => item.id === itemId).reduce((sum, item) => sum + item.amount, 0) : 0;
     const player = BotServer.playerOf(handle);
     let amount = 0;
     for (let tab = 0; tab < this.core.Bank.TOTAL_BANK_TABS; tab++) {
@@ -1693,7 +1693,7 @@ class BotServer {
     const view = this.#clientState(handle);
     if (view) {
       const amounts = new Map();
-      if (this.core.Bank.isOpen(BotServer.playerOf(handle))) for (const item of view.bank ?? []) amounts.set(item.id, (amounts.get(item.id) ?? 0) + item.amount);
+      if (view.widgets.mounts.has(BANK_GROUP)) for (const item of view.bank ?? []) amounts.set(item.id, (amounts.get(item.id) ?? 0) + item.amount);
       return amounts;
     }
     const player = BotServer.playerOf(handle);

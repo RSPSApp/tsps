@@ -344,13 +344,24 @@ function overview(api) {
       username: bot.username, name: bot.name, at: bot.at, script: bot.script, status: bot.status, state: bot.state,
       held: !!bot.takeover, playing: bot.playing?.label ?? null, lastError: bot.lastError, deployedVia: bot.deployedVia,
     })),
-    scripts: control(api, "scripts").map((script) => ({ id: script.id, name: script.name ?? pretty(script.id), description: script.description ?? "", params: script.params ?? {} })),
-    plans: control(api, "plans").map((plan) => ({
+    ...catalogOf({ scripts: control(api, "scripts"), plans: control(api, "plans"), triggers: control(api, "triggers"), categories: control(api, "plan-categories") }),
+    players: onlinePlayers(api),
+  };
+}
+
+/**
+ * What the section needs to show and edit plans, without the bots and players: the overview's scripts, plans,
+ * triggers and categories. scripts/bot-catalog.cjs writes it with no world running (/host's Bots tab while
+ * its world is off).
+ */
+function catalogOf({ scripts, plans, triggers, categories }) {
+  return {
+    scripts: scripts.map((script) => ({ id: script.id, name: script.name ?? pretty(script.id), description: script.description ?? "", params: script.params ?? {} })),
+    plans: plans.map((plan) => ({
       id: plan.id, name: plan.name, description: plan.description ?? "", category: plan.category ?? null, solo: plan.solo === true, source: plan.source, variables: plan.variables ?? {},
-      rows: plan.rows, deployed: plan.deployed, instances: plan.instances ?? [], trigger: plan.trigger ?? null, auto: plan.auto === true,
+      rows: plan.rows, deployed: plan.deployed ?? null, instances: plan.instances ?? [], trigger: plan.trigger ?? null, auto: plan.auto === true,
     })),
-    triggers: control(api, "triggers"), categories: control(api, "plan-categories"),
-    players: onlinePlayers(api), defaultLocation: DEFAULT_LOCATION, maxDeployCount: MAX_DEPLOY_COUNT,
+    triggers, categories, defaultLocation: DEFAULT_LOCATION, maxDeployCount: MAX_DEPLOY_COUNT,
   };
 }
 
@@ -634,4 +645,4 @@ async function scriptBotRoutes(request, response, url, api) {
   throw new HttpError(405, "Method not allowed");
 }
 
-module.exports = { scriptBotRoutes, snapshot, activities, groups, resolveActivity, useEnvFiles: (files) => { envFilesOverride = files; } };
+module.exports = { scriptBotRoutes, catalogOf, snapshot, activities, groups, resolveActivity, useEnvFiles: (files) => { envFilesOverride = files; } };

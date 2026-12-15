@@ -1,0 +1,216 @@
+{
+  "attuneSlots": 3,
+  "cashOutCoins": 125000,
+  "sources": "Wiki: Sigil of <name> (Deadman: Armageddon), ids and options from the cache; kinds, prices and exclusive groups from SIGILS.md",
+  "sigils": [
+    {
+      "name": "Sigil of the Ruthless Ranger",
+      "attuned": 26071,
+      "unattuned": 26072,
+      "kind": "attune",
+      "price": 750000
+    },
+    {
+      "name": "Sigil of the Formidable Fighter",
+      "attuned": 25996,
+      "unattuned": 25997,
+      "kind": "attune",
+      "price": 750000
+    },
+    {
+      "name": "Sigil of the Menacing Mage",
+      "attuned": 26077,
+      "unattuned": 26078,
+      "kind": "attune",
+      "price": 750000
+    },
+    {
+      "name": "Sigil of the Rigorous Ranger",
+      "attuned": 25999,
+      "unattuned": 26000,
+      "kind": "attune",
+      "price": 2500000
+    },
+    {
+      "name": "Sigil of the Meticulous Mage",
+      "attuned": 26002,
+      "unattuned": 26003,
+      "kind": "attune",
+      "price": 2500000
+    },
+    {
+      "name": "Sigil of Barrows",
+      "attuned": 26008,
+      "unattuned": 26009,
+      "kind": "attune",
+      "price": 2500000
+    },
+    {
+      "name": "Sigil of Deft Strikes",
+      "attuned": 26011,
+      "unattuned": 26012,
+      "kind": "unlock",
+      "price": 5000000
+    },
+    {
+      "name": "Sigil of the Adroit",
+      "attuned": 29663,
+      "unattuned": 29664,
+      "kind": "attune",
+      "price": 5000000
+    },
+    {
+      "name": "Sigil of Precision",
+      "attuned": 28513,
+      "unattuned": 28514,
+      "kind": "attune",
+      "price": 7500000
+    },
+    {
+      "name": "Sigil of Meticulousness",
+      "attuned": 29648,
+      "unattuned": 29649,
+      "kind": "unlock",
+      "price": 15000000
+    },
+    {
+      "name": "Sigil of Consistency",
+      "attuned": 25993,
+      "unattuned": 25994,
+      "kind": "attune",
+      "price": 2500000
+    },
+    {
+      "name": "Sigil of Aggression",
+      "attuned": 26131,
+      "unattuned": 26132,
+      "kind": "attune",
+      "price": 7500000,
+      "exclusiveGroup": "aggression"
+    },
+    {
+      "name": "Sigil of Rampage",
+      "attuned": 26134,
+      "unattuned": 26135,
+      "kind": "attune",
+      "price": 7500000,
+      "exclusiveGroup": "aggression"
+    },
+    {
+      "name": "Sigil of Restoration",
+      "attuned": 29669,
+      "unattuned": 29670,
+      "kind": "unlock",
+      "price": 10000000
+    },
+    {
+      "name": "Sigil of Fortification",
+      "attuned": 26005,
+      "unattuned": 26006,
+      "kind": "attune",
+      "price": 2500000,
+      "exclusiveGroup": "fortification"
+    },
+    {
+      "name": "Sigil of Resistance",
+      "attuned": 28489,
+      "unattuned": 28490,
+      "kind": "unlock",
+      "price": 5000000,
+      "exclusiveGroup": "resistance"
+    },
+    {
+      "name": "Sigil of Pious Protection",
+      "attuned": 26128,
+      "unattuned": 26129,
+      "kind": "attune",
+      "price": 5000000
+    },
+    {
+      "name": "Sigil of the Rampart",
+      "attuned": 29654,
+      "unattuned": 29655,
+      "kind": "attune",
+      "price": 10000000,
+      "exclusiveGroup": "fortification"
+    },
+    {
+      "name": "Sigil of Titanium",
+      "attuned": 28522,
+      "unattuned": 28523,
+      "kind": "unlock",
+      "price": 15000000,
+      "exclusiveGroup": "resistance"
+    },
+    {
+      "name": "Sigil of Resilience",
+      "attuned": 25990,
+      "unattuned": 25991,
+      "kind": "attune",
+      "price": 2500000
+    },
+    {
+      "name": "Sigil of the Lightbearer",
+      "attuned": 28507,
+      "unattuned": 28508,
+      "kind": "attune",
+      "price": 5000000
+    },
+    {
+      "name": "Sigil of the Swashbuckler",
+      "attuned": 29672,
+      "unattuned": 29673,
+      "kind": "attune",
+      "price": 10000000,
+      "exclusiveGroup": "speed"
+    },
+    {
+      "name": "Sigil of the Gunslinger",
+      "attuned": 29675,
+      "unattuned": 29676,
+      "kind": "attune",
+      "price": 10000000,
+      "exclusiveGroup": "speed"
+    },
+    {
+      "name": "Sigil of Arcane Swiftness",
+      "attuned": 29678,
+      "unattuned": 29679,
+      "kind": "attune",
+      "price": 10000000,
+      "exclusiveGroup": "speed"
+    },
+    {
+      "name": "Sigil of Binding",
+      "attuned": 26065,
+      "unattuned": 26066,
+      "kind": "attune",
+      "price": 2500000,
+      "activated": true
+    },
+    {
+      "name": "Sigil of Specialised Strikes",
+      "attuned": 26059,
+      "unattuned": 26060,
+      "kind": "attune",
+      "price": 5000000,
+      "activated": true
+    },
+    {
+      "name": "Sigil of the Porcupine",
+      "attuned": 26062,
+      "unattuned": 26063,
+      "kind": "attune",
+      "price": 5000000,
+      "activated": true
+    },
+    {
+      "name": "Sigil of Finality",
+      "attuned": 26125,
+      "unattuned": 26126,
+      "kind": "attune",
+      "price": 7500000,
+      "activated": true
+    }
+  ]
+}

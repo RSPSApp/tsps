@@ -9,7 +9,7 @@ function build(core) {
   const loc = name => core.CacheDefinitions.getLocId(name);
   // Box traps look for prey every 3 ticks within 2 tiles (a 5x5 square), dismantle a catch with an area
   // sound at the trap, and Reset lays the new trap in 3 ticks where Lay takes 2.
-  const BOX = { layTicks: 2, resetLayTicks: 3, lureTicks: 3, lureRange: 2, layMessage: "You begin setting up the trap.", laySound: 2636,
+  const BOX = { face: 2, respawnTicks: 6, layTicks: 2, resetLayTicks: 3, lureTicks: 3, lureRange: 2, layMessage: "You begin setting up the trap.", laySound: 2636,
     dismantle: 5212, caughtDismantleAreaSound: true, trappingSound: 2627, fullSound: 362,
     collapse: ["The box trap that you laid has collapsed.", core.ChatType.SPAM] };
   // Net traps: a catch plays 739 with the trapping sound, the player's animations play out, and Reset turns the
@@ -23,7 +23,9 @@ function build(core) {
     failing: loc(`hunting_sapling_failing_${colour}`), failTree: loc(`hunting_sapling_up_reset_${colour}`),
     fail: loc(`hunting_sapling_net_reset_${colour}`) });
   const traps = {
-    bird: { level: 1, item: I.BIRD_SNARE, lureRange: 2, idle: loc("hunting_ojibway_trap"), failing: loc("hunting_ojibway_trap_failing"),
+    // Every laid snare and box trap stands at rotation 2. A snare's bird lands on it (bird_landontrap) before it
+    // closes, and snares laid in a row go down on the skilling timer (README, "Trap, catch and trail feedback").
+    bird: { level: 1, item: I.BIRD_SNARE, face: 2, respawnTicks: 6, landing: 5171, laysOnTimer: true, lureRange: 2, idle: loc("hunting_ojibway_trap"), failing: loc("hunting_ojibway_trap_failing"),
       fail: loc("hunting_ojibway_trap_broken"), animation: 5208, layTicks: 3, layMessage: "You begin setting up the trap.", laySound: 2646,
       dismantle: 5207, trappingSound: 2637, fullSound: 2625, collapse: ["The bird snare that you laid has fallen over.", core.ChatType.GAME] },
     box: { level: 27, item: I.BOX_TRAP, idle: loc("hunting_boxtrap_empty"), failing: loc("hunting_boxtrap_failing"),

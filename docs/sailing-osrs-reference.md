@@ -631,7 +631,7 @@ Refusals, each with sound 2277:
 - **Shipyard:**
   - The shown boat, and the owner while aboard it, are shown only to the owner. Other players in the shipyard see neither.
   - "Shipwright assistance" (paying to build without the Construction level) isn't built yet.
-  - Facilities are built, removed and replaced there. At sea the cargo hold, salvaging hooks and station, wind and gale catchers, cannons, range, anchor and crystal extractor work (docs/sailing.md); the inoculation station, chum stations, nets, fathom stone, bosun's workbench and eternal brazier are only placed.
+  - Facilities are built, removed and replaced there. At sea the cargo hold, salvaging hooks and station, wind and gale catchers, cannons, range, anchor and crystal extractor work, and the inoculation station and eternal brazier keep their hazards off (docs/sailing.md); the chum stations, nets, fathom stone and bosun's workbench are only placed.
   - Guessed rather than captured for facilities:
     - "Replace it." opens the hotspot's options, and building over a facility replaces it without a refund;
     - a hotspot's Build and a facility's Modify do nothing away from the shipyard;

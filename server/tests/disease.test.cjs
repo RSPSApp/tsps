@@ -146,3 +146,18 @@ test('reapplying resets to the new value; death cures it; an inoculation bracele
   ticks(30);
   assert.equal(again.value(), 29);
 });
+
+test('reapplied with keepClock (fetid water, every 6 ticks) it is back at its value and still drains every 30', () => {
+  const f = setup('diseasefetid');
+  emit('disease:inflict', { player: f.player, value: 2, keepClock: true });
+  ticks(6);
+  emit('disease:inflict', { player: f.player, value: 20, keepClock: true });
+  assert.equal(f.value(), 20);
+  assert.deepEqual(f.messages, ['You have become diseased!'], 'said once');
+  for (let i = 0; i < 4; i++) {
+    ticks(6);
+    emit('disease:inflict', { player: f.player, value: 20, keepClock: true });
+  }
+  ticks(1);
+  assert.equal(drained(f.player), 4, 'the first drain came 30 ticks after the first infection');
+});

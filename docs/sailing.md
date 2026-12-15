@@ -198,7 +198,7 @@ tsps has no world views, but it has `PrivateArea` (used by Construction's house)
   - on a cannon or making repairs: see Combat below.
   - not done yet: trawling or a crewmate working the wind catcher (they go there and stand; live's switch it on and off).
   - level-up unlock boxes: each level's picture(s) beside its text, as live (`plugins/interface/data/level-up-pictures.json`, see [settings.md](settings.md)).
-- developer commands: `::maxboat [default|salvaging|combat|fishing]` gives the boat being customised in the shipyard (else the active one) every part's best tier and a preset's facilities, replacing what was built (not while aboard it; the shipyard's display is rebuilt); `::raft`, `::skiff` and `::sloop` give a boat docked at The Pandemonium, `::pandemonium` teleports to its gangplank, `::sailingtools` shows every tool in the cargo hold's tools compartment (their quests don't exist yet), and `::boatmats <hull|keel|sails|helm> <tier> [boat]` or `::boatmats facility <name>` spawns a part's or facility's materials for the shipyard. The dock is where xrsps's raft docks (gangplank 59836 at 3070, 2987); the Pandemonium quest comes later. Junior Jim's Buy-boat opens the Boat Emporium omnishop (`BoatShop.Sailing.js`), and the boat is moored at his dock
+- developer commands: `::maxboat [default|salvaging|combat|fishing]` gives the boat being customised in the shipyard (else the active one) every part's best tier, the eternal brazier and a preset's facilities, replacing what was built (not while aboard it; the shipyard's display is rebuilt); `::raft`, `::skiff` and `::sloop` give a boat docked at The Pandemonium, `::pandemonium` teleports to its gangplank, `::sailingtools` shows every tool in the cargo hold's tools compartment (their quests don't exist yet), and `::boatmats <hull|keel|sails|helm> <tier> [boat]` or `::boatmats facility <name>` spawns a part's or facility's materials for the shipyard. The dock is where xrsps's raft docks (gangplank 59836 at 3070, 2987); the Pandemonium quest comes later. Junior Jim's Buy-boat opens the Boat Emporium omnishop (`BoatShop.Sailing.js`), and the boat is moored at his dock
 
 ## Sea hazards
 
@@ -213,6 +213,17 @@ own boat is checked once a tick, after the boats move.
 | Crystal-flecked | adamant keel | 20 to the boat every 6 ticks, spotanim 3333 by it, sound 3821 | beta 1001238, Wiki |
 | Profane | nothing | 5 to the boat, the player and their Prayer every 12 ticks, 7 to a player with no Prayer left; no prayers; sound 10454 | beta 1001238, Wiki |
 | Sunbaked | nothing | a warning, then 1 to 13 to the player every 18 ticks | 944 (the warning), beta 381 and 1001238, Wiki |
+| Fetid | inoculation station | a warning; after *18 ticks* 5 to the player every *6*, and disease (from *20*) | 948, 3467 (the warning), Wiki |
+| Tangled kelp | adamant helm | 4 to the boat every *6 ticks* | Wiki |
+| Icy | eternal brazier | a warning, the crew frozen; after *18 ticks* the player frozen, and *2, 4, 6... up to 10* to them and the boat every *6* | 1029 (the warning), Wiki |
+| Eternal cold | nothing | 50 to the boat every *15 ticks*, the crew frozen; after *18* the player frozen, and *4, 8, 12... up to 20* to them every *6* | 951 (the first hit), Wiki |
+| Scalding | nothing | 10 to the boat, 4 to the player and a burn every tick | Wiki |
+
+The numbers in *italics* are ours: no recording stays in those waters long enough, and the Wiki gives no
+timing ("every few ticks", "soon afterwards", "increasing damage"). Recorded boats left fetid water after
+7 ticks and icy seas after 15 with only the warning; 18 is the sunbaked seas' wait. 951's boat was in the
+eternal cold for 9 to 15 ticks and was hit once, so 15 follows the reefs. To replace them, record some 60
+ticks in each without the part for it.
 
 - The first effect comes as the boat enters. The count runs on outside: coming straight back neither
   adds a hit nor skips one (3467 ticks 10112-10117).
@@ -220,7 +231,13 @@ own boat is checked once a tick, after the boats move.
   3 tiles a tick to half of one).
 - The crew panic (position 1, all five crew slots and those aboard on the side panel), dropping their
   jobs; those at a hook say "It's not safe to salvage while in hazardous waters." (958, 959). They take
-  no orders until the boat picks up speed outside, its second safe tick, and are idle then (940, 3467).
+  no orders until the boat picks up speed outside, its second safe tick, and are idle then (940, 3467). In icy seas and the eternal cold they
+  freeze instead: spotanim 369, no animation, no word from those at a hook (1029, 951).
+- A frozen player can't walk, but at the helm can still steer out; away from it, a teleport is the way out. Leaving the waters or the boat
+  thaws them (ours). They show the crew's spotanim (ours).
+- A Sanfew serum's immunity keeps the disease off, not the damage (Wiki). Each effect puts
+  the disease back at its worst (Wiki) without restarting its 30-tick clock, or it would never drain (ours).
+- The burn is the shared one (`Burns.plugin.js`): at most 5 stacks, and it outlasts the waters. Nobody is credited with it.
 - A wreck in waters the boat isn't safe in can't be salvaged, from outside them either (1002499).
   Protected boats salvage there as anywhere (3538 and many others).
 - Lightning clouds slow any boat, but do 3 to 5 damage at storm resistance 1 and a blocked 0 at 2 (939, 940).
@@ -232,11 +249,12 @@ own boat is checked once a tick, after the boats move.
   fall there too (ours, as is a guest's grave by the host's last gangplank). A player whose boat sinks
   before their death takes effect is ashore by then, and dies there as anyone does (ours).
 - **Areas** (`data/sea-hazards.json`): the cache has none, only the hazards' scenery, so each is a
-  polygon around its scenery, fitted to some 45 recorded crossings (nearly all within about 1.5 tiles, one off Crandor within 2) and to the charting
+  polygon around its scenery, fitted to some 50 recorded crossings (nearly all within about 1.5 tiles, one off Crandor within 2) and to the charting
   tasks the cache tags with a hazard. In the beta, boats left the profane and sunbaked waters sooner
-  than today's scenery ends; the areas follow the scenery.
-- Where the profane and sunbaked waters touch, the profane ones count (ours).
-- The sunbaked count is the boat's while it is out: logging back in at sea starts it over with the
+  than today's scenery ends; the areas follow the scenery. One task tagged icy (Winter's Edge's current duck) starts 24 tiles
+  south of the ice. Kelp and scalding waters have no recorded crossing.
+- Where two areas touch, the first in the file counts (ours); the eternal cold has icy scenery in it too.
+- The counts are the boat's while it is out: logging back in at sea starts them over, with the
   warning. Live's isn't known.
 - The Wiki's general text has hazards slow every ship; its stormy seas don't, nor do the recordings (3834, 1002175).
 - Recorded difference: the beta's crystals didn't slow the boat; the Wiki says they do. Thirst
@@ -248,7 +266,7 @@ own boat is checked once a tick, after the boats move.
   gives; when crew start waving or crying, and which; 6 to 10 from lightning without storm
   resistance; a crewmate's refusal of a wreck out in unsafe waters. The player's hit shows a tick
   after the boat's (live: the same tick).
-- Not there yet: fetid, icy, eternal cold, kelp and scalding waters.
+- Not there: the cursed seas, whose effects the Wiki doesn't know.
 
 ## Combat
 

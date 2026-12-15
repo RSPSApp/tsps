@@ -609,7 +609,7 @@ test('diary tasks follow successful native gameplay actions', async t => {
     player.getUpdateFlag().reset();
     assert.equal(Rewards.talkTo({ player, definition: { getName: () => diary.npc, getId: () => 0 } }), true);
     assert.equal(inventory.getAmount(easyId), 0);
-    assert.equal(inventory.getAmount(mediumId), 3, 'the old and existing medium copies remain alongside the claimed reward');
+    assert.equal(inventory.getAmount(mediumId), 2, 'the upgraded easy copy and the existing medium copy remain, with no extra copy added');
     assert.deepEqual(inventory.getItems().find((item) => item.getId() === mediumId && item.getMeta()?.['diary-test'])?.getMeta(), { 'diary-test': 'preserved' });
     assert.equal(equipment.getItems()[slot].getId(), mediumId);
     assert.notDeepEqual(easyDefence, mediumDefence);
@@ -634,13 +634,50 @@ test('diary tasks follow successful native gameplay actions', async t => {
     assert.equal(Rewards.talkTo({ player, definition: { getName: () => diary.npc, getId: () => 0 } }), true);
     assert.equal(inventory.getAmount(easyId), 0);
     assert.equal(inventory.getAmount(mediumId), 0);
-    assert.equal(inventory.getAmount(hardId), 4, 'all prior and same-tier copies survive the next upgrade');
+    assert.equal(inventory.getAmount(hardId), 2, 'every owned prior copy is upgraded and no extra copy is added');
     assert.equal(equipment.getItems()[slot].getId(), hardId);
     assert.deepEqual(player.getBonusManager().getDefenceBonus(), expectedHard.getBonusManager().getDefenceBonus());
     assert.equal(player.getUpdateFlag().flagged(core.Flag.APPEARANCE), true);
     assert.equal(bank0.getAmount(easyId) + bank1.getAmount(mediumId), 0);
     assert.equal(bank2.getAmount(hardId), 4, 'two lower tiers merge into the existing hard-tier stack across tabs');
     assert.equal(core.Bank.usedSlots(player), 1);
+  });
+
+  await t.test('claiming a higher diary tier hands out one reward item, upgrading an owned copy instead of adding another (#7938)', () => {
+    const diary = Data.BY_KEY.get('wilderness');
+    const easyId = diary.tiers.easy.rewardItems[0];
+    const mediumId = diary.tiers.medium.rewardItems[0];
+    const claim = (player) => assert.equal(Rewards.talkTo({ player, definition: { getName: () => diary.npc, getId: () => 0 } }), true);
+    const readyForMedium = (player) => {
+      for (const task of diary.tiers.easy.tasks) Progress.completeTask(player, diary, task.key);
+      Progress.claimTier(player, diary, 'easy');
+      for (const task of diary.tiers.medium.tasks) Progress.completeTask(player, diary, task.key);
+    };
+
+    const carrying = actor(3210, 3200);
+    readyForMedium(carrying);
+    carrying.getInventory().setItem(0, new core.Item(easyId, 1));
+    claim(carrying);
+    assert.equal(carrying.getInventory().getAmount(mediumId), 1, 'the carried sword is upgraded, with no second copy');
+    assert.equal(carrying.getInventory().getAmount(easyId), 0);
+
+    const lost = actor(3211, 3200);
+    readyForMedium(lost);
+    claim(lost);
+    assert.equal(lost.getInventory().getAmount(mediumId), 1, 'a lost sword is replaced by the claim');
+
+    const placeholder = actor(3212, 3200);
+    readyForMedium(placeholder);
+    placeholder.getBank(0).setItem(0, new core.Item(easyId, 0));
+    claim(placeholder);
+    assert.equal(placeholder.getInventory().getAmount(mediumId), 1, 'an empty bank placeholder is not an owned sword');
+
+    const banked = actor(3213, 3200);
+    readyForMedium(banked);
+    banked.getBank(0).setItem(0, new core.Item(easyId, 1));
+    claim(banked);
+    assert.equal(banked.getInventory().getAmount(mediumId), 0, 'a banked sword is upgraded in the bank, not duplicated into the inventory');
+    assert.equal(banked.getBank(0).getAmount(mediumId), 1);
   });
 
   const TEA = 'steal-from-the-tea-stall-in-varrock';

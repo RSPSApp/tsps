@@ -31,7 +31,7 @@ function meetsRequirement(player, requirement) {
 
 function upgradeOwnedRewards(player, diary, tier) {
   const tierIndex = TIERS.indexOf(tier);
-  if (tierIndex <= 0) return;
+  if (tierIndex <= 0) return false;
 
   const rewardItemId = diary.tiers[tier].rewardItems[0];
   const previousItemIds = new Set(TIERS.slice(0, tierIndex)
@@ -58,6 +58,8 @@ function upgradeOwnedRewards(player, diary, tier) {
   for (const [tab, bank] of player.getBanks().entries()) {
     if (tab !== searchTab && bank) bankTabs.push(bank);
   }
+  // A zero-amount placeholder is not a copy the player owns, so it must not stand in for the reward.
+  const bankOwnedOld = bankTabs.some((bank) => bank.getItems().some((item) => item && item.getAmount() > 0 && previousItemIds.has(item.getId())));
   const bankChanged = upgradeBankRewards(bankTabs, previousItemIds, rewardItemId);
 
   if (inventoryChanged) inventory.refreshItems();
@@ -67,6 +69,7 @@ function upgradeOwnedRewards(player, diary, tier) {
     equipment.refreshItems();
   }
   if (bankChanged && pluginApi.core.Bank.isOpen(player)) player.getBank(0).refreshItems();
+  return inventoryChanged || equipmentChanged || bankOwnedOld;
 }
 
 function upgradeBankRewards(banks, previousItemIds, rewardItemId) {
@@ -130,8 +133,12 @@ function grant(player, diary, tier, generation) {
       : "You can no longer claim this reward.");
     return false;
   }
-  upgradeOwnedRewards(player, diary, tier);
-  for (const id of items) inventory.adds(id, 1);
+  // An owned lower-tier copy was upgraded in place and is now this tier's item: do not hand out another.
+  const upgraded = upgradeOwnedRewards(player, diary, tier);
+  for (const id of items) {
+    if (upgraded && id === items[0]) continue;
+    inventory.adds(id, 1);
+  }
   Progress.claimTier(player, diary, tier);
   return true;
 }

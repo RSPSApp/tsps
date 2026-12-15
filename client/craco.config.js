@@ -17,6 +17,7 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 
 const JsonMinimizerPlugin = require("json-minimizer-webpack-plugin");
+const { shouldShowRuntimeError } = require("./config/devRuntimeErrors");
 const evalSourceMapMiddleware = require("react-dev-utils/evalSourceMapMiddleware");
 const noopServiceWorkerMiddleware = require("react-dev-utils/noopServiceWorkerMiddleware");
 const redirectServedPath = require("react-dev-utils/redirectServedPathMiddleware");
@@ -217,21 +218,7 @@ module.exports = {
                     ...devServerConfig.client?.overlay,
                     errors: true,
                     warnings: false,
-                    runtimeErrors: (error) => {
-                        if (error instanceof DOMException && error.name === "AbortError") {
-                            return false;
-                        }
-                        // Browser-injected scripts on mobile (autofill/password managers and
-                        // translate helpers in iOS browsers) can throw from their own focus
-                        // handlers while our focus() call is on the stack. WebKit masks those
-                        // as an opaque "Script error." with no source, and our own scripts are
-                        // same-origin, so this is never our exception.
-                        var message = error && typeof error === "object" ? error.message : undefined;
-                        if (typeof message === "string" && /^Script error\.?$/.test(message.trim())) {
-                            return false;
-                        }
-                        return true;
-                    },
+                    runtimeErrors: shouldShowRuntimeError,
                 },
             },
             setupMiddlewares: (middlewares, devServer) => {

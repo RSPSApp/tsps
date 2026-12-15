@@ -150,6 +150,7 @@ function fakePlayer({ combat = 100, total = 1500, at = new Location(2192, 2842, 
       getCurrentLevel: (skill) => levels[skill.getName?.() ?? skill] ?? 99, getMaxLevel: () => 99,
       setCurrentLevel(skill, level) { levels[skill.getName?.() ?? skill] = level; return this; },
       addExperience(skill, xp) { p.xp = [...(p.xp ?? []), [skill.getName?.() ?? String(skill), xp]]; return this; },
+      canGainExperience: () => !p.xpLocked,
     }),
     getPacketSender() {
       const sender = {
@@ -929,6 +930,14 @@ test('experience: floor(L*L/600) * 30 a token at 99, from level 30; tokens and l
   button('confirm_xp')({ player: p, slot: 6 });
   assert.equal(zealTokens(p), 5, '100 tokens refused');
   assert.equal(p.messages.length, said, 'the client has already said why');
+  // Issue 7941: when the experience can't land, the tokens stay.
+  Common.addVarp(p, 'zeal_tokens', 10);
+  p.xpLocked = true;
+  button('confirm_xp')({ player: p, slot: 5 });
+  assert.equal(zealTokens(p), 15, 'kept when the XP is refused');
+  assert.equal(p.messages.at(-1), 'You cannot gain experience in that skill right now.');
+  p.xpLocked = false;
+  Common.addVarp(p, 'zeal_tokens', -10);
   p.getSkillManager = () => ({ getMaxLevel: () => 29, getCurrentLevel: () => 29, addExperience() { throw new Error('no'); } });
   button('confirm_xp')({ player: p, slot: 24 });
   assert.equal(zealTokens(p), 5, 'under level 30 refused');

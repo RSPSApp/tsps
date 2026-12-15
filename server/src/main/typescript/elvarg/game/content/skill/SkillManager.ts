@@ -133,7 +133,7 @@ export class SkillManager {
         if (!skill || typeof skill.getIndex !== "function" || !Number.isFinite(experience) || experience <= 0) {
             return false;
         }
-        const gate = PluginManager.emitCanGainExperience(this.player, skill, experience);
+        const gate = PluginManager.emitCanGainExperience(this.player, skill, experience, true);
         if (gate.allow === false) return false;
         const rate = multipliers ? GameConstants.EXPERIENCE_MULTIPLIER * gate.multiplier : 1;
         if (Math.floor(experience * rate * 10 + 1e-6) / 10 <= 0) return false;

@@ -131,5 +131,9 @@ module.exports = {
     api.onCustomEvent("welcome-screen:skip", (event) => {
       if (Spawn.isScriptedBot(event.player)) event.skip = true;
     });
+    // Nor is anyone there to hear Death's first-death tutorial: our bots die as players who have met him.
+    api.onCustomEvent("deaths-office:skip-tutorial", (event) => {
+      if (Spawn.isScriptedBot(event.player)) event.skip = true;
+    });
   },
 };

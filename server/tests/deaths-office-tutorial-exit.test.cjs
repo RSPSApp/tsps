@@ -11,6 +11,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const Entrances = require("../plugins/areas/deathsoffice/Entrances.DeathsOffice");
+const { SCRIPT_BOT_ATTRIBUTE } = require("../plugins/bots/Spawn.Bots");
 
 let core;
 let exitOverride = null;
@@ -74,11 +75,12 @@ test("stepping into the office tells the league (Visit Death's Domain, rsprox 17
   assert.deepEqual(seen, [player]);
 });
 
-test("a bot's first grave skips Death's tutorial (nothing would answer him); a player's goes to it", (t) => {
+test("a scripted bot's first grave skips Death's tutorial (the bots plugin answers deaths-office:skip-tutorial); a player's goes to it", (t) => {
   const api = PM.createApi("DeathsOfficeTutorialBotTest");
   const firstGrave = (player) => { const ask = { player, accepted: false }; api.emitCustomEvent("gravestones:first-grave", ask); return ask.accepted; };
   assert.equal(firstGrave(actor(t)), true);
   const bot = actor(t);
   bot.setPlayerBot(true);
+  bot.setAttribute(SCRIPT_BOT_ATTRIBUTE, true);
   assert.equal(firstGrave(bot), false);
 });

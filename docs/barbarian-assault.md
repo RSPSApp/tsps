@@ -8,6 +8,15 @@
 - Behaviour: [Barbarian Assault](https://oldschool.runescape.wiki/w/Barbarian_Assault),
   [Strategies](https://oldschool.runescape.wiki/w/Barbarian_Assault/Strategies) and
   [Gambles](https://oldschool.runescape.wiki/w/Barbarian_Assault/Gambles).
+- Rewards: [Gambles, revision 15338353](https://oldschool.runescape.wiki/w/Barbarian_Assault/Gambles?oldid=15338353)
+  (tiers, tables, rares, clue, pet, collection log),
+  [Transcript:Commander Connad, revision 15123652](https://oldschool.runescape.wiki/w/Transcript:Commander_Connad?oldid=15123652)
+  (the gamble conversation and the wave reset question),
+  [Honour points, revision 15300924](https://oldschool.runescape.wiki/w/Honour_points?oldid=15300924)
+  (wave 10 puts the player back on wave 1) and
+  [Barbarian Assault, revision 15404822](https://oldschool.runescape.wiki/w/Barbarian_Assault?oldid=15404822)
+  (the 11 September 2014 wave reset). The reward shop itself is cache 243's interface 491:
+  scripts 1364-1374 and enums 1403-1408.
 - Ids: the active cache (`server/target.txt`), read with `yarn dump:widget` and the
   generated `NpcIdentifiers` / `ItemIdentifiers` / `ObjectIdentifiers` files.
 - RSProx: the archive was searched for `Barbarian Assault`, the Penance NPC names and
@@ -74,16 +83,69 @@ Points for waves 1-9 (Wiki formulas):
 - Kandarin hard diary pays 10% more (checked from the claimed diary rewards).
 - Wave 10 pays 80 in the player's role and 5 in each other role.
 
-Honour points are stored per role (cap 5,000) and mirrored to varbits 4759-4762;
-role levels are varbits 3251/3253/3254/3255. The reward shop uses the cache's
-`Honour Points` currency, charging the price in every role, and refuses the
-Queen-gated armour until the player has a Queen kill. The stock and prices are a
-`shops` definition source registered by `Shop.BarbarianAssault.js`; the generated
-`shops.json` row keeps only its canonical empty stock and the Commander Connad
-binding, so reimporting the canonical data cannot erase the minigame shop.
+Honour points are stored per role (cap 5,000). The client reads each role's points as
+`512 * extra + base` (scripts 1371-1374), so they are sent split: the remainder after 512 to
+varbits 4759-4762 and the multiples of 512 to varbits 4763-4766. Role levels are
+varbits 3251/3253/3254/3255. Queen kills are sent the way script 1370 adds them up:
+sixteens to varbit 2460, pairs to varbit 4767 and the odd one to the reward shop's
+varp 263. The high gamble count is varbit 4768.
 
-High gambles cost 500 points from one chosen role, using the same balances as
-the reward shop and role upgrades. Points cannot be combined across roles.
+### Reward shop (interface 491)
+
+Commander Connad's `Get-rewards`, and "Can I trade some of my points?" when talking to
+him, open the cache's reward shop, interface 491 (`Rewards.BarbarianAssault.js`). Its
+sixteen rows come from the cache: role level-ups (rows 1-4), the penance items (5-12),
+the granite body (13) and the low, medium and high gambles (14-16). `Select` on a row
+keeps it only when the client would select it too (script 1368: affordable by script
+1369's rules and, for rows 5-10, 13 and 16, a Queen kill by enum 1404). `Accept` takes
+the kept row and checks it again:
+
+- a level-up costs that role's points, as before;
+- a penance item costs its price in every role and needs a free slot; rows 5-10 need
+  a Queen kill. The stock and prices are `SHOP_STOCK`, and the item is credited to
+  the collection log;
+- the granite body costs 95,000 coins after a Queen kill and is credited to the
+  collection log;
+- a gamble asks which role pays (Gambles below).
+
+The generic `shops` definition stays registered by `Shop.BarbarianAssault.js`, so the
+generated `shops.json` row (its canonical empty stock and the Commander Connad binding)
+cannot erase it, but Get-rewards now opens interface 491 first.
+
+The shop reads the player's wave from varp 262, which the server keeps per player in
+`barbarian-assault:wave`. This server starts every match at wave 1, so the saved wave
+follows the match: it is the wave being played when a wave starts, goes up by one
+when a wave is won, goes back to 1 after wave 10, and stays the same when a wave is
+lost. Connad's "Could I have my current wave reset to one?" also puts it back to 1.
+
+### Gambles
+
+`Gambles.BarbarianAssault.js`, from the Wiki's Gambles page (revision 15338353):
+
+| Gamble | Cost, from one role | Requirement |
+| --- | --- | --- |
+| Low | 200 | wave 3 or higher |
+| Medium | 400 | wave 6 or higher |
+| High | 500 | one Queen kill |
+
+Each tier's table has 32 entries at 1/32, with the noted entries handed over noted.
+The high gamble first rolls a dragon med helm and a dragon chainbody at 1/16,000
+each; it also always rolls an elite clue at 1/15 (through Treasure Trails, as the
+Barrows chest does) and the Penance pet at 1/1000 (through the pet system). A granite
+helm or dragon chainbody from a gamble is credited to the collection log; the pet
+credits itself.
+
+Accepting a gamble asks "Which points would you like to spend?" with the four roles,
+as Commander Connad's transcript (revision 15123652) has it. The chosen role pays,
+the prize goes into the inventory and the tier's count goes up. Then Connad's opening
+line and one of the transcript's three reveals play, and the item box closes it with
+"[Low/Medium/High] level gamble count: [X].". The counts are saved per tier
+(`barbarian-assault:low-gambles`, `barbarian-assault:medium-gambles` and
+`barbarian-assault:high-gambles`); the high count is also the varbit and the
+collection log's Barbarian Assault count.
+
+Gambles and role upgrades spend the same role balances as the reward shop.
+Points cannot be combined across roles.
 The old `barbarian-assault:honour` aggregate is no longer spendable or persisted:
 it duplicated role earnings without recording shop purchases or role upgrades,
 so converting it would restore points players have already spent. Existing
@@ -132,6 +194,16 @@ floor drop would leave an untracked copy behind.
   defender brings them/the world spawn stays as the cache places it.
 - Joining a game (role choice, the ladder) is not gated on Captain Cain yet, and
   the tutorial itself is not modelled; see Newcomer gate below.
+- The reward shop's server side is ours. The capture that opens interface 491 was not
+  read for it, so the events it gets (`op1` on the sixteen rows and on Accept) come
+  from the interface's own options, and a click the client would refuse is ignored.
+- A gamble's refusals are ours, because the Wiki gives no lines: a missing Queen kill,
+  wave or role points, or a full inventory refuses it before any points are spent.
+  A low or medium gamble needs one free slot; a high one needs two, because it can add
+  a clue. The role pays and the prize is handed over when the role is chosen, before
+  the reveal plays, so closing the chat early loses nothing.
+- The Wiki has no reply for resetting a wave above 1; ours is the game message "Your
+  current wave has been reset to one."
 
 ## Newcomer gate (Captain Cain)
 

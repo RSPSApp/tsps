@@ -1166,6 +1166,8 @@ export class CombatFactory {
             combatType !== CombatType.MELEE &&
             target.getBlockAnim() >= 0 &&
             method?.playsBlockAnimation?.() !== false &&
+            // An Ancient spell queued its victims' blocks at the cast (MagicCombatMethod.queueAncientImpact).
+            resolvedHit.getQueuedImpact?.().block !== true &&
             target.getHitpoints() >
                 target.getCombat().getHitQueue().getQueuedDamage() + damage
         ) {

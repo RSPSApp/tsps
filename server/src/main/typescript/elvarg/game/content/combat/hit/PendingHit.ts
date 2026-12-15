@@ -113,6 +113,16 @@ export class PendingHit {
     private requireFirstAccurate = false;
     /** Spell selected when this hit was launched; the caster may clear it before impact. */
     private spell: CombatSpell | null = null;
+    /**
+     * False for the extra victims a burst or barrage catches around the target it was cast on. Only
+     * MagicCombatMethod sets it: every other hit, a chinchompa's blast victims included, keeps true.
+     */
+    private primaryTarget = true;
+    /**
+     * What of this hit's landing was already sent at the cast, delayed to the impact: an Ancient spell sends
+     * every victim's impact (or splash) graphic, block animation and sound on the cast tick.
+     */
+    private readonly queuedImpact = { graphic: false, sound: false, block: false };
     /** A roll hook (Verac's set) let this hit through protection prayers. */
     private protectionBypassed = false;
     /** Attack kind whose protection prayer is checked when the hit lands. */
@@ -256,6 +266,21 @@ export class PendingHit {
     public setSpell(spell: CombatSpell | null): PendingHit {
         this.spell = spell;
         return this;
+    }
+
+    /** False when this is an extra victim a burst or barrage caught, not the target it was cast on. */
+    public setPrimaryTarget(primary: boolean): PendingHit {
+        this.primaryTarget = primary;
+        return this;
+    }
+
+    public isPrimaryTarget(): boolean {
+        return this.primaryTarget;
+    }
+
+    /** The parts of this hit's landing already sent at the cast (see queuedImpact); the landing skips them. */
+    public getQueuedImpact(): { graphic: boolean; sound: boolean; block: boolean } {
+        return this.queuedImpact;
     }
 
     public getHits(): HitDamage[] {

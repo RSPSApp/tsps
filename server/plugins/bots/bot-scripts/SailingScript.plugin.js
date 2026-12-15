@@ -26,12 +26,12 @@ function raisedInView(sdk, spots) {
 
 async function board({ sdk, actions }) {
   const S = sdk;
-  const { dock } = S.sailing(S.self());
+  const dock = S.sailingDock();
   const walked = await actions.walkTo(dock.x, dock.y, 2, { z: dock.z, timeoutTicks: 3000 });
   if (!walked.success) throw new Error(`Cannot get to The Pandemonium: ${walked.message}`);
   await actions.interactLoc(/^Gangplank$/, "Board");
-  await sdk.waitForCondition(() => S.sailing(S.self()).aboard, 10).catch(() => null);
-  if (!S.sailing(S.self()).aboard) throw new Error("Could not board the boat");
+  await sdk.waitForCondition(() => S.aboard(S.self()), 10).catch(() => null);
+  if (!S.aboard(S.self())) throw new Error("Could not board the boat");
 }
 
 /** Takes the helm and sails for the wreck (the route keeps the hull off the land) until within STOP_TILES of it. */
@@ -47,15 +47,14 @@ async function run(ctx) {
   const { sdk, actions, params, log, state } = ctx;
   const S = sdk;
   const self = S.self();
-  if (!S.sailing(self).boats) throw new Error("The bot owns no boat (its plan's setup gives one: boat: \"raft\")");
   const level = S.maxLevel(self, "sailing");
   const xpAtStart = sdk.getSkillXp("Sailing");
   while (!params.xp || sdk.getSkillXp("Sailing") - xpAtStart < params.xp) {
-    if (!S.sailing(self).aboard) await board(ctx);
+    if (!S.aboard(self)) await board(ctx);
     if (sdk.getInventory().length >= 28) {
       for (const name of new Set(sdk.getInventory().map((item) => item.name))) if (SALVAGE.test(name)) await actions.dropItem(name);
     }
-    const at = S.sailing(self).at;
+    const at = S.boatAt(self);
     // A raised wreck in view first; else sail to the nearest spot where one can rise (the wiki's map) and look again there.
     const spots = S.salvageSites();
     state.looked ??= new Map();
@@ -70,10 +69,10 @@ async function run(ctx) {
       }
       await sail(ctx, spot);
       state.looked.set(`${spot.x},${spot.y}`, Date.now());
-      wreck = nearestWreck(raisedInView(sdk, spots), S.sailing(self).at ?? at, level, params.range);
+      wreck = nearestWreck(raisedInView(sdk, spots), S.boatAt(self) ?? at, level, params.range);
       if (!wreck) continue;
     }
-    if (near(S.sailing(self).at ?? at, wreck) > STOP_TILES + 2) await sail(ctx, wreck);
+    if (near(S.boatAt(self) ?? at, wreck) > STOP_TILES + 2) await sail(ctx, wreck);
     const hook = sdk.getNearbyLocs({ radius: 10 }).find((loc) => /salvaging hook/i.test(loc.name) && (loc.options ?? []).includes("Deploy"));
     if (!hook) throw new Error("The boat has no salvaging hook");
     const before = sdk.getInventory().length;

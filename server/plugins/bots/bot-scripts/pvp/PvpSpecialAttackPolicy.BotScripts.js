@@ -317,15 +317,12 @@ function tryActivateSpecial(player, target) {
   S.client(player).sendSetAutocast(null);
   const before = S.specialActive(player);
   const beforePercentage = S.specialEnergy(player);
-  const beforeQueued = S.specialQueued(player);
   PvpEffects.specialAttack(player);
   const afterActivated = S.specialActive(player);
   const afterPercentage = S.specialEnergy(player);
-  const afterQueued = S.specialQueued(player);
   return (
     before !== afterActivated ||
     afterActivated === true ||
-    afterQueued !== beforeQueued ||
     afterPercentage < beforePercentage
   );
 }
@@ -431,7 +428,7 @@ function maybeUseSpecialAttack(context) {
   // Recheck queued specials even while the review timer is cooling down.
   const S = server();
   if (!canSpecTarget(player, target, S.special(player)) &&
-      (S.specialActive(player) || S.specialQueued(player))) {
+      S.specialActive(player)) {
     S.client(player).sendSpecialAttack();
   }
 

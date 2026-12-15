@@ -212,7 +212,7 @@ function createInteractObjectAction(spec) {
       state.progressAt = nowMs;
     }
     // Keep walking the current leg: re-randomising every tick zig-zags the bot.
-    if (S.walkQueueSize(bot) > 0) {
+    if (S.moving(bot)) {
       return;
     }
     const home = state.searchTarget ?? routineState?.home ?? { x: here.x, y: here.y };
@@ -234,7 +234,7 @@ function createInteractObjectAction(spec) {
     const target = stateFor(bot).target;
     S.log("bot_brain_interact_debug", {
       username: S.name(bot), detail, x: loc?.x ?? null, y: loc?.y ?? null,
-      queue: S.walkQueueSize(bot), target: target ? `${target.id}@${target.x},${target.y}` : null,
+      queue: S.moving(bot), target: target ? `${target.id}@${target.x},${target.y}` : null,
     });
   }
 
@@ -271,7 +271,7 @@ function createInteractObjectAction(spec) {
       if (untilAnyItem.some((itemId) => amountOf(bot, itemId) > 0)) {
         return "success";
       }
-      if (S.skillActive(bot)) {
+      if (S.animating(bot)) {
         debug(bot, "busy");
         return "running";
       }
@@ -299,7 +299,7 @@ function createInteractObjectAction(spec) {
           username: S.name(bot),
           target: `${object.id}@${object.x},${object.y}`,
           far: state.searchTarget ? `${state.searchTarget.x},${state.searchTarget.y}` : "none",
-          queue: S.walkQueueSize(bot), failed: state.failedClicks, x: loc.x, y: loc.y,
+          queue: S.moving(bot), failed: state.failedClicks, x: loc.x, y: loc.y,
         });
       }
       const distance = Math.max(Math.abs(loc.x - object.x), Math.abs(loc.y - object.y));
@@ -307,8 +307,8 @@ function createInteractObjectAction(spec) {
         debug(bot, "force");
         return "running";
       }
-      if (S.walkQueueSize(bot) > 0) {
-        debug(bot, `queue:${S.walkQueueSize(bot)}`);
+      if (S.moving(bot)) {
+        debug(bot, `queue:${S.moving(bot)}`);
         return "running";
       }
       // A click walks the bot to the object, and a new click before it arrives starts that walk

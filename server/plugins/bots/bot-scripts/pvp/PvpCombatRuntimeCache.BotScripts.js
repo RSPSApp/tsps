@@ -11,7 +11,7 @@ const { KIT_DEFINITIONS } = require("./PvpKits.BotScripts");
 // Resolve from the loadout, not autocast: Wilderness weapon switches clear autocast.
 function resolveOffensiveSpell(player) {
   const S = server();
-  const presetSpell = S.presetAutocastSpell(player);
+  const presetSpell = S.autocastSpell(player);
   const spells = presetSpell ? [presetSpell] : S.spellbook(player) === "ancient"
     ? ["Ice Barrage", "Ice Blitz", "Ice Burst", "Ice Rush"]
     : [];
@@ -150,7 +150,7 @@ function classifyWeaponInterface(weaponInterface) {
 function resolveCurrentCombatType(player, weaponInterface, currentWeaponId) {
   const S = server();
   if (
-    S.castingSpell(player) != null ||
+    S.casting(player) ||
     // Another player's autocast setting is not on screen; a staff in their hands is.
     ((player !== S.self() || S.autocastSpell(player) != null) && (isStaffInterface(weaponInterface) || S.staffEquipped(player)))
   ) {
@@ -312,7 +312,7 @@ function getPvpCombatSnapshot(player, state, nowMs) {
   const currentAmmoId = getAmmoId(player);
   const S = server();
   const currentWeaponInterface = S.weaponInterface(player);
-  const castSpellId = S.castingSpell(player);
+  const castSpellId = S.casting(player);
   const autocastSpellId = S.autocastSpell(player);
   const specialActive = S.specialActive(player);
   if (

@@ -27,7 +27,7 @@ const roam = {
     const bot = S.self();
     const nowMs = ctx.nowMs ?? Date.now();
     const roaming = ctx.roam;
-    if (nowMs < roaming.nextAt || S.busy(bot) || S.walkQueueSize(bot) > 0) return undefined;
+    if (nowMs < roaming.nextAt || S.busy(bot) || S.moving(bot)) return undefined;
     const at = S.location(bot);
     const { home } = roaming;
     const radius = Math.max(0, Math.floor(ctx.params.radius));

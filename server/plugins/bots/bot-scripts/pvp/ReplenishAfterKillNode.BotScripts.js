@@ -103,8 +103,10 @@ class ReplenishAfterKillNode {
   }
 
   resolveProtectPrayerForTarget(target) {
-    const style = server().combatStyle(target);
-    return style ? data().protectingPrayer(style) : data().prayers.PROTECT_FROM_MELEE;
+    // The opponent's style as a client reads it: from the weapon it is seen wielding.
+    const weapon = String(server().weaponInterface(target) ?? "");
+    const style = /STAFF|WAND/.test(weapon) ? "magic" : /BOW|DART|KNIFE|THROW|BLOWPIPE|CHINCHOMPA/.test(weapon) ? "ranged" : "melee";
+    return data().protectingPrayer(style);
   }
 }
 

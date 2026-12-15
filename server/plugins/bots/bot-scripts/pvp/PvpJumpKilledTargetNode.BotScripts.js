@@ -94,7 +94,6 @@ class PvpJumpKilledTargetNode {
         (victim &&
           (S.target(candidate) === victim ||
             S.attacker(candidate) === victim ||
-            S.combatFollowing(candidate) === victim ||
             Briefing.damagedBy(S, candidate, victim) ||
             Briefing.damagedBy(S, victim, candidate))) ||
         false;

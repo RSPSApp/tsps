@@ -82,7 +82,7 @@ function hunt(ctx, here, nowMs) {
   let order;
   if (!quarry) {
     const to = { x: here.x + M.randomInt(-WANDER_RADIUS, WANDER_RADIUS), y: here.y + M.randomInt(-WANDER_RADIUS, WANDER_RADIUS) };
-    order = S.walkQueueSize(self) === 0 && inArena(to) ? { do: "walk", ...to, run: false } : { do: "wait" };
+    order = !S.moving(self) && inArena(to) ? { do: "walk", ...to, run: false } : { do: "wait" };
   } else if (M.tileDistance(here, S.location(quarry)) > ENGAGE_DISTANCE) {
     order = M.stepToward(here, S.location(quarry), CHASE_STEP);
   } else {

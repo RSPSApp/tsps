@@ -277,8 +277,7 @@ function tryQueuedSpecialAttack(player, target) {
   if (!player || !target) {
     return false;
   }
-  const graniteQueued = server().specialQueued(player);
-  if (!server().specialActive(player) && !graniteQueued) {
+  if (!server().specialActive(player)) {
     return false;
   }
   PvpEffects.attack(player, target);

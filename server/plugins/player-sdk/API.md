@@ -112,6 +112,7 @@ Raw reads: what the server sent the client (packets), what the cache and map say
 | `sdk.localPlayers(handle)` | The players this player's client shows (its local players), as handles. |
 | `sdk.spellbook(handle)` | The player's spellbook: "normal", "ancient" or "lunar". |
 | `sdk.nearbyPlayers(handle)` | The players near this one that the world updates it about (its update bucket), as handles. |
+| `sdk.busy(handle)` | Whether the player is busy (a dialogue, an interface, a teleport...): it cannot act. |
 | `sdk.hitpoints(handle)` | Exact hitpoints now (a client sees only a health bar, and only in combat). |
 | `sdk.healthRatio(handle)` | The health bar a client draws over a player or NPC: the fraction of its hitpoints left, in the bar's 30 steps (1 = full). A client sees this of anyone; the exact hitpoints only of itself. |
 | `sdk.overheadPrayers(handle)` | The prayers a client shows over a player's head (the overhead icon: protections, Smite, Redemption, Retribution), as an array of booleans indexed by prayer id like prayersOn; nothing else of another player's prayers. |
@@ -120,18 +121,30 @@ Raw reads: what the server sent the client (packets), what the cache and map say
 | `sdk.experience(handle, skill)` | A skill's experience. |
 | `sdk.maxLevel(handle, skill)` | A skill's base level. |
 | `sdk.frozen(handle)` | Whether the player is frozen (bound, iced, entangled). |
+| `sdk.moving(handle)` | Whether the player's own tile changed within the last two ticks (what a client sees as walking). |
+| `sdk.animating(handle)` | Whether the player's own character played an animation within the last few ticks (chopping, fishing, cooking: a client sees it work). |
+| `sdk.onCooldown(handle, kind)` | Whether an action of this kind was just done and cannot be repeated yet, from what the client saw: "food" and "potion" (an item left the inventory under the eating animation within 3 ticks; a potion is an item named with its dose), "stun" (the "You've been stunned!" line within 5 ticks). |
 | `sdk.teleblocked(handle)` | Whether the player is teleblocked. |
+| `sdk.hasVengeance(handle)` | Whether the player has Vengeance cast on it (the next hit it takes is partly returned). |
 | `sdk.vengeanceReady(handle)` | Whether Vengeance's cooldown is over for the player. |
 | `sdk.prayerActive(handle, prayerId)` | Whether a prayer (by id: sdk.data.prayers) is on for any player. |
 | `sdk.prayersOn(handle)` | Which prayers are on for the player: an array of booleans indexed by prayer id (sdk.data.prayers). |
 | `sdk.weaponInterface(handle)` | The attack-style tab of the weapon the player wields ("SHORTBOW", "STAFF", "UNARMED"...; sdk.data.item's names), or null. |
 | `sdk.staffEquipped(handle)` | Whether the player wields a staff (it may autocast). |
+| `sdk.casting(handle)` | Whether the player was seen casting a combat spell in the last few ticks (the cast animation; a client never sees which spell). |
+| `sdk.autocastSpell(handle)` | The combat spell the player autocasts, by name, or null. |
+| `sdk.special(handle)` | The special attack of the weapon the player wields (sdk.data.special's record), or null. |
 | `sdk.specialEnergy(handle)` | The player's special attack energy, in percent. |
 | `sdk.specialActive(handle)` | Whether the player's special attack is switched on. |
+| `sdk.specialStyle(handle)` | The combat style of the player's special attack ("melee", "ranged", "magic"), or null. |
+| `sdk.target(handle)` | Who the player is attacking (a handle), or null. |
+| `sdk.attacker(handle)` | Who last attacked the player and is still in combat with it (a handle), or null. |
 | `sdk.interacting(handle)` | Who the player is interacting with (facing, for an attack or a follow), as a handle, or null. |
 | `sdk.running(handle)` | Whether the player is running now (its run setting, as the client's run orb shows it). |
 | `sdk.runToggled(handle)` | Whether the player's run is switched on. |
 | `sdk.npcsNear(handle, radius)` | NPCs within `radius` of the bot, in its instance (any region, not only those near players): handles. |
+| `sdk.aboard(handle)` | Whether the player stands on a boat (its own screen shows the deck). |
+| `sdk.boatAt(handle)` | The sea tile under the boat the player is aboard (`{ x, y, z }`), or null. |
 | `sdk.presetsOpen(handle)` | Whether the presets interface (::presets, opened after a PvP death) is open for the player: a PvP player re-gears with it. |
 | `sdk.bankAmount(handle, itemId)` | The bank's items by id, over every tab: amounts, for a withdrawal plan. |
 | `sdk.bankItems(handle)` | Everything in the bank, every tab: `[{ id, amount }]`, one entry per item. |
@@ -156,6 +169,7 @@ Raw reads: what the server sent the client (packets), what the cache and map say
 | `sdk.npcClusterKeys(kind)` | The keys a cluster kind groups by (lower case): the names to ask `npcClusters` about, e.g. every attackable monster's name. |
 | `sdk.slayerTaskMonsters(taskName)` | The names of the monsters that count for a Slayer task ("birds": chicken, duck...), as the game lists their spawns. |
 | `sdk.agilityCourses()` | The Agility courses a lap can be run on, lowest level first: `{ key, name, level, obstacles: [{ index, objects }] }`, `objects` the obstacle's loc ids (alternatives share an index). Courses whose floors go in any order (the Agility Pyramid) or with an NPC or tile obstacle are left out. |
+| `sdk.sailingDock()` | Where a first boat is moored: The Pandemonium's landing, `{ x, y, z }` (the wiki's map). |
 | `sdk.salvageSites()` | Where shipwrecks can rise at sea, as the wiki's salvaging map shows them: `{ x, y, z, name, level }` for every wreck spot (`level`: the Sailing it takes). Static: it does not say which are raised now; that is seen by sailing near (a raised wreck is a "Shipwreck" loc with an Inspect option). |
 | `sdk.fishingTool(tool)` | Whether a fishing tool name is one the fishing skill knows. |
 | `sdk.fireNames()` | The names of fire objects food can be cooked on. |
@@ -178,31 +192,6 @@ Raw reads: what the server sent the client (packets), what the cache and map say
 | `sdk.setAttribute(handle, key, value)` | A plugin's state on the player itself: saves `value` (plain data) under `key` ("plugin:name") as a persisted attribute, so a script keeps what it knows about its own account with the account. Only the script's own player; never items, levels or anything else of the account (that is the plan's setup). |
 | `sdk.forceChat(handle, text)` | Bot-only: text over the player's head, without a chat message. |
 | `sdk.log(message, extra)` | Writes a line to the server log (`[bot] message`). |
-
-### Source: server (debt, only shrinks)
-
-| Signature | Description |
-|---|---|
-| `sdk.clanChannel(handle)` | The clan chat channel the player is in, or null. |
-| `sdk.busy(handle)` | Whether the player is busy (a dialogue, an interface, a teleport...): it cannot act. |
-| `sdk.timerActive(handle, name)` | Whether one of the player's game timers is running, by its name ("food", "potion", "stun", "freeze_immunity"...; the game's TimerKey names). |
-| `sdk.timerTicksLeft(handle, name)` | Ticks left on one of the player's game timers, by name (0 when it is not running). |
-| `sdk.hasVengeance(handle)` | Whether the player has Vengeance cast on it (the next hit it takes is partly returned). |
-| `sdk.combatStyle(handle)` | The style the player fights with now ("melee", "ranged", "magic"), from its weapon and spell. |
-| `sdk.castingSpell(handle)` | The combat spell the player is casting (a manual cast queued on its target), by name, or null. |
-| `sdk.autocastSpell(handle)` | The combat spell the player autocasts, by name, or null. |
-| `sdk.specialQueued(handle)` | Whether a special attack that hits at once (the granite maul's) is queued for the player. |
-| `sdk.special(handle)` | The special attack of the weapon the player wields (sdk.data.special's record), or null. |
-| `sdk.specialStyle(handle)` | The combat style of the player's special attack ("melee", "ranged", "magic"), or null. |
-| `sdk.presetAutocastSpell(handle)` | The spell the player's PvP preset autocasts, by name, or null (Wilderness weapon switches clear autocast). |
-| `sdk.target(handle)` | Who the player is attacking (a handle), or null. |
-| `sdk.attacker(handle)` | Who last attacked the player and is still in combat with it (a handle), or null. |
-| `sdk.combatFollowing(handle)` | Who the player follows to attack (a handle), or null. |
-| `sdk.following(handle)` | Who the player follows (a handle), or null. |
-| `sdk.walkQueue(handle)` | The tiles the player will walk, in order (its walk queue). |
-| `sdk.walkQueueSize(handle)` | Steps left in the player's walk queue. |
-| `sdk.sailing(handle)` | The player's Sailing: `{ boats, aboard, at, dock }`, how many boats they own, whether they are on one, the sea tile under them when they are (`{ x, y, z }`, else null), and The Pandemonium's landing, where a first boat is moored. |
-| `sdk.skillActive(handle, skill = null)` | Whether a skilling session is running: "woodcutting", "mining", "fishing", "cooking", "firemaking", "smelting"; no skill: any of them. |
 
 ## Rules
 

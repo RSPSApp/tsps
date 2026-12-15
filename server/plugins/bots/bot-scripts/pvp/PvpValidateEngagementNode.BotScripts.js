@@ -90,7 +90,7 @@ class PvpValidateEngagementNode {
     // Someone else alive and in the world holds the target (attacking, attacked by or following it).
     const occupies = (other) => !!other && other !== player && S.online(other) && S.healthRatio(other) > 0;
     const hasOtherOccupant =
-      occupies(S.target(target)) || occupies(S.attacker(target)) || occupies(S.combatFollowing(target));
+      occupies(S.target(target)) || occupies(S.attacker(target));
     if (!isMultiEngagement && hasOtherOccupant && !S.canAttack(player, target)) {
       this.setPhase?.(state, this.pvpPhase?.SEEKING ?? "seeking");
       if (pvpOnly) {

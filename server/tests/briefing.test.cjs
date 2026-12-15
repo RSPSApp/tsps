@@ -45,7 +45,7 @@ test("a script's client shows another player only on screen, and none of their p
   const server = {
     actor: "self", self: () => "me", name: (h) => h, isPlayer: () => true, location: (h) => where[h],
     playerNamed: (name) => name, online: () => true, connected: () => true,
-    specialActive: () => true, clanChannel: () => "clan", inventory: () => [1], instance: () => 7,
+    specialActive: () => true, inventory: () => [1], instance: () => 7,
   };
   const view = viewOfServer(server);
   assert.equal(view.playerNamed("near"), "near");
@@ -54,7 +54,6 @@ test("a script's client shows another player only on screen, and none of their p
   assert.equal(view.online("near"), true);
   assert.equal(view.specialActive("near"), false, "another player's special bar is not shown");
   assert.equal(view.specialActive("me"), true);
-  assert.equal(view.clanChannel("near"), null);
   assert.throws(() => view.inventory("near"), /only its own/);
   assert.equal(view.instance, undefined, "no plan fact on a script's view");
   assert.equal(planViewOf(server).instance("x"), 7, "the plan side reads it, to write the briefing");

@@ -120,13 +120,13 @@ function createCookAction(spec) {
         clicks(bot).sendMakeItem(0, COOK_ALL);
         return "running";
       }
-      if (S.skillActive(bot, "cooking") || S.skillActive(bot, "firemaking")) {
+      if (S.animating(bot) || S.animating(bot)) {
         state.failedUses = 0;
         return "running";
       }
       const raw = S.cookable(bot);
       if (!raw) return "success";
-      if (S.walkQueueSize(bot) > 0) return "running";
+      if (S.moving(bot)) return "running";
       const target = nearestCookingObject(bot, nowMs);
       if (!target) {
         return makeFire(ctx, bot, raw);

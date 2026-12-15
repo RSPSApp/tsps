@@ -389,7 +389,7 @@ class PvpController {
       return false;
     }
     const S = server();
-    return !!(S.target(player) || S.attacker(player) || S.combatFollowing(player));
+    return !!(S.target(player) || S.attacker(player));
   }
 
   isAliveCombatEntity(entity) {
@@ -410,7 +410,7 @@ class PvpController {
       return false;
     }
     const S = server();
-    const occupants = [S.target(target), S.attacker(target), S.combatFollowing(target)];
+    const occupants = [S.target(target), S.attacker(target)];
     for (const occupant of occupants) {
       if (occupant === player) {
         continue;
@@ -430,10 +430,8 @@ class PvpController {
     return !!(
       S.target(player) === target ||
       S.attacker(player) === target ||
-      S.combatFollowing(player) === target ||
       S.target(target) === player ||
-      S.attacker(target) === player ||
-      S.combatFollowing(target) === player
+      S.attacker(target) === player
     );
   }
 
@@ -1219,7 +1217,7 @@ class PvpController {
     const S = server();
     if (!this.isPvpOnly(state) || this.isInCombat(player) || state?.pvp?.retreat ||
         S.teleporting(player) || S.busy(player) || S.forceMoving(player) ||
-        S.walkQueueSize(player) > 0) {
+        S.moving(player)) {
       return false;
     }
     const roaming = state.roaming;

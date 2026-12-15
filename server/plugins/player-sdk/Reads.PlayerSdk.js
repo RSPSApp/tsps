@@ -21,10 +21,10 @@
 // Decisions on the grey ones:
 //   canAttack, inLevelRange, routeExists, canReachObject  kept: rule-based, a player works out the same from the rules and the map.
 //   frozen, dying of another player                       kept: the ice and the death animation show.
-//   specialActive, specialStyle, clanChannel of another   not shown (answers no): only the attack animation is seen.
+//   specialActive, specialStyle of another   not shown (answers no): only the attack animation is seen.
 //   playerNamed, online, connected                        on screen only (VIEW_TILES): a client does not look a stranger up across the world.
 //   npcClusters, agilityCourses, slayerTaskMonsters       kept: static wiki knowledge, not live state (a judgement call).
-//   timers, sailing, agilityLap, skillActive              own only: a player knows its own cooldowns, boats, lap and what it is doing.
+//   sailing, agilityLap, moving, animating, onCooldown             own only: a player knows its own cooldowns, boats, lap and what it is doing.
 //   attribute, setAttribute                               a script's own notes under "script:" keys only; never the game's attributes.
 //   npcsNear                                              capped at the view distance (VIEW_TILES), as a client draws NPCs.
 //   nearestIndexedObject, objectExists                    kept: static map knowledge a player has from the map and the wiki.
@@ -37,16 +37,15 @@ const CLIENT_READS = [
   "hitpoints", "level", "experience", "maxLevel", "runEnergy", "running", "runToggled", "frozen",
   "inventory", "itemAmount", "inventorySlot", "inventoryFull", "equipment", "spellbook", "attribute",
   "bankAmount", "bankItems", "bankBooths", "generalStoreShop", "presetsOpen", "presetsLoadButton",
-  "autoRetaliate", "clanChannel", "membersWorld", "membersArea",
+  "autoRetaliate", "membersWorld", "membersArea",
   // combat a client sees
-  "target", "attacker", "interacting", "following", "combatFollowing", "inMulti", "canAttack",
-  "combatStyle", "weaponInterface", "staffEquipped", "castingSpell", "autocastSpell", "specialQueued",
-  "special", "specialEnergy", "specialActive", "specialStyle", "presetAutocastSpell", "maxHit",
+  "target", "attacker", "interacting", "inMulti", "canAttack",
+  "weaponInterface", "staffEquipped", "casting", "autocastSpell",   "special", "specialEnergy", "specialActive", "specialStyle", "maxHit",
   "strengthBonus", "attackReach", "attackDelay", "attackReadyIn", "canWear", "canCast", "canPray",
   "prayerActive", "prayersOn", "hasVengeance", "vengeanceReady", "teleblocked", "canTeleport",
   "worldTag", "inWilderness", "wildernessTile", "wildernessLevel", "wildernessLevelAt", "wildernessHotspots",
   // the map and objects a client sees
-  "tileBlocked", "water", "projectileClear", "movementBlocked", "walkQueue", "walkQueueSize",
+  "tileBlocked", "water", "projectileClear", "movementBlocked", "moving", "animating", "onCooldown",
   "findObjects", "objectOnRoute", "nearestIndexedObject", "objectExists", "objectOptions",
   "objectsNamed", "canReachObject", "canReachEntity", "routeExists", "npcsNear", "measure",
   "worldCycle", "inLevelRange",
@@ -55,12 +54,11 @@ const CLIENT_READS = [
   // the world map (static: the cache's map icons, placed in the world)
   "objectSites", "salvageSites",
   // game rules and recipes a player knows
-  "skillActive", "fishingOption", "fishingTool", "cookable", "fireNames", "logIds", "canBurn",
-  "fireTileClear", "smeltingRecipe", "catalogObjectIds", "bestTool", "agilityLap", "sailing", "questComplete",
+  "fishingOption", "fishingTool", "cookable", "fireNames", "logIds", "canBurn",
+  "fireTileClear", "smeltingRecipe", "catalogObjectIds", "bestTool", "agilityLap", "aboard", "boatAt", "sailingDock", "questComplete",
   // the script's own: clicks, speech, bookkeeping, log
   // the player's own cooldowns (potion, food, stun): it knows them from its own actions and messages
-  "timerActive", "timerTicksLeft",
-  "client", "forceChat", "setAttribute", "log",
+    "client", "forceChat", "setAttribute", "log",
 ];
 
 // WHERE EACH READ COMES FROM. A client knows two kinds of thing, and `sdk` may use only those:
@@ -76,17 +74,20 @@ const CLIENT_READS = [
 //             the mirror records, so they stay here until the mirror records them.
 const READ_SOURCES = {
   packets: [
+    "moving", "animating", "onCooldown",
     "inventory", "itemAmount", "inventorySlot", "inventoryFull", "hitpoints", "level", "experience", "maxLevel", "runEnergy", "running",
     "specialEnergy", "specialActive", "equipment",
     "name", "index", "npcId", "location", "isPlayer", "nearbyPlayers", "localPlayers", "healthRatio", "overheadPrayers", "interacting", "npcsNear",
     "online", "connected", "playerNamed", "dying", "teleporting", "forceMoving", "frozen", "prayerActive", "prayersOn", "autoRetaliate",
     "bankAmount", "bankItems", "spellbook", "runToggled", "teleblocked", "vengeanceReady", "presetsOpen", "weaponInterface", "staffEquipped",
+    "target", "attacker",
+    "busy", "casting", "autocastSpell", "special", "specialStyle", "hasVengeance", "aboard", "boatAt",
   ],
   static: [
     "generalStoreShop", "presetsLoadButton", "wildernessHotspots", "npcClusters", "npcClusterKeys", "agilityCourses",
     "slayerTaskMonsters", "objectSites", "salvageSites", "fishingTool", "fireNames", "logIds",
     "smeltingRecipe", "catalogObjectIds", "tileBlocked", "water", "nearestIndexedObject", "objectExists", "objectOptions",
-    "objectsNamed", "bankBooths", "worldTag", "questComplete", "findObjects", "objectOnRoute",
+    "objectsNamed", "sailingDock", "bankBooths", "worldTag", "questComplete", "findObjects", "objectOnRoute",
   ],
   rule: [
     "canAttack", "canWear", "canCast", "canPray", "canTeleport", "canBurn", "bestTool", "cookable", "fishingOption", "fireTileClear",
@@ -95,16 +96,7 @@ const READ_SOURCES = {
     "wildernessLevel", "wildernessLevelAt", "worldCycle", "measure", "inMulti", "agilityLap",
   ],
   own: ["self", "client", "forceChat", "setAttribute", "attribute", "log"],
-  server: [
-    "target",
-    
-    "busy", 
-    
-    "clanChannel", "attacker", "following", "combatFollowing", "combatStyle",
-    "castingSpell", "autocastSpell", "specialQueued", "special", 
-    "specialStyle", "presetAutocastSpell", "hasVengeance", "walkQueue",
-    "walkQueueSize", "skillActive", "sailing", "timerActive", "timerTicksLeft",
-  ],
+  server: [],
 };
 
 const PLAN_READS = [
@@ -118,16 +110,16 @@ const PLAN_READS = [
 // director, the agent MCP) are not scripts and are not held to it.
 const OWN_ONLY = new Set([
   "inventory", "bankItems", "bankAmount", "itemAmount", "inventorySlot", "inventoryFull", "level", "experience", "maxLevel",
-  "attribute", "special", "specialEnergy", "specialQueued", "runEnergy", "spellbook", "canWear", "canCast", "canPray",
-  "prayersOn", "hasVengeance", "vengeanceReady", "teleblocked", "walkQueueSize", "walkQueue", "maxHit", "strengthBonus",
-  "attackDelay", "hitpoints", "attackReadyIn", "presetAutocastSpell", "autocastSpell", "combatStyle", "running",
-  "runToggled", "canTeleport", "busy", "autoRetaliate", "timerActive", "timerTicksLeft", "sailing", "questComplete", "agilityLap", "skillActive",
+  "attribute", "special", "specialEnergy", "moving", "animating", "onCooldown", "runEnergy", "spellbook", "canWear", "canCast", "canPray",
+  "prayersOn", "hasVengeance", "vengeanceReady", "teleblocked", "maxHit", "strengthBonus",
+  "attackDelay", "hitpoints", "attackReadyIn", "autocastSpell", "running",
+  "runToggled", "canTeleport", "busy", "autoRetaliate", "aboard", "boatAt", "casting", "questComplete", "agilityLap",
 ]);
 
 // What a client does not show of another player answers "no" instead of failing: whether their special attack is on
 // (the bar is the owner's), which special it is, which clan chat they are in.
 const VIEW_TILES = 15;
-const NOT_SHOWN = { specialActive: false, specialStyle: null, clanChannel: null };
+const NOT_SHOWN = { specialActive: false, specialStyle: null };
 
 /**
  * `read` as a script's own client has it (a script's server, actor "self"): another player's private state throws

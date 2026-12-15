@@ -314,10 +314,10 @@ know is not on `sdk`: it arrives as plan data (a parameter, a chat message, a cl
 
 A client sees its own bag, stats, bank, special bar, prayer points and run bar, but of another player or an NPC only the worn
 gear, the health bar, the overhead prayer icon, the animation and what is on screen. So `OWN_ONLY` in `Reads.PlayerSdk.js`
-(`inventory`, `level`, `maxLevel`, `hitpoints`, `special`, `specialEnergy`, `prayersOn`, `autocastSpell`, `walkQueueSize`, `maxHit`,
+(`inventory`, `level`, `maxLevel`, `hitpoints`, `special`, `specialEnergy`, `prayersOn`, `autocastSpell`, `moving`, `maxHit`,
 `canWear`, ...) **throws for a script when given any handle but its own**, and `prayerActive` of another player answers only for
 the overhead prayers. For others use `sdk.healthRatio(h)` (the health bar), `sdk.overheadPrayers(h)`, `sdk.equipment(h)`,
-`sdk.castingSpell(h)`, `sdk.target(h)`. The PvP engine plays from those, as a player does. The Living World director and the agent
+`sdk.casting(h)`, `sdk.target(h)`. The PvP engine plays from those, as a player does. The Living World director and the agent
 MCP are not scripts and are not held to it.
 
 ### No hidden reads: what a script's client shows
@@ -349,7 +349,7 @@ Never add a server read to `sdk`.
 
 **What a script's client shows of another player** (enforced in `Reads.PlayerSdk.js`, `guarded`): its private state throws (`OWN_ONLY`: inventory, stats,
 bank, special bar, run energy, hitpoints...; use `healthRatio`, `overheadPrayers`, `equipment`, `weaponInterface`); what the client does
-not show answers "no" (`specialActive`, `specialStyle`, `clanChannel` of another player); and **a player is there only when on screen**
+not show answers "no" (`specialActive`, `specialStyle` of another player); and **a player is there only when on screen**
 (within 15 tiles on the same plane): `playerNamed`, `online` and `connected` do not look anyone up across the world. A bot that knows slightly
 less is still a fair test of what a player can do; one that knows slightly more can hide a problem a player would hit. **When a read is
 borderline, restrict it.**
@@ -362,7 +362,7 @@ asking another player?*
 | own inventory, stats, bank | client read | the player's own |
 | `canAttack`, `inLevelRange`, `routeExists`, `canReachObject` | kept | rule-based; a player works out the same from the rules and the map. If one returns what a player could not work out, it moves out |
 | `frozen`, `dying` of another | kept | the ice and the death animation show |
-| `specialActive`, `specialStyle`, `clanChannel` of another | not shown (answers no) | only the attack animation is seen, never the bar or the clan list |
+| `specialActive`, `specialStyle` of another | not shown (answers no) | only the attack animation is seen, never the bar or the clan list |
 | `playerNamed`, `online`, `connected` | on screen only | a client sees players near it; a far player's location or presence is the plan's (`briefing.ownerAt`, `ownerOnline`) |
 | `npcClusters`, `agilityCourses`, `slayerTaskMonsters` | client read (static data) | wiki knowledge, not live state; a judgement call that can be overruled |
 | `sailing` | own only | the player's own boats |

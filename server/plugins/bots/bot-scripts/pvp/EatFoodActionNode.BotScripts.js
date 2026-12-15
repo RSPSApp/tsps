@@ -100,7 +100,7 @@ class EatFoodActionNode {
     }
 
     if (isF2pPvp) {
-      const engaged = Boolean(S.target(player) || S.attacker(player) || S.combatFollowing(player));
+      const engaged = Boolean(S.target(player) || S.attacker(player));
       // A due follow-up skips the one-hit wait: it is the second half of a combo, not a new
       // reaction. Its flag is only cleared once a bite actually lands, since the same tick is
       // blocked by the food timer and clearing it there would lose the follow-up.
@@ -139,7 +139,7 @@ class EatFoodActionNode {
       return "failure";
     }
 
-    if (S.timerActive(player, "stun")) return "failure";
+    if (S.onCooldown(player, "stun")) return "failure";
 
     const items = S.inventory(player);
     const biteOf = (slot) => data().foodBite(items[slot]?.id);
@@ -151,7 +151,7 @@ class EatFoodActionNode {
     const biggestSlot = foodSlots.reduce(
       (best, slot) => (best === undefined || healOf(slot) > healOf(best) ? slot : best), undefined);
     const preferred = followUp && biggestSlot !== undefined ? biggestSlot : normalSlot;
-    const firstSlot = !S.timerActive(player, "food") && preferred !== undefined ? preferred : comboSlot;
+    const firstSlot = !S.onCooldown(player, "food") && preferred !== undefined ? preferred : comboSlot;
     if (firstSlot === undefined) return "failure";
     const firstBite = biteOf(firstSlot);
     const firstIsFast = Boolean(firstBite) && data().eatDelay(firstBite.food, firstBite.bite) <= 1;

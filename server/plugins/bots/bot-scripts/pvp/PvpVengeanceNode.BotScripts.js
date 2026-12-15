@@ -25,11 +25,8 @@ function isEngagedWithTarget(player, target) {
   return !!(
     S.target(player) === target ||
     S.attacker(player) === target ||
-    S.combatFollowing(player) === target ||
-    S.following(player) === target ||
     S.target(target) === player ||
-    S.attacker(target) === player ||
-    S.combatFollowing(target) === player
+    S.attacker(target) === player
   );
 }
 

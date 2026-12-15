@@ -33,6 +33,9 @@ const ATTR_CLAN_CHANNEL = "clan-chat:channel";
 const CURRENT_PRESET_ATTRIBUTE = "pvp:current-preset";
 
 // The sprite ids of the timers a client draws beside the minimap (EffectTimer).
+const ANIMATION_RECENT = 4;
+const MAIN_MODAL_UID = (161 << 16) | 16; // the game screen's modal slot
+const CHATBOX_MODAL_UID = (162 << 16) | 568; // the chatbox's modal slot
 const EFFECT_VENGEANCE = 157;
 const EFFECT_TELE_BLOCK = 161;
 
@@ -629,14 +632,18 @@ class BotServer {
     return BotServer.playerOf(handle)?.getAttribute?.(ATTR_BOT_OWNER) ?? null;
   }
 
-  /** The clan chat channel the player is in, or null. */
-  clanChannel(handle) {
-    return BotServer.playerOf(handle)?.getAttribute?.(ATTR_CLAN_CHANNEL) ?? null;
-  }
 
   /** Whether the player is busy (a dialogue, an interface, a teleport...): it cannot act. */
   busy(handle) {
-    return BotServer.playerOf(handle)?.busy?.() === true;
+    const player = BotServer.playerOf(handle);
+    const sender = player?.getPacketSender?.();
+    if (this.actor === "self" && this.#clientState(handle)) {
+      const scene = this.#ownScene(handle);
+      // What a client shows: a modal over the game screen or in the chatbox, a death, a teleport in progress.
+      const modal = (sender?.getOpenSubInterfaces?.() ?? []).some((mount) => mount.targetUid === MAIN_MODAL_UID || mount.targetUid === CHATBOX_MODAL_UID);
+      return modal || this.hitpoints(handle) <= 0 || scene?.me?.teleporting === true;
+    }
+    return player?.busy?.() === true;
   }
 
   // ---------------------------------------------------------------------------------------
@@ -656,7 +663,15 @@ class BotServer {
    */
   healthRatio(handle) {
     const shown = this.#shown(handle);
-    if (shown !== undefined) return shown ? require("./ClientScene.PlayerSdk").healthRatio(shown) : 0;
+    if (shown !== undefined) {
+      if (!shown) return 0;
+      const view = this.#clientState(handle);
+      const hp = view?.skills.get(this.core.Skill.HITPOINTS.getIndex());
+      if (hp && hp.max) { // its own bar: the hitpoints it was sent
+        return Math.min(1, Math.max(0, Math.ceil(((hp?.level ?? 0) / (hp?.max || 1)) * 30) / 30));
+      }
+      return require("./ClientScene.PlayerSdk").healthRatio(shown);
+    }
     const player = BotServer.playerOf(handle);
     if (!player) return 0;
     const max = Number(player.getSkillManager?.()?.getMaxLevel?.(skillOf(this.core, "hitpoints")) ?? 0) || 1;
@@ -717,15 +732,6 @@ class BotServer {
     return BotServer.playerOf(handle)?.getTimers?.()?.has?.(this.core.TimerKey.FREEZE) === true;
   }
 
-  /**
-   * Whether one of the player's game timers is running, by its name ("food", "potion", "stun",
-   * "freeze_immunity"...; the game's TimerKey names).
-   */
-  timerActive(handle, name) {
-    const key = this.core.TimerKey[String(name).toUpperCase()];
-    if (!key) throw new Error(`No timer named ${name}`);
-    return BotServer.playerOf(handle)?.getTimers?.()?.has?.(key) === true;
-  }
 
   /** The hitpoints the player will have once the hits already on their way land. */
   hitpointsAfterPendingDamage(handle) {
@@ -733,11 +739,43 @@ class BotServer {
     return Number(pending ?? this.level(handle, "hitpoints"));
   }
 
-  /** Ticks left on one of the player's game timers, by name (0 when it is not running). */
-  timerTicksLeft(handle, name) {
-    const key = this.core.TimerKey[String(name).toUpperCase()];
-    if (!key) throw new Error(`No timer named ${name}`);
-    return Number(BotServer.playerOf(handle)?.getTimers?.()?.left?.(key) ?? 0);
+
+  /** Whether the player's own tile changed within the last two ticks (what a client sees as walking). */
+  moving(handle) {
+    const own = this.#ownScene(handle);
+    if (own) {
+      const steps = own.scene.steps;
+      const last = steps[steps.length - 1];
+      return !!last && steps.slice(-3, -1).some((then) => then.x !== last.x || then.y !== last.y || then.z !== last.z);
+    }
+    return BotServer.playerOf(handle)?.getMovementQueue?.()?.hasPendingWork?.() === true;
+  }
+
+  /** Whether the player's own character played an animation within the last few ticks (chopping, fishing, cooking: a client sees it work). */
+  animating(handle) {
+    const player = BotServer.playerOf(handle);
+    if (!player) return false;
+    const World = this.core.World;
+    return World.getProcessCycle() - require("./ClientView.PlayerSdk").track(player, World).animatedAt <= ANIMATION_RECENT;
+  }
+
+  /**
+   * Whether an action of this kind was just done and cannot be repeated yet, from what the client saw: "food" and "potion" (an item left the
+   * inventory under the eating animation within 3 ticks; a potion is an item named with its dose), "stun" (the "You've been stunned!" line within 5 ticks).
+   */
+  onCooldown(handle, kind) {
+    const player = BotServer.playerOf(handle);
+    if (!player) return false;
+    const World = this.core.World;
+    const view = require("./ClientView.PlayerSdk").track(player, World);
+    const now = World.getProcessCycle();
+    if (kind === "stun") return view.chat.some((line) => now - line.tick <= 5 && /you've been stunned/i.test(line.text ?? ""));
+    if (kind !== "food" && kind !== "potion") throw new Error(`No cooldown named ${kind}`);
+    const used = view.consumed;
+    if (!used || now - used.tick > 3 || now - view.animatedAt > 3) return false;
+    const name = String(this.core.ItemDefinition.forId(used.id)?.getName?.() ?? "");
+    const potion = /\(\d\)$/.test(name);
+    return kind === "potion" ? potion : !potion;
   }
 
   /** Whether the player is teleblocked. */
@@ -750,6 +788,12 @@ class BotServer {
 
   /** Whether the player has Vengeance cast on it (the next hit it takes is partly returned). */
   hasVengeance(handle) {
+    const view = this.#clientState(handle);
+    if (view) {
+      // Cast within its 30 seconds and not yet rebounded ("Taste vengeance!" overhead).
+      const now = this.core.World.getProcessCycle?.() ?? 0;
+      return now - view.vengeanceCastAt <= 50 && view.vengeanceSpentAt < view.vengeanceCastAt;
+    }
     return BotServer.playerOf(handle)?.hasVengeanceReturn?.() === true;
   }
 
@@ -794,12 +838,6 @@ class BotServer {
     return PrayerHandler.canUse(player, PrayerData.prayerData.get(prayerId), false) === true;
   }
 
-  /** The style the player fights with now ("melee", "ranged", "magic"), from its weapon and spell. */
-  combatStyle(handle) {
-    const player = BotServer.playerOf(handle);
-    const type = player ? this.core.CombatFactory.getMethod(player)?.type?.() : undefined;
-    return styleOf(this.core, type);
-  }
 
   /**
    * Who hurt the player recently enough to count, with how much: `[{ player, damage }]`. For a
@@ -839,20 +877,21 @@ class BotServer {
     return BotServer.playerOf(handle)?.getEquipment?.()?.hasStaffEquipped?.() === true;
   }
 
-  /** The combat spell the player is casting (a manual cast queued on its target), by name, or null. */
-  castingSpell(handle) {
-    return combatSpellNameOf(BotServer.playerOf(handle)?.getCombat?.()?.getCastSpell?.() ?? null);
+  /** Whether the player was seen casting a combat spell in the last few ticks (the cast animation; a client never sees which spell). */
+  casting(handle) {
+    const shown = this.#shown(handle);
+    if (shown !== undefined) return shown?.casting === true;
+    return BotServer.playerOf(handle)?.getCombat?.()?.getCastSpell?.() != null;
   }
 
   /** The combat spell the player autocasts, by name, or null. */
   autocastSpell(handle) {
+    const view = this.#clientState(handle);
+    if (view) return view.client.varbits[275] === 1 ? combatSpellNameOf(this.core.Autocasting.autocastSpell(view.client.varbits[276] ?? 0)) : null;
+    if (this.actor === "self") return null; // another player's autocast is not shown
     return combatSpellNameOf(BotServer.playerOf(handle)?.getCombat?.()?.getAutocastSpell?.() ?? null);
   }
 
-  /** Whether a special attack that hits at once (the granite maul's) is queued for the player. */
-  specialQueued(handle) {
-    return BotServer.playerOf(handle)?.getCombat?.()?.isSpecialAttackQueued?.() === true;
-  }
 
   /** Bot-only: drops the player's queued manual cast and its autocast, as switching to a weapon attack. */
   clearSpells(handle) {
@@ -863,6 +902,8 @@ class BotServer {
 
   /** The special attack of the weapon the player wields (sdk.data.special's record), or null. */
   special(handle) {
+    const weapon = this.#wornWeapon(handle);
+    if (weapon !== undefined) return weapon > 0 ? specialRecord(this.core, this.core.CombatSpecial.getForWeaponId(weapon)) : null;
     return specialRecord(this.core, BotServer.playerOf(handle)?.getCombatSpecial?.() ?? null);
   }
 
@@ -935,15 +976,9 @@ class BotServer {
 
   /** The combat style of the player's special attack ("melee", "ranged", "magic"), or null. */
   specialStyle(handle) {
-    const type = BotServer.playerOf(handle)?.getCombatSpecial?.()?.getCombatMethod?.()?.type?.();
-    return styleOf(this.core, type);
+    return this.special(handle)?.style ?? null;
   }
 
-  /** The spell the player's PvP preset autocasts, by name, or null (Wilderness weapon switches clear autocast). */
-  presetAutocastSpell(handle) {
-    const spellId = BotServer.playerOf(handle)?.getAttribute?.(CURRENT_PRESET_ATTRIBUTE)?.getAutocastSpellId?.() ?? -1;
-    return combatSpellNameOf(this.core.CombatSpells.getCombatSpell(spellId) ?? null);
-  }
 
   /** Whether the player meets an item's requirements to wear it. */
   canWear(handle, itemId) {
@@ -973,23 +1008,25 @@ class BotServer {
 
   /** Who the player is attacking (a handle), or null. */
   target(handle) {
+    const shown = this.#shown(handle);
+    if (shown !== undefined) return shown?.faces ? BotServer.handleOf(shown.faces) : null;
     return BotServer.handleOf(BotServer.playerOf(handle)?.getCombat?.()?.getTarget?.() ?? null);
   }
 
   /** Who last attacked the player and is still in combat with it (a handle), or null. */
   attacker(handle) {
+    const shown = this.#shown(handle);
+    if (shown !== undefined) {
+      // A client sees who faces whom: whoever in view faces this one is attacking it.
+      const own = this.ownPlayer ?? this.core.World.getPlayerByName(this.username);
+      const scene = shown ? require("./ClientScene.PlayerSdk").clientScene(this.core, own) : null;
+      const found = scene && [...scene.players, ...scene.npcs].find((entry) => entry.actor !== shown.actor && entry.faces === shown.actor);
+      return found ? BotServer.handleOf(found.actor) : null;
+    }
     return BotServer.handleOf(BotServer.playerOf(handle)?.getCombat?.()?.getAttacker?.() ?? null);
   }
 
-  /** Who the player follows to attack (a handle), or null. */
-  combatFollowing(handle) {
-    return BotServer.handleOf(BotServer.playerOf(handle)?.getCombatFollowing?.() ?? null);
-  }
 
-  /** Who the player follows (a handle), or null. */
-  following(handle) {
-    return BotServer.handleOf(BotServer.playerOf(handle)?.getFollowing?.() ?? null);
-  }
 
   /** Whether `by` has dealt the player damage that still counts toward its kill. */
   damagedBy(handle, by) {
@@ -1069,10 +1106,6 @@ class BotServer {
     return BotServer.playerOf(handle)?.getMovementQueue?.()?.isRunToggled?.() === true;
   }
 
-  /** The tiles the player will walk, in order (its walk queue). */
-  walkQueue(handle) {
-    return (BotServer.playerOf(handle)?.getMovementQueue?.()?.pointsReturn?.() ?? []).map((point) => tileOf(point.position));
-  }
 
   /** Whether a tile is blocked for the player (walls, objects; its instance's own map). */
   tileBlocked(handle, tile) {
@@ -1143,10 +1176,6 @@ class BotServer {
     player.getMovementQueue?.()?.reset?.();
   }
 
-  /** Steps left in the player's walk queue. */
-  walkQueueSize(handle) {
-    return BotServer.playerOf(handle)?.getMovementQueue?.()?.size?.() ?? 0;
-  }
 
   /** Whether something stops the player walking (a freeze, a stun, a cutscene). */
   movementBlocked(handle) {
@@ -1504,22 +1533,29 @@ class BotServer {
     return BotServer.playerOf(handle)?.getAttribute?.("agility.progress") ?? null;
   }
 
-  /**
-   * The player's Sailing: `{ boats, aboard, at, dock }`, how many boats they own, whether they are on one, the sea tile
-   * under them when they are (`{ x, y, z }`, else null), and The Pandemonium's landing, where a first boat is moored.
-   */
-  sailing(handle) {
-    const player = BotServer.playerOf(handle);
-    const { Sailing } = require("../../src/main/typescript/elvarg/game/content/sailing/Sailing");
+  /** Whether the player stands on a boat (its own screen shows the deck). */
+  aboard(handle) {
+    const own = this.#ownScene(handle);
+    if (own) return own.me.aboard === true;
     const { BoatManager } = require("../../src/main/typescript/elvarg/game/content/sailing/BoatManager");
-    const aboard = player ? BoatManager.getBoatAboard(player) != null : false;
-    const at = aboard ? BoatManager.rootLocation(player) : null;
-    return {
-      boats: player?.getSailing?.()?.boats?.length ?? 0,
-      aboard,
-      at: at ? { x: at.getX(), y: at.getY(), z: at.getZ() } : null,
-      dock: { ...(Sailing.getDock("the_pandemonium")?.landing ?? {}) },
-    };
+    const player = BotServer.playerOf(handle);
+    return !!player && BoatManager.getBoatAboard(player) != null;
+  }
+
+  /** The sea tile under the boat the player is aboard (`{ x, y, z }`), or null. */
+  boatAt(handle) {
+    const own = this.#ownScene(handle);
+    if (own) return own.me.boat ?? null;
+    const { BoatManager } = require("../../src/main/typescript/elvarg/game/content/sailing/BoatManager");
+    const player = BotServer.playerOf(handle);
+    const at = player && BoatManager.getBoatAboard(player) != null ? BoatManager.rootLocation(player) : null;
+    return at ? { x: at.getX(), y: at.getY(), z: at.getZ() } : null;
+  }
+
+  /** Where a first boat is moored: The Pandemonium's landing, `{ x, y, z }` (the wiki's map). */
+  sailingDock() {
+    const { Sailing } = require("../../src/main/typescript/elvarg/game/content/sailing/Sailing");
+    return { ...(Sailing.getDock("the_pandemonium")?.landing ?? {}) };
   }
 
   /**
@@ -1536,14 +1572,6 @@ class BotServer {
     });
   }
 
-  /** Whether a skilling session is running: "woodcutting", "mining", "fishing", "cooking", "firemaking", "smelting"; no skill: any of them. */
-  skillActive(handle, skill = null) {
-    const player = BotServer.playerOf(handle);
-    if (!player) return false;
-    const checks = skillSessions();
-    if (skill) return checks[skill]?.(player) === true;
-    return Object.values(checks).some((active) => active(player) === true);
-  }
 
   /** The click option (1-based) that fishes a spot with this tool (a Fishing TOOLS name), or 0. */
   fishingOption(npc, tool) {

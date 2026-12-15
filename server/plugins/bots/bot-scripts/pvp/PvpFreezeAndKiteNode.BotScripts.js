@@ -294,9 +294,7 @@ class PvpFreezeAndKiteNode {
     const S = server();
     const alreadyEngaged =
       S.target(player) === target ||
-      S.attacker(player) === target ||
-      S.following(player) === target ||
-      S.combatFollowing(player) === target;
+      S.attacker(player) === target;
     if (alreadyEngaged) {
       return false;
     }

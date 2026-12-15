@@ -146,7 +146,7 @@ function newState() {
   return {
     // The agent MCP's per-call views: emptied by takeMessages / takeClient.
     messages: [], client: emptyClientLog(),
-    animatedAt: -Infinity,
+    animatedAt: -Infinity, consumed: null, vengeanceCastAt: -Infinity, vengeanceSpentAt: -Infinity,
     // The SDK's mirror.
     chat: [], chatSeen: 0, chatSerial: 0,
     events: [], eventSerial: 0,
@@ -276,13 +276,23 @@ function track(player, World) {
     sendInterfaceItems: (widget, items) => state.widgetItems.set(widget, itemList(items)),
     sendItemContainer: (containerOrWidget, widget) => {
       if (typeof containerOrWidget === "number") return;
-      state.widgetItems.set(widget, itemList(containerOrWidget?.getItems?.() ?? []));
+      const next = itemList(containerOrWidget?.getItems?.() ?? []);
+      if (widget === INVENTORY_WIDGET) {
+        // An item that left a slot (eaten, drunk, dropped): the client's own memory of what it just used.
+        const now = new Map(next.map((entry) => [entry.slot, entry]));
+        for (const old of state.widgetItems.get(widget) ?? []) {
+          const entry = now.get(old.slot);
+          if (!entry || entry.id !== old.id || entry.amount < old.amount) state.consumed = { tick: tick(), id: old.id };
+        }
+      }
+      state.widgetItems.set(widget, next);
     },
     sendPlayerOption: (slot, option) => state.playerOptions.set(slot, option),
     sendMultiIcon: (value) => { state.multi = value; },
     // The timers the client draws beside the minimap (vengeance cooldown, freeze, teleblock): sprite id -> the tick they end.
     sendEffectTimer: (seconds, effect) => {
       const key = effect?.getClientSprite?.() ?? effect;
+      if (key === 157 && seconds > 0) state.vengeanceCastAt = tick(); // Vengeance cast: its cooldown timer starts
       if (!(seconds > 0)) state.effects.delete(key);
       else state.effects.set(key, tick() + Math.ceil((seconds * 1000) / 600));
     },
@@ -345,11 +355,22 @@ function track(player, World) {
   state.client.varbits[core?.PrayerHandler?.RUINOUS_ACTIVE_VARBIT ?? 14827] = ruinous;
   const book = player.getSpellbook?.();
   state.client.varbits[4070] = book === core?.MagicSpellbook?.ANCIENT ? 1 : book === core?.MagicSpellbook?.LUNAR ? 2 : 0;
+  const cast = player.getCombat?.()?.getAutocastSpell?.() ?? null;
+  state.client.varbits[275] = cast ? 1 : 0;
+  state.client.varbits[276] = cast ? core?.Autocasting?.resolveAutocastIndex?.(cast) ?? 0 : 0;
   state.client.varps[172] = player.autoRetaliateReturn?.() ? 0 : 1;
   state.specialEnergy = Number(player.getSpecialPercentage?.() ?? 0);
   state.widgetItems.set(EQUIPMENT_WIDGET, itemList(player.getEquipment?.()?.getItems?.() ?? []));
   // Its inventory as last sent (login sent it before anything was recorded).
   state.widgetItems.set(INVENTORY_WIDGET, itemList(player.getInventory?.()?.getItems?.() ?? []));
+  // The overhead line a client reads when the rebound goes off.
+  const shout = player.forceChat?.bind(player);
+  if (shout) {
+    player.forceChat = (text) => {
+      if (text === "Taste vengeance!") state.vengeanceSpentAt = tick();
+      return shout(text);
+    };
+  }
   const animate = player.performAnimation?.bind(player);
   if (animate) {
     player.performAnimation = (animation) => {

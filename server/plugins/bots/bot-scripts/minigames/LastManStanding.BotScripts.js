@@ -76,7 +76,7 @@ function decideInArena(ctx, here) {
     if (chest) return { do: "object", id: chest.id, x: chest.x, y: chest.y, z: chest.z ?? here.z, option: 1 };
   }
   if (quarry) return near ? { do: "fight", target: quarry, holdMs: HOLD_MS } : M.stepToward(here, S.location(quarry), CHASE_STEP);
-  if (S.walkQueueSize(self) > 0) return { do: "wait" };
+  if (S.moving(self)) return { do: "wait" };
   return M.stepToward(here, { x: here.x + M.randomInt(-WANDER_RADIUS, WANDER_RADIUS), y: here.y + M.randomInt(-WANDER_RADIUS, WANDER_RADIUS) }, WANDER_RADIUS);
 }
 

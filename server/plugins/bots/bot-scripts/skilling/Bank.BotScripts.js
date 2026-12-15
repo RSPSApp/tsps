@@ -162,7 +162,7 @@ function createBankAction(spec) {
       }
       return "running";
     }
-    if (S.forceMoving(bot) || S.walkQueueSize(bot) > 0) return "running";
+    if (S.forceMoving(bot) || S.moving(bot)) return "running";
     if (nowMs - state.lastClickAt < INTERACT_COOLDOWN_MS) return "running";
 
     const key = `${booth.id}:${booth.x}:${booth.y}`;

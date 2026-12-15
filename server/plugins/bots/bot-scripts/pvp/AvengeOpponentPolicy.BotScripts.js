@@ -27,13 +27,11 @@ class AvengeOpponentPolicy {
     const S = server();
     const currentTarget = S.target(bot);
     const currentAttacker = S.attacker(bot);
-    const following = S.combatFollowing(bot);
     const pvpTargetUsername = state?.pvp?.targetUsername;
     const victimUsername = S.name(victim);
     const targetingVictim =
       currentTarget === victim ||
       currentAttacker === victim ||
-      following === victim ||
       state?.pvp?.targetPlayer === victim ||
       (victimUsername && pvpTargetUsername === victimUsername);
     if (!targetingVictim) {
@@ -56,8 +54,8 @@ class AvengeOpponentPolicy {
     if (Briefing.of(S).owner === S.name(candidate).toLowerCase()) {
       return true;
     }
-    const botClan = S.clanChannel(bot);
-    return botClan != null && S.clanChannel(candidate) === botClan;
+    // Another of the plan's bots is a friend (its roster is the briefing's; a client cannot see a player's clan).
+    return Briefing.isBot(S, candidate);
   }
 
   resolveRealPlayerTarget(bot, realDamagerEntries, distanceTiles) {
@@ -109,7 +107,7 @@ class AvengeOpponentPolicy {
     if (!isMultiEngagement) {
       // Someone else alive and in the world holds the target (attacking, attacked by or following it).
       const occupies = (other) => !!other && other !== bot && S.online(other) && S.healthRatio(other) > 0;
-      if (occupies(S.target(target)) || occupies(S.attacker(target)) || occupies(S.combatFollowing(target))) {
+      if (occupies(S.target(target)) || occupies(S.attacker(target))) {
         return false;
       }
     }

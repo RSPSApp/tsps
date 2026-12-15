@@ -8,7 +8,13 @@
 // whitelist below; a client with a session is sent the same fields (PlayerSession.createPlayerView / the NPC views).
 
 const VIEW_TILES = 15; // how far a client sees (the server's NPC view distance)
+const BAR_TICKS = 10; // a health bar stays up about six seconds after the last hit
+const TARGET_TICKS = 8; // a client keeps fighting who it last faced for a few ticks without a fresh face
+// The animations a client sees when a combat spell is cast (standard, ancient, lunar and the god spells).
+const CAST_ANIMATIONS = new Set([711, 710, 716, 717, 1161, 1162, 1163, 1164, 1165, 1166, 1167, 1168, 1978, 1979, 7855, 811, 1576, 1818]);
+const CAST_TICKS = 3;
 const cache = new WeakMap(); // observer -> { tick, scene }
+const memories = new WeakMap(); // observer -> what the client remembers between ticks: bars, faces, its last steps
 
 const tile = (location) => ({ x: location.getX(), y: location.getY(), z: location.getZ() });
 
@@ -37,6 +43,15 @@ function npcEntry(actor) {
   };
 }
 
+function memoryOf(observer) {
+  let memory = memories.get(observer);
+  if (!memory) {
+    memory = { tick: -1, bars: new Map(), faces: new Map(), casts: new Map(), tiles: [] };
+    memories.set(observer, memory);
+  }
+  return memory;
+}
+
 /** What `observer`'s client shows now: `{ self, players: [entry], npcs: [entry], of(actor) }`. Entries carry the whitelisted fields and the server object (`actor`, for the SDK's own handle use only). */
 function clientScene(core, observer) {
   const tick = core.World.getProcessCycle?.() ?? 0;
@@ -55,16 +70,47 @@ function clientScene(core, observer) {
   const others = (core.World.getNearbyPlayersForUpdate(observer) ?? []).filter((actor) => inView(actor) && actor.isRegistered?.() !== false);
   const players = [observer, ...others].map((actor) => ({ ...playerEntry(actor, maxOf(actor), core.TimerKey.FREEZE), actor }));
   const npcs = core.World.getNpcsNear(here, VIEW_TILES, area).map((actor) => ({ ...npcEntry(actor), actor }));
-  const byActor = new Map([...players, ...npcs].map((entry) => [entry.actor, entry]));
-  const scene = { tick, self: players[0], players, npcs, of: (actor) => byActor.get(actor) ?? null };
+  // On a boat a client sees itself on the deck and the boat's own tile.
+  const { BoatManager } = require("../../src/main/typescript/elvarg/game/content/sailing/BoatManager");
+  players[0].aboard = BoatManager.getBoatAboard(observer) != null;
+  const root = players[0].aboard ? BoatManager.rootLocation(observer) : null;
+  players[0].boat = root ? tile(root) : null;
+  const memory = memoryOf(observer);
+  const everyone = [...players, ...npcs];
+  const byActor = new Map(everyone.map((entry) => [entry.actor, entry]));
+  if (memory.tick !== tick) {
+    memory.tick = tick;
+    for (const entry of everyone) {
+      const actor = entry.actor;
+      // A bar is drawn when a hit lands or the server shows it, and stays up a while; the client keeps the last value it was sent.
+      if ((actor.getTickHits?.()?.length ?? 0) > 0 || actor.isHealthBarShown?.() === true) memory.bars.set(actor, { hp: entry.hp, max: entry.maxHp, tick });
+      // Who an entity faces stays as the client last saw it for a few ticks.
+      if (entry.faces) memory.faces.set(actor, { faces: entry.faces, tick });
+      if (CAST_ANIMATIONS.has(actor.getAnimation?.()?.getId?.() ?? -1)) memory.casts.set(actor, tick);
+    }
+    memory.tiles.push({ tick, x: players[0].x, y: players[0].y, z: players[0].z });
+    while (memory.tiles.length > 4) memory.tiles.shift();
+  }
+  for (const entry of everyone) {
+    const bar = memory.bars.get(entry.actor);
+    entry.bar = bar && tick - bar.tick <= BAR_TICKS ? bar : null;
+    entry.casting = tick - (memory.casts.get(entry.actor) ?? -Infinity) <= CAST_TICKS;
+    const seen = memory.faces.get(entry.actor);
+    if (!entry.faces && seen && tick - seen.tick <= TARGET_TICKS && byActor.has(seen.faces)) entry.faces = seen.faces;
+  }
+  for (const actor of memory.bars.keys()) if (!byActor.has(actor)) memory.bars.delete(actor);
+  for (const actor of memory.casts.keys()) if (!byActor.has(actor)) memory.casts.delete(actor);
+  for (const actor of memory.faces.keys()) if (!byActor.has(actor)) memory.faces.delete(actor);
+  const scene = { tick, self: players[0], players, npcs, of: (actor) => byActor.get(actor) ?? null, steps: memory.tiles };
   cache.set(observer, { tick, scene });
   return scene;
 }
 
 /** The bar's fraction in the client's 30 steps (1 = full). */
 function healthRatio(entry) {
-  const max = entry.maxHp || 1;
-  return Math.min(1, Math.max(0, Math.ceil((entry.hp / max) * 30) / 30));
+  if (!entry.bar) return 1; // no bar up: a client has nothing to read
+  const max = entry.bar.max || 1;
+  return Math.min(1, Math.max(0, Math.ceil((entry.bar.hp / max) * 30) / 30));
 }
 
 module.exports = { clientScene, healthRatio };

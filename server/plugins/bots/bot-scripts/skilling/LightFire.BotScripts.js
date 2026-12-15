@@ -48,14 +48,14 @@ function createLightFireAction() {
       const S = server();
       const bot = botOf(ctx);
       const state = stateFor(bot);
-      if (S.skillActive(bot, "firemaking")) {
+      if (S.animating(bot)) {
         state.refused = 0;
         state.litAt = 0;
         return "running";
       }
       const logId = burnableLog(bot);
       if (logId == null) return "success";
-      if (S.forceMoving(bot) || S.walkQueueSize(bot) > 0) return "running";
+      if (S.forceMoving(bot) || S.moving(bot)) return "running";
       const nowMs = ctx.nowMs ?? Date.now();
       // A light was clicked and has not started: wait for it, then count it refused.
       if (state.litAt && nowMs - state.litAt < LIGHT_WAIT_MS) return "running";

@@ -24,7 +24,7 @@ function resolveBotNodeContext(context, botStatesByName, options = {}) {
       state,
       isRegistered: S.online(player),
       isBusy: S.busy(player),
-      inCombat: !!(S.target(player) || S.attacker(player) || S.combatFollowing(player)),
+      inCombat: !!(S.target(player) || S.attacker(player)),
       hasTraversalTransition: !!state?.awaitingDitchTransition,
       nowMs: Number.isFinite(context?.nowMs) ? context.nowMs : Date.now(),
     };

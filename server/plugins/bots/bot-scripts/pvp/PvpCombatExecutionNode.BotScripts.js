@@ -117,7 +117,7 @@ function readTargetCombatSignature(target) {
   return {
     weaponId: getWeaponId(target),
     weaponInterface: S.weaponInterface(target),
-    castSpellId: S.castingSpell(target),
+    castSpellId: S.casting(target),
     autocastSpellId: null, // an opponent's autocast setting is not on screen; its casts are (castSpellId)
     specialActive: S.specialActive(target),
   };
@@ -129,7 +129,7 @@ function clearApproachForTarget(player, target) {
   }
   const S = server();
   // Following or facing a target that cannot be attacked ends the way it does for a player: stand still.
-  if (S.following(player) === target || S.interacting(player) === target) PvpEffects.stand(player);
+  if (S.target(player) === target || S.interacting(player) === target) PvpEffects.stand(player);
 }
 
 class PvpCombatExecutionNode {
@@ -480,7 +480,7 @@ class PvpCombatExecutionNode {
     const maxPrayer = S.maxLevel(player, "prayer");
     if (maxPrayer <= 1 ||
         S.level(player, "prayer") > Math.floor(maxPrayer * Number(profile?.restoreAtPrayerRatio ?? 0.15)) ||
-        S.timerActive(player, "potion")) return false;
+        S.onCooldown(player, "potion")) return false;
     const slot = S.inventory(player).findIndex((item) =>
       ["Super restore", "Prayer potion", "Sanfew serum"].includes(data().potionName(item?.id)));
     if (slot < 0) return false;
@@ -505,7 +505,7 @@ class PvpCombatExecutionNode {
       pvp.startCombatPotionsReady = true;
       return false;
     }
-    if (S.timerActive(player, "potion")) {
+    if (S.onCooldown(player, "potion")) {
       return true;
     }
 
@@ -528,8 +528,7 @@ class PvpCombatExecutionNode {
     const S = server();
     const committedToTarget =
       S.target(player) === target ||
-      S.attacker(player) === target ||
-      S.combatFollowing(player) === target;
+      S.attacker(player) === target;
     const shouldApproachTarget = committedToTarget || S.canAttack(player, target);
     if (!shouldApproachTarget) {
       clearApproachForTarget(player, target);

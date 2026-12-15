@@ -65,7 +65,7 @@ function inventoryFull(bot) {
 /** Whether the bot is walking: steps queued, or a movement request not yet dispatched. */
 function walking(bot) {
   const S = server();
-  return S.walkQueueSize(bot) > 0;
+  return S.moving(bot);
 }
 
 /** The farthest a player clicks to walk in one go (the minimap's reach); a longer way is several clicks. */

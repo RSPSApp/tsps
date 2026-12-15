@@ -92,7 +92,7 @@ const tasks = [
     async run({ sdk, params, state }) {
       state.goneSince = null;
       const owner = sdk.getNearbyPlayers().find((player) => player.name?.toLowerCase() === params.owner.toLowerCase());
-      if (owner && sdk.name(sdk.following(sdk.self())) !== owner.name) sdk.sendInteractPlayer(owner.index, "Follow");
+      if (owner && sdk.name(sdk.target(sdk.self())) !== owner.name) sdk.sendInteractPlayer(owner.index, "Follow");
       await sdk.waitForTicks(3);
     },
   },

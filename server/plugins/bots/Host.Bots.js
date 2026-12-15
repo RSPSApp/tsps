@@ -404,6 +404,9 @@ function tickAll() {
   const nowMs = Date.now();
   const entries = entryList();
   require("./Briefing.Bots").refresh(entries, (args) => require("./Control.Bots").actions.params(args));
+  // A client sees every tick whether or not its player acts: the scene remembers health bars and who faced whom.
+  const scenes = require("../player-sdk/ClientScene.PlayerSdk");
+  for (const entry of entries) if (entry.player) scenes.clientScene(host.api.core, entry.player);
   for (const entry of entries) turn(entry, nowMs);
   walkRunners(nowMs);
 }

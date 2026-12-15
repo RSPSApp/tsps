@@ -206,13 +206,13 @@ function resetMovementState(player) {
   }
   const S = server();
   // A walk under way stops the way a player stops it: a click on its own tile (not mid a forced move, a ditch jump).
-  if (!S.forceMoving(player) && S.walkQueueSize(player) > 0) PvpEffects.stand(player);
+  if (!S.forceMoving(player) && S.moving(player)) PvpEffects.stand(player);
 }
 
 function clearFollowState(player, state) {
   if (player) {
     // Following or facing someone ends with a click on its own tile.
-    if (server().following(player) || server().interacting(player)) PvpEffects.stand(player);
+    if (server().target(player) || server().interacting(player)) PvpEffects.stand(player);
   }
   if (!state) {
     return;
@@ -311,7 +311,7 @@ function isPlayerInCombat(player) {
   if (S.healthRatio(player) <= 0 || S.dying(player)) {
     return false;
   }
-  return !!(S.target(player) || S.attacker(player) || S.combatFollowing(player));
+  return !!(S.target(player) || S.attacker(player));
 }
 
 function transitionToMode(player, state, behaviorMode, modeKey, overrideOptions = null) {

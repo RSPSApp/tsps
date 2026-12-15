@@ -151,13 +151,13 @@ function createFishAction(spec) {
         S.log("bot_brain_fish_debug", {
           username: S.name(bot),
           site: state.site ? `${state.site.x},${state.site.y}` : "none",
-          queue: S.walkQueueSize(bot),
+          queue: S.moving(bot),
           waitSince: state.siteWaitSince ? nowMs - state.siteWaitSince : 0,
         });
       }
       // Its bait comes with its account (the plan's setup); out of bait it stops fishing.
       if (baitId !== null && amountOf(bot, baitId) === 0) return "failed";
-      if (S.skillActive(bot, "fishing")) {
+      if (S.animating(bot)) {
         state.idleSince = 0;
         if (state.approach) state.spotTries.delete(state.approach);
         state.approach = null;
@@ -261,7 +261,7 @@ function createFishAction(spec) {
       const bot = botOf(ctx);
       const state = stateFor(bot);
       return `fish ${toolName} site=${state.site ? `${state.site.x},${state.site.y}` : "none"} ` +
-        `active=${server().skillActive(bot, "fishing")}`;
+        `active=${server().animating(bot)}`;
     },
   };
   return action;

@@ -17,5 +17,5 @@ test("every client read declares where it comes from, exactly once", () => {
 
 test("the reads still built on the server's own objects only shrink: new reads come from packets, the cache and the map", () => {
   // Move a read to `packets` (built on ClientView) and lower this number; never raise it.
-  assert.ok(READ_SOURCES.server.length <= 20, `${READ_SOURCES.server.length} reads still read the server's objects directly`);
+  assert.ok(READ_SOURCES.server.length <= 0, `${READ_SOURCES.server.length} reads still read the server's objects directly`);
 });

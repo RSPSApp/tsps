@@ -51,7 +51,7 @@ function createSmeltAction(spec) {
       const bot = botOf(ctx);
       const state = stateFor(bot);
       if (!recipe) return "failed";
-      if (S.skillActive(bot, "smelting")) return "running";
+      if (S.animating(bot)) return "running";
       const bars = barsFromInventory(bot);
       if (bars <= 0) return "success";
       // The Smelt menu is open: pick the bar, as many as the ores make.
@@ -71,7 +71,7 @@ function createSmeltAction(spec) {
         walkToward(bot, furnace.x, furnace.y, furnace.z);
         return "running";
       }
-      if (S.forceMoving(bot) || S.walkQueueSize(bot) > 0) return "running";
+      if (S.forceMoving(bot) || S.moving(bot)) return "running";
       if (nowMs - state.lastClickAt < INTERACT_COOLDOWN_MS) return "running";
       state.lastClickAt = nowMs;
       // The furnace's Smelt click: the server walks the bot there and opens the Smelt menu.

@@ -43,6 +43,7 @@ function reader() {
     sendString: (text, id) => { state.texts.set(id, text); return sender; },
     sendInterfaceDisplayState: (id, hide) => { state.hidden.set(id, hide); return sender; },
     sendItemOnInterface: (id, item, _slot, zoom) => { state.objects.set(id, { item, zoom }); return sender; },
+    sendItemOnInterfaces: (id, item, zoom) => { state.objects.set(id, { item, zoom }); return sender; },
     sendInterfaceScript: (id, args) => { state.order.push(["script", id, args]); return sender; },
     sendConfig: () => sender,
     sendVarbit: (id, value) => { state.varbits.push([id, value]); state.order.push(["varbit", id, value]); return sender; },
@@ -359,15 +360,46 @@ test("The Grand Tree and The Hand in the Sand documents have a Read option with 
   }
 });
 
-test("the Cocktail guide reads as eight spreads: a contents page, then a cocktail each (#784)", () => {
-  const read = itemActions.get("Cocktail guide")?.Read;
-  assert.equal(typeof read, "function", "the Cocktail guide has a Read option");
-  const { spreads, title } = require("../plugins/items/data/reading-books.json")["Cocktail guide"];
-  assert.equal(title, "THE BLURBERRY COCKTAIL GUIDE");
-  assert.equal(spreads.length, 8);
-  for (const spread of spreads) for (const page of spread) assert.ok(page.length <= 15, "a page holds fifteen lines");
-  const text = spreads.flat(2).join(" ");
-  for (const cocktail of ["Blurberry Special", "Chocolate Saturday", "Drunk Dragon", "Fruit Blast", "Pineapple Punch", "Short Green Guy", "Wizard Blizzard"]) {
-    assert.ok(text.includes(cocktail), `${cocktail} is in the book`);
-  }
+const INDEXED = 680;
+const indexed = (child) => (INDEXED << 16) | child;
+const pressIndexed = (player, child) => buttons.get(indexed(child))({ player, buttonId: indexed(child) });
+
+// rsprox recording of the Cocktail guide: busy and the reading pose on Read, a contents page of seven links,
+// then a spread per cocktail (heading, the cocktail's picture on line 5, Ingredients:, the method on the right).
+test("the Cocktail guide opens the indexed book with a contents page and a spread per cocktail (#784)", () => {
+  const { player, state } = reader();
+  itemActions.get("Cocktail guide").Read({ player });
+  assert.equal(state.open, INDEXED);
+  assert.equal(state.texts.get(indexed(6)), "The Blurberry Cocktail Guide");
+  assert.deepEqual(state.varbits, [[BUSY, 1]]);
+  assert.deepEqual(state.animations, [READ]);
+  assert.equal(state.texts.get(indexed(62)), "<col=000080>Cocktail Recipes");
+  assert.equal(state.texts.get(indexed(97)), "Blurberry Special");
+  assert.equal(state.texts.get(indexed(103)), "Wizard Blizzard");
+  assert.equal(state.hidden.get(indexed(110)), false, "next is shown");
+  assert.equal(state.hidden.get(indexed(108)), true, "previous is hidden on the contents");
+
+  pressIndexed(player, 103); // the Wizard Blizzard link
+  assert.equal(state.texts.get(indexed(10)), "15");
+  assert.equal(state.texts.get(indexed(45)), "<col=000080>Wizard Blizzard");
+  assert.deepEqual(state.objects.get(indexed(17)), { item: 2054, zoom: 300 });
+  assert.equal(state.texts.get(indexed(52)), "Ingredients:");
+  assert.equal(state.texts.get(indexed(54)), "2 shots vodka");
+  assert.equal(state.texts.get(indexed(70 - 6)), "Mix the ingredients together");
+  assert.equal(state.hidden.get(indexed(110)), true, "next is hidden on the last spread");
+  assert.equal(state.hidden.get(indexed(9)), false, "the contents button is shown past the first spread");
+
+  pressIndexed(player, 108); // previous: Short Green Guy
+  assert.equal(state.texts.get(indexed(45)), "<col=000080>Short Green Guy (SGG)");
+  assert.deepEqual(state.objects.get(indexed(17)), { item: 2080, zoom: 300 });
+  pressIndexed(player, 9); // back to the contents
+  assert.equal(state.texts.get(indexed(10)), "1");
+});
+
+test("closing the Cocktail guide clears busy and the reading pose, by the X or by the interface closing", () => {
+  const { player, state } = reader();
+  itemActions.get("Cocktail guide").Read({ player });
+  for (const handler of events.get("interface:closed") ?? []) handler({ player, interfaceId: INDEXED });
+  assert.deepEqual(state.varbits, [[BUSY, 1], [BUSY, 0]]);
+  assert.deepEqual(state.animations, [READ, -1]);
 });

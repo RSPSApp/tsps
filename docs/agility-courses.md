@@ -54,6 +54,33 @@ tick 1985, rec 3248 tick 728). Talk-to's "Can I see how many laps I've completed
 scroll on the tick the player continues past their line, closing the chatbox with it (rec 3248
 tick 699): its transcript ends in `open_interface` "Agility course counter".
 
+## Grace's Graceful Clothing
+
+`plugins/npcs/GracesGracefulClothing.plugin.js` opens the revision 243 cache's two omnishops, both named
+"Grace's Graceful Clothing":
+
+- `rooftops_shop_data`: the six pieces for marks of grace (hood 35, top 55, legs 60, gloves 30,
+  boots 40, cape 40) and the amylase pack for 10.
+- `rooftops_shop_data_coins`: the same pieces for coins (60,000, 90,000, 100,000, 50,000, 65,000,
+  65,000; 430,000 for the outfit) and the amylase pack for marks.
+
+The cache also sets one piece per purchase and makes the pieces unsellable, so Grace no longer buys
+them back (Wiki, Graceful outfit, 25 November 2026). The amylase pack still sells, at 80%.
+
+Coins unlock once all six pieces are in the collection log ("green-logged"; Wiki,
+[Update:The Graveyard and TFA Tweaks](https://oldschool.runescape.wiki/w/Update:The_Graveyard_and_TFA_Tweaks),
+1 December 2026). Until then Trade and Talk-to's "Can I see what you're selling?" open the marks
+shop. After that Grace asks "Select an option": "Buy Graceful with Marks." / "Buy Graceful with
+Coins." (the live screenshot in issue #7545). The info panel shows the item's examine, as live does
+for the hood ("A sign of your grace.").
+
+Not recorded, so ours:
+- **Locked coin shop:** no message, Trade opens the marks shop.
+- **Unlock varbits:** the per-piece `rooftop_graceful_*_unlocked` varbits (varp `rooftop_general`)
+  are not used. No client script reads them; the collection log is the unlock.
+- **Older purchases:** pieces bought before the collection log counted Grace's shop (PR #7562) are
+  not in the log, so those players buy each piece once with marks first.
+
 ## Rooftop timing
 
 The captures' patterns, counted from the tick the player arrives (the runner's steps start the

@@ -56,11 +56,10 @@ export function onMobileLoginInputFocus(host: WebGLOsrsRendererHost): void {
 }
 
 export function onMobileLoginInputBlur(host: WebGLOsrsRendererHost): void {
+    // Never focus again from inside the blur event: on iOS that re-enters focus processing
+    // (and browser-injected focus handlers) and fights the user dismissing the keyboard.
+    // Explicit taps refocus the input from their own gesture/frame path instead.
     host.mobileLoginInputFocused = false;
-    if (!host.allowMobileLoginInputBlur) {
-        syncMobileLoginInput(host, true);
-        return;
-    }
     host.mobileLoginKeyboardOpen = false;
     host.allowMobileLoginInputBlur = false;
     host.preserveMobileLoginInputModeOnBlur = false;

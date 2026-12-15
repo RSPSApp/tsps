@@ -221,6 +221,15 @@ module.exports = {
                         if (error instanceof DOMException && error.name === "AbortError") {
                             return false;
                         }
+                        // Browser-injected scripts on mobile (autofill/password managers and
+                        // translate helpers in iOS browsers) can throw from their own focus
+                        // handlers while our focus() call is on the stack. WebKit masks those
+                        // as an opaque "Script error." with no source, and our own scripts are
+                        // same-origin, so this is never our exception.
+                        var message = error && typeof error === "object" ? error.message : undefined;
+                        if (typeof message === "string" && /^Script error\.?$/.test(message.trim())) {
+                            return false;
+                        }
                         return true;
                     },
                 },

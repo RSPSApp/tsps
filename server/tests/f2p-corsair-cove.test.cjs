@@ -34,13 +34,18 @@ test("the cove, its Resource Area and the dungeon east of the barrier are free; 
     [2578, 2837, "the quest ship's landing"], [2586, 2867, "Captain Tock"], [2523, 2861, "the hole into the dungeon"],
     [2480, 2875, "Haris"], [2477, 2892, "the Resource Area"], [2455, 2891, "its fishing spots"],
     [2011, 9007, "the quest's dungeon landing"], [2012, 9005, "the vine ladder"], [1969, 8987, "Ponts"],
-    [1970, 9022, "an ogress"], [1963 + 10, 9077, "the northern ogresses"], [1977, 9042, "the Resource Area's mine"],
+    [1970, 9022, "an ogress"], [1977, 9042, "the Resource Area's mine"], [2064, 8977, "the dungeon's east edge"],
+    // The mine's west half, where the barrier no longer divides the dungeon: its ogresses (Wiki), anvil and gold bars.
+    ...[[1957, 9037], [1962, 9044], [1963, 9077], [1964, 9034], [1965, 9072], [1968, 9040], [1968, 9080]].map(([x, y]) => [x, y, "an ogress in the mine"]),
+    [1962, 9072, "the mine's anvil"], [1965, 9082, "its gold bars"],
+    [2458, 2869, "Alec Kincade, on his island"], [2458, 2862, "the guild's front barrier, from outside"], [2477, 2857, "the path west to the island"],
     // Where Scenes.CorsairCurse.js puts the player in each scene's copy.
     [2528, 2841, "the Colin flashback"], [2500, 2840, "the Gnocci flashback"], [2528, 2816, "the telescope"],
     [2530, 2841, "the fire flashback"], [2529, 2835, "Ithoi's fight"],
   ]) assert.equal(free(x, y), true, `${what} (${x},${y}) is free`);
   for (const [x, y, what] of [
-    [2457, 2846, "the Myths' Guild"], [1937, 9009, "the guild's basement"], [1939, 9019, "its runite"],
+    [2457, 2846, "the Myths' Guild"], [2458, 2860, "inside its barrier"], [1937, 9009, "the guild's basement"], [1939, 9019, "its runite"],
+    [1946, 8971, "the basement's black dragons"], [1952, 9030, "west of the mine"],
     [2527, 2893, "the Feldip hunter area"], [2503, 2883, "its chinchompas"],
   ]) assert.equal(free(x, y), false, `${what} (${x},${y}) stays members-only`);
 });

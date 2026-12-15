@@ -1,5 +1,5 @@
 const fakeServer = require("./helpers/fake-server.cjs");
-// The skilling scripts ported from the Living World package (agility, thieving, hunter, farming, Mahogany Homes):
+// The skilling scripts (agility, thieving, hunter, farming, Mahogany Homes):
 // their choices, and the agility script's lap order, against a fake SDK (each played live over the agent MCP).
 // Run: node --test tests/bot-scripts-skills.test.cjs
 

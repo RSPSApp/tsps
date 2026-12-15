@@ -2,7 +2,7 @@
 
 A **bot script** makes a player do something on its own: a bot, or a real account that asks for it.
 Everything that starts, changes or stops one goes through the same system, so they all behave alike:
-the `::bots` window, `::bot`, bot plans, the Living World, the world-admin page and the agent MCP.
+the `::bots` window, `::bot`, bot plans, the world-admin page and the agent MCP.
 Design background and the full reference: [docs/player-sdk.md](../player-sdk.md).
 
 ## The words
@@ -229,7 +229,7 @@ every new bot that runs the script, with `when: [{ params: {...}, setup }]` for 
 with nothing; an existing player is never set up unless the row says `setup: "default"`. If you
 need a one-off setup, put it on the plan row, not in the script. `tasks` is a list of `{ name, when, run }` where
 the first task whose `when` holds runs each turn; `tick` is a synchronous function per game tick
-(PvP); a director (`next`) plays other scripts in turn (the Living World).
+(PvP); a director (`next`) plays other scripts in turn.
 
 ## The principle: one script = one player's brain
 
@@ -495,8 +495,7 @@ row's `count` or a param value can use as `"$name"`:
 ```
 
 Set them in `::bots` (Bot plans tab, which also lists what a deployment would log in, and where, as you change them) or pass `variables` to `bot_plan` deploy; a count of 0 skips
-the row. The Living World is a script (`living_world`, a director that picks each account's next
-job) plus plans over it; it has no commands of its own.
+the row.
 
 ### Groups of rows, variables on a row, variables in the trigger
 
@@ -596,7 +595,7 @@ ones too, on its Running tab, with Stop and Stop all.
   Running tab to stop), the host panel (Plans, *Run*), `::bot plan run <id> [now] [ask|noask] [variable value ...]` /
   `stop <id>` / `stopall`, the agent MCP's `run_plan`, `bot_plan` (`op: "stop" | "stop_all" | "triggers" | "params"`), or
   `bots:control` (`plan-deploy`, `plan-stop`, `plan-stop-all`, `triggers`). Runs are not saved: the server
-  starts the ones in the `.env` (`BOT_PLANS_RUN=castle-wars,pest-control,living-world:now`; plan ids, each with its
+  starts the ones in the `.env` (`BOT_PLANS_RUN=castle-wars,pest-control,varrock-oaks:now`; plan ids, each with its
   default variables; `:now` logs in at once; unset: all five minigame plans, waiting; the old
   `BOT_PLANS_ARMED` and `BOT_PLANS_DEPLOYED` still work). Nothing else needs defining first: the id of the plan is enough.
 - **The defaults**: `castle-wars` (a row for each team and role, 30 a team, so the plan covers the

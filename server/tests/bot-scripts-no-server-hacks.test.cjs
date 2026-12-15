@@ -17,7 +17,7 @@ const BASELINE = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "sc
 const HACKS = ["clearSpells", "cancelSpecial", "holdMovement", "resetCombat", "clearUnderAttack", "clearDamageMap", "setCombatFollowing",
   "setInteraction", "faceNobody", "clearInteraction", "setFollowing", "queueRoute", "requestMove", "dispatchMove", "clearMove",
   "stopWalking", "resetMovement", "approachObject", "approachBlockedObject"];
-// `forceChat` (overhead speech, what a player says) is not on the list either. `setAttribute` is not on the list: it saves a script's own bookkeeping (Living World's life) in its player; it changes nothing a player sees or does.
+// `forceChat` (overhead speech, what a player says) is not on the list either. `setAttribute` is not on the list: it saves a script's own bookkeeping in its player; it changes nothing a player sees or does.
 const CALL = new RegExp(`\\b(?:S|server|sdk\\.server|this\\.server|api\\.server)\\.(${HACKS.join("|")})\\(`, "g");
 
 function used() {

@@ -256,7 +256,7 @@ Edgeville example:
 
 `pluginConfig` `"Bots:allowedActivities"` limits what bots log in for. Unset, every kind
 does. A list lets only those activities log bots in, and any other is refused: `world` (the
-`Bots:population` startup bots, the Living World and the PvP plan included),
+`Bots:population` startup bots and the PvP plan included),
 `bounty-hunter`, `last-man-standing`, `castle-wars`, `soul-wars`, `pest-control` and `developer`
 (`::bot`, `::bots`, the admin panels, plans deployed by hand, the agent MCP, `--stressTest`). The
 minigames' own switches, such as `LastManStanding:seedBots`, still apply on top.
@@ -364,7 +364,7 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `Bots:allowedActivities` | json | *Every activity* | **Bot activities allowed.** A list of the activities bots may log in for; any other is refused, e.g. ["bounty-hunter", "last-man-standing"]. Activities: world (the startup population), bounty-hunter, last-man-standing, castle-wars, soul-wars, pest-control, developer (::bot, the admin panels, the agent MCP, --stressTest). |
-| `Bots:population` | json | `[]` | **Bots at startup.** Started at startup: bot plans by id and bot groups, e.g. ["living-world", {"script":"living_world","count":20,"params":{"persona":"skiller"},"at":{"x":3222,"y":3218,"z":0}}, {"script":"skilling","count":5,"params":{"routine":"oak_trees"},"at":{"x":3164,"y":3416,"z":0}}]. |
+| `Bots:population` | json | `[]` | **Bots at startup.** Started at startup: bot plans by id and bot groups, e.g. ["varrock-oaks", {"script":"skilling","count":5,"params":{"routine":"oak_trees"},"at":{"x":3164,"y":3416,"z":0}}]. |
 | `Bots:retreatTeleportChance` | number (integer, >= 0, <= 100) | `25` | **PvP bot retreat teleport chance (%).** Percentage chance, rolled once when a PvP bot runs out of food, to try teleporting after the retreat grace period. Otherwise it flees on foot. |
 
 #### Plugin area `combat` (`pluginConfig`)
@@ -602,14 +602,13 @@ This table lists bundled plugins that have a description. The world config page 
 | `AgilityScript` | AgilityScript | bots | yes | Player script: Agility courses. (members only) |
 | `BankItemsScript` | BankItemsScript | bots | yes | Bot script that banks a bot's items. |
 | `BossScript` | BossScript | bots | yes | Bot script: kill a boss, with banking and prayer. (members only) |
-| `Bots` | Bots | bots | yes | Bots that play through the player SDK alone: each runs one bot script (PvP, skilling, Living World), acting only through client clicks. |
+| `Bots` | Bots | bots | yes | Bots that play through the player SDK alone: each runs one bot script (PvP, skilling, minigames), acting only through client clicks. |
 | `CombatScript` | CombatScript | bots | yes | Bot script: train combat on the monsters that suit the bot, melee, ranged or magic. |
 | `FarmingScript` | FarmingScript | bots | yes | Player script: allotment and herb farming. (members only) |
 | `FollowPlayerScript` | FollowPlayerScript | bots | yes | Bot script: a companion that follows a player and fights beside them. |
 | `GatherScript` | GatherScript | bots | yes | Bot script that gathers from objects or NPCs for any gathering skill. |
 | `GeLifeScript` | GeLifeScript | bots | yes | Bot script: life around the Grand Exchange. |
 | `HunterScript` | HunterScript | bots | yes | Player script: Hunter trapping. (members only) |
-| `LivingWorld` | LivingWorld | bots | yes | Living World accounts as BotScripts bots: the living_world bot script. |
 | `MahoganyHomesScript` | MahoganyHomesScript | bots | yes | Player script: Mahogany Homes. (members only) |
 | `MakeScript` | MakeScript | bots | yes | Bot script: the make methods (cooking to runecrafting) from the bank. |
 | `MinigameScripts` | MinigameScripts | bots | yes | Bot scripts that play the minigames (Last Man Standing, Bounty Hunter, Castle Wars, Soul Wars, Pest Control). |
@@ -1166,6 +1165,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `ClueCapacity` | ClueCapacity | treasuretrails | yes | Limits how many clue scrolls, caskets and vessels a player may hold across all six tiers, including case and Mimic bonuses, and opens nests, bottles and geodes. |
 | `RewardCaskets` | RewardCaskets | treasuretrails | yes | Rolls the reward items for a treasure trail casket by tier when the trails plugin asks, applying the player's unique-roll multiplier. (members only) |
 | `TreasureTrails` | TreasureTrails | treasuretrails | yes | Clue scroll treasure trails: clue steps, caskets, STASH units, puzzle boxes, skill and light clues, Falo, hot-cold devices and Watson. (members only) |
+| `AldarinNest` | AldarinNest | world | yes | The nice nest on top of the Aldarin windmill: leave one item in it, and some are swapped on logout. (members only) |
 | `ArceuusLibrary` | ArceuusLibrary | world | yes | Arceuus Library: customers Sam, Professor Gracklebone and Villia request books, shelves are searched for the rotating layout, and the book is handed in. (members only) |
 | `AttackDummies` | AttackDummies | world | yes | Lets players Attack training dummies: plays the hit and defend animations and gives Attack XP up to level 7, with a message on ranged attacks. |
 | `BalloonTransport` | BalloonTransport | world | yes | Balloon transport after Enlightened Journey: Auguste's balloon map, trips between Entrana, Taverley, Varrock, Castle Wars and others, and shared log storage. (members only) |

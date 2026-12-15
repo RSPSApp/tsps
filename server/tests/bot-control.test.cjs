@@ -1,6 +1,6 @@
 const fakeServer = require("./helpers/fake-server.cjs");
 // The BotScripts control surface (plugins/bots/Control.Bots.js): one set of actions
-// for every BotScripts bot, from ::bot, the agent MCP and Living World.
+// for every BotScripts bot, from ::bot, the agent MCP and plans.
 // Run after `yarn build`: node --test tests/bot-control.test.cjs
 
 const assert = require("node:assert/strict");
@@ -156,9 +156,9 @@ test("deploys keep to the world's allowed bot activities", (t) => {
   assert.throws(() => deploy(undefined), /does not allow developer bots/);
   const startup = (source) => Host.deploy({ script: "no_such_script", at: { x: 3200, y: 3200, z: 0 }, source });
   assert.throws(() => startup("population"), /does not allow world bots/, "the startup population is the world's own");
-  assert.throws(() => startup("population:living-world"), /does not allow world bots/);
+  assert.throws(() => startup("population:varrock-oaks"), /does not allow world bots/);
   allowed = ["world"];
-  assert.throws(() => startup("population:living-world"), /No bot script/);
+  assert.throws(() => startup("population:varrock-oaks"), /No bot script/);
 });
 
 test("sandboxed code: player API only, no server, blocked calls refused, limits hold", { skip: !Sandbox.isAvailable() && "isolated-vm is not installed" }, async () => {

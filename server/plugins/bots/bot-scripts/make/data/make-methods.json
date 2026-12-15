@@ -1,5 +1,5 @@
 {
- "_about": "Make methods (cook, burn, smelt, smith, fletch, craft, spin, mix, clean, bury, runecraft...) the make script plays: inputs and tools are item keys, recipe is make:<verb>:<product key>[:<other input key>], sites are where to stand. From the Living World bots' auto-skill methods.",
+ "_about": "Make methods (cook, burn, smelt, smith, fletch, craft, spin, mix, clean, bury, runecraft...) the make script plays: inputs and tools are item keys, recipe is make:<verb>:<product key>[:<other input key>], sites are where to stand.",
  "methods": [
   {
    "id": "cook-anchovies-outside",

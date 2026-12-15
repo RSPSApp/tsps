@@ -1,7 +1,7 @@
 "use strict";
 
 // Bots: the server's bots. They play through the player SDK alone (docs/player-sdk.md): each
-// bot runs one bot script (PvP, skilling, Living World, minigames, any script a plugin registers);
+// bot runs one bot script (PvP, skilling, minigames, any script a plugin registers);
 // everything it does is a client click and everything it reads comes through the SDK.
 //
 // Bots log in only through a plan (sdk.plan, player-sdk/plan): a plan run from ::bot and
@@ -97,12 +97,12 @@ function startServer() {
 module.exports = {
   saveBotAmmunition,
   name: "Bots",
-  description: "Bots that play through the player SDK alone: each runs one bot script (PvP, skilling, Living World), acting only through client clicks.",
+  description: "Bots that play through the player SDK alone: each runs one bot script (PvP, skilling, minigames), acting only through client clicks.",
   dependsOn: ["PlayerSdk"],
   config: {
     [POPULATION_CONFIG]: {
       type: "json", label: "Bots at startup", default: [],
-      help: "Started at startup: bot plans by id and bot groups, e.g. [\"living-world\", {\"script\":\"living_world\",\"count\":20,\"params\":{\"persona\":\"skiller\"},\"at\":{\"x\":3222,\"y\":3218,\"z\":0}}, {\"script\":\"skilling\",\"count\":5,\"params\":{\"routine\":\"oak_trees\"},\"at\":{\"x\":3164,\"y\":3416,\"z\":0}}].",
+      help: "Started at startup: bot plans by id and bot groups, e.g. [\"varrock-oaks\", {\"script\":\"skilling\",\"count\":5,\"params\":{\"routine\":\"oak_trees\"},\"at\":{\"x\":3164,\"y\":3416,\"z\":0}}].",
     },
     "Bots:allowedActivities": {
       type: "json", label: "Bot activities allowed", defaultText: "Every activity",

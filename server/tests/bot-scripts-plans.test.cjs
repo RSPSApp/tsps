@@ -46,7 +46,7 @@ const control = (action, args = {}) => {
 
 beforeEach(setup);
 
-test("default plans are listed; Living World's plan logs living_world accounts in", () => {
+test("default plans are listed", () => {
   const ids = control("plans").map((plan) => plan.id);
   for (const id of ["varrock-oaks", "wilderness-pvp"]) assert.ok(ids.includes(id), id);
 });
@@ -151,24 +151,6 @@ test("plan variables: defaults, set at deploy, checked, and a count of none skip
   assert.throws(() => control("plan-deploy", { id: "mix", location: { x: 1, y: 1, z: 0 }, variables: { nope: 1 } }), /no variable/);
   assert.throws(() => control("plan-save", { plan: { id: "bad", name: "Bad", rows: [{ script: "roam", count: "$missing" }] } }), /not declared/);
   assert.ok(control("plans").find((entry) => entry.id === "mix").variables.skillers, "listed with its variables");
-});
-
-test('the Living World plans are rows of plain scripts that exist, with variables for the counts', () => {
-  // Shipped like every other plan, in plans.
-  const PLANS = Plans.DEFAULTS.filter((plan) => plan.id.startsWith('living-'));
-  assert.equal(PLANS.length, 8);
-  const { PERSONAS } = require('../plugins/bots/bot-scripts/living/Roster.LivingWorld');
-  assert.deepEqual(PLANS.find((plan) => plan.id === 'living-personas').variables.persona.choices, ['any', ...Object.keys(PERSONAS)], 'the persona choices are the roster\'s');
-  const known = new Set(['skilling', 'make', 'train_combat', 'slayer', 'boss', 'quest', 'pvp_fighter', 'pest_control', 'castle_wars', 'soul_wars', 'last_man_standing', 'bounty_hunter', 'ge_life', 'living_world']);
-  for (const plan of PLANS) {
-    assert.ok(plan.rows.length <= Plans.MAX_ROWS, plan.id);
-    for (const row of plan.rows) {
-      assert.ok(known.has(row.script), `${plan.id}: ${row.script}`);
-      assert.match(String(row.count), /^\$/, `${plan.id}: ${row.script} count is a variable`);
-    }
-    assert.doesNotThrow(() => Plans.normalize(plan, Object.fromEntries([...known].map((id) => [id, {}]))), plan.id);
-  }
-  assert.ok(PLANS.find((plan) => plan.id === 'living-world').rows.every((row) => row.script !== 'living_world'));
 });
 
 test("plan-preview: rows with variables filled in, the bots that would log in, what would stop it; nothing starts", () => {
@@ -633,11 +615,11 @@ test("the .env runs plans by id with their default variables: BOT_PLANS_RUN, id:
   const Bots = require("../plugins/bots/Startup.Bots");
   const ids = (run) => run.map((entry) => entry.now ? `${entry.id}:now` : entry.id);
   assert.deepEqual(ids(Bots.startupPlans({}).run), Bots.DEFAULT_RUN, "the five minigame plans unless set");
-  assert.deepEqual(ids(Bots.startupPlans({ BOT_PLANS_RUN: "castle-wars, Soul-Wars, living-personas:now, castle-wars" }).run), ["castle-wars", "soul-wars", "living-personas:now", "castle-wars"]);
+  assert.deepEqual(ids(Bots.startupPlans({ BOT_PLANS_RUN: "castle-wars, Soul-Wars, varrock-oaks:now, castle-wars" }).run), ["castle-wars", "soul-wars", "varrock-oaks:now", "castle-wars"]);
   assert.deepEqual(Bots.startupPlans({ BOT_PLANS_RUN: "" }).run, [], "set empty: none");
   // The old names still work: armed ones wait for their trigger, deployed ones run now.
-  const legacy = Bots.startupPlans({ BOT_PLANS_ARMED: "castle-wars", BOT_PLANS_DEPLOYED: "living-personas" });
-  assert.deepEqual([ids(legacy.run), legacy.legacy], [["castle-wars", "living-personas:now"], true]);
+  const legacy = Bots.startupPlans({ BOT_PLANS_ARMED: "castle-wars", BOT_PLANS_DEPLOYED: "varrock-oaks" });
+  assert.deepEqual([ids(legacy.run), legacy.legacy], [["castle-wars", "varrock-oaks:now"], true]);
   // Each starts as a copy of its own, waiting for its trigger; two entries are two copies side by side.
   for (const { id, now } of Bots.startupPlans({ BOT_PLANS_RUN: "castle-wars,castle-wars,soul-wars" }).run) control("plan-deploy", { id, source: "startup", ...(now ? { trigger: "now" } : {}) });
   assert.deepEqual(Plans.triggered().map((entry) => entry.name), ["castle-wars_1", "castle-wars_2", "soul-wars_1"]);

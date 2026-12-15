@@ -3,7 +3,7 @@
 // ::bots: the bots window (layout: Layout.BotsWindow.Bots.js). Two tabs: Bot plans, a searchable list in
 // sections (your favourites first, then kinds) with an inspector on the right, and Running.
 //
-//   Bot plans     every plan (sdk.plan): minigames, the Living World, each script's default setup, your
+//   Bot plans     every plan (sdk.plan): minigames, each script's default setup, your
 //                 own, and one solo plan per script (woodcutting_solo: one bot on that script). Set a
 //                 plan's variables and, under them, each row: its count and every parameter of its
 //                 script (a "$variable" one edits that variable). A plan of exactly one bot, a solo plan,
@@ -85,7 +85,7 @@ function sectioned(sections) {
 }
 
 /**
- * The plans in sections: FAVOURITES, MINIGAMES, LIVING WORLD, SCRIPT DEFAULTS, MY PLANS, the rest. A plan is
+ * The plans in sections: FAVOURITES, MINIGAMES, SCRIPT DEFAULTS, MY PLANS, the rest. A plan is
  * a template: it can be run again and again, each run a copy of its own (see runningRows).
  */
 function planRows({ plans, favourites = new Set(), query = "" }) {

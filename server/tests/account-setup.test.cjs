@@ -334,7 +334,7 @@ test("a script may set its own persisted attribute but never its account's setup
   const s = await scenario(t, { at: [3222, 3218] });
   const own = new BotServer(s.core, s.player.getUsername(), s.player);
   assert.throws(() => own.setup(s.player, { inventory: ["Coins"] }), /plays as a player does/);
-  own.setAttribute(s.player, "living-world:profile", { a: 1 });
-  assert.deepEqual(s.player.getAttribute("living-world:profile"), { a: 1 });
+  own.setAttribute(s.player, "example:profile", { a: 1 });
+  assert.deepEqual(s.player.getAttribute("example:profile"), { a: 1 });
   assert.throws(() => own.setAttribute(s.player, "no-colon", 1));
 });

@@ -147,7 +147,7 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
 ## Plans at startup (`.env`)
 
 ```bash
-BOT_PLANS_RUN=castle-wars,pest-control,living-world:now
+BOT_PLANS_RUN=castle-wars,pest-control,varrock-oaks:now
 ```
 
 Plan ids (the template names in `::bots`), comma apart; read once at startup, so restart after editing.
@@ -174,7 +174,7 @@ per listing, so an id twice gives two copies (`_1`, `_2`).
 
 | What | Where | Who changes it |
 | --- | --- | --- |
-| Shipped plans: every plan the server comes with (Varrock oaks, Wilderness PvP, the five minigames, the Living World's) | `plugins/bots/plans/` (one JSON file per plan) | developers, in a PR |
+| Shipped plans: every plan the server comes with (Varrock oaks, Wilderness PvP, the five minigames, each script's default) | `plugins/bots/plans/` (one JSON file per plan) | developers, in a PR |
 | Saved and edited plans and deleted defaults | `data/saves/bot-plans.json` (the world's save data) | admins and agents at runtime: `::bots`, the panel, `bot_plan`, `run_plan` |
 | Runs (copies of plans, and the automatic plans of single script runs) | memory only, while they run | `run`: every single script run |
 
@@ -242,12 +242,12 @@ to `Plan.PlayerSdk.js`, then to `Control.Bots.js` (an action) and the surfaces t
 
 **Saved bot accounts (persistent rows).** A row with `persistent: true` logs in *saved players*: the
 accounts of the script's pool (`bots:pool`, set when an account is made) that are offline and match the
-script's `traits` (`living_world`: `persona`) come back as themselves, where they left, with no setup; only
-the rest are new accounts, which get the setup (`setup: { generate: { id: "living", persona: "$persona" } }`
-makes a Living World account: name, levels, bank, quests, persona, per bot) and join the pool. They are
+script's `traits` come back as themselves, where they left, with no setup; only
+the rest are new accounts, which get the setup (a `generate: { id, ... }` setup makes an account per bot from a
+generator in `Host.Bots.js`; none ships now) and join the pool. They are
 saved with the normal player saving (levels, bank, quests, position), and what only a script cares about
-is one persisted player attribute (the Living World's `living-world:profile`; read with
-`sdk.attribute`, written with `sdk.setAttribute`; a returning account's time away is the generator's `resume`, applied at login). Their password is a hash nobody's
+is one persisted player attribute (read with `sdk.attribute`, written with `sdk.setAttribute`; a returning
+account's time away is the generator's `resume`, applied at login). Their password is a hash nobody's
 typed one matches, so no one logs in as a bot. Stopping the plan logs them out and saves them.
 
 **No bot JSON files (hard rule).** A bot's state is a saved player and a persisted player attribute (a

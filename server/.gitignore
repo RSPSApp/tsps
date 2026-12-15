@@ -32,11 +32,9 @@ caches/
 Function
 Server
 
-# BotScripts' saved plans and the Living World's accounts (plugins/bots).
+# BotScripts' saved plans (plugins/bots).
 data/saves/bot-plans.json
 data/saves/bot-plans.json.tmp
-data/saves/living-world.json
-data/saves/living-world.json.tmp
 # The player SDK's rebuilt object index (plugins/player-sdk/ObjectIndex.PlayerSdk.js); the tracked
 # plugins/player-sdk/data/object-index.json is only its seed.
 data/saves/bot-object-index.json

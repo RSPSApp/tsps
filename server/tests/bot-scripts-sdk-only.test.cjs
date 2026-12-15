@@ -50,9 +50,7 @@ const SCRIPT_SDK_MODULES = new Set(["Data.PlayerSdk", "Handles.PlayerSdk", "Read
 
 test("a script imports only the SDK's script surface, never a way to build another player's SDK or server", () => {
   const offenders = [];
-  // The Living World (scripts/living) is a director over the whole world's accounts: it reads the world
-  // through the SDK's world server and has its own test (living-world.test.cjs).
-  for (const file of filesUnder(SCRIPTS).filter((one) => !one.startsWith(path.join(SCRIPTS, "living") + path.sep) && path.basename(one) !== "LivingWorld.plugin.js")) {
+  for (const file of filesUnder(SCRIPTS)) {
     const source = fs.readFileSync(file, "utf8");
     for (const match of source.matchAll(/require\(\s*["']([^"']+)["']\s*\)/g)) {
       if (!match[1].startsWith(".")) continue;
@@ -270,7 +268,7 @@ test("no plan logic in sdk.* or sdk.admin: they never require the plan engine no
 });
 
 test("no bot state in JSON files: plans are the only bot files, everything else is a saved player", () => {
-  // Hard rule: a bot's state (its account, its levels, its Living World life, a player's favourites) is a
+  // Hard rule: a bot's state (its account, its levels, a player's favourites) is a
   // saved player and a persisted player attribute; deployment is a plan. The only files the bots code writes
   // are the saved plans (data/saves/bot-plans.json) and the object index's rebuilt cache.
   const sources = [...filesUnder(path.join(SERVER, "plugins", "bots")), ...filesUnder(SDK)].filter((file) => file.endsWith(".js"));
@@ -285,9 +283,6 @@ test("no bot state in JSON files: plans are the only bot files, everything else 
   assert.deepEqual(offenders, []);
   // The JSON files the bots code ships are read-only reference tables, not state or deployment; a new one is a plan or a saved player's.
   const REFERENCE = new Set([
-    "bot-scripts/living/data/bosses.json", "bot-scripts/living/data/builds.json", "bot-scripts/living/data/live-jobs.json",
-    "bot-scripts/living/data/minigames.json", "bot-scripts/living/data/phrases.json", "bot-scripts/living/data/places.json",
-    "bot-scripts/living/data/quest-guide.json", "bot-scripts/living/data/spots.json", "bot-scripts/living/data/world-methods.json",
     "bot-scripts/make/data/make-methods.json", "bot-scripts/minigames/data/bounty-hunter-gear.json", "bot-scripts/pvp/data/hotspots.json",
     "bot-scripts/pvp/data/pvp-kits.json", "bot-scripts/skilling/data/skilling-routines.json",
   ]);

@@ -131,7 +131,7 @@ half the first is gone), extend `sdk.plan` with a general optional argument othe
 about who plays what, where and when (bot orchestration, setup mid-run, params and chat to running scripts), `sdk.admin` is the
 agent MCP's; never plan logic in `sdk`, and scripts stay reactive
 ([the table](server/docs/agents/bot-scripts.md#when-to-extend-the-sdk-and-which-part)).
-**No bot state in separate files (hard rule)**: a bot's account, levels, Living World life and a player's
+**No bot state in separate files (hard rule)**: a bot's account, levels and a player's
 favourites are saved players and persisted player attributes (a plan row with `persistent: true`, a setup
 `generate`), never a JSON file of their own; the only bot files are the plans (`plans.json`, `bot-plans.json`),
 enforced by `tests/bot-scripts-sdk-only.test.cjs`. Who logs in is the plan's, never a script's.

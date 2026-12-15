@@ -7,7 +7,7 @@
 //   2. its support, for every bot: boosts, defence and retreat, eating when hit (the PvP engine's);
 //   3. its script: a tick script plays one tick, any other keeps running on its own.
 //
-// A director script (one with `next`, such as living_world) plays other scripts in turn: the host
+// A director script (one with `next`) plays other scripts in turn: the host
 // asks it what to play, runs that as the bot's action for as long as it says, then asks again. The
 // bot keeps the director as its script, so the window, the MCP and the plans see one bot on it.
 //
@@ -217,12 +217,12 @@ function savedAccounts(script, params) {
   }).sort(() => Math.random() - 0.5);
 }
 
-/** Setup generators: `{ generate: { id, ...args } }` in a setup is an account made per new bot. */
-const GENERATORS = { living: (args, context) => require("./bot-scripts/living/Account.LivingWorld").living(args, context) };
+/** Setup generators: `{ generate: { id, ...args } }` in a setup is an account made per new bot. None ships now. */
+const GENERATORS = {};
 /** What a generator sets up for a saved account that logs back in (optional): { setup } of the account as it is now. */
-const RESUMERS = { living: (username, args) => require("./bot-scripts/living/Account.LivingWorld").resume(username, args, { server: worldServer() }) };
+const RESUMERS = {};
 
-/** The setups a saved account gets when it logs back in: each generator's resume (the Living World's time away on paper). */
+/** The setups a saved account gets when it logs back in: each generator's resume. */
 function resumeSetups(given, username, core) {
   const parts = [].concat(given ?? []).filter((part) => part?.generate && RESUMERS[part.generate.id]);
   return parts.map((part) => RESUMERS[part.generate.id](username, part.generate)).filter(Boolean).map((setup) => planSetup(setup, core));

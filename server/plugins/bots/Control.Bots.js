@@ -1,7 +1,7 @@
 "use strict";
 
 // One control surface for every bot, however it came into the world: a startup
-// population, ::bot, the agent MCP or Living World. Everyone asks through the
+// population, ::bot, the agent MCP or a plan. Everyone asks through the
 // `bots:control` custom event, `{ action, ...arguments }` in, `result` or `error` filled in:
 //
 //   list                       every bot with its script, parameters, run and state

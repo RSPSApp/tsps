@@ -3,7 +3,7 @@
 > Writing a script? Start with [docs/agents/bot-scripts.md](agents/bot-scripts.md).
 
 Status: **built**. The SDK and the bot script framework (the `bots` plugin) are the server's one bot
-system: PvP, skilling, the Living World, minigames, companions and stress tests are all bot scripts.
+system: PvP, skilling, minigames, companions and stress tests are all bot scripts.
 
 One API for controlling a player, shared by the agent MCP and the server's bots. It
 copies the shape of [rs-sdk](https://github.com/MaxBittker/rs-sdk)'s two layers (`sdk.*` and
@@ -283,7 +283,7 @@ and a bot's fired ammunition never lands for players to pick up.
 ### One system for every Bots bot
 
 Every BotScripts bot runs one bot script with parameters, however it came into the world: the
-`"Bots:population"` world config at startup, `::bot`, the agent MCP, or Living World. All
+`"Bots:population"` world config at startup, `::bot`, the agent MCP, or a plan. All
 of them are listed and controlled through one place, `plugins/bots/Control.Bots.js`,
 behind the `bots:control` custom event:
 
@@ -351,11 +351,11 @@ rows, each `{ script, count, params, location?, setup?, prefix? }` (bots on a sc
 location they log in where the plan is deployed) or `{ script?, players, params?, setup? }` (online
 players set up and/or running the script). Every login is a plan's: a single script run makes an
 automatic plan (`sdk.plan.run`), and a script itself never gets `sdk.plan`. Every plan is data in one of two
-places: the shipped plans in `plugins/bots/plans/` (`living-world`,
+places: the shipped plans in `plugins/bots/plans/` (
 `varrock-oaks`, `wilderness-pvp`, the minigames' and the rest), and `data/saves/bot-plans.json`, which
 plan-save and plan-delete write (deleting a shipped plan hides it). Runs are copies of a plan that remember their bots and are not saved; plan-stop logs
 those out. `Bots:population` can name plans and bot groups to start at startup:
-`["living-world", {"script":"living_world","count":20,"params":{"persona":"skiller"},"at":{"x":3222,"y":3218,"z":0}}]`.
+`["varrock-oaks", {"script":"skilling","count":5,"params":{"routine":"oak_trees"},"at":{"x":3164,"y":3416,"z":0}}]`.
 
 **Director scripts.** A script with `next` in place of `tasks`, `run` or `tick` plays other scripts
 in turn: `next({ username, isBot, params, state, previous, nowMs })` returns `{ script, params, forMs?, label? }`
@@ -373,8 +373,7 @@ any script `prepare`/`enter` hooks (the PvP bots draw their profile and put thei
 
 **Account setup.** What a bot knows, owns and has done is one plain object
 (`plugins/accounts/setup/Setup.AccountSetup.js`), the same wherever it comes from: a
-script's `setup`, a deployment (a plan row's `setup`, `run_plan`'s `setup`, a startup group, a Living World account
-logging in), a change to any online player where they stand (`run_plan { players, setup }` and `login`'s
+script's `setup`, a deployment (a plan row's `setup`, `run_plan`'s `setup`, a startup group), a change to any online player where they stand (`run_plan { players, setup }` and `login`'s
 `setup` over the agent MCP, for a bot, a test account or your own player in a client;
 `::bot setup <bot> <json>`) and a scenario test's player.
 
@@ -611,13 +610,11 @@ actions are clicks.
 `Routine.BotScripts.js` schedules the steps (choices, fallbacks, a stall check, human pacing).
 Movement to far spots is walk clicks (`walkToward` in `Step.BotScripts.js`), as for the PvP bots.
 
-## Living World
+## The scripts
 
-The Living World is **not a system of its own**: it is bot plans over plain bot scripts. Every
-kind of bot the world needs is a script you can run on any player by itself, and a plan is only a list
+Every kind of bot the world needs is a script you can run on any player by itself, and a plan is only a list
 of rows (script, how many, where, parameters, the account each starts with) with variables for the
-counts. Nothing in it spawns a bot except `::bots`, `::bot`, the panel and the agent MCP; it has no
-commands.
+counts.
 
 | Script | What it plays | Params |
 | --- | --- | --- |

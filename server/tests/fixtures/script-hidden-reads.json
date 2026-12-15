@@ -33,9 +33,6 @@
   "ThievingScript.plugin.js": [
     "npcClusters"
   ],
-  "living/Places.LivingWorld.js": [
-    "npcClusters"
-  ],
   "minigames/LastManStanding.BotScripts.js": [
     "instance"
   ],

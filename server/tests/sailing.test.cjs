@@ -2857,7 +2857,7 @@ test("boarding a new skiff sends its base-tier stats and only its cargo hold", (
       19137: 1, // boat type: skiff
       19156: 0, 19160: 0, 19161: 0, 19162: 1, // only the basic cargo hold, in hotspot 6
       19154: 0, 19155: 0, 19167: 0, 19168: 0, 19172: 0, // every part at its base tier
-      19248: 0, 19249: 0, 19252: 0, 19253: 0, // no resistances
+      19248: 0, 19249: 0, 19252: 0, 19253: 0, 19254: 0, 19255: 0, // no resistances
       19250: 192, 19251: 384, 19256: 20, 19257: 64, 19177: 80, // speed cap from the wooden hull's row
     };
     for (const [id, value] of Object.entries(expected)) assert.equal(varbits.get(Number(id)), value, `varbit ${id}`);
@@ -2889,6 +2889,26 @@ test("the Build trigger's argument decodes as the live capture's option row", ()
   assert.equal(readOptionRow(Buffer.alloc(0)), undefined);
 });
 
+test("the side panel shows an inoculation station's fetid water and a helm's tangled kelp resistance", () => {
+  const { boatType } = require("../plugins/skills/sailing/SailingContent.Sailing");
+  const facilities = require("../plugins/skills/sailing/BoatFacilities.Sailing");
+  const { describeBoat } = require("../plugins/skills/sailing/Sidepanel.Sailing");
+  const boat = { type: "sloop", parts: { hull: 0, keel: 0, sails: 0, helm: 3 } };
+  const shown = () => {
+    const values = describeBoat(boatType("sloop"), boat);
+    return { fetid: values[19252], kelp: values[19254] };
+  };
+  assert.deepEqual(shown(), { fetid: 0, kelp: 0 });
+  boat.parts.helm = 4;
+  assert.deepEqual(shown(), { fetid: 0, kelp: 1 }, "an adamant helm");
+  const STATIONS = [8519, 8520];
+  const hotspot = facilities.hotspotsOf("sloop").find(({ allowed }) => STATIONS.some((row) => allowed.includes(row)));
+  facilities.setFacility(boat, hotspot.id, STATIONS.find((row) => hotspot.allowed.includes(row)));
+  assert.deepEqual(shown(), { fetid: 1, kelp: 1 }, "an inoculation station");
+  facilities.setFacility(boat, hotspot.id, undefined);
+  assert.deepEqual(shown(), { fetid: 0, kelp: 1 }, "and none once it's removed");
+});
+
 test("a boat's parts rebuild the captured upgraded boats from the cache", () => {
   const parts = require("../plugins/skills/sailing/BoatParts.Sailing");
   const { boatType } = require("../plugins/skills/sailing/SailingContent.Sailing");
@@ -2901,7 +2921,8 @@ test("a boat's parts rebuild the captured upgraded boats from the cache", () => 
   assert.deepEqual(locIds(skiffSpec), { helm: 59579, sails: 59539, sailCloth: 29517, keel: 59518, trim: 59628 });
   assert.deepEqual(parts.boatStats(skiff), {
     hitpoints: 180, armour: 300, baseSpeed: 320, speedCap: 384, acceleration: 64,
-    speedBoostDuration: 24, stormResistance: 1, rapidResistance: 1, crystalFleckedResistance: 0, icySeasResistance: 0,
+    speedBoostDuration: 24, stormResistance: 1, rapidResistance: 1, crystalFleckedResistance: 0, tangledKelpResistance: 0, icySeasResistance: 0,
+    fetidWaterResistance: 0,
   });
   // The captured sloop: camphor hull, adamant keel, camphor sails, mahogany helm.
   const sloop = { type: "sloop", parts: { hull: 4, keel: 4, sails: 4, helm: 3 } };

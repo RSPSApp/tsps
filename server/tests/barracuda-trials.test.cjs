@@ -29,6 +29,7 @@ const tempor = require("../plugins/skills/sailing/barracudatrials/Tempor.Barracu
 const master = require("../plugins/skills/sailing/barracudatrials/Master.BarracudaTrials");
 const scoreboard = require("../plugins/skills/sailing/barracudatrials/Scoreboard.BarracudaTrials");
 const { content } = require("../plugins/skills/sailing/SailingContent.Sailing");
+const rapids = require("../plugins/skills/sailing/Rapids.Sailing");
 
 const SAILING = "Sailing";
 const TEMPOR = () => common.trialByKey("tempor_tantrum");
@@ -38,12 +39,14 @@ const varp = (name) => CacheDefinitions.getVarpId(name);
 let api;
 before(() => {
   content();
+  require("../dist/game/definition/ObjectDefinition").ObjectDefinition.init();
   const real = PluginManager.createApi("BarracudaTrialsTest");
   api = { ...real, persistAttribute() {}, sendMultiChatboxPrompt: (player, title, ...pairs) => { player.prompt = { title, pairs }; return true; } };
   scoreboard.setFile(path.join(fs.mkdtempSync(path.join(os.tmpdir(), "bt-")), "barracuda-trials.json"));
   require("../plugins/skills/sailing/Panel.Sailing").register(api);
   require("../plugins/skills/sailing/Helm.Sailing").register({ ...api, onObjectInteraction() {}, onObjectRoute() {} });
   require("../plugins/skills/sailing/BarracudaTrials.Sailing").register(api);
+  rapids.register(api);
 });
 
 let nextIndex = 700;
@@ -392,11 +395,10 @@ test("the scoreboard counts this server's completions and best times", () => {
   assert.equal(text(24), "1:36.00", "the server's best Swordfish");
 });
 
-const hazards = require("../plugins/skills/sailing/barracudatrials/Hazards.BarracudaTrials");
 const clouds = require("../plugins/skills/sailing/barracudatrials/StormClouds.BarracudaTrials");
 const boatParts = require("../plugins/skills/sailing/BoatParts.Sailing");
 
-/** Runs the hazards with the boat's helm and sails taken as `stats`. */
+/** Runs the rapids with the boat's helm and sails taken as `stats`. */
 function withStats(stats, action) {
   const real = boatParts.boatStats;
   boatParts.boatStats = (owned) => ({ ...real(owned), ...stats });
@@ -415,26 +417,26 @@ test("rapids: a burst that builds rapid by rapid; a weak helm takes damage (rspr
   const player = captain();
   const boat = atTheHelm(player);
   try {
-    const [first, second] = hazards.rapidsOf(TEMPOR()).filter((loc) => loc.id === 60352);
+    const [first, second] = common.mapLocs(TEMPOR(), "rapids", new Set([60352]));
     assert.ok(first && second, "gentle rapids on the course (cache map)");
     const owned = Sailing.activeBoat(player);
     owned.damage = 0;
     withStats({ rapidResistance: 0 }, () => {
       sailOnto(boat, first);
-      hazards.tickHazards();
+      rapids.tickRapids();
     });
     assert.equal(player.messages().at(-1), "The boat's helm was not strong enough to safely traverse the gentle rapids.");
-    assert.equal(owned.hitpoints, boatParts.boatStats(owned).hitpoints - 15, "hit for 15 (rsprox 907: 104 -> 89)");
+    assert.equal(owned.hitpoints, boatParts.boatStats(owned).hitpoints - 4, "hit for 4 (rsprox 996: 72 -> 68; 1001, 3455, 3795)");
     assert.ok(player.sent.some(([key, id]) => key === "sendSoundEffect" && id === 10700));
     BoatManager.teleport(boat, { fineX: 3035 * 128, fineY: 2915 * 128 });
     withStats({ rapidResistance: 4 }, () => {
-      hazards.tickHazards();
-      hazards.tickHazards();
+      rapids.tickRapids();
+      rapids.tickRapids();
       sailOnto(boat, first);
-      hazards.tickHazards();
+      rapids.tickRapids();
       assert.equal(boat.speedBonuses.get("rapids"), 64, "half a tile a tick a gentle rapid");
       sailOnto(boat, second);
-      hazards.tickHazards();
+      rapids.tickRapids();
       assert.equal(boat.speedBonuses.get("rapids"), 128, "two in quick succession");
       TaskManager.process();
       assert.ok(player.sent.some(([key, id]) => key === "sendSoundEffect" && id === 10698), "the tick after (rsprox)");
@@ -466,19 +468,113 @@ test("fetid pools stop the boat unless its sails' burst is up (rsprox messages)"
   const player = captain();
   const boat = atTheHelm(player);
   try {
-    const pool = hazards.poolsOf(common.trialByKey("jubbly_jive")).find((loc) => loc.sizeX === 1);
+    const [pool] = common.mapLocs(common.trialByKey("jubbly_jive"), "fetid", new Set([60358]));
     assert.ok(pool, "pools on the Jubbly Jive (cache map)");
     BoatManager.teleport(boat, { fineX: pool.x * 128 + 64, fineY: pool.y * 128 + 64 });
-    hazards.tickHazards();
+    rapids.tickRapids();
     assert.equal(player.messages().at(-1), "<col=ff3045>The fetid pools significantly reduce the speed of the boat!");
     assert.equal(boat.speedLimits.get("fetid"), 64, "held to half a tile a tick");
     BoatManager.teleport(boat, { fineX: 2436 * 128, fineY: 3018 * 128 });
-    hazards.tickHazards();
+    rapids.tickRapids();
     boat.boostSpeed = 300;
     BoatManager.teleport(boat, { fineX: pool.x * 128 + 64, fineY: pool.y * 128 + 64 });
-    hazards.tickHazards();
+    rapids.tickRapids();
     assert.equal(player.messages().at(-1), "<col=229628>The burst of speed temporarily protects the boat from the fetid pools effect.");
     assert.equal(boat.speedLimits.has("fetid"), false);
+  } finally {
+    leave(player);
+  }
+});
+
+// Rapids and fetid pools off the courses; the placements are the cache map's.
+const GENTLE_OFF_MUSA = { x: 3004, y: 3024, seaCharted: 18936, name: "gentle", steps: 1, damage: 4 };
+const STRONG_OFF_SOUL_BAY = { x: 2076, y: 3027, seaCharted: 18965, name: "strong", steps: 2, damage: 15 };
+const POWERFUL_IN_WEISS_MELT = { x: 2941, y: 3966, seaCharted: 19007, name: "powerful", steps: 3, damage: 15 };
+const OPEN_SEA_POOL = { x: 2441, y: 2729 };
+
+test("a charted sea's rapids work once the player has charted it, by their tier", () => {
+  for (const at of [GENTLE_OFF_MUSA, STRONG_OFF_SOUL_BAY, POWERFUL_IN_WEISS_MELT]) {
+    const player = captain();
+    const boat = atTheHelm(player);
+    try {
+      const owned = Sailing.activeBoat(player);
+      owned.damage = 0;
+      withStats({ rapidResistance: 0 }, () => {
+        const sent = player.messages().length;
+        sailOnto(boat, at);
+        rapids.tickRapids();
+        assert.equal(player.messages().length, sent, `${at.name}: nothing there before the sea is charted`);
+        assert.equal(owned.damage, 0);
+        player.varbits.set(at.seaCharted, 1);
+        rapids.tickRapids();
+        assert.equal(player.messages().at(-1), `The boat's helm was not strong enough to safely traverse the ${at.name} rapids.`);
+        assert.equal(owned.damage, at.damage);
+        rapids.tickRapids();
+        assert.equal(owned.damage, at.damage, "once for each rapids sailed into");
+      });
+      sailOnto(boat, { x: at.x + 20, y: at.y });
+      rapids.tickRapids();
+      withStats({ rapidResistance: 3 }, () => {
+        sailOnto(boat, at);
+        rapids.tickRapids();
+        assert.equal(boat.speedBonuses.get("rapids"), 64 * at.steps);
+        sailOnto(boat, { x: at.x + 20, y: at.y });
+        World.processCycle += 16;
+        rapids.tickRapids();
+        assert.equal(boat.speedBonuses.has("rapids"), false, "gone 16 ticks after the last one");
+      });
+    } finally {
+      leave(player);
+    }
+  }
+});
+
+test("rapids sink a boat at sea with its cargo; on a trial they only send the player back", () => {
+  const BoatHp = require("../plugins/skills/sailing/seacombat/BoatHp.SeaCombat");
+  const real = BoatHp.loseCargo;
+  const lost = [];
+  BoatHp.loseCargo = (player) => lost.push(player);
+  try {
+    for (const onTrial of [false, true]) {
+      const player = captain();
+      const boat = atTheHelm(player);
+      try {
+        player.varbits.set(GENTLE_OFF_MUSA.seaCharted, 1);
+        Sailing.activeBoat(player).damage = boatParts.boatStats(Sailing.activeBoat(player)).hitpoints - 1;
+        if (onTrial) common.runs.set(player, { trial: TEMPOR() });
+        withStats({ rapidResistance: 0 }, () => {
+          sailOnto(boat, GENTLE_OFF_MUSA);
+          rapids.tickRapids();
+        });
+        assert.equal(Sailing.instanceAboard(player), undefined, "sent back to land");
+        assert.equal(lost.includes(player), !onTrial);
+      } finally {
+        common.runs.delete(player);
+        if (Sailing.instanceAboard(player)) leave(player);
+      }
+    }
+  } finally {
+    BoatHp.loseCargo = real;
+  }
+});
+
+test("fetid pools slow a boat off the courses too; a burst tells of its protection only near one", () => {
+  const player = captain();
+  const boat = atTheHelm(player);
+  const protection = "<col=229628>The burst of speed temporarily protects the boat from the fetid pools effect.";
+  try {
+    BoatManager.teleport(boat, { fineX: OPEN_SEA_POOL.x * 128 + 64, fineY: OPEN_SEA_POOL.y * 128 + 64 });
+    rapids.tickRapids();
+    assert.equal(player.messages().at(-1), "<col=ff3045>The fetid pools significantly reduce the speed of the boat!");
+    assert.equal(boat.speedLimits.get("fetid"), 64);
+    BoatManager.teleport(boat, { fineX: 3035 * 128, fineY: 2915 * 128 });
+    boat.boostSpeed = 300;
+    rapids.tickRapids();
+    assert.equal(player.messages().includes(protection), false, "no pool within 5 tiles");
+    BoatManager.teleport(boat, { fineX: (OPEN_SEA_POOL.x + 3) * 128, fineY: OPEN_SEA_POOL.y * 128 });
+    rapids.tickRapids();
+    rapids.tickRapids();
+    assert.equal(player.messages().filter((message) => message === protection).length, 1, "once a burst");
   } finally {
     leave(player);
   }

@@ -975,7 +975,8 @@ test("deed: a bucket filled from a compost bin of supercompost (Fill a Bucket Wi
   core.RegionManager.loadMapFiles(bin.x, bin.y);
   const f = pactsCharacter(t);
   f.player.setAttribute("league:areas", [21, 3]); // Varlamore and Asgarnia
-  f.player.moveTo(new core.Location(bin.x - 1, bin.y, bin.z));
+  // South of it: the side the bin's access mask (7836: 27, face 0) leaves open (#7942).
+  f.player.moveTo(new core.Location(bin.x, bin.y - 1, bin.z));
   f.player.needsPlacement = false;
   // A bin rotted to supercompost and opened, as the bin's own state keeps it.
   Patches.stateFor(f.player, bin).bin = { count: 3, super: 3, tomatoes: 0, tier: 2, closedAt: 1, open: true };

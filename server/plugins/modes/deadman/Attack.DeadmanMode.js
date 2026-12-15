@@ -99,7 +99,9 @@ function holdSkull(request) {
   const at = player.getLocation();
   const cycle = core.World.getProcessCycle();
   let seen = standing.get(player);
-  if (!seen || !at.equals(seen.at)) standing.set(player, seen = { at, since: cycle });
+  // The hook only runs while skulled: a gap since the last call means an earlier skull's stillness does not count.
+  if (!seen || !at.equals(seen.at) || cycle - seen.last > 1) standing.set(player, seen = { at, since: cycle, last: cycle });
+  seen.last = cycle;
   if (cycle - seen.since >= STILL_TICKS) request.hold = true;
 }
 

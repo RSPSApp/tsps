@@ -39,6 +39,8 @@ function setForm(player, slot, expected, newId) {
 
 function cashOut(player, slot, itemId) {
   if (player.getInventory().getItems()[slot]?.getId() !== itemId) return;
+  // The attuned copy may have been dropped, banked away or unattuned while the prompt was open.
+  if (!Common.attunedSigils(player, core).includes(Common.lookup(itemId).sigil)) return;
   const coins = DATA.cashOutCoins;
   if (player.getInventory().getAmount(core.ItemIdentifiers.COINS) > MAX_INT - coins) {
     player.sendMessage("You don't have enough space in your inventory for the coins.");

@@ -203,3 +203,44 @@ test("an attuned sigil is kept on death beyond the kept count, an unattuned one 
   assert.ok(!kept.includes(player.getInventory().getItems()[plainSlot]));
   assert.ok(!kept.some((item) => item.getId() === sigil("Barrows").unattuned));
 });
+
+test("an attuned sigil survives Destroy (refused on the Yes), an unattuned one is destroyed", (t) => {
+  const { player, messages } = actor(t);
+  t.mock.method(player.getPacketSender(), "isChatboxInterface", () => true);
+  const destroy = (slot) => {
+    const item = player.getInventory().getItems()[slot];
+    const event = { player, interfaceId: core.Inventory.INTERFACE_ID, item, itemId: item.getId(), slot, dropToGround: true, handled: false };
+    assert.equal(PluginManager.emitItemDropPolicy(event), true, "the destroy confirmation opens");
+    PluginManager.emitInterfaceActionClick({ player, buttonId: 584 << 16, groupId: 584, slot: 0, action: 1, handled: false });
+  };
+  const attunedSlot = give(player, sigil("Resilience"), true);
+  const plainSlot = give(player, sigil("Consistency"));
+  destroy(attunedSlot);
+  assert.match(messages.at(-1), /unattune the Sigil before you can destroy/);
+  assert.equal(idAt(player, attunedSlot), sigil("Resilience").attuned);
+  destroy(plainSlot);
+  assert.equal(idAt(player, plainSlot), -1);
+  const request = { player, itemId: sigil("Resilience").attuned, source: "bank", allowed: true, message: null };
+  PluginManager.emitCustomEvent("destroy-item:allowed", request);
+  assert.equal(request.allowed, false, "the bank incinerator too");
+});
+
+test("a cash-out whose attuned copy has since gone is refused", (t) => {
+  const { player } = actor(t);
+  const resilience = sigil("Resilience");
+  const attunedSlot = give(player, resilience, true);
+  const slot = give(player, resilience);
+  click(player, slot, "Attune");
+  player.getInventory().deleteAtSlot(attunedSlot, 1);
+  answer(player, 1);
+  assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.COINS), 0);
+  assert.equal(idAt(player, slot), resilience.unattuned);
+});
+
+test("an Ultimate Ironman keeps nothing, attuned sigils included", (t) => {
+  const { player } = actor(t);
+  player.setAttribute("ironman:mode", "ultimate");
+  const slot = give(player, sigil("Resilience"), true);
+  const kept = PlayerDeathTask.getItemsToKeep(player, 3);
+  assert.ok(!kept.includes(player.getInventory().getItems()[slot]));
+});

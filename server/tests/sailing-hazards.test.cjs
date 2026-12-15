@@ -396,18 +396,21 @@ test("profane waters: 5 to boat, player and Prayer every 12 ticks, 7 to a player
   } finally { ashore(player); }
 });
 
-test("sunbaked seas: a warning, then 12 to the player every 18 ticks, whatever they drink (rsprox 944, Wiki)", () => {
+test("sunbaked seas: a warning, then 1 to 13 to the player every 18 ticks, whatever they drink (rsprox 381, 944, Wiki)", (t) => {
   const player = captain();
   const { owned, boat } = atSea(player);
   const answer = (request) => { if (request.player === player && player.water) request.found = true; };
   api.onCustomEvent("desert-heat:carries-protection", answer);
   try {
     place(boat, SUNBAKED);
+    let roll = 0;
+    t.mock.method(Math, "random", () => roll);
     const warning = "The heat of the sunbaked seas builds around you. You will soon start to die of thirst!";
     assert.deepEqual(effects(player, owned, 19), [[1, 0, 0, warning],
-      [19, 0, 12, "You feel yourself dying of thirst due to the heat of the sunbaked seas!"]]);
+      [19, 0, 1, "You feel yourself dying of thirst due to the heat of the sunbaked seas!"]]);
     player.water = true;
-    assert.deepEqual(effects(player, owned, 18), [[18, 0, 12, "You can't quench your thirst against the heat of the sunbaked seas!"]]);
+    roll = 0.999;
+    assert.deepEqual(effects(player, owned, 18), [[18, 0, 13, "You can't quench your thirst against the heat of the sunbaked seas!"]]);
   } finally { ashore(player); }
 });
 

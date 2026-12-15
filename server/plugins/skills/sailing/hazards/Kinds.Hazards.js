@@ -13,8 +13,9 @@ const PROFANE_DAMAGE = 5;
 /** Wiki: the profane waters hit harder once the player has no Prayer left. */
 const PROFANE_DAMAGE_NO_PRAYER = 7;
 const PROFANE_PRAYER_DRAIN = 5;
-/** Wiki (a beta recording, 1001238, took 7 once). */
-const THIRST_DAMAGE = 12;
+/** Wiki, the hazards table (recorded in the beta, 381 and 1001238: 12, 3, 7 and a 0). */
+const MIN_THIRST_DAMAGE = 1;
+const MAX_THIRST_DAMAGE = 13;
 const SPOTANIM_FROZEN = 369; // ice_barrage_impact
 
 // Ours, until a recording shows them: the Wiki says "soon", "every few ticks" and "increasing damage".
@@ -99,7 +100,7 @@ const KINDS = Object.freeze({
     message: "You feel yourself dying of thirst due to the heat of the sunbaked seas!",
     /** With water or the like along, which doesn't help here (Wiki). */
     heatMessage: "You can't quench your thirst against the heat of the sunbaked seas!",
-    player: () => THIRST_DAMAGE,
+    player: () => MIN_THIRST_DAMAGE + Math.floor(Math.random() * (MAX_THIRST_DAMAGE - MIN_THIRST_DAMAGE + 1)),
   },
   fetid: {
     resistance: "fetidWaterResistance",

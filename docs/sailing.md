@@ -229,9 +229,10 @@ own boat is checked once a tick, after the boats move.
 - Hazards can sink the boat (its cargo is lost as in any capsize) and kill the player. Dying aboard
   sinks the boat and puts the grave by the last gangplank, food included; a mooring point doesn't
   count (`Death.Sailing.js`; Wiki; `server/tests/sailing-death.test.cjs`). An Ultimate Ironman's items
-  fall there too (ours, as is a guest's grave by the host's last gangplank).
+  fall there too (ours, as is a guest's grave by the host's last gangplank). A player whose boat sinks
+  before their death takes effect is ashore by then, and dies there as anyone does (ours).
 - **Areas** (`data/sea-hazards.json`): the cache has none, only the hazards' scenery, so each is a
-  polygon around its scenery, fitted to some 45 recorded crossings (all within about 1.5 tiles) and to the charting
+  polygon around its scenery, fitted to some 45 recorded crossings (nearly all within about 1.5 tiles, one off Crandor within 2) and to the charting
   tasks the cache tags with a hazard. In the beta, boats left the profane and sunbaked waters sooner
   than today's scenery ends; the areas follow the scenery.
 - Where the profane and sunbaked waters touch, the profane ones count (ours).

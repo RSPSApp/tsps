@@ -45,7 +45,7 @@ beforeEach((t) => {
 });
 
 let nextIndex = 1200;
-function sailor() {
+function sailor({ guest = false } = {}) {
   const player = new Player(null);
   const index = nextIndex++;
   player.setUsername(`sailor${index}`);
@@ -63,8 +63,10 @@ function sailor() {
   const players = World.getPlayers();
   players.get = ((get) => (i) => (i === index ? player : get(i)))(players.get.bind(players));
   player.setLocation(new Location(3060, 2980, 0));
-  Sailing.giveBoat(player, "skiff", GANGPLANK);
-  assert.equal(Sailing.board(player, GANGPLANK), null);
+  if (!guest) {
+    Sailing.giveBoat(player, "skiff", GANGPLANK);
+    assert.equal(Sailing.board(player, GANGPLANK), null);
+  }
   player.getInventory().addItem(new Item(WHIP, 1));
   for (let i = 0; i < 5; i++) player.getInventory().addItem(new Item(SHARK, 1));
   player.setSkullTimer(100); // nothing kept
@@ -119,6 +121,21 @@ test("an Ultimate Ironman's items lie by the gangplank, in the open world", (t) 
   assert.equal(dropped.length, 6);
   for (const drop of dropped) assert.deepEqual([drop.x, drop.y, drop.area], [x, y, null]);
   assert.equal(graveOf(player), undefined);
+});
+
+test("a guest's death: their grave by the gangplank, the host sailing on (ours)", (t) => {
+  const host = sailor();
+  const guest = sailor({ guest: true });
+  assert.equal(Sailing.boardAsGuest(guest, host, GANGPLANK, 5), null);
+  const boat = Sailing.instanceAboard(host);
+  assert.equal(Sailing.guestBoat(guest), boat);
+  assert.deepEqual(die(t, guest), []);
+  const { x, y } = landing(GANGPLANK);
+  assert.deepEqual([graveOf(guest).x, graveOf(guest).y], [x, y]);
+  assert.equal(Sailing.guestBoat(guest), undefined);
+  assert.equal(Sailing.instanceAboard(host), boat, "still aboard");
+  assert.equal(host.getInventory().getValidItems().length, 6);
+  Sailing.escape(host);
 });
 
 test("a death ashore is as it was", (t) => {

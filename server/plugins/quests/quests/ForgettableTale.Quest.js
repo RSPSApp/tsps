@@ -302,19 +302,32 @@ module.exports = function registerForgettableTaleQuest(api) {
   const KELDAGRIM_RETURN_TILE = new Location(2922, 10161, 0);
   const EAST_PUB = { x1: 2905, y1: 10185, x2: 2932, y2: 10200 };
 
-  // The rowdy dwarf's random request (wiki's list, trimmed to obtainable items).
+  // The rowdy dwarf's random request: the Wiki's list (Forgettable Tale..., revid 15413443), its
+  // "Toy horsey" read as the brown one the Keldagrim tasks list names, without the Ugthanki dung, which
+  // this server gives only inside The Feud.
   const REQUEST_ITEMS = [
+    ItemIdentifiers.POTION,
+    ItemIdentifiers.AMULET_MOULD,
+    ItemIdentifiers.ANCHOVY_PIZZA,
     ItemIdentifiers.ASHES,
     ItemIdentifiers.BANANA,
-    ItemIdentifiers.CABBAGE,
-    ItemIdentifiers.POTATO,
-    ItemIdentifiers.PINK_SKIRT,
-    ItemIdentifiers.RED_CAPE,
-    ItemIdentifiers.SWAMP_TAR,
-    ItemIdentifiers.BEER_GLASS,
     ItemIdentifiers.BAT_BONES,
-    ItemIdentifiers.AMULET_MOULD,
-    ItemIdentifiers.BROKEN_GLASS,
+    ItemIdentifiers.BROKEN_GLASS_2,
+    ItemIdentifiers.BURNT_CHICKEN,
+    ItemIdentifiers.CABBAGE,
+    ItemIdentifiers.RIGHT_EYE_PATCH,
+    ItemIdentifiers.FAKE_BEARD,
+    ItemIdentifiers.FLYER,
+    ItemIdentifiers.KING_WORM,
+    ItemIdentifiers.PINK_SKIRT,
+    ItemIdentifiers.POTATO,
+    ItemIdentifiers.RED_CAPE,
+    ItemIdentifiers.SPINNING_PLATE,
+    ItemIdentifiers.STUDDED_CHAPS,
+    ItemIdentifiers.STEEL_DART,
+    ItemIdentifiers.SWAMP_TAR,
+    ItemIdentifiers.BROWN_TOY_HORSEY,
+    ItemIdentifiers.VAMPYRE_DUST,
     ItemIdentifiers.WHITE_APRON,
   ];
 
@@ -468,6 +481,9 @@ module.exports = function registerForgettableTaleQuest(api) {
 
   function requestedItemId(player) {
     const value = numberAttribute(player, REQUEST_ATTRIBUTE);
+    // A request saved for the Digsite's glass asks for the common one: the 690s "were replaced on players' accounts
+    // by the regular broken glass on 27 September 2006" (Wiki: Broken glass (unobtainable item), revid 15352230).
+    if (value === ItemIdentifiers.BROKEN_GLASS) return ItemIdentifiers.BROKEN_GLASS_2;
     return value > 0 ? value : null;
   }
 
@@ -733,6 +749,11 @@ module.exports = function registerForgettableTaleQuest(api) {
       : "getting-the-seeds-talking-to-the-rowdy-dwarf";
   }
 
+  /** The Keldagrim tasks ask whether this quest owns a giver's Talk-to: the rowdy dwarf, as rowdyVariant answers. */
+  function keldagrimGiverHeld(event) {
+    if (event.giver === "Rowdy dwarf" && rowdyVariant(event.player)) event.held = true;
+  }
+
   function gaussVariant(player) {
     const stage = stageOf(player);
     if (stage < STAGE_BEER_GIVEN || stage >= STAGE_RIND_ASKED) return null;
@@ -839,8 +860,10 @@ module.exports = function registerForgettableTaleQuest(api) {
     if (!QUEST_NPC_IDS.has(npcId)) return;
     const raw = String(event.text ?? "");
 
-    if (raw.includes("[item]")) {
-      event.text = raw.replace(/\[item\]/g, itemName(ensureRequestedItem(player)));
+    // Only the quest's own request: the rowdy dwarf's Keldagrim tasks fill their own [item] (Tasks.Keldagrim.js).
+    if (raw.includes("[item]") && event.playing?.page === PAGE) {
+      // Mid-sentence, as the transcript writes it ("Get me... [item].").
+      event.text = raw.replace(/\[item\]/g, itemName(ensureRequestedItem(player)).toLowerCase());
     } else if (raw.includes("[company name]")) {
       event.text = raw.replace(/\[company name\]/g, companyName(player));
     }
@@ -1675,6 +1698,7 @@ module.exports = function registerForgettableTaleQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("keldagrim-tasks:giver-held", keldagrimGiverHeld);
   api.onCustomEvent("agent:advance-time", handleAdvanceTime);
   api.onCustomEvent("brewing:quest-brew", questBrew);
   api.onCustomEvent("brewing:brewed", stoutBrewed);

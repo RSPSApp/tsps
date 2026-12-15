@@ -755,7 +755,7 @@ test("Museum: cleaning uses the fixed /51 table and replaces suppressed uniques 
 
   // Cache-verified unremarkable outcomes.
   assert.equal(CacheDefinitions.getItem(687).name, "Broken arrow");
-  assert.equal(CacheDefinitions.getItem(690).name, "Broken glass");
+  assert.equal(CacheDefinitions.getItem(1469).name, "Broken glass");
   assert.equal(CacheDefinitions.getItem(1203).name, "Iron dagger");
   assert.equal(CacheDefinitions.getItem(1627).name, "Uncut jade");
   assert.equal(CacheDefinitions.getItem(526).name, "Bones");
@@ -807,7 +807,7 @@ test("Museum: cleaning uses the fixed /51 table and replaces suppressed uniques 
 
   // Conditional Unremarkable subtable boundaries: 26/26/26/13/13/13 of 117.
   const innerCases = [
-    [25.999, 687], [26, 690], [51.999, 690], [52, 1203], [77.999, 1203],
+    [25.999, 687], [26, 1469], [51.999, 1469], [52, 1203], [77.999, 1203],
     [78, 1627], [90.999, 1627], [91, 526], [103.999, 526], [104, 995],
   ];
   for (const [inner, itemId] of innerCases) {
@@ -815,6 +815,18 @@ test("Museum: cleaning uses the fixed /51 table and replaces suppressed uniques 
     cleanAt(world, p, 1 / 102, inner / 117);
     assert.equal(p.inventory.getAmount(itemId), itemId === 995 ? 5 : 1, `inner boundary ${inner} -> ${itemId}`);
   }
+});
+
+test("Museum: cleaning gives the common broken glass (1469), never the Digsite's (690)", () => {
+  const world = makeApi(questFixtures());
+  let common = 0;
+  for (let inner = 0; inner < 117; inner++) {
+    const p = cleaner({ [I.OLD_SYMBOL]: 1 });
+    cleanAt(world, p, 1 / 102, (inner + 0.5) / 117);
+    common += p.inventory.getAmount(1469);
+    assert.equal(p.inventory.getAmount(690), 0, `inner ${inner}`);
+  }
+  assert.equal(common, 26, "the broken glass keeps its 26 of 117");
 });
 
 test("Museum: placing a unique artefact removes its duplicates from inventory and bank", () => {

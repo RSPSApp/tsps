@@ -86,6 +86,7 @@ Rules that follow, all enforced by tests:
   `sdk`. A player is on screen or unknown to the script: `playerNamed`/`online` do not look anyone up across the world, another player's
   private state throws or answers "no". **When a read is borderline, restrict it** (the test: *could a player get this by looking at
   the screen, or by asking another player?*; the grey cases and decisions are in bot-scripts.md and next to `CLIENT_READS`).
+- **The briefing is the last resort, not a convenience.** A new script declares no `briefing` unless it needs a fact no client could ever see (today only the plan's bot roster, the owner's whereabouts and a minigame instance). Before adding a field ask *"could the script read this from `sdk`, or remember it from what it saw (chat, shouts, hitsplats, nearby locs)?"*; if yes, do that instead. Mahogany Homes, Nex and Sailing once had briefing fields and now read the game as a player does. A field is added only with a registered reason (`FIELDS`), and a reviewer should reject one that is a convenience.
 - **A plan talks to a running script**: `sdk.plan` changes a running script's arguments (`bot_plan params`, a row's
   `params` on a live edit with `applyToRuns`), and a script that declares `onParams`/`liveParams` takes them mid-run without restarting (any other restarts; `restart: true` forces it; `tests/live-params.test.cjs`); the plan also sends chat, clan chat and trades. That is
   how hidden information, a new target or a changed goal reaches a script without the script being able to ask the server.

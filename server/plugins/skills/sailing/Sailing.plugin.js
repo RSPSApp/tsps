@@ -22,6 +22,7 @@ module.exports = {
     require("./PortTasks.Sailing").register(api);
     require("./Panel.Sailing").register(api);
     require("./Commands.Sailing").register(api);
+    require("./Rapids.Sailing").register(api);
     require("./Salvaging.Sailing").register(api);
     require("./Schematics.Sailing").register(api);
     require("./SeaCombat.Sailing").register(api);

@@ -32,6 +32,9 @@ let tickNow = () => 0;
 
 const tile = (location) => ({ x: location.getX(), y: location.getY(), z: location.getZ() });
 
+// The equipment slots a client draws on another player.
+const WORN_SLOTS = [0, 1, 2, 3, 4, 5, 7, 9, 10];
+
 function playerEntry(actor, maxHitpoints, FREEZE) {
   const location = actor.getLocation();
   const facing = actor.getInteractingMobile?.() ?? null;
@@ -42,6 +45,8 @@ function playerEntry(actor, maxHitpoints, FREEZE) {
     hp: actor.getHitpoints?.() ?? 0, maxHp: maxHitpoints, faces: facing, forced: actor.getForceMovement?.() != null,
     // The worn weapon and shield are in the appearance block every client is sent.
     weapon: actor.getEquipment?.()?.get?.(3)?.getId?.() ?? -1, shield: actor.getEquipment?.()?.get?.(5)?.getId?.() ?? -1,
+    // Every worn item the appearance block shows (head, cape, neck, weapon, body, shield, legs, hands, feet; not ring or ammo), by slot.
+    worn: WORN_SLOTS.map((slot) => actor.getEquipment?.()?.get?.(slot)?.getId?.() ?? -1),
     // What a client sees happen: the death animation, the teleport, the freeze graphic.
     dying: actor.isDyingReturn?.() === true, teleporting: actor.isTeleportingReturn?.() === true, frozen: actor.getTimers?.()?.has?.(FREEZE) === true,
   };

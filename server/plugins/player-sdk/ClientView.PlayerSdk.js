@@ -164,7 +164,7 @@ function newState() {
     playerOptions: new Map(), interactionMode: null, multi: 0, specialActive: false,
     skills: new Map(), effects: new Map(), bank: null, runEnergy: 0, running: false, specialEnergy: 0,
     quickPrayers: false, tab: null, destination: null, chatModes: null, running: null,
-    rejectedOps: 0,
+    rejectedOps: 0, attackTimer: null,
     widgets: Widgets.newWidgets(),
   };
 }
@@ -323,6 +323,7 @@ function track(player, World) {
     clearInterfaceText: (start, end) => {
       for (const uid of [...state.widgets.text.keys()]) if (uid >= start && uid <= end) state.widgets.text.delete(uid);
     },
+    sendAttackTimer: (remaining) => { state.attackTimer = { tick: tick(), remaining: Number(remaining) || 0 }; },
     sendTab: (id) => { state.tab = id; },
     sendDestination: (x, y) => { state.destination = { x, y }; },
     sendChatOptions: (publicChat, privateChat, tradeChat) => { state.chatModes = { publicChat, privateChat, tradeChat }; },
@@ -421,6 +422,15 @@ function clientSkill(player, World, skill) {
   return track(player, World).skills.get(skill.getIndex?.() ?? skill) ?? { level: 0, max: 0, xp: 0 };
 }
 
+/** Whether a prayer (by id) is lit: the client's varbits say so (one per prayer, or the Ruinous bit set). */
+function prayerLit(state, core, prayerId) {
+  const data = core.PrayerData.prayerData.get(prayerId);
+  if (!data) return false;
+  const bits = state.widgets.vars.varbits;
+  if (data.ruinousBit >= 0) return (((bits[core.PrayerHandler.RUINOUS_ACTIVE_VARBIT] ?? 0) >> data.ruinousBit) & 1) === 1;
+  return (bits[data.configId] ?? 0) === 1;
+}
+
 /** Whether this player's client is being recorded (a player nobody drives is not). */
 function isTracked(player) {
   return tracked.has(player);
@@ -475,5 +485,5 @@ const WIRE_TAPPED = Object.freeze(new Set([
 
 module.exports = {
   SENDER_METHODS, WIRE_TAPPED, MAX_CHAT, MAX_EVENTS,
-  track, isTracked, clientInventory, clientEquipment, clientSkill, lastNpcAnimation, takeMessages, takeClient, emptyClientLog, describe, setCore,
+  track, isTracked, prayerLit, clientInventory, clientEquipment, clientSkill, lastNpcAnimation, takeMessages, takeClient, emptyClientLog, describe, setCore,
 };

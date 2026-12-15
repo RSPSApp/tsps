@@ -67,7 +67,7 @@ function decideInArena(ctx, here) {
   const centre = { x: varbit(sdk, "br_safecoord_x"), y: varbit(sdk, "br_safecoord_z") };
   if (radius > 0 && centre.x > 0 && M.tileDistance(here, centre) > radius) return M.stepToward(here, centre, CHASE_STEP);
   const quarry = M.playersAround(S, self)
-    .filter((other) => !M.engagedElsewhere(S, other, self) && S.canAttack(self, other))
+    .filter((other) => !M.engagedElsewhere(S, other, self))
     .sort((a, b) => M.tileDistance(here, S.location(a)) - M.tileDistance(here, S.location(b)))[0];
   const near = quarry && M.tileDistance(here, S.location(quarry)) <= ENGAGE_DISTANCE;
   // A key won from a kill opens a loot chest, when no one is close.

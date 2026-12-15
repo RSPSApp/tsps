@@ -12,10 +12,11 @@ const OP = Object.freeze({
   WIDGET_RUN_SCRIPT: 110, WIDGET_SET_FLAGS: 111, WIDGET_SET_FLAGS_RANGE_V2: 112, WIDGET_SET_ANGLE: 113, WIDGET_SET_ANIMATION: 114,
   WIDGET_SET_PLAYER_HEAD: 115, WIDGET_SET_ROTATE_SPEED: 116, WIDGET_SET_MODEL: 117, WIDGET_SET_POSITION: 118, WIDGET_SET_COLOUR: 119,
   HIDE_NPC_OPS: 148, HIDE_OBJ_OPS: 149, WIDGET_SET_ACTIONS: 171,
+  SHOP_OPEN: 150, SHOP_CLOSE: 152, TRADE_OPEN: 155, TRADE_UPDATE: 156, TRADE_CLOSE: 157,
 });
 
 // Packets with a length prefix: 1 byte (-1) or 2 bytes (-2); every other widget packet has a fixed length.
-const VARIABLE = new Map([[OP.INVENTORY_SLOT, 1], [OP.WIDGET_OPEN_SUB, 2], [OP.WIDGET_SET_TEXT, 2], [OP.WIDGET_RUN_SCRIPT, 2], [OP.WIDGET_SET_ACTIONS, 2]]);
+const VARIABLE = new Map([[OP.INVENTORY_SLOT, 1], [OP.WIDGET_OPEN_SUB, 2], [OP.WIDGET_SET_TEXT, 2], [OP.WIDGET_RUN_SCRIPT, 2], [OP.WIDGET_SET_ACTIONS, 2], [OP.SHOP_OPEN, 2], [OP.TRADE_OPEN, 2], [OP.TRADE_UPDATE, 2], [OP.TRADE_CLOSE, 1]]);
 
 const MAX_SCRIPTS = 50;
 
@@ -24,6 +25,7 @@ function newWidgets() {
     vars: { varps: {}, varbits: {} }, root: -1, opened: new Map(), mounts: new Map(), text: new Map(), actions: new Map(), colour: new Map(), model: new Map(),
     position: new Map(), angle: new Map(), rotateSpeed: new Map(), flags: new Map(), npcHead: new Map(), playerHead: new Set(),
     animation: new Map(), interactionOptions: new Map(), scripts: [], hideNpcOps: false, hideObjOps: false,
+    shop: null, trade: null, // the shop and the trade screen as the client was sent them (SHOP_OPEN, TRADE_OPEN / TRADE_UPDATE)
   };
 }
 
@@ -59,6 +61,18 @@ function readArgs(buffer, at) {
     } else if (kind === 2) { out.push(Number(buffer.readBigInt64BE(at + 1))); at += 9; } else if (kind === 0) { const text = cString(buffer, at + 1); out.push(text.value); at = text.next; } else { out.push(buffer.readInt32BE(at + 1)); at += 5; }
   }
   return { args: out, next: at };
+}
+
+/** One side of a trade packet: player id, name, accepted flags and the offered items. */
+function readTradeParty(buffer, at) {
+  const playerId = buffer.readInt16BE(at);
+  const name = cString(buffer, at + 2);
+  let cursor = name.next;
+  const accepted = buffer[cursor] === 1, confirmAccepted = buffer[cursor + 1] === 1, count = buffer[cursor + 2];
+  cursor += 3;
+  const offers = [];
+  for (let i = 0; i < count; i++) { offers.push({ slot: buffer.readUInt16BE(cursor), id: buffer.readUInt16BE(cursor + 2), amount: buffer.readInt32BE(cursor + 4) }); cursor += 8; }
+  return { party: { playerId, name: name.value, accepted, confirmAccepted, offers }, next: cursor };
 }
 
 function readPairs(buffer, at, shortKeys) {
@@ -133,6 +147,28 @@ function apply(state, frame, tick = 0) {
     case OP.WIDGET_SET_POSITION: widgets.position.set(p.readInt32BE(0), { x: p.readInt16BE(4), y: p.readInt16BE(6) }); break;
     case OP.WIDGET_SET_COLOUR: widgets.colour.set(p.readInt32BE(0), p.readUInt16BE(4)); break;
     case OP.WIDGET_RUN_SCRIPT: { const read = readArgs(p, 4); widgets.scripts.push({ tick, scriptId: p.readInt32BE(0), args: read.args, when: "now" }); break; }
+    case OP.SHOP_OPEN: {
+      const id = cString(p, 0), name = cString(p, id.next);
+      let cursor = name.next;
+      const currency = p.readUInt16BE(cursor), general = p[cursor + 1] === 1, count = p.readUInt16BE(cursor + 5);
+      cursor += 7;
+      const items = [];
+      for (let slot = 0; slot < count; slot++) {
+        items.push({ slot: p.readUInt16BE(cursor), id: p.readUInt16BE(cursor + 2), count: p.readInt32BE(cursor + 4), defaultCount: p.readInt32BE(cursor + 8), price: p.readInt32BE(cursor + 12), sellPrice: p.readInt32BE(cursor + 16) });
+        cursor += 20;
+      }
+      widgets.shop = { id: id.value, name: name.value, currency, general, items };
+      break;
+    }
+    case OP.SHOP_CLOSE: widgets.shop = null; break;
+    case OP.TRADE_OPEN:
+    case OP.TRADE_UPDATE: {
+      const sessionId = cString(p, 0), stage = p[sessionId.next] === 1 ? "confirm" : "offer", info = cString(p, sessionId.next + 1);
+      const self = readTradeParty(p, info.next), other = readTradeParty(p, self.next);
+      widgets.trade = { sessionId: sessionId.value, stage, info: info.value, self: self.party, other: other.party };
+      break;
+    }
+    case OP.TRADE_CLOSE: widgets.trade = null; break;
     case OP.HIDE_NPC_OPS: widgets.hideNpcOps = p[0] === 1; break;
     case OP.HIDE_OBJ_OPS: widgets.hideObjOps = p[0] === 1; break;
     default: return false;

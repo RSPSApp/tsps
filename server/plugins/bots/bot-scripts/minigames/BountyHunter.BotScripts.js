@@ -76,7 +76,7 @@ function hunt(ctx, here, nowMs) {
   if (nowMs < (memo.decideAt ?? 0) && memo.last) return memo.last;
   memo.decideAt = nowMs + DECIDE_MS;
   const rogue = () => M.playersAround(S, self)
-    .filter((other) => inArena(S.location(other)) && !M.engagedElsewhere(S, other, self) && S.canAttack(self, other))
+    .filter((other) => inArena(S.location(other)) && !M.engagedElsewhere(S, other, self))
     .sort((a, b) => M.tileDistance(here, S.location(a)) - M.tileDistance(here, S.location(b)))[0] ?? null;
   const quarry = target ?? rogue();
   let order;

@@ -36,9 +36,24 @@ const CURRENT_PRESET_ATTRIBUTE = "pvp:current-preset";
 const ANIMATION_RECENT = 4;
 const MAIN_MODAL_UID = (161 << 16) | 16; // the game screen's modal slot
 const CHATBOX_MODAL_UID = (162 << 16) | 568; // the chatbox's modal slot
+const MULTI_ICON_VARBIT = 4605; // the pvp_icons overlay's multi-combat icon
+// ItemDefinition.getBonuses() order: the melee, ranged and magic strength bonuses.
+const STRENGTH_BONUS_INDEX = [10, 11, 12];
+const WORN_SLOT_IDS = [0, 1, 2, 3, 4, 5, 7, 9, 10]; // the equipment slots a client draws on another player (ClientScene's WORN_SLOTS)
 const BANK_GROUP = 12; // the bank interface (`bankmain` in the cache)
 const EFFECT_VENGEANCE = 157;
 const EFFECT_TELE_BLOCK = 161;
+
+/** A player as a client knows it: only what the SDK built from the packets, anything else throws instead of reaching a server object. */
+function clientPlayer(known) {
+  return new Proxy(known, {
+    get(target, key) {
+      if (key in target) return target[key];
+      if (typeof key === "symbol") return undefined;
+      return () => { throw new Error(`A client does not know ${String(key)}`); };
+    },
+  });
+}
 
 const tileOf = (location) => (location ? { x: location.getX(), y: location.getY(), z: location.getZ() } : null);
 
@@ -571,6 +586,12 @@ class BotServer {
   equipment(handle) {
     const view = this.#clientState(handle);
     if (view) return require("./ClientView.PlayerSdk").clientEquipment(BotServer.playerOf(handle), this.core.World);
+    const shown = this.#shown(handle);
+    if (shown !== undefined) { // another player: the worn items the appearance block shows
+      const items = [];
+      (shown?.worn ?? []).forEach((id, index) => { items[WORN_SLOT_IDS[index]] = id > 0 ? { id, amount: 1 } : null; });
+      return items;
+    }
     return itemsOf(BotServer.playerOf(handle)?.getEquipment?.());
   }
 
@@ -597,8 +618,12 @@ class BotServer {
 
   /** Whether the player is standing in a multi-combat area. */
   inMulti(handle) {
-    const player = BotServer.playerOf(handle);
-    return !!player && areaManager().inMulti(player);
+    const view = this.#clientState(handle);
+    if (view) return (view.widgets.vars.varbits[MULTI_ICON_VARBIT] ?? 0) === 1; // the multi-combat icon the server sends the client
+    const tile = this.location(handle);
+    if (!tile) return false;
+    const location = locationOf(this.core, tile);
+    return areaManager().get(location)?.isMulti?.() === true || this.core.Wilderness.isMulti(tile.x, tile.y, tile.z);
   }
 
   /** The players near this one that the world updates it about (its update bucket), as handles. */
@@ -832,10 +857,11 @@ class BotServer {
    * and whatever else the prayer asks (a quest, an unlock, the world's rules).
    */
   canPray(handle, prayerId) {
-    const player = BotServer.playerOf(handle);
-    if (!player || player.getSkillManager().getCurrentLevel(this.core.Skill.PRAYER) <= 0) return false;
-    const { PrayerHandler, PrayerData } = this.core;
-    return PrayerHandler.canUse(player, PrayerData.prayerData.get(prayerId), false) === true;
+    const data = this.core.PrayerData.prayerData.get(prayerId);
+    if (!data || this.level(handle, "prayer") <= 0) return false;
+    if (this.maxLevel(handle, "prayer") < data.requirement) return false;
+    const defence = data === this.core.PrayerData.CHIVALRY ? 65 : [this.core.PrayerData.PIETY, this.core.PrayerData.RIGOUR, this.core.PrayerData.AUGURY].includes(data) ? 70 : 0;
+    return this.maxLevel(handle, "defence") >= defence;
   }
 
 
@@ -928,19 +954,35 @@ class BotServer {
    * special), or "volatile" (the Volatile nightmare staff special's base, before magic bonus).
    */
   maxHit(handle, kind) {
-    const player = BotServer.playerOf(handle);
-    if (!player) return 0;
-    const { DamageFormulas } = this.core;
-    if (kind === "melee") return DamageFormulas.calculateMaxMeleeHit(player, false);
-    if (kind === "ranged") return DamageFormulas.calculateMaxRangedHit(player, false);
-    if (kind === "volatile") return DamageFormulas.getVolatileNightmareStaffBaseMaxHit(player);
-    throw new Error(`No max hit kind ${kind}`);
+    // The wiki's formula on what the client has: current levels, the prayers on and the worn gear's stats. Gear set effects
+    // (void, slayer helmet) are not part of it.
+    const core = this.core;
+    const lit = (id) => this.prayerActive(handle, id);
+    const P = core.PrayerHandler;
+    if (kind === "volatile") return Math.min(Math.floor((this.level(handle, "magic") * 263) / 449 + 1), 58);
+    if (kind !== "melee" && kind !== "ranged") throw new Error(`No max hit kind ${kind}`);
+    const percent = kind === "melee"
+      ? (lit(P.PIETY) ? 123 : lit(P.CHIVALRY) ? 118 : lit(P.ULTIMATE_STRENGTH) ? 115 : lit(P.SUPERHUMAN_STRENGTH) ? 110 : lit(P.BURST_OF_STRENGTH) ? 105 : 100)
+      : (lit(P.RIGOUR) ? 123 : lit(P.EAGLE_EYE) ? 115 : lit(P.HAWK_EYE) ? 110 : lit(P.SHARP_EYE) ? 105 : 100);
+    const view = this.#clientState(handle);
+    let styleBonus = 0;
+    if (kind === "melee" && view) {
+      const weaponId = this.#wornWeapon(handle) ?? -1;
+      const weaponInterface = (weaponId > 0 ? core.ItemDefinition.forId(weaponId) : null)?.getWeaponInterface?.() ?? core.WeaponInterfaces.UNARMED;
+      const style = Object.values(weaponInterface.getFightType?.() ?? {})[view.widgets.vars.varps[43] ?? 0]?.getStyle?.();
+      styleBonus = style === core.FightStyle.AGGRESSIVE ? 3 : style === core.FightStyle.CONTROLLED ? 1 : 0;
+    }
+    const level = this.level(handle, kind === "melee" ? "strength" : "ranged");
+    const effective = Math.floor((level * percent) / 100) + styleBonus + 8;
+    return Math.floor((effective * (this.strengthBonus(handle, kind) + 64) + 320) / 640);
   }
 
   /** The player's strength bonus for a style (melee strength, ranged strength, magic damage %), from its gear. */
   strengthBonus(handle, style) {
-    const index = style === "melee" ? 0 : style === "ranged" ? 1 : 2;
-    return Number(BotServer.playerOf(handle)?.getBonusManager?.()?.getOtherBonus?.()?.[index] ?? 0);
+    const index = STRENGTH_BONUS_INDEX[style === "melee" ? 0 : style === "ranged" ? 1 : 2];
+    let total = 0;
+    for (const item of this.equipment(handle)) if (item && item.id > 0) total += Number(this.core.ItemDefinition.forId(item.id)?.getBonuses?.()?.[index] ?? 0);
+    return total; // the worn gear's strength stats (item data), summed as the equipment screen shows them
   }
 
   /**
@@ -948,10 +990,24 @@ class BotServer {
    * (a spell, a special, its weapon) and the distance it attacks from.
    */
   attackReach(handle) {
-    const player = BotServer.playerOf(handle);
-    const method = player?.getCombat?.()?.resolveMethodForCurrentCycle?.();
-    if (!method) return { style: null, distance: 1 };
-    return { style: styleOf(this.core, method.type()), distance: method.attackDistance(player) };
+    const core = this.core;
+    const weaponId = this.#wornWeapon(handle) ?? -1;
+    const weaponDefinition = weaponId > 0 ? core.ItemDefinition.forId(weaponId) : null;
+    const weaponInterface = weaponDefinition?.getWeaponInterface?.() ?? core.WeaponInterfaces.UNARMED;
+    const view = this.#clientState(handle);
+    // The attack style the client chose (varp 43 picks one of the weapon's styles); a stranger's is not shown.
+    const fightType = view ? Object.values(weaponInterface.getFightType?.() ?? {})[view.widgets.vars.varps[43] ?? 0] ?? null : null;
+    const slots = [];
+    slots[core.Equipment.WEAPON_SLOT] = { getId: () => weaponId, getDefinition: () => weaponDefinition };
+    const player = clientPlayer({
+      getEquipment: () => ({ getItems: () => slots }),
+      getWeapon: () => weaponInterface,
+      getFightType: () => fightType,
+    });
+    if (this.casting(handle) || (view && this.autocastSpell(handle))) return { style: "magic", distance: 10 };
+    const profile = core.WeaponProfiles.get(player);
+    if (profile?.projectiles) return { style: "ranged", distance: core.WeaponProfiles.attackDistance(player, 6) };
+    return { style: "melee", distance: core.WeaponProfiles.meleeAttackDistance(player, 1) };
   }
 
   /**
@@ -964,7 +1020,10 @@ class BotServer {
 
   /** Ticks until the player's next attack is ready. */
   attackDelay(handle) {
-    return Number(BotServer.playerOf(handle)?.getCombat?.()?.getAttackDelay?.() ?? 0);
+    const view = this.#clientState(handle);
+    const timer = view?.attackTimer;
+    if (!timer) return 0;
+    return Math.max(0, timer.remaining - (this.core.World.getProcessCycle() - timer.tick)); // the attack timer the server sent
   }
 
   /** Whether the player's special attack is switched on. */
@@ -982,9 +1041,16 @@ class BotServer {
 
   /** Whether the player meets an item's requirements to wear it. */
   canWear(handle, itemId) {
-    const player = BotServer.playerOf(handle);
     const definition = this.core.ItemDefinition.forId(itemId);
-    return !!player && !!definition && this.core.EquipmentRequirements.getUnmet(player, definition) == null;
+    if (!definition) return false;
+    const view = this.#clientState(handle);
+    const levels = {
+      getSkillManager: () => ({
+        getMaxLevel: (skill) => view?.skills.get(skill.getIndex())?.max ?? 1,
+        getCombatLevel: () => this.#combatLevel(handle),
+      }),
+    };
+    return this.core.EquipmentRequirements.getUnmet(levels, definition) == null;
   }
 
   /**
@@ -992,18 +1058,25 @@ class BotServer {
    * level, and the runes and equipment the spell takes (a staff's runes count).
    */
   canCast(handle, spellName) {
-    const player = BotServer.playerOf(handle);
     const spell = combatSpellObject(spellName);
-    if (!player || !spell) return false;
-    return spell.getSpellbook() === player.getSpellbook() &&
-      spell.levelRequired() <= player.getSkillManager().getCurrentLevel(this.core.Skill.MAGIC) &&
-      player.getInventory().containsAllItem(spell.itemsToConsume(player)) &&
-      player.getEquipment().containsAllItem(spell.equipmentRequired(player) ?? []);
+    if (!spell) return false;
+    const book = this.core.MagicSpellbook[String(this.spellbook(handle)).toUpperCase()];
+    const container = (list) => ({
+      getItems: () => list,
+      containsAllItem: (items) => (items ?? []).every((need) => list.filter((item) => item?.id === need.getId()).reduce((sum, item) => sum + item.amount, 0) >= need.getAmount()),
+    });
+    const bag = this.inventory(handle).filter(Boolean);
+    const worn = this.equipment(handle).filter(Boolean);
+    const player = clientPlayer({ getSpellbook: () => book, getInventory: () => container(bag), getEquipment: () => container(worn) });
+    return spell.getSpellbook() === book &&
+      spell.levelRequired() <= this.level(handle, "magic") &&
+      container(bag).containsAllItem(spell.itemsToConsume(player)) &&
+      container(worn).containsAllItem(spell.equipmentRequired(player) ?? []);
   }
 
   /** Whether the player's next attack will be ready within `ticks` ticks. */
   attackReadyIn(handle, ticks) {
-    return BotServer.playerOf(handle)?.getCombat?.()?.willAttackBeReadyIn?.(ticks) === true;
+    return this.attackDelay(handle) <= Math.max(0, ticks | 0);
   }
 
   /** Who the player is attacking (a handle), or null. */
@@ -1179,7 +1252,7 @@ class BotServer {
 
   /** Whether something stops the player walking (a freeze, a stun, a cutscene). */
   movementBlocked(handle) {
-    return BotServer.playerOf(handle)?.getMovementQueue?.()?.isMovementBlocked?.() === true;
+    return this.frozen(handle) || (this.#clientState(handle) ? this.onCooldown(handle, "stun") : false);
   }
 
   // ---------------------------------------------------------------------------------------
@@ -1212,11 +1285,8 @@ class BotServer {
 
   /** The Wilderness level the player stands in (0 outside it). */
   wildernessLevel(handle) {
-    const player = BotServer.playerOf(handle);
-    const level = Number(player?.getWildernessLevel?.() ?? 0);
-    if (Number.isFinite(level) && level > 0) return Math.floor(level);
     const tile = this.location(handle);
-    return tile ? this.core.Wilderness.levelAt(tile.x, tile.y) : 0;
+    return tile ? require("../areas/Wilderness.plugin").wildernessLevelOfTile(locationOf(this.core, tile)) : 0;
   }
 
   /** The Wilderness level at a tile (0 outside it). */
@@ -1234,11 +1304,23 @@ class BotServer {
 
   /** Whether `attacker` may attack `target` now, with the combat style it has set (the game's own check). */
   canAttack(attacker, target) {
-    const { CombatFactory, CanAttackResponse } = this.core;
-    const a = BotServer.playerOf(attacker);
-    const t = BotServer.playerOf(target);
-    if (!a || !t) return false;
-    return CombatFactory.canAttackPermission(a, t, false, CombatFactory.getMethod(a)) === CanAttackResponse.CAN_ATTACK;
+    // What a client can tell: the target is a live player in view, nobody else is fighting either of them (outside multi),
+    // and they stand on PvP ground (the Wilderness' level range, a PvP world, or an area that gave the client an Attack option).
+    // Areas with their own rules (teams, arenas) are the script's to judge from what it sees.
+    if (attacker === target || !this.isPlayer(target) || this.dying(target) || this.hitpoints(target) <= 0) return false;
+    const multi = this.inMulti(attacker) && this.inMulti(target);
+    if (!multi) {
+      const hitting = this.attacker(attacker);
+      if (hitting && hitting !== target) return false;
+      const hittingTarget = this.attacker(target);
+      if (hittingTarget && hittingTarget !== attacker) return false;
+    }
+    const view = this.#clientState(attacker);
+    const optionOffered = view ? [...view.playerOptions.values()].includes("Attack") : false;
+    const pvpGround = (handle) => { const tile = this.location(handle); return !!tile && require("../areas/Wilderness.plugin").wildernessLevelOfTile(locationOf(this.core, tile)) > 0; };
+    if (optionOffered) return true;
+    if (this.core.WorldDefinition.hasGlobalWorldTag("pvp")) return this.inLevelRange(attacker, target);
+    return pvpGround(attacker) && pvpGround(target) && this.inLevelRange(attacker, target);
   }
 
 
@@ -1724,7 +1806,23 @@ class BotServer {
 
   /** Whether two players' combat levels are within the Wilderness level's range of each other. */
   inLevelRange(a, b) {
-    return canAttackByWildernessLevel(BotServer.playerOf(a), BotServer.playerOf(b));
+    const { levelRangeAllows, wildernessLevelOfTile } = require("../areas/Wilderness.plugin");
+    const wild = (handle) => { const tile = this.location(handle); return tile ? wildernessLevelOfTile(locationOf(this.core, tile)) : 0; };
+    return levelRangeAllows(wild(a), wild(b), this.#combatLevel(a), this.#combatLevel(b));
+  }
+
+  /** A player's combat level as a client has it: the own one from the levels it was sent, another's from the scene (shown beside the name). */
+  #combatLevel(handle) {
+    const view = this.#clientState(handle);
+    if (view) {
+      const max = (skill) => view.skills.get(this.core.Skill[skill].getIndex())?.max ?? 1;
+      const levels = [];
+      for (const skill of ["ATTACK", "DEFENCE", "STRENGTH", "HITPOINTS", "PRAYER", "RANGED", "MAGIC"]) levels[this.core.Skill[skill].getIndex()] = max(skill);
+      return this.core.SkillManager.calculateCombatLevel(levels);
+    }
+    const shown = this.#shown(handle);
+    if (shown !== undefined) return shown?.combat ?? 0;
+    return Number(BotServer.playerOf(handle)?.getSkillManager?.()?.getCombatLevel?.() ?? 0);
   }
 }
 

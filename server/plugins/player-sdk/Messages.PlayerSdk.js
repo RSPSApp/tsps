@@ -69,11 +69,12 @@ function itemIdByName(core, name) {
 }
 
 /** The option's 1-based click type on an NPC, from its current definition for this player. */
-function npcOption(core, p, npc, option) {
-  const actions = npc.getCurrentDefinition(p)?.getActions() ?? [];
+function npcOption(core, npc, option) {
+  // The option list is the NPC type's (the cache), found by the type id the client was shown.
+  const actions = core.NpcDefinition.forId(npc.typeId ?? npc.id)?.getActions?.() ?? [];
   const clickType = actions.findIndex((action) => lower(action) === lower(option)) + 1;
   if (!clickType) throw new Error(`NPC has no "${option}" option; options: ${actions.filter(Boolean).join(", ")}`);
-  return { type: "npc_option", index: npc.getIndex(), clickType };
+  return { type: "npc_option", index: npc.index, clickType };
 }
 
 /** A map object's option, sent by label so the server resolves it against the object's definition. */
@@ -96,9 +97,17 @@ function playerOption(index, option) {
   return { type: "player_option", index, option: slot };
 }
 
+// The clicks read what the client was sent (the ClientView mirror), never the server's containers.
+const clientView = () => require("./ClientView.PlayerSdk");
+const world = () => require("./Core.PlayerSdk").core().World;
+const sentItem = (slots, slot) => {
+  const item = slots[slot];
+  return item && item.id >= 0 && item.amount > 0 ? { id: item.id, amount: item.amount, getId: () => item.id, getAmount: () => item.amount } : null;
+};
+
 function inventoryItem(p, slot) {
-  const item = p.getInventory().getItems()[slot];
-  if (!item || item.getId() < 0 || item.getAmount() <= 0) throw new Error(`Inventory slot ${slot} is empty`);
+  const item = sentItem(clientView().clientInventory(p, world()), slot);
+  if (!item) throw new Error(`Inventory slot ${slot} is empty`);
   return item;
 }
 
@@ -134,7 +143,7 @@ function useItemOn(p, slot, target) {
     const other = inventoryItem(p, target.slot);
     return { type: "inventory_use_on", slot, itemId: item.getId(), target: { kind: "inventory", slot: target.slot, itemId: other.getId() } };
   }
-  const level = p.getLocation().getZ();
+  const level = require("./ClientScene.PlayerSdk").clientScene(require("./Core.PlayerSdk").core(), p).self.z ?? 0; // the plane the client is on
   return {
     type: "inventory_use_on", slot, itemId: item.getId(),
     target: target.kind === "npc" || target.kind === "player"
@@ -151,8 +160,8 @@ function dropItem(p, slot) {
 function unequip(p, equipmentSlot) {
   const position = EQUIPMENT_SLOTS.indexOf(equipmentSlot);
   if (position < 0) throw new Error(`No worn-equipment button for slot ${equipmentSlot}`);
-  const item = p.getEquipment().getItems()[equipmentSlot];
-  if (!item || item.getId() < 0) throw new Error(`Nothing is worn in equipment slot ${equipmentSlot}`);
+  const item = sentItem(clientView().clientEquipment(p, world()), equipmentSlot);
+  if (!item) throw new Error(`Nothing is worn in equipment slot ${equipmentSlot}`);
   return { type: "widget_action", ...widget(EQUIPMENT_GROUP_ID, EQUIPMENT_FIRST_CHILD + position), buttonNum: 1, itemId: item.getId() };
 }
 
@@ -167,7 +176,9 @@ function prayerId(core, prayer) {
 
 function togglePrayer(core, p, prayer) {
   const id = prayerId(core, prayer);
-  const child = core.PrayerHandler.childForPrayer(id, p);
+  // Which book the tab shows is what the client was sent: the prayer-book varbit (1 = the Ruinous powers book).
+  const book = (clientView().track(p, world()).widgets.vars.varbits[core.PrayerHandler.PRAYERBOOK_VARBIT] ?? 0) === 1;
+  const child = core.PrayerHandler.childForPrayer(id, { getAttribute: (key) => key === core.PrayerHandler.RUINOUS_BOOK_ATTRIBUTE && book });
   if (child == null) throw new Error(`"${prayer}" is not in this player's prayer book`);
   return { type: "widget_action", ...widget(PRAYER_GROUP_ID, child), buttonNum: 1 };
 }
@@ -256,9 +267,15 @@ function closeModal() {
   return { type: "interface_close" };
 }
 
+/** The interface group the client shows in its chatbox (what it was sent to mount there), or 0. */
+function chatboxGroup(p) {
+  for (const [groupId, mount] of clientView().track(p, world()).widgets.mounts) if (mount.targetUid >>> 16 === 162) return groupId;
+  return 0;
+}
+
 /** "Click here to continue" on the chatbox dialogue shown now. */
 function continueDialogue(p) {
-  return { type: "dialogue_continue", widgetId: p.getPacketSender().getChatboxGroupId() << 16, childIndex: -1 };
+  return { type: "dialogue_continue", widgetId: chatboxGroup(p) << 16, childIndex: -1 };
 }
 
 // The skillmulti production list (group 270): item i is child 15 + i, and a click sends the chosen
@@ -278,9 +295,8 @@ function creationMenuPick(index, amount) {
 /** Pick option `index` (0-based) of the open options dialogue, the way its widget expects. */
 function chooseDialogueOption(core, p, index) {
   const { MultiChatboxPrompt, OptionDialogue } = core;
-  const prompt = MultiChatboxPrompt.getPending(p);
-  const groupId = p.getPacketSender().getChatboxGroupId();
-  return (prompt || groupId === (OptionDialogue.OPTIONS_WIDGET_ID >>> 16))
+  const groupId = chatboxGroup(p);
+  return (groupId === (MultiChatboxPrompt.OPTIONS_WIDGET_ID >>> 16) || groupId === (OptionDialogue.OPTIONS_WIDGET_ID >>> 16))
     ? { type: "dialogue_continue", widgetId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: index + 1 }
     : { type: "widget_action", widgetId: groupId << 16, groupId, childId: 0, buttonNum: index + 1 };
 }

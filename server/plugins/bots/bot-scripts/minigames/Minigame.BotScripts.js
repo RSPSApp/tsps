@@ -279,6 +279,18 @@ function engagedElsewhere(S, other, self) {
   return [S.target(other), S.attacker(other)].some((mob) => mob && mob !== self && alive(S, mob));
 }
 
+/** The cape a player wears (0 for none): what team a client tells by, in the minigames that dress teams in capes. */
+function capeOf(S, handle) {
+  return S.equipment(handle)[1]?.id ?? 0;
+}
+
+/** A player of the other team: both wear a team cape and the capes differ. */
+function otherTeam(S, self, other) {
+  const mine = capeOf(S, self);
+  const theirs = capeOf(S, other);
+  return mine > 0 && theirs > 0 && mine !== theirs;
+}
+
 /** The players the bot's client shows, in its instance, standing. */
 function playersAround(S, self) {
   // The world already limits nearbyPlayers to the same instance.
@@ -340,5 +352,5 @@ function findsToWear(sdk, { skipSlots = ["weapon", "shield", "ammunition"] } = {
 
 module.exports = {
   defineMinigameScript, assignTierKit, assignForcedKit, perform, BEHAVIOR_MODE,
-  tileDistance, alive, fightingWith, engagedElsewhere, playersAround, stepToward, inBox, randomInt, answerDialog, findsToWear,
+  tileDistance, alive, capeOf, otherTeam, fightingWith, engagedElsewhere, playersAround, stepToward, inBox, randomInt, answerDialog, findsToWear,
 };

@@ -223,7 +223,7 @@ function enemyNear(ctx, here, range) {
   const S = ctx.sdk;
   const self = S.self();
   return M.playersAround(S, self)
-    .filter((other) => M.tileDistance(here, S.location(other)) <= range && S.canAttack(self, other))
+    .filter((other) => M.tileDistance(here, S.location(other)) <= range && M.otherTeam(S, self, other))
     .sort((a, b) => M.tileDistance(here, S.location(a)) - M.tileDistance(here, S.location(b)))[0] ?? null;
 }
 

@@ -1,6 +1,9 @@
 "use strict";
 
-const { track, takeMessages, takeClient, describe } = require("./ClientView.PlayerSdk");
+const { track, takeMessages, takeClient, describe, prayerLit, clientInventory, clientEquipment } = require("./ClientView.PlayerSdk");
+
+const TRADE_CONFIRM_GROUP = 334; // Trading.CONFIRM_INTERFACE
+const BANK_GROUP = 12; // the bank interface (`bankmain` in the cache)
 const { scene, players } = require("./Scene.PlayerSdk");
 const Messages = require("./Messages.PlayerSdk");
 const { planRoute } = require("./LongRoutePlanner.PlayerSdk");
@@ -276,11 +279,11 @@ class PlayerSDK {
 
   /** Every skill: level, base level and experience. */
   getSkills() {
-    const p = this.player();
-    const skills = p.getSkillManager();
-    return this.core.Skill.values().map((skill) => ({
-      name: skill.getName(), level: skills.getCurrentLevel(skill), baseLevel: skills.getMaxLevel(skill), experience: skills.getExperience(skill),
-    }));
+    const view = track(this.player(), this.core.World); // what the client was last sent
+    return this.core.Skill.values().map((skill) => {
+      const sent = view.skills.get(skill.getIndex()) ?? { level: 0, max: 0, xp: 0 };
+      return { name: skill.getName(), level: sent.level, baseLevel: sent.max, experience: sent.xp };
+    });
   }
 
   /** One skill by name (case-insensitive), or null. */
@@ -295,7 +298,7 @@ class PlayerSDK {
 
   /** The inventory: occupied slots with id, name, amount and options. */
   getInventory() {
-    return this.#items(this.player().getInventory());
+    return this.#sentItems(clientInventory(this.player(), this.core.World));
   }
 
   /** The item in an inventory slot, or null. */
@@ -317,7 +320,7 @@ class PlayerSDK {
 
   /** What the player wears, by slot. */
   getEquipment() {
-    return this.#items(this.player().getEquipment());
+    return this.#sentItems(clientEquipment(this.player(), this.core.World));
   }
 
   /** The item worn in a slot, or null. */
@@ -333,18 +336,16 @@ class PlayerSDK {
 
   /** Whether the bank is open. */
   isBankOpen() {
-    return this.core.Bank.isOpen(this.player());
+    return this.isInterfaceOpen(BANK_GROUP);
   }
 
   /** The open bank's items in display order; `slot` is what bank clicks use. Empty when closed. */
   getBankItems() {
-    const p = this.player();
+    if (!this.isBankOpen()) return [];
     const { Bank } = this.core;
-    if (!Bank.isOpen(p)) return [];
-    return Bank.layout(p).map(({ item, tab }, slot) => ({
-      slot, tab, id: item.getId(), displayId: Bank.displayItemId(item), name: item.getId() >= 0 ? Messages.itemName(this.core, item.getId()) : "",
-      count: item.getAmount(),
-    })).filter((item) => item.id >= 0 && item.count > 0);
+    return (track(this.player(), this.core.World).bank ?? []).map((item, slot) => ({
+      slot, tab: 0, id: item.id, displayId: item.id, name: Messages.itemName(this.core, item.id), count: item.amount,
+    })).filter((item) => item.id >= 0 && item.count > 0 && Bank);
   }
 
   /** The item in a bank slot, or null. */
@@ -360,11 +361,11 @@ class PlayerSDK {
 
   /** The open shop: name, currency and stock (slot, name, count, price), or null. */
   getShop() {
-    const shop = this.core.ShopManager.getOpenShop(this.player());
+    const shop = track(this.player(), this.core.World).widgets.shop; // the SHOP_OPEN packet the client was sent
     if (!shop) return null;
     return {
-      name: shop.name, currency: shop.currency,
-      items: shop.stock.map((entry, slot) => ({ slot, id: entry.itemId, name: Messages.itemName(this.core, entry.itemId), count: entry.amount, price: entry.price })),
+      name: shop.name, currency: Messages.itemName(this.core, shop.currency), currencyItemId: shop.currency,
+      items: shop.items.map((entry) => ({ slot: entry.slot, id: entry.id, name: Messages.itemName(this.core, entry.id), count: entry.count, price: entry.price, sellPrice: entry.sellPrice })),
     };
   }
 
@@ -484,25 +485,22 @@ class PlayerSDK {
 
   /** What the trade screens show: state, partner, both offers. */
   getTradeState() {
-    const p = this.player();
-    const trading = p.getTrading?.();
-    const { TradeState } = this.core;
-    const state = trading?.getState?.() ?? 0;
-    const partner = trading?.getInteract?.() ?? null;
-    const offer = (container) => this.#items(container ?? { getItems: () => [] });
-    return {
-      state: TradeState?.[state] ?? state,
-      isOpen: state >= (TradeState?.TRADE_SCREEN ?? 2),
-      partner: partner ? partner.getDisplayName?.() ?? partner.getUsername() : null,
-      myOffer: partner ? offer(trading.getContainer()) : [],
-      theirOffer: partner ? offer(partner.getTrading?.()?.getContainer?.()) : [],
-    };
+    const trade = track(this.player(), this.core.World).widgets.trade; // the TRADE_OPEN / TRADE_UPDATE packet the client was sent
+    const offer = (party) => (party?.offers ?? []).map((item) => ({ slot: item.slot, id: item.id, name: Messages.itemName(this.core, item.id), count: item.amount, amount: item.amount }));
+    if (!trade) return { state: "NONE", isOpen: false, partner: null, myOffer: [], theirOffer: [] };
+    const { self, other } = trade;
+    const confirm = trade.stage === "confirm";
+    const state = confirm ? (self.confirmAccepted ? "ACCEPTED_CONFIRM_SCREEN" : "CONFIRM_SCREEN") : (self.accepted ? "ACCEPTED_TRADE_SCREEN" : "TRADE_SCREEN");
+    return { state, isOpen: true, partner: other.name || null, myOffer: offer(self), theirOffer: offer(other) };
   }
 
   /** The selected attack style: its combat-tab button (slot) and fight type name. */
   getCombatStyle() {
     const p = this.player();
-    const fightType = p.getFightType?.();
+    const view = track(p, this.core.World);
+    const weapon = clientEquipment(p, this.core.World)[this.core.Equipment.WEAPON_SLOT]?.id ?? -1;
+    const weaponInterface = (weapon > 0 ? this.core.ItemDefinition.forId(weapon) : null)?.getWeaponInterface?.() ?? this.core.WeaponInterfaces.UNARMED;
+    const fightType = Object.values(weaponInterface.getFightType?.() ?? {})[view.widgets.vars.varps[43] ?? 0] ?? null; // varp 43 is the chosen style
     const name = Object.entries(this.core.FightType ?? {}).find(([, value]) => value === fightType)?.[0] ?? null;
     return { slot: fightType?.getChildId?.() ?? null, name };
   }
@@ -511,7 +509,7 @@ class PlayerSDK {
   getPrayerState() {
     const p = this.player();
     return {
-      points: p.getSkillManager().getCurrentLevel(this.core.Skill.PRAYER),
+      points: track(p, this.core.World).skills.get(this.core.Skill.PRAYER.getIndex())?.level ?? 0,
       active: this.getActivePrayers(),
       quickPrayers: track(p, this.core.World).quickPrayers,
     };
@@ -519,13 +517,13 @@ class PlayerSDK {
 
   /** The names of the prayers that are on. */
   getActivePrayers() {
-    const active = this.player().getPrayerActive?.() ?? [];
-    return prayerNames(this.core).filter(({ id }) => active[id]).map(({ name }) => name);
+    const view = track(this.player(), this.core.World);
+    return prayerNames(this.core).filter(({ id }) => prayerLit(view, this.core, id)).map(({ name }) => name);
   }
 
   /** Whether a prayer (name or id) is on. */
   isPrayerActive(prayer) {
-    return !!this.player().getPrayerActive?.()?.[Messages.prayerId(this.core, prayer)];
+    return prayerLit(track(this.player(), this.core.World), this.core, Messages.prayerId(this.core, prayer));
   }
 
   /** Every interface mounted right now, as the packets told the client: `{ groupId, target, targetUid, type }`, target as "group:child". */
@@ -864,10 +862,10 @@ class PlayerSDK {
 
   /** Click an option (label or 1-based number) on an NPC by its index. */
   sendInteractNpc(index, option = 1) {
-    const npc = this.core.World.getNpcs().get(index);
-    if (!npc) throw new Error(`No NPC at index ${index}`);
+    const npc = require("./ClientScene.PlayerSdk").clientScene(this.core, this.player()).npcs.find((entry) => entry.index === index); // what the client shows
+    if (!npc) throw new Error(`No NPC at index ${index} in view`);
     if (typeof option === "number") return this.send({ type: "npc_option", index, clickType: option });
-    return this.send(Messages.npcOption(this.core, this.player(), npc, option));
+    return this.send(Messages.npcOption(this.core, npc, option));
   }
 
   /** Click Talk-to on an NPC by index. */
@@ -1057,19 +1055,20 @@ class PlayerSDK {
     return this.send(Messages.tradeAction("remove", slot, quantity));
   }
 
+  /** Whether the client shows the trade confirmation screen (interface 334) rather than the offer screen (335): what it was sent to mount. */
+  #tradeConfirmShown() {
+    return track(this.player(), this.core.World).widgets.trade?.stage === "confirm" || track(this.player(), this.core.World).widgets.mounts.has(TRADE_CONFIRM_GROUP);
+  }
+
   /** Accept the trade screen that is open (the first screen or the confirmation). */
   sendAcceptTrade() {
-    const state = this.player().getTrading?.()?.getState?.();
-    const { TradeState } = this.core;
-    const confirm = state === TradeState?.CONFIRM_SCREEN || state === TradeState?.ACCEPTED_CONFIRM_SCREEN;
+    const confirm = this.#tradeConfirmShown();
     return this.send(Messages.tradeAction(confirm ? "confirm_accept" : "accept"));
   }
 
   /** Click Decline on the trade screen. */
   sendDeclineTrade() {
-    const state = this.player().getTrading?.()?.getState?.();
-    const { TradeState } = this.core;
-    const confirm = state === TradeState?.CONFIRM_SCREEN || state === TradeState?.ACCEPTED_CONFIRM_SCREEN;
+    const confirm = this.#tradeConfirmShown();
     return this.send(Messages.tradeAction(confirm ? "confirm_decline" : "decline"));
   }
 
@@ -1386,6 +1385,14 @@ class PlayerSDK {
   }
 
   // ---------------------------------------------------------------------------------------
+
+  #sentItems(slots) {
+    return slots
+      .map((item, slot) => item && item.id >= 0 && item.amount > 0
+        ? { slot, id: item.id, name: Messages.itemName(this.core, item.id), count: item.amount, amount: item.amount }
+        : null)
+      .filter(Boolean);
+  }
 
   #items(container) {
     return container.getItems()

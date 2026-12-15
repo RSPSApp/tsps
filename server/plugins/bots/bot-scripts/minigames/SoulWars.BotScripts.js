@@ -179,7 +179,7 @@ function arena(ctx, here, nowMs) {
   const foe = M.fightingWith(S, self);
   if (foe && S.isPlayer(foe)) return [...orders, { do: "fight", target: foe, holdMs: HOLD_MS }];
   const enemy = M.playersAround(S, self)
-    .filter((other) => M.tileDistance(here, S.location(other)) <= ENGAGE && S.canAttack(self, other))
+    .filter((other) => M.tileDistance(here, S.location(other)) <= ENGAGE && M.otherTeam(S, self, other))
     .sort((a, b) => M.tileDistance(here, S.location(a)) - M.tileDistance(here, S.location(b)))[0];
   if (enemy) return [...orders, { do: "fight", target: enemy, holdMs: HOLD_MS }];
   if (foe) return orders.length ? orders : { do: "wait" };

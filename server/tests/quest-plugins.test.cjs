@@ -23515,6 +23515,39 @@ test('The Slug Menace: stage 0 carries the start sentence in the overview form; 
   assert.doesNotMatch(startedText, /I can start this quest/, 'stage 1 journal does not show the not-started line');
 });
 
+test('the overview start sentences recorded for quests with no Wiki journal transcript', () => {
+  // Script 6821's second argument after Read journal at stage 0: Icthlarin's Little Helper in the rev 243 run
+  // the quest was rebuilt from (t343), Underground Pass in a rev 242 run (t132).
+  const { api } = mockApi();
+  const { getRegisteredQuests, openJournal } = require('../plugins/quests/QuestRuntime');
+  if (!getRegisteredQuests().some((quest) => quest.name === 'Underground Pass')) require('../plugins/quests/Quests.plugin').register(api);
+  const recorded = {
+    "Icthlarin's Little Helper": 'talking to the <col=800000>Wanderer<col=000080> in her camp north of <col=800000>Sophanem<col=000080>.',
+    'Underground Pass': 'talking to <col=800000>King Lathas<col=000080> in <col=800000>East Ardougne Castle<col=000080>.',
+  };
+  for (const [name, sentence] of Object.entries(recorded)) {
+    const quest = getRegisteredQuests().find((entry) => entry.name === name);
+    assert.ok(quest, `${name} is registered`);
+    const scripts = [];
+    const sender = new Proxy({}, {
+      get: (_target, key) => {
+        if (key === 'getVarbit') return () => 0;
+        if (key === 'sendInterfaceScript') return (id, args) => (scripts.push([id, args]), sender);
+        return () => sender;
+      },
+    });
+    const player = {
+      getAttribute: () => undefined, setAttribute: () => {}, getPacketSender: () => sender,
+      getSkillManager: () => ({ getCombatLevel: () => 3, getMaxLevel: () => 1, getCurrentLevel: () => 1 }),
+      getInventory: () => ({ contains: () => false, getAmount: () => 0 }), getEquipment: () => ({ contains: () => false }),
+    };
+    openJournal(player, quest);
+    const setup = scripts.find(([id]) => id === 6821);
+    assert.ok(setup, `${name}: stage 0 opens the overview`);
+    assert.equal(setup[1][1], sentence, `${name}: the recorded start sentence`);
+  }
+});
+
 test('In Search of Knowledge feeds Aimeri, fills the tomes and completes through Logosia', () => {
   const { api, handlers } = mockApi();
   require('../plugins/quests/quests/InSearchOfKnowledge.Quest')(api);

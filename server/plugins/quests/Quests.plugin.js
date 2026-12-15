@@ -81,36 +81,6 @@ const F2P_QUESTS = new Set([
   "XMarksTheSpot",
 ]);
 
-/**
- * The api the quests get: their login and death hooks skip bots. A bot has no client to send
- * quest progress to and does no quests, and running every quest's login hook (about 160 of them)
- * cost a bot ~85 ms to log in: a minute of startup with the bot population, and a frozen tick
- * when Pest Control fills a lander with bots. The death hooks are worse per event: the bot
- * population dies constantly in combat training, and Horror from the Deep's cleanup scans every
- * NPC in the world (about 30k) on each one, which showed up as the Quests plugin's top cost in
- * `::pluginperf`.
- */
-const BOT_SKIPPED_HOOKS = new Set(["onPlayerLogin", "onPlayerDeath"]);
-
-function forPlayers(api) {
-  return new Proxy(api, {
-    get(target, property) {
-      if (BOT_SKIPPED_HOOKS.has(property)) {
-        return (handler) => {
-          const guarded = (event) => {
-            if (event?.player?.isPlayerBot?.() === true) return;
-            return handler(event);
-          };
-          Object.defineProperty(guarded, "name", { value: handler.name });
-          return target[property](guarded);
-        };
-      }
-      const value = target[property];
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-}
-
 let itemIds = null;
 
 /** Watchtower's members-only ground spawns: the death rune, the two cave nightshades and the shaman robe. */
@@ -149,10 +119,10 @@ module.exports = {
     registerWatchtowerGroundItems(api);
     require("./Equipment.Quests")(api);
     require("./Shops.Quests")(api);
-    require("./QuestRuntime").registerQuestWidgets(forPlayers(api));
-    require("./ChatheadAnimations.QuestRuntime")(forPlayers(api));
+    require("./QuestRuntime").registerQuestWidgets(api);
+    require("./ChatheadAnimations.QuestRuntime")(api);
     for (const quest of questsForWorld(api.core)) {
-      const questApi = forPlayers(api.withProfileLabel?.(`Quests/${quest}`) ?? api);
+      const questApi = api.withProfileLabel?.(`Quests/${quest}`) ?? api;
       require(`./quests/${quest}.Quest`)(questApi);
     }
     if (api.core.WorldDefinition.isMembersWorld()) require("./SirTiffy.Quests")(api);

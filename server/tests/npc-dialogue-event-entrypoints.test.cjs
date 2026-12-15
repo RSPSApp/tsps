@@ -228,7 +228,7 @@ function trollGuardFixture(t, name, level = 30, stage = 30) {
         'the test did not enqueue a respawn clone');
     }
   });
-  const skip = require('../plugins/bots/runtime/PersistenceConstants.PlayerBots').ATTR_SKIP_PERSISTENCE;
+  const skip = "bot-skip-persistence";
   player.setAttribute(skip, true); player.setIndex(trollIndex++);
   const username = `troll${player.getIndex()}`;
   player.setUsername(username); player.setLongUsername(core.Misc.stringToLongBigInt(username));
@@ -453,7 +453,7 @@ function hallowvaleStartFixture(t, { skill = null, boosted = false, missingAid =
     if (task.key === player || task.key === player.getIndex() || task.key?.getOwner?.() === player || task.npc?.getOwner?.() === player) ownedTasks.push(task);
     return originalSubmit.call(this, task);
   };
-  const skip = require('../plugins/bots/runtime/PersistenceConstants.PlayerBots').ATTR_SKIP_PERSISTENCE;
+  const skip = "bot-skip-persistence";
   player.setAttribute(skip, true); player.setIndex(hallowvaleIndex++);
   const username = `hallow${player.getIndex()}`;
   player.setUsername(username); player.setLongUsername(core.Misc.stringToLongBigInt(username));
@@ -716,7 +716,7 @@ function kingFight(t, { prepare } = {}) {
   const username = `wlbfight${++nextFighter}`;
   player.setUsername(username);
   player.setLongUsername(core.Misc.stringToLongBigInt(username));
-  player.setAttribute(require('../plugins/bots/runtime/PersistenceConstants.PlayerBots').ATTR_SKIP_PERSISTENCE, true);
+  player.setAttribute("bot-skip-persistence", true);
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(3210, 3495);
   player.setLocation(new core.Location(3210, 3495));

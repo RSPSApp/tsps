@@ -1,0 +1,18 @@
+{
+  "id": "skilling_solo",
+  "name": "Skilling solo",
+  "description": "One bot on Skilling: it runs on a new bot, on you or on another player.",
+  "category": "skilling",
+  "requires": {
+    "scripts": [
+      "skilling"
+    ]
+  },
+  "rows": [
+    {
+      "script": "skilling",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

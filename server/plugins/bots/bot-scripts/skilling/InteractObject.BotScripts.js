@@ -2,6 +2,7 @@
 
 const {
   server, randomInRange, botOf, clicks, stepState, stationaryFor, inventoryFull, amountOf, objectKey,
+  walkToward,
 } = require("./Step.BotScripts");
 
 const MAX_TARGET_TILES = 64;
@@ -129,9 +130,6 @@ function createInteractObjectAction(spec) {
       state.searchTarget = null;
       state.crowded = false;
       state.movingOn = false;
-      // Drop any leftover search walk: dispatched later it would drag the bot off
-      // the rock (and moving cancels the skilling session).
-      S.clearMove(bot);
       claim(objectKey(best), bot, nowMs);
     }
     state.target = best;
@@ -218,13 +216,8 @@ function createInteractObjectAction(spec) {
       return;
     }
     const home = state.searchTarget ?? routineState?.home ?? { x: here.x, y: here.y };
-    S.queueRoute(bot, home.x + randomInRange(-SEARCH_WALK_RADIUS, SEARCH_WALK_RADIUS),
-      home.y + randomInRange(-SEARCH_WALK_RADIUS, SEARCH_WALK_RADIUS), {
-        reason: "brain_search_walk",
-        basicPather: true,
-        // Home's floor: a bot left upstairs (a bank floor) takes the stairs back down.
-        z: Number.isFinite(home.z) ? home.z : undefined,
-      });
+    walkToward(bot, home.x + randomInRange(-SEARCH_WALK_RADIUS, SEARCH_WALK_RADIUS),
+      home.y + randomInRange(-SEARCH_WALK_RADIUS, SEARCH_WALK_RADIUS), Number.isFinite(home.z) ? home.z : undefined);
   }
 
   let debugCounter = 0;
@@ -297,7 +290,6 @@ function createInteractObjectAction(spec) {
         state.failedClicks = 0;
         state.walkProgress = true;
         state.stillSince = 0;
-        S.clearMove(bot);
         debug(bot, "walk-stall-skip");
         return "running";
       }
@@ -380,10 +372,9 @@ function createInteractObjectAction(spec) {
         // so walk at it with brain movement (staged, opens the blocking gate).
         // Counted like a click: no movement and no produce blacklists it.
         debug(bot, `approach:${distance}`);
-        S.queueRoute(bot, object.x, object.y, { nowMs, reason: "brain_target_approach", basicPather: true });
+        walkToward(bot, object.x, object.y, object.z);
         return "running";
       }
-      S.clearMove(bot);
       debug(bot, `interact:${distance}:obj=${object.id}@${object.x},${object.y}`);
       // The option's click, as a player's: the server walks the bot there, faces it and starts.
       clicks(bot).sendInteractLoc(object.x, object.y, object.id, option);

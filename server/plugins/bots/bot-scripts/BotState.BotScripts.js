@@ -205,16 +205,14 @@ function resetMovementState(player) {
     return;
   }
   const S = server();
-  S.clearMove(player);
-  // A forced move under way (the Wilderness ditch) keeps its task; resetMovement leaves it.
-  S.resetMovement(player);
+  // A walk under way stops the way a player stops it: a click on its own tile (not mid a forced move, a ditch jump).
+  if (!S.forceMoving(player) && S.walkQueueSize(player) > 0) PvpEffects.stand(player);
 }
 
 function clearFollowState(player, state) {
   if (player) {
-    const S = server();
-    S.setFollowing(player, null);
-    S.clearInteraction(player);
+    // Following or facing someone ends with a click on its own tile.
+    if (server().following(player) || server().interacting(player)) PvpEffects.stand(player);
   }
   if (!state) {
     return;
@@ -244,9 +242,8 @@ function clearCombatState(player) {
   if (!player) {
     return;
   }
-  const S = server();
-  S.resetCombat(player);
-  S.setCombatFollowing(player, null);
+  // A fight ends the way a player ends one: it walks away (a click on its own tile).
+  if (server().target(player)) PvpEffects.stand(player);
 }
 
 function listAllowedAutonomousModes(state) {
@@ -269,8 +266,6 @@ function applyModeTransitionSideEffects(player, state, mode, options = {}) {
   restoreSuppressedAutoRetaliate(player, state, mode);
   if (options.resetMovement !== false) {
     resetMovementState(player);
-  } else {
-    server().clearMove(player);
   }
   if (options.resetCombat !== false) {
     clearCombatState(player);
@@ -435,6 +430,7 @@ module.exports = {
   createPvpBehaviorState,
   initPlayerBotStateCoreAccess,
   clearAllBehaviorStates,
+  clearCombatState,
   clearFollowState,
   createInitialState,
   isPvpOnlyBotState,

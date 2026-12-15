@@ -11,6 +11,7 @@ const { ReplenishAfterKillNode } = require("./ReplenishAfterKillNode.BotScripts"
 const { PvpValidateEngagementNode } = require("./PvpValidateEngagementNode.BotScripts");
 const {
   applyGeneratedPvpLoadout,
+  recordKit,
   needsLoadoutRestore,
 } = require("./PvpLoadoutPolicy.BotScripts");
 const { pickPvpOpponent } = require("./PvpTargetSelectionPolicy.BotScripts");
@@ -28,6 +29,7 @@ const {
   maybeRunPressureCombatScript,
 } = require("./PvpPressureCombatPolicy.BotScripts");
 const {
+  clearCombatState,
   clearFollowState,
   isPvpOnlyBotState,
   resetMovementState,
@@ -36,9 +38,6 @@ const {
 } = require("../BotState.BotScripts");
 const { resolveBotNodeContext } = require("./NodeContext.BotScripts");
 const { EatFoodActionNode } = require("./EatFoodActionNode.BotScripts");
-const {
-  MaintainCombatBoostsActionNode,
-} = require("./MaintainCombatBoostsActionNode.BotScripts");
 const {
   getPvpProfile,
   getWildernessHotspot,
@@ -207,9 +206,6 @@ class PvpController {
     this.eatFoodActionNode = new EatFoodActionNode(botStatesByName, api, {
       lowHpRatio: options.botEatLowHpRatio,
     });
-    this.maintainCombatBoostsActionNode = new MaintainCombatBoostsActionNode(
-      botStatesByName
-    );
     this.validateEngagementNode = new PvpValidateEngagementNode({
       behaviorMode: this.behaviorMode,
       setPhase: (state, phase) => this.setPhase(state, phase),
@@ -351,11 +347,8 @@ class PvpController {
     state.pvp.targetLockUntil = 0;
     state.pvp.endsAt = 0;
     this.clearManagedPvpPrayers(player);
-    const S = server();
-    S.resetCombat(player);
-    S.setCombatFollowing(player, null);
+    clearCombatState(player);
     clearFollowState(player, state);
-    S.faceNobody(player);
     state.pvp.nextActionAt =
       nowMs +
       randomInRange(SEEKING_RESET_STAGGER_MIN_MS, SEEKING_RESET_STAGGER_MAX_MS) +
@@ -385,11 +378,7 @@ class PvpController {
     if (!returnTile) {
       return false;
     }
-    server().queueRoute(player, returnTile.x, returnTile.y, {
-      state,
-      reason: "pvp_non_wild_strip_return",
-      basicPather: true,
-    });
+    PvpEffects.walkToward(player, returnTile.x, returnTile.y, returnTile.z);
     this.setPhase(state, PVP_PHASE.SEEKING);
     return true;
   }
@@ -563,8 +552,6 @@ class PvpController {
       sourceAutonomy.nextDecisionAt = nowMs + durationMs;
     }
 
-    const S = server();
-    S.stopWalking(sourcePlayer);
     PvpEffects.attack(sourcePlayer, targetPlayer);
     trackEngagement(
       index,
@@ -780,7 +767,6 @@ class PvpController {
     // enter combat-follow instead of spending the initial action-delay window
     // in mutual generic-follow orbiting. This bot attacks now; its opponent answers on its own
     // turn (one script = one player's brain): gear, run and Attack, in answerEngagement.
-    S.stopWalking(sourcePlayer);
     PvpEffects.attack(sourcePlayer, opponentPlayer);
     if (opponentState?.pvp) opponentState.pvp.answerEngagement = true;
 
@@ -1016,11 +1002,7 @@ class PvpController {
    */
   tickSupport({ player, state, nowMs }) {
     const base = { player, state, nowMs };
-    // Boosts and defensive only apply to pvp-mode bots (their own contracts
-    // gate that); eating applies to every brain activity.
-    if (this.maintainCombatBoostsActionNode.tick({ ...base }) !== "failure") {
-      return { skip: true };
-    }
+    // Defensive only applies to pvp-mode bots (its own contract gates that); eating applies to every brain activity.
     const resolved = resolveBotNodeContext(base, this.botStatesByName, {
       requireNotInCombat: false,
       requireNotBusy: false,
@@ -1261,9 +1243,7 @@ class PvpController {
         return other?.x === x && other?.y === y && other?.z === tile.z;
       });
       if (occupied) continue;
-      return S.queueRoute(player, x, y, {
-        state, nowMs, reason: "pvp_idle_wander", basicPather: true,
-      });
+      return PvpEffects.walkToward(player, x, y, tile.z);
     }
     return false;
   }
@@ -1278,7 +1258,6 @@ class PvpController {
     const S = server();
     if (S.runEnergy(player) > 0) PvpEffects.setRunning(player, true);
     if (!target || !S.online(target)) return false;
-    S.stopWalking(player);
     PvpEffects.attack(player, target);
     return true;
   }
@@ -1290,6 +1269,7 @@ class PvpController {
     if (server().hitpoints(player) <= 0 || server().dying(player)) {
       return false;
     }
+    recordKit(state);
     // Armour alone is not a kit: a bot that lost its weapon must re-gear too, or the
     // partial set stays forever (only "wearing nothing" used to count as missing).
     if (!needsLoadoutRestore(player) && !state.pvp.loadoutPending) {

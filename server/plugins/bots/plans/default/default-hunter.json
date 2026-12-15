@@ -1,7 +1,7 @@
 {
   "id": "default-hunter",
   "name": "Hunter (default setup)",
-  "description": "Box traps are taught in Eagles' Peak: bots hunting chinchompas have done it.",
+  "description": "Box traps are taught in Eagles' Peak: bots hunting chinchompas have done it. A hunter starts with its snares and box traps.",
   "category": "skilling",
   "requires": {
     "scripts": [
@@ -27,6 +27,16 @@
               }
             }
           }
+        ],
+        "ensure": [
+          [
+            "Bird snare",
+            5
+          ],
+          [
+            "Box trap",
+            5
+          ]
         ]
       }
     }

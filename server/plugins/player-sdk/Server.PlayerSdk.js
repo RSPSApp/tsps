@@ -42,7 +42,17 @@ const { asTurn, currentTurnServer } = require("./Turn.PlayerSdk");
 const PLAYER_ACTIONS = Object.freeze(["client", "clearSpells", "cancelSpecial", "holdMovement", "resetCombat",
   "clearUnderAttack", "clearDamageMap", "setCombatFollowing", "setInteraction", "faceNobody", "clearInteraction",
   "forceChat", "setFollowing", "queueRoute", "requestMove", "dispatchMove", "clearMove", "stopWalking", "resetMovement",
-  "setup", "approachObject", "approachBlockedObject", "giveBoat"]);
+  "setAttribute", "approachObject", "approachBlockedObject"]);
+
+/**
+ * The own-player actions that change game state without a client action. A script's server throws on every one
+ * (a player cannot do them: walk, follow and attack are clicks); the agent MCP and the bot host (actor "any") are not
+ * scripts and may still call them. `client`, `setAttribute` (a script's own bookkeeping) and `forceChat` (speech)
+ * are not hacks.
+ */
+const HACKS = new Set(["clearSpells", "cancelSpecial", "holdMovement", "resetCombat", "clearUnderAttack", "clearDamageMap",
+  "setCombatFollowing", "setInteraction", "faceNobody", "clearInteraction", "setFollowing", "queueRoute", "requestMove",
+  "dispatchMove", "clearMove", "stopWalking", "resetMovement", "approachObject", "approachBlockedObject"]);
 
 const DEFINITIONS = path.join(__dirname, "..", "..", "data", "definitions");
 
@@ -269,6 +279,9 @@ class BotServer {
       for (const name of PLAYER_ACTIONS) {
         const act = BotServer.prototype[name];
         this[name] = (handle, ...rest) => {
+          if (HACKS.has(name)) {
+            throw new Error(`sdk.server.${name}: a script plays as a player does (the client's clicks); it cannot change its own state directly. See AGENTS.md "Bots act as players do".`);
+          }
           this.mayAct(name, handle);
           return act.call(this, handle, ...rest);
         };
@@ -502,6 +515,19 @@ class BotServer {
   attribute(handle, key) {
     const value = BotServer.playerOf(handle)?.getAttribute?.(String(key));
     return value === undefined || value === null ? null : JSON.parse(JSON.stringify(value));
+  }
+
+  /**
+   * A plugin's state on the player itself: saves `value` (plain data) under `key` ("plugin:name") as a persisted attribute,
+   * so a script keeps what it knows about its own account with the account. Only the script's own player; never items,
+   * levels or anything else of the account (that is the plan's setup).
+   */
+  setAttribute(handle, key, value) {
+    if (!/^[a-z0-9_-]+:[a-z0-9_.-]+$/i.test(String(key))) throw new Error("sdk.server.setAttribute: the key is 'plugin:name'");
+    const player = BotServer.playerOf(handle);
+    if (!player) return false;
+    player.setAttribute(String(key), JSON.parse(JSON.stringify(value ?? null)));
+    return true;
   }
 
   /** The username of the player a recruited bot belongs to (it follows and fights for them), or null. */
@@ -1023,13 +1049,17 @@ class BotServer {
   // ---------------------------------------------------------------------------------------
 
   /**
-   * Bot-only: changes the player's account with an account setup (skills, items, quests,
+   * For code the agent MCP runs and the plan's own setup (never a script): changes the player's account with an account setup (skills, items, quests,
    * hitpoints, godmode, location...: the format at the top of accounts/setup/Setup.AccountSetup.js,
    * the agent MCP's run_plan setup). The whole setup is checked first; one that can't be applied
    * whole changes nothing. `handle` is a player handle or an online player's name. Returns `{ ok: true, applied }`
    * (what it did, in words) or `{ ok: false, error }`: it does not throw, so read `ok`.
    */
   setup(handle, setup) {
+    // Account changes are the plan's (a row's `setup`, the script's default setup) and the agent MCP's; a script plays as a player does.
+    if (this.actor === "self" || this.actor === "world") {
+      throw new Error("sdk.server.setup: a script plays as a player does; what its account starts with is the plan's setup (a row's `setup` or the script's default plan)");
+    }
     // A handle, or an online player's name (code the agent MCP runs: sdk.server.setup("Name", ...)).
     const player = this.resolve(handle);
     if (!player) return { ok: false, error: "no such player" };
@@ -1328,25 +1358,6 @@ class BotServer {
   }
 
   /**
-   * Bot-only account setup: moors a boat of `type` ("raft", "skiff", "sloop") with a bronze salvaging hook for the bot
-   * at The Pandemonium when it owns none, as a player's `::raft` does until boats can be bought. True when it has a boat.
-   */
-  giveBoat(handle, type = "raft") {
-    const player = BotServer.playerOf(handle);
-    if (!player) return false;
-    if (player.getSailing().boats.length) return true;
-    const { Sailing } = require("../../src/main/typescript/elvarg/game/content/sailing/Sailing");
-    const Facilities = require("../skills/sailing/BoatFacilities.Sailing");
-    const boat = Sailing.giveBoat(player, type, "the_pandemonium", require("../skills/sailing/SailingContent.Sailing").randomBoatName());
-    if (!boat) return false;
-    const hook = Facilities.facilityNamed("bronze salvaging hook");
-    const spot = Facilities.hotspotsOf(type).find((hotspot) => hotspot.allowed.includes(hook));
-    if (spot) Facilities.setFacility(boat, spot.id, hook);
-    require("../skills/sailing/BoatVarbits.Sailing").sendBoatVarbits(player);
-    return true;
-  }
-
-  /**
    * The Nex fight in the player's chamber (public or private), as her shouts tell the room: `{ phase, mage }`, the
    * phase ("smoke", "shadow", "blood", "ice", "zaros"; null while she spawns) and the name of the mage she has called
    * to fight (null when none), or null outside a fight.
@@ -1436,20 +1447,19 @@ class BotServer {
   bestTool(handle, kind) {
     const player = BotServer.playerOf(handle);
     if (!player) return null;
-    const { Skill, CacheDefinitions, WorldDefinition } = this.core;
-    const members = WorldDefinition.isMembersWorld();
-    const usable = (tool) => members || CacheDefinitions.getItem(tool.id)?.isMembers !== true;
-    if (kind === "axe") {
-      const level = player.getSkillManager().getCurrentLevel(Skill.WOODCUTTING);
-      return require("../skills/Woodcutting.plugin").findBestUsableAxeByLevel(level, usable)?.id ?? null;
-    }
-    if (kind === "pickaxe") {
-      const level = player.getSkillManager().getCurrentLevel(Skill.MINING);
-      // The standard pickaxes only, as for axes: not the league's Echo pickaxe or a crystal one.
-      return (require("../skills/Mining.plugin").PICKAXES_DESC ?? [])
-        .find((entry) => entry.standard && level >= entry.requiredLevel && usable(entry))?.id ?? null;
-    }
-    throw new Error(`No tool kind '${kind}'`);
+    const Actions = require("../accounts/setup/Actions.AccountSetup");
+    Actions.init(this.core);
+    return Actions.bestTool(player, kind);
+  }
+
+  /** Whether the presets interface (::presets, opened after a PvP death) is open for the player: a PvP player re-gears with it. */
+  presetsOpen(handle) {
+    return require("../modes/pvp/Presets.PvpMode").isPresetInterfaceOpen(BotServer.playerOf(handle)) === true;
+  }
+
+  /** The widget id of the presets interface's Load button (what a player clicks to load the preset it picked). */
+  presetsLoadButton() {
+    return require("../modes/pvp/Presets.PvpMode").loadButtonUid();
   }
 
   /** The shop a general store keeper runs, by NPC, or null. */

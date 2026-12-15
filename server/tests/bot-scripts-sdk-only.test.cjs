@@ -116,10 +116,14 @@ test("a script's sdk.server acts on its own player and throws on any other", () 
   const { PLAYER_ACTIONS } = require("../plugins/player-sdk/Server.PlayerSdk");
   const other = { isPlayerBot: () => true, getUsername: () => "other", isRegistered: () => true, getPacketSender: () => ({}) };
   const sdk = new PlayerSDK({ core: fakeCore(botPlayer), username: "bot", owner: botPlayer, allowServer: true });
-  assert.ok(PLAYER_ACTIONS.includes("forceChat") && PLAYER_ACTIONS.includes("setup") && PLAYER_ACTIONS.includes("client"));
+  assert.ok(PLAYER_ACTIONS.includes("forceChat") && PLAYER_ACTIONS.includes("setAttribute") && PLAYER_ACTIONS.includes("client"));
+  assert.ok(!PLAYER_ACTIONS.includes("setup"), "account setup is not a script action: it is the plan's");
+  assert.throws(() => sdk.server.setup(botPlayer, { inventory: [] }), /plays as a player does/);
   for (const action of PLAYER_ACTIONS) {
-    assert.throws(() => sdk.server[action](other), /one script = one player's brain/, action);
+    // A hack (a direct change of the player's own state) throws for any script; the rest only on a player that is not its own.
+    assert.throws(() => sdk.server[action](other), /one script = one player's brain|plays as a player does/, action);
   }
+  assert.throws(() => sdk.server.resetCombat(botPlayer), /plays as a player does/, "a script cannot reset its own combat either");
 });
 
 test("world-level code reads through worldServer() and never acts; the host and the MCP act on anyone", () => {
@@ -128,7 +132,7 @@ test("world-level code reads through worldServer() and never acts; the host and 
   const world = new BotServer(fakeCore(botPlayer), null, null, { actor: "world" });
   const host = new BotServer(fakeCore(botPlayer), null, null, { actor: "any" });
   for (const action of PLAYER_ACTIONS) {
-    assert.throws(() => world[action](botPlayer), /world-level code only reads/, action);
+    assert.throws(() => world[action](botPlayer), /world-level code only reads|plays as a player does/, action);
     assert.equal(Object.hasOwn(host, action), false, `${action}: the host's server is not wrapped`);
   }
   const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
@@ -321,4 +325,15 @@ test("sdk.planTravel remembers a failure for a while: a bot that can't get somew
     assert.equal(sdk(at(3000, 3000)).planTravel(3010, 3000, 0).result, "planned");
     assert.equal(plans, 7, "met: planned once");
   } finally { Travel.createTravel = original; }
+});
+
+test("no bot script changes its own account: nothing under plugins/bots/bot-scripts calls a server's setup()", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const root = path.join(__dirname, "..", "plugins", "bots", "bot-scripts");
+  const files = [];
+  const walk = (dir) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) (e.isDirectory() ? walk(path.join(dir, e.name)) : e.name.endsWith(".js") && files.push(path.join(dir, e.name))); };
+  walk(root);
+  const offenders = files.filter((file) => /\b(?:S|server|sdk\.server)\.setup\(/.test(fs.readFileSync(file, "utf8")));
+  assert.deepEqual(offenders, [], "a script plays as a player does: its starting kit is the plan's setup or its default plan");
 });

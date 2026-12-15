@@ -31,6 +31,9 @@
 //     location:  [3222, 3218, 0] or { x, y, z }     where a deployed bot spawns; moves a bot in the world
 //     teleport:  [3222, 3218, 0] or { x, y, z }     teleports there with the spellbook animation (no runes)
 //     ensure:    ["Tinderbox", ["Fishing bait", 50]]   tops the inventory up to at least this many
+//     boat:      "raft" | "skiff" | "sloop"   a moored boat with a bronze salvaging hook at The Pandemonium, if the account owns none
+//     tools:     ["axe", "pickaxe"]   the best axe / pickaxe the account's levels allow on this world, in the inventory
+//                   (a bot holds its tool from its first tick; the script wields it with a click)
 //     remove:    [["Fishing bait", 12], { slot: 3, amount: 1 }]   takes items out of the inventory
 //     appearance: { gender: "male" | "female", kits: { hair: 3, beard: 14, torso: 18, arms: 26, hands: 34, legs: 38, feet: 42 },
 //                   colors: { hair: 2, torso: 14, legs: 5, feet: 4, skin: 0 } }   the character's looks (identity kits are the
@@ -52,7 +55,8 @@ const { GODMODES } = Actions;
 const ITEM_SECTIONS = ["inventory", "equipment", "bank"];
 const KNOWN = new Set(["skills", "inventory", "equipment", "bank", "quests", "spellbook", "hitpoints", "prayer", "runEnergy", "specialEnergy",
   "boosts", "running", "autoRetaliate", "skull", "attributes", "varps", "varbits", "replace", "location",
-  "heal", "cure", "poison", "venom", "disease", "poisonImmunity", "godmode", "teleport", "ensure", "remove", "kit", "appearance"]);
+  "heal", "cure", "poison", "venom", "disease", "poisonImmunity", "godmode", "teleport", "ensure", "tools", "boat", "remove", "kit", "appearance"]);
+const TOOL_KINDS = ["axe", "pickaxe"];
 const POISON_SEVERITY_PER_DAMAGE = 5;
 
 function itemByName(core, name) {
@@ -276,6 +280,14 @@ function planSetup(setup, core) {
     if (!Array.isArray(setup.ensure)) throw new Error("ensure is a list of items");
     plan.ensure = setup.ensure.map((entry) => resolveItem(core, entry, "ensure"));
   }
+  if (setup.boat !== undefined) {
+    if (!["raft", "skiff", "sloop"].includes(setup.boat)) throw new Error("boat is raft, skiff or sloop");
+    plan.boat = setup.boat;
+  }
+  if (setup.tools !== undefined) {
+    if (!Array.isArray(setup.tools) || setup.tools.some((kind) => !TOOL_KINDS.includes(kind))) throw new Error(`tools is a list of ${TOOL_KINDS.join(", ")}`);
+    plan.tools = [...setup.tools];
+  }
   if (setup.remove !== undefined) {
     if (!Array.isArray(setup.remove)) throw new Error("remove is a list of items or slots");
     plan.remove = setup.remove.map((entry) => {
@@ -316,6 +328,8 @@ function applySetup(player, setup, core) {
   for (const item of plan.ensure ?? []) {
     if (!Actions.ensureItem(player, item.id, item.amount)) throw new Error(`ensure: no room for item ${item.id}`);
   }
+  if (plan.boat && !Actions.giveBoat(player, plan.boat)) throw new Error(`boat: no ${plan.boat} for this account`);
+  for (const kind of plan.tools ?? []) if (!Actions.ensureBestTool(player, kind)) throw new Error(`tools: no ${kind} for this account here`);
   for (const item of plan.equipment ?? []) Actions.wear(player, item.id, item.amount, item.slot);
   if (plan.bank) Actions.bank(player, plan.bank);
   if (plan.appearance) Actions.setAppearance(player, plan.appearance);
@@ -355,6 +369,8 @@ function describeSetup(plan) {
   if (plan.teleport) parts.push(`teleport ${plan.teleport.x},${plan.teleport.y},${plan.teleport.z}`);
   if (plan.kit) parts.push(`kit ${plan.kit.name ?? ""}`.trim());
   if (plan.appearance) parts.push("appearance");
+  if (plan.boat) parts.push(`boat ${plan.boat}`);
+  if (plan.tools?.length) parts.push(`tools ${plan.tools.join(", ")}`);
   for (const key of ["ensure", "remove"]) if (plan[key]) parts.push(`${key} ${plan[key].length} items`);
   for (const key of ["spellbook", "hitpoints", "prayer", "runEnergy", "specialEnergy", "running", "autoRetaliate", "skull"]) if (plan[key] !== undefined) parts.push(key);
   if (plan.boosts) parts.push(`${plan.boosts.length} boosts`);

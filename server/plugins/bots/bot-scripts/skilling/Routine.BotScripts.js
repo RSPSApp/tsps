@@ -109,7 +109,6 @@ function perBot(step, bot, create) {
 /** Between steps: the next one must not inherit this one's walk, nor an interface it left open. */
 function settle(ctx) {
   const S = server();
-  S.clearMove(ctx.player);
   S.client(ctx.player).sendCloseModal?.();
 }
 
@@ -166,7 +165,6 @@ function orElseStep(primary, fallback) {
         const result = primary.update(ctx);
         if (result !== "failed") return result;
         primary.stop?.(ctx);
-        server().clearMove(ctx.player);
         bot.fallingBack = true;
       }
       const result = fallback.update(ctx);

@@ -1,6 +1,6 @@
 "use strict";
 
-const { server, botOf, clicks, stepState, chebyshev, amountOf, slotOf, walking } = require("./Step.BotScripts");
+const { server, botOf, clicks, stepState, chebyshev, amountOf, slotOf, walking, walkToward } = require("./Step.BotScripts");
 
 // Close enough to the shopkeeper to trade (the Trade option's reach, roughly).
 const TRADE_RANGE = 3;
@@ -78,7 +78,7 @@ function createSellItemsAction(spec) {
       if (walking(bot)) return "running";
       const store = at ?? nearestStore(bot);
       if (!store) return "failed";
-      S.requestMove(bot, store.x, store.y, { nowMs, z: store.z, reason: "brain_sell_walk", basicPather: true });
+      walkToward(bot, store.x, store.y, store.z);
       return "running";
     },
     stop(ctx) {

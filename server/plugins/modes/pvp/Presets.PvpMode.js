@@ -1056,6 +1056,8 @@ module.exports = {
   isEnabled: () => presetsEnabled,
   openPresetInterface,
   shouldOpenOnDeath,
+  isPresetInterfaceOpen,
+  loadButtonUid: () => uid(COMPONENT.LOAD_BUTTON),
   canUsePresets,
   accountMayUsePresets,
   _test: { spawnPresetItem, bankCarriedItems, bankRefusal, presetCombatLevel },

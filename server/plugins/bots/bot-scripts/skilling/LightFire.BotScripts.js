@@ -1,6 +1,6 @@
 "use strict";
 
-const { server, botOf, clicks, stepState, slotOf } = require("./Step.BotScripts");
+const { server, botOf, clicks, stepState, slotOf, walkToward } = require("./Step.BotScripts");
 
 const TILE_SEARCH_ATTEMPTS = 40;
 // Banks are where the logs come from, and their floors refuse fires: look past the room.
@@ -35,7 +35,7 @@ function createLightFireAction() {
       if (dx === 0 && dy === 0) continue;
       const candidate = { x: loc.x + dx, y: loc.y + dy, z: loc.z };
       if (S.fireTileClear(bot, candidate)) {
-        S.requestMove(bot, candidate.x, candidate.y, { reason: "brain_light_tile", basicPather: true, z: candidate.z });
+        walkToward(bot, candidate.x, candidate.y, candidate.z);
         return true;
       }
     }
@@ -62,7 +62,7 @@ function createLightFireAction() {
       const lightAttempted = state.litAt !== 0;
       state.litAt = 0;
       // The skill's own rule: a fire, or a map object here (a bank floor), refuses the light.
-      if (!lightAttempted && S.fireTileClear(bot, S.location(bot)) && S.setup(bot, { ensure: [TINDERBOX] }).ok) {
+      if (!lightAttempted && S.fireTileClear(bot, S.location(bot)) && slotOf(bot, TINDERBOX) >= 0) {
         state.litAt = nowMs;
         clicks(bot).sendUseItemOnItem(slotOf(bot, TINDERBOX), slotOf(bot, logId));
         return "running";

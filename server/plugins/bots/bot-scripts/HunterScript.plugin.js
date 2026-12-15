@@ -69,8 +69,10 @@ async function run(ctx) {
   const creature = chooseCreature(level, params.creature);
   if (!creature) throw new Error(`No creature '${params.creature}' to hunt`);
   if (creature.level > level) throw new Error(`${creature.name} needs Hunter ${creature.level}; the bot has ${level}`);
-  const limit = trapLimit(level);
-  S.setup(self, { ensure: [[creature.item, limit]] });
+  // Its traps come with its account (the plan's setup: the hunter default plan); it sets as many as it carries.
+  const carried = (S.inventory(self) ?? []).reduce((sum, item) => sum + (item?.id === creature.item ? item.amount ?? 1 : 0), 0);
+  if (carried < 1) throw new Error(`No ${creature.trap.toLowerCase()} to set: a hunter's account starts with them (the plan's setup)`);
+  const limit = Math.min(trapLimit(level), carried);
   const [home] = S.npcClusters("names", [creature.name.toLowerCase()], S.location(self));
   if (!home) throw new Error(`No ${creature.name} anywhere to hunt`);
   const walked = await actions.walkTo(home.x, home.y, 3, { z: home.z });

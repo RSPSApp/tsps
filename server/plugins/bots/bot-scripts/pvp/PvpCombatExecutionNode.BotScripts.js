@@ -128,13 +128,8 @@ function clearApproachForTarget(player, target) {
     return;
   }
   const S = server();
-  if (S.following(player) === target) {
-    S.setFollowing(player, null);
-  }
-  if (S.interacting(player) === target) {
-    S.setInteraction(player, null);
-  }
-  S.faceNobody(player);
+  // Following or facing a target that cannot be attacked ends the way it does for a player: stand still.
+  if (S.following(player) === target || S.interacting(player) === target) PvpEffects.stand(player);
 }
 
 class PvpCombatExecutionNode {
@@ -620,20 +615,12 @@ class PvpCombatExecutionNode {
 
     server().measure("bot.pvp.combat_execution.combat_sync_or_reissue", () =>
       server().measure("bot.pvp.combat_sync.attack_reissue", () => {
-        const currentTarget = S.target(player);
-        if (currentTarget && currentTarget !== target) {
-          S.resetCombat(player);
-        }
-
         if (!S.canAttack(player, target)) {
           clearApproachForTarget(player, target);
           return;
         }
 
         if (S.target(player) !== target) {
-          S.stopWalking(player);
-          S.setFollowing(player, target);
-          S.setInteraction(player, target);
           PvpEffects.attack(player, target);
         }
       })

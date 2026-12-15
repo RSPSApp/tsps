@@ -20,14 +20,13 @@ const { BotServer, worldServer, playerServer, asTurn, ATTR_BOT_OWNER } = require
 const { startObjectIndex } = require("../player-sdk/ObjectIndex.PlayerSdk");
 const { createInitialState, clearAllBehaviorStates } = require("./bot-scripts/BotState.BotScripts");
 const { createPvpRuntime, startPvpWorld } = require("./bot-scripts/pvp/PvpRuntime.BotScripts");
-const { walkTurn } = require("./bot-scripts/movement/Walking.BotScripts");
 const { spawnBot, isScriptedBot, LOADED_ATTRIBUTE } = require("./Spawn.Bots");
 
 /** Persisted player attributes: the pool a saved bot account belongs to (its script) and its traits (what a plan may pick it by). */
 const POOL_ATTRIBUTE = "bots:pool";
 const TRAITS_ATTRIBUTE = "bots:traits";
 const { applySetup, planSetup } = require("../accounts/setup/Setup.AccountSetup");
-const { kitAccountSetup } = require("./bot-scripts/pvp/PvpLoadoutPolicy.BotScripts");
+const { kitAccountSetup, stateKitSetup } = require("./bot-scripts/pvp/PvpLoadoutPolicy.BotScripts");
 
 /** The bots' mode names (state.mode), as the PvP engine reads them. */
 const BEHAVIOR_MODE = Object.freeze({ ROAMING: "roaming", PVP: "pvp" });
@@ -192,7 +191,11 @@ function deploy({ script: scriptId, params = {}, count = 1, at, names = null, pr
     if (!player) continue;
     const loaded = player.getAttribute(LOADED_ATTRIBUTE) === true;
     if (persistent && !loaded) player.setAttribute(POOL_ATTRIBUTE, script.id);
-    newEntry(player, script, resolved, { home: { x: at.x, y: at.y, z: at.z ?? 0 }, source, setup: loaded ? [] : rolled.plans });
+    const entry = newEntry(player, script, resolved, { home: { x: at.x, y: at.y, z: at.z ?? 0 }, source, setup: loaded ? resumeSetups(setup, username, host.api.core) : rolled.plans });
+    // A PvP bot's kit is its assignment's: the account it logs in with (never the script's doing), unless the plan names a `pvpKit`.
+    if (!loaded && script.pvpEngine === true && ![].concat(setup ?? []).some((part) => part?.pvpKit !== undefined)) {
+      entry.setup = [planSetup(stateKitSetup(entry.state), host.api.core), ...entry.setup];
+    }
     spawned.push(player.getUsername());
   }
   return spawned;
@@ -216,6 +219,14 @@ function savedAccounts(script, params) {
 
 /** Setup generators: `{ generate: { id, ...args } }` in a setup is an account made per new bot. */
 const GENERATORS = { living: (args, context) => require("./bot-scripts/living/Account.LivingWorld").living(args, context) };
+/** What a generator sets up for a saved account that logs back in (optional): { setup } of the account as it is now. */
+const RESUMERS = { living: (username, args) => require("./bot-scripts/living/Account.LivingWorld").resume(username, args, { server: worldServer() }) };
+
+/** The setups a saved account gets when it logs back in: each generator's resume (the Living World's time away on paper). */
+function resumeSetups(given, username, core) {
+  const parts = [].concat(given ?? []).filter((part) => part?.generate && RESUMERS[part.generate.id]);
+  return parts.map((part) => RESUMERS[part.generate.id](username, part.generate)).filter(Boolean).map((setup) => planSetup(setup, core));
+}
 
 /**
  * A setup, or a list of them, as plans for applySetup, with the name a generated account brings. `pvpKit` (a kit
@@ -350,8 +361,6 @@ function turnHere(entry, nowMs) {
     entry.script.enter?.({ player: BotServer.handleOf(player), state: entry.state });
   }
   if (entry.held) return;
-  const bot = BotServer.handleOf(player);
-  walkTurn(bot, entry.state, nowMs);
   try {
     if (entry.script.style === "director") {
       entry.script.turn?.({ username: entry.username, nowMs });
@@ -389,8 +398,6 @@ function walkRunners(nowMs) {
       runners.delete(username);
       continue;
     }
-    const state = host.pvp?.statesByName.get(username) ?? null;
-    asTurn(playerServer(player), () => walkTurn(BotServer.handleOf(player), state, nowMs));
   }
 }
 

@@ -1,7 +1,7 @@
 "use strict";
 
 const { NPC_CLUSTER_KINDS } = require("../../../player-sdk/Handles.PlayerSdk");
-const { server, botOf, clicks, stepState, stationaryFor, chebyshev, amountOf, inventoryFull, walking } = require("./Step.BotScripts");
+const { server, botOf, clicks, stepState, stationaryFor, chebyshev, amountOf, inventoryFull, walking, walkToward } = require("./Step.BotScripts");
 
 // Spots of the chosen cluster: within this of its centre.
 const SITE_RADIUS = 16;
@@ -102,8 +102,6 @@ function createFishAction(spec) {
     state.approach = null;
     state.siteWaitSince = 0;
     state.stillSince = 0;
-    // A walk left over from the abandoned site must not keep the bot standing.
-    server().clearMove(bot);
   }
 
   /** Spots of this site in live range, regardless of avoid state. */
@@ -159,9 +157,8 @@ function createFishAction(spec) {
           waitSince: state.siteWaitSince ? nowMs - state.siteWaitSince : 0,
         });
       }
-      if (baitId !== null && amountOf(bot, baitId) < baitAmount / 2) {
-        S.setup(bot, { ensure: [[baitId, baitAmount]] });
-      }
+      // Its bait comes with its account (the plan's setup); out of bait it stops fishing.
+      if (baitId !== null && amountOf(bot, baitId) === 0) return "failed";
       if (S.skillActive(bot, "fishing")) {
         state.idleSince = 0;
         if (state.approach) state.spotTries.delete(state.approach);
@@ -180,8 +177,7 @@ function createFishAction(spec) {
       const home = ctx.state?.home;
       if (!state.site && home && Number.isFinite(home.z) && loc.z !== home.z) {
         // Left upstairs (a bank floor): spots are found per floor, go back down first.
-        S.requestMove(bot, home.x, home.y, { nowMs, z: home.z, reason: "brain_fish_walk", basicPather: true });
-        return "running";
+        return "failed";
       }
       if (!state.site) {
         let selected = selectSite(bot, state, nowMs);
@@ -243,7 +239,7 @@ function createFishAction(spec) {
         return "running";
       }
       if (fromSite > SITE_ARRIVE) {
-        S.requestMove(bot, state.site.x, state.site.y, { nowMs, z: state.site.z, reason: "brain_fish_walk", basicPather: true });
+        walkToward(bot, state.site.x, state.site.y, state.site.z);
         return "running";
       }
       state.idleSince ||= nowMs;
@@ -253,8 +249,6 @@ function createFishAction(spec) {
     stop(ctx) {
       const bot = botOf(ctx);
       const state = stateFor(bot);
-      // Bait is provisioned for fishing only: take back what is left before a bank trip.
-      if (baitId !== null && amountOf(bot, baitId) > 0) server().setup(bot, { remove: [[baitId, amountOf(bot, baitId)]] });
       leaveSite(bot, state, ctx.nowMs);
       state.position = null;
       state.siteWaitSince = 0;

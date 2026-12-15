@@ -1,6 +1,6 @@
 "use strict";
 
-const { server, botOf, clicks, stepState, chebyshev, amountOf, slotOf, inventoryFull, walking } = require("./Step.BotScripts");
+const { server, botOf, clicks, stepState, chebyshev, amountOf, slotOf, inventoryFull, walking, walkToward } = require("./Step.BotScripts");
 const { createInteractObjectAction } = require("./InteractObject.BotScripts");
 const { createEquipToolAction } = require("./EquipTool.BotScripts");
 
@@ -85,7 +85,7 @@ function createCookAction(spec) {
         chopLog.stop?.(ctx);
         state.chopping = false;
       }
-      if (!S.setup(bot, { ensure: [TINDERBOX] }).ok) return "failed";
+      if (slotOf(bot, TINDERBOX) < 0) return "failed"; // its tinderbox comes with its account (the plan's setup)
       // The tinderbox used on the log: the fire takes the tile the bot stands on and steps it
       // aside; the next update finds it.
       clicks(bot).sendUseItemOnItem(slotOf(bot, TINDERBOX), slotOf(bot, log));
@@ -135,16 +135,12 @@ function createCookAction(spec) {
       if (state.chopping) {
         chopLog.stop?.(ctx);
         state.chopping = false;
-        S.clearMove(bot);
       }
       if (chebyshev(target, loc) > DIRECT_ROUTE_TILES) {
-        S.approachObject(bot, target, { nowMs, reason: "brain_cook_approach" });
+        walkToward(bot, target.x, target.y, target.z);
         return "running";
       }
       if (S.pendingMove(bot) || nowMs - state.lastUseAt < INTERACT_COOLDOWN_MS) return "running";
-      if (S.approachBlockedObject(bot, target, { nowMs, reason: "brain_cook_approach" })) {
-        return "running";
-      }
       useOn(bot, target, raw, nowMs);
       return "running";
     },

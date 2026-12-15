@@ -572,7 +572,7 @@ has.
 **What is not a click.** Movement in a fight (combat steps, kiting, backsteps, roaming) goes
 through `sdk.server`'s bot-only movement (`queueRoute`, `holdMovement`, `resetMovement`): a walk
 click resets a player's combat (it does in OSRS, and in `NetworkBuilder.walk`), and the bots step
-in a fight without dropping their target. Gear after a death is a kit (`sdk.server.setup(handle, { kit })`),
+in a fight without dropping their target. Gear after a death is re-loaded from the presets interface (`::presets`, the Load button; the kit itself is the account's, given at login by the plan or host),
 account setup as at spawn.
 
 **Parity.** `tests/pvp-golden.test.cjs` plays fixed fight scenarios on real players and compares

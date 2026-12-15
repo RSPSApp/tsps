@@ -38,12 +38,7 @@ class AvengeOpponentPolicy {
     if (!targetingVictim) {
       return;
     }
-    S.resetCombat(bot);
-    S.clearUnderAttack(bot);
-    S.setFollowing(bot, null);
-    S.setCombatFollowing(bot, null);
-    S.clearInteraction(bot);
-    S.stopWalking(bot);
+    PvpEffects.stand(bot);
     if (state?.pvp) {
       state.pvp.targetPlayer = null;
       state.pvp.targetUsername = null;
@@ -146,7 +141,6 @@ class AvengeOpponentPolicy {
     scheduleCombatAction(state, nowMs);
     scheduleReviewTimers(state, nowMs);
     applyGeneratedPvpLoadout(bot, state);
-    S.stopWalking(bot);
     PvpEffects.attack(bot, target);
     return true;
   }

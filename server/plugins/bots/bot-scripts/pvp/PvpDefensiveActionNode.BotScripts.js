@@ -11,6 +11,13 @@ const RETREAT_TELEPORT_CHANCE_CONFIG = "Bots:retreatTeleportChance";
 const DEFAULT_RETREAT_TELEPORT_CHANCE = 25;
 const RETREAT_STEP_TILES = 12;
 const RETREAT_TELEPORT_LEVEL = 20;
+// The home-town teleport spells a retreating player casts (the runes come with its pack).
+const RETREAT_SPELLS = Object.freeze([
+  { name: "Varrock Teleport", at: Object.freeze({ x: 3213, y: 3424, z: 0 }) },
+  { name: "Lumbridge Teleport", at: Object.freeze({ x: 3222, y: 3218, z: 0 }) },
+  { name: "Falador Teleport", at: Object.freeze({ x: 2965, y: 3379, z: 0 }) },
+]);
+const RETREAT_CAST_RETRY_MS = 3000;
 // A retreating bot runs before it teleports. The grace window is what gives the player
 // who has nearly killed it a chance to land the kill instead of it vanishing mid-fight.
 const RETREAT_RUN_GRACE_MS = 5000;
@@ -49,8 +56,6 @@ class PvpDefensiveActionNode {
         runUntilMs: Number(nowMs ?? 0) + RETREAT_RUN_GRACE_MS,
       };
       PvpEffects.setAutoRetaliate(player, false);
-      S.clearMove(player);
-      S.stopWalking(player);
     }
 
     if (pvp.retreat) {
@@ -79,27 +84,13 @@ class PvpDefensiveActionNode {
     const S = server();
     if (S.teleporting(player) || S.forceMoving(player)) return running;
 
-    S.setCombatFollowing(player, null);
-    S.setFollowing(player, null);
     const home = { x: state.home.x, y: state.home.y, z: state.home.z ?? 0 };
     const location = S.location(player);
     const atHome = sameTile(location, home);
     const arrived = retreat.destination && sameTile(location, retreat.destination);
-    if (retreat.teleportStarted) {
-      // Discard combat links from the old location only after arriving.
-      if (arrived) {
-        S.clearUnderAttack(player);
-        // An escaped fight must not win a later death's kill credit/key.
-        S.clearDamageMap(player);
-      }
-      retreat.teleportStarted = false;
-    }
+    if (retreat.teleportStarted) retreat.teleportStarted = false;
     if ((atHome || arrived) && !S.attacker(player)) {
       // Walking home while teleblocked must finish the same recovery as teleporting.
-      if (S.target(player)) S.resetCombat(player);
-      S.clearUnderAttack(player);
-      S.clearDamageMap(player);
-      S.clearMove(player);
       if (!applyGeneratedPvpLoadout(player, state, { api: this.api })) return running;
       state.virtualFoodChargesRemaining = null;
       PvpEffects.setAutoRetaliate(player, retreat.autoRetaliate);
@@ -120,34 +111,25 @@ class PvpDefensiveActionNode {
         retreat.destination = hotspotAnchorTile(hotspots[Math.floor(Math.random() * hotspots.length)]) ?? home;
       }
       if (S.canTeleport(player, retreat.destination, RETREAT_TELEPORT_LEVEL)) {
-        if (S.target(player)) S.resetCombat(player);
-        S.clearUnderAttack(player);
-        // Escaping wipes the old opponent's damage so a later death credits its real killer.
-        S.clearDamageMap(player);
-        S.clearMove(player);
-        S.setup(player, { teleport: retreat.destination });
-        retreat.teleportStarted = true;
-        return running;
+        // Teleports as a player does: casts a home-town teleport spell (it needs the runes in its pack, else
+        // nothing happens and the retreat goes on on foot below).
+        const spell = RETREAT_SPELLS.find((entry) => S.canTeleport(player, entry.at, RETREAT_TELEPORT_LEVEL));
+        if (spell && Number(nowMs ?? 0) >= (retreat.castAtMs ?? 0)) {
+          retreat.castAtMs = Number(nowMs ?? 0) + RETREAT_CAST_RETRY_MS;
+          retreat.destination = spell.at;
+          S.client(player).sendSpellOnTarget(spell.name);
+          retreat.teleportStarted = true;
+          return running;
+        }
       }
     }
 
     if (S.frozen(player) || S.movementBlocked(player)) {
-      S.clearMove(player);
-      S.stopWalking(player);
       return this.fightWhileTrapped(player, state, nowMs, target);
     }
-    const pending = S.pendingMove(player);
-    if (pending?.noPathAttempts > 0 && pending.nextDispatchAtMs > nowMs &&
-        S.walkQueueSize(player) === 0) {
-      this.fightWhileTrapped(player, state, nowMs, target);
-      return running;
-    }
-    if (S.target(player)) S.resetCombat(player);
     PvpEffects.setRunning(player, S.runEnergy(player) > 0);
     if (level < RETREAT_TELEPORT_LEVEL && !S.attacker(player)) {
-      S.queueRoute(player, home.x, home.y, {
-        state, reason: "pvp_retreat_return",
-      });
+      PvpEffects.walkToward(player, home.x, home.y, home.z);
       return running;
     }
     // Run below the teleport limit in deep Wilderness. At lower levels, flee the pursuer.
@@ -158,7 +140,7 @@ class PvpDefensiveActionNode {
     const deep = level >= RETREAT_TELEPORT_LEVEL;
     const targetX = location.x + (deep ? 0 : (dx || (dy ? 0 : 1)) * RETREAT_STEP_TILES);
     const targetY = location.y + (deep ? -RETREAT_STEP_TILES : dy * RETREAT_STEP_TILES);
-    S.queueRoute(player, targetX, targetY, { state, reason: "pvp_retreat" });
+    PvpEffects.walkToward(player, targetX, targetY);
     return running;
   }
 

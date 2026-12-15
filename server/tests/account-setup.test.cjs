@@ -169,7 +169,10 @@ test("sdk.server and the account actions change an account the same way a setup 
   const { core, player } = s;
   const Actions = require("../plugins/accounts/setup/Actions.AccountSetup");
   const { BotServer } = require("../plugins/player-sdk/Server.PlayerSdk");
-  const server = new BotServer(core, player.getUsername(), player);
+  const server = new BotServer(core, player.getUsername(), player, { actor: "any" });
+  // A script plays as a player does: account setup is the plan's and the agent MCP's, never a script's.
+  const own = new BotServer(core, player.getUsername(), player);
+  assert.throws(() => own.setup(player, { inventory: [["Coins", 1]] }), /plays as a player does/);
 
   const done = server.setup(player, { skills: { fishing: 40 }, inventory: [["Coins", 10]] });
   assert.equal(done.ok, true);
@@ -177,10 +180,7 @@ test("sdk.server and the account actions change an account the same way a setup 
   assert.equal(player.getSkillManager().getMaxLevel(core.Skill.FISHING), 40);
   // An online player's name works as a handle; an unknown one is refused, not applied to the wrong thing.
   assert.equal(server.setup(player.getUsername(), { inventory: [["Coins", 5]] }).ok, true);
-  assert.throws(() => server.setup("No Such Player Online", { inventory: [["Coins", 5]] }), /acts only on its own player/);
-  const any = new BotServer(core, player.getUsername(), player, { actor: "any" });
-  assert.equal(any.setup("No Such Player Online", { inventory: [["Coins", 5]] }).ok, false);
-  assert.equal(any.setup(player.getUsername(), { inventory: [["Coins", 5]] }).ok, true);
+  assert.equal(server.setup("No Such Player Online", { inventory: [["Coins", 5]] }).ok, false);
   const refused = server.setup(player, { skills: { fishing: 400 } });
   assert.equal(refused.ok, false);
   assert.match(refused.error, /level 1-99/);
@@ -302,4 +302,39 @@ test("an item that doesn't stack, given a count and no slot, fills that many slo
   const names = player.getInventory().getItems().filter((item) => item && item.getId() > 0).map((item) => item.getDefinition().getName());
   assert.equal(names.filter((name) => name === "Uncut sapphire").length, 5);
   assert.equal(names.length, 6);
+});
+
+test("every shipped default plan's setup resolves in a real core, and `tools` gives the best axe and pickaxe", async (t) => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const s = await scenario(t, { at: [3222, 3218] });
+  const { core, player } = s;
+  const dir = path.join(__dirname, "..", "plugins", "bots", "plans", "default");
+  for (const file of fs.readdirSync(dir).filter((name) => name.endsWith(".json"))) {
+    const plan = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8"));
+    const setup = plan.rows?.[0]?.setup;
+    if (!setup) continue;
+    const parts = [];
+    const take = (part) => {
+      if (!part || typeof part !== "object") return;
+      const { when, pvpKit, generate, ...rest } = part;
+      if (Object.keys(rest).length) parts.push(rest);
+      for (const entry of when ?? []) [].concat(entry.setup ?? []).forEach(take);
+    };
+    [].concat(setup).forEach(take);
+    for (const part of parts) assert.doesNotThrow(() => planSetup(part, core), `${file}: ${JSON.stringify(part)}`);
+  }
+  applySetup(player, { skills: { woodcutting: 41, mining: 41 }, tools: ["axe", "pickaxe"], replace: ["inventory"] }, core);
+  const names = player.getInventory().getItems().filter((item) => item?.getId() > 0).map((item) => item.getDefinition().getName());
+  assert.ok(names.includes("Rune axe") && names.includes("Rune pickaxe"), names.join(", "));
+});
+
+test("a script may set its own persisted attribute but never its account's setup", async (t) => {
+  const { BotServer } = require("../plugins/player-sdk/Server.PlayerSdk");
+  const s = await scenario(t, { at: [3222, 3218] });
+  const own = new BotServer(s.core, s.player.getUsername(), s.player);
+  assert.throws(() => own.setup(s.player, { inventory: ["Coins"] }), /plays as a player does/);
+  own.setAttribute(s.player, "living-world:profile", { a: 1 });
+  assert.deepEqual(s.player.getAttribute("living-world:profile"), { a: 1 });
+  assert.throws(() => own.setAttribute(s.player, "no-colon", 1));
 });

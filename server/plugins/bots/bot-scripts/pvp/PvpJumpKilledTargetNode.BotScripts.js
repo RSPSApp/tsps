@@ -136,7 +136,6 @@ class PvpJumpKilledTargetNode {
     this.scheduleCombatAction?.(state, nowMs);
     this.scheduleReviewTimers?.(state, nowMs);
     this.applyGeneratedPvpLoadout?.(player, state);
-    server().stopWalking(player);
     if (this.tryOpenWithTeleblock(player, state, target, nowMs)) {
       this.setPhase?.(state, this.pvpPhase?.COMBAT ?? "combat");
       return { handled: true, status: "running", target };

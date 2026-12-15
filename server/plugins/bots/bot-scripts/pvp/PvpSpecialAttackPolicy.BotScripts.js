@@ -314,7 +314,7 @@ function tryActivateSpecial(player, target) {
     return true;
   }
   equipStyleGear(player, special.style);
-  S.clearSpells(player);
+  S.client(player).sendSetAutocast(null);
   const before = S.specialActive(player);
   const beforePercentage = S.specialEnergy(player);
   const beforeQueued = S.specialQueued(player);
@@ -432,7 +432,7 @@ function maybeUseSpecialAttack(context) {
   const S = server();
   if (!canSpecTarget(player, target, S.special(player)) &&
       (S.specialActive(player) || S.specialQueued(player))) {
-    S.cancelSpecial(player);
+    S.client(player).sendSpecialAttack();
   }
 
   // A held KO weapon is stowed once the hold expires, even while spec review is cooling

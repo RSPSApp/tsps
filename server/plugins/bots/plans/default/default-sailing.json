@@ -14,6 +14,7 @@
       "count": 1,
       "params": {},
       "setup": {
+        "boat": "raft",
         "skills": {
           "sailing": 15
         }

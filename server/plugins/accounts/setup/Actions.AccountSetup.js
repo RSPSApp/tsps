@@ -107,6 +107,47 @@ function ensureItem(player, id, amount = 1) {
   return inventory.getAmount(id) >= amount;
 }
 
+/** The best tool ("axe", "pickaxe") the player's levels allow on this world, by item id, or null (a members tool is none on a free world). */
+function bestTool(player, kind) {
+  const { Skill, CacheDefinitions, WorldDefinition } = core();
+  const members = WorldDefinition.isMembersWorld();
+  const usable = (tool) => members || CacheDefinitions.getItem(tool.id)?.isMembers !== true;
+  if (kind === "axe") {
+    const level = player.getSkillManager().getCurrentLevel(Skill.WOODCUTTING);
+    return require("../../skills/Woodcutting.plugin").findBestUsableAxeByLevel(level, usable)?.id ?? null;
+  }
+  if (kind === "pickaxe") {
+    const level = player.getSkillManager().getCurrentLevel(Skill.MINING);
+    // The standard pickaxes only: not the league's Echo pickaxe or a crystal one.
+    return (require("../../skills/Mining.plugin").PICKAXES_DESC ?? [])
+      .find((entry) => entry.standard && level >= entry.requiredLevel && usable(entry))?.id ?? null;
+  }
+  throw new Error(`No tool kind '${kind}'`);
+}
+
+/** Puts the best tool of a kind in the inventory (none if it already has one of that kind's tier or better is not checked: it has that very tool). */
+function ensureBestTool(player, kind) {
+  const id = bestTool(player, kind);
+  return id === null ? false : ensureItem(player, id, 1);
+}
+
+/**
+ * Moors a boat of `type` ("raft", "skiff", "sloop") with a bronze salvaging hook for the player at The Pandemonium when it
+ * owns none, as a player's `::raft` does until boats can be bought. True when it has a boat.
+ */
+function giveBoat(player, type = "raft") {
+  if (player.getSailing().boats.length) return true;
+  const { Sailing } = require("../../../src/main/typescript/elvarg/game/content/sailing/Sailing");
+  const Facilities = require("../../skills/sailing/BoatFacilities.Sailing");
+  const boat = Sailing.giveBoat(player, type, "the_pandemonium", require("../../skills/sailing/SailingContent.Sailing").randomBoatName());
+  if (!boat) return false;
+  const hook = Facilities.facilityNamed("bronze salvaging hook");
+  const spot = Facilities.hotspotsOf(type).find((hotspot) => hotspot.allowed.includes(hook));
+  if (spot) Facilities.setFacility(boat, spot.id, hook);
+  require("../../skills/sailing/BoatVarbits.Sailing").sendBoatVarbits(player);
+  return true;
+}
+
 /** Takes up to `amount` of an item out of the inventory. */
 function takeItem(player, id, amount) {
   if (amount > 0) player.getInventory().deleteNumber(id, amount);
@@ -333,9 +374,10 @@ function godmode(player, mode) {
 }
 
 module.exports = {
+  giveBoat,
   init, GODMODES, refreshLook,
   setExperience, setLevel, setCurrentLevel, setAllLevels, boost,
-  placeInventory, addItem, giveItem, ensureItem, takeItem, takeSlot, wear, loadKit, bank, clear,
+  placeInventory, addItem, giveItem, ensureItem, bestTool, ensureBestTool, takeItem, takeSlot, wear, loadKit, bank, clear,
   setQuestStage, setSpellbook, setHitpoints, setPrayerPoints, setRunEnergy, setSpecialEnergy,
   setRunning, setAutoRetaliate, setSkull, setAttribute, setVarp, setVarbit, moveTo, teleport,
   heal, cure, poison, venom, disease, poisonImmunity, setAppearance, setNpcHitpoints, setGodmode, godmode,

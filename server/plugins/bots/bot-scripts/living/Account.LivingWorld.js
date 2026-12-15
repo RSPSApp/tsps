@@ -17,4 +17,9 @@ function living({ persona = "any" } = {}, { taken = () => false } = {}) {
   throw new Error("No free Living World name");
 }
 
-module.exports = { living };
+/** The account setup of a saved Living World account logging back in: the time away played on paper, its gains on the account. */
+function resume(username, _args, { server }) {
+  return require("../LivingWorld.plugin.js").resumeSetup(server, username);
+}
+
+module.exports = { living, resume };

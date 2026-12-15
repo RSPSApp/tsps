@@ -58,9 +58,18 @@ function upgradeOwnedRewards(player, diary, tier) {
   for (const [tab, bank] of player.getBanks().entries()) {
     if (tab !== searchTab && bank) bankTabs.push(bank);
   }
-  // A zero-amount placeholder is not a copy the player owns, so it must not stand in for the reward.
-  const bankOwnedOld = bankTabs.some((bank) => bank.getItems().some((item) => item && item.getAmount() > 0 && previousItemIds.has(item.getId())));
-  const bankChanged = upgradeBankRewards(bankTabs, previousItemIds, rewardItemId);
+  // Live takes the lower-tier copy out of the bank and gives the new item in the inventory (14 recorded
+  // claims, e.g. 102, 1843, 1850, 1857). A zero-amount placeholder is not a copy the player owns.
+  let bankChanged = false;
+  for (const bank of bankTabs) {
+    for (let slot = bank.getItems().length - 1; slot >= 0; slot--) {
+      const item = bank.getItems()[slot];
+      if (item && item.getAmount() > 0 && previousItemIds.has(item.getId())) {
+        bank.removeSlot(slot);
+        bankChanged = true;
+      }
+    }
+  }
 
   if (inventoryChanged) inventory.refreshItems();
   if (equipmentChanged) {
@@ -69,55 +78,7 @@ function upgradeOwnedRewards(player, diary, tier) {
     equipment.refreshItems();
   }
   if (bankChanged && pluginApi.core.Bank.isOpen(player)) player.getBank(0).refreshItems();
-  return inventoryChanged || equipmentChanged || bankOwnedOld;
-}
-
-function upgradeBankRewards(banks, previousItemIds, rewardItemId) {
-  const entries = [];
-  for (const bank of banks) {
-    for (const item of bank.getItems()) {
-      if (item.getId() === rewardItemId || previousItemIds.has(item.getId())) {
-        entries.push({ bank, item, itemId: item.getId() });
-      }
-    }
-  }
-
-  const current = entries.filter((entry) => entry.itemId === rewardItemId);
-  let destination = current.find((entry) => entry.item.getAmount() > 0) ?? current[0] ?? null;
-  const removals = new Map();
-  let changed = false;
-  const remove = (entry) => {
-    const items = removals.get(entry.bank) ?? [];
-    items.push(entry.item);
-    removals.set(entry.bank, items);
-  };
-
-  for (const entry of entries) {
-    if (entry === destination) continue;
-    if (!previousItemIds.has(entry.itemId) && entry.itemId !== rewardItemId) continue;
-
-    if (!destination) {
-      entry.item.setId(rewardItemId);
-      destination = entry;
-      changed = true;
-      continue;
-    }
-
-    if (entry.item.getAmount() > 0) {
-      if (destination.item.getAmount() <= 0) destination.item.setMeta(entry.item.getMeta());
-      destination.item.setAmount(destination.item.getAmount() + entry.item.getAmount());
-    }
-    remove(entry);
-    changed = true;
-  }
-
-  for (const [bank, items] of removals) {
-    const slots = items.map((item) => bank.getItems().indexOf(item))
-      .filter((slot) => slot >= 0)
-      .sort((a, b) => b - a);
-    for (const slot of slots) bank.removeSlot(slot);
-  }
-  return changed;
+  return inventoryChanged || equipmentChanged;
 }
 
 function grant(player, diary, tier, generation) {

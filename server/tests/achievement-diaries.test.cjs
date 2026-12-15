@@ -579,7 +579,7 @@ test('diary tasks follow successful native gameplay actions', async t => {
   }
   const completed = (player, diary, task) => Progress.doneTasks(player, Data.BY_KEY.get(diary)).has(task);
 
-  await t.test('claiming a higher diary tier upgrades owned gear and merges bank entries', () => {
+  await t.test('claiming a higher diary tier upgrades owned gear and removes banked lower-tier copies', () => {
     const diary = Data.BY_KEY.get('varrock');
     const easyId = diary.tiers.easy.rewardItems[0];
     const mediumId = diary.tiers.medium.rewardItems[0];
@@ -616,8 +616,7 @@ test('diary tasks follow successful native gameplay actions', async t => {
     assert.deepEqual(player.getBonusManager().getDefenceBonus(), mediumDefence);
     assert.equal(player.getUpdateFlag().flagged(core.Flag.APPEARANCE), true);
     assert.equal(bank0.getAmount(easyId), 0);
-    assert.equal(bank0.getAmount(mediumId), 1, 'the medium placeholder is filled by the lower-tier bank copy');
-    assert.equal(core.Bank.usedSlots(player), 1, 'the upgraded bank item uses one slot, not a placeholder plus a stack');
+    assert.equal(bank0.getAmount(mediumId), 0, 'the banked copy is removed, not upgraded in the bank; the placeholder stays empty');
 
     for (const task of diary.tiers.hard.tasks) Progress.completeTask(player, diary, task.key);
     bank0.resetItems();
@@ -639,7 +638,7 @@ test('diary tasks follow successful native gameplay actions', async t => {
     assert.deepEqual(player.getBonusManager().getDefenceBonus(), expectedHard.getBonusManager().getDefenceBonus());
     assert.equal(player.getUpdateFlag().flagged(core.Flag.APPEARANCE), true);
     assert.equal(bank0.getAmount(easyId) + bank1.getAmount(mediumId), 0);
-    assert.equal(bank2.getAmount(hardId), 4, 'two lower tiers merge into the existing hard-tier stack across tabs');
+    assert.equal(bank2.getAmount(hardId), 1, 'the banked hard-tier item is left alone');
     assert.equal(core.Bank.usedSlots(player), 1);
   });
 
@@ -676,8 +675,17 @@ test('diary tasks follow successful native gameplay actions', async t => {
     readyForMedium(banked);
     banked.getBank(0).setItem(0, new core.Item(easyId, 1));
     claim(banked);
-    assert.equal(banked.getInventory().getAmount(mediumId), 0, 'a banked sword is upgraded in the bank, not duplicated into the inventory');
-    assert.equal(banked.getBank(0).getAmount(mediumId), 1);
+    assert.equal(banked.getInventory().getAmount(mediumId), 1, 'a banked sword is removed from the bank and the new one goes in the inventory (rsprox 102, 1843, 1850, 1857)');
+    assert.equal(banked.getBank(0).getAmount(easyId), 0);
+    assert.equal(banked.getBank(0).getAmount(mediumId), 0);
+
+    const both = actor(3214, 3200);
+    readyForMedium(both);
+    both.getInventory().setItem(0, new core.Item(easyId, 1));
+    both.getBank(0).setItem(0, new core.Item(easyId, 1));
+    claim(both);
+    assert.equal(both.getInventory().getAmount(mediumId), 1, 'a carried and a banked copy end as one new sword');
+    assert.equal(both.getBank(0).getAmount(easyId), 0);
   });
 
   const TEA = 'steal-from-the-tea-stall-in-varrock';

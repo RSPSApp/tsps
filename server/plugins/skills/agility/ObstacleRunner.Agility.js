@@ -533,10 +533,8 @@ function isCrossingAgilityObstacle(player, cycle) {
 
 /** Finishes an in-progress obstacle instantly (logout), landing on its end tile. */
 function completeNow(player) {
-  const task = player.getAttribute(BUSY_ATTRIBUTE);
-  if (task instanceof ObstacleTask) {
-    task.fastForward();
-  }
+  // Not by class: each init, also one during play, makes a new one.
+  player.getAttribute(BUSY_ATTRIBUTE)?.fastForward?.();
 }
 
 module.exports = {

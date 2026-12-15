@@ -43,6 +43,7 @@ const api = {
   onObjectInteraction() {},
   onCanTeleport() {},
   registerRunEnergyRestoreModifier() {},
+  onServerShutdown() {},
   registerArea() {},
   onPlayerLogout() {},
   onPlayerLogin: (handler) => hooks.login.push(handler),

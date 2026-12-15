@@ -580,8 +580,9 @@ test("drinks eaten as food: wine, tea and four cocktails heal, apply their Wiki 
   assert.equal(Food.isFoodItem(id("CUP_OF_TEA_4")), false, "tea with an Empty option is another tea");
 
   // Wiki (Fruit blast, Pineapple punch, Premade fr' blast, Premade p' punch): each heals 9 and leaves a
-  // cocktail glass. rsprox captures: fruit blast one spam line (local 20261111T225402-5ab63b4 tick 37),
-  // pineapple punch a second, "You feel slightly reinvigorated." (rsprox 948 tick 18256, at full health).
+  // cocktail glass. rsprox captures: fruit blast one spam line (Bandit-HaxUnit's local
+  // rsprox recording 20261111T225402-5ab63b4 (revision 242) tick 37), pineapple punch a second,
+  // "You feel slightly reinvigorated." (rsprox 948 tick 18256, at full health).
   const great = "spam: You drink the cocktail. It tastes great.";
   const reinvigorated = "spam: You feel slightly reinvigorated.";
   for (const [name, lines] of [
@@ -601,9 +602,9 @@ test("drinks eaten as food: wine, tea and four cocktails heal, apply their Wiki 
 });
 
 test("a cocktail's glass goes to the first free slot, not the drink's (rsprox captures)", () => {
-  // Local 20261111T225402-5ab63b4 tick 37: the fruit blast in slot 14 empties it and the glass fills
-  // slot 8, the first free one. rsprox 948 tick 18256: the punch's slot 11 was the first free once
-  // drunk, and the glass is there. Beer glasses stay put (mind bomb slot 12, tick 9).
+  // Bandit-HaxUnit's local rsprox recording 20261111T225402-5ab63b4 (revision 242) tick 37: the fruit blast in
+  // slot 14 empties it and the glass fills slot 8, the first free one. rsprox 948 tick 18256: the punch's
+  // slot 11 was the first free once drunk, and the glass is there. Beer glasses stay put (mind bomb slot 12, tick 9).
   for (const name of ["FRUIT_BLAST", "PINEAPPLE_PUNCH", "PREMADE_FR_BLAST", "PREMADE_P_PUNCH"]) {
     const player = createPlayer({ hp: 40 });
     for (let slot = 0; slot < 8; slot++) player.give(slot, id("COINS"));

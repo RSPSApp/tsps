@@ -191,9 +191,9 @@ test("a second drink waits for the drink delay, as beer does", async t => {
   assert.equal(level(f, "STRENGTH"), 104);
 });
 
-// rsprox rec 20261111T225402-5ab63b4: one player (base Attack 64, Defence 61, Strength 58, Magic 70,
-// Cooking 60, Herblore 50) drinks each in turn. Each case sets the levels the capture had just before
-// the drink and checks the levels, lines and slot the server sent after it.
+// Bandit-HaxUnit's local rsprox recording 20261111T225402-5ab63b4 (revision 242): one player (base Attack 64,
+// Defence 61, Strength 58, Magic 70, Cooking 60, Herblore 50) drinks each in turn. Each case sets the levels
+// the capture had just before the drink and checks the levels, lines and slot the server sent after it.
 const BASE = { ATTACK: 64, DEFENCE: 61, STRENGTH: 58, MAGIC: 70, COOKING: 60, HERBLORE: 50, HITPOINTS: 69 };
 
 function capturedActor(t, current) {

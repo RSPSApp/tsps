@@ -16,10 +16,12 @@ const { PluginManager } = require('../dist/plugins/PluginManager');
 const { ObjectManager } = require('../dist/game/entity/impl/object/ObjectManager');
 
 const WORLD_INSTALLER_QUESTS = [
-  'AKingdomDivided', 'BeneathCursedSands', 'CurseOfArrav', 'DeathToTheDorgeshuun',
+  'AKingdomDivided', 'CurseOfArrav', 'DeathToTheDorgeshuun',
   'DesertTreasureI', 'EnakhrasLament', 'GrimTales',
   'Pandemonium', 'SwanSong',
 ];
+// BeneathCursedSands installs no world object: the camp, the ruins, Nardah's river and the necropolis entry are the
+// cache map's own multilocs on bcs and bcs_excavation_status, and the tomb's extra locs are placed in each copy.
 // PryingTimes installs no world object since #7518: its grog crate is sea charting's drink crate (59283, placed by
 // DrinkCrate.Charting.js, rsprox 3455) and Steve's crate is the cache map's own multiloc.
 // SecretsOfTheNorth installs no world object: its scenery is the cache map's own multilocs on varbit sotn, and its

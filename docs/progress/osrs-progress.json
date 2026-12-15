@@ -19558,7 +19558,9 @@
           "wiki": "https://oldschool.runescape.wiki/w/Beneath_Cursed_Sands",
           "implementedIn": [
             "server/plugins/quests/QuestRuntime.js",
+            "server/plugins/quests/QuestScenes.js",
             "server/plugins/quests/quests/BeneathCursedSands.Quest.js",
+            "server/plugins/quests/beneathcursedsands/",
             "server/plugins/quests/Quests.plugin.js"
           ],
           "devNotes": [
@@ -19568,7 +19570,8 @@
             "PR #715 (c51f50ea): reworked against the pinned RSProx and Quest Helper sources; dialogue, stages, rewards, recovery and post-quest checks are aligned.",
             "Main 8403b60db (4 November 2026): #2063 — Quests: restore captured auxiliary varbits on login. Prior task credit and any documented puzzle/follower/cutscene substitutions remain unchanged.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4234 Settings: camera shake effects follow the combat and atmospheric camera shake settings. #4075 Twilight's Promise: revision 242 capture parity, instanced scenes, both endings. #3462 Fix post-quest Tombs entrance and necropolis rubble landings. 5 merged PRs changed recorded implementation files for this entry.",
-            "2026-11-24, main 74609edfe: The Necropolis rubble is crossed as captured (https://github.com/RSPSApp/tsps/pull/4452). Verified by server/tests/necropolis-rubble-crossing.test.cjs. All tasks were already done; no status change."
+            "2026-11-24, main 74609edfe: The Necropolis rubble is crossed as captured (https://github.com/RSPSApp/tsps/pull/4452). Verified by server/tests/necropolis-rubble-crossing.test.cjs. All tasks were already done; no status change.",
+            "2026-12-14, feat/quest-beneath-cursed-sands: the whole quest reworked from the user's revision 243 capture (one full run, varbit 13841 0-108 in the recorded order): instanced cutscenes for the necropolis, the guard, the champion, the finale and the Sophanem ending, varp 3421/3423/3424 as live packs them, the pillar, chest code, riddle urns and timed levers enforced, the champion's swarm/rift and the Akh's darkness, rewards given at completion (owed from the tent and the High Priest on a full inventory). The earlier limits listed above no longer apply, except: the tomb Scarab Mages' swarm and its poison are not scripted, the Tombs of Amascut first-entry scene is the minigame's, and the champion/Akh special damage values are ours (no source). Verified by server/tests/beneath-cursed-sands-capture.test.cjs; docs/quests/beneath-cursed-sands/README.md lists the evidence. All tasks were already done; no status change."
           ],
           "taskDetails": [
             {

@@ -24,16 +24,20 @@ const TITLEWIDE = { w: 1089, h: 671, cache: true }; // titlewide.png and its mir
 const TITLE = { w: 765, h: 503, cache: true }; // title.jpg and its mirror
 const BUNDLED = { w: 1089, h: 503, cache: false }; // public/images/loading-bg.jpg
 
-// Large viewports: the cache's art is centred on the scene, whole, up to twice the scene's scale,
-// and the flames stay on it.
+// Any viewport, wide, tall, small or large (1065x829 is a non-maximised window with a docked
+// sidebar panel, where the art once stopped at the scene's top and left a black band above it):
+// the cache's art covers it, never smaller than the scene, and the flames and logo stay on it.
+const VIEWPORTS = [
+    [1920, 1080, 1], [2000, 1148, 1], [1200, 760, 1], [3840, 2160, 1.5],
+    [1065, 829, 1], [800, 1400, 1], [781, 519, 1], [2560, 600, 1], [500, 900, 0.6], [765, 503, 1],
+];
 for (const art of [TITLEWIDE, TITLE]) {
-    for (const [w, h, sceneScale] of [[1920, 1080, 1], [2000, 1148, 1], [1200, 760, 1], [3840, 2160, 1.5]]) {
+    for (const [w, h, sceneScale] of VIEWPORTS) {
         const view = host(art, w, h, sceneScale);
         const bg = getTitleBackgroundLayout(view);
         const label = `${art.w}x${art.h} in ${w}x${h} at ${sceneScale}`;
-        assert.ok(close(bg.drawX + bg.drawW / 2, view.contentOriginX + (765 * sceneScale) / 2), `${label}: centred`);
-        assert.ok(bg.scale >= sceneScale && bg.scale <= sceneScale * 2, `${label}: between 1x and 2x the scene`);
-        assert.ok(bg.drawX >= -1e-9 && bg.drawY >= -1e-9 && bg.drawX + bg.drawW <= w + 1e-9 && bg.drawY + bg.drawH <= h + 1e-9, `${label}: whole`);
+        assert.ok(bg.scale >= sceneScale - 1e-9, `${label}: not smaller than the scene`);
+        assert.ok(bg.drawX <= 1e-9 && bg.drawY <= 1e-9 && bg.drawX + bg.drawW >= w - 1e-9 && bg.drawY + bg.drawH >= h - 1e-9, `${label}: covers the viewport`);
         const fire = getLogicalFirePositions(view);
         const crop = (art.w - 765) / 2;
         assert.ok(close(fire.scale, bg.scale), `${label}: flames scale with the art`);

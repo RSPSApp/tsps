@@ -583,10 +583,11 @@ function searchTargetAt(event, target) {
 
 /** Map clues identify a container at a tile, but some helper rows name an older
  * cache variant. Match its container name only for maps, after the exact footprint
- * check, while cryptic/key clues retain their explicit loc/state requirements. */
+ * check, while cryptic/key clues retain their explicit loc/state requirements.
+ * The packet listener lower-cases the option ("search"), so compare without case. */
 function searchLocMatches(event, step, states) {
   if (states.some(id => step.locIds.includes(id))) return true;
-  if (step.family !== "map" || step.target !== "loc" || event.option !== "Search") return false;
+  if (step.family !== "map" || step.target !== "loc" || String(event.option).toLowerCase() !== "search") return false;
   const name = core.CacheDefinitions.getObject(event.objectId)?.name;
   return !!name && step.locIds.some(id => core.CacheDefinitions.getObject(id)?.name === name);
 }

@@ -229,6 +229,44 @@ test('a relog resumes the restore timer from the segment it was saved in', (t) =
     'a full minute is the default and is not saved');
 });
 
+test('the hitpoints orb is told the countdown the restore uses', (t) => {
+  const minute = fixture(t, { HITPOINTS: 50 });
+  minute.player.setSession({});
+  minute.run(0, 0);
+  assert.deepEqual(minute.scripts.filter((args) => args[0] === 4716), [[4716, 100, 0]]);
+  minute.scripts.length = 0;
+  minute.run(1, 99);
+  assert.deepEqual(minute.scripts.filter((args) => args[0] === 4716), [], 'the ring is not resent every tick');
+  minute.run(100, 100);
+  assert.deepEqual(minute.scripts.filter((args) => args[0] === 4716), [[4716, 100, 100]], 'the next period starts on the heal');
+
+  const fast = fixture(t, { HITPOINTS: 50 });
+  fast.player.setSession({});
+  fast.player.setPrayerActive(PrayerHandler.RAPID_HEAL, true);
+  fast.run(0, 0);
+  assert.deepEqual(fast.scripts.filter((args) => args[0] === 4716), [[4716, 50, 0]]);
+
+  const over = fixture(t, { HITPOINTS: 115 });
+  over.player.setSession({});
+  over.player.setPrayerActive(PrayerHandler.RAPID_HEAL, true);
+  over.run(0, 0);
+  assert.deepEqual(over.scripts.filter((args) => args[0] === 4716), [[4716, 100, 0]], 'overheal still takes a minute');
+
+  let cape = false;
+  const switched = fixture(t, { HITPOINTS: 50 }, (regen) => { if (cape) regen.fast = true; });
+  switched.player.setSession({});
+  switched.run(0, 0);
+  cape = true;
+  switched.player.onEquipmentChanged();
+  switched.run(20, 20);
+  assert.deepEqual(switched.scripts.filter((args) => args[0] === 4716), [[4716, 100, 0], [4716, 50, 0]],
+    'a cape put on keeps the same start and shortens the period');
+
+  const quiet = fixture(t, { HITPOINTS: 50 });
+  quiet.run(0, 0);
+  assert.equal(quiet.scripts.some((args) => args[0] === 4716), false, 'no client, no ring');
+});
+
 test("Rapid Restore's own overlay timer starts, restarts on its restore and stops", (t) => {
   const f = fixture(t);
   f.run(0, 0);

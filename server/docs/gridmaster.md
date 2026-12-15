@@ -33,9 +33,14 @@ account's Grid Master character, saved apart from its other characters. `::grid`
 
 Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
 
-- **Character** (Account): starts in Lumbridge with the starter kit, Herblore 3 and the Wiki's completed
+- **Character** (Account): starts in Lumbridge with Herblore 3 and the Wiki's completed
   quests, an Ironman for good, 5x experience plus each claimed XP reward. It never visits
   Tutorial Island, so Learning the Ropes is completed too (our addition to the Wiki's list of 30).
+  New characters see welcome → appearance designer → welcome, then open the minimap orb for
+  the complete 19-item starter kit and the grid tutorial. The grid's final local tutorial page
+  completes the centre tile. Progress and kit delivery survive relogs; returning characters from
+  before this flow keep their original kit entitlement consumed. A kit that cannot fit is refused
+  as a whole until the player makes room.
 - **Grid** (Data, Grid): the 49 tiles and 65 reward slots from the cache, the client's variables,
   the grid interface (`::grid` or the minimap orb), its Claim and Complete Tutorial buttons, row and
   column rewards, the tile banner, and the claim flow (bank for items, a warning for quests, which complete with their prerequisites from the cache's quest table).
@@ -99,10 +104,10 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
 
 ## Not built
 
-A new character's first login is recorded (rsprox 3275): start tile 3221,3219; "We've
-Auto-completed 30 quests for you! Check your quest log for details"; no items until the 19 of the
-starter kit (same ids and amounts as the server's) arrive at tick 41, after the tutorial's talk
-(the server gives them at once); Herblore 3 (174 XP), and no other skill XP but Hitpoints'.
+The first-login tutorial now follows recording 3275: welcome 925:13, designer confirmation,
+second welcome, then orb 160:1 and the kit/grid at tick 41; 926:21 completes the centre at tick 47.
+The three pages within script 8159 are local client pages, not additional server stages. This
+repairs only issue #7361's tutorial report; its other four reports remain separate.
 - Free-to-play: the Echo axe's Fletching (a members skill on a free world).
 - The Thousand-Dragon Ward stops an icy breath's freeze, not its damage (the Wiki says neither way).
 
@@ -130,8 +135,7 @@ leagues share: Last Stand's two announcements, the Arcane grimoire's spellbook l
 echoes' recall line (modes/leaguerelics, so Raging Echoes characters get them too); Bottomless Brew's line; the dogsword special's animation, graphic and sound (829, all 32 specials the same); its 50% energy cost and the five godswords' effects are the Wiki's (Specialist's flat 20% is what 829 shows). The 20% their special
 attacks cost under Specialist matches modes/leaguerelics.
 
-Seen and not copied: `bingo_misc`'s tutorial steps 1-3 come from the server; `event_rewards_temp_9`'s bits are
-not understood.
+Still not understood: `event_rewards_temp_9`'s bits.
 
 The Sunlight spear (rsprox 3299, 3285, 3314): varp 4600 is its stacks (+1 an attack, -7 a slam, -1 every 50 idle ticks, 0 on a teleport); Sol Slam is animation 11933, graphic 3079, and sound 10043 a tick later, when the hits land. Base damage is the player's max hit, +3% per prayer bonus, typeless (the user's word; the recorded hits are rolled, 5 to 205, none missed): no accuracy roll, no defence or protection prayer; it hits every attackable NPC in reach, in single-way land too. The stacks do not survive a logout.
 

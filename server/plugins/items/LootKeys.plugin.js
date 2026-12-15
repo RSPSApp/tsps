@@ -520,6 +520,15 @@ function handleChestInterfaceAction(player, event) {
   return true;
 }
 
+function handleDeathItemDrop(event) {
+  if (LootKeys.countKeys(event.killer) < LootKeys.MAX_KEYS) warnedAtKeyLimit.delete(event.killer);
+  if (LootKeys.hasEnabledLootKeys(event.killer) && LootKeys.countKeys(event.killer) >= LootKeys.MAX_KEYS && !warnedAtKeyLimit.has(event.killer)) {
+    warnedAtKeyLimit.add(event.killer);
+    event.killer.sendMessage("You have reached the limit of 5 loot keys.");
+  }
+  queueDrop(event);
+}
+
 module.exports = {
   name: "LootKeys",
   description: "Adds Wilderness loot keys dropped by player kills, which hold the victim's loot until opened at the loot chest, with the settings and unlock interface.",
@@ -537,14 +546,7 @@ module.exports = {
     // ponytail: scan the 28-slot inventory per tick; use inventory-change hooks if this becomes hot.
     api.onPlayerProcess(({ player }) => syncLootKeySkull(player));
     api.onPlayerLogout(({ player }) => lootKeyCountByPlayer.delete(player));
-    api.onPlayerDeathItemDrop((event) => {
-      if (LootKeys.countKeys(event.killer) < LootKeys.MAX_KEYS) warnedAtKeyLimit.delete(event.killer);
-      if (LootKeys.hasEnabledLootKeys(event.killer) && LootKeys.countKeys(event.killer) >= LootKeys.MAX_KEYS && !warnedAtKeyLimit.has(event.killer)) {
-        warnedAtKeyLimit.add(event.killer);
-        event.killer.sendMessage("You have reached the limit of 5 loot keys.");
-      }
-      queueDrop(event);
-    });
+
     api.onPlayerDefeated((event) => { warnedAtKeyLimit.delete(event.victim); createLootKey(event); });
     // A key never takes a kept slot: the death drop hands it over, and a kept copy would come back to the victim too.
     api.onShouldKeepItemOnDeath(neverKeepLootKey);
@@ -562,6 +564,10 @@ module.exports = {
     api.onInterfaceActionClick((event) => {
       if (handleChestInterfaceAction(event.player, event)) event.handled = true;
     });
+  },
+  // Conversion/destruction owners resolve the actual loot item before its settings/value filter.
+  registerDeferred(api) {
+    api.onPlayerDeathItemDrop(handleDeathItemDrop);
   },
   ...LootKeys,
   _test: { createLootKey, queueDrop, handleInterfaceAction: handleChestInterfaceAction, nativeInventories, open: openChest, openKeySelection },

@@ -108,16 +108,27 @@
     "entranceShadow": 47585
   },
   "site": {
+    "about": "rsprox 20261209T204010 (rev 243, post-quest): stepping from 6385 onto the doorway row 2652-2660, 6384 fades the player into their own cathedral at arrival; the exit tentacle (47586, op 2) fades them out to outside.",
     "outside": [
       2656,
-      6386,
+      6393,
       0
     ],
     "arrival": [
       2656,
-      6380,
+      6382,
       0
     ],
+    "doorway": [
+      2652,
+      2660,
+      6384
+    ],
+    "fade": {
+      "move": 2,
+      "in": 4,
+      "close": 6
+    },
     "boss": [
       2655,
       6368,
@@ -238,12 +249,19 @@
     "ranged": 40
   },
   "sanity": {
+    "about": "834 opens on the toplevel's component 1, the overlay slot the fades use, in every capture (rsprox 1703 161:1; 3281, 3285, 3299, 102660, 104062 164:1).",
     "varbit": 15064,
     "realmVarbit": 15162,
     "interface": 834,
-    "helper": 10551300,
+    "helper": 10551297,
     "switchVarbit": 15067,
     "visitedVarbit": 15065
+  },
+  "killFade": {
+    "about": "A kill in the Shadow Realm: script 1833 fades out with sound 3963, and a tick later the player is back in the material realm as it fades in (rsprox 3281 2759-2760, 1703 16251-16252).",
+    "script": 1833,
+    "cycles": 20,
+    "sound": 3963
   },
   "soulSets": [
     {
@@ -277,6 +295,7 @@
     "impactTicks": 3
   },
   "graphics": {
+    "magicImpact": 2446,
     "bind": 2466,
     "bindingCast": 177,
     "bindingImpact": 2466,
@@ -379,6 +398,7 @@
     "bindImpact": 7461
   },
   "song": 749,
+  "entrySong": 147,
   "timing": {
     "introPickup": 1,
     "introTransform": 4,

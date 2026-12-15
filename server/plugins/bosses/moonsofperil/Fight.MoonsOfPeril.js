@@ -28,6 +28,9 @@ class Fight {
   begin() {
     const { player, arena } = this;
     const { hud } = Common.data;
+    // Empty arenas remember the focus without spawning a circle. Materialize it
+    // for the first fighter even when its focus has not changed.
+    arena.moveCircle(arena.circleNow());
     Common.varbit(player, "multiway", 1);
     Common.varbit(player, "hp", this.hp);
     Common.varbit(player, "inCombat", 1);

@@ -86,7 +86,7 @@ These aren't in the captures, so they are reasoned from what is:
 
 ## Rewards
 
-The shop sells everything at the cache's prices. Buying potion storage sets 11295. The [alchemist's amulet](alchemists-amulet.md) grants 50 initial charges and supports charging, extra doses and uncharging. Other reward follow-ups remain: the potion packs' Open, Herblore using the reagent pouch's contents (its storage is in docs/storage-items.md), and the potion storage bank section.
+The shop sells everything at the cache's prices. Buying potion storage sets 11295. The [alchemist's amulet](alchemists-amulet.md) grants 50 initial charges and supports charging, extra doses and uncharging. Potion storage is the bank section. An open reagent pouch supplies secondaries while mixing next to a bank. The apprentice, adept and expert packs open into noted 3-dose potions; the weights are the wiki's Drop Rate Project estimates.
 
 ## Chugging barrel Drink
 

@@ -90,17 +90,17 @@ function baseName(name) {
   return String(name ?? "").toLowerCase().replace(/\s*\((t|r|i|e|or|uncharged)\)$/, "").trim();
 }
 
-function isWarm(itemId) {
-  const { ItemDefinition } = Shared.core();
+function isWarm(itemId, core = Shared.core()) {
+  const { ItemDefinition } = core;
   const name = String(ItemDefinition.forId(itemId)?.getName?.() ?? "").toLowerCase();
   return WARM_ITEM_NAMES.has(name) || WARM_ITEM_NAMES.has(baseName(name));
 }
 
-function warmItems(player) {
+function warmItems(player, core = Shared.core()) {
   let count = 0;
   for (const item of player.getEquipment().getItems()) {
     const id = item?.getId?.() ?? -1;
-    if (id > 0 && isWarm(id)) count++;
+    if (id > 0 && isWarm(id, core)) count++;
   }
   return Math.min(MAX_WARM_ITEMS, count);
 }

@@ -71,3 +71,17 @@ previous world's snapshot, including connections to servers without this dataset
 
 Partial content payloads preserve unrelated world overlays. New connections clear
 those overlays explicitly instead of making every dataset erase them.
+
+## The RuneLite gateway
+
+The official client takes no content packet, so the RuneLite gateway serves the snapshot
+in the cache instead. `GET /api/definition-archives` lists every installed definition as a
+cache file, `{ files: [{ kind, id, dataBase64 }] }` in kind and id order
+(`CacheDefinitions.getDefinitionArchiveFiles`). The ids the registry rebinds (morph targets,
+animations, note, placeholder and quantity links) are written into the bytes there
+(`ArchivedDefinitionBytes`), since the official client reads no reference overlay. The bytes
+are checked by decoding them again: a definition whose bound ids can't be written in its
+bytes throws rather than being served wrong. The gateway adds each file to its config group
+(loc 6, NPC 9, item 10, animation 12), replacing a restored item's file. It reads the
+resource when a client starts loading the cache, so a client already running when an
+event installs or removes its definitions gets the change at its next start.

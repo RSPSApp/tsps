@@ -62,7 +62,9 @@ async function main() {
     });
     assert.equal(bridge.getClicks().pick(120, 100)?.id, "minimap:click-to-walk");
     assert.equal(typeof client.minimapGeometry.projectMarker, 'function', 'the active native minimap exposes the shared marker projection');
-    assert.deepEqual(client.minimapGeometry.worldToMinimap(3201, 3200), [104, 100]);
+    // Tile centres, as Perspective.localToMinimap passes them: the player's own tile is the centre.
+    assert.deepEqual(client.minimapGeometry.worldToMinimap(3200.5, 3200.5), [100, 100]);
+    assert.deepEqual(client.minimapGeometry.worldToMinimap(3201.5, 3200.5), [104, 100]);
     assert.equal(client.minimapGeometry.worldToMinimap(3300, 3200), undefined, 'active renderer clips world pins against its real mask');
     assert.equal(client.minimapGeometry.projectMarker(3300, 3200).edge, true, 'the active renderer supplies an honest distant direction');
 

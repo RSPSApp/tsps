@@ -828,12 +828,154 @@ test("owned-boat disposal preserves its owner's replacement private area when th
   replacement.leave(player, false);
 });
 
-/** Runs `run` with every custom event Sailing emits collected as [name, payload]. */
+// rsprox captures (the user's boat-docking and pandemonium-gangplank recordings): a boat's world
+// entity stays after its owner's Disembark, and is deleted on the tick they choose another boat.
+test("a boat stays moored where its owner stepped off, with nobody aboard, for them alone", () => {
+  const owner = sailor(), other = sailor();
+  const owned = Sailing.giveBoat(owner, "raft", DOCK.id);
+  try {
+    assert.equal(Sailing.mooredBoat(owner), undefined, "a docked boat never boarded isn't in the world");
+    Sailing.board(owner, DOCK.id);
+    const instance = Sailing.instanceAboard(owner);
+    assert.equal(Sailing.mooredBoat(owner), undefined);
+    assert.equal(Sailing.disembark(owner, DOCK.id), null);
+    const moored = Sailing.mooredBoat(owner);
+    assert.ok(moored, "the boat is left at the dock");
+    assert.equal(BoatManager.getBoat(instance.entityIndex), undefined, "the boat sailed is gone");
+    assert.equal(BoatManager.getBoat(moored.entityIndex), moored);
+    assert.deepEqual(
+      [moored.fineX, moored.fineY, moored.level, moored.angle, moored.configId],
+      [instance.fineX, instance.fineY, instance.level, instance.angle, instance.configId],
+      "in the same place, the same boat",
+    );
+    assert.deepEqual(owned.location, { kind: "docked", dock: DOCK.id, at: { fineX: moored.fineX, fineY: moored.fineY, level: 0, angle: moored.angle } });
+    assert.equal(BoatManager.canSeeBoat(owner, moored), true);
+    assert.equal(BoatManager.canSeeBoat(other, moored), false, "nobody else is shown it");
+    assert.deepEqual(BoatManager.getDeck(moored).getPlayers(), [], "nobody is aboard");
+    assert.equal(moored.ownerPlayerId, -1, "it is nobody's boat at sea");
+    assert.equal(Sailing.instanceFor(owner), undefined, "and not a boat its owner is sailing");
+    assert.deepEqual(tileOf(owner), [DOCK.landing.x, DOCK.landing.y, DOCK.landing.z]);
+    // It stays put, tick after tick.
+    for (let tick = 0; tick < 5; tick++) BoatManager.tick();
+    assert.equal(Sailing.mooredBoat(owner), moored);
+    assert.deepEqual([moored.fineX, moored.fineY], [instance.fineX, instance.fineY]);
+
+    // Boarding again builds the boat in the same place and takes the moored one away.
+    assert.equal(Sailing.board(owner, DOCK.id), null);
+    const again = Sailing.instanceAboard(owner);
+    assert.equal(Sailing.mooredBoat(owner), undefined);
+    assert.equal(BoatManager.getBoat(moored.entityIndex) === moored, false);
+    assert.deepEqual([again.fineX, again.fineY, again.angle], [instance.fineX, instance.fineY, instance.angle]);
+    assert.equal(BoatManager.all().filter((boat) => boat.mooredFor === owner.getIndex()).length, 0);
+  } finally {
+    Sailing.onLogout(owner);
+  }
+});
+
+test("a moored boat leaves the world when its owner boards another boat, logs out, or the boat is no longer docked there", () => {
+  const mooredCount = (player) => BoatManager.all().filter((boat) => boat.mooredFor === player.getIndex()).length;
+  const moor = () => {
+    const player = sailor();
+    const owned = Sailing.giveBoat(player, "raft", DOCK.id);
+    Sailing.board(player, DOCK.id);
+    Sailing.disembark(player, DOCK.id);
+    assert.equal(mooredCount(player), 1);
+    return { player, owned };
+  };
+
+  // Another boat boarded: one boat of theirs in the world, the one they are on.
+  {
+    const { player, owned } = moor();
+    const second = Sailing.giveBoat(player, "raft", DOCK.id);
+    assert.equal(Sailing.board(player, DOCK.id, second.slot), null);
+    assert.equal(mooredCount(player), 0);
+    assert.equal(Sailing.ownedOf(Sailing.instanceAboard(player)), second);
+    // Stepping off that one moors it instead.
+    Sailing.disembark(player, DOCK.id);
+    assert.equal(mooredCount(player), 1);
+    assert.equal(owned.location.kind, "docked");
+    Sailing.onLogout(player);
+    assert.equal(mooredCount(player), 0, "logging out takes it away");
+  }
+  // Recovered to another port by a shipwright.
+  {
+    const { player, owned } = moor();
+    owned.location = { kind: "docked", dock: "elsewhere" };
+    BoatManager.tick();
+    assert.equal(mooredCount(player), 0);
+    assert.equal(Sailing.mooredBoat(player), undefined);
+  }
+  // Lost at sea (Summon Boat's failure, a capsize written by content).
+  {
+    const { player, owned } = moor();
+    owned.location = { kind: "sunk" };
+    BoatManager.tick();
+    assert.equal(mooredCount(player), 0);
+  }
+  // Sold or replaced.
+  {
+    const { player, owned } = moor();
+    assert.equal(Sailing.removeOwnedBoat(player, owned), true);
+    BoatManager.tick();
+    assert.equal(mooredCount(player), 0);
+  }
+  // A part changed ashore (the shipyard): the boat is rebuilt as it is now, in the same place.
+  {
+    const { player, owned } = moor();
+    const before = Sailing.mooredBoat(player);
+    BoatManager.tick();
+    assert.equal(Sailing.mooredBoat(player), before, "unchanged, it is left alone");
+    owned.parts.hull = 1;
+    BoatManager.tick();
+    const rebuilt = Sailing.mooredBoat(player);
+    assert.ok(rebuilt && rebuilt !== before);
+    assert.equal(BoatManager.getBoat(before.entityIndex) === before, false);
+    assert.deepEqual([rebuilt.fineX, rebuilt.fineY, rebuilt.angle], [before.fineX, before.fineY, before.angle]);
+    assert.equal(mooredCount(player), 1);
+    BoatManager.tick();
+    assert.equal(Sailing.mooredBoat(player), rebuilt);
+    // A boarding that finds no room at sea leaves it where it is.
+    const spawn = BoatManager.spawn;
+    BoatManager.spawn = () => undefined;
+    try {
+      assert.equal(Sailing.board(player, DOCK.id), "There's no room at sea right now.");
+    } finally {
+      BoatManager.spawn = spawn;
+    }
+    assert.equal(Sailing.mooredBoat(player), rebuilt);
+    Sailing.onLogout(player);
+  }
+  // A second disembark never leaves two.
+  {
+    const { player } = moor();
+    Sailing.board(player, DOCK.id);
+    Sailing.disembark(player, DOCK.id);
+    assert.equal(mooredCount(player), 1);
+    Sailing.onLogout(player);
+  }
+});
+
+test("a moored boat is synced to its owner only", () => {
+  const owner = sailor(), other = sailor();
+  Sailing.giveBoat(owner, "raft", DOCK.id);
+  Sailing.board(owner, DOCK.id);
+  Sailing.disembark(owner, DOCK.id);
+  const moored = Sailing.mooredBoat(owner);
+  try {
+    const inView = (player) => WorldEntitySync.boatsInView(player).includes(moored);
+    assert.equal(inView(owner), true);
+    assert.equal(inView(other), false);
+  } finally {
+    Sailing.onLogout(owner);
+  }
+});
+
+/** Runs `run` with sailing-domain events collected as [name, payload]. */
 function withSailingEvents(run) {
   const { PluginManager } = require("../dist/plugins/PluginManager");
   const original = PluginManager.emitCustomEvent;
   const emitted = [];
-  PluginManager.emitCustomEvent = (name, payload) => { emitted.push([name, payload]); };
+  PluginManager.emitCustomEvent = (name, payload) => { if (name.startsWith("sailing:")) emitted.push([name, payload]); };
   try {
     return run(emitted);
   } finally {
@@ -1458,7 +1600,16 @@ test("Disembark with the boat too far from the dock is refused with live's messa
   hooks.startup();
   const [locs, tiles] = hooks.reach;
   assert.equal(tiles, 64, "a port's gangplank is used from a deck however far off the boat is");
-  assert.equal(locs.length, content().docks.length, "one per port and mooring point");
+  // Reach registration follows native port locs, not the separately authored
+  // supported-dock coordinates (rev 243 adds The Graveyard to the cache).
+  const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
+  const dockTable = CacheDefinitions.getDbTableId("sailing_dock");
+  assert.notEqual(dockTable, null);
+  assert.equal(new Set(locs).size, CacheDefinitions.getDbTableRows(dockTable).length,
+    "one reach registration per native port or mooring point");
+  const graveyard = CacheDefinitions.getLocId("sailing_mooring_the_graveyard");
+  assert.notEqual(graveyard, null, "revision 243's new mooring exists");
+  assert.ok(locs.includes(graveyard), "new native moorings get deck reach before server dock data is authored");
   assert.ok(locs.includes(59836), "the Pandemonium's gangplank");
   for (const ship of [2083, 2412, 34671]) assert.ok(!locs.includes(ship), `a ship's gangplank (${ship}, Cross) keeps the usual reach`);
   const pandemonium = content().docks.find((dock) => dock.id === "the_pandemonium");
@@ -3677,6 +3828,64 @@ test("Deploy reels salvage in from a raised wreck nearby, and nothing without on
   }
 });
 
+test("a salvage modifier can recover a miss within the backpack's capacity", (t) => {
+  clearTasks();
+  withRandom(0, () => shipwrecks.start());
+  const wreck = shipwrecks.all().find((candidate) => candidate.type === "small" && candidate.raised);
+  const { salvage } = shipwrecks.wreckType(wreck.type);
+  const misses = [];
+  const salvaging = registerPlugin("Salvaging.Sailing", { emitCustomEvent(name, event) {
+    if (name === "skills:action-experience") event.multiplier *= 1.12;
+    if (name === "sailing:salvage-miss") {
+      event.recovered = Math.random() < event.successChance * 0.1;
+      misses.push(event.recovered);
+    }
+  } });
+  const hook = { id: 60490, x: 3, y: 4, level: 1, shape: 10, rotation: 1 };
+  const boat = BoatManager.spawn(1, { ...RAFT, locs: [hook] },
+    { fineX: wreck.x * 128 + 64, fineY: wreck.y * 128 + 64 - 3 * 128, level: 0, angle: NORTH });
+  const { player, xp } = salvager(boat);
+  t.after(() => {
+    salvaging.logout({ player });
+    BoatManager.dispose(boat);
+    clearTasks();
+  });
+  const inventory = player.getInventory();
+  for (let slot = 0; slot < 27; slot++) inventory.addItem(new Item(1351, 1));
+  function deploy() {
+    const event = { player, clickType: 1, handled: false,
+      location: { x: boat.deckBaseX + hook.x, y: boat.deckBaseY + hook.y, z: 0 },
+      definition: { getName: () => "Bronze salvaging hook", getInteractions: () => ["Deploy"] } };
+    for (const handler of salvaging.objectHandlers) handler(event);
+    assert.equal(event.handled, true);
+  }
+  const rolls = [0.99, 0.10, 0.99, 0, 0.99, 0];
+  t.mock.method(Math, "random", () => rolls.shift() ?? 0.99);
+  const tick = (count) => { for (let n = 0; n < count; n++) TaskManager.process(); };
+  deploy();
+  tick(3);
+  assert.deepEqual(misses, [false]);
+  assert.deepEqual(xp, []);
+  assert.equal(inventory.getAmount(salvage), 0);
+  tick(4);
+  assert.deepEqual(misses, [false, true]);
+  assert.equal(inventory.getAmount(salvage), 1);
+  assert.equal(inventory.getFreeSlots(), 0);
+  assert.equal(xp.length, 1);
+  assert.equal(xp[0][0], "Sailing");
+  assert.ok(Math.abs(xp[0][1] - 11.2) < 1e-9);
+  tick(3);
+
+  inventory.delete(salvage, 1);
+  deploy();
+  inventory.addItem(new Item(1351, 1));
+  tick(3);
+  assert.deepEqual(misses, [false, true, true]);
+  assert.equal(inventory.getAmount(salvage), 0, "full by the roll leaves the haul in the wreck");
+  assert.equal(xp.length, 1, "recovery alone grants no experience");
+});
+
+
 test("salvaging stops the tick after the inventory fills, and the hook winds in when salvaging stops", () => {
   clearTasks();
   withRandom(0, () => shipwrecks.start());
@@ -4222,7 +4431,8 @@ test("sails play live's sequence on the mast and the sail cloth (rsprox: a skiff
   const { sailButtonTransition, sailState } = require("../plugins/skills/sailing/Helm.Sailing");
   const getSpec = BoatManager.getSpec;
   const boat = { deckBaseX: 0, deckBaseY: 0 };
-  BoatManager.getSpec = (b) => (b === boat ? { type: "skiff" } : getSpec.call(BoatManager, b));
+  const skiff = require("../plugins/skills/sailing/SailingContent.Sailing").boatType("skiff");
+  BoatManager.getSpec = (b) => (b === boat ? { type: "skiff", locs: skiff.locs } : getSpec.call(BoatManager, b));
   const sent = [];
   const player = { getLocalPlayers: () => [], getPacketSender: () => ({ sendObjectAnimation: (loc, anim) => sent.push(`${loc.getLocation().getY()}:${anim.getId()}`) }) };
   // Skiff: the mast at y 4 (2x5 anims 13376-13384), the cloth at y 5 (13884-13892).
@@ -4252,6 +4462,37 @@ test("sails play live's sequence on the mast and the sail cloth (rsprox: a skiff
     BoatManager.getSpec = getSpec;
     clearTasks();
   }
+});
+
+test("upgraded masts, sail cloths and helms animate as their own locs (rsprox local 1002399: rosewood raft mast 59536, cotton cloth 29508)", () => {
+  clearTasks();
+  const { animateSails, animateDeckLocs, boatType, isHelm } = require("../plugins/skills/sailing/SailingContent.Sailing");
+  const { specFor, partOptions } = require("../plugins/skills/sailing/BoatParts.Sailing");
+  for (const type of ["raft", "skiff", "sloop"]) {
+    const base = boatType(type);
+    const top = (part) => partOptions(type, part).length - 1;
+    const owned = { type, parts: { hull: 0, keel: 0, sails: top("sails"), helm: top("helm") } };
+    const boat = BoatManager.spawn(1, specFor(owned, base), AT_SEA);
+    const built = BoatManager.getSpec(boat).locs;
+    const sent = [];
+    const player = { getLocalPlayers: () => [], getPacketSender: () => ({ sendObjectAnimation: (loc) => sent.push(loc.getId()) }) };
+    try {
+      const idOf = (locs, flag) => locs.find((loc) => loc[flag]).id;
+      for (const flag of ["sail", "sailCloth", "helm"]) {
+        assert.notEqual(idOf(built, flag), idOf(base.locs, flag), `${type}: the top ${flag} is its own loc`);
+      }
+      animateSails(player, boat, "down", "full", { settle: false });
+      assert.deepEqual(sent.sort(), [idOf(built, "sail"), idOf(built, "sailCloth")].sort(), `${type}: the sails animate on the built mast and cloth`);
+      sent.length = 0;
+      animateDeckLocs(player, boat, isHelm, base.anims.helm.active);
+      assert.deepEqual(sent, [idOf(built, "helm")], `${type}: the helm animates on the built helm`);
+    } finally {
+      BoatManager.dispose(boat);
+      clearTasks();
+    }
+  }
+  const raft = specFor({ type: "raft", parts: { sails: 6, helm: 6 } }, boatType("raft")).locs;
+  assert.deepEqual([raft.find((loc) => loc.sail).id, raft.find((loc) => loc.sailCloth).id], [59536, 29508], "the captured rosewood mast and cotton cloth");
 });
 
 test("each sail step plays its own sound; reversing and stopping a reversal are silent (rsprox, rev 235-238)", () => {
@@ -4393,14 +4634,17 @@ test("the sail cloth shows Set or Un-set as the sails are set, re-sent before th
 test("gusts and trimming follow live's timing (rsprox): a gust, Trim, the boost and the lull", () => {
   clearTasks();
   const { World } = require("../dist/game/World");
+  const { PluginManager } = require("../dist/plugins/PluginManager");
   const { BoatMoveMode } = require("../dist/game/content/sailing/Boat");
   const trim = require("../plugins/skills/sailing/Trim.Helm");
+  const { runs } = require("../plugins/skills/sailing/barracudatrials/Common.BarracudaTrials");
   const { boatType } = require("../plugins/skills/sailing/SailingContent.Sailing");
   const skiff = boatType("skiff");
   const cloth = skiff.locs.find((loc) => loc.sailCloth);
   const spec = { ...skiff, locs: [{ ...cloth, opFlags: 0b10000 }], stats: { baseSpeed: 320, speedCap: 384, speedBoostDuration: 24 } };
-  const boat = BoatManager.spawn(1, spec, AT_SEA);
+  const boat = BoatManager.spawn(7, spec, AT_SEA);
   const log = [];
+  let extendTrim = false;
   const player = {
     getIndex: () => 7,
     getArea: () => null,
@@ -4470,7 +4714,29 @@ test("gusts and trimming follow live's timing (rsprox): a gust, Trim, the boost 
     boat.moveMode = BoatMoveMode.Half;
     tick();
     assert.ok(take().includes("message You feel a gust of wind."), "the timer ran on: the gust comes as the sails go up");
+
+    PluginManager.createApi("TrimExtensionTest").onCustomEvent("sailing:trim-boost", (event) => {
+      if (event.player === player && extendTrim) event.extraTicks = 4;
+    });
+    extendTrim = true;
+    assert.ok(trim.trimSails(player, boat));
+    tick(27);
+    assert.equal(boat.boostSpeed, 64, "the normal 24-tick boost lasts four more ticks");
+    tick();
+    assert.equal(boat.boostSpeed, undefined);
+
+    tick(trim.GUST_DELAY_AFTER_TRIM - 28);
+    assert.ok(trim.trimSails(player, boat));
+    tick(25);
+    trim.clearTrimExtension(boat);
+    assert.equal(boat.boostSpeed, undefined, "an extension cannot carry into a timed trial");
+    tick(trim.GUST_DELAY_AFTER_TRIM - 25);
+    runs.set(player, {});
+    assert.ok(trim.trimSails(player, boat));
+    tick(24);
+    assert.equal(boat.boostSpeed, undefined, "a trim inside a trial uses the base duration");
   } finally {
+    runs.delete(player);
     World.getPlayers = getPlayers;
     BoatManager.dispose(boat);
     clearTasks();

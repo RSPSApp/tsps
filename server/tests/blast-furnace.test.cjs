@@ -30,7 +30,10 @@ before(async () => {
       id, removed: false, inViewMoves: [], plainMoves: 0,
       moveTo() { npc.plainMoves++; },
       teleportInView(location) { npc.inViewMoves.push([location.getX(), location.getY()]); },
-      performAnimation() {}, setScriptedMovement() {},
+      // Each animation with the number of in-view steps taken before it.
+      animations: [],
+      performAnimation(animation) { npc.animations.push([animation.getId(), npc.inViewMoves.length]); },
+      setScriptedMovement() {},
     };
     spawned.push(npc);
     return npc;
@@ -51,6 +54,8 @@ before(async () => {
 });
 
 const DISPENSER = 936;
+/** Ticks from loading the belt to the load reaching the pot: three steps, the fall, then landing. */
+const BELT_TICKS = 5;
 
 function player({ smithing = 99, items = {}, hands = -1, cape = -1 } = {}) {
   const attributes = new Map();
@@ -168,10 +173,10 @@ test("manual worlds require pedals and heat, not a coffer deposit", (t) => {
   const loader = player({ items: { [ItemIds.IRON_ORE]: 3, [ItemIds.SPADE]: 1 } });
   BlastFurnace._test.enterRoom({ player: loader });
   putOre(loader);
-  ticks(5);
+  ticks(4); // with the pedalling below, under the 50 ticks a fuel load lasts
   assert.equal(stateOf(loader).bars[ItemIds.IRON_BAR], undefined, "stationary conveyor");
   Machinery._test.pedal(station(loader));
-  manualTicks(4);
+  manualTicks(BELT_TICKS);
   assert.equal(stateOf(loader).bars[ItemIds.IRON_BAR], undefined, "cold furnace");
   assert.equal(loader.getRunEnergy(), 98);
   Machinery.leave(loader);
@@ -191,17 +196,17 @@ test("lead and cupronickel use their shared recipes and nickel cannot fill the p
   const lead = player({ items: { [ItemIds.LEAD_ORE]: 4 } });
   stateOf(lead).coffer = 1000;
   putOre(lead);
-  ticks(4);
+  ticks(BELT_TICKS);
   assert.equal(stateOf(lead).bars[ItemIds.LEAD_BAR], 2);
   assert.equal(lead.xp, 31);
   const nickel = player({ items: { [ItemIds.NICKEL_ORE]: 28 } });
   stateOf(nickel).coffer = 1000;
   putOre(nickel);
-  ticks(4);
+  ticks(BELT_TICKS);
   assert.equal(stateOf(nickel).ores[ItemIds.NICKEL_ORE], 14);
   nickel.inventory.set(ItemIds.COPPER_ORE, 28);
   putOre(nickel);
-  ticks(4);
+  ticks(BELT_TICKS);
   assert.equal(stateOf(nickel).bars[ItemIds.CUPRONICKEL_BAR], 7);
   assert.equal(nickel.xp, 7 * 42);
   assert.equal(stateOf(nickel).ores[ItemIds.NICKEL_ORE], 7);
@@ -221,7 +226,7 @@ test("emptying requires confirmation, destroys only owned ore and clears its con
   prompts.at(-1).choices[3]();
   assert.equal(loadedOre(p, ItemIds.IRON_ORE), 5, "selecting Empty alone destroys nothing");
   prompts.at(-1).choices[1]();
-  ticks(4);
+  ticks(BELT_TICKS);
   assert.deepEqual(stateOf(p).ores, {});
   assert.equal(stateOf(p).bars[ItemIds.IRON_BAR], undefined);
   assert.equal(stateOf(other).bars[ItemIds.GOLD_BAR], 2);
@@ -232,12 +237,12 @@ test("the dispenser holds at most 28 bars per metal", () => {
   stateOf(p).coffer = 1000;
   stateOf(p).bars[ItemIds.GOLD_BAR] = 27;
   putOre(p);
-  ticks(4);
+  ticks(BELT_TICKS);
   assert.equal(stateOf(p).bars[ItemIds.IRON_BAR], 28);
   assert.equal(stateOf(p).ores[ItemIds.IRON_ORE], 0);
   p.inventory.set(ItemIds.IRON_ORE, 1);
   putOre(p);
-  ticks(4);
+  ticks(BELT_TICKS);
   assert.equal(stateOf(p).bars[ItemIds.IRON_BAR], 28);
   assert.equal(p.inventory.get(ItemIds.IRON_ORE), 1, "ore stays carried when a metal's dispenser is full");
 });
@@ -317,7 +322,7 @@ test("collecting old bars or reentering cannot smelt ore still on a stopped conv
   assert.equal(stateOf(p).bars[ItemIds.GOLD_BAR], undefined);
   assert.equal(loadedOre(p, ItemIds.GOLD_ORE), 3);
   Machinery._test.pedal(station(p));
-  manualTicks(4);
+  manualTicks(BELT_TICKS);
   assert.equal(stateOf(p).bars[ItemIds.GOLD_BAR], 3);
   BlastFurnace._test.leaveRoom({ player: p });
 });
@@ -395,7 +400,7 @@ test("cold gloves see the bars cooled as soon as they finish pouring", () => {
     const p = player({ items: { [ItemIds.IRON_ORE]: 3 }, hands });
     stateOf(p).coffer = 1000;
     putOre(p);
-    ticks(4 + 1);
+    ticks(BELT_TICKS + 1);
     assert.equal(p.varbits.get(DISPENSER), 1, "pouring");
     ticks(1);
     assert.equal(p.varbits.get(DISPENSER), 3, "cooled for the wearer");
@@ -411,7 +416,7 @@ test("an early Take waits for the player's bars and opens the menu when they are
   takeBars({ player: p });
   assert.equal(p.statement, null, "no empty-dispenser box while the ore is coming");
   assert.equal(p.menu, null);
-  ticks(4 + 1);
+  ticks(BELT_TICKS + 1);
   assert.equal(p.menu, null, "still pouring");
   ticks(1);
   assert.equal(p.varbits.get(DISPENSER), 3);
@@ -430,7 +435,7 @@ test("op1 on the empty dispenser waits for coming bars, or says it has none", ()
   putOre(p);
   checkDispenser({ player: p, clickType: 1 });
   assert.equal(p.statement, null);
-  ticks(6);
+  ticks(BELT_TICKS + 2);
   assert.deepEqual(p.menu.getItems(), [ItemIds.IRON_BAR]);
 });
 
@@ -460,7 +465,7 @@ test("an early Take leaves an interface opened meanwhile alone", () => {
   stateOf(p).coffer = 1000;
   putOre(p);
   takeBars({ player: p });
-  ticks(6);
+  ticks(BELT_TICKS + 2);
   assert.equal(p.varbits.get(DISPENSER), 3);
   assert.equal(p.menu, null);
 });
@@ -471,7 +476,7 @@ test("walking off cancels an early Take", () => {
   putOre(p);
   takeBars({ player: p });
   p.location = new Location(1945, 4960, 0);
-  ticks(6);
+  ticks(BELT_TICKS + 2);
   assert.equal(p.varbits.get(DISPENSER), 3);
   assert.equal(p.menu, null);
 });
@@ -489,7 +494,7 @@ test("emptying the pot cancels an early Take", () => {
   assert.deepEqual(stateOf(p).conveyor, [], "the first load is destroyed");
   p.inventory.set(ItemIds.IRON_ORE, 3);
   putOre(p);
-  ticks(6);
+  ticks(BELT_TICKS + 2);
   assert.equal(p.varbits.get(DISPENSER), 3, "the second load poured");
   assert.equal(p.menu, null, "no menu without a new click");
 });
@@ -512,7 +517,7 @@ test("a stalled later load does not cancel Take during a pour", () => {
   const p = player({ items: { [ItemIds.IRON_ORE]: 3 }, hands: ItemIds.ICE_GLOVES });
   stateOf(p).coffer = 1000;
   putOre(p);
-  ticks(4);
+  ticks(BELT_TICKS);
   assert.equal(p.varbits.get(DISPENSER), 1, "the first load is pouring");
   p.inventory.set(ItemIds.IRON_ORE, 3);
   putOre(p);
@@ -611,7 +616,7 @@ test("iron with coal smelts into steel with half the coal; the rest is iron", ()
   stateOf(p).coffer = 1000;
   putOre(p);
   assert.equal(spawned.length, 2, "one ore npc per type");
-  ticks(3);
+  ticks(BELT_TICKS - 1);
   assert.equal(stateOf(p).bars[ItemIds.STEEL_BAR], undefined, "still on the belt");
   ticks(1);
   assert.deepEqual([stateOf(p).bars[ItemIds.STEEL_BAR], stateOf(p).bars[ItemIds.IRON_BAR]], [6, 4]);
@@ -634,6 +639,25 @@ test("ore rides the belt one tile a tick with in-view teleports, never a plain m
   assert.equal(spawned[0].plainMoves, 0, "a plain moveTo hides the ore for the tick");
 });
 
+// Issue 7629: the fall sent with the last step played while the client was still walking the ore,
+// a tile short of the pot. rsprox 105653: the ore stops on 1942,4963, falls (2434) the next tick
+// standing still, and is gone the tick after.
+test("ore falls into the pot the tick after its last step, then lands", () => {
+  const p = player({ items: { [ItemIds.IRON_ORE]: 4 } });
+  stateOf(p).coffer = 1000;
+  putOre(p);
+  const [ore] = spawned;
+  ticks(3);
+  assert.deepEqual(ore.animations, [], "no fall with the last step");
+  ticks(1);
+  assert.deepEqual(ore.animations, [[2434, 3]], "the fall plays standing on the last tile");
+  assert.equal(ore.inViewMoves.length, 3, "no step with the fall");
+  assert.equal(ore.removed, false, "still in view while it falls");
+  assert.equal(stateOf(p).ores[ItemIds.IRON_ORE] ?? 0, 0, "not in the pot yet");
+  ticks(1);
+  assert.equal(ore.removed, true);
+});
+
 test("mithril waits in the pot for its coal, and primary ore is capped at 28", () => {
   const p = player({ items: { [ItemIds.MITHRIL_ORE]: 30 } });
   stateOf(p).coffer = 1000;
@@ -641,11 +665,11 @@ test("mithril waits in the pot for its coal, and primary ore is capped at 28", (
   putOre(p);
   assert.equal(loadedOre(p, ItemIds.MITHRIL_ORE), 28);
   assert.equal(p.inventory.get(ItemIds.MITHRIL_ORE), 12);
-  ticks(4);
+  ticks(BELT_TICKS);
   assert.equal(stateOf(p).bars[ItemIds.MITHRIL_BAR], undefined);
   p.inventory.set(ItemIds.COAL, 20);
   putOre(p);
-  ticks(4);
+  ticks(BELT_TICKS);
   assert.equal(stateOf(p).bars[ItemIds.MITHRIL_BAR], 10, "two coal a bar");
 });
 
@@ -653,7 +677,7 @@ test("goldsmith gauntlets add 33.7 XP a gold bar", () => {
   const p = player({ hands: ItemIds.GOLDSMITH_GAUNTLETS, items: { [ItemIds.GOLD_ORE]: 2 } });
   stateOf(p).coffer = 1000;
   putOre(p);
-  ticks(4);
+  ticks(BELT_TICKS);
   assert.ok(Math.abs(p.xp - 2 * 56.2) < 1e-9);
 });
 
@@ -662,7 +686,7 @@ test("a max cape gives the goldsmith gauntlets' gold XP too (Wiki: Smithing cape
     const p = player({ cape, items: { [ItemIds.GOLD_ORE]: 2 } });
     stateOf(p).coffer = 1000;
     putOre(p);
-    ticks(4);
+    ticks(BELT_TICKS);
     assert.ok(Math.abs(p.xp - 2 * 56.2) < 1e-9, `cape ${cape}: ${p.xp}`);
   }
 });
@@ -671,7 +695,7 @@ test("molten bars need ice gloves or water; cooled bars are taken into free slot
   const p = player({ items: { [ItemIds.IRON_ORE]: 3 } });
   stateOf(p).coffer = 1000;
   putOre(p);
-  ticks(4 + 2);
+  ticks(BELT_TICKS + 2);
   assert.equal(p.varbits.get(DISPENSER), 2, "hot");
   takeBars({ player: p });
   assert.equal(p.menu, null, "no gloves");
@@ -692,7 +716,7 @@ test("bars cool by themselves after 16 ticks", () => {
   const p = player({ items: { [ItemIds.SILVER_ORE]: 1 } });
   stateOf(p).coffer = 1000;
   putOre(p);
-  ticks(4 + 17);
+  ticks(BELT_TICKS + 17);
   assert.equal(p.varbits.get(DISPENSER), 2);
   ticks(1);
   assert.equal(p.varbits.get(DISPENSER), 3);
@@ -754,7 +778,7 @@ test("coal-only conveyor loads are lost on logout, but coal already in the pot s
   putOre(p);
   BlastFurnace._test.logout({ player: p });
   BlastFurnace._test.enterRoom({ player: p });
-  ticks(4);
+  ticks(BELT_TICKS);
   assert.equal(stateOf(p).ores[ItemIds.COAL], 20);
   BlastFurnace._test.leaveRoom({ player: p });
 });
@@ -770,7 +794,7 @@ test("mixed conveyor loads survive logout without becoming pot contents on reent
   assert.equal(stateOf(p).bars[ItemIds.MITHRIL_BAR], undefined);
   dwarfOperated = true;
   stateOf(p).coffer = 1000;
-  ticks(4);
+  ticks(BELT_TICKS);
   assert.equal(stateOf(p).bars[ItemIds.MITHRIL_BAR], 2);
   assert.equal(stateOf(p).ores[ItemIds.COAL], 1);
   BlastFurnace._test.leaveRoom({ player: p });
@@ -823,7 +847,7 @@ test("conveyor capacity includes pending ore, while pot varbits wait for deliver
   putOre(p);
   assert.equal(p.inventory.get(ItemIds.MITHRIL_ORE), 1);
   assert.equal(p.statement, "You should make sure all your ore smelts before adding any more.");
-  ticks(4);
+  ticks(BELT_TICKS);
   assert.equal(p.varbits.get(952), 28);
 });
 
@@ -838,12 +862,12 @@ test("saved mixed conveyor loads resume once, keeping their progress", () => {
   restored.setAttribute("blast-furnace", saved);
   BlastFurnace._test.enterRoom({ player: restored });
   BlastFurnace._test.enterRoom({ player: restored });
-  ticks(1);
+  ticks(2);
   assert.equal(stateOf(restored).bars[ItemIds.MITHRIL_BAR], undefined);
   ticks(1);
   assert.equal(stateOf(restored).bars[ItemIds.MITHRIL_BAR], 2);
   assert.equal(stateOf(restored).ores[ItemIds.COAL], 1);
-  ticks(4);
+  ticks(BELT_TICKS);
   assert.equal(stateOf(restored).bars[ItemIds.MITHRIL_BAR], 2);
   BlastFurnace._test.leaveRoom({ player: restored });
 });
@@ -957,7 +981,7 @@ test("native Blast Furnace catalyst applies to coal bars at production", async t
     return spawnedNpcs.slice(old);
   }
   function finish(npcs) {
-    advance(4);
+    advance(BELT_TICKS);
     for (const npc of npcs) assert.equal(npc.isRegistered(), false, "delivered ore NPC removed");
   }
   await t.test("normal steel without catalyst retains the existing ore, coal and XP rules", test => {
@@ -978,7 +1002,7 @@ test("native Blast Furnace catalyst applies to coal bars at production", async t
   await t.test("one carried catalyst is consumed only when a steel bar is made", test => {
     const p = actor(test, [[I.IRON_ORE, 1], [I.COAL, 1], [I.SMITHING_CATALYST, 1]]), before = xp(p);
     const npcs = start(p);
-    advance(3);
+    advance(BELT_TICKS - 1);
     assert.equal(stateOf(p).bars[I.STEEL_BAR] ?? 0, 0);
     assert.equal(p.getInventory().getAmount(I.SMITHING_CATALYST), 1, "belt travel does not consume catalyst");
     advance(1);
@@ -994,7 +1018,7 @@ test("native Blast Furnace catalyst applies to coal bars at production", async t
   await t.test("a catalyst added during belt travel is available when the bar is made", test => {
     const p = actor(test, [[I.IRON_ORE, 1], [I.COAL, 1]]), before = xp(p);
     const npcs = start(p);
-    advance(3);
+    advance(BELT_TICKS - 1);
     assert.equal(stateOf(p).bars[I.STEEL_BAR] ?? 0, 0);
     p.getInventory().adds(I.SMITHING_CATALYST, 1);
     assert.equal(p.getInventory().getAmount(I.SMITHING_CATALYST), 1);
@@ -1007,7 +1031,7 @@ test("native Blast Furnace catalyst applies to coal bars at production", async t
   await t.test("a catalyst removed during belt travel cannot boost the later bar", test => {
     const p = actor(test, [[I.IRON_ORE, 1], [I.COAL, 1], [I.SMITHING_CATALYST, 1]]), before = xp(p);
     const npcs = start(p);
-    advance(3);
+    advance(BELT_TICKS - 1);
     assert.equal(stateOf(p).bars[I.STEEL_BAR] ?? 0, 0);
     p.getInventory().deleteNumber(I.SMITHING_CATALYST, 1);
     assert.equal(p.getInventory().getAmount(I.SMITHING_CATALYST), 0);
@@ -1070,7 +1094,7 @@ test("native Blast Furnace catalyst applies to coal bars at production", async t
     const p = actor(test, [[I.IRON_ORE, 1], [I.COAL, 1], [I.SMITHING_CATALYST, 1]]), before = xp(p);
     const npcs = start(p);
     stateOf(p).coffer = 0;
-    advance(4);
+    advance(BELT_TICKS);
     assert.equal(stateOf(p).bars[I.STEEL_BAR] ?? 0, 0);
     assert.equal(p.getInventory().getAmount(I.SMITHING_CATALYST), 1);
     assert.equal(xp(p), before);
@@ -1089,4 +1113,21 @@ test("native Blast Furnace catalyst applies to coal bars at production", async t
     assert.equal(p.getInventory().getAmount(I.SMITHING_CATALYST), 0);
     assert.ok([gain(65), gain(77.5)].includes(xp(p) - before), "one bonus for one eligible bar; allocation order is a TSPS choice");
   });
+});
+
+// RSProx 105653, 3278 and 1757 agree on every dwarf's tile, facing and wander box. The Wiki tiles had
+// Stumpy and Pumpy one tile north-east of their pedals and pump, working thin air.
+test("Blast Furnace dwarves spawn on their captured tiles and face their machines", () => {
+  const spawns = require("../data/definitions/npc-spawns.json");
+  const at = (name) => spawns.filter((s) => s.name === name && s.x >= 1930 && s.x <= 1960 && s.y >= 4950 && s.y <= 4975)
+    .map(({ x, y, direction, wanderRadius }) => ({ x, y, direction, wanderRadius }));
+  const WEST = 3, SOUTH = 1;
+  assert.deepEqual(at("Stumpy"), [{ x: 1947, y: 4966, direction: WEST, wanderRadius: 0 }]);
+  assert.deepEqual(at("Pumpy"), [{ x: 1950, y: 4961, direction: WEST, wanderRadius: 0 }]);
+  assert.deepEqual(at("Dumpy"), [{ x: 1950, y: 4963, direction: WEST, wanderRadius: 0 }]);
+  assert.deepEqual(at("Ordan"), [{ x: 1936, y: 4966, direction: SOUTH, wanderRadius: 0 }]);
+  assert.deepEqual(at("Numpty"), [{ x: 1945, y: 4960, direction: undefined, wanderRadius: 2 }]);
+  assert.deepEqual(at("Thumpy"), [{ x: 1944, y: 4968, direction: SOUTH, wanderRadius: 0 }]);
+  assert.deepEqual(at("Jorzik"), [{ x: 1939, y: 4968, direction: undefined, wanderRadius: 2 }]);
+  assert.deepEqual(at("Blast Furnace Foreman"), [{ x: 1944, y: 4958, direction: undefined, wanderRadius: 2 }]);
 });

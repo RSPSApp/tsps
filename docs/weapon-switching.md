@@ -1,46 +1,68 @@
 # Weapon switching in combat
 
-A Wield or Wear click on an inventory item while attacking keeps the attack running. The new
-weapon swings on the first tick the old weapon's cooldown allows, with no new click on the
-target (issue #4112: "ko" switches such as dragon knives to a Voidwaker special, or a maple
-shortbow to a dragon dagger).
+A Wield or Wear from the inventory ends the player's attack: the fight stops there, only a
+shot already in flight still lands, and the player clicks the target again to fight on.
+Taking gear off never ends it — on any screen, whether the removal succeeds or is refused
+for lack of space — and neither does a monster taking gear off. Auto-retaliate can still
+swing back when a hit lands afterwards.
 
 ## Live behaviour
 
-From rsprox captures (rsprox.net archive, revision 231, recording 00365, ticks 12594-12599):
-
-| Tick | Client | Server |
-| --- | --- | --- |
-| 12594 | Wield a bow of faerdhinen, then Attack on a Canifis citizen | worn slot 3 becomes the bow |
-| 12595 | nothing | the player fires (`human_bow`) |
-| 12596 | Wield a Wolfbane dagger (`inventory:items` op 3), no other click | worn slot 3 becomes the dagger |
-| 12599 | nothing | the player steps in and stabs (`stab_wolbanedagger`), before any hit on them |
-
-The switch did not end the attack: the new weapon swung with no new click. The swing lands
-four ticks after the bow's shot, the bow's cooldown, but the target's werewolf transformation
-also completes on 12599, so this capture cannot tell the timer apart from the transform. Live
-also stops facing the target on the Wield tick and stands for three ticks before stepping in;
-the target's state changes in the same ticks, so that is not attributed to the Wield here, and
-this server keeps facing and chasing at once. In the other mid-fight Wields in the archive (and in local
-Chambers of Xeric captures, `cox_cm_3man_run1`/`run2`), the player clicks the target again within a few ticks, or
-the target dies or turns immune (Vorkath's zombified spawn), so none of them contradicts this.
+- A live check (rev 243): attack a scorpion with a shortbow, then Wield a dagger two
+  ticks later. The arrow fired before the switch lands, the shortbow's next attack tick
+  passes with no swing, the dagger never swings, and the scorpion keeps attacking a
+  player who only blocks (auto-retaliate off, no new click). The same shape against a
+  Canifis citizen: no player swing after the Wield, in-flight arrow only.
+- The public capture that #4112 was built from (rsprox.net archive, revision 231,
+  recording 00365) holds the same drop twice. At tick 8188 the player Wields a dagger into
+  a fight with a ghoul: that tick clears the target facing (`face_pathingentity
+  entity=null`), no swing follows, and they click the ghoul again at 8190, which re-sends
+  facing and stabs; the stabs after that click (8190, 8194, 8198) send facing once and
+  never again. In the fight the same capture is known for (12594-12652, a Canifis
+  citizen), the dagger swings once with no click, at 12599, and never again: the next
+  attack is a fresh click 53 ticks later. That one swing lands on the tick the
+  citizen-to-werewolf transformation completes and points its re-sent facing at the
+  pre-transform citizen (2622), never the werewolf (2602) — a transform quirk, not a kept
+  fight. #4112's "the switch keeps the attack" generalized that single swing.
+- Every public recording at the archive's newest revisions says the same: across the 225
+  recordings of revisions 238 and 239 (500 gear clicks), no in-combat Wield or Wear is
+  followed by a swing without a click — 179 were clicked again before the next swing and
+  162 produced no swing at all — while a Remove is regularly followed by more swings with
+  no click.
+- A refusal is not the rule by itself, and which side refused decides it (live checks,
+  rev 243, four cases in one recording): a Wield or Wear refused for a missing level ends
+  the attack, so the player clicks the target again to fight on, while a Remove refused
+  for lack of inventory space leaves the fight running, with the swings either side of the
+  click coming off the same cooldown.
+- Taking armour off mid-fight never interrupts it: revision 235, recording 03368, fighting
+  Venenatis with fists, removes seven worn slots between ticks 139 and 143 (each shown by
+  the worn-container update) while the punches carry on at 139, 141, 143 and 145 with no
+  click and no hit on the player. The attack lives through the gear coming off.
 
 ## The rule in this server
 
-- osrs-docs (Entity Interactions, Interruptions) makes every inventory item interaction a hard
-  interruption. A Wield/Wear still is one for everything except the attack: it cancels walk-to
-  tasks and following, and still raises `player:interaction-cleared`, so repeated skilling such as
-  an altar offering stops (PR #3979).
-- The combat target, the attack timer and the selected special stay as they are, so the timer
-  set by the last swing decides when the new weapon swings. Equipping still turns an active
-  special off (`EquipPacketListener.resetWeapon`), so the special is pressed after the switch, as
-  on live.
-- Every other inventory action (Drop, Eat, Drink, Bury, ...) still ends the attack.
+- Wield/Wear from the inventory calls `clearPendingAction()`, like every other inventory
+  item action: the combat target ends with the rest of the interaction. Equip checks
+  (requirements, teleport, death) run after the clear, so a refused Wield has already
+  dropped the attack — which is what a level refusal does on live.
+- Taking gear off never touches the combat interaction: the worn-item route and the
+  equipment-stats screen both call `EquipPacketListener.unequip`, which is combat-free by
+  design. That covers the equipment tab, the bank's worn view and the equip screen, a
+  removal refused for lack of space, and a server-side strip (the Chaos Elemental's
+  disarm).
+- A worn item's other options (Check, Revert...) are not Remove and do not drop the attack
+  either, even where a plugin's Revert takes the piece off (crystal armour).
+- The attack timer is untouched: the next fight swings off whatever the running timer
+  allows, as after any interruption.
 
 ## Code
 
-- `server/src/main/typescript/elvarg/net/NetworkBuilder.ts`, `inventoryAction`: the named
-  Wield/Wear route calls `clearPendingAction(true)`.
-- `server/src/main/typescript/elvarg/game/entity/impl/player/Player.ts`, `clearPendingAction`:
-  `keepCombatTarget` skips `Combat.clearInteraction`.
+- `server/src/main/typescript/elvarg/net/NetworkBuilder.ts`, `inventoryAction`: the
+  Wield/Wear route calls `clearPendingAction()`.
+- `server/src/main/typescript/elvarg/net/NetworkBuilder.ts`, the worn-item action route,
+  and `plugins/interface/EquipmentStats.plugin.js`: a Remove calls
+  `EquipPacketListener.unequip` and nothing else.
+- `server/src/main/typescript/elvarg/game/entity/impl/player/Player.ts`,
+  `clearPendingAction`: every caller drops the combat target (the
+  `keepCombatTarget` escape hatch is gone).
 - Tests: `server/tests/weapon-switch-combat.test.cjs`.

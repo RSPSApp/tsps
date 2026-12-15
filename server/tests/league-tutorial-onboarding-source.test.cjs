@@ -142,7 +142,8 @@ test('ordinary/show path keeps initial tutorial and emits no skip', () => {
   assert.equal(h.sender.varbits.get(4084), 1);
   assert.ok(!h.events.includes('account:skip-onboarding'));
   const session = read('plugins/agent/mcp/Session.AgentMcp.js');
-  assert.match(session, /if \(onboarding === "skip"\) core\.PluginManager\.emitCustomEvent\("account:skip-onboarding"/);
+  // The skip is one guarded block: the event, then a tick's wait if it moved the player (off Tutorial Island).
+  assert.match(session, /if \(onboarding === "skip"\) \{\s*const before = [^\n]*\n\s*core\.PluginManager\.emitCustomEvent\("account:skip-onboarding"/);
 });
 for (const options of [{}, { profile: 'main', stage: 0 }, { type: 1, stage: 0 }, { stage: 12 }, { stage: 3 }, { stage: -1 }]) {
   test(`unsupported/absent/completed/progressed state unchanged ${JSON.stringify(options)}`, () => {
@@ -231,6 +232,8 @@ for (const onboarding of ['skip', 'show']) test(`actual Session login callback k
   assert.ok(start >= 0 && end > start);
   const core = { connectHeadlessClient: async () => { h.login(); return { player: h.p }; }, PluginManager: { emitCustomEvent: h.emit } };
   h.p.getUsername = () => 'fabricated';
+  // The league skip moves nobody, so the login has no extra tick to wait for.
+  h.p.getLocation = () => ({ clone: () => ({}), equals: () => true });
   const callback = vm.runInNewContext('(' + source.slice(start, end) + ')', {
     core, sleepTicks: async () => {}, find: () => h.p, status: p => ({ open: p.main > 0 ? 'interface' : null }),
   });

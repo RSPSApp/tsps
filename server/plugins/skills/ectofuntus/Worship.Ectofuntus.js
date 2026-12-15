@@ -9,8 +9,9 @@
  * - Missing either, a message box: "You don't have any ectoplasm or crushed bones to put into
  *   the<br>Ectofuntus." / "You need a bucket of ectoplasm to put into the Ectofuntus." / "You need
  *   a pot of crushed bones to put into the Ectofuntus."
- * Not captured: with 1000 tokens unclaimed the Wiki's "There isn't room to put any more in.";
- * superior dragon bonemeal below 70 Prayer (the Wiki's requirement) is passed over.
+ * With 1000 tokens unclaimed, the Wiki's message box "There isn't room to put any more in."
+ * Superior dragon bones need 70 Prayer to use (Wiki). A pot the player cannot worship with is
+ * told so, in the same message box as the other worship refusals.
  */
 const Common = require("./Common.Ectofuntus");
 
@@ -27,15 +28,18 @@ function savesOffering(player) {
   return pieces > 0 && Math.random() < pieces * SAVE_CHANCE_PER_PIECE;
 }
 
-/** The first bonemeal pot carried that the player's Prayer level can worship with. */
+/** The first bonemeal pot carried, and the first one the player's Prayer level can worship with. */
 function bonemeal(player) {
   const level = player.getSkillManager().getMaxLevel(Common.core.Skill.PRAYER);
+  let blocked = null;
   for (const item of player.getInventory().getItems()) {
     const id = item?.getId?.() ?? -1;
     const row = id > 0 ? Common.worshipFor(id) : null;
-    if (row && (row.level ?? 1) <= level) return { id, row };
+    if (!row) continue;
+    if ((row.level ?? 1) <= level) return { pot: { id, row }, blocked: null };
+    blocked = blocked ?? row;
   }
-  return null;
+  return { pot: null, blocked };
 }
 
 /** The game cycle of each player's last worship: one a tick (every queued click ran in one turn, a whole load at once). */
@@ -45,13 +49,17 @@ function worship({ player }) {
   const { ItemIdentifiers, Skill } = Common.core;
   if (lastWorship.get(player) === Common.core.World.getProcessCycle()) return true;
   const slime = player.getInventory().contains(ItemIdentifiers.BUCKET_OF_SLIME);
-  const pot = bonemeal(player);
-  if (!slime && !pot) {
+  const { pot, blocked } = bonemeal(player);
+  if (!slime && !pot && !blocked) {
     Common.mesbox(player, "You don't have any ectoplasm or crushed bones to put into the<br>Ectofuntus.");
     return true;
   }
   if (!slime) {
     Common.mesbox(player, "You need a bucket of ectoplasm to put into the Ectofuntus.");
+    return true;
+  }
+  if (!pot && blocked) {
+    Common.mesbox(player, `You need a Prayer level of ${blocked.level} to use these bones.`);
     return true;
   }
   if (!pot) {

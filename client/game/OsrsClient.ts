@@ -1,5 +1,28 @@
 import { ObjStackability } from "../rs/config/objtype/ObjStackability";
 import { toggleDisplayFps } from "./performance/DisplayFps";
+import {
+    DEFAULT_BACKGROUND_FPS,
+    DEFAULT_FOREGROUND_FPS,
+    DEVICE_OPTION_AFK_MINUTES,
+    DEVICE_OPTION_BACKGROUND_FPS,
+    DEVICE_OPTION_FOREGROUND_FPS,
+    DEVICE_OPTION_FULLSCREEN,
+    DEVICE_OPTION_VIEW_DISTANCE,
+    applyTouchGameOption,
+    chooseViewDistance,
+    foregroundFpsCap,
+    forgetSavedLoginDefaults,
+    fullscreenChange,
+    loadSavedAfkMinutes,
+    loadSavedBackgroundFps,
+    loadSavedForegroundFps,
+    loadSavedFullscreen,
+    saveAfkMinutes,
+    saveFullscreen,
+    saveBackgroundFps,
+    saveForegroundFps,
+    viewDistanceChosen,
+} from "./settings/allSettingsClient";
 import { GearTextureLoader } from "../custom/items/GearTextureLoader";
 import { subscribePluginMessages } from '../network/serverConnection/domain/pluginMessages';
 import { receiveActorVisual } from '../render/gfx/ActorVisuals';
@@ -63,6 +86,8 @@ import {
     VARBIT_FOLLOWEROPS_DEPRIORITISED,
     VARBIT_HOTKEY_CANNOT_CLOSE_SIDEPANEL,
     VARBIT_KEYBINDING_ESC_TO_CLOSE,
+    VARBIT_CAMERA_ZOOM_MOUSE_DISABLED,
+    VARBIT_MINIMENU_LONG_PRESS,
     VARBIT_MOUSECAM_DISABLED,
     VARBIT_WORLDSWITCHER_DISABLE_CONFIRMATION,
     VARBIT_STAMINA_ACTIVE,
@@ -143,6 +168,7 @@ import {
     subscribeWorldEntityInfo,
 } from "../network/ServerConnection";
 import type { WorldEntityInfoPayload } from "../network/ServerConnection";
+import { onClientPreferencesChangedElsewhere } from "./preferences";
 import { sendSetHeading } from "../network/serverConnection/outgoing/movement";
 import type {
     CollectionLogServerPayload,
@@ -158,10 +184,13 @@ import type {
 import {
     sendEmote as netSendEmote,
     sendBankCustomQuantity,
+    LOGIN_FLAG_RECONNECT,
     LOGIN_FLAG_REMEMBER,
+    LOGIN_FLAG_SESSION,
     LOGIN_FLAG_TOKEN,
     disposeServerConnection,
     forgetRememberedLogin,
+    getSessionLoginFlags,
     sendHandshake,
     sendLogin,
     sendInteractStop,
@@ -190,6 +219,7 @@ import type { MinimapIcon } from "../render/loader/SdMapData";
 import { type NpcInstance, npcOwnerMapId } from "../render/npc/NpcRenderTemplate";
 import { MenuTargetType, type OsrsMenuEntry } from "../rs/MenuEntry";
 import { SoundEffectLoader } from "../rs/audio/SoundEffectLoader";
+import { audioDecoder } from "./audio/AudioDecoder";
 import { CacheSystem } from "../rs/cache/CacheSystem";
 import { ConfigType } from "../rs/cache/ConfigType";
 import { IndexType } from "../rs/cache/IndexType";
@@ -268,6 +298,7 @@ import { runWidgetJsOp, setAction } from "../widgets/custom/dynamicWidgets";
 import { LOGOUT_GROUP, LOGOUT_TAB, WORLDSWITCHER_GROUP, WorldSwitcher } from "./worldswitcher/WorldSwitcher";
 import { isCurrentServer } from "./worldswitcher/worldList";
 import { readLocalStorageItem, writeLocalStorageItem } from "../common/utils/localStorage";
+import { openWidgetMenuAt } from "../widgets/gl/ui-input";
 import { cleanupInterfaceClickTargets, cleanupWidgetClickTarget, keepCancelSelectionTarget } from "../widgets/gl/widgets-gl";
 import { layoutWidgets } from "../widgets/layout/WidgetLayout";
 import { sanitizeText } from "../widgets/menu/utils";
@@ -631,9 +662,18 @@ export class OsrsClient {
     // These store engine-level settings like audio volume, brightness, etc.
     clientOptions: Map<number, number> = new Map();
     gameOptions: Map<number, number> = new Map();
+    private readonly loginDefaultsForgotten = forgetSavedLoginDefaults();
     // Device option 6 (screen brightness) starts from the saved setting, so the Settings slider
     // shows it.
-    deviceOptions: Map<number, number> = new Map([[DEVICE_OPTION_SCREEN_BRIGHTNESS, loadScreenBrightness()]]);
+    deviceOptions: Map<number, number> = new Map([
+        [DEVICE_OPTION_SCREEN_BRIGHTNESS, loadScreenBrightness()],
+        [DEVICE_OPTION_FOREGROUND_FPS, loadSavedForegroundFps() || DEFAULT_FOREGROUND_FPS],
+        [DEVICE_OPTION_BACKGROUND_FPS, loadSavedBackgroundFps() || DEFAULT_BACKGROUND_FPS],
+        [DEVICE_OPTION_AFK_MINUTES, loadSavedAfkMinutes()],
+        [DEVICE_OPTION_FULLSCREEN, loadSavedFullscreen()],
+    ]);
+    /** Max background FPS. Undefined keeps the hidden-tab cap of 30. 0 is Unlimited. */
+    backgroundFpsLimit?: number;
     /** The palette starts at the saved brightness too, before the first icon is drawn. */
     private readonly paletteSeeded = applyPaletteBrightness(gammaFromScreenBrightness(loadScreenBrightness()));
     /** Minimap and world map tiles are drawn in the map workers, which keep their own palette. */
@@ -651,9 +691,12 @@ export class OsrsClient {
     settings: {
         leftClickOpensMenu: boolean;
         tapToDrop: boolean;
+        /** "Scroll wheel can change zoom distance": false while varbit 6357 is set. */
+        scrollWheelZoomEnabled: boolean;
     } = {
         leftClickOpensMenu: false,
         tapToDrop: false,
+        scrollWheelZoomEnabled: true,
     };
     minimenuBlockModes: number[] = [];
     minimenuOrderEdit: boolean = false;
@@ -1402,7 +1445,11 @@ export class OsrsClient {
             },
             true,
         );
+        this.bindFullscreen();
         this.inputManager.onRemappedHotkey = (event) => this.handleHotkeys(event);
+        this.inputManager.onIdleLogout = () => {
+            if (this.isLoggedIn()) this.performLogout();
+        };
         this.varcPersistence = new VarcPersistence({
             getVarManager: () => this.varManager,
         });
@@ -1836,8 +1883,7 @@ export class OsrsClient {
             getPlayerDesign: () => this.playerDesign,
             getObjTypeLoader: () => this.objTypeLoader,
             getLeftClickOpensMenu: () => this.settings.leftClickOpensMenu,
-            openWidgetMenuAt: (canvasX, canvasY) =>
-                (this.renderer?.canvas as any)?.__inputBridge?.openMenuAt?.(canvasX, canvasY),
+            openWidgetMenuAt: (canvasX, canvasY) => openWidgetMenuAt(this.renderer, canvasX, canvasY),
             getInventory: () => this.inventory,
             getMinimapZoomEnabled: () => this.minimapZoomEnabled,
             getMenuOpen: () => this.menuOpen,
@@ -2096,8 +2142,8 @@ export class OsrsClient {
                 applyWildernessHudLayout(self.widgetManager, self.varManager, scriptId);
                 self.clientPlugins.onScriptFinished(scriptId);
             },
-            onScriptPre: (scriptId: number, vm?: Cs2Vm) => {
-                self.clientPlugins.onScriptPreFired(scriptId, vm);
+            onScriptPre: (scriptId: number, vm?: Cs2Vm, intArgs?: readonly number[], objectArgs?: readonly any[]) => {
+                self.clientPlugins.onScriptPreFired(scriptId, vm, intArgs, objectArgs);
             },
             clientRevision: 235,
             // Canvas dimensions as defined by the renderer's current UI layout space.
@@ -2430,6 +2476,7 @@ export class OsrsClient {
             },
             setGameOption: (optionId: number, value: number) => {
                 self.gameOptions.set(optionId, value);
+                applyTouchGameOption(self.inputManager, optionId, value);
 
                 // Modern OSRS: CS2 scripts call gameoption_set with values from enum_981 lookup
                 // enum_981 maps percentage (0-100 varp) → 0-100 output (non-linear curve)
@@ -2503,6 +2550,25 @@ export class OsrsClient {
                         break;
                     case DEVICE_OPTION_SCREEN_BRIGHTNESS:
                         self.applyScreenBrightness(storedValue);
+                        break;
+                    case DEVICE_OPTION_FOREGROUND_FPS:
+                        self.applyForegroundFps(storedValue);
+                        break;
+                    case DEVICE_OPTION_VIEW_DISTANCE:
+                        if (viewDistanceChosen(self.cs2Vm.runningScriptIds())) {
+                            chooseViewDistance(self.runeLite.configManager, storedValue);
+                        }
+                        break;
+                    case DEVICE_OPTION_AFK_MINUTES:
+                        self.inputManager.setIdleLogoutMinutes(storedValue);
+                        saveAfkMinutes(storedValue);
+                        break;
+                    case DEVICE_OPTION_BACKGROUND_FPS:
+                        self.applyBackgroundFps(storedValue);
+                        break;
+                    case DEVICE_OPTION_FULLSCREEN:
+                        saveFullscreen(storedValue);
+                        self.applyFullscreen(storedValue);
                         break;
                 }
             },
@@ -2593,6 +2659,15 @@ export class OsrsClient {
         menuClickListeners.add(menuClick);
         this.serverSubscriptions.push(() => menuClickListeners.delete(menuClick));
 
+        this.serverSubscriptions.push(onClientPreferencesChangedElsewhere(() => {
+            // Another tab signed in or out: the Play screen shows the account it would log in to.
+            // A form the player opened here stays.
+            const { loginIndex } = this.loginState;
+            if (loginIndex === LoginIndex.WELCOME || loginIndex === LoginIndex.WELCOME_DISPLAY_NAME) {
+                this.loginState.showRememberedLogin();
+            }
+        }));
+
         this.initCustomInterfaces();
         this.initWidgetInteractionController();
         this.initSpellSelectionController();
@@ -2657,6 +2732,8 @@ export class OsrsClient {
                 this.mobileChatKeyboard.showFromGesture();
             };
         }
+        this.inputManager.keepsTouchHover = () =>
+            this.menuOpen || !!(this.renderer?.canvas as any)?.__ui?.menu?.open;
         this.inputManager.onCanvasTouchTap = (x, y) => {
             switch (keyboardTapAt(x, y)) {
                 case "button":
@@ -4611,6 +4688,7 @@ export class OsrsClient {
                 const pane = this.widgetManager ? this.mapGameframeTargetUid(LOGOUT_TAB_PANE_UID) : -1;
                 return pane < 0 ? undefined : this.widgetManager.getSubInterface(pane)?.group ?? -1;
             },
+            closeModal: () => this.closeModalInterface(),
             // Mounted as the server's own interfaces are, so a change of layout carries it over.
             mountSwitcher: (hidden) => {
                 const mounted = this.serverSubInterfaces.get(LOGOUT_TAB_PANE_UID)?.payload;
@@ -4980,6 +5058,35 @@ export class OsrsClient {
         this.audioVarp.applyMasterVolume();
     }
 
+    /**
+     * Full screen (setting 241, device option 17). The cache script flips the option inside the
+     * click. A reload cannot enter fullscreen until the next click, and that click is left to
+     * finish first so turning the row off does not flash the window open.
+     */
+    private bindFullscreen(): void {
+        if (typeof document === "undefined") return;
+        document.addEventListener("fullscreenchange", () => {
+            if (document.fullscreenElement != null) return;
+            if ((this.deviceOptions.get(DEVICE_OPTION_FULLSCREEN) ?? 0) !== 1) return;
+            this.deviceOptions.set(DEVICE_OPTION_FULLSCREEN, 0);
+            saveFullscreen(0);
+        });
+        if (loadSavedFullscreen() !== 1 || typeof window === "undefined") return;
+        const onGesture = () => {
+            window.removeEventListener("pointerdown", onGesture, true);
+            queueMicrotask(() => this.applyFullscreen(this.deviceOptions.get(DEVICE_OPTION_FULLSCREEN) ?? 0));
+        };
+        window.addEventListener("pointerdown", onGesture, true);
+    }
+
+    private applyFullscreen(value: number): void {
+        if (typeof document === "undefined") return;
+        const action = fullscreenChange(value, document.fullscreenElement != null);
+        const request = document.documentElement.requestFullscreen?.bind(document.documentElement);
+        if (action === "enter" && request) void request().catch(() => {});
+        else if (action === "exit") void document.exitFullscreen?.().catch(() => {});
+    }
+
     /** The Settings "Screen brightness" slider (device option 6, 0..100): saved, and the scene's gamma follows. */
     applyScreenBrightness(value: number): void {
         const brightness = normalizeScreenBrightness(value);
@@ -5001,6 +5108,32 @@ export class OsrsClient {
         return this.deviceOptions.get(DEVICE_OPTION_SCREEN_BRIGHTNESS) ?? loadScreenBrightness();
     }
 
+    /** Max foreground FPS. 999 is Unlimited and adds no cap. An unset option is left alone. */
+    applyForegroundFps(value: number): void {
+        const cap = foregroundFpsCap(value);
+        if (cap === null) return;
+        this.setTargetFps(cap);
+        saveForegroundFps(value);
+    }
+
+    /** Max background FPS while the tab is hidden. 999 is Unlimited. An unset option keeps 30. */
+    applyBackgroundFps(value: number): void {
+        const cap = foregroundFpsCap(value);
+        if (cap === null) return;
+        this.backgroundFpsLimit = cap;
+        saveBackgroundFps(value);
+    }
+
+    /** Saved All Settings values, applied once the renderer and the performance config exist. */
+    private applySavedDisplayOptions(): void {
+        const fps = loadSavedForegroundFps();
+        if (fps > 0) this.applyForegroundFps(fps);
+        const background = loadSavedBackgroundFps();
+        if (background > 0) this.applyBackgroundFps(background);
+        const minutes = this.deviceOptions.get(DEVICE_OPTION_AFK_MINUTES) ?? 0;
+        if (minutes > 0) this.inputManager.setIdleLogoutMinutes(minutes);
+    }
+
     private applyInterfaceScalingPercentDeviceOption(value: number): void {
         this.audioVarp.applyInterfaceScalingPercentDeviceOption(value);
     }
@@ -5015,6 +5148,8 @@ export class OsrsClient {
         const varManager = this.varManager;
         if (!varManager) return;
         this.settings.leftClickOpensMenu = varManager.getVarp(VARP_MOUSE_BUTTONS) === 1;
+        this.settings.scrollWheelZoomEnabled = varManager.getVarbit(VARBIT_CAMERA_ZOOM_MOUSE_DISABLED) !== 1;
+        this.inputManager.setMinimenuLongPressMs(varManager.getVarbit(VARBIT_MINIMENU_LONG_PRESS) ?? 0);
         const mouseCamEnabled = varManager.getVarbit(VARBIT_MOUSECAM_DISABLED) !== 1;
         if (this.mouseCamEnabled !== mouseCamEnabled) this.mouseCamEnabled = mouseCamEnabled;
         ClientState.followerOpsLowPriority = varManager.getVarbit(VARBIT_FOLLOWEROPS_DEPRIORITISED) === 1;
@@ -6108,7 +6243,7 @@ export class OsrsClient {
             this.loginState.username.trim(),
             this.loginState.password,
             revision,
-            this.loginState.rememberUsername ? LOGIN_FLAG_REMEMBER : 0,
+            this.loginState.rememberUsername ? LOGIN_FLAG_REMEMBER : LOGIN_FLAG_SESSION,
         );
     }
 
@@ -6133,11 +6268,22 @@ export class OsrsClient {
     /**
      * Keeps the remembered-login token the server sent with an accepted login, or forgets this
      * server's remembered account after a login without "Remember username". A password login
-     * replaces (and revokes) whatever this browser remembered before.
+     * replaces (and revokes) whatever this browser remembered before. A reconnect only renews its
+     * own entry: another tab may have remembered a different account since. `loginFlags` are the
+     * login's LOGIN_FLAG_*; a LOGIN_FLAG_SESSION token is never kept here.
      */
-    onLoginAccepted(loginToken: string | undefined, displayName: string | undefined): void {
+    onLoginAccepted(loginToken: string | undefined, displayName: string | undefined, loginFlags: number): void {
         const state = this.loginState;
+        state.password = "";
         const previous = state.getRememberedLogin();
+        if (loginFlags & LOGIN_FLAG_SESSION) loginToken = undefined;
+        if (loginFlags & LOGIN_FLAG_RECONNECT) {
+            const username = displayName || state.username.trim();
+            if (loginToken && previous?.username.toLowerCase() === username.toLowerCase()) {
+                state.rememberLogin(username, loginToken);
+            }
+            return;
+        }
         if (previous && !state.loginWithToken) forgetRememberedLogin(previous.username, previous.token);
         if (loginToken) {
             state.rememberLogin(displayName || state.username.trim(), loginToken);
@@ -6279,9 +6425,19 @@ export class OsrsClient {
         this.loginState.loginWithToken = false;
         if (usedToken && errorCode === LoginErrorCode.INVALID_CREDENTIALS) {
             // The remembered login expired or was signed out: ask for the password instead.
-            this.loginState.forgetRememberedLogin();
+            // Another tab may have remembered a different account since.
+            const username = this.loginState.username.trim().toLowerCase();
+            if (this.loginState.getRememberedLogin()?.username.toLowerCase() === username) {
+                this.loginState.forgetRememberedLogin();
+            }
             this.loginState.promptCredentials(true);
             this.loginState.setResponse("", "Your saved login has expired.", "Please enter your password.", "");
+            this.updateGameState(GameState.LOGIN_SCREEN);
+            return;
+        }
+        if (errorCode === LoginErrorCode.INVALID_CREDENTIALS && getSessionLoginFlags() & LOGIN_FLAG_RECONNECT) {
+            this.loginState.promptCredentials(true);
+            this.loginState.setResponse("", "Your session has ended.", "Please enter your password.", "");
             this.updateGameState(GameState.LOGIN_SCREEN);
             return;
         }
@@ -6677,6 +6833,7 @@ export class OsrsClient {
 
             case "open_server_list":
                 this.loginState.serverListOpen = true;
+                this.loginState.serverListPage = 0;
                 this.loginState.serverSwitchConfirm = null;
                 this.loginState.virtualKeyboardVisible = false;
                 this.loginRenderer
@@ -6898,6 +7055,7 @@ export class OsrsClient {
 
                 // Show denial message to player via game message (type 0)
                 chatHistory.addMessage("game", reason);
+                this.inputManager.noteIdleLogoutRefused();
             }
         });
 
@@ -7346,7 +7504,7 @@ export class OsrsClient {
 
             // Phase 6: Loading sounds (audio systems)
             await showPhase(55, "Loading sounds...");
-            this.soundEffectLoader = new SoundEffectLoader(cache.info, this.cacheSystem);
+            this.soundEffectLoader = new SoundEffectLoader(cache.info, this.cacheSystem, audioDecoder);
             this.soundEffectSystem = this.soundEffectLoader.available()
                 ? new SoundEffectSystem(this.soundEffectLoader)
                 : undefined;
@@ -8147,6 +8305,7 @@ export class OsrsClient {
 
     private applyDisplayDefaults(): void {
         this.renderDistance = clampRenderDistance(this.renderDistance);
+        this.applySavedDisplayOptions();
         try {
             if (this.renderer) {
                 this.renderer.fpsLimit = this.targetFps;
@@ -9117,7 +9276,7 @@ export class OsrsClient {
                     orientation: (target.orientation + upd.positionDelta.orientation) & 2047,
                 };
                 if (upd.updateType === 2) {
-                    entity.queuePosition(newPos);
+                    entity.queuePosition(newPos, getClientCycle() | 0);
                 } else {
                     entity.setPosition(newPos);
                 }

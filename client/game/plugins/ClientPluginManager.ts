@@ -337,8 +337,11 @@ export interface ClientPlugin {
      * A clientscript is about to run, before pre-script listeners such as Bank Tags' (RuneLite's
      * ScriptPreFired with a subscriber priority above theirs).
      */
-    /** `vm` is set when the script was invoked by another and its arguments are still on the stacks. */
-    onScriptPreFired?(scriptId: number, vm?: Cs2Vm): void;
+    /**
+     * `vm` is set when the script was invoked by another and its arguments are still on the stacks;
+     * a top-level run gives its arguments as `intArgs` and `objectArgs` instead.
+     */
+    onScriptPreFired?(scriptId: number, vm?: Cs2Vm, intArgs?: readonly number[], objectArgs?: readonly any[]): void;
     /** A clientscript ran `runelite_callback`. */
     onScriptCallback?(event: ScriptCallbackEvent): void;
     /** A widget was dropped on another; return true to keep the drag from the server. */
@@ -655,8 +658,8 @@ export class ClientPluginManager {
         for (const plugin of this.implementing("onScriptFinished")) plugin.onScriptFinished!(scriptId);
     }
 
-    onScriptPreFired(scriptId: number, vm?: Cs2Vm): void {
-        for (const plugin of this.implementing("onScriptPreFired")) plugin.onScriptPreFired!(scriptId, vm);
+    onScriptPreFired(scriptId: number, vm?: Cs2Vm, intArgs?: readonly number[], objectArgs?: readonly any[]): void {
+        for (const plugin of this.implementing("onScriptPreFired")) plugin.onScriptPreFired!(scriptId, vm, intArgs, objectArgs);
     }
 
     onScriptCallback(event: ScriptCallbackEvent): void {

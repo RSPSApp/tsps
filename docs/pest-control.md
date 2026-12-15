@@ -82,6 +82,36 @@ Rub, in the inventory or worn, is `pestcontrol/VoidSeal.PestControl.js`. From rs
 Ours: portals, the Void Knight and the Squire are never hit. The Wiki says "nearby Pests", and
 no capture shows a portal next to the player taking the seal's spotanim.
 
+## Dodgy Squire
+
+`plugins/minigames/pestcontrol/DodgySquire.PestControl.js`. The Dodgy Squire, just north of the
+outpost bank, buys Void Knight equipment back for Commendation points.
+
+- **Rates** (Wiki, Dodgy Squire): 80% of the reward shop price. Mace, top and robe 200, gloves 120,
+  each helm 160, elite top and robe 360. (l) pieces pay the same; the trouver parchment is not
+  refunded. Void seals, (broken) pieces and anything else get "That's not really the sort of stuff
+  I want." (chatcon1; rsprox.net recording 4013 tick 43 with a seal(7), local 1001545 with a
+  seal(8). The Wiki transcript's line has no full stop; both recordings send one.)
+- **Use a piece on him** (rec 4013 t856-901): the objectbox "<item>:<br>The squire offers you N
+  Commendation points.", then the menu "<item>: Exchange for N points?" with Accept and Decline.
+  Accept removes the piece from its slot, adds the points and he says "Deal!" (chathap1). Decline
+  closes the chat. Live doesn't send the points varp (261) here; the reward shop sends it when it opens.
+- **Talk-to** (rec 4013 t135-167): "Psst! Got any Void kit you don't want? ..." (chatshifty2), then
+  "What if I do?" / "No, I don't.". After "What if I do?" (the player's chatquiz1) and his answer
+  (chatshifty3), the chat ends with no Void kit. With Void kit, the objectbox "You show the squire
+  some of your Void kit." shows the eligible piece nearest the bottom-right of the inventory (Wiki
+  transcript), then the same offer and menu follow.
+- **Points limit** (Wiki transcript): when the piece would take the player past 4,000 points he
+  first says "Just so you know, you've got a lot of Commendation points already, so I can't pay you
+  my usual rate.", and the offer is only what still fits. Ours: that line's chathead and the
+  player's "No, I don't." keep the default chathead (neither is recorded).
+
+Free PvP preset copies are excluded from both Talk-to selection and item-use offers.
+Accept checks the actual inventory slot again, including its preset metadata, so replacing
+an offered earned piece with a same-ID free copy cannot pay permanent points. Ordinary
+earned untradeable Void remains refundable at the existing rates; only the existing preset
+marker is barred. See [issue #7742](https://github.com/RSPSApp/tsps/issues/7742).
+
 ## Score board
 
 The outpost's Score board (`pest_scores`, loc 27780, "View") shows how many games the player

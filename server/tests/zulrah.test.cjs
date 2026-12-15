@@ -818,15 +818,12 @@ test('the Port Tyras gate is checked too: before Regicide stage 10 the boat is r
   fight.end();
 });
 
-test('the real Regicide quest allows boarding at the Port Tyras milestone (stage 10), not only on completion', () => {
-  const { ObjectIdentifiers } = PluginManager.getCoreApi();
+test('the real Regicide quest allows boarding from the Port Tyras milestone (stage 10), not only on completion', () => {
   const events = new Map();
-  let interact = null;
   const base = {
     core: PluginManager.getCoreApi(),
     onCustomEvent: (name, handler) => (events.get(name) ?? events.set(name, []).get(name)).push(handler),
     emitCustomEvent: (name, payload) => { for (const handler of events.get(name) ?? []) handler(payload); },
-    onObjectInteraction: (handler) => { interact = handler; },
     persistAttribute() {},
   };
   const api = new Proxy(base, { get: (target, key) => (key in target ? target[key] : () => {}) });
@@ -847,10 +844,8 @@ test('the real Regicide quest allows boarding at the Port Tyras milestone (stage
     sendMessage() {},
   };
 
-  // Reach the camp the way Regicide does: stage 9, then the dense forest crossing sets stage 10.
-  regicide.setStage(player, 9);
-  interact({ player, objectId: ObjectIdentifiers.DENSE_FOREST_4, location: { x: 2303, y: 3214, z: 0 }, handled: false });
-  assert.equal(regicide.getStage(player), 10, 'the crossing is the Port Tyras milestone');
+  // The forest crossing into Tyras Camp (3999) sets stage 10: tests/regicide-obstacles.test.cjs plays it.
+  regicide.setStage(player, 10);
   assert.equal(regicide.isComplete(player), false, 'Regicide is still unfinished');
 
   const previous = Shared.api();

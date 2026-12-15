@@ -300,6 +300,14 @@ test("Magical Poison, Clear Mind, Down to Earth and Earth's Fury act when the bo
   assert.deepEqual(calls.stun, [8], "an Agility 1 target never dodges");
 });
 
+test("Annihilate does not proc an enchanted bolt", () => {
+  rollRandom(0);
+  world.traits = { enchantedBoltEffectChanceMultiplier: 0 };
+  const shot = shoot(createPlayer({ ammo: Items.DIAMOND_BOLTS_E_ }), createNpc(), { damage: 10 });
+  assert.equal(shot.event.damage.getDamage(), 10);
+  assert.equal(shot.event.target.graphics.length, 0);
+});
+
 test("only crossbows trigger bolt effects, and plain bolts have none", () => {
   rollRandom(0);
   assert.equal(shoot(createPlayer({ ammo: Items.RUNITE_BOLTS }), createNpc(), { damage: 3 }).event.damage.getDamage(), 3);

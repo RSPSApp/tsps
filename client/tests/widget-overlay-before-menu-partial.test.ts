@@ -31,9 +31,9 @@ const statusBars = {
     signature: () => "bars",
     draw: () => { draws.push({ name: "bars", clip: clipNow() }); return [LEFT_BAR, RIGHT_BAR]; },
 };
-const opponentInfo = {
-    signature: () => "opponent",
-    draw: () => { draws.push({ name: "opponent", clip: clipNow() }); return [{ x: 10, y: 10, w: 100, h: 40 }]; },
+const panel = {
+    signature: () => "panel",
+    draw: () => { draws.push({ name: "panel", clip: clipNow() }); return [{ x: 10, y: 10, w: 100, h: 40 }]; },
 };
 const tooltip = {
     drawBeforeMenu: true,
@@ -70,7 +70,7 @@ const fakeTree = (_glr: unknown, _root: unknown, opts: any) => {
 const pass = (rects: Rect[], redrawOverlays: boolean) => {
     draws.length = 0;
     // As draw() passes them: below-widget and before-menu overlays are filtered out of this list.
-    overlay.redrawDirtyRects(widgetManager, rects, [statusBars, opponentInfo], redrawOverlays, fakeTree);
+    overlay.redrawDirtyRects(widgetManager, rects, [statusBars, panel], redrawOverlays, fakeTree);
     return draws.slice();
 };
 
@@ -91,7 +91,7 @@ overlay.commitWidgetOverlayRects();
     assert.deepEqual(tips.map((t) => t.clip), [LEFT_BAR, RIGHT_BAR], "before-menu overlays: once per rect, clipped to it");
     const order = d.map((x) => x.name);
     assert.ok(order.indexOf("bars") < order.indexOf("tooltip"), "bars stay under the tooltip");
-    const opp = d.filter((x) => x.name === "opponent");
+    const opp = d.filter((x) => x.name === "panel");
     assert.equal(opp.length, 1, "above-tree overlays draw once, after the tree");
     assert.equal(opp[0].clip, undefined, "whole (their rects were merged into the cleared rects)");
     assert.equal(gl.enabled, false, "scissoring is off afterwards");
@@ -102,7 +102,7 @@ overlay.commitWidgetOverlayRects();
     for (let i = 0; i < 30; i++) pass([LEFT_BAR, RIGHT_BAR], true);
     for (let i = 0; i < 30; i++) pass([{ x: 600, y: 300, w: 20, h: 20 }], false);
     const rects = overlay.widgetOverlayRects as Rect[];
-    assert.equal(rects.length, 4, "two bar rects, one opponent rect, one tooltip rect");
+    assert.equal(rects.length, 4, "two bar rects, one panel rect, one tooltip rect");
     assert.ok(rects.some((r) => r.x === LEFT_BAR.x) && rects.some((r) => r.x === RIGHT_BAR.x), "both bars kept");
     assert.ok(rects.some((r) => r.x === 10), "the above-tree rect is kept when that layer is not redrawn");
 }
@@ -119,7 +119,7 @@ overlay.commitWidgetOverlayRects();
     const afterFallback = d.slice(d.indexOf(bars[1]) + 1).filter((x) => x.name === "tooltip");
     assert.equal(afterFallback.length, 1, "the tooltip is drawn over the fallback bar again");
     assert.deepEqual(afterFallback[0].clip, RIGHT_BAR);
-    assert.equal(d.filter((x) => x.name === "opponent").length, 1, "above-tree overlays still once");
+    assert.equal(d.filter((x) => x.name === "panel").length, 1, "above-tree overlays still once");
 }
 
 // A dirty rect that misses the bars does not redraw them.
@@ -149,6 +149,42 @@ overlay.commitWidgetOverlayRects();
     overlay.drawWidgetOverlaysBeforeMenu();
     assert.equal(draws.length, 1, "once per full pass");
     assert.equal(draws[0].clip, undefined, "unclipped in a full pass, as before");
+}
+
+// While the Choose Option menu is open and nothing else changes, only the menu is drawn: over
+// itself, with the overlays above the tree put back over it, and presented when it looks different.
+{
+    const MENU = { x: 60, y: 20, w: 100, h: 80 }, SUB = { x: 160, y: 40, w: 60, h: 40 };
+    const presented: Rect[][] = [];
+    overlay.presentOverlayCanvas = (full: boolean, rects: Rect[]) => { assert.equal(full, false); presented.push(rects.slice()); };
+    overlay.currentWidgetOverlays = [statusBars, panel];
+    overlay.aboveOverlayRects = [{ x: 10, y: 10, w: 101, h: 41 }];
+    const rt: any = { openSubMenuIndex: -1, menuScroll: 0, submenuScroll: 0 };
+    // No menu entries here, so the menu itself draws nothing; its runtime state is this one.
+    overlay.glRenderer.canvas.__ui = { get __menuRt() { return rt; }, set __menuRt(_value) {} };
+    overlay.updateMenuRects(MENU);
+    assert.deepEqual(overlay.menuRects, [MENU]);
+
+    draws.length = 0;
+    overlay.drawMenuAlone(widgetManager, undefined, false);
+    assert.deepEqual(draws, [{ name: "panel", clip: MENU }], "the overlay above the menu comes back, clipped to it; nothing else draws");
+    assert.equal(presented.length, 0, "an unchanged menu is not presented");
+    overlay.drawMenuAlone(widgetManager, undefined, true);
+    assert.deepEqual(presented, [[MENU]], "a changed one is, in its own rect");
+
+    rt.openSubMenuIndex = 0; rt.subRect = SUB;
+    overlay.updateMenuRects(MENU);
+    assert.deepEqual(overlay.menuRects, [MENU, SUB], "an open submenu counts");
+    assert.equal(overlay.menuNeedsRestore, false);
+    rt.openSubMenuIndex = -1; rt.subRect = undefined;
+    overlay.updateMenuRects(MENU);
+    assert.deepEqual(overlay.menuRects, [MENU, SUB], "a closed one is still on the canvas");
+    assert.equal(overlay.menuNeedsRestore, true, "so the next pass redraws what it covered");
+    overlay.updateMenuRects(MENU);
+    assert.deepEqual(overlay.menuRects, [MENU], "once");
+    assert.equal(overlay.menuNeedsRestore, false);
+    overlay.updateMenuRects(undefined);
+    assert.deepEqual(overlay.menuRects, []);
 }
 
 console.log("widget overlay partial redraw (anchored + before-menu) test passed");

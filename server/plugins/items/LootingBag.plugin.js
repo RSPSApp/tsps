@@ -545,15 +545,20 @@ function bankSlot(player, bag, slot, amount) {
 
 function emptyContainers({ player }) {
   if (!core.Bank.isOpen(player)) return;
-  for (const bag of player.getInventory().getValidItems().filter(isBag)) bankAll(player, bag);
+  for (const bag of player.getInventory().getValidItems().filter(isBag)) {
+    if (core.PluginManager.emitCanUseItem(player, bag.getId(), "action", "Empty") === false) continue;
+    bankAll(player, bag, true);
+  }
   refreshBank(player);
   const bag = bagFor(player);
   if (bag && bankViewing(player)) sendContents(player, bag);
 }
 
-function bankAll(player, bag) {
-  while (bagItems(bag).length) {
-    if (!bankSlot(player, bag, 0, bagItems(bag)[0].amount)) break;
+function bankAll(player, bag, skipBlocked = false) {
+  for (let slot = 0; slot < bagItems(bag).length;) {
+    if (bankSlot(player, bag, slot, bagItems(bag)[slot].amount)) continue;
+    if (!skipBlocked) break;
+    slot++;
   }
 }
 

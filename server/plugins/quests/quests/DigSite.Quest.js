@@ -9,8 +9,8 @@
  * - Shafts: Terry, the invitation, the winches, Doug, the blast and the stone tablet.
  * - Chemicals: the chest, the barrel, the compound and its mishaps.
  *
- * Not built: the training, level 1 and level 2 digs, and the curator's reward for showing him
- * the level 3 certificate.
+ * Not built: the training, level 1 and level 2 digs. Showing a certificate to the curator
+ * takes it, and a level 3 certificate is a chocolate cake or a fruit blast.
  */
 const S = require("../digsite/State.DigSite");
 const Exams = require("../digsite/Exams.DigSite");
@@ -79,6 +79,8 @@ function grantReward(player) {
   player.getSkillManager().addExperiences(Skill.MINING, MINING_XP);
   player.getSkillManager().addExperiences(Skill.HERBLORE, HERBLORE_XP);
   S.give(player, ItemIdentifiers.GOLD_BAR, GOLD_BARS);
+  // Here and not in Terry's hand-in, so a completion from ::quest or a quest pack sends them too.
+  S.syncVarbits(player);
 }
 
 function arceniaSpawns() {

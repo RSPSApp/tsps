@@ -98,10 +98,13 @@ function getVisibleContentBounds(host: LoginRendererHost) {
             host.containerX + host.containerWidth,
             getVisibleLayoutRightEdge(host),
         );
+        // Inside the notch, rounded corners and home indicator: the two controls sit in the
+        // bottom corners, exactly where a phone's screen is cut away.
+        const safe = host.safeInsets;
         return {
-            left: (host.containerX - host.contentOriginX) / scale,
-            right: (rightEdge - host.contentOriginX) / scale,
-            bottom: (host.canvasHeight - host.contentOriginY) / scale,
+            left: (host.containerX + safe.left - host.contentOriginX) / scale,
+            right: (rightEdge - safe.right - host.contentOriginX) / scale,
+            bottom: (host.canvasHeight - safe.bottom - host.contentOriginY) / scale,
         };
 
 }
@@ -244,6 +247,25 @@ export function withContentTransform(host: LoginRendererHost, ctx: RenderContext
 export const REMEMBER_USERNAME_TEXT = "Remember username: ";
 export const LOGIN_FORM_REMEMBER_Y = 281;
 export const LOGIN_FORM_BUTTON_Y = 321;
+
+/** Baseline of the login form's Username line; Password is one 15px line below. */
+export const LOGIN_FORM_FIELD_Y = 201 + 15 + 15 + 10;
+/**
+ * Ours: how far a touch reaches beyond the two 15px field lines. A finger could not pick one
+ * of two lines 14 CSS px tall, so Username also takes the message lines above it and Password
+ * the gap down to the Remember username row. The line between the two fields does not move.
+ */
+const LOGIN_FIELD_TOUCH_ABOVE = 32;
+const LOGIN_FIELD_TOUCH_BELOW = 6;
+
+/** The login form field at a content-space y: 0 Username, 1 Password. */
+export function loginFormFieldAt(y: number, touch: boolean): 0 | 1 | undefined {
+    const split = LOGIN_FORM_FIELD_Y + 3;
+    const top = split - 15 - (touch ? LOGIN_FIELD_TOUCH_ABOVE : 0);
+    const bottom = split + 15 + (touch ? LOGIN_FIELD_TOUCH_BELOW : 0);
+    if (y < top || y >= bottom) return undefined;
+    return y < split ? 0 : 1;
+}
 
 /**
  * Remembered-account screen, laid out like live's launcher login (measured from a live

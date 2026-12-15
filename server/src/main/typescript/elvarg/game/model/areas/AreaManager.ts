@@ -70,6 +70,8 @@ export class AreaManager {
             // (Pest Control), which is only detectable against what was recorded.
             c.setArea(area);
             const processedArea = area;
+            // Before process too: the Wilderness PvP layout (script 386) reads the icon's varbit.
+            AreaManager.syncMultiIcon(c);
             PluginManager.callArea(area, "process", c);
             if (c.getArea() !== processedArea) {
                 area = c.getArea();
@@ -83,15 +85,8 @@ export class AreaManager {
             }
         }
 
-        // Handle multiicon update..
-        if (c.isPlayer()) {
-            let player = c.getAsPlayer();
-            const multiIcon = AreaManager.inMulti(c) ? 1 : 0;
-
-            if (player.getMultiIcon() != multiIcon) {
-                player.setMultiIcon(multiIcon);
-            }
-        }
+        // Again after process, which may have moved the actor.
+        AreaManager.syncMultiIcon(c);
 
         // Update area..
         c.setArea(area);
@@ -104,6 +99,16 @@ export class AreaManager {
             z: hintZ,
         });
 
+    }
+
+    /** The only place the multi-combat icon (varbit 4605) is set; it is sent only on a change. */
+    private static syncMultiIcon(c: Mobile): void {
+        if (!c.isPlayer()) return;
+        const player = c.getAsPlayer();
+        const multiIcon = AreaManager.inMulti(c) ? 1 : 0;
+        if (player.getMultiIcon() != multiIcon) {
+            player.setMultiIcon(multiIcon);
+        }
     }
 
     public static inMulti(c: Mobile): boolean {

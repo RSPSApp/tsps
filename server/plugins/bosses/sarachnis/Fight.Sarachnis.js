@@ -208,7 +208,9 @@ function sprintToCorner(npc, state) {
         x += Math.sign(target.getX() - x);
         y += Math.sign(target.getY() - y);
       }
-      npc.moveTo(new core.Location(x, y, at.getZ()));
+      // Captured (3932): each hop is a teleport with the jump flag clear, never a del/add, so
+      // clients walk her there in view; a plain moveTo hides her every hop.
+      npc.teleportInView(new core.Location(x, y, at.getZ()));
       // Captured: the 543 spider sound rides most of the hops (submission 3932).
       castSound(npc, SOUND.web);
     }

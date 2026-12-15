@@ -465,7 +465,7 @@ class ZebakRoom extends Raid.Room {
       if (!cloud) continue;
       cloud.__toaScripted = true;
       cloud.__toaCloud = { delay: 4, target: null, switchTicks: Shared.random(10, 20), last: cloud.getLocation().clone() };
-      cloud.canWalkThroughNPCs = () => true;
+      cloud.setFlag("movement:walk-through-entities");
       this.clouds.add(cloud);
     }
     this.cloudsSouth = !this.cloudsSouth;
@@ -887,7 +887,7 @@ class ZebakRoom extends Raid.Room {
       if (!jug) continue;
       jug.__toaScripted = true;
       jug.__toaJug = { direction: null };
-      jug.canWalkThroughNPCs = () => true;
+      jug.setFlag("movement:walk-through-entities");
       this.jugs.add(jug);
       this.graphic(GRAPHIC.ROAR, tile);
       this.areaSound(SOUND.BOULDER_LAND, tile, 0, SOUND_RADIUS.BOULDER_LAND);
@@ -1042,7 +1042,7 @@ class ZebakRoom extends Raid.Room {
       wave.__toaScripted = true;
       wave.__toaWave = { north: south, tiles: WAVE_LIFE_TICKS };
       wave.setUntargetable(true);
-      wave.canWalkThroughNPCs = () => true;
+      wave.setFlag("movement:walk-through-entities");
       this.waves.add(wave);
     }
   }

@@ -16,6 +16,10 @@ export class CombatRange {
     public static readonly BUILT_INTO_SCENERY_FLAG = "combat:built-into-scenery";
 
     static canReach(attacker: Mobile, method: CombatMethod, target: Mobile): boolean {
+        return RegionManager.withProjectileActors([attacker, target], () => this.reaches(attacker, method, target));
+    }
+
+    private static reaches(attacker: Mobile, method: CombatMethod, target: Mobile): boolean {
         if (!attacker || !target || CombatPosition.area(attacker, target) !== CombatPosition.area(target, attacker)) {
             return false;
         }
@@ -35,7 +39,7 @@ export class CombatRange {
         const range = this.attackDistance(attacker, method, target);
         const overlapped = this.overlaps(attackerBounds, targetBounds);
         // Wiki (Aggressiveness): "The tile underneath the NPC itself is not part of the attack
-        // range", whatever its size; rsprox shows large NPCs step off first (Combat.processNpcUnderTarget).
+        // range", whatever its size; an NPC over its target steps off first (Combat.processNpcUnderTarget).
         // Attacks that do land under a boss (the Corporeal Beast's stomp) are the boss's own specials.
         if ((!differentFloor && overlapped) || this.distance(attackerBounds, targetBounds) > range) {
             return false;
@@ -84,6 +88,10 @@ export class CombatRange {
     }
 
     static route(attacker: Mobile, method: CombatMethod, target: Mobile): boolean {
+        return RegionManager.withProjectileActors([attacker, target], () => this.routes(attacker, method, target));
+    }
+
+    private static routes(attacker: Mobile, method: CombatMethod, target: Mobile): boolean {
         const attackerLocation = CombatPosition.location(attacker, target);
         const targetLocation = CombatPosition.location(target, attacker);
         if (attackerLocation.getZ() !== targetLocation.getZ() && CrossFloor.canCross(attackerLocation, targetLocation)) {
@@ -181,7 +189,8 @@ export class CombatRange {
         if (this.distance(sourceBounds, destinationBounds) > Math.max(0, range | 0)) {
             return false;
         }
-        return this.hasProjectileLine(sourceBounds, destinationBounds, source.getPrivateArea(), sourceLocation.getZ());
+        return RegionManager.withProjectileActors([source],
+            () => this.hasProjectileLine(sourceBounds, destinationBounds, source.getPrivateArea(), sourceLocation.getZ()));
     }
 
     /** Their footprints touch without overlapping. */

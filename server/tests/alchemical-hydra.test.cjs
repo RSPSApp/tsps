@@ -734,6 +734,7 @@ test('its death: the enraged death sequence now, the dead form 3 ticks later', (
   const event = { npc, preventDeath: false };
   Kills.beforeDeath(event);
   assert.equal(event.preventDeath, false);
+  assert.equal(event.animateAtOnce, true, "its death is its own: the engine's comes on T+1 even if it was walking");
   assert.equal(npc.anims.at(-1), Common.ids.seqs.deathStart);
   assert.equal(npc.getId(), Common.ids.npcs.enraged);
   flush();

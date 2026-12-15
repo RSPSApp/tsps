@@ -13,6 +13,24 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { DuelState } = require("../dist/game/content/Duelling");
 const DuelArena = require("../plugins/minigames/DuelArena.plugin");
 
+/**
+ * Loads the plugins (once per process) as a world with Tutorial Island off: the shipped world.json
+ * runs the island, where the Ironman tutor asks for the mode, and these tests are of the mainland choice.
+ */
+function loadPluginsWithoutTutorialIsland() {
+  const WorldDefinition = require("../dist/game/definition/WorldDefinition");
+  const read = WorldDefinition.readWorldConfig;
+  WorldDefinition.readWorldConfig = (...args) => {
+    const world = read(...args) ?? {};
+    return { ...world, plugins: { ...(world.plugins ?? {}), TutorialIsland: false } };
+  };
+  try {
+    PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  } finally {
+    WorldDefinition.readWorldConfig = read;
+  }
+}
+
 let core;
 let harnessApi;
 const hooks = {};
@@ -303,10 +321,10 @@ test('only Ultimate Ironmen are refused item-set packing', () => {
 
 test("a Hardcore Ironman's dangerous death makes them a standard Ironman; a safe death doesn't", () => {
   const safe = account("safe", "hardcore");
-  hooks.onPlayerDeath({ player: safe, killer: null, itemsLost: false, handled: false });
+  custom["player:died"]({ player: safe, killer: null, itemsLost: false });
   assert.equal(safe.getAttribute("ironman:mode"), "hardcore");
   const hcim = account("hcim", "hardcore");
-  hooks.onPlayerDeath({ player: hcim, killer: null, itemsLost: true, handled: false });
+  custom["player:died"]({ player: hcim, killer: null, itemsLost: true });
   assert.equal(hcim.getAttribute("ironman:mode"), "ironman");
   assert.deepEqual([hcim.varbits.get(1777), hcim.varbits.get(5403), hcim.varbits.get(1776)], [1, 1, 1]);
   assert.ok(hcim.varbits.get(5405) > 8000, "the downgrade date in days since 27 Feb 2002");
@@ -465,7 +483,7 @@ test("Ironmen use GE only for single-bond buys, with safe collection", async t =
   const { PlayerSession } = require("../dist/net/PlayerSession");
   const { ClientConnection } = require("../dist/net/NetworkBuilder");
   const PM = PluginManager;
-  PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  loadPluginsWithoutTutorialIsland();
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(3222, 3218);
   PM.emitServerStartup({});
@@ -766,10 +784,10 @@ test("a Group Ironman can loot a group mate they kill in the Wilderness", () => 
   assert.deepEqual(drop(outsider), [true, false]);
 });
 
-test('new mainland characters choose an account type without enabling Tutorial Island',async t=>{
+test('new mainland characters choose an account type on a world with Tutorial Island off',async t=>{
   process.env.DISABLE_PLAYER_BOTS='1';
   const PM=PluginManager,{PlayerSession}=require('../dist/net/PlayerSession'),{ClientConnection}=require('../dist/net/NetworkBuilder');
-  PM.loadFromDirectory(path.resolve(__dirname,'../plugins'));core.RegionManager.init();core.ObjectDefinition.init();PM.emitServerStartup({});
+  loadPluginsWithoutTutorialIsland();core.RegionManager.init();core.ObjectDefinition.init();PM.emitServerStartup({});
   t.after(()=>PM.emitServerShutdown({}));
   const pending='ironman:initial-setup-pending';let index=1700;
   const flush=()=>new Promise(resolve=>setImmediate(resolve));
@@ -807,6 +825,25 @@ test('new mainland characters choose an account type without enabling Tutorial I
     PM.emitCustomEvent('account:skip-onboarding',{player:f.p});await flush();await flush();
     assert.notEqual(f.p.getInterfaceId(),679,'designer closed');assert.notEqual(f.p.getInterfaceId(),890,'no Ironman setup after it');
     assert.notEqual(f.p.getAttribute(pending),true);assert.equal(require('../plugins/modes/ironman/Common.Ironman').modeOf(f.p),'none');
+  });
+  await t.test('Ironman setup resumes after the account setup provider releases its hold', async t => {
+    const f = actor(t);
+    const emit = PM.emitCustomEvent;
+    let held = true;
+    t.mock.method(PM, 'emitCustomEvent', (name, event) => {
+      if (name === 'account:creation-pending' && event.player === f.p && held) event.pending = true;
+      return emit.call(PM, name, event);
+    });
+    await login(f, true);
+    await appearance(f);
+    assert.notEqual(f.p.getInterfaceId(), 890);
+    assert.equal(f.p.getAttribute(pending), true);
+    held = false;
+    PM.emitCustomEvent('account:creation-complete', { player: f.p });
+    await flush();
+    assert.equal(f.p.getInterfaceId(), 890);
+    await button(f, 21);
+    assert.notEqual(f.p.getAttribute(pending), true);
   });
   await t.test('chat commands wait for the initial decision too: ::teleports cannot replace the designer or the setup',async t=>{
     const f=actor(t);await login(f,true);assert.equal(f.p.getInterfaceId(),679,'PRE: the designer is up');

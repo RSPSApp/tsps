@@ -127,6 +127,8 @@ function interfaceClick(event) {
 function attachBookcase(api) {
   api.persistAttribute(FOUND_ATTRIBUTE, []);
   api.onCustomEvent("inventory:acquired", recordAcquired);
+  // A book a quest owes the player counts as found before it is in their hands (Tarn's diary, on completion).
+  api.onCustomEvent("bookcase:book-found", recordAcquired);
   api.onCustomEvent("ge:offer-collected", recordCollected);
   api.onPlayerLogin(login);
   api.onObjectInteraction("Bookcase", { Search: search });

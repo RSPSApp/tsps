@@ -133,10 +133,10 @@ function treusFixture(t, { machinery = true, observeHits = true } = {}) {
   return {core,api,encounter,hooks,tasks,npcs,removed,retired,actor,player,record,p,boss,damage,rolled,projectiles,animations,sounds,graphics,tick,cycle:()=>cycle};
 }
 
-test('Treus stays on his spawn tile until attacked, including after the introduction', t => {
-  const f=treusFixture(t),state=f.encounter.start(f.p,f.boss,{introTicks:2});
+test('captured: Treus leaves his walled-in spawn tile on his own and lands where the player can reach him', t => {
+  const f=treusFixture(t),state=f.encounter.start(f.p,f.boss);
   assert.equal(f.hooks.area.canAttack(f.p,f.boss),false);
-  f.tick();assert.equal(state.phase,'intro');
+  f.tick();f.tick();assert.equal(state.phase,'intro');
   f.tick();assert.equal(state.phase,'visible');
   assert.equal(f.hooks.area.canAttack(f.p,f.boss),null);
   assert.equal(f.hooks.area.canFreeze(f.boss),false);
@@ -144,6 +144,13 @@ test('Treus stays on his spawn tile until attacked, including after the introduc
   assert.equal(f.boss.getLocation().toString(),'[2788, 4458, 0]');
   assert.deepEqual(f.hooks.controlledIds,[f.core.NpcIdentifiers.TREUS_DAYTH]);
   const method=new f.hooks.Method();assert.equal(method.canPursue(f.boss,f.p),true);assert.equal(method.canAttack(f.boss,f.p),true);assert.deepEqual(method.hits(f.boss,f.p),[]);
+  // RSProx: summon at T, fade-out at T+7 without any attack, visible again on open floor.
+  for(let i=0;i<3;i++){f.tick();assert.equal(state.phase,'visible',`still visible at T+${4+i}`);}
+  f.tick();assert.equal(state.phase,'fading','fades out at T+7');
+  let ticks=0;while(state.phase!=='visible'&&ticks++<30)f.tick();
+  assert.equal(state.phase,'visible');
+  assert.notEqual(f.boss.getLocation().toString(),'[2788, 4458, 0]');
+  assert.ok(f.encounter.reachable(f.p).some(at=>at.equals(f.boss.getLocation())),'lands on the player floor');
 });
 
 test('attacking starts repeated fades, damage cannot land while intangible, and HP survives transformations', t => {
@@ -161,10 +168,10 @@ test('attacking starts repeated fades, damage cannot land while intangible, and 
   assert.ok(f.encounter.reachable(f.p).some(at=>at.equals(landing)));
 });
 
-for(const hp of [100,10])test(`Treus visibility window shortens with ${hp} HP remaining`,t=>{
+for(const [hp,ticks] of [[100,16],[47,8],[10,5]])test(`captured: Treus visibility window is ${ticks} ticks with ${hp} HP remaining`,t=>{
   const f=treusFixture(t),s=f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();f.boss.setHitpoints(hp);
   f.hooks.hit({npc:f.boss,hit:{getAttacker:()=>f.p,setTotalDamage(){}}});
-  assert.equal(s.nextFade-f.cycle(),hp===100?16:2);
+  assert.equal(s.nextFade-f.cycle(),ticks);
 });
 
 for(const prayer of [false,true])test(`possessed pickaxe projectile rolls ranged damage, missiles prayer=${prayer}`,t=>{
@@ -190,15 +197,142 @@ for(const dodge of [false,true])test(`loading crane commits its target and hits 
   f.tick();assert.deepEqual(f.damage.map(x=>x.damage),[10], 'committed hit follows the player');
 });
 
-test('mine carts move along cache rails, damage on overlap, and stop pursuing off-track players',t=>{
+/** The task manager's pass between two world cycles: delays are honoured, finished tasks dropped. */
+function runTasks(f){for(const task of f.tasks.splice(0))if(task.isRunning()&&task.tick())f.tasks.push(task);}
+// rsprox rev 243 Haunted Mine run, ticks 1565-1600: the 2781-2795 cart. The fixture's cart runs 2783,4446-4453.
+test('a chamber cart sets off 2 ticks after the fighter steps on its run and rolls to the far end',t=>{
+  const f=treusFixture(t);f.p.setLocation(new f.core.Location(2798,4453,0));
+  f.encounter.start(f.p,f.boss,{introTicks:0});
+  const cart=f.npcs.find(n=>n.getId()===f.encounter.ids.cart),ys=[];
+  f.tick();f.tick();assert.equal(cart.getLocation().getY(),4446,'a cart does not move for a fighter off its run');
+  f.p.setLocation(new f.core.Location(2783,4453,0));f.tick();
+  for(let i=0;i<10;i++){f.tick();ys.push(cart.getLocation().getY());runTasks(f);}
+  assert.deepEqual(ys,[4446,4447,4448,4449,4450,4451,4452,4453,4453,4453],'2 ticks, then a tile a tick to the far end');
+  assert.equal(cart.isTeleportingWithoutJump(),true,'moved as a teleport without the jump flag');
+  assert.equal(f.animations.filter(a=>a.npc===cart).length,0,'recorded without an animation');
+  assert.equal(f.p.getLocation().getY(),4454,'the fighter at the far end is shoved one past it');
+});
+
+// Wiki (Treus Dayth): running across the tracks avoids the cart. Rev 243 run, ticks 1593-1600: a started cart rolls on.
+test('running across a run does not start its cart, and a started cart finishes its run',t=>{
+  const f=treusFixture(t);f.p.setLocation(new f.core.Location(2783,4453,0));
+  f.encounter.start(f.p,f.boss,{introTicks:0});
+  const cart=f.npcs.find(n=>n.getId()===f.encounter.ids.cart),y=()=>cart.getLocation().getY();
+  const off=()=>f.p.setLocation(new f.core.Location(2798,4453,0)),on=()=>f.p.setLocation(new f.core.Location(2783,4453,0));
+  f.tick();off();
+  for(let i=0;i<6;i++)f.tick();
+  assert.equal(y(),4446,'running across the run does not start the cart');
+  on();f.tick();f.tick();
+  assert.equal(y(),4446,'the 2-tick start counts from stepping on again');
+  f.tick();f.tick();
+  assert.equal(y(),4448,'two tiles into its run');
+  off();for(let i=0;i<4;i++)f.tick();
+  assert.equal(y(),4452,'rolling on with no fighter left on the run');
+  for(let i=0;i<4;i++)f.tick();
+  assert.equal(y(),4453,'to the far end, where it rests');
+  assert.equal(f.damage.length,0);
+});
+
+test('a chamber cart shoves the fighter a tile a tick, one past its end, with a hit and cart_hit every tick',t=>{
   const f=treusFixture(t);f.p.setLocation(new f.core.Location(2783,4450,0));
   t.mock.method(Math,'random',()=>0.999);
   f.encounter.start(f.p,f.boss,{introTicks:0});
+  const cart=f.npcs.find(n=>n.getId()===f.encounter.ids.cart),stumble=f.core.CacheDefinitions.getSeqId('human_stumble_back_continuous');
+  const rows=[];
+  for(let i=0;i<10;i++){
+    f.tick();
+    const slide=f.p.getForceMovement();
+    rows.push([cart.getLocation().getY(),f.p.getLocation().getY(),f.damage.length,slide?[slide.getSpeed(),slide.getReverseSpeed(),slide.getDirection()]:null]);
+    runTasks(f);
+  }
+  // Cart 4447 at +3; it reaches the fighter's tile at +6 and pushes them ahead of it to 4454.
+  assert.deepEqual(rows.map(r=>r.slice(0,3)),[[4446,4450,0],[4446,4450,0],[4447,4450,0],[4448,4450,0],[4449,4450,0],
+    [4450,4451,1],[4451,4452,2],[4452,4453,3],[4453,4454,4],[4453,4454,4]]);
+  assert.deepEqual(rows[5][3],[10,30,2],'exact move cycles 10 to 30, facing back at the cart (pushed north faces south)');
+  assert.ok(f.damage.every(hit=>hit.damage===9),'up to 9 a tick (Wiki)');
+  assert.equal(f.sounds.filter(s=>s.args[0]===1603).length,4,'cart_hit on every shove');
+  assert.equal(f.p.getAnimation()?.getId?.() ?? f.p.getAnimation(),stumble);
+  assert.equal(f.p.getForceMovement(),null,'free again once the cart has stopped');
+  f.p.setNeedsPlacement(false); // the tick's player update, which the fixture does not run
+  assert.equal(f.p.getMovementQueue().getMobility().canMove(),true);
+});
+
+test('a shoved fighter is held between shoves and let go on leaving the chamber',t=>{
+  const f=treusFixture(t);f.p.setLocation(new f.core.Location(2783,4448,0));
+  f.encounter.start(f.p,f.boss,{introTicks:0});
+  for(let i=0;i<4;i++)f.tick();
+  assert.equal(f.p.getLocation().getY(),4449,'shoved once');
+  assert.notEqual(f.p.getForceMovement(),null,'held: the cart is still coming');
+  assert.equal(f.p.getMovementQueue().getMobility().canMove(),false,'walk clicks do nothing mid-shove');
+  f.hooks.area.postLeave(f.p,false);
+  assert.equal(f.p.getForceMovement(),null);
+});
+
+test('a cart returns for the next fighter who steps on its run, pushing the other way',t=>{
+  const f=treusFixture(t);f.p.setLocation(new f.core.Location(2783,4452,0));
+  f.encounter.start(f.p,f.boss,{introTicks:0});
   const cart=f.npcs.find(n=>n.getId()===f.encounter.ids.cart);
-  for(let i=0;i<4;i++) {f.tick();assert.equal(cart.getLocation().getX(),2783);}
-  assert.ok(f.damage.some(x=>x.damage===9));
-  const at=cart.getLocation().clone();f.p.setLocation(new f.core.Location(2798,4453,0));f.tick();
-  assert.ok(cart.getLocation().equals(at),'a cart does not drive after a player who left the tracks');
+  for(let i=0;i<10;i++){f.tick();runTasks(f);}
+  assert.equal(cart.getLocation().getY(),4453);
+  assert.equal(f.p.getLocation().getY(),4454,'pushed along, one past the far end the cart now rests on');
+  f.p.setLocation(new f.core.Location(2783,4450,0));
+  for(let i=0;i<5;i++){f.tick();runTasks(f);}
+  assert.equal(cart.getLocation().getY(),4450);
+  assert.equal(f.p.getLocation().getY(),4449,'pushed south, ahead of the cart');
+  assert.equal(f.p.getForceMovement()?.getDirection(),0,'facing north, back at the cart');
+});
+
+test('a hold ends on its own when the cart stops coming: Treus dies mid-shove',t=>{
+  const f=treusFixture(t);f.p.setLocation(new f.core.Location(2783,4448,0));
+  f.encounter.start(f.p,f.boss,{introTicks:0});
+  for(let i=0;i<4;i++){f.tick();runTasks(f);}
+  assert.notEqual(f.p.getForceMovement(),null,'held mid-shove');
+  f.boss.setHitpoints(0);
+  f.tick();runTasks(f);
+  assert.equal(f.p.getForceMovement(),null,'released within 2 ticks with no further shove');
+  f.tick();runTasks(f);
+  assert.equal(f.p.getForceMovement(),null,'released within 2 ticks with no further shove');
+});
+
+test('a fighter the cart cannot move is not hit by it',t=>{
+  const f=treusFixture(t);f.p.setLocation(new f.core.Location(2783,4449,0));
+  t.mock.method(f.core.RegionManager,'blocked',at=>at.getY()===4450&&at.getX()===2783);
+  f.encounter.start(f.p,f.boss,{introTicks:0});
+  for(let i=0;i<9;i++)f.tick();
+  assert.equal(f.p.getLocation().getY(),4449);
+  assert.equal(f.damage.length,0);
+  assert.equal(f.sounds.filter(s=>s.args[0]===1603).length,0);
+});
+
+test('a crane swings only at a fighter directly beside it, not at its corners',t=>{
+  // Crane 2787,4446 is 3x3: its south-west corner tile is 2786,4445.
+  for(const [x,y,swings] of [[2786,4445,false],[2786,4449,false],[2790,4449,false],[2790,4445,false],[2786,4447,true],[2788,4449,true]]){
+    const f=treusFixture(t);f.p.setLocation(new f.core.Location(x,y,0));
+    t.mock.method(Math,'random',()=>0.999);
+    f.encounter.start(f.p,f.boss,{introTicks:0});
+    for(let i=0;i<9;i++)f.tick();
+    const crane=f.npcs.find(n=>n.getId()===f.core.NpcIdentifiers.LOADING_CRANE&&n.getLocation().getX()===2787);
+    assert.equal(f.animations.some(a=>a.npc===crane&&a.id===f.encounter.ids.craneAttack),swings,`${x},${y}`);
+    assert.equal(f.damage.length>0,swings,`${x},${y} damage`);
+    f.hooks.shutdown();
+  }
+});
+
+test('the hint arrow is set on Treus as recorded, and his faded glide keeps him in view',t=>{
+  const f=treusFixture(t),sent=[];
+  const sender=f.p.getPacketSender();
+  t.mock.method(sender,'sendVarbit',(id,value)=>{sent.push(['varbit',id,value]);return sender;});
+  t.mock.method(sender,'clearHintArrow',()=>{sent.push(['reset']);return sender;});
+  t.mock.method(sender,'sendEntityHint',npc=>{sent.push(['npc',npc]);return sender;});
+  const state=f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
+  assert.deepEqual(sent,[['varbit',14192,7],['reset'],['npc',f.boss]]);
+  let guard=0;while(state.phase!=='faded'&&guard++<30)f.tick();
+  const from=f.boss.getLocation().clone();
+  let moved=false;
+  while(state.phase==='faded'&&guard++<60){f.tick();if(!f.boss.getLocation().equals(from)){moved=true;assert.equal(f.boss.isTeleportingWithoutJump(),true);}}
+  assert.ok(moved,'he glided');
+  sent.length=0;f.hooks.area.postLeave(f.p,false);
+  assert.deepEqual(sent,[['varbit',14192,0],['reset']]);
 });
 
 test('machinery ticks once per world cycle with two fighters and never targets an unengaged spectator',t=>{
@@ -207,8 +341,12 @@ test('machinery ticks once per world cycle with two fighters and never targets a
   f.encounter.start(f.p,f.boss,{introTicks:0});
   const boss2=f.actor(f.core.NpcIdentifiers.TREUS_DAYTH,2788,4458,p2);f.encounter.start(p2,boss2,{introTicks:0});
   const cart=f.npcs.find(n=>n.getId()===f.encounter.ids.cart);
-  f.tick();const at=cart.getLocation().clone();f.tick(0,p2);f.tick(0,other);
-  assert.ok(cart.getLocation().equals(at));assert.equal(f.damage.filter(x=>x.player===other).length,0);
+  f.tick();f.tick();f.tick();assert.equal(cart.getLocation().getY(),4447,'rolling, past the 2-tick start');
+  const at=cart.getLocation().clone();f.tick(0,p2);f.tick(0,other);
+  assert.ok(cart.getLocation().equals(at),'one step a world cycle, whoever is processed');
+  for(let i=0;i<3;i++){f.tick();f.tick(0,p2);f.tick(0,other);}
+  assert.equal(f.damage.filter(x=>x.player===other).length,0,'a spectator on the run is never hit');
+  assert.equal(other.getLocation().toString(),'[2783, 4448, 0]','nor shoved');
   assert.equal(f.hooks.area.canAttack(p2,f.boss),false,'another fighter cannot attack the private boss');
 });
 
@@ -238,10 +376,14 @@ test('cart damage uses each fighter own post-movement position, not the first fi
   f.p.setLocation(new f.core.Location(2783,4450,0));
   f.encounter.start(f.p,f.boss,{introTicks:0});
   f.encounter.start(p2,f.actor(f.core.NpcIdentifiers.TREUS_DAYTH,2788,4458,p2),{introTicks:0});
-  f.tick(); // The cart traverses the tile p2 previously occupied.
+  const cart=f.npcs.find(n=>n.getId()===f.encounter.ids.cart);
+  f.tick();f.tick(0,p2);f.tick();f.tick(0,p2);
+  f.tick(); // The cart rolls onto 2783,4447, where p2 stood at the start of the cycle.
+  assert.equal(cart.getLocation().getY(),4447);
   assert.equal(f.damage.filter(x=>x.player===p2).length,0,'no speculative damage before p2 moves');
   p2.setLocation(new f.core.Location(2798,4453,0));f.tick(0,p2);
   assert.equal(f.damage.filter(x=>x.player===p2).length,0,'p2 dodged before their own area turn');
+  assert.equal(p2.getLocation().toString(),'[2798, 4453, 0]');
 });
 
 test('a cart cannot leave its assigned straight lane to chase a player on another rail',t=>{
@@ -301,7 +443,7 @@ test('the quest summon starts the controller and only its owned boss death unloc
   assert.equal(quest.getStage(f.p),9,'repeated death event does not advance further');
   const take=interactions.get('Innocent-looking key').Take;
   take({player:f.p,npcId:f.core.NpcIdentifiers.INNOCENT_LOOKING_KEY});
-  assert.equal(quest.getStage(f.p),10);assert.equal(f.p.getInventory().getAmount(f.core.ItemIdentifiers.CRYSTAL_MINE_KEY),1);
+  assert.equal(quest.getStage(f.p),9,'captured: taking the key leaves stage 9');assert.equal(f.p.getInventory().getAmount(f.core.ItemIdentifiers.CRYSTAL_MINE_KEY),1);
   take({player:f.p,npcId:f.core.NpcIdentifiers.INNOCENT_LOOKING_KEY});
   assert.equal(f.p.getInventory().getAmount(f.core.ItemIdentifiers.CRYSTAL_MINE_KEY),1);
 });
@@ -363,6 +505,19 @@ test('Treus uses one persistent combat interaction instead of sending facing til
   assert.equal(f.boss.getInteractingMobile(),f.p);
   assert.equal(targets.length,1,'set the target on engagement, not every tick');
 });
+test('captured: a hit landing on the fade-out tick counts, one landing while faded does not', t => {
+  const f = treusFixture(t, { machinery: false });
+  const state = f.encounter.start(f.p, f.boss, { introTicks: 0 }); f.tick();
+  const hit = () => { let zeroed = false; f.hooks.hit({ npc: f.boss, hit: { getAttacker: () => f.p, setTotalDamage(v) { if (v === 0) zeroed = true; } } }); return zeroed; };
+  hit(); f.tick(state.nextFade - f.cycle());
+  assert.equal(state.phase, 'fading');
+  assert.equal(f.boss.isUntargetable(), false, 'pending projectile hits still reach him on the fade-out tick');
+  assert.equal(hit(), false, 'ticks 1611, 1632 and 1653: the hit lands with the fade-out');
+  f.tick();
+  assert.equal(state.phase, 'faded'); assert.equal(f.boss.isUntargetable(), true);
+  assert.equal(hit(), true);
+});
+
 test('fade-out, gliding, fade-in and body restoration follow distinct recorded ticks', t => {
   const f = treusFixture(t, { machinery: false });
   const state = f.encounter.start(f.p, f.boss, { introTicks: 0 }); f.tick();
@@ -427,7 +582,8 @@ test('Treus reacquires his combat-facing target after fading and releases it on 
 test('ordinary NPC combat processing retains the scripted target without adding a second attack',t=>{
   const f=treusFixture(t,{machinery:false}),method=new f.hooks.Method();
   t.mock.method(f.core.CombatFactory,'getMethod',()=>method);
-  f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
+  const state=f.encounter.start(f.p,f.boss,{introTicks:0});f.tick();
+  state.firstFadeAt=null; // isolate combat processing from the captured unprompted first glide
   for(let i=0;i<5;i++){
     f.boss.setNeedsPlacement(false);f.boss.setTeleporting(false);
     f.boss.getCombat().preMovementProcess();f.boss.getCombat().postMovementProcess();f.tick();

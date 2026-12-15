@@ -1,7 +1,8 @@
 /**
  * Unstable Ice, as captured with the Wiki's rules:
  * - She summons (11533) with "Amoxliatl forms some unstable ice blocks around you." and throws
- *   1-4 blocks (Wiki) at tiles near the player; 3 ticks later they stand there (13688, 11536).
+ *   1-4 blocks (Wiki) near the player, as live lays them out: one connected shape on a 2-tile grid
+ *   (R1140, R1695; see targets); 3 ticks later they stand there (13688, 11536).
  * - Only melee hurts them, and a melee hit on one is a max hit with no attack delay, at speed 1
  *   (Wiki). They have 10 hitpoints, so every hit breaks one: it bursts (11035) and is gone a tick
  *   later, leaving an icy pool where it stood (captured).
@@ -15,31 +16,58 @@ const NO_RETALIATE_FLAG = "combat:no-retaliate";
 
 const key = (x, y) => `${x},${y}`;
 
-/** Floor tiles near the player for the blocks: free, not hers, not the path, not the player's own. */
+/** How many blocks she means to throw, weighted as thrown in R1140 (2, 3 or 4). */
+function rollCount() {
+  const weights = Object.entries(Common.data.unstableIce.countWeights).map(([count, weight]) => [Number(count), weight]);
+  let roll = Math.random() * weights.reduce((sum, [, weight]) => sum + weight, 0);
+  for (const [count, weight] of weights) {
+    roll -= weight;
+    if (roll < 0) return count;
+  }
+  return weights[weights.length - 1][0];
+}
+
+const pick = (options) => options[Math.floor(Math.random() * options.length)];
+
+/**
+ * The blocks' tiles, as thrown on live (R1140, R1695): one connected shape on a 2-tile grid. The
+ * first block is on a free tile 1-3 tiles from the player; each next one is 2 tiles straight across
+ * from a block already placed. A free tile is on the floor and not the player's, hers, the path's,
+ * a pool's or another block's. With no room left the throw has fewer blocks.
+ */
 function targets(fight, count) {
   const { onFloor } = require("./Fight.Amoxliatl");
   const { RegionManager } = Common.core;
-  const { reach } = Common.data.unstableIce;
+  const { anchorReach, spacing } = Common.data.unstableIce;
   const [px, py] = fight.playerTile();
   const [bx, by] = fight.session.worldTile(fight.boss.getLocation());
   const size = fight.boss.getSize();
   const taken = new Set([...fight.blocks].map((block) => key(...fight.session.worldTile(block.getLocation()))));
-  const options = [];
-  for (let dx = -reach; dx <= reach; dx++) {
-    for (let dy = -reach; dy <= reach; dy++) {
-      const x = px + dx;
-      const y = py + dy;
-      if ((dx === 0 && dy === 0) || !onFloor(x, y) || fight.onPath([x, y]) || taken.has(key(x, y))) continue;
-      if (x >= bx && x < bx + size && y >= by && y < by + size) continue;
-      if (RegionManager.blocked(fight.session.tile([x, y, 0]), fight.session.area)) continue;
-      options.push([x, y]);
+  const free = (x, y) => !(x === px && y === py) && onFloor(x, y) && !fight.onPath([x, y]) && !taken.has(key(x, y))
+    && !fight.pools?.has(key(x, y)) && !(x >= bx && x < bx + size && y >= by && y < by + size)
+    && !RegionManager.blocked(fight.session.tile([x, y, 0]), fight.session.area);
+  const anchors = [];
+  for (let dx = -anchorReach; dx <= anchorReach; dx++) {
+    for (let dy = -anchorReach; dy <= anchorReach; dy++) {
+      if (free(px + dx, py + dy)) anchors.push([px + dx, py + dy]);
     }
   }
-  for (let i = options.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [options[i], options[j]] = [options[j], options[i]];
+  if (anchors.length === 0 || count <= 0) return [];
+  const placed = [pick(anchors)];
+  taken.add(key(...placed[0]));
+  while (placed.length < count) {
+    const next = [];
+    for (const [x, y] of placed) {
+      for (const [dx, dy] of [[spacing, 0], [-spacing, 0], [0, spacing], [0, -spacing]]) {
+        if (free(x + dx, y + dy) && !next.some(([nx, ny]) => nx === x + dx && ny === y + dy)) next.push([x + dx, y + dy]);
+      }
+    }
+    if (next.length === 0) break;
+    const tile = pick(next);
+    placed.push(tile);
+    taken.add(key(...tile));
   }
-  return options.slice(0, count);
+  return placed;
 }
 
 /** The special: the summon, the throws, and the blocks a few ticks later. */
@@ -49,8 +77,7 @@ function launch(fight) {
   fight.boss.performAnimation(new Animation(ice.anim));
   const { message, shatterTicks } = Common.isPostQuestFight(fight.session) ? ice.postQuest : ice;
   fight.player.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, message);
-  const [min, max] = ice.count;
-  const tiles = targets(fight, Common.randomInt(min, max));
+  const tiles = targets(fight, rollCount());
   const from = Projectile.centreOf(fight.boss);
   const spec = ice.projectile;
   for (const [x, y] of tiles) {
@@ -193,4 +220,4 @@ function attachUnstableIce(api) {
   api.onNpcDeath(blockDeath);
 }
 
-module.exports = { attachUnstableIce, launch, clear, targets };
+module.exports = { attachUnstableIce, launch, clear, targets, rollCount };

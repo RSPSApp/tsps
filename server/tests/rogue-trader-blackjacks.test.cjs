@@ -9,7 +9,7 @@
 //   t1197-1257 the seller, second time: knock-me-out, two hits, 916 1 -> 0, 920 -> 0, 911 4 -> 3 (the offensive blackjacks)
 //   t807-812   Trade -> View blackjacks. -> the stall's blackjack shop, 922 = 2
 // Not captured, so ours: the first-time knock-out route (the second time's lines are used), a hit that does knock the player
-// out (Wiki: 3 damage, the talk again), the urchin's 300 gold after an unpaid Feud debt, Chicken out and the skip lines
+// out (Wiki: 3 damage, the talk again), Chicken out and the skip lines
 // (Wiki), the afterwards lines (Wiki), the first blackjack shop switch back to defensive.
 // Real packets, real dispatch.
 const assert = require('node:assert/strict');
@@ -41,10 +41,25 @@ test('3170 t659-686: the proposal sets 911 = 2 at "He did?" and ends on the cunn
 test('3170 t707-725: the urchin takes 100 gold for his help and sends the player to the seller', async (t) => {
   const f = H.actor(t); const urchin = npcBeside(f, URCHIN, 3355, 2972);
   H.setState(f, { clothes: 1, blackjacks: 2 });
+  f.p.setAttribute('quest.the_feud.flags', 1 << 4); // paid him during The Feud, so the capture's 100 gold line plays
   f.p.getInventory().add(new core.Item(COINS(), 1000), true);
   const before = f.p.getInventory().getAmount(COINS());
   await H.replay(f, H.fixture('bj-urchin'), { start: () => H.talkTo(f, urchin) });
   assert.equal(f.p.getInventory().getAmount(COINS()), before - 100);
+});
+
+test('an unpaid Feud debt costs 300 gold', async (t) => {
+  const f = H.actor(t); const urchin = npcBeside(f, URCHIN, 3355, 2972);
+  H.setState(f, { clothes: 1, blackjacks: 2 });
+  f.p.setAttribute('quest.the_feud.flags', 0);
+  f.p.getInventory().add(new core.Item(COINS(), 1000), true);
+  const before = f.p.getInventory().getAmount(COINS());
+  await H.talkTo(f, urchin);
+  const { lines } = await H.read(f);
+  assert.ok(lines.includes('Seeing as you owe me from the last bit of work we did together this is going to cost you 300 gold.'));
+  await H.choose(f, 2);
+  await H.read(f);
+  assert.equal(f.p.getInventory().getAmount(COINS()), before - 300);
 });
 
 test('without the coins the urchin does not take the deal (Wiki: "I don\'t have that much money on me.")', async (t) => {

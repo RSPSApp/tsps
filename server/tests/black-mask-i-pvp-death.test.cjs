@@ -275,3 +275,253 @@ test("a Soul Wars imbued Hydra helmet drops as a black mask, gives the head back
   assert.equal(NmzCommon.points(victim), 0);
   assert.equal(victim.getInventory().getAmount(I.SCROLL_OF_IMBUING), 0);
 });
+
+
+// #6002: current-cache recolours through real paint and World/PlayerDeath producers.
+const RECOLOURS = [[12771,4151,12773],[12769,4151,12774],[12757,11235,12766],
+  [12759,11235,12765],[12761,11235,12767],[12763,11235,12768]];
+let recolourMaps = false;
+function worldActors(t, at = [3090,3600,0]) {
+  if (!recolourMaps) {
+    core.RegionManager.init(); core.RegionManager.loadMapFiles(3090,3600); core.RegionManager.loadMapFiles(3222,3218);
+    recolourMaps = true;
+  }
+  const victim = player(t), killer = player(t);
+  core.RegionManager.loadMapFiles(at[0],at[1]);
+  for (const [p,y] of [[victim,at[1]],[killer,at[1]+1]]) {
+    p.setLocation(new core.Location(at[0],y,at[2])); p.setRights(core.PlayerRights.NONE);
+    for (const skill of core.Skill.values()) p.getSkillManager().setMaxLevels(skill,99,false).setCurrentLevels(skill,99,false);
+    p.setRegistered(false); assert.equal(core.World.getPlayers().add(p),true); p.setNeedsPlacement(false);
+    t.after(() => { p.getCombat().reset(); core.TaskManager.cancelTasks(p); core.World.getPlayers().removes(p); });
+  }
+  return {victim,killer};
+}
+function worldDeath(t,victim,killer,{skulled=true,afterFatal}={}) {
+  const floor=[], callbacks=[], messages=[];
+  for (const p of [victim,killer].filter(Boolean)) { const send=p.sendMessage.bind(p); t.mock.method(p,'sendMessage',text=>{messages.push(text);return send(text);}); }
+  const register=core.ItemOnGroundManager.registerLocation;
+  t.mock.method(core.ItemOnGroundManager,'registerLocation',(owner,item,location,...rest)=>{
+    floor.push({owner,id:item.getId(),amount:item.getAmount(),meta:item.getMeta()});
+    return register.call(core.ItemOnGroundManager,owner,item,location,...rest);
+  });
+  const emit=PM.emitPlayerDeathItemDrop;
+  t.mock.method(PM,'emitPlayerDeathItemDrop',event=>{ callbacks.push({id:event.item.getId(),player:event.player,killer:event.killer}); return emit.call(PM,event); });
+  t.mock.method(core.AccuracyFormulasDpsCalc,'rollAccuracy',()=>true);
+  t.mock.method(Math,'random',()=>0.99);
+  if(skulled) core.CombatFactory.skull(victim,core.SkullType.WHITE_SKULL,core.CombatFactory.PVP_SKULL_SECONDS);
+  else victim.setSkullTimer(0);
+  if(killer) { victim.setHitpoints(1); killer.getCombat().attack(victim); }
+  else victim.setHitpoints(0);
+  let fatalObserved=false;
+  for(let i=0;i<18;i++){
+    core.World.process();
+    if(!fatalObserved&&victim.isDyingReturn()){fatalObserved=true;afterFatal?.();}
+  }
+  assert.ok(callbacks.some(e=>e.player===victim&&e.killer===killer),'actual fatal combat reaches PlayerDeath item callback with real killer: '+JSON.stringify({messages,hp:victim.getHitpoints(),at:[victim.getLocation().getX(),victim.getLocation().getY()],killerHp:killer?.getHitpoints()}));
+  assert.equal(victim.isDyingReturn(),false,'actual death and respawn finished');
+  return {floor,callbacks};
+}
+
+test('recolour canonical paints produce the four current-cache bows',t=>{
+  const p=player(t);
+  for(const [paint,base,result] of RECOLOURS){
+    p.getInventory().resetItems(); const dye=new core.Item(paint,1),weapon=new core.Item(base,1);
+    p.getInventory().setItem(0,dye);p.getInventory().setItem(1,weapon);
+    const event={player:p,usedItem:dye,usedWithItem:weapon,usedItemId:paint,usedWithItemId:base,usedItemSlot:0,usedWithItemSlot:1,handled:false};
+    PM.emitItemOnItem(event);assert.equal(event.handled,true);
+    assert.equal(p.getInventory().getAmount(result),1,`paint ${paint} creates canonical ${result}`);
+  }
+});
+
+test('recolour original real World death loses the coloured whip as base for the killer',t=>{
+  const {victim,killer}=worldActors(t);
+  victim.getInventory().setItem(0,new core.Item(12773,1,{'recolour-qa':'preserve'}));
+  victim.getInventory().setItem(1,new core.Item(I.RUNE_PLATEBODY,1));
+  const {floor}=worldDeath(t,victim,killer);
+  assert.ok(floor.some(e=>e.id===I.RUNE_PLATEBODY&&e.owner===killer),'ordinary tradeable positive reaches dangerous death');
+  assert.equal(victim.getInventory().getAmount(12773),0);
+  assert.deepEqual(floor.filter(e=>e.id===I.ABYSSAL_WHIP).map(e=>[e.owner===killer,e.amount,e.meta]),[[true,1,{'recolour-qa':'preserve'}]]);
+  assert.equal(floor.some(e=>[12773,12771].includes(e.id)),false,'no coloured weapon or dye refund');
+});
+
+
+for(const [colourPrice,basePrice] of [[100,2000],[2000,100]]) {
+  test(`recolour price-floor uses final base value ${colourPrice} to ${basePrice}`,t=>{
+    const L=require('../plugins/items/LootKeys.plugin');
+    const {victim,killer}=worldActors(t);
+    victim.getInventory().setItem(0,new core.Item(12773,1));
+    victim.getInventory().setItem(1,new core.Item(I.RUNE_PLATEBODY,1));
+    killer.setAttribute(L.ENABLED_ATTRIBUTE,true);
+    killer.setAttribute(L.SETTINGS_ATTRIBUTE,{includeSupplies:true,floorValue:1000});
+    t.mock.method(core.ItemDefinition.forId(12773),'getGrandExchangeValue',()=>colourPrice);
+    t.mock.method(core.ItemDefinition.forId(4151),'getGrandExchangeValue',()=>basePrice);
+    const {floor}=worldDeath(t,victim,killer);
+    const contents=killer.getInventory().getValidItems().filter(L.isLootKey).flatMap(L.keyItems);
+    const floorBases=floor.filter(e=>e.id===4151).reduce((n,e)=>n+e.amount,0);
+    const keyBases=contents.filter(e=>e.id===4151).reduce((n,e)=>n+e.amount,0);
+    assert.equal(floorBases,basePrice>=1000?1:0,'expensive final base goes on floor');
+    assert.equal(keyBases,basePrice<1000?1:0,'cheap final base goes in key');
+    assert.equal(floorBases+keyBases,1,'one final base, never both key and floor');
+  });
+}
+
+
+const LKeys=()=>require('../plugins/items/LootKeys.plugin');
+const baseDrops=(floor,id)=>floor.filter(e=>e.id===id).reduce((n,e)=>n+e.amount,0);
+
+test('recolour all six plus duplicate inventory/equipment copies lose exactly their bases and metadata',t=>{
+  const {victim,killer}=worldActors(t);
+  for(const [i,[,base,result]] of RECOLOURS.entries()) victim.getInventory().setItem(i,new core.Item(result,1,{ 'recolour-qa':i }));
+  victim.getEquipment().setItem(core.Equipment.WEAPON_SLOT,new core.Item(12773,1,{'recolour-qa':'equipped'}));
+  const {floor}=worldDeath(t,victim,killer);
+  assert.equal(baseDrops(floor,4151),3);assert.equal(baseDrops(floor,11235),4);
+  assert.equal(victim.getInventory().getValidItems().length,0);
+  assert.equal(floor.filter(e=>[4151,11235].includes(e.id)).every(e=>e.owner===killer&&e.meta?.['recolour-qa']!==undefined),true);
+  assert.equal(floor.some(e=>RECOLOURS.some(([paint,,result])=>[paint,result].includes(e.id))),false);
+  // A second actual death of this same actor cannot pay the old recolours again.
+  victim.setLocation(new core.Location(3090,3600,0));killer.setLocation(new core.Location(3090,3601,0));
+  victim.getInventory().setItem(0,new core.Item(I.RUNE_PLATEBODY,1));
+  const second=worldDeath(t,victim,killer);
+  assert.equal(baseDrops(second.floor,4151)+baseDrops(second.floor,11235),0);
+});
+
+for(const protection of ['ranked','prayer'])test(`recolour protected by ${protection} stays coloured`,t=>{
+  const {victim,killer}=worldActors(t);
+  victim.getInventory().setItem(0,new core.Item(12773,1));
+  if(protection==='prayer')victim.getPrayerActive()[core.PrayerHandler.PROTECT_ITEM]=true;
+  if(protection==='privileged')victim.setRights(core.PlayerRights.DEVELOPER);
+  const {floor}=worldDeath(t,victim,killer,{skulled:protection!=='ranked'});
+  assert.equal(victim.getInventory().getAmount(12773),1);
+  assert.equal(baseDrops(floor,4151),0);
+});
+
+test('recolour unskulled beyond three actually higher valued items is lost',t=>{
+  const {victim,killer}=worldActors(t);const coloured=new core.Item(12773,1);
+  victim.getInventory().setItem(0,coloured);
+  for(const [i,id] of [I.TWISTED_BOW,I.ELYSIAN_SPIRIT_SHIELD,I.DRAGON_CLAWS].entries()){
+    const valuable=new core.Item(id,1);
+    assert.ok(core.PlayerDeathTask.keepValue(valuable)>core.PlayerDeathTask.keepValue(coloured),'hydrated actual keep value exceeds recolour');
+    victim.getInventory().setItem(i+1,valuable);
+  }
+  const {floor}=worldDeath(t,victim,killer,{skulled:false});
+  assert.equal(baseDrops(floor,4151),1);assert.equal(victim.getInventory().getAmount(12773),0);
+});
+
+test('recolour free preset copies are destroyed, not converted into unrestricted loot',t=>{
+  const {victim,killer}=worldActors(t);
+  victim.getInventory().setItem(0,new core.Item(12773,1,{[core.Item.PRESET_META]:true,[core.Item.UNTRADEABLE_META]:true,[core.Item.UNBANKABLE_META]:true}));
+  victim.getInventory().setItem(1,new core.Item(I.RUNE_PLATEBODY,1));
+  const {floor}=worldDeath(t,victim,killer);assert.equal(baseDrops(floor,4151),0);
+  assert.equal(victim.getInventory().getAmount(12773),0);
+});
+
+test('recolour PvM outside Wilderness keeps cosmetic and creates no base loot',t=>{
+  const {victim}=worldActors(t,[3090,3490,0]);victim.getInventory().setItem(0,new core.Item(12773,1));
+  const {floor}=worldDeath(t,victim,null);assert.equal(victim.getInventory().getAmount(12773),1);assert.equal(baseDrops(floor,4151),0);
+});
+
+for(const keyMode of ['disabled','limit','ironman'])test(`recolour ${keyMode} uses ordinary base floor ownership without duplicate key`,t=>{
+  const {victim,killer}=worldActors(t);const L=LKeys();
+  victim.getInventory().setItem(0,new core.Item(12773,1,{'recolour-qa':keyMode}));
+  killer.setAttribute(L.ENABLED_ATTRIBUTE,keyMode!=='disabled');
+  if(keyMode==='limit')for(let i=0;i<5;i++)killer.getInventory().setItem(i,L.createKey([],i));
+  if(keyMode==='ironman')killer.setAttribute('ironman:mode','ironman');
+  const {floor}=worldDeath(t,victim,killer);
+  const bases=floor.filter(e=>e.id===4151);
+  assert.equal(bases.length,1);assert.equal(bases[0].owner,keyMode==='ironman'?victim:killer);
+  const contents=killer.getInventory().getValidItems().filter(L.isLootKey).flatMap(L.keyItems);
+  assert.equal(contents.filter(e=>e.id===4151).length,0);
+});
+
+test('recolour global PvP at level zero uses configured global boundary',t=>{
+  const worldConfig=require('../dist/game/definition/WorldDefinition');
+  const {WORLD_ZONE_BOUNDARIES}=worldConfig;
+  const {AreaManager}=require('../dist/game/model/areas/AreaManager');
+  const areaCount=AreaManager.areas.length;
+  const originalTag=worldConfig.hasGlobalWorldTag;
+  t.mock.method(worldConfig,'hasGlobalWorldTag',tag=>tag==='pvp'||originalTag(tag));
+  const {Boundary}=require('../dist/game/model/Boundary');
+  const global=new Boundary(0,0x3fff,0,0x3fff,0);WORLD_ZONE_BOUNDARIES.pvp.push(global);
+  const startup=[];
+  require('../plugins/areas/Wilderness.plugin').register({...PM.createApi('RecolourGlobalWorld'),onServerStartup:fn=>startup.push(fn)});
+  startup.forEach(fn=>fn());
+  try{
+    const {victim,killer}=worldActors(t,[3392,3595,0]);victim.getInventory().setItem(0,new core.Item(12773,1));
+    assert.equal(core.Wilderness.levelAt(3392,3595),0);assert.equal(core.Wilderness.isIn(victim),true);
+    assert.equal(baseDrops(worldDeath(t,victim,killer).floor,4151),1);
+  }finally{AreaManager.areas.splice(areaCount);WORLD_ZONE_BOUNDARIES.pvp.splice(WORLD_ZONE_BOUNDARIES.pvp.indexOf(global),1);}
+});
+
+test('recolour actual BH arena uses existing context with keys off',t=>{
+  const {victim,killer}=worldActors(t,[3363,4037,0]);victim.getInventory().setItem(0,new core.Item(12774,1));
+  assert.equal(LKeys().hasEnabledLootKeys(killer),false);
+  const query={killer,victim,allowed:false};PM.emitCustomEvent('loot-keys:eligible-kill',query);assert.equal(query.allowed,true,'real BH arena-pair owner answers even when keys off');
+  assert.equal(core.Wilderness.isIn(victim),false,'BH case cannot accidentally rely on geographic Wilderness');
+  for(let i=0;i<12;i++)core.World.process();
+  assert.equal(baseDrops(worldDeath(t,victim,killer).floor,4151),1);
+});
+
+test('recolour real victim killed by a bot still loses its base, not a bot-victim reward override',t=>{
+  const {victim,killer}=worldActors(t);victim.getInventory().setItem(0,new core.Item(12773,1));
+  t.mock.method(killer,'isPlayerBot',()=>true);
+  assert.equal(victim.isPlayerBot(),false);
+  assert.equal(baseDrops(worldDeath(t,victim,killer).floor,4151),1);
+});
+
+
+test('recolour privileged item-death policy preserves its actual item callback guard',t=>{
+  const {victim,killer}=worldActors(t);victim.setRights(core.PlayerRights.DEVELOPER);
+  victim.getInventory().setItem(0,new core.Item(12773,1));
+  const kept=PlayerDeathTask.dropItems(victim,killer,victim.getLocation());
+  PlayerDeathTask.returnKeptItems(victim,kept);
+  assert.equal(victim.getInventory().getAmount(12773),1);
+  assert.equal(victim.getInventory().getAmount(4151),0);
+});
+
+
+test('recolour collector follows existing ring conversion and handled destruction owners',t=>{
+  const {victim,killer}=worldActors(t);const L=LKeys();killer.setAttribute(L.ENABLED_ATTRIBUTE,true);
+  victim.getInventory().setItem(0,new core.Item(12773,1));
+  victim.getInventory().setItem(1,new core.Item(20788,1)); // Ring of wealth (i) (3)
+  victim.getInventory().setItem(2,new core.Item(I.CLUE_BOX,1));
+  const {floor}=worldDeath(t,victim,killer);
+  const contents=killer.getInventory().getValidItems().filter(L.isLootKey).flatMap(L.keyItems);
+  assert.equal(contents.filter(e=>e.id===4151).length,1);
+  assert.equal(contents.some(e=>e.id===11984),true,'existing ring owner supplies unimbued ring to key');
+  assert.equal(contents.some(e=>e.id===20788||e.id===I.CLUE_BOX),false);
+  assert.equal(floor.some(e=>e.id===4151||e.id===20788||e.id===I.CLUE_BOX),false);
+  assert.equal(victim.getInventory().getAmount(I.CLUE_BOX),0);
+});
+
+test('recolour preview uses the actual PvP toggle at wilderness level zero, excluding legacy placeholders',t=>{
+  const handlers=new Map();
+  require('../plugins/interface/ItemsKeptOnDeath.plugin').register({core,getPrayerHandler:()=>core.PrayerHandler,
+    emitCustomEvent:(name,event)=>PM.emitCustomEvent(name,event),onInterfaceActionButton:(uid,fn)=>handlers.set(uid,fn)});
+  const p=player(t);p.setLocation(new core.Location(...EDGEVILLE));p.setSkullTimer(500);
+  RECOLOURS.forEach(([,base,result],i)=>p.getInventory().setItem(i,new core.Item(result,1)));
+  let packets;
+  const sender=p.getPacketSender(),send=sender.sendInterfaceScript.bind(sender);
+  t.mock.method(sender,'sendInterfaceScript',(...args)=>{packets=args;return send(...args);});
+  handlers.get((387<<16)|5)({player:p});
+  assert.equal(packets[1][2],0);
+  assert.deepEqual(packets[4][468].slots.map(s=>s.itemId),new Array(6).fill(323),'PvM cosmetics shown kept');
+  handlers.get((4<<16)|12)({player:p,action:2});
+  assert.equal(packets[1][2],0);
+  assert.deepEqual(packets[4][468].slots.map(s=>s.itemId),new Array(6).fill(1991),'PvP level0 cosmetics shown lost');
+  for(const id of [15072,15074]){const query={item:new core.Item(id,1),wildernessLevel:0,lost:false};PM.emitCustomEvent('items:lost-to-pvp-killer',query);assert.equal(query.lost,false,'old placeholder IDs gain no recolour loss policy');}
+});
+
+// The captured killer can move during the ordinary death-animation window.
+test('recolour fatal-hit killer relocation does not restore a lost cosmetic',t=>{
+  const {victim,killer}=worldActors(t);let relocated=false;
+  victim.getInventory().setItem(0,new core.Item(12773,1));
+  victim.getInventory().setItem(1,new core.Item(I.RUNE_PLATEBODY,1));
+  const {floor}=worldDeath(t,victim,killer,{afterFatal(){
+    assert.equal(victim.getHitpoints(),0);
+    killer.getCombat().reset();killer.setLocation(new core.Location(3090,3490,0));relocated=true;
+  }});
+  assert.equal(relocated,true,'killer leaves after actual fatal hit and before death-item delivery');
+  assert.ok(floor.some(e=>e.id===I.RUNE_PLATEBODY&&e.owner===killer),'captured killer still receives ordinary dangerous-death loot');
+  assert.equal(victim.getInventory().getAmount(12773),0);
+  assert.equal(baseDrops(floor,4151),1);
+});

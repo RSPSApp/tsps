@@ -2,10 +2,10 @@
 quest: Clock Tower
 key: clock_tower
 status: passed
-tested: 2026-11-29
+tested: 2026-12-09
 tester: agent
 model: claude-opus-5-5
-commit: 86530be4d
+commit: c02409a638
 cache: osrs-242_2026-11-03
 start: fresh
 travel: travel_to
@@ -67,9 +67,16 @@ Ticks are the capture's.
   "You have completed Clock Tower!", the black cog at 78,125, "1 Quest Point", "1,000 Firemaking XP",
   "500 Coins". Closing it opens the quest rating box (983), which tsps does not have yet.
 
+## The watch (capture 2597)
+
+A separate revision 229 capture (rsprox 2597, ticks 2734-2758) has Kojo's watch conversation, the quest
+complete (varp 10 = 8) and a chart and sextant in the pack. His lines and the player's are the "Brother
+Kojo" transcript's. "Brother Kojo has given you a watch." is an item box (193) showing the watch at zoom
+400, and the watch is in the pack the tick the box opens (2744), not when it is continued.
+
 ## Not from the capture
 
-- Kojo between cogs, after the quest and with a chart and sextant; the "No." answer (Transcript:Clock
+- Kojo between cogs and after the quest; the "No." answer (Transcript:Clock
   Tower, Transcript:Brother Kojo).
 - The black cog without water: "The cog is red hot from the flames. You cannot pick it up." in a message
   box (Transcript:Clock Tower). Ice gloves or smiths gloves (i) worn take the water's branch, as the
@@ -83,7 +90,7 @@ Ticks are the capture's.
 - Ours, from the 2004 script wording, with no OSRS source: "The cog doesn't seem to fit.", "You have
   already placed a cog here.", "The cogs are too heavy to carry more than one at a time.", "You must speak
   to Brother Kojo to begin this quest.", "You have already completed this quest."; a full pack refused
-  before the black cog's box; lever A pulled back down shuts the cage; lever B only moves itself.
+  before the black cog's box and before the watch's box; lever A pulled back down shuts the cage; lever B only moves itself.
 
 ## Recorded differences
 
@@ -93,6 +100,8 @@ Ticks are the capture's.
 
 ## Findings
 
+- **fixed** Kojo's watch came in a plain message box and was given after the box was continued; live
+  shows it in an item box and gives it as the box opens (capture 2597; fix/clock-tower-parity).
 - **fixed** Open on the rat cage gate (37) bypassed the lever and left lever and gate out of step; the
   quest owns the gate now (feat/quest-clock-tower).
 - **open** The Firemaking level-up from the reward is sent with the scroll; live sends it after the scroll
@@ -100,6 +109,21 @@ Ticks are the capture's.
 - **fixed** An earlier attempt stopped at stage 3; cog handling, shared lever, trough scope and white-ladder surface exit were then fixed.
 
 ## Runs
+
+### 2026-12-09 · agent · claude-opus-5-5
+
+- **Start:** fresh level-3 account, `::infhp`, a bucket of water; placed by Brother Kojo with `::tele` (the
+  only teleport).
+- **Route:** `travel_to` between steps; the white cog room's ladder clicked directly (`travel_to` found no
+  route out of that room); the lever, the trough, the gate and every cog and spindle through their normal
+  options.
+- **Result:** varp 10 0, 1 (on "Well, I'll do my best."), 2, 3, 4, 5, 8; 1 QP, 500 coins, 1,000 Firemaking
+  XP and the scroll's lines. Kojo after the quest, then with a chart and sextant: the watch in its item box,
+  in the pack as it opens. Relog: varp 10 = 8, the watch and coins kept.
+- **Found:** the watch box (fixed, above). With a level-3 account the black cog room's spiders attack, and
+  their hits close the black cog's box before it is continued, so no cog is taken (core: a hit closes
+  interfaces). With `::master` stats the box stays up and Take gives the cog and the empty bucket.
+- **Not checked:** the quest scroll and Quest Helper overlay visually.
 
 ### 2026-11-29 · agent · claude-opus-5-5
 

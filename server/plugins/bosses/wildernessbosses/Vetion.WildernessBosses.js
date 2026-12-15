@@ -159,7 +159,7 @@ function boltTiles(npc, boss) {
 /** Bolts strike 3 ticks after they show: full on the tile, the splash around it. */
 function strike(npc, method, boss, fight, tiles, form) {
   Common.later(STRIKE_TICKS, () => {
-    if (!npc.isRegistered()) return;
+    if (!npc.isRegistered() || fights.get(npc) !== fight) return;
     for (const player of lairPlayers(boss)) {
       const at = player.getLocation();
       let nearest = Infinity;
@@ -230,7 +230,7 @@ function bash(npc, method, boss, fight, target) {
   const tiles = bashTiles(npc, target);
   for (const { location } of tiles) tileGraphic(boss, GRAPHIC.shadow, location);
   Common.later(STRIKE_TICKS, () => {
-    if (!npc.isRegistered()) return;
+    if (!npc.isRegistered() || fights.get(npc) !== fight) return;
     for (const { location, distance } of tiles) tileGraphic(boss, GRAPHIC.dust, location, distance === 1 ? 2 : 4);
     const struck = new Set(tiles.map(({ location }) => `${location.getX()},${location.getY()}`));
     for (const player of lairPlayers(boss)) {
@@ -247,7 +247,7 @@ function bash(npc, method, boss, fight, target) {
 
 function callHounds(npc, boss, fight) {
   fight.houndsPending = false;
-  if (!Common.alive(npc) || fight.reborn) return;
+  if (fights.get(npc) !== fight || !Common.alive(npc) || fight.reborn) return;
   npc.performAnimation(new core.Animation(ANIMATION.hounds[fight.form - 1]));
   say(npc, fight, pick(LINES.hounds));
   const from = centre(npc);
@@ -271,7 +271,11 @@ function callHounds(npc, boss, fight) {
 }
 
 function houndsAlive(fight) {
-  fight.hounds = fight.hounds.filter((hound) => hound.isRegistered() && hound.getHitpoints() > 0);
+  // The summon task runs before World registers its add queue. Keep those hounds
+  // protected too: an incoming hit in that gap must not discard their references.
+  const queued = core.World.getAddNPCQueue();
+  fight.hounds = fight.hounds.filter((hound) => hound.getHitpoints() > 0
+    && (hound.isRegistered() || queued.includes(hound)));
   return fight.hounds.length > 0;
 }
 
@@ -281,11 +285,14 @@ function houndDied({ npc }) {
   const fight = fights.get(boss);
   if (!fight || !Common.alive(boss)) return;
   if (fight.hounds.some((hound) => hound !== npc && hound.isRegistered() && hound.getHitpoints() > 0)) return;
-  Common.later(1, () => Common.alive(boss) && say(boss, fight, pick(LINES.houndsDead)), boss);
+  Common.later(1, () => fights.get(boss) === fight && Common.alive(boss) && say(boss, fight, pick(LINES.houndsDead)), boss);
 }
 
 function dismissHounds(fight) {
+  const queued = core.World.getAddNPCQueue();
   for (const hound of fight.hounds) {
+    const index = queued.indexOf(hound);
+    if (index >= 0) queued.splice(index, 1);
     if (hound.isRegistered()) core.World.getRemoveNPCQueue().push(hound);
   }
   fight.hounds = [];
@@ -317,22 +324,24 @@ function rebirth(npc, method, boss, fight) {
   fight.reborn = true;
   dismissHounds(fight);
   npc.getCombat().reset();
-  Common.later(REBIRTH.trans, () => npc.setNpcTransformationId(boss.trans), npc);
+  Common.later(REBIRTH.trans, () => {
+    if (fights.get(npc) === fight && npc.isRegistered() && fight.reborn) npc.setNpcTransformationId(boss.trans);
+  }, npc);
   Common.later(REBIRTH.ring, () => {
-    if (!npc.isRegistered()) return;
+    if (!npc.isRegistered() || fights.get(npc) !== fight) return;
     npc.forceChat(REBIRTH_LINE);
     const tiles = ringTiles(npc);
     for (const tile of tiles) tileGraphic(boss, GRAPHIC.bolt[1], tile);
     strike(npc, method, boss, fight, tiles, 1);
   }, npc);
   Common.later(REBIRTH.enrage, () => {
-    if (!npc.isRegistered()) return;
+    if (!npc.isRegistered() || fights.get(npc) !== fight) return;
     npc.performAnimation(new core.Animation(ANIMATION.enrage));
     npc.performGraphic(new core.Graphic(GRAPHIC.cast[1]));
     setCoffin(boss, COFFIN.cracked);
   }, npc);
   Common.later(REBIRTH.second, () => {
-    if (!npc.isRegistered()) return;
+    if (!npc.isRegistered() || fights.get(npc) !== fight) return;
     npc.setNpcTransformationId(boss.second);
     npc.setHitpoints(npc.getMaxHitpoints());
     restoreStats(npc);
@@ -376,15 +385,24 @@ function hitModify({ npc, hit }) {
   }
   const half = npc.getMaxHitpoints() / 2;
   if (fight.houndsCalled && !fight.houndsPending) return;
-  if (npc.getHitpoints() <= half) {
+  // HitQueue resolves every impact before applying its queued damage. A group can
+  // cross half health collectively although no individual hit crosses it alone.
+  // Only count resolved damage, not projectiles that may land in a future tick.
+  const hp = Math.max(0, npc.getHitpoints() - npc.getCombat().getHitQueue().getQueuedDamage());
+  if (!fight.houndsCalled && hp - incoming <= half) {
+    fight.houndsCalled = true;
+    fight.houndsPending = true;
+    const form = fight.form;
+    Common.later(HOUND_DELAY_TICKS, () => {
+      if (fights.get(npc) === fight && fight.form === form && fight.houndsPending) callHounds(npc, boss, fight);
+    }, npc);
+  }
+  // This also recovers a previously missed threshold: schedule before reducing
+  // subsequent damage, instead of leaving the fight permanently at 10% damage.
+  if (hp <= half) {
     for (const part of parts) part.setDamage(Math.floor((part.getDamage?.() ?? 0) * RESISTANCE_BEFORE_HOUNDS));
     hit.updateTotalDamage?.();
-    return;
   }
-  if (npc.getHitpoints() - incoming > half) return;
-  fight.houndsCalled = true;
-  fight.houndsPending = true;
-  Common.later(HOUND_DELAY_TICKS, () => callHounds(npc, boss, fight), npc);
 }
 
 // ------------------------------------------------------------------ the combat method
@@ -428,9 +446,12 @@ function combatClass() {
 function reset(npc) {
   const boss = bossOf(npc);
   if (!boss) return;
-  const fight = fightOf(npc);
-  dismissHounds(fight);
-  Object.assign(fight, { form: 1, houndsCalled: false, houndsPending: false, reborn: false });
+  // Every delayed encounter action is keyed to this NPC. This also retires
+  // callbacks created before a live code update, not only the new guarded ones.
+  core.TaskManager.cancelTasks(npc);
+  const fight = fights.get(npc);
+  if (fight) dismissHounds(fight);
+  fights.delete(npc);
   npc.setNpcTransformationId(-1);
   setCoffin(boss, COFFIN.whole);
 }
@@ -438,9 +459,9 @@ function reset(npc) {
 function spawned(npc) {
   const boss = bossOf(npc);
   if (!boss) return;
-  const fight = fightOf(npc);
-  dismissHounds(fight);
-  Object.assign(fight, { form: 1, houndsCalled: false, houndsPending: false, reborn: false });
+  const fight = fights.get(npc);
+  if (fight) dismissHounds(fight);
+  fights.delete(npc);
   npc.setFlag("combat:close-in");
   npc.setFlag("combat:no-regen");
   npc.performAnimation(new core.Animation(ANIMATION.spawn));

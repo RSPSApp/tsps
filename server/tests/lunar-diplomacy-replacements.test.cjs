@@ -1,5 +1,5 @@
 // Run after `yarn build`: node --test tests/lunar-diplomacy-replacements.test.cjs
-// Lunar Diplomacy, from the ceremony (stage 155) on: the Oneiromancer's "I've lost my Lunar helm" replaces a
+// Lunar Diplomacy, from the ceremony (stage 160, the live value) on: the Oneiromancer's "I've lost my Lunar helm" replaces a
 // piece that is truly lost. One still worn or in the bank is not lost, so it is neither offered nor replaced.
 // Real engine: every plugin loaded, a real Player, the quest's real dialogue condition (8CB0D5) and the
 // replacement action (rSaPSD) as the npc-dialogue page raises them.
@@ -15,7 +15,7 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 
 const LUNAR_HELM = 9096;
 const ONEIROMANCER = 3835;
-const KINDLING_STAGE = 155;
+const KINDLING_STAGE = 160;
 const ALL_GIVEN = { helm: true, torso: true, trousers: true, gloves: true, boots: true, cape: true, amulet: true, ring: true };
 let core;
 let quest;

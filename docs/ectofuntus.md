@@ -119,9 +119,10 @@ the Ectofuntus does the same:
   the<br>Ectofuntus." / "You need a bucket of ectoplasm to put into the Ectofuntus." / "You need a
   pot of crushed bones to put into the Ectofuntus."
 
-The disciples hold up to 1000 unclaimed tokens (Wiki). Past that, the Wiki's "There isn't room to
-put any more in." shows in a message box (not captured). Superior dragon bonemeal is passed over
-below 70 Prayer. The count is saved in `ectofuntus:tokens` and shown in `ahoy_ectotokens_base`
+The disciples hold up to 1000 unclaimed tokens (Wiki). Past that, worship shows the Wiki's message
+box "There isn't room to put any more in." Superior dragon bones need 70 Prayer to use (Wiki). With
+slime and only superior dragon bonemeal below that, worship shows a message box: "You need a Prayer
+level of 70 to use these bones." A pot the player can use is still taken first. The count is saved in `ectofuntus:tokens` and shown in `ahoy_ectotokens_base`
 (4769) and `ahoy_ectotokens_more` (5671), which only hold 255.
 
 The experience rates above use the Wiki's table rather than the recordings' XP drops.

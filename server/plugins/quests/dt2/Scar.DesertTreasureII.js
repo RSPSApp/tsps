@@ -8,6 +8,8 @@
  */
 const { createQuestScenes } = require("../QuestScenes");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
+const LEVIATHAN_DATA = require("../../bosses/data/leviathan.json");
+const { inAura: inLeviathanAura, key: tileKey } = require("../../bosses/leviathan/Model.Leviathan");
 
 /** Chat lines rsprox 1703 sends for each level of disturbance (type 0, with sound 2655). */
 const DISTURBED = {
@@ -197,6 +199,43 @@ const LEVIATHAN_REVEAL = {
   camera: { from: -25, to: -9, north: 3, height: 900 },
   /** Ticks from the fade out (1703:8333): the lair (2), camera (3), fade in (4), title (6), rise (14), gone (16), fade (22), out (24). */
   ticks: { enter: 2, camera: 3, fadeIn: 4, title: 6, rise: 14, dormantGone: 16, fadeOut: 22, end: 24 },
+};
+
+/*
+ * The Leviathan's lair (source chunk 257,792, so 2056,6336 is its corner), rsprox 1703:153488-165279.
+ * The boss (12215) is already lying on 2078,6369 facing west when the lair loads (153662); the brain
+ * holds (47593, 2070,6368) become the wall 49224 on the tick "The brain holds fall away..." shows
+ * (153849). The island rowboat is 49215 (Escape, Quick-escape) until the kill and 49216 (no ops) from
+ * the kill on (153488, 162740); 49213/49214 are the boss plugin's, after the quest.
+ */
+const LEVIATHAN_LAIR = {
+  source: [2056, 6336],
+  boss: [2078, 6369],
+  bossFacing: [2064, 6369],
+  holds: [2070, 6368],
+  holdsWall: 49224,
+  boat: [2065, 6371],
+  boatRotation: 3,
+  boatEscape: 49215,
+  boatNoop: 49216,
+  killsVarp: 3968,
+};
+/*
+ * The enraged Leviathan's abyssal pathfinder (12220, 3x3), rsprox 1703:161087-162422: with "The
+ * Leviathan focuses on you intensely..." it appears north-west of the boss on 2074,6377 with seq
+ * 10296 facing east, takes its first step three ticks later, then one tile a tick clockwise round the
+ * boss (east along 6377, south along 2086, west along 6365: the Wiki's "spawns north-west and moves
+ * clockwise"); it goes as the boss starts to die. The corners (3x3 centres) and timings are the boss
+ * plugin's (bosses/data/leviathan.json), as is its aura.
+ */
+const LEVIATHAN_PATHFINDER = 12220;
+const LEVIATHAN_PATHFINDER_SPAWN_SEQ = 10296;
+const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
+/** rsprox 1703:163925-164083: the second hop's box (no continue) and fade, Persten on 2098,6374, the box again. */
+const PERSTEN_ROWS_OUT = {
+  text: "As you cross the stepping stones, Persten rows out to join you.",
+  /** Ticks from the first hop: the box and fade (2), minimap off (3), Persten (5), fade in and the box (6). */
+  at: { box: 2, minimap: 3, arrive: 5, fadeIn: 6 },
 };
 
 /**
@@ -392,21 +431,125 @@ module.exports = function createScar(api, ctx) {
     later(p, 1, () => p.moveTo(to));
   }
 
-  /** The brain holds into the lair (47593): seq 828, then the fight. */
-  function useBrainHolds(p, to, then) {
+  /**
+   * The brain holds into the lair (47593): seq 828, then a tick later the move, the line and the holds
+   * gone (wall 49224 in their place, rsprox 1703:153849), then the fight. Used once per lair.
+   */
+  function useBrainHolds(p, area, to, then) {
+    if (area.dt2BrainHoldsUsed) return;
+    area.dt2BrainHoldsUsed = true;
     animate(p, HANDHOLD_UP_ANIM);
     later(p, 1, () => {
       p.moveTo(to);
       spam(p, "The brain holds fall away as you use them.");
+      if (!area.isDestroyed?.()) replaceLairLoc(area, LEVIATHAN_LAIR.holds, LEVIATHAN_LAIR.holdsWall, 0);
       then?.();
     });
   }
 
-  /** The quest kill counts as the boss's first kill: live sends the same line as Leviathan.plugin. */
+  /** The quest kill counts as the boss's first kill: live sends the same line and varp 3968 as Leviathan.plugin. */
   function announceLeviathanKill(p) {
     const kills = (Math.trunc(Number(p.getAttribute("leviathan:kills"))) || 0) + 1;
     p.setAttribute("leviathan:kills", kills);
     sendBossKillCount(p, `Your Leviathan kill count is: <col=ff0000>${kills}</col>.`);
+    p.getPacketSender().sendConfig(LEVIATHAN_LAIR.killsVarp, kills);
+  }
+
+  // ---- The Leviathan's lair ----
+
+  const lairTile = (area, [x, y]) => sourceTile(area, LEVIATHAN_LAIR.source, x, y);
+  /** A loc of the lair swapped in place for this instance (the boss plugin's replaceLoc). */
+  function replaceLairLoc(area, at, id, rotation) {
+    const { ObjectManager, GameObject } = api.core;
+    const location = lairTile(area, at);
+    const current = ObjectManager.objectsAt?.(location)?.find?.((o) => o.getType() === 10 && o.getPrivateArea?.() === area)
+      ?? area.getTemplateObject?.(location, 10);
+    if (current?.getId?.() === id) return current;
+    const object = new GameObject(id, location, 10, current?.getFace?.() ?? rotation, area);
+    if (current) ObjectManager.replaceInPlace(current, object);
+    else ObjectManager.register(object, true);
+    area.add?.(object);
+    return object;
+  }
+  /** The island rowboat: Escape until the kill, the inert boat after it (1703:153488, 162740). */
+  function setLairBoat(area, killed) {
+    return replaceLairLoc(area, LEVIATHAN_LAIR.boat, killed ? LEVIATHAN_LAIR.boatNoop : LEVIATHAN_LAIR.boatEscape, LEVIATHAN_LAIR.boatRotation);
+  }
+  /** Escape asks first, Quick-escape doesn't (the boss plugin's capture wording; the quest's is not in 1703). */
+  function escapeLair(p, quick, leave) {
+    if (quick) return leave();
+    api.sendMultiChatboxPrompt(p, "Are you sure you want to leave?", "Yes.", () => {
+      p.getPacketSender().sendInterfaceRemoval?.();
+      leave();
+    }, "No.", () => p.getPacketSender().sendInterfaceRemoval?.());
+  }
+  /** The boss as the lair loads: lying on its tile facing west, not attackable until the brain holds. */
+  function spawnRestingLeviathan(p, area, id) {
+    const npc = spawnOwned(p, area, id, lairTile(area, LEVIATHAN_LAIR.boss), true);
+    npc.__dt2Leviathan = true;
+    npc.__dt2LeviathanResting = true;
+    npc.setPositionToFace?.(lairTile(area, LEVIATHAN_LAIR.bossFacing));
+    return npc;
+  }
+
+  function spawnLeviathanPathfinder(p, area) {
+    const corners = LEVIATHAN_DATA.arena.pathCorners;
+    const [cx, cy] = corners[0];
+    const npc = spawnOwned(p, area, LEVIATHAN_PATHFINDER, lairTile(area, [cx - 1, cy - 1]), true);
+    npc.setFlag?.(api.core.NPC.WALK_THROUGH_ENTITIES_FLAG, true);
+    npc.setFlag?.(IGNORE_CLIPPING_FLAG, true);
+    npc.performAnimation?.(new Animation(LEVIATHAN_PATHFINDER_SPAWN_SEQ));
+    npc.setPositionToFace?.(lairTile(area, corners[1]));
+    npc.__dt2LeviathanPath = {
+      centre: [cx, cy], destination: 1,
+      next: api.core.World.getProcessCycle() + LEVIATHAN_DATA.pathfinder.spawnDelayTicks,
+    };
+    return npc;
+  }
+  /** One tile a tick along the corners, clockwise, through anything in the way (the boss plugin's walk). */
+  function stepLeviathanPathfinder(area, npc) {
+    const path = npc?.__dt2LeviathanPath;
+    if (!path || npc.isRegistered?.() === false) return;
+    const cycle = api.core.World.getProcessCycle();
+    if (cycle < path.next) return;
+    const corners = LEVIATHAN_DATA.arena.pathCorners;
+    if (tileKey(path.centre) === tileKey(corners[path.destination])) path.destination = (path.destination + 1) % corners.length;
+    const target = corners[path.destination];
+    path.centre = [path.centre[0] + Math.sign(target[0] - path.centre[0]), path.centre[1] + Math.sign(target[1] - path.centre[1])];
+    const movement = npc.getMovementQueue?.();
+    movement?.reset?.();
+    movement?.addSteps?.(lairTile(area, [path.centre[0] - 1, path.centre[1] - 1]));
+    path.next = cycle + LEVIATHAN_DATA.pathfinder.stepTicks;
+  }
+  /** The pathfinder's aura round where it actually stands (the boss plugin's, unawakened); same plane assumed. */
+  function inLeviathanPathfinderAura(npc, location) {
+    const at = npc?.isRegistered?.() ? npc.getLocation?.() : null;
+    if (!at || !location) return false;
+    return inLeviathanAura([at.getX() + 1, at.getY() + 1], [location.getX(), location.getY()], false);
+  }
+  function removeLeviathanPathfinder(area, npc) {
+    if (npc) despawn(area, npc);
+  }
+
+  /**
+   * Crossing the stones after the kill: on the second hop the box (no continue) and a fade; Persten
+   * (`arrive`) comes on 2098,6374 three ticks later; then the fade in and the box to continue. The
+   * talk waits for a click on him.
+   */
+  function perstenRowsOut(p, arrive) {
+    const { at, text } = PERSTEN_ROWS_OUT;
+    later(p, at.box, () => {
+      p.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+        new ActionDialogue(0, { execute: () => StatementDialogue.send(p, text, false) }, true)));
+      Scenes.fade(p, true);
+    });
+    later(p, at.minimap, () => Scenes.controls(p, true));
+    later(p, at.arrive, () => arrive());
+    later(p, at.fadeIn, () => {
+      Scenes.fade(p, false);
+      Scenes.controls(p, false);
+      mesbox(p, text);
+    });
   }
 
   /**
@@ -761,7 +904,7 @@ module.exports = function createScar(api, ctx) {
    * `title()` shows "The Leviathan". The camera's pan is a slow cam_moveto here (live uses
    * cam_moveto_cycles over 600 client cycles; the rate is inferred to cover the 16 tiles in that time).
    */
-  function leviathanReveal(p, enterLair, title) {
+  function leviathanReveal(p, enterLair, title, revealed) {
     const { ticks } = LEVIATHAN_REVEAL;
     p.getMovementQueue?.()?.reset?.();
     Scenes.fade(p, true);
@@ -798,13 +941,18 @@ module.exports = function createScar(api, ctx) {
       cinematic(p, false);
       p.getDialogueManager?.()?.reset?.();
       p.getPacketSender().sendCameraReset?.();
+      // The lair as live loads it after the reveal: the boss already lying there (1703:153662).
+      if (scene.area && !scene.area.isDestroyed?.()) revealed?.(scene.area);
       Scenes.fade(p, false);
     });
   }
 
   return {
     DISTURBED, SHIP_BURNED, SMOKE_WARNING, TABLET_LINES, CHALLENGE_VARBITS,
-    PATHFINDER, PATHBREAKER, KNOCKED_OUT, ORB_SPAWNS, SUMMONING, BOARDING, LEVIATHAN_REVEAL,
+    PATHFINDER, PATHBREAKER, KNOCKED_OUT, ORB_SPAWNS, SUMMONING, BOARDING, LEVIATHAN_REVEAL, LEVIATHAN_LAIR,
+    LEVIATHAN_PATHFINDER, PERSTEN_ROWS_OUT,
+    setLairBoat, escapeLair, spawnRestingLeviathan, spawnLeviathanPathfinder, stepLeviathanPathfinder,
+    inLeviathanPathfinderAura, removeLeviathanPathfinder, perstenRowsOut,
     onNeuronFloor, spawnNeuronOrbs, clearNeuronOrbs, pushNeuronOrb, neuronTick, neuronOrb, severTether,
     startSummoningRoom, summoningTick, worshipperKilled, wreckPassage, boardingScene, endBoardingScene, leviathanReveal,
     later, animate, sound, spam, mesbox, objectBox, playerLine, disturb, crawl, neuralTeleport, searchSkeletonKey, searchCrate, searchSkeletonPowder, searchNotebook,

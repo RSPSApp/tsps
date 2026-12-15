@@ -102,6 +102,9 @@ function useThread(player, needleId) {
   const I = Shared.getCore().ItemIds;
   const inventory = player.getInventory();
   if (needleId === I.COSTUME_NEEDLE) return;
+  const stitch = { player, wear: true };
+  Shared.getApi().emitCustomEvent("crafting:thread-wear", stitch);
+  if (!stitch.wear) return;
   const uses = (player.getAttribute(THREAD_USES_ATTRIBUTE) ?? 0) + 1;
   if (uses < CRAFTS_PER_THREAD) {
     player.setAttribute(THREAD_USES_ATTRIBUTE, uses);
@@ -111,6 +114,12 @@ function useThread(player, needleId) {
   inventory.deleteNumber(I.THREAD, 1);
   // rsprox captures: the craft and thread lines are spam (163 thread lines, e.g. rsprox_transcripts/227/01857.txt).
   Shared.spam(player, "You use up one of your reels of thread.");
+}
+
+/** `crafting:use-thread` { player, needleId? }: a sewing step another plugin owns uses the reel the same way. */
+function useThreadRequest(request) {
+  if (!request?.player) return;
+  useThread(request.player, request.needleId ?? Shared.getCore().ItemIds.NEEDLE);
 }
 
 function craftLeatherItem(player, recipe, needleId) {
@@ -126,16 +135,9 @@ function craftLeatherItem(player, recipe, needleId) {
   return true;
 }
 
-/** The captured message box for an item above the player's level. */
-function tooLowStatement(player, level, made) {
-  const { DialogueChainBuilder, StatementDialogue } = Shared.getCore();
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-    new StatementDialogue(0, `You need a Crafting level of ${level} to make ${made}.`)));
-}
-
 function startLeatherCrafting(player, recipe, amount, needleId) {
   if (Shared.craftingLevel(player) < recipe.level) {
-    tooLowStatement(player, recipe.level, recipe.made);
+    Shared.tooLowStatement(player, recipe.level, recipe.made);
     return;
   }
   // Wiki Tick_manipulation: a needle on leather with thread delays the skilling timer by 4 ticks (Make-X cleared).
@@ -265,7 +267,7 @@ function handleNeedleOnFur(event) {
     return;
   }
   if (Shared.craftingLevel(player) < recipe.level) {
-    tooLowStatement(player, recipe.level, Shared.withArticle(made));
+    Shared.tooLowStatement(player, recipe.level, Shared.withArticle(made));
     return;
   }
   if (inventory.getAmount(furId) < recipe.amount) {
@@ -370,7 +372,7 @@ function maxCombines(player, recipe) {
 function startCombining(player, recipe, amount) {
   const name = Shared.itemName(recipe.itemId).toLowerCase();
   if (Shared.craftingLevel(player) < recipe.level) {
-    tooLowStatement(player, recipe.level, `a ${name}`);
+    Shared.tooLowStatement(player, recipe.level, `a ${name}`);
     return;
   }
   // Wiki Tick_manipulation: kebbit claws on vambraces delay the skilling timer by 3 ticks.
@@ -416,5 +418,6 @@ module.exports = function attach(api) {
   api.onItemOnItem(handleNeedleOnLeather, { noted: false });
   api.onItemOnItem(handleNeedleOnFur, { noted: false });
   api.onCustomEvent("crafting:sew-pouch", answerSewPouch);
+  api.onCustomEvent("crafting:use-thread", useThreadRequest);
   api.onItemOnItem(handleCombine, { noted: false });
 };

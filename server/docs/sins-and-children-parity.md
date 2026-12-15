@@ -31,7 +31,7 @@ Trio, Scrambled!, Royal Trouble); no all-32 claim.
 each table is smashed (capture 10353/10354).
 
 `ChildrenOfTheSun.Quest.js` uses vmq1 values 2 start, 4 delegation, 6 tail,
-8 at the house, 10 report, 12 marking, 14 four marked, 16 roof, 18 in the
+8 at the house, 10 report, 12 marking, 14 bandits arrested, 16 roof, 18 in the
 cell, 20 left the cell, 22 Itzla departs, 24 complete (`vmq1_questcomplete_type`
 = 2 at completion).
 
@@ -158,3 +158,40 @@ and six pause-facing targets. A real Player/MovementQueue can leave the listenin
 point west or south, with both the route door 11780 and bandit door 50048 unchanged.
 No dev/game server or live browser run was performed. These are offline checks,
 not a claim of a fresh in-game quest completion or verified rendered sightlines.
+
+## Children of the Sun: playthrough parity against capture 1637
+
+A second pass over recording 1637 (ticks 7743-8148) against the plugin:
+
+- **Stage 14** is set at the arrest (8076), not on the fourth mark; live keeps 12
+  through the marks (8051). Unmarking or marking after the arrest does nothing.
+- **Guard varbits** 9633-9644 are 3 (plain guard) at 10, 1 (Mark) from Tobyn's
+  "Now get to it." at 12, 2 when marked, 0 for the four bandits and 3 for the real
+  six at 14, and 0 from 16. Plain posts use cache ids 12670+3i.
+- **Fades.** Every scene uses overlay 174 with controls and the minimap off: the
+  delegation (7759-7763), the tail start (7800-7805), the eavesdrop (7964-7968),
+  its end, the arrest (8073-8077), the escort (8085-8089), the cell (8100-8104),
+  leaving it (8126-8130) and Itzla's exit (8139-8143). The transcript is held
+  behind live's empty statement box until the scene is set. The prose lines of
+  the arrest, escort and exit are statement boxes, not game messages, and the
+  escort's box continues into "Ah, nilsal, sergeant." on the roof.
+- **Delegation guard.** The bag guard walks out of the castle gate to Tobyn and
+  later past Alina on the captured tiles, with the two captured camera shots.
+- **Eavesdrop** starts by itself once the guard is inside (7964); the door is not
+  clicked. The player is placed at (3254,3397) and walks to (3259,3398).
+- **Music.** Children of the Sun (776) unlocks at 7761, Plots and Plans (774) at
+  7806 and The Burning Sun (775) at 8102, each played with fades 60/60; the
+  area track returns as each scene ends.
+- **Speakers.** Wiki speakers named by description get live's chathead and name
+  "Bandit": red hood 12663, woman 12664, tanned 12665, bearded 12666, cell 12667;
+  "Guard" uses 12662.
+- **Alina and Noah** are gone from the square from stage 8, so a finished
+  player is not offered the start again.
+- **Resume.** Talking to Tobyn or Itzla on the roof after a relog picks up where
+  the stage left off: 16-18 the interrogation, 20 from Itzla's "I think we got
+  what we needed there." (the Wiki's "same as above" there has no target in the
+  dump), 22 Tobyn's last word.
+- **Reward scroll** lists "Access to Varlamore".
+
+Left as the Wiki has it: Itzla's "Kuaini" (live spells it "Kuani"). Not
+captured: a failed tail, so the spotted/too-far rules are unchanged.

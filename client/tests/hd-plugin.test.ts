@@ -182,6 +182,26 @@ const { HdPlugin } = require("../game/plugins/hd/HdPlugin");
 const storage = new Map<string, string>();
 (globalThis as any).localStorage = { getItem: (key: string) => storage.get(key), setItem: (key: string, value: string) => storage.set(key, value) };
 (globalThis as any).Image = class { onload = null; onerror = null; src = ""; };
+// Exercise the same ConfigChanged path used by the settings panel, without manual refreshes.
+const { ConfigManager } = require("../runelite/client/config/ConfigManager");
+const { EventBus } = require("../runelite/client/eventbus/EventBus");
+const { PluginInjector } = require("../runelite/client/plugins/PluginInjector");
+const bus = new EventBus();
+const config = new ConfigManager(bus);
+const injector = new PluginInjector(config).provide(ConfigManager, config);
+const livePlugin = injector.runWith(() => new HdPlugin());
+livePlugin.setEnabledState(true);
+bus.register(livePlugin);
+for (const [key, value] of [["brightness", 150], ["nightBrightness", 200], ["darkAreaBrightness", 175],
+    ["playerLight", true], ["objectLightRange", 150]] as const) {
+    config.setConfigValue(HdConfig, key, value);
+    assert.equal(livePlugin.hdSettings()[key], value);
+}
+const reloadedPlugin = injector.runWith(() => new HdPlugin());
+reloadedPlugin.setEnabledState(true);
+assert.deepEqual(livePlugin.hdSettings(), reloadedPlugin.hdSettings(), "Live brightness changes match the persisted settings on reload");
+bus.unregister(livePlugin);
+config.destroy();
 const plugin = new HdPlugin();
 plugin.configManager.setConfiguration("hd", "legacyGreyColors", "true");
 migrateHdConfig(plugin.configManager);
@@ -236,7 +256,7 @@ const renderer = {
     skyboxModel: -1,
     autoFogDepth: true, autoFogDepthFactor: 0.85, fogDepth: 24,
     playerPosUni: [0, 0], getFrameRenderDistanceTiles: () => 50, getPlayerRawPlane: () => 0,
-    osrsClient: { clientPlugins: { gpuSettings: () => undefined, realWeather: () => undefined, hdSettings: () => plugin.hdSettings(),
+    osrsClient: { isLoggedIn: () => true, clientPlugins: { gpuSettings: () => undefined, realWeather: () => undefined, hdSettings: () => plugin.hdSettings(),
         scenerySettings: () => sceneryFog ? { drawDistance: 50, detailDistance: 25, fog: sceneryFog, fogHeight: 16 } : undefined },
         camera: { viewMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] } },
     mapManager: { visibleMapCount: 0, getGridTileBounds: () => ({ minX: -16, minY: -24, maxX: 80, maxY: 104 }) },
@@ -275,7 +295,7 @@ plugin.beforeSceneRender(renderer, () => actorShadows++);
 assert.equal(programBinds, 2, "Bind once for shadow uniforms and once to restore the scene pass");
 assert.equal(shadows, 1);
 assert.equal(terrainSamples, 82, "first frame samples 81 mist points and the shadow target");
-assert.deepEqual(values.get("u_hdFog"), [45, 50, 25], "HD uses the upstream environment depth at a 50-tile view");
+assert.deepEqual(values.get("u_hdFog"), [45, 50, 125], "HD uses upstream indoor fallback fog at an unmatched map coordinate");
 assert.deepEqual(values.get("u_hdFogBounds"), [-15, -23, 79, 103], "Standalone HD uses the padded scene boundary");
 assert.deepEqual((values.get("u_hdWaterFeatures") as number[]).slice(0, 2), [1, 1], "Caustics and celestial reflections start enabled");
 assert.deepEqual(viewport, [0, 0, 640, 480], "Restore scene viewport after the smaller shadow pass");
@@ -311,6 +331,18 @@ plugin.configManager.setConfigValue(HdConfig, "waterSpecularReflections", false)
 plugin.onConfigChanged({ getGroup: () => HdConfig.group });
 plugin.beforeSceneRender(renderer, () => {});
 assert.deepEqual((values.get("u_hdWaterFeatures") as number[]).slice(0, 2), [0, 0], "Water reflections have their own toggle");
+plugin.configManager.setConfigValue(HdConfig, "playerLight", true);
+plugin.configManager.setConfigValue(HdConfig, "playerLightRange", 12);
+plugin.configManager.setConfigValue(HdConfig, "playerLightFadeStart", 50);
+plugin.configManager.setConfigValue(HdConfig, "playerLightStrength", 200);
+plugin.onConfigChanged({ getGroup: () => HdConfig.group });
+plugin.beforeSceneRender(renderer, () => {});
+assert.deepEqual(Array.from(values.get("u_hdPlayerLight") as Float32Array), [10, -1.25, 0, 12]);
+assert.deepEqual(Array.from(values.get("u_hdPlayerLightParams") as Float32Array), [2, 0.5, 0, 0]);
+plugin.configManager.setConfigValue(HdConfig, "playerLight", false);
+plugin.onConfigChanged({ getGroup: () => HdConfig.group });
+plugin.beforeSceneRender(renderer, () => {});
+assert.deepEqual(Array.from(values.get("u_hdPlayerLightParams") as Float32Array), [0, 0, 0, 0]);
 renderer.playerPosUni = [3600, 3350]; // Darkmeyer has authored ground fog.
 renderer.skyboxModel = 61359;
 plugin.beforeSceneRender(renderer, () => {});
@@ -326,6 +358,29 @@ plugin.beforeSceneRender(renderer, () => actorShadows++);
 assert.deepEqual(values.get("u_hdFog"), [30, 40, 0], "Distant World's fog range bypasses HD haze and edge fading");
 sceneryFog = undefined;
 renderer.skyboxModel = -1;
+// Verify the actual WebGL uniform update while switching between adjacent indoor areas.
+for (const [x, z] of [[1760, 5168], [1760, 5090], [1240, 1226], [3165, 9563]]) {
+    renderer.playerPosUni = [x, z];
+    plugin.configManager.setConfigValue(HdConfig, "daylightCycle", "day");
+    plugin.configManager.setConfigValue(HdConfig, "darkAreaBrightness", 100);
+    plugin.onConfigChanged({ getGroup: () => HdConfig.group });
+    plugin.beforeSceneRender(renderer, () => {});
+    const baseline = Array.from(values.get("u_hdAmbient") as Float32Array);
+    plugin.configManager.setConfigValue(HdConfig, "daylightCycle", "night");
+    plugin.configManager.setConfigValue(HdConfig, "nightBrightness", 200);
+    plugin.onConfigChanged({ getGroup: () => HdConfig.group });
+    plugin.beforeSceneRender(renderer, () => {});
+    assert.deepEqual(Array.from(values.get("u_hdAmbient") as Float32Array), baseline);
+    plugin.configManager.setConfigValue(HdConfig, "darkAreaBrightness", 200);
+    plugin.onConfigChanged({ getGroup: () => HdConfig.group });
+    plugin.beforeSceneRender(renderer, () => {});
+    assert.ok(Array.from(values.get("u_hdAmbient") as Float32Array)
+        .every((value, index) => Math.abs(value - 2 * baseline[index]) < 1e-6));
+}
+plugin.configManager.setConfigValue(HdConfig, "daylightCycle", "default");
+plugin.configManager.setConfigValue(HdConfig, "nightBrightness", 100);
+plugin.configManager.setConfigValue(HdConfig, "darkAreaBrightness", 100);
+plugin.onConfigChanged({ getGroup: () => HdConfig.group });
 frameTime = 136;
 renderer.renderOpaquePass = () => { throw new Error("draw failed"); };
 assert.throws(() => plugin.beforeSceneRender(renderer, () => {}), /draw failed/);

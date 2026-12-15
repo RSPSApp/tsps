@@ -113,7 +113,11 @@ function itemOnBarrel(player, itemId) {
 }
 
 function handleItemOnObject(event) {
-  if (BARREL_IDS.has(event.objectId)) event.handled = itemOnBarrel(event.player, event.itemId);
+  if (event.objectId === CHEST_SHUT_ID && event.itemId === items().CHEST_KEY_2) {
+    event.handled = openChest(event);
+  } else if (BARREL_IDS.has(event.objectId)) {
+    event.handled = itemOnBarrel(event.player, event.itemId);
+  }
 }
 
 /** Terry names one at a time; all of them once the quest is done (Wiki, Nitroglycerin, 9 January 2014). */

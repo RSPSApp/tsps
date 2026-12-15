@@ -3,6 +3,10 @@
  * into the crater (teleport + ice-chunks climb, boat walk-ins, admin teleports) gets a
  * personal area with a personal sleeping Vorkath. Leaving the crater, logging out or
  * disconnecting destroys it; NPCs, pool objects and drops go with it.
+ *
+ * Outside it, everyone sees her asleep: one world Vorkath in her no-op form (8058) on her tile, as
+ * live has from the shore. A player in their own crater no longer sees it (world NPCs aren't shown
+ * inside a private area), which is live's swap to the instance's 8059 as they climb in.
  */
 const Shared = require("./Shared.Vorkath");
 const CombatAchievements = require("./CombatAchievements.Vorkath");
@@ -17,6 +21,8 @@ const QUEST_KEY = "dragon_slayer_ii";
 const QUEST_FIGHT_STAGE = 8;
 const QUEST_TRIP_ATTRIBUTE = "dragon-slayer-ii:ungael-trip";
 const ACCESS_MESSAGE = "You need to complete Dragon Slayer II to fight Vorkath.";
+/** Outside the rocks, where logging back in from inside the crater puts the player (live). */
+const OUTSIDE_TILE = [2272, 4052, 0];
 
 let api = null;
 let core = null;
@@ -132,14 +138,34 @@ function ensureSleeper(area) {
     return id === Shared.SLEEPING_ID || id === Shared.WAKING_ID || Shared.isAwakeId(id);
   });
   if (awake) return;
-  const location = new core.Location(Shared.SPAWN_TILE[0], Shared.SPAWN_TILE[1], Shared.SPAWN_TILE[2]);
-  const sleeper = core.NPC.create(Shared.SLEEPING_ID, location);
+  // Registered at once, not through the add queue: the player who has just entered no longer sees
+  // the world's 8058, and live adds the instance's 8059 on that same tick (no tick without her).
+  const [x, y, z] = Shared.SPAWN_TILE;
+  const sleeper = api.spawnNpc({ id: Shared.SLEEPING_ID, x, y, z, wanderRadius: 0 });
+  if (!sleeper) return;
   // The crater brings her back (here, as soon as she is gone, as captured); her own respawn
   // timer would add a second one.
   sleeper.__skipDefaultRespawn = true;
-  sleeper.getMovementCoordinator?.().setRadius?.(0);
   area.add(sleeper);
-  core.World.getAddNPCQueue().push(sleeper);
+}
+
+/** The Vorkath seen from outside the crater (live: 8058, facing south, never moving). */
+function spawnOutsideView() {
+  const [x, y, z] = Shared.SPAWN_TILE;
+  const npc = api.spawnNpc({ id: Shared.WAKING_ID, x, y, z, wanderRadius: 0 });
+  if (!npc) return;
+  npc.__skipDefaultRespawn = true;
+  npc.getMovementQueue?.().setBlockMovement?.(true);
+  npc.setFace?.(core.Direction.SOUTH);
+}
+
+/**
+ * Logging back in inside the crater: the instance went with the logout, so the player comes back
+ * outside the rocks, not into a new one (live, seen in game).
+ */
+function leaveOnLogin({ player }) {
+  if (!player || !insideCrater(player.getLocation?.())) return;
+  player.moveTo(new core.Location(OUTSIDE_TILE[0], OUTSIDE_TILE[1], OUTSIDE_TILE[2]));
 }
 
 function enterCrater({ player }) {
@@ -177,6 +203,8 @@ function attach(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
   defineAreaClass();
+  pluginApi.onServerStartup(spawnOutsideView);
+  pluginApi.onPlayerLogin(leaveOnLogin);
   pluginApi.onPlayerProcess(enterCrater);
   pluginApi.onPlayerLogout(leaveWorld);
   pluginApi.onPlayerDisconnect(leaveWorld);
@@ -190,5 +218,5 @@ module.exports = {
   areaOf,
   ensureSleeper,
   destroyArea,
-  _test: { insideCrater, canEnter, getAreaClass: () => VorkathPrivateArea },
+  _test: { insideCrater, canEnter, spawnOutsideView, leaveOnLogin, getAreaClass: () => VorkathPrivateArea },
 };

@@ -8,7 +8,7 @@
  * Where a spot can go comes from rsprox captures (plugins/skills/data/fishing-spot-sites.json,
  * rsprox_fishing_spots.py in osrs-captures): each site is the set of tiles live spots were seen on.
  * A spot jumps (a teleport, never a walk) to a random tile of its site that is neither its own nor
- * held by another fishing spot: 268 of 268 Lumbridge Swamp jumps did so (local 1001517, 1001439,
+ * held by another fishing spot (except the recorded Land's End cross-type sharing): 268 of 268 Lumbridge Swamp jumps did so (local 1001517, 1001439,
  * 1001502 and others), with sound 2601 (range 5) at the tile it left (live sends that sound twice on
  * the tick; once is played here). A spot on no captured site
  * stays where it is, and Fishing.plugin keeps its random session stop for it.
@@ -25,6 +25,11 @@ const MOVE_SOUND = 2601;
 const MOVE_SOUND_RANGE = 5;
 /** New spots (spawned after boot, an edited map) are picked up this often. */
 const SCAN_TICKS = 100;
+// Public RSProx 1434: five Land's End actors coexist. 7460/index18172 jumps onto
+// 7459 at cycle22849, 7461 at23131, and7459 at23457. Same-type sharing is not evidenced.
+const LANDS_END_SHARED_SITES = new Set([
+  "0_23_53_saltfish", "0_23_53_rarefish", "0_23_53_memberfish",
+]);
 
 let api = null;
 let toolsOf = () => [];
@@ -100,7 +105,7 @@ function scan(names) {
   }
 }
 
-/** Tiles of `site` a spot could move to: not its own, and no fishing spot standing there. */
+/** Exclude own/held tiles, retaining only the captured Land's End cross-type exception. */
 function freeTiles(npc, site) {
   const current = npc.getLocation();
   const taken = new Set([tileKey(current.getX(), current.getY(), current.getZ())]);
@@ -109,6 +114,9 @@ function freeTiles(npc, site) {
       || (other.getPrivateArea?.() ?? null) !== (npc.getPrivateArea?.() ?? null)
       || !isFishingSpot(other, spotNames)) continue;
     const at = other.getLocation();
+    const otherSite = sitesById.get(`${other.getId()}:${tileKey(at.getX(), at.getY(), at.getZ())}`);
+    if (npc.getId() === site.id && LANDS_END_SHARED_SITES.has(site.name)
+      && other.getId() !== npc.getId() && LANDS_END_SHARED_SITES.has(otherSite?.name)) continue;
     if (at.getZ() === site.plane) taken.add(tileKey(at.getX(), at.getY(), at.getZ()));
   }
   return site.tiles.filter(([x, y]) => !taken.has(tileKey(x, y, site.plane)));

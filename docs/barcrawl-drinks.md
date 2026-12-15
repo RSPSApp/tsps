@@ -98,18 +98,20 @@ The ticks count from the box closing:
 | Bar | Tick: what happens |
 | --- | --- |
 | Blue Moon Inn | 0 "You buy some Uncle Humphrey's Gutrot."; 3 "You drink the Uncle Humphrey's Gutrot."; 6 "Your insides feel terrible." and the stat drops; 9 "The bartender signs your card."; 12 the hit and the shout "Blearrgh!" |
-| Blurberry Bar | 0 "You buy a Fire Toad Blast." (filterable); 3 "Your mouth and throat burn as you gulp it down." (filterable); 6 "Blurberry signs your card."; 8 the hit |
-| Dead Man's Chest | 0 "The bartender serves you a glass of strange thick dark liquid."; 3 "You wince and drink it." (filterable); 7 "You stagger backwards." (filterable) and the stat drops; 10 "You think you see 2 bartenders signing 2 barcrawl cards." |
+| Blurberry Bar | 0 "You buy a Fire Toad Blast." (filterable); 3 "Your mouth and throat burn as you gulp it down." (filterable); 6 "Blurberry signs your card."; 9 the player's line "Danks bery mush..." and the hit, which closes the line |
+| Dead Man's Chest | 0 "The bartender serves you a glass of strange thick dark liquid."; 3 "You wince and drink it." (filterable); 7 "You stagger backwards." (filterable) and the stat drops; 10 "You think you see 2 bartenders signing 2 barcrawl cards." and the signature |
 | Dragon Inn | 0 "The bartender hands you a small glass and sets light to the contents."; 3 "You blow out the flame and drink it." (filterable); 7 "Your vision blurs and you stagger slightly." (filterable) and the stat drops; 10 "You can just about make out the bartender signing your barcrawl card." |
 | Flying Horse Inn | 0 "The bartender hands you a shot of Heart Stopper."; 3 "You grimace and drink it." (filterable); 7 "You clutch your chest." (filterable); 10 "Through your tears you see the bartender...", "signing your barcrawl card" and the hit |
 | Forester's Arms | 0 "The bartender gives you a glass of Liverbane Ale."; 3 "You gulp it down." (filterable); 7 "The room seems to be swaying." and the stat drops; 10 "The bartender scrawls his signature on your card." |
 | Jolly Boar Inn | 0 "You buy a pint of Olde Suspiciouse."; 3 "You gulp it down."; 6 "Your head is spinning." and the stat drops (all three filterable); 9 "The bartender signs your card."; 12 the player's line "Thanksh very mush..." |
 | Karamja Spirits Bar | 0 "You buy some Ape Bite Liqueur."; 3 "You swirl it around and swallow it." (both filterable); 6 "Zembo signs your card."; 9 the player's line "Mmmmm, dat was luverly..." |
-| Rising Sun | 0 "You buy a Hand of Death cocktail."; 3 "You drink the cocktail." and the stat drops; 6 "You stumble around the room." and the screen starts to sway (all three filterable); 10 "&lt;barmaid&gt; giggles and signs your card.", the sway stops and the hit |
+| Rising Sun | 0 "You buy a Hand of Death cocktail."; 3 "You drink the cocktail." and the stat drops; 6 "You stumble around the room." and the screen starts to sway (all three filterable); 10 "&lt;barmaid&gt; giggles and signs your card.", a camera reset ends the sway, and the hit |
 | Rusty Anchor | 0 "You buy a Black Skull Ale."; 3 "You drink your Black Skull Ale..."; 6 "Your vision blurs." (all three filterable); 9 "The bartender signs your card." and the shout "Hiccup!" |
 
-The card is signed with the bar's signing line, except at the Dead Man's Chest and the Rusty Anchor (tick 0) and
-the Karamja Spirits Bar (tick 9, with the player's line). A player who leaves during the drink anyway (a dropped
+The card is signed with the bar's signing line, except at the Rusty Anchor (tick 0). Each signature is sent at once
+as its bit of varp 77 (see "The card and varp 77" below). The drunk chatbox lines ("Thanksh very mush...", "Mmmmm,
+dat was luverly...", "Danks bery mush...") show the player's head with chatcon1 (575). The drink's hit, a strong
+queue, closes what is open as it lands: Blurberry's line opens and closes on the hit's tick. A player who leaves during the drink anyway (a dropped
 connection, a kick) gets its signature, stat drops and Hitpoints loss at once; at a server shutdown the rest of the
 drink is lost.
 
@@ -123,6 +125,34 @@ left and right."; RSProx's CamShake message names its type 0 "Left and right"). 
 2.4 seconds, which fits the Barcrawl page's "for between 2–5 seconds". It is sent whatever the "Toggle all
 atmospheric camera shake effects" setting: the cache's atmospheric group holds only Baba Yaga's, the Fishing
 Trawler's and the Barrows chest's shakes, so the Barcrawl's is outside it (an inference from the cache).
+
+## The card and varp 77
+
+From the Barcrawl capture (revision 243, ticks are its own):
+
+- **varp 77 (`barcrawl`)** is 0 before the crawl and 1 once the guard hands the card over (tick 87). Each bar's
+  signature sets one bit, in the card's alphabetical order from bit 3: Blue Moon Inn 3, Blurberry's Bar 4, Dead
+  Man's Chest 5, Dragon Inn 6, Flying Horse Inn 7, Forester's Arms 8, Jolly Boar Inn 9, Karamja Spirits Bar 10,
+  Rising Sun Inn 11, Rusty Anchor Inn 12 (the capture goes 1, 9, 521, ..., 8185). Reading the card with all ten
+  signed sets bit 2 (8189, tick 1327), and the hand-in sets the varp to 2 (tick 1389). A lost card the guard
+  replaces starts it over at 1. The guard's multinpc (5227) shows the post-crawl guard (7724) only at 2; every other
+  value, the bitmask included, falls to its default, the pre-crawl guard (7285), as the capture shows.
+- **Read** writes the message scroll's (220) fifteen lines, runs `toplevel_mainmodal_open` and opens it as the main
+  modal with `busy` set, cleared when it closes (ticks 98-101): a blank line, "The Official Alfred Grimhand
+  Barcrawl!" in white, a blank, then each bar in red with its place ("Blue Moon Inn (Varrock)") or in green with
+  " - Completed!", then two blanks. With all ten signed the card is unreadable instead: the game message "You are
+  too drunk to be able to read the barcrawl card." (ticks 1327 and 1332), as on a card kept after the hand-in.
+- **The guard's lines** all show barbguard1_postcrawl's head (7724), before and after the crawl.
+- **The hand-in**: continuing the player's "I tink I jusht 'bout done dem all..." removes the card, sets varp 77 to 2
+  and varbit 13714 to 2, and shows "You give the card to the barbarian." in a box with the card, all on one tick.
+  Continuing "Yes please, I want to smash my vials." sets varbit 5668 before the guard's answer. Live sends no game
+  message for it there (tick 1402), and the post-crawl Talk-to "Yes" sends none either (the Wiki's Barbarian guard
+  transcript has none there). Turning smashing off by Talk-to ends on "Vial smashing is now turned off.", as that
+  transcript's "stop smashing" branch has it (no recording covers it). The guard's Toggle-vials option sends "Vial
+  smashing is now turned on/off.", whose words are live's (the client's translation tables carry them) but which no
+  recording shows.
+- Whether the guard needs the card read first (bit 2) is not shown: the capture read it before the hand-in. Here
+  the guard takes it once all ten are signed, as the Wiki's quest page says.
 
 ## Sources
 
@@ -154,7 +184,7 @@ Trawler's and the Barrows chest's shakes, so the Barcrawl's is outside it (an in
   ("will not regenerate while ... crossing an agility obstacle") and [Special attacks (revision 15410960)](https://oldschool.runescape.wiki/w/Special_attacks?oldid=15410960).
 - **The sway**: the Barcrawl transcript and page (above); RSProx's CamShake message (revision 242: type 0 is "Left
   and right"); rsprox recording 1723 (revision 227, ticks 10414-10436), where live OSRS stops a shake with a zero
-  one, as the drink does on tick 10; the settings under the cache's atmospheric toggle (structs 349-351, whose
+  one; the Barcrawl capture above ends the Hand of Death's sway with a camera reset instead, as the drink does; the settings under the cache's atmospheric toggle (structs 349-351, whose
   `param_1080` is `enum_5198`, in osrs-dumps 853150e3).
 - **Menus and card use**: the Wiki's [Transcript:Bartender (Flying Horse Inn) (revision 14289090)](https://oldschool.runescape.wiki/w/Transcript:Bartender_%28Flying_Horse_Inn%29?oldid=14289090);
   the barmaids' transcripts, [Tina (revision 14961761)](https://oldschool.runescape.wiki/w/Transcript:Tina?oldid=14961761),
@@ -166,6 +196,12 @@ Trawler's and the Barrows chest's shakes, so the Barcrawl's is outside it (an in
   [Barcrawl card (revision 15360753)](https://oldschool.runescape.wiki/w/Barcrawl_card?oldid=15360753), whose
   trivia says "It is possible to redo the miniquest by going to one of the bars with the card in the player's
   inventory"; rsprox recordings 3241 (revision 233) and 1636 (revision 226) for the barmaids' greeting and menus.
+- **The whole crawl**: Bandit-HaxUnit's rsprox capture AlfredGrimhandsBarcrawl (revision 243, local; the user's
+  quest capture, not on rsprox.net) has all ten drinks, from the guard to the hand-in: every line and its chat type
+  (spam = filterable), every stat drop, hit and signing tick in the table above, the Hand of Death's `cam_shake 0,0,15,2`
+  on tick 6 and `cam_reset` on tick 10, and each bar's conversation with its heads and expressions. It corrected
+  three of the timings the guides gave: the Dead Man's Chest signs on tick 10 (not 0), Zembo on tick 6 (not 9),
+  and Blurberry's hit comes on tick 9 with "Danks bery mush..." (not on tick 8, without a line).
 - **Recorded drinks**: Bandit-HaxUnit's local rsprox recording 1002001 (revision 242, as he reported it in #6935;
   not on rsprox.net) has the Blue Moon Inn's and the Jolly Boar Inn's drinks. At both, the price line's continue
   takes the coins and closes the box on the tick of the first line, and the other lines follow 3, 6, 9 and 12 ticks

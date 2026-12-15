@@ -166,6 +166,8 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 
 **Herblore** (Wiki): herbs clean at 47/52/60 for 1/2/3 XP. A clean herb, a second ingredient and a water-filled gourd make a 4-dose potion of the best strength the level allows; overloads take noxifer and an elder, twisted and kodai potion of one strength and come out no stronger than the level allows. Antipoisons (noxifer and cicely) give 90 seconds, six and nine minutes.
 
+**Cleaning** (rsprox capture, local recording 1000495, rev 227, ticks 1950-2058, buchu leaf): each Clean click cleans the clicked herb at once in its own slot, with one of the herb-cleaning sounds 3920-3923 at random and the spam line "You clean the Buchu leaf." (the clean herb's name). Several clicks in one tick clean one each; nothing repeats on its own. Golpar and noxifer are taken to work the same way. Ours: the refusal below the level.
+
 **Food and potion points** (Wiki): the cook gets 4 + 8 x tier per piece eaten (x1.5 when someone else eats it; soft cap 20 x raiders pieces, falling to nothing at the hard cap of 40 x raiders). Potion makers get points per sip (x1.5 for someone else's), up to 5 sips per raider plus 5 at half. The maker is on the item itself (meta `cox:maker`), which follows it through inventories, storage, drops and doses. A potion from a boss credits whoever picks it up, and thieved Psykk bats their finder; anything from Vespula's room credits nobody. Prayer enhance and overload sips while the last is still working give nothing (captures 3282, 3285 and 820 put the limit between 376 and 458 ticks; 400 is used).
 
 ## Monsters and rooms

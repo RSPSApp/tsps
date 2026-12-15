@@ -22,7 +22,7 @@ const BANNER_OPTION = "Visit rsps.app";
 const BANNER_URL = "https://rsps.app";
 /** world.json pluginConfig: the scroll's text; league worlds replace it with their own. */
 const MOTW_CONFIG = "WelcomeScreen:messageOfTheWeek";
-const pending = new WeakSet();
+const pending = new WeakMap();
 const visible = new WeakSet();
 let api;
 
@@ -44,18 +44,51 @@ function greet(player) {
   api.emitCustomEvent("welcome-screen:greeted", { player });
 }
 
-function login({ player, isNewAccount }) {
-  greet(player);
+function login({ player, isNewAccount, reconnect }) {
+  // Live sends neither the greeting nor the tip after a [reconnect] (rsprox 230/02957, 230/02875).
+  if (reconnect !== true) greet(player);
   // Mobile, new accounts and Wilderness logins enter the world directly.
   if (isNewAccount || player.isPlayerBot?.() === true || inWilderness(player)
       || player.getAttribute(api.core.MOBILE_CLIENT_ATTRIBUTE) === true) return;
-  pending.add(player);
+  // So does a login a plugin answers without it (`welcome-screen:skip` { player, skip }), such as a Fight Cave run
+  // resumed: live greets it with the cave's own line.
+  const request = { player, skip: false };
+  api.emitCustomEvent("welcome-screen:skip", request);
+  if (request.skip) return;
+  pending.set(player, reconnect === true);
+  resumeWelcomeScreen({ player });
+}
+
+function resumeWelcomeScreen({ player }) {
+  if (!pending.has(player)) return;
   // The synchronous login bootstrap initializes camera, chat and account varcs first.
   queueMicrotask(() => showWelcomeScreen(player));
 }
 
+function resume(player) {
+  if (inWilderness(player)) return;
+  visible.add(player);
+  api.core.dispatchClientMessages(player, [{
+    type: "widget_action", widgetId: PLAY_BUTTON_UID, groupId: WELCOME_SCREEN_GROUP_ID, childId: PLAY_BUTTON_UID & 0xffff,
+    buttonNum: 1, slot: -1, itemId: -1,
+  }]);
+}
+
 function showWelcomeScreen(player) {
-  if (!pending.delete(player) || inWilderness(player)) return;
+  const reconnect = pending.get(player);
+  if (reconnect === undefined) return;
+  if (inWilderness(player)) {
+    pending.delete(player);
+    return;
+  }
+  const creation = { player, pending: false };
+  api.emitCustomEvent("account:creation-pending", creation);
+  if (creation.pending || !pending.delete(player)) return;
+  // A resumed connection goes through Play once setup is clear, restoring its interfaces.
+  if (reconnect) {
+    resume(player);
+    return;
+  }
   visible.add(player);
   const sender = player.getPacketSender();
   sender.sendRootInterface(WELCOME_SCREEN_GROUP_ID);
@@ -81,6 +114,9 @@ function play({ player }) {
     player.getSession().sendClientPacket(packet);
   }
   // The saved spellbook selector and quest varps were sent at login and survive a root swap.
+  // The bootstrap replaces chat group 162, including a dialogue opened while welcome was up.
+  // Redraw before other ready listeners can install a newer pane; never restart scene actions.
+  player.getDialogueManager().refreshCurrent();
   api.emitCustomEvent("gameframe:ready", { player });
   return false;
 }
@@ -120,6 +156,7 @@ module.exports = {
     api.onInterfaceActionButton(PLAY_BUTTON_UID, play);
     api.onInterfaceActionButton(BANNER_UID, openBanner);
     api.onCustomEvent("player:widget-action", escape);
+    api.onCustomEvent("account:creation-complete", resumeWelcomeScreen);
     api.onPlayerDisconnect(clear);
     api.onPlayerLogout(clear);
     api.log("registered");

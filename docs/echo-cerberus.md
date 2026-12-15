@@ -39,6 +39,15 @@ the fight, `Commands.Cerberus.js` the dev commands); data in
   orb must still be carried, and its own kill, time and loot (the Echo service).
 - Leaving through the portcullis, logging out or dying ends the instance (the Echo service, unchanged).
 
+The Echo owns a stationary movement queue from her appearance through sitting, waking and combat,
+and each respawn takes the same hold. A zero wander radius alone does not prevent the combat
+engine's step away from a player standing underneath her. This enforces the existing fixed-anchor
+fight contract and issue #7457's movement report; it does not change normal Cerberus, her souls,
+wake/attack animations or their timing. No new Leagues VI movement capture is claimed. The focused
+real-world combat regression includes a landed hit and retaliation before the player stands under
+her, with ordinary large-NPC movement and the Echo's own attacks as controls. This is only the
+Echo immobility subcase (Refs #7457); the issue's remaining animation reports stay open.
+
 ## The fight
 
 | | |

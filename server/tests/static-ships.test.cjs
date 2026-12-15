@@ -438,8 +438,13 @@ test("Pandemonium's tutorial ship keeps its explicit deck tiles and dynamic locs
     assert.equal(BoatManager.getBoatAboard(npc), ship.boat, "deck NPCs join the static ship's area");
     const packets = require("../dist/game/content/sailing/WorldEntitySync")
       .WorldEntitySync.flush(fakePlayer(1, new Location(3025, 3209, 0)));
-    assert.equal(packets.filter((packet) => packet[0] === 134).length, 4,
-      "the blueprint's dynamic helm/mast/sails/hook locs are sent (rsprox 242)");
+    assert.equal(packets.filter((packet) => packet[0] === 134).length, 14,
+      "the blueprint's keel, trim, helm, mast, hook, ambient and sails locs are sent (rsprox 242)");
+    // rsprox 242 (local 1002482): the keel and wooden trim are loc_adds under the deck, level 0.
+    for (const [id, x, y] of [[59516, 2, 1], [59624, 1, 1]]) {
+      assert.ok(ship.spec.locs.some((loc) => loc.id === id && loc.x === x && loc.y === y && loc.level === 0
+        && loc.shape === 10 && loc.rotation === 0), `loc ${id} is on the hull at ${x},${y}`);
+    }
     assert.ok(packets.some((packet) => packet[0] === 142) && packets.some((packet) => packet[0] === 143));
   } finally {
     StaticShips.dispose(ship);

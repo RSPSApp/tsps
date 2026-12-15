@@ -14,7 +14,7 @@ The dwarven furnace under Keldagrim (`server/plugins/minigames/BlastFurnace.plug
   - The pot holds 28 primary ores (counted together), and 254 each of coal and tin. Pending conveyor loads count towards those limits; excess stays in the inventory. These capacities are documented on the [Blast Furnace page](https://oldschool.runescape.wiki/w/Blast_Furnace).
   - A full stack of 28 bars of any metal blocks further belt loading, including coal. The bars must be collected first; the refused load stays carried.
   - Pending ore is saved separately from the melting pot. Pot counters update when the load arrives. Logging out with only coal on the belt loses that pending coal, while coal already in the pot remains. Mixed pending loads survive logout and resume on return, rather than becoming pot contents immediately ([Wiki](https://oldschool.runescape.wiki/w/Blast_Furnace)).
-  - Each ore type rides the belt as its own NPC (2924-2932), one tile a tick for 3 tiles, then falls into the pot (animation 2434) **(RSPS: timing)**. Each step is an in-view NPC teleport (`teleportInView`), as for the Motherlode Mine pay-dirt: a plain `moveTo` every tick drops the ore from view for that tick, so it was never drawn after it spawned (issue 6665).
+  - Each ore type rides the belt as its own NPC (2924-2932): it appears at 1942, 4966, moves one tile a tick for 3 tiles, falls into the pot (animation 2434) the next tick standing still on 1942, 4963, and is gone the tick after, when the load reaches the pot (rsprox 105653, ticks 515-520). Each step is an in-view NPC teleport (`teleportInView`), as for the Motherlode Mine pay-dirt: a plain `moveTo` every tick drops the ore from view for that tick, so it was never drawn after it spawned (issue 6665). The fall used to go out with the last step, so it played while the client was still walking the ore, a tile short of the pot (issue 7629).
 - **Smelting** happens when the belt is empty. It uses half the coal of a furnace (Wiki), and iron always succeeds.
   - Bars that need coal are made first, so iron with coal in the pot becomes steel, and any iron left over becomes iron bars.
   - Ore waits in the pot until there's enough coal for it.
@@ -79,8 +79,8 @@ Bar dispenser page's Mod Ash reference describes. The dispenser cap remains 28 p
   fuel (30), break chance (1/500 active ticks), and recent-contribution window (100 ticks) are
   explicit estimates. The sources describe the mechanism but not those values; replace them
   when a live fighter/operator capture establishes the timings. They are not verified parity.
-- Original belt/dispenser timings and room travel tiles labelled **RSPS** above remain
-  unverified against a live capture.
+- Original dispenser timings and room travel tiles labelled **RSPS** above remain
+  unverified against a live capture. The belt's timing is from rsprox 105653.
 - Dwarf-operated captures 3278 and 1757 show Dumpy's nine-tick cycle: shovel-up with a
   15-client-cycle delay at tick 0, carried-coke form at tick 1, shovel-down with delay 15 at
   tick 2, and shovel-finish plus empty form at tick 4. The plugin reproduces this cycle.
@@ -129,8 +129,8 @@ Rsprox captures establish the following additional facts:
 
 These recordings are from Leagues V or Grid Master. They support the listed interaction
 responses and ordering; their XP multipliers and automatic noting are not normal-world
-behaviour. Exact normal-world conveyor travel time remains unverified, as do the manual
-machinery estimates listed above. This change retains the existing travel duration.
+behaviour. The conveyor travel time is from rev 241 recording 105653 (see "How it works");
+the manual machinery estimates listed above remain unverified.
 
 Regressions cover full-dispenser refusal and collection recovery, pending-load capacity,
 delayed pot counters, coal-only logout loss, mixed-load persistence and resumption without

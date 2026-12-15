@@ -1,0 +1,131 @@
+---
+quest: Underground Pass
+key: underground_pass
+status: passed-with-issues
+tested: 2026-12-07
+tester: agent
+model: claude-opus-5-5
+commit: 4472586acd
+cache: osrs-243
+start: fresh
+travel: travel_to
+---
+
+# Underground Pass
+
+Rebuilt from the user's whole-quest capture "Underground Pass" (rev 243.1, one run, ticks 0-5993).
+What the capture lacks comes from the OSRS Wiki (the quest page, its quick guide and transcript, and
+the pages of its obstacles, items and NPCs); anything with neither source is marked **Ours** below.
+Dialogue is the "Underground Pass" page of npc-dialogues.json, aligned with the capture by
+osrsreboxed-db#192 and #194.
+
+## State
+
+- Varp 161 (`upass`), stages as the capture moves it: 0, 1 Lathas's "only one way to find out" (t35),
+  2 Koftik outside (t182), 3 the bridge falls (t637), 4 down the well (t2410), 5 the boulder (t3278),
+  6 through the doors into the lair (t3858), 7 Niloof (t4104), 8 the witch's chest (t4417), 9 the
+  temple doors (t5709), 10 the doll in the pit (t5752), 11 King Lathas (t5958).
+- Varp 162 (`ibanmulti`, varbits 9114-9143): the doll's four elements, the four orbs, the three badges
+  and the horn, the food and reading flags, and Koftik's six transforms (1 hides that Koftik; set at
+  t35, t182, t503, t637, t2410, t3278, t5752, t5830, t5958).
+- Saves from the older plugin (stages 0-10, its own bit layout) move once at login: stage + 1, bits
+  remapped (`underground-pass-state.test.cjs`).
+- The grid's safe path is per player and saved (`quest.underground_pass.grid`). The Wiki says Regicide reuses it; no
+  Regicide code reads it yet.
+
+## Sources by section
+
+- **Start and end (King Lathas):** capture t8-35 and t5925-5985. The completion scroll as recorded (t5958)
+  and on the Wiki's reward scroll: the doll at 78,128, "Use of the Iban Blast spell" and "Iban's Staff". The
+  hand-in removes the quest's items from the inventory (Wiki: "all quest items will be removed upon
+  completing the quest"); Iban's staff and Klank's gauntlets stay. The recording's player kept the history
+  of Iban: the Wiki wins. Not captured: "I'm just passing
+  through.", "No.", and the post-quest menu's other options (Wiki). Before Biohazard he says his own
+  page's "Leave me citizen. I'm far too busy to talk." (Wiki: Transcript:King Lathas).
+- **Upper pass (entrance to the well):** capture t197-2410. Wiki: the swamp always fails, the rope swing
+  chart (low 100, high 300) and its failure, the grid's rules and 15 damage, spear-trap disarm odds and
+  3-14 damage, log trap 6-13, the pipe's "Yes", tablets 1 and 4, the cave exit's line. The guide rope:
+  the Ranged chart (low 120, high 300; Wiki: Guide rope), and crystal and Craw's bows refused (Wiki:
+  Underground Pass, Underground Pass (dungeon)). The refusals the Wiki transcript marks `{{tbox}}` (the
+  guide rope's, the abandoned equipment's, the blocked well's two, the pipe's grill) are message boxes.
+  Fire arrows (Wiki: Fire arrows): every metal to dragon and amethyst (broad arrows can't be used); lit on the tinderbox or any
+  fire, in the pass or out of it. Busy (varbit 12393) stays up while the wrap or light menu is open and clears
+  as it is answered, closed
+  or replaced (the menu's `onClose`), before the next owner sets its own. The orbs of light can't be banked (Wiki: Orb of light); Ours: the refusal line.
+  Ours: swamp damage 11 every time (one captured value), damage for walking over an armed spear trap
+  (ceil of 15% of current Hitpoints, fitted to three captured hits), the log trap's disarm odds, the
+  grid path generator, the cave exit's fade and landing, the bridge lever's timing, the guide rope miss's
+  line, and refusing the bow of faerdhinen and webweaver bow with the arrowless bows.
+- **Below the well:** capture t2410-3858. Wiki: the ledge chart (200-260) and its fall (the cell and the
+  mud again: the ledge can't be reached from the rat pit), crate, cage and smashed-cage variants, the
+  two-way pipe, the paladins' badge drops, the cell gates' Thieving chart (low 128, high 400; Wiki: Gate
+  (Underground Pass, slave)). Ours: a failed pick's line, and the pit's "I can't reach that!". Not built:
+  the stone bridges' failures (no failure line or chance in any source; they always succeed).
+- **Iban's lair:** capture t3858-5761. Wiki: the bridge odds (39% at 1 Agility to 117% at 99) and fall
+  damage (20% of max Hitpoints + 5), the cat, witch door and chest variants, the four elements'
+  refusals, Kalrag and the cages without gauntlets (a 10 Hitpoint bite; Wiki: Iban's dove; empty once Iban
+  is dead), the temple door refusals, Iban's tomb's 10 damage
+  (Wiki: Tomb (Iban)), the corrupted Well of Voyage without the doll, a demon neither aggressive nor
+  attackable once its amulet is held, save by a manual cast (Wiki: Underground Pass, "3. Iban's shadow"),
+  the shadow, ashes and dove taken without the doll and used on it later (Wiki: Iban's shadow; the
+  quest page; transcript, "Smearing the doll"), the tomb lit from Search, Iban speaking only on the first
+  entry and attacking in rounds while a stage 9 player is inside (Wiki: Underground Pass, Changes, 25 July
+  2019; the six "Facing Iban" shouts; 5-8 a hit and back to the entrance; the first round's shout two ticks
+  and its bolts four after the speech ends, t5733-5737), the doll used on the well during the speech (Wiki:
+  "You can use the doll on the well while in dialogue"; only the doll ends the speech, and the player walks
+  there), Kardia's busy lines for the
+  window and a second cat (transcript, "Distracted witch"; Wiki: Witch's cat), and the temple after the
+  quest: shut until Regicide has begun, then open without the robes or the doll (Wiki: Iban's Temple).
+  Ours: a round's length past the throw and the 10-tick gap between rounds (the one recorded round,
+  t5733-5743, ends with the throw), the speech ending as the doll's walk starts (the recording never uses
+  the doll during it), a refused demon attack having no line, and the post-quest entry's two
+  lines.
+- **Dialogue:** every captured line keeps its chathead animation (`undergroundpass/data/lines.json`).
+  Ours: the Mysterious Voice's cadence (1 in 100 per tick, fitted to the capture's mean gap of ~104
+  ticks) and area (the pass's own boxes, clear of the Stronghold Slayer Cave), the start requirement
+  message. Kamen's 75-coin meal is the Wiki's meat pie, bread and stew (Wiki: Kamen).
+
+## Not covered
+
+- The quest journal's in-progress lines (no capture or Wiki text), and the overview's start line
+  (no Wiki journal transcript).
+- The quest rating interface after the completion scroll (not implemented server-wide).
+- Kamen's overhead "Hic!" cadence (t5176, no trigger source).
+- The quest-tracking varps (last started/completed quest ids) are not sent by the quest runtime for any quest.
+- Logging out in the first 2 ticks of a lair-bridge fall skips the fall's damage.
+- Ours: a lost Iban's staff that Koftik replaces (the broken staff, Wiki) drops at the player's feet when the pack is full.
+- Ours: the shortcut gate's 50 Thieving refusal line, and rockpile 3307 and cave 3224's landings (the old plugin's).
+- The eastward rope swing 23123 (only its line is known).
+- The cache's post-quest copy of the temple 128 tiles west (doors at 2015,4711-4712, well 4004) is not routed to.
+- Searching the Well of Voyage with the doll does nothing (the doll is used on it).
+- Bare hands at the dove's cage with a free slot find nothing (the transcript gives the dove only with the
+  gauntlets on, and main refused it too); the quest and dove pages call the gauntlets protection only.
+- Iban's bolts are each player's own (sent to that player); the recording shows one player's view only.
+
+## Findings
+
+- **open** Othainian (9217, shown as 8994) was not seen attacking in playthrough 2, though the other two demons
+  attacked. The capture shows it attacking with seq 64 (t4964). The play-test checklist covers it.
+- **open** Kardia and the cat are not seen at the door during the cat scene (playthrough 2). Not compared with the
+  capture's NPC updates.
+- **fixed** Message boxes stayed open after their last line; the quest's fighters (multinpc base ids) hit for 1 and
+  never aggressed; Kamen's meal after a refused brew replayed the brew (osrsreboxed-db#192); the sip's stat changes
+  were not sent; tinderbox, railing, cat and bucket uses were missing; Orb of light ground spawns; a click during
+  the temple step skipped Iban's blasts; Koftik's post-quest lines; the voice after the doll; six logout timings.
+
+## Runs
+
+### 2026-12-07 · agent · claude-opus-5-5
+
+- **Start:** fresh account with skill levels set (Agility and melee 75, Ranged 60, Prayer 52), Biohazard set
+  complete and starting supplies given, placed at King Lathas with `::tele` (the only teleport).
+- **Route:** the whole quest by clicks, from King Lathas to completion, Quest Helper's order; travel by `travel_to`.
+- **Result:** varp 161 0 to 11 on the recorded actions; 5 quest points, 3,000 Agility and 3,000 Attack XP once;
+  Iban's staff at the doll's landing; relog and the offline save keep stage 11; Lathas again gives nothing more.
+- **Not checked:** Iban Blast cast with runes; the paladins' names on the client; the collapsed bridge's camera.
+
+### 2026-12-06 · agent · claude-opus-5-5
+
+- **Start:** fresh account at level 1 Agility.
+- **Route:** King Lathas to the witch's chest (stage 8).
+- **Result:** stopped by deaths from lair-bridge falls at 1 Agility (the Wiki's 39%); its findings were fixed.

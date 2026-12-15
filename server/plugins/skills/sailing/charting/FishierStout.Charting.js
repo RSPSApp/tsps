@@ -1,10 +1,10 @@
 // Fishier bladderier stout: RSProx 235/948 ticks9247-9254 and the OSRS Wiki drink page.
 const common = require("./Common.Charting");
+const { warn } = require("./DrinkWarning.Charting");
 const portTasks = require("../porttasks/Common.PortTasks");
 const KEY = "drink_crate_fishier_stout";
 const ARENA_ATTRIBUTE = "charting:fishier-arena";
 const REWARDS_ATTRIBUTE = "charting:fishier-rewards";
-const WARNING = "You take a close look at the expiry date on this drink. It looks like it will be extremely potent and dangerous. Are you sure you want to drink this?";
 const FADE_UID = (161 << 16) | 1;
 const LONGHALL = [2659, 3674, 0];
 const SOURCE = [2880, 3584];
@@ -19,13 +19,6 @@ const REWARDS = [
 const scenes = new Map();
 let Arena;
 
-function warn(player, consume) {
-  const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = common.core();
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-    .add(new StatementDialogue(0, WARNING))
-    .add(new ActionDialogue(1, { execute: () => common.api().sendMultiChatboxPrompt(player,
-      "Are you sure you want to drink this?", "Yes.", consume, "No.", () => player.getPacketSender().sendInterfaceRemoval()) })));
-}
 function later(scene, ticks, callback) {
   common.core().TaskManager.submit(new (common.core().CountdownTask)(scene, ticks, () => {
     if (scenes.get(scene.player) === scene && scene.player.isRegistered()) callback();

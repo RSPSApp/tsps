@@ -66,6 +66,11 @@ const TOGGLED_ATTRIBUTE = "loc-teleports:toggled";
 const WARNING_SCREEN_ANSWER = Object.freeze({ animTick: 0, tick: 0 });
 /** The handler runs one tick after the arrival the captured ticks count from. */
 const HANDLER_TICK = 1;
+const KARUULM_ELEVATOR_ID = 34359;
+const KARUULM_LEVER_ANIMATION = 798; // rev242 human_boxlever
+const KARUULM_LEVER_SOUND = 2400;
+const KARUULM_DESCEND_SOUND = 1541;
+const elevatorRuns = new WeakMap();
 
 let core = null;
 let pluginApi = null;
@@ -216,12 +221,103 @@ function playsNothingFirst({ anim, sound, fade, mesbox }) {
   return anim === undefined && sound === undefined && !fade && !mesbox;
 }
 
+/** The capture-sync catalog's inferred elevator row has no multi-step playback. */
+function isKaruulmElevator(entry) {
+  return entry?.id === KARUULM_ELEVATOR_ID && entry.op === 1
+    && entry.x === 1311 && entry.y === 3807 && entry.z === 0;
+}
+
+/**
+ * Public3014 t164–171 and3013 t648–655: walk north onto the platform, face the
+ * western lever two ticks later, pull it on +3, descend on +5 and face north.
+ * Keep this authored sequence here, not in the sync-written teleport catalog.
+ */
+function useKaruulmElevator(player, entry, destination) {
+  const movement = player.getMovementQueue();
+  if (elevatorRuns.has(player) || !movement.getMobility().canMove() || player.busy()
+    || !player.isRegistered() || player.isDyingReturn()) return;
+  const { Location, Task, TaskManager, World } = core;
+  const approach = new Location(1311, 3806, 0);
+  const platform = new Location(1311, 3807, 0);
+  if (!player.getLocation().equals(approach)) return;
+  const area = player.getPrivateArea();
+  const serial = player.getTeleportSerial();
+  const started = World.getProcessCycle();
+  const initialHold = movement.getBlockMovementGeneration();
+  let onto = null;
+  let hold = null;
+  let animated = false;
+  // One ordinary, collision-checked walking step; never force-move through the loc.
+  player.setPositionToFace(platform);
+  movement.reset().walkStep(0, 1);
+  const task = new (class extends Task {
+    constructor() { super(1, player.getIndex(), false); }
+    execute() {
+      if (!player.isRegistered() || player.getHitpoints() <= 0 || player.isDyingReturn()
+        || player.busy() || player.getPrivateArea() !== area || player.getTeleportSerial() !== serial) {
+        this.stop();
+        return;
+      }
+      if (onto === null) {
+        if (movement.getBlockMovementGeneration() !== initialHold) {
+          this.stop();
+          return;
+        }
+        if (player.getLocation().equals(platform) && movement.getLastMoveCycle() >= started) {
+          onto = movement.getLastMoveCycle();
+          movement.setBlockMovement(true).reset();
+          hold = movement.getBlockMovementGeneration();
+        } else {
+          // The queued ordinary step has one movement pass to succeed. A freeze,
+          // collision or replacement click must not later revive the crossing.
+          if (!player.getLocation().equals(approach) || World.getProcessCycle() - started > 1) this.stop();
+          return;
+        }
+      }
+      if (!player.getLocation().equals(platform) || movement.getBlockMovementGeneration() !== hold) {
+        this.stop();
+        return;
+      }
+      const tick = World.getProcessCycle() - onto;
+      if (tick === 2) player.setPositionToFace(new Location(1310, 3807, 0));
+      if (tick === 3) {
+        player.performAnimation(new core.Animation(KARUULM_LEVER_ANIMATION));
+        animated = true;
+        player.getPacketSender().sendSound(KARUULM_LEVER_SOUND, 1, 0);
+      }
+      if (tick === 4) player.getPacketSender().sendSound(KARUULM_DESCEND_SOUND, 1, 20);
+      if (tick === 5) {
+        player.moveTo(new Location(...destination));
+        player.setPositionToFace(new Location(destination[0], destination[1] + 1, destination[2]));
+        if (player.getLocation().equals(new Location(...destination))) {
+          pluginApi.emitCustomEvent("loc-teleports:arrived", {
+            player, objectId: entry.id, location: { x: entry.x, y: entry.y, z: entry.z },
+          });
+        }
+        animated = false;
+        this.stop();
+      }
+    }
+    stop() {
+      if (hold !== null && movement.getBlockMovementGeneration() === hold) {
+        movement.setBlockMovement(false);
+        if (animated) player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
+      }
+      if (elevatorRuns.get(player) === this) elevatorRuns.delete(player);
+      super.stop();
+    }
+  })();
+  elevatorRuns.set(player, task);
+  TaskManager.submit(task);
+}
+
 /**
  * A loc teleport: animation and sound (and the fade out) on the animation's tick, the minimap
  * off a tick later, the move, then the fade back in a tick after it (`fadeInTicks` after it when
  * given) and the overlay closed two ticks later.
  */
 function travel(player, entry, destination, answer = null) {
+  if (isKaruulmElevator(entry)) return useKaruulmElevator(player, entry, destination);
   const { steps, at } = schedule();
   // After a question, the captured ticks count from the answer, which is handled on its own tick.
   const animTick = answer ? answer.animTick : fromClick(entry.animTick ?? entry.tick);
@@ -610,7 +706,8 @@ function answerCaptured(request) {
 
 /** Route to an explicit threshold when surrounding walls block ordinary loc reach. */
 function routeToLoc(event) {
-  const approach = entryFor(event.object, event.clickType)?.approach;
+  const entry = entryFor(event.object, event.clickType);
+  const approach = isKaruulmElevator(entry) ? [1311, 3806, 0] : entry?.approach;
   if (!event.destination && approach) event.destination = { x: approach[0], y: approach[1], z: approach[2] };
 }
 

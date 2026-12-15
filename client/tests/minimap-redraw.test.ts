@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { ClientState } from "../game/ClientState";
 import { hintArrow } from "../game/HintArrow";
 import { WidgetManager } from "../widgets/WidgetManager";
-import { minimapSignature } from "../widgets/gl/minimapSignature";
+import { minimapDotsSignature, minimapSignature } from "../widgets/gl/minimapSignature";
 
 // The minimap is redrawn every frame it is on screen: zooming it, walking and moving dots never
 // mark it dirty themselves, so without this the widget layer showed a new zoom only when
@@ -134,9 +134,6 @@ console.log("compass redraw test passed");
         ["the player moving", () => (players[1].x += 1), () => (players[1].x -= 1)],
         ["the camera turning", () => (client.camera.yaw = 10), () => (client.camera.yaw = 0)],
         ["the zoom", () => (client.minimapZoom = 5), () => (client.minimapZoom = 4)],
-        ["another player moving", () => (players[2].y += 64), () => (players[2].y -= 64)],
-        ["an NPC moving", () => (npcs[5].x += 8), () => (npcs[5].x -= 8)],
-        ["an NPC changing", () => (npcs[5].type = 4), () => (npcs[5].type = 3)],
         ["a ground item", () => (groundVersion = 2), () => (groundVersion = 1)],
         ["the destination flag", () => (ClientState.destinationWorldX = 3210), () => (ClientState.destinationWorldX = 0)],
     ];
@@ -146,12 +143,45 @@ console.log("compass redraw test passed");
         undo();
         assert.equal(minimapSignature(client), base, `undoing ${what} restores it`);
     }
+    // Other actors' dots are a signature of their own, so they can be redrawn less often.
+    const dots = minimapDotsSignature(client);
+    const dotChanges: [string, () => void, () => void][] = [
+        ["another player moving", () => (players[2].y += 64), () => (players[2].y -= 64)],
+        ["an NPC moving", () => (npcs[5].x += 8), () => (npcs[5].x -= 8)],
+        ["an NPC changing", () => (npcs[5].type = 4), () => (npcs[5].type = 3)],
+    ];
+    for (const [what, change, undo] of dotChanges) {
+        change();
+        assert.equal(minimapSignature(client), base, `${what} does not force a redraw at once`);
+        assert.notEqual(minimapDotsSignature(client), dots, `${what} changes the dots`);
+        undo();
+        assert.equal(minimapDotsSignature(client), dots, `undoing ${what} restores them`);
+    }
+    players[1].x += 1;
+    assert.equal(minimapDotsSignature(client), dots, "the player's own dot is not one of them");
+    players[1].x -= 1;
     players[1].view = 3;
     assert.ok(Number.isNaN(minimapSignature(client)), "on a boat it cannot tell (the deck moves)");
     players[1].view = -1;
     hintArrow.type = 2;
     assert.ok(Number.isNaN(minimapSignature(client)), "a hint arrow blinks, so it always redraws");
     hintArrow.type = 0;
+}
+
+// NPCs walking about redraw the minimap at most every dots interval; the view still does at once.
+{
+    const manager = managerWith(minimap);
+    const redraws = (view: number, now: number, dots: number) => {
+        manager.beginFrame();
+        manager.updateMinimap(view, now, 200, dots, 100);
+        return manager.getPreciseDirtyWidgets().length === 1;
+    };
+    assert.ok(redraws(7, 1000, 1), "the first frame draws it");
+    assert.ok(!redraws(7, 1016, 2), "a dot moving right after a redraw waits");
+    assert.ok(redraws(7, 1100, 3), "and is drawn once the dots interval has passed");
+    assert.ok(redraws(8, 1116, 3), "the player moving redraws at once");
+    assert.ok(!redraws(8, 1216, 3), "nothing moving waits for the refresh interval");
+    assert.ok(redraws(8, 1316, 3), "which still applies");
 }
 
 console.log("minimap redraw signature test passed");

@@ -1,9 +1,9 @@
 package gateway.it
 
-import net.rsprox.protocol.game.outgoing.model.info.playerinfo.PlayerInfo
+import net.rsprox.protocol.game.outgoing.model.info.playerinfo.PlayerInfoV2
 import net.rsprox.protocol.game.outgoing.model.info.playerinfo.PlayerUpdateType
 import net.rsprox.protocol.game.outgoing.model.map.RebuildLoginV2
-import net.rsprox.protocol.game.outgoing.model.map.RebuildNormalV2
+import net.rsprox.protocol.game.outgoing.model.map.RebuildNormalV3
 import net.rsprox.protocol.game.outgoing.model.misc.client.ServerTickEnd
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -28,11 +28,11 @@ class ArchiveSceneTest {
             var ticks = 0
             while (ticks < TICKS) {
                 when (val message = game.next() ?: error("stream ended")) {
-                    is RebuildNormalV2 -> {
+                    is RebuildNormalV3 -> {
                         scene = message.zoneX to message.zoneZ
                         rebuilds++
                     }
-                    is PlayerInfo -> {
+                    is PlayerInfoV2 -> {
                         val update = message.updates[game.index] as? PlayerUpdateType.HighResolutionMovement ?: continue
                         val tile = update.coord.x to update.coord.z
                         at = tile

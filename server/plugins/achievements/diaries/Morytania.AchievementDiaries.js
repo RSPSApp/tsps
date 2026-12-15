@@ -36,8 +36,12 @@ const SLAYER_TOWER = [
 const BRAINDEATH = { minX: 2100, maxX: 2200, minY: 5050, maxY: 5150 };
 /** Mos Le'Harmless (Jungle horror spawns and the charter landing, 3671,2931). */
 const MOS_LE_HARMLESS = { minX: 3650, maxX: 3800, minY: 2930, maxY: 3070 };
-/** The Abandoned Mine's mithril rocks (cache loc dump: 3032-3052, 9714-9739). */
-const ABANDONED_MINE = { minX: 3020, maxX: 3060, minY: 9700, maxY: 9750 };
+/**
+ * The Abandoned Mine's lower levels (map squares 42-43, 69-71). Its "Mithril ore vein" locs are at
+ * 2783-2788, 4596-4599 and 2798-2807, 4438-4450 (cache placements), the five and eight veins the
+ * Wiki lists for level 2 and the bottom level. The box this replaces was the Mining Guild's.
+ */
+const ABANDONED_MINE = { minX: 2688, maxX: 2815, minY: 4416, maxY: 4607 };
 /** Farming patches (plugins/skills/data/farming-data.json). */
 const CANIFIS_MUSHROOM_PATCH = 8337;
 const MORYTANIA_FLOWER_PATCH = 7850;

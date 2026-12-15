@@ -621,10 +621,11 @@ export function registerClientOps(handlers: HandlerMap): void {
         ctx.hideMobileKeyboard?.();
     });
 
-    // MOBILE_KEYBOARDSHOW (6522) - Shows the mobile keyboard for chat input
-    // Stack: pops 1 string (hint text), 1 int (keyboard type)
+    // MOBILE_KEYBOARDSHOW (6522, mobile_keyboardshowstring) - Shows the mobile keyboard for chat input
+    // Stack: pops 1 string (hint text) and 2 ints (keyboard type, then one revision 243 added)
     handlers.set(Opcodes.MOBILE_KEYBOARDSHOW, (ctx) => {
         const hint = String(ctx.stringStack[--ctx.stringStackSize] ?? "");
+        ctx.intStackSize--;
         const keyboardType = ctx.intStack[--ctx.intStackSize] | 0;
         ctx.showMobileKeyboard?.(hint, keyboardType);
     });
@@ -791,6 +792,15 @@ export function registerClientOps(handlers: HandlerMap): void {
         ctx.intStackSize -= 2;
         clientDisplayState.freeCamSpeed = ctx.intStack[ctx.intStackSize] | 0;
         clientDisplayState.freeCamSlowSpeed = ctx.intStack[ctx.intStackSize + 1] | 0;
+    });
+
+    // setantidrag / getantidrag (3183 / 3184). The inventory scripts set the extra hold; item
+    // drags also read the Anti Drag varbits, so a script that only stores it still takes effect.
+    handlers.set(3183, (ctx) => {
+        clientDisplayState.antiDrag = ctx.intStack[--ctx.intStackSize] | 0;
+    });
+    handlers.set(3184, (ctx) => {
+        ctx.pushInt(clientDisplayState.antiDrag | 0);
     });
 
     // platformtype (6527): 0 on desktop.

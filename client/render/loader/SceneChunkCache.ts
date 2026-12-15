@@ -1,6 +1,12 @@
 import type { SceneFragment } from "../buffer/SceneBuffer";
 
-type Chunk = { signature: string; fragment: SceneFragment };
+type Chunk = {
+    signature: string;
+    fragment: SceneFragment;
+    vertexByteOffset: number;
+    vertexOffset: number;
+    indexOffset: number;
+};
 
 let defaultMaxSquares = 4;
 let defaultMaxBytes = 128 << 20;
@@ -33,6 +39,26 @@ export class SceneChunkCache {
         return this.squares.get(squareId);
     }
 
+    /** IndexedDB clones shared buffer views once, rather than storing another copy of the mesh. */
+    geometryView(squareId: number, vertices: Uint8Array, indices: Int32Array): Map<number, Chunk> | undefined {
+        const chunks = this.squares.get(squareId);
+        if (!chunks) return undefined;
+        const result = new Map<number, Chunk>();
+        for (const [key, chunk] of chunks) {
+            const fragment = chunk.fragment;
+            const vertexBytes = chunk.vertexByteOffset, indexCount = chunk.indexOffset;
+            if (vertexBytes + fragment.vertexBytes.length > vertices.length ||
+                indexCount + fragment.indices.length > indices.length) return undefined;
+            result.set(key, { ...chunk, fragment: {
+                ...fragment,
+                vertexBytes: vertices.subarray(vertexBytes, vertexBytes + fragment.vertexBytes.length),
+                indices: indices.subarray(indexCount, indexCount + fragment.indices.length),
+                indexBase: chunk.vertexOffset,
+            } });
+        }
+        return result;
+    }
+
     /** Replaces a square's chunks with the ones its latest build used (older ones are gone). */
     store(squareId: number, chunks: Map<number, Chunk>): void {
         const previous = this.squares.get(squareId);
@@ -57,7 +83,13 @@ export class SceneChunkCache {
 
     private static size(chunks: Map<number, Chunk>): number {
         let size = 0;
-        for (const chunk of chunks.values()) size += chunk.fragment.byteLength + chunk.signature.length * 2;
+        const buffers = new Set<ArrayBufferLike>();
+        for (const chunk of chunks.values()) {
+            buffers.add(chunk.fragment.vertexBytes.buffer);
+            buffers.add(chunk.fragment.indices.buffer);
+            size += chunk.signature.length * 2;
+        }
+        for (const buffer of buffers) size += buffer.byteLength;
         return size;
     }
 }

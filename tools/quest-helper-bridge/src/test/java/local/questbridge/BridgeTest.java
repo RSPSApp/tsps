@@ -63,6 +63,87 @@ class BridgeTest {
     }
   }
 
+  static void cookAt(JsonObject req, int sequence, int varp, String state) {
+    req.addProperty("sequence", sequence);
+    var snapshot = req.getAsJsonObject("snapshot");
+    snapshot.addProperty("tick", sequence);
+    snapshot.getAsJsonObject("varps").addProperty("29", varp);
+    snapshot
+        .getAsJsonObject("questStates")
+        .addProperty("" + com.questhelper.questinfo.QuestHelperQuest.COOKS_ASSISTANT.getId(), state);
+  }
+
+  @Test
+  void questFinishedWhileHelpingShutsTheHelperDown() {
+    try (var engine = new BridgeEngine()) {
+      var req = request("finish", 1, "CooksAssistant");
+      cookAt(req, 1, 1, "IN_PROGRESS");
+      assertEquals("active", engine.evaluate(req).get("status").getAsString());
+      cookAt(req, 2, 1, "IN_PROGRESS");
+      assertEquals("active", engine.evaluate(req).get("status").getAsString());
+      // QuestManager.handleVarbitChanged: the quest became finished, so shutDownQuest.
+      cookAt(req, 3, 2, "FINISHED");
+      var result = engine.evaluate(req);
+      assertEquals("closed", result.get("status").getAsString(), result.toString());
+      assertTrue(result.get("activeStep").isJsonNull(), result.toString());
+      assertFalse(engine.closeSession("finish"), "the shut down session is dropped");
+    }
+  }
+
+  @Test
+  void aStageWithNoStepWhileStillInProgressDoesNotShutDown() {
+    try (var engine = new BridgeEngine()) {
+      var req = request("gap", 1, "CooksAssistant");
+      cookAt(req, 1, 1, "IN_PROGRESS");
+      assertEquals("active", engine.evaluate(req).get("status").getAsString());
+      // tsps holds stages the helper has no step for (A Kingdom Divided 1, 11...): not finished.
+      cookAt(req, 2, 2, "IN_PROGRESS");
+      var result = engine.evaluate(req);
+      assertEquals("unavailable", result.get("status").getAsString(), result.toString());
+      assertTrue(engine.closeSession("gap"), "the session stays open");
+    }
+  }
+
+  @Test
+  void openingAnAlreadyFinishedQuestShowsQuestCompleted() {
+    try (var engine = new BridgeEngine()) {
+      var req = request("done", 1, "CooksAssistant");
+      cookAt(req, 1, 2, "FINISHED");
+      // QuestHelper.startUpStep: no step for the finished var, so "Quest completed!".
+      var result = engine.evaluate(req);
+      assertEquals("complete", result.get("status").getAsString(), result.toString());
+      assertEquals("[\"Quest completed!\"]", result.getAsJsonObject("activeStep").get("text").toString());
+      cookAt(req, 2, 2, "FINISHED");
+      assertEquals("complete", engine.evaluate(req).get("status").getAsString(), "stays open");
+    }
+  }
+
+  @Test
+  void anotherPlayersNpcInteractionKeepsTheGuideActive() {
+    try (var engine = new BridgeEngine()) {
+      var request = request("other-player", 1, "CooksAssistant");
+      var state = request.getAsJsonObject("snapshot");
+      state.getAsJsonObject("localPlayer").addProperty("index", 1);
+      state.add("players", JsonParser.parseString("[{\"index\":2,\"name\":\"Other\",\"x\":3212,\"y\":3247,\"plane\":0}]"));
+      JsonObject npc = JsonParser.parseString("{\"id\":2813,\"index\":7,\"name\":\"Shopkeeper\",\"x\":3212,\"y\":3246,\"plane\":0,\"interactingIndex\":65538}").getAsJsonObject();
+      state.getAsJsonArray("npcs").add(npc);
+      JsonObject event = new JsonObject();
+      event.addProperty("type", "interactingChanged");
+      event.add("npc", npc);
+      JsonArray events = new JsonArray();
+      events.add(event);
+      request.add("events", events);
+      assertEquals("active", engine.evaluate(request).get("status").getAsString());
+      var adapter = engine.sessions.get("other-player").snapshot;
+      assertNotSame(adapter.client.getLocalPlayer(), adapter.interactionTarget(65538));
+      assertEquals("Other", adapter.interactionTarget(65538).getName());
+      assertSame(adapter.client.getLocalPlayer(), adapter.interactionTarget(65537));
+      assertSame(adapter.client.getNpcs().get(0), adapter.interactionTarget(7));
+      request.addProperty("sequence", 2);
+      assertEquals("active", engine.evaluate(request).get("status").getAsString());
+    }
+  }
+
   @Test
   void unknownApiFailsExplicitly() {
     var adapter = new SnapshotClient(snapshot());

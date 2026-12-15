@@ -3,9 +3,10 @@
  * separate arena character; here the main one fights, so its belongings are put aside for the
  * fight, in the shape of Last Man Standing's stash (lms/Stash.LastManStanding.js):
  * - the fight starting puts aside the inventory, the equipment (with each item's meta), the
- *   combat skills, the spellbook, special and run energy, the autocast spell and the
- *   per-character attributes the data names (the ring of recoil's count, the imbued heart's
- *   cooldown, a divine potion's effect), then empties both containers and resets those attributes;
+ *   combat skills, the spellbook, special and run energy, the autocast spell (with the casting
+ *   variant it was set with) and the per-character attributes the data names (the ring of
+ *   recoil's count, the imbued heart's cooldown, a divine potion's effect), then empties both
+ *   containers and resets those attributes;
  * - leaving the arena (a win, a death, a forfeit, a logout) puts everything back as it was;
  * - the stash is never saved: any save taken mid-fight (a periodic save, a crash) writes the
  *   player's own character and an Emir's Arena tile instead of the arena's ("persistence:
@@ -84,6 +85,7 @@ function save(player, exit, affliction = afflictionOf(player)) {
     special: player.getSpecialPercentage(),
     run: player.getRunEnergy(),
     autocast: player.getCombat().getAutocastSpell?.() ?? null,
+    autocastDefensive: player.getCombat().isAutocastDefensive?.() === true,
     timers: timersOf(player),
     affliction,
     attributes: characterAttributes(player),
@@ -192,6 +194,7 @@ function restore(player) {
   restoreTimers(player, stash.timers);
   restoreAffliction(player, stash.affliction);
   player.getCombat().setAutocastSpell(stash.autocast);
+  player.getCombat().setAutocastDefensive(stash.autocastDefensive === true);
   WeaponInterfaceManager.assign(player);
   BonusManager.update(player);
   player.getUpdateFlag().flag(Flag.APPEARANCE);
@@ -231,6 +234,7 @@ function snapshot({ player, save: playerSave }) {
   playerSave.setVenomed(affliction?.venomed === true);
   playerSave.lastVenomDamage = affliction?.venomed ? affliction.lastVenom : undefined;
   playerSave.autocastSpellId = stash.autocast?.spellId?.() ?? -1;
+  playerSave.autocastDefensive = stash.autocastDefensive === true;
   playerSave.setPosition(new Location(stash.exit[0], stash.exit[1], 0));
   const attributes = { ...(playerSave.attributes ?? {}) };
   for (const [key, value] of Object.entries(stash.attributes)) {

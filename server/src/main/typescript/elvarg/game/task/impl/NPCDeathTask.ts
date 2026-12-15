@@ -15,7 +15,17 @@ import { Equipment } from "../../model/container/impl/Equipment";
 
 
 export class NPCDeathTask extends Task {
+    /**
+     * Ticks a dead NPC must have gone without a step before its death animation starts. Wiki (Fight Caves
+     * Speed-Runner): "Mobs die 2 ticks slower if they are moving compared to if they are stationary."
+     * Live (rsprox, 511 deaths): the animation starts on the later of the tick after the killing hit and
+     * 3 ticks after the NPC's last step: +3 when it stepped on the killing tick, +2 the tick before, +1 otherwise.
+     */
+    private static readonly STILL_TICKS_BEFORE_ANIMATION = 3;
+
     private npc: NPC
+    /** A plugin plays the death itself: no wait for the NPC to stand still (onNpcBeforeDeath's animateAtOnce). */
+    private animateAtOnce: boolean;
     private ticks: number;
     private killer: Player | null;
     private damagers: Player[] = [];
@@ -27,16 +37,18 @@ export class NPCDeathTask extends Task {
      * The NPCDeathTask constructor.
      *
      * @param npc The npc being killed.
+     * @param animateAtOnce Whether the death animation starts on the first run even if the npc was walking.
      */
-    constructor(npc: NPC) {
+    constructor(npc: NPC, animateAtOnce = false) {
         super(1);
         this.npc = npc;
-        this.ticks = 1;
+        this.animateAtOnce = animateAtOnce;
+        this.ticks = 2;
     }
 
     public execute(): void {
         switch (this.ticks) {
-            case 1:
+            case 2: {
                 this.npc.getMovementQueue().setBlockMovement(true).reset();
                 // Every player who damaged it, before getKiller clears the record.
                 this.damagers = this.npc.getCombat().getRecentDamagers();
@@ -44,11 +56,20 @@ export class NPCDeathTask extends Task {
                 this.lastDamager = this.npc.getCombat().getLastDamager();
                 this.lastDamagerWeaponId = this.lastDamager?.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId() ?? -1;
                 this.killer = this.npc.getCombat().getKiller(true);
-                this.npc.performAnimation(new Animation(this.npc.getCurrentDefinition().getDeathAnim()));
-                NpcCombatSounds.death(this.npc, this.damagers.length > 0 ? this.damagers : this.killer ? [this.killer] : []);
                 this.npc.getCombat().reset();
                 this.npc.getCombat().setUnderAttack(null);
                 this.npc.setMobileInteraction(null);
+                const wait = this.animateAtOnce ? 0 : NPCDeathTask.ticksUntilAnimation(this.npc);
+                if (wait > 0) {
+                    this.setDelay(wait);
+                    break;
+                }
+                this.ticks--;
+            }
+            // falls through: it has stood still long enough, so the animation starts on this tick
+            case 1:
+                this.npc.performAnimation(new Animation(this.npc.getCurrentDefinition().getDeathAnim()));
+                NpcCombatSounds.death(this.npc, this.damagers.length > 0 ? this.damagers : this.killer ? [this.killer] : []);
                 this.setDelay(Math.max(1, this.npc.getCurrentDefinition().getDeathTicks()));
                 break;
             case 0:
@@ -79,6 +100,18 @@ export class NPCDeathTask extends Task {
                 break;
         }
         this.ticks--;
+    }
+
+    /**
+     * On the tick after the killing hit, when this task first runs: the ticks until the death animation, 0 when it
+     * starts on that tick (the NPC has gone STILL_TICKS_BEFORE_ANIMATION without a step, or never stepped). For
+     * plugins that time something from the animation.
+     */
+    public static ticksUntilAnimation(npc: NPC): number {
+        const lastStep = npc.getMovementQueue().getLastMoveCycle();
+        const sinceStep = World.getProcessCycle() - lastStep;
+        if (lastStep < 0 || sinceStep < 0) return 0;
+        return Math.max(0, NPCDeathTask.STILL_TICKS_BEFORE_ANIMATION - sinceStep);
     }
     
     public stop(): void {

@@ -10,13 +10,17 @@
  * Stone Relief opens it for good and is consumed; Travel on it crosses to the burner's chamber and
  * back; bones used on the Sacred Bone Burner raise the faith level (baby and regular dragon bones 1,
  * lava 2, superior 3), the burner gives 3x the Prayer experience from 100 points, and the 200th point
- * puts a temple key on the ground for that player.
+ * puts a temple key on the ground for that player. Demonic ashes use that same faith record: they do
+ * not raise it, and from 100 points they pay 3x their scatter experience.
  *
  * Ours, for want of a recording: the Shaeded Beast fight (Olbertus' other branch, which curses the
  * Altar of the Sun and starts the faith at 1) is not here, so the faith starts at 100 as the dragonstone
  * trade's does; the lever and the gate south of the burner are not; the offering uses the bone altars'
  * loop (one bone every few ticks, the Wiki gives no pace); the Check-Faith wording is the Wiki's table.
  */
+
+const { actionInterval, pauseForLevelUp } = require("../skills/SkillActions");
+const ALTAR_OFFERING = require("../skills/data/bone-altars.json");
 
 const KEY_ATTRIBUTE = "forthos:temple-key-received";
 const TRADED_ATTRIBUTE = "forthos:olbertus-traded";
@@ -167,10 +171,93 @@ function checkFaith({ player }) {
   return true;
 }
 
-/** A bone used on the burner is offered by the bone altars' loop, with the burner's blessing. */
+const ashTasks = new WeakMap();
+let offeringIds = null;
+
+function offeringAnim() {
+  if (offeringIds) return offeringIds;
+  const { CacheDefinitions } = core;
+  offeringIds = {
+    seq: CacheDefinitions.getSeqId(ALTAR_OFFERING.seq),
+    spotanim: CacheDefinitions.getSpotanimId(ALTAR_OFFERING.spotanim),
+  };
+  return offeringIds;
+}
+
+function ashFor(itemId) {
+  const request = { itemId, ash: null };
+  api.emitCustomEvent("prayer:ash", request);
+  return request.ash;
+}
+
+function graphicTile(player, object) {
+  const location = object.getLocation();
+  const definition = object.getDefinition?.();
+  const turned = (object.getFace?.() ?? 0) % 2 === 1;
+  const sizeX = (turned ? definition?.sizeY : definition?.sizeX) ?? 1;
+  const sizeY = (turned ? definition?.sizeX : definition?.sizeY) ?? 1;
+  const at = player.getLocation();
+  const clamp = (value, low, size) => Math.max(low, Math.min(low + size - 1, value));
+  return new core.Location(clamp(at.getX(), location.getX(), sizeX), clamp(at.getY(), location.getY(), sizeY), location.getZ());
+}
+
+function stopAshes({ player }) {
+  if (!player) return;
+  ashTasks.get(player)?.stop();
+  ashTasks.delete(player);
+}
+
+function pauseAshes(event) {
+  pauseForLevelUp(event, ashTasks, (player) => stopAshes({ player }));
+}
+
+/** One ash: consumed, no faith, 3x scatter experience only from 100 points. The zealot robes do not save it. */
+function offerAsh(player, object, origin, itemId, ash) {
+  if (!player.getLocation().equals(origin)) return false;
+  const inventory = player.getInventory();
+  const slot = inventory.getSlotForItemId(itemId);
+  if (slot < 0) return false;
+  inventory.deleteAtSlot(slot, 1);
+  const experience = faithOf(player) >= XP_FAITH ? ash.xp * XP_SCALE : 0;
+  if (experience > 0) player.getSkillManager().addExperiences(core.Skill.PRAYER, experience);
+  const tile = graphicTile(player, object);
+  const { seq, spotanim } = offeringAnim();
+  player.setPositionToFace(tile);
+  player.performAnimation(new core.Animation(seq));
+  player.getPacketSender().sendSound(ALTAR_OFFERING.sound, 1, 0).sendGlobalGraphic(new core.Graphic(spotanim), tile);
+  return true;
+}
+
+function startAsh(player, object, itemId, ash) {
+  const origin = player.getLocation().clone();
+  let tick = 0;
+  const interval = actionInterval(api, player, core.Skill.PRAYER, "offer", ALTAR_OFFERING.intervalTicks);
+  const task = new (class extends core.Task {
+    constructor() { super(1, player.getIndex(), false); }
+    execute() {
+      if (!player.isRegistered() || player.getHitpoints() <= 0) return this.stop();
+      if (this.levelUpPaused) return;
+      if (++tick % interval !== 0) return;
+      if (!offerAsh(player, object, origin, itemId, ash)) this.stop();
+    }
+  })();
+  ashTasks.set(player, task);
+  core.TaskManager.submit(task);
+  if (!offerAsh(player, object, origin, itemId, ash)) stopAshes({ player });
+}
+
+/** A bone used on the burner is offered by the bone altars' loop, with the burner's blessing. Ashes use the same loop here. */
 function useBone(event) {
   const { player, object, itemId } = event;
   if (object.getId() !== resolved().burner) return;
+  const ash = ashFor(itemId);
+  if (ash) {
+    event.handled = true;
+    api.emitCustomEvent("player:interaction-cleared", { player });
+    startAsh(player, object, itemId, ash);
+    return;
+  }
+  stopAshes({ player });
   // The offering is bound to this stance; teleports do not clear the usual click loop.
   const origin = player.getLocation().clone();
   const altar = {
@@ -219,7 +306,7 @@ function syncVarbits({ player }) {
 
 module.exports = {
   name: "ForthosTempleKey",
-  description: "Forthos Dungeon's temple key: Olbertus' coin for dragonstones, the Stone Relief, the Sacred Bone Burner's faith and the key.",
+  description: "Forthos Dungeon's temple key: Olbertus' coin for dragonstones, the Stone Relief, the Sacred Bone Burner's faith, ashes and the key.",
   members: true,
   register(pluginApi) {
     api = pluginApi;
@@ -241,6 +328,8 @@ module.exports = {
     api.onObjectInteraction("Passage", { Travel: leaveChamber });
     api.onObjectInteraction("Sacred Bone Burner", { "Check-Faith": checkFaith });
     api.onCustomEvent("bone-altars:offered", offered);
+    api.onCustomEvent("player:interaction-cleared", stopAshes);
+    api.onCustomEvent("level-up:popup-opened", pauseAshes);
     api.onCustomEvent("ground-items:taken", takeKey);
   },
 };

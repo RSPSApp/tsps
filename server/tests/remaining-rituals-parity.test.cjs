@@ -866,7 +866,7 @@ test('Spirits ranged target validates the real Shoot option and generic ranged a
   prepare(h);
   h.equipment.weapon = h.core.ItemIdentifiers.MAGIC_SHORTBOW;
   shoot(h);
-  assert.equal(h.messages.at(-1), 'There is no ammo left in your quiver.');
+  assert.equal(h.messages.at(-1), "<col=ef1020>You'll need to equip some suitable arrows to use the bow you're holding.</col>");
   assert.notEqual(h.varbits.get(1451), 1);
 
   h = setup('../plugins/quests/quests/SpiritsOfTheElid.Quest');

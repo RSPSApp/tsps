@@ -12,8 +12,8 @@ travel:
 ---
 # In Aid of the Myreque
 
-Aligned with a full live playthrough: an rsprox capture of the whole quest, revision 242 (the
-user's own recording, stages 0 to 430; ticks below are its server ticks). The library books were
+Aligned with a full live playthrough: Bandit-HaxUnit's local rsprox recording "In Aid of the Myreque"
+(revision 242, stages 0 to 430; ticks below are its server ticks). The library books were
 aligned earlier with rsprox.net recording 365 (below). Code: `server/plugins/quests/quests/InAidOfTheMyreque.Quest.js`
 and its units in `server/plugins/quests/inaid/`.
 
@@ -290,6 +290,7 @@ and its units in `server/plugins/quests/inaid/`.
 - Ours: the pile hands back the plaster or scroll only once 1972 has reached 5 or 10, and only when the player isn't carrying it. With nothing to give and no buckets, the Search does nothing.
 - Ours: the cellar drop/Empty refusal uses xM4kXM in the same objectbox. Empty in town uses rucOKN.
 - Ours: stage >= 110: the Climb-down goes to 3490,9631,0 (live at 430) and the plane-0 cellar ladder returns to 3491,3232,0.
+- Ours: after The Blood Moon Rises the Climb-down goes to 3490,9631,2, the cache's plane-2 copy of the cellar that holds the brewery (docs/brewing.md), as no trapdoor recording comes from a player past the quest; that copy's ladder returns to 3491,3232,0 as well.
 - Ours: in the live capture, the first scoop moved the bucket to another slot (t838). Ours fills it in place.
 - Not covered: "trying to put food on the table" (E5uljt): the table loc isn't identified.
 - Not covered: reading the plaster and scroll (t2800+, later stages).

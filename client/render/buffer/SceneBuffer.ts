@@ -114,6 +114,8 @@ export type SceneFragment = {
     vertexBytes: Uint8Array;
     vertexCount: number;
     indices: Int32Array;
+    /** Stored chunks can view the whole square's already-rebased index buffer. */
+    indexBase?: number;
     usedTextureIds: number[];
     /** One list per SCENE_COMMAND_LISTS entry. */
     commands: DrawCommand[][];
@@ -360,7 +362,16 @@ export class SceneBuffer {
         const commands = SCENE_COMMAND_LISTS.map((list) => this[list].map((command) => {
             let copy = bounded.get(command);
             if (!copy) {
-                copy = { ...command, bounds: command.bounds ?? (command.elements > 0
+                // Packing needs placement metadata, never the SceneModel's decoded model mesh.
+                const instances = command.instances.map((instance): ModelInfo => ({
+                    sceneX: instance.sceneX, sceneZ: instance.sceneZ, heightOffset: instance.heightOffset,
+                    level: instance.level, planeCullLevel: instance.planeCullLevel, roofTile: instance.roofTile,
+                    contourGround: instance.contourGround, priority: instance.priority,
+                    interactType: instance.interactType, interactId: instance.interactId,
+                    hdGroundColor: instance.hdGroundColor, hdFaceProfile: instance.hdFaceProfile,
+                    doubleSided: instance.doubleSided,
+                }));
+                copy = { ...command, instances, bounds: command.bounds ?? (command.elements > 0
                     ? this.geometryBounds(command.offset, command.elements) : undefined) };
                 bounded.set(command, copy);
             }
@@ -383,7 +394,7 @@ export class SceneBuffer {
         this.vertexBuf.bytes.set(fragment.vertexBytes, this.vertexBuf.byteOffset());
         this.vertexBuf.offset += fragment.vertexCount;
         const indices = this.indices, source = fragment.indices;
-        for (let i = 0; i < source.length; i++) indices.push(source[i] + vertexOffset);
+        for (let i = 0; i < source.length; i++) indices.push(source[i] - (fragment.indexBase ?? 0) + vertexOffset);
         for (const texture of fragment.usedTextureIds) this.usedTextureIds.add(texture);
         // A command shared by two lists (merged and interact) stays one object, as when built.
         const rebased = new Map<DrawCommand, DrawCommand>();

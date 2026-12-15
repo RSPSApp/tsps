@@ -32,12 +32,13 @@ test("leaving the crater removes owned spawn and acid state", () => {
     PrivateArea,
     Boundary: class {},
     Task: class {},
+    CombatMethod: class {},
     TaskManager: { submit() {} },
     TimerKey: { FREEZE: 1, FREEZE_IMMUNITY: 2 },
     World: { getAddNPCQueue: () => addQueue, getRemoveNPCQueue: () => removeQueue },
     ObjectManager: { deregister: () => { deregistered++; } },
   };
-  const hooks = { onPlayerProcess() {}, onPlayerLogout() {}, onPlayerDisconnect() {}, onNpcDeath() {} };
+  const hooks = { onPlayerProcess() {}, onPlayerLogout() {}, onPlayerDisconnect() {}, onNpcBeforeDeath() {}, registerNpcCombatMethodProvider() {}, onCustomEvent() {}, onServerStartup() {}, onPlayerLogin() {} };
   const pluginApi = { core, getCombatFactory: () => ({}), ...hooks };
   Specials.fights.clear();
   Specials.attach(pluginApi);
@@ -92,7 +93,7 @@ test("Vorkath's crater refuses players before Dragon Slayer II and allows its qu
   Area.attach({
     core: { PrivateArea: class {}, Boundary: class {} },
     emitCustomEvent(name, request) { if (name === "quest:is-complete") request.complete = completed.has(request.key); },
-    onPlayerProcess() {}, onPlayerLogout() {}, onPlayerDisconnect() {},
+    onPlayerProcess() {}, onPlayerLogout() {}, onPlayerDisconnect() {}, onServerStartup() {}, onPlayerLogin() {},
   });
   const player = (stage, trip = false) => ({ getAttribute: (key) => key === "quest.dragon_slayer_ii.stage" ? stage
     : key === "dragon-slayer-ii:ungael-trip" ? trip : undefined });
@@ -145,14 +146,22 @@ test("her shots leave her head and land 70 + 5 cycles a tile later", () => {
   const head = Shared.headTile(core, npc, south);
   assert.deepEqual([head.getX() - 2269, head.getY() - 4062], [3, 1], "captured: (3, 1) for a target to the south");
   assert.equal(Shared.SHOT.base + Shared.SHOT.perTile * head.getDistance(south.getLocation()), 95, "5 tiles: 95, as captured");
-  // The hit splats on the first tick at or after the shot lands (#1862).
-  for (const tiles of [2, 5, 9]) {
-    const end = Shared.SHOT.base + Shared.SHOT.perTile * tiles;
-    assert.equal(Shared.shotHitDelay(end), Projectile.ticksToLand(end), `${tiles} tiles`);
-    assert.ok(Shared.shotHitDelay(end) * 30 >= end, `${tiles} tiles: no splat before the shot lands`);
-  }
-  assert.equal(Shared.shotHitDelay(80), 3);
-  assert.equal(Shared.shotHitDelay(115), 4);
+  // Live: the head is two tiles from her middle toward the target, rounded to the nearest tile.
+  const at = (dx, dy) => {
+    const tile = Shared.headTile(core, npc, new Location(2272 + dx, 4065 + dy, 0));
+    return [tile.getX() - 2272, tile.getY() - 4065];
+  };
+  assert.deepEqual(at(-2, -4), [-1, -2], "live: (-1, -2) for a target 2 west and 4 south of her middle");
+  assert.deepEqual(at(1, -4), [0, -2], "live: (0, -2) for one 1 east and 4 south");
+  assert.deepEqual(at(-8, -8), [-1, -1], "diagonal");
+  assert.deepEqual(at(0, 0), [0, 0], "her middle itself");
+});
+
+test("her shots hit floor(flight / 30) ticks after the attack (live: 2 ticks for 80 and 85 cycles)", () => {
+  assert.equal(Shared.shotHitDelay(80), 2);
+  assert.equal(Shared.shotHitDelay(85), 2);
+  assert.equal(Shared.shotHitDelay(115), 3);
+  assert.equal(Shared.shotHitDelay(20), 1, "never on the attack's own tick");
 });
 
 test("dragonfire caps follow the shield/prayer/potion pipeline", () => {
@@ -171,11 +180,13 @@ test("dragonfire caps follow the shield/prayer/potion pipeline", () => {
   }
 });
 
-test("fireball damage falls off with distance", () => {
-  assert.equal(Shared.fireballDamage(121, 0), 121);
-  assert.equal(Shared.fireballDamage(121, 1), 60);
-  assert.equal(Shared.fireballDamage(121, 2), 0);
-  assert.equal(Shared.fireballDamage(0, 0), 0);
+test("the bomb deals 80-120 on its tile, 40-60 one tile away, nothing further (Wiki; live 48 one tile away)", () => {
+  assert.equal(Shared.fireballRoll(() => 0), 80);
+  assert.equal(Shared.fireballRoll((n) => n), 120);
+  assert.equal(Shared.fireballDamage(120, 0), 120);
+  assert.equal(Shared.fireballDamage(80, 1), 40);
+  assert.equal(Shared.fireballDamage(120, 1), 60);
+  assert.equal(Shared.fireballDamage(120, 2), 0);
 });
 
 test("spawn explosion scales with remaining hitpoints", () => {
@@ -191,9 +202,11 @@ test("only the canonical Crumble Undead spell one-shots Vorkath's spawn", () => 
   require("../dist/Server").Server.installProductionPathResolver();
   const { attach } = require("../plugins/bosses/vorkath/Combat.Vorkath");
   let onHit;
+  let onRoll;
   attach({
     core: {
       CombatSpells: { CRUMBLE_UNDEAD: { spellId: () => 1171 } },
+      BonusManager: { ATTACK_MAGIC: 3 },
       NpcIdentifiers: { VORKATH_5: 8061 },
       CombatMethod: class {},
       CombatType: { MELEE: 0, RANGED: 1, MAGIC: 2 },
@@ -201,14 +214,18 @@ test("only the canonical Crumble Undead spell one-shots Vorkath's spawn", () => 
     getPrayerHandler: () => ({}),
     getCombatFactory: () => ({}),
     onNpcHitModify: (callback) => { onHit = callback; },
+    onCombatHitRoll: (callback) => { onRoll = callback; },
     registerNpcCombatMethodProvider() {},
   });
 
-  const damageBySpell = (spellId) => {
+  const damageBySpell = (spellId, { onHit: carried = false } = {}) => {
     let damage = 8;
     const part = { setDamage: (value) => { damage = value; } };
+    const spell = { spellId: () => spellId };
     const hit = {
-      getAttacker: () => ({ isPlayer: () => true, getCombat: () => ({ getCastSpell: () => ({ spellId: () => spellId }) }) }),
+      // A hand cast: the caster's cast spell is cleared once cast, so the hit's own spell is what is left.
+      getAttacker: () => ({ isPlayer: () => true, getCombat: () => ({ getCastSpell: () => (carried ? null : spell) }) }),
+      getSpell: () => (carried ? spell : null),
       getHits: () => [part],
       updateTotalDamage() {},
     };
@@ -217,7 +234,29 @@ test("only the canonical Crumble Undead spell one-shots Vorkath's spawn", () => 
   };
 
   assert.equal(damageBySpell(1171), 38, "Crumble Undead kills the spawn in one hit");
+  assert.equal(damageBySpell(1171, { onHit: true }), 38, "a hand cast, its spell carried by the hit (live: 38 on each of five)");
   assert.equal(damageBySpell(1169), 8, "Fire Bolt keeps its ordinary damage");
+  assert.equal(damageBySpell(1169, { onHit: true }), 8, "Fire Bolt carried by the hit too");
+
+  // Wiki: Crumble Undead "will always hit" the spawn; its accuracy roll is forced as it is cast.
+  const forced = (spellId, targetId = Shared.SPAWN_ID, magicBonus = 0) => {
+    const roll = {
+      attacker: {
+        isPlayer: () => true,
+        getCombat: () => ({ getCastSpell: () => ({ spellId: () => spellId }) }),
+        getBonusManager: () => ({ getAttackBonus: () => [0, 0, 0, magicBonus, 0] }),
+      },
+      target: { getId: () => targetId },
+      forceAccurate: false,
+    };
+    onRoll(roll);
+    return roll.forceAccurate;
+  };
+  assert.equal(forced(1171), true, "Crumble Undead never splashes on the spawn");
+  assert.equal(forced(1169), false, "Fire Bolt rolls as usual");
+  assert.equal(forced(1171, Shared.AWAKE_ID), false, "on Vorkath herself it rolls as usual");
+  assert.equal(forced(1171, Shared.SPAWN_ID, -63), true, "above -64 magic attack");
+  assert.equal(forced(1171, Shared.SPAWN_ID, -64), false, "at -64 or below it rolls as usual (Wiki)");
 });
 
 test("acid pools cover the grid, the player tile, and never the boss", () => {
@@ -285,7 +324,7 @@ test("the protection lines go to the spam channel; only \"horribly burnt\" is a 
   const Vorkath = require("../plugins/bosses/vorkath/Combat.Vorkath");
   Vorkath.attach({
     core, getPrayerHandler: () => ({}), getCombatFactory: () => ({}),
-    onNpcHitModify() {}, registerNpcCombatMethodProvider() {},
+    onNpcHitModify() {}, onCombatHitRoll() {}, registerNpcCombatMethodProvider() {},
   });
   const { breathMessages, sendBreathLine } = Vorkath._test;
   const sent = [];

@@ -14,7 +14,7 @@ const AmuletOfChemistry = require("../plugins/items/AmuletOfChemistry.plugin");
 
 let core;
 const hooks = { firstAction: [], itemOnItem: [], itemActions: new Map(), customEvents: new Map() };
-const world = { quests: new Map(), cape: false, diaries: new Set(), unlocks: new Map() };
+const world = { quests: new Map(), cape: false, diaries: new Set(), unlocks: new Map(), pouch: new Map() };
 
 const api = new Proxy({
   onItemFirstAction(handler) { hooks.firstAction.push(handler); },
@@ -29,6 +29,13 @@ const api = new Proxy({
     if (name === "skillcape:has-perk") request.result = world.cape;
     if (name === "diary:is-complete") request.complete = world.diaries.has(`${request.diary}:${request.tier}`);
     if (name === "herblore:unlocked" && world.unlocks.has(request.unlock)) request.allowed = world.unlocks.get(request.unlock);
+    if (name === "reagent-pouch:supply") request.amount = world.pouch.get(request.id) ?? 0;
+    if (name === "reagent-pouch:take") {
+      const held = world.pouch.get(request.id) ?? 0;
+      const taken = Math.min(held, Math.max(0, request.count | 0));
+      world.pouch.set(request.id, held - taken);
+      request.taken = taken;
+    }
   },
 }, { get: (target, key) => (key === "core" ? core : key in target ? target[key] : () => {}) });
 
@@ -49,6 +56,7 @@ beforeEach(() => {
   world.cape = false;
   world.diaries.clear();
   world.unlocks.clear();
+  world.pouch.clear();
 });
 
 const obj = (name) => core.CacheDefinitions.getObjId(name);
@@ -78,6 +86,11 @@ function inventory(contents) {
       if (existing) existing.setAmount(Math.min(2 ** 31 - 1, existing.getAmount() + item.getAmount()));
       else if (stack && slots.includes(null)) slots[slots.indexOf(null)] = new core.Item(item.getId(), Math.min(item.getAmount(), 2 ** 31 - 1));
       else for (let n = 0; n < item.getAmount() && slots.includes(null); n++) slots[slots.indexOf(null)] = new core.Item(item.getId(), 1);
+      return self;
+    },
+    deleteAtSlot(slot, amount = 1) {
+      const item = slots[slot];
+      if (item) { if (item.getAmount() <= amount) slots[slot] = null; else item.setAmount(item.getAmount() - amount); }
       return self;
     },
     deleteNumber(id, amount) {
@@ -330,6 +343,18 @@ test("unfinished potions come a tick after the menu closes, then one a tick", ()
   assert.equal(who.sent.spam.length, 14);
   ticks(2);
   assert.equal(who.sent.sounds.length, 15);
+});
+
+test("an open pouch is used before the last inventory secondary", () => {
+  const grass = obj("snape_grass");
+  world.pouch.set(grass, 26);
+  const who = player([["snape_grass", 1], ["ranarrvial", 25]], 38);
+  use(who, "snape_grass", "ranarrvial");
+  choose(who, 25);
+  ticks(49);
+  assert.equal(who.inv.count("3doseprayerrestore"), 25);
+  assert.equal(who.inv.count("snape_grass"), 1);
+  assert.equal(world.pouch.get(grass), 1);
 });
 
 test("finished potions come every two ticks, and stop at the amount chosen", () => {
@@ -823,6 +848,16 @@ test("Zahur cleans every grimy herb for 200 coins each, with no XP", () => {
   assert.match(nothing.sent.dialogue, /I didn't find anything that I could clean\./);
 });
 
+test("Zahur does not clean a preset grimy herb into a plain one", () => {
+  const who = player([["unidentified_ranarr"], ["unidentified_ranarr"], ["unidentified_ranarr"], ["coins", 1000]], 1);
+  const grimy = obj("unidentified_ranarr");
+  who.inv.getItems().slice(0, 2).forEach((item) => item.setMetaValue(core.Item.PRESET_META, true));
+  Zahur._test.cleanAll(who, 4753);
+  assert.equal(who.inv.count("ranarr_weed"), 1, "only the plain copy is cleaned");
+  assert.equal(who.inv.getItems().filter((item) => item?.getId() === grimy && item.isPresetItem()).length, 2, "both preset copies stay grimy");
+  assert.equal(who.inv.count("coins"), 800, "and are not charged for");
+});
+
 test("Zahur's unfinished potions tell the league how many he made (Have Zahur make 1,000 Unfinished Potions)", () => {
   world.diaries.add("desert:hard");
   const made = [];
@@ -874,6 +909,45 @@ test("a worn amulet of chemistry sometimes gives a potion one dose more and spen
     use(bare, "snape_grass", "ranarrvial");
     assert.equal(bare.inv.count("3doseprayerrestore"), 1, "only a worn amulet works");
   });
+});
+
+test("an output modifier can add a dose after chemistry without adding or charging twice", (t) => {
+  const output = "herblore:adjust-output";
+  const experience = "skills:action-experience";
+  api.onCustomEvent(output, (mix) => {
+    if (mix.productId === obj("3doseantipoison")) mix.productId = obj("4doseantipoison");
+  });
+  api.onCustomEvent(experience, (award) => { award.multiplier *= 1.1; });
+  t.after(() => { hooks.customEvents.delete(output); hooks.customEvents.delete(experience); });
+  const random = t.mock.method(Math, "random", () => 0.055);
+  const mix = () => {
+    const who = player([["marrentillvial"], ["unicorn_horn_dust"]], 99, {
+      amulet: "amulet_of_chemistry",
+    });
+    use(who, "unicorn_horn_dust", "marrentillvial");
+    assert.equal(who.inv.count("4doseantipoison"), 1);
+    assert.equal(who.inv.count("3doseantipoison"), 0);
+    assert.equal(who.inv.count("unicorn_horn_dust"), 0);
+    assert.equal(who.sent.xp, 37.5 * 1.10);
+    return who;
+  };
+  assert.equal(mix().getAttribute(CHARGES), undefined);
+  random.mock.mockImplementation(() => 0);
+  assert.equal(mix().getAttribute(CHARGES), 4);
+});
+
+test("an ingredient modifier can retain a secondary when finishing a potion", (t) => {
+  const consumption = "herblore:adjust-consumption";
+  const experience = "skills:action-experience";
+  api.onCustomEvent(consumption, ({ consume }) => { consume[1].count = 0; });
+  api.onCustomEvent(experience, (award) => { award.multiplier *= 1.12; });
+  t.after(() => { hooks.customEvents.delete(consumption); hooks.customEvents.delete(experience); });
+  const who = player([["ranarrvial"], ["snape_grass"]], 38);
+  use(who, "snape_grass", "ranarrvial");
+  assert.equal(who.inv.count("ranarrvial"), 0);
+  assert.equal(who.inv.count("snape_grass"), 1);
+  assert.equal(who.inv.count("3doseprayerrestore"), 1);
+  assert.ok(Math.abs(who.sent.xp - 98) < 1e-8);
 });
 
 test("the amulet leaves unfinished potions and 4-dose potions alone, and extends variable-dose upgrades", () => {

@@ -12,6 +12,7 @@ import gateway.down.MapRebuild
 import gateway.down.NpcSync
 import gateway.down.NpcSpecificEffects
 import gateway.down.PlayerSync
+import gateway.down.RunEnergy
 import gateway.down.Social
 import gateway.down.Trade
 import gateway.down.TRADE_QUANTITY_VARBIT
@@ -32,7 +33,6 @@ import net.rsprot.protocol.game.outgoing.misc.client.ServerTickEnd
 import net.rsprot.protocol.game.outgoing.logout.Logout
 import net.rsprot.protocol.game.outgoing.misc.player.MessageGame
 import net.rsprot.protocol.game.outgoing.misc.player.SetMapFlagV2
-import net.rsprot.protocol.game.outgoing.misc.player.UpdateRunEnergy
 import net.rsprot.protocol.game.outgoing.misc.player.SetPlayerOp
 import net.rsprot.protocol.game.outgoing.worldentity.SetActiveWorldV2
 import net.rsprot.protocol.loginprot.incoming.util.AuthenticationType
@@ -73,7 +73,8 @@ class GatewaySession(
     private val boats = WorldEntities(world)
     private var self: Infos? = null
     private val varps = VarpMirror(context.vars)
-    private val items = Items(context.objs, ::send)
+    private val items = Items(::send)
+    private val runEnergy = RunEnergy(::send) { running -> varps.setVarp(RUN_VARP, running)?.let(::send) }
     private val groundItems = GroundItems(::send)
     private val stockMarket = StockMarket(::send)
     private val social = Social(::send)
@@ -256,8 +257,8 @@ class GatewaySession(
             TspsServerPacket.NPC_ANIM_SPECIFIC, TspsServerPacket.NPC_SPOTANIM_SPECIFIC -> {
                 if (state == State.IN_GAME) npcSpecificEffects.handle(packet)
             }
-            TspsServerPacket.REBUILD_WORLDENTITY -> boats.onRebuild(packet)
-            TspsServerPacket.WORLDENTITY_INFO -> boats.onInfo(packet, level)
+            TspsServerPacket.REBUILD_WORLDENTITY -> worldUpdates.forgetDeck(boats.onRebuild(packet))
+            TspsServerPacket.WORLDENTITY_INFO -> boats.onInfo(packet, level).forEach(worldUpdates::forgetDeck)
             TspsServerPacket.CHAT_MESSAGE -> onChat(TspsChatMessage.decode(packet))
             TspsServerPacket.PLAYER_OPTION -> {
                 val reader = packet.reader()
@@ -282,14 +283,7 @@ class GatewaySession(
                 val z = reader.u16()
                 send(if (x == 0 && z == 0) SetMapFlagV2() else SetMapFlagV2(x, z))
             }
-            TspsServerPacket.RUN_ENERGY -> {
-                val reader = packet.reader()
-                reader.u8() // percent; the exact units follow
-                val running = reader.u8()
-                send(UpdateRunEnergy(reader.u16()))
-                // The run orb reads varp 173; the browser sets it from this packet itself.
-                varps.setVarp(RUN_VARP, running)?.let(::send)
-            }
+            TspsServerPacket.RUN_ENERGY -> runEnergy.handle(packet)
             TspsServerPacket.LOGOUT_RESPONSE -> {
                 val reader = packet.reader()
                 val ok = reader.u8() != 0
@@ -473,11 +467,12 @@ class GatewaySession(
         for (boat in packets.activeWorlds) {
             session.queue(boat.activeWorld)
             if (boat.added) boats.deckOfWorld(boat.worldId)?.let { session.queue(it.rebuild()) }
-            worldUpdates.flushDeck(boat.worldId)
+            worldUpdates.flushDeck(boat.worldId, rebuilt = boat.added)
             session.queue(boat.npcUpdateOrigin)
             session.queue(boat.npcInfo.getOrNull()!!)
         }
         packets.removedWorldIndices.forEach(worldUpdates::dropDeck)
+        worldUpdates.finishDeckTick()
         session.queue(root.activeWorld)
         worldUpdates.flushZones()
         session.queue(root.playerInfo.getOrNull()!!)
@@ -559,6 +554,7 @@ class GatewaySession(
         mirror?.release()
         mirror = null
         boats.release()
+        worldUpdates.release()
         self?.let(world::releasePlayer)
         self = null
         executor.shutdown()

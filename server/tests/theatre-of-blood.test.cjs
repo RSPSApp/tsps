@@ -1013,9 +1013,15 @@ test('the vault loot reaches the collection log once, and the category answers t
   Rewards.openLoot(solo);
   const obtained = hooks.custom.filter((entry) => entry.name === 'collection-log:obtain').map((entry) => entry.payload.itemId);
   assert.deepEqual(obtained.sort(), [I.HOLY_ORNAMENT_KIT, I.SANGUINE_DUST].sort(), 'the uniques/tertiaries log; Lil\' Zik goes through the pet delivery');
+  const tracked = hooks.custom.filter((entry) => entry.name === 'loot-tracker:add');
+  assert.equal(tracked.length, 1);
+  assert.equal(tracked[0].payload.source, 71);
+  assert.equal(tracked[0].payload.category, 3);
+  assert.deepEqual(tracked[0].payload.items.map(([id]) => id).sort(), [I.HOLY_ORNAMENT_KIT, I.SANGUINE_DUST].sort());
   hooks.custom = [];
   Rewards.openLoot(solo);
   assert.equal(hooks.custom.filter((entry) => entry.name === 'collection-log:obtain').length, 0, 'reopening adds nothing');
+  assert.equal(hooks.custom.filter((entry) => entry.name === 'loot-tracker:add').length, 0, 'reopening tracks nothing');
   Rewards.setLoot(solo, [{ id: I.VIAL_OF_BLOOD_2, amount: 8, loggedAmount: 5 }]);
   hooks.custom = [];
   Rewards.logLoot(solo);
@@ -2181,4 +2187,23 @@ test('a completion event carries the party deaths of the raid (a league\'s no-de
   raid.room.complete();
   const announced = hooks.custom.filter(entry => entry.name === 'tob:completed' && entry.payload.player === solo);
   assert.equal(announced.at(-1).payload.deaths, 1);
+});
+
+
+test('walking Vasilias completes the room only when the engine actually removes him', t => {
+  const { NylocasRoom } = require('../plugins/minigames/tob/Nylocas.TheatreOfBlood');
+  const room = new NylocasRoom({ mode: 'normal', size: 1 }, { key: 'NYLOCAS' });
+  room.onBuild();
+  const core = PluginManager.getCoreApi();
+  const npc = new core.NPC(8355, new Location(3295, 4248, 0));
+  npc.setRegistered(true);
+  npc.setHitpoints(0);
+  room.vasilias = npc;
+  let completions = 0;
+  t.mock.method(room, 'complete', () => { completions++; });
+  for (let tick = 0; tick < 12; tick++) room.tickVasilias();
+  assert.equal(completions, 0, 'a kill+5 timer must not finish while a delayed death is still registered');
+  npc.setRegistered(false);
+  room.tickVasilias();
+  assert.equal(completions, 1, 'the actual removal releases room completion');
 });

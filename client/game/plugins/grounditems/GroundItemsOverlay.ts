@@ -53,6 +53,13 @@ export function argbToRgba(argb: number): Rgba {
 }
 
 const contains = (r: Rect | undefined, x: number, y: number) => !!r && x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
+/** The part of r inside clip (r itself without one); empty when they do not overlap. */
+const clipTo = (r: Rect, clip: Rect | undefined): Rect => {
+    if (!clip) return r;
+    const x = Math.max(r.x, clip.x), y = Math.max(r.y, clip.y);
+    const x1 = Math.min(r.x + r.w, clip.x + clip.w), y1 = Math.min(r.y + r.h, clip.y + clip.h);
+    return { x, y, w: Math.max(0, x1 - x), h: Math.max(0, y1 - y) };
+};
 
 /**
  * RuneLite's GroundItemsOverlay, drawn in 2D over the scene and under interfaces: item labels
@@ -215,6 +222,10 @@ export class GroundItemsOverlay implements WidgetOverlay {
         const boxW = px(RECTANGLE_SIZE), boxH = py(RECTANGLE_SIZE);
         const pieW = px(TIMER_OVERLAY_DIAMETER), pieH = py(TIMER_OVERLAY_DIAMETER);
         const [mouseX, mouseY] = plugin.input.mouse;
+        // The labels are clipped to the scene viewport (WidgetsOverlay), so the mouse picks
+        // nothing outside it: not over the fixed-mode frame, nor the pillarboxes beside it.
+        const viewport = sceneViewport(client);
+        const mouseInScene = !viewport || contains(viewport, mouseX, mouseY);
         const timing = getServerTickPhaseNow();
         const nowTick = timing.tick + Math.max(0, Math.min(0.999, timing.phase || 0));
         const tickMs = Math.max(1, timing.tickMs | 0);
@@ -231,7 +242,7 @@ export class GroundItemsOverlay implements WidgetOverlay {
                 itemOffsets.set(item.key, offset);
                 if (top) continue;
                 for (const box of [plugin.textBox, plugin.hiddenBox, plugin.highlightBox]) {
-                    if (box && box.item.key === item.key && contains(box, mouseX, mouseY)) {
+                    if (mouseInScene && box && box.item.key === item.key && contains(box, mouseX, mouseY)) {
                         top = item;
                         break;
                     }
@@ -285,12 +296,13 @@ export class GroundItemsOverlay implements WidgetOverlay {
                     h: boxH,
                 };
                 const highlightRect: Rect = { ...hiddenRect, x: hiddenRect.x + boxW + px(2) };
-                const inBox = contains(itemBounds, mouseX, mouseY);
-                const inHidden = contains(hiddenRect, mouseX, mouseY);
-                const inHighlight = contains(highlightRect, mouseX, mouseY);
-                if (inBox) plugin.textBox = { ...itemBounds, item } as ItemBox;
-                else if (inHidden) plugin.hiddenBox = { ...hiddenRect, item } as ItemBox;
-                else if (inHighlight) plugin.highlightBox = { ...highlightRect, item } as ItemBox;
+                const inBox = mouseInScene && contains(itemBounds, mouseX, mouseY);
+                const inHidden = mouseInScene && contains(hiddenRect, mouseX, mouseY);
+                const inHighlight = mouseInScene && contains(highlightRect, mouseX, mouseY);
+                // Only the part inside the viewport is drawn, so only that part takes clicks.
+                if (inBox) plugin.textBox = { ...clipTo(itemBounds, viewport), item } as ItemBox;
+                else if (inHidden) plugin.hiddenBox = { ...clipTo(hiddenRect, viewport), item } as ItemBox;
+                else if (inHighlight) plugin.highlightBox = { ...clipTo(highlightRect, viewport), item } as ItemBox;
                 const isTop = top === item;
                 if (isTop && (inBox || inHidden || inHighlight)) frame.backgrounds.push(itemBounds);
                 frame.boxes.push({ rect: hiddenRect, color: isTop && inHidden ? RED : color, filled: e.hidden, plus: false });
@@ -372,6 +384,13 @@ export class GroundItemsOverlay implements WidgetOverlay {
         this.modelHeights.set(id, height);
         return height;
     }
+}
+
+/** The scene viewport in canvas device pixels, as worldToScreen and the mouse are, when the renderer can say. */
+function sceneViewport(client: any): Rect | undefined {
+    const renderer = client?.renderer;
+    const v = renderer?.getSceneViewportClipRect?.() ?? renderer?.getSceneViewportWidgetRect?.();
+    return v && v.width > 0 && v.height > 0 ? { x: v.x, y: v.y, w: v.width, h: v.height } : undefined;
 }
 
 /** Perspective.getCanvasTilePoly: the tile's corners, raised by zOffset (local units). */

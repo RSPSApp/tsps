@@ -1,8 +1,10 @@
 import { Appearance } from "../../../game/model/Appearance";
 
+const DESIGNER_GROUP = 679;
+
 export class ChangeAppearancePacketListener {
   public static apply(player: any, gender: number, kits: number[], colors: number[]): void {
-    if (!player?.getAppearance?.().getCanChangeAppearance() || player.getInterfaceId() <= 0) return;
+    if (!player?.getAppearance?.().getCanChangeAppearance() || player.getInterfaceId() !== DESIGNER_GROUP) return;
     if ((gender !== 0 && gender !== 1) || kits.length !== 7 || colors.length !== 5) return;
     // Identity kit ids and colour palette lengths are defined by the cache's configs and move
     // between cache revisions, so the server has no fixed range to validate either against. A
@@ -28,5 +30,7 @@ export class ChangeAppearancePacketListener {
     player.getAppearance().setLookArray(look);
     player.getPacketSender().sendInterfaceRemoval();
     player.getAppearance().setCanChangeAppearance(false);
+    const { PluginManager } = require("../../../plugins/PluginManager") as typeof import("../../../plugins/PluginManager");
+    PluginManager.emitCustomEvent("appearance:confirmed", { player });
   }
 }

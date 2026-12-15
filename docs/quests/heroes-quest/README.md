@@ -30,12 +30,42 @@ the feather, and the Port Sarim boat to Entrana; the rest of the quest is unplay
 
 ## Findings
 
+- **fixed, partial #7029** (2026-12-08) After accepting the I.D. papers, Grip's ordinary
+  Talk-to uses his canonical repeat duty menu instead of the drinks-cabinet scene. The initial
+  and repeat miscellaneous-key receive actions give one carried key, refuse a full bag without
+  losing the retry, and give no second key while one is carried. The transcript's inventory-only
+  condition is retained: this is not a permanent entitlement or a restriction on banked keys.
+  Alfonse's Talk-to returns to his normal restaurant menu after the gherkin password; Charlie's
+  existing next step remains separate. `server/tests/heroes-quest-gang-stages.test.cjs` covers
+  these flows and negative gates with registered NPCs. The canonical Grip laugh was repaired at
+  its parser source in [osrsreboxed-db #201](https://github.com/RSPSApp/osrsreboxed-db/pull/201)
+  and the five complete merged exports were imported without output patches. That whole import
+  also includes the already-merged Koftik, Regicide, Romeo, Sir Amik Varze and Veronica source
+  updates; the Aris lamp claim remains intact.
+  This does not implement the cabinet lure or a two-player handover, change the approved solo
+  route, or establish a full quest playthrough. A checkpoint Alfonse run played the password,
+  directions and wink, then repeated Talk-to normally. Charlie's dialogue advanced from a
+  separately supplied kitchen position; a click from the restaurant side was unreachable even
+  after a door attempt, so kitchen passage is not claimed fixed.
+
 - **fixed** (2026-12-07) The Entrana firebird and the Ice Queen put the fire feather and the ice
   gloves into the inventory as well as dropping them, and the feather was taken without gloves,
   before the quest, and by Telekinetic Grab. Now both only drop to the ground; the feather needs
   ice gloves or smiths gloves (i) worn and burns otherwise (Wiki: Fire feather; Transcript:Heroes'
   Quest), and after the quest the firebird no longer drops it (Wiki: "cannot be re-obtained").
   Take-boat at Port Sarim turned back worn ice gloves; it now uses the Entrana item rule.
+- **partial** (2026-12-08) An unauthorised outside click on Scarface Pete's front door (2627 at
+  2774,3187) now stops on the approach tile, and Garv interrupts with "Oi! Where do you think
+  you're going pal?" before the door swings or sounds. A Black Arm member who passes Garv's
+  stage-9 disguise and papers checks, or has already completed the quest, is walked through on
+  their own client: the open leaf and inviswall are sent only to them, and the shared door stays
+  closed, so nobody can follow. Anyone inside may leave the same way. Cancelling Garv's door
+  conversation no longer leaves a pending door for a later Talk-to. The combat permission check
+  allows a Phoenix member from Charlie's side-entrance step (stage 4) onward, answers only a
+  chosen attack rather than a passive target scan, and keeps the Black Arm stage-11 exception for
+  the solo route. The refusals use the Wiki's
+  [Heroes' Quest transcript](https://oldschool.runescape.wiki/w/Transcript:Heroes%27_Quest).
+  See `server/tests/heroes-mansion-grip.test.cjs` for door packet and combat policy coverage.
 - **open** The solo route above is a documented deviation from live, not a defect to fix. #4305
 
 ## Runs

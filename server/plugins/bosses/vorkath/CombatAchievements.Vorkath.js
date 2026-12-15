@@ -5,6 +5,7 @@
  * without leaving her area count for Extended Encounter and, with no special damage, Dodging the
  * Dragon; and an acid phase's hits on her count for The Walk. Her kill count goes by her NPC's
  * death; the melee, fists and zombified spawn tasks are fight rules (combatachievements/tasks/).
+ * The same timing gives the "Fight duration" line after the kill count, against the player's best.
  */
 const Shared = require("./Shared.Vorkath");
 
@@ -83,12 +84,33 @@ function killed(player) {
   // form (WAKE_TICKS after the rise `woke` marks) to her death animation (DEATH_TICKS before `killed`): rsprox rec 1851.
   const ticks = Math.max(0, tick() - fight.startTick - Shared.WAKE_TICKS - DEATH_TICKS);
   api.emitCustomEvent("boss:timed", { player, boss: "Vorkath", ticks });
+  tellDuration(player, ticks);
   for (const [task, limit] of SPEED) if (seconds < limit) complete(player, task);
   if (!fight.prayerLost) complete(player, "Faithless Encounter");
   state.kills++;
   state.cleanKills = fight.specialDamage === 0 ? state.cleanKills + 1 : 0;
   if (state.kills >= EXTENDED_ENCOUNTER_KILLS) complete(player, "Extended Encounter");
   if (state.cleanKills >= DODGING_KILLS) complete(player, "Dodging the Dragon");
+}
+
+/**
+ * "Fight duration: <time>. Personal best: <time>" (or "(new personal best)") right after the kill
+ * count line, as live shows it (three kills: 187, 155 and 224 ticks from her awake form to her
+ * death animation read 1:52, 1:33 and 2:14). KillCountMessages tells the count first: plugins load
+ * in path order.
+ */
+function tellDuration(player, ticks) {
+  if (ticks <= 0) return;
+  const best = Number(player.getAttribute(Shared.ATTR_BEST_TICKS)) || 0;
+  const precise = Shared.preciseTiming(core, player);
+  const time = Shared.formatTicks(ticks, precise);
+  if (best <= 0 || ticks < best) {
+    player.setAttribute(Shared.ATTR_BEST_TICKS, ticks);
+    api.emitCustomEvent("boss:personal-best", { player, boss: "Vorkath", ticks });
+    player.sendMessage(`Fight duration: <col=ff0000>${time}</col> (new personal best)`);
+    return;
+  }
+  player.sendMessage(`Fight duration: <col=ff0000>${time}</col>. Personal best: ${Shared.formatTicks(best, precise)}`);
 }
 
 /** Leaving her area ends the run of kills. */
@@ -100,6 +122,7 @@ function attach(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
   pluginApi.onPlayerDealtDamage(dealt);
+  pluginApi.persistAttribute(Shared.ATTR_BEST_TICKS, 0);
 }
 
 module.exports = { attach, woke, specialDamage, acidStarted, acidEnded, dealt, tick: tickPlayer, killed, left };

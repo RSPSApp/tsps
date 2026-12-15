@@ -101,7 +101,59 @@ test("the orb's Echo is the normal Cerberus in the north arena's copy, dressed: 
   assert.equal(npc.getMaxHitpoints(), 1620);
   assert.equal(npc.getId(), Common.ids.npcs.sitting, "sitting until the player crosses the fire");
   assert.deepEqual([npc.getLocation().getX(), npc.getLocation().getY()], [1302, 1312]);
+  assert.equal(npc.getMovementQueue().isMovementBlocked(), true, "the sitting form owns its anchor too");
   assert.equal(npc.getAttribute("echo-boss:encounter") != null, true, "marked as the Echo");
+});
+
+test("the Echo stays anchored when a landed hit makes her retaliate under a stationary player", (t) => {
+  const { player, session, npc, fight } = encounter(t);
+  // Unlike tick() above, run the World's actual hit/retaliation/pre-movement/movement order.
+  World.getProcessCycle.mock.restore();
+  player.setRegistered(false);
+  assert.equal(World.getPlayers().add(player), true);
+  player.setAutoRetaliate(false);
+  player.setHitpoints(990); // Survive the real attacks while observing several World cycles.
+  const worldTicks = (count = 1) => { for (let i = 0; i < count; i++) World.process(); };
+  t.after(() => { if (player.isRegistered()) World.getPlayers().removes(player); worldTicks(); });
+  worldTicks();
+  assert.equal(npc.isRegistered(), true);
+  const anchor = npc.getLocation().clone();
+  // Crossing the wall wakes the real encounter; no forced form or direct engage call.
+  player.setLocation(new core.Location(anchor.getX() + 2, anchor.getY() - 1, 0));
+  player.setNeedsPlacement(false);
+  worldTicks(20);
+  assert.equal(fight.engaged, true);
+  assert.equal(npc.getId(), Common.ids.npcs.attacking);
+  const hit = new core.PendingHit(player, npc, new core.MeleeCombatMethod(), {
+    damage: 1, rollAccuracy: false, handleAfterHitEffects: false, experience: false,
+  });
+  core.CombatFactory.addPendingHit(hit);
+  worldTicks(5);
+  assert.equal(npc.getHitpoints(), 1619, "the real queued hit landed");
+  assert.equal(npc.getCombat().getTarget(), player, "ordinary retaliation selected the player");
+  player.setLocation(new core.Location(anchor.getX() + 2, anchor.getY() + 2, 0));
+  player.setNeedsPlacement(false);
+  const positions = [];
+  for (let i = 0; i < 6; i++) {
+    worldTicks();
+    positions.push([npc.getLocation().getX(), npc.getLocation().getY(), npc.getMovementQueue().size()]);
+  }
+  assert.deepEqual(positions, Array.from({ length: 6 }, () => [anchor.getX(), anchor.getY(), 0]),
+    "overlap retaliation must not walk the Echo away from her anchor");
+  assert.equal(player.getMovementQueue().isMovementBlocked(), false, "only the boss is held");
+  player.getMovementQueue().requestWalk(new core.Location(anchor.getX() + 2, anchor.getY() - 1, 0));
+  worldTicks(4);
+  assert.ok(player.getLocation().getY() < anchor.getY(), "the player can walk out normally");
+  // The encounter's attack owner is independent of generic movement/overlap reach.
+  t.mock.method(core.AccuracyFormulasDpsCalc, "rollAccuracy", () => true);
+  t.mock.method(Math, "random", () => 0.5);
+  for (const style of ["magic", "ranged", "melee"]) {
+    player.setHitpoints(990);
+    fight.attack(style);
+    worldTicks(8);
+    assert.ok(player.getHitpoints() < 990, `${style} still lands from the held boss`);
+    assert.ok(npc.getLocation().equals(anchor));
+  }
 });
 
 test("lava hurts the player without an attacker: no recoil or Vengeance into Cerberus, no auto-retaliate", (t) => {
@@ -212,6 +264,7 @@ test("after a kill she comes back 20 ticks after despawning, sitting behind a ne
   const back = session.arena.cerberus;
   assert.ok(back && back !== npc, "a new Cerberus at 20 ticks");
   assert.equal(back.getNpcTransformationId(), Common.ids.npcs.sitting);
+  assert.equal(back.getMovementQueue().isMovementBlocked(), true, "a respawn owns a fresh stationary queue");
   assert.equal(FireWall.isUp(session.arena), true, "and the fire wall with her");
   assert.ok(back.__echoCerberus === session);
   assert.notEqual(session.token, token, "her own claim");
@@ -274,4 +327,22 @@ test("her death completes the Echo once, with the loot on her middle tile", (t) 
   assert.equal(completions.length, 1);
   assert.deepEqual([completions[0].location.getX(), completions[0].location.getY()], [1304, 1314]);
   assert.equal(completions[0].endedAt, session.fight.diedAt);
+});
+
+for (const how of ["logout", "server shutdown"]) test(`a ${how} while crossing the fire wall saves the player outside the arena`, (t) => {
+  const { player, session } = encounter(t);
+  const players = World.getPlayers();
+  player.setRegistered(false); // the world's list registers it
+  assert.equal(players.add(player, false), true);
+  t.after(() => players.remove(player));
+  player.setLocation(new core.Location(1304, 1305, 0));
+  assert.equal(FireWall.pass({ player, objectId: Common.ids.locs.flames, location: { x: 1304, y: 1306, z: 0 } }), true);
+  assert.notEqual(player.getAttribute("agility.obstacle"), null, "crossing");
+
+  if (how === "logout") players.remove(player);
+  else PM.emitServerShutdown({ timestamp: Date.now() });
+  const [x, y] = session.arena.def.outside;
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [x, y]);
+  assert.equal(player.getAttribute("agility.obstacle"), null, "and free");
+  assert.equal(session.ended, true);
 });

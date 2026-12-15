@@ -133,6 +133,43 @@ function models(npc, ids) {
 function messageBox(player, text) {
   player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder().add(new api.core.StatementDialogue(0, text)));
 }
+const FADE_OVERLAY_UID = (161 << 16) | 1, FADE_OVERLAY = 174, FADE_SCRIPT = 948, FADE_CYCLES = 50;
+const BUSY_VARBIT = 12393, MINIMAP_STATE_VARBIT = 6719;
+function fade(player, out) {
+  player.getPacketSender().sendSubInterface(FADE_OVERLAY_UID, FADE_OVERLAY, 1, {
+    postScripts: [{ scriptId: FADE_SCRIPT, args: out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES] }],
+  });
+}
+/**
+ * Into and out of the cathedral (rsprox 20261209T204010): the fade out with the minimap off a tick later, `move` at 2,
+ * the fade back in at 4 and the overlay gone at 6, where `closed` runs.
+ */
+function travel(player, move, closed) {
+  const sender = player.getPacketSender(), timing = data.site.fade;
+  const movement = player.getMovementQueue?.();
+  movement?.reset?.();
+  movement?.setBlockMovement?.(true);
+  const blockGen = movement?.getBlockMovementGeneration?.();
+  sender.sendVarbit(BUSY_VARBIT, 1);
+  fade(player, true);
+  later(1, () => player.isRegistered() && sender.sendVarbit(MINIMAP_STATE_VARBIT, 2));
+  later(timing.move, () => player.isRegistered() && move());
+  later(timing.in, () => {
+    if (!player.isRegistered())
+      return;
+    if (blockGen === undefined || movement?.getBlockMovementGeneration?.() === blockGen)
+      movement?.setBlockMovement?.(false);
+    sender.sendVarbit(MINIMAP_STATE_VARBIT, 0);
+    sender.sendVarbit(BUSY_VARBIT, 0);
+    fade(player, false);
+  });
+  later(timing.close, () => {
+    if (!player.isRegistered())
+      return;
+    sender.closeSubInterface(FADE_OVERLAY_UID);
+    closed?.();
+  });
+}
 function objectBox(player, itemId, text) {
   player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder().add(new api.core.ItemStatementDialogue(0, itemId, text)));
 }
@@ -140,4 +177,4 @@ module.exports = { data, init, get api() {
     return api;
   }, get core() {
     return api.core;
-  }, later, location, random, protectedFrom, damage, meleeDamage, cancelDamage, remove, sync, fragment, sessions, sessionOf, inBounds, sound, sounds, graphicAt, models, messageBox, objectBox, INSIDE_ATTRIBUTE, KILLS_ATTRIBUTE, AWAKENED_KILLS_ATTRIBUTE, BEST_ATTRIBUTE, DEATHS_ATTRIBUTE, MONSTER };
+  }, later, location, random, protectedFrom, damage, meleeDamage, cancelDamage, remove, sync, fragment, sessions, sessionOf, inBounds, sound, sounds, graphicAt, models, messageBox, objectBox, travel, INSIDE_ATTRIBUTE, KILLS_ATTRIBUTE, AWAKENED_KILLS_ATTRIBUTE, BEST_ATTRIBUTE, DEATHS_ATTRIBUTE, MONSTER };

@@ -204,6 +204,7 @@ function createPlayer({ pickaxe = ItemIds.RUNE_PICKAXE, level = 99, full = false
       adds: (id, amount) => added.push([id, amount]),
       getAddableAmount: (item) => item.getAmount(),
       add: (item) => added.push([item.getId(), item.getAmount()]),
+      addItem: (item) => added.push([item.getId(), item.getAmount()]),
       getItems: () => [],
     }),
     getEquipment: () => {
@@ -368,6 +369,28 @@ test("the first rock variant is mined out as rocks1", () => {
   } finally {
     restore();
     Math.random = originalRandom;
+  }
+});
+
+test("a yield modifier can preserve a rock once without duplicating experience", (t) => {
+  const h = harness({ emit(name, event) {
+    if (name === "mining:rock-preservation") event.preserve = true;
+    if (name === "skills:bonus-item") event.chance = 0.08;
+    if (name === "skills:action-experience") event.multiplier *= 1.1;
+  } });
+  const player = createPlayer();
+  t.mock.method(Math, "random", () => 0);
+  const { restore } = mineRock(h, player, "Iron rocks", loc("ironrock2"));
+  try {
+    h.tick(2);
+    assert.deepEqual(player.added, [[ItemIds.IRON_ORE, 1], [ItemIds.IRON_ORE, 1]]);
+    assert.equal(h.registered.length, 0);
+    assert.deepEqual(player.xp, [[core.Skill.MINING, 35 * 1.10]]);
+    h.tick(3);
+    assert.equal(h.registered.length, 1);
+    assert.equal(player.xp.length, 2);
+  } finally {
+    restore();
   }
 });
 
@@ -1859,7 +1882,7 @@ test("Cam Torum's water still finds a rock that is mined out when the mine is fi
 test("every loc named for mining in the cache has a handler (this plugin, or the content that owns it)", () => {
   // Rocks other plugins mine, by name: quests, minigames, bosses, stars, Motherlode.
   const elsewhere = new Set([
-    "Ascension rocks", "Blockage", "Blocked Crevice", "Boulder", "Cave entrance", "Cave exit", "Corrupt Deposit",
+    "Amalgamation", "Ascension rocks", "Blockage", "Blocked Crevice", "Boulder", "Cave entrance", "Cave exit", "Corrupt Deposit",
     "Crashed Star", "Crystal Deposit", "Guardian parts", "Guardian remains", "Huge guardian remains",
     "Large guardian remains", "Magical rocks", "Ore vein", "Rock Formation (Glowing)", "Rock Formation", "Rock",
     "Rockfall", "Rocks", "Rockslide", "Rubble", "Salt Deposit", "Stalagmite", "Stalagmites", "Wall",
@@ -1869,7 +1892,7 @@ test("every loc named for mining in the cache has a handler (this plugin, or the
   // Not mineable yet (docs/mining.md, Not done): each needs its own area or mechanic.
   const notYet = new Set([
     "Limestone rock", "Pile of rock", "Pile of Rock", "Rubium deposit", "Infernal shale deposit",
-    "Daeyalt Essence", "Gem Rock", "Easter egg rock", "Amalgamation", "Ancient essence crystals",
+    "Daeyalt Essence", "Gem Rock", "Easter egg rock", "Ancient essence crystals",
     "Adamant ore vein", "Clay ore vein", "Coal ore vein", "Copper ore vein", "Iron ore vein", "Mithril ore vein",
     "Tin ore vein", "Depleted vein", "Gold vein", "Giant Boulder", "Large Boulder",
     "Medium Boulder", "Small Boulder", "Blocked volcanic chamber", "Volcanic sulphur", "Fallen guardian",

@@ -16,7 +16,7 @@ function build(core) {
   // young tree into its setting loc 4 ticks after the dismantle, starts setting up a tick later and stands a tick after that.
   const NET = { layTicks: 1, layMessage: "You begin setting up a trap.", laySound: 2644, layAreaSound: true, dismantle: 5207,
     dismantleSoundFirst: true, trappingSound: 2652, catchSound: 739, settingAnimation: 5266, keepsAnimation: true,
-    resetDelay: 4, resetSettingLead: 1, refusal: "You need a net and rope to set a net trap.",
+    resetDelay: 4, resetSettingLead: 1, refusal: "You need a net trap to set this trap.",
     collapse: ["The net trap that you set has collapsed.", core.ChatType.SPAM] };
   const sapling = colour => ({ tree: loc(`hunting_sapling_up_${colour}`), setting: loc(`hunting_sapling_setting_${colour}`),
     idleTree: loc(`hunting_sapling_set_${colour}`), idle: loc(`hunting_sapling_net_set_${colour}`),
@@ -56,6 +56,12 @@ function build(core) {
     [N.COPPER_LONGTAIL, "bird", 9, 61.2, O.BIRD_SNARE_13, 85, 390, [[I.BONES, 1], [I.RAW_BIRD_MEAT, 1], [I.ORANGE_FEATHER, 5, 10]]],
     [N.CERULEAN_TWITCH, "bird", 11, 64.5, O.BIRD_SNARE_9, 82, 380, [[I.BONES, 1], [I.RAW_BIRD_MEAT, 1], [I.BLUE_FEATHER, 5, 10]]],
     [N.TROPICAL_WAGTAIL, "bird", 19, 95.2, O.BIRD_SNARE_5, 75, 370, [[I.BONES, 1], [I.RAW_BIRD_MEAT, 1], [I.STRIPY_FEATHER, 5, 10]]],
+    // The Birds and the Wasps (Wiki, Honey Buzzard / Black Honey Buzzard): bones and feathers, no meat; the brown feathers'
+    // "Varies" is the 8-15 the user's capture (local 1002658) caught. The rows are the forms Bea's farm's multinpcs
+    // 16878/16880 take for a player far enough into the quest (Traps' creatureFor). Ours: the catch thresholds, the
+    // level 1 and 19 birds' (no published rate).
+    [N.HONEY_BUZZARD_2, "bird", 1, 34, O.BIRD_SNARE_15, 100, 420, [[I.BONES, 1], [I.BROWN_FEATHER, 8, 15]]],
+    [N.BLACK_HONEY_BUZZARD_2, "bird", 17, 87.4, O.BIRD_SNARE_17, 75, 370, [[I.BONES, 1], [I.BLACK_FEATHER, 10, 24]]],
     [N.FERRET, "box", 27, 115, O.SHAKING_BOX_4, 100, 420, [[I.FERRET, 1]]],
     [N.CHINCHOMPA, "box", 53, 198.4, O.SHAKING_BOX_2, 6, 268, [[I.CHINCHOMPA_2, 1]]],
     [N.CARNIVOROUS_CHINCHOMPA, "box", 63, 265, O.SHAKING_BOX_3, -78, 228, [[I.RED_CHINCHOMPA_2, 1]]],

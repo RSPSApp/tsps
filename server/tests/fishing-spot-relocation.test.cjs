@@ -42,8 +42,8 @@ async function liveWorld(t) {
     areas.push(value);
     return value;
   }
-  function spot(tile, privateArea) {
-    const npc = core.NPC.create(core.NpcIdentifiers.FISHING_SPOT_30, new core.Location(...tile, 0));
+  function spot(tile, privateArea, id = core.NpcIdentifiers.FISHING_SPOT_30) {
+    const npc = core.NPC.create(id, new core.Location(...tile, 0));
     assert.equal(core.World.getNpcs().add(npc), true);
     npc.setNeedsPlacement(false);
     if (privateArea) privateArea.enter(npc);
@@ -104,6 +104,53 @@ test("conditional public-to-private transfer ends eligibility before an ordinary
   assert.deepEqual([npc.getLocation().getX(), npc.getLocation().getY()], SWAMP_TILES[0]);
   assert.equal(events.length, 0);
   assert.equal(Relocation.isRelocating(npc), false, "private spots no longer count as public timed movers");
+});
+
+// Public RSProx 1434: 7460/index18172 jumps into occupied other-type tiles at
+// cycles22849,23131,23457. Five actors coexist; the source spawn count is correct.
+const LANDS_END_IDS = [7459, 7460, 7461];
+const LANDS_END_SPAWNS = require("../data/definitions/npc-spawns.json").filter((row) =>
+  LANDS_END_IDS.includes(row.id) && row.x >= 1480 && row.x <= 1500 && row.y >= 3425 && row.y <= 3450);
+
+test("natural Land's End five-spot pool permits recorded cross-type overlap on the ordinary timer", async (t) => {
+  const { Relocation, spot, ticks, events, sounds } = await liveWorld(t);
+  assert.equal(LANDS_END_SPAWNS.length, 5);
+  const actors = LANDS_END_SPAWNS.map((row) => spot([row.x, row.y], undefined, row.id));
+  const cage = actors.find((npc) => npc.getId() === 7460);
+  ticks(250);
+  assert.deepEqual([cage.getLocation().getX(), cage.getLocation().getY()], [1493, 3442]);
+  ticks(1);
+  assert.notDeepEqual([cage.getLocation().getX(), cage.getLocation().getY()], [1493, 3442],
+    "the actual scheduled relocation must not starve in the five authored spawns");
+  assert.ok(events.some(([name, event]) => name === "fishing:spot-moved" && event.npc === cage));
+  assert.ok(sounds.some((sound) => sound.x === 1493 && sound.y === 3442));
+  assert.equal(actors.length, 5, "no spawn is removed to create a vacancy");
+});
+
+test("Land's End sharing keeps own-tile and same-type occupancy, private and stale guards", async (t) => {
+  const { core, Relocation, spot, ticks, area } = await liveWorld(t);
+  const cage = spot([1493, 3442], undefined, 7460);
+  const first = spot([1485, 3431], undefined, 7460);
+  const second = spot([1485, 3433], undefined, 7460);
+  ticks(1);
+  const site = Relocation.siteFor(7460, 1493, 3442, 0);
+  assert.deepEqual(Relocation.freeTiles(cage, site), [], "same type still reserves both alternatives");
+  area().enter(first);
+  assert.deepEqual(Relocation.freeTiles(cage, site), [[1485, 3431]], "private copy is not a public occupant");
+  core.World.getNpcs().remove(second);
+  assert.deepEqual(Relocation.freeTiles(cage, site), [[1485, 3431], [1485, 3433]], "removed actor releases occupancy");
+  area().enter(cage);
+  ticks(1);
+  assert.equal(Relocation.isRelocating(cage), false, "the exception does not enroll private movers");
+});
+
+test("Land's End only shares with its recorded other types, not an unrelated fishing type", async (t) => {
+  const { core, Relocation, spot } = await liveWorld(t);
+  const cage = spot([1493, 3442], undefined, 7460);
+  spot([1485, 3431], undefined, 7459);
+  spot([1485, 3433], undefined, core.NpcIdentifiers.FISHING_SPOT_30);
+  const site = Relocation.siteFor(7460, 1493, 3442, 0);
+  assert.deepEqual(Relocation.freeTiles(cage, site), [[1485, 3431]]);
 });
 
 async function world() {

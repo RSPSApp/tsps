@@ -11,9 +11,9 @@
  *
  * A destination the player may not go to (a league's locked area) is refused before the flight.
  *
- * Needs The Grand Tree. Feldip Hills and Ape Atoll need One Small Favour and Monkey Madness II,
- * which are not implemented here, so they stay locked (the map hides their buttons until the
- * quests' own varps say otherwise).
+ * Needs The Grand Tree. Feldip Hills needs One Small Favour and Ape Atoll needs Monkey Madness II.
+ * Both quests are registered, so those destinations open once they are complete. The map hides
+ * their buttons until the quests' own varps say otherwise.
  */
 const fs = require("fs");
 const path = require("path");

@@ -48,7 +48,7 @@ class Gateway private constructor(
             try {
                 val sprites = CustomSprites.load(config.root.resolve(CustomSprites.DIRECTORY), cache)
                 if (sprites.isNotEmpty()) println("custom sprites: ${sprites.joinToString { it.group.toString() }}")
-                val servedCache = ServedCache(cache, sprites, TspsContent(config.leagueContentUrl))
+                val servedCache = ServedCache(cache, sprites, TspsContent(config.definitionArchivesUrl), TspsContent(config.leagueContentUrl))
                 network = GatewayNetwork(config.bindHost, config.gatewayPort, rsa, huffman, CacheJs5Provider(servedCache), GatewayConnections(context)).build()
                 UpdatePlayerModel.install(network)
                 network.start()

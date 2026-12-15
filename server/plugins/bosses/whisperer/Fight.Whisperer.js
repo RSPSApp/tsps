@@ -122,12 +122,16 @@ class Fight {
     if (this.shadow === shadow)
       return;
     const offset = Common.data.site.realmOffset * (shadow ? -1 : 1);
-    const move = entity => {
+    const move = (entity, inView = false) => {
       const p = entity.getLocation();
-      entity.moveTo(new Common.core.Location(p.getX() + offset, p.getY(), p.getZ()));
+      const to = new Common.core.Location(p.getX() + offset, p.getY(), p.getZ());
+      if (inView) entity.telejump(to);
+      else entity.moveTo(to);
     };
     move(this.player);
-    move(this.boss);
+    // Capture 3285: the boss telejumps between the realms and stays in view (a plain moveTo
+    // hides it for a tick); the tentacles are removed and added again, as a moveTo does.
+    move(this.boss, true);
     for (const tentacle of this.tentacles) {
       move(tentacle.npc);
       tentacle.x += offset;
@@ -258,8 +262,12 @@ class Fight {
       });
     }
     // Already at the scheduled projectile impact. Resolve now rather than adding
-    // another tick before impact; executeHit still queues real HP damage normally.
+    // another tick before impact; AreaManager.process runs after HitQueue.process,
+    // so drain the newly queued splat on this same tick to stay in sync with the projectile.
+    if (style === 'magic')
+      this.player.performGraphic(new Common.core.Graphic(Common.data.graphics.magicImpact, Common.core.GraphicHeight.HIGH));
     CombatFactory.executeHit(hit);
+    this.player.getCombat()?.getHitQueue?.()?.landDueNow?.(Common.core.World.getProcessCycle());
   }
   melee() {
     // Movement/attack recovery must not discard a bind that is already in
@@ -428,9 +436,19 @@ class Fight {
     this.clearTentacles();
     Specials.clear(this);
     this.sanity = 100;
-    if (this.shadow)
-      this.setShadow(false);
     Common.sync(this);
+  }
+  fadeOutOfShadow() {
+    const fade = Common.data.killFade, sender = this.player.getPacketSender();
+    sender.sendClientScript(fade.script, 0, 255, 0, 0, fade.cycles);
+    Common.sound(this.player, fade.sound);
+    Common.later(1, () => {
+      if (!this.player.isRegistered())
+        return;
+      if (this.shadow && !this.session.ended)
+        this.setShadow(false);
+      sender.sendClientScript(fade.script, 0, 0, 0, 255, fade.cycles);
+    });
   }
   stop() {
     this.stopped = true;
@@ -525,6 +543,10 @@ function onDeath({ npc }) {
   if (!fight.over || fight.stopped || fight.session.ended || fight.wonAlready)
     return;
   fight.wonAlready = true;
+  // The fade out of the Shadow Realm comes with the kill count, after the death animation, not on the
+  // lethal hit (1703: last hit 16244, fade and count 16251; 3281: 2754, 2759).
+  if (fight.shadow)
+    fight.fadeOutOfShadow();
   const player = fight.player;
   const ticks = fight.elapsedTicks;
   if (fight.awakened)

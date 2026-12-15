@@ -47,7 +47,8 @@ export class ChatPacketListener {
     const iconPrefix = (player.getChatIcons?.() ?? [])
       .map((icon: number) => `<img=${icon}>`)
       .join("");
-    player.forceChat(`${iconPrefix}${text}`);
+    // The chat icons go before the name in the chatbox only; the overhead line is the text alone.
+    player.forceChat(text);
 
     // Local lists can be asymmetric at the 255-player cap. Include clients
     // that render the speaker even when the speaker cannot render them.

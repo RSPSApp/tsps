@@ -348,7 +348,8 @@ sapphire (32), emerald (16), ruby (8) or diamond (2), never the ore, no XP, and 
 Recording 403 (rev 231): the roll after `You swing your pick at the rock.` gave `You just found a Sapphire!`
 and `+uncut_sapphire`, with no mining sound or experience and the mining animation carrying on. Recording 90 (a
 Leagues world) has `You just found a Sapphire!` while mining coal rocks, and the Leagues recordings have
-`You just found an Emerald!`, `a Ruby!` and `a Diamond!` too.
+`You just found an Emerald!`, `a Ruby!` and `a Diamond!` too. That find line is the only message. When neither
+the inventory nor an open gem bag has room, the gem is dropped.
 
 ## Mining Guild members' area
 
@@ -368,6 +369,8 @@ the members' area. Its rules are `plugins/areas/MiningGuild.plugin.js`; Mining a
 
 The area is the tiles reachable from the cave with the inner doors shut, in the active cache: x 2999-3058 and y
 9696-9728, x 3017-3021 and y 9729-9732, and x 3042-3044 at y 9729.
+
+The amalgamations of the Scar essence mine are in [scar-essence-mine.md](scar-essence-mine.md).
 
 ## Not done
 

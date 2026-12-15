@@ -125,3 +125,29 @@ test("a protected PvP hit pays XP on what it deals", (t) => {
   assert.equal(dealt, 6, "Protect from Missiles takes 40% off a player's hit");
   assert.equal(attacker.getSkillManager().getExperience(core.Skill.RANGED) - before, 24, "4 XP a damage dealt");
 });
+
+test("a hit with a protection share lets that share through the right prayer, read in the victim's turn like any other", (t) => {
+  const npc = npcAttacker(t);
+  const chip = (victim, options) => {
+    let cycle = 1000;
+    t.mock.method(World, "getProcessCycle", () => cycle);
+    options.before();
+    const hit = new PendingHit(npc, victim, ranged, { delay: 2, damage: 10, rollAccuracy: false });
+    hit.setProtectionShare(0.25);
+    CombatFactory.addPendingHit(hit);
+    const hp = victim.getHitpoints();
+    options.turn?.();
+    for (let i = 0; i <= 3; i++) victim.getCombat().getHitQueue().process(cycle++);
+    return hp - victim.getHitpoints();
+  };
+  let victim = player(t, "chipon", 3206);
+  let p = prayer(victim, PrayerHandler.PROTECT_FROM_MISSILES);
+  assert.equal(chip(victim, { before: p.off, turn: p.on }), 2, "switched on in their turn: a quarter of 10, rounded down");
+  victim = player(t, "chipoff", 3207);
+  p = prayer(victim, PrayerHandler.PROTECT_FROM_MISSILES);
+  assert.equal(chip(victim, { before: p.on, turn: p.off }), 10, "switched off in their turn: all of it");
+  victim = player(t, "chiplow", 3208);
+  p = prayer(victim, PrayerHandler.PROTECT_FROM_MISSILES);
+  victim.setHitpoints(1);
+  assert.equal(chip(victim, { before: p.on }), 1, "a quarter of the 10 rolled, not of the 1 it was capped to");
+});

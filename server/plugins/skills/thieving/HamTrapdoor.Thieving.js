@@ -10,8 +10,11 @@ const SUCCESS_SOUND = 52;
 const ATTEMPT_MESSAGE = "You attempt to pick the lock on the trap door.";
 // rsprox 227/01723.txt:186365 (spam), Thieving 16 -> 15 at :186387.
 const NUMB_MESSAGE = "You fail to pick the lock - your fingers get numb from fumbling with the lock.";
-// shortcut: Wiki gives a nine-tick normal unlock; calibrate retry cadence with an uninterrupted normal-world capture.
-const ATTEMPT_TICKS = 9;
+// The rolls come seven ticks apart, with no click in between: on normal worlds in Bandit-HaxUnit's local rsprox
+// recordings 1000108 (revision 225, ticks 618, 625, 632), 1002284 (revision 242, 1134, 1141, 1148) and 1002634
+// (revision 243, 1265, 1272), and on Leagues in rsprox 1723 (8598 to 8626). The Wiki's Tick manipulation page
+// conflicts: it "usually takes 9 ticks".
+const ATTEMPT_TICKS = 7;
 const attempts = new WeakMap();
 
 function isEntrance(objectId, location) {
@@ -45,7 +48,6 @@ function fumbled(player) {
   // as the recording's one update_stat_v2 a failed tick (227/01723.txt tick 8605).
   skills.setCurrentLevels(core.Skill.THIEVING, Math.max(1, skills.getCurrentLevel(core.Skill.THIEVING) - 1), false);
   // Wiki: failures "will occasionally grant the player 1 experience", kept as half an XP a failure.
-  // The recording's four failures show no gain (experience stays 4).
   // The stored experience keeps its tenths (getExperience shows whole XP, and half an XP may not
   // change it): addExperiences sends the stat exactly when it adds to this.
   const stored = () => skills.getSkills().experience[core.Skill.THIEVING.getIndex()];
@@ -53,6 +55,22 @@ function fumbled(player) {
   skills.addExperiences(core.Skill.THIEVING, FAIL_XP);
   // No gain (XP locked, a gate refusing it, the 200M cap) sends no stat: send the drain itself.
   if (stored() === experience) skills.updateSkill(core.Skill.THIEVING);
+}
+
+/**
+ * Sound 52 and the XP come the tick after the pick (rsprox 1723, 3199, 3275). The task has no player key,
+ * so a walk or click on the success tick (which cancels the player's keyed tasks) keeps the reward.
+ */
+function rewardNextTick(player) {
+  core.TaskManager.submit(new (class extends core.Task {
+    constructor() { super(1); }
+    execute() {
+      this.stop();
+      if (!player.isRegistered()) return;
+      player.getPacketSender().sendSound(SUCCESS_SOUND, 1, 0);
+      player.getSkillManager().addExperiences(core.Skill.THIEVING, 3.8);
+    }
+  })());
 }
 
 function pickLock(player) {
@@ -77,18 +95,19 @@ function pickLock(player) {
       const inventory = player.getInventory();
       const lockpick = inventory.contains(core.ItemIdentifiers.LOCKPICK) || inventory.contains(core.ItemIdentifiers.HAIR_CLIP);
       const chance = successChance(player.getSkillManager().getCurrentLevel(core.Skill.THIEVING), lockpick);
+      // Every roll tick starts with the attempt line and plays human_openchest (rsprox 1723, 3199, 3275).
+      spam(player, ATTEMPT_MESSAGE);
+      player.performAnimation(new core.Animation(OPEN_ANIMATION));
       if (Math.random() < chance) {
         spam(player, "You pick the lock on the trapdoor.");
         player.getPacketSender().sendVarbit(OPEN_VARBIT, 1);
-        player.performAnimation(new core.Animation(OPEN_ANIMATION));
-        player.getPacketSender().sendSound(SUCCESS_SOUND, 1, 0);
-        player.getSkillManager().addExperiences(core.Skill.THIEVING, 3.8);
+        player.getPacketSender().sendSound(PICK_SOUND, 1, 0);
+        rewardNextTick(player);
         this.stop();
       } else {
         player.getPacketSender().sendSound(FAILURE_SOUND, 1, 0);
         fumbled(player);
         this.elapsed = 0;
-        spam(player, ATTEMPT_MESSAGE);
       }
     }
     stop() {
@@ -110,7 +129,13 @@ function useTrapdoor(event) {
   if (opened && clickType === 1 && !player.getMovementQueue().isMovementBlocked()) return;
   event.handled = true;
   if (player.getMovementQueue().isMovementBlocked()) return;
-  if (clickType === 1) player.sendMessage("This trapdoor is locked.");
+  if (clickType === 1) {
+    // YouTube, 2021, 5:18: https://www.youtube.com/watch?v=HTsAXRUkAhU. Both as spam, as in Bandit-HaxUnit's local
+    // rsprox recordings 1000108 (revision 225), 1000150 and 1000363 (revision 227), 1002377 (revision 241) and 1002284
+    // (revision 242).
+    spam(player, "You try to open the trap door.");
+    spam(player, "This trapdoor seems totally locked.");
+  }
   else if (clickType === 2 && opened) player.getPacketSender().sendVarbit(OPEN_VARBIT, 0);
   else if (clickType === 5 && !opened) pickLock(player);
 }

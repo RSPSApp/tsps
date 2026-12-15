@@ -78,13 +78,13 @@ const X = 400, Y = 300;
 
 /** Each overlay with one label at (X, Y) injected as the frame its draw() takes. */
 const overlays: Record<string, () => { draw(c: any): unknown }> = {
-    "NPC Indicators": () => Object.assign(new NpcOverlay({} as any) as any, {
+    "NPC Indicators": () => Object.assign(new NpcOverlay({} as any, false) as any, {
         frame: { shapes: [], dots: [], font: DYNAMIC, signature: "s", texts: [{ text: TEXT, x: X, y: Y, color: 0xffffff, center: true }] },
     }),
     "Player Indicators": () => Object.assign(new PlayerIndicatorsOverlay({} as any, false) as any, {
         frame: { shapes: [], font: DYNAMIC, signature: "s", texts: [{ text: TEXT, x: X, y: Y, color: 0xffffff, center: true }] },
     }),
-    "Implings": () => Object.assign(new ImplingsOverlay({} as any) as any, {
+    "Implings": () => Object.assign(new ImplingsOverlay({} as any, false) as any, {
         frame: { shapes: [], dots: [], font: DYNAMIC, signature: "s", texts: [{ text: TEXT, x: X, y: Y, color: 0xffffff, center: true }] },
     }),
     "Ground Markers": () => Object.assign(new GroundMarkerOverlay({} as any) as any, {
@@ -123,7 +123,7 @@ for (const [name, make] of Object.entries(overlays)) {
 // tile's centre, a name's 10 px right of the model, a path label's 14 px above its tile.
 const offsets: [string, (c: any) => unknown, (one: Box, two: Box) => [number, number]][] = [
     ["NPC respawn timer",
-        (c) => Object.assign(new NpcOverlay({} as any) as any, {
+        (c) => Object.assign(new NpcOverlay({} as any, false) as any, {
             frame: { shapes: [], dots: [], font: DYNAMIC, signature: "s", texts: [{ text: "12.0", x: X, y: Y, dy: 6, color: 0xffffff, center: true }] },
         }).draw(c),
         (one, two) => [one.bottom - Y, two.bottom - Y]],

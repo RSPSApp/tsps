@@ -46,6 +46,13 @@ function tumblerHint(guess, answer, digits = 6) {
 
 /** One wall gate opening for a crossing: closed id -> open leaf (id + 1) on the tile it swings to. */
 const GATE_SWING = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+/** inviswall: stands in the open gate's place, so the gateway stays shut to all but the crossing (1703, 176630). */
+const INVISIBLE_WALL = 38848;
+const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
+const GATE_OPEN_TICKS = 2;
+/** dt2_ghorrock_chest_open: every prison chest shows it while its box is up, then shuts two ticks later (1703). */
+const CHEST_OPEN = 49117;
+const CHEST_OPEN_TICKS = 2;
 
 module.exports = function createGhorrock(api) {
   const core = () => api.core;
@@ -61,22 +68,26 @@ module.exports = function createGhorrock(api) {
   function sound(player, id, delay = 0) {
     player.getPacketSender().sendSoundEffect(id, 1, delay, 1);
   }
-  /** 948 fades overlay_atmosphere to `colour` (black, or 1703's white flash at the knockout). */
-  function fadeOut(player, colour = 0, cycles = 50) {
+  /**
+   * 948 fades overlay_atmosphere to `colour` (black, or 1703's white flash at the knockout). Live's
+   * DT2 fades are opaque (255) everywhere but inside Ghorrock Prison, which fades to 200 (rsprox
+   * 1703 [8966]-[10228]); those callers pass `opacity`.
+   */
+  function fadeOut(player, colour = 0, cycles = 50, opacity = 255) {
     player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE, FADE_OVERLAY, 1,
-      { postScripts: [{ scriptId: FADE_SCRIPT, args: [0, 200, colour, 0, cycles] }] });
+      { postScripts: [{ scriptId: FADE_SCRIPT, args: [0, opacity, colour, 0, cycles] }] });
   }
-  function fadeIn(player, colour = 0, cycles = 50) {
+  function fadeIn(player, colour = 0, cycles = 50, opacity = 255) {
     player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE, FADE_OVERLAY, 1,
-      { postScripts: [{ scriptId: FADE_SCRIPT, args: [colour, 0, 0, 200, cycles] }] });
+      { postScripts: [{ scriptId: FADE_SCRIPT, args: [colour, 0, 0, opacity, cycles] }] });
     later(player, Math.max(1, Math.ceil(cycles / 30)), () => player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE));
   }
   /** Fade out, run `move` after `ticks`, then fade back in. */
-  function fadeMove(player, ticks, move, colour = 0, cycles = 50) {
-    fadeOut(player, colour, cycles);
+  function fadeMove(player, ticks, move, colour = 0, cycles = 50, opacity = 255) {
+    fadeOut(player, colour, cycles, opacity);
     later(player, ticks, () => {
       move();
-      fadeIn(player, colour, cycles);
+      fadeIn(player, colour, cycles, opacity);
     });
   }
   function chain(player, entry, then) {
@@ -137,8 +148,10 @@ module.exports = function createGhorrock(api) {
 
   /**
    * A prison gate or cell door opening for one crossing (1703, 174563, 176629-176730): the leaf
-   * swings to the next tile (closed id + 1, turned once), sound 71, the player steps through and
-   * the gate is back two ticks later.
+   * swings to the next tile (closed id + 1, turned once), the closed gate's place becomes an
+   * inviswall (38848, same shape and turn) so the gateway stays shut to everyone else, sound 71,
+   * the player steps through and the gate is back two ticks later (1703, 176630/176637,
+   * 176730/176731).
    */
   function passGate(player, area, object) {
     const { GameObject, ObjectManager, Location } = core();
@@ -147,7 +160,8 @@ module.exports = function createGhorrock(api) {
     const id = object.getId(), type = object.getType?.() ?? 0, face = object.getFace?.() ?? 0;
     const [dx, dy] = GATE_SWING[face & 3];
     const swung = new Location(x + dx, y + dy, z);
-    ObjectManager.deregister(object, true);
+    const wall = new GameObject(INVISIBLE_WALL, new Location(x, y, z), type, face, area);
+    ObjectManager.replaceInPlace(object, wall);
     const leaf = new GameObject(id + 1, swung, type, (face + 1) & 3, area);
     ObjectManager.register(leaf, true);
     sound(player, GATE_SOUND);
@@ -156,13 +170,41 @@ module.exports = function createGhorrock(api) {
     const destination = onGate ? swung : new Location(x, y, z);
     const queue = player.getMovementQueue?.();
     queue?.reset?.();
+    // The crossing walks through the inviswall, as live's does.
+    player.setFlag?.(IGNORE_CLIPPING_FLAG, true);
     if (queue?.addSteps) queue.addSteps(destination);
     else player.moveTo(destination);
-    later(player, 2, () => {
+    worldLater(GATE_OPEN_TICKS, () => {
+      player.removeFlag?.(IGNORE_CLIPPING_FLAG);
       ObjectManager.deregister(leaf, true);
-      ObjectManager.register(new GameObject(id, new Location(x, y, z), type, face, area), true);
+      ObjectManager.replaceInPlace(wall, new GameObject(id, new Location(x, y, z), type, face, area));
     });
     return destination;
+  }
+  /** A world task that runs whether or not its player is still logged in (a loc put back). */
+  function worldLater(ticks, action) {
+    const { Task, TaskManager } = core();
+    TaskManager.submit(new (class extends Task {
+      constructor() { super(ticks, false); }
+      execute() { this.stop(); action(); }
+    })());
+  }
+  /**
+   * A prison chest's box: the chest shows dt2_ghorrock_chest_open (49117) in its own shape and
+   * turn on the box's tick, and shuts again two ticks later (1703: sapphire 179994/180020, emerald
+   * 183755/183887, ruby 186400/186485, diamond 188391/188486, gear 191323/191420, medallion
+   * 230176/230208).
+   */
+  function showOpenChest(object, area = null) {
+    if (!object?.getLocation) return;
+    const { GameObject, ObjectManager, Location } = core();
+    const location = object.getLocation();
+    const at = () => new Location(location.getX(), location.getY(), location.getZ());
+    const id = object.getId(), type = object.getType?.() ?? 10, face = object.getFace?.() ?? 0;
+    area = object.getPrivateArea?.() ?? area;
+    const open = new GameObject(CHEST_OPEN, at(), type, face, area);
+    ObjectManager.replaceInPlace(object, open);
+    worldLater(CHEST_OPEN_TICKS, () => ObjectManager.replaceInPlace(open, new GameObject(id, at(), type, face, area)));
   }
 
   /**
@@ -387,7 +429,7 @@ module.exports = function createGhorrock(api) {
   return {
     LOCKS, WRONG_CODE, WHITE_FLASH, SOURCE_ORIGIN, tumblerHint,
     later, sound, fadeOut, fadeIn, fadeMove, objectbox, doubleObjectbox, mesbox, confirm,
-    openLock, answerLock, passGate,
+    openLock, answerLock, passGate, showOpenChest,
     ArenaPrep, startArena, processArena, arenaObject, arenaGrind, feedDuke, wakeArena, processGaze,
   };
 };

@@ -19,6 +19,7 @@ before(async () => {
   const api = new Proxy({
     core,
     persistAttribute() {},
+    getPluginConfig: (key, fallback) => PluginManager.getPluginConfig(key, fallback),
     onCustomEvent(name, handler) {
       const entries = handlers.get(name) ?? [];
       entries.push(handler);
@@ -73,6 +74,16 @@ test("reading the scroll unlocks the spell without the diary plugin", (t) => {
   spellCast({ player, spellName: "watchtower teleport", handled: false });
   assert.equal(player.getInventory().getAmount(563), 0);
   assert.equal(player.getInventory().getAmount(557), 0);
+});
+
+test("quest-bypass worlds can cast Watchtower Teleport without the scroll", (t) => {
+  const getConfig = PluginManager.getPluginConfig.bind(PluginManager);
+  t.mock.method(PluginManager, "getPluginConfig", (key, fallback) =>
+    key === "quests:equipment-requirements" ? false : getConfig(key, fallback));
+  const player = fixture(t, 0);
+  spellCast({ player, spellName: "watchtower teleport", handled: false });
+  assert.equal(player.getInventory().getAmount(563), 0, "the spell still consumes runes");
+  assert.equal(player.getAttribute("quest.watchtower.stage"), 0);
 });
 
 test("the Watchtower gate ignores other teleports and events without a spell name", (t) => {

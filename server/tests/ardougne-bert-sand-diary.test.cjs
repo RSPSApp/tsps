@@ -298,6 +298,21 @@ test("the real Bert transcript credits every randomized sand-delivery branch", (
   }
 });
 
+test("opting out of Bert's sand stops the delivery until it is asked for again", () => {
+  const player = makePlayer({ introSeen: true });
+  assert.equal(selectedVariant(player), plugin._test.DAILY_VARIANT);
+  const stop = { player, npcId: core.NpcIdentifiers.BERT, text: "I no longer want sand deliveries." };
+  events["npc-dialogue:line"].forEach((handler) => handler(stop));
+  assert.equal(selectedVariant(player), plugin._test.DISABLED_VARIANT);
+  chooseSandDelivery(player);
+  assert.equal(player.tabs[0].amount, 0, "a disabled delivery does not pay");
+  const resume = { player, npcId: core.NpcIdentifiers.BERT, text: "I'd like daily sand deliveries again." };
+  events["npc-dialogue:line"].forEach((handler) => handler(resume));
+  assert.equal(selectedVariant(player), plugin._test.DAILY_VARIANT);
+  chooseSandDelivery(player);
+  assert.equal(player.tabs[0].amount, 84);
+});
+
 test("Bert's daily delivery survives player state reload", (t) => {
   assert.ok(persistedAttributes.some(([key]) => key === plugin._test.LAST_DELIVERY_ATTRIBUTE));
   assert.ok(persistedAttributes.some(([key, initialValue]) =>

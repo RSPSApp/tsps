@@ -1,7 +1,9 @@
 // Run after `yarn build`: node --test tests/ranged-ammo-refusals.test.cjs
 //
-// The ammo refusals as recorded: a bow with an empty ammo slot, "There is no ammo left in your quiver."
-// (rsprox_transcripts/229/02760.txt:7555, 227/00096.txt:101707); the wrong ammo, "You can't use that ammo with your
+// The ammo refusals as recorded: a bow with an empty ammo slot, "You'll need to equip some suitable arrows
+// to use the bow you're holding." (live rev 243, 2026-12-07, a dark bow after its last arrows). A crossbow or
+// thrown weapon still uses "There is no ammo left in your quiver." (rsprox_transcripts/229/02760.txt:7555,
+// 227/00096.txt:101707). The wrong ammo, "You can't use that ammo with your
 // bow." (227/00550.txt:395792) / "...with your crossbow." (230/00356.txt:8615), also for an ammo-slot item no launcher
 // fires (237/01156.txt:729513, a crossbow with an Honourable blessing). Seeking arrows fire from their normal
 // counterparts' bows (Wiki, Seeking arrows). A real Player and its equipment.
@@ -34,8 +36,27 @@ function archer(t, weapon, ammo = null) {
   return { p, messages };
 }
 
-test("an empty ammo slot: 'There is no ammo left in your quiver.'", (t) => {
+const BOW_NEEDS_ARROWS = "<col=ef1020>You'll need to equip some suitable arrows to use the bow you're holding.</col>";
+
+test("an empty ammo slot on a bow: equip some suitable arrows", (t) => {
   const { p, messages } = archer(t, I.MAGIC_SHORTBOW);
+  assert.equal(CombatFactory.checkAmmo(p, 1), false);
+  assert.deepEqual([...new Set(messages)], [BOW_NEEDS_ARROWS]);
+  const dark = archer(t, I.DARK_BOW);
+  assert.equal(CombatFactory.checkAmmo(dark.p, 2), false);
+  assert.deepEqual([...new Set(dark.messages)], [BOW_NEEDS_ARROWS]);
+});
+
+test("a dark bow with one arrow still uses the uncaptured short-ammo line", (t) => {
+  const { p, messages } = archer(t, I.DARK_BOW, I.DRAGON_ARROW);
+  p.getEquipment().setItem(Equipment.AMMUNITION_SLOT, new core.Item(I.DRAGON_ARROW, 1));
+  CombatFactory.getMethod(p);
+  assert.equal(CombatFactory.checkAmmo(p, 2), false);
+  assert.deepEqual([...new Set(messages)], ["You don't have the required amount of ammunition to fire that."]);
+});
+
+test("an empty ammo slot on a crossbow keeps the quiver line", (t) => {
+  const { p, messages } = archer(t, I.BRONZE_CROSSBOW);
   assert.equal(CombatFactory.checkAmmo(p, 1), false);
   assert.deepEqual([...new Set(messages)], ["There is no ammo left in your quiver."]);
 });

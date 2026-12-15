@@ -79,7 +79,6 @@ import {
     maybeExpireInteractHighlightTarget as maybeExpireInteractHighlightTargetViaHost,
     onInteractHighlightEntryInvoked as onInteractHighlightEntryInvokedViaHost,
     performWorldEntryAction as performWorldEntryActionViaHost,
-    resolveModIcon,
     resolveNpcOverlayAnchor as resolveNpcOverlayAnchorViaHost,
     resolvePlayerAnimationHeightOffsetTiles,
     resolvePlayerHeadIconOffset,
@@ -108,6 +107,7 @@ import {
     buildLocModelHighlightTriangles as buildLocModelHighlightTrianglesViaHost,
     buildLocModelHighlightParts as buildLocModelHighlightPartsViaHost,
     buildNpcModelHighlightTriangles as buildNpcModelHighlightTrianglesViaHost,
+    buildNpcPickTriangles,
     resolveNpcMovementSequenceIds,
     resolveNpcHighlightTargetFromServerId,
     buildModelTrianglePoints,
@@ -266,6 +266,14 @@ export class OverlayHost {
                 serverId,
                 // The pick type is the cache's (a model customisation's synthetic id
                 // only changes rendering, never what the interaction path reads).
+                npcTypeId: baseNpcTypeId(this.osrsClient.npcEcs.getNpcTypeId(ecsId)),
+                plane: 0,
+            });
+        this.sceneRaycaster.npcPickTrianglesProvider = (ecsId, serverId) =>
+            buildNpcPickTriangles(this.typedHost, {
+                kind: "npc",
+                ecsId,
+                serverId,
                 npcTypeId: baseNpcTypeId(this.osrsClient.npcEcs.getNpcTypeId(ecsId)),
                 plane: 0,
             });
@@ -592,10 +600,6 @@ export class OverlayHost {
 
     mapOverheadColor(rawColor: number | undefined): number {
         return mapOverheadColor(this.typedHost, rawColor);
-    }
-
-    resolveModIcon(modIcon: number | undefined): number | undefined {
-        return resolveModIcon(this.typedHost, modIcon);
     }
 
     getSequenceVerticalOffsetTiles(seqId: number | undefined): number {

@@ -22,6 +22,9 @@ function resume(player) {
   if (disconnected.has(player) || !player.isRegistered() || player.getAttribute(PENDING_ATTRIBUTE) !== true) return;
   if (tutorialAvailable() || Ironman.modeOf(player) !== "none") return finish(player);
   if (opened.has(player) || player.getInterfaceId() >= 0) return;
+  const creation = { player, pending: false };
+  api.emitCustomEvent("account:creation-pending", creation);
+  if (creation.pending) return;
   opened.add(player);
   const request = { player, upgrades: true, initial: true, handled: false, onClosed: () => finish(player) };
   api.emitCustomEvent("ironman:open-setup", request);
@@ -74,6 +77,7 @@ module.exports = function attach(pluginApi) {
   api.onPlayerLogout(logout);
   api.onPlayerDisconnect(logout);
   api.onCustomEvent("interface:closed", closed);
+  api.onCustomEvent("account:creation-complete", closed);
   api.onCustomEvent("player:world-input", worldInput);
   api.onCommand(command);
   api.onCustomEvent("side-journal:shortcut", command);

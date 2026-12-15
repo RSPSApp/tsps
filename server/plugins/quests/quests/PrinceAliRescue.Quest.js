@@ -59,11 +59,7 @@ module.exports = function registerPrinceAliRescueQuest(api) {
   const POT_OF_FLOUR_ITEM_ID = ItemIdentifiers.POT_OF_FLOUR;
   const ASHES_ITEM_ID = ItemIdentifiers.ASHES;
   const REDBERRIES_ITEM_ID = ItemIdentifiers.REDBERRIES;
-  const ONION_ITEM_ID = ItemIdentifiers.ONION;
-  const WOAD_LEAF_ITEM_ID = ItemIdentifiers.WOAD_LEAF;
-  const RED_DYE_ITEM_ID = ItemIdentifiers.RED_DYE;
   const YELLOW_DYE_ITEM_ID = ItemIdentifiers.YELLOW_DYE;
-  const BLUE_DYE_ITEM_ID = ItemIdentifiers.BLUE_DYE;
   const BALL_OF_WOOL_ITEM_ID = ItemIdentifiers.BALL_OF_WOOL;
   const SOFT_CLAY_ITEM_ID = ItemIdentifiers.SOFT_CLAY;
   const BRONZE_BAR_ITEM_ID = ItemIdentifiers.BRONZE_BAR;
@@ -94,11 +90,6 @@ module.exports = function registerPrinceAliRescueQuest(api) {
   const JOE_TAKES_TWO_BEERS = "KxLvNg";
   const PRINCE_ESCAPES = "WQdAq1";
   const HASSAN_COMPLETES = "ctDkjC";
-  const AGGIE_MAKES_RED_DYE = "bMfkaS";
-  const AGGIE_MAKES_YELLOW_DYE = "WsCsbT";
-  const AGGIE_MAKES_BLUE_DYE = "4kcivD";
-
-  const DYE_COST = 5;
 
   const PAR = (variant) => ({ page: "Prince Ali Rescue", variant });
   const PAR_HIST = (variant) => ({ page: "Prince Ali Rescue/Historical", variant });
@@ -364,16 +355,7 @@ module.exports = function registerPrinceAliRescueQuest(api) {
     if (AGGIE_NPC_IDS.has(npcId)) {
       if (value.includes("does not have all the required items")) return !hasPasteIngredients(player);
       if (value.includes("has all the required items")) return hasPasteIngredients(player);
-      // Aggie's generic dye dialogue (reused by the quest for the wig).
-      if (value.includes("doesn't have redberries")) {
-        return !(held(player, REDBERRIES_ITEM_ID, 3) && held(player, COINS_ITEM_ID, DYE_COST));
-      }
-      if (value.includes("doesn't have enough onions")) {
-        return !(held(player, ONION_ITEM_ID, 2) && held(player, COINS_ITEM_ID, DYE_COST));
-      }
-      if (value.includes("doesn't have woad leaves")) {
-        return !(held(player, WOAD_LEAF_ITEM_ID, 2) && held(player, COINS_ITEM_ID, DYE_COST));
-      }
+      // Aggie's own dye dialogue is AggieDyes.plugin.js's.
       return null;
     }
 
@@ -565,23 +547,6 @@ module.exports = function registerPrinceAliRescueQuest(api) {
       for (const item of [waterItem(player), ASHES_ITEM_ID, POT_OF_FLOUR_ITEM_ID, REDBERRIES_ITEM_ID]) player.getInventory().deleteNumber(item, 1);
       player.getInventory().adds(SKIN_PASTE_ITEM_ID, 1);
       event.box = { items: [SKIN_PASTE_ITEM_ID] };
-      return;
-    }
-
-    if (stepId === AGGIE_MAKES_RED_DYE || stepId === AGGIE_MAKES_YELLOW_DYE || stepId === AGGIE_MAKES_BLUE_DYE) {
-      const recipe =
-        stepId === AGGIE_MAKES_RED_DYE
-          ? { ingredient: REDBERRIES_ITEM_ID, amount: 3, dye: RED_DYE_ITEM_ID, label: "red" }
-          : stepId === AGGIE_MAKES_YELLOW_DYE
-            ? { ingredient: ONION_ITEM_ID, amount: 2, dye: YELLOW_DYE_ITEM_ID, label: "yellow" }
-            : { ingredient: WOAD_LEAF_ITEM_ID, amount: 2, dye: BLUE_DYE_ITEM_ID, label: "blue" };
-      if (!held(player, recipe.ingredient, recipe.amount) || !held(player, COINS_ITEM_ID, DYE_COST)) return;
-      player.getInventory().deleteNumber(recipe.ingredient, recipe.amount);
-      player.getInventory().deleteNumber(COINS_ITEM_ID, DYE_COST);
-      player.getInventory().adds(recipe.dye, 1);
-      player.sendMessage(`Aggie makes you some ${recipe.label} dye.`);
-      event.handled = true;
-      event.end = false;
       return;
     }
 

@@ -21,6 +21,10 @@ const MOON_PHASES = {
 export interface HdSkySettings {
     daylightCycle: "off" | "default" | "real_time" | "custom" | "dawn" | "sunrise" | "day" | "sunset" | "dusk" | "night";
     nightBrightness: number;
+    darkAreaBrightness?: number;
+    ambientBrightness?: number;
+    minimumAmbientLight?: number;
+    directionalBrightness?: number;
     stars: keyof typeof STAR_MODES;
     nebulae: boolean;
     moonBehavior: "disabled" | "realistic" | "mirrored" | "static";
@@ -131,7 +135,7 @@ function mixColor(a: HdSkyVector, b: HdSkyVector, t: number): HdSkyVector {
     return [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 }
 
-function mul(color: readonly number[], strength: number): HdSkyVector {
+function mul(color: ArrayLike<number>, strength: number): HdSkyVector {
     return [color[0] * strength, color[1] * strength, color[2] * strength];
 }
 
@@ -239,9 +243,11 @@ export class HdSky {
     private customDays = 0;
     private lastCustomUpdate?: number;
     private previousArea: HdSkyArea | undefined;
+    private previousNightBrightness?: number;
+    private previousNightAdaptation = false;
     private previousPosition: HdSkyFrame["position"];
     private transition?: { start: number; sky: Float32Array; ambient: Float32Array;
-        directional: Float32Array; lightDirection: Float32Array };
+        directional: Float32Array; lightDirection: Float32Array; blendLighting: boolean };
     private cachedProfile = GIELINOR;
 
     get enabled(): boolean { return this.uniforms[3] > 0.5; }
@@ -252,6 +258,11 @@ export class HdSky {
         const previous = this.previousPosition;
         const teleported = position && previous && Math.max(Math.abs(position[0] - previous[0]), Math.abs(position[1] - previous[1])) >= 41;
         this.previousPosition = position;
+        const adaptEverywhere = options.nightAdaptationEverywhere === true;
+        const adaptationChanged = this.previousNightBrightness !== undefined &&
+            (this.previousNightBrightness !== options.nightBrightness || this.previousNightAdaptation !== adaptEverywhere);
+        this.previousNightBrightness = options.nightBrightness;
+        this.previousNightAdaptation = adaptEverywhere;
         const mode = options.daylightCycle;
         const useLocation = mode === "real_time" || mode === "custom";
         const latitude = useLocation ? options.latitudeDegrees : DEFAULT_LATITUDE;
@@ -271,7 +282,8 @@ export class HdSky {
         } else {
             this.lastCustomUpdate = undefined;
         }
-        const active = mode !== "off" && (area?.hasSky ?? environment.name !== "interior");
+        const hasSky = area?.hasSky ?? environment.name !== "interior";
+        const active = mode !== "off" && hasSky;
         const lightning = this.lightning.update(now, options.legacyLightning === true && area?.lightningEffects === true);
         this.uniforms[47] = lightning;
         const visible = active && perspective && (!scriptedSkybox || shouldReplaceHdScriptedSky(options, area));
@@ -298,7 +310,7 @@ export class HdSky {
                 this.unscaledDirectional.set(directional);
             }
             this.lightDirection.set(lightDirection);
-            this.updateLightingOutput(options);
+            this.updateLightingOutput(options, !hasSky);
             return;
         }
 
@@ -308,7 +320,7 @@ export class HdSky {
             const skip = teleported || area?.instantTransition || this.previousArea?.instantTransition || fixedModeChanged;
             this.transition = visible && previouslyVisible && !skip ? {
                 start: now, sky: this.uniforms.slice(), ambient: this.unscaledAmbient.slice(),
-                directional: this.unscaledDirectional.slice(), lightDirection: this.lightDirection.slice(),
+                directional: this.unscaledDirectional.slice(), lightDirection: this.lightDirection.slice(), blendLighting: true,
             } : undefined;
             this.previousArea = area;
             this.cachedProfile = nextProfile;
@@ -437,15 +449,24 @@ export class HdSky {
             Number(profile.customGradient ?? false), Math.sin((profile.horizonWidth ?? 16) * HD_DEGREES),
             Number(options.waterSpecularReflections !== false), lightning,
         ]);
+        // A previous area's light contribution may have been captured at a different user
+        // exposure. Keep the atmospheric fade, but apply the new illumination immediately.
+        if (this.transition && adaptationChanged) this.transition.blendLighting = false;
         this.applyAreaTransition(now, fogEnabled, options.nebulae);
-        this.updateLightingOutput(options);
+        this.updateLightingOutput(options, !hasSky);
     }
 
-    private updateLightingOutput(options: HdSkySettings): void {
-        const factor = options.useLegacyBrightness ? (options.legacyBrightness ?? 20) / 20 : 1;
+    private updateLightingOutput(options: HdSkySettings, indoors: boolean): void {
+        const legacy = options.useLegacyBrightness ? (options.legacyBrightness ?? 20) / 20 : 1;
+        const indoor = indoors ? (options.darkAreaBrightness ?? 100) / 100 : 1;
+        const ambientScale = legacy * indoor * (options.ambientBrightness ?? 100) / 100;
+        const directionalScale = legacy * indoor * (options.directionalBrightness ?? 100) / 100;
+        const floor = (options.minimumAmbientLight ?? 0) / 100;
+        const ambient = mul(this.unscaledAmbient, ambientScale);
+        const fill = Math.max(0, floor - luminance(ambient));
         for (let i = 0; i < 3; i++) {
-            this.ambient[i] = this.unscaledAmbient[i] * factor;
-            this.directional[i] = this.unscaledDirectional[i] * factor;
+            this.ambient[i] = ambient[i] + fill;
+            this.directional[i] = this.unscaledDirectional[i] * directionalScale;
         }
     }
 
@@ -464,6 +485,7 @@ export class HdSky {
         }
         if (!fogEnabled) this.uniforms[11] = 0;
         if (nebulae) this.uniforms[34] = mix(transition.sky[34], this.uniforms[34], t);
+        if (!transition.blendLighting) return;
         for (const [current, from] of [[this.unscaledAmbient, transition.ambient], [this.unscaledDirectional, transition.directional],
             [this.lightDirection, transition.lightDirection]]) {
             for (let i = 0; i < 3; i++) current[i] = mix(from[i], current[i], t);

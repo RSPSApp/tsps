@@ -219,7 +219,13 @@ function end(event, saved) {
     const gift = event.site.participants.has(player) && event.disarmers.has(player);
     player.sendMessage(Common.message(gift ? "foxSaved" : "foxSavedNoGift"));
     Common.sound(player, sounds.saved);
-    if (gift) Common.later(1, () => foxGift(player));
+    if (gift) {
+      Common.later(1, () => foxGift(player));
+      if (Math.random() < poachers.foxWhistleChance) {
+        Common.give(player, poachers.items.foxWhistle, 1);
+        player.sendMessage(Common.message("foxWhistle"));
+      }
+    }
   }
   Spawns.ended(event);
 }

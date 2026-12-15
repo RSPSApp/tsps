@@ -21,9 +21,8 @@ module.exports = function registerEldritchNightmareStaffSpecialAttack(api) {
   const isCombatDummy = (npc) => npc?.isNpc?.() === true &&
     COMBAT_DUMMIES.some((name) => CacheDefinitions.getNpcId(name) === npc.getId());
 
-  // TODO: core's magic hit path (getMagicMaxhit) ignores maximumHitSource /
-  // visibleMagicMaximumHit and damageMultiplier, so the Invocate max hit is not
-  // yet scaled by the traits recorded below.
+  // The Invocate max hit is the visible-Magic base (44) scaled by magic-damage gear.
+  // DamageFormulas.calculateMaxMagicHit reads maximumHitSource and visibleMagicMaximumHit.
   class EldritchNightmareStaffCombatMethod extends CombatMethod {
     hits(character, target) {
       return [new PendingHit(character, target, this, 2)];

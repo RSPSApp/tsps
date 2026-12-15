@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/climb-links.test.cjs
 const assert = require('node:assert/strict');
-const { test, before } = require('node:test');
+const { test, before, after, mock } = require('node:test');
 const path = require('node:path');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
@@ -137,6 +137,18 @@ test('declared Wizards Tower pair links both ways from plugin data', () => {
     const down = mapObject(3104, 3162, 0, 2147);
     assert.deepEqual(lands(up, ClimbLinks.UP, new Location(3104, 9576, 0)), [3105, 3162, 0]);
     assert.deepEqual(lands(down, ClimbLinks.DOWN, new Location(3105, 3162, 0)), [3104, 9576, 0]);
+});
+
+test('the Tutorial Island rat-pen ladder links the combat cave to the bank (rev 242 puts the cave end 5 tiles off the surface column)', () => {
+    // Cache rev 242 places the cave ladder at 3111,9531 and the surface one at 3111,3126; the
+    // 6400-tile underground offset points at 3111,3131, five tiles past the surface ladder, so the
+    // generic search finds nothing and the pair is declared. The up landing is the teleport tile
+    // in rev 242 recording 1002546; rev 241 recordings 1001416/1002400 land there too. The down
+    // landing has no recording and is the cave tile beside the ladder the climber stands on.
+    assert.deepEqual(lands(mapObject(3111, 9531, 0, 9727), ClimbLinks.UP, new Location(3111, 9530, 0)), [3111, 3125, 0]);
+    assert.deepEqual(lands(mapObject(3111, 3126, 0, 9728), ClimbLinks.DOWN, new Location(3111, 3125, 0)), [3111, 9530, 0]);
+    assert.equal(RegionManager.blocked(new Location(3111, 3125, 0), null), false, 'the up landing is walkable');
+    assert.equal(RegionManager.blocked(new Location(3111, 9530, 0), null), false, 'the down landing is walkable');
 });
 
 test('the Forthos Ruin staircase returns to the surface across the offset between regions', () => {
@@ -633,4 +645,132 @@ test('public object travel inspection never loads source, destination, or landin
         RegionManager.loadMapFiles = loadMapFiles;
         destinationRegions.forEach((region, index) => region.setLoaded(destinationLoaded[index]));
     }
+});
+
+// #5158 item 4: real cache objects and the normal queued ClientConnection/World producer.
+let towerCore;
+let towerActorId = 51580;
+const towerHookErrors = [];
+let restoreTowerError;
+after(() => {
+    if (!towerCore) return;
+    try { require('../dist/plugins/PluginManager').PluginManager.emitServerShutdown({}); }
+    finally { restoreTowerError(); }
+    assert.deepEqual(towerHookErrors, [], 'no runtime hook errors');
+});
+function towerPacketCore() {
+    if (towerCore) return towerCore;
+    process.env.DISABLE_PLAYER_BOTS = '1';
+    const { PluginManager } = require('../dist/plugins/PluginManager');
+    const error = console.error;
+    console.error = (...args) => { towerHookErrors.push(args.map(String)); error(...args); };
+    restoreTowerError = () => { console.error = error; };
+    const world = require('../dist/game/definition/WorldDefinition');
+    const read = world.readWorldConfig;
+    const config = mock.method(world, 'readWorldConfig', (...args) => {
+        const value = read(...args);
+        return { ...value, plugins: { ...value.plugins, WorldAdmin: false } };
+    });
+    try {
+        PluginManager.loadFromDirectory(path.resolve(__dirname, '../plugins'));
+        towerCore = PluginManager.getCoreApi();
+        towerCore.ObjectDefinition.init();
+        PluginManager.emitServerStartup({});
+    } finally { config.mock.restore(); }
+    return towerCore;
+}
+function towerActor(t, from) {
+    const core = towerPacketCore();
+    const { Player } = require('../dist/game/entity/impl/player/Player');
+    const { PlayerSession } = require('../dist/net/PlayerSession');
+    const { ClientConnection } = require('../dist/net/NetworkBuilder');
+    const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true,
+        send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+    const session = new PlayerSession(channel);
+    const player = new Player(session, new Location(...from));
+    player.setUsername('tower' + towerActorId++);
+    player.setLongUsername(core.Misc.stringToLongBigInt(player.getUsername()));
+    player.setAttribute('bot-skip-persistence', true);
+    session.setPlayer(player);
+    assert.equal(core.World.getPlayers().add(player), true);
+    const connection = new ClientConnection(channel);
+    connection.player = player;
+    session.setTurnPacketProcessor(() => connection.processTurnPackets());
+    for (let i = 0; i < 3; i++) core.World.process();
+    assert.equal(player.isNeedsPlacement(), false);
+    t.after(() => {
+        player.closeInterruptibleInterfaces();
+        core.TaskManager.cancelTasks(player.getIndex());
+        core.TaskManager.cancelTasks(player);
+        if (player.isRegistered()) core.World.getPlayers().remove(player);
+    });
+    return { player, connection, core };
+}
+function towerTurns(core, count = 4) { for (let i = 0; i < count; i++) core.World.process(); }
+const TOWER_STAIRS = [
+    [33574, 1584, 3818, 0, [1587, 3818, 0], ClimbLinks.UP],
+    [33575, 1584, 3820, 0, [1587, 3820, 0], ClimbLinks.UP],
+    [33576, 1581, 3818, 1, [1580, 3818, 1], ClimbLinks.DOWN],
+    [33577, 1581, 3820, 1, [1580, 3820, 1], ClimbLinks.DOWN],
+];
+for (const [id, x, y, z, from, direction] of TOWER_STAIRS) {
+    test(`Tower of Magic stair ${id} follows its only direction without an options dialogue`, async t => {
+        const object = mapObject(x, y, z, id);
+        const expected = ClimbLinks.destination(object, direction, new Location(...from));
+        assert.ok(expected, 'the existing selected climb has a real map counterpart/landing');
+        assert.equal(RegionManager.blocked(expected, null), false);
+        const f = towerActor(t, from);
+        await f.connection.dispatch([{ type: 'object_option', id, x, y, clickType: 1 }]);
+        towerTurns(f.core);
+        assert.equal(Boolean(f.core.MultiChatboxPrompt.getPending(f.player)), false, 'no redundant direction prompt');
+        assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY(), f.player.getLocation().getZ()],
+            [expected.getX(), expected.getY(), expected.getZ()]);
+        assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+        assert.equal(f.player.getAttribute('quest.the_ascent_of_arceuus.stage'), undefined, 'stairs never advance the quest');
+    });
+}
+
+
+test('Tower of Magic stairs ignore a duplicate queued click after the first crossing', async t => {
+    const f = towerActor(t, [1587, 3818, 0]);
+    const move = f.player.moveTo.bind(f.player);
+    let moves = 0;
+    t.mock.method(f.player, 'moveTo', (...args) => { moves++; return move(...args); });
+    const click = { type: 'object_option', id: 33574, x: 1584, y: 3818, clickType: 1 };
+    await f.connection.dispatch([click, click]);
+    towerTurns(f.core);
+    assert.equal(f.player.getLocation().getZ(), 1);
+    assert.equal(moves, 1);
+    assert.equal(Boolean(f.core.MultiChatboxPrompt.getPending(f.player)), false);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test('Tower of Magic stairs cannot bypass an existing movement hold', async t => {
+    const f = towerActor(t, [1587, 3818, 0]);
+    f.player.getMovementQueue().setBlockMovement(true);
+    await f.connection.dispatch([{ type: 'object_option', id: 33574, x: 1584, y: 3818, clickType: 1 }]);
+    towerTurns(f.core);
+    assert.equal(f.player.getLocation().getZ(), 0);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), true);
+    assert.equal(Boolean(f.core.MultiChatboxPrompt.getPending(f.player)), false);
+    f.player.getMovementQueue().setBlockMovement(false);
+});
+
+test('Tower of Magic direction selection leaves an unrelated ambiguous climb prompt intact', async t => {
+    const core = towerPacketCore();
+    RegionManager.loadMapFiles(3165, 3307);
+    const object = [...MapObjects.mapObjects.values()].flat().find(o => {
+        const at = o.getLocation();
+        return at.getZ() === 1 && Math.abs(at.getX() - 3165) < 5 && Math.abs(at.getY() - 3307) < 5
+            && (core.ObjectDefinition.forId(o.getId()).getInteractions() ?? []).includes('Climb');
+    });
+    assert.ok(object, 'real first-floor windmill ladder exposes Climb');
+    const from = ClimbLinks.landingTile(object, { x: object.getLocation().getX() + 1, y: object.getLocation().getY() }, null);
+    assert.ok(from);
+    const f = towerActor(t, [from.getX(), from.getY(), 1]);
+    await f.connection.dispatch([{ type: 'object_option', id: object.getId(), x: object.getLocation().getX(), y: object.getLocation().getY(), clickType: 1 }]);
+    towerTurns(f.core);
+    const prompt = core.MultiChatboxPrompt.getPending(f.player);
+    assert.deepEqual(prompt?.options, ['Climb Up.', 'Climb Down.']);
+    assert.equal(f.player.getLocation().getZ(), 1);
 });

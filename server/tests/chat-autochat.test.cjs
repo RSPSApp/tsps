@@ -81,6 +81,7 @@ test('an autochat line reaches listeners as type 90, or 91 from a player with a 
     const mod = listener('Mod Ash', 1, [2]);
     ChatPacketListener.handleText(mod.player, 'hello', true);
     assert.deepEqual(mod.frames[1], [ChatType.MODAUTOTYPER, '<img=2>Mod Ash', 'Hello']);
+    assert.deepEqual(mod.frames[0], ['overhead', 'Hello'], 'the crown is not drawn over the head');
 
     const plain = listener('Dave', 2, []);
     ChatPacketListener.handleText(plain.player, 'hello');

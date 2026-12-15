@@ -146,6 +146,19 @@ test("Leagues IV to VI add their shop stock; the charter ship crossbow only at S
     return rows.some(({ itemId }) => itemId === I.HUNTERS_CROSSBOW);
   };
   assert.deepEqual([2, 3].map(crossbowRow), [false, true]);
+  // Trailblazer League's granite: Port Khazard and Catherby's traders only (Wiki).
+  const visitor = character(t, "main"); // free of the league's locked areas, which would bounce the move to Kandarin
+  const granite = (type, x, y) => {
+    stocked(type, trader, 1742, 3133);
+    visitor.setLocation(new core.Location(x, y, 0));
+    const { id: traderId } = core.ShopDefinition.all().find((definition) => definition.getName() === trader);
+    assert.equal(ShopManager.open(visitor, traderId), true);
+    const rows = ShopManager.getOpenShop(visitor).stock;
+    ShopManager.close(visitor);
+    return rows.find(({ itemId }) => itemId === I.GRANITE_2KG_)?.amount ?? 0;
+  };
+  assert.deepEqual([[2674, 3144], [2795, 3414], [1514, 2973]].map(([x, y]) => granite(2, x, y)), [5, 5, 0]);
+  assert.equal(granite(5, 2674, 3144), 0);
 });
 
 test("the hook is the league's: a character of no league keeps nothing", (t) => {

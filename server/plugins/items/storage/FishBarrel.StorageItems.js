@@ -39,6 +39,7 @@ const family = {
     if (Storage.total(player, family) >= CAPACITY) player.sendMessage(FULL);
   },
   bankEmpty: emptyToBank,
+  bankBulk: true,
 };
 
 function fill({ player }) {

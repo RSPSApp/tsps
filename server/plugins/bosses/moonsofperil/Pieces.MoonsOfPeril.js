@@ -7,6 +7,7 @@ const Common = require("./Common.MoonsOfPeril");
 
 /** An NPC only the fighter sees, at an offset from the Moon, kept for clean-up. */
 function spawnNpc(fight, id, offset, { face = null, anim = null } = {}) {
+  if (fight.preview) return fight.spawnVisualNpc(id, offset, { face, anim });
   const at = Common.tileAt(fight.moon, offset);
   const npc = Common.api.spawnNpc({ id, x: at.getX(), y: at.getY(), z: at.getZ(), wanderRadius: 0, owner: fight.player, ownerOnly: true });
   if (!npc) return null;
@@ -40,7 +41,7 @@ function addLoc(fight, id, offset, { shape = 10, rotation = 0, anim = null } = {
 function removeLoc(fight, loc) {
   if (!loc || !fight.state.locs?.has(loc)) return;
   fight.state.locs.delete(loc);
-  if (fight.player.isRegistered()) Common.removeLoc(fight.player, loc);
+  if (fight.preview || fight.player.isRegistered()) Common.removeLoc(fight.player, loc);
 }
 
 /** Everything the special left: its NPCs and locs go. */
@@ -55,6 +56,7 @@ function knockBack(fight, offset) {
   const { player } = fight;
   const { ForceMovement, ForceMovementTask, TaskManager, Location } = Common.core;
   const to = Common.tileAt(fight.moon, offset);
+  if (fight.preview) { player.setLocation(to); return; }
   const from = player.getLocation().clone();
   player.getMovementQueue().reset();
   player.performGraphic(Common.graphic(KNOCK.spot, { height: KNOCK.height }));

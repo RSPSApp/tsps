@@ -20,7 +20,11 @@
  * (recordings 1851, 1102 and more).
  *
  * A ball of wool on an unstrung amulet strings it on the tick after the click, with "You put some
- * string on your amulet." (spam) and no animation (recordings 91, 1105, 1135, 1843, 1854, 1858). Silver products, levels and moulds are cache script
+ * string on your amulet." (spam) and no animation (recordings 91, 1105, 1135, 1843, 1854, 1858).
+ * With more than one pair held the skillmulti menu asks "How many would you like to string?" up
+ * to the number of pairs (recording 4211: jade amulets; rev 243 Haunted Mine run, ticks 2388 and
+ * 2418: salve amulets); the first is strung on the tick after the choice and one every 2 ticks
+ * after it (ticks 2390-2397). Silver products, levels and moulds are cache script
  * 1596's; XP is the Wiki's (Crafting#Silver jewellery, Crafting#Silver, Silvthrill rod,
  * Demonic sigil, Conductor, Silver bolts (unf)). Recipes are in data/crafting.json.
  */
@@ -32,6 +36,8 @@ const FURNACE_NAMES = new Set(require("../data/furnaces.json").names);
 const FURNACE_ANIMATION_ID = 899;
 const FURNACE_SOUND = 2725;
 
+const STRING_MENU_TITLE = "How many would you like to string?";
+const STRING_INTERVAL_TICKS = 2;
 const GOLD_CRAFTING_INTERFACE = 446;
 const SILVER_CRAFTING_INTERFACE = 6;
 const MAIN_MODAL_TARGET_UID = (161 << 16) | 16;
@@ -81,8 +87,9 @@ function data() {
     perfect: perfect.recipes.map((recipe) => ({
       ...recipe, itemId: Shared.itemId(recipe.item), mouldId: Shared.itemId(recipe.mould),
     })),
-    strung: new Map(strungAmulets.pairs.map(([unstrung, strung, noun = "amulet", material = "BALL_OF_WOOL", xp = strungAmulets.xp]) =>
-      [`${Shared.itemId(material)}:${Shared.itemId(unstrung)}`, { itemId: Shared.itemId(strung), noun, xp }])),
+    strung: new Map(strungAmulets.pairs.map(([unstrung, strung, noun = "amulet", material = "BALL_OF_WOOL", xp = strungAmulets.xp, message = null]) =>
+      [`${Shared.itemId(material)}:${Shared.itemId(unstrung)}`,
+        { itemId: Shared.itemId(strung), noun, xp, message: message ?? `You put some string on your ${noun}.` }])),
     stringXp: strungAmulets.xp,
     animation: new Animation(FURNACE_ANIMATION_ID),
     sound: new Sound(FURNACE_SOUND, 1, 0, 0),
@@ -308,15 +315,30 @@ function stringAmulet(event) {
   if (!strung) return;
 
   event.handled = true;
-  Shared.nextTick(player, () => {
-    const inventory = player.getInventory();
-    if (!inventory.contains(materialId) || !inventory.contains(unstrungId)) return;
+  const inventory = player.getInventory();
+  const has = () => inventory.contains(materialId) && inventory.contains(unstrungId);
+  const make = () => {
+    if (!has()) return false;
     inventory.deleteNumber(materialId, 1);
     inventory.deleteNumber(unstrungId, 1);
     inventory.addItem(new Item(strung.itemId, 1));
     Shared.addCraftingXp(player, strung.xp);
-    Shared.spam(player, `You put some string on your ${strung.noun}.`);
+    Shared.spam(player, strung.message);
     Shared.produced(player, strung.itemId, 1, strung.xp, "string", [[unstrungId, 1], [materialId, 1]]);
+    return true;
+  };
+  const pairs = Math.min(inventory.getAmount(materialId), inventory.getAmount(unstrungId));
+  if (pairs <= 1) {
+    Shared.nextTick(player, make);
+    return;
+  }
+  Shared.openMakeMenu(player, {
+    title: STRING_MENU_TITLE,
+    items: [{ itemId: strung.itemId }],
+    maxAmount: pairs,
+    choose: (_item, amount) => Shared.startMaking(player, {
+      amount, firstTick: 1, interval: STRING_INTERVAL_TICKS, has, make, kind: "string",
+    }),
   });
 }
 

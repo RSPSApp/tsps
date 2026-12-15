@@ -1,6 +1,6 @@
 # Ground Items
 
-A port of RuneLite 1.13.3's Ground Items. It is on by default, as in RuneLite.
+A port of RuneLite 1.13.3's Ground Items. It is off by default in TSPS. Enable Ground Items in the client plugin list to show item labels.
 
 ## Labels
 

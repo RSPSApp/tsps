@@ -47,6 +47,13 @@ function craftingLevel(player) {
   return player.getSkillManager().getCurrentLevel(core.Skill.CRAFTING) + Math.max(0, request.boost | 0);
 }
 
+/** The message box for an item above the player's level ("You need a Crafting level of 38 to make a coif."). */
+function tooLowStatement(player, level, made) {
+  const { DialogueChainBuilder, StatementDialogue } = core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+    new StatementDialogue(0, `You need a Crafting level of ${level} to make ${made}.`)));
+}
+
 /** How many items one cycle makes ("skills:actions-per-cycle", a league relic's all at once); 1 unless content says more. */
 function actionsPerCycle(player, kind) {
   const request = { player, skill: core.Skill.CRAFTING, kind, actions: 1 };
@@ -68,7 +75,7 @@ function produced(player, itemId, amount, xp, kind = null, materials = null) {
 }
 
 function addCraftingXp(player, xp) {
-  player.getSkillManager().addExperiences(core.Skill.CRAFTING, xp);
+  player.getSkillManager().addExperiences(core.Skill.CRAFTING, SkillActions.actionExperience(api, player, "CRAFTING", null, xp));
 }
 
 function isMembersWorld() {
@@ -196,6 +203,7 @@ function startMaking(player, {
     }
     stop() {
       super.stop();
+      api.emitCustomEvent("skills:production-ended", { player });
       if (player.getAttribute(CRAFTING_TASK_ATTRIBUTE) === this) {
         player.setAttribute(CRAFTING_TASK_ATTRIBUTE, null);
       }
@@ -217,6 +225,7 @@ module.exports = {
   getApi,
   getCore,
   craftingLevel,
+  tooLowStatement,
   actionsPerCycle,
   actionInterval,
   produced,

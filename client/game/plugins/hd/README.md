@@ -12,10 +12,19 @@ and warm light spill. `SMOKE_HD_LIGHTS=1` checks live lantern uniforms and scree
 Set the test account to `3092 3502 0` via the worktree's MCP to view Edgeville's lamps.
 
 The RSPS port follows [117HD/RLHD at `828a758e`](https://github.com/117HD/RLHD/tree/828a758e2f3bf16fcb73b8e4d7e62f8451004288).
-The settings follow the upstream section order. Both browser renderers support its
+The settings follow the upstream sections, with a dedicated Brightness section. Both browser renderers support its
 day and night settings, authored skies, seasonal themes, color grading, point lights,
 directional shadows, and the port's mapped materials. Source and asset notices are
 in the [117 HD license](../../../public/images/water/LICENSE-117HD.txt).
+
+**Brightness** groups the screen brightness, night adaptation, indoor brightness,
+ambient and directional light, minimum ambient light, scenery light strength and
+range, and personal light. Night brightness follows the daylight cycle; Indoor
+brightness works in caves and other areas without a sky. Night adaptation
+everywhere optionally extends the upstream night exposure to those areas. For
+light-source-only scenes, set ambient and directional light to zero and enable
+Player light if desired. Minimum ambient light defaults to zero, and the personal
+light defaults to off.
 
 In areas where Distant World controls the scene, it sets terrain distance, NPC
 previews, and distance fog. 117 HD sets render detail, shaders, lighting, and sky.

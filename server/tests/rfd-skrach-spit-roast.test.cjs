@@ -67,6 +67,27 @@ test("the raw jubbly cooks on Rantz's spit-roast, the multiloc the map places", 
   assert.equal(p.getAttribute(SKRACH_STAGE), 160);
 });
 
+test("the skewered chompy cooks on Rantz's spit-roast and the iron spit comes back, dropping with no room", (t) => {
+  const { SKEWERED_CHOMPY, COOKED_CHOMPY, IRON_SPIT, BRONZE_AXE } = core.ItemIdentifiers;
+  const p = player(t, 9363);
+  p.setUsername("spitfull");
+  for (const id of [SKEWERED_CHOMPY, ...Array(27).fill(BRONZE_AXE)]) p.getInventory().add(new core.Item(id, 1));
+  assert.equal(p.getInventory().getFreeSlots(), 0);
+  const onGround = () => core.ItemOnGroundManager.ownedBy(p.getUsername())
+    .filter((ground) => ground.getItem().getId() === IRON_SPIT);
+  t.after(() => { for (const ground of onGround()) core.ItemOnGroundManager.deregister(ground); core.ItemOnGroundManager.process(); });
+  t.mock.method(Math, "random", () => 0.99);
+  const object = MapObjects.get(CHOMPY_SPIT_ROAST, new core.Location(2630, 2990, 0), null);
+  PM.emitItemOnObject({
+    player: p, object, objectId: CHOMPY_SPIT_ROAST, itemId: SKEWERED_CHOMPY, itemSlot: 0,
+    item: new core.Item(SKEWERED_CHOMPY, 1), location: { x: 2630, y: 2990, z: 0 }, handled: false,
+  });
+  assert.equal(p.getInventory().getAmount(SKEWERED_CHOMPY), 0);
+  assert.equal(p.getInventory().getAmount(COOKED_CHOMPY), 1);
+  assert.equal(p.getInventory().getAmount(IRON_SPIT), 0);
+  assert.equal(onGround().length, 1);
+});
+
 test("Freeing Skrach adds no second spit-roast beside the map's", (t) => {
   player(t, 9362);
   assert.deepEqual(spitRoastsNearRantz().map((object) => object.getId()), []);

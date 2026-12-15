@@ -1,3 +1,4 @@
+let pluginApi;
 // A crewmate on a cannon (rsprox: Jittery Jim on a skiff's adamant cannon, the user's crew-combat
 // capture; Wiki: Boat combat). They need the cannon's Privateering ("Your crewmate requires 3
 // Privateering to use that facility."), and the cannon must be free ("A player is already working
@@ -46,6 +47,9 @@ function orderButton(event) {
   const boat = Sailing.instanceAboard(player);
   if (!boat || !cannon.cannonOn(boat, hotspot)) return;
   event.handled = true;
+  const permission = {player, allowed:true};
+  pluginApi.emitCustomEvent("sailing:can-order-crew", permission);
+  if (!permission.allowed) return;
   if (button === HOLD_FIRE_BUTTON) {
     player.forceChat(HOLD_FIRE);
     cannon.holdFire(boat, hotspot);
@@ -57,6 +61,7 @@ function orderButton(event) {
 }
 
 function attach(api) {
+  pluginApi = api;
   common.init(api);
   api.onInterfaceActionClick(orderButton);
 }

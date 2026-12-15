@@ -8,6 +8,17 @@ const DRAIN = 25;
 /** Bloodrager, the full Blood Moon armour with the dual macuahuitl, in the equipment effects panel (enum 3047). */
 const BLOODRAGER_SET_TEXT = 40;
 const SELF_DAMAGE_FRACTION = 0.25;
+/**
+ * rsprox captures 3929/3932: synth_sound 7930 with every swing (pmoon_macuahuitl_crush, set in
+ * item-gameplay.json). The sequence has no frame sounds, so the server sends it.
+ */
+const SWING_SOUND = 7930;
+/**
+ * rsprox captures 3929/3932: a Bloodrager proc shows special_dual_macuahuitl_spotanim in slot 1 on
+ * the swing that procs, and the next swing comes a tick early (e.g. swings at +0 spotanim, +3).
+ */
+const PROC_SPOTANIM = 2792;
+const PROC_SPOTANIM_SLOT = 1;
 
 function weaponIds() {
   const { ItemIdentifiers: ids } = core;
@@ -95,6 +106,8 @@ function attackFinished({ attacker, target, method }) {
     if (event.accurate && (swing.special || Math.floor(Math.random() * 100) <= 32)) activate = true;
   }
   if (!activate) return;
+  // The special performs the same spotanim itself (buildSpecial), so only an ordinary proc adds it.
+  if (!swing.special) attacker.performGraphicInSlot(PROC_SPOTANIM_SLOT, new core.Graphic(PROC_SPOTANIM));
   const combat = attacker.getCombat();
   const remaining = combat.getAttackDelay();
   if (remaining > 0) combat.setAttackDelay(remaining - 1);
@@ -116,7 +129,7 @@ function resolveOrdinary(attacker) {
 
 function buildSpecial() {
   const { CombatSpecial, Graphic, MeleeCombatMethod } = core;
-  const specialVfx = new Graphic(2792);
+  const specialVfx = new Graphic(PROC_SPOTANIM);
   class DualMacuahuitlCombatMethod extends MeleeCombatMethod {
     canAttack(character, target) {
       return character.isPlayer() && hasFullBloodMoonArmour(character.getAsPlayer());
@@ -158,6 +171,7 @@ module.exports = function registerDualMacuahuitlSpecialAttack(api) {
   api.onCustomEvent("combat:attack-finished", attackFinished);
   api.onPlayerLogout(playerLogout);
   api.onCustomEvent("equipment:effects", addSetText);
+  api.registerWeaponProfile({ itemIds: weaponIds(), attackSound: new core.Sound(SWING_SOUND, 1, 0, 0) });
   api.registerCombatMethodResolver({ resolve: resolveOrdinary });
   api.registerCombatSpecial(buildSpecial());
 };

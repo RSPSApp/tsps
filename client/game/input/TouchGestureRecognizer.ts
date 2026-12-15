@@ -112,8 +112,8 @@ export class TouchGestureRecognizer {
         }
 
         if (this.phase === "pending" || this.phase === "longPressed") {
-            const dist = Math.hypot(x - this.startX, y - this.startY);
-            if (dist >= this.config.dragThresholdPx) {
+            const tolerance = this.config.dragThresholdPx * Math.max(1, this.config.pointerScale);
+            if (Math.abs(x - this.startX) > tolerance || Math.abs(y - this.startY) > tolerance) {
                 if (this.widgetDrag && this.phase === "pending") {
                     this.phase = "widgetDragging";
                     return intents;

@@ -287,3 +287,29 @@ test('clearIncoming during a stalled drain also drops the held hits', () => {
     queue.process(9);
     assert.equal(target.hp, 95, 'the held hit never lands');
 });
+
+test('landDueNow drains same-tick damage after process(), and respects animation stalls', () => {
+    const target = buildTarget(100);
+    target.isPlayer = () => true;
+    target.getAsPlayer = () => ({ getHitpoints: () => 0 });
+    let hold = -1;
+    target.getCombat = () => ({ getIncomingHitCycle: () => hold, markHeldHit() {} });
+    const attacker = { isRegistered: () => true, isPlayer: () => false };
+    const queue = new HitQueue(target);
+
+    // Same-tick landing after process(5) already ran.
+    queue.process(5);
+    queue.addPendingDamage([new HitDamage(12, HitMask.RED).setSource(attacker)]);
+    queue.landDueNow(5);
+    assert.equal(target.hp, 88, 'damage queued after process() lands on the same tick');
+
+    // Held while an animation stall is active, then lands once released.
+    hold = 10;
+    queue.process(6);
+    queue.addPendingDamage([new HitDamage(20, HitMask.RED).setSource(attacker)]);
+    queue.landDueNow(6);
+    assert.equal(target.hp, 88, 'incoming damage stays held under an animation stall');
+    hold = -1;
+    queue.process(7);
+    assert.equal(target.hp, 68, 'held damage lands once the stall releases');
+});

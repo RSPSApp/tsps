@@ -1,6 +1,8 @@
 #version 300 es
 
 precision highp float;
+// Packed HSL needs all 16 unsigned bits, including blue hues above 32767.
+precision highp int;
 
 layout(std140, column_major) uniform;
 

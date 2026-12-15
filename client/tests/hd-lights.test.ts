@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { HdLights, collectHdLights, isHdLightSourceFace, type HdLightsHost } from "../game/plugins/hd/HdLights";
+import { HdLights, collectHdLights, isHdLightSourceFace, writeHdPlayerLight, type HdLightsHost } from "../game/plugins/hd/HdLights";
 import { HdLightGrid, hdLightBudgets, HD_LIGHT_GRID_WIDTH, HD_LIGHT_GRID_HEIGHT } from "../game/plugins/hd/HdLightGrid";
 import { HD_LIGHT_SOURCE_FACE } from "../game/plugins/hd/HdModelShading";
 import { SceneBuffer, getModelFaces } from "../render/buffer/SceneBuffer";
@@ -70,6 +70,26 @@ assert.equal(colors[0], 1, "light keeps its warm colour");
 
 const lightOptions = { objectLights: false, npcLights: true, petLights: true, thrallLights: true,
     spotanimLights: true, projectileLights: true };
+const objectLights = new HdLights();
+const torchOptions = { ...lightOptions, objectLights: true };
+assert.equal(objectLights.collect(host, positions, colors, 0, 1, torchOptions), 1);
+const torchRadius = positions[3], torchStrength = colors[3];
+assert.equal(objectLights.collect(host, positions, colors, 0, 1,
+    { ...torchOptions, objectLightStrength: 200, objectLightRange: 150 }), 1);
+assert.equal(colors[3], torchStrength * 2);
+assert.equal(positions[3], torchRadius * 1.5);
+assert.equal(objectLights.collect(host, positions, colors, 0, 1, { ...torchOptions, objectLightStrength: 0 }), 0);
+const personal = new Float32Array(8);
+const personalOptions = { playerLight: true, playerLightStrength: 200, playerLightRange: 12, playerLightFadeStart: 50 };
+writeHdPlayerLight(host, personalOptions, 0, true, personal);
+assert.deepEqual([...personal], [16.5, -5.25, 16.5, 12, 2, 0.5, 0, 0]);
+writeHdPlayerLight({ ...host, playerPosUni: [17.5, 19.5] }, personalOptions, 0, true, personal);
+assert.deepEqual([...personal], [17.5, -5.25, 19.5, 12, 2, 0.5, 0, 0]);
+writeHdPlayerLight(host, { ...personalOptions, playerLight: false }, 0, true, personal);
+assert.ok(personal.every(value => value === 0), "disabling player light clears the previous position and strength");
+writeHdPlayerLight(host, personalOptions, 0, false, personal);
+assert.ok(personal.every(value => value === 0), "the personal light stays disabled before login");
+
 const npcTypes = [2, 1632, 10878]; // Spectre, lazy hellcat and lesser ghostly thrall from upstream gamevals.
 const npcSequence = [-1, -1, -1];
 const npcTypeLoader = factory.getNpcTypeLoader();

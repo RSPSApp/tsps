@@ -311,3 +311,101 @@ test("Larry's iceberg option can use each recorded opening line", async (t) => {
     assert.equal(f.p.getDialogueManager().getCurrent()?.getText(), line);
   }
 });
+
+
+/** Ordinary browser loc packets name the placed parent, including owner-only multilocs. */
+function ownedBookshelf(t, x = 1461, standX = 1462) {
+  const f = actor(t, new core.Location(standX, 9331, 0), "death_on_the_isle", 36);
+  f.p.getSession().setPlayer(f.p);
+  f.p.getSession().setTurnPacketProcessor(() => f.c.processTurnPackets());
+  f.p.setLongUsername(core.Misc.stringToLongBigInt(f.p.getUsername()));
+  f.p.setAttribute("bot-skip-persistence", true);
+  f.p.setRegistered(false);
+  assert.equal(core.World.getPlayers().add(f.p), true);
+  f.p.needsPlacement = false; // Complete the fixture's login placement AFTER onAdd/onLogin.
+  t.after(() => core.World.getPlayers().remove(f.p));
+  const at = new core.Location(x, 9331, 0);
+  core.RegionManager.loadMapFiles(x, 9331);
+  assert.equal(core.RegionManager.blocked(f.p.getLocation(), null), false, "natural front tile is walkable");
+  const child = core.ObjectDefinition.forPlayer(54734, f.p);
+  assert.equal(child.id, 54726);
+  const shelf = MapObjects.getPrivateArea(f.p, child.id, at);
+  assert.ok(shelf, "quest stage synchronizes the actual owned shelf");
+  assert.equal(shelf.getId(), 54734);
+  assert.equal(shelf.getOwner(), f.p);
+  const click = async (id = 54734) => {
+    await f.c.dispatch([{type: "object_option", id, x, y: 9331, clickType: 1}]);
+    for (let i = 0; i < 3; i++) core.World.process();
+  };
+  return {...f, at, shelf, click};
+}
+
+test("an owned bookshelf's actual base-ID packet reaches Search, with a working child-ID control", async (t) => {
+  const key = "quest.death_on_the_isle.backstage.bookshelf";
+  const control = ownedBookshelf(t);
+  await control.click(54726);
+  assert.equal(control.p.getAttribute(key), true, "positive control: ordinary child packet reaches the quest handler");
+  assert.equal(control.p.getPacketSender().getVarbit(11250), 1);
+  const actual = ownedBookshelf(t, 1458, 1457);
+  await actual.click();
+  assert.equal(actual.p.getAttribute(key), true, "the browser's placed parent ID must reach the same Search handler");
+});
+
+
+test("both owned bookshelf fronts accept the base and only their active child across Search", async (t) => {
+  for (const [x, stand] of [[1461, 1462], [1458, 1457]]) {
+    const f = ownedBookshelf(t, x, stand);
+    assert.equal(MapObjects.getPrivateArea(f.p, 54734, f.at), f.shelf);
+    assert.equal(MapObjects.getPrivateArea(f.p, 54726, f.at), f.shelf);
+    await f.click();
+    assert.equal(f.p.getAttribute("quest.death_on_the_isle.backstage.bookshelf"), true);
+    assert.equal(core.ObjectDefinition.forPlayer(54734, f.p).id, 54727);
+    assert.equal(MapObjects.getPrivateArea(f.p, 54726, f.at), null, "previous closed child is stale");
+    assert.equal(MapObjects.getPrivateArea(f.p, 54727, f.at), f.shelf);
+    await f.click(54727);
+    assert.equal(MapObjects.getPrivateArea(f.p, 54734, f.at), f.shelf, "base still works after the morph");
+  }
+});
+
+test("owned bookshelf lookup does not leak another player's copy or revive a removed shelf", async (t) => {
+  const owner = ownedBookshelf(t);
+  const other = ownedBookshelf(t, 1458, 1457);
+  const quest = QuestRuntime.getRegisteredQuests().find(entry => entry.key === "death_on_the_isle");
+  quest.setStage(other.p, 0); // No searchable owner copy for this character.
+  assert.equal(MapObjects.getPrivateArea(other.p, 54734, owner.at), null);
+  assert.equal(MapObjects.getPrivateArea(other.p, 54726, owner.at), null);
+  core.ObjectManager.deregister(owner.shelf, true);
+  assert.equal(MapObjects.getPrivateArea(owner.p, 54734, owner.at), null);
+  assert.equal(MapObjects.stillStands(owner.p, 54734, owner.at, owner.shelf), false);
+  await owner.click();
+  assert.notEqual(owner.p.getAttribute("quest.death_on_the_isle.backstage.bookshelf"), true);
+});
+
+test("a hidden owned form remains absent even when the packet names its placed base", (t) => {
+  const f = ownedBookshelf(t);
+  const resolve = core.ObjectDefinition.forPlayer.bind(core.ObjectDefinition);
+  // Isolate the resolver's hidden/null result: the lookup must not let base-ID matching bypass it.
+  t.mock.method(core.ObjectDefinition, "forPlayer", (id, player) =>
+    id === 54734 && player === f.p ? null : resolve(id, player));
+  assert.equal(MapObjects.getPrivateArea(f.p, 54734, f.at), null);
+  assert.equal(MapObjects.getPrivateArea(f.p, 54726, f.at), null);
+});
+
+test("ordinary Search advances the final backstage clue and logout reconstructs only the current shelf", async (t) => {
+  const f = ownedBookshelf(t);
+  const quest = QuestRuntime.getRegisteredQuests().find(entry => entry.key === "death_on_the_isle");
+  f.p.setAttribute("quest.death_on_the_isle.backstage.clothing", true);
+  f.p.setAttribute("quest.death_on_the_isle.backstage.poison", true);
+  for (const clue of ["bookshelf", "clothing", "poison", "actors"]) {
+    f.p.setAttribute(`quest.death_on_the_isle.chat.${clue}`, true);
+  }
+  quest.setStage(f.p, 38);
+  await f.click();
+  assert.equal(quest.getStage(f.p), 40, "the genuine bookshelf action completes the three-clue step");
+  assert.equal(MapObjects.getPrivateArea(f.p, 54734, f.at), null, "clue copy reverts outside the stage range");
+  PM.emitPlayerLogout({player: f.p, username: f.p.getUsername()});
+  assert.equal(MapObjects.getPrivateArea(f.p, 54734, f.at), null);
+  PM.emitPlayerLogin({player: f.p, username: f.p.getUsername()});
+  assert.equal(quest.getStage(f.p), 40);
+  assert.equal(MapObjects.getPrivateArea(f.p, 54734, f.at), null, "no obsolete clue copy returns on login");
+});

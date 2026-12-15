@@ -2602,6 +2602,9 @@
     {
       "page": "Transcript:Regicide",
       "variants": [
+        "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest",
+        "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent",
+        "tracking-tyras-camp-trying-to-enter-king-tyras-s-tent",
         "committing-regicide-trying-to-use-the-catapult-before-distracting-the-guard",
         "committing-regicide-bribing-the-guard",
         "committing-regicide-talking-to-tyras-forces-after-killing-him-talking-to-the-catapult-guard",
@@ -10030,6 +10033,9 @@
     {
       "page": "Transcript:Regicide",
       "variants": [
+        "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest",
+        "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent",
+        "tracking-tyras-camp-trying-to-enter-king-tyras-s-tent",
         "committing-regicide-trying-to-use-the-catapult-before-distracting-the-guard",
         "committing-regicide-bribing-the-guard",
         "committing-regicide-talking-to-tyras-forces-after-killing-him-talking-to-the-catapult-guard",
@@ -10200,6 +10206,7 @@
         "the-various-favours-are-asked-dealing-with-hammerspike-talking-to-hammerspike",
         "the-various-favours-are-asked-dealing-with-hammerspike-returning-to-hammerspike-without-completing-the-favour",
         "heading-back-to-complete-the-favours-hammerspike-reporting-to-hammerspike",
+        "heading-back-to-complete-the-favours-hammerspike-after-he-changes-his-mind",
         "heading-back-to-complete-the-favours-hammerspike-after-defeating-his-men"
       ]
     }
@@ -10265,6 +10272,7 @@
         "heading-back-to-complete-the-favours-farsight-after-freeing-petra",
         "heading-back-to-complete-the-favours-farsight-before-fixing-the-weather-vane",
         "heading-back-to-complete-the-favours-farsight-weather-vane-talking-to-farsight-after-retrieving-the-parts",
+        "heading-back-to-complete-the-favours-farsight-weather-vane-talking-to-farsight-after-losing-the-parts",
         "heading-back-to-complete-the-favours-farsight-after-repairing-the-weather-vane",
         "heading-back-to-complete-the-favours-farsight-with-the-weather-report",
         "heading-back-to-complete-the-favours-farsight-after-losing-the-weather-report"
@@ -13969,7 +13977,8 @@
     {
       "page": "Transcript:Sir Amik Varze",
       "variants": [
-        "after-completing-wanted"
+        "after-completing-wanted",
+        "when-claiming-the-antique-lamps-from-black-knights-fortress"
       ]
     },
     {
@@ -14019,7 +14028,8 @@
     {
       "page": "Transcript:Sir Amik Varze",
       "variants": [
-        "after-completing-wanted"
+        "after-completing-wanted",
+        "when-claiming-the-antique-lamps-from-black-knights-fortress"
       ]
     },
     {
@@ -21342,7 +21352,8 @@
         "heading-back-to-complete-the-favours-horkiv-getting-the-chicken-cages-without-any-pigeon-cages",
         "heading-back-to-complete-the-favours-horkiv-getting-the-chicken-cages-without-enough-pigeon-cages",
         "heading-back-to-complete-the-favours-horkiv-getting-the-chicken-cages-with-enough-pigeon-cages",
-        "heading-back-to-complete-the-favours-horkiv-getting-the-chicken-cages-without-some-of-the-chicken-cages"
+        "heading-back-to-complete-the-favours-horkiv-getting-the-chicken-cages-without-some-of-the-chicken-cages",
+        "heading-back-to-complete-the-favours-horkiv-with-all-the-chicken-cages"
       ]
     }
   ],
@@ -23771,66 +23782,29 @@
       ]
     }
   ],
-  "3216": [
-    {
-      "page": "Transcript:Melee combat tutor",
-      "variants": [
-        "standard-dialogue",
-        "with-99-defence",
-        "deadman-mode",
-        "using-items-on-melee-combat-tutor-training-shield",
-        "using-items-on-melee-combat-tutor-training-sword",
-        "using-items-on-melee-combat-tutor-any-other-item"
-      ]
-    },
-    {
-      "page": "Transcript:Death to the Dorgeshuun",
-      "variants": [
-        "a-tour-of-lumbridge-melee-combat-tutor"
-      ]
-    }
-  ],
-  "3217": [
-    {
-      "page": "Transcript:Ranged combat tutor",
-      "variants": [
-        "standard-dialogue",
-        "claiming-arrows",
-        "deadman-mode",
-        "using-items-on-ranged-combat-tutor-training-arrows",
-        "using-items-on-ranged-combat-tutor-training-bow",
-        "using-items-on-ranged-combat-tutor-any-other-item"
-      ]
-    },
-    {
-      "page": "Transcript:Death to the Dorgeshuun",
-      "variants": [
-        "a-tour-of-lumbridge-ranged-combat-tutor"
-      ]
-    }
-  ],
   "3218": [
     {
-      "page": "Transcript:Magic combat tutor",
+      "page": "Transcript:Farmer Bea",
       "variants": [
-        "standard-dialogue",
-        "standard-dialogue-unknown-condition",
-        "standard-dialogue-unknown-condition-2",
-        "claim-dialogue-with-at-least-one-mind-rune-in-the-bank",
-        "claim-dialogue-with-no-mind-runes-in-the-bank-and-at-least-one-in-the-inventory",
-        "claim-dialogue-with-no-mind-runes-in-the-bank-or-inventory-but-no-inventory-space",
-        "claim-dialogue-with-no-mind-runes-in-the-bank-or-inventory-with-an-open-inventory-space-if-there-is-at-least-one-air-rune-in-the-bank",
-        "claim-dialogue-with-no-mind-runes-in-the-bank-or-inventory-with-an-open-inventory-space-if-there-are-no-air-runes-in-the-bank-but-at-least-1-in-the-player-s-inventory",
-        "claim-dialogue-with-no-mind-runes-in-the-bank-or-inventory-with-an-open-inventory-space-with-only-one-inventory-space-open-for-mind-runes",
-        "claim-dialogue-with-no-open-inventory-spaces-and-no-mind-or-air-runes-in-the-bank-or-inventory",
-        "claim-dialogue-during-the-30-minute-cooldown",
-        "deadman-mode"
+        "standard-dialogue"
       ]
     },
     {
-      "page": "Transcript:Death to the Dorgeshuun",
+      "page": "Transcript:The Birds and the Wasps",
       "variants": [
-        "a-tour-of-lumbridge-magic-combat-tutor"
+        "starting-off",
+        "starting-off-talking-to-bea-again-without-having-had-the-cider",
+        "starting-off-talking-to-bea-again",
+        "getting-the-bees-returning-to-farmer-bea",
+        "getting-the-bees-talking-to-farmer-bea-before-watching-the-bees-move-in",
+        "getting-the-bees-talking-to-farmer-bea-again",
+        "hunting-the-wasps-returning-to-farmer-bea",
+        "hunting-the-wasps-talking-to-farmer-bea-again",
+        "hunting-the-birds-returning-to-farmer-bea",
+        "hunting-the-birds-speaking-to-farmer-bea-again",
+        "hunting-the-birds-after-crafting-some-wasp-darts-but-less-than-50",
+        "hunting-the-birds-after-crafting-50-wasp-darts",
+        "post-quest-talking-to-bea"
       ]
     }
   ],
@@ -23852,43 +23826,11 @@
   ],
   "3220": [
     {
-      "page": "Transcript:Crafting tutor",
+      "page": "Transcript:The Birds and the Wasps",
       "variants": [
-        "standard-dialogue"
-      ]
-    },
-    {
-      "page": "Transcript:Death to the Dorgeshuun",
-      "variants": [
-        "a-tour-of-lumbridge-crafting-tutor"
-      ]
-    }
-  ],
-  "3221": [
-    {
-      "page": "Transcript:Fishing tutor",
-      "variants": [
-        "standard-dialogue"
-      ]
-    },
-    {
-      "page": "Transcript:Death to the Dorgeshuun",
-      "variants": [
-        "a-tour-of-lumbridge-fishing-tutor"
-      ]
-    }
-  ],
-  "3222": [
-    {
-      "page": "Transcript:Mining tutor",
-      "variants": [
-        "standard-dialogue"
-      ]
-    },
-    {
-      "page": "Transcript:Death to the Dorgeshuun",
-      "variants": [
-        "a-tour-of-lumbridge-mining-tutor"
+        "getting-the-bees-talking-to-the-bee-dealer",
+        "getting-the-bees-talking-to-the-bee-dealer-again",
+        "getting-the-bees-talking-to-the-bee-dealer-again-after-losing-the-box"
       ]
     }
   ],
@@ -23917,43 +23859,6 @@
       "page": "Transcript:Death to the Dorgeshuun",
       "variants": [
         "a-tour-of-lumbridge-smithing-apprentice"
-      ]
-    }
-  ],
-  "3225": [
-    {
-      "page": "Transcript:Master smithing tutor",
-      "variants": [
-        "standard-dialogue"
-      ]
-    }
-  ],
-  "3226": [
-    {
-      "page": "Transcript:Woodsman tutor",
-      "variants": [
-        "before-99-woodcutting",
-        "99-woodcutting"
-      ]
-    },
-    {
-      "page": "Transcript:Death to the Dorgeshuun",
-      "variants": [
-        "a-tour-of-lumbridge-woodsman-tutor"
-      ]
-    }
-  ],
-  "3227": [
-    {
-      "page": "Transcript:Banker tutor",
-      "variants": [
-        "standard-dialogue"
-      ]
-    },
-    {
-      "page": "Transcript:Death to the Dorgeshuun",
-      "variants": [
-        "a-tour-of-lumbridge-banking-tutor"
       ]
     }
   ],
@@ -25090,7 +24995,8 @@
     {
       "page": "Transcript:Sir Amik Varze",
       "variants": [
-        "after-completing-wanted"
+        "after-completing-wanted",
+        "when-claiming-the-antique-lamps-from-black-knights-fortress"
       ]
     },
     {
@@ -25210,11 +25116,18 @@
       ]
     },
     {
+      "page": "Transcript:Regicide",
+      "variants": [
+        "starting-off-talking-to-koftik-in-iban-s-temple"
+      ]
+    },
+    {
       "page": "Transcript:Underground Pass",
       "variants": [
         "the-underground-pass-talking-to-koftik-or-attempting-to-enter-the-pass",
         "the-underground-pass-talking-to-koftik-outside-the-pass-again",
         "the-underground-pass-talking-to-koftik-at-the-bridge",
+        "the-underground-pass-talking-to-koftik-at-the-bridge-again",
         "the-underground-pass-talking-to-koftik-after-lowering-the-bridge",
         "the-underground-pass-talking-to-koftik-at-the-grid-puzzle",
         "the-underground-pass-talking-to-koftik-after-the-stone-bridge-maze",
@@ -25388,6 +25301,9 @@
     {
       "page": "Transcript:Regicide",
       "variants": [
+        "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest",
+        "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent",
+        "tracking-tyras-camp-trying-to-enter-king-tyras-s-tent",
         "committing-regicide-trying-to-use-the-catapult-before-distracting-the-guard",
         "committing-regicide-bribing-the-guard",
         "committing-regicide-talking-to-tyras-forces-after-killing-him-talking-to-the-catapult-guard",
@@ -25406,6 +25322,9 @@
     {
       "page": "Transcript:Regicide",
       "variants": [
+        "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest",
+        "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent",
+        "tracking-tyras-camp-trying-to-enter-king-tyras-s-tent",
         "committing-regicide-trying-to-use-the-catapult-before-distracting-the-guard",
         "committing-regicide-bribing-the-guard",
         "committing-regicide-talking-to-tyras-forces-after-killing-him-talking-to-the-catapult-guard",
@@ -25424,6 +25343,9 @@
     {
       "page": "Transcript:Regicide",
       "variants": [
+        "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest",
+        "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent",
+        "tracking-tyras-camp-trying-to-enter-king-tyras-s-tent",
         "committing-regicide-trying-to-use-the-catapult-before-distracting-the-guard",
         "committing-regicide-bribing-the-guard",
         "committing-regicide-talking-to-tyras-forces-after-killing-him-talking-to-the-catapult-guard",
@@ -27631,6 +27553,7 @@
       "variants": [
         "standard-dialogue-pre-quest",
         "standard-dialogue-post-quest",
+        "standard-dialogue-claiming-the-lamp-from-the-quest",
         "treasure-trails-beginner"
       ]
     },
@@ -34915,6 +34838,7 @@
         "the-various-favours-are-asked-asking-jungle-forester-for-red-mahogany-returning-to-the-jungle-forester-without-completing-the-favour",
         "the-various-favours-are-asked-asking-jungle-forester-for-red-mahogany-returning-to-the-jungle-forester-after-losing-the-blunt-axe",
         "heading-back-to-complete-the-favours-jungle-forester-with-the-sharpened-axe",
+        "heading-back-to-complete-the-favours-jungle-forester-with-the-red-mahogany",
         "heading-back-to-complete-the-favours-jungle-forester-losing-the-red-mahogany-logs"
       ]
     }
@@ -34947,6 +34871,7 @@
         "the-various-favours-are-asked-asking-jungle-forester-for-red-mahogany-returning-to-the-jungle-forester-without-completing-the-favour",
         "the-various-favours-are-asked-asking-jungle-forester-for-red-mahogany-returning-to-the-jungle-forester-after-losing-the-blunt-axe",
         "heading-back-to-complete-the-favours-jungle-forester-with-the-sharpened-axe",
+        "heading-back-to-complete-the-favours-jungle-forester-with-the-red-mahogany",
         "heading-back-to-complete-the-favours-jungle-forester-losing-the-red-mahogany-logs"
       ]
     }
@@ -46718,7 +46643,8 @@
     {
       "page": "Transcript:Sir Amik Varze",
       "variants": [
-        "after-completing-wanted"
+        "after-completing-wanted",
+        "when-claiming-the-antique-lamps-from-black-knights-fortress"
       ]
     },
     {
@@ -55217,18 +55143,6 @@
         "right-click-exchange-option",
         "treasure-trails-medium",
         "treasure-trails-medium-when-talked-to-again"
-      ]
-    }
-  ],
-  "5523": [
-    {
-      "page": "Transcript:Hatius Cosaintus",
-      "variants": [
-        "standard-dialogue",
-        "easy-tasks-completed",
-        "medium-tasks-completed",
-        "hard-tasks-completed",
-        "elite-tasks-completed"
       ]
     }
   ],
@@ -70654,7 +70568,8 @@
     {
       "page": "Transcript:Sir Amik Varze",
       "variants": [
-        "after-completing-wanted"
+        "after-completing-wanted",
+        "when-claiming-the-antique-lamps-from-black-knights-fortress"
       ]
     },
     {
@@ -78662,15 +78577,6 @@
       ]
     }
   ],
-  "8665": [
-    {
-      "page": "Transcript:Arthur the Clue Hunter",
-      "variants": [
-        "standard-dialogue",
-        "overhead-dialogue"
-      ]
-    }
-  ],
   "8666": [
     {
       "page": "Transcript:Banker (Varrock)",
@@ -79291,6 +79197,7 @@
         "tracking-tyras-camp-speaking-with-lord-iorwerth-again-2",
         "making-a-bomb-speaking-with-lord-iorwerth",
         "making-a-bomb-losing-the-book",
+        "making-a-bomb-speaking-with-lord-iorwerth-before-reading-the-book",
         "making-a-bomb-speaking-with-lord-iorwerth-about-ingredients",
         "committing-regicide-returning-to-lord-iorwerth-before-using-the-bomb",
         "committing-regicide-reporting-to-lord-iorwerth",
@@ -79356,6 +79263,9 @@
     {
       "page": "Transcript:Regicide",
       "variants": [
+        "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest",
+        "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent",
+        "tracking-tyras-camp-trying-to-enter-king-tyras-s-tent",
         "committing-regicide-trying-to-use-the-catapult-before-distracting-the-guard",
         "committing-regicide-bribing-the-guard",
         "committing-regicide-talking-to-tyras-forces-after-killing-him-talking-to-the-catapult-guard",
@@ -82325,6 +82235,7 @@
         "tracking-tyras-camp-speaking-with-lord-iorwerth-again-2",
         "making-a-bomb-speaking-with-lord-iorwerth",
         "making-a-bomb-losing-the-book",
+        "making-a-bomb-speaking-with-lord-iorwerth-before-reading-the-book",
         "making-a-bomb-speaking-with-lord-iorwerth-about-ingredients",
         "committing-regicide-returning-to-lord-iorwerth-before-using-the-bomb",
         "committing-regicide-reporting-to-lord-iorwerth",
@@ -82359,6 +82270,7 @@
         "tracking-tyras-camp-speaking-with-lord-iorwerth-again-2",
         "making-a-bomb-speaking-with-lord-iorwerth",
         "making-a-bomb-losing-the-book",
+        "making-a-bomb-speaking-with-lord-iorwerth-before-reading-the-book",
         "making-a-bomb-speaking-with-lord-iorwerth-about-ingredients",
         "committing-regicide-returning-to-lord-iorwerth-before-using-the-bomb",
         "committing-regicide-reporting-to-lord-iorwerth",
@@ -82393,6 +82305,7 @@
         "tracking-tyras-camp-speaking-with-lord-iorwerth-again-2",
         "making-a-bomb-speaking-with-lord-iorwerth",
         "making-a-bomb-losing-the-book",
+        "making-a-bomb-speaking-with-lord-iorwerth-before-reading-the-book",
         "making-a-bomb-speaking-with-lord-iorwerth-about-ingredients",
         "committing-regicide-returning-to-lord-iorwerth-before-using-the-bomb",
         "committing-regicide-reporting-to-lord-iorwerth",
@@ -82427,6 +82340,7 @@
         "tracking-tyras-camp-speaking-with-lord-iorwerth-again-2",
         "making-a-bomb-speaking-with-lord-iorwerth",
         "making-a-bomb-losing-the-book",
+        "making-a-bomb-speaking-with-lord-iorwerth-before-reading-the-book",
         "making-a-bomb-speaking-with-lord-iorwerth-about-ingredients",
         "committing-regicide-returning-to-lord-iorwerth-before-using-the-bomb",
         "committing-regicide-reporting-to-lord-iorwerth",
@@ -83033,6 +82947,9 @@
     {
       "page": "Transcript:Regicide",
       "variants": [
+        "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest",
+        "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent",
+        "tracking-tyras-camp-trying-to-enter-king-tyras-s-tent",
         "committing-regicide-trying-to-use-the-catapult-before-distracting-the-guard",
         "committing-regicide-bribing-the-guard",
         "committing-regicide-talking-to-tyras-forces-after-killing-him-talking-to-the-catapult-guard",
@@ -83122,6 +83039,9 @@
     {
       "page": "Transcript:Regicide",
       "variants": [
+        "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest",
+        "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent",
+        "tracking-tyras-camp-trying-to-enter-king-tyras-s-tent",
         "committing-regicide-trying-to-use-the-catapult-before-distracting-the-guard",
         "committing-regicide-bribing-the-guard",
         "committing-regicide-talking-to-tyras-forces-after-killing-him-talking-to-the-catapult-guard",
@@ -83140,6 +83060,9 @@
     {
       "page": "Transcript:Regicide",
       "variants": [
+        "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest",
+        "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent",
+        "tracking-tyras-camp-trying-to-enter-king-tyras-s-tent",
         "committing-regicide-trying-to-use-the-catapult-before-distracting-the-guard",
         "committing-regicide-bribing-the-guard",
         "committing-regicide-talking-to-tyras-forces-after-killing-him-talking-to-the-catapult-guard",
@@ -83158,6 +83081,9 @@
     {
       "page": "Transcript:Regicide",
       "variants": [
+        "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest",
+        "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent",
+        "tracking-tyras-camp-trying-to-enter-king-tyras-s-tent",
         "committing-regicide-trying-to-use-the-catapult-before-distracting-the-guard",
         "committing-regicide-bribing-the-guard",
         "committing-regicide-talking-to-tyras-forces-after-killing-him-talking-to-the-catapult-guard",
@@ -83176,6 +83102,9 @@
     {
       "page": "Transcript:Regicide",
       "variants": [
+        "tracking-tyras-camp-talking-to-a-tyras-guard-in-the-camp-during-the-quest",
+        "tracking-tyras-camp-talking-to-the-guard-outside-king-tyras-s-tent",
+        "tracking-tyras-camp-trying-to-enter-king-tyras-s-tent",
         "committing-regicide-trying-to-use-the-catapult-before-distracting-the-guard",
         "committing-regicide-bribing-the-guard",
         "committing-regicide-talking-to-tyras-forces-after-killing-him-talking-to-the-catapult-guard",
@@ -83384,11 +83313,18 @@
       ]
     },
     {
+      "page": "Transcript:Regicide",
+      "variants": [
+        "starting-off-talking-to-koftik-in-iban-s-temple"
+      ]
+    },
+    {
       "page": "Transcript:Underground Pass",
       "variants": [
         "the-underground-pass-talking-to-koftik-or-attempting-to-enter-the-pass",
         "the-underground-pass-talking-to-koftik-outside-the-pass-again",
         "the-underground-pass-talking-to-koftik-at-the-bridge",
+        "the-underground-pass-talking-to-koftik-at-the-bridge-again",
         "the-underground-pass-talking-to-koftik-after-lowering-the-bridge",
         "the-underground-pass-talking-to-koftik-at-the-grid-puzzle",
         "the-underground-pass-talking-to-koftik-after-the-stone-bridge-maze",
@@ -97691,7 +97627,8 @@
     {
       "page": "Transcript:Sir Amik Varze",
       "variants": [
-        "after-completing-wanted"
+        "after-completing-wanted",
+        "when-claiming-the-antique-lamps-from-black-knights-fortress"
       ]
     },
     {
@@ -103347,7 +103284,8 @@
         "after-demon-slayer",
         "after-recipe-for-disater",
         "contacting-through-astral-contacts-random-option",
-        "treasure-trails-elite"
+        "treasure-trails-elite",
+        "claiming-the-lamps-after-completion-of-demon-slayer"
       ]
     },
     {
@@ -103628,7 +103566,8 @@
         "after-demon-slayer",
         "after-recipe-for-disater",
         "contacting-through-astral-contacts-random-option",
-        "treasure-trails-elite"
+        "treasure-trails-elite",
+        "claiming-the-lamps-after-completion-of-demon-slayer"
       ]
     },
     {
@@ -103729,7 +103668,8 @@
         "after-demon-slayer",
         "after-recipe-for-disater",
         "contacting-through-astral-contacts-random-option",
-        "treasure-trails-elite"
+        "treasure-trails-elite",
+        "claiming-the-lamps-after-completion-of-demon-slayer"
       ]
     },
     {
@@ -134522,6 +134462,169 @@
       "page": "Transcript:Record Keeper",
       "variants": [
         "standard-dialogue"
+      ]
+    }
+  ],
+  "16807": [
+    {
+      "page": "Transcript:Crafting tutor",
+      "variants": [
+        "standard-dialogue"
+      ]
+    },
+    {
+      "page": "Transcript:Death to the Dorgeshuun",
+      "variants": [
+        "a-tour-of-lumbridge-cadmus"
+      ]
+    }
+  ],
+  "16821": [
+    {
+      "page": "Transcript:Melee combat tutor",
+      "variants": [
+        "standard-dialogue",
+        "with-99-defence",
+        "deadman-mode",
+        "using-items-on-melee-combat-tutor-training-shield",
+        "using-items-on-melee-combat-tutor-training-sword",
+        "using-items-on-melee-combat-tutor-any-other-item"
+      ]
+    },
+    {
+      "page": "Transcript:Death to the Dorgeshuun",
+      "variants": [
+        "a-tour-of-lumbridge-captain-harlan"
+      ]
+    }
+  ],
+  "16806": [
+    {
+      "page": "Transcript:Smithing apprentice",
+      "variants": [
+        "standard-dialogue"
+      ]
+    },
+    {
+      "page": "Transcript:Death to the Dorgeshuun",
+      "variants": [
+        "a-tour-of-lumbridge-feoras"
+      ]
+    }
+  ],
+  "16815": [
+    {
+      "page": "Transcript:Hatius Cosaintus",
+      "variants": [
+        "standard-dialogue",
+        "easy-tasks-completed",
+        "medium-tasks-completed",
+        "hard-tasks-completed",
+        "elite-tasks-completed"
+      ]
+    }
+  ],
+  "16809": [
+    {
+      "page": "Transcript:Mining tutor",
+      "variants": [
+        "standard-dialogue"
+      ]
+    },
+    {
+      "page": "Transcript:Death to the Dorgeshuun",
+      "variants": [
+        "a-tour-of-lumbridge-monlum"
+      ]
+    }
+  ],
+  "16811": [
+    {
+      "page": "Transcript:Arthur the Clue Hunter",
+      "variants": [
+        "standard-dialogue",
+        "overhead-dialogue"
+      ]
+    }
+  ],
+  "16816": [
+    {
+      "page": "Transcript:Master smithing tutor",
+      "variants": [
+        "standard-dialogue"
+      ]
+    }
+  ],
+  "16810": [
+    {
+      "page": "Transcript:Fishing tutor",
+      "variants": [
+        "standard-dialogue"
+      ]
+    },
+    {
+      "page": "Transcript:Death to the Dorgeshuun",
+      "variants": [
+        "a-tour-of-lumbridge-finlay"
+      ]
+    }
+  ],
+  "16804": [
+    {
+      "page": "Transcript:Magic combat tutor",
+      "variants": [
+        "standard-dialogue",
+        "standard-dialogue-unknown-condition",
+        "standard-dialogue-unknown-condition-2",
+        "claim-dialogue-with-at-least-one-mind-rune-in-the-bank",
+        "claim-dialogue-with-no-mind-runes-in-the-bank-and-at-least-one-in-the-inventory",
+        "claim-dialogue-with-no-mind-runes-in-the-bank-or-inventory-but-no-inventory-space",
+        "claim-dialogue-with-no-mind-runes-in-the-bank-or-inventory-with-an-open-inventory-space-if-there-is-at-least-one-air-rune-in-the-bank",
+        "claim-dialogue-with-no-mind-runes-in-the-bank-or-inventory-with-an-open-inventory-space-if-there-are-no-air-runes-in-the-bank-but-at-least-1-in-the-player-s-inventory",
+        "claim-dialogue-with-no-mind-runes-in-the-bank-or-inventory-with-an-open-inventory-space-with-only-one-inventory-space-open-for-mind-runes",
+        "claim-dialogue-with-no-open-inventory-spaces-and-no-mind-or-air-runes-in-the-bank-or-inventory",
+        "claim-dialogue-during-the-30-minute-cooldown",
+        "deadman-mode"
+      ]
+    },
+    {
+      "page": "Transcript:Death to the Dorgeshuun",
+      "variants": [
+        "historical-magic-combat-tutor-mikasi"
+      ]
+    }
+  ],
+  "16808": [
+    {
+      "page": "Transcript:Woodsman tutor",
+      "variants": [
+        "before-99-woodcutting",
+        "99-woodcutting"
+      ]
+    },
+    {
+      "page": "Transcript:Death to the Dorgeshuun",
+      "variants": [
+        "a-tour-of-lumbridge-woodsman-tutor"
+      ]
+    }
+  ],
+  "3217": [
+    {
+      "page": "Transcript:The Birds and the Wasps",
+      "variants": [
+        "starting-off",
+        "starting-off-talking-to-bea-again-without-having-had-the-cider",
+        "starting-off-talking-to-bea-again",
+        "getting-the-bees-returning-to-farmer-bea",
+        "getting-the-bees-talking-to-farmer-bea-before-watching-the-bees-move-in",
+        "getting-the-bees-talking-to-farmer-bea-again",
+        "hunting-the-wasps-returning-to-farmer-bea",
+        "hunting-the-wasps-talking-to-farmer-bea-again",
+        "hunting-the-birds-returning-to-farmer-bea",
+        "hunting-the-birds-speaking-to-farmer-bea-again",
+        "hunting-the-birds-after-crafting-some-wasp-darts-but-less-than-50",
+        "hunting-the-birds-after-crafting-50-wasp-darts"
       ]
     }
   ]

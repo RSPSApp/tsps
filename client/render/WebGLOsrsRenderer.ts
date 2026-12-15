@@ -201,6 +201,7 @@ import {
 import { KNOWN_WATER_TEXTURE_IDS } from "./water/WaterTextureIds";
 
 import * as render from "./render";
+import { getCameraViewportRect } from "./render/viewportRect";
 import { getPerformancePolicy, type PerformancePolicy } from "../game/performance/PerformancePolicy";
 import { RENDER_CONSTANTS, TextureFilterMode, HD_AUTO_FOG_DEPTH_FACTOR } from "./render/constants";
 import type {
@@ -837,7 +838,6 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     public mobileLoginViewportBaselineWidth: number = 0;
     public mobileLoginViewportBaselineHeight: number = 0;
     public allowMobileLoginInputBlur: boolean = false;
-    public preserveMobileLoginInputModeOnBlur: boolean = false;
     public readonly LOGIN_FIELD_BASE_Y = 201 + 15 + 15 + 10;
 
     // Player interaction state moved to PlayerInteractionSystem
@@ -863,6 +863,14 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
                 ecsId,
                 serverId,
                 // Cache type for picking; the synthetic render type stays visual only.
+                npcTypeId: baseNpcTypeId(this.osrsClient.npcEcs.getNpcTypeId(ecsId)),
+                plane: 0,
+            });
+        this.sceneRaycaster.npcPickTrianglesProvider = (ecsId, serverId) =>
+            render.buildNpcPickTriangles(this, {
+                kind: "npc",
+                ecsId,
+                serverId,
                 npcTypeId: baseNpcTypeId(this.osrsClient.npcEcs.getNpcTypeId(ecsId)),
                 plane: 0,
             });
@@ -1239,10 +1247,6 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
 
     public mapOverheadColor(rawColor: number | undefined): number {
         return render.mapOverheadColor(this, rawColor);
-    }
-
-    public resolveModIcon(modIcon: number | undefined): number | undefined {
-        return render.resolveModIcon(this, modIcon);
     }
 
     public getSequenceVerticalOffsetTiles(seqId: number | undefined): number {
@@ -1973,6 +1977,11 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
 
     public updateCameraFollow(deltaTime?: number, timeSec?: number): void {
         return render.updateCameraFollow(this, deltaTime, timeSec);
+    }
+
+    /** The camera's bounds after native viewport-shape/FOV clamping: where the scene is drawn. */
+    public getSceneViewportClipRect(): { x: number; y: number; width: number; height: number } {
+        return getCameraViewportRect(this.osrsClient.camera);
     }
 
     public getSceneViewportWidgetRect(): { x: number; y: number; width: number; height: number } {

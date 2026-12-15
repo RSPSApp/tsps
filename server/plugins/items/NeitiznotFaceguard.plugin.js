@@ -10,8 +10,11 @@
  * "You remove the Basilisk Jaw from the Neitiznot Faceguard." box.
  * The story is played from Olaf's own transcript (his after-the-Trials variant, from the "You show"
  * step on), so Music's Talk-to menu is untouched. This plugin owns varbit 9472.
- * Not done: the Wiki's revert on PvP death, the full-inventory wording (the Accursed sceptre's
- * line is reused, not captured), and the inventory slots the items land in (captured: the
+ * A PvP death in the Wilderness that does not keep it turns it into the helm and the jaw, both
+ * lost with the death (Wiki: "If lost in PvP, it will revert to the normal helm of Neitiznot
+ * and basilisk jaw."). Not done: Olaf's line before the quest (not captured), the full-inventory
+ * wording (the Accursed sceptre's line is reused, not captured), and the inventory slots the
+ * items land in (captured: the
  * faceguard takes the helm's slot, the helm the faceguard's, the jaw slot 0; here the first free
  * slot is used).
  */
@@ -170,6 +173,16 @@ function detach(player) {
   say(player, new core.DoubleItemStatementDialogue(0, I.HELM_OF_NEITIZNOT, I.BASILISK_JAW, REMOVE_TEXT));
 }
 
+/** An unprotected faceguard lost to a Wilderness player kill becomes the helm and the jaw. */
+function revertOnPvpDeath(event) {
+  const { player, killer, item } = event;
+  if (event.kept || event.shouldDropItems === false || !item || item.isPresetItem?.() === true) return;
+  if (item.getId?.() !== core.ItemIdentifiers.NEITIZNOT_FACEGUARD) return;
+  if (!killer || killer === player || core.Wilderness.isIn(player) !== true) return;
+  item.setId(core.ItemIdentifiers.HELM_OF_NEITIZNOT);
+  event.extraDrops?.push(new core.Item(core.ItemIdentifiers.BASILISK_JAW, 1));
+}
+
 function dismantle({ player, item }) {
   if (restricted(item)) {
     player.sendMessage(PRESET_TEXT);
@@ -200,5 +213,6 @@ module.exports = {
     api.onCustomEvent("npc-dialogue:action", learnStory);
     api.onItemOnNpc(showJaw, { noted: false });
     api.onPlayerLogin(login);
+    api.onPlayerDeathItemDrop(revertOnPvpDeath);
   },
 };

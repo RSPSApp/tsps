@@ -1,4 +1,11 @@
-import { getOrientation, isMobileMode, isTouchDevice } from "../../../../common/utils/DeviceUtil";
+import {
+    getAppSafeAreaInsets,
+    getOrientation,
+    getViewportSize,
+    isMobileMode,
+    isTouchDevice,
+    type SafeAreaInsets,
+} from "../../../../common/utils/DeviceUtil";
 import { LoginIndex } from "../../GameState";
 import type { LoginState } from "../../LoginState";
 import type { LoginRendererHost, LoginViewportMetrics, RenderContext } from "../host";
@@ -75,13 +82,40 @@ export function syncMobileViewportState(host: LoginRendererHost, state: LoginSta
     
 }
 
+/**
+ * How far the notch, rounded corners and home indicator reach into the login canvas, in layout
+ * pixels. The canvas starts at the app's top left; whatever sits between it and the right or
+ * bottom edge of the screen (the plugin strip) already covers that much of the inset. Opened
+ * from the home screen there is no browser bar, so the canvas runs to every edge of the phone.
+ */
+export function loginSafeInsets(
+    app: SafeAreaInsets,
+    viewport: { width: number; height: number },
+    layoutWidth: number,
+    layoutHeight: number,
+): SafeAreaInsets {
+    const beside = Math.max(0, viewport.width - layoutWidth);
+    const below = Math.max(0, viewport.height - layoutHeight);
+    return {
+        top: Math.round(app.top),
+        left: Math.round(app.left),
+        right: Math.round(Math.max(0, app.right - beside)),
+        bottom: Math.round(Math.max(0, app.bottom - below)),
+    };
+}
+
+export function readLoginSafeInsets(layoutWidth: number, layoutHeight: number): SafeAreaInsets {
+    if (!isMobileMode) return { top: 0, right: 0, bottom: 0, left: 0 };
+    return loginSafeInsets(getAppSafeAreaInsets(), getViewportSize(), layoutWidth, layoutHeight);
+}
+
 export function getViewportTransformStateHash(host: LoginRendererHost) {
 
         return `${host.mobileKeyboardFocusActive ? 1 : 0}|${host.mobileKeyboardFocusField}|${
             host.renderScale
         }|${host.renderOffsetX}|${host.renderOffsetY}|${host.contentScale}|${
             host.contentSmoothing ? 1 : 0
-        }`;
+        }|${host.safeInsets.top},${host.safeInsets.right},${host.safeInsets.bottom},${host.safeInsets.left}`;
     
 }
 

@@ -88,6 +88,7 @@ import { ShopManager } from "../game/model/container/shop/ShopManager";
 import { CombatSpecial } from "../game/content/combat/CombatSpecial";
 import { WeaponInterfaceManager } from "../game/content/combat/WeaponInterfaceManager";
 import { PrayerHandler } from "../game/content/PrayerHandler";
+import { QuickPrayers } from "../game/content/QuickPrayers";
 import { Autocasting } from "../game/content/combat/magic/Autocasting";
 import { EffectSpells } from "../game/content/combat/magic/EffectSpells";
 import { CombatSpells } from "../game/content/combat/magic/CombatSpells";
@@ -98,7 +99,9 @@ import { MAIN_PROFILE, otherProfiles, type PlayerProfile } from "../game/entity/
 import { Accounts } from "../game/entity/impl/player/Accounts";
 import type { PluginLoginExtension, PluginLoginPending } from "../plugins/PluginTypes";
 import {
+  LOGIN_FLAG_RECONNECT,
   LOGIN_FLAG_REMEMBER,
+  LOGIN_FLAG_SESSION,
   LOGIN_FLAG_TOKEN,
   LOGIN_TOKENS_ATTRIBUTE,
   checkLoginToken,
@@ -107,6 +110,7 @@ import {
   revokeLoginToken,
   type LoginTokenEntry,
 } from "./login/LoginTokens";
+import { SessionTokens, type SessionToken } from "./login/SessionTokens";
 
 const OBJECT_ACTIONS = new ObjectActionPacketListener();
 const NPC_ACTIONS = new NPCOptionPacketListener();
@@ -204,6 +208,12 @@ async function forgetLoginToken(rawUsername: string, token: string): Promise<voi
 const CLOSE_ON_INTERFACE_CLOSE_ATTRIBUTE = "interface:close-on-interface-close";
 /** The combat tab (combat_interface) and its auto-retaliate and special attack buttons. */
 const COMBAT_INTERFACE = 593;
+// Groups whose clicks are player actions that close an open chat (closesChatBeforeAction).
+const WORN_ITEMS_GROUP_ID = 387;
+const EQUIPMENT_STATS_GROUP_ID = 84;
+const PRAYER_BOOK_GROUP_ID = 541;
+const EMOTES_GROUP_ID = 216;
+const EMOTE_CONTENTS_CHILD = 2;
 const COMBAT_AUTO_RETALIATE_CHILD = 32;
 /**
  * The combat tab's special attack bar. Rev 241 moved the visible bar to 57 (under 39); 41 is
@@ -437,7 +447,7 @@ export class NetworkBuilder {
     });
     server?.on("listening", () => console.info(`[network] client websocket listening on ${port}`));
     server?.on("error", (error) => console.error("[network] websocket error", error));
-    http.listen(port);
+    http.listen(port, process.env.WEBSOCKET_BIND_HOST || undefined);
     if (!browserHost) {
       // node-datachannel is a native addon; only require it outside the
       // WebContainer sandbox, which cannot load native modules.
@@ -568,6 +578,8 @@ export class ClientConnection {
   private warnedUnresolvedInventoryAction = false;
   private closed = false;
   private loginFailure?: string;
+  /** The reconnect token this connection was given or resumed with. */
+  private session?: { account: string; entry: SessionToken };
   private input = Promise.resolve();
   private queuedInputFrames = 0;
   /** Packets received since this player's last turn (see IMMEDIATE_PACKETS). */
@@ -799,7 +811,10 @@ export class ClientConnection {
           if (packet.channel === "entity-examine") {
             const { type, probeId, kind, id, index } = packet.data;
             if (type === "probe" && Number.isSafeInteger(probeId)) {
-              this.player.getSession().sendClientPacket(encodePluginMessage(packet.channel, { type: "supported", probeId }));
+              const supported = PluginManager.hasCustomEventListeners("world:npc-examine");
+              this.player.getSession().sendClientPacket(encodePluginMessage(packet.channel, {
+                type: supported ? "supported" : "unavailable", probeId,
+              }));
             } else if (kind === "npc" && Number.isInteger(id) && Number.isInteger(index)) {
               this.examineNpc(Number(id), Number(index));
             }
@@ -812,7 +827,9 @@ export class ClientConnection {
         }
         case "movement_input":
           if (this.player && this.player.getStatus() !== PlayerStatus.TRADING) {
-            PluginManager.emitCustomEvent("player:movement-input", { player: this.player, packet });
+            const input = { player: this.player, packet, handled: false };
+            PluginManager.emitCustomEvent("player:before-movement-input", input);
+            if (!input.handled) PluginManager.emitCustomEvent("player:movement-input", input);
           }
           continue;
         case "move":
@@ -1074,6 +1091,12 @@ export class ClientConnection {
               (actionPacket.buttonNum !== 1 || !Bank.isOpen(this.player))
               ? -1
               : EquipPacketListener.resolveEquipmentSlot(actionPacket.groupId, actionPacket.childId);
+            if (this.closesChatBeforeAction(actionPacket, equipmentSlot)) {
+              this.player.getPacketSender().closeChatForPlayerAction();
+            }
+            // A spell cast closes the chat too, but only once a spell handler casts it: picking a
+            // target spell (Confuse) leaves it open (rsprox 227/1000414 tick 10639).
+            let castSpell = false;
             if (isWorldMapOrbWidget(actionPacket.widgetId) && actionPacket.buttonNum === 2) {
               this.player.getPacketSender().toggleWorldMap();
             } else if (actionPacket.widgetId === WORLD_MAP_CLOSE_WIDGET_ID ||
@@ -1104,6 +1127,9 @@ export class ClientConnection {
                 // (rsprox_transcripts/227/00548.txt), and gear taken off could fill the slots an offer freed,
                 // so a decline then dropped the offered items.
                 if (!this.player.isTeleportingReturn() && this.player.getStatus() !== PlayerStatus.TRADING) {
+                  // Taking gear off never ends the attack, unlike a Wield from the inventory: live keeps
+                  // punching through a Remove, and through one refused for lack of space
+                  // (docs/weapon-switching.md), so unequip stays out of combat entirely.
                   EquipPacketListener.unequip(this.player, equipmentSlot);
                 }
               } else if (!itemActionHandled && item?.getId?.() > 0 && actionPacket.buttonNum === 10) {
@@ -1151,22 +1177,26 @@ export class ClientConnection {
               // Monster Examine's stats (522) close back to the spellbook.
             } else if (this.emitSpellCast(actionPacket)) {
               // Plugins own the self-cast spells they register for, by cache spell name.
+              castSpell = true;
             } else if (SpellTeleports.handleSelf(
               this.player,
               this.resolveSpellName(actionPacket.widgetId, actionPacket.groupId, actionPacket.childId, actionPacket.itemId),
             )) {
               // Standard and Ancient teleport spells use the shared cache-name route.
+              castSpell = true;
             } else if (LunarSpells.handleSelf(
               this.player,
               this.resolveSpellName(actionPacket.widgetId, actionPacket.groupId, actionPacket.childId, actionPacket.itemId),
               actionPacket.buttonNum || actionPacket.opId || 1,
             )) {
               // Lunar self-casts and teleports are identified by their cache spell name.
+              castSpell = true;
             } else if (CombatSpells.handleSelf(
               this.player,
               this.resolveSpellName(actionPacket.widgetId, actionPacket.groupId, actionPacket.childId, actionPacket.itemId),
             )) {
               // Charge is a self-cast combat spell.
+              castSpell = true;
             } else if (EffectSpells.handleSpell(
               this.player,
               EffectSpells.forSpellName(this.resolveSpellName(
@@ -1174,11 +1204,13 @@ export class ClientConnection {
               ))?.spellId() ?? -1,
             )) {
               // Utility and self-cast spells are represented by their cache item id.
+              castSpell = true;
             } else if (ArceuusSpells.handleSpell(
               this.player,
               this.resolveSpellName(actionPacket.widgetId, actionPacket.groupId, actionPacket.childId, actionPacket.itemId),
             )) {
               // Arceuus self-cast spells are identified by their cache spell name.
+              castSpell = true;
             } else if (actionPacket.groupId === MAIN_INVENTORY_GROUP_ID && actionPacket.itemId != null && actionPacket.slot != null &&
                 this.player.getInventory().getItems()[actionPacket.slot]?.getId() === actionPacket.itemId) {
               const inventoryAction = ItemActionPacketListener.resolveInventoryWidgetAction(actionPacket.itemId, actionPacket.buttonNum);
@@ -1231,7 +1263,18 @@ export class ClientConnection {
                 });
               }
             }
+            // The chat the cast found is closed; one the spell opened itself (a menu) stays.
+            if (castSpell && openDialogue != null && this.player.getDialogueManager().getCurrent() === openDialogue) {
+              this.player.getPacketSender().closeChatForPlayerAction();
+            }
             if (this.player.getDialogueManager().isActive() && openDialogue != null &&
+                // Only a click on the open chatbox box answers it. A side tab stone (161:62
+                // Inventory) is op1 too, and live leaves the chat open through it; taken as
+                // option 1 here it closed a cutscene's line and left the scene waiting on a
+                // Continue that could no longer come. Player actions that do close the chat
+                // close it above (closesChatBeforeAction, server/docs/dialogue-click-close.md).
+                // Welcome Play (378) is outside the chatbox too, so it still enters the world unanswered.
+                this.player.getPacketSender().isChatboxInterface(actionPacket.groupId) &&
                 this.player.getDialogueManager().getCurrent() === openDialogue &&
                 actionPacket.buttonNum > 0 && actionPacket.buttonNum <= 5) {
               this.player.getDialogueManager().handleOption(actionPacket.buttonNum - 1 as DialogueOption);
@@ -1253,6 +1296,8 @@ export class ClientConnection {
               }
               this.player.getPacketSender().sendConfig(172, this.player.autoRetaliateReturn() ? 0 : 1);
             } else if (packet.varpId === 173) {
+              // The run toggle closes an open chat, as live's run orb does (rsprox 240/1001337 tick 6663).
+              this.player.getPacketSender().closeChatForPlayerAction();
               this.player.setRunning(packet.value !== 0 && this.player.getRunEnergy() > 0);
               this.player.getPacketSender().sendRunStatus();
               // "player:run-toggled" { player, running }: the run mode the player switched to.
@@ -1409,7 +1454,10 @@ export class ClientConnection {
           this.walk(packet.toX, packet.toY, 0);
           continue;
         case "emote":
-          if (this.player) Emotes.doEmote(this.player, packet.index);
+          if (this.player) {
+            this.player.getPacketSender().closeChatForPlayerAction();
+            Emotes.doEmote(this.player, packet.index);
+          }
           continue;
         case "interaction_stop":
           if (this.player) {
@@ -1495,6 +1543,7 @@ export class ClientConnection {
 
   private async login(rawUsername: string, password: string, revision: number, flags = 0): Promise<void> {
     const tokenLogin = (flags & LOGIN_FLAG_TOKEN) !== 0;
+    const sessionLogin = (flags & LOGIN_FLAG_SESSION) !== 0;
     // A league world logs the account's league character in: a separate save under the same name.
     const profile = GameConstants.WORLD_PROFILE;
     this.releasePendingName();
@@ -1611,8 +1660,9 @@ export class ClientConnection {
       }
     }
 
-    // A remembered login only signs in to an account whose primary exists (its tokens live in that save).
-    if (tokenLogin && !save) {
+    // A remembered login only signs in to an account whose primary exists (its tokens live in that
+    // save); a session token needs the account's password hash, from whichever save holds it.
+    if (tokenLogin && !(sessionLogin ? credentials : save)) {
       this.releasePendingName();
       this.failLogin(3, "Invalid username or password.");
       return;
@@ -1622,7 +1672,16 @@ export class ClientConnection {
     let loginToken = "";
     let loginTokens: LoginTokenEntry[] | null = null;
     try {
-      if (tokenLogin) {
+      if (tokenLogin && sessionLogin) {
+        passwordHash = String(credentials.getPasswordHashWithSalt?.() ?? "");
+        const entry = SessionTokens.resume(accountKey, password, passwordHash, Date.now());
+        if (!entry) {
+          this.releasePendingName();
+          this.failLogin(3, "Invalid username or password.");
+          return;
+        }
+        this.session = { account: accountKey, entry };
+      } else if (tokenLogin) {
         const now = Date.now();
         const entries = readLoginTokens(save.attributes?.[LOGIN_TOKENS_ATTRIBUTE], now);
         const check = checkLoginToken(entries, password);
@@ -1661,11 +1720,17 @@ export class ClientConnection {
       } else {
         passwordHash = await GameConstants.PLAYER_PERSISTENCE.encryptPassword(password);
       }
+      // Any other accepted login takes the account over from an older dropped session.
+      if (!(tokenLogin && sessionLogin)) SessionTokens.end(accountKey);
       if (!tokenLogin && (flags & LOGIN_FLAG_REMEMBER) !== 0) {
         const now = Date.now();
         const entries = readLoginTokens(save?.attributes?.[LOGIN_TOKENS_ATTRIBUTE], now);
         ({ token: loginToken, entries: loginTokens } = issueLoginToken(entries, now));
         if (save) await this.saveLoginTokens(primaryName, profile, save, loginTokens);
+      } else if (!tokenLogin && sessionLogin) {
+        const issued = SessionTokens.issue(accountKey, passwordHash, Date.now());
+        loginToken = issued.token;
+        this.session = { account: accountKey, entry: issued.entry };
       }
       // An unmade save (PlayerSave.unmake) enters as a new character, without the save's
       // attributes: its remembered logins go across here, or the first save would drop them.
@@ -1682,6 +1747,7 @@ export class ClientConnection {
     // encryptPassword/checkPassword are async; the socket can close while they run.
     // Do not leave a pending login behind for a connection cleanup already released.
     if (this.closed) {
+      this.endSession(false);
       this.releasePendingName();
       return;
     }
@@ -1700,7 +1766,11 @@ export class ClientConnection {
       const altSaved = String(characterSave?.getDisplayName?.() ?? "");
       if (altSaved && Accounts.key(altSaved) === Accounts.key(username)) username = altSaved;
     }
-    const pending: PendingLogin = { username, credentialName: primaryName, profile, passwordHash, save: characterSave, loginTokens };
+    const pending: PendingLogin = {
+      username, credentialName: primaryName, isNewLoginAccount: credentials == null,
+      profile, passwordHash, save: characterSave, loginTokens,
+      reconnect: (flags & LOGIN_FLAG_RECONNECT) !== 0,
+    };
     const savedName = String((save ?? credentials)?.getDisplayName?.() ?? "");
     let responseName = savedName && Accounts.key(savedName) === Accounts.key(primaryName) ? savedName : primaryName;
     if (Accounts.key(pending.username) === Accounts.key(primaryName)) pending.username = responseName;
@@ -1797,7 +1867,10 @@ export class ClientConnection {
       player,
       username: player.getUsername(),
       isNewAccount: pending.save == null,
+      accountName: pending.credentialName,
+      isNewLoginAccount: pending.isNewLoginAccount,
       profile: pending.profile,
+      reconnect: pending.reconnect === true,
     });
     this.sendPlayerBootstrap();
   }
@@ -1821,7 +1894,7 @@ export class ClientConnection {
     const layoutRoot = resolveGameframeRoot(player);
     for (const packet of encodeGameframeBootstrap(player.getUsername(), layoutRoot, player.getAttribute(XPDROPS_ENABLED_ATTRIBUTE) === true, GameConstants.WORLD_TYPE.label, !dataOrbsHidden(player), World.getProcessCycle())) this.send(packet);
     player.getPacketSender()
-      // Publish the saved spellbook before the remaining login state and quest recovery.
+      // Publish the saved spellbook before the remaining login state.
       .sendTabInterface(6, player.getSpellbook().getInterfaceId())
       // Cache script 828 sets varc 103 (account is a member), which the GE, collection box
       // and membership panels read; everyone on a members world is a member.
@@ -1833,8 +1906,7 @@ export class ClientConnection {
       .sendSkillsSnapshot()
       .sendRunEnergy();
     player.getQuickPrayers().sync();
-    // Spell-unlock varps can share storage with quest transforms. Recover them at login,
-    // even while a plugin's welcome screen is visible.
+    // Finalize plugin state after the gameframe mounts, even with the welcome screen open.
     PluginManager.emitCustomEvent("player:bootstrap-complete", { player, username: player.getUsername() });
   }
 
@@ -1853,6 +1925,31 @@ export class ClientConnection {
     );
   }
 
+  /**
+   * Whether this click is a player action that closes an open chat before it runs (live:
+   * trigger_ondialogabort on the action's tick). Inventory and worn options other than Examine
+   * (op10), prayers, the quick-prayer toggles and emotes. Spell casts close once cast (see
+   * widget_action); the run toggle arrives as varp 173. Tab stones, orbs that only change the
+   * client's view and side-panel settings leave the chat open, as live does.
+   */
+  private closesChatBeforeAction(packet: { groupId: number; childId: number; buttonNum: number; slot?: number; itemId?: number },
+    equipmentSlot: number): boolean {
+    const player = this.player!;
+    if ((player.getPacketSender?.()?.getChatboxGroupId?.() ?? -1) < 0) return false;
+    if (player.isTeleportingReturn()) return false;
+    if (packet.groupId === MAIN_INVENTORY_GROUP_ID) {
+      return packet.buttonNum !== 10 && packet.slot != null && packet.itemId != null &&
+        player.getInventory().getItems()[packet.slot]?.getId() === packet.itemId;
+    }
+    if ((packet.groupId === WORN_ITEMS_GROUP_ID || packet.groupId === EQUIPMENT_STATS_GROUP_ID) && equipmentSlot >= 0) {
+      return packet.buttonNum !== 10 && player.getStatus() !== PlayerStatus.TRADING &&
+        (player.getEquipment().getItems()[equipmentSlot]?.getId?.() ?? -1) > 0;
+    }
+    if (packet.groupId === PRAYER_BOOK_GROUP_ID && PrayerHandler.prayerIdForChild(packet.childId, player) !== null) return true;
+    if (QuickPrayers.isToggleClick(packet.groupId, packet.childId, packet.buttonNum)) return true;
+    return packet.groupId === EMOTES_GROUP_ID && packet.childId === EMOTE_CONTENTS_CHILD;
+  }
+
   private inventoryAction(packet: Extract<ReturnType<typeof decodeClientPackets>[number], { type: "inventory_action" }>): void {
     const player = this.player!;
     const item = player.getInventory().getItems()[packet.slot];
@@ -1867,9 +1964,10 @@ export class ClientConnection {
       && ItemDefinition.forId(packet.itemId).getEquipmentType().getSlot() >= 0) {
       // As the left-click route refuses (ItemActionPacketListener): no gear swap mid-teleport or while dead.
       if (player.isTeleportingReturn() || player.getHitpoints() <= 0) return;
-      // Inventory item actions clear the current interaction before equip checks, except an
-      // attack: a weapon switch keeps the fight going (docs/weapon-switching.md, #4112).
-      player.clearPendingAction(true);
+      // Inventory item actions clear the current interaction before equip checks, the
+      // attack included: a gear change mid-fight drops the target, and only the arrow a
+      // ranged weapon already fired still lands (docs/weapon-switching.md).
+      player.clearPendingAction();
       EquipPacketListener.equip(player, packet.itemId, packet.slot, 3214);
       return;
     }
@@ -2090,6 +2188,11 @@ export class ClientConnection {
     this.idleCheck.unref?.();
   }
 
+  private endSession(loggedOut: boolean): void {
+    if (this.session) SessionTokens.disconnected(this.session.account, this.session.entry, loggedOut, Date.now());
+    this.session = undefined;
+  }
+
   private cleanup(source: string): void {
     if (this.closed) return;
     this.releasePlayerControl();
@@ -2098,6 +2201,7 @@ export class ClientConnection {
     if (this.idleCheck) clearInterval(this.idleCheck);
     this.clearPendingLoginTimeout();
     this.releasePendingName();
+    this.endSession(this.player?.getDisconnectSource() === "logout");
     if (!this.player) return;
     // The disconnect hooks fire when the player leaves the world, which a player in
     // combat does only when it ends (World's removal queue).

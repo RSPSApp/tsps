@@ -11,7 +11,7 @@ import { HdConfig, migrateHdConfig, readHdOptions, type HdOptions } from "./HdCo
 import type { HdColorGradeOptions } from "./HdColorGrade";
 import { hdModelShadingSettings } from "./HdModelShading";
 import { createHdProgram } from "./HdShader";
-import { HdLights, hdLightSourceMask } from "./HdLights";
+import { HdLights, hdLightSourceMask, writeHdPlayerLight } from "./HdLights";
 import { HdLightGrid, hdLightBudgets, hdLightGridEnabled, HD_FALLBACK_LIGHTS, HD_LIGHT_GRID_HEIGHT,
     HD_LIGHT_GRID_RADIUS, HD_LIGHT_GRID_WIDTH, HD_MAX_SCENE_LIGHTS } from "./HdLightGrid";
 import lighting from "./hd-lighting.glsl";
@@ -79,6 +79,7 @@ export class HdPlugin extends Plugin {
         shadowFrustum: Frustum;
         lightPositions: Float32Array;
         lightColors: Float32Array;
+        playerLight: Float32Array;
         surfaceEnvironment: HdSurfaceEnvironmentTransition;
         lightCount: number;
         lightGrid?: { data: HdLightGrid; texture: Texture };
@@ -91,7 +92,7 @@ export class HdPlugin extends Plugin {
         areaMask: HdSceneAreaMask;
         replaceScriptedSky?: boolean;
         background: HdWebGLSky;
-        lastLights?: { time: number; x: number; z: number; plane: number; revision: number; limit: number; sources: number };
+        lastLights?: { time: number; x: number; z: number; plane: number; revision: number; limit: number; sources: number; options: Readonly<HdOptions> };
         lastShadow?: { time: number; x: number; z: number; plane: number; environment: unknown; distance: number;
             roof: number | undefined; cutawayRevision: number; mode: HdOptions["shadowMode"]; windMode: number; windProfile?: HdWindProfile };
     }>();
@@ -148,7 +149,7 @@ export class HdPlugin extends Plugin {
         }
         this.renderers.set(renderer, {
             programs: programs as SceneProgram[], hd: this.compilingHd, rebuilding: false, placeholder, placeholderArray, shadowPass: false, shadowFrustum: new Frustum(),
-            lightPositions: new Float32Array(HD_MAX_SCENE_LIGHTS * 4), lightColors: new Float32Array(HD_MAX_SCENE_LIGHTS * 4), lightCount: 0,
+            lightPositions: new Float32Array(HD_MAX_SCENE_LIGHTS * 4), lightColors: new Float32Array(HD_MAX_SCENE_LIGHTS * 4), playerLight: new Float32Array(8), lightCount: 0,
             surfaceEnvironment: new HdSurfaceEnvironmentTransition(),
             lightGridMaxTexture: renderer.gl.getParameter(PicoGL.MAX_TEXTURE_SIZE) as number,
             lights: new HdLights(), inputs: new HdSceneInputs(), mist, sky, wind: new HdWind(),
@@ -232,6 +233,10 @@ export class HdPlugin extends Plugin {
         set("u_hdLightDirection", direction);
         set("u_hdAmbient", state.sky.ambient);
         set("u_hdDirectional", state.sky.directional);
+        writeHdPlayerLight(renderer, this.options, plane,
+            this.options.playerLight && renderer.osrsClient.isLoggedIn(), state.playerLight);
+        set("u_hdPlayerLight", state.playerLight.subarray(0, 4));
+        set("u_hdPlayerLightParams", state.playerLight.subarray(4, 8));
         set("u_hdFogColor", skyColor.length === 3 ? skyColor : [skyColor[0], skyColor[1], skyColor[2]]);
         set("u_hdFog", [fog.fogDepth, fog.fogEnd, resolveHdFogDensity(fogOptions)]);
         set("u_hdFogBounds", hdFogBounds(renderer.mapManager.getGridTileBounds?.()));
@@ -275,7 +280,7 @@ export class HdPlugin extends Plugin {
         const lastLights = state.lastLights;
         if (!lastLights || now - lastLights.time >= LIGHT_INTERVAL_MS ||
             Math.abs(x - lastLights.x) >= 1 || Math.abs(z - lastLights.z) >= 1 || plane !== lastLights.plane ||
-            revision !== lastLights.revision || lightLimit !== lastLights.limit || sources !== lastLights.sources) {
+            revision !== lastLights.revision || lightLimit !== lastLights.limit || sources !== lastLights.sources || this.options !== lastLights.options) {
             state.lightCount = lightLimit === 0 || sources === 0 ? 0 : state.lights.collect(renderer, state.lightPositions,
                 state.lightColors, Date.now(), revision, this.options, now, lightLimit, gridEnabled ? HD_LIGHT_GRID_RADIUS : 16, plane);
             if (state.lightGrid) {
@@ -283,7 +288,7 @@ export class HdPlugin extends Plugin {
                 data.update(x, z, budget.tile, state.lightCount, state.lightPositions, state.lightColors);
                 if (state.lightCount > 0) texture.data(data.pixels);
             }
-            state.lastLights = { time: now, x, z, plane, revision, limit: lightLimit, sources };
+            state.lastLights = { time: now, x, z, plane, revision, limit: lightLimit, sources, options: this.options };
         }
         set("u_hdMist", state.mist.uniform(x, z, state.inputs.groundAt, now, groundFogOpacity, revision));
         set("u_hdLightGridInfo", state.lightGrid?.data.info ?? NO_LIGHT_GRID);

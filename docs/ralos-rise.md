@@ -94,4 +94,3 @@ Not followed: the recordings often show two jugs a click (4 splinters). That is 
 ## Not here
 
 - Blessed wine being unbankable.
-- Soul Harvest's Soul shards (Leagues) in the bowl. There is no capture of their rate (see `SoulHarvest.LeagueRelics.js`).

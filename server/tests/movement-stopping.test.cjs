@@ -11,6 +11,7 @@ const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const { Player } = require('../dist/game/entity/impl/player/Player');
+const { ClientConnection } = require('../dist/net/NetworkBuilder');
 const { Location } = require('../dist/game/model/Location');
 const Spade = require('../plugins/items/Spade.plugin');
 const { NPC } = require('../dist/game/entity/impl/npc/NPC');
@@ -25,6 +26,27 @@ const actions = new Map();
 const fallbacks = new Map();
 
 const refusers = [];
+
+test('an intercepted keyboard move never reaches the movement controller', async t => {
+  const connection = new ClientConnection({ isOpen: () => true, send: () => true, onData() {}, onError() {}, onClose() {} });
+  const player = new Player(null);
+  connection.player = player;
+  const events = [];
+  let handled = true;
+  const emit = PluginManager.emitCustomEvent;
+  t.mock.method(PluginManager, 'emitCustomEvent', (name, event) => {
+    if (name === 'player:before-movement-input') event.handled = handled;
+    if (name === 'player:movement-input') events.push(event.packet.seq);
+    return emit.call(PluginManager, name, event);
+  });
+  const packet = { type: 'movement_input', seq: 1, dx: 1, dy: 0, rotation: 0, duration: 1, active: true, running: false };
+  await connection.dispatch([packet]);
+  handled = false;
+  await connection.dispatch([{ ...packet, seq: 2 }]);
+  connection.processTurnPackets();
+  assert.deepEqual(events, [2]);
+});
+
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   RegionManager.init();

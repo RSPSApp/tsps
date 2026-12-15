@@ -44,6 +44,8 @@ struct HdUniforms {
     u_hdGroundOptions: vec4<f32>, // texture blending, color blending, color-matched objects, TzHaar reskin
     u_hdSurfaceEnvironment: array<vec4<f32>, ${HD_SURFACE_ENVIRONMENT_VECTORS}>, // water tint, caustics, underglow
     u_hdVoid: vec4<f32>, // area enabled, cache texture layer
+    u_hdPlayerLight: vec4<f32>, // XYZ, radius in tiles
+    u_hdPlayerLightParams: vec4<f32>, // strength, fade start as a fraction of radius
 };
 
 @group(1) @binding(6) var<uniform> hd: HdUniforms;
@@ -348,6 +350,17 @@ fn hdShade(
         let distance = max(sqrt(distanceSquared), 0.001);
         let attenuation = max(1.0 - distance / radius, 0.0);
         pointLight += lightColor.rgb * lightColor.w * attenuation * attenuation * max(dot(normal, delta / distance), 0.0);
+    }
+    if (hd.u_hdPlayerLightParams.x > 0.0) {
+        let delta = hd.u_hdPlayerLight.xyz - position;
+        let distanceSquared = dot(delta, delta);
+        let radius = hd.u_hdPlayerLight.w;
+        if (distanceSquared < radius * radius) {
+            let distance = max(sqrt(distanceSquared), 0.001);
+            let fade = 1.0 - smoothstep(radius * hd.u_hdPlayerLightParams.y, radius, distance);
+            let facing = 0.35 + 0.65 * max(dot(normal, delta / distance), 0.0);
+            pointLight += vec3<f32>(hd.u_hdPlayerLightParams.x * fade * facing);
+        }
     }
     pointLight *= 1.1 * detail;
     let baseLuma = dot(base, vec3<f32>(0.2126, 0.7152, 0.0722));

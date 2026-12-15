@@ -34,9 +34,10 @@ function harness(name) {
     persistAttribute: noop,
     spawnNpc(definition) {
       let location = new core.Location(definition.x, definition.y, definition.z), area = null;
-      const npc = { ...definition, getId: () => definition.id, index: nextIndex++, getLocation: () => location, moveTo: to => { location = to; },
+      const npc = { ...definition, getId: () => (npc.transformed ?? -1) !== -1 ? npc.transformed : definition.id, index: nextIndex++, getLocation: () => location, moveTo: to => { location = to; },
         getArea: () => area, setArea: value => { area = value; }, isRegistered: () => !npc.removed, setPositionToFace: noop,
         performAnimation: noop, showHitsplat: noop, getMovementQueue: () => ({ addSteps: to => { npc.walkingTo = to; } }),
+        setNpcTransformationId: id => { npc.transformed = id; }, forceChat: text => { npc.said = text; },
         getOwner: () => definition.owner, getCombat: () => ({ attack: player => { npc.target = player; }, reset: noop }) };
       npcs.push(npc); return npc;
     }, removeNpc: npc => { npc.removed = true; removed.push(npc); },
@@ -51,6 +52,8 @@ function harness(name) {
     emit: (name, event) => (events[name] ?? []).forEach(fn => fn(event)),
     line(p, npcId, text) { const event = { player: p, npcId, text, pages: [{ page: h.quest.name }] }; h.emit('npc-dialogue:line', event); event.before?.(); event.after?.(); return event; },
     action(p, npcId, stepId) { const event = { player: p, npcId, stepId, pages: [{ page: h.quest.name }] }; h.emit('npc-dialogue:action', event); return event; },
+    /** An action the transcript waits on (a fade): resume it, then let `ticks` pass. */
+    fade(p, npcId, stepId, ticks) { const event = h.action(p, npcId, stepId); assert.equal(typeof event.wait, 'function', `${stepId} fades`); event.wait(noop); h.tick(ticks); return event; },
     npc(p, npcId, option = 'Talk-to') { const event = { player: p, npcId, clickType: 1, definition: { getActions: () => [option] } }; (hooks.onNpcInteraction ?? []).forEach(fn => fn(event)); return event; },
     object(p, objectId) { const event = { player: p, objectId, definition: { id: objectId } }; (hooks.onObjectInteraction ?? []).forEach(fn => fn(event)); return event; },
     item(p, itemId, option = 'Inspect') { (hooks.onItemAction ?? []).forEach(fn => fn({ player: p, itemId, option })); },
@@ -63,7 +66,7 @@ function harness(name) {
 
 function container(size) {
   let items = Array.from({ length: size }, () => new core.Item(-1, 0));
-  return { getItems: () => items, setItems: next => { items = next; }, refreshItems: noop,
+  return { getItems: () => items, setItems: next => { items = next; }, setItem(slot, item) { items[slot] = item; return this; }, refreshItems: noop,
     getAmount: id => items.filter(item => item.getId() === id).reduce((n, item) => n + item.getAmount(), 0),
     getFreeSlots: () => items.filter(item => item.getId() < 0).length,
     adds(id, amount) { const i = items.findIndex(item => item.getId() < 0); assert.ok(i >= 0, 'inventory full'); items[i] = new core.Item(id, amount); },
@@ -90,7 +93,9 @@ function player() {
     getLocation: () => location, moveTo: to => { location = to; }, getArea: () => area, getPrivateArea: () => area, setArea: value => { area = value; },
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true, getUsername: () => 'q016', getDisplayName: () => 'q016', getIndex: () => p.index,
     setUntargetable: noop, setPositionToFace: noop, performAnimation: noop, sendMessage: value => messages.push(value),
-    getCombat: () => ({ reset: noop }), getHitpoints: () => 99,
+    setForceMovement: movement => { p.forceMovement = movement; }, getForceMovement: () => p.forceMovement, setLocation: to => { location = to; },
+    getSkillAnimation: () => null, setSkillAnimation: noop, getUpdateFlag: () => ({ flag: noop }), setWalkingDirection: noop,
+    getCombat: () => ({ reset: noop, holdFullStall: noop, releaseFullStall: noop }), getHitpoints: () => 99,
   };
   manager = new DialogueManager(p);
   Object.defineProperty(p, 'text', { get: () => text, set: value => { text = value; } });
@@ -115,6 +120,8 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
   h.line(p, N.PATZI, "Right... I guess I'm off to find a uniform then.");
   assert.equal(h.quest.getStage(p), 4, 'uniform instruction');
   h.object(p, O.HOUSE_WINDOW);
+  assert.equal(h.quest.getStage(p), 4, 'the squeeze plays first (1106 tick 6009)');
+  h.tick(1);
   assert.equal(h.quest.getStage(p), 6, 'window');
   h.object(p, O.WARDROBE_59);
   assert.equal(p.inventory.getAmount(I.BUTLERS_UNIFORM_3), 1, 'stolen top 29916');
@@ -144,14 +151,22 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
   assert.equal(h.quest.getStage(p), 16, 'wine request');
   h.object(p, O.CELLAR_ENTRANCE);
   assert.equal(h.quest.getStage(p), 18, 'cellar');
-  h.action(p, N.STRADIUS, 'wNdlW9');
+  h.tick(3);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1446, 9338], 'cellar landing (1106 tick 6195)');
+  const wine = h.action(p, N.STRADIUS, 'wNdlW9');
+  assert.deepEqual(wine.box, { items: [I.BROKEN_GLASS_2], delayTicks: 3 }, 'the broken glass box three ticks into the crash');
   assert.equal(h.quest.getStage(p), 19, 'wine spilled');
-  h.action(p, N.STRADIUS, 'GTGWOB');
+  h.fade(p, N.STRADIUS, 'GTGWOB', 1);
+  assert.equal(h.quest.getStage(p), 19, 'the arrest waits for the fade');
+  h.tick(2);
   assert.equal(h.quest.getStage(p), 20, 'arrested');
+  assert.equal(p.equipment.getItems()[core.Equipment.WEAPON_SLOT].getId(), -1, 'the arrest takes the tray (1106 tick 6240)');
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1438, 2938]);
   h.line(p, N.STRADIUS, 'Stradius...');
   assert.equal(h.quest.getStage(p), 21, 'interrogated');
-  h.action(p, N.STRADIUS, 'YgkOvV');
+  h.fade(p, N.STRADIUS, 'YgkOvV', 4);
   assert.equal(h.quest.getStage(p), 22, 'released with case file');
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1438, 2938], 'the case-file fade does not move the player');
   assert.equal(p.inventory.getAmount(I.CASE_FILE), 1);
   for (const objectId of [O.JUG, O.BROKEN_POTTERY, O.WINE_STORAGE, O.SMALL_BOX, O.BROKEN_STOOL_3]) h.object(p, objectId);
   h.npc(p, N.COL_00FFFF_LIVIUS_COL, 'Inspect');
@@ -161,6 +176,7 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
   assert.equal(h.quest.getStage(p), 26, 'pickpocketing');
   h.npc(p, N.ADALA_4, 'Pickpocket');
   h.action(p, N.ADALA_4, '5z2Lhi');
+  assert.deepEqual(p.xp.at(-1), [core.Skill.THIEVING.getIndex(), 10], 'a quest pickpocket gives 10 Thieving XP');
   h.npc(p, N.COZYAC_2, 'Pickpocket');
   h.action(p, N.COZYAC_2, 'SsD2Fw');
   h.npc(p, N.PAVO_2, 'Pickpocket');
@@ -172,17 +188,29 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
   assert.equal(p.varbits.get(11233), 1, 'evidence handed over');
   h.line(p, N.STRADIUS, 'Alright, [player name], just let us know when you want everyone gathered and we\'ll take them upstairs for you.');
   assert.equal(h.quest.getStage(p), 27, 'ready to accuse');
-  h.action(p, N.STRADIUS, 'saoG_F');
+  h.fade(p, N.STRADIUS, 'saoG_F', 3);
   assert.equal(h.quest.getStage(p), 28, 'accusations');
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1444, 2935, 2]);
   h.line(p, N.ADALA, "Murder! What a ridiculous assertion! I may be a thief, but I'd never kill someone!");
   assert.equal(h.quest.getStage(p), 30, 'Adala accused');
   h.action(p, N.ADALA, 'fAjuOG');
+  // 1106 tick 6638: the guests watch in their spectator forms and call out during the fight.
+  const watcher = h.npcs.find(npc => npc.id === N.PATZI && !npc.removed && npc.getLocation().getZ() === 2);
+  assert.equal(watcher?.getId(), 13844, 'Patzi watches as his spectator form');
+  const boss = h.npcs.find(npc => npc.id === N.ADALA_5 && !npc.removed);
+  boss.getHitpoints ??= () => 50;
+  const random = Math.random;
+  Math.random = () => 0;
+  try { h.hooks.onCombatHitResolved[0]({ attacker: p, target: boss }); } finally { Math.random = random; }
+  assert.ok(h.npcs.some(npc => npc.said && !npc.removed), 'a spectator calls out on a hit');
   h.hooks.onNpcDeath[0]({ npcId: N.ADALA_5, killer: p });
   assert.equal(h.quest.getStage(p), 32, 'Adala fight won');
+  assert.equal(watcher.getId(), N.PATZI, 'the spectators return to their own forms');
   assert.equal(p.varbits.get(11229), 1, 'fight outcome');
-  h.action(p, N.ADALA, 'k5CJTB');
+  assert.deepEqual(h.action(p, N.ADALA, 'k5CJTB').box, { statement: true, holdTicks: 4 }, 'the escort box shows through the fade');
+  h.tick(4);
   assert.equal(h.quest.getStage(p), 33, 'Adala escorted away');
-  h.action(p, N.ADALA, 'QJgNYI');
+  h.action(p, N.ADALA, 'QJgNYI'); h.tick(4);
   assert.equal(h.quest.getStage(p), 34, 'theatre transition');
   h.object(p, O.LOOSE_ROCKS_2);
   assert.equal(h.quest.getStage(p), 36, 'cliff path');
@@ -203,7 +231,8 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
   assert.equal(p.varbits.get(11257), 1, 'final accusation intro');
   h.line(p, N.STRADIUS, "Well then we'll have to just speed things along a bit. I'm going out there!");
   assert.equal(h.quest.getStage(p), 42, 'on stage');
-  h.action(p, N.STRADIUS, 'lPk2UZ');
+  h.fade(p, N.STRADIUS, 'lPk2UZ', 3);
+  assert.equal(p.equipment.getItems()[core.Equipment.WEAPON_SLOT].getId(), I.PROP_SWORD_3, 'the prop sword is wielded (1106 tick 6889)');
   const naiatli = h.npcs.find(npc => npc.id === N.NAIATLI && !npc.removed);
   const clodius = h.npcs.find(npc => npc.id === N.CLODIUS && !npc.removed);
   assert.ok(naiatli && clodius, 'stage actors spawn');
@@ -218,13 +247,18 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
   h.action(p, N.NAIATLI, 'SWcdkt');
   h.line(p, N.CONSTANTINIUS, 'Bravo!');
   assert.equal(p.varbits.get(11258), 6, 'final blow');
-  h.action(p, N.NAIATLI, 'wdaiPu');
+  h.fade(p, N.NAIATLI, 'wdaiPu', 3);
   assert.equal(h.quest.getStage(p), 49, 'case closed');
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1444, 2934]);
+  assert.equal(p.attrs.get('death-on-the-isle:held-gear'), null, 'the Head Butler hands the gear straight back (1695 tick 7019)');
+  assert.equal(p.equipment.getItems()[core.Equipment.BODY_SLOT].getId(), -1, 'the villa uniform stays behind');
+  assert.equal(p.inventory.getAmount(I.CASE_FILE), 0, 'the case file stays behind');
   assert.equal(h.npcs.some(npc => npc.id === N.NAIATLI && !npc.removed), false, 'stage actors are released at the handoff');
   assert.equal(h.npcs.some(npc => npc.id === N.CLODIUS && !npc.removed), false, 'Clodius is released at the handoff');
   h.line(p, N.HUTZA, 'You win some and you lose some I guess. All the best, [player name]!');
   assert.equal(h.quest.getStage(p), 50, 'complete');
-  assert.deepEqual(p.xp.map(([, amount]) => amount), [10000, 7500, 5000]);
+  // The pickpockets' 10 Thieving XP each come first; the quest's own rewards are the last three.
+  assert.deepEqual(p.xp.slice(-3).map(([, amount]) => amount), [10000, 7500, 5000]);
 });
 
 test('DOTI wardrobe gives the captured stolen uniform (29916/29918) and its box matches', () => {
@@ -339,9 +373,9 @@ test('DOTI stage 33 interruption: a guard re-talk replays the departure and reac
   const { h, p } = doti();
   h.quest.setStage(p, 33);
   h.npc(p, N.HUTZA, 'Talk-to');
-  h.continueUntil(p, () => h.quest.getStage(p) === 34);
-  assert.equal(h.quest.getStage(p), 34, 'the interrupted escort resumes at the departure message');
-  assert.ok(p.messages.includes('The others depart for the theatre.'), 'the departure message is sent');
+  h.continueUntil(p, () => p.log.some(row => row[0] === 'text' && row[1] === 'The others depart for the theatre.'));
+  h.tick(4);
+  assert.equal(h.quest.getStage(p), 34, 'the interrupted escort resumes at the departure box');
 });
 
 test('DOTI stage 49 interruption: a guard re-talk replays the wrap-up and completes the quest', () => {

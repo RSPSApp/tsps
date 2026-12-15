@@ -13,8 +13,9 @@
  * damage and one of the four human hit sounds come a tick later. Filliman's camp turns a strike
  * away (NatureSpirit.Quest answers the protect event).
  *
- * Not modelled: the Wiki's "only an entrance starts the timer" (any step into the swamp does here),
- * and the Fire of Dehumidification.
+ * The Fire of Dehumidification answers "swamp-decay:warded" { player, protected }. While it does,
+ * no timer starts, and a running one is dropped without "The swamp decay effect is now over."
+ * Not modelled: the Wiki's "only an entrance starts the timer" (any step into the swamp does here).
  */
 const TIMER_TICKS = 200;
 const CLOUD_GRAPHIC = 267;
@@ -62,7 +63,10 @@ function leftByGate(before, after) {
 }
 
 function warded(player) {
-  return WARDS.some((id) => player.getInventory().contains(id) || player.getEquipment().contains(id));
+  if (WARDS.some((id) => player.getInventory().contains(id) || player.getEquipment().contains(id))) return true;
+  const request = { player, protected: false };
+  pluginApi.emitCustomEvent("swamp-decay:warded", request);
+  return request.protected === true;
 }
 
 function strike(player) {
@@ -88,12 +92,16 @@ function wound(player, random = Math.random) {
   player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
 }
 
-/** One player's tick. */
+/** One player's tick. A ward stops the timer from counting, including one already running. */
 function decay(player) {
+  if (warded(player)) {
+    timers.delete(player);
+    return;
+  }
   const location = player.getLocation();
   const state = timers.get(player);
   if (!state) {
-    if (inSwamp(location) && !warded(player)) timers.set(player, { left: TIMER_TICKS, y: location.getY() });
+    if (inSwamp(location)) timers.set(player, { left: TIMER_TICKS, y: location.getY() });
     return;
   }
   if (leftByGate(state, location)) {
@@ -107,8 +115,7 @@ function decay(player) {
     player.sendMessage(OVER_MESSAGE);
     return;
   }
-  // A sickle picked up since the timer began still wards the strike off, and no new timer runs.
-  if (warded(player) || player.getHitpoints() <= 0) return;
+  if (player.getHitpoints() <= 0) return;
   strike(player);
   timers.set(player, { left: TIMER_TICKS, y: location.getY() });
 }

@@ -9,6 +9,7 @@ import { getEffectiveNpcType } from "../../../render/webgpu/actors/actorPacking"
 import type { NpcType } from "../../../rs/config/npctype/NpcType";
 import { toRuneLiteGameState } from "../../../runelite/impl/GameStateMapping";
 import type { OsrsClient } from "../../OsrsClient";
+import type { WidgetOverlay } from "../ClientPluginManager";
 import { stripTags } from "../npcindicators/npcMatching";
 import { type Impling, type ImplingType, findImpling, implingTypeName } from "./Impling";
 import { ImplingMode, ImplingsConfig } from "./ImplingsConfig";
@@ -64,13 +65,18 @@ export class ImplingsPlugin extends Plugin {
     readonly notifier: Notifier;
     /** Highlighted implings by ECS id (RuneLite's NpcOverlayService highlights). */
     readonly highlightedNpcs = new Map<number, HighlightedImpling>();
-    readonly widgetOverlay: ImplingsOverlay;
+    /** The scene overlay, then the minimap overlay. */
+    readonly overlays: readonly WidgetOverlay[];
 
     constructor(osrsClient?: OsrsClient) {
         super();
         this.osrsClient = osrsClient ?? inject<OsrsClient>(CLIENT_TOKEN);
         this.notifier = new Notifier(this.osrsClient);
-        this.widgetOverlay = new ImplingsOverlay(this);
+        this.overlays = [new ImplingsOverlay(this, false), new ImplingsOverlay(this, true)];
+    }
+
+    widgetOverlays(): WidgetOverlay[] {
+        return this.isStarted() ? [...this.overlays] : [];
     }
 
     protected async startUp(): Promise<void> {

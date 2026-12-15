@@ -1148,6 +1148,10 @@ export class PluginManager {
     }
   }
 
+  public static hasCustomEventListeners(eventName: PluginCustomEventName): boolean {
+    return PluginManager.customEventHooks.has(eventName);
+  }
+
   public static emitCustomEvent(
     eventName: PluginCustomEventName,
     payload: any
@@ -1709,9 +1713,9 @@ export class PluginManager {
    * `multiplier` (1 when none set one). Every hook runs, so a rate set by one and a refusal by
    * another are both seen; a refusal wins.
    */
-  public static emitCanGainExperience(player: any, skill: any, experience: number): { allow: boolean | null; multiplier: number } {
+  public static emitCanGainExperience(player: any, skill: any, experience: number, preview = false): { allow: boolean | null; multiplier: number } {
     if (PluginManager.canGainExperienceHooks.length === 0) return { allow: null, multiplier: 1 };
-    const event: PluginCanGainExperienceEvent = { player, skill, experience, allow: null, multiplier: 1 };
+    const event: PluginCanGainExperienceEvent = { player, skill, experience, allow: null, multiplier: 1, preview };
     for (const hook of PluginManager.canGainExperienceHooks) {
       PluginManager.executeHook(hook, event, "can_gain_experience", "can_gain_experience");
       if (event.allow === false) return { allow: false, multiplier: 1 };
@@ -2698,6 +2702,8 @@ export class PluginManager {
     const combat = "../game/content/combat";
     const model = "../game/model";
     PluginManager.pluginCoreApi = Object.freeze({
+      Player: require("../game/entity/impl/player/Player").Player,
+      PlayerSession: require("../net/PlayerSession").PlayerSession,
       CrossFloor: require("../game/CrossFloor").CrossFloor,
       WorldConfigCatalog: require("./WorldConfigCatalog").WorldConfigCatalog,
       WorldConfigStore: require("../game/definition/WorldConfigStore").WorldConfigStore,
@@ -2763,12 +2769,14 @@ export class PluginManager {
       Inventory: require(`${model}/container/impl/Inventory`).Inventory,
       PlayerStatus: require(`${model}/PlayerStatus`).PlayerStatus,
       Task: require("../game/task/Task").Task,
+      TaskType: require("../game/task/TaskType").TaskType,
       CountdownTask: require("../game/task/impl/CountdownTask").CountdownTask,
       ForceMovement: require(`${model}/ForceMovement`).ForceMovement,
       ForceMovementTask: require("../game/task/impl/ForceMovementTask").ForceMovementTask,
       TimedObjectReplacementTask: require("../game/task/impl/TimedObjectReplacementTask").TimedObjectReplacementTask,
       TaskManager: require("../game/task/TaskManager").TaskManager,
       NPCRespawnTask: require("../game/task/impl/NPCRespawnTask").NPCRespawnTask,
+      NPCDeathTask: require("../game/task/impl/NPCDeathTask").NPCDeathTask,
       ItemIdentifiers: require("../util/ItemIdentifiers").ItemIdentifiers,
       ItemIds: require("../util/IdEnums").ItemIds,
       NpcIdentifiers: require("../util/NpcIdentifiers").NpcIdentifiers,
@@ -2791,6 +2799,7 @@ export class PluginManager {
       encodeClanSettingsDelta: require("../net/protocol/ClientProtocol").encodeClanSettingsDelta,
       encodeClanVar: require("../net/protocol/ClientProtocol").encodeClanVar,
       MOBILE_CLIENT_ATTRIBUTE: require("../net/protocol/ClientProtocol").MOBILE_CLIENT_ATTRIBUTE,
+      NATIVE_CLIENT_ATTRIBUTE: require("../net/protocol/ClientProtocol").NATIVE_CLIENT_ATTRIBUTE,
       XPDROPS_ENABLED_ATTRIBUTE: require("../net/protocol/ClientProtocol").XPDROPS_ENABLED_ATTRIBUTE,
       encodeGameframeBootstrap: require("../net/protocol/ClientProtocol").encodeGameframeBootstrap,
       resolveGameframeRoot: require("../net/protocol/ClientProtocol").resolveGameframeRoot,
@@ -5154,10 +5163,10 @@ export class PluginManager {
     return null;
   }
 
-  public static decrementRangedAmmo(player: any, pos: any, amount: number, delayTicks = 0): boolean {
+  public static decrementRangedAmmo(player: any, pos: any, amount: number, delayTicks = 0, target?: any): boolean {
     for (const entry of PluginManager.rangedAmmoHandlers) {
       try {
-        if (entry.handler.decrementAmmo(player, pos, amount, delayTicks) === true) {
+        if (entry.handler.decrementAmmo(player, pos, amount, delayTicks, target) === true) {
           return true;
         }
       } catch (err) {

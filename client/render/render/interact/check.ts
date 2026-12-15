@@ -701,7 +701,9 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                         host.osrsClient.varManager,
                         host.osrsClient.npcTypeLoader,
                     );
-                    if (transformed) npcType = transformed;
+                    // No active form means no actor, including during stacked-actor menu expansion.
+                    if (!transformed) return;
+                    npcType = transformed;
                 }
                 if (npcType.name === "null" && !host.osrsClient.debugId) return;
                 // A non-interactable NPC adds nothing to the menu, not even Examine.

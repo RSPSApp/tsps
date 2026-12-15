@@ -4,6 +4,7 @@
  * (plugins/skills/data/herblore.json); animation, sound and messages are from rsprox captures.
  */
 const Common = require("./Common.Herblore");
+const { actionExperience } = require("../SkillActions");
 
 /** Mixing a secondary into a potion (rsprox captures; the vial and unfinished potion steps). */
 const COMBINE_LEVEL_MESSAGE = (level) => `You need a Herblore level of ${level} to combine those.`;
@@ -12,8 +13,39 @@ const UPGRADE_LEVEL_MESSAGE = (level) => `You need level ${level} Herblore to up
 /** Super antifire before Dragon Slayer II (rsprox captures). */
 const SUPER_ANTIFIRE_QUEST_MESSAGE = "You don't know how to make super antifire potions yet. Maybe someone can teach you.";
 
-function hasIngredients(inventory, recipe) {
-  return recipe.ingredients.every(({ id, count }) => Common.plainAmount(inventory, id) >= count);
+/**
+ * An open reagent pouch near a bank ("reagent-pouch:supply" { player, id, amount }). Nothing
+ * answers when the pouch is closed, away from a bank, or does not hold that secondary.
+ */
+function pouchHeld(player, id) {
+  const request = { player, id, amount: 0 };
+  Common.api.emitCustomEvent("reagent-pouch:supply", request);
+  return Math.max(0, Number(request.amount) | 0);
+}
+
+/**
+ * Wiki (Reagent pouch): near a bank, one secondary in the inventory starts the potion and the
+ * rest come from the open pouch. With none in the inventory the pouch is not used.
+ */
+function available(player, id) {
+  const plain = Common.plainAmount(player.getInventory(), id);
+  return plain >= 1 ? plain + pouchHeld(player, id) : plain;
+}
+
+function hasIngredients(player, recipe) {
+  return recipe.ingredients.every(({ id, count }) => available(player, id) >= count);
+}
+
+/**
+ * Wiki (Reagent pouch): the open pouch is used before the inventory, so one snape grass
+ * plus a pouch of 26 still makes 26 potions and leaves that grass. The pouch stays unused
+ * when the inventory holds none, because available() does not count it then.
+ */
+function takeConsumed(player, id, count) {
+  const request = { player, id, count, taken: 0 };
+  Common.api.emitCustomEvent("reagent-pouch:take", request);
+  const rest = count - request.taken;
+  if (rest > 0) Common.takePlain(player.getInventory(), id, rest);
 }
 
 /** Whether restricted copies are all that keeps the inventory from the recipe. */
@@ -40,17 +72,19 @@ function message(recipe) {
  */
 function makeOne(player, recipe) {
   const inventory = player.getInventory();
-  if (!hasIngredients(inventory, recipe)) return false;
+  if (!hasIngredients(player, recipe)) return false;
   // Content may keep an ingredient or change the product ("herblore:mix", a league relic's saved secondaries and 4-dose
   // potions, the amulet of chemistry's extra dose); `stop`, set by a "herblore:made" listener, ends the batch after this potion.
   const mix = {
     player, recipe, productId: recipe.productId,
     consume: recipe.ingredients.map((item) => ({ ...item })), returns: recipe.returns.map((item) => ({ ...item })),
   };
+  Common.api.emitCustomEvent("herblore:adjust-consumption", mix);
   Common.api.emitCustomEvent("herblore:mix", mix);
+  Common.api.emitCustomEvent("herblore:adjust-output", mix);
   // A listener may have changed what is taken: it still has to be there as unrestricted copies.
-  if (!mix.consume.every(({ id, count }) => count <= 0 || Common.plainAmount(inventory, id) >= count)) return false;
-  for (const { id, count } of mix.consume) if (count > 0) Common.takePlain(inventory, id, count);
+  if (!mix.consume.every(({ id, count }) => count <= 0 || available(player, id) >= count)) return false;
+  for (const { id, count } of mix.consume) if (count > 0) takeConsumed(player, id, count);
   inventory.refreshItems();
   inventory.addItem(new Common.core.Item(mix.productId, 1));
   for (const { id, count } of mix.returns) if (count > 0) inventory.addItem(new Common.core.Item(id, count));
@@ -62,12 +96,14 @@ function makeOne(player, recipe) {
     Common.sound(player, Common.MIX_SOUND);
   }
   Common.spam(player, message(recipe));
-  Common.addXp(player, recipe.xp);
+  const dose = (id) => /\((\d)\)$/.exec(Common.core.ItemDefinition.forId(id)?.getName?.() ?? "")?.[1];
+  const baseDose = dose(recipe.productId);
+  const xp = baseDose && recipe.xp > 0 ? actionExperience(Common.api, player, "HERBLORE", mix.productId, recipe.xp) : recipe.xp;
+  Common.addXp(player, xp);
   Common.api.emitCustomEvent("herblore:made", { player, itemId: mix.productId, mix });
   // `herblore:extra-dose` { player, itemId }: a recipe's 3-dose potion that came out 4-dose (the amulet of chemistry,
   // a league relic): "Make a 4 dose potion that was originally supposed to be a 3 dose potion".
-  const dose = (id) => /\((\d)\)$/.exec(Common.core.ItemDefinition.forId(id)?.getName?.() ?? "")?.[1];
-  if (mix.productId !== recipe.productId && dose(recipe.productId) === "3" && dose(mix.productId) === "4") {
+  if (mix.productId !== recipe.productId && baseDose === "3" && dose(mix.productId) === "4") {
     Common.api.emitCustomEvent("herblore:extra-dose", { player, itemId: mix.productId });
   }
   Common.api.emitCustomEvent("skills:produced", { player, skill: Common.core.Skill.HERBLORE, itemId: mix.productId, amount: 1, xp: recipe.xp, kind: "mix" });
@@ -131,7 +167,7 @@ function chooseRecipe(player, recipes) {
     else Common.mesbox(player, COMBINE_LEVEL_MESSAGE(lowest.level));
     return null;
   }
-  const recipe = able.find((candidate) => hasIngredients(player.getInventory(), candidate));
+  const recipe = able.find((candidate) => hasIngredients(player, candidate));
   if (!recipe) {
     // The right ingredients, but some only as preset copies: refuse rather than turn them into plain ones.
     if (able.some((candidate) => onlyRestrictedShort(player.getInventory(), candidate))) player.sendMessage(Common.PRESET_REFUSAL);
@@ -140,9 +176,9 @@ function chooseRecipe(player, recipes) {
   return recipe ?? null;
 }
 
-/** How many of the recipe the inventory holds the ingredients for. */
-function makeable(inventory, recipe) {
-  return Math.min(...recipe.ingredients.map(({ id, count }) => Math.floor(Common.plainAmount(inventory, id) / count)));
+/** How many of the recipe the inventory holds, counting an open pouch near a bank after the first secondary. */
+function makeable(player, recipe) {
+  return Math.min(...recipe.ingredients.map(({ id, count }) => Math.floor(available(player, id) / count)));
 }
 
 /**
@@ -190,7 +226,7 @@ const isBarbarianMix = (recipe) => typeof recipe.unlock === "string" && recipe.u
 const UPGRADE_MENU = { title: "How many would you like to upgrade?", mode: 15 };
 
 function offer(player, recipe) {
-  const most = makeable(player.getInventory(), recipe);
+  const most = makeable(player, recipe);
   const barbarianMakeX = isBarbarianMix(recipe) && player.getPacketSender().getVarbit(BARBARIAN_MAKEX_VARBIT) === 1;
   if ((recipe.manual && !barbarianMakeX) || most <= 1) {
     makeOne(player, recipe);
@@ -203,7 +239,7 @@ function offer(player, recipe) {
   player.getPacketSender().sendCreationMenu(new CreationMenu(
     title,
     [shownId],
-    { execute: (_itemId, amount) => start(player, recipe, Math.min(amount, makeable(player.getInventory(), recipe))) },
+    { execute: (_itemId, amount) => start(player, recipe, Math.min(amount, makeable(player, recipe))) },
     { mode, maxAmount: most, lastAmount: most },
   ));
 }

@@ -71,10 +71,10 @@
       "bossesKilled": 4510, "echoBossesKilled": 4511, "coinsGained": 4512, "coinsLost": 4513,
       "damageDealt": 4514, "cluesCompleted": 4515, "damageTaken": 4516, "deaths": 4517,
       "foodEaten": 4518, "highestValueWorn": 4520, "npcsKilled": 4521,
-      "playersKilled": 4522, "specialAttacks": 4524, "fishCaught": 4527
+      "playersKilled": 4522, "specialAttacks": 4524
     },
-    "_skillCounters": "The potions row reads tracking_potions_sipped (4519), which the Potions plugin owns on every world: one per dose of a potion, sent at login when above 0 (238/04242: 0 -> 318 on login, +1 per chugging barrel dose). The logs and ore rows read tracking_logs_chopped (4525) and tracking_ore_mined (4526), which Woodcutting and Mining own on every world: one per log kept, one per ore, stardust or blessed bone shard kept (Leagues VI captures 237/01098 and 01104: +1 a log; 01102: +1 an iron ore; 01101: +4 for four stardust; 01105: +2/+3 for two/three shards), sent at login when above 0 (01102: 0 -> 739 on login) and persisted with the account. This unit never writes them; its answer asks each skill (event -> { player, count }).",
-    "skillCounters": { "logsChopped": "woodcutting:logs-chopped", "oreMined": "mining:ores-mined", "potionsSipped": "potions:sipped" },
+    "_skillCounters": "The potions row reads tracking_potions_sipped (4519), which the Potions plugin owns on every world: one per dose of a potion, sent at login when above 0 (238/04242: 0 -> 318 on login, +1 per chugging barrel dose). The logs and ore rows read tracking_logs_chopped (4525) and tracking_ore_mined (4526), which Woodcutting and Mining own on every world: one per log kept, one per ore, stardust or blessed bone shard kept (Leagues VI captures 237/01098 and 01104: +1 a log; 01102: +1 an iron ore; 01101: +4 for four stardust; 01105: +2/+3 for two/three shards), sent at login when above 0 (01102: 0 -> 739 on login) and persisted with the account. The fish row reads tracking_fish_caught (4527), which Fishing owns on every world: one per fish kept, sent at login when above 0 (local 1000628, a league world: 26609 at login, +1 per paddlefish; 227/00075: +14 per karambwanji stack). This unit never writes them; its answer asks each skill (event -> { player, count }).",
+    "skillCounters": { "logsChopped": "woodcutting:logs-chopped", "oreMined": "mining:ores-mined", "potionsSipped": "potions:sipped", "fishCaught": "fishing:fish-caught" },
     "varbits": { "highestHit": 11561 },
     "_bossParam": "The NPC param the cache sets on bosses (plugins/npcs/NpcDrops.plugin.js uses the same).",
     "bossParam": 1361
@@ -150,6 +150,7 @@
       "startingLevels": { "HERBLORE": 3 }
     },
     "2": {
+      "startQuests": ["Dragon Slayer I", "Druidic Ritual", "Elemental Workshop I", "Tears of Guthix", "Bone Voyage", "The Dig Site", "Fairytale II - Cure a Queen", "Fairytale I - Growing Pains", "Lost City", "Nature Spirit", "Priest in Peril", "The Restless Ghost", "Shilo Village", "Jungle Potion"],
       "key": "trailblazer",
       "name": "Leagues II - Trailblazer",
       "shortName": "Trailblazer",
@@ -159,6 +160,12 @@
       "_xp": "Wiki Leagues: 5x rising to 16x at relic tier 6; the 8x and 12x steps are Trailblazer Reloaded's (same passives, Wiki Trailblazer_League_(2020)/Guide).",
       "xpMultiplier": { "base": 5, "fromTier": { "2": 8, "4": 12, "6": 16 } },
       "startingLevels": { "HERBLORE": 3, "RUNECRAFTING": 5, "AGILITY": 10 },
+      "shopStock": {
+        "_additions": "Wiki Trader Stan's Trading Post (trivia): granite (2kg) at Port Khazard and Catherby in Trailblazer League, for King's Ransom without the Desert. The amount, 5, is ours.",
+        "additions": {
+          "Trader Stan's Trading Post": { "GRANITE_2KG_": { "amount": 5, "near": [[2674, 3144], [2795, 3414]] } }
+        }
+      },
       "passives": { "dropRate": { "fromTier": { "3": 2, "5": 3 } }, "runEnergy": { "fromTier": 1 } }
     },
     "3": {
@@ -221,6 +228,7 @@
         "dropRate": { "fromTier": { "1": 2, "4": 5 } },
         "runEnergy": { "fromTier": 1 },
         "scrollBoxes": { "fromTier": 1 },
+        "farmingTicks": { "fromTier": 1, "multiplier": 5 },
         "minigamePoints": { "fromTier": { "1": 4, "4": 8 }, "minigames": ["pest-control", "soul-wars", "castle-wars", "guardians-of-the-rift", "mage-training-arena", "volcanic-mine", "giants-foundry", "mastering-mixology", "mahogany-homes", "tithe-farm", "brimhaven-agility-arena", "warriors-guild", "hallowed-sepulchre", "rooftop-agility", "shooting-stars", "barbarian-assault", "aerial-fishing", "barbarian-assault-queen-kills", "guardians-of-the-rift-pearls", "tai-bwo-wannai-cleanup-favour", "trouble-brewing"], "chances": ["motherlode-mine:golden-nugget", "fossil-island:fossil", "mining-guild:unidentified-minerals", "rogues-den:lobby-safe"], "chompyKills": true },
         "slayer": { "fromTier": 3, "pointsMultiplier": 5, "freeTasks": 0, "biggerAndBadder": true, "superiorChance": 50 },
         "combatXp": { "fromTier": 3, "multiplier": 2, "skills": ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "MAGIC", "HITPOINTS", "PRAYER"] }
@@ -271,6 +279,7 @@
         "dropRate": { "fromTier": { "1": 2, "4": 5 } },
         "runEnergy": { "fromTier": 1 },
         "scrollBoxes": { "fromTier": 1 },
+        "farmingTicks": { "fromTier": 1, "multiplier": 5 },
         "minigamePoints": { "fromTier": { "1": 4, "4": 8 }, "minigames": ["pest-control", "soul-wars", "castle-wars", "guardians-of-the-rift", "mage-training-arena", "volcanic-mine", "giants-foundry", "mastering-mixology", "mahogany-homes", "tithe-farm", "brimhaven-agility-arena", "warriors-guild", "hallowed-sepulchre", "rooftop-agility", "shooting-stars", "barbarian-assault", "aerial-fishing", "barbarian-assault-queen-kills", "guardians-of-the-rift-pearls", "tai-bwo-wannai-cleanup-favour", "trouble-brewing", "vale-totems"], "chances": ["motherlode-mine:golden-nugget", "fossil-island:fossil", "mining-guild:unidentified-minerals", "rogues-den:lobby-safe"], "chompyKills": true },
         "slayer": { "fromTier": 3, "pointsMultiplier": 5, "freeTasks": 0, "biggerAndBadder": true, "superiorChance": 50 },
         "combatXp": { "fromTier": 3, "multiplier": 1.5, "skills": ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "MAGIC", "HITPOINTS", "PRAYER"] }

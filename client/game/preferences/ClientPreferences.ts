@@ -54,6 +54,8 @@ const DEFAULTS: ClientPreferences = {
 };
 
 let cache: ClientPreferences | undefined;
+/** The stored text `cache` was read from or written as. */
+let cacheSource: string | undefined;
 
 function normalizeLastServer(
     value: Partial<LastServerPreference> | undefined,
@@ -133,14 +135,28 @@ function migrateLegacyKeys(prefs: ClientPreferences): ClientPreferences {
     return next;
 }
 
-/** Load preferences (cached in-memory after first read). */
+/**
+ * Load preferences, parsed again only when the stored text changed: other tabs on this origin
+ * write the same key, and an update saves the whole object back.
+ */
 export function loadClientPreferences(): ClientPreferences {
-    if (cache) return cache;
+    if (cache && readLocalStorageItem(PREFS_KEY) === cacheSource) return cache;
 
     const stored = readLocalStorageJson<Partial<ClientPreferences>>(PREFS_KEY);
-    const prefs = migrateLegacyKeys(normalize(stored));
-    cache = prefs;
-    return prefs;
+    cache = migrateLegacyKeys(normalize(stored));
+    cacheSource = readLocalStorageItem(PREFS_KEY);
+    return cache;
+}
+
+/** Calls back when another tab on this origin changes the preferences. Returns the unsubscribe. */
+export function onClientPreferencesChangedElsewhere(callback: () => void): () => void {
+    if (typeof window === "undefined" || typeof window.addEventListener !== "function") return () => {};
+    // A null key is localStorage.clear().
+    const listener = (event: StorageEvent) => {
+        if (event.key === PREFS_KEY || event.key === null) callback();
+    };
+    window.addEventListener("storage", listener);
+    return () => window.removeEventListener("storage", listener);
 }
 
 /** Persist a partial update and refresh the in-memory cache. */
@@ -150,6 +166,7 @@ export function updateClientPreferences(
     const next = normalize({ ...loadClientPreferences(), ...patch });
     writeLocalStorageJson(PREFS_KEY, next);
     cache = next;
+    cacheSource = readLocalStorageItem(PREFS_KEY);
     return next;
 }
 
@@ -169,4 +186,5 @@ export function setClientPreference<K extends keyof Omit<ClientPreferences, "ver
 /** Test/HMR helper — clears the in-memory cache. */
 export function resetClientPreferencesCache(): void {
     cache = undefined;
+    cacheSource = undefined;
 }

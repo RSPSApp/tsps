@@ -31,15 +31,17 @@ export function regionId(x: number, y: number): number {
 }
 
 /**
- * One 2D pass under the widgets: the NpcOverlayService drawing RuneLite gives implings (tile and
- * name per highlighted impling, minimap dot and optional minimap name), then ImplingsOverlay's
- * Puro-Puro spawn tiles.
+ * The NpcOverlayService drawing RuneLite gives implings and ImplingsOverlay's Puro-Puro spawn
+ * tiles: in the scene (under the widgets) a tile and name per highlighted impling and the spawn
+ * tiles; on the minimap (above the widgets) a dot and optional name per highlighted impling.
  */
 export class ImplingsOverlay implements WidgetOverlay {
-    readonly drawBelowWidgets = true;
+    readonly drawBelowWidgets: boolean;
     private frame?: Frame;
 
-    constructor(private readonly plugin: ImplingsPlugin) {}
+    constructor(private readonly plugin: ImplingsPlugin, private readonly minimap: boolean) {
+        this.drawBelowWidgets = !minimap;
+    }
 
     signature(): string {
         this.frame = this.build();
@@ -84,7 +86,7 @@ export class ImplingsOverlay implements WidgetOverlay {
         if (toRuneLiteGameState(client?.gameState) !== GameState.LOGGED_IN) return frame;
         const player = plugin.playerTile();
         const plane = player?.plane ?? 0;
-        const scene = client.sceneGeometry;
+        const scene = this.minimap ? undefined : client.sceneGeometry;
         const npcs = client.npcEcs;
         const visible = [...plugin.highlightedNpcs.values()].filter((npc) => {
             if ((npcs.getLevel(npc.ecsId) | 0) !== plane) return false;
@@ -109,7 +111,7 @@ export class ImplingsOverlay implements WidgetOverlay {
             }
         }
 
-        const minimap = client.minimapGeometry;
+        const minimap = this.minimap ? client.minimapGeometry : undefined;
         if (minimap && performance.now() - minimap.drawnAt < 500 && minimap.plane === plane) {
             const showNames = plugin.config.showName() === true;
             for (const npc of visible) {

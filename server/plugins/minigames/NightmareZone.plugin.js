@@ -7,6 +7,7 @@
  * - Dream: the enclosure, the vial, the dream's arena, bosses, points and waking up;
  * - Potions: absorption, overload and the super potions in a dream, and the barrels;
  * - PowerUps: the Rumble's power-ups;
+ * - Pickaxe: the arena's pickaxe for the Slagilith and its (nz) pickaxes;
  * - Rewards: Dom Onion's Reward Shop (the rewards chest).
  */
 const Common = require("./nightmarezone/Common.NightmareZone");
@@ -15,6 +16,7 @@ const Coffer = require("./nightmarezone/Coffer.NightmareZone");
 const Dream = require("./nightmarezone/Dream.NightmareZone");
 const Potions = require("./nightmarezone/Potions.NightmareZone");
 const PowerUps = require("./nightmarezone/PowerUps.NightmareZone");
+const Pickaxe = require("./nightmarezone/Pickaxe.NightmareZone");
 const Rewards = require("./nightmarezone/Rewards.NightmareZone");
 
 /** Playable encounter IDs, read without starting a run or rolling rewards. */
@@ -36,6 +38,7 @@ module.exports = {
     Dream.attachDream(api);
     Potions.attachPotions(api);
     PowerUps.attachPowerUps(api);
+    Pickaxe.attachPickaxe(api);
     Rewards.attachRewards(api);
   },
 };

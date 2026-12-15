@@ -7,8 +7,9 @@
  *   (his cast animation with no spell), on 3 too in the first cycle, beside the cast after it.
  *   The element changes with each real cast only.
  * - Two flares on turn 8.
- * - A wave from both corners on turns 1, 3 and 4, the first cycle only on 3; the later ones of a
- *   cycle cross a column east or west at random (Wiki).
+ * - A wave from both corners on turns 1, 3 and 4, the first cycle only on 3, crossing at the same column in the plain
+ *   fight (captured: 28 sets in 4 kills); in a contract the 2nd and 3rd of a set cross a column east, west or not
+ *   at all (Wiki: Yama/Strategies; no contract recording shows it).
  * A contract moves these (the fight's rules). Protection prayers let 48% of a swing and 8% of a
  * cast through.
  */
@@ -51,7 +52,7 @@ function beat(fight) {
   const due = firstCycle ? rules.waves.firstCycle : rules.waves.ticks;
   due.forEach((ticks, i) => {
     if (Math.floor(ticks / TURN_TICKS) !== position) return;
-    const shift = i === 0 ? 0 : randomShift();
+    const shift = rules.contract && i > 0 ? randomShift() : 0;
     const wait = ticks - position * TURN_TICKS;
     if (wait > 0) fight.at(wait, () => waves(fight, shift));
     else waves(fight, shift);

@@ -237,7 +237,7 @@ World owners can set `"SkillLevelUp:interruptActions": false` in world.json's `p
 
 ## Chat colours
 
-The chat colour rows (type 9) open the colour picker as the quest-list rows do (overlay 288 in the settings popup layer 134:9, script 4185). Each saves the chosen colour + 1 in the varp the cache's colour reader (script 4181) reads for its row; 0 selects the struct default (param 1230). The chatbox scripts draw each chat type in its varp's colour, so nothing else changes on the server.
+The chat colour rows (type 9) open the colour picker as the quest-list rows do (overlay 288 in the settings popup layer 134:9, script 4185). Each saves the chosen colour + 1 in the varp the cache's colour reader (script 4181) reads for its row; 0 selects the struct default (param 1230). The chatbox scripts draw each chat type in its varp's colour. Those varps are sent again once the game frame is open: a reconnect clears varps that arrived before the handshake, and the chatbox would otherwise rebuild in the defaults.
 
 | Chat type | Opaque | Transparent |
 | --- | --- | --- |
@@ -319,7 +319,7 @@ These rows show, save and resend the player's choice (`data/settings.json`; cach
 - **Not done**:
   - The respawn timer dropdowns (187, 188).
   - Rows already handled elsewhere: levers 253, Ferox 255 and drink crate 455 are under "Rows owned by other plugins".
-  - The Leagues stepping-stones teleport warning (500, varbit 20362 `league_teleport_dragons_stepping_stones_warning`) is saved, and the settings reader (script 6716) reads it, but nothing asks before a teleport: its destination, the Map of Alacrity's "Catacombs: Dragons stepping stones", is left out of `server/plugins/modes/data/league-map-of-alacrity.json` (no landing side the shortcut data and the Wiki's pin agree on), and there is no capture or Wiki line for the warning's wording. The Leagues category's own rows, Display Relics (127) and Display Combat Masteries (418), are done (see "Rows the client scripts already apply").
+  - The Leagues stepping-stones teleport warning (500, varbit 20362 `league_teleport_dragons_stepping_stones_warning`) is saved, and the settings reader (script 6716) reads it, but nothing asks before a teleport: the Map of Alacrity teleports to its destination, "Catacombs: Dragons stepping stones", without it: there is no capture or Wiki line for the warning's wording. The Leagues category's own rows, Display Relics (127) and Display Combat Masteries (418), are done (see "Rows the client scripts already apply").
 
 ## Wilderness teleport warnings
 
@@ -349,7 +349,7 @@ Each row is a toggle in `data/settings.json`, read when its dialogue or message 
 | STASH units take equipped items | 451 | 17938 `option_hidey_holes_equipped` (off) | Filling a STASH takes each outfit item from the inventory first, then from what the player wears |
 | Plank Make confirmation: basic, oak, teak, mahogany | 420–423 | 624, 2319, 2320, 3939 `dream_plankspell_*` (on, off, off, on) | Plank Make on that log asks "Pay 70 coins for each plank?" (the log's price), Yes / No, before it takes coins, runes or the log; the other logs never ask |
 | Show confirmation when paying for items from gravestone | 192 | 13113 `gravestone_disable_warning`, read as is (on) | The grave's pay button asks "Pay 15,000 coins to retrieve your items?", Yes / No; either answer reopens the grave's interface while the player is within reach, and Yes pays only if the fee is unchanged |
-| Accept trade delay | 205 | 13130 `trade_delay_disabled`, read as is (on) | Accept on the first trade screen does nothing for 3 seconds after either player changes an offer; each player's own setting decides their wait |
+| Accept trade delay | 205 | 13130 `trade_delay_disabled`, read as is (on) | Accept on the first trade screen shows the native grey Check offer countdown for six game ticks (3.6 seconds at normal speed) after either player changes an offer. Each player's own setting decides their wait |
 | Show warning when teleporting from your boat at sea | 471 | 16620 `sailing_warning_teleportoffboat`, ticked while 0 (struct param 1084), so on by default | Any teleport the player chooses aboard their own boat (which would leave it lost at sea) shows live's message box "Leaving your boat while out at sea will result in it being lost. If this happens, retrieving it will incur a gold fee and any fish, salvage, crates or bounty parts on board will be lost." (also a mesbox chat line, cut short as live sends it), then asks "Accept that your boat will be lost at sea?", "Yes, teleport away from it." / "Yes, teleport away and don't ask this again." (unticks the row) / "No, stay on the boat." (34 prompts in 26 recordings, rev 235-238, e.g. rsprox 235/982 and 238/1227; 14 older ones have only the first and last option), after any warning of its own (the Wilderness ones): spells, tablets and scrolls, jewellery, charged and quest items, capes, league relic items and the escape crystal's Teleport. Nothing is used up on a no; a yes checks the teleport rules and the spent item again. Spells ask through `spell:teleport-confirm`, the rest through `TeleportHandler.confirm` (`skills/sailing/TeleportWarning.Sailing.js`, `tests/boat-teleport-warning-items.test.cjs`). A guest on another player's boat isn't asked |
 
 - **Defaults** for 192 and 205: all 918 default-state logins (rev 235+) in the rsprox captures send both varbits as 1. Row 278 ("Display a warning on login if there are items stored in an item retrieval service") is shown by the toggle reader as 1 − varbit 14194 `option_item_retrieval_warning_disabled`, so it now flips 14194 instead of sharing 192's 13113. The gravestone login warning reads 14194 too, so it shows by default.
@@ -450,17 +450,23 @@ open. Every shake goes through `CameraShake.send`, so its row and its group's ma
     1692) a tick after arriving inside the house (227/00086, 227/01754), but there is no way into
     the house here yet (her chicken house is not enterable).
   - Fishing Trawler (282): no capture has a trawler game.
-  - Show snow overlays (436, varbit 16236): live opens `snow_flakes` (167), `snow_verylight` (176),
-    `snow_medium` (177) and `snow_heavy` (204) in `overlay_atmosphere` in snowy areas (Trollweiss,
-    heavy to very light going down the slope, 227/00075, 227/00091, 234/00787), but the captures do
-    not pin down each area's edges, so the server opens none yet.
+  - Show snow overlays (436, varbit 16236 `option_camera_effect_snow_disabled`): script 6716 draws
+    the tick as `1 - varbit`, so a fresh account (0) still shows the snow and a click stores 1.
+    The row is a `settings.json` toggle and comes back at login. Live opens `snow_flakes` (167),
+    `snow_verylight` (176), `snow_medium` (177) and `snow_heavy` (204) in `overlay_atmosphere` in
+    snowy areas (Trollweiss, heavy to very light going down the slope, 227/00075, 227/00091,
+    234/00787). Those captures do not pin each area's edges, so the server still opens none.
+  - Full screen (241) is device option 17. Script 6716 reads it and script 6073 flips it on the
+    click (script 1445 allows that on this desktop client, type 10). The browser enters or leaves
+    fullscreen from that click, and the choice is kept on the device. Leaving fullscreen, including
+    Esc, turns the option off. A reload cannot enter fullscreen until the next click.
   - Disable colourful fade effects (460): no capture shows a Guardians of the Rift fade with
     varbit 18132 set (the minigame's captures predate it), so its black fade follows Barracuda
     Trials' portals on the same overlay.
 
 ## Health and modified stats overlays
 
-**Modified stats overlay** (`stat_boosts_hud`, 708). The login gameframe opens it at `toplevel_osrs_stretch:stat_boosts_hud` (161:5), next to the buff bar, as live does on every layout. Its own scripts draw the boosted and drained stats from the stat updates. Its four rows are `data/settings.json` rows, saved and sent back at login:
+**Modified stats overlay** (`stat_boosts_hud`, 708). The login gameframe opens it at `toplevel_osrs_stretch:stat_boosts_hud` (161:5), next to the buff bar, as live does on every layout. Its own scripts draw the boosted and drained stats from the stat updates. Hold Alt and drag the visible stat icons to move the row or snap it to a corner. The client remembers the position. Alt-right-click the row to restore its gameframe position. Its four rows are `data/settings.json` rows, saved and sent back at login:
 
 | Setting | Id | Variable |
 | --- | --- | --- |
@@ -476,7 +482,7 @@ Its tooltip's "Stats restoring" and "Boosts draining" countdowns run on the clie
 
 Both run on game ticks. Boosts drain on the restore timer's 25-tick grid, 25 ticks before the restore, as recorded. The restore timer is saved at logout in its 25-tick segment and resumes from it, so its first send after a login can have 50 or 25 left (rsprox 239/04276, 04288, 231/02990). The boost cycle is saved in the Wiki's 12-second (20-tick) segments, and the one a logout interrupts starts again at login (Wiki, Temporary skill boost: 13 seconds in, then 48 seconds after logging in). Each drain is then scheduled a full cycle after the one before, so a resumed cycle stays off the 25-tick drain grid for the rest of the session. Recorded difference: after a boosted login live's first drain lands on a 25-tick multiple from the login send, never on the 20-tick steps that 12-second segments give; the Wiki's segments are kept.
 
-**Normal health overlay** (row 111, varbit 12390 `hpbar_hud_standard_disabled`, on by default: no capture sets it). It is the boss health HUD (303) in standard mode (`hpbar_hud_boss` 0), driven by `BossHud.plugin.js` for any NPC no boss plugin drives. A player's attack roll on an NPC shows it: `hpbar_hud_npc`, its hitpoints and maximum, the usual colours, open script 2376 and fade-in 2887. Each hit on it updates the hitpoints. 8 ticks after the player's last attack the HUD fades out (2889) and clears 4 ticks later. This matches rsprox recordings 1382, 2148 and 3979 (a Falador guard, a Canifis man, a calf). The Wiki gives the option to the mobile and Steam clients only, which is why desktop recordings never show it. A boss HUD always wins: an NPC id any boss event has named never gets the standard HUD, and a boss show replaces it. The client's opponent information panel steps aside for either mode while that mode's setting is on.
+**Normal health overlay** (row 111, varbit 12390 `hpbar_hud_standard_disabled`, on by default: no capture sets it). It is the boss health HUD (303) in standard mode (`hpbar_hud_boss` 0), driven by `BossHud.plugin.js` for any NPC no boss plugin drives. A player's attack roll on an NPC shows it: `hpbar_hud_npc`, its hitpoints and maximum, the usual colours, open script 2376 and fade-in 2887. Each hit on it updates the hitpoints. 8 ticks after the player's last attack the HUD fades out (2889) and clears 4 ticks later. This matches rsprox recordings 1382, 2148 and 3979 (a Falador guard, a Canifis man, a calf). The Wiki gives the option to the mobile and Steam clients only, which is why desktop recordings never show it. A boss HUD always wins: an NPC id any boss event has named never gets the standard HUD, and a boss show replaces it.
 
 - **Not done**:
   - The normal health overlay fades in once when it opens. Live runs the fade-in again on the ticks after each hit.

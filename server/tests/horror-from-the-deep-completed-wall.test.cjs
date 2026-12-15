@@ -56,8 +56,8 @@ function playerFixture() {
     : () => sender });
   player.getPacketSender = () => sender;
   player.sendMessage = (message) => messages.push(message);
-  // West of the far wall (4545 at 2516,10003), in the strange-wall room.
-  player.setLocation(new core.Location(2515, 10003, 0));
+  // South of the far right door (4545 at 2516,10003), in the strange-wall room: it opens from this side.
+  player.setLocation(new core.Location(2516, 10002, 0));
   return { player, varbits, messages };
 }
 
@@ -79,8 +79,7 @@ test("a quest pack's completion opens the strange wall and sends the completed v
   const event = clickFarWall(player);
   assert.equal(event.handled, true);
   assert.ok(!messages.includes("You cannot see any way to move this part of the wall..."));
-  assert.ok(messages.includes("You pass through the opening in the strange wall."));
-  assert.equal(player.getLocation().getX(), 2517, "crosses to the far side");
+  assert.equal(player.getLocation().getY(), 10003, "crosses to the far side");
 });
 
 test("a save completed before the fix opens the wall and replays the varbits on login", () => {
@@ -91,7 +90,8 @@ test("a save completed before the fix opens the wall and replays the varbits on 
   assert.equal(varbits.get(35), 1);
   assert.equal(varbits.get(40), 1);
   clickFarWall(player);
-  assert.ok(messages.includes("You pass through the opening in the strange wall."));
+  assert.ok(!messages.includes("You cannot see any way to move this part of the wall..."));
+  assert.equal(player.getLocation().getY(), 10003);
 });
 
 test("an unfinished quest still keeps the wall shut until all six offerings are in", () => {
@@ -101,7 +101,7 @@ test("an unfinished quest still keeps the wall shut until all six offerings are 
   assert.equal(varbits.get(35), 0);
   clickFarWall(player);
   assert.ok(messages.includes("You cannot see any way to move this part of the wall..."));
-  assert.equal(player.getLocation().getX(), 2515);
+  assert.equal(player.getLocation().getY(), 10002);
 });
 
 test("unlocking the lighthouse front door sends horrorlighthouseentrance (39)", () => {
@@ -171,8 +171,8 @@ test("the basement ladder lands on a walkable ground-floor tile", () => {
   const { LIGHTHOUSE_LANDING } = require("../plugins/quests/quests/HorrorFromTheDeep.Quest")._test;
   assert.deepEqual(
     [LIGHTHOUSE_LANDING.getX(), LIGHTHOUSE_LANDING.getY(), LIGHTHOUSE_LANDING.getZ()],
-    [2508, 3643, 0],
-    "the tile in front of the ground-floor ladder, not the wall behind it",
+    [2510, 3644, 0],
+    "beside the ground-floor ladder, where capture HorrorFromTheDeep lands (tick 994, the copy's 2446,4604)",
   );
   assert.equal(core.RegionManager.blocked(LIGHTHOUSE_LANDING, null), false, "the landing is walkable");
 });

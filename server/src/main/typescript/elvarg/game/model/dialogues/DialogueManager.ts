@@ -6,6 +6,7 @@ import { TestStaticDialogue } from '../../model/dialogues/builders/impl/TestStat
 import { DialogueOption } from "./DialogueOption";
 import { OptionDialogue } from "./entries/impl/OptionDialogue";
 import { ActionDialogue } from "./entries/impl/ActionDialogue";
+import { EndDialogue } from "./entries/impl/EndDialogue";
 import { MultiChatboxPrompt } from "../menu/MultiChatboxPrompt";
 import { DialogueIdentifiers } from "../../../util/DialogueIdentifiers";
 
@@ -62,6 +63,17 @@ export class DialogueManager {
     /** Opaque owner of this chain, retained across its native continuations. */
     public getOwner(): object | undefined {
         return this.isActive() ? this.owner : undefined;
+    }
+
+    /** A gameframe bootstrap replaces the chat pane, but must not restart its dialogue chain. */
+    public refreshCurrent(): void {
+        const current = this.getCurrent();
+        const sender = this.player.getPacketSender();
+        // Actions and endings execute code; only redraw an already-presented visible entry.
+        // Another feature may have overlaid its own chatbox without ending this chain.
+        if (!current || current instanceof ActionDialogue || current instanceof EndDialogue ||
+            sender.getChatboxGroupId() < 0 || sender.getChatboxOwner() !== this.owner) return;
+        sender.withChatboxOwner(this.owner, () => current.redisplay(this.player));
     }
 
     public canContinue(widgetId: number): boolean {

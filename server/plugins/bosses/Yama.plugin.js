@@ -11,6 +11,7 @@ const Voice = require("./yama/Voice.Yama");
 const Throne = require("./yama/Throne.Yama");
 const Fight = require("./yama/Fight.Yama");
 const Flares = require("./yama/Flares.Yama");
+const Hazards = require("./yama/Hazards.Yama");
 const Hits = require("./yama/Hits.Yama");
 const Contracts = require("./yama/Contracts.Yama");
 const Judge = require("./yama/Judge.Yama");
@@ -34,6 +35,7 @@ module.exports = {
     Throne.attachThrone(api);
     Fight.attachFight(api);
     Flares.attachFlares(api);
+    Hazards.attachHazards(api);
     Hits.attachHits(api);
     Contracts.attachContracts(api);
     Judge.attachJudge(api);

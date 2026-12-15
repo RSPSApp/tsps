@@ -68,10 +68,10 @@ export class World {
     /**
      * OSRS's NPC flag is one bit a tile, not a count of who stands there (osrs-docs: Entity
      * Collision): an NPC stepping on sets it, and stepping off clears it even under another NPC
-     * still standing there; a player stepping on or off clears it too. A tile an NPC stands on stops
+     * still standing there; a player stepping off clears it too. A tile an NPC stands on stops
      * other NPCs only while its flag is up, which is how NPCs come to stack. The tiles an NPC
-     * stands on whose flag has been cleared since it stepped on them; it raises them again by
-     * moving. rsprox (TzHaar-Ket-Rak, Yt-HurKot chasing a player running through them): 27 of 29
+     * stands on whose flag has been cleared since it stepped on them; it raises them again by trying to
+     * move (World.raiseNpcFlags). rsprox (TzHaar-Ket-Rak, Yt-HurKot chasing a player running through them): 27 of 29
      * stacks formed on a tile the player had just crossed, the rest on one an NPC had just left.
      */
     private static clearedNpcFlags: WeakMap<NPC, Set<string>> = new WeakMap();
@@ -328,12 +328,9 @@ export class World {
         if (!player || !previousLocation || !nextLocation || previousLocation.equals(nextLocation)) return;
         const teleportSerial = player.getTeleportSerial();
         player.claimTileOccupancy?.();
+        // Only the tile left: arriving lowers nothing (docs/entity-collision.md, "Players").
         World.removePlayerFromTileOccupants(player, previousLocation);
         World.addPlayerToTileOccupants(player, nextLocation);
-        World.clearNpcFlag(
-            World.getNpcTileKey(nextLocation.getX(), nextLocation.getY(), nextLocation.getZ()),
-            player.getPrivateArea?.() ?? null,
-        );
         if ((previousLocation.getX() >> 6) !== (nextLocation.getX() >> 6)
             || (previousLocation.getY() >> 6) !== (nextLocation.getY() >> 6)
             || previousLocation.getZ() !== nextLocation.getZ()) {
@@ -416,18 +413,40 @@ export class World {
 
     /**
      * Lowers the NPC flag on a tile (World.clearedNpcFlags): the NPCs standing there in `privateArea`
-     * stop blocking other NPCs there until they move. Pets never raise it.
+     * stop blocking other NPCs there until they move or try to. NPCs that hold none (NPC.holdsNpcFlag)
+     * never raise or lower it.
      */
     private static clearNpcFlag(key: string, privateArea: any, leaving: NPC | null = null): void {
         // Only an NPC that holds the flag can lower it: a pet never raises it, and a hidden NPC
         // is out of the world and blocks nothing.
-        if (leaving?.isPet?.() || (leaving && !leaving.isVisible())) return;
+        if (leaving && (!leaving.holdsNpcFlag() || !leaving.isVisible())) return;
         for (const npc of World.npcTileOccupants.get(key) ?? []) {
-            if (npc === leaving || npc.isPet() || (npc.getPrivateArea() ?? null) !== (privateArea ?? null)) continue;
+            if (npc === leaving || !npc.holdsNpcFlag() || (npc.getPrivateArea() ?? null) !== (privateArea ?? null)) continue;
             let cleared = World.clearedNpcFlags.get(npc);
             if (!cleared) World.clearedNpcFlags.set(npc, cleared = new Set());
             cleared.add(key);
         }
+    }
+
+    /**
+     * An NPC stepping off a tile a player stands on lowers the player's hold on it as well: other
+     * NPCs walk onto the player until the player next moves (docs/entity-collision.md, "Players").
+     */
+    private static clearPlayerFlag(key: string, leaving: NPC): void {
+        if (!leaving.holdsNpcFlag() || !leaving.isVisible()) return;
+        const privateArea = leaving.getPrivateArea() ?? null;
+        for (const player of World.playerTileOccupants.get(key) ?? []) {
+            if ((player.getPrivateArea?.() ?? null) === privateArea) player.deferTileOccupancy?.();
+        }
+    }
+
+    /**
+     * Raises the NPC flag again on every tile the NPC stands on. An NPC with somewhere to go does
+     * this each tick, moved or not, so one held in a stack keeps its tile shut while one standing
+     * idle in it leaves it open (docs/entity-collision.md, "Stacking").
+     */
+    public static raiseNpcFlags(npc: NPC): void {
+        World.clearedNpcFlags.get(npc)?.clear();
     }
 
     private static removeNpcFromTileOccupants(npc: NPC, location: Location | null | undefined): void {
@@ -445,6 +464,7 @@ export class World {
                     // Stepping off lowers the flag, even under an NPC still standing there.
                     World.clearNpcFlag(key, npc.getPrivateArea() ?? null, npc);
                 }
+                World.clearPlayerFlag(key, npc);
                 World.clearedNpcFlags.get(npc)?.delete(key);
             }
         }
@@ -510,7 +530,11 @@ export class World {
         }
     }
 
-    /** Pets stay spatially indexed for visibility and lifecycle, but never block another NPC. */
+    /**
+     * Pets stay spatially indexed for visibility and lifecycle, but never hold a tile. For movement
+     * (`byFlag`) neither does any other NPC without the NPC flag (NPC.holdsNpcFlag), unless it
+     * holds the full flag.
+     */
     public static isNpcOccupyingTile(
         location: Location | null | undefined,
         ignoredNpc: NPC | null = null,
@@ -532,10 +556,11 @@ export class World {
                 // the world for players, so it holds no tile: a woken Observatory guard has to walk back
                 // onto the post the hidden sleeping guard keeps.
                 if (World.npcTileOccupants.get(key)?.some((npc) => npc && npc !== ignoredNpc && !npc.isPet() &&
-                    npc.isVisible() &&
+                    // Movement reads flags; anything else (placing a barricade) asks who stands there.
+                    (!byFlag || npc.holdsNpcFlag() || npc.blocksPlayers()) && npc.isVisible() &&
                     // The full flag (barricades, pyramid blocks) is separate from the NPC flag and
                     // still blocks NPCs once the NPC flag is lowered (osrs-docs: Entity Collision).
-                    !(byFlag && !npc.hasFlag(NPC.BLOCKS_PLAYERS_FLAG) && World.clearedNpcFlags.get(npc)?.has(key)) &&
+                    !(byFlag && !npc.blocksPlayers() && World.clearedNpcFlags.get(npc)?.has(key)) &&
                     (privateArea === undefined || npc.getPrivateArea() === privateArea))) {
                     return true;
                 }
@@ -569,7 +594,7 @@ export class World {
         for (let x = 0; x < Math.max(1, size); x++) {
             for (let y = 0; y < Math.max(1, size); y++) {
                 const key = World.getNpcTileKey(location.getX() + x, location.getY() + y, location.getZ());
-                if (World.npcTileOccupants.get(key)?.some((npc) => npc && npc.hasFlag(NPC.BLOCKS_PLAYERS_FLAG) &&
+                if (World.npcTileOccupants.get(key)?.some((npc) => npc && npc.blocksPlayers() &&
                     npc.isVisible() &&
                     (privateArea === undefined || npc.getPrivateArea() === privateArea))) {
                     return true;
@@ -579,9 +604,17 @@ export class World {
         return false;
     }
 
-    public static isProjectileBlockingNpcOnTile(x: number, y: number, z: number, privateArea: any): boolean {
+    /**
+     * Whether an NPC that stops shots covers the tile. `actors` are the shot's own shooter and
+     * target, which do not stop it.
+     */
+    public static isProjectileBlockingNpcOnTile(
+        x: number, y: number, z: number, privateArea: any,
+        actors: ReadonlyArray<Mobile | null | undefined> = [],
+    ): boolean {
         return World.npcTileOccupants.get(World.getNpcTileKey(x, y, z))?.some((npc) =>
-            npc.hasFlag(NPC.BLOCKS_PROJECTILES_FLAG) && npc.getPrivateArea() === (privateArea ?? null)) ?? false;
+            npc.blocksProjectiles() && npc.getPrivateArea() === (privateArea ?? null)
+            && !actors.includes(npc)) ?? false;
     }
 
     private static addToUpdateBucket<T extends Mobile>(
@@ -822,11 +855,35 @@ export class World {
     public static getNearbyNpcsForUpdate(player: Player): NPC[] {
         const radius = Math.max(World.UPDATE_BUCKET_RADIUS, Math.ceil(World.npcViewDistance(player) / 8));
         const origin = BoatManager.rootLocation(player);
-        const planes = CrossFloor.includesOtherPlanes(origin.getZ()) ? [origin.getZ(), ...[0, 1, 2, 3].filter(z => z !== origin.getZ())] : [origin.getZ()];
-        const nearby = planes.flatMap(z => World.collectFromBuckets(World.npcUpdateBuckets, new Location(origin.getX(), origin.getY(), z), radius));
-        nearby.sort((a, b) =>
-            Number(BoatManager.rootLocation(a).getZ() !== origin.getZ()) - Number(BoatManager.rootLocation(b).getZ() !== origin.getZ()) ||
-            a.getIndex() - b.getIndex());
+        const originPlane = origin.getZ();
+        const nearby = World.collectFromBuckets(World.npcUpdateBuckets, origin, radius);
+        if (CrossFloor.includesOtherPlanes(originPlane)) {
+            for (let plane = 0; plane < 4; plane++) {
+                if (plane === originPlane) continue;
+                const location = new Location(origin.getX(), origin.getY(), plane);
+                for (const npc of World.collectFromBuckets(World.npcUpdateBuckets, location, radius)) {
+                    nearby.push(npc);
+                }
+            }
+        }
+        if (nearby.length < 2) return nearby;
+
+        // Hunter also reads these buckets between rebuilds, so an NPC's current plane
+        // can differ from its bucket's plane. Resolve it once per candidate.
+        const otherPlanes: NPC[] = [];
+        let samePlaneCount = 0;
+        for (const npc of nearby) {
+            if (BoatManager.rootLocation(npc).getZ() === originPlane) {
+                nearby[samePlaneCount++] = npc;
+            } else {
+                otherPlanes.push(npc);
+            }
+        }
+        nearby.length = samePlaneCount;
+        const byIndex = (a: NPC, b: NPC) => a.getIndex() - b.getIndex();
+        nearby.sort(byIndex);
+        otherPlanes.sort(byIndex);
+        for (const npc of otherPlanes) nearby.push(npc);
         return nearby;
     }
 
@@ -917,7 +974,7 @@ export class World {
                 (!npc.isNeedsPlacement() || World.staysInViewWhenPlaced(npc)) &&
                 BoatManager.syncArea(npc) === privateArea &&
                 BoatManager.canSeeAboard(player, npc) &&
-                (!npc.isOwnerOnly?.() || npc.getOwner?.() === player)
+                (npc.canBeObservedBy?.(player) ?? (!npc.isOwnerOnly?.() || npc.getOwner?.() === player))
             ) {
                 localIndexes.add(npc.getIndex());
                 index++;
@@ -951,7 +1008,7 @@ export class World {
             if (npc.isNeedsPlacement() && !World.staysInViewWhenPlaced(npc)) continue;
             if (BoatManager.syncArea(npc) !== privateArea) continue;
             if (!BoatManager.canSeeAboard(player, npc)) continue;
-            if (npc.isOwnerOnly?.() && npc.getOwner?.() !== player) continue;
+            if (!(npc.canBeObservedBy?.(player) ?? (!npc.isOwnerOnly?.() || npc.getOwner?.() === player))) continue;
             if (!CrossFloor.visible(origin, BoatManager.rootLocation(npc), viewDistance)) continue;
             localNpcs.push(npc);
             localIndexes.add(npc.getIndex());

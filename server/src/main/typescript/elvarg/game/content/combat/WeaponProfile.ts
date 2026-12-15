@@ -64,7 +64,9 @@ export interface WeaponCombatProfile {
 // stepMultiplier * distance client cycles after the shot. Heights are quarter-tiles, which
 // PacketSender sends times four; the RSProx captures record the sent values, so arrows are
 // 163 -> 146, crossbows 155 -> 146, darts 142 -> 146 and javelins 155 -> 177.
-const DEFAULT_PROJECTILE: ProjectileProfile = { delay: 41, lengthAdjustment: 5, stepMultiplier: 5, startHeight: 40.75, endHeight: 36.5 };
+// Player shortbow shots (Seercull, rune arrows, live rev 243 on 2026-12-07) use angle 15 and
+// progress 11, the same pair NPC arrows already send. Heights stay 163 -> 146 on the wire.
+const DEFAULT_PROJECTILE: ProjectileProfile = { delay: 41, lengthAdjustment: 5, stepMultiplier: 5, startHeight: 40.75, endHeight: 36.5, angle: 15, progress: 11 };
 const THROWN_PROJECTILE: ProjectileProfile = { delay: 32, lengthAdjustment: 0, stepMultiplier: 5, startHeight: 40.75, endHeight: 36.5 };
 const DART_PROJECTILE: ProjectileProfile = { delay: 32, lengthAdjustment: 0, stepMultiplier: 5, startHeight: 35.5, endHeight: 36.5 };
 // RSProx captures (crossbowbolt_travel 27, dttd_bone_crossbowbolt_travel 696): every player bolt
@@ -307,8 +309,13 @@ export class WeaponProfiles {
             attackDistance: 10,
             longRangeFightType: FightType.LONGBOW_LONGRANGE,
             hitDelays: [STANDARD_HIT, { base: 1, distanceOffset: 2, divisor: 3 }],
-            projectiles: [DEFAULT_PROJECTILE, { delay: 41, lengthAdjustment: 14, stepMultiplier: 10, startHeight: 48, endHeight: 31 }],
-            fireSound: Sound.SHOOT_BOW_QUIET,
+            // Ordinary two-arrow shot, live rev 243 on 2026-12-07, distance 3: both arrows 163 -> 146,
+            // angles 5 then 25, progress 11, ends 61 and 85. The archer hears darkbow_doublefire (3731).
+            projectiles: [
+                { delay: 41, lengthAdjustment: 5, stepMultiplier: 5, startHeight: 40.75, endHeight: 36.5, angle: 5, progress: 11 },
+                { delay: 41, lengthAdjustment: 14, stepMultiplier: 10, startHeight: 40.75, endHeight: 36.5, angle: 25, progress: 11 },
+            ],
+            fireSound: Sound.DARK_BOW_DOUBLEFIRE,
             // rsprox 229/02760.txt:12022: one dark bow arrow plays darkbow_fire (3734) to the archer (Wiki sound list).
             singleFireSound: Sound.DARK_BOW_FIRE,
             // Against a player its area sound is at the victim, with none at the archer (rsprox 2510 tick 745).
@@ -377,7 +384,7 @@ export class WeaponProfiles {
         });
         // Wiki (Ascension crossbows): 3 ticks (cache param 14), range 6, 8 on Longrange. The shot alternates
         // tfa_human_ascension_crossbow_fire_left/right (15113/15115, _pvn 15114/15116); the plugin flips
-        // sides, this is the left one. Projectile heights are the standard crossbow's (an estimate).
+        // sides, this is the left one. The bolt uses the ordinary crossbow heights (155 -> 146).
         this.register({
             itemIds: [ItemIdentifiers.ASCENSION_CROSSBOWS],
             attackAnimation: 15113,

@@ -22,6 +22,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { NpcDialogue } = require("../dist/game/model/dialogues/entries/impl/NpcDialogue");
 const { OptionDialogue } = require("../dist/game/model/dialogues/entries/impl/OptionDialogue");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
 
 const Presets = require("../plugins/modes/pvp/Presets.PvpMode");
 const PestRewards = require("../plugins/minigames/pestcontrol/Rewards.PestControl");
@@ -331,6 +332,40 @@ test("an elite top or robe cannot be upgraded again (captured with the elite top
     assert.deepEqual(ids(player), [id]);
     assert.equal(points(player), 400);
   }
+});
+
+function chooseSpoken(player, text) {
+  const menu = pending(player);
+  assert.ok(menu, "the talk is waiting on a choice");
+  const index = menu.options.indexOf(text);
+  assert.ok(index >= 0, `"${text}" in ${JSON.stringify(menu.options)}`);
+  return answer(player, index + 1);
+}
+
+test("more paint is offered without the diary once the orb has been swapped", (t) => {
+  const { player } = actor(t);
+  player.setAttribute("elite-void:guthixian-paint", true);
+  talk(player);
+  assert.match(spoken(player).join("\n"), /cannot offer to upgrade/);
+  const menu = pending(player);
+  assert.ok(menu, `expected the paint option, said ${JSON.stringify(spoken(player))}`);
+  assert.ok(menu.options.includes("Do you have any more paint?"));
+});
+
+test("answering the paint amount hands over that many buckets", async (t) => {
+  const { player } = actor(t);
+  finishHardWestern(player);
+  player.setAttribute("elite-void:guthixian-paint", true);
+  talk(player);
+  spoken(player);
+  chooseSpoken(player, "Do you have any more paint?");
+  for (let i = 0; i < 6 && !player.getEnteredAmountAction(); i++) player.getDialogueManager().advance();
+  assert.ok(player.getEnteredAmountAction(), "the amount prompt stays open");
+  const connection = new ClientConnection(player.getSession().getChannel());
+  connection.player = player;
+  await connection.dispatch([{ type: "dialogue_amount", amount: 5 }]);
+  connection.processTurnPackets();
+  assert.equal(player.getInventory().getAmount(I.GUTHIXIAN_PAINT), 5);
 });
 
 test("an ornamented void top or robe cannot be upgraded either", (t) => {

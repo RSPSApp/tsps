@@ -37,6 +37,8 @@ export interface LoginRendererHost {
     xPadding: number;
     canvasWidth: number;
     canvasHeight: number;
+    /** Notch, corner and home-indicator insets inside the login canvas, in layout pixels. */
+    safeInsets: { top: number; right: number; bottom: number; left: number };
     renderScale: number;
     renderOffsetX: number;
     renderOffsetY: number;

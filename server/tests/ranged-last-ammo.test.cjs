@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/ranged-last-ammo.test.cjs
 //
 // rsprox_transcripts/227/00096.txt:101682-101707: the last arrow goes and the ammo slot clears with no line; the next
-// attempt says "There is no ammo left in your quiver." A real Player and its equipment.
+// attempt is the empty-slot line. A real Player and its equipment.
 const assert = require("node:assert/strict");
 const { test, before } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();

@@ -58,10 +58,15 @@ function actor(t) {
     prompts.push(title);
     return player.getPacketSender();
   });
+  const menus = [];
+  t.mock.method(player.getPacketSender(), "sendClientScript", (id, ...args) => {
+    if (id === 58) menus.push(args);
+    return player.getPacketSender();
+  });
   const teleports = [];
   t.mock.method(core.TeleportHandler, "checkReqs", () => true);
   t.mock.method(core.TeleportHandler, "teleport", (_player, target) => teleports.push([target.getX(), target.getY(), target.getZ()]));
-  return { player, messages, typed, prompts, teleports };
+  return { player, messages, typed, prompts, teleports, menus };
 }
 
 const real = (id, amount = 1) => new core.Item(id, amount);
@@ -129,7 +134,7 @@ test("the destinations follow the cache's Teleport submenu and worn option order
 });
 
 test("a rune on the ring asks how many charges, then takes one of each rune per charge", (t) => {
-  const { player, messages, prompts } = actor(t);
+  const { player, messages, typed, prompts } = actor(t);
   const [item] = give(player, ring(0));
   giveRunes(player, 300);
   const soul = player.getInventory().getItems().find((held) => held?.getId() === I.SOUL_RUNE);
@@ -140,7 +145,9 @@ test("a rune on the ring asks how many charges, then takes one of each rune per 
   assert.equal(Ring._test.charges(item), 250);
   assert.equal(amountOf(player, I.BLOOD_RUNE), 50);
   assert.equal(amountOf(player, I.SOUL_RUNE), 50);
-  assert.equal(messages.at(-1), "You add 250 charges to the ring of shadows.");
+  // rsprox 1698 t106: the item box and its type-115 history line, no game message.
+  assert.deepEqual(typed.at(-1), [115, "You add 250 charges to the ring of shadows."]);
+  assert.ok(!messages.includes("You add 250 charges to the ring of shadows."));
 });
 
 test("the charges are capped by the rune stock and by 1,000", (t) => {
@@ -189,18 +196,26 @@ test("Teleport > The Ancient Vault is open and costs one charge", (t) => {
 });
 
 test("a locked teleport refuses and costs nothing; its tablet unlocks it for good", (t) => {
-  const { player, messages, teleports } = actor(t);
+  const { player, messages, typed, teleports, menus } = actor(t);
   const [item, tablet] = give(player, ring(3), real(I.SCARRED_TABLET));
   inventoryOption(player, item, "Teleport", SCAR + 1);
-  assert.equal(messages.at(-1), "You have not unlocked that teleport yet.");
+  // rsprox 2337 t46: the item box and its type-115 line only.
+  assert.deepEqual(typed.at(-1), [115, "You have not unlocked that teleport yet."]);
+  assert.ok(!messages.includes("You have not unlocked that teleport yet."));
   assert.deepEqual(teleports, []);
   assert.equal(Ring._test.charges(item), 3);
+  // Continuing the box asks again, the locked teleports struck through (2337 t49).
+  player.getDialogueManager().advance();
+  assert.deepEqual(menus.at(-1), ["Where would you like to teleport to?",
+    "The Ancient Vault|<str>Ghorrock Dungeon|<str>The Scar|<str>Lassar Undercity|<str>The Stranglewood"]);
 
   assert.equal(useOn(player, tablet, item), true);
   assert.equal(amountOf(player, I.SCARRED_TABLET), 0);
   inventoryOption(player, item, "Teleport", SCAR + 1);
   assert.deepEqual(teleports, [Ring.DESTINATIONS[SCAR].tile]);
   assert.equal(Ring._test.charges(item), 2);
+  Ring._test.teleportMenu(player, item);
+  assert.equal(menus.at(-1)[1], "The Ancient Vault|<str>Ghorrock Dungeon|The Scar|<str>Lassar Undercity|<str>The Stranglewood");
 });
 
 test("the last charge teleports and leaves the uncharged ring", (t) => {

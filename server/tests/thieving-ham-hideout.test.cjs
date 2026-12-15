@@ -206,10 +206,10 @@ test('the jail door never opens: Open says it is very secure, from either side',
   assert.equal(pick.handled, false);
 });
 
-test('Pick-lock from outside the cell does nothing but say how secure the door is (Wiki: not from outside)', (t) => {
+test('Pick-lock from outside the cell does nothing but say it cannot be picked from this side (capture t1471)', (t) => {
   const { player } = hamPlayer(t, [3182, 9611, 0]);
   assert.equal(HamHideout._test.pickJailLock(doorEvent(player, 'Pick-lock')), true);
-  assert.deepEqual(ticks[0], ['game: This door seems very secure.']);
+  assert.deepEqual(ticks[0], ['game: The gate seems unpickable from this side.']);
   assert.equal(tasks.length, 0);
 });
 

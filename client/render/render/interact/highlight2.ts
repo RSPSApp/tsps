@@ -37,6 +37,7 @@ import {
     getWorldTerrainOverrides,
 } from "../../../common/gamemode/GamemodeContentStore";
 import { OsrsMenuEntry } from "../../../rs/MenuEntry";
+import type { FlatPoints } from "../../../game/scene/SceneRaycaster";
 import { MenuTargetType } from "../../../rs/MenuEntry";
 import type { OverlayFloorType } from "../../../rs/config/floortype/OverlayFloorType";
 import { LocModelLoader } from "../../../rs/config/loctype/LocModelLoader";
@@ -380,9 +381,10 @@ export function buildLocModelHighlightParts(host: WebGLOsrsRendererHost,
     
 }
 
-export function buildNpcModelHighlightTriangles(host: WebGLOsrsRendererHost, 
+/** An NPC's current model and where the scene places it, for its highlight and its pick test. */
+function poseNpcModel(host: WebGLOsrsRendererHost,
         target: NpcHighlightTarget,
-    ): ReadonlyArray<readonly [number, number, number]> | undefined {
+    ): { model: Model; sceneX: number; sceneZ: number; baseY: number; cos: number; sin: number } | undefined {
 
         const npcEcs = host.osrsClient.npcEcs;
         const ecsId = target.ecsId | 0;
@@ -430,8 +432,6 @@ export function buildNpcModelHighlightTriangles(host: WebGLOsrsRendererHost,
         if (!model || !model.verticesX || !model.verticesY || !model.verticesZ) {
             return undefined;
         }
-        const modelForTriangles = model;
-
         const mapId = npcEcs.getMapId(ecsId) | 0;
         const mapX = (mapId >> 8) & 0xff;
         const mapY = mapId & 0xff;
@@ -458,20 +458,80 @@ export function buildNpcModelHighlightTriangles(host: WebGLOsrsRendererHost,
         const cos = Math.cos(angle);
         const sin = Math.sin(angle);
 
-        return host.buildModelTrianglePoints(modelForTriangles, (i) => {
-            const vx = modelForTriangles.verticesX[i] | 0;
-            const vz = modelForTriangles.verticesZ[i] | 0;
+        return { model, sceneX: centerSceneX, sceneZ: centerSceneZ, baseY, cos, sin };
+}
+
+export function buildNpcModelHighlightTriangles(host: WebGLOsrsRendererHost, 
+        target: NpcHighlightTarget,
+    ): ReadonlyArray<readonly [number, number, number]> | undefined {
+
+        const pose = poseNpcModel(host, target);
+        if (!pose) return undefined;
+        const { model, sceneX, sceneZ, baseY, cos, sin } = pose;
+        return host.buildModelTrianglePoints(model, (i) => {
+            const vx = model.verticesX[i] | 0;
+            const vz = model.verticesZ[i] | 0;
             // Match npc.vert.glsl exactly:
             // vec4(vertex.pos, 1.0) * rotationY(angle)
             const rx = vx * cos + vz * sin;
             const rz = -vx * sin + vz * cos;
             return {
-                x: (centerSceneX + rx) / 128.0,
-                y: baseY + modelForTriangles.verticesY[i] / 128.0,
-                z: (centerSceneZ + rz) / 128.0,
+                x: (sceneX + rx) / 128.0,
+                y: baseY + model.verticesY[i] / 128.0,
+                z: (sceneZ + rz) / 128.0,
             };
         });
-    
+
+}
+
+// The pick test asks for every NPC near the ray on each frame the camera moves, and reads the
+// answer at once: it shares these instead of getting an array per vertex.
+let pickVertices = new Float32Array(0);
+const pickTriangles: FlatPoints = { points: new Float32Array(0), count: 0 };
+
+/** buildNpcModelHighlightTriangles as flat values, valid until the next call. */
+export function buildNpcPickTriangles(host: WebGLOsrsRendererHost, target: NpcHighlightTarget): FlatPoints | undefined {
+    const pose = poseNpcModel(host, target);
+    if (!pose) return undefined;
+    const { model, sceneX, sceneZ, baseY, cos, sin } = pose;
+    const { indices1, indices2, indices3, faceColors3, faceAlphas } = model;
+    const vertexCount = model.verticesCount | 0;
+    if (!indices1 || !indices2 || !indices3 || vertexCount <= 0) return undefined;
+    const faceCount = Math.min(model.faceCount | 0, indices1.length, indices2.length, indices3.length);
+
+    if (pickVertices.length < vertexCount * 3) pickVertices = new Float32Array(vertexCount * 3);
+    if (pickTriangles.points.length < faceCount * 9) pickTriangles.points = new Float32Array(faceCount * 9);
+    const vertices = pickVertices;
+    const out = pickTriangles.points;
+    for (let i = 0; i < vertexCount; i++) {
+        const vx = model.verticesX[i] | 0;
+        const vz = model.verticesZ[i] | 0;
+        vertices[i * 3] = (sceneX + vx * cos + vz * sin) / 128.0;
+        vertices[i * 3 + 1] = baseY + model.verticesY[i] / 128.0;
+        vertices[i * 3 + 2] = (sceneZ - vx * sin + vz * cos) / 128.0;
+    }
+
+    let length = 0;
+    for (let i = 0; i < faceCount; i++) {
+        // The faces buildModelTrianglePoints leaves out: hidden, see-through, broken or flat.
+        if (faceColors3 && faceColors3[i] === -2) continue;
+        if (faceAlphas && (faceAlphas[i] & 0xff) >= 254) continue;
+        const a = indices1[i] | 0, b = indices2[i] | 0, c = indices3[i] | 0;
+        if (a < 0 || b < 0 || c < 0 || a >= vertexCount || b >= vertexCount || c >= vertexCount) continue;
+        const ax = vertices[a * 3], ay = vertices[a * 3 + 1], az = vertices[a * 3 + 2];
+        const bx = vertices[b * 3], by = vertices[b * 3 + 1], bz = vertices[b * 3 + 2];
+        const cx = vertices[c * 3], cy = vertices[c * 3 + 1], cz = vertices[c * 3 + 2];
+        const nx = (by - ay) * (cz - az) - (bz - az) * (cy - ay);
+        const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+        const nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+        // Also drops a face with a vertex that is not a number.
+        if (!(nx * nx + ny * ny + nz * nz > 1e-10)) continue;
+        out[length++] = ax; out[length++] = ay; out[length++] = az;
+        out[length++] = bx; out[length++] = by; out[length++] = bz;
+        out[length++] = cx; out[length++] = cy; out[length++] = cz;
+    }
+    pickTriangles.count = length / 3;
+    return length > 0 ? pickTriangles : undefined;
 }
 
 /** One model of a loc as the scene places it: model type and rotation, fine-unit offset. */

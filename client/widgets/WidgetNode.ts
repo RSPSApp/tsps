@@ -66,6 +66,8 @@ export interface WidgetNode {
     // children starts as null/undefined, is only set for dynamic widgets via CC_CREATE
     children?: (WidgetNode | null)[] | null;
 
+    overlayPosition?: { x: number; y: number };
+
     // Layout - Computed values
     width: number;
     height: number;

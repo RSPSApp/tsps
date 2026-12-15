@@ -307,7 +307,7 @@ The cart is loc 55423 in the camp, a multiloc on varbit 11435:
 | Dragon axe | 1/10000 | |
 | Tome of fire (empty) | 1/1000 | |
 | Warm gloves | 1/150 | A magic seed once you own three. |
-| Bruma torch | 1/150 | 2-3 torstol seeds once you own three. |
+| Bruma torch | 1/150 | 2-3 torstol seeds once you own three: carried, worn, banked or in the POH magic wardrobe (Wiki "Bruma torch"). Off-hand torches count too (Ours: the Wiki calls it the same torch). |
 | Pyromancer piece | 1/150 | The piece owned least; ties go garb, hood, robe, boots. |
 | Burnt pages | 1/45 | 7-29. |
 

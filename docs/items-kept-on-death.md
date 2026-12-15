@@ -46,6 +46,14 @@ The harmonised, volatile and eldritch Nightmare staffs are untradeable. When one
 - **Never for preset items:** they're deleted first, so a killer can't get a free staff and orb from spawned gear.
 - **Everywhere else** (PvM deaths, minigames that handle their own deaths) the staff is kept as before.
 
+## Cleaning-cloth weapon recolours (Wiki and cache)
+
+An unprotected volcanic/frozen abyssal whip or painted dark bow lost to another player drops its base weapon and destroys the mix/paint. This follows [Items Kept on Death, revision 15403330](https://oldschool.runescape.wiki/w/Items_Kept_on_Death?oldid=15403330), under tradeable recolours. The existing death ranking, skull/Protect Item, safe-death and preset-item policies still decide whether a copy is lost; this does not change other ornament kits or Vesta's equipment.
+
+The TSPS-owned ornament table maps blue/green/yellow/white paint to current-cache dark bows 12766/12765/12767/12768. The former yellow/white results 15072/15074 are cache placeholders, not equipped bows. The same item changes to its base, preserving quantity and metadata; ordinary death routing decides the floor/key owner. Loot Keys collects after item conversions/destruction so its supply/value filter sees the final base. A captured killer leaving the area during the death animation does not undo the loss. The PvP preview marks these unprotected copies as lost even at Wilderness level zero.
+
+Refs #6002 partially: the six cleaning-cloth recolours and their paint inputs only. Other reported equipment families and the whole Bounty Hunter/PvP report remain open. Focused checks cover actual fatal-hit/World death routing, protection, PvM, global PvP and the real Bounty Hunter arena-pair contract; these are not a whole-mode gameplay audit.
+
 ## Special attack graphics (cache)
 
 There are no captures of either staff, so these come from the cache's names:

@@ -30,6 +30,7 @@ function wielding(weaponId, spellbook = MagicSpellbook.NORMAL) {
   equipment.get = (slot) => (slot === Equipment.WEAPON_SLOT ? weapon : null);
   equipment.getWeapon = () => weapon;
   const sent = { messages: [], subInterfaces: [] };
+  const attributes = new Map();
   const sender = {
     sendConfig: () => sender,
     sendSubInterface: (_, id) => (sent.subInterfaces.push(id), sender),
@@ -43,6 +44,9 @@ function wielding(weaponId, spellbook = MagicSpellbook.NORMAL) {
     getEquipment: () => equipment,
     getWeapon: () => null,
     getCombat: () => ({ getAutocastSpell: () => null }),
+    // The selector keeps which button opened it (Autocasting.SELECTOR_DEFENSIVE_ATTRIBUTE), for the pick.
+    getAttribute: (key) => attributes.get(key),
+    setAttribute: (key, value) => attributes.set(key, value),
     setFightType(type) { this.fightType = type; },
     getPacketSender: () => sender,
     sendMessage: (message) => sent.messages.push(message),

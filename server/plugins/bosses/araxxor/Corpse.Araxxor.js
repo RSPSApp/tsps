@@ -45,11 +45,6 @@ const DESTROY_MESSAGE = "You root aggressively through the corpse and the body d
 /** Captured (rsprox 1094): the menu Destroy opens, and its options in order. */
 const DESTROY_TITLE = "Destroy regular loot for doubled pet chance?";
 const DESTROY_OPTIONS = Object.freeze(["Yes.", "Yes, and don't ask again.", "No."]);
-/**
- * Ticks from appendDeath (onNpcBeforeDeath) to the death animation: NPCDeathTask is submitted
- * there and plays the animation on its first run.
- */
-const DEATH_ANIMATION_LAG = 1;
 
 let api = null;
 let core = null;
@@ -73,18 +68,31 @@ function sessionOf(npc) {
 }
 
 /**
- * Her death starts (the tick before its animation): the fight stops, her brood dies with her and
- * the health bar's fade is set for +9.
+ * Runs `action` `ticks` after her death animation. From the killing tick: the animation starts on
+ * the next tick, or up to 2 later if she was walking, which NPCDeathTask knows on that next tick.
+ */
+function afterDeathAnimation(npc, ticks, action) {
+  later(1, npc, () => {
+    const wait = core.NPCDeathTask.ticksUntilAnimation(npc) + ticks;
+    if (wait > 0) later(wait, npc, action);
+    else action();
+  });
+}
+
+/**
+ * Her death starts (the killing tick): the fight stops, her brood dies with her and the health
+ * bar fades at +9, both timed from her death animation.
  */
 function bossDying({ npc }) {
   if (npc?.getId?.() !== Shared.BOSS_ID || npc.getAttribute?.(Shared.ATTR_DYING) === true) return;
   const session = sessionOf(npc);
   if (!session) return;
   npc.setAttribute?.(Shared.ATTR_DYING, true);
-  session.deathAt = core.World.getProcessCycle() + DEATH_ANIMATION_LAG;
+  const after = (ticks, action) => afterDeathAnimation(npc, ticks, action);
+  after(0, () => { session.deathAt = core.World.getProcessCycle(); });
   Specials.endFight(npc);
-  Minions.dieWithBoss(npc, DEATH_ANIMATION_LAG);
-  Hud.killed(npc, DEATH_ANIMATION_LAG + HUD_FADE_AT_DEATH_TICK);
+  Minions.dieWithBoss(npc, after);
+  Hud.killed(npc, HUD_FADE_AT_DEATH_TICK, after);
 }
 
 /**

@@ -438,7 +438,10 @@ function beforeDeath({ npc, preventDeath }) {
   endRun(npc);
   const spiderlings = broodOf(npc).spiderlings;
   // Their death animations most often start five ticks after hers (rsprox 235/3376).
-  if (spiderlings.length > 0) Common.later(SPIDERLING_DEATH_DELAY, () => dismissBrood(spiderlings, true));
+  if (spiderlings.length > 0) Common.later(1, () => {
+    const wait = core.NPCDeathTask.ticksUntilAnimation(npc) + SPIDERLING_DEATH_DELAY;
+    Common.later(wait, () => dismissBrood(spiderlings, true));
+  });
 }
 
 function attach(pluginApi) {

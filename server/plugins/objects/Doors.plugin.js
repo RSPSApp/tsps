@@ -73,6 +73,7 @@ const NAMELESS_DOOR_LEAF_IDS = Object.freeze({
   CLOCK_TOWER_RAT_GATE_OPEN: 1548, // inactiveprisondoor
   PLAGUE_HOUSE_DOOR: 37321, // plagueelenadoorshut, a multi (varbit 9016) with no name of its own
   PLAGUE_HOUSE_DOOR_OPEN: 37322, // plagueelenadooropen
+  DOV_BASE_GATE_OPEN: 50147, // dov_base_gate_open: the actionless open leaf of O.GATE_290 and O.GATE_291
   LARGE_DOOR_100_OPEN: 39252, // Sins of the Father Arboretum; capture 1637
   LARGE_DOOR_101_OPEN: 39254,
   GUIDOR_GATE_LEFT_OPEN: 2052, // guidorgatelopen
@@ -172,6 +173,9 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // capture, ticks 1377, 1481) and close with nicedoor_close 80 (rsprox 369 tick 1659).
     [O.DOOR_140, fenkCastleSounds], // fenk_door
     [O.DOOR_141, fenkCastleSounds], // fenk_door_mirror
+    // Draul Leptoc's house in Varrock opens with big_wooden_door_open 44 (rsprox: 129 of 132 attempts, 42 recordings) and
+    // closes with big_wooden_door_close 43 (Romeo & Juliet capture tick 2236).
+    [core.CacheDefinitions.getLocId("fai_varrock_castle_door"), { open: new Sound(44, 1, 0, 0), close: new Sound(43, 1, 0, 0) }],
     // Rellekka's cloth doors part with curtain_open 59 (local 1002313 ticks 86, 92, 2355, 3510) and
     // close with the same synth (local 1001646 tick 1425).
     [core.CacheDefinitions.getLocId("viking_fur_door"), { open: new Sound(59, 1, 0, 0), close: new Sound(59, 1, 0, 0) }],
@@ -529,11 +533,27 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
   // is a diagonal door crossed corner to corner (eastwardFrom says which side is outside). crossBetween [low, high] with
   // crossRows is a gate more than one tile thick whose tiles the map blocks: the player is carried
   // across, from the low side to the high side or back, along their own row. crossDelay holds the
-  // opener that many ticks after the opening sound before the gate opens and they cross. silent sends
+  // opener that many ticks after the opening sound before the gate opens and they cross (a function
+  // of the opener's tile gives a per-side hold). standOnRow (crossX gates) first steps an opener who
+  // is one tile off the clicked row onto the clicked leaf's tile on their side. silent sends
   // no opening sound (a gate live opens without a synth). strictCrossing (walkOver gates) opens the
   // gate, with its sound, only once the opener's one-tile crossing step is accepted: a frozen opener
   // leaves it shut.
   PASS_THROUGH_GATES = Object.freeze([
+    // Bernard Holland's back door (The Writing's on the Wall): walked through, shut behind.
+    // holdOpenOnRequest: see requestDoorOpen.
+    Object.freeze({
+      closed: [[50801, 1788, 3527, 0, 3]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 1788, 3527, 0, 3],
+        [50801, 1788, 3526, 0, 0],
+      ],
+      crossY: 3527,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
+      holdOpenOnRequest: true,
+    }),
     // Zombie-pirate hideout's living lower door: rsprox 3032 (rev 231), t4905-4910 and the
     // second Open at t5074-5076. Live swaps in inviswall on the doorway and the secure-open leaf
     // one tile west, plays door_open (62), crosses the west edge and restores the closed loc two
@@ -573,6 +593,58 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId,
     })),
+    // Haunted Mine crane-room door: public rsprox1768 (227.1),5898-5899/6033-6034.
+    // The closed wall stays in place; only its opener walks one tile across, with sound62.
+    Object.freeze({
+      closed: [[core.ObjectIdentifiers.DOOR_137, 2799, 4453, 0, 0]],
+      opened: [],
+      crossX: 2799,
+      walkOver: true,
+      strictCrossing: true,
+      retainClosed: true,
+      operateBeforeMovement: true,
+      faceTowardDoorOnCross: true,
+      openSoundId: 62,
+    }),
+    // Haunted Mine's crystal door (hauntedmine_rewarddoor_l/_r 4963/4964), rev 243 run local 1002619
+    // ticks 1791-1796: inviswall on both doorway tiles and the open leaves a tile south, nicedoor_open
+    // (81) as the player steps through, and the door back two ticks later. It never stands open, so
+    // nobody else walks through an opening. HauntedMine.Quest.js decides who may open it (door:toggle).
+    // The level-2 pair (2789,4593) shares the ids, uncaptured, and stays an ordinary double door.
+    Object.freeze({
+      closed: [
+        [core.CacheDefinitions.getLocId("hauntedmine_rewarddoor_r"), 2772, 4450, 0, 3],
+        [core.CacheDefinitions.getLocId("hauntedmine_rewarddoor_l"), 2773, 4450, 0, 3],
+      ],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2772, 4450, 0, 3],
+        [core.CacheDefinitions.getLocId("inaccastledoubledoorr"), 2772, 4449, 0, 0],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2773, 4450, 0, 3],
+        [core.CacheDefinitions.getLocId("inaccastledoubledoorl"), 2773, 4449, 0, 2],
+      ],
+      crossY: 4450,
+      walkOver: true,
+      // Arrived 1793, opened and crossed 1794: the Open resolves before that tick's movement.
+      operateBeforeMovement: true,
+      closeTicks: 2,
+      openSoundId: 81,
+    }),
+    // Underground Pass, Kardia's door (cavewitch_door 3270): the user's capture "Underground Pass" (rev 243.1)
+    // ticks 4403-4408 (in) and 4448-4452 (out). Live swaps in inviswall on the doorway and witchdoor (3271)
+    // one tile west, plays door_open (62), crosses the west edge and restores the door two ticks later.
+    // Until the witch has her cat it stays shut: undergroundpass/Lair.UndergroundPass.js claims the click first.
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("cavewitch_door"), 2158, 4566, 1, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2158, 4566, 1, 0],
+        [core.CacheDefinitions.getLocId("witchdoor"), 2157, 4566, 1, 1],
+      ],
+      crossX: 2158,
+      walkOver: true,
+      strictCrossing: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    }),
     // Museum cleaning gate: captures 1702 (rev226) and 1704 (rev227) show this shared
     // swap and three-tick restore; MuseumEntrance owns the admission check.
     Object.freeze({
@@ -912,6 +984,28 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 2410,
     }),
+    // Edgeville Dungeon's odd looking wall (oddwall_l 1736 / oddwall_r 1734, west edge) to the rats'
+    // room west of it (rsprox 321, rev 230): Push puts inviswall on both wall tiles and the open leaves
+    // (openoddwall_l 1737 / _r 1735) on the tiles west, and the wall is back two ticks after it opened.
+    // From the dungeon (east, t172-177) the opener walks onto the leaf's own tile (3094,9895 at t173,
+    // from 3094,9894), scrape (2410) plays on arrival, and two ticks later (t175) the wall swaps and
+    // they step west. From the room (west, t1187-1190) the wall swaps with the scrape on the tick after
+    // the Push. No requirement and no message (OSRS Wiki, Odd looking wall (Edgeville Dungeon)).
+    Object.freeze({
+      closed: [[O.ODD_LOOKING_WALL_4, 3094, 9895, 0, 0], [O.ODD_LOOKING_WALL_2, 3094, 9896, 0, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3094, 9895, 0, 0],
+        [O.ODD_LOOKING_WALL_5, 3093, 9895, 0, 3],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3094, 9896, 0, 0],
+        [O.ODD_LOOKING_WALL_3, 3093, 9896, 0, 1],
+      ],
+      crossX: 3094,
+      walkOver: true,
+      standOnRow: true,
+      crossDelay: (from) => (from.getX() >= 3094 ? 2 : 0),
+      closeTicks: 2,
+      openSoundId: 2410,
+    }),
     // Observatory Quest's kitchen gate (keepgate_closed/_left), RSProx 20261110T110141-5ab63b4
     // ticks 856-858, 888-890 and 914-920 (rev 242): Open puts inviswall 38848 on both doorway
     // tiles and the open leaves (inacmetalgateopenr/l) on the tiles north, sound 71, the player
@@ -946,6 +1040,37 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 71,
     })),
+    // The H.A.M. storerooms' doors (dttd_ham_door 15759, rotations 0 and 2), which have no open loc: a pick (or Open from
+    // the room) swings the door open, the player walks through and it shuts about two ticks later (YouTube, 2023,
+    // 2:44-2:47: https://www.youtube.com/watch?v=m8FpSbzquxo). Ours: inviswall in the doorway, the door's own loc a
+    // quarter turned on the corridor tile and door_open (62), as the captured zombie-pirate door above, since the
+    // video does not show the swing's tiles. The lock is skills/thieving/LockedDoors.Thieving.js's.
+    ...[[2567, 5192, 0], [2567, 5198, 0], [2576, 5192, 2], [2576, 5198, 2]].map(([x, y, face]) => Object.freeze({
+      closed: [[O.DOOR_362, x, y, 0, face]],
+      opened: [[NAMELESS_DOOR_LEAF_IDS.INVISWALL, x, y, 0, face], [O.DOOR_362, face === 0 ? x - 1 : x + 1, y, 0, face + 1]],
+      crossX: face === 0 ? x : x + 1,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    })),
+    // Bea's farm gate (baw_fencegate_l/r 33155/33156, The Birds and the Wasps), opened from the farm in the user's capture
+    // TheBirdsAndTheWasps (local 1002658 ticks 674-678, rev 243): baw_fencing_invisible_wall (33157) on both gate tiles, the
+    // leaves swung a quarter onto the two tiles west of the right one, gate_open (67) with gate_close (66) 60 cycles
+    // late in the same tick, the player across the west edge and the gate back two ticks later.
+    Object.freeze({
+      closed: [[O.GATE_329, 3304, 3369, 0, 0], [O.GATE_330, 3304, 3370, 0, 0]],
+      opened: [
+        [O.GAP_55, 3304, 3370, 0, 0],
+        [O.GAP_55, 3304, 3369, 0, 0],
+        [O.GATE_330, 3303, 3370, 0, 1],
+        [O.GATE_329, 3302, 3370, 0, 1],
+      ],
+      crossX: 3304,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 67,
+      delayedSound: [66, 60],
+    }),
     // Camelot castle's grounds gate (kr_camelot_metalgateclosedl/r), crossed both ways in the user's rsprox captures
     // (local 1001994 ticks 16536-16541, 17415-17419 and 17539-17543, local 1001800 ticks 23184 and 23277; rev 242):
     // Open puts inviswall 38848 on both gate tiles and the nameless open leaves on the tiles north, sound 69
@@ -1000,6 +1125,76 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       operateBeforeMovement: true,
       closeTicks: 2,
       openSoundId: 69,
+    }),
+    // Barbarian Outpost gate (barbariangatel/r 2115/2116), crossed both ways in Bandit-HaxUnit's rsprox capture
+    // AlfredGrimhandsBarcrawl (rev 243, local; ticks 1483-1486 in, 1611-1613 out): on the tick after the player
+    // reaches it, Open puts inviswall 38848 on both gate tiles and inacmetalgateopenl/r (1573/1574) on the tiles
+    // east, sound 71 (iron_door_open), the player steps across, and the gate is back two ticks later. It never stays
+    // open. Alfred Grimhand's Barcrawl keeps outsiders out until the card is handed in (door:toggle).
+    Object.freeze({
+      closed: [
+        [core.CacheDefinitions.getLocId("barbariangatel"), 2545, 3570, 0, 2],
+        [core.CacheDefinitions.getLocId("barbariangater"), 2545, 3569, 0, 2],
+      ],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2545, 3570, 0, 2],
+        [NAMELESS_DOOR_LEAF_IDS.MORT_MYRE_GATE_RIGHT_OPEN, 2546, 3570, 0, 1],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2545, 3569, 0, 2],
+        [NAMELESS_DOOR_LEAF_IDS.MORT_MYRE_GATE_LEFT_OPEN, 2546, 3569, 0, 3],
+      ],
+      crossX: 2546,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    }),
+    // Desert Mining Camp gate (miningcampgateclosedr/l), rsprox recording 3792 ticks 14951-14953: on the tick after the
+    // player reaches it, Open puts inviswall on both gate tiles and inacmetalgateopenr/l (1574/1573) on the tiles east,
+    // sound 71, the player steps across, and the gate is back two ticks later. The Tourist Trap asks for the key
+    // (door:toggle).
+    Object.freeze({
+      closed: [
+        [core.CacheDefinitions.getLocId("miningcampgateclosedr"), 3273, 3028, 0, 2],
+        [core.CacheDefinitions.getLocId("miningcampgateclosedl"), 3273, 3029, 0, 2],
+      ],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3273, 3028, 0, 2],
+        [core.CacheDefinitions.getLocId("inacmetalgateopenr"), 3274, 3028, 0, 3],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3273, 3029, 0, 2],
+        [core.CacheDefinitions.getLocId("inacmetalgateopenl"), 3274, 3029, 0, 1],
+      ],
+      crossX: 3274,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    }),
+    // The camp's prison mine gate and Captain Siad's cell door. Neither is recorded: they swing as the camp's gate and
+    // Shantay's cell door (the same model) do, onto the cache's actionless prison door leaves.
+    Object.freeze({
+      closed: [
+        [core.CacheDefinitions.getLocId("undergroundcellgater"), 3292, 9434, 0, 2],
+        [core.CacheDefinitions.getLocId("undergroundcellgatel"), 3292, 9435, 0, 2],
+      ],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3292, 9434, 0, 2],
+        [core.CacheDefinitions.getLocId("inactiveprisondoor_l"), 3293, 9434, 0, 3],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3292, 9435, 0, 2],
+        [core.CacheDefinitions.getLocId("inactiveprisondoor"), 3293, 9435, 0, 1],
+      ],
+      crossX: 3293,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    }),
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("capt_siad_cell_door"), 3287, 3034, 0, 2]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3287, 3034, 0, 2],
+        [core.CacheDefinitions.getLocId("inactiveprisondoor"), 3288, 3034, 0, 3],
+      ],
+      crossX: 3288,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 71,
     }),
     // Mining Guild doors (mguild_door, mguild_door_inner1/2), rsprox_transcripts/233/03241.txt tick 12674 and
     // 233/03239.txt ticks 581 and 2234: Open puts inviswall 38848 on the doorway and inactivepoordoor (1539) on the
@@ -1193,21 +1388,38 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     }),
-    // Underground Pass, the witch Kardia's door (a full-run recording, ticks 4403-4408): once her cat
-    // is back the player walks in. 3271 swings to the tile west, inviswall 38848 holds the doorway,
-    // sound 62, and the door shuts two ticks later. UndergroundPass.Quest's guard keeps it shut
-    // until then (door:toggle).
-    Object.freeze({
-      closed: [[O.DOOR_107, 2158, 4566, 1, 0]],
-      opened: [
-        [O.DOOR_108, 2157, 4566, 1, 1],
-        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2158, 4566, 1, 0],
-      ],
-      crossX: 2158,
+    // Horror from the Deep's lighthouse doorway (4577), the real one and its copy the quest uses
+    // (capture HorrorFromTheDeep, rev 243, ticks 603-615): the player is put on the near side, then
+    // horror_lighthouse_inactive (4578) stands on the doorway while they step across, with sound 62, and
+    // the doorway is back two ticks later. HorrorFromTheDeep.Quest moves the player and opens it through door:open.
+    ...[[2509, 3636], [2445, 4596]].map(([x, y]) => Object.freeze({
+      closed: [[O.DOORWAY_6, x, y, 0, 3]],
+      opened: [[core.CacheDefinitions.getLocId("horror_lighthouse_inactive"), x, y, 0, 3]],
+      crossY: y,
       carry: true,
       closeTicks: 2,
       openSoundId: 62,
-    }),
+    })),
+    // The strange wall's two far doors under the lighthouse, in the real basement (y 10003) and the
+    // cave copy the quest uses (y 4627). Capture HorrorFromTheDeep ticks 830-833 and 856-860: the
+    // inactive door stands on the tile south, inviswall on the doorway, strangedoor_open (1626), and
+    // both go back two ticks later with strangedoor_close (1625). HorrorFromTheDeep.Quest checks the
+    // wall and the side first, then opens them through door:open.
+    ...[4627, 10003].flatMap((y) => [
+      [O.STRANGE_WALL_3, 2516, "horror_far_right_door_inactive"],
+      [O.STRANGE_WALL_4, 2513, "horror_far_left_door_inactive"],
+    ].map(([id, x, inactive]) => Object.freeze({
+      closed: [[id, x, y, 0, 3]],
+      opened: [
+        [core.CacheDefinitions.getLocId(inactive), x, y - 1, 0, 0],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, x, y, 0, 3],
+      ],
+      crossY: y,
+      carry: true,
+      closeTicks: 2,
+      openSoundId: 1626,
+      closeSoundId: 1625,
+    }))),
     // Sheep Herder's pen gate (plaguesheep_gatel/r): 12 openings in six local recordings, e.g. 1001592
     // tick 22511 and 1001677 tick 6574. The opener steps across, inviswall 38848 goes on both gate
     // tiles and the open leaves on 2595-2596,3362, and the gate is back two ticks later, so nobody
@@ -1653,6 +1865,13 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     [O.DOOR_80, { open: O.DOOR_81 }],
     [NAMELESS_DOOR_LEAF_IDS.PLAGUE_HOUSE_DOOR, { open: NAMELESS_DOOR_LEAF_IDS.PLAGUE_HOUSE_DOOR_OPEN, openSoundId: 81 }],
     [O.DOOR_78, { open: O.DOOR_79, openSoundId: 67 }],
+    // Zemouregal's Base's two mist gates (dov_base_gate_closed_1/2 at 3536,4571 and 3540,4597; the user's
+    // revision 243 Defender of Varrock recording, ticks 1613-1615 and 1938-1940): inviswall on the gate's
+    // tile, dov_base_gate_open on the tile west turned a quarter, sound 71, shut two ticks later. A family,
+    // so the gates of a player's own copy of the base work as the map's do. DefenderOfVarrock.Quest decides
+    // who may pass (door:toggle).
+    [O.GATE_290, { open: NAMELESS_DOOR_LEAF_IDS.DOV_BASE_GATE_OPEN, openSoundId: 71 }],
+    [O.GATE_291, { open: NAMELESS_DOOR_LEAF_IDS.DOV_BASE_GATE_OPEN, openSoundId: 71 }],
   ].map(([closed, family]) => [closed, Object.freeze({ openSoundId: 62, closeTicks: 2, ...family })]));
   DOUBLE_DOOR_FAMILY_IDS_BY_ID = new Map(
     DOUBLE_DOOR_ID_FAMILIES.flatMap((familyIds) =>
@@ -1705,6 +1924,15 @@ const OPEN_OBJECT_STATES = new Map();
 const OPEN_PASS_THROUGH_GATES = new Set();
 // Pass-through gates whose opener is held through their crossDelay; other clicks wait for it.
 const PENDING_PASS_THROUGH_GATES = new Set();
+// standOnRow openers between the Push and the start of their hold: clicks that would walk them elsewhere
+// are ignored (as movement is during the hold), so the queued step onto the stand tile is the one they take.
+const STAND_STEPPING = new WeakSet();
+// The world clicks that route the player, so would replace that step. Inventory clicks (Eat, prayer) still run.
+const STEP_REPLACING_INPUT = new Set([
+  "move", "world_map_click", "npc_option", "object_option", "world_entity_option", "player_option",
+  "ground_item_action", "item_on_player", "item_on_npc", "item_on_object", "item_on_ground",
+  "spell_on_player", "spell_on_npc", "spell_on_object", "spell_on_ground",
+]);
 const RUNTIME_DOUBLE_DOOR_RECORDS = [];
 const PRIVATE_AREA_IDS = new WeakMap();
 let nextPrivateAreaId = 0;
@@ -2914,12 +3142,54 @@ function handlePassThroughGate(player, objectId, location, object = null, outcom
   // Captured: the opening sound only; the gate shuts silently (1636, 1663, 3220). A strictCrossing
   // gate waits until its crossing step is accepted, so a frozen or held opener opens nothing.
   const sendOpenSound = () => {
-    if (!gate.silent)
-      core.Sounds.sendSound(player, gate.openSoundId == null ? core.Sound.GATE_OPEN : new core.Sound(gate.openSoundId, 1, 0, 0));
+    if (gate.silent) return;
+    core.Sounds.sendSound(player, gate.openSoundId == null ? core.Sound.GATE_OPEN : new core.Sound(gate.openSoundId, 1, 0, 0));
+    // `delayedSound` [id, cycles]: a second synth sent with the opening one, delayed (Bea's gate's gate_close).
+    if (gate.delayedSound) core.Sounds.sendSound(player, new core.Sound(gate.delayedSound[0], 1, gate.delayedSound[1], 0));
   };
-  if (!gate.strictCrossing || gate.crossDelay) sendOpenSound();
-  if (gate.crossDelay) {
-    holdForPassThroughGate(player, gate, z, anchorKey, () => openPassThroughGate(player, gate, x, y, z, privateArea, anchorKey));
+  // Some doors are a retained blocker, not an open/close swap. Reuse the same scoped
+  // ordinary step and cleanup without inventing an open leaf or an auto-close timer.
+  if (gate.retainClosed) {
+    const accepted = stepThroughGate(player, gate, x, y, z);
+    if (outcome) outcome.crossingAccepted = accepted;
+    if (accepted) sendOpenSound();
+    return true;
+  }
+  // standOnRow: an opener beside the wall's end (in reach, off the clicked row) first steps onto the
+  // clicked leaf's tile on their side, so the crossing is straight along the row. The step is queued
+  // on the next tick (the interaction runs after this turn's movement) and the gate's hold starts with it.
+  const stand = gate.standOnRow ? standTileOnRow(player, gate, y, z) : null;
+  if (gate.standOnRow && !stand) return true;
+  const crossDelay = typeof gate.crossDelay === "function" ? gate.crossDelay(stand ?? player.getLocation()) : gate.crossDelay;
+  const open = () => openPassThroughGate(player, gate, x, y, z, privateArea, anchorKey);
+  if (stand && !player.getLocation().equals(stand)) {
+    PENDING_PASS_THROUGH_GATES.add(anchorKey);
+    STAND_STEPPING.add(player);
+    const from = player.getLocation().clone();
+    const step = new core.Task(1, false);
+    step.execute = () => {
+      step.stop();
+      PENDING_PASS_THROUGH_GATES.delete(anchorKey);
+      // An opener who was moved off, logged out or died meanwhile leaves the gate shut.
+      if (player.isRegistered?.() === false || player.getHitpoints?.() === 0 || !player.getLocation().equals(from)) {
+        STAND_STEPPING.delete(player);
+        return;
+      }
+      const queue = player.getMovementQueue();
+      queue.reset();
+      queue.addSteps(stand.clone());
+      // With a hold the sound is on arrival (east side of the odd looking wall); without one, with the swap.
+      if (crossDelay) sendOpenSound();
+      holdForPassThroughGate(player, gate, z, anchorKey, crossDelay || 1, stand,
+        crossDelay ? open : () => { if (open()) sendOpenSound(); });
+    };
+    core.TaskManager.submit(step);
+    if (outcome) outcome.crossingAccepted = false;
+    return true;
+  }
+  if (!gate.strictCrossing || crossDelay) sendOpenSound();
+  if (crossDelay) {
+    holdForPassThroughGate(player, gate, z, anchorKey, crossDelay, stand, open);
     if (outcome) outcome.crossingAccepted = false;
     return true;
   }
@@ -2929,25 +3199,66 @@ function handlePassThroughGate(player, objectId, location, object = null, outcom
   return true;
 }
 
-/** Holds the opener still (on the diagonal's corner tile) for the gate's crossDelay, then runs `open`. */
-function holdForPassThroughGate(player, gate, z, anchorKey, open) {
+/** "player:world-input": a standOnRow opener's routing clicks during the stand step are ignored. */
+function holdStandStepInput(event) {
+  const packet = event?.packet;
+  if (!event?.player || !STAND_STEPPING.has(event.player)) return;
+  // The web client sends every item-on-world click as inventory_use_on with a target kind; item-on-item still runs.
+  if (STEP_REPLACING_INPUT.has(packet?.type) || (packet?.type === "inventory_use_on" && packet.target?.kind !== "inventory")) {
+    event.handled = true;
+  }
+}
+
+/**
+ * Holds the opener still (on the diagonal's corner tile) for `ticks`, then runs `open`. With a `stand`
+ * tile (standOnRow) the opener's one queued step onto it is taken first and the hold starts there; an
+ * opener who is not on it when the hold ends leaves the gate shut.
+ */
+function holdForPassThroughGate(player, gate, z, anchorKey, ticks, stand, open) {
   PENDING_PASS_THROUGH_GATES.add(anchorKey);
   if (gate.crossDiagonal) standAtDiagonal(player, gate, z);
   const queue = player.getMovementQueue();
   const wasBlocked = queue.isMovementBlocked() === true;
-  queue.reset();
-  queue.setBlockMovement(true);
-  // Released only while the hold is still ours (MovementQueue.getBlockMovementGeneration).
-  const generation = queue.getBlockMovementGeneration();
-  const hold = new core.Task(gate.crossDelay, false);
+  const stepping = stand != null && !player.getLocation().equals(stand);
+  let generation = null;
+  const block = () => {
+    queue.reset();
+    queue.setBlockMovement(true);
+    // Released only while the hold is still ours (MovementQueue.getBlockMovementGeneration).
+    generation = queue.getBlockMovementGeneration();
+  };
+  // The step onto the stand tile is taken in this turn's movement; the hold begins on the next tick.
+  if (stepping && ticks > 1) {
+    const settle = new core.Task(1, false);
+    settle.execute = () => { settle.stop(); STAND_STEPPING.delete(player); block(); };
+    core.TaskManager.submit(settle);
+  } else if (!stepping) {
+    block();
+  }
+  const hold = new core.Task(ticks, false);
   hold.execute = () => {
     hold.stop();
     PENDING_PASS_THROUGH_GATES.delete(anchorKey);
-    if (!wasBlocked && queue.getBlockMovementGeneration() === generation) queue.setBlockMovement(false);
-    // An opener who logged out (or died) while held leaves the door shut.
-    if (player.isRegistered?.() !== false && player.getHitpoints?.() !== 0) open();
+    STAND_STEPPING.delete(player);
+    if (generation != null && !wasBlocked && queue.getBlockMovementGeneration() === generation) queue.setBlockMovement(false);
+    // An opener who logged out (or died) while held, or never reached the stand tile, leaves it shut.
+    if (player.isRegistered?.() === false || player.getHitpoints?.() === 0) return;
+    if (stand && !player.getLocation().equals(stand)) return;
+    open();
   };
   core.TaskManager.submit(hold);
+}
+
+/**
+ * The clicked leaf's tile on the opener's side of a crossX gate, or null when the opener is not on it
+ * or one orthogonal step from it on that side.
+ */
+function standTileOnRow(player, gate, y, z) {
+  const here = player.getLocation();
+  if (gate.crossX == null || here.getZ() !== z) return null;
+  const standX = here.getX() < gate.crossX ? gate.crossX - 1 : gate.crossX;
+  const steps = Math.abs(here.getX() - standX) + Math.abs(here.getY() - y);
+  return steps <= 1 ? cloneLocation(standX, y, z) : null;
 }
 
 /** Swaps the gate open, steps the player across and shuts it `closeTicks` later. */
@@ -2964,6 +3275,8 @@ function openPassThroughGate(player, gate, x, y, z, privateArea, anchorKey) {
     OPEN_PASS_THROUGH_GATES.delete(anchorKey);
     if (privateArea?.isDestroyed?.()) return;
     swapLocs(gate.opened, gate.closed, privateArea);
+    // `closeSoundId`: a gate whose closing has its own sound (the strange wall's strangedoor_close).
+    if (gate.closeSoundId != null) core.Sounds.sendSound(player, new core.Sound(gate.closeSoundId, 1, 0, 0));
   };
   core.TaskManager.submit(task);
   return true;
@@ -2982,6 +3295,12 @@ function toggleDoor({ player, object, objectId, definition, location, clickType 
   return handleMappedDoor(player, object, definition?.id ?? objectId, location);
 }
 
+/** Push on a wall that is a PASS_THROUGH_GATES entry; any other pushed wall falls through. */
+function pushPassThroughWall({ player, object, objectId, location }) {
+  if (!player || !object || !location) return false;
+  return handlePassThroughGate(player, objectId, location, object);
+}
+
 /** Key-on-object and other content request an Open, never toggle an open door shut. */
 function requestDoorOpen(event) {
   if (event.handled || !event.player || !event.object) return;
@@ -2990,6 +3309,15 @@ function requestDoorOpen(event) {
   const definition = core.ObjectDefinition.forPlayer(objectId, event.player) ?? event.object.getDefinition();
   // A pass-through gate may have no "Open" of its own (the troll prison door is "Unlock").
   const gateOutcome = {};
+  const gate = passThroughGateAt(objectId, location.getX(), location.getY(), location.getZ());
+  const ownArea = event.object.getPrivateArea?.() ?? null;
+  if (gate?.holdOpenOnRequest && ownArea) {
+    // A scene staging the door in its own area: it walks its actors through, and the area takes the leaves with it.
+    swapLocs(gate.closed, gate.opened, ownArea);
+    core.Sounds.sendSound(event.player, new core.Sound(gate.openSoundId, 1, 0, 0));
+    event.handled = true;
+    return;
+  }
   if (handlePassThroughGate(event.player, objectId, location, event.object, gateOutcome)) {
     event.handled = true;
     event.crossingAccepted = gateOutcome.crossingAccepted;
@@ -3085,8 +3413,11 @@ module.exports = {
       // Some gates (e.g. 60760/60763) expose "Release" instead of "Open".
       api.onObjectInteraction(name, { Open: toggleDoor, Close: toggleDoor, Release: toggleDoor });
     }
+    // Pushed walls that are pass-through gates (Edgeville Dungeon's odd looking wall).
+    api.onObjectInteraction("Odd looking wall", { Push: pushPassThroughWall });
     api.onRegionLoaded(({ regionId }) => reapplyOpenDoorsForRegion(regionId));
     api.onServerStartup(registerWallDoorRoutes);
+    api.onCustomEvent("player:world-input", holdStandStepInput);
     api.onCustomEvent("door:open", requestDoorOpen);
     api.onCustomEvent("door:state", readDoorState);
     api.persistAttribute(WALK_OVER_ATTRIBUTE, null);

@@ -3,12 +3,14 @@ const TASK = "claim-buckets-of-sand-from-bert-in-yanille";
 const QUEST_STAGE_ATTRIBUTE = "quest.hand_in_the_sand.stage";
 const INTRO_SEEN_ATTRIBUTE = "ardougne-bert-sand:intro-seen";
 const LAST_DELIVERY_ATTRIBUTE = "ardougne-bert-sand:last-delivery";
+const ENABLED_ATTRIBUTE = "ardougne-bert-sand:enabled";
 const QUEST_COMPLETE_STAGE = 160;
 const SAND_AMOUNT = 84;
 const BANK_SPACE_CONDITION_ID = "C_Ed6h";
 const INTRO_MESSAGE_ID = "Z7jI9d";
 const INTRO_VARIANT = "after-the-hand-in-the-sand";
 const DAILY_VARIANT = "subsequent-times-following-completion-of-the-hand-in-the-sand";
+const DISABLED_VARIANT = "subsequent-times-following-completion-of-the-hand-in-the-sand-if-sand-deliveries-are-disabled";
 
 function isComplete(player) {
   return Number(player?.getAttribute?.(QUEST_STAGE_ATTRIBUTE)) >= QUEST_COMPLETE_STAGE;
@@ -42,7 +44,9 @@ function today(now = () => new Date()) {
 function selectVariant({ player, npcId }, api) {
   if (npcId !== api.core.NpcIdentifiers.BERT && npcId !== api.core.NpcIdentifiers.BERT_2) return null;
   if (!isComplete(player)) return null;
-  return player.getAttribute(INTRO_SEEN_ATTRIBUTE) === true ? DAILY_VARIANT : INTRO_VARIANT;
+  if (player.getAttribute(INTRO_SEEN_ATTRIBUTE) !== true) return INTRO_VARIANT;
+  if (player.getAttribute(ENABLED_ATTRIBUTE) === false) return DISABLED_VARIANT;
+  return DAILY_VARIANT;
 }
 
 function onDialogueVariant(api, event) {
@@ -73,8 +77,16 @@ function onDialogueAction(event) {
   if (stepId === INTRO_MESSAGE_ID) player.setAttribute(INTRO_SEEN_ATTRIBUTE, true);
 }
 
+function onDialogueLine(api, { player, npcId, text }) {
+  if (!player || !isComplete(player)) return;
+  if (npcId !== api.core.NpcIdentifiers.BERT && npcId !== api.core.NpcIdentifiers.BERT_2) return;
+  if (text === "I no longer want sand deliveries.") player.setAttribute(ENABLED_ATTRIBUTE, false);
+  if (text === "I'd like daily sand deliveries again.") player.setAttribute(ENABLED_ATTRIBUTE, true);
+}
+
 function sandOption(api, now, { player, npcId }) {
   if (npcId !== api.core.NpcIdentifiers.BERT_2 || !isComplete(player)) return false;
+  if (player.getAttribute(ENABLED_ATTRIBUTE) === false) return true;
   if (payClaim(api, player, now)) {
     player.sendMessage("Bert delivers the sand to your bank.");
   } else if (player.getAttribute(LAST_DELIVERY_ATTRIBUTE) === today(now)) {
@@ -90,11 +102,13 @@ function sandOption(api, now, { player, npcId }) {
 function register(api, options = {}) {
   api.persistAttribute(INTRO_SEEN_ATTRIBUTE, false);
   api.persistAttribute(LAST_DELIVERY_ATTRIBUTE);
+  api.persistAttribute(ENABLED_ATTRIBUTE, true);
 
   api.onNpcDialogueVariant(onDialogueVariant.bind(null, api));
   api.onNpcDialogueCondition(onDialogueCondition.bind(null, api, options.now));
   api.onCustomEvent("npc-dialogue:condition", onDialogueConditionEvent.bind(null, api, options.now));
   api.onCustomEvent("npc-dialogue:action", onDialogueAction);
+  api.onCustomEvent("npc-dialogue:line", onDialogueLine.bind(null, api));
   api.onCustomEvent("sand-pit:filled", onSandPitFilled.bind(null, api));
   api.onNpcInteraction("Bert", { Sand: sandOption.bind(null, api, options.now) });
 }
@@ -108,6 +122,7 @@ function onSandPitFilled(api, { player, objectId, location }) {
 
 function payClaim(api, player, now) {
   const day = today(now);
+  if (player.getAttribute(ENABLED_ATTRIBUTE) === false) return false;
   if (player.getAttribute(LAST_DELIVERY_ATTRIBUTE) === day || !hasDeliverySpace(api, player)) return false;
   const bank = deliveryBank(api, player);
   if (!bank) return false;
@@ -148,5 +163,5 @@ module.exports = {
   _test: { isComplete, isUltimateIronman, bankTabs, deliveryBank, hasDeliverySpace, selectVariant, today, payClaim, onSandPitFilled,
     QUEST_STAGE_ATTRIBUTE, INTRO_SEEN_ATTRIBUTE, LAST_DELIVERY_ATTRIBUTE, BANK_SPACE_CONDITION_ID,
     SAND_AMOUNT,
-    INTRO_MESSAGE_ID, INTRO_VARIANT, DAILY_VARIANT },
+    INTRO_MESSAGE_ID, INTRO_VARIANT, DAILY_VARIANT, DISABLED_VARIANT, ENABLED_ATTRIBUTE },
 };

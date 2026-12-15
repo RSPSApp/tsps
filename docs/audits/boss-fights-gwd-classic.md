@@ -222,7 +222,7 @@ Checked (Vorkath, Vorkath/Strategies, Dragonfire/Vorkath):
 
 | Fact | Wiki | Code |
 | --- | --- | --- |
-| Max hits, post-quest | 32 melee, 32 ranged, 30 magic, 80 dragonfire, 121 fireball, 41 rapid fire | `MELEE_MAX/RANGED_MAX/MAGIC_MAX/FIREBALL_MAX/RAPID_MAX` |
+| Max hits, post-quest | 32 melee, 32 ranged, 30 magic, 80 dragonfire, 120 fireball (80-120 on its tile, half one tile away), 41 rapid fire | `MELEE_MAX/RANGED_MAX/MAGIC_MAX/FIREBALL_MIN/FIREBALL_MAX/RAPID_MAX` |
 | Max hits, quest form | 32 melee, **28** ranged, 30 magic, 72 dragonfire | ranged **fixed**; dragonfire still 80 (see "Remaining") |
 | Attack speed | 5 | `ATTACK_SPEED_TICKS = 5` |
 | Pattern | six standards, one special, six standards, the other special | `STANDARDS_BEFORE_SPECIAL = 6`, alternating specials |
@@ -274,7 +274,9 @@ The `Shared.Vorkath.js` header's claim of 61 recordings could not be re-checked 
   (`Math.random() < 0.5`); the Wiki only says it inflicts venom, and the capture cannot show a rate
   once the player is already venomed.
 * **Vorkath's first special** follows five standard attacks in the recordings (the code's
-  `FIRST_SPECIAL_HEAD_START = 1`) while the Wiki says six; the capture-derived value is kept.
+  `FIRST_SPECIAL_HEAD_START = 1`) while the Wiki says six. Both hold: she spends her first turn
+  when nobody attacks her on it (the earlier captures, five standards), and answers a player who
+  does (three live kills, 2026-12-08, six standards; docs/vorkath.md).
 * **Dagannoth Supreme's splash**: the Wiki's "6x6 area around his target" cannot be a symmetric box
   around a single tile; the code uses radius 3 (7x7) and notes the facing nuance as a follow-up.
   Capture 3433 has no projectile packets, so it cannot settle it.

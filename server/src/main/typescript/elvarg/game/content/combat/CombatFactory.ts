@@ -56,6 +56,7 @@ import { PoisonType } from "../../task/impl/CombatPoisonEffect";
 import { CombatConstants } from "./CombatConstants";
 import { Wilderness } from "../wilderness/Wilderness";
 import { PluginManager } from "../../../plugins/PluginManager";
+import { resolveChatHighlights } from "../../../net/protocol/ClientProtocol";
 import type { PluginCanAttackDecision } from "../../../plugins/PluginTypes";
 import { applyIncomingDamageModifiers } from "./EquipmentEffects";
 import { ServerPerf } from "../../../util/ServerPerf";
@@ -340,7 +341,8 @@ export class CombatFactory {
             : hit.getCombatType();
         if (!bypassProtection && protectionType !== undefined) {
             if (PrayerHandler.isProtecting(victim, protectionType)) {
-                const reduction = CombatFactory.protectionPrayerFactor(attacker, victim);
+                const share = typeof hit.getProtectionShare === "function" ? hit.getProtectionShare() : undefined;
+                const reduction = share ?? CombatFactory.protectionPrayerFactor(attacker, victim);
                 // The prayer takes its share of each roll before the cap to the victim's health: the
                 // splats share what the unprotected hit would have dealt, so a later splat can use
                 // the health an earlier, now smaller, one leaves.
@@ -570,13 +572,22 @@ export class CombatFactory {
         }
     }
 
+    /**
+     * A target teleported this tick, out of reach until it is placed. Not an NPC moved in view without the jump
+     * flag (NPC.teleportInView): clients walk it over the tick, and live lets it be fought on the way (the Abyssal
+     * Sire's walks: attacked and hit mid-walk in the rev 243 recording; Wiki, Poll 84: hits on it then are halved).
+     */
+    static beingPlaced(target: Mobile): boolean {
+        return target.isNeedsPlacement() && !(target.isNpc() && target.getAsNpc().isTeleportingWithoutJump?.() === true);
+    }
+
     static validTarget(attacker: Mobile, target: Mobile) {
         if (attacker == null || target == null || attacker === target) {
             return false;
         }
         if (!target.isRegistered() || !attacker.isRegistered() || attacker.getHitpoints() <= 0
             || target.getHitpoints() <= 0 || attacker.isUntargetable() || target.isUntargetable()
-            || attacker.isNeedsPlacement() || target.isNeedsPlacement()
+            || attacker.isNeedsPlacement() || CombatFactory.beingPlaced(target)
             || attacker.isTeleportingReturn() || target.isTeleportingReturn()
             || (attacker.isPlayer() && attacker.getAsPlayer().isDyingReturn())
             || (target.isPlayer() && target.getAsPlayer().isDyingReturn())
@@ -1038,7 +1049,7 @@ export class CombatFactory {
             return;
         }
 
-        if (target.isUntargetable() || target.isNeedsPlacement()) {
+        if (target.isUntargetable() || CombatFactory.beingPlaced(target)) {
             // If target is teleporting or needs placement, don't register the hit.
             return;
         }
@@ -1117,7 +1128,7 @@ export class CombatFactory {
         }
 
         // If target is teleporting or needs placement, don't continue to add the hit.
-        if (target.isUntargetable() || target.isNeedsPlacement()) {
+        if (target.isUntargetable() || CombatFactory.beingPlaced(target)) {
             return;
         }
 
@@ -1155,6 +1166,8 @@ export class CombatFactory {
             combatType !== CombatType.MELEE &&
             target.getBlockAnim() >= 0 &&
             method?.playsBlockAnimation?.() !== false &&
+            // An Ancient spell queued its victims' blocks at the cast (MagicCombatMethod.queueAncientImpact).
+            resolvedHit.getQueuedImpact?.().block !== true &&
             target.getHitpoints() >
                 target.getCombat().getHitQueue().getQueuedDamage() + damage
         ) {
@@ -1235,7 +1248,7 @@ export class CombatFactory {
                     const poisoned = CombatFactory.poisonEntity(
                         target,
                         poisonSeverity,
-                        poisonType === PoisonType.VENOM ? 2 : 1
+                        poisonType === PoisonType.VENOM ? 2 : 1,
                     );
                     // Fumus' Vow (Ruinous Powers): the poison's first hit lands at once, a fifth of its severity, when
                     // the poison took (Wiki: also on a re-poison over a lower severity).
@@ -1321,7 +1334,7 @@ export class CombatFactory {
             // must read castSpell or it would award no Magic XP at all.
             if ((player.getCombat().getCastSpell() ?? player.getCombat().getPreviousCast()) != null) {
                 if (hit.isAccurate() && !defensiveMagicSplit) {
-                    player.getSkillManager().addExperience(Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 2, true);
+                    CombatFactory.awardCombatExperience(player, target, Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 2);
                 }
             }
         }
@@ -1332,7 +1345,7 @@ export class CombatFactory {
         }
 
         // Add hp xp (1.33/damage)
-        player.getSkillManager().addExperience(Skill.HITPOINTS, (hitDamage * OSRS_DAMAGE_XP) / 3, true);
+        CombatFactory.awardCombatExperience(player, target, Skill.HITPOINTS, (hitDamage * OSRS_DAMAGE_XP) / 3);
 
         // Magic xp was already added
         if (hit.getCombatType() === CombatType.MAGIC) {
@@ -1340,8 +1353,8 @@ export class CombatFactory {
                 return;
             }
             // Defensive casting is not an even split: 1.33 magic / 1.0 defence.
-            player.getSkillManager().addExperience(Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 3, true);
-            player.getSkillManager().addExperience(Skill.DEFENCE, hitDamage, true);
+            CombatFactory.awardCombatExperience(player, target, Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 3);
+            CombatFactory.awardCombatExperience(player, target, Skill.DEFENCE, hitDamage);
             return;
         }
 
@@ -1352,8 +1365,15 @@ export class CombatFactory {
             if (!skill) {
                 continue;
             }
-            player.getSkillManager().addExperience(skill, (hitDamage * OSRS_DAMAGE_XP) / exp.length, true);
+            CombatFactory.awardCombatExperience(player, target, skill, (hitDamage * OSRS_DAMAGE_XP) / exp.length);
         }
+    }
+
+    public static awardCombatExperience(player: Player, target: Mobile, skill: Skill, experience: number): void {
+        const award = { player, target, skill, experience, multiplier: 1 };
+        PluginManager.emitCustomEvent("combat:experience", award);
+        const multiplier = Number.isFinite(award.multiplier) && award.multiplier >= 0 ? award.multiplier : 1;
+        player.getSkillManager().addExperience(skill, experience * multiplier, true);
     }
 
     public static isAttacking(character: Mobile): boolean {
@@ -1766,7 +1786,9 @@ export class CombatFactory {
                 return;
             }
 
-            if (target.isNpc()) {
+            // Not on a killing hit, whose damage is queued by now: the NPC still takes this tick's step and its
+            // death animation waits for it (NPCDeathTask).
+            if (target.isNpc() && target.getHitpoints() > target.getCombat().getHitQueue().getQueuedDamage()) {
                 target.getMovementQueue().reset();
             }
             // OSRS flinch: whoever was not already mid-fight waits half an attack
@@ -1913,11 +1935,11 @@ export class CombatFactory {
         Sounds.sendSound(player, Sound.PRAYER_REDEMPTION_HEAL);
         skills.setCurrentLevels(Skill.PRAYER, 0);
         skills.setCurrentLevels(Skill.HITPOINTS, hitpoints + Math.floor(skills.getMaxLevel(Skill.PRAYER) / 4));
-        player.sendMessage("You have run out of Prayer points!");
-        // One switch-off sound, as before with Redemption alone, and not one more on the
-        // same tick for every other prayer that was on.
-        PrayerHandler.deactivatePrayers(player, false);
-        Sounds.sendSound(player, Sound.PRAYER_TURN_OFF);
+        // Live: only Redemption goes off with the heal, without a message or switch-off sound. The
+        // other prayers stay on until processDrain's counter next fills (docs/prayer-drain.md).
+        player.setPrayerRunOutDeferred(true);
+        PrayerHandler.deactivatePrayer(player, PrayerHandler.REDEMPTION, false);
+        PrayerHandler.deactivatePrayer(player, PrayerHandler.VINDICATION, false);
     }
 
     /** Smite drains a quarter of the damage dealt from the target's Prayer, rounded down (Wiki: Smite). */
@@ -1959,8 +1981,11 @@ export class CombatFactory {
             return true;
         }
 
-        // rsprox_transcripts/229/02760.txt:7555 (and 227/00096:101707): a bow with nothing in the ammo slot.
+        // A crossbow, ballista or thrown weapon with nothing to fire (rsprox 229/02760 and 227/00096).
         const NO_AMMO = "There is no ammo left in your quiver.";
+        // A bow with an empty ammo slot (live rev 243, 2026-12-07): the next attack after the last arrows leave.
+        const BOW_NEEDS_ARROWS = resolveChatHighlights("@mes_hl_red@You'll need to equip some suitable arrows to use the bow you're holding.</col>");
+        const emptyAmmo = () => reject(CombatFactory.firesArrows(rangedWeapon) ? BOW_NEEDS_ARROWS : NO_AMMO);
         // rsprox 230/00356.txt:8615 "You can't use that ammo with your crossbow.", 227/00550.txt:395792 "...your bow.".
         const wrongAmmo = () => {
             const weaponName = String(player.getEquipment().getItems()[Equipment.WEAPON_SLOT].getDefinition().getName() ?? "");
@@ -1973,12 +1998,13 @@ export class CombatFactory {
             if (!CombatFactory.usesWeaponSlotAmmo(rangedWeapon) && slotItem != null && slotItem.getId() !== -1 && slotItem.getAmount() > 0) {
                 return wrongAmmo();
             }
-            return reject(NO_AMMO);
+            return emptyAmmo();
         }
 
         if (CombatFactory.usesWeaponSlotAmmo(rangedWeapon)) {
             const weaponSlotItem = player.getEquipment().getItems()[Equipment.WEAPON_SLOT];
             if (weaponSlotItem.getId() == -1 || weaponSlotItem.getAmount() < amountRequired) {
+                // Accepted until a capture replaces it.
                 return reject("You don't have the required amount of ammunition to fire that.");
             }
             return true;
@@ -1986,9 +2012,9 @@ export class CombatFactory {
 
         let ammoSlotItem = player.getEquipment().getItems()[Equipment.AMMUNITION_SLOT];
         if (ammoSlotItem.getId() == -1 || ammoSlotItem.getAmount() <= 0) {
-            return reject(NO_AMMO);
+            return emptyAmmo();
         }
-        // Some, but fewer than the weapon fires at once (a dark bow's two): no recording, our wording.
+        // A dark bow special needs two arrows. One arrow is refused with this line until a capture replaces it.
         if (ammoSlotItem.getAmount() < amountRequired) {
             return reject("You don't have the required amount of ammunition to fire that.");
         }
@@ -2024,7 +2050,7 @@ export class CombatFactory {
      * @param delayTicks the shot's flight time in ticks. The shot is rolled and paid now, as the
      *   worn count drops on the firing tick; only the floor drop waits until the projectile lands.
      */
-    public static decrementAmmo(player: Player, pos: Location, amount: number, delayTicks = 0) {
+    public static decrementAmmo(player: Player, pos: Location, amount: number, delayTicks = 0, target?: Mobile) {
         // Get the ranged weapon data
         const rangedWeapon = player.getCombat().getRangedWeapon();
 
@@ -2037,7 +2063,7 @@ export class CombatFactory {
         }
 
         // Plugin-owned ammunition (toxic blowpipe scales, the Gauntlet's bows) consumes itself.
-        if (PluginManager.decrementRangedAmmo(player, pos, amount, delayTicks)) {
+        if (PluginManager.decrementRangedAmmo(player, pos, amount, delayTicks, target)) {
             return;
         }
 
@@ -2120,7 +2146,7 @@ export class CombatFactory {
         // Content may keep some shots out of the roll altogether (a league relic): `saved` of
         // `amount` are neither broken nor dropped. The device's recovery applies to the rest.
         // `extra`: shots the content gives back on top (Demonic Pacts' Regenerate above 100%), added to the same stack.
-        const saving = { player, itemId: ammoItem.getId(), amount, saved: 0, extra: 0 };
+        const saving = { player, target, itemId: ammoItem.getId(), amount, saved: 0, extra: 0 };
         PluginManager.emitCustomEvent("ranged:ammo-saving", saving);
         const rolled = amount - Math.min(amount, Math.max(0, saving.saved | 0));
         const extra = Math.max(0, saving.extra | 0);
@@ -2156,8 +2182,8 @@ export class CombatFactory {
         // If we are at 0 ammo remove the item from the equipment completely.
         if (ammoItem.getAmount() <= 0) {
             // The last arrow or bolt goes without a line (rsprox_transcripts/227/00096.txt:101682: the slot
-            // clears, and only the next attempt says "There is no ammo left in your quiver."). Thrown weapons
-            // keep theirs: no recording shows the last one go.
+            // clears). The next attempt is the empty-slot line. The last thrown weapon says this until a
+            // capture replaces it.
             if (slot == Equipment.WEAPON_SLOT) player.sendMessage("You have run out of ammunition!");
             player.getEquipment().set(slot, new Item(-1));
 
@@ -2195,6 +2221,12 @@ export class CombatFactory {
         } else {
             apply();
         }
+    }
+
+    /** A bow whose ammunition is arrows. The empty-slot line names the bow and the arrows. */
+    private static firesArrows(rangedWeapon: RangedWeapon): boolean {
+        const ammo = rangedWeapon?.getAmmunitionData?.() ?? [];
+        return ammo.includes(Ammunition.BRONZE_ARROW) || ammo.includes(Ammunition.RUNE_ARROW);
     }
 
     private static usesWeaponSlotAmmo(rangedWeapon: RangedWeapon): boolean {

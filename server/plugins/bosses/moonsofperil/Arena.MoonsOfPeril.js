@@ -45,6 +45,7 @@ function areaClass(moon) {
     postEnter(mobile) {
       if (!mobile.isPlayer?.()) return;
       const player = mobile.getAsPlayer();
+      require("./Spectators.MoonsOfPeril").release(player);
       player.setAttribute(Common.INSIDE_ATTRIBUTE, true);
       begin(player, moon);
     }
@@ -56,6 +57,12 @@ function areaClass(moon) {
       arena?.fights.get(player)?.end({ quiet: logout });
       player.setAttribute(Common.INSIDE_ATTRIBUTE, false);
       if (logout) player.setLocation(Common.location(Common.data.exit));
+    }
+
+    process(mobile) {
+      if (!mobile.isPlayer?.()) return;
+      const fight = Cycle.arenaOf(moon)?.fights.get(mobile.getAsPlayer());
+      if (fight && !fight.ended && !fight.killed) fight.special?.afterMovement?.(fight);
     }
 
     canAttack(attacker, target) {

@@ -104,6 +104,8 @@ export class Player extends Mobile {
     public static readonly FAST_HITPOINTS_REGEN_TICKS = 50;
     /** `stat_boosts_hud_update_restore_up_timer`: (0 restore | 1 Rapid Restore, period, ticks left). */
     private static readonly RESTORE_UP_TIMER_SCRIPT = 4517;
+    /** `health_regen_timer`: [period ticks, start tick]. The hitpoints orb draws its ring from this. */
+    private static readonly HEALTH_REGEN_TIMER_SCRIPT = 4716;
     /** The overlay's timers are resent every quarter of the restore cycle. */
     private static readonly RESTORE_TIMER_SEND_TICKS = 25;
     /**
@@ -181,7 +183,8 @@ export class Player extends Mobile {
     /**
      * Whether the player's tile blocks NPC movement. Live (LostCity's PLAYER_OCC): a player who
      * has not moved or teleported since logging in does not block NPCs yet - they walk through -
-     * so a login defers it until the first move. Only NPC movement reads it.
+     * so a login defers it until the first move, and so does an NPC stepping off the tile the
+     * player stands on (World.clearPlayerFlag). Only NPC movement reads it.
      */
     private occupiesTile = true;
 
@@ -218,6 +221,8 @@ export class Player extends Mobile {
      * PrayerHandler.processDrain each tick.
      */
     private prayerActivatedThisTick = false;
+    /** A Redemption heal took Prayer to 0: the other prayers stay on until the drain counter next fills. */
+    private prayerRunOutDeferred = false;
     private spellbook: MagicSpellbook = MagicSpellbook.NORMAL;
 
     // Skilling
@@ -707,19 +712,18 @@ export class Player extends Mobile {
         if (this.hitpointsTimerStart < 0 || rapidHeal !== this.rapidHealWasActive || rejuvenation !== this.rejuvenationWasActive) this.restartHitpointsTimer(cycle);
         this.rapidHealWasActive = rapidHeal;
         this.rejuvenationWasActive = rejuvenation;
+        // Gear answers once per countdown, again after an equipment change: { fast } halves it,
+        // { amount } is what one regen heals. Asking at the start is what the orb's ring is sent.
+        this.syncHitpointsRegen(rapidHeal);
         const elapsed = cycle - this.hitpointsTimerStart;
         if (elapsed < Player.FAST_HITPOINTS_REGEN_TICKS) return;
         const current = skills.getCurrentLevel(Skill.HITPOINTS);
         const max = skills.getMaxLevel(Skill.HITPOINTS);
+        const regen = this.hitpointsRegen;
+        if (!regen) return;
         if (current < max) {
-            // Gear answers once per countdown, again after an equipment change: { fast } halves it,
-            // { amount } is what one regen heals.
-            if (this.hitpointsRegen === null) {
-                this.hitpointsRegen = { player: this, fast: rapidHeal, amount: 1 };
-                PluginManager.emitCustomEvent("stats:hitpoints-regen", this.hitpointsRegen);
-            }
-            if (!this.hitpointsRegen.fast && elapsed < Player.STAT_RESTORE_TICKS) return;
-            skills.increaseCurrentLevel(Skill.HITPOINTS, this.hitpointsRegen.amount, max);
+            if (!regen.fast && elapsed < Player.STAT_RESTORE_TICKS) return;
+            skills.increaseCurrentLevel(Skill.HITPOINTS, regen.amount, max);
         } else if (elapsed < Player.STAT_RESTORE_TICKS) {
             return;
         } else if (current > max && !this.isPlayerBot()) {
@@ -729,6 +733,25 @@ export class Player extends Mobile {
             if (pause.allowed) skills.decreaseCurrentLevel(Skill.HITPOINTS, 1, max);
         }
         this.restartHitpointsTimer(cycle);
+        this.syncHitpointsRegen(rapidHeal);
+    }
+
+    /**
+     * One answer for this countdown. The hitpoints orb's ring (`health_regen_timer`, script 4716)
+     * is [period, start tick], the same clock as the heal: 50 ticks when the answer is fast and
+     * Hitpoints are not above base, otherwise 100. Overheal still decays once a minute.
+     */
+    private syncHitpointsRegen(rapidHeal: boolean): void {
+        if (this.hitpointsRegen !== null) return;
+        this.hitpointsRegen = { player: this, fast: rapidHeal, amount: 1 };
+        PluginManager.emitCustomEvent("stats:hitpoints-regen", this.hitpointsRegen);
+        if (!this.getSession()) return;
+        const skills = this.getSkillManager();
+        const aboveBase = skills.getCurrentLevel(Skill.HITPOINTS) > skills.getMaxLevel(Skill.HITPOINTS);
+        const period = this.hitpointsRegen.fast && !aboveBase
+            ? Player.FAST_HITPOINTS_REGEN_TICKS
+            : Player.STAT_RESTORE_TICKS;
+        this.getPacketSender().sendClientScript(Player.HEALTH_REGEN_TIMER_SCRIPT, period, this.hitpointsTimerStart);
     }
 
     /**
@@ -982,14 +1005,11 @@ export class Player extends Mobile {
      * OSRS hard interruption for item actions inside the inventory: clears the queued
      * interaction (combat target or walk-to callback) but leaves the walk queue intact,
      * so the player keeps walking to the clicked destination without completing the
-     * action. osrs-docs: Entity Interactions - Interruptions.
-     *
-     * `keepCombatTarget` leaves an attack running: a weapon or armour switch from the inventory
-     * does not end the fight on live, so the next swing comes off the old weapon's cooldown with
-     * no new click (rsprox captures, docs/weapon-switching.md).
+     * action. osrs-docs: Entity Interactions - Interruptions. A gear change (Wield/Wear)
+     * drops the attack with the rest (docs/weapon-switching.md).
      */
-    clearPendingAction(keepCombatTarget = false): void {
-        if (!keepCombatTarget) this.getCombat().clearInteraction();
+    clearPendingAction(): void {
+        this.getCombat().clearInteraction();
         TaskManager.cancelWalkToTasks(this.getIndex());
         // Following is an interaction too, so an inventory item action ends it.
         const following = this.getFollowing();
@@ -1573,6 +1593,14 @@ export class Player extends Mobile {
         return activated;
     }
 
+    public isPrayerRunOutDeferred(): boolean {
+        return this.prayerRunOutDeferred;
+    }
+
+    public setPrayerRunOutDeferred(deferred: boolean): void {
+        this.prayerRunOutDeferred = deferred;
+    }
+
     public getLastItemPickup(): TickStopwatch {
         return this.lastItemPickup;
     }
@@ -1831,7 +1859,9 @@ export class Player extends Mobile {
     }
 
     public setCreationMenu(creationMenu: CreationMenu): void {
+        const previous = this.creationMenu;
         this.creationMenu = creationMenu;
+        if (previous && previous !== creationMenu) previous.close?.();
     }
 
     public getDonatorRights(): DonatorRights {

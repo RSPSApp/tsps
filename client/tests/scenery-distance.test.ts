@@ -43,6 +43,31 @@ for (const x of [0, 28, 70]) {
 }
 assert.equal(edgeDraws, 3, "non-HD terrain inside player visibility must survive every camera orbit");
 
+// Large scenery batches completely outside the camera/light volume should do one
+// conservative check, even when every individual alpha range has its own bounds.
+const foliage = Array.from({ length: 160 }, (_, i) => {
+    const range = newDrawRange(i * 12, 3);
+    range.bounds = [i % 16, -3, Math.floor(i / 16), i % 16 + 2, 0, Math.floor(i / 16) + 2];
+    return range;
+});
+const originalFrustum = edgeHost.osrsClient.camera.frustum;
+const originalDistance = edgeHost.getFrameRenderDistanceTiles;
+let cullChecks = 0;
+edgeHost.getFrameRenderDistanceTiles = () => 154;
+edgeHost.osrsClient.camera.frustum = { intersectsBox: () => { cullChecks++; return false; } };
+edgeHost.draw = () => assert.fail("an off-camera batch must not draw");
+drawWithRoofPlaneFilter(edgeHost, {}, foliage, undefined, 3, edgeMap, false, true);
+assert.ok(cullChecks <= 1, "reject an off-camera foliage batch before walking its individual ranges");
+// Missing animation bounds cannot be inferred from the currently empty or
+// offscreen neighbours. Keep those placements on the conservative draw path.
+const unbounded = newDrawRange(160 * 12, 3);
+foliage.push(unbounded);
+edgeHost.draw = (_call: unknown, _ranges: unknown[], indices: number[]) =>
+    assert.deepEqual(indices, [160], "unbounded scenery survives aggregate rejection");
+drawWithRoofPlaneFilter(edgeHost, {}, foliage, undefined, 3, edgeMap, false, true);
+edgeHost.osrsClient.camera.frustum = originalFrustum;
+edgeHost.getFrameRenderDistanceTiles = originalDistance;
+
 const hiddenRoof = newDrawRange(0, 6);
 hiddenRoof.roofTile = [0, 0];
 const visibleRoof = newDrawRange(24, 6);

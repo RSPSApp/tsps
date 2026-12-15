@@ -505,3 +505,19 @@ test("Tess's tooth-pick line takes the artefact, and without it the relic step s
   run(empty);
   assert.equal(Number(empty.getAttribute("quest.the_corsair_curse.thief")), 2);
 });
+
+test("a lost artefact: Tock hands over another and Tess waits for it (Wiki: Tock can replace it)", (t) => {
+  const TOCK = core.NpcIdentifiers.CAPTAIN_TOCK, TESS = core.NpcIdentifiers.CHIEF_TESS, ARTEFACT = 21837;
+  const variant = (player, npcId) => PluginManager.emitNpcDialogueVariant({ player, npcId, npc: null });
+  const give = (player) => PluginManager.emitCustomEvent("npc-dialogue:action", { player, npcId: TOCK, stepId: "yRckkD" });
+  const lost = actor(t, STAGE_INVESTIGATING, [2577, 2838, 1], { "quest.the_corsair_curse.thief": 2 });
+  assert.equal(variant(lost, TOCK), "arsen-s-curse-talking-to-captain-tock");
+  assert.equal(variant(lost, TESS), "arsen-s-curse-talking-to-chief-tess-before-talking-to-captain-tock");
+  give(lost);
+  assert.equal(lost.getInventory().getAmount(ARTEFACT), 1);
+  assert.equal(Number(lost.getAttribute("quest.the_corsair_curse.thief")), 2);
+  assert.equal(variant(lost, TESS), "arsen-s-curse-talking-to-chief-tess-after-talking-to-captain-tock");
+  assert.notEqual(variant(lost, TOCK), "arsen-s-curse-talking-to-captain-tock");
+  give(lost);
+  assert.equal(lost.getInventory().getAmount(ARTEFACT), 1, "a second talk while carrying it gives no copy");
+});

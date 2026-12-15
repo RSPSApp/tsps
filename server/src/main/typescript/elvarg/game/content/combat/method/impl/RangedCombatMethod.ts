@@ -8,6 +8,7 @@ import { Mobile } from "../../../../entity/impl/Mobile";
 import { Animation } from "../../../../model/Animation";
 import { Graphic } from "../../../../model/Graphic";
 import { GraphicHeight } from "../../../../model/GraphicHeight";
+import type { Location } from "../../../../model/Location";
 import { Projectile } from "../../../../model/Projectile";
 import { CrossFloor } from "../../../../CrossFloor";
 import { Sound } from "../../../../Sound";
@@ -47,6 +48,11 @@ export class RangedCombatMethod extends CombatMethod {
 
     /** A special attack's own launch sound; the weapon/ammunition sound is used when unset. */
     protected fireSound(_character: Mobile): Sound | undefined {
+        return undefined;
+    }
+
+    /** A special attack's projectile; the ammunition's travel graphic is used when unset. */
+    protected projectileGraphic(_character: Mobile): number | undefined {
         return undefined;
     }
 
@@ -191,7 +197,7 @@ export class RangedCombatMethod extends CombatMethod {
         for (let index = 0; index < projectiles.length; index++) {
             const projectile = projectiles[index];
             const end = RangedCombatMethod.projectileEnd(projectile, distance, landings[index] ?? landings[0]);
-            const shot = Projectile.createProjectile(character, target, profile?.projectileId ?? ammo.getProjectileId(), projectile.delay, end, projectile.startHeight, projectile.endHeight);
+            const shot = Projectile.createProjectile(character, target, this.projectileGraphic(character) ?? profile?.projectileId ?? ammo.getProjectileId(), projectile.delay, end, projectile.startHeight, projectile.endHeight);
             if (projectile.angle != null) shot.withAngle(projectile.angle);
             if (projectile.progress != null) shot.withProgress(projectile.progress);
             shot.sendProjectile();
@@ -207,12 +213,13 @@ export class RangedCombatMethod extends CombatMethod {
             const flightTicks = Math.max(1, ...hitDelays);
             const landing = { attacker: character, target, location: target.getLocation().clone() };
             PluginManager.emitCustomEvent("ranged:ammo-drop-location", landing);
-            RangedCombatMethod.pendingShots.set(character, { pos: landing.location.clone(), amount: arrows, flightTicks });
+            const ordinaryTarget = character.isSpecialActivated() ? undefined : target;
+            RangedCombatMethod.pendingShots.set(character, { pos: landing.location.clone(), amount: arrows, flightTicks, ordinaryTarget });
         }
     }
 
     /** The shot start() fired, paid once the swing's hits are rolled. */
-    private static readonly pendingShots = new WeakMap<Mobile, { pos: any; amount: number; flightTicks: number }>();
+    private static readonly pendingShots = new WeakMap<Mobile, { pos: Location; amount: number; flightTicks: number; ordinaryTarget?: Mobile }>();
 
     finished(character: Mobile, target: Mobile) {
         super.finished(character, target);
@@ -229,7 +236,7 @@ export class RangedCombatMethod extends CombatMethod {
         const shot = RangedCombatMethod.pendingShots.get(character);
         if (!shot) return;
         RangedCombatMethod.pendingShots.delete(character);
-        if (character.isPlayer()) CombatFactory.decrementAmmo(character.getAsPlayer(), shot.pos, shot.amount, shot.flightTicks);
+        if (character.isPlayer()) CombatFactory.decrementAmmo(character.getAsPlayer(), shot.pos, shot.amount, shot.flightTicks, shot.ordinaryTarget);
     }
 
     /**

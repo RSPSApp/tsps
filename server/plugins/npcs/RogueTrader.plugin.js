@@ -38,7 +38,9 @@
  *
  * The finish (549): the first talk with all three done thanks the player and sets 914, and 914 makes the magic carpets cheaper
  * (MagicCarpets asks "rogue-trader:cheap-flights"). The shop owners' generated remarks require those three errands and Prince Ali Rescue
- * (Wiki, Post-errand task). Not done: the four Alis (6552-6555), whose generated pages are empty.
+ * (Wiki, Post-errand task). The four Alis in Al Kharid (6552-6555, the same pages as 5957-5960) talk from those pages.
+ * "I hear you work for Ali Morrisane..." appears after any Al Kharid merchant is asked about him, and the threat line
+ * after Ellis, the shop assistant, or the shop keeper.
  */
 
 const QuestRuntime = require("../quests/QuestRuntime");
@@ -61,7 +63,8 @@ const MAIN_MODAL = (161 << 16) | 16;
 /** Wiki (Ali's Discount Wares., Junk): one of these, 1/5 each; rsprox 3169 t8287 gave a raw chicken for 10 coins. */
 const JUNK_ITEMS = [1265, 1925, 946, 2138, 590]; // bronze pickaxe, bucket, knife, raw chicken, tinderbox
 const LOCKPICK = 1523;
-const URCHIN_PRICE = 100; // 3170 t724; the Wiki says 300 for a player who did not pay him in The Feud (not implemented)
+const FEUD_FLAGS = "quest.the_feud.flags";
+const FEUD_URCHIN_PAID = 1 << 4; // TheFeud.Quest.js FLAG_URCHIN_PAID
 const OPEN_SOUND = 1227, PICK_FAIL_SOUND = 1228, IMPOSSIBLE_SOUND = 2402;
 let shops, runedoku;
 const talkingTo = new WeakMap(); // the Ali the player is talking to, for the generated page's conversation
@@ -82,12 +85,20 @@ function set(player, key, value) {
   if (get(player, key) === value) return;
   player.setAttribute(STATE, { ...state(player), [key]: value });
   if (VARBITS[key] !== undefined) player.getPacketSender().sendVarbit(VARBITS[key], value);
+  showAlis(player);
 }
 function syncVarbits({ player }) {
   for (const [key, id] of Object.entries(VARBITS)) {
     const value = get(player, key);
     if (value) player.getPacketSender().sendVarbit(id, value);
   }
+  showAlis(player);
+}
+
+/** Wiki (Ali the Smith): the four Alis appear once all three errands are done. desert_alkharid_alis_visible. */
+const ALIS_VISIBLE = 1353;
+function showAlis(player) {
+  if (allDone(player)) player.getPacketSender().sendVarbit(ALIS_VISIBLE, 1);
 }
 
 // --------------------------------------------------------------- dialogue
@@ -501,13 +512,34 @@ const SHOPKEEPER_CONDITIONS = new Map([
   [ZEKE, "After Rogue Trader"],
 ]);
 
+const ASKED_ANY = "If the player has asked any of the Al Kharid merchants about Ali Morrisane:";
+const ASKED_THREAT = "If the player has asked Ellis, the Shop assistant, or the Shop keeper (possibly other Al Kharid merchants as well) about Ali Morrisane:";
+const MERCHANT_ASKS = new Set([
+  "What do you know about Ali Morrisane?",
+  "What can you tell me about Ali Morrisane?",
+  "What do you think of Ali Morrisane?",
+]);
+
 /** Preserve Ali's Captain Dalbur guard; other conditions belong to their own providers. */
 function aliCondition(request) {
+  if (request.text === ASKED_ANY) return get(request.player, "askedMerchant") === 1;
+  if (request.text === ASKED_THREAT) return get(request.player, "askedThreat") === 1;
   if (request.npcId === ALI && /Captain Dalbur/.test(String(request.text))) return false;
   if (SHOPKEEPER_CONDITIONS.has(request.npcId) && SHOPKEEPER_CONDITIONS.get(request.npcId) === request.text) {
     return allDone(request.player) && done("Prince Ali Rescue", request.player);
   }
   return null;
+}
+
+/** Asking a merchant about Ali is what unlocks the four Alis' extra lines. */
+function merchantAsked(event) {
+  if (!MERCHANT_ASKS.has(event.option)) return;
+  const merchants = new Set([DOMMIK, ELLIS, KARIM, ZEKE, AL_KHARID_SHOP_ASSISTANT, AL_KHARID_SHOP_KEEPER]);
+  if (!merchants.has(event.npcId)) return;
+  set(event.player, "askedMerchant", 1);
+  if (event.npcId === ELLIS || event.npcId === AL_KHARID_SHOP_ASSISTANT || event.npcId === AL_KHARID_SHOP_KEEPER) {
+    set(event.player, "askedThreat", 1);
+  }
 }
 
 function onHook(event) {
@@ -619,6 +651,12 @@ function sellerTalk(event) {
   return true;
 }
 
+/** 100 gold after the Feud payment, otherwise the wiki's 300. */
+function urchinPrice(player) {
+  const paid = (Number(player.getAttribute(FEUD_FLAGS)) & FEUD_URCHIN_PAID) !== 0;
+  return paid ? 100 : 300;
+}
+
 function urchinTalk(event) {
   const { player } = event;
   if (!done("The Feud", player) || get(player, "blackjacks") < 2) return false;
@@ -628,12 +666,14 @@ function urchinTalk(event) {
     const { ItemIdentifiers } = core();
     // Paid once: he only repeats the plan (the captured line after the payment, ours here).
     if (get(player, "urchinPaid")) return say(player, scene("bjUrchinPaid").slice(1)), true;
-    play(player, scene("bjUrchin"), () => {
-      if (player.getInventory().getAmount(ItemIdentifiers.COINS) < URCHIN_PRICE) return say(player, wiki("bjUrchinBroke"));
+    const price = urchinPrice(player);
+    const quote = price === 100 ? scene("bjUrchin").at(-1) : wiki("bjUrchinOwes")[0];
+    play(player, [...scene("bjUrchin").slice(0, -1), quote], () => {
+      if (player.getInventory().getAmount(ItemIdentifiers.COINS) < price) return say(player, wiki("bjUrchinBroke"));
       choose(player,
         ["Woah! That's far too much.", () => say(player, [["player", "Woah! That's far too much."]])],
         ["Fair enough, here you go.", () => {
-          player.getInventory().deleteNumber(ItemIdentifiers.COINS, URCHIN_PRICE);
+          player.getInventory().deleteNumber(ItemIdentifiers.COINS, price);
           set(player, "urchinPaid", 1);
           say(player, scene("bjUrchinPaid"));
         }]);
@@ -760,6 +800,7 @@ module.exports = {
     api.onNpcInteraction("Siamun", { "Talk-to": siamunTalk });
     api.onCustomEvent("npc-dialogue:hook", onHook);
     api.onCustomEvent("npc-dialogue:action", aliAction);
+    api.onCustomEvent("npc-dialogue:choice", merchantAsked);
     api.onNpcDialogueCondition(aliCondition);
     api.onPlayerLogin(syncVarbits);
     api.onCustomEvent("shop:sell-price", (request) => {

@@ -263,9 +263,23 @@ test("the freed troll parents take the player back to their son, who hands the I
     "ice-diamond-talking-to-the-troll-parents-after-freeing-them"));
   assert.deepEqual(at(player), [2826, 3809, 2], "still on the bridge while the parents talk");
   assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.ICE_DIAMOND), 0, "not before the child's line");
-  const seen = playThrough(player);
+  // Up to the father's "Let's get out...": Continue on it closes the chat and fades the screen out.
+  const seen = [];
+  while (current(player) && !String(shown(player)).startsWith("Let's get out")) {
+    seen.push(shown(player));
+    player.getDialogueManager().advance();
+  }
+  assert.ok(current(player), seen.join(" | "));
+  player.getDialogueManager().advance();
+  // Capture ticks 8848-8852: moved beside the child three ticks after Continue, his line on the fourth.
+  tick(player, 2);
+  assert.deepEqual(at(player), [2826, 3809, 2], "still on the bridge two ticks on");
+  tick(player, 1);
+  assert.deepEqual(at(player), [2836, 3739, 0], "outside the gate, beside the child (capture tick 8851)");
+  tick(player, 1);
+  seen.push(...playThrough(player));
+  assert.ok(seen.some((text) => text?.startsWith("Mommy! Daddy!")), seen.join(" | "));
   assert.ok(seen.some((text) => text?.startsWith("Here ya go!")), seen.join(" | "));
-  assert.deepEqual(at(player), [2835, 3739, 0], "outside the gate, beside the child");
   assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.ICE_DIAMOND), 1);
   assert.equal(player.getAttribute("desert-treasure-i:ice-diamond-given"), 1);
 });

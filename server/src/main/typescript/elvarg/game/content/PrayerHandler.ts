@@ -97,25 +97,33 @@ export class PrayerHandler {
     /** Set by reading the Deadeye / Mystic vigour prayer scrolls (plugins/skills/PrayerUnlocks.plugin.js). */
     public static readonly DEADEYE_UNLOCKED_ATTRIBUTE = "prayer:deadeye-unlocked";
     public static readonly MYSTIC_VIGOUR_UNLOCKED_ATTRIBUTE = "prayer:mystic-vigour-unlocked";
+    /**
+     * Set while a minigame hands the book out (Last Man Standing, a duel, PvP presets). Not saved:
+     * PrayerUnlocks clears it when the bypass ends, and the client slot follows the unlock varbit.
+     */
+    public static readonly DEADEYE_BYPASS_ATTRIBUTE = "prayer:deadeye-bypass";
+    public static readonly MYSTIC_VIGOUR_BYPASS_ATTRIBUTE = "prayer:mystic-vigour-bypass";
 
     /**
      * Wiki: Deadeye and Mystic Vigour replace Eagle Eye and Mystic Might in the book once learnt.
      * rsprox captures (recs 3273, 3276, 4068): the slot keeps Mystic Might's prayer_allactive bit,
      * varbit and sound, and prayer_mysticvigour follows prayer_mysticmight on and off.
      */
-    private static get UPGRADES(): ReadonlyMap<number, { attribute: string; varbit: number; level: number; name: string }> {
+    private static get UPGRADES(): ReadonlyMap<number, { attribute: string; bypassAttribute: string; varbit: number; level: number; name: string }> {
         return PrayerHandler.upgrades ??= new Map([
-            [PrayerHandler.EAGLE_EYE, { attribute: PrayerHandler.DEADEYE_UNLOCKED_ATTRIBUTE, varbit: 16090, level: 62, name: "Deadeye" }],
-            [PrayerHandler.MYSTIC_MIGHT, { attribute: PrayerHandler.MYSTIC_VIGOUR_UNLOCKED_ATTRIBUTE, varbit: 16091, level: 63, name: "Mystic Vigour" }],
+            [PrayerHandler.EAGLE_EYE, { attribute: PrayerHandler.DEADEYE_UNLOCKED_ATTRIBUTE, bypassAttribute: PrayerHandler.DEADEYE_BYPASS_ATTRIBUTE, varbit: 16090, level: 62, name: "Deadeye" }],
+            [PrayerHandler.MYSTIC_MIGHT, { attribute: PrayerHandler.MYSTIC_VIGOUR_UNLOCKED_ATTRIBUTE, bypassAttribute: PrayerHandler.MYSTIC_VIGOUR_BYPASS_ATTRIBUTE, varbit: 16091, level: 63, name: "Mystic Vigour" }],
         ]);
     }
-    private static upgrades?: ReadonlyMap<number, { attribute: string; varbit: number; level: number; name: string }>;
+    private static upgrades?: ReadonlyMap<number, { attribute: string; bypassAttribute: string; varbit: number; level: number; name: string }>;
 
-    /** The learnt upgrade a book slot's prayer stands for (Deadeye for Eagle Eye ...), or null. */
+    /** The upgrade a book slot stands for (the scroll, or a minigame that hands the book out), or null. */
     private static upgradeOf(character: Mobile, prayerId: number) {
         const upgrade = this.UPGRADES.get(prayerId);
         if (!upgrade || !character.isPlayer()) return null;
-        return character.getAsPlayer().getAttribute(upgrade.attribute) === true ? upgrade : null;
+        const player = character.getAsPlayer();
+        if (player.getAttribute(upgrade.attribute) === true) return upgrade;
+        return player.getAttribute(upgrade.bypassAttribute) === true ? upgrade : null;
     }
 
     /** Deadeye is on: Eagle Eye's slot with the Deadeye prayer scroll read. */
@@ -128,10 +136,11 @@ export class PrayerHandler {
         return this.isActivated(character, this.MYSTIC_MIGHT) && this.upgradeOf(character, this.MYSTIC_MIGHT) !== null;
     }
 
-    /** Lights an upgrade's own varbit when it is learnt with its slot already on. */
+    /** Lights an upgrade's own varbit while its slot is on, and clears it when the upgrade goes away. */
     public static syncUpgrade(player: Player, prayerId: number): void {
-        const upgrade = this.upgradeOf(player, prayerId);
-        if (upgrade && this.isActivated(player, prayerId)) player.getPacketSender().sendVarbit(upgrade.varbit, 1);
+        const spec = this.UPGRADES.get(prayerId);
+        if (!spec || !this.isActivated(player, prayerId)) return;
+        player.getPacketSender().sendVarbit(spec.varbit, this.upgradeOf(player, prayerId) !== null ? 1 : 0);
     }
 
     public static zealReplacesPiety(player: Player): boolean {
@@ -355,9 +364,9 @@ export class PrayerHandler {
         if (character.isPlayer()) {
             const player = character.getAsPlayer();
             if (player.getSkillManager().getCurrentLevel(Skill.PRAYER) <= 0) {
+                // The client's own script (cs2 462) prints "You need to recharge your Prayer at an
+                // altar." with its sound; live only sends the prayer's state back (100896 t3345).
                 PrayerHandler.sendState(player, pd, false);
-                player.sendMessage("You do not have enough Prayer points.");
-                Sounds.sendSound(player, Sound.PRAYER_INSUFFICIENT);
                 return;
             }
             if (!PrayerHandler.canUse(player, pd, true)) {
@@ -505,40 +514,26 @@ export class PrayerHandler {
             }
             return false;
         }
-        if (player.getSkillManager().getMaxLevel(Skill.PRAYER) < (prayer.requirement)) {
-            if (msg) {
-                PrayerHandler.sendState(player, prayer, false);
-                PrayerHandler.messageBox(player, PrayerHandler.levelRefusal(prayer.requirement, prayer.getPrayerName()));
-            }
-            return false;
-        }
-        // Wiki: Deadeye needs 62 Prayer and Mystic Vigour 63 where their slot shows them.
+        // Wiki: Deadeye needs 62 Prayer and Mystic Vigour 63 where their slot shows them. The
+        // refusal names that prayer. Checking Eagle Eye's 44 first told a player under 44 that
+        // the Deadeye slot was Eagle Eye.
         const upgrade = PrayerHandler.upgradeOf(player, prayer.prayerId);
-        if (upgrade && player.getSkillManager().getMaxLevel(Skill.PRAYER) < upgrade.level) {
+        const requiredLevel = upgrade ? upgrade.level : prayer.requirement;
+        const requiredName = upgrade ? upgrade.name : prayer.getPrayerName();
+        if (player.getSkillManager().getMaxLevel(Skill.PRAYER) < requiredLevel) {
             if (msg) {
                 PrayerHandler.sendState(player, prayer, false);
-                PrayerHandler.messageBox(player, PrayerHandler.levelRefusal(upgrade.level, upgrade.name));
+                PrayerHandler.messageBox(player, PrayerHandler.levelRefusal(requiredLevel, requiredName));
             }
             return false;
         }
-        if (prayer === PrayerData.CHIVALRY && player.getSkillManager().getMaxLevel(Skill.DEFENCE) < 65) {
+        const defenceLevel = prayer === PrayerData.CHIVALRY ? 65
+            : prayer === PrayerData.PIETY || prayer === PrayerData.RIGOUR || prayer === PrayerData.AUGURY ? 70
+            : 0;
+        if (defenceLevel > 0 && player.getSkillManager().getMaxLevel(Skill.DEFENCE) < defenceLevel) {
             if (msg) {
                 PrayerHandler.sendState(player, prayer, false);
-                player.sendMessage("You need a Defence level of at least 65 to use Chivalry.");
-            }
-            return false;
-        }
-        if (prayer === PrayerData.PIETY && player.getSkillManager().getMaxLevel(Skill.DEFENCE) < 70) {
-            if (msg) {
-                PrayerHandler.sendState(player, prayer, false);
-                player.sendMessage("You need a Defence level of at least 70 to use Piety.");
-            }
-            return false;
-        }
-        if ((prayer === PrayerData.RIGOUR || prayer === PrayerData.AUGURY) && player.getSkillManager().getMaxLevel(Skill.DEFENCE) < 70) {
-            if (msg) {
-                PrayerHandler.sendState(player, prayer, false);
-                player.sendMessage("You need a Defence level of at least 70 to use that prayer.");
+                player.sendMessage(`You need a Defence level of at least ${defenceLevel} to use ${prayer.getPrayerName()}.`);
             }
             return false;
         }
@@ -673,6 +668,11 @@ export class PrayerHandler {
             return;
         }
 
+        const points = player.getSkillManager().getCurrentLevel(Skill.PRAYER);
+        if (points > 0) {
+            player.setPrayerRunOutDeferred(false);
+        }
+
         // A prayer activated this tick takes effect immediately (the
         // protection/boost applies right away) but isn't charged until the
         // following tick - this is what makes 1-tick prayer flicking free.
@@ -681,10 +681,11 @@ export class PrayerHandler {
         }
 
         // Recordings 1764, 1852, 4152: Prayer shows 0 on one tick and every prayer
-        // is switched off, with this message, on the next.
-        if (player.getSkillManager().getCurrentLevel(Skill.PRAYER) <= 0) {
+        // is switched off, with this message, on the next. After a Redemption heal the
+        // others first wait for the drain counter to fill (docs/prayer-drain.md).
+        if (points <= 0 && !player.isPrayerRunOutDeferred()) {
+            // Raw3167: shutdown one tick after zero, with one depletion sound, not one off sound per prayer.
             if (player.getPrayerActive().some(Boolean)) {
-                // Raw3167: shutdown one tick after zero, with one depletion sound, not one off sound per prayer.
                 PrayerHandler.deactivatePrayers(player, false);
                 Sounds.sendSound(player, Sound.PRAYER_DEPLETED);
                 player.sendMessage(RUN_OUT_MESSAGE);
@@ -725,8 +726,10 @@ export class PrayerHandler {
         // A modified rate is fractional (20.4) and sums with float error; the epsilon keeps 100 x 20.4 at 2,040.
         const drainTreshold = Math.floor(pointDrain / drainResistance + 1e-9);
         if (drainTreshold >= 1) {
-            const total = player.getSkillManager().getCurrentLevel(Skill.PRAYER) - drainTreshold;
-            player.getSkillManager().setCurrentLevel(Skill.PRAYER, total, true);
+            if (points > 0) {
+                player.getSkillManager().setCurrentLevel(Skill.PRAYER, Math.max(0, points - drainTreshold), true);
+            }
+            player.setPrayerRunOutDeferred(false);
             pointDrain -= drainTreshold * drainResistance;
             if (pointDrain < 0) {
                 pointDrain = 0;
@@ -738,6 +741,7 @@ export class PrayerHandler {
 
     private static stopDrain(player: Player) {
         player.setPrayerPointDrain(0);
+        player.setPrayerRunOutDeferred(false);
         player.setDrainingPrayer(false);
     }
 

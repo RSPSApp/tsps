@@ -23,6 +23,7 @@ const DISMANTLE_SOUND = 2632;
 const NET_DISMANTLE_SOUND_DELAY = 25;
 // Trap area sounds (setting up, trapping, full, dismantling a caught box) reach 5 tiles.
 const TRAP_SOUND_RADIUS = 5;
+const TRAP_LIFETIME_TICKS = 100;
 // Ticks between an idle trap's looks for prey, unless its trap data sets lureTicks.
 const LURE_TICKS = 5;
 // Pitfalls are the map's 2x2 multiloc, driven by its own varbit (hunt_pitfall_state<n>): 0 Pit, 1 Spiked pit,
@@ -61,7 +62,7 @@ function limit(player, kind) {
 function materials(def, player) {
   const I = H.core.ItemIdentifiers;
   if (def.inputs) return def.inputs;
-  if (def.tree) return [[I.ROPE, 1], [I.SMALL_FISHING_NET, 1]];
+  if (def.tree) return [[I.NET_TRAP, 1]];
   if (def.logs) return [[player ? [I.LOGS, I.OAK_LOGS, I.WILLOW_LOGS, I.TEAK_LOGS, I.MAPLE_LOGS, I.MAHOGANY_LOGS, I.YEW_LOGS, I.MAGIC_LOGS]
     .find(id => player.getInventory().contains(id)) ?? I.LOGS : I.LOGS, 1]];
   return [[def.item, 1]];
@@ -151,13 +152,13 @@ function setPitState(trap, state, creature = null, value = PIT_VALUES[state]) {
   }
 }
 
-function setState(trap, state, creature = null, animatedId = null) {
+function setState(trap, state, creature = null, animatedId = null, ticks = TRAP_LIFETIME_TICKS) {
   if (varbitPit(trap)) { setPitState(trap, state, creature); return; }
   for (const object of trap.objects) removeObject(object);
   trap.objects.length = 0;
   trap.state = state;
   trap.creature = creature;
-  trap.expires = H.tick + 100;
+  trap.expires = H.tick + ticks;
   const def = H.data.traps[trap.kind];
   const id = animatedId ?? (state === "caught" ? creature.caught : state === "failed" ? def.fail : def.idle);
   const base = trap.base;
@@ -245,12 +246,15 @@ function lay(player, kind, location, base = null, ground = null, layTicks = null
       if (placed.getItem().getAmount() > 1) drop(player, [[placed.getItem().getId(), placed.getItem().getAmount() - 1]], location);
     } else if (!exchange(player, materials(def, player), [])) return;
     const trap = { player, kind, location: location.clone(), area: player.getPrivateArea(), base, objects: [],
-      state: "idle", expires: H.tick + 100, next: H.tick + (def.lureTicks ?? LURE_TICKS), npc: null, bait: null, smoked: false, rewards: null };
+      state: "idle", expires: H.tick + TRAP_LIFETIME_TICKS, next: H.tick + (def.lureTicks ?? LURE_TICKS), npc: null, bait: null, smoked: false, rewards: null };
     if (!["rabbit","pit"].includes(kind) && !def.noSmoke && player.getInventory().contains(H.core.ItemIdentifiers.ANTI_ODOUR_SALT)
       && exchange(player, [[H.core.ItemIdentifiers.ANTI_ODOUR_SALT, 1]], [])) trap.smoked = true;
     H.traps.add(trap);
     if (base && !varbitPit(trap)) H.core.ObjectManager.deregister(base, true);
-    setState(trap, "idle");
+    const duration = { player, kind, ticks: TRAP_LIFETIME_TICKS };
+    H.api.emitCustomEvent("hunter:trap-duration", duration);
+    const ticks = Number.isSafeInteger(duration.ticks) && duration.ticks > 0 ? duration.ticks : TRAP_LIFETIME_TICKS;
+    setState(trap, "idle", null, null, ticks);
     if (def.item) player.performAnimation(new H.core.Animation(def.animation));
     if (kind === "pit") player.getPacketSender().sendSound(def.laySound, 1, 0);
     if (!base) {
@@ -322,7 +326,10 @@ function collect(event, reset = false, check = true) {
   const def = H.data.traps[trap.kind];
   if (!begin(player, def.dismantleTicks ?? 2, def.dismantle ?? ANIM.TAKE, () => {
     if (!H.traps.has(trap) || !owned(player, object) || !catchExchange(player, [], items)) return;
-    if (trap.state === "caught") xp(player, trap.xp ?? trap.creature.xp, trap.kind, trap.creature.npc);
+    if (trap.state === "caught") {
+      xp(player, trap.xp ?? trap.creature.xp, trap.kind, trap.creature.npc, { catches: trap.catches ?? 1 });
+      recoverBait(player, trap);
+    }
     const { kind, location, base } = trap;
     const caught = trap.state === "caught";
     remove(trap);
@@ -353,10 +360,43 @@ function check(event) { return collect(event, false, true); }
 function dismantle(event) { return collect(event, false, false); }
 function reset(event) { return collect(event, true, false); }
 
+function recoverBait(player, trap) {
+  const itemId = trap.usedBaitId;
+  if (itemId == null) return;
+  const bait = { player, kind: trap.kind, itemId, recover: false };
+  H.api.emitCustomEvent("hunter:recover-bait", bait);
+  if (bait.recover && exchange(player, [], [[itemId, 1]])) {
+    player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, "You recover one piece of bait.");
+  }
+}
+
+/**
+ * Investigate: one line for the bait, then one for the scent (rsprox captures: box trap rev 227/237
+ * on Leagues V/VI worlds, local 1000275/1000405; net trap rev 227 Leagues V, local 1000412 ticks
+ * 3114/3702; deadfall rev 242 normal world, local 1002597 tick 602, local 1002600 tick 26). Only
+ * unbaited, unsmoked traps were investigated in them, and the unsmoked line differs: a deadfall says
+ * its scent lingers, box and net traps say they haven't been smoked. Read here as a per-trap split;
+ * it could instead be a Leagues or revision difference.
+ */
+const INVESTIGATE_LINES = {
+  unbaited: "This trap has been set without any bait.",
+  // Ours: no recording or Wiki page has the line for a baited or a smoked trap.
+  baited: "This trap has been baited.",
+  smoked: "This trap has been smoked.",
+  unsmoked: "This trap hasn't been smoked.",
+  lingers: "Your scent lingers around this trap.",
+};
+
+function investigateLines(trap) {
+  const L = INVESTIGATE_LINES;
+  const scent = trap.smoked ? L.smoked : trap.kind === "deadfall" ? L.lingers : L.unsmoked;
+  return [trap.bait ? L.baited : L.unbaited, scent];
+}
+
 function investigate({ player, object }) {
   if (!find(object)) return false;
   const trap = owned(player, object);
-  if (trap) player.sendMessage(`Your trap is ${trap.state}. ${trap.bait ? "It has been baited." : "It has no bait."} ${trap.smoked ? "Its scent is masked." : "Your scent lingers around it."}`);
+  if (trap) for (const line of investigateLines(trap)) player.sendMessage(line);
   return true;
 }
 
@@ -381,6 +421,30 @@ function build({ player, object, objectId }) {
   if (!kind) return false;
   lay(player, kind, object.getLocation(), object);
   return true;
+}
+
+function useNet(event) {
+  if (event.itemId !== H.core.ItemIdentifiers.NET_TRAP
+    || !Object.values(H.data.traps).some(def => def.tree === event.objectId)) return;
+  event.handled = true;
+  build(event);
+}
+
+function combineNet(event) {
+  const I = H.core.ItemIdentifiers;
+  const pair = [event.usedItemId, event.usedWithItemId];
+  if (!pair.includes(I.ROPE) || !pair.includes(I.SMALL_FISHING_NET)) return;
+  event.handled = true;
+  const { player } = event;
+  if (H.core.WorldDefinition.isMembersWorld() === false) {
+    // FreeToPlay's existing members-item refusal (chat type4); the two inputs themselves are F2P.
+    player.getPacketSender().sendTypedMessage(4, "To use this item please login to a members' server.");
+    return;
+  }
+  if (!active(player) || player.busy() || H.actions.has(player) || !requireLevel(player, 29)) return;
+  if (!exchange(player, [[I.ROPE, 1], [I.SMALL_FISHING_NET, 1]], [[I.NET_TRAP, 1]])) {
+    player.sendMessage("You need a rope and a small fishing net, and room for the net trap.");
+  }
 }
 
 function bait(event) {
@@ -437,13 +501,24 @@ function eligible(trap, npc, creature) {
 }
 
 /**
+ * The creature an NPC is for the trap's owner: its own id, else the form a multinpc takes for them (Bea's farm's
+ * buzzards are 16878/16880 to everyone and Honey Buzzards only to a player far enough into The Birds and the Wasps).
+ */
+function creatureFor(npc, player) {
+  const own = H.data.creatures.find(c => c.npc === npc.getId());
+  if (own || typeof npc.getContentId !== "function") return own;
+  const shown = npc.getContentId(player);
+  return shown === npc.getId() ? undefined : H.data.creatures.find(c => c.npc === shown);
+}
+
+/**
  * A catch shows the creature's trapping loc and a miss the failing loc, with the trap's catch sound,
  * then the full or failed trap two ticks later (rsprox captures: box 1104, 1108, 1871, 4051; bird
  * snare 1102; nets 1108, 1858; deadfall 1105). Live sends no message for either.
  */
 function attempt(trap) {
   const { npc } = trap;
-  const creature = H.data.creatures.find(c => c.npc === npc.getId());
+  const creature = creatureFor(npc, trap.player);
   if (!creature) { releasePrey(trap); setState(trap, "idle"); return; }
   const bonus = trap.bait && (trap.kind === "magic" || H.data.traps[trap.kind].bait || trap.bait.baits?.[creature.npc] === trap.bait.id) ? 3 / 256 : 0;
   const success = chance(trap.player, creature, bonus + (trap.smoked ? 2 / 256 : 0));
@@ -461,6 +536,7 @@ function attempt(trap) {
   } else setState(trap, success ? "caught" : "failed", success ? creature : null);
   if (success) {
     hide(npc);
+    trap.usedBaitId = trap.bait?.id;
     trap.bait = null;
   }
 }
@@ -515,7 +591,7 @@ function process() {
     } else if (trap.state === "idle" && !["pit", "rabbit"].includes(trap.kind) && H.tick >= trap.next) {
       trap.next = H.tick + lureInterval(trap);
       for (const npc of H.core.World.getNearbyNpcsForUpdate(trap.objects[0])) {
-        const creature = H.data.creatures.find(c => c.npc === npc.getId());
+        const creature = creatureFor(npc, trap.player);
         if (!eligible(trap, npc, creature)) continue;
         H.reserved.set(npc, trap);
         trap.npc = npc;
@@ -531,9 +607,11 @@ function process() {
 
 /** The catch's loot and XP, as content may change them ("hunter:rewards", a league relic's doubled box traps). */
 function rewardsFor(player, trap) {
-  const request = { player, kind: trap.kind, npcId: trap.creature.npc, rewards: catchRewards(trap), xp: trap.creature.xp };
+  const request = { player, kind: trap.kind, npcId: trap.creature.npc, rewards: catchRewards(trap), xp: trap.creature.xp, catches: 1 };
   H.api.emitCustomEvent("hunter:rewards", request);
   trap.xp = request.xp;
+  // `catches`: how many creatures the catch counts as (a league relic's doubled box traps; rsprox 120: the task count rises by 2).
+  trap.catches = request.catches;
   return request.rewards;
 }
 
@@ -574,5 +652,5 @@ function cleanup({ player }) {
   }
 }
 
-module.exports = { activate, groundActivate, build, check, dismantle, reset, investigate, bait, process, cleanup,
-  find, owned, limit, materials, remove, lay, setState, setPitState, returnedItems, catchRewards };
+module.exports = { activate, groundActivate, build, useNet, combineNet, check, dismantle, reset, investigate, bait, process, cleanup,
+  find, owned, limit, materials, remove, lay, setState, setPitState, returnedItems, catchRewards, creatureFor, dismantleLines };

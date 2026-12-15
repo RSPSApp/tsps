@@ -33,7 +33,9 @@ function fakePlayer(weaponInterface, fightType = FightType.UNARMED_KICK) {
   });
   const player = {
     styles,
-    getEquipment: () => ({ getItems: () => Object.assign([], { 3: item }) }),
+    // No spell is autocast in these cases: the style settles com_mode, not the autocast indicators.
+    getEquipment: () => ({ getItems: () => Object.assign([], { 3: item }), hasStaffEquipped: () => false }),
+    getCombat: () => ({ getAutocastSpell: () => null }),
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getFightType: () => fightType,

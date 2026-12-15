@@ -100,7 +100,7 @@ export class UseItemPacketListener {
       }
     };
 
-    player.getMovementQueue().walkToObject(object, { execute: useItem });
+    player.getMovementQueue().walkToObject(object, { execute: useItem }, 0, itemId);
   }
 
   public static itemOnGroundItem(player: any, inventoryItemId: number, groundItemId: number, x: number, y: number, inventorySlot?: number): void {

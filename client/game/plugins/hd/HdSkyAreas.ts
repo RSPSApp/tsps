@@ -44,7 +44,6 @@ export interface HdSkyAreaOptions {
 export type HdSkyAreaHost = EnvironmentHost & { osrsClient?: { varManager?: Variables } };
 const areas = rawAreas as unknown as readonly SkyZone[];
 const candidatesByRegion = new Map<number, readonly SkyZone[]>();
-const defaultSky: HdSkyArea = { hasSky: true };
 const indoorSky: HdSkyArea = { hasSky: false };
 
 function candidatesAt(x: number, z: number): readonly SkyZone[] {
@@ -91,5 +90,7 @@ export function resolveHdSkyArea(host: HdSkyAreaHost, worldX: number, worldZ: nu
             compare[operator]((kind === "bit" ? vars.getVarbit(id) : vars.getVarp(id)) ?? 0, value)))) continue;
         return zone;
     }
-    return z >= 4160 ? indoorSky : defaultSky;
+    // The upstream OVERWORLD AABBs are explicit. Unmatched map coordinates use
+    // Environment.DEFAULT, including underground rooms below the mainland.
+    return indoorSky;
 }

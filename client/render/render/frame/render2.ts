@@ -193,7 +193,7 @@ import { environmentAt } from "../environment";
 
 export function renderGeometryPass(host: WebGLOsrsRendererHost, transparent: boolean): void {
         const shadow = !!host.hdShadowFrustum;
-        const hd = shadow ? host.osrsClient.clientPlugins.hdSettings() : undefined;
+        const hd = shadow ? host.osrsClient.clientPlugins.hdSettings?.() : undefined;
         const [x, z] = host.playerPosUni;
         const showRoofShadows = hd?.roofShadows && environmentAt(host, x, z).allowRoofShadows !== false;
         const roofPlaneLimit = showRoofShadows ? 3 : host.getRoofPlaneLimit();

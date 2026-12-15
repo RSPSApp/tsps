@@ -221,6 +221,7 @@ function spellFor(core, name, experience) {
  * ("magic:spell-unlocked", a league relic), as for the other quest-locked spells.
  */
 function pandemoniumDone(pluginApi, player, spellName) {
+  if (pluginApi.getPluginConfig?.("quests:equipment-requirements", true) === false) return true;
   const query = { player, key: "pandemonium", complete: false };
   pluginApi.emitCustomEvent("quest:is-complete", query);
   if (query.complete === true) return true;

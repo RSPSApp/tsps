@@ -1,11 +1,14 @@
 {
   "name": "Old School RuneScape",
-  "plugins": { "TutorialIsland": false },
+  "plugins": { "PvpMode": false },
+  "pluginConfig": {
+    "PlayerBots:allowedActivities": ["ai", "bounty-hunter", "last-man-standing", "castle-wars", "soul-wars", "pest-control", "developer"]
+  },
   "description": "",
   "experienceMultiplier": 1,
   "spawn": {
-    "x": 3089,
-    "y": 3524,
+    "x": 3222,
+    "y": 3218,
     "z": 0
   },
   "zones": [
@@ -23,6 +26,8 @@
     { "_description": "Edgeville Dungeon north of the Wilderness gate (Wilderness level 1-10)", "minX": 3072, "maxX": 3135, "minY": 9920, "maxY": 9999, "z": 0, "tags": ["pvp"] },
     { "_description": "Revenant Caves (singles-plus in OSRS)", "minX": 3136, "maxX": 3271, "minY": 10036, "maxY": 10249, "z": 0, "tags": ["pvp"] },
     { "_description": "Wilderness Slayer Cave (Wilderness levels 17-32, multi-combat)", "minX": 3328, "maxX": 3455, "minY": 10048, "maxY": 10175, "z": 0, "tags": ["pvp", "multi-combat"] },
+    { "_description": "The Fremennik Isles troll cave, down to the rope bridge (Wiki: Ice Troll Caves)", "minX": 2374, "maxX": 2410, "minY": 10264, "maxY": 10300, "z": 1, "tags": ["multi-combat"] },
+    { "_description": "The Fremennik Isles troll cave, regular ice trolls from the western entrance (Wiki: Ice Troll Caves)", "minX": 2398, "maxX": 2426, "minY": 10249, "maxY": 10292, "z": 1, "tags": ["multi-combat"] },
     { "_description": "Callisto's Den (Wilderness level 40, multi-combat)", "minX": 3328, "maxX": 3391, "minY": 10304, "maxY": 10367, "z": 0, "tags": ["pvp", "multi-combat"] },
     { "_description": "Vet'ion's Rest (Wilderness level 35, multi-combat)", "minX": 3264, "maxX": 3327, "minY": 10176, "maxY": 10239, "z": 1, "tags": ["pvp", "multi-combat"] },
     { "_description": "Silk Chasm, Venenatis's lair (Wilderness level 35, multi-combat)", "minX": 3392, "maxX": 3455, "minY": 10176, "maxY": 10239, "z": 2, "tags": ["pvp", "multi-combat"] },
@@ -296,6 +301,10 @@
     { "_description": "Gemstone Crab, north mine. The south edge is y 3162: the multiway indicator (varp 1021 bit 5) is on at y 3162 and above, off at y 3161 and below, at x 1267-1277 (rsprox 1098 ticks 8013, 26612, 26837; 1102 ticks 20170-20611; 1156 tick 20848; 3275 tick 7774). The other edges are not crossed in any recording", "minX": 1258, "maxX": 1284, "minY": 3162, "maxY": 3184, "z": 0, "tags": ["multi-combat"] },
     { "_description": "Gemstone Crab, east mine. The indicator is on at x 1349-1356, y 3111-3122 and off at x 1324-1370, y 3082-3137 outside the box (rsprox 1098, 1156, 3275 on; 1098, 1102, 1106, 3072 off). The edges are not crossed in any recording", "minX": 1338, "maxX": 1364, "minY": 3096, "maxY": 3124, "z": 0, "tags": ["multi-combat"] },
     { "_description": "Gemstone Crab, south mine. The indicator is on at x 1238-1246, y 3038-3046 (rsprox 1156). The edges are not crossed in any recording", "minX": 1224, "maxX": 1250, "minY": 3029, "maxY": 3055, "z": 0, "tags": ["multi-combat"] },
+    { "_description": "Tarn's Lair, the ruins below the Haunted Mine (map square 49,71). The multiway indicator (varbit 4605) turns on as the player arrives from the mine (rsprox LairOfTarnRazorlor.bin tick 120) and stays on through the ruins on every plane", "minX": 3136, "maxX": 3199, "minY": 4544, "maxY": 4607, "z": 0, "tags": ["multi-combat"] },
+    { "_description": "Tarn's Lair, the ruins below the Haunted Mine (map square 49,71). The multiway indicator (varbit 4605) turns on as the player arrives from the mine (rsprox LairOfTarnRazorlor.bin tick 120) and stays on through the ruins on every plane (plane 1)", "minX": 3136, "maxX": 3199, "minY": 4544, "maxY": 4607, "z": 1, "tags": ["multi-combat"] },
+    { "_description": "Tarn's Lair, the ruins below the Haunted Mine (map square 49,71). The multiway indicator (varbit 4605) turns on as the player arrives from the mine (rsprox LairOfTarnRazorlor.bin tick 120) and stays on through the ruins on every plane (plane 2)", "minX": 3136, "maxX": 3199, "minY": 4544, "maxY": 4607, "z": 2, "tags": ["multi-combat"] },
+    { "_description": "Tarn's Lair, the terror dog cave. The indicator is on from the bedroom's Passageway (tick 838) and off past its Passageway (16129) north (tick 891)", "minX": 3136, "maxX": 3167, "minY": 4640, "maxY": 4662, "z": 0, "tags": ["multi-combat"] },
     { "minX": 2936, "maxX": 3071, "minY": 3136, "maxY": 3523, "z": 0, "tags": ["f2p"] },
     { "minX": 2900, "maxX": 2935, "minY": 3136, "maxY": 3389, "z": 0, "tags": ["f2p"] },
     { "minX": 2976, "maxX": 3071, "minY": 3072, "maxY": 3135, "z": 0, "tags": ["f2p"] },
@@ -318,6 +327,11 @@
     { "minX": 2496, "maxX": 2943, "minY": 4800, "maxY": 4863, "z": 0, "tags": ["f2p"] },
     { "minX": 1600, "maxX": 1695, "minY": 4800, "maxY": 4863, "z": 0, "tags": ["f2p"] },
     { "minX": 2880, "maxX": 3007, "minY": 5760, "maxY": 5839, "z": 0, "tags": ["f2p"] },
-    { "minX": 1984, "maxX": 2047, "minY": 8960, "maxY": 9023, "z": 0, "tags": ["f2p"] }
+    { "_description": "Corsair Cove Dungeon, east of Ponts' Magical Barrier (1968,8986-8987), with the Resource Area's mine north of it (Wiki: free-to-play; the Myths' Guild basement west of the barrier is members-only)", "minX": 1969, "maxX": 2070, "minY": 8960, "maxY": 9087, "z": 0, "tags": ["f2p"] },
+    { "_description": "The Resource Area's mine, west half: one open chamber with the east half above y 9023, where the barrier no longer divides the dungeon (Wiki: its ogresses at 1957,9037-1968,9080 are free-to-play). The dragon caves west of the barrier end at y 9020", "minX": 1953, "maxX": 1968, "minY": 9024, "maxY": 9087, "z": 0, "tags": ["f2p"] },
+    { "_description": "Corsair Cove, east of the Myths' Guild's moat and ladder (2477,2861) and south of the cliff at y 2878-2879 (Wiki: free-to-play after starting The Corsair Curse)", "minX": 2478, "maxX": 2623, "minY": 2816, "maxY": 2879, "z": 0, "tags": ["f2p"] },
+    { "_description": "Corsair Cove Resource Area above ground, west of the rock wall and its Agility rocks (2486-2488,2898) that part it from the Feldip hunter area (Wiki: free-to-play, entered past Haris after Dragon Slayer I)", "minX": 2440, "maxX": 2487, "minY": 2880, "maxY": 2915, "z": 0, "tags": ["f2p"] },
+    { "_description": "Alec Kincade's island north of the Myths' Guild and the path from the cove to the guild's barrier (31616, 2456-2458,2861), outside the guild (Wiki: Alec is free-to-play, with a line for free-world players; Ponts sends them to him)", "minX": 2454, "maxX": 2477, "minY": 2862, "maxY": 2879, "z": 0, "tags": ["f2p"] },
+    { "_description": "The path from the cove west to Alec Kincade's island, beside the guild's moat", "minX": 2476, "maxX": 2477, "minY": 2855, "maxY": 2858, "z": 0, "tags": ["f2p"] }
   ]
 }

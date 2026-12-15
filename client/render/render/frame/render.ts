@@ -555,7 +555,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
         updateSkyColor(host);
         // While the player's square builds (after a teleport), the frame texture keeps the last
         // scene drawn and is presented again with the interface over it (SceneFrameHold).
-        const playerSquareReady = host.mapManager.isSquareReadyAt(
+        const playerSquareReady = host.mapManager.isSquareDrawnAt(
             host.playerPosUni[0],
             host.playerPosUni[1],
             frameCount,
@@ -634,7 +634,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
         profiler.endPhase();
 
         // Stream boundaries may move while maps load. Keep the fog range stable.
-        const hd = host.osrsClient.clientPlugins.hdSettings();
+        const hd = host.osrsClient.clientPlugins.hdSettings?.();
         const [playerX, playerZ] = host.playerPosUni;
         const scriptedSky = host.skyboxModel >= 0 && !!hd && !shouldReplaceHdScriptedSky(hd,
             resolveHdSkyArea(host, playerX, playerZ, environmentViewPlane(host), hd));

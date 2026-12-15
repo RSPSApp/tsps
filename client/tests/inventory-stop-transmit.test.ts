@@ -55,7 +55,7 @@ test("stopping a bank clears late-subscriber replay; a subsequent partial starts
 test("plugins keep the closed bank's last contents; CS2's bank Inventory is cleared", () => {
     const bankInventory = new Inventory(1410);
     const lastKnownBank = retainedInventory(bankInventory);
-    const ecs: any = { getIndexForServerId: () => 0, getLevel: () => 0, getAnimActionSeqId: () => -1,
+    const ecs: any = { getAllActiveIndices: () => [], getIndexForServerId: () => 0, getLevel: () => 0, getAnimActionSeqId: () => -1,
         getAnimMovementSeqId: () => -1, getRotation: () => 0, getInteractionIndex: () => -1 };
     const client: any = { inventory: new Inventory(), equipment: new Inventory(14), bankInventory, lastKnownBank,
         getControlledPlayerMovementTile: () => ({ tileX: 3200, tileY: 3200 }), controlledPlayerServerId: 1,

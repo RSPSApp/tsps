@@ -379,6 +379,88 @@
         "shape": 10,
         "rotation": 1,
         "opFlags": 15
+      },
+      {
+        "id": 59516,
+        "x": 2,
+        "y": 1,
+        "level": 0,
+        "shape": 10,
+        "rotation": 0,
+        "opFlags": 15
+      },
+      {
+        "id": 59624,
+        "x": 1,
+        "y": 1,
+        "level": 0,
+        "shape": 10,
+        "rotation": 0,
+        "opFlags": 15
+      },
+      {
+        "id": 32545,
+        "x": 2,
+        "y": 3,
+        "level": 1,
+        "shape": 22,
+        "rotation": 0
+      },
+      {
+        "id": 58569,
+        "x": 5,
+        "y": 3,
+        "level": 1,
+        "shape": 22,
+        "rotation": 0
+      },
+      {
+        "id": 58526,
+        "x": 2,
+        "y": 4,
+        "level": 1,
+        "shape": 22,
+        "rotation": 0
+      },
+      {
+        "id": 58568,
+        "x": 5,
+        "y": 4,
+        "level": 1,
+        "shape": 22,
+        "rotation": 0
+      },
+      {
+        "id": 32545,
+        "x": 2,
+        "y": 2,
+        "level": 1,
+        "shape": 22,
+        "rotation": 0
+      },
+      {
+        "id": 32545,
+        "x": 5,
+        "y": 2,
+        "level": 1,
+        "shape": 22,
+        "rotation": 0
+      },
+      {
+        "id": 32545,
+        "x": 2,
+        "y": 5,
+        "level": 1,
+        "shape": 22,
+        "rotation": 0
+      },
+      {
+        "id": 32545,
+        "x": 5,
+        "y": 5,
+        "level": 1,
+        "shape": 22,
+        "rotation": 0
       }
     ],
     "hull": {

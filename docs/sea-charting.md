@@ -6,7 +6,9 @@ Charles McAtless. Six kinds: **generic** spots (a loc with Chart), **spyglass** 
 ducks**, **drink crates**, **weather trolls** and **mermaid guides**.
 
 Plugin: `server/plugins/skills/sailing/Charting.Sailing.js`, with its units in `charting/` and its
-data in `data/charting.json`. Tests: `server/tests/sea-charting.test.cjs`.
+data in `data/charting.json`. Tests: `server/tests/sea-charting.test.cjs`, plus
+`server/tests/sea-charting-port-sarim.test.cjs` for the two Port Sarim locs through the real object
+listener.
 
 ## Sources
 
@@ -193,8 +195,11 @@ rotation 0) on each drink task's tile, Pry-open from the deck.
   want to drink this?` with `Yes.`, `Yes, and don't ask again.` (varbit 19609, saved) and `No.`
 - Drinking: `You drink the bottle of {drink}.` and the drink's own lines, animation 11288,
   graphic 2871 (height 92), sound 2401, the bottle gone, the charting (75 XP).
-- Prying Times charts its grog (drink_crate_prying_times) with its own crate (58405) and
-  transcript, through `charting:chart`; after the quest the stout is an ordinary drink.
+- Prying Times' grog crate is the same drink crate (59283, Pry-open) at drink_crate_prying_times
+  (rsprox 3455). From the key test (quest stage 25) until the quest is complete the quest answers
+  it first (`onBeforeObjectInteraction`) with its transcript: the helm let go of, sound 67 and the
+  pry line beside the stout, as at any crate; the drink charts through `charting:chart`. Before
+  stage 25 and after the quest it is an ordinary drink crate.
 
 **Mermaid guides** (rsprox 939, 944 and others): Victoria, Marina, Selina, Gloria and Christina
 Kebbit-Monkfish (15155-15159), one at each diving task's spot (none were in `npc-spawns.json`;

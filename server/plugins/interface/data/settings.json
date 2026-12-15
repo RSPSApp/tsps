@@ -306,6 +306,7 @@
     "431": { "name": "Update clan 'last seen' records", "varbit": 16118 },
     "432": { "name": "Casting Alchemy spells by using items together always triggers a warning", "varbit": 2179 },
     "433": { "name": "'Did you know?' tips", "varbit": 16235 },
+    "436": { "name": "Shows the snow overlays", "varbit": 16236 },
     "437": { "name": "Surge Potion cooldown", "varbit": 16239 },
     "441": { "name": "World Map Hotkey", "varbit": 16621 },
     "442": { "name": "Enable interface resizing and repositioning", "varbit": 17772 },

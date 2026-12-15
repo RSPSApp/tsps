@@ -144,8 +144,9 @@ export class NpcAggression {
                 // player and the hunt's origin, the NPC's south-west tile. Without it NPCs took a player on the
                 // other side of a wall and stood against it, never able to attack. An area rule that forces
                 // aggression overrides it, as it does the aggression range.
-                if (rule !== true && !RegionManager.canProjectileAttackBounds(
-                    player.getLocation(), npc.getLocation(), 1, 1, 1, 1, npc.getPrivateArea())) {
+                if (rule !== true && !RegionManager.withProjectileActors([npc, player],
+                    () => RegionManager.canProjectileAttackBounds(
+                        player.getLocation(), npc.getLocation(), 1, 1, 1, 1, npc.getPrivateArea()))) {
                     continue;
                 }
                 if (CombatFactory.canAttack(npc, method, player) == CanAttackResponse.CAN_ATTACK) {
@@ -159,6 +160,7 @@ export class NpcAggression {
                         continue;
                     }
                     npc.getCombat().attack(player);
+                    PluginManager.emitCustomEvent("npc:engaged", { npc, player });
                     NpcAggression.huntedAt.set(npc, { playerIndex: player.getIndex(), cycle: World.getProcessCycle() });
                     // Any ordinary NPC that engages counts, even under multi rules: a hunter on
                     // a single tile next to the multi area must not join it this tick.

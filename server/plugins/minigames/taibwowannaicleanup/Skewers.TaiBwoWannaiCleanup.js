@@ -1,7 +1,11 @@
 /**
  * Tai Bwo Wannai Cleanup: skewer sticks and spiders on sticks (rsprox 227/01858). A machete on a
  * thatching spar hacks it into 5 skewer sticks ("You hack the spar into skewers.", the
- * prepare-wood animation and sound); a skewer stick on a spider carcass makes a raw spider on stick.
+ * prepare-wood animation and sound). A spider carcass on a skewer stick makes a raw spider on
+ * stick; an arrow shaft is the Wiki's alternative and makes a raw spider on shaft instead
+ * (https://oldschool.runescape.wiki/w/Spider_carcass, Spider on shaft (raw)). The Wiki shows the
+ * same 1-tick "Spider_to_stick" animation for both; the sound is the stick recording's (1280),
+ * assumed for the shaft, which has no recording.
  */
 const Common = require("./Common.TaiBwoWannaiCleanup");
 
@@ -28,13 +32,20 @@ function hackSpar(event) {
 }
 
 function skewerSpider(event) {
-  const { player } = event;
-  event.handled = true;
+  const { player, usedItemId, usedWithItemId } = event;
   const { skewers } = Common.data;
+  // An arrow shaft is the alternative to a skewer stick, and makes the same spider on shaft the
+  // shaft is cooked on; either way the carcass is the other item.
+  const shaftId = Common.objId(skewers.shaft);
+  const onShaft = usedItemId === shaftId || usedWithItemId === shaftId;
+  const stickId = onShaft ? shaftId : Common.objId(skewers.item);
+  const carcassId = usedItemId === stickId ? usedWithItemId : usedItemId;
+  if (carcassId !== Common.objId(skewers.carcass)) return false;
+  event.handled = true;
   const inventory = player.getInventory();
-  inventory.delete(Common.objId(skewers.item), 1);
-  inventory.delete(Common.objId(skewers.carcass), 1);
-  inventory.add(new Common.core.Item(Common.objId(skewers.spiderOnStick), 1));
+  inventory.delete(stickId, 1);
+  inventory.delete(carcassId, 1);
+  inventory.add(new Common.core.Item(Common.objId(onShaft ? skewers.spiderOnShaft : skewers.spiderOnStick), 1));
   Common.animate(player, "spiderOnStick");
   Common.sound(player, Common.data.sounds.spiderOnStick);
   return true;
@@ -45,7 +56,8 @@ function attachSkewers(api) {
   for (const spar of Common.data.spars) {
     for (const machete of Common.data.machetes) api.onItemOnItem(name(machete.item), name(spar.item), hackSpar);
   }
-  api.onItemOnItem(name(Common.data.skewers.item), name(Common.data.skewers.carcass), skewerSpider);
+  api.onItemOnItem(name(Common.data.skewers.item), name(Common.data.skewers.carcass), skewerSpider, { noted: false });
+  api.onItemOnItem(name(Common.data.skewers.shaft), name(Common.data.skewers.carcass), skewerSpider, { noted: false });
 }
 
 module.exports = { attachSkewers, hackSpar, skewerSpider };

@@ -1039,6 +1039,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             // A hidden HUD has no viewport listener, so its unclaimed world wheel still zooms.
             const viewportWheel = inputManager.viewportWheelDeltaY || inputManager.getCameraZoomDelta();
             if (
+                this.osrsClient.settings?.scrollWheelZoomEnabled !== false &&
                 this.osrsClient.clientPlugins.hdEnabled() === true &&
                 this.osrsClient.followPlayerCamera &&
                 this.osrsClient.camera.getViewPitchOverride() === undefined &&
@@ -1133,7 +1134,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         // again with the interface over it, as OSRS draws its loading box over its last frame.
         const playerSquareReady =
             loggedIn &&
-            this.mapManager.isSquareReadyAt(this.playerPosUni[0], this.playerPosUni[1], this.stats.frameCount);
+            this.mapManager.isSquareDrawnAt(this.playerPosUni[0], this.playerPosUni[1], this.stats.frameCount);
         const holdScene =
             loggedIn &&
             this.sceneFrameHold.update(
@@ -1157,7 +1158,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             lodDistance: resolveWebGPULodDistance(this), camera: camera.frustum,
             roofCutaway: this.roofCutaway,
             fillTerrainGaps: world.extensionActive && hdTerrainGapsActive(this, this.playerPosUni[0], this.playerPosUni[1],
-                environmentViewPlane(this), this.osrsClient.clientPlugins.hdSettings()),
+                environmentViewPlane(this), this.osrsClient.clientPlugins.hdSettings?.()),
         };
 
         // The extension's own passes (117 HD: uniforms, lights, shadow map) go in the same
@@ -1226,6 +1227,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             this.msaaTargets.destroy();
             this.msaaTargets = undefined;
         }
+        const keepSceneDepth = world.extensionActive && (!msaa || hdrTarget !== undefined)
+            && (sceneExtension?.needsSceneDepth?.(this, drawScene) ?? true);
         // The HDR target holds linear light, so the display-referred sky clear is linearised;
         // the tonemap pass re-encodes it.
         const toLinear = (value: number) => Math.pow(Math.max(value, 0), 2.2);
@@ -1256,7 +1259,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                 depthClearValue: 1.0,
                 depthLoadOp: "clear",
                 // Later passes sample scene depth. Discard it when no pass needs it.
-                depthStoreOp: world.extensionActive && (!msaa || hdrTarget) ? "store" : "discard",
+                depthStoreOp: keepSceneDepth ? "store" : "discard",
             },
         });
 
@@ -1296,8 +1299,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
 
         pass.end();
 
-        // The HDR post pass reads single-sampled depth.
-        if (msaa && hdrTarget) msaa.resolveDepth(encoder, this.depthView);
+        // Depth readers in the HDR post chain use single-sampled depth.
+        if (msaa && hdrTarget && keepSceneDepth) msaa.resolveDepth(encoder, this.depthView);
         if (shaderFxActive) {
             const mask = shaderFxMask ? this.encodePlayerMask(encoder, width, height) : undefined;
             shaderFx!.encodeTo(encoder, shaderFx!.ensureSource(width, height), fxaa?.ensure(width, height) ?? canvasView, width, height, mask);
@@ -1370,7 +1373,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         pass.setBindGroup(SCENE_GROUP, world.sceneBindGroup);
         pass.setBindGroup(WORLD_TEXTURES_GROUP, world.depthTextureBindGroup);
         const cycle = getClientCycle() | 0;
-        const hd = this.osrsClient.clientPlugins.hdSettings();
+        const hd = this.osrsClient.clientPlugins.hdSettings?.();
         const [x, z] = this.playerPosUni;
         const showRoofShadows = hd?.roofShadows && environmentAt(this, x, z).allowRoofShadows !== false;
         const roof = showRoofShadows ? 3 : this.frameRoofPlaneLimit;

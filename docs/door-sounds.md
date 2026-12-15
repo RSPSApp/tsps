@@ -77,3 +77,13 @@ opened as one pair in recording 1702 tick 767; turquoise left beside red right a
 into their `_open` locs: the right leaf turns one step clockwise and the left leaf one step
 anticlockwise, as recorded. The red set has no recording. It shares model 30746 and the ID layout of
 the other three, so the plugin treats it the same way.
+
+## Varrock's wooden doors
+
+`fai_varrock_castle_door` (11773), the door of Draul Leptoc's house and other Varrock buildings, opens
+with `big_wooden_door_open` (44): 129 of 132 rsprox attempts in 42 recordings (named from revision 242,
+the bare id 44 before it), and every one of 16 opens in the user's Romeo & Juliet recording (revision 243).
+Closing the opened door (`fai_varrock_castle_door_open`, 11772) plays `big_wooden_door_close` (43),
+once in that recording (tick 2236) and once elsewhere in rsprox. Both are the opener's private synth.
+`server/tests/double-door-sounds.test.cjs` checks the pair through the door plugin.
+[rsprox capture database](https://rsprox.net/database).

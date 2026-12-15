@@ -12,8 +12,10 @@ register({
     CombatType: { 0: "MELEE", 1: "RANGED", 2: "MAGIC" },
     PrayerHandler: { PROTECT_FROM_MELEE: 1, PROTECT_FROM_MISSILES: 2, PROTECT_FROM_MAGIC: 3, isActivated: (player, id) => player.prayers.has(id) },
   },
+  persistAttribute() {},
   onPlayerDealtDamage() {},
   onCombatHitResolved: (handler) => (resolved = handler),
+  onCustomEvent() {},
   emitCustomEvent: (name, payload) => emitted.push([name, payload]),
 });
 

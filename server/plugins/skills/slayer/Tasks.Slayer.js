@@ -17,7 +17,9 @@
  *   ("slayer:task-available", a league's locked areas: Wiki, "assign their standard task list,
  *   taking into account unlocked areas").
  * - A kill counts when the NPC counts for the task (Data.npcCountsFor); Konar's must be in her
- *   area, Krystilia's in the Wilderness. Slayer XP is the monster's hitpoints.
+ *   area, Krystilia's in the Wilderness. Slayer XP is the monster's hitpoints. Content may also count
+ *   a monster the task does not name as on task for the bonuses only ("slayer:on-task-match", the
+ *   Inferno's waves under a TzKal-Zuk task), which counts no kill.
  * - Content may offer a choice of tasks with a kill count the player picks (Offer.Slayer.js,
  *   "slayer:task-offer": a league relic); the pick comes here (assignPicked).
  * - Mortimer offers a choice of tasks instead (Choice.Slayer.js); the chosen one comes here
@@ -34,6 +36,7 @@ const State = require("./State.Slayer");
 const SlaughterBracelet = require("./SlaughterBracelet.Slayer");
 const ExpeditiousBracelet = require("./ExpeditiousBracelet.Slayer");
 const MorytaniaDiary = require("./MorytaniaDiary.Slayer");
+const { actionExperience } = require("../SkillActions");
 
 const COMPLETE = "<col=ef1020>You have completed your task! You killed</col> {amount} {name}<col=ef1020>. You gained</col> {xp} xp<col=ef1020>.";
 const FREE_TASK = "<col=ef1020>You've completed </col>{streak} {tasks}<col=ef1020> and will need </col>{more} more<col=ef1020> before you start receiving Slayer points; return to a Slayer master.</col>";
@@ -595,6 +598,18 @@ function matchesTaskArea(task, { id, location, npc, player }) {
   return request.allowed === true;
 }
 
+/**
+ * `slayer:on-task-match` { player, task, npc, npcId, name, location, onTask }: an encounter may count a
+ * monster the task's own list does not cover as on task, for the equipment and drop bonuses that ask
+ * `slayer:on-task` (the Inferno's waves under a TzKal-Zuk task, whose Wiki page promises them). It is no
+ * counted kill: the task's count and its Slayer XP stay what they were.
+ */
+function matchesOnTaskEncounter(task, { npc = null, npcId, name, location = null, player = null }) {
+  const request = { player, task, npc, npcId, name, location, onTask: false };
+  api.emitCustomEvent("slayer:on-task-match", request);
+  return request.onTask === true;
+}
+
 /** The same check from an NPC's id, name and where it is. */
 function countsForTarget(task, { id, name, location, npc = null, player = null }) {
   if (!task) return false;
@@ -626,20 +641,28 @@ function alwaysOnTask(player, npc, npcId, name) {
 }
 
 /**
- * "slayer:on-task": is this NPC the player's current assignment (or counted as one,
- * "slayer:always-on-task")? Either { npc } (a live NPC) or { npcId, location } for an NPC by id,
- * such as a form it isn't in yet.
+ * "slayer:on-task": is this NPC part of the player's assignment or eligible for on-task bonuses?
+ * Supply { npc } (a live NPC) or { npcId, location } for an NPC by id, such as a form it isn't in yet.
+ * `assignedOnly` requires a match on the assignment itself.
  */
 function onTaskEvent(request) {
-  const task = current(request.player);
-  if (Number.isInteger(request.npcId)) {
-    const name = core.NpcDefinition.forId(request.npcId)?.getName?.() ?? "";
-    const location = request.location ?? request.npc?.getLocation?.();
-    request.onTask = countsForTarget(task, { id: request.npcId, name, location, npc: request.npc ?? null, player: request.player }) || alwaysOnTask(request.player, request.npc ?? null, request.npcId, name);
+  const { player, npc = null, npcId, assignedOnly } = request;
+  const task = current(player);
+  if (Number.isInteger(npcId)) {
+    const name = core.NpcDefinition.forId(npcId)?.getName?.() ?? "";
+    const location = request.location ?? npc?.getLocation?.();
+    request.onTask = countsForTarget(task, { id: npcId, name, location, npc, player })
+      || (!assignedOnly && (
+        alwaysOnTask(player, npc, npcId, name)
+        || matchesOnTaskEncounter(task, { npc, npcId, name, location, player })
+      ));
     return;
   }
-  request.onTask = countsFor(task, request.npc, request.player)
-    || (!!request.npc && alwaysOnTask(request.player, request.npc, request.npc.getId(), npcName(request.npc)));
+  request.onTask = countsFor(task, npc, player)
+    || (!assignedOnly && !!npc && (
+      alwaysOnTask(player, npc, npc.getId(), npcName(npc))
+      || matchesOnTaskEncounter(task, { npc, npcId: npc.getId(), name: npcName(npc), location: npc.getLocation(), player })
+    ));
 }
 
 /**
@@ -658,6 +681,7 @@ function taskOnlyEvent(request) {
 
 function npcKilled({ killer, npc, npcId }) {
   if (!killer?.isPlayer?.() || !npc) return;
+  if (creditedEarly.delete(npc)) return;
   const player = killer;
   const task = current(player);
   const killed = killedAs(npc, npcId);
@@ -676,16 +700,38 @@ function npcKilled({ killer, npc, npcId }) {
   // Mortimer's Slayer XP modifier counts superiors too (Wiki).
   // The Morytania Diary adds to a kill in the Slayer Tower (MorytaniaDiary.Slayer.js).
   const boost = modifierBoost(task, MODIFIER.XP) * MorytaniaDiary.boost(player, npc);
-  const xp = kill.xp * boost;
+  const xp = actionExperience(api, player, "SLAYER", null, kill.xp * boost);
   if (xp > 0) player.getSkillManager().addExperiences(core.Skill.SLAYER, xp);
-  player.setAttribute(TASK_XP_ATTRIBUTE, (Number(player.getAttribute(TASK_XP_ATTRIBUTE)) || 0) + (kill.taskXp ?? kill.xp) * boost);
+  const taskXp = kill.taskXp == null ? xp : actionExperience(api, player, "SLAYER", null, kill.taskXp * boost);
+  player.setAttribute(TASK_XP_ATTRIBUTE, (Number(player.getAttribute(TASK_XP_ATTRIBUTE)) || 0) + taskXp);
   if (task.modifier) killModifiers.set(npc, { player, modifier: task.modifier });
   if (SlaughterBracelet.preventsDecrement(player, npc)) return;
   // An unlock (Double Trouble) or an expeditious bracelet credits more kills; a task cannot go below zero.
-  const remaining = Math.max(0, task.count - unlockKills(player, npc) - ExpeditiousBracelet.extraKills(player, npc));
+  let remaining = Math.max(0, task.count - unlockKills(player, npc) - ExpeditiousBracelet.extraKills(player, npc));
+  if (remaining > 0) {
+    // Extra credit reduces the remaining count without a second kill or XP award.
+    const credit = { player, npc, remaining, extra: 0 };
+    api.emitCustomEvent("slayer:kill-credit", credit);
+    if (Number.isSafeInteger(credit.extra) && credit.extra > 0) remaining = Math.max(0, remaining - credit.extra);
+  }
   State.setVarp(player, "slayer_count", remaining);
   if (remaining > 0) return;
   complete(player, task);
+}
+
+/** NPCs whose kill was credited before their death event ("slayer:credit-kill"): the death event leaves them. */
+const creditedEarly = new WeakSet();
+
+/**
+ * "slayer:credit-kill" { player, npc, npcId?, credited? }: credits `player` with the kill of `npc` now, for content
+ * whose kill counts before the death event ends (TzTok-Jad's, as his death animation starts, recorded). Its death
+ * event then gives no second credit. `credited: true` only marks it, for a kill already credited before a save
+ * (the fight resumed at login).
+ */
+function creditKillEvent({ player, npc, npcId, credited = false }) {
+  if (!player || !npc || creditedEarly.has(npc)) return;
+  if (!credited) npcKilled({ killer: player, npc, npcId });
+  creditedEarly.add(npc);
 }
 
 /** How many kills a counted kill of this NPC is worth: an unlock's (slayer-masters.json `unlockKills`), else 1. */
@@ -710,10 +756,27 @@ function offTaskKill(player, npc, killed = killedAs(npc)) {
   if (xp > 0) player.getSkillManager().addExperiences(core.Skill.SLAYER, xp);
 }
 
+/**
+ * A task's end is told a tick after its count reaches 0 (recorded: the Abyssal Sire, the count on tick 525 and the
+ * lines on 526; TzTok-Jad, 3187 and 3188). The varps change at once.
+ */
+function tellNextTick(player, text) {
+  core.TaskManager.submit(new (class extends core.Task {
+    constructor() {
+      super(1, player, false);
+    }
+
+    execute() {
+      this.stop();
+      player.sendMessage(text);
+    }
+  })());
+}
+
 function complete(player, task) {
   const master = Data.get().masters.get(task.masterId);
   const xp = Math.floor(Number(player.getAttribute(TASK_XP_ATTRIBUTE)) || 0);
-  player.sendMessage(fill(COMPLETE, { amount: killedAmount(task), name: task.task?.displayName ?? "", xp: xp.toLocaleString("en-US") }));
+  tellNextTick(player, fill(COMPLETE, { amount: killedAmount(task), name: task.task?.displayName ?? "", xp: xp.toLocaleString("en-US") }));
   clear(player);
   // "slayer:task-completed" { player, master }: a task done (a league's "Complete 1 Slayer task").
   api.emitCustomEvent("slayer:task-completed", { player, master: task.masterId });
@@ -726,19 +789,19 @@ function complete(player, task) {
   State.setVarbit(player, streakVarbit, streak);
   const base = basePoints(player, master);
   if (base === NO_POINTS) {
-    player.sendMessage(fill(NO_POINTS_MASTER, { streak }));
+    tellNextTick(player, fill(NO_POINTS_MASTER, { streak }));
     return;
   }
   const reward = taskReward(player, task.masterId);
   if (streak <= reward.freeTasks) {
-    player.sendMessage(fill(FREE_TASK, { streak, tasks: streak === 1 ? "task" : "tasks", more: reward.freeTasks + 1 - streak }));
+    tellNextTick(player, fill(FREE_TASK, { streak, tasks: streak === 1 ? "task" : "tasks", more: reward.freeTasks + 1 - streak }));
     return;
   }
   // Whole points, as the message shows them: a multiplier may be fractional (a league fragment's +10%).
   const points = Math.floor(base * multiplier(streak) * reward.multiplier);
   grantPoints(player, points);
   taskPointsEarned(player, points);
-  player.sendMessage(fill(POINTS, { streak, points, total: State.varbit(player, "slayer_points") }));
+  tellNextTick(player, fill(POINTS, { streak, points, total: State.varbit(player, "slayer_points") }));
 }
 
 /**
@@ -767,13 +830,13 @@ function completeMortimer(player, taskModifier) {
   const streak = State.varp(player, "slayer_mortimer_tasks_completed") + 1;
   State.setVarp(player, "slayer_mortimer_tasks_completed", streak);
   if (taskModifier?.id !== MODIFIER.POINTS) {
-    player.sendMessage(fill(MORTIMER_NO_POINTS, { streak }));
+    tellNextTick(player, fill(MORTIMER_NO_POINTS, { streak }));
     return;
   }
   const points = Math.floor(taskModifier.value * taskReward(player, MORTIMER).multiplier);
   grantPoints(player, points);
   taskPointsEarned(player, points);
-  player.sendMessage(fill(MORTIMER_POINTS, { streak, points, total: State.varbit(player, "slayer_points") }));
+  tellNextTick(player, fill(MORTIMER_POINTS, { streak, points, total: State.varbit(player, "slayer_points") }));
 }
 
 /**
@@ -870,6 +933,7 @@ function attach(pluginApi) {
   pluginApi.onCustomEvent("slayer:has-unlock", hasUnlockEvent);
   pluginApi.onCustomEvent("npc-drops:tertiary-chance", clueChance);
   pluginApi.onCustomEvent("slayer:leave-task-area", leaveTaskAreaEvent);
+  pluginApi.onCustomEvent("slayer:credit-kill", creditKillEvent);
 }
 
 module.exports = {

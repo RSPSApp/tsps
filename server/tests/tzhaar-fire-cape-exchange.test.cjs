@@ -78,13 +78,46 @@ test('menu conditions follow the inventory and other NPCs are left alone', () =>
   assert.equal(ask(withCape, 'If the player has a firecape in their inventory:', { getName: () => 'Banker' }), null);
 });
 
-test('the Exchange option starts the cape offer, or says there is no cape', () => {
+// Recorded on live (RSProx, rev 243, a fire cape used on him): the player's line, the menu "Sell your fire cape?", then
+// for the bargain one more menu, "Sacrifice your firecape for a chance at TzRek-Jad?", and his answer.
+test('the offer is the recorded one: the player\'s line, the sell menu, and one question before the bargain', () => {
   const p = player({ [ids.FIRE_CAPE]: 1 });
   Exchange.exchange({ player: p, npc: {} });
   const start = events.find(([name]) => name === 'npc-dialogue:start')[1];
-  const steps = [{ npc: 'x' }, { type: 'choice', options: [{ steps: ['offer'] }] }];
-  assert.deepEqual(start.select(steps), ['offer']);
+  const standard = require('../data/definitions/npc-dialogues.json')['TzHaar-Mej-Jal'].variants['standard-dialogue'];
+  const [said, menu, ...rest] = start.select(standard);
+  assert.deepEqual(said, { player: 'I have a fire cape here.' });
+  assert.equal(rest.length, 0, 'nothing else: no "Indeed, JalYt" line');
+  assert.equal(menu.prompt, 'Sell your fire cape?');
+  assert.deepEqual(menu.options.map((option) => option.text), ['Yes, sell it for 8,000 TokKul.', 'No, keep it.', 'Bargain for TzRek-Jad.']);
+  const bargain = menu.options[2];
+  assert.equal(bargain.condition, 'If the player does not own the pet:', 'still only without the pet');
+  assert.equal(bargain.steps.length, 1, 'no apprentice talk, no "Don\'t I get the cape back?"');
+  assert.equal(bargain.steps[0].prompt, 'Sacrifice your firecape for a chance at TzRek-Jad?');
+  assert.deepEqual(bargain.steps[0].options.map((option) => option.text), ["Yes, I know I won't get my cape back.", 'No, I like my cape!']);
+  assert.equal(standard[1].options[0].steps.length, 3, 'the loaded transcript itself is untouched');
   const bare = player();
   Exchange.exchange({ player: bare, npc: {} });
   assert.equal(bare.messages.length, 1);
+});
+
+test('a fire cape used on him plays the offer', () => {
+  const p = player({ [ids.FIRE_CAPE]: 1 });
+  const use = { player: p, target: {}, definition: mej, itemId: ids.FIRE_CAPE, handled: false };
+  Exchange.useCape(use);
+  assert.equal(use.handled, true);
+  const start = events.find(([name]) => name === 'npc-dialogue:start')[1];
+  assert.equal(start.player, p);
+  assert.equal(start.npcId, 2180);
+});
+
+test('another item on him, or the cape on someone else, is left to the default', () => {
+  const p = player({ [ids.FIRE_CAPE]: 1, [ids.TOKKUL]: 5 });
+  const other = { player: p, target: {}, definition: mej, itemId: ids.TOKKUL, handled: false };
+  Exchange.useCape(other);
+  const banker = { player: p, target: {}, definition: { getName: () => 'Banker' }, itemId: ids.FIRE_CAPE, handled: false };
+  Exchange.useCape(banker);
+  assert.equal(other.handled, false);
+  assert.equal(banker.handled, false);
+  assert.equal(events.length, 0);
 });

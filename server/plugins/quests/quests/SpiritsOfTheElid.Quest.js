@@ -1347,20 +1347,52 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     }
   }
 
+  const STATUETTE_HITPOINTS_BOOST = 7;
+
   function prayAtStatuette(player) {
+    const { ChatType, CombatSpecial, Sound, Sounds, WorldDefinition } = api.core;
     const skills = player.getSkillManager();
+    const sender = player.getPacketSender();
     const prayerBefore = skills.getCurrentLevel(Skill.PRAYER);
-    player.performAnimation(new Animation(645));
-    skills.setCurrentLevels(Skill.HITPOINTS, skills.getMaxLevel(Skill.HITPOINTS));
-    skills.updateSkill(Skill.HITPOINTS);
-    skills.setCurrentLevels(Skill.PRAYER, skills.getMaxLevel(Skill.PRAYER));
-    skills.updateSkill(Skill.PRAYER);
-    player.sendMessage("You feel Elidinis' blessing restore you.");
-    api.emitCustomEvent("spirits-of-the-elid:statuette-prayed", { player });
+    const invigorated = player.getSpecialPercentage() < 100 || player.getRunEnergy() < 100;
+    // Messages, animation and sound as rsprox recordings 333 (rev 230), 1023 (rev 235) and 1788 (rev 227) send them;
+    // the animation and sound play only when Prayer is recharged.
+    if (prayerBefore < skills.getMaxLevel(Skill.PRAYER)) {
+      player.performAnimation(new Animation(645));
+      Sounds.sendSound(player, Sound.PRAYER_RECHARGE);
+      skills.setCurrentLevels(Skill.PRAYER, skills.getMaxLevel(Skill.PRAYER));
+      skills.updateSkill(Skill.PRAYER);
+      player.setPrayerPointDrain(0); // as other altars (Altars.plugin.js); inferred, not recorded here
+      sender.sendTypedMessage(ChatType.SPAM, "You recharge your prayer points.");
+    } else {
+      player.sendMessage("You already have full prayer points.");
+    }
+    // The diary's and then the league's task lines come straight after the Prayer line (rsprox 1788 t5542).
     // The Desert Diary's "Pray at the Elidinis statuette in Nardah" needs a prayer to restore (Wiki).
     if (prayerBefore < skills.getMaxLevel(Skill.PRAYER)) {
       api.emitCustomEvent("diary:task", { player, diary: "desert", task: "pray-at-the-elidinis-statuette-in-nardah" });
     }
+    api.emitCustomEvent("spirits-of-the-elid:statuette-prayed", { player });
+    // Wiki: Hitpoints restored with a +7 boost (a higher boost is kept), but not on a PvP world (15 May 2014).
+    if (!WorldDefinition.hasGlobalWorldTag("pvp")) {
+      const boosted = skills.getMaxLevel(Skill.HITPOINTS) + STATUETTE_HITPOINTS_BOOST;
+      skills.setCurrentLevels(Skill.HITPOINTS, Math.max(skills.getCurrentLevel(Skill.HITPOINTS), boosted));
+      skills.updateSkill(Skill.HITPOINTS);
+      sender.sendTypedMessage(ChatType.SPAM, "You feel much healthier after praying in the shrine.");
+    }
+    // Wiki: special attack and run energy restored, poison, venom and bleed cured. A new special attack
+    // restore replaces any pending one (RestoreSpecialAttackTask).
+    player.setSpecialActivated?.(false);
+    player.setRecoveringSpecialAttack?.(false);
+    player.setSpecialPercentage(100);
+    player.getSpecialAttackRestore?.().stop?.();
+    CombatSpecial.updateBar(player);
+    player.setRunEnergy(100);
+    sender.sendRunEnergy();
+    player.setPoisonDamage(0);
+    player.setVenomed(false);
+    api.emitCustomEvent("combat:clear-bleed", { target: player });
+    if (invigorated) sender.sendTypedMessage(ChatType.SPAM, "You feel invigorated.");
   }
 
   // ==========================================================================

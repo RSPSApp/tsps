@@ -11,13 +11,13 @@ After the move completes, the plugin emits `loc-teleports:arrived` with `{ playe
 
 ### H.A.M. entrance (#1852)
 
-`HamTrapdoor.Thieving.js` owns the entrance's lock. Closed `Open` refuses entry; `Pick-Lock` retries until success or interruption. Success opens the per-player multiloc; its `Climb-down` then uses the existing captured transport and completes the [Lumbridge & Draynor easy task](https://oldschool.runescape.wiki/w/Lumbridge_%26_Draynor_Diary#Easy). Arrival relocks it, and `Close` also resets the open state. Walking, another world action, logout, death or displacement cancels picking without a delayed reward.
+`HamTrapdoor.Thieving.js` owns the entrance's lock. Closed `Open` refuses entry with "You try to open the trap door." and "This trapdoor seems totally locked." ([a 2021 video](https://www.youtube.com/watch?v=HTsAXRUkAhU) at 5:18), both as spam (Bandit-HaxUnit's local rsprox recordings 1000108 (revision 225), 1000150 and 1000363 (revision 227), 1002377 (revision 241) and 1002284 (revision 242)); `Pick-Lock` retries until success or interruption. Success opens the per-player multiloc; its `Climb-down` then uses the existing captured transport and completes the [Lumbridge & Draynor easy task](https://oldschool.runescape.wiki/w/Lumbridge_%26_Draynor_Diary#Easy). Arrival relocks it, and `Close` also resets the open state. Walking, another world action, logout, death or displacement cancels picking; once the lock is picked, sound 52 and the XP still follow unless the player logs out. Each roll starts with the attempt line and plays animation 536; success sends sound 2402 with "You pick the lock on the trapdoor.", and sound 52 and the 3.8 XP follow a tick later (captures 1723 and 3199 below, and [capture 3275](https://rsprox.net/download/3275), revision 234).
 
 The current cache places multiloc `ham_multi_trapdoor` (5492) at (3166, 3252, 0). Varbit 235 selects closed 5490 (`Open`, `Pick-Lock`) or open 5491 (`Climb-down`, `Close`). Normal-world [capture 3199](https://rsprox.net/download/3199), revision 232, shows animation 537 while picking, 536 on success, varbit 235 opening, and a separate option 1 climb to (3149, 9652, 0) that resets the trapdoor. Leagues V [capture 1723](https://rsprox.net/download/1723), revision 227, also shows automatic retries, 0.5 base XP on failure, 3.8 on success, occasional numb-finger level drain, and the diary message after entry.
 
 The entrance's own [Wiki chart (revision 15334244)](https://oldschool.runescape.wiki/w/Trapdoor_%28H.A.M._Hideout%29?oldid=15334244) gives low/high 10/250 without a lockpick and 60/254 with one. The [published interpolation (revision 15325744)](https://oldschool.runescape.wiki/w/Module:Skilling_success_chart?oldid=15325744) rounds the level-scaled value and adds one, then divides by 256. There is no repeated-failure scaling. These are entrance data, separate from jail door 5501. A normal lockpick or its [hair-clip substitute](https://oldschool.runescape.wiki/w/Hair_clip) supplies the tool bonus without being required or consumed.
 
-Remaining timing/parity limits: the [Wiki's normal unlock duration is nine ticks](https://oldschool.runescape.wiki/w/Tick_manipulation?oldid=15374930#H.A.M._Trapdoor), used here for each attempt. Its failure retry interval is not separately published: capture 1723 has seven-tick retries in Leagues V, while overlapping manual clicks in normal capture 3199 prevent calibration. No Leagues timing is assumed to be a normal-world interval. Tick manipulation is not implemented. The secondary numb-finger trigger is still unknown and omitted; capture 1723 includes failed attempts above level one that do not drain a level, so unconditional draining would be incorrect.
+Each attempt rolls after seven ticks, as recorded with no click in between: on normal worlds in Bandit-HaxUnit's local rsprox recordings 1000108 (revision 225, ticks 618, 625 and 632), 1002284 (revision 242, ticks 1134, 1141 and 1148) and 1002634 (revision 243, ticks 1265 and 1272), and on Leagues V in [capture 1723](https://rsprox.net/download/1723) (ticks 8598, 8605, 8612, 8619 and 8626). This conflicts with the [Wiki](https://oldschool.runescape.wiki/w/Tick_manipulation?oldid=15374930#H.A.M._Trapdoor), where the unlock "usually takes 9 ticks". Tick manipulation is not implemented. Every failed attempt drains a Thieving level (Wiki: Trapdoor (H.A.M. Hideout)), though capture 1723 includes failed attempts above level one that do not.
 
 ### Household drawers
 
@@ -33,6 +33,27 @@ Close/Shut is answered on the click tick on live, so those rows are timed from t
 Limit: like the trapdoor rows, Open always uses the walked timing. Live plays it a tick sooner when the player is already next to the drawers and doesn't walk (rec 4283 tick 1967, rec 3237 tick 3707: the anim on the response tick, the loc a tick later). In tsps it is a tick late then.
 
 Treasure Trails clue steps in drawers come first (its `onBeforeObjectInteraction`), and live opens those to the `*open_inactive` loc with sound 58 instead. Left out: `drawers1`, which rec 1048 (2611,3324,1) answers with "The drawers are locked.", and `drawers3`, `kr_sin_drawers*` and other drawers no capture shows being opened.
+
+### Mount Karuulm elevator (#5158, item 6)
+
+`Elevator` 34359 at (1311,3807,0), option `Activate`, has an authored sequence in
+`LocTeleports.plugin.js`; its capture-sync catalog row remains unchanged. Public
+[recording 3014](https://rsprox.net/download/3014) ticks 164–171 and
+[recording 3013](https://rsprox.net/download/3013) ticks 648–655, both revision 231.1,
+show the same crossing. From the adjacent southern tile (1311,3806), the player
+faces north, walks onto the platform, faces west two ticks after that step, then
+plays `human_boxlever` 798 with sound 2400 on the next tick. Sound 1541 follows one
+tick later with client delay 20. Five ticks after stepping onto the platform, the
+player arrives at (1311,10188,0), facing north. The current revision 242 cache
+still identifies 798 as `human_boxlever` and the surface object as `Activate`.
+
+The platform step uses ordinary collision-checked walking. The remaining sequence
+holds movement and cancels on death, logout, displacement or a replacement walk;
+cleanup preserves a newer movement hold. The recordings both approach on foot:
+they do not establish a separate faster timing for an already adjacent click.
+This repairs only the missing elevator playback in [#5158](https://github.com/RSPSApp/tsps/issues/5158),
+not the other six reports or the descending shortcuts' facing direction. No
+complete Ascent of Arceuus playthrough or external RuneLite rendering is claimed.
 
 ## The captures
 

@@ -1,0 +1,132 @@
+// Run after `yarn build`: node --test tests/regicide-isafdar.test.cjs
+// Regicide in Isafdar (regicide/Isafdar.Regicide.js) against the user's capture "Regicide" (rev 243.1): Idris and the
+// scouts, the trip wire's arrow traps and the footprints. Real packets, real plugins, cache and map.
+// (Replaces regicide-isafdar-progression and regicide-trip-wire-arrow-trap, written for the older plugin.)
+const assert = require("node:assert/strict");
+const { test, before, after } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+
+const BITS = "quest.regicide.varp329";
+const AT = { exit: [2311, 3216, 0], wire: [2220, 3152, 0], footprints: [2240, 3149, 0] };
+let core;
+
+before(async () => {
+  h.key = "regicide";
+  await h.setup(Object.values(AT).map(([x, y]) => [x, y]));
+  core = h.core;
+});
+after(() => h.teardown());
+
+function actor(t, where, { stage = 2, bits = 0, agility = 60 } = {}) {
+  const f = h.actor(t, { stage, at: AT[where], done: ["underground_pass"], attributes: { [BITS]: bits } });
+  const skills = f.player.getSkillManager();
+  skills.setMaxLevels(core.Skill.AGILITY, agility);
+  skills.setCurrentLevel(core.Skill.AGILITY, agility, false);
+  // The capture's account has 40 Hitpoints (t1822).
+  skills.setMaxLevels(core.Skill.HITPOINTS, 40);
+  skills.setCurrentLevel(core.Skill.HITPOINTS, 40, false);
+  return f;
+}
+const near = (f, id) => Array.from(core.World.getNpcs()).filter((npc) => npc && npc.getId() === id
+  && Math.abs(npc.getLocation().getX() - f.player.getLocation().getX()) < 15);
+const texts = (f) => f.messages.map((m) => m.text).filter((text) => !/new music track/.test(text));
+const tile = (f) => [f.player.getLocation().getX(), f.player.getLocation().getY()];
+const bits = (f) => Number(f.player.getAttribute(BITS)) | 0;
+
+test("Idris stops the player out of the cave, the rebels shoot him and brief the player (t1087-t1112)", async (t) => {
+  const f = actor(t, "exit", { bits: 1 << 1 });
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  for (let i = 0; i < 12 && !h.shown(f); i++) h.tick(f);
+  assert.equal(h.shown(f)?.text, "Halt human! What are you doing here?");
+  assert.equal(near(f, 3414).length, 1, "Idris, owner-spawned");
+  await h.continueLine(f);
+  assert.equal(h.shown(f)?.text, "Wait! What was that? What the...");
+  await h.continueLine(f);
+  assert.equal(near(f, 3415).length + near(f, 3416).length, 2, "t1095: Essyllt and Morvran appear as Idris is continued");
+  for (let i = 0; i < 10 && !h.shown(f); i++) h.tick(f);
+  assert.equal(near(f, 3414).length, 0, "t1099: Idris is gone");
+  assert.match(h.shown(f)?.text ?? "", /^Are you the human by the name of /);
+  assert.equal(h.shown(f)?.npcId, 3416);
+  for (let i = 0; i < 4; i++) await h.continueLine(f);
+  assert.equal(h.stage(f), 3, "t1112: once Essyllt's last line is continued");
+  h.tick(f);
+  const essyllt = near(f, 3415)[0];
+  assert.ok(essyllt, "the scouts are still there");
+  const from = f.messages.length;
+  await f.connection.dispatch([{ type: "npc_option", index: essyllt.getIndex(), clickType: 1 }]);
+  // The harness ticks the player only; the scouts walk off as they do in game.
+  for (let i = 0; i < 3; i++) { h.tick(f); for (const npc of [...near(f, 3415), ...near(f, 3416)]) npc.process(); }
+  assert.deepEqual(f.messages.slice(from).map((m) => m.text), ["Nothing interesting happens."], "t1116");
+});
+
+test("a chat closed mid-ambush: Talk-to on a scout resumes the scene, never another quest's page", async (t) => {
+  const f = actor(t, "exit", { bits: 1 << 1 });
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  for (let i = 0; i < 12 && !h.shown(f); i++) h.tick(f);
+  await h.continueLine(f);
+  await h.continueLine(f);
+  for (let i = 0; i < 10 && !h.shown(f); i++) h.tick(f);
+  assert.match(h.shown(f)?.text ?? "", /^Are you the human by the name of /);
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  h.tick(f);
+  const essyllt = near(f, 3415)[0];
+  await f.connection.dispatch([{ type: "npc_option", index: essyllt.getIndex(), clickType: 1 }]);
+  for (let i = 0; i < 8 && !h.shown(f); i++) h.tick(f);
+  assert.match(h.shown(f)?.text ?? "", /^Are you the human by the name of /, "the scouts' part again");
+  for (let i = 0; i < 4; i++) await h.continueLine(f);
+  assert.equal(h.stage(f), 3);
+  const [x, y] = tile(f);
+  assert.ok(x >= 2296 && x <= 2326 && y >= 3200 && y <= 3232, `still by the cave, not Eluned's Lletya teleport: ${x},${y}`);
+});
+
+async function stepOver(t, roll) {
+  const f = actor(t, "wire", { stage: 8 });
+  t.mock.method(Math, "random", () => roll);
+  await h.dispatch(f, { type: "object_option", id: 3921, x: 2220, y: 3153, clickType: 1 });
+  const ticks = [];
+  for (let i = 0; i < 12; i++) {
+    h.tick(f);
+    f.player.getCombat().getHitQueue().process(core.World.processCycle);
+    ticks.push({ tick: f.tick, at: tile(f).join(","), hp: f.player.getHitpoints() });
+  }
+  t.mock.restoreAll();
+  return { f, ticks };
+}
+
+test("a snagged trip wire: stepped over, the four arrow traps, poison, two 5s four ticks on (t1815-t1822)", async (t) => {
+  const passed = [];
+  h.PM.createApi("regicide wire test").onCustomEvent("regicide:trap-passed", ({ trap }) => passed.push(trap));
+  const { f, ticks } = await stepOver(t, 0.999);
+  const snag = f.messages.find((m) => m.text === "You snag the trip wire as you step over it.");
+  assert.ok(snag, texts(f).join(" | "));
+  assert.equal(tile(f).join(","), "2220,3155", "t1819: one tile on past the wire");
+  assert.equal((bits(f) >>> 6) & 7, 1, "regicide_bow_count");
+  assert.ok(f.player.isPoisoned?.() ?? true);
+  const hp = f.player.getSkillManager().getMaxLevel(core.Skill.HITPOINTS);
+  const hit = ticks.find((entry) => entry.hp < hp);
+  assert.ok(hit, "hit");
+  assert.equal(hit.hp, hp - 10);
+  assert.equal(hit.tick - snag.tick, 4, "t1818 -> t1822");
+  assert.deepEqual(passed, []);
+});
+
+test("a clean step over the wire says so and counts for the league's trap task", async (t) => {
+  const passed = [];
+  h.PM.createApi("regicide wire test 2").onCustomEvent("regicide:trap-passed", ({ trap }) => passed.push(trap));
+  const { f } = await stepOver(t, 0);
+  assert.ok(texts(f).includes("You successfully step over the tripwire."));
+  assert.equal(tile(f).join(","), "2220,3155");
+  assert.deepEqual(passed, ["tripwire"]);
+});
+
+test("the footprints: a message before the tracker, the box and stage 7 after the pendant (t1632-t1642)", async (t) => {
+  const early = actor(t, "footprints", { stage: 4 });
+  await h.clickObject(early, 2004, [2241, 3150]);
+  h.ticks(early, 2);
+  assert.equal(h.stage(early), 4);
+  const f = actor(t, "footprints", { stage: 6 });
+  await h.clickObject(f, 2004, [2241, 3150]);
+  h.ticks(f, 2);
+  assert.equal(h.stage(f), 7);
+  assert.ok(h.shown(f), "the footprints' message box");
+});

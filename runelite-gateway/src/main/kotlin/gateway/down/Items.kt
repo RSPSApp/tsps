@@ -1,6 +1,5 @@
 package gateway.down
 
-import gateway.cache.ObjTypes
 import gateway.tsps.TspsPacket
 import gateway.tsps.TspsReader
 import gateway.tsps.TspsServerPacket
@@ -8,7 +7,6 @@ import net.rsprot.protocol.common.game.outgoing.inv.InventoryObject
 import net.rsprot.protocol.game.outgoing.inv.UpdateInvFull
 import net.rsprot.protocol.game.outgoing.inv.UpdateInvPartial
 import net.rsprot.protocol.game.outgoing.inv.UpdateInvStopTransmit
-import net.rsprot.protocol.game.outgoing.misc.player.UpdateRunWeight
 import net.rsprot.protocol.game.outgoing.misc.player.UpdateStockMarketSlotV2
 import net.rsprot.protocol.game.outgoing.specific.ObjAddSpecific
 import net.rsprot.protocol.game.outgoing.specific.ObjCountSpecific
@@ -23,12 +21,8 @@ import net.rsprot.protocol.message.OutgoingGameMessage
  * other inventories by their OSRS ids on WIDGET_RUN_SCRIPT; all become UPDATE_INV packets.
  * Worn equipment never has its own packet: it comes from the local player's appearance.
  */
-class Items(
-    private val objs: ObjTypes,
-    private val send: (OutgoingGameMessage) -> Unit,
-) {
+class Items(private val send: (OutgoingGameMessage) -> Unit) {
     private val inventories = HashMap<Int, Array<Pair<Int, Int>?>>()
-    private var weight = Int.MIN_VALUE
     private var shopInventory: Int? = null
 
     /** tsps sends native sessions worn equipment itself, with quantities; then appearance isn't needed. */
@@ -113,7 +107,6 @@ class Items(
         for (slot in slots) if (slot.item >= 0) contents[slot.slot] = slot.item to slot.quantity
         inventories[inventory] = contents
         send(UpdateInvFull(inventory, size) { pack(contents, it) })
-        if (inventory == INVENTORY || inventory == EQUIPMENT) updateWeight()
     }
 
     private fun partial(inventory: Int, slot: Slot) {
@@ -126,19 +119,6 @@ class Items(
         send(UpdateInvPartial(inventory, object : UpdateInvPartial.IndexedObjectProvider(listOf(slot.slot).iterator()) {
             override fun provide(slot: Int): Long = contents[slot]?.let { (id, count) -> InventoryObject(slot, id, count) } ?: InventoryObject(slot, -1, 0)
         }))
-        if (inventory == INVENTORY) updateWeight()
-    }
-
-    /** OSRS shows carried weight in kilograms; tsps never sends it, so it comes from the cache. */
-    private fun updateWeight() {
-        val grams =
-            listOfNotNull(inventories[INVENTORY], inventories[EQUIPMENT])
-                .flatMap { it.filterNotNull() }
-                .sumOf { (id, _) -> objs[id].weight }
-        val kilograms = grams / GRAMS_PER_KILOGRAM
-        if (kilograms == weight) return
-        weight = kilograms
-        send(UpdateRunWeight(kilograms))
     }
 
     private fun pack(contents: Array<Pair<Int, Int>?>, slot: Int): Long =
@@ -166,7 +146,6 @@ class Items(
         private const val SHOP_SIZE = 40
         private const val RING_SLOT = 12
         private const val AMMO_SLOT = 13
-        private const val GRAMS_PER_KILOGRAM = 1000
     }
 }
 

@@ -1,7 +1,9 @@
 /**
  * Dragonbane weapons against draconic targets (Wiki: Dragon hunter lance,
  * crossbow and wand; order and rounding from the Wiki DPS calculator). Elvarg
- * and revenant dragons have no "dragon" attribute, so they get nothing.
+ * and revenant dragons have no "dragon" attribute. That matches the live game: the
+ * Wiki says Elvarg is not vulnerable to dragonbane weapons, and revenant dragons
+ * do not have the draconic attribute.
  * - Lance: melee accuracy and damage x6/5.
  * - Wand: accuracy x7/4 and damage x7/5, cast or bashed.
  * - Crossbow: ranged accuracy x13/10 and damage x5/4. With an imbued slayer

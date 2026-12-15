@@ -38,8 +38,9 @@
  *   the shared door plugin, so the quest opens it by stepping the player across
  *   it (the tunnel hole next to it is the shared Agility shortcut).
  * - The battles are real owner-only spawns (8x sea troll 4308, fishing trolls
- *   4309/4310/4311, queen 4315); the Wise Old Man's Saradomin Strikes and his rune
- *   hand-ins are not simulated, and the "out of runes" variant is unreachable.
+ *   4309/4310/4311, queen 4315). The Wise Old Man takes 5 blood, 10 lava and 10
+ *   mist runes. His Saradomin Strikes and the "out of runes" variant are not
+ *   simulated.
  * - The Wise Old Man spawns are static, and both the tunnel NPC (4300) and the
  *   inside one (3365) exist once the transform varbit reaches their range; the
  *   lines where he teleports are transcript text only, so he can linger a stage.

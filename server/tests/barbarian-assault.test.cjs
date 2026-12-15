@@ -827,3 +827,20 @@ test("the Queen's yellow egg is visible to and takeable by the whole team", (t) 
     return [...m.groundItems].find((item) => item.getItem().getId() === data.ITEM.YELLOW_EGG);
   });
 });
+
+test("an egg a Collector has no room for stays on the ground", (t) => {
+  const { match, collector, egg } = eggChecks(t, (m) => {
+    m.dropEgg({ getLocation: () => new core.Location(1889, 5460, 0) });
+    return [...m.groundItems].find((item) => data.EGG_CALL[item.getItem().getId()]);
+  });
+  const call = data.EGG_CALL[egg.getItem().getId()];
+  match.calls[data.ROLE.COLLECTOR] = { heard: call };
+  const state = match.players.get(collector);
+  state.bag[call] = Items.collectorCapacity(collector);
+  collector.getInventory().adds(BRONZE_SWORD, 28);
+  assert.equal(match.handleGroundItem({ player: collector, groundItem: egg, groundItemId: egg.getItem().getId(), handled: false }), true);
+  assert.ok(collector.messages.some((m) => m.includes("no room")), "the Collector is told there is no room");
+  assert.ok(match.groundItems.has(egg), "the egg is still tracked on the ground");
+  assert.equal(ItemOnGroundManager.canSee(collector, egg), true, "and still visible");
+  assert.equal(state.stats.eggsCollected, 0, "it was not counted as collected");
+});

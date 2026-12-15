@@ -68,6 +68,10 @@ Not checked: a gilded altar's message with no burner lit. Recording 2850's altar
 
 The Yanille Agility dungeon's trapdoor altar (412 `trappedchaosaltar`) has the same name and is left alone.
 
-## Not built
+## Burying inside the church
 
-- **The bury confirmation in the temple.** The Wiki (11 December 2017 update) says burying bones there asks for confirmation, but its text isn't recorded anywhere.
+Burying a bone while standing in the church (the Wiki's outline, ground floor only) asks first.
+The question is "Are you sure you want to do that?" and the answers are "Bury the bone" and
+"Cancel" (live option dialogue, [chisel 603](https://chisel.weirdgloop.org/dialogue/content/603)).
+"Bury the bone" buries that bone the same way a bury anywhere else does. "Cancel" closes the
+dialogue and leaves the bone. The upstairs floor, and every other chaos temple, bury without asking.

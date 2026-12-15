@@ -219,7 +219,9 @@ test("generic chest Open, Search and Shut use shared object state", () => {
   const openId = CacheDefinitions.getLocId("chestopen");
   const at = new Location(3200, 3226, 0);
   const messages = [];
-  const player = { sendMessage: text => messages.push(text) };
+  const sender = { sendVarbit: () => sender, sendSoundEffect: () => sender };
+  const player = { sendMessage: text => messages.push(text), getPacketSender: () => sender, performAnimation() {},
+    getMovementQueue: () => ({ didMovePreviousCycle: () => false }) }; // standing: no arrive delay
   require("../plugins/objects/Chests.plugin").register(PluginManager.createApi("Chests"));
   const interact = (id, option) => {
     const object = MapObjects.get(id, at.clone(), null);
@@ -231,11 +233,13 @@ test("generic chest Open, Search and Shut use shared object state", () => {
   ObjectManager.register(new GameObject(closedId, at.clone(), 10, 0, null), true);
   try {
     interact(closedId, "Open");
+    TaskManager.process(); // the open chest replaces the closed one a tick after the animation
     assert.equal(MapObjects.get(closedId, at.clone(), null), null);
     assert.ok(RegionManager.reloadRegion(REGION));
     interact(openId, "Search");
-    assert.deepEqual(messages, ["You search the chest, but find nothing of interest."]);
+    assert.deepEqual(messages, ["You search the chest but find nothing."]);
     interact(openId, "Shut");
+    TaskManager.process();
     assert.equal(MapObjects.get(openId, at.clone(), null), null);
     assert.ok(MapObjects.get(closedId, at.clone(), null));
   } finally {

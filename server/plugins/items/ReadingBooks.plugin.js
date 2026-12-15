@@ -7,13 +7,15 @@
  * 8280: one spread, both page buttons hidden) and the three Slepe Sisterhood books (rsprox 391);
  * on the scrolls that open in the long scroll (625): the Castle Drakan poem scroll and the Elixir
  * of Everlasting (rsprox 392 tick 523); and on the Crombwick deed, which opens the handwritten
- * scroll (rsprox 391 tick 4736). The Grand Tree's Translation book and Glough's journal (books) and
+ * scroll (rsprox 391 tick 4736). Desert Treasure I's Translation is from an rsprox capture of a
+ * full run (rev 243, ticks 464-470), where Asgarnia Smith's "Read book" opens it. The Grand Tree's Translation book and Glough's journal (books) and
  * Hazelmere's scroll, Invasion plans and Lumber order, and The Hand in the Sand's Bert's and Sandy's
  * rotas (long scroll) use the Wiki transcript text; no capture of those reads exists. Reading changes nothing in the inventory.
  */
-const { openBook, openLongScroll, bookPagesFromSpreads, registerQuestWidgets } = require("../quests/QuestRuntime");
+const { openBook, openIndexedBook, openLongScroll, bookPagesFromSpreads, registerQuestWidgets } = require("../quests/QuestRuntime");
 const books = require("./data/reading-books.json");
 const scrolls = require("./data/reading-scrolls.json");
+const indexedBooks = require("./data/reading-indexed-books.json");
 
 const READING_BOOKS = Object.entries(books)
   .filter(([name]) => !name.startsWith("_"))
@@ -21,6 +23,11 @@ const READING_BOOKS = Object.entries(books)
 const READING_SCROLLS = Object.entries(scrolls)
   .filter(([name]) => !name.startsWith("_"))
   .map(([name, entry]) => ({ name, ...entry }));
+
+/** The indexed books (680), with a contents page: the Cocktail guide (rsprox recording, every page turned). */
+const INDEXED_BOOKS = Object.entries(indexedBooks)
+  .filter(([name]) => !name.startsWith("_"))
+  .map(([name, { title, spreads, index }]) => ({ name, title, spreads, spreadOf: (entry) => index[entry] }));
 
 /** A handwritten scroll: every line component is written, blanks too, then it opens (rsprox 391 tick 4736). */
 function openHandwriting(api, player, { interface: gameval, lines }) {
@@ -44,10 +51,14 @@ module.exports = {
   members: true,
   READING_BOOKS,
   READING_SCROLLS,
+  INDEXED_BOOKS,
   register(api) {
     registerQuestWidgets(api);
     for (const book of READING_BOOKS) {
       api.onItemAction(book.name, { Read: ({ player }) => openBook(player, book.title, book.pages) });
+    }
+    for (const { name, title, spreads, spreadOf } of INDEXED_BOOKS) {
+      api.onItemAction(name, { Read: ({ player }) => openIndexedBook(player, { title, spreads, spreadOf, reading: true }) });
     }
     for (const scroll of READING_SCROLLS) api.onItemAction(scroll.name, { Read: readScroll(api, scroll) });
   },

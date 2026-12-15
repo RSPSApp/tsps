@@ -33,15 +33,20 @@
  *     2 Kudos and an antique lamp for each of the 36 completed displays.
  *
  *   - The wall maps (museum/Map.Museum.js): Look-at opens the museum map, its stairs buttons
- *     switch floors, and exhibits not yet filled read "Empty display".
+ *     switch floors, and exhibits not yet filled read "Empty display". Pottery, the Shield
+ *     of Arrav, Silverlight, the runes, the glider, the Ardougne map and the king's painting
+ *     stay unmarked: the recordings never send "Empty display" for them, even at varbit 0.
  *
- * Not implemented: ancient relics. They are a separate Kudos route and not needed for 100.
+ *   - The five Camdozaal relics are handed to Curator Haig Halen from Camdozaal
+ *     (minigames/camdozaal/Relics.Camdozaal.js): 1 Kudos and 200 coins the first time,
+ *     100 coins for a later copy.
  */
 "use strict";
 
 const runtime = require("../quests/QuestRuntime");
 const FossilDisplays = require("./museum/FossilDisplays.Museum");
 const MuseumMap = require("./museum/Map.Museum");
+const Kudos = require("./museum/Kudos.Museum");
 
 const KUDOS_ATTRIBUTE = "museum:kudos";
 const STATE_ATTRIBUTE = "museum:state";
@@ -49,11 +54,6 @@ const VARBIT_VM_KUDOS = 3637; // cache gameval vm_kudos: varp 1010, bits 0-10
 const KUDOS_EVENT = "museum:get-kudos";
 const AWARD_KUDOS_EVENT = "museum:award-kudos";
 const HAS_KIT_EVENT = "archaeology:has-kit";
-const KUDOS_CHANGED_EVENT = "museum:kudos-changed";
-// rsprox 3278, 1757, 1843, 1723, 960: every vm_kudos rise (reports, display cases, the quiz,
-// salvaging finds) comes with this spam message and synth sound 3653 on the same tick.
-const KUDOS_MESSAGE = "You have earned Kudos with the Museum!";
-const SOUND_KUDOS = 3653;
 // rsprox 1843 tick 7894: the player's own line, and its chathead animation.
 const SHOW_FIRST_LINE = "Perhaps I should talk to the archaeologists before updating their displays.";
 const SHOW_FIRST_ANIMATION = 555;
@@ -77,6 +77,7 @@ const DIGSITE_INTERFACE = 528; // cache gameval vm_digsite
 const TIMELINE_INTERFACE = 534; // cache gameval vm_timeline
 const DISPLAY_NUMBER_COMPONENT = Object.freeze({ [DIGSITE_INTERFACE]: 16, [TIMELINE_INTERFACE]: 84 });
 const DISPLAY_TEXT_COMPONENT = 2;
+const TIMELINE_MAP_TEXT_COMPONENT = 64; // cache gameval vm_timeline:vm_timeline_map_text
 const DISPLAY_STUDY_SEQUENCE = 6383;
 const DISPLAY_BUSY_VARBIT = 12393;
 const DISPLAY_SPINNER_SCRIPT = 65;
@@ -126,7 +127,8 @@ const ITEM = Object.freeze({
   OLD_CHIPPED_VASE: 11183,
   CLEAN_NECKLACE: 11195,
   BROKEN_ARROW: 687,
-  BROKEN_GLASS: 690,
+  // The common broken glass the Wiki's Uncleaned find page lists (690 is the Digsite's, removed in 2006).
+  BROKEN_GLASS: 1469,
   IRON_DAGGER: 1203,
   UNCUT_JADE: 1627,
   BONES: 526,
@@ -406,14 +408,7 @@ function sendKudosVarbit(player) {
 }
 
 function awardKudos(player, amount, source) {
-  const next = kudosOf(player) + amount;
-  player.setAttribute(KUDOS_ATTRIBUTE, next);
-  sendKudosVarbit(player);
-  // rsprox 227/01723.txt:300257: the line is spam (filtered chat), not a game message.
-  player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, KUDOS_MESSAGE);
-  player.getPacketSender().sendSound(SOUND_KUDOS, 255, 0);
-  api.emitCustomEvent(KUDOS_CHANGED_EVENT, { player, kudos: next, amount, source });
-  return next;
+  return Kudos.award(api, player, amount, source);
 }
 
 function isQuestComplete(player, key) {
@@ -984,9 +979,10 @@ function checkKudos({ player }) {
 }
 
 /**
- * Study on a museum display case (Digsite floor 528, timeline floor 534). The world object's
- * own model is what the interface shows, as The Golem's case 30 does (rsprox 1723 tick 14869
- * for the sibling Digsite display). Text and display number are the OSRS Wiki's.
+ * Study on a museum display case (Digsite floor 528, timeline floor 534), or the timeline's
+ * King Lathas painting (display 46). The world object's own model is what the interface shows,
+ * as The Golem's case 30 does (rsprox 1723 tick 14869 for the sibling Digsite display); an entry
+ * with `models` (the painting) sends those instead. Text and display number are the OSRS Wiki's.
  */
 function displayText(player, entry) {
   for (const variant of entry.variants ?? []) {
@@ -1016,8 +1012,15 @@ function studyDisplay({ player, objectId, location }) {
   }
   sender.sendString(displayText(player, entry), (group << 16) | DISPLAY_TEXT_COMPONENT);
   sender.sendString(String(entry.number), (group << 16) | numberComponent);
+  // rsprox local 1002305 ticks 670 and 936 (a case and the painting): the timeline hides its
+  // map caption (vm_timeline_map_text) before the models.
+  if (group === TIMELINE_INTERFACE) sender.sendInterfaceDisplayState((group << 16) | TIMELINE_MAP_TEXT_COMPONENT, true);
   const modelId = api.core.CacheDefinitions.getObject(objectId)?.models?.[0]?.[0];
-  if (modelId !== undefined) {
+  if (entry.models) {
+    // rsprox local 1002305 tick 936: the king's painting (display 46) fills its own 16 model
+    // components, consecutive from entry.component, and runs no spinner.
+    entry.models.forEach((model, i) => sender.sendInterfaceRawModel(modelUid + i, model));
+  } else if (modelId !== undefined) {
     sender.sendInterfaceRawModel(modelUid, modelId);
     sender.sendClientScript(DISPLAY_SPINNER_SCRIPT, 0, 5, 0, modelUid);
   }
@@ -1088,7 +1091,7 @@ function reshowKudosHud(player) {
 
 module.exports = {
   name: "Museum",
-  description: "Varrock Museum Kudos: the Dig Site cleaning activity, the finds storage crate, display cases, Historian Minas's quest timeline reports, Curator Haig Halen's salvaging relics, the fossil displays and the wall maps.",
+  description: "Varrock Museum Kudos: the Dig Site cleaning activity, the finds storage crate, display cases and the timeline's King Lathas painting, Historian Minas's quest timeline reports, Curator Haig Halen's salvaging relics, the Camdozaal relics, the fossil displays and the wall maps.",
   members: true,
   register(pluginApi) {
     api = pluginApi;
@@ -1111,6 +1114,7 @@ module.exports = {
     pluginApi.onObjectInteraction("Specimen table", { Clean: cleanTable });
     pluginApi.onObjectInteraction("Information booth", { "Check Kudos": checkKudos });
     pluginApi.onObjectInteraction("Display case", { Study: studyDisplay });
+    pluginApi.onObjectInteraction("Painting", { Study: studyDisplay });
     pluginApi.onItemOnObject(cleanFind);
     pluginApi.onItemOnObject(placeArtefact);
     pluginApi.onItemOnNpc(showArtefact);

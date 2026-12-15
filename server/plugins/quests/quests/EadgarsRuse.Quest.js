@@ -504,12 +504,12 @@ module.exports = function registerEadgarsRuseQuest(api) {
     return "finding-eadgar-talking-to-burntmeat";
   }
 
-  /** One Small Favour owns Sanfew while it asks him (10-11) and reports back (30). */
+  /** One Small Favour owns Sanfew from its ask (75) to the report back (200), varp 416. */
   function oneSmallFavourNeedsSanfew(player) {
     const osf = getRegisteredQuests().find((entry) => entry.key === "one_small_favour");
     if (!osf || !osf.isStarted(player) || osf.isComplete(player)) return false;
     const stage = osf.getStage(player);
-    return stage === 10 || stage === 11 || stage === 30;
+    return stage >= 75 && stage <= 200;
   }
 
   function selectSanfewVariant(player, stage) {

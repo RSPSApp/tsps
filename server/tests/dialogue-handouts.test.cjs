@@ -121,12 +121,22 @@ test("the Rising Sun barmaids sell at 3 coins and buy back empty glasses at 2 ea
   assert.equal(p.held.get(I.COINS), 8);
 });
 
-test("Megan pours once though her transcript says it twice", () => {
+test("Megan pours once on her hand-out line, and the receive step does not pour again", () => {
   const megan = player({ coins: 5 });
   action(megan, "Megan", { type: "message", text: "Megan has given you a beer.", id: "nj__7s" }, "message");
   action(megan, "Megan", { type: "action", action: "receive", text: "beer", id: "RMp8aC" });
   assert.equal(megan.held.get(I.BEER), 1);
   assert.equal(megan.held.get(I.COINS), 3);
+});
+
+test("Megan keeps the coins and the line when the beer has nowhere to go", () => {
+  // 27 distinct items plus the coins fill all 28 slots.
+  const megan = player({ coins: 3, items: Array.from({ length: 27 }, (_, index) => 1000 + index) });
+  const event = action(megan, "Megan", { type: "message", text: "Megan has given you a beer.", id: "nj__7s" }, "message");
+  assert.equal(event.handled, true, "the hand-out line is suppressed");
+  assert.equal(megan.held.get(I.BEER) ?? 0, 0);
+  assert.equal(megan.held.get(I.COINS), 3);
+  assert.deepEqual(megan.messages, ["You don't have enough inventory space."]);
 });
 
 test("monks heal 2 + 20% and Abbot Langley 4 + 12%, never above the maximum", () => {

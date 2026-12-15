@@ -15,7 +15,7 @@ Server.installProductionPathResolver();
 
 process.env.DISABLE_PLAYER_BOTS = '1';
 
-let PluginManager, core, MapObjects, ObjectDefinition, Location, Player, Item, Equipment, jungleQuest;
+let PluginManager, core, MapObjects, ObjectDefinition, Location, Player, Item, Equipment, jungleQuest, UseItemPacketListener;
 let Common, Locs, Jungle, Fence, Favour, Villagers, Events, GemRock, Broodoo;
 let cycle = 0;
 let index = 3000;
@@ -43,6 +43,7 @@ before(async () => {
   }
   ({ Player } = require('../dist/game/entity/impl/player/Player'));
   ({ Item, Equipment } = core);
+  ({ UseItemPacketListener } = require('../dist/net/packet/impl/UseItemPacketListener'));
   core.World.getProcessCycle = () => cycle;
   for (const [x, y] of [[2760, 3020], [2840, 3020], [2760, 3100], [2840, 3100]]) core.RegionManager.loadMapFiles(x, y);
   const dir = '../plugins/minigames/taibwowannaicleanup/';
@@ -377,19 +378,57 @@ test("Murcaily's transcript: his explanation tells the player, and his condition
   assert.equal(ask('First time after repairing the fence:'), false, 'the claim is its own Talk-to');
 });
 
-test('a machete on a spar makes 5 skewers; a skewer on a spider carcass makes a spider on stick', (t) => {
+test('a machete on a spar makes 5 skewers; a skewer or an arrow shaft on a spider carcass makes a spider on stick or shaft', (t) => {
   const p = villager(t);
+  const slotOfId = (itemId) => p.getInventory().getItems().findIndex((item) => item?.getId() === itemId);
+  const slotOf = (name) => slotOfId(obj(name));
+  // The real packet listener: a use of the slot the first item sits in on the slot of the second,
+  // whichever of the two was clicked first.
+  const use = (a, b) => UseItemPacketListener.itemOnItem(p, slotOf(a), slotOf(b));
   p.getInventory().add(new Item(obj('machette'), 1));
   p.getInventory().add(new Item(obj('thatching_spar_light'), 1));
-  p.getInventory().add(new Item(obj('village_spider_carcass'), 1));
-  const use = (a, b) => PluginManager.emitItemOnItem({ player: p, usedItemId: obj(a), usedWithItemId: obj(b), usedItem: new Item(obj(a), 1), usedWithItem: new Item(obj(b), 1), handled: false });
+  p.getInventory().add(new Item(obj('village_spider_carcass'), 3));
+  p.getInventory().add(new Item(obj('arrow_shaft'), 3));
   use('machette', 'thatching_spar_light');
   assert.equal(p.getInventory().getAmount(obj('tbw_skewer_stick')), 5);
   assert.equal(p.getInventory().getAmount(obj('thatching_spar_light')), 0);
   assert.ok(p.messages.includes('You hack the spar into skewers.'));
   use('village_spider_carcass', 'tbw_skewer_stick');
   assert.equal(p.getInventory().getAmount(obj('tbw_skewer_stick')), 4);
+  assert.equal(p.getInventory().getAmount(obj('village_spider_carcass')), 2);
   assert.equal(p.getInventory().getAmount(obj('tbw_spider_on_stick_raw')), 1);
+  // The stick works with either item clicked first, too.
+  use('tbw_skewer_stick', 'village_spider_carcass');
+  assert.equal(p.getInventory().getAmount(obj('tbw_skewer_stick')), 3);
+  assert.equal(p.getInventory().getAmount(obj('village_spider_carcass')), 1);
+  assert.equal(p.getInventory().getAmount(obj('tbw_spider_on_stick_raw')), 2);
+  // An arrow shaft is the Wiki's alternative to a skewer stick, and makes a spider on shaft
+  // (Spider carcass, Spider on shaft (raw)); one shaft of the stack is used.
+  use('arrow_shaft', 'village_spider_carcass');
+  assert.equal(p.getInventory().getAmount(obj('arrow_shaft')), 2);
+  assert.equal(p.getInventory().getAmount(obj('village_spider_carcass')), 0);
+  assert.equal(p.getInventory().getAmount(obj('tbw_spider_on_shaft_raw')), 1);
+  assert.equal(p.getInventory().getAmount(obj('tbw_spider_on_stick_raw')), 2, 'no extra stick spider');
+  // ...and it works with the carcass clicked first, too.
+  p.getInventory().add(new Item(obj('village_spider_carcass'), 1));
+  use('village_spider_carcass', 'arrow_shaft');
+  assert.equal(p.getInventory().getAmount(obj('arrow_shaft')), 1);
+  assert.equal(p.getInventory().getAmount(obj('tbw_spider_on_shaft_raw')), 2);
+  // A noted carcass is left alone on either tool: neither it nor the tool is spent, and no
+  // spider is made (before the noted filter, the skewer stick was lost and the spider made anyway).
+  const notedCarcass = core.ItemDefinition.forId(obj('village_spider_carcass')).getNoteId();
+  p.getInventory().add(new Item(notedCarcass, 2));
+  for (const tool of ['arrow_shaft', 'tbw_skewer_stick']) {
+    const notes = p.getInventory().getAmount(notedCarcass);
+    const tools = p.getInventory().getAmount(obj(tool));
+    const spiders = p.getInventory().getAmount(obj('tbw_spider_on_shaft_raw'))
+      + p.getInventory().getAmount(obj('tbw_spider_on_stick_raw'));
+    UseItemPacketListener.itemOnItem(p, slotOfId(notedCarcass), slotOf(tool));
+    assert.equal(p.getInventory().getAmount(notedCarcass), notes, `noted carcass kept with the ${tool}`);
+    assert.equal(p.getInventory().getAmount(obj(tool)), tools, `no ${tool} spent`);
+    assert.equal(p.getInventory().getAmount(obj('tbw_spider_on_shaft_raw'))
+      + p.getInventory().getAmount(obj('tbw_spider_on_stick_raw')), spiders, 'no spider made');
+  }
 });
 
 test('repairing the fence ends a hack, and hacking ends a repair', (t) => {

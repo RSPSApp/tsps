@@ -32,6 +32,8 @@ uniform vec4 u_hdShadowFeatures; // filter, transparency, terrain casters, roof 
 uniform int u_hdLightCount;
 uniform vec4 u_hdLightPositions[16];
 uniform vec4 u_hdLightColors[16];
+uniform vec4 u_hdPlayerLight; // XYZ, radius in tiles
+uniform vec4 u_hdPlayerLightParams; // strength, fade start as a fraction of radius
 uniform highp sampler2D u_hdLightGrid;
 uniform vec4 u_hdLightGridInfo; // world-tile origin x/z, indices per tile
 uniform vec4 u_hdMist; // mist level (tiles, y down), strength, wind x, wind z (HdMist.ts)
@@ -246,6 +248,18 @@ vec3 hdShade(vec3 surface, vec3 position, vec4 material, vec4 metadata, vec2 uv,
         float distance = max(sqrt(distanceSquared), 0.001);
         float attenuation = max(1.0 - distance / radius, 0.0);
         pointLight += lightColor.rgb * lightColor.w * attenuation * attenuation * max(dot(normal, delta / distance), 0.0);
+    }
+    if (u_hdPlayerLightParams.x > 0.0) {
+        vec3 delta = u_hdPlayerLight.xyz - position;
+        float distanceSquared = dot(delta, delta);
+        float radius = u_hdPlayerLight.w;
+        if (distanceSquared < radius * radius) {
+            float distance = max(sqrt(distanceSquared), 0.001);
+            float fade = 1.0 - smoothstep(radius * u_hdPlayerLightParams.y, radius, distance);
+            // A small diffuse fill keeps vertical faces legible close to the light.
+            float facing = 0.35 + 0.65 * max(dot(normal, delta / distance), 0.0);
+            pointLight += vec3(u_hdPlayerLightParams.x * fade * facing);
+        }
     }
     pointLight *= 1.1 * detail;
     float baseLuma = dot(base, vec3(0.2126, 0.7152, 0.0722));

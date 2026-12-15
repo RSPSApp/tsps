@@ -69,7 +69,7 @@ Object.assign(renderer, {
         mapSquares: new Map(), cleanUp: () => geometryReloads++,
         setStreamingPolicy: noop,
         visibleMaps: [], worldEntityMapIds: new Set(), update: noop, getGridTileBounds: () => undefined,
-        isSquareReadyAt: () => squareReady,
+        isSquareDrawnAt: () => squareReady,
         getMap: () => undefined, getMapForWorldTile: () => undefined,
     },
     stats: { frameCount: 1 },

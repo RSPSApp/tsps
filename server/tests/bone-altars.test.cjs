@@ -445,6 +445,13 @@ test("native altar offerings respond to inventory and equipment actions", async 
     }
     turn();
     const buries = mode === "bury" || mode === "widget-bury";
+    if (buries) {
+      const church = core.MultiChatboxPrompt.getPending(player);
+      assert.equal(church?.title, "Are you sure you want to do that?");
+      assert.equal(core.MultiChatboxPrompt.handleInterfaceActionClick({
+        player, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, slot: 1, action: 1,
+      }), true, "Bury the bone");
+    }
     const expected = buries ? [15.75, 4.5] : [15.75];
     assert.deepEqual(gains, expected, "the interruption itself completed before the target boundary");
     assert.equal(amount(), before - (buries ? 1 : 0));

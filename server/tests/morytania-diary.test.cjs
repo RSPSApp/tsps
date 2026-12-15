@@ -205,7 +205,6 @@ test("hard: advanced spike chain, the Salve rocks, farming patches, mithril and 
   emit("farming:harvested", { player, crop: "WATERMELON", patch: { id: 21950 } });
   emit("farming:harvested", { player, crop: "MUSHROOM", patch: { id: 8337 } });
   emit("farming:spell-fertilized", { player, spell: "fertile soil", patch: { id: 8153 } });
-  emit("mining:success", { player: createPlayer({ x: 3032, y: 9716 }), itemId: ItemIdentifiers.MITHRIL_ORE });
   emit("construction:portal", { player, destination: "kharyrll teleport" });
   assert.ok(has(player, "climb-the-advanced-spike-chain-within-slayer-tow"));
   assert.ok(has(player, "use-the-shortcut-to-get-to-the-bridge-over-the-s"));
@@ -221,6 +220,25 @@ test("hard: advanced spike chain, the Salve rocks, farming patches, mithril and 
   assert.ok(!has(other, "climb-the-advanced-spike-chain-within-slayer-tow"));
   assert.ok(!has(other, "fertilize-the-morytania-herb-patch-using-lunar-m"));
   assert.ok(!has(other, "mine-some-mithril-ore-in-the-abandoned-mine"));
+});
+
+test("hard: mithril counts at the Abandoned Mine's veins, not at the Mining Guild's rocks", () => {
+  const TASK = "mine-some-mithril-ore-in-the-abandoned-mine";
+  // Cache placements of "Mithril ore vein": level 2 (2783-2788, 4596-4599) and the bottom level (2798-2807, 4438-4450).
+  for (const [x, y] of [[2784, 4597], [2787, 4598], [2799, 4450], [2805, 4439]]) {
+    const miner = createPlayer({ x, y });
+    emit("mining:success", { player: miner, itemId: ItemIdentifiers.MITHRIL_ORE });
+    assert.ok(has(miner, TASK), `${x},${y}`);
+  }
+  // The box the task used before: the Mining Guild's mithril rocks (3032-3053, 9714-9739).
+  for (const [x, y] of [[3032, 9716], [3047, 9733]]) {
+    const miner = createPlayer({ x, y });
+    emit("mining:success", { player: miner, itemId: ItemIdentifiers.MITHRIL_ORE });
+    assert.ok(!has(miner, TASK), `${x},${y} is not the Abandoned Mine`);
+  }
+  const coal = createPlayer({ x: 2784, y: 4597 });
+  emit("mining:success", { player: coal, itemId: ItemIdentifiers.COAL });
+  assert.ok(!has(coal, TASK));
 });
 
 test("hard: mahogany needs the chop before the burn, both on Mos Le'Harmless", () => {

@@ -65,7 +65,7 @@ test("the platform is the captured octagon around (1365, 4511) and the path east
   assert.equal(floorTiles().length, 144);
 });
 
-function fightAt(px, py, { blocks = [], path = false } = {}) {
+function fightAt(px, py, { blocks = [], pools = [], path = false } = {}) {
   const session = {
     worldTile: (location) => [location.getX(), location.getY()],
     tile: ([x, y, z]) => new Location(x, y, z ?? 0),
@@ -75,25 +75,73 @@ function fightAt(px, py, { blocks = [], path = false } = {}) {
     session,
     shatteringBlocks: new Set(),
     blocks: new Set(blocks.map(([x, y]) => ({ getLocation: () => new Location(x, y, 0) }))),
+    pools: new Map(pools.map(([x, y]) => [key(x, y), {}])),
     boss: { getLocation: () => new Location(1362, 4510, 0), getSize: () => 3 },
     playerTile: () => [px, py],
     onPath: ([x]) => path || x >= 1372,
   };
 }
 
-test("unstable ice lands on free floor near the player: not on them, her, the path or other ice", () => {
-  const fight = fightAt(1366, 4511, { blocks: [[1367, 4511]] });
-  const tiles = withRandom([0.5], () => UnstableIce.targets(fight, 200));
-  assert.ok(tiles.length > 0);
-  for (const [x, y] of tiles) {
-    assert.ok(onFloor(x, y), `${x},${y} on the floor`);
-    assert.ok(Math.max(Math.abs(x - 1366), Math.abs(y - 4511)) <= 5, `${x},${y} within 5`);
-    assert.ok(!(x === 1366 && y === 4511), "not the player's tile");
-    assert.ok(!(x >= 1362 && x <= 1364 && y >= 4510 && y <= 4512), `${x},${y} not under her`);
-    assert.ok(x < 1372, `${x},${y} not on the path`);
-    assert.ok(!(x === 1367 && y === 4511), "not on another block");
+const chebyshev = ([ax, ay], [bx, by]) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+
+test("unstable ice lands on free floor near the player: not on them, her, the path, a pool or other ice", () => {
+  const pools = [[1367, 4513], [1365, 4512]];
+  for (let i = 0; i < 300; i++) {
+    const fight = fightAt(1366, 4511, { blocks: [[1367, 4511]], pools });
+    for (const [x, y] of UnstableIce.targets(fight, 4)) {
+      assert.ok(onFloor(x, y), `${x},${y} on the floor`);
+      assert.ok(!(x === 1366 && y === 4511), "not the player's tile");
+      assert.ok(!(x >= 1362 && x <= 1364 && y >= 4510 && y <= 4512), `${x},${y} not under her`);
+      assert.ok(x < 1372, `${x},${y} not on the path`);
+      assert.ok(!(x === 1367 && y === 4511), "not on another block");
+      assert.ok(!pools.some(([px, py]) => px === x && py === y), `${x},${y} not on a pool`);
+    }
   }
-  assert.equal(UnstableIce.targets(fightAt(1366, 4511), 3).length, 3);
+});
+
+test("unstable ice is one connected shape on a 2-tile grid, its nearest block 1-3 from the player (R1140, R1695)", () => {
+  const sizes = new Map();
+  for (let i = 0; i < 500; i++) {
+    const count = UnstableIce.rollCount();
+    assert.ok(count >= 2 && count <= 4, `rolled ${count} (R1140: 2-4 when there is room)`);
+    const tiles = UnstableIce.targets(fightAt(1366, 4511), count);
+    assert.equal(tiles.length, count, "open floor has room for the whole shape");
+    sizes.set(count, (sizes.get(count) ?? 0) + 1);
+    assert.ok(Math.min(...tiles.map((tile) => chebyshev(tile, [1366, 4511]))) <= 3, `nearest within 3: ${tiles.join(" ")}`);
+    // Every block after the first is 2 tiles straight across from one before it.
+    for (let j = 1; j < tiles.length; j++) {
+      const [x, y] = tiles[j];
+      assert.ok(tiles.slice(0, j).some(([ox, oy]) => (Math.abs(ox - x) === 2 && oy === y) || (Math.abs(oy - y) === 2 && ox === x)),
+        `${tiles.join(" ")}: block ${j} joins the shape`);
+    }
+  }
+  assert.ok(sizes.get(3) > sizes.get(2) && sizes.get(2) > sizes.get(4), `3 most often, then 2, then 4 (R1140 23/14/8): ${[...sizes]}`);
+});
+
+test("unstable ice with no room for a second block throws one (R1140 tick 10279, by the platform's edge)", () => {
+  // The player in the south-west corner with pools on every floor tile within 3 but one, whose
+  // tiles 2 across are off the floor (west, south) or pooled (north, east).
+  const pools = floorTiles().filter((tile) => chebyshev(tile, [1361, 4508]) <= 3 && key(...tile) !== key(1359, 4509));
+  const fight = fightAt(1361, 4508, { pools });
+  assert.deepEqual(UnstableIce.targets(fight, 4), [[1359, 4509]]);
+});
+
+test("her spikes: always the player's tile, never a pool's or a standing block's (R1140: 344 of 344, 0 of 12,775)", (t) => {
+  const tileGraphic = Common.tileGraphic;
+  t.after(() => { Common.tileGraphic = tileGraphic; });
+  Common.tileGraphic = () => {};
+  const pools = [[1366, 4511], [1367, 4512]];
+  const blocks = [[1364, 4511], [1366, 4513]];
+  for (let i = 0; i < 200; i++) {
+    const fight = { ...fightAt(1365, 4511, { pools, blocks }), player: {} };
+    const spiked = Fight.prototype.spikes.call(fight, 1365, 4511);
+    assert.ok(spiked.has(key(1365, 4511)), "the player's own tile");
+    for (const [x, y] of [...pools, ...blocks]) assert.ok(!spiked.has(key(x, y)), `${x},${y} has a pool or a block`);
+    for (const tile of spiked) assert.ok(chebyshev(tile.split(",").map(Number), [1365, 4511]) <= 6, `${tile} within 6`);
+  }
+  // On a pooled tile of their own the player gets no spike: the pool is there instead.
+  const pooled = { ...fightAt(1365, 4511, { pools: [[1365, 4511]] }), player: {} };
+  assert.ok(!Fight.prototype.spikes.call(pooled, 1365, 4511).has(key(1365, 4511)));
 });
 
 class TestProjectile {
@@ -237,7 +285,7 @@ test("Unstable Ice sends the recorded cyan spam line", (t) => {
 
 test("intact Unstable Ice shatters at +14 with healing and 3x3 pools, and disappears at +15", (t) => {
   const { fight, advance, formed, healed, splats, sounds, removed, poolRegistrations, bossAnims } = trackUnstableIce(t, {
-    px: 1362, py: 4515, random: 0.4,
+    px: 1362, py: 4515, random: 0.2,
   });
   advance(2);
   assert.equal(formed.length, 0);
@@ -285,7 +333,7 @@ test("intact Unstable Ice shatters at +14 with healing and 3x3 pools, and disapp
 
 test("a kill on the shatter tick clears the burst blocks before their delayed removal", (t) => {
   const { fight, advance, formed, removed } = trackUnstableIce(t, {
-    px: 1362, py: 4515, random: 0.4,
+    px: 1362, py: 4515, random: 0.2,
   });
   advance(17);
   assert.equal(formed.length, 2);
@@ -312,8 +360,8 @@ for (const [name, session] of [["quest", { quest: true }], ["Echo", { variant: "
     assert.deepEqual(splats, []);
     advance(1);
     assert.deepEqual(removed, formed);
-    const [x, y] = fight.session.worldTile(formed[0].getLocation());
-    assert.ok([...fight.pools.values()].every((pool) => Math.abs(pool.tile.getX() - x) <= 1 && Math.abs(pool.tile.getY() - y) <= 1));
+    const centres = formed.map((block) => fight.session.worldTile(block.getLocation()));
+    assert.ok([...fight.pools.values()].every((pool) => centres.some(([x, y]) => Math.abs(pool.tile.getX() - x) <= 1 && Math.abs(pool.tile.getY() - y) <= 1)));
   });
 }
 

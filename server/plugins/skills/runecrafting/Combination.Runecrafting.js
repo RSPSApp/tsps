@@ -1,5 +1,7 @@
 "use strict";
 
+const { actionExperience } = require("../SkillActions");
+
 /**
  * Combination runes: an elemental rune used on the altar of another element (Wiki: Combination rune).
  *
@@ -20,13 +22,20 @@
  * capture has them. Preset items (Item.isPresetItem) are not counted or spent, so a loadout's copies never become
  * real runes; the stacks are taken slot by slot.
  *
- * Not done: guardian essence and Twisted extract
- * recipes; the Binding necklace's Check and Destroy options (the Wiki: Check gives the uses left, Destroy restores
- * the next to 16); runic extracts; the Aether rune.
+ * Twisted extracts (Extracts.Runecrafting): "extracts will only be consumed for successfully created runes".
+ *
+ * Not done: guardian essence recipes; the Binding necklace's Check line (no capture or Wiki sentence for the uses
+ * left); the Aether rune.
+ * Destroy uses the Wiki item page: "This will destroy your necklace along with any charges on it. Are you sure?"
+ * Yes removes that necklace and restores the next one, including one already worn, to 16 uses. Dropping, selling or
+ * alching does not.
  */
+
+const Extracts = require("./Extracts.Runecrafting");
 
 const NECKLACE_ATTRIBUTE = "runecrafting:binding-necklace";
 const NECKLACE_USES = 16;
+const DESTROY_QUESTION = "This will destroy your necklace along with any charges on it. Are you sure?";
 const IMBUE_ATTRIBUTE = "lunar:magic-imbue-until";
 const SUCCESS_CHANCE = 0.5;
 const DAEYALT_XP_SCALE = 1.5;
@@ -97,6 +106,18 @@ function spent(inventory, slots, amount) {
   return ids;
 }
 
+/** Destroy resets the shared charge store. Dropping or alching does not. */
+function destroyPrompt(prompt) {
+  if (prompt.item?.getId?.() !== core.ItemIdentifiers.BINDING_NECKLACE) return;
+  prompt.question = DESTROY_QUESTION;
+  prompt.warning = "";
+}
+
+function necklaceDestroyed({ player, itemId }) {
+  if (itemId !== core.ItemIdentifiers.BINDING_NECKLACE) return;
+  player.setAttribute(NECKLACE_ATTRIBUTE, undefined);
+}
+
 function useNecklace(player) {
   const left = (player.getAttribute(NECKLACE_ATTRIBUTE) ?? NECKLACE_USES) - 1;
   if (left > 0) {
@@ -162,6 +183,8 @@ function combine(event) {
   const necklace = wornNecklace(player);
   let bound = 0;
   for (let i = 0; i < amount; i++) if (necklace || Math.random() < SUCCESS_CHANCE) bound++;
+  const extracts = Extracts.plan(player, rune.made, bound);
+  const made = bound + extracts.runes;
 
   if (bound > 0) {
     // Check the actual rolled output after the same slot-specific debits as the real transaction.
@@ -169,7 +192,8 @@ function combine(event) {
     takeFrom(preview, essenceSlots, amount, false);
     takeFrom(preview, runeSlots, amount, false);
     if (!useImbue) takeFrom(preview, talismanSlots, 1, false);
-    if (preview.getAddableAmount(new core.Item(rune.made, bound)) < bound) {
+    Extracts.take(preview, extracts);
+    if (preview.getAddableAmount(new core.Item(rune.made, made)) < made) {
       inventory.full();
       return;
     }
@@ -179,7 +203,8 @@ function combine(event) {
   takeFrom(inventory, essenceSlots, amount);
   takeFrom(inventory, runeSlots, amount);
   if (!useImbue) takeFrom(inventory, talismanSlots, 1);
-  if (bound > 0) inventory.addItem(new core.Item(rune.made, bound));
+  Extracts.take(inventory, extracts, true);
+  if (bound > 0) inventory.addItem(new core.Item(rune.made, made));
 
   player.performGraphic(craftGraphic);
   player.performAnimation(craftAnimation);
@@ -187,12 +212,15 @@ function combine(event) {
   if (bound === amount) player.sendMessage(`You succeed in binding the temple's power into ${rune.name} runes.`);
   else if (bound > 0) player.sendMessage(`You partially succeed to bind the temple's power into ${rune.name} runes.`);
   else player.sendMessage(`You fail to bind the temple's power into ${rune.name} runes.`);
-  if (bound > 0) player.getSkillManager().addExperiences(core.Skill.RUNECRAFTING, bound * rune.xp * (daeyaltSlots.length > 0 ? DAEYALT_XP_SCALE : 1));
+  if (bound > 0) {
+    const xp = bound * rune.xp * (daeyaltSlots.length > 0 ? DAEYALT_XP_SCALE : 1);
+    player.getSkillManager().addExperiences(core.Skill.RUNECRAFTING, actionExperience(api, player, "RUNECRAFTING", rune.made, xp));
+  }
   if (necklace) useNecklace(player);
   // Nothing here says the Rift guardian or a league relic apply to combination runes: amountPerEssence 0 keeps the
   // relic's extra runes off, and no guardian colour matches. The diary hooks read runeAmount.
   if (bound > 0) api.emitCustomEvent("runecrafting:success", {
-    player, skill: core.Skill.RUNECRAFTING, rolls: amount, amountPerEssence: 0, runeId: rune.made, runeAmount: bound,
+    player, skill: core.Skill.RUNECRAFTING, rolls: amount, amountPerEssence: 0, runeId: rune.made, runeAmount: made, extractRunes: extracts.runes,
     objectId: event.objectId, altarId: event.objectId, essenceIds: spentIds, combination: true,
   });
 }
@@ -205,6 +233,8 @@ function attach(pluginApi, essence) {
   TABLE = buildTable();
   api.persistAttribute(NECKLACE_ATTRIBUTE);
   api.onItemOnObject(combine, { noted: false });
+  api.onCustomEvent("destroy-item:prompt", destroyPrompt);
+  api.onCustomEvent("destroy-item:destroyed", necklaceDestroyed);
 }
 
 module.exports = { attach, NECKLACE_USES };

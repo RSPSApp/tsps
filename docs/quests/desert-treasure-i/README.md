@@ -2,10 +2,10 @@
 quest: Desert Treasure I
 key: desert_treasure_i
 status: passed-with-issues
-tested: 2026-12-07
+tested: 2026-12-08
 tester: agent
 model: claude-opus-5-5
-commit: 62be69bb904b
+commit: 27989d79acc8
 cache: osrs-242_2026-11-03
 start: fresh
 travel: travel_to
@@ -15,8 +15,10 @@ travel: travel_to
 
 A 2026-12-06/07 agent run completed the quest from a fresh quest state with player tools only, Quest
 Helper as the route and no teleport, item or stage command after the start. Quest Helper lost track of
-the diamond hunt and of the early stages; those findings are fixed below and checked live in game. The
-bosses' own mechanics and a few transcript branches are still missing.
+the diamond hunt and of the early stages; those findings are fixed below and checked live in game. A
+2026-12-08 pass against an rsprox capture of a full run (rev 243) added the mirrors' views, the Smoke
+Dungeon's torches and smoke, the bosses' combat rules and the Stranger; the pyramid's traps and a few
+transcript lines are still missing.
 
 ## Findings
 
@@ -33,10 +35,48 @@ bosses' own mechanics and a few transcript branches are still missing.
   login hooks. The column varbits are sent again once it completes.
 - **fixed** Azzanadra's portal (6550, shown as Portal 6551 at stage 15) did nothing; Use now leads out to
   3233,2887 by the back tunnel, as the live transport table has it.
-- **open** The bosses' own mechanics are not modelled: their spell immunities, Fareed's weapon drop,
-  smoke damage without a facemask in the Smoke Dungeon and its
-  torches burning out. Only the transcript's messages exist.
-- **open** No Stranger encounter, no scrying view through the mirrors, no Translation Read text.
+- **fixed** The bosses' combat rules: Fareed takes only water spells and a hit on him from beside him
+  without ice gloves or Smiths gloves (i) moves the weapon to the inventory, "The heat from the warrior
+  causes you to drop your weapon." (Wiki; capture tick 2878); Kamil takes only fire spells; Damis' second
+  form drains 5% + 1 of the player's prayer every tick he is in melee distance (Wiki; capture ticks
+  4027-4048), and the forced removals recalculate the worn bonuses.
+- **fixed** The Smoke Dungeon: each lit torch burns out 500 ticks later, "The North-east torch burns
+  out...", waiting for an open chat or bank, wherever the player is (capture ticks 2573-3300); the smoke
+  hits 20 every 20 ticks without a facemask, gas mask or Slayer helmet, never below 1 hitpoint (Wiki),
+  capped as it lands so damage on the same tick can't make it lethal.
+- **fixed** Look-into on a mirror now shows its view: the mirror's animation, projectile and sound, a
+  fade, the player taken to the view with the capture's camera and the minimap off, "You gaze into the
+  mirror...", black at once before the return, and back 20 ticks later (capture ticks 1248-1300 for all
+  six mirrors). Dying during the view ends it beside the mirror.
+- **fixed** The Stranger comes for a player still carrying a diamond on the Wiki's timers after each
+  kill, diamond or mirror, each attempt on its own timer and checked once when due (never in the
+  warriors' areas, underground or upstairs); banking the diamonds stops him, and once killed he never
+  comes again. He says the diamond's line as he appears ("Hand over the Diamond of Smoke, or suffer!",
+  capture tick 3142), hits up to 115% of the player's own max hit (Wiki), and stays when the player
+  leaves (capture tick 3723). His repeated dragon dagger specials are not implemented.
+- **fixed** Asgarnia's "Read book" opens the Translation Primer (book 392, capture ticks 464-470) and
+  keeps the translation; it no longer advanced the stage with an invented message.
+- **fixed** Spiked boots go on only on the Ice Path ("Trying to walk in those would be difficult. I'll
+  carry them for now.", the Wiki's wording; the capture says "these") and come off when the player leaves
+  it, "You remove your spiked boots." (capture ticks 7715-8888).
+- **fixed** The freed troll parents' lift starts on Continue past the father's last line: the chat
+  closes, the screen fades, the player is beside the child three ticks later (2836,3739) and the child
+  speaks on the fourth (capture ticks 8845-8852). Closing the chat on that line no longer leaves the
+  screen black.
+- **fixed** Eblis's last ingredient is thanked for like the others and the next talk moves to the
+  mirrors; each item handed over has its own "You hand over ..." (capture ticks 1177-1223).
+- **fixed** "I should make sure I have all four diamonds..." is the player's own chat line, not a game
+  message (capture tick 8884); the invented Malak and troll child hand-over messages are gone; the
+  pyramid's sarcophagi search ("You search the sarcophagus...", then nothing, capture ticks 9500-9528);
+  Damis vanishes with "Damis has vanished once more into the shadows..." when the player dies (Wiki).
+- **fixed** Closing the completion scroll switches to the Ancient spellbook, "A strange wisdom has filled
+  your mind...", then the player's "I should go and let Eblis know what's happened here..." (capture ticks
+  9953-9959); the line used to come before the scroll and the spellbook waited for the altar.
+- **open** The pyramid's traps: no capture or Wiki figure gives their chance or landing. Dessous'
+  teleports and Kamil's immunity to binding are not modelled.
+- **open** Eblis's "Thank you, that is all the molten glass that I will need for the spell." (capture
+  tick 1177) and the transcript's "take a ready of this" are generated transcript issues, for the
+  osrsreboxed-db dumper.
 - **fixed** The generated drop table mapped the Shadow diamond to Damis' first form 682 as well as 683:
   the dumper ignored the Wiki row's `dropversion=Second form`. The regenerated import gives the table to
   683 only, and `npc-drop-overrides.json` removes 683's copy because the quest drops the diamond itself
@@ -113,6 +153,20 @@ bosses' own mechanics and a few transcript branches are still missing.
   or visual rendering check; the quest's overall status remains untested.
 
 ## Runs
+
+### 2026-12-08 · agent · claude-opus-5-5
+
+- **Start:** main `e7cf0396bd46` with this change (`27989d79acc8`); accounts set to the stage of each check with
+  `::quest` and placed with `::tele`. A check of the changed mechanics, not a full playthrough.
+- **Checked in game:** a mirror's view (Ardougne mirror: view, message, overlay and return on the
+  capture's ticks); the north-east torch burning out in Edgeville 500 ticks after it was lit; the smoke
+  hitting 20 and stopping at 1 hitpoint; spiked boots refused near Kamil, worn at the ledge's foot and
+  taken off on leaving the path; Read book keeping the Translation Primer open and Asgarnia asking again
+  on the next talk; the sarcophagus search; Eblis's seven hand-overs, stage 9 after the last and 10 on
+  the next talk; completion, with the scroll, the Ancient spellbook (varbit 4070) on its close button
+  and the player's last line after it.
+- **Not checked in game:** Fareed's disarm, Kamil's and Damis' rules and the Stranger (offline tests
+  only); a full run from stage 0.
 
 ### 2026-12-07 · agent · claude-opus-5-5
 

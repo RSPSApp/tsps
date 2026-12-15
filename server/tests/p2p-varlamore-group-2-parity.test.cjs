@@ -163,7 +163,8 @@ function player() {
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
   const p = { setEnteredAmountAction: action => { if (action !== null) assert.equal(typeof action.execute, 'function'); p.amountAction = action; }, attrs, items, configs, varbits, log, xp, messages: [], animations: [], prompt: null, text: '', index: nextIndex++,
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inv,
-    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => p.amulet ? { getId: () => p.amulet } : null, getItems: () => p.equipment ?? [] }),
+    getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => p.amulet ? { getId: () => p.amulet } : null, getItems: () => p.equipment ??= [],
+      setItem(slot, item) { (p.equipment ??= [])[slot] = item; return this; }, refreshItems: noop }),
     setInterfaceId: id => { p.interfaceId = id; }, getInterfaceId: () => p.interfaceId ?? -1,
     getSession: () => ({ sendClientPacket: frame => { log.push(['frame',Buffer.from(frame)]); return true; } }), getPacketSender: () => packet, getDialogueManager: () => p.manager, getUpdateFlag: () => ({ flag: noop }),
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(),amount]), getCombatLevel: () => p.combat ?? 3, getCurrentLevel: () => p.magic ?? 99, getMaxLevel: () => p.level ?? 99 }),
@@ -927,7 +928,7 @@ test('TP fountain: production movement only reaches the clipped fountain tile in
     getTimers: () => ({ has: () => false }), isNeedsPlacement: () => false,
     getFollowing: () => null, getMovementSteps: () => 1,
     hasFlag: flag => flag === MovementQueue.IGNORE_CLIPPING_FLAG && bypass,
-    canWalkThroughNPCs: () => false, setWalkingDirection: noop, setRunningDirection: noop,
+    canWalkThroughNPCs: () => false, canWalkThroughPlayers: () => false, setWalkingDirection: noop, setRunningDirection: noop,
   };
   const movement = new MovementQueue(azali);
   assert.equal(movement.canWalkTo(new core.Location(1757, 3068, 0)), false, 'the real map clips the fountain tile');
@@ -1424,7 +1425,8 @@ test('DOTI starts at 2, gives the uniform instructions at 4, enters the window a
   const { h, p, npc, object } = doti();
   npc(13818); continueToMenu(h, p); h.choose(p, 'Yes.'); assert.equal(h.quest.getStage(p), 2);
   finish(h, p); assert.equal(h.quest.getStage(p), 4);
-  object(54701); assert.equal(h.quest.getStage(p), 6);
+  object(54701); assert.equal(h.quest.getStage(p), 4); assert.deepEqual(p.animations, [828], 'the squeeze (1106 tick 6009)');
+  h.tick(1); assert.equal(h.quest.getStage(p), 6);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1401, 2967]);
   p.full = true; object(54723); assert.equal(p.items.get(29916), undefined);
   p.full = false; object(54723); assert.equal(p.items.get(29916), 1); assert.equal(p.items.get(29918), 1);
@@ -1479,6 +1481,57 @@ test('DOTI backstage requires searching the real bookshelf and discussing every 
   object(54726); assert.equal(p.attrs.get(key('backstage.bookshelf')), true); assert.equal(h.quest.getStage(p), 40);
 });
 
+test('DOTI clue and evidence messages use the captured boxes', () => {
+  const { h, p } = doti(); h.quest.setStage(p, 22);
+  // 1106 ticks 6368 (body), 6500-6507 (evidence), 6794 (crate), 6799 (bookshelf), 6804 (rack).
+  assert.deepEqual(h.action(p, 13873, '_txlA4').box, { statement: true }, 'the body inspection is a message box');
+  assert.deepEqual(h.action(p, 13873, '63uQ2F').box, { statement: true });
+  assert.deepEqual(h.action(p, 13834, 'RLaYIv').box, { items: [I.WINE_LABELS] });
+  assert.deepEqual(h.action(p, 13834, 'oaeiGo').box, { items: [I.THREATENING_NOTE] });
+  assert.deepEqual(h.action(p, 13834, '8zP_Pi').box, { items: [I.DRINKING_FLASK] });
+  assert.deepEqual(h.action(p, 13834, 'bnEZRK').box, { items: [I.SHIPPING_CONTRACT] });
+  h.quest.setStage(p, 38);
+  assert.deepEqual(h.action(p, 13837, 'SAM47H').box, { items: [I.POISON] });
+  assert.deepEqual(h.action(p, 13837, 'BpumsX').box, { items: [I.BUTLERS_UNIFORM_3] });
+  assert.deepEqual(h.action(p, 13837, 'nSxoFv').box, { statement: true });
+});
+
+test('DOTI Costumer asks about a clue only once it is found, and the crate holds poison after his talk', () => {
+  const { h, p, object } = doti(); h.quest.setStage(p, 38);
+  const ask = stepId => PluginManager.emitNpcDialogueCondition({ player: p, npcId: 13837, stepId, text: '' });
+  // 1695 tick 6843: before any clue only the actors question and "keep looking" show.
+  for (const stepId of ['7XZaiY', 'gG3NLs', '8Qe3cB', 'wYlPLN', '4N708L', 'cGI66G']) assert.equal(ask(stepId), false, stepId);
+  for (const flag of ['backstage.poison', 'backstage.clothing', 'backstage.bookshelf']) p.attrs.set('quest.death_on_the_isle.' + flag, true);
+  for (const stepId of ['7XZaiY', 'gG3NLs', '8Qe3cB', 'wYlPLN', '4N708L', 'cGI66G']) assert.equal(ask(stepId), true, stepId);
+  // 1106 ticks 6823-6842: the menu comes back without the question just asked, ending "keep looking around".
+  const menuOptions = ['What can you tell me about the actors?', "What's the crate of poison for?",
+    "I'm going to get looking around."].map(text => ({ text, steps: [] }));
+  const menu = { player: p, npcId: 13837, options: menuOptions, via: 'other', chosen: 'What can you tell me about the actors?' };
+  h.emit('npc-dialogue:menu', menu);
+  assert.deepEqual(menu.options.map(option => option.text), ["What's the crate of poison for?", "I'm going to keep looking around."]);
+  // 1695 tick 6843: the first talk's menu keeps every option and its "get looking around".
+  const first = { player: p, npcId: 13837, options: menuOptions, via: null, chosen: null };
+  h.emit('npc-dialogue:menu', first);
+  assert.deepEqual(first.options, menuOptions);
+  // 1106 tick 6793 and 1695 tick 6844: the crate is searched first, straight after the Costumer, and holds poison.
+  const fresh = doti(); fresh.h.quest.setStage(fresh.p, 38);
+  fresh.object(54731); fresh.h.tick(1);
+  assert.equal(fresh.p.attrs.get('quest.death_on_the_isle.backstage.poison'), true);
+  const early = doti(); early.h.quest.setStage(early.p, 36);
+  early.object(54731); early.h.tick(1);
+  assert.notEqual(early.p.attrs.get('quest.death_on_the_isle.backstage.poison'), true, 'before the Costumer talk the crate shows nothing');
+});
+
+test('DOTI the interrogation room door lets the player out once the questioning is over', () => {
+  const { h, p, object } = doti();
+  const door = new core.GameObject(54706, new core.Location(1438, 2939, 0), 0, 0);
+  h.quest.setStage(p, 20); p.moveTo(new core.Location(1438, 2939, 0));
+  object(54706, { object: door }); assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1438, 2939], 'held during the questioning');
+  h.quest.setStage(p, 22);
+  object(54706, { object: door }); assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1438, 2940], '1106 tick 6307: walks out');
+  object(54706, { object: door }); assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1438, 2939], 'and back in');
+});
+
 test('DOTI backstage bookshelf is a player-scoped stage spawn, not a global object spawn', () => {
   assert.equal(require('../data/definitions/object-spawns.json').some(spawn => [54734, 54735].includes(spawn.id)), false);
   const { h, p } = doti(); h.quest.setStage(p, 36);
@@ -1509,20 +1562,29 @@ test('DOTI replaces both cache bookshelf placements so either wall can be search
     .map(object => [object.getLocation().getX(), object.getLocation().getY()]).sort(), [[1458, 9331], [1461, 9331]]);
 });
 
-test('DOTI cellar entrance and stair exit land beside the cache locs, not on them', () => {
-  const { h, p, object } = doti(); h.quest.setStage(p, 18);
-  object(55047, { location: { x: 1447, y: 2938, z: 0 }, sourceLocation: { x: 1450, y: 2934, z: 0 } });
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1445, 9337, 0]);
-  object(54716, { location: { x: 1447, y: 9338, z: 0 }, sourceLocation: { x: 1445, y: 9337, z: 0 } });
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1450, 2934, 0]);
+test('DOTI cellar entrance and stair exit fade to the captured tiles, beside the cache locs', () => {
+  const { h, p, object } = doti(); h.quest.setStage(p, 16);
+  object(55047, { location: { x: 1447, y: 2938, z: 0 }, sourceLocation: { x: 1450, y: 2938, z: 0 } });
+  assert.equal(h.quest.getStage(p), 18); h.tick(1);
+  assert.notDeepEqual([p.getLocation().getX(), p.getLocation().getY()], [1446, 9338], 'the move waits for the fade');
+  h.tick(1);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1446, 9338, 0], '1106 tick 6195');
+  object(54716, { location: { x: 1447, y: 9338, z: 0 } });
+  assert.match(p.text, /empty handed/, 'the stairs refuse before the wine is found');
+  p.manager.reset(); h.quest.setStage(p, 19);
+  object(54716, { location: { x: 1447, y: 9338, z: 0 } });
+  assert.match(p.text, /investigating that noise/, 'and before the crash is checked');
+  p.manager.reset(); h.quest.setStage(p, 22);
+  object(54716, { location: { x: 1447, y: 9338, z: 0 } }); h.tick(2);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1450, 2938, 0], '1106 tick 6383, 1695 tick 6366');
   assert.notDeepEqual([p.getLocation().getX(), p.getLocation().getY()], [1447, 2938],
     'the exit does not land on the blocked cellar entrance loc');
 });
 
 test('DOTI theatre stairs avoid Stradius and the bookshelf passage crosses the cellar wall', () => {
   const { h, p, object } = doti(); h.quest.setStage(p, 42);
-  object(54717, { location: { x: 1469, y: 9327, z: 0 }, sourceLocation: { x: 1468, y: 9329, z: 0 } });
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1472, 2926]);
+  object(54717, { location: { x: 1469, y: 9327, z: 0 }, sourceLocation: { x: 1468, y: 9329, z: 0 } }); h.tick(2);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1478, 2926], 'the captured path south of 1478,2928 (1106 tick 6849)');
   assert.ok(require('../data/definitions/npc-spawns.json').some(spawn => spawn.x === 1472 && spawn.y === 2925),
     'the world spawns Stradius on the old landing tile');
   assert.notDeepEqual([p.getLocation().getX(), p.getLocation().getY()], [1472, 2925], 'never land on Stradius');
@@ -1535,17 +1597,22 @@ test('DOTI theatre stairs avoid Stradius and the bookshelf passage crosses the c
     'the wine-cellar-side passage lands in the theatre cellar');
 });
 
-test('DOTI entryway pass-through crosses both entryways, including the stage side during the quest', () => {
+test('DOTI entryways: the Villa Guards hold them during the quest, and both pass through after it', () => {
   const { h, p, object } = doti(); h.quest.setStage(p, 20);
   object(54707, { location: { x: 1454, y: 2934, z: 0 }, sourceLocation: { x: 1455, y: 2934, z: 0 } });
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1453, 2934],
-    'the stage-side entryway still passes through during the party');
+    'the theatre side still lets the player back into the villa');
   object(54707, { location: { x: 1454, y: 2934, z: 0 }, sourceLocation: { x: 1453, y: 2934, z: 0 } });
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1455, 2934]);
-  const before = [p.getLocation().getX(), p.getLocation().getY()];
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1453, 2934]);
+  assert.equal(p.text, 'Sorry, entry here is for guests only.');
+  p.manager.reset();
   object(54707, { location: { x: 1426, y: 2933, z: 0 }, sourceLocation: { x: 1427, y: 2933, z: 0 } });
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], before,
-    'the guest entrance keeps its guard dialogue during the party');
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1453, 2934]);
+  assert.equal(p.text, "Sorry, you'll need to use the staff exit.", 'the guest entrance from inside');
+  p.manager.reset(); h.quest.setStage(p, 42);
+  object(54707, { location: { x: 1426, y: 2933, z: 0 }, sourceLocation: { x: 1427, y: 2933, z: 0 } });
+  assert.equal(p.text, "Shouldn't you be on stage?");
+  p.manager.reset();
   h.quest.setStage(p, 50);
   object(54707, { location: { x: 1426, y: 2933, z: 0 }, sourceLocation: { x: 1425, y: 2933, z: 0 } });
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1427, 2933],
@@ -1570,7 +1637,7 @@ test('DOTI guest entrance refuses before admission too', () => {
 test('DOTI landing tiles are walkable in the cache map and the replaced tiles are not', () => {
   const rm = core.RegionManager; rm.init();
   const blocked = (x, y, z = 0) => rm.blocked(new core.Location(x, y, z), null);
-  for (const [x, y] of [[1445, 9337], [1450, 2934], [1472, 2926], [1457, 9331], [1462, 9331]]) {
+  for (const [x, y] of [[1446, 9338], [1450, 2938], [1478, 2926], [1468, 9328], [1472, 2929], [1457, 9331], [1462, 9331]]) {
     assert.equal(blocked(x, y), false, `${x},${y} is a walkable landing`);
   }
   for (const [x, y] of [[1447, 9338], [1447, 2938], [1445, 9336]]) {
@@ -1578,15 +1645,37 @@ test('DOTI landing tiles are walkable in the cache map and the replaced tiles ar
   }
 });
 
+test('DOTI dialogue fades change the scene at T+3 and fade in at T+4, a tick behind the loc fades', () => {
+  const where = p => [p.getLocation().getX(), p.getLocation().getY()];
+  const stage = doti(); stage.h.quest.setStage(stage.p, 40);
+  const before = where(stage.p); let resumed = false;
+  stage.h.action(stage.p, 13834, 'lPk2UZ').wait(() => { resumed = true; });
+  stage.h.tick(2); assert.deepEqual(where(stage.p), before, 'not on stage at T+2');
+  stage.h.tick(1); assert.deepEqual(where(stage.p), [1472, 2929], 'on stage at T+3 (1106 6886 -> 6889)');
+  assert.equal(resumed, false, 'the conversation waits for the fade in');
+  stage.h.tick(1); assert.equal(resumed, true, 'fade in at T+4 (1106 tick 6890)');
+
+  const arrest = doti(); arrest.h.quest.setStage(arrest.p, 19);
+  arrest.h.action(arrest.p, 14091, 'GTGWOB').wait(noop);
+  arrest.h.tick(2); assert.equal(arrest.h.quest.getStage(arrest.p), 19, 'not arrested at T+2');
+  arrest.h.tick(1); assert.equal(arrest.h.quest.getStage(arrest.p), 20, 'arrested at T+3 (1106 6237 -> 6240)');
+});
+
 test('DOTI Attack uses the staged combat method and preserves actors through their scripted moves', () => {
-  const { h, p } = doti(); h.quest.setStage(p, 40); h.action(p, 13834, 'lPk2UZ');
+  const { h, p } = doti(); h.quest.setStage(p, 40); h.action(p, 13834, 'lPk2UZ').wait(noop); h.tick(3);
+  assert.equal(p.equipment[core.Equipment.WEAPON_SLOT].getId(), I.PROP_SWORD_3, 'the prop sword is wielded');
   const method = h.combatResolvers[0].resolve(p); assert.ok(method);
   assert.equal(h.combatResolvers[0].overridesWeapon, true, 'stage Attack outranks weapon resolvers loaded earlier');
+  // Each Continue gets a tick: the strikes land a tick on, and the exit is a fade.
+  const settle = () => { for (let i = 0; i < 60; i++) { if (p.manager.getCurrent() && !p.prompt) p.manager.advance(); h.tick(1); } };
+  const naiatli = h.npcs.find(npc => npc.id === 13838 && !npc.removed);
   for (let i = 0; i < 4; i++) {
     const npc = h.npcs.find(npc => npc.id === 13838 && !npc.removed); assert.ok(npc);
-    method.start(p, npc); assert.deepEqual(method.hits(), []); finish(h, p);
+    method.start(p, npc); assert.deepEqual(method.hits(), []); settle();
     if (i < 3) assert.equal(npc.removed, undefined);
   }
+  assert.ok(naiatli.animations.includes(425), 'Naiatli blocks each swing');
+  assert.equal(naiatli.animations.at(-1), 9101, 'and falls at the end (1106 tick 6940)');
   assert.equal(h.quest.getStage(p), 50);
 });
 
@@ -1725,6 +1814,8 @@ test('COTS delegation walks into the square and stops in the captured formation'
   h.quest.setStage(p, 2);
   const before = h.npcs.length;
   h.action(p, N.ALINA_2, 'wltzqo');
+  assert.equal(h.npcs.length, before, 'the delegation appears behind the fade, not before it');
+  h.tick(2); // 1637: the fade at 7759, the delegation at 7761
   const spawned = h.npcs.slice(before);
   assert.equal(spawned.length, 10, 'the delegation is ten NPCs, not just a camera move');
   const byId = new Map(spawned.map(npc => [npc.getId(), npc]));
@@ -1755,13 +1846,14 @@ test('COTS delegation walks into the square and stops in the captured formation'
   for (const [id, x, y] of origins) {
     const npc = byId.get(id);
     assert.ok(npc, `delegation member ${id} spawned`);
-    assert.deepEqual([npc.getLocation().getX(), npc.getLocation().getY()], [x, y], `delegation ${id} starts at the captured origin`);
+    assert.deepEqual([npc.x, npc.y], [x, y], `delegation ${id} spawns at the captured origin`);
     assert.ok(npc.getMovementQueue().hasPendingWork(), `delegation ${id} queues its walk instead of teleporting`);
     assert.equal(npc.scriptedMovement, true, `delegation ${id} keeps the wander coordinator off its route`);
   }
-  h.tick(1);
   const itzla = byId.get(N.PRINCE_ITZLA_ARKAN_2);
-  assert.deepEqual([itzla.getLocation().getX(), itzla.getLocation().getY()], [3232, 3430], 'the delegation advances one tile per tick');
+  assert.deepEqual([itzla.getLocation().getX(), itzla.getLocation().getY()], [3232, 3430], 'the walk starts on the tick it appears (7761)');
+  h.tick(1);
+  assert.deepEqual([itzla.getLocation().getX(), itzla.getLocation().getY()], [3231, 3430], 'the delegation advances one tile per tick');
   h.tick(20);
   for (const [id, x, y] of stops) {
     const npc = byId.get(id);
@@ -1797,7 +1889,8 @@ test('COTS door scene spawns the waiting bandits inside the house', () => {
   const event = { player: p, objectId: core.ObjectIdentifiers.DOOR_695, location: { x: 3259, y: 3400 }, handled: false };
   h.emit('door:toggle', event);
   assert.equal(event.handled, true);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3259, 3398], 'player stays outside the captured window');
+  h.tick(2); // the scene is set behind the fade
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3254, 3397], 'player is placed where live walks them to the window from');
   const spawned = h.npcs.slice(before);
   assert.equal(spawned.length, 5, 'bag guard and four bandits appear for the eavesdrop');
   assert.deepEqual(spawned.map(npc => npc.getId()).sort(), [N.GUARD_186, N.BANDIT_16, N.BANDIT_17, N.BANDIT_18, N.BANDIT_19].sort());
@@ -1817,10 +1910,15 @@ test('COTS Unmark puts a marked guard back only while the guards are being marke
   assert.equal(p.getAttribute('quest.children_of_the_sun.guards'), 0b1111, 'the marks are left as they were');
 
   h.quest.setStage(p, 14);
+  assert.equal(Unmark({ player: p, npcId: N.GUARD_191 }), true);
+  assert.equal(h.npcs.length, before, 'the bandits are already arrested at 14');
+  assert.equal(p.getAttribute('quest.children_of_the_sun.guards'), 0b1111);
+
+  h.quest.setStage(p, 12);
   Unmark({ player: p, npcId: N.GUARD_191 });
   assert.equal(h.npcs.at(-1).getId(), N.GUARD_190, 'the guard offers Mark again');
   assert.equal(p.getAttribute('quest.children_of_the_sun.guards'), 0b1101);
-  assert.equal(h.quest.getStage(p), 12, 'a bandit is unmarked again');
+  assert.equal(h.quest.getStage(p), 12, 'marking stays at 12 until the arrest');
 });
 
 test('QuestScenes instances: the copy, translated tiles, and walking out, logout, death and a server stop all land on the real map', () => {

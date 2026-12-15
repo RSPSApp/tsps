@@ -815,7 +815,7 @@ class AkkhaRoom extends Raid.Room {
       orb.__toaScripted = true;
       orb.__toaDirection = direction;
       orb.setUntargetable(true);
-      orb.canWalkThroughNPCs = () => true;
+      orb.setFlag("movement:walk-through-entities");
       this.unstableOrbs.add(orb);
     }
   }

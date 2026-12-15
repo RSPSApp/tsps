@@ -98,8 +98,8 @@ test('Ernest takes the parts, transforms privately over nine ticks, then rewards
   h.tick(8);assert.equal(p.attrs.get('ernest-the-chicken:transformed'),undefined);assert.equal(p.items.get(I.COINS),undefined);
   h.tick(1);assert.equal(p.attrs.get('ernest-the-chicken:transformed'),1);assert.equal(p.configs.get(32),3);assert.match(p.text,/Thank you, sir/);
   assert.equal(h.quest.getStage(p),2);assert.equal(p.items.get(I.COINS),undefined);
-  h.continueUntil(p,()=>h.quest.isComplete(p));assert.equal(p.items.get(I.COINS),300);assert.equal(p.attrs.get('quest.points'),4);assert.equal(p.getArea(),null);
-  assert.deepEqual(h.npcs.map(npc=>npc.id),[N.PROFESSOR_ODDENSTEIN,10556,N.ERNEST]);
+  h.continueUntil(p,()=>h.quest.isComplete(p));assert.equal(p.items.get(I.COINS),500);assert.equal(p.attrs.get('quest.points'),4);assert.equal(p.getArea(),null);
+  assert.deepEqual(h.npcs.map(npc=>npc.id),[N.PROFESSOR_ODDENSTEIN,2831,6142]);
   assert.equal(p.log.filter(row => /sendCamera(MoveTo|LookAt)/.test(row[0])).length, 0, 'Ernest has no directed cameras in the captured route');
 });
 
@@ -111,7 +111,7 @@ test('Ernest compost and poisoned fountain wait for the captured results; relog 
   p.items.set(I.POISONED_FISH_FOOD,1);
   h.hooks.onItemOnObject[0]({player:p,itemId:I.POISONED_FISH_FOOD,objectId:core.ObjectIdentifiers.FOUNTAIN});
   assert.equal(p.items.get(I.POISONED_FISH_FOOD),0);h.tick(4);assert.ok(!p.messages.some(t=>t.includes('float to')));h.tick(1);assert.match(p.messages.at(-1),/float to/);
-  interact({player:p,objectId:core.ObjectIdentifiers.FOUNTAIN,option:'Search'});h.tick(1);assert.match(p.text,/pressure gauge/);p.manager.advance();assert.equal(p.items.get(I.PRESSURE_GAUGE),1);
+  interact({player:p,objectId:core.ObjectIdentifiers.FOUNTAIN,option:'Search'});h.tick(1);assert.match(p.text,/pressure gauge/);p.manager.advance();assert.equal(p.text,'... and a lot of dead fish.');assert.equal(p.items.get(I.PRESSURE_GAUGE),undefined);p.manager.advance();assert.equal(p.items.get(I.PRESSURE_GAUGE),1);
   p.items.set(I.FISH_FOOD,1);h.hooks.onItemOnObject[0]({player:p,itemId:I.FISH_FOOD,objectId:core.ObjectIdentifiers.FOUNTAIN});
   h.hooks.onPlayerLogout[0]({player:p});const count=p.messages.length;h.tick(5);assert.equal(p.messages.length,count);
 });

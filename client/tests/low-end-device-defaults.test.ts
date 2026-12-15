@@ -56,6 +56,7 @@ assert.equal(PerformancePlugin.descriptor.enabledByDefault, true);
     mobileConfig.setConfiguration("runelite", "lowenddeviceplugin", "false");
     const mobile = computePerformancePolicy(mobileConfig, { facts: mobileFacts, probe: false });
     assert.equal(mobile.mode, PerformanceMode.HIGH, "a handheld opt-out maps to High");
+    assert.equal(mobile.sceneMsaaSamples, 0, "handheld High does not enable preset MSAA");
     assert.equal(mobile.workerCount, 1, "handheld memory caps still apply");
 }
 

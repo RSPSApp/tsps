@@ -260,6 +260,7 @@ test('native task order lets a death cancel the three-tick ride before respawn',
   core.TaskManager.process();
   core.TaskManager.process();
   assert.equal(player.isDyingReturn(), false, 'the actual death task completed');
-  assert.deepEqual(at(player), [3089, 3524], 'the death respawn owns the final position');
+  const spawn = core.GameConstants.DEFAULT_LOCATION;
+  assert.deepEqual(at(player), [spawn.getX(), spawn.getY()], 'the death respawn owns the final position');
   assert.equal(player.getInventory().getAmount(995), 100, 'the cancelled ride took no fare');
 });

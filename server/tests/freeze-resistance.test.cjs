@@ -212,7 +212,7 @@ test('F actual Muspah registered duration handler passes through neutral factory
   for (const file of oldModules.keys()) delete require.cache[file];
   const customBefore = PluginManager.customEventHooks.get('combat:freeze-duration');
   const savedCustom = customBefore?.slice();
-  const registries = ['npcCombatMethodProviders', 'npcHitModifyHooks', 'npcBeforeDeathHooks'];
+  const registries = ['npcCombatMethodProviders', 'npcHitModifyHooks', 'npcBeforeDeathHooks', 'playerProcessHooks'];
   const before = new Map(registries.map(key => [key, PluginManager[key].slice()]));
   try {
     const Common = require('../plugins/bosses/phantommuspah/Common.PhantomMuspah');

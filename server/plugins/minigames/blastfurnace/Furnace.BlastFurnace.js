@@ -41,7 +41,7 @@ const NICKEL_LIMIT = 14;
 const SECONDARY_LIMIT = 254;
 const BAR_LIMIT = 28;
 
-/** Ore rides the belt a tile a tick and falls into the pot. */
+/** Ore rides the belt a tile a tick, then falls into the pot the next tick (rsprox 105653). */
 const BELT_START = [1942, 4966];
 const BELT_TILES = 3;
 const ORE_FALL_ANIMATION = 2434;
@@ -368,7 +368,8 @@ function oreTotal(state, item) {
 
 function spawnLoad(player, load) {
   const ore = ORES.find((ore) => ore.item === load.item);
-  const npc = pluginApi.spawnNpc({ id: ore.npc, x: BELT_START[0], y: BELT_START[1] - load.tiles, z: 0, wanderRadius: 0 });
+  const tile = Math.min(load.tiles, BELT_TILES);
+  const npc = pluginApi.spawnNpc({ id: ore.npc, x: BELT_START[0], y: BELT_START[1] - tile, z: 0, wanderRadius: 0 });
   npc?.setScriptedMovement?.(true);
   belt.push({ player, npc, load });
 }
@@ -657,7 +658,13 @@ function tickBelt() {
     ore.load.tiles++;
     if (ore.load.tiles <= BELT_TILES) {
       ore.npc?.teleportInView(new core.Location(BELT_START[0], BELT_START[1] - ore.load.tiles, 0));
-      if (ore.load.tiles === BELT_TILES) ore.npc?.performAnimation(new core.Animation(ORE_FALL_ANIMATION));
+      continue;
+    }
+    // rsprox 105653: the fall plays the tick after the last step, with the ore standing still. Sent
+    // with that step, it played while the client was still walking the ore, a tile short of the
+    // pot (issue 7629).
+    if (ore.load.tiles === BELT_TILES + 1) {
+      ore.npc?.performAnimation(new core.Animation(ORE_FALL_ANIMATION));
       continue;
     }
     if (ore.npc) pluginApi.removeNpc(ore.npc);

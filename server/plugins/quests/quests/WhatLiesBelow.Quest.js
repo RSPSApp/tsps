@@ -116,6 +116,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   const FULL_FOLDER_ITEM_ID = ItemIdentifiers.FULL_FOLDER;
   const PAPER_ITEM_ID = ItemIdentifiers.RATS_PAPER;
   const LETTER_TO_SUROK_ITEM_ID = ItemIdentifiers.LETTER_TO_SUROK;
+  const LETTER_TO_SUROK_INTERFACE = 249; // cache surok_letter1, including its unreadable-script font
   const SUROKS_LETTER_ITEM_ID = ItemIdentifiers.SUROKS_LETTER;
   const INSTRUCTIONS_ITEM_ID = ItemIdentifiers.ZAFFS_INSTRUCTIONS;
   const WAND_ITEM_ID = ItemIdentifiers.WAND;
@@ -835,6 +836,12 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     if (npcId === RAT_NPC_ID) ratLine(player, text, event);
     else if (SUROK_NPC_IDS.has(npcId)) surokLine(player, text, event);
     else if (ZAFF_NPC_IDS.has(npcId)) zaffLine(player, text, event);
+    else if (npcId === ANNA_NPC_ID && quest.isComplete(player) && !tunnelIsOpen(player)
+      && text.endsWith("I have a bronze pickaxe here for you!")) {
+      // Her own post-quest transcript has the offer, unlike the quest page's explicit action.
+      // Hand it over as that line is continued, before the player thanks her.
+      event.after = () => giveItem(player, BRONZE_PICKAXE_ITEM_ID);
+    }
   }
 
   /** Live only offers to accuse Rat once Surok's letter has been read. */
@@ -1133,6 +1140,26 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     });
   }
 
+  function cinematicFight(player) {
+    const fight = fights.get(player);
+    return fight && fight.phase !== "combat" ? fight : null;
+  }
+
+  /** Routing clicks must not replace the walk the scene owns while its queue is unblocked. */
+  function protectSceneInput(event) {
+    if (cinematicFight(event.player)) event.handled = true;
+  }
+
+  function protectSceneKeyboard({ player, packet }) {
+    if (cinematicFight(player)) packet.active = false;
+  }
+
+  /** interaction_stop precedes a native walk click and clears the queue before the veto. */
+  function resumeSceneWalk({ player }) {
+    const target = cinematicFight(player)?.playerWalkTarget;
+    if (target) Scenes.walk(player, target);
+  }
+
   function walkInScene(mobile, tile) {
     mobile.getMovementQueue().setBlockMovement(false);
     Scenes.walk(mobile, tile);
@@ -1142,11 +1169,13 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     const { scene, surok } = fight;
     const later = (ticks, callback) => Scenes.later(scene, ticks, callback);
     later(1, () => {
-      walkInScene(player, [3208, 3494, 0]);
+      fight.playerWalkTarget = [3208, 3494, 0];
+      walkInScene(player, fight.playerWalkTarget);
       walkInScene(fight.zaff, [3210, 3494, 0]);
     });
     later(5, () => Scenes.camera(player, [3210, 3488, 450], [3208, 3494, 350], { rate: 10, rate2: 10 }));
     later(7, () => {
+      fight.playerWalkTarget = null;
       player.getMovementQueue().reset().setBlockMovement(true);
       face(player, surok);
       face(surok, fight.zaff);
@@ -1483,6 +1512,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   const READERS = new Map([
     [DIARY_ITEM_ID, (player) => readBook(player, BOOKS.diary)],
     [HISTORY_ITEM_ID, (player) => readBook(player, BOOKS.history)],
+    [LETTER_TO_SUROK_ITEM_ID, (player) => player.getPacketSender().sendInterface(LETTER_TO_SUROK_INTERFACE)],
     [SUROKS_LETTER_ITEM_ID, readSuroksLetter],
     [INSTRUCTIONS_ITEM_ID, readInstructions],
     [EMPTY_FOLDER_ITEM_ID, (player) => readDocument(player, "empty")],
@@ -1628,6 +1658,11 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   // Deaths, login, rewards and the journal
   // ==========================================================================
 
+  /** The quest owns this guaranteed page; keep the generated Outlaw row from adding another. */
+  function withholdTablePaper(request) {
+    if (OUTLAW_NPC_IDS.has(request.npcId) && request.itemId === PAPER_ITEM_ID) request.allowed = false;
+  }
+
   /** Each outlaw drops one page until the folder and inventory together have five. */
   function handleNpcDeath(event) {
     const { killer, npc, npcId } = event;
@@ -1747,6 +1782,10 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   api.onItemAction(handleItemAction);
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcDeath(handleNpcDeath);
+  api.onCustomEvent("npc-drops:quest-item", withholdTablePaper);
+  api.onCustomEvent("player:world-input", protectSceneInput);
+  api.onCustomEvent("player:movement-input", protectSceneKeyboard);
+  api.onCustomEvent("player:interaction-stop", resumeSceneWalk);
   api.onNpcBeforeDeath(handleNpcBeforeDeath);
   api.onNpcHitModify(handleNpcHitModify);
   api.onPlayerLogin(handleLogin);

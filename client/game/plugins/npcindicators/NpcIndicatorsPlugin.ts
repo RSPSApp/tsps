@@ -94,14 +94,17 @@ export class NpcIndicatorsPlugin extends Plugin {
     private tickCount = 0;
     lastTickAt = 0;
     private unsubscribeSpot?: () => void;
-    readonly overlay: NpcOverlay;
-    readonly widgetOverlay: WidgetOverlay;
+    /** The scene overlay, then the minimap overlay. */
+    readonly overlays: readonly WidgetOverlay[];
 
     constructor(osrsClient?: OsrsClient) {
         super();
         this.osrsClient = osrsClient ?? inject<OsrsClient>(CLIENT_TOKEN);
-        this.overlay = new NpcOverlay(this);
-        this.widgetOverlay = this.overlay;
+        this.overlays = [new NpcOverlay(this, false), new NpcOverlay(this, true)];
+    }
+
+    widgetOverlays(): WidgetOverlay[] {
+        return this.isStarted() ? [...this.overlays] : [];
     }
 
     protected async startUp(): Promise<void> {

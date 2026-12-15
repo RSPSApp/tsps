@@ -5,8 +5,9 @@
  * - with the Sire stunned, a hit does at least half the player's maximum hit, and a demonbane
  *   hit (holy water aside) that lands destroys one outright (Wiki, Poll 84);
  * - they regain a hitpoint every 5 seconds (Fight, Wiki);
- * - one destroyed gives 50 Slayer experience (Wiki), leaves its dying vent NPC with
- *   nexus_lung_death and the invisible blocker on its tile, and the dead vent 7 ticks later.
+ * - one destroyed shows its hitsplat on the killing tick and goes the tick after, with its 50
+ *   Slayer experience (Wiki); its dying vent NPC (nexus_lung_death) and the invisible blocker come
+ *   a tick later still, the dead vent 7 ticks after them (live recording, 11 lungs).
  */
 const Common = require("./Common.AbyssalSire");
 const { isDemonbaneAttack } = require("../../combat/effects/Demonbane.EquipmentEffects");
@@ -55,25 +56,45 @@ function lungHit({ npc, hit }) {
   const weapon = attacker.getEquipment?.()?.getItems?.()?.[Common.core.Equipment.WEAPON_SLOT]?.getDefinition?.()?.getName?.();
   if (isDemonbaneAttack(attacker) && weapon !== HOLY_WATER) {
     setDamage(hit, npc.getHitpoints());
+    // Live shows the destroying hit as a max hit (hitsplat 43, all 11 recorded).
+    const [first] = hit.getHits();
+    first?.setRolledMaximum?.(first.getDamage());
     return;
   }
   const floor = Math.ceil(maxHitOf(attacker, hit) / 2);
   if (hit.getTotalDamage() < floor) setDamage(hit, Math.min(npc.getHitpoints(), floor));
 }
 
-/** A lung's death is the chamber's: its vent dies and the fight hears of it, no drop. */
+/**
+ * A lung's death is the chamber's, no drop. It stays the killing tick, so its hitsplat and empty
+ * health bar reach the client (live: the lung goes a tick after its last hit); then its vent dies
+ * and the fight hears of it.
+ */
 function lungDeath(event) {
   const lung = lungOf(event.npc);
   if (!lung || lung.dead) return;
   event.preventDeath = true;
-  const lair = event.npc.__sireLair;
-  const fight = lair.fight;
-  const { npcs, locs, anims, phase1 } = Common.data;
-  const { Animation, GameObject, ObjectManager, Skill } = Common.core;
   lung.dead = true;
-  Common.api.removeNpc(lung.npc);
-  lung.npc = null;
-  fight?.player.getSkillManager().addExperiences(Skill.SLAYER, phase1.lungSlayerXp);
+  const lair = event.npc.__sireLair;
+  const npc = lung.npc;
+  const { removeTicks, dyingTicks } = Common.data.phase1.lungDeath;
+  Common.later(removeTicks, () => {
+    if (!lair.lungs.includes(lung) || lung.npc !== npc) return;
+    Common.api.removeNpc(npc);
+    lung.npc = null;
+    const fight = lair.fight;
+    fight?.player.getSkillManager().addExperiences(Common.core.Skill.SLAYER, Common.data.phase1.lungSlayerXp);
+    fight?.lungDied();
+  });
+  Common.later(dyingTicks, () => {
+    if (lair.lungs.includes(lung)) ventDies(lair, lung);
+  });
+}
+
+/** The dying vent NPC with nexus_lung_death and the invisible blocker, the dead vent 7 ticks on. */
+function ventDies(lair, lung) {
+  const { npcs, locs, anims, phase1 } = Common.data;
+  const { Animation, GameObject, ObjectManager } = Common.core;
   const dying = lair.spawnNpc(npcs.lungDying, lung.tile, null);
   dying?.performAnimation(new Animation(anims.lungDeath));
   const replace = (id) => {
@@ -86,7 +107,6 @@ function lungDeath(event) {
     if (dying) Common.api.removeNpc(dying);
     if (lair.lungs.includes(lung)) replace(locs.ventDead);
   });
-  fight?.lungDied();
 }
 
 function attachLungs(api) {

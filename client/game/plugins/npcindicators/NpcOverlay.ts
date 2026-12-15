@@ -22,16 +22,18 @@ const BLACK: Rgba = [0, 0, 0, 1];
 const WHITE = 0xffffff;
 
 /**
- * RuneLite's NpcOverlay, NpcMinimapOverlay and NpcRespawnOverlay in one 2D pass under the
- * widgets: hull, tile, true tile, south-west tile, south-west true tile and name per NPC, the
- * respawn countdown tiles, then minimap dots and names. (Outlines go through the renderers'
- * model outline pass, see NpcIndicatorsPlugin.npcOutlines.)
+ * RuneLite's NpcOverlay and NpcRespawnOverlay in the scene (under the widgets): hull, tile, true
+ * tile, south-west tile, south-west true tile and name per NPC, and the respawn countdown tiles;
+ * or its NpcMinimapOverlay on the minimap (above the widgets): dots and names. (Outlines go
+ * through the renderers' model outline pass, see NpcIndicatorsPlugin.npcOutlines.)
  */
 export class NpcOverlay implements WidgetOverlay {
-    readonly drawBelowWidgets = true;
+    readonly drawBelowWidgets: boolean;
     private frame?: Frame;
 
-    constructor(private readonly plugin: NpcIndicatorsPlugin) {}
+    constructor(private readonly plugin: NpcIndicatorsPlugin, private readonly minimap: boolean) {
+        this.drawBelowWidgets = !minimap;
+    }
 
     signature(): string {
         this.frame = this.build();
@@ -75,7 +77,7 @@ export class NpcOverlay implements WidgetOverlay {
         if (!plugin.isStarted()) return frame;
         const client: any = plugin.getClient();
         if (toRuneLiteGameState(client?.gameState) !== GameState.LOGGED_IN) return frame;
-        const scene = client.sceneGeometry;
+        const scene = this.minimap ? undefined : client.sceneGeometry;
         const config = plugin.config;
         const plane = plugin.playerPlane();
         const width = Math.max(0, Number(config.borderWidth()) || 0);
@@ -110,7 +112,7 @@ export class NpcOverlay implements WidgetOverlay {
             if (config.showRespawnTimer()) this.respawns(frame, scene, plane, fill, width);
         }
 
-        const minimap = client.minimapGeometry;
+        const minimap = this.minimap ? client.minimapGeometry : undefined;
         if (minimap && performance.now() - minimap.drawnAt < 500 && minimap.plane === plane) {
             const showMinimapNames = config.drawMinimapNames() === true;
             for (const npc of plugin.highlightedNpcs.values()) {

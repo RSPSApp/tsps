@@ -1,25 +1,33 @@
 /**
  * Pheasant Control, as recorded (rsprox 227/00083, 01855, 237/01104; forestry.json `pheasant`):
  * - the Freaky Forester, three pheasants and four nests appear by the tree;
- * - a pheasant flies from its nest to the empty one every 8 or 12 ticks, in turn;
+ * - a pheasant flies from its nest to the empty one every 20 ticks; the first launch is on the
+ *   tick after the event starts, it lands 5 ticks later (237/01104 2819 -> 2824), and the nest takes its
+ *   occupied form 3 ticks after that (2827);
  * - Retrieve-egg on the empty nest gives "You collect a pheasant egg." (half the time "...and find
- *   a feather too."), one egg at a time;
+ *   a feather too."), one egg at a time; taking one as the bird comes down is allowed (1104 2980
+ *   -> egg 2982 -> land 2984);
  * - the forester takes it ("I have an egg for you.") for bark and Woodcutting and Thieving XP;
  * - at 181 ticks: "These pheasants will be finding new nesting grounds soon."; at 200 all is gone.
  * - the reach (pickup seq) comes first and the egg, its line and sound 7542 the tick after;
- * - a pheasant landing on the nest attacks the players next to it (Wiki: "stun players who are
- *   next to the nest when it lands"), whether or not they took its egg: the block seq, the stun
- *   graphic at height 124, sound 2727 twice, "The nest's inhabitant attacks you, causing you to
- *   drop all your pheasant eggs." (no eggs: "The nest's inhabitant attacks you."), then "You've
- *   been stunned!" (spam) the tick after;
+ * - a pheasant landing on the nest attacks the players next to it 3 ticks later (1104 2984 ->
+ *   2987), and only if they were next to it at the landing and stayed there (1098 20442 moved
+ *   away by +2 and was not attacked). The block is the player's own block anim (388 or 397 in
+ *   the captures), the stun graphic is 245 at height 124, sound 2727 twice (7532 first when the
+ *   player has no egg), "The nest's inhabitant attacks you, causing you to drop all your pheasant
+ *   eggs." (no eggs: "The nest's inhabitant attacks you."), then "You've been stunned!" (spam)
+ *   the tick after;
  * - clicking while stunned: "You're stunned!" (spam).
- * Inferred: the occupied nest is the nest01 form; reaching into it brings the attack and a
- * 5-tick stun. Wiki: 8-9 bark an egg, Woodcutting 1.0-1.2 x level and Thieving 0.5 x level.
+ * Wiki: 8-9 bark an egg, Woodcutting 1.0-1.2 x level and Thieving 0.5 x level. Taking from an
+ * occupied nest is not itself an immediate stun: 1104 7445 took one after the landing and was not
+ * stunned, so the landing check owns the attack.
  */
 const Common = require("./Common.Forestry");
 const Spawns = require("./Spawns.Forestry");
 
 const P = () => Common.data.pheasant;
+/** Wiki: after a roll, no more until this player hands in a regular pheasant egg. */
+const GOLDEN_ROLL_ATTRIBUTE = "forestry:pheasant-golden-roll";
 /** Pheasant events now on the map. */
 const events = new Set();
 
@@ -27,7 +35,7 @@ function start(site) {
   const pheasant = P();
   const tiles = Common.freeTiles(site, site.location, pheasant.range, site.size);
   if (tiles.length < 5) return null;
-  const event = { site, nests: [], pheasants: [], elapsed: 0, nextFlight: pheasant.cycle[0], flights: 0, eggTakers: new Set(), over: false };
+  const event = { site, nests: [], pheasants: [], elapsed: 0, nextFlight: pheasant.firstFlight, flights: 0, eggTakers: new Set(), over: false };
   event.forester = Common.spawnNpc(pheasant.npcs.forester, tiles[0]);
   for (let i = 0; i < 4; i++) {
     const at = tiles[i + 1];
@@ -47,34 +55,39 @@ function setNest(nest, occupied) {
   nest.object = Common.placeLoc(occupied ? P().nests.occupied : P().nests.empty, nest.at);
 }
 
-/** One pheasant takes off for the empty nest; it lands two ticks later. */
+/** One pheasant takes off for the empty nest; it lands 5 ticks later and attacks 3 after that. */
 function flight(event) {
   const target = event.nests.find((nest) => !nest.occupied && !nest.incoming);
   if (!target) return;
   const bird = Common.pick(event.pheasants);
-  const { seqs, graphics, flightTicks } = P();
+  const { seqs, graphics, sounds, flightTicks, landToOccupied } = P();
   Common.animate(bird.npc, seqs.launch);
   setNest(bird.nest, false);
   target.incoming = true;
+  Common.areaSound(bird.nest.at, sounds.takeoff, sounds.radius);
   Common.later(flightTicks, () => {
     if (event.over) return;
     target.incoming = false;
-    setNest(target, true);
     bird.nest = target;
     bird.npc.moveTo?.(target.at.clone());
     Common.animate(bird.npc, seqs.land);
     bird.npc.performGraphic?.(new Common.core.Graphic(graphics.land));
-    // Wiki: it lands on players next to the nest, whether or not they took its egg; moving
-    // away before it lands is the way to avoid the stun. `nearbyPlayers` covers the event's
-    // participants and egg takers (they are world players) and stays on the nest's plane.
-    for (const player of Common.nearbyPlayers(target.at, 1)) attacked(player);
+    Common.areaSound(target.at, sounds.land, sounds.radius);
+    // Recorded: the attack is 3 ticks after the land. Both captures' players step next to the
+    // nest on the landing tick, so read the neighbourhood at the attack, not at the landing
+    // (1098 20442 was beside it at the landing and moved away by +2: not hit).
+    Common.later(landToOccupied, () => {
+      if (event.over) return;
+      setNest(target, true);
+      for (const player of Common.nearbyPlayers(target.at, 1)) attacked(player);
+    });
   });
 }
 
 function tick(event) {
   if (event.over) return false;
   event.elapsed++;
-  const { lifeTicks, warnAt, cycle } = P();
+  const { lifeTicks, warnAt, cycleTicks } = P();
   if (event.elapsed === warnAt) event.forester.forceChat?.(Common.message("pheasantsLeaving"));
   if (event.elapsed >= lifeTicks) {
     end(event);
@@ -83,7 +96,7 @@ function tick(event) {
   if (event.elapsed >= event.nextFlight) {
     flight(event);
     event.flights++;
-    event.nextFlight = event.elapsed + cycle[event.flights % cycle.length];
+    event.nextFlight = event.elapsed + cycleTicks;
   }
   return true;
 }
@@ -99,7 +112,7 @@ function end(event) {
   }
   for (const player of new Set([...event.site.participants, ...event.eggTakers, ...Common.nearbyPlayers(event.site.location, 15)])) dropEggs(player);
   // `forestry:event-completed` at the end, for each player who handed in an eligible egg ("Complete the Pheasant
-  // event"). Ours: the Wiki's end bonus (Woodcutting XP and bark by activity) isn't paid yet; the hand-ins are.
+  // event"). The event page says nothing extra is paid when it ends; the egg hand-ins already paid the bark and XP.
   for (const player of event.handedIn ?? []) Common.api.emitCustomEvent("forestry:event-completed", { player, event: "pheasant" });
   Spawns.ended(event);
 }
@@ -124,11 +137,15 @@ function attacked(player) {
   const { seqs, graphics, sounds, stunTicks } = P();
   const hadEggs = dropEggs(player) > 0;
   player.sendMessage(Common.message(hadEggs ? "attackedEggs" : "attacked"));
-  Common.animate(player, seqs.block);
+  const block = typeof player.getBlockAnim === "function" ? player.getBlockAnim() : seqs.block;
+  if (block >= 0) Common.animate(player, block);
   player.performGraphic?.(new Common.core.Graphic(graphics.stun, 0, graphics.stunHeight));
+  // Recorded: with no egg the bird's own sound 7532 comes first, then 2727 twice.
+  if (!hadEggs) Common.sound(player, sounds.noEgg);
   for (const id of sounds.attack) Common.sound(player, id);
   player.getMovementQueue?.().reset?.();
   player.getTimers?.().registers?.(Common.core.TimerKey.STUN, stunTicks);
+  player.getTimers?.().registers?.(Common.core.TimerKey.STUN_IMMUNITY, stunTicks + 1);
   Common.later(1, () => Common.spam(player, Common.message("stunned")));
 }
 
@@ -158,24 +175,28 @@ function retrieve({ player, object }) {
   return true;
 }
 
-/** The tick after the reach: the egg, or the bird's attack when the nest is taken. */
+/** The tick after the reach: the egg and its golden-egg roll, or the bird's delayed landing attack. */
 function takeEgg(event, nest, player) {
   if (event.over || !player.isRegistered?.()) return;
-  if (nest.occupied) {
-    attacked(player);
-    return;
-  }
-  const { items, sounds, featherChance } = P();
+  const { items, sounds, featherChance, goldenEggChance } = P();
   const inventory = player.getInventory();
   if (inventory.contains(items.egg) || inventory.getFreeSlots() <= 0) return;
   inventory.add(new Common.core.Item(items.egg, 1), true);
   Common.sound(player, sounds.egg);
   event.eggTakers.add(player);
-  if (Math.random() < featherChance) {
+  if (Spawns.eligible(event, player) && Math.random() < featherChance) {
     Common.give(player, items.feathers, 1);
     Common.spam(player, Common.message("eggFeather"));
   } else {
     Common.spam(player, Common.message("egg"));
+  }
+  // Wiki: one golden-egg roll per egg retrieved, and none again until this egg is handed in.
+  if (Spawns.eligible(event, player) && player.getAttribute?.(GOLDEN_ROLL_ATTRIBUTE) !== true) {
+    player.setAttribute?.(GOLDEN_ROLL_ATTRIBUTE, true);
+    if (Math.random() < goldenEggChance) {
+      Common.give(player, items.goldenEgg, 1);
+      player.sendMessage(Common.message("goldenEgg"));
+    }
   }
 }
 
@@ -193,6 +214,7 @@ function handIn(event, player) {
   const { items, xp } = P();
   Common.chat(player, P().npcs.forester, [["player", Common.message("handIn")]]);
   player.getInventory().delete(items.egg, 1);
+  player.setAttribute?.(GOLDEN_ROLL_ATTRIBUTE, false);
   if (!Spawns.eligible(event, player)) {
     Common.xp(player, "WOODCUTTING", 1);
     return;
@@ -235,6 +257,7 @@ function loggedOut({ player }) {
 }
 
 function attachPheasant(api) {
+  api.persistAttribute(GOLDEN_ROLL_ATTRIBUTE, false);
   api.onPlayerLogin(loggedIn);
   api.onPlayerLogout(loggedOut);
   Spawns.registerEvent("pheasant", { start });

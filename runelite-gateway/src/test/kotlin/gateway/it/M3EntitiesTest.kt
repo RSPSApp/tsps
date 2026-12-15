@@ -3,7 +3,7 @@ package gateway.it
 import gateway.headless.HeadlessClient
 import net.rsprox.protocol.game.outgoing.model.info.npcinfo.NpcInfo
 import net.rsprox.protocol.game.outgoing.model.info.npcinfo.NpcUpdateType
-import net.rsprox.protocol.game.outgoing.model.info.playerinfo.PlayerInfo
+import net.rsprox.protocol.game.outgoing.model.info.playerinfo.PlayerInfoV2
 import net.rsprox.protocol.game.outgoing.model.info.playerinfo.PlayerUpdateType
 import net.rsprox.protocol.game.outgoing.model.info.playerinfo.extendedinfo.AppearanceExtendedInfo
 import net.rsprox.protocol.game.outgoing.model.info.playerinfo.extendedinfo.ChatExtendedInfo
@@ -78,7 +78,7 @@ class M3EntitiesTest {
 
     private fun HeadlessClient.Game.playerUpdate(index: Int, matches: (PlayerUpdateType) -> Boolean): PlayerUpdateType {
         repeat(PLAYER_PACKETS) {
-            val update = expect<PlayerInfo>().updates[index] ?: return@repeat
+            val update = expect<PlayerInfoV2>().updates[index] ?: return@repeat
             if (matches(update)) return update
         }
         error("no matching update for player $index")

@@ -113,10 +113,22 @@ export class PendingHit {
     private requireFirstAccurate = false;
     /** Spell selected when this hit was launched; the caster may clear it before impact. */
     private spell: CombatSpell | null = null;
+    /**
+     * False for the extra victims a burst or barrage catches around the target it was cast on. Only
+     * MagicCombatMethod sets it: every other hit, a chinchompa's blast victims included, keeps true.
+     */
+    private primaryTarget = true;
+    /**
+     * What of this hit's landing was already sent at the cast, delayed to the impact: an Ancient spell sends
+     * every victim's impact (or splash) graphic, block animation and sound on the cast tick.
+     */
+    private readonly queuedImpact = { graphic: false, sound: false, block: false };
     /** A roll hook (Verac's set) let this hit through protection prayers. */
     private protectionBypassed = false;
     /** Attack kind whose protection prayer is checked when the hit lands. */
     private protectionType: CombatType;
+    /** What the right protection prayer lets through of this hit, when not the usual share (setProtectionShare). */
+    private protectionShare: number | undefined;
     /** Protection/Elysian stages already run on this hit object, so a replay cannot double them. */
     private impactProtectionApplied = false;
     private impactIncomingApplied = false;
@@ -256,6 +268,21 @@ export class PendingHit {
         return this;
     }
 
+    /** False when this is an extra victim a burst or barrage caught, not the target it was cast on. */
+    public setPrimaryTarget(primary: boolean): PendingHit {
+        this.primaryTarget = primary;
+        return this;
+    }
+
+    public isPrimaryTarget(): boolean {
+        return this.primaryTarget;
+    }
+
+    /** The parts of this hit's landing already sent at the cast (see queuedImpact); the landing skips them. */
+    public getQueuedImpact(): { graphic: boolean; sound: boolean; block: boolean } {
+        return this.queuedImpact;
+    }
+
     public getHits(): HitDamage[] {
         return this.hits;
     }
@@ -314,6 +341,20 @@ export class PendingHit {
     /** Content that rerolls the hit later may still declare it prayer-piercing. */
     public markProtectionBypassed(): void {
         this.protectionBypassed = true;
+    }
+
+    /**
+     * Lets the right protection prayer through for `share` of this hit (0.25: a quarter) instead of
+     * the usual share (none from an NPC, 60% between players). The prayer is still read at the
+     * usual time (applyProtectionPrayer), so a flick on the attack tick counts either way:
+     * prayer-piercing chip damage, unlike bypassProtectionPrayer, which ignores the prayer.
+     */
+    public setProtectionShare(share: number): void {
+        this.protectionShare = Number.isFinite(share) ? Math.max(0, share) : undefined;
+    }
+
+    public getProtectionShare(): number | undefined {
+        return this.protectionShare;
     }
 
     /** The attack kind whose protection prayer is checked when the hit is queued. */
@@ -399,6 +440,7 @@ export class PendingHit {
         // Utility-only specials (e.g. stat boosts that resolve outside the hit
         // pipeline) declare skipAttack and produce no hitsplat.
         const traits = fixedDamage === undefined && !this.ordinary ? CombatSpecial.activeTraitsFor(this.attacker) : null;
+        const standard = fixedDamage === undefined && !this.attacker.isSpecialActivated?.();
         // Keep the special identity paired with these traits before prepare hooks can change the attacker.
         const specialId = traits ? this.attacker.getAsPlayer().getCombatSpecial()?.getId() : undefined;
         if (traits?.skipAttack === true) {
@@ -442,7 +484,7 @@ export class PendingHit {
             // Final per-splat roll adjustments precede HP/budget caps and swing-time XP.
             // `hits` is still being built: consumers edit `damage`, not getHits().
             PluginManager.emitCustomEvent("combat:hit-finalize", {
-                attacker: this.attacker, target: this.target, hit: this, damage,
+                attacker: this.attacker, target: this.target, hit: this, damage, standard,
             });
             damage.capTo(remaining);
             remaining -= damage.getDamage();
@@ -640,8 +682,16 @@ export class PendingHit {
             successfulRolls = rollCount;
         } else {
             const fixed = traits.fixedAccuracyRollMultiplierWhenTargetAtOrBelowMaximumDamage;
-            if (fixed !== undefined && this.target.getHitpoints() <= DamageFormulas.sourceMaxHit(this.attacker, this.combatType)) {
-                successfulRolls = AccuracyFormulasDpsCalc.rollFixedAccuracy(this.attacker, this.target, attackType, fixed, defenceType, projectedDefenceLevel) ? 1 : 0;
+            if (fixed !== undefined) {
+                const sourceMax = DamageFormulas.sourceMaxHit(this.attacker, this.combatType);
+                // The special's own maximum (Sunspear: 70% of the max hit), not the unscaled max hit.
+                const maximumDamage = Math.max(0, Math.floor(sourceMax * (traits.maximumDamageMultiplier ?? 1))
+                    + Math.trunc(traits.maximumDamageBonus ?? 0));
+                if (this.target.getHitpoints() <= maximumDamage) {
+                    successfulRolls = AccuracyFormulasDpsCalc.rollFixedAccuracy(this.attacker, this.target, attackType, fixed, defenceType, projectedDefenceLevel) ? 1 : 0;
+                } else {
+                    successfulRolls = AccuracyFormulasDpsCalc.rollAccuracyCount(this.attacker, this.target, attackType, rollCount, defenceType, projectedDefenceLevel);
+                }
             } else {
                 successfulRolls = AccuracyFormulasDpsCalc.rollAccuracyCount(this.attacker, this.target, attackType, rollCount, defenceType, projectedDefenceLevel);
             }

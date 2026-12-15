@@ -247,6 +247,10 @@ Lady Keli, Prince Ali and Joe were spawned as their visible ids (11578, 11579, 1
 - **Prince Ali** `prince_ali_prison` (11644): 11579 at 0-90, then gone once he's freed (100).
 - **Joe** (11642): 11577 at 0-101.
 
+## Aggie (Draynor Village)
+
+Aggie was spawned as `aggie_1op` (120), so she never gained her Dyes option. Live spawns the multinpc `aggie` (4284) on `gobdip_met_aggie`: 0 shows 120 (Talk-to), 1 shows `aggie_2ops` (121, Talk-to and Dyes); every rsprox recording adds 4284 there (3198, local 1001337, 1002277, 1002634), wandering a few tiles around 3086,3259. See [aggie-dyes.md](aggie-dyes.md).
+
 ## Fairy Resistance Hideout (Fairytale II)
 
 Fairy Very Wise and the awake Fairy Queen are nameless multinpc parents on Fairytale II's stage
@@ -303,3 +307,47 @@ Check: `node --test tests/wilderness-slayer-cave-npcs.test.cjs`.
 Those four are task-only (Wiki): `plugins/areas/WildernessSlayerCave.plugin.js` refuses a player without a matching
 Slayer task, as the other Slayer guardians do: a game message, then Peeve's line over his chat head. Peeve (11237)
 himself isn't spawned.
+
+## Defender of Varrock
+
+197 rows from a revision 243 RSProx recording of a full Defender of Varrock run, each on the recording's tile and facing,
+standing still:
+- **Elias White:** the cache's multi-NPCs on varbit 9658 at the Jolly Boar Inn (6958, 3283,3501), the base
+  (12750, 3560,4551), the palace road (12751, 3209,3476) and Rovin's room (12752, 3203,3496,2). The trail follower
+  (12754) is the player's own spawn, not a row.
+- **The invaded palace:** live keeps a second copy of central Varrock at (+704,+1472). Its people are new rows there:
+  Rovin, Reldo, King Roald, Aeonisig, Sir Prysin, Ambassador Ferrnook, Queen Ellamaria, Treznor, Arrav, the monk of
+  Zamorak and a grizzly bear. There are also 95 guards (12713-12719) and the armoured zombies (12730-12763).
+  `Invasion.DefenderOfVarrock.js` moves the player in and out of the copy.
+
+This replaces the "left out" note under Open monster dungeons: the zombies are only in the copy, never in the real
+palace. The quest run in [docs/quests/defender-of-varrock](quests/defender-of-varrock/README.md) went through the copy.
+
+
+## Outer Fortis buffalo (#7294)
+
+The non-attackable Buffalo (13005) uses the repeated packet position **1660,3060,0**, replacing
+its Wiki marker at1661,3061. Public RSProx recordings [1098](https://rsprox.net/download/1098),
+[1104](https://rsprox.net/download/1104) (revision237) and
+[3275](https://rsprox.net/download/3275) (revision234) show eight separate visibility windows,
+168 ticks in total, all at1660,3060 with no movement updates. Its authored radius is0 from this
+stationary evidence. These are historical Leagues VI/Grid Master worlds; this is a specific
+content decision, not an automatic special-world refinement or a claim about every retail tick.
+
+The current [Wiki page](https://oldschool.runescape.wiki/w/Buffalo_(Outer_Fortis)?oldid=15197540)
+still pins1661,3061. No universal Wiki-marker-to-NPC-anchor conversion is inferred. The size-2
+NPC's former footprint overlaps a solid crate on the current map; the new row leaves map collision
+unchanged. The focused real-loader/map regression is in `server/tests/npc-spawn-lifecycle.test.cjs`.
+
+
+## Ikniu (#7457, item 1)
+
+Ikniu (14380) keeps his existing Wiki tile at1675,3175,0 with an explicit wander radius of0.
+The current revision242 cache uses `vmq4_ikniu_idle` (12304) for both idle and walking, with no
+separate back/left/right/run/crawl sequence. Allowing the loader's default radius5 therefore
+moves him while playing his idle pose, matching the reported sliding. This is a specific
+stationary spawn correction, not a replacement walk animation or a global movement rule.
+
+`server/tests/npc-spawn-lifecycle.test.cjs` loads the actual row on its current map and forces
+200 ordinary wander rolls, checking that he queues no steps and remains on his home tile.
+This addresses only item1 of #7457; the other four animation/movement reports remain open.

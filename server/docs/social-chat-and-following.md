@@ -54,7 +54,11 @@ button's bug-report op). `ReportAbuse.plugin.js` does all of this.
 The form's submit is `chat_sendabusereport(name, rule, mute)`, which the client sends as REPORT_ABUSE
 (client packet 199, OSRS SEND_SNAPSHOT: name, rule id one less than the script's value, mute flag). The
 server appends `{ time, reporter, reported, ruleId, rule, mute }` to `data/saves/abuse-reports.jsonl`
-(`TSPS_ABUSE_REPORTS_FILE` overrides the path), emits the `report:abuse` custom event, and sends nothing
-back: the form shows its own confirmation. `mute` is recorded only when a staff member asked for it, and
-is not applied. No capture holds a submitted report, so the lack of a reply is an assumption.
+(`TSPS_ABUSE_REPORTS_FILE` overrides the path), emits the `report:abuse` custom event, and then sends
+"Thank you for submitting your abuse report. We will inform you via an inbox message if this or any other recently submitted reports result in action being taken."
+(Wiki: Chat Interface). `mute` is recorded only when a staff member asked for it, and is not applied.
+
+The form then sends an ignore for that name when its ignore box is on. A friend cannot also be ignored.
+`PlayerRelations.addIgnore` refuses that ignore, whether it was typed or sent by the report, and says to
+remove them from the friend list first. The friend stays on the list. The report's thank-you is sent either way.
 

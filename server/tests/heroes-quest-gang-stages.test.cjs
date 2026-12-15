@@ -46,9 +46,10 @@ function player(t, gang, stage) {
 }
 
 /** Talk-to an NPC and read the conversation through: answer each menu with the first of `picks` that it offers (none: close it). */
-function talk(p, npcName, picks = []) {
+function talk(p, npcName, picks = [], beforeChoice) {
   const npcId = core.NpcIdentifiers[npcName];
   const npc = core.NPC.create(npcId, new core.Location(3000, 3001, 0));
+  assert.equal(core.World.getNpcs().add(npc), true, "Talk-to uses a live registered actor");
   assert.equal(PM.emitNpcInteraction({ player: p, npc, npcId, action: "Talk-to", clickType: 1, handled: false }), true, `${npcName} opens a conversation`);
   const dm = p.getDialogueManager();
   const picked = [];
@@ -58,6 +59,7 @@ function talk(p, npcName, picks = []) {
       const index = picks.map(norm).reduce((found, want) => (found >= 0 ? found : options.map(norm).findIndex((o) => o.includes(want))), -1);
       if (index < 0) break;
       picked.push(options[index]);
+      beforeChoice?.(npc, options[index]);
       choose(p, index);
       continue;
     }
@@ -68,10 +70,12 @@ function talk(p, npcName, picks = []) {
       const index = picks.map(norm).reduce((found, want) => (found >= 0 ? found : shown.findIndex((o) => o.includes(want))), -1);
       if (index < 0) break;
       picked.push(shown[index]);
+      beforeChoice?.(npc, shown[index]);
       dm.handleOption(index);
     } else dm.advance();
   }
   dm.reset(); p.closeInterruptibleInterfaces();
+  core.World.getNpcs().remove(npc);
   return picked;
 }
 
@@ -230,4 +234,170 @@ test("Trobert with a full bag hands over nothing and the stage stays put", (t) =
   talk(q, "TROBERT", volunteer);
   assert.equal(papers(q), 0);
   assert.equal(stage(q), 10);
+});
+
+
+test("Grip repeats his duty menu after the papers, without replaying the cupboard scene (7029)", (t) => {
+  const p = player(t, BLACK_ARM, 10);
+  p.getInventory().add(new core.Item(core.ItemIdentifiers.ID_PAPERS, 1));
+  talk(p, "GRIP", ["Well, I'd better sort my new room out."]);
+  assert.equal(stage(p), 11);
+  assert.equal(papers(p), 0);
+  const choices = talk(p, "GRIP", ["So what do my duties involve?", "Anything I can do now?"]);
+  assert.equal(choices.length, 2, "ordinary Talk-to returns to Grip's duties, not his drinks cabinet");
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.MISCELLANEOUS_KEY), 1);
+  talk(p, "GRIP", ["So what do my duties involve?", "Anything I can do now?"]);
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.MISCELLANEOUS_KEY), 1, "the owned-key branch grants no duplicate");
+  p.getInventory().deleteNumber(core.ItemIdentifiers.MISCELLANEOUS_KEY, 1);
+  talk(p, "GRIP", ["So what do my duties involve?", "Anything I can do now?"]);
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.MISCELLANEOUS_KEY), 1, "lost key can be requested again");
+  assert.equal(stage(p), 11);
+  assert.equal(papers(p), 0, "repeat menu never replays the paper handover");
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.GRIPS_KEYRING), 0, "the miscellaneous key is not the treasure-room keyring");
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.PETES_CANDLESTICK), 0);
+});
+
+test("Alfonse remains a waiter after the password while Charlie keeps the next quest step (7029)", (t) => {
+  const p = player(t, PHOENIX, 2);
+  talk(p, "ALFONSE_THE_WAITER", ["Do you sell Gherkins?"]);
+  assert.equal(stage(p), 3);
+  assert.equal(talk(p, "ALFONSE_THE_WAITER", ["No thank you."]).length, 1, "repeated Talk-to offers normal restaurant choices, not a trespass refusal");
+  assert.equal(stage(p), 3);
+  talk(p, "CHARLIE_THE_COOK", ["I'm looking for a gherkin...", "I want to steal Scarface Pete's candlesticks."]);
+  assert.equal(stage(p), 4, "the legitimate next contact still progresses normally");
+  assert.equal(talk(p, "ALFONSE_THE_WAITER", ["No thank you."]).length, 1);
+  assert.equal(stage(p), 4);
+});
+
+test("Alfonse's normal repeat menu does not offer a quest password to unrelated players (7029)", (t) => {
+  for (const [gang, from] of [[PHOENIX, 0], [BLACK_ARM, 7], [PHOENIX, 15]]) {
+    const p = player(t, gang, from);
+    assert.equal(talk(p, "ALFONSE_THE_WAITER", ["Do you sell Gherkins?"]).length, 0);
+    assert.equal(talk(p, "ALFONSE_THE_WAITER", ["No thank you."]).length, 1);
+    assert.equal(stage(p), from);
+  }
+});
+
+test("explicit cabinet and kitchen refusals remain separate from Talk-to (7029)", (t) => {
+  const p = player(t, BLACK_ARM, 11);
+  const texts = [];
+  const emit = PM.emitCustomEvent;
+  PM.emitCustomEvent = function (name, payload) {
+    if (name === "npc-dialogue:line" && payload?.player === p) texts.push(String(payload.text));
+    return emit.apply(this, arguments);
+  };
+  t.after(() => { PM.emitCustomEvent = emit; });
+  const start = (npcId, page, variant) => {
+    const request = { player: p, npcId, variant: { page, variant }, exact: true, handled: false };
+    PM.emitCustomEvent("npc-dialogue:start", request);
+    assert.equal(request.handled, true);
+    for (let i = 0; i < 20 && p.getDialogueManager().isActive(); i++) p.getDialogueManager().advance();
+    p.closeInterruptibleInterfaces();
+  };
+  start(core.NpcIdentifiers.GRIP, "Grip", "when-searching-through-his-drinks-cabinet");
+  assert.ok(texts.some(text => text.includes("Stay out of my drinks cabinet!")));
+  texts.length = 0;
+  start(core.NpcIdentifiers.ALFONSE_THE_WAITER, "Alfonse the waiter", "standard-dialogue-trying-to-enter-the-kitchen");
+  assert.ok(texts.some(text => text.includes("That's private property!")));
+  assert.equal(stage(p), 11);
+});
+
+
+test("Grip's canonical key receipt refuses a full bag and retries without an entitlement token (7029)", (t) => {
+  const p = player(t, BLACK_ARM, 11);
+  while (p.getInventory().getFreeSlots() > 0) p.getInventory().add(new core.Item(core.ItemIdentifiers.SWORDFISH, 1));
+  const ask = ["So what do my duties involve?", "Anything I can do now?"];
+  assert.equal(talk(p, "GRIP", ask).length, 2, "the canonical key option must be reachable before checking delivery");
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.MISCELLANEOUS_KEY), 0);
+  assert.equal(stage(p), 11);
+  p.getInventory().deleteNumber(core.ItemIdentifiers.SWORDFISH, 1);
+  talk(p, "GRIP", ask);
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.MISCELLANEOUS_KEY), 1, "one free slot permits the real receive action");
+  assert.equal(stage(p), 11);
+});
+
+
+// Supplied canonical-node fixture: this exercises the real transcript action producer, not
+// the still-source-blocked duties conversation. Never remove that full-flow regression above.
+function canonicalKeyNode(t, p, initial = false) {
+  const page = initial ? "Heroes' Quest" : "Grip";
+  const variant = initial ? "master-thieves-armband-black-arm-gang-reporting-in" : "standard-dialogue";
+  const wanted = initial ? "uVczDc" : "pGJq5N";
+  const source = require("../data/definitions/npc-dialogues.json")[page].variants[variant];
+  let node;
+  const find = (steps) => { for (const step of steps || []) {
+    if (step.id === wanted) node = step;
+    find(step.steps);
+    for (const option of step.options || []) find(option.steps);
+  } };
+  find(source);
+  assert.equal(node?.action, "receive");
+  assert.equal(node?.text, "a miscellaneous key");
+  const npc = core.NPC.create(core.NpcIdentifiers.GRIP, new core.Location(3000, 3001, 0));
+  assert.equal(core.World.getNpcs().add(npc), true);
+  t.after(() => core.World.getNpcs().remove(npc));
+  const request = { player: p, npc, npcId: core.NpcIdentifiers.GRIP, variant: { page, variant }, exact: true,
+    select: () => [node], handled: false };
+  PM.emitCustomEvent("npc-dialogue:start", request);
+  assert.equal(request.handled, true);
+  p.closeInterruptibleInterfaces();
+}
+
+test("canonical-node key receipt handles initial and repeat source actions without permanent ownership (7029)", (t) => {
+  const p = player(t, BLACK_ARM, 11), key = core.ItemIdentifiers.MISCELLANEOUS_KEY;
+  canonicalKeyNode(t, p, true);
+  assert.equal(p.getInventory().getAmount(key), 1, "initial canonical receive action grants exactly one key");
+  canonicalKeyNode(t, p);
+  assert.equal(p.getInventory().getAmount(key), 1, "replaying the repeat action with a held key grants nothing");
+  p.getInventory().deleteNumber(key, 1);
+  canonicalKeyNode(t, p);
+  assert.equal(p.getInventory().getAmount(key), 1, "a lost/removed key can be requested again");
+  p.getInventory().deleteNumber(key, 1);
+  p.getBank(0).adds(key, 1);
+  canonicalKeyNode(t, p);
+  assert.equal(p.getInventory().getAmount(key), 1, "the canonical condition is inventory-only, not a permanent or bank ownership limit");
+  assert.equal(p.getBank(0).getAmount(key), 1);
+  assert.equal(stage(p), 11);
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.GRIPS_KEYRING), 0);
+});
+
+test("canonical-node key receipt preserves a full bag and retries once space is available (7029)", (t) => {
+  const p = player(t, BLACK_ARM, 11), key = core.ItemIdentifiers.MISCELLANEOUS_KEY;
+  while (p.getInventory().getFreeSlots() > 0) p.getInventory().add(new core.Item(core.ItemIdentifiers.SWORDFISH, 1));
+  canonicalKeyNode(t, p);
+  assert.equal(p.getInventory().getAmount(key), 0);
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.SWORDFISH), 28);
+  p.getInventory().deleteNumber(core.ItemIdentifiers.SWORDFISH, 1);
+  canonicalKeyNode(t, p);
+  assert.equal(p.getInventory().getAmount(key), 1);
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.SWORDFISH), 27);
+  assert.equal(stage(p), 11);
+});
+
+test("canonical-node key receipt does not grant before papers or to the other gang (7029)", (t) => {
+  for (const [gang, from] of [[BLACK_ARM, 0], [BLACK_ARM, 10], [PHOENIX, 4], [PHOENIX, 11]]) {
+    const p = player(t, gang, from);
+    canonicalKeyNode(t, p);
+    assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.MISCELLANEOUS_KEY), 0);
+    assert.equal(stage(p), from);
+  }
+});
+
+
+test("a dying but still registered Grip cannot give a key from an already-open menu (7029)", (t) => {
+  const p = player(t, BLACK_ARM, 11);
+  let died = false;
+  const choices = talk(p, "GRIP", ["So what do my duties involve?", "Anything I can do now?"], (npc, option) => {
+    if (norm(option) !== norm("Anything I can do now?")) return;
+    // The ordinary NPC HP setter starts NPCDeathTask, but the actor remains registered
+    // during the death animation. The already-open real transcript menu can still resume.
+    npc.setHitpoints(0);
+    assert.equal(npc.isDyingFunction(), true);
+    assert.equal(npc.isRegistered(), true);
+    died = true;
+  });
+  assert.equal(choices.length, 2);
+  assert.equal(died, true);
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.MISCELLANEOUS_KEY), 0);
+  assert.equal(stage(p), 11);
 });

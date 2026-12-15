@@ -33,5 +33,6 @@ module.exports = {
     require("./shootingstars/Noticeboard.ShootingStars")(api);
     require("./shootingstars/Dusuri.ShootingStars")(api);
     require("./shootingstars/CelestialRing.ShootingStars")(api);
+    require("./shootingstars/StarFragment.ShootingStars")(api);
   },
 };

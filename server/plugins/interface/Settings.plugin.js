@@ -910,13 +910,19 @@ function startSettingsSearch({ player }) {
   return false;
 }
 
-/** All Settings closed, by any route: its search lets go of the keyboard and chat takes it back. */
+/**
+ * All Settings closed, by any route: its search lets go of the keyboard and chat takes it back.
+ * The colour picker closing does not drop the colour. Save hides the picker and then sends the
+ * colour, and that reply is what stores it. Leaving All Settings does drop it.
+ */
 function endSettingsSearch({ player, interfaceId }) {
-  if (interfaceId === ALL_SETTINGS_INTERFACE_ID || interfaceId === SETTINGS_COLOUR_INTERFACE) {
+  if (interfaceId === ALL_SETTINGS_INTERFACE_ID) {
     const action = pendingColours.get(player);
     pendingColours.delete(player);
     if (action && player.getEnteredAmountAction?.() === action) player.setEnteredAmountAction(null);
     if (action) player.getPacketSender().sendVarbit(SETTINGS_COLOUR_MODAL_OPENED_VARBIT, 0);
+  } else if (interfaceId === SETTINGS_COLOUR_INTERFACE) {
+    player.getPacketSender().sendVarbit(SETTINGS_COLOUR_MODAL_OPENED_VARBIT, 0);
   }
   if (interfaceId !== ALL_SETTINGS_INTERFACE_ID) return;
   player.getPacketSender()
@@ -1336,6 +1342,9 @@ module.exports = {
     api.persistAttribute(QUEST_LIST_SHOW_MIGRATED_ATTRIBUTE, false);
     api.persistAttribute(GRAVESTONE_CONFIRM_MIGRATED_ATTRIBUTE, false);
     api.onPlayerLogin(restoreSettings);
+    // A reconnect can clear every varp sent before the handshake. Send the saved ones again
+    // once the game frame is open, so the chatbox reads the colours the account already has.
+    api.onCustomEvent("player:bootstrap-complete", restoreSettings);
     api.onPlayerLogin(sendSettingsCatalog);
     api.onPlayerLogin(sendMouseoverText);
     // Changing category, or searching, changes what a row's slot means.

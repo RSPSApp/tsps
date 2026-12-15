@@ -53,7 +53,8 @@ function build(I) {
     [I.CANDLE_LANTERN, { lit: I.CANDLE_LANTERN_3, level: 4, spam: "You light the lantern.", sound: LANTERN_LIGHT_SOUND }],
     [I.CANDLE_LANTERN_4, { lit: I.CANDLE_LANTERN_6, level: 4, spam: "You light the lantern.", sound: LANTERN_LIGHT_SOUND }],
     [I.UNLIT_BUG_LANTERN, { lit: I.LIT_BUG_LANTERN, level: 33 }],
-    [I.EMERALD_LANTERN, { lit: I.EMERALD_LANTERN_2, level: 49 }],
+    // Lunar Diplomacy capture (rev 243, a full run): the lanterns' spam line and synth 3226 on the click tick.
+    [I.EMERALD_LANTERN, { lit: I.EMERALD_LANTERN_2, level: 49, spam: "You light the lantern.", sound: LANTERN_LIGHT_SOUND }],
   ]);
 }
 

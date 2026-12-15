@@ -17,11 +17,13 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
 });
 
-function setup() {
+function setup({ pvp = false } = {}) {
   const hooks = { itemOnObject: [], objects: [], login: [], custom: new Map() };
   const registrations = [];
   const core = {
     ...PluginManager.getCoreApi(),
+    CombatSpecial: { updateBar() {} },
+    WorldDefinition: { hasGlobalWorldTag: (tag) => pvp && tag === 'pvp' },
     ObjectManager: {
       register(object) { registrations.push({ id: object.getId?.() ?? object.id, x: object.getLocation?.().getX?.(), y: object.getLocation?.().getY?.() }); },
       deregister() {},
@@ -44,11 +46,14 @@ function setup() {
   require('../plugins/quests/quests/SpiritsOfTheElid.Quest')(api);
   const quest = runtime.getRegisteredQuests().at(-1);
 
-  const attrs = new Map(), inventory = new Map(), varbits = new Map(), xp = [];
+  const attrs = new Map(), inventory = new Map(), varbits = new Map(), xp = [], levels = new Map();
+  const status = { special: 100, run: 100, poison: 0, venomed: false };
+  const messages = [], animations = [];
   const sender = new Proxy({
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
     sendConfig(id, value) { varbits.set(id, value); return sender; },
     getVarbit(id) { return varbits.get(id) ?? 0; },
+    sendTypedMessage(type, text) { messages.push(text); return sender; },
   }, { get(target, key) { return target[key] ?? (() => sender); } });
   const player = {
     getUsername: () => 'elid-plinth-test',
@@ -64,8 +69,8 @@ function setup() {
     }),
     getEquipment: () => ({ getItems: () => [], get: () => null }),
     getSkillManager: () => ({
-      getCurrentLevel: () => 99, getMaxLevel: () => 99,
-      setCurrentLevels() {}, updateSkill() {},
+      getCurrentLevel: (skill) => levels.get(skill) ?? 99, getMaxLevel: () => 99,
+      setCurrentLevels(skill, level) { levels.set(skill, level); }, updateSkill() {},
       addExperiences(skill, amount) { xp.push({ skill, amount }); },
     }),
     getLocation: () => new core.Location(3426, 2930, 0),
@@ -73,8 +78,15 @@ function setup() {
     getPrivateArea: () => null,
     getDialogueManager: () => ({ isActive: () => false, reset() {}, startDialogues() {} }),
     getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; } }),
-    performAnimation() {},
-    sendMessage() {},
+    performAnimation(animation) { animations.push(animation.getId?.() ?? animation.id); },
+    getSpecialPercentage: () => status.special,
+    getRunEnergy: () => status.run,
+    setPrayerPointDrain() {},
+    setSpecialPercentage(value) { status.special = value; },
+    setRunEnergy(value) { status.run = value; },
+    setPoisonDamage(value) { status.poison = value; },
+    setVenomed(value) { status.venomed = value; },
+    sendMessage(text) { messages.push(text); },
     isPlayer: () => true,
     isRegistered: () => true,
   };
@@ -90,7 +102,7 @@ function setup() {
     return event;
   };
   const complete = () => api.emitCustomEvent('npc-dialogue:action', { player, stepId: 'G39MGw' });
-  return { hooks, core, quest, player, attrs, inventory, varbits, xp, registrations, login, itemOnObject, pray, complete };
+  return { hooks, core, quest, player, attrs, inventory, varbits, xp, levels, status, messages, animations, registrations, login, itemOnObject, pray, complete };
 }
 
 test('Elidinis plinth is the native 10389 map object and completion keeps the native transform', () => {
@@ -143,4 +155,57 @@ test('Elidinis plinth is the native 10389 map object and completion keeps the na
   assert.equal(child.itemOnObject(childI.STATUETTE_2, 10438).handled, true,
     'the real resolved child id remains usable');
   assert.equal(child.inventory.get(childI.STATUETTE_2), 0);
+});
+
+test('praying at the Elidinis Statuette restores and boosts Hitpoints by 7', () => {
+  const h = setup();
+  const { Skill } = h.core;
+  h.quest.setStage(h.player, 60);
+  h.levels.set(Skill.HITPOINTS, 40);
+  h.levels.set(Skill.PRAYER, 10);
+  Object.assign(h.status, { special: 25, run: 5, poison: 6, venomed: true });
+
+  assert.equal(h.pray(10439).handled, true);
+  assert.equal(h.levels.get(Skill.HITPOINTS), 106, 'Hitpoints restored with the +7 boost (Wiki)');
+  assert.equal(h.levels.get(Skill.PRAYER), 99, 'Prayer restored');
+  assert.deepEqual(h.status, { special: 100, run: 100, poison: 0, venomed: false },
+    'special attack and run energy restored, poison and venom cured');
+  // rsprox recordings 333, 1023 and 1788: these lines in this order, the animation only with a recharge.
+  assert.deepEqual(h.messages, ['You recharge your prayer points.', 'You feel much healthier after praying in the shrine.',
+    'You feel invigorated.']);
+  assert.deepEqual(h.animations, [645]);
+
+  h.messages.length = 0;
+  h.animations.length = 0;
+  h.levels.set(Skill.HITPOINTS, 115);
+  h.pray(10439);
+  assert.equal(h.levels.get(Skill.HITPOINTS), 115, 'a higher boost is never lowered');
+  assert.deepEqual(h.messages, ['You already have full prayer points.', 'You feel much healthier after praying in the shrine.'],
+    'nothing to recharge or invigorate');
+  assert.deepEqual(h.animations, [], 'no animation without a recharge');
+});
+
+test('the Elidinis Statuette restores no Hitpoints on a PvP world', () => {
+  const h = setup({ pvp: true });
+  const { Skill } = h.core;
+  h.quest.setStage(h.player, 60);
+  h.levels.set(Skill.HITPOINTS, 40);
+  h.pray(10439);
+  assert.equal(h.levels.get(Skill.HITPOINTS), 40, 'Wiki changes, 15 May 2014');
+  assert.equal(h.messages.includes('You feel much healthier after praying in the shrine.'), false);
+});
+
+test('the Elidinis Statuette cures bleed, with the diary and league lines straight after the Prayer line (rsprox 1788)', () => {
+  const h = setup();
+  const { Skill } = h.core;
+  h.quest.setStage(h.player, 60);
+  h.levels.set(Skill.PRAYER, 10);
+  const cures = [];
+  h.hooks.custom.set('combat:clear-bleed', [(event) => { cures.push(event.target); h.messages.push('[bleed cured]'); }]);
+  h.hooks.custom.set('diary:task', [() => h.messages.push('[diary]')]);
+  h.hooks.custom.set('spirits-of-the-elid:statuette-prayed', [() => h.messages.push('[league]')]);
+  h.pray(10439);
+  assert.deepEqual(cures, [h.player], 'Wiki (Elidinis Statuette): cures bleed');
+  assert.deepEqual(h.messages.slice(0, 4), ['You recharge your prayer points.', '[diary]', '[league]',
+    'You feel much healthier after praying in the shrine.']);
 });

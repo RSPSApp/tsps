@@ -37,8 +37,11 @@ const SPAWN_EXPLOSION_GRAPHIC = Object.freeze({ delay: 22, height: 30 });
 const SPAWN_EXPLOSION_SOUNDS = Object.freeze([[232, 0], [208, 22]]);
 const SPAWN_EXPLODED_MESSAGE = "<col=ff3045>The spawn violently explodes, unfreezing you as it does so.</col>";
 
-const SPAWN_KILLED_MESSAGE = "<col=229628>You become unfrozen as you kill the spawn.</col>";
-const FROZEN_MESSAGE = "<col=ff3045>You have been frozen!</col>";
+/** Live (five kills, 2026-12-08): both lines in the highlight tags rather than a colour. */
+const SPAWN_KILLED_MESSAGE = "@mes_hl_gre@You become unfrozen as you kill the spawn.</col>";
+const FROZEN_MESSAGE = "@mes_hl_red@You have been frozen!</col>";
+/** The heal hitsplat on her when an acid pool's hit leeches (live: a tick after the player's hit). */
+const HEAL_SPLAT = 6;
 
 let api = null;
 let core = null;
@@ -85,12 +88,14 @@ function poolKey(x, y) {
 /**
  * Tile-targeted shots use the captured flight values (delay, duration, arc), with
  * heights quartered like DoomShared does: this engine's height params run 4x
- * below capture units. They leave from her middle, not the corner of her 7x7 body.
+ * below capture units. They leave from her head, turned toward `facing` (live: the acid and the
+ * spawn toward the player, each rapid-fire shot toward its own tile), at progress 128.
  */
-function sendTileProjectile(npc, tile, projectileId, flight) {
+function sendTileProjectile(npc, tile, projectileId, flight, facing = null) {
+  const to = new core.Location(tile.x, tile.y, npc.getLocation().getZ());
   new core.Projectile(
-    core.Projectile.centreOf(npc),
-    new core.Location(tile.x, tile.y, npc.getLocation().getZ()),
+    Shared.headTile(core, npc, facing ?? to),
+    to,
     null,
     projectileId,
     flight.delay,
@@ -98,7 +103,7 @@ function sendTileProjectile(npc, tile, projectileId, flight) {
     flight.startHeight,
     flight.endHeight,
     npc.getPrivateArea(),
-  ).withAngle(flight.angle).sendProjectile();
+  ).withAngle(flight.angle).withProgress(Shared.LOB_PROGRESS).sendProjectile();
 }
 
 const ACID_LOB_FLIGHT = { delay: 32, duration: 90, angle: 46, startHeight: 85, endHeight: 0 };
@@ -114,9 +119,14 @@ function damagePlayer(player, amount) {
   player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(amount, core.HitMask.RED)]);
 }
 
-function healNpc(npc, amount) {
+/** The acid's leech: her hitpoints and the heal hitsplat, a tick after the player's hit (live). */
+function healNpc(npc, amount, target) {
   if (!alive(npc) || amount <= 0) return;
-  npc.setHitpoints?.(Math.min(Shared.maxHitpointsForNpc(npc), (npc.getHitpoints?.() ?? 0) + amount));
+  later(1, target, () => {
+    if (!alive(npc)) return;
+    npc.setHitpoints?.(Math.min(Shared.maxHitpointsForNpc(npc), (npc.getHitpoints?.() ?? 0) + amount));
+    npc.showHitsplat?.(amount, { mine: HEAL_SPLAT, others: HEAL_SPLAT });
+  });
 }
 
 function unfreeze(player) {
@@ -148,7 +158,7 @@ function startAcid(npc, target) {
     isWalkable, (n) => core.Misc.getRandom(n),
   );
   for (const [x, y] of tiles) {
-    sendTileProjectile(npc, { x, y }, ACID_PROJECTILE, ACID_LOB_FLIGHT);
+    sendTileProjectile(npc, { x, y }, ACID_PROJECTILE, ACID_LOB_FLIGHT, position);
   }
   later(Shared.ACID_POOL_LAND_DELAY, target, () => {
     if (!alive(npc) || (npc.getAttribute(Shared.ATTR_PHASE) ?? null) !== Shared.PHASE_ACID) return;
@@ -199,6 +209,8 @@ function tickAcid(npc, fight) {
     fight.rapidNextCycle = now + 1;
     if (fight.rapidFired >= Shared.ACID_RAPID_SHOTS) {
       endAcid(npc, fight);
+      // Live (five acid phases): her next attack comes a full attack cycle after the last shot.
+      npc.getCombat?.().setAttackDelay?.(Shared.ATTACK_SPEED_TICKS);
       return;
     }
   }
@@ -210,7 +222,7 @@ function tickAcid(npc, fight) {
     const damage = Shared.POOL_MIN + core.Misc.getRandom(Shared.POOL_MAX - Shared.POOL_MIN);
     damagePlayer(player, damage);
     CombatAchievements.specialDamage(player, damage, { acid: true });
-    healNpc(npc, damage);
+    healNpc(npc, damage, player);
   }
 }
 
@@ -277,7 +289,7 @@ function startSpawn(npc, target) {
       endSpawn(npc, fight);
       return;
     }
-    sendTileProjectile(npc, { x: tile[0], y: tile[1] }, SPAWN_PROJECTILE, SPAWN_FLIGHT);
+    sendTileProjectile(npc, { x: tile[0], y: tile[1] }, SPAWN_PROJECTILE, SPAWN_FLIGHT, target.getLocation());
     later(4, target, () => {
       if (!alive(npc) || (npc.getAttribute(Shared.ATTR_PHASE) ?? null) !== Shared.PHASE_SPAWN) return;
       if (!alive(target)) {
@@ -323,7 +335,7 @@ function tickSpawn(npc, fight) {
     endSpawn(npc, fight);
     return;
   }
-  if (!spawn || fight.exploding) return;
+  if (!spawn || fight.exploding || fight.dying) return;
   if (!alive(spawn)) {
     endSpawn(npc, fight);
     return;
@@ -341,7 +353,7 @@ function tickSpawn(npc, fight) {
 }
 
 function finishExplosion(npc, fight, spawn, target) {
-  if (fight.exploding) return;
+  if (fight.exploding || fight.dying) return;
   fight.exploding = true;
   const location = spawn.getLocation();
   spawn.performAnimation(new core.Animation(SPAWN_ATTACK_ANIMATION));
@@ -361,27 +373,91 @@ function finishExplosion(npc, fight, spawn, target) {
   });
 }
 
-function spawnDied({ npc }) {
-  if (!npc || npc.getId?.() !== Shared.SPAWN_ID) return;
-  for (const [boss, fight] of fights) {
-    if (fight.spawn !== npc) continue;
-    if (alive(fight.fighter)) {
-      unfreeze(fight.fighter);
-      fight.fighter.sendMessage(SPAWN_KILLED_MESSAGE);
-    }
-    endSpawn(boss, fight);
-    return;
-  }
+/**
+ * "slayer:target-eligible": killing a spawn doesn't count for her task (live: five spawns killed on
+ * a Blue Dragons task, the count unchanged; the cache gives the spawn her task category).
+ */
+function spawnKillEligible(query) {
+  const npc = query?.npc;
+  if (npc?.getId?.() !== Shared.SPAWN_ID) return;
+  if ((npc.getHitpoints?.() ?? 1) <= 0 || npc.isDyingFunction?.()) query.eligible = false;
 }
 
-function endSpawn(npc, fight) {
+function fightOfSpawn(spawn) {
+  for (const [boss, fight] of fights) if (fight.spawn === spawn) return [boss, fight];
+  return null;
+}
+
+/**
+ * The spawn is killed: as its death animation starts the player is unfrozen with the green line,
+ * and she attacks on the next tick (live, five kills). The animation is the tick after the killing
+ * hit, or later for a spawn still walking when NPCDeathTask times that (ticksUntilAnimation).
+ */
+function spawnDying({ npc }) {
+  if (!npc || npc.getId?.() !== Shared.SPAWN_ID) return;
+  const found = fightOfSpawn(npc);
+  if (!found) return;
+  const [boss, fight] = found;
+  if (fight.exploding) return;
+  fight.dying = true;
+  later(1, boss, () => {
+    const wait = core.NPCDeathTask.ticksUntilAnimation(npc);
+    const killed = () => {
+      if (fight.spawn !== npc) return;
+      if (alive(fight.fighter)) {
+        unfreeze(fight.fighter);
+        fight.fighter.sendMessage(SPAWN_KILLED_MESSAGE);
+      }
+      endSpawn(boss, fight, 1);
+    };
+    if (wait > 0) later(wait, boss, killed);
+    else killed();
+  });
+}
+
+/** `attackIn`: ticks until her next attack, when the spawn's end sets it (a kill: 1). */
+function endSpawn(npc, fight, attackIn = null) {
   if (alive(fight.fighter)) unfreeze(fight.fighter);
   fight.spawn = null;
   fight.exploding = false;
+  fight.dying = false;
   if ((npc.getAttribute?.(Shared.ATTR_PHASE) ?? null) === Shared.PHASE_SPAWN) {
     npc.setAttribute(Shared.ATTR_PHASE, Shared.PHASE_ACTIVE);
   }
   npc.setHitpointsLocked?.(false);
+  if (attackIn != null && alive(npc)) npc.getCombat?.().setAttackDelay?.(attackIn);
+}
+
+/**
+ * The spawn's turn when it reaches the player: it explodes there and then (rsprox recs 127/129/543
+ * and 3280: the explosion is on the tick it reaches the player), never a melee swing first.
+ */
+function spawnCombatClass() {
+  return class VorkathSpawnCombat extends core.CombatMethod {
+    hits() {
+      return [];
+    }
+
+    start(character, target) {
+      const found = fightOfSpawn(character);
+      if (!found) return;
+      const [boss, fight] = found;
+      if (fight.dying || !alive(character) || target !== fight.fighter) return;
+      finishExplosion(boss, fight, character, target);
+    }
+
+    attackDistance() {
+      return 1;
+    }
+
+    attackSpeed() {
+      return 1;
+    }
+
+    type() {
+      return core.CombatType.MELEE;
+    }
+  };
 }
 
 function endFight(npc) {
@@ -430,7 +506,9 @@ function attach(pluginApi) {
     }
   }
   core.TaskManager.submit(new EngineTask());
-  pluginApi.onNpcDeath(spawnDied);
+  pluginApi.onNpcBeforeDeath(spawnDying);
+  pluginApi.onCustomEvent("slayer:target-eligible", spawnKillEligible);
+  pluginApi.registerNpcCombatMethodProvider([Shared.SPAWN_ID], spawnCombatClass(), { singleton: false });
 }
 
 module.exports = {
@@ -440,8 +518,8 @@ module.exports = {
   endAcid,
   endSpawn,
   endFight,
-  spawnDied,
+  spawnDying,
   tick,
   fights,
-  _test: { finishExplosion, SPAWN_EXPLODED_MESSAGE },
+  _test: { finishExplosion, spawnCombatClass, spawnKillEligible, SPAWN_EXPLODED_MESSAGE, SPAWN_KILLED_MESSAGE, FROZEN_MESSAGE },
 };

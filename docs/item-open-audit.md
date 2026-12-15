@@ -88,7 +88,7 @@ The audit probe can't see past these hooks' own checks, so they appear unhandled
 - Storage or an interface: Bolt pouch, Master scroll book, Extradimensional bag, Silklined herb sack,
   Reagent pouch, Chugging barrel, Dizana's max cape, Knapsack, meat and fur pouches, gem pouch family.
 - Loot tables on the Wiki, not added because they can't be reached: Simple, Elaborate and Ornate
-  lockbox, Cache of runes, Castle wars supply crate, potion packs, Hunters' loot sack (supplies),
+  lockbox, Cache of runes, Castle wars supply crate, Hunters' loot sack (supplies),
   Nasty surprise, Trinket of advanced weaponry, Free to play starter pack.
 - Quest, event or discontinued items: Airtight pot, Nitrous oxide, Catspeak amulet(e), Bone seeds,
   Documents, Box of chocolate strawberries, Deadman starter pack, Bounty crate 24329, Bounty supply

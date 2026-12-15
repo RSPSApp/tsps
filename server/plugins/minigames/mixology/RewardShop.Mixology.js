@@ -9,8 +9,9 @@
  * - Potion storage is an unlock, not an item (its stock obj is mm_potion_storage_unlock_dummy):
  *   buying it sets varbit 11295 and "<col=06600c>You have unlocked potion storage within the
  *   bank!"; owned already, "<col=e00a19>You have already unlocked potion storage." (rsprox
- *   captures). The bank section itself is a later change.
- * - The other rewards are handed over as items; what they do is a later change too.
+ *   captures). The bank section is PotionStorage.BankSettings.js.
+ * - The other rewards are handed over as items. The packs open, and the chugging barrel's bank
+ *   loadouts pull from the bank and from potion storage.
  */
 
 const Shared = require("./Shared.Mixology");

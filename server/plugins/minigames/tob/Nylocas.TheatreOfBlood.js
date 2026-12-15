@@ -172,7 +172,6 @@ class NylocasRoom extends Raid.Room {
     this.pendingSplits = 0;
     this.clearedTicks = 0;
     this.vasilias = null;
-    this.dyingTicks = 0;
     /** On the Rocks: player to { cycle, count }. */
     this.barrages = new Map();
   }
@@ -192,6 +191,11 @@ class NylocasRoom extends Raid.Room {
   /** A support with no hitpoints left collapses here, not through the usual death. */
   holdsOn(npc) {
     return [...this.supports.values()].includes(npc);
+  }
+
+  /** Small and big wave nylocas have room-owned death effects/splits timed from the killing tick. */
+  deathAnimationAtOnce(npc) {
+    return npc.__tobRoom === this && (npc.__nylo?.size === "small" || npc.__nylo?.size === "big");
   }
 
   healthBar() {
@@ -518,11 +522,9 @@ class NylocasRoom extends Raid.Room {
       this.complete();
       return;
     }
-    if (npc.getHitpoints() <= 0) {
-      // Captured: the wave is over as it disappears, 5 ticks after its death animation starts.
-      if (++this.dyingTicks >= BOSS.deathTicks) this.complete();
-      return;
-    }
+    // The wave ends when he disappears, not a fixed number of ticks after the killing hit:
+    // a walking Vasilias' death animation can start later than a standing one's.
+    if (npc.getHitpoints() <= 0) return;
     this.tickBoss(npc);
   }
 

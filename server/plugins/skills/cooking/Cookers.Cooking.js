@@ -8,7 +8,7 @@
  * offers Sinew (cooking.json `sinew`, recordings 89 and 1749). See docs/cooking.md.
  */
 const Common = require("./Common.Cooking");
-const { pauseForLevelUp, actionInterval } = require("../SkillActions");
+const { pauseForLevelUp, actionInterval, actionExperience, giveBonusItem } = require("../SkillActions");
 
 /** Ticks from the choice (or the arrival) to the first food, then to the second, then each after. */
 const FIRST_COOK_TICKS = 2;
@@ -29,6 +29,10 @@ const NOTHING_TO_COOK_MESSAGE = "You haven't got anything to cook.";
 const CANNOT_COOK_MESSAGE = "You can't cook that.";
 /** Wiki (Karambwanji): a quest-only food outside its quest. */
 const NOT_USEFUL_MESSAGE = "You don't feel that would be useful now.";
+const SPIT_ROAST_SEQ = "spit_end_anim_player";
+const SPIT_ROAST_SOUND = 2578;
+const ALWAYS_BURNS_SEQ = "human_cooking";
+const ALWAYS_BURNS_DELAY = 2;
 /** One more for each food cooked in a row; a burn sets it back to 0 (rsprox captures). */
 const SUCCESS_COUNT_VARBIT = "cooking_success_count";
 const SUCCESS_COUNT_ATTRIBUTE = "cooking:success-count";
@@ -136,26 +140,36 @@ const FIRE_LOC_GAMEVALS = [
   "grandfireplace_oldbrick", "mistmyst_fireplace_lit",
   "fireplacecookingpot",
 ];
+// Wiki (Sulphur vent: https://oldschool.runescape.wiki/w/Sulphur_vent): "Sulphur vents in Mor Ul
+// Rek and the Tzhaar Fight Cave can be used as permanent fires for Cooking", so they cook as a
+// fire and take no range food. They have no Cook option: food is used on them directly. 11851
+// (tzhaar_sulphar_vent) is the one placed in both places; the Wiki's second id, 23725
+// (sos_death_sulphar_vent), is the same cache object but has no map placements here, and is
+// accepted too. Mount Karuulm's "Sulphur Vent" (34335 brimstone_lava_crater) only powers bottled
+// dragonbreath and is not a cooker.
+const SULPHUR_VENT_GAMEVALS = ["tzhaar_sulphar_vent", "sos_death_sulphar_vent"];
 let fireLocIds = null;
 const NO_FIRE_LOCS = new Set();
 
 /**
- * FIRE_LOC_GAMEVALS as loc ids, resolved on first use (an unknown gameval throws). Before Cooking's
- * register (Cooking switched off, or this module loaded on its own, as LightSources' isCooker does)
- * there are none, and nothing is cached.
+ * FIRE_LOC_GAMEVALS and SULPHUR_VENT_GAMEVALS as loc ids, resolved on first use (an unknown
+ * gameval throws). Before Cooking's register (Cooking switched off, or this module loaded on its
+ * own, as LightSources' isCooker does) there are none, and nothing is cached.
  */
 function fireLocIdSet() {
   if (!Common.core) return NO_FIRE_LOCS;
-  if (!fireLocIds) fireLocIds = new Set(FIRE_LOC_GAMEVALS.map((name) => Common.gameval("loc", name)));
+  if (!fireLocIds) {
+    fireLocIds = new Set([...FIRE_LOC_GAMEVALS, ...SULPHUR_VENT_GAMEVALS].map((name) => Common.gameval("loc", name)));
+  }
   return fireLocIds;
 }
 
-/** Whether this loc id is a lit fireplace or the farmhouse pot. */
+/** Whether this loc id is a lit fireplace, the farmhouse pot or a Mor Ul Rek sulphur vent. */
 function isFireLoc(objectId) {
   return fireLocIdSet().has(objectId);
 }
 
-/** Whether this loc cooks as a fire: a fire by name, a lit fireplace or the farmhouse pot. */
+/** Whether this loc cooks as a fire: a fire by name, a lit fireplace, the farmhouse pot or a sulphur vent. */
 function isFire(definition) {
   if (!definition) return false;
   return FIRE_OBJECT_NAMES.has(definition.getName()) || isFireLoc(definition.id);
@@ -252,6 +266,7 @@ function stopBurnLevel(player, cookable, objectId, cooker, location) {
  * to 100% at its `stopBurn`.
  */
 function successChance(player, cookable, objectId, cooker, location) {
+  if (cookable.alwaysBurns) return 0;
   if (Common.wearsCookingCape(player)) return 1;
   const level = Common.level(player);
   const values = chanceValues(player, cookable, objectId, cooker, location);
@@ -262,9 +277,21 @@ function successChance(player, cookable, objectId, cooker, location) {
   return 1 - burnChance / 100;
 }
 
-/** The roll, as before: a roll at or above the burn chance cooks the food (a roll of 0 burns anything that can burn). */
+function isRegularFood(player, cookable) {
+  if (cookable.duringQuest || cookable.gnomeTutorial || cookable.alwaysBurns || cookedAmount(cookable) !== 1
+      || untrainedKarambwan(player, cookable)) return false;
+  const product = Common.core.CacheDefinitions.getItem(cookable.cooked);
+  return product?.isTradable && product.inventoryActions.includes("Eat");
+}
+
+/** A roll at or above the burn chance cooks the food. */
 function isSuccess(player, cookable, objectId, cooker, location, random = Math.random) {
-  return random() >= 1 - successChance(player, cookable, objectId, cooker, location);
+  const burnChance = 1 - successChance(player, cookable, objectId, cooker, location);
+  if (burnChance <= 0 || !isRegularFood(player, cookable)) return random() >= burnChance;
+  const request = { player, burnChance };
+  Common.api.emitCustomEvent("cooking:burn-chance", request);
+  const adjusted = Number.isFinite(request.burnChance) ? Math.max(0, Math.min(1, request.burnChance)) : burnChance;
+  return random() >= adjusted;
 }
 
 const activeSessions = new Map();
@@ -276,8 +303,10 @@ function stopCooking(player, resetAnimation = true) {
     return;
   }
   activeSessions.delete(player);
+  Common.api.emitCustomEvent("skills:production-ended", { player });
   if (session.cooked === 0) Common.sendVarbit(player, BUSY_VARBIT, 0);
-  if (resetAnimation) {
+  // A spit roast's only animation is the one that ends it: live sends no reset, walking away included.
+  if (resetAnimation && !session.cookable.spit) {
     player.performAnimation(Common.core.Animation.DEFAULT_RESET_ANIMATION);
   }
 }
@@ -321,9 +350,14 @@ function canCook(player, object, cookable) {
       return false;
     }
   }
+  // Firemaking is checked first: a skewered chompy under both levels says the iron spit's line (rev 243 recording).
+  if (!Common.hasFiremaking(player, cookable)) {
+    Common.refuseFiremaking(player, cookable);
+    return false;
+  }
   const requiredLevel = untrainedKarambwan(player, cookable) ? 1 : cookable.level;
   if (Common.level(player) < requiredLevel) {
-    Common.mesbox(player, `You need a Cooking level of ${requiredLevel} to cook ${withArticle(cookable)}.`);
+    Common.mesbox(player, cookable.levelMessage ?? `You need a Cooking level of ${requiredLevel} to cook ${withArticle(cookable)}.`);
     return false;
   }
   if (!duringQuestMet(player, cookable)) {
@@ -358,7 +392,7 @@ function rumoursMet(player, cookable) {
 function canCookFood(player, cookable) {
   const requiredLevel = untrainedKarambwan(player, cookable) ? 1 : cookable.level;
   return !cookable.facility && availableOnWorld(cookable) && Common.level(player) >= requiredLevel
-    && duringQuestMet(player, cookable) && rumoursMet(player, cookable);
+    && Common.hasFiremaking(player, cookable) && duringQuestMet(player, cookable) && rumoursMet(player, cookable);
 }
 
 /** Whether the quest is started and not yet complete. */
@@ -417,11 +451,23 @@ function startCooking(player, object, cookable, sessions = activeSessions, amoun
         ? KARAMBWAN_RECLICK_TICKS
         : (cookable.firstCookTicks ?? FIRST_COOK_TICKS)),
     cooked: reusing ? previous.cooked : 0,
-    remaining: amount,
+    // One at a time for an unwrapped oomlie (rev 243 recording).
+    remaining: cookable.alwaysBurns ? 1 : amount,
   });
-  if (!reusing || previous.cooked === 0) Common.sendVarbit(player, BUSY_VARBIT, 1);
+  if (cookable.alwaysBurns) burnStart(player, cookable);
+  else if (!reusing || previous.cooked === 0) Common.sendVarbit(player, BUSY_VARBIT, 1);
 
   return true;
+}
+
+/** Whether this kind of cooker takes the food: pies are range only, spit roasts and swamp paste fire only. */
+function suitsCooker(cookable, onFire) {
+  return onFire ? !cookable.rangeOnly : !cookable.fireOnly;
+}
+
+/** The line for raw meat that only roasts on a spit (its skewer recipe's `cookerRefusal`), or null. */
+function spitOnlyRefusal(itemId) {
+  return Common.recipeWith(itemId, Common.gameval("obj", "spit_iron"))?.cookerRefusal ?? null;
 }
 
 /** The raw foods in the inventory this cooker takes, once each, in inventory order. */
@@ -431,7 +477,7 @@ function carriedCookables(player, onFire) {
     if (!item || Common.core.ItemDefinition.forId(item.getId()).isNoted()) continue;
     const cookable = Common.cookables().get(item.getId());
     if (cookable && !cookable.facility && availableOnWorld(cookable)
-      && !(cookable.rangeOnly && onFire) && !found.has(cookable.raw)) found.set(cookable.raw, cookable);
+      && suitsCooker(cookable, onFire) && !found.has(cookable.raw)) found.set(cookable.raw, cookable);
   }
   return withSinew([...found.values()], onFire);
 }
@@ -447,7 +493,7 @@ function offerCook(player, object, cookables, singleClick = false, selected = nu
     const [cookable] = cookables;
     if (!canCook(player, object, cookable)) return;
     const carried = inventory.getAmount(cookable.raw);
-    if (carried <= 1) {
+    if (carried <= 1 || cookable.alwaysBurns) {
       if (startCooking(player, object, cookable, activeSessions, 1, selected) && singleClick && cookable.firstCookTicks === undefined) {
         // Wiki Cooking#2-tick_cooking: left-clicking a range with one raw item cooks without delay.
         cookStep(player, activeSessions.get(player), cookingTask.cycle);
@@ -585,8 +631,12 @@ function cookStep(player, session, cycle) {
   if (session.cooked === 0) Common.sendVarbit(player, BUSY_VARBIT, 0);
   session.cooked++;
   session.remaining--;
-  Sounds.sendSound(player, Sound.COOKING_COOK);
-  player.performAnimation(session.animation);
+  if (session.cookable.spit) spitRoastEffects(player, session);
+  else if (!session.cookable.alwaysBurns) {
+    // An always-burnt food played these as it started (burnStart).
+    Sounds.sendSound(player, Sound.COOKING_COOK);
+    player.performAnimation(session.animation);
+  }
 
   // Content may cook several in the one cycle ("skills:actions-per-cycle", a league relic's all at once), but
   // never past the amount chosen: the first is already counted above, each further one is counted here.
@@ -594,12 +644,45 @@ function cookStep(player, session, cycle) {
   for (let done = 0; done < actions && carriedRaw(player, session); done++) {
     if (done > 0) session.remaining--;
     if (cookOne(player, session) === false) { stopCooking(player); break; }
+    // A "cooking:success" listener may have ended the session (the Skrach scene): no more cooks this cycle.
+    if (activeSessions.get(player) !== session) break;
   }
+}
+
+/** A spit roast ends with its own animation, sound and the meat's effect on the fire (rev 243 recording). */
+function spitRoastEffects(player, session) {
+  const { Animation, Graphic } = Common.core;
+  player.performAnimation(new Animation(Common.gameval("seq", SPIT_ROAST_SEQ)));
+  player.getPacketSender().sendSound(SPIT_ROAST_SOUND, 1, 0)
+    .sendGlobalGraphic(new Graphic(Common.gameval("spotanim", session.cookable.graphic)), session.location);
+}
+
+/** An unwrapped oomlie: the line at once, the animation and sound shortly after, and the burn 3 ticks on. */
+function burnStart(player, cookable) {
+  const { Animation } = Common.core;
+  Common.spam(player, burnMessage(cookable));
+  player.performAnimation(new Animation(Common.gameval("seq", ALWAYS_BURNS_SEQ), ALWAYS_BURNS_DELAY));
+  player.getPacketSender().sendSound(Common.core.Sound.COOKING_COOK.getId(), 1, ALWAYS_BURNS_DELAY);
 }
 
 /** How many of the cooked item one success gives (Wiki: giant seaweed makes six soda ash, one on a fail). */
 function cookedAmount(cookable) {
   return cookable.cookedAmount ?? 1;
+}
+
+/** The container or tool back after a cook. An iron spit drops to the ground when there is no room. */
+function giveBack(player, cookable) {
+  const inventory = player.getInventory();
+  const item = new Common.core.Item(cookable.returnItem, 1);
+  if (cookable.spit) inventory.forceAdd(player, item);
+  else inventory.addItem(item);
+}
+
+/** Why a food that always burns did (Wiki, Raw oomlie): a message box showing the burnt item. */
+function burnNotice(player, cookable) {
+  const { DialogueChainBuilder, ItemStatementDialogue } = Common.core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+    .add(new ItemStatementDialogue(0, cookable.burnt, cookable.burnBox)));
 }
 
 function cookOne(player, session) {
@@ -628,8 +711,9 @@ function cookOne(player, session) {
       || (cookable.returnItem !== undefined && new Item(cookable.returnItem, 1).getDefinition().isStackable())) return false;
     if (cookable.returnItem !== undefined && inventory.getFreeSlots() < 1) { inventory.full(); return false; }
   } else {
-    // A cake tin comes back as well as the cake: room for it before anything changes.
-    if (cookable.returnItem !== undefined && inventory.getFreeSlots() < 1) { inventory.full(); return false; }
+    // A cake tin comes back as well as the cake: room for it before anything changes. A spit needs
+    // none.
+    if (cookable.returnItem !== undefined && !cookable.spit && inventory.getFreeSlots() < 1) { inventory.full(); return false; }
     // Wiki (Giant seaweed): six soda ash a success. The raw's own slot takes one; the rest need room first.
     if (cookedAmount(cookable) > 1 && inventory.getAddableAmount(new Item(cookable.cooked, cookedAmount(cookable))) < cookedAmount(cookable) - 1) {
       inventory.full();
@@ -653,20 +737,24 @@ function cookOne(player, session) {
     inventory.deleteAtSlot(rawSlot, 1);
     session.selected = null;
   }
-  if (!burnRequest.burn) {
+  if (!burnRequest.burn && !cookable.alwaysBurns) {
     const output = new Item(cookable.cooked, cookedAmount(cookable));
-    if (typeof inventory.getAddableAmount === "function" && inventory.getAddableAmount(output) === 0) {
+    const noRoom = typeof inventory.getAddableAmount === "function" && inventory.getAddableAmount(output) === 0;
+    // Swamp paste with no room drops to the ground (`spillCooked`): raw paste left in its stack frees no slot.
+    const spilled = noRoom && cookable.spillCooked;
+    if (noRoom && !spilled) {
       inventory.addItem(rawRestore);
       return;
     }
     const before = inventory.getAmount(cookable.cooked);
-    inventory.addItem(output);
-    const amount = Math.max(0, inventory.getAmount(cookable.cooked) - before);
+    if (spilled) inventory.forceAdd(player, output);
+    else inventory.addItem(output);
+    const amount = spilled ? cookedAmount(cookable) : Math.max(0, inventory.getAmount(cookable.cooked) - before);
     if (amount === 0) {
       inventory.addItem(rawRestore);
       return;
     }
-    if (cookable.returnItem !== undefined) inventory.addItem(new Item(cookable.returnItem, 1));
+    if (cookable.returnItem !== undefined) giveBack(player, cookable);
     Common.spam(player, successMessage(cookable));
     // Sinew leaves cooking_success_count alone (rsprox captures 89, 1749 send no change).
     if (!cookable.sinew) countCook(player, false);
@@ -691,8 +779,15 @@ function cookOne(player, session) {
       objectId: session.objectId,
       objectLocation: session.location,
     });
-    Common.addXp(player, cookable.xp);
+    const regularFood = isRegularFood(player, cookable);
+    Common.addXp(player, regularFood ? actionExperience(Common.api, player, "COOKING", cookable.cooked, cookable.xp) : cookable.xp);
     Common.api.emitCustomEvent("skills:produced", { player, skill: Skill.COOKING, itemId: cookable.cooked, amount, xp: cookable.xp, kind: "cook" });
+    if (regularFood && !spilled) {
+      if (session.cooker === "fire" && !rawRestore.isPresetItem() && !rawRestore.isUntradeable() && !rawRestore.isUnbankable()) {
+        Common.api.emitCustomEvent("cooking:recover-ingredient", { player, item: rawRestore });
+      }
+      if (giveBonusItem(Common.api, player, "COOKING", cookable.cooked)) Common.spam(player, "You cook an extra portion.");
+    }
   } else if (cookable.failsWithoutBurning) {
     // Wiki (Drunk dragon): "sometimes no experience is gained" until 38 Cooking, but "you will always
     // receive a finished drunk dragon": the item, no XP, no burn line (none is recorded for it).
@@ -700,9 +795,14 @@ function cookOne(player, session) {
     countCook(player, false);
   } else {
     player.getInventory().addItem(new Item(session.cookable.burnt, 1));
-    if (cookable.returnOnBurn && cookable.returnItem !== undefined) inventory.addItem(new Item(cookable.returnItem, 1));
+    if (cookable.returnOnBurn && cookable.returnItem !== undefined) giveBack(player, cookable);
     // "cooking:burnt" { player, rawId, itemId }: the food burnt (a league's "Burn Some Food").
     Common.api.emitCustomEvent("cooking:burnt", { player, rawId: session.cookable.raw, itemId: session.cookable.burnt });
+    if (cookable.alwaysBurns) {
+      // Its line came at the start, and the recording leaves cooking_success_count alone.
+      burnNotice(player, cookable);
+      return;
+    }
     Common.spam(player, burnMessage(cookable));
     countCook(player, true);
   }
@@ -728,14 +828,21 @@ function handleCook(event) {
   if (!isCooker(definition)) return;
 
   const cookable = cookableFor(event.itemId);
-  if (!cookable || (cookable.rangeOnly && isFire(definition))) {
+  const onFire = isFire(definition);
+  const refusal = cookable ? !onFire && cookable.rangeRefusal : spitOnlyRefusal(event.itemId);
+  if (refusal) {
+    event.handled = true;
+    Common.mesbox(event.player, refusal);
+    return;
+  }
+  if (!cookable || !suitsCooker(cookable, onFire)) {
     return;
   }
 
   event.handled = true;
   const selected = cookable.gnomeTutorial ? { item: event.item, slot: event.itemSlot } : null;
   if (selected && !validSelectedInput(event.player, cookable, selected)) return;
-  offerCook(event.player, event.object, withSinew([cookable], isFire(definition)), false, selected);
+  offerCook(event.player, event.object, withSinew([cookable], onFire), false, selected);
 }
 
 /** Anything else used on a cooker, when no other content takes it (rsprox captures 269, 1718). */
@@ -829,6 +936,6 @@ module.exports = Object.assign(attachCookers, {
   isCookingActive, isCooker, isFire, canCookFood, COOKABLE_OBJECT_NAMES, FIRE_OBJECT_NAMES,
   _test: {
     startCooking, offerCook, cookOne, isSuccess, successChance, stopBurnLevel, successMessage, burnMessage, cookAnimationFor,
-    cookableFor, canCook, activeSessions, handleCook, handleCookClick, FIRE_LOC_GAMEVALS,
+    cookableFor, canCook, activeSessions, handleCook, handleCookClick, FIRE_LOC_GAMEVALS, SULPHUR_VENT_GAMEVALS,
   },
 });

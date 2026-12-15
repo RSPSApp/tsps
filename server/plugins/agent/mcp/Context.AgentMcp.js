@@ -296,7 +296,7 @@ function createContext(core, server) {
       const isViewedAreaObject = viewedObjectSet?.has(object) ?? false;
       if (options?.length || isDeckObject || isViewedAreaObject || (name && name !== "null")) {
         const spawnedBy = object.getSpawnedBy?.();
-        objects.push({ id: object.getId(), displayId: definition?.id ?? object.getId(), name, options: options ?? [], type: object.getType(), x: at.getX(), y: at.getY(), z: at.getZ(), ...(spawnedBy ? { spawnedBy } : {}) });
+        objects.push({ id: object.getId(), displayId: definition?.id ?? object.getId(), name, options: options ?? [], type: object.getType(), orientation: object.getFace(), x: at.getX(), y: at.getY(), z: at.getZ(), ...(spawnedBy ? { spawnedBy } : {}) });
       }
     }
 

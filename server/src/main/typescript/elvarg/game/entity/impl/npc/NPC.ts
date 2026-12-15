@@ -151,6 +151,11 @@ export class NPC extends Mobile {
     /** A tile to turn to this tick (OSRS npc face coord), sent with the NPC's update and cleared after it. */
     private faceTileState: { x: number; y: number } | null = null;
     /**
+     * A tile it keeps facing (OSRS npc face coord), sent again to each client that adds it, as
+     * live does: a viewer who comes into range sees it turned too. Kept until cleared.
+     */
+    private heldFaceTileState: { x: number; y: number } | null = null;
+    /**
      * A held facing (OSRS npc face angle), sent with every update while set so a viewer who
      * comes into range gets it too. The only way to turn an NPC whose turn speed is 0: the client
      * draws one at angle 0 when it is added.
@@ -239,12 +244,22 @@ export class NPC extends Mobile {
     }
 
     /**
-     * Can this npc walk through other NPCs?
-     * @return
+     * Flag for an NPC outside entity collision (osrs-docs: Entity Collision, "excluded NPCs"): it
+     * holds no NPC flag on the tiles it stands on, so other NPCs walk onto it, lowers none by
+     * leaving, and neither another NPC nor a player stops it, nor the full flag
+     * (docs/entity-collision.md).
      */
-    /** Flag for an NPC that, like a pet, is not stopped by other NPCs or players. */
     public static readonly WALK_THROUGH_ENTITIES_FLAG = "movement:walk-through-entities";
-    /** OSRS's "full" entity collision: players wait instead of stepping onto this NPC (the Agility Pyramid's moving blocks). */
+    /**
+     * Flag for an NPC that steps onto other NPCs but is otherwise ordinary: it still holds the NPC
+     * flag on its own tiles and lowers it by leaving, and players still stop it (Scurrius over his
+     * giant rats, docs/entity-collision.md).
+     */
+    public static readonly WALK_THROUGH_NPCS_FLAG = "movement:walk-through-npcs";
+    /**
+     * OSRS's "full" entity collision: players wait instead of stepping onto this NPC, and it stops
+     * ordinary NPCs even once its NPC flag is lowered (barricades, the Agility Pyramid's blocks).
+     */
     public static readonly BLOCKS_PLAYERS_FLAG = "movement:blocks-players";
     public static readonly BLOCKS_PROJECTILES_FLAG = "combat:blocks-projectiles";
     /**
@@ -258,11 +273,41 @@ export class NPC extends Mobile {
      */
     public static readonly HELD_WHEN_SPOKEN_TO_FLAG = "interaction:held-when-spoken-to";
 
+    /** Outside entity collision by its flag or its definition (npc-combat-defs.json `blockWalk: "none"`). */
+    private isOutsideEntityCollision(): boolean {
+        return this.hasFlag(NPC.WALK_THROUGH_ENTITIES_FLAG) || this.getCurrentDefinition()?.getBlockWalk?.() === "none";
+    }
+
+    /**
+     * Whether this NPC holds the NPC flag on the tiles it stands on, stopping other NPCs there. A
+     * follower holds none, though NPCs and players stop it like any other
+     * (docs/entity-collision.md, "Followers").
+     */
+    public holdsNpcFlag(): boolean {
+        return !this.pet && !this.isOutsideEntityCollision();
+    }
+
+    /** Whether another NPC's NPC flag leaves this one free to step. */
     public canWalkThroughNPCs(): boolean {
-        if (this.pet || this.hasFlag(NPC.WALK_THROUGH_ENTITIES_FLAG)) {
-            return true;
-        }
-        return false;
+        return this.isOutsideEntityCollision() || this.hasFlag(NPC.WALK_THROUGH_NPCS_FLAG);
+    }
+
+    /**
+     * Whether a player standing on a tile leaves this NPC free to step onto it. Ours: never one
+     * that holds the full flag, which would settle on a player and then refuse their steps.
+     */
+    public canWalkThroughPlayers(): boolean {
+        return !this.blocksPlayers() && this.isOutsideEntityCollision();
+    }
+
+    /** OSRS's "full" entity collision, from its flag or its definition (npc-combat-defs.json `blockWalk`). */
+    public blocksPlayers(): boolean {
+        return this.hasFlag(NPC.BLOCKS_PLAYERS_FLAG) || this.getCurrentDefinition()?.getBlockWalk?.() === "all";
+    }
+
+    /** Whether shots and line of sight stop at this NPC: the same NPCs that hold the full flag by definition. */
+    public blocksProjectiles(): boolean {
+        return this.hasFlag(NPC.BLOCKS_PROJECTILES_FLAG) || this.getCurrentDefinition()?.getBlockWalk?.() === "all";
     }
 
     public NPC(id: number, position: Location) {
@@ -441,7 +486,8 @@ export class NPC extends Mobile {
 
     public appendDeath() {
         if (!this.isDying) {
-            if (PluginManager.emitNpcBeforeDeath({ npc: this, preventDeath: false })) {
+            const beforeDeath = { npc: this, preventDeath: false, animateAtOnce: false };
+            if (PluginManager.emitNpcBeforeDeath(beforeDeath)) {
                 return;
             }
             // A transformed or respawned NPC must not reuse rolls cached for its old state.
@@ -454,7 +500,7 @@ export class NPC extends Mobile {
                 player.getCombat().noteDyingOpponent(this);
                 player.getCombat().clearAttackerIf(this);
             }
-            TaskManager.submit(new NPCDeathTask(this));
+            TaskManager.submit(new NPCDeathTask(this, beforeDeath.animateAtOnce));
             this.isDying = true;
         }
     }
@@ -824,6 +870,18 @@ export class NPC extends Mobile {
     }
 
     /** Owner-scoped spawns (quest instances) are only visible to their owner. */
+    private additionalObservers: ((player: Player) => boolean) | null = null;
+
+    /** Extra visual observers only; ownership still controls interactions and aggression. */
+    public setAdditionalObservers(predicate: ((player: Player) => boolean) | null): this {
+        this.additionalObservers = predicate;
+        return this;
+    }
+
+    public canBeObservedBy(player: Player): boolean {
+        return !this.ownerOnly || this.owner === player || this.additionalObservers?.(player) === true;
+    }
+
     public isOwnerOnly(): boolean {
         return this.ownerOnly;
     }
@@ -890,8 +948,8 @@ export class NPC extends Mobile {
 
     /**
      * Changes this NPC's type for every viewer, e.g. a Leagues Echo boss: the normal boss with
-     * another model list, no recolours, its own name and combat level. Omitted fields keep the
-     * type's; null resets everything.
+     * another model list, no recolours, its own name and combat level, or no options at all
+     * (`noOps`, as live's enabled ops 0). Omitted fields keep the type's; null resets everything.
      */
     public setTypeCustomisation(customisation: NpcTypeCustomisationView | null): NPC {
         if (!customisation || !Object.values(customisation).some((value) => value !== undefined)) {
@@ -899,12 +957,13 @@ export class NPC extends Mobile {
             this.typeCustomisationResetUntil = World.getProcessCycle() + 5;
             return this;
         }
-        const { models, recolours, name, combatLevel } = customisation;
+        const { models, recolours, name, combatLevel, noOps } = customisation;
         this.typeCustomisation = {
             ...(models ? { models: models.map((model) => model | 0) } : {}),
             ...(recolours ? { recolours: recolours.map(({ from, to }) => ({ from: from | 0, to: to | 0 })) } : {}),
             ...(name !== undefined ? { name: String(name) } : {}),
             ...(combatLevel !== undefined ? { combatLevel: combatLevel | 0 } : {}),
+            ...(noOps ? { noOps: true } : {}),
         };
         this.typeCustomisationResetUntil = 0;
         return this;
@@ -1021,9 +1080,14 @@ export class NPC extends Mobile {
      * Moves the NPC to `destination` at once, staying in view, as OSRS's NPC telejump does: clients
      * see it snap there in place, its animation carrying on, rather than vanish for a tick and
      * come back (a plain moveTo) or glide (exactMove).
+     *
+     * A step it took earlier in the tick is dropped: the sync encodes a walk or run direction ahead
+     * of a changed tile, so it would send a one-tile step and leave clients showing it where it was.
      */
     public telejump(destination: Location): NPC {
         this.moveTo(destination);
+        this.setWalkingDirection(Direction.NONE);
+        this.setRunningDirection(Direction.NONE);
         this.telejumped = true;
         return this;
     }
@@ -1131,6 +1195,17 @@ export class NPC extends Mobile {
 
     public getFaceTile(): { x: number; y: number } | null {
         return this.faceTileState;
+    }
+
+    /** Turns it to `location` now and for every client that adds it later; null stops that. */
+    public holdFaceTile(location: Location | null): NPC {
+        this.heldFaceTileState = location ? { x: location.getX(), y: location.getY() } : null;
+        if (location) this.faceTile(location);
+        return this;
+    }
+
+    public getHeldFaceTile(): { x: number; y: number } | null {
+        return this.heldFaceTileState;
     }
 
     /**

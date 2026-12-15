@@ -109,9 +109,10 @@ function makePottery(player, recipe, firing, station = null) {
   inventory.addItem(new Item(firing ? recipe.firedId : recipe.unfiredId, firing ? 1 : recipe.shaped ?? 1));
   Shared.addCraftingXp(player, firing ? recipe.firingXp : recipe.shapingXp);
   Shared.produced(player, firing ? recipe.firedId : recipe.unfiredId, firing ? 1 : recipe.shaped ?? 1, firing ? recipe.firingXp : recipe.shapingXp, "pottery");
-  // "pottery:fired" { player, objectId, itemId }: an oven really fired a piece (a cracked one returns above,
-  // and a refused menu never starts), so a league's "Use the pottery oven in Civitas" is a success, not a click.
-  if (firing) Shared.getApi().emitCustomEvent("pottery:fired", { player, objectId: station?.getId?.() ?? null, itemId: recipe.firedId });
+  // Report the station tile so location-specific tasks can distinguish identical ovens.
+  if (firing) Shared.getApi().emitCustomEvent("pottery:fired", {
+    player, objectId: station?.getId?.() ?? null, itemId: recipe.firedId, stationLocation: station?.getLocation?.(),
+  });
   const message = firing ? recipe.removeMessage : recipe.shapeMessage;
   if (message) spam(player, message);
   return true;
@@ -150,6 +151,8 @@ function startPottery(player, station, recipe, amount, firing) {
         return;
       }
       const tick = ++this.ticks;
+      // Each piece's wait is announced, not only the first ("skills:action-interval"; the pace stays the session's).
+      if (tick % interval === 0) Shared.actionInterval(player, "pottery", interval);
       if (firing && tick % interval === 0) animate();
       if (tick % interval !== delay) return;
       // Content may make several pieces in the one cycle ("skills:actions-per-cycle").
@@ -164,6 +167,7 @@ function startPottery(player, station, recipe, amount, firing) {
     }
     stop() {
       super.stop();
+      Shared.getApi().emitCustomEvent("skills:production-ended", { player });
       if (player.getAttribute(Shared.CRAFTING_TASK_ATTRIBUTE) === this) {
         player.setAttribute(Shared.CRAFTING_TASK_ATTRIBUTE, null);
       }

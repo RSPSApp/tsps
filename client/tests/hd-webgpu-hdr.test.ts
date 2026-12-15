@@ -290,23 +290,50 @@ test("WebGPU HD uploads its static fog range, then applies the Distant World ran
     };
     const options = { anisotropicFilteringLevel: 1, shadowMode: "OFF", daylightCycle: "off",
         surfaceFog: true, fogDepthMode: "USER_DEFINED", fogDepth: 6, drawDistance: 25,
-        tiledLighting: "DISABLED", dynamicLights: "FEW", textureResolution: 256 };
+        tiledLighting: "DISABLED", dynamicLights: "FEW", textureResolution: 256,
+        ambientOcclusion: false, depthOfField: false, grass: false,
+        playerLight: false, playerLightStrength: 150, playerLightRange: 10, playerLightFadeStart: 25 };
     const gpu = { drawDistance: 90, autoFogDepth: false, autoFogDepthFactor: 0.85, fogDepth: 24 };
     let scenery: unknown;
     let scriptedSkybox = false;
     const renderer = {
-        osrsClient: { renderDistance: 25, clientPlugins: { gpuSettings: () => gpu, realWeather: () => undefined, hdEnabled: () => true,
+        osrsClient: { isLoggedIn: () => true, followPlayerCamera: true, renderDistance: 25, clientPlugins: { gpuSettings: () => gpu, realWeather: () => undefined, hdEnabled: () => true,
             hdSettings: () => options, scenerySettings: () => scenery },
             camera: { viewMatrix: mat4.create() } },
         playerPosUni: [3222, 3218], getPlayerRawPlane: () => 0, getRoofPlaneLimit: () => 3,
         sampleHeightAtExactPlane: () => -1, getSceneSkyColor: () => [0.6, 0.7, 1],
         shouldDrawScriptedSkybox: () => scriptedSkybox,
+        followCamZoom: 1,
         mapManager: { mapSquares: new Map(), worldEntityMapIds: new Set() },
         roofCutaway: { revision: 0 },
     };
     const extension = createHdWebGPUExtension(() => true, () => options, { device, textureIdIndexMap: new Map() });
+    assert.equal(extension.needsSceneDepth(renderer, true), false);
+    options.ambientOcclusion = true;
+    assert.equal(extension.needsSceneDepth(renderer, false), true, "AO still reads depth on a clear frame");
+    options.ambientOcclusion = false;
+    options.depthOfField = true;
+    assert.equal(extension.needsSceneDepth(renderer, true), false, "default zoom has no DoF pass");
+    renderer.followCamZoom = 0.9999;
+    assert.equal(extension.needsSceneDepth(renderer, true), false, "sub-threshold DoF has no pass");
+    renderer.followCamZoom = 0.8;
+    assert.equal(extension.needsSceneDepth(renderer, true), true);
+    renderer.osrsClient.followPlayerCamera = false;
+    assert.equal(extension.needsSceneDepth(renderer, true), false);
+    options.depthOfField = false;
+    options.grass = true;
+    assert.equal(extension.needsSceneDepth(renderer, false), false);
+    assert.equal(extension.needsSceneDepth(renderer, true), true, "grass depth-tests against the world");
+    options.grass = false;
     extension.prepareActorVisibility(renderer);
     assert.deepEqual(Array.from(uploaded.slice(48, 51)), [20, 25, 15]);
+    assert.deepEqual(Array.from(uploaded.slice(-8)), [0, 0, 0, 0, 0, 0, 0, 0]);
+    options.playerLight = true;
+    extension.prepareActorVisibility(renderer);
+    assert.deepEqual(Array.from(uploaded.slice(-8)), [3222, -2.25, 3218, 10, 1.5, 0.25, 0, 0]);
+    options.playerLight = false;
+    extension.prepareActorVisibility(renderer);
+    assert.deepEqual(Array.from(uploaded.slice(-8)), [0, 0, 0, 0, 0, 0, 0, 0]);
     scenery = { drawDistance: 80, detailDistance: 48, fog: { mode: "relative", fadeFraction: 0.5, endFraction: 0.8 } };
     extension.prepareActorVisibility(renderer);
     assert.deepEqual(Array.from(uploaded.slice(48, 51)), [32, 64, 0]);

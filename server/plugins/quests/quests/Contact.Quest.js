@@ -17,7 +17,7 @@
  *
  * Stages (recording 101, varbit 3274): 0 not started, 10 agreed to help, 20 cut
  * scene 1 done, 30 asked about a way in from below, 40 Jex told about the
- * cellar trapdoor, 50 Kaleef's parchment taken, 60 Maisa convinced, 70 Osman
+ * cellar trapdoor, 50 Kaleef's parchment read, 60 Maisa convinced, 70 Osman
  * agreed to meet, 90 cut scene 2 done, 100 Giant Scarab active, 110 scarab
  * dead, 120 Osman's account heard, 130 complete. The capture has no stage 80;
  * the second Al Kharid conversation is a confirmation, not a stage.
@@ -33,14 +33,20 @@
  * Combat lamp transcript); varbit 3287 records 0/1/2 wishes and the lamp is
  * deleted only after the second successful wish.
  *
- * Route (recording 101): temple ladder 20275 lands at 2765,5131; trapdoor
- * 20340 lands at 2166,4409,2; the maze traps 20271/20272 are in
- * ../contact/Traps.Contact.js (rec 3015); the boss ladder 20287 lands at
- * 2297,4298 only after Jex and starts cut scene 3 at stage 90. The capture does
- * not show every wall collision, so those remain approximations.
- * - The Giant Scarab is an owner-only spawn at 2269,4316; its summoned riders
- *   and the cave-in are not modelled, and the fight starts from the cut
- *   scene-3 stage direction.
+ * Route (capture 106029, rev 242, the main-game run; recording 101 is a Leagues run): the temple
+ * ladder 20275 plays the climb and lands a tick later at 2765,5131; at the trapdoor 20340 the bank
+ * guard warns the player first (the whole warning once, then only "Be careful down there!"), then
+ * the climb, and a tick later 2166,4409,2 with contact_been_downstairs; the maze traps
+ * 20271/20272 are in ../contact/Traps.Contact.js (rec 3015); the boss ladder 20287 lands at
+ * 2297,4298 after Jex and starts cut scene 3 at stage 90.
+ * - The three cut scenes and the Giant Scarab fight are ../contact/Scenes.Contact.js (copies of
+ *   the map, as live plays them); the scarab's and its Scarab Mage's attacks are
+ *   ../contact/Boss.Contact.js. Stages 20, 90, 100, 110 and 120 are set where the capture sets
+ *   them inside those scenes.
+ * - Stages 30 and 40 and the progress varbits (discussed_menaphos, met_maisa, osman_told,
+ *   osman_met, told_priest) change on the lines the capture changes them on (LINE_PROGRESS);
+ *   searching Kaleef's body sets found_kaleef and shows the parchment in an item box, and
+ *   reading it (contact_scroll_blood, 498) is stage 50.
  * - Kaleef's body is the cache "Body" (Search) multi 44597; the handler refuses
  *   repeated searches but the object's cache form cannot leave the searchable
  *   range because the stage map never enters 71-110.
@@ -54,24 +60,22 @@
  * Source: https://oldschool.runescape.wiki/w/Contact! and
  * https://oldschool.runescape.wiki/w/Transcript:Contact!
  */
-const CameraShake = require("../../interface/CameraShake.plugin");
-
 module.exports = function registerContactQuest(api) {
   const {
+    Animation,
     CountdownTask,
     DialogueChainBuilder,
     EndDialogue,
-    Item,
     ItemIdentifiers,
+    ItemStatementDialogue,
     Location,
     NpcIdentifiers,
     OptionDialogue,
     Skill,
-    StatementDialogue,
     TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
+  const { createContactScenes } = require("../contact/Scenes.Contact");
 
   // ==========================================================================
   // Transcript pages
@@ -89,6 +93,7 @@ module.exports = function registerContactQuest(api) {
   const VARBIT_CONTACT_PEOPLE_VIS = 3275; // "contact_people_vis" bit 8
   const VARBIT_CONTACT_BANKERS_VIS = 3276; // "contact_bankers_vis" bit 9
   const VARBIT_CONTACT_BEEN_DOWNSTAIRS = 3279; // "contact_been_downstairs" bit 13
+  const VARBIT_CONTACT_OSMAN_VIS = 3280; // "contact_osman_vis" bits 14-15: the cave's Osman (11568)
   const VARBIT_CONTACT_MAISA_INVIS = 3284; // "contact_maisa_invis"
   const VARBIT_CONTACT_LAMP = 3287; // contact lamp wishes used (0..2)
   const VARBIT_DISCUSSED_MENAPHOS = 13866;
@@ -162,6 +167,7 @@ module.exports = function registerContactQuest(api) {
   const TEMPLE_LADDER_ID = 20275; // Temple of the Lesser Gods -> bank cellar
   const CELLAR_TRAPDOOR_ID = 20340; // bank cellar -> Sophanem dungeon
   const BOSS_LADDER_ID = 20287; // chasm climb-down beside the Giant Scarab
+  const CAVERN_LADDER_ID = 20286; // the Giant Scarab cavern's Climb-up, back to the chasm
   const KALEEF_BODY_MULTI_ID = 44597; // cache multi -> 44046 "Body" (Search)
 
   // ==========================================================================
@@ -200,21 +206,12 @@ module.exports = function registerContactQuest(api) {
   const CELLAR_LANDING = new Location(2765, 5131, 0);
   const MAZE_ENTRY = new Location(2166, 4409, 2); // captured trapdoor landing
   const BOSS_LANDING = new Location(2297, 4298, 0); // captured boss-ladder landing
-  const BOSS_SPAWN = new Location(2269, 4316, 0);
+  const CAVERN_LADDER_LANDING = new Location(2116, 4364, 2); // loc-teleports contact_boss_ug_ladder
   const MAISA_SPAWN = new Location(2258, 4317, 0); // Quest Helper west side of the chasm
-  const OSMAN_SPAWN = new Location(2274, 4315, 0); // captured post-battle Osman
+  const OSMAN_SPAWN = new Location(2278, 4314, 0); // capture 106029 tick 2542, the post-battle Osman
   const DUNGEON = { minX: 2100, maxX: 2500, minY: 4200, maxY: 4500 };
   const AL_KHARID_OSMAN = { x: 3286, y: 3180 };
   const SOPHANEM_OSMAN = { x: 3289, y: 2818 };
-
-  const PARCHMENT_PARAGRAPHS = [
-    "Kaleef,",
-    "Your mission is to relieve our agent inside Menaphos. We know of a tunnel beneath the " +
-      "Temple of the Lesser Gods you can use to bypass the lockdown. Be vigilant of traps and " +
-      "the hostile natives. They're about as welcoming as the Menaphites, only slightly better " +
-      "looking.",
-    "Os",
-  ];
 
   // ==========================================================================
   // State
@@ -226,20 +223,38 @@ module.exports = function registerContactQuest(api) {
   const BIT_OSMAN_MET = 1 << 1;
   const BIT_KERIS_TAKEN = 1 << 2;
   const BIT_BODY_SEARCHED = 1 << 3;
+  const BIT_BEEN_DOWNSTAIRS = 1 << 4;
 
   const ILH_KEY = "ictlharins_little_helper";
   const PAR_KEY = "prince_ali_rescue";
 
-  let quest;
-  const Scenes = createQuestScenes(api);
-  const cameraWatch = new WeakMap();
-
-  const CUTSCENE_CAMERAS = {
-    "starting-out-cut-scene-1-sophanem-and-menaphos-meet": { move: [3278, 2786, 480], look: [3261, 2783, 320] },
-    "i-spy-with-my-little-eye-cut-scene-2-osman-sneaks-into-sophanem": { move: [3297, 2799, 500], look: [3314, 2799, 340] },
-    "beetle-battle-cut-scene-3-osman-and-maisa-speak-below-sophanem": { move: [2263, 4327, 610], look: [2260, 4313, 410], shake: true },
+  const VARIANTS = {
+    BRIDGE: "starting-out-cut-scene-1-sophanem-and-menaphos-meet",
+    AFTER_BRIDGE: "starting-out-talking-to-high-priest-after-the-cutscene",
+    SPY: "i-spy-with-my-little-eye-cut-scene-2-osman-sneaks-into-sophanem",
+    CAVERN: "beetle-battle-cut-scene-3-osman-and-maisa-speak-below-sophanem",
+    OSMAN_AFTER: "beetle-battle-talking-to-osman-after-the-battle",
+    GUARD_DOWNSTAIRS: "the-sect-of-scabaras-talking-to-sophanem-guard-when-entering-the-tunnels",
   };
-  let groundItems;
+  /** Our own step after the bank guard's warning: the climb down the trapdoor (capture 106029 tick 1268). */
+  const TRAPDOOR_DESCENT_STEP = { type: "action", id: "contact:trapdoor-descent", text: "" };
+  const CLIMB_ANIM = 827; // human_pickupfloor, before each ladder and trapdoor move
+  const BODY_SEARCH_TEXT = "You search the body and find a piece of parchment covered in blood.";
+  const PARCHMENT_INTERFACE = 498; // contact_scroll_blood: the parchment's words are the cache's own
+
+  let quest;
+  const scenes = createContactScenes(api, {
+    PAGE,
+    VARIANTS,
+    COENUS_NPC_ID,
+    OSMAN_NPC_ID,
+    bridgeFinished,
+    afterBridge,
+    spyFinished,
+    fightStarted,
+    bossKilled,
+    osmanLeft,
+  });
   /** Correct Prince Ali quiz answers so far, transient per conversation. */
   const answersRight = new WeakMap();
   /** Bank guard: has one of the questions been asked in this conversation? */
@@ -308,8 +323,9 @@ module.exports = function registerContactQuest(api) {
     );
   }
 
+  /** In the Sophanem dungeon: a scene copy's tile counts as the real one it stands for. */
   function inDungeon(npc) {
-    const location = npcLocation(npc);
+    const location = scenes.sourceOf(npc) ?? npcLocation(npc);
     if (!location) return false;
     const x = location.getX();
     const y = location.getY();
@@ -320,52 +336,65 @@ module.exports = function registerContactQuest(api) {
     player.moveTo(new Location(location.x, location.y, location.z));
   }
 
-  function playCutscene(player, npcId, variant) {
-    const shot = CUTSCENE_CAMERAS[variant];
-    if (shot) {
-      stopCamera(player);
-      Scenes.controls(player, true, true);
-      Scenes.camera(player, shot.move, shot.look);
-      watchCamera(player, shot);
-    }
-    startTranscript(api, player, npcId, PAGE, variant);
+  /** Runs `callback` after `ticks`, unless the player has logged out by then. */
+  function later(player, ticks, callback) {
+    TaskManager.submit(new CountdownTask(player, ticks, () => {
+      if (player.isRegistered?.() === false) return;
+      callback();
+    }));
   }
 
-  function watchCamera(player, shot) {
-    const token = {};
-    cameraWatch.set(player, token);
-    if (shot.shake) {
-      for (let i = 0; i < 5; i++) {
-        Scenes.later(player, 38 + i * 4, () => {
-          if (cameraWatch.get(player) === token) CameraShake.send(player.getPacketSender(), "atmospheric", 0, 5, 0, 0);
-        });
-      }
-    }
-    const poll = () => {
-      if (cameraWatch.get(player) !== token) return;
-      if (Scenes.chatOpen(player)) {
-        Scenes.later(player, 1, poll);
-        return;
-      }
-      stopCamera(player);
-    };
-    Scenes.later(player, 1, poll);
+  /** A ladder or trapdoor: the climb animation, the move a tick later (capture 106029 ticks 1162 and 2402). */
+  function climb(player, then) {
+    player.getMovementQueue().reset();
+    player.performAnimation(new Animation(CLIMB_ANIM));
+    later(player, 1, then);
   }
 
-  function stopCamera(player) {
-    if (!cameraWatch.delete(player)) return;
-    Scenes.cancel(player);
-    Scenes.controls(player, false);
-    player.getPacketSender().sendCameraReset();
+  // ==========================================================================
+  // Scene progress (Scenes.Contact.js calls these as each scene reaches them)
+  // ==========================================================================
+
+  /** Eight ticks after "Fire!" (capture tick 997). */
+  function bridgeFinished(player) {
+    if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_CUTSCENE_1_DONE);
   }
 
-  function scheduleCutscene(player, npcId, variant) {
-    const play = () => playCutscene(player, npcId, variant);
-    if (!TaskManager || !CountdownTask) {
-      play();
-      return;
-    }
-    TaskManager.submit(new CountdownTask(player, 1, play));
+  /** Back at the temple, the High Priest takes up the talk by himself (capture tick 1004). */
+  function afterBridge(player) {
+    startTranscript(api, player, NpcIdentifiers.HIGH_PRIEST_2, PAGE, VARIANTS.AFTER_BRIDGE);
+  }
+
+  /** Nineteen ticks after Jex's "Huh?" (capture tick 2120): contact 90 and the cave's Osman shown. */
+  function spyFinished(player) {
+    if (quest.getStage(player) === STAGE_OSMAN_AGREED) quest.setStage(player, STAGE_CAVES);
+    syncOsmanVisibility(player);
+  }
+
+  /** "Uh oh..." continued (capture tick 2455). */
+  function fightStarted(player) {
+    if (quest.getStage(player) === STAGE_CAVES) quest.setStage(player, STAGE_BOSS_FIGHT);
+    syncMaisaVisibility(player);
+  }
+
+  /** A tick after the Keris drops (capture tick 2538). */
+  function bossKilled(player) {
+    if (quest.getStage(player) === STAGE_BOSS_FIGHT) quest.setStage(player, STAGE_BOSS_DEAD);
+  }
+
+  /** The drop table's Keris lands on the scarab's centre tile in the copy (capture tick 2537). */
+  function placeKeris(where) {
+    if (where.npcId !== GIANT_SCARAB_NPC_ID || !where.player) return;
+    const tile = scenes.kerisTile(where.player, where.npc);
+    if (tile) where.location = tile;
+  }
+
+  /** Three ticks into "Osman leaves the cavern." (capture tick 2606). */
+  function osmanLeft(player) {
+    if (quest.getStage(player) === STAGE_BOSS_DEAD) quest.setStage(player, STAGE_OSMAN_TALKED);
+    sendPeopleVisible(player);
+    syncOsmanVisibility(player);
+    syncMaisaVisibility(player);
   }
 
   function trackNpc(player, key, spawn) {
@@ -409,6 +438,13 @@ module.exports = function registerContactQuest(api) {
   function ensureMaisa() {
     // Maisa 6164 is the canonical world spawn (corrected to 2258,4317); her
     // cache transform hides her during the scarab encounter via varbit 3284.
+  }
+
+  /** The cave's Osman (11568) shows from cut scene 2 until he leaves the cavern (capture ticks 2120-2606). */
+  function syncOsmanVisibility(player) {
+    const stage = quest.getStage(player);
+    const shown = stage >= STAGE_CAVES && stage < STAGE_OSMAN_TALKED;
+    player.getPacketSender().sendVarbit(VARBIT_CONTACT_OSMAN_VIS, shown ? 1 : 0);
   }
 
   function syncMaisaVisibility(player) {
@@ -626,18 +662,9 @@ module.exports = function registerContactQuest(api) {
     const { player, npcId, option } = event;
     const value = norm(option);
     if (HIGH_PRIEST_NPC_IDS.has(npcId)) {
-      if (quest.getStage(player) <= STAGE_CUTSCENE_1_DONE) {
-        setBit(player, BIT_HP_MENU_SEEN);
-        if (value === "is there any way into menaphos from below") {
-          quest.setStage(player, STAGE_ASKED_ABOUT_TUNNELS);
-        }
-      }
-      return;
-    }
-    if (npcId === JEX_NPC_ID) {
-      if (quest.getStage(player) === STAGE_ASKED_ABOUT_TUNNELS && value === "i'd better get down there") {
-        quest.setStage(player, STAGE_JEX_TOLD);
-      }
+      // The after-the-cut-scene menu, not the opening's "Yes." (stage 0), makes the next talk "Hello again".
+      const stage = quest.getStage(player);
+      if (stage >= STAGE_STARTED && stage <= STAGE_CUTSCENE_1_DONE) setBit(player, BIT_HP_MENU_SEEN);
       return;
     }
     if (SOPHANEM_GUARD_NPC_IDS.has(npcId)) {
@@ -685,6 +712,57 @@ module.exports = function registerContactQuest(api) {
   }
 
   // ==========================================================================
+  // Lines (capture 106029: these varbits and stages change as the line shows)
+  // ==========================================================================
+
+  /** [speaker test, line start, what it sets], in the order the quest reaches them. */
+  const LINE_PROGRESS = [
+    // 1037: discussed_menaphos on the High Priest's "Well... I don't know."
+    [HIGH_PRIEST_NPC_IDS, "Well... I don't know.", (player) => sendVarbit(player, VARBIT_DISCUSSED_MENAPHOS)],
+    // 1106: contact 30 on "In fact, now that I think about it...", not on the menu option before it.
+    [HIGH_PRIEST_NPC_IDS, "In fact, now that I think about it", (player) => advance(player, STAGE_ASKED_ABOUT_TUNNELS)],
+    // 1194: contact 40 on Jex's "Oh, it's also very dark down there...", before his menu.
+    [new Set([JEX_NPC_ID]), "Oh, it's also very dark down there.", (player) => advance(player, STAGE_JEX_TOLD)],
+    // 1574: met_maisa as "That's right... I'm Maisa." is continued.
+    [MAISA_NPC_IDS, "That's right... I'm Maisa.", (player) => sendVarbit(player, VARBIT_MET_MAISA), "after"],
+    // 1743: osman_told on "So, you've convinced Maisa...".
+    [new Set([OSMAN_NPC_ID]), "So, you've convinced Maisa", (player) => sendVarbit(player, VARBIT_OSMAN_TOLD)],
+    // 2082: osman_met on "Give me two hours."
+    [new Set([OSMAN_NPC_ID]), "Give me two hours.", (player) => sendVarbit(player, VARBIT_OSMAN_MET)],
+    // 2939: told_priest on the player's "Disguised among the dead?"
+    [HIGH_PRIEST_NPC_IDS, "Disguised among the dead?", (player) => sendVarbit(player, VARBIT_TOLD_PRIEST)],
+  ];
+
+  function sendVarbit(player, id) {
+    player.getPacketSender().sendVarbit(id, 1);
+  }
+
+  /** Moves contact on to `stage` only from the stage just before it (a replayed line moves nothing). */
+  function advance(player, stage) {
+    const previous = {
+      [STAGE_ASKED_ABOUT_TUNNELS]: [STAGE_STARTED, STAGE_CUTSCENE_1_DONE],
+      [STAGE_JEX_TOLD]: [STAGE_ASKED_ABOUT_TUNNELS],
+    }[stage] ?? [];
+    if (previous.includes(quest.getStage(player))) quest.setStage(player, stage);
+  }
+
+  function handleLine(request) {
+    scenes.handleLine(request);
+    const { player, npcId, step } = request;
+    const words = String(step?.text ?? step?.player ?? "");
+    for (const [speakers, start, apply, when] of LINE_PROGRESS) {
+      if (!speakers.has(npcId) || !words.startsWith(start)) continue;
+      const key = when === "after" ? "after" : "before";
+      const earlier = request[key];
+      request[key] = () => {
+        earlier?.();
+        apply(player);
+      };
+      return;
+    }
+  }
+
+  // ==========================================================================
   // Stage directions / messages
   // ==========================================================================
 
@@ -695,12 +773,12 @@ module.exports = function registerContactQuest(api) {
       case "DFAYNr": // cut scene 1 begins
         event.handled = true;
         if (quest.getStage(player) === STAGE_NOT_STARTED) quest.setStage(player, STAGE_STARTED);
-        scheduleCutscene(player, COENUS_NPC_ID, "starting-out-cut-scene-1-sophanem-and-menaphos-meet");
+        scenes.playBridge(player);
         return;
-      case "tEWAER": // end of cut scene 1
+      case "tEWAER": // end of cut scene 1: the scene sets contact 20 itself, eight ticks after "Fire!"
         event.handled = true;
         event.end = true;
-        if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_CUTSCENE_1_DONE);
+        if (!scenes.isPlaying(player)) bridgeFinished(player);
         return;
 
       // Guard purchases.
@@ -722,31 +800,28 @@ module.exports = function registerContactQuest(api) {
       // I spy with my little eye.
       case "CtRXdK": // cut scene 2 begins
         event.handled = true;
-        if (quest.getStage(player) === STAGE_OSMAN_AGREED) {
-          scheduleCutscene(player, OSMAN_NPC_ID, "i-spy-with-my-little-eye-cut-scene-2-osman-sneaks-into-sophanem");
-        }
+        if (quest.getStage(player) === STAGE_OSMAN_AGREED) scenes.playSpy(player);
+        else event.end = true;
         return;
-      case "1qe3Gi": // after cut scene 2 ends
+      case "1qe3Gi": // after cut scene 2 ends: the scene sets contact 90 itself
         event.handled = true;
-        if (quest.getStage(player) === STAGE_OSMAN_AGREED) quest.setStage(player, STAGE_CAVES);
+        if (!scenes.isPlaying(player)) spyFinished(player);
         return;
 
       // Beetle battle.
       case "_dkntA": // the Giant Scarab attacks
         event.handled = true;
-        event.end = true;
-        if (quest.getStage(player) === STAGE_CAVES) {
-          quest.setStage(player, STAGE_BOSS_FIGHT);
-          syncMaisaVisibility(player);
-          spawnGiantScarab(player);
-        }
+        if (!scenes.startFight(player)) event.end = true;
         return;
       case "1Ipn6a": // Osman leaves the cavern
+        if (scenes.osmanLeaves(player, event)) return;
         removeTracked(player, "osman");
-        if (quest.getStage(player) === STAGE_BOSS_DEAD) {
-          quest.setStage(player, STAGE_OSMAN_TALKED);
-          syncMaisaVisibility(player);
-        }
+        osmanLeft(player);
+        return;
+      case TRAPDOOR_DESCENT_STEP.id:
+        event.handled = true;
+        event.end = true;
+        climb(player, () => descendTrapdoor(player));
         return;
       case "Rc_Gnh": // Osman hands over the unclaimed Keris
         if (player.getInventory().isFull()) {
@@ -783,23 +858,6 @@ module.exports = function registerContactQuest(api) {
   // Dungeon
   // ==========================================================================
 
-  function spawnGiantScarab(player) {
-    const tracked = trackedNpcs.get(player) ?? {};
-    if (tracked.boss?.isRegistered?.()) return;
-    trackedNpcs.set(player, tracked);
-    const npc = api.spawnNpc({
-      id: GIANT_SCARAB_NPC_ID,
-      x: BOSS_SPAWN.x,
-      y: BOSS_SPAWN.y,
-      z: BOSS_SPAWN.z,
-      wanderRadius: 0,
-      owner: player,
-      ownerOnly: true,
-    });
-    if (npc) tracked.boss = npc;
-    removeTracked(player, "maisa");
-  }
-
   function removeTracked(player, key) {
     const tracked = trackedNpcs.get(player);
     if (!tracked?.[key]) return;
@@ -807,20 +865,12 @@ module.exports = function registerContactQuest(api) {
     delete tracked[key];
   }
 
+  /** The scene's own scarab drops the Keris and brings Osman (Scenes.Contact.js). */
   function handleNpcDeath({ killer, npc, npcId }) {
     if (npcId !== GIANT_SCARAB_NPC_ID || !killer || !npc) return;
     const owner = npc.getOwner?.();
     if (owner && owner !== killer) return;
-    const tracked = trackedNpcs.get(killer);
-    if (tracked?.boss !== npc) return;
-    delete tracked.boss;
-    if (quest.getStage(killer) !== STAGE_BOSS_FIGHT) return;
-    quest.setStage(killer, STAGE_BOSS_DEAD);
-    const location = npc.getLocation?.() ?? npc.getSpawnLocation?.();
-    if (location && groundItems) {
-      groundItems.registerLocation(killer, new Item(KERIS_ITEM_ID, 1), location);
-    }
-    ensureDungeonOsman(killer);
+    scenes.bossDied(killer, npc);
   }
 
   /** Temple ladder down and the cellar trapdoor: the quest owns both routes. */
@@ -839,12 +889,27 @@ module.exports = function registerContactQuest(api) {
     if (request.objectId === BOSS_LADDER_ID) {
       request.handled = true;
       useBossLadder(request.player);
+      return;
     }
+    if (request.objectId === CAVERN_LADDER_ID && useCavernLadder(request.player)) request.handled = true;
+  }
+
+  /**
+   * Climb-up inside the fight copy: the climb, then out of the copy to the real landing a tick later
+   * (the real map's ladder is LocTeleports': anim at once, the move a tick later). Leaving before Osman
+   * goes keeps contact 110; the next descent finds him on the real map (ensureDungeonOsman).
+   */
+  function useCavernLadder(player) {
+    if (!scenes.inFight(player)) return false;
+    climb(player, () => {
+      if (scenes.leaveCavern(player)) teleport(player, CAVERN_LADDER_LANDING);
+    });
+    return true;
   }
 
   function useTempleLadder(player) {
     if (quest.getStage(player) >= STAGE_JEX_TOLD || quest.isComplete(player)) {
-      teleport(player, CELLAR_LANDING);
+      climb(player, () => teleport(player, CELLAR_LANDING));
       return;
     }
     startTranscript(
@@ -856,44 +921,61 @@ module.exports = function registerContactQuest(api) {
     );
   }
 
+  /**
+   * Down the chasm: at contact 90 cut scene 3 starts as the player reaches it (capture tick 2403, no
+   * climb); at 100 straight back into the fight (ours: no capture); otherwise the climb and the landing.
+   */
   function useBossLadder(player) {
-    if (quest.getStage(player) < STAGE_JEX_TOLD && !quest.isComplete(player)) {
+    const stage = quest.getStage(player);
+    if (stage < STAGE_JEX_TOLD && !quest.isComplete(player)) {
       player.sendMessage("You should speak to Jex about these tunnels first.");
       return;
     }
-    teleport(player, BOSS_LANDING);
-    if (quest.getStage(player) !== STAGE_CAVES) return;
-    const tracked = trackedNpcs.get(player);
-    if (!tracked?.boss?.isRegistered?.()) {
-      scheduleCutscene(player, OSMAN_NPC_ID, "beetle-battle-cut-scene-3-osman-and-maisa-speak-below-sophanem");
+    if (stage === STAGE_CAVES) {
+      scenes.playCavern(player);
+      return;
     }
+    climb(player, () => {
+      if (quest.getStage(player) === STAGE_BOSS_FIGHT && scenes.enterFight(player)) return;
+      teleport(player, BOSS_LANDING);
+      ensureDungeonOsman(player);
+    });
   }
 
+  /**
+   * The bank guard warns the player before they go down (capture tick 1162): the whole warning the
+   * first time, then only "Be careful down there!" (1932); the climb and the landing follow it.
+   */
   function useCellarTrapdoor(player) {
     const stage = quest.getStage(player);
     if (stage < STAGE_JEX_TOLD && !quest.isComplete(player)) {
       player.sendMessage("You should speak to Jex about these tunnels first.");
       return;
     }
+    const first = !hasBit(player, BIT_BEEN_DOWNSTAIRS);
+    const played = startTranscript(
+      api,
+      player,
+      SOPHANEM_GUARD_CHATHEAD_ID,
+      PAGE,
+      VARIANTS.GUARD_DOWNSTAIRS,
+      (steps) => [...(first ? steps : steps.slice(0, 1)), TRAPDOOR_DESCENT_STEP]
+    );
+    if (!played) climb(player, () => descendTrapdoor(player));
+  }
+
+  function descendTrapdoor(player) {
     teleport(player, MAZE_ENTRY);
-    if (stage === STAGE_BOSS_DEAD) {
-      ensureDungeonOsman(player);
-      return;
-    }
-    if (stage === STAGE_JEX_TOLD) {
-      player.getPacketSender().sendVarbit(VARBIT_CONTACT_BEEN_DOWNSTAIRS, 1);
-      startTranscript(
-        api,
-        player,
-        SOPHANEM_GUARD_CHATHEAD_ID,
-        PAGE,
-        "the-sect-of-scabaras-talking-to-sophanem-guard-when-entering-the-tunnels"
-      );
-    }
-    ensureMaisa(player);
+    setBit(player, BIT_BEEN_DOWNSTAIRS);
+    player.getPacketSender().sendVarbit(VARBIT_CONTACT_BEEN_DOWNSTAIRS, 1);
+    ensureDungeonOsman(player);
   }
 
   function handleObjectInteraction(event) {
+    if (event.objectId === CAVERN_LADDER_ID && !event.handled && event.player) {
+      if (useCavernLadder(event.player)) event.handled = true;
+      return;
+    }
     if (event.objectId !== KALEEF_BODY_MULTI_ID) return;
     const { player } = event;
     event.handled = true;
@@ -908,8 +990,13 @@ module.exports = function registerContactQuest(api) {
     }
     player.getInventory().adds(PARCHMENT_ITEM_ID, 1);
     setBit(player, BIT_BODY_SEARCHED);
-    if (quest.getStage(player) === STAGE_JEX_TOLD) quest.setStage(player, STAGE_BODY_SEARCHED);
-    player.sendMessage("You search the body and find a bloody parchment.");
+    // Capture 106029 tick 1472: found_kaleef and the parchment's box; contact stays 40 until it is read.
+    player.getPacketSender().sendVarbit(VARBIT_FOUND_KALEEF, 1);
+    player.getDialogueManager().startDialogues(
+      new DialogueChainBuilder()
+        .add(new ItemStatementDialogue(0, PARCHMENT_ITEM_ID, BODY_SEARCH_TEXT))
+        .add(new EndDialogue(1))
+    );
   }
 
   // ==========================================================================
@@ -1027,13 +1114,10 @@ module.exports = function registerContactQuest(api) {
     readParchment(event.player);
   }
 
+  /** contact_scroll_blood (498) holds the letter; reading it is contact 50 (capture 106029 tick 1478). */
   function readParchment(player) {
-    const builder = new DialogueChainBuilder();
-    PARCHMENT_PARAGRAPHS.forEach((paragraph, index) =>
-      builder.add(new StatementDialogue(index, paragraph))
-    );
-    builder.add(new EndDialogue(PARCHMENT_PARAGRAPHS.length));
-    player.getDialogueManager().startDialogues(builder);
+    player.getPacketSender().sendInterface(PARCHMENT_INTERFACE);
+    if (quest.getStage(player) === STAGE_JEX_TOLD) quest.setStage(player, STAGE_BODY_SEARCHED);
   }
 
   function handleGroundItemPickup(event) {
@@ -1061,16 +1145,19 @@ module.exports = function registerContactQuest(api) {
     syncContactProgress(player);
   }
 
+  /** At login, from the stage each was set before (the lines set them live, LINE_PROGRESS). */
   function syncContactProgress(player) {
     const stage = quest.getStage(player);
     const sender = player.getPacketSender();
-    sender.sendVarbit(VARBIT_CONTACT_BEEN_DOWNSTAIRS, stage >= STAGE_JEX_TOLD ? 1 : 0);
-    sender.sendVarbit(VARBIT_DISCUSSED_MENAPHOS, stage >= STAGE_CUTSCENE_1_DONE ? 1 : 0);
-    sender.sendVarbit(VARBIT_FOUND_KALEEF, stage >= STAGE_BODY_SEARCHED ? 1 : 0);
+    const downstairs = hasBit(player, BIT_BEEN_DOWNSTAIRS) || stage >= STAGE_BODY_SEARCHED;
+    sender.sendVarbit(VARBIT_CONTACT_BEEN_DOWNSTAIRS, downstairs ? 1 : 0);
+    sender.sendVarbit(VARBIT_DISCUSSED_MENAPHOS, stage >= STAGE_ASKED_ABOUT_TUNNELS ? 1 : 0);
+    sender.sendVarbit(VARBIT_FOUND_KALEEF, hasBit(player, BIT_BODY_SEARCHED) || stage >= STAGE_BODY_SEARCHED ? 1 : 0);
     sender.sendVarbit(VARBIT_MET_MAISA, stage >= STAGE_MAISA_CONVINCED ? 1 : 0);
     sender.sendVarbit(VARBIT_OSMAN_TOLD, stage >= STAGE_OSMAN_AGREED ? 1 : 0);
     sender.sendVarbit(VARBIT_OSMAN_MET, stage >= STAGE_CAVES ? 1 : 0);
-    sender.sendVarbit(VARBIT_TOLD_PRIEST, stage >= STAGE_OSMAN_TALKED ? 1 : 0);
+    sender.sendVarbit(VARBIT_TOLD_PRIEST, stage >= STAGE_COMPLETE ? 1 : 0);
+    syncOsmanVisibility(player);
   }
 
   function handleLogin({ player }) {
@@ -1093,7 +1180,7 @@ module.exports = function registerContactQuest(api) {
 
   function handleLogout({ player }) {
     lampSessions.delete(player);
-    stopCamera(player);
+    scenes.loggedOut({ player });
     removeOwnedNpcs(player);
   }
 
@@ -1232,13 +1319,16 @@ module.exports = function registerContactQuest(api) {
     onReward: grantReward,
   });
 
-  groundItems = api.getItemOnGroundManager();
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:condition", handleConditionChosen);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
+  api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-drops:location", placeKeris);
+  api.onCustomEvent("interface:close", scenes.protect);
+  api.onCustomEvent("player:world-input", scenes.protect);
   api.onCustomEvent("ladders:climb", handleLadderClaim);
   api.onCustomEvent("player:bootstrap-complete", syncContactVarps);
   api.onObjectInteraction(handleObjectInteraction);
@@ -1250,4 +1340,6 @@ module.exports = function registerContactQuest(api) {
   api.onPlayerLogout(handleLogout);
   // The dungeon's spike and spear traps (Evade/Disable, stepping on them).
   require("../contact/Traps.Contact")(api);
+  // The Giant Scarab's and its Scarab Mage's attacks.
+  require("../contact/Boss.Contact")(api);
 };

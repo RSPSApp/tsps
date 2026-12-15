@@ -140,7 +140,9 @@ function awakened(fight) {
     orb.x += orb.step;
     if (orb.x < orb.west || orb.x > orb.east)
       return clearOrb(fight);
-    orb.npc.moveTo(s.tile([orb.x, orb.y]));
+    // rsprox 3285: a tile a tick as a teleport with the jump flag clear, in view the whole way;
+    // a plain moveTo drops it from view every tick and it flickers across the room.
+    orb.npc.teleportInView(s.tile([orb.x, orb.y]));
     if (!orb.hit && here[0] === orb.x && here[1] === orb.y) {
       orb.hit = true;
       Common.hurt(fight, stats.orbHit);

@@ -12,9 +12,9 @@ import { send } from "../../../network/serverConnection/connection/send";
 import { getLatestSkills, getLatestRunEnergy, subscribeBank } from "../../../network/ServerConnection";
 import type { OsrsClient } from "../../OsrsClient";
 import { ClientState } from "../../ClientState";
-import type { HelperPluginMessage, OrderedClientEvent, ReadonlyClientSnapshot } from "./QuestHelperProtocol";
+import type { HelperPluginMessage, OrderedClientEvent, ReadonlyClientSnapshot, WorldTile } from "./QuestHelperProtocol";
 import { ENGINE_CONFIG_KEYS, LEGACY_CONFIG_KEYS, QuestHelperConfig } from "./QuestHelperConfig";
-import type { LocOutline, NpcOutline, ScriptCallbackEvent, WidgetOverlay } from "../ClientPluginManager";
+import type { LocOutline, NpcOutline, ScriptCallbackEvent, WidgetOverlay, WorldMapOverlayContext } from "../ClientPluginManager";
 import type { Cs2Vm } from "../../../rs/cs2/Cs2Vm";
 import type { WidgetActionEvent } from "../../widgets/widgetActionPayload";
 import { osrsBankTagsClient } from "../banktags/bankClient";
@@ -23,21 +23,29 @@ import { QuestHelperGrandExchange, SEARCHBOX_LOADED } from "./QuestHelperGrandEx
 import { MESLAYERINPUT } from "@runelite/api/gameval/VarClientID";
 import type { SimpleMenuEntry } from "../../../ui/menu/MenuEngine";
 import type { MenuTransformContext } from "../../../ui/menu/menuTransforms";
-import { applyChoiceRules, QuestHelperItemOverlay, QuestHelperPanelOverlay, QuestHelperSceneOverlay, questLocOutlines, questNpcOutlines, type OverlaySettings, type OverlaySource } from "./QuestHelperOverlays";
+import { applyChoiceRules, QuestHelperItemOverlay, QuestHelperPanelOverlay, QuestHelperSceneOverlay, questLocOutlines, questNpcOutlines, type OverlaySettings, type OverlaySource, QuestHelperWidgetHintOverlay } from "./QuestHelperOverlays";
 import { questListMenuEntries, QUEST_LIST_GROUP } from "./QuestHelperMenus";
-import { setQuestWorldMapPoint } from "./QuestHelperWorldMap";
+import { QuestHelperMapImages, QuestHelperWorldMapPoint, worldMapArrowRotation, trimToSubImage } from "./QuestHelperWorldMapPoint";
+import { WorldMapPointManager } from "@runelite/client/ui/overlay/worldmap/WorldMapPointManager";
+import { WorldPoint } from "@runelite/api/coords/WorldPoint";
+import { IndexType } from "../../../rs/cache/IndexType";
+import { SpriteLoader } from "../../../rs/sprite/SpriteLoader";
+import { spriteToCanvas } from "../../../ui/item/ItemIcon";
 import { ASSISTANCE_LEVELS, FILTER_SKILLS, type AssistanceLevel } from "./QuestHelperOrdering";
 import { QuestHelperSession } from "./QuestHelperSession";
 import { QuestHelperEvents } from "./QuestHelperEvents";
-import { collectHelperNpc, collectQuestHelperSnapshot } from "./QuestHelperSnapshot";
-import { OwnedTileHighlights, resolveTargetTiles } from "./QuestHelperHighlights";
+import { QuestHelperWait, collectHelperNpc, collectQuestHelperSnapshot } from "./QuestHelperSnapshot";
+import { OwnedTileHighlights, resolveTargetTiles, setQuestLocSizes } from "./QuestHelperHighlights";
 import { createQuestHelperNavigationButton, QuestHelperOverlay } from "./QuestHelperPanel";
 import { collectQuestHelperDefinitions } from "./QuestHelperDefinitions";
 import { collectQuestHelperGeometry, collectQuestHelperTerrain } from "./QuestHelperGeometry";
 import { SnapshotReuse } from "./QuestHelperReuse";
-import {OwnedQuestHintArrow,questDirection} from "./QuestHelperNavigation";
+import {questDirection} from "./QuestHelperNavigation";
+import {MAX_RENDER_SIZE,QuestHelperMinimapArrowOverlay,QuestHelperWorldArrowOverlay} from "./QuestHelperArrows";
 /** QuestHelperConfig.QUEST_BACKGROUND_GROUP: per-profile state the sidebar keeps. */
 const BACKGROUND_GROUP = "questhelpervars";
+/** SpriteID.SideiconsInterface.QUESTS. */
+const SIDEICONS_INTERFACE_QUESTS = 776;
 export type QuestHelperSettings = OverlaySettings & {
     autoStartQuests: boolean; autoOpenSidebar: boolean; stewBoosts: boolean; showFullRequirements: boolean; hideQuestRewards: boolean;
     outlineFeathering: number; showMiniMapArrow: boolean; haveMinimapArrowFlash: boolean; showWorldLines: boolean; showWidgetHints: boolean;
@@ -51,6 +59,11 @@ export class QuestHelperPlugin extends Plugin {
     private readonly configManager = inject(ConfigManager);
     private readonly eventBus = inject(EventBus);
     private readonly toolbar = inject(ClientToolbar);
+    private readonly worldMapPointManager = inject(WorldMapPointManager);
+    /** DetailedQuestStep.mapPoint: the started step's marker on the world map. */
+    private mapPoint?: QuestHelperWorldMapPoint;
+    private questImage: HTMLCanvasElement | null = null;
+    private readonly mapImages = new QuestHelperMapImages(() => this.questImage ??= this.loadQuestImage());
     /** Whether the engine last asked Shortest Path for a route (so stopping can clear it). */
     private routeShown = false;
     /** The route last shown, replayed when Shortest Path starts after the step posted it. */
@@ -82,7 +95,8 @@ export class QuestHelperPlugin extends Plugin {
     private readonly reuse = new SnapshotReuse();
     private readonly events = new QuestHelperEvents();
     private readonly highlights = new OwnedTileHighlights(this.client.tileHighlightManager, 60001);
-    private readonly navigation = new OwnedQuestHintArrow();
+    /** DetailedQuestStep.currentRender: game ticks modulo MAX_RENDER_SIZE, for the flashing arrows. */
+    private arrowRender = 0;
     private nav?: NavigationButton;
     private cleanup: (() => void)[] = [];
     private tick = 0;
@@ -104,8 +118,9 @@ export class QuestHelperPlugin extends Plugin {
         settings: () => this.getConfig(),
         client: () => this.client,
         overlayPanel: () => this.getState().result?.overlayPanel,
+        questBankTabOpen: () => this.bankTab.questTabActive,
     };
-    private readonly overlays: WidgetOverlay[] = [new QuestHelperSceneOverlay(this.overlaySource), new QuestHelperItemOverlay(this.overlaySource), new QuestHelperPanelOverlay(this.overlaySource)];
+    private readonly overlays: WidgetOverlay[] = [new QuestHelperSceneOverlay(this.overlaySource), new QuestHelperItemOverlay(this.overlaySource), new QuestHelperWidgetHintOverlay(this.overlaySource), new QuestHelperPanelOverlay(this.overlaySource), new QuestHelperWorldArrowOverlay(this.overlaySource, () => this.getConfig(), () => this.arrowRender), new QuestHelperMinimapArrowOverlay(this.overlaySource, () => this.getConfig(), () => this.arrowRender)];
     subscribe = this.session.subscribe;
     getState = this.session.getState;
     getSnapshot(): ReadonlyClientSnapshot | undefined { return this.snapshot; }
@@ -122,12 +137,38 @@ export class QuestHelperPlugin extends Plugin {
     }
     onPostClientTick():void {
         this.listenForScripts();
-        this.refreshNavigation();
         const config=this.getConfig();
         const step=this.overlaySource.active()?this.getState().result?.activeStep:undefined;
         const mouse=this.client.inputManager?{x:this.client.inputManager.mouseX,y:this.client.inputManager.mouseY}:undefined;
         if(config.showTextHighlight&&step?.choiceRules?.length)applyChoiceRules(this.client.widgetManager,step.choiceRules,config.textHighlightColor,mouse);
-        setQuestWorldMapPoint(this.client,config.showWorldMapPoint&&step?this.getDirection()?.target:undefined,config.targetOverlayColor);
+        this.setMapPoint(config.showWorldMapPoint?step?.mapPoint:undefined);
+    }
+    /** DetailedQuestStep.startUp/shutDown: one marker at the started step's defined point. */
+    private setMapPoint(tile: WorldTile | undefined): void {
+        const current = this.mapPoint?.getWorldPoint();
+        if (tile && current && current.x === tile.x && current.y === tile.y && current.plane === tile.plane) return;
+        if (!tile && !this.mapPoint) return;
+        if (this.mapPoint) this.worldMapPointManager.remove(this.mapPoint);
+        this.mapPoint = tile ? new QuestHelperWorldMapPoint(new WorldPoint(tile.x, tile.y, tile.plane), this.mapImages) : undefined;
+        if (this.mapPoint) this.worldMapPointManager.add(this.mapPoint);
+    }
+    /** DetailedQuestStep.renderMapArrows: with the minimap arrow on, the edge arrow points at the step. */
+    drawWorldMap(context: WorldMapOverlayContext): void {
+        if (!this.mapPoint || !this.getConfig().showMiniMapArrow) return;
+        const point = this.mapPoint.getWorldPoint();
+        const rotation = worldMapArrowRotation(context.bounds, context.worldToScreen(point.x, point.y, point.plane));
+        if (rotation !== null) this.mapPoint.rotateArrow(rotation);
+    }
+    /** QuestStep.getQuestImage: spriteManager.getSprite(SpriteID.SideiconsInterface.QUESTS, 0). */
+    private loadQuestImage(): HTMLCanvasElement | null {
+        if (typeof document === "undefined") return null;
+        try {
+            const index = this.client.cacheSystem?.getIndex(IndexType.DAT2.sprites);
+            const frame = index ? SpriteLoader.loadIntoIndexedSprites(index, SIDEICONS_INTERFACE_QUESTS)?.[0] : undefined;
+            return frame ? spriteToCanvas(trimToSubImage(frame)) : null;
+        } catch {
+            return null;
+        }
     }
     widgetOverlays(): WidgetOverlay[] { return this.isStarted() && this.isEnabled() ? this.overlays : []; }
     npcOutlines(): NpcOutline[] { return questNpcOutlines(this.overlaySource); }
@@ -140,9 +181,6 @@ export class QuestHelperPlugin extends Plugin {
     }
     /** Marks a sidebar section complete or incomplete (QuestStepPanel's lock box). */
     lockSection(section: number, locked: boolean): void { this.session.lockSection(section, locked); }
-    private refreshNavigation():void {
-        this.navigation.update(this.isStarted()&&this.isEnabled()&&Date.now()-this.lastSent<15000?this.getDirection():null);
-    }
     getConfig(): QuestHelperSettings {
         const c = this.configManager.getConfig(QuestHelperConfig);
         return {
@@ -205,6 +243,7 @@ export class QuestHelperPlugin extends Plugin {
     }
     protected async startUp(): Promise<void> {
         this.migrateLegacyConfig();
+        setQuestLocSizes(id => { const loc = this.client.locTypeLoader?.load(id); return loc ? [loc.sizeX, loc.sizeY] : [1, 1]; });
         this.session.engineConfig = () => this.engineConfig();
         // The quest bank tab (and its missing items) is evaluated while the bank is open, or by the
         // Grand Exchange for its item search.
@@ -213,7 +252,7 @@ export class QuestHelperPlugin extends Plugin {
         this.session.select(config.selectedQuest(), config.helperVariant() || undefined);
         this.nav = createQuestHelperNavigationButton(this);
         this.toolbar.addNavigation(this.nav);
-        this.cleanup.push(this.session.subscribe(() => {this.refreshHighlights();this.refreshNavigation();}));
+        this.cleanup.push(this.session.subscribe(() => {this.refreshHighlights();}));
         this.faulted = false;
     }
     protected async shutDown(): Promise<void> {
@@ -368,12 +407,12 @@ export class QuestHelperPlugin extends Plugin {
                 this.autoStart();
             }
             else if (data.type === "result") {
-                const wasComplete=this.getState().result?.status==='complete';
                 if(!this.session.accept(data))return;
                 this.reuse.accept(this.session.currentSession(), data.cached);
                 this.forwardPluginMessages();
+                // QuestManager.shutDownQuest: the quest just finished, so the sidebar goes back to the quest list.
+                if (this.getState().result?.status === "closed") { this.selectQuest(""); this.autoStart(); return; }
                 this.refreshBankTab();
-                if(!wasComplete&&this.getState().result?.status==='complete'&&this.nav)this.toolbar.openPanel(this.nav);
                 this.autoStart();
                 this.pendingSince = 0;
                 for (const request of this.getState().result?.requests ?? []) {
@@ -404,6 +443,7 @@ export class QuestHelperPlugin extends Plugin {
         if (!this.isStarted() || !this.isEnabled() || this.client.stateMachine.getState() !== 30)
             return;
         this.tick++;
+        this.arrowRender = (this.arrowRender + 1) % MAX_RENDER_SIZE;
         const account = this.client.localPlayerName;
         if (!account)
             return;
@@ -440,8 +480,7 @@ export class QuestHelperPlugin extends Plugin {
             else
                 return;
         }
-        if (now - this.lastSent < 1000)
-            return;
+        // Like RuneLite's onGameTick, every tick evaluates; only one evaluation is ever in flight.
         if (!this.getState().selected) {
             // No quest: the session only polls the catalog by tick (QuestHelperSession); the scene isn't read.
             this.events.clear();
@@ -455,7 +494,7 @@ export class QuestHelperPlugin extends Plugin {
                 this.requiredVarbits.add(id);
             const skills = getLatestSkills();
             if (!skills)
-                throw new Error("Waiting for server skill state.");
+                throw new QuestHelperWait("Waiting for server skill state.");
             const snapshot = collectQuestHelperSnapshot(this.client, this.tick, ClientState, skills.skills, this.requiredVarbits);
             for (const item of [...snapshot.inventory, ...snapshot.equipment])
                 this.itemDefinitionIds.add(item.id);
@@ -475,17 +514,18 @@ export class QuestHelperPlugin extends Plugin {
             this.refreshHighlights();
         }
         catch (error) {
-            this.session.fail(error instanceof Error ? error.message : "Quest Helper snapshot is unavailable.");
+            if (error instanceof QuestHelperWait) this.session.wait(error.message);
+            else this.session.fail(error instanceof Error ? error.message : "Quest Helper snapshot is unavailable.");
             this.highlights.clear();
         }
     }
-    /** QuestManager's autostart: a quest just started in game becomes the guide, if none is. */
+    /** QuestHelperPlugin.onChatMessage's autostart: a quest just started in game becomes the guide, if none is selected. */
     private autoStart(): void {
         const started = this.session.takeStartedQuests();
         const config = this.getConfig();
         if (!config.autoStartQuests || !started.length) return;
         const state = this.getState();
-        if (state.selected && state.result?.status !== "complete") return;
+        if (state.selected) return;
         const quest = state.catalog?.quests.find(q => q.questKey === started[0] && q.supported);
         if (!quest) return;
         this.selectQuest(quest.questKey, quest.helperVariant);
@@ -537,7 +577,7 @@ export class QuestHelperPlugin extends Plugin {
     }
     private detachSources(): void { for (const cleanup of this.cleanupSources)
         cleanup(); this.cleanupSources = []; }
-    private clearRuntime(): void { this.clearRoute(); setQuestWorldMapPoint(this.client, undefined, 0); this.detachSources(); this.events.clear(); this.assembly.clear(); this.highlights.clear(); this.navigation.clear(); this.snapshot = undefined; this.account = ""; this.knownBank = false; this.pendingSince = 0; this.lastSent = 0; this.requiredVarbits.clear(); this.itemDefinitionIds.clear(); this.objectDefinitionIds.clear(); this.npcDefinitionIds.clear(); }
+    private clearRuntime(): void { this.clearRoute(); this.setMapPoint(undefined); this.detachSources(); this.events.clear(); this.assembly.clear(); this.highlights.clear(); this.snapshot = undefined; this.account = ""; this.knownBank = false; this.pendingSince = 0; this.lastSent = 0; this.requiredVarbits.clear(); this.itemDefinitionIds.clear(); this.objectDefinitionIds.clear(); this.npcDefinitionIds.clear(); }
     private refreshHighlights(): void {
         const state = this.getState();
         const config = this.getConfig();

@@ -87,7 +87,7 @@ function createScene(api, common) {
     // Every step is a recorded tile: the cow walks over the fowl's and Malcolm's tiles (1754-1759) and, two tiles
     // wide, along the pen's fence, which our collision would not let it do.
     if (npc) {
-      npc.canWalkThroughNPCs = () => true;
+      npc.setFlag("movement:walk-through-entities");
       npc.setFlag(NOCLIP_FLAG, true);
     }
     state.cast[key] = npc;

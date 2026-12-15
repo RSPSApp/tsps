@@ -1,8 +1,10 @@
+import { HapticEvent, haptic, setHapticTouchSource } from "./input/Haptics";
 import { vec2 } from "gl-matrix";
 
 import { TouchInputAdapter } from "./input/TouchInputAdapter";
 import type { TouchItemDrag } from "./input/TouchGestureRecognizer";
 import { ClientState } from "./ClientState";
+import { afkLogoutMinutes, minimenuLongPressMs } from "./settings/allSettingsClient";
 
 /**
  * OSRS internal key code mapping table.
@@ -266,6 +268,13 @@ export interface InputMouseHandler {
  * - keyArray[128]: Key states (1=pressed, 0=released)
  * - charQueue: Queue of typed characters
  */
+/**
+ * UI frames a tap keeps its pointer position after the finger lifts: long enough for the press,
+ * the release and a menu the tap opens to be handled where it landed. The mobile client clears
+ * its active touch position on the input pass after the release in the same way.
+ */
+export const TOUCH_HOVER_RELEASE_FRAMES = 4;
+
 export class InputManager {
     private static readonly SYNTHETIC_MOUSE_SUPPRESS_MS = 700;
 
@@ -362,6 +371,14 @@ export class InputManager {
      */
     private lastInputTimeMs: number =
         typeof performance !== "undefined" ? performance.now() : Date.now();
+    /** Device option 23. 5 minutes until the AFK logout row says otherwise. */
+    private idleLogoutMs = 300_000;
+    /** When the logout was requested, so a later frame does not ask again until new input. */
+    private idleLogoutAtMs = -1;
+    /** After a refusal, wait out the combat hold before asking again. */
+    private idleLogoutRetryAtMs = 0;
+    /** Fired once when the idle window reaches zero. */
+    onIdleLogout?: () => void;
 
     /** Accumulated wheel delta for current frame */
     wheelDeltaY: number = 0;
@@ -479,6 +496,13 @@ export class InputManager {
     /** A stationary tap inside the real touchend event, where iOS permits keyboard focus. */
     onCanvasTouchTap?: (x: number, y: number) => void;
     /**
+     * True while something anchored at the pointer still needs it after a tap (an open menu
+     * closes when the pointer leaves it). Set by the client.
+     */
+    keepsTouchHover?: () => boolean;
+    /** UI frames until a lifted tap stops hovering where it landed; 0 when none is pending. */
+    private touchHoverReleaseAfterFrames = 0;
+    /**
      * True when the gesture starting here can open the soft keyboard. Its touch default is kept
      * so the browser delivers the compatibility click that Safari 27 requires for keyboard focus.
      */
@@ -535,6 +559,7 @@ export class InputManager {
     }
 
     init(element: HTMLElement) {
+        setHapticTouchSource(() => this.isTouch);
         if (this.element) {
             this.cleanUp();
         }
@@ -613,6 +638,7 @@ export class InputManager {
         // Hold LEFT for one UI frame so onPointerDown/Up both fire (see onFrameEnd).
         this.clickMode2 = ClickMode.LEFT;
         this.touchTapReleaseAfterFrames = 1;
+        this.touchHoverReleaseAfterFrames = TOUCH_HOVER_RELEASE_FRAMES;
         this.mouseX = x;
         this.mouseY = y;
     }
@@ -632,9 +658,13 @@ export class InputManager {
         // A quick tap may begin and end between UI frames; preserve its press for one frame.
         if (this.clickMode1 === ClickMode.LEFT) this.touchTapReleaseAfterFrames = 1;
         else this.clickMode2 = ClickMode.NONE;
+        // A tap on a draggable item ends here, not in applyTouchTap.
+        this.touchHoverReleaseAfterFrames = TOUCH_HOVER_RELEASE_FRAMES;
     }
 
     applyTouchLongPress(x: number, y: number): void {
+        // The long-press opens the minimenu on the next UI frame.
+        haptic(HapticEvent.MINIMENU_OPEN);
         this.clickX = x;
         this.clickY = y;
         this.clickTime = Date.now();
@@ -668,6 +698,7 @@ export class InputManager {
     }
 
     endTouchCameraDrag(): void {
+        this.touchHoverReleaseAfterFrames = TOUCH_HOVER_RELEASE_FRAMES;
         this.mouseWheelDown = false;
         this._dragStartX = -1;
         this._dragStartY = -1;
@@ -833,10 +864,21 @@ export class InputManager {
         });
         this.charQueue[this.writeIndex] = ch;
         this.writeIndex = (this.writeIndex + 1) & 0x7f;
-        this.idleTime = 0;
-        this.lastInputTimeMs = this.nowMs();
+        this.noteActivity();
         // Typed text (a paste, the mobile keyboard) is keyboard input.
         this.lastKeyTimeMs = this.lastInputTimeMs;
+    }
+
+    /** A key, click, wheel notch, or controller stick counts as activity. */
+    noteActivity(): void {
+        this.idleTime = 0;
+        this.lastInputTimeMs = this.nowMs();
+    }
+
+    /** Combat (and anything else) can refuse once. Ask again after that hold while still idle. */
+    noteIdleLogoutRefused(): void {
+        this.idleLogoutAtMs = this.lastInputTimeMs - 1;
+        this.idleLogoutRetryAtMs = this.nowMs() + 9_600;
     }
 
     /**
@@ -934,12 +976,22 @@ export class InputManager {
     }
 
     /**
-     * OSRS AFK logout window is 5 minutes (300s). CS2 scripts query remaining time in ms.
+     * Milliseconds left before the AFK logout. The row (device option 23) chooses 5 to 30 minutes.
      */
     getIdleLogoutRemainingMs(): number {
         const elapsed = Math.max(0, this.nowMs() - this.lastInputTimeMs);
-        const remaining = 300_000 - elapsed;
+        const remaining = this.idleLogoutMs - elapsed;
         return remaining > 0 ? remaining | 0 : 0;
+    }
+
+    /** The AFK logout row. A value outside 5, 10, 15, 20, 25 and 30 minutes stays at 5. */
+    setIdleLogoutMinutes(minutes: number): void {
+        this.idleLogoutMs = afkLogoutMinutes(minutes) * 60_000;
+    }
+
+    /** Minimenu long-press. 0 keeps the 600 ms hold. */
+    setMinimenuLongPressMs(ms: number): void {
+        this.touchAdapter.setConfig({ holdMs: minimenuLongPressMs(ms) });
     }
 
     private onGamepadConnected = (event: GamepadEvent) => {
@@ -1261,7 +1313,6 @@ export class InputManager {
     private onWheel = (event: WheelEvent) => {
         if (this.filterInput("mouseWheelMoved", event)) { event.preventDefault(); return; }
         event.preventDefault();
-        // mouse wheel input resets idle timer (prevents AFK logout while scrolling).
         this.idleTime = 0;
         this.lastInputTimeMs = this.nowMs();
         // Keyboard interface selection can park mouseX/Y on a focused control between
@@ -1323,6 +1374,7 @@ export class InputManager {
         this.lastInputTimeMs = this.nowMs();
         this.lastTouchInputTimeMs = this.lastInputTimeMs;
         this.isTouch = true;
+        this.touchHoverReleaseAfterFrames = 0;
 
         const game = this.gameTouches(event);
 
@@ -1361,6 +1413,8 @@ export class InputManager {
             keepsDefault = this.onCanvasTapKeepsDefault?.(x, y) ?? false;
         } catch {}
         this.keyboardClickPending = keepsDefault && widgetDrag === false;
+        const uiScale = (this.element as { __uiRenderScale?: number } | undefined)?.__uiRenderScale;
+        this.touchAdapter.setConfig({ pointerScale: typeof uiScale === "number" && uiScale > 0 ? uiScale : 1 });
         this.touchAdapter.onFingerDown(x, y, this.lastInputTimeMs, false, widgetDrag);
         if (!this.keyboardClickPending) event.preventDefault();
     };
@@ -1741,8 +1795,24 @@ export class InputManager {
             }
         }
 
+        // A finger that has lifted is not a resting cursor: without this the tapped button's
+        // mouse-over (its tooltip, its highlight) stayed until the next touch somewhere else.
+        if (this.touchHoverReleaseAfterFrames > 0 && --this.touchHoverReleaseAfterFrames === 0) {
+            const held = this.clickMode2 !== ClickMode.NONE || this.mouseWheelDown || this.touchWidgetDragging;
+            if (this.isTouch && !held && !this.keepsTouchHover?.()) {
+                this.mouseX = -1;
+                this.mouseY = -1;
+            }
+        }
+
         // Increment idle time
         this.idleTime++;
+        if (this.getIdleLogoutRemainingMs() === 0
+            && this.idleLogoutAtMs < this.lastInputTimeMs
+            && this.nowMs() >= this.idleLogoutRetryAtMs) {
+            this.idleLogoutAtMs = this.nowMs();
+            this.onIdleLogout?.();
+        }
     }
 
     /** @deprecated Use onFrameStart() for  */

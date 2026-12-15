@@ -46,6 +46,7 @@ test('a wave with one Ket-Zek is unchanged: wave 31 is one plain Ket-Zek', () =>
   assert.deepEqual(plugin.waveMonsters(31), [N.KET_ZEK]);
 });
 
+// The second Yt-MejKot is its twin, 3124, as every recorded pair is.
 test('the other monsters of the wave table are unchanged: wave 61 is one Ket-Zek and two Yt-MejKot', () => {
-  assert.deepEqual(plugin.waveMonsters(61), [N.KET_ZEK, N.YT_MEJKOT, N.YT_MEJKOT]);
+  assert.deepEqual(plugin.waveMonsters(61), [N.KET_ZEK, N.YT_MEJKOT, N.YT_MEJKOT_2]);
 });

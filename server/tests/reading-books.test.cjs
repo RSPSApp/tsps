@@ -422,3 +422,13 @@ test("reading the Cocktail guide over another open book keeps the guide working"
   pressIndexed(player, 103); // the Wizard Blizzard link still turns the page
   assert.equal(state.texts.get(indexed(45)), "<col=000080>Wizard Blizzard");
 });
+
+test("another indexed book replacing the open Cocktail guide still clears busy and the pose on close", () => {
+  const { player, state } = reader();
+  itemActions.get("Cocktail guide").Read({ player });
+  // Same interface (680), so nothing closes and no interface:closed fires for the swap.
+  runtime.openIndexedBook(player, { title: "Diary", spreads: [[["Left"], ["Right"]]], spreadOf: () => 0 });
+  for (const handler of events.get("interface:closed") ?? []) handler({ player, interfaceId: INDEXED });
+  assert.deepEqual(state.varbits.at(-1), [BUSY, 0], "busy is cleared once the replacing book closes");
+  assert.equal(state.animations.at(-1), -1, "the reading pose is cleared too");
+});

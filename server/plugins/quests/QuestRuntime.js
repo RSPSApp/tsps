@@ -728,7 +728,10 @@ function showBookPage(player) {
 function openIndexedBook(player, { title, spreads, spreadOf, reading }, onClose) {
   if (!spreads.length) return;
   closeOtherModal(player, INDEXED_BOOK_GROUP);
-  openBooks.set(player, { indexed: true, reading: reading === true, title, spreads, spreadOf, page: 0, onClose });
+  // Another indexed book shares interface 680, so opening over the guide closes nothing and no
+  // interface:closed fires; the replacing book inherits the duty to clear busy and the pose.
+  const wasReading = openBooks.get(player)?.reading === true;
+  openBooks.set(player, { indexed: true, reading: reading === true || wasReading, title, spreads, spreadOf, page: 0, onClose });
   if (reading) {
     player.getPacketSender().sendVarbit?.(BUSY_VARBIT, 1);
     readingAnimation(player, BOOK_READ_ANIMATION);

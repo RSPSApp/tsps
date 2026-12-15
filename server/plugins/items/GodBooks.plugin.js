@@ -30,7 +30,9 @@ const MESSAGES = {
 let core;
 let pluginApi;
 /** Players mid-sermon: a second Preach is ignored until the last line. */
-const sermons = new WeakSet();
+// The task key of each player's running sermon: tasks are cancelled by key, so one sermon's lines
+// can be dropped (a logout, a rowboat) without leaving Preach blocked.
+const sermons = new WeakMap();
 const gods = Object.entries(data.gods).map(([name, god], index) => ({ name, index, ...god }));
 const godByDamaged = new Map(gods.map((god) => [god.damaged, god]));
 const godByComplete = new Map(gods.map((god) => [god.complete, god]));
@@ -60,7 +62,7 @@ function messageBox(player, text) {
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text), new EndDialogue(1)));
 }
 
-/** Check on a damaged book: the pages placed and missing, in a message box (no recording of Check, so no chat line). */
+/** Check on a damaged book: the pages placed and missing, in a message box (recorded; the chat line is the box's own echo). */
 function checkPages({ player, itemId }) {
   const god = godByDamaged.get(itemId);
   if (!god) return false;
@@ -124,14 +126,15 @@ function sermon(god, passage, player) {
     player.sendMessage(MESSAGES.noSpecial);
     return;
   }
-  sermons.add(player);
+  const key = {};
+  sermons.set(player, key);
   const sender = player.getPacketSender();
   const lines = god.passages[passage];
   player.performAnimation(new core.Animation(god.preachSequence));
   sender.sendVarbit(BUSY_VARBIT, 1);
   lines.forEach((line, index) => {
     const last = index === lines.length - 1;
-    core.TaskManager.submit(new core.CountdownTask(player, LINE_TICKS[index], () => {
+    core.TaskManager.submit(new core.CountdownTask(key, LINE_TICKS[index], () => {
       player.forceChat(line);
       if (!last) return;
       player.decrementSpecialPercentage(SPECIAL_COST);
@@ -143,14 +146,22 @@ function sermon(god, passage, player) {
   });
 }
 
+/** A sermon's lines are dropped with the player's tasks; forget it so Preach works again. */
+function stopSermon({ player }) {
+  const key = sermons.get(player);
+  if (key) core.TaskManager.cancelTasks(key);
+  sermons.delete(player);
+}
+
 module.exports = {
   name: "GodBooks",
   description: "Adding pages to the damaged god books, checking which are missing, and preaching from the complete books.",
   members: true,
-  _test: { initialize, checkPages, addPage, preach, sermon, missingText, pagesOf, PAGES_ATTRIBUTE, MESSAGES },
+  _test: { stopSermon, initialize, checkPages, addPage, preach, sermon, missingText, pagesOf, PAGES_ATTRIBUTE, MESSAGES },
   register(api) {
     api.onServerStartup(initialize.bind(null, api));
     api.persistAttribute(PAGES_ATTRIBUTE, 0);
+    api.onPlayerLogout(stopSermon);
     api.onItemAction("Damaged book", { Check: checkPages });
     for (const god of gods) {
       api.onItemAction(god.bookName, { Preach: preach, Read: preach });

@@ -71,3 +71,33 @@ test("completing a book tells Jossik, who then returns it complete", (t) => {
   assert.equal(player.getAttribute("jossik:completed-books") & 1, 1);
   assert.equal(player.getAttribute("jossik:unlocked-books") & 1, 1);
 });
+
+test("cancelling the player's tasks (a rowboat) does not drop the sermon or block Preach", (t) => {
+  const { player } = actor(t);
+  const said = [];
+  t.mock.method(player, "forceChat", (line) => said.push(line));
+  plugin._test.sermon(HOLY, "Preach", player);
+  tick(2);
+  core.TaskManager.cancelTasks(player);
+  tick(8);
+  assert.equal(said.length, 3, "all three lines are said");
+  assert.equal(player.getSpecialPercentage(), 75);
+  plugin._test.sermon(HOLY, "Preach", player);
+  tick(8);
+  assert.equal(player.getSpecialPercentage(), 50, "a new sermon can start");
+});
+
+test("logging out mid-sermon drops its lines and the guard", (t) => {
+  const { player } = actor(t);
+  const said = [];
+  t.mock.method(player, "forceChat", (line) => said.push(line));
+  plugin._test.sermon(HOLY, "Preach", player);
+  tick(2);
+  plugin._test.stopSermon({ player });
+  tick(8);
+  assert.ok(said.length < 3, "the remaining lines are dropped");
+  assert.equal(player.getSpecialPercentage(), 100, "an unfinished sermon costs nothing");
+  plugin._test.sermon(HOLY, "Preach", player);
+  tick(8);
+  assert.equal(player.getSpecialPercentage(), 75);
+});

@@ -562,7 +562,7 @@ Node built-ins: no game classes, no `api.core`. Players and NPCs reach it
 as handles, opaque values only `sdk` reads (`sdk.hitpoints(handle)`,
 `sdk.target(handle)`). `tests/bot-scripts-sdk-only.test.cjs` holds every script to that.
 Code outside the scripts that writes the engine's state (a minigame naming a bot's target) stores
-a handle (`BotServer.handleOf(player)`).
+a handle (`ClientRules.handleOf(player)`).
 
 **Clicks.** Every effect the engine has on the game is a client click through the bot's SDK
 (`scripts/pvp/PvpEffects.BotScripts.js`): prayer buttons, Eat and Drink, Wield, Attack on a player
@@ -694,7 +694,7 @@ from those and from constants only. Steps:
    the cache and map instead (`static`).
 2. **Record it.** For a `state` method add its entry to `records` in `ClientView.PlayerSdk.js`, so the mirror keeps what the client was last sent.
    For an entity in view (a player or NPC) add the field the client draws to `ClientScene.PlayerSdk.js` (the whitelist), never the server object.
-3. **Write the read** in `Server.PlayerSdk.js` from the mirror or scene (`#clientState`, `#ownScene`, `#shown`), and name it in `CLIENT_READS` and in
+3. **Write the read** in `Rules.PlayerSdk.js` from the mirror or scene (`#clientState`, `#ownScene`, `#shown`), and name it in `CLIENT_READS` and in
    exactly one `READ_SOURCES` category (`packets`, `static`, `rule`, `own`). `tests/player-sdk-read-sources.test.cjs` fails otherwise and allows no `server`.
 4. **Decide what a script may ask of others**: `OWN_ONLY` (throws for another player), `NOT_SHOWN` (answers "no"), or on screen only.
 5. **Document and regenerate**: a doc comment on the method, `node scripts/player-sdk-api.cjs` (API.md), `SURFACE_RECORD=1 node --test tests/player-sdk-surface.test.cjs`
@@ -736,3 +736,38 @@ banks, anvils, ranges, altars. It is static placement read from the server's own
 ## Coverage of the write side (clicks)
 
 Every message a client can send in play has a click in the SDK, or a named reason it has none: `tests/player-sdk-click-coverage.test.cjs` fails on a new `ClientMessage` type (`ClientProtocol.ts`) that is neither built in `plugins/player-sdk` nor listed there with its reason (session messages, admin-only teleports, messages that share a server handler with a click we have). The generic fallback is `sdk.send(message)`.
+
+## File layout: one place per kind
+
+Every file in `plugins/player-sdk/` has one job. There is no "server" layer any more: the old `Server.PlayerSdk.js` / `BotServer`
+(the `sdk.server` of the first design) is now `Rules.PlayerSdk.js` / `ClientRules`, and its methods are the client reads and rules of `sdk`.
+
+| Kind (see `API.md`) | File | What it holds |
+| --- | --- | --- |
+| **State a client holds** | `ClientView.PlayerSdk.js`, `ClientWidgets.PlayerSdk.js`, `ClientScene.PlayerSdk.js`, `ClientWorld.PlayerSdk.js` | The packet mirror (inventory, skills, varps, chat, prompts, shop and trade packets, widgets), the client scene (players and NPCs in view), and the world around the player built from them |
+| **Reads** (raw) | `Sdk.PlayerSdk.js` (`getX` / `isX`) | One read per thing a client shows, answered from the mirror, the scene, or the cache and map |
+| **Rules** (derived reads) | `Rules.PlayerSdk.js` (`ClientRules`) | `canAttack`, `maxHit`, `inMulti`, `canWear`... computed from client inputs only (pure rules take plain inputs, the client side feeds them) |
+| **Clicks** (raw writes) | `Messages.PlayerSdk.js` builders + `sdk.send*` in `Sdk.PlayerSdk.js` | Exactly the message a client sends; builders read the mirror, never the live player |
+| **Routines** (derived writes) | `PlayerActions.PlayerSdk.js`, `Movement.PlayerSdk.js`, `Travel.PlayerSdk.js` | Clicks and waits composed |
+| Admin views (never a script) | `WorldLists.PlayerSdk.js` | The server's own lists around a player: the agent MCP's context, and the source `ClientWorld` projects objects and ground stacks from |
+
+### Where each live fact comes from
+
+* **Own inventory, equipment, skills, run energy, special attack, prayers, quick prayers, shop, trade, creation menu, dialogue, prompts**: the packets the server
+  sent the client (`ClientView` records, `ClientWidgets` wire tap). The shop is the `SHOP_OPEN` packet (stock, prices, currency), the trade is `TRADE_OPEN` /
+  `TRADE_UPDATE` (both offers, accept flags), a dialogue is the mounted chatbox group with its texts, heads and option list (client script 58).
+* **Own tile and plane, other players, NPCs**: the client scene (`ClientScene`), reduced to what a client draws.
+* **Map objects, ground stacks**: the cache and the map for names and options; the live lists are the server's, projected to the fields the packets carry,
+  because headless bots are never sent the per-player world packets (loc changes, ground items).
+* **Rules** (`canAttack`, `inLevelRange`, `inMulti`, `maxHit`, `attackReach`, `canWear`, `canPray`, `canCast`): pure functions over those inputs. `canAttack` is
+  the strict client rule (the target is a live player in view, not oneself, nobody else fighting either outside multi, and PvP ground by Wilderness level,
+  the PvP world tag or an "Attack" player option); teams and arenas are the script's (the minigame scripts use capes, `otherTeam`). `maxHit` is the wiki
+  formula without gear set effects.
+
+### What still reads a live server object, and why
+
+`tests/player-sdk-no-server-reads.test.cjs` holds a ceiling for each, and a new use fails it:
+
+* the instance map layer (`getTemplateTile`, `getInstanceTile`, `#region`): the client's region rebuild decides which map it draws, and headless bots are not sent it;
+* finding the SDK's own player object, and the agent MCP / bot host fallbacks (they act on any player; a script never takes them);
+* own-player actions that are not client clicks (`HACKS`): they throw for a script.

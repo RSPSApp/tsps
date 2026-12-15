@@ -2,9 +2,10 @@
 
 const { lastNpcAnimation } = require("./ClientView.PlayerSdk");
 
-// The part of the world a player's client is shown: NPCs, players, map objects and ground items
-// within `radius` tiles, on the player's plane and in their private area (an instance, a boat
-// deck). Read from the server on demand, nothing is cached.
+// The server's own lists of NPCs, map objects, ground items and players around a player, read on demand (nothing is cached). Scripts never
+// see these lists: the SDK reads (ClientWorld) take the client scene for NPCs and players and only project this module's objects and ground
+// stacks to the fields the client's packets carry, because headless bots are not sent those packets. The agent MCP's context (an admin
+// view of any player) reads all of it.
 
 const tile = (location) => ({ x: location.getX(), y: location.getY(), z: location.getZ() });
 

@@ -95,13 +95,13 @@ class PlayerSDK {
    * @param {Function} [options.emit] the plugin api's emitCustomEvent, for reads other plugins answer
    * @param {boolean} [options.immediate] every click acts at once, inside the caller's tick (sendNow)
    * @param {object} [options.owner] the player itself, for a server bot's own client (sdk.admin.client)
-   * @param {boolean|"any"} [options.allowServer] grants sdk.admin: true for the bot-script runtime
+   * @param {boolean|"any"} [options.allowAnyPlayer] grants sdk.admin: true for the bot-script runtime
    *   (server bots only), "any" for code the agent MCP runs (execute_code, run_plan: any player);
    *   never the MCP's player tools, a client or a sandbox
    */
-  constructor({ core, username, execution = null, emit = null, immediate = false, owner = null, allowServer = false }) {
+  constructor({ core, username, execution = null, emit = null, immediate = false, owner = null, allowAnyPlayer = false }) {
     this.core = core;
-    this.allowServer = allowServer;
+    this.allowAnyPlayer = allowAnyPlayer;
     this.owner = owner;
     this.emit = emit;
     this.username = username;
@@ -137,8 +137,8 @@ class PlayerSDK {
    * is `sdk` (what a client sees and does) and nothing more. There is no `sdk.admin`.
    */
   get admin() {
-    if (this.allowServer !== "any") throw new Error("sdk.admin is for the agent MCP's code; a script uses sdk, which is what a client sees and does (docs/agents/bot-scripts.md)");
-    return serverViewOf(this);
+    if (this.allowAnyPlayer !== "any") throw new Error("sdk.admin is for the agent MCP's code; a script uses sdk, which is what a client sees and does (docs/agents/bot-scripts.md)");
+    return rulesOf(this);
   }
 
   /**
@@ -277,7 +277,7 @@ class PlayerSDK {
       area: this.#area(p),
       busy: this.#activity(p),
       open: this.#waitingOn(p),
-      movementBlocked: serverViewOf(this).movementBlocked(serverViewOf(this).self()) === true,
+      movementBlocked: rulesOf(this).movementBlocked(rulesOf(this).self()) === true,
     };
   }
 
@@ -1555,18 +1555,18 @@ function templateTile(player, x, y, z) {
 }
 
 /** The server object the client reads delegate to: the own player's for a script, any player's for the MCP. */
-function serverViewOf(sdk) {
-  if (!sdk.botServer) {
-    const { BotServer } = require("./Server.PlayerSdk");
-    sdk.botServer = new BotServer(sdk.core, sdk.username, sdk.owner, { actor: sdk.allowServer === "any" ? "any" : "self" });
+function rulesOf(sdk) {
+  if (!sdk.rules) {
+    const { ClientRules } = require("./Rules.PlayerSdk");
+    sdk.rules = new ClientRules(sdk.core, sdk.username, sdk.owner, { actor: sdk.allowAnyPlayer === "any" ? "any" : "self" });
   }
-  return sdk.botServer;
+  return sdk.rules;
 }
 
 // The client-visible reads (Reads.PlayerSdk.CLIENT_READS) are methods of sdk itself.
-installClientReads(PlayerSDK.prototype, serverViewOf);
+installClientReads(PlayerSDK.prototype, rulesOf);
 
 module.exports = {
-  serverViewOf, PlayerSDK, templateTile, ExecutionStopped, toRegex, isRegExp, pickByName, readDialogue, prayerNames, describe,
+  rulesOf, PlayerSDK, templateTile, ExecutionStopped, toRegex, isRegExp, pickByName, readDialogue, prayerNames, describe,
   DEFAULT_RADIUS, MAX_SCAN_RADIUS, DEFAULT_WAIT_TICKS,
 };

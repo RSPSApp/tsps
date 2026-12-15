@@ -26,7 +26,7 @@ const { WeaponInterfaceManager } = require("../dist/game/content/combat/WeaponIn
 const { RegionManager } = require("../dist/game/collision/RegionManager");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const Effects = require("../plugins/bots/bot-scripts/pvp/PvpEffects.BotScripts");
-const { asTurn, playerServer } = require("../plugins/player-sdk/Server.PlayerSdk");
+const { asTurn, playerServer } = require("../plugins/player-sdk/Rules.PlayerSdk");
 
 // The reference every click is held to: the PvP brain's effects as it made them before they
 // were clicks (the game's handlers, called directly), recording its own trace.

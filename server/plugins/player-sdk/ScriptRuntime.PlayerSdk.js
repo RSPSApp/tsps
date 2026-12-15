@@ -25,7 +25,7 @@ function startScript({ username, script, params = {}, createSdk, kind = "script"
   const resolved = resolveParams(script, params);
   return Runner.start({
     // The MCP's run_plan may use sdk.admin on any player, as its execute_code does.
-    username, createSdk: (options) => createSdk({ ...options, allowServer: origin === "mcp" ? "any" : true }), kind, name: script.id, params: resolved, origin, timeoutMs,
+    username, createSdk: (options) => createSdk({ ...options, allowAnyPlayer: origin === "mcp" ? "any" : true }), kind, name: script.id, params: resolved, origin, timeoutMs,
     run: (sdk, actions, log, runParams, state) => runScript(script, { sdk, actions, log, state, params: runParams, lookup: getScript, username }),
   });
 }
@@ -40,7 +40,7 @@ function startTurnScript({ username, script, params = {}, createSdk, origin = nu
   let state = null;
   const execution = Runner.start({
     username, kind: "script", name: script.id, params: resolved, origin, timeoutMs: Infinity,
-    createSdk: (options) => createSdk({ ...options, immediate: true, allowServer: true }),
+    createSdk: (options) => createSdk({ ...options, immediate: true, allowAnyPlayer: true }),
     run: (sdk, actions, log, runParams, carried, run) => new Promise((resolve, reject) => {
       const ctx = { sdk, actions, log, state: carried, params: runParams, script: script.id, turn: 0,
         runScript: (id, childParams = {}) => {
@@ -148,8 +148,8 @@ function scriptAction(script, createSdk, { params: fixedParams = null } = {}) {
       const moved = signature !== run.signature;
       run.signature = signature;
       if (moved || !script.progress) return moved;
-      const { BotServer, coreApi } = require("./Server.PlayerSdk");
-      return script.progress(new BotServer(coreApi(), ctx.player.getUsername(), ctx.player)) === true;
+      const { ClientRules, coreApi } = require("./Rules.PlayerSdk");
+      return script.progress(new ClientRules(coreApi(), ctx.player.getUsername(), ctx.player)) === true;
     },
     stop(ctx) {
       const run = runs.get(ctx.player);

@@ -6,7 +6,7 @@ const ClientView = require("./ClientView.PlayerSdk");
 const Runner = require("./Runner.PlayerSdk");
 const Scripts = require("./Script.PlayerSdk");
 const { startScript, scriptAction } = require("./ScriptRuntime.PlayerSdk");
-const ServerFacts = require("./Server.PlayerSdk");
+const ServerFacts = require("./Rules.PlayerSdk");
 const { bindCoreApi } = require("./Core.PlayerSdk");
 
 // The player SDK (docs/player-sdk.md): `sdk` (PlayerSDK) reads what one player's client shows and
@@ -27,17 +27,17 @@ function bindApi(api) {
 }
 
 /** An `{ sdk, actions }` pair driving `username`; `execution` lets a runner stop or hold its waits. */
-function createSdk({ username, execution = null, immediate = false, allowServer = false }) {
+function createSdk({ username, execution = null, immediate = false, allowAnyPlayer = false }) {
   if (!pluginApi) throw new Error("PlayerSdk is not registered yet");
   const sdk = new PlayerSDK({
-    core: pluginApi.core, username, execution, immediate, allowServer,
+    core: pluginApi.core, username, execution, immediate, allowAnyPlayer,
     emit: (name, payload) => pluginApi.emitCustomEvent(name, payload),
   });
   return { sdk, actions: new PlayerActions(sdk) };
 }
 
 function answerCreate(event) {
-  // A client SDK: an event cannot ask for sdk.admin (allowServer is the script runtime's alone).
+  // A client SDK: an event cannot ask for sdk.admin (allowAnyPlayer is the script runtime's alone).
   Object.assign(event, createSdk({ username: event.username, execution: event.execution ?? null, immediate: !!event.immediate }));
 }
 
@@ -55,7 +55,7 @@ function answerRun(event) {
     // The agent MCP's own code (execute_code, interject) gets sdk.admin on any player: the MCP
     // can change any account anyway. A sandboxed run never sees it (Sandbox.PlayerSdk's API).
     const mcp = event.origin === "mcp" && event.sandbox !== true;
-    event.execution = Runner.start({ ...event, createSdk: mcp ? (options) => createSdk({ ...options, allowServer: "any" }) : createSdk });
+    event.execution = Runner.start({ ...event, createSdk: mcp ? (options) => createSdk({ ...options, allowAnyPlayer: "any" }) : createSdk });
   } catch (error) {
     // Code that doesn't compile, say: the caller reports it (a hook's throw only reaches the log).
     event.error = error?.message ?? String(error);
@@ -141,6 +141,7 @@ module.exports = {
   createSdk,
   register(api) {
     bindApi(api);
+    // Every player's client view is recorded from login, so a read never misses what was sent before the SDK first looked.
     api.onCustomEvent("sdk:create", answerCreate);
     api.onCustomEvent("sdk:run", answerRun);
     api.onCustomEvent("sdk:status", answerStatus);

@@ -202,7 +202,7 @@ function runScript(script, options) {
   // The whole run is its player's turn: shared modules asking turnServer() get this script's own
   // server, which acts only on this player (one script = one player's brain).
   const sdk = options.sdk;
-  return asTurn(() => (sdk?.allowServer ? require("./Sdk.PlayerSdk").serverViewOf(sdk) : null), () => runScriptHere(script, options));
+  return asTurn(() => (sdk?.allowAnyPlayer ? require("./Sdk.PlayerSdk").rulesOf(sdk) : null), () => runScriptHere(script, options));
 }
 
 async function runScriptHere(script, { sdk, actions, log, state, params = {}, lookup, depth = 0, until = Infinity, username = null }) {

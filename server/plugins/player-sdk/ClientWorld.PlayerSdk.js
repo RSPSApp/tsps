@@ -32,7 +32,7 @@ function clientWorld(core, p, radius) {
   // Map objects and ground stacks: headless bots are never sent the per-player world packets (loc changes, ground items), so these two
   // lists are the server's own, projected to the fields the client's packets carry (LOC_ADD_CHANGE: id, tile, shape, rotation; GROUND_ITEMS:
   // item, amount, tile) plus the cache's name and options. Same rule as ClientScene's NPC and player lists.
-  const lists = require("./Scene.PlayerSdk").scene(core, p, radius, { npcs: false, players: false });
+  const lists = require("./WorldLists.PlayerSdk").scene(core, p, radius, { npcs: false, players: false });
   const objects = lists.objects.map(({ spawnedBy, ...object }) => object);
   const groundItems = lists.groundItems;
 

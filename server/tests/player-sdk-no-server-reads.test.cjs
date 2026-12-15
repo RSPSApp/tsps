@@ -7,15 +7,15 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const source = fs.readFileSync(path.join(__dirname, "../plugins/player-sdk/Server.PlayerSdk.js"), "utf8");
+const source = fs.readFileSync(path.join(__dirname, "../plugins/player-sdk/Rules.PlayerSdk.js"), "utf8");
 
 test("reads do not ask the server what interfaces are open", () => {
   for (const banned of ["getOpenSubInterfaces", "isSubInterfaceOpen", "Bank.isOpen", "getFrameUpdater", "interfaceTextMap"]) {
-    assert.equal(source.includes(banned), false, `Server.PlayerSdk.js uses ${banned}: read it from the widget model instead`);
+    assert.equal(source.includes(banned), false, `Rules.PlayerSdk.js uses ${banned}: read it from the widget model instead`);
   }
 });
 
-// A ratchet over the raw SDK (Sdk.PlayerSdk.js) and the rules (Server.PlayerSdk.js): the live server objects they may still touch, with the
+// A ratchet over the raw SDK (Sdk.PlayerSdk.js) and the rules (Rules.PlayerSdk.js): the live server objects they may still touch, with the
 // most each file may use and why. A new use fails this test; lower a ceiling when one goes. Every entry is either plumbing (finding the
 // player's own object), a fallback branch taken only by the agent MCP and the bot host (never by a script), or the instance map layer.
 const read = (name) => fs.readFileSync(path.join(__dirname, "../plugins/player-sdk", name), "utf8");
@@ -27,7 +27,7 @@ const CEILINGS = {
     [/World\.getPlayerByName/g, 2, "finding the SDK's own player object (identity plumbing)"],
     [/getHitpoints\(\)|getMovementQueue|getCombat\(\)|getDialogueManager|getTrading|getInterfaceId|ShopManager|TaskManager/g, 0, "live player state: read the mirror instead"],
   ],
-  "Server.PlayerSdk.js": [
+  "Rules.PlayerSdk.js": [
     [/getPrivateArea/g, 2, "#region: the instance map layer"],
     [/World\.getPlayerByName/g, 10, "finding the script's own player and, for the agent MCP, any player (handles)"],
     [/getNearbyPlayersForUpdate/g, 1, "nearbyPlayers fallback for the agent MCP and the bot host"],

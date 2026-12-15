@@ -67,7 +67,7 @@ Rules that follow, all enforced by tests:
 
 - **There are no server hacks left in any script, and they cannot come back.** Every own-player action that is not a
   client click (`resetCombat`, `setFollowing`, `queueRoute`, `holdMovement`, `approachObject`, ...) **throws for a script**
-  (`HACKS` in `Server.PlayerSdk.js`; the agent MCP and the bot host are not scripts). Walk, follow, attack and stand still
+  (`HACKS` in `Rules.PlayerSdk.js`; the agent MCP and the bot host are not scripts). Walk, follow, attack and stand still
   are client clicks (`PvpEffects.walkToward / follow / attack / stand`, `walkToward` in the skilling steps).
   `tests/bot-scripts-no-server-hacks.test.cjs` also fails on any call in a script file (its fixture is `{}`).
 - **There is no `sdk.server`.** A script is given `sdk` and nothing else; the reads it needs are methods of `sdk`
@@ -76,7 +76,7 @@ Rules that follow, all enforced by tests:
   spawning, acting on any player) belongs to the agent MCP's code alone and throws for a script. Which names are
   client reads is `CLIENT_READS` in `server/plugins/player-sdk/Reads.PlayerSdk.js`; **add a new read to `sdk`
   only if a player could see it** (a test classifies every method). `tests/player-sdk-surface.test.cjs` fails when a
-  script names `sdk.plan`, `sdk.admin`, `sdk.server` or an own-player hack, and when a BotServer method is not classified.
+  script names `sdk.plan`, `sdk.admin`, `sdk.server` or an own-player hack, and when a ClientRules method is not classified.
 - **Facts no client could know** (is that player a bot, which instance, where a wreck rose, a contract's work list) are
   `PLAN_READS`: **not on `sdk`, and no script can read them. There are no hidden reads and no debt.** Only the plan's side (the bots
   host, `plugins/bots/Briefing.Bots.js`) reads them, to write the script's **briefing** parameter. **Order of choice (prefer the earliest):

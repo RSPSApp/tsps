@@ -2,7 +2,7 @@ const { z } = require("zod");
 // What a player's client was told (messages, client updates) and the scene it shows are the
 // player SDK's (plugins/player-sdk); the tools here read them the same way scripts do.
 const { track, takeMessages: takeTrackedMessages, takeClient: takeTrackedClient } = require("../../player-sdk/ClientView.PlayerSdk");
-const { scene, tile } = require("../../player-sdk/Scene.PlayerSdk");
+const { scene, tile } = require("../../player-sdk/WorldLists.PlayerSdk");
 
 // Shared helpers for the AgentMcp tool files: finding and driving players, waiting for them to
 // finish, and resolving things by name.

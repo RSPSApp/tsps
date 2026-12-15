@@ -78,12 +78,14 @@ const READ_SOURCES = {
   packets: [
     "inventory", "itemAmount", "inventorySlot", "inventoryFull", "hitpoints", "level", "experience", "maxLevel", "runEnergy", "running",
     "specialEnergy", "specialActive", "equipment",
+    "name", "index", "npcId", "location", "isPlayer", "nearbyPlayers", "localPlayers", "healthRatio", "overheadPrayers", "interacting", "npcsNear",
+    "online", "connected", "playerNamed", "dying", "teleporting", "forceMoving", "frozen", "prayerActive", "prayersOn", "autoRetaliate",
   ],
   static: [
     "generalStoreShop", "presetsLoadButton", "wildernessHotspots", "npcClusters", "npcClusterKeys", "agilityCourses",
     "slayerTaskMonsters", "objectSites", "salvageSites", "fishingTool", "fireNames", "logIds",
     "smeltingRecipe", "catalogObjectIds", "tileBlocked", "water", "nearestIndexedObject", "objectExists", "objectOptions",
-    "objectsNamed", "bankBooths", "worldTag", "questComplete",
+    "objectsNamed", "bankBooths", "worldTag", "questComplete", "findObjects", "objectOnRoute",
   ],
   rule: [
     "canAttack", "canWear", "canCast", "canPray", "canTeleport", "canBurn", "bestTool", "cookable", "fishingOption", "fireTileClear",
@@ -91,15 +93,16 @@ const READ_SOURCES = {
     "strengthBonus", "attackReach", "attackDelay", "attackReadyIn", "membersWorld", "membersArea", "inWilderness", "wildernessTile",
     "wildernessLevel", "wildernessLevelAt", "worldCycle", "measure", "inMulti", "agilityLap",
   ],
-  own: ["client", "forceChat", "setAttribute", "attribute", "log"],
+  own: ["self", "client", "forceChat", "setAttribute", "attribute", "log"],
   server: [
-    "name", "index", "npcId", "online", "connected", "location", "playerNamed", "self", "isPlayer", "nearbyPlayers", "localPlayers",
-    "healthRatio", "overheadPrayers", "teleporting", "forceMoving", "busy", "dying", 
-    "runToggled", "frozen", "spellbook", "bankAmount", "bankItems", "presetsOpen",
-    "autoRetaliate", "clanChannel", "target", "attacker", "interacting", "following", "combatFollowing", "combatStyle",
+    "target",
+    
+    "busy", 
+    "runToggled", "spellbook", "bankAmount", "bankItems", "presetsOpen",
+    "clanChannel", "attacker", "following", "combatFollowing", "combatStyle",
     "weaponInterface", "staffEquipped", "castingSpell", "autocastSpell", "specialQueued", "special", 
-    "specialStyle", "presetAutocastSpell", "prayerActive", "prayersOn", "hasVengeance", "vengeanceReady", "teleblocked", "walkQueue",
-    "walkQueueSize", "findObjects", "objectOnRoute", "npcsNear", "skillActive", "sailing", "timerActive", "timerTicksLeft",
+    "specialStyle", "presetAutocastSpell", "hasVengeance", "vengeanceReady", "teleblocked", "walkQueue",
+    "walkQueueSize", "skillActive", "sailing", "timerActive", "timerTicksLeft",
   ],
 };
 

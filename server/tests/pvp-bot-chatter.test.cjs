@@ -622,6 +622,9 @@ for (const [name, seenBy, canEngage, taunts] of [
     };
     const bot = player('bot', true), human = player('human'), victim = player('victim', true);
     Briefing.set('bot', { bots: ['bot', 'victim'] });
+    // The three stand together, in each other's view (the client scene is built from the world's neighbourhood query).
+    const { World } = require('../dist/game/World');
+    t.mock.method(World, 'getNearbyPlayersForUpdate', () => [bot, human, victim]);
     DamageMemory.reset();
     const { BotServer: Seen } = require('../plugins/player-sdk/Server.PlayerSdk');
     for (const attacker of seenBy) DamageMemory.note('victim', attacker, Date.now(), Seen.handleOf(attacker === 'bot' ? bot : human));

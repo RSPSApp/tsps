@@ -325,6 +325,14 @@ function track(player, World) {
   // What the client holds from the start (login sent it before anything was recorded): skills, run orb, special bar.
   for (const skill of core?.Skill?.values?.() ?? []) remember(skill);
   rememberRun();
+  // The prayer tab and the combat tab as login drew them: each lit prayer's varbit (or its bit of the Ruinous mask), retaliate.
+  const lit = player.getPrayerActive?.() ?? [];
+  let ruinous = 0;
+  for (const data of core?.PrayerData?.prayerData?.values?.() ?? []) {
+    if (data.ruinousBit >= 0) { if (lit[data.prayerId]) ruinous |= 1 << data.ruinousBit; } else state.client.varbits[data.configId] = lit[data.prayerId] ? 1 : 0;
+  }
+  state.client.varbits[core?.PrayerHandler?.RUINOUS_ACTIVE_VARBIT ?? 14827] = ruinous;
+  state.client.varps[172] = player.autoRetaliateReturn?.() ? 0 : 1;
   state.specialEnergy = Number(player.getSpecialPercentage?.() ?? 0);
   state.widgetItems.set(EQUIPMENT_WIDGET, itemList(player.getEquipment?.()?.getItems?.() ?? []));
   // Its inventory as last sent (login sent it before anything was recorded).
@@ -365,6 +373,11 @@ function clientSkill(player, World, skill) {
   return track(player, World).skills.get(skill.getIndex?.() ?? skill) ?? { level: 0, max: 0, xp: 0 };
 }
 
+/** Whether this player's client is being recorded (a player nobody drives is not). */
+function isTracked(player) {
+  return tracked.has(player);
+}
+
 // The core API, for the private-message text decode; set by PlayerSdk.plugin.js at register.
 let core = null;
 function setCore(value) { core = value; }
@@ -401,5 +414,5 @@ function takeClient(player, World) {
 
 module.exports = {
   SENDER_METHODS, MAX_CHAT, MAX_EVENTS,
-  track, clientInventory, clientEquipment, clientSkill, lastNpcAnimation, takeMessages, takeClient, emptyClientLog, describe, setCore,
+  track, isTracked, clientInventory, clientEquipment, clientSkill, lastNpcAnimation, takeMessages, takeClient, emptyClientLog, describe, setCore,
 };

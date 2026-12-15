@@ -27,7 +27,7 @@ const LAYERS = [
     ],
   },
 ];
-const METHOD = /^ {2}(static )?(async )?([a-zA-Z]\w*)\(([^)]*)\) \{$/;
+const METHOD = /^ {2}(static )?(async )?([a-zA-Z]\w*)\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\) \{$/;
 const BANNER = /^ {2}\/\/ -{10,}$/;
 
 /** The comment right above line `index`: a JSDoc block or // lines, as one paragraph. */
@@ -77,6 +77,61 @@ function methodsOf({ file, className }) {
 
 const cell = (text) => text.replace(/\|/g, "\\|");
 
+const { CLIENT_READS, READ_SOURCES } = require("../plugins/player-sdk/Reads.PlayerSdk");
+
+// The framework every `sdk` method fits into (docs/player-sdk.md): a method is a raw read of what the client was sent or knows,
+// a rule (a read derived from reads and the game's rules), a click (a raw write: one client message) or a routine (a derived
+// write: clicks and waits composed). A test requires "Unclassified" to be empty.
+const KINDS = [
+  ["read", "Reads", "Raw reads: what the server sent the client (packets), what the cache and map say (static), or the script's own. Each carries its source."],
+  ["rule", "Rules", "Derived reads: what a player works out from reads and the game's rules (can I attack, what is the best tool, a route)."],
+  ["click", "Clicks", "Raw writes: one message a client sends (`sdk.send*`). The return value means sent, not done."],
+  ["routine", "Routines", "Derived writes: clicks and waits composed (`actions.*`, `sdk.wait*`). They return what happened, checked in the game."],
+];
+const PATH_RULES = new Set(["findPath", "sendFindPath", "planTravel", "planSail", "isDoorTemporarilyBlocked"]);
+const ROUTINES_IN_SDK = new Set(["clickTransport", "blockDoorTemporarily", "checkpoint", "sendWait"]);
+
+function sourceOf(name) {
+  for (const [source, names] of Object.entries(READ_SOURCES)) if (names.includes(name)) return source;
+  return null;
+}
+
+/** The kind (and a read's source) of a method of the client layer (PlayerSDK). */
+function sdkKind(name) {
+  if (PATH_RULES.has(name)) return { kind: "rule" };
+  if (ROUTINES_IN_SDK.has(name) || /^wait/.test(name)) return { kind: "routine" };
+  if (name === "send" || /^send/.test(name) || /^click(Dialog|Interface)/.test(name)) return { kind: "click" };
+  if (/^(take)/.test(name)) return { kind: "read", source: "own" };
+  return { kind: "read", source: "packets" };
+}
+
+function classified() {
+  const items = [];
+  const add = (layer, section, method, kind, source) => items.push({ layer, section, ...method, kind, source });
+  const nameOf = (method) => method.signature.replace(/\(.*/, "").replace(/^(static |async )+/, "");
+  for (const section of methodsOf(LAYERS[0])) for (const method of section.methods) add("actions", section.title, method, "routine");
+  for (const section of methodsOf(LAYERS[1])) {
+    for (const method of section.methods) {
+      const { kind, source } = sdkKind(nameOf(method));
+      add("sdk", section.title, method, kind, source);
+    }
+  }
+  const admin = [];
+  for (const section of methodsOf(LAYERS[2])) {
+    for (const method of section.methods) {
+      const name = nameOf(method);
+      if (!CLIENT_READS.includes(name)) { admin.push({ section: section.title, ...method }); continue; }
+      const source = sourceOf(name);
+      add("sdk", section.title, method, source === "rule" ? "rule" : "read", source === "rule" ? null : source);
+    }
+  }
+  return { items, admin };
+}
+
+const PREFIX = { actions: "actions.", sdk: "sdk." };
+/** `async walkTo(...)` shown as `async actions.walkTo(...)`. */
+const shown = (layer, signature) => signature.replace(/^((?:static |async )*)/, `$1${PREFIX[layer]}`);
+
 function render() {
   const out = [
     "# Player SDK API reference",
@@ -86,22 +141,54 @@ function render() {
     "> **`sdk` is only what a client can see and control; anything a player could not know or do is the plan's (`sdk.plan`).**",
     "> How the SDK works, and what each layer is for: [docs/player-sdk.md](../../docs/player-sdk.md).",
     "",
-    "- `actions.*` are whole actions. They return `{ success, message, reason? }` with what happened,",
-    "  checked in the game (the item is in the inventory, the door is open).",
-    "- `sdk.send*` are single client clicks. They go through the same handlers as a player's",
-    "  input, at the start of the player's next turn (or at once, for an immediate SDK); their",
-    "  return value means sent, not done. Read the state, or wait, to see the effect.",
-    "- `async` methods must be awaited.",
+    "Every method fits one of four kinds:",
+    "",
+    "| | Reads (what is) | Writes (what is done) |",
+    "|---|---|---|",
+    "| **Raw** (what the client has or does) | **Reads**: the packets the server sent, the cache and map, the script's own notes | **Clicks**: one client message |",
+    "| **Derived** (composed) | **Rules**: reads plus the game's rules | **Routines**: clicks and waits composed |",
+    "",
+    "A read's **source** is where its data comes from: `packets` (what the server sent this client), `static` (cache, map, wiki",
+    "knowledge), `own` (the script's own notes and client), or `server` (**migration debt**: a live read of a server object, guarded",
+    "but not yet built on packets; this list only shrinks). `async` methods must be awaited.",
     "",
   ];
-  for (const layer of LAYERS) {
-    out.push(`## ${layer.title}`, "");
-    if (layer.intro) out.push(...layer.intro, "");
-    for (const section of methodsOf(layer)) {
-      out.push(`### ${section.title}`, "", "| Signature | Description |", "|---|---|");
-      for (const method of section.methods) out.push(`| \`${cell(method.signature)}\` | ${cell(method.description)} |`);
-      out.push("");
+  const { items, admin } = classified();
+  for (const [kind, title, blurb] of KINDS) {
+    const of = items.filter((item) => item.kind === kind);
+    out.push(`## ${title}`, "", blurb, "");
+    if (kind === "read") {
+      for (const source of ["packets", "static", "own", "server"]) {
+        const group = of.filter((item) => item.source === source);
+        if (!group.length) continue;
+        out.push(`### Source: ${source}${source === "server" ? " (debt, only shrinks)" : ""}`, "", "| Signature | Description |", "|---|---|");
+        for (const item of group) out.push(`| \`${cell(shown(item.layer, item.signature))}\` | ${cell(item.description)} |`);
+        out.push("");
+      }
+      continue;
     }
+    for (const layer of ["sdk", "actions"]) {
+      const group = of.filter((item) => item.layer === layer);
+      if (!group.length) continue;
+      // The actions layer keeps its own sections (getting about, banks...); the sdk layer's sections are mixed, so one table.
+      const titles = layer === "actions" ? [...new Set(group.map((item) => item.section))] : [null];
+      for (const sectionTitle of titles) {
+        out.push(`### ${PREFIX[layer]}*${sectionTitle ? ` ${sectionTitle}` : ""}`, "", "| Signature | Description |", "|---|---|");
+        for (const item of group.filter((each) => sectionTitle === null || each.section === sectionTitle)) {
+          out.push(`| \`${cell(shown(layer, item.signature))}\` | ${cell(item.description)} |`);
+        }
+        out.push("");
+      }
+    }
+  }
+  const unclassified = items.filter((item) => !item.kind);
+  out.push("## Unclassified", "", unclassified.length ? unclassified.map((item) => `- \`${item.signature}\``).join("\n") : "_Nothing: every method fits the framework._", "");
+  const layer = LAYERS[2];
+  out.push("## sdk.admin: server facts and actions (agent MCP only; a script never has it)", "", ...(layer.intro ?? []), "");
+  for (const sectionTitle of [...new Set(admin.map((item) => item.section))]) {
+    out.push(`### ${sectionTitle}`, "", "| Signature | Description |", "|---|---|");
+    for (const item of admin.filter((each) => each.section === sectionTitle)) out.push(`| \`${cell(item.signature)}\` | ${cell(item.description)} |`);
+    out.push("");
   }
   return out.join("\n");
 }
@@ -121,4 +208,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { render, methodsOf, LAYERS, OUT };
+module.exports = { render, methodsOf, classified, LAYERS, OUT };

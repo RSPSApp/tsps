@@ -672,6 +672,18 @@ script, `stop_execution` ends it.
 4. Bots read what a client sees and act only through clicks; account setup is the plan's.
 
 
+## The four kinds of method
+
+Every `sdk` method is exactly one of these (`API.md` lists them under these headings; `tests/player-sdk-api.test.cjs` fails on a method that fits none):
+
+| | Reads (what is) | Writes (what is done) |
+|---|---|---|
+| **Raw** | **Reads**: what the server sent the client (`packets`), the cache and map (`static`), the script's own notes (`own`) | **Clicks**: one client message (`sdk.send*`) |
+| **Derived** | **Rules**: reads plus the game's rules (`canAttack`, `bestTool`, a route) | **Routines**: clicks and waits composed (`actions.*`, `sdk.wait*`) |
+
+A read's source is in `READ_SOURCES` (`Reads.PlayerSdk.js`). Reads of other players and NPCs come from the client scene
+(`ClientScene.PlayerSdk.js`): only what is in view, only what a client draws. `server` marks reads not yet built on packets; that list only shrinks.
+
 ## `sdk.objectSites`: where things are on the world map
 
 A player looks up where things are on the wiki's map, so `sdk.objectSites({ name, near, radius, limit })` returns

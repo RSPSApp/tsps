@@ -75,3 +75,17 @@ test("every rs-sdk sdk method is here, but for the ones that have no meaning in-
 test("every public method is described in API.md", () => {
   assert.equal(render().includes("_No description._"), false, "a method has no comment above it");
 });
+
+test("every sdk method fits the framework: a read (with its source), a rule, a click or a routine", () => {
+  const { classified } = require("../scripts/player-sdk-api.cjs");
+  const { CLIENT_READS } = require("../plugins/player-sdk/Reads.PlayerSdk");
+  const { items, admin } = classified();
+  assert.deepEqual(items.filter((item) => !["read", "rule", "click", "routine"].includes(item.kind)), [], "Unclassified methods");
+  for (const item of items.filter((each) => each.kind === "read")) assert.ok(item.source, `${item.signature} is a read without a source`);
+  const listed = new Set(items.map((item) => item.signature.replace(/\(.*/, "").replace(/^(static |async )+/, "")));
+  assert.deepEqual(CLIENT_READS.filter((name) => !listed.has(name)), [], "a client read is missing from the reference");
+  assert.deepEqual(admin.filter((item) => CLIENT_READS.includes(item.signature.replace(/\(.*/, ""))), [], "a client read listed as admin");
+  const sdkMethods = Object.getOwnPropertyNames(PlayerSDK.prototype).filter((name) => name !== "constructor" && !name.startsWith("#"));
+  const publicSdk = sdkMethods.filter((name) => typeof Object.getOwnPropertyDescriptor(PlayerSDK.prototype, name)?.value === "function");
+  assert.deepEqual(publicSdk.filter((name) => !listed.has(name)), [], "a PlayerSDK method is not in the reference");
+});

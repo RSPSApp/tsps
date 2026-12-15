@@ -771,6 +771,7 @@ class PlayerActions {
     return this.makeFromMenu(product);
   }
 
+  /** String an unstrung amulet with a ball of wool, from the crafting menu. */
   async stringAmulet(amulet = /amulet \(u\)/i) {
     const wool = this.#inv(/^ball of wool$/i);
     const item = this.#inv(amulet);

@@ -1,5 +1,7 @@
 # Player SDK (design)
 
+> **Where reads come from:** live state from the packets the server sends the client (`ClientView`), static knowledge from the cache and map; `READ_SOURCES` (`Reads.PlayerSdk.js`) classifies every read and its `server` debt only shrinks.
+>
 > **The `sdk` is only what a client can see and control.** Every read is something a player could see on screen, on the world map
 > or learn by asking another player; every action is a client click. Anything a player could not know or do (who the plan's bots
 > are, items from nowhere, resetting combat) is not on `sdk`: it belongs to the plan (`sdk.plan`), which hands scripts what they

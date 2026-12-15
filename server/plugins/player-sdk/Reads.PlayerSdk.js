@@ -53,7 +53,7 @@ const CLIENT_READS = [
   // static game data a player looks up (the wiki): where monsters spawn, agility courses, Slayer task monsters
   "npcClusters", "npcClusterKeys", "agilityCourses", "slayerTaskMonsters",
   // the world map (static: the cache's map icons, placed in the world)
-  "mapIcons", "mapKinds", "salvageSites",
+  "mapIcons", "mapKinds", "objectSites", "salvageSites",
   // game rules and recipes a player knows
   "skillActive", "fishingOption", "fishingTool", "cookable", "fireNames", "logIds", "canBurn",
   "fireTileClear", "smeltingRecipe", "catalogObjectIds", "bestTool", "agilityLap", "sailing", "questComplete",
@@ -62,6 +62,43 @@ const CLIENT_READS = [
   "timerActive", "timerTicksLeft",
   "client", "forceChat", "setAttribute", "log",
 ];
+
+// WHERE EACH READ COMES FROM. A client knows two kinds of thing, and `sdk` may use only those:
+//   packets   what the server SENT the client (the mirror in ClientView: inventory, chat, varbits, interfaces...). A client can
+//             never see more than it was sent, so a read built on it cannot leak. This is the goal for all live state.
+//   static    what a client has locally (the cache and the map: where things are placed, names, collision) or looks up (the wiki).
+//   rule      a game rule worked out from the above (canAttack, maxHit, canReachObject), or a world constant.
+//   own       the script's own: its clicks, speech, notes and log.
+//   server    a live read of the server's own objects, CLASSIFIED as client-visible and guarded (OWN_ONLY, view distance) but not
+//             yet built on the packets the client was sent. This is migration debt: the list only shrinks (a test fails when it
+//             grows or a read is unclassified), and every read moved to `packets` removes a way for a script to see more than a
+//             client does. Entities other than the player (other players, NPCs) reach a client as update blocks, not packets
+//             the mirror records, so they stay here until the mirror records them.
+const READ_SOURCES = {
+  packets: ["inventory", "itemAmount", "inventorySlot", "inventoryFull"],
+  static: [
+    "generalStoreShop", "presetsLoadButton", "wildernessHotspots", "npcClusters", "npcClusterKeys", "agilityCourses",
+    "slayerTaskMonsters", "mapIcons", "mapKinds", "objectSites", "salvageSites", "fishingTool", "fireNames", "logIds",
+    "smeltingRecipe", "catalogObjectIds", "tileBlocked", "water", "nearestIndexedObject", "objectExists", "objectOptions",
+    "objectsNamed", "bankBooths", "worldTag", "questComplete",
+  ],
+  rule: [
+    "canAttack", "canWear", "canCast", "canPray", "canTeleport", "canBurn", "bestTool", "cookable", "fishingOption", "fireTileClear",
+    "inLevelRange", "routeExists", "canReachObject", "canReachEntity", "projectileClear", "movementBlocked", "maxHit",
+    "strengthBonus", "attackReach", "attackDelay", "attackReadyIn", "membersWorld", "membersArea", "inWilderness", "wildernessTile",
+    "wildernessLevel", "wildernessLevelAt", "worldCycle", "measure", "inMulti", "agilityLap",
+  ],
+  own: ["client", "forceChat", "setAttribute", "attribute", "log"],
+  server: [
+    "name", "index", "npcId", "online", "connected", "location", "playerNamed", "self", "isPlayer", "nearbyPlayers", "localPlayers",
+    "healthRatio", "overheadPrayers", "teleporting", "forceMoving", "busy", "dying", "hitpoints", "level", "experience", "maxLevel",
+    "runEnergy", "running", "runToggled", "frozen", "equipment", "spellbook", "bankAmount", "bankItems", "presetsOpen",
+    "autoRetaliate", "clanChannel", "target", "attacker", "interacting", "following", "combatFollowing", "combatStyle",
+    "weaponInterface", "staffEquipped", "castingSpell", "autocastSpell", "specialQueued", "special", "specialEnergy", "specialActive",
+    "specialStyle", "presetAutocastSpell", "prayerActive", "prayersOn", "hasVengeance", "vengeanceReady", "teleblocked", "walkQueue",
+    "walkQueueSize", "findObjects", "objectOnRoute", "npcsNear", "skillActive", "sailing", "timerActive", "timerTicksLeft",
+  ],
+};
 
 const PLAN_READS = [
   "instance", "owner",
@@ -169,4 +206,4 @@ function planViewOf(server) {
   return view;
 }
 
-module.exports = { OWN_ONLY, guarded, CLIENT_READS, PLAN_READS, installClientReads, viewOfServer, planViewOf };
+module.exports = { OWN_ONLY, READ_SOURCES, guarded, CLIENT_READS, PLAN_READS, installClientReads, viewOfServer, planViewOf };

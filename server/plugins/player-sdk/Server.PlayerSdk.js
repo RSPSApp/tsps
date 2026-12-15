@@ -459,23 +459,40 @@ class BotServer {
     return BotServer.playerOf(handle)?.getRunEnergy?.() ?? 0;
   }
 
+  /**
+   * The inventory this script's own client shows (the packets the server sent it), slot by slot, or null when this is not a
+   * script's own player (the world and the agent MCP read the server's container).
+   */
+  #clientInventory(handle) {
+    if (this.actor !== "self") return null;
+    const player = BotServer.playerOf(handle);
+    if (!player || player !== (this.ownPlayer ?? this.core.World.getPlayerByName(this.username))) return null;
+    return require("./ClientView.PlayerSdk").clientInventory(player, this.core.World);
+  }
+
   /** The player's inventory slot by slot: `{ id, amount }`, or null for an empty slot. */
   inventory(handle) {
-    return itemsOf(BotServer.playerOf(handle)?.getInventory?.());
+    return this.#clientInventory(handle) ?? itemsOf(BotServer.playerOf(handle)?.getInventory?.());
   }
 
   /** How many of an item the player holds (stacks and single items together). */
   itemAmount(handle, itemId) {
+    const shown = this.#clientInventory(handle);
+    if (shown) return shown.reduce((total, item) => total + (item?.id === itemId ? item.amount : 0), 0);
     return BotServer.playerOf(handle)?.getInventory?.()?.getAmount?.(itemId) ?? 0;
   }
 
   /** The first inventory slot holding the item, or -1. */
   inventorySlot(handle, itemId) {
+    const shown = this.#clientInventory(handle);
+    if (shown) return shown.findIndex((item) => item?.id === itemId);
     return (BotServer.playerOf(handle)?.getInventory?.()?.getItems?.() ?? []).findIndex((item) => item?.getId?.() === itemId);
   }
 
   /** Whether every inventory slot is taken. */
   inventoryFull(handle) {
+    const shown = this.#clientInventory(handle);
+    if (shown) return shown.every((item) => item != null);
     return BotServer.playerOf(handle)?.getInventory?.()?.isFull?.() === true;
   }
 
@@ -1297,6 +1314,15 @@ class BotServer {
    */
   mapIcons(query = {}) {
     return require("./MapIcons.PlayerSdk").icons(query);
+  }
+
+  /**
+   * Where objects with this name are placed, anywhere in the world, as the wiki's map lists them: `{ name, id, x, y, z }` each (and
+   * `distance` with `near`). `query`: `name` (the object's name, or a RegExp), `near` ({ x, y, z? }) with `radius`, `limit` (default
+   * 50). Static placement (a bank booth, an anvil, a range, an altar); it does not say what is there now. Read live from the world's map.
+   */
+  objectSites(query = {}) {
+    return require("./MapIcons.PlayerSdk").objectSites(query);
   }
 
   /** The kinds of icon the world map shows: `{ kind, name, group, count }` each. */

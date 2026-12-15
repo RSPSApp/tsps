@@ -304,6 +304,8 @@ function track(player, World) {
       }
     };
   }
+  // What the client holds from the start: its inventory as last sent (login sent it before anything was recorded).
+  state.widgetItems.set(INVENTORY_WIDGET, itemList(player.getInventory?.()?.getItems?.() ?? []));
   const animate = player.performAnimation?.bind(player);
   if (animate) {
     player.performAnimation = (animation) => {
@@ -312,6 +314,17 @@ function track(player, World) {
     };
   }
   return state;
+}
+
+const INVENTORY_WIDGET = 3214; // Inventory.INTERFACE_ID: the container the client's inventory tab shows
+const INVENTORY_SLOTS = 28;
+
+/** The inventory the client was last sent, slot by slot: `{ id, amount }` or null (what the player sees, not the server's container). */
+function clientInventory(player, World) {
+  const sent = track(player, World).widgetItems.get(INVENTORY_WIDGET) ?? [];
+  const slots = Array.from({ length: INVENTORY_SLOTS }, () => null);
+  for (const item of sent) if (item.slot >= 0 && item.slot < INVENTORY_SLOTS) slots[item.slot] = { id: item.id, amount: item.amount };
+  return slots;
 }
 
 // The core API, for the private-message text decode; set by PlayerSdk.plugin.js at register.
@@ -350,5 +363,5 @@ function takeClient(player, World) {
 
 module.exports = {
   SENDER_METHODS, MAX_CHAT, MAX_EVENTS,
-  track, lastNpcAnimation, takeMessages, takeClient, emptyClientLog, describe, setCore,
+  track, clientInventory, lastNpcAnimation, takeMessages, takeClient, emptyClientLog, describe, setCore,
 };

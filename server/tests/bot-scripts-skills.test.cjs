@@ -76,11 +76,16 @@ test("mahogany homes: the tier its level allows, and the contract read from Amy'
   assert.equal(Mahogany.chooseTier(1, "best"), 0);
   assert.equal(Mahogany.chooseTier(55, "best"), 2);
   assert.equal(Mahogany.chooseTier(99, "Novice"), 1);
-  const sdk = { getChat: () => [
-    { serial: 3, text: "<col=ff0000>Adept Contract</col>: Go see <col=ff0000>Tau</col>, south east of the fountain in <col=ff0000>Falador</col>." },
+  const game = { getChat: () => [{ serial: 3, text: "<col=ff0000>Adept Contract</col>: Go see <col=ff0000>Tau</col>, south east of the fountain in <col=ff0000>Falador</col>." }] };
+  assert.deepEqual(Mahogany.contractFromChat(game, 0, 0), { tier: 2, client: "Tau" });
+  assert.equal(Mahogany.contractFromChat(game, 3, 0), null);
+  const dialogue = { getChat: () => [{ serial: 9, text: "Amy|Please could you go see <col=ff0000>Sarah</col> along the south wall of <col=ff0000>Varrock</col> for us?" }] };
+  assert.deepEqual(Mahogany.contractFromChat(dialogue, 0, 1), { tier: 1, client: "Sarah" });
+  const home = { getNearbyLocs: () => [
+    { id: 1, x: 5, y: 5, name: "Table", options: ["Build"] }, { id: 2, x: 6, y: 5, name: "Old chair", options: ["Remove"] },
+    { id: 3, x: 7, y: 5, name: "Broken sink", options: ["Repair"] }, { id: 4, x: 8, y: 5, name: "Wall", options: [] },
   ] };
-  assert.deepEqual(Mahogany.contractFromChat(sdk, 0), { tier: 2, client: "Tau" });
-  assert.equal(Mahogany.contractFromChat(sdk, 3), null);
+  assert.deepEqual(Mahogany.jobsInView(home).map((job) => job.work), ["remove", "repair", "build"]);
 });
 
 test("sailing: the nearest wreck its level allows (the helm headings are in sea-routes.test.cjs)", () => {

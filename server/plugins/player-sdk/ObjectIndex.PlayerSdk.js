@@ -781,20 +781,6 @@ function createObjectIndex(api, options = {}) {
   }
 
   /** Every indexed tile of any of these object ids, whole world: `{ id, x, y, z }` each (empty until the index is ready). */
-  function allIndexedLocations(objectIds) {
-    if (!ensurePersistentIndex()) return [];
-    const wanted = new Set(objectIds);
-    const out = [];
-    for (const [regionId, byId] of objectsByRegion) {
-      const { absX, absY } = regionBounds(regionId);
-      for (const [id, locations] of byId) {
-        if (!wanted.has(id)) continue;
-        for (const entry of locations) out.push({ id, x: absX + entry.lx, y: absY + entry.ly, z: entry.z });
-      }
-    }
-    return out;
-  }
-
   // Keep the index authoritative: a region loaded after startup (lazy region, region
   // pack, edited map) replaces its entries, so searches never read stale coordinates.
   if (typeof api?.onRegionLoaded === "function") {
@@ -813,7 +799,6 @@ function createObjectIndex(api, options = {}) {
     findObjectOnRoute,
     findCandidatesByIds,
     findNearestIndexedLocation,
-    allIndexedLocations,
     trackObjectId,
     trackObjectIds,
     initializePersistentIndex,

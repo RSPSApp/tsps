@@ -330,6 +330,15 @@ fails on any script that names a plan read, imports the reads module or touches 
 
 **The briefing is the last resort, not a convenience.** A new script declares no `briefing` unless it needs a fact no client could ever see (today only the plan's bot roster, the owner's whereabouts and a minigame instance). Before adding a field ask *"could the script read this from `sdk`, or remember it from what it saw (chat, shouts, hitsplats, nearby locs)?"*; if yes, do that instead. Mahogany Homes, Nex and Sailing once had briefing fields and now read the game as a player does. A field is added only with a registered reason (`FIELDS`), and a reviewer should reject one that is a convenience.
 
+**Where a read comes from: what the server sent the client, or what a client has locally (hard rule).** Live state must be built on **the
+  packets the server sends the client** (the `ClientView` mirror: inventory, chat, varbits, interfaces; a client can never see more than
+  it was sent), and static world knowledge on **the cache and the map** (coordinates of things, names, collision, wiki-style lookups:
+  `sdk.mapIcons`, `sdk.objectSites`, `sdk.npcClusters`, `sdk.salvageSites`, read from the server's own map so they are always current).
+  `READ_SOURCES` in `Reads.PlayerSdk.js` classifies every client read as `packets`, `static`, `rule`, `own` or `server`; `server` is migration
+  debt (live reads of the server's objects, guarded but not yet built on packets) and **only shrinks**: a new read must be `packets`, `static`
+  or `rule` (`tests/player-sdk-read-sources.test.cjs`). Today the own inventory reads are packet-built; the rest of the live state moves over
+  as the mirror records it (own skills and energies, then other players and NPCs, whose update blocks the mirror does not record yet).
+
 **Order of choice when a script needs a fact (prefer the earliest):**
 
 1. **A client read from `sdk`**: what a client shows (hitsplats' targets, who targets or attacks whom, health bars, overhead prayers, worn gear, chat).

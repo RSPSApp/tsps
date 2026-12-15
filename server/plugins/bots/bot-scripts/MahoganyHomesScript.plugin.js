@@ -71,15 +71,23 @@ async function findPiece({ sdk, actions }, home, loc) {
 }
 
 const PLANKS = ["Plank", "Oak plank", "Teak plank", "Mahogany plank"];
-const CONTRACT_LINE = /^(Beginner|Novice|Adept|Expert) Contract: Go see (\S+)/i;
 const WORK_OPTION = [[/^repair$/i, "repair", 3], [/^remove$/i, "remove", 2], [/^build$/i, "build", 4]];
+const GO_SEE = /go see (\S+)/i;
+const TIER_IN_LINE = /(Beginner|Novice|Adept|Expert) Contract/i;
 
-/** Amy's contract as the game message tells it: `{ tier, client }` from "Beginner Contract: Go see Bob in ...". */
-function contractFromChat(sdk, after = 0) {
-  const lines = sdk.getChat({ types: ["game"], limit: Infinity }).filter((entry) => entry.serial > after);
+/**
+ * Amy's contract as she tells it (her dialogue is in the chat box, and the game message repeats it): "Please could you go see Sarah
+ * along the south wall of Varrock", "Novice Contract: Go see Sarah ...", "You're currently on a Novice Contract. Go see Sarah". The
+ * tier is in the line when she says it, else the one the script asked for (`asked`).
+ */
+function contractFromChat(sdk, after = 0, asked = 0) {
+  const lines = sdk.getChat({ types: ["game", "typed"], limit: Infinity }).filter((entry) => entry.serial > after);
   for (const line of lines.reverse()) {
-    const match = CONTRACT_LINE.exec(String(line.text).replace(/<[^>]*>/g, ""));
-    if (match) return { tier: TIERS.findIndex((tier) => tier.name.toLowerCase() === match[1].toLowerCase()), client: match[2].replace(/[^A-Za-z]/g, "") };
+    const text = String(line.text).replace(/<[^>]*>/g, "");
+    const see = GO_SEE.exec(text);
+    if (!see || !/amy|contract/i.test(text) && !/^Amy\|/.test(text)) continue;
+    const tier = TIER_IN_LINE.exec(text);
+    return { tier: tier ? TIERS.findIndex((each) => each.name.toLowerCase() === tier[1].toLowerCase()) : asked, client: see[1].replace(/[^A-Za-z]/g, "") };
   }
   return null;
 }
@@ -126,11 +134,14 @@ async function run(ctx) {
   // Its hammer and saw come with its account (the plan's setup: the mahogany_homes default plan).
   if (![HAMMER, SAW].every((id) => (S.inventory(self) ?? []).some((item) => item?.id === id))) throw new Error("No hammer and saw: a builder's account starts with them (the plan's setup)");
   state.contracts ??= 0;
+  // The script's own notebook keeps the contract across a restart (Amy only offers a new one when none is held).
+  const NOTE = "script:mahogany_homes";
+  state.contract ??= S.attribute(self, NOTE);
   while (!params.contracts || state.contracts < params.contracts) {
     if (!state.contract) {
       const after = sdk.getChat({ limit: Infinity }).at(-1)?.serial ?? 0;
       await askAmy(ctx, tier);
-      state.contract = contractFromChat(sdk, after);
+      state.contract = contractFromChat(sdk, after, tier);
       if (!state.contract && !state.boughtHouse) {
         // "You'll need a house of your own before we can give you work."
         state.boughtHouse = true;
@@ -138,6 +149,7 @@ async function run(ctx) {
         continue;
       }
       if (!state.contract) throw new Error("Amy gave no contract");
+      S.setAttribute(self, NOTE, state.contract);
       log(`${TIERS[state.contract.tier].name} contract for ${state.contract.client}`);
     }
     const contract = state.contract;
@@ -164,6 +176,7 @@ async function run(ctx) {
     await actions.navigateDialog([]);
     await actions.dismissBlockingUI();
     state.contract = null;
+    S.setAttribute(self, NOTE, null);
     state.contracts += 1;
     log(`Contract ${state.contracts} done`);
   }
@@ -190,6 +203,7 @@ module.exports = {
   script: mahoganyHomes,
   chooseTier,
   contractFromChat,
+  jobsInView,
   register(api) {
     api.onCustomEvent("sdk:collect-scripts", ({ register }) => register(mahoganyHomes));
   },

@@ -1,12 +1,13 @@
 "use strict";
 
-const { server, botOf } = require("./Step.BotScripts");
+const { server, botOf, clicks, slotOf } = require("./Step.BotScripts");
 
 const TOOL_KINDS = new Set(["axe", "pickaxe"]);
 
 /**
  * Wields the best axe or pickaxe the bot can use at its level on this world (a members tool is
- * no tool on a free world): bot-only setup, as a bot is set up holding its tool.
+ * no tool on a free world) that it carries, with the click a player makes. Its tools come with its
+ * account (the plan's `tools` setup); a bot with none fails the step.
  */
 function createEquipToolAction(spec) {
   if (!TOOL_KINDS.has(spec.tool)) {
@@ -19,7 +20,11 @@ function createEquipToolAction(spec) {
       const bot = botOf(ctx);
       const toolId = S.bestTool(bot, spec.tool);
       if (!toolId) return "failed";
-      return S.setup(bot, { equipment: [toolId] }).ok ? "success" : "failed";
+      if (Object.values(S.equipment(bot) ?? {}).some((worn) => worn?.id === toolId)) return "success";
+      const slot = slotOf(bot, toolId);
+      if (slot < 0) return "failed";
+      clicks(bot).sendUseItem(slot, "Wield");
+      return "running";
     },
   };
 }

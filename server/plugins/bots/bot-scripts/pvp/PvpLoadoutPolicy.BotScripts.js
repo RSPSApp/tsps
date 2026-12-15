@@ -300,7 +300,7 @@ function builtKit(definition) {
 }
 
 /**
- * The kit a PvP bot gears up with, plain data for sdk.server.setup's kit: its kit (or one drawn for
+ * The kit a PvP bot gears up with, plain data for the account setup kit the host applies at login: its kit (or one drawn for
  * its hotspot or band when it has none), with the kit's magic package and cosmetics rolled.
  */
 function buildGeneratedKit(player, state) {
@@ -365,105 +365,84 @@ function emptySlots(kit, names) {
   }
 }
 
-function applyGeneratedPvpLoadout(player, state, options = {}) {
-  const S = server();
-  // A player the host did not log in (yours, another player's) fights in its own gear: a kit
-  // would replace what it owns.
-  if (state?.pvp?.ownGear) {
-    return true;
-  }
-  if (!player || !S.isBot(player)) {
-    return false;
-  }
-  // A bot wearing nothing gears up even mid-fight: it has nothing to swap and would
-  // otherwise stay naked forever in a hotspot that never lets it out of combat.
-  if (
-    !hasNoEquipment(player) &&
-    (S.target(player) || S.attacker(player) || S.combatFollowing(player))
-  ) {
-    if (state?.pvp) state.pvp.loadoutPending = true;
-    return false;
-  }
-  let generated;
-  try {
-    generated = buildGeneratedKit(player, state);
-    if (generated?.kit) {
-      // The bot's script adjusts the kit before it loads (Bounty Hunter's crater gear).
-      state?.pvp?.adjustKit?.(generated.kit);
-      emptySlots(generated.kit, state?.pvp?.emptySlots);
-    }
-  } catch (error) {
-    if (state?.pvp) state.pvp.loadoutPending = true;
-    S.log("bot_pvp_loadout_generation_failed", {
-      username: S.name(player),
-      error: String(error),
-    });
-    return false;
-  }
-  if (!generated?.kit) {
-    if (state?.pvp) state.pvp.loadoutPending = true;
-    S.log("bot_pvp_loadout_failed", {
-      username: S.name(player),
-      kitId: state?.pvp?.kitId ?? null,
-    });
-    return false;
-  }
-  const loaded = S.setup(player, { kit: generated.kit });
-  if (!loaded.ok && !/cannot be loaded here/.test(loaded.error)) {
-    S.log("bot_pvp_loadout_apply_error", {
-      username: S.name(player),
-      kitId: generated.kitId,
-      error: loaded.error,
-    });
-  }
-  if (!loaded.ok) {
-    if (state?.pvp) state.pvp.loadoutPending = true;
-    S.log("bot_pvp_loadout_apply_failed", {
-      username: S.name(player),
-      kitId: generated.kitId,
-    });
-    return false;
-  }
+/**
+ * The kit a PvP bot's assignment names, as the account setup its first login applies (levels, gear, inventory, spellbook):
+ * the script's `adjustKit` and `emptySlots` on it, as the plan's `pvpKit` setup is. The host hands it to the bot before it
+ * logs in; the script itself never changes its account.
+ */
+function stateKitSetup(state) {
+  if (!state?.pvp) return {};
+  const generated = buildGeneratedKit(null, state);
+  if (!generated?.kit) return {};
+  state.pvp.adjustKit?.(generated.kit);
+  emptySlots(generated.kit, state.pvp.emptySlots);
+  state.pvp.kitId = generated.kitId;
+  const names = ["attack", "defence", "strength", "hitpoints", "ranged", "prayer", "magic"];
+  const items = (list) => list.filter((entry) => entry?.id > 0).map((entry) => [entry.id, entry.amount ?? 1]);
+  const { kit } = generated;
+  return {
+    skills: Object.fromEntries(names.map((name, i) => [name, kit.stats[i]])),
+    equipment: items(kit.equipment),
+    inventory: items(kit.inventory),
+    spellbook: kit.spellbook,
+  };
+}
+
+/** What the script reads of its kit (its style, its main and special weapons and their ammunition), from the assignment. */
+function recordKit(state) {
+  if (!state?.pvp?.kitId || state.pvp.kitRecorded === state.pvp.kitId) return;
+  const generated = buildGeneratedKit(null, state);
+  if (!generated?.kit) return;
   const slots = data().slots;
-  const inventoryItems = S.inventory(player);
-  const worn = S.equipment(player);
-  const occupied = (slot) => (worn[slot]?.id ?? 0) > 0;
-  if (!inventoryItems.some((item) => item == null) &&
-      occupied(slots.shield) &&
-      // Wielding into empty hands vacates the two-hander's own slot for the shield to fill,
-      // so only a worn weapon being displaced costs a free slot here.
-      occupied(slots.weapon) &&
-      inventoryItems.some((item) => item && data().item(item.id)?.twoHanded)) {
-    // Virtual eating never frees a slot to stow the shield during a two-handed switch.
-    const foodSlot = inventoryItems.findIndex((item) => item && data().isFood(item.id));
-    if (foodSlot >= 0) S.setup(player, { remove: [{ slot: foodSlot }] });
+  const { equipment, inventory } = generated.kit;
+  const slotOf = (entry) => data().item(entry?.id)?.equipSlot ?? -1;
+  state.pvp.kitRecorded = generated.kitId;
+  state.pvp.preferredCombatStyle = generated.style;
+  state.pvp.generatedPrimaryWeaponId = equipment.find((entry) => slotOf(entry) === slots.weapon)?.id ?? null;
+  state.pvp.generatedPrimaryAmmoId = equipment.find((entry) => slotOf(entry) === slots.ammunition)?.id ?? null;
+  state.pvp.generatedSpecWeaponId = inventory.find((entry) => SPEC_WEAPON_IDS.has(entry?.id ?? -1))?.id ?? null;
+  const specAmmoIds = SPEC_AMMO_BY_WEAPON().get(state.pvp.generatedSpecWeaponId);
+  state.pvp.generatedSpecAmmoId = specAmmoIds
+    ? inventory.find((entry) => specAmmoIds.has(entry?.id ?? -1))?.id ?? null
+    : null;
+}
+
+/**
+ * Re-gears the way a PvP player does: the presets interface (::presets, which opens by itself after a death) and its
+ * Load button, for the preset the account already holds (the plan's `pvpKit` setup put it there). The server's own
+ * rules apply as for any player: not in the Wilderness, not in a fight. Returns true when the preset was loaded,
+ * false when it could not be yet (the caller asks again on a later tick).
+ */
+function applyGeneratedPvpLoadout(player, state) {
+  const S = server();
+  recordKit(state);
+  // A player the host did not log in (yours, another player's) fights in its own gear.
+  if (state?.pvp?.ownGear) return true;
+  if (!player || !S.isBot(player)) return false;
+  if (S.target(player) || S.attacker(player) || S.combatFollowing(player)) {
+    if (state?.pvp) state.pvp.loadoutPending = true;
+    return false;
   }
+  const client = S.client(player);
+  if (!S.presetsOpen(player)) {
+    client.say("::presets");
+    if (state?.pvp) state.pvp.loadoutPending = true;
+    return false;
+  }
+  client.sendClickComponent(S.presetsLoadButton());
   if (state?.pvp) {
     state.pvp.loadoutPending = false;
-    const { equipment, inventory } = generated.kit;
-    const slotOf = (entry) => data().item(entry?.id)?.equipSlot ?? -1;
-    state.pvp.kitId = generated.kitId;
-    state.pvp.preferredCombatStyle = generated.style;
-    state.pvp.generatedPrimaryWeaponId = equipment.find((entry) => slotOf(entry) === slots.weapon)?.id ?? null;
-    state.pvp.generatedPrimaryAmmoId = equipment.find((entry) => slotOf(entry) === slots.ammunition)?.id ?? null;
-    state.pvp.generatedSpecWeaponId = inventory.find((entry) => SPEC_WEAPON_IDS.has(entry?.id ?? -1))?.id ?? null;
-    const specAmmoIds = SPEC_AMMO_BY_WEAPON().get(state.pvp.generatedSpecWeaponId);
-    state.pvp.generatedSpecAmmoId = specAmmoIds
-      ? inventory.find((entry) => specAmmoIds.has(entry?.id ?? -1))?.id ?? null
-      : null;
     state.pvp.nextVengeanceAttemptAt = 0;
   }
-  S.log("bot_pvp_loadout_applied", {
-    username: S.name(player),
-    kitId: generated.kitId,
-    profileId: generated.profileId,
-  });
+  S.log("bot_pvp_loadout_applied", { username: S.name(player), kitId: state?.pvp?.kitId ?? null });
   return true;
 }
 
 module.exports = {
   applyGeneratedPvpLoadout,
   kitAccountSetup,
+  stateKitSetup,
+  recordKit,
   needsLoadoutRestore,
   __testing: { applyCosmeticSwaps, buildGeneratedKit, emptySlots },
 };

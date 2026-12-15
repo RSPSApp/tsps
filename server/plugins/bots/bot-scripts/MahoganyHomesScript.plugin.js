@@ -98,7 +98,8 @@ async function run(ctx) {
   const S = sdk.server;
   const self = S.self();
   const tier = chooseTier(S.maxLevel(self, "construction"), params.tier);
-  S.setup(self, { ensure: [HAMMER, SAW] });
+  // Its hammer and saw come with its account (the plan's setup: the mahogany_homes default plan).
+  if (![HAMMER, SAW].every((id) => (S.inventory(self) ?? []).some((item) => item?.id === id))) throw new Error("No hammer and saw: a builder's account starts with them (the plan's setup)");
   state.contracts ??= 0;
   while (!params.contracts || state.contracts < params.contracts) {
     let contract = S.mahoganyContract(self);

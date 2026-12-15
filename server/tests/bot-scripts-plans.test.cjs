@@ -600,7 +600,10 @@ test("a script's account setup is its default plan: default-<script> holds it, t
   assert.ok(Plan.expandSetup({ script: "nex_teammate", params: { role: "ranged" } })[0].equipment.includes("Twisted bow"));
   assert.deepEqual(Plan.expandSetup({ script: "last_man_standing", params: {} }), []);
   assert.equal(Plan.expandSetup({ script: "last_man_standing", params: { mode: "highstakes" } })[0].skills.agility, 70);
-  assert.deepEqual(Plan.expandSetup({ script: "skilling", params: {}, setup: { skills: { attack: 5 } } }), [{ skills: { attack: 5 } }], "no default plan: the row's own");
+  assert.deepEqual(Plan.expandSetup({ script: "roam", params: {}, setup: { skills: { attack: 5 } } }), [{ skills: { attack: 5 } }], "no default plan: the row's own");
+  const skilling = Plan.expandSetup({ script: "skilling", params: {}, setup: { skills: { attack: 5 } } });
+  assert.deepEqual(skilling[0].tools, ["axe", "pickaxe"], "a skiller starts with its tools (the plan's setup, not the script's)");
+  assert.deepEqual(skilling[1], { skills: { attack: 5 } });
   assert.deepEqual(Plan.expandSetup({ script: "follow_player", params: { kit: "none" }, setup: { skills: { attack: 5 } } }), [{ skills: { attack: 5 } }], "the row goes on top");
   assert.deepEqual(Plan.expandSetup({ script: "follow_player", params: { kit: "zerker" }, players: true }), [], "players ask for it");
   assert.deepEqual(Plan.expandSetup({ script: "follow_player", params: { kit: "zerker" }, players: true, setup: ["default", { skills: { attack: 5 } }] }),

@@ -85,7 +85,7 @@ function createCookAction(spec) {
         chopLog.stop?.(ctx);
         state.chopping = false;
       }
-      if (!S.setup(bot, { ensure: [TINDERBOX] }).ok) return "failed";
+      if (slotOf(bot, TINDERBOX) < 0) return "failed"; // its tinderbox comes with its account (the plan's setup)
       // The tinderbox used on the log: the fire takes the tile the bot stands on and steps it
       // aside; the next update finds it.
       clicks(bot).sendUseItemOnItem(slotOf(bot, TINDERBOX), slotOf(bot, log));

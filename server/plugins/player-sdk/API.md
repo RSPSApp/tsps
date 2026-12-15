@@ -341,6 +341,7 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 | `inMulti(handle)` | Whether the player is standing in a multi-combat area. |
 | `nearbyPlayers(handle)` | The players near this one that the world updates it about (its update bucket), as handles. |
 | `attribute(handle, key)` | A plugin's state on the player (a persisted attribute, saved with the player), as plain data, or null. Read only. |
+| `setAttribute(handle, key, value)` | A plugin's state on the player itself: saves `value` (plain data) under `key` ("plugin:name") as a persisted attribute, so a script keeps what it knows about its own account with the account. Only the script's own player; never items, levels or anything else of the account (that is the plan's setup). |
 | `owner(handle)` | The username of the player a recruited bot belongs to (it follows and fights for them), or null. |
 | `clanChannel(handle)` | The clan chat channel the player is in, or null. |
 | `busy(handle)` | Whether the player is busy (a dialogue, an interface, a teleport...): it cannot act. |
@@ -455,7 +456,7 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 
 | Signature | Description |
 |---|---|
-| `setup(handle, setup)` | Bot-only: changes the player's account with an account setup (skills, items, quests, hitpoints, godmode, location...: the format at the top of accounts/setup/Setup.AccountSetup.js, the agent MCP's run_plan setup). The whole setup is checked first; one that can't be applied whole changes nothing. `handle` is a player handle or an online player's name. Returns `{ ok: true, applied }` (what it did, in words) or `{ ok: false, error }`: it does not throw, so read `ok`. |
+| `setup(handle, setup)` | For code the agent MCP runs and the plan's own setup (never a script): changes the player's account with an account setup (skills, items, quests, hitpoints, godmode, location...: the format at the top of accounts/setup/Setup.AccountSetup.js, the agent MCP's run_plan setup). The whole setup is checked first; one that can't be applied whole changes nothing. `handle` is a player handle or an online player's name. Returns `{ ok: true, applied }` (what it did, in words) or `{ ok: false, error }`: it does not throw, so read `ok`. |
 | `setNpcHitpoints(npc, hitpoints)` | Testing, for code the agent MCP runs: sets an NPC's hitpoints (1 to its maximum) to try one phase of a fight. `npc` is an NPC handle (npcsNear) or its index (sdk.getNearbyNpcs). Returns `{ ok: true, hitpoints, max }` or `{ ok: false, error }`. A script plays as a player does and never changes an NPC. |
 | `worldCycle()` | The world's tick counter (its process cycle). |
 
@@ -506,6 +507,8 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 | `smeltingRecipe({ bar, barId } = {})` | A smelting recipe by bar name ("bronze_bar", "Iron bar") or bar id: `{ barId, name, ingredients: [[itemId, amount]] }`, or null. |
 | `catalogObjectIds(spec)` | The object ids of a bots' catalog entry (`{ catalog: "tree", tier: "oak" }`, a range, a furnace). |
 | `bestTool(handle, kind)` | The best tool ("axe", "pickaxe") the bot can use at its level on this world, by item id, or null. |
+| `presetsOpen(handle)` | Whether the presets interface (::presets, opened after a PvP death) is open for the player: a PvP player re-gears with it. |
+| `presetsLoadButton()` | The widget id of the presets interface's Load button (what a player clicks to load the preset it picked). |
 | `generalStoreShop(npc)` | The shop a general store keeper runs, by NPC, or null. |
 | `bankBooths(handle, { regionRadius = 2 } = {})` | Usable bank booths near the bot, on every floor (an instance: its own floor): `{ id, x, y, z }` each. |
 | `bankAmount(handle, itemId)` | The bank's items by id, over every tab: amounts, for a withdrawal plan. |

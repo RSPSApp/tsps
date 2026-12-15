@@ -1,11 +1,10 @@
 "use strict";
 
-const { server, botOf } = require("./Step.BotScripts");
+const { botOf, amountOf } = require("./Step.BotScripts");
 
 /**
- * Ensures the inventory holds a tool (tinderbox): an account setup's ensure, the same way equipTool provides
- * an axe or pickaxe. Tools only: resources (ores, logs) must come from gathering or a bank
- * withdrawal, so bots never add free items to the economy.
+ * Checks the bot carries a tool (a tinderbox, a net): its account has it from the plan's setup (a row's
+ * or the script's default `ensure`). A bot without it fails the step; a script never gives itself items.
  */
 function createEnsureItemAction(spec) {
   const itemId = spec.item;
@@ -14,7 +13,7 @@ function createEnsureItemAction(spec) {
     id: "ensureItem",
     update(ctx) {
       if (!ctx.player || !Number.isInteger(itemId)) return "failed";
-      return server().setup(botOf(ctx), { ensure: [[itemId, amount]] }).ok ? "success" : "failed";
+      return amountOf(botOf(ctx), itemId) >= 1 ? "success" : "failed";
     },
   };
 }

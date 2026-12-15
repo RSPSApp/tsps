@@ -42,7 +42,7 @@ const { asTurn, currentTurnServer } = require("./Turn.PlayerSdk");
 const PLAYER_ACTIONS = Object.freeze(["client", "clearSpells", "cancelSpecial", "holdMovement", "resetCombat",
   "clearUnderAttack", "clearDamageMap", "setCombatFollowing", "setInteraction", "faceNobody", "clearInteraction",
   "forceChat", "setFollowing", "queueRoute", "requestMove", "dispatchMove", "clearMove", "stopWalking", "resetMovement",
-  "setup", "approachObject", "approachBlockedObject", "giveBoat"]);
+  "setAttribute", "approachObject", "approachBlockedObject", "giveBoat"]);
 
 const DEFINITIONS = path.join(__dirname, "..", "..", "data", "definitions");
 
@@ -502,6 +502,19 @@ class BotServer {
   attribute(handle, key) {
     const value = BotServer.playerOf(handle)?.getAttribute?.(String(key));
     return value === undefined || value === null ? null : JSON.parse(JSON.stringify(value));
+  }
+
+  /**
+   * A plugin's state on the player itself: saves `value` (plain data) under `key` ("plugin:name") as a persisted attribute,
+   * so a script keeps what it knows about its own account with the account. Only the script's own player; never items,
+   * levels or anything else of the account (that is the plan's setup).
+   */
+  setAttribute(handle, key, value) {
+    if (!/^[a-z0-9_-]+:[a-z0-9_.-]+$/i.test(String(key))) throw new Error("sdk.server.setAttribute: the key is 'plugin:name'");
+    const player = BotServer.playerOf(handle);
+    if (!player) return false;
+    player.setAttribute(String(key), JSON.parse(JSON.stringify(value ?? null)));
+    return true;
   }
 
   /** The username of the player a recruited bot belongs to (it follows and fights for them), or null. */
@@ -1023,13 +1036,17 @@ class BotServer {
   // ---------------------------------------------------------------------------------------
 
   /**
-   * Bot-only: changes the player's account with an account setup (skills, items, quests,
+   * For code the agent MCP runs and the plan's own setup (never a script): changes the player's account with an account setup (skills, items, quests,
    * hitpoints, godmode, location...: the format at the top of accounts/setup/Setup.AccountSetup.js,
    * the agent MCP's run_plan setup). The whole setup is checked first; one that can't be applied
    * whole changes nothing. `handle` is a player handle or an online player's name. Returns `{ ok: true, applied }`
    * (what it did, in words) or `{ ok: false, error }`: it does not throw, so read `ok`.
    */
   setup(handle, setup) {
+    // Account changes are the plan's (a row's `setup`, the script's default setup) and the agent MCP's; a script plays as a player does.
+    if (this.actor === "self" || this.actor === "world") {
+      throw new Error("sdk.server.setup: a script plays as a player does; what its account starts with is the plan's setup (a row's `setup` or the script's default plan)");
+    }
     // A handle, or an online player's name (code the agent MCP runs: sdk.server.setup("Name", ...)).
     const player = this.resolve(handle);
     if (!player) return { ok: false, error: "no such player" };
@@ -1436,20 +1453,19 @@ class BotServer {
   bestTool(handle, kind) {
     const player = BotServer.playerOf(handle);
     if (!player) return null;
-    const { Skill, CacheDefinitions, WorldDefinition } = this.core;
-    const members = WorldDefinition.isMembersWorld();
-    const usable = (tool) => members || CacheDefinitions.getItem(tool.id)?.isMembers !== true;
-    if (kind === "axe") {
-      const level = player.getSkillManager().getCurrentLevel(Skill.WOODCUTTING);
-      return require("../skills/Woodcutting.plugin").findBestUsableAxeByLevel(level, usable)?.id ?? null;
-    }
-    if (kind === "pickaxe") {
-      const level = player.getSkillManager().getCurrentLevel(Skill.MINING);
-      // The standard pickaxes only, as for axes: not the league's Echo pickaxe or a crystal one.
-      return (require("../skills/Mining.plugin").PICKAXES_DESC ?? [])
-        .find((entry) => entry.standard && level >= entry.requiredLevel && usable(entry))?.id ?? null;
-    }
-    throw new Error(`No tool kind '${kind}'`);
+    const Actions = require("../accounts/setup/Actions.AccountSetup");
+    Actions.init(this.core);
+    return Actions.bestTool(player, kind);
+  }
+
+  /** Whether the presets interface (::presets, opened after a PvP death) is open for the player: a PvP player re-gears with it. */
+  presetsOpen(handle) {
+    return require("../modes/pvp/Presets.PvpMode").isPresetInterfaceOpen(BotServer.playerOf(handle)) === true;
+  }
+
+  /** The widget id of the presets interface's Load button (what a player clicks to load the preset it picked). */
+  presetsLoadButton() {
+    return require("../modes/pvp/Presets.PvpMode").loadButtonUid();
   }
 
   /** The shop a general store keeper runs, by NPC, or null. */

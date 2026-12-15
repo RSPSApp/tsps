@@ -35,7 +35,9 @@ async function run(ctx) {
   const self = S.self();
   const seed = params.seed;
   const patch = patchFor(seed);
-  S.setup(self, { ensure: Object.values(TOOLS) });
+  // Its tools come with its account (the plan's setup: the farming default plan).
+  const missing = Object.entries(TOOLS).filter(([, id]) => !(S.inventory(self) ?? []).some((item) => item?.id === id)).map(([name]) => name);
+  if (missing.length) throw new Error(`Missing ${missing.join(", ")}: a farmer's account starts with its tools (the plan's setup)`);
   const area = params.area ?? FALADOR;
   const walked = await actions.walkTo(area.x, area.y, 4, { z: area.z ?? 0, timeoutTicks: 2000 });
   if (!walked.success) throw new Error(`Cannot get to the patches: ${walked.message}`);

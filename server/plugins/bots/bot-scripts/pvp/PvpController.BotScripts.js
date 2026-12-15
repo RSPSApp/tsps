@@ -11,6 +11,7 @@ const { ReplenishAfterKillNode } = require("./ReplenishAfterKillNode.BotScripts"
 const { PvpValidateEngagementNode } = require("./PvpValidateEngagementNode.BotScripts");
 const {
   applyGeneratedPvpLoadout,
+  recordKit,
   needsLoadoutRestore,
 } = require("./PvpLoadoutPolicy.BotScripts");
 const { pickPvpOpponent } = require("./PvpTargetSelectionPolicy.BotScripts");
@@ -36,9 +37,6 @@ const {
 } = require("../BotState.BotScripts");
 const { resolveBotNodeContext } = require("./NodeContext.BotScripts");
 const { EatFoodActionNode } = require("./EatFoodActionNode.BotScripts");
-const {
-  MaintainCombatBoostsActionNode,
-} = require("./MaintainCombatBoostsActionNode.BotScripts");
 const {
   getPvpProfile,
   getWildernessHotspot,
@@ -207,9 +205,6 @@ class PvpController {
     this.eatFoodActionNode = new EatFoodActionNode(botStatesByName, api, {
       lowHpRatio: options.botEatLowHpRatio,
     });
-    this.maintainCombatBoostsActionNode = new MaintainCombatBoostsActionNode(
-      botStatesByName
-    );
     this.validateEngagementNode = new PvpValidateEngagementNode({
       behaviorMode: this.behaviorMode,
       setPhase: (state, phase) => this.setPhase(state, phase),
@@ -1016,11 +1011,7 @@ class PvpController {
    */
   tickSupport({ player, state, nowMs }) {
     const base = { player, state, nowMs };
-    // Boosts and defensive only apply to pvp-mode bots (their own contracts
-    // gate that); eating applies to every brain activity.
-    if (this.maintainCombatBoostsActionNode.tick({ ...base }) !== "failure") {
-      return { skip: true };
-    }
+    // Defensive only applies to pvp-mode bots (its own contract gates that); eating applies to every brain activity.
     const resolved = resolveBotNodeContext(base, this.botStatesByName, {
       requireNotInCombat: false,
       requireNotBusy: false,
@@ -1290,6 +1281,7 @@ class PvpController {
     if (server().hitpoints(player) <= 0 || server().dying(player)) {
       return false;
     }
+    recordKit(state);
     // Armour alone is not a kit: a bot that lost its weapon must re-gear too, or the
     // partial set stays forever (only "wearing nothing" used to count as missing).
     if (!needsLoadoutRestore(player) && !state.pvp.loadoutPending) {

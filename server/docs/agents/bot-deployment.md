@@ -86,9 +86,23 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
   or `{ matches: "regex" }`, tested on the params with their defaults), and `pvpKit` (`"random"`, a kit id
   or `"$param"`) rolls a PvP kit per bot. `sdk.plan.expandSetup` shows what a row hands out; the plan
   preview lists it.
-- **What stays in scripts:** `sdk.server.setup` on a script's own player, for supplies it needs
-  while it plays (bait, a tinderbox, the PvP kit and boosts). That is play, not deployment, and it
-  only ever acts on the script's own player.
+- **A script never changes its own account (hard rule).** `sdk.server.setup` throws for a script; only the agent MCP and
+  the bot host call it. Everything a bot starts with (items, tools, levels, spellbook, a PvP kit) is the plan's setup or
+  the script's default plan, so a script that needs a tinderbox, a rake or bait **checks that it carries it** and fails
+  or waits if not. The `tools: ["axe", "pickaxe"]` setup field gives the best axe and pickaxe its levels allow;
+  `ensure` gives named items. What a script *does* with them it does as a player: wield through the client
+  (`clicks(bot).sendUseItem(slot, "Wield")`), teleport by casting a spell with runes (`sendSpellOnTarget`), re-gear in
+  PvP through the presets interface (`::presets`, then `sdk.server.presetsLoadButton()`). A PvP bot's kit is its
+  assignment's, given to the account at login by the host. If a script ever truly needs spawned items it uses a command
+  as a player would (needs admin rights; bots usually have none), never a server hack.
+
+| Question | Script (JS, `bot-scripts/`) | Plan (JSON, `plans/`) |
+| --- | --- | --- |
+| What does one player do, reactively? | yes | never |
+| Who plays it, how many, where, when? | never | yes (rows, variables, trigger) |
+| What does the account start with (items, levels, tools, kit)? | never; it checks what it carries | yes (a row's `setup`, or the script's `plans/default/default-<script>.json`) |
+| Remember something between sessions? | `sdk.server.setAttribute(handle, "ns:name", value)` on its own player (saved with the player) | `persistent: true` rows, a setup `generate` |
+| Log bots in or out, run a plan? | never (`sdk.plan` throws) | yes |
 
 ## The pieces
 
@@ -231,7 +245,7 @@ the rest are new accounts, which get the setup (`setup: { generate: { id: "livin
 makes a Living World account: name, levels, bank, quests, persona, per bot) and join the pool. They are
 saved with the normal player saving (levels, bank, quests, position), and what only a script cares about
 is one persisted player attribute (the Living World's `living-world:profile`; read with
-`sdk.server.attribute`, written with `sdk.server.setup({ attributes })`). Their password is a hash nobody's
+`sdk.server.attribute`, written with `sdk.server.setAttribute`; a returning account's time away is the generator's `resume`, applied at login). Their password is a hash nobody's
 typed one matches, so no one logs in as a bot. Stopping the plan logs them out and saves them.
 
 **No bot JSON files (hard rule).** A bot's state is a saved player and a persisted player attribute (a

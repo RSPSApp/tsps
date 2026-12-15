@@ -14,7 +14,7 @@ Design background and the full reference: [docs/player-sdk.md](../player-sdk.md)
 | **Player SDK** | The only API a script may use. Three groups, below | `plugins/player-sdk`, reference in `plugins/player-sdk/API.md` |
 | `sdk.*` | What a client has: reads (`getInventory`, `getNearbyNpcs`...), single clicks, waits | `Sdk.PlayerSdk.js` |
 | `actions.*` | Whole actions built on `sdk.*`: `walkTo`, `interactLoc`, `openBank`, `attack`... each returns `{ success, message }` | `PlayerActions.PlayerSdk.js` |
-| `sdk.server.*` | Facts a client could never know (NPC clusters, slayer task monsters, rules). Bot scripts and code the agent MCP runs (`execute_code`, `run_plan`), not a client or a sandbox; its one account change is `sdk.server.setup(handle, accountSetup)` (tools via `ensure`, bait back via `remove`, `boosts`, `teleport`, a PvP `kit`), the shared account actions in `plugins/accounts/setup/Actions.AccountSetup.js` | `Server.PlayerSdk.js` |
+| `sdk.server.*` | Facts a client could never know (NPC clusters, slayer task monsters, rules). Bot scripts and code the agent MCP runs (`execute_code`, `run_plan`), not a client or a sandbox; **it never changes a script's account: `sdk.server.setup` throws for scripts** (the agent MCP and the bot host call it; a script's starting kit is the plan's setup or `plans/default/default-<script>.json`, with the `tools` field for the best axe/pickaxe). Its own-player actions are listed in `PLAYER_ACTIONS` (`Server.PlayerSdk.js`); `setAttribute(handle, "ns:name", value)` saves a persisted attribute of the script's own player | `Server.PlayerSdk.js` |
 | **Plan** | A named set of deployments that start and stop together; every deployment is one (`sdk.plan`). The only thing with a `category` (skilling, combat, quests, minigames, world, tools) | `player-sdk/plan/`, data in `bots/plans/` |
 | **Solo plan** | A plan of exactly one bot, named `<script>_solo` (`woodcutting_solo`, "Woodcutting solo"); every script has one. It alone has the `Run on` argument (a new bot, you, or one player). Never call it "a script" | `plans.json`, or made from the script when a plan is missing |
 | **Bot** | A player nobody is logged in as, running a bot script | |
@@ -287,7 +287,7 @@ the first task whose `when` holds runs each turn; `tick` is a synchronous functi
 | Walk, click, bank, fight, skill, trade | `actions.*` (check its result) or `sdk.send*` | write to `player` objects, call core handlers |
 | Read the world, inventory, skills, nearby NPCs | `sdk.*` reads | `require` core classes, read `api.core` |
 | Server facts a player cannot see | `sdk.server.*` (reads on anyone, actions on your own player only) | reach into server state yourself, act on another player |
-| Items, levels, a start location a player could not make | the script's **default plan** (`default-<script>` in `plans/default/`: its setup, resolved against the params) | a `setup` field on the script, or spawning/teleporting/giving inside it |
+| Items, levels, tools, a start location a player could not make | the script's **default plan** (or the row's `setup`) (`default-<script>` in `plans/default/`: its setup, resolved against the params) | a `setup` field on the script, or spawning/teleporting/giving inside it (`sdk.server.setup` throws). Equip with a client Wield click, teleport by casting a spell, re-gear via the presets interface |
 | A capability that is missing | **extend the SDK** (next section) | work around it with core access in the script |
 | Start bots | `::bots`, `::bot`, a plan, or the MCP | a new command, hook or spawn of your own |
 
@@ -319,7 +319,7 @@ What that means in practice, since every content plugin was cleared of its bot c
   to light logs, the Wilderness teleport limit, preset rules. A script's default plan gives the account
   what it needs (`quests: { all: "complete" }`, items, varbits).
 - A kit the server hands out is the call's choice, not the player's kind: an account setup's `kit`
-  (`sdk.server.setup(handle, { kit })`) loads a PvP kit with `applyPreset(player, preset, { server: true })`, which skips the checks a
+  (the plan's setup, applied at login; never a script's call) loads a PvP kit with `applyPreset(player, preset, { server: true })`, which skips the checks a
   player's own preset load faces.
 - Onboarding: the bots host logs its bots in as set-up accounts (`isNewAccount: false`),
   emits `account:skip-onboarding`, and answers `welcome-screen:skip` for them. The content only

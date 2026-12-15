@@ -80,7 +80,7 @@ function syncExtras(profile, entry, nowMs) {
   entry.syncedAt = nowMs;
   try {
     const server = turnServer();
-    server.setup(server.player(profile.name), { attributes: { [Roster.PROFILE_ATTRIBUTE]: Roster.extrasOf(profile) } });
+    server.setAttribute(server.player(profile.name), Roster.PROFILE_ATTRIBUTE, Roster.extrasOf(profile));
   } catch (error) {
     // the account keeps its last saved state; a refused action is a bug, never hidden
     if (/one script = one player/i.test(String(error?.message))) throw error;
@@ -104,6 +104,19 @@ function nextLiveJob(profile, nowMs, focus = "any") {
   return profile.doing.live ? profile.doing : null;
 }
 
+/**
+ * What a saved account gets when the plan logs it back in (the `living` generator's resume): the time it was away played
+ * on paper (World.catchUp), then the account setup that puts the gains on the account (levels, bank, quests, its profile).
+ * The plan applies it; the script never changes its own account.
+ */
+function resumeSetup(server, username, nowMs = Date.now()) {
+  const handle = server.player(username);
+  if (!handle) return null;
+  const profile = profileOfPlayer(server, handle, username);
+  world().catchUp(profile, nowMs);
+  return Roster.accountSetup(profile);
+}
+
 /** The job to play now; the time played of the one before counts towards it. */
 function next({ username, isBot = false, params = {}, previous, nowMs }) {
   const key = String(username).toLowerCase();
@@ -115,9 +128,7 @@ function next({ username, isBot = false, params = {}, previous, nowMs }) {
     const handle = server.player(username);
     if (!handle) return null;
     const profile = profileOfPlayer(server, handle, username);
-    // The time it was away is played on paper first; what it gained is put on the account.
-    world().catchUp(profile, nowMs);
-    server.setup(handle, Roster.accountSetup(profile));
+    // The time it was away was played on paper when it logged in (resumeSetup, the plan's); the account already has it.
     entry = { profile, since: nowMs, fresh: true, syncedAt: nowMs };
     state.live.set(key, entry);
   }
@@ -192,5 +203,5 @@ module.exports = {
     api.persistAttribute(Roster.PROFILE_ATTRIBUTE);
   },
   // For tests and tools.
-  script, _state: state, nextLiveJob, world,
+  script, _state: state, nextLiveJob, world, resumeSetup,
 };

@@ -62,7 +62,7 @@ function createLightFireAction() {
       const lightAttempted = state.litAt !== 0;
       state.litAt = 0;
       // The skill's own rule: a fire, or a map object here (a bank floor), refuses the light.
-      if (!lightAttempted && S.fireTileClear(bot, S.location(bot)) && S.setup(bot, { ensure: [TINDERBOX] }).ok) {
+      if (!lightAttempted && S.fireTileClear(bot, S.location(bot)) && slotOf(bot, TINDERBOX) >= 0) {
         state.litAt = nowMs;
         clicks(bot).sendUseItemOnItem(slotOf(bot, TINDERBOX), slotOf(bot, logId));
         return "running";

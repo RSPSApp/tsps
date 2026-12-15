@@ -159,9 +159,8 @@ function createFishAction(spec) {
           waitSince: state.siteWaitSince ? nowMs - state.siteWaitSince : 0,
         });
       }
-      if (baitId !== null && amountOf(bot, baitId) < baitAmount / 2) {
-        S.setup(bot, { ensure: [[baitId, baitAmount]] });
-      }
+      // Its bait comes with its account (the plan's setup); out of bait it stops fishing.
+      if (baitId !== null && amountOf(bot, baitId) === 0) return "failed";
       if (S.skillActive(bot, "fishing")) {
         state.idleSince = 0;
         if (state.approach) state.spotTries.delete(state.approach);
@@ -253,8 +252,6 @@ function createFishAction(spec) {
     stop(ctx) {
       const bot = botOf(ctx);
       const state = stateFor(bot);
-      // Bait is provisioned for fishing only: take back what is left before a bank trip.
-      if (baitId !== null && amountOf(bot, baitId) > 0) server().setup(bot, { remove: [[baitId, amountOf(bot, baitId)]] });
       leaveSite(bot, state, ctx.nowMs);
       state.position = null;
       state.siteWaitSince = 0;

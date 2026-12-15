@@ -233,11 +233,11 @@ ticks in each without the part for it.
   jobs; those at a hook say "It's not safe to salvage while in hazardous waters." (958, 959). They take
   no orders until the boat picks up speed outside, its second safe tick, and are idle then (940, 3467). In icy seas and the eternal cold they
   freeze instead: spotanim 369, no animation, no word from those at a hook (1029, 951).
-- A frozen player can't walk but can still steer, so there is a way out; leaving the waters or the boat
+- A frozen player can't walk, but at the helm can still steer out; away from it, a teleport is the way out. Leaving the waters or the boat
   thaws them (ours). They show the crew's spotanim (ours).
-- A Sanfew serum's immunity keeps the disease off, not the damage (Wiki). Someone diseased already isn't
-  infected again, so its drain runs on.
-- The burn is the shared one (`Burns.plugin.js`): at most 5 stacks, and it outlasts the waters.
+- A Sanfew serum's immunity keeps the disease off, not the damage (Wiki). Each effect puts
+  the disease back at its worst (Wiki) without restarting its 30-tick clock, or it would never drain (ours).
+- The burn is the shared one (`Burns.plugin.js`): at most 5 stacks, and it outlasts the waters. Nobody is credited with it.
 - A wreck in waters the boat isn't safe in can't be salvaged, from outside them either (1002499).
   Protected boats salvage there as anywhere (3538 and many others).
 - Lightning clouds slow any boat, but do 3 to 5 damage at storm resistance 1 and a blocked 0 at 2 (939, 940).

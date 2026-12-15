@@ -22,6 +22,7 @@ const FINE = 128;
 const SHATTER_RANGE = 2;
 /** How long the lightning stands on the deck (rsprox 3834 ticks 535 to 537). */
 const DECK_STRIKE_TICKS = 2;
+const HOLD_TICKS = 2;
 const PRAYERS_BLOCKED = "You can't use prayers in these profane waters.";
 
 let pluginApi;
@@ -83,31 +84,30 @@ function hurt(player, kind, hit) {
   if (kind.prayerDrain && prayer > 0) skills.decreaseCurrentLevel(Skill.PRAYER, kind.prayerDrain, 0);
 }
 
-/** Frozen to the spot until the next effect; they can still steer the boat out (ours). */
-function freeze(player, boat, kind) {
-  const { Graphic, TimerKey } = core();
+/** Frozen to the spot as long as the boat is in the cold; at the helm they can still steer it out (ours). */
+function freeze(player, boat) {
+  const { Graphic } = core();
   const { frozen } = stateOf(boat);
-  player.getTimers().registers(TimerKey.FREEZE, kind.interval + 1);
   if (frozen.has(player)) return;
   frozen.add(player);
   player.getMovementQueue().reset();
   player.performGraphic(new Graphic(SPOTANIM_FROZEN));
+  hold(player);
+}
+
+/** Renewed every tick in the cold, never shortening a longer freeze of something else's. */
+function hold(player) {
+  player.getTimers().extendOrRegister(core().TimerKey.FREEZE, HOLD_TICKS);
 }
 
 /** Out of the cold, or off the boat. */
 function thaw(boat, players) {
+  const { FREEZE } = core().TimerKey;
   const frozen = states.get(boat)?.frozen;
   if (!frozen?.size) return;
   for (const player of players ?? [...frozen]) {
-    if (frozen.delete(player)) player.getTimers().cancel(core().TimerKey.FREEZE);
+    if (frozen.delete(player) && player.getTimers().getTicks(FREEZE) <= HOLD_TICKS) player.getTimers().cancel(FREEZE);
   }
-}
-
-/** Disease, unless they have it already; a Sanfew serum's immunity keeps it off, not the damage (Wiki). */
-function infect(player, value) {
-  const request = { player, value: 0 };
-  pluginApi.emitCustomEvent("disease:state", request);
-  if (request.value <= 0) pluginApi.emitCustomEvent("disease:inflict", { player, value });
 }
 
 function messageFor(player, kind) {
@@ -140,9 +140,10 @@ function strike(player, boat, area, kind, hit) {
     each.sendMessage(RED + messageFor(each, kind));
     if (kind.sound) each.getPacketSender().sendSoundEffect(kind.sound, 1, 0);
     if (kind.player) hurt(each, kind, hit);
-    if (kind.freezes) freeze(each, boat, kind);
-    if (kind.disease) infect(each, kind.disease);
-    if (kind.burns) pluginApi.emitCustomEvent("combat:burn", { attacker: each, target: each });
+    if (kind.freezes) freeze(each, boat);
+    // Reapplied, the disease is back at its worst (Wiki), its drain still coming.
+    if (kind.disease) pluginApi.emitCustomEvent("disease:inflict", { player: each, value: kind.disease, keepClock: true });
+    if (kind.burns) pluginApi.emitCustomEvent("combat:burn", { target: each });
   }
   if (kind.spotanim) shatter(player, boat, kind.spotanim);
   if (kind.deckNpc) strikeDeck(player, boat, kind.deckNpc);
@@ -205,7 +206,9 @@ function tickBoat(player, owned, boat) {
   state.area = unsafeAt(owned, x, y);
   const kind = state.area && KINDS[state.area.hazard];
   slow(boat, kind?.slows === true);
-  if (!kind?.freezes && !kind?.then?.freezes) thaw(boat);
+  // One cold sea into another keeps them frozen.
+  if (kind?.freezes || kind?.then?.freezes) state.frozen.forEach(hold);
+  else thaw(boat);
   if (!kind) {
     crew.settle(player, boat);
     return;

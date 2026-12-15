@@ -110,7 +110,8 @@ function captain({ level = 99 } = {}) {
     performAnimation() {},
     setPositionToFace() { return player; },
     getLocation: () => location,
-    getTimers: () => ({ registers: (key, ticks) => player.timers.set(key, ticks), cancel: (key) => player.timers.delete(key), has: (key) => player.timers.has(key) }),
+    getTimers: () => ({ registers: (key, ticks) => player.timers.set(key, ticks), cancel: (key) => player.timers.delete(key), has: (key) => player.timers.has(key), getTicks: (key) => player.timers.get(key) ?? 0,
+      extendOrRegister: (key, ticks) => player.timers.set(key, Math.max(ticks, player.timers.get(key) ?? 0)) }),
     performGraphic: (graphic) => player.graphics.push(graphic.getId()),
     setLocation: (next) => { location = next; return player; },
     getMovementQueue: () => ({ reset() {}, handleRegionChange() {}, size: () => 0 }),
@@ -223,6 +224,7 @@ const RECORDED = [
   ["profane", 1, 3597.5, 2727.5], ["profane", 1, 3463.5, 2236.5], // 1001238
   ["fetid", 0, 2582.5, 2830.5], ["fetid", 1, 2580.5, 2829.75], ["fetid", 1, 2580, 2827.5], ["fetid", 0, 2580, 2825], // 3467
   ["fetid", 0, 2507.25, 2716.75], ["fetid", 1, 2507, 2717], ["fetid", 1, 2508.25, 2719.25], ["fetid", 0, 2509.75, 2719.75], // 948
+  ["fetid", 0, 2514, 2690.75], ["fetid", 0, 2509.5, 2688.75], ["fetid", 0, 2504, 2686.25], ["fetid", 0, 2498.5, 2683.75], // 948
   ["icy", 0, 1941.5, 3921.5], ["icy", 1, 1941.5, 3922], ["icy", 1, 1943.5, 3923.25], ["icy", 0, 1944.75, 3918], // 1029
   ["eternalCold", 0, 1760.5, 4098.75], ["eternalCold", 1, 1760.5, 4098.25], ["eternalCold", 1, 1760.5, 4094.25], ["eternalCold", 0, 1762.75, 4093.75], // 951
 ];
@@ -632,13 +634,11 @@ const { TimerKey } = require("../dist/util/timers/TimerKey");
 /** [tick, boat damage, player damage] of each red message starting with `text`. */
 const hitsOf = (found, text) => found.filter(([, , , message]) => message.startsWith(text)).map((entry) => entry.slice(0, 3));
 
-test("fetid water: a warning, then 5 to the player every 6 ticks and disease once (rsprox 948, 3467; Wiki)", () => {
+test("fetid water: a warning, then 5 to the player every 6 ticks, each with the disease at its worst (rsprox 948, 3467; Wiki)", () => {
   const player = captain();
   const { owned, boat } = atSea(player);
   const inflicted = [];
-  const state = (request) => { if (request.player === player) request.value = player.disease ?? 0; };
-  const inflict = (request) => { if (request.player === player) { inflicted.push(request.value); player.disease = request.value; } };
-  api.onCustomEvent("disease:state", state);
+  const inflict = (request) => { if (request.player === player) inflicted.push([request.value, request.keepClock]); };
   api.onCustomEvent("disease:inflict", inflict);
   try {
     place(boat, FETID);
@@ -647,7 +647,7 @@ test("fetid water: a warning, then 5 to the player every 6 ticks and disease onc
     assert.deepEqual(hitsOf(found, "Without an inoculation station, the acrid environment will soon start to infect you!"), [[1, 0, 0]]);
     assert.deepEqual(hitsOf(found, "Without an inoculation station, the acrid environment infects you with disease!"), [[19, 0, 5], [25, 0, 5], [31, 0, 5]]);
     assert.equal(found.length, 4);
-    assert.deepEqual(inflicted, [20], "its drain runs on rather than starting over");
+    assert.deepEqual(inflicted, [[20, true], [20, true], [20, true]]);
     assert.equal(boat.speedLimits.get("hazard"), 64);
   } finally { ashore(player); }
 });
@@ -679,11 +679,34 @@ test("icy seas: the crew freeze at once, the player 18 ticks on, and the cold bi
     const cold = effects(player, owned, 37);
     assert.deepEqual(hitsOf(cold, "Without a brazier's warmth, the icy seas freeze you to your core, locking you in place!"),
       [[1, 2, 2], [7, 4, 4], [13, 6, 6], [19, 8, 8], [25, 10, 10], [31, 10, 10], [37, 10, 10]]);
-    assert.equal(player.timers.get(TimerKey.FREEZE), 7, "held until the next");
+    assert.equal(player.timers.get(TimerKey.FREEZE), 2, "held from tick to tick");
     assert.deepEqual(player.graphics, [369], "once");
     place(boat, OPEN_SEA);
     tick();
     assert.ok(!player.timers.has(TimerKey.FREEZE), "thawed outside");
+  } finally { ashore(player); }
+});
+
+test("from icy seas into the eternal cold the player stays frozen; a longer freeze of something else's outlives both", () => {
+  const player = captain();
+  const { owned, boat } = atSea(player, { crew: [] });
+  try {
+    place(boat, ICY);
+    tick(19);
+    assert.deepEqual(player.graphics, [369]);
+    place(boat, ETERNAL_COLD);
+    for (let i = 0; i < 12; i++) {
+      owned.damage = 0;
+      player.timers.set(TimerKey.FREEZE, 1); // the tick's countdown
+      tick();
+      assert.equal(player.timers.get(TimerKey.FREEZE), 2);
+    }
+    player.timers.set(TimerKey.FREEZE, 32);
+    tick();
+    assert.equal(player.timers.get(TimerKey.FREEZE), 32, "not shortened");
+    place(boat, OPEN_SEA);
+    tick();
+    assert.equal(player.timers.get(TimerKey.FREEZE), 32, "nor ended");
   } finally { ashore(player); }
 });
 
@@ -719,7 +742,7 @@ test("scalding seas: 10 to the boat and 4 to the player, and a burn, every tick 
   const player = captain();
   const { owned, boat } = atSea(player);
   let burns = 0;
-  const burn = ({ target }) => { if (target === player) burns++; };
+  const burn = ({ target, attacker }) => { if (target === player && attacker === undefined) burns++; };
   api.onCustomEvent("combat:burn", burn);
   try {
     place(boat, SCALDING);

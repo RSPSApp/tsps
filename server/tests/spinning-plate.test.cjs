@@ -1,22 +1,23 @@
-// Spinning plate Spin (#783): rev 243 rsprox recording: start_spinning_plate at the click and again every
-// 2 ticks, no message, until the player does something else.
+// Spinning plate Spin (#783): rev 243 rsprox recordings: start_spinning_plate at the click and every 2 ticks
+// (11 plays), stop_spinning_plate 22 ticks in and emote_cheer 3 ticks after that; no message.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const plugin = require("../plugins/items/SpinningPlate.plugin");
 
-const PLATE = 4613, SEQ = 1902;
+const PLATE = 4613, SPIN = 1902, STOP = 1904, CHEER = 862;
 let handlers, logout;
 const submitted = [];
 class Task {
   constructor(delay) { this.delay = delay; this.stopped = false; }
   stop() { this.stopped = true; }
 }
+class CountdownTask { constructor(player, ticks, run) { this.ticks = ticks; this.run = run; } }
 function setup() {
   submitted.length = 0;
   plugin.register({
     core: {
-      Task, Animation: class { constructor(id) { this.id = id; } },
-      CacheDefinitions: { getSeqId: (name) => (name === "start_spinning_plate" ? SEQ : -1) },
+      Task, CountdownTask, Animation: class { constructor(id) { this.id = id; } },
+      CacheDefinitions: { getSeqId: (name) => ({ start_spinning_plate: SPIN, stop_spinning_plate: STOP, emote_cheer: CHEER })[name] },
       ItemIdentifiers: { SPINNING_PLATE: PLATE },
       TaskManager: { submit: (task) => submitted.push(task) },
     },
@@ -36,27 +37,34 @@ function fakePlayer() {
   return player;
 }
 
-test("Spin plays the sequence at once and every 2 ticks, with no message", () => {
+test("Spin plays 11 times 2 ticks apart, then stops 22 ticks in and cheers 3 ticks later", () => {
   setup();
   const player = fakePlayer();
   assert.equal(handlers.name, "Spinning plate");
   assert.equal(handlers.Spin({ player, itemId: PLATE }), true);
-  assert.deepEqual(player.played, [SEQ]);
+  assert.deepEqual(player.played, [SPIN]);
   const task = submitted[0];
   assert.equal(task.delay, 2);
-  task.execute(); task.execute();
-  assert.deepEqual(player.played, [SEQ, SEQ, SEQ]);
+  for (let tick = 2; tick <= 20; tick += 2) task.execute();
+  assert.deepEqual(player.played, Array(11).fill(SPIN), "11 plays by tick 20");
   assert.equal(task.stopped, false);
+  task.execute(); // tick 22
+  assert.deepEqual(player.played.slice(11), [STOP]);
+  assert.equal(task.stopped, true);
+  const cheer = submitted[1];
+  assert.equal(cheer.ticks, 3);
+  cheer.run();
+  assert.deepEqual(player.played.slice(11), [STOP, CHEER]);
 });
 
-test("it ends when another animation replaces it, the player moves, or the plate is gone", () => {
+test("it ends where it is when another animation replaces it, the player moves, or the plate is gone", () => {
   setup();
   const replaced = fakePlayer();
   handlers.Spin({ player: replaced, itemId: PLATE });
   replaced.animation = { id: 99 };
   submitted[0].execute();
   assert.equal(submitted[0].stopped, true);
-  assert.deepEqual(replaced.played, [SEQ], "no replay over the new animation");
+  assert.deepEqual(replaced.played, [SPIN], "no replay over the new animation");
 
   const walked = fakePlayer();
   handlers.Spin({ player: walked, itemId: PLATE });
@@ -69,6 +77,18 @@ test("it ends when another animation replaces it, the player moves, or the plate
   dropped.plates = 0;
   submitted[2].execute();
   assert.equal(submitted[2].stopped, true);
+  assert.equal(submitted.length, 3, "no stop or cheer follows an interrupted spin");
+});
+
+test("a cheer is skipped when the player acted after the stop", () => {
+  setup();
+  const player = fakePlayer();
+  handlers.Spin({ player, itemId: PLATE });
+  const task = submitted[0];
+  for (let tick = 2; tick <= 22; tick += 2) task.execute();
+  player.animation = { id: 99 };
+  submitted[1].run();
+  assert.equal(player.played.includes(CHEER), false);
 });
 
 test("spinning again restarts it, and logging out ends it; other items fall through", () => {

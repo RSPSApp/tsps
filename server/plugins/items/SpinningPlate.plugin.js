@@ -1,10 +1,13 @@
 "use strict";
 
-// Spinning plate (Wiki: Spinning plate; rev 243 rsprox recording of Spin, #783): Spin plays
-// start_spinning_plate at once and again every 2 ticks, with no message, until the player
-// moves, does something else (any other animation replaces it) or loses the plate.
-// The cache's stop and drop sequences (1904-1907) were not seen in that recording.
+// Spinning plate (Wiki: Spinning plate; rev 243 rsprox recordings of Spin, #783): Spin plays
+// start_spinning_plate at once and again every 2 ticks (11 plays, no message), then
+// stop_spinning_plate 22 ticks after the click and emote_cheer 3 ticks after that. Moving, any other
+// animation (wielding, an emote) or losing the plate ends it where it is, with no stop or cheer.
+// The cache's drop sequences (1906-1907) were not seen in those recordings.
 const SPIN_TICKS = 2;
+const SPINS = 11;
+const CHEER_TICKS = 3;
 let core;
 const sessions = new Map();
 
@@ -18,33 +21,43 @@ function stop(player) {
 function spin({ player, itemId }) {
   if (itemId !== core.ItemIdentifiers.SPINNING_PLATE) return false;
   stop(player);
-  const seq = core.CacheDefinitions.getSeqId("start_spinning_plate");
+  const seqs = core.CacheDefinitions;
+  const spinning = seqs.getSeqId("start_spinning_plate");
+  const stopping = seqs.getSeqId("stop_spinning_plate");
+  const cheer = seqs.getSeqId("emote_cheer");
   const origin = player.getLocation().clone();
-  const session = { animation: null };
-  const play = () => { session.animation = new core.Animation(seq); player.performAnimation(session.animation); };
+  const session = { animation: null, plays: 0 };
+  const play = (id) => { session.animation = new core.Animation(id); player.performAnimation(session.animation); };
+  const intact = () => player.isRegistered() && player.getHitpoints() > 0 && !player.busy()
+    && player.getAnimation() === session.animation && player.getLocation().equals(origin)
+    && player.getInventory().contains(core.ItemIdentifiers.SPINNING_PLATE);
   session.task = new (class extends core.Task {
     constructor() { super(SPIN_TICKS, player.getIndex(), false); }
     execute() {
       if (sessions.get(player) !== session) return this.stop();
-      if (!player.isRegistered() || player.getHitpoints() <= 0 || player.busy()
-        || player.getAnimation() !== session.animation
-        || !player.getLocation().equals(origin)
-        || !player.getInventory().contains(core.ItemIdentifiers.SPINNING_PLATE)) {
-        stop(player);
+      if (!intact()) return stop(player);
+      if (session.plays < SPINS) {
+        ++session.plays;
+        play(spinning);
         return;
       }
-      play();
+      play(stopping);
+      stop(player);
+      core.TaskManager.submit(new core.CountdownTask(player, CHEER_TICKS, () => {
+        if (intact()) play(cheer);
+      }));
     }
   })();
   sessions.set(player, session);
-  play();
+  session.plays = 1;
+  play(spinning);
   core.TaskManager.submit(session.task);
   return true;
 }
 
 module.exports = {
   name: "SpinningPlate",
-  description: "Spin on the spinning plate: its sequence replays every 2 ticks until the player moves or acts.",
+  description: "Spin on the spinning plate: 11 plays 2 ticks apart, then it stops and the player cheers.",
   members: true,
   _test: { spin, sessions },
   register(api) {

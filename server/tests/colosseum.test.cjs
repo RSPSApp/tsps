@@ -1305,6 +1305,31 @@ test('victory sends the retail chest message at the reward tick', {
   skip: 'The retail system message is omitted from this change.',
 }, () => {});
 
+// Live (rsprox.net 1150, 1156, 1239, 1247, 4119, 4143): the smoke and the damage come 3 ticks after the
+// Spear or Shield swing, together (490 of 490 smokes; e.g. 4143, swing t652, smoke t655). Was 2.
+test("Sol's Spear and Shield land 3 ticks after the swing, smoke and damage together, nothing at 2", () => {
+  const smokes = new Set([2669, 2670, 2671, 2672]);
+  for (const style of ['spear', 'shield']) {
+    const { run, fight, sol, player } = solRun(`Swing${style}`);
+    const at = { x: sol.location.getX(), y: sol.location.getY() };
+    // A tile the swing covers: the middle of his 5x5 is in Spear's, and Shield's first tile is in its own.
+    const tile = style === 'spear' ? { x: at.x + 2, y: at.y + 2 } : Patterns.shield(at, false)[0];
+    player.location = new Location(tile.x, tile.y, 0);
+    player.graphics.length = 0;
+    fight.forced = style;
+    Sol.attack(sol);
+    ticks(2);
+    assert.equal(player.graphics.filter(([id]) => smokes.has(id)).length, 0, `${style}: no smoke 2 ticks after the swing`);
+    assert.equal(player.damage.length, 0, `${style}: no damage 2 ticks after the swing`);
+    ticks(1);
+    assert.ok(player.graphics.some(([id]) => smokes.has(id)), `${style}: the smoke 3 ticks after the swing`);
+    assert.equal(player.damage.length, 1, `${style}: the damage with it`);
+    assert.ok(player.damage[0] >= 1 && player.damage[0] <= 44);
+    assert.equal(player.pendingHits.at(-1).getAttacker(), sol, 'his own hit');
+    run.end('left');
+  }
+});
+
 test("Sol opens with a Spear, and a second Spear or Shield in a row uses the second pattern", () => {
   const { run, fight, sol } = solRun();
   assert.equal(Sol.nextAttack(fight), 'spear');

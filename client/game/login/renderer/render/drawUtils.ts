@@ -49,12 +49,14 @@ export function drawLogoToCtx(host: LoginRendererHost, ctx: RenderContext, world
         // (originY, scale) is the transform the logo is drawn under.
         const drawLogo = (ctx: RenderContext, originY: number, scale: number) => {
             const logoY = 18;
-            const fit = fitLogoAboveTitlebox(host, logoY, logoH, originY, scale);
+            // The sprite is painted at logoY + its yOffset (the cache's logo has 15), so the fit works with that.
+            const paintedY = logoY + (logo?.yOffset ?? 0);
+            const fit = fitLogoAboveTitlebox(host, paintedY, logoH, originY, scale);
             if (fit) {
                 ctx.save();
                 ctx.translate(host.LOGIN_BOX_CENTER, fit.y);
                 ctx.scale(fit.scale, fit.scale);
-                ctx.translate(-host.LOGIN_BOX_CENTER, -logoY);
+                ctx.translate(-host.LOGIN_BOX_CENTER, -paintedY);
             }
             // The cache's logo sprite, as the OSRS client draws it; the bundled image only without one.
             if (logo) {

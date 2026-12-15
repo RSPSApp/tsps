@@ -9,7 +9,8 @@ export function getTitleBackgroundLayout(host: LoginRendererHost) {
             // smaller than the scene. Its classic 765x503 part (centred, at the top) is anchored
             // on the scene: at the scene's own scale it lies exactly under it, as in the classic
             // client, and when the art grows to cover a larger viewport it grows about the
-            // scene's centre. It is then slid, as little as needed, so that no edge shows.
+            // scene's centre across. Down, it grows from the window's top once past the scene
+            // (the logo is painted near the top). It is slid, as little as needed, so that no edge shows.
             const sceneScale = host.contentScale > 0 ? host.contentScale : 1;
             const left = host.containerX;
             const width = Math.max(1, host.containerWidth);

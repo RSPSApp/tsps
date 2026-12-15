@@ -411,6 +411,8 @@ export interface PluginCanGainExperienceEvent {
   skill: any;
   experience: number;
   allow: boolean | null;
+  /** Only asked (SkillManager.canGainExperience): no gain follows, so a hook shows nothing for it. */
+  preview?: boolean;
   /**
    * Multiplies the gain after the world's rate (1 leaves it alone); a hook that sets a rate
    * multiplies what it finds, so several stack. A league profile's rate lives here.

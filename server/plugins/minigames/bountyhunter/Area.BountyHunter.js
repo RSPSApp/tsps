@@ -322,7 +322,8 @@ function noPvpCombatExperience(event) {
   if (!bh.inArena(event.player) || !COMBAT_SKILLS.some((name) => core.Skill[name] === event.skill)) return;
   if (!isPlayer(event.player.getCombat().getTarget())) return;
   event.allow = false;
-  showFakeExperienceDrop(event.player, event.skill, event.experience);
+  // A question (SkillManager.canGainExperience) gains nothing, so it shows no drop.
+  if (!event.preview) showFakeExperienceDrop(event.player, event.skill, event.experience);
 }
 
 /** Noted for the exit gates: a player can't leave right after a special attack (7 June 2023). */

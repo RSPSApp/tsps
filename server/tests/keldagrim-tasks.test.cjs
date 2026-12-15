@@ -256,6 +256,18 @@ test("a hand-in pays coins per item rolled once, or XP per item in the Wiki's sk
   assert.equal(xp(f, "MINING"), mining, "Santiri's weapons teach Attack alone");
   assert.ok(f.messages.includes("You feel more experienced."));
   assert.equal(f.player.getInventory().getAmount(I.BLACK_HALBERD), 0);
+  // Issue 7941: with the XP locked, the items and the task stay.
+  f.player.setAttribute("skills:xp-locked", true);
+  const locked = xp(f, "ATTACK");
+  active(f, "Santiri", "weapons", I.BLACK_HALBERD, 3);
+  f.player.getInventory().add(new core.Item(I.BLACK_HALBERD, 3));
+  await talk(f, santiri, ["Please teach me that."]);
+  assert.equal(f.player.getInventory().getAmount(I.BLACK_HALBERD), 3, "the halberds stay");
+  assert.equal(xp(f, "ATTACK"), locked);
+  assert.ok(f.messages.includes("You cannot gain experience in those skills right now."), f.messages.join(" / "));
+  assert.equal(f.player.getAttribute(TASK) !== "", true, "the task is still on");
+  f.player.setAttribute("skills:xp-locked", false);
+  f.player.getInventory().resetItems();
   // Santiri's iron pickaxes are a weapon: Attack only (Wiki 15392311).
   const before = [xp(f, "ATTACK"), xp(f, "MINING")];
   active(f, "Santiri", "weapons", I.IRON_PICKAXE, 4);

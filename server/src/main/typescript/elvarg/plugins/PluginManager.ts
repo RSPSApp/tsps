@@ -1713,9 +1713,9 @@ export class PluginManager {
    * `multiplier` (1 when none set one). Every hook runs, so a rate set by one and a refusal by
    * another are both seen; a refusal wins.
    */
-  public static emitCanGainExperience(player: any, skill: any, experience: number): { allow: boolean | null; multiplier: number } {
+  public static emitCanGainExperience(player: any, skill: any, experience: number, preview = false): { allow: boolean | null; multiplier: number } {
     if (PluginManager.canGainExperienceHooks.length === 0) return { allow: null, multiplier: 1 };
-    const event: PluginCanGainExperienceEvent = { player, skill, experience, allow: null, multiplier: 1 };
+    const event: PluginCanGainExperienceEvent = { player, skill, experience, allow: null, multiplier: 1, preview };
     for (const hook of PluginManager.canGainExperienceHooks) {
       PluginManager.executeHook(hook, event, "can_gain_experience", "can_gain_experience");
       if (event.allow === false) return { allow: false, multiplier: 1 };

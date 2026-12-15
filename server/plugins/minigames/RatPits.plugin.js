@@ -13,6 +13,7 @@
 const Common = require("./ratpits/Common.RatPits");
 const Area = require("./ratpits/Area.RatPits");
 const Challenge = require("./ratpits/Challenge.RatPits");
+const Match = require("./ratpits/Match.RatPits");
 
 module.exports = {
   name: "RatPits",
@@ -21,17 +22,25 @@ module.exports = {
   register(api) {
     Common.init(api);
     Challenge.attach(api);
-    const hooks = { onLeave: (player, logout) => Challenge.left(player, logout) };
+    Match.attach(api);
+    const leave = (player, logout) => {
+      Challenge.left(player, logout);
+      Match.cancelForPlayer(player, logout !== true);
+    };
+    const hooks = { onLeave: leave };
 
     Area.attach(api, hooks);
     api.onCustomEvent("player:option-route", routeChallenge);
     api.onPlayerOption(handlePlayerOption);
-    api.onPlayerLogout(({ player }) => Challenge.cancelFor(player));
-    api.onPlayerDisconnect(({ player }) => Challenge.cancelFor(player));
+    api.onPlayerLogout(({ player }) => leave(player, true));
+    api.onPlayerDisconnect(({ player }) => leave(player, true));
   },
   _test: {
     Common,
     Challenge,
+    Match,
+    Combat: require("./ratpits/Combat.RatPits"),
+    Betting: require("./ratpits/Betting.RatPits"),
   },
 };
 

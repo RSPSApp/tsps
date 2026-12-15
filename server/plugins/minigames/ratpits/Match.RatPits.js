@@ -1,0 +1,252 @@
+/**
+ * Rat Pits match state: challenge accepted -> matching wagers -> confirmed ->
+ * fight (target kills / death / flee / two-minute timer) -> payout and growth.
+ *
+ * The Challenge module supplies the two players, pit, cats and tactics. Betting
+ * owns the two interfaces and escrow; Combat runs the tick simulation. Events are
+ * emitted for the scoreboard/rewards unit:
+ *   ratpits:match-started { session }
+ *   ratpits:kill { session, player, opponent, score, opponentScore }
+ *   ratpits:cat-fled / ratpits:cat-died { session, player, opponent }
+ *   ratpits:match-ended { session, pit, players, winner, loser, draw, result, settlement, scores, lostCats }
+ */
+const Common = require("./Common.RatPits");
+const Challenge = require("./Challenge.RatPits");
+const Betting = require("./Betting.RatPits");
+const Combat = require("./Combat.RatPits");
+
+const sessions = new Map();
+
+let api;
+let core;
+
+function other(session, player) {
+  return session.players.find((candidate) => candidate !== player) ?? null;
+}
+
+function cancelSession(session, byPlayer = null, { notify = true } = {}) {
+  if (!session || session.phase === "ended") return false;
+  const wasFighting = session.phase === "fight";
+  session.phase = "ended";
+  stopTask(session);
+  Betting.refundAll(session);
+  for (const player of session.players) {
+    if (sessions.get(player) === session) sessions.delete(player);
+  }
+  Betting.closeBoth(session);
+  if (wasFighting) {
+    api.emitCustomEvent("ratpits:match-ended", {
+      session,
+      pit: session.pit,
+      players: session.players,
+      winner: null,
+      loser: null,
+      draw: true,
+      reason: "cancelled",
+      result: null,
+      settlement: session.settlement ?? { winner: null, draw: true, payouts: new Map() },
+      scores: session.fight?.cats?.map((cat) => cat.kills) ?? [0, 0],
+      lostCats: [...session.lostCats],
+    });
+  }
+  if (notify) {
+    for (const player of session.players) {
+      if (player !== byPlayer && player?.isRegistered?.()) player.sendMessage(Common.MESSAGES.challengeCancelled);
+    }
+  }
+  return true;
+}
+
+function stopTask(session) {
+  if (!session.task) return;
+  try { session.task.stop?.(); } catch { /* already stopped */ }
+  session.task = null;
+}
+
+function startSession(data) {
+  const { pit, players, strategies, cats } = data;
+  if (!pit || !Array.isArray(players) || players.length !== 2) return false;
+  if (players.some((player) => sessions.has(player))) return false;
+  for (const player of players) {
+    if (!player?.isRegistered?.() || player.getHitpoints?.() <= 0) return false;
+  }
+  const session = {
+    pit,
+    players: [...players],
+    strategies: new Map(strategies),
+    cats: new Map(cats),
+    bets: new Map(players.map((player) => [player, Common.MIN_BET])),
+    confirmed: new Set(),
+    confirmOpen: new Set(),
+    changing: false,
+    escrowed: false,
+    settled: false,
+    escrow: new Map(),
+    settlement: null,
+    lostCats: new Set(),
+    phase: "betting",
+    fight: null,
+    task: null,
+  };
+  for (const player of session.players) sessions.set(player, session);
+  Betting.openBetting(session);
+  return true;
+}
+
+function canFight(session) {
+  if (!session || session.phase !== "betting") return false;
+  const [a, b] = session.players;
+  if (!Common.samePit(a, b) || Common.playerPit(a) !== session.pit) return false;
+  if (a.isRegistered?.() === false || b.isRegistered?.() === false) return false;
+  if (a.getHitpoints?.() <= 0 || b.getHitpoints?.() <= 0) return false;
+  for (const player of session.players) {
+    const eligibility = Common.catEligibility(player, session.pit);
+    if (!eligibility.ok) return false;
+  }
+  return true;
+}
+
+function startFight(session) {
+  if (!session || session.phase !== "betting") return false;
+  if (!canFight(session)) {
+    cancelSession(session);
+    return false;
+  }
+  if (!Betting.escrow(session)) {
+    cancelSession(session);
+    return false;
+  }
+  session.changing = true;
+  try {
+    session.phase = "fight";
+    for (const player of session.players) {
+      if (player.isRegistered?.() !== false) player.getPacketSender().sendInterfaceRemoval();
+    }
+  } finally {
+    session.changing = false;
+  }
+  const participants = session.players.map((player) => ({
+    stage: session.cats.get(player)?.stage,
+    strategy: session.strategies.get(player) ?? Common.STRATEGIES.none,
+  }));
+  session.fight = Combat.createFight(session.pit, participants);
+  api.emitCustomEvent("ratpits:match-started", { session });
+  session.task = new (class extends core.Task {
+    constructor() { super(1, session, false); }
+    execute() {
+      if (sessions.get(session.players[0]) !== session || session.phase !== "fight") {
+        this.stop();
+        return;
+      }
+      const tick = session.fight.step();
+      for (const event of tick.events) handleFightEvent(session, event);
+      if (tick.done) {
+        this.stop();
+        finishMatch(session);
+      }
+    }
+  })();
+  core.TaskManager.submit(session.task);
+  return true;
+}
+
+function handleFightEvent(session, event) {
+  const player = session.players[event.index];
+  const opponent = other(session, player);
+  if (event.type === "kill") {
+    api.emitCustomEvent("ratpits:kill", {
+      session,
+      player,
+      opponent,
+      score: event.score,
+      opponentScore: session.fight.cats[1 - event.index].kills,
+    });
+  } else if (event.type === "fled") {
+    api.emitCustomEvent("ratpits:cat-fled", { session, player, opponent });
+  } else if (event.type === "died") {
+    const request = { player, killed: false };
+    api.emitCustomEvent("pets:rat-pits-cat-died", request);
+    if (request.killed) session.lostCats.add(player);
+    if (player?.isRegistered?.()) player.sendMessage(Common.MESSAGES.catPassedAway);
+    api.emitCustomEvent("ratpits:cat-died", { session, player, opponent, killed: request.killed });
+  }
+}
+
+function awardGrowth(session, result) {
+  const minutes = session.pit.growthMinutesOnWin;
+  if (!minutes || !result || result.draw || result.winner == null) return;
+  const winner = session.players[result.winner];
+  const loser = other(session, winner);
+  for (const [player, amount] of [[winner, minutes], [loser, minutes / 2]]) {
+    if (!player || session.lostCats.has(player)) continue;
+    if (player.isRegistered?.() === false) continue;
+    const request = { player, minutes: amount, advanced: false };
+    api.emitCustomEvent("pets:rat-pits-advance-growth", request);
+  }
+}
+
+function finishMatch(session) {
+  if (!session || session.phase !== "fight") return;
+  const result = session.fight?.result;
+  if (!result) return;
+  session.phase = "ended";
+  session.task = null;
+  const settlement = Betting.settle(session, result);
+  const winner = result.winner === 0 || result.winner === 1 ? session.players[result.winner] : null;
+  const loser = winner ? other(session, winner) : null;
+  awardGrowth(session, result);
+  for (const player of session.players) {
+    if (sessions.get(player) === session) sessions.delete(player);
+  }
+  const payload = {
+    session,
+    pit: session.pit,
+    players: session.players,
+    winner,
+    loser,
+    draw: result.draw,
+    reason: result.reason,
+    result,
+    settlement,
+    scores: result.scores,
+    lostCats: [...session.lostCats],
+  };
+  api.emitCustomEvent("ratpits:match-ended", payload);
+}
+
+function attach(pluginApi) {
+  api = pluginApi;
+  core = api.core;
+  Betting.attach(api, {
+    sessionFor: (player) => sessions.get(player) ?? null,
+    cancelSession: (session, byPlayer) => cancelSession(session, byPlayer),
+    startFight: (session) => startFight(session),
+  });
+  Challenge.addBusyCheck((player) => sessions.has(player));
+  Challenge.onAccepted((data) => startSession(data));
+}
+
+function sessionOf(player) {
+  return sessions.get(player) ?? null;
+}
+
+function cancelForPlayer(player, notify = true) {
+  const session = sessions.get(player);
+  if (!session) return false;
+  return cancelSession(session, player, { notify });
+}
+
+module.exports = {
+  attach,
+  startSession,
+  startFight,
+  finishMatch,
+  cancelSession,
+  cancelForPlayer,
+  sessionOf,
+  _test: {
+    sessions,
+    canFight,
+    awardGrowth,
+  },
+};

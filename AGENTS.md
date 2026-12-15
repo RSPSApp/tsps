@@ -46,6 +46,24 @@ To fix GitHub issues unattended (claim, fix, verify in game, PR, next), follow
 [the repo-owned bugfix skill](.agents/skills/tsps-bugfix-loop/SKILL.md).
 Its helpers are in `scripts/agents/`; [docs/bug-loop.md](docs/bug-loop.md) is the docs entry point.
 
+## Bots act as players do (the design principle; read before touching a bot script)
+
+**A bot script plays exactly as a normal player does: it sees what a client sees and does what a client clicks. No server
+hacks.** A script that can reset its own combat state, push itself a route, read a fact no player could know or give itself
+items will use it, because it is easier than playing; the bot then stops testing the game. So:
+
+- `sdk.*` is how a player sees and acts (reads of what the client shows, clicks, waits, whole actions made only of those).
+  A script gets nothing else in the end state. `sdk.server` exists for the host and the agent MCP; for scripts it is a
+  **legacy surface that only shrinks** (`tests/fixtures/script-server-hacks.json` lists the hack calls still left, per file;
+  `tests/bot-scripts-no-server-hacks.test.cjs` fails on any new one and on any stale entry; the goal is `{}`).
+- **Never add a server hack to a script, and never add one to `sdk.server` for scripts.** Need an item? It is the plan's
+  setup or the script's default plan (`plans/default/default-<script>.json`), or the script plays to get it. Need to
+  teleport? Cast the spell / read the tablet. Need to re-gear? The presets interface. A fact a player cannot know? It goes
+  away, or the plan hands it in as a parameter. Bots coordinating? Chat, clan chat, trades, or plan data; no hidden channel.
+- `sdk.server.setup` throws for scripts (account changes are the plan's). Details and the script-vs-plan table:
+  [server/docs/agents/bot-scripts.md](server/docs/agents/bot-scripts.md#bots-act-as-players-do-no-server-hacks) and
+  [bot-deployment.md](server/docs/agents/bot-deployment.md).
+
 ## Bot scripts
 
 Anything a player (a bot or a real account) does on its own is a bot script, built on the

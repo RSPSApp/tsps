@@ -1,0 +1,95 @@
+{
+ "LivingWorld.plugin.js": [
+  "setAttribute"
+ ],
+ "BotState.BotScripts.js": [
+  "clearInteraction",
+  "clearMove",
+  "resetCombat",
+  "resetMovement",
+  "setCombatFollowing",
+  "setFollowing"
+ ],
+ "SailingScript.plugin.js": [
+  "giveBoat"
+ ],
+ "skilling/InteractObject.BotScripts.js": [
+  "clearMove",
+  "queueRoute"
+ ],
+ "skilling/Smelt.BotScripts.js": [
+  "approachBlockedObject",
+  "approachObject"
+ ],
+ "skilling/Bank.BotScripts.js": [
+  "approachBlockedObject",
+  "approachObject",
+  "requestMove"
+ ],
+ "skilling/Routine.BotScripts.js": [
+  "clearMove"
+ ],
+ "skilling/SellItems.BotScripts.js": [
+  "requestMove"
+ ],
+ "skilling/Fish.BotScripts.js": [
+  "requestMove"
+ ],
+ "skilling/Cook.BotScripts.js": [
+  "approachBlockedObject",
+  "approachObject",
+  "clearMove"
+ ],
+ "skilling/LightFire.BotScripts.js": [
+  "requestMove"
+ ],
+ "pvp/PvpController.BotScripts.js": [
+  "faceNobody",
+  "queueRoute",
+  "resetCombat",
+  "setCombatFollowing",
+  "stopWalking"
+ ],
+ "pvp/PvpDefensiveActionNode.BotScripts.js": [
+  "clearDamageMap",
+  "clearMove",
+  "clearUnderAttack",
+  "queueRoute",
+  "resetCombat",
+  "setCombatFollowing",
+  "setFollowing",
+  "stopWalking"
+ ],
+ "pvp/PvpFreezeAndKiteNode.BotScripts.js": [
+  "clearMove",
+  "dispatchMove",
+  "holdMovement",
+  "requestMove",
+  "resetCombat",
+  "stopWalking"
+ ],
+ "pvp/PvpCombatExecutionNode.BotScripts.js": [
+  "faceNobody",
+  "resetCombat",
+  "setFollowing",
+  "setInteraction",
+  "stopWalking"
+ ],
+ "pvp/AvengeOpponentPolicy.BotScripts.js": [
+  "clearInteraction",
+  "clearUnderAttack",
+  "forceChat",
+  "resetCombat",
+  "setCombatFollowing",
+  "setFollowing",
+  "stopWalking"
+ ],
+ "pvp/PvpSpecialAttackPolicy.BotScripts.js": [
+  "cancelSpecial",
+  "clearSpells"
+ ],
+ "movement/Walking.BotScripts.js": [
+  "clearMove",
+  "dispatchMove"
+ ]
+}

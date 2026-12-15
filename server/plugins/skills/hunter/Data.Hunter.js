@@ -56,6 +56,12 @@ function build(core) {
     [N.COPPER_LONGTAIL, "bird", 9, 61.2, O.BIRD_SNARE_13, 85, 390, [[I.BONES, 1], [I.RAW_BIRD_MEAT, 1], [I.ORANGE_FEATHER, 5, 10]]],
     [N.CERULEAN_TWITCH, "bird", 11, 64.5, O.BIRD_SNARE_9, 82, 380, [[I.BONES, 1], [I.RAW_BIRD_MEAT, 1], [I.BLUE_FEATHER, 5, 10]]],
     [N.TROPICAL_WAGTAIL, "bird", 19, 95.2, O.BIRD_SNARE_5, 75, 370, [[I.BONES, 1], [I.RAW_BIRD_MEAT, 1], [I.STRIPY_FEATHER, 5, 10]]],
+    // The Birds and the Wasps (Wiki, Honey Buzzard / Black Honey Buzzard): bones and feathers, no meat; the brown feathers'
+    // "Varies" is the 8-15 the user's capture (local 1002658) caught. The rows are the forms Bea's farm's multinpcs
+    // 16878/16880 take for a player far enough into the quest (Traps' creatureFor). Ours: the catch thresholds, the
+    // level 1 and 19 birds' (no published rate).
+    [N.HONEY_BUZZARD_2, "bird", 1, 34, O.BIRD_SNARE_15, 100, 420, [[I.BONES, 1], [I.BROWN_FEATHER, 8, 15]]],
+    [N.BLACK_HONEY_BUZZARD_2, "bird", 17, 87.4, O.BIRD_SNARE_17, 75, 370, [[I.BONES, 1], [I.BLACK_FEATHER, 10, 24]]],
     [N.FERRET, "box", 27, 115, O.SHAKING_BOX_4, 100, 420, [[I.FERRET, 1]]],
     [N.CHINCHOMPA, "box", 53, 198.4, O.SHAKING_BOX_2, 6, 268, [[I.CHINCHOMPA_2, 1]]],
     [N.CARNIVOROUS_CHINCHOMPA, "box", 63, 265, O.SHAKING_BOX_3, -78, 228, [[I.RED_CHINCHOMPA_2, 1]]],

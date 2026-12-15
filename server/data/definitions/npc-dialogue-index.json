@@ -23782,66 +23782,29 @@
       ]
     }
   ],
-  "3216": [
-    {
-      "page": "Transcript:Melee combat tutor",
-      "variants": [
-        "standard-dialogue",
-        "with-99-defence",
-        "deadman-mode",
-        "using-items-on-melee-combat-tutor-training-shield",
-        "using-items-on-melee-combat-tutor-training-sword",
-        "using-items-on-melee-combat-tutor-any-other-item"
-      ]
-    },
-    {
-      "page": "Transcript:Death to the Dorgeshuun",
-      "variants": [
-        "a-tour-of-lumbridge-melee-combat-tutor"
-      ]
-    }
-  ],
-  "3217": [
-    {
-      "page": "Transcript:Ranged combat tutor",
-      "variants": [
-        "standard-dialogue",
-        "claiming-arrows",
-        "deadman-mode",
-        "using-items-on-ranged-combat-tutor-training-arrows",
-        "using-items-on-ranged-combat-tutor-training-bow",
-        "using-items-on-ranged-combat-tutor-any-other-item"
-      ]
-    },
-    {
-      "page": "Transcript:Death to the Dorgeshuun",
-      "variants": [
-        "a-tour-of-lumbridge-ranged-combat-tutor"
-      ]
-    }
-  ],
   "3218": [
     {
-      "page": "Transcript:Magic combat tutor",
+      "page": "Transcript:Farmer Bea",
       "variants": [
-        "standard-dialogue",
-        "standard-dialogue-unknown-condition",
-        "standard-dialogue-unknown-condition-2",
-        "claim-dialogue-with-at-least-one-mind-rune-in-the-bank",
-        "claim-dialogue-with-no-mind-runes-in-the-bank-and-at-least-one-in-the-inventory",
-        "claim-dialogue-with-no-mind-runes-in-the-bank-or-inventory-but-no-inventory-space",
-        "claim-dialogue-with-no-mind-runes-in-the-bank-or-inventory-with-an-open-inventory-space-if-there-is-at-least-one-air-rune-in-the-bank",
-        "claim-dialogue-with-no-mind-runes-in-the-bank-or-inventory-with-an-open-inventory-space-if-there-are-no-air-runes-in-the-bank-but-at-least-1-in-the-player-s-inventory",
-        "claim-dialogue-with-no-mind-runes-in-the-bank-or-inventory-with-an-open-inventory-space-with-only-one-inventory-space-open-for-mind-runes",
-        "claim-dialogue-with-no-open-inventory-spaces-and-no-mind-or-air-runes-in-the-bank-or-inventory",
-        "claim-dialogue-during-the-30-minute-cooldown",
-        "deadman-mode"
+        "standard-dialogue"
       ]
     },
     {
-      "page": "Transcript:Death to the Dorgeshuun",
+      "page": "Transcript:The Birds and the Wasps",
       "variants": [
-        "a-tour-of-lumbridge-magic-combat-tutor"
+        "starting-off",
+        "starting-off-talking-to-bea-again-without-having-had-the-cider",
+        "starting-off-talking-to-bea-again",
+        "getting-the-bees-returning-to-farmer-bea",
+        "getting-the-bees-talking-to-farmer-bea-before-watching-the-bees-move-in",
+        "getting-the-bees-talking-to-farmer-bea-again",
+        "hunting-the-wasps-returning-to-farmer-bea",
+        "hunting-the-wasps-talking-to-farmer-bea-again",
+        "hunting-the-birds-returning-to-farmer-bea",
+        "hunting-the-birds-speaking-to-farmer-bea-again",
+        "hunting-the-birds-after-crafting-some-wasp-darts-but-less-than-50",
+        "hunting-the-birds-after-crafting-50-wasp-darts",
+        "post-quest-talking-to-bea"
       ]
     }
   ],
@@ -23863,15 +23826,11 @@
   ],
   "3220": [
     {
-      "page": "Transcript:Crafting tutor",
+      "page": "Transcript:The Birds and the Wasps",
       "variants": [
-        "standard-dialogue"
-      ]
-    },
-    {
-      "page": "Transcript:Death to the Dorgeshuun",
-      "variants": [
-        "a-tour-of-lumbridge-crafting-tutor"
+        "getting-the-bees-talking-to-the-bee-dealer",
+        "getting-the-bees-talking-to-the-bee-dealer-again",
+        "getting-the-bees-talking-to-the-bee-dealer-again-after-losing-the-box"
       ]
     }
   ],
@@ -134589,6 +134548,39 @@
       "page": "Transcript:Record Keeper",
       "variants": [
         "standard-dialogue"
+      ]
+    }
+  ],
+  "16807": [
+    {
+      "page": "Transcript:Crafting tutor",
+      "variants": [
+        "standard-dialogue"
+      ]
+    },
+    {
+      "page": "Transcript:Death to the Dorgeshuun",
+      "variants": [
+        "a-tour-of-lumbridge-crafting-tutor"
+      ]
+    }
+  ],
+  "16821": [
+    {
+      "page": "Transcript:Melee combat tutor",
+      "variants": [
+        "standard-dialogue",
+        "with-99-defence",
+        "deadman-mode",
+        "using-items-on-melee-combat-tutor-training-shield",
+        "using-items-on-melee-combat-tutor-training-sword",
+        "using-items-on-melee-combat-tutor-any-other-item"
+      ]
+    },
+    {
+      "page": "Transcript:Death to the Dorgeshuun",
+      "variants": [
+        "a-tour-of-lumbridge-melee-combat-tutor"
       ]
     }
   ]

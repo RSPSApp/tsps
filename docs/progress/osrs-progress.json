@@ -22116,6 +22116,81 @@
               ]
             }
           ]
+        },
+        {
+          "name": "The Birds and the Wasps",
+          "tasks": [
+            "done",
+            "done",
+            "done",
+            "done"
+          ],
+          "plugin": {
+            "name": "TheBirdsAndTheWasps",
+            "path": "server/plugins/quests/quests/TheBirdsAndTheWasps.Quest.js",
+            "exists": true
+          },
+          "wiki": "https://oldschool.runescape.wiki/w/The_Birds_and_the_Wasps",
+          "implementedIn": [
+            "server/plugins/quests/quests/TheBirdsAndTheWasps.Quest.js",
+            "server/plugins/quests/birdsandthewasps/",
+            "server/plugins/skills/hunter/Data.Hunter.js",
+            "server/plugins/skills/hunter/Traps.Hunter.js",
+            "docs/quests/the-birds-and-the-wasps/README.md"
+          ],
+          "devNotes": [
+            "2026-12-15, branch feat/quest-the-birds-and-the-wasps: added to the inventory (released after the 11 November import) and implemented from a whole-quest capture (local 1002658, revision 243). Farmer Bea's start, cider and every stage 5-55 talk; the bee dealer and bee box (agitation, Shake, Destroy); the farm gate; the three farm cutscenes in a private copy; the equipment crate; Catch and Spray on wasp and killer wasp swarms; honey buzzard catches in bird snares; wasp dart fletching; the recorded journal; 1 QP, 1,000 Hunter and 250 Fletching XP; Bea's post-quest menus, dart trades, supplies and shop. Verified by server/tests/birds-and-the-wasps-capture.test.cjs and hunter-honey-buzzards.test.cjs, with a revert check, and a fresh-account playthrough on the agent MCP; the insect net no longer asks for 15 Hunter (Wiki: no requirement). The cutscenes' look is unchecked (the headless vision client rendered the copies as flat grass). Not capture-verified (Wiki or ours): refusals without a net, hat or room, the level gates, the enrage and agitation chances, Swap-darts and the journal at stages 20/30/40/50 (docs/quests/the-birds-and-the-wasps/README.md)."
+          ],
+          "taskDetails": [
+            {
+              "name": "Register quest state and requirements",
+              "steps": [
+                "Extract The Birds and the Wasps start requirements, quest points, varp/varbit state and prerequisites from the canonical quest data.",
+                "Register one persisted stage attribute and explicit started/completed values with QuestRuntime.",
+                "Implement the start-point NPC/object interaction and reject unmet requirements without changing state."
+              ],
+              "acceptanceCriteria": [
+                "A new player can start only when all requirements are met.",
+                "Logout and login preserve the exact quest stage."
+              ]
+            },
+            {
+              "name": "Implement dialogue branches",
+              "steps": [
+                "Import or reuse the canonical The Birds and the Wasps transcript and map each stage to its valid NPC/player dialogue branches.",
+                "Implement choices, repeated conversations, item recovery and post-quest dialogue.",
+                "Ensure every dialogue exit either preserves state or advances exactly one intended stage."
+              ],
+              "acceptanceCriteria": [
+                "Every registered stage has a reachable dialogue entrypoint.",
+                "Repeating or cancelling dialogue cannot skip objectives or duplicate rewards."
+              ]
+            },
+            {
+              "name": "Implement objectives and world interactions",
+              "steps": [
+                "List each The Birds and the Wasps objective in order, including items, kills, puzzles, travel and world-state changes.",
+                "Implement each objective through existing item, NPC, object, area and combat hooks.",
+                "Validate prerequisite stage and required items at the shared handler before advancing."
+              ],
+              "acceptanceCriteria": [
+                "Objectives cannot be completed out of order.",
+                "Quest-only items can be recovered and are cleaned up when appropriate."
+              ]
+            },
+            {
+              "name": "Implement journal, rewards and completion",
+              "steps": [
+                "Add stage-specific journal lines that state the next actionable objective.",
+                "Apply XP, items, unlocks and quest points once through QuestRuntime completion.",
+                "Implement any post-quest access, shops, teleports or combat changes."
+              ],
+              "acceptanceCriteria": [
+                "The completion scroll and quest list update immediately.",
+                "Completion is idempotent and rewards cannot be claimed twice."
+              ]
+            }
+          ]
         }
       ]
     },

@@ -59,7 +59,7 @@ const QUESTS = [
   "ShiloVillage", "SkippyAndTheMogres", "SleepingGiants", "SlugMenace", "SoulsBane",
   "SpiritsOfTheElid", "SwanSong", "TaiBwoWannaiTrio", "TailOfTwoCats",
   "TaleOfTheRighteous", "TasteOfHope", "TearsOfGuthix", "TempleOfIkov", "TempleOfTheEye",
-  "TheFeud", "TheFinalDawn", "TheFremennikIsles",
+  "TheBirdsAndTheWasps", "TheFeud", "TheFinalDawn", "TheFremennikIsles",
   "TheGeneralsShadow", "TheGolem", "TheHeartOfDarkness", "ThroneOfMiscellania", "TouristTrap",
   "TowerOfLife", "TreeGnomeVillage", "TribalTotem", "TrollRomance",
   "TrollStronghold", "TroubledTortugans", "TwilightPromise", "UndergroundPass",

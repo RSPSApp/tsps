@@ -475974,6 +475974,252 @@
       ]
     }
   },
+  "Farmer Bea": {
+    "steps": [
+      {
+        "npc": "Alright, me luvver!"
+      },
+      {
+        "type": "choice",
+        "options": [
+          {
+            "text": "How's the farm going, Bea?",
+            "steps": [
+              {
+                "player": "How's the farm going Bea?"
+              },
+              {
+                "npc": "It's alright. Not surrounded by 'oney like what I intended, but I'm getting by."
+              },
+              {
+                "player": "Good to hear! I suppose you won't mind if I hunt some more of your creatures?"
+              },
+              {
+                "npc": "Not at all. Take as many as yer like! Remember, if yer make more darts, I can swap 'em for stuff."
+              },
+              {
+                "type": "jump",
+                "reference": "other",
+                "id": "z_EMCt"
+              }
+            ]
+          },
+          {
+            "text": "Do you have anything for sale?",
+            "steps": [
+              {
+                "player": "Do you have anything for sale?"
+              },
+              {
+                "npc": "I've got a stock o' hunting gear, given me farm seems t'revolve 'round it."
+              },
+              {
+                "type": "action",
+                "action": "open_shop",
+                "target": "Bea's Hunting Gear",
+                "id": "We3GZT"
+              }
+            ]
+          },
+          {
+            "text": "Can I trade in some darts?",
+            "steps": [
+              {
+                "player": "Can I trade in some darts?"
+              },
+              {
+                "type": "condition",
+                "text": "If the player has fewer than 35 wasp darts and fewer than 20 killer wasp darts:",
+                "steps": [
+                  {
+                    "npc": "Yer can, but I'm 'fraid yer not got enough darts. For one supply bag it'll either be 35 wasp darts or 20 killer wasp darts."
+                  },
+                  {
+                    "type": "jump",
+                    "reference": "other",
+                    "id": "eex57R"
+                  }
+                ],
+                "id": "EP0nv7"
+              },
+              {
+                "type": "condition",
+                "text": "If the player has at least 35 wasp darts:",
+                "steps": [
+                  {
+                    "npc": "Yeah I can give yer 1 supply bag. It'll cost yer 35 wasp darts. Is tha' okay?"
+                  },
+                  {
+                    "type": "choice",
+                    "prompt": "Trade in 35 wasp darts for 1 supply bag?",
+                    "options": [
+                      {
+                        "text": "Yes.",
+                        "steps": [
+                          {
+                            "player": "Sounds good to me."
+                          },
+                          {
+                            "type": "message",
+                            "text": "Bea gives you 1 supply bag in return for your darts.",
+                            "id": "I4Um8l"
+                          },
+                          {
+                            "type": "jump",
+                            "reference": "other",
+                            "id": "uQ1O5H"
+                          }
+                        ]
+                      },
+                      {
+                        "text": "No.",
+                        "steps": [
+                          {
+                            "player": "Actually, I'll keep them."
+                          },
+                          {
+                            "type": "jump",
+                            "reference": "other",
+                            "id": "AL5ByY"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "id": "n4ZkGO"
+              },
+              {
+                "type": "condition",
+                "text": "If the player has at least 20 killer wasp darts:",
+                "steps": [
+                  {
+                    "npc": "Yeah I can give yer 1 supply bag. It'll cost yer 20 killer wasp darts. Is tha' okay?"
+                  },
+                  {
+                    "type": "choice",
+                    "prompt": "Trade in 20 killer wasp darts for 1 supply bag?",
+                    "options": [
+                      {
+                        "text": "Yes.",
+                        "steps": [
+                          {
+                            "player": "Sounds good to me."
+                          },
+                          {
+                            "type": "message",
+                            "text": "Bea gives you 1 supply bag in return for your darts.",
+                            "id": "JF4EdM"
+                          },
+                          {
+                            "type": "jump",
+                            "reference": "other",
+                            "id": "NgW4Ec"
+                          }
+                        ]
+                      },
+                      {
+                        "text": "No.",
+                        "steps": [
+                          {
+                            "player": "Actually, I'll keep them."
+                          },
+                          {
+                            "type": "jump",
+                            "reference": "other",
+                            "id": "MNqiFz"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "id": "xomjLm"
+              }
+            ]
+          },
+          {
+            "text": "Do you have any hunting tips for me?",
+            "steps": [
+              {
+                "player": "Do you have any hunting tips for me?"
+              },
+              {
+                "npc": "As it 'appens, the bloke who sold me the 'untin' stock fer me shop wouldn' stop talkin', so I picked a bit up. Got some local info, or further out. Whatcha wantin'?"
+              },
+              {
+                "type": "choice",
+                "options": [
+                  {
+                    "text": "Could you tell me about hunting locally?",
+                    "steps": [
+                      {
+                        "player": "Could you tell me about hunting locally?"
+                      },
+                      {
+                        "npc": "Well, if yer want ye can hunt some more o' the birds an' wasps here. If ya don't fancy that, I 'eard lots o' funny coloured birds 'ave popped up recently in places not too far from 'ere."
+                      },
+                      {
+                        "npc": "Some north o' Al Kharid, some at Musa Point and a few north o' Falador. Apparently there's some butterflies at Falador as well."
+                      },
+                      {
+                        "npc": "Birds I reckon yer know 'ow to catch. An' for butterflies, just catch 'em like wasps, ya do. Need jars for 'em though."
+                      },
+                      {
+                        "type": "jump",
+                        "reference": "other",
+                        "id": "ep7Khf"
+                      }
+                    ]
+                  },
+                  {
+                    "text": "Could you tell me about hunting further afield?",
+                    "steps": [
+                      {
+                        "player": "Could you tell me about hunting further afield?"
+                      },
+                      {
+                        "npc": "When ye have a bit o' experience, yer best bet is the Hunter Guild in Varlamore, I reckon. Else, there are a few big 'untin' grounds to try..."
+                      },
+                      {
+                        "npc": "Piscatoris 'as a load o' woodland creatures to trap. If ya don't mind the cold, north of Rellekka there's plenty o' animals in the ice 'n' snow. Finally, the Feldip Hills 'as a lot of jungle critters for 'untin'."
+                      },
+                      {
+                        "type": "jump",
+                        "reference": "other",
+                        "id": "b1rHaJ"
+                      }
+                    ]
+                  },
+                  {
+                    "text": "Actually, let's talk about something else.",
+                    "steps": [
+                      {
+                        "player": "Let's talk about something else."
+                      },
+                      {
+                        "type": "jump",
+                        "reference": "initial",
+                        "id": "pRPRlp"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "text": "I'd best be off.",
+            "steps": [
+              {
+                "player": "I'd best be off."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
   "Farmer Brumty": {
     "default": "before-sheep-herder",
     "variants": {
@@ -1295680,6 +1295926,1418 @@
         },
         {
           "player": "I think I had better stay away from the stairs for now."
+        }
+      ]
+    }
+  },
+  "The Birds and the Wasps": {
+    "default": "starting-off",
+    "variants": {
+      "starting-off": [
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Alright, me luvver! Welcome to me farm!",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "player": "Thank you! What exactly do you farm here?"
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Well, this place is new i'nt it? Bea's farm be a bee farm, just as soon as we set 'er up. Don't s'pose yer could give us an 'and with that, could yer?",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "type": "choice",
+          "prompt": "Start The Birds and the Wasps quest?",
+          "options": [
+            {
+              "text": "Yes.",
+              "steps": [
+                {
+                  "player": "Of course! What do you need?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Farmer Bea",
+                  "text": "I'm wantin' to fill up me hives with bees. I ordered some from a dealer in Varrock. 'e was a bit o' a shady bloke, 'angin' around the east entrance o' the Grand Exchange, but 'e seemed to know 'is stuff.",
+                  "speaker_ids": [
+                    3218
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Farmer Bea",
+                  "text": "Would ya mind goin' an pickin' 'em up for me?",
+                  "speaker_ids": [
+                    3218
+                  ]
+                },
+                {
+                  "player": "I'm sure I can help with that!"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Farmer Bea",
+                  "text": "Want a glass o' cider first? Just the thing to give ya a bit o' energy before yer go.",
+                  "speaker_ids": [
+                    3218
+                  ]
+                },
+                {
+                  "type": "choice",
+                  "options": [
+                    {
+                      "text": "I'd love one.",
+                      "steps": [
+                        {
+                          "player": "I'd love one."
+                        },
+                        {
+                          "type": "message",
+                          "text": "Bea hands you a glass of cider. You drink it right away and find yourself feeling refreshed.",
+                          "id": "S1C7ns"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Farmer Bea",
+                          "text": "When yer've got me bees from the bloke in the Grand Exchange, just pop back.",
+                          "speaker_ids": [
+                            3218
+                          ]
+                        },
+                        {
+                          "player": "Will do!"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "No thank you.",
+                      "steps": [
+                        {
+                          "type": "call",
+                          "branch": "OjEu5H"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "hook": "quest:the-birds-and-the-wasps:start",
+              "quest": "The Birds and the Wasps"
+            },
+            {
+              "text": "No.",
+              "steps": [
+                {
+                  "player": "Actually, I think I might be allergic to bees."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Farmer Bea",
+                  "text": "Well, tha's a shame ain't it?",
+                  "speaker_ids": [
+                    3218
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "starting-off-talking-to-bea-again-without-having-had-the-cider": [
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Alright, me luvver! Want a glass o' cider before headin' off? Just the thing to give ya a bit o' energy before yer go.",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "type": "choice",
+          "options": [
+            {
+              "text": "I'd love one.",
+              "steps": [
+                {
+                  "player": "I'd love one."
+                },
+                {
+                  "type": "message",
+                  "text": "Bea hands you a glass of cider. You drink it right away and find yourself feeling refreshed.",
+                  "id": "O0gF6z"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Farmer Bea",
+                  "text": "When yer've got me bees from the bloke in the Grand Exchange, just pop back.",
+                  "speaker_ids": [
+                    3218
+                  ]
+                },
+                {
+                  "player": "Will do!"
+                }
+              ]
+            },
+            {
+              "text": "No thank you.",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "OjEu5H"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "starting-off-talking-to-bea-again": [
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Alright, me luvver! When yer've got me bees from the bloke in the Grand Exchange, just pop back.",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "player": "Will do!"
+        }
+      ],
+      "getting-the-bees-talking-to-the-bee-dealer": [
+        {
+          "type": "line",
+          "speaker": "Bee dealer",
+          "text": "Need any... bees?",
+          "speaker_ids": [
+            3220
+          ]
+        },
+        {
+          "player": "I've come to collect Bea's bees."
+        },
+        {
+          "type": "line",
+          "speaker": "Bee dealer",
+          "text": "Then you've come to the right place.",
+          "speaker_ids": [
+            3220
+          ]
+        },
+        {
+          "type": "message",
+          "text": "Out of nowhere, the dealer produces a rather insecure looking box.",
+          "id": "lHdcUc"
+        },
+        {
+          "type": "line",
+          "speaker": "Bee dealer",
+          "text": "Before I hand you this box, I should tell you about proper insect handling.",
+          "speaker_ids": [
+            3220
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Bee dealer",
+          "text": "If they get annoyed, give them a shake. If they don't, don't ever shake them.",
+          "speaker_ids": [
+            3220
+          ]
+        },
+        {
+          "player": "That's it?"
+        },
+        {
+          "type": "line",
+          "speaker": "Bee dealer",
+          "text": "That's it.",
+          "speaker_ids": [
+            3220
+          ]
+        },
+        {
+          "type": "condition",
+          "text": "If the player has a full inventory:",
+          "steps": [
+            {
+              "type": "call",
+              "branch": "VZEw7-"
+            }
+          ],
+          "id": "9qP_N4"
+        },
+        {
+          "type": "message",
+          "text": "The dealer shoves the box into your hands.",
+          "id": "EfmRWo"
+        }
+      ],
+      "getting-the-bees-talking-to-the-bee-dealer-again": [
+        {
+          "type": "line",
+          "speaker": "Bee dealer",
+          "text": "Need any... bees?",
+          "speaker_ids": [
+            3220
+          ]
+        },
+        {
+          "player": "Thanks, but I'm already at my stinging insect quota right now."
+        }
+      ],
+      "getting-the-bees-talking-to-the-bee-dealer-again-after-losing-the-box": [
+        {
+          "type": "line",
+          "speaker": "Bee dealer",
+          "text": "Need any... bees?",
+          "speaker_ids": [
+            3220
+          ]
+        },
+        {
+          "player": "I've lost Bea's bees."
+        },
+        {
+          "type": "line",
+          "speaker": "Bee dealer",
+          "text": "Plenty more where they came from.",
+          "speaker_ids": [
+            3220
+          ]
+        },
+        {
+          "type": "condition",
+          "text": "If the player has a full inventory:",
+          "steps": [
+            {
+              "type": "call",
+              "branch": "VZEw7-"
+            }
+          ],
+          "id": "qldl0b"
+        },
+        {
+          "type": "message",
+          "text": "The dealer shoves a box into your hands.",
+          "id": "Wn5mrt"
+        }
+      ],
+      "getting-the-bees-shaking-the-box-if-the-bees-are-not-agitated": [
+        {
+          "type": "message",
+          "text": "The insects don't seem to appreciate being shook and sting you through the holes in the box.",
+          "id": "9SHk4g"
+        }
+      ],
+      "getting-the-bees-when-the-bees-get-agitated": [
+        {
+          "type": "message",
+          "text": "You can sense the insects in the box getting agitated. Best give them a shake.",
+          "id": "M2rOiF"
+        }
+      ],
+      "getting-the-bees-if-the-bees-are-agitated-too-long": [
+        {
+          "type": "message",
+          "text": "The agitated insects lash out and sting you through the holes in the box.",
+          "id": "vKJNGo"
+        }
+      ],
+      "getting-the-bees-shaking-the-box-if-the-bees-are-agitated": [
+        {
+          "type": "message",
+          "text": "You give the box a firm shake and the insects seem to calm down.",
+          "id": "uTGzhT"
+        },
+        {
+          "type": "message",
+          "text": "You give the box a firm shake and the insects seem to calm down.",
+          "id": "6eLfCI"
+        }
+      ],
+      "getting-the-bees-returning-to-farmer-bea": [
+        {
+          "player": "Here are your bees!"
+        },
+        {
+          "type": "message",
+          "text": "You hand over the box of disgruntled insects.",
+          "id": "SwsSJq"
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Great! I'll get these lovelies in their new 'ome. You wanna watch 'em move in?",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "player": "I'd be delighted!"
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Right, lets get these lil' fuzzy bumblers moved in.",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "type": "action",
+          "text": "Farmer Bea places the insects in the beehive. A swarm of wasps appears.",
+          "id": "JHLCno"
+        },
+        {
+          "player": "Are they...?"
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Wasps?!",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "type": "action",
+          "text": "Two more swarms of wasps appear.",
+          "id": "RBAC4V"
+        },
+        {
+          "player": "They look mad!"
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Every farmer fer 'emself!",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "type": "action",
+          "text": "The player and Farmer Bea run away from the wasps.",
+          "id": "l1jmA7"
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Wot kind o' bees turn inta wasps on transit!",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "player": "I'm not sure they were ever bees."
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Well, I'd appreciate a bit more o ya help! Ain't got two bees t'rub togetha' and now we got wasps squattin' in me 'ives!",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "player": "How can I get rid of wasps?"
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Grab some kit outta me box 'ere. You'll need a net t'catch 'em, somethin' to protect yerself and a bit o' the ol' bug spray to calm 'em down.",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Catch 50 o' the blighters to thin 'em out, then bring me some proof ya done it, right?",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "player": "Alright, I'll gear up and catch some wasps."
+        }
+      ],
+      "getting-the-bees-talking-to-farmer-bea-before-watching-the-bees-move-in": [
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "You wanna watch me rehome these bees?",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "player": "I'd be delighted!"
+        }
+      ],
+      "getting-the-bees-talking-to-farmer-bea-again": [
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Ain't got two bees t'rub togetha' and now we got wasps squattin' in me 'ives!",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "player": "Could you remind me how to get rid of them?"
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Grab some kit outta me box 'ere. You'll need a net t'catch 'em, somethin' to protect yerself and a bit o' the ol' bug spray to calm 'em down.",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Catch 50 o' the blighters to thin 'em out, then bring me some proof ya done it, right?",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "player": "Alright, I'll gear up and catch some wasps."
+        }
+      ],
+      "gearing-up-searching-the-crate": [
+        {
+          "type": "choice",
+          "prompt": "What would you like to take?",
+          "options": [
+            {
+              "text": "Insect net.",
+              "steps": [
+                {
+                  "type": "message",
+                  "text": "You take an insect net from the crate.",
+                  "id": "dzXkxG"
+                },
+                {
+                  "type": "jump",
+                  "reference": "initial",
+                  "id": "u4JAq3"
+                }
+              ]
+            },
+            {
+              "text": "Bee hunter's hat.",
+              "steps": [
+                {
+                  "type": "message",
+                  "text": "You take a bee hunter's hat from the crate.",
+                  "id": "GOMMlh"
+                },
+                {
+                  "type": "jump",
+                  "reference": "initial",
+                  "id": "QhmyYv"
+                }
+              ]
+            },
+            {
+              "text": "Insect repellent.",
+              "steps": [
+                {
+                  "type": "message",
+                  "text": "You take some insect repellent from the crate.",
+                  "id": "S5XKNX"
+                },
+                {
+                  "type": "jump",
+                  "reference": "initial",
+                  "id": "hK7srx"
+                }
+              ]
+            },
+            {
+              "text": "Take everything.",
+              "steps": [
+                {
+                  "type": "message",
+                  "text": "You take a full set of equipment from the crate.",
+                  "id": "_t2QOi"
+                }
+              ]
+            },
+            {
+              "text": "Take nothing.",
+              "steps": []
+            }
+          ]
+        }
+      ],
+      "gearing-up-searching-the-crate-with-a-full-inventory": [
+        {
+          "type": "message",
+          "text": "You don't have space to take anything from the crate.",
+          "id": "mgPuMh"
+        }
+      ],
+      "hunting-the-wasps": [
+        {
+          "type": "condition",
+          "text": "Without wielding an insect net:",
+          "steps": [
+            {
+              "type": "message",
+              "text": "You need to be holding an insect net to catch these wasps.",
+              "id": "a1dtvo"
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "sIj0Si"
+        },
+        {
+          "type": "condition",
+          "text": "Without wearing a bee hunter's hat:",
+          "steps": [
+            {
+              "type": "message",
+              "text": "The wasps sting you in the face. Some sort of protective hat is probably in order.",
+              "id": "CFvC9o"
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "lLFl7y"
+        },
+        {
+          "type": "condition",
+          "text": "With a full inventory:",
+          "steps": [
+            {
+              "type": "message",
+              "text": "You need more inventory space to catch these wasps.",
+              "id": "NZEoeI"
+            },
+            {
+              "type": "end"
+            }
+          ],
+          "id": "5lOOWR"
+        },
+        {
+          "type": "condition",
+          "text": "After some time hunting a swarm:",
+          "steps": [
+            {
+              "type": "message",
+              "text": "The wasps become enraged with you!",
+              "id": "C6KNqq"
+            },
+            {
+              "type": "end"
+            },
+            {
+              "type": "condition",
+              "text": "Attempting to spray the bees without insect repellant:",
+              "steps": [
+                {
+                  "type": "message",
+                  "text": "You need to have some insect repellent to spray these wasps.",
+                  "id": "vKC4h2"
+                },
+                {
+                  "type": "end"
+                }
+              ],
+              "id": "r-uBfs"
+            },
+            {
+              "type": "condition",
+              "text": "Using insect repellent on an enraged swarm:",
+              "steps": [
+                {
+                  "type": "message",
+                  "text": "You calm the wasps down a bit by spraying them with insect repellent.",
+                  "id": "cnvJE4"
+                },
+                {
+                  "type": "end"
+                }
+              ],
+              "id": "lEBfUE"
+            }
+          ],
+          "id": "SKkKUk"
+        },
+        {
+          "type": "condition",
+          "text": "After catching 50 wasps:",
+          "steps": [
+            {
+              "player": "Looks like I've caught enough. I'd best let Bea know."
+            }
+          ],
+          "id": "0H5mVV"
+        }
+      ],
+      "hunting-the-wasps-returning-to-farmer-bea": [
+        {
+          "player": "I've caught 50 wasps. Here, I have some of their stings as proof."
+        },
+        {
+          "type": "message",
+          "text": "You show the wasp stings to Bea.",
+          "id": "91n_Kb"
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Reckon the wasps ain't gonna be 'appy 'bout that. They're still all o'er the shop tho'.",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Well, I s'pose we'd best...",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "... Did ye hear tha'?",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "player": "We should probably go and find out what's going on..."
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "See anythin'?",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "type": "action",
+          "text": "A swarm of wasps flees from a Honey Buzzard.",
+          "id": "PDtYGI"
+        },
+        {
+          "player": "Yeah, I spotted something."
+        },
+        {
+          "type": "action",
+          "text": "A swarm of wasps flees from multiple Honey Buzzards.",
+          "id": "lSlGyG"
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Well, this won' do at all.",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Birds really wasn't wot I was 'opin' to farm.",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "player": "It's quite a diverse ecosystem you are building up here!"
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "If we do get any bees, these birds'll wipe 'em out.",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "player": "In that case, how can I deal with them?"
+        },
+        {
+          "type": "condition",
+          "text": "If the player has no inventory space:",
+          "steps": [
+            {
+              "type": "call",
+              "branch": "H4p9va"
+            }
+          ],
+          "id": "0kJEsK"
+        },
+        {
+          "type": "condition",
+          "text": "If the player has no bird snares in their inventory:",
+          "steps": [
+            {
+              "type": "message",
+              "text": "Bea hands you some bird snares.",
+              "id": "46qatQ"
+            },
+            {
+              "type": "jump",
+              "reference": "continue",
+              "id": "L0fQ0z"
+            }
+          ],
+          "id": "SybW-o"
+        },
+        {
+          "type": "condition",
+          "text": "If the player has one bird snare in their inventory:",
+          "steps": [
+            {
+              "type": "message",
+              "text": "Bea hands you a bird snare.",
+              "id": "Os2fK9"
+            },
+            {
+              "type": "jump",
+              "reference": "continue",
+              "id": "p14Txw"
+            }
+          ],
+          "id": "36Kys5"
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "If ye set yer bird snares up around the birds, there's a good chance they'll land an' get caught in 'em.",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Catch us five birds at least, and bring 50 o' their feathers to prove it.",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "player": "Alright, back in a bit!"
+        }
+      ],
+      "hunting-the-wasps-talking-to-farmer-bea-again": [
+        {
+          "player": "Could you remind me how to deal with those birds?"
+        },
+        {
+          "type": "condition",
+          "text": "If the player has no inventory space:",
+          "steps": [
+            {
+              "type": "call",
+              "branch": "H4p9va"
+            }
+          ],
+          "id": "WPA82f"
+        },
+        {
+          "type": "condition",
+          "text": "If the player has no bird snares in their inventory:",
+          "steps": [
+            {
+              "type": "message",
+              "text": "Bea hands you some bird snares.",
+              "id": "sCkMAU"
+            },
+            {
+              "type": "jump",
+              "reference": "continue",
+              "id": "LTFtfi"
+            }
+          ],
+          "id": "S-ydqN"
+        },
+        {
+          "type": "condition",
+          "text": "If the player has one bird snare in their inventory:",
+          "steps": [
+            {
+              "type": "message",
+              "text": "Bea hands you a bird snare.",
+              "id": "AAvmJE"
+            },
+            {
+              "type": "jump",
+              "reference": "continue",
+              "id": "GWUYvY"
+            }
+          ],
+          "id": "MvZbnj"
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "If ye set yer bird snares up around the birds, there's a good chance they'll land an' get caught in 'em.",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Catch us five birds at least, and bring 50 o' their feathers to prove it.",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "player": "Alright, back in a bit!"
+        }
+      ],
+      "hunting-the-birds-catching-a-honey-buzzard": [
+        {
+          "type": "message",
+          "text": "You've caught a honey buzzard",
+          "id": "CqG-DG"
+        }
+      ],
+      "hunting-the-birds-after-obtaining-50-brown-feathers": [
+        {
+          "player": "Looks like I've caught enough. I'd best let Bea know."
+        }
+      ],
+      "hunting-the-birds-attempting-to-make-wasp-darts-before-being-asked-to": [
+        {
+          "type": "message",
+          "text": "You are not sure how or why you would combine these two items.",
+          "id": "TifEAJ"
+        }
+      ],
+      "hunting-the-birds-returning-to-farmer-bea": [
+        {
+          "player": "I've culled some birds and collected 50 of their feathers."
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Good job! While yer were doin' that, I went an' gave that bee dealer a piece o' me mind. Got us some replacement bees, I did. Got 'nother spot picked out for 'em just up there.",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "player": "Let's go get them set up then."
+        },
+        {
+          "type": "message",
+          "text": "You head over to the new hives, excited to finally introduce some bees to their new homes...",
+          "id": "LGcc2p"
+        },
+        {
+          "type": "message",
+          "text": "However, some time later...",
+          "id": "V46Gu1"
+        },
+        {
+          "type": "action",
+          "text": "A swarm of killer wasps flees from a Black Honey Buzzard.",
+          "id": "gOubHb"
+        },
+        {
+          "player": "So you say these killer wasps are much worse than the normal ones?"
+        },
+        {
+          "type": "action",
+          "text": "A Black Honey Buzzard flees from multiple swarms of killer wasps.",
+          "id": "izmwSK"
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Yeah, I reckon they are...",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "player": "This bee dealer is leaving a lot to be desired."
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "I'm not gonna' get me 'oney am I?",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "player": "Doesn't look like it..."
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Do me another solid will ya? See if y'can make anythin' useful by puttin' those bird feathers 'n' stings you gathered togetha. Might be we can still achieve somethin' 'ere.",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "player": "Can't hurt to try."
+        }
+      ],
+      "hunting-the-birds-speaking-to-farmer-bea-again": [
+        {
+          "player": "What did you want me to do again?"
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "See if y'can make anythin' useful by puttin' those bird feathers 'n' stings you gathered togetha.",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "player": "Can't hurt to try."
+        }
+      ],
+      "hunting-the-birds-crafting-the-darts": [
+        {
+          "type": "message",
+          "text": "You finish making [quantity] darts.",
+          "id": "Sbq-Oz"
+        }
+      ],
+      "hunting-the-birds-inspecting-the-darts": [
+        {
+          "type": "message",
+          "text": "Some darts made using wasp stings. They don't look like the sort of thing you'd want to use yourself, but maybe Bea will have a use for them.",
+          "id": "34IupE"
+        }
+      ],
+      "hunting-the-birds-after-crafting-some-wasp-darts-but-less-than-50": [
+        {
+          "player": "I've made some darts using the stings and feathers I gathered. I reckon they could be useful for something, but I'm going to make some more first."
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Well, at least we're makin' the best o' a bad job.",
+          "speaker_ids": [
+            3218
+          ]
+        }
+      ],
+      "hunting-the-birds-after-crafting-50-wasp-darts": [
+        {
+          "player": "I've made 50 darts using the stings and feathers I gathered. I can't see myself ever having a use for them, but maybe someone else will want them."
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Can probably sell 'em to the local guards. They ain't too picky with the gear they use. Feel free to give me any ya make an' I can pay yer back in useful supplies.",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "player": "Sounds good to me."
+        },
+        {
+          "type": "message",
+          "text": "You glance around at the mess of insects and birds on the plot of land.",
+          "id": "UZTr8T"
+        },
+        {
+          "player": "It's certainly a unique farm we've created here."
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "It's a shame I won't get me 'oney, but at least we ain't come away with nothin'. Yer help's been wonderful, it has!",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "player": "Happy to be a part of it!"
+        },
+        {
+          "type": "action",
+          "text": "Quest complete!",
+          "id": "jBeFoS"
+        }
+      ],
+      "post-quest-talking-to-bea": [
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Alright, me luvver!",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "type": "choice",
+          "options": [
+            {
+              "text": "How's the farm going, Bea?",
+              "steps": [
+                {
+                  "player": "How's the farm going Bea?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Farmer Bea",
+                  "text": "It's alright. Not surrounded by 'oney like what I intended, but I'm getting by.",
+                  "speaker_ids": [
+                    3218
+                  ]
+                },
+                {
+                  "player": "Good to hear! I suppose you won't mind if I hunt some more of your creatures?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Farmer Bea",
+                  "text": "Not at all. Take as many as yer like! Remember, if yer make more darts, I can swap 'em for stuff.",
+                  "speaker_ids": [
+                    3218
+                  ]
+                },
+                {
+                  "type": "jump",
+                  "reference": "other",
+                  "id": "0RuKtX"
+                }
+              ]
+            },
+            {
+              "text": "Do you have anything for sale?",
+              "steps": [
+                {
+                  "player": "Do you have anything for sale?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Farmer Bea",
+                  "text": "I've got a stock o' hunting gear, given me farm seems t'revolve 'round it.",
+                  "speaker_ids": [
+                    3218
+                  ]
+                },
+                {
+                  "type": "action",
+                  "action": "open_shop",
+                  "target": "Bea's Hunting Gear",
+                  "id": "We3GZT"
+                }
+              ]
+            },
+            {
+              "text": "Can I trade in some darts?",
+              "steps": [
+                {
+                  "player": "Can I trade in some darts?"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has fewer than 35 wasp darts and fewer than 20 killer wasp darts:",
+                  "steps": [
+                    {
+                      "type": "line",
+                      "speaker": "Farmer Bea",
+                      "text": "Yer can, but I'm 'fraid yer not got enough darts. For one supply bag it'll either be 35 wasp darts or 20 killer wasp darts.",
+                      "speaker_ids": [
+                        3218
+                      ]
+                    },
+                    {
+                      "type": "jump",
+                      "reference": "other",
+                      "id": "eex57R"
+                    }
+                  ],
+                  "id": "EP0nv7"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has at least 35 wasp darts:",
+                  "steps": [
+                    {
+                      "type": "line",
+                      "speaker": "Farmer Bea",
+                      "text": "Yeah I can give yer 1 supply bag. It'll cost yer 35 wasp darts. Is tha' okay?",
+                      "speaker_ids": [
+                        3218
+                      ]
+                    },
+                    {
+                      "type": "choice",
+                      "prompt": "Trade in 35 wasp darts for 1 supply bag?",
+                      "options": [
+                        {
+                          "text": "Yes.",
+                          "steps": [
+                            {
+                              "player": "Sounds good to me."
+                            },
+                            {
+                              "type": "message",
+                              "text": "Bea gives you 1 supply bag in return for your darts.",
+                              "id": "I4Um8l"
+                            },
+                            {
+                              "type": "jump",
+                              "reference": "other",
+                              "id": "uQ1O5H"
+                            }
+                          ]
+                        },
+                        {
+                          "text": "No.",
+                          "steps": [
+                            {
+                              "player": "Actually, I'll keep them."
+                            },
+                            {
+                              "type": "jump",
+                              "reference": "other",
+                              "id": "AL5ByY"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "id": "n4ZkGO"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has at least 20 killer wasp darts:",
+                  "steps": [
+                    {
+                      "type": "line",
+                      "speaker": "Farmer Bea",
+                      "text": "Yeah I can give yer 1 supply bag. It'll cost yer 20 killer wasp darts. Is tha' okay?",
+                      "speaker_ids": [
+                        3218
+                      ]
+                    },
+                    {
+                      "type": "choice",
+                      "prompt": "Trade in 20 killer wasp darts for 1 supply bag?",
+                      "options": [
+                        {
+                          "text": "Yes.",
+                          "steps": [
+                            {
+                              "player": "Sounds good to me."
+                            },
+                            {
+                              "type": "message",
+                              "text": "Bea gives you 1 supply bag in return for your darts.",
+                              "id": "JF4EdM"
+                            },
+                            {
+                              "type": "jump",
+                              "reference": "other",
+                              "id": "NgW4Ec"
+                            }
+                          ]
+                        },
+                        {
+                          "text": "No.",
+                          "steps": [
+                            {
+                              "player": "Actually, I'll keep them."
+                            },
+                            {
+                              "type": "jump",
+                              "reference": "other",
+                              "id": "MNqiFz"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "id": "xomjLm"
+                }
+              ]
+            },
+            {
+              "text": "Do you have any hunting tips for me?",
+              "steps": [
+                {
+                  "player": "Do you have any hunting tips for me?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Farmer Bea",
+                  "text": "As it 'appens, the bloke who sold me the 'untin' stock fer me shop wouldn' stop talkin', so I picked a bit up. Got some local info, or further out. Whatcha wantin'?",
+                  "speaker_ids": [
+                    3218
+                  ]
+                },
+                {
+                  "type": "choice",
+                  "options": [
+                    {
+                      "text": "Could you tell me about hunting locally?",
+                      "steps": [
+                        {
+                          "player": "Could you tell me about hunting locally?"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Farmer Bea",
+                          "text": "Well, if yer want ye can hunt some more o' the birds an' wasps here. If ya don't fancy that, I 'eard lots o' funny coloured birds 'ave popped up recently in places not too far from 'ere.",
+                          "speaker_ids": [
+                            3218
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Farmer Bea",
+                          "text": "Some north o' Al Kharid, some at Musa Point and a few north o' Falador. Apparently there's some butterflies at Falador as well.",
+                          "speaker_ids": [
+                            3218
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Farmer Bea",
+                          "text": "Birds I reckon yer know 'ow to catch. An' for butterflies, just catch 'em like wasps, ya do. Need jars for 'em though.",
+                          "speaker_ids": [
+                            3218
+                          ]
+                        },
+                        {
+                          "type": "jump",
+                          "reference": "other",
+                          "id": "ep7Khf"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Could you tell me about hunting further afield?",
+                      "steps": [
+                        {
+                          "player": "Could you tell me about hunting further afield?"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Farmer Bea",
+                          "text": "When ye have a bit o' experience, yer best bet is the Hunter Guild in Varlamore, I reckon. Else, there are a few big 'untin' grounds to try...",
+                          "speaker_ids": [
+                            3218
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Farmer Bea",
+                          "text": "Piscatoris 'as a load o' woodland creatures to trap. If ya don't mind the cold, north of Rellekka there's plenty o' animals in the ice 'n' snow. Finally, the Feldip Hills 'as a lot of jungle critters for 'untin'.",
+                          "speaker_ids": [
+                            3218
+                          ]
+                        },
+                        {
+                          "type": "jump",
+                          "reference": "other",
+                          "id": "b1rHaJ"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Actually, let's talk about something else.",
+                      "steps": [
+                        {
+                          "player": "Let's talk about something else."
+                        },
+                        {
+                          "type": "jump",
+                          "reference": "initial",
+                          "id": "pRPRlp"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "I'd best be off.",
+              "steps": [
+                {
+                  "player": "I'd best be off."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "branches": {
+      "OjEu5H": [
+        {
+          "player": "No thank you."
+        },
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "Fair enough. When yer've got me bees from the bloke in the Grand Exchange, just pop back.",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "player": "Will do!"
+        }
+      ],
+      "VZEw7-": [
+        {
+          "type": "line",
+          "speaker": "Bee dealer",
+          "text": "But you'll need to make some more space to carry them.",
+          "speaker_ids": [
+            3220
+          ]
+        },
+        {
+          "type": "end"
+        }
+      ],
+      "H4p9va": [
+        {
+          "type": "line",
+          "speaker": "Farmer Bea",
+          "text": "You'll need a bit more space to 'elp. Got some bird snares for ya here.",
+          "speaker_ids": [
+            3218
+          ]
+        },
+        {
+          "type": "end"
         }
       ]
     }

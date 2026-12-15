@@ -1115,7 +1115,12 @@ export class WebGPUMapSquare implements MapSquare {
                     while (i + 1 < batch.ranges.length && ((i + 1) >>> 5) === (first >>> 5)) {
                         const next = batch.ranges[i + 1];
                         if (!next || next.batchKey !== range.batchKey || next[2] !== 1 ||
-                            next[0] !== range[0] + elements * DRAW_RANGE_INDEX_BYTES || !visible(i + 1)) break;
+                            next[0] !== range[0] + elements * DRAW_RANGE_INDEX_BYTES) break;
+                        if (!visible(i + 1)) {
+                            // Consume the hidden range so the outer loop won't test it again.
+                            i++;
+                            break;
+                        }
                         elements += next[1];
                         i++;
                     }

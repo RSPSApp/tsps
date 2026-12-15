@@ -2,13 +2,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LoginRenderer } from "../game/login/LoginRenderer";
 import { LoginState } from "../game/login/LoginState";
-import { GameState } from "../game/login/GameState";
+import { GameState, LoginIndex } from "../game/login/GameState";
+import { LoginScreenAnimation } from "../game/login/LoginScreenAnimation";
 import type { LoginOverlay } from "../ui/devoverlay/LoginOverlay";
 import { RenderPhase } from "../ui/devoverlay/Overlay";
 
 // Keep the actual renderer/layout/cache and overlay frame path. Supply a flame frame and
 // replace browser/GPU boundaries so the separate fire draw submissions are observable.
 class CanvasSurface {
+    static paints = 0;
     width = 0;
     height = 0;
     private ctx = Object.fromEntries([
@@ -16,7 +18,12 @@ class CanvasSurface {
         "beginPath", "rect", "clip", "clearRect",
     ].map(name => [name, () => {}]));
     constructor(width = 0, height = 0) { this.width = width; this.height = height; }
-    getContext() { return this.ctx; }
+    getContext() {
+        return Object.assign(this.ctx, {
+            createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+            putImageData: () => { CanvasSurface.paints++; },
+        });
+    }
 }
 
 test("WebGL stops an uploaded flame texture on world changes and resumes when enabled", async () => {
@@ -44,12 +51,18 @@ test("WebGL stops an uploaded flame texture on world changes and resumes when en
         let programCount = 0;
         let fireDraws = 0;
         let uiDraws = 0;
+        let uiUploads = 0;
+        let fireUploads = 0;
         const app = {
             gl: { blendFunc() {} }, enable() {}, disable() {},
             createProgram: () => ++programCount,
             createVertexBuffer: () => ({ data() {} }),
             createVertexArray() { return { vertexAttributeBuffer() { return this; } }; },
-            createTexture2D: () => ({ data() {} }),
+            createTexture2D(canvas: CanvasSurface) {
+                const data = () => { if (canvas.width === 128) fireUploads++; else uiUploads++; };
+                data();
+                return { data, delete() {} };
+            },
             createDrawCall(program: number) {
                 return {
                     texture() { return this; }, uniform() { return this; },
@@ -85,6 +98,47 @@ test("WebGL stops an uploaded flame texture on world changes and resumes when en
         fireDraws = 0;
         update(); draw();
         assert.equal(fireDraws, 2, "the independent logo flag does not hide flames");
+
+        const originalClock = globalThis.performance;
+        let now = 100;
+        try {
+            Object.assign(globalThis, { performance: { now: () => now } });
+            const animation = new LoginScreenAnimation([]);
+            renderer.loginScreenRunesAnimation = animation;
+            state.loginIndex = LoginIndex.WELCOME_DISPLAY_NAME;
+            fireUploads = CanvasSurface.paints = fireDraws = 0;
+            for (let i = 0; i < 120; i++) {
+                now = 100 + i * 1000 / 120;
+                renderer.cycle = i;
+                renderer.caretBlinkMs = now % 1000;
+                update(); draw();
+                if (i === 0) uiUploads = 0;
+            }
+            assert.equal(CanvasSurface.paints, 50, "one canvas write per 20 ms tick");
+            assert.equal(fireUploads, 50, "reuse the texture between ticks");
+            assert.equal(fireDraws, 240, "both flames remain visible on every frame");
+            assert.equal(uiUploads, 0, "the welcome screen has no blinking caret");
+            animation.reset();
+            update();
+            assert.equal(fireUploads, 51, "reset invalidates the previous pixels immediately");
+
+            state.loginIndex = LoginIndex.LOGIN_FORM;
+            state.username = "abc";
+            state.isUsernameHidden = false;
+            renderer.caretBlinkMs = 0;
+            update();
+            const first = renderer.titleCacheStateHash;
+            state.username = "def";
+            update();
+            assert.notEqual(renderer.titleCacheStateHash, first, "same-length name replacement");
+            state.response1 = "Please try again";
+            update();
+            renderer.caretBlinkMs = 510;
+            update();
+            assert.equal(uiUploads, 4, "form, name, response and caret all update immediately");
+        } finally {
+            Object.assign(globalThis, { performance: originalClock });
+        }
         overlay.dispose();
     } finally {
         if (previous.self === undefined) delete (globalThis as any).self;

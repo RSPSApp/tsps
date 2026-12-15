@@ -196,6 +196,21 @@ test("WebGPU keeps batches containing unbounded animation ranges conservative", 
     f.square.delete();
 });
 
+test("WebGPU tests a culled terrain neighbour only once and resumes after it", () => {
+    const full = [range(0, 6, 0), range(24, 6, 8), range(48, 6, 0)];
+    full.forEach(r => r.batchKey = 1);
+    const f = fixture(full, []);
+    let rejected = 0;
+    f.context.camera = { intersectsBox(box: number[][]) {
+        if (box[0][0] === 8) { rejected++; return false; }
+        return true;
+    } } as Frustum;
+    f.square.drawOpaque(f.pass, 3, f.context);
+    assert.equal(rejected, 1);
+    assert.deepEqual(f.draws.map(d => [d.first, d.count]), [[0, 6], [12, 6]]);
+    f.square.delete();
+});
+
 test("WebGPU coalesces identical contiguous terrain, but never across a hidden roof range", () => {
     const full = [range(0, 6, 0), range(24, 6, 0), range(48, 6, 0), range(72, 6, 0)];
     full.forEach(r => r.batchKey = 1);

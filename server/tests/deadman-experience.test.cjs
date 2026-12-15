@@ -173,6 +173,9 @@ test("Nigel disables and re-enables combat experience; Hitpoints separately", as
   await choose(f, "Yes.");
   assert.ok((await readLines(f)).includes("You will no longer gain combat experience. Talk to me again if you change your mind."));
   assert.equal(xp(core.Skill.ATTACK), 0);
+  // The toggle survives a save: it is a persisted attribute (a relog keeps it).
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  assert.equal(PlayerSave.fromPlayer(f.player).attributes[Experience.COMBAT_OFF], true);
   assert.equal(xp(core.Skill.HITPOINTS), 0, "Hitpoints is a combat skill");
   assert.ok(xp(core.Skill.COOKING) > 0, "skilling is untouched");
 

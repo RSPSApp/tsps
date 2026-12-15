@@ -245,7 +245,7 @@ const getMagicCombatMethod = lazyRequire(() =>
  * (MagicCombatMethod.ancientLandingCycle; NPC casters keep the legacy 46 + 10 a tile), angle 16, progress 64, from
  * height 43 to 0 (31 for the Smoke spells). PacketSender sends heights x4: live's 172 and 124 on the wire, so the
  * Smoke arc is the legacy 43 to 31. A rush or blitz flies from the caster; a burst or barrage falls on
- * the primary target from its own tile. Blood Rush, Ice Blitz, Shadow and Blood Burst and Shadow and Blood
+ * the primary target, from its south-west tile to its centre (Projectile.fallingOn). Blood Rush, Ice Blitz, Shadow and Blood Burst and Shadow and Blood
  * Barrage send none.
  */
 function ancientTravel(spell: () => CombatSpell, projectileId: number, fromTarget: boolean, endHeight: number) {
@@ -254,7 +254,7 @@ function ancientTravel(spell: () => CombatSpell, projectileId: number, fromTarge
         const landing = getMagicCombatMethod().ancientLandingCycle(cast, castOn, spell())
             ?? Projectile.LEGACY_MAGIC_END_BASE + Projectile.flightDistance(Projectile.centreOf(cast), to, castOn) * 10;
         return fromTarget
-            ? new Projectile(to, to, castOn, projectileId, 51, landing, 43, endHeight, cast.getPrivateArea())
+            ? Projectile.fallingOn(cast, castOn, projectileId, 51, landing, 43, endHeight)
             : Projectile.createProjectile(cast, castOn, projectileId, 51, landing, 43, endHeight);
     };
 }

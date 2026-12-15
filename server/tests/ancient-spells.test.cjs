@@ -190,9 +190,29 @@ test("each Ancient spell sends the impact graphic and travel projectile live doe
     assert.deepEqual([travel.projectileId, travel.getTiming().startCycleOffset, travel.getTiming().endCycleOffset],
       [projectile, 51, 96], `${name}'s projectile and timing`);
     assert.deepEqual([travel.startHeight * 4, travel.endHeight * 4, travel.angle, travel.progress], [172, endHeight, 16, 64], `${name}'s arc on the wire`);
-    const from = fromTarget ? Projectile.centreOf(target) : Projectile.centreOf(p);
+    const from = fromTarget ? target.getLocation() : Projectile.centreOf(p);
     assert.ok(travel.start.equals(from), `${name} starts from ${fromTarget ? "the target's tile" : "the caster"}`);
     assert.equal(travel.lockon, target);
+  }
+});
+
+// A public capture (rsprox.net 234/3273, Ice Bursts in the Inferno; Jal-ImKot, NPC 7697, is 4x4): a burst or barrage
+// projectile starts on its target's south-west tile and ends size >> 1 tiles in (t1897: from (2270, 5351) to (2272, 5353)).
+test("a burst or barrage projectile falls from a large target's south-west tile to size >> 1 tiles in", (t) => {
+  const sent = [];
+  t.mock.method(Projectile.prototype, "sendProjectile", function () { sent.push(this); });
+  const { p, method } = scene(t, CombatSpells.ICE_BARRAGE, 0, { casterAt: [3279, 3148] });
+  const big = NPC.create(7697, new Location(3279, 3152, 0));
+  World.getNpcs().add(big, true);
+  t.after(() => World.getNpcs().remove(big));
+  assert.ok(big.getSize() >= 3, "a large target");
+  for (const name of ["ICE_BURST", "ICE_BARRAGE", "SMOKE_BURST", "SMOKE_BARRAGE"]) {
+    sent.length = 0;
+    p.getCombat().setCastSpell(CombatSpells[name]);
+    method.start(p, big);
+    const [travel] = sent;
+    assert.ok(travel.start.equals(big.getLocation()), `${name} starts on the south-west tile`);
+    assert.ok(travel.end.equals(big.getLocation().transform(2, 2)), `${name} ends 2 tiles in`);
   }
 });
 

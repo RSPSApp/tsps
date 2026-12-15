@@ -33,13 +33,18 @@ Every Ancient combat spell sends its landing on the cast tick, delayed to the la
 victim's impact (or splash) graphic, its block animation (even on a victim the hit then kills) and
 its impact (or spellfail) area sound, each delayed by 46 + 10 client cycles a tile, measured as the
 hit delay is (to a barrage's primary target's south-west tile, to the nearest tile otherwise): 56 at
-1 tile, 146 at 10. A burst or barrage's caught victims land with the primary target, on the primary
+1 tile, 146 at 10. Recorded bursts on large monsters time to the south-west tile as barrages do (see
+Left out); they keep the nearest tile here, as the Wiki's
+[Hit delay](https://oldschool.runescape.wiki/w/Hit_delay) page names only barrages as the exception. A burst or barrage's caught victims land with the primary target, on the primary
 target's tick, whatever their own distance.
 
 Each spell's impact graphic and travel projectile. Every projectile is launched at cycle 51, lands
 with the impact, starts at height 172 on the wire (43 in the engine, which sends heights x4) and uses
 angle 16 and progress 64; a rush or blitz flies from
-the caster, a burst or barrage falls on the primary target from that target's own tile.
+the caster, a burst or barrage falls on the primary target: it starts on that target's south-west
+tile and ends `size >> 1` tiles north-east of it (0 on a 1x1, 1 on a 2x2 or 3x3, 2 on a 4x4 or 5x5),
+in all 102 Ice Bursts on Inferno monsters in public recording 234/3273. A caster aboard a boat sees
+it fall on a sea creature in the main world, as a rush flies there.
 
 | Spell | Impact graphic | Travel projectile |
 | --- | --- | --- |
@@ -65,7 +70,12 @@ The combat spells of all three books cast every 5 ticks: a burst or barrage
 [Ice Burst](https://oldschool.runescape.wiki/w/Ice_Burst) infoboxes), a standard spell
 ([Fire Surge](https://oldschool.runescape.wiki/w/Fire_Surge)) and an Arceuus spell
 ([Ghostly Grasp](https://oldschool.runescape.wiki/w/Ghostly_Grasp),
-[Dark Demonbane](https://oldschool.runescape.wiki/w/Dark_Demonbane)). The combat cycle reads the
+[Skeletal Grasp](https://oldschool.runescape.wiki/w/Skeletal_Grasp),
+[Undead Grasp](https://oldschool.runescape.wiki/w/Undead_Grasp),
+[Inferior Demonbane](https://oldschool.runescape.wiki/w/Inferior_Demonbane),
+[Superior Demonbane](https://oldschool.runescape.wiki/w/Superior_Demonbane) and
+[Dark Demonbane](https://oldschool.runescape.wiki/w/Dark_Demonbane) infoboxes: "Casting speed 5
+ticks"; the Grasp spells and Demonbane spells overview pages give none). The combat cycle reads the
 spell's own speed, never the equipped staff's melee speed, so a staff whose melee speed is 4 ticks
 (Kodai wand, ancient staff, ancient sceptre, master wand) does not shorten the first cast of a
 session. A staff that is deliberately faster keeps its own speed: Zuriel's staff (bh) casts
@@ -89,8 +99,20 @@ spell's.
 
 ## Left out
 
-- Rush, burst and blitz timing beyond 1 tile: the capture has them all a tile away, so their delay
-  follows the barrages' 46 + 10 a tile, which is also the legacy magic projectile's flight.
+- Burst timing on large monsters. Public recording 234/3273 (Ice Bursts in the Inferno) has 28 casts
+  on monsters of size 2 to 4, and all of them delay the graphic, sound and projectile by 46 + 10 a
+  tile to the target's south-west tile, as a barrage does: on the 17 where the two rules differ,
+  none fits the nearest tile (tick 1897: 86 cycles, 4 tiles to the south-west tile of a Jal-ImKot,
+  where the nearest tile gives 56; tick 1907: 106, not 76). The hitsplats follow (+3 and +4 ticks
+  at those two casts, +2 and +3 by the nearest tile). This branch keeps the Wiki's
+  [Hit delay](https://oldschool.runescape.wiki/w/Hit_delay) rule, which names only barrages (and
+  thralls) as measured to the south-west tile, and all 28 casts come from one recording. Counting
+  bursts with barrages in `MagicCombatMethod.isBarrage` (a one-line change) would follow the
+  recording.
+- Rush and blitz timing beyond 1 tile follows 46 + 10 a tile to the nearest tile; the review of
+  PR #7928 tabulated recorded Ice Rush (48 casts), Blood Blitz (138) and Ice Blitz (432) casts that
+  fit it. The Smoke spells and the Shadow and Blood bursts beyond 1 tile have too few recorded
+  casts to check.
 - NPC casters keep presenting at the impact.
 - Shadow Barrage's impact carried height 124 on the Abyssal Sire (4 casts) and none on the ankous;
   the rule behind that is not known, so it plays at 0.

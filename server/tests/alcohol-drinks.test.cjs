@@ -570,7 +570,7 @@ for (const [name, cocktail, premade, heals, strength99, strength50] of GNOME_COC
 }
 
 test("Blurberry special 9520 drinks as the cocktail: heals 7, Strength +2 + 5%, Attack -3 - 2%, leaves a glass (#784)", async t => {
-  // Elvarg's `case 9520` once answered "You cannot use this in the Wilderness!" before this drink ran.
+  // 9520 was never registered as a drink, so it did nothing; its effect is copied from 2064 (no recording of 9520).
   assert.equal(I.BLURBERRY_SPECIAL_3, 9520);
   assert.equal(core.CacheDefinitions.getItem(9520).name, "Blurberry special");
   const f = actor(t);

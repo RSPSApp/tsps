@@ -434,7 +434,7 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `DeadmanMode:enabled` | boolean | `false` | **Deadman source preparation.** Unfinished isolated character preparation. Applies the permanent Deadman XP rates; blocks PvP; not a playable Deadman world. Restart to change. |
+| `DeadmanMode:enabled` | boolean | `false` | **Deadman source preparation.** Unfinished permanent Deadman world: permanent XP rates, and PvP by combat bracket and risk outside the guarded towns; not yet a playable Deadman world. Restart to change. |
 | `GridMaster:enabled` | boolean | `false` | **Grid Master world.** Runs this world as Grid Master: every login is the account's Grid Master character, kept apart from its other saves. Restart to change. |
 | `HardcoreWorld:enabled` | boolean | `false` | **Hardcore world.** Every character on this world is Hardcore, with its own save (docs/hardcore-worlds.md). |
 | `league:end` | date | *Not set* | **League end date.** When the league ends, as YYYY-MM-DD. The welcome message then shows how many days remain. |
@@ -964,7 +964,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `ValeTotems` | ValeTotems | minigames | yes | Adds the Vale Totems Fletching minigame in the Auburn Valley: building and decorating totems, ent offerings, loot and research points. (members only) |
 | `VolcanicMine` | VolcanicMine | minigames | yes | Adds the Volcanic Mine on Fossil Island: Petrified Pete, vents, gas, lava, the boulder, hazards and the reward on exit. (members only) |
 | `Wintertodt` | Wintertodt | minigames | yes | Adds Wintertodt: the world-wide round behind the Doors of Dinh, the camp outside and its reward cart. (members only) |
-| `DeadmanMode` | DeadmanMode | modes | yes | Unfinished permanent Deadman character entry and protection preparation. Permanent Deadman experience rates apply; PvP is disabled. (members only) |
+| `DeadmanMode` | DeadmanMode | modes | yes | Unfinished permanent Deadman mode: character entry, protection, XP rates, combat brackets, risk, skulls and guarded towns. (members only) |
 | `EchoBosses` | EchoBosses | modes | yes | Leagues VI Echo encounters using normal-mechanics placeholders. (members only) |
 | `FreeToPlay` | FreeToPlay | modes | no | Switches this world to free-to-play. The spawn must be inside a free-to-play area. |
 | `GridMaster` | GridMaster | modes | yes | Grid Master: its own character, the 7x7 task grid, tile and line rewards and the mode's rates. (members only) |

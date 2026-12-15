@@ -44,17 +44,17 @@ test('the rubble is crossed by a walking exact-move with its sound, west then ba
     definition: core.ObjectDefinition.forId(44595), clickType: 1, location: { x: 3348, y: 2759, z: 0 }, handled: false });
   click();
   assert.deepEqual(sounds, [[2454, 3, 4]], 'sound 2454, 3 loops, delay 4');
-  // Rev 227 (rsprox 227/00101.txt [9141]/[9143]) set busy 12393 around the move; the rev 242 quest capture sends no
-  // 12393 at either crossing (t1139, t1592), so none is sent.
-  assert.deepEqual(busy, [], 'no busy varbit (rev 242)');
+  // Busy (12393) on the start tick, cleared when the move ends (rev 243 t1139/t1141; rsprox 227/00101.txt [9141]/[9143]).
+  assert.deepEqual(busy, [1], 'busy on the start tick');
   core.TaskManager.process();
   const move = p.getForceMovement?.();
   assert.ok(move, 'an exact-move is running');
   assert.equal(move.getAnimation?.() ?? move.animation, 839);
   for (let i = 0; i < 4; i++) core.TaskManager.process();
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3347, 2759], 'west across the rubble');
+  assert.deepEqual(busy, [1, 0], 'and free again once across');
   click();
   for (let i = 0; i < 4; i++) core.TaskManager.process();
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3349, 2759], 'and back east');
-  assert.deepEqual(busy, []);
+  assert.deepEqual(busy, [1, 0, 1, 0], 'and again on the way back (t1592/t1594)');
 });

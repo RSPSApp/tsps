@@ -947,6 +947,32 @@ test("the champion's specials come in its attack cycle, in the Wiki's order: bur
   assert.ok(texts(f).some((m) => /A swarm of scarabs appears!/.test(m)), "then the swarm");
 });
 
+test("the swarm's fire burns 5 through the tomb's own tick, and is forgotten when the tomb is left by a logout", async (t) => {
+  const { swarmFires } = require("../plugins/quests/beneathcursedsands/Combat.BeneathCursedSands");
+  const f = await lowerTomb(t, C.STAGE.CHAMPION);
+  goTo(f, [3433, 9248, 2]);
+  await h.clickObject(f, C.LOC.DOOR_UPPER_OUTER, f.copy([3432, 9248, 2]));
+  for (let i = 0; i < 12 && !npcsNear(f, C.NPC.CHAMPION, 30).length; i++) h.tick(f);
+  const [champion] = npcsNear(f, C.NPC.CHAMPION, 30);
+  champion.getCombat().attack(f.player);
+  for (let i = 0; i < 400 && !swarmFires.get(f.player)?.size; i++) { f.player.setHitpoints?.(99); fightTick(f); }
+  const fires = swarmFires.get(f.player);
+  assert.ok(fires?.size, "a fire laid by the swarm");
+  const hits = [];
+  const queue = f.player.getCombat().getHitQueue(), add = queue.addPendingDamage.bind(queue);
+  queue.addPendingDamage = (list) => { hits.push(...list.map((hit) => hit.getDamage?.() ?? hit.damage)); return add(list); };
+  const [x, y, z] = [...fires][0].split(",").map(Number);
+  f.player.moveTo(new core.Location(x, y, z));
+  f.player.setHitpoints?.(99);
+  fightTick(f);
+  assert.ok(hits.includes(5), `burnt on the fire: ${hits}`);
+  const old = f.player;
+  // Player.onLogout leaves the area first (callArea "leave", logout true); the harness's relog doesn't.
+  require("../dist/plugins/PluginManager").PluginManager.callArea(old.getArea(), "leave", old, true);
+  relog(t, f);
+  assert.equal(swarmFires.get(old), undefined, "the logged-out player's fires are dropped");
+});
+
 test("the Akh's darkness: 'Darkness begins to surround you!' with the shadow up, and the fade over the screen (t8852)", async (t) => {
   const f = await toAkh(t);
   for (let i = 0; i < 40 && h.stage(f) < C.STAGE.AKH_FIGHT; i++) { await finish(f, [], 10); h.tick(f); }
@@ -1489,6 +1515,21 @@ test("the champion's scene to the fight: Thrall of the Devourer at stage 60, its
   // Booleans: a failed equal on a Player prints the whole world.
   assert.ok(champion.getInteractingMobile() === f.player, "it faces the player (t3650)");
   assert.ok(priest?.getInteractingMobile() === f.player, `the priest watches the player (t3650-t5755): ${JSON.stringify([!!priest, npcsNear(f, C.NPC.PRIEST, 30).length, priest && tile(priest), priest?.getInteractingMobile?.()?.getIndex?.()])}`);
+});
+
+test("a walk click during the champion scene's walk is turned away: the scripted walk ends on 3416,9248 (Ours)", async (t) => {
+  const f = await lowerTomb(t, C.STAGE.KEY, { items: [] });
+  f.player.getInventory().add(new core.Item(C.ITEM.KEY, 1), true);
+  goTo(f, [3433, 9248, 2]);
+  await h.clickObject(f, C.LOC.DOOR_UPPER_OUTER, f.copy([3432, 9248, 2]));
+  const at = f.copy([3420, 9248, 2]);
+  await drive(f, 120, () => tile(f.player)[0] === at[0] && tile(f.player)[1] === at[1]);
+  for (let i = 0; i < 6 && tile(f.player)[0] === at[0]; i++) h.tick(f);
+  h.tick(f);
+  const [wx, wy] = f.copy([3418, 9252, 2]);
+  await h.dispatch(f, { type: "move", worldX: wx, worldY: wy, modifierFlags: 0, run: false });
+  await drive(f, 8);
+  assert.deepEqual(tile(f.player), f.copy([3416, 9248, 2]), "the scene's tile, not the click's");
 });
 
 test("back to the champion at 60: minimap off a tick after the click, the copy two, the fade in four, the first cast five after the copy (t5090-t5097)", async (t) => {

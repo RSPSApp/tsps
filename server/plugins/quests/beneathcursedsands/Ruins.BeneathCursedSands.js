@@ -84,7 +84,7 @@ function register(api, common, talk) {
   }
 
   // ---- the necropolis --------------------------------------------------------------------------------
-  /** Over the rocks into the necropolis and back (t1495-t1506). */
+  /** Over the rocks into the necropolis and back (t1495-t1506); busy 12393 set for the move (t1139-t1141, t1592-t1594). */
   function crossEntry(player) {
     const here = player.getLocation();
     const goingIn = here.getX() >= ENTRY_TILES.east[0];
@@ -93,7 +93,7 @@ function register(api, common, talk) {
     common.run(player, [
       { faceDir: goingIn ? "west" : "east" },
       { move: [x, y, 0], anim: SEQ.WALK_STYLE, speed: [0, 60], ticks: 2, dir: goingIn ? "west" : "east" },
-    ]);
+    ], { busyVarbit: true });
   }
   function blockedEntry(player) {
     const s = stage(player);

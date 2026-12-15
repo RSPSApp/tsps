@@ -141,6 +141,7 @@ function register(api, common) {
 
   // ---- the champion -----------------------------------------------------------------------------
   const fires = new Map(); // player -> Set of "x,y,z" with the swarm's fire
+  const championFight = new WeakSet(); // players fighting the champion: the swarm stops without one
   // Kept per NPC: the provider builds a new method for each attack (singleton: false), so an instance's fields reset.
   const championStates = new WeakMap();
   const championState = (npc) => {
@@ -262,7 +263,7 @@ function register(api, common) {
     let left = SWARM_TICKS;
     const step = () => later(minion, 1, () => {
       if (!minion.isRegistered?.()) return;
-      if (--left <= 0 || minion.getHitpoints?.() <= 0) return api.removeNpc(minion);
+      if (--left <= 0 || minion.getHitpoints?.() <= 0 || !championFight.has(player)) return api.removeNpc(minion);
       const here = minion.getLocation();
       const key = `${here.getX()},${here.getY()},${here.getZ()}`;
       let set = fires.get(player);
@@ -280,7 +281,19 @@ function register(api, common) {
     minion.getCombat?.().attack(player);
     step();
   }
-  api.onCustomEvent("bcs:champion-ended", ({ player }) => fires.delete(player));
+  const fightOver = ({ player }) => { championFight.delete(player); fires.delete(player); };
+  api.onCustomEvent("bcs:champion-started", ({ player }) => championFight.add(player));
+  api.onCustomEvent("bcs:champion-ended", fightOver);
+  // A logout, death or teleport ends the tomb without the champion's end.
+  api.onCustomEvent("bcs:tomb-left", fightOver);
+  /** The swarm's fire under the player (ours: 5 a tick), run from the tomb copy's own per-tick process. */
+  api.onCustomEvent("bcs:tomb-tick", ({ player }) => {
+    const set = fires.get(player);
+    if (!set?.size) return;
+    const at = player.getLocation();
+    if (set.has(`${at.getX()},${at.getY()},${at.getZ()}`)) damage(player, 5);
+  });
+  swarmFires.get = (player) => fires.get(player);
 
   // ---- the Akh ----------------------------------------------------------------------------------
   const akhFights = new Map(); // player -> { akh, shadow, actions, summonAt, darkFrom, special, darkness }
@@ -492,13 +505,6 @@ function register(api, common) {
       }
     }
   });
-  /** The swarm's fire under the player (ours: 5 a tick), checked as the player moves. */
-  api.onPlayerProcess(({ player }) => {
-    const set = fires.get(player);
-    if (!set?.size) return;
-    const at = player.getLocation();
-    if (set.has(`${at.getX()},${at.getY()},${at.getZ()}`)) damage(player, 5);
-  });
 
   api.registerNpcCombatMethodProvider([NPC.SCARAB_MAGE], ScarabMageCombat, { singleton: false });
   api.registerNpcCombatMethodProvider([NPC.HEADGUARD], HeadGuardCombat, { singleton: false });
@@ -509,4 +515,6 @@ function register(api, common) {
   return { akhFights, endDarkness, coneTiles, ring };
 }
 
-module.exports = { register, coneTiles, ring, MESSAGES, OVERLAY, CONE_WIDTH, AKH_ACTIONS };
+/** Read-only view of a player's swarm fire tiles, for the tests. */
+const swarmFires = { get: () => undefined };
+module.exports = { register, coneTiles, ring, MESSAGES, OVERLAY, CONE_WIDTH, AKH_ACTIONS, swarmFires };

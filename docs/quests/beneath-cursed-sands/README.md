@@ -175,6 +175,8 @@ been done. The tomb mages' scarab swarm and the Tombs of Amascut's first-entry s
   (t5123-t5675).
 - The tomb's north stairs landings, mirrored from the south ones (no recording uses them).
 - Maisa outside the necropolis replaying the arrival (12) or the aftermath (20) after a logout.
+- A walk click during a scene's scripted walk is refused and the walk carries on. No recording
+  clicks during one.
 - Osman's restart of the Akh fight (Wiki) puts the player and the Akh where the finale leaves them
   (3369,2803 and 3369,2805), so Osman comes up beside the player when she falls.
 
@@ -218,6 +220,11 @@ been done. The tomb mages' scarab swarm and the Tombs of Amascut's first-entry s
   returns nothing when the session drops the packet. The shadow lost its sounds and first throw,
   and the darkness never came (seen in the vision clip; the harness stub hid it).
 - **fixed** A restarted head guard fight kept the restart's blank hold box over the chat.
+- **fixed** The necropolis rubble crossing sent no busy 12393; live sets it for the move (t1139-t1141,
+  t1592-t1594).
+- **fixed** The swarm's fire tiles outlived a logout, death or teleport out of the tomb, and their check
+  ran for every online player each tick. It now runs from the tomb copy's tick.
+- **fixed** A walk click during a scene walk took the player over for the rest of the scene.
 - **fixed** After Osman's restart, the Akh fought from her spawn tile, and Osman came up eight
   tiles from the player.
 

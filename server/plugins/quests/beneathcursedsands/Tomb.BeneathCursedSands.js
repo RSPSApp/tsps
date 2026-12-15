@@ -231,6 +231,7 @@ function register(api, common, talk) {
       launch(player, state, state.dartClock);
     }
     moveDarts(player, state, here);
+    api.emitCustomEvent("bcs:tomb-tick", { player });
   }
   function launch(player, state, clock) {
     for (const lane of LANES) {

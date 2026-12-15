@@ -356,24 +356,54 @@ function createCommon(api) {
   /**
    * The player walks a scene's path at walking speed, one tile a tick, as live's scenes walk them (t402, t552, t3630,
    * t8454, t8489, t8538): run is off for it and movement is held again on arrival while `still()` (the scene plays on).
+   * The walk needs movement unblocked, so the player's own clicks are turned away meanwhile (sceneWalkClick).
    */
+  const sceneWalks = new Map(); // player -> { Scenes, tiles, at: steps to each tile, elapsed }
   function sceneWalk(Scenes, player, tiles, still = () => true) {
     const queue = player.getMovementQueue();
     queue.setBlockMovement(false);
     player.setWalkOnly?.(SCENE_WALK, true);
     let from = Scenes.toSource(player);
     let steps = 0;
+    const at = [];
     for (const tile of tiles) {
       Scenes.walk(player, tile);
       steps += Math.max(Math.abs(tile[0] - from.getX()), Math.abs(tile[1] - from.getY()));
+      at.push(steps);
       from = { getX: () => tile[0], getY: () => tile[1] };
     }
+    const walk = { Scenes, tiles, at, elapsed: 0 };
+    sceneWalks.set(player, walk);
+    const count = () => later(player, 1, () => {
+      if (sceneWalks.get(player) !== walk) return;
+      if (++walk.elapsed > steps) return sceneWalks.delete(player);
+      count();
+    });
+    count();
     later(player, steps + 1, () => {
+      if (sceneWalks.get(player) === walk) sceneWalks.delete(player);
       player.setWalkOnly?.(SCENE_WALK, false);
       if (still()) queue.setBlockMovement(true);
     });
   }
-  const endSceneWalk = (player) => player.setWalkOnly?.(SCENE_WALK, false);
+  /**
+   * A walk click during a scene walk: refused, and the scene's tiles still ahead are queued again (the click's
+   * requestWalk has already cleared them). Ours: no recording clicks during a scene walk.
+   */
+  api.onWalkRoute((event) => {
+    const walk = sceneWalks.get(event.player);
+    if (!walk) return;
+    event.handled = true;
+    const here = walk.Scenes.toSource(event.player);
+    walk.tiles.forEach((tile, i) => {
+      if (walk.at[i] < walk.elapsed || (tile[0] === here.getX() && tile[1] === here.getY())) return;
+      walk.Scenes.walk(event.player, tile);
+    });
+  });
+  const endSceneWalk = (player) => {
+    sceneWalks.delete(player);
+    player.setWalkOnly?.(SCENE_WALK, false);
+  };
   const at = ([x, y, z = 0]) => new Location(x, y, z);
   /** An obstacle as ObstacleRunner steps (it holds the player and restores movement at the end). */
   const run = (player, steps, options = {}) => ObstacleRunner.run({ player }, steps.filter(Boolean), options);

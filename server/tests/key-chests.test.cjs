@@ -655,7 +655,7 @@ test("a logout while a chest opens saves the key or the loot, never both, and th
 });
 
 // Last in the file: these run on the real engine with every plugin loaded, over the stand-in registration above.
-test("the Elven chest on the real engine, walked up to (rsprox 1149, revision 237): step S, face S+1, open S+2 with the unlock line as spam, a tick later the lines and the open varbit, closed the tick after", (t) => {
+test("the Elven chest on the real engine, walked up to (rsprox 1149, revision 237): ends west of it, busy while it opens, step S, face S+1, open S+2 with the unlock line as spam, a tick later the lines and the open varbit, closed the tick after", (t) => {
   const path = require("node:path");
   const { Player } = require("../dist/game/entity/impl/player/Player");
   const { PlayerSession } = require("../dist/net/PlayerSession");
@@ -728,6 +728,8 @@ test("the Elven chest on the real engine, walked up to (rsprox 1149, revision 23
   const steps = tick(f, 7);
   const S = steps.at(-1);
   assert.ok(S > 0, f.log.join(" | "));
+  // The chest's multiloc (37342) leaves only its west side open (access mask 27, face 1); live ends there (rsprox 1149).
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [3272, 6082], "west of the chest, as live");
   assert.ok(at(f, S + 1).some((line) => line.startsWith("face 3273,")), `faces the chest on S+1: ${f.log.join(" | ")}`);
   const T = S + 2;
   assert.ok(at(f, T).includes("anim 536") && at(f, T).includes("sound 2402") && at(f, T).includes("spam: You unlock the chest with your key."),
@@ -736,6 +738,9 @@ test("the Elven chest on the real engine, walked up to (rsprox 1149, revision 23
   assert.ok(at(f, T + 1).includes("You find some treasure in the chest!") && at(f, T + 1).includes("You have opened the crystal chest once."),
     `T+1: ${f.log.join(" | ")}`);
   assert.ok(at(f, T + 1).includes(`varbit ${openVarbit}=1`) && at(f, T + 2).includes(`varbit ${openVarbit}=0`), f.log.join(" | "));
+  const busy = CacheDefinitions.getVarbitId("busy");
+  assert.equal(busy, 12393);
+  assert.ok(at(f, T).includes(`varbit ${busy}=1`) && at(f, T + 2).includes(`varbit ${busy}=0`), `busy from the unlock to the close: ${f.log.join(" | ")}`);
   assert.equal(f.p.getInventory().contains(key), false, "the key is gone");
 
   // Without a key: the chest's locked line, with the lock sound.

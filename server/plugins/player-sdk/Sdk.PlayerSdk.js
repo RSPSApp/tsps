@@ -746,8 +746,13 @@ class PlayerSDK {
     const click = travel.resolveClick(p, transport);
     if (click.error) return { error: click.error };
     this.send(travel.clickPacket(p, click));
+    // An "Open trapdoor" multiloc only opens: its descent is a second click (the Edgeville trapdoor 12266,
+    // which now opens only from its east side, #7942). The floor check keeps multiloc doors stepping through.
+    const [, fromY, fromZ] = transport.from, [, toY, toZ] = transport.to;
+    const opensFirst = click.opensFirst || (click.kind === "object" && /^open$/i.test(click.option)
+      && travel.family(click.thing.id, transport) && (toZ !== fromZ || Math.abs(toY - fromY) >= 6400));
     return { kind: click.kind, name: click.thing.name, id: click.thing.id, x: click.thing.x, y: click.thing.y, option: click.option,
-      ...(click.opensFirst ? { opensFirst: true } : {}) };
+      ...(opensFirst ? { opensFirst: true } : {}) };
   }
 
   /** A door `walkTo` gave up on stays out of routes for `ticks` (rs-sdk's temporary door block). */

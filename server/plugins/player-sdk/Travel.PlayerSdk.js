@@ -146,10 +146,11 @@ function createTravel(core) {
             if (object.getType() !== 22 || pos.getX() !== ox || pos.getY() !== oy || pos.getZ() !== z || !family(object.getId(), row)) continue;
             const def = ObjectDefinition.forPlayer(object.getId(), p);
             // MovementQueue.buildObjectRouteSpec uses the resolved child's footprint for
-            // type22, rectangle reach shape10, face and resolved access mask.
+            // type22, rectangle reach shape10, face, and the placed loc's access mask.
+            const placed = ObjectDefinition.forId(object.getId()) ?? def;
             if (!def || !(reach ??= new RsmodRouteFinding()).reachedAbsolute({ level: z, srcX: x, srcY: y, srcSize: Math.max(1, p.getSize()),
               destX: ox, destY: oy, destWidth: def.getSizeX(), destLength: def.getSizeY(),
-              locAngle: object.getFace(), locShape: 10, blockAccessFlags: def.getBlockingMask(), privateArea: null })) continue;
+              locAngle: object.getFace(), locShape: 10, blockAccessFlags: placed.getBlockingMask(), privateArea: null })) continue;
             found.push({ ...row, from: [x, y, z], object: { x: ox, y: oy, z } });
           }
         }

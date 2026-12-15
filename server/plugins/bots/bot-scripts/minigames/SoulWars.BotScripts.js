@@ -247,8 +247,7 @@ const soulWars = M.defineMinigameScript({
     M.assignTierKit(state, { tier: params.tier in { novice: 1, intermediate: 1, veteran: 1 } ? params.tier : pick(TIERS), excludeF2p: true });
   },
   // No food or potions pass the waiting area's barrier: the kit carries neither.
-  adjustKit(ctx, kit) {
-    const { data } = ctx.sdk;
+  adjustKit({ data }, kit) {
     const consumable = (entry) => {
       const actions = data.item(entry?.id)?.actions ?? [];
       return actions.includes("Eat") || actions.includes("Drink") || data.isFood(entry?.id);

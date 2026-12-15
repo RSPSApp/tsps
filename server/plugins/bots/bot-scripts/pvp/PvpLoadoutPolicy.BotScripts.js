@@ -371,13 +371,15 @@ function emptySlots(kit, names) {
  * the script's `adjustKit` and `emptySlots` on it, as the plan's `pvpKit` setup is. The host hands it to the bot before it
  * logs in; the script itself never changes its account.
  */
-function stateKitSetup(state) {
+function stateKitSetup(state, adjustKit) {
   if (!state?.pvp) return {};
   const generated = buildGeneratedKit(null, state);
   if (!generated?.kit) return {};
-  state.pvp.adjustKit?.(generated.kit);
+  adjustKit?.({ data: data(), home: state.home }, generated.kit);
   emptySlots(generated.kit, state.pvp.emptySlots);
   state.pvp.kitId = generated.kitId;
+  // Login supplies this kit. Loading a preset on the first turn would overwrite it.
+  state.pvp.loadoutPending = false;
   const names = ["attack", "defence", "strength", "hitpoints", "ranged", "prayer", "magic"];
   const items = (list) => list.filter((entry) => entry?.id > 0).map((entry) => [entry.id, entry.amount ?? 1]);
   const { kit } = generated;

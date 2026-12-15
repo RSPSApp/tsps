@@ -1492,9 +1492,9 @@ class BotServer {
   bestTool(handle, kind) {
     const player = BotServer.playerOf(handle);
     if (!player) return null;
-    const Actions = require("../accounts/setup/Actions.AccountSetup");
-    Actions.init(this.core);
-    return Actions.bestTool(player, kind);
+    if (kind === "axe") return require("../skills/Woodcutting.plugin").findBestUsableAxe(player)?.id ?? null;
+    if (kind === "pickaxe") return require("../skills/Mining.plugin").findBestPickaxe(player)?.id ?? null;
+    throw new Error(`No tool kind '${kind}'`);
   }
 
   /** Whether the presets interface (::presets, opened after a PvP death) is open for the player: a PvP player re-gears with it. */

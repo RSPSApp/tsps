@@ -164,15 +164,13 @@ function defensive(ctx, { player, state }) {
 }
 
 /** The crater's gear: a kit's items swapped for their Bounty Hunter versions where the bot can wear them. */
-function adjustKit(ctx, kit) {
-  const { sdk } = ctx;
-  const items = sdk.data.items;
-  const here = sdk.location(sdk.self());
+function adjustKit({ data, home: here }, kit) {
+  const items = data.items;
   if (!inArena(here) && !inFort(here)) return;
   const swap = (entry) => {
     const name = Object.keys(GEAR).find((from) => items[from] === entry?.id);
     const id = name ? items[GEAR[name]] : undefined;
-    return Number.isInteger(id) && sdk.data.canWearWithStats(kit.stats, id) ? { ...entry, id } : entry;
+    return Number.isInteger(id) && data.canWearWithStats(kit.stats, id) ? { ...entry, id } : entry;
   };
   kit.equipment = (kit.equipment ?? []).map(swap);
   kit.inventory = (kit.inventory ?? []).map(swap);

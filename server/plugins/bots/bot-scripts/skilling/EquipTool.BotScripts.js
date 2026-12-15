@@ -24,7 +24,8 @@ function createEquipToolAction(spec) {
       const slot = slotOf(bot, toolId);
       if (slot < 0) return "failed";
       clicks(bot).sendUseItem(slot, "Wield");
-      return "running";
+      // Skilling can use the tool from inventory even when Attack is too low to wield it.
+      return "success";
     },
   };
 }

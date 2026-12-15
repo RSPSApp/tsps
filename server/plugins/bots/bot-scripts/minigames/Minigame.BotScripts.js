@@ -25,7 +25,7 @@
 //
 // or "stop" (the script ends), or nothing (wait). Players and NPCs in an order are SDK handles.
 // A script may also give the PvP engine its own say: `defensive(ctx, request)` (no teleport out of
-// an arena), `adjustKit(ctx, kit)` (the crater's gear). When bots log in for a game is never the
+// an arena), `adjustKit({ data, home }, kit)` (the crater's gear). When bots log in for a game is never the
 // script's business: that is a plan's trigger (its JSON in plans).
 
 const { pvpTurn, pvpRuntime } = require("../pvp/PvpFight.BotScripts");
@@ -204,10 +204,9 @@ function defineMinigameScript({ id, name, description, params = {}, prepare, ent
     const pvp = ctx.minigame.state.pvp;
     if (!pvp) return;
     if (defensive) pvp.defensive = (request) => defensive(ctx, request);
-    if (adjustKit) pvp.adjustKit = (kit) => adjustKit(ctx, kit);
   };
   return {
-    id, name, description, params: { ...params, briefing: Briefing.PARAM }, prepare, enter,
+    id, name, description, params: { ...params, briefing: Briefing.PARAM }, prepare, enter, adjustKit,
     // The plan keeps its briefing (who is a bot, which instance) current while it plays.
     liveParams: true,
     activity: activity ?? id,
@@ -282,9 +281,8 @@ function engagedElsewhere(S, other, self) {
 
 /** The players the bot's client shows, in its instance, standing. */
 function playersAround(S, self) {
-  const mine = Briefing.instance(S, self);
-  // The world's nearby players: a bot has no client, so its client-side local player list stays empty.
-  return S.nearbyPlayers(self).filter((other) => other !== self && Briefing.instance(S, other) === mine && alive(S, other));
+  // The world already limits nearbyPlayers to the same instance.
+  return S.nearbyPlayers(self).filter((other) => other !== self && alive(S, other));
 }
 
 /** A walk order `step` tiles at most from `from` towards `to`. */

@@ -203,6 +203,36 @@ test("no minigame script carries trigger logic: when bots come is a plan's busin
   }
 });
 
+test("Castle Wars login leaves food, headgear and capes out without requesting another preset", async () => {
+  require("./helpers/sdk-core.cjs");
+  await require("../dist/game/cache/CachePipeline").CachePipeline.initialize(SERVER);
+  const { stateKitSetup } = require(DIR + "../pvp/PvpLoadoutPolicy.BotScripts");
+  const data = require(DIR + "../pvp/Game.BotScripts").data();
+  const state = { pvp: {} };
+  CW.castleWars.prepare({ state, params: { tier: "novice" } });
+  const setup = stateKitSetup(state, CW.castleWars.adjustKit);
+  assert.equal(state.pvp.loadoutPending, false);
+  assert.ok(setup.equipment.length > 0);
+  assert.ok(setup.equipment.every(([id]) => ![data.slots.head, data.slots.cape].includes(data.item(id).equipSlot)));
+  assert.ok(setup.inventory.every(([id]) => !data.isFood(id)));
+});
+
+test("Castle Wars roles leave spawn using only the player's visible surroundings", () => {
+  for (const [team, { cloak, spawn }] of Object.entries(CW.TEAMS)) {
+    const sdk = {
+      self: () => 1, location: () => centre(spawn, 1), healthRatio: () => 1, dying: () => false,
+      data: { slots: { cape: 1, weapon: 3 } }, equipment: () => [null, { id: cloak }],
+      target: () => null, attacker: () => null, nearbyPlayers: () => [1, 2],
+      isPlayer: () => true, online: () => true, canAttack: () => false,
+    };
+    for (const role of ["guard", "flag", "attacker", "doorman"]) {
+      const order = CW._test.play({ sdk, params: { role }, minigame: { memo: {} } }, 1000);
+      const [x, y] = (role === "guard" ? ROUTES[team].guardUp : ROUTES[team].flagOut)[0].stand;
+      assert.deepEqual([order.do, order.x, order.y], ["walk", x, y], team + " " + role);
+    }
+  }
+});
+
 test("Castle Wars routes lead to the right flag stands", () => {
   const end = (route) => [...stepTiles(route.at(-1)).at(-1).slice(0, 2), stepFloor(route.at(-1))];
   const at = (tile, stand) => tile[0] === stand.x && tile[1] === stand.y && tile[2] === stand.z;

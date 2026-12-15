@@ -193,7 +193,7 @@ function deploy({ script: scriptId, params = {}, count = 1, at, names = null, pr
     const entry = newEntry(player, script, resolved, { home: { x: at.x, y: at.y, z: at.z ?? 0 }, source, setup: loaded ? resumeSetups(setup, username, host.api.core) : rolled.plans });
     // A PvP bot's kit is its assignment's: the account it logs in with (never the script's doing), unless the plan names a `pvpKit`.
     if (!loaded && script.pvpEngine === true && ![].concat(setup ?? []).some((part) => part?.pvpKit !== undefined)) {
-      entry.setup = [planSetup(stateKitSetup(entry.state), host.api.core), ...entry.setup];
+      entry.setup = [planSetup(stateKitSetup(entry.state, script.adjustKit), host.api.core), ...entry.setup];
     }
     spawned.push(player.getUsername());
   }

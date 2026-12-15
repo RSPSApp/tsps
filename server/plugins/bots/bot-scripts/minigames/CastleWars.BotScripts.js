@@ -353,8 +353,7 @@ const castleWars = M.defineMinigameScript({
     M.assignTierKit(state, { tier: TIERS.includes(params.tier) ? params.tier : pick(TIERS), excludeF2p: true, emptySlots: ["cape", "head"] });
   },
   // Non-combat items stay out of the arena (the portal refuses them): the kit carries no food.
-  adjustKit(ctx, kit) {
-    const { data } = ctx.sdk;
+  adjustKit({ data }, kit) {
     kit.inventory = (kit.inventory ?? []).filter((entry) => !data.isFood(entry?.id));
   },
   // No food goes in (the portal refuses it), so running out is no reason to retreat: in the lobby,

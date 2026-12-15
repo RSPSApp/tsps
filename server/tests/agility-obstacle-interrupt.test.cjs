@@ -112,16 +112,32 @@ test("the runner's own teleports and `run` steps' moves do not end it", (t) => {
   assert.equal(player.getMovementQueue().isMovementBlocked(), false, "and free");
 });
 
-test("the handler that starts a run may still place the player before its first scheduled tick", (t) => {
+test("a teleport on the cycle right after the click, before the run's next tick, ends it too (#7939)", (t) => {
   withCycle(t);
-  const player = actor(t, 3200, 3200);
-  let outcome = null;
-  ObstacleRunner.run({ player }, [{ wait: 1 }, { walk: [[3203, 3200]] }], { onFinish: (completed) => { outcome = completed; } });
-  // The runner's first tick has already run inside `run`; the handler then puts the player on the start tile.
-  player.moveTo(new core.Location(3201, 3200, 0));
-  for (let i = 0; i < 10 && busy(player); i++) tick();
-  assert.equal(outcome, true, "the run completes");
-  assert.deepEqual(tileOf(player), [3203, 3200, 0]);
+  const player = actor(t, 3002, 3945);
+  walkOnLog(player);
+  // The end of a Castle Wars match, whose task runs ahead of the runner, sends everyone to the lobby.
+  player.moveTo(new core.Location(3222, 3218, 0));
+  for (let i = 0; i < 20; i++) tick();
+  assert.deepEqual(tileOf(player), [3222, 3218, 0], "left where the teleport put them");
+  assert.equal(busy(player), false, "the run is over");
+  assert.equal(player.getMovementQueue().isMovementBlocked(), false, "and lets go of movement");
+});
+
+test("a logout after a teleport mid-obstacle keeps the player where it put them, with no XP (#7939)", (t) => {
+  withCycle(t);
+  const player = actor(t, 3002, 3945);
+  const xp = player.getSkillManager().getExperience(core.Skill.AGILITY);
+  walkOnLog(player);
+  tick();
+  tick();
+  player.moveTo(new core.Location(3222, 3218, 0));
+  // Logging out before the runner's next tick lands a crossing on its far end, but not this one.
+  t.mock.method(player, "isLoggingOut", () => true);
+  PM.emitPlayerLogout({ player, username: player.getUsername() });
+  assert.deepEqual(tileOf(player), [3222, 3218, 0], "saved where the teleport put them, not across the log");
+  assert.equal(busy(player), false, "the run is over");
+  assert.equal(player.getSkillManager().getExperience(core.Skill.AGILITY), xp, "and the crossing pays no XP");
 });
 
 test("a run left alone still releases its own hold", (t) => {

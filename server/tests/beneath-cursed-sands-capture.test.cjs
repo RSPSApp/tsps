@@ -33,6 +33,7 @@ h.tick = (f) => {
   for (const npc of owned) npc.setNeedsPlacement(false);
   // The player's own NPCs act as the world's NPC pass would: scene walks, fights.
   for (const npc of owned) if (npc.isRegistered?.()) npc.process();
+  if (f.trail) { const l = f.player.getLocation(); f.trail.push({ tick: f.tick, x: l.getX(), y: l.getY(), z: l.getZ() }); }
 };
 function landHit(attacker, target, damage) {
   const hit = new h.core.PendingHit(attacker, target, h.core.CombatFactory.MELEE_COMBAT,
@@ -66,7 +67,7 @@ function actor(t, where, { stage = 0, items = [], fields = {}, attributes = {}, 
   if (spawn) f.npc = h.spawn(f, spawn, spawnAt ?? at);
   // The scene packets the harness doesn't record: fades, minimap, camera, scripts.
   const sender = f.player.getPacketSender();
-  for (const name of ["sendCameraReset", "closeSubInterfaceMount", "mountSubInterface", "sendClientScript", "sendInterfaceScript", "sendCamMoveTo", "sendCamLookAt", "sendInterface"]) {
+  for (const name of ["sendCameraReset", "closeSubInterfaceMount", "mountSubInterface", "sendClientScript", "sendInterfaceScript", "sendCamMoveTo", "sendCamLookAt", "sendCameraMoveTo", "sendCameraLookAt", "sendSong", "sendObject", "sendInterface"]) {
     if (typeof sender[name] !== "function") continue;
     const original = sender[name].bind(sender);
     sender[name] = (...args) => { f.calls.push({ tick: f.tick, name, args }); return original(...args); };
@@ -910,7 +911,9 @@ test("Zahur's own options stay his during the quest: herb cleaning answers from 
 
 const fightTick = (f) => h.tick(f);
 
-test("the champion's specials come in its attack cycle: the swarm, then the rift (t5128, t5172)", async (t) => {
+test("the champion's specials come in its attack cycle, in the Wiki's order: burst, rift, burst, swarm", async (t) => {
+  // The Wiki: "Shadow Burst -> Shadow Rift -> Shadow Burst -> Shadow Flames -> Repeat" (the recording summoned the
+  // swarm first, t5121, then the rift, t5157).
   const f = await lowerTomb(t, C.STAGE.CHAMPION);
   goTo(f, [3433, 9248, 2]);
   await h.clickObject(f, C.LOC.DOOR_UPPER_OUTER, f.copy([3432, 9248, 2]));
@@ -928,20 +931,20 @@ test("the champion's specials come in its attack cycle: the swarm, then the rift
     for (let i = 0; i < 10 && d() > 1; i++) h.tick(f);
     assert.equal(d(), 1, "walked in");
   }
-  const seqs = [];
-  const perform = champion.performAnimation.bind(champion);
-  champion.performAnimation = (a) => { seqs.push(a.getId?.() ?? a.id); return perform(a); };
   champion.getCombat().attack(f.player);
   for (let i = 0; i < 120 && !texts(f).some((m) => /strange rift/.test(m)); i++) fightTick(f);
-  const said = texts(f);
-  assert.ok(said.some((m) => /A swarm of scarabs appears!/.test(m)), JSON.stringify([seqs, champion.getCombat().getMethod?.()?.constructor?.name, said.slice(-6), champion.getOwner?.() === f.player, champion.isRegistered(), champion.getCombat().getTarget()?.getUsername?.(), f.animations.slice(-3), tile(champion), tile(f.player), f.player.getHitpoints?.()]));
-  assert.ok(said.some((m) => /A strange rift appears!/.test(m)));
-  assert.ok(npcsNear(f, C.NPC.CHAMPION_RIFT, 30).length + npcsNear(f, C.NPC.CHAMPION_SWARM, 30).length > 0, "a summons is up");
+  assert.ok(texts(f).some((m) => /A strange rift appears!/.test(m)), "the rift");
+  assert.ok(!texts(f).some((m) => /A swarm of scarabs appears!/.test(m)), "the rift comes before the swarm");
   for (let i = 0; i < 4 && !npcsNear(f, C.NPC.CHAMPION_RIFT, 30).length; i++) h.tick(f);
   const [rift] = npcsNear(f, C.NPC.CHAMPION_RIFT, 30);
   const RIFT_TILES = [[3416, 9250, 2], [3416, 9246, 2], [3409, 9246, 2]].map((xyz) => f.copy(xyz).join(","));
   assert.ok(RIFT_TILES.includes(tile(rift).join(",")), `the rift on a captured tile (t5159-t5723): ${tile(rift)}`);
   assert.equal(rift.getMovementQueue().isMovementBlocked(), true, "rooted where it opens");
+  for (let i = 0; i < 150 && !texts(f).some((m) => /A swarm of scarabs appears!/.test(m)); i++) {
+    f.player.setHitpoints?.(99);
+    fightTick(f);
+  }
+  assert.ok(texts(f).some((m) => /A swarm of scarabs appears!/.test(m)), "then the swarm");
 });
 
 test("the Akh's darkness: 'Darkness begins to surround you!' with the shadow up, and the fade over the screen (t8852)", async (t) => {
@@ -1038,6 +1041,15 @@ test("the Akh fight left by the fire (Yes.) keeps the stage; Osman at the camp s
   await h.talk(f, osman);
   for (let i = 0; i < 40 && !npcsNear(f, C.NPC.AKH, 30).length; i++) { await finish(f, [], 10); h.tick(f); }
   assert.ok(npcsNear(f, C.NPC.AKH, 30).length, "the Akh again");
+  // Ours: placed where the scene leaves them (3369,2803 and 3369,2805), so Osman (3370,2801) comes up beside the player.
+  const off = (a, b) => [b.getLocation().getX() - a.getLocation().getX(), b.getLocation().getY() - a.getLocation().getY()];
+  const [akh] = npcsNear(f, C.NPC.AKH, 30);
+  assert.ok(Math.max(...off(f.player, akh).map(Math.abs)) <= 2, `the Akh close, as the scene leaves her: ${off(f.player, akh)}`);
+  landHit(f.player, akh, akh.getHitpoints());
+  for (let i = 0; i < 20 && h.stage(f) < C.STAGE.AKH_DEAD; i++) h.tick(f);
+  h.ticks(f, 4);
+  const [after] = npcsNear(f, C.NPC.OSMAN, 30);
+  assert.deepEqual(off(f.player, after), [1, -2], "Osman beside the player after the fight (t9108)");
 });
 
 test("Jamila's other options answer (shop, business, goodbye), none silent", async (t) => {
@@ -1117,7 +1129,14 @@ test("probe: a logout in the head guard fight saves on a real tile; the stage is
   const maisa = h.spawn(g, C.NPC.MAISA_OUTER, [3326, 2741, 0]);
   place(g, [3327, 2741, 0]);
   await h.talk(g, maisa);
-  await finish(g, [], 12);
+  // Continue only lines with text: the fight's chatbox must be clear by itself (t583).
+  for (let i = 0; i < 60 && !npcsNear(g, C.NPC.HEADGUARD, 30).length; i++) {
+    if (h.shown(g)?.text) await h.continueLine(g); else h.tick(g);
+  }
+  assert.ok(npcsNear(g, C.NPC.HEADGUARD, 30).length, "the fight again");
+  h.ticks(g, 3);
+  // Scenes.hold's blank box is an ActionDialogue (no text for h.shown): the manager must be empty.
+  assert.ok(g.player.getDialogueManager().getCurrent?.() == null, "the restart's blank hold box is closed for the fight");
   assert.ok(g.said.some((s) => s.who === "Maisa"), JSON.stringify(g.said.slice(-3)));
 });
 
@@ -1290,4 +1309,310 @@ test("the Akh's shadow throws while she is above half her hitpoints and casts be
   seqs.length = 0;
   for (let i = 0; i < 12 && !seqs.includes(9144); i++) fightTick(f);
   assert.ok(seqs.includes(9144), `casts below half: ${seqs} ${JSON.stringify([shadow.isRegistered(), shadow.getCombat().getTarget()?.getUsername?.(), texts(f).slice(-3), tile(shadow), tile(f.player), akh.getHitpoints()])}`);
+});
+
+// ---- scene and fight timing against the capture (rev 243; ticks relative to the capture's) ------------------------
+
+const inCopy = (p) => p.x > 6000;
+/** The fade overlay's fade in (script 948 from black). */
+const isFadeIn = (c) => c.name === "mountSubInterface" && c.args[1] === 174 && c.args[3]?.postScripts?.[0]?.args?.[1] === 0
+  && c.args[3]?.postScripts?.[0]?.args?.[3] === 255;
+const firstCall = (f, test, from = 0) => f.calls.find((c) => c.tick >= from && test(c))?.tick;
+const stageTick = (f, stage) => firstCall(f, (c) => c.name === "sendVarbit" && c.args[0] === 13841 && c.args[1] === stage);
+/** Each tick's step of the player inside a copy (teleports left out). */
+function copySteps(f, from = 0, to = Infinity) {
+  const trail = f.trail.filter((p) => p.tick >= from && p.tick <= to);
+  const steps = [];
+  for (let i = 1; i < trail.length; i++) {
+    const a = trail[i - 1], b = trail[i];
+    if (!inCopy(a) || !inCopy(b)) continue;
+    const d = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+    if (d < 20) steps.push({ tick: b.tick, d });
+  }
+  return steps;
+}
+/** Records every animation of the player's NPCs (scene actors and fights) with its tick. */
+function watchNpcs(f) {
+  f.npcAnims ??= [];
+  f.seen ??= new Map();
+  // An NPC's first animation can come on the tick it is added (the shadow's rise): watch it as it is added.
+  const list = h.core.World.getNpcs();
+  if (!list.__bcsAdd) {
+    const add = list.add.bind(list);
+    list.__bcsAdd = true;
+    list.add = (npc) => { const result = add(npc); list.__bcsOnAdd?.(npc); return result; };
+  }
+  list.__bcsOnAdd = (npc) => { if (npc.getOwner?.() === f.player || npc.getLocation().getX() > 6000) watchNpc(f, npc); };
+  f.t?.after?.(() => { if (list.__bcsOnAdd?.owner === f) list.__bcsOnAdd = null; });
+  list.__bcsOnAdd.owner = f;
+  for (const npc of h.core.World.getNpcs()) {
+    if (!npc?.isRegistered?.() || (npc.getOwner?.() !== f.player && npc.getLocation().getX() < 6000)) continue;
+    watchNpc(f, npc);
+  }
+}
+function watchNpc(f, npc) {
+  if (!f.seen.has(npc)) f.seen.set(npc, f.tick);
+  npc.__bcsF = f; // the test watching it now (one added in an earlier test's hook comes over to this one)
+  if (npc.__bcsWatched) return;
+  npc.__bcsWatched = true;
+  const perform = npc.performAnimation.bind(npc);
+  npc.performAnimation = (a) => {
+    const by = npc.__bcsF;
+    by?.npcAnims.push({ tick: by.tick, npc: npc.getId(), id: a.getId?.() ?? a.id, ref: npc });
+    return perform(a);
+  };
+}
+/** Continues every line as it shows (noting its tick) and ticks, until `stop()`; `onLine` sees each line first. */
+async function drive(f, max, stop = () => false, { picks = [], onLine = () => {} } = {}) {
+  f.lines ??= [];
+  for (let i = 0; i < max && !stop(); i++) {
+    watchNpcs(f);
+    const line = h.shown(f);
+    if (line?.who === "menu") { await h.choose(f, picks.shift() ?? line.text.split("|")[0]); continue; }
+    if (line && !(f.lines.at(-1)?.text === line.text && f.lines.at(-1)?.tick === f.tick)) {
+      f.lines.push({ tick: f.tick, text: line.text });
+      onLine(line);
+      await h.continueLine(f);
+      if (h.shown(f)?.text !== line.text) continue;
+    }
+    h.tick(f);
+  }
+}
+const lineTick = (f, re) => f.lines.find((l) => re.test(l.text))?.tick;
+
+test("the necropolis arrival: camera a tick after the copy, walked steps, the fade in four ticks after the exit and the player's line two after (t400-t437)", async (t) => {
+  const f = actor(t, "camp", { stage: C.STAGE.READ, spawn: C.NPC.MAISA_CAMP });
+  await h.talk(f, f.npc);
+  await finish(f, ["I need to do something first."]);
+  f.player.setRunning(true);
+  f.trail = [];
+  await h.talk(f, f.npc);
+  await until(f, "Let's go.");
+  await h.choose(f, "Let's go.");
+  await drive(f, 150, () => lineTick(f, /^I'm going to have a look around/) !== undefined);
+  const copy = f.trail.find(inCopy).tick;
+  const exit = f.trail.find((p) => p.tick > copy && !inCopy(p)).tick;
+  assert.equal(firstCall(f, (c) => c.name === "sendCameraMoveTo", copy) - copy, 1, "the copy t400, its camera t401");
+  const steps = copySteps(f, copy, exit);
+  assert.ok(steps.every((s) => s.d <= 1), `walked, not run: ${JSON.stringify(steps)}`);
+  // Live takes three diagonals SE to 3327,2740 (t402-t404); our map's loc block on 3324,2742 makes ours four.
+  const end = f.trail.filter((p) => p.tick < exit).at(-1);
+  assert.deepEqual([end.x - f.trail.find(inCopy).x, end.y - f.trail.find(inCopy).y], [3, -3], "from 3324,2743 to 3327,2740");
+  assert.equal(firstCall(f, isFadeIn, exit) - exit, 4, "out at t431, the fade in t435");
+  assert.equal(lineTick(f, /^I'm going to have a look around/) - exit, 6, "t437");
+});
+
+test("the guard scene: four walked steps and the camera a tick after the copy; Maisa throws on the continue, the guard falls three ticks on, the camera four, her line seven (t551-t579)", async (t) => {
+  const f = actor(t, [3357, 2713, 0], { stage: C.STAGE.NECROPOLIS, fields: { INVESTIGATED_CITIZENS: 1 }, offset: [0, 0] });
+  f.player.setAttribute("admin:infinite-health", true);
+  f.player.setRunning(true);
+  f.trail = [];
+  await h.clickObject(f, C.LOC.TOA_ENTRANCE, [3357, 2711]);
+  await drive(f, 150, () => /^You know too much/.test(h.shown(f)?.text ?? ""));
+  const copy = f.trail.find(inCopy).tick;
+  assert.equal(firstCall(f, (c) => c.name === "sendCameraMoveTo", copy) - copy, 1, "t551 copy, t552 camera");
+  const walk = copySteps(f, copy, copy + 10);
+  assert.ok(walk.every((s) => s.d <= 1), `walked: ${JSON.stringify(walk)}`);
+  assert.equal(walk.reduce((sum, s) => sum + s.d, 0), 4, "four steps NW (t552-t555)");
+  const continued = f.tick + 1; // the continue is read with the next tick's packets
+  const cameras = f.calls.filter((c) => c.name === "sendCameraMoveTo").length;
+  await drive(f, 30, () => lineTick(f, /^Looks like you need a hand/) !== undefined);
+  const thrown = f.npcAnims.find((a) => a.npc === C.NPC.MAISA_ARMED && a.id === C.SEQ.STAKE)?.tick;
+  const fell = f.npcAnims.find((a) => a.id === C.SEQ.DEATH)?.tick;
+  const camera = f.calls.filter((c) => c.name === "sendCameraMoveTo")[cameras]?.tick;
+  assert.equal(thrown, continued, "seq 929 as the line is continued (t572)");
+  assert.equal(fell - thrown, 3, "seq 836 t575");
+  assert.equal(camera - thrown, 4, "t576");
+  assert.equal(lineTick(f, /^Looks like you need a hand/) - thrown, 7, "t579");
+});
+
+test("the head guard down: stage 20 three ticks after his fall, the aftermath's copy five, its camera two on, the fade in three (t929-t939)", async (t) => {
+  const f = await guardScene(t);
+  f.trail = [];
+  watchNpcs(f);
+  const [guard] = npcsNear(f, C.NPC.HEADGUARD);
+  landHit(f.player, guard, guard.getHitpoints());
+  await drive(f, 80, () => lineTick(f, /^Nice job keeping things low profile/) !== undefined);
+  const fell = f.npcAnims.find((a) => a.npc === C.NPC.HEADGUARD && a.id === C.SEQ.DEATH).tick;
+  const stage = stageTick(f, C.STAGE.GUARD_DEFEATED);
+  assert.equal(stage - fell, 3, "t929 fall, t932 stage 20");
+  const jumps = f.trail.filter((p, i) => i > 0 && p.tick > stage
+    && Math.max(Math.abs(p.x - f.trail[i - 1].x), Math.abs(p.y - f.trail[i - 1].y)) >= 2);
+  assert.ok(jumps.length, JSON.stringify(f.trail.filter((p) => p.tick >= stage - 2 && p.tick <= stage + 8)));
+  const copy = jumps[0].tick;
+  assert.equal(copy - fell, 5, "t934");
+  assert.equal(firstCall(f, (c) => c.name === "sendCameraMoveTo", copy) - copy, 2, "t936");
+  assert.equal(firstCall(f, isFadeIn, copy) - copy, 3, "t937");
+});
+
+test("the finale and the camp: every scripted step a walk; the pan walks from three ticks on; 'Excuse me...' before the two come back; Maisa's 'still going' line once (t8449-t8745)", async (t) => {
+  const f = actor(t, [3325, 2741, 0], { stage: C.STAGE.PRIEST_TALKED, spawn: C.NPC.MAISA_OUTER, levels: 99, offset: [1, 0] });
+  f.player.setAttribute("admin:infinite-health", true);
+  f.player.setRunning(true);
+  f.trail = [];
+  let helpersAtExcuse = null;
+  await h.talk(f, f.npc);
+  await drive(f, 900, () => h.stage(f) >= C.STAGE.AKH_FIGHT, {
+    onLine: (line) => {
+      if (/^Excuse me\.\.\./.test(line.text)) helpersAtExcuse = npcsNear(f, 11554, 30).length + npcsNear(f, 11550, 30).length;
+    },
+  });
+  assert.equal(h.stage(f), C.STAGE.AKH_FIGHT);
+  const steps = copySteps(f);
+  assert.ok(steps.every((s) => s.d <= 1), `walked, not run: ${JSON.stringify(steps.filter((s) => s.d > 1))}`);
+  const thanks = lineTick(f, /^Thank you!$/);
+  const pan = copySteps(f, thanks, thanks + 14).filter((s) => s.d > 0);
+  // Ticks from the tick a continue is read (the line's tick + 1 here; live's response to it, t8487).
+  assert.equal(pan[0]?.tick - (thanks + 1), 2, `walks from t8489: ${JSON.stringify(pan)}`);
+  assert.equal(pan.reduce((sum, s) => sum + s.d, 0), 7, "seven steps to 3347,2723 (t8489-t8495)");
+  assert.equal(helpersAtExcuse, 0, "the two come back on its continue (t8509-t8511)");
+  assert.equal(f.lines.filter((l) => /^It's still going to be a bit longer/.test(l.text)).length, 1, "shown once (t8531)");
+  assert.equal(lineTick(f, /^Sorry to interrupt/) - (lineTick(f, /^Excuse me\.\.\./) + 1), 4, "t8511-t8515");
+  assert.equal(lineTick(f, /^Well\.\.\. that's quite the blockage/) - (thanks + 1), 13, "t8487-t8500");
+});
+
+test("the champion's scene to the fight: Thrall of the Devourer at stage 60, its first cast four ticks later, it and the priest facing the player (t3648-t3652)", async (t) => {
+  const f = await lowerTomb(t, C.STAGE.KEY, { items: [] });
+  f.player.getInventory().add(new core.Item(C.ITEM.KEY, 1), true);
+  goTo(f, [3433, 9248, 2]);
+  f.player.setRunning(true);
+  f.trail = [];
+  await h.clickObject(f, C.LOC.DOOR_UPPER_OUTER, f.copy([3432, 9248, 2]));
+  await drive(f, 120, () => f.npcAnims?.some((a) => a.npc === C.NPC.CHAMPION));
+  const walk = copySteps(f).filter((s) => s.d > 0 && s.d < 5); // the placement in the arena left out
+  assert.ok(walk.length >= 4 && walk.every((s) => s.d === 1), `four walked steps W (t3630-t3633): ${JSON.stringify(walk)}`);
+  const stage = stageTick(f, C.STAGE.CHAMPION);
+  assert.equal(f.npcAnims.find((a) => a.npc === C.NPC.CHAMPION).tick - stage, 4, "t3652");
+  assert.ok(f.calls.some((c) => c.name === "sendSong" && c.args[0] === 726 && c.tick === stage), "bcs_combat 726 (t3648)");
+  const [champion] = npcsNear(f, C.NPC.CHAMPION, 30);
+  const [priest] = npcsNear(f, C.NPC.PRIEST_SCENE, 30);
+  // Booleans: a failed equal on a Player prints the whole world.
+  assert.ok(champion.getInteractingMobile() === f.player, "it faces the player (t3650)");
+  assert.ok(priest?.getInteractingMobile() === f.player, `the priest watches the player (t3650-t5755): ${JSON.stringify([!!priest, npcsNear(f, C.NPC.PRIEST, 30).length, priest && tile(priest), priest?.getInteractingMobile?.()?.getIndex?.()])}`);
+});
+
+test("back to the champion at 60: minimap off a tick after the click, the copy two, the fade in four, the first cast five after the copy (t5090-t5097)", async (t) => {
+  const f = await lowerTomb(t, C.STAGE.CHAMPION);
+  goTo(f, [3433, 9248, 2]);
+  f.trail = [];
+  const clicked = f.tick;
+  await h.dispatch(f, { type: "object_option", id: C.LOC.DOOR_UPPER_OUTER, x: f.copy([3432, 9248, 2])[0], y: f.copy([3432, 9248, 2])[1], clickType: 1 });
+  await drive(f, 20, () => f.npcAnims?.some((a) => a.npc === C.NPC.CHAMPION));
+  const placed = f.trail.find((p) => p.tick > clicked && p.x === f.copy([3420, 9248, 2])[0])?.tick;
+  const fade = firstCall(f, (c) => c.name === "mountSubInterface" && c.args[1] === 174, clicked);
+  assert.equal(firstCall(f, (c) => c.name === "sendVarbit" && c.args[0] === 6719 && c.args[1] === 2, clicked) - fade, 1, "t5091");
+  assert.equal(placed - fade, 2, "t5092");
+  assert.ok(f.calls.some((c) => c.name === "sendSong" && c.args[0] === 726 && c.tick === placed), "726 with the copy (t5092)");
+  assert.equal(firstCall(f, isFadeIn, placed) - placed, 2, "t5094");
+  assert.equal(f.npcAnims.find((a) => a.npc === C.NPC.CHAMPION).tick - placed, 5, "t5097");
+});
+
+test("the champion's rift: it closes (9431) a tick after it engulfs and goes the tick after (t5186-t5188)", async (t) => {
+  const f = await lowerTomb(t, C.STAGE.CHAMPION);
+  goTo(f, [3433, 9248, 2]);
+  await h.clickObject(f, C.LOC.DOOR_UPPER_OUTER, f.copy([3432, 9248, 2]));
+  for (let i = 0; i < 12 && !npcsNear(f, C.NPC.CHAMPION, 30).length; i++) h.tick(f);
+  const [champion] = npcsNear(f, C.NPC.CHAMPION, 30);
+  champion.getCombat().attack(f.player);
+  for (let i = 0; i < 150 && !npcsNear(f, C.NPC.CHAMPION_RIFT, 30).length; i++) h.tick(f);
+  const [rift] = npcsNear(f, C.NPC.CHAMPION_RIFT, 30);
+  assert.ok(rift, "a rift");
+  const seqs = [];
+  const perform = rift.performAnimation.bind(rift);
+  rift.performAnimation = (a) => { seqs.push({ tick: f.tick, id: a.getId?.() ?? a.id }); return perform(a); };
+  let gone;
+  for (let i = 0; i < 40 && gone === undefined; i++) { h.tick(f); if (!rift.isRegistered()) gone = f.tick; }
+  const engulfed = f.messages.find((m) => /The shadows engulf you!/.test(m.text))?.tick;
+  assert.ok(engulfed, "it engulfs");
+  assert.equal(seqs.find((s) => s.id === 9431)?.tick - engulfed, 1, "t5187");
+  assert.equal(gone - engulfed, 2, "t5188");
+});
+
+test("the Akh's lightning covers live's eight rows: 1, 1, 3, 3, 5, 5, 5 and 1 tiles (t8868)", () => {
+  const { coneTiles } = require("../plugins/quests/beneathcursedsands/Combat.BeneathCursedSands");
+  const tiles = coneTiles([0, 0], [0, 1]);
+  const rows = [1, 2, 3, 4, 5, 6, 7, 8].map((y) => tiles.filter((tile) => tile.y === y).length);
+  assert.deepEqual(rows, [1, 1, 3, 3, 5, 5, 5, 1]);
+  assert.deepEqual(tiles.find((tile) => tile.x === 2 && tile.y === 5).distance, 7, "three cycles a Manhattan tile");
+});
+
+async function akhFight(t) {
+  const f = actor(t, [3325, 2741, 0], { stage: C.STAGE.PRIEST_TALKED, spawn: C.NPC.MAISA_OUTER, levels: 99, offset: [1, 0] });
+  f.player.setAttribute("admin:infinite-health", true);
+  // PacketSender.sendSoundEffect returns nothing when the session doesn't take the packet: no chaining off it.
+  const sender = f.player.getPacketSender(), sound = sender.sendSoundEffect.bind(sender);
+  sender.sendSoundEffect = (...args) => { sound(...args); return undefined; };
+  await h.talk(f, f.npc);
+  await drive(f, 900, () => h.stage(f) >= C.STAGE.AKH_FIGHT);
+  return f;
+}
+
+test("the Akh's cycle: her first slash three ticks in; the shadow on her third action (8970 on both), its first throw six on; lightning (8977) on the seventh; the darkness ten actions after the rise; her next action four after it clears (t8745-t8861)", async (t) => {
+  const f = await akhFight(t);
+  const start = stageTick(f, C.STAGE.AKH_FIGHT);
+  let cleared;
+  for (let i = 0; i < 160 && cleared === undefined; i++) {
+    watchNpcs(f);
+    fightTick(f);
+    cleared = firstCall(f, (c) => c.name === "sendClientScript" && c.args[0] === 6039 && c.args[1] === 255);
+  }
+  for (let i = 0; i < 8; i++) { watchNpcs(f); fightTick(f); }
+  const dark = f.messages.find((m) => /Darkness begins to surround you!/.test(m.text))?.tick;
+  assert.ok(dark && cleared, "a darkness, cleared");
+  const akhSeqs = f.npcAnims.filter((a) => a.npc === C.NPC.AKH && [390, 8970, 8977].includes(a.id));
+  const actions = [...akhSeqs.map((a) => ({ tick: a.tick, id: a.id })), { tick: dark, id: "darkness" }].sort((a, b) => a.tick - b.tick);
+  assert.equal(actions[0].tick - start, 3, "t8745 stage 98, t8748 her first slash");
+  assert.equal(actions[2].id, 8970, `the shadow on her third action (t8756): ${JSON.stringify(actions.slice(0, 4))}`);
+  const shadowRise = f.npcAnims.find((a) => a.npc === C.NPC.AKH_SHADOW && a.id === 8970)?.tick;
+  assert.equal(shadowRise, actions[2].tick, "it rises with her (8970)");
+  assert.equal(f.npcAnims.find((a) => a.npc === C.NPC.AKH_SHADOW && a.id === 7617).tick - shadowRise, 6, "t8762");
+  assert.equal(actions[6].id, 8977, "lightning on the seventh (t8772)");
+  assert.equal(actions[12].id, "darkness", `the tenth action after the rise: ${JSON.stringify(actions.slice(0, 14))}`);
+  assert.equal(actions.find((a) => a.tick > cleared)?.tick - cleared, 4, "t8857-t8861");
+  const darkSounds = f.calls.filter((c) => c.name === "sendSoundEffect" && c.tick === dark).map((c) => c.args[0]);
+  assert.ok(darkSounds.includes(198) && darkSounds.includes(5587), `sounds 198 and 5587 (t8852): ${darkSounds}`);
+});
+
+test("the Akh dead: the shadow falls with her (836), the fire's Leave (44027) and the Sphinx (387) (t9103-t9106)", async (t) => {
+  const f = await akhFight(t);
+  for (let i = 0; i < 40 && !npcsNear(f, C.NPC.AKH_SHADOW, 30).length; i++) { watchNpcs(f); fightTick(f); }
+  watchNpcs(f);
+  const [akh] = npcsNear(f, C.NPC.AKH, 30);
+  landHit(f.player, akh, akh.getHitpoints());
+  for (let i = 0; i < 12 && h.stage(f) < C.STAGE.AKH_DEAD; i++) fightTick(f);
+  fightTick(f);
+  const stage = stageTick(f, C.STAGE.AKH_DEAD);
+  assert.equal(f.npcAnims.find((a) => a.npc === C.NPC.AKH_SHADOW && a.id === C.SEQ.DEATH)?.tick, stage, "t9105");
+  assert.ok(f.calls.some((c) => c.name === "sendSong" && c.args[0] === 387 && c.tick === stage + 1), "t9106");
+  const leave = f.player.getPrivateArea().sourceTile(3370, 2796, 0);
+  const ids = core.ObjectManager.objectsAt(leave).map((object) => object.getId());
+  assert.ok(ids.includes(C.LOC.FIRE_LEAVE), `bcs_magic_fire_leave in the copy (t9105): ${ids}`);
+  assert.ok(!ids.includes(C.LOC.FIRE_ESCAPE) && !ids.includes(C.LOC.FIRE_ESCAPE_NOOP), `in place of the escape: ${ids}`);
+  // Ours: Leave takes the player out; Osman at the camp has the talk the copy's Osman had.
+  f.player.moveTo(new core.Location(leave.getX(), leave.getY() + 1, 0));
+  h.tick(f);
+  await h.clickObject(f, C.LOC.FIRE_LEAVE, [leave.getX(), leave.getY()]);
+  for (let i = 0; i < 20 && f.player.getLocation().getX() > 6000; i++) h.tick(f);
+  assert.ok(f.player.getLocation().getX() < 6000, "out of the copy");
+  const osman = h.spawn(f, C.NPC.OSMAN_CAMP, [f.player.getLocation().getX() + 1, f.player.getLocation().getY(), 0]);
+  await h.talk(f, osman);
+  await until(f, "Osman departs.");
+  await finish(f, [], 10);
+  assert.equal(h.stage(f), C.STAGE.OSMAN_LEFT);
+});
+
+test("'Osman departs.' stays up through the fade; stage 102 and the camp three ticks on, the fade in on the next (t9169-t9173)", async (t) => {
+  const f = await akhFight(t);
+  const [akh] = npcsNear(f, C.NPC.AKH, 30);
+  landHit(f.player, akh, akh.getHitpoints());
+  await drive(f, 120, () => /^Osman departs\./.test(h.shown(f)?.text ?? "") || h.stage(f) >= C.STAGE.OSMAN_LEFT);
+  assert.match(h.shown(f)?.text ?? "", /^Osman departs\./);
+  const shown = f.tick;
+  for (let i = 0; i < 6 && h.stage(f) < C.STAGE.OSMAN_LEFT; i++) h.tick(f);
+  h.ticks(f, 2);
+  const stage = stageTick(f, C.STAGE.OSMAN_LEFT);
+  assert.equal(stage - shown, 3, "t9169-t9172");
+  assert.equal(firstCall(f, isFadeIn, stage) - stage, 1, "t9173");
+  assert.match(h.shown(f)?.text ?? "", /^Osman departs\./, "the box stays up (t9172-t9176)");
+  assert.ok(f.player.getLocation().getX() < 6000, "at the real camp");
 });

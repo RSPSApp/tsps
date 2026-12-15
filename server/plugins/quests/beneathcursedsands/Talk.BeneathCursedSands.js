@@ -363,7 +363,8 @@ function register(api, common) {
       case "PRIEST": return priest(player);
       case "ZAHUR": return zahur(player);
       case "TOWN_PRIEST": return townPriest(player);
-      case "OSMAN": return stage(player) === STAGE.AKH_DEAD ? bcs(V.OSMAN) : null;
+      // Ours: at the camp after a logout or the fire's Leave at 100, Osman there has the talk the copy's Osman had.
+      case "OSMAN": case "OSMAN_CAMP": return stage(player) === STAGE.AKH_DEAD ? bcs(V.OSMAN) : null;
       default: return null;
     }
   }

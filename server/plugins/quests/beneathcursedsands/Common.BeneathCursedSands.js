@@ -167,11 +167,12 @@ const SOUND = Object.freeze({
   PICK: 2582, PUT_DOWN: 2739, FIRE_LIT: 2596, DIG: 1470, UNLOCK: 2419, HOPPER_LEVER: 2575, FURNACE: 2725,
   LEVER: 2400, CLOCK_TICK: 4195, RUMBLE: 5589, DOOR_OPEN: 62, PUT_URN: 5578, URN_FIRST: 1792, FIND_KEY: 5581,
   SPIRIT: 5579, JUMP: 2461, PICK_LILY: 2581, FOUND_GEM: 2655, STUNNED: 2727, HIT_3: 520, HIT_4: 521,
-  CLIMBING: 2454, HUMAN_DEATH: 512,
+  CLIMBING: 2454, HUMAN_DEATH: 512, THROWING_KNIFE: 2707, LEATHER_HIT: 2813,
 });
 const GFX = Object.freeze({ STUNNED: 1575 });
 
 const BUSY_VARBIT = 12393;
+const SCENE_WALK = "beneath-cursed-sands:scene-walk";
 const STATE_ATTRIBUTE = "quest.beneath_cursed_sands.varp3421";
 const URNS_ATTRIBUTE = "quest.beneath_cursed_sands.urns";
 const BURNERS_ATTRIBUTE = "quest.beneath_cursed_sands.burners";
@@ -344,6 +345,35 @@ function createCommon(api) {
     mobile?.performGraphic?.(height > 0 ? new Graphic(id, delay, height) : new Graphic(id, delay));
   const sound = (player, id, delay = 0, loops = 1) => player.getPacketSender().sendSoundEffect(id, loops, delay, 255);
   const message = (player, text) => player.sendMessage(text);
+  /**
+   * A scripted track (the scenes' and the fights', e.g. Thrall of the Devourer at t3648, t5092 and t8746): sent, and
+   * the session's current track, so a jingle resumes it.
+   */
+  function song(player, id) {
+    player.getSession?.()?.setCurrentMusicTrack?.(id);
+    player.getPacketSender().sendSong(id);
+  }
+  /**
+   * The player walks a scene's path at walking speed, one tile a tick, as live's scenes walk them (t402, t552, t3630,
+   * t8454, t8489, t8538): run is off for it and movement is held again on arrival while `still()` (the scene plays on).
+   */
+  function sceneWalk(Scenes, player, tiles, still = () => true) {
+    const queue = player.getMovementQueue();
+    queue.setBlockMovement(false);
+    player.setWalkOnly?.(SCENE_WALK, true);
+    let from = Scenes.toSource(player);
+    let steps = 0;
+    for (const tile of tiles) {
+      Scenes.walk(player, tile);
+      steps += Math.max(Math.abs(tile[0] - from.getX()), Math.abs(tile[1] - from.getY()));
+      from = { getX: () => tile[0], getY: () => tile[1] };
+    }
+    later(player, steps + 1, () => {
+      player.setWalkOnly?.(SCENE_WALK, false);
+      if (still()) queue.setBlockMovement(true);
+    });
+  }
+  const endSceneWalk = (player) => player.setWalkOnly?.(SCENE_WALK, false);
   const at = ([x, y, z = 0]) => new Location(x, y, z);
   /** An obstacle as ObstacleRunner steps (it holds the player and restores movement at the end). */
   const run = (player, steps, options = {}) => ObstacleRunner.run({ player }, steps.filter(Boolean), options);
@@ -371,11 +401,11 @@ function createCommon(api) {
     stage, advance, bits, field, setField, flag, setFlag, urns, setUrn, burners, setBurners, riddle, login,
     has, wearing, owns, freeSlots, give, take, replaceInSlot,
     play, chain, mesbox, itemBox, closeChat, lineAnim,
-    later, anim, gfx, sound, message, at, run, questComplete, meetsRequirements, unlockMusic,
+    later, anim, gfx, sound, message, at, run, questComplete, meetsRequirements, unlockMusic, song, sceneWalk, endSceneWalk,
   };
 }
 
 module.exports = {
-  createCommon, PAGE, KEY, VARP, VARP_URNS, VARP_BURNERS, STAGE, FIELD, VARBIT, NPC, ITEM, LOC, EMBLEMS, URNS,
+  createCommon, PAGE, KEY, VARP, VARP_URNS, VARP_BURNERS, STAGE, FIELD, VARBIT, NPC, ITEM, LOC, SEQ, SOUND, EMBLEMS, URNS,
   STATE_ATTRIBUTE, URNS_ATTRIBUTE, BURNERS_ATTRIBUTE, RIDDLE_ATTRIBUTE,
 };

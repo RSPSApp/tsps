@@ -46,6 +46,8 @@ const TOMB = Object.freeze({
   exit: [3412, 2848, 0],
 });
 const MUSIC = { FORGOTTEN_TOMB: 724, THRALL: 726 };
+/** The champion's first cast: four ticks after the scene's last line (t3648-t3652), five after the copy on a return (t5092-t5097). */
+const FIRST_CAST = { SCENE: 4, AGAIN: 5 };
 // The mirror pair (43959 at 3437,9242,2 / 43957 at 3438,9243,0) as captured (t2168, t3600). Ours: the north pair
 // (43958 at 3437,9252,2 / 43956 at 3438,9251,0) lands on the mirrored tiles; no recording climbs it.
 const STAIRS = { down: [3438, 9242, 0], up: [3437, 9245, 2], downNorth: [3438, 9254, 0], upNorth: [3437, 9251, 2] };
@@ -54,7 +56,7 @@ const PRIEST_TILE = [3410, 9248, 2];
 const PRIEST_FREED_TILE = [3407, 9248, 2];
 const CHAMPION_TILE = [3411, 9251, 2];
 const CHAMPION_FIGHT_TILE = [3413, 9248, 2];
-const ARENA = { at: [3420, 9248, 2], door: [3421, 9248, 2], out: [3422, 9248, 2] };
+const ARENA = { at: [3420, 9248, 2], door: [3421, 9248, 2], out: [3422, 9248, 2], walk: [3416, 9248, 2] };
 const CHAMPION_CAMERA = { move: [3420, 9241, 580], look: [3410, 9252, 380] };
 const MEHHAR_TILE = [3377, 9248, 0];
 const LEVERS = [[3439, 9225, 0], [3439, 9271, 0]];
@@ -449,6 +451,10 @@ function register(api, common, talk) {
   }
 
   // ---- the champion ------------------------------------------------------------------------------
+  /**
+   * The key used (t3627): fade; two ticks later the arena, the camera a tick after that while the player walks in four
+   * tiles (t3630-t3633), the fade in on the fourth tick and the High Priest's first line on the seventh.
+   */
   function championScene(player, state) {
     Scenes.hold(player);
     fade(player, true);
@@ -457,19 +463,30 @@ function register(api, common, talk) {
       Scenes.controls(player, true, true);
       Scenes.hideTabs(player);
       setLoc(state, { id: LOC.DOOR_NOOP, x: ARENA.door[0], y: ARENA.door[1], z: 2, type: 0, face: 0 });
-      if (!state.cast.champion) state.cast.champion = Scenes.actor(state.scene, NPC.CHAMPION_SCENE, CHAMPION_TILE, [3416, 9246]);
+      if (!state.cast.champion) state.cast.champion = Scenes.actor(state.scene, NPC.CHAMPION_SCENE, CHAMPION_TILE, [3415, 9249]);
+      if (state.cast.priest) Scenes.face(state.cast.priest, [3413, 9248]);
       Scenes.face(player, [3410, 9248]);
-      Scenes.camera(player, CHAMPION_CAMERA.move, CHAMPION_CAMERA.look);
+      later(state, 1, () => {
+        Scenes.camera(player, CHAMPION_CAMERA.move, CHAMPION_CAMERA.look);
+        common.sceneWalk(Scenes, player, [ARENA.walk], () => tombs.get(player) === state && !state.fight);
+      });
       talk.setHeads(player, { "High Priest of Scabaras": NPC.PRIEST_SCENE });
       later(state, 2, () => fade(player, false));
       later(state, 5, () => talk.play(player, V.CHAMPION, { npcId: NPC.PRIEST_SCENE }));
     });
   }
-  /** "Fine. We'll do it your way." continued, or the door again at stage 60 (t5090: fade, the fight at once). */
+  /**
+   * The player's last line continued (t3648): stage 60, Thrall of the Devourer, the champion to fight; a tick
+   * later the controls back and the escape door; its first cast four ticks after the line (t3652). The door again at
+   * 60 (t5090): fade and the minimap off, the arena two ticks later with the champion at 3413,9248, the fade in and the
+   * minimap two after that, the first cast on the fifth tick from the copy (t5092-t5097). The priest watches the player.
+   */
   function championFight(player, state, again = false) {
     if (state.fight) return;
     const start = () => {
+      common.endSceneWalk(player);
       common.advance(player, STAGE.CHAMPION);
+      common.song(player, MUSIC.THRALL);
       talk.setHeads(player, null);
       const shown = !again && state.cast.champion ? Scenes.toSource(state.cast.champion) : null;
       const tile = again ? CHAMPION_FIGHT_TILE : shown ? [shown.getX(), shown.getY(), 2] : CHAMPION_TILE;
@@ -482,23 +499,37 @@ function register(api, common, talk) {
       state.cast.champion = champion;
       state.fight = { champion };
       common.unlockMusic(player, MUSIC.THRALL);
-      later(state, 1, () => {
-        setLoc(state, { id: LOC.DOOR_ESCAPE, x: ARENA.door[0], y: ARENA.door[1], z: 2, type: 0, face: 0 });
+      const live = () => state.fight?.champion === champion && champion?.isRegistered?.();
+      later(state, again ? 2 : 1, () => {
+        if (!again) setLoc(state, { id: LOC.DOOR_ESCAPE, x: ARENA.door[0], y: ARENA.door[1], z: 2, type: 0, face: 0 });
         Scenes.controls(player, false);
-        Scenes.restoreTabs(player);
+        if (!again) Scenes.restoreTabs(player);
         player.getPacketSender().sendCameraReset();
-        champion?.getCombat?.().attack(player);
+      });
+      // Both turn to the player: a tick after the copy on a return (t5093), the champion two after the line (t3650).
+      later(state, again ? 1 : 2, () => {
+        if (!live()) return;
+        champion.setMobileInteraction(player);
+        // "interaction:keep": he watches from across the room (NPC.process lets an out-of-range face go).
+        state.cast.priest?.setFlag?.("interaction:keep");
+        state.cast.priest?.setMobileInteraction(player);
+      });
+      later(state, again ? FIRST_CAST.AGAIN : FIRST_CAST.SCENE, () => {
+        if (!live()) return;
+        champion.getCombat?.().attack(player);
         api.emitCustomEvent("bcs:champion-started", { player, champion, scene: state.scene, Scenes });
       });
     };
     if (!again) return start();
     Scenes.hold(player);
     fade(player, true);
+    later(state, 1, () => Scenes.controls(player, true));
     later(state, 2, () => {
       common.closeChat(player);
       Scenes.place(player, ARENA.at);
       if (state.cast.priest) Scenes.removeActor(state.scene, state.cast.priest);
-      state.cast.priest = Scenes.actor(state.scene, NPC.PRIEST_SCENE, PRIEST_FREED_TILE, [3415, 9248]);
+      state.cast.priest = Scenes.actor(state.scene, NPC.PRIEST_SCENE, PRIEST_FREED_TILE, [3410, 9248]);
+      setLoc(state, { id: LOC.DOOR_ESCAPE, x: ARENA.door[0], y: ARENA.door[1], z: 2, type: 0, face: 0 });
       start();
       later(state, 2, () => fade(player, false));
     });

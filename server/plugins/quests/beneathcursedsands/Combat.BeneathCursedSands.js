@@ -37,7 +37,7 @@ const SPEC = Object.freeze({
   CHAMPION_GFX: { CAST: 984, BURST: 2073, SUMMON: 983, BURST_TILE: 2072, SWARM_TILE: 356 },
   CHAMPION_SOUND: { CAST: 178, IMPACT: 1460, BURST: 5592, BURST_TILE: 5591, SUMMON: 5596, SWARM: 1478, BITE: 1481, RIFT: 5594, ENGULF: 5597 },
   RIFT_SEQ: { APPEAR: 9429, GONE: 9431 }, SWARM_SEQ: 1949,
-  AKH: { SLASH: 390, SHADOW_RISE: 8970, SHADOW_ATTACK: 7617 },
+  AKH: { SLASH: 390, SHADOW_RISE: 8970, SHADOW_ATTACK: 7617, LIGHTNING: 8977, DEATH: 836 },
   AKH_GFX: { LIGHTNING_CAST: 2079, LIGHTNING: 2080, TELEPORT: 2078, SHADOW_MAGIC_IMPACT: 2076 },
   AKH_SOUND: { SHADOW: 5595, SHADOW_2: 5587, SHADOW_ATTACK: 2707, TELEPORT: 198, SHADOW_CAST: 155, SHADOW_MAGIC_HIT: 163 },
   SHADOW_CAST: 9144,
@@ -53,19 +53,32 @@ const MESSAGES = Object.freeze({
   RIFT_SAY: "We are born in the shadows!",
 });
 const OVERLAY = { UID: (161 << 16) | 1, INTERFACE: 752, SCRIPT: 6039, START: 225, STEP: 30, CLEAR: 255 };
-const CONE_WIDTH = [0, 0, 1, 1, 2];
+/** The lightning's rows out from the Akh, each `width` tiles either side (t8868: 1, 1, 3, 3, 5, 5, 5, 1 tiles). */
+const CONE_WIDTH = [0, 0, 1, 1, 2, 2, 2, 0];
+/** Akh actions (slash, summon, lightning, darkness), as live counts them (t8748-t9101). */
+const AKH_ACTIONS = Object.freeze({
+  LIGHTNING: 7, // the Wiki: "Every 7 rounds of actions (including attack, summoning or translocation)"
+  FIRST_SUMMON: 3, // the shadow rises on her third action (t8756)
+  SUMMON_AFTER_DEATH: 5, // and on the fifth after it dies (t8793-t8812)
+  DARKNESS: 10, // the darkness on the tenth action after the shadow rose or the last darkness (t8812-t8852, t8907-t9091)
+});
+const DARKNESS_RECOVERY = 4;
+const SHADOW_FIRST_ATTACK = 6; // its first throw six ticks after it rises (t8756-t8762)
 const RIFT_TICKS = 27;
 const RIFT_TILES = Object.freeze([[3416, 9250], [3416, 9246], [3409, 9246]]);
 const SWARM_TICKS = 12;
 const FIRE_TICKS = 20;
 
-/** Tiles of the Akh's lightning: out from `[x, y]` along `[dx, dy]` (one axis), widening as CONE_WIDTH. */
+/**
+ * Tiles of the Akh's lightning: out from `[x, y]` along `[dx, dy]` (one axis), widening as CONE_WIDTH; `distance` is
+ * the tile's Manhattan distance from her, three client cycles a tile for its map anim (t8868: delays 3-27).
+ */
 function coneTiles([x, y], [dx, dy]) {
   const tiles = [];
   CONE_WIDTH.forEach((width, index) => {
-    const distance = index + 1;
+    const along = index + 1;
     for (let side = -width; side <= width; side++) {
-      tiles.push({ x: x + dx * distance + (dx === 0 ? side : 0), y: y + dy * distance + (dy === 0 ? side : 0), distance });
+      tiles.push({ x: x + dx * along + (dx === 0 ? side : 0), y: y + dy * along + (dy === 0 ? side : 0), distance: along + Math.abs(side) });
     }
   });
   return tiles;
@@ -149,7 +162,9 @@ function register(api, common) {
       state.count++;
       state.special = null;
       if (target.isPlayer?.() && state.count % 4 === 0) {
-        const kind = state.specials % 2 === 0 ? "burst" : (state.specials % 4 === 1 ? "swarm" : "rift");
+        // The Wiki: "Shadow Burst -> Shadow Rift -> Shadow Burst -> Shadow Flames -> Repeat". (The recording's first
+        // summons is the swarm, t5121, then the rift, t5157; the Wiki's order wins.)
+        const kind = state.specials % 2 === 0 ? "burst" : (state.specials % 4 === 1 ? "rift" : "swarm");
         state.specials++;
         state.special = kind;
         if (kind === "burst") return burst(npc, target);
@@ -231,9 +246,14 @@ function register(api, common) {
           if (!minion.isRegistered?.() || minion.getHitpoints?.() <= 0) return;
           player.sendMessage(MESSAGES.ENGULF);
           player.getPacketSender().sendSoundEffect(SPEC.CHAMPION_SOUND.ENGULF, 1, 0, 255);
-          if (near(player.getLocation(), minion.getLocation(), 30)) damage(player, rand(35, 45));
-          minion.performAnimation(new Animation(SPEC.RIFT_SEQ.GONE));
-          later(minion, 1, () => api.removeNpc(minion));
+          // The Wiki: "35+ damage regardless of distance" (the quest page), "up to 50" (Shadow Rift).
+          if (near(player.getLocation(), minion.getLocation(), 30)) damage(player, rand(35, 50));
+          // It closes a tick after it engulfs and goes the tick after that (t5186-t5188).
+          later(minion, 1, () => {
+            if (!minion.isRegistered?.()) return;
+            minion.performAnimation(new Animation(SPEC.RIFT_SEQ.GONE));
+            later(minion, 1, () => api.removeNpc(minion));
+          });
         });
       }
     });
@@ -263,26 +283,38 @@ function register(api, common) {
   api.onCustomEvent("bcs:champion-ended", ({ player }) => fires.delete(player));
 
   // ---- the Akh ----------------------------------------------------------------------------------
-  const akhFights = new Map(); // player -> { akh, shadow, scene, actions, darkness }
+  const akhFights = new Map(); // player -> { akh, shadow, actions, summonAt, darkFrom, special, darkness }
   class AkhCombat extends CombatMethod {
     type() { return CombatType.MELEE; }
     attackDistance() { return 1; }
     start(npc, target) {
       const fight = akhFights.get(target);
       if (!fight) return npc.performAnimation(new Animation(SPEC.AKH.SLASH));
-      fight.actions++;
-      fight.lightning = false;
-      if (fight.actions % 7 === 0) {
-        fight.lightning = true;
+      const action = ++fight.actions;
+      fight.special = null;
+      if (action % AKH_ACTIONS.LIGHTNING === 0) {
+        fight.special = "lightning";
         return lightning(fight, npc, target);
       }
-      if (fight.shadow && fight.actions % 12 === 0 && !fight.darkness) return darkness(fight, npc, target);
+      if (!fight.shadow && fight.summonAt != null && action >= fight.summonAt) {
+        fight.special = "summon";
+        fight.summonAt = null;
+        return riseShadow(fight, target);
+      }
+      if (fight.shadow && !fight.darkness && action - fight.darkFrom >= AKH_ACTIONS.DARKNESS) {
+        fight.special = "darkness";
+        fight.darkFrom = action;
+        return darkness(fight, npc, target);
+      }
       npc.performAnimation(new Animation(SPEC.AKH.SLASH));
     }
-    canAttack(npc, target) { return !akhFights.get(target)?.darkness; }
+    canAttack(npc, target) {
+      const fight = akhFights.get(target);
+      return !fight?.darkness && !fight?.recovering;
+    }
     hits(npc, target) {
       const fight = akhFights.get(target);
-      if (fight?.lightning || fight?.darkness) return [];
+      if (fight?.special || fight?.darkness) return [];
       return [new PendingHit(npc, target, this, 1)];
     }
     finished() {}
@@ -312,7 +344,8 @@ function register(api, common) {
       const sender = target.getPacketSender();
       if (this.magic()) {
         npc.performAnimation(new Animation(SPEC.SHADOW_CAST));
-        sender.sendSoundEffect(SPEC.AKH_SOUND.SHADOW_CAST, 1, 10, 255).sendSoundEffect(SPEC.AKH_SOUND.SHADOW_MAGIC_HIT, 1, 91, 255);
+        sender.sendSoundEffect(SPEC.AKH_SOUND.SHADOW_CAST, 1, 10, 255);
+        sender.sendSoundEffect(SPEC.AKH_SOUND.SHADOW_MAGIC_HIT, 1, 91, 255);
         target.performGraphic(Graphic.delayed(SPEC.AKH_GFX.SHADOW_MAGIC_IMPACT, 91, 124));
       } else {
         npc.performAnimation(new Animation(SPEC.AKH.SHADOW_ATTACK));
@@ -329,6 +362,8 @@ function register(api, common) {
     const from = npc.getLocation(), to = player.getLocation();
     const dx = to.getX() - from.getX(), dy = to.getY() - from.getY();
     const dir = Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx) || 1, 0] : [0, Math.sign(dy) || 1];
+    // Her twitch (t8772): seq 8977 and spot 2079; the bolts land three ticks later.
+    npc.performAnimation(new Animation(SPEC.AKH.LIGHTNING));
     npc.performGraphic(new Graphic(SPEC.AKH_GFX.LIGHTNING_CAST));
     npc.setPositionToFace(new Location(from.getX() + dir[0], from.getY() + dir[1], from.getZ()));
     const tiles = coneTiles([from.getX(), from.getY()], dir);
@@ -339,16 +374,23 @@ function register(api, common) {
       if (tiles.some((tile) => tile.x === at.getX() && tile.y === at.getY())) damage(player, rand(0, 80));
     });
   }
+  /** Her summoning, an action of hers: she and the shadow rising on her tile both play seq 8970 (t8756, t8812). */
   function riseShadow(fight, player) {
+    fight.akh.performAnimation(new Animation(SPEC.AKH.SHADOW_RISE));
     const at = fight.akh.getLocation();
     const shadow = api.spawnNpc({ id: NPC.AKH_SHADOW, x: at.getX(), y: at.getY(), z: at.getZ(), owner: player, ownerOnly: true });
     if (!shadow) return;
     shadow.__skipDefaultRespawn = true;
     fight.akh.getArea?.()?.add?.(shadow);
     fight.shadow = shadow;
+    fight.darkFrom = fight.actions;
     shadow.performAnimation(new Animation(SPEC.AKH.SHADOW_RISE));
-    player.getPacketSender().sendSoundEffect(SPEC.AKH_SOUND.SHADOW, 1, 0, 255).sendSoundEffect(SPEC.AKH_SOUND.SHADOW_2, 1, 0, 255);
-    later(shadow, 2, () => shadow.getCombat?.().attack(player));
+    // Not chained: sendSoundEffect returns nothing when the session drops the packet.
+    player.getPacketSender().sendSoundEffect(SPEC.AKH_SOUND.SHADOW, 1, 0, 255);
+    player.getPacketSender().sendSoundEffect(SPEC.AKH_SOUND.SHADOW_2, 1, 0, 255);
+    later(shadow, SHADOW_FIRST_ATTACK, () => {
+      if (shadow.isRegistered?.() && akhFights.get(player) === fight) shadow.getCombat?.().attack(player);
+    });
   }
   function setFade(player, value) {
     player.getPacketSender().sendClientScript(OVERLAY.SCRIPT, value);
@@ -362,6 +404,7 @@ function register(api, common) {
     npc.performGraphic(new Graphic(SPEC.AKH_GFX.TELEPORT));
     shadow.performGraphic(new Graphic(SPEC.AKH_GFX.TELEPORT));
     player.getPacketSender().sendSoundEffect(SPEC.AKH_SOUND.TELEPORT, 1, 0, 255);
+    player.getPacketSender().sendSoundEffect(SPEC.AKH_SOUND.SHADOW_2, 1, 0, 255);
     npc.setNpcTransformationId(NPC.AKH_CHARGING);
     fight.darkness = { value: OVERLAY.START };
     // The swap drops their targets; live's shadow keeps throwing through the darkness (t8852-t8962).
@@ -391,9 +434,14 @@ function register(api, common) {
     setFade(player, OVERLAY.CLEAR);
     if (dark.mount) player.getPacketSender().closeSubInterfaceMount(dark.mount);
     fight.akh.setNpcTransformationId(-1);
-    if (akhFights.get(player) === fight && fight.akh.isRegistered?.() && fight.akh.getHitpoints?.() > 0) {
-      fight.akh.getCombat?.().attack(player);
-    }
+    // Her next action four ticks after the darkness ends (t8857-t8861, t8910-t8914, t8998-t9002, t9043-t9047).
+    fight.recovering = true;
+    later(fight.akh, DARKNESS_RECOVERY, () => {
+      fight.recovering = false;
+      if (akhFights.get(player) === fight && fight.akh.isRegistered?.() && fight.akh.getHitpoints?.() > 0) {
+        fight.akh.getCombat?.().attack(player);
+      }
+    });
   }
   /** The player's hit on the charging Akh ends the darkness (t8857). */
   api.onCombatHitResolved(({ attacker, target }) => {
@@ -403,32 +451,41 @@ function register(api, common) {
   });
 
   api.onCustomEvent("bcs:akh-started", ({ player, akh }) => {
-    const fight = { akh, shadow: null, actions: 0, darkness: null };
+    const fight = { akh, shadow: null, actions: 0, summonAt: AKH_ACTIONS.FIRST_SUMMON, darkFrom: 0, special: null, darkness: null };
     akhFights.set(player, fight);
     // Live's Akh fight shows the wide health bar 17 (width 60 in the cache), t8746 onward.
     akh.setHealthBar?.({ id: 17, width: 60 });
     // The Wiki (Menaphite Akh, Strategy): she "moves at running speed (two tiles per tick)".
     akh.setMovementSteps?.(2);
-    akh.getCombat?.().attack(player);
-    later(akh, 11, () => { if (akhFights.get(player) === fight) riseShadow(fight, player); });
+    // Her first slash three ticks after the fight starts (t8745-t8748); this runs a tick in.
+    akh.setMobileInteraction(player);
+    later(akh, 2, () => { if (akhFights.get(player) === fight && akh.isRegistered?.()) akh.getCombat?.().attack(player); });
   });
+  /** The shadow falls with her (seq 836) and goes two ticks later (t9105-t9107). */
+  function shadowFalls(shadow) {
+    if (!shadow?.isRegistered?.()) return;
+    shadow.getCombat?.().reset?.();
+    shadow.performAnimation(new Animation(SPEC.AKH.DEATH));
+    later(shadow, 2, () => { if (shadow.isRegistered?.()) api.removeNpc(shadow); });
+  }
   api.onCustomEvent("bcs:akh-ended", ({ player }) => {
     const fight = akhFights.get(player);
     if (!fight) return;
     akhFights.delete(player);
     endDarkness(fight, player, false);
-    if (fight.shadow?.isRegistered?.()) api.removeNpc(fight.shadow);
+    if (fight.akh.getHitpoints?.() <= 0) shadowFalls(fight.shadow);
+    else if (fight.shadow?.isRegistered?.()) api.removeNpc(fight.shadow);
   });
   api.onNpcDeath((event) => {
     const npc = event.npc;
     for (const [player, fight] of akhFights) {
       if (fight.shadow === npc) {
         fight.shadow = null;
-        later(player, 30, () => { if (akhFights.get(player) === fight && fight.akh.isRegistered?.()) riseShadow(fight, player); });
+        fight.summonAt = fight.actions + AKH_ACTIONS.SUMMON_AFTER_DEATH;
         return;
       }
       if (fight.akh === npc) {
-        if (fight.shadow?.isRegistered?.()) api.removeNpc(fight.shadow);
+        shadowFalls(fight.shadow);
         endDarkness(fight, player, false);
         akhFights.delete(player);
         return;
@@ -452,4 +509,4 @@ function register(api, common) {
   return { akhFights, endDarkness, coneTiles, ring };
 }
 
-module.exports = { register, coneTiles, ring, MESSAGES, OVERLAY, CONE_WIDTH };
+module.exports = { register, coneTiles, ring, MESSAGES, OVERLAY, CONE_WIDTH, AKH_ACTIONS };

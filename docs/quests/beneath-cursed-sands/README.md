@@ -110,6 +110,49 @@ been done. The tomb mages' scarab swarm and the Tombs of Amascut's first-entry s
     Priest (Wiki).
   - After completion, the necropolis entry leads into the Tombs of Amascut lobby (t9587, the
     ToA plugin's).
+- **Scene timing (rev 243).** A capture `> continue` is stamped when the client sends it; the
+  server answers on the tick it reads it, so offsets below count from the first response.
+  - Each copy's camera moves a tick after the copy (t401, t552, t3630, t8454, t8537, t9323); the
+    aftermath's two after it, its fade in on the third (t934-t937).
+  - Out of a scene, the fade in comes four ticks after the move and the next line two after that
+    (t431-t437, t1017-t1021, t9441-t9445). Osman's departure is the exception: its box stays up
+    and the fade in is a tick after the move (t9169-t9173).
+  - The player's scripted steps are walks, one tile a tick: the arrival (t402-t404), the guard
+    scene (t552-t555), the champion's room (t3630-t3633), the finale (t8454-t8457), the pan
+    down to the pyramid (t8489-t8495) and the camp.
+  - Maisa's strike: she throws (seq 929, sound 2707) on the continue, walks up from two ticks on,
+    the first guard falls on the third (836, sound 512), the camera moves on the fourth, he goes
+    on the fifth, the guards turn to her on the sixth and her line comes on the seventh
+    (t572-t579).
+  - The head guard down: the other guard falls and stage 20 three ticks after his fall, the
+    aftermath's copy five (t929-t934).
+  - The finale's pan: the camera at once, a second look five ticks on, Maisa and the player walk
+    from the second, the freed go in pairs from the seventh to the eleventh and Maisa's line comes
+    on the thirteenth (t8487-t8500). The two citizens come back on the continue of the first
+    citizen line, and the camera moves with them; the next line is four ticks later (t8511-t8515).
+- **The champion's fight.**
+  - Stage 60 starts Thrall of the Devourer (726), and the first cast comes four ticks later
+    (t3648-t3652).
+  - Back through the door at 60: the fade, the minimap off a tick later, the copy two ticks
+    after the click, the fade in two after that, and the first cast five after the copy
+    (t5090-t5097).
+  - The priest and the champion face the player.
+  - The rift closes (9431) a tick after it engulfs and goes the tick after (t5186-t5188).
+  - The Wiki gives the specials' order: burst, rift, burst, flames (the swarm). The capture
+    summoned the swarm first (t5121); the Wiki wins.
+  - The rift does 35-50 (Wiki: "35+", "up to 50").
+- **The Akh's fight.** Her actions come every four ticks.
+  - The first slash comes three ticks after stage 98 (t8745-t8748).
+  - The shadow rises on her third action. It is one of her actions: 8970 on both, sounds 5595 and
+    5587 (t8756). It rises again on her fifth action after it dies (t8793-t8812). Its first throw
+    is six ticks after it rises (t8762).
+  - Lightning (8977 and spot 2079) comes every seventh action (Wiki). Its cone is eight rows of 1,
+    1, 3, 3, 5, 5, 5 and 1 tiles, three client cycles a Manhattan tile (t8868).
+  - The darkness comes on the tenth action after the shadow rose or after the last darkness (4
+    of the 6 casts, t8812-t9091), with sounds 198 and 5587. Her next action comes four ticks
+    after it clears (t8857-t8861, t8910-t8914, t8998-t9002, t9043-t9047).
+  - Her death: seq 836. Two ticks later come stage 100, the shadow's death seq 836 and the fire's
+    Leave loc 44027 in place of Escape. The Sphinx (387) plays a tick after that (t9103-t9106).
 - **Spawns:** the Maisas, Roger, the necropolis citizens and guards, Osman and Selim stand on
   their captured tiles. The stale rows that reused those multinpc ids were removed.
   - The nine necropolis citizens never walk; two of them share 5289 (3337,2723 and 3351,2722).
@@ -119,14 +162,21 @@ been done. The tomb mages' scarab swarm and the Tombs of Amascut's first-entry s
 ## Ours (no source gives the value)
 
 - Dart damage in the tomb, and fire damage 5 in the finale.
-- The champion's and the Akh's special cadence and damage: swarm 40-50, rift 35-45, lightning
+- The champion's special on every fourth attack (live's 1-7 normals between specials, with
+  extra bursts at t5469/t5501 and t5685/t5713, give no rule), and burst damage 40-50, lightning
   0-80, darkness 50.
-- The shadow's 30-tick respawn.
+- The lightning cone is always axis-aligned and whole; live's other casts were clipped or skewed.
+- The Akh's melee max hit: the cache-backed definition has 1 (monsters-complete has none, the Wiki
+  "?"). The capture shows a 16 at t8748, so the definition is left alone here; see Findings.
+- Fire's Leave (44027) after the Akh takes the player to the camp, where Osman finishes his talk.
+  This covers a logout at 100 too; no recording clicks it.
 - Osman's tile at the camp (3370,2801).
 - The swarm's tile: two tiles or fewer from the player. Live's eight land all over the room
   (t5123-t5675).
 - The tomb's north stairs landings, mirrored from the south ones (no recording uses them).
 - Maisa outside the necropolis replaying the arrival (12) or the aftermath (20) after a logout.
+- Osman's restart of the Akh fight (Wiki) puts the player and the Akh where the finale leaves them
+  (3369,2803 and 3369,2805), so Osman comes up beside the player when she falls.
 
 ## Findings
 
@@ -148,7 +198,28 @@ been done. The tomb mages' scarab swarm and the Tombs of Amascut's first-entry s
   and 10). The server's path matches live's; smart pathing off changes nothing.
 - **fixed** The playthrough's softlock at 20, the north stairs, the message and key left in the
   inventory, and a second camp Maisa from a stale wiki spawn row.
+- **open** The Akh hits 1 at most: her definition's max hit is 1, but live hit 16 at t8748.
+  The value has to come from the definition data (generated); no source gives her max.
+- **open** The head guard falls with 836 (his definition's); live plays 9101 (t929). The engine
+  has no per-NPC death seq hook, so this is left.
+- **open** The arrival walk is four steps on our map, because 3324,2742 carries a loc's block;
+  live takes three diagonals (t402-t404).
+- **open** Live turns the cutscene champion into the fighter in place (XFORM, t3648); ours swaps
+  in a new NPC on the same tick.
+- **open** Shared runtime: our scenes don't send live's fov_clamp 4606, areasounds_override
+  5588, draw_distance_max_override 18141, CAM_SHAKE resets or hidelocops.
+- **fixed** The scenes' music (Spymaster, Thrall of the Devourer, Pharaoh) was recorded but never
+  sent.
+- **fixed** The champion, priest and Akh were never turned to the player (a misnamed call).
+- **fixed** The fire's no-op, Escape and Leave locs piled up on one tile.
+- **fixed** The finale showed Maisa's 'still going' line twice.
 - **fixed** The rev 227 audit's `bcs_excavation_status` gap is now published as recorded.
+- **fixed** The Akh's summon and darkness threw in game: they chained `sendSoundEffect`, which
+  returns nothing when the session drops the packet. The shadow lost its sounds and first throw,
+  and the darkness never came (seen in the vision clip; the harness stub hid it).
+- **fixed** A restarted head guard fight kept the restart's blank hold box over the chat.
+- **fixed** After Osman's restart, the Akh fought from her spawn tile, and Osman came up eight
+  tiles from the player.
 
 ## Runs
 
@@ -160,6 +231,18 @@ been done. The tomb mages' scarab swarm and the Tombs of Amascut's first-entry s
   owed items come back once each; the stage survives a reload.
 - **Not checked:** the natural in-game playthrough and the cutscene visuals (recorded under the
   next run).
+
+### 2026-12-14 · agent timing review · claude-opus-5-5
+
+- **Start:** every cutscene, the champion and the Akh compared packet by packet with the rev 243
+  capture (a per-tick dump of ours against its timeline), and the Wiki's fight pages.
+- **Result:** the timing facts above. Each fix has a test that fails when it is reverted (79
+  tests).
+- **Vision clips:** the arrival, the guard scene, a restarted guard fight, the champion's scene
+  and fight, the finale and camp into the Akh, and the Akh's end with Osman. The champion and
+  the Akh are drawn beside the player. The head guard is drawn about two tiles off in the first
+  fight (open). The camp flashes during the arrival's fade in (open).
+- **Not checked:** the champion's death and the Sophanem ending in the vision client.
 
 ### 2026-12-14 · agent playthrough · claude-opus-5-5
 

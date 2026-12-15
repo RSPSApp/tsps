@@ -52,7 +52,7 @@ function copyAround([x, y]) {
 const ARRIVAL = {
   name: "bcs-necropolis", at: [3324, 2743, 0],
   camera: { move: [3322, 2743, 480], look: [3332, 2735, 290] },
-  maisa: [11475, 3325, 2744], exit: [3326, 2740, 0],
+  maisa: [11475, 3325, 2744], exit: [3326, 2740, 0], walk: [3327, 2740, 0],
   noops: [
     [11547, 3333, 2741, "S"], [11521, 3331, 2736, "SE"], [11546, 3333, 2730, "E"], [11519, 3342, 2729, "SW"],
     [11520, 3337, 2734, "SE"], [11543, 3343, 2741, "N"], [11543, 3337, 2723, "S"], [11541, 3351, 2722, "S"],
@@ -66,7 +66,7 @@ const GUARD_SCENE = {
   camera: { move: [3338, 2722, 390], look: [3343, 2732, 90] },
   strikeCamera: { move: [3341, 2721, 440], look: [3340, 2735, 140], rates: { rate: 3, rate2: 0 }, lookRates: { rate: 2, rate2: 0 } },
   headguard: [11528, 3340, 2729], guard2: [11524, 3339, 2729], guard1: [11523, 3340, 2730], maisa: [11476, 3334, 2736],
-  maisaStrike: [3339, 2731, 0],
+  maisaStrike: [3339, 2731, 0], walk: [3342, 2727, 0],
   blocked: { id: 44009, x: 3357, y: 2711, type: 10, face: 0 },
   exit: [3344, 2726, 0],
 };
@@ -84,9 +84,16 @@ const FINALE = {
     ["citizen2", 11550, 3342, 2725], ["citizen8", 11556, 3341, 2724], ["citizen7", 11555, 3343, 2724],
     ["citizen5", 11553, 3344, 2727], ["citizen4", 11552, 3344, 2725], ["citizen6", 11554, 3345, 2726],
   ],
-  leave: [[3339, 2734, 0], [3335, 2730, 0]],
+  walk: [3340, 2730, 0], panWalk: [3347, 2723, 0],
+  // The freed walk off to two tiles and go in pairs, seven to eleven ticks after the freed citizen's thanks is continued (t8487-t8498).
+  leave: [
+    ["citizen3", [3339, 2734, 0], 7], ["citizen8", [3335, 2730, 0], 7], ["guard2", [3339, 2734, 0], 8],
+    ["guard1", [3335, 2730, 0], 8], ["citizen5", [3339, 2734, 0], 9], ["citizen2", [3335, 2730, 0], 9],
+    ["citizen6", [3339, 2734, 0], 10], ["citizen7", [3335, 2730, 0], 10], ["citizen4", [3339, 2734, 0], 11],
+  ],
   blocked: { id: 44009, x: 3357, y: 2711, type: 10, face: 0 },
-  panCamera: { move: [3339, 2730, 630], look: [3348, 2721, 310], rates: { rate: 3, rate2: 0 }, lookRates: { rate: 1, rate2: 0 } },
+  panCamera: { move: [3339, 2730, 630], look: [3349, 2724, 310], rates: { rate: 3, rate2: 0 }, lookRates: { rate: 1, rate2: 0 } },
+  panLook: { move: [3339, 2730, 630], look: [3348, 2721, 310], rates: { rate: 3, rate2: 0 }, lookRates: { rate: 1, rate2: 0 } },
   entryCamera: { move: [3345, 2724, 1700], look: [3360, 2709, 700] },
   helpers: [["citizen6", 11554, 3342, 2728, [3346, 2725, 0]], ["citizen2", 11550, 3341, 2727, [3344, 2723, 0]]],
   helpCamera: { move: [3342, 2717, 390], look: [3351, 2731, 90] },
@@ -113,6 +120,7 @@ const CAMP = {
   ],
   escapeNoop: { id: 44025, x: 3370, y: 2796, type: 10, face: 3 },
   escape: { id: 44026, x: 3370, y: 2796, type: 10, face: 3 },
+  leave: { id: 44027, x: 3370, y: 2796, type: 10, face: 3 },
   osmanAfter: [11488, 3370, 2801],
 };
 const ENDING = {
@@ -134,7 +142,7 @@ const ENDING = {
     { id: 44033, x: 3280, y: 2774, type: 10, face: 0 },
   ],
 };
-const MUSIC = { SPYMASTER: 728, COMBAT: 726, PHARAOH: 723, SILENCE: 147 };
+const MUSIC = { SPYMASTER: 728, COMBAT: 726, PHARAOH: 723, SILENCE: 147, SPHINX: 387 };
 const FACING = { N: [0, 5], S: [0, -5], E: [5, 0], W: [-5, 0], NE: [5, 5], NW: [-5, 5], SE: [5, -5], SW: [-5, -5] };
 
 function createScenes(api, common, talk) {
@@ -159,16 +167,9 @@ function createScenes(api, common, talk) {
     if (key) state.cast[key] = npc;
     return npc;
   }
-  /** The player walks a scene's path, one tile a tick; movement is held again once there (Scenes.controls blocks it). */
+  /** The player walks a scene's path at walking speed; movement is held again once there while the scene plays. */
   function walkPlayer(player, state, tiles) {
-    const queue = player.getMovementQueue();
-    queue.setBlockMovement(false);
-    for (const tile of tiles) Scenes.walk(player, tile);
-    const steps = tiles.reduce((sum, tile, i) => {
-      const from = i === 0 ? Scenes.toSource(player) : { getX: () => tiles[i - 1][0], getY: () => tiles[i - 1][1] };
-      return sum + Math.max(Math.abs(tile[0] - from.getX()), Math.abs(tile[1] - from.getY()));
-    }, 0);
-    at(player, state, steps + 1, () => queue.setBlockMovement(true));
+    common.sceneWalk(Scenes, player, tiles, () => playing.get(player) === state);
   }
   function remove(state, key) {
     const npc = state.cast[key];
@@ -199,18 +200,23 @@ function createScenes(api, common, talk) {
     playing.set(player, state);
     return state;
   }
-  function finish(player, state, exit, then) {
+  /**
+   * The scene ends: the move, then the fade in `fadeIn` ticks later (4: t431-t435, t1017-t1021, t9441-t9445) and
+   * `then` two ticks after it (t437). `keepChat` leaves the box that ended it up (Osman's departure, t9169-t9177).
+   */
+  function finish(player, state, exit, then, { fadeIn = 4, keepChat = false } = {}) {
     state.done = true;
+    common.endSceneWalk(player);
     talk.setHeads(player, null);
     // A held moment's empty box goes with the scene (else the chatbox stays up and the quest scroll waits on it).
-    common.closeChat(player);
+    if (!keepChat) common.closeChat(player);
     Scenes.end(player, false, { release: true });
     playing.delete(player);
     if (exit) player.moveTo(new Location(...exit));
     player.getPacketSender().sendCameraReset();
     Scenes.restoreTabs(player);
-    common.later(player, 2, () => fade(player, false));
-    if (then) common.later(player, 3, () => then(player));
+    common.later(player, fadeIn, () => fade(player, false));
+    if (then) common.later(player, fadeIn + 2, () => then(player));
   }
   /** Plays `steps` as one conversation, then `next` (a closing `bcs:` action carries the cue). */
   let segmentIds = 0;
@@ -230,10 +236,16 @@ function createScenes(api, common, talk) {
   function mapAnim(player, id, [x, y], delay = 0) {
     player.getPacketSender().sendGraphic(new Graphic(id, delay), Scenes.tileFor(player, [x, y, 0]));
   }
-  function song(player, id) {
-    const session = player.getSession?.();
-    if (typeof session?.setCurrentMusicTrack === "function") session.setCurrentMusicTrack(id);
-    else player.getPacketSender().sendSong(id);
+  const song = (player, id) => common.song(player, id);
+  /** The fire on the camp's way out, one loc at a time: the no-op, then Escape (44026), then Leave (44027, t9105). */
+  function fireLoc(state, def) {
+    const old = state.fire;
+    if (old) {
+      api.core.ObjectManager.deregister(old, true);
+      const index = state.scene.locs.indexOf(old);
+      if (index >= 0) state.scene.locs.splice(index, 1);
+    }
+    state.fire = Scenes.loc(state.scene, def, 0);
   }
   function emptyBox(player) {
     common.chain(player, [{ text: "" }]);
@@ -283,9 +295,12 @@ function createScenes(api, common, talk) {
       Scenes.hideTabs(player);
       for (const [id, x, y, face] of ARRIVAL.noops) actor(state, null, [id, x, y], face);
       actor(state, "maisa", ARRIVAL.maisa, "SE");
-      camera(player, ARRIVAL.camera);
+      at(player, state, 1, () => camera(player, ARRIVAL.camera));
       talk.setHeads(player, { Maisa: NPC.MAISA_SCENE });
-      at(player, state, 2, () => fade(player, false));
+      at(player, state, 2, () => {
+        fade(player, false);
+        walkPlayer(player, state, [ARRIVAL.walk]);
+      });
       at(player, state, 6, () => say(player, NPC.MAISA_SCENE, slice(V.MAISA_START, STEP.ARRIVAL, STEP.ARRIVAL_END)));
     });
   }
@@ -324,29 +339,43 @@ function createScenes(api, common, talk) {
       actor(state, "maisa", GUARD_SCENE.maisa, "SE");
       Scenes.loc(state.scene, GUARD_SCENE.blocked, 0);
       Scenes.face(player, [3340, 2729]);
-      camera(player, GUARD_SCENE.camera);
+      at(player, state, 1, () => {
+        camera(player, GUARD_SCENE.camera);
+        walkPlayer(player, state, [GUARD_SCENE.walk]);
+      });
       talk.setHeads(player, { Maisa: NPC.MAISA_ARMED, "Head Menaphite Guard": NPC.HEADGUARD_SCENE });
       at(player, state, 2, () => fade(player, false));
       at(player, state, 6, () => say(player, NPC.HEADGUARD_SCENE, slice(V.GUARD_SCENE, STEP.GUARD_SCENE_START, STEP.MAISA_KILLS)));
     });
   }
-  /** H9ZpS7: Maisa walks up and kills the first guard (t572-t578), then "Looks like you need a hand." */
+  /**
+   * H9ZpS7 (t572-t579): Maisa throws from where she stands (seq 929, sound 2707) as the line is continued; two ticks
+   * later the hit sound and she walks up to the guards; the first guard dies on the third (seq 836, sound 512), the
+   * camera moves on the fourth, he goes on the fifth, the guards turn to her, and her line on the
+   * seventh.
+   */
   function maisaStrikes(player) {
     const state = playing.get(player);
     if (state?.kind !== "guard") return;
     Scenes.hold(player);
-    Scenes.walk(state.cast.maisa, GUARD_SCENE.maisaStrike);
-    at(player, state, 4, () => {
-      Scenes.face(state.cast.maisa, [3340, 2730]);
-      common.anim(state.cast.maisa, SEQ.STAKE);
+    Scenes.face(state.cast.maisa, [3340, 2730]);
+    common.anim(state.cast.maisa, SEQ.STAKE);
+    common.sound(player, SOUND.THROWING_KNIFE);
+    at(player, state, 2, () => {
+      common.sound(player, SOUND.LEATHER_HIT, 15);
+      Scenes.walk(state.cast.maisa, GUARD_SCENE.maisaStrike);
     });
-    at(player, state, 7, () => {
+    at(player, state, 3, () => {
       common.anim(state.cast.guard1, SEQ.DEATH);
       common.sound(player, SOUND.HUMAN_DEATH);
     });
-    at(player, state, 8, () => camera(player, GUARD_SCENE.strikeCamera));
-    at(player, state, 9, () => remove(state, "guard1"));
-    at(player, state, 11, () => say(player, NPC.MAISA_ARMED, slice(V.GUARD_SCENE, STEP.MAISA_KILLS, STEP.FIGHT)));
+    at(player, state, 4, () => camera(player, GUARD_SCENE.strikeCamera));
+    at(player, state, 5, () => remove(state, "guard1"));
+    at(player, state, 6, () => {
+      Scenes.face(state.cast.headguard, [3339, 2731]);
+      Scenes.face(state.cast.guard2, [3339, 2732]);
+    });
+    at(player, state, 7, () => say(player, NPC.MAISA_ARMED, slice(V.GUARD_SCENE, STEP.MAISA_KILLS, STEP.FIGHT)));
   }
   /** V9HUjH: stage 18 and the fight, in the copy (t582-t583). */
   function guardFight(player, restart = false) {
@@ -372,6 +401,9 @@ function createScenes(api, common, talk) {
     startGuardFight(player, state);
   }
   function startGuardFight(player, state) {
+    common.endSceneWalk(player);
+    // The chatbox is clear for the fight (t583); a restart's blank hold box would otherwise stay up through it.
+    common.closeChat(player);
     common.advance(player, STAGE.GUARD_FIGHT);
     talk.setHeads(player, null);
     const guard = become(state, "headguard", NPC.HEADGUARD, "SE");
@@ -398,17 +430,20 @@ function createScenes(api, common, talk) {
     });
     swing();
   }
-  /** The head guard falls: the other guard falls three ticks later, stage 20 and the aftermath copy (t929-t967). */
+  /**
+   * The head guard falls (t929); called as he is removed, two ticks later: on the next the other guard falls, stage
+   * 20 and the fade (t932), the aftermath's copy two after that (t934).
+   */
   function guardDefeated(player, state) {
     state.fight.over = true;
-    at(player, state, 3, () => common.anim(state.cast.guard2, SEQ.DEATH));
-    at(player, state, 3, () => {
+    at(player, state, 1, () => {
+      common.anim(state.cast.guard2, SEQ.DEATH);
       common.advance(player, STAGE.GUARD_DEFEATED);
       Scenes.hold(player);
       emptyBox(player);
       fade(player, true);
     });
-    at(player, state, 5, () => aftermath(player, state));
+    at(player, state, 3, () => aftermath(player, state));
   }
   function aftermath(player, state, fresh = false) {
     state.kind = "aftermath";
@@ -421,9 +456,9 @@ function createScenes(api, common, talk) {
     actor(state, "maisa", AFTERMATH.maisa, "SE");
     actor(state, "guard", AFTERMATH.guard, "N");
     Scenes.face(player, [3341, 2726]);
-    camera(player, AFTERMATH.camera);
+    at(player, state, 2, () => camera(player, AFTERMATH.camera));
     talk.setHeads(player, { Maisa: NPC.MAISA_ARMED, "Head Menaphite Guard": NPC.HEADGUARD_INJURED });
-    at(player, state, 2, () => fade(player, false));
+    at(player, state, 3, () => fade(player, false));
     at(player, state, 5, () => say(player, NPC.MAISA_ARMED, talk.steps(V.AFTERMATH), (who) => aftermathEnds(who)));
   }
   function guardWakes(player) {
@@ -481,41 +516,61 @@ function createScenes(api, common, talk) {
       for (const [key, id, x, y] of FINALE.cast) actor(state, key, [id, x, y], "NW");
       actor(state, "maisa", FINALE.maisa, "SE");
       Scenes.loc(state.scene, FINALE.blocked, 0);
-      camera(player, FINALE.camera);
       talk.setHeads(player, finaleHeads);
-      at(player, state, 1, () => Scenes.walk(state.cast.maisa, FINALE.maisaWalk));
+      at(player, state, 1, () => {
+        camera(player, FINALE.camera);
+        Scenes.walk(state.cast.maisa, FINALE.maisaWalk);
+        walkPlayer(player, state, [FINALE.walk]);
+      });
       at(player, state, 2, () => fade(player, false));
       at(player, state, 5, () => say(player, NPC.MAISA_SCENE, slice(V.FINALE, STEP.FINALE_SCENE, STEP.PAN_ENTRY)));
     });
   }
-  /** wZfoQl: the freed walk off and go; the camera turns to the blocked pyramid (t8487-t8502). */
+  /**
+   * wZfoQl (the thanks continued, t8487-t8502): the camera pans at once and looks on to the pyramid five ticks later;
+   * Maisa and the player walk down to it from the second (t8489-t8495) while the freed walk off and go in pairs;
+   * Maisa's line on the blockage on the thirteenth, the camera on the blockage with the next line.
+   */
   function panEntry(player) {
     const state = playing.get(player);
     if (state?.kind !== "finale") return;
     camera(player, FINALE.panCamera);
-    const leaving = FINALE.cast.map(([key]) => key);
-    leaving.forEach((key, index) => {
-      const to = FINALE.leave[index % 2];
+    at(player, state, 5, () => camera(player, FINALE.panLook));
+    for (const [key, to, gone] of FINALE.leave) {
       Scenes.walk(state.cast[key], to);
-      at(player, state, 7 + Math.floor(index / 2), () => remove(state, key));
+      at(player, state, gone, () => remove(state, key));
+    }
+    at(player, state, 2, () => {
+      Scenes.walk(state.cast.maisa, [3346, 2722, 0]);
+      walkPlayer(player, state, [FINALE.panWalk]);
     });
-    Scenes.walk(state.cast.maisa, [3346, 2722, 0]);
-    Scenes.walk(player, [3345, 2723, 0]);
-    at(player, state, 13, () => say(player, NPC.MAISA_SCENE, slice(V.FINALE, STEP.PAN_ENTRY, STEP.CITIZENS_APPROACH)));
-    at(player, state, 15, () => camera(player, FINALE.entryCamera));
+    const CLEARING = /^Clearing it is going to take work/;
+    at(player, state, 13, () => say(player, NPC.MAISA_SCENE, slice(V.FINALE, STEP.PAN_ENTRY, CLEARING), (who) => {
+      camera(who, FINALE.entryCamera);
+      say(who, NPC.MAISA_SCENE, slice(V.FINALE, CLEARING, STEP.CITIZENS_APPROACH));
+    }));
   }
-  /** 8Ely5Q: two citizens come back (t8511-t8514). */
+  /**
+   * 8Ely5Q: the citizen's first line; continued, the two citizens are back and the camera on them, his next line
+   * four ticks later (t8509-t8515). His last line continued: the camera turns a tick later and Maisa's line two
+   * after that (t8528-t8531).
+   */
   function citizensApproach(player) {
     const state = playing.get(player);
     if (state?.kind !== "finale") return;
-    for (const [key, id, x, y, to] of FINALE.helpers) {
-      actor(state, key, [id, x, y], "SE");
-      Scenes.walk(state.cast[key], to);
-    }
-    camera(player, FINALE.helpCamera);
-    say(player, NPC.CITIZEN_SCENE[1], slice(V.FINALE, STEP.CITIZENS_APPROACH, /^Alright\.$/), (who) => {
-      camera(who, FINALE.helpLook);
-      say(who, NPC.MAISA_SCENE, slice(V.FINALE, /^It's still going to be a bit longer/, STEP.PAN_CAMP));
+    const SORRY = /^Sorry to interrupt/, STILL = /^It's still going to be a bit longer/;
+    say(player, NPC.CITIZEN_SCENE[1], slice(V.FINALE, STEP.CITIZENS_APPROACH, SORRY), (who) => {
+      Scenes.hold(who);
+      for (const [key, id, x, y, to] of FINALE.helpers) {
+        actor(state, key, [id, x, y], "SE");
+        Scenes.walk(state.cast[key], to);
+      }
+      camera(who, FINALE.helpCamera);
+      at(who, state, 4, () => say(who, NPC.CITIZEN_SCENE[1], slice(V.FINALE, SORRY, STILL), (next) => {
+        Scenes.hold(next);
+        at(next, state, 1, () => camera(next, FINALE.helpLook));
+        at(next, state, 3, () => say(next, NPC.MAISA_SCENE, slice(V.FINALE, STILL, STEP.PAN_CAMP)));
+      }));
     });
   }
   /** 31LmTQ: stage 96 and Maisa's camp (t8534-t8537). */
@@ -589,7 +644,7 @@ function createScenes(api, common, talk) {
     for (const [delay, id, x, y, face] of CAMP.fires) {
       at(player, state, 4 + delay, () => Scenes.loc(state.scene, { id, x, y, type: 10, face }, 0));
     }
-    at(player, state, 6, () => Scenes.loc(state.scene, CAMP.escapeNoop, 0));
+    at(player, state, 6, () => fireLoc(state, CAMP.escapeNoop));
     at(player, state, 7, () => {
       CameraShake.send(player.getPacketSender(), "atmospheric", 0, 0, 0, 0);
       camera(player, CAMP.fireCamera);
@@ -626,7 +681,9 @@ function createScenes(api, common, talk) {
         open(player, state, CAMP, akhRules());
         for (const loc of CAMP.locs) Scenes.loc(state.scene, loc, 0);
         for (const [, id, x, y, face] of CAMP.fires) Scenes.loc(state.scene, { id, x, y, type: 10, face }, 0);
-        actor(state, "akh", [NPC.AKH_SCENE, ...CAMP.akh.slice(1)], "S");
+        // Ours: where the scene leaves the two of them (the player's walk, her stop), so Osman comes up beside.
+        Scenes.place(player, CAMP.playerAkh.at(-1));
+        actor(state, "akh", [NPC.AKH_SCENE, CAMP.akhStop[0], CAMP.akhStop[1]], "S");
         at(player, state, 2, () => fade(player, false));
         startAkh(player, state);
       });
@@ -640,12 +697,13 @@ function createScenes(api, common, talk) {
     return { canTeleport: () => null, npcAggression: () => null, multi: true };
   }
   function startAkh(player, state) {
+    common.endSceneWalk(player);
     common.advance(player, STAGE.AKH_FIGHT);
     talk.setHeads(player, null);
     const akh = become(state, "akh", NPC.AKH, "S");
     state.kind = "akh";
     state.fight = { akh };
-    Scenes.loc(state.scene, CAMP.escape, 0);
+    fireLoc(state, CAMP.escape);
     player.getPacketSender().sendVarbit(common.VARBIT.MULTIWAY, 1);
     common.later(player, 1, () => {
       if (playing.get(player) !== state) return;
@@ -655,28 +713,43 @@ function createScenes(api, common, talk) {
       api.emitCustomEvent("bcs:akh-started", { player, akh, scene: state.scene, Scenes });
     });
   }
-  /** The Akh falls: stage 100 and Osman fades in by the player (t9105-t9109). */
+  /** The Akh falls (removed two ticks after her fall): stage 100, the fire's Leave (44027), Osman (t9103-t9109). */
   function akhDefeated(player, state) {
     state.fight = null;
     state.kind = "osman";
     common.advance(player, STAGE.AKH_DEAD);
     api.emitCustomEvent("bcs:akh-ended", { player });
+    fireLoc(state, CAMP.leave);
+    at(player, state, 1, () => song(player, MUSIC.SPHINX));
     at(player, state, 3, () => {
       const osman = actor(state, "osman", CAMP.osmanAfter, "SW");
       common.anim(osman, SEQ.FADE_IN);
     });
     at(player, state, 4, () => talk.play(player, V.OSMAN, { npcId: NPC.OSMAN, npc: state.cast.osman }));
   }
-  /** "Osman departs." (1WDBi3): fade; stage 102 and the real camp three ticks later (t9169-t9178). */
+  /**
+   * Osman's departure box (1WDBi3): fade; stage 102 and the real camp three ticks later, the fade in on the next (t9169-
+   * t9173). The box stays up through it; continued, the player's last line (t9177).
+   */
   function osmanDeparts(player) {
     const state = playing.get(player);
-    if (state?.kind !== "osman") return;
+    if (state?.kind !== "osman") return osmanDepartsOutside(player);
     // Run from the box's own step: the box stays up through the fade and the move (t9169-t9177).
     fade(player, true);
     at(player, state, 3, () => {
       common.advance(player, STAGE.OSMAN_LEFT);
       player.getPacketSender().sendVarbit(common.VARBIT.MULTIWAY, 0);
-      finish(player, state, CAMP.exit);
+      finish(player, state, CAMP.exit, null, { fadeIn: 1, keepChat: true });
+    });
+  }
+
+  /** Ours: his talk at 100 out of the copy (a logout, or the fire's Leave): the same fade, at the camp. */
+  function osmanDepartsOutside(player) {
+    if (common.stage(player) !== STAGE.AKH_DEAD || playing.has(player)) return;
+    fade(player, true);
+    common.later(player, 3, () => {
+      common.advance(player, STAGE.OSMAN_LEFT);
+      common.later(player, 1, () => fade(player, false));
     });
   }
 
@@ -783,6 +856,16 @@ function createScenes(api, common, talk) {
     event.handled = true;
     talk.play(player, V.ESCAPE_FIRE, { npcId: NPC.OSMAN });
   });
+  // Ours (no recording clicks it): the fire's Leave after the Akh (44027, t9105) takes the player out to the camp; Osman
+  // there finishes the talk (osmanDepartsOutside).
+  api.onBeforeObjectInteraction((event) => {
+    const { player, objectId } = event;
+    if (!player || event.handled || objectId !== common.LOC.FIRE_LEAVE || playing.get(player)?.kind !== "osman") return;
+    event.handled = true;
+    Scenes.end(player, false);
+    player.getPacketSender().sendVarbit(common.VARBIT.MULTIWAY, 0);
+    player.moveTo(new Location(...CAMP.exit));
+  });
   api.onCustomEvent("npc-dialogue:choice", (choice) => {
     const { player } = choice;
     if (!player || choice.playing?.variant !== V.ESCAPE_FIRE || choice.option !== "Yes.") return;
@@ -805,8 +888,10 @@ function createScenes(api, common, talk) {
     const state = playing.get(player);
     if (!state || state.scene !== scene || state.done) return;
     playing.delete(player);
+    common.endSceneWalk(player);
     talk.setHeads(player, null);
     Scenes.restoreTabs(player);
+    if (state.kind === "osman") player.getPacketSender().sendVarbit(common.VARBIT.MULTIWAY, 0);
     if (state.kind === "guard" && state.fight && !logout) talk.play(player, V.GUARD_FLEE, { npcId: NPC.HEADGUARD });
     if (state.kind === "akh") {
       api.emitCustomEvent("bcs:akh-ended", { player });

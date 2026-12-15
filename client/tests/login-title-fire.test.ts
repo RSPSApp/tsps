@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import type { LoginRendererHost } from "../game/login/renderer/host";
+import { fitLogoAboveTitlebox } from "../game/login/renderer/render/drawUtils";
 import { getLogicalFirePositions, getTitleArtScene, getTitleBackgroundLayout } from "../game/login/renderer/layout/geometry";
 
 const close = (a: number, b: number) => Math.abs(a - b) < 1e-9;
@@ -30,6 +31,7 @@ const BUNDLED = { w: 1089, h: 503, cache: false }; // public/images/loading-bg.j
 const VIEWPORTS = [
     [1920, 1080, 1], [2000, 1148, 1], [1200, 760, 1], [3840, 2160, 1.5],
     [1065, 829, 1], [800, 1400, 1], [781, 519, 1], [2560, 600, 1], [500, 900, 0.6], [765, 503, 1],
+    [2560, 950, 1], [3440, 1300, 1], [1920, 700, 1], [3840, 1080, 1],
 ];
 for (const art of [TITLEWIDE, TITLE]) {
     for (const [w, h, sceneScale] of VIEWPORTS) {
@@ -46,6 +48,16 @@ for (const art of [TITLEWIDE, TITLE]) {
         assert.ok(close(fire.y, bg.drawY), `${label}: flames at the art's top`);
         const scene = getTitleArtScene(view);
         assert.ok(close(scene.scale, bg.scale) && close(scene.x, bg.drawX + crop * bg.scale), `${label}: the logo grows with the art`);
+        // The art stays centred on the scene across, and once grown its top stays on screen.
+        assert.ok(Math.abs(bg.drawX + bg.drawW / 2 - w / 2) <= 1, `${label}: centred across`);
+        if (bg.scale > sceneScale + 1e-9) assert.ok(close(bg.drawY, 0), `${label}: a grown art keeps its top on screen`);
+        // The logo (painted at 18, 115 tall) is whole on screen and its foot is above the login box.
+        const logoHost = { ...view, TITLEBOX_Y: 170, renderOffsetY: 0, renderScale: 1, safeInsets: { top: 0, right: 0, bottom: 0, left: 0 } };
+        const fit = fitLogoAboveTitlebox(logoHost, 18, 115, scene.y, scene.scale);
+        const logoTop = scene.y + (fit ? fit.y : 18) * scene.scale;
+        const logoFoot = logoTop + 115 * (fit ? fit.scale : 1) * scene.scale;
+        assert.ok(logoTop >= 0, `${label}: the logo's top is on screen`);
+        assert.ok(logoFoot <= view.contentOriginY + 170 * sceneScale + 1e-9, `${label}: the logo's foot is above the login box`);
     }
 }
 

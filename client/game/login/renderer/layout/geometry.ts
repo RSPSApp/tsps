@@ -20,7 +20,8 @@ export function getTitleBackgroundLayout(host: LoginRendererHost) {
             const centerX = host.contentOriginX + (host.SCENE_WIDTH * sceneScale) / 2;
             const centerY = host.contentOriginY + (host.SCENE_HEIGHT * sceneScale) / 2;
             const drawX = centerX - (art.width / 2) * scale;
-            const drawY = centerY - (host.SCENE_HEIGHT / 2) * scale;
+            // Once grown past the scene its top stays on screen: the logo is painted near the top.
+            const drawY = scale > sceneScale ? 0 : centerY - (host.SCENE_HEIGHT / 2) * scale;
             return {
                 drawX: Math.min(left, Math.max(left + width - drawW, drawX)),
                 drawY: Math.min(0, Math.max(height - drawH, drawY)),

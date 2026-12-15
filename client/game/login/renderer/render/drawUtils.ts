@@ -85,7 +85,8 @@ export function drawLogoToCtx(host: LoginRendererHost, ctx: RenderContext, world
 }
 
 /**
- * Ours: where the logo goes when its top would be off the screen. The mobile client centres the
+ * Ours: where the logo goes when its top would be off the screen, or its foot would reach over
+ * the login box (the art grown past the scene in a wide window). The mobile client centres the
  * login box on a short landscape phone, which leaves less room above the box than the logo is
  * tall, so its top was cut off. It is drawn smaller, between the top of the screen and the box.
  * Undefined when the logo fits where the scene has it. Positions are in the logo's own space,
@@ -102,13 +103,14 @@ export function fitLogoAboveTitlebox(
     const margin = 3;
     const screenTop = -(host.renderOffsetY || 0) / (host.renderScale > 0 ? host.renderScale : 1);
     const top = (screenTop + host.safeInsets.top + margin - originY) / scale;
-    if (logoY >= top) return undefined;
     const boxTop = host.contentOriginY + host.TITLEBOX_Y * (host.contentScale > 0 ? host.contentScale : 1);
-    const bottom = Math.min(logoY + logoH, (boxTop - margin - originY) / scale);
-    const room = bottom - top;
+    const limit = (boxTop - margin - originY) / scale;
+    if (logoY >= top && logoY + logoH <= limit) return undefined;
+    const start = Math.max(logoY, top);
+    const room = Math.min(logoY + logoH, limit) - start;
     // No room worth drawing in: leave the logo where the scene has it.
     if (room < logoH * 0.25) return undefined;
-    return { y: top, scale: Math.min(1, room / logoH) };
+    return { y: start, scale: Math.min(1, room / logoH) };
 }
 
 export function drawButton(host: LoginRendererHost, ctx: RenderContext, centerX: number, centerY: number, text: string, font: BitmapFont = host.fontBold12!) {

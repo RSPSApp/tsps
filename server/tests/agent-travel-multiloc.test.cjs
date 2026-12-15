@@ -81,3 +81,23 @@ test('from a side the trapdoor\'s access mask closes, travel walks to its east s
  const h=setup(0,{},[3077,3492,0]);const r=await h.go();assert.equal(r.result,'arrived',JSON.stringify(r));assert.equal(h.p.getLocation().getY(),9893);
  assert.deepEqual(h.sent.map(p=>p.action),['move','Open','Go-down']);
 });
+
+test('the player SDK\'s walkTo takes the trapdoor from its one open side in one call: Open, then Go-down (#7942)',async()=>{
+ const {PlayerSDK}=require('../plugins/player-sdk/Sdk.PlayerSdk');
+ const {PlayerActions}=require('../plugins/player-sdk/PlayerActions.PlayerSdk');
+ const h=setup();
+ const sdk=new PlayerSDK({core,username:h.p.getUsername(),owner:h.p});
+ const clicks=[];
+ sdk.send=(packet)=>{
+   if(packet.type==='move')h.p.getMovementQueue().requestWalk(new core.Location(packet.worldX,packet.worldY,h.p.getLocation().getZ()),false);
+   else if(packet.type==='object_option'){clicks.push(packet.action);new ObjectActionPacketListener().executeAction(h.p,packet.id,packet.x,packet.y,undefined,packet.action);}
+   return {success:true,sent:packet};
+ };
+ const previous=PlayerSDK.nextTick;
+ PlayerSDK.nextTick=async()=>{core.World.processCycle++;core.TaskManager.process();h.p.getMovementQueue().process();core.TaskManager.processRemainingWalkTo();h.p.resetUpdating();};
+ try{
+  const r=await new PlayerActions(sdk).walkTo(3077,9893,3);
+  assert.equal(h.p.getLocation().getY(),9893,JSON.stringify(r));
+  assert.deepEqual(clicks,['Open','Go-down']);
+ }finally{PlayerSDK.nextTick=previous;}
+});

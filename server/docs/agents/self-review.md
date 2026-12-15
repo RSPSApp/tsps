@@ -42,7 +42,8 @@ Sources and their order are in [sources.md](sources.md).
 - Re-read the cited recording (<https://rsprox.net/database>) instead of your notes on it:
   which tick the input was on and which tick the response was on, every sound, animation and
   varbit in between, and what a second click or a walk click during the delay did.
-- Where the Wiki and a recording disagree, follow the Wiki and note the difference in the PR.
+- Where the Wiki and a recording disagree, follow the recording and note the difference in the PR
+  (the recording's id and tick, and the Wiki text it contradicts).
 - Say plainly when no recording exists and the Wiki is the only source.
 
 ## 3. The tests cover the change

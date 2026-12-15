@@ -1,6 +1,6 @@
 # Player SDK (design)
 
-> **Where reads come from:** live state from the packets the server sends the client (`ClientView`), static knowledge from the cache and map; `READ_SOURCES` (`Reads.PlayerSdk.js`) classifies every read and its `server` debt only shrinks.
+> **Where reads come from:** live state from the packets the server sends the client (`ClientView`), static knowledge from the cache and map; `READ_SOURCES` (`Reads.PlayerSdk.js`) classifies every read and the `server` category is empty and stays empty (a read is extended only from packets or the cache/map; a `rule`'s inputs are only packet-built or static reads).
 >
 > **The `sdk` is only what a client can see and control.** Every read is something a player could see on screen, on the world map
 > or learn by asking another player; every action is a client click. Anything a player could not know or do (who the plan's bots
@@ -682,7 +682,33 @@ Every `sdk` method is exactly one of these (`API.md` lists them under these head
 | **Derived** | **Rules**: reads plus the game's rules (`canAttack`, `bestTool`, a route) | **Routines**: clicks and waits composed (`actions.*`, `sdk.wait*`) |
 
 A read's source is in `READ_SOURCES` (`Reads.PlayerSdk.js`). Reads of other players and NPCs come from the client scene
-(`ClientScene.PlayerSdk.js`): only what is in view, only what a client draws. `server` marks reads not yet built on packets; that list only shrinks.
+(`ClientScene.PlayerSdk.js`): only what is in view, only what a client draws. The `server` category is empty and stays empty.
+
+## How to add a read (the only two sources: packets or the cache)
+
+The read side of `sdk` grows from **the packets the server sends the client** and **the cache and the map**, nothing else. A rule is derived
+from those and from constants only. Steps:
+
+1. **Find the packet.** What does a client show for this? Find the `PacketSender` method that tells it (every method is classified in
+   `SENDER_METHODS`, `ClientView.PlayerSdk.js`: `state`, `event`, `query`, `presentation`). Static facts (placements, names, collision, recipes) come from
+   the cache and map instead (`static`).
+2. **Record it.** For a `state` method add its entry to `records` in `ClientView.PlayerSdk.js`, so the mirror keeps what the client was last sent.
+   For an entity in view (a player or NPC) add the field the client draws to `ClientScene.PlayerSdk.js` (the whitelist), never the server object.
+3. **Write the read** in `Server.PlayerSdk.js` from the mirror or scene (`#clientState`, `#ownScene`, `#shown`), and name it in `CLIENT_READS` and in
+   exactly one `READ_SOURCES` category (`packets`, `static`, `rule`, `own`). `tests/player-sdk-read-sources.test.cjs` fails otherwise and allows no `server`.
+4. **Decide what a script may ask of others**: `OWN_ONLY` (throws for another player), `NOT_SHOWN` (answers "no"), or on screen only.
+5. **Document and regenerate**: a doc comment on the method, `node scripts/player-sdk-api.cjs` (API.md), `SURFACE_RECORD=1 node --test tests/player-sdk-surface.test.cjs`
+   (the admin list), then a test and the pvp/bot-scripts suites.
+
+If nothing a client is sent says it, it is not a read: it is a plan parameter or a game channel (see "Order of choice" in bot-scripts.md).
+
+## Coverage: can a script read everything a client shows?
+
+The tsps client runs no CS2: what it draws comes from the server's packets (including custom ones) and its cache. So a mirror of the packets plus the
+cache can in principle answer any read, and the goal is full coverage. State of the mirror: every `PacketSender` method is classified (68 `state`, 54 `event`,
+18 `query`, 17 `presentation`); 47 of the 68 `state` methods have a record, 21 do not (interface mounts and text: `sendString`, `sendSubInterface`,
+`sendChatboxInterface`, `sendTabInterface`, `sendConfiguredInterface`, `sendInterfaceSet`, `sendInventorySlot`, ...). Open interfaces are an event log, not
+current state, so "read any interface" needs those records and a model of mounts, widget text, visibility and items. The plan is in the task list.
 
 ## `sdk.objectSites`: where things are on the world map
 

@@ -16,6 +16,20 @@ const CAST_TICKS = 3;
 const cache = new WeakMap(); // observer -> { tick, scene }
 const memories = new WeakMap(); // observer -> what the client remembers between ticks: bars, faces, its last steps
 
+// The last animation each entity was told to play (what a client sees happen), noted once per entity as it comes into view.
+const animations = new WeakMap(); // actor -> { id, tick }
+function watchAnimation(actor, tick) {
+  if (animations.has(actor)) return;
+  animations.set(actor, { id: -1, tick: -Infinity });
+  const play = actor.performAnimation?.bind(actor);
+  if (!play) return;
+  actor.performAnimation = (animation) => {
+    if (animation) animations.set(actor, { id: animation.getId?.() ?? -1, tick: actor.world?.getProcessCycle?.() ?? tickNow() });
+    return play(animation);
+  };
+}
+let tickNow = () => 0;
+
 const tile = (location) => ({ x: location.getX(), y: location.getY(), z: location.getZ() });
 
 function playerEntry(actor, maxHitpoints, FREEZE) {
@@ -55,6 +69,7 @@ function memoryOf(observer) {
 /** What `observer`'s client shows now: `{ self, players: [entry], npcs: [entry], of(actor) }`. Entries carry the whitelisted fields and the server object (`actor`, for the SDK's own handle use only). */
 function clientScene(core, observer) {
   const tick = core.World.getProcessCycle?.() ?? 0;
+  tickNow = () => core.World.getProcessCycle?.() ?? 0;
   const cached = cache.get(observer);
   if (cached && cached.tick === tick) return cached.scene;
   const maxOf = (actor) => Number(actor.getSkillManager?.()?.getMaxLevel?.(core.Skill.HITPOINTS) ?? 0) || 1;
@@ -77,6 +92,7 @@ function clientScene(core, observer) {
   players[0].boat = root ? tile(root) : null;
   const memory = memoryOf(observer);
   const everyone = [...players, ...npcs];
+  for (const entry of everyone) watchAnimation(entry.actor);
   const byActor = new Map(everyone.map((entry) => [entry.actor, entry]));
   if (memory.tick !== tick) {
     memory.tick = tick;
@@ -86,7 +102,6 @@ function clientScene(core, observer) {
       if ((actor.getTickHits?.()?.length ?? 0) > 0 || actor.isHealthBarShown?.() === true) memory.bars.set(actor, { hp: entry.hp, max: entry.maxHp, tick });
       // Who an entity faces stays as the client last saw it for a few ticks.
       if (entry.faces) memory.faces.set(actor, { faces: entry.faces, tick });
-      if (CAST_ANIMATIONS.has(actor.getAnimation?.()?.getId?.() ?? -1)) memory.casts.set(actor, tick);
     }
     memory.tiles.push({ tick, x: players[0].x, y: players[0].y, z: players[0].z });
     while (memory.tiles.length > 4) memory.tiles.shift();
@@ -94,7 +109,8 @@ function clientScene(core, observer) {
   for (const entry of everyone) {
     const bar = memory.bars.get(entry.actor);
     entry.bar = bar && tick - bar.tick <= BAR_TICKS ? bar : null;
-    entry.casting = tick - (memory.casts.get(entry.actor) ?? -Infinity) <= CAST_TICKS;
+    const played = animations.get(entry.actor);
+    entry.casting = !!played && CAST_ANIMATIONS.has(played.id) && tick - played.tick <= CAST_TICKS;
     const seen = memory.faces.get(entry.actor);
     if (!entry.faces && seen && tick - seen.tick <= TARGET_TICKS && byActor.has(seen.faces)) entry.faces = seen.faces;
   }

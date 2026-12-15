@@ -1,3 +1,4 @@
+const fakeServer = require("./helpers/fake-server.cjs");
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const Scripts = require('../plugins/player-sdk/Script.PlayerSdk');
@@ -29,6 +30,7 @@ test('it buys, talks and stops when the game says the quest is complete', async 
   let done = false;
   let dialog = null;
   const sdk = {
+    ...fakeServer({ self: () => 'me', ask: () => ({}) }),
     countInventoryItems: () => 1, getChat: () => (done ? [{ text: "Congratulations, you've completed a quest: <col=0>Cook's Assistant" }] : []),
     getDialog: () => dialog, sendContinueDialog() { dialog = null; done = true; }, sendClickDialog() { dialog = null; done = true; },
     async waitForTicks() {},
@@ -49,7 +51,7 @@ test("a quest is complete when the quest log says so: the script stops before an
   const def = Scripts.defineBotScript(script);
   const asked = [];
   const sdk = {
-    server: { self: () => "me", ask: (event, payload) => { asked.push([event, payload.name]); return { ...payload, complete: true }; } },
+    ...fakeServer({ self: () => "me", ask: (event, payload) => { asked.push([event, payload.name]); return { ...payload, complete: true }; } }),
     getChat: () => [],
   };
   const actions = new Proxy({}, { get: () => () => { throw new Error("no step should run"); } });

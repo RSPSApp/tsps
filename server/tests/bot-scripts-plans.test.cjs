@@ -206,7 +206,7 @@ test("kept rows replace a bot that dies; near rows keep bots around Wilderness p
   const S = {
     realPlayersInWilderness: () => players,
     location: (handle) => handle.at ?? where.get(handle.name),
-    player: (name) => (where.has(name) ? { name } : null),
+    playerNamed: (name) => (where.has(name) ? { name } : null),
     wildernessTile: (tile) => tile.y >= 3525,
     tileBlocked: () => false,
     water: () => false,

@@ -1,3 +1,4 @@
+const fakeServer = require("./helpers/fake-server.cjs");
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const Scripts = require('../plugins/player-sdk/Script.PlayerSdk');
@@ -38,7 +39,7 @@ test('it asks the master, walks to the monsters and trains until the task is don
     getPlayer: () => ({ combatLevel: 45 }), getSkill: () => ({ baseLevel: 30 }),
     getDialog: () => (said ? { text: said, options: [] } : null), getChat: () => [],
     sendContinueDialog() {}, sendClickDialog() {},
-    server: { slayerTaskMonsters: () => [], self: () => 'me', location: () => ({ x: 1, y: 1, z: 0 }), npcClusters: (kind, names) => { calls.push(['clusters', kind, names]); return [{ x: 3250, y: 3260, z: 0 }]; } },
+    ...fakeServer({ slayerTaskMonsters: () => [], self: () => 'me', location: () => ({ x: 1, y: 1, z: 0 }), npcClusters: (kind, names) => { calls.push(['clusters', kind, names]); return [{ x: 3250, y: 3260, z: 0 }]; } }),
   };
   const actions = {
     async walkTo(x, y) { calls.push(['walk', x, y]); return { success: true }; },

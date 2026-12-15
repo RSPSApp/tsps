@@ -164,7 +164,7 @@ test("a setup turns the session godmode testing modes on and off, with no rights
   assert.throws(() => planSetup({ godmode: { health: "yes" } }, core), /godmode: health/);
 });
 
-test("sdk.server and the account actions change an account the same way a setup does", async (t) => {
+test("sdk.admin and the account actions change an account the same way a setup does", async (t) => {
   const s = await scenario(t, {});
   const { core, player } = s;
   const Actions = require("../plugins/accounts/setup/Actions.AccountSetup");
@@ -253,7 +253,7 @@ test("an account setup changes the character's looks: gender, kits and colours",
   ]) assert.throws(() => planSetup({ appearance }, core), error);
 });
 
-test("an NPC's hitpoints can be set for testing a phase: sdk.server (MCP code only) and ::sethp", async (t) => {
+test("an NPC's hitpoints can be set for testing a phase: sdk.admin (MCP code only) and ::sethp", async (t) => {
   const s = await scenario(t, { at: [3222, 3218] });
   const { core, player } = s;
   const { BotServer } = require("../plugins/player-sdk/Server.PlayerSdk");

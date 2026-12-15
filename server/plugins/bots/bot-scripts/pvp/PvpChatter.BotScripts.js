@@ -56,7 +56,7 @@ const MESSAGE_OFFSET_MS = 1000;
 const fights = new Map();
 const lastMessages = new WeakMap();
 let pendingMessages = [];
-// The sdk.server the chatter reads and speaks through (registerPvpChatter).
+// The sdk the chatter reads and speaks through (registerPvpChatter).
 let S;
 
 function isAlive(player) {
@@ -271,7 +271,7 @@ function chatterTick() {
   for (const player of fights.keys()) maybeChat({ player });
 }
 
-/** Starts the fight chatter on an sdk.server: it listens to the fights' events and talks every tick. */
+/** Starts the fight chatter on an sdk: it listens to the fights' events and talks every tick. */
 function registerPvpChatter(server) {
   S = server;
   S.on("combat:attack-started", onAttack);

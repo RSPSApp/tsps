@@ -49,8 +49,8 @@ const FREE_SLOTS_FOR_FLAG = 2;
 
 const inBoxZ = (tile, [x0, y0, x1, y1, z]) => M.inBox(tile, [x0, y0, x1, y1], z);
 
-function worn(sdk, slot, handle = sdk.server.self()) {
-  return sdk.server.equipment(handle)?.[sdk.data.slots[slot]]?.id ?? -1;
+function worn(sdk, slot, handle = sdk.self()) {
+  return sdk.equipment(handle)?.[sdk.data.slots[slot]]?.id ?? -1;
 }
 
 /** A player's team (its own by default), from the cloak the game gave it (any player's worn items show). */
@@ -61,7 +61,7 @@ function teamOf(sdk, handle) {
 
 /** Its teammates in view (other players in its team's cloak). */
 function teammates(ctx, team) {
-  const S = ctx.sdk.server;
+  const S = ctx.sdk;
   return M.playersAround(S, S.self()).filter((other) => teamOf(ctx.sdk, other) === team);
 }
 
@@ -78,10 +78,10 @@ function doorman(ctx, here, nowMs) {
   const outside = here.z === pz && [0, Math.sign(py - doorway[0][1])].includes(Math.sign(here.y - doorway[0][1]));
   if (!outside) return followRoute(ctx, "doormanOut", ROUTES[memo.team].doormanOut, here, nowMs) ?? { do: "walk", x: px, y: py };
   const enemy = enemyNear(ctx, here, ENGAGE.doorman);
-  if (enemy && M.tileDistance(ctx.sdk.server.location(enemy), { x: px, y: py }) <= DOORMAN_LEASH) return { do: "fight", target: enemy, holdMs: HOLD_MS };
+  if (enemy && M.tileDistance(ctx.sdk.location(enemy), { x: px, y: py }) <= DOORMAN_LEASH) return { do: "fight", target: enemy, holdMs: HOLD_MS };
   const open = doorway.map(([x, y]) => locOn(sdk, [x, y, pz], { option: /^Close$/i, reach: 1 })).find(Boolean);
   const inTheWay = teammates(ctx, memo.team).some((other) => {
-    const at = ctx.sdk.server.location(other);
+    const at = ctx.sdk.location(other);
     return at.z === pz && doorway.some(([x, y]) => M.tileDistance(at, { x, y }) <= DOORWAY_CLEAR);
   });
   if (open && !inTheWay) return click(memo, nowMs, { do: "object", id: open.id, x: open.x, y: open.y, z: pz, option: "Close" });
@@ -220,7 +220,7 @@ function followRoute(ctx, name, steps, here, nowMs) {
 
 /** An enemy close by: a player the game lets it attack. */
 function enemyNear(ctx, here, range) {
-  const S = ctx.sdk.server;
+  const S = ctx.sdk;
   const self = S.self();
   return M.playersAround(S, self)
     .filter((other) => M.tileDistance(here, S.location(other)) <= range && S.canAttack(self, other))
@@ -248,7 +248,7 @@ function carrying(sdk, team) {
 
 function game(ctx, here, nowMs) {
   const { sdk } = ctx;
-  const S = sdk.server;
+  const S = sdk;
   const self = S.self();
   const memo = ctx.minigame.memo;
   const team = memo.team;
@@ -311,7 +311,7 @@ function inGame(here) {
 
 function play(ctx, nowMs) {
   const { sdk } = ctx;
-  const S = sdk.server;
+  const S = sdk;
   const self = S.self();
   const memo = ctx.minigame.memo;
   if (S.hitpoints(self) <= 0 || S.dying(self)) return { do: "wait" };

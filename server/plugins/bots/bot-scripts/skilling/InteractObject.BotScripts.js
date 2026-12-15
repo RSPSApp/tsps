@@ -212,7 +212,7 @@ function createInteractObjectAction(spec) {
       state.progressAt = nowMs;
     }
     // Keep walking the current leg: re-randomising every tick zig-zags the bot.
-    if (S.pendingMove(bot) || S.walkQueueSize(bot) > 0) {
+    if (S.walkQueueSize(bot) > 0) {
       return;
     }
     const home = state.searchTarget ?? routineState?.home ?? { x: here.x, y: here.y };
@@ -275,24 +275,6 @@ function createInteractObjectAction(spec) {
         debug(bot, "busy");
         return "running";
       }
-      // A pending walk that has produced no movement at all is dropped: the router
-      // cannot get this bot anywhere from here (a walled pen, an unseen gate), so
-      // the target/spot is abandoned instead of being retried every tick.
-      if (S.pendingMove(bot) && stationaryMs >= WALK_STALL_MS) {
-        if (state.target) {
-          state.skips.set(objectKey(state.target), nowMs + SKIP_MS);
-        }
-        if (state.searchTarget) {
-          state.skips.set(spotKey(state.searchTarget.x, state.searchTarget.y, state.searchTarget.z ?? here.z), nowMs + SKIP_MS);
-        }
-        state.target = null;
-        state.searchTarget = null;
-        state.failedClicks = 0;
-        state.walkProgress = true;
-        state.stillSince = 0;
-        debug(bot, "walk-stall-skip");
-        return "running";
-      }
 
       let object = state.target ? resolveTargetObject(bot) : null;
       if (!object) {
@@ -313,12 +295,10 @@ function createInteractObjectAction(spec) {
       const loc = S.location(bot);
       if (process.env.BOT_GATHER_DEBUG === "1" && nowMs - (state.debugAt ?? 0) >= 30000) {
         state.debugAt = nowMs;
-        const request = S.pendingMove(bot);
         S.log("bot_brain_interact_snapshot", {
           username: S.name(bot),
           target: `${object.id}@${object.x},${object.y}`,
           far: state.searchTarget ? `${state.searchTarget.x},${state.searchTarget.y}` : "none",
-          walk: request ? `${request.x},${request.y} basic=${request.basicPather === true}` : "none",
           queue: S.walkQueueSize(bot), failed: state.failedClicks, x: loc.x, y: loc.y,
         });
       }

@@ -1,9 +1,10 @@
 "use strict";
+const { withHidden } = require("../../player-sdk/Reads.PlayerSdk");
 
 // Bot script: boss kills. Stocks up at the nearest bank (food and potions), walks to the boss's
 // spawn, switches on the protection prayer for its attack style, kills it as many times as asked
 // with train_combat (eat, loot, rest), and goes back to the bank when the food runs out. Through the
-// player SDK only; the boss's place is where the world spawned it (sdk.server.npcClusters).
+// player SDK only; the boss's place is where the world spawned it (sdk.npcClusters).
 // Phase-by-phase fights (Nex, the raids) are not scripted yet: this fights a boss like any monster.
 
 const PROTECT = { melee: "Protect from Melee", ranged: "Protect from Missiles", magic: "Protect from Magic" };
@@ -29,7 +30,7 @@ async function restock({ sdk, actions, log }, params) {
 }
 
 async function walkToBoss({ sdk, actions, log }, params) {
-  const S = sdk.server;
+  const S = withHidden(sdk);
   // Spawns are on the ground plane (a bot upstairs walks down to them), so ask from there.
   const me = S.location(S.self());
   const spots = S.npcClusters("attackableNames", [params.boss.toLowerCase()], { ...me, z: 0 });

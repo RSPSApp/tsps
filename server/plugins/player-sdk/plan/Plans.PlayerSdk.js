@@ -1015,7 +1015,7 @@ function keepRow(S, deps, record, index, regions, nowMs) {
   }
   const perSquare = new Map();
   mine = mine.filter((name) => {
-    const handle = S.player(name);
+    const handle = S.playerNamed(name);
     const at = handle ? S.location(handle) : null;
     const key = at ? regionKey(at) : null;
     if (key && regions.near.has(key)) record.nearAt.set(name, nowMs);

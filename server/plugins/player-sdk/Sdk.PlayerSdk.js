@@ -8,6 +8,7 @@ const Travel = require("./Travel.PlayerSdk");
 const SeaRoutes = require("./SeaRoutes.PlayerSdk");
 const { FINE_UNITS_PER_TILE } = SeaRoutes;
 const { combatSpellObject, gameData } = require("./Data.PlayerSdk");
+const { installClientReads } = require("./Reads.PlayerSdk");
 
 // One travel planner per core: it caches which map squares exist.
 const travels = new WeakMap();
@@ -86,8 +87,8 @@ class PlayerSDK {
    * @param {object} [options.execution] set by a runner: `{ signal, gate }` stops or holds waits
    * @param {Function} [options.emit] the plugin api's emitCustomEvent, for reads other plugins answer
    * @param {boolean} [options.immediate] every click acts at once, inside the caller's tick (sendNow)
-   * @param {object} [options.owner] the player itself, for a server bot's own client (sdk.server.client)
-   * @param {boolean|"any"} [options.allowServer] grants sdk.server: true for the bot-script runtime
+   * @param {object} [options.owner] the player itself, for a server bot's own client (sdk.admin.client)
+   * @param {boolean|"any"} [options.allowServer] grants sdk.admin: true for the bot-script runtime
    *   (server bots only), "any" for code the agent MCP runs (execute_code, run_plan: any player);
    *   never the MCP's player tools, a client or a sandbox
    */
@@ -124,18 +125,13 @@ class PlayerSDK {
   }
 
   /**
-   * Bot-only: server facts and actions (sdk.server, Server.PlayerSdk), for a server bot's script
-   * and for code the agent MCP runs. A player's own client has none: what it knows is what the
-   * client shows.
+   * The agent MCP's admin surface (setup, spawning, acting on any player): `sdk.admin`, for the code
+   * the MCP runs and nothing else. Bot scripts have none, and neither has a player's client: a script
+   * is `sdk` (what a client sees and does) and nothing more. There is no `sdk.admin`.
    */
-  get server() {
-    if (!this.botServer) {
-      if (!this.allowServer) throw new Error("sdk.server is for bot scripts; this SDK has only what a client has");
-      const { BotServer } = require("./Server.PlayerSdk");
-      // A script's server acts only on its own player; the agent MCP's on anyone.
-      this.botServer = new BotServer(this.core, this.username, this.owner, { actor: this.allowServer === "any" ? "any" : "self" });
-    }
-    return this.botServer;
+  get admin() {
+    if (this.allowServer !== "any") throw new Error("sdk.admin is for the agent MCP's code; a script uses sdk, which is what a client sees and does (docs/agents/bot-scripts.md)");
+    return serverViewOf(this);
   }
 
   /**
@@ -1406,7 +1402,19 @@ function templateTile(player, x, y, z) {
   return { x: chunk.sourceChunkX * 8 + (localX & 7), y: chunk.sourceChunkY * 8 + (localY & 7), z: chunk.sourcePlane ?? z };
 }
 
+/** The server object the client reads delegate to: the own player's for a script, any player's for the MCP. */
+function serverViewOf(sdk) {
+  if (!sdk.botServer) {
+    const { BotServer } = require("./Server.PlayerSdk");
+    sdk.botServer = new BotServer(sdk.core, sdk.username, sdk.owner, { actor: sdk.allowServer === "any" ? "any" : "self" });
+  }
+  return sdk.botServer;
+}
+
+// The client-visible reads (Reads.PlayerSdk.CLIENT_READS) are methods of sdk itself.
+installClientReads(PlayerSDK.prototype, serverViewOf);
+
 module.exports = {
-  PlayerSDK, templateTile, ExecutionStopped, toRegex, isRegExp, pickByName, readDialogue, prayerNames, describe,
+  serverViewOf, PlayerSDK, templateTile, ExecutionStopped, toRegex, isRegExp, pickByName, readDialogue, prayerNames, describe,
   DEFAULT_RADIUS, MAX_SCAN_RADIUS, DEFAULT_WAIT_TICKS,
 };

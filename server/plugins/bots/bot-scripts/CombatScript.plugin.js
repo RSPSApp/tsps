@@ -1,10 +1,11 @@
 "use strict";
+const { withHidden } = require("../../player-sdk/Reads.PlayerSdk");
 
 // Bot script: train combat. Fights attackable NPCs whose combat level suits the bot, eats when
 // hurt, rests when out of food, buries bones, picks up loot, moves on to the nearest group of
 // suitable monsters when none are left, and wears the best gear it carries. One script for melee,
 // ranged and magic, and for Slayer-style hunts of one named monster. It reads and clicks only
-// through the player SDK (sdk.server for the world's NPC spawns).
+// through the player SDK (sdk for the world's NPC spawns).
 
 // The monsters a bot trains on, by the level of the weakest of what it trains (the original
 // framework's stages): `npc` is the combat level band of the opponents.
@@ -86,7 +87,7 @@ async function dress({ sdk, actions }) {
   const worn = sdk.getEquipment().filter(Boolean);
   const carried = sdk.getInventory()
     .filter((item) => (item.options ?? []).some((option) => /Wield|Wear/.test(option)) && metalRank(item.name) >= 0)
-    .filter((item) => sdk.server.canWear(sdk.server.self(), item.id))
+    .filter((item) => sdk.canWear(sdk.self(), item.id))
     .sort((a, b) => metalRank(b.name) - metalRank(a.name));
   for (const item of carried) {
     const kind = kindOf(item.name, [...WEAPONS, ...ARMOUR]);
@@ -138,7 +139,7 @@ async function setStyle(ctx, skill) {
 
 async function moveToCluster(ctx, band, skill) {
   const { sdk, actions, state, params, log } = ctx;
-  const S = sdk.server;
+  const S = withHidden(sdk);
   const me = S.location(S.self());
   const levels = [];
   for (let level = band.min; level <= band.max; level += 1) levels.push(String(level));

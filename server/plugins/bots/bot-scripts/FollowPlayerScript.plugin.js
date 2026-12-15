@@ -9,11 +9,11 @@
 const OWNER_GONE_TICKS = 100; // a minute
 const CATCH_UP_TILES = 12;
 
-const ownerOf = (sdk, params) => sdk.server.player(params.owner);
+const ownerOf = (sdk, params) => sdk.playerNamed(params.owner);
 
 /** The NPC or player its owner fights (its target, else its attacker), when the bot may join in. */
 function ownersFoe(sdk, params) {
-  const S = sdk.server;
+  const S = sdk;
   const me = S.self();
   const owner = ownerOf(sdk, params);
   if (!params.assist || !owner || !S.inMulti(owner) || !S.inMulti(me)) return null;
@@ -70,12 +70,12 @@ const tasks = [
     name: "catch up",
     when: ({ sdk, params }) => {
       const owner = ownerOf(sdk, params);
-      const at = owner && sdk.server.location(owner);
+      const at = owner && sdk.location(owner);
       const me = sdk.getPlayer();
       return !!at && (at.z !== me.z || Math.max(Math.abs(at.x - me.x), Math.abs(at.y - me.y)) > CATCH_UP_TILES);
     },
     async run({ sdk, actions, params }) {
-      const at = sdk.server.location(ownerOf(sdk, params));
+      const at = sdk.location(ownerOf(sdk, params));
       await actions.walkTo(at.x, at.y, 2, { z: at.z, timeoutTicks: 100 });
     },
   },
@@ -85,7 +85,7 @@ const tasks = [
     async run({ sdk, params, state }) {
       state.goneSince = null;
       const owner = sdk.getNearbyPlayers().find((player) => player.name?.toLowerCase() === params.owner.toLowerCase());
-      if (owner && sdk.server.name(sdk.server.following(sdk.server.self())) !== owner.name) sdk.sendInteractPlayer(owner.index, "Follow");
+      if (owner && sdk.name(sdk.following(sdk.self())) !== owner.name) sdk.sendInteractPlayer(owner.index, "Follow");
       await sdk.waitForTicks(3);
     },
   },

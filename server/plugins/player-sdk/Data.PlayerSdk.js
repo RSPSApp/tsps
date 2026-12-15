@@ -5,7 +5,7 @@
 // bot-only; it is a namespace of its own so scripts never reach into game classes for a constant.
 //
 // Combat styles are names: "melee", "ranged", "magic". Prayers are the game's ids (the numbers
-// sdk.server.prayerActive and the SDK's prayer clicks take); `prayers` maps each name to its id.
+// sdk.admin.prayerActive and the SDK's prayer clicks take); `prayers` maps each name to its id.
 
 const Food = require("../items/Food.plugin");
 // Loaded on first use: the potions plugin is large and only a few scripts ask.

@@ -1,12 +1,12 @@
 "use strict";
 
-// sdk.server: what a bot may know and do beyond a player's client. A player sees the world through
+// sdk.admin: what a bot may know and do beyond a player's client. A player sees the world through
 // the client (sdk's reads) and acts by clicking (sdk.send*); a bot script that has to play as the
 // server's own PvP bots always have (exact hitpoints, the freeze timer, who in the Wilderness can
 // be attacked, a follow that keeps the target) asks here. The agent's player tools never reach it,
 // and a script that uses it says so by the name.
 //
-// One script = one player's brain. A script's sdk.server reads anything, but acts (every method in
+// One script = one player's brain. A script's sdk.admin reads anything, but acts (every method in
 // PLAYER_ACTIONS) only on the player the script runs on: acting on anyone else throws. Code that
 // runs for the world rather than a player (event handlers, a director's bookkeeping) gets the
 // world's server, which only reads; what it decides, each player does on its own turn. Only the
@@ -60,7 +60,7 @@ const handles = new WeakMap(); // player -> handle
 const players = new WeakMap(); // handle -> player
 
 /**
- * A script sees players and NPCs as handles: opaque, comparable values only sdk.server reads.
+ * A script sees players and NPCs as handles: opaque, comparable values only sdk.admin reads.
  * (setHandlesArePlayers(true) makes a handle the entity itself, for a test that wants that.)
  */
 let handlesArePlayers = false;
@@ -81,7 +81,7 @@ function bindCore(core, { onCustomEvent = null } = {}) {
 }
 
 let boundSubscribe = null;
-/** The PlayerSdk plugin's custom-event subscription (sdk.server.on), or a plugin api of its own before that. */
+/** The PlayerSdk plugin's custom-event subscription (sdk.admin.on), or a plugin api of its own before that. */
 function subscribe() {
   boundSubscribe ??= eventApi().onCustomEvent;
   return boundSubscribe;
@@ -93,7 +93,7 @@ function eventApi() {
   return boundEventApi;
 }
 
-// Game events that are plugin hooks rather than custom events: sdk.server.on's name for each.
+// Game events that are plugin hooks rather than custom events: sdk.admin.on's name for each.
 const CORE_EVENTS = Object.freeze({ "player:defeated": "onPlayerDefeated" });
 
 const plain = (value) => value && typeof value === "object" &&
@@ -129,7 +129,7 @@ function entitiesOf(payload, depth = 0) {
 const areaManager = () => coreApi().AreaManager;
 const serverPerf = () => coreApi().ServerPerf;
 
-// The world services sdk.server's bot reads use: the SDK's object index and the core. Tests
+// The world services sdk.admin's bot reads use: the SDK's object index and the core. Tests
 // hand over a fake world: `{ core, objectSearch, routes? }`.
 let boundBotWorld = null;
 /** Tests: use this world instead of the SDK's own (null: back to the SDK's). */
@@ -280,7 +280,7 @@ class BotServer {
         const act = BotServer.prototype[name];
         this[name] = (handle, ...rest) => {
           if (HACKS.has(name)) {
-            throw new Error(`sdk.server.${name}: a script plays as a player does (the client's clicks); it cannot change its own state directly. See AGENTS.md "Bots act as players do".`);
+            throw new Error(`sdk.admin.${name}: a script plays as a player does (the client's clicks); it cannot change its own state directly. See AGENTS.md "Bots act as players do".`);
           }
           this.mayAct(name, handle);
           return act.call(this, handle, ...rest);
@@ -297,12 +297,12 @@ class BotServer {
   /** Throws unless this server may act on the player: one script = one player's brain. */
   mayAct(name, handle) {
     if (this.actor === "world") {
-      throw new Error(`sdk.server.${name}: world-level code only reads; a player acts on its own turn (one script = one player's brain)`);
+      throw new Error(`sdk.admin.${name}: world-level code only reads; a player acts on its own turn (one script = one player's brain)`);
     }
     const target = this.resolve(handle);
     const own = this.ownPlayer ?? this.core.World.getPlayerByName(this.username);
     if (!target || target !== own) {
-      throw new Error(`sdk.server.${name}: a script acts only on its own player (${this.username}), not on ${target?.getUsername?.() ?? "that"} (one script = one player's brain)`);
+      throw new Error(`sdk.admin.${name}: a script acts only on its own player (${this.username}), not on ${target?.getUsername?.() ?? "that"} (one script = one player's brain)`);
     }
   }
 
@@ -339,7 +339,7 @@ class BotServer {
   }
 
   /** The handle of the player online by that name, or null. */
-  player(name) {
+  playerNamed(name) {
     return BotServer.handleOf(this.core.World.getPlayerByName(name));
   }
 
@@ -523,7 +523,7 @@ class BotServer {
    * levels or anything else of the account (that is the plan's setup).
    */
   setAttribute(handle, key, value) {
-    if (!/^[a-z0-9_-]+:[a-z0-9_.-]+$/i.test(String(key))) throw new Error("sdk.server.setAttribute: the key is 'plugin:name'");
+    if (!/^[a-z0-9_-]+:[a-z0-9_.-]+$/i.test(String(key))) throw new Error("sdk.admin.setAttribute: the key is 'plugin:name'");
     const player = BotServer.playerOf(handle);
     if (!player) return false;
     player.setAttribute(String(key), JSON.parse(JSON.stringify(value ?? null)));
@@ -1058,9 +1058,9 @@ class BotServer {
   setup(handle, setup) {
     // Account changes are the plan's (a row's `setup`, the script's default setup) and the agent MCP's; a script plays as a player does.
     if (this.actor === "self" || this.actor === "world") {
-      throw new Error("sdk.server.setup: a script plays as a player does; what its account starts with is the plan's setup (a row's `setup` or the script's default plan)");
+      throw new Error("sdk.admin.setup: a script plays as a player does; what its account starts with is the plan's setup (a row's `setup` or the script's default plan)");
     }
-    // A handle, or an online player's name (code the agent MCP runs: sdk.server.setup("Name", ...)).
+    // A handle, or an online player's name (code the agent MCP runs: sdk.admin.setup("Name", ...)).
     const player = this.resolve(handle);
     if (!player) return { ok: false, error: "no such player" };
     const AccountSetup = require("../accounts/setup/Setup.AccountSetup");
@@ -1077,7 +1077,7 @@ class BotServer {
    * `{ ok: false, error }`. A script plays as a player does and never changes an NPC.
    */
   setNpcHitpoints(npc, hitpoints) {
-    if (this.actor !== "any") throw new Error("sdk.server.setNpcHitpoints: for code the agent MCP runs; a script plays the game as a player does");
+    if (this.actor !== "any") throw new Error("sdk.admin.setNpcHitpoints: for code the agent MCP runs; a script plays the game as a player does");
     try {
       const target = typeof npc === "number" ? this.core.World.getNpcs().get(npc) : BotServer.playerOf(npc);
       return { ok: true, ...require("../accounts/setup/Actions.AccountSetup").setNpcHitpoints(target, hitpoints) };

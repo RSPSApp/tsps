@@ -129,7 +129,6 @@ function createCookAction(spec) {
       if (S.walkQueueSize(bot) > 0) return "running";
       const target = nearestCookingObject(bot, nowMs);
       if (!target) {
-        if (S.pendingMove(bot) && !state.chopping) return "running";
         return makeFire(ctx, bot, raw);
       }
       if (state.chopping) {
@@ -140,7 +139,7 @@ function createCookAction(spec) {
         walkToward(bot, target.x, target.y, target.z);
         return "running";
       }
-      if (S.pendingMove(bot) || nowMs - state.lastUseAt < INTERACT_COOLDOWN_MS) return "running";
+      if (nowMs - state.lastUseAt < INTERACT_COOLDOWN_MS) return "running";
       useOn(bot, target, raw, nowMs);
       return "running";
     },

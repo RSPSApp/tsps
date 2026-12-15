@@ -31,7 +31,7 @@ async function noteCrop({ sdk, actions }, seed) {
 
 async function run(ctx) {
   const { sdk, actions, params, log, state } = ctx;
-  const S = sdk.server;
+  const S = sdk;
   const self = S.self();
   const seed = params.seed;
   const patch = patchFor(seed);

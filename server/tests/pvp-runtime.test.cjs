@@ -1,6 +1,6 @@
 'use strict';
 
-// The pvp_fighter script's engine subscribes to the world through sdk.server: a kill reaches the
+// The pvp_fighter script's engine subscribes to the world through sdk.admin: a kill reaches the
 // avenge and jump-on-kill policies and marks the killer to restock, without bots-plugin hooks.
 
 const assert = require('node:assert/strict');

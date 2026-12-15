@@ -39,14 +39,14 @@ function food(sdk) {
 }
 
 function wearsNothing(sdk) {
-  return sdk.server.equipment(sdk.server.self()).every((item) => !item);
+  return sdk.equipment(sdk.self()).every((item) => !item);
 }
 
 /** A click on a loc by name and option, at most every CLICK_EVERY_MS. */
 function clickLoc(ctx, nowMs, name, option, near = null) {
   const memo = ctx.minigame.memo;
   if (nowMs < (memo.clickAt ?? 0)) return { do: "wait" };
-  const here = ctx.sdk.server.location(ctx.sdk.server.self());
+  const here = ctx.sdk.location(ctx.sdk.self());
   const locs = ctx.sdk.getNearbyLocs({ radius: 20 }).filter((loc) => loc.name === name && (loc.options ?? []).includes(option));
   const from = near ?? here;
   const loc = locs.sort((a, b) => M.tileDistance(from, a) - M.tileDistance(from, b))[0];
@@ -57,16 +57,16 @@ function clickLoc(ctx, nowMs, name, option, near = null) {
 
 /** The target the overlay names, while it is in the arena and standing. */
 function overlayTarget(sdk) {
-  const S = sdk.server;
+  const S = sdk;
   const name = sdk.getWidgetText(TARGET_NAME);
   if (!name) return null;
-  const target = S.player(name);
+  const target = S.playerNamed(name);
   return target && M.alive(S, target) && inArena(S.location(target)) ? target : null;
 }
 
 function hunt(ctx, here, nowMs) {
   const { sdk } = ctx;
-  const S = sdk.server;
+  const S = sdk;
   const self = S.self();
   const memo = ctx.minigame.memo;
   const target = overlayTarget(sdk);
@@ -116,7 +116,7 @@ function fort(ctx, nowMs) {
 
 function play(ctx, nowMs) {
   const { sdk } = ctx;
-  const S = sdk.server;
+  const S = sdk;
   const self = S.self();
   const memo = ctx.minigame.memo;
   if (S.hitpoints(self) <= 0 || S.dying(self)) return { do: "wait" };
@@ -146,7 +146,7 @@ function play(ctx, nowMs) {
  */
 function defensive(ctx, { player, state }) {
   const { sdk } = ctx;
-  const S = sdk.server;
+  const S = sdk;
   const memo = ctx.minigame.memo;
   const here = S.location(player);
   if (!inArena(here) && !inFort(here)) return null;
@@ -167,7 +167,7 @@ function defensive(ctx, { player, state }) {
 function adjustKit(ctx, kit) {
   const { sdk } = ctx;
   const items = sdk.data.items;
-  const here = sdk.server.location(sdk.server.self());
+  const here = sdk.location(sdk.self());
   if (!inArena(here) && !inFort(here)) return;
   const swap = (entry) => {
     const name = Object.keys(GEAR).find((from) => items[from] === entry?.id);

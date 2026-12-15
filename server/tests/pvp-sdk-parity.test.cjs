@@ -323,7 +323,7 @@ test("a pvp_fighter bot clicks through its own SDK, at once", () => {
     Effects.unbindSdk(bot, sdk);
     assert.equal(Effects.boundSdk(bot), null);
     // Unbound (a bot on any routine eating when hit): the click goes through the bot's own client
-    // (sdk.server.client), on its own turn.
+    // (sdk.admin.client), on its own turn.
     asTurn(playerServer(bot), () => Effects.prayerOff(bot, PrayerHandler.PROTECT_FROM_MELEE));
     // Outside any player's turn the engine only reads: acting throws.
     assert.throws(() => Effects.prayerOn(bot, PrayerHandler.PROTECT_FROM_MELEE), /one script = one player's brain/);

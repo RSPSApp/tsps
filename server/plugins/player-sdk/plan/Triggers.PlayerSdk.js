@@ -84,7 +84,7 @@ function context({ S, deps, run, trigger, record }) {
   const bots = () => deps.entries()
     .filter((entry) => entry.source === source)
     .map((entry) => {
-      const handle = S.player(entry.username);
+      const handle = S.playerNamed(entry.username);
       const online = !!handle && S.online(handle);
       const params = entry.player?.getAttribute?.("bots:params") ?? {};
       return {

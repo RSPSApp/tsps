@@ -195,7 +195,7 @@ function chooseWalkableWildernessReturnTile(player, state) {
 }
 
 class PvpController {
-  // `api` is the bots runtime's; the controller and its nodes reach the game through sdk.server.
+  // `api` is the bots runtime's; the controller and its nodes reach the game through sdk.
   constructor(botStatesByName, api, options) {
     this.botStatesByName = botStatesByName;
     this.behaviorMode = options.behaviorMode;
@@ -991,7 +991,7 @@ class PvpController {
       return cachedTarget;
     }
 
-    const resolved = S.player(pvp.targetUsername);
+    const resolved = S.playerNamed(pvp.targetUsername);
     pvp.targetPlayer = resolved ?? null;
     return resolved ?? null;
   }
@@ -1218,7 +1218,7 @@ class PvpController {
     const S = server();
     if (!this.isPvpOnly(state) || this.isInCombat(player) || state?.pvp?.retreat ||
         S.teleporting(player) || S.busy(player) || S.forceMoving(player) ||
-        S.walkQueueSize(player) > 0 || S.pendingMove(player)) {
+        S.walkQueueSize(player) > 0) {
       return false;
     }
     const roaming = state.roaming;

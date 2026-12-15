@@ -12,6 +12,7 @@
 // trigger (lms-waiting, defined in its plan file in plans). The same script runs on your own player.
 
 const M = require("./Minigame.BotScripts");
+const { withHidden } = require("../../../player-sdk/Reads.PlayerSdk");
 
 const LOBBY = [3123, 3626, 3150, 3650];
 const LISA_STAND = { x: 3141, y: 3635, z: 0 };
@@ -37,7 +38,7 @@ function inGame(S, self, here) {
 /** The arena, from the bot's client: the overlay, the fog's varbits, who is about. */
 function arena(ctx, here, nowMs) {
   const { sdk } = ctx;
-  const S = sdk.server;
+  const S = withHidden(sdk);
   const self = S.self();
   const memo = ctx.minigame.memo;
   const killCount = sdk.data.cache.component("br_overlay:kill_count");
@@ -59,7 +60,7 @@ function varbit(sdk, name) {
 
 function decideInArena(ctx, here) {
   const { sdk } = ctx;
-  const S = sdk.server;
+  const S = withHidden(sdk);
   const self = S.self();
   // The fog: back towards the safe zone's centre once outside its radius.
   const radius = varbit(sdk, "br_saferadius");
@@ -105,7 +106,7 @@ function lobby(ctx, here, nowMs) {
 }
 
 function play(ctx, nowMs) {
-  const S = ctx.sdk.server;
+  const S = withHidden(ctx.sdk);
   const self = S.self();
   const memo = ctx.minigame.memo;
   if (S.hitpoints(self) <= 0 || S.dying(self)) return { do: "wait" };
@@ -139,7 +140,7 @@ const lastManStanding = M.defineMinigameScript({
   play,
   // In the arena there is no way out but the end: the engine never retreats or teleports.
   defensive(ctx, request) {
-    const S = ctx.sdk.server;
+    const S = withHidden(ctx.sdk);
     return inGame(S, request.player, S.location(request.player)) ? { handled: false, status: "running" } : null;
   },
 });

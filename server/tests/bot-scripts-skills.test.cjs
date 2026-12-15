@@ -1,3 +1,4 @@
+const fakeServer = require("./helpers/fake-server.cjs");
 // The skilling scripts ported from the Living World package (agility, thieving, hunter, farming, Mahogany Homes):
 // their choices, and the agility script's lap order, against a fake SDK (each played live over the agent MCP).
 // Run: node --test tests/bot-scripts-skills.test.cjs
@@ -28,7 +29,7 @@ test("agility: it clicks the obstacle after the last crossed, and counts a lap a
   const clicked = [];
   const locs = [{ id: 10, x: 1, y: 1, z: 0, options: ["Walk-across"] }, { id: 20, x: 2, y: 2, z: 0, options: ["Climb-over"] }, { id: 31, x: 3, y: 3, z: 0, options: ["Squeeze-through"] }];
   const sdk = {
-    server: { self: () => "me", agilityCourses: () => COURSES, maxLevel: () => 5, agilityLap: () => lap, nearestIndexedObject: () => null },
+    ...fakeServer({ self: () => "me", agilityCourses: () => COURSES, maxLevel: () => 5, agilityLap: () => lap, nearestIndexedObject: () => null }),
     getPlayer: () => ({ x: 0, y: 0, z: 0, hitpoints: 10, maxHitpoints: 10 }),
     getNearbyLocs: () => locs,
     findGroundItem: () => null,

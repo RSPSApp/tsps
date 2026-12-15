@@ -10,7 +10,7 @@ const near = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) + Math
 /** Opens the bank in view, else walks to the nearest bank booth on any floor and opens that. */
 async function openNearestBank({ sdk, actions }) {
   if ((await actions.openBank()).success) return true;
-  const S = sdk.server;
+  const S = sdk;
   const self = S.self();
   const me = S.location(self);
   const [booth] = S.bankBooths(self, { regionRadius: 3 }).sort((a, b) => near(a, me) - near(b, me));

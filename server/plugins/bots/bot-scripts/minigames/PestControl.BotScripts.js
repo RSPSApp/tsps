@@ -13,6 +13,7 @@
 // trigger (pest-control-landers, defined in its plan file in plans). The same script runs on your own player.
 
 const M = require("./Minigame.BotScripts");
+const { withHidden } = require("../../../player-sdk/Reads.PlayerSdk");
 
 const OUTPOST = [2626, 2632, 2682, 2681];
 const ISLAND = [2616, 2556, 2691, 2624];
@@ -49,7 +50,7 @@ function hash(text) {
 
 function roleOf(ctx) {
   if (ctx.params.role === "attacker" || ctx.params.role === "defender") return ctx.params.role;
-  return ROLES[hash(ctx.sdk.server.name(ctx.sdk.server.self())) % ROLES.length];
+  return ROLES[hash(ctx.sdk.name(ctx.sdk.self())) % ROLES.length];
 }
 
 /** The pests the client shows: attackable NPCs that are not the knight, a squire or a portal. */
@@ -77,7 +78,7 @@ function choosePortal(ctx, here) {
   if (!standing.length) return null;
   const open = standing.find((portal) => portal.key === memo.open);
   if (open) return open;
-  return standing[hash(sdk.server.name(sdk.server.self())) % standing.length];
+  return standing[hash(sdk.name(sdk.self())) % standing.length];
 }
 
 function nearest(here, list) {
@@ -115,7 +116,7 @@ function defender(ctx, here) {
 }
 
 function island(ctx, here, nowMs) {
-  const S = ctx.sdk.server;
+  const S = withHidden(ctx.sdk);
   const memo = ctx.minigame.memo;
   // Busy hitting something: let the fight run.
   if (S.target(S.self())) return { do: "wait" };
@@ -140,7 +141,7 @@ function outpost(ctx, here, nowMs) {
 }
 
 function play(ctx, nowMs) {
-  const S = ctx.sdk.server;
+  const S = withHidden(ctx.sdk);
   const self = S.self();
   const memo = ctx.minigame.memo;
   if (S.hitpoints(self) <= 0 || S.dying(self)) return { do: "wait" };

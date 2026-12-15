@@ -241,11 +241,11 @@ test("living_world: a director script that plays saved accounts' jobs and has no
   const attributes = { [Roster.PROFILE_ATTRIBUTE]: Roster.extrasOf(profile) };
   const applied = [];
   const S = require("../plugins/player-sdk/Server.PlayerSdk").worldServer();
-  const real = { player: S.player, name: S.name, inventory: S.inventory, bankItems: S.bankItems, experience: S.experience, attribute: S.attribute, setAttribute: S.setAttribute };
+  const real = { playerNamed: S.playerNamed, name: S.name, inventory: S.inventory, bankItems: S.bankItems, experience: S.experience, attribute: S.attribute, setAttribute: S.setAttribute };
   let pack = [];
   let bank = [{ id: 995, amount: 100 }];
   Object.assign(S, {
-    player: () => ({}), name: () => name, inventory: () => pack, bankItems: () => bank, experience: (_, skill) => profile.xp[skill] ?? 0,
+    playerNamed: () => ({}), name: () => name, inventory: () => pack, bankItems: () => bank, experience: (_, skill) => profile.xp[skill] ?? 0,
     attribute: (_, key) => attributes[key] ?? null,
     setAttribute: (_, key, value) => { applied.push({ [key]: value }); attributes[key] = value; return true; },
   });
@@ -280,14 +280,14 @@ test("living_world: a director script that plays saved accounts' jobs and has no
 test("living_world: a turn saves only its own account (a script acts on its own player, never on another)", () => {
   const LivingWorld = require("../plugins/bots/bot-scripts/LivingWorld.plugin");
   const S = require("../plugins/player-sdk/Server.PlayerSdk").worldServer();
-  const real = { player: S.player, setAttribute: S.setAttribute, self: S.self, name: S.name, client: S.client };
+  const real = { playerNamed: S.playerNamed, setAttribute: S.setAttribute, self: S.self, name: S.name, client: S.client };
   const saved = [];
   Object.assign(LivingWorld._state, { world: null, chat: null, chatAt: 0 });
   LivingWorld._state.live.clear();
   for (const name of ["Alpha", "Bravo"]) {
     LivingWorld._state.live.set(name.toLowerCase(), { profile: { ...Roster.newProfile(new Set([name.toLowerCase()])), name }, since: 0, fresh: false, syncedAt: 0 });
   }
-  Object.assign(S, { player: (name) => ({ name }), setAttribute: (handle) => { saved.push(handle.name); return true; }, self: () => null, name: (handle) => handle.name });
+  Object.assign(S, { playerNamed: (name) => ({ name }), setAttribute: (handle) => { saved.push(handle.name); return true; }, self: () => null, name: (handle) => handle.name });
   try {
     withTurn(S, () => script().turn({ username: "Alpha", nowMs: Date.now() }));
     assert.deepEqual(saved, ["Alpha"], "Bravo is saved on Bravo's own turn, not Alpha's");

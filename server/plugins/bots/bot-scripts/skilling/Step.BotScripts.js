@@ -2,7 +2,7 @@
 
 // What every skilling step shares. A step is one part of a routine the bots' brain runs
 // (data/definitions/bot-activities.json: chop, then drop or bank). It reads the game through
-// sdk.server and acts through the bot's own clicks (sdk.server.client), as the PvP engine does;
+// sdk and acts through the bot's own clicks (sdk.client), as the PvP engine does;
 // the bot itself is a handle.
 
 const { server, randomInRange } = require("../pvp/Game.BotScripts");
@@ -65,7 +65,7 @@ function inventoryFull(bot) {
 /** Whether the bot is walking: steps queued, or a movement request not yet dispatched. */
 function walking(bot) {
   const S = server();
-  return S.walkQueueSize(bot) > 0 || !!S.pendingMove(bot);
+  return S.walkQueueSize(bot) > 0;
 }
 
 /** The farthest a player clicks to walk in one go (the minimap's reach); a longer way is several clicks. */

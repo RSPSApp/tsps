@@ -1,7 +1,8 @@
 "use strict";
+const { withHidden } = require("../../player-sdk/Reads.PlayerSdk");
 
 // Bot script: run an Agility course lap after lap. The next obstacle is the one after the last
-// crossed in order (sdk.server.agilityLap, what the course helper highlights for a player); after a
+// crossed in order (sdk.agilityLap, what the course helper highlights for a player); after a
 // fall, or from anywhere off the course, it walks back to the first obstacle. Marks of grace on its
 // floor are picked up. Through the player SDK only.
 
@@ -33,7 +34,7 @@ async function pickUpMarks({ sdk, actions }) {
 
 async function run(ctx) {
   const { sdk, actions, params, log, state } = ctx;
-  const S = sdk.server;
+  const S = withHidden(sdk);
   const self = S.self();
   const course = chooseCourse(S, params.course, S.maxLevel(self, "agility"));
   if (!course) throw new Error(params.course === "best" ? "No Agility course fits the bot's level" : `No Agility course '${params.course}'`);

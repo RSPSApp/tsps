@@ -25,7 +25,7 @@ const Roster = require("./living/Roster.LivingWorld");
 const World = require("./living/World.LivingWorld");
 const { place } = require("./living/Places.LivingWorld");
 const { createChat } = require("./living/Chat.LivingWorld");
-const { worldServer, turnServer } = require("../../player-sdk/Server.PlayerSdk");
+const { worldView, turnView } = require("../../player-sdk/Handles.PlayerSdk");
 
 const PERSONAS = Object.keys(Roster.PERSONAS);
 const FOCUS = ["any", "skilling", "questing", "slayer", "bossing", "minigames", "pking", "banking"];
@@ -79,8 +79,8 @@ function profileOfPlayer(server, handle, name) {
 function syncExtras(profile, entry, nowMs) {
   entry.syncedAt = nowMs;
   try {
-    const server = turnServer();
-    server.setAttribute(server.player(profile.name), Roster.PROFILE_ATTRIBUTE, Roster.extrasOf(profile));
+    const server = turnView();
+    server.setAttribute(server.playerNamed(profile.name), Roster.PROFILE_ATTRIBUTE, Roster.extrasOf(profile));
   } catch (error) {
     // the account keeps its last saved state; a refused action is a bug, never hidden
     if (/one script = one player/i.test(String(error?.message))) throw error;
@@ -110,7 +110,7 @@ function nextLiveJob(profile, nowMs, focus = "any") {
  * The plan applies it; the script never changes its own account.
  */
 function resumeSetup(server, username, nowMs = Date.now()) {
-  const handle = server.player(username);
+  const handle = server.playerNamed(username);
   if (!handle) return null;
   const profile = profileOfPlayer(server, handle, username);
   world().catchUp(profile, nowMs);
@@ -124,8 +124,8 @@ function next({ username, isBot = false, params = {}, previous, nowMs }) {
   if (!entry) {
     // A real player's account is never an account of the Living World (a bot-only script).
     if (!isBot) return null;
-    const server = turnServer();
-    const handle = server.player(username);
+    const server = turnView();
+    const handle = server.playerNamed(username);
     if (!handle) return null;
     const profile = profileOfPlayer(server, handle, username);
     // The time it was away was played on paper when it logged in (resumeSetup, the plan's); the account already has it.
@@ -149,7 +149,7 @@ function next({ username, isBot = false, params = {}, previous, nowMs }) {
 function turn({ username, nowMs }) {
   // Its own line, on its own turn (the host runs this as the bot's turn).
   try {
-    chat().speak(turnServer());
+    chat().speak(turnView());
   } catch (error) {
     // chat is decoration: never a bot's failure
   }

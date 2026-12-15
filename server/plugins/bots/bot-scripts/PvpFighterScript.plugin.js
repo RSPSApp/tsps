@@ -81,7 +81,7 @@ const pvpFighter = {
     if (state.pvp) pvpRuntime().controller.ensureLoadout(player, state);
   },
   onStart(ctx) {
-    const S = ctx.sdk.server;
+    const S = ctx.sdk;
     const player = S.self();
     // A bot the host logged in has its PvP state; any other player (yours) gets one for this run.
     const { state, adopted } = pvpStateFor(S, player);
@@ -103,7 +103,7 @@ const pvpFighter = {
   },
   onStop(ctx) {
     if (ctx?.pvp) PvpEffects.unbindSdk(ctx.pvp.player, ctx.sdk);
-    if (ctx?.pvp?.adopted) releasePvpState(ctx.sdk.server.name(ctx.pvp.player), ctx.pvp.state);
+    if (ctx?.pvp?.adopted) releasePvpState(ctx.sdk.name(ctx.pvp.player), ctx.pvp.state);
   },
 };
 

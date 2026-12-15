@@ -37,7 +37,7 @@ function createSdk({ username, execution = null, immediate = false, allowServer 
 }
 
 function answerCreate(event) {
-  // A client SDK: an event cannot ask for sdk.server (allowServer is the script runtime's alone).
+  // A client SDK: an event cannot ask for sdk.admin (allowServer is the script runtime's alone).
   Object.assign(event, createSdk({ username: event.username, execution: event.execution ?? null, immediate: !!event.immediate }));
 }
 
@@ -52,7 +52,7 @@ function announce(event) {
 
 function answerRun(event) {
   try {
-    // The agent MCP's own code (execute_code, interject) gets sdk.server on any player: the MCP
+    // The agent MCP's own code (execute_code, interject) gets sdk.admin on any player: the MCP
     // can change any account anyway. A sandboxed run never sees it (Sandbox.PlayerSdk's API).
     const mcp = event.origin === "mcp" && event.sandbox !== true;
     event.execution = Runner.start({ ...event, createSdk: mcp ? (options) => createSdk({ ...options, allowServer: "any" }) : createSdk });

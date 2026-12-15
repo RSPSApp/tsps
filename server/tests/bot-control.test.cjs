@@ -1,3 +1,4 @@
+const fakeServer = require("./helpers/fake-server.cjs");
 // The BotScripts control surface (plugins/bots/Control.Bots.js): one set of actions
 // for every BotScripts bot, from ::bot, the agent MCP and Living World.
 // Run after `yarn build`: node --test tests/bot-control.test.cjs
@@ -234,7 +235,7 @@ test("a skilling routine the bot lacks the level for fails with why, instead of 
   const { script } = require("../plugins/bots/bot-scripts/SkillingScript.plugin");
   const ctx = (woodcutting) => ({
     params: { routine: "willow_trees", pace: "bot" },
-    sdk: { server: { self: () => "bot", location: () => ({ x: 3087, y: 3235, z: 0 }), level: (_, skill) => (skill === "woodcutting" ? woodcutting : 99) } },
+    sdk: { ...fakeServer({ self: () => "bot", location: () => ({ x: 3087, y: 3235, z: 0 }), level: (_, skill) => (skill === "woodcutting" ? woodcutting : 99) }) },
   });
   assert.throws(() => script.onStart(ctx(1)), /willow_trees needs woodcutting 30; the bot has 1/);
   const able = ctx(30);

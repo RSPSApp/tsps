@@ -10,7 +10,7 @@
 //   when its step fails;
 // - a step that makes no progress (no item, no experience, no walking) for its stall time fails.
 //
-// SDK only: the steps act through the bot's clicks and read through sdk.server.
+// SDK only: the steps act through the bot's clicks and read through sdk.
 
 const fs = require("fs");
 const path = require("path");

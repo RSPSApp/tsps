@@ -806,7 +806,7 @@ function createObjectIndex(api, options = {}) {
 }
 
 // The SDK's own index, shared by everything that searches the world's objects (bot scripts through
-// sdk.server, the bots plugin, the MCP).
+// sdk.admin, the bots plugin, the MCP).
 let shared = null;
 
 /**

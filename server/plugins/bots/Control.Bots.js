@@ -115,14 +115,19 @@ function assign({ username, script, params }) {
   return describe(Host.assign(username, script, params ?? {}));
 }
 
-/** New parameters for the bot's script: it starts again with them at once. */
-function setParams({ username, params = {}, replace = false }) {
+/**
+ * New parameters for the bot's script. A script that takes them live (`onParams` or `liveParams`) keeps running
+ * and is told what changed; any other starts again with them at once, as does one asked to (`restart`).
+ */
+function setParams({ username, params = {}, replace = false, restart = false }) {
   const entry = Host.entryOf(username);
-  const { resolveParams } = require("../player-sdk/Script.PlayerSdk");
+  const { resolveParams, applyLiveParams } = require("../player-sdk/Script.PlayerSdk");
   const current = entry.player.getAttribute(PARAMS_ATTRIBUTE) ?? {};
-  entry.player.setAttribute(PARAMS_ATTRIBUTE, resolveParams(entry.script, replace ? params : { ...current, ...params }));
-  emit("sdk:stop", { username: entry.player.getUsername(), kind: "restart", message: "New parameters" });
-  return describe(entry);
+  const next = resolveParams(entry.script, replace ? params : { ...current, ...params });
+  entry.player.setAttribute(PARAMS_ATTRIBUTE, next);
+  const live = !restart && applyLiveParams(require("../player-sdk/Runner.PlayerSdk").current(entry.player.getUsername()), next);
+  if (!live) emit("sdk:stop", { username: entry.player.getUsername(), kind: "restart", message: "New parameters" });
+  return { ...describe(entry), applied: live ? "live" : "restart" };
 }
 
 /**
@@ -241,7 +246,7 @@ const actions = {
   "plan-run": ({ plan, location, variables, trigger, ask, source = "control" }) => Plan.runPlan(plan, { location, variables, trigger, ask, source }),
   "plan-save-run": ({ run, id, name, description, category }) => Plan.saveRun(run, { id, name, description, category }),
   "plan-stop": (args) => stopPlan(args),
-  "plan-params": ({ id, params, rows, bots, replace }) => Plan.setParams(id, { params, rows, bots, replace }),
+  "plan-params": ({ id, params, rows, bots, replace, restart }) => Plan.setParams(id, { params, rows, bots, replace, restart }),
   "plan-stop-all": () => Plan.stopAll(),
 };
 
@@ -354,7 +359,7 @@ function runs(name, script) {
 Plan.useHost({
   deployBots: hostDeploy,
   removeBot: (name) => Host.remove(name),
-  setParams: (name, params, replace) => setParams({ username: name, params, replace }),
+  setParams: (name, params, replace, restart) => setParams({ username: name, params, replace, restart }),
   entries: () => Host.entryList(),
   play: (args) => hostPlay(args),
   unplay: (name) => unplay(name),

@@ -24,7 +24,7 @@ const ROUTINE_PREFIX = "script_";
 function startScript({ username, script, params = {}, createSdk, kind = "script", origin = null, timeoutMs }) {
   const resolved = resolveParams(script, params);
   return Runner.start({
-    // The MCP's run_plan may use sdk.server on any player, as its execute_code does.
+    // The MCP's run_plan may use sdk.admin on any player, as its execute_code does.
     username, createSdk: (options) => createSdk({ ...options, allowServer: origin === "mcp" ? "any" : true }), kind, name: script.id, params: resolved, origin, timeoutMs,
     run: (sdk, actions, log, runParams, state) => runScript(script, { sdk, actions, log, state, params: runParams, lookup: getScript, username }),
   });

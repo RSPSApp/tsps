@@ -9,17 +9,16 @@ Read [server/docs/agents/bot-scripts.md](../../../server/docs/agents/bot-scripts
 rules (SDK only, when to extend it, the guide's worked example). This skill is the working loop.
 
 **The principle: one script = one player's brain.** A script reads anything but acts only on the
-player it runs on; `sdk.server` actions on another player throw. Coordinate bots through shared
+player it runs on; its own-player actions on another player throw. `sdk` is exactly what a client sees and does (there is no `sdk.server`); `sdk.plan` and `sdk.admin` throw for a script. Coordinate bots through shared
 data and let each act on its own turn. Every script must also work on your own (non-bot) player.
-Read the principle in the guide before writing one. A script has no `setup` field: a new bot's
+Read the principle in the guide before writing one. A plan talks to a running script by changing its arguments (`bot_plan params`, `update` with `applyToRuns`): a script with `onParams`/`liveParams` takes them mid-run, any other restarts (`restart: true` forces it). A script has no `setup` field: a new bot's
 starting account is a `default-<script_id>` plan (see the guide's checklist), and deployment is only
 ever a plan or `sdk.plan`.
 
 **The agent MCP can run any plan, not just a solo one** (`run_plan`: several bots, saved or minigame plans). Several bots often test better than one, so test with the plan that matches the real use.
 
 **The boundary** (guide: "Where does it go?"): a script (JS) is one player's reactive behaviour; a plan is JSON only (rows, variables, a trigger
-that `uses` `fill-areas` with `args`, a category), one file in `plugins/bots/plans`; `sdk.plan` runs plans; `sdk.*`, `actions.*` and
-`sdk.server` are what scripts call. Never plan logic in a script, never JS beside a plan. Reuse or parameterise an existing script before writing
+that `uses` `fill-areas` with `args`, a category), one file in `plugins/bots/plans`; `sdk.plan` runs plans; `sdk.*` and `actions.*` are all scripts call. Never plan logic in a script, never JS beside a plan. Reuse or parameterise an existing script before writing
 one; extend the SDK only when composing existing calls cannot do it, and only backward compatibly. When a plan cannot say what you need (about other bots), extend `sdk.plan` with a general optional argument other plans could use (old plan JSON unchanged without it, a test over a fake world), never a script.
 
 **Test the whole plan, not one bot at a time.** `run_plan { plan: { id, rows: [...], trigger? } }` runs a plan you write inline, saves
@@ -33,7 +32,7 @@ plan live as before. It shows in `list_scripts` with `draft: true`, is gone afte
 works, write it as a script file in `plugins/bots/bot-scripts` (a draft is a test vehicle, not a way to ship); `remove_script { id }` drops it.
 `execute_code` stays the direct probe on one player.
 
-The rule, short: a bot script uses only `sdk.*`, `actions.*` and `sdk.server.*`, and it is the only
+The rule, short: a bot script uses only `sdk.*` and `actions.*` (never `sdk.plan`, `sdk.admin`), and it is the only
 place the bot's behaviour lives. Do not add a brain, hook, bot check, bot spawn or bot exemption to
 the content the bot plays (minigame, quest, skill); the bot enters and plays it like a player. If
 the SDK cannot see or do what a player can, extend the SDK.
@@ -112,20 +111,20 @@ A long fight or loop is not a blocking call. Verified live over the agent MCP:
 
 Setup notes: list a non-stackable item once per slot (`["Shark", "Shark", ...]`; an amount above 1 on one
 fails with "does not stack"); a stackable takes its amount in every form (`["Dragon arrow", 3000]`,
-`{ item, amount }`, `ensure`, and under `equipment` for worn ammo). In `execute_code`, `sdk.server.setup(target, setup)`
-takes a handle (`sdk.server.self()`) or an online player's name, and it does not throw: it returns
+`{ item, amount }`, `ensure`, and under `equipment` for worn ammo). In `execute_code`, `sdk.admin.setup(target, setup)`
+takes a handle (`sdk.self()`) or an online player's name, and it does not throw: it returns
 `{ ok, applied }` or `{ ok: false, error }`, so read `ok` (a setup that failed changes nothing and says nothing
 otherwise). `appearance: { gender, kits, colors }` changes the character's looks (the base body parts, not
 worn items). `godmode` in a setup is for testing only; a test that must prove a script survives sets every mode to false.
 To try one phase of a fight, set the boss's hitpoints: `::sethp <hp> [npc index or name]` (through `command`) or
-`sdk.server.setNpcHitpoints(npcIndex, hp)` in `execute_code`.
+`sdk.admin.setNpcHitpoints(npcIndex, hp)` in `execute_code`.
 
 ## Pitfalls
 
 - `execute_code` on a bot replaces its running script; poll with `list_bots`/`observe`, not another
   `execute_code`. A script's log lines disappear when it ends: read `execution_status` before then.
-- `execute_code` and `run_plan` have `sdk.server.*` on any player (a sandboxed run does not):
-  `sdk.server.setup(sdk.server.self(), { skills: { fishing: 40 } })` changes the account as
+- `execute_code` and `run_plan` have `sdk.admin.*` on any player (a sandboxed run does not):
+  `sdk.admin.setup(sdk.admin.self(), { skills: { fishing: 40 } })` changes the account as
   a `run_plan` setup does.
 - Searches of nearby objects/NPCs are per plane: a bot upstairs sees nothing on the ground floor.
 - Loc options are not per player: an object you already used still shows its option, so a script

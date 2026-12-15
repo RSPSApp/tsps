@@ -1,3 +1,4 @@
+const fakeServer = require("./helpers/fake-server.cjs");
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const Scripts = require('../plugins/player-sdk/Script.PlayerSdk');
@@ -22,11 +23,11 @@ function world({ hp = 10, max = 10, inv = [], npcs = [], skills = {}, combat = f
     getCombatStyle: () => ({ slot: 0 }),
     sendSetCombatStyle: (slot) => calls.push(['style', slot]),
     findGroundItem: () => null,
-    server: {
+    ...fakeServer({
       self: () => 'me', location: () => ({ x: 3200, y: 3200, z: 0 }), canWear: () => true,
       npcClusterKeys: () => ['cow', 'goblin'],
       npcClusters: (kind, keys) => { calls.push(['clusters', kind, keys]); return [{ key: 'c', x: 3250, y: 3210, z: 0, count: 4 }]; },
-    },
+    }),
   };
   const actions = {
     async attack(target) { calls.push(['attack', target.index]); return { success: true }; },

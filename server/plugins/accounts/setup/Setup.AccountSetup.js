@@ -47,7 +47,7 @@
 // Items are names or ids. Every part is checked before anything changes: a setup that cannot be
 // applied whole changes nothing (room in the inventory, and whether a kit can be loaded where the
 // player stands, are only known while it is applied). Applying it is a list of calls to Actions.AccountSetup.js, the
-// account actions the ::commands and sdk.server use too.
+// account actions the ::commands and sdk.admin use too.
 
 const Actions = require("./Actions.AccountSetup");
 

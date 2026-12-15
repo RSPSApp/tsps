@@ -6,6 +6,7 @@
 // Through the player SDK only.
 
 const { withdraw, supply } = require("./Banking.BotScripts");
+const { withHidden } = require("../../player-sdk/Reads.PlayerSdk");
 
 const HAMMER = 2347;
 const SAW = 8794;
@@ -51,7 +52,7 @@ async function askAmy({ sdk, actions }, tier) {
 
 /** Amy only gives work to someone with a house: a starter house from the nearest estate agent, for 1,000 coins. */
 async function buyHouse({ sdk, actions, log }) {
-  const S = sdk.server;
+  const S = withHidden(sdk);
   await withdraw({ sdk, actions }, { Coins: 1000 });
   const coins = sdk.countInventoryItems(/^coins$/i);
   if (coins < 1000) throw new Error("Not enough coins for a house");
@@ -95,7 +96,7 @@ async function work(ctx, home, job) {
 
 async function run(ctx) {
   const { sdk, actions, params, log, state } = ctx;
-  const S = sdk.server;
+  const S = withHidden(sdk);
   const self = S.self();
   const tier = chooseTier(S.maxLevel(self, "construction"), params.tier);
   // Its hammer and saw come with its account (the plan's setup: the mahogany_homes default plan).

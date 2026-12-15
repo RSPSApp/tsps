@@ -17,7 +17,7 @@ function nearestWreck(wrecks, at, level, range) {
 }
 
 async function board({ sdk, actions }) {
-  const S = sdk.server;
+  const S = sdk;
   const { dock } = S.sailing(S.self());
   const walked = await actions.walkTo(dock.x, dock.y, 2, { z: dock.z, timeoutTicks: 3000 });
   if (!walked.success) throw new Error(`Cannot get to The Pandemonium: ${walked.message}`);
@@ -37,7 +37,7 @@ async function sail({ actions, log }, wreck) {
 
 async function run(ctx) {
   const { sdk, actions, params, log, state } = ctx;
-  const S = sdk.server;
+  const S = sdk;
   const self = S.self();
   if (!S.sailing(self).boats) throw new Error("The bot owns no boat (its plan's setup gives one: boat: \"raft\")");
   const level = S.maxLevel(self, "sailing");

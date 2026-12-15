@@ -39,7 +39,7 @@ function occupants(siteKey) {
 
 /**
  * Fishes spots that take `tool` (a Fishing TOOLS name: NET, FLY_FISHING_ROD, LOBSTER_POT,
- * HARPOON...) with the spot's click, as a player does. Spots come from sdk.server's NPC
+ * HARPOON...) with the spot's click, as a player does. Spots come from sdk's NPC
  * clusters, so no spot coordinates are written down anywhere. Bait or feathers are bot-only
  * setup, like a combat bot's runes, and taken back when it stops, so they never reach a bank.
  *
@@ -148,11 +148,9 @@ function createFishAction(spec) {
       const stationaryMs = stationaryFor(state, bot, nowMs);
       if (process.env.BOT_FISH_DEBUG === "1" && nowMs - (state.debugAt ?? 0) >= 30000) {
         state.debugAt = nowMs;
-        const request = S.pendingMove(bot);
         S.log("bot_brain_fish_debug", {
           username: S.name(bot),
           site: state.site ? `${state.site.x},${state.site.y}` : "none",
-          walk: request ? `${request.x},${request.y}` : "none",
           queue: S.walkQueueSize(bot),
           waitSince: state.siteWaitSince ? nowMs - state.siteWaitSince : 0,
         });

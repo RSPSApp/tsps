@@ -54,7 +54,7 @@ character's looks: `gender` ("male", "female"), `kits` (the identity kits, the b
 `hair`, `beard`, `torso`, `arms`, `hands`, `legs`, `feet`; -1 none) and `colors` (`hair`, `torso`, `legs`, `feet`,
 `skin`), each an object of the parts to change or a full list in the character designer's order; a new gender
 puts its default kits and colours back first. To try one phase of a boss, `::sethp <hp> [npc index or name]`
-(through `command`) or `sdk.server.setNpcHitpoints(npcIndex, hp)` in `execute_code` sets an NPC's hitpoints.
+(through `command`) or `sdk.admin.setNpcHitpoints(npcIndex, hp)` in `execute_code` sets an NPC's hitpoints.
 `quests: { "all": "complete" }` sets every quest, and named quests next to it override it. Fields after `heal` still apply, so
 `{"heal":true,"boosts":{"strength":118}}` is a fresh, boosted fighter. `::commands` through `command` (`tele`, `item`, `setlevel`,
 `master`, `cwar` ...) are still fine, for what a setup does not cover or a command does better (a

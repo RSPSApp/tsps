@@ -2,7 +2,7 @@
 
 // Bot script: a skilling routine (skilling/data/skilling-routines.json): chop, mine or fish until
 // the inventory is full, then drop, sell, burn, smelt, cook or bank, and again. Each step is the
-// clicks a player makes (skilling/), read through sdk.server. A tick script: the routine plays a
+// clicks a player makes (skilling/), read through sdk. A tick script: the routine plays a
 // step every turn of the bot.
 
 const { listRoutines, compileRoutine, createRoutineRun } = require("./skilling/Routine.BotScripts");
@@ -22,7 +22,7 @@ const skilling = {
   // Its own progress: the routine fails a stalled step itself and starts over.
   progress: () => true,
   onStart(ctx) {
-    const S = ctx.sdk.server;
+    const S = ctx.sdk;
     const bot = S.self();
     const at = S.location(bot);
     const home = ctx.params.area ? { x: ctx.params.area.x, y: ctx.params.area.y, z: ctx.params.area.z ?? 0 } : { x: at.x, y: at.y, z: at.z };

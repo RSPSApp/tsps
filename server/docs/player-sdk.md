@@ -16,7 +16,8 @@ copies the shape of [rs-sdk](https://github.com/MaxBittker/rs-sdk)'s two layers 
 | **Player SDK** | The package, `plugins/player-sdk`: the one API for controlling a player. Reference: `plugins/player-sdk/API.md` (generated) |
 | **`sdk.*`** (the *client layer*) | What a client has: reads of the player's view, single clicks (`send*`), waits |
 | **`actions.*`** (the *action layer*) | Whole actions built from the client layer (`walkTo`, `interactLoc`, `openBank`...), each returning `{ success, message }` |
-| **`sdk.server.*`** | Server facts and requests on the same `sdk` object, for scripts (on any player they run on, your own too) and for code the agent MCP runs (`execute_code`, `run_plan`, on any player); never a client, the MCP's player tools or a sandboxed run. **One script = one player's brain**: it reads anything but its actions throw on any player but its own (see [agents/bot-scripts.md](agents/bot-scripts.md#the-principle-one-script--one-players-brain)). Not a numbered layer. Its one account change, `setup(handle, accountSetup)` (the account setup format: skills, items, `ensure`, `remove`, `boosts`, `teleport`, a PvP `kit`...), calls the same account actions the `::commands` and `setup_player` use (`plugins/accounts/setup/Actions.AccountSetup.js`) |
+| **`sdk.*` reads** | **What a client sees, as methods of `sdk` itself** (`sdk.location(handle)`, `sdk.inventory(handle)`, `sdk.hitpoints(handle)`, rules a player knows). There is **no `sdk.server`**. Scripts use these and nothing more; they throw nothing for being someone else's, and a script's actions act only on its own player (**one script = one player's brain**, see [agents/bot-scripts.md](agents/bot-scripts.md#the-principle-one-script--one-players-brain)). Facts no client could know are not here: they are plan data (a parameter or a game message), with a ratcheted remainder (`withHidden`, [bot-scripts.md](agents/bot-scripts.md#hidden-reads-the-only-debt)). Which names are client reads: `CLIENT_READS` in `plugins/player-sdk/Reads.PlayerSdk.js` |
+| **`sdk.admin.*`** | The agent MCP's own code (`execute_code`, `run_plan`, on any player); never a script, a client, the MCP's player tools or a sandboxed run. Its one account change, `setup(handle, accountSetup)` (the account setup format: skills, items, `ensure`, `remove`, `boosts`, `teleport`, a PvP `kit`...), calls the same account actions the `::commands` and `setup_player` use (`plugins/accounts/setup/Actions.AccountSetup.js`) |
 | **Bot script** | One file that says what a player does; built with `defineBotScript` |
 | **Bots** | The plugin (`plugins/bots`) that hosts bot scripts: bots, plans, `::bots`, `::bot`, the MCP's bot tools |
 | **Bot** | A player nobody is logged in as, running a bot script |
@@ -471,7 +472,8 @@ goes through a custom event (rule 5): `sdk:collect-scripts`.
 | One of `tasks`, `run`, `tick` | yes | The behaviour, in one of the three styles below |
 | `onStart`, `onStop` | no | Lifecycle hooks, given the script's context |
 | `pvpEngine` | no | Its bots spawn as PvP bots (a profile, kit and hotspot drawn, the kit worn) |
-| `progress(server)` | no | For a script deployed as a routine: given the bot's `sdk.server`, true when the bot is getting somewhere without moving, gaining or losing anything (a fight, for `pvp_fighter`), so the routine's stall check leaves it running |
+| `progress(server)` | no | For a script deployed as a routine: given the bot's `sdk`, true when the bot is getting somewhere without moving, gaining or losing anything (a fight, for `pvp_fighter`), so the routine's stall check leaves it running |
+| `onParams(ctx, changed, previous)` | no | Opt in to live parameter changes: when a plan changes the running script's arguments (`bot_plan params`, `update` with `applyToRuns`, `sdk.plan.setParams`, the agent MCP), `ctx.params` is updated in place and this is told which keys changed; the script keeps running, no restart. `liveParams: true` opts in without a hook (the script re-reads `ctx.params` each turn). Without either the script starts again with the new parameters; `restart: true` forces that. See [bot-scripts](agents/bot-scripts.md#how-a-plan-talks-to-a-running-script) |
 | `on` | no | Event handlers: `death`, `chat`, `privateMessage`, `tradeRequest`, `attacked`, `levelUp` |
 
 ### Three styles, one runtime
@@ -546,13 +548,13 @@ selection, timing, specs, freeze and kite, prayer review, food, loadouts, the re
 (avenge a killed bot, jump the next target, restock) and the fight chatter. One turn of it is
 `pvpTurn` (`scripts/pvp/PvpFight.BotScripts.js`), which the script's `tick` calls.
 `scripts/pvp/PvpRuntime.BotScripts.js` builds the engine: the BotScripts host hands it the bots'
-states and entries, and nothing else. The engine reads the game only through `sdk.server` and
+states and entries, and nothing else. The engine reads the game only through `sdk` and
 `sdk.data`, and acts on it only through clicks.
 
 **SDK only.** A bot script requires nothing but other bot scripts, the SDK (`plugins/player-sdk/`) and
 Node built-ins: no game classes, no `api.core`. Players and NPCs reach it
-as handles, opaque values only `sdk.server` reads (`sdk.server.hitpoints(handle)`,
-`sdk.server.target(handle)`). `tests/bot-scripts-sdk-only.test.cjs` holds every script to that.
+as handles, opaque values only `sdk` reads (`sdk.hitpoints(handle)`,
+`sdk.target(handle)`). `tests/bot-scripts-sdk-only.test.cjs` holds every script to that.
 Code outside the scripts that writes the engine's state (a minigame naming a bot's target) stores
 a handle (`BotServer.handleOf(player)`).
 
@@ -561,7 +563,7 @@ a handle (`BotServer.handleOf(player)`).
 or NPC, a spell on a player, the spec bar, the autocast selector, the run and auto-retaliate
 settings. A bot running `pvp_fighter` clicks through its script's SDK; the host's support turn
 (eating when hit, on any script) clicks through the bot's own client SDK
-(`sdk.server.client(handle)`).
+(`sdk.client(handle)`).
 
 **Same tick.** A tick script runs inside the bot's turn: the BotScripts host calls `tick` itself,
 in the bot's tick slot, and its SDK is immediate (each
@@ -569,10 +571,9 @@ click acts at once through the same handlers a player's turn uses, `sdk.sendNow`
 reads the result of a click in the same tick (a prayer switched on, a brew drunk), as it always
 has.
 
-**What is not a click.** Movement in a fight (combat steps, kiting, backsteps, roaming) goes
-through `sdk.server`'s bot-only movement (`queueRoute`, `holdMovement`, `resetMovement`): a walk
-click resets a player's combat (it does in OSRS, and in `NetworkBuilder.walk`), and the bots step
-in a fight without dropping their target. Gear after a death is re-loaded from the presets interface (`::presets`, the Load button; the kit itself is the account's, given at login by the plan or host),
+**Movement is clicks too.** A step, a flee, a kite is a walk click, standing still a click on the bot's own tile, following
+the Follow option. A walk click drops the fight as it does for a player (it does in OSRS and in `NetworkBuilder.walk`), so the
+brain attacks again on its next decision. The old bot-only movement (`queueRoute`, `holdMovement`, `resetMovement`, ...) throws for a script. Gear after a death is re-loaded from the presets interface (`::presets`, the Load button; the kit itself is the account's, given at login by the plan or host),
 account setup as at spawn.
 
 **Parity.** `tests/pvp-golden.test.cjs` plays fixed fight scenarios on real players and compares
@@ -591,25 +592,24 @@ store), `::bot skilling routine oak_trees pace human`. Its steps are in
 actions are clicks.
 
 - **Gather** (`InteractObject`): the tree's or rock's option (`sendInteractLoc`, "Chop down",
-  "Mine"). Targets come from `sdk.server.findObjects` and, out of live range,
+  "Mine"). Targets come from `sdk.findObjects` and, out of live range,
   `nearestIndexedObject` with `routeExists`; claims, skips and the far-spot walk are the step's own.
 - **Fish**: the spot's fishing option (`sendInteractNpc`) on a spot from
-  `sdk.server.npcClusters("fishingSpots")`; bait is account setup (`setup` with `ensure`, then `remove`).
+  `sdk.npcClusters("fishingSpots")`; bait is account setup (`setup` with `ensure`, then `remove`).
 - **Cook**: raw food used on a range or fire (`sendUseItemOnLoc`), the cook menu answered with
   `sendMakeItem`; with neither about, a log is chopped and lit (the tinderbox used on it).
 - **Light fire**: the tinderbox used on each log (`sendUseItemOnItem`) on a tile
-  `sdk.server.fireTileClear` allows.
+  `sdk.fireTileClear` allows.
 - **Smelt**: the furnace's Smelt click, then the bar in its menu.
 - **Bank**: the booth's Bank click, then the bank's deposit or withdraw clicks and Close.
 - **Sell**: Trade on a general store keeper, then the shop's Sell clicks.
 - **Drop**: Drop clicks, paced as a player's.
-- **Tools**: the axe or pickaxe (`sdk.server.bestTool`, then `setup` with `equipment`) and a tinderbox
+- **Tools**: the axe or pickaxe (`sdk.bestTool`, then `setup` with `equipment`) and a tinderbox
   (`setup` with `ensure`) are account setup, as at spawn. Resources never are: ores and logs come from
   gathering or the bank.
 
 `Routine.BotScripts.js` schedules the steps (choices, fallbacks, a stall check, human pacing).
-Movement to far spots stays `sdk.server`'s bot-only movement (`queueRoute`, `requestMove`), as for
-the PvP bots.
+Movement to far spots is walk clicks (`walkToward` in `Step.BotScripts.js`), as for the PvP bots.
 
 ## Living World
 
@@ -664,7 +664,5 @@ script, `stop_execution` ends it.
 1. `getNearby*` default to 15 tiles, with a `radius` option, as the MCP's `observe` does.
 2. `execute_code` and `run_plan` drive any player or bot; a bot's run is a takeover of its
    routine, through bot control (above), until it ends or is released.
-3. Movement in a PvP fight is `sdk.server`'s bot-only movement, not walk clicks: a walk click
-   resets the player's combat, so clicking would change how the bots fight (see PvP bots).
-4. Bots read the server, and act only through clicks: `sdk.server` is richer than a client's view,
-   but the only things it does are account setup and a bot's own movement requests.
+3. Movement in a PvP fight is walk clicks (see PvP bots); the bot-only movement requests throw for scripts.
+4. Bots read what a client sees and act only through clicks; account setup is the plan's.

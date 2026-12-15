@@ -17,13 +17,13 @@ const roam = {
   // Standing about is what it is for: never a stall.
   progress: () => true,
   onStart(ctx) {
-    const S = ctx.sdk.server;
+    const S = ctx.sdk;
     const at = S.location(S.self());
     const home = ctx.params.area ? { x: ctx.params.area.x, y: ctx.params.area.y, z: ctx.params.area.z ?? at.z } : at;
     ctx.roam = { home, nextAt: (ctx.nowMs ?? Date.now()) + Math.random() * 3000 };
   },
   tick(ctx) {
-    const S = ctx.sdk.server;
+    const S = ctx.sdk;
     const bot = S.self();
     const nowMs = ctx.nowMs ?? Date.now();
     const roaming = ctx.roam;

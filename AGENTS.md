@@ -70,11 +70,21 @@ Rules that follow, all enforced by tests:
   (`HACKS` in `Server.PlayerSdk.js`; the agent MCP and the bot host are not scripts). Walk, follow, attack and stand still
   are client clicks (`PvpEffects.walkToward / follow / attack / stand`, `walkToward` in the skilling steps).
   `tests/bot-scripts-no-server-hacks.test.cjs` also fails on any call in a script file (its fixture is `{}`).
-- **`sdk.server` is on its way out for scripts.** What is left in it is reads of game state and rules a client could
-  also see or work out (`location`, `inventory`, `hitpoints`, `canAttack`, ...), plus `client`, `forceChat` (speech) and
-  `setAttribute` (a script's own bookkeeping). The migration: those reads move into `sdk` (what a player sees); a fact no
-  player could know goes away or comes in as plan data. **Do not add to `sdk.server` for scripts**; add reads to `sdk`.
-- `sdk.server.setup` throws for scripts: a script never changes its account. It checks what it carries and fails or waits.
+- **There is no `sdk.server`.** A script is given `sdk` and nothing else; the reads it needs are methods of `sdk`
+  itself (`sdk.location(h)`, `sdk.inventory(h)`, `sdk.hitpoints(h)`, `sdk.canAttack(h)`, ...), and the SDK has only
+  what a client could see or work out, plus the client's actions. `sdk.plan` throws for a script; `sdk.admin` (setup,
+  spawning, acting on any player) belongs to the agent MCP's code alone and throws for a script. Which names are
+  client reads is `CLIENT_READS` in `server/plugins/player-sdk/Reads.PlayerSdk.js`; **add a new read to `sdk`
+  only if a player could see it** (a test classifies every method). `tests/player-sdk-surface.test.cjs` fails when a
+  script names `sdk.plan`, `sdk.admin`, `sdk.server` or an own-player hack, and when a BotServer method is not classified.
+- **Facts no client could know** (is that player a bot, which instance, who damaged whom, the server's NPC spawn
+  lists) are `HIDDEN_READS`: **not on `sdk`**. A few scripts still use them through `withHidden(sdk)`; that is a debt,
+  listed in `tests/fixtures/script-hidden-reads.json`, which **can only shrink**. Do not add to it: take the fact as a
+  plan parameter, have the plan tell the bots through a game channel, or use the client-visible equivalent.
+- **A plan talks to a running script**: `sdk.plan` changes a running script's arguments (`bot_plan params`, a row's
+  `params` on a live edit with `applyToRuns`), and a script that declares `onParams`/`liveParams` takes them mid-run without restarting (any other restarts; `restart: true` forces it; `tests/live-params.test.cjs`); the plan also sends chat, clan chat and trades. That is
+  how hidden information, a new target or a changed goal reaches a script without the script being able to ask the server.
+- `sdk.admin.setup` throws for scripts: a script never changes its account. It checks what it carries and fails or waits.
 - A script that wants something only a hack gives: **do not write the hack.** Move it to the plan (setup, a trigger, a
   parameter), or make the script play to get it. If neither is possible, the feature does not belong in a bot yet.
 
@@ -88,7 +98,7 @@ Anything a player (a bot or a real account) does on its own is a bot script, bui
 player SDK only, and it lives only in `plugins/bots`: content (minigames, quests, skills)
 never gets bot brains, bot hooks, bot checks or bot spawning; bots play it as players do.
 **One script = one player's brain**: a script reads anything but acts only on the player it runs on
-(enforced: `sdk.server` actions on another player throw), so every script also works on your own
+(enforced: a script's own-player server throws on another player), so every script also works on your own
 player; bots that cooperate share data and each acts on its own turn.
 **Deployment lives only in plans and `sdk.plan`** (hard rule): who runs what, where and when is a
 plan (its data and its trigger), carried out by `sdk.plan` (`server/plugins/player-sdk/plan/`); the
@@ -111,15 +121,15 @@ lists in `::bots` and the panel group plans by it. A new script ships its `<scri
 [bot-scripts.md](server/docs/agents/bot-scripts.md#where-does-it-go-the-boundary-read-this-before-you-write-anything))**: a
 *script* (JS, `plugins/bots/bot-scripts`) is what one player does, reactively; a *plan* is **JSON only**, one file per plan in
 `plugins/bots/plans` (who plays what, how many, where, with what setup, when: rows, variables, a `trigger` that uses the built-in
-`fill-areas` with its `args`); *`sdk.plan`* is the machinery that runs plans; `sdk.*`/`actions.*` is what a script may call (`sdk.server` only for what is still on the shrinking legacy list above).
+`fill-areas` with its `args`); *`sdk.plan`* is the machinery that runs plans; `sdk.*`/`actions.*` is what a script may call (and nothing else).
 No `.js` beside a plan, no plan logic in a script, no bot-playing logic in a trigger. Most new bots are data or parameters of an
 existing script, not new code. **Extend the SDK only when nothing existing can be composed to do it, once, in the one right part, by
 extending an existing call before adding a near copy, and always backward compatible** (every existing script, plan and saved plan keeps
 working), with a test and a regenerated `API.md`. When the plan engine cannot say what you need (follow a named player, a second wave after
 half the first is gone), extend `sdk.plan` with a general optional argument other plans could use, never a script, never code beside the plan.
-**Where a call belongs**: `sdk.*` is what a client sees and clicks, `sdk.server` is server facts and
-actions on the script's own player, `sdk.plan` is everything about who plays what, where and when
-(bot orchestration included); never plan logic in `sdk.server`, and scripts stay reactive
+**Where a call belongs**: `sdk.*` is what a client sees and clicks (there is no `sdk.server`), `sdk.plan` is everything
+about who plays what, where and when (bot orchestration, setup mid-run, params and chat to running scripts), `sdk.admin` is the
+agent MCP's; never plan logic in `sdk`, and scripts stay reactive
 ([the table](server/docs/agents/bot-scripts.md#when-to-extend-the-sdk-and-which-part)).
 **No bot state in separate files (hard rule)**: a bot's account, levels, Living World life and a player's
 favourites are saved players and persisted player attributes (a plan row with `persistent: true`, a setup

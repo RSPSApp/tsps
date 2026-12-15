@@ -32,8 +32,8 @@ root/server AGENTS.md and [server/docs/agents/bot-scripts.md](../../../server/do
    - Identify objects and NPCs by name from the cache, not by the logged index or coordinates:
      indexes change and the script must work from another position.
 3. **Find what is missing and extend the SDK**, as the guide's "When to extend the SDK" says: a
-   missing read or click goes into `sdk.*`, a repeated sequence into `actions.*`, a fact no client could
-   know into `sdk.server.*`. A client message with no `send*` yet is usually the gap: add the `send*`
+   missing read or click goes into `sdk.*`, a repeated sequence into `actions.*`; a fact no client could
+   know is plan data (a parameter or a chat message), never an `sdk` read. A client message with no `send*` yet is usually the gap: add the `send*`
    next to the others (the decoded message is in `server/src/main/typescript/elvarg/net/protocol/ClientProtocol.ts`),
    regenerate `plugins/player-sdk/API.md`, test it.
 4. **Turn the sequence into a loop with conditions**, not a replay: wait on state (`waitForSettle`,

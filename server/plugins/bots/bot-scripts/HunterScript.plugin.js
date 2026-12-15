@@ -1,4 +1,5 @@
 "use strict";
+const { withHidden } = require("../../player-sdk/Reads.PlayerSdk");
 
 // Bot script: trap birds with snares or chinchompas with box traps. At the nearest place the creature lives it
 // lays as many traps as its Hunter level allows on free tiles, resets each one that caught something or failed
@@ -63,7 +64,7 @@ async function tend(ctx, traps, spot, creature) {
 
 async function run(ctx) {
   const { sdk, actions, params, log, state } = ctx;
-  const S = sdk.server;
+  const S = withHidden(sdk);
   const self = S.self();
   const level = S.maxLevel(self, "hunter");
   const creature = chooseCreature(level, params.creature);

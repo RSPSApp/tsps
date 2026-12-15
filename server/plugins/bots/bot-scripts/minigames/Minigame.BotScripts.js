@@ -35,6 +35,7 @@ const { setModePvp, createPvpBehaviorState } = require("../BotState.BotScripts")
 const { pickTierKit, TIER_BANDS, TIER_PROFILE_IDS } = require("../pvp/PvpTierLoadouts.BotScripts");
 const { getKit, kitCombatLevel } = require("../pvp/PvpKits.BotScripts");
 const { assignPvpMetadata, buildPvpMetadata, getPvpProfile } = require("../pvp/PvpAssignment.BotScripts");
+const { withHidden } = require("../../../player-sdk/Reads.PlayerSdk");
 
 const DEFAULT_HOLD_MS = 2 * 60 * 1000;
 const WALK_RETRY_MS = 600;
@@ -46,7 +47,7 @@ function same(a, b) {
 
 /** The inventory slot holding `item` (an id or a name), or -1. */
 function slotOf(ctx, item) {
-  const S = ctx.sdk.server;
+  const S = withHidden(ctx.sdk);
   if (typeof item === "number") return S.inventorySlot(S.self(), item);
   const found = ctx.sdk.findInventoryItem(new RegExp(`^${String(item).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"));
   return found ? found.slot : -1;
@@ -54,7 +55,7 @@ function slotOf(ctx, item) {
 
 /** The PvP engine fights `target`: its state is pointed at it (as a bot that picked the fight). */
 function fight(ctx, order, nowMs) {
-  const S = ctx.sdk.server;
+  const S = withHidden(ctx.sdk);
   const { player, state } = ctx.minigame;
   if (!order.target || !S.online(order.target)) return undefined;
   if (!state.pvp) state.pvp = createPvpBehaviorState();
@@ -87,7 +88,7 @@ function travel(ctx, order) {
 }
 
 function useItem(ctx, order) {
-  const S = ctx.sdk.server;
+  const S = withHidden(ctx.sdk);
   const slot = slotOf(ctx, order.item);
   if (slot < 0) return;
   const on = order.on;
@@ -99,7 +100,7 @@ function useItem(ctx, order) {
 
 /** Carries out one order. Returns "stop" when the bot's game is over, "failed" if it cannot play. */
 function perform(ctx, order, nowMs) {
-  const S = ctx.sdk.server;
+  const S = withHidden(ctx.sdk);
   if (order.do !== "travel") ctx.minigame.travel = null;
   if (order.do !== "walk") ctx.minigame.walkingTo = null;
   switch (order.do) {
@@ -213,7 +214,7 @@ function defineMinigameScript({ id, name, description, params = {}, prepare, ent
     // A game has its waits (a waiting area, a countdown): never a stall.
     progress: () => true,
     onStart(ctx) {
-      const S = ctx.sdk.server;
+      const S = withHidden(ctx.sdk);
       const player = S.self();
       // A bot the host logged in has its PvP state; any other player (yours) gets one for the run.
       const { state, adopted } = pvpStateFor(S, player);
@@ -247,7 +248,7 @@ function defineMinigameScript({ id, name, description, params = {}, prepare, ent
     },
     onStop(ctx) {
       if (ctx?.minigame) PvpEffects.unbindSdk(ctx.minigame.player, ctx.sdk);
-      if (ctx?.minigame?.adopted) releasePvpState(ctx.sdk.server.name(ctx.minigame.player), ctx.minigame.state);
+      if (ctx?.minigame?.adopted) releasePvpState(ctx.sdk.name(ctx.minigame.player), ctx.minigame.state);
     },
   };
 }
@@ -324,7 +325,7 @@ function answerDialog(sdk, wanted = []) {
 function findsToWear(sdk, { skipSlots = ["weapon", "shield", "ammunition"] } = {}) {
   const slots = sdk.data.slots;
   const skip = new Set(skipSlots.map((name) => slots[name]));
-  const worn = sdk.server.equipment(sdk.server.self());
+  const worn = sdk.equipment(sdk.self());
   const taken = new Set();
   const wanted = [];
   for (const item of sdk.getInventory()) {

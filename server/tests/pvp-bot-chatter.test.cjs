@@ -50,7 +50,7 @@ function harness(t) {
   let now = 1000;
   t.mock.method(Date, 'now', () => now);
   const styles = new Map([[CombatType.MELEE, 'melee'], [CombatType.RANGED, 'ranged'], [CombatType.MAGIC, 'magic']]);
-  // The sdk.server the chatter reads its players through, over the fake players below.
+  // The sdk.admin the chatter reads its players through, over the fake players below.
   Chatter.registerPvpChatter({
     on: (name, handler) => events.set(name, handler),
     every: (ticksBetween, fn) => { ticks.push(fn); return () => {}; },
@@ -628,7 +628,7 @@ for (const [name, botDamage, humanDamage, otherDamage, canEngage, taunts] of [
     const engage = t.mock.method(policy, 'engageImmediately', () => canEngage);
     const lines = [];
     t.mock.method(bot, 'forceChat', line => lines.push(line));
-    // The policy hears the death as sdk.server does: player handles.
+    // The policy hears the death as sdk.admin does: player handles.
     const { BotServer: Handles } = require('../plugins/player-sdk/Server.PlayerSdk');
     policy.handle({ killer: Handles.handleOf(killer), victim: Handles.handleOf(victim), nowMs: 1000 });
     // The death only queues the reaction: the bot reacts on its own turn (one script = one

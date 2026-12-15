@@ -2,7 +2,7 @@
 
 // The PvP engine the pvp_fighter script runs on: one controller for every PvP bot, the reactions
 // to a kill (avenge a killed bot, jump the next target, restock after a kill) and the fight chatter.
-// The bots plugin hands it the bots' states; everything else it reads through sdk.server.
+// The bots plugin hands it the bots' states; everything else it reads through sdk.
 
 const { PvpController } = require("./PvpController.BotScripts");
 const { handleOf } = require("../../../player-sdk/Handles.PlayerSdk");
@@ -81,7 +81,7 @@ function markReplenish({ killer, victim }, S) {
 }
 
 /**
- * Subscribes the engine to the world (sdk.server events): the kill reactions and the chatter.
+ * Subscribes the engine to the world (sdk events): the kill reactions and the chatter.
  * Returns a function that stops the chatter.
  */
 function startPvpWorld(S) {

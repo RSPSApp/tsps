@@ -1,7 +1,7 @@
 "use strict";
 
 // sdk.plan: every deployment, and nothing else does any. A bot script is one player's brain (plain
-// sdk.* for what its client sees and sends, sdk.server for itself); sdk.plan is everything about
+// sdk.* for what its client sees and sends, sdk.admin for itself); sdk.plan is everything about
 // which players run which script, where and when:
 //
 //   plans       list, get, save, update, remove, preview, parameters, players
@@ -216,9 +216,10 @@ function saveRun(run, { id, name, description, category } = {}) {
  * New script parameters for a run (`castle-wars_1`) or every copy of a plan, live: its bots' scripts start again with them,
  * and the run's rows carry them so the bots a trigger logs in later get them too. `rows` (indexes) limits it to those rows,
  * `bots` (names) to those bots (then the run's rows stay as they are); they merge with the current ones unless `replace`.
- * The saved plan is not changed. A player the run only plays a script on (not a bot) is reported in `skipped`.
+ * A script that takes parameters live (`onParams`/`liveParams`) keeps running and is told what changed; others start again
+ * (all of them with `restart: true`). The saved plan is not changed. A player the run only plays a script on (not a bot) is reported in `skipped`.
  */
-function setParams(id, { params = {}, rows, bots, replace = false } = {}) {
+function setParams(id, { params = {}, rows, bots, replace = false, restart = false } = {}) {
   if (!params || typeof params !== "object" || Array.isArray(params)) fail("params is an object");
   const found = Plans.instancesOf(id);
   if (!found.length) fail(`No run '${id}' (a run is named like castle-wars_1; bot_plan get lists them)`);
@@ -234,7 +235,7 @@ function setParams(id, { params = {}, rows, bots, replace = false } = {}) {
     for (const bot of record.bots) {
       if (!chosen(record.rowOf.get(bot)) || (wantedBots && !wantedBots.has(bot.toLowerCase()))) continue;
       try {
-        need().setParams(bot, params, replace);
+        need().setParams(bot, params, replace, restart);
         result.changed.push(bot);
       } catch (error) {
         result.skipped.push({ name: bot, reason: error.message });

@@ -1,0 +1,110 @@
+{
+  "AgilityScript.plugin.js": [
+    "agilityCourses"
+  ],
+  "BossScript.plugin.js": [
+    "npcClusters"
+  ],
+  "CombatScript.plugin.js": [
+    "npcClusterKeys",
+    "npcClusters"
+  ],
+  "HunterScript.plugin.js": [
+    "npcClusters"
+  ],
+  "MahoganyHomesScript.plugin.js": [
+    "mahoganyContract",
+    "npcClusters"
+  ],
+  "NexTeammateScript.plugin.js": [
+    "instance",
+    "nexFight"
+  ],
+  "QuestScript.plugin.js": [
+    "ask"
+  ],
+  "SlayerScript.plugin.js": [
+    "npcClusters",
+    "slayerTaskMonsters"
+  ],
+  "ThievingScript.plugin.js": [
+    "npcClusters"
+  ],
+  "living/Places.LivingWorld.js": [
+    "npcClusters"
+  ],
+  "minigames/LastManStanding.BotScripts.js": [
+    "instance"
+  ],
+  "minigames/Minigame.BotScripts.js": [
+    "instance"
+  ],
+  "minigames/PestControl.BotScripts.js": [
+    "instance"
+  ],
+  "minigames/SoulWars.BotScripts.js": [
+    "instance"
+  ],
+  "pvp/AvengeOpponentPolicy.BotScripts.js": [
+    "instance",
+    "isBot",
+    "owner",
+    "recentDamagers"
+  ],
+  "pvp/EatFoodActionNode.BotScripts.js": [
+    "hitpointsAfterPendingDamage",
+    "timerActive"
+  ],
+  "pvp/PvpChatter.BotScripts.js": [
+    "every",
+    "isBot",
+    "on"
+  ],
+  "pvp/PvpCombatExecutionNode.BotScripts.js": [
+    "timerActive"
+  ],
+  "pvp/PvpController.BotScripts.js": [
+    "instance",
+    "isBot"
+  ],
+  "pvp/PvpDefensiveActionNode.BotScripts.js": [
+    "config",
+    "worldTag"
+  ],
+  "pvp/PvpFreezeAndKiteNode.BotScripts.js": [
+    "timerActive",
+    "timerTicksLeft"
+  ],
+  "pvp/PvpJumpKilledTargetNode.BotScripts.js": [
+    "damagedBy"
+  ],
+  "pvp/PvpJumpOnKillPolicy.BotScripts.js": [
+    "instance",
+    "isBot",
+    "recentDamagers"
+  ],
+  "pvp/PvpLoadoutPolicy.BotScripts.js": [
+    "isBot"
+  ],
+  "pvp/PvpPressureCombatPolicy.BotScripts.js": [
+    "hitpointsAfterPendingDamage",
+    "timerActive"
+  ],
+  "pvp/PvpRuntime.BotScripts.js": [
+    "isBot",
+    "on"
+  ],
+  "pvp/PvpSeekIndex.BotScripts.js": [
+    "realPlayersInWilderness"
+  ],
+  "pvp/PvpTargetFilters.BotScripts.js": [
+    "instance",
+    "isBot"
+  ],
+  "skilling/Fish.BotScripts.js": [
+    "npcClusters"
+  ],
+  "skilling/SellItems.BotScripts.js": [
+    "npcClusters"
+  ]
+}

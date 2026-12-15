@@ -19,7 +19,7 @@ function computeEatThreshold(maxHp, eatAtHpRatio, isF2p) {
     : Math.max(1, Math.ceil(maxHp * eatAtHpRatio));
 }
 
-/** The inventory slots that hold food (items as sdk.server.inventory gives them). */
+/** The inventory slots that hold food (items as sdk.inventory gives them). */
 function findFoodSlots(items) {
   return items
     .map((item, slot) => (data().isFood(item?.id) ? slot : -1))

@@ -1,3 +1,4 @@
+const fakeServer = require("./helpers/fake-server.cjs");
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const Scripts = require('../plugins/player-sdk/Script.PlayerSdk');
@@ -8,7 +9,7 @@ test('it restocks, walks to the boss, prays, fights and prays off, once per kill
   let food = 0;
   const sdk = {
     async waitForTicks() {}, countInventoryItems: () => food, findInventoryItem: () => null,
-    server: { self: () => 'me', location: () => ({ x: 1, y: 1, z: 0 }), npcClusters: (kind, names) => { calls.push(['clusters', kind, names]); return [{ x: 2990, y: 3380, z: 0 }]; } },
+    ...fakeServer({ self: () => 'me', location: () => ({ x: 1, y: 1, z: 0 }), npcClusters: (kind, names) => { calls.push(['clusters', kind, names]); return [{ x: 2990, y: 3380, z: 0 }]; } }),
   };
   const actions = {
     async openBank() { calls.push(['bank']); return { success: true }; },

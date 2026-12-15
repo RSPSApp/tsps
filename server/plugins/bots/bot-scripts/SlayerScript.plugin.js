@@ -1,10 +1,11 @@
 "use strict";
+const { withHidden } = require("../../player-sdk/Reads.PlayerSdk");
 
 // Bot script: Slayer. Gets a task from the best Slayer master the bot qualifies for (the master's
 // own Assignment option and dialogue, as a player does), walks to the nearest spawns of the task
 // monster and kills them with train_combat until the game says the task is done, then goes back for
 // the next. Through the player SDK only; the monsters' places come from the world's NPC spawns
-// (sdk.server.npcClusters).
+// (sdk.npcClusters).
 
 // Masters, the strongest first: the combat level each asks for and where to stand to talk to them.
 const MASTERS = [
@@ -79,13 +80,13 @@ const TASK_MONSTERS = {
 };
 
 function targetsOf(sdk, task) {
-  const listed = sdk.server.slayerTaskMonsters?.(task.name) ?? [];
+  const listed = withHidden(sdk).slayerTaskMonsters?.(task.name) ?? [];
   if (listed.length) return listed;
   return TASK_MONSTERS[task.name.toLowerCase()] ?? monsterNames(task.name);
 }
 
 async function walkToMonster({ sdk, actions, log }, task) {
-  const S = sdk.server;
+  const S = withHidden(sdk);
   const at = { ...S.location(S.self()), z: 0 }; // spawns are on the ground plane; a bot upstairs walks down
   let spots = S.npcClusters("slayerTask", [task.name.toLowerCase()], at);
   if (!spots.length) spots = S.npcClusters("attackableNames", targetsOf(sdk, task), at);

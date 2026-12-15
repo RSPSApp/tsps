@@ -1,7 +1,7 @@
 "use strict";
 
 // Bot-only movement requests: a bot asks for a walk to a tile, and its next turns walk it there in
-// route segments (long walks follow a planned route past fences and rivers). sdk.server's
+// route segments (long walks follow a planned route past fences and rivers). sdk.admin's
 // queueRoute, requestMove, pendingMove and clearMove are this module.
 
 const { core } = require("./Core.PlayerSdk");

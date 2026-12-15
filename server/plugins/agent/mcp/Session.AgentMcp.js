@@ -28,7 +28,7 @@ module.exports = function registerSessionTools(ctx) {
       }
       let applied;
       if (setup) {
-        // The shared account setup (plugins/accounts/setup), the same one ::commands and sdk.server.setup use:
+        // The shared account setup (plugins/accounts/setup), the same one ::commands and sdk.admin.setup use:
         // no bot host or plan involved, this is a plain player.
         const { planSetup, applySetup, describeSetup } = require("../../accounts/setup/Setup.AccountSetup");
         const plans = (Array.isArray(setup) ? setup : [setup]).map((each) => planSetup(each, core));

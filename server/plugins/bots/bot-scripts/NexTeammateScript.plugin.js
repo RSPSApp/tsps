@@ -1,4 +1,5 @@
 "use strict";
+const { withHidden } = require("../../player-sdk/Reads.PlayerSdk");
 
 // Bot script: a Nex teammate. It waits in the Ancient Prison's safe room for its owner, follows them through the
 // Ancient Barrier (the public chamber, or the owner's private fight, which it joins by name: the owner must have it
@@ -18,7 +19,7 @@ const targetFor = (fight) => fight?.mage ?? "Nex";
 
 /** Follows the owner through the barrier: Pass (normal) into the public chamber, Pass (private) and Join their fight. */
 async function followIn({ sdk, actions, params, log }, owner) {
-  const S = sdk.server;
+  const S = withHidden(sdk);
   await actions.walkTo(BARRIER.x, BARRIER.y, 2);
   const barrier = sdk.findNearbyLoc(/^Ancient Barrier$/i, { radius: 6 });
   if (!barrier) throw new Error("No Ancient Barrier here (the bot is not in the Ancient Prison)");
@@ -37,7 +38,7 @@ async function followIn({ sdk, actions, params, log }, owner) {
 
 /** One turn of the fight: prayers, eating and drinking, and the right target. */
 async function fightTurn({ sdk, actions, params }, fight) {
-  const S = sdk.server;
+  const S = withHidden(sdk);
   const self = S.self();
   const me = sdk.getPlayer();
   const protect = protectionFor(fight.phase);
@@ -55,12 +56,12 @@ async function fightTurn({ sdk, actions, params }, fight) {
 
 async function run(ctx) {
   const { sdk, params, log } = ctx;
-  const S = sdk.server;
+  const S = withHidden(sdk);
   const self = S.self();
   if (!params.owner) throw new Error("A Nex teammate needs an owner (the player it fights for)");
   log(`Waiting for ${params.owner} at the Ancient Barrier`);
   for (;;) {
-    const owner = S.player(params.owner);
+    const owner = S.playerNamed(params.owner);
     if (!owner) return "stop"; // its player logged out: so does it
     const fight = S.nexFight(self);
     if (fight) {

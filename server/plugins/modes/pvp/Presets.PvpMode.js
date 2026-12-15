@@ -707,7 +707,7 @@ function openPresetInterface(player, preset = null) {
 }
 
 /**
- * `server`: a kit the server hands out (the player SDK's `sdk.server.applyKit`, which bot scripts
+ * `server`: a kit the server hands out (the player SDK's `sdk.admin.applyKit`, which bot scripts
  * use to gear up), not one the player loads: it skips the Wilderness, busy, bank and wear checks,
  * and its items are plain ones rather than preset copies. The player's choice, not who they are.
  */

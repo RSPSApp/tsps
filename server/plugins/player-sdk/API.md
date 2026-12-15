@@ -291,11 +291,11 @@
 | `takeMessages()` | Game messages since the last call, each once (the MCP's per-call view). |
 | `takeClient()` | Client updates since the last call (the MCP's per-call view). |
 
-## sdk.server: server facts and actions (bot-only)
+## sdk.admin: server facts and actions (bot-only)
 
-A bot script's SDK has `sdk.server` (the bot-script runtime grants it, on its own player only). Code the agent MCP runs
+A bot script's SDK has `sdk.admin` (the bot-script runtime grants it, on its own player only). Code the agent MCP runs
 (`execute_code`, `interject`, drafts) has it on any player. The MCP's player tools, sdk:create and sandboxed code get a
-client's SDK, where reading `sdk.server` throws.
+client's SDK, where reading `sdk.admin` throws.
 Reads take any player or NPC; actions that change the game are a bot's own account setup
 (a kit, a spawn). Everything a bot does in the game still goes through `sdk.send*` clicks.
 
@@ -313,7 +313,7 @@ Reads take any player or NPC; actions that change the game are a bot's own accou
 | `static handleOf(player)` | The handle of a game player (the SDK's own use: the runtime hands scripts handles). |
 | `static playerOf(handle)` | The game player behind a handle (the SDK's own use). |
 | `self()` | This bot's own handle. |
-| `player(name)` | The handle of the player online by that name, or null. |
+| `playerNamed(name)` | The handle of the player online by that name, or null. |
 | `name(handle)` | A player's username. |
 | `isBot(handle)` | Whether the player is a bot. |
 | `index(handle)` | The player's (or NPC's) index in the world's list, as a client addresses it in a click. |

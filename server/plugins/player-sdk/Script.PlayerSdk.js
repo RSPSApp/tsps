@@ -41,7 +41,7 @@ function checkParamSpec(name, spec) {
 /**
  * Declare a bot script. Returns the frozen definition plugins register.
  * `{ id, name, description, members?, params?, tasks? | run? | tick?, onStart?, onStop?, progress? }`
- * `progress(server)`, for a script deployed as a routine, given the bot's sdk.server: true when the bot is getting somewhere
+ * `progress(server)`, for a script deployed as a routine, given the bot's sdk.admin: true when the bot is getting somewhere
  * though it has not moved, gained or lost anything (in a fight, say), so the routine's stall check
  * leaves it running. A script has no `setup`: the account a bot starts with (skills, items, quests...) is a plan's,
  * the script's default plan (`default-<id>` in the shipped plans) and the row that deploys it.
@@ -62,7 +62,7 @@ function defineBotScript(definition) {
   if (styles.length !== 1) fail(`Script ${id} needs exactly one of tasks, run, tick or next`);
   if (definition.accounts !== undefined) fail(`Script ${id}: a script does not say who logs in; a plan row does (persistent saved accounts, a setup generate)`);
   if (definition.traits !== undefined && (!Array.isArray(definition.traits) || definition.traits.some((key) => !(key in params)))) fail(`Script ${id}: traits are names of its parameters`);
-  for (const hook of ["next", "turn", "leave"]) {
+  for (const hook of ["next", "turn", "leave", "onParams"]) {
     if (definition[hook] !== undefined && typeof definition[hook] !== "function") fail(`Script ${id}: ${hook} must be a function`);
   }
   if (tasks !== undefined && (!Array.isArray(tasks) || !tasks.length
@@ -144,6 +144,24 @@ function resolveParams(script, given = {}, options = {}) {
   return Object.fromEntries(Object.entries(script.params).map(([key, spec]) => [key, coerceParam(key, spec, given[key], options)]));
 }
 
+/**
+ * Changes a running script's arguments without restarting it: `given` replaces the run's parameters (checked,
+ * defaults filled); `ctx.params` is updated in place and the script's `onParams(ctx, changed, previous)` hook is
+ * told which changed. Only a script that declares `onParams` (or `liveParams: true`, re-reading `ctx.params`
+ * itself each turn) takes it; returns false for any other (the host then restarts it, as before) and for a run
+ * that is not going.
+ */
+function applyLiveParams(execution, given) {
+  const live = execution?.status === "running" ? execution.live : null;
+  if (!live || (!live.script.onParams && live.script.liveParams !== true)) return false;
+  const next = resolveParams(live.script, given);
+  const previous = { ...live.ctx.params };
+  const changed = Object.keys(next).filter((key) => JSON.stringify(next[key]) !== JSON.stringify(previous[key]));
+  for (const key of changed) live.ctx.params[key] = next[key];
+  if (changed.length) live.script.onParams?.(live.ctx, changed, previous);
+  return true;
+}
+
 /** `name value` text (as typed in the ::bots prompt) applied onto earlier overrides. */
 function parseParamText(script, text, previous = {}) {
   const input = String(text ?? "").trim();
@@ -177,7 +195,7 @@ function runScript(script, options) {
   // The whole run is its player's turn: shared modules asking turnServer() get this script's own
   // server, which acts only on this player (one script = one player's brain).
   const sdk = options.sdk;
-  return asTurn(() => (sdk?.allowServer ? sdk.server : null), () => runScriptHere(script, options));
+  return asTurn(() => (sdk?.allowServer ? require("./Sdk.PlayerSdk").serverViewOf(sdk) : null), () => runScriptHere(script, options));
 }
 
 async function runScriptHere(script, { sdk, actions, log, state, params = {}, lookup, depth = 0, until = Infinity, username = null }) {
@@ -192,6 +210,8 @@ async function runScriptHere(script, { sdk, actions, log, state, params = {}, lo
     },
   };
   const over = () => Date.now() >= until;
+  // The plan can change this run's arguments while it runs (applyLiveParams), for a script that opts in.
+  if (!depth && sdk?.execution) sdk.execution.live = { script, ctx };
   await script.onStart?.(ctx);
   try {
     if (script.style === "run") return await script.run(ctx);
@@ -339,5 +359,5 @@ const BUILTIN_SCRIPTS = [combo];
 
 module.exports = {
   defineBotScript, resolveParams, coerceParam, choiceKey, parseParamText, describeParams, runScript, parseSteps,
-  collectScripts, listScripts, getScript, resetScripts, defineDraft, removeDraft, COLLECT_EVENT, ExecutionStopped,
+  applyLiveParams, collectScripts, listScripts, getScript, resetScripts, defineDraft, removeDraft, COLLECT_EVENT, ExecutionStopped,
 };

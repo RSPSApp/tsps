@@ -5,7 +5,7 @@
 // where a player could not, so the bot stops testing the game. This test is the ratchet that keeps the hacks from
 // spreading: tests/fixtures/script-server-hacks.json lists the hack calls that still exist (file -> methods). A script
 // may not use a hack that is not listed, and a listed hack that is gone must be deleted from the list. The list only
-// shrinks; the end state is `{}`, and then `sdk.server` is gone from scripts.
+// shrinks; the end state is `{}`, and then `sdk.admin` is gone from scripts.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -13,7 +13,7 @@ const { test } = require("node:test");
 
 const ROOT = path.join(__dirname, "..", "plugins", "bots", "bot-scripts");
 const BASELINE = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "script-server-hacks.json"), "utf8"));
-/** sdk.server methods that change the player's own game state without a client action (PLAYER_ACTIONS but `client`, `setAttribute` and `forceChat`). */
+/** sdk.admin methods that change the player's own game state without a client action (PLAYER_ACTIONS but `client`, `setAttribute` and `forceChat`). */
 const HACKS = ["clearSpells", "cancelSpecial", "holdMovement", "resetCombat", "clearUnderAttack", "clearDamageMap", "setCombatFollowing",
   "setInteraction", "faceNobody", "clearInteraction", "setFollowing", "queueRoute", "requestMove", "dispatchMove", "clearMove",
   "stopWalking", "resetMovement", "approachObject", "approachBlockedObject"];

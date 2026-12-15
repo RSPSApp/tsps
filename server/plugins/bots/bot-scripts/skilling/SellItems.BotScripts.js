@@ -12,7 +12,7 @@ const OPEN_WAIT_MS = 6000;
 const SELL_MOST = 50;
 
 /**
- * Walks to the nearest general store keeper (sdk.server's NPC clusters: no hard-coded store
+ * Walks to the nearest general store keeper (sdk's NPC clusters: no hard-coded store
  * locations) and sells the listed items with the shop's Sell clicks: prices, stock and coins as
  * for a player. Unsellable leftovers stay.
  */

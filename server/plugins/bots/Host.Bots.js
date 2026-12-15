@@ -104,7 +104,7 @@ function newEntry(player, script, params, { home, source, setup }) {
   }
   script.prepare?.({ state, params });
   player.setAttribute(PARAMS_ATTRIBUTE, params);
-  // A bot with an `owner` (follow_player) belongs to that player: sdk.server.owner, its kills' blood money.
+  // A bot with an `owner` (follow_player) belongs to that player: sdk.admin.owner, its kills' blood money.
   player.setAttribute(ATTR_BOT_OWNER, typeof params.owner === "string" && params.owner ? params.owner : null);
   const entry = {
     player, username, state, script, action: script.style === "director" ? null : scriptAction(script, createSdk),

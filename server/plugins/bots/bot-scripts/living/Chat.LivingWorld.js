@@ -3,9 +3,9 @@
 // What the Living World's bots in the game say (data/phrases.json): mostly nothing, as in public
 // chat; now and then a line about what they are doing or where they are, their own level-ups, a
 // "gz" from those around, a greeting when they log in. Said with the client's public-chat message
-// (sdk.server.client(bot).say), as a player types it.
+// (sdk.client(bot).say), as a player types it.
 
-const { worldServer } = require("../../../player-sdk/Server.PlayerSdk");
+const { worldView } = require("../../../player-sdk/Handles.PlayerSdk");
 const D = require("./Data.LivingWorld");
 const { distance } = require("./Places.LivingWorld");
 
@@ -41,7 +41,7 @@ function createChat({ near, log = () => {} }) {
 
   function say(handle, text) {
     if (!handle || !text) return;
-    lines.set(worldServer().name(handle).toLowerCase(), String(text).slice(0, 80));
+    lines.set(worldView().name(handle).toLowerCase(), String(text).slice(0, 80));
   }
 
   /** On a bot's own turn: it says the line the world gave it, if any. */
@@ -60,9 +60,9 @@ function createChat({ near, log = () => {} }) {
 
   /** Each live bot: its level-ups (and gz from those near), now and then a line. */
   function tick() {
-    const server = worldServer();
+    const server = worldView();
     const entries = [...near.live.values()];
-    const handles = new Map(entries.map((entry) => [entry, server.player(entry.profile.name)]));
+    const handles = new Map(entries.map((entry) => [entry, server.playerNamed(entry.profile.name)]));
     for (const entry of entries) {
       const handle = handles.get(entry);
       if (!handle) continue;
@@ -92,7 +92,7 @@ function createChat({ near, log = () => {} }) {
 
   /** A greeting as it logs in, now and then. */
   function greet(profile) {
-    if (Math.random() < 0.2) say(worldServer().player(profile.name), D.pick(phrases().greetings ?? []));
+    if (Math.random() < 0.2) say(worldView().playerNamed(profile.name), D.pick(phrases().greetings ?? []));
   }
 
   return { tick, greet, say, speak };

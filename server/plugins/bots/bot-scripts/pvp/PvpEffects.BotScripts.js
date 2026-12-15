@@ -34,7 +34,7 @@ function boundSdk(player) {
   return boundSdks.get(handleOf(player)) ?? null;
 }
 
-/** The SDK the bot clicks through: its script's, else the server bot's own client (sdk.server.client). */
+/** The SDK the bot clicks through: its script's, else the server bot's own client (sdk.client). */
 function sdkFor(player) {
   return boundSdks.get(handleOf(player)) ?? server().client(player);
 }

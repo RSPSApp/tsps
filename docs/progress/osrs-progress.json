@@ -53096,7 +53096,9 @@
             "server/plugins/interface/Emotes.plugin.js",
             "server/plugins/items/HolidayToys.plugin.js",
             "server/plugins/world/HolidayRewards.plugin.js",
-            "docs/holiday-reward-retrieval.md"
+            "docs/holiday-reward-retrieval.md",
+            "server/plugins/items/HandFan.plugin.js",
+            "server/plugins/items/SpinningPlate.plugin.js"
           ],
           "devNotes": [
             "Most historical holiday items already exist in the cache and as generated constants (partyhats, masks, Santa hat, Christmas cracker, pumpkin, Easter egg/basket/ring, bunny ears); the gap is consistent behaviour (equip, consume, cosmetic emote, one-time grant), not the item definitions.",
@@ -53105,7 +53107,8 @@
             "Main 82657e165: #1537 Diango's native Holiday-items retrieval with persisted unlocks; #1536 the Present box hat's style selector; #1600 the Snow globe viewer; #1570/#1581 icons and menus refresh after definition changes.",
             "Main 3b61a15a8 (6 November 2026): #2638, #2630, #2679, #2678 — Holiday toys, shared style selectors, transcript-backed item dialogue and planted house decorations now have handlers; full historical item coverage remains partial.",
             "Main 3e9ee2d67 (11 November 2026): #2628 adds a shared holiday reward and retrieval helper. #2635 adds Spook-a-thon rewards, including the follower chair. Historical coverage remains partial.",
-            "2026-11-24, main 74609edfe: Diango's Redeem-code prompt handles unknown codes and the mystic cards code (https://github.com/RSPSApp/tsps/pull/5891), the Halloween scarecrow's Change picks head colour and carving and invites or shoos crows (https://github.com/RSPSApp/tsps/pull/5695), and Morytania legs understand the Haunted wine bottle (https://github.com/RSPSApp/tsps/pull/4465). Verified by docs/holiday-reward-retrieval.md and server/plugins/world/HolidayRewards.plugin.js. All four tasks remain in-progress: historical holiday item coverage is still partial. Existing task statuses are otherwise unchanged."
+            "2026-11-24, main 74609edfe: Diango's Redeem-code prompt handles unknown codes and the mystic cards code (https://github.com/RSPSApp/tsps/pull/5891), the Halloween scarecrow's Change picks head colour and carving and invites or shoos crows (https://github.com/RSPSApp/tsps/pull/5695), and Morytania legs understand the Haunted wine bottle (https://github.com/RSPSApp/tsps/pull/4465). Verified by docs/holiday-reward-retrieval.md and server/plugins/world/HolidayRewards.plugin.js. All four tasks remain in-progress: historical holiday item coverage is still partial. Existing task statuses are otherwise unchanged.",
+            "2026-12-15, branch fix/783-spinning-plate-hand-fan (https://github.com/RSPSApp/tsps/issues/783): the Hand fan's Chill option wields it with the holiday unlock message and the fan stance, and the Spinning plate's Spin option plays the recorded 11 spins, the stop animation and the cheer emote, ending silently if the player walks, wields something, emotes or starts another action. Verified from RSProx recordings of both items, in game on a local server, and by server/tests/hand-fan.test.cjs and server/tests/spinning-plate.test.cjs. All four tasks remain in-progress: historical holiday item coverage is still partial, and other holiday items still have no handler (issue #783)."
           ],
           "taskDetails": [
             {

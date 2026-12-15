@@ -48,7 +48,7 @@ function login({ player, isNewAccount, reconnect }) {
   // Live sends neither the greeting nor the tip after a [reconnect] (rsprox 230/02957, 230/02875).
   if (reconnect !== true) greet(player);
   // Mobile, new accounts and Wilderness logins enter the world directly.
-  if (isNewAccount || player.isPlayerBot?.() === true || inWilderness(player)
+  if (isNewAccount || inWilderness(player)
       || player.getAttribute(api.core.MOBILE_CLIENT_ATTRIBUTE) === true) return;
   // So does a login a plugin answers without it (`welcome-screen:skip` { player, skip }), such as a Fight Cave run
   // resumed: live greets it with the cave's own line.

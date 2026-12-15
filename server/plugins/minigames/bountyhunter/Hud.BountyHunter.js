@@ -57,7 +57,7 @@ function distanceStep(player, target) {
 
 /** Brings the overlay in line with the player's state; leaving the crater clears it. */
 function sync(player) {
-  if (!player || player.isPlayerBot?.() === true) return;
+  if (!player) return;
   const sender = player.getPacketSender();
   const inCrater = bh.inCrater(player);
   const target = inCrater ? bh.targetOf(player) : null;
@@ -90,12 +90,11 @@ function sync(player) {
 
 /** Ticks already spent in the lobby with this target; the client counts on from there. */
 function sendLobbyTimer(player, ticks) {
-  if (player.isPlayerBot?.() !== true) player.getPacketSender().sendVarbit(varbit(VARBIT_LOBBY_TIMER), ticks);
+  player.getPacketSender().sendVarbit(varbit(VARBIT_LOBBY_TIMER), ticks);
 }
 
 /** The "Pile-jumping immunity:" countdown, for the rogue immunity after entering the arena. */
 function sendImmunity(player, ticks) {
-  if (player.isPlayerBot?.() === true) return;
   const value = ticks > 0 ? PJ_COUNTDOWN_OFFSET + Math.ceil(ticks / 2) : 0;
   player.getPacketSender().sendVarbit(varbit(VARBIT_PJ_COUNTDOWN), value);
 }

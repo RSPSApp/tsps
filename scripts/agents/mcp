@@ -4,7 +4,7 @@
 #
 #   scripts/agents/mcp --list                                # tools and their input schemas
 #   scripts/agents/mcp login '{"username":"t1","password":"pw12345"}'
-#   scripts/agents/mcp command '{"player":"t1","text":"tele 3222 3218 0"}'
+#   scripts/agents/mcp setup_player '{"player":"t1","setup":{"location":[3222,3218,0],"inventory":["Bronze axe"]}}'
 #
 # The port is AGENT_MCP_PORT from this worktree's .env (49700 in the main checkout).
 set -eu

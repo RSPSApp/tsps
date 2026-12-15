@@ -19,6 +19,10 @@ let House, Cove, core, nextIndex = 9800, rate;
 
 before(async () => {
   PM.pluginConfigCache = { "DeadmanMode:enabled": true };
+  // The Character Summary is opt-in per world; the shared combat-XP lock test needs its real button.
+  const WorldDefinition = require("../dist/game/definition/WorldDefinition");
+  const readConfig = WorldDefinition.readWorldConfig;
+  WorldDefinition.readWorldConfig = (...args) => ({ ...readConfig(...args), plugins: { ...readConfig(...args)?.plugins, CustomCharacterSummary: true } });
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
@@ -202,5 +206,39 @@ test("Nigel disables and re-enables combat experience; Hitpoints separately", as
   await readLines(f);
   await choose(f, "No.");
   await readLines(f);
+  assert.ok(xp(core.Skill.ATTACK) > 0);
+});
+
+test("Nigel and the Character Summary's Combat XP button share one lock", async (t) => {
+  const Layout = require("../plugins/interface/sidejournaldefaults/Layout.SideJournalDefaults");
+  const f = fixture(t);
+  const xp = (skill) => gained(f.player, skill, 1, 10);
+  const press = () => {
+    const buttonId = Layout.uid(Layout.COMPONENT.XP);
+    return PM.emitInterfaceActionClick({ player: f.player, buttonId, groupId: Layout.GROUP_ID, childId: Layout.COMPONENT.XP, componentId: Layout.COMPONENT.XP, action: 1, opId: 1, handled: false });
+  };
+  PM.emitCustomEvent("side-journal:mounted", { player: f.player, groupId: Layout.GROUP_ID });
+
+  // Summary turns it off: gain stops and Nigel offers to enable.
+  press();
+  assert.equal(f.player.getAttribute(Experience.COMBAT_XP_LOCKED_ATTRIBUTE), true);
+  assert.equal(xp(core.Skill.ATTACK), 0);
+  await talkToNigel(f);
+  await choose(f, "Combat experience.");
+  assert.ok((await readLines(f)).includes("I've already stopped you from gaining combat experience, do you want to gain it again?"));
+  await choose(f, "Yes.");
+  await readLines(f);
+  assert.equal(f.player.getAttribute(Experience.COMBAT_XP_LOCKED_ATTRIBUTE), false);
+  assert.ok(xp(core.Skill.ATTACK) > 0);
+
+  // Nigel turns it off: one summary press turns it back on.
+  await talkToNigel(f);
+  await choose(f, "Combat experience.");
+  await readLines(f);
+  await choose(f, "Yes.");
+  await readLines(f);
+  assert.equal(xp(core.Skill.ATTACK), 0);
+  press();
+  assert.equal(f.player.getAttribute(Experience.COMBAT_XP_LOCKED_ATTRIBUTE), false);
   assert.ok(xp(core.Skill.ATTACK) > 0);
 });

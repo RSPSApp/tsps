@@ -198,8 +198,8 @@ export class HitQueue {
                 // The player personally landed this hit: their thrall fights this target while the
                 // hit is fresh (`ArceuusThralls.noteOwnerHit` ignores a player with no thrall). A
                 // thrall's own hit carries the owner as its source but is not the owner's, and must
-                // not re-arm the owner's engagement; nor is a rebound (recoil, Vengeance) the
-                // owner's attack, though it carries them as its source.
+                // not re-arm the owner's engagement; nor is a rebound the owner's attack, though
+                // it carries them as its source.
                 if (hit.getOrigin() !== "thrall" && !hit.isReflected() && this.character.isNpc())
                     require("../magic/ArceuusThralls").ArceuusThralls.noteOwnerHit(source, this.character.getAsNpc());
             }
@@ -207,8 +207,8 @@ export class HitQueue {
         if (applied.getHitmask() === HitMask.GREEN && applied.getDamage() > 0) this.poisonSplats++;
         hit.notifyApplied(applied.getHealthLost());
         if (hit.isReflected() && applied.getHealthLost() > 0) {
-            // "combat:reflected-damage" { target, source, hit, taken }: a rebound (recoil, Vengeance, Retribution)
-            // that cost its target health. Reflections skip the resolved-hit hooks, so this is where they land.
+            // "combat:reflected-damage" { target, source, hit, taken }: a rebound that cost its target
+            // health. Reflections skip the resolved-hit hooks, so this is where they land.
             PluginManager.emitCustomEvent("combat:reflected-damage",
                 { target: this.character, source: hit.getSource(), hit: applied, taken: applied.getHealthLost() });
         }

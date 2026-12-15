@@ -25,6 +25,7 @@ const Combination = require("./runecrafting/Combination.Runecrafting");
 const ElementalAmulets = require("./runecrafting/ElementalAmulets.Runecrafting");
 const Raiments = require("./runecrafting/Raiments.Runecrafting");
 const BloodEssence = require("./runecrafting/BloodEssence.Runecrafting");
+const Extracts = require("./runecrafting/Extracts.Runecrafting");
 const DarkEssence = require("./runecrafting/DarkEssence.Runecrafting");
 const BarkArmour = require("./runecrafting/BarkArmour.Runecrafting");
 let RUINS;
@@ -606,8 +607,12 @@ function handleCraftRunes(event) {
   const essences = essenceIds.reduce((sum, essenceId) => sum + essenceCount(preview, essenceId), 0);
   // The active blood essence's extra blood runes, charged once the craft goes through.
   const blood = BloodEssence.roll(player, runeData.runeId, essences);
+  // Runic extracts, one an essence; they go before the runes are added, so a last one frees its slot.
+  const extracts = Extracts.plan(player, runeData.runeId, essences);
+  Extracts.take(preview, extracts);
   let bonus = Raiments.bonusRunes(player, essences * amountPerEssence) + blood.amount;
   const bonusRunes = bonus;
+  bonus += extracts.runes;
   for (const essenceId of essenceIds) {
     // Simulate each complete input stack in order: its freed slot can hold the runes.
     const count = essenceCount(preview, essenceId);
@@ -626,6 +631,7 @@ function handleCraftRunes(event) {
 
   let craftedEssence = 0;
   const craftedEssenceIds = [];
+  if (plan.length > 0) Extracts.take(inventory, extracts, true);
   for (const { essenceId, count, output } of plan) {
     takeEssence(inventory, essenceId, count, true);
     inventory.addItem(output);
@@ -651,8 +657,9 @@ function handleCraftRunes(event) {
       rolls: craftedEssence,
       runeId: runeData.runeId,
       amountPerEssence,
-      runeAmount: craftedEssence * amountPerEssence + bonusRunes,
+      runeAmount: craftedEssence * amountPerEssence + bonusRunes + extracts.runes,
       bonusRunes,
+      extractRunes: extracts.runes,
       source: "altar",
       altarId: event.objectId,
       objectId: event.objectId,
@@ -1290,6 +1297,7 @@ module.exports = {
     ElementalAmulets.attach(api);
     Raiments.attach(api);
     BloodEssence.attach(api);
+    Extracts.attach(api);
     DarkEssence.attach(api);
     BarkArmour.attach(api);
     api.onCustomEvent("runecrafting:altar-rune", answerAltarRune);

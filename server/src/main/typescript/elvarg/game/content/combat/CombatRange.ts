@@ -39,7 +39,7 @@ export class CombatRange {
         const range = this.attackDistance(attacker, method, target);
         const overlapped = this.overlaps(attackerBounds, targetBounds);
         // Wiki (Aggressiveness): "The tile underneath the NPC itself is not part of the attack
-        // range", whatever its size; rsprox shows large NPCs step off first (Combat.processNpcUnderTarget).
+        // range", whatever its size; an NPC over its target steps off first (Combat.processNpcUnderTarget).
         // Attacks that do land under a boss (the Corporeal Beast's stomp) are the boss's own specials.
         if ((!differentFloor && overlapped) || this.distance(attackerBounds, targetBounds) > range) {
             return false;

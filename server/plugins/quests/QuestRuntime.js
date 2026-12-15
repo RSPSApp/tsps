@@ -211,14 +211,6 @@ function refreshQuestRequirements({ player }) {
   refreshQuestList(player);
 }
 
-/**
- * The login bootstrap's sendTabInterface(6) sends the all-spells-unlocked varps
- * after the player-login hooks, clobbering cache NPC transform varps that share
- * storage with quest varps (e.g. Drezel's varp 302). sendQuestVarps (below) is
- * bound to player:bootstrap-complete to re-send the real stages.
- */
-
-
 function journalLines(quest, player, row) {
   return typeof quest.buildJournal === "function" ? quest.buildJournal(player, quest, { row }) : [];
 }
@@ -825,8 +817,7 @@ function turnBookPage(event) {
  * Sends each quest's saved stage in its varp on login. The client reads them for more than the
  * quest list: the cache shows locs and NPCs by quest progress (the Grand Exchange spirit tree
  * only has Travel once Tree Gnome Village's varp says complete). setStage sends a varp only
- * when it changes, so without this a relog left them all at 0. Stage 0 is sent too: the login
- * bootstrap clobbers shared varps, so unstarted quests must be reset to 0 as well.
+ * when it changes, so a relog needs to publish every stage, including stage 0.
  */
 function sendQuestVarps({ player }) {
   const sender = player.getPacketSender();
@@ -1066,7 +1057,9 @@ function startTranscript(api, player, npcId, page, variant, select, npc = null, 
   const context = { player, npc, npcId, definition, pages: [{ page, variants: [variant] }], speakerIdByName: transcriptSpeakers,
     pageOptions: options.byText, pageOptionList: options.list, pageLines: collectPageLines(record),
     pageMenuBefore: collectMenuBefore(record, variant),
-    pageInitialMenu: collectMenuBefore(record, variant, { initial: true, callerName: definition.getName() }) };
+    pageInitialMenu: collectMenuBefore(record, variant, { initial: true, callerName: definition.getName() }),
+    // The transcript being played, as NpcDialogues' own resolution names it for hooks (npc-dialogue:choice/line).
+    playing: Object.freeze({ page, variant }) };
   playDialogue(api, event, steps, record.branches, context);
   return true;
 }

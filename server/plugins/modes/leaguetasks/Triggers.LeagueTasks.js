@@ -192,9 +192,10 @@ function checkAchievements(player) {
   const tasks = entry.achievements;
   if (!tasks.length) return;
   const done = new Set(Common.completedIds(player));
-  const summary = { player, completed: 0, speed: 0, points: 0, monsters: [] };
+  const summary = { player, completed: 0, speed: 0, points: 0, monsters: [], bosses: [] };
   Common.api.emitCustomEvent("combat-achievements:summary", summary);
   const finished = new Set((summary.monsters ?? []).map(monsterKey));
+  const bosses = new Set((summary.bosses ?? []).map(monsterKey));
   for (const task of tasks) {
     if (done.has(task.id)) continue;
     const trigger = task.trigger;
@@ -208,7 +209,7 @@ function checkAchievements(player) {
     } else if (trigger.kind === "ca-points") {
       reached = (summary.points ?? 0) >= trigger.points;
     } else if (trigger.kind === "ca-bosses") {
-      reached = finished.size >= trigger.count;
+      reached = bosses.size >= trigger.count;
     } else if (trigger.kind === "ca-boss") {
       // `monsters`: a group the Wiki's task names, every one of them finished ("all three Dagannoth Kings").
       reached = (trigger.monsters ?? [trigger.monster]).every((monster) => finished.has(monsterKey(monster)));

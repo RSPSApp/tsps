@@ -133,6 +133,45 @@ function setLevel(player, skill, level) {
 }
 const levelUp = (player, skill, level) => hooks.onPlayerLevelUp({ player, skill, oldLevel: setLevel(player, skill, level), newLevel: level });
 
+test("Demonic Pacts counts completed boss sets only and credits Hotfoot output", () => {
+  const previous = worldLeague;
+  worldLeague = 6;
+  const player = character("parity-completions");
+  const before = custom["combat-achievements:summary"];
+  let bosses = [];
+  custom["combat-achievements:summary"] = [summary => Object.assign(summary, { monsters: ["Giants", "Wyrms", ...bosses], bosses })];
+  try {
+    for (const handler of custom["combat-achievements:completed"]) handler({ player });
+    assert.ok(!completed(player).includes("complete-all-tasks-for-1-boss"));
+    bosses = ["King Black Dragon"];
+    for (const handler of custom["combat-achievements:completed"]) handler({ player });
+    assert.ok(completed(player).includes("complete-all-tasks-for-1-boss"));
+    assert.ok(!completed(player).includes("complete-all-tasks-for-3-bosses"));
+    for (const handler of custom["skills:produced"]) handler({ player, itemId: core.ItemIdentifiers.RUNITE_BAR, kind: "hotfoot", amount: 1 });
+    assert.ok(completed(player).includes("smelt-a-runite-bar"));
+  } finally {
+    custom["combat-achievements:summary"] = before;
+    worldLeague = previous;
+  }
+});
+
+test("the Demonic Pacts perfect Brimhaven task uses the awarded ticket streak", () => {
+  const previous = worldLeague;
+  worldLeague = 6;
+  try {
+    const player = character("brimhaven-streak");
+    const id = "receive-30-agility-arena-tickets-with-no-mistakes";
+    emit("brimhaven-agility-arena:streak", { player, tickets: 28 });
+    assert.ok(!completed(player).includes(id));
+    emit("minigame:points", { player, minigame: "brimhaven-vouchers", points: 100 });
+    assert.ok(!completed(player).includes(id));
+    emit("brimhaven-agility-arena:streak", { player, tickets: 30 });
+    assert.ok(completed(player).includes(id));
+  } finally {
+    worldLeague = previous;
+  }
+});
+
 test("the catalog is sound: the Wiki's counts and points, unique ids, verified triggers", () => {
   const expected = {
     // Trailblazer League (2020), from the offline Wiki: 963 tasks, 115,770 points (docs/plans/leagues-ii.md).
@@ -338,6 +377,24 @@ test("a kill awards its task once: the completion bit first, then the points, th
   assert.deepEqual(league.getAttribute("league:task-kills"), before, "a kill no task accepts counts for nothing");
 });
 
+test("Demonic Pacts' first-level tasks: one drop past 5 and 10 completes both; Agility, Hitpoints and Runecraft do not count (#7100)", () => {
+  worldLeague = 6;
+  const pacts = character("firstlevels");
+  worldLeague = 4;
+  // Recorded difference: live rec 1098 (Leagues VI) awards Level 5 (tick 476) and Level 10 (tick 820) on Agility,
+  // and the Pacts cache text doesn't exclude it either. The Wiki's task list does, and the Wiki is followed.
+  levelUp(pacts, Skill.AGILITY, 12);
+  assert.ok(completed(pacts).includes("achieve-your-first-level-up"), "Agility counts for the first level-up");
+  levelUp(pacts, Skill.HITPOINTS, 12);
+  assert.ok(!completed(pacts).includes("achieve-your-first-level-10"), "Agility and Hitpoints are excluded");
+  levelUp(pacts, Skill.RUNECRAFTING, 7);
+  assert.ok(!completed(pacts).includes("achieve-your-first-level-5"), "Runecraft is excluded from level 5");
+  levelUp(pacts, Skill.WOODCUTTING, 22);
+  for (const id of ["achieve-your-first-level-5", "achieve-your-first-level-10", "achieve-your-first-level-20"]) {
+    assert.ok(completed(pacts).includes(id), `1 -> 22 in one drop completes ${id}`);
+  }
+});
+
 test("Demonic Pacts' list as captured: the row events to the cache list's last key, the override wipe, the search and its close", () => {
   worldLeague = 6;
   const pacts = character("searcher");
@@ -472,7 +529,7 @@ test("Combat Achievement tasks: a tier, counts, speed tasks and a monster's ever
   assert.deepEqual(byName("Mole Combat Achievements").trigger, { kind: "ca-boss", monster: "Giant Mole" }, "enum 3970's name");
   assert.equal(byName("Hueycoatl Combat Achievements").trigger.monster, "Hueycoatl, The");
   const state = { completed: 49, speed: 4, monsters: ["Giant Mole"], easy: false };
-  custom["combat-achievements:summary"] = [(query) => Object.assign(query, { completed: state.completed, speed: state.speed, monsters: state.monsters })];
+  custom["combat-achievements:summary"] = [(query) => Object.assign(query, { completed: state.completed, speed: state.speed, monsters: state.monsters, bosses: state.monsters })];
   custom["combat-achievements:tier"] = [(query) => { query.unlocked = query.tier === "Easy" && state.easy; }];
   try {
     const fire = () => { for (const handler of custom["combat-achievements:completed"]) handler({ player: warrior }); };
@@ -558,7 +615,7 @@ test("deeds award Demonic Pacts tasks from the skills' own events: worn, made, g
   assert.deepEqual(trigger("fill-a-crate-with-bananas"), { kind: "object-op", objectIds: [2072], option: "fill", count: 1 });
   assert.deepEqual(trigger("use-the-mine-cart-transportation-system"), { kind: "object-op", objects: ["Minecart", "Train cart"], count: 1 });
   assert.deepEqual(trigger("use-the-abyss").objects, ["Air rift", "Mind rift", "Water rift", "Earth rift", "Fire rift", "Body rift", "Cosmic rift", "Chaos rift", "Nature rift", "Law rift", "Death rift", "Blood rift"]);
-  assert.deepEqual(trigger("use-the-pottery-oven-in-civitas"), { kind: "object-op", objectIds: [58655], option: "fire", event: "pottery:fired", count: 1 });
+  assert.deepEqual(trigger("use-the-pottery-oven-in-civitas"), { kind: "object-op", objectIds: [11601], place: "civitas-pottery-ovens", option: "fire", event: "pottery:fired", count: 1 });
   // The successful open's own event, with the pouches actually opened (a refused Open-all emits nothing).
   assert.deepEqual(trigger("open-28-coin-pouches-at-once"), { kind: "coin-pouch", pouches: 28, count: 1 });
   assert.deepEqual(trigger("open-the-mystery-box"), { kind: "item-op", items: ["Mystery box"], option: "open", count: 1 });
@@ -1449,6 +1506,34 @@ test("Trailblazer League 2020: 50 red chinchompas count in Kandarin only", (t) =
   assert.ok(!completed(player).includes("catch-50-red-chinchompas-in-kandarin"));
   catchOne();
   assert.ok(completed(player).includes("catch-50-red-chinchompas-in-kandarin"));
+});
+
+test("a doubled box-trap catch counts as 2 toward a chinchompa task (rsprox 120: the task's count rises by 2 a catch)", (t) => {
+  const answers = custom["league:area-at"];
+  custom["league:area-at"] = [(query) => { query.area = 0; }];
+  t.after(() => { custom["league:area-at"] = answers; });
+  worldLeague = 5;
+  const player = character("doublechins");
+  worldLeague = 4;
+  const doubled = () => emit("hunter:success", { player, method: "box", npcId: npcId("Chinchompa"), catches: 2 });
+  for (let i = 0; i < 24; i++) doubled();
+  assert.ok(!completed(player).includes("catch-50-grey-chinchompas"), "48 so far");
+  doubled();
+  assert.ok(completed(player).includes("catch-50-grey-chinchompas"), "25 doubled catches are 50");
+});
+
+test("Mine 250 Blessed Bone Shards counts every shard a swing gives (rsprox 1105: the task count rose by 1 to 3 a swing, 250 at tick 15584)", (t) => {
+  const answers = custom["league:area-at"];
+  custom["league:area-at"] = [(query) => { query.area = 21; }];
+  t.after(() => { custom["league:area-at"] = answers; });
+  worldLeague = 6;
+  const player = character("shardminer");
+  worldLeague = 4;
+  const shards = core.ItemIdentifiers.BLESSED_BONE_SHARDS;
+  for (let i = 0; i < 83; i++) emit("mining:success", { player, itemId: shards, amount: 3 });
+  assert.ok(!completed(player).includes("mine-250-blessed-bone-shards"), "249 shards");
+  emit("mining:success", { player, itemId: shards, amount: 1 });
+  assert.ok(completed(player).includes("mine-250-blessed-bone-shards"), "250 shards");
 });
 
 test("the Zanaris advanced jutting wall completes 'Take the Advanced Shortcut to the Cosmic Altar'; the medium one does not (Trailblazer Reloaded)", () => {

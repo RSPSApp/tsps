@@ -348,6 +348,7 @@ const JEWELLERY = [
     destinations: [
       {
         label: "Respawn point",
+        aliases: ["Rub"], // the worn ring's only option (item param 451)
         tile: (player, pluginApi) => {
           const request = { player, location: null };
           pluginApi?.emitCustomEvent?.("respawn-point:location", request);

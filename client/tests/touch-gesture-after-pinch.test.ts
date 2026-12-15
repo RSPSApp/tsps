@@ -30,7 +30,7 @@ assert.deepEqual(types(item.fingerMove(160, 100, 200)), ["move"]);
 assert.deepEqual(types(item.checkLongPress(1000)), [], "an item being dragged cannot open the menu");
 assert.deepEqual(types(item.fingerUp(160, 100, 1100)), ["move", "widgetRelease"]);
 item.fingerDown(100, 100, 0, false, true);
-assert.deepEqual(types(item.checkLongPress(500)), ["cancel", "longPress"], "holding still cancels the pending left click before the menu");
+assert.deepEqual(types(item.checkLongPress(650)), ["cancel", "longPress"], "holding still cancels the pending left click before the menu");
 item.cancel();
 item.fingerDown(100, 100, 0);
 assert.ok(types(item.fingerMove(160, 100, 200)).includes("orbitStart"));

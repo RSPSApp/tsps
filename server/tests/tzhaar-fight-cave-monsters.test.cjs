@@ -1,7 +1,9 @@
 // Run after `yarn build`: node --test tests/tzhaar-fight-cave-monsters.test.cjs
 //
 // #2653. Waves against the Wiki's list; a cave monster keeping its target while it can't get to the player, as capture 551
-// shows; a Yt-HurKot not healing Jad while it fights the player, as captures 83 and 551 show.
+// shows; a Yt-HurKot healing Jad silently when left alone (every 4 ticks, no hitsplat or sound) and visibly
+// while fought (every third action, under half health, within 6 tiles of his south-west tile), as the live runs of
+// rev 243 show (live's healers are lizard clerics).
 //
 // Real: the plugin, the map, the run resumed by the plugin's own login hook, npc_option for the attack, the combat loop.
 // Fixture seams: only that one login hook is called, so other plugins' login work stays out of it; ticks are
@@ -158,6 +160,9 @@ test("wave 62's marker Ket-Zek stops in range and casts, in the player's view (#
   // Its south-west tile is 19 tiles off, past the world's 15-tile NPC view, which measures from that tile: the client
   // saw neither it nor its projectile, only the hits.
   const f = resume(t, 62);
+  // The other Ket-Zek spawns over the player and wanders off at random; retaliating against the marker's cast
+  // would walk the player toward it, and this measures from where the player stands.
+  f.p.setAutoRetaliate(false);
   waitForWave(f, core.NpcIdentifiers.KET_ZEK_2);
   const [marker] = alive(f, core.NpcIdentifiers.KET_ZEK_2);
   const casts = [];
@@ -176,7 +181,7 @@ test("wave 62's marker Ket-Zek stops in range and casts, in the player's view (#
   assert.ok(off <= (f.p.getNpcViewDistance?.() ?? 15), "the cave's view takes it in");
 });
 
-function jadWithOneHealer(t) {
+function jadWithOneHealer(t, jadHitpoints) {
   const f = resume(t, 63);
   f.p.setAutoRetaliate(false); // Measure healing without random retaliatory damage to Jad.
   const { NpcIdentifiers: N } = core;
@@ -195,6 +200,7 @@ function jadWithOneHealer(t) {
   assert.equal(healers.length, 4, "control: 4 healers on a hit under 150");
   for (const other of healers.slice(1)) other.setHitpoints(0);
   tick(f, 1);
+  if (jadHitpoints !== undefined) jad.setHitpoints(jadHitpoints); // e.g. above his half, after the trigger
   const healer = healers[0];
   const at = jad.getLocation();
   put(healer, at.getX() - 1, at.getY());
@@ -202,24 +208,50 @@ function jadWithOneHealer(t) {
   return { f, jad, healer };
 }
 
-test("a healer beside Jad heals him until it fights the player, and goes back when the player is far", async (t) => {
+// Recorded (rev 243, two live runs): a healer left beside Jad still heals him — 5 hitpoints on its every-4-tick
+// turn, but silently: the heal animation and graphic 444 on him are sent, the hitsplat and the sound are not, and
+// his health bar runs 5 above his hitsplats per attempt (30 above by tick 108 in the ninth run, 40 in the first).
+// Fighting the player, the heal moves to its every third action and becomes visible.
+test("a healer beside Jad heals him silently; fighting the player, visibly, every third action", async (t) => {
   const { f, jad, healer } = jadWithOneHealer(t);
   const start = jad.getHitpoints();
-  tick(f, 8);
-  assert.equal(jad.getHitpoints(), start + 10, "control: left alone beside him, it heals 5 every 4 ticks");
+  const turns = [];
+  const graphics = [];
+  const splats = [];
+  const perform = healer.performAnimation.bind(healer);
+  healer.performAnimation = (animation) => { turns.push(animation?.getId?.()); return perform(animation); };
+  const showGraphic = jad.performGraphic.bind(jad);
+  jad.performGraphic = (graphic) => { graphics.push(graphic?.getId?.()); return showGraphic(graphic); };
+  const showHitsplat = jad.showHitsplat.bind(jad);
+  jad.showHitsplat = (damage, mask) => { splats.push(damage); return showHitsplat(damage, mask); };
+  tick(f, 9);
+  assert.ok(jad.getHitpoints() > start, "left alone beside him, it still heals him");
+  assert.equal((jad.getHitpoints() - start) % 5, 0, "by 5 at a time");
+  assert.ok(jad.getHitpoints() - start >= 10, "every 4 ticks");
+  assert.ok(turns.filter((id) => id === 2639).length >= 2, `with the heal animation: ${turns}`);
+  assert.ok(graphics.includes(444), "and the heal graphic on him");
+  assert.equal(splats.length, 0, "but no hitsplat and no sound: the heal is silent");
 
   await f.c.dispatch([{ type: "npc_option", index: healer.getIndex(), clickType: 2 }]);
   for (let i = 0; i < 20 && healer.getCombat().getTarget() !== f.p; i++) tick(f, 1);
   assert.equal(healer.getCombat().getTarget() === f.p, true, "control: hit, it turned on the player");
   f.p.getCombat().reset();
+  jad.setHitpoints(60); // keep him under half for the in-combat heal's gate
   const at = jad.getLocation();
   put(healer, at.getX() - 1, at.getY());
   put(f.p, at.getX() - 2, at.getY());
+  turns.length = 0;
   const fighting = jad.getHitpoints();
-  tick(f, 8);
+  tick(f, 40);
   assert.equal(healer.getCombat().getTarget() === f.p, true, "control: still fighting");
-  assert.ok(healer.calculateDistance(jad) <= 5, "control: within the Wiki's 5 tiles");
-  assert.equal(jad.getHitpoints(), fighting, "no healing while it fights");
+  assert.ok(jad.getHitpoints() > fighting, "fighting the player, it heals Jad");
+  assert.equal((jad.getHitpoints() - fighting) % 5, 0, "by 5 at a time");
+  const healTurns = turns.flatMap((id, i) => (id === 2639 ? [i] : []));
+  assert.ok(healTurns.length >= 2, `it heals again: ${turns}`);
+  for (let i = 1; i < healTurns.length; i++) {
+    assert.ok(healTurns[i] - healTurns[i - 1] - 1 >= 2, `two attacks between heals: ${turns}`);
+  }
+  assert.ok(jad.getHitpoints() - fighting <= 5 * healTurns.length, "no heal without the animation");
 
   // Hit again, then held 12 tiles off: it keeps the player for the 9 ticks after the hit, then lets go.
   const lastHit = () => healer.getAttribute("tzhaar:healer-last-hit");
@@ -241,6 +273,149 @@ test("a healer beside Jad heals him until it fights the player, and goes back wh
   assert.equal(f.p.getAttribute(ATTR_WAVE), 63, "control: the run is still on");
   for (let i = 0; i < 8; i++) farOff();
   assert.equal(healer.getCombat().getTarget() === f.p, false, `then, the player too far, it lets go: ${healer.calculateDistance(f.p)} tiles, last hit ${lastHit()}, cycle ${core.World.getProcessCycle()}, wave ${f.p.getAttribute(ATTR_WAVE)}`);
+});
+
+// The heal reach is the healer's own tile against Jad's south-west tile: every recorded heal of Jad came from
+// 6 tiles or fewer of it (14 at exactly 6, in all four directions), none from 7. Beyond it a fighting healer attacks.
+test("a healer fighting the player more than 6 tiles from Jad's south-west tile heals nothing", (t) => {
+  const { f, jad, healer } = jadWithOneHealer(t);
+  const at = jad.getLocation();
+  put(healer, at.getX() - 7, at.getY());
+  put(f.p, at.getX() - 8, at.getY());
+  healer.getCombat().attack(f.p);
+  const turns = [];
+  const perform = healer.performAnimation.bind(healer);
+  healer.performAnimation = (animation) => {
+    const id = animation?.getId?.();
+    if (id > 0) turns.push(id === 2639 ? "heal" : "attack");
+    return perform(animation);
+  };
+  const before = jad.getHitpoints();
+  tick(f, 30);
+  assert.equal(jad.getHitpoints(), before, "out of Jad's reach, it heals nothing");
+  assert.ok(turns.filter((turn) => turn === "attack").length >= 5, `it attacks instead: ${turns}`);
+  assert.ok(!turns.includes("heal"), "and never plays the heal animation");
+});
+
+// The reach's boundary, from his south-west tile in each direction: a healer at exactly 6 heals him, one at 7 does
+// not. (Every other heal test stands the healer beside him, so a reach of 1, 4 or 5, or one measured from his nearest
+// tile instead of his south-west one — 2 off his east edge at 6 east, 3 at 7 — would pass them.)
+const REACH_DIRECTIONS = { west: [-1, 0], east: [1, 0], south: [0, -1], north: [0, 1] };
+
+function healedAt(f, jad, healer, direction, tiles, hold) {
+  const at = jad.getLocation();
+  const [dx, dy] = REACH_DIRECTIONS[direction];
+  jad.setHitpoints(60); // under his half, so the fighting heal's own gate is open
+  const before = jad.getHitpoints();
+  for (let i = 0; i < 30; i++) {
+    // Held there: a healer left alone out of reach would otherwise walk in to it.
+    put(healer, at.getX() + dx * tiles, at.getY() + dy * tiles);
+    hold?.();
+    tick(f, 1);
+  }
+  return jad.getHitpoints() > before;
+}
+
+test("a healer fighting the player heals Jad from exactly 6 tiles of his south-west tile, not 7, in each direction", (t) => {
+  const { f, jad, healer } = jadWithOneHealer(t);
+  const at = jad.getLocation();
+  for (const [direction, [dx, dy]] of Object.entries(REACH_DIRECTIONS)) {
+    for (const [tiles, heals] of [[6, true], [7, false]]) {
+      const hold = () => {
+        put(f.p, at.getX() + dx * (tiles + 1), at.getY() + dy * (tiles + 1)); // adjacent to the healer, beyond it
+        if (healer.getCombat().getTarget() !== f.p) healer.getCombat().attack(f.p);
+      };
+      assert.equal(healedAt(f, jad, healer, direction, tiles, hold), heals,
+        `fighting, ${tiles} tiles ${direction} of his south-west tile: ${heals ? "heals" : "does not heal"}`);
+    }
+  }
+});
+
+test("a healer left alone heals Jad from exactly 6 tiles of his south-west tile, not 7, in each direction", (t) => {
+  const { f, jad, healer } = jadWithOneHealer(t);
+  const at = jad.getLocation();
+  put(f.p, at.getX() - 2, at.getY());
+  for (const direction of Object.keys(REACH_DIRECTIONS)) {
+    for (const [tiles, heals] of [[6, true], [7, false]]) {
+      healer.getCombat().reset();
+      assert.equal(healedAt(f, jad, healer, direction, tiles), heals,
+        `alone, ${tiles} tiles ${direction} of his south-west tile: ${heals ? "heals" : "walks in first"}`);
+    }
+  }
+});
+
+// Jad is healed only under half health: every recorded heal came with him there (both rev 243 runs keep him under
+// half from the moment the healers come), and the gate is the Yt-MejKot's own. Above it a fighting healer in Jad's
+// reach attacks.
+test("a healer fighting the player in Jad's reach heals him only under half health", (t) => {
+  const { f, jad, healer } = jadWithOneHealer(t, 200); // of 250 hitpoints: above his half
+  healer.getCombat().attack(f.p);
+  const turns = [];
+  const perform = healer.performAnimation.bind(healer);
+  healer.performAnimation = (animation) => {
+    const id = animation?.getId?.();
+    if (id > 0) turns.push(id === 2639 ? "heal" : "attack");
+    return perform(animation);
+  };
+  tick(f, 30);
+  assert.equal(jad.getHitpoints(), 200, "Jad above half health is not healed");
+  assert.ok(turns.filter((turn) => turn === "attack").length >= 5, `it attacks instead: ${turns}`);
+  assert.ok(!turns.includes("heal"), "and never plays the heal animation");
+});
+
+// The user's live test round (2026-12-14): a healer they had just hit, still out of melee reach and walking in,
+// healed Jad at once. The visible heal replaces an actual attack on the player, so it cannot happen while the
+// healer has none to replace — only once it is in reach. (A healer out of reach still heals itself or a healer
+// beside it under half health: recorded, the first live run tick 3143 and captures 83 and 3276 — the test below.)
+test("a healer fighting the player but out of their reach does not heal Jad", (t) => {
+  const { f, jad, healer } = jadWithOneHealer(t, 60); // under his half, within his 6 tiles
+  const at = jad.getLocation();
+  put(f.p, at.getX() - 9, at.getY()); // 8 tiles from the healer: out of its melee reach, within its 10
+  healer.getCombat().attack(f.p);
+  const turns = [];
+  const perform = healer.performAnimation.bind(healer);
+  healer.performAnimation = (animation) => {
+    const id = animation?.getId?.();
+    if (id > 0) turns.push(id === 2639 ? "heal" : "attack");
+    return perform(animation);
+  };
+  const before = jad.getHitpoints();
+  for (let i = 0; i < 8; i++) {
+    healer.getMovementQueue().reset(); // pin it out of reach: no attack of its own to replace
+    tick(f, 1);
+  }
+  assert.equal(jad.getHitpoints(), before, "out of the player's reach, it does not heal Jad");
+  assert.ok(!turns.includes("heal"), `no heal animation either: ${turns}`);
+  put(healer, at.getX() - 1, at.getY());
+  put(f.p, at.getX() - 2, at.getY()); // adjacent: its attack turn can be spent on Jad again
+  tick(f, 8);
+  assert.ok(jad.getHitpoints() > before, "in reach of the player, it heals him");
+  assert.ok(turns.includes("heal"), `with the heal animation: ${turns}`);
+});
+
+// Recorded (rev 243, both runs): the healers still alive go with the win — removed on the tick the player leaves
+// Jad's arena, 3 ticks after his body (his removal at ticks 1083 and 3193, theirs at 1086 and 3196, the same tick as
+// the teleport out and TzHaar-Mej-Jal's cape line).
+test("the healers still alive are removed with the win, on the tick the run is paid", (t) => {
+  const { f, jad, healer } = jadWithOneHealer(t);
+  jad.getCombat().addDamage(f.p, 250);
+  jad.setHitpoints(0);
+  const removeGone = () => { for (const npc of core.World.getRemoveNPCQueue().splice(0)) core.World.getNpcs().remove(npc); };
+  let bodyGone = -1;
+  for (let i = 0; i < 30 && f.p.getAttribute(ATTR_WAVE) != null; i++) {
+    tick(f, 1);
+    removeGone();
+    if (bodyGone === -1 && !jad.isRegistered()) {
+      bodyGone = i;
+      assert.equal(healer.isRegistered(), true, "still there as his body goes");
+    } else if (bodyGone !== -1) {
+      assert.equal(healer.isRegistered(), f.p.getAttribute(ATTR_WAVE) != null,
+        `there until the run is paid (${i - bodyGone} ticks after his body)`);
+    }
+  }
+  assert.equal(f.p.getAttribute(ATTR_WAVE), null, "control: the run paid");
+  assert.ok(bodyGone !== -1, "control: Jad's body went");
+  assert.equal(healer.isRegistered(), false, "and the healer is gone with it");
 });
 
 // Recorded (first live run, tick 3143): a healer the player had just hit healed the healer beside it, under half, by 5
@@ -268,7 +443,7 @@ test("a healer fighting the player heals a healer beside it under half health, n
   put(healer, at.getX() - 1, at.getY());
   put(patient, at.getX() - 1, at.getY() + 1);
   put(f.p, at.getX() - 4, at.getY());
-  // Both fighting the player, as recorded: neither heals Jad.
+  // Both fighting the player: the healer under half health beside it takes its heal turn, Jad as near.
   for (const npc of [healer, patient]) {
     npc.setAttribute("tzhaar:healer-last-hit", core.World.getProcessCycle());
     npc.getCombat().attack(f.p);
@@ -322,6 +497,9 @@ test("a healer fighting the player heals itself under half health, then attacks 
     if (id > 0) turns.push(id === 2639 ? "heal" : "attack");
     return perform(animation);
   };
+  // A healer's spawn can sit beside Jad (a fixed tile), and one left beside him heals him silently on its
+  // 4-tick turn — so Jad's hitpoints are read here, not assumed from the set-up.
+  const jadBefore = jad.getHitpoints();
   for (let i = 0; i < 44; i++) {
     healer.setAttribute("tzhaar:healer-last-hit", core.World.getProcessCycle());
     tick(f, 1);
@@ -331,7 +509,7 @@ test("a healer fighting the player heals itself under half health, then attacks 
   assert.ok(turns.filter((turn) => turn === "heal").length >= 3, `heals again: ${turns}`);
   const heals = turns.flatMap((turn, i) => (turn === "heal" ? [i] : []));
   for (let i = 1; i < heals.length; i++) assert.ok(heals[i] - heals[i - 1] - 1 >= 2, `two attacks between heals: ${turns}`);
-  assert.equal(jad.getHitpoints(), 100, "and Jad was not healed");
+  assert.equal(jad.getHitpoints(), jadBefore, "and Jad was not healed");
 });
 
 // #7517 review, finding 1: a save inside the 7-tick held death (a restart's, the periodic one) used to keep the day's

@@ -130,6 +130,10 @@ export type HelperTarget = {
     y?: number;
     plane?: number;
     label?: string;
+    /** NPC steps: only NPCs closer than this to the step's point count, as upstream's maxRoamRange. */
+    roam?: number;
+    /** A marked tile of the step (addTileMarker): highlighted, but no arrow points at it. */
+    marked?: boolean;
 };
 export type RequirementCheck = "pass" | "fail" | "partial" | "boost" | "neutral";
 /**
@@ -192,17 +196,50 @@ export type HelperStep = {
     id: string;
     text: string[];
     targets: HelperTarget[];
+    /** The step hides its world arrow (DetailedQuestStep.hideWorldArrow). */
+    hideWorldArrow?: boolean;
     requirements: RequirementState[];
     dialogueChoices: DialogueChoice[];
     widgets: WidgetHighlight[];
     overlays: OverlayCommand[];
     recommended?: RequirementState[];
     teleports?: RequirementState[];
-    /** Item ids the step highlights in the inventory (teleports and highlightInInventory items). */
+    /** DetailedQuestStep.hideRequirements: no inventory highlights, teleports included. */
+    hideRequirements?: boolean;
+    /** Item ids the step and its enclosing ConditionalSteps highlight in the inventory. */
     inventoryHighlights?: number[];
     /** QuestStep.getGeInterfaceIcon: items a Grand Exchange search shows for this step. */
     geItems?: number[];
     choiceRules?: ChoiceRule[];
+    /** DetailedQuestStep.mapPoint: the started step's defined point, where its world map marker goes. */
+    mapPoint?: WorldTile;
+    /** QuestStep.renderBank: enclosing ConditionalSteps' item ids (always) and the started step's (only while the Quest Helper bank tab is closed). */
+    bankHighlights?: { always: number[]; outsideQuestTab: number[] };
+    /** The started steps' makeWidgetOverlayHint widgets, applied to the live widgets each frame. */
+    widgetHighlights?: WidgetHighlightRule[];
+};
+/**
+ * One widget hint of the started steps (packed widget id `id`):
+ * - widget: WidgetHighlight; `child` is childChildId, `children` checkChildren, and the item,
+ *   model, text and name checks apply to each widget it would draw;
+ * - spell: SpellWidgetHighlight, the spellbook list `id`'s static child named `name`;
+ * - step: WidgetStep's widget (or its child `child`), unless hidden;
+ * - button: PuzzleStep's button, whenever it exists;
+ * - emote: EmoteStep's emote in the list `id` by sprite, while `window` exists;
+ * - quest: QuestSyncStep's quest `name` in `id`, while in view of the list `list`.
+ */
+export type WidgetHighlightRule = {
+    kind: "widget" | "spell" | "step" | "button" | "emote" | "quest";
+    id: number;
+    child?: number;
+    children?: boolean;
+    itemId?: number;
+    modelId?: number;
+    text?: string;
+    name?: string;
+    window?: number;
+    spriteId?: number;
+    list?: number;
 };
 /** WidgetChoiceStep.highlightChoice's rule: which option of groupId:childId to recolour. */
 export type ChoiceRule = {
@@ -279,7 +316,7 @@ export type HelperResponse = {
     sequence: number;
     questKey: string;
     sourceCommit: string;
-    status: "active" | "complete" | "unsupported" | "unavailable";
+    status: "active" | "complete" | "closed" | "unsupported" | "unavailable";
     activeStep: HelperStep | null;
     panels: HelperPanel[];
     diagnostics: HelperDiagnostic[];
@@ -351,6 +388,7 @@ const optional = (o: Obj, key: string, check: (v: unknown) => boolean): boolean 
 const bounds = (v: unknown): boolean => obj(v) && finite(v.x) && finite(v.y) && finite(v.width) && finite(v.height) && v.width >= 0 && v.height >= 0;
 const requirement = (v: unknown): boolean => obj(v) && str(v.name) && typeof v.met === "boolean" && optional(v, "state", v => ["pass", "fail", "partial", "boost", "neutral"].includes(v as string)) && optional(v, "tooltip", str) && optional(v, "wikiUrl", str) && optional(v, "ids", v => list(v, int)) && optional(v, "quantity", int);
 const requirements = (v: unknown): boolean => list(v, requirement, 512);
+const widgetHighlightRule = (v: unknown): boolean => obj(v) && ["widget", "spell", "step", "button", "emote", "quest"].includes(v.kind as string) && int(v.id) && ["child", "itemId", "modelId", "window", "spriteId", "list"].every(k => optional(v, k, int)) && ["text", "name"].every(k => optional(v, k, str)) && optional(v, "children", x => typeof x === "boolean");
 const choiceRule = (v: unknown): boolean => obj(v) && int(v.groupId) && int(v.childId) && typeof v.number === "boolean" && optional(v, "id", int) && ["text", "pattern", "replace"].every(k => optional(v, k, str)) && optional(v, "whole", x => typeof x === "boolean") && optional(v, "excludeGroupId", int) && optional(v, "excludeChildId", int) && optional(v, "excludes", x => list(x, str, 64));
 const strings = (v: unknown): boolean => list(v, str, 512);
 const overview = (v: unknown): boolean => obj(v) && str(v.name) && ["difficulty", "questType", "wikiUrl"].every(k => optional(v, k, str)) && ["generalRequirements", "generalRecommended", "itemRequirements", "itemRecommended"].every(k => optional(v, k, requirements)) && optional(v, "combatRequirements", strings) && optional(v, "notes", strings) && optional(v, "rewards", r => list(r, x => obj(x) && ["EXPERIENCE", "UNLOCK", "QUEST_POINT", "ITEM"].includes(x.type as string) && str(x.text), 256));
@@ -359,7 +397,7 @@ const overlayLine = (v: unknown): boolean => obj(v) && (v.kind === "title" || v.
 const diagnostic = (v: unknown): boolean => obj(v) && str(v.code) && str(v.message) && optional(v, "helper", str) && optional(v, "method", str);
 const eligibility = (v:unknown):boolean => obj(v)&&typeof v.known==="boolean"&&typeof v.eligible==="boolean"&&list(v.missing,str,128)&&list(v.recommendedMissing,str,128)&&int(v.difficulty)&&int(v.length);
 const progress = (v:unknown):boolean => obj(v)&&str(v.questKey)&&["NOT_STARTED","IN_PROGRESS","FINISHED"].includes(v.status as string)&&int(v.stage)&&optional(v,"eligibility",eligibility);
-const target = (v: unknown): boolean => obj(v) && ["npc", "object", "item", "tile", "widget"].includes(v.kind as string) && optional(v, "id", int) && optional(v, "ids", v => list(v, int)) && optional(v, "x", int) && optional(v, "y", int) && optional(v, "plane", v => int(v) && v >= 0 && v <= 3) && optional(v, "label", str);
+const target = (v: unknown): boolean => obj(v) && ["npc", "object", "item", "tile", "widget"].includes(v.kind as string) && optional(v, "id", int) && optional(v, "ids", v => list(v, int)) && optional(v, "x", int) && optional(v, "y", int) && optional(v, "plane", v => int(v) && v >= 0 && v <= 3) && optional(v, "label", str) && optional(v, "roam", v => int(v) && v > 0) && optional(v, "marked", x => typeof x === "boolean");
 const paint = (v: unknown): boolean => typeof v === "string" && (/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v) || v === "none");
 const pathPart = (v: unknown): boolean => obj(v) && ["M", "L", "Q", "C", "Z"].includes(v.op as string) && list(v.values, finite, 6) && (v.values as number[]).length === ({ M: 2, L: 2, Q: 4, C: 6, Z: 0 } as Record<string, number>)[v.op as string];
 const overlay = (v: unknown): boolean => {
@@ -371,7 +409,7 @@ const overlay = (v: unknown): boolean => {
         return typeof v.dataUrl === "string" && v.dataUrl.length <= 350000 && /^data:image\/png;base64,[A-Za-z0-9+/]*={0,2}$/.test(v.dataUrl) && finite(v.x) && finite(v.y) && finite(v.width) && finite(v.height) && v.width > 0 && v.height > 0;
     return optional(v, "points", v => list(v, p => obj(p) && finite(p.x) && finite(p.y), 512));
 };
-const step = (v: unknown): boolean => obj(v) && str(v.id) && list(v.text, str) && list(v.targets, target) && list(v.requirements, requirement) && list(v.dialogueChoices, v => obj(v) && str(v.text) && optional(v, "index", int)) && list(v.widgets, v => obj(v) && int(v.id) && optional(v, "bounds", bounds) && optional(v, "label", str)) && list(v.overlays, overlay) && optional(v, "recommended", requirements) && optional(v, "teleports", requirements) && optional(v, "inventoryHighlights", x => list(x, int, 512)) && optional(v, "choiceRules", x => list(x, choiceRule, 64)) && optional(v, "geItems", x => list(x, int, 512));
+const step = (v: unknown): boolean => obj(v) && str(v.id) && list(v.text, str) && list(v.targets, target) && list(v.requirements, requirement) && list(v.dialogueChoices, v => obj(v) && str(v.text) && optional(v, "index", int)) && list(v.widgets, v => obj(v) && int(v.id) && optional(v, "bounds", bounds) && optional(v, "label", str)) && list(v.overlays, overlay) && optional(v, "recommended", requirements) && optional(v, "teleports", requirements) && optional(v, "inventoryHighlights", x => list(x, int, 512)) && optional(v, "choiceRules", x => list(x, choiceRule, 64)) && optional(v, "geItems", x => list(x, int, 512)) && optional(v, "hideWorldArrow", x => typeof x === "boolean") && optional(v, "hideRequirements", x => typeof x === "boolean") && optional(v, "mapPoint", point) && optional(v, "bankHighlights", x => obj(x) && list(x.always, int, 4096) && list(x.outsideQuestTab, int, 4096)) && optional(v, "widgetHighlights", x => list(x, widgetHighlightRule, 256));
 const point = (v: unknown): boolean => obj(v) && int(v.x) && int(v.y) && int(v.plane);
 const pluginMessage = (v: unknown): boolean =>
     obj(v) && v.namespace === "shortestpath" && (v.name === "path" || v.name === "clear") && obj(v.data) && optional(v.data, "start", point) && optional(v.data, "target", point);
@@ -384,7 +422,7 @@ export function parseHelperResponse(value: unknown): HelperResponse | null {
     if (obj(value) && !optional(value,"questProgress",v=>list(v,progress,512))) return null;
     if (obj(value) && !optional(value, "cached", v => obj(v) && Object.keys(v).length <= 16 && Object.values(v).every(d => typeof d === "string" && /^[0-9a-f]{1,64}$/.test(d)))) return null;
     if (obj(value) && !(optional(value, "overview", overview) && optional(value, "sections", v => list(v, x => section(x), 256)) && optional(value, "overlayPanel", v => list(v, overlayLine, 512)))) return null;
-    if (!obj(value) || value.protocol !== 1 || !str(value.session) || !str(value.questKey) || !str(value.sourceCommit) || !int(value.sequence) || value.sequence < 1 || !["active", "complete", "unsupported", "unavailable"].includes(value.status as string) || !(value.activeStep === null || step(value.activeStep)) || !list(value.panels, v => obj(v) && str(v.title) && optional(v, "text", v => list(v, str)) && optional(v, "requirements", v => list(v, requirement))) || !list(value.diagnostics, diagnostic) || !optional(value, "requests", v => list(v, r => obj(r) && typeof r.kind === "string" && /^(geometry|varbit|varbitDefinition|itemDefinitions|objectDefinitions|npcDefinitions|widget|widgetBounds|questState|container)(\.[a-zA-Z][a-zA-Z0-9]{0,63})?$/.test(r.kind) && int(r.id) && r.id >= 0)))
+    if (!obj(value) || value.protocol !== 1 || !str(value.session) || !str(value.questKey) || !str(value.sourceCommit) || !int(value.sequence) || value.sequence < 1 || !["active", "complete", "closed", "unsupported", "unavailable"].includes(value.status as string) || !(value.activeStep === null || step(value.activeStep)) || !list(value.panels, v => obj(v) && str(v.title) && optional(v, "text", v => list(v, str)) && optional(v, "requirements", v => list(v, requirement))) || !list(value.diagnostics, diagnostic) || !optional(value, "requests", v => list(v, r => obj(r) && typeof r.kind === "string" && /^(geometry|varbit|varbitDefinition|itemDefinitions|objectDefinitions|npcDefinitions|widget|widgetBounds|questState|container)(\.[a-zA-Z][a-zA-Z0-9]{0,63})?$/.test(r.kind) && int(r.id) && r.id >= 0)))
         return null;
     // Copy across the trust boundary; callers cannot mutate in-flight results.
     return JSON.parse(JSON.stringify(value)) as HelperResponse;

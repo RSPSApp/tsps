@@ -128,7 +128,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const VARBIT_LOVAKENGJ_HELPED = 12320; // bits 16-20
   const VARBIT_HOSIDIUS_HELPED = 12321; // bits 21-24
   const VARBIT_SHAYZIEN_HELPED = 12322; // bits 25-28
-  const VARBIT_FUNERAL = 12310; // akd funeral/sealing flag, mirrored locally
   const VARBIT_ARCEUUS_SPELLBOOK_UNLOCKED = 9631; // varp 2071 bit 17
 
   const STAGE_STARTED = 1;
@@ -539,7 +538,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
     for (const [house, varbit] of HELPED_VARBITS) {
       sender.sendVarbit(varbit, helpedValue(player, house));
     }
-    sender.sendVarbit(VARBIT_FUNERAL, countAttribute(player, FUNERAL_ATTRIBUTE) ? 1 : 0);
     syncStageVarbits(player);
   }
 
@@ -1504,7 +1502,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
         return;
       case "WVk15p": // funeral cutscene begins
         player.setAttribute(FUNERAL_ATTRIBUTE, 1);
-        player.getPacketSender().sendVarbit(VARBIT_FUNERAL, 1);
         quest.setStage(player, STAGE_HOUSES);
         player.sendMessage("You and Fullore bury Rose. Gather the five House leaders and send them to Xeric's Lookout.");
         return;

@@ -1,6 +1,6 @@
 # Hallowed Sepulchre
 
-The five-floor Agility minigame under Darkmeyer. Behaviour comes from two live rsprox runs in the osrs-captures index: 1862 (Leagues V, rev 227, floors 1-4, five runs) and 3299 (Grid Master, rev 234, floors 1-5). Both worlds multiply XP (1862 x16, 3299 x15), so the plugin divides it back out. The OSRS Wiki fills in what the recordings don't show: the coffin loot, the level requirements, the token and the skill obstacles' items.
+The five-floor Agility minigame under Darkmeyer. Behaviour comes from two live rsprox runs in the osrs-captures index: 1862 (Leagues V, rev 227, floors 1-4, five runs) and 3299 (Grid Master, rev 234, floors 1-5). Both worlds multiply XP (1862 x16, 3299 x15), so the plugin divides it back out. Two more runs, 101743 (rev 227, three runs to floors 4-5) and 104062 (rev 234, floors 1-3), add the floor 2 south and north layouts, the floor 4 north layout, more respawn areas, and the sounds, facings and animation ends the first two were checked against. The OSRS Wiki fills in what the recordings don't show: the coffin loot, the level requirements, the token and the skill obstacles' items.
 
 It covers the lobby, the entry, the five floors with their obstacles and traps, the timer, the coffins and leaving.
 
@@ -35,7 +35,7 @@ The shop ("Mysterious Hallowed Goods", 1455) is generated data, and `Shopkeepers
   - After it, the warning box shows, then "Are you sure you wish to enter?" with "Yes." / "Yes, and don't ask again." / "No.". The second option saves varbit 10409.
   - 52 Agility is needed. `pluginConfig` `"HallowedSepulchre:agilityRequirements": false` drops this check and the floor stairs' (default `true`).
 - **Each floor.**
-  - The fade. +1: the minimap goes off. +3: the player is in a new instance of the floor's 96x96 source area (12x12 chunks, planes 0-3), on one of the recorded layouts. A layout is a start tile plus the `*_state` varbits that show which skill obstacles are out.
+  - The fade. +1: the minimap goes off. +2: the player is in a new instance of the floor's 96x96 source area (12x12 chunks, planes 0-3), on its centre tile. +3: the layout's start tile, facing the layout's way. A layout is a start tile, a facing, and the `*_state` varbits that show which skill obstacles are out. Floor 1 has four, floor 2 four (east, west, south, north), floor 3 two, floor 4 two (south and north) and floor 5 one.
   - +4: "You venture (further) down into the Hallowed Sepulchre.", music 674, and the fade in.
   - +6: the HUD. +7: the timer's first tick.
 - **The timer, in game ticks.**
@@ -55,11 +55,15 @@ The shop ("Mysterious Hallowed Goods", 1455) is generated data, and `Shopkeepers
 
 ## Obstacles
 
-- **Drops and middle stairs.** All seven recorded drops land by their face: f0 at +1,-3; f1 at -3,+1; f2 at +1,+3; f3 at +3,+1. The unrecorded floor 4 north drop uses the same rule. The three recorded middle stairs are as recorded. Floor 1's east stairs mirror the west ones about x 2272. Floor 2's north and south stairs can't be derived, and no recorded layout uses them.
-- **Platforms.** Two hops of two tiles, 2 ticks apart, each with `human_jump_stones` and 12/27 cycles. Coming from the far side: "You don't see any reason to go back that way.".
-- **Pillars.** Pairs two tiles apart. The swing crosses them from five tiles out on one side to five on the other, starting from the end the player can walk to (a breadth-first search over the instance's collision). This reproduces the recorded F3 swing, 2413 → 2408 → 2403.
-- **Bridge.** Repair it (Construction 56, 2 planks, 5 nails, a saw and a hammer), then cross from a tile past one end to a tile past the other. Recorded: 5981 → 5975. Floor 5's bridge over the pool is its own loc, `hallowed_construction_pool_multi` (39528), on the same `hallowed_construction_state` (rsprox captures, local 1000598: refused with "The magic of the Hallowed Sepulchre prevents you from building this bridge." once the floor was sealed). Its crossing isn't recorded; ours: the same end-to-end rule, 5864 → 5858 at x 2244.
-- **Portal.** Power it with the best Enchant spell the player can cast, then pass through the middle tile of the five-wide frame. Recorded: x 2386, 5839 → 5843.
+Timing counts from the player's last step (A). An object handler runs at A+1.
+
+- **Drops and middle stairs.** All seven recorded drops land by their face: f0 at +1,-3; f1 at -3,+1; f2 at +1,+3; f3 at +3,+1. The floor 4 north drop (recorded in 101743) uses the same rule. A drop jumps at A+3 with sound 2462, lands at A+4 and ends its animation at A+5. The middle stairs fade at A+3, land at A+5 facing the way on, fade back at A+7 and bring the HUD back at A+9. Floor 1's east stairs mirror the west ones about x 2272. Floor 2's south stairs (38468) land at (2511, 5969, 1) and its north stairs (38466) on their own tile a plane down, (2548, 6008, 1).
+- **Platforms.** Two hops of two tiles, 2 ticks apart from A+1, each with `human_jump_stones`, 12/27 cycles and sound 2461; the animation ends a tick after the last. Coming from the far side: "You don't see any reason to go back that way.".
+- **Stepping stones.** Floor 2's stones (38470, the north layout): one click crosses the whole row, five two-tile hops a tick apart from A+2. Floor 5's three hops also start at A+2. Neither sends an animation end.
+- **Gate.** The squeeze at A+2, the animation's end at A+4.
+- **Pillars.** Pairs two tiles apart. The swing crosses them from five tiles out on one side to five on the other, starting from the end the player can walk to (a breadth-first search over the instance's collision). This reproduces the recorded F3 swing, 2413 → 2408 → 2403. A click walks the player to the tile in line with the clicked pillar beside the swing tile (1862: (2413,5869) for (2408,5869); 101743: (2283,5834) for (2288,5834)); the player steps onto the swing tile at A+1, faces the pillar at A+2 and fires at A+3 (1862's first attempt and 101743's second). Clicked while already standing on that tile, everything is a tick later: the step at click+1 and the line at click+3 (1862's second, T19458-T19461). Arriving on the swing tile itself, the line is at A+1 (101743's first, a run that ended there). "You fire your grapple…" faces the way across; the swing animation with sounds 2928 and 3503 a tick later, on `hallowed_ranged_grapple` (39523) beside the pair (`dorgesh_grapple_swing` towards it, the reverse away); the moves 4 and 5 ticks after the line; the landing line with sound 2455 at +6.
+- **Bridge.** Repair it (Construction 56; two planks with five of their own nails: planks with steel, oak with mithril, teak with adamant, mahogany with rune; a saw and a hammer: any saw or hammer the shared `items/Saws.js` and `items/Hammers.js` accept, carried or wielded, or the Hallowed hammer carried or wielded, which counts only here; Wiki, Hallowed Sepulchre/Strategies: "Having a Hallowed hammer equipped or in the inventory"), then cross from a tile past one end to a tile past the other. Recorded: 5981 → 5975. The repair animation is at A+1, the crossing at A+2. Without the materials, a message box lists them (101743). Floor 5's bridge over the pool is its own loc, `hallowed_construction_pool_multi` (39528), on the same `hallowed_construction_state` (rsprox captures, local 1000598: refused with "The magic of the Hallowed Sepulchre prevents you from building this bridge." once the floor was sealed). Its crossing isn't recorded; ours: the same end-to-end rule, 5864 → 5858 at x 2244.
+- **Portal.** Power it with the best Enchant spell the player can cast (the lowest one with the Hallowed focus worn in the shield slot; Wiki, Hallowed Sepulchre/Strategies: "causes you to cast the lowest enchantment spell you have the runes and level for"; the cast at A+1, the power two ticks later), then pass through the middle tile of the five-wide frame, two tiles either side (three on floor 5). Recorded: x 2386, 5839 → 5843; floor 5 2261 ↔ 2255 at y 5835 (101743). The animation ends at A+4. Once the floor is sealed: "The magic of the Hallowed Sepulchre prevents you from using this portal."
 - **Brazier.** The Saradomin Brazier on floors 2-4 has two halves, `hallowed_prayer_multi` (39525) and `hallowed_prayer_multi_mirror` (39526). Both are multilocs on `hallowed_prayer_state`, with Sacrifice at 1, and a click on either half does the same thing. Lighting it takes the Wiki's 2 vampyre dust (1 with the Hallowed symbol worn; carried in the pack it saves nothing) and gives 200 Prayer XP. Recorded (rsprox captures, local 1000598): `hallowed_prayer_ashes_offered` 1, the state 2, "You see the flame change as your offerings are accepted." as spam, `human_bone_sacrifice` and sound 958. Without the dust it shows the "You need to bring a suitable offering…" box.
 - **Holy barrier.** `hallowed_treasure_prayer_barrier_multi` (39534) is the tile between the brazier's halves, with Pass-through once the state is 2. Recorded (local 1000598: 2519 → 2521 and 2529 → 2527 at y 5960 on floor 2, 2413 → 2415 at y 5828 on floor 3):
   - the player arrives on the tile beside the barrier, faces it the next tick, and the tick after that walks to the far side, two tiles in one tick;
@@ -84,17 +88,19 @@ Each floor finds its traps among the cache map's locs in its own instance. Every
   - Floors 3-5: each statue tile is in group A, B or both (a table from the recordings).
   - Each statue burns the blast tile in front of it (38427), two ticks after its ready.
   - Standing on the blast as it starts is a hit; stepping onto it while it burns is a hit the tick after.
+  - The statue's and blast's animations are sent every tick, idle between attacks.
 - **Crossbows.**
   - Three lanes per statue: floors 1-2 shoot one random lane, floors 3-5 two.
+  - Each tick of the attack every lane is sent its animation: the fired lanes their frame, the rest idle.
   - The bolt starts 4 tiles out (5 for tier 3) and sweeps 3 or 4 tiles a tick to its lane's recorded end, then goes.
 - **Swords.** The 3x3 sword goes out at the tier's step to the far point, holds, comes back, and is caught 2 ticks later. Meanwhile the statue shows its `_thrown` loc. Each statue has its own row in the data.
-- **Lightning (floors 4-5).** A checkerboard in front of the statue: a 3x3 X, or 5x3 on floor 5. It stuns ("You are stunned!") for 2 ticks and never damages.
-- **Strange tiles.** A forward tile pushes the player on along their corridor, a backward one back, 3-7 tiles as far as walkable. A tile fires the tick after the player arrives, unless it is resting; then it waits for its next telegraph.
+- **Lightning (floors 4-5).** A checkerboard in front of the statue: a 3x3 X, or 5x3 on floor 5. It stuns ("You are stunned!") for 2 ticks and never damages; the stun's spotanim is cleared after 2 ticks.
+- **Strange tiles.** A forward tile pushes the player on along their corridor, a backward one back, 3-10 tiles as far as walkable (1862 and 3299 pushed 3-7, 101743 up to 10). A tile fires the tick after the player arrives, unless it is resting; then it waits for its next telegraph.
 - **Hits.**
   - Damage is 1-3, 2-4 or 3-5 by the trap's tier.
-  - Without the ring, the recorded death animation and fade occur at +2, the checkpoint move at +4, and the HUD returns at +7. The HUD alone does not establish the exact movement-unlock tick.
+  - Without the ring, a hit stepped into plays the death animation and fade at +2, moves the player to the checkpoint at +4 (clearing any spotanim), fades in at +5 and brings the HUD back at +7. A hit taken standing still does each a tick sooner (+1/+3/+4/+6), in all four recordings. The HUD alone does not establish the exact movement-unlock tick.
   - The timer doesn't stop.
-  - The checkpoints are the recordings' 23 corridor zones; elsewhere the floor's last landing is used.
+  - The checkpoints are the recordings' 29 corridor zones; elsewhere the floor's last landing is used.
   - On floor 3's layout B, the level-1 corridor uses the west drop's landing, as live (varbit 10395).
   - An equipped Hallowed ring prevents environmental-trap damage and skips the ordinary death/fade recovery, returning to the existing modeled checkpoint. This faster return is a TSPS interpretation of the [ring's effect](https://oldschool.runescape.wiki/w/Hallowed_ring); exact ring timing and every ring-specific return tile have not been captured. A separate lightning stun still holds movement.
 
@@ -107,6 +113,8 @@ Exchange on the Mysterious Stranger opens Hallowed Sepulchre Equipment Storage. 
 - Death handling beyond the run ending (no recording has a death inside).
 - The ambient NPCs.
 - The clue and Mysterious page tertiaries.
+- Failing a portal frame or bending the bridge's nails: the Wiki gives no rates (its Portal frame table says "Unknown"), so neither fails here, and the Hallowed focus's guaranteed success and the Hallowed hammer's unbent nails change nothing yet. The focus's speed-up is not stated as a number either.
+- Casting a chosen Enchant spell on a portal frame by hand (Wiki, Portal frame).
 - The `hallowed_pb_reset_1`-`7` varbits live sets to 1 as the Mausoleum Door fades (rsprox.net 3050); what they gate isn't known.
 
 ## Tests
@@ -116,6 +124,7 @@ Exchange on the Mysterious Stranger opens Hallowed Sepulchre Equipment Storage. 
 - the entry and its menu; the layouts and the timer;
 - every obstacle kind;
 - the recorded pillar, bridge, portal and Holy barrier crossings, the brazier from either half, and the drop face rule;
+- the bridge's tools (any shared saw or hammer, wielded too, and the Hallowed hammer) and the Hallowed focus's lowest Enchant;
 - the pillar start found by walking;
 - the coffins and loot tables;
 - the obelisk, the shard, the token and logout;

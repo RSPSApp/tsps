@@ -120,6 +120,8 @@ export function collectHelperNpc(client: OsrsClient, index: number): HelperNpc {
     return { index: ecs.isLinked(index) ? ecs.getServerId(index) : -index - 1, ecsIndex:index, id, transformedId: type?.id ?? -1, name: type?.name ?? "", x: server?.tileX ?? Math.floor(ecs.getWorldX(index) / 128), y: server?.tileY ?? Math.floor(ecs.getWorldY(index) / 128), plane: server?.plane ?? ecs.getLevel(index), animation: ecs.getSeqId(index), orientation: ecs.getRotation(index), combatLevel: type?.combatLevel, interactingIndex:ecs.getInteractionIndex(index) };
 }
 /** Runs synchronously at the game-tick boundary; never changes cache, actors, vars or widgets. */
+/** Game state that only lags (just after login): the panel shows a wait, not an error to reconnect from. */
+export class QuestHelperWait extends Error {}
 export function collectQuestHelperSnapshot(client: OsrsClient, tick: number, scene: {
     baseX: number;
     baseY: number;
@@ -134,7 +136,7 @@ export function collectQuestHelperSnapshot(client: OsrsClient, tick: number, sce
     const tile = client.getControlledPlayerMovementTile();
     const playerIndex = client.playerEcs.getIndexForServerId(client.controlledPlayerServerId);
     if (!tile || playerIndex === undefined)
-        throw new Error("Local player state is unavailable.");
+        throw new QuestHelperWait("Local player state is unavailable.");
     const varps: Record<string, number> = {};
     client.varManager.values.forEach((value, id) => { if (value !== 0)
         varps[id] = value; });

@@ -91,9 +91,14 @@ export class ModelData extends Entity {
     minZ!: number;
     maxZ!: number;
 
-    static merge(models: ModelData[], count: number): ModelData {
+    /**
+     * Merges `models`, keeping their face order. Vertices at the same position are shared, and the
+     * first model to add one decides its animation label. `vertexOrder` (default: `models`) lists
+     * the same models in the order they claim vertices.
+     */
+    static merge(models: ModelData[], count: number, vertexOrder?: ModelData[]): ModelData {
         const model = new ModelData();
-        model.merge(models, count);
+        model.merge(models, count, vertexOrder);
         return model;
     }
 
@@ -319,7 +324,7 @@ export class ModelData extends Entity {
         ModelData.mergeNormals(this, entity, offsetX, offsetY, offsetZ, hideOccluded);
     }
 
-    merge(models: ModelData[], count: number): void {
+    merge(models: ModelData[], count: number, vertexOrder?: ModelData[]): void {
         this.version = 12;
         this.verticesCount = 0;
         this.faceCount = 0;
@@ -417,6 +422,8 @@ export class ModelData extends Entity {
         this.faceCount = 0;
         this.textureFaceCount = 0;
 
+        for (const model of vertexOrder ?? []) this.claimVertices(model);
+
         for (let i = 0; i < count; i++) {
             const model = models[i];
             if (!model) {
@@ -510,6 +517,27 @@ export class ModelData extends Entity {
         }
         // TODO: this is different in rs2
         this.usedVertexCount = this.verticesCount;
+    }
+
+    /** Adds the vertices `model`'s faces use, ahead of the faces themselves. */
+    private claimVertices(model: ModelData): void {
+        const claimed = new Uint8Array(model.verticesCount);
+        const claim = (index: number) => {
+            if (claimed[index]) return;
+            claimed[index] = 1;
+            this.copyVertex(model, index);
+        };
+        for (let f = 0; f < model.faceCount; f++) {
+            claim(model.indices1[f]);
+            claim(model.indices2[f]);
+            claim(model.indices3[f]);
+        }
+        for (let f = 0; f < model.textureFaceCount; f++) {
+            if (model.textureRenderTypes[f] !== 0) continue;
+            claim(model.textureMappingP[f]);
+            claim(model.textureMappingM[f]);
+            claim(model.textureMappingN[f]);
+        }
     }
 
     copyVertex(model: ModelData, index: number): number {

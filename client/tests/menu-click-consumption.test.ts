@@ -1,3 +1,4 @@
+import { HapticEvent, setHapticGameOption, setHapticTouchSource } from "../game/input/Haptics";
 import assert from "node:assert/strict";
 import { MenuTargetType } from "../rs/MenuEntry";
 import { worldEntriesToSimple } from "../ui/menu/MenuBridge";
@@ -200,6 +201,52 @@ drawKeyboardMenu();
 assert.equal(keyboardPicked, 1, "Space also invokes the selected inventory context menu action");
 assert.equal(menuUi.menu, undefined, "widget menu selection closes the native menu");
 assert.equal(consumedMenuClicks, 3, "an inventory keyboard menu selection cannot click through");
+
+// Vibrate on hovering over minimenu entries: one pulse as the pointer arrives on another entry,
+// and again on the same entry of a menu opened afresh.
+{
+    const pulses: number[] = [];
+    const navigatorBefore = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: { vibrate: (ms: number) => (pulses.push(ms), true) } });
+    setHapticTouchSource(() => true);
+    setHapticGameOption(HapticEvent.MINIMENU_ENTRY_HOVER, 1);
+    const openHoverMenu = () => {
+        menuUi.__menuRt = undefined;
+        menuUi.menu = {
+            open: true, source: "map", follow: false, x: 300, y: 200,
+            entries: keyboardEntries.slice(0, 4),
+            menuState: { invoke: () => {} },
+        };
+    };
+    const hoverEntry = (index: number) => {
+        client.menuKeyboardIndex = index;
+        client.menuKeyboardSelect = false;
+        drawKeyboardMenu();
+        drawKeyboardMenu();
+    };
+    try {
+        openHoverMenu();
+        hoverEntry(0);
+        assert.equal(pulses.length, 1, "arriving on the first entry");
+        hoverEntry(0);
+        assert.equal(pulses.length, 1, "resting on it does not pulse again");
+        hoverEntry(2);
+        assert.equal(pulses.length, 2, "moving to another entry");
+        openHoverMenu();
+        hoverEntry(2);
+        assert.equal(pulses.length, 3, "the same entry of a menu opened afresh");
+        setHapticGameOption(HapticEvent.MINIMENU_ENTRY_HOVER, 0);
+        hoverEntry(1);
+        assert.equal(pulses.length, 3, "off (the default): no pulse");
+    } finally {
+        setHapticTouchSource(undefined);
+        if (navigatorBefore) Object.defineProperty(globalThis, "navigator", navigatorBefore);
+        else delete (globalThis as any).navigator;
+        menuUi.menu = undefined;
+        menuUi.__menuRt = undefined;
+        client.menuKeyboardIndex = -1;
+    }
+}
 
 // A Close press/release can both arrive before the render frame. Its onOp
 // unloads the modal before the world input pass. Keep this CI test cache-free:

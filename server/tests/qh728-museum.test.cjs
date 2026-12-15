@@ -755,7 +755,7 @@ test("Museum: cleaning uses the fixed /51 table and replaces suppressed uniques 
 
   // Cache-verified unremarkable outcomes.
   assert.equal(CacheDefinitions.getItem(687).name, "Broken arrow");
-  assert.equal(CacheDefinitions.getItem(690).name, "Broken glass");
+  assert.equal(CacheDefinitions.getItem(1469).name, "Broken glass");
   assert.equal(CacheDefinitions.getItem(1203).name, "Iron dagger");
   assert.equal(CacheDefinitions.getItem(1627).name, "Uncut jade");
   assert.equal(CacheDefinitions.getItem(526).name, "Bones");
@@ -807,7 +807,7 @@ test("Museum: cleaning uses the fixed /51 table and replaces suppressed uniques 
 
   // Conditional Unremarkable subtable boundaries: 26/26/26/13/13/13 of 117.
   const innerCases = [
-    [25.999, 687], [26, 690], [51.999, 690], [52, 1203], [77.999, 1203],
+    [25.999, 687], [26, 1469], [51.999, 1469], [52, 1203], [77.999, 1203],
     [78, 1627], [90.999, 1627], [91, 526], [103.999, 526], [104, 995],
   ];
   for (const [inner, itemId] of innerCases) {
@@ -815,6 +815,18 @@ test("Museum: cleaning uses the fixed /51 table and replaces suppressed uniques 
     cleanAt(world, p, 1 / 102, inner / 117);
     assert.equal(p.inventory.getAmount(itemId), itemId === 995 ? 5 : 1, `inner boundary ${inner} -> ${itemId}`);
   }
+});
+
+test("Museum: cleaning gives the common broken glass (1469), never the Digsite's (690)", () => {
+  const world = makeApi(questFixtures());
+  let common = 0;
+  for (let inner = 0; inner < 117; inner++) {
+    const p = cleaner({ [I.OLD_SYMBOL]: 1 });
+    cleanAt(world, p, 1 / 102, (inner + 0.5) / 117);
+    common += p.inventory.getAmount(1469);
+    assert.equal(p.inventory.getAmount(690), 0, `inner ${inner}`);
+  }
+  assert.equal(common, 26, "the broken glass keeps its 26 of 117");
 });
 
 test("Museum: placing a unique artefact removes its duplicates from inventory and bank", () => {
@@ -1024,6 +1036,52 @@ test("Museum: Curse of the Empty Lord report selects display 16's post-report te
   assert.deepEqual(player.getAttribute(STATE).minas, ["curse_of_the_empty_lord"]);
   assert.equal(getKudos(world, player), 10);
   assert.match(studyText(world, player, 24622), /recent evidence from a brave adventurer suggests that Zamorak was not a god/);
+});
+
+
+const KING_PAINTING = 24620; // vm_timeline_king_painting, display 46
+const studyPainting = (world, player, objectId = KING_PAINTING, z = 2) =>
+  objectAction(world, "Painting", "Study", player, objectId, 3256, 3455, z);
+
+test("Museum: Study on the King Lathas painting opens display 46 with its 16 models (local 1002305 ticks 932-936)", () => {
+  const world = makeApi();
+  const player = makePlayer();
+  assert.equal(studyPainting(world, player).handled, true);
+  assert.deepEqual(player.varbits.at(-1), [12393, 1], "busy");
+  assert.deepEqual(player.strings, [
+    [(534 << 16) | 2, "5th Age - yr 98<br><br>A portrait of King Lathas of Ardougne."],
+    [(534 << 16) | 84, "46"],
+  ]);
+  const models = player.calls.filter(([key]) => key === "sendInterfaceRawModel").map(([, uid, model]) => [uid & 0xffff, model]);
+  const expected = [[66, 25520], ...Array.from({ length: 15 }, (_, i) => [67 + i, 25532 + i])];
+  assert.deepEqual(models, expected, "vm_timeline_king_lathas_painting_model_1-16");
+  assert.equal(player.calls.some(([key]) => key === "sendClientScript"), false, "no set_spinner for the painting");
+  const hide = player.calls.findIndex(([key, uid, hidden]) => key === "sendInterfaceDisplayState" && uid === ((534 << 16) | 64) && hidden === true);
+  const firstModel = player.calls.findIndex(([key]) => key === "sendInterfaceRawModel");
+  assert.ok(hide >= 0 && hide < firstModel, "vm_timeline_map_text hidden before the models");
+  const script = player.calls.findIndex(([key, id, args]) => key === "sendInterfaceScript" && id === 2524 && JSON.stringify(args) === "[0,100]");
+  const lastModel = player.calls.findLastIndex(([key]) => key === "sendInterfaceRawModel");
+  const open = player.calls.findIndex(([key, id]) => key === "sendInterface" && id === 534);
+  assert.ok(lastModel < script && script < open, "models, then script 2524, then the modal");
+
+  world.api.emitCustomEvent("interface:closed", { player, interfaceId: 534 });
+  assert.deepEqual(player.varbits.at(-1), [12393, 0], "closing it is the display cases' reset");
+});
+
+test("Museum: the painting shows the Wiki's post-Making History text once Minas has been told", () => {
+  const world = makeApi();
+  const player = makePlayer({ [STATE]: { minas: ["making_history"] } });
+  studyPainting(world, player);
+  assert.match(player.strings[0][1], /^5th Age - yr 98<br><br>One of the survivors of the great battle became king in year 98/);
+  assert.match(player.strings[0][1], /More information is available at a small museum north of Ardougne\.$/);
+});
+
+test("Museum: other Paintings, and the painting off its floor, are left to the rest of the server", () => {
+  const world = makeApi();
+  const player = makePlayer();
+  assert.equal(studyPainting(world, player, 24620, 1).handled, false);
+  assert.equal(studyPainting(world, player, 1, 2).handled, false);
+  assert.deepEqual(player.strings, []);
 });
 
 

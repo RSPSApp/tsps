@@ -10,9 +10,9 @@ import { getServerListButtonPosition } from "../layout/geometry";
 import { getMobileWorldIndexAtPosition } from "../world/worldSelectMobile";
 import {
     SERVER_LIST_OWNER_COLUMN_START,
-    SERVER_LIST_PANEL_WIDTH,
     SERVER_LIST_PLAYERS_COLUMN_START,
 } from "../constants";
+import { getServerListLayout, serverListPagerStep, serverListRowAt } from "../serverListLayout";
 import { forumProfileUrl } from "../serverList";
 import { ellipsis } from "../render/drawUtils";
 import {
@@ -33,13 +33,10 @@ import {
 
 export function handleServerListClick(host: LoginRendererHost, state: LoginState, x: number, y: number): LoginAction | undefined {
 
-        const panelW = SERVER_LIST_PANEL_WIDTH;
-        const contentH = host.probed ? host.serverList.length * 24 : 30;
-        const panelH = 30 + contentH;
-        const panelX = Math.floor((host.canvasWidth - panelW) / 2);
-        const panelY = Math.floor((host.canvasHeight - panelH) / 2);
+        const layout = getServerListLayout(host, state);
+        const { panelX, panelY, panelW, panelH } = layout;
 
-        const btnY = panelY + panelH + 30;
+        const btnY = layout.buttonY;
         // The switch confirmation: Cancel (left) or Switch world (right); a click outside cancels.
         if (state.serverSwitchConfirm) {
             if (isButtonHit(host, x, y, panelX + panelW / 2 + 80, btnY)) return LoginActions.CONFIRM_SERVER_SWITCH;
@@ -59,25 +56,26 @@ export function handleServerListClick(host: LoginRendererHost, state: LoginState
 
         // Server row clicks (only when probed)
         if (host.probed) {
-            const rowStartY = panelY + 30;
-            const rowH = 24;
-            for (let i = 0; i < host.serverList.length; i++) {
-                const ry = rowStartY + i * rowH;
-                if (x >= panelX + 4 && x <= panelX + panelW - 4 && y >= ry && y < ry + rowH) {
-                    const owner = host.serverList[i].ownerUsername;
-                    const ownerX = panelX + SERVER_LIST_OWNER_COLUMN_START;
-                    const ownerText = owner && ellipsis(
-                        host,
-                        owner,
-                        SERVER_LIST_PLAYERS_COLUMN_START - SERVER_LIST_OWNER_COLUMN_START - 4,
-                    );
-                    if (owner && ownerText && host.fontPlain12 && x >= ownerX
-                        && x < ownerX + host.fontPlain12.measure(ownerText)) {
-                        window.open(forumProfileUrl(owner), "_blank", "noopener,noreferrer");
-                        return undefined;
-                    }
-                    return { type: "select_server", index: i } as const;
+            const step = serverListPagerStep(layout, x, y);
+            if (step !== 0) {
+                state.serverListPage = Math.max(0, Math.min(layout.pages - 1, layout.page + step));
+                return undefined;
+            }
+            const i = serverListRowAt(layout, x, y);
+            if (i !== -1) {
+                const owner = host.serverList[i].ownerUsername;
+                const ownerX = panelX + SERVER_LIST_OWNER_COLUMN_START;
+                const ownerText = owner && ellipsis(
+                    host,
+                    owner,
+                    SERVER_LIST_PLAYERS_COLUMN_START - SERVER_LIST_OWNER_COLUMN_START - 4,
+                );
+                if (owner && ownerText && host.fontPlain12 && x >= ownerX
+                    && x < ownerX + host.fontPlain12.measure(ownerText)) {
+                    window.open(forumProfileUrl(owner), "_blank", "noopener,noreferrer");
+                    return undefined;
                 }
+                return { type: "select_server", index: i } as const;
             }
         }
 

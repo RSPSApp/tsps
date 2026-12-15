@@ -2,8 +2,9 @@
  * Forgettable Tale... (members).
  *
  * The words come from the "Forgettable Tale..." transcript page; this plugin supplies the
- * variant selectors, the prose-condition answers, the Kelda hops patch and Keldagrim brewery
- * brewing, the Red Axe tunnel sequence, the memory-wipe cutscene and the reward.
+ * variant selectors, the prose-condition answers, the Kelda hops patch, the Kelda stout's place in
+ * the Brewing plugin's Keldagrim vat, the Red Axe tunnel sequence, the memory-wipe cutscene and the
+ * reward.
  *
  * The stage numbers below are durable plugin stages. nativeProgress maps them to
  * the native cache phases; see docs/quests/native-quest-state-a.md.
@@ -14,9 +15,12 @@
  *   823 forget_farming (0-3 weeds->raked, 4-7 growing, 8 grown), 825 forget_boarding_removed,
  *   826/827/828 forget_seed2/3/4_given (rowdy/Gauss/Khorvak), 829/830/831 ..._told,
  *   833/834/835 forget_room2_bookcase/paper1/paper2, 837 forget_region_status,
- *   838 forget_beer_given. Brewing varbits 736 brewing_vat_varbit_1 (water 1, malt 2,
- *   hops 68, yeast 69, brewed 71) and 738 brewing_barrel_varbit_1 (3 = stout in the barrel)
- *   live on varp 510.
+ *   838 forget_beer_given. The Keldagrim vat and barrel (736 brewing_vat_varbit_1, 738
+ *   brewing_barrel_varbit_1) are the Brewing plugin's: the quest allows the Kelda hops in and gives
+ *   their brew time ("brewing:quest-brew"), sends its line when the stout has brewed
+ *   ("brewing:brewed") and moves on when it is in the barrel and poured ("brewing:valve",
+ *   "brewing:poured"). A save from before that kept the vat in the quest's own attributes; the first
+ *   login hands it to Brewing ("brewing:migrate").
  *
  * Stages (varbit 822): 1 started, 2 dwarf told, 3 beer given + first seed, 4 four seeds,
  * 5 Rind asked, 6 seeds planted, 7 hops harvested, 8 stout brewed, 9 stout collected,
@@ -38,7 +42,8 @@
  *    (pouring the barrel needs one).
  *  - The King's Axe Inn barman's post-brewing line is not wired (hijacking his normal pub
  *    menu would stop beer sales); the Laughing Miner barmaid's lost-stout replacement is.
- *  - Kelda hops grow and the stout ferments in 15 minutes; agent:advance-time moves it.
+ *  - Kelda hops grow and the stout ferments in 15 minutes (the Wiki's 15-20); agent:advance-time
+ *    moves both.
  */
 module.exports = function registerForgettableTaleQuest(api) {
   const { giveReward } = require("../QuestRuntime");
@@ -135,10 +140,6 @@ module.exports = function registerForgettableTaleQuest(api) {
   const BEER_GLASS = ItemIdentifiers.BEER_GLASS; // 1919
   const QUEST_BEER_GLASS = ItemIdentifiers.BEER_GLASS_3; // 6123
   const DWARVEN_STOUT = ItemIdentifiers.DWARVEN_STOUT; // 1913
-  const ALE_YEAST = ItemIdentifiers.ALE_YEAST; // 5767
-  const BARLEY_MALT = ItemIdentifiers.BARLEY_MALT; // 6008
-  const BUCKET_OF_WATER = ItemIdentifiers.BUCKET_OF_WATER; // 1929
-  const BUCKET = ItemIdentifiers.BUCKET; // 1925
   const KEBAB = ItemIdentifiers.KEBAB; // 1971
   const RAKE = ItemIdentifiers.RAKE; // 5341
   const SEED_DIBBER = ItemIdentifiers.SEED_DIBBER; // 5343
@@ -177,16 +178,6 @@ module.exports = function registerForgettableTaleQuest(api) {
   const CRATE_LETTER = ObjectIdentifiers.CRATE_74; // 8915, Search
   const CRATE_REPORT = ObjectIdentifiers.CRATE_75; // 8916, Search
   const BOARDED_TUNNEL = 8885; // keldagrim_boardedupdoor_multi, varbit-825 multiloc
-  const VAT_BASE = 11670; // brewing vat multiloc base, varbit 736
-  const VAT_TRANSFORMS = new Set([
-    ObjectIdentifiers.FERMENTING_VAT_4, // 8871
-    ObjectIdentifiers.FERMENTING_VAT_5, // 8872
-    ObjectIdentifiers.FERMENTING_VAT_6, // 8873
-    ObjectIdentifiers.FERMENTING_VAT_7, // 8874
-  ]);
-  const BARREL_BASE = 24957; // brewing barrel multiloc base, varbit 738
-  const KELDA_BARREL = ObjectIdentifiers.KELDA_STOUT; // 8870, Level
-  const VAT_VALVE = ObjectIdentifiers.VALVE_2; // 23936, Turn
 
   // Every object this quest owns, so the global object handler can bail immediately.
   const QUEST_OBJECT_IDS = new Set([
@@ -204,11 +195,6 @@ module.exports = function registerForgettableTaleQuest(api) {
     CRATE_ADMIN,
     CRATE_LETTER,
     CRATE_REPORT,
-    VAT_BASE,
-    ...[...VAT_TRANSFORMS],
-    BARREL_BASE,
-    KELDA_BARREL,
-    VAT_VALVE,
   ]);
 
   // ==========================================================================
@@ -230,8 +216,6 @@ module.exports = function registerForgettableTaleQuest(api) {
   const VARBIT_ROOM_PAPER2 = 835;
   const VARBIT_REGION_STATUS = 837;
   const VARBIT_BEER_GIVEN = 838;
-  const VARBIT_VAT = 736; // brewing_vat_varbit_1
-  const VARBIT_BARREL = 738; // brewing_barrel_varbit_1
 
   const STAGE_STARTED = 1;
   const STAGE_DWARF_TOLD = 2;
@@ -260,12 +244,13 @@ module.exports = function registerForgettableTaleQuest(api) {
   const PUZZLE_FINAL_SET = 6;
   const PUZZLE_DONE = 7;
 
+  // The Keldagrim vat's Kelda stout values (cache: brewing_vat_1's multiloc table).
   const VAT_WATER = 1;
   const VAT_MALT = 2;
   const VAT_HOPS = 68;
-  const VAT_YEAST = 69;
   const VAT_BREWED = 71;
-  const BARREL_STOUT = 3;
+  const BREWERY = "keldagrim";
+  const KELDA_BREW = "kelda-stout";
 
   const SEED_BASE = 1;
   const SEED_ROWDY = 2;
@@ -287,6 +272,7 @@ module.exports = function registerForgettableTaleQuest(api) {
   const SEEDS_ATTRIBUTE = "quest.forgettable_tale.seeds";
   const FARMING_ATTRIBUTE = "quest.forgettable_tale.farming";
   const PLANT_TIME_ATTRIBUTE = "quest.forgettable_tale.plant-time";
+  // A save from before Brewing kept the Keldagrim vat here; only read to hand it over (migrateBrewing).
   const VAT_ATTRIBUTE = "quest.forgettable_tale.vat";
   const VAT_WATER_ATTRIBUTE = "quest.forgettable_tale.vat-water";
   const VAT_MALT_ATTRIBUTE = "quest.forgettable_tale.vat-malt";
@@ -308,8 +294,6 @@ module.exports = function registerForgettableTaleQuest(api) {
   for (let x = 2853; x <= 2856; x++) {
     for (let y = 10203; y <= 10206; y++) PATCH_TILES.push([x, y]);
   }
-  const VAT_TILE = [2917, 10194, 1];
-  const BARREL_TILE = [2917, 10193, 1];
   const BOARDING_TILE = [2926, 10158, 0];
   const DWARF_HOUSE_TILE = new Location(2913, 10224, 0);
   const ROOM1_TILE = new Location(1861, 4955, 1);
@@ -318,19 +302,32 @@ module.exports = function registerForgettableTaleQuest(api) {
   const KELDAGRIM_RETURN_TILE = new Location(2922, 10161, 0);
   const EAST_PUB = { x1: 2905, y1: 10185, x2: 2932, y2: 10200 };
 
-  // The rowdy dwarf's random request (wiki's list, trimmed to obtainable items).
+  // The rowdy dwarf's random request: the Wiki's list (Forgettable Tale..., revid 15413443), its
+  // "Toy horsey" read as the brown one the Keldagrim tasks list names, without the Ugthanki dung, which
+  // this server gives only inside The Feud.
   const REQUEST_ITEMS = [
+    ItemIdentifiers.POTION,
+    ItemIdentifiers.AMULET_MOULD,
+    ItemIdentifiers.ANCHOVY_PIZZA,
     ItemIdentifiers.ASHES,
     ItemIdentifiers.BANANA,
-    ItemIdentifiers.CABBAGE,
-    ItemIdentifiers.POTATO,
-    ItemIdentifiers.PINK_SKIRT,
-    ItemIdentifiers.RED_CAPE,
-    ItemIdentifiers.SWAMP_TAR,
-    ItemIdentifiers.BEER_GLASS,
     ItemIdentifiers.BAT_BONES,
-    ItemIdentifiers.AMULET_MOULD,
-    ItemIdentifiers.BROKEN_GLASS,
+    ItemIdentifiers.BROKEN_GLASS_2,
+    ItemIdentifiers.BURNT_CHICKEN,
+    ItemIdentifiers.CABBAGE,
+    ItemIdentifiers.RIGHT_EYE_PATCH,
+    ItemIdentifiers.FAKE_BEARD,
+    ItemIdentifiers.FLYER,
+    ItemIdentifiers.KING_WORM,
+    ItemIdentifiers.PINK_SKIRT,
+    ItemIdentifiers.POTATO,
+    ItemIdentifiers.RED_CAPE,
+    ItemIdentifiers.SPINNING_PLATE,
+    ItemIdentifiers.STUDDED_CHAPS,
+    ItemIdentifiers.STEEL_DART,
+    ItemIdentifiers.SWAMP_TAR,
+    ItemIdentifiers.BROWN_TOY_HORSEY,
+    ItemIdentifiers.VAMPYRE_DUST,
     ItemIdentifiers.WHITE_APRON,
   ];
 
@@ -369,6 +366,12 @@ module.exports = function registerForgettableTaleQuest(api) {
   function numberAttribute(player, key) {
     const value = Number(player.getAttribute(key));
     return Number.isFinite(value) ? value | 0 : 0;
+  }
+
+  /** A saved timestamp: whole milliseconds, which `| 0` would wrap to 32 bits. */
+  function timeAttribute(player, key) {
+    const value = Number(player.getAttribute(key));
+    return Number.isFinite(value) && value > 0 ? Math.trunc(value) : 0;
   }
 
   function seeds(player) {
@@ -465,24 +468,11 @@ module.exports = function registerForgettableTaleQuest(api) {
     player.setAttribute(PUZZLE_ATTRIBUTE, value | 0);
   }
 
+  /** The Keldagrim vat's value, from the Brewing plugin (0 without it). */
   function vat(player) {
-    return numberAttribute(player, VAT_ATTRIBUTE);
-  }
-
-  function setVat(player, value) {
-    player.setAttribute(VAT_ATTRIBUTE, value | 0);
-    player.getPacketSender().sendVarbit(VARBIT_VAT, value | 0);
-    refreshObject(player, VAT_BASE, VAT_TILE[0], VAT_TILE[1], VAT_TILE[2]);
-  }
-
-  function barrel(player) {
-    return numberAttribute(player, BARREL_ATTRIBUTE);
-  }
-
-  function setBarrel(player, value) {
-    player.setAttribute(BARREL_ATTRIBUTE, value | 0);
-    player.getPacketSender().sendVarbit(VARBIT_BARREL, value | 0);
-    refreshObject(player, BARREL_BASE, BARREL_TILE[0], BARREL_TILE[1], BARREL_TILE[2]);
+    const request = { player, brewery: BREWERY, vat: 0, barrel: 0 };
+    api.emitCustomEvent("brewing:vat-state", request);
+    return request.vat | 0;
   }
 
   function conductorSpoken(player) {
@@ -491,6 +481,9 @@ module.exports = function registerForgettableTaleQuest(api) {
 
   function requestedItemId(player) {
     const value = numberAttribute(player, REQUEST_ATTRIBUTE);
+    // A request saved for the Digsite's glass asks for the common one: the 690s "were replaced on players' accounts
+    // by the regular broken glass on 27 September 2006" (Wiki: Broken glass (unobtainable item), revid 15352230).
+    if (value === ItemIdentifiers.BROKEN_GLASS) return ItemIdentifiers.BROKEN_GLASS_2;
     return value > 0 ? value : null;
   }
 
@@ -589,7 +582,7 @@ module.exports = function registerForgettableTaleQuest(api) {
   function settleGrowth(player) {
     const value = farming(player);
     if (value < 4 || value >= 8) return false;
-    const at = numberAttribute(player, PLANT_TIME_ATTRIBUTE);
+    const at = timeAttribute(player, PLANT_TIME_ATTRIBUTE);
     if (!at || Date.now() - at < HOP_GROWTH_MS) return false;
     setFarming(player, 8);
     refreshPatch(player);
@@ -597,26 +590,15 @@ module.exports = function registerForgettableTaleQuest(api) {
     return true;
   }
 
-  function settleBrew(player) {
-    if (vat(player) !== VAT_YEAST) return false;
-    const at = numberAttribute(player, BREW_TIME_ATTRIBUTE);
-    if (!at || Date.now() - at < BREW_TIME_MS) return false;
-    setVat(player, VAT_BREWED);
-    player.sendMessage("Perhaps I should have a look and see if my Kelda Stout has brewed...");
-    return true;
-  }
-
   function handleAdvanceTime(event) {
     const { player, ms } = event;
     if (!player || !Number.isFinite(ms) || ms <= 0) return;
     const shift = (key) => {
-      const value = numberAttribute(player, key);
+      const value = timeAttribute(player, key);
       if (value > 0) player.setAttribute(key, Math.max(1, value - ms));
     };
     shift(PLANT_TIME_ATTRIBUTE);
-    shift(BREW_TIME_ATTRIBUTE);
     settleGrowth(player);
-    settleBrew(player);
   }
 
   // ==========================================================================
@@ -635,13 +617,36 @@ module.exports = function registerForgettableTaleQuest(api) {
     sender.sendVarbit(VARBIT_ROOM_PAPER2, (library(player) & LIB_REPORT) !== 0 ? 1 : 0);
     sender.sendVarbit(VARBIT_REGION_STATUS, stageOf(player) >= STAGE_TUNNEL_ENTERED ? 1 : 0);
     sender.sendVarbit(VARBIT_BEER_GIVEN, beerGiven(player) ? 1 : 0);
-    sender.sendVarbit(VARBIT_VAT, vat(player));
-    sender.sendVarbit(VARBIT_BARREL, barrel(player));
+  }
+
+  /**
+   * A save from before Brewing owned the vat: its Kelda stout goes to Brewing's Keldagrim vat, once. A
+   * vat left with one of its two buckets or malts counts as filled (Ours: so nothing a mid-quest player
+   * put in is lost). From the brewed stage on only the barrel goes: the stout has left the vat, which
+   * the old code left at 71 after the valve and the glass.
+   */
+  function migrateBrewing(player) {
+    const keys = [VAT_ATTRIBUTE, VAT_WATER_ATTRIBUTE, VAT_MALT_ATTRIBUTE, BREW_TIME_ATTRIBUTE, BARREL_ATTRIBUTE];
+    if (keys.every((key) => !Number(player.getAttribute(key)))) return;
+    let value = numberAttribute(player, VAT_ATTRIBUTE);
+    const water = numberAttribute(player, VAT_WATER_ATTRIBUTE);
+    const malt = numberAttribute(player, VAT_MALT_ATTRIBUTE);
+    const barrelValue = numberAttribute(player, BARREL_ATTRIBUTE);
+    if (value < VAT_WATER && water > 0) value = VAT_WATER;
+    if (value === VAT_WATER && malt > 0) value = VAT_MALT;
+    if (stageOf(player) >= STAGE_BREWED) value = 0;
+    if (value || barrelValue) {
+      const request = { player, brewery: BREWERY, vat: value, barrel: barrelValue,
+        startedAt: timeAttribute(player, BREW_TIME_ATTRIBUTE), durationMs: BREW_TIME_MS, handled: false };
+      api.emitCustomEvent("brewing:migrate", request);
+      if (!request.handled) return;
+    }
+    for (const key of keys) player.setAttribute(key, 0);
   }
 
   function handleLogin({ player }) {
     settleGrowth(player);
-    settleBrew(player);
+    migrateBrewing(player);
     syncVarbits(player);
   }
 
@@ -710,16 +715,17 @@ module.exports = function registerForgettableTaleQuest(api) {
       quest.setStage(player, STAGE_RIND_ASKED);
       return "brewing-talking-to-rind";
     }
-    if (stage >= STAGE_BREWED) {
+    const keldaVat = vat(player);
+    if (stage >= STAGE_BREWED || keldaVat === VAT_BREWED) {
       return "brewing-speaking-to-rind-after-the-kelda-stout-has-finished-brewing";
     }
+    if (keldaVat >= VAT_HOPS) return "brewing-speaking-to-rind-while-the-kelda-stout-is-brewing";
     if (stage >= STAGE_HOPS_HARVESTED) {
       return held(player, KELDA_HOPS)
         ? "brewing-speaking-to-rind-after-harvesting-the-kelda-hops"
         : "brewing-speaking-to-rind-after-losing-the-kelda-hops";
     }
     if (farming(player) >= 4) {
-      if (vat(player) >= VAT_HOPS) return "brewing-speaking-to-rind-while-the-kelda-stout-is-brewing";
       if (held(player, LETTER) || letterState(player) === LETTER_OFFERED) {
         return "brewing-talking-to-rind-after-offering-to-deliver-his-letter";
       }
@@ -741,6 +747,11 @@ module.exports = function registerForgettableTaleQuest(api) {
     return requestedItemId(player) !== null
       ? "getting-the-seeds-talking-to-the-rowdy-dwarf-again"
       : "getting-the-seeds-talking-to-the-rowdy-dwarf";
+  }
+
+  /** The Keldagrim tasks ask whether this quest owns a giver's Talk-to: the rowdy dwarf, as rowdyVariant answers. */
+  function keldagrimGiverHeld(event) {
+    if (event.giver === "Rowdy dwarf" && rowdyVariant(event.player)) event.held = true;
   }
 
   function gaussVariant(player) {
@@ -849,8 +860,10 @@ module.exports = function registerForgettableTaleQuest(api) {
     if (!QUEST_NPC_IDS.has(npcId)) return;
     const raw = String(event.text ?? "");
 
-    if (raw.includes("[item]")) {
-      event.text = raw.replace(/\[item\]/g, itemName(ensureRequestedItem(player)));
+    // Only the quest's own request: the rowdy dwarf's Keldagrim tasks fill their own [item] (Tasks.Keldagrim.js).
+    if (raw.includes("[item]") && event.playing?.page === PAGE) {
+      // Mid-sentence, as the transcript writes it ("Get me... [item].").
+      event.text = raw.replace(/\[item\]/g, itemName(ensureRequestedItem(player)).toLowerCase());
     } else if (raw.includes("[company name]")) {
       event.text = raw.replace(/\[company name\]/g, companyName(player));
     }
@@ -1359,95 +1372,36 @@ module.exports = function registerForgettableTaleQuest(api) {
   // Brewing
   // ==========================================================================
 
-  function vatItem(event, itemId) {
-    const { player } = event;
-    event.handled = true;
+  /**
+   * The Kelda hops in a vat: only Keldagrim's (the transcript's line for another brewery) and only after
+   * Rind has asked and before the quest is complete; they brew in 15 minutes (the Wiki's 15-20).
+   */
+  function questBrew(request) {
+    if (request.brew !== KELDA_BREW) return;
+    const { player } = request;
     if (stageOf(player) < STAGE_RIND_ASKED || quest.isComplete(player)) return;
-    settleBrew(player);
-    if (itemId === BUCKET_OF_WATER) {
-      const water = numberAttribute(player, VAT_WATER_ATTRIBUTE);
-      if (vat(player) >= VAT_MALT || water >= 2) {
-        player.sendMessage("The vat already has enough water in it.");
-        return;
-      }
-      player.getInventory().deleteNumber(BUCKET_OF_WATER, 1);
-      player.getInventory().adds(BUCKET, 1);
-      player.setAttribute(VAT_WATER_ATTRIBUTE, water + 1);
-      if (water + 1 >= 2) setVat(player, VAT_WATER);
-      player.sendMessage("You add some water to the vat.");
+    if (request.brewery !== BREWERY) {
+      request.refusal = "These special hops need to be brewed in the Keldagrim brewery. Oh well...";
       return;
     }
-    if (itemId === BARLEY_MALT) {
-      const water = numberAttribute(player, VAT_WATER_ATTRIBUTE);
-      const malt = numberAttribute(player, VAT_MALT_ATTRIBUTE);
-      if (water < 2) {
-        player.sendMessage("You need to add water to the vat first.");
-        return;
-      }
-      if (malt >= 2 || vat(player) >= VAT_HOPS) {
-        player.sendMessage("The vat already has enough barley malt in it.");
-        return;
-      }
-      player.getInventory().deleteNumber(BARLEY_MALT, 1);
-      player.setAttribute(VAT_MALT_ATTRIBUTE, malt + 1);
-      if (malt + 1 >= 2) setVat(player, VAT_MALT);
-      player.sendMessage("You add some barley malt to the vat.");
-      return;
-    }
-    if (itemId === KELDA_HOPS) {
-      if (vat(player) < VAT_MALT) {
-        play(player, CUTSCENE_PATRON, "brewing-attempting-to-add-kelda-hops-to-the-vat-prematurely");
-        return;
-      }
-      if (vat(player) >= VAT_HOPS) return;
-      player.getInventory().deleteNumber(KELDA_HOPS, 1);
-      setVat(player, VAT_HOPS);
-      play(player, CUTSCENE_PATRON, "brewing-adding-kelda-hops-to-the-vat");
-      return;
-    }
-    if (itemId === ALE_YEAST) {
-      if (vat(player) !== VAT_HOPS) {
-        player.sendMessage("You need to add kelda hops to the vat first.");
-        return;
-      }
-      if (held(player, ALE_YEAST)) player.getInventory().deleteNumber(ALE_YEAST, 1);
-      player.getInventory().adds(ItemIdentifiers.POT, 1);
-      setVat(player, VAT_YEAST);
-      player.setAttribute(BREW_TIME_ATTRIBUTE, Date.now());
-      player.sendMessage("The vat begins to ferment.");
-      return;
-    }
+    request.allow = true;
+    request.durationMs = BREW_TIME_MS;
   }
 
-  function valveInteraction(event) {
-    const { player } = event;
-    event.handled = true;
-    if (stageOf(player) < STAGE_RIND_ASKED || quest.isComplete(player)) return;
-    settleBrew(player);
-    if (vat(player) !== VAT_BREWED) {
-      player.sendMessage("There's nothing ready in the vat to drain.");
-      return;
-    }
-    setBarrel(player, BARREL_STOUT);
-    play(player, CUTSCENE_PATRON, "brewing-turning-the-vat-valve-after-the-kelda-stout-is-finished");
+  function stoutBrewed({ player, brew }) {
+    if (brew !== KELDA_BREW || !questActive(player)) return;
+    player.sendMessage("Perhaps I should have a look and see if my Kelda Stout has brewed...");
+  }
+
+  function stoutInBarrel({ player, brew }) {
+    if (brew !== KELDA_BREW || !questActive(player)) return;
     if (stageOf(player) < STAGE_BREWED) quest.setStage(player, STAGE_BREWED);
   }
 
-  function barrelItem(event, itemId) {
-    const { player } = event;
-    if (itemId !== BEER_GLASS && itemId !== QUEST_BEER_GLASS) return;
-    event.handled = true;
-    if (barrel(player) !== BARREL_STOUT) {
-      player.sendMessage("The barrel is empty.");
-      return;
-    }
-    if (stageOf(player) < STAGE_BREWED) return;
-    player.getInventory().deleteNumber(itemId, 1);
-    player.getInventory().adds(KELDA_STOUT, 1);
+  function stoutPoured({ player, brew }) {
+    if (brew !== KELDA_BREW || !questActive(player)) return;
     player.setAttribute(STOUT_ATTRIBUTE, true);
-    setBarrel(player, 0);
-    quest.setStage(player, STAGE_STOUT_COLLECTED);
-    play(player, CUTSCENE_PATRON, "brewing-collecting-the-kelda-stout");
+    if (stageOf(player) < STAGE_STOUT_COLLECTED) quest.setStage(player, STAGE_STOUT_COLLECTED);
   }
 
   // ==========================================================================
@@ -1465,7 +1419,7 @@ module.exports = function registerForgettableTaleQuest(api) {
   }
 
   function handleObjectInteraction(event) {
-    const { player, objectId } = event;
+    const { objectId } = event;
     if (!QUEST_OBJECT_IDS.has(objectId)) return;
     const object = resolvedObject(event);
     const resolvedId = object?.getId?.() ?? objectId;
@@ -1489,14 +1443,6 @@ module.exports = function registerForgettableTaleQuest(api) {
     ) {
       return caveEntranceInteraction(event, objectId);
     }
-    if (objectId === VAT_VALVE) return valveInteraction(event);
-    if (resolvedId === KELDA_BARREL || objectId === BARREL_BASE) {
-      if (optionOf(event, object) === "Level" && barrel(player) === BARREL_STOUT) {
-        event.handled = true;
-        play(player, CUTSCENE_PATRON, "brewing-leveling-the-kelda-stout");
-      }
-      return;
-    }
   }
 
   function handleItemOnObject(event) {
@@ -1512,8 +1458,6 @@ module.exports = function registerForgettableTaleQuest(api) {
       }
       return;
     }
-    if (VAT_TRANSFORMS.has(resolvedId) || event.objectId === VAT_BASE) return vatItem(event, itemId);
-    if (resolvedId === KELDA_BARREL || event.objectId === BARREL_BASE) return barrelItem(event, itemId);
   }
 
   function handleItemAction(event) {
@@ -1707,11 +1651,11 @@ module.exports = function registerForgettableTaleQuest(api) {
   api.persistAttribute(SEEDS_ATTRIBUTE);
   api.persistAttribute(FARMING_ATTRIBUTE);
   api.persistAttribute(PLANT_TIME_ATTRIBUTE);
-  api.persistAttribute(VAT_ATTRIBUTE);
-  api.persistAttribute(VAT_WATER_ATTRIBUTE);
-  api.persistAttribute(VAT_MALT_ATTRIBUTE);
-  api.persistAttribute(BREW_TIME_ATTRIBUTE);
-  api.persistAttribute(BARREL_ATTRIBUTE);
+  api.persistAttribute(VAT_ATTRIBUTE, 0);
+  api.persistAttribute(VAT_WATER_ATTRIBUTE, 0);
+  api.persistAttribute(VAT_MALT_ATTRIBUTE, 0);
+  api.persistAttribute(BREW_TIME_ATTRIBUTE, 0);
+  api.persistAttribute(BARREL_ATTRIBUTE, 0);
   api.persistAttribute(BOARDING_ATTRIBUTE);
   api.persistAttribute(BEER_ATTRIBUTE);
   api.persistAttribute(LETTER_ATTRIBUTE);
@@ -1754,7 +1698,12 @@ module.exports = function registerForgettableTaleQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("keldagrim-tasks:giver-held", keldagrimGiverHeld);
   api.onCustomEvent("agent:advance-time", handleAdvanceTime);
+  api.onCustomEvent("brewing:quest-brew", questBrew);
+  api.onCustomEvent("brewing:brewed", stoutBrewed);
+  api.onCustomEvent("brewing:valve", stoutInBarrel);
+  api.onCustomEvent("brewing:poured", stoutPoured);
   api.onNpcInteraction(talkDrunkenDwarf);
   api.onNpcInteraction("Cart conductor", { "Talk-to": talkCartConductor });
   api.onNpcInteraction("Barmaid", { "Talk-to": talkBarmaid });

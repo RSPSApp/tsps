@@ -10,6 +10,8 @@
 - `Wine.Cooking.js` – unfermented wine and its fermenting.
 - `Churn.Cooking.js` – dairy churns: cream, butter and cheese.
 
+Brewing (the fermenting vats, ales, cider and calquat kegs) is its own members plugin: [brewing.md](brewing.md).
+
 Every food, dough, recipe and wine is in `server/plugins/skills/data/cooking.json`, by cache
 gameval. Cookable fish carry `fish: true`, also used by Robert's Port to recognize cooked
 fish without maintaining a separate item-name list. The Gauntlet's range is `server/plugins/minigames/gauntlet/Prep.Gauntlet.js`. Tests:

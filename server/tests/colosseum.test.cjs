@@ -586,6 +586,17 @@ test('every enemy waits 3 ticks after appearing; the trio then swing berserker, 
   assert.deepEqual(delays, [3, 4, 5, 3]);
 });
 
+test('the routefinders chase through the route finder: the trio and the Red Flag minotaur, not the plain minotaur or Sol Heredit', () => {
+  const I = Waves.ids();
+  const flagged = (id) => {
+    const npc = fakeNpc(id, 0, 0);
+    Enemies.onSpawn(npc);
+    return npc.flags.has('combat:smart-pathing');
+  };
+  assert.deepEqual([I.berserker, I.seer, I.archer, I.minotaurRouting].map(flagged), [true, true, true, true]);
+  assert.deepEqual([I.minotaur, I.sol, I.jaguar, I.shaman, I.javelin, I.manticore].map(flagged), [false, false, false, false, false, false]);
+});
+
 test('the Javelin Colossus throws a javelin up every fifth attack; it lands 3 ticks later on that tile', () => {
   const { JavelinMethod } = Enemies.build();
   const method = new JavelinMethod();
@@ -1352,7 +1363,23 @@ test('forfeiting between waves brings out the chest; teleporting out loses it al
   run.completeWave();
   run.finish();
   assert.equal(run.stage, 'finished');
-  assert.equal(Rewards.openChest({ player }), true);
+  const tracked = [];
+  const origEmit = Shared.api().emitCustomEvent;
+  Shared.api().emitCustomEvent = (name, payload) => {
+    if (name === 'loot-tracker:add') tracked.push(payload);
+    return origEmit?.(name, payload);
+  };
+  try {
+    assert.equal(Rewards.openChest({ player }), true);
+    assert.equal(tracked.length, 1);
+    assert.equal(tracked[0].source, 115);
+    assert.equal(tracked[0].category, 3);
+    assert.deepEqual(tracked[0].items, [[28924, 80]]);
+    assert.equal(Rewards.openChest({ player }), true);
+    assert.equal(tracked.length, 1, 'reopening Colosseum chest tracks nothing again');
+  } finally {
+    Shared.api().emitCustomEvent = origEmit;
+  }
   assert.ok(player.interfaces.includes(864), 'the rewards modal from rsprox 1227');
   assert.ok(player.scripts.some((script) => script[0] === 4923), 'initializes the rewards modal');
   assert.ok(player.scripts.some((script) => script[0] === 4929 && typeof script[1] === 'bigint'), 'sends the rewards value as a long');

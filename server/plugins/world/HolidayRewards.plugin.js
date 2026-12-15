@@ -9,6 +9,7 @@ const UNLOCK_MESSAGE = "You've unlocked a holiday item: ";
 const sessions = new WeakMap();
 const HouseRetrieval = require("../skills/construction/Retrieval.Construction");
 const HouseState = require("../skills/construction/StorageState.Construction");
+const registerThessalia = require("./holidayrewards/Thessalia.HolidayRewards");
 let catalogue;
 
 function data(api) {
@@ -126,25 +127,39 @@ function open(api,{player}) {
 function eligible(api,player) {
   return sessions.has(player) && player.getInterfaceId()===data(api).group && player.getStatus()===api.core.PlayerStatus.NONE && player.getHitpoints()>0;
 }
+/** Unlocked, and not carried, worn, banked or planted: what Diango and Thessalia give back. */
+function lost(api,player,id) {
+  const d=data(api);
+  return unlocked(player).includes(d.names.get(id)) && !owns(api,player,d.families.get(id));
+}
+/** Gives a lost item back, from the costume room if it is kept there. `resume` runs after a bank PIN it needs. */
+function reclaim(api,player,id,resume) {
+  if (!lost(api,player,id)) return null;
+  const item=new api.core.Item(id,1),inventory=player.getInventory();
+  if (inventory.getAddableAmount(item)!==1) {player.sendMessage(NO_SPACE);return "full";}
+  const stored={player,itemIds:data(api).families.get(id),outputId:id,mode:"inspect",count:0};
+  api.emitCustomEvent("construction:costume-retrieve",stored);
+  if (stored.count>0) {
+    const guard={player,feature:"poh-costume-room",resume};
+    api.emitCustomEvent("bank-pin:guard",guard);
+    if (guard.locked) return "locked";
+    stored.mode="retrieve";
+    api.emitCustomEvent("construction:costume-retrieve",stored);
+    if (!stored.taken) return null;
+  } else inventory.addItem(item);
+  return "given";
+}
 function take(api,event) {
   const {player}=event,d=data(api);
   if (event.buttonId!==d.items || !sessions.has(player)) return;
   event.handled=true;
   if ((event.opId??event.action)!==1 || !eligible(api,player)) return;
   const id=d.rows.get(event.slot);
-  if (!id || !unlocked(player).includes(d.names.get(id)) || owns(api,player,d.families.get(id))) return;
-  const item=new api.core.Item(id,1),inventory=player.getInventory();
-  if (inventory.getAddableAmount(item)!==1) {player.sendMessage(NO_SPACE);return;}
-  const stored={player,itemIds:d.families.get(id),outputId:id,mode:"inspect",count:0};
-  api.emitCustomEvent("construction:costume-retrieve",stored);
-  if (stored.count>0) {
-    const guard={player,feature:"poh-costume-room",resume:open.bind(null,api,{player})};
-    api.emitCustomEvent("bank-pin:guard",guard);
-    if (guard.locked) return;
-    stored.mode="retrieve";
-    api.emitCustomEvent("construction:costume-retrieve",stored);
-    if (!stored.taken) return;
-  } else inventory.addItem(item);
+  if (id) reclaim(api,player,id,open.bind(null,api,{player}));
+}
+/** Thessalia names her two items by cache name; after a PIN she hands the item straight over. */
+function reclaimNamed(api,player,name) {
+  return reclaim(api,player,data(api).byName.get(name),()=>reclaimNamed(api,player,name));
 }
 // Redeem-code (rsprox recs 3200 tick 318-328, local 1001332 ticks 143-154): op5 runs
 // meslayer_mode9 "Please enter your code." with -1; an unknown code answers "That code was not
@@ -190,6 +205,7 @@ module.exports={name:"HolidayRewards",description:"Diango's Holiday-items interf
   api.onCustomEvent("construction:planted",HouseRetrieval.planted.bind(null,api));
   api.onNpcInteraction("Diango",{"Holiday-items":open.bind(null,api),"Redeem-code":redeemPrompt.bind(null,api)});
   api.onCustomEvent("holiday-rewards:open",open.bind(null,api));
+  registerThessalia(api,{lost:(player,name)=>lost(api,player,data(api).byName.get(name)),reclaim:reclaimNamed.bind(null,api)});
   api.onInterfaceActionClick(take.bind(null,api));
   api.onCustomEvent("interface:closed",closed.bind(null,api));
   api.onCustomEvent("interface:changed",changed.bind(null,api));

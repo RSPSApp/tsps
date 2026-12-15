@@ -23,9 +23,10 @@ function getPoints(player) {
   return Number.isFinite(points) ? points : 0;
 }
 
-function setPoints(player, points) {
+/** `sendVarp: false` leaves varp 261 for the reward shop to send when it opens (the Dodgy Squire, rec 4013). */
+function setPoints(player, points, { sendVarp = true } = {}) {
   player.setAttribute(POINTS_ATTRIBUTE, Math.max(0, Math.min(MAX_COMMENDATIONS, Math.trunc(points))));
-  player.getPacketSender?.()?.sendConfig?.(POINTS_VARP, getPoints(player));
+  if (sendVarp) player.getPacketSender?.()?.sendConfig?.(POINTS_VARP, getPoints(player));
 }
 
 // Option -> reward, in enum 2285's order. Skills are cache stat ids, as script 2776 passes them.
@@ -183,6 +184,7 @@ function initRewards(api) {
 
 module.exports = {
   POINTS_ATTRIBUTE,
+  MAX_COMMENDATIONS,
   CONFIRM_UID,
   getPoints,
   setPoints,

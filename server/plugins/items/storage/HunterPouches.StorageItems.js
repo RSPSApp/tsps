@@ -111,6 +111,7 @@ function makeKind(kind) {
     room: (player, _id, held) => capacity(player) - held.reduce((sum, entry) => sum + entry.amount, 0),
     gathers: (player, event) => event?.skill === Storage.core.Skill.HUNTER && Storage.hasOpen(player, family),
     bankEmpty: (player) => emptyIntoBank(player),
+    bankBulk: true,
   };
 
   function fill({ player }) {

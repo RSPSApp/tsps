@@ -443,6 +443,8 @@ test('generic chests load on free-to-play worlds without members-only chest plug
   const fs = require('node:fs');
   const files = {
     'plugins/Chests.plugin.js': fs.readFileSync(require.resolve('../plugins/objects/Chests.plugin.js'), 'utf8'),
+    'plugins/ArriveDelay.js': fs.readFileSync(require.resolve('../plugins/objects/ArriveDelay.js'), 'utf8'),
+    'plugins/HeldOpen.js': fs.readFileSync(require.resolve('../plugins/objects/HeldOpen.js'), 'utf8'),
   };
   for (const name of ['Quests', 'Clans', 'RandomEvents', 'GiantLairs']) {
     files[`plugins/${name}.plugin.js`] = plugin(name);
@@ -460,6 +462,7 @@ test('generic chests load on free-to-play worlds without members-only chest plug
     const { loaded, warn } = loadPlugins({}, files);
     assert.ok(!loaded.includes('KeyChests') && !loaded.includes('TheatreOfBlood'));
     assert.ok(loaded.includes('Chests'), warn.join('\n'));
+    assert.deepEqual(warn, [], 'all real chest helpers load without caught module errors');
   } finally {
     worldDefinition.isMembersWorld = originalMembers;
   }

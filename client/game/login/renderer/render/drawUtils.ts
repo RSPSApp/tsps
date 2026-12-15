@@ -42,20 +42,32 @@ function logoFor(host: LoginRendererHost, worldFlags: number) {
 export function drawLogoToCtx(host: LoginRendererHost, ctx: RenderContext, worldFlags = 0): void {
         if (host.showClientLogo === false) return;
 
-        const drawLogo = (ctx: RenderContext) => {
+        const logo = logoFor(host, worldFlags);
+        const image = !logo && host.logoImageLoaded ? host.logoImage : undefined;
+        const logoW = logo ? logo.subWidth : image?.width ?? 0;
+        const logoH = logo ? logo.subHeight : image?.height ?? 0;
+        // (originY, scale) is the transform the logo is drawn under.
+        const drawLogo = (ctx: RenderContext, originY: number, scale: number) => {
             const logoY = 18;
-            const logo = logoFor(host, worldFlags);
+            const fit = fitLogoAboveTitlebox(host, logoY, logoH, originY, scale);
+            if (fit) {
+                ctx.save();
+                ctx.translate(host.LOGIN_BOX_CENTER, fit.y);
+                ctx.scale(fit.scale, fit.scale);
+                ctx.translate(-host.LOGIN_BOX_CENTER, -logoY);
+            }
             // The cache's logo sprite, as the OSRS client draws it; the bundled image only without one.
             if (logo) {
-                const logoX = host.LOGIN_BOX_CENTER - Math.floor(logo.subWidth / 2);
+                const logoX = host.LOGIN_BOX_CENTER - Math.floor(logoW / 2);
                 drawSprite(host, ctx, logo, logoX, logoY);
-            } else if (host.logoImageLoaded && host.logoImage) {
-                const logoX = host.LOGIN_BOX_CENTER - Math.floor(host.logoImage.width / 2);
-                ctx.drawImage(host.logoImage, logoX, logoY);
+            } else if (image) {
+                const logoX = host.LOGIN_BOX_CENTER - Math.floor(logoW / 2);
+                ctx.drawImage(image, logoX, logoY);
             }
+            if (fit) ctx.restore();
         };
         if (!host.titleBackgroundImage || !host.titleBackgroundFromCache || host.customTitleBackgroundImage) {
-            withContentTransform(host, ctx, drawLogo);
+            withContentTransform(host, ctx, (c) => drawLogo(c, host.contentOriginY, host.contentScale || 1));
             return;
         }
         // The cache's art grows past the scene on large viewports: the logo is painted on it,
@@ -65,11 +77,38 @@ export function drawLogoToCtx(host: LoginRendererHost, ctx: RenderContext, world
         ctx.translate(scene.x, scene.y);
         ctx.scale(scene.scale, scene.scale);
         try {
-            drawLogo(ctx);
+            drawLogo(ctx, scene.y, scene.scale);
         } finally {
             ctx.restore();
         }
     
+}
+
+/**
+ * Ours: where the logo goes when its top would be off the screen. The mobile client centres the
+ * login box on a short landscape phone, which leaves less room above the box than the logo is
+ * tall, so its top was cut off. It is drawn smaller, between the top of the screen and the box.
+ * Undefined when the logo fits where the scene has it. Positions are in the logo's own space,
+ * which is drawn at `originY` and `scale` in layout pixels.
+ */
+export function fitLogoAboveTitlebox(
+    host: Pick<LoginRendererHost, "contentOriginY" | "contentScale" | "TITLEBOX_Y" | "renderOffsetY" | "renderScale" | "safeInsets">,
+    logoY: number,
+    logoH: number,
+    originY: number,
+    scale: number,
+): { y: number; scale: number } | undefined {
+    if (!(logoH > 0) || !(scale > 0)) return undefined;
+    const margin = 3;
+    const screenTop = -(host.renderOffsetY || 0) / (host.renderScale > 0 ? host.renderScale : 1);
+    const top = (screenTop + host.safeInsets.top + margin - originY) / scale;
+    if (logoY >= top) return undefined;
+    const boxTop = host.contentOriginY + host.TITLEBOX_Y * (host.contentScale > 0 ? host.contentScale : 1);
+    const bottom = Math.min(logoY + logoH, (boxTop - margin - originY) / scale);
+    const room = bottom - top;
+    // No room worth drawing in: leave the logo where the scene has it.
+    if (room < logoH * 0.25) return undefined;
+    return { y: top, scale: Math.min(1, room / logoH) };
 }
 
 export function drawButton(host: LoginRendererHost, ctx: RenderContext, centerX: number, centerY: number, text: string, font: BitmapFont = host.fontBold12!) {
@@ -206,15 +245,15 @@ export function truncateFromStart(host: LoginRendererHost, str: string, maxWidth
     
 }
 
-export function ellipsis(host: LoginRendererHost, str: string, maxWidth: number) {
+export function ellipsis(host: LoginRendererHost, str: string, maxWidth: number, font: BitmapFont | undefined = host.fontPlain12) {
 
-        if (!host.fontPlain12) return str;
-        if (host.fontPlain12.measure(str) <= maxWidth) return str;
+        if (!font) return str;
+        if (font.measure(str) <= maxWidth) return str;
         const ellip = "...";
-        const ellipW = host.fontPlain12.measure(ellip);
-        while (host.fontPlain12.measure(str) + ellipW > maxWidth && str.length > 0) {
+        const ellipW = font.measure(ellip);
+        while (font.measure(str) + ellipW > maxWidth && str.length > 0) {
             str = str.slice(0, -1);
         }
-        return str + ellip;
+        return str.trimEnd() + ellip;
     
 }

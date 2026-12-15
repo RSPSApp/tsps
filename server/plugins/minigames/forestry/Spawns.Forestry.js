@@ -91,6 +91,16 @@ function eventNear(location) {
   return null;
 }
 
+/**
+ * Wiki (Forestry: Part One - Further Changes, 12 July 2023): random events no longer occur in
+ * range of Forestry events. The Wiki gives no distance; ours is the events' own 30-tile range
+ * (`spawn.radius`), the one that decides who takes part. Like a crashed star's, the exclusion
+ * also ends an invitation that follows the player in.
+ */
+function denyRandomEvents(request) {
+  if (eventNear(request.player.getLocation())) request.allowed = false;
+}
+
 /** Whoever chopped within 30 tiles of `location` in the last 3 minutes. */
 function recentChoppersNear(location) {
   const { radius, recentTicks } = Common.data.spawn;
@@ -217,6 +227,7 @@ function attachSpawns(api) {
   api.onCustomEvent("woodcutting:validate-tree", choppingStarted);
   api.onCustomEvent("woodcutting:success", logChopped);
   api.onCustomEvent("woodcutting:deplete-tree", treeFalling);
+  api.onCustomEvent("random-events:eligibility", denyRandomEvents);
   api.onPlayerLogout(forget);
   Common.every(tick);
 }
@@ -230,6 +241,7 @@ module.exports = {
   refuseHeldTree,
   eligible,
   eligibleTree,
+  denyRandomEvents,
   choppingStarted,
   logChopped,
   tick,

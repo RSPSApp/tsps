@@ -621,10 +621,11 @@ export function registerClientOps(handlers: HandlerMap): void {
         ctx.hideMobileKeyboard?.();
     });
 
-    // MOBILE_KEYBOARDSHOW (6522) - Shows the mobile keyboard for chat input
-    // Stack: pops 1 string (hint text), 1 int (keyboard type)
+    // MOBILE_KEYBOARDSHOW (6522, mobile_keyboardshowstring) - Shows the mobile keyboard for chat input
+    // Stack: pops 1 string (hint text) and 2 ints (keyboard type, then one revision 243 added)
     handlers.set(Opcodes.MOBILE_KEYBOARDSHOW, (ctx) => {
         const hint = String(ctx.stringStack[--ctx.stringStackSize] ?? "");
+        ctx.intStackSize--;
         const keyboardType = ctx.intStack[--ctx.intStackSize] | 0;
         ctx.showMobileKeyboard?.(hint, keyboardType);
     });

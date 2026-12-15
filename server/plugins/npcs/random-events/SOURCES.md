@@ -110,7 +110,6 @@ the surrounding towns do not inherit this rule. Underwater and the Kalphite Lair
 use the Wiki's explicit reduced pools, including the Drill Demon exception in
 the latter. Managed Giants' Foundry, the public dark caves, Slayer Tower basement
 and Creature Creation no longer suppress events simply because they are Areas.
-The passive `DogQuestArea` covering Varrock's public streets is also allowed.
 These permissions identify the Area itself: other arenas owned by the shared
 Quests plugin remain excluded, and public-area permission does not bypass banks.
 Other unclassified managed areas remain excluded.
@@ -126,8 +125,10 @@ disabled random events around crashed stars. Shooting Stars answers the same cus
 eligibility event from its current star state, after the crash and until removal,
 on that star's plane. Its existing 15-tile vicinity is used; the live-OSRS radius is
 unverified. The permission is queried live, so no copied landing rectangles or stale
-star zones remain after removal. There is no Forestry-event runtime in this checkout
-(only Forestry tree timers and item storage), hence no active Forestry event to query.
+star zones remain after removal. The [12 July 2023 Forestry update](https://oldschool.runescape.wiki/w/Update:Forestry:_Part_One_-_Further_Changes)
+stopped random events "in range of Forestry events"; `Spawns.Forestry.js` answers the
+same eligibility event while an event (or one about to appear) stands within its own
+30-tile range on the player's plane. The Wiki gives no distance, so that range is ours.
 
 Limits: cache landscape and creature habitats are **not** captured live-OSRS
 server-zone boundaries. Roofless/chest zone edges and the original Hunter edges
@@ -144,7 +145,7 @@ on bank entry, retaining Genie on entry while refusing a fresh bank invitation,
 Feldip's Mime refusal/Genie acceptance, and Mime invitations inside Ferox and the
 managed Giants' Foundry. Advancing the natural scheduler at Lumbridge produced a
 Beekeeper invitation without moving the player. Further live checks covered GE
-plaza refusal versus adjacent grass permission inside `DogQuestArea`, removing a
+plaza refusal versus adjacent grass permission, removing a
 following Genie on entry to the paving, refusing invitations by a crashed star,
 allowing them beyond its vicinity, and releasing the old exclusion on replacement.
 The targeted Random Events,

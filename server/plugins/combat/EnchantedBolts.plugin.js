@@ -205,8 +205,9 @@ function procs(bolt, shot) {
   const request = { player: shot.player, target: shot.target, effect: bolt.effect, chance };
   pluginApi.emitCustomEvent("combat:bolt-effect-chance", request);
   if (Number.isFinite(request.chance)) chance = request.chance;
-  // Content may scale the chance (a league relic), after the gear and the special have had their say.
-  const proc = { player: shot.player, target: shot.event.target, itemId: shot.player.getCombat().getAmmunition()?.getItemId?.() ?? -1, chance };
+  // Content may scale the chance (a league relic, the Aquanite hopper's second shot), after the gear and
+  // the special have had their say. `hit` is the PendingHit the bolt is fired with.
+  const proc = { player: shot.player, target: shot.event.target, hit: shot.event.hit, itemId: shot.player.getCombat().getAmmunition()?.getItemId?.() ?? -1, chance };
   pluginApi.emitCustomEvent("combat:bolt-proc-chance", proc);
   return Math.random() < proc.chance;
 }
@@ -239,6 +240,8 @@ function rollBoltEffect(event) {
   if (!effect || !procs(bolt, shot) || effect.blocked?.(shot)) return;
   if (effect.shoot?.(shot) === false) return;
   showProc(bolt, shot);
+  // "combat:bolt-effect-procced" { player, target, hit, effect }: the Aquanite hopper's second shot asks.
+  pluginApi.emitCustomEvent("combat:bolt-effect-procced", { player, target, hit, effect: bolt.effect });
   if (effect.land) {
     const effects = landing.get(hit) ?? [];
     effects.push({ effect, shot, damage: event.damage });

@@ -444,6 +444,7 @@ const QUEST_LOCKED_SPELLS = new Map([
  * ("cast this spell", or "direct this teleport" for the house portals).
  */
 function questLockRefusal(player, name, action) {
+  if (pluginApi.getPluginConfig?.("quests:equipment-requirements", true) === false) return null;
   const locked = QUEST_LOCKED_SPELLS.get(name);
   if (!locked) return null;
   const quest = { player, key: locked.key, complete: false };
@@ -518,6 +519,7 @@ function mayCastApeAtoll(player, name) {
     return !refusal;
   }
   if (name !== "ape atoll teleport" || player.getSpellbook() !== core.MagicSpellbook.NORMAL) return true;
+  if (pluginApi.getPluginConfig?.("quests:equipment-requirements", true) === false) return true;
   const rescue = { player, rescue: "king-awowogei", complete: false };
   pluginApi.emitCustomEvent("recipe-for-disaster:rescue-status", rescue);
   if (rescue.complete) return true;

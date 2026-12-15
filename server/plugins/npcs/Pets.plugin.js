@@ -1830,6 +1830,14 @@ function drop(player, itemId, reward, { silent = false } = {}) {
     player.setAttribute?.(CURRENT_PET_ATTRIBUTE, null);
   }
 
+  // "pets:can-drop": another follower (a quest's companion) can refuse the pet its place, with `message`.
+  const request = { player, itemId, reward, message: null };
+  if (!reward) pluginApi?.emitCustomEvent?.("pets:can-drop", request);
+  if (request.message) {
+    player.sendMessage(request.message);
+    return true;
+  }
+
   if (!player.getAttribute(CURRENT_PET_ATTRIBUTE)) {
     if (!canSummonPetHere(player, reward)) {
       log("drop_blocked_by_area", {

@@ -7,12 +7,14 @@ enhanced crystal key. Members only.
 | Chest | Where | Key | Opened by |
 | --- | --- | --- | --- |
 | Crystal chest ("Closed chest", loc 172) | Taverley, 2914,3452 | Crystal key | Open, or the key used on it |
+| Sinister chest ("Closed chest", loc 377, open 378) | Yanille Agility Dungeon, 2561,9507 | Sinister key | Open, or the key used on it |
 | Brimstone chest (multiloc 34662) | Mount Karuulm, beside Konar | Brimstone key | Unlock, or the key |
 | Larran's small chest (multiloc 34831) | North-east of the Chaos Temple | Larran's key | Unlock, or the key |
 | Larran's big chest (multiloc 34832) | Ship west of the Pirates' Hideout | Larran's key | Unlock, or the key |
 | Elven Crystal Chest (multiloc 37342) | Tower of Voices, Prifddinas | Enhanced crystal key | Open, or the key |
 | Zombie Pirate's Locker (loc 53222, open 53223) | Shipwreck east of the Chaos Temple, level 14 Wilderness | Zombie pirate key | Open, or the key |
 | Moon key chest ("Chest", loc 55235, open 55236) | Ruins of Tapoyauik, northern section | Moon key | Open, or the key |
+| Small chests (locs 15722, 15723, 15724 and 15726, open 15725) | H.A.M. Storerooms, below the H.A.M. Hideout | Steel, bronze, silver and iron key (H.A.M.) | Open, or the key |
 
 The brimstone and Larran's keys come from Konar's and Krystilia's Slayer tasks
 (`plugins/skills/slayer/Keys.Slayer.js`, [slayer.md](slayer.md)). The Elven chest is open to
@@ -29,16 +31,65 @@ everyone; Song of the Elves isn't required.
 
 ## Opening (rsprox captures)
 
-Ticks count from the player's arrival.
+Ticks count from the tick the chest is opened. A player already beside it opens it on the click; one who walked up
+opens it two ticks after their last step (the arrive delay, `ArriveDelay.js`): recording 2963 steps to the crystal
+chest at tick S, faces it at S+1 and plays the animation at S+2. Every key chest waits so. A chest with an open loc
+that another player opened during the delay is left alone.
 
 **Crystal, brimstone and Elven chests** (crystal chest: recording 2963, rev 230; brimstone chest:
 2962, rev 230, and Leagues/event worlds 819-821; Elven chest: Leagues 1149, rev 237):
 
 | Tick | What |
 | --- | --- |
-| 0 | Animation `human_openchest`, sound 2402, "You unlock the chest with your key." |
-| 1 | The key goes, the loot comes, "You find some treasure in the chest!"; the chest shows open: the Taverley chest becomes loc 173 for everyone, the others set their varbit (`brimstone_opening_konar_chest`, `prif_crystal_chest_open`) to 1. The Elven chest says its count here. |
+| 0 | Animation `human_openchest`, sound 2402, "You unlock the chest with your key." (spam) |
+| 1 | "You find some treasure in the chest!", then the key goes and the loot comes (the line before the inventory changes, as in rsprox 2963, 2962 and 1149); the chest shows open: the Taverley chest becomes loc 173 for everyone, the others set their varbit (`brimstone_opening_konar_chest`, `prif_crystal_chest_open`) to 1. The Elven chest says its count here. |
 | 2 | The chest closes. The brimstone chest says its count. |
+
+**Sinister chest** (no capture opens it; OSRS Wiki: Sinister chest, Money making guide/Opening sinister chests; RuneScape
+Classic Wiki: Transcript:Sinister chest):
+
+| Tick | What |
+| --- | --- |
+| 0 | As the crystal chest: animation `human_openchest`, sound 2402, "You unlock the chest with your key." (spam) |
+| 1 | "A foul gas seeps from the chest." and poison from 6 damage, then "You find a lot of herbs in the chest.", the key goes and the herbs come; the chest becomes loc 378 for everyone |
+| 9 | The chest is loc 377 again, so a click on it opens it on tick 10 |
+
+- **Poison:** it starts at 6 (the Classic Wiki; the RS3 Wiki's 62 life points). Antipoison stops it and stronger poison stays.
+  Each open also starts the 30 ticks to the next poison hit again, so opening chest after chest holds the damage off
+  (OSRS Wiki: repeated keys stall the poison effect). The Wiki gives no mechanism, so the restart is ours. It leaves
+  venom and a running antipoison alone.
+- **The wait:** the money making guide gives 10 ticks between opens. Ours: the chest shows open until a click can make the tenth.
+- **Lines:** the Classic transcript's, with capitals and full stops. Ours: without a key, the crystal chest's line and
+  sound (the transcript lacks one); the animation and sound are the crystal chest's too.
+- **Loot:** always 3 ranarr, 2 harralander, 1 irit, 1 avantoe, 1 kwuarm and 1 torstol, grimy and noted. What doesn't fit
+  goes under the player, as with every key chest.
+
+**H.A.M. small chests** (Wiki: Small chest, the four H.A.M. keys; three YouTube videos, 2021
+https://www.youtube.com/watch?v=HTsAXRUkAhU, 2023 https://www.youtube.com/watch?v=m8FpSbzquxo and 2026
+https://www.youtube.com/watch?v=DV69LjVXl60): opened as the crystal chest is, without its two lines. Tick 0: animation
+`human_openchest` and sound 2402. Tick 1: "Your bronze key breaks in the lock." (iron, silver, steel: the keys'
+pages), then the key goes and the loot comes, then a line for each item: "You find 54 coins!", "You find a ruby!",
+"You find an emerald necklace!" (the item's name in lower case with its article); the chest becomes loc 15725 for
+everyone (before the quest's capture the player is in their own copy of the storerooms). Tick 5: the chest closes, four
+ticks after it opened (2023 at 2:51-2:58: the lid opens with the lines about a tick after the click). No unlock or
+treasure line goes out. Ours: the animation and sound are the crystal chest's (rsprox 2963), as no player animation
+shows at the video's resolution; "N coins" for a single coin too, as the recorded line has no other form.
+
+- **Keys:** the bronze key opens the south-west room's chest (15723), the iron key the north-east one (15726), the
+  silver key the north-west one (15724) and the steel key the south-east one and the large northern room's two (15722).
+  The cache numbers them alike (`dttd_key_N`, `dttd_ham_chest_N`).
+- **Without the key:** "You don't have the right key for that chest.", with no animation or sound (2023 at 2:59, Open
+  with no matching key), whether the player holds no key or another of the four, or uses another one on the chest
+  (even while carrying its own). Ours: the same line with no H.A.M. key at all and for a key used on the chest, since
+  only Open with another key is recorded.
+- **Loot (Wiki: Small chest):** one of 20 rewards out of 150, each giving all its items: coins 0-99 on 75 (a 0 gives
+  nothing; the key still breaks and the chest still opens), else sapphire, emerald, ruby, diamond and gold jewellery
+  with up to three pieces and a cut gem together. The four chests share the table (a `loot` that names another
+  chest). What does not fit goes under the player, as with every key chest. The page prices one reward as a gold
+  amulet in its expected value but lists a gold necklace; the list is followed.
+- **Not built:** the Loot Tracker's "H.A.M. chest (metal)" record, which RuneLite makes from the break line in the
+  storerooms' region: the client's tracker takes only the loot-tracker scripts, and live's loot-tracker source list
+  (enum 4976) has no H.A.M. chest.
 
 **Larran's chests** (big chest, Leagues 820-821, rev 234; the small chest has no captures and
 is opened the same way, under the same varbit):
@@ -66,8 +117,8 @@ points it sent aren't ours):
 
 | Tick | What |
 | --- | --- |
-| 0 | Animation `human_openchest` and sound 77, both with delay 10, "You unlock the chest with your key." |
-| 1 | Sound 76 (delay 45), the key goes, the loot, "You find some treasure in the chest!"; the chest becomes loc 55236 for everyone |
+| 0 | Animation `human_openchest` and sound 77, both with delay 10, "You unlock the chest with your key." (spam) |
+| 1 | "You find some treasure in the chest!", then the key goes, the loot comes and sound 76 (delay 45) plays; the chest becomes loc 55236 for everyone. The unlock line's channel and this line's place follow the crystal and brimstone recordings (2963, 2962); this recording is not checked for them. |
 | 3 | The chest is loc 55235 again |
 
 - **Without a key:** "The chest is securely locked." (Wiki); no sound or animation is given, so

@@ -22,6 +22,7 @@ const { NpcIdentifiers } = require("../../src/main/typescript/elvarg/util/NpcIde
 const { ObjectIdentifiers } = require("../../src/main/typescript/elvarg/util/ObjectIdentifiers");
 const Rewards = require("./pestcontrol/Rewards.PestControl");
 const VoidSeal = require("./pestcontrol/VoidSeal.PestControl");
+const DodgySquire = require("./pestcontrol/DodgySquire.PestControl");
 const Scores = require("./pestcontrol/Scores.PestControl");
 
 const { getPoints, setPoints } = Rewards;
@@ -1266,7 +1267,7 @@ function describeEncounters({ npcIds }) {
 
 module.exports = {
   name: "PestControl",
-  description: "Adds Pest Control: novice, intermediate and veteran boats, portals, void knight defence, commendation points, the Squire's shop, the outpost's score board of wins per lander and the Void seal's Rub.",
+  description: "Adds Pest Control: novice, intermediate and veteran boats, portals, void knight defence, commendation points, the Squire's shop, the Dodgy Squire's Void kit buy-back, the outpost's score board of wins per lander and the Void seal's Rub.",
   members: true,
   register(api) {
     api.onCustomEvent("bestiary:encounters", describeEncounters);
@@ -1282,6 +1283,7 @@ module.exports = {
     api.onServerStartup(announceToGrouping);
     createPestControl(api);
     VoidSeal(api);
+    DodgySquire(api, Rewards);
   },
   _test: {
     BOATS,

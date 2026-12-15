@@ -104,15 +104,18 @@ test("a teleport's square is ready only once the grid drawn includes it (issue #
         const far = { getPosX: () => 2094, getPosZ: () => 3913 } as any;
         manager.update(2094, 3913, far, 2, 1, 2042, 3861);
         assert.equal(manager.isSquareReadyAt(2094, 3913, 2), false, "nothing built there yet");
+        assert.equal(manager.isSquareDrawnAt(2094, 3913, 2), false, "so the frame hold keeps the last scene");
         const ids = manager.getGridMapIdsSnapshot();
         const own = getMapSquareId(Math.floor(2094 / 64), Math.floor(3913 / 64));
         manager.addMap(own >> 8, own & 255, square(own >> 8, own & 255));
         manager.update(2094, 3913, far, 3, 1, 2042, 3861);
         assert.equal(manager.isSquareReadyAt(2094, 3913, 3), false,
             "built, but the old grid is still the one drawn until the rest of the view is");
+        assert.equal(manager.isSquareDrawnAt(2094, 3913, 3), false, "the hold lasts until the new grid is drawn");
         for (const id of ids) if (id !== own) manager.addMap(id >> 8, id & 255, square(id >> 8, id & 255));
         manager.update(2094, 3913, far, 4, 1, 2042, 3861);
         assert.equal(manager.isSquareReadyAt(2094, 3913, 4), true);
+        assert.equal(manager.isSquareDrawnAt(2094, 3913, 4), true, "and ends with it");
     } finally {
         ClientState.inInstance = instance;
         MapManager.lowEnd = lowEnd;

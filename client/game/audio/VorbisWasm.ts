@@ -15,6 +15,7 @@ import { CacheSystem } from "../../rs/cache/CacheSystem";
 import { IndexType } from "../../rs/cache/IndexType";
 import { retryOnMissingGroup } from "../../rs/cache/js5/retryOnMissingGroup";
 import { BuildSteps } from "../../common/utils/BuildSteps";
+import { audioDecoder } from "./AudioDecoder";
 
 let decoder: OggVorbisDecoder | null = null;
 let initPromise: Promise<OggVorbisDecoder> | null = null;
@@ -125,16 +126,15 @@ export async function freeDecoder(): Promise<void> {
  */
 function ensureOsrsSetupInitialized(cache: CacheSystem): boolean {
     if (isSetupInitialized()) return true;
-
-    const index = cache.getIndex(IndexType.DAT2.musicSamples);
-    if (!index) return false;
-
-    const file = index.getFile(0, 0);
-    if (!file) return false;
-
-    const setupData = new Uint8Array(file.data.buffer, file.data.byteOffset, file.data.byteLength);
+    const setupData = readOsrsSetup(cache);
+    if (!setupData) return false;
     initVorbisSetup(setupData);
     return true;
+}
+
+function readOsrsSetup(cache: CacheSystem): Uint8Array | undefined {
+    const file = cache.getIndex(IndexType.DAT2.musicSamples)?.getFile(0, 0);
+    return file && new Uint8Array(file.data.buffer, file.data.byteOffset, file.data.byteLength);
 }
 
 /**
@@ -160,7 +160,14 @@ export async function loadVorbisSample(
 
     // Initialize OSRS Vorbis setup (shared codebooks, etc.)
     // Setup/sample groups may still be streaming in (sparse cache); wait.
-    const setupOk = await retryOnMissingGroup(() => ensureOsrsSetupInitialized(cache));
+    // The decoder's worker holds its own; this thread only needs one when it decodes itself.
+    const offThread = audioDecoder.available;
+    const setup = offThread && audioDecoder.needsMusicSetup(cache)
+        ? await retryOnMissingGroup(() => readOsrsSetup(cache))
+        : undefined;
+    const setupOk = offThread
+        ? setup !== undefined || !audioDecoder.needsMusicSetup(cache)
+        : await retryOnMissingGroup(() => ensureOsrsSetupInitialized(cache));
     if (!setupOk) {
         console.warn("[VorbisWasm] Failed to initialize OSRS Vorbis setup data");
         return null;
@@ -177,8 +184,9 @@ export async function loadVorbisSample(
 
     try {
         // Decode using ported OSRS decoder
-        const sample = new VorbisSample(sampleData);
-        const raw = await new BuildSteps().run(sample.toRawSoundSteps());
+        const raw = offThread
+            ? await audioDecoder.decodeMusic(cache, sampleData, setup)
+            : await new BuildSteps().run(new VorbisSample(sampleData).toRawSoundSteps());
 
         return {
             sampleRate: raw.sampleRate,

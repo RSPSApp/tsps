@@ -91,6 +91,7 @@ export abstract class Mobile extends Entity {
      * movement supplies one; no Player spawn direction is established by the server.
      */
     private facingDirection: Direction = Direction.NONE;
+    private facingAngle = 0;
     private lastCombat = new Stopwatch();
     public updateFlag = new UpdateFlag();
     public positionToFace: Location;
@@ -404,16 +405,10 @@ export abstract class Mobile extends Entity {
     }
 
     setMobileInteraction(mobile: Mobile | null): Mobile {
-        const previousDirection = this.targetFacingDirection(this.interactingMobile);
-        if (previousDirection !== Direction.NONE) {
-            this.facingDirection = previousDirection;
-        }
+        this.updateFacingDirection(this.interactingMobile?.getLocation());
         this.interactingMobile = mobile;
         this.interactionGeneration++;
-        const nextDirection = this.targetFacingDirection(mobile);
-        if (nextDirection !== Direction.NONE) {
-            this.facingDirection = nextDirection;
-        }
+        this.updateFacingDirection(mobile?.getLocation());
         this.getUpdateFlag().flag(Flag.ENTITY_INTERACTION);
         return this;
     }
@@ -678,6 +673,18 @@ export abstract class Mobile extends Entity {
         return interactionDirection !== Direction.NONE ? interactionDirection : this.facingDirection;
     }
 
+    /** Current client rotation for an observer who did not see the original turn or step. */
+    getFacingAngle(): number {
+        const target = this.interactingMobile?.getLocation();
+        if (target) {
+            const from = this.getLocation();
+            const dx = target.getX() - from.getX();
+            const dy = target.getY() - from.getY();
+            if (dx !== 0 || dy !== 0) return Direction.angleFromDeltas(dx, dy);
+        }
+        return this.facingAngle;
+    }
+
     private directionTo(x: number, y: number): Direction {
         return Direction.fromDeltas(x - this.getLocation().getX(), y - this.getLocation().getY());
     }
@@ -689,14 +696,14 @@ export abstract class Mobile extends Entity {
             : this.directionTo(targetLocation.getX(), targetLocation.getY());
     }
 
-    private updateFacingDirection(target: Location | null): void {
-        if (target == null) {
-            return;
-        }
-        const direction = this.directionTo(target.getX(), target.getY());
-        if (direction !== Direction.NONE) {
-            this.facingDirection = direction;
-        }
+    private updateFacingDirection(target: Location | null | undefined): void {
+        if (target == null) return;
+        const from = this.getLocation();
+        const dx = target.getX() - from.getX();
+        const dy = target.getY() - from.getY();
+        if (dx === 0 && dy === 0) return;
+        this.facingDirection = Direction.fromDeltas(dx, dy);
+        this.facingAngle = Direction.angleFromDeltas(dx, dy);
     }
 
     setPositionToFace(positionToFace: Location): Mobile {
@@ -890,6 +897,7 @@ export abstract class Mobile extends Entity {
         this.walkingDirection = walkDirection;
         if (walkDirection != null && walkDirection.getId() >= 0) {
             this.facingDirection = walkDirection;
+            this.facingAngle = walkDirection.clientAngle;
         }
     }
 
@@ -901,6 +909,7 @@ export abstract class Mobile extends Entity {
         this.runningDirection = runDirection;
         if (runDirection != null && runDirection.getId() >= 0) {
             this.facingDirection = runDirection;
+            this.facingAngle = runDirection.clientAngle;
         }
     }
     isResetMovementQueue(): boolean {

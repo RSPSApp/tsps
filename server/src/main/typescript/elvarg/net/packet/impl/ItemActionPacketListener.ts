@@ -29,8 +29,8 @@ export class ItemActionPacketListener {
    * Whether an inventory click drops (or destroys) the item. The fifth option is Drop or Destroy
    * on most items, but not all (the Revenant cave teleport's is "Config", charged items'
    * "Uncharge"), so the option's name decides; the slot alone only when the click carries no
-   * option text. "Discard" (Nightmare Zone) and "Release" (toads, chinchompas) still drop, as
-   * nothing handles them yet.
+   * option text. "Discard" (Nightmare Zone) and "Release" (toads, chinchompas) drop too, unless an
+   * item hook answers them first.
    */
   public static isDropOption(option: string, optionIndex: number): boolean {
     if (option) return DROP_OPTIONS.has(option);

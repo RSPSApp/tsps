@@ -480,7 +480,7 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
     const { player } = event;
     if (!player || typeof event.text !== "string") return;
     let text = event.text;
-    if (text.includes("[vampyre name]")) {
+    if (/\[vampyre name\]/i.test(text)) {
       text = text.replace(/\[vampyre name\]/gi, vampyreName(player));
     }
     if (text.includes("[does he/does she/do they]")) {

@@ -6,6 +6,7 @@ import {
     getWelcomeLayout,
     LOGIN_FORM_BUTTON_Y,
     LOGIN_FORM_REMEMBER_Y,
+    loginFormFieldAt,
     getRememberedPlayBounds,
     REMEMBERED_SIGN_OUT_Y,
     REMEMBER_USERNAME_TEXT,
@@ -44,14 +45,10 @@ export function handleLoginFormClick(host: LoginRendererHost, state: LoginState,
 
         const isConnecting = gameState === GameState.CONNECTING;
 
-        // Field clicks (updated Y offset: 201 + 15 + 15 + 10 = 241)
-        const fieldBaseY = 201 + 15 + 15 + 10;
-        if (y >= fieldBaseY - 12 && y < fieldBaseY + 3) {
-            return LoginActions.FIELD_USERNAME;
-        }
-        if (y >= fieldBaseY + 3 && y < fieldBaseY + 18) {
-            return LoginActions.FIELD_PASSWORD;
-        }
+        // Field clicks
+        const field = loginFormFieldAt(y, host.layoutConfig.isMobile);
+        if (field === 0) return LoginActions.FIELD_USERNAME;
+        if (field === 1) return LoginActions.FIELD_PASSWORD;
 
         // Don't process button/checkbox clicks when connecting
         if (isConnecting) {

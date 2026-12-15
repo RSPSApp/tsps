@@ -16,13 +16,18 @@
  *   busy varbit for two ticks.
  *
  * The requirements are the Wiki's; once a floor is sealed they refuse.
+ *
+ * Timing from the player's last step A (the handler runs at A+1; rsprox 1862 checked against
+ * 101743): the grapple line at A+1 on the swing tile, A+3 after a step onto it, the bridge's repair at A+1 and crossing at A+2, the portal's
+ * cast at A+1 and pass at A+1, and the floor 5 portal three tiles either side (101743).
  */
 const Common = require("./Common.HallowedSepulchre");
 const Obstacles = require("./Obstacles.HallowedSepulchre");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+const Hammers = require("../../items/Hammers");
+const Saws = require("../../items/Saws");
 
 const PILLAR_REACH = 5;
-const NAILS = [4824, 4823, 4822, 4821, 1539, 4820, 4819];
 const BRIDGE_NAILS = 5;
 const BRIDGE_PLANKS = 2;
 /**
@@ -91,8 +96,22 @@ function pillarSwing(run, [x, y, z], here) {
   const side = start === ends[0] ? 1 : -1;
   const from = [middle[0] + side * PILLAR_REACH * along[0], middle[1] + side * PILLAR_REACH * along[1], z];
   const to = [middle[0] - side * PILLAR_REACH * along[0], middle[1] - side * PILLAR_REACH * along[1], z];
-  return { from, middle, to, side };
+  return { from, middle, to, side, approach: pillarApproach(run, from, [x - middle[0], y - middle[1]]) };
 }
+
+/**
+ * Where a click on a pillar walks the player: the tile in line with the clicked pillar beside the
+ * swing tile (recorded, 1862 and 101743: (2413,5869) for (2408,5869), (2283,5834) for (2288,5834)),
+ * or the swing tile itself if that one is blocked.
+ */
+function pillarApproach(run, from, [dx, dy]) {
+  const { RegionManager } = Common.core;
+  const at = run.area.at(from);
+  const open = RegionManager.canMove(at.getX(), at.getY(), at.getX() + dx, at.getY() + dy, at.getZ(), 1, 1, run.area);
+  return open ? [from[0] + dx, from[1] + dy, from[2]] : from;
+}
+
+const sameTile = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 
 function pillar(event) {
   const found = Obstacles.runAt(event);
@@ -112,40 +131,95 @@ function pillar(event) {
     player.sendMessage(Common.message("noGrapple"));
     return true;
   }
-  const swing = pillarSwing(run, tile, run.area.templateOf(player.getLocation()));
+  const here = run.area.templateOf(player.getLocation());
+  const swing = pillarSwing(run, tile, here);
   if (!swing) return false;
-  if (!run.act(9, { agility: true })) return true;
-  const { from, middle, to, side } = swing;
+  const { from, middle, to } = swing;
+  // Recorded (1862 twice, 101743 twice): arriving beside the swing tile, the player steps onto it at
+  // A+1, faces the pillar at A+2 and fires at A+3; arriving on it, the line is at A+1. Clicked while
+  // already standing beside it (1862 T19458-T19461), the step is at click+1 and the line at click+3;
+  // that handler runs on the click's own tick, so it waits one more.
+  const stepping = sameTile(here, swing.approach) && !sameTile(here, from);
+  const stepAt = stepping && run.clickedInPlace === run.ticks ? 1 : 0;
+  run.clickedInPlace = null;
+  const lead = stepping ? stepAt + 2 : 0;
+  if (!run.act(6 + lead, { agility: true })) return true;
   const facing = Obstacles.facingOf(to[0] - from[0], to[1] - from[1]);
   player.getMovementQueue().reset();
-  run.schedule(3, () => Common.spam(player, Common.message("grappleFire")));
-  run.schedule(4, () => {
+  if (stepping) {
+    const step = () => {
+      const at = run.area.at(from);
+      ObstacleRunner.run({ player, object: event.object }, [{ walk: [[at.getX(), at.getY()]], arrive: true }], { agility: true });
+    };
+    if (stepAt) run.schedule(stepAt, step);
+    else step();
+    run.schedule(stepAt + 1, () => player.forcePositionToFace(run.area.at(tile)));
+  }
+  // The line facing the way across, the swing animation and its sounds the tick after, the two
+  // moves 4 and 5 ticks after the line, the landing line at +6.
+  const fire = () => {
+    Common.spam(player, Common.message("grappleFire"));
+    Common.face(player, Common.facingName(from, to));
+  };
+  if (lead) run.schedule(lead, fire);
+  else fire();
+  run.schedule(lead + 1, () => {
     Common.animate(player, "grapple", 6);
     Common.graphic(player, "grapple", 82, 6);
-    const pillarObject = event.object;
-    if (pillarObject) player.getPacketSender().sendObjectAnimation(pillarObject, new Common.core.Animation(Common.seq(side > 0 ? "pillarSwing" : "pillarSwingReverse")));
+    Common.sound(player, "grappleFire");
+    Common.sound(player, "grappleLine", 6);
+    const grapple = grappleLoc(run, swing);
+    if (grapple) {
+      const towards = (grapple.tile[0] - middle[0]) * (to[0] - from[0]) + (grapple.tile[1] - middle[1]) * (to[1] - from[1]) > 0;
+      player.getPacketSender().sendObjectAnimation(grapple.object, new Common.core.Animation(Common.seq(towards ? "pillarSwing" : "pillarSwingReverse")));
+    }
   });
-  run.schedule(7, () => Obstacles.exactMove(run, from, middle, [15, 29], facing));
-  run.schedule(8, () => {
-    Obstacles.exactMove(run, middle, to, [0, 21], facing);
-    player.getPacketSender().sendSound(Common.data.sounds.grappleSwing, 1, 0);
-  });
-  run.schedule(9, () => {
+  run.schedule(lead + 4, () => Obstacles.exactMove(run, from, middle, [15, 29], facing));
+  run.schedule(lead + 5, () => Obstacles.exactMove(run, middle, to, [0, 21], facing));
+  run.schedule(lead + 6, () => {
     Common.spam(player, Common.message("grappleSwing"));
+    Common.sound(player, "grappleLand");
     crossingXp(run, "ranged", floorXp(Common.data.xp.pillar)(run));
   });
   return true;
 }
 
+/**
+ * The pair's grapple loc (hallowed_ranged_grapple), on the swing's line within its reach of the
+ * middle: { object, tile } or null (recorded, 1862 and 101743: one tile short of the west end).
+ */
+function grappleLoc(run, { from, middle }) {
+  const along = [Math.sign(from[0] - middle[0]), Math.sign(from[1] - middle[1])];
+  for (let offset = -PILLAR_REACH; offset <= PILLAR_REACH; offset++) {
+    const tile = [middle[0] + along[0] * offset, middle[1] + along[1] * offset, middle[2]];
+    const object = run.area.getTemplateObjects(run.area.at(tile)).find((entry) => entry.getId() === Common.data.grapple);
+    if (object) return { object, tile };
+  }
+  return null;
+}
+
 // ------------------------------------------------------------------ the bridge
 
+/** Two planks of one kind with five of their own nails (recorded refusal: steel, mithril, adamant, rune), a saw and a hammer. */
 function bridgeMaterials(player) {
   const inventory = player.getInventory();
-  const plank = Common.data.xp.bridgeConstruction.find(([id]) => inventory.getAmount(id) >= BRIDGE_PLANKS);
-  const nails = NAILS.find((id) => inventory.getAmount(id) >= BRIDGE_NAILS);
-  const saw = inventory.contains(Common.data.items.saw) || inventory.contains(Common.data.items.crystalSaw);
-  const hammer = inventory.contains(Common.data.items.hammerTool) || inventory.contains(Common.data.items.hammer);
+  const { bridgeNails } = Common.data.xp;
+  const plank = Common.data.xp.bridgeConstruction.find(([id]) => (
+    inventory.getAmount(id) >= BRIDGE_PLANKS && inventory.getAmount(bridgeNails[String(id)]) >= BRIDGE_NAILS));
+  const nails = plank ? bridgeNails[String(plank[0])] : null;
+  const saw = Saws.holdsSaw(Common.core, player);
+  const hammer = Hammers.holdsHammer(Common.core, player) || holdsHallowedHammer(player);
   return plank && nails && saw && hammer ? { plank, nails } : null;
+}
+
+/**
+ * Wiki (Hallowed Sepulchre/Strategies): "Having a Hallowed hammer equipped or in the inventory"; it
+ * wields in the weapon slot and is a hammer only inside the crypt, so it isn't in items/Hammers.js.
+ */
+function holdsHallowedHammer(player) {
+  const id = Common.data.items.hammer;
+  if (player.getInventory().getAmount(id) > 0) return true;
+  return player.getEquipment().getItems()[Common.core.Equipment.WEAPON_SLOT]?.getId?.() === id;
 }
 
 /** The crossing from the bridge end `tile` to its other end: { from, to } or null. */
@@ -170,13 +244,16 @@ function bridge(event) {
   if (state === 1) return repairBridge(run);
   const crossing = bridgeCrossing(run, tile);
   if (!crossing) return false;
-  if (!run.act(4, { agility: true })) return true;
+  const ticks = Math.ceil(115 / 30);
+  if (!run.act(ticks + 1, { agility: true })) return true;
   const { from, to } = crossing;
   player.getMovementQueue().reset();
-  Common.animate(player, "logBalance", 5);
-  const ticks = Math.ceil(115 / 30);
-  Obstacles.exactMove(run, from, to, [5, 115], Obstacles.facingOf(to[0] - from[0], to[1] - from[1]), ticks);
-  run.schedule(ticks, () => {
+  // Recorded: the crossing starts at A+2 and ends 4 ticks later.
+  run.schedule(1, () => {
+    Common.animate(player, "logBalance", 5);
+    Obstacles.exactMove(run, from, to, [5, 115], Obstacles.facingOf(to[0] - from[0], to[1] - from[1]), ticks);
+  });
+  run.schedule(ticks + 1, () => {
     player.performAnimation(new Common.core.Animation(-1));
     Common.spam(player, Common.message("bridgeCross"));
     crossingXp(run, "construction", floorXp(Common.data.xp.bridge)(run));
@@ -196,13 +273,14 @@ function repairBridge(run) {
   }
   const materials = bridgeMaterials(player);
   if (!materials) {
-    player.sendMessage(Common.message("noBridgeMaterials"));
+    Common.box(player, Common.message("noBridgeMaterials"));
     return true;
   }
   if (!run.act(2)) return true;
   player.getMovementQueue().reset();
-  run.schedule(1, () => Common.animate(player, "smith"));
-  run.schedule(2, () => {
+  // Recorded: human_smithing at A+1, the repair at A+2.
+  Common.animate(player, "smith");
+  run.schedule(1, () => {
     const current = bridgeMaterials(player);
     if (!current) return;
     player.getInventory().delete(current.plank[0], BRIDGE_PLANKS);
@@ -216,11 +294,16 @@ function repairBridge(run) {
 
 // ------------------------------------------------------------------ the portal
 
-/** The best enchantment spell the player can cast: [level, runes] or null. */
+/**
+ * The enchantment spell the portal takes: [level, runes] or null. The highest one the player can
+ * cast, or with the Hallowed focus worn the lowest (Wiki, Hallowed Sepulchre/Strategies: it "causes
+ * you to cast the lowest enchantment spell you have the runes and level for").
+ */
 function enchantment(player) {
   const { Item, MagicSpellbook, PluginManager, Spell } = Common.core;
   const magic = Common.level(player, "MAGIC");
-  for (const [level, runes] of Common.data.enchants) {
+  const spells = focusWorn(player) ? [...Common.data.enchants].reverse() : Common.data.enchants;
+  for (const [level, runes] of spells) {
     if (magic < level) continue;
     const paid = runes
       .filter(([id]) => PluginManager.emitSpellRuneBypass(player, MagicSpellbook.NORMAL, -1, id) !== true)
@@ -235,6 +318,10 @@ function enchantment(player) {
   return null;
 }
 
+function focusWorn(player) {
+  return player.getEquipment().getItems()[Common.core.Equipment.SHIELD_SLOT]?.getId?.() === Common.data.items.focus;
+}
+
 function takeRunes(player, costs) {
   const { PluginManager, Spell } = Common.core;
   const missing = Spell.inventoryShortfall(player, costs);
@@ -244,15 +331,19 @@ function takeRunes(player, costs) {
   if (missing.length) PluginManager.consumeSpellRuneSource(player, missing);
 }
 
-/** The pass through a portal frame from the player's side: { from, to }. */
+/**
+ * The pass through a portal frame from the player's side: { from, to }. Two tiles either side of
+ * the middle; floor 5's portal three (recorded, 101743: 2261 <-> 2255 at y 5835).
+ */
 function portalPass(run, [x, y, z], face, here) {
   // Five tiles wide: through the middle, along y for faces 0/2 and along x for 1/3.
   const alongY = face % 2 === 0;
+  const reach = run.floorNumber === 5 ? 3 : 2;
   const middle = alongY ? [x + 2, y, z] : [x, y + 2, z];
-  const ends = [1, -1].map((s) => (alongY ? [middle[0], middle[1] + 2 * s, z] : [middle[0] + 2 * s, middle[1], z]));
+  const ends = [1, -1].map((s) => (alongY ? [middle[0], middle[1] + reach * s, z] : [middle[0] + reach * s, middle[1], z]));
   const side = Obstacles.reachableEnd(run, here, ends) === ends[0] ? 1 : -1;
-  const from = alongY ? [middle[0], middle[1] + 2 * side, z] : [middle[0] + 2 * side, middle[1], z];
-  const to = alongY ? [middle[0], middle[1] - 2 * side, z] : [middle[0] - 2 * side, middle[1], z];
+  const from = alongY ? [middle[0], middle[1] + reach * side, z] : [middle[0] + reach * side, middle[1], z];
+  const to = alongY ? [middle[0], middle[1] - reach * side, z] : [middle[0] - reach * side, middle[1], z];
   return { from, to };
 }
 
@@ -273,7 +364,10 @@ function portal(event) {
     Obstacles.exactMove(run, from, to, [10, 60], Obstacles.facingOf(to[0] - from[0], to[1] - from[1]), 2);
   });
   run.schedule(2, () => Common.animate(player, "floatDown"));
-  run.schedule(3, () => crossingXp(run, "magic", floorXp(Common.data.xp.portal)(run)));
+  run.schedule(3, () => {
+    Common.resetAnimation(player);
+    crossingXp(run, "magic", floorXp(Common.data.xp.portal)(run));
+  });
   return true;
 }
 
@@ -288,10 +382,11 @@ function powerPortal(run) {
     player.sendMessage(Common.message("portalNoSpell"));
     return true;
   }
-  if (!run.act(5)) return true;
+  if (!run.act(3)) return true;
   player.getMovementQueue().reset();
-  run.schedule(2, () => Common.animate(player, "cast"));
-  run.schedule(4, () => {
+  // Recorded: human_casting at A+1 (on arriving, 1862), the power two ticks later.
+  Common.animate(player, "cast");
+  run.schedule(2, () => {
     const current = enchantment(player);
     if (!current) return;
     takeRunes(player, current);
@@ -391,7 +486,7 @@ function barrier(event) {
 function attachSkills(api) {
   const { data } = Common;
   ObstacleRunner.init(api);
-  Obstacles.registerStart(data.pillar, (run, tile, here) => pillarSwing(run, tile, here)?.from ?? null);
+  Obstacles.registerStart(data.pillar, (run, tile, here) => pillarSwing(run, tile, here)?.approach ?? null);
   // Mended or not, a bridge end and a portal frame are used from the tile before them (recorded).
   Obstacles.registerStart(data.bridge, (run, tile) => (
     stateOf(run, "hallowed_construction_state") ? bridgeCrossing(run, tile)?.from ?? null : null));
@@ -409,4 +504,4 @@ function attachSkills(api) {
   api.onObjectClick(data.barrier, 1, barrier);
 }
 
-module.exports = { attachSkills, stateOf, _test: { enchantment, takeRunes, barrierPass } };
+module.exports = { attachSkills, stateOf, _test: { enchantment, takeRunes, barrierPass, bridgeMaterials } };

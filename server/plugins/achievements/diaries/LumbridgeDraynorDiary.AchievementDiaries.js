@@ -105,9 +105,10 @@ function sameEssence(essenceIds) {
 }
 
 function runecrafted(event) {
-  const { player, runeId, rolls, amountPerEssence, runeAmount, objectId, essenceIds } = event ?? {};
+  const { player, runeId, rolls, amountPerEssence, runeAmount, extractRunes, objectId, essenceIds } = event ?? {};
   if (!eligible(player) || !Number.isInteger(rolls) || rolls <= 0 || !sameEssence(essenceIds)) return;
-  const amountCrafted = Number.isInteger(runeAmount) && runeAmount >= 0 ? runeAmount : rolls * amountPerEssence;
+  const amountCrafted = Number.isInteger(runeAmount) && runeAmount >= 0
+    ? runeAmount - (Number(extractRunes) || 0) : rolls * amountPerEssence;
   if (runeId === item.WATER_RUNE) {
     complete(player, TASKS.waterRunes);
     if (amountCrafted >= 140) complete(player, TASKS.waterRunesElite);

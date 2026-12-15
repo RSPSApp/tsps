@@ -5,6 +5,8 @@ export type HelperSessionState = {
     catalog: HelperCatalog | null;
     result: HelperResponse | null;
     status: string;
+    /** The status is an error (a failed request or a server error frame), not a wait. */
+    failed?: boolean;
     version: number;
 };
 export class QuestHelperSession {
@@ -52,14 +54,14 @@ export class QuestHelperSession {
         this.fail(data.message.slice(0, 16384));
         return true;
     }
-    restart(message: string): void { this.endSession(); this.lastTick = -1; this.patch({ result: null, status: message }); }
+    restart(message: string): void { this.endSession(); this.lastTick = -1; this.patch({ result: null, status: message, failed: false }); }
     subscribe = (listener: () => void): (() => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
     select(questKey: string, variant?: string): void {
         this.autoSelectTutorial = false;
         if (questKey === this.state.selected && variant === this.state.variant)
             return;
         this.endSession();
-        this.patch({ selected: questKey, variant, result: null, status: questKey ? "Waiting for a fresh game snapshot…" : "Choose a quest." });
+        this.patch({ selected: questKey, variant, result: null, status: questKey ? "Waiting for a fresh game snapshot…" : "Choose a quest.", failed: false });
         this.lastTick = -1;
     }
     update(account: string | null, snapshot?: ReadonlyClientSnapshot, events: readonly OrderedClientEvent[] = []): void {
@@ -68,7 +70,7 @@ export class QuestHelperSession {
             this.account = account;
             this.autoSelectTutorial = true;
             this.lastTick = -1;
-            this.patch({ result: null, catalog: null, status: account ? "Loading quest catalog…" : "Log in to use Quest Helper." });
+            this.patch({ result: null, catalog: null, status: account ? "Loading quest catalog…" : "Log in to use Quest Helper.", failed: false });
         }
         if (!account)
             return;
@@ -103,11 +105,12 @@ export class QuestHelperSession {
         this.noteStarted(result.questProgress ?? []);
         const updated = new Map(result.questProgress?.map(quest=>[quest.questKey,quest]) ?? []);
         const currentCatalog = this.state.catalog ? {...this.state.catalog,quests:this.state.catalog.quests.map(quest=>({...quest,...updated.get(quest.questKey)}))} : null;
+        // A shut-down helper ("closed") does not mean finished: questProgress says whether it is.
         const catalog = result.status === "complete" && currentCatalog ? {
             ...currentCatalog,
             quests: currentCatalog.quests.map(quest => quest.questKey === result.questKey ? { ...quest, status: "FINISHED" as const } : quest),
         } : currentCatalog;
-        this.patch({ result, catalog, status: result.status === "active" ? "Guided route active" : result.status === "complete" ? "Quest complete" : result.status === "unsupported" ? "This route is unsupported" : "Quest Helper is unavailable" });
+        this.patch({ result, catalog, status: result.status === "active" ? "Guided route active" : result.status === "complete" || result.status === "closed" && updated.get(result.questKey)?.status === "FINISHED" ? "Quest complete" : result.status === "unsupported" ? "This route is unsupported" : "Quest Helper is unavailable", failed: false });
         return true;
     }
     acceptCatalog(data: unknown): boolean {
@@ -119,7 +122,7 @@ export class QuestHelperSession {
         if (!catalog)
             return false;
         this.noteStarted(catalog.quests);
-        this.patch({ catalog, status: this.state.selected ? this.state.status : "Choose a quest." });
+        this.patch({ catalog, status: this.state.selected ? this.state.status : "Choose a quest.", failed: !!this.state.selected && this.state.failed });
         if (this.state.selected === "learning_the_ropes" && catalog.quests.some(quest => quest.questKey === this.state.selected && quest.eligibility?.eligible === false)) {
             this.select("");
         }
@@ -143,8 +146,10 @@ export class QuestHelperSession {
             if (before === "NOT_STARTED" && quest.status === "IN_PROGRESS" && !this.started.includes(quest.questKey)) this.started.push(quest.questKey);
         }
     }
-    fail(message: string): void { this.inFlight = false; this.patch({ result: null, status: message }); }
-    close(): void { this.endSession(); this.account = null; this.lastTick = -1; this.patch({ result: null, catalog: null, status: "Quest Helper is stopped." }); }
+    fail(message: string): void { this.inFlight = false; this.patch({ result: null, status: message, failed: true }); }
+    /** Like fail(), but the helper is only waiting, so the panel offers no Reconnect. */
+    wait(message: string): void { this.inFlight = false; this.patch({ result: null, status: message, failed: false }); }
+    close(): void { this.endSession(); this.account = null; this.lastTick = -1; this.patch({ result: null, catalog: null, status: "Quest Helper is stopped.", failed: false }); }
     private endSession(): void { if (this.session)
         this.send({ type: "close", protocol: 1, session: this.session }); this.session = ""; this.sequence = 0; this.inFlight = false; }
     private patch(patch: Partial<HelperSessionState>): void { this.state = { ...this.state, ...patch, version: this.state.version + 1 }; for (const listener of this.listeners)

@@ -101,7 +101,7 @@ function scene(core, p, radius) {
       const spawnedBy = object.getSpawnedBy?.();
       objects.push({
         id: object.getId(), displayId: definition?.id ?? object.getId(), name, options: options ?? [],
-        type: object.getType(), x: at.getX(), y: at.getY(), z: at.getZ(), ...(spawnedBy ? { spawnedBy } : {}),
+        type: object.getType(), orientation: object.getFace(), x: at.getX(), y: at.getY(), z: at.getZ(), ...(spawnedBy ? { spawnedBy } : {}),
       });
     }
   }

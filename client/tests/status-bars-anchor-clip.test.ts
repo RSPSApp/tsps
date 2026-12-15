@@ -63,6 +63,32 @@ async function main() {
         "a partial pass draws the bars clipped to the dirty rect being redrawn");
     assert.deepEqual(partial.atSibling, { x: 794, y: 500, w: 106, h: 200 });
 
+    // A partial pass skips the click target of a layer outside it, unless that could have changed.
+    let version = 1, probes = 0;
+    const layer: any = { uid: (548 << 16) | 2, id: (548 << 16) | 2, parentUid: ROOT, type: 0, isIf3: true,
+        x: 0, y: 0, width: 50, height: 50, children: [rect((548 << 16) | 3, (548 << 16) | 2, 0, 0, 10, 10)],
+        get actions() { probes++; return ["Open"]; } };
+    root.children = [container, layer];
+    const wm2 = new Proxy({ getWidgetFlagsVersion: () => version }, { get: (obj, key) => (obj as any)[key] ?? (wm as any)[key] });
+    const away = { x0: 700, y0: 500, x1: 900, y1: 700 };
+    const pass = (rootClip?: typeof away) => {
+        probes = 0;
+        const gl = new Proxy({}, { get: () => noop });
+        const glr: any = new Proxy({ canvas, gl, width: W, height: H }, { get: (obj, key) => (obj as any)[key] ?? noop });
+        delete canvas.__scissorStack;
+        renderWidgetTreeGL(glr, root, { widgetManager: wm2 as any, spriteIndex: {} as any, fontLoader: () => undefined,
+            visible: new Map(), debug: false, hostW: W, hostH: H, skipTooltip: true, rootClip });
+        return probes;
+    };
+    assert.ok(pass() > 0, "a full pass reads the layer's actions");
+    assert.equal(pass(away), 0, "a pass elsewhere does not");
+    assert.ok(pass({ x0: 0, y0: 0, x1: 60, y1: 60 }) > 0, "one that reaches it does");
+    version++;
+    assert.ok(pass(away) > 0, "nor is it skipped once widget flags changed");
+    layer.x = 20;
+    assert.ok(pass(away) > 0, "or it moved");
+    assert.equal(pass(away), 0);
+
     console.log("status bars anchor clip: root clip at the anchor, container clip after it");
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });

@@ -162,6 +162,19 @@ test('the JDK lookup finds a 21, not a 17 whose patch number is 21, nor a JAVA_H
  assert.equal(findJavaHome({env:{JAVA_HOME:'/j17',ProgramFiles:'C:/PF'},platform:'win32',home:'/h',exists:homes,list,read:homeRelease}),jdk21);
 });
 
+test('the JDK lookup finds Homebrew\'s openjdk@21 on macOS, not its other versions',()=>{
+ const brew='/opt/homebrew/opt';
+ const jdk=entry=>path.join(brew,entry,'libexec','openjdk.jdk','Contents','Home');
+ // The opt folder as Homebrew leaves it: unrelated packages, the current openjdk (26) and two pinned ones.
+ const list=dir=>dir===brew?['git','openjdk','openjdk@17','openjdk@21','openjdk@26']:[];
+ const exists=file=>file===brew||['openjdk','openjdk@17','openjdk@21','openjdk@26'].some(e=>file===path.join(jdk(e),'bin','java'));
+ const version={'openjdk':26,'openjdk@17':17,'openjdk@21':21,'openjdk@26':26};
+ const read=file=>{const e=Object.keys(version).find(k=>file===path.join(jdk(k),'release'));if(!e)throw new Error('ENOENT');return `JAVA_VERSION="${version[e]}.0.1"\n`;};
+ assert.equal(findJavaHome({env:{},platform:'darwin',home:'/h',exists,list,read}),jdk('openjdk@21'));
+ // Without a 21 it finds nothing rather than a 17 or a 26.
+ assert.equal(findJavaHome({env:{},platform:'darwin',home:'/h',exists:file=>file!==path.join(jdk('openjdk@21'),'bin','java')&&exists(file),list,read}),null);
+});
+
 test('a cancelled server shutdown starts the bridge again for the next request',async()=>{
  const {instance,spawned}=launcher();
  await instance.start();

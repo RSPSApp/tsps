@@ -11,6 +11,7 @@ function hitResolved({ attacker, target, hit } = {}) {
     || target.getArea?.() !== attacker.getArea?.()
     || hit?.getSpell?.()?.spellId?.() !== ICE_BARRAGE_SPELL_ID
     || hit?.getHandleAfterHitEffects?.() !== true
+    || hit?.isPrimaryTarget?.() !== true
     || hit?.isAccurate?.() !== true) return;
 
   api.emitCustomEvent("diary:task", { player: attacker, diary: DIARY, task: TASK });

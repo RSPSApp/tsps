@@ -1,3 +1,4 @@
+import { HapticEvent, haptic } from "../../input/Haptics";
 import type { ScriptEvent } from "../../../rs/cs2/Cs2Vm";
 import { clientDisplayState } from "../../../rs/cs2/ClientDisplayState";
 import {
@@ -102,6 +103,7 @@ export function processWidgetDragInput(
             }
 
             if (widgetInteraction.widgetDragDuration > threshold && dist > zone) {
+                if (!widgetInteraction.isDraggingWidget) haptic(HapticEvent.DRAG);
                 widgetInteraction.isDraggingWidget = true;
                 // A new drag owes one cycle, not the cycles since this widget was last dragged.
                 (widgetInteraction.clickedWidget as any)._lastDragEventCycle = undefined;

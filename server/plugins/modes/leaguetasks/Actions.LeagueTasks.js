@@ -17,7 +17,7 @@
  *   stack size the item must be worn with ("a stack of at least 100 Black Chinchompas").
  * - `produce { items, count }`: that many of the items made or gathered, whatever the skill:
  *   `skills:produced` { itemId, amount } (cooking, crafting, fletching, herblore, smithing),
- *   `fishing:success` { itemId }, `woodcutting:success` { logId, logAmount? }, `mining:success` { itemId } and
+ *   `fishing:success` { itemId }, `woodcutting:success` { logId, logAmount? }, `mining:success` { itemId, amount? } and
  *   `runecrafting:success` { runeId, rolls, amountPerEssence }.
  * - `hunt { npcs, count }`: creatures caught, `hunter:success` { npcId }.
  * - `pickpocket { npcs, count }`: pockets picked, `thieving:success` { method: "pickpocket", target }.
@@ -126,6 +126,8 @@
  */
 const Common = require("./Common.LeagueTasks");
 const Complete = require("./Complete.LeagueTasks");
+
+const CATSPEAK = ["Catspeak amulet", "Catspeak amulet(e)"];
 
 /** Progress toward open counted tasks: task id -> count. */
 const PROGRESS_ATTRIBUTE = "league:task-progress";
@@ -237,6 +239,14 @@ function inArea(player, type, task, location) {
   return query.area === task.trigger.area;
 }
 
+/** `catspeak: true`: a catspeak amulet worn, or Dragon Slayer II's lasting cat speech. */
+function understandsCats(player) {
+  if (CATSPEAK.some((unit) => wornUnit(wornIndexOf(player), unit))) return true;
+  const ability = { player, understands: false };
+  Common.api.emitCustomEvent("catspeak:can-understand", ability);
+  return ability.understands;
+}
+
 /**
  * A trigger's own conditions on the player as the deed happens:
  * - `wearing: [items]` (or `{ items }`): one of the items worn (by name), "Cook something with an apron
@@ -254,6 +264,7 @@ function conditionsMet(player, task) {
   const { wearingAll } = task.trigger;
   if (wearingAll && !wearingAll.every((unit) => wornUnit(wornIndexOf(player), unit))) return false;
   if (near && !isNear(player, near)) return false;
+  if (task.trigger.catspeak && !understandsCats(player)) return false;
   // `outside { rects, z? }`: not inside those boxes (a server area restated: "outside of the Mage Arena").
   const boxed = (box) => {
     const at = player.getLocation?.();
@@ -380,7 +391,7 @@ function checkWorn(player) {
   const done = new Set(Common.completedIds(player));
   let store = null;
   for (const task of tasks) {
-    if (done.has(task.id) || !inArea(player, type, task)) continue;
+    if (done.has(task.id) || !inArea(player, type, task) || !conditionsMet(player, task)) continue;
     const { kind, items, sets, count } = task.trigger;
     if (kind === "prayer-bonus") {
       // "Equip enough items to reach a Prayer bonus of 15": the worn items' prayer bonus, as the
@@ -430,8 +441,9 @@ function produced({ player, itemId, amount }) {
   if (player) count(player, "produce", itemName(itemId), Number(amount ?? 1));
 }
 
-function gathered({ player, itemId }) {
-  if (player) count(player, "produce", itemName(itemId));
+/** One per catch or ore, or the amount a roll gave (`mining:success` { amount }: 1-3 blessed bone shards a swing, each one counts). */
+function gathered({ player, itemId, amount }) {
+  if (player) count(player, "produce", itemName(itemId), Number(amount) > 1 ? Number(amount) : 1);
 }
 
 function chopped({ player, logId, logAmount = 1 }) {
@@ -442,8 +454,8 @@ function crafted({ player, runeId, rolls, amountPerEssence }) {
   if (player) count(player, "produce", itemName(runeId), (Number(rolls) || 1) * (Number(amountPerEssence) || 1));
 }
 
-function hunted({ player, npcId }) {
-  if (player) count(player, "hunt", npcName(npcId));
+function hunted({ player, npcId, catches = 1 }) {
+  if (player) count(player, "hunt", npcName(npcId), catches);
 }
 
 /** The cache names the bakery stall both ways (Ardougne's, Fortis' and Cam Torum's are "Baker's stall"). */
@@ -828,9 +840,9 @@ function onEvent(kind) {
     const type = player ? Common.leagueOf(player) : null;
     if (type === null) return;
     const accepts = EVENT_KINDS.get(kind);
-    // Woodcutting supplies the actual tree tile, which can lie across a place boundary
-    // from the adjacent player. Other event kinds retain their existing player-location rule.
-    countTasks(player, type, (indexOf(type).events.get(kind) ?? []).filter((task) => accepts(task.trigger, event)), 1, kind === "chop-logs" ? event.location : undefined);
+    // A tree or station can lie across a place boundary from the adjacent player.
+    const location = kind === "chop-logs" ? event.location : event.stationLocation;
+    countTasks(player, type, (indexOf(type).events.get(kind) ?? []).filter((task) => accepts(task.trigger, event)), 1, location);
   };
 }
 
@@ -1053,10 +1065,10 @@ module.exports = function attach(api) {
   // A Lunar spell by its name ("spellbook swap"), as the `cast` kind names it.
   api.onCustomEvent("magic:lunar-cast", ({ player, name }) => player && name && count(player, "cast", name));
   // Essence crafted into runes, whatever the rune (`rc-essence`): the essence the craft used.
-  // A combination craft counts the essence it bound (`runeAmount`), not what a failed bind lost.
-  api.onCustomEvent("runecrafting:success", ({ player, rolls, combination, runeAmount }) => {
+  // A combination craft counts the essence it bound (`runeAmount` less a runic extract's runes), not what a failed bind lost.
+  api.onCustomEvent("runecrafting:success", ({ player, rolls, combination, runeAmount, extractRunes }) => {
     const type = player ? Common.leagueOf(player) : null;
-    const essence = combination ? Number(runeAmount) : Number(rolls);
+    const essence = combination ? Number(runeAmount) - (Number(extractRunes) || 0) : Number(rolls);
     if (type !== null) countTasks(player, type, indexOf(type).events.get("rc-essence"), Math.max(0, essence || 0));
   });
   api.onCustomEvent("magic:item-spell-cast", cast);
@@ -1077,7 +1089,11 @@ module.exports = function attach(api) {
   api.onCustomEvent("drift-net:caught", (event) => obtained("drift-net", { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 }));
   api.onCustomEvent("fishing:junk", (event) => obtained("fishing", { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 }));
   api.onCustomEvent("hunter:impling-loot", implingLoot);
-  api.onCustomEvent("random-events:reward", (event) => obtained("random-event", { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 }));
+  api.onCustomEvent("random-events:reward", (event) => {
+    const reward = { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 };
+    obtained("random-event", reward);
+    if (event.source) obtained(event.source, reward);
+  });
   api.onCustomEvent("phantom-muspah:frozen-cache", (event) => obtained("cache-open", { player: event.player, itemId: event.itemId, amount: 1 }));
   api.onCustomEvent("woodcutting:nest-search", nestSearch);
   api.onCustomEvent("motherlode:nuggets", nuggets);

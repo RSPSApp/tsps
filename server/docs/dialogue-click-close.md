@@ -1,0 +1,56 @@
+# Which clicks close an open chat dialogue
+
+A chat dialogue (NPC/player chat, message box, item box, option menu) stays open through some
+clicks and closes on others. Live closes it by sending `trigger_ondialogabort` and `if_closesub`
+on the action's tick, before the action's own packets.
+
+## The rule
+
+| Click with a chat open | Live | Code |
+|---|---|---|
+| Inventory option other than Examine (Dig, Open, Read, Eat, Wield, Rub, Drop...) | closes | `closesChatBeforeAction` |
+| Inventory Examine | stays | |
+| Use item on item, spell on item | closes | `widget_target` onto the inventory is a world interaction (`closeInterruptibleInterfaces`) |
+| Worn option other than Examine (Remove, Check, Teleport...) | closes | `closesChatBeforeAction` |
+| Prayer toggle, quick-prayer orb or button | closes | `closesChatBeforeAction` |
+| Run toggle | closes | `varp_transmit` 173 |
+| Spell cast (teleports, self-casts) | closes, once cast | `castSpell` in `widget_action` |
+| Picking a target spell | stays | |
+| Emote | closes | `closesChatBeforeAction`, `emote` packet |
+| Tab stones, world map, wiki, XP drops, settings panel | stays | nothing closes it |
+| A click on the chatbox itself | answers it | `isChatboxInterface` |
+
+The chat closes before the action runs, so a dialogue the action opens itself (a Rub menu, a
+spell's menu) is the one left showing. Only the chatbox closes; a main modal follows its own rule
+(the equipment-stats screen stays open through Wield, for example).
+
+## Evidence
+
+A scan of every rsprox transcript (revisions 223-243) for clicks made with a chat open. A click
+counts only when nothing else could explain the outcome: another click, a walk, a loc/NPC click or
+a continue within 3 ticks made it ambiguous.
+
+| Click | Closed | Kept open |
+|---|---|---|
+| Inventory Drop / Read / Fill / Open / Search | 559 / 309 / 306 / 151 / 108 | 0 |
+| Inventory Wear / Wield / Eat / Drink / Rub / Dig | 43 / 46 / 47 / 52 / 16 / 7 | 0 |
+| Use item on item | 330 | 3 |
+| Worn options | 339 | 0 |
+| Prayer toggles | 56 | 8, all on the world-switch confirm box |
+| Quick-prayer and run orbs | 22 | 0 |
+| Spell casts | 14 | 1 (Confuse, a target spell) |
+| Inventory Examine | 0 | 4 |
+| Tab stones | 37, each a scene script ending | 239 |
+| World map, wiki, XP drops | 1 | 17 |
+
+Single samples:
+- Dig: 227/01885 tick 5724.
+- Prayer: 227/1000221 tick 18316 (the Barrows tunnel message closes as Protect from Missiles toggles).
+- Run orb: 240/1001337 tick 6663.
+- Emote: 227/1000265 tick 1640.
+- Confuse kept open: 227/1000414 tick 10639.
+- Examine kept open: 235/00940 tick 8724.
+- Tab stone kept open: 224/01533 tick 140.
+
+The world-switch "Are you sure?" box survives eating and prayers too (227/1000389), so it isn't a
+counter-example to the rule for ordinary dialogues.

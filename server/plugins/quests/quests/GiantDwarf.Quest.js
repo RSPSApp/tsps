@@ -138,6 +138,7 @@ module.exports = function registerGiantDwarfQuest(api) {
   const SANTIRI_SAPPHIRES_AFTER_VARIANT =
     "an-axe-fit-for-a-king-using-the-sapphires-on-the-axe-after-having-thurgo-repair-it";
   const WIELD_RESTORED_AXE_VARIANT = "an-axe-fit-for-a-king-trying-to-wield-the-restored-axe";
+  const HUGI_LIBRARY_OPTION = "Can you tell me more about the library?";
   const HUGI_CLOTHES_VARIANT = "clothes-fit-for-a-king-talking-to-hugi";
   const HUGI_IMCANDO_VARIANT = "an-axe-fit-for-a-king-talking-to-hugi-with-the-knight-s-sword-incomplete";
   const RELDO_IMCANDO_VARIANT = "an-axe-fit-for-a-king-talking-to-reldo-with-the-knight-s-sword-incomplete";
@@ -816,16 +817,7 @@ module.exports = function registerGiantDwarfQuest(api) {
       if (clothes >= CLOTHES_TOLD) return VERMUNDI_RETURN_VARIANT;
       return VERMUNDI_FIRST_VARIANT;
     }
-    if (npcId === LIBRARIAN_NPC_ID) {
-      if (stage < STAGE_ITEMS || stage >= STAGE_COMPLETE) return null;
-      const needsImcando =
-        axeStarted(player) &&
-        !questComplete(player, KNIGHTS_SWORD) &&
-        !flag(player, AXE_LIBRARIAN_ATTRIBUTE);
-      if (needsImcando) return HUGI_IMCANDO_VARIANT;
-      if (clothesState(player) <= CLOTHES_TOLD && !flag(player, LIBRARIAN_ATTRIBUTE)) return HUGI_CLOTHES_VARIANT;
-      return null;
-    }
+    if (npcId === LIBRARIAN_NPC_ID) return selectLibrarianVariant(player);
     if (npcId === DROMUND_NPC_ID) {
       if (stage < STAGE_ITEMS || stage >= STAGE_COMPLETE) return null;
       if (hasModelBit(player, MODEL_BOOTS) || hasItem(player, EXQUISITE_BOOTS_ITEM)) return null;
@@ -844,6 +836,40 @@ module.exports = function registerGiantDwarfQuest(api) {
       return repairable ? THURGO_AXE_VARIANT : null;
     }
     return null;
+  }
+
+  /** The Keldagrim tasks ask whether this quest owns a giver's Talk-to: Santiri and Saro, as selectVariant answers. */
+  function keldagrimGiverHeld(event) {
+    const npcId = event.giver === "Santiri" ? SANTIRI_NPC_ID : event.giver === "Saro" ? SARO_NPC_ID : null;
+    if (npcId !== null && selectVariant({ npcId, player: event.player })) event.held = true;
+  }
+
+  function selectLibrarianVariant(player) {
+    const stage = stageOf(player);
+    if (stage < STAGE_ITEMS || stage >= STAGE_COMPLETE) return null;
+    const needsImcando =
+      axeStarted(player) &&
+      !questComplete(player, KNIGHTS_SWORD) &&
+      !flag(player, AXE_LIBRARIAN_ATTRIBUTE);
+    if (needsImcando) return HUGI_IMCANDO_VARIANT;
+    if (clothesState(player) <= CLOTHES_TOLD && !flag(player, LIBRARIAN_ATTRIBUTE)) return HUGI_CLOTHES_VARIANT;
+    return null;
+  }
+
+  /**
+   * Between a Rock... picks Hugi's talk from its start onwards, also once complete, so this
+   * quest's question joins that menu instead of waiting for a talk that never comes.
+   */
+  function addLibrarianQuestion(notice) {
+    if (notice.npcId !== LIBRARIAN_NPC_ID) return;
+    const options = notice.options ?? [];
+    if (!options.some((option) => option.text === HUGI_LIBRARY_OPTION)) return;
+    const variant = selectLibrarianVariant(notice.player);
+    if (!variant) return;
+    const steps = loadTranscripts(api)[PAGE]?.variants?.[variant] ?? [];
+    const own = steps.find((step) => step.type === "choice")?.options ?? [];
+    const missing = own.filter((option) => !options.some((shown) => shown.text === option.text));
+    if (missing.length) notice.options = [...options, ...missing];
   }
 
   function rikiItemVariant(player) {
@@ -2217,8 +2243,10 @@ module.exports = function registerGiantDwarfQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:menu", addLibrarianQuestion);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("keldagrim-tasks:giver-held", keldagrimGiverHeld);
   api.onNpcsInteraction(SECRETARY_NAMES, { "Talk-to": handleConsortiumNpc });
   api.onNpcsInteraction(DIRECTOR_NAMES, { "Talk-to": handleConsortiumNpc });
   api.onNpcInteraction("Commander Veldaban", { "Talk-to": talkToVeldaban });

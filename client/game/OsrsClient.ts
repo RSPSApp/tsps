@@ -8,7 +8,7 @@ import {
     DEVICE_OPTION_FOREGROUND_FPS,
     DEVICE_OPTION_FULLSCREEN,
     DEVICE_OPTION_VIEW_DISTANCE,
-    GAME_OPTION_LONG_PRESS,
+    applyTouchGameOption,
     chooseViewDistance,
     foregroundFpsCap,
     forgetSavedLoginDefaults,
@@ -168,6 +168,7 @@ import {
     subscribeWorldEntityInfo,
 } from "../network/ServerConnection";
 import type { WorldEntityInfoPayload } from "../network/ServerConnection";
+import { onClientPreferencesChangedElsewhere } from "./preferences";
 import { sendSetHeading } from "../network/serverConnection/outgoing/movement";
 import type {
     CollectionLogServerPayload,
@@ -183,10 +184,13 @@ import type {
 import {
     sendEmote as netSendEmote,
     sendBankCustomQuantity,
+    LOGIN_FLAG_RECONNECT,
     LOGIN_FLAG_REMEMBER,
+    LOGIN_FLAG_SESSION,
     LOGIN_FLAG_TOKEN,
     disposeServerConnection,
     forgetRememberedLogin,
+    getSessionLoginFlags,
     sendHandshake,
     sendLogin,
     sendInteractStop,
@@ -215,6 +219,7 @@ import type { MinimapIcon } from "../render/loader/SdMapData";
 import { type NpcInstance, npcOwnerMapId } from "../render/npc/NpcRenderTemplate";
 import { MenuTargetType, type OsrsMenuEntry } from "../rs/MenuEntry";
 import { SoundEffectLoader } from "../rs/audio/SoundEffectLoader";
+import { audioDecoder } from "./audio/AudioDecoder";
 import { CacheSystem } from "../rs/cache/CacheSystem";
 import { ConfigType } from "../rs/cache/ConfigType";
 import { IndexType } from "../rs/cache/IndexType";
@@ -293,6 +298,7 @@ import { runWidgetJsOp, setAction } from "../widgets/custom/dynamicWidgets";
 import { LOGOUT_GROUP, LOGOUT_TAB, WORLDSWITCHER_GROUP, WorldSwitcher } from "./worldswitcher/WorldSwitcher";
 import { isCurrentServer } from "./worldswitcher/worldList";
 import { readLocalStorageItem, writeLocalStorageItem } from "../common/utils/localStorage";
+import { openWidgetMenuAt } from "../widgets/gl/ui-input";
 import { cleanupInterfaceClickTargets, cleanupWidgetClickTarget, keepCancelSelectionTarget } from "../widgets/gl/widgets-gl";
 import { layoutWidgets } from "../widgets/layout/WidgetLayout";
 import { sanitizeText } from "../widgets/menu/utils";
@@ -1877,8 +1883,7 @@ export class OsrsClient {
             getPlayerDesign: () => this.playerDesign,
             getObjTypeLoader: () => this.objTypeLoader,
             getLeftClickOpensMenu: () => this.settings.leftClickOpensMenu,
-            openWidgetMenuAt: (canvasX, canvasY) =>
-                (this.renderer?.canvas as any)?.__inputBridge?.openMenuAt?.(canvasX, canvasY),
+            openWidgetMenuAt: (canvasX, canvasY) => openWidgetMenuAt(this.renderer, canvasX, canvasY),
             getInventory: () => this.inventory,
             getMinimapZoomEnabled: () => this.minimapZoomEnabled,
             getMenuOpen: () => this.menuOpen,
@@ -2471,7 +2476,7 @@ export class OsrsClient {
             },
             setGameOption: (optionId: number, value: number) => {
                 self.gameOptions.set(optionId, value);
-                if (optionId === GAME_OPTION_LONG_PRESS) self.inputManager.setMinimenuLongPressMs(value);
+                applyTouchGameOption(self.inputManager, optionId, value);
 
                 // Modern OSRS: CS2 scripts call gameoption_set with values from enum_981 lookup
                 // enum_981 maps percentage (0-100 varp) → 0-100 output (non-linear curve)
@@ -2654,6 +2659,15 @@ export class OsrsClient {
         menuClickListeners.add(menuClick);
         this.serverSubscriptions.push(() => menuClickListeners.delete(menuClick));
 
+        this.serverSubscriptions.push(onClientPreferencesChangedElsewhere(() => {
+            // Another tab signed in or out: the Play screen shows the account it would log in to.
+            // A form the player opened here stays.
+            const { loginIndex } = this.loginState;
+            if (loginIndex === LoginIndex.WELCOME || loginIndex === LoginIndex.WELCOME_DISPLAY_NAME) {
+                this.loginState.showRememberedLogin();
+            }
+        }));
+
         this.initCustomInterfaces();
         this.initWidgetInteractionController();
         this.initSpellSelectionController();
@@ -2718,6 +2732,8 @@ export class OsrsClient {
                 this.mobileChatKeyboard.showFromGesture();
             };
         }
+        this.inputManager.keepsTouchHover = () =>
+            this.menuOpen || !!(this.renderer?.canvas as any)?.__ui?.menu?.open;
         this.inputManager.onCanvasTouchTap = (x, y) => {
             switch (keyboardTapAt(x, y)) {
                 case "button":
@@ -6227,7 +6243,7 @@ export class OsrsClient {
             this.loginState.username.trim(),
             this.loginState.password,
             revision,
-            this.loginState.rememberUsername ? LOGIN_FLAG_REMEMBER : 0,
+            this.loginState.rememberUsername ? LOGIN_FLAG_REMEMBER : LOGIN_FLAG_SESSION,
         );
     }
 
@@ -6252,11 +6268,22 @@ export class OsrsClient {
     /**
      * Keeps the remembered-login token the server sent with an accepted login, or forgets this
      * server's remembered account after a login without "Remember username". A password login
-     * replaces (and revokes) whatever this browser remembered before.
+     * replaces (and revokes) whatever this browser remembered before. A reconnect only renews its
+     * own entry: another tab may have remembered a different account since. `loginFlags` are the
+     * login's LOGIN_FLAG_*; a LOGIN_FLAG_SESSION token is never kept here.
      */
-    onLoginAccepted(loginToken: string | undefined, displayName: string | undefined): void {
+    onLoginAccepted(loginToken: string | undefined, displayName: string | undefined, loginFlags: number): void {
         const state = this.loginState;
+        state.password = "";
         const previous = state.getRememberedLogin();
+        if (loginFlags & LOGIN_FLAG_SESSION) loginToken = undefined;
+        if (loginFlags & LOGIN_FLAG_RECONNECT) {
+            const username = displayName || state.username.trim();
+            if (loginToken && previous?.username.toLowerCase() === username.toLowerCase()) {
+                state.rememberLogin(username, loginToken);
+            }
+            return;
+        }
         if (previous && !state.loginWithToken) forgetRememberedLogin(previous.username, previous.token);
         if (loginToken) {
             state.rememberLogin(displayName || state.username.trim(), loginToken);
@@ -6398,9 +6425,19 @@ export class OsrsClient {
         this.loginState.loginWithToken = false;
         if (usedToken && errorCode === LoginErrorCode.INVALID_CREDENTIALS) {
             // The remembered login expired or was signed out: ask for the password instead.
-            this.loginState.forgetRememberedLogin();
+            // Another tab may have remembered a different account since.
+            const username = this.loginState.username.trim().toLowerCase();
+            if (this.loginState.getRememberedLogin()?.username.toLowerCase() === username) {
+                this.loginState.forgetRememberedLogin();
+            }
             this.loginState.promptCredentials(true);
             this.loginState.setResponse("", "Your saved login has expired.", "Please enter your password.", "");
+            this.updateGameState(GameState.LOGIN_SCREEN);
+            return;
+        }
+        if (errorCode === LoginErrorCode.INVALID_CREDENTIALS && getSessionLoginFlags() & LOGIN_FLAG_RECONNECT) {
+            this.loginState.promptCredentials(true);
+            this.loginState.setResponse("", "Your session has ended.", "Please enter your password.", "");
             this.updateGameState(GameState.LOGIN_SCREEN);
             return;
         }
@@ -6796,6 +6833,7 @@ export class OsrsClient {
 
             case "open_server_list":
                 this.loginState.serverListOpen = true;
+                this.loginState.serverListPage = 0;
                 this.loginState.serverSwitchConfirm = null;
                 this.loginState.virtualKeyboardVisible = false;
                 this.loginRenderer
@@ -7466,7 +7504,7 @@ export class OsrsClient {
 
             // Phase 6: Loading sounds (audio systems)
             await showPhase(55, "Loading sounds...");
-            this.soundEffectLoader = new SoundEffectLoader(cache.info, this.cacheSystem);
+            this.soundEffectLoader = new SoundEffectLoader(cache.info, this.cacheSystem, audioDecoder);
             this.soundEffectSystem = this.soundEffectLoader.available()
                 ? new SoundEffectSystem(this.soundEffectLoader)
                 : undefined;
@@ -9238,7 +9276,7 @@ export class OsrsClient {
                     orientation: (target.orientation + upd.positionDelta.orientation) & 2047,
                 };
                 if (upd.updateType === 2) {
-                    entity.queuePosition(newPos);
+                    entity.queuePosition(newPos, getClientCycle() | 0);
                 } else {
                     entity.setPosition(newPos);
                 }

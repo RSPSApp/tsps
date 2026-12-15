@@ -16,6 +16,7 @@
  * - Search on the open chest: "You search the chest but find nothing." on the handler tick.
  */
 const { afterArrival, ignoreInputWhenDue } = require("./ArriveDelay");
+const { isHeldOpen } = require("./HeldOpen");
 
 const GENERIC_CLOSED = /^chestclosed(?:_|$)/;
 
@@ -92,8 +93,14 @@ function openChest(event) {
     { animation: OPEN_ANIMATION, sound: OPEN_SOUND, busy: true }));
   return true;
 }
-/** Shut was only recorded without a walk (1001332 t736-738): it acts on the handler tick. */
-const shutChest = (event) => swap(event, pairs().closedByOpen, { animation: CLOSE_ANIMATION, sound: CLOSE_SOUND, busy: false });
+/**
+ * Shut was only recorded without a walk (1001332 t736-738): it acts on the handler tick. A key chest
+ * showing one of these open locs closes itself (HeldOpen), so Shut does nothing to it.
+ */
+function shutChest(event) {
+  if (isHeldOpen(event.object)) return true;
+  return swap(event, pairs().closedByOpen, { animation: CLOSE_ANIMATION, sound: CLOSE_SOUND, busy: false });
+}
 
 function searchChest(event) {
   if (!pairs().closedByOpen.has(event.objectId)) return false;

@@ -27,6 +27,11 @@ assert.equal(GpuConfig.items.fpsLimit.default, 240, "desktop FPS default is pres
         fogDepth: GpuConfig.items.fogDepth.default,
     });
     assert.equal(freshGpuDefaults(high, 80).drawDistance, 80, "a distance chosen elsewhere in the client is kept");
+    assert.deepEqual(freshGpuDefaults({ preset: "high", sceneMsaaSamples: 0, autoFogDepthFactor: 0.85 }, 25), {
+        antiAliasingMode: AntiAliasingMode.DISABLED,
+        drawDistance: GpuConfig.items.drawDistance.default,
+        fogDepth: GpuConfig.items.fogDepth.default,
+    }, "handheld High keeps the desktop distance/fog but takes the preset's no-MSAA cap");
     // Weaker presets keep their own: no anti-aliasing, the client's distance, the preset's fog.
     for (const preset of ["medium", "low", "auto-mobile"]) {
         assert.deepEqual(freshGpuDefaults({ preset, sceneMsaaSamples: 0, autoFogDepthFactor: 0.7 }, 25), {

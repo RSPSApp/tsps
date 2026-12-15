@@ -855,11 +855,35 @@ export class World {
     public static getNearbyNpcsForUpdate(player: Player): NPC[] {
         const radius = Math.max(World.UPDATE_BUCKET_RADIUS, Math.ceil(World.npcViewDistance(player) / 8));
         const origin = BoatManager.rootLocation(player);
-        const planes = CrossFloor.includesOtherPlanes(origin.getZ()) ? [origin.getZ(), ...[0, 1, 2, 3].filter(z => z !== origin.getZ())] : [origin.getZ()];
-        const nearby = planes.flatMap(z => World.collectFromBuckets(World.npcUpdateBuckets, new Location(origin.getX(), origin.getY(), z), radius));
-        nearby.sort((a, b) =>
-            Number(BoatManager.rootLocation(a).getZ() !== origin.getZ()) - Number(BoatManager.rootLocation(b).getZ() !== origin.getZ()) ||
-            a.getIndex() - b.getIndex());
+        const originPlane = origin.getZ();
+        const nearby = World.collectFromBuckets(World.npcUpdateBuckets, origin, radius);
+        if (CrossFloor.includesOtherPlanes(originPlane)) {
+            for (let plane = 0; plane < 4; plane++) {
+                if (plane === originPlane) continue;
+                const location = new Location(origin.getX(), origin.getY(), plane);
+                for (const npc of World.collectFromBuckets(World.npcUpdateBuckets, location, radius)) {
+                    nearby.push(npc);
+                }
+            }
+        }
+        if (nearby.length < 2) return nearby;
+
+        // Hunter also reads these buckets between rebuilds, so an NPC's current plane
+        // can differ from its bucket's plane. Resolve it once per candidate.
+        const otherPlanes: NPC[] = [];
+        let samePlaneCount = 0;
+        for (const npc of nearby) {
+            if (BoatManager.rootLocation(npc).getZ() === originPlane) {
+                nearby[samePlaneCount++] = npc;
+            } else {
+                otherPlanes.push(npc);
+            }
+        }
+        nearby.length = samePlaneCount;
+        const byIndex = (a: NPC, b: NPC) => a.getIndex() - b.getIndex();
+        nearby.sort(byIndex);
+        otherPlanes.sort(byIndex);
+        for (const npc of otherPlanes) nearby.push(npc);
         return nearby;
     }
 

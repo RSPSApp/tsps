@@ -82,7 +82,8 @@ function isNoted(id) {
  * gather that asks with `announce`, room or not), `usable(id)` (whether consumers may
  * take `id` from it while it is carried), `followsOnDeath` (contents go where the item goes on death),
  * `emptiedOnPvpDeath` (a PvP death empties it even when it is kept) and `emptyOnDeathVarbit` (its
- * "Always empty ... on death" setting).
+ * "Always empty ... on death" setting). `bankBulk` opts a family into the bank's Empty containers
+ * button; it can also supply a handler for a container with more than one store.
  */
 function register(family) {
   FAMILIES.set(family.key, { usable: () => false, followsOnDeath: false, openNames: [], worn: false, ...family });
@@ -246,12 +247,15 @@ function emptyToInventory(player, family) {
 }
 
 /** Moves the contents into the bank; returns the amount moved. */
-function emptyToBank(player, family) {
+function emptyToBank(player, family, { filter, bulk = false } = {}) {
   const { Bank } = core;
   let moved = 0;
   for (const entry of contents(player, family)) {
-    const tab = player.getBank(Bank.getTabForItem(player, entry.id));
+    if (filter && !filter(entry.id)) continue;
+    if (bulk && entry.id >= core.CacheDefinitions.getCounts().items) continue;
     const item = new core.Item(entry.id, entry.amount);
+    if (bulk && api.emitCanBankItem(player, item, { quiet: true }) === false) continue;
+    const tab = player.getBank(Bank.getTabForItem(player, entry.id));
     const accepted = tab.getAddableAmount(item);
     if (accepted <= 0) continue;
     const taken = take(player, family, entry.id, accepted);
@@ -259,7 +263,7 @@ function emptyToBank(player, family) {
     tab.add(item.setAmount(taken), false);
     moved += taken;
   }
-  refreshBank(player);
+  if (!bulk || moved > 0) refreshBank(player);
   return moved;
 }
 

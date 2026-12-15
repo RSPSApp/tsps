@@ -1,4 +1,3 @@
-import {clearHintArrow,getHintArrowRevision,hintArrow,setHintArrowTile} from '../../HintArrow';
 import {resolveTargetTiles} from './QuestHelperHighlights';
 import type {HelperStep,ReadonlyClientSnapshot,WorldTile} from './QuestHelperProtocol';
 export type QuestDirection={target:WorldTile;text:string;bearing:number;distance:number};
@@ -16,13 +15,4 @@ export function questDirection(step:HelperStep|null|undefined,snapshot:ReadonlyC
     const compass=['north','north-east','east','south-east','south','south-west','west','north-west'][((Math.round(bearing/45)%8)+8)%8];
     const floor=target.plane===player.plane?'':` on floor ${target.plane} (you are on floor ${player.plane}); follow the quest step to change floors`;
     return {target,bearing,distance,text:distance<=1&&target.plane===player.plane?'Target nearby — follow the quest instruction.':`Target ${compass}, ${distance} tiles away${floor}.`};
-}
-/** Native world/minimap rendering, with server hints taking priority. */
-export class OwnedQuestHintArrow {
-    private revision=-1;
-    clear():void {if(this.revision===getHintArrowRevision())clearHintArrow();this.revision=-1;}
-    update(direction:QuestDirection|null):void {
-        this.clear();if(!direction||hintArrow.type!==0)return;
-        const t=direction.target;setHintArrowTile(t.x,t.y,100,(2<<2)|t.plane);this.revision=getHintArrowRevision();
-    }
 }

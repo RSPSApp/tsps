@@ -1,7 +1,7 @@
 import { isMobileMode } from "../../../../common/utils/DeviceUtil";
 import { LOGIN_LAYOUT } from "../constants";
 import type { LoginRendererHost } from "../host";
-import { computeLayoutConfig, getMobileKeyboardFocusTransform } from "./config";
+import { computeLayoutConfig, getMobileKeyboardFocusTransform, readLoginSafeInsets } from "./config";
 
 export function updateLayout(
     host: LoginRendererHost,
@@ -84,12 +84,13 @@ export function updateLayout(
         // Mode on: with viewports taller than a 1080p screen's, keeping the same share of a
         // large monitor rather than filling it. On mobile, bias upward so the titlebox
         // stays readable (full-scene fit alone leaves the 360px panel too small on short phones).
+        const safe = (host.safeInsets = readLoginSafeInsets(layoutWidth, layoutHeight));
         const padX = 8;
-        const padTop = 8;
+        const padTop = 8 + safe.top;
         // Desktop draws the server/mute controls inside the scene (y 463, as the classic
         // client does), so they need no reserve. Mobile can clip the scene and keeps them
         // pinned above the bottom edge instead.
-        const padBottom = isMobileMode ? host.BOTTOM_CONTROLS_RESERVE : padTop;
+        const padBottom = isMobileMode ? host.BOTTOM_CONTROLS_RESERVE + safe.bottom : padTop;
         const availableW = Math.max(1, layoutWidth - padX * 2);
         const availableH = Math.max(1, layoutHeight - padTop - padBottom);
         const stretch = host.loginStretch();
@@ -126,6 +127,13 @@ export function updateLayout(
             if (Number.isFinite(titleboxFit) && titleboxFit > contentScale) {
                 contentScale = Math.min(titleboxFit, contentScale * 1.28);
             }
+            // Ours: the scene's own size whenever the box fits at it. The title's bitmap fonts
+            // were drawn at about 0.85 of their size on a phone and then enlarged to the
+            // screen's pixels, which left every line of text soft. At 1:1 each font pixel is a
+            // whole number of screen pixels on a 2x or 3x phone, and the buttons are larger.
+            if (contentScale < 1 && Number.isFinite(titleboxFit) && titleboxFit >= 1) {
+                contentScale = 1;
+            }
         }
 
         host.contentScale = contentScale;
@@ -134,7 +142,7 @@ export function updateLayout(
         // any ratio, so both draw through the sharp-bilinear buffer instead.
         host.contentSmoothing =
             (!!stretch && !stretch.integerScaling && contentScale > 1) ||
-            (isMobileMode && Math.abs(contentScale - Math.round(contentScale)) > 0.01);
+            (isMobileMode && Math.abs(contentScale * renderScale - Math.round(contentScale * renderScale)) > 0.01);
 
         const scaledW = host.SCENE_WIDTH * host.contentScale;
         const scaledH = host.SCENE_HEIGHT * host.contentScale;

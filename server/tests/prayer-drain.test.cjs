@@ -7,6 +7,7 @@ const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const { Player } = require('../dist/game/entity/impl/player/Player');
 const { PrayerHandler, PrayerData } = require('../dist/game/content/PrayerHandler');
+const { CombatFactory } = require('../dist/game/content/combat/CombatFactory');
 const { Skill } = require('../dist/game/model/Skill');
 
 const RUN_OUT = 'You have run out of prayer points, you can recharge at an altar.';
@@ -26,10 +27,12 @@ before(async () => {
 });
 
 function fixture(t, { points = 50 } = {}) {
-  const player = new Player(null), messages = [], sounds = [], strings = [];
+  const player = new Player(null), messages = [], sounds = [], strings = [], varbits = [];
   const sender = new Proxy({
     sendSoundEffect(...args) { sounds.push(args); return sender; },
     sendString(text) { strings.push(text); return sender; },
+    sendVarbit(...args) { varbits.push(args); return sender; },
+    sendQuickPrayersState(on) { varbits.push([4103, on ? 1 : 0]); return sender; },
   }, { get: (target,key) => target[key] ?? (() => sender) });
   t.mock.method(player, 'getPacketSender', () => sender);
   t.mock.method(player, 'sendMessage', (text) => messages.push(text));
@@ -38,7 +41,7 @@ function fixture(t, { points = 50 } = {}) {
   player.getSkillManager().setCurrentLevel(Skill.PRAYER, points, false);
   player.getSkillManager().setMaxLevel(Skill.HITPOINTS, 99);
   player.getSkillManager().setCurrentLevel(Skill.HITPOINTS, 99, false);
-  return { player, messages, sounds, strings, points: () => player.getSkillManager().getCurrentLevel(Skill.PRAYER) };
+  return { player, messages, sounds, strings, varbits, points: () => player.getSkillManager().getCurrentLevel(Skill.PRAYER) };
 }
 
 /** Switches a prayer on and lets the free activation tick pass. */
@@ -129,15 +132,35 @@ test('Prayer at 0 switches every prayer off with the live message on the next ti
   assert.deepEqual(f.sounds.map(args => args.slice(0,3)), [[2672,0,0]], 'raw3167 tick136: one depletion synth, no per-prayer off whooshes');
 });
 
-test('Prayer drained to 0 by something else shuts the prayers off on the next tick too', (t) => {
-  const f = fixture(t, { points: 10 });
-  activate(f.player, 'THICK_SKIN');
-  f.player.getSkillManager().setCurrentLevel(Skill.PRAYER, 0, false);
-  tick(f.player, 1);
-  assert.equal(PrayerHandler.isActivated(f.player, PrayerHandler.THICK_SKIN), false);
-  assert.deepEqual(f.messages, [RUN_OUT]);
+// Wiki (Smite): "Prayers are deactivated the moment prayer points reach 0."
+test('Prayer taken to 0 by Smite or another drain shuts the prayers off on the next tick, wherever the counter is', (t) => {
+  for (const counter of [0, 24, 48]) {
+    for (const drain of [
+      (player) => CombatFactory.handleSmite(null, player, 200),
+      (player) => player.getSkillManager().setCurrentLevel(Skill.PRAYER, 0, false),
+    ]) {
+      const f = fixture(t, { points: 20 });
+      activate(f.player, 'PROTECT_FROM_MAGIC');
+      f.player.setPrayerPointDrain(counter);
+      drain(f.player);
+      assert.equal(f.points(), 0);
+      tick(f.player, 1);
+      assert.equal(PrayerHandler.isActivated(f.player, PrayerHandler.PROTECT_FROM_MAGIC), false, `counter ${counter}`);
+      assert.deepEqual(f.messages, [RUN_OUT]);
+    }
+  }
 });
 
+test('Prayer restored before the shutdown keeps the prayers on', (t) => {
+  const f = fixture(t, { points: 1 });
+  activate(f.player, 'PROTECT_FROM_MELEE');
+  tick(f.player, 5);
+  assert.equal(f.points(), 0);
+  f.player.getSkillManager().setCurrentLevel(Skill.PRAYER, 10, false);
+  tick(f.player, 4);
+  assert.equal(PrayerHandler.isActivated(f.player, PrayerHandler.PROTECT_FROM_MELEE), true);
+  assert.deepEqual(f.messages, []);
+});
 
 test('captured missing Prayer activations use private immediate synths and automatic replacements stay quiet', t => {
   t.mock.method(PluginManager,'emitPrayerDisabled',()=>null);
@@ -172,6 +195,15 @@ test('a stale drain flag after the last manual off cannot emit a depletion sound
 });
 
 
+test('clicking a prayer at 0 points only sends its state back: the client prints the line and plays the sound', t => {
+  const f=fixture(t,{points:0});
+  PrayerHandler.togglePrayer(f.player,9);
+  assert.ok(!PrayerHandler.isActivated(f.player,PrayerHandler.THICK_SKIN));
+  assert.deepEqual(f.messages,[]);
+  assert.deepEqual(f.sounds,[]);
+  assert.deepEqual(f.varbits,[[PrayerData.THICK_SKIN.configId,0]]);
+});
+
 test('actual quick-prayer toggles play four activations but one manual group-off, with a quiet preset preclear', t => {
   t.mock.method(PluginManager,'emitPrayerDisabled',()=>null);
   const f=fixture(t);f.player.getSkillManager().setMaxLevel(Skill.DEFENCE,99);
@@ -189,4 +221,35 @@ test('actual quick-prayer toggles play four activations but one manual group-off
   quick.handleWidgetAction(541,4,1);quick.setPrayers(Array(30).fill(null));f.sounds.length=0;
   quick.handleWidgetAction(541,4,1);
   assert.deepEqual(f.sounds,[],'empty-preset refusal adds no activation/off');
+});
+
+test('the orb goes dark again when the Ruinous Powers book is open', t => {
+  const f=fixture(t);
+  f.player.setAttribute(PrayerHandler.RUINOUS_BOOK_ATTRIBUTE,true);
+  f.player.getQuickPrayers().handleWidgetAction(541,4,1);
+  assert.deepEqual(f.messages,[]);
+  assert.deepEqual(f.varbits,[[4103,0]]);
+});
+
+test('the quick-prayer orb refuses with the recorded lines: none selected, then 0 Prayer points', t => {
+  t.mock.method(PluginManager,'emitPrayerDisabled',()=>null);
+  const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
+  const orb=CacheDefinitions.getComponentId('orbs:prayerbutton');
+  assert.notEqual(orb,null);
+  const f=fixture(t);const quick=f.player.getQuickPrayers();
+  quick.setPrayers(Array(30).fill(null));
+  // Recordings 237/01098 t7384, 241/1001364 t1364 (nothing selected): the line, then varp 375 clears the orb.
+  assert.equal(quick.handleWidgetAction(orb>>16,orb&0xffff,1),true);
+  assert.deepEqual(f.messages,["You haven't selected any quick-prayers."]);
+  assert.deepEqual(f.sounds,[]);
+  assert.deepEqual(f.varbits,[[4103,0]]);
+  const selected=Array(30).fill(null);selected[PrayerHandler.PROTECT_FROM_MELEE]=PrayerData.PROTECT_FROM_MELEE;
+  quick.setPrayers(selected);
+  f.player.getSkillManager().setCurrentLevel(Skill.PRAYER,0,false);f.messages.length=0;f.varbits.length=0;
+  // Recordings 101104 t1407, 101168 t670: every 0-point orb click sends this line and clears the orb, no sound.
+  quick.handleWidgetAction(orb>>16,orb&0xffff,1);quick.handleWidgetAction(orb>>16,orb&0xffff,1);
+  assert.deepEqual(f.messages,["You've run out of prayer points.","You've run out of prayer points."]);
+  assert.deepEqual(f.varbits,[[4103,0],[4103,0]]);
+  assert.deepEqual(f.sounds,[]);
+  assert.equal(f.player.getPrayerActive().some(Boolean),false);
 });

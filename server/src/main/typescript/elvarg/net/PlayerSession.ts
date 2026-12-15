@@ -12,6 +12,7 @@ import { NetworkConstants } from "./NetworkConstants";
 import type { Player } from "../game/entity/impl/player/Player";
 import type { NpcExactMove } from "../game/entity/impl/npc/NPC";
 import { Location } from "../game/model/Location";
+import { Direction } from "../game/model/Direction";
 import { Appearance } from "../game/model/Appearance";
 import { Flag } from "../game/model/Flag";
 import {
@@ -697,9 +698,9 @@ export class PlayerSession {
 
   private createPlayerView(player: Player, forceAppearance = false): PlayerView {
     const location = player.getLocation();
+    const newlyVisible = !this.playerSyncState?.lastTiles.has(player.getIndex());
     // Equipment may have changed while this player was outside the observer's view.
-    const dirty = forceAppearance || !this.playerSyncState?.lastTiles.has(player.getIndex())
-      || player.getUpdateFlag().flagged(Flag.APPEARANCE);
+    const dirty = forceAppearance || newlyVisible || player.getUpdateFlag().flagged(Flag.APPEARANCE);
     const cached = this.appearanceCache.get(player.getIndex());
     let payload = cached?.player === player && !dirty ? cached.payload : undefined;
     if (!payload) {
@@ -803,7 +804,8 @@ export class PlayerSession {
       appearanceDirty: dirty,
       faceDirection: player.getUpdateFlag().flagged(Flag.FACE_POSITION) && positionToFace
         ? this.faceDirection(location, positionToFace)
-        : undefined,
+        // RSProx 1102 t501 and t5539 carry the actor's angle on the first visible update.
+        : newlyVisible && player !== this.player ? player.getFacingAngle() : undefined,
       forcedMovement: forceMovementDirty && forceMovement
         ? {
             startDeltaX: forceMovement.getStart().getX() - location.getX(),
@@ -923,9 +925,7 @@ export class PlayerSession {
   }
 
   private faceDirection(from: any, to: any): number {
-    const dx = from.getX() - to.getX();
-    const dy = from.getY() - to.getY();
-    return dx === 0 && dy === 0 ? 0 : (Math.atan2(dx, dy) * (1024 / Math.PI)) & 2047;
+    return Direction.angleFromDeltas(to.getX() - from.getX(), to.getY() - from.getY());
   }
 
   private clientDirection(direction: { getX(): number; getY(): number } | null | undefined): number {

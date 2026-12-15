@@ -186,6 +186,15 @@ export function ensureInputBridge(glr: GLRenderer): UIInputBridge {
     return canvas.__inputBridge;
 }
 
+/**
+ * Opens the Choose Option menu at a game-canvas point. The bridge is on the canvas the widgets are
+ * drawn to, which is not the renderer's own canvas (the world's).
+ */
+export function openWidgetMenuAt(renderer: unknown, canvasX: number, canvasY: number): void {
+    const canvas = (renderer as any)?.getWidgetsGLCanvas?.();
+    (canvas?.__inputBridge as UIInputBridge | undefined)?.openMenuAt(canvasX, canvasY);
+}
+
 // Legacy compatibility - maps to new system
 export function ensureInput(
     glr: GLRenderer,

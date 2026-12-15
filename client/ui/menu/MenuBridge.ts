@@ -254,6 +254,7 @@ export function worldEntriesToSimple(
                     : ((e.spellCast?.playerServerId as number | undefined) ?? undefined),
             // A loc's cache sub-ops (a fairy ring's favourites) open a nested menu.
             subEntries: e.subEntries?.map(toSimple),
+            subOp: typeof e.subOp === "number" ? e.subOp : undefined,
             onClick: (gx?: number, gy?: number, ctx?: MenuClickContext) => {
                 const evt = typeof toEvt === "function" ? toEvt(gx, gy) : undefined;
                 try {
@@ -451,10 +452,13 @@ export function widgetEntriesToSimple(
             targetType: target ? MenuTargetType.ITEM : MenuTargetType.NONE,
             opcode: e.opcode,
             identifier: e.opIndex ?? (e.opcode === 25 ? 0 : 1),
+            opIndex: e.opIndex,
             param0: e.widgetAction?.slot ?? (e.widget ?? chosenWidget)?.childIndex ?? -1,
             param1: (e.widget ?? chosenWidget)?.uid ?? -1,
             itemId: resolveWidgetItemId(e) ?? -1,
             forceLeftClick: e.forceLeftClick,
+            // Kept so the Swap submenus can tell a pinned sub-row copy from the op it copies.
+            opSubIndex: pinnedSubIndex,
             onClick: buildOnClick(e, e.option, target, pinnedSubIndex),
         };
         // Submenu entries dispatch the same widget op with a 1-based opSubIndex.
@@ -474,6 +478,6 @@ export function widgetEntriesToSimple(
     // Widget-derived menu entries are already provided in OSRS display order (top-to-bottom).
     // normalizeMenuEntries expects OSRS insertion order (reverse-render semantics) and would invert
     // widget ops like minimap orbs.
-    // Client plugins reorder an inventory item's menu and may add to it (e.g. "Swap left click").
+    // Client plugins reorder an inventory item's menu and may add to it (e.g. "Swap left-click").
     return transformWidgetMenuEntries(chosenWidget, list, true);
 }

@@ -10,9 +10,11 @@ import { QuestHelperPlugin } from "../game/plugins/questhelper/QuestHelperPlugin
 import { QuestHelperPanel, defaultSettings } from "../game/plugins/questhelper/QuestHelperPanel";
 import { parseHelperCatalog, parseHelperResponse, wikiHref } from "../game/plugins/questhelper/QuestHelperProtocol";
 import { normalizeQuestName, passesSkillFilter, questListSections } from "../game/plugins/questhelper/QuestHelperOrdering";
-import { questListMenuEntries } from "../game/plugins/questhelper/QuestHelperMenus";
+import { QUEST_LIST_UID, questListMenuEntries } from "../game/plugins/questhelper/QuestHelperMenus";
+import { applyMenuTransform, setMenuTransform } from "../ui/menu/menuTransforms";
 import { applyChoiceRules, highlightedItems, wrapText } from "../game/plugins/questhelper/QuestHelperOverlays";
-import { setQuestWorldMapPoint } from "../game/plugins/questhelper/QuestHelperWorldMap";
+import { WorldMapPointManager } from "@runelite/client/ui/overlay/worldmap/WorldMapPointManager";
+import { QuestHelperWorldMapPoint } from "../game/plugins/questhelper/QuestHelperWorldMapPoint";
 import { TileHighlightManager } from "../game/highlights/TileHighlightManager";
 import { Inventory } from "../rs/inventory/Inventory";
 import { state as network } from "../network/serverConnection/state";
@@ -21,11 +23,12 @@ import { retainedInventory } from "../game/sync/InventoryStopTransmit";
 
 const step: any = { id: "s", text: ["Talk to the cook."], targets: [{ kind: "npc", id: 4626, x: 3209, y: 3215, plane: 0 }], requirements: [{ name: "Egg", met: false, state: "partial", ids: [1944], quantity: 1 }],
     dialogueChoices: [], widgets: [], overlays: [], recommended: [], teleports: [{ name: "Lumbridge teleport", met: true, ids: [8008] }], inventoryHighlights: [1944],
-    choiceRules: [{ groupId: 219, childId: 1, number: true, text: "What's wrong?" }] };
+    choiceRules: [{ groupId: 219, childId: 1, number: true, text: "What's wrong?" }], mapPoint: { x: 3208, y: 3213, plane: 0 },
+    bankHighlights: { always: [1925], outsideQuestTab: [1944] } };
 const section = (index: number, active: boolean, extra: any = {}): any => ({ index, title: `Section ${index}`, hidden: false, active, lockable: false, requirements: [], recommended: [], steps: [{ text: [`Step ${index}`], active, faded: false }], ...extra });
 const result: any = { protocol: 1, session: "s", sequence: 1, questKey: "cooks_assistant", sourceCommit: "abc", status: "active", activeStep: step, panels: [], diagnostics: [],
     overview: { name: "Cook's Assistant", difficulty: "NOVICE", wikiUrl: "https://oldschool.runescape.wiki/w/Cook%27s_Assistant", itemRequirements: [{ name: "Egg", met: false, state: "fail" }], combatRequirements: [], notes: ["Note one"], rewards: [{ type: "QUEST_POINT", text: "1 Quest Point" }, { type: "EXPERIENCE", text: "300 Cooking Experience" }] },
-    sections: [section(0, true), section(1, false, { lockable: true, locked: false, unlockable: true, children: [section(2, false)] }), section(3, false, { hidden: true })],
+    sections: [section(0, true, { requirements: [{ name: "Egg", met: false, state: "partial" }] }), section(1, false, { lockable: true, locked: false, unlockable: true, children: [section(2, false)] }), section(3, false, { hidden: true })],
     overlayPanel: [{ kind: "line", left: "Cook's Assistant", leftColor: "#ffffff" }] };
 
 // Protocol: the new sidebar parts are optional and validated.
@@ -78,6 +81,12 @@ menu = questListMenuEntries(read as any, rfd, "recipe_for_disaster", "RECIPE_FOR
 assert.deepEqual(menu.map(e => e.option), ["Read journal:", "Stop Quest Helper", "Cancel"]);
 menu[1].onClick!(); assert.deepEqual(chosen, [""]);
 assert.equal(questListMenuEntries(read as any, rfd.map(q => ({ ...q, status: "FINISHED" })), "", undefined, () => {}).length, 2, "finished quests get no entry");
+// The quest list's right-click menu reaches the plugins, so the entries above are offered in game.
+setMenuTransform((entries, context) => context.surface === "widget" && context.menu ? questListMenuEntries(entries, rfd, "", undefined, () => {}) : entries);
+const row = { surface: "widget" as const, widgetId: QUEST_LIST_UID, childIndex: 3, itemId: -1 };
+assert.deepEqual(applyMenuTransform(read as any, { ...row, menu: true }).map(e => e.option), ["Read journal:", "Start Quest Helper", "Start Quest Helper", "Cancel"], "a quest's right-click menu offers Start Quest Helper");
+assert.deepEqual(applyMenuTransform(read as any, { ...row, menu: false }).map(e => e.option), ["Read journal:", "Cancel"], "its left-click and hover text are unchanged");
+setMenuTransform(undefined);
 
 // WidgetChoiceStep.highlightChoice on live widgets.
 const option = (text: string, childIndex: number): any => ({ text, childIndex, color: 0, textColor: 0, _absX: 0, _absY: childIndex * 20, _absWidth: 100, _absHeight: 20 });
@@ -97,24 +106,33 @@ assert.equal(applyChoiceRules(manager, [{ groupId: 219, childId: 1, number: fals
 
 // DetailedQuestStep.makeWidgetOverlayHint's item ids: teleports only far from the step.
 const near = highlightedItems(step, { localPlayer: { x: 3210, y: 3215, plane: 0 } } as any);
-assert.deepEqual([...near.inventory], [1944]); assert.deepEqual([...near.bank], [1944]);
+assert.deepEqual([...near.inventory], [1944]);
+// renderBank: the enclosing ConditionalSteps' items always, the started step's only while the Quest Helper bank tab is closed.
+assert.deepEqual([...near.bank].sort(), [1925, 1944]);
+assert.deepEqual([...highlightedItems(step, { localPlayer: { x: 3210, y: 3215, plane: 0 } } as any, true).bank], [1925], "the quest bank tab hides the started step's bank highlights");
 assert.deepEqual([...highlightedItems(step, { localPlayer: { x: 3000, y: 3500, plane: 0 } } as any).inventory], [1944, 8008]);
+const farAway = { localPlayer: { x: 3000, y: 3500, plane: 0 } } as any;
+assert.deepEqual([...highlightedItems({ ...step, hideRequirements: true }, farAway).inventory], [1944], "a step that hides its requirements skips its teleports");
+// The distance is to the step's defined point; a marked tile is not one, so with no defined point no teleport shows.
+const markedOnly = { ...step, targets: [{ kind: "tile" as const, x: 3210, y: 3215, plane: 0, marked: true }] };
+assert.deepEqual([...highlightedItems(markedOnly, farAway).inventory], [1944], "no defined point: no teleports");
 
 assert.deepEqual(wrapText("<col=ff0000>Speak to</col> the Cook in Lumbridge", 60, s => s.length * 6), ["Speak to", "the Cook", "in", "Lumbridge"]);
-
-// World map point: set, kept for others, cleared.
-const mapClient: any = { pluginWorldMapPoints: [{ owner: "other", x: 1, y: 1, plane: 0 }] };
-setQuestWorldMapPoint(mapClient, { x: 3209, y: 3215, plane: 0 }, 0xff00ffff);
-assert.equal(mapClient.pluginWorldMapPoints.length, 2);
-setQuestWorldMapPoint(mapClient, undefined, 0);
-assert.deepEqual(mapClient.pluginWorldMapPoints.map((p: any) => p.owner), ["other"]);
 
 // Overview and sections, as QuestOverviewPanel / QuestStepPanel show them.
 const panelState: any = { selected: "cooks_assistant", status: "Guided route active", result, catalog: { sourceCommit: "abc", quests: [{ questKey: "cooks_assistant", name: "Cook's Assistant", supported: true }] } };
 const locks: any[] = [];
 const panelPlugin: any = { getState: () => panelState, subscribe: () => () => {}, selectQuest() {}, retry() {}, getConfig: () => ({ ...defaultSettings(), hideQuestRewards: false }), lockSection: (...a: any[]) => locks.push(a) };
 let html = renderToStaticMarkup(createElement(QuestHelperPanel, { plugin: panelPlugin }));
-assert.match(html, /Quest overview/); assert.match(html, /Section 0/); assert.match(html, /Section 1/); assert.ok(!html.includes("Section 3"), "hidden sections are not shown");
+// QuestOverviewPanel's intro panel: always open, RuneLite's headers, colour-only requirements.
+assert.ok(!html.includes("Quest overview"), "the items are not hidden in a closed overview");
+assert.match(html, /<h4 class="rl-qh-group-header">Item requirements:<\/h4><div class="rl-qh-group-list"><ul class="rl-qh-reqs"><li style="color:#[0-9a-f]{6}"[^>]*><span class="rl-qh-sr">Not met: <\/span>Egg<\/li>/, "item requirements show open, coloured, with no glyph");
+assert.ok(!/[✓○]/.test(html), "no met/not-met glyph");
+assert.match(html, /Enemies to defeat:<\/h4><div class="rl-qh-group-list"><p class="rl-qh-none rl-qh-text">None</, "no enemies says None");
+assert.ok(!html.includes("General requirements:") && !html.includes("Recommended items:"), "an empty requirement group is hidden");
+assert.match(html, /Notes:.*Note one/); assert.match(html, /Rewards:<\/h4><div class="rl-qh-group-list"><p class="rl-qh-text">1 Quest Point\n\n300 Cooking Experience</, "a blank line between reward types");
+assert.match(html, /External Resources:.*Open RuneScape Wiki/);
+assert.match(html, /Section 0/); assert.match(html, /Section 1/); assert.ok(!html.includes("Section 3"), "hidden sections are not shown");
 assert.match(html, /rl-qh-active/, "the current section is highlighted"); assert.match(html, /aria-current="step"/);
 assert.match(html, /Mark section as complete/, "lockable sections get the lock box");
 assert.match(html, /color:#ffffff[^>]*>.*Egg/, "a partially passed requirement uses the partial colour");
@@ -138,6 +156,8 @@ async function main(): Promise<void> {
         npcEcs: { forEachActive: () => {}, mutationListeners: new Set() }, renderer: { getLocIdsAtTileAllLevels: () => [], canvas: { width: 765, height: 503 } }, groundItems: { getAllStacks: () => [], mutationListeners: new Set() },
         widgetManager: { rootInterface: -1, interfaceParents: new Map(), getAllGroupRoots: () => [], groupLoadedListeners: new Set(), interfaceClosedListeners: new Set() } };
     manager.getInjector().provide(CLIENT_TOKEN, client);
+    const worldMapPoints = new WorldMapPointManager();
+    manager.getInjector().provide(WorldMapPointManager, worldMapPoints);
     manager.loadCorePlugins([QuestHelperPlugin]);
     const plugin = manager.getPlugin(QuestHelperPlugin)!;
     await manager.setPluginEnabled(QuestHelperPlugin, false);
@@ -163,6 +183,39 @@ async function main(): Promise<void> {
     Date.now = nativeNow;
     assert.deepEqual(requests.filter(r => r.type === "evaluate").at(-1).lockSection, { section: 1, locked: true }, "a section lock is sent once");
 
+    // DetailedQuestStep.startUp: the step's defined point goes on the world map whenever "Display world map point" is on,
+    // with the minimap arrow on or off.
+    // QuestHelperPlugin.isBankTabOpen: the overlay reads the bank tab's state.
+    const source = (plugin as any).overlaySource;
+    // QuestHelperWidgetOverlay: the widget hints overlay is one of the plugin's overlays, reading
+    // "Display widget hints" from the plugin's own settings.
+    assert.ok(plugin.widgetOverlays().some(o => o.constructor.name === "QuestHelperWidgetHintOverlay"), "the widget hints overlay is registered");
+    assert.equal(source.settings().showWidgetHints, true);
+    assert.equal(source.questBankTabOpen(), false);
+    (plugin as any).bankTab.questTabActive = true;
+    assert.equal(source.questBankTabOpen(), true, "the item overlay sees the Quest Helper bank tab open");
+    (plugin as any).bankTab.questTabActive = false;
+    config.setConfiguration("questhelper", "showTextHighlight", "false");
+    config.setConfiguration("questhelper", "showMiniMapArrow", "false");
+    plugin.onPostClientTick();
+    const marker = worldMapPoints.getPoints().find(p => p instanceof QuestHelperWorldMapPoint);
+    assert.ok(marker, "the step's marker is on the world map without the minimap arrow");
+    assert.deepEqual([marker!.getWorldPoint().x, marker!.getWorldPoint().y, marker!.getWorldPoint().plane], [3208, 3213, 0], "at the step's defined point, not its nearest target");
+    plugin.onPostClientTick();
+    assert.equal(worldMapPoints.getPoints().length, 1, "one marker per step");
+    const offMap = { renderer: {} as any, bounds: { x: 0, y: 0, w: 100, h: 100 }, pixelsPerTileX: 1, pixelsPerTileY: 1, worldToScreen: () => ({ x: -5, y: 50 }) };
+    plugin.drawWorldMap(offMap);
+    assert.equal((marker as QuestHelperWorldMapPoint).getRotation(), 0, "renderMapArrows only runs with the minimap arrow on");
+    config.setConfiguration("questhelper", "showMiniMapArrow", "true");
+    plugin.drawWorldMap(offMap);
+    assert.equal((marker as QuestHelperWorldMapPoint).getRotation(), 180, "the edge arrow points left at a marker off the map's left edge");
+    config.setConfiguration("questhelper", "showWorldMapPoint", "false");
+    plugin.onPostClientTick();
+    assert.equal(worldMapPoints.getPoints().length, 0, "turning the setting off removes the marker");
+    config.setConfiguration("questhelper", "showWorldMapPoint", "true");
+    plugin.onPostClientTick();
+    assert.equal(worldMapPoints.getPoints().length, 1);
+
     plugin.applyAssistance("minimum");
     assert.equal(plugin.getConfig().showOverlay, false); assert.equal(plugin.getConfig().highlightStyleInventoryItems, "NONE"); assert.ok(plugin.assistanceChosen());
     assert.equal(plugin.assistanceLevel(), "minimum");
@@ -181,6 +234,7 @@ async function main(): Promise<void> {
     assert.equal(plugin.getState().variant, "SHEEP_SHEARER");
 
     await manager.setPluginEnabled(QuestHelperPlugin, false);
+    assert.equal(worldMapPoints.getPoints().length, 0, "stopping the plugin removes the marker");
     network.socket = null as any; network.lastSkillsState = undefined; network.lastRunEnergyState = undefined;
     console.log("quest helper upstream parity (sidebar, list, menus, choices, items, settings) passed");
 }

@@ -47,6 +47,13 @@ interface MapStreamingPolicy {
 
 type MapListener<T> = { changed(map: T, replaced?: T): void }["changed"];
 
+function mapContainsTile(map: MapSquare, tileX: number, tileY: number): boolean {
+    const x = map.getRenderBaseTileX?.() ?? map.mapX * Scene.MAP_SQUARE_SIZE;
+    const y = map.getRenderBaseTileY?.() ?? map.mapY * Scene.MAP_SQUARE_SIZE;
+    const span = map.getLocalTileSpan?.() ?? Scene.MAP_SQUARE_SIZE;
+    return tileX >= x && tileX < x + span && tileY >= y && tileY < y + span;
+}
+
 export class MapManager<T extends MapSquare> {
     readonly preMapLoadListeners = new Set<MapListener<T>>();
     readonly mapAddedListeners = new Set<MapListener<T>>();
@@ -104,6 +111,10 @@ export class MapManager<T extends MapSquare> {
     private rangeBuiltZ = 0;
     private rangeBuiltTiles = -1;
     private rangeBuiltMapBudget = -1;
+    /** A walk or run moves the view a fraction of a tile per frame; more than this is a teleport. */
+    static readonly VIEW_JUMP_TILES = 8;
+    /** The view jumped and its required near group is not built yet (see isSquareDrawnAt). */
+    private viewJumped = false;
     private viewX = 0;
     private viewZ = 0;
     private viewRangeTiles = -1;
@@ -254,18 +265,12 @@ export class MapManager<T extends MapSquare> {
 
     /** Resolve world tiles against scene bounds; instances span multiple map squares. */
     getMapForWorldTile(tileX: number, tileY: number): T | undefined {
-        const contains = (map: T): boolean => {
-            const x = map.getRenderBaseTileX?.() ?? map.mapX * Scene.MAP_SQUARE_SIZE;
-            const y = map.getRenderBaseTileY?.() ?? map.mapY * Scene.MAP_SQUARE_SIZE;
-            const span = map.getLocalTileSpan?.() ?? Scene.MAP_SQUARE_SIZE;
-            return tileX >= x && tileX < x + span && tileY >= y && tileY < y + span;
-        };
         const id = getMapSquareId(Math.floor(tileX / Scene.MAP_SQUARE_SIZE), Math.floor(tileY / Scene.MAP_SQUARE_SIZE));
         const direct = this.mapSquares.get(id);
-        if (direct && !this.worldEntityMapIds.has(id) && contains(direct)) return direct;
+        if (direct && !this.worldEntityMapIds.has(id) && mapContainsTile(direct, tileX, tileY)) return direct;
         for (const [mapId, map] of this.mapSquares) {
             // Ship overlays have their own coordinate space and are selected by world view.
-            if (!this.worldEntityMapIds.has(mapId) && contains(map)) return map;
+            if (!this.worldEntityMapIds.has(mapId) && mapContainsTile(map, tileX, tileY)) return map;
         }
         return undefined;
     }
@@ -549,7 +554,8 @@ export class MapManager<T extends MapSquare> {
     isSquareReadyAt(tileX: number, tileZ: number, frameCount: number): boolean {
         if (ClientState.inInstance) return this.isSceneReady(frameCount);
         // Walking can bring an unfinished optional neighbor into the required near group.
-        // The loading UI and both frame holds must wait for that group, not only our own map.
+        // The loading UI must wait for that group, not only our own map. The frame holds ask
+        // isSquareDrawnAt.
         if (!this.isTargetGridReady(frameCount)) return false;
         const mapId = getMapSquareId(
             Math.floor(tileX / Scene.MAP_SQUARE_SIZE),
@@ -558,6 +564,40 @@ export class MapManager<T extends MapSquare> {
         if (this.invalidMapIds.has(mapId)) return true;
         const map = this.mapSquares.get(mapId);
         return this.activeGridMapIdSet.has(mapId) && !map?.farOnly && map?.canRender(frameCount) === true;
+    }
+
+    /**
+     * Whether the square holding the tile is on screen now: built, and in the grid being drawn.
+     * The frame holds ask this, not {@link isSquareReadyAt}. Walking brings an unbuilt neighbour
+     * into the required near group while the player's own square is still drawn; holding the
+     * last frame for that froze the world on every square edge where neighbours are not built
+     * ahead (a phone's 12 tile view: about half a second each time). A teleport is still held:
+     * its square is not in the drawn grid until its near group is built, and one that lands
+     * inside the drawn grid is held by the view's jump until that group is.
+     */
+    isSquareDrawnAt(tileX: number, tileZ: number, frameCount: number): boolean {
+        if (ClientState.inInstance) return this.isSceneReady(frameCount);
+        if (this.viewJumped || this.jumpedSinceUpdate(tileX, tileZ)) return false;
+        const mapId = getMapSquareId(
+            Math.floor(tileX / Scene.MAP_SQUARE_SIZE),
+            Math.floor(tileZ / Scene.MAP_SQUARE_SIZE),
+        );
+        if (this.invalidMapIds.has(mapId)) return true;
+        const map = this.mapSquares.get(mapId);
+        return this.activeGridMapIdSet.has(mapId) && !map?.farOnly && map?.canRender(frameCount) === true;
+    }
+
+    /**
+     * WebGL asks about the player's tile before this frame's update(), so on the frame of a
+     * teleport the view is still last frame's: the jump is measured here as well. A tile outside
+     * the streamed scene is left out, since update() keeps such a view at the scene's centre.
+     */
+    private jumpedSinceUpdate(tileX: number, tileZ: number): boolean {
+        if (this.gridRevision <= 0) return false;
+        if (this.usingSceneBaseStreaming && (tileX < this.currentSceneBaseX || tileZ < this.currentSceneBaseY ||
+            tileX >= this.currentSceneBaseX + MapManager.SCENE_STREAM_SIZE_TILES ||
+            tileZ >= this.currentSceneBaseY + MapManager.SCENE_STREAM_SIZE_TILES)) return false;
+        return Math.max(Math.abs(tileX - this.viewX), Math.abs(tileZ - this.viewZ)) > MapManager.VIEW_JUMP_TILES;
     }
 
     private isTargetGridReady(frameCount: number): boolean {
@@ -710,6 +750,11 @@ export class MapManager<T extends MapSquare> {
             posZ = baseY + MapManager.SCENE_STREAM_HALF_TILES;
         }
         const previousViewRange = this.viewRangeTiles;
+        // A teleport can land in a square the drawn grid already holds, next to ones that are
+        // not built: unlike a walk, the view arrives there in one frame.
+        if (this.gridRevision > 0 && Math.max(Math.abs(posX - this.viewX), Math.abs(posZ - this.viewZ)) > MapManager.VIEW_JUMP_TILES) {
+            this.viewJumped = true;
+        }
         this.viewX = posX;
         this.viewZ = posZ;
         this.viewRangeTiles = streamRangeTiles === undefined ? -1 : Math.max(0, streamRangeTiles);
@@ -919,6 +964,7 @@ export class MapManager<T extends MapSquare> {
         if (viewMapCount !== this.activeGridMapCount) this.gridTransitionPending = true;
 
         const foregroundReady = this.isTargetGridReady(frameCount);
+        if (foregroundReady) this.viewJumped = false;
         if (this.gridTransitionPending && foregroundReady) {
             this.commitTargetGridAsActive();
         } else if (foregroundReady && this.streamingPolicy?.retainOffscreen === false) {
@@ -982,6 +1028,7 @@ export class MapManager<T extends MapSquare> {
     }
 
     cleanUp(): void {
+        this.viewJumped = false;
         this.gridRevision = 0;
         this.currentMapX = -1;
         this.currentMapY = -1;

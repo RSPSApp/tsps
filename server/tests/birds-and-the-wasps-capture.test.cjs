@@ -204,6 +204,20 @@ test("The bee box: agitated insects (red line, sound 12855), a shake calms them 
   assert.equal(hits.getQueuedDamage(), queued + 1, "one hitpoint, as the capture's sting");
 });
 
+test("A bee box banked and taken back at stage 15 still gets agitated", async (t) => {
+  const f = actor(t, "bea", 15, { items: [ITEM.BOX], at: [3200, 3480, 0] });
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  Math.random = () => 0;
+  const inventory = f.player.getInventory();
+  inventory.deleteNumber(ITEM.BOX, 1);
+  h.ticks(f, 80);
+  assert.ok(!f.messages.some((message) => /getting agitated/.test(message.text)), "no box, no insects");
+  inventory.adds(ITEM.BOX, 1);
+  h.ticks(f, 40);
+  assert.ok(f.messages.some((message) => /getting agitated/.test(message.text)), JSON.stringify(texts(f)));
+});
+
 /** Plays a conversation with a cutscene in it at a player's pace: each line is continued a tick after it shows. */
 async function play(f, picks = [], limit = 600) {
   const queue = [...picks];
@@ -444,6 +458,22 @@ test("A Hunter 1 player wields the crate's insect net: the quest has no requirem
   assert.equal(f.player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT]?.getId(), ITEM.NET, JSON.stringify(texts(f)));
 });
 
+test("Catch clicked five times a tick still throws once a tick (live: one throw a tick, 909-2084)", async (t) => {
+  const f = actor(t, "bea", 55, { vars: { 16841: 1 }, at: [3313, 3366, 0] });
+  equipped(f);
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  Math.random = () => 0.5;
+  const wasps = swarm(f, 16475, [3314, 3366, 0]);
+  for (let i = 0; i < 4; i++) {
+    for (let k = 0; k < 5; k++) await f.connection.dispatch([{ type: "npc_option", index: wasps.getIndex(), clickType: 1 }]);
+    h.tick(f);
+  }
+  // At most two stings a throw (a standing swarm), so at most eight in four ticks.
+  assert.ok(count(f, ITEM.STING) <= 8, `${count(f, ITEM.STING)} stings`);
+  assert.ok(count(f, ITEM.STING) >= 1);
+});
+
 test("The 50th sting while Bea waits: the notification varbit and the player's line (989)", async (t) => {
   const f = actor(t, "bea", 25, { vars: { 16841: 1 }, at: [3312, 3366, 0], items: [[ITEM.STING, 48]] });
   equipped(f);
@@ -471,6 +501,8 @@ test("An enraged swarm (varbit 2, sound 12856, message box) is calmed by Spray o
   assert.equal(wasps.getContentId(f.player), 3227);
   assert.equal(h.shown(f)?.text, "The wasps become enraged with you!");
   assert.ok(sounds(f).includes(12856));
+  assert.equal(count(f, ITEM.STING), 1, "the enraging first throw still catches its sting (1035)");
+  assert.ok(!sounds(f).includes(818), "swarm_buzz_2 only on the enrage tick");
   await finish(f);
   await h.talk(f, wasps);
   assert.ok(texts(f).includes("You need to have some insect repellent to spray these wasps."), JSON.stringify(texts(f)));

@@ -60,7 +60,8 @@ hidden, 1 Catch, 2 furious). They are kept in the persisted `baw:vars` attribute
   12855, the box moved to another slot, Wiki) and stings an owner who leaves it agitated a cycle (red line,
   12856 and 519 20 cycles late, 1 damage). Shake calms an agitated box (green line, 12858, item box) and
   stings otherwise. Destroy asks "Are you sure you want to destroy the Bee box?" with its own note and plays
-  12857 (t330-t332); the dealer hands out another.
+  12857 (t330-t332); the dealer hands out another. Ours: a box banked or dropped at stage 15 keeps its clock and
+  agitates again once it is back (no recording banks it).
 - **The farm gate** (33155/33156 at 3304,3369-3370): Open puts the gap 33157 on both tiles and swings the
   leaves onto 3303,3370 and 3302,3370 a quarter turn, gate_open 67 and gate_close 66 60 cycles late, the
   player steps across, and it shuts two ticks later (t674-t678).
@@ -77,7 +78,9 @@ hidden, 1 Catch, 2 furious). They are kept in the persisted `baw:vars` attribute
   pick2 (2582) and an item box, Take everything all three. A full inventory gets the transcript's line.
 - **Wasps** (t909-t989): Catch follows the swarm; every tick next to it the net (seq 6606) catches a sting,
   two when the swarm stood still; Hunter XP alternates 1 and 2 (killer wasps 2 and 3, Wiki). The swarm becomes
-  enraged after a while (varbit 2, sound 12856, a message box); Spray or the repellent calms it (sound 1277),
+  enraged after a while (varbit 2, sound 12856, a message box); the enraging throw still catches one sting, and
+  can be a Catch's first throw (t1021, t1035, t1045, t1059, t2075). One throw a tick, however often Catch is
+  clicked (114 throws, never two in a tick). Spray or the repellent calms it (sound 1277),
   and the repellent is kept (t1021-t1067). The 50th sting while Bea waits sets the notification and the
   player's line (t989).
 - **The insect net** needs no Hunter level to wield (Wiki, Insect net: no requirement; the quest has none).

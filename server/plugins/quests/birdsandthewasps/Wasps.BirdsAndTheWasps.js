@@ -10,7 +10,8 @@
  *   catch is doubled (two stings, both XP drops). The first catch plays swarm_appear (818), a doubled one after a
  *   moving one swarm_attack (819).
  * - After a while the swarm is enraged: its varbit goes to 2, swarm_buzz_2 (12856), the game's mesbox line and a
- *   message box "The wasps become enraged with you!", and catching stops (observed after 1 to 37 catches).
+ *   message box "The wasps become enraged with you!", and catching stops (observed after 1 to 37 catches). The
+ *   enraging throw still catches one sting, and can be the first throw of a Catch (1035, 1045).
  * - Spray (or insect repellent used on the swarm) calms it: the varbit back to 1, tbcu_repellant (1277), the line and
  *   an item box with the repellent, which is kept.
  * - The 50th sting while Bea is waiting for them sets baw_wasps_caught_notification and the player says "Looks like
@@ -32,6 +33,8 @@ function createWasps(api, common) {
   const { Animation, ChatType, ItemStatementDialogue, DialogueChainBuilder, PlayerDialogue, StatementDialogue, Task, TaskManager } = api.core;
   const { STAGE, NPC, ITEM, VARBITS, Skill } = common;
   const sessions = new Map();
+  /** The world tick of each player's last net throw. */
+  const thrown = new WeakMap();
 
   /** The swarms: spawn id -> [its state varbit, its catchable form, its furious form, sting, XP pair, level]. */
   const SWARMS = new Map([
@@ -107,8 +110,15 @@ function createWasps(api, common) {
       return;
     }
     if (!ready(player, swarm)) return stop(player);
+    // One throw a tick, however often Catch is clicked: live never throws twice in a tick (114 throws, 909-2084).
+    const cycle = api.core.World.getProcessCycle();
+    if (thrown.get(player) === cycle) return;
+    thrown.set(player, cycle);
     player.performAnimation(new Animation(NET_THROW));
-    if (session.count > 0 && Math.floor(Math.random() * ENRAGE_CHANCE) === 0) {
+    // An enraging throw still catches its one sting, and may be the first throw (1021, 1035, 1045, 1059, 2075:
+    // a sting and its XP, swarm_buzz_2 only).
+    if (Math.floor(Math.random() * ENRAGE_CHANCE) === 0) {
+      catchOnce(player, session);
       stop(player);
       return enrage(player, swarm);
     }

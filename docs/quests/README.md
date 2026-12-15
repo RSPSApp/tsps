@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-202 quests · ✅ passed: 26 · ⚠️ passed with issues: 30 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 75 · untested: 55
+202 quests · ✅ passed: 26 · ⚠️ passed with issues: 29 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 76 · untested: 55
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -159,7 +159,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Temple of Ikov](temple-of-ikov/README.md) | 🔁 needs recheck | 2026-12-06 | agent | claude-opus-5-5 | 5 |
 | [Temple of the Eye](temple-of-the-eye/README.md) | 🔁 needs recheck | 2026-12-01 | agent | claude-sonnet-5-5 | 3 |
 | [The Ascent of Arceuus](the-ascent-of-arceuus/README.md) | ✅ passed |  | agent |  | 1 |
-| [The Birds and the Wasps](the-birds-and-the-wasps/README.md) | ⚠️ passed with issues | 2026-12-15 | agent | claude-opus-5-5 |  |
+| [The Birds and the Wasps](the-birds-and-the-wasps/README.md) | 🔁 needs recheck | 2026-12-15 | agent | claude-opus-5-5 |  |
 | [The Blood Moon Rises](the-blood-moon-rises/README.md) | untested |  |  |  |  |
 | [The Corsair Curse](the-corsair-curse/README.md) | 🔁 needs recheck | 2026-12-08 | agent | claude-opus-5-5 | 3 |
 | The Curse of Arrav | untested |  |  |  |  |

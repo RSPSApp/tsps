@@ -66,7 +66,12 @@ function createItems(api, common) {
   }
 
   function cycle(player, state) {
-    if (!player.isRegistered?.() || !has(player, ITEM.BEE_BOX)) return false;
+    if (!player.isRegistered?.()) return false;
+    // A box banked or dropped at stage 15 may come back: the clock keeps running and skips the cycles without it.
+    if (!has(player, ITEM.BEE_BOX)) {
+      state.agitated = false;
+      return common.stage(player) === STAGE.BOX;
+    }
     if (state.agitated) {
       state.agitated = false;
       line(player, `<col=ef1020>${words("getting-the-bees-if-the-bees-are-agitated-too-long")}</col>`);

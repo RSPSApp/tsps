@@ -49,7 +49,7 @@ function tutorialPlayer(progress, x = 3102, y = 3095) {
   const player = new Player(null);
   player.setUsername("tutorial");
   player.setLocation(new core.Location(x, y, 0));
-  const sent = { messages: [], varps: new Map(), varbits: new Map(), scripts: [] };
+  const sent = { messages: [], varps: new Map(), varbits: new Map(), scripts: [], interfaces: [] };
   const sender = new Proxy({}, {
     get: (_, key) => (...args) => {
       // Unset vars read 0: Adam (311) resolves his name through a varbit transform from rev 242.
@@ -58,6 +58,8 @@ function tutorialPlayer(progress, x = 3102, y = 3095) {
       if (key === "sendConfig") sent.varps.set(args[0], args[1]);
       if (key === "sendVarbit") sent.varbits.set(args[0], args[1]);
       if (key === "sendClientScript") sent.scripts.push(args);
+      if (key === "sendInterface") sent.interfaces.push(args[0]);
+      if (key === "sendInterfaceRemoval") sent.interfaces.push(-1);
       return sender;
     },
   });
@@ -99,6 +101,21 @@ function clickNpc(player, npc, clickType) {
 
 function ticks(count) {
   for (let i = 0; i < count; i++) TaskManager.process();
+}
+
+/** Click a mode button, Proceed on its popup, and enter the new PIN twice through the keypad. */
+function chooseModeWithPin(player, child, pin = "1234") {
+  click(player, child);
+  const popup = player.getEnteredAmountAction();
+  assert.ok(popup, "the mode confirmation waits");
+  popup.execute(1);
+  const first = player.getEnteredAmountAction();
+  assert.ok(first, "Proceed asks for the new PIN");
+  first.execute(Number(pin));
+  ticks(1);
+  const second = player.getEnteredAmountAction();
+  assert.ok(second, "the keypad asks for the PIN again");
+  second.execute(Number(pin));
 }
 
 const amount = (player, id) => player.getInventory().getAmount(id);
@@ -188,12 +205,25 @@ test("a save from before the varp values migrates to the step its stage showed",
   assert.equal(player.getAttribute("tutorial.island.stage"), null);
 });
 
-test("the Ironman tutor's setup sets the mode on Proceed; off the island Adam only downgrades", () => {
+test("the Ironman tutor's setup sets the mode after the PIN; off the island Adam only downgrades", () => {
   const { player, sent } = tutorialPlayer(671, 3132, 3085);
   PluginManager.emitCustomEvent("ironman:open-setup", { player, upgrades: true, handled: false });
   click(player, IRONMAN_SETUP_HARDCORE);
+  assert.ok(sent.scripts.some((args) => String(args[1]).includes("set a PIN")), "the captured PIN confirmation");
   player.getEnteredAmountAction().execute(1);
+  assert.notEqual(player.getAttribute("ironman:mode"), "hardcore", "Proceed waits for the new PIN");
+  const first = player.getEnteredAmountAction();
+  assert.ok(first, "the PIN keypad opens");
+  first.execute(1234);
+  ticks(1);
+  const second = player.getEnteredAmountAction();
+  assert.ok(second, "the keypad asks for the PIN again");
+  second.execute(1234);
   assert.equal(player.getAttribute("ironman:mode"), "hardcore");
+  assert.ok(String(player.getDialogueManager().getCurrent()?.getText?.()).includes("your new PIN is now in effect"));
+  const pin = require("../plugins/interface/bankpin/Common.BankPin");
+  assert.equal(pin.hasPin(player), true, "the new PIN is active at once");
+  assert.equal(pin.hash(player, "1234"), pin.get(player, "hash"));
   const query = { player, mode: "none" };
   PluginManager.emitCustomEvent("ironman:mode", query);
   assert.equal(query.label, "Hardcore Ironman");
@@ -573,8 +603,7 @@ test("skipping the island as an Ironman opens the setup with every mode, then en
   Leave.finishSkip(player, true);
   ticks(2);
   assert.equal(progress(player), STEP.GIELINOR_TALK, "the setup comes first: the welcome box and quest scroll would close it");
-  click(player, IRONMAN_SETUP_HARDCORE);
-  player.getEnteredAmountAction().execute(1);
+  chooseModeWithPin(player, IRONMAN_SETUP_HARDCORE);
   assert.equal(player.getAttribute("ironman:mode"), "hardcore", "an upgrade is allowed, as on the island");
   ticks(2);
   assert.equal(progress(player), STEP.GIELINOR_TALK, "the mode-updated statement is still up");
@@ -609,6 +638,34 @@ test("skipping the island as an Ironman opens the setup with every mode, then en
   assert.equal(progress(declined), STEP.COMPLETED);
   click(declined, IRONMAN_SETUP_HARDCORE);
   assert.notEqual(declined.getAttribute("ironman:mode"), "hardcore", "no setup was opened");
+});
+
+test("cancelling the keypad, a mismatched PIN or closing it leaves the setup choice unset", () => {
+  const { player, sent } = tutorialPlayer(671, 3132, 3085);
+  PluginManager.emitCustomEvent("ironman:open-setup", { player, upgrades: true, handled: false });
+  click(player, IRONMAN_SETUP_HARDCORE);
+  player.getEnteredAmountAction().execute(1);
+  player.getEnteredAmountAction().execute(12345); // Exit on the keypad
+  assert.equal(player.getAttribute("ironman:mode") ?? "none", "none");
+  assert.equal(require("../plugins/interface/bankpin/Common.BankPin").hasPin(player), false);
+  assert.equal(sent.interfaces.at(-1), 890, "the setup comes back after Exit");
+  assert.equal(player.getDialogueManager().getCurrent?.() ?? null, null, "no mode-updated statement");
+
+  click(player, IRONMAN_SETUP_HARDCORE);
+  player.getEnteredAmountAction().execute(1);
+  player.getEnteredAmountAction().execute(1234);
+  ticks(1);
+  player.getEnteredAmountAction().execute(5678);
+  assert.equal(player.getAttribute("ironman:mode") ?? "none", "none");
+  assert.equal(require("../plugins/interface/bankpin/Common.BankPin").hasPin(player), false);
+  assert.ok(sent.messages.includes("Those numbers did not match. Your PIN has not been set."));
+  assert.equal(sent.interfaces.at(-1), 890, "the setup comes back after a mismatch");
+
+  click(player, IRONMAN_SETUP_HARDCORE);
+  player.getEnteredAmountAction().execute(1);
+  PluginManager.emitCustomEvent("interface:closed", { player, interfaceId: 213 });
+  assert.equal(player.getAttribute("ironman:mode") ?? "none", "none");
+  assert.equal(sent.interfaces.at(-1), 890, "the setup comes back after closing the keypad");
 });
 
 test("the setup's None button leaves Ironman mode, after its own confirmation", () => {

@@ -1,9 +1,11 @@
 /**
  * Choosing a mode in game, as captured on Tutorial Island: the Ironman tutor opens the setup
  * interface (`ironman:open-setup` { player, upgrades, onClosed? }), a mode button asks for
- * confirmation, and Proceed sets the mode.
- * On the island any mode can be picked; afterwards Adam only allows downgrades. OSRS also has you
- * set a bank PIN there; this server has none, so the confirmation leaves it out. Adam's "Armour"
+ * confirmation, and Proceed sets the mode. With no bank PIN set, the captured confirmation asks
+ * to set one; Proceed opens BankPin's keypad twice (`bank-pin:setup` { player, done, cancelled }),
+ * stores the new PIN active at once, then sets the mode and shows "…and your new PIN is now in
+ * effect." Cancel or a mismatch leaves the mode unchanged and returns to the setup interface.
+ * On the island any mode can be picked; afterwards Adam only allows downgrades. Adam's "Armour"
  * option hands out the mode's armour.
  *
  * Other plugins ask a player's mode with `ironman:mode` ({ player } -> mode, label), and may lock
@@ -51,9 +53,13 @@ function openSetup(request) {
     request.onClosed?.();
     return;
   }
+  openSetups.set(player, { upgrades: request.upgrades === true, initial: request.initial === true, onClosed: request.onClosed });
+  showSetupInterface(player);
+}
+
+function showSetupInterface(player) {
   const setup = setupData();
   for (const [varp, value] of Object.entries(setup.varps)) player.getPacketSender().sendConfig(Number(varp), value);
-  openSetups.set(player, { upgrades: request.upgrades === true, initial: request.initial === true, onClosed: request.onClosed });
   player.getPacketSender().sendInterface(setup.interface);
 }
 
@@ -67,6 +73,31 @@ function endSetup(player) {
 function closePopup(player) {
   const setup = setupData();
   player.getPacketSender().closeSubInterface((setup.interface << 16) | setup.popupComponent);
+}
+
+function hasPin(player) {
+  const query = { player, set: false };
+  Ironman.api.emitCustomEvent("bank-pin:status", query);
+  return query.set === true;
+}
+
+/** After a cancelled PIN keypad: the setup was replaced by the keypad, so show it again. */
+function reopenAfterPin(player, open) {
+  if (openSetups.get(player) !== open) return;
+  if (typeof player.isRegistered === "function" && !player.isRegistered()) return;
+  open.awaitingPin = false;
+  showSetupInterface(player);
+}
+
+function finishChoice(player, open, mode, withPin) {
+  if (openSetups.get(player) !== open) return;
+  Ironman.setMode(player, mode);
+  player.getPacketSender().sendVarbit(Ironman.data.varbits.downgradePermitted, 1);
+  player.getPacketSender().sendInterfaceRemoval();
+  endSetup(player);
+  const { DialogueChainBuilder, StatementDialogue } = core;
+  const line = Ironman.message(withPin ? "modeUpdatedWithPin" : "modeUpdated");
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, line)));
 }
 
 function choose(player, mode) {
@@ -106,11 +137,15 @@ function choose(player, mode) {
   }
   const setup = setupData();
   const popup = (setup.interface << 16) | setup.popupComponent;
+  const needsPin = upgrades && mode !== "none" && !hasPin(player);
   player.getPacketSender().sendSubInterface(popup, setup.popupInterface, 1);
-  // None leaves Ironman mode, so its popup names the mode being left.
+  // None leaves Ironman mode, so its popup names the mode being left. A new Ironman mode with no
+  // PIN uses the captured popup that offers to set one now.
   const prompt = mode === "none"
     ? Ironman.message("setupLeave", { mode: Ironman.data.modes[current].label })
-    : Ironman.message("setupConfirm", { mode: Ironman.data.modes[mode].label });
+    : needsPin
+      ? Ironman.message("setupConfirmCaptured")
+      : Ironman.message("setupConfirm", { mode: Ironman.data.modes[mode].label });
   player.getPacketSender().sendClientScript(setup.popupScript, prompt, popup);
   // The popup answers through the count dialog: 1 is Proceed, 0 is Cancel.
   player.setEnteredAmountAction({
@@ -126,12 +161,36 @@ function choose(player, mode) {
         if (commit.reason) player.sendMessage(commit.reason);
         return;
       }
-      Ironman.setMode(player, mode);
-      player.getPacketSender().sendVarbit(Ironman.data.varbits.downgradePermitted, 1);
-      player.getPacketSender().sendInterfaceRemoval();
-      endSetup(player);
-      const { DialogueChainBuilder, StatementDialogue } = core;
-      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, Ironman.message("modeUpdated"))));
+      if (!needsPin) {
+        finishChoice(player, open, mode, false);
+        return;
+      }
+      const pinRequest = {
+        player,
+        handled: false,
+        done: () => {
+          if (openSetups.get(player) !== open) return;
+          if (Ironman.modeOf(player) !== current) {
+            reopenAfterPin(player, open);
+            return;
+          }
+          const finalCommit = { player, from: current, to: mode, upgrades, allowed: true, reason: null };
+          Ironman.api.emitCustomEvent("ironman:change-mode", finalCommit);
+          if (finalCommit.allowed === false) {
+            if (finalCommit.reason) player.sendMessage(finalCommit.reason);
+            reopenAfterPin(player, open);
+            return;
+          }
+          finishChoice(player, open, mode, true);
+        },
+        cancelled: () => reopenAfterPin(player, open),
+      };
+      open.awaitingPin = true;
+      Ironman.api.emitCustomEvent("bank-pin:setup", pinRequest);
+      if (!pinRequest.handled) {
+        open.awaitingPin = false;
+        finishChoice(player, open, mode, false);
+      }
     },
   });
 }
@@ -207,7 +266,10 @@ module.exports = function attach(api) {
     });
   }
   api.onCustomEvent("interface:closed", ({ player, interfaceId }) => {
-    if (interfaceId === setup.interface) endSetup(player);
+    if (interfaceId !== setup.interface) return;
+    // The PIN keypad replaces this setup interface while the choice awaits the new PIN.
+    if (openSetups.get(player)?.awaitingPin) return;
+    endSetup(player);
   });
   api.onCustomEvent("ironman:open-setup", openSetup);
   api.onPlayerLogout(abandonSetup);

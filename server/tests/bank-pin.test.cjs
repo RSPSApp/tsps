@@ -148,6 +148,40 @@ test('setting a PIN: entered twice, pending for the delay, then active; a mismat
   assert.equal(other.strings[u().settings.message], 'Those numbers did not match. Your PIN has not been set.');
 });
 
+test('bank-pin:setup enters a new PIN twice and makes it active at once; exit or mismatch cancels it', () => {
+  const player = fakePlayer();
+  let done = 0, cancelled = 0;
+  const request = { player, handled: false, done: (pin) => { assert.equal(pin, '0042'); done++; }, cancelled: () => cancelled++ };
+  Settings.setup(request);
+  assert.equal(request.handled, true);
+  enter(player, '0042');
+  tick();
+  enter(player, '0042');
+  assert.equal(done, 1);
+  assert.equal(cancelled, 0);
+  assert.equal(Common.hasPin(player), true, 'active immediately, not pending');
+  assert.equal(Common.pendingPin(player), false);
+  assert.equal(Common.get(player, 'hash'), Common.hash(player, '0042'));
+  assert.equal(Common.isUnlocked(player), true);
+
+  const mismatch = fakePlayer();
+  let mismatchCancelled = 0;
+  Settings.setup({ player: mismatch, handled: false, done: () => assert.fail('must not set'), cancelled: () => mismatchCancelled++ });
+  enter(mismatch, '1111');
+  tick();
+  enter(mismatch, '2222');
+  assert.equal(mismatchCancelled, 1);
+  assert.equal(Common.hasPin(mismatch), false);
+  assert.equal(mismatch.messages.at(-1), 'Those numbers did not match. Your PIN has not been set.');
+
+  const exited = fakePlayer();
+  let exitCancelled = 0;
+  Settings.setup({ player: exited, handled: false, cancelled: () => exitCancelled++ });
+  enter(exited, String(Keypad.EXIT_ANSWER));
+  assert.equal(exitCancelled, 1);
+  assert.equal(Common.hasPin(exited), false);
+});
+
 test('0000 is a PIN: the keypad takes 0', () => {
   const player = withPin('0000');
   Settings.canBank({ player, allow: null, source: 'open' });

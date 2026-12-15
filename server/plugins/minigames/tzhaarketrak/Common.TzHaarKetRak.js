@@ -135,11 +135,14 @@ function completedAllSix(player) {
   return true;
 }
 
-/** Whether `player` is a league character (LeagueMode's `league:profile`). */
+/**
+ * Whether `player` is a character of a league where Ket-Rak waives the Inferno and offers the
+ * Leagues-only Challenge (LeagueMode's `league:profile`, one of the data's `leagues`).
+ */
 function inLeague(player) {
   const query = { player, league: null };
   api?.emitCustomEvent?.("league:profile", query);
-  return Number(query.league) > 0;
+  return (data?.leagues ?? []).includes(Number(query.league));
 }
 
 /** TzKal-Zuk defeated at least once (the Inferno's own completion count). */

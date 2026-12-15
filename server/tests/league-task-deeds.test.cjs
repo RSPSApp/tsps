@@ -1985,6 +1985,27 @@ test("equip-count: items merely named Echo are not Demonic Pacts echo items (Ech
   for (const task of tasks) assert.deepEqual([...task.trigger.items].sort(), [...uniques].sort(), task.name);
 });
 
+test("equip-each/count: progress is kept by item, and an older save's index keys move to their items or, for the changed echo lists, are dropped", async (t) => {
+  const f = pactsCharacter(t);
+  const skills = f.player.getSkillManager();
+  for (const skill of [core.Skill.ATTACK, core.Skill.DEFENCE]) { skills.setMaxLevel(skill, 99); skills.setCurrentLevel(skill, 99); }
+  // An older save: indexes into the lists. Echo index 3 was Echo boots in the old 23-entry list (Devil's element's place now);
+  // the godswords' list is unchanged, so indexes 0-3 are still the Armadyl, Bandos, Saradomin and Zamorak godswords.
+  f.player.setAttribute("league:task-worn", {
+    "equip-2-unique-echo-items": { 3: 1 },
+    "equip-every-godsword": { 0: 1, 1: 1, 2: 1, 3: 1 },
+  });
+  await wearAll(f, ["Infernal tecpatl"], "Wield");
+  assert.ok(done(f, "equip-one-unique-echo-item"), f.messages.join(" | "));
+  assert.equal(done(f, "equip-2-unique-echo-items"), false, "the old Echo boots index is not a second echo item");
+  assert.deepEqual(Object.keys(f.player.getAttribute("league:task-worn")["equip-2-unique-echo-items"]), ["infernal tecpatl"], "kept by item name");
+  const swords = f.player.getAttribute("league:task-worn")["equip-every-godsword"];
+  assert.equal(Object.keys(swords).length, 4, "the four godswords moved to their keys");
+  assert.ok(Object.keys(swords).every((stored) => !/^\d+$/.test(stored)), Object.keys(swords).join(", "));
+  await wearAll(f, ["Ancient godsword"], "Wield");
+  assert.ok(done(f, "equip-every-godsword"), f.messages.join(" | "));
+});
+
 test("Raging Echoes unique-equipment tasks use its own catalog and real equip packets", async t => {
   const f = pactsCharacter(t);
   f.player.setAttribute("league:type", 5);

@@ -22,9 +22,13 @@
  * - The ledger (`TRANSMUTATION_LEDGER`), carried or worn in the shield slot, is an endless source
  *   of nature runes for every spell (`onSpellRuneBypass`; the client's magic_runecount counts it
  *   so).
- * - Low and High Level Alchemy cost nature runes only while the relic is active: the spellbook
- *   shows them so for the relic's owner (the cache's spell data the client draws them from), and
- *   the alchemy still asked for its 3 or 5 fire runes (`onSpellRuneBypass`, the same hook). An item used on it opens the journal scroll with its row: the row's name, its tiers
+ * - Low and High Level Alchemy cost nature runes only while the relic is active, waiving their 3
+ *   or 5 fire runes (`onSpellRuneBypass`, the same hook). The relic's own description (rev 243,
+ *   struct 6446 param 880): "Normal Alchemy spells will not automatically re-cast and will only
+ *   cost 1 Nature rune."; the spellbook shows them so for the relic's owner. Rev 237's text
+ *   (237/01102) said only "Alchemy spells will not automatically re-cast" and had the transmute
+ *   spells cost a nature rune; the relic was changed after.
+ * - An item used on the ledger opens the journal scroll with its row: the row's name, its tiers
  *   numbered, its own in red with " (Current)" (the Wiki's screenshot); an item no row has gets the
  *   item box "The book doesn't react to that item.".
  *
@@ -263,7 +267,7 @@ const ALCHEMY_SPELL_IDS = new Set([1162, 1178]);
 function natureRunes(event) {
   if (!event.player?.isPlayer?.()) return;
   if (event.runeId === core.ItemIdentifiers.NATURE_RUNE && holdsLedger(event.player)) event.bypass = true;
-  // The relic's alchemy costs nature runes only, as its owner's spellbook shows it.
+  // The relic's alchemy costs 1 nature rune only (its rev 243 description), as its owner's spellbook shows it.
   else if (event.runeId === core.ItemIdentifiers.FIRE_RUNE && ALCHEMY_SPELL_IDS.has(event.spellId) && active(event.player)) event.bypass = true;
 }
 

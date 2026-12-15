@@ -619,8 +619,9 @@ function pickupIntoBlowpipe(event) {
 }
 
 /**
- * A pipe without scales spends darts alone, so content that saves a shot's ammunition (a league's
- * Regenerate) saves its dart, as core asks for quiver ammunition; a further proc puts darts back.
+ * A pipe without scales spends darts alone, so it asks `ranged:ammo-saving` as core does for quiver
+ * ammunition: content that saves the shot (`saved`) keeps its dart, and content that gives shots
+ * back on top (`extra`: Demonic Pacts' Regenerate, which never saves the fired dart) restocks the pipe.
  */
 function dartSaved(player, blowpipeItem) {
   if (kindOf(blowpipeItem)?.scales !== false) return false;

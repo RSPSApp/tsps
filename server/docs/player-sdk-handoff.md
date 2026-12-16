@@ -252,7 +252,7 @@ When a script or a call misbehaves, start at [bot-scripts.md, "When a bot script
   "settled or arrived" condition, or a timeout result that says why.
 * **Watching a bot: an interface the bot opened before the watching began (the bank) is not shown to the viewer**: a new viewer
   is not sent the bot's open interfaces. Cosmetic; the bot is not affected. (A prompt the bot answers while watched is closed on the
-  viewer's screen: `trigger_ondialogabort`, `NetworkBuilder.inject`.)
+  viewer's screen: `trigger_ondialogabort`, sent by `NetworkBuilder.closeAnsweredPrompt` once the answer is acted on.)
 * **The brutal black dragons bot** (`BrutalBlackDragonsScript`, its solo and default plans) goes on its own branch as the example
   plugin. Still to cover there: a full trip review (where to bank and heal, teleporting out, a death and its grave), and a report of it
   holding prayer with no new kills at the end of one trip (not diagnosed; the server restarted).

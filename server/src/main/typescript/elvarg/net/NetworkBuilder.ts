@@ -709,15 +709,7 @@ export class ClientConnection {
 
   public inject(messages: ClientMessages): void {
     // Watching is read-only for the viewer alone: what the watched player's own script clicks goes by its own connection.
-    if (this.control?.readOnly && this.control.targetConnection) {
-      // The viewer's client drew the prompt the watched player answers now. A client closes its own box when its player
-      // presses Enter; the viewer never typed, so it is told to close it without answering (trigger_ondialogabort runs
-      // meslayer_ondialogabort). Sent before the answer is acted on, so a prompt the answer opens (a PIN keypad) stays.
-      if (messages.some((message) => message.type === "dialogue_amount" || message.type === "dialogue_input")) {
-        this.control.target.getSession().sendClientPacket(encodeTriggerOnDialogAbort());
-      }
-      return this.control.targetConnection.inject(messages);
-    }
+    if (this.control?.readOnly && this.control.targetConnection) return this.control.targetConnection.inject(messages);
     // A server bot's clicks have no network to decode in order: they reach its turn queue now, as a client's packets that arrived
     // before the tick do, so a click its brain makes is acted on at its turn in the same tick (the brain runs before the turns).
     if (this.botInput) {
@@ -727,6 +719,18 @@ export class ClientConnection {
     this.input = this.input.then(() => this.dispatch(messages)).catch((error) => {
       console.warn("[network] injected client packet rejected", error);
     });
+  }
+
+  /**
+   * A bot answers a prompt without a screen of its own; whoever watches it (the panel's Watch) drew the box, and a client
+   * closes its box only when its own player presses Enter. So once the answer is acted on, the box is closed there without
+   * answering (trigger_ondialogabort runs meslayer_ondialogabort), unless the answer opened another prompt (a PIN keypad).
+   * Sent after the answer, not when it arrives: the click that opens a prompt (Withdraw-X) comes in the same tick, before it.
+   */
+  private closeAnsweredPrompt(): void {
+    if (this.botInput && this.player && !this.player.getPacketSender().hasInputPrompt()) {
+      this.player.getSession().sendClientPacket(encodeTriggerOnDialogAbort());
+    }
   }
 
   public idle(): Promise<void> {
@@ -1117,6 +1121,7 @@ export class ClientConnection {
           if (this.player?.getEnteredAmountAction() === action) {
             this.player?.setEnteredAmountAction(null);
           }
+          this.closeAnsweredPrompt();
           continue;
         }
         case "dialogue_input": {
@@ -1127,6 +1132,7 @@ export class ClientConnection {
           if (this.player?.getEnteredSyntaxAction() === action) {
             this.player?.setEnteredSyntaxAction(null);
           }
+          this.closeAnsweredPrompt();
           continue;
         }
         case "widget_action":

@@ -116,3 +116,31 @@ test("a prompt the watched bot answers is closed on the viewer's screen too", as
   assert.ok(sent.some((packet) => packet.equals(encodeTriggerOnDialogAbort())), "the viewer is told to close the box (trigger_ondialogabort)");
   bot.core.releasePlayerControl(bot.player);
 });
+
+test("Withdraw-X while watched: the box the click opens is closed after the bot types the amount, in the same tick", async (t) => {
+  const { ClientConnection } = require("../dist/net/NetworkBuilder");
+  const { encodeTriggerOnDialogAbort } = require("../dist/net/protocol/ClientProtocol");
+  const bot = await scenario(t, { at: [3222, 3218, 0], bank: [["Lobster", 20]] });
+  const viewer = await scenario(t, { at: [3225, 3218, 0] });
+  const connection = new ClientConnection(openChannel());
+  connection.bindBotPlayer(viewer.player);
+  bot.sdk.read.getPlayer();
+  // Watching starts first (a busy player, its bank open, cannot be taken over), then the bot opens its bank.
+  assert.equal(bot.core.controlPlayer(viewer.player, bot.player, () => {}, { readOnly: true }), true);
+  bot.player.getBank(0).open();
+  await bot.ticks(2);
+  // What the viewer is sent, in order: a box opening is "prompt", a close is "abort".
+  const sent = [];
+  const sender = bot.player.getPacketSender();
+  const prompt = sender.sendEnterAmountPrompt.bind(sender);
+  sender.sendEnterAmountPrompt = (title) => { sent.push("prompt"); return prompt(title); };
+  const session = bot.player.getSession();
+  const send = session.sendClientPacket.bind(session);
+  session.sendClientPacket = (packet) => { if (Buffer.from(packet).equals(encodeTriggerOnDialogAbort())) sent.push("abort"); return send(packet); };
+  const withdrew = await bot.run(`return sdk.actions.withdrawItem("Lobster", 7)`, { maxTicks: 6 });
+  assert.equal(withdrew.result?.success, true, JSON.stringify(withdrew.result ?? withdrew.error));
+  assert.equal(bot.sdk.read.countInventoryItems("Lobster"), 7);
+  assert.ok(sent.includes("prompt"), `the click opened the box: ${sent}`);
+  assert.equal(sent.at(-1), "abort", `the last word to the viewer closes it: ${sent}`);
+  bot.core.releasePlayerControl(bot.player);
+});

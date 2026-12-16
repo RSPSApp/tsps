@@ -206,14 +206,19 @@ function tripSummary(fruit, points, given) {
   return runes ? `${text} ${Common.message("graveyardTripRunes", { runes })}` : text;
 }
 
-/** Leaving: the runes, then the trip's summary in a message box two ticks on (rsprox 1757 t17674, t17676). */
+/**
+ * Leaving: the runes, then the trip's summary in a message box two ticks on (rsprox 1757 t17674, t17676). A
+ * player who logs out in between doesn't get it: the box is only sent to a player still in the world.
+ */
 function settle(player) {
   const fruit = Number(player.getAttribute(TRIP_FRUIT_ATTRIBUTE)) || 0;
   const points = Number(player.getAttribute(TRIP_POINTS_ATTRIBUTE)) || 0;
   player.setAttribute(TRIP_FRUIT_ATTRIBUTE, 0);
   player.setAttribute(TRIP_POINTS_ATTRIBUTE, 0);
   const text = tripSummary(fruit, points, payRunes(player));
-  if (text) Common.later(Common.data.graveyard.summaryTicks, () => Common.mesbox(player, text));
+  if (text) Common.later(Common.data.graveyard.summaryTicks, () => {
+    if (player.isRegistered?.() !== false) Common.mesbox(player, text);
+  });
   return text;
 }
 

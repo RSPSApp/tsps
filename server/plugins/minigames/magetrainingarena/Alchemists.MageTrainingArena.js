@@ -21,7 +21,8 @@
 const Common = require("./Common.MageTrainingArena");
 
 /** The real coins earned this trip, paid on leaving (kept over a logout). */
-const COINS_OWED_ATTRIBUTE = "mage-training-arena:alchemist-coins-owed";
+/** The trip's coins paid in; its reward is a real coin per 10 of them, rounded once over the trip. */
+const COINS_DEPOSITED_ATTRIBUTE = "mage-training-arena:alchemist-coins-deposited";
 
 const playground = {
   area: null,
@@ -195,8 +196,9 @@ function depositCoins(player, random = Math.random, box = true) {
   const points = whole + (random() < rest / alchemists.coinsPerPoint ? 1 : 0);
   const gained = Common.awardPoints(player, "alchemist", points);
   const xp = Common.gainMagicXp(player, coins * alchemists.depositXp);
-  const owed = (Number(player.getAttribute(COINS_OWED_ATTRIBUTE)) || 0) + Math.floor(coins / alchemists.coinsPerRewardCoin);
-  player.setAttribute(COINS_OWED_ATTRIBUTE, owed);
+  const deposited = (Number(player.getAttribute(COINS_DEPOSITED_ATTRIBUTE)) || 0) + coins;
+  player.setAttribute(COINS_DEPOSITED_ATTRIBUTE, deposited);
+  const owed = Math.floor(deposited / alchemists.coinsPerRewardCoin);
   player.getPacketSender().sendSoundEffect(alchemists.depositSound, 1, 0, 255);
   if (box) {
     const { formatNumber } = Common;
@@ -208,8 +210,8 @@ function depositCoins(player, random = Math.random, box = true) {
 
 /** On leaving: the trip's real coins, and the line when the bank took them (rsprox 1757 t18062). */
 function payReward(player) {
-  const owed = Number(player.getAttribute(COINS_OWED_ATTRIBUTE)) || 0;
-  player.setAttribute(COINS_OWED_ATTRIBUTE, 0);
+  const owed = Math.floor((Number(player.getAttribute(COINS_DEPOSITED_ATTRIBUTE)) || 0) / Common.data.alchemists.coinsPerRewardCoin);
+  player.setAttribute(COINS_DEPOSITED_ATTRIBUTE, 0);
   if (owed <= 0) return 0;
   const banked = payCoins(player, owed);
   if (banked > 0) player.sendMessage(Common.message("coinsAwarded", { coins: Common.formatNumber(banked) }));
@@ -336,7 +338,7 @@ function defineArea() {
 }
 
 function attach(api) {
-  api.persistAttribute(COINS_OWED_ATTRIBUTE, 0);
+  api.persistAttribute(COINS_DEPOSITED_ATTRIBUTE, 0);
   playground.area = new (defineArea())();
   Common.registerRoom("alchemists", playground.area);
   api.onObjectInteraction("Alchemists Teleport", { Enter: enter });
@@ -349,5 +351,5 @@ function attach(api) {
 
 module.exports = {
   attach, playground, inPlayground, cupboardItem, change, takeFrom, alchemyPolicy, runeBypass, alchemyCompleted,
-  depositCoins, payReward, payCoins, carriesCoins, removeRoomItems, enter, updateOverlay, defineArea, COINS_OWED_ATTRIBUTE,
+  depositCoins, payReward, payCoins, carriesCoins, removeRoomItems, enter, updateOverlay, defineArea, COINS_DEPOSITED_ATTRIBUTE,
 };

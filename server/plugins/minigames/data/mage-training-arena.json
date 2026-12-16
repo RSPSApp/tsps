@@ -86,7 +86,8 @@
       "enchanting": "magictraining_encha",
       "alchemists": "magictraining_alchem",
       "graveyard": "magictraining_grave",
-      "shop": "magictraining_shop"
+      "shop": "magictraining_shop",
+      "messageBox": "messagebox"
     },
     "components": {
       "lobbyTelekinetic": "magictraining_main:magictrain_tele_points",
@@ -261,7 +262,7 @@
     "_calibrated": "how often an item is free to convert: the Wiki says only 'sometimes'",
     "freeChance": 0.5,
     "coinsPerPoint": 100,
-    "_coinsPerRewardCoin": "a real coin for every 10 deposited, paid on leaving: rsprox 1757 promised 57 for 572 coins and 160 after 1,033 more (the Wiki's 10 per 100 would give 50 and 150)",
+    "_coinsPerRewardCoin": "a real coin for every 10 deposited, rounded once over the trip and paid on leaving: rsprox 1757 promised 57 for 572 coins and 160 after 1,033 more (the Wiki's 10 per 100 would give 50 and 150)",
     "coinsPerRewardCoin": 10,
     "depositXp": 2,
     "_depositSound": "rsprox 1757 t17820: the Coin Collector's deposit sends synth_sound 2114 (coins_jingle_1)",

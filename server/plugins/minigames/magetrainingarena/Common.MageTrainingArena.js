@@ -79,9 +79,9 @@ function spam(player, text) {
   player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, text);
 }
 
-/** Whether a chatbox box is open (a deposit's message box left up). */
+/** Whether the message box is up: the deposit's "dialogue box" the Wiki's break leaves open. Other chatboxes don't count. */
 function boxOpen(player) {
-  return (player.getPacketSender().getChatboxGroupId?.() ?? -1) >= 0;
+  return (player.getPacketSender().getChatboxGroupId?.() ?? -1) === ids.interfaces.messageBox;
 }
 
 /** "3 blood runes, 3 death runes and 4 water runes": the runes given, in `order`, as the leaving summaries list them. */
@@ -110,8 +110,11 @@ function gainMagicXp(player, amount) {
   return typeof before === "number" && typeof after === "number" ? Math.round((after - before) * 10) / 10 : amount;
 }
 
-/** Clue scrolls and caskets aren't allowed in any of the rooms (Wiki: Mage_Training_Arena). */
-const CLUE_ITEM = /^(clue scroll|casket|reward casket) \(/i;
+/**
+ * Clue scrolls and caskets aren't allowed in any of the rooms (Wiki: Mage_Training_Arena); a scroll box is clue
+ * scrolls in a box. A clue bottle, nest or geode isn't one until opened, and the Wiki doesn't name them.
+ */
+const CLUE_ITEM = /^(clue scroll|scroll box|casket|reward casket) \(/i;
 
 function carriesClue(player) {
   return (player.getInventory().getItems?.() ?? []).some((item) => {

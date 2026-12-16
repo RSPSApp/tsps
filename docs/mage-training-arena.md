@@ -35,7 +35,7 @@ records the sources and the parts that are implemented; the code is
 | Alchemists' Playground | Magic 21, no coins or coin pouches carried | Alchemist points per 100 arena coins and 2 XP per coin; a real coin per 10 deposited, paid on leaving | Implemented |
 | Creature Graveyard | Magic 15, no fruit or bones the spells turn into fruit | Graveyard points per 16 fruit; a rune per point on leaving | Implemented |
 
-No room lets a clue scroll or casket in (Wiki).
+No room lets a clue scroll or casket in (Wiki), nor a scroll box, which is clue scrolls in a box.
 
 ## Telekinetic Theatre
 
@@ -85,8 +85,9 @@ The room HUD is cache interface 198: component 6 is the Telekinetic point total 
   line. A full pack gets "You have no free space to hold any more items." (105).
 - The Coin Collector takes every arena coin with coins_jingle_1 (2114): an Alchemist point per
   100 (the rest a chance of one more) and 2 Magic XP a coin. Its message box gives the points,
-  the XP and the reward so far, a real coin per 10 deposited: 1757 promises 57 for 572 coins
-  and 160 after 1,033 more, where the Wiki's 10 per 100 would give 50 and 150.
+  the XP and the reward so far, a real coin per 10 deposited, rounded once over the trip: 1757
+  promises 57 for 572 coins and 160 after 1,033 more, where the Wiki's 10 per 100 would give 50
+  and 150.
 - Leaving pays the arena coins in without the box, takes the room's items and coins without a
   word, and pays the reward: "You've been awarded 160 coins straight into your bank as a
   reward!" An Ultimate Ironman gets them in the pack (Wiki), with no line.
@@ -99,12 +100,13 @@ The room HUD is cache interface 198: component 6 is the Telekinetic point total 
   peaches to deposit."
 - Every point earns a rune, given on leaving in turn from water, earth, nature, death and blood:
   1757's 16 points gave 4 water runes and 3 of each other kind. Two ticks after the exit a
-  message box sums the trip: "In this trip you gave 260 fruit portions and you earned 128
+  message box sums the trip (not sent to a player who has logged out by then): "In this trip you gave 260 fruit portions and you earned 128
   Graveyard Pizazz Points! You have been awarded 3 blood runes, 3 death runes, 3 nature runes,
   4 water runes and 3 earth runes."
 - The falling bones: every 10 ticks 40 open-floor tiles show a bone, and a player still on one 3
-  ticks later takes 2 damage with human_hit_1 or _2 (518, 519; delay 20). A player with a message
-  box still open takes none: the Wiki's break of leaving the deposit's box open.
+  ticks later takes 2 damage with human_hit_1 or _2 (518, 519; delay 20). A player with the
+  message box (229) still open takes none: the Wiki's break of "leaving open the dialogue box
+  that appears when depositing fruit". Other chatboxes don't shelter.
 
 ## Shared behaviour
 
@@ -133,4 +135,10 @@ No capture or Wiki transcript gives these, so they are best guesses:
 - the Graveyard's rune order after the first water rune (16 points give the same split for any
   order of the other four), the Enchanting summary with more than one kind of rune, and the
   reward line for an Ultimate Ironman;
-- Bones to Bananas' sound (the Wiki's list gives 114 for both spells) and the female hit sounds.
+- Bones to Bananas' sound (the Wiki's list gives 114 for both spells) and the female hit sounds;
+- whether a clue bottle, nest or geode keeps a player out (the Wiki names clue scrolls and
+  caskets, and these aren't one until opened, so they are let in);
+- whether the reward coins round per deposit or once over the trip (1757's two deposits give
+  the same totals either way; we round over the trip, as "a coin per 10 deposited" reads);
+- whether a chatbox other than the deposit's message box holds off the bones (the Wiki names
+  only that one, so here none does).

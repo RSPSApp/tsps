@@ -1,8 +1,7 @@
 // Run after `yarn build`: node --test tests/royal-titans-pacts.test.cjs
 // The Royal Titans' damage is their own hits on the player, through the real hit queue and CombatFactory:
 // the stomp, the landing and the wall a titan's, the blast tile's its element's titan's. So Demonic Pacts' Thorns
-// and shield reflect answer them, back to that NPC. An elemental's explosion is plain damage: the elemental
-// leaves the world on the tick it explodes, before the hit lands.
+// and shield reflect answer them, back to that NPC. An elemental's explosion is plain damage, a tick after it.
 // The stomp's limits: blocked to 0 by Protect from Melee, and with one titan down at most 10 through it
 // (Wiki, Royal Titans/Strategies). Real plugins, a real league character and real titan NPCs.
 const assert = require("node:assert/strict");
@@ -123,31 +122,41 @@ test("shield reflect sends a titan's hit back whole", (t) => {
   assert.equal(eldric.getHitpoints(), 588);
 });
 
-test("an elemental's explosion lands a tick later as plain damage, the elemental gone by then", (t) => {
-  const Minions = require("../plugins/bosses/royaltitans/Minions.RoyalTitans");
-  const player = pactsCharacter(t, { talent_shield_reflect: 1, talent_thorns_damage: 1 });
-  const at = player.getLocation();
-  const minion = new NPC(Shared.ICE_MINION_ID, new core.Location(at.getX() - 1, at.getY(), at.getZ())); // beside the player
-  minion.setAttribute(Shared.MINION_ATTRIBUTE, { group: 1 });
-  core.World.getAddNPCQueue().push(minion);
-  core.World.process();
-  assert.ok(minion.isRegistered());
-  const random = Math.random;
-  Math.random = () => 0.99; // the explosion's top roll; no reflect roll succeeds
-  try {
-    // As in the fight, the explosion runs in a tick's tasks.
-    Shared.later(1, () => Minions.explodeTrio({ players: [player], minions: new Set([minion]) }, minion));
+// rsprox 3398, 3402: the explode animation plays, the player's hitsplat comes 1 tick later, and the
+// elemental leaves the world 1 tick after exploding if ice (13 of 13), 2 if fire (9 of 9).
+for (const [kind, id, removedAfter] of [["ice", "ICE_MINION_ID", 1], ["fire", "FIRE_MINION_ID", 2]]) {
+  test(`a ${kind} elemental's explosion lands a tick later as plain damage; it stays ${removedAfter} tick(s) to be seen exploding`, (t) => {
+    const Minions = require("../plugins/bosses/royaltitans/Minions.RoyalTitans");
+    const player = pactsCharacter(t, { talent_shield_reflect: 1, talent_thorns_damage: 1 });
+    const at = player.getLocation();
+    const minion = new NPC(Shared[id], new core.Location(at.getX() - 1, at.getY(), at.getZ())); // beside the player
+    minion.setAttribute(Shared.MINION_ATTRIBUTE, { group: 1 });
+    core.World.getAddNPCQueue().push(minion);
     core.World.process();
-    land(player);
-    assert.equal(minion.isRegistered(), false, "gone on the tick it explodes");
-    assert.equal(player.getHitpoints(), 99, "nothing on the explosion tick (recorded: +1)");
-    core.World.process();
-    land(player);
-  } finally {
-    Math.random = random;
-  }
-  assert.equal(player.getHitpoints(), 99 - Shared.EXPLODE_MAX, "the explosion still lands");
-});
+    assert.ok(minion.isRegistered());
+    const random = Math.random;
+    Math.random = () => 0.99; // the explosion's top roll; no reflect roll succeeds
+    const registered = [];
+    try {
+      // As in the fight, the explosion runs in a tick's tasks.
+      Shared.later(1, () => Minions.explodeTrio({ players: [player], minions: new Set([minion]) }, minion));
+      core.World.process();
+      land(player);
+      registered.push(minion.isRegistered());
+      assert.equal(player.getHitpoints(), 99, "nothing on the explosion tick (recorded: +1)");
+      assert.equal(minion.getCombat().getTarget?.() ?? null, null, "it fights no more");
+      for (let tick = 1; tick <= 3; tick++) {
+        core.World.process();
+        land(player);
+        registered.push(minion.isRegistered());
+      }
+    } finally {
+      Math.random = random;
+    }
+    assert.equal(player.getHitpoints(), 99 - Shared.EXPLODE_MAX, "the explosion lands, once");
+    assert.deepEqual(registered, [0, 1, 2, 3].map((tick) => tick < removedAfter), `in the world on the explosion tick, gone ${removedAfter} after`);
+  });
+}
 
 test("with its titan gone, a wall's damage is still taken, as plain damage", (t) => {
   const player = pactsCharacter(t, {});

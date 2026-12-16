@@ -5841,6 +5841,24 @@ test('7455 Hotfoot: actual Fishing delivery counts accepted cooked swordfish, in
   assert.equal(done(noRecipe,task),false,'no cooked recipe is no cooked swordfish');
 });
 
+test("Hotfoot: its cooked fish count as food cooked (Successfully Cook 5 Pieces of Food), each fish once", (t) => {
+  const Fishing = require("../plugins/skills/Fishing.plugin");
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:relics", { 1: 1 });
+  f.player.getEquipment().setItem(core.Equipment.FEET_SLOT, new core.Item(core.ItemIdentifiers.SEARING_BOOTS));
+  for (const skill of [core.Skill.COOKING, core.Skill.FISHING]) {
+    f.player.getSkillManager().setMaxLevel(skill, 99);
+    f.player.getSkillManager().setCurrentLevel(skill, 99);
+  }
+  const progress = () => (f.player.getAttribute("league:task-progress") ?? {})["successfully-cook-5-pieces-of-food"] ?? 0;
+  for (let i = 0; i < 4; i++) Fishing.giveCatch(f.player, item("Raw shrimps"), 1, 10);
+  assert.equal(f.player.getInventory().getAmount(item("Shrimps")), 4, "the boots cook the catch");
+  assert.equal(progress(), 4, "one a fish");
+  assert.ok(!done(f, "successfully-cook-5-pieces-of-food"), "four cooked");
+  Fishing.giveCatch(f.player, item("Raw shrimps"), 1, 10);
+  assert.ok(done(f, "successfully-cook-5-pieces-of-food"), "five cooked by the boots");
+});
+
 test("7455 Ent trail: walking over the reported pair grants task credit and activates the perk", async (t) => {
   const first = [1369, 3344];
   const second = [1367, 3342];

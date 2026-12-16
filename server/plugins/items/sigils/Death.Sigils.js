@@ -6,7 +6,6 @@ const Common = require("./Common.Sigils");
 function keepAttuned(event) {
   if (!Common.lookup(event.item?.getId?.())?.attuned) return;
   // Always kept, an Ultimate Ironman too (Wiki: "Attuned sigils are always kept"), so none can drop with its attuned state.
-  // The first hook to answer wins: this one is registered before the modes' (see the test that loads both).
   event.keep = true;
 }
 
@@ -20,6 +19,8 @@ function protectDrop(event) {
 }
 
 module.exports = function attachSigilDeath(api) {
+  // The Ultimate Ironman hook asks before it answers `false`, so the first hook to answer is right in either order.
+  api.onCustomEvent("ironman:always-kept", (query) => { if (Common.lookup(query.item?.getId?.())?.attuned) query.keep = true; });
   api.onShouldKeepItemOnDeath(keepAttuned);
   api.onItemDropPolicy(protectDrop);
   api.onCustomEvent("destroy-item:allowed", (request) => {

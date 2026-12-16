@@ -6,7 +6,6 @@ const { Misc } = require("../../src/main/typescript/elvarg/util/Misc");
 const { ItemIds, NpcIds } = require("../../src/main/typescript/elvarg/util/IdEnums");
 const WorldDefinition = require("../../src/main/typescript/elvarg/game/definition/WorldDefinition");
 const { CacheDefinitions } = require("../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
-const { BoatManager } = require("../../src/main/typescript/elvarg/game/content/sailing/BoatManager");
 const QuestRuntime = require("../quests/QuestRuntime");
 const InfernalHarpoon = require("./fishing/InfernalHarpoon.Fishing");
 const CrystalHarpoon = require("./fishing/CrystalHarpoon.Fishing");
@@ -717,7 +716,7 @@ function getSpotTool(npcId, definition, clickType, player = null) {
   if (tool === TOOLS.SHARK_HARPOON && player && !hasHarpoon(player) && barehandTaught(player)) return TOOLS.BAREHAND_SHARK;
   if (tool === TOOLS.HARPOON && player && !hasHarpoon(player) && barehandTaught(player)) return TOOLS.BAREHAND_HARPOON;
   if (tool === TOOLS.FLY_FISHING_ROD && player && luresRainbowFish(player)) return TOOLS.RAINBOW_FLY_ROD;
-  if (tool === TOOLS.ANGLERFISH_ROD && player && baitsDiabolicWorms(player)) return TOOLS.ANGLERFISH_DIABOLIC_ROD;
+  if (tool === TOOLS.ANGLERFISH_ROD && player) return anglerfishRod(tool, player);
   return tool;
 }
 
@@ -729,6 +728,17 @@ function getSpotTool(npcId, definition, clickType, player = null) {
 function baitsDiabolicWorms(player) {
   const usableHere = WorldDefinition.isMembersWorld() || CacheDefinitions.getItem(ItemIds.DIABOLIC_WORMS)?.isMembers !== true;
   return usableHere && (player.getInventory().contains(ItemIds.DIABOLIC_WORMS) || storedAmount(player, ItemIds.DIABOLIC_WORMS) > 0);
+}
+
+/**
+ * The anglerfish rod for the bait carried now: diabolic worms while any are left, then sandworms. A session re-picks
+ * it before every check, so one that uses up its worms goes on with sandworms, and with neither left it stops on the
+ * anglerfish rod's usual no-bait line. Ours, as is the worms-first order: no recording or Wiki line says what live
+ * does when the worms run out mid-session. Any other tool is returned as it is.
+ */
+function anglerfishRod(tool, player) {
+  if (tool !== TOOLS.ANGLERFISH_ROD && tool !== TOOLS.ANGLERFISH_DIABOLIC_ROD) return tool;
+  return baitsDiabolicWorms(player) ? TOOLS.ANGLERFISH_DIABOLIC_ROD : TOOLS.ANGLERFISH_ROD;
 }
 
 /** A lit lantern carried or worn, for lantern harpooning. */
@@ -744,6 +754,7 @@ function hasLitLantern(player) {
 function boatRefusal(player, npcId, tool) {
   const spot = BOAT_SPOTS.get(npcId);
   if (!spot) return null;
+  const { BoatManager } = pluginApi.core;
   const boat = BoatManager.getBoatAboard(player);
   if (!boat) return NOT_ON_BOAT;
   if (spot.anyBoat.includes(tool)) return null;
@@ -758,7 +769,7 @@ function boatRefusal(player, npcId, tool) {
  */
 function nearSpot(player, npc) {
   const aboard = BOAT_SPOTS.has(npc.getId());
-  const at = aboard ? BoatManager.rootLocation(player) : player.getLocation();
+  const at = aboard ? pluginApi.core.BoatManager.rootLocation(player) : player.getLocation();
   const spot = npc.getLocation();
   if (at.getZ() !== spot.getZ()) return false;
   const size = Math.max(1, npc.getSize?.() ?? 1);
@@ -1300,6 +1311,7 @@ class FishingTask extends Task {
         continue;
       }
 
+      session.tool = anglerfishRod(session.tool, player);
       const variant = hasToolRequirements(player, session.tool);
       if (!variant) {
         stopFishing(this.activeSessions, player);
@@ -1369,6 +1381,8 @@ class FishingTask extends Task {
         session.nextCatchTick -= 1;
         SkillingTimer.roll(player, session.nextCatchTick, this.cycle);
       }
+      // That catch may have used the last diabolic worm: carry on with sandworms (anglerfishRod).
+      session.tool = anglerfishRod(session.tool, player);
 
       // ponytail: spots on no captured site (Relocation.Fishing) still stop at random instead of
       // moving; boat spots never move (BOAT_SPOTS). A full inventory waits for the next tick's check, which says so.

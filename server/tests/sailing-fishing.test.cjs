@@ -366,6 +366,30 @@ test("diabolic worms at both anglerfish spots: 13-100, 79.2 XP, and a roll a tic
   }));
 });
 
+test("when the diabolic worms run out, fishing goes on with sandworms, and stops on the no-bait line with neither", async () => {
+  const { core, fisher, amount, spot, start, ticks } = await fishingLoop();
+  const { ItemIdentifiers: I, Location } = core;
+  const deck = new Location(12000, 12000, 0);
+  const sea = new Location(1884, 3764, 0);
+  await withBoats(() => withRandom(0, async () => {
+    const gulf = spot(16342, 61, 1885, 3762);
+    const both = fisher({ level: 82, items: [[I.FISHING_ROD], [I.DIABOLIC_WORMS, 1], [I.SANDWORMS, 10]], at: deck, boat: { type: "sloop" }, sea });
+    const wormOnly = fisher({ level: 82, items: [[I.FISHING_ROD], [I.DIABOLIC_WORMS, 1]], at: deck, boat: { type: "sloop" }, sea });
+    start(both, gulf, "Bait");
+    start(wormOnly, gulf, "Bait");
+    ticks(20);
+    // The worm's roll on tick 4 hastes the next to tick 8; then sandworms every 5 ticks (13, 18).
+    assert.equal(amount(both, I.RAW_ANGLERFISH), 4, both.messages.join(" | "));
+    assert.equal(amount(both, I.DIABOLIC_WORMS), 0);
+    assert.equal(amount(both, I.SANDWORMS), 7);
+    assert.ok(Math.abs(both.xp - (79.2 + 3 * 120)) < 1e-9, `${both.xp}`);
+    assert.ok(!both.messages.includes("You do not have the required bait."), both.messages.join(" | "));
+    // With no sandworms to go on with, the last worm's catch ends the session, as a click with no bait is refused.
+    assert.equal(amount(wormOnly, I.RAW_ANGLERFISH), 1);
+    assert.equal(wormOnly.messages.at(-1), "You do not have the required bait.");
+  }));
+});
+
 test("each island's lantern spots have its own id, and the boat spots stand at their Wiki pins", () => {
   const spawns = require("../data/definitions/npc-spawns.json");
   const lanterns = spawns.filter((spawn) => [15074, 15078, 15081, 15085].includes(spawn.id));

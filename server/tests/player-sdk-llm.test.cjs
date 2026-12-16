@@ -253,3 +253,85 @@ test("a plan row's brain is validated with the plan, and the plan engine exposes
   assert.throws(() => plan({ kind: "bash" }), /row 1: brain 'bash'/);
   assert.equal(plan(undefined).rows[0].brain, undefined, "a row without a brain is unchanged");
 });
+
+// ---- Grants follow the deployment (Astra's audit of 5930745861): each failed before its fix ----
+
+function planSandbox() {
+  require("../dist/Server").Server.installProductionPathResolver();
+  const os = require("node:os");
+  const Plans = require("../plugins/player-sdk/plan/Plans.PlayerSdk");
+  Plans.reset();
+  Plans._state.file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "plans-")), "bot-plans.json");
+  let next = 0;
+  const deployBots = ({ count }) => ({ spawned: Array.from({ length: count }, () => `Bot ${++next}`) });
+  const known = { scripts: new Set(["llm_chat"]) };
+  return { Plans, deployBots, known };
+}
+const policyOf = (who) => Llm.grantOf(who)?.persona ?? null;
+
+test("a named player whose script fails to start is left with no grant; the others keep theirs", () => {
+  const { Plans, deployBots, known } = planSandbox();
+  Plans.save({ id: "brain-players", category: "world", rows: [{ script: "llm_chat", players: ["Alice", "Bob"], brain: { persona: "guard" } }] }, known);
+  const out = Plans.deploy("brain-players", { deploy: deployBots, play: ({ username }) => { if (username === "Bob") throw new Error("Bob is not online"); }, source: "test" });
+  assert.deepEqual(out.players, ["Alice"]);
+  assert.equal(policyOf("Alice"), "guard");
+  assert.equal(policyOf("Bob"), null, "Bob's script never started, so he has no model");
+});
+
+test("a live update reconciles grants: a removed brain, a dropped player and a changed brain all take effect", () => {
+  const { Plans, deployBots, known } = planSandbox();
+  const tile = { x: 3222, y: 3218, z: 0 };
+  Plans.save({ id: "brain-live", category: "world", rows: [
+    { script: "llm_chat", players: ["Alice", "Bob"], brain: { persona: "guard" } },
+    { script: "llm_chat", count: 1, location: tile, brain: { persona: "fisher" } },
+  ] }, known);
+  const run = Plans.deploy("brain-live", { deploy: deployBots, play() {}, source: "test" });
+  const [firstBot] = run.bots;
+  assert.equal(policyOf("Bob"), "guard");
+  assert.equal(policyOf(firstBot), "fisher");
+  const deps = { deployBots, removeBot() {}, setParams() {}, play() {}, unplay() {}, setup() {} };
+  const rows = (players, brainA, brainB) => Plans.normalize({ id: "brain-live", category: "world", rows: [
+    { script: "llm_chat", players, ...(brainA ? { brain: brainA } : {}) },
+    { script: "llm_chat", count: 1, location: tile, ...(brainB ? { brain: brainB } : {}) },
+  ] }, known).rows;
+  Plans.applyRows(run.instance, rows(["Alice"], { persona: "captain" }, { persona: "baker" }), deps);
+  assert.equal(policyOf("Alice"), "captain", "a changed brain for a kept player takes effect");
+  assert.equal(policyOf("Bob"), null, "a dropped player loses the grant");
+  assert.equal(policyOf(firstBot), null, "a bot logged out for a changed brain loses the old grant");
+  const [secondBot] = Plans._state.deployed.get(run.instance).bots;
+  assert.equal(policyOf(secondBot), "baker");
+  Plans.applyRows(run.instance, rows(["Alice"], null, null), deps);
+  assert.equal(policyOf("Alice"), null, "removing brain from the row takes the model away");
+  for (const bot of Plans._state.deployed.get(run.instance).bots) assert.equal(policyOf(bot), null);
+});
+
+test("a trigger's bots get their row's grant when it logs them in, and lose it when it removes them", () => {
+  const { Plans, known } = planSandbox();
+  const Triggers = require("../plugins/player-sdk/plan/Triggers.PlayerSdk");
+  const row = Plans.normalize({ id: "brain-trigger", category: "world", rows: [{ script: "llm_chat", count: 1, location: { x: 3222, y: 3218, z: 0 }, brain: { persona: "lobby host" } }] }, known).rows[0];
+  const record = { bots: [], rowOf: new Map() };
+  const t = Triggers._test.context({
+    S: { log() {} },
+    deps: { deployBots: () => ({ spawned: ["Bot 77"] }), removeBot() {}, activityOf: () => null, entries: () => [] },
+    run: { name: "brain-trigger_1", plan: "brain-trigger", trigger: { id: "probe" }, rows: [row], record },
+    trigger: { id: "probe" },
+    record: Triggers._test.recordOf("brain-trigger_1"),
+  });
+  assert.equal(t.deploy({ row: 0 }), "Bot 77");
+  assert.equal(policyOf("Bot 77"), "lobby host");
+  t.remove("Bot 77");
+  assert.equal(policyOf("Bot 77"), null);
+});
+
+test("stopping an older run does not take away the grant a newer run gave the same player; a logout ends any grant", () => {
+  const { Plans, deployBots, known } = planSandbox();
+  Plans.save({ id: "brain-again", category: "world", rows: [{ script: "llm_chat", players: ["Alice"], brain: { persona: "guard" } }] }, known);
+  Plans.save({ id: "brain-newer", category: "world", rows: [{ script: "llm_chat", players: ["Alice"], brain: { persona: "captain" } }] }, known);
+  const older = Plans.deploy("brain-again", { deploy: deployBots, play() {}, source: "test" });
+  Plans.deploy("brain-newer", { deploy: deployBots, play() {}, source: "test" });
+  assert.equal(policyOf("Alice"), "captain");
+  Plans.stop(older.instance, { removeBot() {}, unplay() {} });
+  assert.equal(policyOf("Alice"), "captain", "the newer run's grant stays");
+  Plans.forget("Alice");
+  assert.equal(policyOf("Alice"), null, "logging out ends it, whoever granted it");
+});

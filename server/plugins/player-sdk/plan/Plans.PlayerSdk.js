@@ -740,9 +740,10 @@ function deploy(id, { location, deploy: deployBots, play, setup: setUp = null, s
               record.setUp.push(username);
             }
             if (!row.script) continue;
-            if (row.brain) Llm.grant(username, row.brain); // the plan grants a named player a model as it does a bot
             play({ username, script: row.script, params: row.params, origin: `${source}:${name}` });
             record.players.push(username);
+            // The plan grants a named player a model as it does a bot, once the player's script has started: a failed start grants nothing.
+            if (row.brain) Llm.grant(username, row.brain, { by: record.source });
           } catch (error) {
             problems.push(`row ${index + 1}: ${username}: ${error.message}`);
           }
@@ -850,7 +851,7 @@ function stop(id, { removeBot, unplay }) {
   for (const [name, record] of found) {
     state.deployed.delete(name);
     // A plan's grants end with it: its bots and players no longer think with its model.
-    for (const who of [...record.bots, ...record.players]) Llm.revoke(who);
+    for (const who of [...record.bots, ...record.players]) Llm.revoke(who, { by: record.source }); // a newer run's grant stays
     for (const bot of record.bots) {
       try {
         removeBot(bot);
@@ -888,7 +889,7 @@ function spawnRow(record, index, at, count, deployBots) {
   for (const name of spawned) {
     record.bots.push(name);
     record.rowOf.set(name, index);
-    if (row.brain) Llm.grant(name, row.brain); // a model is a plan's grant: the row names it, no script holds one
+    if (row.brain) Llm.grant(name, row.brain, { by: record.source }); // a model is a plan's grant: the row names it, no script holds one
   }
   return spawned.length;
 }
@@ -907,6 +908,34 @@ const identityOf = (row) => ({ script: row.script, setup: row.setup, names: row.
 function applyRows(name, newRows, deps, { trigger } = {}) {
   const record = state.deployed.get(name);
   if (!record) fail(`No run '${name}'`);
+  const before = [...record.bots, ...record.players];
+  try {
+    return applyRowsTo(record, name, newRows, deps, { trigger });
+  } finally {
+    syncGrants(record, before); // whatever changed, the run's grants end as its rows now say
+  }
+}
+
+/**
+ * Makes the run's grants what its rows say: each bot and named player on a row with a `brain` holds that grant (a re-grant keeps its
+ * usage), and everyone in `before` who no longer is on such a row loses theirs.
+ */
+function syncGrants(record, before = []) {
+  const want = new Map();
+  for (const bot of record.bots) {
+    const brain = record.rows?.[record.rowOf.get(bot)]?.brain;
+    if (brain) want.set(bot.toLowerCase(), [bot, brain]);
+  }
+  for (const player of record.players) {
+    const lower = player.toLowerCase();
+    const row = (record.rows ?? []).find((entry) => entry.players?.some((named) => String(named).toLowerCase() === lower));
+    if (row?.brain && row.script) want.set(lower, [player, row.brain]);
+  }
+  for (const [, [who, brain]] of want) Llm.grant(who, brain, { by: record.source });
+  for (const who of before) if (!want.has(String(who).toLowerCase())) Llm.revoke(who, { by: record.source });
+}
+
+function applyRowsTo(record, name, newRows, deps, { trigger } = {}) {
   const done = { run: name, added: [], removed: [], restarted: [], params: [], problems: [] };
   const oldRows = record.rows ?? [];
   record.rows = newRows; // spawnRow reads the row it logs in from the record

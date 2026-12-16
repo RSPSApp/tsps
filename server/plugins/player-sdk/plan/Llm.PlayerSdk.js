@@ -21,6 +21,7 @@ const LIMIT_KEYS = ["timeoutMs", "minIntervalMs", "maxCallsPerMinute", "tokenBud
 let activeProvider = null;
 const grants = new Map(); // username (lower case) -> policy
 const meters = new Map(); // username (lower case) -> { calls, total, used, lastCallAt }
+const owners = new Map(); // username (lower case) -> who granted it (a plan run), so one run cannot revoke another's grant
 
 const keyOf = (player) => {
   const name = typeof player === "string" ? player : player?.getUsername?.() ?? player?.username ?? null;
@@ -57,18 +58,28 @@ function normalizePolicy(value) {
   return policy;
 }
 
-/** Gives a bot a model (sdk.plan.brain.grant, a plan row's `brain`). Returns the policy as stored. */
-function grant(player, policy = {}) {
+/**
+ * Gives a bot a model (sdk.plan.brain.grant, a plan row's `brain`). Returns the policy as stored. `by`: who grants it (a plan run);
+ * the same policy granted again keeps the stored one, so a run under it goes on; a different one replaces it, and a run under the
+ * old one stops at its next step.
+ */
+function grant(player, policy = {}, { by = null } = {}) {
   const key = keyOf(player);
   if (!key) throw new Error("llm.grant: name a player");
   const normal = normalizePolicy(policy ?? {}) ?? normalizePolicy({});
+  const held = grants.get(key);
+  owners.set(key, by);
+  if (held && JSON.stringify(held) === JSON.stringify(normal)) return held;
   grants.set(key, normal);
   return normal;
 }
 
-function revoke(player) {
+/** Takes the model away. `by`: only if that run still holds the grant (a newer run's grant stays); none: whoever holds it. */
+function revoke(player, { by = null } = {}) {
   const key = keyOf(player);
+  if (by != null && grants.has(key) && owners.get(key) !== by) return false;
   meters.delete(key);
+  owners.delete(key);
   return grants.delete(key);
 }
 
@@ -108,6 +119,7 @@ function providerName() {
 function clear() {
   grants.clear();
   meters.clear();
+  owners.clear();
   activeProvider = null;
 }
 
@@ -229,7 +241,7 @@ function testProvider(handler, name = "test") {
  * One model call for a granted bot, under every limit: { status: "ok", text, toolCalls, tokens } or { status: "refused" |
  * "rate_limited" | "over_budget" | "timeout" | "error", error? }. Never throws.
  */
-async function call(player, { system, messages, tools = [], model } = {}) {
+async function call(player, { system, messages, tools = [], model, followUp = false } = {}) {
   const key = keyOf(player);
   const policy = grants.get(key);
   if (!policy) return { status: "refused", error: "this bot has no model (a plan grants one: sdk.plan.brain)" };
@@ -238,7 +250,8 @@ async function call(player, { system, messages, tools = [], model } = {}) {
   const now = Date.now();
   meter.calls = meter.calls.filter((at) => now - at < 60000);
   if (meter.used >= limits.tokenBudget) return { status: "over_budget" };
-  if (now - meter.lastCallAt < limits.minIntervalMs || meter.calls.length >= limits.maxCallsPerMinute) return { status: "rate_limited" };
+  // followUp: a run's next call, answering its own tool results; the interval is between asks, the per-minute cap is for every call.
+  if ((!followUp && now - meter.lastCallAt < limits.minIntervalMs) || meter.calls.length >= limits.maxCallsPerMinute) return { status: "rate_limited" };
   if (!activeProvider) return { status: "error", error: "no llm provider is configured" };
   meter.lastCallAt = now;
   meter.calls.push(now);

@@ -226,7 +226,13 @@ function scriptView(sdk, { llm } = {}) {
  * runScript. Resolves to the script's return value.
  */
 function runScript(script, options) {
-  if (options.depth) return runScriptHere(script, options);
+  if (options.depth) {
+    // A script run inside another gets its own view of the raw sdk: a draft child has no sdk.llm, a saved one keeps the bot's
+    // (the parent's, never more), so nesting cannot carry a model into a draft.
+    const raw = rawSdk.get(options.sdk);
+    if (raw) options = { ...options, sdk: scriptView(raw, { llm: script.draft ? undefined : options.sdk.llm }) };
+    return runScriptHere(script, options);
+  }
   if (options.sdk?.allowAnyPlayer === true) {
     // sdk.llm: a saved script's, on its own bot; whether the bot may use a model is the plan's grant (sdk.plan.brain).
     const llm = !script.draft && options.username ? require("./ScriptLlm.PlayerSdk").llmFor(options.username, options.sdk, { log: options.log }) : undefined;

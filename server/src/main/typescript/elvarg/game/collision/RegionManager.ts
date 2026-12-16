@@ -522,15 +522,22 @@ export class RegionManager {
             overlay = { cycle, clips: RegionManager.buildMapOverlay(regionId) };
             RegionManager.mapOverlays.set(regionId, overlay);
         }
-        const key = ((height & 3) << 12) | ((x & 63) << 6) | (y & 63);
-        return overlay.clips.get(key) ?? RegionManager.getClipping(x, y, height, null);
+        return overlay.clips.get(RegionManager.mapTileKey(x, y, height)) ?? RegionManager.getClipping(x, y, height, null);
     }
 
-    /** The region's shared runtime objects taken out and the map objects they removed put back, on an overlay. */
+    /** A tile's key on a map overlay: world coordinates, since an object near an edge clips tiles of the next region too. */
+    private static mapTileKey(x: number, y: number, height: number): number {
+        return ((height & 3) * 16384 + (x & 16383)) * 16384 + (y & 16383);
+    }
+
+    /**
+     * The shared runtime objects taken out, and the map objects they removed put back, on an overlay for one region's tiles. An
+     * object never spans more than one region edge, so the objects of the region and its eight neighbours are every one that can
+     * clip its tiles; the overlay is keyed by world tile, so one spilling over an edge lands on the tile it covers.
+     */
     private static buildMapOverlay(regionId: number): Map<number, number> {
         const clips = new Map<number, number>();
-        const keyOf = (location: Location) =>
-            ((location.getZ() & 3) << 12) | ((location.getX() & 63) << 6) | (location.getY() & 63);
+        const keyOf = (location: Location) => RegionManager.mapTileKey(location.getX(), location.getY(), location.getZ());
         // The overlay is a private area's clip layer, so the server's own clipping rules write to it.
         const layer = {
             hasClip: (location: Location) => clips.has(keyOf(location)),
@@ -544,11 +551,20 @@ export class RegionManager {
         };
         const regionX = regionId >> 8;
         const regionY = regionId & 0xff;
-        const shared = (object: GameObject) => object != null && !object.getPrivateArea() && !object.getOwner()
-            && object.getLocation().getX() >> 6 === regionX && object.getLocation().getY() >> 6 === regionY;
+        const inRegion = (object: GameObject, rx: number, ry: number) =>
+            object.getLocation().getX() >> 6 === rx && object.getLocation().getY() >> 6 === ry;
+        const near = (object: GameObject) => Math.abs((object.getLocation().getX() >> 6) - regionX) <= 1
+            && Math.abs((object.getLocation().getY() >> 6) - regionY) <= 1;
+        const shared = (object: GameObject) => object != null && !object.getPrivateArea() && !object.getOwner() && near(object);
         // A stand-in for a map object (a door closed again) is the map's own state.
-        for (const object of ObjectManager.objectsInRegion(regionX, regionY)) {
-            if (shared(object) && !object.isBaseMap()) RegionManager.removeObjectClipping(onLayer(object));
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                for (const object of ObjectManager.objectsInRegion(regionX + dx, regionY + dy)) {
+                    if (shared(object) && inRegion(object, regionX + dx, regionY + dy) && !object.isBaseMap()) {
+                        RegionManager.removeObjectClipping(onLayer(object));
+                    }
+                }
+            }
         }
         for (const removed of World.getRemovedObjects()) {
             if (shared(removed)) RegionManager.addObjectClipping(onLayer(removed));

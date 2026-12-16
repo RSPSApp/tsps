@@ -388,6 +388,69 @@ test("routes are planned on the client's map: the world's changes in its scene, 
   assert.ok(open(near.x, near.y) && open(far.x, far.y), "and the trees are gone again");
 });
 
+test("the map-only clipping is right across a region edge: an object spanning two regions moves no flag onto the wrapped tile", () => {
+  const { GameObject } = require("../dist/game/entity/impl/object/GameObject");
+  const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
+  const { ObjectDefinition } = require("../dist/game/definition/ObjectDefinition");
+  const live = (x, y) => RegionManager.getClipping(x, y, 0, null);
+  let id = -1; // a solid object two tiles wide, one deep
+  for (let candidate = 1; candidate < 60000 && id < 0; candidate++) {
+    const def = ObjectDefinition.forId(candidate);
+    if (def?.getSizeX?.() === 2 && def.getSizeY?.() === 1 && def.isSolid?.()) id = candidate;
+  }
+  assert.ok(id > 0, "the cache has a solid 2x1 object");
+  // x 3199 is the last column of region 49, 3200 the first of region 50; region-local keys wrap 3200 onto 3136.
+  for (const x of [3136, 3199, 3200]) RegionManager.loadMapFiles(x, AT.y);
+  let y = -1;
+  for (let at = AT.y - 40; at <= AT.y + 40 && y < 0; at++) if (live(3199, at) === 0 && live(3200, at) === 0 && live(3136, at) !== 0) y = at;
+  assert.ok(y > 0, "a row with open floor across the edge and a clipped twin tile");
+  const twin = live(3136, y);
+  assert.equal(RegionManager.getMapClipping(3200, y, 0), 0);
+  const object = new GameObject(id, new core.Location(3199, y, 0), 10, 0, null);
+  ObjectManager.register(object, true);
+  try {
+    tick(1);
+    assert.notEqual(live(3200, y), 0, "the object's second tile is in region 50");
+    assert.equal(RegionManager.getMapClipping(3200, y, 0), 0, "the cache map has nothing on the spill tile");
+    assert.equal(RegionManager.getMapClipping(3199, y, 0), 0, "nor on the object's own tile");
+    assert.equal(RegionManager.getMapClipping(3136, y, 0), twin, "the wrapped tile keeps its own clipping");
+  } finally {
+    ObjectManager.deregister(object, true);
+  }
+  tick(1);
+});
+
+test("across the y edge too, with the object turned, and after it is gone: the map view keeps every tile's own flags", () => {
+  const { GameObject } = require("../dist/game/entity/impl/object/GameObject");
+  const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
+  const { ObjectDefinition } = require("../dist/game/definition/ObjectDefinition");
+  const live = (x, y) => RegionManager.getClipping(x, y, 0, null);
+  let id = -1;
+  for (let candidate = 1; candidate < 60000 && id < 0; candidate++) {
+    const def = ObjectDefinition.forId(candidate);
+    if (def?.getSizeX?.() === 2 && def.getSizeY?.() === 1 && def.isSolid?.()) id = candidate;
+  }
+  // Turned (face 1) the object is one wide and two deep: at y 3199 it covers 3199 and 3200, across the edge of map squares;
+  // y 3200 wraps onto 3136 in region-local keys.
+  for (const y of [3136, 3199, 3200]) RegionManager.loadMapFiles(AT.x, y);
+  let x = -1;
+  for (let at = AT.x - 40; at <= AT.x + 40 && x < 0; at++) if (live(at, 3199) === 0 && live(at, 3200) === 0 && live(at, 3136) !== 0) x = at;
+  assert.ok(x > 0, "a column with open floor across the edge and a clipped twin tile");
+  const before = [3136, 3199, 3200].map((y) => RegionManager.getMapClipping(x, y, 0));
+  const object = new GameObject(id, new core.Location(x, 3199, 0), 10, 1, null);
+  ObjectManager.register(object, true);
+  try {
+    tick(1);
+    assert.notEqual(live(x, 3200), 0, "the turned object covers the tile across the edge");
+    assert.deepEqual([3136, 3199, 3200].map((y) => RegionManager.getMapClipping(x, y, 0)), before, "the map view of all three is unchanged");
+  } finally {
+    ObjectManager.deregister(object, true);
+  }
+  tick(1);
+  assert.deepEqual([3136, 3199, 3200].map((y) => RegionManager.getMapClipping(x, y, 0)), before, "and after it is gone");
+  assert.deepEqual([3136, 3199, 3200].map((y) => live(x, y)), before, "the live clipping is back to the map");
+});
+
 test("chat a client is sent as a raw frame reaches the mirror: friends chat, clan and private lines content sends past the sender", () => {
   const { encodeChatMessage } = require("../dist/net/protocol/ClientProtocol");
   const me = player(6, 6);

@@ -255,6 +255,11 @@ function walk(x, y, run) {
   return { type: "move", worldX: x, worldY: y, modifierFlags: 0, ...(run === undefined ? {} : { run: run === true }) };
 }
 
+/** Whether the server runs this chat line as a command: ChatPacketListener.handleText strips < and >, trims, and runs "::...". */
+function typesCommand(text) {
+  return String(text ?? "").replace(/[<>]/g, "").trim().startsWith("::");
+}
+
 function say(text) {
   return { type: "chat", text: String(text), messageType: "public" };
 }
@@ -437,6 +442,7 @@ function localTrigger(widgetId, childIndex, itemId = -1, opcodeParam = 1, argsDa
 }
 
 module.exports = {
+  typesCommand,
   movementInput, inventoryMove, bankMove, bankDepositEquipment, chatFilter, clanChat, clanChannelAction, friendsChatAction,
   reportAbuse, widgetOpenClose, widgetDrag, examineNpc, examineObject, interactionStop, face, localTrigger,
   INVENTORY_GROUP_ID, INVENTORY_ACTION_WIDGET_ID, PRAYER_GROUP_ID, COMBAT_GROUP_ID, EQUIPMENT_GROUP_ID,

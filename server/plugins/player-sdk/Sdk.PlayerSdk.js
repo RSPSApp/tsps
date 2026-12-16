@@ -1282,6 +1282,11 @@ class PlayerSDK {
   /** Public chat. Long text is split into lines the chatbox takes (80 characters). */
   say(text) {
     const chunks = chunk(String(text), 80);
+    // A line that is not a command never turns into one when it is split: the server reads each chat line on its own, tags
+    // stripped, and runs one that starts with "::" with the account's rights. Nothing of such a line is sent.
+    if (!Messages.typesCommand(text) && chunks.some((part) => Messages.typesCommand(part))) {
+      throw new Error("say: split into chat lines, this text would send one the server runs as a command ('::'); nothing was sent");
+    }
     for (const part of chunks) this.send(Messages.say(part));
     return { success: true, chunks: chunks.length };
   }

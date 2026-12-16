@@ -38,8 +38,11 @@ function llmFor(username, sdk, { log } = {}) {
 
   async function run(goal, { tools, maxSteps, dryRun = false, context, persona } = {}) {
     const steps = [];
-    let policy = Llm.grantOf(username);
+    // The run works under the grant it started with, its tools fixed from it: if the plan revokes or replaces the grant, the run
+    // ends refused at its next model call or tool call, whichever comes first.
+    const policy = Llm.grantOf(username);
     if (!policy) return { status: "refused", steps, ignored: [] };
+    const current = () => Llm.grantOf(username) === policy;
     const { names, ignored } = Tools.effectiveTools(view, policy.tools, tools);
     const manifest = Tools.manifest(view, names);
     const limit = Math.max(1, Math.min(Number(maxSteps) || policy.limits.maxSteps, policy.limits.maxSteps));
@@ -47,10 +50,11 @@ function llmFor(username, sdk, { log } = {}) {
     const messages = [{ role: "user", content: prompt("GOAL", goal, context, policy.limits) }];
     let tokens = { input: 0, output: 0 };
     for (;;) {
-      policy = Llm.grantOf(username); // a grant revoked mid-run ends it before the next model call
-      if (!policy) return { status: "refused", steps, ignored, tokens };
-      const answer = await Llm.call(username, { system, messages, tools: manifest });
+      if (!current()) return { status: "refused", error: "the grant changed", steps, ignored, tokens };
+      // A run's later calls answer its own tool results: the interval between asks does not apply to them (the per-minute cap and the budget do).
+      const answer = await Llm.call(username, { system, messages, tools: manifest, followUp: messages.length > 1 });
       if (answer.status !== "ok") return { status: answer.status, error: answer.error, steps, ignored, tokens };
+      if (!current()) return { status: "refused", error: "the grant changed while the model answered", steps, ignored, tokens };
       tokens = { input: tokens.input + answer.tokens.input, output: tokens.output + answer.tokens.output };
       if (!answer.toolCalls.length) return { status: "ok", text: spoken(answer.text, policy.limits.maxReplyChars), steps, ignored, tokens };
       if (dryRun) {
@@ -60,6 +64,8 @@ function llmFor(username, sdk, { log } = {}) {
       messages.push({ role: "assistant", content: answer.text, toolCalls: answer.toolCalls });
       for (const one of answer.toolCalls) {
         if (steps.length >= limit) return { status: "max_steps", steps, ignored, tokens };
+        // Revoked or replaced during the last tool: the rest of the answer is not acted on.
+        if (!current()) return { status: "refused", error: "the grant changed while the model answered", steps, ignored, tokens };
         const out = await Tools.dispatch(view, names, one.name, one.input, policy.limits);
         const args = Array.isArray(one.input?.args) ? one.input.args : [];
         steps.push({ tool: one.name, args: truncate(args, 200), status: out.status, ...(out.error ? { error: out.error } : {}) });
@@ -79,6 +85,7 @@ function llmFor(username, sdk, { log } = {}) {
       messages: [{ role: "user", content: prompt("QUESTION", question, context, policy.limits) }],
     });
     if (answer.status !== "ok") return { status: answer.status, error: answer.error };
+    if (Llm.grantOf(username) !== policy) return { status: "refused", error: "the grant changed while the model answered" };
     return { status: "ok", text: spoken(answer.text, policy.limits.maxReplyChars), tokens: answer.tokens };
   }
 
@@ -92,6 +99,7 @@ function llmFor(username, sdk, { log } = {}) {
       messages: [{ role: "user", content: `${prompt("QUESTION", question, context, policy.limits)}\n\nOPTIONS:\n${choices.map((choice) => `- ${choice}`).join("\n")}` }],
     });
     if (answer.status !== "ok") return { status: answer.status, error: answer.error };
+    if (Llm.grantOf(username) !== policy) return { status: "refused", error: "the grant changed while the model answered" };
     const said = Llm.ONE_LINE(answer.text, 200).replace(/^[-*"'\s]+|["'.\s]+$/g, "").toLowerCase();
     const choice = choices.find((one) => one.toLowerCase() === said);
     return choice ? { status: "ok", choice, tokens: answer.tokens } : { status: "rejected", text: Llm.ONE_LINE(answer.text, 200), tokens: answer.tokens };

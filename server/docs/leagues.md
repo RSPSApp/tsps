@@ -1816,9 +1816,11 @@ and each item's page. How the echo bosses drop them: [Echo bosses](../../docs/ec
 - **Crystal blessing** (`items/CrystalArmour.plugin.js`): crystal armour's accuracy and damage bonus
   for melee and powered staves, and +20 magic attack and +2% magic damage a piece, which Tumeken's
   shadow multiplies.
-- **Leagues VI only:** the Devil's element's weakness and runes, the crystal blessing and the
-  tecpatl's demonbane are the Demonic Pacts versions (Raging Echoes had other Devil's element and
-  blessing effects), so they apply to a Demonic Pacts character only (`items/EchoItems.js`). The
+- **Per league:** the Devil's element's +30% weakness, the crystal blessing's magic bonuses and the
+  tecpatl's demonbane are the Demonic Pacts versions, so they apply to a Demonic Pacts character
+  only (`items/EchoItems.js`). Raging Echoes and Grid Master have their own (Wiki, past appearances):
+  the Devil's element doubles the weakness a target already has and adds none, and the crystal blessing
+  extends the armour's bonus to melee only (`inRagingEchoes`, `inGridMaster`; tests/echo-equipment-captured.test.cjs). The
   items' own attacks, charges and specials work for whoever holds the item, as the quadrant and the
   tecpatl's double hit already did.
 
@@ -1833,8 +1835,7 @@ and each item's page. How the echo bosses drop them: [Echo bosses](../../docs/ec
   misses; one sceptre charge a use; nothing happening, and nothing spent, with no target the cast
   could attack and reach.
 
-**Not covered:** the Raging Echoes and Grid Master versions of the Devil's element and the crystal
-blessing; the quadrant and the tecpatl's double hit staying open to any character, as they were;
+**Not covered:** the quadrant and the tecpatl's double hit staying open to any character, as they were;
 the Lithic sceptre's flask of fervour rule (the flask's explosions are its own hits here, so no
 charge is taken anyway).
 

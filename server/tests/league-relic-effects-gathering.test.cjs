@@ -99,7 +99,7 @@ function character(name, profile, picks = {}, leagueType = 4) {
   player.setRegistered(true);
   const sender = new Proxy({}, { get: () => () => sender });
   player.getPacketSender = () => sender;
-  player.sendMessage = () => {};
+  player.messages = []; player.sendMessage = (text) => { player.messages.push(text); };
   if (profile === "league") {
     player.setAttribute("league:type", leagueType);
     player.setAttribute("league:relics", picks);
@@ -317,14 +317,17 @@ test("Power Miner: with the pickaxe, a second chance, four ores a rock, ore bank
   const toggle = itemActions.get("Echo pickaxe").Toggle;
   toggle({ player: who.relic });
   assert.equal(who.relic.getAttribute("league:power-miner-mode"), "smelt");
+  assert.equal(who.relic.messages.at(-1), "Your Echo pickaxe will now smelt the ore you mine.", "a mode the recordings don't show keeps our line");
   toggle({ player: who.relic });
   assert.equal(who.relic.getAttribute("league:power-miner-mode"), "cut");
   gather(who.relic, I.IRON_ORE, 1, Skill.MINING, 35);
   assert.equal(banked(who.relic, I.IRON_ORE), 1, "cut only: the ore stays ore");
   toggle({ player: who.relic });
   assert.equal(who.relic.getAttribute("league:power-miner-mode"), "off");
+  assert.equal(who.relic.messages.at(-1), "Your Echo pickaxe will no longer smelt ores into bars and cut gems automatically when mined.", "rsprox 3275 tick 2452");
   toggle({ player: who.relic });
   assert.equal(who.relic.getAttribute("league:power-miner-mode"), "smelt and cut", "round again");
+  assert.equal(who.relic.messages.at(-1), "Your Echo pickaxe will smelt ores into bars and cut gems automatically when mined.", "rsprox 3275 tick 2456");
 
   who.relic.getInventory().deleteNumber(I.ECHO_PICKAXE, 1);
   assert.equal(attempt(who.relic, 0.2), false, "the pickaxe's effects need the pickaxe");
@@ -426,6 +429,7 @@ test("Lumberjack: with the axe, a second chance, logs burnt, fletched or banked 
   assert.equal(gather(who.relic, I.TEAK_LOGS, 1, Skill.WOODCUTTING, 85).stored, 1);
   assert.equal(banked(who.relic, I.TEAK_LOGS), 1, "no shafts from teak: the log is banked");
   toggle({ player: who.relic });
+  assert.equal(who.relic.messages.at(-1), "Your Echo axe will no longer burn or fletch logs when woodcutting.", "rsprox 3275 tick 29719");
   assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 1);
   assert.equal(banked(who.relic, I.LOGS), 1, "off: the log itself is banked");
   assert.equal(gather(who.relic, I.IRON_ORE, 1, Skill.MINING, 35).stored, 0, "not another skill's take");
@@ -481,6 +485,7 @@ test("Animal Wrangler: with the harpoon, any tool, a tick faster, a second chanc
   gather(who.relic, I.BIG_SHARK, 1, Skill.FISHING, 110);
   assert.equal(banked(who.relic, I.BIG_SHARK), 1, "a trophy fish is never cooked");
   itemActions.get("Echo harpoon").Toggle({ player: who.relic });
+  assert.equal(who.relic.messages.at(-1), "Your Echo harpoon will no longer cook fish automatically.", "rsprox 543 tick 394");
   rolls.push(0.2);
   gather(who.relic, I.RAW_SHRIMPS, 1, Skill.FISHING, 10);
   assert.equal(banked(who.relic, I.RAW_SHRIMPS), 2, "off: raw");

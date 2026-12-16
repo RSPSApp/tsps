@@ -1,0 +1,231 @@
+// Run after `yarn build`: node --test tests/deadman-charms-drops.test.cjs
+// Permanent Deadman's charms and global loot table (Wiki: Deadman_Mode#Charms, #Global_loot_table, and the
+// four charm pages), on a world with DeadmanMode:enabled: real players and NPCs, every plugin loaded, drops
+// from the real NpcDrops death path, effects through the combat modifiers the core runs.
+process.env.DISABLE_PLAYER_BOTS = "1";
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { before, after, afterEach, test } = require("node:test");
+require("../dist/Server").Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSession } = require("../dist/net/PlayerSession");
+const Effects = require("../dist/game/content/combat/EquipmentEffects");
+const { HitDamage } = require("../dist/game/content/combat/hit/HitDamage");
+const Loot = require("../plugins/modes/deadman/Loot.DeadmanMode");
+
+const NIMBLENESS = 30676;
+const STOCKPILING = 30679;
+const ACCUMULATION = 30682;
+const VULNERABILITY = 30685;
+const PROTECTION_END = "deadman:protection-end-online";
+const WILDERNESS = [3200, 3700, 0];
+const realRandom = Math.random;
+let core;
+let next = 9800;
+let generated;
+
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  // The world opts in through world.json's pluginConfig; the loader reads it once.
+  PM.pluginConfigCache = { "DeadmanMode:enabled": true };
+  PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  core = PM.getCoreApi();
+  core.ObjectDefinition.init();
+  PM.emitServerStartup({});
+  PM.createApi("DeadmanCharmsTest").onCustomEvent("npc-drops:generated", (event) => { generated?.push(...event.drops); });
+});
+after(() => PM.emitServerShutdown({}));
+afterEach(() => { Math.random = realRandom; generated = undefined; });
+
+/** A real character of `profile`; Deadman ones have used up their protection unless `protectedStill`. */
+function character(t, { profile = "deadman", protectedStill = false } = {}) {
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const player = new Player(new PlayerSession(channel));
+  player.setIndex(next++);
+  player.setUsername(`deadman${next}`);
+  player.setRegistered(true);
+  player.setAttribute("bot-skip-persistence", true);
+  player.needsPlacement = false;
+  player.setLocation(new core.Location(3200, 3200, 0));
+  player.setProfile(profile);
+  if (!protectedStill) player.setAttribute(PROTECTION_END, 0);
+  t.after(() => { player.setRegistered(false); core.TaskManager.cancelTasks(player); });
+  return player;
+}
+
+function monster(id, at) {
+  const npc = new core.NPC(id, new core.Location(...at));
+  npc.setHitpoints(1000);
+  return npc;
+}
+
+/** Kills `npc` as `player` through NpcDrops' real death path and returns the item ids it rolled. */
+function kill(player, npc) {
+  generated = [];
+  PM.emitNpcDeath({ npc, npcId: npc.getId(), killer: player, location: npc.getLocation(), damagers: [player], remains: null });
+  return generated.map((drop) => drop.itemId);
+}
+
+/** Math.random as Loot.DeadmanMode sees it: `mine` in order, then 0.99; everything else rolls 0.5. */
+function lootRolls(...mine) {
+  const queue = [...mine];
+  Math.random = () => (new Error().stack.includes("Loot.DeadmanMode") ? queue.shift() ?? 0.99 : 0.5);
+}
+
+const CHARMS = [NIMBLENESS, STOCKPILING, ACCUMULATION, VULNERABILITY];
+const GRAARDOR = () => monster(core.NpcIdentifiers.GENERAL_GRAARDOR, [3200, 3200, 0]);
+
+test("global table chance is the Wiki's formula", () => {
+  const { tableChance } = Loot._test;
+  assert.equal(tableChance(1, false), 1 / ((1000 + 9801) * 16));
+  assert.equal(tableChance(100, false), 1 / (1000 * 16));
+  assert.equal(tableChance(101, false), 1 / (Math.floor(1187.5 - 101 * 1.875) * 16));
+  assert.equal(tableChance(500, true), 1 / (250 * 4));
+  assert.equal(tableChance(600, false), 1 / (250 * 16));
+});
+
+test("a level 200+ kill can drop a charm; a lower level or a different profile cannot", (t) => {
+  lootRolls(0, 0.3); // charm roll hits, then the second of the four
+  assert.deepEqual(kill(character(t), GRAARDOR()).filter((id) => CHARMS.includes(id)), [STOCKPILING]);
+  lootRolls(0.5);
+  assert.deepEqual(kill(character(t), GRAARDOR()).filter((id) => CHARMS.includes(id)), [], "1/200 missed");
+  lootRolls(0, 0);
+  assert.deepEqual(kill(character(t), monster(core.NpcIdentifiers.HILL_GIANT, [3200, 3200, 0])).filter((id) => CHARMS.includes(id)), [], "level 28 monster");
+  lootRolls(0, 0);
+  assert.deepEqual(kill(character(t, { profile: "main" }), GRAARDOR()).filter((id) => CHARMS.includes(id)), [], "not a Deadman character");
+});
+
+test("a level 100+ monster can drop a tier 5 archaic emblem, 1 in 300, with or without protection", (t) => {
+  const EMBLEM_5 = 12751;
+  const emblems = (player, id) => kill(player, monster(id, [3200, 3200, 0])).filter((item) => item === EMBLEM_5);
+  lootRolls(0.99, 1 / 300 - 1e-9); // the charm roll misses, then the emblem
+  assert.deepEqual(emblems(character(t), core.NpcIdentifiers.GENERAL_GRAARDOR), [EMBLEM_5]);
+  lootRolls(0.99, 1 / 300 + 1e-6);
+  assert.deepEqual(emblems(character(t), core.NpcIdentifiers.GENERAL_GRAARDOR), []);
+  lootRolls(1 / 300 - 1e-9);
+  assert.deepEqual(emblems(character(t, { protectedStill: true }), core.NpcIdentifiers.GENERAL_GRAARDOR), [EMBLEM_5], "protection does not stop emblems");
+  lootRolls(1 / 300 - 1e-9);
+  assert.deepEqual(emblems(character(t), core.NpcIdentifiers.HILL_GIANT), [], "level 28");
+  lootRolls(0, 0, 0);
+  assert.deepEqual(emblems(character(t, { profile: "main" }), core.NpcIdentifiers.GENERAL_GRAARDOR), [], "not a Deadman character");
+});
+
+test("PvP protection stops charms and the weapon table; an instance does too", (t) => {
+  lootRolls(0, 0, 0, 0);
+  assert.deepEqual(kill(character(t, { protectedStill: true }), GRAARDOR()).filter((id) => CHARMS.includes(id)), []);
+  const instanced = character(t);
+  instanced.getPrivateArea = () => ({});
+  lootRolls(0, 0);
+  assert.deepEqual(kill(instanced, GRAARDOR()).filter((id) => CHARMS.includes(id)), []);
+});
+
+test("the Wilderness global table: weapons by eighths, only in the Wilderness", (t) => {
+  // A level 28 Hill Giant: table chance 1/((1000+5184)*16) -> roll 0 hits; weapon roll picks by weight out of 8.
+  const picks = [[0.05, 22622, 1], [0.2, 22613, 1], [0.3, 22610, 1], [0.45, 22647, 1], [0.6, 22636, 50], [0.9, 22634, 50]];
+  for (const [draw, itemId] of picks) {
+    lootRolls(0, draw);
+    assert.ok(kill(character(t), monster(core.NpcIdentifiers.HILL_GIANT, WILDERNESS)).includes(itemId), `draw ${draw}`);
+  }
+  lootRolls(0.5);
+  assert.ok(!kill(character(t), monster(core.NpcIdentifiers.HILL_GIANT, WILDERNESS)).includes(22622), "chance missed");
+  lootRolls(0, 0.05);
+  assert.ok(!kill(character(t), monster(core.NpcIdentifiers.HILL_GIANT, [3200, 3200, 0])).includes(22622), "Lumbridge is not the Wilderness");
+});
+
+test("a boss Slayer task monster rolls the table four times as often as other monsters", (t) => {
+  // Callisto is level 470: 1/(floor(1187.5-881.25)*4) = 1/1224 boss, 1/4896 as a regular monster. His loot is placed by
+  // the Wilderness bosses' own path, so the roll hook is driven with his real NPC.
+  const drawn = (id, draw) => {
+    lootRolls(0.5, draw, 0);
+    const drops = [];
+    Loot._test.roll({ player: character(t), npc: monster(id, WILDERNESS), drops });
+    return drops.some((drop) => drop.itemId === 22622);
+  };
+  assert.equal(drawn(core.NpcIdentifiers.CALLISTO, 1 / 1224 - 1e-9), true);
+  assert.equal(drawn(core.NpcIdentifiers.CALLISTO, 1 / 1224 + 1e-6), false);
+});
+
+test("Vulnerability: +50% accuracy against monsters only, 25% less monster damage, 10% heal, x5 thralls", (t) => {
+  const p = character(t);
+  const npc = GRAARDOR();
+  p.getCombat().setTarget(npc);
+  assert.equal(Effects.applyMeleeAttackAccuracyModifiers(p, 100), 100, "no charm");
+  p.getInventory().add(new core.Item(VULNERABILITY), false);
+  assert.equal(Effects.applyMeleeAttackAccuracyModifiers(p, 100), 150);
+  assert.equal(Effects.applyRangedAttackAccuracyModifiers(p, 100), 150);
+  assert.equal(Effects.applyMagicAttackAccuracyModifiers(p, 100), 150);
+  const other = character(t);
+  p.getCombat().setTarget(other);
+  assert.equal(Effects.applyMeleeAttackAccuracyModifiers(p, 100), 100, "against a player");
+  const hit = new HitDamage(40, 0);
+  Effects.applyIncomingDamageModifiers(p, hit, { attacker: npc });
+  assert.equal(hit.getDamage(), 30);
+  const pvp = new HitDamage(40, 0);
+  Effects.applyIncomingDamageModifiers(p, pvp, { attacker: other });
+  assert.equal(pvp.getDamage(), 40);
+  const thrall = { player: p, maxHit: 3 };
+  PM.emitCustomEvent("magic:thrall-max-hit", thrall);
+  assert.equal(thrall.maxHit, 15);
+  p.getSkillManager().setMaxLevel(core.Skill.HITPOINTS, 30);
+  p.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 10);
+  p.setHitpoints(10);
+  PM.emitCombatHitResolved({ attacker: p, target: npc, hit: { getTotalDamage: () => 45 } });
+  assert.equal(p.getHitpoints(), 14, "10% of 45 rounds down to 4");
+});
+
+test("a charm in a looting bag in the inventory works; one in the bank does not", (t) => {
+  const p = character(t);
+  const bag = new core.Item(core.ItemIdentifiers.LOOTING_BAG);
+  bag.setMetaValue("lootingBag", [{ id: VULNERABILITY, amount: 1 }]);
+  p.getInventory().add(bag, false);
+  p.getCombat().setTarget(GRAARDOR());
+  assert.equal(Effects.applyMeleeAttackAccuracyModifiers(p, 100), 150);
+  const none = character(t);
+  none.getCombat().setTarget(GRAARDOR());
+  assert.equal(Effects.applyMeleeAttackAccuracyModifiers(none, 100), 100);
+});
+
+test("Nimbleness: no run energy drain and no natural Prayer drain, only for a Deadman character holding it", (t) => {
+  const p = character(t);
+  assert.equal(Effects.applyRunEnergyDrainModifiers(p, 7), 7);
+  assert.equal(Effects.applyPrayerDrainRateModifiers(p, 12), 12);
+  p.getInventory().add(new core.Item(NIMBLENESS), false);
+  assert.equal(Effects.applyRunEnergyDrainModifiers(p, 7), 0);
+  assert.equal(Effects.applyPrayerDrainRateModifiers(p, 12), 0);
+  const main = character(t, { profile: "main" });
+  main.getInventory().add(new core.Item(NIMBLENESS), false);
+  assert.equal(Effects.applyRunEnergyDrainModifiers(main, 7), 7);
+});
+
+test("Accumulation triples a gathered resource, Stockpiling notes it into the inventory", (t) => {
+  const { LOGS } = core.ItemIdentifiers;
+  const gather = (p, request) => { const sent = { player: p, itemId: LOGS, amount: 1, stored: 0, skill: core.Skill.WOODCUTTING, xp: 25, ...request }; PM.emitCustomEvent("storage:gather", sent); return sent; };
+  const plain = character(t);
+  assert.equal(gather(plain, {}).stored, 0, "no charm: the skill delivers the log itself");
+  const acc = character(t);
+  acc.getInventory().add(new core.Item(ACCUMULATION), false);
+  const tripled = gather(acc, {});
+  assert.equal(tripled.stored, 0, "the first log is still the skill's");
+  assert.equal(acc.getInventory().getAmount(LOGS), 2, "two extra logs");
+  const stock = character(t);
+  stock.getInventory().add(new core.Item(STOCKPILING), false);
+  const noted = gather(stock, {});
+  assert.equal(noted.stored, 1, "the skill delivers nothing more");
+  assert.equal(stock.getInventory().getAmount(core.ItemDefinition.forId(LOGS).getNoteId()), 1);
+  assert.equal(stock.getInventory().getAmount(LOGS), 0);
+  const both = character(t);
+  both.getInventory().add(new core.Item(ACCUMULATION), false);
+  both.getInventory().add(new core.Item(STOCKPILING), false);
+  gather(both, {});
+  assert.equal(both.getInventory().getAmount(core.ItemDefinition.forId(LOGS).getNoteId()), 3);
+  const main = character(t, { profile: "main" });
+  main.getInventory().add(new core.Item(ACCUMULATION), false);
+  gather(main, {});
+  assert.equal(main.getInventory().getAmount(LOGS), 0, "not a Deadman character");
+  const farming = character(t);
+  farming.getInventory().add(new core.Item(ACCUMULATION), false);
+  gather(farming, { skill: core.Skill.COOKING });
+  assert.equal(farming.getInventory().getAmount(LOGS), 0, "only Mining, Woodcutting and Fishing");
+});

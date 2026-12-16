@@ -129,9 +129,16 @@ The free starting sigil (`deadman:grant-starter-sigil`) does not sell back. The 
 
 ## Built effects
 
-`sigils/Effects.Sigils.js` (through the combat damage hook; an attuned sigil held in the inventory or bank is active): Consistency +1 on every landed hit,
-Aggression +10% dealt and +5% taken, Resistance 25% and Titanium 60% less damage from monsters (not from players). Accuracy, defence-roll,
-regeneration, speed, Restoration, Pious Protection, Rampage, the starter sigils' procs and the activated sigils are not built yet.
+The numbers below are Deadman: Annihilation's (the Wiki's Annihilation row of each Sigil page); the tables above are the Armageddon values of SIGILS.md
+and differ (Aggression has no damage taken penalty here). `sigils/Effects.Sigils.js`; an attuned sigil held in the inventory or bank is active:
+
+- Damage: Consistency +1 on a landed hit; Aggression +10%; Rampage +7% damage and accuracy a count (alternate combat styles, up to 2, same style or 6 idle seconds resets; not with Aggression);
+  Restoration heals 10% of a landed hit rounded up (not specials); Resistance 25% and Titanium 60% less from monsters (the better one only);
+  Pious Protection 35% less with the matching protection prayer, 5% more with a wrong one.
+- Accuracy (the attack roll): Deft Strikes +30% and Meticulousness +75% against monsters; Adroit 1% per missing hitpoint, 2% at or below 20 hitpoints.
+- Speed: Swashbuckler, Gunslinger, Arcane Swiftness take 1 tick off a melee, ranged or magic attack speed above 4.
+- Not built: the starter sigils' procs, Rigorous Ranger/Meticulous Mage (ammo and rune saving, flat accuracy), Barrows, Fortification (needs the defence bonus, not the roll), Lightbearer
+  (special regeneration), Binding, the activated sigils. Restoration does not tell multi-target hits from single ones. Precision, Rampart, Resilience and Binding have no Annihilation row on the Wiki.
 
 ## Coming later
 

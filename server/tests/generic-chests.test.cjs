@@ -199,6 +199,27 @@ test("a walked-up Open whose chest another player opened during the arrive delay
   assert.deepEqual(a.varbits.filter(([id]) => id === BUSY_VARBIT), []);
 });
 
+test("the gold chest opens to chestopengold and shuts back (#8022)", () => {
+  const GOLD = [2668, 3323, 0];
+  const CLOSED_GOLD = 376; // chestclosedgold
+  const OPEN_GOLD = 379; // chestopengold
+  core.RegionManager.loadMapFiles(GOLD[0], GOLD[1]);
+  const at = new core.Location(...GOLD);
+  const has = (id) => core.MapObjects.get(id, at, null) != null;
+  assert.ok(has(CLOSED_GOLD), "chestclosedgold at 2668,3323");
+  const { player, messages, animations, sounds } = actor(GOLD[0], GOLD[1] - 1);
+  const goldClick = (id, option) => new ObjectActionPacketListener().executeAction(player, id, GOLD[0], GOLD[1], option);
+  goldClick(CLOSED_GOLD, 1);
+  assert.ok(until(() => has(OPEN_GOLD)), "the open gold chest");
+  assert.ok(animations.includes(536) && sounds.some(([id]) => id === 52), "human_openchest and chest_open");
+  goldClick(OPEN_GOLD, 2);
+  assert.ok(until(() => messages.length > 0));
+  assert.deepEqual(messages, ["You search the chest but find nothing."]);
+  goldClick(OPEN_GOLD, 3);
+  assert.ok(until(() => has(CLOSED_GOLD)), "shut again");
+  assert.equal(has(OPEN_GOLD), false);
+});
+
 test("the Varrock chest opens, is searched and shuts as rsprox 3220 recorded (t1134-1139)", () => {
   const { player, messages, animations, sounds } = actor(VARROCK_CHEST[0] - 1, VARROCK_CHEST[1]);
   tick(2);

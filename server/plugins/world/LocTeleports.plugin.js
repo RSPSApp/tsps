@@ -3,7 +3,7 @@
  * close, played as live OSRS does (docs/loc-teleports.md):
  * - plugins/world/data/loc-teleports.json: where a loc placement takes the player
  *   (scripts/sync-loc-teleports.cjs writes it from the rsprox capture database);
- * - plugins/world/data/loc-swaps.json: trapdoors and household drawers whose Open/Close swaps the loc
+ * - plugins/world/data/loc-swaps.json: trapdoors, household drawers and cupboards whose Open/Close swaps the loc
  *   for its other state (and an open drawer's Search, which only answers "The drawers are empty."),
  *   and (`toggles`) per-player multiloc trapdoors whose Open/Close sets the varbit showing the other
  *   state, kept across logins (Evil Dave's cellar trapdoor).
@@ -93,8 +93,20 @@ function loadEntries() {
   return new Map(readDefinitions("loc-teleports.json").locs.map((entry) => [keyOf(entry.x, entry.y, entry.z, entry.op), entry]));
 }
 
+/** A swap row's key: "id:op", or "id:op@x,y,z" for a row that is one placement's alone (`at`). */
+function swapKey(id, op, at = null) {
+  return at ? `${id}:${op}@${at[0]},${at[1]},${at[2]}` : `${id}:${op}`;
+}
+
 function loadSwaps() {
-  return new Map(readDefinitions("loc-swaps.json").swaps.map((swap) => [`${swap.id}:${swap.op}`, swap]));
+  return new Map(readDefinitions("loc-swaps.json").swaps.map((swap) => [swapKey(swap.id, swap.op, swap.at), swap]));
+}
+
+/** The swap for this click: the placement's own row first (locked drawers), else the loc's. */
+function swapFor(object, op) {
+  const location = object.getLocation();
+  return swaps.get(swapKey(object.getId(), op, [location.getX(), location.getY(), location.getZ()]))
+    ?? swaps.get(swapKey(object.getId(), op));
 }
 
 function loadToggles() {
@@ -393,7 +405,7 @@ function swapLoc(player, object, swap) {
  */
 function answerStates(request) {
   if (!request || !Array.isArray(request.states)) return;
-  const row = swaps.get(`${request.objectId}:${request.clickType}`);
+  const row = swaps.get(swapKey(request.objectId, request.clickType));
   if (!row || row.becomes != null) return;
   for (const swap of swaps.values()) {
     if (swap.id === request.objectId && swap.becomes != null && !request.states.includes(swap.becomes)) request.states.push(swap.becomes);
@@ -609,7 +621,7 @@ function play(player, object, clickType) {
     travel(player, entry, destination);
     return true;
   }
-  const swap = object ? swaps.get(`${object.getId()}:${clickType}`) : null;
+  const swap = object ? swapFor(object, clickType) : null;
   if (!swap) return false;
   swapLoc(player, object, swap);
   return true;

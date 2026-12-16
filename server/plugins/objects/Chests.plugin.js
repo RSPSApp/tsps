@@ -25,6 +25,7 @@ const GENERIC_CLOSED = /^chestclosed(?:_|$)/;
 /** Closed and open locs of household chests outside the chestclosed family (cache gamevals). */
 const MORE_PAIRS = [
   ["fai_varrock_chest_closed", "fai_varrock_chest_open"], // 5108, 5109
+  ["chestclosedgold", "chestopengold"], // 376, 379; issue 8022 (chestclosedgold_noop 34942 stays inert)
   ["burgh_chest_closed", "burgh_chest_open"], // 12768, 12769; Burgh.InAidOfTheMyreque.js answers its Search
 ];
 

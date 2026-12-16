@@ -16,8 +16,7 @@
  *   either ("any of"), or `{ all: [units] }` (every one worn together: a Barrows set); every equip kind understands all three, and `count` on a plain `equip` is the
  *   stack size the item must be worn with ("a stack of at least 100 Black Chinchompas").
  * - `produce { items, count }`: that many of the items made or gathered, whatever the skill:
- *   `skills:produced` { itemId, amount } (cooking, crafting, fletching, herblore, smithing; a relic's
- *   own processing, `kind` "hotfoot", counts only toward tasks with no place, area, worn item or tool: `unbound`),
+ *   `skills:produced` { itemId, amount } (cooking, crafting, fletching, herblore, smithing),
  *   `fishing:success` { itemId }, `woodcutting:success` { logId, logAmount? }, `mining:success` { itemId, amount? } and
  *   `runecrafting:success` { runeId, rolls, amountPerEssence }.
  * - `hunt { npcs, count }`: creatures caught, `hunter:success` { npcId }.
@@ -101,7 +100,7 @@
  *
  * - `chop-logs { count }`: any logs chopped (`woodcutting:success` giving an item named "... logs");
  *   `cook { count }`: anything cooked on a fire or range (`skills:produced` of kind "cook"), or by
- *   Hotfoot as it is caught (kind "hotfoot", each fish, toward `unbound` tasks only).
+ *   Hotfoot as it is caught (kind "hotfoot", each fish).
  *   `prayer { any: true }` takes whichever prayer is switched on.
  *
  * - `enter { place }`: the player inside one of the catalog's named places (its boxes, zones).
@@ -202,25 +201,11 @@ function progressOf(player) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
 
-/**
- * A relic's own processing of what is gathered (Hotfoot's cooked fish and smelted bars, `skills:produced`
- * kind "hotfoot") counts toward a task like the skill's own product, except a task tied to a place, an area,
- * a worn item or a tool: those the relic does not do for the player (players' reports, Leagues VI).
- */
-const RELIC_PROCESSED = new Set(["hotfoot"]);
-
-function unbound(task) {
-  const trigger = task.trigger;
-  return trigger.place === undefined && trigger.area === undefined && !trigger.wearing && !trigger.wearingAll
-    && !trigger.near && !trigger.inside && !trigger.outside && !trigger.tools;
-}
-
-/** `amount` toward each open task of `kind` that accepts `name` (and `only`, if given); a task that reaches its count completes. */
-function count(player, kind, name, amount = 1, only = null) {
+/** `amount` toward each open task of `kind` that accepts `name`; a task that reaches its count completes. */
+function count(player, kind, name, amount = 1) {
   const type = Common.leagueOf(player);
   if (type === null || !(amount > 0)) return;
-  const tasks = indexOf(type)[kind].get(key(name));
-  countTasks(player, type, only && tasks ? tasks.filter(only) : tasks, amount);
+  countTasks(player, type, indexOf(type)[kind].get(key(name)), amount);
 }
 
 /** `amount` toward each of `tasks` still open (and done in its area); the ones reaching their count complete. */
@@ -488,8 +473,8 @@ function equipmentChanged({ player }) {
   if (player) checkWorn(player);
 }
 
-function produced({ player, itemId, amount, kind }) {
-  if (player) count(player, "produce", itemName(itemId), Number(amount ?? 1), RELIC_PROCESSED.has(kind) ? unbound : null);
+function produced({ player, itemId, amount }) {
+  if (player) count(player, "produce", itemName(itemId), Number(amount ?? 1));
 }
 
 /** One per catch or ore, or the amount a roll gave (`mining:success` { amount }: 1-3 blessed bone shards a swing, each one counts). */
@@ -893,10 +878,9 @@ function onEvent(kind) {
     const accepts = EVENT_KINDS.get(kind);
     // A tree or station can lie across a place boundary from the adjacent player.
     const location = kind === "chop-logs" ? event.location : event.stationLocation;
-    // A relic's processing: each item it made, and only toward tasks tied to no place, area, worn item or tool.
-    const relic = RELIC_PROCESSED.has(event.kind);
-    const tasks = (indexOf(type).events.get(kind) ?? []).filter((task) => accepts(task.trigger, event) && (!relic || unbound(task)));
-    countTasks(player, type, tasks, relic ? Math.max(1, Number(event.amount) || 1) : 1, location);
+    // Hotfoot's cooking (`skills:produced` kind "hotfoot") counts each fish it cooked.
+    const amount = event.kind === "hotfoot" ? Math.max(1, Number(event.amount) || 1) : 1;
+    countTasks(player, type, (indexOf(type).events.get(kind) ?? []).filter((task) => accepts(task.trigger, event)), amount, location);
   };
 }
 

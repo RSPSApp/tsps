@@ -14,12 +14,11 @@
 const Common = require("./Common.DeadmanMode");
 const Zones = require("./Zones.DeadmanMode");
 
-const SKULL_SECONDS = 5 * 60;
-
 module.exports = function attach(api) {
   if (!Common.enabled(api)) return;
   api.onCustomEvent("combat:pvp-skull-seconds", (request) => {
-    if (Common.participant(request.player)) request.seconds = SKULL_SECONDS;
+    const { skullSeconds } = Common.iteration(); // data/iterations.json
+    if (skullSeconds && Common.participant(request.player)) request.seconds = skullSeconds;
   });
   api.onCustomEvent("looting-bag:usable", (request) => {
     if (!Common.participant(request.player)) return;

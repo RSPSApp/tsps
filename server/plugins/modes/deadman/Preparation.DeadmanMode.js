@@ -119,7 +119,8 @@ module.exports = function attach(pluginApi) {
   if (pluginApi.getPluginConfig("DeadmanMode:enabled", false) !== true) return;
   api = pluginApi;
   // The experience gate (Experience.DeadmanMode) fails closed for non-Deadman profiles; installed before claiming a profile.
-  require("./Experience.DeadmanMode")(api);
+  // The XP rates are the permanent world's; the seasonal iterations have per-bracket tables, not built.
+  if (require("./Common.DeadmanMode").includes("Experience", api)) require("./Experience.DeadmanMode")(api);
   api.onCanAttack(blockUnfinishedPlayerCombat);
   api.onCustomEvent("skills:can-set-level", blockUnqualifiedStatSetting);
   api.onCustomEvent("presets:can-use", blockUnqualifiedPresets);

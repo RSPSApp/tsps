@@ -30,5 +30,6 @@ module.exports = {
     require("./deadman/Guards.DeadmanMode")(api);
     require("./deadman/Marks.DeadmanMode")(api);
     require("./deadman/Pickpocket.DeadmanMode")(api);
+    require("./deadman/Shortcuts.DeadmanMode")(api);
   },
 };

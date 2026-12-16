@@ -12,12 +12,13 @@ The plugin lives under `areas/` so that its door and ladder handlers run before 
 - **Animation room:** a plain full helm, platebody and platelegs of one metal on a magical animator becomes animated armour.
   - The summoning, as in rsprox recording 3276 (rev 234, world 683; the recorder animated mithril armour four times, from ticks 1765, 1804, 1895 and 1938). Counting from the click:
     - Tick 0: the player bends down (seq 827) and the set goes. A message box reads "You place your armour on the platform where it disappears..." over an empty second line, with no "Click here to continue". Sound 2234 plays 10 cycles in.
-    - Tick 1: the box adds "The animator hums; something appears to be working..." and sound 1909 plays. The player moves 2 tiles back (north), drawn as a 60-cycle backwards walk (seq 820) still facing the animator.
-    - Tick 2: sound 1904.
+    - Tick 1: the box adds "The animator hums; something appears to be working..." and sound 1909 plays. The player moves 1, 2 or 3 tiles back (north) at random, drawn as a 60-cycle backwards walk (seq 820) to the landing tile, still facing the animator.
+    - Tick 2: sound 1904, and the animator itself animates (seq 4161), seen by everyone nearby.
     - Tick 3: the armour rises on the animator (seq 4166), with a hint arrow on it.
     - Tick 4: it steps one tile off the animator saying "I'm ALIVE!", and the box closes.
     - Tick 5: it attacks.
     - The player is held until tick 5: in the fourth summon, food clicked from tick 2 was eaten on tick 5. Here that is a full animation stall (`Combat.setAnimationStall`), which holds clicks for its end.
+    - The step back's distance and the animator's animation were checked in the review of RSPSApp/tsps#8120 against 247 summons in rev 242/243 recordings: they landed 1, 2 and 3 tiles back 82, 84 and 81 times, and the animator animated in all of them. Recording 3276's four landed 2, 2, 1 and 1 tiles back.
   - The armour fights to the end and never retreats. Live stopped it retreating on 24 August 2017: "Animated suits of armour within the Warriors' Guild will no longer retreat" (Update:Remember username, tooltips, and Wilderness Wars!, Wiki rev 11842814; the Animated … Armour pages list the change, e.g. Animated Bronze Armour rev 15421124). In each of the recording's four fights the armour never moved away, and fought on until it died, its health bar down to 4 of 30 or below at the end.
   - It drops tokens and the armour from `npc-drops.json`. Bronze pieces each come back 9 times in 10 (a correction in `NpcDrops`), iron loses its legs 1 time in 10, and steel its helm 1 time in 10.
   - Armour left alive for five minutes, or whose owner dies or logs out, goes to Shanomi. Her "armour disappeared" transcript gives it back.
@@ -58,7 +59,7 @@ These need checking against live OSRS:
   - A fall deals "up to 4" damage (both pages); here 2-4.
   - Here running drops the stack; neither page says so.
 - **The shot put's fumbles:** neither Wiki page says how often a failed throw hits the Ref rather than the toe, so it is even here. The shot's flight to the Ref, timed as a throw's, has no source.
-- **The animator's step back in summons 3 and 4 of recording 3276:** the player moved only one tile back, under the same two-tile slide, for no reason the recording shows. Here it is always two tiles, as in summons 1 and 2.
+- **The animator's varbits:** the review of RSPSApp/tsps#8120 found that live also sets varbits `warguild_armour_type` (2251) on tick 3 and `busy` (12393) on ticks 1-3 of a summon. Nothing visible is known to read them, so they aren't sent here.
 - **Messages with no Wiki source:**
   - Ghommal's refusal at the door, and Lorelai's at her locked door (Near-Reality's lines).
   - The heavy door's Strength message.

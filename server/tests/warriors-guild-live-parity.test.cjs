@@ -1,9 +1,10 @@
 // Run after `yarn build`: node --test tests/warriors-guild-live-parity.test.cjs
 // The Warriors' Guild against live and the Wiki.
 // - The animator's summoning follows rsprox recording 3276 (rev 234, four summons). The message box comes in two steps
-//   without "Click here to continue". The sounds play on ticks 0-2, and the player steps back two tiles on tick 1. The
-//   armour rises on the animator on tick 3, steps off with "I'm ALIVE!" on tick 4 (the box closing) and attacks on
-//   tick 5, the player held until then.
+//   without "Click here to continue". The sounds play on ticks 0-2, the player steps back 1-3 tiles at random on tick
+//   1, and the animator animates on tick 2. The armour rises on the animator on tick 3, steps off with "I'm ALIVE!" on
+//   tick 4 (the box closing) and attacks on tick 5, the player held until then. The step back's distance and the
+//   animator's animation follow the 247 rev 242/243 summons counted in the review of RSPSApp/tsps#8120.
 // - Animated armour never retreats: live stopped it on 24 August 2017, and the recording's four fights went to the end.
 // - A failed shot put lands on the thrower's toe or hits the lane's Ref, who calls out overhead (Warriors' Guild rev
 //   15435047, Transcript:Ref rev 15242058); either way it costs the energy and gives no XP.
@@ -26,6 +27,7 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
+  core.RegionManager.init();
   Guild = require("../plugins/areas/warriors-guild/Common.WarriorsGuild");
   Animator = require("../plugins/areas/warriors-guild/Animator.WarriorsGuild");
   ShotPut = require("../plugins/areas/warriors-guild/ShotPut.WarriorsGuild")._test;
@@ -90,6 +92,21 @@ const MESSAGE_BOX_CONTINUE = (229 << 16) | 4;
 const PLACED = "You place your armour on the platform where it disappears...";
 const HUMS = "The animator hums; something appears to be working...";
 
+/** The animator loc itself, with the animations it plays recorded by tick. */
+function animatorObject(t) {
+  core.RegionManager.loadMapFiles(ANIMATOR.x, ANIMATOR.y);
+  const object = core.MapObjects.get(core.ObjectIdentifiers.MAGICAL_ANIMATOR, new core.Location(ANIMATOR.x, ANIMATOR.y, ANIMATOR.z), null);
+  assert.ok(object, "the animator is on the map");
+  const played = [];
+  t.mock.method(object, "performAnimation", (animation) => played.push([tick, animation.getId()]));
+  return { object, played };
+}
+
+/** Rolls the step back's distance: Guild.random(1, 3) with Math.random() at `roll`. */
+function rollStepBack(t, roll) {
+  return t.mock.method(Math, "random", () => roll);
+}
+
 function ownedNpcs(p) {
   return [...core.World.getAddNPCQueue(), ...core.World.getNpcs()].filter((npc) => npc && npc.getOwner?.() === p);
 }
@@ -107,12 +124,13 @@ function registerArmour(t, p) {
   return armour;
 }
 
-test("animating mithril armour plays out as live's: box, sounds, the step back, the rising, the first words, the attack", (t) => {
+test("animating mithril armour plays out as live's: box, sounds, the step back, the animator, the rising, the first words, the attack", (t) => {
   const { p, sent } = actor(t, ANIMATOR.x, ANIMATOR.y + 1, ANIMATOR.z);
+  const { object, played } = animatorObject(t);
   const I = core.ItemIdentifiers;
   [I.MITHRIL_FULL_HELM, I.MITHRIL_PLATEBODY, I.MITHRIL_PLATELEGS].forEach((id, slot) => p.getInventory().setItem(slot, new core.Item(id, 1)));
   tick = 0;
-  Animator._test.useAnimator({ player: p, location: ANIMATOR });
+  Animator._test.useAnimator({ player: p, location: ANIMATOR, object });
 
   // Tick 0: the armour goes onto the platform.
   assert.deepEqual(sent.animations.map((a) => [a.tick, a.id]), [[0, 827]], "human_pickupfloor");
@@ -125,8 +143,10 @@ test("animating mithril armour plays out as live's: box, sounds, the step back, 
   assert.deepEqual(sent.chat.map((c) => c.text), [`${PLACED}  `], "live's chat line ends in two spaces");
   assert.equal(p.getCombat().isAnimationStalled(), true, "the player is held");
 
-  // Tick 1: the second line and a hum; the player steps back two tiles, walking backwards facing the animator.
+  // Tick 1: the second line and a hum; the player steps back (two tiles on this roll), walking backwards facing the animator.
+  const roll = rollStepBack(t, 0.5);
   advance();
+  roll.mock.restore();
   assert.deepEqual(box(1), [`${PLACED}<br>${HUMS}`]);
   assert.deepEqual(continueText(1), [""]);
   assert.deepEqual(sent.chat.at(-1), { tick: 1, text: `${PLACED} ${HUMS}` });
@@ -140,9 +160,12 @@ test("animating mithril armour plays out as live's: box, sounds, the step back, 
     "60 cycles, facing south, human_walk_b");
   assert.equal(ownedNpcs(p).length, 0, "nothing has risen yet");
 
-  // Tick 2: another sound.
+  assert.deepEqual(played, [], "the animator is still");
+
+  // Tick 2: another sound, and the animator animates.
   advance();
   assert.deepEqual(sent.sounds.at(-1), { tick: 2, id: 1904, delay: 0 });
+  assert.deepEqual(played, [[2, 4161]], "warguild_arm_anim");
   assert.equal(ownedNpcs(p).length, 0);
 
   // Tick 3: the armour rises on the animator, hinted.
@@ -171,6 +194,25 @@ test("animating mithril armour plays out as live's: box, sounds, the step back, 
   assert.equal(armour.getCombat().getTarget(), p);
   assert.equal(p.getCombat().isAnimationStalled(), false);
   assert.equal(p.isDelayed(), false);
+  assert.deepEqual(played, [[2, 4161]], "the animator animates once");
+});
+
+test("the step back is 1, 2 or 3 tiles at random, and the slide ends where the player lands", (t) => {
+  const I = core.ItemIdentifiers;
+  for (const [roll, tiles] of [[0, 1], [0.5, 2], [0.99, 3]]) {
+    const { p } = actor(t, ANIMATOR.x, ANIMATOR.y + 1, ANIMATOR.z);
+    t.after(() => Animator._test.animated.delete(p));
+    [I.BRONZE_FULL_HELM, I.BRONZE_PLATEBODY, I.BRONZE_PLATELEGS].forEach((id, slot) => p.getInventory().setItem(slot, new core.Item(id, 1)));
+    Animator._test.useAnimator({ player: p, location: ANIMATOR });
+    const mocked = rollStepBack(t, roll);
+    advance();
+    mocked.mock.restore();
+    assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [ANIMATOR.x, ANIMATOR.y + 1 + tiles], `${tiles} back on a roll of ${roll}`);
+    const slide = p.getForceMovement();
+    assert.deepEqual([slide.getEnd().getX(), slide.getEnd().getY()], [0, tiles], "the slide is as long as the step");
+    assert.equal(slide.getReverseSpeed(), 60, "over 60 cycles whatever the distance");
+    core.TaskManager.cancelTasks(p);
+  }
 });
 
 test("animated armour never retreats, even at 1 Hitpoint", (t) => {

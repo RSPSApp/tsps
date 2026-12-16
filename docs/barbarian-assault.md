@@ -200,8 +200,12 @@ floor drop would leave an untracked copy behind.
 - A gamble's refusals are ours, because the Wiki gives no lines: a missing Queen kill,
   wave or role points, or a full inventory refuses it before any points are spent.
   A low or medium gamble needs one free slot; a high one needs two, because it can add
-  a clue. The role pays and the prize is handed over when the role is chosen, before
-  the reveal plays, so closing the chat early loses nothing.
+  a clue. A held stack that one of the tier's prizes could push past 2,147,483,647
+  refuses it the same way, because `Inventory.adds` would cut that prize short. Every
+  row is checked before the roll, so a refusal never depends on what would have been
+  rolled and a full stack can't be used to skip a row for free. The role pays and the
+  prize is handed over when the role is chosen, before the reveal plays, so closing the
+  chat early loses nothing.
 - The Wiki has no reply for resetting a wave above 1; ours is the game message "Your
   current wave has been reset to one."
 

@@ -15,7 +15,10 @@
  * - The role pays, the item is rolled and handed over, and the count goes up when the role is
  *   chosen; the reveal and the box follow, so closing the chat early loses nothing.
  * - A full inventory refuses before any points are spent: one free slot for a low or medium
- *   gamble, two for a high one (its drop and a clue).
+ *   gamble, two for a high one (its drop and a clue). So does a held stack that one of the
+ *   tier's prizes could push past 2,147,483,647, where `Inventory.adds` would cut the prize
+ *   short. Every row is checked before the roll, so a refusal never depends on what would have
+ *   been rolled and a full stack can't be used to skip a row for free.
  * - The refusals reuse the shop's wording where there is one ("You don't have enough inventory
  *   space.", as Pest Control's and the generic shops'), else name the missing requirement.
  */
@@ -145,6 +148,18 @@ function rollTable(tier, random = Math.random) {
   return { entry: table[Math.min(table.length - 1, Math.floor(random() * table.length))], rare: false };
 }
 
+/**
+ * Whether some prize the tier can hand over would not fit whole, such as a row's highest amount
+ * on top of a stack already near 2,147,483,647. Checked for every row (and the high table's
+ * rares) before the roll, so the answer is the same whatever would have been rolled.
+ */
+function overflows(player, tier) {
+  const inventory = player.getInventory?.();
+  if (typeof inventory?.getAddableAmount !== "function") return false;
+  const entries = tier === "high" ? [...RARES, ...TABLES.high] : TABLES[tier];
+  return entries.some((entry) => inventory.getAddableAmount(new core.Item(delivered(entry), entry.highest)) < entry.highest);
+}
+
 /** Why the gamble can't happen now, or null. `role` undefined asks whether any role could pay. */
 function refusal(player, tier, role) {
   const rules = TIERS[tier];
@@ -163,6 +178,7 @@ function refusal(player, tier, role) {
     return { reason: "points", message: `You need ${rules.cost} ${data.ROLE_LABEL[role]} Honour Points for a ${tier} gamble.` };
   }
   if ((player.getInventory?.()?.getFreeSlots?.() ?? 0) < rules.slots) return { reason: "space", message: SPACE_REFUSAL };
+  if (overflows(player, tier)) return { reason: "space", message: SPACE_REFUSAL };
   return null;
 }
 
@@ -279,5 +295,5 @@ function attach(pluginApi) {
 module.exports = {
   TIERS, TABLES, RARES, LOGGED, PENANCE_PET_ITEM_ID, PET_CHANCE, CLUE_CHANCE, RARE_CHANCE,
   PROMPT, ROLE_OPTIONS, OPENING, REVEALS, QUEEN_REFUSAL, SPACE_REFUSAL,
-  attach, gamble, choose, offer, reveal, refusal, rollTable, delivered, boxText,
+  attach, gamble, choose, offer, reveal, refusal, overflows, rollTable, delivered, boxText,
 };

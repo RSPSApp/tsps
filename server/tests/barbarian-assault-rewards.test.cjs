@@ -303,6 +303,50 @@ test("a full inventory refuses a gamble before any points go: one free slot for 
   assert.equal(Points.points(g.player, ATTACKER), 4600);
 });
 
+test("a held stack a prize could push past 2,147,483,647 refuses the gamble before the roll and before any points go", (t) => {
+  // Review of #8010: Inventory.adds caps a stack at 2,147,483,647, so a paid prize could be cut short.
+  const MAX = 2147483647;
+  const COINS = core.ItemIdentifiers.COINS;
+  const rowDraw = (item) => (Gambles.TABLES.low.findIndex((entry) => entry.item === item) + 0.5) / 32;
+  const coal = Gambles.delivered(Gambles.TABLES.low.find((entry) => entry.item === "COAL"));
+  const player = (t, points, item, held) => {
+    const f = fixture(t);
+    Points.setWave(f.player, 3);
+    Points.setPoints(f.player, ATTACKER, points);
+    f.player.getInventory().adds(item, held);
+    return f;
+  };
+
+  // The reviewer's case: 2,147,483,000 coins and the coin row (15,000-20,000). Any other draw is
+  // refused alike, so a full stack can't be used to skip the coin row for free.
+  const f = player(t, 400, COINS, 2147483000);
+  for (const first of [rowDraw("COINS"), rowDraw("COAL"), 0]) {
+    assert.deepEqual(Gambles.gamble(f.player, "low", ATTACKER, draws(first, 0.5)), { allowed: false, reason: "space" });
+  }
+  assert.equal(f.messages.at(-1), Gambles.SPACE_REFUSAL);
+  assert.equal(Gambles.offer(f.player, "low"), false, "Accept refuses before the role prompt");
+  assert.equal(Points.points(f.player, ATTACKER), 400);
+  assert.equal(Points.gambleCount(f.player, "low"), 0);
+  assert.equal(f.player.getInventory().getAmount(COINS), 2147483000);
+
+  // Room for the row's highest amount: the gamble goes ahead and the whole prize arrives.
+  const g = player(t, 200, COINS, MAX - 20000);
+  const won = Gambles.gamble(g.player, "low", ATTACKER, draws(rowDraw("COINS"), 0.5));
+  assert.equal(won.allowed, true);
+  assert.equal(won.amount, 17500);
+  assert.equal(g.player.getInventory().getAmount(COINS), MAX - 20000 + 17500);
+  assert.equal(Points.points(g.player, ATTACKER), 0);
+
+  // A noted row counts the noted stack: 150 noted coal fits on MAX - 150, not on one more.
+  const h = player(t, 200, coal, MAX - 149);
+  assert.equal(Gambles.gamble(h.player, "low", ATTACKER, draws(rowDraw("COAL"), 0)).reason, "space");
+  assert.equal(Points.points(h.player, ATTACKER), 200);
+  const i = player(t, 200, coal, MAX - 150);
+  assert.equal(Gambles.gamble(i.player, "low", ATTACKER, draws(rowDraw("COAL"), 0)).amount, 150);
+  assert.equal(i.player.getInventory().getAmount(coal), MAX);
+  assert.equal(Points.points(i.player, ATTACKER), 0);
+});
+
 test("Wiki: every table row is reachable at 1/32, with the high table's rares at 1/16,000 each", () => {
   for (const tier of ["low", "medium", "high"]) {
     const table = Gambles.TABLES[tier];

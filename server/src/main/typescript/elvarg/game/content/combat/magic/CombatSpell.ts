@@ -126,14 +126,29 @@ export abstract class CombatSpell extends Spell {
   abstract levelRequired(): number;
   abstract getSpell(): CombatSpell;
 
+  /**
+   * The damage a spell's effects work from: what the hit rolled before PendingHit cut each splat to the
+   * health its target had left (HitDamage.getUncappedDamage). Wiki (Blood spells; Blood Barrage): a Blood
+   * spell heals from the "damage the spell would have done", so "even if a target has very little
+   * remaining health ... it will still heal for the amount of damage it would have done". A hit without
+   * splats falls back to its total.
+   */
+  public static wouldHaveDealt(hit: PendingHit): number {
+    const splats = hit.getHits?.();
+    if (!Array.isArray(splats) || splats.length === 0) return hit.getTotalDamage();
+    return splats.reduce((sum, splat) => sum + (splat?.getUncappedDamage?.() ?? splat?.getDamage?.() ?? 0), 0);
+  }
+
   public onHitCalc(hit: PendingHit): void {
     if (!hit.isAccurate()) {
       return;
     }
-    const effect = { attacker: hit.getAttacker(), target: hit.getTarget(), spell: this, hit, allowed: true, effectMultiplier: 1 };
+    // `damage` is the roll before the health cap (wouldHaveDealt), for the effect and its listeners alike:
+    // the bloodbark top-up and the blood ancient sceptre's overheal scale the same base heal.
+    const effect = { attacker: hit.getAttacker(), target: hit.getTarget(), spell: this, hit, damage: CombatSpell.wouldHaveDealt(hit), allowed: true, effectMultiplier: 1 };
     PluginManager.emitCustomEvent("magic:hit-effects", effect);
     if (!effect.allowed) return;
-    this.spellEffectOnHitCalc(effect.attacker, effect.target, hit.getTotalDamage(), effect.effectMultiplier);
+    this.spellEffectOnHitCalc(effect.attacker, effect.target, effect.damage, effect.effectMultiplier);
     PluginManager.emitCustomEvent("magic:hit-effects-applied", effect);
   }
 

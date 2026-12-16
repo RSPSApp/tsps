@@ -19,6 +19,11 @@ function unlocked(request) {
   if (Common.effectActive(request.player, effect)) request.unlocked = true;
 }
 
+/** Raging Echoes' Grimoire opens the Ancient and Lunar books whatever the quest (Wiki: "regardless of area, quest, or diary requirements"). */
+function spellbookUnlocked(request) {
+  if (effect.spellbookLeagues?.includes(Common.effectLeague(request.player)) && Common.effectActive(request.player, effect)) request.unlocked = true;
+}
+
 function prayersUnlocked(request) {
   if (effect.prayersLeagues?.includes(Common.effectLeague(request.player)) && Common.effectActive(request.player, effect)) request.bypass = true;
 }
@@ -41,6 +46,7 @@ module.exports = function attach(api) {
   effect = Common.data.effects.grimoire;
   api.onCustomEvent("magic:spell-unlocked", unlocked);
   api.onCustomEvent("prayer:unlocks-bypass", prayersUnlocked);
+  api.onCustomEvent("magic:spellbook-unlocked", spellbookUnlocked);
   api.onCustomEvent(api.core.SpellbookLocks.ARCEUUS_UNLOCK_QUERY_EVENT, arceuusUnlocked);
   api.onCustomEvent("league:relic-unlocked", syncPrayerBook);
   api.onCustomEvent("league:relics-reset", syncPrayerBook);

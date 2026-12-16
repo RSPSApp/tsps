@@ -2,6 +2,7 @@
 // Brother Tranquility after The Great Brain Robbery: Transport and the end of his talk carry the player between
 // Mos Le'Harmless and Harmony Island (rsprox 3032 ticks 91-97, rsprox 3030 ticks 5055-5144 and 5199-5297, both
 // revision 231; varbit busy from rsprox 1134 ticks 10307-10312), and a player sees one of him at each place.
+// Dr Fenkenstrain in Harmony's mill basement is the world's one too.
 // Real packets, real plugins, cache and map.
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
@@ -245,3 +246,52 @@ for (const [what, interrupt] of [
     assert.notDeepEqual(at(f), [3678, 2963, 0]);
   });
 }
+
+const DOCTOR = { id: 1955, form: 1269, at: [3784, 9225, 0], beside: [3784, 9224, 0] };
+const IMPLEMENTS = [10893, 10894, 10895, 10895, 10895, 2347]; // the clamp, the tongs, three bell jars and the hammer
+const SKULL_STAPLE = 10904;
+
+test("a player sees one Dr Fenkenstrain on Harmony, from his shipment on", (t) => {
+  for (let stage = 0; stage <= COMPLETE; stage++) {
+    const f = h.actor(t, { stage, at: DOCTOR.beside, done: [] });
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    const world = core.CacheDefinitions.resolveNpc(DOCTOR.id, f.player.getPacketSender())?.id;
+    const own = [...core.World.getNpcs(), ...core.World.getAddNPCQueue()].filter((npc) => npc?.getOwner?.() === f.player && npc.getId() === DOCTOR.form);
+    assert.deepEqual([world, own.length], [stage >= 14 ? DOCTOR.form : undefined, 0], `stage ${stage}`);
+  }
+});
+
+/** Talks to the world's Dr Fenkenstrain at `stage` to the end; his head is on every line of his. */
+async function doctorTalk(f) {
+  const said = await h.converse(f, () => h.talk(f, f.npc, TALK_TO));
+  assert.ok(f.said.filter(({ who }) => who === "Dr Fenkenstrain").every(({ npcId }) => npcId === DOCTOR.form), "his head");
+  return said;
+}
+function besideDoctor(t, stage) {
+  const f = h.actor(t, { stage, at: DOCTOR.beside, done: ["creature_of_fenkenstrain"] });
+  f.npc = h.spawn(f, DOCTOR.id, DOCTOR.at);
+  return f;
+}
+
+test("the world's Dr Fenkenstrain lists his equipment, takes it and operates", async (t) => {
+  const f = besideDoctor(t, 15);
+  const list = await doctorTalk(f);
+  assert.equal(list[0], "Dr Fenkenstrain: You teleported me! Twice!");
+  assert.ok(list.includes("Dr Fenkenstrain: I will need a cranial clamp, a pair of brain tongs, three bell jars and at least thirty skull staples."));
+  assert.deepEqual(await doctorTalk(f), ["Dr Fenkenstrain: When you have all the equipment I asked for, come and see me so we can begin the procedure."]);
+
+  h.quest().setStage(f.player, 16);
+  const inventory = f.player.getInventory();
+  for (const id of IMPLEMENTS) inventory.add(new core.Item(id, 1), false);
+  inventory.add(new core.Item(SKULL_STAPLE, 30), false);
+  await doctorTalk(f);
+  assert.equal(h.stage(f), 17);
+  assert.equal(inventory.getAmount(SKULL_STAPLE), 0);
+  assert.ok((await doctorTalk(f)).some((line) => line.startsWith("Dr Fenkenstrain: ")), "and talks once it is done");
+});
+
+test("the world's Dr Fenkenstrain has his talk after the quest", async (t) => {
+  const said = await doctorTalk(besideDoctor(t, COMPLETE));
+  assert.deepEqual(said.slice(0, 2), ["PLAYER: How are things going, doctor?",
+    "Dr Fenkenstrain: After talking with these monks and seeing your efforts to save them...I'm starting to regret my past actions."]);
+});

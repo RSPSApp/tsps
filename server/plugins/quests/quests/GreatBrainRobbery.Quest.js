@@ -47,9 +47,6 @@
  *   the Wiki's instance, and the anchor drops where it dies (its attacks are
  *   Barrelchest.GreatBrainRobbery.js); the nave's Sorebones spawns are still there
  *   at stage 18, where the Wiki has only Mi-Gor;
- * - the cache maps the Harmony spawn 1955 (Dr Fenkenstrain) to a visible NPC only
- *   while varp 980 is 70-130, which this stage map does not use, so a visible
- *   Fenkenstrain (1269) is spawned per player at the mill basement from stage 15;
  * - the holy symbol (1718) stands in for the wiki's "blessed symbol of Saradomin".
  *
  * After the quest Brother Tranquility carries the player between Mos Le'Harmless and
@@ -237,11 +234,9 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
 
   // From outside the west door, so Mi-Gor stands in the nave before the player steps in.
   const MONASTERY_ZONE = { minX: 3800, maxX: 3832, minY: 2828, maxY: 2856, levels: [0] };
-  const HARMONY_BASEMENT_ZONE = { minX: 3776, maxX: 3794, minY: 9218, maxY: 9232, levels: [0] };
 
-  // The cache hides spawn 1955 (Harmony Dr Fenkenstrain) unless varp 980 is 70-130,
-  // which our own stage map does not use, so a visible 1269 is spawned per player.
-  const HARMONY_DOCTOR_TILE = new Location(3785, 9225, 0);
+  // The world's Dr Fenkenstrain (1955), whom the cache shows while varp 980 is 70-130: from stage 14 on.
+  const HARMONY_DOCTOR_TILE = new Location(3784, 9225, 0);
   const GRANARY_TILE = new Location(3786, 2824, 0);
   // brain_multi_monk (varbit 3407): turns the mill zombie monks into cured monks.
   const BRAIN_MULTI_MONK_VARBIT = 3407;
@@ -604,23 +599,6 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
         x: MIGOR_TILE.getX(),
         y: MIGOR_TILE.getY(),
         z: MIGOR_TILE.getZ(),
-        owner: player,
-        ownerOnly: true,
-        wanderRadius: 0,
-      });
-    }
-    npcsByPlayer.set(player, entry);
-  }
-
-  function ensureHarmonyDoctor(player) {
-    if (!quest || quest.getStage(player) < STAGE_LIST) return;
-    const entry = npcsByPlayer.get(player) ?? {};
-    if (!entry.doctor) {
-      entry.doctor = api.spawnNpc({
-        id: FENKENSTRAIN_CHAT_ID,
-        x: HARMONY_DOCTOR_TILE.getX(),
-        y: HARMONY_DOCTOR_TILE.getY(),
-        z: HARMONY_DOCTOR_TILE.getZ(),
         owner: player,
         ownerOnly: true,
         wanderRadius: 0,
@@ -1605,7 +1583,6 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
       case "JfLzr7":
         event.handled = true;
         advance(player, STAGE_LIST);
-        ensureHarmonyDoctor(player);
         teleport(player, HARMONY_TILE);
         return;
       case "DjDfxn":
@@ -1729,14 +1706,12 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   function handleStageChanged(event) {
     if (event?.key !== "great_brain_robbery" || !event.player) return;
     ensureCrate(event.player);
-    ensureHarmonyDoctor(event.player);
     ensureMiGor(event.player);
   }
 
   function handleLogin({ player }) {
     ensureQuestObjects(player);
     ensureMiGor(player);
-    ensureHarmonyDoctor(player);
     if (quest.getStage(player) >= STAGE_OPERATION) {
       player.getPacketSender().sendVarbit(BRAIN_MULTI_MONK_VARBIT, 1);
     }
@@ -1749,7 +1724,6 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
 
   function handleZoneEnter(event) {
     ensureMiGor(event.player);
-    ensureHarmonyDoctor(event.player);
   }
 
   function handleLogout({ player }) {
@@ -1936,7 +1910,6 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   api.onCustomEvent("ladders:climb", claimStairsClimb);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onZoneEnter(MONASTERY_ZONE, handleZoneEnter);
-  api.onZoneEnter(HARMONY_BASEMENT_ZONE, handleZoneEnter);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onPlayerDeath(stopDoorWalk);

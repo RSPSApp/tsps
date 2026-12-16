@@ -28,7 +28,12 @@ function isPhoenixNecklace(item) {
 }
 
 function makesGrave(player, killer) {
-  if (killer && killer !== player) return false;
+  if (killer && killer !== player) {
+    // `gravestones:treat-as-pvm` { player, killer, pvm }: content may have a player's death count as PvM (a league's Wilderness).
+    const request = { player, killer, pvm: false };
+    Common.api().emitCustomEvent("gravestones:treat-as-pvm", request);
+    if (!request.pvm) return false;
+  }
   if (!Common.api().getPluginConfig(ENABLED_CONFIG, true)) return false;
   return Common.ironmanMode(player) !== "ultimate";
 }

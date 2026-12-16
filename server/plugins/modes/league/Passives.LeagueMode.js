@@ -137,6 +137,16 @@ function refundBiggerAndBadderLater({ player }) {
   Common.later(player, 1, () => refundBiggerAndBadder({ player }));
 }
 
+/** `loot-keys:disabled` { player, disabled }: loot keys are off on Raging Echoes and Demonic Pacts worlds. */
+function lootKeysOff(request) {
+  if (passive(request.player, "lootKeysOff")) request.disabled = true;
+}
+
+/** `gravestones:treat-as-pvm` { player, killer, pvm }: a Wilderness PvP death is a PvM death (items to a grave). */
+function wildernessPvm(request) {
+  if (passive(request.player, "lootKeysOff") && Common.core.Wilderness.isIn(request.player)) request.pvm = true;
+}
+
 module.exports = function attach(api) {
   api.persistAttribute(REFUNDED_ATTRIBUTE, false);
   // Login runs before Slayer restores its saved unlocks, so ask a tick later; the relic unlock is immediate.
@@ -152,6 +162,8 @@ module.exports = function attach(api) {
   api.onCustomEvent("slayer:task-reward", slayerTaskReward);
   api.onCustomEvent("slayer:superior-spawn", superiorSpawn);
   api.onCustomEvent("treasure-trails:scroll-boxes", scrollBoxes);
+  api.onCustomEvent("loot-keys:disabled", lootKeysOff);
+  api.onCustomEvent("gravestones:treat-as-pvm", wildernessPvm);
 };
 
 module.exports.passive = passive;

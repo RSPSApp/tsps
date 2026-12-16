@@ -1,5 +1,5 @@
 /**
- * Raging Echoes' and Trailblazer Reloaded's tutor, the Sage, and Trailblazer (2020)'s Leagues Tutor (data/league-relics.json, league 5, 4 and 2 `sage`): the
+ * Raging Echoes' and Trailblazer Reloaded's tutor, the Sage, and Trailblazer (2020)'s Leagues Tutor (the cache's, not spawned; data/league-relics.json, league 5, 4 and 2 `sage`): the
  * Wiki's "The Sage (Raging Echoes League)" and "(Trailblazer Reloaded League)" stood in the Lumbridge Castle
  * courtyard on League worlds and gave back the items the character's relics hand out (Reloaded's also the
  * Dramen staff and the crystal of memories: the data's `items`). A world running either spawns it; the cache's NPC (14144) has only
@@ -22,23 +22,23 @@ function isSage(npcId) {
 }
 
 /**
- * A league 2, 4 or 5 character talking to its league's Sage (2020's Leagues Tutor: the cache's Grand Exchange tutor
- * shares the NPC, so only the one by the Lumbridge spawn counts).
+ * A league 2, 4 or 5 character talking to its league's Sage (2020's Leagues Tutor is the cache's Lumbridge tutor, multinpc
+ * 317 shown as 316: nothing is spawned for it, and only an NPC within `nearDistance` of the data's `near` tile counts).
  */
 function eligible(player, npcId, npc) {
   const type = Common.leagueOf(player);
   const sage = config(type);
   if (sage === null || Number(npcId) !== sage.npc) return false;
   if (!sage.nearDistance) return true;
-  const [x, y, z] = sage.spawn;
+  const [x, y, z] = sage.near ?? sage.spawn;
   const at = npc?.getLocation?.();
   return !!at && at.getZ() === z && Math.abs(at.getX() - x) <= sage.nearDistance && Math.abs(at.getY() - y) <= sage.nearDistance;
 }
 
-/** A world running Raging Echoes or Trailblazer Reloaded (plugin config `league:type`) has the Sage in Lumbridge. */
+/** A world running Raging Echoes or Trailblazer Reloaded (plugin config `league:type`) has the Sage in Lumbridge; Trailblazer (2020) has no `spawn`: the cache's tutor serves it. */
 function spawn() {
   const type = Number(Common.api.getPluginConfig(LEAGUE_TYPE_CONFIG, 0));
-  if (!config(type)) return;
+  if (!config(type)?.spawn) return;
   const [x, y, z] = config(type).spawn;
   Common.api.spawnNpc({ id: config(type).npc, x, y, z, wanderRadius: 0 });
 }

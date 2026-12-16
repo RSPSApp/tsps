@@ -148,7 +148,7 @@ function deliver(request) {
 
 /** 2020's tools were destroyed on death (Wiki, Trailblazer pickaxe, Past appearances); the Leagues Tutor gives them back (the keep rule is Unlock's `keepRelicItem`). */
 function destroyed(player, itemId) {
-  return effect.destroyOnDeath.includes(Common.effectLeague(player)) && [effect.axe, effect.pickaxe, effect.harpoon].includes(itemId);
+  return Common.destroyedOnDeath(Common.effectLeague(player), itemId);
 }
 
 function deathDrop(event) {

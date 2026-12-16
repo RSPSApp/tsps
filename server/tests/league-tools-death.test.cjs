@@ -67,11 +67,30 @@ test("the Leagues Tutor by the Lumbridge spawn gives a lost tool back to a leagu
   assert.deepEqual(held(p), [1, 1, 1]);
 });
 
-test("the Grand Exchange's Leagues Tutor gives a league 2 character nothing", (t) => {
+test("a league 2 world has exactly one Leagues Tutor in the courtyard, the cache's, and it serves the Collect menu", (t) => {
+  const Sage = require("../plugins/modes/leaguerelics/Sage.LeagueRelics");
+  const Common = require("../plugins/modes/leaguerelics/Common.LeagueRelics");
+  const spawned = [];
+  const real = { spawnNpc: Common.api.spawnNpc, getPluginConfig: Common.api.getPluginConfig };
+  t.after(() => Object.assign(Common.api, real));
+  Common.api.spawnNpc = (npc) => spawned.push(npc);
+  Common.api.getPluginConfig = () => 2;
+  Sage.spawn();
+  assert.deepEqual(spawned, [], "league 2 spawns no second tutor");
+  const cached = require("../data/definitions/npc-spawns.json").filter((row) => row.id === 317 && row.x === 3226 && row.y === 3215 && row.level === 0);
+  assert.equal(cached.length, 1, "the cache's multinpc 317 is the courtyard's tutor");
   const p = leaguer(t, 2);
   p.getInventory().delete(50004, 1);
-  const npc = new core.NPC(TUTOR, new core.Location(3155, 3512, 0));
-  const event = { player: p, npc, npcId: TUTOR, action: "Talk-to", clickType: 1, handled: false };
+  const npc = new core.NPC(317, new core.Location(3226, 3215, 0));
+  assert.equal(npc.getContentId(p), TUTOR, "it shows as the Leagues Tutor (316) to a league 2 character");
+  const event = { player: p, npc, npcId: npc.getContentId(p), action: "Talk-to", clickType: 1, handled: false };
   PM.emitNpcInteraction(event);
+  assert.equal(event.handled, true);
+  p.getDialogueManager().handleResume(core.OptionDialogue.OPTIONS_WIDGET_ID, 1);
+  assert.deepEqual(held(p), [1, 1, 1], "Collect gave the lost pickaxe back");
+  // Far from the courtyard (the Grand Exchange has no Leagues Tutor), the menu is not offered.
+  const far = new core.NPC(TUTOR, new core.Location(3155, 3512, 0));
+  p.getInventory().delete(50004, 1);
+  PM.emitNpcInteraction({ player: p, npc: far, npcId: TUTOR, action: "Talk-to", clickType: 1, handled: false });
   assert.equal(p.getInventory().getAmount(50004), 0);
 });

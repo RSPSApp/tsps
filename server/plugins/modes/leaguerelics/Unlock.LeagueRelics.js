@@ -347,9 +347,8 @@ function keepRelicItem(event) {
   const nameOf = (id) => String(ItemDefinition.forId(id)?.getName?.() ?? "").toLowerCase();
   const ids = Common.catalog(type).tiers.flatMap((tier) => tier.relics).flatMap(grantedItems);
   const id = event.item.getId();
-  const gathering = Common.data.effects.infernalGathering;
   // Trailblazer League (2020)'s tools were destroyed on death (Wiki, Trailblazer pickaxe, Past appearances).
-  if (gathering.destroyOnDeath.includes(type) && [gathering.axe, gathering.pickaxe, gathering.harpoon].includes(id)) {
+  if (Common.destroyedOnDeath(type, id)) {
     event.keep = false;
     return;
   }

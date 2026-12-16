@@ -81,7 +81,11 @@ function scripts() {
 
 function answerScripts(event) {
   event.scripts = [...scripts().values()]
-    .map(({ id, name, description, style, params, members, draft }) => ({ id, name, description, style, params, members: members === true, draft: draft === true }));
+    .map(({ id, name, description, style, params, members, draft, activity }) => ({
+      id, name, description, style, params, members: members === true, draft: draft === true,
+      // The world's Bots:allowedActivities is checked against this (activityOf in the plan); without it every script is "developer".
+      ...(typeof activity === "string" ? { activity } : {}),
+    }));
 }
 
 /** `{ id, name?, description?, params?, code }`: a draft `run` script (async function body, like execute_code's). */

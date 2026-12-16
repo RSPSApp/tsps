@@ -78,7 +78,8 @@ export class ArchivedTypeLoader<T extends Type> implements TypeLoader<T> {
     load(id: number): T {
         const source = this.sourceForId(id);
         if (!source) {
-            this.archived.delete(id);
+            // Most loads are native types and this map is usually empty: skip the delete then.
+            if (this.archived.size) this.archived.delete(id);
             return this.base.load(id);
         }
         const infoKey = JSON.stringify([source.cacheInfo, source.references]);

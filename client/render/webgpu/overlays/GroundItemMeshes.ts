@@ -133,6 +133,19 @@ function createWaterMaskTexture(device: GPUDevice, data: Uint8Array, size: numbe
 }
 
 /**
+ * What item meshes read from a map square. Holding the whole SdMapData would keep the square's
+ * geometry arrays alive after the GPU upload (42 MB at the Grand Exchange on a phone preset).
+ */
+type GroundItemMapInfo = Pick<SdMapData,
+    "mapX" | "mapY" | "renderPosX" | "renderPosY" | "borderSize" | "heightMapSize" |
+    "heightMapTextureData" | "waterMaskTextureData">;
+
+export function groundItemMapInfo(mapData: SdMapData): GroundItemMapInfo {
+    const { mapX, mapY, renderPosX, renderPosY, borderSize, heightMapSize, heightMapTextureData, waterMaskTextureData } = mapData;
+    return { mapX, mapY, renderPosX, renderPosY, borderSize, heightMapSize, heightMapTextureData, waterMaskTextureData };
+}
+
+/**
  * Ground-item mesh meshes for WebGPU. Geometry building is shared with the WebGL path
  * (`buildGroundItemGeometry`); grouping/hashing follows updateGroundItemMeshes in
  * client/render/render/draw3.ts. Draws through the world main pipelines with a compatible
@@ -146,7 +159,7 @@ export class GroundItemMeshes {
     private readonly desiredHashes = new Map<number, string>();
     private readonly builtHashes = new Map<number, string>();
     private readonly maps = new Map<number, GroundItemMeshMap>();
-    private readonly mapDataById = new Map<number, SdMapData>();
+    private readonly mapDataById = new Map<number, GroundItemMapInfo>();
     private readonly ownedTextures = new Map<number, GPUTexture[]>();
 
     private textureIdIndexMap?: Map<number, number>;
@@ -157,7 +170,7 @@ export class GroundItemMeshes {
     }
 
     onMapAdded(map: WebGPUMapSquare, mapData: SdMapData): void {
-        this.mapDataById.set(getMapSquareId(map.mapX, map.mapY), mapData);
+        this.mapDataById.set(getMapSquareId(map.mapX, map.mapY), groundItemMapInfo(mapData));
     }
 
     onMapRemoved(mapX: number, mapY: number): void {
@@ -381,7 +394,7 @@ export class GroundItemMeshes {
 
     private createMapResources(
         mapId: number,
-        mapData: SdMapData,
+        mapData: GroundItemMapInfo,
         data: GroundItemGeometryBuildData,
     ): GroundItemMeshMap {
         const device = this.device;
@@ -501,7 +514,7 @@ export class GroundItemMeshes {
 
     private writeMapUniforms(
         buffer: GPUBuffer,
-        mapData: SdMapData,
+        mapData: GroundItemMapInfo,
         borderSize: number,
         rangeCount: number,
     ): void {

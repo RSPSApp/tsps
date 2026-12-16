@@ -31,7 +31,8 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
   showed again on the way to the pub and the walk there was missing; the sets ended in black; boarding,
   the shipyard trip and Old Grog's exit moved people in view. All on live's ticks now (below).
 - **fixed** The client lifted a fade on the old place while the new map was still building ("Loading -
-  please wait"). Every faded teleport had this. The fade now waits, as live's does.
+  please wait"). Every faded teleport had this. The fade now waits for the new
+  map, as live's does, and so does the server's close of it (for up to 10 seconds).
 - **fixed** Walking away during one of Jim's two camera shots left the camera there.
 - **open** The ship can appear a moment after the screen fades in on boarding: the client builds it apart
   from the map. Seen in a slow software-rendered client.
@@ -151,7 +152,7 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
   - to the pub: four steps from tick 0, 2 fade out, 4 the landing at 3049,2970, 6 fade in, two steps to
     3050,2968, then Steve.
   - to the shipyard: 0 fade out (15), 1 there, 2 fade in, 3 Jim speaks.
-  - Old Grog: 0 fade out and minimap off, 3 gone, 4 fade in and the box's continue.
+  - Old Grog: 0 fade out, 1 minimap off, 3 gone, 4 fade in and the box's continue.
   - During the salvage scene and Jim's shots `fov_clamp` (varbit 4606) is 3 and 4, and NPC and item menus
     are hidden.
 - **Item boxes**: the cup (shown, given), saw, hammer, log book (31985: given, updated), crate

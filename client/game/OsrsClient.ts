@@ -1952,6 +1952,34 @@ export class OsrsClient {
         });
     }
 
+    private closeServerSubInterface(standardTargetUid: number): void {
+        if (standardTargetUid === CHATBOX_MODAL_UID) this.forgetChatboxQuestion();
+        this.cancelPendingInterfaceOpen(standardTargetUid);
+        this.serverSubInterfaces.delete(standardTargetUid);
+        const targetUid = this.mapGameframeTargetUid(standardTargetUid);
+        if (targetUid >= 0) {
+            console.log(
+                `[OsrsClient] Server closing sub-interface at widget ${targetUid} (ESC or close button)`,
+            );
+
+            const closingParent = this.widgetManager?.getSubInterface(targetUid);
+            const closingGroupId = closingParent?.group ?? -1;
+
+            console.log(`[OsrsClient] Closing group ID: ${closingGroupId}`);
+
+            if (this.widgetManager) {
+                this.widgetManager.closeSubInterface(targetUid);
+                this.cs2Vm.clearHandlerCaches();
+                if (this.widgetManager.meslayerContinueWidget) {
+                    this.widgetManager.invalidateWidgetRender(
+                        this.widgetManager.meslayerContinueWidget,
+                    );
+                    this.widgetManager.meslayerContinueWidget = null;
+                }
+            }
+        }
+    }
+
     private initWidgetTransmitProcessor(): void {
         this.widgetTransmitProcessor = new WidgetTransmitProcessor({
             getWidgetManager: () => this.widgetManager,
@@ -3127,6 +3155,10 @@ export class OsrsClient {
                     // notification is actually displayed (onNotificationDisplay).
                 }
             } else if (payload?.action === "open_sub") {
+                this.widgetTransmitProcessor.onServerOpen(
+                    this.mapGameframeTargetUid(Number(payload.targetUid) | 0),
+                    payload.groupId | 0,
+                );
                 console.log(
                     `[OsrsClient] Server opening sub-interface: group ${
                         payload.groupId
@@ -3198,32 +3230,9 @@ export class OsrsClient {
             } else if (payload?.action === "trigger_ondialogabort") {
                 this.widgetManager?.triggerOnDialogAbort();
             } else if (payload?.action === "close_sub") {
-                const standardTargetUid = Number(payload.targetUid) | 0;
-                if (standardTargetUid === CHATBOX_MODAL_UID) this.forgetChatboxQuestion();
-                this.cancelPendingInterfaceOpen(standardTargetUid);
-                this.serverSubInterfaces.delete(standardTargetUid);
-                const targetUid = this.mapGameframeTargetUid(standardTargetUid);
-                if (targetUid >= 0) {
-                    console.log(
-                        `[OsrsClient] Server closing sub-interface at widget ${targetUid} (ESC or close button)`,
-                    );
-
-                    const closingParent = this.widgetManager?.getSubInterface(targetUid);
-                    const closingGroupId = closingParent?.group ?? -1;
-
-                    console.log(`[OsrsClient] Closing group ID: ${closingGroupId}`);
-
-                    if (this.widgetManager) {
-                        this.widgetManager.closeSubInterface(targetUid);
-                        this.cs2Vm.clearHandlerCaches();
-                        if (this.widgetManager.meslayerContinueWidget) {
-                            this.widgetManager.invalidateWidgetRender(
-                                this.widgetManager.meslayerContinueWidget,
-                            );
-                            this.widgetManager.meslayerContinueWidget = null;
-                        }
-                    }
-                }
+                const closingUid = this.mapGameframeTargetUid(Number(payload.targetUid) | 0);
+                const close = () => this.closeServerSubInterface(Number(payload.targetUid) | 0);
+                if (!this.widgetTransmitProcessor.holdServerClose(closingUid, close)) close();
             } else if (payload?.action === "set_text") {
                 const uid = Number(payload.uid) | 0;
                 const text = typeof payload.text === "string" ? payload.text : String(payload.text);

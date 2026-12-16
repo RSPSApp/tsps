@@ -1697,8 +1697,9 @@ module.exports = function registerPandemoniumQuest(api) {
         // rsprox 242: a blank-continue message box for four ticks, then its continue.
         event.box = { statement: true, holdTicks: 4 };
         // He goes while the screen is dark, and it fades back in with the box's continue (ticks 4114-4118).
-        Scenes.controls(player, true);
+        player.getMovementQueue().reset().setBlockMovement(true);
         Scenes.fade(player, true);
+        Scenes.later(player, 1, () => Scenes.controls(player, true));
         Scenes.later(player, 3, () => removeOldGrog(player));
         Scenes.later(player, 4, () => {
           Scenes.controls(player, false);

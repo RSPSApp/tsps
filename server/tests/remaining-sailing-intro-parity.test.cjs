@@ -704,8 +704,10 @@ test('Pandemonium Old Grog leaves in the dark (rsprox 242, 1002482 ticks 4114-41
   const fades = watchFades(h);
   h.api.removeNpc = (npc) => { if (npc.getId() === grogId) gone = fades.log.length; };
   h.emit('npc-dialogue:action', { npcId: h.core.NpcIdentifiers.SQUAWKING_STEVE_BEANIE, stepId: 'C5l2Ww', kind: 'message' });
-  assert.equal(h.varbits.get(6719), 2);
-  fades.pass(2);
+  assert.notEqual(h.varbits.get(6719), 2);
+  fades.pass(1);
+  assert.equal(h.varbits.get(6719), 2, 'the minimap goes a tick after the fade starts');
+  fades.pass(1);
   assert.equal(gone, null, 'there until the screen is dark');
   fades.pass(1);
   assert.equal(gone, 1, 'gone before the fade in');

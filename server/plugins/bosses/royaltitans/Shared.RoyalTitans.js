@@ -361,10 +361,11 @@ function hitMethod() {
  * Damage the fight deals to a player, as `attacker`'s own hit through the hit queue, so what answers
  * an NPC's hit answers it (Demonic Pacts' Thorns and shield reflect, as they answer Sol Heredit's).
  * The attacker is what made it: the stomping or landing titan, the titan whose element the wall or
- * the blast tile is, the exploding elemental. The damage is already decided and typeless: no
+ * the blast tile is. The damage is already decided and typeless: no
  * accuracy roll, no protection prayer. A 0 still lands as a hit (live shows a blocked stomp as a
- * 0 hitsplat). With the attacker gone (a wall outliving its titan), it is plain damage, as before:
- * the combat code drops a dead attacker's hits.
+ * 0 hitsplat). With no attacker, or the attacker gone (a wall outliving its titan; an exploding
+ * elemental, removed the same tick), it is plain damage, as before: the combat code drops the hits
+ * of an attacker that is dead or no longer in the world.
  */
 function hitPlayer(attacker, player, damage) {
   const amount = Math.max(0, Math.floor(damage));

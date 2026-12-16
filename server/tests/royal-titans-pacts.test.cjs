@@ -1,7 +1,8 @@
 // Run after `yarn build`: node --test tests/royal-titans-pacts.test.cjs
 // The Royal Titans' damage is their own hits on the player, through the real hit queue and CombatFactory:
-// the stomp, the landing and the wall a titan's, the blast tile's its element's titan's, an exploding
-// elemental's its own. So Demonic Pacts' Thorns and shield reflect answer them, back to that NPC.
+// the stomp, the landing and the wall a titan's, the blast tile's its element's titan's. So Demonic Pacts' Thorns
+// and shield reflect answer them, back to that NPC. An elemental's explosion is plain damage: the elemental
+// leaves the world on the tick it explodes, before the hit lands.
 // The stomp's limits: blocked to 0 by Protect from Melee, and with one titan down at most 10 through it
 // (Wiki, Royal Titans/Strategies). Real plugins, a real league character and real titan NPCs.
 const assert = require("node:assert/strict");
@@ -106,23 +107,46 @@ test("Thorns answers a titan's hit, a blocked 0 included: Thorns hits the titan 
   assert.ok(branda.getHitpoints() < 600, `Thorns on a blocked stomp too: ${branda.getHitpoints()}`);
 });
 
-test("shield reflect sends a titan's hit back whole, and an elemental's explosion back to the elemental", (t) => {
+test("shield reflect sends a titan's hit back whole", (t) => {
   const player = pactsCharacter(t, { talent_shield_reflect: 1 });
   const eldric = npcAt(Shared.ELDRIC_ID, 600);
-  const minion = npcAt(Shared.ICE_MINION_ID, 50);
   const random = Math.random;
   Math.random = () => 0;
   try {
     Shared.hitPlayer(eldric, player, 12);
-    Shared.hitPlayer(minion, player, 8);
     land(player);
   } finally {
     Math.random = random;
   }
-  assert.equal(player.getHitpoints(), 99, "both reflected whole");
-  land(eldric, minion);
+  assert.equal(player.getHitpoints(), 99, "reflected whole");
+  land(eldric);
   assert.equal(eldric.getHitpoints(), 588);
-  assert.equal(minion.getHitpoints(), 42, "the explosion goes back to the elemental that made it");
+});
+
+test("an elemental's explosion lands a tick later as plain damage, the elemental gone by then", (t) => {
+  const Minions = require("../plugins/bosses/royaltitans/Minions.RoyalTitans");
+  const player = pactsCharacter(t, { talent_shield_reflect: 1, talent_thorns_damage: 1 });
+  const at = player.getLocation();
+  const minion = new NPC(Shared.ICE_MINION_ID, new core.Location(at.getX() - 1, at.getY(), at.getZ())); // beside the player
+  minion.setAttribute(Shared.MINION_ATTRIBUTE, { group: 1 });
+  core.World.getAddNPCQueue().push(minion);
+  core.World.process();
+  assert.ok(minion.isRegistered());
+  const random = Math.random;
+  Math.random = () => 0.99; // the explosion's top roll; no reflect roll succeeds
+  try {
+    // As in the fight, the explosion runs in a tick's tasks.
+    Shared.later(1, () => Minions.explodeTrio({ players: [player], minions: new Set([minion]) }, minion));
+    core.World.process();
+    land(player);
+    assert.equal(minion.isRegistered(), false, "gone on the tick it explodes");
+    assert.equal(player.getHitpoints(), 99, "nothing on the explosion tick (recorded: +1)");
+    core.World.process();
+    land(player);
+  } finally {
+    Math.random = random;
+  }
+  assert.equal(player.getHitpoints(), 99 - Shared.EXPLODE_MAX, "the explosion still lands");
 });
 
 test("with its titan gone, a wall's damage is still taken, as plain damage", (t) => {

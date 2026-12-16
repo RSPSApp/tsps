@@ -372,8 +372,11 @@ function hitResolved({ attacker, target }) {
 
 /**
  * The fuse: the first minion of a trio to expire plays the explode anim + spot graphic and
- * deals small area damage; its trio-mates despawn silently over the next ticks (captured).
+ * deals small area damage a tick later; its trio-mates despawn silently over the next ticks (captured).
  */
+/** Ticks from an elemental's explosion to its damage (recorded). */
+const EXPLODE_LANDS_AFTER = 1;
+
 function explodeTrio(session, minion) {
   const { group } = minion.getAttribute(Shared.MINION_ATTRIBUTE);
   const kind = Shared.minionKind(minion.getId());
@@ -382,16 +385,21 @@ function explodeTrio(session, minion) {
   require("./Specials.RoyalTitans").areaSounds(Shared.SOUND.minionExplode, at.x, at.y, Shared.EXPLODE_SOUND_RANGE);
   session.players[0]?.getPacketSender().sendGlobalGraphic(
     new core.Graphic(Shared.MINION_EXPLODE_GFX[kind]), new core.Location(at.x, at.y, 0));
-  for (const player of session.players) {
-    if (!alive(player)) continue;
-    const pos = tileOf(player);
-    if (Math.max(Math.abs(pos.x - at.x), Math.abs(pos.y - at.y)) > 1) continue;
-    const damage = core.Misc.getRandom(Shared.EXPLODE_MAX);
-    if (damage <= 0) continue;
-    // The elemental's own hit: Thorns and shield reflect go back to it while it still stands.
-    Shared.hitPlayer(minion, player, damage);
-    CombatAchievements.avoidableDamage(player, damage, "explode");
-  }
+  // The damage lands a tick after the explosion, on whoever is then within a tile of it (3398, 3402: 11
+  // of the 12 explosions followed by a player hitsplat have it 1 tick later).
+  // Plain damage: the elemental has left the world by then, so there is nothing to reflect to.
+  later(EXPLODE_LANDS_AFTER, () => {
+    if (session.area?.isDestroyed?.()) return;
+    for (const player of session.players) {
+      if (!alive(player)) continue;
+      const pos = tileOf(player);
+      if (Math.max(Math.abs(pos.x - at.x), Math.abs(pos.y - at.y)) > 1) continue;
+      const damage = core.Misc.getRandom(Shared.EXPLODE_MAX);
+      if (damage <= 0) continue;
+      Shared.hitPlayer(null, player, damage);
+      CombatAchievements.avoidableDamage(player, damage, "explode");
+    }
+  });
   session.minions.delete(minion);
   if (minion.isRegistered()) core.World.getRemoveNPCQueue().push(minion);
   let delay = 1;

@@ -851,7 +851,7 @@ varp `league_relic_effect_toggle_1` with the recorded "Relic - ..." lines (237/0
 | 3 | Bank Heist | done |
 | 3 | Evil Eye | done: the Wiki's 60 bosses and raids by area, each on live's recorded landing where one is recorded, else the entrance tile the server's own data gives (`league-evil-eye.json`), with the eye's recorded cast (evil_eye_cast01, leagues_6_evil_eye, synths 11467 and 11466, the move 4 ticks on, varp league_default_teleport_last_destination; 237/04057, rsprox.net 1098-1162 and 4190) and live's menus (interface 187 "Select a region", locked areas struck through, "Evil Eye teleports - <region>" with Back; live's labels for the five recorded areas; Inferno and TzHaar-Ket-Rak struck through until the Fight Caves are completed, Amoxliatl until The Heart of Darkness is; Doom of Mokhaiotl until The Final Dawn is, Wiki) |
 | 3 | Map of Alacrity | all 141 rows of the Wiki map (`league-map-of-alacrity.json`): 135 with an `agility-shortcuts.json` entry and 6 without one, landing on open floor at the Wiki's pin or the shortcut's end by it, with a `note` where the pin does not settle the side; no Agility level to teleport (Wiki: the shortcut keeps its own), the Wiki's "to use the teleport" quest notes, interface 187's menus as Evil Eye's; its own cast (hotfoot_grace_teleport, leagues_6_hotfoot; inferred, unrecorded) |
-| 4 | Transmute | done: Alchemic Divergence and Convergence (218:199, 218:200) move up to 10 of an item a tier along the cache's `transmutation` table, 10 Magic XP each, no level or runes, every 5 ticks, a stack cast on again while its slot holds it, noted stays noted, to the bank by toggle, loose items in place, 10 or fewer held with no free slot, more held only with a slot for each of the 10 (237/01102, 01106, 238/04211); the alchemy spell while toggled off; the ledger's endless nature runes and its scroll for an item used on it; not Divergence on a top tier (unrecorded), the ledger's Read (nothing says what it shows), or which skilling pauses the casts |
+| 4 | Transmute | done: Alchemic Divergence and Convergence (218:199, 218:200) move up to 10 of an item a tier along the cache's `transmutation` table, 10 Magic XP each, no level or runes, every 5 ticks, a stack cast on again while its slot holds it, noted stays noted, to the bank by toggle, loose items in place, the first 10 by slot, never needing a free slot (237/01102, 01106, 238/04211: 01106 converts 10 of 13 held with 6 free; launch day's refusal of more than 10 held was fixed on 16 April 2026); the alchemy spell while toggled off; the ledger's endless nature runes and its scroll for an item used on it; not Divergence on a top tier (unrecorded), the ledger's Read (nothing says what it shows), or which skilling pauses the casts |
 | 4 | Conniving Clues | done |
 | 4 | Butler's Bell | done but for the bell's Check (its line is in no source): Ring summons the Demon butler beside its owner (not in an instance; in view, he asks to be spoken to), one job of the cache's butlers_bell_actions at its rate a minute or half that processed, rolled on the Wiki's weighted tables, reckoned from the clock (offline too), 10 XP a processed item in the row's skill; Talk-to and Collect as the Wiki transcript, the collection shown on 954. Ours, unsourced: the job menu (the cache's nouns), where he stands and when he leaves, the collection banked, and the stop at the change's collection (his work stops until a new job is assigned — nothing accrues while the player is away or re-talks, offline too; a request left half-done leaves the old job running, as live); the new-job flow itself (apology, collection, conversation ended; the player re-talks for the new job) is the live transcript's (`league-butlers-bell.json` `_ours`) |
 | 5 | Nature's Accord | partial: noted yields, undying crops, kept seeds, the Fairy mushroom (its real fairy ring dials and spirit tree menu, as Fairy's Flight), Tree Gnome Village on unlock, no Farming level to plant, make a seedling or a scarecrow (`farming:level-rules`); not the spirit tree count or the Tithe Farm's seeds |
@@ -1743,7 +1743,11 @@ and `league:pact-effect` { player, effect } (an effect varbit's gameval name -> 
   damage node's "+10% accuracy in all combat styles" is applied by its own style's unit (7 Magic,
   14 Melee, 15 Ranged); General has the +% accuracy pact. PvP (Wiki): stat boosts, attack speed
   and melee range apply against players; Thorns, Echoes, Blindbag, reflect and the hit-forcing
-  pacts do not. Thorns pays combat XP for its damage like a melee hit, on the tick the NPC's hit
+  pacts do not. Read as its rule ("effects like"): every pact that changes a stat (accuracy, max
+  or min hit, strength, speed, range) applies, and no other effect of hitting or being hit by a
+  player does: no extra light-weapon hit, spec energy (on hit or from range), distance or block
+  heal, water heal, fire burn, earth drain or forced air max hit. The self-only Regenerate, free
+  specials and Prayer restore still work. Thorns pays combat XP for its damage like a melee hit, on the tick the NPC's hit
   lands: the current melee style's skills and Hitpoints, or Attack with a weapon that is no melee
   weapon or while autocasting, whatever style came before (rsprox captures, Leagues VI: 237/01104,
   237/04057, 237/04099, 238/04142); its second hit pays too (ours: no capture on real stats shows it).
@@ -3119,8 +3123,11 @@ it does not establish client audio rendering or a natural end-to-end World login
 
 - Transmute replaces loose non-stackable products in the slots consumed by the cast. The
   237/01102 shows ten loose gems converting in the same slots with no spare space
-  (map clock 55046 and 55511), and refusals at 16 held with none free and 11 held
-  with five free (55806 and 55966).
+  (map clock 55046 and 55511). Its refusals of more than 10 held (55806, 55966; 23 held with 0
+  free, 16 with 0, 15 with 1, 11 with 5) were a launch-day bug, fixed on 16 April 2026
+  (r/2007scape, "You do not have inventory space for anymore transmuted items of that type.",
+  JagexHusky); 237/01106 (tick 1690) then converts the first 10 of 13 mithril ore by slot with
+  only 6 free, and no later recording shows the line.
 - Hotfoot reports the runite bar as a Smithing product when delivered.
 - The generic all-CA milestones count finished categories from the cache's CA boss list.
   Named sets retain their individual requirements. Existing earned points are preserved.

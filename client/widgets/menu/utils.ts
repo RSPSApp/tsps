@@ -998,7 +998,10 @@ export function findBlockingWidgetInHits(
             w?.__hasOriginalOnHold ||
             w?.__hasOriginalOnRelease
         );
-        const hasTransmitOps = (flags & 0x7fe) !== 0;
+        // A layer's transmit flags only matter while it shows an op to click. The fixed frame's
+        // gravestone pane (toplevel:gravestone, 548:40) keeps its cache op1 flag over the game
+        // view when there is no grave and script 3459 has cleared its "Grave info" op.
+        const hasTransmitOps = (flags & 0x7fe) !== 0 && (w?.type ?? 0) !== 0;
         const hasSpellAction =
             targetMask > 0 && !!sanitizeText(w?.spellActionName || w?.targetVerb);
         const hasItem = typeof w?.itemId === "number" && (w.itemId | 0) >= 0;

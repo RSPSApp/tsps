@@ -29,7 +29,13 @@ const serialiseItem = (item) => validItem({ id: item?.getId?.(), amount: item?.g
 const keyItems = (key) => (key?.getMetaValue?.(KEY_DATA)?.items ?? []).filter(validItem);
 const createKey = (items, index = 0) => new Item(KEY_IDS[Math.max(0, Math.min(MAX_KEYS - 1, index))], 1, { [KEY_DATA]: { items: items.map(serialiseItem).filter(Boolean) } });
 const reindexKey = (key, index) => new Item(KEY_IDS[Math.max(0, Math.min(MAX_KEYS - 1, index))], 1, key?.getMeta?.());
-const hasEnabledLootKeys = (player) => player?.getAttribute?.(ENABLED_ATTRIBUTE) === true;
+/** Whether content leaves loot keys on for this player ("loot-keys:allowed", Deadman has none). */
+function lootKeysAllowed(player) {
+  const request = { player, allowed: true };
+  pluginApi?.emitCustomEvent("loot-keys:allowed", request);
+  return request.allowed !== false;
+}
+const hasEnabledLootKeys = (player) => player?.getAttribute?.(ENABLED_ATTRIBUTE) === true && lootKeysAllowed(player);
 // Legacy saves only wrote this boolean after buying keys (including disabling them).
 const hasUnlockedLootKeys = (player) => player?.getAttribute?.(UNLOCK_ATTRIBUTE) === true ||
   typeof player?.getAttribute?.(ENABLED_ATTRIBUTE) === "boolean";
@@ -570,5 +576,5 @@ module.exports = {
     api.onPlayerDeathItemDrop(handleDeathItemDrop);
   },
   ...LootKeys,
-  _test: { createLootKey, queueDrop, handleInterfaceAction: handleChestInterfaceAction, nativeInventories, open: openChest, openKeySelection },
+  _test: { LootKeys, createLootKey, queueDrop, handleInterfaceAction: handleChestInterfaceAction, nativeInventories, open: openChest, openKeySelection },
 };

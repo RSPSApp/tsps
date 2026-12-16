@@ -1502,8 +1502,11 @@ Tier 1 counts once the character chose its first relic.
 
 Demonic Pacts' passives are Raging Echoes' but for the combat XP, from the tier structs' text in
 this cache (struct 6436's tier enum, param 1020). Its boosted drops rest on the drop tables this
-server has: the Wiki's "every Desert Treasure II boss drops every Soulreaper axe piece" is a boost
-on the pieces each boss already drops here, not a new drop.
+server has: the Wiki's "every Desert Treasure II boss drops every Soulreaper axe piece" is the
+piece swap below, plus the boost on the pieces.
+
+Every Desert Treasure II boss also drops any Soulreaper axe piece in Raging Echoes and Demonic Pacts: its
+own piece is swapped for one the character does not hold (`league-combo-drops.json` `pieces`).
 
 Its combo boss drops, as Raging Echoes' ([Wiki](https://oldschool.runescape.wiki/w/Demonic_Pacts_League#Combo_boss_drops),
 [Raging Echoes](https://oldschool.runescape.wiki/w/Raging_Echoes_League#Combo_boss_drops)): a part that

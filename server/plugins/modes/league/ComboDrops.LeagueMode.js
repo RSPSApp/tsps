@@ -38,6 +38,18 @@ function npcName(event) {
   return name ? String(name).toLowerCase() : null;
 }
 
+/** A boss's own Soulreaper piece becomes one of the four the character holds none of (worn, carried or banked), or any when all are held. */
+function anyPiece(player, league, itemId) {
+  const { parts, leagues } = DATA.pieces;
+  if (!leagues.includes(league)) return itemId;
+  const ids = parts.map((part) => core.CacheDefinitions.getObjId(part));
+  if (!ids.includes(itemId)) return itemId;
+  const held = (id) => player.getInventory().getAmount(id) > 0 || player.getEquipment().getAmount(id) > 0 || player.getBank(core.Bank.getTabForItem(player, id)).getAmount(id) > 0;
+  const missing = ids.filter((id) => !held(id));
+  const from = missing.length ? missing : ids;
+  return from[Math.floor(Math.random() * from.length)];
+}
+
 /** "npc-drops:roll" / "drops:rolled": a league character's parts become their finished items. */
 function finishDrops(event) {
   if (!Array.isArray(event?.drops)) return;
@@ -47,6 +59,7 @@ function finishDrops(event) {
   let npc;
   for (const drop of event.drops) {
     const key = Number.isInteger(drop?.itemId) ? "itemId" : Number.isInteger(drop?.id) ? "id" : null;
+    if (key) drop[key] = anyPiece(event.player, league, drop[key]);
     const candidates = key ? all.get(drop[key]) : null;
     if (!candidates) continue;
     if (npc === undefined) npc = npcName(event);

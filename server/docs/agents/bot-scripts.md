@@ -566,7 +566,8 @@ specification: each logged client message maps to an `sdk.write.*` click or an `
 order and the waits between them are the script's loop. Give the agent the RSProx log and ask for a
 bot script; the skill [`.agents/skills/tsps-bot-script-from-rsprox`](../../../.agents/skills/tsps-bot-script-from-rsprox/SKILL.md)
 walks it through that. The agent MCP skill [`tsps-bot-scripts-mcp`](../../../.agents/skills/tsps-bot-scripts-mcp/SKILL.md)
-covers creating, testing and deploying scripts and plans.
+covers creating, testing and deploying scripts and plans, and [`tsps-bot-scripts`](../../../.agents/skills/tsps-bot-scripts/SKILL.md)
+is the entry point: which path to take (a wiki guide, a log, plans, a model) and where every resource is.
 
 ## Using the agent MCP
 

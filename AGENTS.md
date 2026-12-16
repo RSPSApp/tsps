@@ -165,5 +165,5 @@ enforced by `tests/bot-scripts-sdk-only.test.cjs`. Who logs in is the plan's, ne
 **Creating a bot starts at the checklist** in [server/docs/agents/bot-scripts.md](server/docs/agents/bot-scripts.md#creating-a-new-bot-the-checklist):
 try it over the agent MCP, write the script, add its `<script>_solo` plan (with a category), then a starting
 account or a trigger only if it needs one. How to write, extend the SDK for, try and deploy them is in the same file.
-Skills: `tsps-bot-scripts-mcp` (create/test/deploy with the agent MCP) and
-`tsps-bot-script-from-rsprox` (build a script from an RSProx log).
+Skills: start at [`tsps-bot-scripts`](.agents/skills/tsps-bot-scripts/SKILL.md) (which path to take, every resource), then
+`tsps-bot-scripts-mcp` (create/test/deploy with the agent MCP) or `tsps-bot-script-from-rsprox` (build a script from an RSProx log).

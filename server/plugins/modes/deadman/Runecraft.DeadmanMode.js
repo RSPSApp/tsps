@@ -2,8 +2,8 @@
 
 /**
  * Accumulation: "The amount of runes produced during Runecrafting are multiplied by five" (Wiki: Accumulation
- * charm). Runecrafting asks `runecrafting:rune-multiplier` for each altar craft (the altars and Ourania's); the bonus
- * runes of raiments, blood essence and extracts are not multiplied.
+ * charm). Runecrafting asks `runecrafting:rune-multiplier` for each altar craft (the altars and Ourania's); the raiments' bonus
+ * runes are a share of the runes made, so they follow the multiplied count; blood essence and extract runes are not multiplied.
  */
 const Common = require("./Common.DeadmanMode");
 

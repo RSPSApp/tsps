@@ -92,3 +92,39 @@ layer.dispose();
 assert.equal(replacement.locDataChangedListeners.size, 0, "disposal releases map subscriptions");
 assert.equal(added.locDataChangedListeners.size, 0);
 console.log("hd grass ok");
+
+// Walking reuses blades built for earlier buckets, and the result is the same mesh a fresh layer
+// builds at that spot, width refits included.
+{
+    const span = 64;
+    const field = {
+        id: 9, tileGroundMaterials: [[new Uint8Array([HdGroundMaterial.GRASS])]],
+        tileGroundColors: [[new Uint32Array([0x335522])]], heightMapData: new Int16Array([0]),
+        locDataChangedListeners: new Set<() => void>(),
+        getRenderBaseTileX: () => 3200, getRenderBaseTileY: () => 3200, getLocalTileSpan: () => span,
+        getGroundMaterial: () => HdGroundMaterial.GRASS,
+        getGroundColor: (_l: number, x: number, y: number) => 0x335522 + ((x * 7 + y * 13) & 0x0f0f0f),
+        sampleHeightAtExactPlane: (x: number, z: number) => Math.sin(x) * 3 + Math.cos(z) * 2,
+    };
+    const view = (x: number) => ({ world: renderer.world, playerPosUni: [x, 3232], getPlayerRawPlane: () => 0,
+        mapManager: { visibleMaps: [field] } } as any);
+    const walker = new HdClutterLayer(device as any);
+    let bladesWritten = 0;
+    const write = (walker as any).writeTileBlades;
+    (walker as any).writeTileBlades = (...args: any[]) => { bladesWritten += args[2] - args[1]; return write.apply(walker, args); };
+    walker.update(view(3212));
+    const firstBuild = bladesWritten;
+    bladesWritten = 0;
+    walker.update(view(3220));
+    console.log(`bucket crossing built ${bladesWritten} of ${firstBuild} blades`);
+    assert.ok(bladesWritten < firstBuild / 4, `crossing one bucket builds few new blades (${bladesWritten} of ${firstBuild})`);
+    walker.update(view(3236));
+    const fresh = new HdClutterLayer(device as any);
+    fresh.update(view(3236));
+    const a = (walker as any).vertices.subarray(0, (walker as any).floats);
+    const b = (fresh as any).vertices.subarray(0, (fresh as any).floats);
+    assert.equal(a.length, b.length);
+    assert.ok(a.every((v: number, i: number) => Object.is(v, b[i])), "cached blades equal a fresh build");
+    walker.dispose(); fresh.dispose();
+    console.log("hd grass cache ok");
+}

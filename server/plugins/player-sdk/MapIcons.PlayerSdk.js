@@ -1,0 +1,39 @@
+"use strict";
+
+// The world map's icons, as a player sees them on the map: banks, altars, anvils, fishing spots, mines, agility courses and the
+// rest. The cache says which objects draw an icon (a marker placed in the world) but gives the icon no text, so the icon is
+// named by what a player sees at it: the clickable object beside the marker ("Bank booth", "Anvil", "Altar"). Positions come
+// from the server's own map (WorldLocations), so they are always the world's. `sdk.objectSites` is a client read
+// (docs/agents/bot-scripts.md).
+
+const WorldLocations = require("./WorldLocations.PlayerSdk");
+
+let started = null; // the plugin api, from startMapIcons
+let indexed = null; // { names: Map(elementId -> name), markersByElement: Map(elementId -> [objectId]) }
+
+/** Remembers the plugin API; the icon index is built on first use (it scans the world's map once). */
+function startMapIcons(api) {
+  started = api;
+}
+
+function ensure() {
+  if (indexed || !started) return indexed;
+  const { CacheDefinitions } = require("../../dist/game/cache/CacheDefinitions");
+  const markersByElement = new Map();
+  for (const { id, element } of CacheDefinitions.getMapIconObjects()) {
+    const list = markersByElement.get(element) ?? [];
+    list.push(id);
+    markersByElement.set(element, list);
+  }
+  WorldLocations.build(started, [...markersByElement.values()].flat());
+  indexed = { names: WorldLocations.nameElements(markersByElement), markersByElement };
+  return indexed;
+}
+
+/** Where objects of a name are placed anywhere in the world (see WorldLocations.objectSites). */
+function objectSites(query = {}) {
+  ensure();
+  return WorldLocations.objectSites(query);
+}
+
+module.exports = { startMapIcons, objectSites };

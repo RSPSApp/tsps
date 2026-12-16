@@ -1,8 +1,8 @@
 /**
  * In Aid of the Myreque (members).
  *
- * Aligned with a full live playthrough (rsprox capture, revision 242, the user's recording
- * "In Aid of the Myreque"); the facts each step relies on, with capture ticks, are in
+ * Aligned with a full live playthrough (Bandit-HaxUnit's local rsprox recording "In Aid of the
+ * Myreque", revision 242); the facts each step relies on, with capture ticks, are in
  * docs/quests/in-aid-of-the-myreque/README.md. Words come from the "In Aid of the Myreque" transcript
  * page (npc-dialogues.json); the units below pick its variants and do what live did around them.
  *

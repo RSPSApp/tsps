@@ -69,7 +69,7 @@ function player() {
     getBanks: () => p.banks,
     getPacketSender: () => ({ sendVarbit: (id, v) => p.varbits.set(id, v), sendSoundEffect: (id) => p.sounds.push(id), sendRunEnergy() { p.energySent++; } }),
     getDialogueManager: () => ({ startDialogues: (b) => { for (const d of b.getDialogues().values()) p.boxes.push(d.getText()); } }),
-    getSkillManager: () => ({ addExperiences: (skill, xp) => p.xp.push(xp) }),
+    getSkillManager: () => ({ addExperiences: (skill, xp) => p.xp.push(xp), canGainExperience: () => !p.xpLocked }),
     choose(text) { const i = p.prompt.pairs.indexOf(text); p.prompt.pairs[i + 1](); },
   };
   created.push(p);
@@ -201,6 +201,13 @@ test('Redeem: 200 XP a ticket up to 10, then 210, 220 and 230 (Wiki); the record
   assert.equal(p.messages.at(-1), 'You redeem 3 Wilderness agility tickets and have been awarded 600 Agility XP!');
   assert.deepEqual(p.xp, [200, 600]);
   assert.deepEqual(p.sounds, [2655, 2655]);
+  // Issue 7941: when the experience can't land, the tickets stay.
+  p.inv.add(new core.Item(TICKET, 5));
+  p.xpLocked = true;
+  op(p, 'Redeem');
+  assert.equal(p.inv.getAmount(TICKET), 5);
+  assert.deepEqual(p.xp, [200, 600]);
+  assert.equal(p.messages.at(-1), 'You cannot gain experience in that skill right now.');
 });
 
 test('reward tiers by streak (Wiki): steel and mithril at 1-15, rune chainbodies and kiteshields only from 16', () => {

@@ -614,7 +614,7 @@ function openTradingPost({ player }) {
 }
 
 function restore({ player }) {
-  if (!player || player.isPlayerBot?.() === true) return;
+  if (!player) return;
   setVarbit(player, PREVIOUS_DESTINATION_VARBIT, Number(player.getAttribute(PREVIOUS_DESTINATION_ATTRIBUTE) ?? 0));
   if (skipConfirmation(player)) setVarbit(player, CONFIRM_WARNING_VARBIT, 1);
 }

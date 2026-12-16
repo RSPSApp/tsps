@@ -24,6 +24,7 @@ const { World } = require("../../../src/main/typescript/elvarg/game/World");
 const { Skill } = require("../../../src/main/typescript/elvarg/game/model/Skill");
 const { Sailing } = require("../../../src/main/typescript/elvarg/game/content/sailing/Sailing");
 const { PluginManager } = require("../../../src/main/typescript/elvarg/plugins/PluginManager");
+const { runs: trialRuns } = require("./barracudatrials/Common.BarracudaTrials");
 const { partTiers } = require("./BoatParts.Sailing");
 const {
   boatAnim,
@@ -130,6 +131,7 @@ function lull({ player, actor }, boat, wind) {
   const trimmed = wind.boostEnds !== undefined;
   wind.gustEnds = undefined;
   wind.boostEnds = undefined;
+  wind.extraBoostTicks = 0;
   boat.boostSpeed = undefined;
   if (!trimmed) wind.nextGust = wind.clock + GUST_DELAY_AFTER_LULL;
   player.sendMessage(LULL_MESSAGE);
@@ -161,7 +163,15 @@ function trimSails(player, boat, { actor = player, crew = false } = {}) {
   const spec = BoatManager.getSpec(boat);
   wind.gustEnds = undefined;
   wind.trimmedAt = wind.clock;
-  wind.boostEnds = wind.clock + (spec?.stats?.speedBoostDuration ?? DEFAULT_BOOST_TICKS);
+  wind.burstAt = World.processCycle | 0;
+  const duration = spec?.stats?.speedBoostDuration ?? DEFAULT_BOOST_TICKS;
+  const boost = { player, boat, extraTicks: 0 };
+  if (!crew && actor === player && boat.ownerPlayerId === player.getIndex() && !trialRuns.has(player)) {
+    PluginManager.emitCustomEvent("sailing:trim-boost", boost);
+  }
+  const extra = Number.isInteger(boost.extraTicks) ? boost.extraTicks : 0;
+  wind.extraBoostTicks = Math.max(0, Math.min(extra, GUST_DELAY_AFTER_TRIM - duration));
+  wind.boostEnds = wind.clock + duration + wind.extraBoostTicks;
   wind.nextGust = wind.clock + GUST_DELAY_AFTER_TRIM;
   wind.released = false;
   // A trim adds a half-tile step to the sails, never past the cap and a step (rsprox 856, 908).
@@ -228,6 +238,8 @@ function releaseBurst(player, boat) {
   wind.gustEnds = undefined;
   wind.released = true;
   wind.trimmedAt = wind.clock;
+  wind.burstAt = World.processCycle | 0;
+  wind.extraBoostTicks = 0;
   wind.boostEnds = wind.clock + (spec?.stats?.speedBoostDuration ?? DEFAULT_BOOST_TICKS);
   wind.nextGust = wind.clock + GUST_DELAY_AFTER_LULL;
   boat.boostSpeed = BURST_STEP;
@@ -235,6 +247,21 @@ function releaseBurst(player, boat) {
   animateSails(player, boat, sailState(boat), sailState(boat));
   if (trim) windOnSails(player, boat, trim.boost);
   playSound(player, SOUND_RELEASE);
+}
+
+/** The tick the burst of speed that's up began (its trim, or the mote released), if one is. */
+function burstStart(boat) {
+  const wind = winds.get(boat);
+  return wind?.boostEnds === undefined ? undefined : wind.burstAt;
+}
+
+/** Entering a timed trial drops any extension left over from the approach. */
+function clearTrimExtension(boat) {
+  const wind = winds.get(boat);
+  if (!wind?.extraBoostTicks || wind.boostEnds === undefined) return;
+  wind.boostEnds -= wind.extraBoostTicks;
+  wind.extraBoostTicks = 0;
+  if (wind.clock >= wind.boostEnds) boat.boostSpeed = undefined;
 }
 
 function tickWind(boat, wind) {
@@ -305,6 +332,8 @@ function isTrimmed(boat) {
 
 module.exports = {
   releaseBurst,
+  burstStart,
+  clearTrimExtension,
   windFor,
   canTrim,
   trimSails,

@@ -57,7 +57,7 @@ function playHurtSoundForListeners(attacker, target, hurtIds) {
   const listeners = [target];
   if (attacker !== target) listeners.push(attacker.getAsPlayer());
   for (const listener of listeners) {
-    if (!listener.isRegistered() || listener.isPlayerBot() || listener.getPrivateArea() !== privateArea
+    if (!listener.isRegistered() || listener.getPrivateArea() !== privateArea
       || !listener.getLocation().isWithinDistance(location, HURT_LISTENER_RANGE)) continue;
     // Paired Duel Arena1591/1592 confirms independent private participant variants.
     // Limit ordinary hit voices to that demonstrated audience: unpositioned
@@ -71,7 +71,7 @@ function playHurtSoundForListeners(attacker, target, hurtIds) {
  * Ours: Type B's voices here follow combat's; only Type A's were recorded for it.
  */
 function playOwnHurtSound(player) {
-  if (!core || !player?.isRegistered?.() || player.isPlayerBot?.() || player.getNpcTransformationId() >= 0) return;
+  if (!core || !player?.isRegistered?.() || player.getNpcTransformationId() >= 0) return;
   playHurtSound(player, hitSoundsType(player) === TYPE_A ? HURT_IDS.body0 : HURT_IDS.body1);
 }
 

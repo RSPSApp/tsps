@@ -64,7 +64,7 @@ function register(api, common, talk) {
   const messengers = new Map();
   const undergroundPassDone = (player) => getRegisteredQuests().find((entry) => entry.key === "underground_pass")?.isComplete?.(player) === true;
   function sendMessenger(player) {
-    if (!player || player.isPlayerBot?.() === true || messengers.has(player)) return;
+    if (!player || messengers.has(player)) return;
     if (stage(player) !== STAGE.NOT_STARTED || !undergroundPassDone(player)) return;
     // Wiki (Regicide, Changes, 8 December 2016): he no longer comes to some places. Which ones isn't listed; ours
     // are instances, the Wilderness and combat, checked again every MESSENGER_RETRY ticks until the player is clear.

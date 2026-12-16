@@ -130,7 +130,6 @@ test('plugin loading counts disabled files and logs only the final persistence o
     }));
     // Disabled filenames must be filtered before require(), including VoiceChat.
     write('plugins/VoiceChat.plugin.js', 'throw new Error("voice was evaluated");');
-    write('plugins/bots/PlayerBots.plugin.js', 'throw new Error("bots were evaluated");');
     write('plugins/Alias.plugin.js', 'module.exports = { name: "DisabledAlias", register() { throw new Error("disabled alias registered"); } };');
     write('plugins/First.plugin.js', `module.exports = { name: 'First', register(api) {
       api.setPlayerPersistence(new class FirstPersistence { load() {} save() {} exists() {} });
@@ -147,7 +146,7 @@ test('plugin loading counts disabled files and logs only the final persistence o
     PluginManager.loadFromDirectory(path.join(directory, 'plugins'));
     assert.deepEqual(messages, [
       '[plugins] player persistence set by Last: FirstPersistence -> LastPersistence',
-      '[plugins] active=2 disabled=3',
+      '[plugins] active=2 disabled=2',
     ]);
     assert.deepEqual(warnings, ['[plugins] Last attempted invalid player persistence registration']);
     assert.equal(GameConstants.PLAYER_PERSISTENCE.constructor.name, 'LastPersistence');

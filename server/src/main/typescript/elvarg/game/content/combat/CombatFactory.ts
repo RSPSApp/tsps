@@ -65,12 +65,8 @@ import { ItemOnGroundManager } from "../../entity/impl/grounditem/ItemOnGroundMa
 import { WeaponProfiles } from "./WeaponProfile";
 import { Barrows } from "./Barrows";
 import {
-    CRYSTAL_BOW_CHARGES_META,
-    CRYSTAL_BOW_MAX_CHARGES,
     CRYSTAL_BOW_SHOTS_PER_STAGE,
-    crystalBowCharges,
     getNextCrystalBowItemId,
-    isMetaChargedCrystalBow,
     isChargedCrystalBow,
     isEmptyCrystalBow,
 } from "./ranged/CrystalBow";
@@ -2083,30 +2079,6 @@ export class CombatFactory {
             const weaponItem = player.getEquipment().get(Equipment.WEAPON_SLOT);
             const weaponId = weaponItem?.getId?.() ?? -1;
             if (!isChargedCrystalBow(weaponId)) {
-                return;
-            }
-            if (isMetaChargedCrystalBow(weaponId)) {
-                // The singing bowl's bow: one charge a shot, kept on the item; empty, it turns inactive.
-                let charges = crystalBowCharges(weaponItem);
-                for (let shot = 0; shot < amount && charges > 0; shot++) {
-                    const consume = { player, itemId: weaponId, skip: false, extra: 0 };
-                    PluginManager.emitCustomEvent("combat:consume-charge", consume);
-                    if (consume.skip) {
-                        charges = Math.min(CRYSTAL_BOW_MAX_CHARGES, charges + Math.max(0, consume.extra | 0));
-                        continue;
-                    }
-                    charges -= 1;
-                }
-                if (charges > 0) {
-                    weaponItem.setMetaValue(CRYSTAL_BOW_CHARGES_META, { charges });
-                    return;
-                }
-                weaponItem.setMetaValue(CRYSTAL_BOW_CHARGES_META, undefined);
-                weaponItem.setId(ItemIdentifiers.CRYSTAL_BOW_INACTIVE_);
-                player.getEquipment().refreshItems();
-                BonusManager.update(player);
-                player.getUpdateFlag().flag(Flag.APPEARANCE);
-                player.sendMessage("Your crystal bow has run out of charges.");
                 return;
             }
             // The count lives on the bow. On the player, keyed by item id, swapping to another bow and back reset it,

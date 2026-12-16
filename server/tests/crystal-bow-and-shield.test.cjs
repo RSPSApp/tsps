@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/crystal-bow-and-shield.test.cjs
 // The singing bowl's crystal bow and shield (issue 8075): Check, one charge a shot or a non-zero hit taken, inactive
-// when empty, crystal shards up to 20,000. Real Player and equipment, the real CombatFactory.decrementAmmo.
+// when empty, crystal shards up to 20,000, the 2,500 id at exactly 2,500. Real Player and equipment, the real
+// CombatFactory.decrementAmmo reaching the plugin's ranged ammo handler.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, test } = require("node:test");
@@ -26,6 +27,8 @@ before(async () => {
     onItemAction: (name, actions) => itemActions.set(name, actions),
     onItemOnItem: (a, b, handler) => itemOnItem.push([a, b, handler]),
     registerIncomingDamageModifier: (modifier) => { incoming = modifier; },
+    registerRangedAmmoHandler: (handler) => PluginManager.registerRangedAmmoHandlerInternal("CrystalBowAndShield", handler),
+    emitCustomEvent: (name, event) => PluginManager.emitCustomEvent(name, event),
   });
 });
 
@@ -63,14 +66,32 @@ test("the bow spends one charge a shot and turns inactive on the last", (t) => {
     p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, bow);
     fire(p, 1);
     assert.equal(Plugin._test.charges(bow), 2499);
+    assert.equal(bow.getId(), I.CRYSTAL_BOW, "below 2,500 it is 23983");
     fire(p, 2498);
-    assert.equal(bow.getId(), id, "one charge left: still charged");
+    assert.equal(bow.getId(), I.CRYSTAL_BOW, "one charge left: still charged");
     assert.equal(Plugin._test.charges(bow), 1);
     fire(p, 1);
     assert.equal(bow.getId(), I.CRYSTAL_BOW_INACTIVE_);
     assert.equal(bow.getMetaValue("crystal-bow"), undefined);
     assert.deepEqual(p.messages, ["Your crystal bow has run out of charges."]);
   }
+});
+
+test("the bow is 24123 at exactly 2,500 charges and 23983 otherwise (recording 1002656)", (t) => {
+  const p = player(t);
+  const bow = new core.Item(I.CRYSTAL_BOW, 1);
+  bow.setMetaValue("crystal-bow", { charges: 2501 });
+  p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, bow);
+  fire(p, 1);
+  assert.equal(bow.getId(), I.CRYSTAL_BOW_3);
+  assert.equal(Plugin._test.charges(bow), 2500);
+  fire(p, 1);
+  assert.equal(bow.getId(), I.CRYSTAL_BOW);
+  assert.equal(Plugin._test.charges(bow), 2499);
+  assert.deepEqual(p.messages, []);
+  const inactive = player(t);
+  inactive.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(I.CRYSTAL_BOW_INACTIVE_, 1));
+  assert.equal(Plugin._test.checkAmmo(inactive), null, "the inactive bow is left to core's refusal");
 });
 
 test("a kept bow shot (combat:consume-charge) spends nothing and its extra charges are given back", (t) => {
@@ -94,6 +115,12 @@ test("the worn shield spends one charge a non-zero hit taken and turns inactive 
   assert.equal(Plugin._test.charges(worn), 2500, "a 0 hit spends nothing (Wiki, 1 August 2019)");
   hit(p, 12);
   assert.equal(Plugin._test.charges(worn), 2499);
+  assert.equal(shield(p).getId(), I.CRYSTAL_SHIELD);
+  worn.setMetaValue("crystal-shield", { charges: 2501 });
+  hit(p, 4);
+  assert.equal(shield(p).getId(), I.CRYSTAL_SHIELD_3, "exactly 2,500: 24127 (recording 1001312)");
+  hit(p, 4);
+  assert.equal(shield(p).getId(), I.CRYSTAL_SHIELD);
   worn.setMetaValue("crystal-shield", { charges: 1 });
   hit(p, 3);
   assert.equal(shield(p).getId(), I.CRYSTAL_SHIELD_INACTIVE_);
@@ -112,7 +139,11 @@ test("crystal shards recharge a bow or shield, an inactive one back to charged, 
   assert.deepEqual(itemOnItem.map(([a, b]) => `${a}+${b}`),
     ["Crystal shard+Crystal bow", "Crystal shard+Crystal bow (inactive)", "Crystal shard+Crystal shield", "Crystal shard+Crystal shield (inactive)"]);
   const handler = itemOnItem[0][2];
-  for (const [id, charged, key] of [[I.CRYSTAL_SHIELD_INACTIVE_, I.CRYSTAL_SHIELD, "crystal-shield"], [I.CRYSTAL_BOW, I.CRYSTAL_BOW, "crystal-bow"]]) {
+  for (const [id, charged, key, used] of [
+    [I.CRYSTAL_SHIELD_INACTIVE_, I.CRYSTAL_SHIELD, "crystal-shield", 5],
+    [I.CRYSTAL_BOW_3, I.CRYSTAL_BOW, "crystal-bow", 5],
+    [I.CRYSTAL_BOW_INACTIVE_, I.CRYSTAL_BOW_3, "crystal-bow", 25],
+  ]) {
     const p = player(t);
     const target = new core.Item(id, 1);
     const shards = new core.Item(I.CRYSTAL_SHARD, 50);
@@ -124,11 +155,11 @@ test("crystal shards recharge a bow or shield, an inactive one back to charged, 
     const event = { player: p, usedItem: shards, usedWithItem: target, handled: false };
     handler(event);
     assert.equal(event.handled, true);
-    prompt.execute(5);
-    assert.equal(target.getId(), charged);
-    const before = id === charged ? 2500 : 0;
-    assert.equal(target.getMetaValue(key).charges, before + 500);
-    assert.equal(p.getInventory().getAmount(I.CRYSTAL_SHARD), 45);
+    prompt.execute(used);
+    assert.equal(target.getId(), charged, String(id));
+    const before = id === I.CRYSTAL_BOW_3 ? 2500 : 0;
+    assert.equal(target.getMetaValue(key).charges, before + used * 100);
+    assert.equal(p.getInventory().getAmount(I.CRYSTAL_SHARD), 50 - used);
   }
   const full = player(t);
   const capped = new core.Item(I.CRYSTAL_SHIELD, 1);

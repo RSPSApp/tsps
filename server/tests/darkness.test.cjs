@@ -6,6 +6,22 @@ const { test } = require("node:test");
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
 
+/** A packet sender that keeps varbits and the atmosphere slot (161:1) as the real one tracks them. */
+function screen(varbits = new Map()) {
+  const mounts = new Map();
+  const sender = {
+    varbits,
+    sent: [],
+    getVarbit: (id) => varbits.get(id) ?? 0,
+    sendVarbit(id, value) { varbits.set(id, value); sender.sent.push(["varbit", id, value]); return sender; },
+    getSubInterfaceAt: (uid) => mounts.get(uid),
+    sendSubInterface(uid, groupId) { mounts.set(uid, { targetUid: uid, groupId }); sender.sent.push(["open", groupId]); return sender; },
+    closeSubInterface(uid) { mounts.delete(uid); sender.sent.push(["close"]); return sender; },
+    overlay: () => mounts.get((161 << 16) | 1)?.groupId ?? null,
+  };
+  return sender;
+}
+
 test("light sources and the darkness timer follow the OSRS Wiki", () => {
   const { ItemIdentifiers: I } = require("../dist/util/ItemIdentifiers");
   const Darkness = require("../plugins/world/Darkness.plugin");
@@ -99,6 +115,7 @@ test("the caves warn, swarm and damage an unlit player until a light is lit", as
   const messages = [];
   const damage = [];
   const inventory = [];
+  const display = screen();
   const player = {
     isPlayer: () => true,
     getAsPlayer: () => player,
@@ -106,6 +123,7 @@ test("the caves warn, swarm and damage an unlit player until a light is lit", as
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => ({ getItems: () => inventory.map((id) => ({ getId: () => id })) }),
     getEquipment: () => ({ getItems: () => [] }),
+    getPacketSender: () => display,
     sendMessage: (message) => messages.push(message),
     getCombat: () => ({
       getHitQueue: () => ({ addPendingDamage: (hits) => damage.push(...hits) }),
@@ -245,10 +263,11 @@ test("Mos Le'Harmless Cave requires light unless its own eternal fire is built",
   assert.ok(Number.isInteger(fire));
   const attributes = new Map(), messages = [], damage = [], inventory = [], equipment = [], bits = new Map([[moleFire,1]]);
   const location = new core.Location(3740,9400,0);
+  const display = screen(bits);
   const player = { isPlayer:()=>true,getAsPlayer:()=>player,getLocation:()=>location,
     getAttribute:k=>attributes.get(k),setAttribute:(k,v)=>attributes.set(k,v),
     getInventory:()=>({getItems:()=>inventory}),getEquipment:()=>({getItems:()=>equipment}),
-    getPacketSender:()=>({getVarbit:id=>bits.get(id)??0}),sendMessage:m=>messages.push(m),
+    getPacketSender:()=>display,sendMessage:m=>messages.push(m),
     getCombat:()=>({getHitQueue:()=>({addPendingDamage:hits=>damage.push(...hits)})}) };
   assert.equal(cave.canAttack(player),false,"another cave's fire does not light this cave");
   for(let i=0;i<29;i++) cave.process(player);
@@ -277,4 +296,66 @@ test("Mos Le'Harmless Cave requires light unless its own eternal fire is built",
   cave.process(player);
   cave.postLeave(player);
   assert.equal(attributes.get("darkness:no-light-ticks"),undefined,"leaving clears the timer");
+});
+
+// rsprox 3015 and 3199 (rev 231-232), Leagues VI 1156, 4053, 4066: darkness_level (278) is 3 less the
+// brightness, with darkness_dark (96), _medium (98) or _light (97) in overlay_atmosphere, and the
+// minimap hidden (minimap_state 6719 at 2) at level 3 alone. Wiki, Light sources: brightness 1-3 a
+// source, stacking, at most 3 ("three candles is equivalent to... one bullseye lantern").
+test("the dark shows on the screen by the light's brightness, and goes as the player leaves", async () => {
+  const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  const { PluginManager } = require("../dist/plugins/PluginManager");
+  const Darkness = require("../plugins/world/Darkness.plugin");
+  const core = PluginManager.getCoreApi(), areas = [];
+  Darkness.register({ core, registerArea: (area) => areas.push(area), onItemDropPolicy() {}, log() {}, emitCustomEvent() {} });
+  const caves = areas.find((area) => area.getName() === "Lumbridge Swamp Caves");
+  const I = core.ItemIdentifiers;
+  const display = screen(), attributes = new Map(), inventory = [], equipment = [];
+  const player = {
+    isPlayer: () => true, getAsPlayer: () => player,
+    getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
+    getInventory: () => ({ getItems: () => inventory }), getEquipment: () => ({ getItems: () => equipment }),
+    getPacketSender: () => display, sendMessage() {},
+    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage() {} }) }),
+  };
+  const shows = (level, overlay, minimap, why) => {
+    caves.process(player);
+    assert.equal(display.getVarbit(278), level, `${why}: darkness_level`);
+    assert.equal(display.overlay(), overlay, `${why}: overlay`);
+    assert.equal(display.getVarbit(6719), minimap, `${why}: minimap_state`);
+  };
+  shows(3, 96, 2, "no light");
+  inventory.push(new core.Item(I.LIT_CANDLE));
+  shows(2, 98, 0, "a candle (1)");
+  inventory.push(new core.Item(I.LIT_CANDLE));
+  shows(1, 97, 0, "two candles (2)");
+  inventory.push(new core.Item(I.LIT_CANDLE));
+  shows(0, null, 0, "three candles (3)");
+  inventory.length = 0;
+  inventory.push(new core.Item(I.SAPPHIRE_LANTERN_3));
+  shows(1, 97, 0, "a sapphire lantern (2), as 3015 records it");
+  equipment.push(new core.Item(I.MINING_HELMET));
+  shows(0, null, 0, "a lantern and a mining helmet (4, at most 3)");
+  equipment.length = 0;
+  inventory.length = 0;
+  inventory.push(new core.Item(I.BULLSEYE_LANTERN_3));
+  shows(0, null, 0, "a bullseye lantern (3)");
+  inventory.length = 0;
+
+  // A transition's fade holds the slot: the darkness waits for it, then comes back.
+  display.sendSubInterface((161 << 16) | 1, 174);
+  caves.process(player);
+  assert.equal(display.overlay(), 174, "a fade is never replaced");
+  assert.equal(display.getVarbit(278), 3);
+  display.closeSubInterface((161 << 16) | 1);
+  shows(3, 96, 2, "after the fade");
+
+  caves.postLeave(player);
+  assert.equal(display.getVarbit(278), 0, "leaving: no darkness");
+  assert.equal(display.overlay(), null, "leaving closes the overlay");
+  assert.equal(display.getVarbit(6719), 0, "leaving: the minimap back");
+  const sent = display.sent.length;
+  caves.postLeave(player);
+  assert.equal(display.sent.length, sent, "nothing more to send once out");
 });

@@ -44,6 +44,21 @@ export type Model2DParams = {
  * Software-only 3D model → 2D sprite renderer for UI widgets (IF3 type-6).
  * Standalone implementation matching the item icon software pipeline behaviour.
  */
+/**
+ * The nearest depth an interface model is drawn at. The game client's 2D model draw (the
+ * deobfuscated Model.method4442, open-osrs runelite runescape-client/src/main/java/Model.java:
+ * "modelViewportXs[var19] = var20 * Rasterizer3D.Rasterizer3D_zoom / var22 + var8", then
+ * draw0(false, ...)) projects every vertex with no near cut; the ">= 50" cut is the scene draw's
+ * (Model.draw). A full-screen overlay model is drawn this close: the smoke overlay (smokeoverlay
+ * 313, model 29229, a sheet 30 units deep at zooms of 4-64 by the view's height, script 872) was
+ * cut away whole at 50. Kept at 1 rather than 0: the client's division by a zero depth throws and
+ * the draw is abandoned; here such a vertex is clipped instead.
+ */
+const UI_NEAR = 1;
+
+/** Whether a Uint32Array stores its low byte first (true on every browser platform in use). */
+const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+
 export class Model2DRenderer {
     private objModel: ObjModelLoader;
     private modelLoader: ModelLoader;
@@ -55,6 +70,9 @@ export class Model2DRenderer {
     private scratchBuf = new Int32Array(0);
     private scratchZbuf = new Float32Array(0);
     private scratchAbuf = new Uint8Array(0);
+    private scratchOut = new Uint8ClampedArray(0);
+    private animatedCanvas: HTMLCanvasElement | undefined;
+    private imageData: ImageData | undefined;
     debug?: boolean;
     logger?: typeof console.log;
 
@@ -137,7 +155,11 @@ export class Model2DRenderer {
 
         let model = md.light(this.textureLoader, ambient, contrast, lx, ly, lz) as Model;
         model = this.applySequence(model, params.sequenceId, params.sequenceFrame);
-        return this.renderModelExtents(model, params, modelId, undefined, {
+        // An animated interface model is drawn again every frame and uploaded as it is returned
+        // (renderWidgetTree): one canvas serves them all, rather than a new one per frame.
+        const animated = typeof params.sequenceId === "number" && params.sequenceId >= 0;
+        if (animated && typeof document !== "undefined") this.animatedCanvas ??= document.createElement("canvas");
+        return this.renderModelExtents(model, params, modelId, animated ? this.animatedCanvas : undefined, {
             width: widgetWidth,
             height: widgetHeight,
         });
@@ -296,7 +318,7 @@ export class Model2DRenderer {
         };
 
         // First pass: project vertices to 2D to determine tight bounds (no center or dx/dy applied)
-        const NEAR = 50;
+        const NEAR = UI_NEAR;
         const var1 = 0;
         const var2 = (it.yan2d | 0) & 2047;
         const var3 = (it.zan2d | 0) & 2047;
@@ -452,7 +474,9 @@ export class Model2DRenderer {
             willReadFrequently: true as any,
         }) as CanvasRenderingContext2D | null;
         if (!ctx) return { canvas: can, offsetX: 0, offsetY: 0 };
-        const img = ctx.createImageData(sw, sh);
+        // An ImageData of this size, reused (only its pixels are read by putImageData).
+        let img = this.imageData;
+        if (!img || img.width !== sw || img.height !== sh) img = this.imageData = ctx.createImageData(sw, sh);
         img.data.set(rgba);
         ctx.putImageData(img, 0, 0);
         return { canvas: can, offsetX: fitted ? sw / 2 : dx, offsetY: fitted ? sh / 2 : dy };
@@ -533,7 +557,7 @@ export class Model2DRenderer {
         const centerY =
             typeof frame?.centerY === "number" ? frame.centerY | 0 : osrsExact ? 16 : (sh / 2) | 0;
         Rasterizer3D.setViewport(centerX, centerY);
-        for (let i = 0; i < zbuf.length; i++) zbuf[i] = 1e30;
+        zbuf.fill(1e30);
         // Coverage per pixel. OSRS draws widget models straight into the frame, so a translucent
         // face (the fairy ring dials' windows) blends with what is behind the widget. Drawn into
         // its own texture here, such a face must stay translucent rather than blend with black.
@@ -624,7 +648,7 @@ export class Model2DRenderer {
             cyv[i] = t;
             vz[i] = vz0 - var18;
             if (!orthographic) {
-                if (vz0 <= 50) {
+                if (vz0 <= UI_NEAR) {
                     sx[i] = 0;
                     sy[i] = 0;
                 } else {
@@ -824,8 +848,27 @@ export class Model2DRenderer {
 
         type V = { x: number; y: number; z: number; u: number; v: number; i: number };
 
+        // One triangle's corners, reused face to face (each face is drawn before the next is
+        // read): a full-screen animated model has hundreds of faces a frame.
+        const corners: V[] = [
+            { x: 0, y: 0, z: 0, u: 0, v: 0, i: 0 },
+            { x: 0, y: 0, z: 0, u: 0, v: 0, i: 0 },
+            { x: 0, y: 0, z: 0, u: 0, v: 0, i: 0 },
+        ];
+        function corner(n: number, x: number, y: number, z: number, u: number, v: number, i: number): void {
+            const at = corners[n];
+            at.x = x;
+            at.y = y;
+            at.z = z;
+            at.u = u;
+            at.v = v;
+            at.i = i;
+        }
+
         function clipAgainstNear(vertices: V[], NEAR: number): V[] {
             if (vertices.length === 0) return vertices;
+            // Wholly in front: the clip keeps every corner in its order.
+            if (vertices.every((vertex) => vertex.z > NEAR)) return vertices;
             const out: V[] = [];
             for (let i = 0; i < vertices.length; i++) {
                 const curr = vertices[i];
@@ -1027,7 +1070,7 @@ export class Model2DRenderer {
             const bbMinY = Math.max(0, Math.min(sh - 1, Math.ceil(Math.min(y0, y1, y2))));
             const bbMaxY = Math.max(0, Math.min(sh - 1, Math.ceil(Math.max(y0, y1, y2)) - 1));
             if (bbMinX > bbMaxX || bbMinY > bbMaxY) facesZeroBBox++;
-            if (z0 <= 50 || z1 <= 50 || z2 <= 50) facesNearCulled++;
+            if (z0 <= UI_NEAR || z1 <= UI_NEAR || z2 <= UI_NEAR) facesNearCulled++;
             const faceTexId = model.faceTextures ? model.faceTextures[f] : -1;
             const faceAlphaArr = model.faceAlphas;
             const faceAlpha = faceAlphaArr ? 0xff - (faceAlphaArr[f] & 0xff) : 0xff;
@@ -1056,12 +1099,11 @@ export class Model2DRenderer {
                     i2v = i1 > 0 ? i1 : i0;
                 }
                 const tex = this.getTexture(faceTexId);
-                const poly = [
-                    { x: cxv[a], y: cyv[a], z: zc[a], u: u0, v: v0, i: i0 },
-                    { x: cxv[b], y: cyv[b], z: zc[b], u: u1, v: v1, i: i1 },
-                    { x: cxv[c], y: cyv[c], z: zc[c], u: u2, v: v2, i: i2v },
-                ];
-                const clipped = clipAgainstNear(poly, 50.0);
+                corner(0, cxv[a], cyv[a], zc[a], u0, v0, i0);
+                corner(1, cxv[b], cyv[b], zc[b], u1, v1, i1);
+                corner(2, cxv[c], cyv[c], zc[c], u2, v2, i2v);
+                const poly = corners;
+                const clipped = clipAgainstNear(poly, UI_NEAR);
                 if (clipped.length >= 3) {
                     facesTextured++;
                     for (let t = 1; t < clipped.length - 1; t++) {
@@ -1151,14 +1193,10 @@ export class Model2DRenderer {
                 const c0 = HSL_RGB_MAP[(i0c & 0xffff) | 0] | 0;
                 const c1 = HSL_RGB_MAP[(i1c & 0xffff) | 0] | 0;
                 const c2 = HSL_RGB_MAP[(i2c & 0xffff) | 0] | 0;
-                const clipped = clipAgainstNear(
-                    [
-                        { x: cxv[a], y: cyv[a], z: zc[a], u: 0, v: 0, i: 0 },
-                        { x: cxv[b], y: cyv[b], z: zc[b], u: 0, v: 0, i: 0 },
-                        { x: cxv[c], y: cyv[c], z: zc[c], u: 0, v: 0, i: 0 },
-                    ],
-                    50.0,
-                );
+                corner(0, cxv[a], cyv[a], zc[a], 0, 0, 0);
+                corner(1, cxv[b], cyv[b], zc[b], 0, 0, 0);
+                corner(2, cxv[c], cyv[c], zc[c], 0, 0, 0);
+                const clipped = clipAgainstNear(corners, UI_NEAR);
                 if (clipped.length >= 3) {
                     facesFlat++;
                     for (let t = 1; t < clipped.length - 1; t++) {
@@ -1295,7 +1333,7 @@ export class Model2DRenderer {
                         depth,
                         bin: binVal | 0,
                         order: orderIndex[f] | 0,
-                        nearFlags: [za <= 50, zb <= 50, zc0 <= 50],
+                        nearFlags: [za <= UI_NEAR, zb <= UI_NEAR, zc0 <= UI_NEAR],
                     };
                 });
                 const dump = {
@@ -1355,16 +1393,29 @@ export class Model2DRenderer {
             }
         }
 
-        const out = new Uint8ClampedArray(sw * sh * 4);
+        // Reused render to render: every caller copies it into its image at once.
+        if (this.scratchOut.length < sw * sh * 4) this.scratchOut = new Uint8ClampedArray(sw * sh * 4);
+        const out = this.scratchOut.subarray(0, sw * sh * 4);
         let nonZero = 0;
-        for (let i = 0, p = 0; i < buf.length; i++, p += 4) {
-            const rgb = buf[i] | 0;
-            out[p] = (rgb >> 16) & 255;
-            out[p + 1] = (rgb >> 8) & 255;
-            out[p + 2] = rgb & 255;
-            const a = rgb === 0 ? 0 : abuf[i];
-            out[p + 3] = a;
-            if (a) nonZero++;
+        if (LITTLE_ENDIAN) {
+            // R, G, B, A in memory order: one 32-bit write a pixel.
+            const out32 = new Uint32Array(out.buffer, out.byteOffset, sw * sh);
+            for (let i = 0; i < buf.length; i++) {
+                const rgb = buf[i] | 0;
+                const a = rgb === 0 ? 0 : abuf[i];
+                out32[i] = ((a << 24) | ((rgb & 255) << 16) | (rgb & 0xff00) | ((rgb >> 16) & 255)) >>> 0;
+                if (a) nonZero++;
+            }
+        } else {
+            for (let i = 0, p = 0; i < buf.length; i++, p += 4) {
+                const rgb = buf[i] | 0;
+                out[p] = (rgb >> 16) & 255;
+                out[p + 1] = (rgb >> 8) & 255;
+                out[p + 2] = rgb & 255;
+                const a = rgb === 0 ? 0 : abuf[i];
+                out[p + 3] = a;
+                if (a) nonZero++;
+            }
         }
         if (this.debug) {
             const lines = [] as string[];

@@ -288,7 +288,7 @@ function instanceClass({ PrivateArea, Boundary }) {
     postLeave(mobile, logout) {
       if (mobile.isPlayer?.()) {
         const player = mobile.getAsPlayer();
-        Darkness.clearDarknessTimer(player);
+        Darkness.leaveDarkness(player);
         player.setAttribute(INSTANCE_ATTRIBUTE, logout === true);
       }
       super.postLeave(mobile, logout);

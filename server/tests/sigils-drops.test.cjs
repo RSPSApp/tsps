@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/sigils-drops.test.cjs
 //
-// Deadman sigil drops and the Sigil Shop (SIGILS.md): the drop chance by hitpoints, which sigil by price, the NPCs
-// that count, the world announcement and the shop's stock and prices. Real engine: every plugin loaded, real
-// Players, the "npc-drops:add" event NpcDrops emits for every kill, the real ShopManager.
+// Deadman sigil drops (docs/deadman-sigils.md): the drop chance by hitpoints, which sigil by price, the NPCs
+// that count and the world announcement; with DeadmanMode:enabled on. The shop is not part of this slice. Real engine: every plugin loaded, real
+// Players, the "npc-drops:add" event NpcDrops emits for every kill.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -13,14 +13,13 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { NPC } = require("../dist/game/entity/impl/npc/NPC");
 const { World } = require("../dist/game/World");
-const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");
-const { ShopDefinitionLoader } = require("../dist/game/definition/loader/impl/ShopDefinitionLoader");
 const Drops = require("../plugins/items/sigils/Drops.Sigils");
 const DATA = require("../plugins/items/sigils/data/sigils.json");
 
 let core;
 let next = 9900;
 before(async () => {
+  PluginManager.pluginConfigCache = { "DeadmanMode:enabled": true };
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PluginManager.getCoreApi();
@@ -114,27 +113,6 @@ test("the world's multiplier makes the roll likelier", (t) => {
   assert.equal(kill(player, npc(35)).length, 1, "4x makes it 1 in 714");
 });
 
-test("the Sigil Shop sells every sigil for its price in coins", (t) => {
-  const player = actor(t);
-  assert.equal(new ShopDefinitionLoader().load(), true);
-  ShopManager.initialize();
-  const shop = require("../data/definitions/custom-shops.json").find((entry) => entry.name === "Sigil Shop");
-  assert.ok(shop, "a custom shop, listed by ::shops");
-  assert.deepEqual(shop.originalStock.map((entry) => entry.id), DATA.sigils.map((sigil) => sigil.unattuned));
-  for (const sigil of DATA.sigils) assert.equal(shop.prices[sigil.unattuned], sigil.price, sigil.name);
-  const resilience = DATA.sigils.find((sigil) => sigil.name === "Sigil of Resilience");
-  const slot = DATA.sigils.indexOf(resilience);
-  player.getInventory().add(new core.Item(core.ItemIdentifiers.COINS, resilience.price - 1), true);
-  assert.equal(ShopManager.open(player, shop.id), true);
-  const buy = () => ShopManager.handleItemContainerAction(player, { kind: "buy_sell", containerId: ShopManager.ITEMS_INTERFACE_ID, slot, amount: 1, itemId: 0 });
-  buy();
-  assert.equal(player.getInventory().getAmount(resilience.unattuned), 0, "a coin short");
-  player.getInventory().add(new core.Item(core.ItemIdentifiers.COINS, 1), true);
-  buy();
-  assert.equal(player.getInventory().getAmount(resilience.unattuned), 1);
-  assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.COINS), 0);
-});
-
 test("a drop another listener removes before the roll ends is not announced", (t) => {
   const player = actor(t);
   const sent = [];
@@ -174,15 +152,39 @@ test("a real hill giant kill puts a sigil on the ground for the killer and annou
   assert.equal(sent.length, 1);
 });
 
-test("the Sigil Shop buys nothing back: selling a sigil to it is refused and keeps the sigil", (t) => {
-  const player = actor(t);
-  assert.equal(new ShopDefinitionLoader().load(), true);
-  ShopManager.initialize();
-  assert.equal(ShopManager.open(player, 29), true);
-  const sigil = DATA.sigils[0].unattuned;
-  player.getInventory().add(new core.Item(sigil, 1), true);
-  const slot = player.getInventory().getItems().findIndex((item) => item && item.getId() === sigil);
-  ShopManager.handleItemContainerAction(player, { kind: "buy_sell", containerId: 3823, slot, amount: 1, itemId: sigil });
-  assert.equal(player.getInventory().getAmount(sigil), 1, "the sigil is still held");
-  assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.COINS), 0);
+test("ordinary world unchanged: no Sigil Shop in the custom shops, and no sigil shop id 29", () => {
+  const shops = require("../data/definitions/custom-shops.json");
+  assert.ok(!shops.some((shop) => shop.name === "Sigil Shop" || shop.id === 29));
+});
+
+test("flag off: the Sigils plugin registers no drop events", () => {
+  const seen = [];
+  const api = new Proxy({ getPluginConfig: (_key, fallback) => fallback, core: {} }, {
+    get: (target, name) => (name in target ? target[name] : (...args) => { seen.push(String(name)); }),
+  });
+  require("../plugins/items/Sigils.plugin").register(api);
+  assert.deepEqual(seen, []);
+});
+
+test("flag off: a Wilderness boss kill emits no npc-drops:add or :generated; flag on emits both for the top damager", (t) => {
+  const Common = require("../plugins/bosses/wildernessbosses/Common.WildernessBosses");
+  const Loot = require("../plugins/bosses/wildernessbosses/Loot.WildernessBosses");
+  const lair = Common.LAIRS[0];
+  const boss = lair.bossIds?.[0] ?? lair.bossId ?? lair.npcId;
+  assert.ok(boss > 0, "the first lair names its boss npc id");
+  const run = (enabled) => {
+    const emitted = [];
+    const api = new Proxy({ core, emitCustomEvent: (name) => { emitted.push(name); }, getPluginConfig: (key, fallback) => (key === "DeadmanMode:enabled" ? enabled : fallback) }, {
+      get: (target, name) => (name in target ? target[name] : () => {}),
+    });
+    Loot.attach(api, { addDiscount: () => {}, playersIn: () => [] });
+    const player = actor(t);
+    const npc = { getId: () => boss, getLocation: () => ({ clone: () => ({}) }), getCombat: () => ({ getRecentDamagerEntries: () => [{ player, damage: 10 }] }) };
+    Loot._test.beforeDeath({ npc });
+    Loot._test.claim({ npc, npcId: boss, killer: player, handled: false });
+    return emitted;
+  };
+  assert.ok(!run(false).some((name) => name === "npc-drops:add" || name === "npc-drops:generated"));
+  const on = run(true);
+  assert.ok(on.includes("npc-drops:add") && on.includes("npc-drops:generated"));
 });

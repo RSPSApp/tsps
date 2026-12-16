@@ -43,7 +43,7 @@ The server's drop rate boosts the chance too. Every sigil drop is announced to t
 
 ### The Sigil Shop
 
-Every droppable sigil is sold for coins at its price below. The shop is not part of the sigil slices: it will be replaced by the Deadman skull store, and no shop entry exists on ordinary worlds.
+The prices below are the sigils' values for the drop weights. There is no sigil shop in these slices: it will be replaced by the Deadman skull store, and no shop entry exists on ordinary worlds.
 
 ### Duplicates: cash them out
 

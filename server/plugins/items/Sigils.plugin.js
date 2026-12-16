@@ -12,7 +12,7 @@ module.exports = {
   config: {
     "Sigils:dropRateMultiplier": {
       type: "number", label: "Sigil drop rate multiplier", default: 1, min: 1,
-      help: "Makes a sigil drop from monsters this many times likelier. 1 is the normal rate (1 in 100,000 divided by the monster's hitpoints).",
+      help: "Deadman worlds only (DeadmanMode:enabled; ignored otherwise). Makes a sigil drop from monsters this many times likelier. 1 is the normal rate (1 in 100,000 divided by the monster's hitpoints).",
     },
   },
   register(api) {

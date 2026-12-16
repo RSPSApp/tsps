@@ -398,7 +398,7 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `Sigils:dropRateMultiplier` | number (>= 1) | `1` | **Sigil drop rate multiplier.** Makes a sigil drop from monsters this many times likelier. 1 is the normal rate (1 in 100,000 divided by the monster's hitpoints). |
+| `Sigils:dropRateMultiplier` | number (>= 1) | `1` | **Sigil drop rate multiplier.** Deadman worlds only (DeadmanMode:enabled; ignored otherwise). Makes a sigil drop from monsters this many times likelier. 1 is the normal rate (1 in 100,000 divided by the monster's hitpoints). |
 
 #### Plugin area `minigames` (`pluginConfig`)
 

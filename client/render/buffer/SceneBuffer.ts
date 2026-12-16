@@ -302,6 +302,9 @@ export class SceneBuffer {
     }
 
     private readonly authoredUvs = new Float32Array(6);
+    private readonly faceScratch = new ModelFaceScratch();
+    /** addModelGroup's per-model offset (addModel only reads it). */
+    private readonly modelOffset: vec3 = [0, 0, 0];
     private heightBounds: number[][] = [];
     private rangeCache = new WeakMap<DrawCommand, DrawRange>();
     private animationBounds = new WeakMap<AnimationFrames, number[] | null>();
@@ -695,7 +698,7 @@ export class SceneBuffer {
         faceProfile?: number,
     ): AnimationDrawRange {
         // Optimized: filter transparency in single pass instead of getModelFaces() + filter()
-        const faces = getModelFacesFiltered(model, this.textureLoader, transparent);
+        const faces = getModelFacesFiltered(model, this.textureLoader, transparent, this.faceScratch);
 
         const offset = this.indexByteOffset();
         this.addModel(model, faces, undefined, true, actorNormals, doubleSided, modelId, kind, hdGroundColor, faceProfile);
@@ -825,16 +828,12 @@ export class SceneBuffer {
             const model = sceneModel.model;
 
             // Optimized: filter transparency in single pass instead of getModelFaces() + filter()
-            const faces = getModelFacesFiltered(model, this.textureLoader, group.transparent);
+            const faces = getModelFacesFiltered(model, this.textureLoader, group.transparent, this.faceScratch);
 
-            const vertexOffset: vec3 = [
-                sceneModel.sceneX,
-                sceneModel.sceneHeight,
-                sceneModel.sceneZ,
-            ];
-            if (sceneModel.heightOffset !== 0) {
-                vertexOffset[1] = -sceneModel.heightOffset;
-            }
+            const vertexOffset = this.modelOffset;
+            vertexOffset[0] = sceneModel.sceneX;
+            vertexOffset[1] = sceneModel.heightOffset !== 0 ? -sceneModel.heightOffset : sceneModel.sceneHeight;
+            vertexOffset[2] = sceneModel.sceneZ;
             const offset = this.indexByteOffset();
             this.addModel(model, faces, vertexOffset, true, undefined, sceneModel.doubleSided,
                 sceneModel.interactType === InteractType.LOC ? sceneModel.interactId : -1, "loc", sceneModel.hdGroundColor,
@@ -1238,6 +1237,19 @@ export type ModelFace = {
     textureId: number;
 };
 
+/**
+ * ModelFace objects reused from one model to the next. addModel keeps none of the faces it is
+ * given, and a list of fresh objects per packed model was a large share of a square's garbage.
+ */
+export class ModelFaceScratch {
+    private readonly pool: ModelFace[] = [];
+    readonly list: ModelFace[] = [];
+
+    face(n: number): ModelFace {
+        return this.pool[n] ??= { index: 0, alpha: 0, priority: 0, renderLayer: undefined, textureId: -1 };
+    }
+}
+
 export function isModelFaceTransparent(textureLoader: TextureLoader, face: ModelFace): boolean {
     return (
         face.alpha < 0xff || (face.textureId !== -1 && textureLoader.isTransparent(face.textureId))
@@ -1255,6 +1267,26 @@ function faceTransparencyToAlpha(transparency: number): number {
     const value = transparency === -1 ? 253 : transparency & 0xff;
     return clamp(256 - value, 0, 0xff);
 }
+
+/**
+ * How many faces getModelFaces gives, split as isModelFaceTransparent splits them: [opaque,
+ * transparent], in a scratch array valid until the next call. Counting makes no face objects.
+ */
+export function countModelFaces(model: Model, textureLoader: TextureLoader): Int32Array {
+    const counts = FACE_COUNTS;
+    counts[0] = counts[1] = 0;
+    const faceTransparencies = model.faceAlphas;
+    for (let index = 0; index < model.faceCount; index++) {
+        if (model.faceColors3[index] === -2) continue;
+        const textureId = model.faceTextures ? model.faceTextures[index] : -1;
+        const alpha = faceTransparencies ? faceTransparencyToAlpha(faceTransparencies[index]) : 0xff;
+        if (alpha === 0) continue;
+        const transparent = alpha < 0xff || (textureId !== -1 && textureLoader.isTransparent(textureId));
+        counts[transparent ? 1 : 0]++;
+    }
+    return counts;
+}
+const FACE_COUNTS = new Int32Array(2);
 
 export function getModelFaces(model: Model): ModelFace[] {
     const faces: ModelFace[] = [];
@@ -1311,8 +1343,11 @@ export function getModelFacesFiltered(
     model: Model,
     textureLoader: TextureLoader,
     transparent: boolean,
+    scratch?: ModelFaceScratch,
 ): ModelFace[] {
-    const faces: ModelFace[] = [];
+    // With scratch, the faces are its reused objects, valid until its next use.
+    const faces: ModelFace[] = scratch ? scratch.list : [];
+    let count = 0;
 
     const faceTransparencies = model.faceAlphas;
     const priorities = model.faceRenderPriorities;
@@ -1352,14 +1387,26 @@ export function getModelFacesFiltered(
             priority = priorities[index];
         }
 
-        faces.push({
-            index,
-            alpha,
-            priority,
-            renderLayer: renderLayers?.[index],
-            textureId,
-        });
+        if (scratch) {
+            const face = scratch.face(count);
+            face.index = index;
+            face.alpha = alpha;
+            face.priority = priority;
+            face.renderLayer = renderLayers?.[index];
+            face.textureId = textureId;
+            faces[count] = face;
+        } else {
+            faces.push({
+                index,
+                alpha,
+                priority,
+                renderLayer: renderLayers?.[index],
+                textureId,
+            });
+        }
+        count++;
     }
+    faces.length = count;
 
     // Translucent faces write depth, so their buffer order is their draw order. The OSRS
     // client paints a model's faces lowest priority first: the Aberrant spectre's body

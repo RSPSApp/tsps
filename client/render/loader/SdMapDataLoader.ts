@@ -53,6 +53,7 @@ import {
     SceneChunk,
     SceneFragment,
     SceneModel,
+    countModelFaces,
     getModelFaces,
     modelRoofTile,
     isModelFaceTransparent,
@@ -698,6 +699,17 @@ function onlySingleCopyGroups(models: SceneModel[]): boolean {
     return true;
 }
 
+/** getModelFaces split by isModelFaceTransparent, each in model order. */
+function splitModelFaces(model: Model, textureLoader: TextureLoader): { opaque: ModelFace[]; transparent: ModelFace[] } {
+    const opaque: ModelFace[] = [];
+    const transparent: ModelFace[] = [];
+    for (const face of getModelFaces(model)) {
+        if (isModelFaceTransparent(textureLoader, face)) transparent.push(face);
+        else opaque.push(face);
+    }
+    return { opaque, transparent };
+}
+
 function addWindModels(sceneBuf: SceneBuffer, models: SceneModel[], opaque: ModelFace[], transparent: ModelFace[], flags: number): void {
     const first = models[0];
     first.model.calculateBoundsCylinder();
@@ -770,22 +782,16 @@ export function* addSceneModels(
         yield;
         const model = sceneModels[0].model;
         const doubleSided = sceneModels[0].doubleSided;
-        const faces = getModelFaces(model);
-
-        const opaqueFaces: ModelFace[] = [];
-        const transparentFaces: ModelFace[] = [];
-        for (const face of faces) {
-            if (isModelFaceTransparent(textureLoader, face)) {
-                transparentFaces.push(face);
-            } else {
-                opaqueFaces.push(face);
-            }
-        }
+        // Most groups are merged and only need the counts: the face lists are made when packed here.
+        const counts = countModelFaces(model, textureLoader);
+        const opaqueCount = counts[0], transparentCount = counts[1];
+        let split: { opaque: ModelFace[]; transparent: ModelFace[] } | undefined;
+        const faceLists = () => split ??= splitModelFaces(model, textureLoader);
 
         const first = sceneModels[0];
         const wind = hdMaterials && !far && !first.forceMerge ? hdWindFlags(first.interactId) : 0;
         if (wind) {
-            addWindModels(sceneBuf, sceneModels, opaqueFaces, transparentFaces, wind);
+            addWindModels(sceneBuf, sceneModels, faceLists().opaque, faceLists().transparent, wind);
             continue;
         }
 
@@ -804,7 +810,7 @@ export function* addSceneModels(
         }
 
         createModelGroups(modelGroupMap, mergeModels, false, hdMaterials, roofCutawayGeometry);
-        if (transparentFaces.length > 0) {
+        if (transparentCount > 0) {
             createModelGroups(modelGroupMap, mergeModels, true, hdMaterials, roofCutawayGeometry);
         }
 
@@ -813,12 +819,12 @@ export function* addSceneModels(
         const mergeOpaque =
             instanceCount === 1 ||
             singleCopies ||
-            instanceCount * opaqueFaces.length < MERGE_INSTANCED_FACES ||
+            instanceCount * opaqueCount < MERGE_INSTANCED_FACES ||
             minimizeDrawCalls;
         const mergeTransparent =
             instanceCount === 1 ||
             singleCopies ||
-            instanceCount * transparentFaces.length < MERGE_INSTANCED_FACES ||
+            instanceCount * transparentCount < MERGE_INSTANCED_FACES ||
             minimizeDrawCalls;
         const singleOpaque: SceneModel[] = [];
         const singleTransparent: SceneModel[] = [];
@@ -828,9 +834,9 @@ export function* addSceneModels(
 
         if (mergeOpaque) {
             createModelGroups(modelGroupMap, instancedModels, false, hdMaterials, roofCutawayGeometry);
-        } else if (opaqueFaces.length > 0) {
+        } else if (opaqueCount > 0) {
             const indexOffset = sceneBuf.indexByteOffset();
-            sceneBuf.addModel(model, opaqueFaces, undefined, true, undefined, doubleSided,
+            sceneBuf.addModel(model, faceLists().opaque, undefined, true, undefined, doubleSided,
                 first.interactId, "loc", first.hdGroundColor, first.hdFaceProfile);
             const elementCount = (sceneBuf.indexByteOffset() - indexOffset) / 4;
 
@@ -864,11 +870,11 @@ export function* addSceneModels(
             }
         }
 
-        if (mergeTransparent && transparentFaces.length > 0) {
+        if (mergeTransparent && transparentCount > 0) {
             createModelGroups(modelGroupMap, instancedModels, true, hdMaterials, roofCutawayGeometry);
-        } else if (transparentFaces.length > 0) {
+        } else if (transparentCount > 0) {
             const indexOffset = sceneBuf.indexByteOffset();
-            sceneBuf.addModel(model, transparentFaces, undefined, true, undefined, doubleSided,
+            sceneBuf.addModel(model, faceLists().transparent, undefined, true, undefined, doubleSided,
                 first.interactId, "loc", first.hdGroundColor, first.hdFaceProfile);
             const elementCount = (sceneBuf.indexByteOffset() - indexOffset) / 4;
 

@@ -3296,6 +3296,31 @@ test("deed: the dusty key's gate opened through the real door (Unlock a gate in 
   assert.ok(done(f, "unlock-a-gate-in-taverley-dungeon"), f.messages.join(" | "));
 });
 
+test("Barbarian Gathering: a shark caught with bare hands is a barehanded one (Barehand Catch a Shark); a harpoon's is not", (t) => {
+  const Fishing = require("../plugins/skills/Fishing.plugin");
+  const tool = Fishing.TOOLS.SHARK_HARPOON;
+  const shark = tool.fish.find((fish) => fish.id === item("Raw shark"));
+  t.mock.method(Math, "random", () => 0.99); // no big shark in place of the raw one
+  const fisher = () => {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:relics", { 0: 2 }); // Demonic Pacts' Barbarian Gathering
+    f.player.getSkillManager().setMaxLevel(core.Skill.FISHING, 99);
+    f.player.getSkillManager().setCurrentLevel(core.Skill.FISHING, 99);
+    return f;
+  };
+  const harpooned = fisher();
+  harpooned.player.getInventory().add(new core.Item(item("Harpoon")), true);
+  Fishing.landCatch(harpooned.player, tool, Fishing.hasToolRequirements(harpooned.player, tool), [shark]);
+  assert.equal(harpooned.player.getInventory().getAmount(item("Raw shark")), 1, "a harpooned shark");
+  assert.ok(!done(harpooned, "barehand-catch-a-shark"), "a harpoon is no bare hand");
+  const bare = fisher();
+  const hands = Fishing.hasToolRequirements(bare.player, tool);
+  assert.equal(hands?.barehand, true, "no harpoon: the relic's bare hands");
+  Fishing.landCatch(bare.player, tool, hands, [shark]);
+  assert.equal(bare.player.getInventory().getAmount(item("Raw shark")), 1, `caught by hand: ${bare.messages}`);
+  assert.ok(done(bare, "barehand-catch-a-shark"), "Barehand Catch a Shark");
+});
+
 test("Asgarnia, Kandarin and Fremennik deeds through their events: minnows, Castle Wars, the dusty key, the pyre ship, barehanded sharks", (t) => {
   const f = pactsCharacter(t);
   const { player } = f;

@@ -26,12 +26,16 @@ function secondChance(request) {
   if (!request.success && active(request.player) && Math.random() < effect.secondChance) request.success = true;
 }
 
-/** No tool for this spot? Bare hands are its best one, at any level, with no bait. */
+/**
+ * No tool for this spot? Bare hands are its best one, at any level, with no bait. The catch is a
+ * barehanded one (`fishing:success` { barehand }): Barehand Catch a Shark counts it (players' reports,
+ * Leagues VI), unlike the tasks that name a tool.
+ */
 function hands(request) {
   if (request.variant || !active(request.player) || !request.variants?.length) return;
   const { CacheDefinitions } = core;
   request.variant = {
-    ...request.variants[0], level: 1, baitless: true,
+    ...request.variants[0], level: 1, baitless: true, barehand: true,
     animationId: CacheDefinitions.getSeqId("brut_player_hand_fishing_start"),
     loopAnimationId: CacheDefinitions.getSeqId("brut_player_hand_fishing_ready"),
   };

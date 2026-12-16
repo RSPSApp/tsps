@@ -22289,11 +22289,14 @@
           "implementedIn": [
             "server/plugins/minigames/BarbarianAssault.plugin.js",
             "server/plugins/minigames/barbarianassault/Data.BarbarianAssault.js",
+            "server/plugins/minigames/barbarianassault/Gambles.BarbarianAssault.js",
             "server/plugins/minigames/barbarianassault/Items.BarbarianAssault.js",
             "server/plugins/minigames/barbarianassault/Lobby.BarbarianAssault.js",
             "server/plugins/minigames/barbarianassault/Match.BarbarianAssault.js",
             "server/plugins/minigames/barbarianassault/Points.BarbarianAssault.js",
+            "server/plugins/minigames/barbarianassault/Rewards.BarbarianAssault.js",
             "server/plugins/minigames/barbarianassault/Shop.BarbarianAssault.js",
+            "server/tests/barbarian-assault-rewards.test.cjs",
             "server/tests/barbarian-assault.test.cjs",
             "docs/barbarian-assault.md"
           ],
@@ -22301,7 +22304,8 @@
             "Main 281766303 (2 November 2026): #1737 implements the five-player lobby, four roles, ten waves, Queen omega-egg chain, horn/HUD, Honour Points, role upgrades, rewards and exit cleanup. #1895 makes shops, upgrades and high gambles spend the same per-role balances and prevents duplicate Queen awards. Entry, match lifecycle and rewards are complete. Arena mechanics remain partial: launcher targeting uses a nearest-target object action instead of the native turret interface, and the plugin does not respawn repair logs/hammer.",
             "Main 3b61a15a8 (6 November 2026): #2477 Credit supported Kandarin Diary gameplay tasks; #2544 Finish sixteen remaining Kandarin Diary gameplay tasks; #2569 Accept Imcando hammers for Barbarian Assault trap repairs. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4368 Pets: follow into areas that only refuse dropping a pet; only a barsFollowers area keeps them out. #3948 Hardcore Worlds: world type, Death's Office start, death choice, Escape crystal.",
-            "2026-11-24, main 74609edfe: Activity chat-channels and minigame group sizes cover the lobby (https://github.com/RSPSApp/tsps/pull/4817); the north wall's repair supplies respawn (https://github.com/RSPSApp/tsps/pull/5884); the last arena arrow fires without a run-out line (https://github.com/RSPSApp/tsps/pull/5469). Arena mechanics remains in-progress per its earlier notes. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: Activity chat-channels and minigame group sizes cover the lobby (https://github.com/RSPSApp/tsps/pull/4817); the north wall's repair supplies respawn (https://github.com/RSPSApp/tsps/pull/5884); the last arena arrow fires without a run-out line (https://github.com/RSPSApp/tsps/pull/5469). Arena mechanics remains in-progress per its earlier notes. Existing task statuses are unchanged.",
+            "2026-12-16, https://github.com/RSPSApp/tsps/pull/8010 (https://github.com/RSPSApp/tsps/issues/7979): Commander Connad's Get-rewards, and \"Can I trade some of my points?\" in his conversation, open the cache's reward shop (interface 491). Its low, medium and high gambles cost 200, 400 or 500 Honour Points from one role the player picks and need wave 3, wave 6 or a Queen kill. Each rolls its tier's 32-row table (https://oldschool.runescape.wiki/w/Barbarian_Assault/Gambles?oldid=15338353); the high gamble also rolls a dragon med helm and a dragon chainbody at 1/16,000 each, an elite clue at 1/15 and the pet at 1/1000. Connad then shows the item won and the tier's gamble count (https://oldschool.runescape.wiki/w/Transcript:Commander_Connad?oldid=15123652). The other rows level up a role, buy the penance items with points from every role, or buy the granite body with coins after a Queen kill. The player's wave is saved from matches and goes back to 1 after wave 10 (https://oldschool.runescape.wiki/w/Honour_points?oldid=15300924); Connad's wave reset also puts it back to 1. Verified by server/tests/barbarian-assault-rewards.test.cjs and server/tests/barbarian-assault.test.cjs, and in game on a local server through the agent MCP and the browser client (results in the PR). Limitations: the pet and the two 1/16,000 rares were forced only in tests; no capture of interface 491's packets was available, so the events the server accepts from it (op 1 on a row and on Accept) come from the interface's own options, and the refusal lines are ours. Task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -25124,7 +25128,7 @@
             "done",
             "done",
             "done",
-            "in-progress"
+            "done"
           ],
           "plugin": {
             "name": "MageTrainingArena",
@@ -25143,14 +25147,16 @@
             "server/plugins/minigames/magetrainingarena/Rewards.MageTrainingArena.js",
             "server/plugins/minigames/data/mage-training-arena.json",
             "server/tests/mage-training-arena.test.cjs",
+            "server/tests/mage-training-arena-plugins.test.cjs",
             "server/plugins/minigames/magetrainingarena/Telekinetic.MageTrainingArena.js",
             "docs/mage-training-arena.md"
           ],
           "devNotes": [
-            "Main 281766303 (2 November 2026): #1742 adds the fourth room: ten Telekinetic mazes, collision-based statue slides, Observe/Reset/New-maze, correct maze/streak rewards and saved streaks. All four entry/session/scoring routes and the existing Rewards Guardian shop (including wand upgrades and Bones to Peaches) are implemented. Room mechanics remain partial because Graveyard falling-bone damage and its death-point penalty are absent.",
+            "Main 281766303 (2 November 2026): #1742 adds the fourth room: ten Telekinetic mazes, collision-based statue slides, Observe/Reset/New-maze, correct maze/streak rewards and saved streaks. All four entry/session/scoring routes and the existing Rewards Guardian shop (including wand upgrades and Bones to Peaches) are implemented. Room mechanics remain partial because Graveyard falling-bone damage and its death-point penalty are absent. (Both shipped soon after: the falling bones on 3 November in 936ca5fbd3, https://github.com/RSPSApp/tsps/pull/2291, and the 10-point death cost on 5 November in 4d4275cf18, https://github.com/RSPSApp/tsps/pull/2772.)",
             "Main 3b61a15a8 (6 November 2026): #2288 Mage Training Arena: Fix Telekinetic Theatre behavior; #2291 Add falling bones and fruit feedback to the MTA Creature Graveyard; #2363 fix: restore spellbook tab after MTA enchantments; #2388 fix: match the four-tick player death window; #2472 Record successful activity rewards in the collection log; #2503 Play Bones to Bananas' sound. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3652 Bones to Peaches needs the Mage Training Arena unlock outside the Arena too. #2772 Deduct Graveyard Pizazz points on death.",
-            "2026-11-24, main 74609edfe: The Creature Graveyard gate refuses every bone the spells turn into fruit (https://github.com/RSPSApp/tsps/pull/4874, server/tests/mage-training-arena.test.cjs). Room mechanics remains in-progress per its earlier notes. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: The Creature Graveyard gate refuses every bone the spells turn into fruit (https://github.com/RSPSApp/tsps/pull/4874, server/tests/mage-training-arena.test.cjs). Room mechanics remains in-progress per its earlier notes. Existing task statuses are unchanged.",
+            "2026-12-16, branch fix/mta-room-mechanics on main 6cebc4bb8f (https://github.com/RSPSApp/tsps/issues/153), checked against the Wiki and rsprox 1757 (rev 227, Leagues V): the Graveyard gaps named on 2 November shipped in 936ca5fbd3 (https://github.com/RSPSApp/tsps/pull/2291) and 4d4275cf18 (https://github.com/RSPSApp/tsps/pull/2772). This branch adds the rooms' remaining Wiki rules: no room lets a clue scroll, scroll box or casket in, nor the Alchemists' Playground a coin pouch; teleports out of the rooms are refused; a Telekinetic logout, or a player found in the theatre without a maze, wakes in the entrance hall; a player at a room's points cap is warned before going in; the Graveyard's deposit message box holds off the falling bones until it closes; the Enchanting Chamber's reward runes are blood, death or cosmic; the Alchemists' Playground banks the Wiki's 10 real coins per 100 deposited over the trip on leaving (1757, a Leagues V world, promised a coin per 10: 57 for 572 coins). Entry lines, deposit boxes, leaving summaries and sounds read and arrive as captured (server/tests/mage-training-arena.test.cjs; server/tests/mage-training-arena-plugins.test.cjs loads every plugin and uses the real TeleportHandler and a real Player). Checked live through the agent MCP: each portal and its clue refusal; the rune costs of Lvl-1 Enchant, High Level Alchemy, Bones to Bananas and Telekinetic Grab; each room's leaving reset (room items gone, rewards paid, the maze guardian despawned and a fresh maze on re-entry); a refused teleport; a Telekinetic logout waking in the hall; and a death to a falling bone that cost 10 Graveyard points and settled the trip in the hall. Room mechanics and cleanup is done. No source gives these, so they stay best guesses (docs/mage-training-arena.md, Not established): the wording of the refusal, full-pack, empty-deposit, empty-cupboard, points-cap and guardian lines and the form of the cap warning; the Graveyard's rune order after water; the Enchanting summary with several kinds of rune; the Ultimate Ironman reward line; Bones to Bananas' sound and the female hit sounds; whether a clue bottle, nest or geode is refused; live's normal-world reward coins (the Wiki's 10 per 100 against 1757's coin per 10); whether chatboxes other than the deposit's message box hold off the bones."
           ],
           "taskDetails": [
             {
@@ -28861,7 +28867,8 @@
           "devNotes": [
             "Main sync 9949ef068: PR #641 replaces the old Callisto plugin with the Wilderness boss rework: Callisto's Den (multi) and Artio's Hunter's End (singles-plus) with the shared 50k entry fee/discount, Peek/Check-Fee, the Escape Caves and their air decay, the boss HUD and the damage-share loot split (docs/wilderness-bosses.md).",
             "Fight from captures: melee/ranged/knockback orb cadence, roars at 66%/33% with bear traps, freezable despite size, death/respawn timings; kill counts feed Combat Achievements.",
-            "Remaining: singles-plus plays as singles, some fee/gate messages are ours, and an abandoned fight resets after 100 ticks (our timing).",
+            "Remaining: some fee/gate messages are ours, and an abandoned fight resets after 100 ticks (our timing).",
+            "2026-12-16, fix/multi-combat-zones (https://github.com/RSPSApp/tsps/pull/7993): singles-plus is now real combat, not only the icon: a player may attack one a monster is fighting, and Artio keeps attacking (docs/single-combat.md, tests/singles-plus.test.cjs). From the Wiki; no recording shows an interruption.",
             "2026-11-24, main 74609edfe: Scripted blows are no longer cut by prayer twice (https://github.com/RSPSApp/tsps/pull/5362); the lair entry fee is a world setting capped at a coin stack (https://github.com/RSPSApp/tsps/pull/5259, https://github.com/RSPSApp/tsps/pull/5555); multi-lair exits stay reachable (https://github.com/RSPSApp/tsps/pull/6515). Verified by server/tests/wilderness-boss-scripted-hits.test.cjs, server/tests/wilderness-bosses.test.cjs and docs/wilderness-bosses.md. Existing task statuses are unchanged."
           ],
           "taskDetails": [
@@ -32799,7 +32806,8 @@
           "devNotes": [
             "Main sync 9949ef068: PR #641 implements Venenatis (Silk Chasm, multi) and Spindel (Web Chasm, singles-plus) in Spiders.WildernessBosses.js on the shared lair/fee/Escape Caves/loot-split framework; the dead core VenenatisCombatMethod/Venenatis classes were deleted.",
             "Captured bite/8 spits/8 webs cycle, spiderlings that drain Prayer and let her hit through protection prayers, the sticky web on the third web, death/respawn timings.",
-            "Attacks stay in progress: spiderlings raising her damage and reducing the player's/thralls' (no Wiki numbers) are not modelled; singles-plus plays as singles.",
+            "Attacks stay in progress: spiderlings raising her damage and reducing the player's/thralls' (no Wiki numbers) are not modelled.",
+            "2026-12-16, fix/multi-combat-zones (https://github.com/RSPSApp/tsps/pull/7993): singles-plus is now real combat, not only the icon: a player may attack one a monster is fighting, and Spindel keeps attacking (docs/single-combat.md, tests/singles-plus.test.cjs). From the Wiki; no recording shows an interruption.",
             "2026-11-24, main 74609edfe: Scripted blows are no longer cut by prayer twice (https://github.com/RSPSApp/tsps/pull/5362); the lair entry fee is a world setting capped at a coin stack (https://github.com/RSPSApp/tsps/pull/5259, https://github.com/RSPSApp/tsps/pull/5555); multi-lair exits stay reachable (https://github.com/RSPSApp/tsps/pull/6515). Verified by server/tests/wilderness-boss-scripted-hits.test.cjs, server/tests/wilderness-bosses.test.cjs and docs/wilderness-bosses.md. Attacks and phases remains in-progress: spiderling damage modifiers are still not modelled. Existing task statuses are otherwise unchanged.",
             "2026-11-26: Venenatis and Spindel count bites in their 16-attack cycle. The opening attack calls two spiderlings, each new cycle adds another pair, and attack 11 throws the sticky web even on a bite. Both drain lines are filterable. See docs/wilderness-bosses.md for rsprox 235/3376, 235/3377, 235/3364 and 235/3372, the Wiki and the placement and death-timing estimates. PR https://github.com/RSPSApp/tsps/pull/6810. Verified by server/tests/wilderness-bosses.test.cjs (32 of 32) and server/tests/wilderness-boss-scripted-hits.test.cjs (3 of 3). Attacks and phases remains in-progress because spiderling damage modifiers are still open.",
             "2026-11-27: Venenatis and Spindel run two tiles per tick starting on every fourth attack, including bites. The next attack follows floor(d / 2) + 2 ticks after the moving attack, where d is the tiles run. See docs/wilderness-bosses.md for the revision 235 Grid Master sample, the Wiki and the estimated run destination. Verified by server/tests/wilderness-bosses.test.cjs (53 of 53) and server/tests/wilderness-boss-scripted-hits.test.cjs (3 of 3). Attacks and phases remains in-progress because spiderling damage modifiers are still open."
@@ -32908,7 +32916,8 @@
           "devNotes": [
             "Main sync 9949ef068: PR #641 implements Vet'ion (Vet'ion's Rest, multi) and Calvar'ion (Skeletal Tomb, singles-plus) in Vetion.WildernessBosses.js on the shared lair/fee/Escape Caves/loot-split framework; the dead core Vetion/VetionHellhound classes were deleted.",
             "Captured lightning bolts, shield bash shadows and stagger, hellhounds at half health with immunity, the rebirth into the second form (faster, 25% harder hits) and coffin state.",
-            "Attacks stay in progress: the stat restore on rebirth is not implemented; singles-plus plays as singles.",
+            "Attacks stay in progress: the stat restore on rebirth is not implemented.",
+            "2026-12-16, fix/multi-combat-zones (https://github.com/RSPSApp/tsps/pull/7993): singles-plus is now real combat, not only the icon: a player may attack one a monster is fighting, and Calvar'ion keeps attacking (docs/single-combat.md, tests/singles-plus.test.cjs). From the Wiki; no recording shows an interruption.",
             "Main 82657e165: #1632 drained combat stats reset on rebirth (Calvar'ion too).",
             "2026-11-24, main 74609edfe: Scripted blows are no longer cut by prayer twice (https://github.com/RSPSApp/tsps/pull/5362); the lair entry fee is a world setting capped at a coin stack (https://github.com/RSPSApp/tsps/pull/5259, https://github.com/RSPSApp/tsps/pull/5555); multi-lair exits stay reachable (https://github.com/RSPSApp/tsps/pull/6515). Verified by server/tests/wilderness-boss-scripted-hits.test.cjs, server/tests/wilderness-bosses.test.cjs and docs/wilderness-bosses.md. Existing task statuses are unchanged.",
             "2026-12-09: fixed the shared Vetion.WildernessBosses.js hound threshold for simultaneous resolved hits. Count already-queued damage, recover missed below-half transitions, retain queued summons for immunity and invalidate old encounter callbacks on reset/spawn. Covered for Vetion and Calvarion, both forms, by server/tests/vetion-hound-transition.test.cjs. Captured delay, damage reduction, spawn count, XP and loot are unchanged; no task status changes."
@@ -45933,10 +45942,10 @@
         {
           "name": "Utility prayers",
           "tasks": [
-            "in-progress",
-            "in-progress",
-            "in-progress",
-            "todo"
+            "done",
+            "done",
+            "done",
+            "done"
           ],
           "plugin": {
             "name": "UtilityPrayers",
@@ -45947,34 +45956,44 @@
           "implementedIn": [
             "server/src/main/typescript/elvarg/game/content/PrayerHandler.ts",
             "server/src/main/typescript/elvarg/game/content/QuickPrayers.ts",
-            "server/plugins/skills/Prayer.plugin.js"
+            "server/src/main/typescript/elvarg/game/entity/impl/player/Player.ts",
+            "server/src/main/typescript/elvarg/game/content/combat/CombatFactory.ts",
+            "server/src/main/typescript/elvarg/game/task/impl/PlayerDeath.ts",
+            "server/plugins/combat/Retribution.plugin.js",
+            "server/plugins/skills/PrayerUnlocks.plugin.js",
+            "server/plugins/items/Potions.plugin.js",
+            "server/plugins/modes/FreeToPlay.plugin.js",
+            "server/tests/utility-prayers.test.cjs"
           ],
           "devNotes": [
             "Preserve is already in PrayerHandler (index 24, drain 3, varbit 5466); Rapid Renewal and Wrath are not registered, and their unlock effects are absent.",
             "The shared prayer framework already owns drain, quick-prayers, tab glow and death cleanup, so the remaining work is the two missing prayers, their unlocks/effects and their death/edge cases.",
             "Main 281766303 (2 November 2026): #1684 applies the appropriate quest gate to locked prayers; #1872 fixes restoration at Shrines of Ralos.",
             "Main 3b61a15a8 (6 November 2026): #2450 Restore recorded combat, prayer and area sound behavior. Existing completion credit and documented limitations are retained unless explicitly updated below.",
-            "2026-11-24, main 74609edfe: Preserve now refuses with the recorded messagebox without its unlock (https://github.com/RSPSApp/tsps/pull/6335), and its boost stretch survives turning it off shortly before a drain, with the grace measured to the cycle's end (https://github.com/RSPSApp/tsps/pull/4570, https://github.com/RSPSApp/tsps/pull/5376). Verified by docs/prayer-refusals.md, server/tests/prayer-unlocks.test.cjs and server/tests/consumable-edge-cases.test.cjs. Rapid Renewal and Wrath are still not registered, so the first three tasks remain in-progress and Implement status and death edge cases stays todo. Existing task statuses are otherwise unchanged."
+            "2026-11-24, main 74609edfe: Preserve now refuses with the recorded messagebox without its unlock (https://github.com/RSPSApp/tsps/pull/6335), and its boost stretch survives turning it off shortly before a drain, with the grace measured to the cycle's end (https://github.com/RSPSApp/tsps/pull/4570, https://github.com/RSPSApp/tsps/pull/5376). Verified by docs/prayer-refusals.md, server/tests/prayer-unlocks.test.cjs and server/tests/consumable-edge-cases.test.cjs. Rapid Renewal and Wrath are still not registered, so the first three tasks remain in-progress and Implement status and death edge cases stays todo. Existing task statuses are otherwise unchanged.",
+            "2026-12-16, branch fix/utility-prayers (claim https://github.com/RSPSApp/tsps/issues/8015): scope corrected under rule 5. The work this item listed, registering Rapid Renewal and Wrath, is not standard-book work: Rapid Renewal is a RuneScape 3 prayer with no OSRS Wiki page, and Wrath is the Ruinous Powers prayer (Wiki: Wrath, revision 15124263), in that book since 657bd03869 and tracked by Leagues → Relics (https://github.com/RSPSApp/tsps/issues/7431). The item now covers the standard book's seven utility prayers: Rapid Restore, Rapid Heal, Protect Item, Retribution, Redemption, Smite and Preserve. Its changed steps say what they used to name, the fourth acceptance line names Retribution where it named Wrath, and the notes above stay as history (Preserve's drain effect is 2, not the 3 the first note gives: Wiki, Preserve, revision 15389935). The plugin field still names server/plugins/skills/Prayer.plugin.js, which buries bones; implementedIn now lists the files that carry these prayers. Fixed on this branch: every Smite hit landing on one player in a tick together drains at most their Hitpoints (Wiki: Smite, revision 15365443, Changes; Update:Duel Arena Changes and iOS Beta News, 16 August 2018); Prayer smited to 0 on the tick a prayer is switched on now switches every prayer off that tick too, so a death then no longer sets off Retribution (Wiki: Smite, Changes, 12 January 2017); the quick-prayer orb leaves a preset prayer that is already on alone instead of restarting it, as clicking the other prayers in the tab would, so Preserve keeps its 15-second warm-up; every Rapid Heal or Rapid Restore switch restarts its timer, even two in one tick, so 1-tick flicking Rapid Heal stops Hitpoints regenerating (Wiki: Prayer, revision 15424031, Prayer flicking); and Retribution's attack check now reads the dying player's own settings, where a stand-in had made PK Skull Prevention look on for everyone and kept the fire off any player they would be skulled for attacking (docs/retribution.md). The fourth task's step on prayer block is corrected: the dragon scimitar's Sever switches off and blocks only protection prayers (Wiki: Dragon scimitar, revision 15389230), so utility prayers stay on through it, as they do here. Verified by server/tests/utility-prayers.test.cjs (16 tests, 6 of which fail on a build of main) and server/tests/retribution.test.cjs (9; its new PK Skull Prevention case fails with main's plugin); by the 97 test files that touch the changed code, where 2,852 of 2,859 tests pass, 2 are skipped, 3 prayer-unlocks scenarios ran out of their 30-second child-process limit under machine load and pass with it raised, and 2 fail the same way on main (bank price checking, random-event tabs restore); and in game on this branch through the agent MCP: the orb gave the same prayers, overhead, drain counter and varbits as tab clicks for each prayer and for mixed sets; drain counters after two charged ticks were 2, 4, 4, 6, 12, 36 and 4, in the order above; Redemption healed 24 at 8 Hitpoints with 99 Prayer and went off with Prayer at 0; a skulled player kept their most valuable item with Protect Item and nothing without it; a death from two lethal hits set Retribution off once and it hit a player beside them who had never attacked; after respawn no prayer was on and the drain counter was 0. Limitations: no recording shows the members' world refusal message, whether PK Skull Prevention spares players from Retribution, whether a prayer can be switched on during the four-tick death animation (tsps accepts the click before the items drop, and respawn clears it), whether death restarts a boost cycle Preserve has already stretched, or whether the orb sounds for preset prayers already on (RSProx 3277 has the orb's group sounds but was not read for this case); each stays as it is until a capture shows it. The Wiki's Chaos Fanatic exception for Retribution has nothing to apply to while no Chaos Fanatic attack is implemented; content can veto a death through retribution:trigger."
           ],
           "taskDetails": [
             {
               "name": "Implement formulas and eligibility",
               "steps": [
-                "Add Rapid Renewal and Wrath to PrayerData with their Wiki levels, drain rates and effects; keep Preserve's existing boost-decay behaviour.",
-                "Gate each prayer on its unlock (diary/quest) and implement its regeneration/damage formula through the shared PrayerHandler helpers."
+                "Cover the standard book's seven utility prayers with their Wiki levels, drain effects and effects (Prayer, revision 15424031, and each prayer's page): Rapid Restore (19), Rapid Heal (22), Protect Item (25), Retribution (46), Redemption (49), Smite (52) and Preserve (55). Scope corrected on 16 December 2026 (see devNotes): this step used to add Rapid Renewal, a RuneScape 3 prayer with no OSRS Wiki page, and Wrath, the Ruinous Powers prayer that Leagues → Relics tracks; Preserve keeps its existing boost-decay behaviour.",
+                "Refuse each prayer without its unlock (its Prayer level, a members' world for the last four, the torn prayer scroll for Preserve) and apply its effect through the shared PrayerHandler helpers."
               ],
               "acceptanceCriteria": [
                 "Each utility prayer is refused without its unlock and its effect matches the wiki."
               ],
               "refs": [
                 "https://oldschool.runescape.wiki/w/Prayer",
-                "server/src/main/typescript/elvarg/game/content/PrayerHandler.ts"
+                "server/src/main/typescript/elvarg/game/content/PrayerHandler.ts",
+                "server/plugins/skills/PrayerUnlocks.plugin.js",
+                "server/tests/utility-prayers.test.cjs"
               ]
             },
             {
               "name": "Implement visual and tick sequencing",
               "steps": [
-                "Send the correct prayer tab glow, activation sound and varbits for Rapid Renewal/Wrath, and keep quick-prayers in sync.",
+                "Send the correct prayer tab glow, activation sound and varbits for the seven, and keep quick-prayers in sync: the orb switches off prayers outside the preset and leaves a preset prayer that is already on as it is. (This step used to name Rapid Renewal and Wrath.)",
                 "Apply the effect on the tick the prayer is toggled and clear it on deactivation."
               ],
               "acceptanceCriteria": [
@@ -45983,35 +46002,40 @@
               "refs": [
                 "server/src/main/typescript/elvarg/game/content/PrayerHandler.ts",
                 "server/src/main/typescript/elvarg/game/content/QuickPrayers.ts",
-                "https://oldschool.runescape.wiki/w/Prayer"
+                "https://oldschool.runescape.wiki/w/Prayer",
+                "server/tests/utility-prayers.test.cjs"
               ]
             },
             {
               "name": "Implement resources and restrictions",
               "steps": [
-                "Enforce prayer-point drain and the utility prayer exclusivity rules in the shared drain/exclusivity code.",
-                "Ensure Wrath's death effect and Rapid Renewal's regeneration do not stack with duplicate activations."
+                "Enforce prayer-point drain and the utility prayer exclusivity rules in the shared drain/exclusivity code: Retribution, Redemption and Smite replace each other and the protection prayers, Rapid Restore, Rapid Heal, Protect Item and Preserve conflict with nothing, and the seven drain effects are 1, 2, 2, 3, 6, 18 and 2.",
+                "Ensure Retribution's death effect and the Rapid Heal and Rapid Restore timers do not stack with duplicate activations, and that switching those prayers restarts their timers as the Wiki's prayer flicking describes. (This step used to name Wrath and Rapid Renewal.)"
               ],
               "acceptanceCriteria": [
                 "Two conflicting utility prayers cannot be active together; drain matches the wiki."
               ],
               "refs": [
                 "server/src/main/typescript/elvarg/game/content/PrayerHandler.ts",
-                "https://oldschool.runescape.wiki/w/Prayer"
+                "https://oldschool.runescape.wiki/w/Prayer",
+                "server/tests/utility-prayers.test.cjs"
               ]
             },
             {
               "name": "Implement status and death edge cases",
               "steps": [
-                "Clear utility prayers on death, prayer depletion and prayer block; confirm Wrath cannot trigger twice from one death.",
+                "Clear utility prayers on death and on prayer depletion, points smited to 0 included. Prayer block (the dragon scimitar's Sever) switches off and blocks only the protection prayers (Wiki: Dragon scimitar, revision 15389230), so utility prayers stay on through it. Confirm Retribution cannot trigger twice from one death. (This step used to name Wrath, which belongs to Ruinous Powers.)",
                 "Ensure the drain accumulator resets after respawn."
               ],
               "acceptanceCriteria": [
-                "No utility effect survives death; Wrath fires exactly once."
+                "No utility effect survives death; Retribution fires exactly once."
               ],
               "refs": [
                 "server/src/main/typescript/elvarg/game/content/PrayerHandler.ts",
-                "https://oldschool.runescape.wiki/w/Prayer"
+                "https://oldschool.runescape.wiki/w/Prayer",
+                "https://oldschool.runescape.wiki/w/Retribution",
+                "docs/retribution.md",
+                "server/tests/utility-prayers.test.cjs"
               ]
             }
           ]

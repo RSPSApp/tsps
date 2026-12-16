@@ -124,6 +124,13 @@ export class Player extends Mobile {
     private hitpointsTimerStart = -1;
     private rapidHealWasActive = false;
     private rejuvenationWasActive = false;
+    /**
+     * Rapid Heal or Rejuvenation was switched on or off, and Rapid Restore switched on, since the last
+     * restore check: a click restarts the timer even when a second click the same tick put the prayer
+     * back as it was (a 1-tick flick), which comparing the state tick to tick can't see.
+     */
+    private hitpointsPrayerSwitched = false;
+    private rapidRestoreSwitchedOn = false;
     private hitpointsRegen: { player: Player; fast: boolean; amount: number } | null = null;
     private localPlayers: Player[] = [];
     private localNpcs: NPC[] = [];
@@ -677,6 +684,8 @@ export class Player extends Mobile {
      *   ("stats:hitpoints-regen", which also lets a regen bracelet double the amount), and Hitpoints
      *   above base drop a point a minute; switching Rapid Heal on or off restarts that countdown
      *   (Wiki: Hitpoints, Rapid Heal). Player bots keep their boosts.
+     * Each switch counts, even two in one tick: 1-tick flicking Rapid Heal stops Hitpoints regenerating
+     * (Wiki: Prayer 15424031, Prayer flicking), and Rapid Restore counts from when it was last switched on.
      */
     public processStatRestoration(cycle: number): void {
         const skills = this.getSkillManager();
@@ -686,11 +695,13 @@ export class Player extends Mobile {
 
         const rapidRestore = PrayerHandler.isActivated(this, PrayerHandler.RAPID_RESTORE);
         const rapidRestoreWasOn = this.rapidRestoreDue >= 0;
+        const rapidRestoreSwitchedOn = this.rapidRestoreSwitchedOn;
+        this.rapidRestoreSwitchedOn = false;
         if (!rapidRestore) this.rapidRestoreDue = -1;
-        else if (this.rapidRestoreDue < 0) this.rapidRestoreDue = cycle + Player.STAT_RESTORE_TICKS;
+        else if (this.rapidRestoreDue < 0 || rapidRestoreSwitchedOn) this.rapidRestoreDue = cycle + Player.STAT_RESTORE_TICKS;
         const rapidRestoreDue = rapidRestore && cycle >= this.rapidRestoreDue;
         if (rapidRestoreDue) this.rapidRestoreDue = cycle + Player.STAT_RESTORE_TICKS;
-        if (!this.isPlayerBot()) this.sendRestoreTimers(cycle, rapidRestore && (!rapidRestoreWasOn || rapidRestoreDue), rapidRestoreWasOn && !rapidRestore);
+        if (!this.isPlayerBot()) this.sendRestoreTimers(cycle, rapidRestore && (!rapidRestoreWasOn || rapidRestoreSwitchedOn || rapidRestoreDue), rapidRestoreWasOn && !rapidRestore);
 
         if (restoreDue || rapidRestoreDue) {
             // An area can pause non-Hitpoints restoration (Rogues' Den holds a drained Agility/
@@ -710,7 +721,8 @@ export class Player extends Mobile {
 
         const rapidHeal = PrayerHandler.isActivated(this, PrayerHandler.RAPID_HEAL);
         const rejuvenation = PrayerHandler.isActivated(this, PrayerHandler.REJUVENATION);
-        if (this.hitpointsTimerStart < 0 || rapidHeal !== this.rapidHealWasActive || rejuvenation !== this.rejuvenationWasActive) this.restartHitpointsTimer(cycle);
+        if (this.hitpointsTimerStart < 0 || this.hitpointsPrayerSwitched || rapidHeal !== this.rapidHealWasActive || rejuvenation !== this.rejuvenationWasActive) this.restartHitpointsTimer(cycle);
+        this.hitpointsPrayerSwitched = false;
         this.rapidHealWasActive = rapidHeal;
         this.rejuvenationWasActive = rejuvenation;
         // Gear answers once per countdown, again after an equipment change: { fast } halves it,
@@ -790,6 +802,12 @@ export class Player extends Mobile {
     private restartHitpointsTimer(cycle: number): void {
         this.hitpointsTimerStart = cycle;
         this.hitpointsRegen = null;
+    }
+
+    /** PrayerHandler: a prayer was switched on or off. The next restore check restarts the timers it runs. */
+    public notePrayerSwitched(prayerId: number, on: boolean): void {
+        if (prayerId === PrayerHandler.RAPID_HEAL || prayerId === PrayerHandler.REJUVENATION) this.hitpointsPrayerSwitched = true;
+        else if (prayerId === PrayerHandler.RAPID_RESTORE && on) this.rapidRestoreSwitchedOn = true;
     }
 
     /** Ticks after the last hit taken before the logout button works: "10 seconds" (rsprox captures). */

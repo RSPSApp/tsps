@@ -686,7 +686,7 @@ test('Fire Warrior ordinary attack eligibility and queued hits', async t => {
     assert.ok(adjacent,'quest-room spawn has legal adjacent tile');
     p.setLocation(new core.Location(origin.getX()+adjacent[0],origin.getY()+adjacent[1],0));
     AreaManager.process(p); AreaManager.process(npc);
-    assert.equal(AreaManager.inMulti(npc),false,'quest-room fixture is not in a multi area');
+    assert.equal(AreaManager.inMulti(npc),true,'the quest room is multi-combat (rsprox local 1002171, 1002176, 1002629)');
     assert.equal(npc.isMultiCombat(),false,'the cache NPC is not always multi');
     return {p,npc,channel};
   }

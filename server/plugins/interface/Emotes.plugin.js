@@ -237,6 +237,16 @@ function performEmote({ player, slot, action }) {
 
     const lock = LOCKS[slot];
     if (lock && !isUnlocked(player, lock)) {
+        if (lock.followUp) {
+            // Live opens a second box, naming where to get it, after the first is dismissed
+            // (the Stronghold of Security emotes, recorded in emotes.txt).
+            const { DialogueChainBuilder, StatementDialogue, EndDialogue } = api.core;
+            player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+                .add(new StatementDialogue(0, lock.message))
+                .add(new StatementDialogue(1, lock.followUp))
+                .add(new EndDialogue(2)));
+            return true;
+        }
         api.core.StatementDialogue.send(player, lock.message);
         return true;
     }
@@ -244,7 +254,7 @@ function performEmote({ player, slot, action }) {
     const emote = resolveEmote(player, slot, action, api);
     if (!emote) {
         if (EMOTES[slot].airGuitar) {
-            player.sendMessage("You need the Music cape to perform Air Guitar.");
+            player.sendMessage("You need to have bought a music cape and have all music tracks unlocked (apart from holiday events) in order to perform that emote.");
             return true;
         }
         const cape = player.getEquipment().getItems()[Equipment.CAPE_SLOT];

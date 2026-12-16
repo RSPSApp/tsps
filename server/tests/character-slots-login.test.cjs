@@ -3,11 +3,12 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
-const { test, before, beforeEach } = require('node:test');
+const { test, before, beforeEach, after } = require('node:test');
 
 // Accounts writes its file to this path; keep it off the real data/saves, before `dist` is required.
-process.env.TSPS_ACCOUNTS_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'accounts-')), 'accounts.json');
-process.env.TSPS_DISPLAY_NAMES_FILE = path.join(path.dirname(process.env.TSPS_ACCOUNTS_FILE), 'display-names.json');
+const accountsFixture = fs.mkdtempSync(path.join(os.tmpdir(), 'accounts-'));
+process.env.TSPS_ACCOUNTS_FILE = path.join(accountsFixture, 'accounts.json');
+process.env.TSPS_DISPLAY_NAMES_FILE = path.join(accountsFixture, 'display-names.json');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 
@@ -40,6 +41,10 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   REVISION = CachePipeline.getActive().revision;
   PW_HASH = await PasswordUtil.generatePasswordHashWithSalt('pw');
+});
+after(() => {
+  Accounts.reset();
+  fs.rmSync(accountsFixture, { recursive: true, force: true });
 });
 
 /** Saves by profileStorageKey(name, profile), read and written by the login path. */
@@ -216,7 +221,9 @@ test('a first login writes no account until the handshake, and sends no list wit
   assert.equal(fs.existsSync(process.env.TSPS_ACCOUNTS_FILE), false, 'and writes nothing');
   assert.equal(packetsOf(channel, CHARACTER_LIST).length, 0);
   assert.equal(packetsOf(channel, CHARACTER_RESULT).length, 0);
-  await handshake(t, connection, 'Zezima');
+  const [login] = await handshake(t, connection, 'Zezima');
+  assert.equal(login.accountName, 'Zezima');
+  assert.equal(login.isNewLoginAccount, true);
   assert.equal(connection.getPlayer().getUsername(), 'Zezima');
   assert.deepEqual(Accounts.charactersOf('zezima').map((c) => c.name), ['Zezima'], 'entering records it');
   assert.ok(Accounts.charactersOf('zezima')[0].lastPlayedAt > 0);
@@ -713,6 +720,7 @@ test('an unmade save (a Hardcore World Reset) keeps the name: its password still
   const logins = await handshake(t, c.connection, 'Zezima');
   assert.equal(logins.length, 1);
   assert.equal(logins[0].isNewAccount, true, 'a brand-new character, not the old life');
+  assert.equal(logins[0].isNewLoginAccount, false, 'an unmade save still supplied credentials');
   assert.deepEqual(logins[0].player.getAttribute(LOGIN_TOKENS_ATTRIBUTE), remembered,
     'a plain password login keeps the remembered logins, which its first save writes back');
 });
@@ -746,6 +754,8 @@ test('a new character enters as a new player; the primary re-enters as an old on
   assert.equal(logins.length, 1);
   assert.equal(logins[0].isNewAccount, true);
   assert.equal(logins[0].username, 'Alt');
+  assert.equal(logins[0].accountName, 'Zezima');
+  assert.equal(logins[0].isNewLoginAccount, false);
 
   net.ClientConnection.pendingNames.clear();
   const d = await connect('Zezima', 'pw', LOGIN_FLAG_CHARACTER_SELECT);

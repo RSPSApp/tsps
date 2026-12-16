@@ -201,4 +201,4 @@ async function applyPlayerTool(api, target, body, { actor, teleportCommand = "te
   return { ok: true, message, ...(extra ? { undo: extra.undo } : {}) };
 }
 
-module.exports = { PlayerToolError, describePlayer, searchItems, applyPlayerTool, requireNativeAccess };
+module.exports = { PlayerToolError, playerSkills: skills, describePlayer, searchItems, applyPlayerTool, requireNativeAccess };

@@ -7,7 +7,7 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { PlayerDeathTask } = require("../dist/game/task/impl/PlayerDeath");
-const { ATTR_SKIP_PERSISTENCE } = require("../plugins/bots/runtime/PersistenceConstants.PlayerBots");
+const ATTR_SKIP_PERSISTENCE = "bot-skip-persistence";
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 let core, Data, Patches, vaultObject, Pin;
 let nextIndex = 100;

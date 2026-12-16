@@ -1,0 +1,157 @@
+{
+  "id": "default-nex_teammate",
+  "name": "Nex teammate (default setup)",
+  "description": "Level 99 combat stats and a kit, logged in at the safe room by the barrier.",
+  "category": "combat",
+  "requires": {
+    "scripts": [
+      "nex_teammate"
+    ]
+  },
+  "rows": [
+    {
+      "script": "nex_teammate",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "when": [
+          {
+            "params": {
+              "role": "melee"
+            },
+            "setup": {
+              "skills": {
+                "attack": 99,
+                "strength": 99,
+                "defence": 99,
+                "ranged": 99,
+                "magic": 99,
+                "hitpoints": 99,
+                "prayer": 99
+              },
+              "equipment": [
+                "Torva full helm",
+                "Torva platebody",
+                "Torva platelegs",
+                "Osmumten's fang",
+                "Avernic defender",
+                "Amulet of torture",
+                "Infernal cape",
+                "Primordial boots",
+                "Ferocious gloves"
+              ],
+              "inventory": [
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish"
+              ],
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "location": [
+                2904,
+                5203,
+                0
+              ]
+            }
+          },
+          {
+            "params": {
+              "role": "ranged"
+            },
+            "setup": {
+              "skills": {
+                "attack": 99,
+                "strength": 99,
+                "defence": 99,
+                "ranged": 99,
+                "magic": 99,
+                "hitpoints": 99,
+                "prayer": 99
+              },
+              "equipment": [
+                "Armadyl helmet",
+                "Armadyl chestplate",
+                "Armadyl chainskirt",
+                "Twisted bow",
+                [
+                  "Dragon arrow",
+                  1000
+                ],
+                "Necklace of anguish",
+                "Ava's assembler",
+                "Pegasian boots",
+                "Barrows gloves"
+              ],
+              "inventory": [
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Saradomin brew(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Super restore(4)",
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish",
+                "Anglerfish"
+              ],
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "location": [
+                2904,
+                5203,
+                0
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

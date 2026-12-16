@@ -94,7 +94,7 @@ Live OSRS copies the arena's map square into an instance. Here the arena is a pr
 - **Spawn points:**
   - The trio forms around a random tile in (1821-1827, 3105-3111): berserker north, archer west, seer east.
   - The rest take distinct points among 12 fixed ones, none within 4 tiles of the player.
-- **Reinforcements:** a wave not cleared inside 40 seconds (67 ticks) gets them through the gate on the player's half (north y 3122, south y 3091):
+- **Reinforcements:** a wave not cleared inside 40 seconds (67 ticks) gets them through the gate nearer the player (the north one from y 3106 up), on one of the three tiles inside it: x 1823-1825, y 3120 north or 3092 south (rsprox.net recordings, 61 of 61):
   - the Jaguar warrior on waves 1-6;
   - a shaman on waves 4-6 and 10-11;
   - the Minotaur on waves 7-11 (its route-finding version with Red Flag);
@@ -216,7 +216,7 @@ Sources:
 - Offline_Scape gave what the Wiki doesn't (marked **RSPS** below).
 
 **Start:**
-1. Confirming the twelfth intermission plays his greeting for the attempt: first, second, third, or later (persisted per player). The greeting is skipped once he has been beaten.
+1. Confirming the twelfth intermission plays his greeting for the attempt: first, second, third, or later (persisted per player). The greeting is skipped once he has been beaten. He jumps once the greeting's box is gone, however it went: read through, or closed by a prayer click or other action (live: 1150, the box closes with no continue and he jumps the next tick).
 2. He jumps (anim 10876), with "Sol Heredit jumps down from his seat...", and the screen fades.
 3. The seated Sol and his seat's blocker go.
 4. The gladiators' barricade goes up: locs 50753-50758 along the edges between the four pillars, (1817, 3099)-(1832, 3114) (**RSPS**).
@@ -230,10 +230,11 @@ Sources:
 | Spear 1 / Spear 2 | 5x5 under him, the row in front (cardinal), and two / three 4-tile lines towards the player. At a diagonal, Spear 2 covers 7x7 under him (**RSPS**). | 7 (6 from 75%) |
 | Shield 1 / Shield 2 | Everything within 7 tiles except the ring at 9x9 / 11x11. | 6 (5 from 75%) |
 | Triple (below 90%) | Hits at 3, 6, 9 ticks (9 becomes 10 from 50%) for 15/25/35 (15/30/45 from 50%), blocked by Protect from Melee on as it lands. Protect from Melee already on in the 2 ticks before a hit is switched off ("Sol Heredit doesn't take kindly to your eager prayer.") and the hit lands. | 12 (11 from 75%, **RSPS**) |
-| Grapple (below 75%) | He calls body, back, hands, legs or feet. Clicking the worn item in that slot within 4 ticks defends it; the item stays on. On the last tick it is a perfect parry: the player's next attack within 5 ticks is a max hit. A wrong slot: "You defended the wrong body part!". Undefended: 20-45 damage (**RSPS** minimum, Wiki maximum) and the item torn off into the inventory. | 7 (**RSPS**) |
+| Grapple (below 75%) | He calls body, back, hands, legs or feet. Clicking the worn item in that slot defends it on the click (+1 to +3), with the player's parry animation (4177); the item stays on. A click on the 4th tick, as the grab lands, is a perfect parry: the player's next attack within 5 ticks is a max hit. A wrong slot: "You defended the wrong body part!", and the player can still click the right one. Undefended: 20-45 damage (**RSPS** minimum, Wiki maximum) on the 4th tick, and the item torn off into the inventory, as the Wiki says. The recordings contradict that, unexplained: in all 18 failed grapples (rsprox.net 1150, 1156, 1247, all Leagues VI) the item stayed worn, with free inventory slots; no non-league recording shows a grapple, so the Wiki's mechanic is kept. The lines are live's, in its colours (25 grapples). | 7 (**RSPS**) |
 
 More on the attacks:
-- AOE damage is up to 44 typeless, from his tile at the swing, landing 2 ticks later (**RSPS** timing). He can't move for 4 ticks from an AOE.
+- AOE damage is up to 44 typeless, from his tile at the swing, landing 3 ticks later, smoke and damage together (rsprox.net recordings: 490 of 490 smokes). He can't move for 4 ticks from an AOE.
+- His spear, shield, triple blows and grapple are his own hits on the player, through the hit queue (typeless: no accuracy roll, no protection prayer), so what answers an NPC's hit answers them: live, Demonic Pacts' Thorns and shield reflect do (rsprox.net recordings: 35 reflects in his fights, after all four; tests/colosseum-sol-pacts.test.cjs). His beams and sand are the arena's damage.
 - A second Spear or Shield in a row uses pattern 2. A different attack resets the pattern, and so does a special. He opens every phase with a Spear.
 - The pool is two Spears and two Shields, plus the unlocked specials. After a special, two ordinary attacks must pass before the next (**RSPS**).
 
@@ -242,17 +243,18 @@ More on the attacks:
 - adds a light crystal (NPC 12824), four at most;
 - freezes him for the transition, a 7-tick attack (**RSPS**).
 
-Enraged (150 HP): 5 pools at once, then one more every 3 ticks, and the crystals fire every 12 ticks with 2 ticks' warning.
+Enraged (150 HP): 5 pools at once, then one more every 3 ticks, and the crystals fire about every 12 ticks with 3 ticks' warning (live).
 
-**Light crystals** (patrols and cooldown **RSPS**):
-- Each patrols one edge of the barricaded arena: north, then east, south, west.
-- They fire together every 25-35 ticks.
-- Firing: the charge (anim 10801, graphics 2689-2692 along the beam), then 3 ticks later the beam (anim 10802, graphics 2693-2696, end 2697).
-- A player in the beam takes 60-75 damage: the Wiki's "up to 75" / "70+", with Offline_Scape's minimum.
+**Light crystals** (rsprox.net 1150, 1156, 1239, 1247, 4119, 4143: 132 crystals, 119 beams):
+- Each patrols one edge of the barricaded arena, a tile every 2 ticks: north, then east, south, west. Each appears on one of the first three tiles of its edge (north x 1819-1821, east y 3101-3103, south x 1819-1821, west y 3101-3103).
+- They charge together (anim 10801, graphics 2689-2692 along the beam) and fire 4 ticks later (anim 10802, graphics 2693-2696, end 2697); 3 once he is enraged.
+- The next charge comes 25-35 ticks after the fire (live: 29-39 between charges, most of 95).
+- On his death tick they play their despawn (anim 10800), and go the tick after.
+- A player in the beam takes 60-75 damage: the Wiki's "up to 75" / "70+", with Offline_Scape's minimum. No recording shows a beam hitting the player, so neither this nor whether Demonic Pacts' Thorns or shield reflect answer a beam is confirmed; here a beam is the arena's damage (no attacker), so they don't.
 
 **Modifiers in wave 12** (Wiki):
 - The Solarflare orb circles a 5x5 by one corner of the barricaded arena.
-- A totem heals him 75 every 7 ticks.
+- A totem heals him 75 every 4.2 seconds, 7 ticks (Wiki). Recorded difference: Leagues VI recording 4143 (rsprox.net, rev 238) shows every 6 ticks; a league recording ranks below the Wiki for main-game content (server/docs/agents/sources.md).
 - Volatility makes him explode too (graphic 2724).
 
 **Boss health bar** ([RSProx 237/1150](https://rsprox.net/download/1150), ticks 14765–15008, with comparisons in [237/1156](https://rsprox.net/download/1156) and [234/3285](https://rsprox.net/download/3285)):
@@ -324,9 +326,9 @@ The Wiki's modifier table gives the effects. RuneLite's gameval tables name the 
 | Myopia | Attack range 2/4/6 tiles shorter, never below 1. Manual casts are unaffected. |
 | Relentless | Max hits +1/+3/+6. Accuracy is rolled as if 33/66% of the Defence level were gone; at III every blow hits. |
 | Mantimayhem | I: two of each orb, each rolled on its own. II: an orb not prayed against envenoms, and the venom is cured when a wave ends. III: the orbs come in any order. |
-| Bees! | 1-3 swarms (NPC 12823, 2x2, 1 HP) step towards the player every 12 ticks. Under one: up to 10 poison damage a tick (halved by antipoison) and poison. A killed swarm returns 50 ticks later. |
+| Bees! | 1-3 swarms (NPC 12823, 2x2, 1 HP) appear on random tiles of the middle square (south-west tiles x 1818-1832, y 3100-3114) and step towards the player every 2 ticks from the next tick. The Wiki's Strategies page (Bees! row) has every 12 ticks; normal-world rev 243 recordings made after that value's 10 April 2024 change show 2 (local recordings 1002662: 704 of 763 gaps, 1002656: 201 of 216, as reported on PR #7981), and the Leagues VI recordings agree (rsprox.net 1150, 1156, 1239, 1247, 4119, 4127: 241 of 270 gaps, the rest on the player). Under one: up to 10 poison damage a tick (halved by antipoison) and poison, with its sting (anim 10823). A killed swarm returns 50 ticks later on its own spawn tile. |
 | Solarflare | An orb (NPC 12826) walks the ring around one pillar: every 2 ticks with 7 at each corner (I), every 2 ticks without stopping (II), or every tick with 2 at each corner (III, which also turns prayers off). |
-| Totemic | An enemy at half health or below gets a healing totem (NPC 12825) to its south-west. The totem starts healing 5 ticks later and heals 30% at a time until the enemy is full (anim 10828, projectile 2687, impact 2688). A destroyed totem returns 200 ticks later, and a totem goes with its enemy. |
+| Totemic | An enemy at half health or below gets a healing totem (NPC 12825) to its south-west. Its first heal is cast 7 ticks after it appears and the next every 6, each landing 6 ticks after its cast (live), 30% at a time until the enemy is full (anim 10828, projectile 2687, impact 2688). A destroyed totem returns 200 ticks later, and a totem goes with its enemy. |
 | Volatility | A dead enemy explodes 2 ticks later, one (I) or two (II, III) tiles past its size. III leaves molten sand on the centre tile. Explosion graphics 2713 (human), 2721 (Manticore, which plays its exploding death 10867), 2722 (colossi), 2723 (Minotaur). |
 | Reentry | Where a sky javelin lands: molten sand for the wave (I); from II the sand is permanent and the tile south-west is added, and III adds the tile west of that one. A blocked tile moves to a random free neighbour. |
 | Quartet | A random warbander joins the trio, to the south (Wiki). |
@@ -342,9 +344,7 @@ All the damage above goes through the run, so it adds to the wave's damage taken
 | --- | --- |
 | Solarflare damage | Up to 5/10/15 when the orb reaches the player. |
 | Volatility explosion damage | Up to 15. |
-| Totem heal rate | Every 5 ticks. |
 | Which pillar the orb circles | A random one each wave. |
-| Where swarms appear | A random spawn point at least 4 tiles from the player. |
 
 The Bee Swarm page says 15-20 damage a tick where the modifier table says up to 10; the modifier table is followed.
 

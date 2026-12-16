@@ -956,7 +956,7 @@ export class Combat {
     }
     private clearAttacker(): void {
         // PJ expiry releases the attacker; it is not another hit or an explicit
-        // combat reset, so NPC regeneration keeps its original timestamp.
+        // combat reset, so the attack and damage timers are left alone.
         this.applyAttacker(null, false);
     }
 

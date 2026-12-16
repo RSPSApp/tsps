@@ -8,7 +8,7 @@ import path from "node:path";
 // touch rules: a 50-frame cooldown that held back right-click picks (most right-clicks after a menu opened
 // no menu) and no auto-close (a stale menu swallowed the next left click). Those rules follow the coarse
 // pointer now, like the layout and hover text already do.
-const result = spawnSync(process.execPath, ["--import", require.resolve("tsx"), "-e", `
+const result = spawnSync(process.execPath, ["--import", "tsx", "-e", `
     const assert = require("node:assert/strict");
     Object.defineProperty(globalThis, "navigator", { configurable: true, value: {
         userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",

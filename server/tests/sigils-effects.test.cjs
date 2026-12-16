@@ -89,6 +89,20 @@ test("Rampage: +7% damage a count, up to 2, alternate styles to climb, same styl
   assert.equal(EquipmentEffects.applyRangedAttackAccuracyModifiers(p, 1000), 1070, "accuracy rises as well");
 });
 
+test("Rampage resets after 6 idle seconds counted in game ticks, not wall-clock time", (t) => {
+  const p = actor(t, "Rampage");
+  let cycle = 1000;
+  t.mock.method(core.World, "getProcessCycle", () => cycle);
+  prepare(p, MELEE);
+  assert.equal(hitAs(p, monster, 100, MELEE), 100);
+  cycle += 10;
+  prepare(p, RANGED);
+  assert.equal(hitAs(p, monster, 100, RANGED), 107, "10 ticks later is still within 6 seconds");
+  cycle += 11;
+  prepare(p, MELEE);
+  assert.equal(hitAs(p, monster, 100, MELEE), 100, "11 idle ticks reset the count");
+});
+
 test("Rampage does not stack with Aggression", (t) => {
   const p = actor(t, "Rampage", "Aggression");
   prepare(p, MELEE);
@@ -136,6 +150,10 @@ test("Swashbuckler, Gunslinger and Arcane Swiftness take a tick off a speed abov
   assert.equal(PluginManager.emitAttackSpeed(sw, monster, RANGED, 5), 5);
   assert.equal(PluginManager.emitAttackSpeed(actor(t, "the Gunslinger"), monster, RANGED, 6), 5);
   assert.equal(PluginManager.emitAttackSpeed(actor(t, "Arcane Swiftness"), monster, MAGIC, 5), 4);
+});
+
+test("Resistance and Titanium together do not stack: the 60% cut alone", (t) => {
+  assert.equal(hit(monster, actor(t, "Resistance", "Titanium"), 20), 8);
 });
 
 test("an unattuned sigil does nothing", (t) => {

@@ -161,7 +161,7 @@ function init(pluginApi) {
 
 /** A trap's roll as content may change it ("agility:roll", a league relic that makes Agility always succeed). */
 function trapRoll(player, kind, success) {
-  const request = { player, objectId: OBJECTS[kind] ?? -1, success };
+  const request = { player, objectId: (kind === "DARTS" ? OBJECTS.DARTS_DISPENSER : OBJECTS[kind]) ?? -1, success };
   api.emitCustomEvent("agility:roll", request);
   return request.success;
 }

@@ -26,10 +26,12 @@ const collectionAwards = [];
 const streakEvents = [];
 let voucherBoost = 1;
 let agilityAlwaysSucceeds = false;
+const rolledObjects = [];
 init({
   core: PluginManager.getCoreApi(),
   emitCustomEvent(event, award) {
     if (event === "collection-log:obtain") collectionAwards.push(award);
+    if (event === "agility:roll") rolledObjects.push(award.objectId);
     if (event === "agility:roll" && agilityAlwaysSucceeds) award.success = true;
     if (event === "brimhaven-agility-arena:streak") streakEvents.push(award);
     if (event === "minigame:points" && award.minigame === "brimhaven-agility-arena") {
@@ -679,4 +681,11 @@ test("30 tags in a row tell Leagues 30 tickets, and one missed pillar starts the
   setActive(tileOfId(3608));
   tagActive(runner);
   assert.equal(streakEvents.filter((event) => event.player === runner).at(-1).tickets, 1);
+});
+
+test("the trap roll names the darts dispenser, and -1 for a pressure pad (no loc)", () => {
+  const Shared = require("../plugins/minigames/brimhavenagilityarena/Shared.BrimhavenAgilityArena");
+  rolledObjects.length = 0;
+  for (const kind of ["DARTS", "FLOOR_SPIKES", "PRESSURE_PAD"]) Shared.trapRoll({}, kind, true);
+  assert.deepEqual(rolledObjects, [Shared.OBJECTS.DARTS_DISPENSER, Shared.OBJECTS.FLOOR_SPIKES, -1]);
 });

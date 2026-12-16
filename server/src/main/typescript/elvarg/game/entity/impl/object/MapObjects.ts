@@ -32,6 +32,12 @@ export class MapObjects {
         if (atTile.length === 0) objects.delete(hash);
     }
 
+    /** Every object owned by (shown only to) this player. */
+    public static ownerObjectsOf(player: Player): GameObject[] {
+        const objects = this.ownerObjects.get(player);
+        return objects ? [...objects.values()].flat() : [];
+    }
+
     public static ownerObjectsInScene(player: Player, baseX: number, baseY: number, size: number): GameObject[] {
         const objects = this.ownerObjects.get(player);
         if (!objects) return [];

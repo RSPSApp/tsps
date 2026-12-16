@@ -23,7 +23,7 @@ test('a player:defeated event runs the kill reactions and marks a bot killer to 
   const Briefing = require('../plugins/bots/bot-scripts/Briefing.BotScripts');
   // The plan says which players are bots; the kill arrives as an event the bot's turn takes.
   Briefing.set('killer', { bots: ['killer', 'victim'] });
-  const S = { name: (p) => p.name, self: () => ({ name: 'killer' }) };
+  const S = require('./helpers/grouped.cjs')({ name: (p) => p.name, self: () => ({ name: 'killer' }) });
   handleDefeated({ killer: { name: 'killer' }, victim: { name: 'victim' } }, S);
   assert.deepEqual(calls, [['avenge', 'killer', 'victim'], ['jump', 'killer', 'victim']]);
   assert.equal(killerState.pvp.replenishAfterKillPending, true);

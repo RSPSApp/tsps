@@ -77,7 +77,7 @@ client URL). The MCP sends this to its clients as its instructions; what to say:
   player has, so their client shows every step as it happens. Their own clicks interrupt the agent;
   the camera is theirs.
 - To watch a headless player without logging it out: the host panel's Bots section, Running, Watch
-  (read-only, from their own logged-in player).
+  (read-only, from their own logged-in player). The bot keeps playing while watched; the viewer's clicks do nothing.
 
 A new account made by `login` skips the first-login screens and Tutorial Island: it stands at the
 world's spawn (Lumbridge as shipped) with an empty inventory. Pass `"onboarding":"show"` to keep

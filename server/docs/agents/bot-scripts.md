@@ -788,6 +788,12 @@ server log (`[player-sdk]` and `[Bots]` lines). In game, `::bots` shows plans an
 | `The object shows no "Chop down" option; options: …` | wrong object, wrong option, or a different stage of it | the listed options; `sdk.read.objectSites({ name, near })` for the nearest |
 | `objectSites` picks one across the map | map order without `near` | pass `near: { x, y, z }` and a `radius` |
 | Walks into a wall, or `walkTo` fails at a door | the route uses the client's map: the scene it was sent, the cache beyond | a door a player opens, the bot opens; a transport not in `plugins/agent/data/transports.json` the script clicks itself |
+| The bot stands still in a fight, or at a ladder or hole among monsters | `actions.interactLoc` (and other actions that wait for the player to settle) waits for idle, which never comes while something attacks | click with `write.interactLoc` and wait for the effect (`waitForCondition` on the position, the varbit, the inventory) with a timeout |
+| The server stalls while one bot runs | a task loop that never waits a tick (an action that returns at once, every time) | the SDK now yields a tick after 30 checkpoints in one tick, but wait a tick after every click anyway (`waitForTicks(1)`) |
+| An action "succeeded" but nothing changed (a potion, a withdraw, a teleport) | the click was refused, interrupted or out of reach | check the effect (dose gone, item in the inventory, landed where expected), retry a few times, then recover or stop with a message |
+| The bot banks one item at a time, opening and closing the bank | `equipItem` with the bank closed | withdraw everything first, then `actions.equipItem` while the bank is open (it uses `write.bankWear`) |
+| `row 1 has no location` on a solo plan run | the row needs a place | `location: { x, y, z }` (an object) |
+| The server restarted in the middle of a run | something wrote under `server/` (a `yarn build`, `yarn test:player-sdk`, a saved file); nodemon restarts on it | do not build while a bot you are watching runs; start the run again |
 | The script restarts again and again | it throws; the runtime restarts it after 5, 15, 30, 60 s and fails it after 6 | the error in `execution_status`/`list_bots` (`lastError`) |
 | A plan update restarted the script | it does not take parameters live | `onParams` or `liveParams: true`; `setParams` answers `applied: "live"` or `"restart"` |
 | `execute_code` on a new bot: not online | a bot logs in a few ticks after `bot_plan run` returns | wait, or poll `list_bots` |

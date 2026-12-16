@@ -175,6 +175,9 @@ Everything still to do is in **Open** below, in one list; take it from there. Le
 | Plans | `bot_plan` run of a saved plan applies its `setup` to named players and refuses it for new bots; a row's `brain` grants its bots however they log in (run, keeper, trigger) and its players once their script started; a live update reconciles the grants; they end when the plan stops. | `bot-plan-run-setup`, `player-sdk-llm` (grants follow the deployment), `live-params` |
 | Chat sent as raw frames | Channel, clan and private chat written as raw frames reaches the mirror once (`Frames.decodeChat`, `senderCalls`). | `player-sdk-sync` ("chat a client is sent as a raw frame ...") |
 | Fixes found in game | Tree choice by walk, not straight line; a tap that cannot decode logs once and resyncs; trade requests reach a bot; `PlayerPunishment.IPMuted` no longer throws for a player with no address; a bot tracked before it had a world slot no longer syncs as index 0; only a server bot's session binds at creation. | `player-sdk-nearest-by-walk`, `player-sdk-sync`, `player-sdk-client-options` |
+| Watching a bot does not stop it | Panel Watch (`controlPlayer` read-only) gave the bot a new session: its clicks were dropped and its SDK frame taps stayed on the old session. The watched bot's own input still runs (`NetworkBuilder`: `attachBotInput`, the turn processor runs the target's connection, `inject` goes to it); `Player.setSession` moves the frame taps (`PlayerSession.takeFrameTapsFrom`, `onRestart` resets the scene and rewraps the widget tap), so a bank opened while watched shows in the mirror. | `player-sdk-watched-bot` (each half fails reverted) |
+| No tick starvation | A task loop whose actions return at once (`attack` on a target already fighting) never yielded and froze the server. `checkpoint()` waits a tick after 30 checkpoints in one tick; `actions.attack` waits for its own target when already in combat. | `player-sdk-scripts` (both fail reverted) |
+| Banking as a player does | `actions.openBank` takes a bank chest's *Use* (Ferox) as well as a booth or banker; new `sdk.write.bankWear(slot)` is the bank side panel's Wear/Wield, and `actions.equipItem` uses it while the bank is open, so gear goes on in one bank visit. | `player-sdk-watched-bot` ("equipItem with the bank open ...", fails reverted), `player-sdk-api`, `player-sdk-reasons` |
 | Docs and skills | `docs/player-sdk.md`, `docs/agents/bot-scripts.md`, `docs/agents/bot-deployment.md`, `AGENTS.md`, the skills `tsps-bot-scripts` (entry point), `tsps-bot-scripts-mcp`, `tsps-bot-script-from-rsprox`. | `player-sdk-namespace-docs`, `player-sdk-api` |
 
 Measured cost of a watched bot decoding its own frames: 100 roaming bots in one spot, 60 steady ticks, 81 ms/tick average (max
@@ -194,6 +197,13 @@ Measured cost of a watched bot decoding its own frames: 100 roaming bots in one 
   the brain bot answered in chat and `usage` showed the grant.
 * **The RSProx path:** public recordings of picking flax (option "Pick" on Flax, "You pick some flax.", +1 flax) reproduced
   by a draft script with `sdk.actions.gather` on a bot at Seers' Village: 5 of 5, same messages.
+* **A money-making trip, as a player plays it (Wiki: brutal black dragons, ranged):** a maxed bot started in the Wilderness with
+  three anglerfish and its gear in the bank. It walked out (no teleport above level 20), opened the Ferox bank chest, wore ten pieces
+  from the bank's side panel, took supplies, charged Xeric's talisman, went Xeric's Heart, King Rada's statue, the Catacombs, opened
+  the den's hole by the vine, came back through the hole and killed from the Wiki's safe spot, looting the drops; watched from the
+  panel throughout. It found the starvation, watch, bank-chest and bank-equip fixes above. The script is not in this PR (its own
+  branch, an example plugin); its lessons are in bot-scripts.md (the checklist and "When a bot script goes wrong") and the
+  `tsps-bot-scripts-mcp` skill ("Waits, delays and fallbacks").
 * **Earlier:** walk, gather, dialogue, admin-versus-client reads, a teleport, a death, a relogin, two bots fighting in the
   Wilderness.
 
@@ -231,6 +241,14 @@ When a script or a call misbehaves, start at [bot-scripts.md, "When a bot script
   6). Either call it from the bots host with a timeout, or drop it and the `progress` field from the docs.
 * Stalled-action diagnostics: `walkTo` (across planes too) and `sailTo` time out with where they stopped; check that every waiting action
   does (a click the server ignores should end with what it waited for) and that `execution_status` shows it.
+* **Settle-waiting actions never return in a fight.** `actions.interactLoc` (and others that wait for the player to settle) wait for
+  idle, which never comes while something attacks; a script clicks with `write.interactLoc` and waits for the effect. Give them a
+  "settled or arrived" condition, or a timeout result that says why.
+* **Watching a bot: an "Enter amount" box stays on the viewer's screen** after the bot answers it (the viewer's client is not told to
+  close it). Cosmetic; the bot is not affected.
+* **The brutal black dragons bot** (`BrutalBlackDragonsScript`, its solo and default plans) goes on its own branch as the example
+  plugin. Still to cover there: a full trip review (where to bank and heal, teleporting out, a death and its grave), and a report of it
+  holding prayer with no new kills at the end of one trip (not diagnosed; the server restarted).
 * Plan preview validation: `bot_plan preview` checks scripts, counts and locations, not parameter values or setup items; a wrong
   one shows only when the run starts.
 * `Plans` remembers which run last played a named player (`playedBy`); the entry is replaced by the next play and dropped on that

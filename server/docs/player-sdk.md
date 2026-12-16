@@ -127,8 +127,9 @@ open.
 Movement and interaction: `walkTo`, `openDoor`, `talkTo`, `interactNpc`, `interactLoc`,
 `pickpocketNpc`, `pickupItem`, `dropItem`, `useItemOnLoc`, `useItemOnNpc`.
 UI: `dismissBlockingUI`, `navigateDialog`, `waitForDialogClose`, `closeInterface`.
-Bank and shop: `openBank`, `closeBank`, `depositItem`, `withdrawItem`, `openShop`,
-`closeShop`, `buyFromShop`, `sellToShop`.
+Bank and shop: `openBank` (a booth, a bank chest's *Use* or a banker), `closeBank`, `depositItem`, `withdrawItem`, `openShop`,
+`closeShop`, `buyFromShop`, `sellToShop`. With the bank open, `equipItem` wears from the bank's side panel
+(`sdk.write.bankWear`) and the bank stays open, so a trip's gear goes on in one visit.
 Combat and equipment: `attack`, `attackPlayer`, `castSpell`, `castSpellOnPlayer`,
 `equipItem`, `unequipItem`, `getEquipment`, `findEquippedItem`, `eatFood`,
 `activatePrayer`, `deactivatePrayer`, `deactivateAllPrayers`.
@@ -779,6 +780,11 @@ a ceiling only goes down, and the files a script's reads go through hold none of
 * **A watched bot is flushed only once it has a world slot.** A plan's script starts as the bot is spawned, before the world adds it; a
   sync encoded then was for index 0, and the bot never decoded another (it never saw its foe). `PlayerSession.flushClient` now waits for
   the slot (`tests/player-sdk-sync.test.cjs`). A tap that still loses its place resyncs, at most once in 10 ticks, and logs it once.
+* **Watching a bot keeps it playing.** The panel's Watch gives the bot a new session (read-only for the viewer). The bot's own clicks
+  still run, and its frame taps move to the new session with a fresh encoder state, so what it opens while watched (the bank) reaches
+  its mirror (`PlayerSession.takeFrameTapsFrom`, `tests/player-sdk-watched-bot.test.cjs`).
+* **A script cannot starve the tick.** After 30 checkpoints in one tick, `checkpoint()` waits a tick, so a task loop whose actions all
+  return at once lets the world run (`tests/player-sdk-scripts.test.cjs`).
 * **Clicks** are checked against what the client shows: an object option must be one the client draws (multi-locs resolved by its
   variables), an NPC is clicked in the form its varbit gives, and no NPC or ground-item click goes while the client hides those options
   (`HIDE_NPC_OPS` / `HIDE_OBJ_OPS`) (`tests/player-sdk-client-options.test.cjs`).

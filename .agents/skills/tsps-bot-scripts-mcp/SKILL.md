@@ -128,10 +128,39 @@ worn items). `godmode` in a setup is for testing only; a test that must prove a 
 To try one phase of a fight, set the boss's hitpoints: `::sethp <hp> [npc index or name]` (through `command`) or
 `sdk.admin.setNpcHitpoints(npcIndex, hp)` in `execute_code`.
 
+## Waits, delays and fallbacks (how to drive the code over the MCP)
+
+Learned on a full trip (Wilderness, bank, travel, a fight; `BrutalBlackDragonsScript` on its own branch). A bot script and an
+`execute_code` test both run at game speed: a click is acted on at the player's turn (one tick, 0.6 s), walks and teleports take
+several, and a fight never lets the player stand idle.
+
+- **Check the effect, not the call.** After a click, wait for what it should change (`waitForCondition` on the position, the
+  inventory, a varbit, the bank being open) with a timeout, then read. Never read on the next line after a `sdk.write.*`.
+- **Every action gets retry, then recovery.** Retry a failed click a few times (dismiss a blocking interface with
+  `actions.dismissBlockingUI` between tries), then do something else (bank, leave, skip that drop for a while) or stop with a
+  message saying what is missing. A task that can fail for ever stops every task below it.
+- **Never wait for idle in a fight.** `actions.interactLoc` and other settle-waiting actions do not return while something attacks;
+  use `write.interactLoc` and wait for arrival or the varbit.
+- **Short legs.** Walk with a `timeoutTicks` of about 20 and loop, so eating, praying and leaving get a turn between legs.
+- **Wait at least a tick per loop.** A task that clicks and returns at once must `waitForTicks(1)`; the SDK yields after 30
+  checkpoints in one tick so the server is safe, but the script is still spinning.
+- **Bank in one pass.** Open once, deposit, withdraw all, `actions.equipItem` while open (bank-side Wear, `write.bankWear`), close once.
+- **Teleports are clicks with checks.** `write.useItemSubOption` (Rub), then wait for the landing tile; respect
+  `queries.wildernessLevel` (20 or below for jewellery); no runes, no spell.
+- **Test the start a player would have.** Start the bot where a player would be (in the Wilderness, without gear on, gear in the
+  bank) with only what the plan's setup gives; never `sdk.admin.setup`, teleports or godmode on a real player's account to skip a
+  step.
+- **Watch it, do not take it over.** Panel, Bots, Running, Watch is read-only: the bot keeps playing. Look inside with
+  `interject`; patch with `execute_code` only when you mean to replace the run.
+- **Do not build while watching.** `yarn build` / `yarn test:player-sdk` write under `server/` and nodemon restarts the server.
+
+Full list and the error table: [bot-scripts.md, the checklist](../../../server/docs/agents/bot-scripts.md#creating-a-new-bot-the-checklist)
+and ["When a bot script goes wrong"](../../../server/docs/agents/bot-scripts.md#when-a-bot-script-goes-wrong).
+
 ## Pitfalls
 
-- `execute_code` on a bot replaces its running script; poll with `list_bots`/`observe`, not another
-  `execute_code`. A script's log lines disappear when it ends: read `execution_status` before then.
+- `execute_code` on a bot replaces its running script (and holds it until your code ends); look with `interject`,
+  `list_bots`/`observe` or `execution_status`, never another `execute_code`. A script's log lines disappear when it ends: read `execution_status` before then.
 - `execute_code` and `bot_plan op run` have `sdk.admin.*` on any player (a sandboxed run does not):
   `sdk.admin.setup(sdk.admin.self(), { skills: { fishing: 40 } })` changes the account as
   a `bot_plan op run` setup does.

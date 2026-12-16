@@ -1268,6 +1268,10 @@ export class World {
             player.getSession().refuseLogout(refusal);
             return;
         }
+        // Content may hold the logout back ("logout:delay", Deadman's 7-second timer); it queues the request again when due.
+        const delay = { player, delayed: false };
+        PluginManager.emitCustomEvent("logout:delay", delay);
+        if (delay.delayed === true) return;
         player.setDisconnectSource("logout");
         World.removePlayerQueue.push(player);
         player.getSession().logout();

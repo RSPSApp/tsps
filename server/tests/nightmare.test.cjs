@@ -30,6 +30,7 @@ Common.init(fakeApi);
 
 const Specials = require("../plugins/bosses/nightmare/Specials.Nightmare");
 const Spores = require("../plugins/bosses/nightmare/Spores.Nightmare");
+const Flowers = require("../plugins/bosses/nightmare/Flowers.Nightmare");
 const Attacks = require("../plugins/bosses/nightmare/Attacks.Nightmare");
 const Claws = require("../plugins/bosses/nightmare/Claws.Nightmare");
 const Sleepwalkers = require("../plugins/bosses/nightmare/Sleepwalkers.Nightmare");
@@ -502,6 +503,7 @@ function sporeFight(t, phosani = false) {
   const objects = new Set();
   const players = [];
   const achievements = [];
+  let cycle = 0;
   const location = (x, y) => ({ getX: () => x, getY: () => y, getZ: () => 0 });
   const movement = { setBlockMovement: () => movement, reset() {} };
   const fight = Object.assign(Object.create(Fight.Fight.prototype), {
@@ -512,6 +514,7 @@ function sporeFight(t, phosani = false) {
     players: () => players,
     boss: {
       isRegistered: () => true, getCombat: () => ({ getLastAttack: () => ({ reset() {} }) }),
+      getLocation: () => location(100, 100), getSize: () => 5,
       moveTo() {}, performAnimation() {}, performGraphic() {}, showHitsplat() {},
       getMovementQueue: () => movement, setUntargetable() {},
       setNpcTransformationId: (id) => packets.push([fight.tick, "form", id]),
@@ -527,12 +530,17 @@ function sporeFight(t, phosani = false) {
     core: {
       ...fakeApi.core,
       GameObject: class {
-        constructor(id, loc) { this.id = id; this.loc = loc; }
+        constructor(id, loc, type = 10, face = 0) { this.id = id; this.loc = loc; this.type = type; this.face = face; }
         getLocation() { return this.loc; }
+        getType() { return this.type; }
+        getFace() { return this.face; }
       },
       Animation: class { constructor(id) { this.id = id; } },
       Graphic: class { constructor(id) { this.id = id; } },
       ObjectManager: { register: (obj) => objects.add(obj), deregister: (obj) => objects.delete(obj) },
+      HitDamage: class { constructor(value, mask) { this.value = value; this.mask = mask; } },
+      HitMask: { RED: 16, BLUE: 12 },
+      World: { getProcessCycle: () => cycle },
       ChatType: { SPAM: 105 },
       Skill: { PRAYER: 5 },
     },
@@ -549,6 +557,7 @@ function sporeFight(t, phosani = false) {
       getLocation: () => player.tile, move: (x, y) => { player.tile = location(x, y); },
       isRegistered: () => true, isPlayer: () => true,
       isRunningReturn: () => player.running, setRunning: (running) => { player.running = running; },
+      performGraphic(graphic) { record("graphic", graphic.id); },
       sendMessage: (text) => record("game", text), forceChat: (text) => record("overhead", text),
       getSkillManager: () => ({ getCurrentLevel: () => 85, setCurrentLevel() {} }),
       getPacketSender: () => ({
@@ -564,6 +573,7 @@ function sporeFight(t, phosani = false) {
   }
 
   function tick(move) {
+    cycle++;
     fight.process();
     move?.();
     for (const player of players) fight.processPlayer(player);
@@ -573,7 +583,7 @@ function sporeFight(t, phosani = false) {
   }
   const lines = () => packets.filter(([, type, text]) => type === "game" && [SPORE_INFECTED, SPORE_REINFECTED, SPORE_WORN].includes(text));
   const bursts = () => packets.filter(([, type, , anim]) => type === "loc" && anim === 8632);
-  return { fight, packets, objects, addPlayer, tick, until, lines, bursts, achievements };
+  return { fight, packets, objects, addPlayer, tick, until, lines, bursts, achievements, processCycle: () => cycle };
 }
 
 test("re-infection restarts the 25-tick duration and skips the yawn due on that tick", (t) => {
@@ -669,7 +679,8 @@ test("Phosani's spores survive the charge, then burst at the blast and end drows
   assert.ok(player.running);
   assert.deepEqual(lines(), [[9, "game", SPORE_INFECTED]]);
   assert.deepEqual(packets.filter(([, kind]) => kind === "overhead"), [[11, "overhead", "*yawn*"]]);
-  assert.equal(objects.size, 0);
+  assert.deepEqual([...objects].map(({ id }) => id), [29733, 29733, 29733],
+    "each burst spore leaves the invisible loc live replaces it with (1757 4642)");
 });
 
 test("the Nightmare's last totem blast bursts the spores four ticks after the charge", (t) => {
@@ -717,4 +728,64 @@ test("the spore summon line is spam with its original colour and text", (t) => {
   Spores.start(fight);
   until(2);
   assert.deepEqual(packets.filter(([, , text]) => text === SPORE_SUMMONED), [[2, 105, SPORE_SUMMONED]]);
+});
+
+test("the withered flowers are replaced by the invisible loc live sends, on every tile (rsprox 1757 4092)", (t) => {
+  const { fight, objects, until } = sporeFight(t);
+  Flowers.start(fight);
+  until(5 + 9);
+  const placed = [...objects].map(({ loc, id }) => [loc.getX(), loc.getY(), id]);
+  assert.equal(placed.length, 39, "the cross: 20 safe tiles and 19 unsafe ones");
+  assert.ok(placed.every(([, , id]) => id === 37745 || id === 37742), "open flowers, safe and berries");
+  until(5 + 30 + 1);
+  assert.equal(objects.size, 39, "no flower is removed: each becomes the invisible loc");
+  assert.deepEqual([...objects].map(({ loc }) => [loc.getX(), loc.getY()]).sort(),
+    placed.map(([x, y]) => [x, y]).sort(), "the same tiles");
+  assert.ok([...objects].every(({ id }) => id === 29733));
+});
+
+test("her magic and ranged hits are struck on the tick they land, not when the shot leaves", (t) => {
+  const { fight, addPlayer, until } = sporeFight(t, true);
+  const player = addPlayer();
+  const strikes = [];
+  t.mock.method(Math, "random", () => 0.9);
+  t.mock.method(Common, "projectile", () => {});
+  t.mock.method(Common, "strike", (npc, target, style, maxHit, delay, options) => {
+    strikes.push({ tick: fight.tick, style, maxHit, delay, prayed: options.prayed });
+  });
+  Attacks.attack(fight, player);
+  until(3);
+  assert.deepEqual(strikes, [], "nothing is struck while the shot is still in the air");
+  until(4);
+  assert.equal(strikes.length, 1, "the hit lands on the fourth tick");
+  assert.equal(strikes[0].tick, 4);
+  assert.equal(strikes[0].delay, 0);
+  assert.equal(strikes[0].maxHit, Common.data.attacks.phosaniMaxHits.ranged);
+  assert.equal(strikes[0].prayed("ranged", "ranged"), 0, "the prayer is applied as the fight does");
+});
+
+test("her blast waits for the last sleepwalker's death animation, then blasts a tick later (rsprox 1757 4268-4269)", (t) => {
+  const { fight, packets, tick, until } = sporeFight(t);
+  let deathAnimated = null;
+  Sleepwalkers.attachSleepwalkers({
+    onCombatHitRoll() {}, onNpcHitModify() {}, onNpcDeath() {},
+    onNpcDeathAnimation(handler) { deathAnimated = handler; },
+  });
+  const walker = {
+    __nightmareFight: fight, __nightmareWalker: { walkAt: 0 },
+    isRegistered: () => true, getHitpoints: () => 0,
+    getLocation: () => ({ getX: () => 0, getY: () => 0, getZ: () => 0 }),
+  };
+  fight.walkers = [walker];
+  fight.sleepwalkState = { spawned: 1, absorbed: 0, risen: true, blasted: false, readyAt: 0, done() {} };
+  fight.boss.performAnimation = (animation) => packets.push([fight.tick, "anim", animation.id]);
+  const blasts = () => packets.filter(([, kind, id]) => kind === "anim" && id === Common.data.sleepwalkers.blastAnim);
+  tick();
+  assert.equal(fight.walkers.length, 0, "the dead walker leaves the walk");
+  assert.deepEqual(blasts(), [], "no blast while its death animation has not started");
+  until(3);
+  assert.deepEqual(blasts(), [], "the engine starts a moving walker's death animation two or three ticks after the killing hit");
+  deathAnimated({ npc: walker });
+  tick();
+  assert.deepEqual(blasts(), [[4, "anim", Common.data.sleepwalkers.blastAnim]], "the tick after the animation");
 });

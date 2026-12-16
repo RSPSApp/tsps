@@ -164,6 +164,21 @@ function strike(npc, player, style, maxHit, delay, { accurate = false, prayed = 
   return hit;
 }
 
+/**
+ * Takes an object out of the fight: the server forgets it, and the client is shown the cache's
+ * invisible loc in its place (same tile, shape and rotation), which is what live does when the
+ * flowers wither and when a spore bursts (rsprox 1757 4092, 4642). A bare `deregister(object, false)`
+ * leaves the object on every screen for the rest of the dream.
+ */
+function clearObject(fight, object) {
+  const { GameObject, ObjectManager } = core;
+  const at = object.getLocation();
+  const cleared = new GameObject(data.cleared.loc, at, object.getType(), object.getFace(), fight.dream.area);
+  ObjectManager.deregister(object, false);
+  ObjectManager.register(cleared, true);
+  return cleared;
+}
+
 /** Damage no prayer or armour stops (claws, flowers, a blast, a parasite bursting out). */
 function damage(target, amount, fight = null, allowedForPerfect = false) {
   const { HitDamage, HitMask } = core;
@@ -192,7 +207,7 @@ function formatTicks(ticks) {
 
 module.exports = {
   init, later, toLocation, randomInt, pick, shuffled, count, graphic, animation, fade, closeFade, sounds,
-  tileGraphic, areaSound, projectile, styleMethod, protectedStyle, strike, damage, heal, formatTicks,
+  tileGraphic, areaSound, projectile, styleMethod, protectedStyle, strike, damage, heal, formatTicks, clearObject,
   INSIDE_ATTRIBUTE, KILLS_ATTRIBUTE, PHOSANI_KILLS_ATTRIBUTE, BEST_ATTRIBUTE, PHOSANI_BEST_ATTRIBUTE,
   DEATHS_ATTRIBUTE, PHOSANI_DEATHS_ATTRIBUTE,
   SKIP_WARNING_ATTRIBUTE, PHOSANI_SKIP_WARNING_ATTRIBUTE, SKIP_LEAVE_WARNING_ATTRIBUTE, HELD_ITEMS_ATTRIBUTE, PHOSANI_INTRO_ATTRIBUTE,

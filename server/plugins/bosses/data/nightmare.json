@@ -273,6 +273,10 @@
     "deathSound": 4252,
     "despawnTicks": 2
   },
+  "cleared": {
+    "about": "What her objects become for the client once they have done their job: the cache's invisible loc, on the same tile with the same shape and rotation, as live replaces them (rsprox 1757, 39 flower tiles at once at 4092, a burst spore's tile at 4642). The server forgets the old object either way.",
+    "loc": 29733
+  },
   "flowers": {
     "about": "She leaves, comes back at the centre and splits the arena with a cross of flowers through (3872, 9951): one quadrant, between two lines of white petals, is safe. Captured ticks from her segment animation.",
     "leaveAnim": 8607,

@@ -120,7 +120,20 @@ function attack(fight, target) {
       Common.projectile(fight.dream.area, boss, player, shot);
       if (spec.impact) player.performGraphic(Common.graphic(spec.impact.id, { delay: shot.end, height: spec.impact.height }));
       Common.sounds(player, [[spec.impactSound ?? 223, shot.end]]);
-      Common.strike(boss, player, style, maxHit(fight, style), spec.hitTicks - spec.projectileTicks, {
+    }
+  });
+  // Her protection is read on the tick the shot appears, not on the landing: with the right
+  // prayer on by then her hit is a zero (78-84% of 651/623 hits, none for more than 10), a
+  // prayer switched on with the landing is worth nothing (26 of 49 magic and 22 of 49 ranged
+  // hits still land for more than 10, the same as praying none). The shot appears on the tick
+  // before the hit (public capture 1757 4141-4142: magic dropped for missiles on the hit tick,
+  // 31 damage). This engine runs the boss's turn before the players' clicks of the same tick,
+  // so striking on the landing tick reads the state left by the shot's tick - live's rule -
+  // and still lands the hit on the tick the client is shown it.
+  fight.at(spec.hitTicks, () => {
+    if (fight.stopped || !boss.isRegistered()) return;
+    for (const player of fight.players()) {
+      Common.strike(boss, player, style, maxHit(fight, style), 0, {
         prayed: (s, prayer) => prayerFactor(fight, player, s, prayer),
       });
     }

@@ -577,6 +577,43 @@ test("Woodsman: Fletching at once (ammunition 10), logs burnt while toggled, Hun
   }
 });
 
+test("Woodsman: every harvested trap also gives one herb or tree seed from the Wiki's lists, banked; nobody else gets one", () => {
+  const who = cases(WOODSMAN);
+  const names = Common.data.effects.woodsman.trapSeeds;
+  assert.equal(names.length, 20, "the Wiki's 15 herb seeds and 5 tree seeds");
+  const ids = [];
+  const cache = core.CacheDefinitions;
+  for (let id = 0; id < cache.getCounts().items; id++) {
+    const definition = cache.getItem(id);
+    if (definition && names.includes(definition.name) && definition.noteTemplate < 0 && definition.placeholderTemplate < 0 && !ids.some((known) => cache.getItem(known).name === definition.name)) ids.push(id);
+  }
+  assert.equal(ids.length, 20, "every name is a cache item");
+  const seeds = (player) => ids.reduce((sum, id) => sum + banked(player, id), 0);
+  for (let harvest = 1; harvest <= 3; harvest++) {
+    emit("hunter:rewards", { player: who.relic, kind: "bird", rewards: [[I.RAW_BIRD_MEAT, 1]], xp: 34 });
+    assert.equal(seeds(who.relic), harvest, `${harvest} seeds after ${harvest} harvests`);
+  }
+  for (const player of others(who)) {
+    emit("hunter:rewards", { player, kind: "bird", rewards: [[I.RAW_BIRD_MEAT, 1]], xp: 34 });
+    assert.equal(seeds(player), 0, `${player.getUsername()} gets no seed`);
+  }
+  const seen = new Set();
+  const real = Math.random;
+  try {
+    for (let pick = 0; pick < 20; pick++) {
+      Math.random = () => (pick + 0.5) / 20;
+      const before = ids.map((id) => banked(who.relic, id));
+      emit("hunter:rewards", { player: who.relic, kind: "bird", rewards: [[I.RAW_BIRD_MEAT, 1]], xp: 34 });
+      const gained = ids.filter((id, index) => banked(who.relic, id) > before[index]);
+      assert.equal(gained.length, 1);
+      seen.add(gained[0]);
+    }
+  } finally {
+    Math.random = real;
+  }
+  assert.equal(seen.size, 20, "each of the twenty seeds can come");
+});
+
 test("Bank Heist, Grimoire, Reloaded and Nature's Fairy mushroom answer for Demonic Pacts' holders", () => {
   const effects = Common.data.effects;
   const heist = cases(BANK_HEIST);

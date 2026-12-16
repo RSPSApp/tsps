@@ -146,18 +146,19 @@ test("only View guide opens the guide: other options (Toggle XP, a PvP world's S
 
 test("statOps gives a stat the ops script 393 draws: Toggle XP only where proc 1972 holds, then View guide", () => {
   const { MOBILE_CLIENT_ATTRIBUTE } = require("../dist/net/protocol/ClientProtocol");
+  const core = { CacheDefinitions, MOBILE_CLIENT_ATTRIBUTE };
   const osmSimulate = varbit("osm_simulate");
   const account = (attributes = {}, varbits = {}) => ({
     getAttribute: (key) => attributes[key],
     getPacketSender: () => ({ getVarbit: (id) => varbits[id] ?? 0 }),
   });
-  assert.deepEqual(SkillGuide.statOps(account(), 1), ["", "View <col=ff981f>Attack</col> guide"]);
-  assert.deepEqual(SkillGuide.statOps(account({ [MOBILE_CLIENT_ATTRIBUTE]: true }), 1),
+  assert.deepEqual(SkillGuide.statOps(core, account(), 1), ["", "View <col=ff981f>Attack</col> guide"]);
+  assert.deepEqual(SkillGuide.statOps(core, account({ [MOBILE_CLIENT_ATTRIBUTE]: true }), 1),
     ["Toggle <col=ff981f>Attack</col> XP", "View <col=ff981f>Attack</col> guide"]);
-  assert.deepEqual(SkillGuide.statOps(account({}, { [osmSimulate]: 1 }), 20),
+  assert.deepEqual(SkillGuide.statOps(core, account({}, { [osmSimulate]: 1 }), 20),
     ["Toggle <col=ff981f>Cooking</col> XP", "View <col=ff981f>Cooking</col> guide"]);
   // Enum 108's names, keyed by the guide number each stat gives script 393.
-  const names = [...GUIDE_SKILL_BY_STAT.keys()].map((child) => SkillGuide.statName(child));
+  const names = [...GUIDE_SKILL_BY_STAT.keys()].map((child) => SkillGuide.statName(core, child));
   assert.deepEqual(names, [
     "Attack", "Strength", "Defence", "Ranged", "Prayer", "Magic", "Runecraft", "Construction",
     "Hitpoints", "Agility", "Herblore", "Thieving", "Crafting", "Fletching", "Slayer", "Hunter",

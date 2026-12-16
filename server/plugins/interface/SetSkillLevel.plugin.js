@@ -15,6 +15,9 @@ const STAT_EVENTS = (1 << 1) | (1 << 2) | (1 << SET_LEVEL_OP);
 /** The Welcome Screen's play button: it mounts the gameframe again, and its tabs with it. */
 const WELCOME_PLAY_BUTTON = (378 << 16) | 72;
 
+/** This plugin's api.core, kept at register for SkillGuide.statOps and statName. */
+let core;
+
 // Skills keyed by their component in the Skills tab (interface 320).
 const SKILLS = new Map([
   [1, Skill.ATTACK],
@@ -99,8 +102,8 @@ function offerSetLevel(player) {
     if (!skill.canSetLevel() && !isDeveloper(player)) continue;
     const uid = (SkillGuide.STATS << 16) | childId;
     sender.sendInterfaceActions(uid, [
-      ...SkillGuide.statOps(player, childId),
-      `Set <col=ff981f>${SkillGuide.statName(childId)}</col> level`,
+      ...SkillGuide.statOps(core, player, childId),
+      `Set <col=ff981f>${SkillGuide.statName(core, childId)}</col> level`,
     ]);
     sender.sendInterfaceFlags(uid, STAT_EVENTS);
   }
@@ -135,6 +138,7 @@ module.exports = {
   name: "SetSkillLevel",
   description: "On PvP worlds with presets, Skills tab stats you may set (combat skills; every skill for developers) get a \"Set <skill> level\" option that prompts for the level, with checks against gear, combat and the Wilderness. The left click still opens the skill guide.",
   register(api) {
+    core = api.core;
     api.onInterfaceActionClick(onInterfaceClick);
     api.onPlayerLogin(offerSetLevelLater);
     api.onInterfaceActionButton(WELCOME_PLAY_BUTTON, offerSetLevelLater);

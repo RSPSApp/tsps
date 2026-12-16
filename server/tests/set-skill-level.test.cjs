@@ -30,6 +30,7 @@ const COMBAT_STATS = [1, 2, 3, 4, 5, 6, 9];
 
 const hooks = { click: null, login: null, buttons: new Map(), events: new Map() };
 require("../plugins/interface/SetSkillLevel.plugin").register({
+  core: { CacheDefinitions, MOBILE_CLIENT_ATTRIBUTE },
   onInterfaceActionClick: (handler) => { hooks.click = handler; },
   onPlayerLogin: (handler) => { hooks.login = handler; },
   onInterfaceActionButton: (uid, handler) => hooks.buttons.set(uid, handler),

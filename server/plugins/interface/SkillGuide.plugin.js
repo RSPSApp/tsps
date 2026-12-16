@@ -1,8 +1,6 @@
 "use strict";
 
 const { hasQuestJournal, openQuestJournal } = require("../quests/QuestRuntime");
-const { CacheDefinitions } = require("../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
-const { MOBILE_CLIENT_ATTRIBUTE } = require("../../src/main/typescript/elvarg/net/protocol/ClientProtocol");
 
 /**
  * The skill guide (skill_guide_v2, interface 860), as live OSRS opens it (rsprox captures, see
@@ -83,20 +81,21 @@ const STAT_NAMES_ENUM = 108;
 
 let api;
 
-/** A Skills tab stat's skill name as its ops spell it. */
-function statName(childId) {
-  return CacheDefinitions.getEnumValues(STAT_NAMES_ENUM).get(GUIDE_SKILL_BY_STAT.get(Number(childId)));
+/** A Skills tab stat's skill name as its ops spell it. `core` is the calling plugin's api.core. */
+function statName(core, childId) {
+  return core.CacheDefinitions.getEnumValues(STAT_NAMES_ENUM).get(GUIDE_SKILL_BY_STAT.get(Number(childId)));
 }
 
 /**
  * The ops cache script 393 gives a Skills tab stat: op1 "Toggle <skill> XP" where proc 1972 holds
  * (a mobile client, or osm_simulate) and blank elsewhere, op2 "View <skill> guide". IF_SETACTIONS
- * replaces all of a component's ops, so a plugin adding one sends these before it.
+ * replaces all of a component's ops, so a plugin adding one sends these before it, passing its
+ * own api.core.
  */
-function statOps(player, childId) {
-  const name = statName(childId);
-  const osmSimulate = CacheDefinitions.getVarbitId("osm_simulate");
-  const toggleXp = player.getAttribute?.(MOBILE_CLIENT_ATTRIBUTE) === true ||
+function statOps(core, player, childId) {
+  const name = statName(core, childId);
+  const osmSimulate = core.CacheDefinitions.getVarbitId("osm_simulate");
+  const toggleXp = player.getAttribute?.(core.MOBILE_CLIENT_ATTRIBUTE) === true ||
     (osmSimulate != null && player.getPacketSender().getVarbit?.(osmSimulate) === 1);
   return [toggleXp ? `Toggle <col=ff981f>${name}</col> XP` : "", `View <col=ff981f>${name}</col> guide`];
 }

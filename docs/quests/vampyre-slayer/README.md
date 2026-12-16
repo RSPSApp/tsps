@@ -23,6 +23,8 @@ only they show. Facts: [docs/f2p-lumbridge-vampyre.md](../../f2p-lumbridge-vampy
 
 Newest first.
 
+- **fixed** Dr Harlow's single-time talk about Count Draynor after the quest was missing
+  (Transcript:Dr Harlow 15432423). It plays once, also for players who finished before the fix.
 - **fixed** After The Blood Moon Rises Dr Harlow was nowhere: the cache hides him in the Blue Moon
   Inn then, and he was not spawned in Myreque's Rest in Burgh de Rott. He is there now, with the
   talk the Wiki has for him (Transcript:Dr Harlow 15432423).

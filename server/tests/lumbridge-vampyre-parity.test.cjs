@@ -228,6 +228,16 @@ test('Harlow takes one beer, remembers it in vampire_secondary and hands over on
   assert.equal(h.hooks.onNpcDialogueCondition[0]({ npcId: N.DR_HARLOW, player: p, text: 'If the player lost the stake:' }), false);
 });
 
+test('Dr Harlow asks about the Count once after Vampyre Slayer, then only for a drink', () => {
+  const h = harness('VampyreSlayer'), p = player();
+  const talk = () => h.hooks.onNpcDialogueVariant[0]({ npcId: N.DR_HARLOW, player: p }).variant;
+  h.quest.setStage(p, 3);
+  assert.equal(talk(), 'single-time-dialogue-after-vampyre-slayer');
+  assert.equal(talk(), 'standard-dialogue');
+  const pages = require('../data/definitions/npc-dialogues.json')['Dr Harlow'].variants;
+  assert.equal(pages['single-time-dialogue-after-vampyre-slayer'][0].npc ?? pages['single-time-dialogue-after-vampyre-slayer'][0].text, 'Yoush back! Killed that vampyre yet?');
+});
+
 test('Morgan marks the legends and the relieved talk in vampire_secondary', () => {
   const h = harness('VampyreSlayer'), p = player(), varbits = new Map();
   const packet = p.getPacketSender();

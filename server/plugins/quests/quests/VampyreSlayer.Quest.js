@@ -10,7 +10,8 @@
  *                  Harlow "dr-harlow-talking-to-him-again" (no beer given),
  *                  "dr-harlow-after-giving-the-beer", or
  *                  "...-after-getting-the-stake"
- *   complete    -> Morgan page "Morgan" first/subsequent; Harlow generic "Dr Harlow"
+ *   complete    -> Morgan page "Morgan" first/subsequent; Harlow page "Dr Harlow", the
+ *                  talk about the Count once, then generic
  *
  * Progress within stage 2 lives in the second quest varp 5662 (vampire_secondary),
  * as rsprox 105341 and 105381 set it.
@@ -61,6 +62,7 @@ module.exports = function registerVampyreSlayerQuest(api) {
   const NEXT_CLOVE_MESSAGE = "You take a clove of garlic from the cupboard.";
 
   const MORGAN_GREET_ATTR = "vampyre-slayer:morgan-greeted";
+  const HARLOW_GREET_ATTR = "vampyre-slayer:harlow-greeted";
   const MORGAN_LEGENDS_ATTRIBUTE = "vampyre-slayer:legends-heard";
   const BEER_GIVEN_ATTRIBUTE = "vampyre-slayer:beer-given";
   const STAKE_RECEIVED_ATTRIBUTE = "vampyre-slayer:stake-received";
@@ -229,7 +231,13 @@ module.exports = function registerVampyreSlayerQuest(api) {
     }
 
     if (HARLOW_NPC_IDS.has(npcId)) {
-      if (stage >= STAGE_COMPLETE) return harlowStandard(player);
+      if (stage >= STAGE_COMPLETE) {
+        // His talk about the Count plays once, in Varrock (Transcript:Dr Harlow 15432423).
+        const talk = harlowStandard(player);
+        if (talk.variant !== "standard-dialogue" || flag(player, HARLOW_GREET_ATTR)) return talk;
+        remember(player, HARLOW_GREET_ATTR);
+        return { page: "Dr Harlow", variant: "single-time-dialogue-after-vampyre-slayer" };
+      }
       if (stage >= STAGE_HARLOW) {
         if (ownsStake(player)) remember(player, STAKE_RECEIVED_ATTRIBUTE);
         let variant = beerGiven(player, stage) ? AFTER_BEER_VARIANT : "dr-harlow-talking-to-him-again";

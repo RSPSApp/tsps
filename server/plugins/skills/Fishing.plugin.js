@@ -958,7 +958,7 @@ function inventoryBlocks(player, tool) {
  * catch, so big net junk doubles. Rada's blessing stays fish-only except at Stranglewood,
  * whose Wiki page explicitly includes non-fish items.
  */
-function landExtra(player, tool, variant, fish, amount, flaked) {
+function landExtra(player, tool, variant, fish, amount, flaked, after = undefined) {
   const source = RadasBlessing.rollExtraFish(player, flaked ? SpiritFlakes.EXTRA_FISH_CHANCE : 0);
   if (!source || (source === "blessing" && fish.junk && tool !== TOOLS.STRANGLEWOOD_ROD)) return;
   const message = source === "blessing" ? RadasBlessing.EXTRA_FISH_MESSAGE : null;
@@ -968,7 +968,7 @@ function landExtra(player, tool, variant, fish, amount, flaked) {
     return;
   }
   if (!hasRoom(player, fish)) return;
-  giveCatch(player, fish.id, amount, 0, tool);
+  giveCatch(player, fish.id, amount, 0, tool, after);
   countFish(player, amount);
   if (message) spam(player, message);
 }
@@ -1010,7 +1010,8 @@ function landCatch(player, tool, variant, caught, spotId = null) {
   }
   // Rada's blessing and the flakes roll once for each fish, after the whole catch has its slots.
   for (const { fish, amount, flaked } of landed) {
-    landExtra(player, tool, variant, fish, amount, flaked);
+    // The extra's storage lines queue behind the catch's, so a banked total only goes up.
+    landExtra(player, tool, variant, fish, amount, flaked, after);
   }
   // One bottle roll set per natural catch batch; Rada's extra is not another action.
   // The tutorial pond is outside the supported scope; no retail exclusion is inferred.

@@ -1108,7 +1108,7 @@ class MiningTask extends Task {
       const petRoll = { player, skill: Skill.MINING, petBase: state.rock.petBase, handled: false };
       pluginApi.emitCustomEvent("pets:skilling-roll", petRoll);
       deliverOre(player, pendingOre);
-      if (kept && !state.rock.outcomes) mineExtraOre(player, state.rock, outcome, extraOreId);
+      if (kept && !state.rock.outcomes) mineExtraOre(player, state.rock, outcome, extraOreId, after);
       const minedNpcRock = state.npcRock;
       pluginApi.emitCustomEvent("mining:success", { player, skill: Skill.MINING, petBase: state.rock.petBase, itemId: oreId, petRolled: petRoll.handled, amount: kept ? amount : 0, pickaxeId: state.pickaxe?.id ?? null, objectId: state.objectId, location: state.location });
       // A relic's "You bank the Steel bar ..." after "You manage to mine some iron." (234/03285).
@@ -1174,8 +1174,8 @@ function inventoryBlocks(player, oreId) {
 }
 
 /** An open container takes the ore first ("storage:gather"); the rest goes to the inventory. */
-function giveOre(player, oreId, amount, xp = 0) {
-  const request = { player, itemId: oreId, amount, stored: 0, skill: Skill.MINING, xp: xp * ProspectorOutfit.xpMultiplier(player) };
+function giveOre(player, oreId, amount, xp = 0, after = undefined) {
+  const request = { player, itemId: oreId, amount, stored: 0, skill: Skill.MINING, xp: xp * ProspectorOutfit.xpMultiplier(player), after };
   pluginApi.emitCustomEvent("storage:gather", request);
   // `stored` counts requested units even if a listener transforms or doubles output.
   const stored = Number.isFinite(request.stored) ? Math.max(0, Math.min(amount, request.stored)) : 0;
@@ -1208,7 +1208,7 @@ function deliverOre(player, ore) {
  * A sandstone or granite piece is doubled at its own size (Wiki Sandstone rocks; rsprox capture
  * 3165: "Your cape allows you to mine an additional ore.", two 1kg pieces, two counts).
  */
-function mineExtraOre(player, rock, outcome, minedOreId) {
+function mineExtraOre(player, rock, outcome, minedOreId, after = undefined) {
   if (rock.infinite || rock.noExtraOre) {
     return;
   }
@@ -1219,7 +1219,7 @@ function mineExtraOre(player, rock, outcome, minedOreId) {
   const request = { player, oreId: rockOreId, rockLevel: rock.level, bonuses: [] };
   pluginApi.emitCustomEvent("mining:extra-ore", request);
   for (const bonus of request.bonuses) {
-    if (inventoryBlocks(player, oreId) || giveOre(player, oreId, 1, xp) !== 1) break;
+    if (inventoryBlocks(player, oreId) || giveOre(player, oreId, 1, xp, after) !== 1) break;
     if (bonus.message) spam(player, bonus.message);
     countOre(player);
     player.getSkillManager().addExperiences(Skill.MINING, xp * ProspectorOutfit.xpMultiplier(player));

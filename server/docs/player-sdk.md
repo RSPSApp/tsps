@@ -758,12 +758,12 @@ with the same guards, reach them (`server()` resolves to `{ read, queries }` of 
 
 `sdk` is purely what a client can see and do. Four groups are the client; `sdk.plan` and `sdk.admin` are not. Each rule below has a test.
 
-| Group | May | Must never | Guard |
-|---|---|---|---|
-| `sdk.read` | The packet mirror (`ClientView`), the client scene, the cache and map, the script's own notes. A new read needs a source in `READ_SOURCES`. | Touch a server object, send a message, wait. | `player-sdk-read-sources`, `player-sdk-no-server-reads`, `player-sdk-debt`, `player-sdk-groups` |
-| `sdk.queries` | Call reads and other queries, or constants. | Send, wait, read the server, use a fact a client could not see. | `player-sdk-groups` |
-| `sdk.write` | Send exactly one client message, built by a `Messages` builder that reads only the mirror. | Send more than one message, wait, compose steps, decide anything. | `player-sdk-groups` (the multi-message list is empty), `player-sdk-click-coverage` |
-| `sdk.actions` | Compose writes, queries and reads, and wait. Return `{ success, message }`. | Reach the server, `sdk.plan` or `sdk.admin`, or call a flat method. | `player-sdk-groups` |
+| Group | May | Must never | Guard | Reason recorded in |
+|---|---|---|---|---|
+| `sdk.read` | The packet mirror (`ClientView`), the client scene, the cache and map, the script's own notes. A new read needs a source in `READ_SOURCES`. | Touch a server object, send a message, wait. | `player-sdk-read-sources`, `player-sdk-no-server-reads`, `player-sdk-debt`, `player-sdk-groups` | `Reasons.PlayerSdk.js` (`<group>.<name>`), shown as "Why here" in API.md |
+| `sdk.queries` | Call reads and other queries, or constants. | Send, wait, read the server, use a fact a client could not see. | `player-sdk-groups` | `Reasons.PlayerSdk.js` (`<group>.<name>`), shown as "Why here" in API.md |
+| `sdk.write` | Send exactly one client message, built by a `Messages` builder that reads only the mirror. | Send more than one message, wait, compose steps, decide anything. | `player-sdk-groups` (the multi-message list is empty), `player-sdk-click-coverage` | `Reasons.PlayerSdk.js` (`<group>.<name>`), shown as "Why here" in API.md |
+| `sdk.actions` | Compose writes, queries and reads, and wait. Return `{ success, message }`. | Reach the server, `sdk.plan` or `sdk.admin`, or call a flat method. | `player-sdk-groups` | `Reasons.PlayerSdk.js` (`<group>.<name>`), shown as "Why here" in API.md |
 
 For all four groups: a new method goes into the one group it belongs to (if it fits two, split it: a click is a write, the steps around it an action); it needs a test and a regenerated `API.md`; and a fact no client could see goes to the plan as a parameter, never into `sdk`.
 
@@ -786,6 +786,21 @@ Who may call what, per namespace and per method: [the access table in API.md](..
 Setup, spawning, acting on any player, the server's own lists. Only the agent MCP's code (`execute_code`, `bot_plan op run`) has it; a script, a client, the MCP's player tools and sandboxed runs get a throw.
 
 **Admin is for prototyping, and the move from draft to script file is where it must go.** `execute_code`, `bot_plan op run` and `define_script` drafts may use `sdk.admin` freely (a draft runs on a bot through the script runtime, which hides admin, so a draft that needs admin is tried in `execute_code` first). A saved script file in `plugins/bots/bot-scripts` and a saved plan in `plugins/bots/plans` never reference `sdk.admin` or `sdk.plan` (`tests/bot-scripts-no-admin.test.cjs`); `bot_plan op save` refuses drafts. A fact only the server knows reaches a shipped script as a plan parameter or through a game channel, never through `sdk`. `sdk.read.*` and `sdk.queries.*` never fall back to a server object for another player: `sdk.admin.hitpoints(other)` reads the server, `sdk.read.hitpoints(other)` reads what the client shows (the health bar).
+
+### How to extend each namespace
+
+**A method without a recorded reason fails the build** (`tests/player-sdk-reasons.test.cjs`), so no namespace can be extended arbitrarily. The reasons live in one place, `plugins/player-sdk/Reasons.PlayerSdk.js` (`<namespace>.<name>`), and print as the **Why here** column of [API.md](../plugins/player-sdk/API.md#who-may-call-what). The test also fails on a missing, placeholder or stale reason (a read whose source differs from `READ_SOURCES`, a write naming a message that is gone, a query derived from a read that no longer exists). Every addition regenerates `API.md` (`node scripts/player-sdk-api.cjs`).
+
+| | Does it belong here? | The reason must say | It needs | It must never |
+|---|---|---|---|---|
+| `sdk.read` | Could a client see it? | its source (`packets`, `static`, `rule` or `own`) and the packet state, cache file or map that feeds it | a classification in `Groups.PlayerSdk.js`, a source in `READ_SOURCES`, a test, the guards `player-sdk-read-sources`, `player-sdk-no-server-reads`, `player-sdk-debt` | touch a server object, send a message, wait |
+| `sdk.queries` | Could a client work it out from what it sees and the game's rules? | which reads and rules it is derived from | a classification, a test, `player-sdk-groups` | send, wait, read the server |
+| `sdk.write` | Could a client do it, as one click? | the one client message it sends | a `Messages` builder, a click-coverage entry (`player-sdk-click-coverage`), a classification, a test | send more than one message, wait, decide anything |
+| `sdk.actions` | Is it writes, queries and waits composed? | the writes, queries and waits it composes | a classification, a test, `player-sdk-groups` | reach the server, `sdk.plan` or `sdk.admin` |
+| `sdk.admin` | Is it server-only, and for prototyping? | why only the server knows it, and what a script does instead | an entry in the generator's "use instead" map, a test, `bot-scripts-no-admin` | appear in a saved script or plan; a script gets a throw |
+| `sdk.plan` | Is it about who plays what, where and when? | why it is orchestration, and that it is optional and backward compatible | the rules and the "record the reason" step in [bot-deployment.md](agents/bot-deployment.md#extending-sdkplan-adding-a-trigger-or-an-orchestration-function), a test | be called from a saved script, plan, draft or sandbox |
+
+Steps: (1) decide the namespace with the first column (a click is a write; the steps around it are an action; a fact no client could see goes to the plan as a parameter, never into `sdk`); (2) implement it; (3) add its classification and what the third column lists; (4) add its reason to `Reasons.PlayerSdk.js`; (5) run `node scripts/player-sdk-api.cjs` and the `player-sdk-*` tests.
 
 ### Script, plan, `sdk.admin` or a client group?
 

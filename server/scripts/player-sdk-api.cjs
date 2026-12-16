@@ -73,6 +73,9 @@ function methodsOf({ file, className }) {
   return sections;
 }
 
+const { REASONS } = require("../plugins/player-sdk/Reasons.PlayerSdk");
+/** The recorded reason a method is allowed in its namespace (a test fails on a missing one). */
+const why = (key) => cell(REASONS[key] ?? "**MISSING REASON**");
 const cell = (text) => text.replace(/\|/g, "\\|");
 
 const { CLIENT_READS, READ_SOURCES } = require("../plugins/player-sdk/Reads.PlayerSdk");
@@ -212,6 +215,7 @@ function render() {
     "> `--check` (run by tests/player-sdk-api.test.cjs) fails when it is out of date.",
     "> **`sdk` is only what a client can see and control; anything a player could not know or do is the plan's (`sdk.plan`).**",
     "> How the SDK works, and what each group is for: [docs/player-sdk.md](../../docs/player-sdk.md).",
+    "> How to extend each namespace, and why every method records a reason (the **Why here** column; a method without one fails the build): [How to extend each namespace](../../docs/player-sdk.md#how-to-extend-each-namespace).",
     "> What each namespace may and must never do, the decision table and the open debt: [the hard rules](../../docs/player-sdk.md#the-namespaces-what-is-and-is-not-allowed).",
     "",
     "## Who may call what",
@@ -244,8 +248,8 @@ function render() {
       for (const source of ["packets", "static", "own"]) {
         const rows = of.filter((item) => item.source === source);
         if (!rows.length) continue;
-        out.push(`### Source: ${source}`, "", "| Signature | Who | Description |", "|---|---|---|");
-        for (const item of rows) out.push(`| \`${cell(shown(item))}\` | ${WHO[group]} | ${cell(item.description)} |`);
+        out.push(`### Source: ${source}`, "", "| Signature | Who | Why here | Description |", "|---|---|---|---|");
+        for (const item of rows) out.push(`| \`${cell(shown(item))}\` | ${WHO[group]} | ${why(`${item.group}.${item.as}`)} | ${cell(item.description)} |`);
         out.push("");
       }
       continue;
@@ -254,9 +258,9 @@ function render() {
     const sectionOf = (item) => (item.layer === "sdk" ? "Waits and composed clicks (the SDK's own)" : item.section);
     const titles = group === "actions" ? [...new Set(of.map(sectionOf))] : [null];
     for (const sectionTitle of titles) {
-      out.push(`### sdk.${group}.*${sectionTitle ? ` ${sectionTitle}` : ""}`, "", "| Signature | Who | Description |", "|---|---|---|");
+      out.push(`### sdk.${group}.*${sectionTitle ? ` ${sectionTitle}` : ""}`, "", "| Signature | Who | Why here | Description |", "|---|---|---|---|");
       for (const item of of.filter((each) => sectionTitle === null || sectionOf(each) === sectionTitle)) {
-        out.push(`| \`${cell(shown(item))}\` | ${WHO[group]} | ${cell(item.description)} |`);
+        out.push(`| \`${cell(shown(item))}\` | ${WHO[group]} | ${why(`${item.group}.${item.as}`)} | ${cell(item.description)} |`);
       }
       out.push("");
     }
@@ -268,17 +272,17 @@ function render() {
   out.push("Each entry says what a script does instead. The client reads below also exist on `sdk.admin` with the **server's** answer for any player (`sdk.admin.hitpoints(other)` is exact; `sdk.read.hitpoints(other)` is what the client shows): " +
     `${CLIENT_READS.map((name) => `\`${name}\``).join(", ")}.`, "");
   for (const sectionTitle of [...new Set(admin.map((item) => item.section))]) {
-    out.push(`### ${sectionTitle}`, "", "| Signature | Who | Description | In a script, use instead |", "|---|---|---|---|");
+    out.push(`### ${sectionTitle}`, "", "| Signature | Who | Why here | Description | In a script, use instead |", "|---|---|---|---|---|");
     for (const item of admin.filter((each) => each.section === sectionTitle)) {
       const name = item.signature.replace(/\(.*/, "").replace(/^(static |async )+/, "");
-      out.push(`| \`${cell(item.signature)}\` | ${WHO.admin} | ${cell(item.description)} | ${cell(INSTEAD[name] ?? INSTEAD_DEFAULT)} |`);
+      out.push(`| \`${cell(item.signature)}\` | ${WHO.admin} | ${why(`admin.${name}`)} | ${cell(item.description)} | ${cell(INSTEAD[name] ?? INSTEAD_DEFAULT)} |`);
     }
     out.push("");
   }
   out.push("## sdk.plan: plan machinery (never in a script)", "", BANNERS.plan, "",
     "Who runs what, where and when: deploying, arming, triggers, the waiting-player prompt, setting players up. Plans are JSON in `plugins/bots/plans`; this machinery (`plugins/player-sdk/plan/`) carries them out, and the agent MCP drives it through the `bot_plan` tool, and its `execute_code` calls it as `sdk.plan.<function>` to prototype orchestration (a new trigger, say). Extending it: [docs/agents/bot-deployment.md](../../docs/agents/bot-deployment.md#extending-sdkplan-adding-a-trigger-or-an-orchestration-function). Full guide: [docs/agents/bot-deployment.md](../../docs/agents/bot-deployment.md).", "",
-    "| Function | Who | Description |", "|---|---|---|");
-  for (const item of planMethods()) out.push(`| \`${cell(item.signature)}\` | ${WHO.plan} | ${cell(item.description)} |`);
+    "| Function | Who | Why here | Description |", "|---|---|---|---|");
+  for (const item of planMethods()) out.push(`| \`${cell(item.signature)}\` | ${WHO.plan} | ${why(`plan.${item.signature.replace(/\(.*/, "").replace(/^async /, "")}`)} | ${cell(item.description)} |`);
   out.push("");
   return out.join("\n");
 }
@@ -298,4 +302,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { WHO, BANNERS, ACCESS, planMethods, render, methodsOf, classified, LAYERS, OUT };
+module.exports = { REASONS, WHO, BANNERS, ACCESS, planMethods, render, methodsOf, classified, LAYERS, OUT };

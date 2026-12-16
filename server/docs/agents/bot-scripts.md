@@ -7,7 +7,7 @@ Design background and the full reference: [docs/player-sdk.md](../player-sdk.md)
 
 ## The words
 
-> Who may call which namespace (script, plan, draft, agent MCP): [the access table](../../plugins/player-sdk/API.md#who-may-call-what); a `define_script` draft gets neither `sdk.admin` nor `sdk.plan`, `execute_code` gets both (prototyping only; a saved script or plan never names them). What each SDK namespace may and must never do, and the decision table (script, plan, `sdk.admin` or a client group?): [player-sdk.md](../player-sdk.md#the-namespaces-what-is-and-is-not-allowed). Building a bot step by step: [the flow](#building-a-bot-with-the-agent-mcp-the-flow).
+> How to extend each namespace, and why every method must record its reason (a method without one fails the build): [player-sdk.md](../player-sdk.md#how-to-extend-each-namespace). Who may call which namespace (script, plan, draft, agent MCP): [the access table](../../plugins/player-sdk/API.md#who-may-call-what); a `define_script` draft gets neither `sdk.admin` nor `sdk.plan`, `execute_code` gets both (prototyping only; a saved script or plan never names them). What each SDK namespace may and must never do, and the decision table (script, plan, `sdk.admin` or a client group?): [player-sdk.md](../player-sdk.md#the-namespaces-what-is-and-is-not-allowed). Building a bot step by step: [the flow](#building-a-bot-with-the-agent-mcp-the-flow).
 
 | Word | What it is | Where |
 | --- | --- | --- |

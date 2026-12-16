@@ -5,6 +5,8 @@
 //           1001332 t724-730, 1002612 t26-29 and t31-35); standing still, it acts at once.
 //   Search: "You search the chest but find nothing." (6/6 attempts in 5 recordings).
 //   Shut:   human_closechest 535 and synth 51, the closed loc back a tick later (3231, 1001332).
+// The Varrock chest (fai_varrock_chest_closed 5108 / fai_varrock_chest_open 5109) does the same
+// (rsprox 3220 t1134-1139, 3219 t2090-2102).
 "use strict";
 
 const assert = require("node:assert/strict");
@@ -23,6 +25,10 @@ const OPEN = 378; // chestopen
 // The Lumbridge chest the captures used (local 1001331: loc_add_change chestopen at 3192,3273, rotation 3).
 const CHEST = [3192, 3273, 0];
 const BUSY_VARBIT = 12393;
+const VARROCK_CLOSED = 5108; // fai_varrock_chest_closed
+const VARROCK_OPEN = 5109; // fai_varrock_chest_open
+const VARROCK_CHEST = [3271, 3416, 0]; // rsprox 3220
+const VARROCK_OPEN_CHEST = [3188, 9818, 0]; // the map places this one already open
 
 let core;
 let next = 6400;
@@ -34,7 +40,7 @@ before(async () => {
   core = PluginManager.getCoreApi();
   core.ObjectDefinition.init();
   core.RegionManager.init();
-  core.RegionManager.loadMapFiles(CHEST[0], CHEST[1]);
+  for (const [x, y] of [CHEST, VARROCK_CHEST, VARROCK_OPEN_CHEST]) core.RegionManager.loadMapFiles(x, y);
   PluginManager.emitServerStartup({});
 });
 after(() => PluginManager.emitServerShutdown({}));
@@ -54,7 +60,7 @@ afterEach(() => {
   }
 });
 
-function actor(x = CHEST[0], y = CHEST[1] - 1) {
+function actor(x = CHEST[0], y = CHEST[1] - 1, z = CHEST[2]) {
   const channel = {
     kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
     close() {}, onData() {}, onError() {}, onClose() {},
@@ -63,7 +69,7 @@ function actor(x = CHEST[0], y = CHEST[1] - 1) {
   player.setIndex(next++);
   player.setUsername("chest" + player.getIndex());
   player.setRegistered(true);
-  player.setLocation(new core.Location(x, y, CHEST[2]));
+  player.setLocation(new core.Location(x, y, z));
   player.needsPlacement = false;
   const messages = [];
   const animations = [];
@@ -97,11 +103,11 @@ function tick(count = 1) {
   }
 }
 
-function click(player, id, option) {
-  new ObjectActionPacketListener().executeAction(player, id, CHEST[0], CHEST[1], option);
+function click(player, id, option, at = CHEST) {
+  new ObjectActionPacketListener().executeAction(player, id, at[0], at[1], option);
 }
 
-const hasLoc = (id) => core.MapObjects.get(id, new core.Location(...CHEST), null) != null;
+const hasLoc = (id, at = CHEST) => core.MapObjects.get(id, new core.Location(...at), null) != null;
 
 function until(condition, limit = 10) {
   for (let i = 0; i < limit && !condition(); i++) tick();
@@ -188,4 +194,33 @@ test("a walked-up Open whose chest another player opened during the arrive delay
   assert.ok(b.animations.includes(536));
   assert.ok(!a.animations.includes(536), "a opens nothing: the closed chest is gone");
   assert.deepEqual(a.varbits.filter(([id]) => id === BUSY_VARBIT), []);
+});
+
+test("the Varrock chest opens, is searched and shuts as rsprox 3220 recorded (t1134-1139)", () => {
+  const { player, messages, animations, sounds } = actor(VARROCK_CHEST[0] - 1, VARROCK_CHEST[1]);
+  tick(2);
+  click(player, VARROCK_CLOSED, 1, VARROCK_CHEST);
+  assert.ok(until(() => animations.includes(536)), "human_openchest 536");
+  assert.deepEqual(sounds, [[52, 1, 0]], "synth 52");
+  assert.ok(hasLoc(VARROCK_CLOSED, VARROCK_CHEST), "still closed on the animation tick");
+  tick();
+  assert.ok(hasLoc(VARROCK_OPEN, VARROCK_CHEST) && !hasLoc(VARROCK_CLOSED, VARROCK_CHEST), "open a tick later");
+
+  click(player, VARROCK_OPEN, 1, VARROCK_CHEST);
+  assert.ok(until(() => messages.length > 0));
+  assert.deepEqual(messages, ["You search the chest but find nothing."]);
+
+  click(player, VARROCK_OPEN, 2, VARROCK_CHEST);
+  assert.ok(until(() => animations.includes(535)), "human_closechest 535");
+  assert.deepEqual(sounds.at(-1), [51, 1, 0], "synth 51");
+  tick();
+  assert.ok(hasLoc(VARROCK_CLOSED, VARROCK_CHEST) && !hasLoc(VARROCK_OPEN, VARROCK_CHEST), "closed a tick later");
+});
+
+test("a Varrock chest that the map places open shuts too", () => {
+  const { player } = actor(VARROCK_OPEN_CHEST[0], VARROCK_OPEN_CHEST[1] + 1);
+  assert.ok(hasLoc(VARROCK_OPEN, VARROCK_OPEN_CHEST));
+  click(player, VARROCK_OPEN, 2, VARROCK_OPEN_CHEST);
+  assert.ok(until(() => hasLoc(VARROCK_CLOSED, VARROCK_OPEN_CHEST)));
+  assert.ok(!hasLoc(VARROCK_OPEN, VARROCK_OPEN_CHEST));
 });

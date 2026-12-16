@@ -2,14 +2,16 @@
 
 `server/plugins/objects/Chests.plugin.js` handles the cache's household chest family: every
 `chestclosed*` loc whose `chestopen*` partner exists (`chestclosed` 375 / `chestopen` 378,
-`chestclosed_khazard`, ...). Key, raid, Barrows and quest chests are outside the family and keep
+`chestclosed_khazard`, ...), and the Varrock chest (`fai_varrock_chest_closed` 5108 /
+`fai_varrock_chest_open` 5109). Key, raid, Barrows and quest chests are not among them and keep
 their own handlers.
 
 ## Live behaviour (rsprox captures)
 
 Recordings: local 1001331 tick 474, local 1001332 ticks 724-740, local 1001397, local 1002612
 ticks 26-35 (revisions 240-243) and rsprox.net 3231 ticks 4565-5000 (revision 232), mostly the
-Lumbridge chest at 3192,3273.
+Lumbridge chest at 3192,3273. The Varrock pair does the same: rsprox.net 3220 ticks 1134-1139 (3271,3416,0)
+and 3219 ticks 2090-2102 (3188,3359,1), both revision 232.
 
 | Action | Handler tick | Next tick |
 |---|---|---|

@@ -98,6 +98,7 @@ function bats(t, p, count) {
 function victim(t, name) {
   const p = new Player(null);
   p.setUsername(name);
+  p.setLocation(new core.Location(3280, 3157, 0));
   t.mock.method(p, "getSession", () => ({ sendClientPacket: () => true, write() {} }));
   t.mock.method(p, "isRegistered", () => true);
   p.messages = [];
@@ -105,6 +106,12 @@ function victim(t, name) {
   for (const skill of core.Skill.values()) p.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevels(skill, 99, false);
   t.after(() => { CombatPoisonEffect.suspend(p); TaskManager.cancelTasks(p); });
   return p;
+}
+
+/** Casts `spell` at `target` through the magic combat method, as an attack does: every effect goes on at the cast. */
+function cast(p, spell, target) {
+  p.getCombat().setCastSpell(spell);
+  return CombatFactory.MAGIC_COMBAT.hits(p, target);
 }
 
 const attack = (mob) => mob.isPlayer() ? mob.getSkillManager().getCurrentLevel(core.Skill.ATTACK) : mob.getCurrentLevel(core.Skill.ATTACK);
@@ -216,33 +223,35 @@ test("a Smoke or Shadow Barrage never reaches a victim with no hitpoints left", 
 });
 
 test("a Smoke spell never poisons a monster immune to poison, or a player under an antipoison", (t) => {
+  multicombat(t);
   t.mock.method(Misc, "getRandom", () => 0);
   const p = caster(t);
-  const immune = NPC.create(core.NpcIdentifiers.GIANT_BAT, new core.Location(3280, 3156, 0));
+  const [immune] = bats(t, p, 1);
   t.mock.method(immune.getCurrentDefinition(), "isPoisonImmune", () => true);
-  core.CombatSpells.SMOKE_BARRAGE.spellEffectOnHitCalc(p, immune, 0, 1);
+  assert.equal(cast(p, core.CombatSpells.SMOKE_BARRAGE, immune)[0].isAccurate(), true, "the cast lands");
   assert.equal(immune.isPoisoned(), false, "the immune monster");
 
   const protectedPlayer = victim(t, "protected");
   drink(protectedPlayer, I.ANTIPOISON_4_);
-  core.CombatSpells.SMOKE_BARRAGE.spellEffectOnHitCalc(p, protectedPlayer, 0, 1);
+  cast(p, core.CombatSpells.SMOKE_BARRAGE, protectedPlayer);
   assert.equal(protectedPlayer.isPoisoned(), false, "the player under an antipoison");
 
   const plain = victim(t, "plain");
-  core.CombatSpells.SMOKE_BARRAGE.spellEffectOnHitCalc(p, plain, 0, 1);
+  cast(p, core.CombatSpells.SMOKE_BARRAGE, plain);
   assert.equal(plain.isPoisoned(), true, "without either, the same cast poisons");
   assert.equal(CombatPoisonEffect.damageFromSeverity(plain.getPoisonDamage()), 4, "severity 20: a first hit of 4");
 });
 
 test("an antipoison cures a Smoke spell's poison, and its protection keeps the next one off", (t) => {
+  multicombat(t);
   t.mock.method(Misc, "getRandom", () => 0);
   const p = caster(t);
   const target = victim(t, "target");
-  core.CombatSpells.SMOKE_BURST.spellEffectOnHitCalc(p, target, 0, 1);
+  cast(p, core.CombatSpells.SMOKE_BURST, target);
   assert.equal(target.isPoisoned(), true, "poisoned");
   drink(target, I.ANTIPOISON_4_);
   assert.equal(target.isPoisoned(), false, "cured");
-  core.CombatSpells.SMOKE_BARRAGE.spellEffectOnHitCalc(p, target, 0, 1);
+  cast(p, core.CombatSpells.SMOKE_BARRAGE, target);
   assert.equal(target.isPoisoned(), false, "kept off while the antipoison lasts");
 });
 
@@ -265,24 +274,23 @@ test("a player killed under an Ancient freeze, poison and Attack drain respawns 
 
 test("the freeze timer overlay counts an Ice Barrage's freeze, and goes back to 0 when the frozen player dies", (t) => {
   quietDeaths(t);
-  let process;
-  require("../plugins/interface/FreezeTimer.plugin").register({
-    core, onCombatHitResolved() {}, onPlayerLogin() {}, onPlayerProcess: (fn) => { process = fn; }, onPlayerLogout() {},
-  });
-  const cast = caster(t);
+  multicombat(t);
+  // On the real event bus; World's player tick emits player_process (World.ts) as this does.
+  require("../plugins/interface/FreezeTimer.plugin").register(PluginManager.createApi("AncientStatusDeathFreezeTimer"));
+  const caster99 = caster(t);
   const target = victim(t, "target");
   const varps = [];
   t.mock.method(target.getPacketSender(), "sendConfig", (id, value) => { varps.push([id, value]); return target.getPacketSender(); });
 
-  core.CombatSpells.ICE_BARRAGE.spellEffectOnHitCalc(cast, target, 0, 1);
+  cast(caster99, core.CombatSpells.ICE_BARRAGE, target);
   const ticks = target.getTimers().getTicks(core.TimerKey.FREEZE);
   assert.ok(ticks > 0, "frozen");
-  process({ player: target });
+  PluginManager.emitPlayerProcess({ player: target });
   assert.deepEqual(varps.find(([id]) => id === 7998), [7998, Math.ceil(ticks * 0.6)], "the seconds left");
 
   varps.length = 0;
   dieAndRespawn(target);
-  process({ player: target });
+  PluginManager.emitPlayerProcess({ player: target });
   assert.deepEqual(varps.filter(([id]) => id === 7998 || id === 7999), [[7998, 0], [7999, 0]], "no time left, and no spell");
 });
 

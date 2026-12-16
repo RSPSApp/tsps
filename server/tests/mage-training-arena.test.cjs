@@ -892,6 +892,54 @@ test('Bones to Peaches needs its unlock in the room; no bones, no cast', () => {
   assert.equal(elsewhere.handled, false, 'outside the room the spell is the ordinary one');
 });
 
+test('a bones tablet in the room turns the animals\' bones into fruit for the tablet alone, no runes or XP', () => {
+  const [x, y, z] = graveyardTile();
+  const player = fakePlayer(x, y, z);
+  const { items } = Common.ids;
+  const tablet = 8014;
+  player.items.set(tablet, 2);
+  player.items.set(items.bones2, 2);
+  player.items.set(items.bones3, 1);
+  let casts = 0;
+  const Spell = core.Spell.prototype;
+  const original = Spell.canCast;
+  Spell.canCast = function () { casts += 1; return true; };
+  try {
+    assert.equal(Graveyard.breakTablet({ player, itemId: tablet }, 'Bones to Bananas'), true);
+  } finally {
+    Spell.canCast = original;
+  }
+  assert.equal(casts, 0, 'no runes or level');
+  assert.equal(player.items.get(tablet), 1, 'one tablet used');
+  assert.equal(player.items.get(items.banana), 7);
+  assert.equal(player.items.get(items.bones2), 0);
+  assert.equal(player.items.get(items.bones3), 0);
+  assert.deepEqual(player.xp, []);
+  assert.equal(player.anims, 1);
+});
+
+test('the peaches tablet in the room needs the unlock; no bones keeps the tablet; outside it falls through', () => {
+  const [x, y, z] = graveyardTile();
+  const player = fakePlayer(x, y, z);
+  const { items } = Common.ids;
+  const tablet = 8015;
+  player.items.set(tablet, 1);
+  player.items.set(items.bones1, 1);
+  assert.equal(Graveyard.breakTablet({ player, itemId: tablet }, 'Bones to Peaches'), true);
+  assert.equal(player.messages.at(-1), 'You have to unlock that spell to use it inside of Mage Training Arena.');
+  assert.equal(player.items.get(tablet), 1);
+  player.setAttribute(Graveyard.PEACHES_UNLOCKED_ATTRIBUTE, true);
+  assert.equal(Graveyard.breakTablet({ player, itemId: tablet }, 'Bones to Peaches'), true);
+  assert.equal(player.items.get(items.peach), 1);
+  assert.equal(player.items.get(tablet), 0);
+  player.items.set(tablet, 1);
+  assert.equal(Graveyard.breakTablet({ player, itemId: tablet }, 'Bones to Peaches'), true);
+  assert.equal(player.messages.at(-1), Common.message('noBones'));
+  assert.equal(player.items.get(tablet), 1, 'no bones: the tablet stays');
+  const outside = fakePlayer(3200, 3200, 0);
+  assert.equal(Graveyard.breakTablet({ player: outside, itemId: tablet }, 'Bones to Peaches'), false);
+});
+
 test('the chute: a point per 16 fruit (a peach is 2), at most 3 a deposit, 5 XP a banana and 10 a peach', () => {
   const [x, y, z] = graveyardTile();
   const player = fakePlayer(x, y, z);

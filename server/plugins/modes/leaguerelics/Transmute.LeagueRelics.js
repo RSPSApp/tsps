@@ -21,7 +21,14 @@
  *   tier, the red no-room line, each word for word.
  * - The ledger (`TRANSMUTATION_LEDGER`), carried or worn in the shield slot, is an endless source
  *   of nature runes for every spell (`onSpellRuneBypass`; the client's magic_runecount counts it
- *   so). An item used on it opens the journal scroll with its row: the row's name, its tiers
+ *   so).
+ * - Low and High Level Alchemy cost nature runes only while the relic is active, waiving their 3
+ *   or 5 fire runes (`onSpellRuneBypass`, the same hook). The relic's own description (rev 243,
+ *   struct 6446 param 880): "Normal Alchemy spells will not automatically re-cast and will only
+ *   cost 1 Nature rune."; the spellbook shows them so for the relic's owner. Rev 237's text
+ *   (237/01102) said only "Alchemy spells will not automatically re-cast" and had the transmute
+ *   spells cost a nature rune; the relic was changed after.
+ * - An item used on the ledger opens the journal scroll with its row: the row's name, its tiers
  *   numbered, its own in red with " (Current)" (the Wiki's screenshot); an item no row has gets the
  *   item box "The book doesn't react to that item.".
  *
@@ -254,8 +261,14 @@ function holdsLedger(player) {
   return player.getInventory().contains(id) || player.getEquipment().get(core.Equipment.SHIELD_SLOT)?.getId?.() === id;
 }
 
+/** Low (1162) and High (1178) Level Alchemy, as MagicOnItemPacketListener casts them. */
+const ALCHEMY_SPELL_IDS = new Set([1162, 1178]);
+
 function natureRunes(event) {
-  if (event.runeId === core.ItemIdentifiers.NATURE_RUNE && event.player?.isPlayer?.() && holdsLedger(event.player)) event.bypass = true;
+  if (!event.player?.isPlayer?.()) return;
+  if (event.runeId === core.ItemIdentifiers.NATURE_RUNE && holdsLedger(event.player)) event.bypass = true;
+  // The relic's alchemy costs 1 nature rune only (its rev 243 description), as its owner's spellbook shows it.
+  else if (event.runeId === core.ItemIdentifiers.FIRE_RUNE && ALCHEMY_SPELL_IDS.has(event.spellId) && active(event.player)) event.bypass = true;
 }
 
 /** The journal scroll: a title and its lines. */

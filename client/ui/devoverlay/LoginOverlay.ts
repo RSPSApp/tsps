@@ -11,6 +11,7 @@ import {
 
 import type { OsrsClient } from "../../game/OsrsClient";
 import { isMapEditorUrl } from "../../config/clientEnv";
+import { computeTitleStateHash } from "../../game/login/renderer/render/titleScene";
 import { GameState } from "../../game/login";
 import { withRenderTransform } from "../../game/login/renderer/layout/config";
 import { drawServerListOverlay } from "../../game/login/renderer/render/serverListOverlay";
@@ -24,7 +25,7 @@ import { drawEditModeLoadingScreen, getEditModeSceneLoadingStatus } from "../../
  *
  * Performance optimization: Uses separate textures for static UI and fire animation.
  * - Static UI texture: Only uploaded when state changes
- * - Fire texture: Small 128x256, uploaded every frame
+ * - Fire texture: 128x264, uploaded when the animation advances
  */
 export class LoginOverlay implements Overlay {
     private app!: PicoApp;
@@ -46,6 +47,8 @@ export class LoginOverlay implements Overlay {
     private firePositions?: VertexBuffer;
     private fireUvs?: VertexBuffer;
     private fireTexture?: Texture;
+    private uploadedFireCanvas?: OffscreenCanvas;
+    private uploadedFireFrame = -1;
 
     // Cached screen dimensions
     private width: number = 765;
@@ -69,7 +72,6 @@ export class LoginOverlay implements Overlay {
 
     // Performance: dirty flag to skip redundant UI redraws
     private lastStateHash: string = "";
-    private lastCursorBlink: boolean = false;
     private lastHoveredWorldIndex: number = -1;
     private lastHoveredServerIndex: number = -1;
     private uiNeedsRedraw: boolean = true;
@@ -294,17 +296,6 @@ export class LoginOverlay implements Overlay {
 
         loginRenderer.updateExtensionHover(loginState);
 
-        // Performance: compute state hash to detect changes
-        const cursorBlink = loginRenderer.cycle % 40 < 20;
-        const stateHash = this.computeStateHash(
-            loginState,
-            loginRenderer,
-            width,
-            height,
-            renderLayoutWidth,
-            renderLayoutHeight,
-        );
-
         // Performance: Only check hover changes, not every mouse pixel movement
         // This avoids full redraw when mouse moves within the same world row
         const hoveredWorldIndex = loginState.worldSelectOpen
@@ -319,8 +310,12 @@ export class LoginOverlay implements Overlay {
             hoveredServerIndex !== this.lastHoveredServerIndex;
 
         // Determine what kind of update is needed
-        const stateChanged =
-            stateHash !== this.lastStateHash || cursorBlink !== this.lastCursorBlink;
+        // Use the same visual state as the canvas cache, including the actual caret clock.
+        const stateHash = computeTitleStateHash(
+            loginRenderer, loginState, this.gameState, width, height,
+            renderLayoutWidth, renderLayoutHeight, true,
+        );
+        const stateChanged = stateHash !== this.lastStateHash;
         const hoverOnlyChange = hoverChanged && !stateChanged && loginState.worldSelectOpen;
 
         if (stateChanged || hoverChanged) {
@@ -329,7 +324,6 @@ export class LoginOverlay implements Overlay {
 
         // Update tracking variables
         this.lastStateHash = stateHash;
-        this.lastCursorBlink = cursorBlink;
         this.lastHoveredWorldIndex = hoveredWorldIndex;
         this.lastHoveredServerIndex = hoveredServerIndex;
 
@@ -384,14 +378,16 @@ export class LoginOverlay implements Overlay {
             this.uiNeedsRedraw = false;
         }
 
-        // Update fire texture every frame (small 128x264 texture)
+        // Keep drawing the last texture between 20 ms fire ticks.
         // Skip when world select is open since fire is hidden behind it
         if (isLoginScreenWithFire && loginRenderer.showLoginFlames !== false && !loginState.worldSelectOpen) {
             const fireAnim = loginRenderer.getFireAnimation();
             if (fireAnim) {
                 const fireCanvas = fireAnim.updateAndGetCanvas(loginRenderer.cycle);
-                if (fireCanvas) {
+                if (fireCanvas && (fireCanvas !== this.uploadedFireCanvas || fireAnim.frameId !== this.uploadedFireFrame)) {
                     this.updateFireTexture(fireCanvas);
+                    this.uploadedFireCanvas = fireCanvas;
+                    this.uploadedFireFrame = fireAnim.frameId;
                 }
             }
         }
@@ -495,38 +491,6 @@ export class LoginOverlay implements Overlay {
         }
     }
 
-    /** Compute a hash of state values that affect rendering */
-    private computeStateHash(
-        loginState: import("../../game/login/LoginState").LoginState,
-        loginRenderer: import("../../game/login/LoginRenderer").LoginRenderer,
-        width: number,
-        height: number,
-        layoutWidth: number,
-        layoutHeight: number,
-    ): string {
-        // Include all values that affect visual output (excluding animations)
-        // Include download progress for DOWNLOADING state
-        return `${this.gameState}|${loginState.loginIndex}|${loginState.username.length}|${
-            loginState.password.length
-        }|${loginState.otp.length}|${loginState.currentLoginField}|${loginState.onMobile}|${
-            loginState.virtualKeyboardVisible
-        }|${loginState.serverListOpen}|${loginState.serverName}|${loginRenderer.probing}|${
-            loginRenderer.probed
-        }|${loginRenderer.serverList.map((s) => s.playerCount).join(",")}|${
-            loginState.worldSelectOpen
-        }|${loginState.worldSelectPage}|${loginState.loadingPercent}|${
-            loginState.rememberUsername
-        }|${loginState.isUsernameHidden}|${loginState.trustComputer}|${
-            loginState.titleMusicDisabled
-        }|${loginState.worldId}|${width}|${height}|${layoutWidth}|${layoutHeight}|${
-            loginState.downloadCurrent
-        }|${
-            loginState.downloadTotal
-        }|${loginRenderer.getViewportTransformStateHash()}|${loginRenderer.getTitleAssetStateHash()}|${
-            loginState.extension?.hash() ?? ""
-        }`;
-    }
-
     draw(phase: RenderPhase): void {
         // Only draw during PostPresent phase and when not logged in.
         if (phase !== RenderPhase.PostPresent) {
@@ -616,6 +580,7 @@ export class LoginOverlay implements Overlay {
         this.inGameServerListCanvas = undefined;
         try {
             this.uiTexture?.delete();
+            this.uploadedFireCanvas = undefined;
             this.fireTexture?.delete();
             this.vertexArray?.delete();
             this.fireVertexArray?.delete();

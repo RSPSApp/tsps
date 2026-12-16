@@ -1,10 +1,11 @@
 // Run after `yarn build`: node --test tests/in-aid-of-the-myreque-escort.test.cjs
 //
-// In Aid of the Myreque, the Escort unit, against the user's whole-quest rsprox capture (revision 242):
-// Veliaf's start (t46), the Hollows talk (290 at t3278), Radigad (300 at t3347), Ivan (310 at t3362) and
-// the route map (interface 53, t3364-3483), Ivan's supplies (t3384-3411, t3780-3789), the swamp ambush
-// (2000, the mist, the flee at two deaths with no food t3624-3625, the escape at three t4023-4040),
-// Drezel (320 at t4068, the first line skipped), the keyhole (1982, t4269) and the trapdoor (360, t4287).
+// In Aid of the Myreque, the Escort unit, against Bandit-HaxUnit's local rsprox recording
+// "In Aid of the Myreque" (revision 242), the whole quest: Veliaf's start (t46), the Hollows
+// talk (290 at t3278), Radigad (300 at t3347), Ivan (310 at t3362) and the route map
+// (interface 53, t3364-3483), Ivan's supplies (t3384-3411, t3780-3789), the swamp ambush (2000, the mist, the flee
+// at two deaths with no food t3624-3625, the escape at three t4023-4040), Drezel (320 at t4068, the first line
+// skipped), the keyhole (1982, t4269) and the trapdoor (360, t4287).
 // Real plugins, a real Player, PlayerSession and ClientConnection; talks are packets, ticks as World runs.
 const assert = require("node:assert/strict");
 const path = require("node:path");

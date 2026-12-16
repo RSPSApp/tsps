@@ -190,6 +190,20 @@ test("Biblia's book option shows only while a request is open", (t) => {
   assert.equal(T.onBibliaCondition({ ...ask, text: "something else" }), null);
 });
 
+test("a Book of Arcane Knowledge is kept when its experience can't land (issue 7941)", (t) => {
+  const player = fixture(t);
+  player.getInventory().addItem(new core.Item(T.BOOK_OF_ARCANE_KNOWLEDGE, 1));
+  player.setAttribute("skills:xp-locked", true);
+  const messages = [];
+  player.sendMessage = (text) => messages.push(text);
+  prompts = [];
+  T.readBook({ player });
+  prompts[0].rest[1]();
+  assert.equal(player.getInventory().contains(T.BOOK_OF_ARCANE_KNOWLEDGE), true);
+  assert.equal(player.getSkillManager().getExperience(core.Skill.MAGIC), 0);
+  assert.deepEqual(messages, ["You cannot gain experience in that skill right now."]);
+});
+
 test("reading a Book of Arcane Knowledge offers Magic or Runecraft experience", (t) => {
   assert.equal(typeof itemActions.get("Book of Arcane Knowledge")?.Read, "function");
   for (const [choice, skill, expected] of [[0, "MAGIC", 15 * 70], [1, "RUNECRAFTING", 5 * 40]]) {

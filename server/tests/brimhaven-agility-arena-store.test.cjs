@@ -107,6 +107,17 @@ test("Buy 10 on Agility XP spends the tickets held, then refuses the rest (rspro
   assert.ok(f.messages.includes("You don't have enough Agility Arena Tickets."), f.messages.join(" | "));
 });
 
+test("Agility XP keeps the tickets when the experience can't land (issue 7941)", async (t) => {
+  const f = shopper(t, [[Items.AGILITY_ARENA_TICKET_3, 3]]);
+  f.trade();
+  f.p.setAttribute("skills:xp-locked", true);
+  const before = f.xp();
+  await f.buy(ENTRY.XP, 3);
+  assert.equal(f.amount(Items.AGILITY_ARENA_TICKET_3), 3);
+  assert.equal(f.xp(), before);
+  assert.ok(f.messages.includes("You cannot gain experience in that skill right now."), f.messages.join(" | "));
+});
+
 /** A shopper whose inventory is full: these items, then bronze daggers. */
 function fullShopper(t, inventory) {
   const f = shopper(t, inventory);

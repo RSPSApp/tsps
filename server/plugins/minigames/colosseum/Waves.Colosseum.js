@@ -27,10 +27,19 @@ const FREMENNIK_ZONE = { minX: 1821, maxX: 1827, minY: 3105, maxY: 3111 };
  * captures).
  */
 const TRIO_OFFSETS = { berserker: [0, 1], seer: [1, 0], archer: [-1, 0], quartet: [0, -1] };
-/** Reinforcements arrive 40 seconds into a wave, through the gate on the player's side. */
+/**
+ * Reinforcements arrive 40 seconds into a wave, through the gate nearer the player: the north one
+ * from y 3106 (the middle, equally near both) up. Each lands on one of the three tiles inside its
+ * gate, x 1823-1825, y 3120 north or 3092 south (rsprox.net 1150, 1156, 1234, 1235, 1239, 1245,
+ * 1247, 4119, 4127, 4129, 4131, 4143: 61 Jaguars, Serpent shamans and Minotaurs, every one). The
+ * tiles were y 3122 / 3091 and x up to 1826, which drew the 3x3 Minotaur into the gateway's walls
+ * (the collision there is open, so it could still walk out).
+ */
 const REINFORCEMENT_TICKS = 67;
-const GATES = { north: 3122, south: 3091 };
-const GATE_X = 1824;
+const GATES = { north: 3120, south: 3092 };
+const GATE_MIN_X = 1823;
+const GATE_TILES = 3;
+const GATE_NORTH_FROM_Y = 3106;
 
 function ids() {
   const N = Shared.core().NpcIdentifiers;
@@ -118,10 +127,10 @@ function placeWave(npcs, player, random = Math.random) {
   });
 }
 
-/** Reinforcements come through the gate on the player's half of the arena. */
+/** Reinforcements come through the gate nearer the player. */
 function placeReinforcements(npcs, player, random = Math.random) {
-  const gateY = player.getLocation().getY() > 3107 ? GATES.north : GATES.south;
-  return npcs.map((id) => ({ id, x: GATE_X - 1 + Math.floor(random() * 4), y: gateY }));
+  const gateY = player.getLocation().getY() >= GATE_NORTH_FROM_Y ? GATES.north : GATES.south;
+  return npcs.map((id) => ({ id, x: GATE_MIN_X + Math.floor(random() * GATE_TILES), y: gateY }));
 }
 
 module.exports = {

@@ -282,7 +282,7 @@ export class Server {
       const disablePlayerBots = args.includes("--disablePlayerBots");
       if (disablePlayerBots) {
         process.env.DISABLE_PLAYER_BOTS = "1";
-        console.info("[Server] --disablePlayerBots enabled");
+        console.info("[Server] --disablePlayerBots: no bots log in at startup");
       }
       const stressTestArg = args.find((arg) => arg.startsWith("--stressTest"));
       if (stressTestArg) {
@@ -291,15 +291,14 @@ export class Server {
         process.env.STRESS_TEST_BOT_COUNT = String(
           Number.isFinite(count) && count > 0 ? Math.floor(count) : 300
         );
-        // Stress-test bots replace the normal PvP/economy bot population.
-        process.env.DISABLE_PLAYER_BOTS = "1";
+        // Stress-test bots replace the startup bot population (Bots.plugin).
         // Bots are normally excluded from visibility work; a stress run wants that
         // cost measured, so opt in unless explicitly disabled.
         if (process.env.STRESS_TEST_BOT_UPDATES !== "0") {
           process.env.STRESS_TEST_BOT_UPDATES = "1";
         }
         console.info(
-          `[Server] --stressTest enabled (${process.env.STRESS_TEST_BOT_COUNT} bots, PlayerBots disabled,` +
+          `[Server] --stressTest enabled (${process.env.STRESS_TEST_BOT_COUNT} stress_test bots,` +
           ` botVisibilityUpdates=${process.env.STRESS_TEST_BOT_UPDATES})`
         );
       }

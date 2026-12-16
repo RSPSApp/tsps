@@ -1,0 +1,21 @@
+{
+  "id": "default-stress_test",
+  "name": "Stress test (default setup)",
+  "description": "A random PvP kit's levels and gear for each bot.",
+  "category": "tools",
+  "requires": {
+    "scripts": [
+      "stress_test"
+    ]
+  },
+  "rows": [
+    {
+      "script": "stress_test",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "pvpKit": "random"
+      }
+    }
+  ]
+}

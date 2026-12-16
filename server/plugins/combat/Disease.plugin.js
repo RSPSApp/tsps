@@ -14,7 +14,9 @@
  * A delay (Player.delayFor) halts the clock and a drain due at 0 until it ends; the step then runs and
  * the period starts again (osrs-docs: Timers, toxins are a normal timer).
  *
- *   "disease:inflict" { player, value }               diseases a player who isn't immune
+ *   "disease:inflict" { player, value, keepClock? }   diseases a player who isn't immune; `keepClock`
+ *                                                     leaves a disease's running clock be, for a source
+ *                                                     that reapplies it faster than it drains
  *   "disease:cure"    { player, amount?, immunity? }   takes `amount` off (all when absent); once
  *                                                     cured, leaves `immunity` steps of immunity
  *                                                     (sets `cured`)
@@ -123,13 +125,18 @@ function drain(player, amount) {
   player.showHitsplat(amount, { mine: DISEASE_SPLAT, others: DISEASE_SPLAT });
 }
 
-function inflict({ player, value }) {
+function inflict({ player, value, keepClock }) {
   const amount = Math.trunc(Number(value));
   if (!player?.isPlayer?.() || !(amount > 0) || valueOf(player) < 0) return;
   const status = { target: player, kind: "disease", allow: true };
   emit("combat:status-apply", status);
   if (status.allow === false) return;
   const was = valueOf(player);
+  if (keepClock && was > 0) {
+    player.setAttribute(DISEASE_ATTRIBUTE, amount);
+    player.getPacketSender().sendConfig(core.CacheDefinitions.getVarpId("disease"), amount);
+    return;
+  }
   set(player, amount);
   if (was <= 0) player.sendMessage(DISEASED_LINE);
 }

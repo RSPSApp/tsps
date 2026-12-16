@@ -15,8 +15,9 @@ quest bosses live in the quest plugins and are listed separately in [Quest bosse
    messages, animations, projectiles and respawn.
 2. **Then rsprox.** Recordings are found with the search API (NPC id, animation, graphics, loc,
    interface, varbit, text), downloaded and decoded using the [packet-capture guidance](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/sources.md#packet-captures),
-   and read tick by tick. A recording only ever confirms or corrects what the Wiki says; it never
-   overrides the Wiki on gameplay intent.
+   and read tick by tick. When this audit was made, a recording only ever confirmed or corrected
+   what the Wiki said and never overrode it on gameplay intent (the Wiki-first rule before #7980;
+   [sources.md](../../server/docs/agents/sources.md) now has a qualifying recording win).
 3. **Then the cache.** Ids are checked against rev 241 (`server/caches`), never guessed.
 
 Recording ids below are rsprox submissions. The parenthesised number is how many lines in that

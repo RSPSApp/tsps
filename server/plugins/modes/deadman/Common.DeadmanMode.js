@@ -17,10 +17,14 @@ const ITERATIONS = require("./data/iterations.json");
 let api = null;
 
 /** Whether the selected iteration (DeadmanMode:iteration) has this unit: one with no `units` list has them all. */
-function includes(unit, pluginApi = api) {
+function iteration(pluginApi = api) {
   const rows = ITERATIONS.iterations;
   const id = pluginApi.getPluginConfig("DeadmanMode:iteration", "permanent");
-  return rows[Object.hasOwn(rows, id) ? id : ITERATIONS.default].units?.includes(unit) ?? true;
+  return rows[Object.hasOwn(rows, id) ? id : ITERATIONS.default];
+}
+
+function includes(unit, pluginApi = api) {
+  return iteration(pluginApi).units?.includes(unit) ?? true;
 }
 
 /** Whether the world opted in; remembers the api for the queries below. */
@@ -64,4 +68,4 @@ function holds(player, charm) {
   return false;
 }
 
-module.exports = { CHARM, ITERATIONS, includes, enabled, participant, protectedPlayer, riskOf, holds };
+module.exports = { CHARM, ITERATIONS, iteration, includes, enabled, participant, protectedPlayer, riskOf, holds };

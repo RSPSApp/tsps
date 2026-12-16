@@ -25,21 +25,21 @@ test("agility: the best course its level allows, never the Wilderness one", () =
 });
 
 test("agility: it clicks the obstacle after the last crossed, and counts a lap at the last", async () => {
-  let lap = null;
+  let xp = 0;
   const clicked = [];
   const locs = [{ id: 10, x: 1, y: 1, z: 0, options: ["Walk-across"] }, { id: 20, x: 2, y: 2, z: 0, options: ["Climb-over"] }, { id: 31, x: 3, y: 3, z: 0, options: ["Squeeze-through"] }];
   const sdk = {
-    ...fakeServer({ self: () => "me", agilityCourses: () => COURSES, maxLevel: () => 5, agilityLap: () => lap, nearestIndexedObject: () => null }),
+    ...fakeServer({ self: () => "me", agilityCourses: () => COURSES, maxLevel: () => 5, nearestIndexedObject: () => null }),
     getPlayer: () => ({ x: 0, y: 0, z: 0, hitpoints: 10, maxHitpoints: 10 }),
     getNearbyLocs: () => locs,
     findGroundItem: () => null,
+    getSkillXp: () => xp,
     async waitForCondition(predicate) { if (!predicate()) throw new Error("timeout"); },
   };
   const actions = {
     async interactLoc(loc) {
       clicked.push(loc.id);
-      const index = { 10: 1, 20: 2, 31: 3 }[loc.id];
-      lap = index === 3 ? null : { course: "gnome", index };
+      xp += 10; // each obstacle gives experience
     },
   };
   const state = {};

@@ -172,7 +172,13 @@ function objectRecord(object) {
 /** The game object a record names, in the player's instance, or null. */
 function gameObject(core, player, object) {
   if (!player || !object) return null;
-  return core.MapObjects.get(object.id, new core.Location(object.x, object.y, object.z), player.getPrivateArea?.() ?? null) ?? null;
+  return gameObjectIn(core, player.getPrivateArea?.() ?? null, object);
+}
+
+/** The map object `{ id, x, y, z }` names, in the map layer (instance or open world) the client loaded. */
+function gameObjectIn(core, region, object) {
+  if (!object) return null;
+  return core.MapObjects.get(object.id, new core.Location(object.x, object.y, object.z), region) ?? null;
 }
 
 const checkersByCore = new WeakMap();
@@ -1278,8 +1284,12 @@ class ClientRules {
   // ---------------------------------------------------------------------------------------
 
   /** Whether the player may teleport to `tile` now, from Wilderness level `wildernessLevel` or lower. */
-  canTeleport(handle, tile, wildernessLevel) {
-    return this.core.TeleportHandler.checkReqs(ClientRules.playerOf(handle), locationOf(this.core, tile), wildernessLevel) === true;
+  canTeleport(handle, tile, wildernessLevel = 20) {
+    // What a client can tell before it tries: not busy or held in place, not above the level limit in the Wilderness, not
+    // teleblocked there. Whether the destination itself allows it, the game says when the player tries.
+    if (this.busy(handle) || this.movementBlocked(handle)) return false;
+    if (!this.inWilderness(handle)) return true;
+    return this.wildernessLevel(handle) <= wildernessLevel && !this.teleblocked(handle);
   }
 
   // ---------------------------------------------------------------------------------------
@@ -1293,7 +1303,8 @@ class ClientRules {
 
   /** Whether the player is in the Wilderness. */
   inWilderness(handle) {
-    return this.core.Wilderness.isIn(ClientRules.playerOf(handle)) === true;
+    const tile = this.location(handle);
+    return !!tile && this.wildernessTile(tile);
   }
 
   /** Whether a tile is in the Wilderness. */
@@ -1517,16 +1528,32 @@ class ClientRules {
 
   /** Whether the bot can walk to where it can use the object from here (a fence, a shut gate: no). */
   canReachObject(handle, object) {
-    const player = ClientRules.playerOf(handle);
-    const found = gameObject(this.core, player, object);
-    return !!found && reachCheckers(this.core).object(player, found);
+    const source = this.#source(handle);
+    const found = gameObjectIn(this.core, this.#region(handle), object);
+    return !!source && !!found && reachCheckers(this.core).object(source, found);
   }
 
-  /** Whether the bot can walk next to a player or NPC from here. */
+  /**
+   * The route finder's view of where a player stands: the tile the client shows it on, one tile big, in the map layer its client
+   * loaded. The route finder reads only these, so no live server player goes into the question.
+   */
+  #source(handle) {
+    const tile = this.location(handle);
+    if (!tile) return null;
+    const at = locationOf(this.core, tile);
+    const region = this.#region(handle);
+    return { getLocation: () => at, getSize: () => 1, getPrivateArea: () => region };
+  }
+
+  /** Whether the route finder can get `handle` into clicking reach of another entity (a player or an NPC in view). */
   canReachEntity(handle, other) {
-    const player = ClientRules.playerOf(handle);
-    const entity = ClientRules.playerOf(other);
-    return !!player && !!entity && reachCheckers(this.core).entity(player, entity);
+    const source = this.#source(handle);
+    const tile = this.location(other);
+    if (!source || !tile) return false;
+    const npc = this.npcId(other);
+    const size = npc >= 0 ? Number(this.core.NpcDefinition.forId(npc)?.getSize?.() ?? 1) : 1;
+    const at = locationOf(this.core, tile);
+    return reachCheckers(this.core).entity(source, { getLocation: () => at, getSize: () => size });
   }
 
   /**
@@ -1628,11 +1655,6 @@ class ClientRules {
       .sort((a, b) => a.level - b.level);
   }
 
-  /** The lap the player is on: `{ course, index }`, the course's key and the last obstacle crossed in order, or null between laps. */
-  agilityLap(handle) {
-    return ClientRules.playerOf(handle)?.getAttribute?.("agility.progress") ?? null;
-  }
-
   /** Whether the player stands on a boat (its own screen shows the deck). */
   aboard(handle) {
     const own = this.#ownScene(handle);
@@ -1675,10 +1697,10 @@ class ClientRules {
 
   /** The click option (1-based) that fishes a spot with this tool (a Fishing TOOLS name), or 0. */
   fishingOption(npc, tool) {
-    const spot = ClientRules.playerOf(npc);
-    if (!spot) return 0;
+    const id = this.npcId(npc); // the spot's id as the client draws it; its options are the cache's
+    if (!(id >= 0)) return 0;
     const Fishing = require("../skills/Fishing.plugin");
-    return Fishing.spotTools(spot.getId(), spot.getDefinition()).find((entry) => entry.tool === tool)?.clickType ?? 0;
+    return Fishing.spotTools(id, this.core.NpcDefinition.forId(id)).find((entry) => entry.tool === tool)?.clickType ?? 0;
   }
 
   /** Whether a fishing tool name is one the fishing skill knows. */
@@ -1738,11 +1760,21 @@ class ClientRules {
 
   /** The best tool ("axe", "pickaxe") the bot can use at its level on this world, by item id, or null. */
   bestTool(handle, kind) {
-    const player = ClientRules.playerOf(handle);
-    if (!player) return null;
-    if (kind === "axe") return require("../skills/Woodcutting.plugin").findBestUsableAxe(player)?.id ?? null;
-    if (kind === "pickaxe") return require("../skills/Mining.plugin").findBestPickaxe(player)?.id ?? null;
-    throw new Error(`No tool kind '${kind}'`);
+    // What the client has: the tool tables are the game's (wiki) data, the worn and carried items and the skill levels are what
+    // the server sent it, members items need a members world (the cache says which items are).
+    const table = kind === "axe" ? require("../skills/Woodcutting.plugin").AXES_BEST_FIRST
+      : kind === "pickaxe" ? require("../skills/Mining.plugin").PICKAXES_DESC
+        : null;
+    if (!table) throw new Error(`No tool kind '${kind}'`);
+    const held = new Set([...this.inventory(handle), ...Object.values(this.equipment(handle) ?? {})].filter(Boolean).map((item) => item.id));
+    const level = (skill) => this.level(handle, skill);
+    const members = this.membersWorld();
+    const useful = (tool) => held.has(tool.id)
+      && level(kind === "axe" ? "woodcutting" : "mining") >= tool.requiredLevel
+      && level("agility") >= (tool.requiredAgility ?? 1)
+      && level("firemaking") >= (tool.requiredFiremaking ?? 1)
+      && (members || this.core.CacheDefinitions.getItem(tool.id)?.isMembers !== true);
+    return table.find(useful)?.id ?? null;
   }
 
   /** Whether the presets interface (::presets, opened after a PvP death) is open for the player: a PvP player re-gears with it. */

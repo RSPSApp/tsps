@@ -22,13 +22,14 @@ const read = (name) => fs.readFileSync(path.join(__dirname, "../plugins/player-s
 const count = (text, pattern) => (text.match(pattern) ?? []).length;
 const CEILINGS = {
   "Sdk.PlayerSdk.js": [
+    [/\bplayer\(\)\.getAttribute|getInventory\(\)\.getItems|getBank\(|getEquipment\(\)\.getItems/g, 0, "containers: read the mirror"],
     [/getLocation\(\)/g, 1, "the instance-tile reads (getTemplateTile, getInstanceTile): the map layer the client was told to load"],
     [/getPrivateArea/g, 2, "the instance-tile reads: the same map layer"],
     [/World\.getPlayerByName/g, 2, "finding the SDK's own player object (identity plumbing)"],
     [/getHitpoints\(\)|getMovementQueue|getCombat\(\)|getDialogueManager|getTrading|getInterfaceId|ShopManager|TaskManager/g, 0, "live player state: read the mirror instead"],
   ],
   "Rules.PlayerSdk.js": [
-    [/getPrivateArea/g, 2, "#region: the instance map layer"],
+    [/getPrivateArea/g, 3, "#region (the instance map layer) and the admin-only approachObject helper"],
     [/World\.getPlayerByName/g, 10, "finding the script's own player and, for the agent MCP, any player (handles)"],
     [/getNearbyPlayersForUpdate/g, 1, "nearbyPlayers fallback for the agent MCP and the bot host"],
     [/getNpcsNear/g, 1, "npcsNear fallback for the agent MCP and the bot host"],
@@ -37,6 +38,13 @@ const CEILINGS = {
     [/TaskManager/g, 3, "the own-player actions that throw for a script"],
     [/ShopManager/g, 1, "a comment"],
     [/getCombat\(\)/g, 1, "an own-player action that throws for a script"],
+    [/findBestUsableAxe|findBestPickaxe|checkReqs|agility\.progress|getSkillManager\(\)\.getCurrentLevel/g, 0, "tool, teleport and level rules are built from the mirror and the cache"],
+    [/getAttribute/g, 2, "attribute (script: keys only) and owner (admin, not a script's)"],
+    [/isPlayerBot/g, 4, "isBot (admin) and the bot-only paths that throw or answer for the MCP and bot host"],
+    [/getSkillManager/g, 6, "fallback branches of the level reads for the agent MCP and the bot host"],
+  ],
+  "Travel.PlayerSdk.js": [
+    [/getInventory\(\)|getEquipment\(\)|getSkillManager|getVarbit\(|getVarp\(/g, 0, "transport requirements come from the client mirror"],
   ],
 };
 for (const [file, rules] of Object.entries(CEILINGS)) {

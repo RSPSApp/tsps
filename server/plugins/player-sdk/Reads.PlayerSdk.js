@@ -24,7 +24,7 @@
 //   specialActive, specialStyle of another   not shown (answers no): only the attack animation is seen.
 //   playerNamed, online, connected                        on screen only (VIEW_TILES): a client does not look a stranger up across the world.
 //   npcClusters, agilityCourses, slayerTaskMonsters       kept: static wiki knowledge, not live state (a judgement call).
-//   sailing, agilityLap, moving, animating, onCooldown             own only: a player knows its own cooldowns, boats, lap and what it is doing.
+//   sailing, moving, animating, onCooldown             own only: a player knows its own cooldowns, boats, lap and what it is doing.
 //   attribute, setAttribute                               a script's own notes under "script:" keys only; never the game's attributes.
 //   npcsNear                                              capped at the view distance (VIEW_TILES), as a client draws NPCs.
 //   nearestIndexedObject, objectExists                    kept: static map knowledge a player has from the map and the wiki.
@@ -55,7 +55,7 @@ const CLIENT_READS = [
   "objectSites", "salvageSites",
   // game rules and recipes a player knows
   "fishingOption", "fishingTool", "cookable", "fireNames", "logIds", "canBurn",
-  "fireTileClear", "smeltingRecipe", "catalogObjectIds", "bestTool", "agilityLap", "aboard", "boatAt", "sailingDock", "questComplete",
+  "fireTileClear", "smeltingRecipe", "catalogObjectIds", "bestTool", "aboard", "boatAt", "sailingDock", "questComplete",
   // the script's own: clicks, speech, bookkeeping, log
   // the player's own cooldowns (potion, food, stun): it knows them from its own actions and messages
     "client", "forceChat", "setAttribute", "log",
@@ -93,7 +93,7 @@ const READ_SOURCES = {
     "canAttack", "canWear", "canCast", "canPray", "canTeleport", "canBurn", "bestTool", "cookable", "fishingOption", "fireTileClear",
     "inLevelRange", "routeExists", "canReachObject", "canReachEntity", "projectileClear", "movementBlocked", "maxHit",
     "strengthBonus", "attackReach", "attackDelay", "attackReadyIn", "membersWorld", "membersArea", "inWilderness", "wildernessTile",
-    "wildernessLevel", "wildernessLevelAt", "worldCycle", "measure", "inMulti", "agilityLap",
+    "wildernessLevel", "wildernessLevelAt", "worldCycle", "measure", "inMulti",
   ],
   own: ["self", "client", "forceChat", "setAttribute", "attribute", "log"],
   server: [],
@@ -113,7 +113,7 @@ const OWN_ONLY = new Set([
   "attribute", "special", "specialEnergy", "moving", "animating", "onCooldown", "runEnergy", "spellbook", "canWear", "canCast", "canPray",
   "prayersOn", "hasVengeance", "vengeanceReady", "teleblocked", "maxHit", "strengthBonus",
   "attackDelay", "hitpoints", "attackReadyIn", "autocastSpell", "running",
-  "runToggled", "canTeleport", "busy", "autoRetaliate", "aboard", "boatAt", "casting", "questComplete", "agilityLap",
+  "runToggled", "canTeleport", "busy", "autoRetaliate", "aboard", "boatAt", "casting", "questComplete",
 ]);
 
 // What a client does not show of another player answers "no" instead of failing: whether their special attack is on

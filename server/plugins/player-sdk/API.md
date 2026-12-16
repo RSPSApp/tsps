@@ -224,7 +224,7 @@ Derived reads: what a player works out from reads and the game's rules (can I at
 | `sdk.attackReadyIn(handle, ticks)` | Whether the player's next attack will be ready within `ticks` ticks. |
 | `sdk.projectileClear(handle, from, to)` | Whether the player, standing on `from`, could hit `to` with a projectile (no wall between). |
 | `sdk.movementBlocked(handle)` | Whether something stops the player walking (a freeze, a stun, a cutscene). |
-| `sdk.canTeleport(handle, tile, wildernessLevel)` | Whether the player may teleport to `tile` now, from Wilderness level `wildernessLevel` or lower. |
+| `sdk.canTeleport(handle, tile, wildernessLevel = 20)` | Whether the player may teleport to `tile` now, from Wilderness level `wildernessLevel` or lower. |
 | `sdk.inWilderness(handle)` | Whether the player is in the Wilderness. |
 | `sdk.wildernessTile(tile)` | Whether a tile is in the Wilderness. |
 | `sdk.wildernessLevel(handle)` | The Wilderness level the player stands in (0 outside it). |
@@ -233,9 +233,8 @@ Derived reads: what a player works out from reads and the game's rules (can I at
 | `sdk.measure(phase, fn)` | Runs `fn` timed as a named phase of the server's tick (the server's performance meter); returns its result. |
 | `sdk.worldCycle()` | The world's tick counter (its process cycle). |
 | `sdk.canReachObject(handle, object)` | Whether the bot can walk to where it can use the object from here (a fence, a shut gate: no). |
-| `sdk.canReachEntity(handle, other)` | Whether the bot can walk next to a player or NPC from here. |
+| `sdk.canReachEntity(handle, other)` | Whether the route finder can get `handle` into clicking reach of another entity (a player or an NPC in view). |
 | `sdk.routeExists(handle, spot, nowMs)` | Whether the route planner can get the bot to a far spot `{ x, y, z }`: true, false, or undefined while it is still planning (its per-tick budget is spent: ask again next tick). |
-| `sdk.agilityLap(handle)` | The lap the player is on: `{ course, index }`, the course's key and the last obstacle crossed in order, or null between laps. |
 | `sdk.fishingOption(npc, tool)` | The click option (1-based) that fishes a spot with this tool (a Fishing TOOLS name), or 0. |
 | `sdk.cookable(handle)` | The first raw food in the inventory the bot may cook on a fire or range: `{ slot, id }`, or null. |
 | `sdk.canBurn(handle, logId, { cutOnly = false } = {})` | Whether the bot may light this log (its Firemaking level, a woodcutting log when `cutOnly`). |

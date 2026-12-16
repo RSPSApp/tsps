@@ -771,3 +771,14 @@ Every file in `plugins/player-sdk/` has one job. There is no "server" layer any 
 * the instance map layer (`getTemplateTile`, `getInstanceTile`, `#region`): the client's region rebuild decides which map it draws, and headless bots are not sent it;
 * finding the SDK's own player object, and the agent MCP / bot host fallbacks (they act on any player; a script never takes them);
 * own-player actions that are not client clicks (`HACKS`): they throw for a script.
+* the route planner's map questions (`canReachObject`, `canReachEntity`, `routeExists`, `projectileClear`, the transport finder behind `planTravel`): they take
+  the tile the client shows and the map layer it loaded, and ask the map and its collision. The door and gate rule inside `routeExists` and the quest and
+  unlock checks of a transport (`quest:is-complete`, "unlocked" events) still ask the server player and the server's plugins;
+* boats and world entities (`getWorldEntities`, `planSail`): the server's boat list;
+* the client transport (`#dispatch`): a click is handed to the server's message queue, as a network read would.
+
+What a script is handed is a **view** of `sdk` (`scriptView`, `Script.PlayerSdk.js`): `sdk.player()`, `sdk.core`, `sdk.owner` and `sdk.rules` throw, so the server's
+own player object is out of reach. Reads that were rebuilt from the mirror and the cache: `bestTool` (worn and carried items, skill levels, the tool tables,
+members items from the cache), `canTeleport` (busy, held in place, Wilderness level, teleblock; the destination's own rules answer when the player tries),
+`fishingOption` (the spot's cache definition), `inWilderness`, the transport requirements (levels, items and variables from the packets). `agilityLap` is gone:
+the Agility script counts the obstacles it crossed itself, by the experience each one gives.

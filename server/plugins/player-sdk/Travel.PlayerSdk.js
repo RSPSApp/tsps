@@ -46,11 +46,6 @@ function describeLeg(leg) {
 /** The planner and click resolver over `core` (the plugin core API). */
 function createTravel(core) {
   const { World, Skill, RegionManager, MapObjects, ObjectDefinition, PluginManager, CacheDefinitions, RsmodRouteFinding, ItemDefinition } = core;
-  const items = (container) => container.getItems()
-    .map((item, slot) => item && item.getId() >= 0 && item.getAmount() > 0
-      ? { slot, id: item.getId(), name: ItemDefinition?.forId?.(item.getId())?.getName?.(), amount: item.getAmount() }
-      : null)
-    .filter(Boolean);
   const nearby = (p, radius) => {
     const { npcs, objects } = clientWorld(core, p, radius);
     return { npcs, objects };
@@ -100,12 +95,14 @@ function createTravel(core) {
 
   // The requirements of a transport this player doesn't meet, as readable reasons.
   const unmet = (p, transport, itemGroups) => {
-    const carried = [...items(p.getInventory()), ...items(p.getEquipment())];
-    const sender = p.getPacketSender();
+    // What the client holds and was told: its inventory and worn items, its skill levels and its variables, from the packets.
+    const View = require("./ClientView.PlayerSdk");
+    const view = View.track(p, World);
+    const carried = [...View.clientInventory(p, World), ...View.clientEquipment(p, World)].filter(Boolean);
     return unmetRequirements(transport, itemGroups, {
       level: (name) => {
         const skill = Skill.values().find((s) => s.getName().toLowerCase() === name.toLowerCase());
-        return skill ? p.getSkillManager().getCurrentLevel(skill) : undefined;
+        return skill ? view.skills.get(skill.getIndex())?.level : undefined;
       },
       count: (ids) => carried.filter((e) => ids.includes(e.id)).reduce((sum, e) => sum + e.amount, 0),
       unlocked: (name) => {
@@ -120,8 +117,8 @@ function createTravel(core) {
         PluginManager.emitCustomEvent("quest:is-complete", request);
         return request.complete === true;
       },
-      varbit: (id) => sender.getVarbit(id),
-      varp: (id) => sender.getVarp(id),
+      varbit: (id) => view.widgets.vars.varbits[id] ?? 0,
+      varp: (id) => view.widgets.vars.varps[id] ?? 0,
     });
   };
 

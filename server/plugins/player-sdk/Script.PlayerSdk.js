@@ -193,15 +193,32 @@ function describeParams(script, overrides = {}) {
   return shown.length ? shown.join(", ") : "Default";
 }
 
+// What a script is not handed: the server's player object, its core, the rules object behind the reads. `sdk` is what a client
+// sees and does, so a script gets a view of it without these (the runtime, the actions and the SDK's own methods keep the real one).
+const SCRIPT_HIDDEN = new Set(["player", "core", "owner", "rules"]);
+const rawSdk = new WeakMap();
+function scriptView(sdk) {
+  const view = new Proxy(sdk, {
+    get(target, prop) {
+      if (SCRIPT_HIDDEN.has(prop)) throw new Error(`sdk.${String(prop)} is not part of what a client sees: a script uses the sdk reads and clicks (docs/agents/bot-scripts.md)`);
+      const value = Reflect.get(target, prop, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+  rawSdk.set(view, sdk);
+  return view;
+}
+
 /**
  * Run a script to its end with one sdk/actions pair. `lookup(id)` finds other scripts for
  * runScript. Resolves to the script's return value.
  */
 function runScript(script, options) {
   if (options.depth) return runScriptHere(script, options);
+  if (options.sdk?.allowAnyPlayer === true) options = { ...options, sdk: scriptView(options.sdk) };
   // The whole run is its player's turn: shared modules asking turnServer() get this script's own
   // server, which acts only on this player (one script = one player's brain).
-  const sdk = options.sdk;
+  const sdk = rawSdk.get(options.sdk) ?? options.sdk;
   return asTurn(() => (sdk?.allowAnyPlayer ? require("./Sdk.PlayerSdk").rulesOf(sdk) : null), () => runScriptHere(script, options));
 }
 
@@ -365,6 +382,7 @@ const combo = defineBotScript({
 const BUILTIN_SCRIPTS = [combo];
 
 module.exports = {
+  scriptView,
   defineBotScript, resolveParams, coerceParam, choiceKey, parseParamText, describeParams, runScript, parseSteps,
   applyLiveParams, collectScripts, listScripts, getScript, resetScripts, defineDraft, removeDraft, COLLECT_EVENT, ExecutionStopped,
 };

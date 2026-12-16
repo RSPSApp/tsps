@@ -1,7 +1,7 @@
 "use strict";
 
 // Bot script: run an Agility course lap after lap. The next obstacle is the one after the last
-// crossed in order (sdk.agilityLap, what the course helper highlights for a player); after a
+// crossed in order (the script counts them itself: an obstacle is crossed when its Agility experience arrives); after a
 // fall, or from anywhere off the course, it walks back to the first obstacle. Marks of grace on its
 // floor are picked up. Through the player SDK only.
 
@@ -44,8 +44,8 @@ async function run(ctx) {
   while (!params.laps || state.laps < params.laps) {
     if (sdk.getPlayer().hitpoints < sdk.getPlayer().maxHitpoints / 2) await actions.eatFood();
     await pickUpMarks(ctx);
-    const lap = S.agilityLap(self);
-    const next = lap?.course === course.key && lap.index < last ? lap.index + 1 : 1;
+    const lap = state.lap?.course === course.key ? state.lap : null; // the script's own count of the obstacles it crossed
+    const next = lap && lap.index < last ? lap.index + 1 : 1;
     const ids = idsAt(course, next);
     const obstacle = misses < 2 ? visibleObstacle(sdk, ids) : null;
     if (!obstacle) {
@@ -56,19 +56,20 @@ async function run(ctx) {
       if (!walked.success) throw new Error(`Cannot get to ${course.name}: ${walked.message}`);
       const first = visibleObstacle(sdk, idsAt(course, 1));
       if (first) await actions.interactLoc(first, first.options[0]);
+      state.lap = null;
       misses = 0;
       continue;
     }
+    const before = sdk.getSkillXp("agility");
     await actions.interactLoc(obstacle, obstacle.options[0]);
-    const moved = await sdk.waitForCondition(() => {
-      const now = S.agilityLap(self);
-      return now?.course !== lap?.course || now?.index !== lap?.index;
-    }, 30).then(() => true, () => false);
+    const moved = await sdk.waitForCondition(() => sdk.getSkillXp("agility") > before, 30).then(() => true, () => false);
     if (!moved) {
       misses += 1;
+      state.lap = null; // not crossed (a fall, or it never got there): start the course over
       continue;
     }
     misses = 0;
+    state.lap = next === last ? null : { course: course.key, index: next };
     if (next === last) {
       state.laps += 1;
       log(`Lap ${state.laps} of ${course.name}`);

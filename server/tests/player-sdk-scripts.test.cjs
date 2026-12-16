@@ -124,3 +124,42 @@ test('the routine action starts the script with the bot\'s parameters and backs 
   assert.equal(calls, 2, 'starts again after the back-off');
   action.stop({ player });
 });
+
+test('a script whose tasks never wait still lets ticks pass: it cannot stop the server', async () => {
+  const { PlayerSDK } = require('../plugins/player-sdk/Sdk.PlayerSdk');
+  let tick = 1;
+  const abort = new AbortController();
+  const raw = new PlayerSDK({ core: { World: { getProcessCycle: () => tick } }, username: 'loop', execution: { signal: abort.signal, gate: null } });
+  const sdk = { read: { tick: () => raw.tick() }, actions: { checkpoint: () => raw.checkpoint(), waitForTicks: (n) => raw.waitForTicks(n) } };
+  let runs = 0;
+  const script = Scripts.defineBotScript({ id: 'never_waits', name: 'Never waits', tasks: [{ name: 'spin', run() {
+    if (++runs > 5000) throw new Error('5000 runs and no tick passed');
+    return tick > 3 ? 'stop' : undefined;
+  } }] });
+  const previous = PlayerSDK.nextTick;
+  PlayerSDK.nextTick = async () => { tick++; };
+  try {
+    await Scripts.runScript(script, { sdk, log: () => {}, state: {} });
+  } finally {
+    PlayerSDK.nextTick = previous;
+  }
+  assert.ok(runs < 200, `${runs} runs in 3 ticks`);
+});
+
+test('attack waits for the target itself when something else already has the player in combat', async () => {
+  const { PlayerActions } = require('../plugins/player-sdk/PlayerActions.PlayerSdk');
+  const npc = { index: 7, name: 'Dragon', options: ['Attack'] };
+  const player = { targetIndex: 3, inCombat: true };
+  let waits = 0;
+  const sdk = {
+    read: { getPlayer: () => player, getNearbyNpc: () => npc, getNearbyNpcs: () => [npc] },
+    write: { interactNpc: () => {} },
+    actions: { async waitForCondition(check, ticks) {
+      for (let i = 0; i < ticks; i++) { if (check(sdk)) return true; waits++; if (i === 1) player.targetIndex = 7; }
+      throw new Error('timeout');
+    } },
+  };
+  const result = await new PlayerActions(sdk).attack(npc);
+  assert.equal(result.success, true);
+  assert.equal(waits, 2, 'not a success before the player turned to this target');
+});

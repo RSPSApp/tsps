@@ -51,7 +51,7 @@
   },
   "actions_checkpoint": {
     "signature": "sdk.actions.checkpoint()",
-    "description": "Throws when this SDK's execution was stopped; holds while it is paused.",
+    "description": "Throws when this SDK's execution was stopped; holds while it is paused. Past CHECKPOINTS_PER_TICK in one tick it waits for the next: a loop whose every step is already done (attack, while fighting) never lets a tick pass, and stops the whole server.",
     "section": "Waits and composed clicks (the SDK's own)"
   },
   "actions_chopTree": {
@@ -151,7 +151,7 @@
   },
   "actions_equipItem": {
     "signature": "sdk.actions.equipItem(target)",
-    "description": "Wield or wear an inventory item.",
+    "description": "Wield or wear an inventory item; with the bank open, from its side panel, and the bank stays open.",
     "section": "Items"
   },
   "actions_findEquippedItem": {
@@ -1407,6 +1407,11 @@
   "write_bankDepositInventory": {
     "signature": "sdk.write.bankDepositInventory()",
     "description": "Click Deposit inventory in the bank.",
+    "section": "write"
+  },
+  "write_bankWear": {
+    "signature": "sdk.write.bankWear(slot)",
+    "description": "Wear or Wield an inventory slot from the open bank's side panel (its worn view): the bank stays open.",
     "section": "write"
   },
   "write_bankWithdraw": {

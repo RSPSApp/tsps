@@ -197,7 +197,7 @@ function track(player, World) {
   // The frames themselves: ground items are decoded from what the session sends, not read from the server's list.
   const session = player.getSession?.();
   if (typeof session?.addFrameTap === "function") {
-    session.addFrameTap((frame) => {
+    const tap = (frame) => {
       try {
         // A chat line sent past the sender's recorded methods (a friends chat, clan or private line content sends as a raw
         // frame) is read from the frame itself, as the client reads every line; one a recorded method sent is already kept.
@@ -207,14 +207,18 @@ function track(player, World) {
       } catch (error) {
         if (error instanceof Error) error.message += ` (frame opcode ${frame[0]}, ${frame.length} bytes, after ${state.scene.syncs} decoded syncs)`;
         // Lost its place in the stream: start the scene again from a fresh stream (as at login), at most once in RESYNC_TICKS.
-        if (typeof session.restartTapStream === "function" && !(tick() - state.resyncedAt < RESYNC_TICKS)) {
+        const current = player.getSession(); // not always the one it started on: watching a bot gives it another
+        if (typeof current.restartTapStream === "function" && !(tick() - state.resyncedAt < RESYNC_TICKS)) {
           state.resyncedAt = tick();
           Object.assign(state.scene, Scene.newScene());
-          session.restartTapStream();
+          current.restartTapStream();
         }
         throw error;
       }
-    });
+    };
+    // Someone started or stopped watching: the frames now go through another session, the windows and items it is sent too.
+    tap.onRestart = (next) => { Object.assign(state.scene, Scene.newScene()); Widgets.tap(player, state, tick, next); };
+    session.addFrameTap(tap);
     session.refreshGroundItemRegion?.(true); // the snapshot the client got before the mirror started
     // A bot is sent nothing until it is watched: its first frames (the scene, its own tile, who is around) are sent now, as a
     // client's are at login, so the first read has them. A connected client's tap gets its own stream from the next flush.

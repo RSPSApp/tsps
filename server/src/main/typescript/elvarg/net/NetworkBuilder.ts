@@ -511,6 +511,8 @@ export class ClientConnection {
         !(target.getSession() instanceof BotPlayerSession || target.getSession().getChannel() instanceof HeadlessBinaryChannel) ||
         World.getRemovePlayerQueue().includes(target) || World.getRemovePlayerQueue().includes(owner) ||
         owner.busy() || target.busy()) return false;
+    // A watched bot goes on playing: its clicks keep their own connection (inject), made now if it had none.
+    if (options.readOnly) attachBotInput(target);
     this.control = { owner, target, targetSession: target.getSession(), targetConnection: CONNECTIONS.get(target), released, readOnly: options.readOnly === true };
     if (this.control.readOnly) {
       this.turnPackets = [];
@@ -587,7 +589,11 @@ export class ClientConnection {
     this.player = player;
     const session = new PlayerSession(this.channel);
     session.setPlayer(player);
-    session.setTurnPacketProcessor(() => this.processTurnPackets(), () => this.hasTurnInput());
+    const watched = this.control?.readOnly ? this.control.targetConnection : undefined;
+    session.setTurnPacketProcessor(
+      () => { this.processTurnPackets(); watched?.processTurnPackets(); },
+      () => this.hasTurnInput() || watched?.hasTurnInput() === true,
+    );
     player.setSession(session);
     CONNECTIONS.set(player, this);
     player.setNeedsPlacement(true);
@@ -701,6 +707,8 @@ export class ClientConnection {
   }
 
   public inject(messages: ClientMessages): void {
+    // Watching is read-only for the viewer alone: what the watched player's own script clicks goes by its own connection.
+    if (this.control?.readOnly && this.control.targetConnection) return this.control.targetConnection.inject(messages);
     // A server bot's clicks have no network to decode in order: they reach its turn queue now, as a client's packets that arrived
     // before the tick do, so a click its brain makes is acted on at its turn in the same tick (the brain runs before the turns).
     if (this.botInput) {

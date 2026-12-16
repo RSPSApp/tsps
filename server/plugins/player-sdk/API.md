@@ -299,6 +299,7 @@ Raw writes: one message a client sends. The return value means sent, not done.
 | `sdk.write.shopSell(slot, amount = 1)` | script + draft + MCP | sends one `inventory_action` client message | One Sell click on inventory `slot`: 1, 5, 10 or 50. |
 | `sdk.write.bankWithdraw(bankSlot, amount = 1)` | script + draft + MCP | sends one `widget_action` client message | Withdraw from a bank slot (amount: 1, 5, 10, a number, or all). |
 | `sdk.write.bankDeposit(slot, amount = 1)` | script + draft + MCP | sends one `inventory_action` client message | Deposit an inventory slot into the bank. |
+| `sdk.write.bankWear(slot)` | script + draft + MCP | sends one `widget_action` client message | Wear or Wield an inventory slot from the open bank's side panel (its worn view): the bank stays open. |
 | `sdk.write.bankDepositInventory()` | script + draft + MCP | sends one `widget_action` client message | Click Deposit inventory in the bank. |
 | `sdk.write.tradeRequest(index)` | script + draft + MCP | sends one `player_option` client message (the Trade with option) | Click Trade with on a player by index. |
 | `sdk.write.offerItem(slot, quantity = 1)` | script + draft + MCP | sends one `inventory_action` client message | Offer the item in inventory `slot` on the open trade screen. |
@@ -379,7 +380,7 @@ Derived writes: writes and waits composed, using queries and reads. They return 
 |---|---|---|---|
 | `async sdk.actions.pickupItem(target, { timeoutTicks = 30 } = {})` | script + draft + MCP | composes writes: pickup; reads: findGroundItem, countInventoryItems; actions: waitForCondition; waits | Pick up an item from the ground, walking to it; succeeds once it is in the inventory. |
 | `async sdk.actions.dropItem(target, amount = "all")` | script + draft + MCP | composes actions: waitForTicks; waits | Drop matching items: `amount` stacks/slots, or "all". |
-| `async sdk.actions.equipItem(target)` | script + draft + MCP | composes writes: useItem; reads: getEquipment; actions: waitForCondition; waits | Wield or wear an inventory item. |
+| `async sdk.actions.equipItem(target)` | script + draft + MCP | composes writes: useItem, bankWear; reads: getEquipment, isBankOpen; actions: waitForCondition; waits | Wield or wear an inventory item; with the bank open, from its side panel, and the bank stays open. |
 | `async sdk.actions.unequipItem(target)` | script + draft + MCP | composes writes: useEquipmentItem; reads: findEquipmentItem, getEquipmentItem; actions: waitForCondition; waits | Take off a worn item (by slot name, item or pattern). |
 | `sdk.actions.getEquipment()` | script + draft + MCP | composes reads: player | What the player wears, as sdk.getEquipment. |
 | `sdk.actions.findEquippedItem(pattern)` | script + draft + MCP | composes reads: findEquipmentItem | The worn item matching a name or pattern, or null. |
@@ -477,7 +478,7 @@ Derived writes: writes and waits composed, using queries and reads. They return 
 | `async sdk.actions.waitForChat({ from, matching, types, timeoutTicks = DEFAULT_WAIT_TICKS } = {})` | script + draft + MCP | composes reads: player, getChat; actions: waitForCondition; waits | Wait for a chat message: `{ from, matching, types, timeoutTicks }`. |
 | `async sdk.actions.waitForSettle(maxTicks = DEFAULT_WAIT_TICKS, target = null)` | script + draft + MCP | composes reads: player, getPlayer; actions: waitForTicks; waits | Wait until the player settles: `arrived` (on `target`), `dialogue`/`interface` (input needed), `idle` (no activity on the same tile for 2 ticks; `stuck` when a target was given) or `timeout`. Returns `{ result, ticks, player }`. |
 | `async sdk.actions.waitForTradeRequest(timeoutTicks = DEFAULT_WAIT_TICKS)` | script + draft + MCP | composes actions: waitForChat; waits | Wait until someone asks this player to trade; returns the request. |
-| `async sdk.actions.checkpoint()` | script + draft + MCP | composes waits | Throws when this SDK's execution was stopped; holds while it is paused. |
+| `async sdk.actions.checkpoint()` | script + draft + MCP | composes waits | Throws when this SDK's execution was stopped; holds while it is paused. Past CHECKPOINTS_PER_TICK in one tick it waits for the next: a loop whose every step is already done (attack, while fighting) never lets a tick pass, and stops the whole server. |
 
 ## Unclassified
 

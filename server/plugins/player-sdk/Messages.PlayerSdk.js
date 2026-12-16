@@ -333,6 +333,12 @@ function bankDeposit(core, slot, itemId, label) {
   };
 }
 
+/** Wear or Wield on the bank's side panel ("Show worn items"): gear goes on without closing the bank. `slot` is the inventory slot. */
+function bankWear(core, slot, itemId, option) {
+  const { Bank } = core;
+  return { type: "widget_action", ...widget(Bank.SIDE_INTERFACE_ID, Bank.SIDE_WORN_CHILD), slot, itemId, buttonNum: 1, option };
+}
+
 function bankDepositInventory(core) {
   const { Bank } = core;
   return { type: "widget_action", ...widget(Bank.MAIN_INTERFACE_ID, Bank.DEPOSIT_INVENTORY_CHILD), buttonNum: 1 };
@@ -450,6 +456,6 @@ module.exports = {
   itemName, itemIdByName, npcOption, objectOption, groundItemOption, playerOption, inventoryItem, inventoryOption,
   inventorySubOption, useItemOn, dropItem, unequip, prayerId, togglePrayer, specialAttack, combatStyle,
   setRun, setAutoRetaliate, spell, castSpell, autocast, autocastOff, walk, say, privateMessage, closeModal, continueDialogue,
-  chooseDialogueOption, creationMenuPick, CREATION_MENU_MAX_QUANTITY, enterAmount, enterText, clickComponent, bankWithdraw, bankDeposit,
+  chooseDialogueOption, creationMenuPick, CREATION_MENU_MAX_QUANTITY, enterAmount, enterText, clickComponent, bankWithdraw, bankDeposit, bankWear,
   bankDepositInventory, shopBuy, shopSell, splitClicks, tradeAction, worldEntityOption, setHeading, emote,
 };

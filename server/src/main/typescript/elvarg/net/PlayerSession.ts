@@ -112,6 +112,9 @@ export function appearanceSkillLevel(player: Player): number {
   return (GameConstants.WORLD_TYPE.flags & SKILL_TOTAL_WORLD_FLAG) !== 0 ? player.getSkillManager().getTotalLevel() : 0;
 }
 
+/** Gets every frame a session is sent; `onRestart` says its stream starts again, as at a login, on this new session. */
+export type FrameTap = ((frame: Buffer) => void) & { onRestart?: (session: PlayerSession) => void };
+
 export class PlayerSession {
   /**
    * The interacting-entity field (24 bits in npc/player info) marks a player by adding this to
@@ -314,18 +317,33 @@ export class PlayerSession {
 
   /** Whether a Player binds this session when it is made (a bot's, which has no login handshake); a client's is bound at login. */
   public readonly bindsPlayerOnCreate: boolean = false;
-  private frameTaps: Array<(frame: Buffer) => void> = [];
+  private frameTaps: FrameTap[] = [];
 
   /**
    * Hands every client frame this session is sent to `tap` (the player SDK's mirror decodes them). A session with a tap is
    * "watched": it is sent what a client is, such as ground items, whatever the connection is.
    */
-  public addFrameTap(tap: (frame: Buffer) => void): void {
+  public addFrameTap(tap: FrameTap): void {
     this.frameTaps.push(tap);
     // A session already streaming (a connected client, or a bot whose updates started before its tap) is mid-stream: the tap could not
     // decode its sync from here, so it is sent a stream of its own from the next flush, as a second client watching this player would be
     // (flushTapStream).
     if (this.playerSyncState && !this.tapStream) this.restartTapStream();
+  }
+
+  /**
+   * The player's taps follow it to this session (Player.setSession: someone starts or stops watching or controlling it), with a
+   * fresh stream: this session's own encoders are for its own client, or were left behind when the player moved off it.
+   */
+  public takeFrameTapsFrom(previous: PlayerSession): void {
+    const taps = previous.frameTaps;
+    if (previous === this || taps.length === 0) return;
+    previous.frameTaps = [];
+    previous.tapStream = null;
+    this.frameTaps.push(...taps);
+    this.lastGroundItemRegion = -1;
+    this.restartTapStream();
+    for (const tap of taps) tap.onRestart?.(this);
   }
 
   /**

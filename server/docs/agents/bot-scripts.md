@@ -147,10 +147,28 @@ when the boat stalls and, with `stop` (default), lowers the sails on arrival. It
 
 ## Creating a new bot: the checklist
 
-1. **Try it** as `execute_code` over the agent MCP (below), no file, no restart.
+1. **Try it** as `execute_code` over the agent MCP (below), no file, no restart. On a bot already running a script it takes the bot
+   over and holds the script until it ends; to look at a running bot without stopping it use `interject`.
 2. **Make it a script**: one `<Name>Script.plugin.js` in `plugins/bots/bot-scripts/` (a helper
    folder under it for big ones; never deeper than `plugins/<a>/<b>/`, the loader will not find it).
    It uses `sdk.*` / `sdk.actions.*` only (never `sdk.plan`) and acts only as its own player.
+   **Every action can fail, so every action has a fallback (hard rule).** A click can be ignored, interrupted or refused: check its
+   *effect* (the dose gone, the tile reached, the bank open), not that it was made; try again a few times; then do something else
+   (leave the drop, leave the fight, bank) or stop with a message that says what is missing. Nothing below a failing task runs, so a
+   task that can fail for ever stops the bot. Plan for dying too: a bot leaves a grave as a player does, and nothing fetches it for it.
+   **Do it the way a player does** (the patterns that bit the first money-making bot, `BrutalBlackDragonsScript`):
+   - *Banking*: open the bank once, deposit what is not needed, withdraw everything for the trip in one pass, put gear on from the
+     bank's side panel (`actions.equipItem` does that while the bank is open, `write.bankWear` is the one click), close once. Never
+     open and close the bank per item. `actions.openBank` uses a booth's *Bank*, a bank chest's *Use* or a banker, whichever is near.
+   - *Starting anywhere*: check the requirements first and say what is missing (`read.getSkill`, `queries.questComplete`,
+     `queries.canWear`); get out of the Wilderness by a teleport only at level 20 or below (`queries.wildernessLevel`), else on foot;
+     take gear from the bank, not from the plan's setup, so a player who died or started fresh goes on.
+   - *Travel*: `actions.walkTo` knows doors, stairs, ladders and entrances such as King Rada's statue (`queries.planTravel` shows the
+     route); teleports are clicks (`write.useItemSubOption` for *Rub*), checked by where the player lands.
+   - *Waiting*: an action that waits for the player to stand idle (`actions.interactLoc`) never returns in a fight; click
+     (`write.interactLoc`) and wait for the effect instead. Walk in short legs (`timeoutTicks`) so eating and leaving come first.
+   - *Safe spots*: check the tile and the line (`queries.projectileClear`) before attacking; attacking something out of reach walks
+     the player out of the spot.
 3. **Its solo plan**: add `<script_id>_solo` as `plugins/bots/plans/solo/<script_id>_solo.json` (one plan per file, with `requires`; one row, count 1, a
    `category`: skilling, combat, quests, minigames, world or tools). That is how it runs on a new bot, on you or on
    one player; a script declares no category itself.

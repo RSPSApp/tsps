@@ -1,0 +1,63 @@
+// Run after `yarn build`: node --test tests/player-sdk-watched-bot.test.cjs
+//
+// Watching a bot (the panel's Watch: controlPlayer, read-only) gives it the viewer's connection. The bot goes on playing: its own
+// clicks still reach the server and it still sees the game; only the viewer's clicks do nothing.
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const { scenario } = require("./helpers/scenario.cjs");
+
+// An open connection that keeps nothing: the viewer is sent the bot's frames.
+const openChannel = () => ({ kind: "test", readyState: 1, bufferedAmount: 0, isOpen: () => true, getBufferedAmount: () => 0, onData() {}, onError() {}, onClose() {}, send: () => true, close() {} });
+
+const here = (s) => { const p = s.sdk.read.getPlayer(); return [p.x, p.y]; };
+const tile = (s) => [s.player.getLocation().getX(), s.player.getLocation().getY()];
+
+test("a watched bot still clicks and still sees; the viewer's clicks do nothing", async (t) => {
+  const { ClientConnection } = require("../dist/net/NetworkBuilder");
+  const bot = await scenario(t, { at: [3222, 3218, 0], inventory: ["Lobster"], hitpoints: 10, skills: { hitpoints: 50 } });
+  const viewer = await scenario(t, { at: [3225, 3218, 0] });
+  const connection = new ClientConnection(openChannel());
+  connection.bindBotPlayer(viewer.player);
+  assert.deepEqual(here(bot), [3222, 3218], "the bot's view is running before anyone watches");
+
+  let released = 0;
+  assert.equal(bot.core.controlPlayer(viewer.player, bot.player, () => { released++; }, { readOnly: true }), true);
+  await bot.ticks(2);
+
+  bot.sdk.write.walk(3222, 3222);
+  await bot.ticks(6);
+  assert.deepEqual(tile(bot), [3222, 3222], "its walk click was acted on");
+  assert.deepEqual(here(bot), [3222, 3222], "and it sees where it is");
+  const ate = await bot.run("return sdk.actions.eatFood(/lobster/i)", { maxTicks: 10 });
+  assert.equal(ate.result?.hpGained > 0, true, `it can eat while watched: ${JSON.stringify(ate.result ?? ate.error)}`);
+  assert.equal(bot.sdk.read.getInventory().some((item) => /lobster/i.test(item.name)), false, "and it sees the fish gone: its items and windows reach it");
+  bot.player.getPacketSender().sendInterface(12); // the bank's window, as a bank chest opens it
+  await bot.ticks(1);
+  assert.equal(bot.sdk.read.isBankOpen(), true, "a window opened while watched is one it sees");
+
+  await connection.dispatch([{ type: "move", worldX: 3222, worldY: 3216, modifierFlags: 0 }]);
+  await bot.ticks(4);
+  assert.deepEqual(tile(bot), [3222, 3222], "the viewer cannot walk it");
+
+  assert.equal(bot.core.releasePlayerControl(bot.player), true);
+  assert.equal(released, 1);
+  bot.sdk.write.walk(3222, 3219);
+  await bot.ticks(6);
+  assert.deepEqual(tile(bot), [3222, 3219], "after watching it plays on");
+  assert.deepEqual(here(bot), [3222, 3219]);
+});
+
+test("equipItem with the bank open wears from the bank's side panel, and the bank stays open", async (t) => {
+  const s = await scenario(t, { at: [3222, 3218, 0], inventory: ["Rune scimitar", "Amulet of power"], skills: { attack: 60 } });
+  s.sdk.read.getPlayer(); // the client's view records from its first read, as a client does from login
+  s.player.getBank(0).open();
+  await s.ticks(1);
+  assert.equal(s.sdk.read.isBankOpen(), true);
+  for (const name of ["Rune scimitar", "Amulet of power"]) {
+    const result = await s.run(`return sdk.actions.equipItem(${JSON.stringify(name)})`, { maxTicks: 6 });
+    assert.equal(result.result?.success, true, `${name}: ${JSON.stringify(result.result ?? result.error)}`);
+  }
+  assert.deepEqual(s.sdk.read.getEquipment().filter(Boolean).map((item) => item.name).sort(), ["Amulet of power", "Rune scimitar"]);
+  assert.equal(s.sdk.read.isBankOpen(), true, "never closed for it");
+  assert.throws(() => s.sdk.write.bankWear(0), /nothing|empty/i, "an empty slot is no click");
+});

@@ -84,6 +84,9 @@ const hasOption = (entry, option) => !option
   || (entry.options ?? []).some((label) => (isRegExp(option) ? toRegex(option).test(label) : String(label).toLowerCase() === String(option).toLowerCase()));
 
 class PlayerSDK {
+  #checkpointTick = -1;
+  #checkpoints = 0;
+
   /** Test hook: () => Promise resolved after the next world tick. Unset in a running server. */
   static nextTick = null;
 
@@ -1056,6 +1059,16 @@ class PlayerSDK {
     return this.send(Messages.bankDeposit(this.core, slot, item.getId(), label)); // Deposit-X: the typed amount is the next write (an action)
   }
 
+  /** Wear or Wield an inventory slot from the open bank's side panel (its worn view): the bank stays open. */
+  sendBankWear(slot) {
+    if (!this.isBankOpen()) throw new Error("The bank is not open");
+    const item = this.getInventory().find((entry) => entry.slot === slot);
+    if (!item) throw new Error(`The inventory has nothing in slot ${slot}`);
+    const option = (this.core.CacheDefinitions.getItem(item.id)?.inventoryActions ?? []).find((o) => /^(wield|wear|equip)$/i.test(o ?? ""));
+    if (!option) throw new Error(`${item.name} cannot be worn`);
+    return this.send(Messages.bankWear(this.core, slot, item.id, option));
+  }
+
   /** Click Deposit inventory in the bank. */
   sendBankDepositInventory() {
     return this.send(Messages.bankDepositInventory(this.core));
@@ -1385,7 +1398,10 @@ class PlayerSDK {
     return this.waitForChat({ types: ["request"], matching: /trade/i, timeoutTicks });
   }
 
-  /** Throws when this SDK's execution was stopped; holds while it is paused. */
+  /**
+   * Throws when this SDK's execution was stopped; holds while it is paused. Past CHECKPOINTS_PER_TICK in one tick it waits for
+   * the next: a loop whose every step is already done (attack, while fighting) never lets a tick pass, and stops the whole server.
+   */
   async checkpoint() {
     const execution = this.execution;
     if (!execution) return;
@@ -1394,6 +1410,9 @@ class PlayerSDK {
       await execution.gate;
       if (execution.signal?.aborted) throw execution.signal.reason ?? new ExecutionStopped("cancelled", "Stopped");
     }
+    const now = this.tick();
+    if (this.#checkpointTick !== now) { this.#checkpointTick = now; this.#checkpoints = 0; }
+    if (++this.#checkpoints > CHECKPOINTS_PER_TICK) await this.waitForTicks(1);
   }
 
   // ---------------------------------------------------------------------------------------
@@ -1498,6 +1517,8 @@ class PlayerSDK {
 
 // Skilling plugins replay their animation every 4-5 ticks, so one this recent means still at it.
 const ANIMATION_TICKS = 5;
+// Checkpoints one run may pass in a tick: well above what a turn of clicks needs, low enough that a stuck loop costs no tick.
+const CHECKPOINTS_PER_TICK = 30;
 // Ticks without movement or activity before a player counts as idle.
 const STILL_TICKS = 2;
 const SESSION_MESSAGES = new Set([

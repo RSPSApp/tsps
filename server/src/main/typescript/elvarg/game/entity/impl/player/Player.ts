@@ -1122,6 +1122,7 @@ export class Player extends Mobile {
     }
 
     public setSession(session: PlayerSession): void {
+        if (this.session) session.takeFrameTapsFrom?.(this.session);
         this.session = session;
     }
 

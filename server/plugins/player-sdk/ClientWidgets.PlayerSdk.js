@@ -178,8 +178,7 @@ function apply(state, frame, tick = 0) {
 }
 
 /** Taps the session: every frame the server writes to this client is applied to the model (and still sent). */
-function tap(player, state, tick) {
-  const session = player.getSession?.();
+function tap(player, state, tick, session = player.getSession?.()) {
   if (!session || typeof session.sendClientPacket !== "function" || session.__sdkWidgetTap === true) return;
   const send = session.sendClientPacket.bind(session);
   session.__sdkWidgetTap = true;

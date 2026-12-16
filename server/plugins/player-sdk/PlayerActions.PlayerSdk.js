@@ -523,12 +523,14 @@ class PlayerActions {
     return dropped ? ok(`Dropped ${dropped}`, { dropped }) : fail("no_item", `No ${target} to drop`);
   }
 
-  /** Wield or wear an inventory item. */
+  /** Wield or wear an inventory item; with the bank open, from its side panel, and the bank stays open. */
   async equipItem(target) {
     const item = this.#inv(target, (entry) => itemOptions(this.core, entry.id).some((o) => /^(wield|wear|equip)$/i.test(o)));
     if (!item) return fail("no_item", `No wearable ${target} in the inventory`);
     const option = itemOptions(this.core, item.id).find((o) => /^(wield|wear|equip)$/i.test(o));
-    this.sdk.write.useItem(item.slot, option);
+    // With the bank open the backpack is the bank's side panel, whose worn view has Wear/Wield: the bank stays open (Wiki: Bank).
+    if (this.sdk.read.isBankOpen()) this.sdk.write.bankWear(item.slot);
+    else this.sdk.write.useItem(item.slot, option);
     try {
       await this.sdk.actions.waitForCondition((sdk) => sdk.read.getEquipment().some((e) => e.id === item.id), 3);
       return ok(`Equipped ${item.name}`, { item });
@@ -584,9 +586,11 @@ class PlayerActions {
       if (other) return this.attackPlayer(other, { timeoutTicks });
       return fail("npc_not_found", `No ${target} to attack nearby`);
     }
+    // Already in combat (being hit by another) says nothing about this click: only then is the target itself waited for.
+    const wasInCombat = this.sdk.read.getPlayer().inCombat;
     this.sdk.write.interactNpc(npc.index, "Attack");
     try {
-      await this.sdk.actions.waitForCondition((sdk) => sdk.read.getPlayer().targetIndex === npc.index || sdk.read.getPlayer().inCombat, timeoutTicks);
+      await this.sdk.actions.waitForCondition((sdk) => sdk.read.getPlayer().targetIndex === npc.index || (!wasInCombat && sdk.read.getPlayer().inCombat), timeoutTicks);
       return ok(`Attacking ${npc.name}`, { targetType: "npc", target: npc });
     } catch {
       return fail("out_of_reach", `Could not attack ${npc.name}`, { targetType: "npc", target: npc });
@@ -823,10 +827,12 @@ class PlayerActions {
   /** Open the nearest bank (a booth, chest or banker), walking to it. */
   async openBank({ timeoutTicks = 30 } = {}) {
     if (this.sdk.read.isBankOpen()) return ok("The bank is open");
-    const booth = this.sdk.read.findNearbyLoc(/bank|chest/i, { option: "Bank" });
+    // A booth's "Bank", or a bank chest's "Use" (Ferox Enclave, Castle Wars), as a player clicks the one beside them.
+    const booth = this.sdk.read.findNearbyLoc(/bank|chest/i, { option: "Bank" })
+      ?? this.sdk.read.findNearbyLoc(/^bank chest$/i, { option: "Use" });
     const banker = booth ? null : this.sdk.read.findNearbyNpc(/banker/i, { option: "Bank" });
     if (!booth && !banker) return fail("not_found", "No bank booth, chest or banker nearby");
-    if (booth) this.sdk.write.interactLoc(booth.x, booth.y, booth.id, "Bank");
+    if (booth) this.sdk.write.interactLoc(booth.x, booth.y, booth.id, booth.options.find((option) => /^(bank|use)$/i.test(option)));
     else this.sdk.write.interactNpc(banker.index, "Bank");
     try {
       await this.sdk.actions.waitForCondition((sdk) => sdk.read.isBankOpen(), timeoutTicks);

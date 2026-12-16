@@ -20,5 +20,6 @@ module.exports = {
     require("./deadman/Gathering.DeadmanMode")(api);
     require("./deadman/Loot.DeadmanMode")(api);
     require("./deadman/Chest.DeadmanMode")(api);
+    require("./deadman/Shortcuts.DeadmanMode")(api);
   },
 };

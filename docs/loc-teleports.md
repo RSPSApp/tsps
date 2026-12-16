@@ -349,6 +349,8 @@ Many trapdoors have to be opened before they can be climbed down: Open swaps the
 
 For Draynor's: "You open the trapdoor." a tick after arriving, the open-chest animation and sound a tick later, the open trapdoor on tick 3. The swap is seen by everyone, as the game sends it to the whole area. Draynor's open trapdoor has no Close in the rev 241 cache, so it stays open.
 
+Melzar's Maze's trapdoor (`dragon_slayer_qip_trapdoor_closed`, 25214 at 2928,3258,0) does not open from above: Open answers "That trapdoor can only be opened from below." a tick after arriving (rsprox 468, revision 233, ticks 6467-6468 and 6481). Its row has no `becomes`.
+
 Plugins that own a trapdoor (Edgeville's, the Werewolf course's) load first and keep it; Varrock's manholes stay with Misthalin. An open trapdoor is only on the map once opened, so the sync opens it while probing its Climb-down.
 
 **Per-player trapdoors** (`toggles` in `loc-swaps.json`) are a multiloc that a varbit shows closed or open for each player, so Open and Close set that varbit instead of swapping the loc. The open state's option 1 is the loc's `loc-teleports.json` entry; with the varbit at its closed value, option 1 is Open. The varbit is kept per player (`loc-teleports:toggled`, saved) and sent again at login, as live sends it on login.

@@ -55,7 +55,8 @@
  * Estimates: the damage figures, what charges him how much, the tendril's damage and heal, the
  * floor portal's destination (the same spot in the next quadrant), the Blade's share (43%), the
  * cog's prayer checks, the vine's and flares' hitpoints and timers, what an Augmenter does, the
- * Untether square's size, and the final stand's void and orb tiles.
+ * Untether square's size, the final stand's void and orb tiles, and that everyone stands beside
+ * him once he has fallen: the dead and anyone outside his quadrant could not walk to the Blade.
  */
 
 const Shared = require("./Shared.FracturedArchive");
@@ -238,6 +239,14 @@ class OcellusRoom extends Raid.Room {
       Shared.graphicAt(this.area, named("spotanim", "vfx_ocellus_sword_repair_particles_01"), CENTRE);
       return true;
     });
+  }
+
+  /**
+   * Ours: nobody joins once the third phase begins. The way in from the entrance goes with the floor, so they could not
+   * reach him: they wait there unharmed, and come to stand beside him when he falls.
+   */
+  takesFighters() {
+    return super.takesFighters() && this.phase <= 2;
   }
 
   /** "Proceed" (or Talk-to) on the figure starts it (estimate: the spectator saw no dialogue). */
@@ -830,9 +839,13 @@ class OcellusRoom extends Raid.Room {
     }
   }
 
-  /** Anyone left on a fallen arm goes to the nearest tile of the quadrant (estimate). */
+  /**
+   * Anyone left on a fallen arm goes to the nearest tile of the quadrant (estimate). A fighter still on their way in from
+   * the entrance goes as if they had reached the arm in front of it, as they could not follow any more (ours).
+   */
   offTheArms(player, key) {
-    const p = Shared.tileOf(player);
+    const at = Shared.tileOf(player);
+    const p = inArena(at) ? at : { x: CENTRE.x, y: LAYOUT.arena.minY };
     if (p3Quadrant(p)) return;
     const q = QUADRANT[key];
     player.moveTo(Shared.loc({ x: q.sx > 0 ? Math.max(p.x, 4129) : Math.min(p.x, 4125), y: q.sy > 0 ? Math.max(p.y, 5675) : Math.min(p.y, 5671), z: 1 }));
@@ -1191,7 +1204,9 @@ class OcellusRoom extends Raid.Room {
     });
     // A tick on he fades out, to fade back in on the next quadrant (captured).
     this.later(TIME.BARRIERS_DOWN_TO_END + 1, () => this.boss.fade(255, { from: 0, endCycles: 30 }));
-    this.later(TIME.BARRIERS_DOWN_TO_END + 2, () => this.destroyQuadrant(key));
+    this.later(TIME.BARRIERS_DOWN_TO_END + 2, () => {
+      if (!this.dead) this.destroyQuadrant(key);
+    });
     this.later(TIME.BARRIERS_DOWN_TO_END + TIME.END_TO_NEXT, () => {
       if (this.dead) return;
       this.crumbleStones(key);
@@ -1622,6 +1637,7 @@ class OcellusRoom extends Raid.Room {
 
   canAttack(attacker, target) {
     if (!attacker?.isPlayer?.()) return null;
+    if (this.isStarted() && !this.raid.member(attacker).fighting) return false;
     if (this.vines.get(target) === attacker) return false;
     if (target !== this.boss) return null;
     if (this.dead || !this.isStarted() || this.phase === 1.5 || this.phase === 2 || this.phase === 2.5) return false;
@@ -1694,6 +1710,17 @@ class OcellusRoom extends Raid.Room {
   onComplete() {
     for (const entry of this.degen.values()) this.removeObject(entry.object);
     this.degen.clear();
+    if (!this.current) return;
+    for (const player of this.roomPlayers()) {
+      const at = Shared.tileOf(player);
+      if (!inArena(at) || p3Quadrant(at) !== this.current) player.moveTo(Shared.loc(this.arrivalTile()));
+    }
+  }
+
+  /** Beside him once he has fallen: the way in is gone with the floor, and the Blade appears where he fell. */
+  arrivalTile() {
+    if (!this.isCompleted() || !this.current) return super.arrivalTile();
+    return this.randomTiles((t) => p3Quadrant(t) === this.current && Shared.distanceTo(this.boss, t) === 1, 1)[0] ?? super.arrivalTile();
   }
 }
 
@@ -1801,7 +1828,7 @@ function sendMet({ player }) {
 }
 
 function roomOf(player) {
-  const room = Raid.raidOf(player)?.room;
+  const room = Raid.roomOf(player);
   return room instanceof OcellusRoom ? room : null;
 }
 
@@ -1853,9 +1880,9 @@ function censerHit(event) {
 
 /** The Blade where Ocellus fell: "Travel" to the vault (Vault.*). */
 function travel(event) {
-  const raid = Raid.raidOf(event.player);
-  if (!(raid?.room instanceof OcellusRoom) || !raid.room.isCompleted()) return false;
-  raid.moveTo(event.player, "VAULT");
+  const room = roomOf(event.player);
+  if (!room?.isCompleted()) return false;
+  room.raid.moveTo(event.player, "VAULT");
   return true;
 }
 

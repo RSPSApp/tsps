@@ -177,13 +177,18 @@ Captured details:
    - the timer, script 10036 `(ticks, 1 = stopped)`, every tick.
 6. Members still outside see "Step Inside Now!". They go in by the door themselves, each joining the raid as they do; the leader has to be first.
 7. Nobody can join once the Inert Guardian has been touched (or after it is beaten): "Your party has already started the challenge. You can't join them now." (our wording), and "Step Inside Now!" goes back to "Party".
-8. A member who leaves the lobby or logs out before going in just leaves the party and their HUD slot. The raid ends as soon as nobody is left inside it.
+8. A member who leaves the lobby or logs out before going in just leaves the party and their HUD slot, also when they log out during the fade. The raid ends as soon as nobody is left inside it.
 
 *Estimates:* needing a party, and the late-join message.
 
 **The Nexus instance.** Between bosses the party is in the Nexus: map square 64,87's levels 2 and 3, which live copies onto its instance's levels 0 and 1 (captured build_area). On the real map those levels stand on the Guardian's, and the Guardian's level 1 is 392 height units higher under most of the Nexus than under the Archive Door's end (y 5619 north), so drawn in place that end sank a level and a half. The Nexus is therefore a `TemplatedInstanceArea` of its own, copied as live does; the Hub unit keeps using real-map tiles, which the room maps into the instance (and door clicks back). A logout there is saved on the lobby tile.
 
 **Instancing.** One `PrivateArea` per raid covers every other room's map square at the real coordinates. Live copies each room into an instance of its own (each room change is a `rebuild_region`). The area is multi-combat, and teleports are refused ("You can't teleport out of the Archive.", *estimate*).
+
+**How long a room stands.** The raid decides this, and an area does not end with its last player:
+- A room is built by the first click that leads to it, four ticks before anyone stands in it.
+- It goes, with its NPCs, locs, tasks and in the Nexus' case its instance, once the party has passed it and nobody is in it, on the way to it or watching it. A spectator counts from the moment they choose the raid until they leave. A raid therefore has its one area and at most one Nexus at a time.
+- The end of the raid takes every room and area that is left, whether by the vault's Rift, a wipe, giving up or the last logout.
 
 | Room | Map square | Level | Arrival | Music |
 | --- | --- | --- | --- | --- |
@@ -208,6 +213,10 @@ Captured details:
 - "Challenge complete: <name>. Duration: <col=ef1020>m:ss.ss</col>. Total: <col=ef1020>m:ss.ss</col>". The Guardian's duration counts from the raid's start, the others from their boss bar.
 - Everyone, the dead too, is back to full hitpoints and prayer.
 - Music 147, and the Alliance Navigator (16700, "Follow" / "Quick-follow") appears in the arena three ticks later. Following it goes back to the Nexus beside the door the party took.
+- **Each member leaves on their own.** The first to travel on changes the room that the party has reached, and the others still get out of the one they are in: by its transporter and Navigator, or by the Blade. A member who follows later does not stop a fight that has started meanwhile. *Estimates*, as the captures show nobody who stayed behind:
+  - The next boss falling while someone stands in the Nexus changes its doors and staff to the next visit's.
+  - Someone still in the Guardian's room then gets to the Nexus through the door the party took.
+  - Someone still in the Nexus after everyone has left Ocellus gets to the vault through his door.
 - After Ocellus: "The Fractured Archive: Total completion time: <col=ef1020>m:ss.ss</col>".
 
 **The timer** (script 10036): `(0, 1)` before the first challenge, `(ticks, 0)` from the raid's start on, never reset between rooms and not sent during fades, and `(ticks, 1)` once Ocellus falls.
@@ -217,11 +226,12 @@ Captured details:
 - "You will respawn when your party completes or fails the challenge." while anyone still fights.
 - Then "Spectating the room. Click a fighting player's health display to spectate them." at the corner tile 4097,5569, with `tfa_client_spectate_mode` 1 and the inventory and combat tabs closed. Items stay with the player.
 - Spectate on a HUD slot (a script trigger on 974:5, `[slot, 1]`) sets `tfa_spectate_slot` to the slot + 1. It sends that player's inventory as another's (inv 93 + 32768), opens `tfa_spectate_hud_inv` (978) on side3 with script 158 and "Ping", and says "Spectating NAME...". `[-1, 1]` goes back to the room.
-- **Estimate:** a won challenge brings the dead back at the room's entrance.
+- **Estimate:** a won challenge brings the dead back at the room's entrance, and Ocellus' beside where he fell: the way in is gone with the floor, so they could not walk to the Blade. The same holds for anyone else in his room but outside his quadrant, and for a member who logs back in.
 
 **A wipe**, two ticks after the last fighter falls:
 - The boss bar clears, "You failed to survive the Fractured Archive.", a fade, and jingle 90.
-- Three ticks later everyone is at 4130,5560 in front of the door.
+- Three ticks later everyone is at 4130,5560 in front of the door, also whoever was between two rooms.
+- *Ours:* whoever logs in during those three ticks finds the raid ended, as they would a moment later.
 - Those who fought lose their items as a death would there, to a gravestone ("Some of your dropped items are being held in a gravestone, near where you died.").
 
 **Abandoning** by the Passageway (62766, placed at 4124,5569):
@@ -229,8 +239,11 @@ Captured details:
 - "Abandon the raid?" with Yes, abandon the raid. / No, I want to stay.
 - "You abandon the raid and leave the Fractured Archive.", a fade, and the move to 4128,5559 three ticks later.
 - The Passageway's ops are off while a challenge runs (opflags 0).
+- *Ours:* a member who gives up after someone has reached the vault has their loot banked, as it is already rolled. Before that they get nothing.
 
 **Logouts.** *Estimate*, as the Theatre of Blood: a logout in a challenge counts as a death. Logging back in returns the player to the raid while it lasts. If it has ended, they lose their items as the wipe would have.
+
+*Ours:* a member who logs out before a boss is started and returns during the fight is a fighter from then on, so the boss goes for them as for anyone else, and the party is not wiped while they stand. The boss keeps the hitpoints it started with, and the unique's chance the party size. Ocellus is the exception from his third phase on, also for a member who follows late through the door: the way into his arena is gone with the floor, so they could not reach him. They wait at the entrance, where neither side can hurt the other, do not keep the party from a wipe and lose nothing in it, and stand beside him with the others once he falls. A fighter who is still on the way in as the floor goes is put on the edge of his first quadrant.
 
 **Records.** These are counted, as the boards show them: attempts on arrival, deaths, wipes and failures on a wipe, failures on abandoning, each boss's attempts, completions, deaths and best time per party size, and the overall completions and times. The Wiki's death-fee discount for the first five clears is not done.
 
@@ -475,7 +488,7 @@ From the captures of three kills, the Wiki's Ocellus and strategy pages, and the
   - tertiaries: the inert Archivist's folio 1/20, each elemental fragment 1/80, an elite clue;
   - Orion, the pet (1/750, the Wiki).
 - **The reward chest:** Search opens `tfa_chests` (973), the Archive's copy of the Tombs of Amascut's chest. Its items sit on inventory 1029 (six slots, `tfa_chests`), with Take / Take-5 / Take-10 / Take-All on an item (`interface_inv_init`, 149) and Bank-all (973:5), Take-all (973:7) and Discard-all (973:9, after "Are you sure you want to discard everything?"). Taken to the inventory, bulky drops come noted; banked, they're unnoted. The loot counts for the collection log when the chest is first opened.
-- *Estimates:* the unique chance (4%) and weights, the unique chest's tile, opening only your own chest, the chest's item options (as the Tombs of Amascut's), unclaimed loot going to the bank on leaving or logging out (the Wiki says the lobby's Loot Wheelbarrow keeps it), and the cabbage for a poor run (not done). Aether catalyst (3/148) is left out: the cache has no item by that name.
+- *Estimates:* the unique chance (4%) and weights, the unique chest's tile, opening only your own chest, the chest's item options (as the Tombs of Amascut's), unclaimed loot going to the bank on leaving or logging out (the Wiki says the lobby's Loot Wheelbarrow keeps it; `tfa_has_claimable_loot`, which makes that look full, is 1 only while loot is owed: in the chest, or held back because neither the bank nor the inventory had room), and the cabbage for a poor run (not done). Aether catalyst (3/148) is left out: the cache has no item by that name.
 
 ## The records room
 

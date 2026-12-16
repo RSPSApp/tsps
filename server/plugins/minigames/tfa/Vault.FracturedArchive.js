@@ -71,7 +71,7 @@ class VaultRoom extends Raid.Room {
   onArrive(player) {
     const slot = this.raid.slotOf(player);
     player.getPacketSender().sendVarbit(named("varbit", "tfa_vault_own_chest"), slot + 1);
-    player.getPacketSender().sendVarbit(named("varbit", "tfa_has_claimable_loot"), this.loot.has(player.getUsername()) ? 1 : 0);
+    sendClaimable(player, this.loot.has(player.getUsername()));
   }
 
   /** Open: their own chest opens into a Rift (captured); someone else's is left alone (estimate). */
@@ -123,7 +123,7 @@ class VaultRoom extends Raid.Room {
     player.getPacketSender().sendInventory(CHEST_INV, CHEST_SLOTS, shown.map(({ id, amount }) => ({ id, amount })));
     if (loot.entries.length === 0) {
       this.loot.delete(player.getUsername());
-      player.getPacketSender().sendVarbit(named("varbit", "tfa_has_claimable_loot"), 0);
+      sendClaimable(player);
     }
   }
 
@@ -167,8 +167,8 @@ class VaultRoom extends Raid.Room {
     this.raid.leaveFinished(player);
   }
 
-  /** Logging out (or dropping) in the vault banks their unclaimed loot before the save. */
-  onPlayerLogout(player) {
+  /** A member who logs out, drops or abandons, in the vault or in a room behind it, has their unclaimed loot banked. */
+  onPlayerGone(player) {
     this.bankUnclaimed(player);
   }
 
@@ -298,6 +298,7 @@ function deliver(player, entries) {
     if (left > 0) kept.push({ id: entry.id, amount: left });
   }
   player.setAttribute(HELD_ATTRIBUTE, kept.length > 0 ? kept : null);
+  sendClaimable(player);
   return { kept, carried };
 }
 
@@ -312,6 +313,11 @@ function deliveredMessage({ kept, carried }) {
 function held(player) {
   const value = player.getAttribute(HELD_ATTRIBUTE);
   return Array.isArray(value) ? value : [];
+}
+
+/** The lobby's Loot Wheelbarrow looks full while loot is owed: in the player's chest (`inChest`), or kept for want of space. */
+function sendClaimable(player, inChest = false) {
+  player.getPacketSender().sendVarbit(named("varbit", "tfa_has_claimable_loot"), inChest || held(player).length > 0 ? 1 : 0);
 }
 
 /** Each login tries the held rewards again. */

@@ -14,6 +14,9 @@ module.exports = {
   register(api) {
     require("./deadman/WorldType.DeadmanMode")(api);
     require("./deadman/Preparation.DeadmanMode")(api);
-    if (api.getPluginConfig("DeadmanMode:enabled", false) === true) require("./deadman/Skull.DeadmanMode")(api);
+    if (api.getPluginConfig("DeadmanMode:enabled", false) === true) {
+      require("./deadman/Skull.DeadmanMode")(api);
+      require("./deadman/Points.DeadmanMode")(api);
+    }
   },
 };

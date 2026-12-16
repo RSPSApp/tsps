@@ -1,0 +1,103 @@
+// Run after `yarn build`: node --test tests/deadman-skull-points.test.cjs
+//
+// Where Skull Points come from (docs/deadman-sigils.md, Wiki: Deadman: Annihilation/Points): levelling (5, 10, and 300 at 99, each level
+// once), new collection log slots (10), clue caskets (the first of a tier five times), diary tasks (15/25/40/60), combat achievement
+// tasks, and nothing for quests. Real engine: every plugin loaded with DeadmanMode:enabled, the real Collection Log and diary plugins.
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { before, after, test } = require("node:test");
+require("../dist/Server").Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager } = require("../dist/plugins/PluginManager");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSession } = require("../dist/net/PlayerSession");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const DATA = require("../plugins/items/sigils/data/sigils.json");
+
+const SKULL = 33065;
+let core;
+let next = 9300;
+before(async () => {
+  PluginManager.pluginConfigCache = { "DeadmanMode:enabled": true };
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  core = PluginManager.getCoreApi();
+  PluginManager.emitServerStartup({});
+});
+after(() => PluginManager.emitServerShutdown({}));
+
+
+function actor(t) {
+  const transport = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const player = new Player(new PlayerSession(transport));
+  player.setIndex(next++);
+  player.setUsername("points" + player.getIndex());
+  player.setProfile("deadman");
+  player.setRegistered(true);
+  player.setAttribute("bot-skip-persistence", true);
+  player.setLocation(new core.Location(3234, 3222, 0));
+  player.needsPlacement = false;
+  PluginManager.emitPlayerLogin({ player, username: player.getUsername(), isNewAccount: false, profile: "deadman" });
+  t.after(() => player.setRegistered(false));
+  const balance = () => { const q = { player, balance: null }; PluginManager.emitCustomEvent("deadman:skull-points-balance", q); return q.balance; };
+  return { player, balance };
+}
+const levelled = (player, skill, from, to) => PluginManager.emitPlayerLevelUp({ player, skill, oldLevel: from, newLevel: to });
+
+test("levelling pays 5 up to 49, 10 from 50, 300 at 99, and each level only once", (t) => {
+  const { player, balance } = actor(t);
+  const { Skill } = core;
+  levelled(player, Skill.WOODCUTTING, 1, 2);
+  assert.equal(balance(), 5);
+  levelled(player, Skill.WOODCUTTING, 2, 10);
+  assert.equal(balance(), 5 + 8 * 5, "levels 3-10");
+  levelled(player, Skill.WOODCUTTING, 10, 51);
+  assert.equal(balance(), 45 + 39 * 5 + 2 * 10, "11-49 at 5, 50 and 51 at 10");
+  const before = balance();
+  levelled(player, Skill.WOODCUTTING, 10, 51);
+  levelled(player, Skill.WOODCUTTING, 1, 30);
+  assert.equal(balance(), before, "a level regained after a reset pays nothing");
+  levelled(player, Skill.MINING, 98, 99);
+  assert.equal(balance(), before + 300, "level 99 is 300, not 10");
+});
+
+test("a new collection log slot pays 10, a slot already filled nothing", (t) => {
+  const { player, balance } = actor(t);
+  const Log = require("../plugins/achievements/collectionlog/Data.CollectionLog");
+  const [first] = Log.tabs().flatMap((tab) => tab.categories).flatMap((category) => category.items);
+  PluginManager.emitCustomEvent("collection-log:obtain", { player, itemId: first, amount: 1, silent: true });
+  assert.equal(balance(), 10);
+  PluginManager.emitCustomEvent("collection-log:obtain", { player, itemId: first, amount: 1, silent: true });
+  assert.equal(balance(), 10, "the same slot again");
+});
+
+test("a clue casket pays by tier and five times that for the first of a tier", (t) => {
+  const { player, balance } = actor(t);
+  const casket = (tier) => PluginManager.emitCustomEvent("treasure-trails:casket-opened", { player, tier });
+  casket("hard");
+  assert.equal(balance(), 100);
+  casket("hard");
+  assert.equal(balance(), 120);
+  casket("master");
+  assert.equal(balance(), 120 + 275);
+  casket("beginner");
+  casket("beginner");
+  assert.equal(balance(), 395 + 25 + 5);
+});
+
+test("a diary task pays by its tier, once, and a quest pays nothing", (t) => {
+  const { player, balance } = actor(t);
+  PluginManager.emitCustomEvent("diary:task", { player, diary: "varrock", task: "steal-from-the-tea-stall-in-varrock" });
+  assert.equal(balance(), 15, "an easy task");
+  PluginManager.emitCustomEvent("diary:task", { player, diary: "varrock", task: "steal-from-the-tea-stall-in-varrock" });
+  assert.equal(balance(), 15, "done already");
+  PluginManager.emitCustomEvent("quest:completed", { player, key: "cooks_assistant", name: "Cook's Assistant" });
+  assert.equal(balance(), 15, "quest points give none");
+});
+
+test("a combat achievement pays by tier", (t) => {
+  const { player, balance } = actor(t);
+  PluginManager.emitCustomEvent("combat-achievements:completed", { player, silent: false, task: { id: 1, name: "x", tier: 3 } });
+  PluginManager.emitCustomEvent("combat-achievements:completed", { player, silent: false, task: { id: 2, name: "y", tier: 6 } });
+  assert.equal(balance(), 25 + 75);
+});

@@ -166,7 +166,8 @@ Everything still to do is in **Open** below, in one list; take it from there. Le
 | Reads from packets | A watched bot is sent the frames a client is sent (frame tap, its own encoder stream); `Sync.PlayerSdk.js` and `Scene.PlayerSdk.js` port the client's decoders (player and NPC sync, appearance, rebuilds with instance palette, locs, world entities, ground items, chat). Every client read is `packets`, `static`, `rule` or `own`; the debt ratchet is at 0 and the audit's `OPEN` list is empty. | `player-sdk-sync`, `player-sdk-frames`, `player-sdk-packet-roundtrip`, `player-sdk-read-sources`, `player-sdk-debt`, `player-sdk-audit`, `player-sdk-mirror-coverage` |
 | Clicks a client could make | A click is checked against what the client shows (unshown loc options, hidden NPC and ground-item ops, multi-NPC forms from the client's varbits); `sdk.write.send` refuses values no packet field carries. | `player-sdk-client-options`, `player-sdk-click-coverage`, `player-sdk-no-server-clicks` |
 | Clicks wait for the turn | `sendNow` is gone: a script's click is acted on at its player's turn, as a client's is. | `player-sdk-click-timing`, `bot-turn-input` |
-| Routes on the client's map | findPath, long routes and travel plan on the live clipping inside the client's scene and the cache map beyond it (`ClientCollision.PlayerSdk.js`, `RegionManager.getMapClipping`). | `player-sdk-sync` ("routes are planned on the client's map"), `player-sdk-nearest-by-walk` |
+| Routes on the client's map | findPath, long routes and travel plan on the collision the client builds: inside its scene the map (or an instance's palette templates, turned) with the loc frames it was sent laid over it, the cache map beyond it (`ClientCollision.PlayerSdk.js`, `Scene.paletteClipAt`, `RegionManager.getMapClipping`). | `player-sdk-sync` ("routes are planned on the client's map", hidden, owned and instance tests), `player-sdk-nearest-by-walk` |
+| Server collision = client collision | The server walks every player on what their client was sent: a map object hidden for one player no longer blocks them, an object shown only to its owner blocks its owner (`RegionManager.playerObjectLayer`, through `Mobile.getWalkClipArea`), and a template loc anchored outside an instance that covers its tiles is kept and clipped, as the client places it (`TemplatedInstanceArea` spill index). Bugs for players too, found by the parity tests. | `player-sdk-sync` (server and client agree tile by tile; each fails with its fix reverted) |
 | 1:1 player parity | Removed every bot exception: unlimited run energy, overheal that never decayed, no NPC aggression, Wilderness teleport limit and level, free ammunition, suppressed "I can't reach that!", trade hooks and accept delay. | `bot-player-parity`, `content-bot-checks` |
 | Deaths (T6) | A bot dies by the player route (`DeathLoot.Bots.js` and dead hooks removed; KillStreaks and LootKeys treat a bot as a player). 12 cases match a player's death. | `bot-death-player-rules`, `pvp-golden` |
 | A model for scripts (T5) | `sdk.llm.run/ask/choose` in saved scripts on granted bots; the model's tools are only that bot's four groups (`LlmTools.PlayerSdk.js`, generated `llm-tools.json`); limits, budgets, timeouts and statuses in `plan/Llm.PlayerSdk.js`; `sdk.plan.brain` grants; `llm_chat` script and `llm_chat_solo` plan. Hard limits no policy lifts: a never-list (the script's own reads but `self`, `write_send`, `write_logout`, `write_reportAbuse`), and no string in a write or action that the server would read as a `::` command once it strips tags (`<::item` included); replies lose leading spaces, colons and tags. `sdk.plan.brain` reaches only the model module (its source, import and facade are tested). | `player-sdk-llm`, `player-sdk-llm-tools`, `player-sdk-llm-script`, `player-sdk-reasons`, `player-sdk-api-access` |
@@ -201,6 +202,12 @@ Measured cost of a watched bot decoding its own frames: 100 roaming bots in one 
 When a script or a call misbehaves, start at [bot-scripts.md, "When a bot script goes wrong"](agents/bot-scripts.md#when-a-bot-script-goes-wrong)
 (symptom, usual cause, what to check). The list below is what is known and not done, roughly in the order to take it.
 
+**Follow-up debt, to consolidate (owner's call: listed, not blocking this PR)**
+* **The mirror reads state from the sender's calls, not from the frames.** Scene, ground items, chat and widgets are decoded
+  from frames; varps, varbits and most other state are recorded from `PacketSender` method calls, and 14 content plugins and 32
+  core places send raw frames that bypass those methods. Consolidate on one source: decode every state frame the client decodes,
+  then drop the sender-call recording. Until then a raw-frame send can leave a bot's view behind a player's.
+
 **What the client is sent (the mirror)**
 * **Field-by-field frame replay against the client.** Of 68 `state` sender methods, 54 are sampled on the real sender and 14
   excluded with a reason; only 2 (`sendInterfaceDisplayState`, `sendItemOnInterface`) are decoded back from the bytes and compared.
@@ -211,8 +218,12 @@ When a script or a call misbehaves, start at [bot-scripts.md, "When a bot script
 * The `server` read source is empty (no client read takes live server state); keep it so (`player-sdk-read-sources`).
 
 **The map**
-* Per-player hidden map locs (`hideMapObjectFor`) and private-area objects are not in the shared clipping; Travel's closed-door
-  lookup reads `MapObjects`. A route can then be planned through something that player cannot pass.
+* Done here: routes and the server's walk agree for hidden, owned and instance locs (above). Still on the server's shared or
+  private-area clipping, not the player's walk layer: `tileBlocked`, `fireTileClear` and `projectileClear` (`Queries.PlayerSdk.js`),
+  and server checks that take `getPrivateArea()` rather than `getWalkClipArea()` (`RegionManager.canProjectileAttack`).
+  They differ only on a tile with a hidden or owned object.
+* `RegionManager.removeClippingForVariableObject`: a misplaced brace clears the tall/projectile flags for wall types 1-3 even
+  when the wall is not tall. Upstream's; not changed here.
 
 **The runtime and plans**
 * **The stall check is not wired.** `scriptAction` offers `madeProgress` (position, inventory, XP, hitpoints, then the script's

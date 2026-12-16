@@ -473,6 +473,36 @@ test("an object shown only to its owner is in the owner's routes only", () => {
   assert.equal(walkClip(me, at.x, at.y) & SOLID, 0, "and the server's");
 });
 
+test("an owner's object takes the place of the map's on the same tile, for the owner only, on the server as on the client", () => {
+  const { GameObject } = require("../dist/game/entity/impl/object/GameObject");
+  const { ObjectDefinition } = require("../dist/game/definition/ObjectDefinition");
+  const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
+  const { flagsFor } = require("../plugins/player-sdk/ClientCollision.PlayerSdk");
+  const me = player(1, -3);
+  const other = player(-1, -3);
+  ClientView.track(me, core.World);
+  ClientView.track(other, core.World);
+  tick(2);
+  const closed = solidMapObjectNear(AT.x, AT.y);
+  const x = closed.getLocation().getX();
+  const y = closed.getLocation().getY();
+  let openId = 1;
+  while (!ObjectDefinition.forId(openId) || ObjectDefinition.forId(openId).isSolid()) openId++;
+  const opened = new GameObject(openId, closed.getLocation().clone(), closed.getType(), closed.getFace(), null).setOwner(me);
+  ObjectManager.register(opened, true);
+  try {
+    tick(1);
+    assert.equal(flagsFor(me)(x, y, 0) & SOLID, 0, "the owner's client has the open one in its place");
+    assert.equal(walkClip(me, x, y) & SOLID, 0, "and the server lets the owner through");
+    assert.ok(walkClip(other, x, y) & SOLID, "everyone else still meets the closed one");
+    for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) {
+      assert.equal(walkClip(me, x + dx, y + dy), flagsFor(me)(x + dx, y + dy, 0), `server and client agree at ${x + dx},${y + dy}`);
+    }
+  } finally {
+    ObjectManager.deregister(opened, true);
+  }
+});
+
 test("in an instance the route's collision is the instance's as its client builds it: the template, turned, and the locs it was sent", () => {
   const { GameObject } = require("../dist/game/entity/impl/object/GameObject");
   const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");

@@ -75,8 +75,10 @@ export class ObjectManager {
 
     /** The objects shown to this player alone (an owner's), in the area their client views. */
     public static ownedObjectsShownTo(player: Player): GameObject[] {
+        const owned = MapObjects.ownerObjectsOf(player);
+        if (owned.length === 0) return owned;
         const viewed = ObjectManager.viewedArea(player);
-        return MapObjects.ownerObjectsOf(player).filter((object) => (object.getPrivateArea() ?? null) === viewed);
+        return owned.filter((object) => (object.getPrivateArea() ?? null) === viewed);
     }
 
     /** Undo hideMapObjectFor: the player sees the map object again. */

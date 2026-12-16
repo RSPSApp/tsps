@@ -585,8 +585,8 @@ export class RegionManager {
 
     /**
      * The clipping one player walks on where their client differs from the shared world: map objects hidden from them alone
-     * (ObjectManager.hideMapObjectFor) taken out, and objects shown to them alone (an owner's) put in, over `base` (their
-     * private area, or the shared clipping). The server paths a player's walk on what their client was sent, as the client
+     * (ObjectManager.hideMapObjectFor) taken out, and objects shown to them alone (an owner's) put in, each in place of what
+     * stands in its layer of the tile (a passage opened for one player), over `base` (their private area, or the shared clipping). The server paths a player's walk on what their client was sent, as the client
      * draws and blocks it. Null when there are none, so most players read `base` itself. A tile's flags are worked out when
      * read, from the objects near it, so a shared change on the same tile (a door opened) is never stale.
      */
@@ -595,7 +595,11 @@ export class RegionManager {
         const hidden = ObjectManager.hiddenMapObjectsFor(player.getAsPlayer());
         const owned = ObjectManager.ownedObjectsShownTo(player.getAsPlayer());
         if (hidden.length === 0 && owned.length === 0) return null;
-        const changes = [...hidden.map((object) => ({ object, add: false })), ...owned.map((object) => ({ object, add: true }))];
+        // A client holds one loc per layer of a tile: walls, wall decorations, scenery, floor decorations.
+        const locLayer = (object: GameObject) => object.getType() <= 3 ? 0 : object.getType() <= 8 ? 1 : object.getType() <= 21 ? 2 : 3;
+        const replaced = owned.flatMap((object) => MapObjects.getObjectsAt(object.getLocation(), object.getPrivateArea())
+            .filter((standing) => !standing.getOwner() && locLayer(standing) === locLayer(object)));
+        const changes = [...[...hidden, ...replaced].map((object) => ({ object, add: false })), ...owned.map((object) => ({ object, add: true }))];
         const baseClip = (location: Location) => base?.hasClip?.(location)
             ? base.getClip(location) : RegionManager.getClipping(location.getX(), location.getY(), location.getZ(), null);
         // Walls clip the next tile too, so an object reaches one tile past its footprint.

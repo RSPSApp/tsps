@@ -101,3 +101,30 @@ test("a combat achievement pays by tier", (t) => {
   PluginManager.emitCustomEvent("combat-achievements:completed", { player, silent: false, task: { id: 2, name: "y", tier: 6 } });
   assert.equal(balance(), 25 + 75);
 });
+
+const kill = (player, name) => PluginManager.emitNpcDeath({ npc: { getCurrentDefinition: () => ({ getName: () => name }) }, killer: player });
+
+test("a boss pays its first-kill bonus once and then its per-kill points; Barrows pays 5 a brother", (t) => {
+  const { player, balance } = actor(t);
+  kill(player, "Zulrah");
+  assert.equal(balance(), require("../plugins/modes/deadman/data/boss-points.json").Zulrah.first, "the first kill pays five times, not five times plus a kill");
+  const one = balance();
+  kill(player, "Zulrah");
+  assert.equal(balance() - one, require("../plugins/modes/deadman/data/boss-points.json").Zulrah.perKill);
+  const two = balance();
+  kill(player, "Dharok the Wretched");
+  assert.equal(balance() - two, 25, "the first brother pays the first-kill figure");
+  kill(player, "Verac the Defiled");
+  assert.equal(balance() - two, 25 + 5);
+  kill(player, "Goblin");
+  assert.equal(balance() - two, 25 + 5, "an ordinary monster pays nothing");
+});
+
+test("a boss pays nothing past its 100th kill (Wiki: any kill past the first 100 gives no points)", (t) => {
+  const { player, balance } = actor(t);
+  const row = require("../plugins/modes/deadman/data/boss-points.json").Zulrah;
+  for (let i = 0; i < 100; i++) kill(player, "Zulrah");
+  assert.equal(balance(), row.first + 99 * row.perKill, "the Wiki's 'points from 100 kills'");
+  kill(player, "Zulrah");
+  assert.equal(balance(), row.first + 99 * row.perKill, "the 101st pays nothing");
+});

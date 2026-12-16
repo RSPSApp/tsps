@@ -59,7 +59,7 @@ The balance is the saved `deadman:skull-points-earned` less `deadman:skull-point
 
 Earned through `deadman/Points.DeadmanMode.js` (Wiki: Deadman: Annihilation/Points; quest points give none): levelling (5 a level to 49, 10 from 50, 300 for 99; each level once), 10 for each new Collection Log slot,
 clue caskets (beginner 5, easy 8, medium 15, hard 20, elite 30, master 55; five times that for the first of a tier), diary tasks (easy 15, medium 25, hard 40, elite 60) and
-combat achievement tasks (easy 10 to grandmaster 75). Boss kills and Breach damage are not built yet.
+combat achievement tasks (easy 10 to grandmaster 75) and boss kills (a first-kill bonus and a figure per kill from the Wiki's table, `deadman/data/boss-points.json`; a boss counts when its NPC name is the table's, Barrows 5 a brother; raids and Awakened bosses are not told apart so they are skipped). Breach damage is not built.
 
 ### Duplicates: sell them back
 

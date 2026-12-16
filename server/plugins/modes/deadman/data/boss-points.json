@@ -1,0 +1,294 @@
+{
+ "Abyssal Sire": {
+  "first": 100,
+  "perKill": 20
+ },
+ "Alchemical Hydra": {
+  "first": 50,
+  "perKill": 10
+ },
+ "Amoxliatl": {
+  "first": 25,
+  "perKill": 5
+ },
+ "Araxxor": {
+  "first": 65,
+  "perKill": 13
+ },
+ "Artio": {
+  "first": 50,
+  "perKill": 10
+ },
+ "Barrows": {
+  "first": 25,
+  "perKill": 30
+ },
+ "Bryophyta": {
+  "first": 75,
+  "perKill": 15
+ },
+ "Callisto": {
+  "first": 50,
+  "perKill": 10
+ },
+ "Calvar'ion": {
+  "first": 50,
+  "perKill": 10
+ },
+ "Cerberus": {
+  "first": 125,
+  "perKill": 25
+ },
+ "Chambers of Xeric": {
+  "first": 600,
+  "perKill": 120
+ },
+ "Chambers of Xeric: CM": {
+  "first": 900,
+  "perKill": 180
+ },
+ "Chaos Elemental": {
+  "first": 100,
+  "perKill": 20
+ },
+ "Chaos Fanatic": {
+  "first": 50,
+  "perKill": 10
+ },
+ "Crazy archaeologist": {
+  "first": 50,
+  "perKill": 10
+ },
+ "Corporeal Beast": {
+  "first": 175,
+  "perKill": 35
+ },
+ "Commander Zilyana": {
+  "first": 100,
+  "perKill": 20
+ },
+ "Crystalline Hunllef": {
+  "first": 85,
+  "perKill": 17
+ },
+ "Corrupted Hunllef": {
+  "first": 125,
+  "perKill": 25
+ },
+ "Dagannoth Prime": {
+  "first": 75,
+  "perKill": 15
+ },
+ "Dagannoth Rex": {
+  "first": 75,
+  "perKill": 15
+ },
+ "Dagannoth Supreme": {
+  "first": 75,
+  "perKill": 15
+ },
+ "Deranged archaeologist": {
+  "first": 15,
+  "perKill": 3
+ },
+ "Doom of Mokhaiotl": {
+  "first": 35,
+  "perKill": 7
+ },
+ "Duke Sucellus": {
+  "first": 75,
+  "perKill": 15
+ },
+ "Duke Sucellus (Awakened)": {
+  "first": 175,
+  "perKill": 35
+ },
+ "Fortis Colosseum": {
+  "first": 375,
+  "perKill": 75
+ },
+ "General Graardor": {
+  "first": 100,
+  "perKill": 20
+ },
+ "Giant Mole": {
+  "first": 60,
+  "perKill": 12
+ },
+ "Grotesque Guardians": {
+  "first": 50,
+  "perKill": 10
+ },
+ "Hespori": {
+  "first": 125,
+  "perKill": 25
+ },
+ "The Hueycoatl": {
+  "first": 50,
+  "perKill": 10
+ },
+ "Kalphite Queen": {
+  "first": 100,
+  "perKill": 20
+ },
+ "King Black Dragon": {
+  "first": 25,
+  "perKill": 5
+ },
+ "Kraken": {
+  "first": 75,
+  "perKill": 15
+ },
+ "Kree'arra": {
+  "first": 175,
+  "perKill": 23
+ },
+ "K'ril Tsutsaroth": {
+  "first": 50,
+  "perKill": 17
+ },
+ "The Leviathan": {
+  "first": 75,
+  "perKill": 15
+ },
+ "The Leviathan (Awakened)": {
+  "first": 175,
+  "perKill": 35
+ },
+ "The Mimic": {
+  "first": 50,
+  "perKill": 10
+ },
+ "Moons of Peril": {
+  "first": 50,
+  "perKill": 30
+ },
+ "Nex": {
+  "first": 25,
+  "perKill": 5
+ },
+ "The Nightmare": {
+  "first": 90,
+  "perKill": 18
+ },
+ "Phosani's Nightmare": {
+  "first": 150,
+  "perKill": 30
+ },
+ "Obor": {
+  "first": 75,
+  "perKill": 15
+ },
+ "Phantom Muspah": {
+  "first": 50,
+  "perKill": 10
+ },
+ "Royal Titans": {
+  "first": 50,
+  "perKill": 10
+ },
+ "Sarachnis": {
+  "first": 50,
+  "perKill": 10
+ },
+ "Scorpia": {
+  "first": 50,
+  "perKill": 10
+ },
+ "Scurrius": {
+  "first": 25,
+  "perKill": 5
+ },
+ "Skotizo": {
+  "first": 125,
+  "perKill": 25
+ },
+ "Spindel": {
+  "first": 50,
+  "perKill": 10
+ },
+ "Tempoross": {
+  "first": 100,
+  "perKill": 20
+ },
+ "Theatre of Blood: Entry": {
+  "first": 500,
+  "perKill": 100
+ },
+ "Theatre of Blood": {
+  "first": 600,
+  "perKill": 120
+ },
+ "Theatre of Blood: Hard": {
+  "first": 900,
+  "perKill": 180
+ },
+ "Thermonuclear smoke devil": {
+  "first": 50,
+  "perKill": 10
+ },
+ "Tombs of Amascut: Entry": {
+  "first": 500,
+  "perKill": 100
+ },
+ "Tombs of Amascut": {
+  "first": 600,
+  "perKill": 120
+ },
+ "Tombs of Amascut: Expert": {
+  "first": 750,
+  "perKill": 150
+ },
+ "TzKal-Zuk": {
+  "first": 500,
+  "perKill": 100
+ },
+ "TzTok-Jad": {
+  "first": 250,
+  "perKill": 50
+ },
+ "Venenatis": {
+  "first": 50,
+  "perKill": 10
+ },
+ "Vardorvis": {
+  "first": 75,
+  "perKill": 15
+ },
+ "Vardorvis (Awakened)": {
+  "first": 175,
+  "perKill": 35
+ },
+ "Vet'ion": {
+  "first": 50,
+  "perKill": 10
+ },
+ "Vorkath": {
+  "first": 50,
+  "perKill": 10
+ },
+ "The Whisperer": {
+  "first": 75,
+  "perKill": 15
+ },
+ "The Whisperer (Awakened)": {
+  "first": 175,
+  "perKill": 35
+ },
+ "Wintertodt": {
+  "first": 100,
+  "perKill": 20
+ },
+ "Yama": {
+  "first": 75,
+  "perKill": 15
+ },
+ "Zalcano": {
+  "first": 50,
+  "perKill": 10
+ },
+ "Zulrah": {
+  "first": 100,
+  "perKill": 20
+ }
+}

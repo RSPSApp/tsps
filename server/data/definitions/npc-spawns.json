@@ -17108,7 +17108,7 @@
   {"level":0,"name":"Lord Marshal Brogan","x":2490,"y":2850,"id":7987},
   {"level":0,"name":"Altarkiz","x":2492,"y":2848,"id":7986,"wanderRadius":0},
   {"level":1,"name":"Lutwidge","x":2448,"y":2857,"id":8040,"wanderRadius":0},
-  {"level":1,"name":"Primula","x":2454,"y":2853,"id":7953},
+  {"level":1,"name":"Primula","x":2454,"y":2853,"id":7953,"wanderRadius":2},
   {"level":2,"name":"Jack","x":2448,"y":2847,"id":8037},
   {"level":2,"name":"Erdan","x":2463,"y":2847,"id":7952},
   {"level":2,"name":"Diana","x":2466,"y":2846,"id":8036},

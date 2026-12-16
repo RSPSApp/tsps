@@ -5822,6 +5822,67 @@ test('7455 Hotfoot: actual Fishing delivery counts accepted cooked swordfish, in
   assert.equal(done(noRecipe,task),false,'no cooked recipe is no cooked swordfish');
 });
 
+test("Hotfoot: its cooked fish count as food cooked (Successfully Cook 5), never toward a place's or a worn item's task", (t) => {
+  const Fishing = require("../plugins/skills/Fishing.plugin");
+  const Tasks = require("../plugins/modes/leaguetasks/Common.LeagueTasks");
+  const f = pactsCharacter(t, [1666, 3136, 0], [21, 5]); // Varlamore and Morytania (Darkmeyer, Port Phasmatys)
+  f.player.setAttribute("league:relics", { 1: 1 });
+  const equipment = f.player.getEquipment();
+  equipment.setItem(core.Equipment.FEET_SLOT, new core.Item(core.ItemIdentifiers.SEARING_BOOTS));
+  // Levels past every task's requirement, so only the boots' rule keeps a task open.
+  for (const skill of [core.Skill.COOKING, core.Skill.FISHING]) {
+    f.player.getSkillManager().setMaxLevel(skill, 99);
+    f.player.getSkillManager().setCurrentLevel(skill, 99);
+  }
+  const progress = (id) => (f.player.getAttribute("league:task-progress") ?? {})[id] ?? 0;
+  for (let i = 0; i < 5; i++) Fishing.giveCatch(f.player, item("Raw shrimps"), 1, 10);
+  assert.equal(f.player.getInventory().getAmount(item("Shrimps")), 5, "the boots cook the catch");
+  assert.ok(done(f, "successfully-cook-5-pieces-of-food"), `five cooked by the boots: ${JSON.stringify(f.player.getAttribute("league:task-progress"))}`);
+  // Darkmeyer: the sharks count toward Cook 100 Sharks, not Cook 20 Sharks in Darkmeyer.
+  const darkmeyer = [3630, 3396];
+  assert.ok(Tasks.inPlace("darkmeyer-city", ...darkmeyer));
+  f.player.setLocation(new core.Location(...darkmeyer, 0));
+  Fishing.giveCatch(f.player, item("Raw shark"), 1, 110);
+  assert.equal(progress("cook-100-sharks"), 1, "a shark cooked by the boots");
+  assert.equal(progress("cook-20-sharks-in-darkmeyer"), 0, "not a place's task");
+  // An apron worn: the boots do not cook "with an apron".
+  equipment.setItem(core.Equipment.BODY_SLOT, new core.Item(item("White apron")));
+  Fishing.giveCatch(f.player, item("Raw shrimps"), 1, 10);
+  assert.ok(!done(f, "cook-something-with-an-apron"), "not a worn item's task");
+});
+
+test("Hotfoot: mined iron comes as a steel bar (Smelt a Steel Bar) and still counts as iron ore mined, not Port Phasmatys' bar", async (t) => {
+  const f = pactsCharacter(t, [1666, 3136, 0], [21, 5]); // Varlamore and Morytania (Darkmeyer, Port Phasmatys)
+  f.player.setAttribute("league:relics", { 1: 1 });
+  f.player.getEquipment().setItem(core.Equipment.FEET_SLOT, new core.Item(core.ItemIdentifiers.SEARING_BOOTS));
+  const skills = f.player.getSkillManager();
+  for (const skill of [core.Skill.MINING, core.Skill.SMITHING]) {
+    skills.setMaxLevel(skill, 99);
+    skills.setCurrentLevel(skill, 99);
+  }
+  f.player.getInventory().add(new core.Item(item("Rune pickaxe")), true);
+  const [x, y] = [1666, 3136];
+  core.RegionManager.loadMapFiles(x, y);
+  const rock = new core.GameObject(core.CacheDefinitions.getLocId("ironrock2"), new core.Location(x + 1, y, 0), 10, 0, null);
+  core.ObjectManager.register(rock, true);
+  t.after(() => core.ObjectManager.deregister(rock, true));
+  t.mock.method(Math, "random", () => 0);
+  await send(f, { type: "object_option", id: rock.getId(), x: x + 1, y, action: "Mine" }, 12);
+  assert.ok(f.player.getInventory().getAmount(item("Steel bar")) > 0, `the boots smelt iron into steel: ${f.messages}`);
+  assert.equal(f.player.getInventory().getAmount(item("Iron ore")), 0);
+  assert.ok(done(f, "smelt-a-steel-bar"), "Smelt a Steel Bar");
+  assert.ok((f.player.getAttribute("league:task-progress") ?? {})["mine-50-iron-ore"] > 0, "the ore still counts as mined");
+  // A bar the boots make in Port Phasmatys is not Port Phasmatys' smelted bar.
+  const Tasks = require("../plugins/modes/leaguetasks/Common.LeagueTasks");
+  const port = [3689, 3520];
+  assert.ok(Tasks.inPlace("port-phasmatys", ...port));
+  f.player.setLocation(new core.Location(...port, 0));
+  PM.createApi("HotfootPortPhasmatys").emitCustomEvent("skills:produced", { player: f.player, skill: core.Skill.SMITHING, itemId: item("Steel bar"), amount: 1, xp: 17.5, kind: "hotfoot" });
+  assert.ok(!done(f, "smelt-a-steel-bar-in-port-phasmatys"), "not a place's task");
+  PM.createApi("SmeltPortPhasmatys").emitCustomEvent("skills:produced", { player: f.player, skill: core.Skill.SMITHING, itemId: item("Steel bar"), amount: 1, xp: 17.5, kind: "smelt" });
+  assert.ok(done(f, "smelt-a-steel-bar-in-port-phasmatys"), "a furnace's bar there still counts");
+});
+
 test("7455 Ent trail: walking over the reported pair grants task credit and activates the perk", async (t) => {
   const first = [1369, 3344];
   const second = [1367, 3342];

@@ -37,7 +37,8 @@ const llmChat = {
         ctx.log?.(`llm_chat: ${answer.status}${answer.error ? `: ${answer.error}` : ""}`);
         continue;
       }
-      const line = answer.text.replace(/^["']|["']$/g, "").trim().slice(0, 80);
+      // What a player can type in the chatbox: printable Latin-1, no emoji.
+      const line = answer.text.replace(/[^\x20-\x7e\xa0-\xff]/g, "").replace(/^["'\s]+|["'\s]+$/g, "").slice(0, 80);
       if (line) S.write.say(line);
     }
   },

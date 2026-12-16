@@ -160,16 +160,49 @@ test("a Blood spell heals a quarter of its roll, though the target had less heal
 test("a Blood Barrage heals from each victim's own roll, each rounded down", (t) => {
   multicombat(t);
   const p = caster(t, 30);
-  const [target, bystander] = bats(t, p, 2);
+  const [target, ...bystanders] = bats(t, p, 4);
   const spell = core.CombatSpells.BLOOD_BARRAGE;
   const roll = spell.maximumHit();
+  // Four quarters of a roll that 4 doesn't divide fall short of a quarter of the four rolls together.
+  assert.notEqual(roll % 4, 0, "a roll whose quarter rounds down");
   target.setHitpoints(3);
-  assert.ok(bystander.getHitpoints() >= roll, "the bystander takes the whole roll");
+  for (const bystander of bystanders) assert.ok(bystander.getHitpoints() >= roll, "a bystander takes the whole roll");
   p.getCombat().setCastSpell(spell);
   const hits = CombatFactory.MAGIC_COMBAT.hits(p, target);
-  assert.deepEqual(hits.map((hit) => hit.getTarget()), [target, bystander]);
-  assert.deepEqual(hits.map((hit) => hit.getTotalDamage()), [3, roll], "3 dealt to the target, the whole roll to the bystander");
-  assert.equal(p.getHitpoints(), 30 + 2 * Math.floor(roll / 4), `floor(${roll} / 4) for each victim, the nearly dead one too`);
+  assert.deepEqual(hits.map((hit) => hit.getTarget()), [target, ...bystanders]);
+  assert.deepEqual(hits.map((hit) => hit.getTotalDamage()), [3, roll, roll, roll], "3 dealt to the target, the whole roll to each bystander");
+  assert.equal(p.getHitpoints(), 30 + 4 * Math.floor(roll / 4),
+    `floor(${roll} / 4) for each of the four victims, the nearly dead one too, not floor(${4 * roll} / 4) for all four`);
+});
+
+let immunityHook = false;
+test("a target immune to the spell's damage still heals the caster for the roll", (t) => {
+  // Wiki (Blood Barrage): a target "immune to damage from the spell ... will still heal for the amount of damage it
+  // would have done". Content zeroes such a hit when it lands (onNpcHitModify: the Desert Treasure II totems,
+  // Surok's warriors), after the cast has taken the heal from the roll.
+  if (!immunityHook) {
+    PluginManager.createApi("AncientStatusDeathImmunity").onNpcHitModify(({ npc, hit }) => {
+      if (!npc?.__ancientStatusDeathImmune) return;
+      for (const damage of hit.getHits()) damage.setDamage(0);
+      hit.updateTotalDamage?.();
+    });
+    immunityHook = true;
+  }
+  multicombat(t);
+  const spell = core.CombatSpells.BLOOD_BLITZ;
+  const roll = spell.maximumHit();
+  for (const immune of [false, true]) {
+    const p = caster(t, 40);
+    const [target] = bats(t, p, 1);
+    target.__ancientStatusDeathImmune = immune;
+    const health = target.getHitpoints();
+    const [hit] = cast(p, spell, target);
+    assert.equal(p.getHitpoints(), 40 + Math.floor(roll / 4), `healed at the cast, from the ${roll} rolled`);
+    CombatFactory.executeHit(hit);
+    target.getCombat().getHitQueue().process(1);
+    assert.equal(target.getHitpoints(), immune ? health : health - roll, immune ? "the hit lands for 0" : "an ordinary target takes the roll");
+    assert.equal(p.getHitpoints(), 40 + Math.floor(roll / 4), "the heal stands");
+  }
 });
 
 let healPlugins = false;

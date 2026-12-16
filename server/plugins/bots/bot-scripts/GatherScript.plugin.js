@@ -34,7 +34,17 @@ const gather = {
           }
           return undefined;
         }
-        await ctx.runScript("bank_items", { ...(params.bank ? { bank: params.bank } : {}), keep: sdk.read.getInventory().map((i) => i.name).filter(kept) });
+        // Walk to the bank tile (when given), open a bank as a player does, deposit all but the kept items.
+        if (params.bank) {
+          const walked = await sdk.actions.walkTo(params.bank.x, params.bank.y, 2);
+          if (!walked.success) throw new Error(`Could not reach the bank: ${walked.message}`);
+        }
+        const opened = await sdk.actions.openBank();
+        if (!opened.success) throw new Error(`Could not open a bank: ${opened.message}`);
+        for (const name of new Set(sdk.read.getInventory().map((item) => item.name))) {
+          if (!kept(name)) await sdk.actions.depositItem(name, -1);
+        }
+        await sdk.actions.closeBank();
         log(`Banked trip ${ctx.state.gatherTrips}`);
         return undefined;
       },

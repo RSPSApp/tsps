@@ -801,7 +801,7 @@ test("alching the room's items pays this turn's value in arena coins; the free o
   assert.equal(elsewhere.allowed, false);
 });
 
-test('the Coin Collector: a point per 100 (the rest a chance of one more), 2 XP a coin, and a real coin per 10 paid on leaving', () => {
+test("the Coin Collector: a point per 100 (the rest a chance of one more), 2 XP a coin, and the Wiki's 10 real coins per 100 of the trip, paid on leaving", () => {
   const [x, y, z] = playgroundTile();
   const { items } = Common.ids;
   const banked = [];
@@ -815,23 +815,23 @@ test('the Coin Collector: a point per 100 (the rest a chance of one more), 2 XP 
   assert.deepEqual(player.xp, [1144]);
   assert.equal(Common.points(player, 'alchemist'), 5);
   assert.deepEqual(effects.sounds, [2114], 'rsprox 1757 t17820: coins_jingle_1');
-  assert.deepEqual(player.boxes, ["You've just deposited 572 coins, earning you 5 Alchemist Pizazz Points and 1,144 magic XP. So far you're taking 57 coins as a reward when you leave!"],
-    'rsprox 1757 t17820 (48 points and 36,608 XP there, a Leagues V world)');
+  assert.deepEqual(player.boxes, ["You've just deposited 572 coins, earning you 5 Alchemist Pizazz Points and 1,144 magic XP. So far you're taking 50 coins as a reward when you leave!"],
+    "rsprox 1757 t17820's box (48 points, 36,608 XP and 57 coins there, a Leagues V world); the coins are the Wiki's 10 per 100");
   player.items.set(items.arenaCoins, 1033);
   assert.equal(Alchemists.depositCoins(player, () => 0.2), 11, 'the 33% chance taken');
   assert.equal(player.boxes.at(-1), "You've just deposited 1,033 coins, earning you 11 Alchemist Pizazz Points and 2,066 magic XP. So far you're taking 160 coins as a reward when you leave!",
-    'rsprox 1757 t18048: 57, then 160 after 1,033 more');
+    "rsprox 1757 t18048: 160 after 1,033 more, as the Wiki's rule gives for the trip's 1,605");
   assert.equal(Alchemists.payReward(player), 160);
   assert.deepEqual(banked, [[items.coins, 160]]);
   assert.deepEqual(player.messages, ["You've been awarded 160 coins straight into your bank as a reward!"], 'rsprox 1757 t18062');
   assert.equal(Alchemists.payReward(player), 0, 'paid once');
-  for (const coins of [15, 15]) {
+  for (const coins of [60, 60]) {
     player.items.set(items.arenaCoins, coins);
     Alchemists.depositCoins(player, () => 0.9);
   }
-  assert.match(player.boxes.at(-1), /So far you're taking 3 coins as a reward when you leave!$/, 'a coin per 10 of the trip: 15 and 15 make 3');
-  assert.equal(Alchemists.payReward(player), 3);
-  assert.deepEqual(banked.at(-1), [items.coins, 3]);
+  assert.match(player.boxes.at(-1), /So far you're taking 10 coins as a reward when you leave!$/, 'counted over the trip: 60 and 60 make a 100');
+  assert.equal(Alchemists.payReward(player), 10);
+  assert.deepEqual(banked.at(-1), [items.coins, 10]);
   ironmanMode = 'ultimate';
   const uim = fakePlayer(x, y, z);
   uim.items.set(items.arenaCoins, 100);

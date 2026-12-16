@@ -20,8 +20,7 @@
  */
 const Common = require("./Common.MageTrainingArena");
 
-/** The real coins earned this trip, paid on leaving (kept over a logout). */
-/** The trip's coins paid in; its reward is a real coin per 10 of them, rounded once over the trip. */
+/** The trip's coins paid in, kept over a logout: its reward is counted on them once, paid on leaving. */
 const COINS_DEPOSITED_ATTRIBUTE = "mage-training-arena:alchemist-coins-deposited";
 
 const playground = {
@@ -198,7 +197,7 @@ function depositCoins(player, random = Math.random, box = true) {
   const xp = Common.gainMagicXp(player, coins * alchemists.depositXp);
   const deposited = (Number(player.getAttribute(COINS_DEPOSITED_ATTRIBUTE)) || 0) + coins;
   player.setAttribute(COINS_DEPOSITED_ATTRIBUTE, deposited);
-  const owed = Math.floor(deposited / alchemists.coinsPerRewardCoin);
+  const owed = rewardFor(deposited);
   player.getPacketSender().sendSoundEffect(alchemists.depositSound, 1, 0, 255);
   if (box) {
     const { formatNumber } = Common;
@@ -208,9 +207,18 @@ function depositCoins(player, random = Math.random, box = true) {
   return points;
 }
 
+/**
+ * The real coins a trip's deposits earn: the Wiki's 10 for each whole 100, counted over the trip.
+ * rsprox 1757, a Leagues V world, promised a coin per 10 (57 for 572); the Wiki outranks it.
+ */
+function rewardFor(deposited) {
+  const { coinsPerPoint, coinsBack } = Common.data.alchemists;
+  return Math.floor(deposited / coinsPerPoint) * coinsBack;
+}
+
 /** On leaving: the trip's real coins, and the line when the bank took them (rsprox 1757 t18062). */
 function payReward(player) {
-  const owed = Math.floor((Number(player.getAttribute(COINS_DEPOSITED_ATTRIBUTE)) || 0) / Common.data.alchemists.coinsPerRewardCoin);
+  const owed = rewardFor(Number(player.getAttribute(COINS_DEPOSITED_ATTRIBUTE)) || 0);
   player.setAttribute(COINS_DEPOSITED_ATTRIBUTE, 0);
   if (owed <= 0) return 0;
   const banked = payCoins(player, owed);

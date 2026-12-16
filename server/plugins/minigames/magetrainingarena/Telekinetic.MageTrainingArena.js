@@ -397,7 +397,13 @@ function defineArea() {
     postEnter(mobile) {
       if (!mobile?.isPlayer?.()) return;
       const player = mobile.getAsPlayer();
-      if (sessionOf(player)) sendOverlay(player);
+      // The portal starts the maze before moving the player in. A player here without one (saved
+      // inside before this rule, or by an autosave before a crash) wakes in the hall (Wiki).
+      if (!sessionOf(player)) {
+        player.moveTo(Common.toLocation(Common.data.lobby.arrive));
+        return;
+      }
+      sendOverlay(player);
     }
 
     /** Wiki: teleporting out of the arena's rooms is not allowed. */

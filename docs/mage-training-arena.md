@@ -21,7 +21,9 @@ records the sources and the parts that are implemented; the code is
   Observe options, the statue's slide, the completion graphics and sounds, and the room HUD; the
   other rooms' sections give their messages, message boxes and sounds (ticks 17466-18251, cited
   in the data file). It is a Leagues V world, so its point and XP messages carry the league
-  multiplier (8 times the points, 32 times the XP); the base values below are the Wiki's.
+  multiplier (8 times the points, 32 times the XP); the base values below are the Wiki's. Where
+  1757 differs from the Wiki otherwise (the Alchemists' reward coins), the Wiki's value is used,
+  since a recording from another mode ranks below it (`server/docs/agents/sources.md`).
 - The Wiki's ten [Telekinetic Theatre solution maps](https://oldschool.runescape.wiki/w/Mage_Training_Arena/Telekinetic_Theatre)
   and their tile markers supplied the start/goal/player-position data for the five mazes the
   capture does not visit.
@@ -32,7 +34,7 @@ records the sources and the parts that are implemented; the code is
 | --- | --- | --- | --- |
 | Telekinetic Theatre | Magic 33 | 2 Telekinetic points + 250 XP per maze; every fifth: 8 points, 1,000 XP, 10 law runes, full run energy | Implemented |
 | Enchanting Chamber | Magic 7 | Enchantment points by spell level, doubled on every tenth shape and for dragonstones; orbs pay runes on leaving | Implemented |
-| Alchemists' Playground | Magic 21, no coins or coin pouches carried | Alchemist points per 100 arena coins and 2 XP per coin; a real coin per 10 deposited, paid on leaving | Implemented |
+| Alchemists' Playground | Magic 21, no coins or coin pouches carried | Alchemist points per 100 arena coins and 2 XP per coin; 10 real coins per 100 deposited over the trip, paid on leaving | Implemented |
 | Creature Graveyard | Magic 15, no fruit or bones the spells turn into fruit | Graveyard points per 16 fruit; a rune per point on leaving | Implemented |
 
 No room lets a clue scroll or casket in (Wiki), nor a scroll box, which is clue scrolls in a box.
@@ -85,9 +87,9 @@ The room HUD is cache interface 198: component 6 is the Telekinetic point total 
   line. A full pack gets "You have no free space to hold any more items." (105).
 - The Coin Collector takes every arena coin with coins_jingle_1 (2114): an Alchemist point per
   100 (the rest a chance of one more) and 2 Magic XP a coin. Its message box gives the points,
-  the XP and the reward so far, a real coin per 10 deposited, rounded once over the trip: 1757
-  promises 57 for 572 coins and 160 after 1,033 more, where the Wiki's 10 per 100 would give 50
-  and 150.
+  the XP and the reward so far: the Wiki's 10 real coins per 100 deposited, counted over the
+  trip. 1757 promises a coin per 10 instead, 57 for 572 coins and then 160 after 1,033 more,
+  where the Wiki's rule gives 50 and then 160 for the trip's 1,605.
 - Leaving pays the arena coins in without the box, takes the room's items and coins without a
   word, and pays the reward: "You've been awarded 160 coins straight into your bank as a
   reward!" An Ultimate Ironman gets them in the pack (Wiki), with no line.
@@ -119,6 +121,8 @@ The room HUD is cache interface 198: component 6 is the Telekinetic point total 
   player to the hall. A Creature Graveyard death also costs 10 Graveyard points (down to zero).
 - Enchanting, Alchemy and Graveyard keep their room items and progress over a logout; the
   Telekinetic Theatre does not, and a player who logs out there wakes in the entrance hall (Wiki).
+  So does a player found there without a maze: one saved inside before this rule, or by an
+  autosave before a crash.
 - Teleports out of the four rooms are refused (Wiki), without a line, as in the other minigames
   that refuse them; the exit portals are the way out.
 - The rooms' entry lines are 1757's: the Telekinetic Theatre's and the Alchemists' Playground's
@@ -138,7 +142,9 @@ No capture or Wiki transcript gives these, so they are best guesses:
 - Bones to Bananas' sound (the Wiki's list gives 114 for both spells) and the female hit sounds;
 - whether a clue bottle, nest or geode keeps a player out (the Wiki names clue scrolls and
   caskets, and these aren't one until opened, so they are let in);
-- whether the reward coins round per deposit or once over the trip (1757's two deposits give
-  the same totals either way; we round over the trip, as "a coin per 10 deposited" reads);
+- live's reward coins in a normal world: the Wiki gives 10 per 100 and 1757, a Leagues V world,
+  promised a coin per 10. We follow the Wiki, counted over the trip: the Wiki doesn't say whether
+  a deposit's remainder carries over, and 1757's final 160 matches the trip count (per deposit it
+  would be 150);
 - whether a chatbox other than the deposit's message box holds off the bones (the Wiki names
   only that one, so here none does).

@@ -54,10 +54,10 @@ function click(p, { objectId = 1, name, option = "Enter" }) {
   PM.emitObjectInteraction(event);
   return { handled: event.handled, sent };
 }
-function talk(p, name) {
+function talk(p, name, npcId = 1) {
   const sent = [];
   p.sendMessage = (m) => sent.push(m);
-  const event = { player: p, npc: { getDefinition: () => ({ getName: () => name }) }, definition: { getName: () => name }, npcId: 1, npcIndex: 1, clickType: 1, location: { x: 3200, y: 3200, z: 0 }, handled: false };
+  const event = { player: p, npc: { getDefinition: () => ({ getName: () => name }) }, definition: { getName: () => name }, npcId, npcIndex: 1, clickType: 1, location: { x: 3200, y: 3200, z: 0 }, handled: false };
   PM.emitNpcInteraction(event);
   return { handled: event.handled, sent };
 }
@@ -67,4 +67,11 @@ test("no minigame is closed in the ordinary world, whatever the profile", (t) =>
   assert.deepEqual(click(p, { name: "Soul Wars Portal" }).sent.filter((m) => m === MESSAGE), []);
   assert.deepEqual(talk(p, "Dominic Onion").sent.filter((m) => m === MESSAGE), []);
   assert.deepEqual(talk(p, "Honest Jimmy").sent.filter((m) => m === MESSAGE), []);
+});
+
+test("Fight Pits' door, the Volcanic Mine entrance and Pete are not refused in the ordinary world", (t) => {
+  const p = character(t);
+  assert.deepEqual(click(p, { name: "Hot vent door", objectId: core.ObjectIdentifiers.HOT_VENT_DOOR_3 }).sent.filter((m) => m === MESSAGE), []);
+  assert.deepEqual(click(p, { name: "Hole", objectId: 31031 }).sent.filter((m) => m === MESSAGE), []);
+  assert.deepEqual(talk(p, "Petrified Pete", 7776).sent.filter((m) => m === MESSAGE), []);
 });

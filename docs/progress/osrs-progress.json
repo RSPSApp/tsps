@@ -17406,7 +17406,7 @@
               "steps": [
                 "buildJournal: return stage-specific lines naming the next objective, matching buildJournal in server/plugins/quests/quests/DragonSlayer.Quest.js.",
                 "Apply rewards once through registerQuest: 2 quest points, 6,000 Prayer, 3,000 Crafting and 2,000 Construction XP, the Barrelchest anchor, the Prayer book and the blessed lamp. Let quest.complete(player) handle quest points, jingle and the completion scroll.",
-                "Post-quest: the Barrelchest anchor repair, the Harmony Island Teleport and the Nightmare Zone Barrelchest. Implement any access/teleport it grants without adding feature methods to PluginManager."
+                "Post-quest: the Harmony Island Teleport and the Nightmare Zone Barrelchest. Implement any access/teleport it grants without adding feature methods to PluginManager."
               ],
               "acceptanceCriteria": [
                 "The completion scroll, quest list and quest points update immediately on completion.",

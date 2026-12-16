@@ -24,6 +24,7 @@ module.exports = {
       require("./sigils/Attune.Sigils")(api);
       require("./sigils/Death.Sigils")(api);
     }
+    if (Deadman.includes("SigilEffects", api)) require("./sigils/Effects.Sigils")(api);
     if (Deadman.includes("SigilDrops", api)) require("./sigils/Drops.Sigils")(api);
   },
 };

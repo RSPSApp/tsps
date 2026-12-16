@@ -21,11 +21,11 @@ function hooks(iteration) {
 test("permanent gets no sigil hooks at all, and no Skull Store", () => {
   assert.deepEqual(hooks("permanent"), []);
   assert.deepEqual(hooks(undefined), [], "the default iteration is permanent");
-  for (const unit of ["SigilAttune", "SigilDrops", "Skull", "Points"]) assert.equal(Common.includes(unit, { getPluginConfig: config("permanent") }), false, unit);
+  for (const unit of ["SigilAttune", "SigilDrops", "Skull", "Points", "SigilEffects"]) assert.equal(Common.includes(unit, { getPluginConfig: config("permanent") }), false, unit);
 });
 
 test("each sigil unit loads in its own iterations only", () => {
-  const expected = { SigilAttune: ["armageddon", "annihilation"], SigilDrops: ["reborn", "apocalypse", "armageddon"], Skull: ["annihilation"], Points: ["annihilation"] };
+  const expected = { SigilAttune: ["armageddon", "annihilation"], SigilDrops: ["reborn", "apocalypse", "armageddon"], Skull: ["annihilation"], Points: ["annihilation"], SigilEffects: ["armageddon", "annihilation"] };
   for (const [unit, on] of Object.entries(expected)) {
     const got = Object.keys(Common.ITERATIONS.iterations).filter((id) => Common.includes(unit, { getPluginConfig: config(id) }));
     assert.deepEqual(got.sort(), [...on].sort(), unit);

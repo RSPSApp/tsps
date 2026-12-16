@@ -127,6 +127,12 @@ The free starting sigil (`deadman:grant-starter-sigil`) does not sell back. The 
 | Porcupine | 5M | Attackers take 4 recoil damage | 15 seconds | 60 seconds |
 | Finality | 7.5M | Your next special attack is guaranteed to hit | 12 seconds | 30 seconds |
 
+## Built effects
+
+`sigils/Effects.Sigils.js` (through the combat damage hook; an attuned sigil held in the inventory or bank is active): Consistency +1 on every landed hit,
+Aggression +10% dealt and +5% taken, Resistance 25% and Titanium 60% less damage from monsters (not from players). Accuracy, defence-roll,
+regeneration, speed, Restoration, Pious Protection, Rampage, the starter sigils' procs and the activated sigils are not built yet.
+
 ## Coming later
 
 - **Onslaught** and **Augmented Thrall** exist as items but don't do anything yet, so they don't drop and aren't sold.

@@ -1,8 +1,8 @@
 "use strict";
 
 const PvpEffects = require("./PvpEffects.BotScripts");
-const { isF2pKit } = require("./PvpKits.BotScripts");
-const { server, tileDistance } = require("./Game.BotScripts");
+const { isF2pKit, VENGEANCE_RUNES } = require("./PvpKits.BotScripts");
+const { server, data, tileDistance } = require("./Game.BotScripts");
 
 const PROFILE_VENGEANCE_USE_CHANCE = Object.freeze({
   novice: 0.34,
@@ -98,6 +98,15 @@ class PvpVengeanceNode {
       return { handled: false, status: "running" };
     }
 
+    // A refused cast for missing runes or Magic level interrupts the current attack.
+    if (S.level(player, "magic") < 94 || S.maxLevel(player, "defence") < 40) return { handled: false, status: "running" };
+    if (!pvp.ownGear) {
+      const inventory = S.inventory(player);
+      if (!Object.entries(VENGEANCE_RUNES).every(([key, amount]) =>
+        inventory.some(entry => entry?.id === data().items[key] && entry.amount >= amount))) {
+        return { handled: false, status: "running" };
+      }
+    }
     PvpEffects.castSelf(player, "Vengeance");
     if (S.hasVengeance(player)) {
       pvp.lastVengeanceAt = nowMs;

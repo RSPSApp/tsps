@@ -79,6 +79,11 @@ const pvpFighter = {
     if (area) {
       state.roaming = state.roaming ?? {};
       state.roaming.roamBounds = { id: state.pvp.hotspotId, minX: area.minX, maxX: area.maxX, minY: area.minY, maxY: area.maxY, z: area.z ?? 0 };
+    } else if (state.home) {
+      // The plan maintains a roaming population per 64-tile map square.
+      const { x, y, z } = state.home;
+      const minX = x & ~63, minY = y & ~63;
+      state.roaming.roamBounds = { minX, maxX: minX + 63, minY, maxY: minY + 63, z: z ?? 0 };
     }
   },
   // Once it is in the world, before its first turn: it puts its kit on, so it does not start its

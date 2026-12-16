@@ -398,7 +398,25 @@ test("a standard PvP bot activates an offensive prayer alongside Smite", () => {
 test("both hybrid kits that can start with a rune crossbow have bolts equipped at login", () => {
   const { stateKitSetup } = require("../plugins/bots/bot-scripts/pvp/PvpLoadoutPolicy.BotScripts");
   for (const kitId of ["ancients_hybrid", "anti_pk_whip"]) {
-    const setup = stateKitSetup({ pvp: { kitId, profileId: "standard" } });
+    const state = { pvp: { kitId, profileId: "standard" } };
+    const setup = stateKitSetup(state);
+    assert.ok(setup.equipment.some(([id]) => id === state.pvp.generatedPrimaryWeaponId), kitId);
     assert.ok(setup.equipment.some(([id, amount]) => id === I().DRAGONSTONE_BOLTS_E_ && amount > 0), kitId);
+  }
+});
+
+test("a Lunar PvP bot can actually cast Vengeance from its starting inventory", () => {
+  const { stateKitSetup } = require("../plugins/bots/bot-scripts/pvp/PvpLoadoutPolicy.BotScripts");
+  const bot = fighter("lunar");
+  try {
+    const setup = stateKitSetup({ pvp: { kitId: "zerker_venge_ags", profileId: "standard" } });
+    assert.equal(setup.spellbook, "lunar");
+    assert.equal(setup.inventory.length, 28);
+    bot.setSpellbook(MagicSpellbook.LUNAR);
+    setup.inventory.forEach(([id, amount], slot) => bot.getInventory().set(slot, new core.Item(id, amount)));
+    asTurn(playerServer(bot), () => Effects.castSelf(bot, "Vengeance"));
+    assert.ok(bot.hasVengeanceReturn(), bot.said.join(", "));
+  } finally {
+    cleanup([bot]);
   }
 });

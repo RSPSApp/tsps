@@ -138,7 +138,10 @@ function pickKit(options, rng = Math.random) {
   return kits[kits.length - 1];
 }
 
+const VENGEANCE_RUNES = Object.freeze({ ASTRAL_RUNE: 4, EARTH_RUNE: 10, DEATH_RUNE: 2 });
+
 module.exports = {
+  VENGEANCE_RUNES,
   KIT_DEFINITIONS,
   STAT_NAMES,
   eligibleKits,

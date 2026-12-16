@@ -3,7 +3,7 @@
 const { server, data } = require("./Game.BotScripts");
 const Briefing = require("../Briefing.BotScripts");
 const { getPvpProfile, drawKit } = require("./PvpAssignment.BotScripts");
-const { KIT_DEFINITIONS, getKit, kitStats, kitStyle } = require("./PvpKits.BotScripts");
+const { KIT_DEFINITIONS, VENGEANCE_RUNES, getKit, kitStats, kitStyle } = require("./PvpKits.BotScripts");
 const { SPEC_WEAPON_IDS } = require("./PvpCombatRuntimeCache.BotScripts");
 
 const BOT_LOADOUT_DEFINITIONS = KIT_DEFINITIONS;
@@ -247,6 +247,12 @@ function buildConfiguredInventory(definition, magicPackage) {
   // Switches are worn mid-fight, so a pool only offers gear the build can wear, as equipment does.
   const wearable = (id) => (data().item(id)?.equipSlot ?? -1) < 0 || data().canWearWithStats(definition.stats, id);
   const inventory = [];
+  // Reserve three slots before filling with food, enough for four casts of Vengeance.
+  if (definition.spellbook === "LUNAR" && definition.stats[6] >= 94 && definition.stats[1] >= 40) {
+    for (const [key, amount] of Object.entries(VENGEANCE_RUNES)) {
+      inventory.push(item(itemId(key, "Vengeance"), amount * 4));
+    }
+  }
   for (const spec of definition.inventory ?? []) {
     const repeat = typeof spec === "object" && !Array.isArray(spec)
       ? Number(spec?.repeat ?? 1)
@@ -378,6 +384,7 @@ function stateKitSetup(state, adjustKit) {
   adjustKit?.({ data: data(), home: state.home }, generated.kit);
   emptySlots(generated.kit, state.pvp.emptySlots);
   state.pvp.kitId = generated.kitId;
+  recordKit(state, generated);
   // Login supplies this kit. Loading a preset on the first turn would overwrite it.
   state.pvp.loadoutPending = false;
   const names = ["attack", "defence", "strength", "hitpoints", "ranged", "prayer", "magic"];
@@ -392,9 +399,10 @@ function stateKitSetup(state, adjustKit) {
 }
 
 /** What the script reads of its kit (its style, its main and special weapons and their ammunition), from the assignment. */
-function recordKit(state) {
-  if (!state?.pvp?.kitId || state.pvp.kitRecorded === state.pvp.kitId) return;
-  const generated = buildGeneratedKit(null, state);
+function recordKit(state, generated = null) {
+  if (!state?.pvp?.kitId || (!generated && state.pvp.kitRecorded === state.pvp.kitId)) return;
+  // Login already rolled the gear. Rolling again can select a switch the bot never received.
+  generated ??= buildGeneratedKit(null, state);
   if (!generated?.kit) return;
   const slots = data().slots;
   const { equipment, inventory } = generated.kit;

@@ -259,7 +259,8 @@ const taking = new WeakSet();
 
 /**
  * `npc-drops:placed`: the owner's minion takes the piles worth the threshold, through the ground pickup path so a
- * second looting bag, the herb sack, gem bag and seed box and an Ironman's limits apply as to any pickup. Runs after
+ * second looting bag and an Ironman's limits apply, and (noting off) the pickup hooks of the herb sack, gem bag and
+ * seed box see it first, as for any pickup. Runs after
  * every `npc-drops:generated` listener, so only real kill drops are looted and a plugin that claims a drop (a
  * chest, a corpse, Hespori, sea creatures) keeps it. What does not fit stays on the floor. Plugins load in path
  * order, so the bonecrusher and ash sanctifier (plugins/items) have already taken their bones and ashes:
@@ -273,7 +274,11 @@ function loot({ player, items }) {
     if (!definition || (definition.getGrandExchangeValue?.() ?? 0) < threshold) continue;
     taking.add(pile);
     try {
-      core.ItemOnGroundManager.transferToInventory(player, pile);
+      // Not noting: the pickup hooks (gem bag, herb sack, seed box) get the pile first, as a Take offers it.
+      const at = pile.getPosition();
+      const event = { player, groundItem: pile, groundItemId: pile.getItem().getId(), clickType: 1,
+        location: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false };
+      if (ruleOn(player, "noted") || !core.PluginManager.emitGroundItemPickup(event)) core.ItemOnGroundManager.transferToInventory(player, pile);
     } finally {
       taking.delete(pile);
     }

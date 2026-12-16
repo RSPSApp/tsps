@@ -2869,7 +2869,12 @@ test("Minion: its owner's placed kill drops worth the threshold are taken throug
   const lying = (owner) => core.World.getItems().filter((g) => g.getOwner() === owner.getUsername() && !g.isPendingRemoval());
   /** The kill's drops placed on the floor as dropFor does, then its `npc-drops:placed` event. */
   const kill = (owner, list) => {
-    const items = list.map(([id, amount]) => core.ItemOnGroundManager.registerLocation(owner, new core.Item(id, amount), owner.getLocation().clone()));
+    // As NpcDrops.placeDrops reports them: a drop that merged into an earlier stack is not the kill's pile.
+    const items = list.flatMap(([id, amount]) => {
+      const item = new core.Item(id, amount);
+      const pile = core.ItemOnGroundManager.registerLocation(owner, item, owner.getLocation().clone());
+      return pile.getItem() === item ? [pile] : [];
+    });
     emit("npc-drops:placed", { player: owner, npc: {}, npcId: 1, drops: [], items });
     return lying(owner).map((g) => g.getItem().getId());
   };
@@ -2901,6 +2906,26 @@ test("Minion: its owner's placed kill drops worth the threshold are taken throug
     player.setAttribute(rules.ITEMS_DISABLED_ATTRIBUTE, 0);
     for (let slot = 0; slot < 28; slot++) player.getInventory().setItem(slot, new core.Item(I.COINS, 1));
     assert.equal(kill(player, stacks()).length, 2, "no room: the drops stay");
+    clear(player);
+    // A stack the player dropped earlier merges with a kill's drop on the tile: the minion leaves it all.
+    player.getInventory().resetItems();
+    player.setAttribute(rules.NOTED_DISABLED_ATTRIBUTE, 1);
+    core.ItemOnGroundManager.registers(player, new core.Item(I.COINS, 1000));
+    kill(player, [[I.COINS, 5]]);
+    assert.equal(player.getInventory().getAmount(I.COINS), 0, "an earlier dropped stack is not looted");
+    assert.equal(lying(player).length, 1);
+    clear(player);
+    // Noting off: the pickup hooks are offered the pile first and may take it (a gem bag).
+    const offered = [];
+    t.mock.method(core.PluginManager, "emitGroundItemPickup", (event) => { offered.push(event.groundItemId); event.handled = true; return true; });
+    kill(player, [[I.RUNE_SCIMITAR, 1]]);
+    assert.deepEqual(offered, [I.RUNE_SCIMITAR], "offered to the pickup hooks");
+    assert.equal(player.getInventory().getAmount(I.RUNE_SCIMITAR), 0, "a hook that took it leaves the inventory alone");
+    clear(player);
+    player.setAttribute(rules.NOTED_DISABLED_ATTRIBUTE, 0);
+    offered.length = 0;
+    kill(player, [[I.RUNE_SCIMITAR, 1]]);
+    assert.deepEqual(offered, [], "noting on: the hooks are skipped");
     clear(player);
     for (const other of others(who)) {
       rules.minions.set(other, { npc: {}, ticksLeft: 100 });

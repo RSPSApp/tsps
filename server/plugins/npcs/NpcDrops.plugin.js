@@ -1367,7 +1367,9 @@ function placeDrops(player, drops, location, placement = {}) {
       ? item.getDefinition().isStackable()
       : false;
     if (stackable) {
-      placed.push(itemOnGroundManager.registerLocation(player, item, location, undefined, lifetime));
+      // A stackable drop merges into the player's own stack on that tile: only a pile the kill made is reported.
+      const pile = itemOnGroundManager.registerLocation(player, item, location, undefined, lifetime);
+      if (pile?.getItem?.() === item) placed.push(pile);
     } else {
       for (let i = 0; i < amount; i++) {
         placed.push(itemOnGroundManager.registerLocation(player, new Item(itemId, 1), location, undefined, lifetime));

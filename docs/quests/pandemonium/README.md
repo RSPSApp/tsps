@@ -19,8 +19,16 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
 
 ## Findings
 
-- **open** The raft gangplank's Board-previous does nothing; live boards the last boat with it
-  (rsprox 242 tick 3613). General Sailing, not this quest's code.
+- **fixed** Board-previous did nothing on any port's gangplank; live boards the last boat with it
+  (rsprox 242, 1002482 tick 3613).
+- **fixed** On Will and Anne's ship: Trim and Disembark did nothing, the sails and mast had only some
+  of the skiff's animations, and boarding put the camera on the ship instead of the player.
+- **fixed** The ship's position wasn't saved, and neither was having left it: a relog put the player
+  back aboard, away from the wreck.
+- **fixed** Only lowering the sails counted as arriving. Letting go of the helm at the wreck didn't,
+  and the hook then said to sail there. Stage 12 was stuck if the explanation was interrupted.
+- **open** The client draws the deck without its players and NPCs for one frame shortly after the sails
+  are set and after the helm is let go. The ship itself stays. Seen in a 10 fps clip; cause not traced.
 - **open** Live sends "You trim the sails, ..." on the spam channel; Sailing sends it as a game
   message. General Sailing.
 - **open** The dump has "notice boards found *in* various ports" (VOIS_P) where live says "*at*",
@@ -74,10 +82,22 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
 - **Ledger tables** (not in this world's maps; the quest places them): Port Sarim's 60322 at
   3028,3194 rotation 3 and the Pandemonium's 60324 at 3061,2985 rotation 1. Their access mask (27)
   leaves one side open, and live uses them from 3029,3194 (east) and 3060,2985 (west).
-- **Relog on the voyage** (ours; no capture relogs aboard): the ship is rebuilt at the start with the
-  player on deck, not at the helm, as an owned boat's login is. The HUD shows the helm step and
-  arrow; Navigate takes the helm and, if the sails were up before the relog, raises them again.
-  Rev 231 had the hook at (3,4) and the sails at (4,4); rev 235 the hook at (3,2).
+- **Start**: the ship starts at 3054.5,3193.5 in every rev 242 recording. The camera stays on the
+  player when boarding and moves to the ship when the helm is taken. Boarding plays sound 10754 and
+  says "You board the boat."; the sails' at-rest animations play the tick after.
+- **Animations**: the ship uses the skiff's set (`boatType` in `static-ships.json`) for its helm, mast,
+  sails and trim.
+- **Relog on the voyage** (ours; no capture relogs aboard): the ship is where it was left, stopped, with
+  the player on deck and the helm free, as an owned boat's login is. Beside the wreck it arrives. A
+  stage 12 or 14 save with no position gets one of live's stops, 3032,3039.75.
+- **Going ashore** (ours; no capture does it): the crew's "go back" and Disembark at Port Sarim both
+  fade to the dock beside Will and Anne, with no teleport animation. Anywhere else Disembark says the
+  boat isn't close enough. After that, a teleport or a death, a login stays ashore; Will and Anne
+  take the player aboard again, from the start before stage 12 and at the wreck from 12 on.
+- **At the wreck** (ours): however the ship stops within the arrival range counts as arriving. At stage
+  12 the hook, helm and sails replay the crew's explanation; at 14 the helm and sails give "Time for
+  some salvaging".
+- **Older decks**: rev 231 had the hook at (3,4) and the sails at (4,4); rev 235 the hook at (3,2).
 - **Intro HUD**: interface 345 on overlay_hud, opened on boarding (and at the shipyard), closed at
   Deploy (and at the shipyard portal). Clientscript 627 picks its text: 1 helm, 2 heading, 3 stop
   (sails set, and after each lull), 5 trim (gust), 6 boost (trimmed), 12 stop here, 0 at arrival,
@@ -123,6 +143,18 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
   at the delivery (100 XP) and level 5 at completion (Wiki: 300 XP).
 
 ## Runs
+
+### 2026-12-16 · agent · claude-fable-5-2
+
+- **Scope:** the voyage only, stages 6 to 16, on `fix/pandemonium-voyage`, with test accounts over the
+  agent MCP.
+- **Result:** Disembark and "go back" to Port Sarim and a relog after each; a relog halfway, at the
+  wreck with the explanation unfinished, and at stage 14; Trim; arriving with Stop-navigating; the
+  hook replaying the explanation, then Deploy through to Steve. Board-previous boards a boat at the
+  Pandemonium and is refused at Port Sarim.
+- **Vision client:** the sail and mast at rest, filling and settling match an owned skiff's. See the
+  open one-frame flicker above.
+- **Not checked:** Board-previous with two boats in game (covered by a test).
 
 ### 2026-11-12 · agent · claude-opus-5-5
 

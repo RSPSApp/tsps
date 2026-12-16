@@ -363,7 +363,7 @@ test("completed personal NPC retires after thirty area ticks and releases its st
   f.inv.add(new core.Item(id("SUNSTONE"), 4), false); click(f.player);
   assert.equal(stage(f.player), 1, "the station can start the next paid golem");
 });
-test("sunstone monolith is a repeatable 53 Mining source before and after Fallen From Grace, but not while the quest is begun before its notebook", t => {
+test("sunstone monolith is a repeatable 53 Mining source before the quest, from the notebook on, and after it", t => {
   const monolithId = core.ObjectIdentifiers.SUNSTONE_MONOLITH;
   const monolithLocation = new core.Location(2597, 2246, 0);
   const monolith = core.MapObjects.get(monolithId, monolithLocation, null);
@@ -379,27 +379,58 @@ test("sunstone monolith is a repeatable 53 Mining source before and after Fallen
     new ObjectActionPacketListener().executeAction(f.player, definition.id, monolithLocation.getX(), monolithLocation.getY(), 1);
     core.TaskManager.processWalkTo(f.player.getIndex());
   };
-  const givePick = (f) => f.inv.add(new core.Item(id("BRONZE_PICKAXE"), 1), false);
+  const givePick = (f, name = "BRONZE_PICKAXE") => f.inv.add(new core.Item(id(name), 1), false);
+  const mined = (player) => {
+    const query = { player, count: -1 };
+    PluginManager.emitCustomEvent("mining:ores-mined", query);
+    return query.count;
+  };
+  const successes = [];
+  const originalEmit = PluginManager.emitCustomEvent;
+  PluginManager.emitCustomEvent = function (name, event) {
+    if (name === "mining:success") successes.push(event);
+    return originalEmit.call(this, name, event);
+  };
+  t.after(() => { PluginManager.emitCustomEvent = originalEmit; });
+  t.mock.method(Math, "random", () => 0);
 
   const before = actor(t, { quest: false });
   givePick(before); setMining(before.player, 53); stand(before);
+  const beforeMined = mined(before.player);
   clickMonolith(before);
-  tick(10); assert.equal(before.inv.getAmount(id("SUNSTONE")), 4, "the first roll is eleven ticks away");
-  tick(); assert.equal(before.inv.getAmount(id("SUNSTONE")), 5);
+  tick(1); assert.equal(before.inv.getAmount(id("SUNSTONE")), 4, "nothing on the swing tick");
+  tick(); assert.equal(before.inv.getAmount(id("SUNSTONE")), 5, "the first roll is two ticks after the click");
   assert.equal(before.player.getSkillManager().getExperience(core.Skill.MINING), 15 * core.GameConstants.EXPERIENCE_MULTIPLIER);
   assert.equal(before.player.getAttribute("mining:sunstone-momentum") ?? null, null, "the monolith never starts momentum");
-  tick(11); assert.equal(before.inv.getAmount(id("SUNSTONE")), 6, "the monolith never depletes");
+  assert.equal(mined(before.player), beforeMined + 1);
+  tick(7); assert.equal(before.inv.getAmount(id("SUNSTONE")), 5, "a bronze pickaxe waits eight ticks before the next roll");
+  tick(); assert.equal(before.inv.getAmount(id("SUNSTONE")), 6, "the next roll is ten ticks after the click");
+  assert.equal(mined(before.player), beforeMined + 2, "the monolith never depletes");
 
   const active = actor(t, { quest: false });
   givePick(active); setMining(active.player, 53); stand(active);
   fallenFromGrace.setStage(active.player, 2);
   clickMonolith(active); tick(11);
-  assert.equal(active.inv.getAmount(id("SUNSTONE")), 4, "a begun quest blocks monolith mining until progressed");
+  assert.equal(active.inv.getAmount(id("SUNSTONE")), 4, "a begun quest blocks monolith mining before the notebook");
   assert.equal(active.player.getSkillManager().getExperience(core.Skill.MINING), 0);
+
+  const questing = actor(t, { quest: false });
+  givePick(questing, "RUNE_PICKAXE"); setMining(questing.player, 86); stand(questing);
+  fallenFromGrace.setStage(questing.player, 5);
+  const questMined = mined(questing.player);
+  const questSuccesses = () => successes.filter((event) => event.player === questing.player);
+  clickMonolith(questing); tick(2);
+  assert.equal(questing.inv.getAmount(id("SUNSTONE")), 5, "from the notebook on Mining owns the monolith");
+  assert.equal(questing.player.getSkillManager().getExperience(core.Skill.MINING), 15 * core.GameConstants.EXPERIENCE_MULTIPLIER);
+  assert.equal(questSuccesses().length, 1, "one mining:success");
+  assert.deepEqual([questSuccesses().at(-1).itemId, questSuccesses().at(-1).amount, questSuccesses().at(-1).momentum], [id("SUNSTONE"), 1, false]);
+  assert.equal(mined(questing.player), questMined + 1, "the quest-stage sunstone counts as ore mined");
+  tick(3); assert.equal(questing.inv.getAmount(id("SUNSTONE")), 6, "another sunstone rolls at the pickaxe interval");
+  assert.equal(questSuccesses().length, 2);
 
   const after = actor(t, { quest: true });
   givePick(after); setMining(after.player, 53); stand(after);
-  clickMonolith(after); tick(11);
+  clickMonolith(after); tick(2);
   assert.equal(after.inv.getAmount(id("SUNSTONE")), 5, "post-quest monolith gives a sunstone");
   assert.equal(after.player.getSkillManager().getExperience(core.Skill.MINING), 15 * core.GameConstants.EXPERIENCE_MULTIPLIER);
 });

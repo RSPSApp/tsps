@@ -276,10 +276,11 @@ const ROCKS = [
   // No gem pre-roll on the Wiki page.
   { objectName: "Sunstone rocks", level: 53, xp: 23, oreId: ItemIdentifiers.SUNSTONE, petBase: 741600, chance: [69, 301], respawnTicks: 9 },
   // Wiki Sunstone monolith: 53 Mining, 15 XP, never depletes, no momentum, and Mining enhancers
-  // apply. Its success chart is unpublished ("Needs skilling success chart"), so each 11-tick
-  // attempt succeeds: that pace matches the captured first sunstone at 11 ticks and the Wiki's
-  // ~8,000 XP/h AFK rate. Clue geodes and the rock golem use the Wiki's 741,600 base.
-  { objectName: "Sunstone monolith", objectIds: [ObjectIdentifiers.SUNSTONE_MONOLITH], level: 53, xp: 15, oreId: ItemIdentifiers.SUNSTONE, petBase: 741600, chance: [256, 256], respawnTicks: 0, fixedRollTicks: 11, infinite: true, momentum: false, enhancers: true },
+  // apply. Its success chart is unpublished ("Needs skilling success chart"); [20, 70] is an
+  // estimate fitted to the only recorded data point (one success in four rolls at level 86 in
+  // recording 1002257), rolled at the pickaxe's interval and with its recorded swing line.
+  // Clue geodes and the rock golem use the Wiki's 741,600 base.
+  { objectName: "Sunstone monolith", objectIds: [ObjectIdentifiers.SUNSTONE_MONOLITH], level: 53, xp: 15, oreId: ItemIdentifiers.SUNSTONE, petBase: 741600, chance: [20, 70], respawnTicks: 0, infinite: true, momentum: false, enhancers: true, swingMessage: "You swing your pick at the monolith." },
   // Wiki Infernal shale rocks: one of ten XP values per shale, 9-tick respawn, no mining enhancers.
   // "Between iron and coal" to mine: the chart is an estimate.
   {
@@ -512,7 +513,6 @@ const PACE_STEPS = new WeakMap();
 
 /** Ticks to a session's next roll: a rock's own `pace` (ticks, cycled through), whatever the pickaxe, else the pickaxe's. */
 function nextRollInterval(player, state) {
-  if (state.rock.fixedRollTicks) return state.rock.fixedRollTicks;
   const { pace } = state.rock;
   if (!pace) return rollInterval(state.pickaxe, state.rock);
   const step = ((PACE_STEPS.get(player) ?? -1) + 1) % pace.length;
@@ -812,7 +812,6 @@ function startMining(player, rockObject, rock, activeSessions) {
  * interval after arrival, one less than that after the swing, however recently the last pile was mined.
  */
 function firstRollTick(player, pickaxe, rock) {
-  if (rock.fixedRollTicks) return miningTick + rock.fixedRollTicks;
   if (rock.freshRollTimer) return miningTick + actionInterval(pluginApi, player, Skill.MINING, "mine", rollInterval(pickaxe, rock));
   const ready = SkillingTimer.readyAt(player, miningTick) ?? 0;
   // Weiss salt (rsprox recording 1634): with the timer clear the first roll is a full `rollTicks` after arrival
@@ -832,7 +831,7 @@ function swing(player, state) {
   // A restart after a busy modal swings without the line (rsprox 227/00562 t179, a star).
   const silent = state.silentSwing === true;
   state.silentSwing = false;
-  if (!silent) spam(player, SWING_MESSAGE);
+  if (!silent) spam(player, state.rock.swingMessage ?? SWING_MESSAGE);
   player.performAnimation(swingAnimation(state.pickaxe, state.rock));
 }
 

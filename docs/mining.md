@@ -70,7 +70,7 @@ OSRS Wiki rock pages (https://oldschool.runescape.wiki/w/Soft_clay_rocks, `/w/Le
 | Nickel | 74 | 80.5 | 2 min (200 ticks) | 2-16 ores |
 | Rubium | 48 | 30 | 35.4 s (59 ticks) | at least 2 successes, then a 1/6 chance each |
 | Sunstone | 53 | 23 | 5.4 s (9 ticks) | 1 |
-| Sunstone monolith | 53 | 15 | never depletes | 1 per 11-tick roll |
+| Sunstone monolith | 53 | 15 | never depletes | 1 per roll at the pickaxe's interval (estimated chance) |
 | Infernal shale | 78 | 13.2-100 (one of ten values) | 9 ticks | 1 |
 | Gem rocks | 40 | 65 | 99 ticks | 1 |
 | Amethyst | 92 | 240 | 75 s (125 ticks) | 2-3 |
@@ -399,8 +399,9 @@ The amalgamations of the Scar essence mine are in [scar-essence-mine.md](scar-es
 - Sunstone momentum (28 XP and a 20% extra chunk for 5 ticks after a success) is modelled in
   `Mining.plugin.js`; the only published success curve is the Wiki's momentum rate (75% at 53, 100%
   at 80, marked unconfirmed), used for every rock roll, so the separate non-momentum chance is not
-  established. The Sunstone monolith never uses momentum and takes an 11-tick roll; its success
-  chart is unpublished, so each roll succeeds here.
+  established. The Sunstone monolith never uses momentum and rolls at the pickaxe's interval; its
+  success chart is unpublished, so the `[20, 70]` curve is an estimate fitted to the one recorded
+  success in four rolls at level 86 (recording 1002257).
 - Infernal shale's Wiki lists ten XP values at 1/11 each; one value must be twice as likely, so all ten are
   equally weighted for now.
 - Varrock armour is supported only on the ordinary ores listed above; other rocks and the armour 4 gem-table

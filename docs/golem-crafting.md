@@ -37,12 +37,12 @@ this change does not alter NPC drop tables.
 The completed personal golem blocks reuse of that player's station for 30 ticks.
 Leaving the area or logging out removes that visual NPC and its transient
 cooldown. Paid unfinished station progress is retained. Existing Mining supplies
-Sunstone rocks and the Sunstone monolith (53 Mining, 15 XP, a roll every 11 ticks,
-never depletes, no momentum, Mining enhancers apply). Mining owns the monolith
-before Fallen From Grace and from the powered-golem stage onwards, including after
-the quest; while the quest is active stages 2-4 keep its inspect/no-op and stages
-5-14 keep the captured quest mining (which now also awards 15 Mining XP and emits
-the mining success event). The globally registered Fallen From Grace item handler
+Sunstone rocks and the Sunstone monolith (53 Mining, 15 XP, rolls at the pickaxe's
+interval, never depletes, no momentum, Mining enhancers apply). Mining owns the
+monolith before Fallen From Grace, from the notebook stage (stage 5) onwards, and
+after the quest; while the quest is active stages 2-4 keep its inspect/no-op and
+stages 5-14 use Mining's normal roll, ore count, XP and success event. The
+globally registered Fallen From Grace item handler
 supplies instant core creation at 60 current Crafting for 10 Crafting XP. The
 shared fur storage API permits fur consumption; meat pouches retain their existing
 rules.
@@ -71,9 +71,9 @@ The full base XP is deliberately deferred to completion: the published total is
 known, but its retail distribution between strokes is unverified. The regular
 four-tick and continuous-spam aggregate rhythms are implemented with the input
 convention above. The monolith's skilling success chart is unpublished (the Wiki
-page is in "Needs skilling success chart"), so each 11-tick attempt succeeds; the
-11-tick pace matches the captured quest first sunstone and the Wiki's ~8,000 XP/h
-AFK figure. The assumed model-front rotation has not been independently checked
+page is in "Needs skilling success chart"); the `[20, 70]` curve is an estimate
+fitted to the one recorded success in four rolls at level 86 (recording 1002257),
+rolling at the pickaxe's interval. The assumed model-front rotation has not been independently checked
 against a retail scene; the wrong-side test establishes enforcement relative to
 that assumption. NPC movement paths, exact sound/packet ordering and an original
 activity overlay are not claimed; no golem-crafting interface exists in the cache.
@@ -89,4 +89,5 @@ items and side positions. It does not prove natural quest traversal, rendered
 client appearance, packet decoding or a browser playthrough. Runtime results and
 their source identities must accompany a delivery claim; adding this fixture
 alone is not runtime verification. `server/tests/mining-parity.test.cjs` checks
-the monolith's level, XP, 11-tick rolls, no depletion, no momentum and enhancers.
+the monolith's level, XP, pickaxe-speed rolls, estimated chance, no depletion, no
+momentum, enhancers and recorded swing line.

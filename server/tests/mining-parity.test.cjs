@@ -845,42 +845,66 @@ test("each rock rolls the Wiki skilling success chart", () => {
   }
 });
 
-test("sunstone monolith: 53 Mining, 15 XP, an 11-tick roll, never depletes, no momentum, enhancers apply", () => {
+test("sunstone monolith: 53 Mining, 15 XP, pickaxe-speed rolls with an estimated chart, never depletes, no momentum, enhancers apply", () => {
   const rock = Mining.ROCKS.find((entry) => entry.objectName === "Sunstone monolith");
-  assert.deepEqual([rock.level, rock.xp, rock.oreId, rock.petBase, rock.fixedRollTicks, rock.infinite, rock.momentum],
-    [53, 15, core.ItemIdentifiers.SUNSTONE, 741600, 11, true, false]);
+  assert.deepEqual([rock.level, rock.xp, rock.oreId, rock.petBase, rock.chance, rock.infinite, rock.momentum, rock.enhancers],
+    [53, 15, core.ItemIdentifiers.SUNSTONE, 741600, [20, 70], true, false, true]);
+  assert.equal(rock.fixedRollTicks, undefined, "the pickaxe sets the roll interval");
+  assert.equal(rock.swingMessage, "You swing your pick at the monolith.");
   assert.deepEqual(rock.objectIds, [core.ObjectIdentifiers.SUNSTONE_MONOLITH]);
 
   const successes = [];
   const h = harness({ emit: (key, event) => { if (key === "mining:success") successes.push(event); } });
-  const player = createPlayer({ pickaxe: ItemIds.BRONZE_PICKAXE, level: 53 });
-  withRandom(0, () => {
+  const player = createPlayer({ pickaxe: ItemIds.RUNE_PICKAXE, level: 86 });
+  // Recording 1002257: one success in four rolls at level 86 (25% here), at the rune pickaxe's 3-tick interval.
+  withRandom([face(200), face(200), face(200), face(0)], () => {
     const { restore } = mineRock(h, player, "Sunstone monolith", core.ObjectIdentifiers.SUNSTONE_MONOLITH);
     try {
-      h.tick(10);
-      assert.deepEqual(player.added, [], "no sunstone before eleven ticks");
       h.tick(1);
-      assert.deepEqual(player.added, [[core.ItemIdentifiers.SUNSTONE, 1]]);
+      assert.deepEqual(player.spam, ["You swing your pick at the monolith."], "the recorded monolith swing line");
+      h.tick(9);
+      assert.deepEqual(player.added, [], "the first three rolls miss");
+      h.tick(1);
+      assert.deepEqual(player.added, [[core.ItemIdentifiers.SUNSTONE, 1]], "the fourth roll, eleven ticks in, succeeds");
       assert.deepEqual(player.xp.at(-1), [core.Skill.MINING, 15]);
       assert.equal(player.messages.at(-1), "You manage to mine some sunstone.");
       assert.ok(player.packets.sounds.includes(MINING_SUCCESS_SOUND));
       assert.deepEqual(h.registered, [], "the monolith never depletes");
       assert.equal(successes.at(-1).momentum, false, "the monolith does not start momentum");
-      h.tick(11);
+      h.tick(2);
+      assert.equal(player.added.length, 1, "the next roll waits the rune pickaxe's interval");
+      h.tick(1);
       assert.deepEqual(player.added, [[core.ItemIdentifiers.SUNSTONE, 1], [core.ItemIdentifiers.SUNSTONE, 1]],
-        "the next roll is eleven ticks later");
+        "the next roll is three ticks later");
       assert.equal(Mining.isMiningActive(player), true);
     } finally {
       restore();
     }
   });
 
+  // Better pickaxes roll sooner: at level 53 with every roll hitting, bronze rolls at ticks 2 and 10,
+  // rune at 2, 5, 8 and 11.
+  const countBy = (pickaxe) => {
+    const hh = harness();
+    const miner = createPlayer({ pickaxe, level: 53 });
+    return withRandom(0, () => {
+      const { restore } = mineRock(hh, miner, "Sunstone monolith", core.ObjectIdentifiers.SUNSTONE_MONOLITH);
+      try {
+        hh.tick(11);
+        return miner.added.reduce((sum, [, amount]) => sum + amount, 0);
+      } finally {
+        restore();
+      }
+    });
+  };
+  assert.deepEqual([countBy(ItemIds.BRONZE_PICKAXE), countBy(ItemIds.RUNE_PICKAXE)], [2, 4]);
+
   const enhanced = harness({ emit: (key, request) => { if (key === "mining:extra-ore") request.bonuses.push({ message: "extra" }); } });
   const miner = createPlayer({ level: 53 });
   withRandom(0, () => {
     const { restore } = mineRock(enhanced, miner, "Sunstone monolith", core.ObjectIdentifiers.SUNSTONE_MONOLITH);
     try {
-      enhanced.tick(11);
+      enhanced.tick(2);
       assert.equal(miner.added.reduce((sum, [, amount]) => sum + amount, 0), 2, "an enhancer adds a sunstone");
       assert.deepEqual(miner.xp.map(([, amount]) => amount), [15, 15]);
     } finally {

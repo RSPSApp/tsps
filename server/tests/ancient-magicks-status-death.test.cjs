@@ -177,8 +177,8 @@ test("a Blood Barrage heals from each victim's own roll, each rounded down", (t)
 
 let immunityHook = false;
 test("a target immune to the spell's damage still heals the caster for the roll", (t) => {
-  // Wiki (Blood Barrage): a target "immune to damage from the spell ... will still heal for the amount of damage it
-  // would have done". Content zeroes such a hit when it lands (onNpcHitModify: the Desert Treasure II totems,
+  // Wiki (Blood Barrage): a target immune to the spell's damage still heals the caster for the roll.
+  // Content zeroes such a hit when it lands (onNpcHitModify: the Desert Treasure II totems,
   // Surok's warriors), after the cast has taken the heal from the roll.
   if (!immunityHook) {
     PluginManager.createApi("AncientStatusDeathImmunity").onNpcHitModify(({ npc, hit }) => {

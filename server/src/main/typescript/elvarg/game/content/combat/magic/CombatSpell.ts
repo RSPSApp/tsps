@@ -128,10 +128,9 @@ export abstract class CombatSpell extends Spell {
 
   /**
    * The damage a spell's effects work from: what the hit rolled before PendingHit cut each splat to the
-   * health its target had left (HitDamage.getUncappedDamage). Wiki (Blood spells; Blood Barrage): a Blood
-   * spell heals from the "damage the spell would have done", so "even if a target has very little
-   * remaining health ... it will still heal for the amount of damage it would have done". A hit without
-   * splats falls back to its total.
+   * health its target had left (HitDamage.getUncappedDamage). The Wiki's Blood spells page bases a Blood
+   * spell's heal on the "damage the spell would have done", so a target with little health left still
+   * heals the caster in full (Blood Barrage). A hit without splats falls back to its total.
    */
   public static wouldHaveDealt(hit: PendingHit): number {
     const splats = hit.getHits?.();

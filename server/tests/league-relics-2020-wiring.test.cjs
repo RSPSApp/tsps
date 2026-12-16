@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/league-relics-2020-wiring.test.cjs
 // Trailblazer League (2020): every one of the 17 relics, chosen through the real unlock path on a league 2 character, is active
-// (`Common.effectActive`/`hasRelic`) and hands out its Wiki items at a bank; a main character and a Raging Echoes one with the same pick get none.
+// (`Common.effectActive`/`hasRelic`) and hands out exactly its Wiki items at a bank (the other relics hand out nothing); a
+// main character's unlock of the same slot is refused.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -38,6 +39,19 @@ const effectOf = (key) => Object.values(data.effects).find((e) => e && e.key ===
 const picks = [];
 data.leagues["2"].tiers.forEach((tier, ti) => tier.relics.forEach((relic, si) => picks.push({ tier: ti, slot: si + 1, relic })));
 
+/** What the Wiki's relic table says each relic gives (written out here, not read from the data). */
+const WIKI_ITEMS = () => ({
+  "fairys-flight": [core.ItemIdentifiers.FAIRY_MUSHROOM],
+  // Ring of dueling, returning and wealth; games, skills necklace and necklace of passage.
+  "eternal-jeweller": [2552, 21129, 11980, 3853, 11968, 21146],
+  "last-recall": [50006], // Crystal of memories
+  "infernal-gathering": [50003, 50004, 50005], // Trailblazer axe, pickaxe, harpoon
+});
+/** Every item id the character holds, inventory and all bank tabs. */
+const heldItems = (p) => [p.getInventory(), ...Array.from({ length: 10 }, (_, tab) => p.getBank(tab))]
+  .flatMap((container) => container?.getItems() ?? []).filter((item) => item && item.getId() > 0 && item.getAmount() > 0)
+  .map((item) => item.getId()).sort((a, b) => a - b);
+
 test("the catalog is the Wiki's six tiers and 17 relics", () => {
   assert.equal(data.leagues["2"].tiers.length, 6);
   assert.equal(picks.length, 17);
@@ -51,12 +65,9 @@ for (const { tier, slot, relic } of picks) {
     const effect = effectOf(relic.key);
     if (effect) assert.equal(Common.effectActive(p, effect), true, "effect active");
     else assert.equal(relic.key, "last-recall", "only Last Recall has no effect object (FragmentSage's crystal)");
-    for (const id of Unlock.grantedItems(relic)) {
-      assert.ok(p.getInventory().getAmount(id) + (p.getBank(0)?.getAmount?.(id) ?? 0) >= 1, `granted ${id}`);
-    }
-    const other = leaguer(t, 5);
-    if (effect) assert.equal(Common.effectActive(other, effect), false, "a Raging Echoes character without the pick");
+    assert.deepEqual(heldItems(p), [...(WIKI_ITEMS()[relic.key] ?? [])].sort((x, y) => x - y), "exactly the Wiki's items");
     const main = leaguer(t, 0);
-    if (effect) assert.equal(Common.effectActive(main, effect), false, "a main character");
+    assert.equal(Boolean(Unlock.unlock(main, tier, slot, { bankOpen: true })), false, "a main character cannot unlock");
+    assert.deepEqual(heldItems(main), []);
   });
 }

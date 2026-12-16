@@ -48,7 +48,7 @@ test("the relic grants the Wiki's six pieces, as real items", () => {
 
 test("the covered pieces are free for the relic's owner only; burning amulets are not covered", () => {
   const owner = character(2, 2);
-  for (const key of ["dueling", "returning", "games", "skills", "passage", "slayer", "glory", "digsite", "combat", "wealth"]) assert.equal(charged(owner, key), false, key);
+  for (const key of ["dueling", "returning", "games", "skills", "passage", "slayer", "glory", "digsite", "combat", "wealth", "scroll_book"]) assert.equal(charged(owner, key), false, key);
   assert.equal(charged(owner, "burning"), true);
   assert.equal(charged(character(2, 1), "dueling"), true, "another tier 2 relic");
   assert.equal(charged(character(4, 2), "dueling"), true, "Trailblazer Reloaded has no such relic");

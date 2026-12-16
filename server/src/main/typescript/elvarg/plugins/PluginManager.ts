@@ -57,6 +57,7 @@ import {
   PluginSpellOnItemEvent,
   PluginSpellCastEvent,
   PluginNpcDeathEvent,
+  PluginNpcDeathAnimationEvent,
   PluginNpcBeforeDeathEvent,
   PluginNpcHitModifyEvent,
   PluginPlayerHitModifyEvent,
@@ -337,6 +338,7 @@ export class PluginManager {
     handler: (event: PluginNpcDialogueConditionEvent) => boolean | null | undefined;
   }> = [];
   private static npcDeathHooks: PluginHook<PluginNpcDeathEvent>[] = [];
+  private static npcDeathAnimationHooks: PluginHook<PluginNpcDeathAnimationEvent>[] = [];
   private static npcBeforeDeathHooks: PluginHook<PluginNpcBeforeDeathEvent>[] = [];
   private static playerBeforeDeathHooks: PluginHook<PluginPlayerBeforeDeathEvent>[] = [];
   private static npcHitModifyHooks: PluginHook<PluginNpcHitModifyEvent>[] = [];
@@ -1350,6 +1352,15 @@ export class PluginManager {
     }
   }
 
+  public static emitNpcDeathAnimation(event: PluginNpcDeathAnimationEvent): void {
+    if (PluginManager.npcDeathAnimationHooks.length === 0) {
+      return;
+    }
+    for (const hook of PluginManager.npcDeathAnimationHooks) {
+      PluginManager.executeHook(hook, event, "npc_death_animation", "npc_death_animation");
+    }
+  }
+
   public static emitNpcBeforeDeath(event: PluginNpcBeforeDeathEvent): boolean {
     for (const hook of PluginManager.npcBeforeDeathHooks) {
       PluginManager.executeHook(hook, event, "npc_before_death", "npc_before_death");
@@ -2059,6 +2070,14 @@ export class PluginManager {
     if (event && event.subOption == null && Number.isInteger(event.itemId)) {
       const subOption = PluginManager.itemActionSubOption(CacheDefinitions.getItem(event.itemId), event);
       if (subOption !== null) event.subOption = subOption;
+    }
+    // A worn click (IF_BUTTON) carries no option text: name it from the item's worn options
+    // (params 451+) once, so a catch-all hook matching `event.option` sees "Check" as it does
+    // from the inventory. Remove (op1) stays unnamed.
+    if (event && !event.option && Number.isInteger(event.itemId) &&
+      event.interfaceId === getEquipmentClass().INVENTORY_INTERFACE_ID) {
+      const option = PluginManager.itemActionOption(CacheDefinitions.getItem(event.itemId), event);
+      if (option) event.option = option;
     }
     for (const hook of PluginManager.itemActionHooks) {
       PluginManager.executeHook(hook, event, "item_action", "item_action");
@@ -3638,6 +3657,19 @@ export class PluginManager {
               return;
             }
             handler(event);
+          },
+        });
+      },
+      onNpcDeathAnimation: (handler) => {
+        if (typeof handler !== "function") {
+          return;
+        }
+        PluginManager.npcDeathAnimationHooks.push({
+          ...hookProfile(handler),
+          handler: (event) => {
+            if (event?.npc) {
+              handler(event);
+            }
           },
         });
       },

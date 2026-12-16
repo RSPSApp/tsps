@@ -1,7 +1,8 @@
 /**
  * Generic household chests: "Open" swaps a closed chest for its open loc, "Shut"/"Close" swaps
  * it back, and searching an open one finds nothing. Only the cache's generic chest family is
- * paired, by gameval name (chestclosed -> chestopen, chestclosed_khazard -> chestopen_khazard),
+ * paired, by gameval name (chestclosed -> chestopen, chestclosed_khazard -> chestopen_khazard,
+ * chestclosedgold -> chestopengold),
  * so special Barrows, raid and key chests never match. General and quest "Chest" handlers load
  * first. Key and raid chest ids are outside this family, so those members-only plugins are not
  * load dependencies.
@@ -18,7 +19,8 @@
 const { afterArrival, ignoreInputWhenDue } = require("./ArriveDelay");
 const { isHeldOpen } = require("./HeldOpen");
 
-const GENERIC_CLOSED = /^chestclosed(?:_|$)/;
+// chestclosedgold -> chestopengold too: the gold chest is the same household chest (issue 8022).
+const GENERIC_CLOSED = /^chestclosed(?:_|gold$|$)/;
 
 const SEARCH_NOTHING = "You search the chest but find nothing.";
 /** The client's BUSY varbit while the opening animation plays (captures: set and cleared a tick apart). */

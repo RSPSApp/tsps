@@ -32,7 +32,28 @@ Close/Shut is answered on the click tick on live, so those rows are timed from t
 
 Limit: like the trapdoor rows, Open always uses the walked timing. Live plays it a tick sooner when the player is already next to the drawers and doesn't walk (rec 4283 tick 1967, rec 3237 tick 3707: the anim on the response tick, the loc a tick later). In tsps it is a tick late then.
 
-Treasure Trails clue steps in drawers come first (its `onBeforeObjectInteraction`), and live opens those to the `*open_inactive` loc with sound 58 instead. Left out: `drawers1`, which rec 1048 (2611,3324,1) answers with "The drawers are locked.", and `drawers3`, `kr_sin_drawers*` and other drawers no capture shows being opened.
+Treasure Trails clue steps in drawers come first (its `onBeforeObjectInteraction`), and live opens those to the `*open_inactive` loc with sound 58 instead.
+
+#### Drawers and cupboards with no recording (#8022)
+
+These had no rows either, so Open did nothing at about a hundred placements. No capture shows any of them opened outside a clue step, so each copies the nearest recorded family:
+
+| Loc | Open | Search (open) | Close / Shut | From |
+|---|---|---|---|---|
+| `drawers1` (348/349), `drawers3` (352/353), `arena_hospital_drawers2` (3190/3191), `kr_seers_village_drawers1` (25766/25767) | as `drawers2`: 536, sound 64 | "The drawers are empty." | as `drawers2`: 535, sound 63 | `drawers2` rows; Wiki: [Drawers (scenery)](https://oldschool.runescape.wiki/w/Drawers_(scenery)?oldid=15397700) for the Search line |
+| `cupboard` (367/370), `cupboard_big` (369/372, whose open loc has Close) | 536, sound 58 | "You search the cupboard but find nothing." | 535, sound 57 | the 1x2 cupboard 2400/2401 (rec 3219, 1710: 536 and 58 on Open, 57 as it shuts); the Search line from cupboards 10383/10385 (rec 333, 3018) |
+| `cupboardhigh` (368/371) | `human_openhighcupboard` (542), sound 58 | as above | `human_closehighcupboard` (541), sound 57 | the other high cupboards (Fremennik Trials, Creature of Fenkenstrain) |
+
+The open Seers' drawers (25767) have Search as op 1 and Shut as op 2.
+
+A row with `at` is that placement's alone and comes before the loc's row for the option. `drawers1` at 2611,3324,1 has one: rec 1048 answers its Open with "The drawers are locked." a tick after arriving, and the drawers stay shut.
+
+Not done:
+- The white drawers' uncut red topaz (Wiki: [Drawers (white)](https://oldschool.runescape.wiki/w/Drawers_(white)?oldid=15397536), 1/1,000): there is no source for the line it is found with, so their Search only says the drawers are empty.
+- The Wiki says the Seers' Village drawers in "the building south-west of the bank" are locked, but not which of the three placements (2709,3478,0; 2715,3473,0; 2716,3471,1) that is, so all three open.
+- `kr_sin_drawers*` and other drawers with no row.
+
+The gold chest (`chestclosedgold` 376 / `chestopengold` 379) is a household chest in `Chests.plugin.js`, which now pairs it too.
 
 ### Mount Karuulm elevator (#5158, item 6)
 

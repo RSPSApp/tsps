@@ -485,7 +485,14 @@ function thorns(player, attacker, hit) {
   const splats = Math.max(1, hit.getHits?.()?.length ?? 1);
   // The XP budget: the hitpoints the NPC has left after damage already queued, shared by every splat.
   let remaining = attacker.getHitpoints() - (attacker.getCombat().getHitQueue().getQueuedDamage?.() ?? 0);
+  // "combat:takes-nothing" { npc, takesNothing }: an NPC that takes no damage now (content zeroes its
+  // hits as they land, as the Hueycoatl's head in the body phase) still gets its Thorns splat, a 0,
+  // but pays no XP for it (live: 237/04054, Attack XP before 0 of the 26 body-phase Thorns 0s, and
+  // before 27 of 27 head-phase 3s).
+  const immune = { npc: attacker, takesNothing: false };
+  api.emitCustomEvent("combat:takes-nothing", immune);
   const paid = (amount) => {
+    if (immune.takesNothing) return 0;
     const counted = Math.max(0, Math.min(amount, remaining));
     remaining -= counted;
     return counted;

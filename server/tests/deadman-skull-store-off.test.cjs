@@ -51,3 +51,17 @@ test("another omnishop's sale rules are the cache's: a non-sellable row stays re
   assert.equal(request.sellable, false);
   assert.equal(request.refund, null);
 });
+
+test("on an ordinary world levelling, caskets, diary tasks and log slots earn no Skull Points", (t) => {
+  const transport = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const player = new Player(new PlayerSession(transport));
+  player.setIndex(9391);
+  player.setUsername("pointsoff");
+  player.setRegistered(true);
+  player.setAttribute("bot-skip-persistence", true);
+  t.after(() => player.setRegistered(false));
+  PluginManager.emitPlayerLevelUp({ player, skill: core.Skill.MINING, oldLevel: 98, newLevel: 99 });
+  PluginManager.emitCustomEvent("treasure-trails:casket-opened", { player, tier: "master" });
+  PluginManager.emitCustomEvent("diary:task", { player, diary: "varrock", task: "steal-from-the-tea-stall-in-varrock" });
+  for (const key of ["deadman:skull-points-earned", "deadman:skull-levels", "deadman:skull-clue-tiers"]) assert.equal(player.getAttribute(key), undefined, key);
+});

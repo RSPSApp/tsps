@@ -42,6 +42,9 @@ module.exports = {
     load("Shortcuts");
     load("Runecraft");
     load("Clues");
-    if (api.getPluginConfig("DeadmanMode:enabled", false) === true) load("Skull");
+    if (api.getPluginConfig("DeadmanMode:enabled", false) === true) {
+      load("Skull");
+      load("Points");
+    }
   },
 };

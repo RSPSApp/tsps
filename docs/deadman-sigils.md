@@ -55,6 +55,12 @@ The store sells the unattuned item; Attune or Unlock it in a bank as above. Ques
 The balance is the saved `deadman:skull-points-earned` less `deadman:skull-points-spent`, sent as varps `deadman_skull_points` and
 `deadman_skull_points_used`. Points come from other plugins through `deadman:skull-points` `{ player, amount, source }`.
 
+### Skull Points
+
+Earned through `deadman/Points.DeadmanMode.js` (Wiki: Deadman: Annihilation/Points; quest points give none): levelling (5 a level to 49, 10 from 50, 300 for 99; each level once), 10 for each new Collection Log slot,
+clue caskets (beginner 5, easy 8, medium 15, hard 20, elite 30, master 55; five times that for the first of a tier), diary tasks (easy 15, medium 25, hard 40, elite 60) and
+combat achievement tasks (easy 10 to grandmaster 75). Boss kills and Breach damage are not built yet.
+
 ### Duplicates: sell them back
 
 A duplicate sigil (one the player has attuned, or a second copy held) sells back **at its purchase price** when it is used on the Deadman's

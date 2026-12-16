@@ -61,3 +61,17 @@ test("equipItem with the bank open wears from the bank's side panel, and the ban
   assert.equal(s.sdk.read.isBankOpen(), true, "never closed for it");
   assert.throws(() => s.sdk.write.bankWear(0), /nothing|empty/i, "an empty slot is no click");
 });
+
+test("withdrawing one item after another takes each from the slot the client shows, gaps and placeholders included", async (t) => {
+  const names = ["Rune scimitar", "Amulet of power", "Lobster", "Shark"];
+  const s = await scenario(t, { at: [3222, 3218, 0], bank: names });
+  s.sdk.read.getPlayer(); // the client's view records from its first read, as a client does from login
+  s.player.getBank(0).open();
+  await s.ticks(1);
+  for (const name of names) {
+    const result = await s.run(`return sdk.actions.withdrawItem(${JSON.stringify(name)}, 1)`, { maxTicks: 6 });
+    assert.equal(result.result?.success, true, `${name}: ${JSON.stringify(result.result ?? result.error)}`);
+    assert.equal(s.sdk.read.countInventoryItems(name), 1, `${name} is what came out`);
+  }
+  assert.deepEqual(s.sdk.read.getInventory().map((item) => item.name).sort(), [...names].sort());
+});

@@ -365,10 +365,11 @@ function track(player, World) {
       if (!(seconds > 0)) state.effects.delete(key);
       else state.effects.set(key, tick() + Math.ceil((seconds * 1000) / 600));
     },
-    // The bank as it was last drawn: what a client can read while the bank is open.
+    // The bank as it was last drawn: what a client can read while the bank is open. Every display slot is kept, the
+    // placeholders (amount 0) and the gaps a tab still shows (id -1) too: a bank click names the slot the client
+    // draws, so an item's slot is its place in this list, not its place among the items.
     sendBankSnapshot: () => {
-      state.bank = (core?.Bank?.layout?.(player) ?? []).filter(({ item }) => item.getId() >= 0 && item.getAmount() > 0)
-        .map(({ item }) => ({ id: item.getId(), amount: item.getAmount() }));
+      state.bank = (core?.Bank?.layout?.(player) ?? []).map(({ item }) => ({ id: item.getId(), amount: item.getAmount() }));
     },
     sendSpecialAttackState: (active) => { state.specialActive = active === true; },
     // The client shows what it was last sent: a skill's level, base level and experience, the run orb, the special bar.

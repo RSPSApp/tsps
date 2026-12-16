@@ -193,7 +193,14 @@ get: one plan's definition, its runs and \`parameters\`. parameters: every row's
           const who = players?.length ? players : one ? [one] : undefined;
           if ([id, plan, script].filter(Boolean).length > 1) throw new Error("Give one of id (a saved plan), plan (an inline one) or script");
           if (plan) return control("plan-run", { plan, location, variables, trigger, ask, source: "mcp" });
-          if (id) return control("plan-deploy", { id, location, variables, rows, trigger, ask, players: who, source: "mcp" });
+          if (id) {
+            // A saved plan's rows carry their own setup; a setup given here is for the named players, applied first (it was dropped).
+            if (setup && !who) throw new Error("setup with a saved plan applies to players: give player(s), or put the setup on the plan's rows");
+            const setUp = setup ? control("script-run", { setup, players: who, source: "mcp" }) : null;
+            if (setUp && setUp.ok === false) return setUp;
+            const deployed = control("plan-deploy", { id, location, variables, rows, trigger, ask, players: who, source: "mcp" });
+            return setUp ? { ...deployed, setUp: [...(setUp.setUp ?? []), ...(deployed.setUp ?? [])], problems: [...(setUp.problems ?? []), ...(deployed.problems ?? [])] } : deployed;
+          }
           if (!who && !location && !trigger) throw new Error("Give player(s), or count and location for new bots");
           return control("script-run", { script, params: params ?? {}, names, setup, players: who, trigger, ask, count: who ? undefined : trigger ? count : count ?? 1, location, brain, source: "mcp" });
         }

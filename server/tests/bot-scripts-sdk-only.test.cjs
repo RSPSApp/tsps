@@ -297,11 +297,15 @@ test("no bot state in JSON files: plans are the only bot files, everything else 
 test("sdk.planTravel remembers a failure for a while: a bot that can't get somewhere doesn't search the map again", () => {
   const Travel = require("../plugins/player-sdk/Travel.PlayerSdk");
   const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
+  const ClientScene = require("../plugins/player-sdk/ClientScene.PlayerSdk");
   const original = Travel.createTravel;
+  const ownTile = ClientScene.ownTile;
   let plans = 0;
   Travel.createTravel = () => ({ plan: () => { plans++; return null; } });
+  // Where each fake player's client stands (its own tile, as its player sync would place it).
+  ClientScene.ownTile = (player) => player.tile;
   try {
-    const at = (x, y) => ({ ...botPlayer, getLocation: () => ({ getX: () => x, getY: () => y, getZ: () => 0 }) });
+    const at = (x, y) => ({ ...botPlayer, tile: { x, y, z: 0 } });
     const sdk = (player) => new PlayerSDK({ core: { World: { getPlayerByName: () => player } }, username: "bot", owner: player });
     assert.equal(sdk(at(3146, 9914)).planTravel(2839, 9942, 0).result, "no-route");
     assert.equal(plans, 1, "no way even past requirements: one search");
@@ -325,7 +329,10 @@ test("sdk.planTravel remembers a failure for a while: a bot that can't get somew
     Travel.createTravel = () => ({ plan: () => { plans++; return { legs: [{ kind: "transport", transport: gate }], cost: 9 }; }, unmet: () => [] });
     assert.equal(sdk(at(3000, 3000)).planTravel(3010, 3000, 0).result, "planned");
     assert.equal(plans, 7, "met: planned once");
-  } finally { Travel.createTravel = original; }
+  } finally {
+    Travel.createTravel = original;
+    ClientScene.ownTile = ownTile;
+  }
 });
 
 test("no bot script changes its own account: nothing under plugins/bots/bot-scripts calls a server's setup()", () => {

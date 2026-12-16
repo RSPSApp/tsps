@@ -220,7 +220,7 @@ function render() {
     "> **`sdk` is only what a client can see and control; anything a player could not know or do is the plan's (`sdk.plan`).**",
     "> How the SDK works, and what each group is for: [docs/player-sdk.md](../../docs/player-sdk.md).",
     "> How to extend each namespace, and why every method records a reason (the **Why here** column; a method without one fails the build): [How to extend each namespace](../../docs/player-sdk.md#how-to-extend-each-namespace).",
-    "> What each namespace may and must never do, the decision table and the open debt: [the hard rules](../../docs/player-sdk.md#the-namespaces-what-is-and-is-not-allowed).",
+    "> What each namespace may and must never do, the decision table and what is still read from the server: [the hard rules](../../docs/player-sdk.md#the-namespaces-what-is-and-is-not-allowed).",
     "",
     "## Who may call what",
     "",

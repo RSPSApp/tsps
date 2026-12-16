@@ -1,11 +1,10 @@
 "use strict";
 
-const { lastNpcAnimation, groundItemsSeen } = require("./ClientView.PlayerSdk");
+const { groundItemsSeen } = require("../../player-sdk/ClientView.PlayerSdk");
 
-// The server's own lists of NPCs, map objects, ground items and players around a player, read on demand (nothing is cached). Scripts never
-// see these lists: the SDK reads (ClientWorld) take the client scene for NPCs and players and only project this module's objects and ground
-// stacks to the fields the client's packets carry, because headless bots are not sent those packets. The agent MCP's context (an admin
-// view of any player) reads all of it.
+// The agent MCP's admin view of any player: the server's own lists of NPCs, map objects, ground items and players around them, read
+// on demand (nothing is cached). This is not the player SDK: a script never sees these lists (its reads are the client's scene,
+// player-sdk/ClientWorld.PlayerSdk.js).
 
 const tile = (location) => ({ x: location.getX(), y: location.getY(), z: location.getZ() });
 
@@ -92,7 +91,7 @@ function scene(core, p, radius, { npcs: withNpcs = true, players: withPlayers = 
   const objects = [];
   for (const object of sceneObjects.values()) {
     if (object.getId() < 0) continue;
-    const definition = ObjectDefinition.forPlayer(object.getId(), require("./Doors.PlayerSdk").clientVars(p, core.World, core.CacheDefinitions));
+    const definition = ObjectDefinition.forPlayer(object.getId(), require("../../player-sdk/Doors.PlayerSdk").clientVars(p, core.World, core.CacheDefinitions));
     const options = definition?.getInteractions()?.filter(Boolean);
     const at = object.getLocation();
     const name = definition?.getName?.();
@@ -121,13 +120,11 @@ function scene(core, p, radius, { npcs: withNpcs = true, players: withPlayers = 
   const npcs = [];
   for (const npc of withNpcs ? npcsByIndex.values() : []) {
     const definition = npc.getCurrentDefinition(p);
-    const animation = lastNpcAnimation(npc, World);
     npcs.push({
       index: npc.getIndex(), id: npc.getContentId?.(p) ?? definition?.getId?.() ?? npc.getId(), name: definition?.getName(),
       hitpoints: npc.getHitpoints(), maxHitpoints: npc.getMaxHitpoints(), headIcon: npc.getHeadIcon?.() ?? -1,
       combatLevel: definition?.getCombatLevel?.() ?? 0, interactingIndex: npc.getInteractingMobile?.()?.getIndex?.() ?? -1,
-      animation: animation.id, animationTick: animation.tick,
-      chat: animation.chat, chatTick: animation.chatTick,
+      animation: npc.getAnimation?.()?.getId?.() ?? null, chat: npc.forcedChat ?? null,
       options: (definition?.getActions() ?? []).filter(Boolean), ...tile(npc.getLocation()),
       spawnedBy: npc.getSpawnLineage?.()?.owner ?? null,
     });

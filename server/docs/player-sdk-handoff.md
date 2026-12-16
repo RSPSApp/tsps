@@ -26,12 +26,23 @@ Written for an agent taking this over cold. Branch `feat/player-sdk` on the fork
 ## Done and pushed (do not redo)
 
 * Four-group namespace restructure, reasons registry (`Reasons.PlayerSdk.js`, 409+6 entries), "Why here" column in API.md, `sdk.admin` fallbacks (`#srv`), `sdk.plan` for `execute_code` only, `bot_plan` as the single plan tool (`op run|save|...`).
-* Measured cost of sending world updates to bots: 100 clustered roaming bots, `STRESS_TEST_BOT_UPDATES` off 43.6 ms/tick avg, on 46.0 ms (about +1% of a 600 ms tick). Recorded in `docs/player-sdk.md` ("Open debt").
+* Measured cost of a watched bot decoding its own frames (T3): 100 roaming bots in one spot, steady state over 60 ticks, 81 ms/tick average (max 140) against 43.6 ms with no taps, so about +38 ms, 6% of a 600 ms tick (player sync encoding 14 ms, building player views 13 ms, decoding in JS 9.5 ms). The window that includes the 100 logins averages 111-121 ms. Recorded in `docs/player-sdk.md` ("What is left").
 * **Ground items from decoded frames** (commit `e19c160144`): `PlayerSession.addFrameTap/hasFrameTap/refreshGroundItemRegion`, `BotPlayerSession.sendClientPacket` hands frames to taps (queues none) and is sent ground items only while tapped, `ItemOnGroundManager.performPlayer` honours that, `World` flush loop includes tapped bots, `plugins/player-sdk/Frames.PlayerSdk.js` decodes `GROUND_ITEMS`/`GROUND_ITEMS_DELTA` into `state.ground` of the `ClientView` mirror, `WorldLists` reads that. `World.getItems()` is now in the debt ratchet's `entities` pattern at ceiling 0. Test: `tests/player-sdk-frames.test.cjs`. Verified live: drop and pick up logs.
 * **Final audit** (commit `e10158925d`): `scripts/player-sdk-audit.cjs` + `tests/player-sdk-audit.test.cjs` (delete-one drills). 409 methods: 402 fit, 7 open (named blockers), 0 misfits.
 * **`sdk.plan.llm`** (same commit): `plugins/player-sdk/plan/Llm.PlayerSdk.js` (`chat`, `choose`, `attach`, `detach`, `useProvider`, `usage`; provider interface, `testProvider` double, timeout, per-bot rate limit, token budget, allow-list, fail closed), a plan row option `brain` (validated in `Plans.PlayerSdk.js`, attached after spawn), `bot_plan` run argument `brain`, example plan `plugins/bots/plans/llm-chatter.json`, docs section "Giving a bot an LLM brain" in `docs/agents/bot-deployment.md`, tests `tests/player-sdk-llm.test.cjs`. Verified live over the agent MCP with a **test-double provider** (no real model was called): one bot answered another bot's chat line, one bot's `choose` ran an allow-listed `walkTo` and rejected `attack`.
 
-## Remaining tasks (in priority order)
+## Status of the tasks (audit on the Budbomber worktree, December 2026)
+
+* **T1 done.** `docs/agents/bot-deployment.md` says what a bot hears. Bot-to-bot public chat works with no flag (a bot's own decoded player sync gives it a local list); the earlier failure in tests was `PlayerPunishment.IPMuted` throwing on a player with no host address. Test: `tests/player-sdk-client-options.test.cjs`.
+* **T2 not run** (needs a model credential). Unchanged from the text below the line, kept for whoever has one.
+* **T3 done.** Every read is decoded from the frames a client is sent (locs, instance tiles, boats, players and NPCs, the own tile) or is static; the debt ratchet is at 0 and `OPEN` in `tests/player-sdk-audit.test.cjs` is empty. What remains read from the server is listed with its reason in `docs/player-sdk.md`, "What is left" (handles, the mapLayer instance, the NPC map, the agent MCP and plan branches, the transport), with the known gaps (live clipping for routes; undecoded `REGION_REPLACEMENT*`, `LOC_ANIM`, `LOC_MERGE`, `MOVEMENT_POSITION`, `SOUND`; content that sends raw frames past the sender's chat record).
+* **Also fixed in the audit:** clicks are checked against what the client shows (an unshown loc option, hidden NPC/ground-item ops), multi-NPCs resolve from the client's varbits, gather picks the nearest tree by walk, not by straight line, `bot_plan` run of a saved plan no longer drops `setup`, a trade request reaches a bot as its `request` chat line, and a mirror that loses its place in the sync stream resyncs and logs once.
+* **T4:** walk, gather, dialogue and the admin-vs-client read checked live over the agent MCP. PvP goldens re-recorded after the first-frame fix (a bot tracked before it had a world slot was synced as index 0 and never saw anyone). The broad subset passes except the known bank test; the full suite is still to run.
+* **T5 (next, same branch): `sdk.llm` / `sdk.plan.brain`** from the spec the user supplied. Starts after this PR's review.
+
+## Remaining tasks as first written (kept for reference)
+
+
 
 ### T1. Say in the docs who an LLM-brain bot can hear (small, do first)
 

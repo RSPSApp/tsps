@@ -12,7 +12,7 @@ import { Task } from "../task/Task";
 import { TaskManager } from "../task/TaskManager";
 import { Misc } from "../../util/Misc";
 import { PluginManager } from "../../plugins/PluginManager";
-import { ChatType, encodeChatMessage, encodeTradeClose, encodeTradeOpen, encodeTradeRequest, encodeTradeUpdate, TradePartyView } from "../../net/protocol/ClientProtocol";
+import { ChatType, encodeTradeClose, encodeTradeOpen, encodeTradeRequest, encodeTradeUpdate, TradePartyView } from "../../net/protocol/ClientProtocol";
 
 const ATTR_SKIP_PERSISTENCE = "bot-skip-persistence";
 
@@ -185,10 +185,10 @@ export class Trading {
                 t_.getTrading().initiateTrade();
             } else {
                 // The client shows "<name> wishes to trade with you." and makes it clickable.
-                t_.getSession().sendClientPacket(encodeChatMessage(
-                    "trade", "wishes to trade with you.", this.player.getDisplayName(), "",
-                    this.player.getIndex(), Trading.TRADE_REQUEST_CHAT_TYPE,
-                ));
+                // Through the sender (the same frame), so what records the client's chat (the player SDK's mirror) sees it too.
+                t_.getPacketSender().sendRequestMessage(
+                    Trading.TRADE_REQUEST_CHAT_TYPE, "wishes to trade with you.", this.player.getDisplayName(), this.player.getIndex(),
+                );
                 t_.getSession().sendClientPacket(encodeTradeRequest(this.player.getIndex(), this.player.getDisplayName()));
                 if (t_.isPlayerBot && t_.isPlayerBot()) {
                     // Player Bots: Automatically accept any trade request

@@ -1,5 +1,19 @@
 "use strict";
-const { ownTile } = require("./ClientScene.PlayerSdk"); // the client's own position: one feed (ClientScene), not a live-player read here
+const { ownTile, clientScene } = require("./ClientScene.PlayerSdk"); // the client's own position: one feed (ClientScene), not a live-player read here
+
+/**
+ * The instance whose map the client's scene was built from, or null in the open world: the one place the SDK takes a player's
+ * private area. The client is told it is in one by its region rebuild (REBUILD_REGION, the instance's template chunks) or a boat's
+ * (it stands in a deck scene); only then is the instance consulted, and only for its map: the route finder, reach checks and the
+ * object index take its collision and loc layer, a static copy of the template map that a client builds the same from the palette.
+ */
+function mapLayer(player) {
+  const decoded = require("./ClientView.PlayerSdk").track(player, require("../../src/main/typescript/elvarg/game/World").World).scene;
+  const self = decoded.players.get(decoded.localIndex);
+  const onDeck = !!self && [...decoded.boats.values()].some((boat) => boat.scene && require("./Scene.PlayerSdk").inDeck(boat, self.x, self.y));
+  if (!decoded.region?.instance && !onDeck) return null;
+  return player.getPrivateArea?.() ?? null;
+}
 
 /**
  * Wall-aware object reach from the core route finder: true when the bot can
@@ -34,7 +48,7 @@ function sourceRoute(player) {
     srcX: from.x,
     srcY: from.y,
     srcSize: Math.max(1, Math.floor(player.getSize?.() ?? 1)),
-    privateArea: player.getPrivateArea?.() ?? null,
+    privateArea: mapLayer(player),
   };
 }
 
@@ -63,7 +77,10 @@ function createEntityReachChecker(core) {
     return () => true;
   }
   return function canReach(player, entity) {
-    const at = entity.getLocation();
+    // Where the client sees the entity (its scene); one it does not see, it cannot walk to.
+    const seen = clientScene(core, player).of(entity);
+    if (!seen) return false;
+    const at = { getX: () => seen.x, getY: () => seen.y };
     const source = sourceRoute(player);
     const size = Math.max(1, Math.floor(entity.getSize?.() ?? 1));
     const route = routeFinder.findRoute({
@@ -84,6 +101,7 @@ function createEntityReachChecker(core) {
 }
 
 module.exports = {
+  mapLayer,
   createObjectReachChecker,
   createEntityReachChecker,
 };

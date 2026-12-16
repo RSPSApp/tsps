@@ -11,6 +11,8 @@ const { headingToward, FINE_UNITS_PER_TILE } = require("./SeaRoutes.PlayerSdk");
 
 const GE_GROUP = 465;
 const GE_SIDE_ITEMS = 467 << 16;
+// How many of the nearest same-named locs a name target weighs by walking distance (a route plan each).
+const LOC_WALK_CANDIDATES = 6;
 const ge = (child) => (GE_GROUP << 16) | child;
 const GE_OFFER_SLOT_FIRST_CHILD = 7;
 const GE_SETUP_CHILD = 34;
@@ -67,7 +69,22 @@ class PlayerActions {
 
   #loc(target, option) {
     if (target && typeof target === "object" && !isRegExp(target)) return this.sdk.read.getNearbyLoc(target.x, target.y, target.id);
-    return this.sdk.read.findNearbyLoc(target, { option });
+    const nearest = this.sdk.read.findNearbyLoc(target, { option });
+    if (!nearest) return null;
+    // The nearest on the map can be behind a wall: among the few closest of that name, the one with the shortest walk, as a
+    // player picks the tree he can get to. A walk is never shorter than the straight line, so farther ones stop the search.
+    const same = this.sdk.read.getNearbyLocs()
+      .filter((loc) => loc.name === nearest.name && (!option || this.#hasOption(loc, option)))
+      .sort((a, b) => a.distance - b.distance)
+      .slice(0, LOC_WALK_CANDIDATES);
+    let best = null;
+    let bestTiles = Infinity;
+    for (const loc of same) {
+      if (loc.distance >= bestTiles) break;
+      const route = this.sdk.queries.findPath(loc.x, loc.y);
+      if (route.result === "planned" && route.tiles < bestTiles) [best, bestTiles] = [loc, route.tiles];
+    }
+    return best ?? nearest;
   }
 
   #player(target) {

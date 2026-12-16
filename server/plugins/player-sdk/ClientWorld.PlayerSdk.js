@@ -1,53 +1,138 @@
 "use strict";
 
-// What a client draws around the player: NPCs, players, map objects and ground items within `radius` tiles on the player's plane.
-// NPCs and players are the client scene (ClientScene); objects and ground stacks are the server's lists projected to the fields the
-// client's packets carry (headless bots are never sent those packets), and names, options and levels come from the cache.
+// What a client draws around the player: NPCs, players, map objects and ground items within `radius` tiles on the player's plane,
+// all of it from what the client was sent and what it has locally. NPCs and players are the client scene (ClientScene: decoded
+// player and NPC updates); map objects are the map (the cache's map files: the main world's, or the template chunks an instance or a
+// boat's deck copies) with the loc frames the client was sent since its scene was built laid over it; ground stacks are the
+// ground-item frames. Names, options and levels come from the cache.
 
-const { clientScene, healthRatio } = require("./ClientScene.PlayerSdk");
+const { clientScene, healthRatio, boatAt } = require("./ClientScene.PlayerSdk");
+const ClientView = require("./ClientView.PlayerSdk");
+const Scene = require("./Scene.PlayerSdk");
 
 const tile = (location) => ({ x: location.getX(), y: location.getY(), z: location.getZ() });
 
-function clientWorld(core, p, radius) {
-  const { World, NpcDefinition } = core;
+/**
+ * The locs on the tiles within `radius` of `center` (`{ x, y, z }`), by `x,y,z,layer`: the map's, then the loc frames over them.
+ * `region` is the palette scene the tiles are in (an instance, a deck), or null for the main world's map.
+ */
+function locsAround(core, decoded, center, radius, region) {
+  const { MapObjects, RegionManager } = core;
+  const found = new Map();
+  const put = (x, y, z, type, id, face) => found.set(`${x},${y},${z},${Scene.layerOf(type)}`, { id, x, y, z, type, face });
+  if (!region) {
+    for (let x = center.x - radius; x <= center.x + radius; x += 64 - (x & 63)) {
+      for (let y = center.y - radius; y <= center.y + radius; y += 64 - (y & 63)) RegionManager?.loadMapFiles?.(x, y, false);
+    }
+  }
+  for (let x = center.x - radius; x <= center.x + radius; x++) {
+    for (let y = center.y - radius; y <= center.y + radius; y++) {
+      if (region) {
+        for (const loc of Scene.paletteLocsAt(region, x, y, center.z)) put(x, y, center.z, loc.type, loc.id, loc.face);
+        continue;
+      }
+      for (const object of MapObjects.mapObjects.get(MapObjects.getHash(x, y, center.z)) ?? []) {
+        const at = object.getLocation();
+        if (at.getX() === x && at.getY() === y && at.getZ() === center.z) put(x, y, center.z, object.getType(), object.getId(), object.getFace());
+      }
+    }
+  }
+  for (const [key, loc] of decoded.locs) {
+    if (loc.z !== center.z || Math.abs(loc.x - center.x) > radius || Math.abs(loc.y - center.y) > radius) continue;
+    if (loc.id < 0) found.delete(key);
+    else found.set(key, { id: loc.id, x: loc.x, y: loc.y, z: loc.z, type: loc.shape, face: loc.rotation, sent: true });
+  }
+  return found;
+}
+
+/** The map objects a client draws around it, with the cache's names and options (those with neither, and not sent to it, are scenery). */
+function sceneObjects(core, p, radius) {
+  const { ObjectDefinition } = core;
   const scene = clientScene(core, p);
   const here = scene.self;
-  const near = (at) => at.z === here.z && Math.abs(at.x - here.x) <= radius && Math.abs(at.y - here.y) <= radius;
+  if (!here) return [];
+  const decoded = ClientView.track(p, core.World).scene;
+  const boat = boatAt(decoded, here.x, here.y);
+  const world = decoded.region?.instance ? decoded.region : null;
+  const locs = boat
+    // A boat deck has two scenes: the sea around the boat's tile, and the deck around the player.
+    ? [...locsAround(core, decoded, { ...here.boat, z: 0 }, radius, world).values(), ...locsAround(core, decoded, here, radius, boat.scene).values()]
+    : [...locsAround(core, decoded, here, radius, world).values()];
+  const vars = require("./Doors.PlayerSdk").clientVars(p, core.World, core.CacheDefinitions);
+  const objects = [];
+  for (const loc of locs) {
+    if (loc.id < 0) continue;
+    const definition = ObjectDefinition.forPlayer(loc.id, vars);
+    const options = definition?.getInteractions()?.filter(Boolean);
+    const name = definition?.getName?.();
+    if (options?.length || loc.sent || (name && name !== "null")) {
+      objects.push({
+        id: loc.id, displayId: definition?.id ?? loc.id, name, options: options ?? [],
+        type: loc.type, orientation: loc.face, x: loc.x, y: loc.y, z: loc.z,
+      });
+    }
+  }
+  return objects;
+}
 
+/**
+ * The NPC type a client draws for a type id: a multi-NPC (one that changes form with a varbit or varp, as quest NPCs and pets do)
+ * resolves from the variables the client was sent, as the client resolves it; null when the form shown is none.
+ */
+function npcDefinitionFor(core, typeId, vars) {
+  const cached = core.CacheDefinitions?.getNpc?.(typeId);
+  const transforms = cached?.transforms;
+  if (!transforms?.length) return core.NpcDefinition.forId(typeId) ?? null;
+  const sender = vars.getPacketSender();
+  const index = cached.transformVarbit !== -1 ? sender.getVarbit(cached.transformVarbit)
+    : cached.transformVarp !== -1 ? sender.getVarp(cached.transformVarp) : -1;
+  const resolved = index >= 0 && index < transforms.length - 1 ? transforms[index] : transforms[transforms.length - 1];
+  return resolved === -1 ? null : core.NpcDefinition.forId(resolved) ?? null;
+}
+
+function clientWorld(core, p, radius) {
+  const { NpcDefinition } = core;
+  const scene = clientScene(core, p);
+  const here = scene.self;
+  if (!here) return { npcs: [], objects: [], groundItems: [], players: [], here: null };
+  const near = (at) => at.z === here.z && Math.abs(at.x - here.x) <= radius && Math.abs(at.y - here.y) <= radius;
+  const facedIndex = (entry) => (entry.rawFaces < 0 ? -1 : entry.rawFaces & 0xffff);
+
+  const vars = require("./Doors.PlayerSdk").clientVars(p, core.World, core.CacheDefinitions);
   const npcs = scene.npcs.filter(near).map((entry) => {
-    const definition = NpcDefinition.forId(entry.typeId);
-    const max = definition?.getHitpoints?.() || entry.maxHp || 1;
-    const bar = entry.bar;
+    const definition = npcDefinitionFor(core, entry.typeId, vars);
+    const max = definition?.getHitpoints?.() || 1;
     return {
-      index: entry.index, id: entry.typeId, name: definition?.getName?.(),
+      index: entry.index, id: entry.typeId, name: entry.name ?? definition?.getName?.(),
       // The client knows a full bar until it is hit; a bar shows a fraction of the cache's maximum.
-      hitpoints: bar ? Math.round(healthRatio(entry) * max) : max, maxHitpoints: max, headIcon: entry.headIcon ?? -1,
-      combatLevel: definition?.getCombatLevel?.() ?? 0, interactingIndex: entry.faces?.getIndex?.() ?? -1,
-      animation: lastAnimation(entry.actor, World).id, animationTick: lastAnimation(entry.actor, World).tick,
-      chat: lastAnimation(entry.actor, World).chat, chatTick: lastAnimation(entry.actor, World).chatTick,
+      hitpoints: entry.bar ? Math.round(healthRatio(entry) * max) : max, maxHitpoints: max, headIcon: entry.headIcon ?? -1,
+      combatLevel: definition?.getCombatLevel?.() ?? 0, interactingIndex: facedIndex(entry),
+      animation: entry.anim?.id ?? null, animationTick: entry.anim?.tick ?? null,
+      chat: entry.chat?.text ?? null, chatTick: entry.chat?.tick ?? null,
       options: (definition?.getActions() ?? []).filter(Boolean), x: entry.x, y: entry.y, z: entry.z,
     };
   });
 
-  // Map objects and ground stacks: headless bots are never sent the per-player world packets (loc changes, ground items), so these two
-  // lists are the server's own, projected to the fields the client's packets carry (LOC_ADD_CHANGE: id, tile, shape, rotation; GROUND_ITEMS:
-  // item, amount, tile) plus the cache's name and options. Same rule as ClientScene's NPC and player lists.
-  const lists = require("./WorldLists.PlayerSdk").scene(core, p, radius, { npcs: false, players: false });
-  const objects = lists.objects.map(({ spawnedBy, ...object }) => object);
-  const groundItems = lists.groundItems;
+  // What the client was sent (the ground-item frames, decoded into the mirror).
+  const groundByKey = new Map();
+  const root = here.aboard && here.boat ? { ...here.boat, z: 0 } : here;
+  for (const stack of ClientView.groundItemsSeen(p, core.World)) {
+    const at = { x: stack.x, y: stack.y, z: stack.level };
+    const close = (center) => at.z === center.z && Math.abs(at.x - center.x) <= radius && Math.abs(at.y - center.y) <= radius;
+    if (!close(root) && !(here.aboard && close(here))) continue;
+    groundByKey.set(`${stack.itemId}@${at.x},${at.y},${at.z}`, {
+      id: stack.itemId, name: core.ItemDefinition.forId(stack.itemId)?.getName?.(), amount: stack.quantity, ...at,
+    });
+  }
 
   // Other players in view: what the client draws (worn gear, skull, overhead prayer, who they face, a health bar while fighting).
   const players = scene.players.filter((entry) => entry !== here && near(entry)).map((entry) => ({
     index: entry.index, name: entry.name, username: entry.name, combatLevel: entry.combat, x: entry.x, y: entry.y, z: entry.z,
-    equipment: entry.worn, skull: entry.skull, overheadPrayer: entry.prayerIcon, animation: null,
-    interactingIndex: entry.faces?.getIndex?.() ?? -1, inCombat: !!entry.bar,
+    equipment: entry.worn, skull: entry.skull, overheadPrayer: entry.prayerIcon, animation: entry.anim?.id ?? null,
+    interactingIndex: facedIndex(entry), inCombat: !!entry.bar,
     ...(entry.bar ? { healthPercent: Math.round(100 * healthRatio(entry)) } : {}),
   }));
-  return { npcs, objects, groundItems, players, here: { x: here.x, y: here.y, z: here.z } };
+  return { npcs, objects: sceneObjects(core, p, radius), groundItems: [...groundByKey.values()], players, here: { x: here.x, y: here.y, z: here.z } };
 }
 
-function lastAnimation(actor, World) {
-  return require("./ClientView.PlayerSdk").lastNpcAnimation(actor, World);
-}
-
-module.exports = { clientWorld, tile };
+module.exports = { clientWorld, sceneObjects, locsAround, tile, npcDefinitionFor };

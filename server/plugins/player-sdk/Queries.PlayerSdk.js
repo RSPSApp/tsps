@@ -172,7 +172,7 @@ function objectRecord(object) {
 /** The game object a record names, in the player's instance, or null. */
 function gameObject(core, player, object) {
   if (!player || !object) return null;
-  return gameObjectIn(core, player.getPrivateArea?.() ?? null, object);
+  return gameObjectIn(core, require("./ObjectReach.PlayerSdk").mapLayer(player), object);
 }
 
 /** The map object `{ id, x, y, z }` names, in the map layer (instance or open world) the client loaded. */
@@ -452,7 +452,8 @@ class ClientQueries {
    * objects, fire tiles) take it, as the client's own region rebuild decides what map it draws; it is not a live fact of any player.
    */
   #region(handle) {
-    return this.#srv(handle)?.getPrivateArea?.() ?? null;
+    const player = this.#srv(handle);
+    return player ? require("./ObjectReach.PlayerSdk").mapLayer(player) : null;
   }
 
   /** A token for the instance the player is in (null in the open world): equal tokens, same instance. */
@@ -1501,7 +1502,8 @@ class ClientQueries {
    */
   objectOnRoute(handle, to, objectId, margin = 1) {
     const player = this.#srv(handle);
-    const from = player?.getLocation?.();
+    const tile = player ? require("./ClientScene.PlayerSdk").ownTile(player) : null;
+    const from = tile ? locationOf(this.core, tile) : null;
     if (!from) return null;
     const object = botWorld().objectSearch?.findObjectOnRoute?.(player, from, { x: to.x, y: to.y, z: to.z ?? from.getZ() }, objectId, margin);
     const record = objectRecord(object);
@@ -1527,16 +1529,12 @@ class ClientQueries {
 
   /** Objects with one of these names within `maxTiles` on the bot's floor (fires, anyone's): `{ id, x, y, z }` each. */
   objectsNamed(handle, names, maxTiles) {
-    const loc = this.#srv(handle)?.getLocation?.();
-    if (!loc) return [];
-    const out = [];
-    for (const object of this.core.World.getObjects()) {
-      const at = object?.getLocation?.();
-      if (!at || at.getZ() !== loc.getZ()) continue;
-      if (Math.max(Math.abs(at.getX() - loc.getX()), Math.abs(at.getY() - loc.getY())) > maxTiles) continue;
-      if (names.has(object.getDefinition?.()?.getName?.())) out.push(objectRecord(object));
-    }
-    return out;
+    // The locs its client draws (the map, and the loc frames it was sent over it).
+    const player = this.#srv(handle);
+    if (!player) return [];
+    return require("./ClientWorld.PlayerSdk").sceneObjects(this.core, player, maxTiles)
+      .filter((object) => names.has(object.name))
+      .map((object) => ({ id: object.id, x: object.x, y: object.y, z: object.z }));
   }
 
   /** Whether the bot can walk to where it can use the object from here (a fence, a shut gate: no). */
@@ -1756,9 +1754,15 @@ class ClientQueries {
   /** Whether a fire can be lit on the tile: walkable, no object, no fire (a bank floor refuses). */
   fireTileClear(handle, tile) {
     const area = this.#region(handle);
-    const { Location, RegionManager, ObjectManager } = this.core;
+    const { Location, RegionManager } = this.core;
     const at = new Location(tile.x, tile.y, tile.z);
-    return !RegionManager.blocked(at, area) && !ObjectManager.existsLocation(at) &&
+    // A loc standing on the tile (a fire, a tree, a table; not a wall on its edge or a ground decoration) is in the client's scene.
+    const player = this.#srv(handle);
+    const occupied = !!player && require("./ClientWorld.PlayerSdk").sceneObjects(this.core, player, Math.max(
+      Math.abs(tile.x - (require("./ClientScene.PlayerSdk").ownTile(player)?.x ?? tile.x)),
+      Math.abs(tile.y - (require("./ClientScene.PlayerSdk").ownTile(player)?.y ?? tile.y)),
+    )).some((object) => object.x === tile.x && object.y === tile.y && object.z === tile.z && object.type >= 9 && object.type <= 21);
+    return !RegionManager.blocked(at, area) && !occupied &&
       require("../skills/Firemaking.plugin").isFireTileBlocked?.(at, area) !== true;
   }
 

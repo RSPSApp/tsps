@@ -68,10 +68,10 @@ function itemIdByName(core, name) {
   return itemIndex.get(String(name).toLowerCase()) ?? null;
 }
 
-/** The option's 1-based click type on an NPC, from its current definition for this player. */
-function npcOption(core, npc, option) {
-  // The option list is the NPC type's (the cache), found by the type id the client was shown.
-  const actions = core.NpcDefinition.forId(npc.typeId ?? npc.id)?.getActions?.() ?? [];
+/** The option's 1-based click type on an NPC, from its current definition for this player (`definition`: the form the client draws). */
+function npcOption(core, npc, option, definition = core.NpcDefinition.forId(npc.typeId ?? npc.id)) {
+  // The option list is the NPC type's (the cache), in the form the client draws for the type id it was shown.
+  const actions = definition?.getActions?.() ?? [];
   const clickType = actions.findIndex((action) => lower(action) === lower(option)) + 1;
   if (!clickType) throw new Error(`NPC has no "${option}" option; options: ${actions.filter(Boolean).join(", ")}`);
   return { type: "npc_option", index: npc.index, clickType };

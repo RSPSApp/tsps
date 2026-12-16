@@ -107,7 +107,8 @@ function snapshot(p, target) {
     special: [p.isSpecialActivated?.() === true, p.getSpecialPercentage?.() ?? null],
     autoRetaliate: p.autoRetaliateReturn(),
     running: p.isRunningReturn(),
-    said: p.said.slice(),
+    // Area music a watched client is played (its unlocks pick a track at random) is the world's, not the effect's.
+    said: p.said.filter((line) => !/^You have unlocked a new music track/.test(line)),
     target: target ? { hitpoints: target.getHitpoints(), frozen: target.getTimers().has(core.TimerKey.FREEZE) } : null,
   };
 }
@@ -141,6 +142,10 @@ function play(mode, scenario, { ticks = 0, seed = 7 } = {}) {
     const target = scenario.target ? fighter("target", 1) : null;
     if (target) players.push(target);
     scenario.setup?.(bot, target);
+    // Every bot the SDK drives is mirrored (its session has a frame tap), so it is told what a client is told: both modes alike,
+    // from the state the setup made (as the SDK's first read starts the mirror), and it sees the others a tick later.
+    for (const p of players) require("../plugins/player-sdk/ClientView.PlayerSdk").track(p, core.World);
+    core.World.process(); // a client sees the others from its next player sync, as at login
     directTrace = [];
     const fx = mode === "direct" ? directEffects({}, directTrace) : Effects;
     Effects.startTrace();

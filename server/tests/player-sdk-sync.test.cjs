@@ -1,0 +1,283 @@
+// Run after `yarn build`: node --test tests/player-sdk-sync.test.cjs
+//
+// The mirror's scene (plugins/player-sdk/Scene.PlayerSdk.js, decoding with the client's decoders ported in Sync.PlayerSdk.js) against
+// the REAL server: real players and NPCs in a real world, the session's real per-tick flush (PlayerSession.flushClient and its
+// encoders), and the scene the mirror decodes from those frames has to be what the server holds. Also the tap stream: a tap that
+// joins a connected client's session mid-stream is sent a stream of its own, and the connection's frames are untouched.
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { test, before, after } = require("node:test");
+process.env.DISABLE_PLAYER_BOTS = "1";
+require("../dist/Server").Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSession } = require("../dist/net/PlayerSession");
+const { BotPlayerSession } = require("../dist/net/BotPlayerSession");
+const { TaskManager } = require("../dist/game/task/TaskManager");
+const { RegionManager } = require("../dist/game/collision/RegionManager");
+const { AreaManager } = require("../dist/game/model/areas/AreaManager");
+const ClientView = require("../plugins/player-sdk/ClientView.PlayerSdk");
+const Scene = require("../plugins/player-sdk/Scene.PlayerSdk");
+
+const AT = { x: 3222, y: 3230 }; // Lumbridge, open ground east of the castle
+let core;
+let nextName = 1;
+const made = [];
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  core = PM.getCoreApi();
+  PM.emitServerStartup({});
+  RegionManager.init();
+  RegionManager.loadMapFiles(AT.x, AT.y);
+});
+after(() => {
+  for (const p of made) {
+    TaskManager.cancelTasks(p.getIndex());
+    if (core.World.getPlayers().get(p.getIndex()) === p) core.World.getPlayers().remove(p);
+  }
+  PM.emitServerShutdown({});
+});
+
+function player(dx, dy = 0, session = new BotPlayerSession()) {
+  const p = new Player(session, new core.Location(AT.x + dx, AT.y + dy, 0));
+  session.setPlayer?.(p);
+  p.setUsername(`Sync${nextName++}`);
+  p.setPlayerBot(session instanceof BotPlayerSession);
+  p.setAttribute("bot-skip-persistence", true);
+  assert.equal(core.World.getPlayers().add(p), true);
+  for (let tick = 0; tick < 4 && p.isNeedsPlacement(); tick++) core.World.process();
+  p.needsPlacement = false;
+  p.setRegistered(true);
+  p.setArea(AreaManager.get(p.getLocation()));
+  made.push(p);
+  return p;
+}
+
+const tick = (n = 1) => { for (let i = 0; i < n; i++) core.World.process(); };
+const tileOf = (actor) => { const at = actor.getLocation(); return { x: at.getX(), y: at.getY(), z: at.getZ() }; };
+const sceneTile = (record) => record && { x: record.x, y: record.y, z: record.z };
+
+test("a watched bot's scene is what the server holds: its own tile, the players and NPCs around it", () => {
+  const me = player(0);
+  const other = player(2, 1);
+  const npc = PM.spawnNpc({ id: 3106, x: AT.x - 2, y: AT.y + 2, z: 0, wanderRadius: 0 }, "PlayerSdkSyncTest"); // a Man
+  try {
+    const view = ClientView.track(me, core.World);
+    const scene = view.scene;
+    assert.equal(scene.synced, true, "watching a bot sends its first frames at once");
+    assert.deepEqual(sceneTile(scene.players.get(me.getIndex())), tileOf(me), "its own tile");
+    tick(2);
+    assert.deepEqual(sceneTile(scene.players.get(other.getIndex())), tileOf(other), "a player in view");
+    assert.equal(scene.players.get(other.getIndex()).appearance?.name, other.getUsername(), "its appearance block");
+    const shown = scene.npcs.get(npc.getIndex());
+    assert.ok(shown, "an NPC in view");
+    assert.equal(shown.typeId, 3106);
+    assert.deepEqual(sceneTile(shown), tileOf(npc));
+
+    // It moves, and the scene follows.
+    other.getMovementQueue().reset?.();
+    other.moveTo?.(new core.Location(AT.x + 4, AT.y + 1, 0));
+    tick(2);
+    assert.deepEqual(sceneTile(scene.players.get(other.getIndex())), tileOf(other), "a moved player");
+
+    // An animation, a hitsplat and a health bar are in its update blocks.
+    other.performAnimation(new core.Animation(422));
+    tick();
+    assert.equal(scene.players.get(other.getIndex()).anim?.id, 422);
+
+    // Gone from the world, gone from the scene.
+    core.World.getPlayers().remove(other);
+    tick(2);
+    assert.equal(scene.players.has(other.getIndex()), false);
+    PM.removeNpc(npc);
+    tick(2);
+    assert.equal(scene.npcs.has(npc.getIndex()), false);
+  } finally {
+    if (npc?.isRegistered?.()) PM.removeNpc(npc);
+  }
+});
+
+test("a loc added near the client is in its scene's locs, and a removed one is noted removed", () => {
+  const me = player(10);
+  const view = ClientView.track(me, core.World);
+  tick();
+  const at = new core.Location(AT.x + 11, AT.y + 2, 0);
+  const object = new core.GameObject(1276, at, 10, 0, null); // a tree
+  core.ObjectManager.register(object, true);
+  tick();
+  const key = `${at.getX()},${at.getY()},0,${Scene.layerOf(10)}`;
+  assert.equal(view.scene.locs.get(key)?.id, 1276);
+  core.ObjectManager.deregister(object, true);
+  tick();
+  assert.equal(view.scene.locs.get(key)?.id, -1);
+});
+
+test("a tap that joins a connected client mid-stream gets a stream of its own; the client's frames are unchanged", () => {
+  const sent = [];
+  const channel = { kind: "websocket", readyState: 1, bufferedAmount: 0, send: (data) => sent.push(data), on() {}, removeAllListeners() {}, disconnect() {} };
+  const session = new PlayerSession(channel);
+  const me = player(20, 0, session);
+  const other = player(22, 0);
+  tick(3);
+  session.flushPackets();
+  const before = sent.length;
+  assert.ok(before > 0, "the client is being sent its stream");
+  const scene = Scene.newScene();
+  session.addFrameTap((frame) => Scene.apply(scene, frame));
+  const syncs = () => session.pendingPackets.filter((frame) => frame[0] === Scene.OP.PLAYER_SYNC).length;
+  tick();
+  assert.equal(syncs(), 1, "the client is sent one player sync a tick, its own; the tap's stream is not queued for it");
+  session.flushPackets();
+  tick();
+  assert.equal(syncs(), 1);
+  assert.equal(scene.synced, true);
+  assert.deepEqual(sceneTile(scene.players.get(me.getIndex())), tileOf(me));
+  assert.deepEqual(sceneTile(scene.players.get(other.getIndex())), tileOf(other));
+  session.flushPackets();
+  assert.ok(sent.length > before, "the client is still sent its stream");
+});
+
+test("a crowd: bots walking about, logging in and out, some tracked late; every tracked bot decodes every frame", () => {
+  const failures = [];
+  const error = console.error;
+  console.error = (...args) => { if (/frame tap failed/.test(String(args[0]))) failures.push(String(args[1]?.message ?? args[1])); else error(...args); };
+  try {
+    const crowd = Array.from({ length: 12 }, (_, i) => player(40 + (i % 4) * 2, (i >> 2) * 2));
+    const far = [player(-400, 200), player(300, -900), player(1000, 400), player(-60, 120)];
+    tick(3); // the crowd's main streams run before some are tracked (a plan tracks a bot after it logged in)
+    const views = crowd.slice(0, 6).map((p) => ClientView.track(p, core.World));
+    tick(2);
+    views.push(...crowd.slice(6).map((p) => ClientView.track(p, core.World)));
+    for (let t = 0; t < 25; t++) {
+      const walker = crowd[t % crowd.length];
+      walker.getMovementQueue().reset?.();
+      walker.getMovementQueue().requestWalk?.(new core.Location(AT.x + 38 + ((t * 7) % 11), AT.y + ((t * 5) % 9), 0), false);
+      if (t === 8) core.World.getPlayers().remove(crowd[11]);
+      if (t === 12) crowd.push(player(45, 3));
+      // Players far off (other regions, other planes) are in every client's low-resolution list: their region moves are sent too.
+      if (t % 5 === 0) far[t % far.length].moveTo?.(new core.Location(3210 + t * 9, 3424 - t * 13, t % 3 === 0 ? 1 : 0));
+      tick();
+    }
+    assert.deepEqual(failures.slice(0, 3), [], `${failures.length} frames failed to decode`);
+    for (const [i, view] of views.entries()) {
+      const me = crowd[i];
+      if (!core.World.getPlayers().get(me.getIndex())) continue;
+      assert.deepEqual(sceneTile(view.scene.players.get(me.getIndex())), tileOf(me), `bot ${i}'s own tile`);
+    }
+  } finally {
+    console.error = error;
+  }
+});
+
+test("a bot whose updates started before its mirror's tap: the mirror is sent a stream of its own and decodes it", () => {
+  const failures = [];
+  const warn = console.warn;
+  console.warn = (...args) => { if (/frame tap failed/.test(String(args[0]))) failures.push(String(args[1]?.message ?? args[1])); else warn(...args); };
+  try {
+    const me = player(60);
+    const other = player(62, 1);
+    me.getSession().addFrameTap(() => {}); // something else watches it first: its main stream starts
+    tick(3);
+    const view = ClientView.track(me, core.World);
+    tick(2);
+    assert.deepEqual(failures, []);
+    assert.deepEqual(sceneTile(view.scene.players.get(me.getIndex())), tileOf(me));
+    assert.deepEqual(sceneTile(view.scene.players.get(other.getIndex())), tileOf(other));
+  } finally {
+    console.warn = warn;
+  }
+});
+
+test("a mirror that loses its place in the stream starts again from a fresh one, and logs it once", () => {
+  const failures = [];
+  const warn = console.warn;
+  console.warn = (...args) => { if (/frame tap failed/.test(String(args[0]))) failures.push(String(args[1]?.message ?? args[1])); else warn(...args); };
+  try {
+    const me = player(70);
+    const view = ClientView.track(me, core.World);
+    tick(2);
+    view.scene.sync = Scene.newScene().sync; // its decoders forget where they were: the next sync cannot be read
+    tick(4);
+    assert.equal(failures.length, 1, "one failure, logged once");
+    assert.deepEqual(sceneTile(view.scene.players.get(me.getIndex())), tileOf(me), "the scene is back");
+    tick(3);
+    assert.equal(failures.length, 1, "no more failures after the fresh stream");
+  } finally {
+    console.warn = warn;
+  }
+});
+
+test("a bot tracked as it logs in, before the world has placed it, decodes its first frames", () => {
+  const failures = [];
+  const warn = console.warn;
+  console.warn = (...args) => { if (/frame tap failed/.test(String(args[0]))) failures.push(String(args[1]?.message ?? args[1])); else warn(...args); };
+  try {
+    const session = new BotPlayerSession();
+    const me = new Player(session, new core.Location(AT.x + 80, AT.y, 0));
+    me.setUsername(`Sync${nextName++}`);
+    me.setPlayerBot(true);
+    me.setAttribute("bot-skip-persistence", true);
+    assert.equal(core.World.getPlayers().add(me), true);
+    made.push(me);
+    const view = ClientView.track(me, core.World); // a plan tracks the bot it just logged in
+    tick(4);
+    assert.deepEqual(failures, []);
+    assert.deepEqual(sceneTile(view.scene.players.get(me.getIndex())), tileOf(me));
+  } finally {
+    console.warn = warn;
+  }
+});
+
+test("a bot tracked while a tracked client player is far off and moving decodes its first frames", () => {
+  const failures = [];
+  const warn = console.warn;
+  console.warn = (...args) => { if (/frame tap failed/.test(String(args[0]))) failures.push(String(args[1]?.message ?? args[1])); else warn(...args); };
+  try {
+    const channel = { kind: "websocket", readyState: 1, bufferedAmount: 0, send: () => {}, on() {}, removeAllListeners() {}, disconnect() {} };
+    const session = new PlayerSession(channel);
+    const client = player(0, -75, session);
+    ClientView.track(client, core.World);
+    for (let t = 0; t < 3; t++) { client.moveTo?.(new core.Location(AT.x + t * 3, AT.y - 75 + t, 0)); tick(); session.flushPackets(); }
+    const bots = [player(18, 2), player(21, 4)];
+    const views = bots.map((bot) => ClientView.track(bot, core.World));
+    for (let t = 0; t < 4; t++) {
+      client.getMovementQueue().requestWalk?.(new core.Location(AT.x + 10 + t * 2, AT.y - 60 + t * 4, 0), true);
+      tick();
+      session.flushPackets();
+    }
+    assert.deepEqual(failures, []);
+    for (const [i, view] of views.entries()) assert.deepEqual(sceneTile(view.scene.players.get(bots[i].getIndex())), tileOf(bots[i]));
+  } finally {
+    console.warn = warn;
+  }
+});
+
+test("a bot tracked before it has a world slot (a plan's script starts as the bot is spawned) syncs once it gets one", () => {
+  const failures = [];
+  const warn = console.warn;
+  console.warn = (...args) => { if (/frame tap failed/.test(String(args[0]))) failures.push(String(args[1]?.message ?? args[1])); else warn(...args); };
+  try {
+    const other = player(-40, 2);
+    const session = new BotPlayerSession();
+    const me = new Player(session, new core.Location(AT.x - 38, AT.y, 0));
+    me.setUsername(`Sync${nextName++}`);
+    me.setPlayerBot(true);
+    me.setAttribute("bot-skip-persistence", true);
+    const view = ClientView.track(me, core.World); // no slot yet: nothing may be encoded for it
+    assert.equal(core.World.getPlayers().add(me), true);
+    made.push(me);
+    for (let i = 0; i < 4 && me.isNeedsPlacement(); i++) tick();
+    me.needsPlacement = false;
+    me.setRegistered(true);
+    me.setArea(AreaManager.get(me.getLocation()));
+    tick(3);
+    assert.deepEqual(failures, []);
+    assert.equal(view.scene.localIndex, me.getIndex(), "its sync is for its own slot");
+    assert.deepEqual(sceneTile(view.scene.players.get(me.getIndex())), tileOf(me));
+    assert.deepEqual(sceneTile(view.scene.players.get(other.getIndex())), tileOf(other), "and it sees the player next to it");
+  } finally {
+    console.warn = warn;
+  }
+});

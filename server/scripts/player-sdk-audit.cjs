@@ -27,13 +27,15 @@ function bodyOf(name) {
   return null;
 }
 
-// Server objects a client could not touch, by kind, each with the named blocker (tests/player-sdk-debt.test.cjs holds the counts).
+// Server objects a client could not touch, by kind (the same patterns as tests/player-sdk-debt.test.cjs, which holds the counts per file).
 const SERVER_KINDS = [
-  ["entities", /getNearbyPlayersForUpdate|getNpcsNear|World\.getPlayers\(\)|World\.getNpcs\(\)|World\.getItems\(\)|World\.getObjects|ObjectManager|GroundItemManager/, "players, NPCs and objects in view are projected from the server's lists: the entity-update and loc packets are not decoded into the mirror"],
-  ["instance", /getPrivateArea/, "instance tiles come from the player's private area: the region packet's template chunks are not decoded"],
-  ["boats", /getWorldEntit/, "boats are read from the server's world entities: the world-entity packets are not mirrored"],
-  ["ownTile", /getLocation\(\)/, "the own tile is read from the live player: bot sessions are not sent PLAYER_SYNC / MOVEMENT_POSITION"],
+  ["entities", /World\.(?:getPlayers|getNpcs)\(\)(?!\.(?:get|forEach)\()|World\.getItems\(\)|World\.getObjects|ObjectManager|GroundItemManager|getNearbyPlayersForUpdate|getNpcsNear|getLocalPlayers|getLocalNpcs/, "players, NPCs, objects or ground items read from the server's lists instead of the decoded scene"],
+  ["instance", /getPrivateArea\s*\??\.?\s*\(|getTemplateObjects|\.getChunk\(/, "an instance read from the player's private area instead of the region rebuild's palette"],
+  ["boats", /getBoatAboard|BoatManager\.(?:all|getBoat|getSpec|getDeck|rootLocation)\b/, "boats read from the server's world entities instead of the world-entity frames"],
+  ["ownTile", /(?<!\bobject\??)\.getLocation\??\.?\(\)/, "a live tile read from the server instead of player or NPC sync"],
 ];
+// The own player answered from the client's mirror before any server branch.
+const SELF_GUARD = /#ownScene\(|#shown\(|#clientState\(|this\.actor === "self"/;
 // Reached only for another player through the admin engine, or identity plumbing: declared design, not debt.
 const DESIGN = /getMovementQueue|getCombat\(\)|TaskManager|getSkillManager|getHitpoints\(\)|World\.getPlayerByName|isPlayerBot|getAttribute|emitCustomEvent|\.ask\(/;
 
@@ -67,7 +69,8 @@ function audit({ reasons = REASONS, sources = READ_SOURCES } = {}) {
         if (named !== (sourceOf(item.as) ?? item.source)) problems.push(`reason says ${named}, classification says ${sourceOf(item.as) ?? item.source}`);
       }
       if (item.group === "read" || item.group === "queries") {
-        for (const [kind, pattern, why] of SERVER_KINDS) if (pattern.test(body.text)) blocker = `${kind}: ${why}`;
+        // A body that answers its own player from the decoded scene first keeps its server read for the admin and plan branch (ELSEWHERE in the debt test).
+        if (!SELF_GUARD.test(body.text)) for (const [kind, pattern, why] of SERVER_KINDS) if (pattern.test(body.text)) blocker = `${kind}: ${why}`;
       }
     }
     rows.push({ key, namespace: item.group, verdict: blocker ? "open" : "fits", blocker, problems, file: body?.file ?? null });

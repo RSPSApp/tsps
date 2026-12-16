@@ -1,5 +1,6 @@
 "use strict";
 
+const mapLayer = (player) => require("./ObjectReach.PlayerSdk").mapLayer(player); // the instance map the client's scene was built from
 const { ownTile } = require("./ClientScene.PlayerSdk"); // the client's own position: one feed (ClientScene), not a live-player read here
 const { core } = require("./Core.PlayerSdk");
 const { isClosedDoor } = require("./Doors.PlayerSdk");
@@ -116,7 +117,7 @@ function routeFor(player, here, goal, nowMs) {
  * leg). Planned once per movement request and stored on it.
  */
 function nextWaypoint(player, request, nowMs = Date.now()) {
-  if (!player || !request || request.pvpOnly === true || player.getPrivateArea?.()) {
+  if (!player || !request || request.pvpOnly === true || mapLayer(player)) {
     return null;
   }
   const here = ownTile(player);
@@ -159,7 +160,7 @@ function nextWaypoint(player, request, nowMs = Date.now()) {
  * undefined (not planned yet: this tick's planning budget is spent).
  */
 function canReachSpot(player, goal, nowMs = Date.now()) {
-  if (!player || player.getPrivateArea?.()) {
+  if (!player || mapLayer(player)) {
     return true;
   }
   const here = ownTile(player);

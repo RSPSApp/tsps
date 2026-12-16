@@ -25,15 +25,16 @@ export class BotPlayerSession extends PlayerSession {
     // Bots do not emit outbound packets.
   }
 
-  public flush(): void {
-    // Keep bot session open. A bot with a frame tap (the SDK's mirror) is sent the region's ground items as a client is.
-    if (this.hasFrameTap()) this.refreshGroundItemRegion();
+  public flush(tick = 0): void {
+    // A bot with a frame tap (the SDK's mirror) is sent the per-tick update a client is: the scene, locs, ground items,
+    // player and NPC sync and world entities. Its frames go to the tap (sendClientPacket), never to a connection.
+    if (this.hasFrameTap()) super.flush(tick);
   }
 
   /** A bot has no connection: its frames go to the taps only, never queued. */
   public sendClientPacket(frame: Buffer): boolean {
     if (!this.hasFrameTap()) return false;
-    this.tapFrame(frame);
+    this.tapMainFrame(frame);
     return true;
   }
 

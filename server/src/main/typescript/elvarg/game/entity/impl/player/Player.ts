@@ -309,6 +309,8 @@ export class Player extends Mobile {
     constructor(playerIO: PlayerSession, spawnLocation?: Location) {
         super(spawnLocation ?? GameConstants.DEFAULT_LOCATION.clone());
         this.session = playerIO;
+        // A session flushes to its player: a server bot's (BotPlayerSession) has no login handshake to bind it.
+        playerIO?.setPlayer?.(this);
     }
 
     public onAdd() {
@@ -1792,10 +1794,11 @@ export class Player extends Mobile {
 
     /**
      * A bot no client is watching: it needs no client packets and wakes no regions. A bot an administrator drives
-     * (::botcontrol) has the admin's connection, so it gets both, as a player does.
+     * (::botcontrol) has the admin's connection, and a bot the player SDK mirrors has a frame tap, so each gets both, as a
+     * player does.
      */
     public isUnwatchedBot(): boolean {
-        return this.playerBot && this.getSession?.()?.hasNetworkClient?.() !== true;
+        return this.playerBot && this.getSession?.()?.isObserved?.() !== true;
     }
 
     public setPlayerBot(playerBot: boolean): void {

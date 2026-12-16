@@ -8,6 +8,7 @@
 
 const Widgets = require("./ClientWidgets.PlayerSdk");
 const Frames = require("./Frames.PlayerSdk");
+const Scene = require("./Scene.PlayerSdk");
 
 const MAX_MESSAGES = 100;
 const MAX_CHAT = 500;
@@ -87,7 +88,6 @@ const ALSO_LOGGED = new Set([
 ]);
 
 const tracked = new WeakMap();
-const npcAnimations = new WeakMap();
 
 const emptyClientLog = () => ({ varbits: {}, varps: {}, interfaces: [], graphics: [], interactionModes: [] });
 
@@ -123,27 +123,6 @@ function push(list, entry, max) {
   if (list.length > max) list.splice(0, list.length - max);
 }
 
-/** NPC animation and overhead text as the client last saw them, recorded per NPC on first look. */
-function lastNpcAnimation(npc, World) {
-  let animation = npcAnimations.get(npc);
-  if (!animation) {
-    animation = { id: npc.getAnimation?.()?.getId?.() ?? null, tick: World.getProcessCycle(), chat: npc.forcedChat ?? null, chatTick: World.getProcessCycle() };
-    npcAnimations.set(npc, animation);
-    const perform = npc.performAnimation?.bind(npc);
-    if (perform) npc.performAnimation = (next) => {
-      animation.id = next?.getId?.() ?? null;
-      animation.tick = World.getProcessCycle();
-      return perform(next);
-    };
-    const chat = npc.forceChat?.bind(npc);
-    if (chat) npc.forceChat = (text) => {
-      animation.chat = text;
-      animation.chatTick = World.getProcessCycle();
-      return chat(text);
-    };
-  }
-  return animation;
-}
 
 /** A varp or varbit the client was told: kept for good (`widgets.vars`) and logged for the agent MCP's per-call view (`client`). */
 let varStamp = 0;
@@ -186,6 +165,8 @@ function newState() {
     chat: [], chatSeen: 0, chatSerial: 0,
     // Ground-item stacks the client was sent (Frames.PlayerSdk: GROUND_ITEMS, GROUND_ITEMS_DELTA), by stack id.
     ground: new Map(),
+    // The scene the client was sent (Scene.PlayerSdk: the players, NPCs, locs and boats in view, its map and its own tile).
+    scene: Scene.newScene(),
     events: [], eventSerial: 0,
     inventories: new Map(), widgetItems: new Map(), hidden: new Map(),
     prompt: null, creationMenu: null, hint: null,
@@ -197,6 +178,9 @@ function newState() {
     widgets: Widgets.newWidgets(),
   };
 }
+
+// How often a tap that cannot decode its frames may ask for a fresh stream (one is a login's worth of frames).
+const RESYNC_TICKS = 10;
 
 /**
  * Records what the client of `player` is told from now on. Returns the record; the client still
@@ -213,8 +197,27 @@ function track(player, World) {
   // The frames themselves: ground items are decoded from what the session sends, not read from the server's list.
   const session = player.getSession?.();
   if (typeof session?.addFrameTap === "function") {
-    session.addFrameTap((frame) => Frames.applyGround(state, frame));
+    session.addFrameTap((frame) => {
+      try {
+        return Frames.applyGround(state, frame) || Scene.apply(state.scene, frame);
+      } catch (error) {
+        if (error instanceof Error) error.message += ` (frame opcode ${frame[0]}, ${frame.length} bytes, after ${state.scene.syncs} decoded syncs)`;
+        // Lost its place in the stream: start the scene again from a fresh stream (as at login), at most once in RESYNC_TICKS.
+        if (typeof session.restartTapStream === "function" && !(tick() - state.resyncedAt < RESYNC_TICKS)) {
+          state.resyncedAt = tick();
+          Object.assign(state.scene, Scene.newScene());
+          session.restartTapStream();
+        }
+        throw error;
+      }
+    });
     session.refreshGroundItemRegion?.(true); // the snapshot the client got before the mirror started
+    // A bot is sent nothing until it is watched: its first frames (the scene, its own tile, who is around) are sent now, as a
+    // client's are at login, so the first read has them. A connected client's tap gets its own stream from the next flush.
+    if (session.hasNetworkClient?.() !== true && typeof session.flush === "function") {
+      World.wakeRegions?.(); // a watched bot wakes its region, as a player does
+      session.flush(tick());
+    }
   }
   // The varps the client was sent before the mirror started (login sends the saved ones): the sender keeps what it sent.
   for (const [id, value] of sender.sentVarps?.() ?? []) state.widgets.vars.varps[id] = value;
@@ -532,5 +535,5 @@ function groundItemsSeen(player, World) {
 
 module.exports = {
   SENDER_METHODS, WIRE_TAPPED, MAX_CHAT, MAX_EVENTS,
-  track, isTracked, varbitOf, prayerLit, clientInventory, clientEquipment, clientSkill, lastNpcAnimation, takeMessages, takeClient, emptyClientLog, describe, setCore, groundItemsSeen,
+  track, isTracked, varbitOf, prayerLit, clientInventory, clientEquipment, clientSkill, takeMessages, takeClient, emptyClientLog, describe, setCore, groundItemsSeen,
 };

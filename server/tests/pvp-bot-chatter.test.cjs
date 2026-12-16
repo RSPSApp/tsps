@@ -622,9 +622,18 @@ for (const [name, seenBy, canEngage, taunts] of [
     };
     const bot = player('bot', true), human = player('human'), victim = player('victim', true);
     Briefing.set('bot', { bots: ['bot', 'victim'] });
-    // The three stand together, in each other's view (the client scene is built from the world's neighbourhood query).
-    const { World } = require('../dist/game/World');
-    t.mock.method(World, 'getNearbyPlayersForUpdate', () => [bot, human, victim]);
+    // The three stand together, in each other's view: each one's client scene (what its player sync decoded) shows the other two.
+    const ClientScene = require('../plugins/player-sdk/ClientScene.PlayerSdk');
+    const shown = (who) => ({
+      kind: 'player', index: who.getIndex(), x: who.getLocation().getX(), y: who.getLocation().getY(), z: 0, name: who.getUsername(),
+      combat: 3, skull: -1, prayerIcon: -1, weapon: -1, shield: -1, worn: [], bar: null, faces: null, rawFaces: -1,
+      forced: false, dying: false, teleporting: false, frozen: false, casting: false, actor: who,
+    });
+    t.mock.method(ClientScene, 'clientScene', (core, observer) => {
+      const players = [observer, ...[bot, human, victim].filter((who) => who !== observer)].map(shown);
+      const byActor = new Map(players.map((entry) => [entry.actor, entry]));
+      return { tick: 0, self: players[0], players, npcs: [], of: (actor) => byActor.get(actor) ?? null, steps: [] };
+    });
     DamageMemory.reset();
     const { ClientQueries: Seen } = require('../plugins/player-sdk/Queries.PlayerSdk');
     for (const attacker of seenBy) DamageMemory.note('victim', attacker, Date.now(), Seen.handleOf(attacker === 'bot' ? bot : human));

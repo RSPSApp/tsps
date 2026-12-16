@@ -715,7 +715,8 @@ Every file in `plugins/player-sdk/` has one job. There is no "server" layer any 
 | **Writes** (raw, `sdk.write.*`) | `Messages.PlayerSdk.js` builders + the `send*` methods of `Sdk.PlayerSdk.js` (their grouped names drop the `send`) | Exactly the message a client sends; builders read the mirror, never the live player |
 | **Actions** (derived writes, `sdk.actions.*`) | `PlayerActions.PlayerSdk.js`, `Movement.PlayerSdk.js`, `Travel.PlayerSdk.js` | Writes and waits composed |
 | The grouping itself | `Groups.PlayerSdk.js` | Which flat method of the implementation classes is which `sdk.<group>.<name>` (one table, built from `CLIENT_READS`, `READ_SOURCES` and the method names) |
-| Admin views (never a script) | `WorldLists.PlayerSdk.js` | The server's own lists around a player: the agent MCP's context, and the source `ClientWorld` projects objects and ground stacks from |
+| The decoded frames | `Scene.PlayerSdk.js`, `Sync.PlayerSdk.js`, `Frames.PlayerSdk.js` | The scene a client builds from its frames (players, NPCs, locs, boats, the region and its instance palette), with the client's own decoders ported to JS |
+| Admin views (never a script) | `plugins/agent/mcp/WorldLists.AgentMcp.js` | The server's own lists around a player, for the agent MCP's context only (moved out of the SDK) |
 
 ### Where each live fact comes from
 
@@ -723,8 +724,7 @@ Every file in `plugins/player-sdk/` has one job. There is no "server" layer any 
   sent the client (`ClientView` records, `ClientWidgets` wire tap). The shop is the `SHOP_OPEN` packet (stock, prices, currency), the trade is `TRADE_OPEN` /
   `TRADE_UPDATE` (both offers, accept flags), a dialogue is the mounted chatbox group with its texts, heads and option list (client script 58).
 * **Own tile and plane, other players, NPCs**: the client scene (`ClientScene`), reduced to what a client draws.
-* **Map objects, ground stacks**: the cache and the map for names and options; the live lists are the server's, projected to the fields the packets carry,
-  because headless bots are never sent the per-player world packets (loc changes, ground items).
+* **Map objects, ground stacks**: the map and the loc and ground-item frames the client was sent (`Scene`, `Frames`); names and options from the cache.
 * **Queries** (`sdk.queries.*`: `canAttack`, `inLevelRange`, `inMulti`, `maxHit`, `attackReach`, `canWear`, `canPray`, `canCast`): pure functions over those inputs. `canAttack` is
   the strict client rule (the target is a live player in view, not oneself, nobody else fighting either outside multi, and PvP ground by Wilderness level,
   the PvP world tag or an "Attack" player option); teams and arenas are the script's (the minigame scripts use capes, `otherTeam`). `maxHit` is the wiki
@@ -734,7 +734,7 @@ Every file in `plugins/player-sdk/` has one job. There is no "server" layer any 
 
 `tests/player-sdk-no-server-reads.test.cjs` holds a ceiling for each, and a new use fails it:
 
-* the instance map layer (`getTemplateTile`, `getInstanceTile`, `#region`): the client's region rebuild decides which map it draws, and headless bots are not sent it;
+* the instance map layer (`mapLayer`): the template map the client's region rebuild loaded, for its collision and locs; `getInstanceTile` and `getTemplateTile` read the rebuild's palette;
 * finding the SDK's own player object, and the agent MCP / bot host fallbacks (they act on any player; a script never takes them);
 * own-player actions that are not client clicks (`HACKS`): they throw for a script.
 * the route planner's map questions (`canReachObject`, `canReachEntity`, `routeExists`, `projectileClear`, the transport finder behind `planTravel`): they take the
@@ -742,8 +742,6 @@ Every file in `plugins/player-sdk/` has one job. There is no "server" layer any 
   Doors and multi-locs (the Al Kharid toll gate) resolve from the varbits and varps the client was sent; a quest is complete when its varp or varbit has
   reached the cache row's end state, a diary tier by its complete varbit. An unlock only the server keeps (the axe stored at a canoe station) is not known to
   a client, so those transports count as locked;
-* boats and world entities (`getWorldEntities`, `planSail`): the server's boat list. The client learns boats from world-entity update blocks inside the
-  player-info stream, which the mirror does not decode;
 * the client transport (`#dispatch`): a click is handed to the server's message queue, as a network read would.
 
 What a script is handed is a **view** of `sdk` (`scriptView`, `Script.PlayerSdk.js`): `sdk.player()`, `sdk.core`, `sdk.owner` and `sdk.queryEngine` throw, so the server's
@@ -818,26 +816,53 @@ Steps: (1) decide the namespace with the first column (a click is a write; the s
 | Teleport a test player, read any player's state | `sdk.admin` | The agent MCP only |
 | Try a new trigger or orchestration step before it ships | `sdk.plan` in `execute_code` | Prototype there; ship it as a plan (JSON) or a registered trigger. A saved script, a saved plan and a draft never call `sdk.plan` |
 
-### Open debt (to do, not design)
+### What is left: no open debt, the remaining server reads and their reasons
 
-**One blocker sits under four of the five items, and it is a server decision, not missing SDK code.** A headless bot's session is sent no world-update packets at all: `World.shouldRunNetworkUpdates` returns false for a bot without a network client ("avoids O(players^2) visibility work"), and `PacketSender` skips the interface and sync packets for unwatched bots. So there are no entity-update, loc, ground-item, region-template, world-entity or `PLAYER_SYNC`/`MOVEMENT_POSITION` packets for the mirror to decode, whatever the decoder looks like. Closing any of them means sending those packets to every bot session (`STRESS_TEST_BOT_UPDATES=1` is the existing switch that counts bots as observers) **and** writing the decoders. **Measured** (100 roaming bots in one spot, the worst case for visibility, 60 ticks each, `server_perf`, same machine): `STRESS_TEST_BOT_UPDATES` off averages 43.6 ms a tick (max 158 ms, dominated by `world.task_manager` and `task.BotScriptsTask`); on averages 46.0 ms (max 73 ms), the added work being `world.update_players_npcs` 3.4 ms and `world.update_local_players` 2.8 ms a tick, about 6 ms of a 600 ms tick (1%). That counts the server's visibility work for bots; it does not include building the packets for a bot session or the SDK decoding them, which does not exist yet. So the server-side cost looks acceptable. The remaining cost is the work itself: the mirror records at the `PacketSender` method level, whereas player and NPC updates, locs, ground items, region templates and world entities are built outside `PacketSender` and would need new bit-level decoders plus round-trip cases. **Build plan (scoped, not started in code).** (1) A frame sink: `BotPlayerSession` (`net/BotPlayerSession.ts`) overrides `write` and `flush` as no-ops and its channel's `send` drops everything, so `flushClient` never runs for a bot; it needs a sink that receives the frames `sendClientPacket` and `flushClient` produce, behind the same opt-in as `STRESS_TEST_BOT_UPDATES`, and `World.shouldRunNetworkUpdates` must stop skipping bots that have a sink. (2) JS decoders in `plugins/player-sdk` for the frames, ported from the real client rather than rewritten: `client/network/packet/ServerBinaryDecoder.ts` (`GROUND_ITEMS`, `GROUND_ITEMS_DELTA`, `LOC_CHANGE`, `LOC_ADD_CHANGE`, `LOC_DEL`, `REGION_REPLACEMENT*`, `REBUILD_*`, `WORLDENTITY_INFO`, `MOVEMENT_POSITION`) and the bit-stream sync decoders `client/game/sync/PlayerUpdateDecoder.ts`, `NpcUpdateDecoder.ts`, `BitStream.ts`, `AppearanceDecoder.ts` (about 3,800 lines in all, stateful: local lists, appearance cache, Huffman chat). (3) Each decoder fed into the `ClientView` mirror, then the reads in `ClientScene`, `ClientWorld`, `ObjectIndex`, `NpcClusters` and `Queries` switched from the server lists to the mirror one kind at a time, each with its ceilings lowered, a `player-sdk-packet-roundtrip` case and a PvP golden check. Order by size: ground items and locs, then region/instance, then world entities, then player and NPC sync, then the own-tile feed.
+**The debt is closed.** A bot the SDK watches is sent the frames a client is: its session has a frame tap (`PlayerSession.addFrameTap`), a
+watched session counts as observed (`isObserved`: `World.shouldRunNetworkUpdates` runs for it and its player wakes regions), and
+`BotPlayerSession` passes every frame to the tap. The mirror decodes them with the real client's decoders, ported to JS:
+`Sync.PlayerSdk.js` (the bit stream, player and NPC update, appearance) and `Scene.PlayerSdk.js` (tick, `REBUILD_NORMAL` / `REBUILD_REGION` with
+the instance palette, `LOC_ADD_CHANGE` / `LOC_DEL`, `REBUILD_WORLDENTITY` / `WORLDENTITY_INFO`, `PLAYER_SYNC`, `NPC_INFO`), `Frames.PlayerSdk.js`
+(ground items). So players, NPCs, objects, ground stacks, the own tile, instance tiles and boats are what the client was sent.
 
-Until that is built the ceilings stay and the counts below are the honest state. Nothing in the ratchet was raised in this work.
+* **A tap that joins mid-stream** (a connected client already streaming, or a bot whose updates started before its tap) is sent a stream of
+  its own from the next flush, as a second client watching the player would be: its own encoder state, starting as a login does. The
+  main stream's sync frames are not passed to it (`tapMainFrame`), and the connection's frames are unchanged (`tests/player-sdk-sync.test.cjs`).
+* **A tap that loses its place** (a frame it cannot decode) starts its scene again and asks for a fresh stream (`restartTapStream`), at most
+  once in 10 ticks; the failure is logged once per session, with the frame's opcode, size and the syncs decoded before it.
+* **Cost, measured** (100 roaming bots in one spot, all in each other's view, steady state, 60 ticks, `server_perf`, same machine as the
+  earlier numbers): 81 ms a tick average (max 140) against 43.6 ms with no frames for bots: about 38 ms, 6% of a 600 ms tick. Most of it is
+  the server encoding each bot's player sync (14 ms) and building player views (13 ms), the cost of one more client; decoding in JS
+  (`network.frame_taps`) is 9.5 ms. Only bots running an SDK script are watched; the rest are sent nothing, as before.
 
+`tests/player-sdk-debt.test.cjs` still counts every place the SDK touches a live server object, per file and per kind, each with its reason;
+a ceiling only goes down, and the files a script's reads go through hold none of the entity, instance, boat or own-tile kinds. What stays:
 
-`tests/player-sdk-debt.test.cjs` counts every place the client groups still touch a live server object, each kind with its blocker; a ceiling only goes down. Today:
-
-* **Entities in view** (players, NPCs, objects) are projected from the server's lists: the entity-update and loc packets are not decoded into the mirror (`ClientScene`, `ClientWorld`, `ObjectIndex`, `NpcClusters`). **Ground items are done**: a session has frame taps (`PlayerSession.addFrameTap`), a bot session passes its frames to them (it is sent ground items only when tapped), `Frames.PlayerSdk.js` decodes `GROUND_ITEMS` and `GROUND_ITEMS_DELTA` into the mirror, and `WorldLists` reads the stacks the client was sent (`tests/player-sdk-frames.test.cjs`; `World.getItems()` is now in the ratchet's entity pattern with a ceiling of 0).
-* **Instance tiles** come from the player's private area: the instance region packet's template chunks are not decoded.
-* **Boats** are read from the server's world entities: the world-entity packets are not mirrored.
-* **The player's own tile** now has one feed, `ownTile` in `ClientScene.PlayerSdk.js` (the movement, route, object-index and long-route helpers all read it there, no longer from the live player). That feed still reads the live player: the packets that carry a position (`PLAYER_SYNC`, `MOVEMENT_POSITION`) are built only for real sessions, so a headless bot is sent none. To close it, bots' sessions would have to be sent the player-sync (cost) and the mirror decode it. Tiles of other entities (objects, NPCs) stay under *Entities in view*.
-* **Another player's state** is not debt any more: `sdk.read` and `sdk.queries` always answer from the own player's mirror and the client scene (for the script and for the agent MCP alike); another player out of view is null, 0 or false. The server's answer for any player is `sdk.admin.<read>(handle, ...)` (the `"any"` engine, MCP only).
+* **Handles**: the SDK's own player and the objects behind an index or name the client knows, for identity only.
+* **The map layer of an instance** (`mapLayer` in `ObjectReach.PlayerSdk.js`): the template map the client's region rebuild loaded, taken for
+  its collision and locs, and only when the client was told it is in one.
+* **The NPC map** (`NpcClusters`): where NPCs spawn, read once as static world knowledge.
+* **The agent MCP's, the plan's and the bot host's branches** in `Queries`: reads of a player who is not the script's own (`sdk.admin`, the plan's rosters).
 * **The transport** (`#dispatch`) hands a click to the server's message queue, as a network read would; that is the connection, not a read.
-* Not debt any more: `withdraw`/`deposit` of an amount and autocast were multi-message writes; they are a click plus an action now (`sdk.actions.setAutocast`, `sdk.actions.withdrawItem`).
+
+**Known gaps, named (not hidden reads, but a client does more than this):**
+
+* **Collision for routes** is the server's live clipping (`RegionManager.getClipping`), counted as the map. A client builds it from the map and
+  the loc frames it was sent; the two differ only where the client has not been sent a change.
+* **Frames not decoded yet**: `REGION_REPLACEMENT` / `REGION_REPLACEMENT_COMPRESSED`, `LOC_ANIM`, `LOC_MERGE`, `MOVEMENT_POSITION`, `SOUND`.
+* **Chat, hints, graphics and projectiles are recorded at the `PacketSender` method**, not decoded from bytes: content that sends a raw frame
+  past the sender is not seen. The trade request line was one (it now goes through `sendRequestMessage`); clans, the friends chat and a few
+  interfaces still send raw frames.
+* **A watched bot is flushed only once it has a world slot.** A plan's script starts as the bot is spawned, before the world adds it; a
+  sync encoded then was for index 0, and the bot never decoded another (it never saw its foe). `PlayerSession.flushClient` now waits for
+  the slot (`tests/player-sdk-sync.test.cjs`). A tap that still loses its place resyncs, at most once in 10 ticks, and logs it once.
+* **Clicks** are checked against what the client shows: an object option must be one the client draws (multi-locs resolved by its
+  variables), an NPC is clicked in the form its varbit gives, and no NPC or ground-item click goes while the client hides those options
+  (`HIDE_NPC_OPS` / `HIDE_OBJ_OPS`) (`tests/player-sdk-client-options.test.cjs`).
 
 ## The final audit
 
-`node scripts/player-sdk-audit.cjs <file>` checks every method of the six namespaces against the rules and writes the verdict table (method, namespace, `fits` / `open` / `misfit`, fix or blocker); `tests/player-sdk-audit.test.cjs` fails on any misfit. It checks, per method body: a read sends nothing and is not derived from a query, an action or a write; a query does not click, wait or call an action; a write calls no query or action and sends a message (or says it sends nothing); only `sdk.admin` and `sdk.plan` reach the orchestrator; a read's reason names the source `READ_SOURCES` records (so a reason whose source or namespace no longer matches the code fails, proved by delete-one drills in the test); an admin reason says why only the server knows it. The methods that still touch a server object are listed in the test with their blockers (`read.getState`, `read.getWorldEntities`, `read.getInstanceTile`, `read.nearbyPlayers`, `read.objectsNamed`, `read.npcsNear`, `queries.fireTileClear`): entities, instance tiles and boats, as in *Open debt*. The audit found no misfit among the 409 methods; `read.setAttribute` is the one client write kept under `read` on purpose (a script's own notes under `script:` keys only, `Reads.PlayerSdk.js`).
+`node scripts/player-sdk-audit.cjs <file>` checks every method of the six namespaces against the rules and writes the verdict table (method, namespace, `fits` / `open` / `misfit`, fix or blocker); `tests/player-sdk-audit.test.cjs` fails on any misfit. It checks, per method body: a read sends nothing and is not derived from a query, an action or a write; a query does not click, wait or call an action; a write calls no query or action and sends a message (or says it sends nothing); only `sdk.admin` and `sdk.plan` reach the orchestrator; a read's reason names the source `READ_SOURCES` records (so a reason whose source or namespace no longer matches the code fails, proved by delete-one drills in the test); an admin reason says why only the server knows it. No method is open: the audit's server kinds are the debt test's, and a body that answers the own player from the mirror before any server branch (the agent MCP's and the plan's) fits; `OPEN` in the test is empty, so a new server read in a script's path fails it. The audit found no misfit among the 409 methods; `read.setAttribute` is the one client write kept under `read` on purpose (a script's own notes under `script:` keys only, `Reads.PlayerSdk.js`).
 
 ## Coverage drift report
 

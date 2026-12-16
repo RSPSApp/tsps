@@ -104,7 +104,7 @@ function sanitizeTargetTile(player, restricted, targetX, targetY) {
   if (!isForbiddenTargetY(y, restricted)) {
     return { x: safeX, y };
   }
-  const currentY = player?.getLocation?.()?.getY?.();
+  const currentY = player ? ownTile(player)?.y : undefined;
   const safeY = Number.isFinite(currentY) && currentY <= 3522 ? 3520 : 3525;
   return { x: safeX, y: safeY };
 }
@@ -199,8 +199,7 @@ function requestMovement(player, targetX, targetY, options = {}) {
   if (!Number.isFinite(targetX) || !Number.isFinite(targetY)) {
     return false;
   }
-  const loc = player.getLocation?.();
-  const z = Number.isFinite(options.z) ? Math.floor(options.z) : loc?.getZ?.();
+  const z = Number.isFinite(options.z) ? Math.floor(options.z) : ownTile(player)?.z;
   const restricted = isRestricted(options.state ?? null);
   const target = sanitizeTargetTile(player, restricted, targetX, targetY);
   const requestedAtMs = Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
@@ -275,7 +274,8 @@ function requestMovement(player, targetX, targetY, options = {}) {
  */
 function approachObject(player, object, options = {}) {
   const objectLoc = object?.getLocation?.();
-  const playerLoc = player?.getLocation?.();
+  const here = player ? ownTile(player) : null;
+  const playerLoc = here && { getX: () => here.x, getY: () => here.y, getZ: () => here.z };
   if (!objectLoc || !playerLoc) {
     return false;
   }

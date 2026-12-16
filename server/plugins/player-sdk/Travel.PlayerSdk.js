@@ -44,11 +44,12 @@ function createTravel(core) {
     const { npcs, objects } = clientWorld(core, p, radius);
     return { npcs, objects };
   };
-  const npcClick = (p, npc, option) => {
-    const actions = npc.getCurrentDefinition(p)?.getActions() ?? [];
+  // An NPC click: the option's place in the menu the client shows (the cache's actions of the NPC it was sent).
+  const npcClick = (npc, option) => {
+    const actions = npc.options ?? [];
     const clickType = actions.findIndex((action) => action?.toLowerCase() === option.toLowerCase()) + 1;
     if (!clickType) throw new Error(`NPC has no "${option}" option; options: ${actions.filter(Boolean).join(", ")}`);
-    return { type: "npc_option", index: npc.getIndex(), clickType };
+    return { type: "npc_option", index: npc.index, clickType };
   };
 
   const opens = (transport) => /^open /i.test(transport.menu);
@@ -200,7 +201,7 @@ function createTravel(core) {
   };
 
   const clickPacket = (p, { kind, thing, option }) => kind === "npc"
-    ? npcClick(p, World.getNpcs().get(thing.index), option)
+    ? npcClick(thing, option)
     : { type: "object_option", id: thing.id, x: thing.x, y: thing.y, action: option };
 
   return { plan, resolveClick, clickPacket, unmet, family, descent, opens, nearby };

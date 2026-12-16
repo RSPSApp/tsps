@@ -1,142 +1,178 @@
 "use strict";
 
-// The part of the world a player's client is shown: the players and NPCs in its view (the same lists the server's per-tick
-// update is built from: `getLocalPlayers`, `getLocalNpcs`), reduced to the fields a client draws. Reads about other players and
-// NPCs are answered from this and from nothing else: an entity outside the view is unknown, and an entity is only its tile, name
-// and combat level, head icons, health bar, who it faces, and its animation: never its inventory, bank, stats or target.
-// Headless bots have no network session to receive the update, so the view is projected from the server's lists with the
-// whitelist below; a client with a session is sent the same fields (PlayerSession.createPlayerView / the NPC views).
+// The part of the world a player's client is shown: the players and NPCs in its view, as the client decoded them from the frames it
+// was sent (PLAYER_SYNC and NPC_INFO, decoded into the mirror's scene by Scene.PlayerSdk.js with the client's own decoders). Reads
+// about other players and NPCs are answered from this and from nothing else: an entity the client was not sent is unknown, and an
+// entity is only what its update blocks carry: its tile, name and combat level, head icons and worn gear (the appearance block),
+// health bar and hitsplats, who it faces, its animations and graphics. Never its inventory, bank, stats or target.
+//
+// Each entry keeps the entity's server object as `actor`, found by the index the client was sent (the SDK's handles are server
+// objects; ClientQueries.handleOf), and used for that identity only.
 
-const VIEW_TILES = 15; // how far a client sees (the server's NPC view distance)
+const ClientView = require("./ClientView.PlayerSdk");
+const Scene = require("./Scene.PlayerSdk");
+
 const BAR_TICKS = 10; // a health bar stays up about six seconds after the last hit
-const TARGET_TICKS = 8; // a client keeps fighting who it last faced for a few ticks without a fresh face
 // The animations a client sees when a combat spell is cast (standard, ancient, lunar and the god spells).
 const CAST_ANIMATIONS = new Set([711, 710, 716, 717, 1161, 1162, 1163, 1164, 1165, 1166, 1167, 1168, 1978, 1979, 7855, 811, 1576, 1818]);
 const CAST_TICKS = 3;
+// What a client sees of a teleport: the caster's animation (standard, ancient, lunar, arceuus, tablet, lever, puro-puro) and its graphic.
+const TELEPORT_ANIMATIONS = new Set([714, 1979, 1816, 3865, 4069, 4071, 3864, 2140, 6601]);
+const TELEPORT_GRAPHICS = new Set([111, 392, 747, 1296, 678, 1039, 1118]);
+const TELEPORT_TICKS = 4;
+const DEATH_ANIMATIONS = new Set([836]); // a player's death
+const DEATH_TICKS = 5;
+// The graphic a freeze spell lands with, and how long it holds (the spell's rule, halved by Protect from Magic): Ice Rush, Burst,
+// Blitz, Barrage, then Bind, Snare, Entangle.
+const FREEZE_GRAPHICS = new Map([[361, 8], [363, 16], [367, 24], [369, 32], [181, 8], [180, 16], [179, 24]]);
+const PROTECT_FROM_MAGIC_ICON = 2;
+const PLAYER_INTERACTION_OFFSET = 0x10000; // a face-entity index above this is a player (PlayerSession.PLAYER_INTERACTION_OFFSET)
 const cache = new WeakMap(); // observer -> { tick, scene }
-const memories = new WeakMap(); // observer -> what the client remembers between ticks: bars, faces, its last steps
+const steps = new WeakMap(); // observer -> the client's own last tiles
 
-// The last animation each entity was told to play (what a client sees happen), noted once per entity as it comes into view.
-const animations = new WeakMap(); // actor -> { id, tick }
-function watchAnimation(actor, tick) {
-  if (animations.has(actor)) return;
-  animations.set(actor, { id: -1, tick: -Infinity });
-  const play = actor.performAnimation?.bind(actor);
-  if (!play) return;
-  actor.performAnimation = (animation) => {
-    if (animation) animations.set(actor, { id: animation.getId?.() ?? -1, tick: actor.world?.getProcessCycle?.() ?? tickNow() });
-    return play(animation);
-  };
-}
-let tickNow = () => 0;
-
-const tile = (location) => ({ x: location.getX(), y: location.getY(), z: location.getZ() });
-
-// The equipment slots a client draws on another player.
-const WORN_SLOTS = [0, 1, 2, 3, 4, 5, 7, 9, 10];
-
-function playerEntry(actor, maxHitpoints, FREEZE) {
-  const location = actor.getLocation();
-  const facing = actor.getInteractingMobile?.() ?? null;
-  return {
-    kind: "player", index: actor.getIndex(), ...tile(location), name: actor.getUsername?.() ?? null,
-    combat: actor.getSkillManager?.()?.getCombatLevel?.() ?? 0,
-    skull: actor.getHeadSkullIcon?.() ?? -1, prayerIcon: actor.getAppearance?.()?.getHeadHint?.() ?? -1,
-    hp: actor.getHitpoints?.() ?? 0, maxHp: maxHitpoints, faces: facing, forced: actor.getForceMovement?.() != null,
-    // The worn weapon and shield are in the appearance block every client is sent.
-    weapon: actor.getEquipment?.()?.get?.(3)?.getId?.() ?? -1, shield: actor.getEquipment?.()?.get?.(5)?.getId?.() ?? -1,
-    // Every worn item the appearance block shows (head, cape, neck, weapon, body, shield, legs, hands, feet; not ring or ammo), by slot.
-    worn: WORN_SLOTS.map((slot) => actor.getEquipment?.()?.get?.(slot)?.getId?.() ?? -1),
-    // What a client sees happen: the death animation, the teleport, the freeze graphic.
-    dying: actor.isDyingReturn?.() === true, teleporting: actor.isTeleportingReturn?.() === true, frozen: actor.getTimers?.()?.has?.(FREEZE) === true,
-  };
+function recentAnim(record, ids, ticks, now) {
+  return !!record.anim && ids.has(record.anim.id) && now - record.anim.tick <= ticks;
 }
 
-function npcEntry(actor) {
-  const location = actor.getLocation();
-  return {
-    kind: "npc", index: actor.getIndex(), ...tile(location), typeId: actor.getId?.() ?? -1,
-    hp: actor.getHitpoints?.() ?? 0, maxHp: actor.getMaxHitpoints?.() ?? 1, faces: actor.getInteractingMobile?.() ?? null,
-    forced: actor.getExactMove?.() != null, headIcon: actor.getHeadIcon?.() ?? -1,
-    dying: actor.isDyingReturn?.() === true, teleporting: false, frozen: false,
-  };
-}
-
-function memoryOf(observer) {
-  let memory = memories.get(observer);
-  if (!memory) {
-    memory = { tick: -1, bars: new Map(), faces: new Map(), casts: new Map(), tiles: [] };
-    memories.set(observer, memory);
+/** Whether a freeze graphic the client saw still holds: its spell's length (halved by Protect from Magic), and it has not moved since. */
+function frozen(record, now, protectMagic) {
+  for (let i = record.spots.length - 1; i >= 0; i--) {
+    const spot = record.spots[i];
+    const length = FREEZE_GRAPHICS.get(spot.id);
+    if (length === undefined) continue;
+    if (record.frozenAt?.tick !== spot.tick) record.frozenAt = { tick: spot.tick, x: record.x, y: record.y };
+    const held = protectMagic ? Math.floor(length / 2) : length;
+    return now - spot.tick < held && record.x === record.frozenAt.x && record.y === record.frozenAt.y;
   }
-  return memory;
+  return false;
 }
 
-/** What `observer`'s client shows now: `{ self, players: [entry], npcs: [entry], of(actor) }`. Entries carry the whitelisted fields and the server object (`actor`, for the SDK's own handle use only). */
+// Boat specs by world-entity config (the static deck data the client's world-entity config carries: its deck centre).
+let decks;
+function deckOf(configId) {
+  if (!decks) {
+    decks = new Map();
+    for (const file of ["boats.json", "static-ships.json"]) {
+      try {
+        const data = require(`../skills/sailing/data/${file}`);
+        for (const spec of Array.isArray(data) ? data : Object.values(data)) if (spec?.configId !== undefined) decks.set(spec.configId, spec);
+      } catch {
+        // no sailing data: boats are placed from their own tile
+      }
+    }
+  }
+  return decks.get(configId);
+}
+
+/** The main-world tile under a deck tile, from the boat's position, angle and deck centre (Boat.deckTileToWorld, as the client places it). */
+function deckTileToWorld(boat, x, y) {
+  const spec = deckOf(boat.configId);
+  if (!spec) return { x: Math.floor(boat.fineX / 128), y: Math.floor(boat.fineY / 128) };
+  const localX = (x - boat.scene.regionX * 8) * 128 + 64 - spec.deckCentreX;
+  const localY = (y - boat.scene.regionY * 8) * 128 + 64 - spec.deckCentreY;
+  const radians = (boat.orientation * Math.PI) / 1024;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  return { x: Math.floor((boat.fineX + localX * cos + localY * sin) / 128), y: Math.floor((boat.fineY + localY * cos - localX * sin) / 128) };
+}
+
+/** The boat whose deck scene a tile is in, or null. */
+function boatAt(scene, x, y) {
+  for (const boat of scene.boats.values()) if (boat.scene && Scene.inDeck(boat, x, y)) return boat;
+  return null;
+}
+
+/** The server object behind an index the client was sent (the SDK's handles are server objects): identity only, nothing is read from it. */
+function actorOf(core, kind, index) {
+  const actor = kind === "player" ? core.World.getPlayers().get(index) : core.World.getNpcs().get(index);
+  return actor && actor.getIndex?.() === index ? actor : null;
+}
+
+function entryOf(core, record, now) {
+  const looks = record.appearance;
+  const equipment = looks?.equipment ?? [];
+  const bar = record.bar && now - record.bar.tick <= BAR_TICKS ? { hp: record.bar.health, max: record.bar.width || 30, tick: record.bar.tick } : null;
+  const prayerIcon = looks?.headIconPrayer ?? -1;
+  const entry = {
+    kind: record.kind, index: record.index, x: record.x, y: record.y, z: record.z,
+    faces: null, rawFaces: record.faces, forced: record.forcedUntil > now, bar,
+    casting: recentAnim(record, CAST_ANIMATIONS, CAST_TICKS, now),
+    teleporting: recentAnim(record, TELEPORT_ANIMATIONS, TELEPORT_TICKS, now)
+      || record.spots.some((spot) => TELEPORT_GRAPHICS.has(spot.id) && now - spot.tick <= TELEPORT_TICKS),
+    frozen: frozen(record, now, prayerIcon === PROTECT_FROM_MAGIC_ICON),
+    dying: (!!record.bar && record.bar.health === 0 && now - record.bar.tick <= DEATH_TICKS)
+      || (record.kind === "player" && recentAnim(record, DEATH_ANIMATIONS, DEATH_TICKS, now)),
+    chat: record.chat, anim: record.anim, hits: record.hits, spots: record.spots,
+    actor: actorOf(core, record.kind, record.index),
+  };
+  if (record.kind === "player") {
+    const worn = equipment.slice(0, 9);
+    while (worn.length < 9) worn.push(-1);
+    Object.assign(entry, {
+      name: looks?.name ?? null, combat: looks?.combatLevel ?? 0, skull: looks?.headIconPk ?? -1, prayerIcon,
+      weapon: equipment[3] ?? -1, shield: equipment[5] ?? -1,
+      // Every worn item the appearance block shows (head, cape, neck, weapon, body, shield, legs, hands, feet; not ring or ammo).
+      worn,
+    });
+  } else {
+    Object.assign(entry, {
+      typeId: record.typeId, name: record.custom?.name ?? null,
+      headIcon: record.headIcons?.length ? record.headIcons[0].spriteId : -1,
+    });
+  }
+  return entry;
+}
+
+/**
+ * What `observer`'s client shows now: `{ self, players: [entry], npcs: [entry], of(actor), steps }`, `self` first in `players`;
+ * `self` is null until the client has been sent its first frames. Entries carry what the update blocks show and the server object
+ * (`actor`, for the SDK's own handle identity only).
+ */
 function clientScene(core, observer) {
   const tick = core.World.getProcessCycle?.() ?? 0;
-  tickNow = () => core.World.getProcessCycle?.() ?? 0;
   const cached = cache.get(observer);
   if (cached && cached.tick === tick) return cached.scene;
-  const maxOf = (actor) => Number(actor.getSkillManager?.()?.getMaxLevel?.(core.Skill.HITPOINTS) ?? 0) || 1;
-  // A headless bot is never given the per-tick local lists (they are built for sessions), so the view is the server's own
-  // neighbourhood query at the client's view distance: players and NPCs on its plane and in its area, within VIEW_TILES.
-  const here = observer.getLocation();
-  const area = observer.getPrivateArea?.() ?? null;
-  const inView = (actor) => {
-    const at = actor.getLocation();
-    return actor !== observer && at.getZ() === here.getZ() && (actor.getPrivateArea?.() ?? null) === area
-      && Math.max(Math.abs(at.getX() - here.getX()), Math.abs(at.getY() - here.getY())) <= VIEW_TILES;
-  };
-  const others = (core.World.getNearbyPlayersForUpdate(observer) ?? []).filter((actor) => inView(actor) && actor.isRegistered?.() !== false);
-  const players = [observer, ...others].map((actor) => ({ ...playerEntry(actor, maxOf(actor), core.TimerKey.FREEZE), actor }));
-  const npcs = core.World.getNpcsNear(here, VIEW_TILES, area).map((actor) => ({ ...npcEntry(actor), actor }));
-  // On a boat a client sees itself on the deck and the boat's own tile.
-  const { BoatManager } = require("../../src/main/typescript/elvarg/game/content/sailing/BoatManager");
-  players[0].aboard = BoatManager.getBoatAboard(observer) != null;
-  const root = players[0].aboard ? BoatManager.rootLocation(observer) : null;
-  players[0].boat = root ? tile(root) : null;
-  const memory = memoryOf(observer);
-  const everyone = [...players, ...npcs];
-  for (const entry of everyone) watchAnimation(entry.actor);
-  const byActor = new Map(everyone.map((entry) => [entry.actor, entry]));
-  if (memory.tick !== tick) {
-    memory.tick = tick;
-    for (const entry of everyone) {
-      const actor = entry.actor;
-      // A bar is drawn when a hit lands or the server shows it, and stays up a while; the client keeps the last value it was sent.
-      if ((actor.getTickHits?.()?.length ?? 0) > 0 || actor.isHealthBarShown?.() === true) memory.bars.set(actor, { hp: entry.hp, max: entry.maxHp, tick });
-      // Who an entity faces stays as the client last saw it for a few ticks.
-      if (entry.faces) memory.faces.set(actor, { faces: entry.faces, tick });
-    }
-    memory.tiles.push({ tick, x: players[0].x, y: players[0].y, z: players[0].z });
-    while (memory.tiles.length > 4) memory.tiles.shift();
+  const decoded = ClientView.track(observer, core.World).scene;
+  const now = decoded.tick;
+  const own = decoded.players.get(decoded.localIndex);
+  const self = own ? entryOf(core, own, now) : null;
+  const players = self ? [self] : [];
+  for (const record of decoded.players.values()) if (record !== own) players.push(entryOf(core, record, now));
+  const npcs = [...decoded.npcs.values()].map((record) => entryOf(core, record, now));
+  // Who an entity faces: the index its last face-entity block named, if the client has that entity.
+  const byIndex = { player: new Map(players.map((entry) => [entry.index, entry])), npc: new Map(npcs.map((entry) => [entry.index, entry])) };
+  for (const entry of [...players, ...npcs]) {
+    const raw = entry.rawFaces;
+    const faced = raw < 0 ? null : raw >= PLAYER_INTERACTION_OFFSET ? byIndex.player.get(raw - PLAYER_INTERACTION_OFFSET) : byIndex.npc.get(raw);
+    entry.faces = faced?.actor ?? null;
   }
-  for (const entry of everyone) {
-    const bar = memory.bars.get(entry.actor);
-    entry.bar = bar && tick - bar.tick <= BAR_TICKS ? bar : null;
-    const played = animations.get(entry.actor);
-    entry.casting = !!played && CAST_ANIMATIONS.has(played.id) && tick - played.tick <= CAST_TICKS;
-    const seen = memory.faces.get(entry.actor);
-    if (!entry.faces && seen && tick - seen.tick <= TARGET_TICKS && byActor.has(seen.faces)) entry.faces = seen.faces;
+  if (self) {
+    // On a boat a client sees itself on the deck, and where the boat is on the sea.
+    const boat = boatAt(decoded, self.x, self.y);
+    self.aboard = !!boat;
+    self.boat = boat ? { ...deckTileToWorld(boat, self.x, self.y), z: 0 } : null;
+    let walked = steps.get(observer);
+    if (!walked) steps.set(observer, (walked = []));
+    if (walked.at(-1)?.tick !== tick) walked.push({ tick, x: self.x, y: self.y, z: self.z });
+    while (walked.length > 4) walked.shift();
   }
-  for (const actor of memory.bars.keys()) if (!byActor.has(actor)) memory.bars.delete(actor);
-  for (const actor of memory.casts.keys()) if (!byActor.has(actor)) memory.casts.delete(actor);
-  for (const actor of memory.faces.keys()) if (!byActor.has(actor)) memory.faces.delete(actor);
-  const scene = { tick, self: players[0], players, npcs, of: (actor) => byActor.get(actor) ?? null, steps: memory.tiles };
+  const byActor = new Map([...players, ...npcs].filter((entry) => entry.actor).map((entry) => [entry.actor, entry]));
+  const scene = { tick, self, players, npcs, of: (actor) => byActor.get(actor) ?? null, steps: steps.get(observer) ?? [] };
   cache.set(observer, { tick, scene });
   return scene;
 }
 
-/** The bar's fraction in the client's 30 steps (1 = full). */
+/** The bar's fraction (1 = full, and 1 when no bar is up: a client has nothing to read). */
 function healthRatio(entry) {
-  if (!entry.bar) return 1; // no bar up: a client has nothing to read
-  const max = entry.bar.max || 1;
-  return Math.min(1, Math.max(0, Math.ceil((entry.bar.hp / max) * 30) / 30));
+  if (!entry.bar) return 1;
+  return Math.min(1, Math.max(0, entry.bar.hp / (entry.bar.max || 30)));
 }
 
-/** Where the client stands: its own tile (a client always knows it; a lighter read than the whole scene). */
+/** Where the client stands: its own tile as its player sync placed it, or null before its first frames. */
 function ownTile(observer) {
-  return tile(observer.getLocation());
+  const { World } = require("../../src/main/typescript/elvarg/game/World");
+  const self = clientScene({ World }, observer).self;
+  return self ? { x: self.x, y: self.y, z: self.z } : null;
 }
 
-module.exports = { clientScene, healthRatio, ownTile };
+module.exports = { clientScene, healthRatio, ownTile, deckTileToWorld, boatAt, deckOf };

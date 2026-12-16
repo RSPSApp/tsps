@@ -10,9 +10,9 @@ const { audit, table } = require("../scripts/player-sdk-audit.cjs");
 const { REASONS } = require("../scripts/player-sdk-api.cjs");
 const { READ_SOURCES } = require("../plugins/player-sdk/Reads.PlayerSdk");
 
-// Open: methods whose body still reads a server object, each with the blocker (docs/player-sdk.md, "Open debt"). Fixing one removes
-// it from here; a new one fails until it is fixed or named.
-const OPEN = ["read.getState", "read.getWorldEntities", "read.getInstanceTile", "read.nearbyPlayers", "read.objectsNamed", "read.npcsNear", "queries.fireTileClear"];
+// Open: methods whose body still reads a server object for the script's own player, each with the blocker. There are none: every
+// remaining server read is a handle or an admin/plan branch (tests/player-sdk-debt.test.cjs). A new one fails until it is built from packets.
+const OPEN = [];
 
 const rows = audit();
 

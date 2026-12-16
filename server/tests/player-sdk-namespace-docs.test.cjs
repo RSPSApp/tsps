@@ -14,10 +14,10 @@ const { PlayerActions } = require("../plugins/player-sdk/PlayerActions.PlayerSdk
 const read = (...parts) => fs.readFileSync(path.join(__dirname, "..", ...parts), "utf8");
 const ANCHOR = "the-namespaces-what-is-and-is-not-allowed";
 
-test("player-sdk.md states the rules per namespace, the decision table and the open debt", () => {
+test("player-sdk.md states the rules per namespace, the decision table and what is left", () => {
   const doc = read("docs/player-sdk.md");
   assert.ok(doc.includes("## The namespaces: what is and is not allowed"));
-  for (const heading of ["### `sdk.plan`: the orchestrator", "### `sdk.admin`: the agent MCP's own", "### Script, plan, `sdk.admin` or a client group?", "### Open debt (to do, not design)"]) assert.ok(doc.includes(heading), heading);
+  for (const heading of ["### `sdk.plan`: the orchestrator", "### `sdk.admin`: the agent MCP's own", "### Script, plan, `sdk.admin` or a client group?", "### What is left: no open debt, the remaining server reads and their reasons"]) assert.ok(doc.includes(heading), heading);
   for (const group of ["`sdk.read`", "`sdk.queries`", "`sdk.write`", "`sdk.actions`"]) assert.ok(doc.includes(`| ${group} |`), `${group} has a row in the rules table`);
 });
 

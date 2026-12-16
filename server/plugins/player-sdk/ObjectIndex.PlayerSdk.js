@@ -1,4 +1,10 @@
 const { ownTile } = require("./ClientScene.PlayerSdk"); // the client's own position: one feed (ClientScene), not a live-player read here
+const mapLayer = (player) => require("./ObjectReach.PlayerSdk").mapLayer(player); // the instance map the client's scene was built from
+/** The client's own tile as a location (`getX`, `getY`, `getZ`), or null before its first frames. */
+const ownLocation = (player) => {
+  const tile = player ? ownTile(player) : null;
+  return tile && { getX: () => tile.x, getY: () => tile.y, getZ: () => tile.z };
+};
 const fs = require("fs");
 const path = require("path");
 const { core } = require("./Core.PlayerSdk");
@@ -531,7 +537,7 @@ function createObjectIndex(api, options = {}) {
     let closestDistance = Number.MAX_SAFE_INTEGER;
     const regionIds = regionIdsForBounds(RegionManager, minX, maxX, minY, maxY);
     ensureRegionsLoaded(regionIds);
-    const privateArea = player.getPrivateArea?.() ?? null;
+    const privateArea = mapLayer(player);
 
     for (const regionId of regionIds) {
       const byId = objectsByRegion.get(regionId);
@@ -582,7 +588,7 @@ function createObjectIndex(api, options = {}) {
     const minY = baseY - radius;
     const maxY = baseY + radius;
 
-    const privateArea = player.getPrivateArea();
+    const privateArea = mapLayer(player);
     if (privateArea) {
       return findNearestInPrivateArea(
         player,
@@ -611,7 +617,7 @@ function createObjectIndex(api, options = {}) {
     const minY = Math.min(from.y, to.y) - margin;
     const maxY = Math.max(from.y, to.y) + margin;
 
-    const privateArea = player.getPrivateArea();
+    const privateArea = mapLayer(player);
     if (privateArea) {
       return findNearestInPrivateArea(
         player,
@@ -632,7 +638,7 @@ function createObjectIndex(api, options = {}) {
     if (!player) {
       return [];
     }
-    const loc = player.getLocation?.();
+    const loc = ownLocation(player);
     if (!loc) {
       return [];
     }
@@ -648,12 +654,12 @@ function createObjectIndex(api, options = {}) {
     if (!player || !Array.isArray(objectIds) || objectIds.length === 0) {
       return [];
     }
-    const loc = player.getLocation?.();
+    const loc = ownLocation(player);
     if (!loc) {
       return [];
     }
 
-    const privateArea = options.privateArea ?? player.getPrivateArea?.() ?? null;
+    const privateArea = options.privateArea ?? mapLayer(player);
     const targetZ = Number.isFinite(options.z) ? Math.floor(options.z) : loc.getZ();
     const regionRadius = Number.isFinite(options.regionRadius)
       ? Math.max(0, Math.floor(options.regionRadius))
@@ -699,7 +705,7 @@ function createObjectIndex(api, options = {}) {
     const regionIds = regionIdsAroundPlayer(player, regionRadius);
     ensureRegionsLoaded(regionIds);
     const candidates = [];
-    const privateAreaRef = player.getPrivateArea?.() ?? null;
+    const privateAreaRef = mapLayer(player);
 
     if (!hasIndex) {
       return [];
@@ -744,8 +750,8 @@ function createObjectIndex(api, options = {}) {
    * target for when nothing is in live range; `accept(id, x, y, z)` filters.
    */
   function findNearestIndexedLocation(player, objectIds, options = {}) {
-    const loc = player?.getLocation?.();
-    if (!loc || player.getPrivateArea?.() || !Array.isArray(objectIds) || objectIds.length === 0) {
+    const loc = ownLocation(player);
+    if (!loc || mapLayer(player) || !Array.isArray(objectIds) || objectIds.length === 0) {
       return null;
     }
     trackObjectIds(objectIds);

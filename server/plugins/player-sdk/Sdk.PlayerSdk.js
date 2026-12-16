@@ -209,14 +209,16 @@ class PlayerSDK {
     };
   }
 
-  /** The state is read live from the server, so it is never stale: always 0 ticks old. */
+  /** How many ticks old the state is: the ticks since the client was last sent its scene (its last TICK frame). */
   getStateAge() {
-    return 0;
+    const scene = track(this.player(), this.core.World).scene;
+    return scene.tick < 0 ? 0 : Math.max(0, (this.core.World.getProcessCycle?.() ?? scene.tick) - scene.tick);
   }
 
-  /** When the state was read: it is read live, so now (ms since epoch), as rs-sdk's. */
+  /** When the client was last sent its scene (ms since epoch, as rs-sdk's), or now before the first. */
   getStateReceivedAt() {
-    return Date.now();
+    const scene = track(this.player(), this.core.World).scene;
+    return scene.receivedAt ?? Date.now();
   }
 
   // rs-sdk's connection checks. There is no connection here: the SDK runs inside the server, so
@@ -276,7 +278,7 @@ class PlayerSDK {
       inCombat: !!me.bar || !!me.faces || !!attacker,
       targetIndex: me.faces?.getIndex?.() ?? -1,
       attackerIndex: attacker?.index ?? -1,
-      animation: require("./ClientView.PlayerSdk").lastNpcAnimation(p, this.core.World).id ?? null, // the animation the client was last told to play
+      animation: me.anim?.id ?? null, // the animation its own update block last played
       area: this.#area(p),
       busy: this.#activity(p),
       open: this.#waitingOn(p),
@@ -452,21 +454,30 @@ class PlayerSDK {
 
   /** Boats and other world entities the client draws. */
   getWorldEntities() {
+    // The boats the client was sent (WORLDENTITY_INFO, REBUILD_WORLDENTITY), the one it stands on first. Its own boat's sails and its
+    // role on board are its sailing panel's varbits; another boat's sails and heading are what the client sees: where it points.
     const p = this.player();
-    const { BoatManager, BOAT_VIEW_DISTANCE } = this.core;
-    if (!BoatManager) return [];
-    const root = BoatManager.rootLocation(p);
-    const aboard = BoatManager.getBoatAboard(p);
-    const distance = (boat) => Math.max(Math.abs(boat.tileX - root.getX()), Math.abs(boat.tileY - root.getY()));
-    return BoatManager.all()
-      .filter((boat) => boat === aboard
-        || (boat.level === root.getZ() && distance(boat) <= BOAT_VIEW_DISTANCE && BoatManager.canSeeBoat(p, boat)))
+    const view = track(p, this.core.World);
+    const scene = require("./ClientScene.PlayerSdk");
+    const me = scene.clientScene(this.core, p).self;
+    const aboard = me ? scene.boatAt(view.scene, me.x, me.y) : null;
+    const varbit = (id) => require("./ClientView.PlayerSdk").varbitOf(view.widgets.vars, id, this.core.CacheDefinitions);
+    const root = me ? (me.boat ?? me) : null;
+    const tileOf = (boat) => ({ x: Math.floor(boat.fineX / 128), y: Math.floor(boat.fineY / 128) });
+    const distance = (boat) => (root ? Math.max(Math.abs(tileOf(boat).x - root.x), Math.abs(tileOf(boat).y - root.y)) : 0);
+    return [...view.scene.boats.values()]
+      .filter((boat) => boat.fineX !== undefined)
       .sort((a, b) => (a === aboard ? -1 : b === aboard ? 1 : distance(a) - distance(b)))
-      .map((boat) => ({
-        entityIndex: boat.entityIndex, configId: boat.configId, x: boat.tileX, y: boat.tileY, z: boat.level,
-        sizeX: boat.sizeX, sizeZ: boat.sizeZ, fineX: boat.fineX, fineY: boat.fineY, angle: boat.angle,
-        heading: boat.heading, moveMode: boat.moveMode, aboard: boat === aboard, owner: boat.ownerPlayerId === p.getIndex(),
-      }));
+      .map((boat) => {
+        const own = boat === aboard;
+        const mode = own ? varbit(SAILING_MOVE_MODE_VARBIT) : null;
+        return {
+          entityIndex: boat.entityIndex, configId: boat.configId, ...tileOf(boat), z: 0,
+          sizeX: boat.sizeX, sizeZ: boat.sizeZ, fineX: boat.fineX, fineY: boat.fineY, angle: boat.orientation, heading: boat.orientation,
+          moveMode: mode === null ? null : mode === SAILING_MOORED ? 0 : mode, aboard: own,
+          owner: own && varbit(SAILING_ROLE_VARBIT) === SAILING_ROLE_CAPTAIN,
+        };
+      });
   }
 
   /** The open chatbox dialogue: kind, speaker, text and options, or null. */
@@ -621,22 +632,21 @@ class PlayerSDK {
    * template), as { x, y, z }; the tile itself outside an instance. Turned chunks give null.
    */
   getTemplateTile(x = this.#here().x, y = this.#here().y, z = this.#here().z) {
-    return templateTile(this.player(), x, y, z);
+    return templateTile(track(this.player(), this.core.World).scene, x, y, z);
   }
 
   /** The tile of the player's instance that copies a map tile (getTemplateTile's other way), or null. */
   getInstanceTile(x, y, z = 0) {
-    const area = this.player().getPrivateArea?.() ?? null;
-    if (!area?.usesTemplateMap?.() || typeof area.getChunk !== "function") return { x, y, z };
-    const width = area.widthChunks ?? 0;
-    const height = area.heightChunks ?? 0;
+    // The client's region rebuild (REBUILD_REGION) names the template chunk each zone of its scene copies.
+    const region = track(this.player(), this.core.World).scene.region;
+    if (!region?.instance) return { x, y, z };
     for (let plane = 0; plane < 4; plane++) {
-      for (let cx = 0; cx < width; cx++) {
-        for (let cy = 0; cy < height; cy++) {
-          const chunk = area.getChunk(plane, cx, cy);
-          if (!chunk || (chunk.rotation ?? 0) !== 0 || (chunk.sourcePlane ?? plane) !== z) continue;
-          if (chunk.sourceChunkX !== Math.floor(x / 8) || chunk.sourceChunkY !== Math.floor(y / 8)) continue;
-          return { x: area.getBaseX() + cx * 8 + (x & 7), y: area.getBaseY() + cy * 8 + (y & 7), z: plane };
+      for (let cx = 0; cx < 13; cx++) {
+        for (let cy = 0; cy < 13; cy++) {
+          const chunk = unpackChunk(region.instance[plane][cx][cy]);
+          if (!chunk || chunk.rotation !== 0 || chunk.plane !== z) continue;
+          if (chunk.chunkX !== Math.floor(x / 8) || chunk.chunkY !== Math.floor(y / 8)) continue;
+          return { x: (region.regionX - 6 + cx) * 8 + (x & 7), y: (region.regionY - 6 + cy) * 8 + (y & 7), z: plane };
         }
       }
     }
@@ -777,11 +787,13 @@ class PlayerSDK {
    * `{ result: "not-aboard" }`. actions.sailTo steers along it.
    */
   planSail(x, y, { tolerance = 2 } = {}) {
+    // The boat the client stands on (its world entity), its hull the boat type's (static deck data), the sea the map's.
     const { BoatManager } = this.core;
-    const boat = BoatManager?.getBoatAboard(this.player());
+    const boat = this.getWorldEntities().find((entity) => entity.aboard);
     if (!boat) return { result: "not-aboard" };
     const from = { x: Math.floor(boat.fineX / FINE_UNITS_PER_TILE), y: Math.floor(boat.fineY / FINE_UNITS_PER_TILE) };
-    return SeaRoutes.planSail((tx, ty) => BoatManager.isSailable(tx, ty, boat.level), from, { x, y }, { hull: boat.hull, tolerance });
+    const hull = require("./ClientScene.PlayerSdk").deckOf(boat.configId)?.hull;
+    return SeaRoutes.planSail((tx, ty) => BoatManager.isSailable(tx, ty, boat.z), from, { x, y }, { hull, tolerance });
   }
 
   /**
@@ -868,6 +880,14 @@ class PlayerSDK {
 
   /** Click an option (label or 1-based number) on a map object. */
   sendInteractLoc(x, y, id, option = 1) {
+    if (typeof option === "string") {
+      // A client sends an option it shows on the object: the form it draws, from the variables it was sent.
+      const vars = require("./Doors.PlayerSdk").clientVars(this.player(), this.core.World, this.core.CacheDefinitions);
+      const shown = (this.core.ObjectDefinition.forPlayer(id, vars)?.getInteractions?.() ?? []).filter(Boolean);
+      if (shown.length && !shown.some((label) => label.toLowerCase() === option.toLowerCase())) {
+        throw new Error(`The object shows no "${option}" option; options: ${shown.join(", ")}`);
+      }
+    }
     return this.send(Messages.objectOption(id, x, y, option));
   }
 
@@ -875,8 +895,11 @@ class PlayerSDK {
   sendInteractNpc(index, option = 1) {
     const npc = require("./ClientScene.PlayerSdk").clientScene(this.core, this.player()).npcs.find((entry) => entry.index === index); // what the client shows
     if (!npc) throw new Error(`No NPC at index ${index} in view`);
+    if (this.#widgets().hideNpcOps) throw new Error("The client shows no NPC options now (a cutscene or a scripted scene hides them)");
     if (typeof option === "number") return this.send({ type: "npc_option", index, clickType: option });
-    return this.send(Messages.npcOption(this.core, npc, option));
+    const vars = require("./Doors.PlayerSdk").clientVars(this.player(), this.core.World, this.core.CacheDefinitions);
+    const definition = require("./ClientWorld.PlayerSdk").npcDefinitionFor(this.core, npc.typeId, vars);
+    return this.send(Messages.npcOption(this.core, npc, option, definition));
   }
 
   /** Click Talk-to on an NPC by index. */
@@ -891,6 +914,7 @@ class PlayerSDK {
 
   /** Click Take (or another option) on a ground item. */
   sendPickup(x, y, itemId, option = "Take") {
+    if (this.#widgets().hideObjOps) throw new Error("The client shows no ground item options now (a cutscene or a scripted scene hides them)");
     return this.send(Messages.groundItemOption(itemId, x, y, option));
   }
 
@@ -1063,6 +1087,11 @@ class PlayerSDK {
   }
 
   /** Whether the client shows the trade confirmation screen (interface 334) rather than the offer screen (335): what it was sent to mount. */
+  /** The client's widget state as it was sent (the mirror). */
+  #widgets() {
+    return track(this.player(), this.core.World).widgets;
+  }
+
   #tradeConfirmShown() {
     return track(this.player(), this.core.World).widgets.trade?.stage === "confirm" || track(this.player(), this.core.World).widgets.mounts.has(TRADE_CONFIRM_GROUP);
   }
@@ -1543,15 +1572,25 @@ function readDialogue(core, p) {
  * The map tile an instance tile copies (an instance is chunks of the map placed elsewhere): the tile itself outside
  * an instance, null on a rotated chunk.
  */
-function templateTile(player, x, y, z) {
-  const area = player.getPrivateArea?.() ?? null;
-  if (!area?.usesTemplateMap?.() || typeof area.getChunk !== "function") return { x, y, z };
-  const localX = x - area.getBaseX();
-  const localY = y - area.getBaseY();
-  const chunk = area.getChunk(z, Math.floor(localX / 8), Math.floor(localY / 8));
-  if (!chunk || (chunk.rotation ?? 0) !== 0) return null;
-  return { x: chunk.sourceChunkX * 8 + (localX & 7), y: chunk.sourceChunkY * 8 + (localY & 7), z: chunk.sourcePlane ?? z };
+function templateTile(scene, x, y, z) {
+  const region = scene.region;
+  if (!region?.instance) return { x, y, z };
+  const chunk = unpackChunk(region.instance[z]?.[(x >> 3) - (region.regionX - 6)]?.[(y >> 3) - (region.regionY - 6)]);
+  if (!chunk || chunk.rotation !== 0) return null;
+  return { x: chunk.chunkX * 8 + (x & 7), y: chunk.chunkY * 8 + (y & 7), z: chunk.plane };
 }
+
+/** A palette entry of a region rebuild (TemplatedInstanceArea.packTemplateChunk), or null for an empty zone. */
+function unpackChunk(packed) {
+  if (packed === undefined || packed < 0) return null;
+  return { plane: (packed >> 24) & 3, chunkX: (packed >> 14) & 0x3ff, chunkY: (packed >> 3) & 0x7ff, rotation: (packed >> 1) & 3 };
+}
+
+// The sailing panel's varbits a client reads about its own boat (sailing's SailingContent VARBIT): the sails, and its role aboard.
+const SAILING_MOVE_MODE_VARBIT = 19175;
+const SAILING_MOORED = 4;
+const SAILING_ROLE_VARBIT = 19233;
+const SAILING_ROLE_CAPTAIN = 10;
 
 /** What sdk.read and sdk.queries delegate to: always the client's own view ("self"), for a script and for the agent MCP alike. */
 function queriesOf(sdk) {

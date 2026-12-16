@@ -541,6 +541,11 @@ function sporeFight(t, phosani = false) {
       HitDamage: class { constructor(value, mask) { this.value = value; this.mask = mask; } },
       HitMask: { RED: 16, BLUE: 12 },
       World: { getProcessCycle: () => cycle },
+      PrayerHandler: {
+        PROTECT_FROM_MELEE: 0, PROTECT_FROM_MISSILES: 1, PROTECT_FROM_MAGIC: 2,
+        isActivated: (player, handle) => player.prayers.has(handle),
+        getHeadHint: (player) => (player.prayers.has(0) ? 0 : player.prayers.has(1) ? 1 : player.prayers.has(2) ? 2 : -1),
+      },
       ChatType: { SPAM: 105 },
       Skill: { PRAYER: 5 },
     },
@@ -557,6 +562,13 @@ function sporeFight(t, phosani = false) {
       getLocation: () => player.tile, move: (x, y) => { player.tile = location(x, y); },
       isRegistered: () => true, isPlayer: () => true,
       isRunningReturn: () => player.running, setRunning: (running) => { player.running = running; },
+      prayers: new Set(),
+      getAppearance: () => player.appearance,
+      appearance: {
+        hint: -1,
+        getHeadHint() { return this.hint; },
+        setHeadHint(hint) { this.hint = hint; },
+      },
       performGraphic(graphic) { record("graphic", graphic.id); },
       sendMessage: (text) => record("game", text), forceChat: (text) => record("overhead", text),
       getSkillManager: () => ({ getCurrentLevel: () => 85, setCurrentLevel() {} }),
@@ -788,4 +800,25 @@ test("her blast waits for the last sleepwalker's death animation, then blasts a 
   deathAnimated({ npc: walker });
   tick();
   assert.deepEqual(blasts(), [[4, "anim", Common.data.sleepwalkers.blastAnim]], "the tick after the animation");
+});
+
+test("her curse shows the shuffled protection over the head while the prayerbook keeps the clicked one", (t) => {
+  const { fight, addPlayer, tick } = sporeFight(t);
+  const player = addPlayer();
+  player.prayers.add(2); // Protect from Magic, clicked
+  player.appearance.hint = 2;
+  fight.curse.set(player, { actions: 5, ending: false });
+  tick();
+  assert.equal(player.appearance.hint, 1, "overhead missiles; the prayerbook still shows magic");
+  player.prayers.clear();
+  player.prayers.add(1); // switched to missiles during the curse
+  tick();
+  assert.equal(player.appearance.hint, 0, "a switched prayer is shown shuffled too: missiles now stops melee");
+  player.prayers.clear();
+  tick();
+  assert.equal(player.appearance.hint, -1, "no protection: no overhead");
+  player.prayers.add(1);
+  fight.curse.delete(player);
+  tick();
+  assert.equal(player.appearance.hint, 1, "when the curse lifts the overhead is the clicked prayer again");
 });

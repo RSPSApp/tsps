@@ -124,6 +124,7 @@ function processPlayer(fight, player) {
   Flowers.processPlayer(fight, player);
   Spores.processPlayer(fight, player);
   processDrowsy(fight, player);
+  syncCurseIcon(fight, player);
 }
 
 /** Clear interrupted specials, preserving the spores through a totem charge. */
@@ -218,8 +219,43 @@ function blockedBy(fight, player, prayer) {
   return map[prayer] ?? prayer;
 }
 
+/** Overhead prayer icons (headicons_prayer): 0 melee, 1 ranged, 2 magic. */
+const HINTS = { melee: 0, ranged: 1, magic: 2 };
+const PROTECTION_PRAYERS = [["melee", "PROTECT_FROM_MELEE"], ["ranged", "PROTECT_FROM_MISSILES"], ["magic", "PROTECT_FROM_MAGIC"]];
+
+/** The protection the shuffled prayer now stops, as the overhead icon live shows. */
+function curseHint(fight, player) {
+  const { PrayerHandler } = Common.core;
+  const on = PROTECTION_PRAYERS.find(([, handle]) => PrayerHandler.isActivated(player, PrayerHandler[handle]));
+  return on ? HINTS[blockedBy(fight, player, on[0])] ?? -1 : -1;
+}
+
+/**
+ * The curse shows the shuffled protection overhead while the prayerbook keeps the clicked one
+ * (the clicked varbit never changes; live re-sends the player's appearance on every curse start
+ * and every curse end: 116 of 116 each, against 7.8% of ticks). A prayer switched during the
+ * curse is shown shuffled too. The appearance update goes out with the head hint, so the client
+ * sees the change on this tick.
+ */
+function syncCurseIcon(fight, player) {
+  const look = player.getAppearance?.();
+  if (!look) return;
+  if (fight.curse.has(player)) {
+    player.__nightmareCurseIcon = true;
+    const hint = curseHint(fight, player);
+    if (look.getHeadHint() !== hint) look.setHeadHint(hint);
+    return;
+  }
+  if (!player.__nightmareCurseIcon) return;
+  player.__nightmareCurseIcon = false;
+  const hint = Common.core.PrayerHandler.getHeadHint(player);
+  if (look.getHeadHint() !== hint) look.setHeadHint(hint);
+}
+
 function liftCurse(fight, player, announce) {
-  if (!fight.curse.delete(player) || !announce || !player.isRegistered()) return;
+  if (!fight.curse.delete(player)) return;
+  syncCurseIcon(fight, player);
+  if (!announce || !player.isRegistered()) return;
   player.sendMessage(Common.data.curse.end);
   Common.sounds(player, [Common.data.curse.endSound]);
 }

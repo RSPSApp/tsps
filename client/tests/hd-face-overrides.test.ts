@@ -339,6 +339,30 @@ test("identical NPC models only share packed poses if their authored face profil
     assert.equal(key(100_000), key(100_001));
 });
 
+test("an NPC type's appearance key is built once per face profile, not every frame", () => {
+    const type = { id: 100_002, modelIds: [26873], widthScale: 128, heightScale: 128 } as NpcType;
+    const stringify = JSON.stringify;
+    let builds = 0;
+    JSON.stringify = ((...args: Parameters<typeof stringify>) => { builds++; return stringify(...args); }) as typeof stringify;
+    let first: string, again: string, profiled: string;
+    try {
+        first = npcAppearanceKey(type);
+        for (let frame = 0; frame < 5; frame++) again = npcAppearanceKey(type);
+        profiled = npcAppearanceKey(type, 7);
+        npcAppearanceKey(type, 7);
+    } finally {
+        JSON.stringify = stringify;
+    }
+    assert.equal(builds, 2, "one build for the default profile and one for profile 7");
+    assert.equal(again!, first);
+    assert.notEqual(profiled, first, "a different face profile is a different appearance");
+    assert.equal(npcAppearanceKey({ ...type } as NpcType), first, "an identical clone shares the key");
+    type.modelIds = [26874];
+    assert.notEqual(npcAppearanceKey(type), first, "a replaced model list is a new appearance");
+    type.modelIds = [26873];
+    assert.equal(npcAppearanceKey(type), first);
+});
+
 test("identical baked loc colors keep distinct unlit colors and face opacity", () => {
     const model = triangle();
     model.verticesX = Int32Array.of(0, 16, 0);

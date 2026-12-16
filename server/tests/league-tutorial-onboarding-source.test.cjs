@@ -12,6 +12,7 @@ const tutorial = read('plugins/modes/league/Tutorial.LeagueMode.js');
 const listeners = tutorial.slice(tutorial.indexOf('const STAGE_ATTRIBUTE'));
 const packet = read('src/main/typescript/elvarg/net/packet/PacketSender.ts');
 const playerSource = read('src/main/typescript/elvarg/game/entity/impl/player/Player.ts');
+const ClientView = require('../plugins/player-sdk/ClientView.PlayerSdk');
 function methodBody(source, signature) {
   const start = source.indexOf('{', source.indexOf(signature));
   assert.ok(start >= 0);
@@ -101,9 +102,8 @@ function harness(options = {}) {
       emit('interface:opened', { player: p, targetUid, groupId, type });
       options.onMount?.(mount, p, sender, emit);
     };
-    client = { varbits: {}, varps: {}, interfaces: [], graphics: [], interactionModes: [] };
-    const recorder = options.recorderSource ?? read('plugins/agent/mcp/Context.AgentMcp.js');
-    new Function('MAX_MESSAGES', 'return function(sender, state){' + methodBody(recorder, 'function recordClient(') + '}')(100)(sender, { client });
+    // The agent MCP's client recorder: the player SDK's client view (plugins/player-sdk/ClientView.PlayerSdk.js).
+    client = ClientView.track(p, { getProcessCycle: () => 0 }).client;
   }
   const sandbox = { Common, data, FLAG_OP1: 2, module: { exports: {} }, queueMicrotask: fn => microtasks.push(fn) };
   const extracted = options.tutorialSource ? options.tutorialSource.slice(options.tutorialSource.indexOf('const STAGE_ATTRIBUTE')) : listeners;
@@ -317,7 +317,6 @@ test('original mount throw retains error and restores legacy nesting after enter
   assert.deepEqual(h.client.interfaces, ['open 777', 'open 777 on 161:16', 'open 888', 'open 888 on 161:16']);
 });
 test('mount recorder preserves bound receiver, argument identities, returned lifetime and original throw', () => {
-  const source = read('plugins/agent/mcp/Context.AgentMcp.js');
   const args = [uid(data.screens.mainModal), 677, 0, { privateOptions: true }], returned = Object.freeze({ lifetime: true }), error = new Error('original');
   let fail = false, count = 0;
   const sender = { mountSubInterface(...actual) {
@@ -325,8 +324,7 @@ test('mount recorder preserves bound receiver, argument identities, returned lif
     if (fail) throw error;
     return returned;
   } };
-  const state = { client: { interfaces: [], interactionModes: [], graphics: [], varbits: {}, varps: {} } };
-  new Function('MAX_MESSAGES', 'return function(sender, state){' + methodBody(source, 'function recordClient(') + '}')(100)(sender, state);
+  ClientView.track({ getPacketSender: () => sender }, { getProcessCycle: () => 0 });
   assert.equal(sender.mountSubInterface(...args), returned);
   fail = true; assert.throws(() => sender.mountSubInterface(...args), e => e === error);
   assert.equal(count, 2);

@@ -13,6 +13,8 @@ const lines = require("./Lines.Crew");
 const salvaging = require("../Salvaging.Sailing");
 const shipwrecks = require("../Shipwrecks.Salvaging");
 const cargo = require("../Cargo.Sailing");
+/** Loaded as needed: the hazards load the crew, and they this. */
+const hazards = () => require("../Hazards.Sailing");
 const { animateDeckLoc } = require("../SailingContent.Sailing");
 
 /** `crew_facility` of salvaging hooks (table 176). */
@@ -52,7 +54,7 @@ function work(player, boat, owned, member, hotspot) {
   const anims = salvaging.hookAnims(hook.id);
   let session;
   let full = false;
-  /** The wreck (and its generation) last called too complicated, so it's said once. */
+  /** The wreck (and its generation) last refused (too complicated, unsafe waters), so it's said once. */
   let refused;
   const reset = () => {
     session = undefined;
@@ -73,6 +75,14 @@ function work(player, boat, owned, member, hotspot) {
             refused = { wreck, generation: wreck.generation };
             lines.say(npc, crew, "tooComplicated");
             animateDeckLoc(player, boat, hook, anims.locReset);
+          }
+          return;
+        }
+        // Ours: a wreck out in waters unsafe for the boat, worked from safe ones, gets the same line.
+        if (hazards().unsafeToSalvage(boat, owned, wreck)) {
+          if (refused?.wreck !== wreck || refused.generation !== wreck.generation) {
+            refused = { wreck, generation: wreck.generation };
+            lines.sayUnsafe(npc, crew);
           }
           return;
         }

@@ -36,7 +36,7 @@ module.exports = function registerLearningTheRopesQuest(api) {
    * tabs it locks on the island (logout among them) disabled until the next login.
    */
   function applyTutorialProgress(player, value) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     if (value >= STAGE_COMPLETE && !quest.isComplete(player)) quest.complete(player);
     // A jump straight past the threshold (the island skip, or a save resync) still leaves the
     // durable stage and the shared tutorial varp at the value the tutorial actually reached.

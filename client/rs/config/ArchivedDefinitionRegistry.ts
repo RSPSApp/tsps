@@ -52,6 +52,8 @@ const validId = (value: number) => Number.isInteger(value) && value >= 0 && valu
  */
 export class ArchivedDefinitionRegistry {
     private sources = new Map<string, ArchivedTypeSource>();
+    /** The same sources by kind and numeric id: every type load asks, so no key string is built. */
+    private sourcesByKind = new Map<ArchivedDefinitionKind, Map<number, ArchivedTypeSource>>();
     private names = new Map<string, number>();
     private bundles: readonly ArchivedDefinitionBundle[] = [];
     private counts: Record<ArchivedDefinitionKind, number>;
@@ -188,13 +190,22 @@ export class ArchivedDefinitionRegistry {
             Object.freeze(bundle);
         }
         this.bundles = Object.freeze(bundles);
+        const sourcesByKind = new Map<ArchivedDefinitionKind, Map<number, ArchivedTypeSource>>();
+        for (const [key, source] of sources) {
+            const at = key.indexOf(":");
+            const kind = key.slice(0, at) as ArchivedDefinitionKind;
+            let byId = sourcesByKind.get(kind);
+            if (!byId) sourcesByKind.set(kind, (byId = new Map()));
+            byId.set(Number(key.slice(at + 1)), source);
+        }
         this.sources = sources;
+        this.sourcesByKind = sourcesByKind;
         this.names = names;
         this.counts = counts;
     }
 
     getSource(kind: ArchivedDefinitionKind, id: number): ArchivedTypeSource | undefined {
-        return this.sources.get(targetKey(kind, id));
+        return this.sourcesByKind.get(kind)?.get(id);
     }
 
     getCount(kind: ArchivedDefinitionKind): number {

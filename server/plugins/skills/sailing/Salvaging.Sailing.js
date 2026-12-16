@@ -17,6 +17,9 @@ const { StatementDialogue } = require("../../../src/main/typescript/elvarg/game/
 const { content, setVarbit, playSound, spam, animateDeckLoc, later } = require("./SailingContent.Sailing");
 const facilities = require("./BoatFacilities.Sailing");
 const shipwrecks = require("./Shipwrecks.Salvaging");
+const { actionExperience } = require("../SkillActions");
+/** Loaded as needed: the hazards load the crew, and they this. */
+const hazards = () => require("./Hazards.Sailing");
 
 let pluginApi = null;
 
@@ -65,6 +68,8 @@ const CAST = "You cast out your salvaging hook towards the shipwreck...";
 /** On the spam channel. */
 const REELED = "You reel in some salvage.";
 const SUNK = "You salvage all you can from the shipwreck before it is reclaimed by the sea.";
+/** rsprox 1002499: an unprotected skiff just outside the storm, at a wreck in it. */
+const UNSAFE_WATERS = "It's not safe to salvage shipwrecks that are in hazardous waters.";
 const SORT_BEGIN = "You begin sorting through your salvage...";
 /** A message box (rsprox). */
 const NOTHING_TO_SORT = "You do not have any salvage to sort through.";
@@ -245,6 +250,10 @@ function deployHook(event) {
     player.sendMessage(`You need a Sailing level of at least ${type.level} to salvage this shipwreck.`);
     return;
   }
+  if (hazards().unsafeToSalvage(boat, Sailing.ownedOf(boat), wreck)) {
+    player.sendMessage(UNSAFE_WATERS);
+    return;
+  }
   if (!hasFreeSlot(player)) {
     inventoryFull(player, type);
     return;
@@ -283,6 +292,11 @@ function salvageTick(player, session) {
   }
   const at = hookTile(boat, hook);
   if (shipwrecks.distanceTo(wreck, at.x, at.y) > HOOK_RANGE || wreck.z !== at.level) return stopSalvaging(player, session);
+  // The boat drifted into waters it isn't safe in.
+  if (hazards().unsafeToSalvage(boat, Sailing.ownedOf(boat), wreck)) {
+    player.sendMessage(UNSAFE_WATERS);
+    return stopSalvaging(player, session);
+  }
   session.ticks++;
   if (session.ticks === SETTLE_TICKS && session.hotspot !== undefined) {
     setVarbit(player, VARBIT_AT_FACILITY0 + session.hotspot, 1);
@@ -294,7 +308,12 @@ function salvageTick(player, session) {
   if (session.ticks < SETTLE_TICKS || (session.ticks - SETTLE_TICKS) % ROLL_TICKS !== 0) return;
   const type = shipwrecks.wreckType(wreck.type);
   const [low, high] = type.success[session.tier];
-  if (Math.random() >= successChance(low, high, player.getSkillManager().getCurrentLevel(Skill.SAILING))) return;
+  const chance = successChance(low, high, player.getSkillManager().getCurrentLevel(Skill.SAILING));
+  if (Math.random() >= chance) {
+    const missed = { player, wreck, successChance: chance, recovered: false };
+    pluginApi.emitCustomEvent("sailing:salvage-miss", missed);
+    if (!missed.recovered) return;
+  }
   if (!hasFreeSlot(player)) {
     inventoryFull(player, type);
     return stopSalvaging(player, session);
@@ -302,7 +321,7 @@ function salvageTick(player, session) {
   player.getInventory().addItem(new Item(type.salvage, 1));
   spam(player, REELED);
   session.full = !hasFreeSlot(player);
-  player.getSkillManager().addExperiences(Skill.SAILING, type.xp);
+  player.getSkillManager().addExperiences(Skill.SAILING, actionExperience(pluginApi, player, "SAILING", type.salvage, type.xp));
   if (type.petChance) {
     // Soup's chance is per wreck type, not level-scaled (Wiki, Soup#Drop rates).
     pluginApi?.emitCustomEvent("sailing:success", { player, skill: Skill.SAILING, petChance: type.petChance });
@@ -462,7 +481,7 @@ function sortTick(player, session) {
   // A collection log find is a game message; every other find, and nothing, is spam (rsprox captures).
   if (loot?.collectionLog) player.sendMessage(findLine(salvageName, loot));
   else spam(player, findLine(salvageName, loot));
-  player.getSkillManager().addExperiences(Skill.SAILING, next.data.xp);
+  player.getSkillManager().addExperiences(Skill.SAILING, actionExperience(pluginApi, player, "SAILING", null, next.data.xp));
   if (!clue?.preRoll) rollClue(player, clue);
   // Soup can also come from sorting, at one chance for every salvage (Wiki, Soup).
   pluginApi?.emitCustomEvent("sailing:success", { player, skill: Skill.SAILING, petChance: salvageData().sortPetChance });

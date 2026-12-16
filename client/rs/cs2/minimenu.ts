@@ -40,15 +40,21 @@ const getCanvasClicks = (canvasAny: any): any =>
     (canvasAny?.__inputBridge as any)?.getClicks?.() ||
     canvasAny?.__clicks;
 
-/** The live pointer in the canvas's click-registry pixels, when its UI tracks one. */
-const getCanvasPointer = (canvasAny: any): { px: number; py: number } | undefined => {
-    const ui = canvasAny?.__ui;
+/**
+ * The live pointer in the canvas's click-registry pixels. The canvas's own __ui copy is written as
+ * the UI is drawn, so a script run before the draw (the mouseover box, 4725) would read last
+ * frame's position and name the item the pointer just left; it is only the fallback.
+ */
+const getCanvasPointer = (osrsClient: any, canvasAny: any): { px: number; py: number } | undefined => {
+    const input = osrsClient?.inputManager;
+    const live = typeof input?.mouseX === "number" && typeof input?.mouseY === "number";
+    const ui = live ? input : canvasAny?.__ui;
     if (typeof ui?.mouseX !== "number" || typeof ui?.mouseY !== "number") return undefined;
     const sxRaw = Number(canvasAny?.__uiInputScaleX ?? 1);
     const syRaw = Number(canvasAny?.__uiInputScaleY ?? 1);
     const sx = Number.isFinite(sxRaw) && sxRaw > 0 ? sxRaw : 1;
     const sy = Number.isFinite(syRaw) && syRaw > 0 ? syRaw : 1;
-    return { px: Math.round(ui.mouseX * sx), py: Math.round(ui.mouseY * sy) };
+    return { px: Math.round((ui.mouseX | 0) * sx), py: Math.round((ui.mouseY | 0) * sy) };
 };
 
 export const getHoverTarget = (osrsClient: any): any => {
@@ -59,7 +65,7 @@ export const getHoverTarget = (osrsClient: any): any => {
         // hover id: CS2 timers rebuild widget rows (e.g., the side journal),
         // which unregisters the hovered target and nulls the hover id while the
         // pointer is stationary - making the mouseover text vanish mid-hover.
-        const pointer = getCanvasPointer(canvasAny);
+        const pointer = getCanvasPointer(osrsClient, canvasAny);
         if (typeof clicks.pick === "function" && pointer) {
             const { px, py } = pointer;
             // Prefer the topmost target with menu text: listener-only widgets
@@ -86,7 +92,7 @@ const stackedIf1OptionCount = (osrsClient: any, hoverTarget: any): number => {
     if (typeof uid !== "number" || !isIf1MenuButton(getWidget(uid))) return 0;
     for (const canvasAny of getInteractionCanvases(osrsClient)) {
         const clicks = getCanvasClicks(canvasAny);
-        const pointer = getCanvasPointer(canvasAny);
+        const pointer = getCanvasPointer(osrsClient, canvasAny);
         if (typeof clicks?.targetsAt !== "function" || !pointer) continue;
         const under: any[] = clicks.targetsAt(pointer.px, pointer.py);
         if (!under.includes(hoverTarget)) continue;

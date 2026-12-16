@@ -43,6 +43,7 @@ function reader() {
     sendString: (text, id) => { state.texts.set(id, text); return sender; },
     sendInterfaceDisplayState: (id, hide) => { state.hidden.set(id, hide); return sender; },
     sendItemOnInterface: (id, item, _slot, zoom) => { state.objects.set(id, { item, zoom }); return sender; },
+    sendItemOnInterfaces: (id, item, zoom) => { state.objects.set(id, { item, zoom }); return sender; },
     sendInterfaceScript: (id, args) => { state.order.push(["script", id, args]); return sender; },
     sendConfig: () => sender,
     sendVarbit: (id, value) => { state.varbits.push([id, value]); state.order.push(["varbit", id, value]); return sender; },
@@ -357,4 +358,77 @@ test("The Grand Tree and The Hand in the Sand documents have a Read option with 
     assert.equal(state.hidden.get(uid(77)), true, `${name}: no spread after ${spreads}`);
     press(player, 7);
   }
+});
+
+const INDEXED = 680;
+const indexed = (child) => (INDEXED << 16) | child;
+const pressIndexed = (player, child) => buttons.get(indexed(child))({ player, buttonId: indexed(child) });
+
+// rsprox recording of the Cocktail guide: busy and the reading pose on Read, a contents page of seven links,
+// then a spread per cocktail (heading, the cocktail's picture on line 5, Ingredients:, the method on the right).
+test("the Cocktail guide opens the indexed book with a contents page and a spread per cocktail (#784)", () => {
+  const { player, state } = reader();
+  itemActions.get("Cocktail guide").Read({ player });
+  assert.equal(state.open, INDEXED);
+  assert.equal(state.texts.get(indexed(6)), "The Blurberry Cocktail Guide");
+  assert.deepEqual(state.varbits, [[BUSY, 1]]);
+  assert.deepEqual(state.animations, [READ]);
+  assert.equal(state.texts.get(indexed(62)), "<col=000080>Cocktail Recipes");
+  assert.equal(state.texts.get(indexed(97)), "Blurberry Special");
+  assert.equal(state.texts.get(indexed(103)), "Wizard Blizzard");
+  assert.equal(state.hidden.get(indexed(110)), false, "next is shown");
+  assert.equal(state.hidden.get(indexed(108)), true, "previous is hidden on the contents");
+
+  pressIndexed(player, 103); // the Wizard Blizzard link
+  assert.equal(state.texts.get(indexed(10)), "15");
+  assert.equal(state.texts.get(indexed(45)), "<col=000080>Wizard Blizzard");
+  assert.deepEqual(state.objects.get(indexed(17)), { item: 2054, zoom: 300 });
+  assert.equal(state.texts.get(indexed(52)), "Ingredients:");
+  assert.equal(state.texts.get(indexed(54)), "2 shots vodka");
+  assert.equal(state.texts.get(indexed(70 - 6)), "Mix the ingredients together");
+  assert.equal(state.hidden.get(indexed(110)), true, "next is hidden on the last spread");
+  assert.equal(state.hidden.get(indexed(9)), false, "the contents button is shown past the first spread");
+
+  pressIndexed(player, 108); // previous: Short Green Guy
+  assert.equal(state.texts.get(indexed(45)), "<col=000080>Short Green Guy (SGG)");
+  assert.deepEqual(state.objects.get(indexed(17)), { item: 2080, zoom: 300 });
+  pressIndexed(player, 9); // back to the contents
+  assert.equal(state.texts.get(indexed(10)), "1");
+});
+
+test("closing the Cocktail guide clears busy and the reading pose when the interface closes", () => {
+  const { player, state } = reader();
+  itemActions.get("Cocktail guide").Read({ player });
+  for (const handler of events.get("interface:closed") ?? []) handler({ player, interfaceId: INDEXED });
+  assert.deepEqual(state.varbits, [[BUSY, 1], [BUSY, 0]]);
+  assert.deepEqual(state.animations, [READ, -1]);
+});
+
+test("reading the Cocktail guide over another open book keeps the guide working", () => {
+  const { player, state } = reader();
+  // A real Player emits interface:closed for the modal a new interface replaces or removes.
+  const emitClosed = (group) => { for (const handler of events.get("interface:closed") ?? []) handler({ player, interfaceId: group }); };
+  const sender = player.getPacketSender();
+  const sendInterface = sender.sendInterface, removal = sender.sendInterfaceRemoval;
+  sender.sendInterface = (group) => { const previous = state.open; sendInterface(group); if (previous >= 0 && previous !== group) emitClosed(previous); return sender; };
+  sender.sendInterfaceRemoval = () => { const previous = state.open; removal(); if (previous >= 0) emitClosed(previous); return sender; };
+  player.getInterfaceId = () => state.open;
+
+  itemActions.get("Construction guide").Read({ player });
+  assert.equal(state.open, BOOK);
+  itemActions.get("Cocktail guide").Read({ player });
+  assert.equal(state.open, INDEXED);
+  assert.deepEqual(state.varbits.at(-1), [BUSY, 1], "still busy while the guide is open");
+  pressIndexed(player, 103); // the Wizard Blizzard link still turns the page
+  assert.equal(state.texts.get(indexed(45)), "<col=000080>Wizard Blizzard");
+});
+
+test("another indexed book replacing the open Cocktail guide still clears busy and the pose on close", () => {
+  const { player, state } = reader();
+  itemActions.get("Cocktail guide").Read({ player });
+  // Same interface (680), so nothing closes and no interface:closed fires for the swap.
+  runtime.openIndexedBook(player, { title: "Diary", spreads: [[["Left"], ["Right"]]], spreadOf: () => 0 });
+  for (const handler of events.get("interface:closed") ?? []) handler({ player, interfaceId: INDEXED });
+  assert.deepEqual(state.varbits.at(-1), [BUSY, 0], "busy is cleared once the replacing book closes");
+  assert.equal(state.animations.at(-1), -1, "the reading pose is cleared too");
 });

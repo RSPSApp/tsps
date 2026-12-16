@@ -133,15 +133,15 @@ function climb(player, press) {
   const { Graphic, Location } = core();
   const from = player.getLocation();
   const back = [from.getX(), from.getY(), from.getZ()];
-  const task = ObstacleRunner.run({ player }, [
+  ObstacleRunner.run({ player }, [
     { wait: 1 },
     { move: press.tile, ticks: 0 },
     { tele: press.tile, preserveForceMovement: true },
     { anim: Common.gameval("seq", "human_applecrush") },
     { run: () => player.getPacketSender().sendGraphic(new Graphic(press.spotanimId), new Location(...press.tile)) },
+    // Content that moves the player off the press meanwhile (an admin or agent teleport) ends the run there
+    // (the runner's own check, #7939).
     { wait: ON_PRESS_TICKS },
-    // Content that moved the player off the press meanwhile (an admin or agent teleport) keeps them there.
-    { run: () => { if (!onPress(player, press)) task.stop(); } },
     { move: back, ticks: 0 },
     { tele: back, preserveForceMovement: true },
     // A tick more, so the move down is sent before the runner lets go of it.

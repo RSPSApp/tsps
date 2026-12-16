@@ -14,6 +14,15 @@ class ChatTest {
     }
 
     @Test
+    fun `public chat goes to PLAYER_INFO with the brackets typed`() {
+        // tsps escapes them for its own client; the OSRS client escapes PLAYER_INFO chat itself.
+        assertEquals("A <3 b>", TspsChatMessage("A <lt>3 b<gt>", 2, "Player", "", 1).plainText)
+        // A typed "<lt>" arrives as "<lt>lt<gt>" and goes back to "<lt>", not "<".
+        assertEquals("<lt>", TspsChatMessage("<lt>lt<gt>", 2, "Player", "", 1).plainText)
+        assertEquals("No tags", TspsChatMessage("No tags", 2, "Player", "", 1).plainText)
+    }
+
+    @Test
     fun `a chat style is read only within tsps's ranges`() {
         val pattern = ChatStyle.read(reader(TspsWriter().u8(14).u8(5).u8(1).u8(2)))!!
         assertEquals(14 to 5, pattern.colour to pattern.effect)

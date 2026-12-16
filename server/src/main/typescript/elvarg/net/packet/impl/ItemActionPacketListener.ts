@@ -127,28 +127,6 @@ export class ItemActionPacketListener {
     // interface guard so the equipment-stats screen can remain open like OSRS.
     player.getPacketSender().sendInterfaceRemoval(true);
 
-    switch (itemId) {
-      case 9520:
-        player.sendMessage("You cannot use this in the Wilderness!");
-        break;
-
-      case 2545:
-        if (player.busy()) {
-          player.sendMessage("You cannot do that right now.");
-          return true;
-        }
-        if (player.getAttribute("bounty-hunter:target-teleport-unlocked") === true) {
-          player.sendMessage("You have already unlocked that teleport.");
-          return true;
-        }
-        break;
-      case 12873:
-      case 12875:
-      case 12879:
-      case 12881:
-      case 12883:
-      case 12877:
-    }
     return false;
   }
 }

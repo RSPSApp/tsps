@@ -1,0 +1,255 @@
+// Code against the player SDK (docs/player-sdk.md). execute_code runs an async function body that
+// sees `sdk` (state reads, single clicks, tick waits), `actions` (whole actions), `log`, `params` and
+// `state`; a new run for a player replaces the running one. interject runs beside it.
+
+const DEFAULT_WAIT_SECONDS = 120;
+const MAX_WAIT_SECONDS = 600;
+
+module.exports = function registerSdkTools(ctx, { emit }) {
+  const { tool, z, player, find } = ctx;
+
+  const run = (username, options) => {
+    find(username);
+    const event = { username, ...options };
+    emit("sdk:run", event);
+    if (event.error) throw new Error(event.error);
+    if (!event.execution) throw new Error("The PlayerSdk plugin is not loaded");
+    return event.execution;
+  };
+
+  // Wait for the end, or return early with the run still going.
+  const outcome = async (execution, waitSeconds) => {
+    let timer;
+    const early = new Promise((resolve) => { timer = setTimeout(() => resolve(null), waitSeconds * 1000); });
+    const done = await Promise.race([execution.done, early]);
+    clearTimeout(timer);
+    const summary = done ?? { ...execution.summary(), note: `Still running after ${waitSeconds} s; see execution_status` };
+    const sdkEvent = { username: execution.username };
+    emit("sdk:create", sdkEvent);
+    let world = null;
+    try {
+      const p = sdkEvent.sdk.getPlayer();
+      world = { x: p.x, y: p.y, z: p.z, hitpoints: p.hitpoints, busy: p.busy, open: p.open, dialog: sdkEvent.sdk.getDialog(), messages: sdkEvent.sdk.takeMessages() };
+    } catch { /* logged out */ }
+    return { ...summary, world };
+  };
+
+  tool(
+    "execute_code",
+    "Run JavaScript against the player SDK as an async function body; `return` a value to see it. In scope: sdk (reads: getState, getPlayer, getInventory, findNearbyNpc/Loc, getGroundItems, getDialog, getChat, ...; clicks: send, sendWalk, sendInteractNpc/Loc, sendUseItem, ...; waits: waitForTicks, waitForCondition, waitForSettle), actions (walkTo, interactNpc/Loc, talkTo, navigateDialog, openBank, withdrawItem, depositItem, buyFromShop, attack, eatFood, chopTree, mineRock, fish, placeGEOffer, trade, ...), sdk.admin (server facts and account changes on this player: setup(handle, accountSetup), provide, teleport, ...; plugins/player-sdk/API.md), log(...), params, state (kept between runs). A new run for the same player stops the running one. Waits for the end up to waitSeconds; a longer run keeps going (see execution_status).",
+    {
+      player, code: z.string().min(1), params: z.record(z.any()).default({}),
+      waitSeconds: z.number().min(0).max(MAX_WAIT_SECONDS).default(DEFAULT_WAIT_SECONDS),
+      timeoutSeconds: z.number().min(1).max(3600).default(600),
+      then: z.enum(["script", "hold"]).default("script")
+        .describe("On a bot: what it does when the code ends. script = carry on with its script (held meanwhile); hold = stand still until release_bot"),
+      sandboxed: z.boolean().default(false)
+        .describe("Run it untrusted: in an isolate with only sdk/actions/log/params/state, no sdk.admin and no server access"),
+    },
+    async ({ player: username, code, params, waitSeconds, timeoutSeconds, then, sandboxed }) =>
+      outcome(run(username, { code, params, name: "execute_code", kind: "code", origin: "mcp", then, sandbox: sandboxed, timeoutMs: timeoutSeconds * 1000 }), waitSeconds),
+  );
+
+  tool(
+    "interject",
+    "Run code beside the player's running execution without stopping it (eat, answer a trade, say something). pause=true holds the running code at its next wait until this ends.",
+    {
+      player, code: z.string().min(1), pause: z.boolean().default(false),
+      waitSeconds: z.number().min(0).max(MAX_WAIT_SECONDS).default(30),
+    },
+    async ({ player: username, code, pause, waitSeconds }) =>
+      outcome(run(username, { code, name: "interject", kind: "interject", origin: "mcp", interject: true, pause, timeoutMs: 5 * 60_000 }), waitSeconds),
+  );
+
+  tool(
+    "list_scripts",
+    "The bot scripts plugins register (plugins/bots/bot-scripts): id, name, description and parameters with their types and defaults. Run one with run_plan; combine several with the combo script. Every script also has a solo plan <script>_solo (list_bot_plans).",
+    {},
+    async () => {
+      const event = {};
+      emit("sdk:scripts", event);
+      return event.scripts ?? [];
+    },
+  );
+
+  // Every BotScripts bot, however it was deployed (startup, ::bot, here, a plan), through
+  // the BotScripts plugin's one control surface (plugins/bots/Control.Bots.js).
+  const control = (action, args = {}) => {
+    const event = { action, ...args };
+    emit("bots:control", event);
+    if (event.error) throw new Error(event.error);
+    if (event.result === undefined) throw new Error("The BotScripts plugin is not loaded");
+    return event.result;
+  };
+
+  tool(
+    "define_script",
+    "A draft script, in memory only: try a bot script as a plan row without a server restart or a file. `code` is an async function body like execute_code's (sdk, actions, log, params, state; it runs on one player). `params` (optional) are the script's parameters like a script file's: { name: { type: number|string|boolean|choice, label?, default?, choices?, min?, max? } }. Use it as a row's `script` in run_plan (inline plan or rows); define it again with the same id to change it live (the bots running it start again with the new code). It shows in list_scripts with draft: true, is gone after a restart and cannot be in a saved plan (save_plan refuses it): when it works, write it as a script file in plugins/bots/bot-scripts.",
+    {
+      id: z.string().describe("1-48 lowercase letters, digits or _, starting with a letter"),
+      name: z.string().optional(), description: z.string().optional(),
+      params: z.record(z.any()).optional(),
+      code: z.string().min(1),
+    },
+    async ({ id, name, description, params, code }) => control("draft-define", { id, name, description, params, code }),
+  );
+
+  tool(
+    "remove_script",
+    "Remove a draft script (define_script). Refused while bots run it (stop their plan first) and for script files.",
+    { id: z.string() },
+    async ({ id }) => control("draft-remove", { id }),
+  );
+
+  tool(
+    "list_bots",
+    "Every BotScripts bot in the world: its script and parameters, what is running on it (a takeover by execute_code/run_plan). filter matches any text in a row. A bot still logging in shows state \"logging in\".",
+    { filter: z.string().optional() },
+    async ({ filter }) => control("list", { filter, pending: true }),
+  );
+
+  const ACCOUNT_SETUP = `Account setup: {"location":[3222,3218,0], "skills":{"woodcutting":30,"attack":{"xp":1000000}}, "boosts":{"strength":118}, "inventory":["Bronze axe",["Logs",5],{"item":995,"amount":1000,"slot":27},{"item":"Lobster","amount":50,"noted":true}], "equipment":["Rune scimitar"], "bank":[["Coins",100000]], "quests":{"Cook's Assistant":"complete","Dragon Slayer I":3,"all":"complete"}, "spellbook":"ancient", "hitpoints":50, "prayer":43, "runEnergy":100, "specialEnergy":100, "running":true, "autoRetaliate":false, "skull":"white", "heal":true, "cure":true, "poison":6, "venom":false, "disease":false, "poisonImmunity":360, "godmode":{"health":true,"prayer":true,"run":true,"runes":true,"special":true,"noclip":false,"invisible":false}, "appearance":{"gender":"female","kits":{"hair":48,"torso":57},"colors":{"skin":3}}, "varps":{"281":1000}, "varbits":{"soul_wars_finished_tutorial":1}, "attributes":{"warriors-guild:basement-unlocked":true}, "replace":["inventory","equipment","bank"] or "all"}. Items by name or id; quests complete, started, reset or a stage; varps/varbits by id or cache name; skull white, red or false; heal restores every level, energy and cures; cure ends poison, venom, disease, freeze and stun; poison/disease take a first hit or false, venom true or false, poisonImmunity seconds; godmode turns the session testing modes (infinite hitpoints, prayer, run, runes, special attack; noclip; invisible) on or off until logout; appearance changes the looks (gender; kits: hair, beard, torso, arms, hands, legs, feet, -1 none; colors: hair, torso, legs, feet, skin; a list in that order also works); attributes are plugin state (null clears); replace empties a section first (default adds). Checked whole: an invalid setup changes nothing. The format's reference is the comment atop plugins/accounts/setup/Setup.AccountSetup.js; applying it calls the shared account actions (Actions.AccountSetup.js), as ::commands and sdk.admin.setup do.`;
+  const accountSetup = z.record(z.any());
+
+  const tile = z.object({ x: z.number().int(), y: z.number().int(), z: z.number().int().default(0) });
+
+  tool(
+    "run_plan",
+    `Run something through a plan (every deployment is a plan's), nothing saved: a copy that shows in list_bot_plans and the ::bots Running tab, ended with bot_plan op stop. Three ways: (1) \`id\`: a saved plan (\`variables\`, \`rows\` for this run only, \`trigger\` an id or "now", \`ask\`; \`players\` runs a solo plan on one online player; a plan with a trigger waits for it and logs bots in as it fires; a plan with none logs in at once). (2) \`plan\`: a plan you give inline, as bot_plan save takes it ({ id, rows, variables?, trigger?, category? }), run without saving; test it, change it live (bot_plan params, define_script), then keep it with save_plan { run }. (3) \`script\`: one script on its own: \`player\`/\`players\` (online players, yours too, one solo run each; it replaces what that player was running) or \`count\` and \`location\` (new bots), with \`params\`, \`setup\`, \`trigger\`. Leave \`script\` out with players and a setup to only set players up. Rows without a location log in at \`location\`. Account setup: ${ACCOUNT_SETUP}`,
+    {
+      id: z.string().optional().describe("A saved plan to run (bot_plan get lists them)"),
+      plan: z.record(z.any()).optional().describe("A plan to run without saving: { id, rows: [...], variables?, trigger?, category? } as bot_plan save takes it"),
+      variables: z.record(z.any()).optional().describe("With id or plan: values for the plan's variables"),
+      rows: z.array(z.record(z.any())).max(12).optional().describe("With id: the plan's rows for this run only"),
+      player: z.string().optional().describe("One online player who runs it (shorthand for players: [player]); a run on a player replaces what that player was running"),
+      script: z.string().optional().describe("The bot script; leave out to only apply setup to players"),
+      params: z.record(z.any()).default({}),
+      count: z.number().int().min(1).max(100).optional().describe("new bots to log in (with location); with a trigger: how many players it fills to"),
+      location: tile.optional().describe("where new bots log in; with a trigger: where, if the trigger's plan gives no place"),
+      players: z.array(z.string()).max(100).optional().describe("online players who run it (or are set up) instead of new bots"),
+      names: z.array(z.string()).optional().describe("usernames for new bots, in order; generated when left out"),
+      setup: z.union([accountSetup, z.literal("default"), z.array(z.union([accountSetup, z.literal("default")]))]).optional()
+        .describe("the account setup applied first. New bots always get the script's default plan (default-<script>) before it; players only when you say \"default\" (or [\"default\", {...}])"),
+      trigger: z.string().optional().describe("wait for this trigger (bot_plan op triggers lists them) instead of logging bots in now"),
+      ask: z.boolean().optional().describe("run with a trigger: ask the waiting player \"Fill the game with bots?\" first"),
+    },
+    async ({ id, plan, variables, rows, script, params, count, location, players, player: one, names, setup, trigger, ask }) => {
+      const who = players?.length ? players : one ? [one] : undefined;
+      if ([id, plan, script].filter(Boolean).length > 1) throw new Error("Give one of id (a saved plan), plan (an inline one) or script");
+      if (plan) return control("plan-run", { plan, location, variables, trigger, ask, source: "mcp" });
+      if (id) return control("plan-deploy", { id, location, variables, rows, trigger, ask, players: who, source: "mcp" });
+      if (!who && !location && !trigger) throw new Error("Give player(s), or count and location for new bots");
+      return control("script-run", { script, params, names, setup, players: who, trigger, ask, count: who ? undefined : trigger ? count : count ?? 1, location, source: "mcp" });
+    },
+  );
+
+  tool(
+    "release_bot",
+    "End a takeover (code or a script run on the bot from here) or a hold: the bot carries on with its script.",
+    { player },
+    async ({ player: username }) => control("release", { username }),
+  );
+
+  tool(
+    "hold_bot",
+    "Stop whatever a bot is doing and keep it standing still until release_bot.",
+    { player },
+    async ({ player: username }) => control("hold", { username }),
+  );
+
+  tool(
+    "remove_bot",
+    "Log a BotScripts bot out.",
+    { player },
+    async ({ player: username }) => control("remove", { username }),
+  );
+
+  tool(
+    "list_bot_plans",
+    "Bot plans: named sets of bot deployments (script, count, params, location) that start and stop together (castle-wars fills both Castle Wars teams). Each with its rows, where it comes from (default: shipped in plans/plans.json; saved; edited), its running copies (`instances`: castle-wars_1... with their bots and the `trigger` each waits for, null when it ran now) and its default `trigger` if it has one. Triggers (the minigames': a real player waiting) are what a run waits for; bot_plan op triggers lists them.",
+    {},
+    async () => control("plans"),
+  );
+
+  tool(
+    "bot_plan",
+    "Everything with bot plans (sdk.plan; every deployment is a plan's): get, update (change part of one), delete, preview, parameters, params, stop, stop_all, and triggers (what a run can wait for; with `script`, the triggers one script can wait for: run_plan). get: one plan's full definition (rows, variables, trigger), what runs of it, and `parameters`: every row's script parameters with their values (set on the row, from a plan variable \"$name\", or the script's default) next to the row's count and place. parameters: the same with `variables` and `rows` as run_plan would take them. params: change a RUN's script parameters live (`id` a run name like castle-wars_1, or a plan id for every copy; `params`, merged unless `replace`; `rowIndexes` or `bots` to narrow it): its bots' scripts take them live without restarting when the script declares `onParams`/`liveParams` (it is told what changed), else start again with them (all of them with `restart: true`), and the run's rows carry them, so bots a trigger logs in later get them too; the saved plan is not changed. update: `changes` over the current plan: name, description, rows (the whole list), variables (merged; a variable set to null is removed), trigger ({ id, ask?, question? } or null to remove it); running copies are not changed unless `applyToRuns: true`, which brings them in line live (rows matched by index: bots join, leave, restart or only get new parameters). Every script has a solo plan named <script>_solo (one bot on it: run_plan it on new bots or on one player; a plan of several bots takes no `players` and always logs new bots in). Plans have a `category` (skilling, combat, quests, minigames, world, tools), the only thing that has one: scripts have none. Every run is a copy of the plan named plan_1, plan_2 (any number run side by side). Running (run_plan { id }): a plan with a trigger (e.g. castle-wars: a real player waiting alone) runs as a copy that waits for it and logs bots in as it fires, with `variables`; `trigger` picks another trigger, or \"now\" to log the bots in at once (a plan with no trigger always does); `ask` asks the waiting player first. Triggers live with plans, never in a bot script or a content plugin. preview: what a run would do without starting anything; give the same `location`, `variables` and `trigger` as run_plan. Rows without a location log in at `location`; `rows` replaces the rows for this deploy only. stop: stops a copy (id plan_1) or every copy of a plan (its bots log out; an automatic plan from run_plan too). stop_all: stops everything that runs.",
+    {
+      op: z.enum(["get", "update", "delete", "preview", "parameters", "params", "stop", "stop_all", "triggers"]),
+      id: z.string().optional().describe("The plan id (every op but save and triggers)"),
+      script: z.string().optional().describe("For triggers: only the triggers this script can wait for"),
+      params: z.record(z.any()).optional().describe("For params: the new script parameters, merged with the current ones unless replace"),
+      rowIndexes: z.array(z.number().int().min(0)).max(12).optional().describe("For params: only these rows of the run (0 is the first)"),
+      bots: z.array(z.string()).max(100).optional().describe("For params: only these bots (the run's rows stay as they are)"),
+      replace: z.boolean().optional().describe("For params: replace the parameters instead of merging"),
+      restart: z.boolean().optional().describe("For params: start the scripts again even if they take parameters live"),
+      applyToRuns: z.boolean().optional().describe("For update: also change the plan's running copies live (rows matched by index: bots join, leave, restart, or only get new script parameters; a run waiting for its trigger takes the new rows and trigger). Without it running copies are not changed"),
+      changes: z.record(z.any()).optional().describe("For update: { name?, description?, rows?, variables?, trigger?, category? } over the current plan"),
+      players: z.array(z.string()).max(100).optional().describe("For preview and deploy of a solo plan (exactly one bot): run it on this one online player instead of a new bot (a real player too, your own included); a plan of several bots refuses it"),
+      location: z.object({ x: z.number().int(), y: z.number().int(), z: z.number().int().default(0) }).optional().describe("For preview and deploy: where rows without a location log in"),
+      plan: z.record(z.any()).optional().describe("For save: the plan. It may declare `variables` ({ name: { type: number|string|boolean|choice, label?, default, choices?, min?, max? } }); a row's count or a param value can then be \"$name\", and so can the trigger's args, ask, question and (a choice variable) its id; or `trigger: \"$name\"` with an object variable { id: choice, ask, question, args } makes the whole trigger one setting. A row can be a group { name?, id?, variables?, rows: [...] } nested up to 6 deep; a group or row may declare its own `variables`, the innermost wins; a variable can also be a tile {x,y,z}, a box [x0,y0,x1,y1], an object {fields:{name:spec}} or a list {item:spec,min,max}, and \"$name.field\" / \"$name.1.field\" reads a part of one; a run sets one as \"<id or path>.<name>\" (e.g. \"squad.n\")."),
+      trigger: z.string().optional().describe("For preview and deploy: a trigger's id to wait for (default: the plan's own), or \"now\" to log the bots in at once"),
+      ask: z.boolean().optional().describe("For deploy with a trigger: ask the waiting player \"Fill the game with bots?\" first (default: the trigger's own setting)"),
+      variables: z.record(z.any()).optional().describe("For preview, parameters and deploy: values for the plan's variables (bot_plans lists them), e.g. { skillers: 20, where: \"here\" }; the rest keep their defaults"),
+      rows: z.array(z.record(z.any())).max(12).optional().describe("For preview, parameters and deploy: the plan's rows as this deploy runs them (script parameters changed, say); the plan itself is unchanged"),
+    },
+    async ({ op, id, script, params, rowIndexes, bots, replace, restart, location, plan, variables, ask, trigger, changes, players, rows, applyToRuns }) => {
+      const current = () => {
+        const found = control("plans").find((entry) => entry.id === String(id ?? "").toLowerCase());
+        if (!found) throw new Error(`No plan '${id}'`);
+        return found;
+      };
+      switch (op) {
+        case "get": return { ...current(), parameters: control("plan-parameters", { id }) };
+        case "update": return control("plan-update", { id, changes: changes ?? {}, applyToRuns: applyToRuns === true });
+        case "triggers": return script ? control("script-triggers", { script }) : control("triggers");
+        case "stop_all": return control("plan-stop-all", {});
+        case "parameters": return control("plan-parameters", { id, variables, rows });
+        case "params": return control("plan-params", { id, params, rows: rowIndexes, bots, replace, restart });
+        case "preview": return control("plan-preview", { id, location, variables, rows, trigger, ask, players: players?.length ? players : undefined });
+        default: return control(`plan-${op}`, { id, location, variables, source: "mcp" });
+      }
+    },
+  );
+
+  tool(
+    "save_plan",
+    "Keep a plan (it then shows in list_bot_plans and ::bots and survives a restart: data/saves/bot-plans.json). `plan`: a plan to add or replace: { id, name?, description?, category?, rows: [{ script, count, params?, location?: { x, y, z }, setup? } or { script?, players: [names], params?, setup? } to set up and/or run a script on players already online] (1-12), variables?: { name: { type: number|string|boolean|choice, label?, default, choices?, min?, max? } } (a row's count or a param value can then be \"$name\"), trigger?: { id, ask?, question?, args? } } (fill-areas takes `args`: { areas: [{ box, plane?, match?, at?, perTick?, playing?, minimum? }], scope? }). Or `run`: a run's name (what run_plan or list_bot_plans shows, e.g. run-swarm-3) with `id` (the new plan's id), `name?`, `description?`, `category?`: saves that run as a plan with its rows as they are now, the script parameters you changed live (bot_plan params) included, and the trigger and category of the plan it was a copy of. A plan using a draft script (define_script) is refused: make the script a file first.",
+    {
+      plan: z.record(z.any()).optional().describe("A plan to save, as above"),
+      run: z.string().optional().describe("A run to save as a plan"),
+      id: z.string().optional().describe("With run: the new plan's id"),
+      name: z.string().optional(), description: z.string().optional(), category: z.string().optional(),
+    },
+    async ({ plan, run, id, name, description, category }) => {
+      if (!!plan === !!run) throw new Error("Give plan (to save) or run (to save a run as a plan)");
+      if (plan) return control("plan-save", { plan });
+      if (!id) throw new Error("Give the new plan's id");
+      return control("plan-save-run", { run, id, name, description, category });
+    },
+  );
+
+  tool(
+    "execution_status",
+    "The player's running execution and interjections: status, result or error, and recent log lines.",
+    { player },
+    async ({ player: username }) => {
+      const event = { username };
+      emit("sdk:status", event);
+      return event.status;
+    },
+  );
+
+  tool(
+    "stop_execution",
+    "Stop the player's running execution and interjections at their next wait.",
+    { player },
+    async ({ player: username }) => {
+      emit("sdk:stop", { username });
+      return { stopped: true };
+    },
+  );
+};
+
+// A plan with `changes` over it, as bot_plan update saves it (sdk.plan.update).
+module.exports.updatedPlan = require("../../player-sdk/plan/Plan.PlayerSdk").updatedPlan;

@@ -1,6 +1,6 @@
 /**
- * In Aid of the Myreque: the quest's state, as live keeps it (rsprox capture of a full playthrough,
- * revision 242, the user's own recording "In Aid of the Myreque"; docs/quests/in-aid-of-the-myreque).
+ * In Aid of the Myreque: the quest's state, as live keeps it (a full playthrough, Bandit-HaxUnit's local
+ * rsprox recording "In Aid of the Myreque", revision 242; docs/quests/in-aid-of-the-myreque).
  *
  * - The stage is varbit 1990 `myreque_2_quest` (varp 705 bits 0-8) and takes live's values, each
  *   set by the action the capture shows (`STAGE`).

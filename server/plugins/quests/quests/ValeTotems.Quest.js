@@ -179,7 +179,7 @@ module.exports = function registerValeTotemsQuest(api) {
    * totem or an unclaimed pile, which stay as they are (the intro's break still clears them).
    */
   function showIntactTotem({ player }) {
-    if (!player || player.isPlayerBot?.() === true || quest.getStage(player) !== 0) return;
+    if (!player || quest.getStage(player) !== 0) return;
     const { wood, points } = siteTotem(player);
     if (wood !== 0 || points !== 0) return;
     setSite(player, INTACT_TOTEM);

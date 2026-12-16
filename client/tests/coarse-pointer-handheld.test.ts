@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 
 // A coarse-pointer touch device is a handheld for memory and Auto purposes, even when its UA
 // is a desktop one (a tablet on "desktop site", or a touch-only Windows device).
-const result = spawnSync(process.execPath, ["--import", require.resolve("tsx"), "-e", `
+const result = spawnSync(process.execPath, ["--import", "tsx", "-e", `
     const assert = require("node:assert/strict");
     Object.defineProperty(globalThis, "navigator", { configurable: true, value: {
         userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:160.0) Gecko/20100101 Firefox/160.0",
@@ -13,7 +13,7 @@ const result = spawnSync(process.execPath, ["--import", require.resolve("tsx"), 
     } });
     globalThis.matchMedia = (query) => ({ matches: /pointer: coarse/.test(query) });
     globalThis.window = {
-        innerWidth: 1280, innerHeight: 720, devicePixelRatio: 3,
+        innerWidth: 1280, innerHeight: 720, devicePixelRatio: 4,
         location: { search: "" }, matchMedia: globalThis.matchMedia, addEventListener() {},
     };
     globalThis.self = globalThis;
@@ -37,8 +37,8 @@ const result = spawnSync(process.execPath, ["--import", require.resolve("tsx"), 
     assert.equal(policy.sceneChunkMaxSquares, 1);
 
     const { getCanvasResolutionScale } = require("./render/render/quality");
-    assert.equal(getCanvasResolutionScale({ osrsClient: { gameState: 30, isOnLoginScreen: () => false } }, 400, 300), 2,
-        "handheld canvas DPR cap applies");
+    assert.equal(getCanvasResolutionScale({ osrsClient: { gameState: 30, isOnLoginScreen: () => false } }, 400, 300), 3,
+        "Auto caps handheld canvas DPR at 3 even on a desktop user agent");
 `], { encoding: "utf8" });
 assert.equal(result.status, 0, result.stderr || result.stdout);
 console.log("coarse-pointer handheld: detection, Auto mobile, memory and canvas caps");

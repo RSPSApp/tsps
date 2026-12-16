@@ -956,7 +956,7 @@ module.exports = function registerLassar(api, ctx) {
   }
 
   function process({ player: p }) {
-    if (!p || p.isPlayerBot?.() === true) return;
+    if (!p) return;
     if (postKillHud.has(p) && !inLassar(here(p))) closePostKillHud(p);
     if (!inChapter(p)) return;
     const state = stateOf(p);

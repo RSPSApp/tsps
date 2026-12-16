@@ -161,3 +161,19 @@ test('reapplied with keepClock (fetid water, every 6 ticks) it is back at its va
   ticks(1);
   assert.equal(drained(f.player), 4, 'the first drain came 30 ticks after the first infection');
 });
+
+test('an inoculation bracelet stops 275 points of disease damage, then crumbles and lets the rest through', () => {
+  const f = setup('inoculationqa');
+  const hands = core.Equipment.HANDS_SLOT;
+  f.player.getEquipment().setItem(hands, new core.Item(c.getObjId('jewl_bracelet_of_innoculation'), 1));
+  emit('disease:inflict', { player: f.player, value: 20 });
+  ticks(31);
+  assert.equal(drained(f.player), 0);
+  assert.equal(f.player.getAttribute('inoculation-bracelet:left'), 271);
+  f.player.setAttribute('inoculation-bracelet:left', 1);
+  ticks(30);
+  assert.equal(drained(f.player), 3, 'a drain of 4 with 1 point left');
+  assert.equal(f.player.getEquipment().getItems()[hands].getId(), -1);
+  assert.ok(f.messages.includes('Your inoculation bracelet crumbles to dust.'));
+  assert.equal(f.player.getAttribute('inoculation-bracelet:left'), 275, 'the next bracelet is full');
+});

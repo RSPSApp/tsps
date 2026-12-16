@@ -313,11 +313,11 @@ count belongs to the player (`bracelet-of-clay:charges`) and the bracelet is gon
 cape or celestial ring extra from a clay rock is soft clay as well (the armour asks by the rock's own ore, clay
 tier 1 per [Mining enhancers](https://oldschool.runescape.wiki/w/Mining_enhancers)).
 
-No recording in the index has a bracelet of clay worn, so nothing here is from a capture. Not verified: the crumble
-line (ours), whether the second soft clay of a soft clay rock and an enhancer's extra use a charge (here the
+No recording in the index has a bracelet of clay worn, so nothing here is from a capture. Not verified:
+whether the second soft clay of a soft clay rock and an enhancer's extra use a charge (here the
 bracelet's own soft clay each cost one, extras cost none), and the Wiki's soft clay armour tier (its table says 2,
-its prose 3), so soft clay rocks are not yet in the Varrock armour table. The Wiki's worn Check option is not in
-the rev 241 cache (the item has no worn option params), so there is none.
+its prose 3), so soft clay rocks are not yet in the Varrock armour table. The worn Check and crumble lines are the
+ones RuneLite's Item Charges plugin matches.
 
 ## Prospector outfit
 

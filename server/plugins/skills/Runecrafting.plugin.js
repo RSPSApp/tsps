@@ -1055,6 +1055,12 @@ function abyssalBraceletProtects(player) {
   return true;
 }
 
+/** Worn Check: the charges in the item's name. Our wording: no recording or Wiki line. */
+function checkAbyssalBracelet({ player, itemId }) {
+  const charges = ABYSSAL_BRACELETS.length - ABYSSAL_BRACELETS.indexOf(itemId);
+  player.sendMessage(`Your abyssal bracelet has ${charges} ${charges === 1 ? "charge" : "charges"} left.`);
+}
+
 function teleportToAbyss(player, mage) {
   if (player.getAttribute(TRAVEL_ATTRIBUTE)) return;
   if (!hasCompletedEnterTheAbyss(player)) {
@@ -1284,6 +1290,9 @@ module.exports = {
     api.onPlayerDeath(cancelTravelOnDeath);
     api.onCustomEvent("equipment:changed", syncTiaraOptions);
     api.onCustomEvent("runecrafting:dark-altar-venerate", venerateDarkAltar);
+    for (const [index] of ABYSSAL_BRACELETS.entries()) {
+      api.onItemAction(`Abyssal bracelet(${ABYSSAL_BRACELETS.length - index})`, { Check: checkAbyssalBracelet });
+    }
     api.onItemOnObject(handleTalismanOnRuins, { noted: false });
     api.onItemOnObject(handleBindTiara, { noted: false });
     api.onItemOnObject(useDenseOnDarkAltar, { noted: false });

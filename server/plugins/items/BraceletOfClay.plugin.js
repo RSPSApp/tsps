@@ -5,8 +5,8 @@
  * https://oldschool.runescape.wiki/w/Soft_clay_rocks: worn, it turns mined clay into soft clay and
  * gives two soft clay per success at the soft clay rocks. One bracelet softens 28 clay, its charges
  * belong to the player rather than the bracelet, and it crumbles when they are used up.
- * The Wiki's worn Check is not in the rev 241 cache (no worn option params on the item), so the
- * client never offers it. The crumble line's wording is ours: no capture or Wiki transcript records it.
+ * The worn Check line is the one RuneLite's Item Charges plugin reads from live. The crumble line is
+ * also the one it matches.
  */
 
 const CHARGES_ATTRIBUTE = "bracelet-of-clay:charges";
@@ -36,6 +36,11 @@ function spendCharge(player) {
   player.sendMessage("Your bracelet of clay crumbles to dust.");
 }
 
+function check({ player }) {
+  const left = chargesLeft(player);
+  player.sendMessage(`You can mine ${left} more ${left === 1 ? "piece" : "pieces"} of soft clay before your bracelet crumbles to dust.`);
+}
+
 /** "mining:ore-yield": clay is mined as soft clay, and a soft clay rock gives one more. */
 function oreYield(request) {
   const { player } = request;
@@ -55,6 +60,7 @@ module.exports = {
     core = api.core;
     api.persistAttribute(CHARGES_ATTRIBUTE, MAX_CHARGES);
     api.onCustomEvent("mining:ore-yield", oreYield);
+    api.onItemAction("Bracelet of clay", { Check: check });
   },
   _test: { oreYield, chargesLeft, CHARGES_ATTRIBUTE, MAX_CHARGES },
 };

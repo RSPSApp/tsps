@@ -17,6 +17,7 @@ import { LocAnimatedData } from "../loc/LocAnimatedData";
 import { LocAnimatedGroup } from "../loc/LocAnimatedGroup";
 import { SceneLocEntity } from "../loc/SceneLocEntity";
 import { VertexBuffer } from "./VertexBuffer";
+import { IndexBuffer } from "./IndexBuffer";
 import { Int32IndexMap } from "../../common/utils/Int32IndexMap";
 import { hdGroundFaceMatches, type HdGroundObjectColor } from "../../game/plugins/hd/HdGroundObjectColors";
 import type { HdGroundMaterial } from "../../game/plugins/hd/HdGroundMaterials";
@@ -150,7 +151,7 @@ function hdRouteCommand(command: DrawCommand, route: number, span?: GeometrySpan
 
 export class SceneBuffer {
     vertexBuf: VertexBuffer;
-    indices: number[] = [];
+    indices: IndexBuffer;
     /** Faces with a conditional HD alpha pass or an authored reverse face, in index-buffer order. */
     private hdRoutedFaces: { index: number; blendSlot: number; backface: boolean }[] = [];
     /** Vertex dedup table of the chunk buildChunk is building, kept for the next chunk. */
@@ -189,6 +190,7 @@ export class SceneBuffer {
     ) {
         const worldStride = hdMaterials ? VertexBuffer.HD_STRIDE : VertexBuffer.STRIDE;
         this.vertexBuf = new VertexBuffer(initVertexCount, smoothActor ? ACTOR_VERTEX_STRIDE : worldStride);
+        this.indices = new IndexBuffer(initVertexCount);
     }
 
     createModelInfoTextureData(commands: DrawCommand[]): Uint16Array {
@@ -358,7 +360,7 @@ export class SceneBuffer {
         const first = offset / 4;
         if (!Number.isInteger(first) || first < 0 || first + elements > this.indices.length) return undefined;
         for (let i = first; i < first + elements; i++) {
-            const vertex = this.indices[i] * this.vertexBuf.stride;
+            const vertex = this.indices.get(i) * this.vertexBuf.stride;
             const x = (this.vertexBuf.view.getUint32(vertex, true) >>> 17) - 16384;
             const y = 16384 - (this.vertexBuf.view.getUint32(vertex + 4, true) & 32767);
             const z = (this.vertexBuf.view.getUint32(vertex + 8, true) >>> 17) - 16384;
@@ -445,8 +447,8 @@ export class SceneBuffer {
         const stride = this.vertexBuf.stride, first = chunks[0], last = chunks[chunks.length - 1];
         const vertexBytes = this.vertexBuf.bytes.slice(first.vertexOffset * stride, (last.vertexOffset + last.vertexCount) * stride);
         const indices = new Int32Array(last.indexOffset + last.indexCount - first.indexOffset);
-        const source = this.indices, base = first.indexOffset;
-        for (let i = 0; i < indices.length; i++) indices[i] = source[base + i];
+        const base = first.indexOffset;
+        indices.set(this.indices.view(base, base + indices.length));
         return chunks.map((chunk) => {
             const vertexStart = (chunk.vertexOffset - first.vertexOffset) * stride, indexStart = chunk.indexOffset - base;
             const fragmentVertices = vertexBytes.subarray(vertexStart, vertexStart + chunk.vertexCount * stride);
@@ -466,8 +468,8 @@ export class SceneBuffer {
         this.vertexBuf.ensureSize(fragment.vertexCount);
         this.vertexBuf.bytes.set(fragment.vertexBytes, this.vertexBuf.byteOffset());
         this.vertexBuf.offset += fragment.vertexCount;
-        const indices = this.indices, source = fragment.indices;
-        for (let i = 0; i < source.length; i++) indices.push(source[i] - (fragment.indexBase ?? 0) + vertexOffset);
+        const source = fragment.indices;
+        this.indices.appendRebased(source, vertexOffset - (fragment.indexBase ?? 0));
         for (const texture of fragment.usedTextureIds) this.usedTextureIds.add(texture);
         // A command shared by two lists (merged and interact) stays one object, as when built.
         const rebased = new Map<DrawCommand, DrawCommand>();
@@ -493,7 +495,7 @@ export class SceneBuffer {
         this.vertexBuf.ensureSize(far.vertexCount());
         this.vertexBuf.bytes.set(far.vertexBuf.byteArray(), this.vertexBuf.byteOffset());
         this.vertexBuf.offset += far.vertexCount();
-        for (const index of far.indices) this.indices.push(index + vertexOffset);
+        this.indices.appendRebased(far.indices.view(), vertexOffset);
         for (const texture of far.usedTextureIds) this.usedTextureIds.add(texture);
         const commands = (items: DrawCommand[]) => items.map(command => ({ ...command, offset: command.offset + indexOffset }));
         this.drawCommandsLod = commands(far.drawCommands);
@@ -635,7 +637,7 @@ export class SceneBuffer {
             }
             group.contiguous &&= !reverse && index === group.first + group.indices.length;
             const indices = this.indices;
-            group.indices.push(indices[index + (reverse ? 2 : 0)], indices[index + 1], indices[index + (reverse ? 0 : 2)]);
+            group.indices.push(indices.get(index + (reverse ? 2 : 0)), indices.get(index + 1), indices.get(index + (reverse ? 0 : 2)));
         };
         for (let index = first; index < end; index += 3) {
             const face = candidates[lower]?.index === index ? candidates[lower++] : undefined;
@@ -1147,10 +1149,10 @@ export class SceneBuffer {
                 if (blendSlot || backface) this.hdRoutedFaces.push({ index, blendSlot, backface });
                 if (doubleSided && blendSlot) this.hdRoutedFaces.push({ index: index + 3, blendSlot, backface: false });
             }
-            this.indices.push(index0, index1, index2);
+            this.indices.push3(index0, index1, index2);
             // Only roofs need an underside. Reuse their packed vertices/UVs;
             // global culling still keeps actors and other scenery single-sided.
-            if (doubleSided) this.indices.push(index2, index1, index0);
+            if (doubleSided) this.indices.push3(index2, index1, index0);
         }
     }
 }

@@ -89,7 +89,7 @@ function canonical(buffer: SceneBuffer): Record<string, string[]> {
             const first = command.offset / 4;
             for (let i = first; i < first + command.elements; i += 3) {
                 triangles.push([0, 1, 2].map((corner) => {
-                    const at = buffer.indices[i + corner] * buffer.vertexBuf.stride;
+                    const at = buffer.indices.get(i + corner) * buffer.vertexBuf.stride;
                     return [0, 4, 8].map((word) => buffer.vertexBuf.view.getInt32(at + word, true)).join(",");
                 }).join("|"));
             }
@@ -163,7 +163,7 @@ for (const hdMaterials of [false, true]) test(`a stored square restores ${hdMate
     assert.ok(prefixVertices > 0 && prefixIndices > 0);
     finishBuild(addSceneModelsByChunk(hashBuf, textureLoader, full, scene, false, cache, 1));
     const expected = byChunk(new SceneChunkCache(), scene, 1, false, hdMaterials);
-    const data = { vertices: full.vertexBuf.byteArray().slice(), indices: Int32Array.from(full.indices) };
+    const data = { vertices: full.vertexBuf.byteArray().slice(), indices: full.indices.slice() };
     const chunks = cache.geometryView(1, data.vertices, data.indices)!;
     assert.ok(chunks.size > 10);
     const stored = structuredClone({ data, chunks });

@@ -1010,7 +1010,7 @@ export function buildLocGeometryData(sceneBuf: SceneBuffer): LocGeometryData {
     return {
         vertexStride: sceneBuf.vertexBuf.stride,
         vertices: sceneBuf.vertexBuf.byteArray().slice(),
-        indices: new Int32Array(sceneBuf.indices),
+        indices: sceneBuf.indices.slice(),
 
         modelTextureData: sceneBuf.createModelInfoTextureData(sceneBuf.drawCommands),
         modelTextureDataAlpha: sceneBuf.createModelInfoTextureData(sceneBuf.drawCommandsAlpha),
@@ -2374,11 +2374,11 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             : buildTerrainPickData(scene, usedBorderSize, maxLevel, coreSize, usedBorderSize);
 
         const vertices = sceneBuf.vertexBuf.byteArray().slice();
-        const indices = new Int32Array(sceneBuf.indices);
+        const indices = sceneBuf.indices.slice();
         const doorVertices = doorSceneBuf.vertexBuf.byteArray().slice();
-        const doorIndices = new Int32Array(doorSceneBuf.indices);
+        const doorIndices = doorSceneBuf.indices.slice();
         const npcVertices = npcSceneBuf.vertexBuf.byteArray().slice();
-        const npcIndices = new Int32Array(npcSceneBuf.indices);
+        const npcIndices = npcSceneBuf.indices.slice();
 
         const minimapBlobs: Blob[] = shouldLoadPartial ? [] : new Array(Scene.MAX_LEVELS);
         if (!shouldLoadPartial && !farOnly) {
@@ -2758,7 +2758,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
         );
 
         const vertices = npcSceneBuf.vertexBuf.byteArray().slice();
-        const indices = new Int32Array(npcSceneBuf.indices);
+        const indices = npcSceneBuf.indices.slice();
 
         const loadedTextures = new Map<number, Int32Array>();
         for (const textureId of npcSceneBuf.usedTextureIds) {

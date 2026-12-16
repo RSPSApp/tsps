@@ -89,7 +89,8 @@ function leave(player) {
     scoreFor(player).score = 0;
     sync(player);
 }
-/** Whether content waives a Tithe Farm Farming level ("farming:level-rules" { kind: "tithe" }, a league relic). */
+/** Not Patches.hasLevel: the farm door needs the waiver without that helper's refusal line, and checks the base level too.
+ * Whether content waives a Tithe Farm Farming level ("farming:level-rules" { kind: "tithe" }, a league relic). */
 function levelWaived(player, required) {
     const rules = { player, kind: "tithe", required, waived: false };
     core.PluginManager.emitCustomEvent("farming:level-rules", rules);

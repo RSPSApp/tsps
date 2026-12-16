@@ -58,7 +58,7 @@ const MIN_PLAYERS_FLOOR = 2;
 
 function varbit(sdk, name) {
   const id = sdk.data.cache.varbit(name);
-  return id == null ? 0 : Number(sdk.getVarbit(id)) || 0;
+  return id == null ? 0 : Number(sdk.read.getVarbit(id)) || 0;
 }
 
 const same = ([x, y], tile) => tile && tile.x === x && tile.y === y;
@@ -73,7 +73,7 @@ function arenaTile(ctx, [x, y]) {
 /** The map tile the bot stands on, and the offset to the arena's tiles (null outside a copied map). */
 function where(ctx, here) {
   const memo = ctx.minigame.memo;
-  const map = ctx.sdk.getTemplateTile(here.x, here.y, here.z);
+  const map = ctx.sdk.read.getTemplateTile(here.x, here.y, here.z);
   if (!map) return null;
   memo.offset = { x: here.x - map.x, y: here.y - map.y };
   return map;
@@ -82,7 +82,7 @@ function where(ctx, here) {
 /** A loc by name at (or by) a map tile, clicked as `option`. */
 function locAt(ctx, tile, name, option) {
   const at = arenaTile(ctx, tile);
-  const loc = ctx.sdk.getNearbyLocs({ radius: 20 })
+  const loc = ctx.sdk.read.getNearbyLocs({ radius: 20 })
     .filter((found) => found.name === name && M.tileDistance(found, at) <= 2)
     .sort((a, b) => M.tileDistance(a, at) - M.tileDistance(b, at))[0];
   return loc ? { do: "object", id: loc.id, x: loc.x, y: loc.y, z: loc.z ?? 0, option } : { do: "travel", ...at, tolerance: 1 };
@@ -91,7 +91,7 @@ function locAt(ctx, tile, name, option) {
 function roleOf(ctx) {
   const role = ctx.params.role;
   if (ROLES.includes(role)) return role;
-  const name = ctx.sdk.name(ctx.sdk.self());
+  const name = ctx.sdk.read.name(ctx.sdk.read.self());
   let hash = 0;
   for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
   return ROLES[hash % ROLES.length];
@@ -100,18 +100,18 @@ function roleOf(ctx) {
 function hunt(ctx, here, map, nowMs) {
   const { sdk } = ctx;
   const memo = ctx.minigame.memo;
-  const fragments = sdk.getInventory().filter((item) => item.id === ITEMS.fragment).reduce((sum, item) => sum + (item.count ?? item.amount ?? 1), 0);
+  const fragments = sdk.read.getInventory().filter((item) => item.id === ITEMS.fragment).reduce((sum, item) => sum + (item.count ?? item.amount ?? 1), 0);
   if (fragments >= FRAGMENTS_TO_CHARGE) {
     if (near(OBELISK, map, 4)) return locAt(ctx, OBELISK, "Soul Obelisk", "Sacrifice-fragments");
     return { do: "travel", ...arenaTile(ctx, OBELISK), tolerance: 3 };
   }
   // A soul it cannot get at (across the water) is passed over for a while.
   if (memo.prey && nowMs - memo.prey.since > GIVE_UP_MS) {
-    const now = sdk.getNearbyNpc(memo.prey.index);
+    const now = sdk.read.getNearbyNpc(memo.prey.index);
     if (!now || now.hitpoints === memo.prey.hp) memo.skip = { index: memo.prey.index, until: nowMs + 2 * GIVE_UP_MS };
     memo.prey = null;
   }
-  const soul = sdk.getNearbyNpcs({ radius: 40 })
+  const soul = sdk.read.getNearbyNpcs({ radius: 40 })
     .filter((npc) => SOULS.has(npc.id) && npc.hitpoints > 0 && !(memo.skip?.index === npc.index && nowMs < memo.skip.until))
     .sort((a, b) => M.tileDistance(here, a) - M.tileDistance(here, b))[0];
   if (!soul) return capture(ctx, map);
@@ -133,9 +133,9 @@ function assault(ctx, here, map) {
   const { sdk } = ctx;
   const enemy = ENEMY[ctx.minigame.memo.team];
   const widget = sdk.data.cache.component(`soul_wars_game:${enemy}_strength`);
-  const strength = Number.parseInt(widget == null ? "" : sdk.getWidgetText(widget) ?? "", 10);
+  const strength = Number.parseInt(widget == null ? "" : sdk.read.getWidgetText(widget) ?? "", 10);
   if (!(strength <= ATTACK_BELOW)) return capture(ctx, map);
-  const avatar = sdk.findNearbyNpc(AVATARS[enemy], { radius: 40 });
+  const avatar = sdk.read.findNearbyNpc(AVATARS[enemy], { radius: 40 });
   if (!avatar) return { do: "travel", ...arenaTile(ctx, BASES[enemy].inside), tolerance: 4 };
   return { do: "attack", npc: avatar.index };
 }
@@ -143,7 +143,7 @@ function assault(ctx, here, map) {
 function arena(ctx, here, nowMs) {
   const { sdk } = ctx;
   const S = sdk;
-  const self = S.self();
+  const self = S.read.self();
   const memo = ctx.minigame.memo;
   const map = where(ctx, here);
   if (!map) return { do: "wait" };
@@ -160,9 +160,9 @@ function arena(ctx, here, nowMs) {
   const [x0, y0, x1, y1] = base.box;
   if (map.x >= x0 && map.x <= x1 && map.y >= y0 && map.y <= y1) {
     // In its base: bandages from the table once a game, then out through its barrier.
-    const held = sdk.getInventory().filter((item) => item.id === ITEMS.bandages).length;
+    const held = sdk.read.getInventory().filter((item) => item.id === ITEMS.bandages).length;
     if (!memo.supplied && held < BANDAGES) {
-      const table = sdk.findNearbyLoc(/^Bandage table$/i, { radius: 12, option: `Take-${BANDAGES}` });
+      const table = sdk.read.findNearbyLoc(/^Bandage table$/i, { radius: 12, option: `Take-${BANDAGES}` });
       memo.supplied = true;
       if (table) return { do: "object", id: table.id, x: table.x, y: table.y, z: table.z ?? 0, option: `Take-${BANDAGES}` };
     }
@@ -172,19 +172,19 @@ function arena(ctx, here, nowMs) {
     return locAt(ctx, base.barrier, `${team[0].toUpperCase()}${team.slice(1)} Barrier`, "Pass");
   }
   const orders = [];
-  const hp = S.hitpoints(self);
-  if (hp < S.maxLevel(self, "hitpoints") * HEAL_BELOW && sdk.getInventory().some((item) => item.id === ITEMS.bandages)) {
+  const hp = S.read.hitpoints(self);
+  if (hp < S.read.maxLevel(self, "hitpoints") * HEAL_BELOW && sdk.read.getInventory().some((item) => item.id === ITEMS.bandages)) {
     orders.push({ do: "item", item: ITEMS.bandages, option: "Heal" });
   }
   const foe = M.fightingWith(S, self);
-  if (foe && S.isPlayer(foe)) return [...orders, { do: "fight", target: foe, holdMs: HOLD_MS }];
+  if (foe && S.read.isPlayer(foe)) return [...orders, { do: "fight", target: foe, holdMs: HOLD_MS }];
   const enemy = M.playersAround(S, self)
-    .filter((other) => M.tileDistance(here, S.location(other)) <= ENGAGE && M.otherTeam(S, self, other))
-    .sort((a, b) => M.tileDistance(here, S.location(a)) - M.tileDistance(here, S.location(b)))[0];
+    .filter((other) => M.tileDistance(here, S.read.location(other)) <= ENGAGE && M.otherTeam(S, self, other))
+    .sort((a, b) => M.tileDistance(here, S.read.location(a)) - M.tileDistance(here, S.read.location(b)))[0];
   if (enemy) return [...orders, { do: "fight", target: enemy, holdMs: HOLD_MS }];
   if (foe) return orders.length ? orders : { do: "wait" };
-  const fragment = sdk.getGroundItems({ radius: 8 }).find((item) => item.id === ITEMS.fragment);
-  if (fragment && !S.inventoryFull(self)) return [...orders, { do: "take", x: fragment.x, y: fragment.y, id: fragment.id }];
+  const fragment = sdk.read.getGroundItems({ radius: 8 }).find((item) => item.id === ITEMS.fragment);
+  if (fragment && !S.read.inventoryFull(self)) return [...orders, { do: "take", x: fragment.x, y: fragment.y, id: fragment.id }];
   if (nowMs < (memo.decideAt ?? 0) && memo.last) return [...orders, memo.last];
   memo.decideAt = nowMs + DECIDE_MS;
   const role = roleOf(ctx);
@@ -203,16 +203,16 @@ function lobby(ctx, here, nowMs) {
   }
   if (nowMs < (memo.passAt ?? 0)) return { do: "wait" };
   memo.passAt = nowMs + TALK_EVERY_MS;
-  const barrier = ctx.sdk.findNearbyLoc(/^Barrier$/i, { radius: 3, option: "Pass" });
+  const barrier = ctx.sdk.read.findNearbyLoc(/^Barrier$/i, { radius: 3, option: "Pass" });
   return barrier ? { do: "object", id: barrier.id, x: barrier.x, y: barrier.y, z: 0, option: "Pass" } : { do: "wait" };
 }
 
 function play(ctx, nowMs) {
   const S = ctx.sdk;
-  const self = S.self();
+  const self = S.read.self();
   const memo = ctx.minigame.memo;
-  if (S.healthRatio(self) <= 0 || S.dying(self)) return { do: "wait" };
-  const here = S.location(self);
+  if (S.read.healthRatio(self) <= 0 || S.read.dying(self)) return { do: "wait" };
+  const here = S.read.location(self);
   const team = TEAM[varbit(ctx.sdk, "soul_wars_team")];
   if (team && Briefing.instance(S, self) != null) {
     if (!memo.played) Object.assign(memo, { played: true, team, supplied: false, last: null, post: null, prey: null });

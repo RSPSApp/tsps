@@ -24,15 +24,15 @@ class PvpValidateEngagementNode {
     if (!player || !pvp || pvp.retreat) return;
     // Bot attacks bypass the player-click reaction hook; defend against the actual attacker.
     const S = server();
-    const attacker = S.attacker(player);
-    if (attacker && S.isPlayer(attacker) &&
-        (attacker !== pvp.targetPlayer || S.target(player) !== attacker) &&
+    const attacker = S.read.attacker(player);
+    if (attacker && S.read.isPlayer(attacker) &&
+        (attacker !== pvp.targetPlayer || S.read.target(player) !== attacker) &&
         this.isValidTarget?.(player, attacker) &&
-        S.canAttack(player, attacker)) {
+        S.queries.canAttack(player, attacker)) {
       pvp.targetPlayer = attacker;
-      pvp.targetUsername = S.name(attacker);
+      pvp.targetUsername = S.read.name(attacker);
       pvp.endsAt = Math.max(pvp.endsAt ?? 0, nowMs + 30_000);
-      if (S.target(player) !== attacker) PvpEffects.attack(player, attacker);
+      if (S.read.target(player) !== attacker) PvpEffects.attack(player, attacker);
     }
   }
 
@@ -55,7 +55,7 @@ class PvpValidateEngagementNode {
     }
 
     const S = server();
-    if (S.healthRatio(player) <= 0) {
+    if (S.read.healthRatio(player) <= 0) {
       this.setPhase?.(state, this.pvpPhase?.DEAD ?? "dead");
       this.stopPvp?.(player, state, nowMs, "dead");
       return { handled: true, status: "success", target: null };
@@ -86,12 +86,12 @@ class PvpValidateEngagementNode {
       }
     }
 
-    const isMultiEngagement = S.inMulti(player) && S.inMulti(target);
+    const isMultiEngagement = S.queries.inMulti(player) && S.queries.inMulti(target);
     // Someone else alive and in the world holds the target (attacking, attacked by or following it).
-    const occupies = (other) => !!other && other !== player && S.online(other) && S.healthRatio(other) > 0;
+    const occupies = (other) => !!other && other !== player && S.read.online(other) && S.read.healthRatio(other) > 0;
     const hasOtherOccupant =
-      occupies(S.target(target)) || occupies(S.attacker(target));
-    if (!isMultiEngagement && hasOtherOccupant && !S.canAttack(player, target)) {
+      occupies(S.read.target(target)) || occupies(S.read.attacker(target));
+    if (!isMultiEngagement && hasOtherOccupant && !S.queries.canAttack(player, target)) {
       this.setPhase?.(state, this.pvpPhase?.SEEKING ?? "seeking");
       if (pvpOnly) {
         this.resetSeekingState?.(player, state, nowMs, "target_in_other_combat");

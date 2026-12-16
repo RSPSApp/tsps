@@ -345,7 +345,7 @@ function kitAccountSetup(kitId = null, profileId = "standard") {
 
 /** True when a PvP bot has nothing on, or is wearing armour but no weapon. */
 function needsLoadoutRestore(player) {
-  const items = player ? server().equipment(player) : [];
+  const items = player ? server().read.equipment(player) : [];
   if (!items.some((item) => (item?.id ?? 0) > 0)) {
     return true;
   }
@@ -354,7 +354,7 @@ function needsLoadoutRestore(player) {
 
 /** True when the bot wears nothing: a regear cannot disturb any fight. */
 function hasNoEquipment(player) {
-  return !server().equipment(player).some((item) => (item?.id ?? -1) > 0);
+  return !server().read.equipment(player).some((item) => (item?.id ?? -1) > 0);
 }
 
 /** Leaves the named equipment slots of a kit empty (a minigame's bots wear no cape: the game gives its own). */
@@ -422,22 +422,22 @@ function applyGeneratedPvpLoadout(player, state) {
   // A player the host did not log in (yours, another player's) fights in its own gear.
   if (state?.pvp?.ownGear) return true;
   if (!player || !Briefing.isBot(S, player)) return false;
-  if (S.target(player) || S.attacker(player)) {
+  if (S.read.target(player) || S.read.attacker(player)) {
     if (state?.pvp) state.pvp.loadoutPending = true;
     return false;
   }
-  const client = S.client(player);
-  if (!S.presetsOpen(player)) {
+  const client = S.read.client(player);
+  if (!S.read.presetsOpen(player)) {
     client.say("::presets");
     if (state?.pvp) state.pvp.loadoutPending = true;
     return false;
   }
-  client.sendClickComponent(S.presetsLoadButton());
+  client.sendClickComponent(S.read.presetsLoadButton());
   if (state?.pvp) {
     state.pvp.loadoutPending = false;
     state.pvp.nextVengeanceAttemptAt = 0;
   }
-  S.log("bot_pvp_loadout_applied", { username: S.name(player), kitId: state?.pvp?.kitId ?? null });
+  S.read.log("bot_pvp_loadout_applied", { username: S.read.name(player), kitId: state?.pvp?.kitId ?? null });
   return true;
 }
 

@@ -28,8 +28,8 @@ module.exports = function registerSdkTools(ctx, { emit }) {
     emit("sdk:create", sdkEvent);
     let world = null;
     try {
-      const p = sdkEvent.sdk.getPlayer();
-      world = { x: p.x, y: p.y, z: p.z, hitpoints: p.hitpoints, busy: p.busy, open: p.open, dialog: sdkEvent.sdk.getDialog(), messages: sdkEvent.sdk.takeMessages() };
+      const p = sdkEvent.sdk.read.getPlayer();
+      world = { x: p.x, y: p.y, z: p.z, hitpoints: p.hitpoints, busy: p.busy, open: p.open, dialog: sdkEvent.sdk.read.getDialog(), messages: sdkEvent.sdk.read.takeMessages() };
     } catch { /* logged out */ }
     return { ...summary, world };
   };

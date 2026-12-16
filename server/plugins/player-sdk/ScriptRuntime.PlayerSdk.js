@@ -26,7 +26,7 @@ function startScript({ username, script, params = {}, createSdk, kind = "script"
   return Runner.start({
     // The MCP's run_plan may use sdk.admin on any player, as its execute_code does.
     username, createSdk: (options) => createSdk({ ...options, allowAnyPlayer: origin === "mcp" ? "any" : true }), kind, name: script.id, params: resolved, origin, timeoutMs,
-    run: (sdk, actions, log, runParams, state) => runScript(script, { sdk, actions, log, state, params: runParams, lookup: getScript, username }),
+    run: (sdk, log, runParams, state) => runScript(script, { sdk, log, state, params: runParams, lookup: getScript, username }),
   });
 }
 
@@ -41,12 +41,12 @@ function startTurnScript({ username, script, params = {}, createSdk, origin = nu
   const execution = Runner.start({
     username, kind: "script", name: script.id, params: resolved, origin, timeoutMs: Infinity,
     createSdk: (options) => createSdk({ ...options, immediate: true, allowAnyPlayer: true }),
-    run: (sdk, actions, log, runParams, carried, run) => new Promise((resolve, reject) => {
-      const ctx = { sdk, actions, log, state: carried, params: runParams, script: script.id, turn: 0,
+    run: (sdk, log, runParams, carried, run) => new Promise((resolve, reject) => {
+      const ctx = { sdk, log, state: carried, params: runParams, script: script.id, turn: 0,
         runScript: (id, childParams = {}) => {
           const child = getScript(id);
           if (!child) throw new Error(`No script '${id}'`);
-          return runScript(child, { sdk, actions, log, state: carried, params: childParams, lookup: getScript, depth: 1 });
+          return runScript(child, { sdk, log, state: carried, params: childParams, lookup: getScript, depth: 1 });
         } };
       state = { ctx, resolve, reject, pending: null, started: false };
       run.signal.addEventListener("abort", () => reject(run.signal.reason), { once: true });

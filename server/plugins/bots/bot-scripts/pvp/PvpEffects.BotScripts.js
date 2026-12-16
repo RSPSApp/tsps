@@ -36,7 +36,7 @@ function boundSdk(player) {
 
 /** The SDK the bot clicks through: its script's, else the server bot's own client (sdk.client). */
 function sdkFor(player) {
-  return boundSdks.get(handleOf(player)) ?? server().client(player);
+  return boundSdks.get(handleOf(player)) ?? server().read.client(player);
 }
 
 // Effect trace for the parity harness: every decision, in order.
@@ -51,7 +51,7 @@ function stopTrace() {
   return done ?? [];
 }
 function record(player, effect, detail) {
-  if (trace) trace.push({ player: player ? server().name(player) : undefined, effect, ...detail });
+  if (trace) trace.push({ player: player ? server().read.name(player) : undefined, effect, ...detail });
 }
 
 /** A combat spell's name ("Ice Barrage"); a name is kept. */
@@ -71,38 +71,38 @@ function spellIdOf(spell) {
 function describeTarget(target) {
   if (!target) return null;
   const S = server();
-  return S.isPlayer(target) ? `player:${S.name(target)}` : `npc:${S.npcId(target)}`;
+  return S.read.isPlayer(target) ? `player:${S.read.name(target)}` : `npc:${S.read.npcId(target)}`;
 }
 
 function prayerOn(player, prayerId) {
   record(player, "prayer-on", { prayerId });
-  if (!server().prayerActive(player, prayerId)) sdkFor(player).sendTogglePrayer(prayerId);
+  if (!server().read.prayerActive(player, prayerId)) sdkFor(player).write.togglePrayer(prayerId);
 }
 
 function prayerOff(player, prayerId) {
   record(player, "prayer-off", { prayerId });
-  if (server().prayerActive(player, prayerId)) sdkFor(player).sendTogglePrayer(prayerId);
+  if (server().read.prayerActive(player, prayerId)) sdkFor(player).write.togglePrayer(prayerId);
 }
 
 /** The item's first inventory option (Eat, Drink); true when the item in the slot changed. */
 function itemAction(player, itemId, slot) {
   record(player, "item", { itemId, slot });
   const S = server();
-  const before = S.inventory(player)[slot];
+  const before = S.read.inventory(player)[slot];
   const amount = before?.amount ?? 0;
   if (before?.id !== itemId) return false;
-  sdkFor(player).sendUseItem(slot, 1);
-  const after = S.inventory(player)[slot];
+  sdkFor(player).write.useItem(slot, 1);
+  const after = S.read.inventory(player)[slot];
   return after?.id !== itemId || (after?.amount ?? 0) < amount;
 }
 
 /** The item's Wield/Wear option. */
 function equip(player, itemId, slot) {
   record(player, "equip", { itemId, slot });
-  if (server().inventory(player)[slot]?.id !== itemId) return;
+  if (server().read.inventory(player)[slot]?.id !== itemId) return;
   const actions = data().item(itemId)?.actions ?? [];
   const option = actions.find((label) => /^(wield|wear|equip|hold)$/i.test(label ?? "")) ?? "Wield";
-  sdkFor(player).sendUseItem(slot, option);
+  sdkFor(player).write.useItem(slot, option);
 }
 
 /** Attack on a player or an NPC. */
@@ -110,48 +110,48 @@ function attack(player, target) {
   record(player, "attack", { target: describeTarget(target) });
   if (!target) return;
   const S = server();
-  if (S.isPlayer(target)) sdkFor(player).sendInteractPlayer(S.index(target), "attack");
-  else sdkFor(player).sendInteractNpc(S.index(target), "Attack");
+  if (S.read.isPlayer(target)) sdkFor(player).write.interactPlayer(S.read.index(target), "attack");
+  else sdkFor(player).write.interactNpc(S.read.index(target), "Attack");
 }
 
 /** A combat spell cast on a player or an NPC. */
 function castOn(player, target, spell) {
   record(player, "cast", { target: describeTarget(target), spellId: spellIdOf(spell) });
   const S = server();
-  const index = S.index(target);
-  if (S.isPlayer(target)) sdkFor(player).sendSpellOnPlayer(index, spellName(spell));
-  else sdkFor(player).sendSpellOnNpc(index, spellName(spell));
+  const index = S.read.index(target);
+  if (S.read.isPlayer(target)) sdkFor(player).write.spellOnPlayer(index, spellName(spell));
+  else sdkFor(player).write.spellOnNpc(index, spellName(spell));
 }
 
 /** A spell cast on nothing, by name (Vengeance, a teleport): its button in the spellbook. */
 function castSelf(player, name) {
   record(player, "cast-self", { spell: name });
-  sdkFor(player).sendSpellOnTarget(name, null);
+  sdkFor(player).write.spellOnTarget(name, null);
 }
 
 function setAutoRetaliate(player, on) {
   record(player, "auto-retaliate", { on });
-  if (server().autoRetaliate(player) !== on) sdkFor(player).sendSetAutoRetaliate(on);
+  if (server().read.autoRetaliate(player) !== on) sdkFor(player).write.setAutoRetaliate(on);
 }
 
 function setRunning(player, on) {
   record(player, "run", { on });
-  if (server().running(player) !== on) sdkFor(player).sendSetRun(on);
+  if (server().read.running(player) !== on) sdkFor(player).write.setRun(on);
 }
 
 /** The spec bar; true when the special attack is now on. */
 function specialAttack(player) {
   record(player, "special", {});
-  sdkFor(player).sendSpecialAttack();
-  return server().specialActive(player);
+  sdkFor(player).write.specialAttack();
+  return server().read.specialActive(player);
 }
 
 /** Autocast a combat spell, by name (null: autocast off), through the combat tab's autocast selector. */
 function autocast(player, spell) {
   const name = spell == null ? null : spellName(spell);
   record(player, "autocast", { spellId: spellIdOf(name) });
-  if (name && server().autocastSpell(player) === name) return;
-  sdkFor(player).sendSetAutocast(name);
+  if (name && server().read.autocastSpell(player) === name) return;
+  sdkFor(player).write.setAutocast(name);
 }
 
 /** The farthest a player clicks to walk in one go. */
@@ -159,28 +159,28 @@ const WALK_CLICK_RANGE = 14;
 
 /** Stands still: a click on the player's own tile (it also drops a follow and a fight, as it does for a player). */
 function stand(player) {
-  const at = server().location(player);
+  const at = server().read.location(player);
   record(player, "stand", {});
-  sdkFor(player).sendWalk(at.x, at.y);
+  sdkFor(player).write.walk(at.x, at.y);
 }
 
 /** One walk click toward a tile on the player's floor (at most WALK_CLICK_RANGE tiles along the way); false on another floor. */
 function walkToward(player, x, y, z) {
-  const at = server().location(player);
+  const at = server().read.location(player);
   if (z !== undefined && z !== at.z) return false;
   const dx = x - at.x;
   const dy = y - at.y;
   const far = Math.max(Math.abs(dx), Math.abs(dy));
   const scale = far > WALK_CLICK_RANGE ? WALK_CLICK_RANGE / far : 1;
   record(player, "walk", { x, y });
-  sdkFor(player).sendWalk(at.x + Math.round(dx * scale), at.y + Math.round(dy * scale));
+  sdkFor(player).write.walk(at.x + Math.round(dx * scale), at.y + Math.round(dy * scale));
   return true;
 }
 
 /** The Follow option on a player. */
 function follow(player, target) {
   record(player, "follow", { target: describeTarget(target) });
-  sdkFor(player).sendInteractPlayer(server().index(target), "follow");
+  sdkFor(player).write.interactPlayer(server().read.index(target), "follow");
 }
 
 module.exports = {

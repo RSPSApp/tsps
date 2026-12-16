@@ -9,9 +9,9 @@ const walkTo = require('../plugins/bots/bot-scripts/WalkToScript.plugin.js').scr
 
 // A clock-free stand-in for the SDK: waits resolve at once and checkpoints honour the execution.
 function fakeSdk(execution, tick = { now: 0 }) {
-  return {
+  const flat = {
     tick: () => tick.now,
-    async waitForTicks(n = 1) { tick.now += n; await this.checkpoint(); },
+    async waitForTicks(n = 1) { tick.now += n; await flat.checkpoint(); },
     async checkpoint() {
       if (execution?.signal?.aborted) throw execution.signal.reason;
       while (execution?.gate) {
@@ -20,8 +20,9 @@ function fakeSdk(execution, tick = { now: 0 }) {
       }
     },
   };
+  return { read: flat, write: flat, queries: flat, actions: flat };
 }
-const createSdk = ({ execution }) => ({ sdk: fakeSdk(execution), actions: {} });
+const createSdk = ({ execution }) => ({ sdk: fakeSdk(execution) });
 
 test('parameters: defaults, text input and checks', () => {
   const script = Scripts.defineBotScript(gather);
@@ -79,7 +80,7 @@ test('combo runs steps written as text', async () => {
 test('runner: a new run replaces the old one; an interjection runs beside it and pauses only when asked', async () => {
   let release;
   const blocker = new Promise((resolve) => { release = resolve; });
-  const first = Runner.start({ username: 'qa', createSdk, run: async (sdk) => { for (;;) await sdk.waitForTicks(1).then(() => new Promise((r) => setImmediate(r))); } });
+  const first = Runner.start({ username: 'qa', createSdk, run: async (sdk) => { for (;;) await sdk.actions.waitForTicks(1).then(() => new Promise((r) => setImmediate(r))); } });
   const beside = Runner.start({ username: 'qa', createSdk, interject: true, run: async () => { await blocker; return 'side'; } });
   assert.equal(first.status, 'running');
   assert.equal(first.gate, null, 'an interjection does not pause the main run by default');

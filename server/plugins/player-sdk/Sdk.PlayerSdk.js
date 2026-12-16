@@ -1565,6 +1565,7 @@ function rulesOf(sdk) {
 
 // The client-visible reads (Reads.PlayerSdk.CLIENT_READS) are methods of sdk itself.
 installClientReads(PlayerSDK.prototype, rulesOf);
+require("./Groups.PlayerSdk").installGroups(PlayerSDK.prototype);
 
 module.exports = {
   rulesOf, PlayerSDK, templateTile, ExecutionStopped, toRegex, isRegExp, pickByName, readDialogue, prayerNames, describe,

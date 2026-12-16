@@ -178,8 +178,8 @@ test("code the agent MCP runs (execute_code, run_plan) has sdk.admin on any play
 
 test("sandboxed code sees neither sdk.admin nor sdk.data", () => {
   const { API } = require("../plugins/player-sdk/Sandbox.PlayerSdk");
-  assert.ok(!API.sdk.includes("admin"));
-  assert.ok(!API.sdk.includes("data"));
+  assert.deepEqual(Object.keys(API), ["read", "write", "queries", "actions"], "the sandbox sees the four groups, nothing else");
+  for (const names of Object.values(API)) for (const name of ["admin", "data", "player", "core", "plan"]) assert.ok(!names.includes(name), name);
 });
 
 test("sdk.admin.ask hands other plugins game entities, and their answers come back to the script", () => {

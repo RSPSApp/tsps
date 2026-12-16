@@ -196,13 +196,23 @@ function describeParams(script, overrides = {}) {
 // What a script is not handed: the server's player object, its core, the rules object behind the reads. `sdk` is what a client
 // sees and does, so a script gets a view of it without these (the runtime, the actions and the SDK's own methods keep the real one).
 const SCRIPT_HIDDEN = new Set(["player", "core", "owner", "rules"]);
+// What a script's `sdk` shows: the four groups and the static data. The SDK's own flat methods are the groups' implementation and
+// are not part of it; naming one says where it went.
+const SCRIPT_SHOWN = new Set(["read", "write", "queries", "actions", "data", "allowAnyPlayer"]);
+let movedTo = null;
 const rawSdk = new WeakMap();
 function scriptView(sdk) {
   const view = new Proxy(sdk, {
     get(target, prop) {
+      if (typeof prop === "symbol" || prop === "then") return Reflect.get(target, prop, target);
       if (SCRIPT_HIDDEN.has(prop)) throw new Error(`sdk.${String(prop)} is not part of what a client sees: a script uses the sdk reads and clicks (docs/agents/bot-scripts.md)`);
-      const value = Reflect.get(target, prop, target);
-      return typeof value === "function" ? value.bind(target) : value;
+      if (!SCRIPT_SHOWN.has(prop)) {
+        movedTo ??= require("./Groups.PlayerSdk").flatNames(require("./Sdk.PlayerSdk").PlayerSDK, require("./PlayerActions.PlayerSdk").PlayerActions);
+        if (movedTo.has(prop)) throw new Error(`sdk.${prop} is sdk.${movedTo.get(prop)} now (sdk.read, sdk.write, sdk.queries, sdk.actions)`);
+        if (prop === "admin" || prop === "plan") return Reflect.get(target, prop, target);
+        return undefined;
+      }
+      return Reflect.get(target, prop, target);
     },
   });
   rawSdk.set(view, sdk);
@@ -210,7 +220,7 @@ function scriptView(sdk) {
 }
 
 /**
- * Run a script to its end with one sdk/actions pair. `lookup(id)` finds other scripts for
+ * Run a script to its end with one sdk. `lookup(id)` finds other scripts for
  * runScript. Resolves to the script's return value.
  */
 function runScript(script, options) {
@@ -221,19 +231,19 @@ function runScript(script, options) {
   const sdk = rawSdk.get(options.sdk) ?? options.sdk;
   // Shared modules (the PvP engine) ask for the turn's server. A script's is its own sdk view: only what a client
   // reads, with the guards of an sdk read; the agent MCP's code gets the full rules.
-  const turnServer = () => (sdk?.allowAnyPlayer === "any" ? require("./Sdk.PlayerSdk").rulesOf(sdk) : sdk?.allowAnyPlayer ? options.sdk : null);
+  const turnServer = () => (sdk?.allowAnyPlayer === "any" ? sdk : sdk?.allowAnyPlayer ? options.sdk : null);
   return asTurn(turnServer, () => runScriptHere(script, options));
 }
 
-async function runScriptHere(script, { sdk, actions, log, state, params = {}, lookup, depth = 0, until = Infinity, username = null }) {
+async function runScriptHere(script, { sdk, log, state, params = {}, lookup, depth = 0, until = Infinity, username = null }) {
   if (depth > MAX_NESTING) fail(`Scripts nest more than ${MAX_NESTING} deep`);
   const resolved = resolveParams(script, params);
   const ctx = {
-    sdk, actions, log, state, params: resolved, script: script.id,
+    sdk, log, state, params: resolved, script: script.id,
     runScript: (id, childParams = {}, { forMs = Infinity } = {}) => {
       const child = lookup?.(id);
       if (!child) fail(`No script '${id}'`);
-      return runScript(child, { sdk, actions, log, state, params: childParams, lookup, depth: depth + 1, until: Math.min(until, Date.now() + forMs), username });
+      return runScript(child, { sdk, log, state, params: childParams, lookup, depth: depth + 1, until: Math.min(until, Date.now() + forMs), username });
     },
   };
   const over = () => Date.now() >= until;
@@ -246,7 +256,7 @@ async function runScriptHere(script, { sdk, actions, log, state, params = {}, lo
       // Outside a BotScripts host (a script on a player): the director's picks run here, in turn.
       let previous = null;
       while (!over()) {
-        await sdk.checkpoint();
+        await sdk.actions.checkpoint();
         const pick = await script.next({ username, params: resolved, state, previous, nowMs: Date.now() });
         if (!pick?.script) return ctx.result;
         if (pick.script === script.id) fail(`${script.id} cannot play itself`);
@@ -258,15 +268,15 @@ async function runScriptHere(script, { sdk, actions, log, state, params = {}, lo
     }
     if (script.style === "tick") {
       for (;;) {
-        await sdk.checkpoint();
+        await sdk.actions.checkpoint();
         if (over()) return ctx.result;
         const result = await script.tick(ctx);
         if (result === "stop") return ctx.result;
-        await sdk.waitForTicks(1);
+        await sdk.actions.waitForTicks(1);
       }
     }
     for (;;) {
-      await sdk.checkpoint();
+      await sdk.actions.checkpoint();
       if (over()) return ctx.result;
       let ran = false;
       for (const task of script.tasks) {
@@ -277,7 +287,7 @@ async function runScriptHere(script, { sdk, actions, log, state, params = {}, lo
         if (result === "stop") return ctx.result;
         break;
       }
-      if (!ran) await sdk.waitForTicks(1);
+      if (!ran) await sdk.actions.waitForTicks(1);
     }
   } finally {
     try {

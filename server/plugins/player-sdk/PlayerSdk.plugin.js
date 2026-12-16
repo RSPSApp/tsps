@@ -26,14 +26,14 @@ function bindApi(api) {
   ServerFacts.bindCore(api.core, { onCustomEvent: api.onCustomEvent });
 }
 
-/** An `{ sdk, actions }` pair driving `username`; `execution` lets a runner stop or hold its waits. */
+/** An `{ sdk }` driving `username`; `execution` lets a runner stop or hold its waits. */
 function createSdk({ username, execution = null, immediate = false, allowAnyPlayer = false }) {
   if (!pluginApi) throw new Error("PlayerSdk is not registered yet");
   const sdk = new PlayerSDK({
     core: pluginApi.core, username, execution, immediate, allowAnyPlayer,
     emit: (name, payload) => pluginApi.emitCustomEvent(name, payload),
   });
-  return { sdk, actions: new PlayerActions(sdk) };
+  return { sdk };
 }
 
 function answerCreate(event) {
@@ -89,7 +89,7 @@ function answerDefineDraft(event) {
     const body = Runner.compile(code);
     const script = Scripts.defineDraft({
       id, name: name ?? id, description: description ?? "A draft script (in memory)", params: params ?? {},
-      run: (ctx) => body(ctx.sdk, ctx.actions, ctx.log, ctx.params, ctx.state),
+      run: (ctx) => body(ctx.sdk, ctx.log, ctx.params, ctx.state),
     }, scripts);
     event.script = { id: script.id, name: script.name };
   } catch (error) {

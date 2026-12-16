@@ -191,6 +191,28 @@ function viewOfServer(server) {
   return view;
 }
 
+const grouped = new WeakMap();
+
+/**
+ * The client reads of `server` in the SDK's groups: `{ read, queries }`, each a frozen object of guarded reads (what a shared
+ * module's `server()` is outside an SDK: the world's, or a server bot's own). An SDK, which has the groups itself, is returned as it is.
+ */
+function groupedViewOf(server) {
+  if (server?.read && server?.queries) return server;
+  let view = grouped.get(server);
+  if (!view) {
+    const { classify } = require("./Groups.PlayerSdk");
+    const groups = { read: {}, queries: {} };
+    for (const name of CLIENT_READS) {
+      const where = classify(name);
+      if (where && groups[where.group]) groups[where.group][where.as] = guarded(server, name, (...args) => server[name](...args));
+    }
+    view = Object.freeze({ read: Object.freeze(groups.read), queries: Object.freeze(groups.queries) });
+    grouped.set(server, view);
+  }
+  return view;
+}
+
 const planWrapped = new WeakMap();
 
 /** The plan side's reads: the client's plus PLAN_READS (what the plan knows and a player does not). Never given to a script. */
@@ -205,4 +227,4 @@ function planViewOf(server) {
   return view;
 }
 
-module.exports = { OWN_ONLY, READ_SOURCES, guarded, CLIENT_READS, PLAN_READS, installClientReads, viewOfServer, planViewOf };
+module.exports = { OWN_ONLY, READ_SOURCES, guarded, CLIENT_READS, PLAN_READS, installClientReads, viewOfServer, groupedViewOf, planViewOf };

@@ -26,7 +26,7 @@ class ReplenishAfterKillNode {
     const smiteOnly = usesSmiteOnlyPrayers(player, state);
     if (smiteOnly) {
       for (const prayerId of data().protectionPrayers) {
-        if (server().prayerActive(player, prayerId)) {
+        if (server().read.prayerActive(player, prayerId)) {
           PvpEffects.prayerOff(player, prayerId);
           pvp.nextPrayerReviewAt = 0;
         }
@@ -72,7 +72,7 @@ class ReplenishAfterKillNode {
       return;
     }
     const prayerId = Number(pvp?.replenishPrayerId);
-    if (Number.isInteger(prayerId) && server().prayerActive(player, prayerId)) {
+    if (Number.isInteger(prayerId) && server().read.prayerActive(player, prayerId)) {
       PvpEffects.prayerOff(player, prayerId);
     }
     pvp.replenishPrayerId = null;
@@ -82,8 +82,8 @@ class ReplenishAfterKillNode {
   findClosestRealLocalPlayer(player) {
     const S = server();
     // The world's nearby players: a bot has no client, so its client-side local player list stays empty.
-    const localPlayers = S.nearbyPlayers(player);
-    const playerLoc = S.location(player);
+    const localPlayers = S.read.nearbyPlayers(player);
+    const playerLoc = S.read.location(player);
     let bestTarget = null;
     let bestDistance = Number.POSITIVE_INFINITY;
 
@@ -91,7 +91,7 @@ class ReplenishAfterKillNode {
       if (!isVisibleRealPlayer(player, candidate)) {
         continue;
       }
-      const candidateLoc = S.location(candidate);
+      const candidateLoc = S.read.location(candidate);
       const distance = playerLoc && candidateLoc ? tileDistance(playerLoc, candidateLoc) : 9999;
       if (distance < bestDistance) {
         bestTarget = candidate;
@@ -104,7 +104,7 @@ class ReplenishAfterKillNode {
 
   resolveProtectPrayerForTarget(target) {
     // The opponent's style as a client reads it: from the weapon it is seen wielding.
-    const weapon = String(server().weaponInterface(target) ?? "");
+    const weapon = String(server().read.weaponInterface(target) ?? "");
     const style = /STAFF|WAND/.test(weapon) ? "magic" : /BOW|DART|KNIFE|THROW|BLOWPIPE|CHINCHOMPA/.test(weapon) ? "ranged" : "melee";
     return data().protectingPrayer(style);
   }

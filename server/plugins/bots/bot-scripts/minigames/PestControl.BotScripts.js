@@ -50,17 +50,17 @@ function hash(text) {
 
 function roleOf(ctx) {
   if (ctx.params.role === "attacker" || ctx.params.role === "defender") return ctx.params.role;
-  return ROLES[hash(ctx.sdk.name(ctx.sdk.self())) % ROLES.length];
+  return ROLES[hash(ctx.sdk.read.name(ctx.sdk.read.self())) % ROLES.length];
 }
 
 /** The pests the client shows: attackable NPCs that are not the knight, a squire or a portal. */
 function pests(sdk, radius) {
-  return sdk.getNearbyNpcs({ radius }).filter((npc) => npc.hitpoints > 0 && !NOT_PESTS.test(npc.name ?? "") && (npc.options ?? []).includes("Attack"));
+  return sdk.read.getNearbyNpcs({ radius }).filter((npc) => npc.hitpoints > 0 && !NOT_PESTS.test(npc.name ?? "") && (npc.options ?? []).includes("Attack"));
 }
 
 /** The portal NPC at a portal's tile, as the client shows it (shielded or not), or null. */
 function portalNpc(sdk, portal) {
-  return sdk.getNearbyNpcs({ radius: 32 }).find((npc) => (SHIELDED.has(npc.id) || OPEN.has(npc.id)) && M.tileDistance(npc, portal) <= 2) ?? null;
+  return sdk.read.getNearbyNpcs({ radius: 32 }).find((npc) => (SHIELDED.has(npc.id) || OPEN.has(npc.id)) && M.tileDistance(npc, portal) <= 2) ?? null;
 }
 
 /** Which portal to take: one seen open, else its squad's while it stands, else any standing. */
@@ -78,7 +78,7 @@ function choosePortal(ctx, here) {
   if (!standing.length) return null;
   const open = standing.find((portal) => portal.key === memo.open);
   if (open) return open;
-  return standing[hash(sdk.name(sdk.self())) % standing.length];
+  return standing[hash(sdk.read.name(sdk.read.self())) % standing.length];
 }
 
 function nearest(here, list) {
@@ -119,7 +119,7 @@ function island(ctx, here, nowMs) {
   const S = ctx.sdk;
   const memo = ctx.minigame.memo;
   // Busy hitting something: let the fight run.
-  if (S.target(S.self())) return { do: "wait" };
+  if (S.read.target(S.read.self())) return { do: "wait" };
   if (nowMs < (memo.decideAt ?? 0) && memo.last) return memo.last;
   memo.decideAt = nowMs + DECIDE_MS;
   memo.last = roleOf(ctx) === "defender" ? defender(ctx, here) : attacker(ctx, here);
@@ -133,7 +133,7 @@ function outpost(ctx, here, nowMs) {
   const lander = LANDERS[ctx.params.lander] ?? LANDERS.novice;
   if (M.inBox(here, lander.lander, 0)) return { do: "wait" };
   M.answerDialog(sdk, []);
-  const plank = sdk.getNearbyLocs({ radius: 10 }).find((loc) => loc.id === lander.gangplank);
+  const plank = sdk.read.getNearbyLocs({ radius: 10 }).find((loc) => loc.id === lander.gangplank);
   if (!plank || M.tileDistance(here, lander.jetty) > 6) return { do: "travel", ...lander.jetty, tolerance: 2 };
   if (nowMs < (memo.boardAt ?? 0)) return { do: "wait" };
   memo.boardAt = nowMs + BOARD_EVERY_MS;
@@ -142,10 +142,10 @@ function outpost(ctx, here, nowMs) {
 
 function play(ctx, nowMs) {
   const S = ctx.sdk;
-  const self = S.self();
+  const self = S.read.self();
   const memo = ctx.minigame.memo;
-  if (S.healthRatio(self) <= 0 || S.dying(self)) return { do: "wait" };
-  const here = S.location(self);
+  if (S.read.healthRatio(self) <= 0 || S.read.dying(self)) return { do: "wait" };
+  const here = S.read.location(self);
   if (M.inBox(here, ISLAND, 0) && Briefing.instance(S, self) != null) {
     if (!memo.played) Object.assign(memo, { played: true, dead: new Set(), open: null, last: null, post: null });
     return island(ctx, here, nowMs);

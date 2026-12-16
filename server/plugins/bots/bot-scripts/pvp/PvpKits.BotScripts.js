@@ -92,7 +92,7 @@ function isF2pKit(kitId) {
 
 /** A free-to-play world only gears bots with free-to-play kits. */
 function kitAvailable(kit) {
-  return server().membersWorld() || kitIsF2p(kit);
+  return server().queries.membersWorld() || kitIsF2p(kit);
 }
 
 /** The kit's stat line as a bot of `profile` has it: the novice profile's lower hitpoints. */

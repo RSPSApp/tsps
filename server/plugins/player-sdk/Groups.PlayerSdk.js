@@ -32,12 +32,15 @@ const RENAMED = {
   sendFindPath: "findPathWaypoints", // findPath in rs-sdk's shape
   sendWait: "wait", // rs-sdk's form of waitForTicks
   dm: "privateMessage", sendPrivateMessage: "privateMessage",
-  say: "say", sendSay: "say",
+  say: "say", sendSay: "say", sendGESearch: "geSearch",
   clickInterfaceOption: "clickInterfaceOption", sendClickInterfaceOption: "clickInterfaceOption",
 };
 /** `send` and `sendNow` keep their names: `write.send(message)`, `write.sendNow(message)`. */
 const KEEP_SEND = new Set(["send", "sendNow"]);
 const WRITE_ONLY = new Set(["logout", "say", "dm"]);
+
+/** Two SDK methods that are one click under one name: the one that does the work is the one in the group. */
+const IMPLEMENTATION = { "write.say": "say", "write.privateMessage": "dm", "write.clickInterfaceOption": "sendClickInterfaceOption" };
 
 const lowerFirst = (name) => name[0].toLowerCase() + name.slice(1);
 
@@ -65,7 +68,12 @@ const GROUP_NAMES = Object.freeze(["read", "write", "queries", "actions"]);
 function layout(PlayerSDK, PlayerActions) {
   const groups = Object.fromEntries(GROUP_NAMES.map((group) => [group, new Map()]));
   const add = (group, as, entry) => {
-    if (groups[group].has(as) && groups[group].get(as).name !== entry.name) throw new Error(`sdk.${group}.${as} is claimed twice (${groups[group].get(as).name}, ${entry.name})`);
+    const held = groups[group].get(as);
+    if (held && held.name !== entry.name) {
+      const keep = IMPLEMENTATION[`${group}.${as}`];
+      if (!keep) throw new Error(`sdk.${group}.${as} is claimed twice (${held.name}, ${entry.name})`);
+      if (entry.name !== keep) return;
+    }
     groups[group].set(as, entry);
   };
   for (const name of CLIENT_READS) {
@@ -78,6 +86,19 @@ function layout(PlayerSDK, PlayerActions) {
   }
   for (const name of methodNames(PlayerActions)) add("actions", name, { name, owner: "actions" });
   return groups;
+}
+
+/** Every flat method name of the SDK class and where it went: `Map(name -> "group.name")` (aliases included). */
+function flatNames(PlayerSDK, PlayerActions) {
+  const map = new Map();
+  for (const [group, methods] of Object.entries(layout(PlayerSDK, PlayerActions))) {
+    for (const [as, { name, owner }] of methods) if (owner === "sdk") map.set(name, `${group}.${as}`);
+  }
+  for (const name of [...CLIENT_READS, ...methodNames(PlayerSDK)]) {
+    const where = classify(name);
+    if (where && !map.has(name)) map.set(name, `${where.group}.${where.as}`);
+  }
+  return map;
 }
 
 const built = new WeakMap();
@@ -110,4 +131,4 @@ function installGroups(proto) {
   }
 }
 
-module.exports = { GROUP_NAMES, classify, layout, groupsOf, installGroups, methodNames, QUERIES, ACTION_NAMES, INTERNAL };
+module.exports = { GROUP_NAMES, classify, layout, flatNames, groupsOf, installGroups, methodNames, QUERIES, ACTION_NAMES, INTERNAL };

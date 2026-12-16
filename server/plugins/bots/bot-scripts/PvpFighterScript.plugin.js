@@ -89,7 +89,7 @@ const pvpFighter = {
   onStart(ctx) {
     Briefing.keep(ctx);
     const S = ctx.sdk;
-    const player = S.self();
+    const player = S.read.self();
     // A bot the host logged in has its PvP state; any other player (yours) gets one for this run.
     const { state, adopted } = pvpStateFor(S, player);
     // A bot defending itself (until "fight over", the pvp_engage overlay) fights the target its
@@ -110,7 +110,7 @@ const pvpFighter = {
   },
   onStop(ctx) {
     if (ctx?.pvp) PvpEffects.unbindSdk(ctx.pvp.player, ctx.sdk);
-    if (ctx?.pvp?.adopted) releasePvpState(ctx.sdk.name(ctx.pvp.player), ctx.pvp.state);
+    if (ctx?.pvp?.adopted) releasePvpState(ctx.sdk.read.name(ctx.pvp.player), ctx.pvp.state);
   },
 };
 

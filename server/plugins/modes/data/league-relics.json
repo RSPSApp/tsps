@@ -56,6 +56,7 @@
     "lastStandNoFood": { "text": "You cannot eat while making your last stand.", "source": "ours" },
     "lastStandSaved": { "text": "<col=20c2fe>Your Last Stand Relic saves your life. The Relic has lost power for {minutes} minutes.", "source": "rsprox Grid Master worlds, rev 234 (3281, 3299)" },
     "lastStandReady": { "text": "<col=20c2fe>Your Last Stand Relic's cooldown has ended and you may now benefit from its effect.", "source": "rsprox Grid Master worlds, rev 234 (3281, 3299)" },
+    "harvestBanked": { "text": "You bank the {item} you would have gained, giving you a total of {total}.", "source": "rsprox Grid Master world, rev 234 (3285: one spam line a banked gather, the processed item's name: Steel bar, Tuna); Demonic Pacts video (user-checked): the same line for Endless Harvest, Hotfoot's product included, none for Woodsman's burnt logs" },
     "infernalToggle": { "text": "Your Trailblazer tools will now {mode}.", "source": "ours" },
     "infernalNoToggle": { "text": "Nothing interesting happens.", "source": "ours" },
     "echoToggle": { "text": "Your {tool} will now {mode}.", "source": "ours" },
@@ -167,7 +168,7 @@
     "endlessHarvest": {
       "league": [2, 4, 6], "key": "endless-harvest", "skills": ["MINING", "WOODCUTTING", "FISHING"], "multiplier": 2,
       "_demonicPacts": "Demonic Pacts' (Wiki, cache text): banking is the relic's toggle (cache row league_relic_endless_harvest_toggle_bank, on by default), and rocks and trees no longer deplete while the relic's owner gathers from them (ours: they stay standing for everyone, as Power Miner's rocks do).",
-      "bankToggle": { "6": "league_relic_endless_harvest_toggle_bank" }, "endlessLeagues": [6]
+      "bankToggle": { "6": "league_relic_endless_harvest_toggle_bank" }, "endlessLeagues": [6], "bankMessageLeagues": [6]
     },
     "infernalGathering": {
       "league": [2, 4], "key": "infernal-gathering", "axe": 50003, "pickaxe": 50004, "harpoon": 50005,

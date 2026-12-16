@@ -89,9 +89,8 @@ function leave(player) {
     scoreFor(player).score = 0;
     sync(player);
 }
-/** The Farming level a Tithe Farm crop asks, which content may waive ("farming:level-rules" { kind: "tithe" }, a league relic). */
-function hasLevel(player, required) {
-    if (player.getSkillManager().getCurrentLevel(core.Skill.FARMING) >= required) return true;
+/** Whether content waives a Tithe Farm Farming level ("farming:level-rules" { kind: "tithe" }, a league relic). */
+function levelWaived(player, required) {
     const rules = { player, kind: "tithe", required, waived: false };
     core.PluginManager.emitCustomEvent("farming:level-rules", rules);
     return rules.waived === true;
@@ -109,7 +108,7 @@ const holdsTithe = (player, crop) => player.getInventory().contains(Data.itemId(
 /** Whether the seed table refuses `crop` now (the chat line is sent); used when the type is picked and again when the amount is confirmed. */
 function seedTableRefused(player, crop, table) {
     if (!player.getLocation().isWithinDistance(table.getLocation(), SEED_TABLE_RANGE)) return true;
-    if (!hasLevel(player, crop.level)) { player.sendMessage(`You need level ${crop.level} Farming.`); return true; }
+    if (!Patches.hasLevel(player, crop.level, "tithe")) return true;
     if (CROPS.some(other => other !== crop && holdsTithe(player, other))) { player.sendMessage("You can only use one type of seed at a time."); return true; }
     return false;
 }
@@ -136,7 +135,7 @@ function titheObject(event) {
                 if (!player.getLocation().isWithinDistance(object.getLocation(), 3)) return;
                 leave(player); player.moveTo(new core.Location(1804, 3501, 0));
             }], ["Stay", () => {}]]);
-        } else if (player.getSkillManager().getMaxLevel(core.Skill.FARMING) < 34 || player.getSkillManager().getCurrentLevel(core.Skill.FARMING) < 34) player.sendMessage("You need level 34 Farming to enter.");
+        } else if ((player.getSkillManager().getMaxLevel(core.Skill.FARMING) < 34 || player.getSkillManager().getCurrentLevel(core.Skill.FARMING) < 34) && !levelWaived(player, 34)) player.sendMessage("You need level 34 Farming to enter.");
         else if (!CROPS.some(c => player.getInventory().contains(Data.itemId(c.name + " seed")))) player.sendMessage("Take some seeds from the table first.");
         else {
             enter(player); player.moveTo(new core.Location(1806, 3501, 0));
@@ -201,7 +200,7 @@ function titheItem(event) {
     titheProcess({ player });
     const crop = CROPS.findIndex(c => id === Data.itemId(c.name + " seed"));
     if (crop >= 0 && !plot.plant) {
-        if (!hasLevel(player, CROPS[crop].level) || !Patches.requireTool(player, "Seed dibber")) return;
+        if (!Patches.hasLevel(player, CROPS[crop].level, "tithe") || !Patches.requireTool(player, "Seed dibber")) return;
         // Content may keep the seed or keep the crop from dying ("tithe-farm:plant-rules", a league relic).
         const rules = { player, crop: CROPS[crop].name, keepSeed: false, undying: false };
         core.PluginManager.emitCustomEvent("tithe-farm:plant-rules", rules);

@@ -710,9 +710,10 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
    */
   function talkToChatter(event) {
     const { player, npcId } = event;
-    if (!CHATTER_NPC_IDS.has(npcId)) return;
+    // false: a name hook that returns anything else claims the click, and NpcDialogues never plays their own talk.
+    if (!CHATTER_NPC_IDS.has(npcId)) return false;
     const stage = quest.getStage(player);
-    if (stage < STAGE_STARTED || stage >= STAGE_SPIRITS) return;
+    if (stage < STAGE_STARTED || stage >= STAGE_SPIRITS) return false;
     event.handled = true;
     startTranscript(
       api,

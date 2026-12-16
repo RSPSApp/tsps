@@ -81,7 +81,8 @@ function isNoted(id) {
  * `room(player, id, contents)` (how many more of `id` fit), `announced(player, id)` (its line for a
  * gather that asks with `announce`, room or not), `usable(id)` (whether consumers may
  * take `id` from it while it is carried), `followsOnDeath` (contents go where the item goes on death),
- * `emptiedOnPvpDeath` (a PvP death empties it even when it is kept) and `emptyOnDeathVarbit` (its
+ * `keepsContentsWhenDropped` (with `followsOnDeath`: the contents stay in its storage when it drops, rather than
+ * dropping beside it), `emptiedOnPvpDeath` (a PvP death empties it even when it is kept) and `emptyOnDeathVarbit` (its
  * "Always empty ... on death" setting). `bankBulk` opts a family into the bank's Empty containers
  * button; it can also supply a handler for a container with more than one store.
  */

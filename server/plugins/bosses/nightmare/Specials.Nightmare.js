@@ -125,6 +125,7 @@ function processPlayer(fight, player) {
   Spores.processPlayer(fight, player);
   processDrowsy(fight, player);
   syncCurseIcon(fight, player);
+  require("./Attacks.Nightmare").processPlayer(fight, player);
 }
 
 /** Clear interrupted specials, preserving the spores through a totem charge. */

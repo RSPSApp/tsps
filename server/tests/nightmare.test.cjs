@@ -545,6 +545,7 @@ function sporeFight(t, phosani = false) {
       HitDamage: class { constructor(value, mask) { this.value = value; this.mask = mask; } },
       HitMask: { RED: 16, BLUE: 12 },
       World: { getProcessCycle: () => cycle },
+      Projectile: { centreOf: () => location(100, 100) },
       PrayerHandler: {
         PROTECT_FROM_MELEE: 0, PROTECT_FROM_MISSILES: 1, PROTECT_FROM_MAGIC: 2,
         isActivated: (player, handle) => player.prayers.has(handle),
@@ -764,14 +765,20 @@ test("her magic and ranged hits are struck on the tick they land, not when the s
   const { fight, addPlayer, until } = sporeFight(t, true);
   const player = addPlayer();
   const strikes = [];
+  const shots = [];
   t.mock.method(Math, "random", () => 0.9);
-  t.mock.method(Common, "projectile", () => {});
+  t.mock.method(Common, "projectile", (area, from, to, spec) => { shots.push({ tick: fight.tick, from, to, spec }); });
   t.mock.method(Common, "strike", (npc, target, style, maxHit, delay, options) => {
     strikes.push({ tick: fight.tick, style, maxHit, delay, prayed: options.prayed });
   });
   Attacks.attack(fight, player);
   until(3);
   assert.deepEqual(strikes, [], "nothing is struck while the shot is still in the air");
+  assert.equal(shots.length, 1, "the shot goes out three ticks after her animation");
+  assert.deepEqual([shots[0].from.getX(), shots[0].from.getY()], [100, 100], "from her centre tile");
+  assert.equal(shots[0].to, player.getLocation(), "at the player's tile, not locked onto them");
+  assert.equal(shots[0].spec.startHeight, 86.5, "the captured start height (346 on the wire)");
+  assert.equal(shots[0].spec.endHeight, 31);
   until(4);
   assert.equal(strikes.length, 1, "the hit lands on the fourth tick");
   assert.equal(strikes[0].tick, 4);

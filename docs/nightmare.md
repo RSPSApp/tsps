@@ -64,8 +64,8 @@ Logging out in a dream puts the player back in the sanctuary. A death in one wak
 
 | Attack | What happens | Source |
 | --- | --- | --- |
-| Magic | 8595, projectile 1764 three ticks later (end 30 + the target's distance from her centre tile, heights 86/31), impact 1765 on the player, the hit on the fourth tick. | capture |
-| Ranged | 8596, projectile 1766 three ticks later (end 20 + distance), the hit on the fourth. | capture |
+| Magic | 8595, projectile 1764 three ticks later: a coordinate packet from her centre tile to the tile the player ends the shot tick on (1,306 of 1,479 captured shots where they had not moved; the other 173 moved during it and the target is the new tile), end 30 + that distance, angle 14, progress 96, heights 86.5/31 (346/124 on the wire; the oldest captures print 86, a floor), impact 1765 on the player at the end the shot takes, the hit on the fourth tick. | capture |
+| Ranged | 8596, projectile 1766 three ticks later (end 20 + the same distance, heights 86.5/31), the hit on the fourth. | capture |
 | Melee | 8594, the hit two ticks later on anyone under her or beside her on the side she faces; always hits. Chosen for 8% of her attacks with the target in reach (34% in Phosani's last phase; 1148/1156/1764). | capture; Wiki |
 | Max hits | 50 melee, 33 magic and ranged; Phosani's 73 and 80. | Wiki |
 | Prayer | The protection is read with her shot, not with the hit: with the right one on when the projectile appears (three ticks after her animation, the tick before the hit) her hit is a zero, while a prayer switched on with the hit is worth nothing - in the captures, 79% and 86% of the 834 magic and 819 ranged hits protected by then were zeros and none dealt more than 10, against 26 of 49 and 22 of 49 hit-tick switches dealing more than 10, the same as no prayer at all. The Nightmare's land at 20% through the right protection and 120% into the wrong one; Phosani's are stopped by the right one, and in her third phase the protection that would stop her attack goes off on her animation (any other stays on; 1148 6837-7138, 1156 29250). | Wiki; capture |

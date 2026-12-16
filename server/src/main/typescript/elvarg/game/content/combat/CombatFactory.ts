@@ -1942,10 +1942,25 @@ export class CombatFactory {
         PrayerHandler.deactivatePrayer(player, PrayerHandler.VINDICATION, false);
     }
 
-    /** Smite drains a quarter of the damage dealt from the target's Prayer, rounded down (Wiki: Smite). */
+    /** Per smited player: the process cycle of their last Smite drain, and how much Smite took on it. */
+    private static readonly smitedOnCycle = new WeakMap<Player, { cycle: number; drained: number }>();
+
+    /**
+     * Smite drains a quarter of the damage dealt from the target's Prayer, rounded down (Wiki: Smite). Since
+     * 16 August 2018 a player can only be smited, in a single tick, for up to their current Hitpoints (Wiki:
+     * Smite 15365443, Changes; Update:Duel Arena Changes and iOS Beta News): every Smite that lands on them
+     * in one tick shares that amount. The Ancient mace's special attack drains on its own, outside it.
+     */
     public static handleSmite(attacker: Mobile, victim: Player, damage: number) {
-        const drain = Math.floor(damage / 4);
+        const cycle = World.getProcessCycle();
+        let smited = CombatFactory.smitedOnCycle.get(victim);
+        if (smited?.cycle !== cycle) {
+            smited = { cycle, drained: 0 };
+            CombatFactory.smitedOnCycle.set(victim, smited);
+        }
+        const drain = Math.min(Math.floor(damage / 4), Math.max(0, victim.getHitpoints() - smited.drained));
         if (drain > 0) {
+            smited.drained += drain;
             victim.getSkillManager().decreaseCurrentLevel(Skill.PRAYER, drain, 0);
         }
     }

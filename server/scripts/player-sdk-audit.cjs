@@ -41,12 +41,12 @@ const DESIGN = /getMovementQueue|getCombat\(\)|TaskManager|getSkillManager|getHi
 
 // What each namespace's body must never do.
 const NEVER = {
-  read: [[/\bthis\.(queries|actions|write)\./, "a read is derived from a query, an action or a write"], [/\bthis\.send\(|sendNow\(|#dispatch\(/, "a read sends a message"], [/\badminEngine\b|\badminOf\b|\bsdk\.admin\b|\bsdk\.plan\b|\bthis\.(admin|plan)\b/, "a read reaches admin or plan"]],
-  queries: [[/\bthis\.(actions|write)\./, "a query calls an action or a write"], [/\bthis\.send\(|sendNow\(|#dispatch\(/, "a query sends a message"], [/\badminEngine\b|\badminOf\b|\bsdk\.admin\b|\bsdk\.plan\b|\bthis\.(admin|plan)\b/, "a query reaches admin or plan"], [/\bawait\b/, "a query waits"]],
+  read: [[/\bthis\.(queries|actions|write)\./, "a read is derived from a query, an action or a write"], [/\bthis\.send\(|#dispatch\(/, "a read sends a message"], [/\badminEngine\b|\badminOf\b|\bsdk\.admin\b|\bsdk\.plan\b|\bthis\.(admin|plan)\b/, "a read reaches admin or plan"]],
+  queries: [[/\bthis\.(actions|write)\./, "a query calls an action or a write"], [/\bthis\.send\(|#dispatch\(/, "a query sends a message"], [/\badminEngine\b|\badminOf\b|\bsdk\.admin\b|\bsdk\.plan\b|\bthis\.(admin|plan)\b/, "a query reaches admin or plan"], [/\bawait\b/, "a query waits"]],
   write: [[/\bthis\.(queries|actions)\./, "a write calls a query or an action"], [/\badminEngine\b|\badminOf\b|\bsdk\.admin\b|\bsdk\.plan\b|\bthis\.(admin|plan)\b/, "a write reaches admin or plan"], [/\bawait\b/, "a write waits"]],
   actions: [[/\badminEngine\b|\badminOf\b|\bsdk\.admin\b|\bsdk\.plan\b|\bthis\.(admin|plan)\b/, "an action reaches admin or plan"]],
 };
-const SENDS = /\bthis\.send\(|sendNow\(|#dispatch\(|\bsend\(|Messages\.|\.#?send[A-Z]/;
+const SENDS = /\bthis\.send\(|#dispatch\(|\bsend\(|Messages\.|\.#?send[A-Z]/;
 
 function audit({ reasons = REASONS, sources = READ_SOURCES } = {}) {
   const { items, admin } = classified();

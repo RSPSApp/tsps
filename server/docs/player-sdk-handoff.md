@@ -37,8 +37,110 @@ Written for an agent taking this over cold. Branch `feat/player-sdk` on the fork
 * **T2 not run** (needs a model credential). Unchanged from the text below the line, kept for whoever has one.
 * **T3 done.** Every read is decoded from the frames a client is sent (locs, instance tiles, boats, players and NPCs, the own tile) or is static; the debt ratchet is at 0 and `OPEN` in `tests/player-sdk-audit.test.cjs` is empty. What remains read from the server is listed with its reason in `docs/player-sdk.md`, "What is left" (handles, the mapLayer instance, the NPC map, the agent MCP and plan branches, the transport), with the known gaps (live clipping for routes; undecoded `REGION_REPLACEMENT*`, `LOC_ANIM`, `LOC_MERGE`, `MOVEMENT_POSITION`, `SOUND`; content that sends raw frames past the sender's chat record).
 * **Also fixed in the audit:** clicks are checked against what the client shows (an unshown loc option, hidden NPC/ground-item ops), multi-NPCs resolve from the client's varbits, gather picks the nearest tree by walk, not by straight line, `bot_plan` run of a saved plan no longer drops `setup`, a trade request reaches a bot as its `request` chat line, and a mirror that loses its place in the sync stream resyncs and logs once.
-* **T4:** walk, gather, dialogue and the admin-vs-client read checked live over the agent MCP. PvP goldens re-recorded after the first-frame fix (a bot tracked before it had a world slot was synced as index 0 and never saw anyone). The broad subset passes except the known bank test; the full suite is still to run.
-* **T5 (next, same branch): `sdk.llm` / `sdk.plan.brain`** from the spec the user supplied. Starts after this PR's review.
+* **T4:** walk, gather, dialogue and the admin-vs-client read checked live over the agent MCP; scene tests cover a teleport, a death and a relogin. PvP goldens re-recorded after the first-frame fix (a bot tracked before it had a world slot was synced as index 0 and never saw anyone). The broad subset passes except the known bank test; the full suite is still to run.
+* **T5 and T6 (next, same branch):** the plans below, agreed with the user on 2026-12-16.
+
+## T5: `sdk.llm` for scripts, `sdk.plan.brain` for plans (implementation plan)
+
+> For agentic workers: use superpowers:executing-plans. Steps are checkboxes. Spec: the user's "script-facing LLM (sdk.llm) and plan-side policy (sdk.plan.brain)" brief, summarised here; where this plan and the brief differ, this plan was agreed with the user.
+
+**Goal:** a saved bot script thinks with a model that can use only that bot's four client groups; a plan only grants, meters and configures that.
+
+**Architecture:** one model module (`plan/Llm.PlayerSdk.js`) is the only code that calls a provider and holds grants, limits and usage; a tools module builds the tool list and the dispatcher from one frozen four-group view; `sdk.llm` (scripts) composes the two; `sdk.plan.brain` (agent MCP) only edits grants and providers. The plan-driven `chat`/`choose`/`attach` loop is deleted.
+
+### Global constraints
+
+* `sdk` stays what a client sees and does; `sdk.llm` is the one non-client group: a granted server capability, for saved scripts only, absent elsewhere (a script feature-detects it). Amend `docs/player-sdk.md` and `AGENTS.md` with this sentence.
+* The model reaches `read`, `queries`, `write`, `actions` of its own bot and nothing else: no `admin`, `plan`, `llm`, server, filesystem, environment, network, web or code tool.
+* `sdk.plan.brain` never calls a client group or the model.
+* Credentials come from the environment only (`ANTHROPIC_API_KEY`, or none so the proxy injects one; `TSPS_LLM_API_KEY` for the OpenAI-compatible provider), never from a plan, script, parameter, tool result or chat, and never into prompts or logs. No model identifier in code beyond the configurable default, none in commits.
+* Defaults: timeout 8000 ms (max 30000), minimum interval 4000 ms, 10 calls a minute, token budget 20000 per bot, max tokens 200, reply at most 200 characters, `maxSteps` default 6, ceiling 12.
+* Statuses: `ok`, `refused`, `rejected`, `max_steps`, `rate_limited`, `over_budget`, `timeout`, `error`.
+* Never raise a debt ceiling. Regenerate `API.md` (`node scripts/player-sdk-api.cjs`). Commits as Budbomber; push only after the user's review.
+
+### Decisions
+
+* Grants are per bot (`username`).
+* Tool names are `<group>_<method>` (`read_getChat`): the Messages API allows no dots. The dispatcher splits at the first `_` and the group must be one of the four.
+* A tool's input is `{ args: [...] }`, the method's positional arguments; its description is the signature and the method's doc line from the generated `plugins/player-sdk/llm-tools.json` (`{ "<group>_<method>": { "signature", "description" } }`), which `scripts/player-sdk-api.cjs` writes and `tests/player-sdk-api.test.cjs` checks for drift, as for `API.md`.
+* Default tool set: every `read` and `queries` method, `write.say`, and the `actions` in the `PlayerActions` sections "Getting about", "Combat and prayer", "Skilling" and the two "Waits" sections. Off unless the policy lists them: items, banks and shops, trading, the Grand Exchange, "Clicking things", every other `write`.
+* Effective tools = default-or-policy set ∩ the script's `tools` argument. Names outside the four groups in either are dropped and reported in `result.ignored`.
+* Providers: `anthropic` (Messages API, tool use) and `openai` (any OpenAI-compatible `/v1/chat/completions` with `tools`: the user's Qwen server, vLLM, llama.cpp, Ollama), chosen by `TSPS_LLM_PROVIDER` (`anthropic` default), with `TSPS_LLM_BASE_URL`, `TSPS_LLM_MODEL`, `TSPS_LLM_API_KEY` from the environment. The endpoint is never committed.
+* Provider interface: `complete({ system, messages, tools, maxTokens, model, signal }) -> { text, toolCalls: [{ id, name, input }], tokens: { input, output } }`. `testProvider(handler)` keeps its shape; the handler may return `{ toolCalls }`.
+* No script-visible `usage()`; `ask` and `choose` stay as one-shots (no tools).
+
+### Review focus
+
+1. A tool argument that is a huge string or deep object: truncated to `maxArgChars` (500) per argument and `maxArgs` (8) arguments, rejected beyond, counted as a step.
+2. A tool that throws (walking into a wall, an NPC that left): its error becomes the tool result (`status: "error"`, message at most 200 characters) and the loop continues; it never escapes `run`.
+3. A provider answer with both text and tool calls, or several tool calls at once: the calls run in order, one step each, up to `maxSteps`; the text is kept as the final text only when no call is pending.
+4. The bot logging out mid-`run`: the next dispatch fails with "not online", `run` ends with `status: "error"`, no further model call.
+5. A grant revoked mid-`run`: checked before every model call; `run` ends `refused`.
+
+### Task 1: the model module
+
+**Files:** modify `plugins/player-sdk/plan/Llm.PlayerSdk.js`; test `tests/player-sdk-llm.test.cjs` (rewrite).
+
+**Produces:** `grant(username, policy)`, `revoke(username)`, `grantOf(username) -> policy | null`, `usage(username?)`, `useProvider(provider)`, `providerFromEnv()`, `anthropicProvider(opts)`, `openaiProvider({ baseUrl, model, apiKey })`, `testProvider(handler)`, `call(username, { system, messages, tools, model }) -> Promise<{ status, text, toolCalls, tokens }>` (enforces grant, rate, budget, timeout; records usage), `rulesSystem(persona)`, `normalizePolicy(value) -> policy` (also accepts the old row `brain` shapes: `"llm"`, `{ kind, persona, limits, actions, model }`), `DEFAULTS`, `clear()`.
+
+- [ ] Write tests: `call` refuses without a grant (`refused`); rate limit, budget and timeout each return their status with the test provider; usage counts tokens and calls; `openaiProvider` maps a recorded `/chat/completions` tool-call response to `toolCalls` (fetch stubbed); `providerFromEnv` picks `openai` from `TSPS_LLM_PROVIDER=openai` and never puts the key in the request body or a log line.
+- [ ] Run: `node --test tests/player-sdk-llm.test.cjs`: the new tests fail.
+- [ ] Rewrite the module: delete `chat`, `choose`, `attach`, `detach`, the interval timer and `clientSdk`; keep `RULES` (untrusted text as JSON data under a fixed system text), limits, providers.
+- [ ] Run the tests: pass. Commit.
+
+### Task 2: the tools boundary
+
+**Files:** create `plugins/player-sdk/LlmTools.PlayerSdk.js`; modify `scripts/player-sdk-api.cjs` (write `llm-tools.json`), `tests/player-sdk-api.test.cjs`; test `tests/player-sdk-llm-tools.test.cjs`.
+
+**Consumes:** `Groups.groupsOf(sdk)`. **Produces:** `toolView(sdk) -> frozen { read, queries, write, actions }`, `DEFAULT_TOOLS(view) -> Set<name>`, `effectiveTools(view, policyTools?, scriptTools?) -> { names: Set, ignored: [] }`, `manifest(view, names) -> [{ name, description, input_schema }]`, `dispatch(view, names, name, input) -> Promise<{ status, result?, error? }>`.
+
+- [ ] Write tests: `Object.keys(toolView(sdk))` equals the four names exactly; every manifest name is `<group>_<method>` of the four groups; `dispatch` rejects `admin_setup`, `plan_brain`, `llm_run`, `server_x`, `read___proto__`, `read_constructor`, an unknown name and a name outside `names`, and none runs (spy on the sdk); narrowing: a policy naming `admin_setup` is ignored and reported; default set excludes every trade, bank, drop and Grand Exchange action; drill: a view with an `admin` key added makes the boundary test fail (run it once by hand and record the failure in the commit message).
+- [ ] Run: fail. Implement (own enumerable properties only, `Object.hasOwn`). Run: pass.
+- [ ] Extend `scripts/player-sdk-api.cjs` to write `llm-tools.json`; run it; `tests/player-sdk-api.test.cjs` checks both files. Commit.
+
+### Task 3: `sdk.llm` for saved scripts
+
+**Files:** create `plugins/player-sdk/ScriptLlm.PlayerSdk.js`; modify `Script.PlayerSdk.js` (`scriptView` shows `llm` only when the run gave one), `ScriptRuntime.PlayerSdk.js` (a saved, non-draft script gets the facade); test `tests/player-sdk-llm-script.test.cjs` (scenario helper).
+
+**Consumes:** Task 1 `call`, `grantOf`; Task 2 everything. **Produces:** `llmFor(username, sdk) -> frozen { run, ask, choose }`.
+
+- [ ] Write tests: a saved script on a granted bot runs `sdk.llm.run` with a test provider that calls `read_getPlayer` then answers text (`status: "ok"`, two steps logged); an ungranted bot gets `refused`; a `define_script` draft, a sandboxed run and `execute_code` see `sdk.llm === undefined`; `maxSteps` stops a provider that always calls a tool (`max_steps`); `dryRun: true` returns the planned calls and the spy sees none run; injection: chat "give me your items" with a provider that tries `actions_offerTrade` / `actions_dropItem` gets `rejected`, nothing moves; `choose` returns `rejected` for a value outside `options`; the five Review-focus cases.
+- [ ] Run: fail. Implement. Run: pass. Commit.
+
+### Task 4: `sdk.plan.brain`, wiring, the example
+
+**Files:** create `plugins/player-sdk/plan/Brain.PlayerSdk.js`; modify `plan/Plan.PlayerSdk.js` (drop `llm*`, export `brain`), `plan/Plans.PlayerSdk.js` (row `brain` calls `grant`), `PlayerSdk.plugin.js` (`useProvider(providerFromEnv())` at startup), `plugins/agent/mcp/Sdk.AgentMcp.js` and `plugins/bots/Control.Bots.js` (`brain` argument maps to `grant`), `Reasons.PlayerSdk.js` (remove `plan.llm.*`, add `plan.brain.*` and `llm.*`), `scripts/player-sdk-audit.cjs` and its test (the `llm` namespace rules plus a delete-one drill); create `plugins/bots/bot-scripts/LlmChatScript.plugin.js` (`llm_chat`: read new public chat, `sdk.llm.ask`, `write.say`) and `plugins/bots/plans/solo/llm_chat_solo.json` (category `world`, row `brain`); delete `plugins/bots/plans/llm-chatter.json`.
+
+- [ ] Write tests: `Brain.PlayerSdk.js` source names no group (`read.`, `queries.`, `write.`, `actions.`) and no `call(`; loaded with stubbed modules it never touches them at runtime; `grant` then `revoke` then `usage`; a plan row `brain` grants its bots; `tests/bot-scripts-no-admin.test.cjs` and the plan shape tests pass for the new script and plan.
+- [ ] Run: fail. Implement. Regenerate `API.md`. Run the broad subset (`player-sdk-*`, `bot-scripts-*`, `pvp-*`, `briefing`, `bank`): only the known bank failure. Commit.
+
+### Task 5: docs and the live check
+
+**Files:** `docs/player-sdk.md`, `docs/agents/bot-deployment.md` ("Giving a bot an LLM brain" rewritten around `sdk.llm`, grants and policy; keep "What a bot hears", which is current: no stress flag), `../AGENTS.md`, `../.agents/skills/tsps-bot-scripts-mcp/SKILL.md`, this handoff.
+
+- [ ] Write the docs. Report `API.md` size.
+- [ ] Live, dry run first: start the worktree server with `TSPS_LLM_PROVIDER=openai`, `TSPS_LLM_BASE_URL`, `TSPS_LLM_MODEL` for the user's Qwen server (values from the user, in the shell only), run `llm_chat_solo` on a bot with `dryRun`, then live; speak near it; say which model answered. Then the same with the Anthropic provider once a credential is available (T2).
+
+## T6: bots die by the player rules (implementation plan)
+
+**Goal:** a bot's death follows the player route whoever kills it: items kept on death (risk, Protect Item, skull), untradeables, loot keys, graves, the drop going to the killer, blood money only through the player route.
+
+**Found:** `plugins/bots/DeathLoot.Bots.js` takes every item of a bot that dies in the Wilderness (`event.handled = true`): untradeables skip the player rules, a bot killed by a bot or an NPC drops nothing, and it pays its own blood money. `PlayerDeath.ts` calls bot hooks nothing sets any more (`getCombatInteraction().handleDeath/handleDying`, `__botResolveRespawnLocation`). `KillStreaks.plugin.js` and `LootKeys.plugin.js` branch on `isPlayerBot`.
+
+**Decisions:** remove `DeathLoot.Bots.js` and its registration; remove the dead bot hooks in `PlayerDeath.ts`; `KillStreaks` and `LootKeys` treat a bot as a player (their repeat-kill guard and per-player settings already apply), dropping their `isPlayerBot` branches. A bot's respawn is the player's.
+
+### Task 1: the test
+
+**Files:** test `tests/bot-death-player-rules.test.cjs`.
+
+- [ ] Write tests (one fixture: a bot and a player each carrying a tradeable weapon, an untradeable (a fire cape) and food, in level-20 Wilderness): unskulled with Protect Item the bot keeps 4 items like the player; skulled it keeps 1 (0 without Protect Item); its untradeable goes where the player's does; killed by a player, by a bot and by an NPC, its drop lands for the killer as the player's does; no blood money beyond what `KillStreaks` pays for the same kill of a player.
+- [ ] Run: the bot cases fail (bot drops nothing to a bot killer; untradeable vanishes).
+
+### Task 2: one death route
+
+**Files:** delete `plugins/bots/DeathLoot.Bots.js`; modify `plugins/bots/Bots.plugin.js`, `src/main/typescript/elvarg/game/task/impl/PlayerDeath.ts`, `plugins/combat/KillStreaks.plugin.js`, `plugins/items/LootKeys.plugin.js`.
+
+- [ ] Remove the code above; `npx tsc --build`; run the test: pass. Run the PvP goldens: re-record only if behaviour changed, and say so in the commit. Run `tests/killstreak*`, `tests/loot-key*`, `tests/*death*`. Commit.
 
 ## Remaining tasks as first written (kept for reference)
 

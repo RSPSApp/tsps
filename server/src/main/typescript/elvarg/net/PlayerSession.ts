@@ -312,6 +312,8 @@ export class PlayerSession {
     );
   }
 
+  /** Whether a Player binds this session when it is made (a bot's, which has no login handshake); a client's is bound at login. */
+  public readonly bindsPlayerOnCreate: boolean = false;
   private frameTaps: Array<(frame: Buffer) => void> = [];
 
   /**
@@ -472,7 +474,7 @@ export class PlayerSession {
     if (!player || !this.isBinaryChannelOpen()) return;
     // No world slot yet (a bot whose mirror started as it was spawned): a sync encoded now would be for index 0, and its encoder
     // state would stay wrong for the whole session. The first flush after the world adds the player starts the stream, as a login's does.
-    if (!((player.getIndex() as number | undefined) ?? 0)) return;
+    if (typeof player.getIndex === "function" && !((player.getIndex() as number | undefined) ?? 0)) return;
     if (this.getBufferedAmount() >= NetworkConstants.OUTBOUND_WS_BUFFER_CRITICAL_BYTES) {
       this.closeBackpressuredWebSocket("critical_buffered_amount");
       return;

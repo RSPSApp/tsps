@@ -66,7 +66,7 @@ const CEILINGS = {
   },
   "Sdk.PlayerSdk.js": {
     handles: [2, HANDLES],
-    botFlag: [2, "whether clicks may act within the tick (only a server bot's) and attach a bot's input queue"],
+    botFlag: [1, "attach a server bot's input queue, read at its turn as a client's is"],
   },
 };
 

@@ -144,20 +144,6 @@ export function dispatchClientMessages(player: Player, messages: ClientMessages)
 }
 
 /**
- * Acts on decoded messages now, inside the caller's tick, through the same handlers a player's
- * turn uses (animation-stall holds, interface closing, trade lock). For server bots whose brain
- * decides and reads the result in one tick, as the PvP bots do; a player's own input waits for
- * their turn instead (dispatchClientMessages).
- */
-export function dispatchClientMessagesNow(player: Player, messages: ClientMessages): boolean {
-  if (!CONNECTIONS.has(player)) attachBotInput(player);
-  const connection = CONNECTIONS.get(player);
-  if (!connection) return false;
-  connection.dispatchNow(messages);
-  return true;
-}
-
-/**
  * Gives a server bot (BotPlayerSession) the same input pipeline a client has, so the player SDK
  * can drive it with client messages: they queue, wait out animation stalls and run at the start
  * of its turn like a player's clicks. Nothing is sent back; the bot keeps its own session.
@@ -585,8 +571,12 @@ export class ClientConnection {
   }
 
   /** Input only: the bot's own session stays, and runs this connection's turn queue. */
+  /** Bound to a server bot (bindBotPlayer): its input is the player SDK's clicks, not a socket. */
+  private botInput = false;
+
   public bindBotPlayer(player: Player): void {
     this.player = player;
+    this.botInput = true;
     player.getSession().setTurnPacketProcessor(() => this.processTurnPackets(), () => this.hasTurnInput());
     CONNECTIONS.set(player, this);
   }
@@ -711,15 +701,14 @@ export class ClientConnection {
   }
 
   public inject(messages: ClientMessages): void {
+    // A server bot's clicks have no network to decode in order: they reach its turn queue now, as a client's packets that arrived
+    // before the tick do, so a click its brain makes is acted on at its turn in the same tick (the brain runs before the turns).
+    if (this.botInput) {
+      this.dispatch(messages).catch((error) => console.warn("[network] injected client packet rejected", error));
+      return;
+    }
     this.input = this.input.then(() => this.dispatch(messages)).catch((error) => {
       console.warn("[network] injected client packet rejected", error);
-    });
-  }
-
-  /** Runs messages as turn input at once; none of the turn handlers await, so they finish before this returns. */
-  public dispatchNow(messages: ClientMessages): void {
-    this.dispatch(messages, true).catch((error) => {
-      console.warn("[network] immediate client packet rejected", error);
     });
   }
 

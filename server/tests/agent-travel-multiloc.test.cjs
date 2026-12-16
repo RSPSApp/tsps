@@ -22,7 +22,8 @@ before(async()=>{
  locs.register(PluginManager.createApi('TravelMultilocNative'));
 });
 function setup(open=0, control={}, start=[3078,3493,0]){
- const p=new Player(new PlayerSession({kind:'test',isOpen:()=>true,send:()=>true,close(){},onData(){},onError(){},onClose(){}}));
+ const session=new PlayerSession({kind:'test',isOpen:()=>true,send:()=>true,close(){},onData(){},onError(){},onClose(){}});
+ const p=new Player(session);session.setPlayer(p); // bound as a login binds it, so its frames reach the SDK's scene
  p.setUsername(`multiloc${nextIndex}`).setIndex(nextIndex++);p.setRegistered(true);p.setLocation(new core.Location(...start)); // where live stands to use it (rsprox 3212, 3216, 3219): the trapdoor opens from its east side only (12266 mask 27, face 3)
  p.getPacketSender().sendVarbit(1888,open);
  const sent=[];let handler;

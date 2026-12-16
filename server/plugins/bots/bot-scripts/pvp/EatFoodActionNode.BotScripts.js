@@ -156,14 +156,8 @@ class EatFoodActionNode {
     const firstBite = biteOf(firstSlot);
     const firstIsFast = Boolean(firstBite) && data().eatDelay(firstBite.food, firstBite.bite) <= 1;
 
-    const consume = (slot) => {
-      const item = S.read.inventory(player)[slot];
-      const itemId = item.id;
-      const amount = item.amount ?? 1;
-      PvpEffects.itemAction(player, itemId, slot);
-      const remaining = S.read.inventory(player)[slot];
-      return remaining?.id !== itemId || (remaining.amount ?? 1) < amount;
-    };
+    // The click is eaten at the bot's turn, as a client's is, so the inventory still shows the food here: a click is a bite.
+    const consume = (slot) => PvpEffects.itemAction(player, S.read.inventory(player)[slot]?.id, slot);
     if (!consume(firstSlot)) return "failure";
     if (isF2pPvp) {
       state.pvp.f2pFoodPending = false;

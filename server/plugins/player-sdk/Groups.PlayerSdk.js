@@ -35,8 +35,8 @@ const RENAMED = {
   say: "say", sendSay: "say", sendGESearch: "geSearch",
   clickInterfaceOption: "clickInterfaceOption", sendClickInterfaceOption: "clickInterfaceOption",
 };
-/** `send` and `sendNow` keep their names: `write.send(message)`, `write.sendNow(message)`. */
-const KEEP_SEND = new Set(["send", "sendNow"]);
+/** `send` keeps its name: `write.send(message)`. */
+const KEEP_SEND = new Set(["send"]);
 const WRITE_ONLY = new Set(["logout", "say", "dm"]);
 
 /** Two SDK methods that are one click under one name: the one that does the work is the one in the group. */

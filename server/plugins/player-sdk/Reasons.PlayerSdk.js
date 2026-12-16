@@ -396,7 +396,6 @@ const REASONS = Object.freeze({
   "write.retractItem": "sends one `trade_action` client message",
   "write.say": "sends one `chat` client message",
   "write.send": "sends the one client message it is given (the generic fallback)",
-  "write.sendNow": "sends the one client message it is given, in the same tick (the immediate form of send)",
   "write.setAutoRetaliate": "sends one `varp_transmit` client message",
   "write.setCombatStyle": "sends one `widget_action` client message",
   "write.setHeading": "sends one `set_heading` client message",

@@ -485,8 +485,7 @@ class PvpCombatExecutionNode {
       ["Super restore", "Prayer potion", "Sanfew serum"].includes(data().potionName(item?.id)));
     if (slot < 0) return false;
     const itemId = S.read.inventory(player)[slot].id;
-    PvpEffects.itemAction(player, itemId, slot);
-    return S.read.inventory(player)[slot]?.id !== itemId;
+    return PvpEffects.itemAction(player, itemId, slot);
   }
 
   drinkStartCombatPotion(player, state) {
@@ -510,9 +509,8 @@ class PvpCombatExecutionNode {
     }
 
     const itemId = potion.item.id;
-    const handled = PvpEffects.itemAction(player, itemId, potion.slot);
-    const replaced = S.read.inventory(player)[potion.slot]?.id !== itemId;
-    if (handled && replaced) {
+    // Clicked is drunk: the dose shows gone in the next update, as a client sees it (the potion cooldown stops a second click).
+    if (PvpEffects.itemAction(player, itemId, potion.slot)) {
       pvp.startCombatPotionNames = [...usedPotionNames, potion.name];
       return true;
     }

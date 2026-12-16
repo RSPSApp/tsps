@@ -571,11 +571,10 @@ settings. A bot running `pvp_fighter` clicks through its script's SDK; the host'
 (eating when hit, on any script) clicks through the bot's own client SDK
 (`sdk.client(handle)`).
 
-**Same tick.** A tick script runs inside the bot's turn: the BotScripts host calls `tick` itself,
-in the bot's tick slot, and its SDK is immediate (each
-click acts at once through the same handlers a player's turn uses, `sdk.sendNow`). The PvP code
-reads the result of a click in the same tick (a prayer switched on, a brew drunk), as it always
-has.
+**Clicks wait for the turn, as a client's do.** A tick script runs in the bot's tick slot (the BotScripts host calls `tick`
+itself, before the players' turns); its clicks queue and are acted on at the bot's turn in the same tick, and it sees their result in
+the next update, as a client does. There is no same-tick click (`sendNow` is gone): a client cannot act and read the result in one
+tick (`tests/player-sdk-click-timing.test.cjs`).
 
 **Movement is clicks too.** A step, a flee, a kite is a walk click, standing still a click on the bot's own tile, following
 the Follow option. A walk click drops the fight as it does for a player (it does in OSRS and in `NetworkBuilder.walk`), so the

@@ -30,10 +30,10 @@ function bindApi(api) {
 }
 
 /** An `{ sdk }` driving `username`; `execution` lets a runner stop or hold its waits. */
-function createSdk({ username, execution = null, immediate = false, allowAnyPlayer = false }) {
+function createSdk({ username, execution = null, allowAnyPlayer = false }) {
   if (!pluginApi) throw new Error("PlayerSdk is not registered yet");
   const sdk = new PlayerSDK({
-    core: pluginApi.core, username, execution, immediate, allowAnyPlayer,
+    core: pluginApi.core, username, execution, allowAnyPlayer,
     emit: (name, payload) => pluginApi.emitCustomEvent(name, payload),
   });
   return { sdk };
@@ -41,7 +41,7 @@ function createSdk({ username, execution = null, immediate = false, allowAnyPlay
 
 function answerCreate(event) {
   // A client SDK: an event cannot ask for sdk.admin (allowAnyPlayer is the script runtime's alone).
-  Object.assign(event, createSdk({ username: event.username, execution: event.execution ?? null, immediate: !!event.immediate }));
+  Object.assign(event, createSdk({ username: event.username, execution: event.execution ?? null }));
 }
 
 // Every run started from outside a bot's own routine is announced, so the bots runtime can hold

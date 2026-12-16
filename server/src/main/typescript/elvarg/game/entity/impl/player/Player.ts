@@ -309,8 +309,9 @@ export class Player extends Mobile {
     constructor(playerIO: PlayerSession, spawnLocation?: Location) {
         super(spawnLocation ?? GameConstants.DEFAULT_LOCATION.clone());
         this.session = playerIO;
-        // A session flushes to its player: a server bot's (BotPlayerSession) has no login handshake to bind it.
-        playerIO?.setPlayer?.(this);
+        // A session flushes to its player: a server bot's (BotPlayerSession) has no login handshake to bind it. A client's
+        // session is bound by its login, so only a bot's is bound here.
+        if (playerIO?.bindsPlayerOnCreate === true) playerIO.setPlayer?.(this);
     }
 
     public onAdd() {

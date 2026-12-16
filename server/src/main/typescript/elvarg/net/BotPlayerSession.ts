@@ -11,6 +11,9 @@ const BOT_CHANNEL = {
 };
 
 export class BotPlayerSession extends PlayerSession {
+  /** A bot has no login handshake: its Player binds the session when it is made (Player's constructor). */
+  public override readonly bindsPlayerOnCreate: boolean = true;
+
   constructor() {
     super(BOT_CHANNEL as any);
   }

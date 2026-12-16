@@ -93,7 +93,7 @@ test("every excused multi-message write still exists (the list only shrinks)", (
 });
 
 test("an action reaches the SDK only through the groups, never a flat method", () => {
-  const flat = [...Groups.flatNames(PlayerSDK, PlayerActions).keys()].filter((name) => !["send", "sendNow"].includes(name));
+  const flat = [...Groups.flatNames(PlayerSDK, PlayerActions).keys()].filter((name) => name !== "send");
   const bad = [];
   for (const [name, body] of actionBodies) {
     for (const match of body.matchAll(/\bthis\.sdk\.(\w+)/g)) {

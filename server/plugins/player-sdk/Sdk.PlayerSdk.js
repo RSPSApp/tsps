@@ -93,22 +93,18 @@ class PlayerSDK {
    * @param {string} options.username the player this SDK drives
    * @param {object} [options.execution] set by a runner: `{ signal, gate }` stops or holds waits
    * @param {Function} [options.emit] the plugin api's emitCustomEvent, for reads other plugins answer
-   * @param {boolean} [options.immediate] every click acts at once, inside the caller's tick (sendNow)
    * @param {object} [options.owner] the player itself, for a server bot's own client (sdk.admin.client)
    * @param {boolean|"any"} [options.allowAnyPlayer] grants sdk.admin: true for the bot-script runtime
    *   (server bots only), "any" for code the agent MCP runs (execute_code, bot_plan op run: any player);
    *   never the MCP's player tools, a client or a sandbox
    */
-  constructor({ core, username, execution = null, emit = null, immediate = false, owner = null, allowAnyPlayer = false }) {
+  constructor({ core, username, execution = null, emit = null, owner = null, allowAnyPlayer = false }) {
     this.core = core;
     this.allowAnyPlayer = allowAnyPlayer;
     this.owner = owner;
     this.emit = emit;
     this.username = username;
     this.execution = execution;
-    // A script that runs inside the bot's turn (a tick script deployed as a routine, such as PvP)
-    // reads the result of a click in the same tick: its clicks act at once rather than queue.
-    this.immediate = immediate;
     this.sent = 0;
     this.lastSentTick = -1;
     this.blockedDoors = new Map();
@@ -842,30 +838,22 @@ class PlayerSDK {
 
   /**
    * Any player-input client message (see ClientMessage in net/protocol/ClientProtocol.ts), as a
-   * real client sends it. Session messages (login, handshake, ping, raw bytes) are refused.
+   * real client sends it. Session messages (login, handshake, ping, raw bytes) are refused. It is
+   * queued and acted on at the start of the player's turn, as a client's click is: a bot's brain
+   * runs before the players' turns, so a click it makes is acted on in the same tick, and its
+   * result is seen in the next update, as a client sees it.
    */
   send(message) {
-    return this.immediate ? this.sendNow(message) : this.#dispatch(message, false);
+    return this.#dispatch(message);
   }
 
-  /**
-   * A client message acted on now, inside the caller's tick, through the same handlers a player's
-   * turn uses (animation stalls hold it, the trade lock drops it, interfaces close). For code that
-   * reads the result in the same tick: a server bot's turn script, such as PvP reacting to a hit.
-   * A player's own client cannot do this; their clicks wait for their turn (send).
-   */
-  sendNow(message) {
-    return this.#dispatch(message, true);
-  }
-
-  #dispatch(message, now) {
+  #dispatch(message) {
     if (!message || typeof message.type !== "string") throw new Error("send needs a client message with a type");
     if (SESSION_MESSAGES.has(message.type)) throw new Error(`${message.type} is a session message, not player input`);
     const p = this.player();
-    if (now && p.isPlayerBot?.() !== true) throw new Error("Only a server bot's clicks can act within the tick");
     // A server bot gets a client input queue the first time the SDK drives it.
     if (p.isPlayerBot?.() === true) this.core.attachBotInput?.(p);
-    if (!(now ? this.core.dispatchClientMessagesNow : this.core.dispatchClientMessages)(p, [message])) {
+    if (!this.core.dispatchClientMessages(p, [message])) {
       throw new Error(`${this.username} cannot take input (no connection or bot input)`);
     }
     this.sent += 1;

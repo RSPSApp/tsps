@@ -10,8 +10,8 @@
 // meet every rule a click meets: an animation stall holds them, the trade lock drops them, an
 // inventory click closes open interfaces.
 //
-// A bot running the pvp_fighter script clicks through its script's SDK (bindSdk, an immediate
-// SDK). Any other bot the brain's support turn acts for (eating when hit, on any routine) clicks
+// A bot running the pvp_fighter script clicks through its script's SDK (bindSdk); its clicks queue
+// for its turn, as a client's do. Any other bot the brain's support turn acts for (eating when hit, on any routine) clicks
 // through the core dispatcher the same way. Movement is clicks too: a step is a walk click (which, as for any
 // player, drops the fight, so the brain attacks again on its next decision), standing still is a click on
 // the player's own tile, following is the Follow option.
@@ -20,7 +20,7 @@ const { server, data } = require("./Game.BotScripts");
 const { handleOf } = require("../../../player-sdk/Handles.PlayerSdk");
 const { combatSpellNameOf } = require("../../../player-sdk/Data.PlayerSdk");
 
-// The SDK each pvp_fighter bot clicks through (its script's immediate SDK).
+// The SDK each pvp_fighter bot clicks through (its script's SDK).
 const boundSdks = new WeakMap();
 // Keyed by handle: code outside the scripts may pass the game player itself.
 function bindSdk(player, sdk) {
@@ -84,25 +84,25 @@ function prayerOff(player, prayerId) {
   if (server().read.prayerActive(player, prayerId)) sdkFor(player).write.togglePrayer(prayerId);
 }
 
-/** The item's first inventory option (Eat, Drink); true when the item in the slot changed. */
+/**
+ * The item's first inventory option (Eat, Drink); true when it was clicked (the item was in the slot). The click is acted on at
+ * the bot's turn and its result shows in the next update, as a client sees it.
+ */
 function itemAction(player, itemId, slot) {
   record(player, "item", { itemId, slot });
-  const S = server();
-  const before = S.read.inventory(player)[slot];
-  const amount = before?.amount ?? 0;
-  if (before?.id !== itemId) return false;
+  if (server().read.inventory(player)[slot]?.id !== itemId) return false;
   sdkFor(player).write.useItem(slot, 1);
-  const after = S.read.inventory(player)[slot];
-  return after?.id !== itemId || (after?.amount ?? 0) < amount;
+  return true;
 }
 
-/** The item's Wield/Wear option. */
+/** The item's Wield/Wear option; true when it was clicked (the item was in the slot). It is worn at the bot's turn. */
 function equip(player, itemId, slot) {
   record(player, "equip", { itemId, slot });
-  if (server().read.inventory(player)[slot]?.id !== itemId) return;
+  if (server().read.inventory(player)[slot]?.id !== itemId) return false;
   const actions = data().item(itemId)?.actions ?? [];
   const option = actions.find((label) => /^(wield|wear|equip|hold)$/i.test(label ?? "")) ?? "Wield";
   sdkFor(player).write.useItem(slot, option);
+  return true;
 }
 
 /** Attack on a player or an NPC. */
@@ -139,11 +139,11 @@ function setRunning(player, on) {
   if (server().read.running(player) !== on) sdkFor(player).write.setRun(on);
 }
 
-/** The spec bar; true when the special attack is now on. */
+/** The spec bar; true once clicked (the bar shows it on from the next update, as a client sees it). */
 function specialAttack(player) {
   record(player, "special", {});
   sdkFor(player).write.specialAttack();
-  return server().read.specialActive(player);
+  return true;
 }
 
 /** Autocast a combat spell, by name (null: autocast off), through the combat tab's autocast selector. */

@@ -52,8 +52,8 @@ function equipStyleGear(player, combatType) {
     // Every equip can move inventory entries; resolve the live slot each time.
     const inventorySlot = resolveInventorySlotByItemId(player, id);
     if (inventorySlot >= 0) {
-      PvpEffects.equip(player, id, inventorySlot);
-      changed ||= S.read.equipment(player)[slot]?.id === id;
+      // Worn at the bot's turn: the click is the change (the inventory does not move before then, so the next slot still resolves).
+      changed = PvpEffects.equip(player, id, inventorySlot) || changed;
     }
   }
   return changed;

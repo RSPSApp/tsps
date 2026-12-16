@@ -9,9 +9,9 @@ const { runScript, getScript, resolveParams } = require("./Script.PlayerSdk");
 // stall check, and its status is kept on the bot for ::botinfo and the MCP.
 //
 // A tick script deployed as a routine runs inside the bot's turn: the routine's Brain action calls
-// `tick(ctx)` itself, once per update, in the tick slot the bot's brain has, and its clicks act at
-// once (an immediate SDK), so it reads their result in the same tick. That is what reactive play
-// such as PvP needs, and it plays exactly as the brain it replaces. Its run is still a Runner
+// `tick(ctx)` itself, once per update, in the tick slot the bot's brain has. Its clicks queue and are
+// acted on at the bot's turn later in the same tick, as a client's are, and it sees their result in
+// the next update, as a client does (tests/player-sdk-click-timing.test.cjs). Its run is still a Runner
 // execution, so takeovers, new parameters, ::botinfo and the MCP see it like any other.
 
 const PARAMS_ATTRIBUTE = "bots:params";
@@ -40,7 +40,7 @@ function startTurnScript({ username, script, params = {}, createSdk, origin = nu
   let state = null;
   const execution = Runner.start({
     username, kind: "script", name: script.id, params: resolved, origin, timeoutMs: Infinity,
-    createSdk: (options) => createSdk({ ...options, immediate: true, allowAnyPlayer: true }),
+    createSdk: (options) => createSdk({ ...options, allowAnyPlayer: true }),
     run: (sdk, log, runParams, carried, run) => new Promise((resolve, reject) => {
       const ctx = { sdk, log, state: carried, params: runParams, script: script.id, turn: 0,
         runScript: (id, childParams = {}) => {

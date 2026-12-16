@@ -281,3 +281,58 @@ test("a bot tracked before it has a world slot (a plan's script starts as the bo
     console.warn = warn;
   }
 });
+
+/** Runs `fn` with tap failures collected; returns them. */
+function collectTapFailures(fn) {
+  const failures = [];
+  const warn = console.warn;
+  console.warn = (...args) => { if (/frame tap failed/.test(String(args[0]))) failures.push(String(args[1]?.message ?? args[1])); else warn(...args); };
+  try { fn(); } finally { console.warn = warn; }
+  return failures;
+}
+
+test("a watched bot that teleports far away decodes the new scene: its tile, the player there, none from before", () => {
+  const near = player(3, 0);
+  const me = player(0, 0);
+  const view = ClientView.track(me, core.World);
+  const far = { x: 3093, y: 3493 }; // Edgeville, a new region and scene
+  const there = player(far.x - AT.x + 2, far.y - AT.y);
+  const failures = collectTapFailures(() => {
+    tick(2);
+    assert.deepEqual(sceneTile(view.scene.players.get(near.getIndex())), tileOf(near), "sees the player beside it first");
+    me.moveTo(new core.Location(far.x, far.y, 0));
+    tick(3);
+  });
+  assert.deepEqual(failures, []);
+  assert.deepEqual(sceneTile(view.scene.players.get(me.getIndex())), tileOf(me));
+  assert.deepEqual(sceneTile(view.scene.players.get(there.getIndex())), tileOf(there), "the player at the destination");
+  assert.equal(view.scene.players.has(near.getIndex()), false, "the player it left is gone from its scene");
+});
+
+test("a watched bot that dies and respawns decodes its respawn tile and keeps decoding", () => {
+  const me = player(1, 1);
+  const view = ClientView.track(me, core.World);
+  const failures = collectTapFailures(() => {
+    tick(2);
+    me.setHitpoints(0);
+    for (let i = 0; i < 12 && tileOf(me).x === AT.x + 1 && tileOf(me).y === AT.y + 1; i++) tick();
+    tick(3);
+  });
+  assert.deepEqual(failures, []);
+  assert.notDeepEqual(tileOf(me), { x: AT.x + 1, y: AT.y + 1, z: 0 }, "the death moved it");
+  assert.deepEqual(sceneTile(view.scene.players.get(me.getIndex())), tileOf(me));
+});
+
+test("a bot that logs out and back in (a new player and session) is mirrored afresh and decodes", () => {
+  const first = player(2, 2);
+  const firstView = ClientView.track(first, core.World);
+  tick(2);
+  core.World.getPlayers().remove(first);
+  tick(1);
+  const again = player(2, 2);
+  const view = ClientView.track(again, core.World);
+  const failures = collectTapFailures(() => tick(3));
+  assert.deepEqual(failures, []);
+  assert.notEqual(view, firstView, "a new login is a new client");
+  assert.deepEqual(sceneTile(view.scene.players.get(again.getIndex())), tileOf(again));
+});

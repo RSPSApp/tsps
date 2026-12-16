@@ -407,7 +407,7 @@ class ClientQueries {
 
   /**
    * Bot-only: the client SDK a server bot clicks through when its script has none bound (the
-   * brain's support turn eating for any routine): an immediate SDK, each click acting at once.
+   * brain's support turn eating for any routine). Its clicks queue for the bot's turn, as a client's do.
    */
   client(handle) {
     const player = ClientQueries.playerOf(handle);
@@ -415,7 +415,7 @@ class ClientQueries {
     let sdk = clients.get(player);
     if (!sdk) {
       const { PlayerSDK } = require("./Sdk.PlayerSdk");
-      sdk = new PlayerSDK({ core: this.core, username: player.getUsername(), immediate: true, owner: player, allowAnyPlayer: true,
+      sdk = new PlayerSDK({ core: this.core, username: player.getUsername(), owner: player, allowAnyPlayer: true,
         emit: (event, payload) => this.core.PluginManager.emitCustomEvent(event, payload) });
       clients.set(player, sdk);
     }

@@ -30,6 +30,7 @@ Common.init(fakeApi);
 
 const Specials = require("../plugins/bosses/nightmare/Specials.Nightmare");
 const Spores = require("../plugins/bosses/nightmare/Spores.Nightmare");
+const Surge = require("../plugins/bosses/nightmare/Surge.Nightmare");
 const Flowers = require("../plugins/bosses/nightmare/Flowers.Nightmare");
 const Attacks = require("../plugins/bosses/nightmare/Attacks.Nightmare");
 const Claws = require("../plugins/bosses/nightmare/Claws.Nightmare");
@@ -516,6 +517,9 @@ function sporeFight(t, phosani = false) {
       isRegistered: () => true, getCombat: () => ({ getLastAttack: () => ({ reset() {} }) }),
       getLocation: () => location(100, 100), getSize: () => 5,
       moveTo() {}, performAnimation() {}, performGraphic() {}, showHitsplat() {},
+      telejump: (loc) => packets.push([fight.tick, "telejump", loc.getX(), loc.getY()]),
+      faceTile: (loc) => packets.push([fight.tick, "face", loc.getX(), loc.getY()]),
+      exactMove: (loc) => packets.push([fight.tick, "exactmove", loc.getX(), loc.getY()]),
       getMovementQueue: () => movement, setUntargetable() {},
       setNpcTransformationId: (id) => packets.push([fight.tick, "form", id]),
     },
@@ -821,4 +825,18 @@ test("her curse shows the shuffled protection over the head while the prayerbook
   fight.curse.delete(player);
   tick();
   assert.equal(player.appearance.hint, 1, "when the curse lifts the overhead is the clicked prayer again");
+});
+
+test("she telejumps to the lane start facing the way she will surge (rsprox: every face coord along the surge)", (t) => {
+  const { fight, packets, until } = sporeFight(t);
+  Surge.start(fight);
+  until(Common.data.surge.surgeTicks);
+  const tele = packets.find(([, kind]) => kind === "telejump");
+  const face = packets.find(([, kind]) => kind === "face");
+  const move = packets.find(([, kind]) => kind === "exactmove");
+  assert.ok(tele && face && move, "a telejump, a face coord and the surge");
+  assert.equal(tele[0], Common.data.surge.jumpTicks, "she is at the lane start two ticks after leaving");
+  assert.equal(face[0], tele[0], "the face coord goes out with the telejump, as live's does");
+  const dir = (from, to) => [Math.sign(to[2] - from[2]), Math.sign(to[3] - from[3])];
+  assert.deepEqual(dir(tele, face), dir(tele, move), "she faces the way she surges");
 });

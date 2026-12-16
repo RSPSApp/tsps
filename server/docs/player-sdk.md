@@ -14,16 +14,18 @@ system: PvP, minigames, a few utility scripts and stress tests are all bot scrip
 
 One API for controlling a player, shared by the agent MCP and the server's bots. It
 copies the shape of [rs-sdk](https://github.com/MaxBittker/rs-sdk)'s two layers (`sdk.*` and
-`actions.*`), but runs inside the tsps server: no game client, gateway or WebSocket per bot.
+`bot.*`), but is organised as four groups on `sdk` (below), and runs inside the tsps server: no game client, gateway or WebSocket per bot.
 
 ## Names
 
 | Name | Means |
 | --- | --- |
 | **Player SDK** | The package, `plugins/player-sdk`: the one API for controlling a player. Reference: `plugins/player-sdk/API.md` (generated) |
-| **`sdk.*`** (the *client layer*) | What a client has: reads of the player's view, single clicks (`send*`), waits |
-| **`actions.*`** (the *action layer*) | Whole actions built from the client layer (`walkTo`, `interactLoc`, `openBank`...), each returning `{ success, message }` |
-| **`sdk.*` reads** | **What a client sees, as methods of `sdk` itself** (`sdk.location(handle)`, `sdk.inventory(handle)`, `sdk.hitpoints(handle)`, rules a player knows). There is **no `sdk.server`**. Scripts use these and nothing more; they throw nothing for being someone else's, and a script's actions act only on its own player (**one script = one player's brain**, see [agents/bot-scripts.md](agents/bot-scripts.md#the-principle-one-script--one-players-brain)). Facts no client could know are not here: they are plan data (a parameter or a game message), through the briefing a plan writes ([bot-scripts.md](agents/bot-scripts.md#no-hidden-reads-what-a-scripts-client-shows)); no hidden reads remain. Which names are client reads: `CLIENT_READS` in `plugins/player-sdk/Reads.PlayerSdk.js` |
+| **`sdk.read.*`** | Raw reads: what a client has (packets, cache and map, the script's own notes) |
+| **`sdk.write.*`** | Raw writes: every click, one client message each (`sdk.write.useItem(slot, option)`) |
+| **`sdk.queries.*`** | Derived reads: `canAttack`, `maxHit`, `findPath`, `planTravel`, `bestTool`... computed from reads only |
+| **`sdk.actions.*`** | Derived writes: whole actions (`walkTo`, `interactLoc`, `openBank`...) returning `{ success, message }`, and the waits (`waitForTicks`, `waitForCondition`, `checkpoint`...) |
+| **`sdk.read.*` and `sdk.queries.*`** | **What a client sees** (`sdk.read.location(handle)`, `sdk.read.inventory(handle)`, `sdk.read.hitpoints(handle)`, `sdk.queries.canAttack(handle)`). There is **no `sdk.server`**. Scripts use these and nothing more; they throw nothing for being someone else's, and a script's actions act only on its own player (**one script = one player's brain**, see [agents/bot-scripts.md](agents/bot-scripts.md#the-principle-one-script--one-players-brain)). Facts no client could know are not here: they are plan data (a parameter or a game message), through the briefing a plan writes ([bot-scripts.md](agents/bot-scripts.md#no-hidden-reads-what-a-scripts-client-shows)); no hidden reads remain. Which names are client reads: `CLIENT_READS` in `plugins/player-sdk/Reads.PlayerSdk.js` |
 | **`sdk.admin.*`** | The agent MCP's own code (`execute_code`, `run_plan`, on any player); never a script, a client, the MCP's player tools or a sandboxed run. Its one account change, `setup(handle, accountSetup)` (the account setup format: skills, items, `ensure`, `remove`, `boosts`, `teleport`, a PvP `kit`...), calls the same account actions the `::commands` and `setup_player` use (`plugins/accounts/setup/Actions.AccountSetup.js`) |
 | **Bot script** | One file that says what a player does; built with `defineBotScript` |
 | **Bots** | The plugin (`plugins/bots`) that hosts bot scripts: bots, plans, `::bots`, `::bot`, the MCP's bot tools |
@@ -448,12 +450,12 @@ const oakChopper = defineBotScript({
 });
 
 async function bankLogs({ bot }) {
-  await actions.openBank();
-  await actions.depositItem(/logs/i, -1);
+  await sdk.actions.openBank();
+  await sdk.actions.depositItem(/logs/i, -1);
 }
 
 async function chopOak({ bot }) {
-  await actions.chopTree(/^oak$/i);
+  await sdk.actions.chopTree(/^oak$/i);
 }
 
 module.exports = {
@@ -562,7 +564,7 @@ as handles, opaque values only `sdk` reads (`sdk.hitpoints(handle)`,
 Code outside the scripts that writes the engine's state (a minigame naming a bot's target) stores
 a handle (`ClientQueries.handleOf(player)`).
 
-**Clicks.** Every effect the engine has on the game is a client click through the bot's SDK
+**Writes.** Every effect the engine has on the game is a client click through the bot's SDK
 (`scripts/pvp/PvpEffects.BotScripts.js`): prayer buttons, Eat and Drink, Wield, Attack on a player
 or NPC, a spell on a player, the spec bar, the autocast selector, the run and auto-retaliate
 settings. A bot running `pvp_fighter` clicks through its script's SDK; the host's support turn
@@ -633,14 +635,16 @@ script, `stop_execution` ends it.
 4. Bots read what a client sees and act only through clicks; account setup is the plan's.
 
 
-## The four kinds of method
+## The four groups of method
 
-Every `sdk` method is exactly one of these (`API.md` lists them under these headings; `tests/player-sdk-api.test.cjs` fails on a method that fits none):
+Every `sdk` method lives in exactly one of these four namespaces (`API.md` lists them under these headings; `tests/player-sdk-api.test.cjs` fails on a method that fits none, and `tests/player-sdk-groups.test.cjs` checks what each may call):
 
 | | Reads (what is) | Writes (what is done) |
 |---|---|---|
-| **Raw** | **Reads**: what the server sent the client (`packets`), the cache and map (`static`), the script's own notes (`own`) | **Clicks**: one client message (`sdk.send*`) |
-| **Derived** | **Rules**: reads plus the game's rules (`canAttack`, `bestTool`, a route) | **Routines**: clicks and waits composed (`actions.*`, `sdk.wait*`) |
+| **Raw** | **`sdk.read.*`**: what the server sent the client (`packets`), the cache and map (`static`), the script's own notes (`own`) | **`sdk.write.*`**: one client message each |
+| **Derived** | **`sdk.queries.*`**: reads plus the game's rules (`canAttack`, `bestTool`, a route) | **`sdk.actions.*`**: writes and waits composed |
+
+**Dependencies point one way:** actions use queries, reads and writes; queries use only reads (and other queries); a read calls no write; a write sends one client message (the named exceptions are the Withdraw-X / Deposit-X typed amount and the autocast selector, in `tests/player-sdk-groups.test.cjs`). The old flat names (`sdk.getInventory`, `sdk.sendUseItem`, `actions.walkTo`, `sdk.waitForTicks`) are gone for scripts: a script that names one gets an error pointing at the new name. Dropping the `send` prefix is the rule for writes (`sendUseItem` is `sdk.write.useItem`); `send` and `sendNow` keep their names; the waits are `sdk.actions.waitForTicks` and `sdk.actions.wait(n)`.
 
 A read's source is in `READ_SOURCES` (`Reads.PlayerSdk.js`). Reads of other players and NPCs come from the client scene
 (`ClientScene.PlayerSdk.js`): only what is in view, only what a client draws. The `server` category is empty and stays empty.
@@ -706,10 +710,11 @@ Every file in `plugins/player-sdk/` has one job. There is no "server" layer any 
 | Kind (see `API.md`) | File | What it holds |
 | --- | --- | --- |
 | **State a client holds** | `ClientView.PlayerSdk.js`, `ClientWidgets.PlayerSdk.js`, `ClientScene.PlayerSdk.js`, `ClientWorld.PlayerSdk.js` | The packet mirror (inventory, skills, varps, chat, prompts, shop and trade packets, widgets), the client scene (players and NPCs in view), and the world around the player built from them |
-| **Reads** (raw) | `Sdk.PlayerSdk.js` (`getX` / `isX`) | One read per thing a client shows, answered from the mirror, the scene, or the cache and map |
-| **Rules** (derived reads) | `Queries.PlayerSdk.js` (`ClientQueries`) | `canAttack`, `maxHit`, `inMulti`, `canWear`... computed from client inputs only (pure rules take plain inputs, the client side feeds them) |
-| **Clicks** (raw writes) | `Messages.PlayerSdk.js` builders + `sdk.send*` in `Sdk.PlayerSdk.js` | Exactly the message a client sends; builders read the mirror, never the live player |
-| **Routines** (derived writes) | `PlayerActions.PlayerSdk.js`, `Movement.PlayerSdk.js`, `Travel.PlayerSdk.js` | Clicks and waits composed |
+| **Reads** (raw, `sdk.read.*`) | `Sdk.PlayerSdk.js` (`getX` / `isX`) | One read per thing a client shows, answered from the mirror, the scene, or the cache and map |
+| **Queries** (derived reads, `sdk.queries.*`) | `Queries.PlayerSdk.js` (`ClientQueries`, hidden as `sdk.queryEngine`) | `canAttack`, `maxHit`, `inMulti`, `canWear`... computed from client inputs only (pure rules take plain inputs, the client side feeds them) |
+| **Writes** (raw, `sdk.write.*`) | `Messages.PlayerSdk.js` builders + the `send*` methods of `Sdk.PlayerSdk.js` (their grouped names drop the `send`) | Exactly the message a client sends; builders read the mirror, never the live player |
+| **Actions** (derived writes, `sdk.actions.*`) | `PlayerActions.PlayerSdk.js`, `Movement.PlayerSdk.js`, `Travel.PlayerSdk.js` | Writes and waits composed |
+| The grouping itself | `Groups.PlayerSdk.js` | Which flat method of the implementation classes is which `sdk.<group>.<name>` (one table, built from `CLIENT_READS`, `READ_SOURCES` and the method names) |
 | Admin views (never a script) | `WorldLists.PlayerSdk.js` | The server's own lists around a player: the agent MCP's context, and the source `ClientWorld` projects objects and ground stacks from |
 
 ### Where each live fact comes from
@@ -720,7 +725,7 @@ Every file in `plugins/player-sdk/` has one job. There is no "server" layer any 
 * **Own tile and plane, other players, NPCs**: the client scene (`ClientScene`), reduced to what a client draws.
 * **Map objects, ground stacks**: the cache and the map for names and options; the live lists are the server's, projected to the fields the packets carry,
   because headless bots are never sent the per-player world packets (loc changes, ground items).
-* **Rules** (`canAttack`, `inLevelRange`, `inMulti`, `maxHit`, `attackReach`, `canWear`, `canPray`, `canCast`): pure functions over those inputs. `canAttack` is
+* **Queries** (`sdk.queries.*`: `canAttack`, `inLevelRange`, `inMulti`, `maxHit`, `attackReach`, `canWear`, `canPray`, `canCast`): pure functions over those inputs. `canAttack` is
   the strict client rule (the target is a live player in view, not oneself, nobody else fighting either outside multi, and PvP ground by Wilderness level,
   the PvP world tag or an "Attack" player option); teams and arenas are the script's (the minigame scripts use capes, `otherTeam`). `maxHit` is the wiki
   formula without gear set effects.
@@ -741,10 +746,10 @@ Every file in `plugins/player-sdk/` has one job. There is no "server" layer any 
   player-info stream, which the mirror does not decode;
 * the client transport (`#dispatch`): a click is handed to the server's message queue, as a network read would.
 
-What a script is handed is a **view** of `sdk` (`scriptView`, `Script.PlayerSdk.js`): `sdk.player()`, `sdk.core`, `sdk.owner` and `sdk.rules` throw, so the server's
+What a script is handed is a **view** of `sdk` (`scriptView`, `Script.PlayerSdk.js`): `sdk.player()`, `sdk.core`, `sdk.owner` and `sdk.queryEngine` throw, so the server's
 own player object is out of reach. Reads that were rebuilt from the mirror and the cache: `bestTool` (worn and carried items, skill levels, the tool tables,
 members items from the cache), `canTeleport` (busy, held in place, Wilderness level, teleblock; the destination's own rules answer when the player tries),
 `fishingOption` (the spot's cache definition), `inWilderness`, `questComplete`, the transport requirements (levels, items, variables, quests and the Karamja diary from the packets). `agilityLap` is gone (a script counts what it crossed itself).
 
 Shared script modules (the PvP engine) ask `server()` for the turn's reads: for a script that is its own `sdk` view, so only client reads,
-with the same guards, reach them; the agent MCP's code gets the full rules.
+with the same guards, reach them (`server()` resolves to `{ read, queries }` of the turn's sdk); the agent MCP's code gets the full queries.

@@ -70,8 +70,7 @@ Rules that follow, all enforced by tests:
   (`HACKS` in `Queries.PlayerSdk.js`; the agent MCP and the bot host are not scripts). Walk, follow, attack and stand still
   are client clicks (`PvpEffects.walkToward / follow / attack / stand`).
   `tests/bot-scripts-no-server-hacks.test.cjs` also fails on any call in a script file (its fixture is `{}`).
-- **There is no `sdk.server`.** A script is given `sdk` and nothing else; the reads it needs are methods of `sdk`
-  itself (where things are on the map `sdk.objectSites(query)`, `sdk.salvageSites()`, `sdk.location(h)`, `sdk.inventory(h)`, `sdk.hitpoints(h)`, `sdk.canAttack(h)`, ...), and the SDK has only
+- **There is no `sdk.server`.** A script is given `sdk` and nothing else; the reads it needs are `sdk.read.*` and `sdk.queries.*` (where things are on the map `sdk.read.objectSites(query)`, `sdk.read.salvageSites()`, `sdk.read.location(h)`, `sdk.read.inventory(h)`, `sdk.read.hitpoints(h)`, `sdk.queries.canAttack(h)`, ...), and the SDK has only
   what a client could see or work out, plus the client's actions. `sdk.plan` throws for a script; `sdk.admin` (setup,
   spawning, acting on any player) belongs to the agent MCP's code alone and throws for a script. Which names are
   client reads is `CLIENT_READS` in `server/plugins/player-sdk/Reads.PlayerSdk.js`; **add a new read to `sdk`
@@ -86,16 +85,16 @@ Rules that follow, all enforced by tests:
   `sdk`. A player is on screen or unknown to the script: `playerNamed`/`online` do not look anyone up across the world, another player's
   private state throws or answers "no". **When a read is borderline, restrict it** (the test: *could a player get this by looking at
   the screen, or by asking another player?*; the grey cases and decisions are in bot-scripts.md and next to `CLIENT_READS`).
-- **Every `sdk` method is one of four kinds** (generated into `server/plugins/player-sdk/API.md`, a test fails on an unclassified one): **Reads** (raw: the packets the server sent, the cache and map, the script's own notes, each with its source), **Rules** (derived reads), **Clicks** (raw writes: one client message) and **Routines** (derived writes: clicks and waits composed).
+- **Every `sdk` method lives in one of four groups** (generated into `server/plugins/player-sdk/API.md`, a test fails on an unclassified one): **`sdk.read.*`** (raw: the packets the server sent, the cache and map, the script's own notes, each with its source), **`sdk.queries.*`** (derived reads: only reads and other queries), **`sdk.write.*`** (raw writes: one client message each) and **`sdk.actions.*`** (derived writes: writes, queries and waits composed, including `waitForTicks`). Dependencies point one way (`tests/player-sdk-groups.test.cjs`). The old flat names and the separate `actions` object are gone.
 - **Where a read comes from: what the server sent the client, or what a client has locally (hard rule).** Live state must be built on **the
   packets the server sends the client** (the `ClientView` mirror: inventory, chat, varbits, interfaces; a client can never see more than
   it was sent), and static world knowledge on **the cache and the map** (coordinates of things, names, collision, wiki-style lookups:
-  `sdk.objectSites`, `sdk.npcClusters`, `sdk.salvageSites`, read from the server's own map so they are always current).
+  `sdk.read.objectSites`, `sdk.read.npcClusters`, `sdk.read.salvageSites`, read from the server's own map so they are always current).
   `READ_SOURCES` in `Reads.PlayerSdk.js` classifies every client read as `packets`, `static`, `rule` or `own`; the old `server` category (live reads of the
   server's objects) is **empty and stays empty**: the test allows none (`tests/player-sdk-read-sources.test.cjs`). **The read side of `sdk` is extended only from
   the packets the server sends the client (add the packet to the `ClientView` mirror or the field to the client scene) or from the cache and the map; never
   from a server object.** A `rule` is not a loophole: its inputs are only other packet-built or static reads (or constants), never a server object. Today the own inventory, worn equipment, skills, run energy, special bar, prayers and retaliate setting are packet-built, and other players and NPCs are read from the **client scene** (`ClientScene.PlayerSdk.js`: only the entities in view, only the fields a client draws: tile, name, health bar, who it faces, head icons, death/teleport/freeze).
-- **The write side is covered the same way.** Every message a client can send in play has a click in the SDK (`Messages.PlayerSdk.js` builder + `sdk.send*`), or a named reason it has none; `tests/player-sdk-click-coverage.test.cjs` fails on a new `ClientMessage` type (`ClientProtocol.ts`) with neither. A new click sends exactly the message a client sends, nothing more (`sdk.send(message)` is the generic fallback).
+- **The write side is covered the same way.** Every message a client can send in play has a click in the SDK (`Messages.PlayerSdk.js` builder + `sdk.write.*`), or a named reason it has none; `tests/player-sdk-click-coverage.test.cjs` fails on a new `ClientMessage` type (`ClientProtocol.ts`) with neither. A new click sends exactly the message a client sends, nothing more (`sdk.send(message)` is the generic fallback).
 - **The briefing is the last resort, not a convenience.** A new script declares no `briefing` unless it needs a fact no client could ever see (today only the plan's bot roster and a minigame instance). Before adding a field ask *"could the script read this from `sdk`, or remember it from what it saw (chat, shouts, hitsplats, nearby locs)?"*; if yes, do that instead. Scripts that once had briefing fields now read the game as a player does. A field is added only with a registered reason (`FIELDS`), and a reviewer should reject one that is a convenience.
 - **A plan talks to a running script**: `sdk.plan` changes a running script's arguments (`bot_plan params`, a row's
   `params` on a live edit with `applyToRuns`), and a script that declares `onParams`/`liveParams` takes them mid-run without restarting (any other restarts; `restart: true` forces it; `tests/live-params.test.cjs`); the plan also sends chat, clan chat and trades. That is
@@ -145,7 +144,7 @@ lists in `::bots` and the panel group plans by it. A new script ships its `<scri
 [bot-scripts.md](server/docs/agents/bot-scripts.md#where-does-it-go-the-boundary-read-this-before-you-write-anything))**: a
 *script* (JS, `plugins/bots/bot-scripts`) is what one player does, reactively; a *plan* is **JSON only**, one file per plan in
 `plugins/bots/plans` (who plays what, how many, where, with what setup, when: rows, variables, a `trigger` that uses the built-in
-`fill-areas` with its `args`); *`sdk.plan`* is the machinery that runs plans; `sdk.*`/`actions.*` is what a script may call (and nothing else).
+`fill-areas` with its `args`); *`sdk.plan`* is the machinery that runs plans; `sdk.read/write/queries/actions.*` is what a script may call (and nothing else).
 No `.js` beside a plan, no plan logic in a script, no bot-playing logic in a trigger. Most new bots are data or parameters of an
 existing script, not new code. **Extend the SDK only when nothing existing can be composed to do it, once, in the one right part, by
 extending an existing call before adding a near copy, and always backward compatible** (every existing script, plan and saved plan keeps

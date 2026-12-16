@@ -18,7 +18,7 @@ ever a plan or `sdk.plan`.
 **The agent MCP can run any plan, not just a solo one** (`run_plan`: several bots, saved or minigame plans). Several bots often test better than one, so test with the plan that matches the real use.
 
 **The boundary** (guide: "Where does it go?"): a script (JS) is one player's reactive behaviour; a plan is JSON only (rows, variables, a trigger
-that `uses` `fill-areas` with `args`, a category), one file in `plugins/bots/plans`; `sdk.plan` runs plans; `sdk.*` and `actions.*` are all scripts call. Never plan logic in a script, never JS beside a plan. Reuse or parameterise an existing script before writing
+that `uses` `fill-areas` with `args`, a category), one file in `plugins/bots/plans`; `sdk.plan` runs plans; `sdk.read/write/queries/actions.*` are all scripts call. Never plan logic in a script, never JS beside a plan. Reuse or parameterise an existing script before writing
 one; extend the SDK only when composing existing calls cannot do it, and only backward compatibly. When a plan cannot say what you need (about other bots), extend `sdk.plan` with a general optional argument other plans could use (old plan JSON unchanged without it, a test over a fake world), never a script.
 
 **Test the whole plan, not one bot at a time.** `run_plan { plan: { id, rows: [...], trigger? } }` runs a plan you write inline, saves
@@ -26,13 +26,13 @@ nothing and runs as `run-<id>-<n>`; change its script parameters live with `bot_
 `interject` on any of its bots, stop it with `bot_plan { op: "stop" }`; when it is right, `save_plan { run: "run-<id>-<n>", id }` keeps it.
 
 **Try a script without a file or a restart: draft scripts.** `define_script { id, name?, params?, code }` registers an in-memory `run`
-script (an async function body like `execute_code`'s: `sdk, actions, log, params, state`), which a plan row, inline or `rows`, can name like any
+script (an async function body like `execute_code`'s: `sdk, log, params, state`), which a plan row, inline or `rows`, can name like any
 script. Define the same id again to change it live: the bots running it start again with the new code, and `bot_plan { op: "params" }` changes the
 plan live as before. It shows in `list_scripts` with `draft: true`, is gone after a restart, and `save_plan` refuses a plan that uses one. When it
 works, write it as a script file in `plugins/bots/bot-scripts` (a draft is a test vehicle, not a way to ship); `remove_script { id }` drops it.
 `execute_code` stays the direct probe on one player.
 
-The rule, short: a bot script uses only `sdk.*` and `actions.*` (never `sdk.plan`, `sdk.admin`), and it is the only
+The rule, short: a bot script uses only `sdk.read/write/queries/actions.*` (never `sdk.plan`, `sdk.admin`), and it is the only
 place the bot's behaviour lives. Do not add a brain, hook, bot check, bot spawn or bot exemption to
 the content the bot plays (minigame, quest, skill); the bot enters and plays it like a player. If
 the SDK cannot see or do what a player can, extend the SDK.

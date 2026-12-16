@@ -27,15 +27,17 @@ function secondChance(request) {
 }
 
 /**
- * No tool for this spot? Bare hands are its best one, at any level, with no bait. The catch is a
- * barehanded one (`fishing:success` { barehand }): Barehand Catch a Shark counts it (players' reports,
- * Leagues VI), unlike the tasks that name a tool.
+ * No tool for this spot? Bare hands are its best one, at any level, with no bait. At a harpoon spot the
+ * catch is a barehanded one (`fishing:success` { barehand }), as barehanded fishing is: Barehand Catch a
+ * Shark counts it (players' reports, Leagues VI) and so does Otto's harpoon lesson (Wiki, Barbarian
+ * Gathering's changes, 23 April 2026). A net, cage or rod spot's catch is not (a shrimp is no lesson's).
  */
 function hands(request) {
   if (request.variant || !active(request.player) || !request.variants?.length) return;
-  const { CacheDefinitions } = core;
+  const { CacheDefinitions, ItemIdentifiers } = core;
+  const harpoonSpot = request.variants.some((variant) => variant.ids?.includes(ItemIdentifiers.HARPOON));
   request.variant = {
-    ...request.variants[0], level: 1, baitless: true, barehand: true,
+    ...request.variants[0], level: 1, baitless: true, barehand: harpoonSpot,
     animationId: CacheDefinitions.getSeqId("brut_player_hand_fishing_start"),
     loopAnimationId: CacheDefinitions.getSeqId("brut_player_hand_fishing_ready"),
   };

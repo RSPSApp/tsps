@@ -138,6 +138,10 @@ test("Swashbuckler, Gunslinger and Arcane Swiftness take a tick off a speed abov
   assert.equal(PluginManager.emitAttackSpeed(actor(t, "Arcane Swiftness"), monster, MAGIC, 5), 4);
 });
 
+test("Resistance and Titanium together do not stack: the 60% cut alone", (t) => {
+  assert.equal(hit(monster, actor(t, "Resistance", "Titanium"), 20), 8);
+});
+
 test("an unattuned sigil does nothing", (t) => {
   const p = actor(t);
   p.getInventory().add(new core.Item(DATA.sigils.find((entry) => entry.name === "Sigil of Consistency").unattuned, 1), false);

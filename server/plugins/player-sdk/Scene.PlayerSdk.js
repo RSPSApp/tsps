@@ -374,20 +374,86 @@ function paletteLocsAt(region, x, y, z) {
 }
 
 const SETTING_BRIDGE = 2;
-function placePalette(region) {
-  const { getTemplateRegion, templateChunkKey } = require("../../src/main/typescript/elvarg/game/collision/TemplateRegionData");
-  const { rotateChunkLoc, rotateChunkTile } = require("../../src/main/typescript/elvarg/game/model/areas/impl/TemplatedInstanceArea");
-  const { ObjectDefinition } = require("../../src/main/typescript/elvarg/game/definition/ObjectDefinition");
-  const placed = new Map();
+const SETTING_BLOCKED = 1;
+const BLOCKED_TILE = 0x200000;
+const UNMAPPED_TILE = BLOCKED_TILE | 0x100;
+
+/**
+ * The collision a client builds for a palette scene from its map alone (the template chunks it copies, turned with them), as the
+ * server builds an instance's (TemplatedInstanceArea): a blocked tile's flag (a plane lower under a bridge), every template loc's
+ * clipping, and a tile no chunk was copied to blocked. `clipAt(x, y, z)`; the loc frames the client was sent go over it
+ * (ClientCollision). Built once per palette.
+ */
+function paletteClipAt(region, x, y, z) {
+  if (!region.clips) region.clips = clipPalette(region);
+  const baseX = (region.regionX - 6) * 8;
+  const baseY = (region.regionY - 6) * 8;
+  if (x < baseX || y < baseY || x >= baseX + SCENE_TILES || y >= baseY + SCENE_TILES || z < 0 || z > 3) return UNMAPPED_TILE;
+  return region.clips.get(`${x},${y},${z}`) ?? 0;
+}
+
+function clipPalette(region) {
+  const { RegionManager } = require("../../src/main/typescript/elvarg/game/collision/RegionManager");
+  const { GameObject } = require("../../src/main/typescript/elvarg/game/entity/impl/object/GameObject");
+  const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
+  const { rotateChunkTile } = require("../../src/main/typescript/elvarg/game/model/areas/impl/TemplatedInstanceArea");
+  const clips = new Map();
+  const keyOf = (location) => `${location.getX()},${location.getY()},${location.getZ()}`;
+  // A clip layer the server's own clipping rules write to, as the instance's own grid is.
+  const layer = { hasClip: () => true, getClip: (location) => clips.get(keyOf(location)) ?? 0, setClip: (location, value) => { clips.set(keyOf(location), value); } };
   const baseChunkX = region.regionX - 6;
   const baseChunkY = region.regionY - 6;
-  const chunkAt = (plane, chunkX, chunkY) => {
+  const chunkAt = templateChunkReader(region);
+  const settingAt = (plane, x, y) => {
+    const chunk = chunkAt(plane, (x >> 3) - baseChunkX, (y >> 3) - baseChunkY);
+    if (!chunk) return null;
+    const [fromX, fromY] = rotateChunkTile(x & 7, y & 7, (4 - chunk.rotation) & 3);
+    return chunk.template.settings[(chunk.plane << 12) | (((chunk.chunkX & 7) * 8 + fromX) << 6) | ((chunk.chunkY & 7) * 8 + fromY)];
+  };
+  const baseX = baseChunkX * 8;
+  const baseY = baseChunkY * 8;
+  for (let plane = 0; plane < 4; plane++) {
+    for (let x = baseX; x < baseX + SCENE_TILES; x++) {
+      for (let y = baseY; y < baseY + SCENE_TILES; y++) {
+        const setting = settingAt(plane, x, y);
+        if (setting === null) { clips.set(`${x},${y},${plane}`, (clips.get(`${x},${y},${plane}`) ?? 0) | UNMAPPED_TILE); continue; }
+        if ((setting & SETTING_BLOCKED) === 0) continue;
+        const level = ((settingAt(1, x, y) ?? 0) & SETTING_BRIDGE) === SETTING_BRIDGE ? plane - 1 : plane;
+        if (level >= 0) clips.set(`${x},${y},${level}`, (clips.get(`${x},${y},${level}`) ?? 0) | BLOCKED_TILE);
+      }
+    }
+  }
+  if (!region.placed) region.placed = placePalette(region);
+  for (const locs of region.placed.values()) {
+    for (const loc of locs) {
+      const object = new GameObject(loc.id, new Location(loc.x, loc.y, loc.z), loc.type, loc.face, null);
+      object.getPrivateArea = () => layer; // clips onto the layer, registered nowhere
+      RegionManager.addObjectClipping(object);
+    }
+  }
+  return clips;
+}
+
+/** `(plane, chunkX, chunkY)` → the template chunk a palette scene copies there, turned, or null. */
+function templateChunkReader(region) {
+  const { getTemplateRegion } = require("../../src/main/typescript/elvarg/game/collision/TemplateRegionData");
+  return (plane, chunkX, chunkY) => {
     const packed = region.instance[plane]?.[chunkX]?.[chunkY];
     if (packed === undefined || packed < 0) return null;
     const chunk = { plane: (packed >> 24) & 3, chunkX: (packed >> 14) & 0x3ff, chunkY: (packed >> 3) & 0x7ff, rotation: (packed >> 1) & 3 };
     chunk.template = getTemplateRegion(((chunk.chunkX >> 3) << 8) | (chunk.chunkY >> 3));
     return chunk.template ? chunk : null;
   };
+}
+
+function placePalette(region) {
+  const { templateChunkKey } = require("../../src/main/typescript/elvarg/game/collision/TemplateRegionData");
+  const { rotateChunkLoc, rotateChunkTile } = require("../../src/main/typescript/elvarg/game/model/areas/impl/TemplatedInstanceArea");
+  const { ObjectDefinition } = require("../../src/main/typescript/elvarg/game/definition/ObjectDefinition");
+  const placed = new Map();
+  const baseChunkX = region.regionX - 6;
+  const baseChunkY = region.regionY - 6;
+  const chunkAt = templateChunkReader(region);
   // A loc over a bridge (plane 1's tile setting, copied and turned with its chunk) sits a plane lower.
   const bridge = (x, y) => {
     const chunk = chunkAt(1, (x >> 3) - baseChunkX, (y >> 3) - baseChunkY);
@@ -403,6 +469,9 @@ function placePalette(region) {
         for (const loc of chunk?.template.chunks[templateChunkKey(chunk.plane, chunk.chunkX, chunk.chunkY)] ?? []) {
           const definition = ObjectDefinition.forId(loc.id);
           const [toX, toY] = rotateChunkLoc(loc.localX & 7, loc.localY & 7, chunk.rotation, definition?.getSizeX() ?? 1, definition?.getSizeY() ?? 1, loc.face);
+          // As the client: a loc lands wherever its turned anchor falls in the scene (into an unmapped chunk next door too), except the
+          // scene's outer ring (client SceneBuilder); the server's instance keeps only those inside the instance.
+          if (chunkX * 8 + toX <= 0 || chunkY * 8 + toY <= 0 || chunkX * 8 + toX >= SCENE_TILES - 1 || chunkY * 8 + toY >= SCENE_TILES - 1) continue;
           const x = (baseChunkX + chunkX) * 8 + toX;
           const y = (baseChunkY + chunkY) * 8 + toY;
           const z = bridge(x, y) ? plane - 1 : plane;
@@ -433,4 +502,4 @@ function instanceSource(scene, x, y, z) {
   return { plane, chunkX: sourceChunkX, chunkY: sourceChunkY, rotation };
 }
 
-module.exports = { newScene, apply, payloadOf, layerOf, inDeck, instanceSource, paletteLocsAt, barWidth, OP, CYCLES_PER_TICK };
+module.exports = { newScene, apply, payloadOf, layerOf, inDeck, instanceSource, paletteLocsAt, paletteClipAt, barWidth, OP, CYCLES_PER_TICK };

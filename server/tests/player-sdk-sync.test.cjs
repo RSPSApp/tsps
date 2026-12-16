@@ -388,6 +388,164 @@ test("routes are planned on the client's map: the world's changes in its scene, 
   assert.ok(open(near.x, near.y) && open(far.x, far.y), "and the trees are gone again");
 });
 
+// Inside its scene a client's collision is the map with the loc frames it was sent laid over it (ClientWorld's locsAround),
+// not the server's shared clipping: an object hidden for one player is gone from that player's routes only, and an object shown
+// only to its owner is in the owner's routes only. The server paths every walk click, for a bot as for a player, on the same
+// collision: a player's walk clip area has the objects hidden from or shown to them alone (RegionManager.playerObjectLayer).
+const SOLID = 0x100;
+const walkClip = (p, x, y) => RegionManager.getClipping(x, y, 0, p.getWalkClipArea());
+function solidMapObjectNear(x0, y0) {
+  const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
+  for (let r = 1; r < 12; r++) {
+    for (let x = x0 - r; x <= x0 + r; x++) {
+      for (let y = y0 - r; y <= y0 + r; y++) {
+        for (const object of MapObjects.mapObjects.get(MapObjects.getHash(x, y, 0)) ?? []) {
+          const def = object.getDefinition?.();
+          const at = object.getLocation();
+          if (at.getX() !== x || at.getY() !== y || object.getType() !== 10 || !object.isBaseMap?.() || object.getPrivateArea()) continue;
+          if (def?.getSizeX() !== 1 || def?.getSizeY() !== 1 || !def.isSolid()) continue;
+          if (RegionManager.getMapClipping(x, y, 0) & SOLID) return object;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+test("a map object hidden for one player is gone from that player's routes only", () => {
+  const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
+  const { flagsFor } = require("../plugins/player-sdk/ClientCollision.PlayerSdk");
+  const me = player(1, -3);
+  const other = player(-1, -3);
+  ClientView.track(me, core.World);
+  ClientView.track(other, core.World);
+  tick(2);
+  const object = solidMapObjectNear(AT.x, AT.y);
+  assert.ok(object, "a solid 1x1 map object near Lumbridge castle");
+  const x = object.getLocation().getX();
+  const y = object.getLocation().getY();
+  assert.ok(ObjectManager.hideMapObjectFor(me, object.getId(), object.getLocation()));
+  try {
+    tick(1);
+    assert.ok(RegionManager.getClipping(x, y, 0, null) & SOLID, "the shared clipping keeps it, for everyone else");
+    assert.equal(flagsFor(me)(x, y, 0) & SOLID, 0, "the player it was hidden for: its client has no object there");
+    assert.equal(walkClip(me, x, y) & SOLID, 0, "and the server walks them through it, as their client draws it");
+    assert.ok(flagsFor(other)(x, y, 0) & SOLID, "everyone else still has it");
+    assert.ok(walkClip(other, x, y) & SOLID, "and the server still blocks everyone else");
+    for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) {
+      assert.equal(walkClip(me, x + dx, y + dy), flagsFor(me)(x + dx, y + dy, 0), `server and client agree at ${x + dx},${y + dy}`);
+    }
+  } finally {
+    ObjectManager.showMapObjectFor(me, object.getId(), object.getLocation());
+  }
+  tick(1);
+  assert.ok(flagsFor(me)(x, y, 0) & SOLID, "shown again, it is in the route again");
+  assert.ok(walkClip(me, x, y) & SOLID, "and the server blocks it again");
+});
+
+test("an object shown only to its owner is in the owner's routes only", () => {
+  const { GameObject } = require("../dist/game/entity/impl/object/GameObject");
+  const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
+  const { flagsFor } = require("../plugins/player-sdk/ClientCollision.PlayerSdk");
+  const me = player(2, -5);
+  const other = player(-2, -5);
+  ClientView.track(me, core.World);
+  ClientView.track(other, core.World);
+  tick(2);
+  const at = { x: AT.x - 4, y: AT.y - 4 };
+  assert.equal(RegionManager.getMapClipping(at.x, at.y, 0), 0, "open floor on the map");
+  const tree = new GameObject(1276, new core.Location(at.x, at.y, 0), 10, 0, null).setOwner(me);
+  ObjectManager.register(tree, true);
+  try {
+    tick(1);
+    assert.ok(flagsFor(me)(at.x, at.y, 0) & SOLID, "the owner's client was sent it");
+    assert.ok(walkClip(me, at.x, at.y) & SOLID, "and the server blocks the owner on it, as their client does");
+    assert.equal(flagsFor(other)(at.x, at.y, 0) & SOLID, 0, "nobody else's client was");
+    assert.equal(walkClip(other, at.x, at.y) & SOLID, 0, "and the server lets everyone else through");
+    for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) {
+      assert.equal(walkClip(me, at.x + dx, at.y + dy), flagsFor(me)(at.x + dx, at.y + dy, 0), `server and client agree at ${at.x + dx},${at.y + dy}`);
+    }
+  } finally {
+    ObjectManager.deregister(tree, true);
+  }
+  tick(1);
+  assert.equal(flagsFor(me)(at.x, at.y, 0) & SOLID, 0, "removed, it is out of the owner's route again");
+  assert.equal(walkClip(me, at.x, at.y) & SOLID, 0, "and the server's");
+});
+
+test("in an instance the route's collision is the instance's as its client builds it: the template, turned, and the locs it was sent", () => {
+  const { GameObject } = require("../dist/game/entity/impl/object/GameObject");
+  const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
+  const { TemplatedInstanceArea } = require("../dist/game/model/areas/impl/TemplatedInstanceArea");
+  const { flagsFor } = require("../plugins/player-sdk/ClientCollision.PlayerSdk");
+  const SIZE = 4; // chunks
+  const area = new TemplatedInstanceArea(SIZE, SIZE);
+  // Lumbridge castle's chunks, some turned, so the palette's rotation is part of the check.
+  for (let x = 0; x < SIZE; x++) {
+    for (let y = 0; y < SIZE; y++) area.setChunk(0, x, y, { sourceChunkX: (3208 >> 3) + x, sourceChunkY: (3208 >> 3) + y, sourcePlane: 0, rotation: (x + y) & 3 });
+  }
+  const me = player(0, 0);
+  // A template loc whose turned anchor falls just outside the instance still covers instance tiles: the client keeps it (client
+  // SceneBuilder: its scene bounds it, not the instance) and clips them, and so must the server's instance, or a player walks
+  // through a tree they see. Every tile, those included, must agree.
+  let spilled = 0;
+  const differences = (flags) => {
+    const out = [];
+    for (let x = 0; x < SIZE * 8; x++) {
+      for (let y = 0; y < SIZE * 8; y++) {
+        const at = area.tile(x, y, 0);
+        const want = area.getClip(at);
+        const got = flags(at.getX(), at.getY(), 0);
+        if ((want & 0x2401ff) !== (got & 0x2401ff)) out.push(`(${x},${y}) instance ${want.toString(16)} route ${got.toString(16)}`);
+      }
+    }
+    return out;
+  };
+  let spawned = null;
+  try {
+    me.setLocation(area.tile(16, 16, 0));
+    me.setArea(area);
+    ClientView.track(me, core.World);
+    tick(3);
+    const scene = ClientView.track(me, core.World).scene;
+    assert.ok(scene.region?.instance, "the client was sent a palette scene");
+    const { ObjectDefinition } = require("../dist/game/definition/ObjectDefinition");
+    Scene.paletteLocsAt(scene.region, 0, 0, 0);
+    for (const locs of scene.region.placed.values()) {
+      for (const loc of locs) {
+        const lx = loc.x - area.getBaseX();
+        const ly = loc.y - area.getBaseY();
+        if (loc.z !== 0 || (lx >= 0 && ly >= 0 && lx < SIZE * 8 && ly < SIZE * 8)) continue;
+        const def = ObjectDefinition.forId(loc.id);
+        const [w, h] = loc.face & 1 ? [def.getSizeY(), def.getSizeX()] : [def.getSizeX(), def.getSizeY()];
+        if (loc.type === 10 && def.isSolid() && lx + w > 0 && ly + h > 0 && lx < SIZE * 8 && ly < SIZE * 8) {
+          const inside = area.tile(Math.max(lx, 0), Math.max(ly, 0), 0);
+          assert.notEqual(flagsFor(me)(inside.getX(), inside.getY(), 0) & 0x100, 0, `the route keeps ${def.getName()} spilling in from outside, as the client does`);
+          assert.notEqual(area.getClip(inside) & 0x100, 0, `and the server's instance clips it too`);
+          assert.ok(area.getTemplateObjects(new core.Location(loc.x, loc.y, 0)).some((object) => object.getId() === loc.id), "and finds it at its anchor");
+          spilled++;
+        }
+      }
+    }
+    assert.ok(spilled > 0, "this palette has a loc spilling in from outside (the case under test)");
+    assert.deepEqual(differences(flagsFor(me)).slice(0, 5), [], "every tile of the instance, before anything spawns");
+    let open = null;
+    for (let x = 4; x < SIZE * 8 - 4 && !open; x++) for (let y = 4; y < SIZE * 8 - 4 && !open; y++) if (area.getClip(area.tile(x, y, 0)) === 0) open = [x, y];
+    assert.ok(open, "an open tile in the instance");
+    spawned = new GameObject(1276, area.tile(open[0], open[1], 0), 10, 0, area); // a tree, spawned in the instance
+    ObjectManager.register(spawned, true);
+    tick(1);
+    assert.notEqual(area.getClip(area.tile(open[0], open[1], 0)) & 0x100, 0, "the instance clips the spawned tree");
+    assert.deepEqual(differences(flagsFor(me)).slice(0, 5), [], "and so does the route, from the loc frame its client was sent");
+  } finally {
+    if (spawned) ObjectManager.deregister(spawned, true);
+    me.setLocation(new core.Location(AT.x, AT.y, 0));
+    me.setArea(AreaManager.get(me.getLocation()));
+    tick(2);
+    area.destroy();
+  }
+});
+
 test("the map-only clipping is right across a region edge: an object spanning two regions moves no flag onto the wrapped tile", () => {
   const { GameObject } = require("../dist/game/entity/impl/object/GameObject");
   const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");

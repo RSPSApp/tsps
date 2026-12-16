@@ -572,6 +572,65 @@ export class RegionManager {
         return clips;
     }
 
+    /**
+     * The objects the cache map itself puts on a tile, as a client that loaded the map has them: the shared map objects standing
+     * there now and those the world removed since (the same set getMapClipping counts as the map's).
+     */
+    public static mapObjectsAt(x: number, y: number, z: number): GameObject[] {
+        const here = (object: GameObject) => object != null && !object.getPrivateArea() && !object.getOwner()
+            && object.getLocation().getX() === x && object.getLocation().getY() === y && object.getLocation().getZ() === z;
+        const standing = (MapObjects.mapObjects.get(MapObjects.getHash(x, y, z)) ?? []).filter((object) => here(object) && object.isBaseMap());
+        return [...standing, ...World.getRemovedObjects().filter(here)];
+    }
+
+    /**
+     * The clipping one player walks on where their client differs from the shared world: map objects hidden from them alone
+     * (ObjectManager.hideMapObjectFor) taken out, and objects shown to them alone (an owner's) put in, over `base` (their
+     * private area, or the shared clipping). The server paths a player's walk on what their client was sent, as the client
+     * draws and blocks it. Null when there are none, so most players read `base` itself. A tile's flags are worked out when
+     * read, from the objects near it, so a shared change on the same tile (a door opened) is never stale.
+     */
+    public static playerObjectLayer(player: Mobile, base: any): any | null {
+        if (!player.isPlayer()) return null;
+        const hidden = ObjectManager.hiddenMapObjectsFor(player.getAsPlayer());
+        const owned = ObjectManager.ownedObjectsShownTo(player.getAsPlayer());
+        if (hidden.length === 0 && owned.length === 0) return null;
+        const changes = [...hidden.map((object) => ({ object, add: false })), ...owned.map((object) => ({ object, add: true }))];
+        const baseClip = (location: Location) => base?.hasClip?.(location)
+            ? base.getClip(location) : RegionManager.getClipping(location.getX(), location.getY(), location.getZ(), null);
+        // Walls clip the next tile too, so an object reaches one tile past its footprint.
+        const near = (object: GameObject, location: Location) => {
+            const at = object.getLocation();
+            const definition = object.getDefinition();
+            const turned = (object.getFace() & 1) === 1;
+            const width = Math.max(1, (turned ? definition?.getSizeY() : definition?.getSizeX()) ?? 1);
+            const length = Math.max(1, (turned ? definition?.getSizeX() : definition?.getSizeY()) ?? 1);
+            const dx = location.getX() - at.getX();
+            const dy = location.getY() - at.getY();
+            return location.getZ() === at.getZ() && dx >= -1 && dx <= width && dy >= -1 && dy <= length;
+        };
+        const keyOf = (location: Location) => RegionManager.mapTileKey(location.getX(), location.getY(), location.getZ());
+        const clipAt = (location: Location): number => {
+            const clips = new Map<number, number>();
+            const layer = {
+                hasClip: () => true,
+                getClip: (tile: Location) => clips.get(keyOf(tile)) ?? baseClip(tile),
+                setClip: (tile: Location, value: number) => { clips.set(keyOf(tile), value); },
+            } as unknown as PrivateArea;
+            for (const { object, add } of changes) {
+                if (!near(object, location)) continue;
+                const copy = Object.create(object) as GameObject;
+                copy.getPrivateArea = () => layer;
+                if (add) RegionManager.addObjectClipping(copy); else RegionManager.removeObjectClipping(copy);
+            }
+            return clips.get(keyOf(location)) ?? baseClip(location);
+        };
+        return {
+            hasClip: (location: Location) => changes.some(({ object }) => near(object, location)) || (base?.hasClip?.(location) ?? false),
+            getClip: (location: Location) => changes.some(({ object }) => near(object, location)) ? clipAt(location) : base?.getClip?.(location) ?? 0,
+        };
+    }
+
     public static wallExists(location: Location, area: PrivateArea, type: number) {
         const object = MapObjects.get(type, location, area);
         if (object) {

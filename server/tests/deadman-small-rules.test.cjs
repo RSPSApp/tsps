@@ -70,3 +70,13 @@ test("the minigame teleports are closed to Deadman characters", (t) => {
   assert.equal(ask("minigame-teleport:allowed", { player: character(t), allowed: true }).allowed, false);
   assert.equal(ask("minigame-teleport:allowed", { player: character(t, [], "main"), allowed: true }).allowed, true);
 });
+
+test("the bolt pouch is closed to a Deadman character only", (t) => {
+  assert.equal(ask("bolt-pouch:disabled", { player: character(t), disabled: false }).disabled, true);
+  const p = character(t);
+  const sent = [];
+  p.sendMessage = (m) => sent.push(m);
+  require("../plugins/items/BoltPouch.plugin")._test.open({ player: p });
+  assert.deepEqual(sent, ["That isn't available on this world."]);
+  assert.equal(ask("bolt-pouch:disabled", { player: character(t, [], "main"), disabled: false }).disabled, false);
+});

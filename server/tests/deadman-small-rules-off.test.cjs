@@ -55,3 +55,7 @@ test("the ordinary world keeps its 30-minute skull, the Wilderness-only looting 
   assert.equal(ask("looting-bag:usable", { player: p, usable: true, message: "x" }).usable, true, "not forced off in a town");
   assert.equal(ask("minigame-teleport:allowed", { player: p, allowed: true }).allowed, true);
 });
+
+test("the bolt pouch stays open in the ordinary world", (t) => {
+  assert.equal(ask("bolt-pouch:disabled", { player: character(t), disabled: false }).disabled, false);
+});

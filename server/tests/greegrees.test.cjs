@@ -157,13 +157,16 @@ test("logging in on the island wearing one is a monkey again, without the effect
   assert.deepEqual(player.state.sounds, []);
 });
 
+// Any Marim NPC outside the Monkey Madness II list (Greegrees CALM_AFTER_MM2_NATIVES): only the monkey form decides here.
+const MARIM_MONKEY = { getId: () => -1 };
+
 test("monkeys on the island leave a transformed player alone; zombie forms can only walk", () => {
   const player = createPlayer(MARIM);
   login(player);
-  assert.equal(area.npcAggression(player, {}), null);
+  assert.equal(area.npcAggression(player, MARIM_MONKEY), null);
   wield(player, LARGE_ZOMBIE);
   assert.deepEqual(player.state.sounds, [1680], "rsprox 3342");
-  assert.equal(area.npcAggression(player, {}), false);
+  assert.equal(area.npcAggression(player, MARIM_MONKEY), false);
   area.process(player);
   assert.equal(player.isRunningReturn(), false);
   assert.deepEqual(player.state.configs, [[173, 0]]);

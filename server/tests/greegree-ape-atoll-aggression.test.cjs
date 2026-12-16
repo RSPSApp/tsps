@@ -175,6 +175,32 @@ test("the Ape Atoll dungeon rectangle (y 9088 and up): a human level 90 is hunte
   assert.equal(hunts(human(at(2704, 9105)), npc(t, SPIDER, at(2704, 9104))), true);
 });
 
+// Monkey Archers are aggressive in the data itself (cl86, so the combat-level gate never stops them); the Wiki Aggressiveness
+// page has nearly all Ape Atoll monsters stop after Monkey Madness II. Marim tower 5274 at 2770,2774; gate 5273 at 2713,2753.
+const MARIM_ARCHER = core.NpcIdentifiers.MONKEY_ARCHER_3; // 5274
+const MARIM_ARCHER_2 = core.NpcIdentifiers.MONKEY_ARCHER;  // 5272
+const GATE_ARCHER = core.NpcIdentifiers.MONKEY_ARCHER_2;    // 5273
+
+test("Monkey Madness II gate, archer row: the Marim tower and gate archers hunt a human before it, not after", (t) => {
+  const rows = [
+    ["Marim tower archer 5274", MARIM_ARCHER, at(2770, 2774), at(2771, 2774)],
+    ["Marim tower archer 5272", MARIM_ARCHER_2, at(2774, 2768), at(2775, 2768)],
+    ["gate archer 5273", GATE_ARCHER, at(2713, 2753), at(2714, 2753)],
+  ];
+  for (const [label, id, spawn, stand] of rows) {
+    mm2Complete = false;
+    assert.equal(hunts(human(stand), npc(t, id, spawn)), true, `${label}, before MM2`);
+    mm2Complete = true;
+    try {
+      assert.equal(hunts(human(stand), npc(t, id, spawn)), false, `${label}, after MM2`);
+    } finally { mm2Complete = false; }
+  }
+});
+
+test("monkey form: a Marim tower archer leaves a monkey alone", (t) => {
+  assert.equal(hunts(human(at(2771, 2774), { form: "karamjan-monkey" }), npc(t, MARIM_ARCHER, at(2770, 2774))), false);
+});
+
 test("a null area hook changes nothing: the base Area answers null for the override", () => {
   const base = new core.Area([]);
   assert.equal(base.npcAggressionOverride(human(at(2734, 2793)), null), null);

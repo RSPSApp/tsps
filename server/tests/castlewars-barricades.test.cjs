@@ -63,7 +63,6 @@ before(() => {
   game.getTeamId = () => data.TEAM.SARADOMIN;
   game.swapObject = (...args) => swaps.push(args);
   game.gameArea = { getPlayers: () => [] };
-  game.hasPracticeBots = () => false;
   Barricades(api, game);
   require('../plugins/combat/specials/Shove.SpecialAttack')(PluginManager.createApi('Castle Wars shove regression'));
   Tunnels(api, game);
@@ -108,12 +107,12 @@ test('the energy-barrier exit and nonblocking map objects allow immediate barric
 });
 
 test('practice and human games keep players above native barricades through burning, extinguishing and removal', (t) => {
-  let practice = true;
-  t.mock.method(game, 'hasPracticeBots', () => practice);
+  const saved = game.practice;
+  t.after(() => { game.practice = saved; });
   for (const team of Object.values(data.TEAM)) {
     t.mock.method(game, 'getTeamId', () => team);
     for (const isPractice of [true, false]) {
-      practice = isPractice;
+      game.practice = isPractice;
       const p = playerAt(t, 2427, 3078);
       const inventory = p.getInventory();
       inventory.adds(core.ItemIdentifiers.TINDERBOX, 1);

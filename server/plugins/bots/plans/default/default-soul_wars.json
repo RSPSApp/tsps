@@ -1,0 +1,23 @@
+{
+  "id": "default-soul_wars",
+  "name": "Soul Wars (default setup)",
+  "description": "The account has seen the Nomad's demonstration, as any Soul Wars player has.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "soul_wars"
+    ]
+  },
+  "rows": [
+    {
+      "script": "soul_wars",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "varbits": {
+          "soul_wars_finished_tutorial": 1
+        }
+      }
+    }
+  ]
+}

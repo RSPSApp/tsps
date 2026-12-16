@@ -1,0 +1,18 @@
+{
+  "id": "stress_test_solo",
+  "name": "Stress test solo",
+  "description": "One bot on Stress test: it runs on a new bot, on you or on another player.",
+  "category": "tools",
+  "requires": {
+    "scripts": [
+      "stress_test"
+    ]
+  },
+  "rows": [
+    {
+      "script": "stress_test",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

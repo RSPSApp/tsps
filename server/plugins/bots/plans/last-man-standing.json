@@ -1,0 +1,104 @@
+{
+  "id": "last-man-standing",
+  "name": "Last Man Standing game",
+  "description": "Bots queue at Lisa for each mode: casual starts with 4, competitive with 24. Armed, each mode fills up to what it needs while a real player waits in it.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "last_man_standing"
+    ],
+    "triggers": [
+      "lms-waiting"
+    ]
+  },
+  "trigger": {
+    "id": "lms-waiting",
+    "name": "A player waits for Last Man Standing",
+    "description": "Each row is a mode (its mode param): while a real player waits in that mode's area, bots log in at Lisa until the mode can start (the row's count at most); with no real player waiting, its bots not in a game leave. High Stakes is never filled (its entry fee is the players' own).",
+    "uses": "fill-areas",
+    "ask": false,
+    "question": "Fill Last Man Standing with bots?",
+    "args": {
+      "areas": [
+        {
+          "match": {
+            "mode": "casual"
+          },
+          "box": [
+            3139,
+            3639,
+            3144,
+            3644
+          ],
+          "plane": 1,
+          "minimum": {
+            "config": "LastManStanding:minPlayers",
+            "game": 4,
+            "floor": 1
+          }
+        },
+        {
+          "match": {
+            "mode": "competitive"
+          },
+          "box": [
+            3138,
+            3639,
+            3145,
+            3645
+          ],
+          "plane": 0,
+          "minimum": {
+            "config": "LastManStanding:minPlayers",
+            "game": 24,
+            "floor": 1
+          }
+        }
+      ]
+    }
+  },
+  "variables": {
+    "casual": {
+      "type": "number",
+      "label": "Casual bots",
+      "default": 4,
+      "min": 0,
+      "max": 60
+    },
+    "competitive": {
+      "type": "number",
+      "label": "Competitive bots",
+      "default": 24,
+      "min": 0,
+      "max": 60
+    }
+  },
+  "rows": [
+    {
+      "script": "last_man_standing",
+      "count": "$casual",
+      "params": {
+        "mode": "casual"
+      },
+      "location": {
+        "x": 3141,
+        "y": 3635,
+        "z": 0
+      },
+      "prefix": "LmsBot"
+    },
+    {
+      "script": "last_man_standing",
+      "count": "$competitive",
+      "params": {
+        "mode": "competitive"
+      },
+      "location": {
+        "x": 3141,
+        "y": 3635,
+        "z": 0
+      },
+      "prefix": "LmsBot"
+    }
+  ]
+}

@@ -11,8 +11,9 @@
  * - alching one gives that many of the arena's coins (low or high alchemy alike, with the
  *   spell's own XP); the Coin Collector takes them: 1 Alchemist Pizazz Point per 100 (the rest
  *   a chance of one more) and 2 Magic XP per coin, in a message box that counts the reward so far:
- *   a real coin per 10 deposited (rsprox 1757: 572 coins, 57; 1,033 more, 160), paid on leaving
- *   to the bank (the inventory for an Ultimate Ironman);
+ *   the Wiki's 10 real coins per 100 deposited, counted over the trip and paid on leaving to the
+ *   bank (the inventory for an Ultimate Ironman). rsprox 1757, a Leagues V world, promised a coin
+ *   per 10 (57 for 572 coins, then 160 after 1,033 more), recorded as the difference;
  * - both alchemies take 5 ticks here (Wiki), so a cast inside that is refused;
  * - leaving deposits the arena's coins first, then the room's items and coins are gone without a
  *   word and the reward is paid; logging out keeps them all (since 8 May 2024); teleports out are

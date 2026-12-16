@@ -10,8 +10,9 @@
  *   statue to its start without breaking the streak; leaving (and logging out) clears the maze
  *   but keeps the streak, as the Wiki says;
  * - a player who logs out in the theatre wakes in the entrance hall, the one room that keeps no
- *   progress over a logout (Wiki: Mage_Training_Arena); clue scrolls and caskets can't be taken
- *   in, and teleports out are refused (Wiki).
+ *   progress over a logout (Wiki: Mage_Training_Arena), and so does one found there without a
+ *   maze (a save from inside, a crash); clue scrolls and caskets can't be taken in, and teleports
+ *   out are refused (Wiki).
  */
 const Common = require("./Common.MageTrainingArena");
 

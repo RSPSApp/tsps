@@ -21,5 +21,5 @@ test("flag off: the Sigils plugin registers no item action, death or destroy hoo
 
 test("control: flag on registers the item actions and the death hooks", () => {
   const seen = calls(true);
-  for (const name of ["onItemAction", "onShouldKeepItemOnDeath", "onItemDropPolicy", "onCustomEvent"]) assert.ok(seen.includes(name), name);
+  for (const name of ["onItemAction", "onShouldKeepItemOnDeath", "onItemDropPolicy", "onCustomEvent", "onCombatHitDamage"]) assert.ok(seen.includes(name), name);
 });

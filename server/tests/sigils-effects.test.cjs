@@ -62,6 +62,10 @@ test("Resistance and Titanium cut a monster's hit, and not a player's", (t) => {
   assert.equal(hit(other, actor(t, "Titanium"), 20), 20, "only monsters");
 });
 
+test("Resistance and Titanium together do not stack: the 60% cut alone", (t) => {
+  assert.equal(hit(monster, actor(t, "Resistance", "Titanium"), 20), 8);
+});
+
 test("an unattuned sigil does nothing", (t) => {
   const p = actor(t);
   p.getInventory().add(new core.Item(DATA.sigils.find((entry) => entry.name === "Sigil of Consistency").unattuned, 1), false);

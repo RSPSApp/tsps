@@ -23,10 +23,11 @@ module.exports = function attach(api) {
       if (OFFSET[name] && amount > 0) amount += OFFSET[name];
       if (DEALT[name]) amount = Math.floor(amount * DEALT[name]);
     }
-    for (const name of names(event.target)) {
-      if (TAKEN[name]) amount = Math.ceil(amount * TAKEN[name]);
-      if (FROM_NPC[name] && event.attacker?.isNpc?.()) amount = Math.floor(amount * FROM_NPC[name]);
-    }
+    const worn = names(event.target);
+    for (const name of worn) if (TAKEN[name]) amount = Math.ceil(amount * TAKEN[name]);
+    // Resistance and Titanium do not stack (Wiki): the larger cut applies.
+    const cut = Math.min(1, ...worn.map((name) => FROM_NPC[name] ?? 1));
+    if (cut < 1 && event.attacker?.isNpc?.()) amount = Math.floor(amount * cut);
     if (amount !== damage.getDamage()) damage.setDamage(amount);
   });
 };

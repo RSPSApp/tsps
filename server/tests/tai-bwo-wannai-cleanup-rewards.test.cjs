@@ -763,3 +763,25 @@ test("the claim side, when a villager gives sticks: its hand-over is the real cl
   assert.equal(missing.handled, true);
   assert.ok(held(p, STICKS) > sticks, "Karaday pays as well");
 });
+
+// Review (#8053): the claim side with a full inventory. Layleen's and Rionasta's branches have two
+// hand-over steps; a refused claim ends the branch, so the refusal is said once, not once a step.
+test("a claim refused for a full inventory says so once, and pays nothing, through either hand-over", (t) => {
+  const Favour = require("../plugins/minigames/taibwowannaicleanup/Favour.TaiBwoWannaiCleanup");
+  const NO_ROOM = "You don't have enough inventory space.";
+  for (const name of ["Layleen", "Rionasta"]) {
+    const npc = Common.data.villagers.find((villager) => villager.name === name).npc;
+    const p = worker(t, true, name);
+    p.getInventory().resetItems();
+    for (let slot = 0; slot < 28; slot++) give(p, "bronze_axe");
+    const favour = Favour.points(p);
+    npcOp(p, npc);
+    play(p);
+    // The cooldown runs out while the menu is open: the work option takes the claim side.
+    p.setAttribute(Common.ATTR.COOLDOWNS, {});
+    play(p, [WORK]);
+    assert.equal(p.messages.filter((line) => line === NO_ROOM).length, 1, `${name}: ${JSON.stringify(p.messages)}`);
+    assert.equal(held(p, STICKS), 0, `${name}: no sticks`);
+    assert.equal(Favour.points(p), favour, `${name}: no favour spent`);
+  }
+});

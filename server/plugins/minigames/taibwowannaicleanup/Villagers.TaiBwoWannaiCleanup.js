@@ -56,9 +56,10 @@ function canClaim(player, villager) {
   return sticksFor(Favour.points(player)) > 0;
 }
 
+/** Pays a claim; whether it paid (no sticks due, or no room for them: nothing, and false). */
 function grant(player, villager) {
   // Re-checked once the line is continued: nothing may have changed, but nothing pays twice.
-  if (!canClaim(player, villager)) return;
+  if (!canClaim(player, villager)) return false;
   const sticks = sticksFor(Favour.points(player));
   const item = Common.objId(Common.data.sticks.item);
   const inventory = player.getInventory();
@@ -68,7 +69,7 @@ function grant(player, villager) {
   const reward = new Common.core.Item(item, award.points);
   if (inventory.getAddableAmount(reward) < award.points) {
     player.sendMessage(Common.message("noRoom"));
-    return;
+    return false;
   }
   Favour.spend(player, sticks);
   setCooldown(player, villager, Common.data.villagerCooldown.claimed);
@@ -80,6 +81,7 @@ function grant(player, villager) {
     new ItemStatementDialogue(0, item, Common.message("claimed", { sticks: award.points, favour: Favour.percentage(player) })),
     new EndDialogue(1),
   ));
+  return true;
 }
 
 /** Talk-to: the claim when sticks are due; otherwise the villager's own transcript. */
@@ -199,8 +201,9 @@ function claimStep(event) {
     || (event.step?.type === "missing" && MISSING_CLAIM_STEPS.has(event.stepId));
   if (!handOver) return;
   event.handled = true;
-  if (canClaim(event.player, villager)) grant(event.player, villager);
-  else event.end = true;
+  // A claim that paid starts its own box; one that didn't (no room) ends the branch, so a second
+  // hand-over step (Layleen's, Rionasta's) does not refuse again (review).
+  if (!grant(event.player, villager)) event.end = true;
 }
 
 /** His transcript's cleanup conditions, from the progress (the first claim itself is talkTo). */

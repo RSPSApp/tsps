@@ -82,27 +82,48 @@ function takePvpExceptions(event) {
   Timer.track(player);
 }
 
+/**
+ * `gravestones:rules` { player, killer, tradeablesToFloor, untradeablesToGrave }: a mode's grave routing
+ * (nothing listens on an ordinary world, so both stay false). `tradeablesToFloor`: a death with no killer
+ * leaves tradeable items on the floor and only the rest go to the grave. `untradeablesToGrave`: a death to
+ * a player drops tradeable items for the killer and puts the untradeable ones in the grave.
+ */
+function rulesFor(player, killer) {
+  const rules = { player, killer: killer ?? null, tradeablesToFloor: false, untradeablesToGrave: false };
+  Common.api().emitCustomEvent("gravestones:rules", rules);
+  return rules;
+}
+
 function takeDeathDrops(event) {
   const { player, killer, location } = event;
-  if (!makesGrave(player, killer)) {
+  const rules = rulesFor(player, killer);
+  const playerKill = !!killer && killer !== player;
+  const graves = playerKill ? rules.untradeablesToGrave === true && makesGrave(player, null) : makesGrave(player, killer);
+  if (!graves) {
     takePvpExceptions(event);
     return;
   }
   const wilderness = Common.core().Wilderness.isIn(player);
-  const piles = !wilderness && !player.getPrivateArea?.() && Common.getVarbit(player, "supplyPilesDisabled") !== 1;
-  const lost = [...event.items, ...event.untradeables];
+  const floorTradeables = playerKill || rules.tradeablesToFloor === true;
+  const piles = !floorTradeables && !wilderness && !player.getPrivateArea?.() && Common.getVarbit(player, "supplyPilesDisabled") !== 1;
+  const lost = floorTradeables ? [...event.untradeables] : [...event.items, ...event.untradeables];
   const toGrave = [];
-  const toFloor = [];
+  const toFloor = floorTradeables ? [...event.items] : [];
   for (const item of lost) {
     const supply = Common.isSupply(item.getId());
     if (wilderness && (supply || isPhoenixNecklace(item))) continue;
     if (piles && supply) toFloor.push(item);
     else toGrave.push(item);
   }
+  if (floorTradeables && wilderness && !playerKill) {
+    for (let i = toFloor.length - 1; i >= 0; i--) {
+      if (Common.isSupply(toFloor[i].getId()) || isPhoenixNecklace(toFloor[i])) toFloor.splice(i, 1);
+    }
+  }
   event.items.length = 0;
   event.untradeables.length = 0;
   event.items.push(...toFloor);
-  if (toFloor.length > 0) player.sendMessage(SUPPLY_PILE_MESSAGE);
+  if (toFloor.length > 0 && !floorTradeables) player.sendMessage(SUPPLY_PILE_MESSAGE);
   Grave.store(player, location, toGrave.map(Common.record), event.layout, wilderness);
   Timer.track(player);
 }

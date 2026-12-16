@@ -14,5 +14,7 @@ module.exports = {
   register(api) {
     require("./deadman/WorldType.DeadmanMode")(api);
     require("./deadman/Preparation.DeadmanMode")(api);
+    require("./deadman/Death.DeadmanMode")(api);
+    require("./deadman/Gates.DeadmanMode")(api);
   },
 };

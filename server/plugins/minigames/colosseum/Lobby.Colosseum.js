@@ -55,7 +55,11 @@ function enterArena(player) {
   // Capture (R1 t11): the entrance click sets the busy lock, which the arrival walk only
   // clears when Minimus finishes his greeting.
   player.getPacketSender().setBusyModal(true);
-  Shared.fadeMove(player, () => Run.start(player));
+  player.setAttribute(Shared.ATTR.ENTERING, true);
+  Shared.fadeMove(player, () => {
+    player.setAttribute(Shared.ATTR.ENTERING, false);
+    Run.start(player);
+  });
 }
 
 function confirmEntry(player) {

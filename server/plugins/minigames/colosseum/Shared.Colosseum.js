@@ -184,6 +184,8 @@ const ATTR = {
   NO_WARNING: "colosseum:skip-warning",
   /** The last Sol Heredit kill's run time in ticks (varbit 9812 is read from it at every entry). */
   LAST_KILL: "colosseum:last-kill-ticks",
+  /** Set from the entrance click until the run exists: the lock the click sets covers the fade. */
+  ENTERING: "colosseum:entering",
 };
 
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;

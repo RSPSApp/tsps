@@ -60,6 +60,25 @@ function refuseWorldInputWhileIntermission(event) {
   event.handled = true;
 }
 
+/** The packets that walk the player. */
+const WALK_PACKETS = new Set(["move", "pathfind"]);
+
+/**
+ * Live: the entrance walk, Sol's landing, the Doom scene and the claim are locked with the busy
+ * varbit and no screen, and a walk click through them is dead input (R1 t11 on the entrance).
+ * The lock is the Colosseum's own: the core's busy modals (equipment stats, the diary journal,
+ * the CA screens) still close and walk on a world click, as on live, so a click is refused only
+ * when busy is up with no main screen open, and only for a player in a run or on the entrance.
+ * The refusal also keeps the world-interaction close from clearing busy for the same click.
+ */
+function refuseWalkWhileLocked(event) {
+  const { player, packet } = event;
+  if (!packet || !WALK_PACKETS.has(packet.type)) return;
+  if (!player.getPacketSender().isBusyModal() || player.getInterfaceId() !== -1) return;
+  if (!Run.runOf(player) && player.getAttribute(Shared.ATTR.ENTERING) !== true) return;
+  event.handled = true;
+}
+
 /** Whether an `npc_option` click names this run's Minimus (Start-wave or Leave). */
 function targetsMinimus(packet, run) {
   return run.minimus != null && packet.index === run.minimus.getIndex();
@@ -179,6 +198,7 @@ module.exports = function registerColosseumArena(api) {
   api.onInterfaceActionButton(CLAIM_CONFIRM_BUTTON, claim);
   api.onCustomEvent("gravestones:grave-location", graveInLobby);
   api.onCustomEvent("player:world-input", refuseWorldInputWhileIntermission);
+  api.onCustomEvent("player:world-input", refuseWalkWhileLocked);
   api.onCustomEvent("combat:npc-poison", noAutoVenom);
   api.onPlayerDeath(dieInRun);
   api.onCustomEvent("player:dying", dyingInRun);

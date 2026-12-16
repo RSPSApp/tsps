@@ -285,6 +285,7 @@ function fakePlayer(name = 'Gladiator') {
           return sender;
         },
         setBusyModal: (open) => sender.sendVarbit(12393, Number(open)),
+        isBusyModal: () => varbits.get(12393) === 1,
         sendQuickPrayersState: (open) => sender.sendVarbit(4103, Number(open)),
         sendJingle: (...args) => { p.jingles.push(args); return sender; },
         sendSong: (id, fades) => { (p.songs ??= []).push([id, fades]); return sender; },
@@ -2560,18 +2561,22 @@ test('a cleared wave banks its loot and earns Glory; dying loses the loot but ke
   assert.deepEqual(player.inventories[844], [], 'the preview is emptied');
 });
 
-test("a wave's Glory is the Wiki's four parts, unrounded, with wave 12's extra 1,000", () => {
+test("a wave's Glory is the Wiki's four parts, the time bonus rounded down to even, with wave 12's extra 1,000", () => {
   const Rewards = require('../plugins/minigames/colosseum/Rewards.Colosseum');
   // Blasphemy I (100) and Myopia II (200 x 2): the modifiers are worth 500 a wave from here on.
   const { run } = runWith({ blasphemy: 1, myopia: 2 }, 'GloryMath');
-  // Wave 1 over 21 ticks with a hit: 100 completion + 0 (damage) + 500 + (500 - 21) x 1 = 1,079.
-  // The 479 is odd, so live's own numbers say there is no rounding down to even - 125 of the public
-  // captures' 482 completions keep an odd time bonus (rsprox.net 1239 t93 is one: 679).
+  // Wave 1 over 21 ticks with a hit: 100 completion + 0 (damage) + 500 + (500 - 21) x 1 = 1,079
+  // before the rounding. The 479 is odd and the Wiki rounds it down: 478, so 1,078. (The recordings
+  // keep the odd bonus - rsprox.net 1239 t93 is one - so the rounding is the Wiki's rule, kept.)
   run.waveDamage = 10;
   run.waveTicks = 21;
-  assert.equal(Rewards.gloryFor(run, 1), 1079, 'no rounding down to even');
+  assert.equal(Rewards.gloryFor(run, 1), 1078, 'an odd time bonus is rounded down to even');
+  // Wave 3 in 167 ticks: (500 - 167) x 3 = 999, rounded down to 998.
+  run.waveTicks = 167;
+  assert.equal(Rewards.gloryFor(run, 3), 300 + 500 + 998, 'wave 3 in 167 ticks: 998, not 999');
   run.waveDamage = 0;
-  assert.equal(Rewards.gloryFor(run, 2), 200 + 200 + 500 + 2 * 479, 'wave 2, no damage: 1,858');
+  run.waveTicks = 21;
+  assert.equal(Rewards.gloryFor(run, 2), 200 + 200 + 500 + 2 * 479, 'wave 2, no damage: 1,858 (the time bonus is already even)');
   // A wave past 500 ticks is worth no time bonus at all: floored at 0, never negative (1156 w2 and
   // 1239 w2 both ran long and kept their completion and modifier Glory only).
   run.waveDamage = 5;
@@ -3952,6 +3957,86 @@ test('the intermission window is dead input: no walk, no screen close, and the r
   // is what live shows in that same tick.
   assert.equal(player.getPacketSender().isBusyModal(), false, 'busy has not landed yet - live sends it at +1');
   assert.ok(run.intermissionBusyTask?.isRunning?.(), 'the +1 busy task is armed');
+});
+
+test("the Colosseum's own busy lock drops a walk click; the core's busy screens still close and walk", async t => {
+  const core = PluginManager.getCoreApi();
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { ClientConnection } = require('../dist/net/NetworkBuilder');
+  const oldRoute = core.PathFinder.calculateWalkRoute;
+  core.PathFinder.calculateWalkRoute = realCalculateWalkRoute;
+  t.after(() => { core.PathFinder.calculateWalkRoute = oldRoute; Shared.bind(fakeApi()); });
+  const liveApi = PluginManager.createApi('native-colosseum-walk-lock');
+  Shared.bind(liveApi);
+  Arena(liveApi);
+  const tile = (x, y) => new Location(x, y, 0);
+  const channel = { kind: 'test', isOpen: () => true, send: () => true, close() {}, onData() {}, onClose() {}, onError() {} };
+  const session = new PlayerSession(channel);
+  const player = new Player(session);
+  session.setPlayer(player);
+  player.setUsername('native-colosseum-walk');
+  player.setLocation(tile(1824, 3101));
+  player.setHitpoints(100);
+  t.mock.method(player, 'onAdd', () => {});
+  t.mock.method(player, 'onRemove', () => {});
+  assert.equal(core.World.getPlayers().add(player), true);
+  const connection = new ClientConnection(channel);
+  connection.player = player;
+  connection.sendPlayerBootstrap();
+  t.after(() => {
+    core.World.getPlayers().remove(player);
+    core.TaskManager.cancelTasks(player);
+    core.TaskManager.cancelTasks(player.getIndex());
+    core.World.refreshActiveRegions();
+  });
+  const click = async (type) => {
+    player.getMovementQueue().reset();
+    const packet = type === 'move'
+      ? { type, worldX: 1824, worldY: 3108, modifierFlags: 0, run: false }
+      : { type, toX: 1824, toY: 3108 };
+    await connection.dispatch([packet]);
+    connection.processTurnPackets();
+  };
+  const sender = player.getPacketSender();
+
+  // On the entrance: the click set busy, the fade is running and no run exists yet.
+  sender.setBusyModal(true);
+  player.setAttribute(Shared.ATTR.ENTERING, true);
+  for (const type of ['move', 'pathfind']) {
+    await click(type);
+    assert.equal(player.getMovementQueue().size(), 0, `a ${type} click on the entrance is dead input`);
+    assert.ok(sender.isBusyModal(), 'and busy is not cleared by it');
+  }
+  // Busy without the entrance or a run is not the Colosseum's lock.
+  player.setAttribute(Shared.ATTR.ENTERING, false);
+  await click('move');
+  assert.ok(player.getMovementQueue().size() > 0, 'outside the Colosseum the same click walks');
+
+  // In a run: Sol's landing, the Doom scene and the claim hold busy with no screen open.
+  const run = new Run.ColosseumRun(player);
+  t.after(() => run.end('logout'));
+  run.area.add(player);
+  run.stage = 'wave';
+  sender.setBusyModal(true);
+  for (const type of ['move', 'pathfind']) {
+    await click(type);
+    assert.equal(player.getMovementQueue().size(), 0, `a ${type} click under the run's lock is dead input`);
+    assert.ok(sender.isBusyModal(), 'and busy stays on');
+  }
+
+  // A core busy screen inside the arena is an ordinary modal: the click closes it and walks.
+  sender.setBusyModal(false);
+  player.interfaceId = 84;
+  sender.setBusyModal(true);
+  for (const type of ['move', 'pathfind']) {
+    player.interfaceId = 84;
+    sender.setBusyModal(true);
+    await click(type);
+    assert.equal(player.getInterfaceId(), -1, `a ${type} click closes View equipment stats in the arena`);
+    assert.equal(sender.isBusyModal(), false, 'and clears busy');
+    assert.ok(player.getMovementQueue().size() > 0, 'and walks');
+  }
 });
 
 // ------------------------------------------------------------------ jaguar, wave-12 offer, swarm spawns

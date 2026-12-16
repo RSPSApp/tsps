@@ -1819,8 +1819,9 @@ and each item's page. How the echo bosses drop them: [Echo bosses](../../docs/ec
 - **Per league:** the Devil's element's +30% weakness, the crystal blessing's magic bonuses and the
   tecpatl's demonbane are the Demonic Pacts versions, so they apply to a Demonic Pacts character
   only (`items/EchoItems.js`). Raging Echoes and Grid Master have their own (Wiki, past appearances):
-  the Devil's element doubles the weakness a target already has and adds none, and the crystal blessing
-  extends the armour's bonus to melee only (`inRagingEchoes`, `inGridMaster`; tests/echo-equipment-captured.test.cjs). The
+  the Devil's element gives infinite elemental runes and doubles the weakness a target already has,
+  adding none (`inRagingEchoes`, `inGridMaster`); the crystal blessing, in Raging Echoes only (Grid Master
+  had none), works for melee only (`inRagingEchoes`; tests/echo-equipment-captured.test.cjs). The
   items' own attacks, charges and specials work for whoever holds the item, as the quadrant and the
   tecpatl's double hit already did.
 

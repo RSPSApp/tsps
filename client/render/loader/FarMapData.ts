@@ -5,31 +5,45 @@ import type { LocGeometryData, SdMapData } from "./SdMapData";
 /** Retain only vertices and indices addressed by the far draw lists. Offsets are byte offsets. */
 export function compactFarGeometry(vertices: Uint8Array, indices: Int32Array,
     lists: readonly DrawRange[][], stride = VertexBuffer.STRIDE): { vertices: Uint8Array; indices: Int32Array; ranges: DrawRange[][] } {
-    const sourceVertices: number[] = [], packedIndices: number[] = [];
-    const remap = new Map<number, number>();
+    // Typed arrays sized up front and a byte copy per vertex, not a Map, growing arrays and a
+    // subarray per vertex: those were a large share of the garbage a map square's build made.
+    const vertexCount = Math.floor(vertices.length / stride);
+    let indexBound = 0;
+    for (const list of lists) for (const range of list) indexBound += range[1];
+    const remap = new Int32Array(vertexCount).fill(-1);
+    const sourceVertices = new Int32Array(vertexCount);
+    const packedIndices = new Int32Array(indexBound);
+    let sourceCount = 0, packedCount = 0;
     const blendedOffsets = new Map<string, number>();
     const ranges = lists.map(list => list.map(range => {
         const next = Object.assign([0, range[1], range[2]], range) as DrawRange;
         const key = range.hdBlendSlot === undefined ? undefined : `${range[0]}:${range[1]}`;
         const previous = key === undefined ? undefined : blendedOffsets.get(key);
-        next[0] = previous ?? packedIndices.length * 4;
+        next[0] = previous ?? packedCount * 4;
         if (previous !== undefined) return next;
         if (key !== undefined) blendedOffsets.set(key, next[0]);
         for (let i = range[0] / 4; i < range[0] / 4 + range[1]; i++) {
             const source = indices[i];
-            let target = remap.get(source);
-            if (target === undefined) {
-                target = sourceVertices.length;
-                remap.set(source, target);
-                sourceVertices.push(source);
+            let target = remap[source];
+            if (target === -1) {
+                target = sourceCount;
+                remap[source] = target;
+                sourceVertices[sourceCount++] = source;
             }
-            packedIndices.push(target);
+            packedIndices[packedCount++] = target;
         }
         return next;
     }));
-    const packedVertices = new Uint8Array(sourceVertices.length * stride);
-    sourceVertices.forEach((source, target) => packedVertices.set(vertices.subarray(source * stride, (source + 1) * stride), target * stride));
-    return { vertices: packedVertices, indices: new Int32Array(packedIndices), ranges };
+    const packedVertices = new Uint8Array(sourceCount * stride);
+    for (let target = 0; target < sourceCount; target++) {
+        const from = sourceVertices[target] * stride, to = target * stride;
+        for (let b = 0; b < stride; b++) packedVertices[to + b] = vertices[from + b];
+    }
+    return {
+        vertices: packedVertices,
+        indices: packedCount === indexBound ? packedIndices : packedIndices.slice(0, packedCount),
+        ranges,
+    };
 }
 
 function compactGroup(group: LocGeometryData): void {

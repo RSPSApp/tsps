@@ -100,8 +100,6 @@ server/data/map-editor-backups/
 server/data/map-edits/
 # The world config page token (WorldAdmin), when WORLD_ADMIN_TOKEN is unset
 server/data/definitions/world-admin.token
-server/data/definitions/bot-activities.local.json
-server/data/definitions/bot-activities.local.json.tmp
 /server/plugins/imported/
 
 # Local keys and build caches left by the renamed gateway and removed demo tools.

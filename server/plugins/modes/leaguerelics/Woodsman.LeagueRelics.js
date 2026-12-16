@@ -1,8 +1,10 @@
 /**
  * Woodsman (https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Relics), Demonic Pacts' tier 2
  * relic: Fletching makes everything at once (the stackable ammunition 10 times the usual a cycle),
- * chopped logs are burnt for their full Firemaking XP while its burn toggle is on (the default;
- * attached before the other gathering relics, so a doubled harvest's extra logs are banked: ours),
+ * chopped logs are burnt for their full Firemaking XP while its burn toggle is on (the default).
+ * With Endless Harvest the doubled logs are burnt too (two sets, Firemaking XP for both; Endless
+ * Harvest pays the extra set's Woodcutting XP for a consumed gather), and nothing is banked. Every
+ * burnt log is a lit log to the league (`league:log-burnt` with `tasks`: the "Burn X logs" tasks count it).
  * and in Hunter every catch succeeds, traps look for prey faster (ours: every 2 ticks instead of
  * 5) and give double loot and XP, sent to the bank while its bank toggle is on (the default) and
  * the bank has room, and impling jars never break and give their loot doubled and noted
@@ -39,14 +41,23 @@ function logXp(logId) {
   return fire.xp;
 }
 
-/** A chopped log is burnt: its Firemaking XP, nothing to carry. */
+/** Endless Harvest's sets: the doubled logs are burnt with the rest. */
+function sets(player) {
+  const harvest = Common.data.effects.endlessHarvest;
+  return Common.effectActive(player, harvest) ? harvest.multiplier : 1;
+}
+
+/** A chopped log is burnt: its Firemaking XP, nothing to carry, and a lit log for the tasks. */
 function burn(request) {
   const { player, itemId, amount } = request;
   if (request.stored >= amount || request.skill !== core.Skill.WOODCUTTING || !burning(player)) return;
   const xp = logXp(itemId);
   if (!(xp > 0)) return;
-  player.getSkillManager().addExperiences(core.Skill.FIREMAKING, xp * (amount - request.stored));
+  const burnt = (amount - request.stored) * sets(player);
+  player.getSkillManager().addExperiences(core.Skill.FIREMAKING, xp * burnt);
   request.stored = amount;
+  request.consumed = true;
+  api.emitCustomEvent("league:log-burnt", { player, itemId, amount: burnt, tasks: true });
 }
 
 /** Burnt logs need no room. */

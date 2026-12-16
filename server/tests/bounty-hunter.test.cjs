@@ -229,6 +229,13 @@ test("combat XP blocked in the arena still sends fake XP drops", async () => {
   assert.deepEqual(sent, [], "Fake drops: Off sends nothing");
   fakeDropsOff.value = 0;
 
+  // Issue 7941 review: a question (SkillManager.canGainExperience) is refused but shows no drop.
+  const asked = { ...strengthEvent, allow: null, preview: true };
+  Area._test.noPvpCombatExperience(asked);
+  await Promise.resolve();
+  assert.equal(asked.allow, false);
+  assert.deepEqual(sent, [], "a preview sends nothing");
+
   attributes.delete("xp-drops:enabled");
   Area._test.noPvpCombatExperience({ ...strengthEvent, allow: null });
   await Promise.resolve();
@@ -269,6 +276,7 @@ test("real Bounty Hunter deaths return humans to the lobby and honour Skully's l
   require('../plugins/items/Food.plugin').register(api);
   const keys = require('../plugins/items/LootKeys.plugin');
   keys.register(api);
+  keys.registerDeferred(api); // the death-drop hook, as the loader attaches it after every register
   const ironman = require('../plugins/modes/ironman/Common.Ironman');
   ironman.init(api);
   require('../plugins/modes/ironman/Hardcore.Ironman')(api);
@@ -331,11 +339,9 @@ test("real Bounty Hunter deaths return humans to the lobby and honour Skully's l
     const saved = saves.findLast((s) => s.player === victim && s.reason === 'respawn');
     assert.deepEqual([saved.location.getX(), saved.location.getY(), saved.location.getZ()], arrival);
   });
-  await t.test('bot deaths keep the runtime sigil respawn; deaths elsewhere keep their normal respawn', (t) => {
-    const bot = fighter(t, true), outside = fighter(t, false, new core.Location(3200, 3200));
-    bot.__botResolveRespawnLocation = () => new core.Location(3363, 4037);
-    kill(bot, null); kill(outside, null);
-    assert.deepEqual(at(bot), [3363, 4037, 0]);
+  await t.test('deaths outside the crater keep their normal respawn', (t) => {
+    const outside = fighter(t, false, new core.Location(3200, 3200));
+    kill(outside, null);
     assert.deepEqual(at(outside), [GameConstants.DEFAULT_LOCATION.getX(), GameConstants.DEFAULT_LOCATION.getY(), 0]);
   });
   await t.test('an existing handled death keeps its destination without entering the fallback respawn phase', (t) => {

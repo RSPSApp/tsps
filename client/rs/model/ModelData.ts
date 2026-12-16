@@ -7,6 +7,7 @@ import { FaceNormal } from "./FaceNormal";
 import { Model } from "./Model";
 import { LegacyModelLoader, LegacyModelMetadata } from "./ModelLoader";
 import { computeTextureCoords } from "./TextureMapper";
+import { Int32IndexMap } from "../../common/utils/Int32IndexMap";
 import { VertexNormal } from "./VertexNormal";
 
 export class ModelData extends Entity {
@@ -176,25 +177,23 @@ export class ModelData extends Entity {
         }
 
         // Spatial hash of model1's vertices (O(n+m) instead of O(n*m)), built when the first
-        // vertex of model0 gets that far.
-        let vertexMap: Map<number, number[]> | undefined;
-        const buildVertexMap = (): Map<number, number[]> => {
-            const map = new Map<number, number[]>();
-            for (let v1 = 0; v1 < model1.usedVertexCount; v1++) {
+        // vertex of model0 gets that far. Buckets are chains in typed arrays under an int32 hash
+        // of X/Z, in ascending vertex order: a Map keyed on x * 2^31 + z boxed every key and made
+        // an array per bucket, a large share of the garbage a map square's build made.
+        let heads: Int32IndexMap | undefined;
+        let next: Int32Array | undefined;
+        const bucket = (x: number, z: number) => Math.imul(x, 0x01000193) ^ z;
+        const buildVertexMap = (): void => {
+            heads = new Int32IndexMap(model1.usedVertexCount);
+            next = new Int32Array(model1.usedVertexCount);
+            for (let v1 = model1.usedVertexCount - 1; v1 >= 0; v1--) {
                 if (model1.normals![v1].magnitude === 0) {
                     continue;
                 }
-                // Hashed on X/Z; Y is compared per candidate. All three must match exactly, as
-                // the native client compares them.
-                const key = model1.verticesX[v1] * 0x80000000 + model1.verticesZ[v1];
-                let indices = map.get(key);
-                if (!indices) {
-                    indices = [];
-                    map.set(key, indices);
-                }
-                indices.push(v1);
+                const key = bucket(model1.verticesX[v1], model1.verticesZ[v1]);
+                next[v1] = heads.get(key) ?? -1;
+                heads.set(key, v1);
             }
-            return map;
         };
 
         for (let v0 = 0; v0 < model0.usedVertexCount; v0++) {
@@ -215,15 +214,10 @@ export class ModelData extends Entity {
                 continue;
             }
 
-            // OPTIMIZATION: Hash lookup instead of nested loop.
-            vertexMap ??= buildVertexMap();
-            const matchingIndices = vertexMap.get(x * 0x80000000 + z);
-            if (!matchingIndices) {
-                continue;
-            }
-
-            for (const v1 of matchingIndices) {
-                if (y !== verticesY1[v1]) {
+            if (!heads) buildVertexMap();
+            // All three must match exactly, as the native client compares them.
+            for (let v1 = heads!.get(bucket(x, z)) ?? -1; v1 >= 0; v1 = next![v1]) {
+                if (y !== verticesY1[v1] || x !== model1.verticesX[v1] || z !== model1.verticesZ[v1]) {
                     continue;
                 }
 

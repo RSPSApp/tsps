@@ -22,7 +22,6 @@ let game;
 
 const PHASE = { IDLE: "idle", STARTING: "starting", ACTIVE: "active", ENDING: "ending" };
 // Player attribute keys (objects, so they can't collide with anyone else's).
-const BOT_KEY = {};
 const TRANSITION_KEY = {};
 const IDLE_TICKS_KEY = "castlewars:idle-ticks";
 const SPAWN_IDLE_TICKS = 200;
@@ -320,9 +319,6 @@ function restoreFlagToBase(flagTeam, cause = "reset") {
   flagStatus[flagTeam] = 0;
   flagCarriers[flagTeam] = null;
   updateFlagStand(flagTeam, getTeamData(flagTeam).safeStandId);
-  if (process.env.CW_BOT_DEBUG === "1") {
-    console.log(`[cw_flag] restore ${flagTeam} (${cause})`);
-  }
 }
 
 function carryFlag(player, flagTeam) {
@@ -333,9 +329,6 @@ function carryFlag(player, flagTeam) {
   flagHeldSince.set(player, Date.now());
   player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(getTeamData(flagTeam).bannerId, 1));
   refreshPlayerAppearance(player, true);
-  if (process.env.CW_BOT_DEBUG === "1") {
-    console.log(`[cw_flag] carry ${flagTeam} by ${player.getUsername?.()}`);
-  }
 }
 
 function isSteppingStone(tile) {
@@ -397,10 +390,6 @@ function placeDroppedFlag(flagTeam, player, dropLocation) {
   }
   flagStatus[flagTeam] = 2;
   flagCarriers[flagTeam] = null;
-  if (process.env.CW_BOT_DEBUG === "1") {
-    const tile = getLocationTile(dropLocation);
-    console.log(`[cw_flag] drop ${flagTeam} by ${player.getUsername?.()} at ${tile.x},${tile.y},${tile.z}`);
-  }
   const dropped = new core.GameObject(
     getTeamData(flagTeam).droppedFlagObjectId,
     dropLocation.clone(),
@@ -435,8 +424,7 @@ function clearStrayDroppedFlags() {
 /** Stones and blocked rock patches return any flag; catapult corners return the carrier's own. */
 function dropCarriedFlag(player) {
   // The equipment is authoritative for live carries; the tracked carrier covers deaths
-  // whose item processing stripped the banner before this ran (bot deaths are handled
-  // by the bot loot system, which removes the banner without emitting an item drop).
+  // whose item processing stripped the banner before this ran.
   const carriedFlagTeam = getCarriedFlagTeam(player) ?? carriedTeamOf(player);
   if (!carriedFlagTeam) {
     return;
@@ -511,9 +499,8 @@ function queuedPlayers(teamId) {
 }
 
 /**
- * Players waiting on each team. Anyone queued for removal (an abandoned practice's bots, logged out but not yet
- * deregistered) has left: counting them kept the lobby looking busy, so the next human got no empty-lobby prompt and
- * the old practice flag stuck to their match.
+ * Players waiting on each team. Anyone queued for removal (logged out but not yet deregistered) has left and is not
+ * counted.
  */
 function queueCounts() {
   const { SARADOMIN, ZAMORAK } = data.TEAM;
@@ -565,10 +552,7 @@ function beginStartCountdown() {
     return;
   }
   phase = PHASE.STARTING;
-  const hasBots = Object.values(data.TEAM).some((teamId) =>
-    queuedPlayers(teamId).some((player) => player.getAttribute(BOT_KEY) === true));
-  const seconds = hasBots ? data.BOT_START_COUNTDOWN_SECONDS : data.START_COUNTDOWN_SECONDS;
-  startTask = new core.CountdownTask(data.START_TASK_KEY, secondsToTicks(seconds), startGame);
+  startTask = new core.CountdownTask(data.START_TASK_KEY, secondsToTicks(data.START_COUNTDOWN_SECONDS), startGame);
   TaskManager.submit(startTask);
 }
 
@@ -591,9 +575,7 @@ function rewardPlayer(player) {
   const own = score[teamId];
   const other = score[opposingTeam(teamId)];
   const result = own === other ? "Tie game!" : own > other ? "You won the game." : "You lost the game.";
-  if (player.getAttribute(BOT_KEY) !== true) {
-    api.emitCustomEvent("castlewars:player-result", { player, result: own === other ? "tie" : own > other ? "win" : "loss" });
-  }
+  api.emitCustomEvent("castlewars:player-result", { player, result: own === other ? "tie" : own > other ? "win" : "loss" });
   const started = participationStarted.get(player);
   if (started == null || World.getProcessCycle() - started < secondsToTicks(data.REWARD_MINIMUM_SECONDS)) {
     player.sendMessage("You must play at least 15 minutes to receive Castle Wars rewards.");
@@ -610,7 +592,7 @@ function rewardPlayer(player) {
     return;
   }
   const plaudits = { player, amount: tickets, allow: true, commit: null };
-  if (player.getAttribute(BOT_KEY) !== true && !player.isPlayerBot()) api.emitCustomEvent("castlewars:reward-plaudits", plaudits);
+  api.emitCustomEvent("castlewars:reward-plaudits", plaudits);
   if (!plaudits.allow) {
     player.sendMessage("You cannot hold any more Castle Wars plaudits.");
     return;
@@ -630,11 +612,6 @@ function returnToLobby(player, message = null) {
   // A carrier leaving by the exit portal or the idle kick drops the flag where they stand, before the move: the area's
   // own leave hook runs after it, and dropped it in the lobby, where no one can pick it up.
   dropCarriedFlag(player);
-  if (player.getAttribute(BOT_KEY) === true) {
-    player.getForcedLogoutTimer().start(0);
-    player.requestLogout();
-    return;
-  }
   player.smartMove(data.LOBBY_TELEPORT, 4);
 }
 
@@ -655,25 +632,6 @@ function startGame() {
       closeOverlay(player);
       player.smartMove(getTeamData(teamId).startRoom, 3);
     }
-  }
-  // A bot that missed the waiting room (still walking, or queued late) would sit in the lobby
-  // for the whole match — and its presence then blocks the next empty-lobby prompt.
-  // One already queued for removal (logging out this tick) stays out, as in queuedPlayers.
-  const leaving = World.getRemovePlayerQueue();
-  for (const player of [...(game.lobbyArea?.getPlayers() ?? [])]) {
-    if (player.getAttribute(BOT_KEY) !== true || leaving.includes(player)) {
-      continue;
-    }
-    const teamId = getTeamId(player);
-    if (teamId == null) {
-      continue;
-    }
-    resetIdleTicks(player);
-    chargeBracelet(player);
-    api.emitCustomEvent("castlewars:started-player", { player });
-    player.setAttribute(TRANSITION_KEY, true);
-    closeOverlay(player);
-    player.moveTo(getTeamData(teamId).startRoom);
   }
   endTask = new core.CountdownTask(data.END_TASK_KEY, secondsToTicks(data.GAME_SECONDS), endGame);
   TaskManager.submit(endTask);
@@ -733,13 +691,6 @@ function updateFlagHint(player) {
     flagLocation = droppedFlagObjects[flagTeam].getLocation();
   }
   if (!flagLocation) {
-    if (
-      flagStatus[flagTeam] !== 0 &&
-      process.env.CW_BOT_DEBUG === "1" &&
-      player.getUsername?.() === process.env.CW_BOT_DEBUG_USER
-    ) {
-      console.log(`[cw_hint] ${player.getUsername?.()} flag=${flagTeam} out (status=${flagStatus[flagTeam]}) but no carrier found`);
-    }
     if (hintState.has(player)) {
       hintState.delete(player);
       sender.clearHintArrow();
@@ -760,30 +711,19 @@ function updateFlagHint(player) {
       // A little above the flag's tile, on its own plane: a client on another floor must not draw it.
       sender.sendPositionalHint(flagLocation, 2, FLAG_HINT_HEIGHT, flagLocation.getZ());
     }
-    if (process.env.CW_BOT_DEBUG === "1" && player.getUsername?.() === process.env.CW_BOT_DEBUG_USER) {
-      console.log(`[cw_hint] ${player.getUsername?.()} flag=${flagTeam} at ${key}`);
-    }
   }
 }
 
 function clearFlagHints() {
-  let cleared = 0;
   for (const player of hintState.keys()) {
     player.getPacketSender?.()?.clearHintArrow?.();
-    cleared += 1;
   }
   hintState.clear();
-  if (process.env.CW_BOT_DEBUG === "1" && cleared > 0) {
-    console.log(`[cw_hint] clearFlagHints cleared=${cleared}`);
-  }
 }
 
 /** One lightweight task for the whole match; it stops with the phase and clears on the way out. */
 function startFlagHints() {
   stopFlagHints();
-  if (process.env.CW_BOT_DEBUG === "1") {
-    console.log("[cw_hint] task started");
-  }
   // Every tick, not every other: a walking carrier must not drag the arrow a tile behind.
   const task = new core.Task(1);
   task.execute = () => {
@@ -832,24 +772,13 @@ function endGame() {
     player.getPacketSender().sendPlayerOption(data.TAKE_FROM_OPTION_SLOT, "", false);
     returnToLobby(player);
   }
-  // Bots that missed the start sit in the lobby or a waiting room instead of the game area;
-  // log them out here too or they squat the next lobby (and its prompt).
-  for (const area of [game.lobbyArea, ...Object.values(game.waitingAreas ?? {})].filter(Boolean)) {
-    for (const player of [...area.getPlayers()]) {
-      if (player.getAttribute(BOT_KEY) === true) {
-        clearCastleWarsItems(player);
-        setTeamId(player, null);
-        returnToLobby(player);
-      }
-    }
-  }
   resetMatchState();
   phase = PHASE.IDLE;
 }
 
 /**
- * The scoreboard's team win: the side ahead, when a real (non-bot) player of that side is still
- * in the game at the end. A bot-only game, or one whose leading side has left, is no team's win.
+ * The scoreboard's team win: the side ahead, when a player of that side is still in the game at
+ * the end. One whose leading side has left is no team's win.
  */
 function recordWinner() {
   const { SARADOMIN, ZAMORAK } = data.TEAM;
@@ -857,7 +786,7 @@ function recordWinner() {
     return;
   }
   const team = score[SARADOMIN] > score[ZAMORAK] ? SARADOMIN : ZAMORAK;
-  if (getTeamMembersInGame(team).some((player) => player.getAttribute(BOT_KEY) !== true)) {
+  if (getTeamMembersInGame(team).length > 0) {
     api.emitCustomEvent("castlewars:game-won", { team });
   }
 }
@@ -871,33 +800,6 @@ function checkTeamsRemain() {
   if (game.gameArea.getPlayers().length < 2 || getTeamMembersInGame(SARADOMIN).length === 0 || getTeamMembersInGame(ZAMORAK).length === 0) {
     endGame();
   }
-}
-
-/**
- * Dev-seeded bots only exist for real players. Once no real player is left in the lobby, a
- * waiting room or the game, the bots log out; an active bot-only match ends instead of running
- * out the clock.
- */
-function releaseSeededBots() {
-  const waitingAreas = Object.values(game.waitingAreas ?? {});
-  const areas = [game.lobbyArea, ...waitingAreas, game.gameArea].filter(Boolean);
-  if (areas.some((area) => area.getPlayers().some((player) => player.getAttribute(BOT_KEY) !== true))) {
-    return false;
-  }
-  if (phase === PHASE.ACTIVE) {
-    endGame();
-    return true;
-  }
-  let released = false;
-  for (const area of [game.lobbyArea, ...waitingAreas].filter(Boolean)) {
-    for (const bot of [...area.getPlayers()]) {
-      if (bot.getAttribute(BOT_KEY) === true) {
-        returnToLobby(bot);
-        released = true;
-      }
-    }
-  }
-  return released;
 }
 
 function later(ticks, callback) {
@@ -928,7 +830,6 @@ module.exports = function createCastleWarsGame(registry) {
     TEAM: data.TEAM,
     TEAM_VARBIT: data.TEAM_VARBIT,
     PHASE,
-    BOT_KEY,
     TRANSITION_KEY,
     IDLE_TICKS_KEY,
     AreaManager,
@@ -988,7 +889,6 @@ module.exports = function createCastleWarsGame(registry) {
     checkTeamsRemain,
     startParticipation,
     endGame,
-    releaseSeededBots,
     resetMatchState,
     returnToLobby,
     later,

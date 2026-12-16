@@ -12,9 +12,10 @@
  * Hazelmere's scroll, Invasion plans and Lumber order, and The Hand in the Sand's Bert's and Sandy's
  * rotas (long scroll) use the Wiki transcript text; no capture of those reads exists. Reading changes nothing in the inventory.
  */
-const { openBook, openLongScroll, bookPagesFromSpreads, registerQuestWidgets } = require("../quests/QuestRuntime");
+const { openBook, openIndexedBook, openLongScroll, bookPagesFromSpreads, registerQuestWidgets } = require("../quests/QuestRuntime");
 const books = require("./data/reading-books.json");
 const scrolls = require("./data/reading-scrolls.json");
+const indexedBooks = require("./data/reading-indexed-books.json");
 
 const READING_BOOKS = Object.entries(books)
   .filter(([name]) => !name.startsWith("_"))
@@ -22,6 +23,11 @@ const READING_BOOKS = Object.entries(books)
 const READING_SCROLLS = Object.entries(scrolls)
   .filter(([name]) => !name.startsWith("_"))
   .map(([name, entry]) => ({ name, ...entry }));
+
+/** The indexed books (680), with a contents page: the Cocktail guide (rsprox recording, every page turned). */
+const INDEXED_BOOKS = Object.entries(indexedBooks)
+  .filter(([name]) => !name.startsWith("_"))
+  .map(([name, { title, spreads, index }]) => ({ name, title, spreads, spreadOf: (entry) => index[entry] }));
 
 /** A handwritten scroll: every line component is written, blanks too, then it opens (rsprox 391 tick 4736). */
 function openHandwriting(api, player, { interface: gameval, lines }) {
@@ -45,10 +51,14 @@ module.exports = {
   members: true,
   READING_BOOKS,
   READING_SCROLLS,
+  INDEXED_BOOKS,
   register(api) {
     registerQuestWidgets(api);
     for (const book of READING_BOOKS) {
       api.onItemAction(book.name, { Read: ({ player }) => openBook(player, book.title, book.pages) });
+    }
+    for (const { name, title, spreads, spreadOf } of INDEXED_BOOKS) {
+      api.onItemAction(name, { Read: ({ player }) => openIndexedBook(player, { title, spreads, spreadOf, reading: true }) });
     }
     for (const scroll of READING_SCROLLS) api.onItemAction(scroll.name, { Read: readScroll(api, scroll) });
   },

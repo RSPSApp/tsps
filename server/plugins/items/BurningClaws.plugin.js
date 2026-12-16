@@ -3,7 +3,7 @@
  * rev 235 tick 78): using one Burning claw on another plays human_crafting_bone_claws and synth
  * sound 2694 (delay 8) on the click. The Wiki's Creation entry lists 4 ticks, so the pair is swapped
  * for Burning claws 4 ticks later (both recordings, on Leagues/Grid Master worlds, swap on the click
- * tick; on a conflict this project follows the Wiki), if both claws are still in their slots, and
+ * tick; on a conflict this project then followed the Wiki, before #7980), if both claws are still in their slots, and
  * an objectbox shows the claws with "You bring the two claws together and combine them.". The
  * claws land in the first free slot once both claws are gone (slot 4 of 4/5 in 1756, slot 6 of
  * 14/18 in 3327). No skill is needed (Wiki: Burning claws). A claw used on its own slot does

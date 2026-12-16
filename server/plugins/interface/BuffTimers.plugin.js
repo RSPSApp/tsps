@@ -339,7 +339,7 @@ function syncEffects(player) {
 }
 
 function sync(player, force = false) {
-  if (!player || player.isPlayerBot?.()) return;
+  if (!player) return;
   const state = getState(player);
   const prior = force ? undefined : states.get(player);
   states.set(player, state);
@@ -373,7 +373,7 @@ function login({ player }) {
 
 function tick({ player }) {
   sync(player);
-  if (player && !player.isPlayerBot?.()) {
+  if (player) {
     syncAmmoBuff(player);
     syncAntifireBuff(player);
   }

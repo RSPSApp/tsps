@@ -1,0 +1,93 @@
+{
+ "_source": "Quest journal (questjournal 119) as the revision 243 capture TheBirdsAndTheWasps (local 1002658) sends it, one snapshot per stage it was opened at; the key is varbit baw (10992), tick the recording tick.",
+ "recorded": {
+  "10": {
+   "tick": 169,
+   "lines": [
+    "@qj_normal@I spoke to @qj_highlight@Farmer Bea@qj_normal@ south west of the @qj_highlight@Digsite@qj_normal@ and agreed to",
+    "@qj_highlight@@qj_normal@help her set up her @qj_highlight@Bee Farm@qj_normal@. To do so, I need to head to the",
+    "@qj_normal@@qj_highlight@@qj_highlight@Grand Exchange@qj_normal@ in @qj_highlight@Varrock@qj_normal@ and collect some @qj_highlight@Bees@qj_normal@ from a @qj_highlight@Bee",
+    "@qj_normal@@qj_highlight@Dealer@qj_normal@ there. I should be able to find him near the east",
+    "@qj_highlight@@qj_normal@entrance to the @qj_highlight@Exchange@qj_normal@."
+   ]
+  },
+  "15": {
+   "tick": 314,
+   "lines": [
+    "<str>I spoke to Farmer Bea south west of the Digsite and agreed to",
+    "<str>help her set up her Bee Farm.",
+    "@qj_normal@At @qj_highlight@Bea's@qj_normal@ request, I travelled to the @qj_highlight@Grand Exchange@qj_normal@ in @qj_highlight@Varrock@qj_normal@",
+    "@qj_highlight@@qj_normal@and collected some @qj_highlight@Bees@qj_normal@ from a @qj_highlight@Bee Dealer@qj_normal@ there. I should",
+    "@qj_highlight@@qj_normal@carefully transport them back to @qj_highlight@Bea@qj_normal@."
+   ]
+  },
+  "25": {
+   "tick": 816,
+   "lines": [
+    "<str>I spoke to Farmer Bea south west of the Digsite and agreed to",
+    "<str>help her set up her Bee Farm.",
+    "<str>The bee dealer gave me a box of bees. I should transport",
+    "<str>them safely back to Farmer Bea at her farm west of The",
+    "<str>Digsite.",
+    "<str>At Bea's request, I travelled to the Grand Exchange in Varrock",
+    "<str>and collected some Bees from a Bee Dealer there. I then",
+    "<str>carefully delivered them to Bea. However, upon taking them to",
+    "<str>her hives, we discovered them to actually be Wasps.",
+    "@qj_highlight@Bea@qj_normal@ asked me to thin down the number of @qj_highlight@Wasps@qj_normal@ by catching",
+    "@qj_highlight@@qj_normal@50 of them and bringing her back proof. If needed, @qj_highlight@Bea@qj_normal@ has a",
+    "@qj_highlight@@qj_normal@crate of equipment that I can use for catching them."
+   ]
+  },
+  "35": {
+   "tick": 1225,
+   "lines": [
+    "<str>I spoke to Farmer Bea south west of the Digsite and agreed to",
+    "<str>help her set up her Bee Farm.",
+    "<str>The bee dealer gave me a box of bees. I should transport",
+    "<str>them safely back to Farmer Bea at her farm west of The",
+    "<str>Digsite.",
+    "<str>At Bea's request, I travelled to the Grand Exchange in Varrock",
+    "<str>and collected some Bees from a Bee Dealer there. I then",
+    "<str>carefully delivered them to Bea. However, upon taking them to",
+    "<str>her hives, we discovered them to actually be Wasps.",
+    "<str>Bea asked me to thin down the number of Wasps by catching",
+    "<str>50 of them. I did so and gathered 50 Wasp Stings in the",
+    "<str>process. However, the infestation of Wasps lured some",
+    "<str>Honey Buzzards to the area.",
+    "@qj_highlight@Bea@qj_normal@ asked me to thin down the number of @qj_highlight@Honey Buzzards@qj_normal@ by",
+    "@qj_highlight@@qj_normal@catching at least 5 of them and collecting 50 of their",
+    "@qj_highlight@@qj_normal@feathers. If needed, @qj_highlight@Bea@qj_normal@ can give me some equipment that I",
+    "@qj_highlight@@qj_normal@can use for catching them."
+   ]
+  },
+  "45": {
+   "tick": 1634,
+   "lines": [
+    "<str>I spoke to Farmer Bea south west of the Digsite and agreed to",
+    "<str>help her set up her Bee Farm.",
+    "<str>The bee dealer gave me a box of bees. I should transport",
+    "<str>them safely back to Farmer Bea at her farm west of The",
+    "<str>Digsite.",
+    "<str>At Bea's request, I travelled to the Grand Exchange in Varrock",
+    "<str>and collected some Bees from a Bee Dealer there. I then",
+    "<str>carefully delivered them to Bea. However, upon taking them to",
+    "<str>her hives, we discovered them to actually be Wasps.",
+    "<str>Bea asked me to thin down the number of Wasps by catching",
+    "<str>50 of them. I did so and gathered 50 Wasp Stings in the",
+    "<str>process. However, the infestation of Wasps lured some",
+    "<str>Honey Buzzards to the area.",
+    "<str>Bea asked me to thin down the number of Honey Buzzards by",
+    "<str>catching at least 5 of them and collecting 50 of their",
+    "<str>feathers. With that done, Bea once again attempted to move",
+    "<str>some Bees into her hives. However, it seems the Bee Dealer",
+    "<str>lied for a second time. The end result was that there were two",
+    "<str>different types of Wasps and two different types of Honey",
+    "<str>Buzzard preying on them.",
+    "@qj_normal@To make the best out of a bad situation, @qj_highlight@Bea@qj_normal@ asked me to see",
+    "@qj_highlight@@qj_normal@if I could make anything out of the @qj_highlight@Wasp Stings@qj_normal@ and @qj_highlight@Feathers@qj_normal@ I",
+    "@qj_highlight@@qj_normal@gathered. I was able to use them to make some @qj_highlight@Darts@qj_normal@. I should",
+    "@qj_highlight@@qj_normal@make 50 in total and then show them to @qj_highlight@Bea@qj_normal@."
+   ]
+  }
+ }
+}

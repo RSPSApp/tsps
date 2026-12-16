@@ -1002,8 +1002,8 @@ test("a failed native H.A.M. attempt retries; an optional lockpick improves the 
   assert.deepEqual(animations, [537]);
   // Normal capture 3199: 2402 on click T13124, again with 537 at T13125.
   assert.deepEqual(sounds, [sound(2402), sound(2402)]);
-  nativeTicks(player, 7);
-  assert.equal(thievingXp(player), 0, "no outcome before the nine-tick attempt");
+  nativeTicks(player, 5);
+  assert.equal(thievingXp(player), 0, "no outcome before the seven-tick attempt ends");
   nativeTicks(player, 1);
   assert.equal(thievingXp(player), 0.5);
   assert.equal(player.getPacketSender().getVarbit(235), 0);
@@ -1013,7 +1013,9 @@ test("a failed native H.A.M. attempt retries; an optional lockpick improves the 
   player.getInventory().add(new core.Item(core.ItemIdentifiers.LOCKPICK, 1), false);
   nativeTicks(player, 1);
   assert.deepEqual(sounds, [sound(2402), sound(2402), sound(2581), sound(2402)], "one sound with the automatic retry animation");
-  nativeTicks(player, 8);
+  nativeTicks(player, 5);
+  assert.deepEqual(animations, [537, 536, 537], "the second attempt takes seven ticks too");
+  nativeTicks(player, 1);
   assert.deepEqual(animations, [537, 536, 537, 536]);
   assert.equal(player.getPacketSender().getVarbit(235), 1);
   assert.equal(thievingXp(player), 0.5, "the 3.8 XP waits a tick after the pick");

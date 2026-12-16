@@ -8,7 +8,7 @@
  * offers Sinew (cooking.json `sinew`, recordings 89 and 1749). See docs/cooking.md.
  */
 const Common = require("./Common.Cooking");
-const { pauseForLevelUp, actionInterval } = require("../SkillActions");
+const { pauseForLevelUp, actionInterval, actionExperience, giveBonusItem } = require("../SkillActions");
 
 /** Ticks from the choice (or the arrival) to the first food, then to the second, then each after. */
 const FIRST_COOK_TICKS = 2;
@@ -277,9 +277,21 @@ function successChance(player, cookable, objectId, cooker, location) {
   return 1 - burnChance / 100;
 }
 
-/** The roll, as before: a roll at or above the burn chance cooks the food (a roll of 0 burns anything that can burn). */
+function isRegularFood(player, cookable) {
+  if (cookable.duringQuest || cookable.gnomeTutorial || cookable.alwaysBurns || cookedAmount(cookable) !== 1
+      || untrainedKarambwan(player, cookable)) return false;
+  const product = Common.core.CacheDefinitions.getItem(cookable.cooked);
+  return product?.isTradable && product.inventoryActions.includes("Eat");
+}
+
+/** A roll at or above the burn chance cooks the food. */
 function isSuccess(player, cookable, objectId, cooker, location, random = Math.random) {
-  return random() >= 1 - successChance(player, cookable, objectId, cooker, location);
+  const burnChance = 1 - successChance(player, cookable, objectId, cooker, location);
+  if (burnChance <= 0 || !isRegularFood(player, cookable)) return random() >= burnChance;
+  const request = { player, burnChance };
+  Common.api.emitCustomEvent("cooking:burn-chance", request);
+  const adjusted = Number.isFinite(request.burnChance) ? Math.max(0, Math.min(1, request.burnChance)) : burnChance;
+  return random() >= adjusted;
 }
 
 const activeSessions = new Map();
@@ -725,10 +737,19 @@ function cookOne(player, session) {
     inventory.deleteAtSlot(rawSlot, 1);
     session.selected = null;
   }
+  // A raw cooked from a stack frees no slot, so a burn with a full inventory has nowhere to put the burnt item (it was
+  // deleted, raw and all). A food that spills (`spillCooked`) drops it to the floor below; any other puts the raw back,
+  // as a success with no room does.
+  if ((burnRequest.burn || cookable.alwaysBurns) && !cookable.spillCooked && typeof inventory.getAddableAmount === "function"
+    && inventory.getAddableAmount(new Item(session.cookable.burnt, 1)) === 0) {
+    inventory.addItem(rawRestore);
+    return;
+  }
   if (!burnRequest.burn && !cookable.alwaysBurns) {
     const output = new Item(cookable.cooked, cookedAmount(cookable));
     const noRoom = typeof inventory.getAddableAmount === "function" && inventory.getAddableAmount(output) === 0;
-    // Swamp paste with no room drops to the ground (`spillCooked`): raw paste left in its stack frees no slot.
+    // Swamp paste and karambwanji with no room drop to the ground (`spillCooked`): a raw left in its stack frees no
+    // slot. Wiki (Karambwanji): fish "that do not fit in the inventory will automatically fall to the floor."
     const spilled = noRoom && cookable.spillCooked;
     if (noRoom && !spilled) {
       inventory.addItem(rawRestore);
@@ -767,15 +788,29 @@ function cookOne(player, session) {
       objectId: session.objectId,
       objectLocation: session.location,
     });
-    Common.addXp(player, cookable.xp);
+    const regularFood = isRegularFood(player, cookable);
+    Common.addXp(player, regularFood ? actionExperience(Common.api, player, "COOKING", cookable.cooked, cookable.xp) : cookable.xp);
     Common.api.emitCustomEvent("skills:produced", { player, skill: Skill.COOKING, itemId: cookable.cooked, amount, xp: cookable.xp, kind: "cook" });
+    if (regularFood && !spilled) {
+      if (session.cooker === "fire" && !rawRestore.isPresetItem() && !rawRestore.isUntradeable() && !rawRestore.isUnbankable()) {
+        Common.api.emitCustomEvent("cooking:recover-ingredient", { player, item: rawRestore });
+      }
+      if (giveBonusItem(Common.api, player, "COOKING", cookable.cooked)) Common.spam(player, "You cook an extra portion.");
+    }
   } else if (cookable.failsWithoutBurning) {
     // Wiki (Drunk dragon): "sometimes no experience is gained" until 38 Cooking, but "you will always
     // receive a finished drunk dragon": the item, no XP, no burn line (none is recorded for it).
     player.getInventory().addItem(new Item(session.cookable.burnt, 1));
     countCook(player, false);
   } else {
-    player.getInventory().addItem(new Item(session.cookable.burnt, 1));
+    // A food that spills drops its burnt item with no room too, as its cooked one does (karambwanji ashes: the Wiki
+    // names only the fish, so the ashes are inferred).
+    const burnt = new Item(session.cookable.burnt, 1);
+    if (cookable.spillCooked && typeof inventory.getAddableAmount === "function" && inventory.getAddableAmount(burnt) === 0) {
+      inventory.forceAdd(player, burnt);
+    } else {
+      inventory.addItem(burnt);
+    }
     if (cookable.returnOnBurn && cookable.returnItem !== undefined) giveBack(player, cookable);
     // "cooking:burnt" { player, rawId, itemId }: the food burnt (a league's "Burn Some Food").
     Common.api.emitCustomEvent("cooking:burnt", { player, rawId: session.cookable.raw, itemId: session.cookable.burnt });

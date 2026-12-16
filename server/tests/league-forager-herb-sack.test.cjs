@@ -1,10 +1,6 @@
 // Run after `yarn build`: node --test tests/league-forager-herb-sack.test.cjs
 // Friendly Forager's pouch shares its herbs with a herb sack the player carries (Wiki: Friendly Forager, "functions as a
 // silklined herb sack, and shares an inventory with it"); without a sack it keeps them on the player as before.
-// The production relics (docs/leagues.md): Production Prodigy (Trailblazer Reloaded), Production
-// Master and Friendly Forager (Raging Echoes). Each works for a character of its league who chose
-// it, and for nobody else: not a character of that league without it, not the other league's
-// character with the same slots, not a main character. Herblore's own herb lookup answers.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test, before, afterEach } = require("node:test");
@@ -173,6 +169,48 @@ test("Forager (Demonic Pacts): with a herb sack carried, finds go into the sack'
   assert.equal(inSack()[guam], 100, "capped at 100 in the shared store");
   assert.equal(player.getInventory().getAmount(guam), 5, "the rest stays in the inventory");
   assert.equal((player.getAttribute(FORAGER_STORE) ?? {})[guam], undefined, "not kept on the player");
+
+  // Check and the bank's/worn Empty Pouch read the sack too.
+  const said = [];
+  player.sendMessage = (text) => said.push(text);
+  itemActions.get("Forager's pouch").Check({ player });
+  assert.ok(said.some((line) => line.includes("100")), `Check lists the sack's 100 guam: ${said.join(" | ")}`);
+  item.setMetaValue("farming:stored", { [guam]: 3 });
+  itemActions.get("Forager's pouch")["Withdraw-all"]?.({ player });
+  assert.deepEqual(item.getMetaValue("farming:stored"), {}, "Withdraw-all empties the sack's store");
+  assert.equal(player.getInventory().getAmount(core.ItemDefinition.forId(guam).getNoteId()), 3);
+});
+
+const silkSack = (player, herbsIn) => {
+  const sack = sackId("Silklined herb sack");
+  player.getInventory().adds(sack, 1);
+  const item = player.getInventory().getItems().find((i) => i && i.getId() === sack);
+  item.setMetaValue("farming:stored", herbsIn);
+  return item;
+};
+
+test("Forager: the pouch's own herbs that don't fit in the sack stay on the player", () => {
+  const player = character("overflow", "league", FORAGER_VI, 6);
+  player.getInventory().adds(I.FORAGERS_POUCH, 1);
+  const guam = obj("unidentified_guam");
+  const item = silkSack(player, { [guam]: 60 });
+  player.setAttribute(FORAGER_STORE, { [guam]: 100 });
+  itemActions.get("Forager's pouch").Check({ player });
+  assert.deepEqual(item.getMetaValue("farming:stored"), { [guam]: 100 });
+  assert.deepEqual(player.getAttribute(FORAGER_STORE), { [guam]: 60 }, "the 60 over the cap are kept");
+});
+
+test("Forager: logging in with old pouch-item herbs does not copy the sack's herbs", () => {
+  const player = character("legacy", "league", FORAGER_VI, 6);
+  const guam = obj("unidentified_guam"), marrentill = obj("unidentified_marentill");
+  assert.ok(marrentill > 0);
+  player.getInventory().adds(I.FORAGERS_POUCH, 1);
+  player.getInventory().getItems().find((i) => i && i.getId() === I.FORAGERS_POUCH).setMetaValue(FORAGER_STORE, { [marrentill]: 5 });
+  const item = silkSack(player, { [guam]: 40 });
+  hooks.onPlayerLogin({ player, username: "legacy", isNewAccount: false, profile: "league" });
+  itemActions.get("Forager's pouch").Check({ player });
+  assert.deepEqual(item.getMetaValue("farming:stored"), { [guam]: 40, [marrentill]: 5 });
+  assert.deepEqual(player.getAttribute(FORAGER_STORE), {});
 });
 
 test("Forager: a player without the relic or a pouch keeps the herb sack untouched", () => {

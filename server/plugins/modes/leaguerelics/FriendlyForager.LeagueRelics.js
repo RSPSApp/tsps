@@ -61,7 +61,8 @@ function migrateItemMeta(player) {
   if (!player?.getInventory) return; // a login of another kind of player (the test harness's fakes have no inventory)
   const id = pouchId();
   const containers = [player.getInventory(), player.getEquipment(), ...(player.getBanks?.() ?? []).filter(Boolean)];
-  const contents = stored(player);
+  // The player's own store only: a carried sack's herbs stay in the sack (`stored` moves these in on the next read).
+  const contents = { ...(player.getAttribute(POUCH_STORE_ATTRIBUTE) ?? {}) };
   let moved = false;
   for (const item of containers.flatMap((container) => container.getItems())) {
     const old = item?.getId?.() === id ? item.getMetaValue?.(POUCH_STORE_ATTRIBUTE) : null;
@@ -95,11 +96,16 @@ function stored(player) {
   const mine = own && typeof own === "object" ? { ...own } : {};
   if (!sack) return mine;
   const shared = { ...(sack.getMetaValue(SACK_STORE_META) ?? {}) };
-  // Herbs found before a sack was carried move into it, up to the cap.
-  for (const [herb, amount] of Object.entries(mine)) shared[herb] = Math.min(herbCap(player), (shared[herb] ?? 0) + amount);
+  // Herbs found before a sack was carried move into it, up to the cap; what doesn't fit stays on the player.
+  const rest = {};
+  for (const [herb, amount] of Object.entries(mine)) {
+    const take = Math.min(amount, Math.max(0, herbCap(player) - (shared[herb] ?? 0)));
+    if (take > 0) shared[herb] = (shared[herb] ?? 0) + take;
+    if (amount > take) rest[herb] = amount - take;
+  }
   if (Object.keys(mine).length > 0) {
     sack.setMetaValue(SACK_STORE_META, shared);
-    player.setAttribute(POUCH_STORE_ATTRIBUTE, {});
+    player.setAttribute(POUCH_STORE_ATTRIBUTE, rest);
   }
   return shared;
 }

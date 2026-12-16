@@ -67,6 +67,8 @@ function setup({ mockRescueStatus = true, registerRecipeForDisaster = false } = 
       },
     },
     RegionManager: { blocked: () => false },
+    // At once: the cast and its ticks are tests/brother-tranquility.test.cjs's.
+    TeleportHandler: { teleport: (traveller, to) => traveller.moveTo(to) },
   };
 
   const api = new Proxy({
@@ -196,6 +198,9 @@ function setup({ mockRescueStatus = true, registerRecipeForDisaster = false } = 
     getUsername: () => 'qh728-q052',
     sendMessage: (message) => messages.push(message),
     isRegistered: () => true,
+    getHitpoints: () => 99,
+    isDyingReturn: () => false,
+    isTeleportingReturn: () => false,
     isPlayer: () => true,
     isPlayerBot: () => false,
   };
@@ -507,7 +512,8 @@ test('fresh stage 0 reaches the Barrelchest hand-in through the registered handl
   h.npc(N.BROTHER_TRANQUILITY, 'Talk-to');
   assert.equal(h.transcripts.at(-1).variant, 'post-quest-dialogue-talking-to-brother-tranquility');
   h.action('F6MVz8');
-  assert.equal(h.player.getLocation().getX(), 3681);
+  core.TaskManager.process();
+  assert.equal(h.player.getLocation().getX(), 3678, 'rsprox 3030 tick 5297');
   h.npc(N.BROTHER_TRANQUILITY, 'Talk-to');
   assert.equal(h.inventory.getAmount(I.BLESSED_LAMP), 1);
 });

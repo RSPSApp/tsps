@@ -1364,7 +1364,7 @@ that live reads the completion rather than the cape is inferred, as both changed
   is refused before it starts (ours).
 - **Total Recall** (Raging Echoes tier 6): the Crystal of Echoes' Save-memory keeps the place,
   Hitpoints (up to 127, as live), Prayer and special attack energy; Teleport-back returns there
-  from any Wilderness level and sets the three back; Check-memories says what is kept (ours). Not
+  from any Wilderness level and sets the three back; Save-memory says "Your Crystal of echoes stores a memory of your saved memory from <area>." with the region table's area name (rsprox, 659 lines, e.g. 1756 tick 288); Check-memories says what is kept (ours: the recordings' "You have a memory of teleporting from <area> stored in your Crystal of echoes.", 1836 tick 3502, is seen once with no action beside it, so its option is unknown). Not
   in an instance, nor underwater at Fossil Island. No cooldown; the memory outlasts death.
 - **Grimoire** (Raging Echoes tier 7): spells' area, quest and diary requirements are lifted
   (`magic:spell-unlocked`; here the Mage Arena's god spells without their 100 casts); the Prayer

@@ -40,7 +40,10 @@ function save(player) {
     prayer: player.getSkillManager().getCurrentLevel(core.Skill.PRAYER),
     special: player.getSpecialPercentage(),
   });
-  player.sendMessage(Common.message("recallSaved"));
+  // The area the memory is of, by the region table's own name (recordings: "Fremennik Province", "Kharidian Desert", "Ignore region" for a square no area names).
+  const where = { x: at.getX(), y: at.getY(), base: true, area: null, name: null };
+  Common.api.emitCustomEvent("league:area-at", where);
+  player.sendMessage(Common.message("recallSaved", { area: where.name ?? "Ignore region" }));
 }
 
 function memory(player) {

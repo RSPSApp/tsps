@@ -107,7 +107,7 @@
     "memoriesNothing": { "text": "The crystal has no memory of a teleport to take you back to.", "source": "ours" },
     "memoriesCooling": { "text": "The crystal is still recharging: {minutes} {unit} left.", "source": "ours" },
     "memoriesRub": { "text": "You rub the Crystal of memories and it takes you back to where you last teleported from.", "source": "ours" },
-    "recallSaved": { "text": "The crystal remembers this moment.", "source": "ours" },
+    "recallSaved": { "text": "Your Crystal of echoes stores a memory of your saved memory from <col=ff0000>{area}</col>.", "source": "rsprox Raging Echoes, 659 lines in 55+ recordings (1756 tick 288, 1839 tick 4001)" },
     "recallCannotSave": { "text": "The crystal can't remember this place.", "source": "ours" },
     "recallNothing": { "text": "The crystal remembers nothing yet.", "source": "ours" },
     "recallRub": { "text": "You rub the Crystal of echoes and it brings you back to a place you remember.", "source": "rsprox Grid Master worlds, rev 234 (3277)" },

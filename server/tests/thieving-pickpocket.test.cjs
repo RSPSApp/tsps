@@ -620,6 +620,21 @@ test('the dodgy necklace prevents a stun and uses a charge; the tenth crumbles i
     assert.equal(log.at(-1), 'Your dodgy necklace protects you. It then crumbles to dust.');
 });
 
+test('the dodgy necklace breaks from the inventory only, and the next one starts with 10 charges (issue 8081)', () => {
+    const { breakDodgyNecklace } = Pickpocket._test;
+    const necklace = { getId: () => I.DODGY_NECKLACE };
+    const slots = new Map([[5, necklace]]);
+    const who = player({ attributes: { 'thieving.dodgy-necklace-charges': 3 } });
+    who.getInventory = () => ({ get: (slot) => slots.get(slot) ?? null, deleteAtSlot: (slot) => slots.delete(slot) });
+    assert.equal(breakDodgyNecklace({ player: who, item: necklace, slot: 5, interfaceId: Equipment.INVENTORY_INTERFACE_ID }), false, 'worn: no Break');
+    assert.equal(slots.has(5), true);
+    log.length = 0;
+    breakDodgyNecklace({ player: who, item: necklace, slot: 5, interfaceId: 149 });
+    assert.equal(slots.has(5), false);
+    assert.equal(who.attrs.get('thieving.dodgy-necklace-charges'), 10);
+    assert.deepEqual(log, ['You break the necklace. Your next necklace will start with 10 charges.']);
+});
+
 test('gloves of silence wear out after 62 failed pickpockets', () => {
     const { wearOutGloves } = Pickpocket._test;
     const who = player({ worn: { [Equipment.HANDS_SLOT]: I.GLOVES_OF_SILENCE } });

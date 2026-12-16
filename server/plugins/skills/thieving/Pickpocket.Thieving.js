@@ -368,6 +368,17 @@ function checkDodgyNecklace({ player }) {
   player.sendMessage(`Your dodgy necklace has ${charges} charge${charges === 1 ? "" : "s"} left.`);
 }
 
+/** Inventory Break (Wiki options; its update history adds it): the necklace goes, the next one starts with all 10. */
+function breakDodgyNecklace({ player, item, slot, interfaceId }) {
+  const id = core.ItemIdentifiers.DODGY_NECKLACE;
+  if (item?.getId?.() !== id || interfaceId === core.Equipment.INVENTORY_INTERFACE_ID) return false;
+  const inventory = player.getInventory();
+  if (inventory.get(slot)?.getId?.() !== id) return false;
+  inventory.deleteAtSlot(slot, 1);
+  player.setAttribute(DODGY_NECKLACE_ATTRIBUTE, DODGY_NECKLACE_CHARGES);
+  player.sendMessage(`You break the necklace. Your next necklace will start with ${DODGY_NECKLACE_CHARGES} charges.`);
+}
+
 function wearOutGloves(player) {
   if (wornName(player, core.Equipment.HANDS_SLOT) !== "gloves of silence") return;
   const failures = (Number(player.getAttribute(GLOVES_OF_SILENCE_ATTRIBUTE)) || 0) + 1;
@@ -787,7 +798,7 @@ function register(api) {
   for (const target of TARGETS.filter((t) => t.option)) {
     for (const name of target.npcs) api.onNpcInteraction(name, { [target.option]: pickpocket });
   }
-  api.onItemAction("Dodgy necklace", { Check: checkDodgyNecklace });
+  api.onItemAction("Dodgy necklace", { Check: checkDodgyNecklace, Break: breakDodgyNecklace });
   api.onItemAction("Gloves of silence", { Check: checkGloves });
 }
 
@@ -797,5 +808,5 @@ module.exports = {
   POUCH_COINS,
   TARGETS,
   targetFor,
-  _test: { addRogueSetText, stunHits, stunDeathSkipsRetribution, pickpocket, successChance, rollLoot, dropBoost, giveLoot, lootLine, targetFor, messageName, dodgyNecklaceProtects, wearOutGloves, checkGloves, checkDodgyNecklace, rateOf },
+  _test: { addRogueSetText, stunHits, stunDeathSkipsRetribution, pickpocket, successChance, rollLoot, dropBoost, giveLoot, lootLine, targetFor, messageName, dodgyNecklaceProtects, wearOutGloves, checkGloves, checkDodgyNecklace, breakDodgyNecklace, rateOf },
 };

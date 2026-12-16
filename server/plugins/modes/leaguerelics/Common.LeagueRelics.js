@@ -40,13 +40,13 @@ function gridPerks(player) {
   return Array.isArray(query.keys) ? query.keys : null;
 }
 
-/** The league whose per-league effect settings apply: the character's, or Grid Master's. */
 /** Whether a league's character loses this item on death: Trailblazer (2020)'s axe, pickaxe and harpoon (`infernalGathering.destroyOnDeath`). */
 function destroyedOnDeath(type, itemId) {
   const gathering = data.effects.infernalGathering;
   return gathering.destroyOnDeath.includes(type) && [gathering.axe, gathering.pickaxe, gathering.harpoon].includes(itemId);
 }
 
+/** The league whose per-league effect settings apply: the character's, or Grid Master's. */
 function effectLeague(player) {
   return leagueOf(player) ?? (gridPerks(player) ? GRID_EFFECT_LEAGUE : null);
 }

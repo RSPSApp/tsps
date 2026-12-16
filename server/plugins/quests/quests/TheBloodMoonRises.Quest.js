@@ -8039,7 +8039,7 @@ module.exports = function registerTheBloodMoonRises(api) {
 
   function syncHuntGroundItems(event) {
     const player = event?.player ?? event;
-    if (!player || player.isPlayerBot?.() === true ||
+    if (!player ||
       ![STAGE.ESCAPE, STAGE.BLOOD_HUNT].includes(stage(player))) return;
     const hunt = player.getAttribute(HUNT_ATTRIBUTE) ?? {};
     const manager = api.getItemOnGroundManager();

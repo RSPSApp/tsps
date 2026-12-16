@@ -671,7 +671,22 @@ export class SceneRaycaster {
         const fromDy = stepped && movedY > 0 ? LOC_SEARCH_RANGE : -LOC_SEARCH_RANGE;
         const toDy = stepped && movedY < 0 ? -LOC_SEARCH_RANGE : LOC_SEARCH_RANGE;
 
+        // A map square's locs are packed per level: ids (and type/rotations) for tile i at
+        // offsets[i]..offsets[i + 1]. A raycast visits ~800 anchors, most with locs that cannot
+        // be interacted with, so it reads the packed arrays rather than having the getters copy
+        // each anchor's ids and type/rotations into an array. A map that replaces the getters
+        // (or holds no packed arrays) is read through them.
+        const packedOffsets = !Object.prototype.hasOwnProperty.call(map, "getLocIdsAtLocal")
+            ? map.tileLocOffsetsByLevel
+            : undefined;
+        const packedIds = packedOffsets ? map.tileLocIdsByLevel : undefined;
+        const packedTypeRots = packedOffsets ? map.tileLocTypeRotByLevel : undefined;
+
         for (let level = startPlane; level < endPlane; level++) {
+            const offsets = packedIds && level < packedOffsets!.length ? packedOffsets![level] : undefined;
+            const ids = offsets ? packedIds![level] : undefined;
+            const levelTypeRots = offsets ? packedTypeRots?.[level] : undefined;
+            const usePacked = !!offsets && !!ids;
             for (let anchorDx = fromDx; anchorDx <= toDx; anchorDx++) {
                 for (let anchorDy = fromDy; anchorDy <= toDy; anchorDy++) {
                     const anchorLocalX = localX + anchorDx;
@@ -691,28 +706,45 @@ export class SceneRaycaster {
                         visitedAnchors[key] = 1;
                     }
 
-                    const locIds = map.getLocIdsAtLocal(level, anchorLocalX, anchorLocalY);
-                    if (!locIds || locIds.length === 0) continue;
-                    const locTypeRots = map.getLocTypeRotsAtLocal(
-                        level,
-                        anchorLocalX,
-                        anchorLocalY,
-                    );
+                    // The anchor's locs: packed[start..end), or the getters' arrays from 0.
+                    let start = 0;
+                    let end = 0;
+                    let locIds: ArrayLike<number> | undefined;
+                    let locTypeRots: ArrayLike<number> | undefined;
+                    if (usePacked) {
+                        const idx = anchorLocalY * mapTileSpan + anchorLocalX;
+                        start = offsets![idx] | 0;
+                        end = offsets![idx + 1] | 0;
+                        if (end <= start) continue;
+                        locIds = ids;
+                        // As getLocTypeRotsAtLocal: misaligned type/rotations read as none.
+                        locTypeRots = levelTypeRots && ids!.length >= end && levelTypeRots.length >= end
+                            ? levelTypeRots
+                            : undefined;
+                    } else {
+                        locIds = map.getLocIdsAtLocal(level, anchorLocalX, anchorLocalY);
+                        if (!locIds || locIds.length === 0) continue;
+                        end = locIds.length;
+                    }
 
                     const anchorWorldX = baseX + anchorLocalX;
                     const anchorWorldY = baseY + anchorLocalY;
 
-                    for (let locIndex = 0; locIndex < locIds.length; locIndex++) {
-                        const locId = locIds[locIndex] | 0;
+                    for (let slot = start; slot < end; slot++) {
+                        const locId = locIds![slot] | 0;
                         // Loc id 0 is a real loc (Dwarf Cannon's remains multiloc).
                         if (!(locId >= 0)) continue;
                         const locType = this.getResolvedLocType(locId, resolvedLocTypes);
                         if (!locType || (!roofHover && !this.isLocTypeInteractive(locType) &&
                             !getMapWarpActions(locId, anchorWorldX, anchorWorldY, level))) continue;
 
+                        // Type/rotations are fetched only for an anchor with a loc worth testing.
+                        if (!usePacked && locTypeRots === undefined) {
+                            locTypeRots = map.getLocTypeRotsAtLocal(level, anchorLocalX, anchorLocalY);
+                        }
                         const packedTypeRot =
-                            locIndex < locTypeRots.length
-                                ? locTypeRots[locIndex] | 0
+                            locTypeRots && slot < (usePacked ? end : locTypeRots.length)
+                                ? locTypeRots[slot] | 0
                                 : LocModelType.NORMAL;
                         const { modelType, rawRotation, modelRotation } =
                             this.decodeLocModelTypeRotation(packedTypeRot);
@@ -749,9 +781,11 @@ export class SceneRaycaster {
                         if (rawType === LocModelType.WALL_DECORATION_OUTSIDE || diagonalOffset) {
                             // Match SceneBuilder's wall decoration placement.
                             let displacement = 16;
-                            const wallIndex = locTypeRots.findIndex((packed) => (packed & 0x3f) <= LocModelType.WALL_RECT_CORNER);
-                            if (wallIndex >= 0) {
-                                displacement = this.osrsClient.locTypeLoader.load(locIds[wallIndex]).decorDisplacement;
+                            for (let wall = start; locTypeRots && wall < (usePacked ? end : locTypeRots.length); wall++) {
+                                if ((locTypeRots[wall] & 0x3f) <= LocModelType.WALL_RECT_CORNER) {
+                                    displacement = this.osrsClient.locTypeLoader.load(locIds![wall]).decorDisplacement;
+                                    break;
+                                }
                             }
                             if (diagonalOffset) displacement = (displacement / 2) | 0;
                             entityX += displacement * (diagonalOffset ? [1, -1, -1, 1] : [1, 0, -1, 0])[rawRotation];

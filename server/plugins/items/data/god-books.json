@@ -1,0 +1,41 @@
+{
+  "_source": "Item ids and the sequence ids are from the cache. Messages, menu, timing and the 25% special energy cost are from an rsprox recording of the Armadyl and Zaros books (pages added in order and out of order, a repeated page, another god's page, the completing page, Check and every Preach passage). The passage texts are the Wiki's transcripts of each god book; the recording matches the Armadyl and Zaros lines except that it gives the last Wedding Ceremony line a leading ~, which the Wiki transcript does not have and which is not reproduced. 'pages' are the four page items, in order; Zaros pages are named 'Ancient page'.",
+  "gods": {
+    "Saradomin": { "bookName": "Holy book", "damaged": 3839, "complete": 3840, "pages": [3827, 3828, 3829, 3830], "pageName": "Saradomin page", "preachSequence": 1335,
+      "passages": {
+        "Wedding Ceremony": ["In the name of Saradomin,", "Protector of us all,", "I now join you in the eyes of Saradomin."],
+        "Last Rites": ["Thy cause was false, thy skills did lack;", "See you in Lumbridge when you get back."],
+        "Blessings": ["Go in peace in the name of Saradomin;", "May his glory shine upon you like the sun."],
+        "Preach": ["The currency of goodness is honour;", "It retains its value through scarcity.", "This is Saradomin's wisdom."] } },
+    "Zamorak": { "bookName": "Unholy book", "damaged": 3841, "complete": 3842, "pages": [3831, 3832, 3833, 3834], "pageName": "Zamorak page", "preachSequence": 1336,
+      "passages": {
+        "Wedding Ceremony": ["Two great warriors, joined by hand,", "to spread destruction across the land.", "In Zamorak's name, now two are one."],
+        "Last Rites": ["The weak deserve to die,", "So the strong may flourish.", "This is the creed of Zamorak."],
+        "Blessings": ["May your bloodthirst never be sated,", "and may all your battles be glorious.", "Zamorak bring you strength."],
+        "Preach": ["There is no opinion that cannot be proven true...", "by crushing those who choose to disagree with it.", "Zamorak give me strength!"] } },
+    "Guthix": { "bookName": "Book of Balance", "damaged": 3843, "complete": 3844, "pages": [3835, 3836, 3837, 3838], "pageName": "Guthix page", "preachSequence": 1337,
+      "passages": {
+        "Wedding Ceremony": ["Light and dark, day and night,", "Balance arises from contrast.", "I unify thee in the name of Guthix."],
+        "Last Rites": ["Thy death was not in vain,", "for it brought some balance to the world.", "May Guthix bring you rest."],
+        "Blessings": ["May you walk the path, and never fall,", "for Guthix walks beside thee on thy journey.", "May Guthix bring you peace."],
+        "Preach": ["The trees, the earth, the sky, the waters;", "All play their part upon this land.", "May Guthix bring you balance."] } },
+    "Bandos": { "bookName": "Book of War", "damaged": 12607, "complete": 12608, "pages": [12613, 12614, 12615, 12616], "pageName": "Bandos page", "preachSequence": 7153,
+      "passages": {
+        "Wedding Ceremony": ["Big High War God want great warriors.", "Because you can make more...", "I bind you in Big High War God name."],
+        "Last Rites": ["You not worthy of Big High War God;", "You die too easy."],
+        "Blessings": ["Big High War God make you strong...", "so you smash enemies."],
+        "Preach": ["War is best, peace is for weak.", "If you not worthy of Big High War God...", "you get made dead soon."] } },
+    "Armadyl": { "bookName": "Book of Law", "damaged": 12609, "complete": 12610, "pages": [12617, 12618, 12619, 12620], "pageName": "Armadyl page", "preachSequence": 7154,
+      "passages": {
+        "Wedding Ceremony": ["As ye vow to be at peace with each other...", "and to uphold high values of morality and friendship...", "I now pronounce you united in the law of Armadyl."],
+        "Last Rites": ["Thou didst fight true...", "but the foe was too great.", "May thy return be as swift as the flight of Armadyl."],
+        "Blessings": ["For thy task is lawful...", "May the blessing of Armadyl be upon thee."],
+        "Preach": ["Peace shall bring thee wisdom;", "Wisdom shall bring thee peace.", "This is the law of Armadyl."] } },
+    "Zaros": { "bookName": "Book of Darkness", "damaged": 12611, "complete": 12612, "pages": [12621, 12622, 12623, 12624], "pageName": "Ancient page", "preachSequence": 7155,
+      "passages": {
+        "Wedding Ceremony": ["Ye faithful and loyal to the Great Lord...", "May ye together succeed in your deeds.", "Ye are now joined by the greatest power."],
+        "Last Rites": ["Thy faith faltered, no power could save thee.", "Like the Great Lord, one day you shall rise again."],
+        "Blessings": ["By day or night, in defeat or victory...", "the power of the Great Lord be with thee."],
+        "Preach": ["Follower of the Great Lord be relieved:", "One day your loyalty will be rewarded.", "Power to the Great Lord!"] } }
+  }
+}

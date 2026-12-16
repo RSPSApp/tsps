@@ -197,6 +197,42 @@ test("Inspect refuses missing requirements, and is absent before the feast and a
   assert.ok(councilLoc(rescued, council[2]));
 });
 
+const sirAmik = { id: 12345, at: [1865, 5345, 0], stand: [1866, 5345, 0] };
+const questOf = key => QuestRuntime.getRegisteredQuests().find(q => q.key === key);
+
+/** The Legends' Quest prerequisites and access to the Kharazi Jungle. */
+function completeLegendsPrerequisites(p) {
+  for (const key of ["family_crest", "heroes_quest", "lost_city", "merlins_crystal", "shield_of_arrav",
+    "dragon_slayer_i", "shilo_village", "jungle_potion", "druidic_ritual", "underground_pass",
+    "biohazard", "plague_city", "waterfall_quest"]) questOf(key).setStage(p, questOf(key).completionValue);
+  questOf("legends_quest").setStage(p, 5);
+}
+
+test("Inspect on Sir Amik refuses without the quest points or the Legends' prerequisites and starts no other quest", async t => {
+  for (const [label, points, legends] of [["106 quest points", 106, true], ["no Legends' prerequisites", 107, false]]) {
+    const f = councilActor(t);
+    if (legends) completeLegendsPrerequisites(f.p);
+    f.p.setAttribute("quest.points", points);
+    await inspectGuest(f, sirAmik);
+    assert.ok(f.messages.includes("You need 107 quest points, the Legends' Quest prerequisites and access to the Kharazi Jungle before helping Sir Amik."), `${label}: ${JSON.stringify(f.messages)}`);
+    assert.equal(f.p.getDialogueManager().getCurrent(), undefined, label);
+    assert.ok(!f.p.getAttribute("recipe-for-disaster:amik-state"), `${label}: the rescue is not started`);
+    assert.equal(questOf("recruitment_drive").getStage(f.p), 0, label);
+  }
+});
+
+test("Inspect on Sir Amik with the requirements plays his transcript's start and starts the rescue", async t => {
+  const f = councilActor(t);
+  completeLegendsPrerequisites(f.p);
+  f.p.setAttribute("quest.points", 107);
+  await inspectGuest(f, sirAmik);
+  const lines = await readCouncil(f);
+  assert.match(lines[0] ?? "", /To protect this noble knight/);
+  assert.equal(f.p.getAttribute("recipe-for-disaster:amik-state"), 1);
+  assert.ok(!f.messages.some(text => text.includes("Legends' Quest")), JSON.stringify(f.messages));
+  assert.equal(questOf("recruitment_drive").getStage(f.p), 0);
+});
+
 test("real food use on a frozen loc consumes once and removes only its owner's rescued guests", async t => {
   const f = councilActor(t), other = councilActor(t);
   const secondOwnerObject = councilLoc(other, council[0]);

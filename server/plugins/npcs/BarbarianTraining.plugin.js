@@ -180,7 +180,7 @@ function answerBarehand(request) {
  */
 function stockVisible(event) {
   if (!event?.player || event.shopName !== ALCHEMY_SHOP) return;
-  if (event.itemId !== core.ItemIdentifiers.PEARL_BARBARIAN_ROD || event.player.isPlayerBot?.()) return;
+  if (event.itemId !== core.ItemIdentifiers.PEARL_BARBARIAN_ROD) return;
   if (state(event.player).fishingRod !== TOLD) event.visible = false;
 }
 

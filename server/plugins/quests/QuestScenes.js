@@ -348,15 +348,16 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
 
   /**
    * A second rebuild_region inside one scene: the owner moves to `at` in a new copy and the old copy goes with its actors
-   * and locs (live drops them with the rebuild); the scene plays on with its tasks, rules and exit.
+   * and locs (live drops them with the rebuild); the scene plays on with its tasks, rules and exit. `bounds`: the new
+   * copy's playable box, when it copies another part of the map (the old one's otherwise).
    */
-  function swap(scene, instance, at) {
+  function swap(scene, instance, at, bounds = null) {
     const player = scene.owner;
     const old = instanceOf(scene);
     if (!old || scenes.get(player) !== scene) return null;
     for (const npc of scene.actors.splice(0)) if (npc?.isRegistered?.()) api.removeNpc(npc);
     scene.locs.length = 0;
-    const copy = newCopy(player, old.bounds, instance);
+    const copy = newCopy(player, bounds ?? old.bounds, instance);
     // Set first, so leaving the old copy is not the scene's end (postLeave checks scene.area).
     scene.area = copy;
     if (player.getArea?.() === old) old.leave(player, false);

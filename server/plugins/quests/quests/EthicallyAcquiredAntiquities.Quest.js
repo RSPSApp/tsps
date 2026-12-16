@@ -1425,7 +1425,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
 
   /** Mirrors the side flags. Older saves set the diadem early; it returns only on completion. */
   function syncSideVarbits({ player }) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const complete = quest.isComplete(player);
     if (hasFlag(player, BIT_DIADEM) !== complete) {
       player.setAttribute(FLAGS_ATTRIBUTE, complete ? flags(player) | BIT_DIADEM : flags(player) & ~BIT_DIADEM);

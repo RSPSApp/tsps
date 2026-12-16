@@ -1074,7 +1074,7 @@ module.exports = function registerHazeelCultQuest(api) {
 
   /** Hazeel allies retain their living contacts; killed Alomone and arrested Jones do not return. */
   function ensureQuestNpcs(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     if (cerilMurdered(player)) removeTracked(player, "ceril");
     else spawnTracked(player, "ceril", NpcIdentifiers.CERIL_CARNILLEAN, CERIL_TILE);
     // Capture 106134: Clivet leaves on the raft [17543] and is not in the cave again.

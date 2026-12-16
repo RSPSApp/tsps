@@ -4,21 +4,35 @@
 
 When behaviour is unclear, resolve in this order:
 
-1. **OSRS Wiki** - gameplay intent, drop tables, requirements, mechanics:
+1. **Live recordings** - rsprox captures of live OSRS (below, [Packet captures](#packet-captures)):
+   what the game actually sent, tick by tick. Where one covers the behaviour, it wins, if it is
+   from the mode whose content it is (a normal world for main-game content, a league world for
+   that league's) and no later update listed on the Wiki (its Changes / Update history) changed
+   that behaviour. A recording from another mode, or from before such an update, ranks below
+   the Wiki.
+2. **OSRS Wiki** - gameplay intent, drop tables, requirements, mechanics:
    <https://oldschool.runescape.wiki/> (see also
    [Category:Game mechanics](https://oldschool.runescape.wiki/w/Category:Game_mechanics))
-2. **osrs-docs** - engine-level mechanics the Wiki omits: collision, pathing, update masks,
+3. **osrs-docs** - engine-level mechanics the Wiki omits: collision, pathing, update masks,
    client/server internals: <https://osrs-docs.com/>
-3. **osrsindex** - ids, definitions, cross-referenced cache data: <https://osrsindex.com/>
-4. **OpenRune** - cache formats, tooling, definition layouts: <https://openrune.dev/>
-5. **RuneLite** - client-side truth. Packet/opcode shapes, `gameval` id constants
+4. **osrsindex** - ids, definitions, cross-referenced cache data: <https://osrsindex.com/>
+5. **OpenRune** - cache formats, tooling, definition layouts: <https://openrune.dev/>
+6. **RuneLite** - client-side truth. Packet/opcode shapes, `gameval` id constants
    (`InterfaceID`, `VarbitID`, `VarPlayerID`, `ItemID`), and how the real client reacts to
    what the server sends.
-6. **This server's own cache** - the final authority on ids and interface layout, read with
+7. **This server's own cache** - the final authority on ids and interface layout, read with
    the dump scripts in [cache.md](cache.md).
 
 If a source conflicts with the cache in `server/caches`, the cache wins - it is what the
-client actually loads. If sources conflict on behaviour, prefer the Wiki.
+client actually loads. If sources conflict on behaviour, follow the live recording and note the
+difference in the PR: the recording's id, tick, revision and world type, and the Wiki text it
+contradicts. The Wiki
+fills what no recording covers.
+
+Existing choices that followed the Wiki over a recording (the "recorded difference" notes in
+`docs/` and plugin headers) are not reopened wholesale: change one to the recording when its
+content is next worked on. Feature docs that say this project prefers the Wiki describe the rule
+before this change, not the current one.
 
 Do not cite another private server as justification. If a behaviour can only be found in
 RSPS code, say so explicitly in the PR so it can be checked.
@@ -32,21 +46,21 @@ every captured id against the cache - live may be a newer revision than `server/
 
 ## Pinned cache research reference
 
-Use [Joshua-F/osrs-dumps at 853150e3f75e1463391b470f98caf5d3bf796339](https://github.com/Joshua-F/osrs-dumps/tree/853150e3f75e1463391b470f98caf5d3bf796339)
+Use [Joshua-F/osrs-dumps at 3744a6e25912a2802d3f98cbe1caecac66aa4687](https://github.com/Joshua-F/osrs-dumps/tree/3744a6e25912a2802d3f98cbe1caecac66aa4687)
 for readable client scripts, interface layouts and named cache definitions. This
-2026-11-03 revision 242 snapshot (with its gamevals) matches `server/target.txt` (`osrs-242_2026-11-03`).
-Its [snapshot commit](https://github.com/Joshua-F/osrs-dumps/commit/853150e3f75e1463391b470f98caf5d3bf796339)
-identifies [OpenRS2 cache 2757](https://archive.openrs2.org/caches/runescape/2757) as its source.
+2026-12-09 revision 243 snapshot (with its gamevals) matches `server/target.txt` (`osrs-243_2026-12-09`).
+Its [snapshot commit](https://github.com/Joshua-F/osrs-dumps/commit/3744a6e25912a2802d3f98cbe1caecac66aa4687)
+identifies [OpenRS2 cache 2796](https://archive.openrs2.org/caches/runescape/2796) as its source.
 
-- [script/](https://github.com/Joshua-F/osrs-dumps/tree/853150e3f75e1463391b470f98caf5d3bf796339/script):
+- [script/](https://github.com/Joshua-F/osrs-dumps/tree/3744a6e25912a2802d3f98cbe1caecac66aa4687/script):
   readable CS2 control flow, script arguments and varp/varbit dependencies.
-- [interface/](https://github.com/Joshua-F/osrs-dumps/tree/853150e3f75e1463391b470f98caf5d3bf796339/interface):
+- [interface/](https://github.com/Joshua-F/osrs-dumps/tree/3744a6e25912a2802d3f98cbe1caecac66aa4687/interface):
   component layouts, on-load scripts and event listeners.
-- [config/](https://github.com/Joshua-F/osrs-dumps/tree/853150e3f75e1463391b470f98caf5d3bf796339/config)
-  and [symbols/](https://github.com/Joshua-F/osrs-dumps/tree/853150e3f75e1463391b470f98caf5d3bf796339/symbols):
+- [config/](https://github.com/Joshua-F/osrs-dumps/tree/3744a6e25912a2802d3f98cbe1caecac66aa4687/config)
+  and [symbols/](https://github.com/Joshua-F/osrs-dumps/tree/3744a6e25912a2802d3f98cbe1caecac66aa4687/symbols):
   definitions, enums, database rows and name-to-id mappings.
 
-For example, [adventurepath_init](https://github.com/Joshua-F/osrs-dumps/blob/853150e3f75e1463391b470f98caf5d3bf796339/script/%5Bclientscript%2Cadventurepath_init%5D.cs2)
+For example, [adventurepath_init](https://github.com/Joshua-F/osrs-dumps/blob/3744a6e25912a2802d3f98cbe1caecac66aa4687/script/%5Bclientscript%2Cadventurepath_init%5D.cs2)
 shows how selected path/task variables restore the journal and trigger redraws.
 Use these dumps alongside `yarn dump:cs2`, `dump:widget` and `dump:enum`; confirm ids
 and layouts against the active local cache. Client scripts do not establish server

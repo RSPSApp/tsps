@@ -22289,11 +22289,14 @@
           "implementedIn": [
             "server/plugins/minigames/BarbarianAssault.plugin.js",
             "server/plugins/minigames/barbarianassault/Data.BarbarianAssault.js",
+            "server/plugins/minigames/barbarianassault/Gambles.BarbarianAssault.js",
             "server/plugins/minigames/barbarianassault/Items.BarbarianAssault.js",
             "server/plugins/minigames/barbarianassault/Lobby.BarbarianAssault.js",
             "server/plugins/minigames/barbarianassault/Match.BarbarianAssault.js",
             "server/plugins/minigames/barbarianassault/Points.BarbarianAssault.js",
+            "server/plugins/minigames/barbarianassault/Rewards.BarbarianAssault.js",
             "server/plugins/minigames/barbarianassault/Shop.BarbarianAssault.js",
+            "server/tests/barbarian-assault-rewards.test.cjs",
             "server/tests/barbarian-assault.test.cjs",
             "docs/barbarian-assault.md"
           ],
@@ -22301,7 +22304,8 @@
             "Main 281766303 (2 November 2026): #1737 implements the five-player lobby, four roles, ten waves, Queen omega-egg chain, horn/HUD, Honour Points, role upgrades, rewards and exit cleanup. #1895 makes shops, upgrades and high gambles spend the same per-role balances and prevents duplicate Queen awards. Entry, match lifecycle and rewards are complete. Arena mechanics remain partial: launcher targeting uses a nearest-target object action instead of the native turret interface, and the plugin does not respawn repair logs/hammer.",
             "Main 3b61a15a8 (6 November 2026): #2477 Credit supported Kandarin Diary gameplay tasks; #2544 Finish sixteen remaining Kandarin Diary gameplay tasks; #2569 Accept Imcando hammers for Barbarian Assault trap repairs. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4368 Pets: follow into areas that only refuse dropping a pet; only a barsFollowers area keeps them out. #3948 Hardcore Worlds: world type, Death's Office start, death choice, Escape crystal.",
-            "2026-11-24, main 74609edfe: Activity chat-channels and minigame group sizes cover the lobby (https://github.com/RSPSApp/tsps/pull/4817); the north wall's repair supplies respawn (https://github.com/RSPSApp/tsps/pull/5884); the last arena arrow fires without a run-out line (https://github.com/RSPSApp/tsps/pull/5469). Arena mechanics remains in-progress per its earlier notes. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: Activity chat-channels and minigame group sizes cover the lobby (https://github.com/RSPSApp/tsps/pull/4817); the north wall's repair supplies respawn (https://github.com/RSPSApp/tsps/pull/5884); the last arena arrow fires without a run-out line (https://github.com/RSPSApp/tsps/pull/5469). Arena mechanics remains in-progress per its earlier notes. Existing task statuses are unchanged.",
+            "2026-12-16, https://github.com/RSPSApp/tsps/pull/8010 (https://github.com/RSPSApp/tsps/issues/7979): Commander Connad's Get-rewards, and \"Can I trade some of my points?\" in his conversation, open the cache's reward shop (interface 491). Its low, medium and high gambles cost 200, 400 or 500 Honour Points from one role the player picks and need wave 3, wave 6 or a Queen kill. Each rolls its tier's 32-row table (https://oldschool.runescape.wiki/w/Barbarian_Assault/Gambles?oldid=15338353); the high gamble also rolls a dragon med helm and a dragon chainbody at 1/16,000 each, an elite clue at 1/15 and the pet at 1/1000. Connad then shows the item won and the tier's gamble count (https://oldschool.runescape.wiki/w/Transcript:Commander_Connad?oldid=15123652). The other rows level up a role, buy the penance items with points from every role, or buy the granite body with coins after a Queen kill. The player's wave is saved from matches and goes back to 1 after wave 10 (https://oldschool.runescape.wiki/w/Honour_points?oldid=15300924); Connad's wave reset also puts it back to 1. Verified by server/tests/barbarian-assault-rewards.test.cjs and server/tests/barbarian-assault.test.cjs, and in game on a local server through the agent MCP and the browser client (results in the PR). Limitations: the pet and the two 1/16,000 rares were forced only in tests; no capture of interface 491's packets was available, so the events the server accepts from it (op 1 on a row and on Accept) come from the interface's own options, and the refusal lines are ours. Task statuses are unchanged."
           ],
           "taskDetails": [
             {

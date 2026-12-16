@@ -162,7 +162,7 @@ function newState() {
     messages: [], client: emptyClientLog(),
     animatedAt: -Infinity, consumed: null, vengeanceCastAt: -Infinity, vengeanceSpentAt: -Infinity,
     // The SDK's mirror.
-    chat: [], chatSeen: 0, chatSerial: 0,
+    chat: [], chatSeen: 0, chatSerial: 0, senderCalls: 0,
     // Ground-item stacks the client was sent (Frames.PlayerSdk: GROUND_ITEMS, GROUND_ITEMS_DELTA), by stack id.
     ground: new Map(),
     // The scene the client was sent (Scene.PlayerSdk: the players, NPCs, locs and boats in view, its map and its own tile).
@@ -199,6 +199,10 @@ function track(player, World) {
   if (typeof session?.addFrameTap === "function") {
     session.addFrameTap((frame) => {
       try {
+        // A chat line sent past the sender's recorded methods (a friends chat, clan or private line content sends as a raw
+        // frame) is read from the frame itself, as the client reads every line; one a recorded method sent is already kept.
+        const line = state.senderCalls === 0 ? Frames.decodeChat(frame) : null;
+        if (line) { state.recordChatFrame?.(line); return true; }
         return Frames.applyGround(state, frame) || Scene.apply(state.scene, frame);
       } catch (error) {
         if (error instanceof Error) error.message += ` (frame opcode ${frame[0]}, ${frame.length} bytes, after ${state.scene.syncs} decoded syncs)`;
@@ -224,6 +228,12 @@ function track(player, World) {
   const chat = (entry) => {
     state.chatSerial += 1;
     push(state.chat, { serial: state.chatSerial, tick: tick(), ...entry }, MAX_CHAT);
+  };
+  state.recordChatFrame = ({ kind, chatType, text, from, channel, fromIndex }) => {
+    if (kind === "game" || kind === "typed") push(state.messages, text, MAX_MESSAGES);
+    if (kind === "game" && !from) chat({ type: "game", from: null, text });
+    else if (kind === "game" || kind === "typed") chat({ type: "typed", chatType, from, text });
+    else chat({ type: kind, chatType, from, fromIndex, ...(channel ? { channel } : {}), text });
   };
   const event = (method, args) => {
     state.eventSerial += 1;
@@ -392,6 +402,7 @@ function track(player, World) {
     const legacyMount = method === "sendSubInterface";
     sender[method] = (...args) => {
       if (legacyMount) legacyMountCalls.push({ pending: true });
+      state.senderCalls += 1;
       try {
         record?.(...args);
         while (state.client.interfaces.length > MAX_MESSAGES) state.client.interfaces.shift();
@@ -399,6 +410,7 @@ function track(player, World) {
         if (logged) event(method, args);
         return original(...args);
       } finally {
+        state.senderCalls -= 1;
         if (legacyMount) legacyMountCalls.pop();
       }
     };

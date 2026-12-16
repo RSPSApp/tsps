@@ -706,7 +706,6 @@ class PlayerSDK {
    */
   findPath(x, y, { exact = false } = {}) {
     const p = this.player();
-    const { RegionManager } = this.core;
     const from = this.#here();
     const destination = { x, y, z: from.z };
     const doors = new Map();
@@ -718,7 +717,7 @@ class PlayerSDK {
     const plan = planRoute({
       from, to: { x, y },
       ...(exact ? { goalReach: 0, exactOnly: true } : {}),
-      getFlag: (fx, fy, fz) => RegionManager.getClipping(fx, fy, fz, null),
+      getFlag: require("./ClientCollision.PlayerSdk").flagsFor(p, this.core), // the client's map: its scene's, the cache's beyond
       isDoor: (dx, dy, dz) => doorsAt(dx, dy, dz).length > 0,
     });
     if (!plan) return { result: "no-route", from, destination, waypoints: [] };
@@ -850,6 +849,10 @@ class PlayerSDK {
   #dispatch(message) {
     if (!message || typeof message.type !== "string") throw new Error("send needs a client message with a type");
     if (SESSION_MESSAGES.has(message.type)) throw new Error(`${message.type} is a session message, not player input`);
+    // A client's message is bytes: every number in it is a whole number a packet field can carry. One no client could
+    // send (a fraction, NaN, past 32 bits) is refused here; the handlers check the rest, as they do a client's.
+    const unsendable = wireless(message);
+    if (unsendable) throw new Error(`${message.type}: ${unsendable} is not a value a client's packet can carry`);
     const p = this.player();
     // A server bot gets a client input queue the first time the SDK drives it.
     if (p.isPlayerBot?.() === true) this.core.attachBotInput?.(p);
@@ -1496,6 +1499,21 @@ const SESSION_MESSAGES = new Set([
   "login", "login_forget", "handshake", "hello", "ping", "raw",
   "character_select", "character_create", "character_delete",
 ]);
+
+/** The first value in a message no packet field could carry (`"amount = 1.5"`), or null. Fields are at most 32 bits. */
+function wireless(value, at = "") {
+  if (typeof value === "number") {
+    return Number.isInteger(value) && value >= -0x80000000 && value <= 0xffffffff ? null : `${at || "a number"} = ${value}`;
+  }
+  if (typeof value === "bigint") return `${at || "a number"} = ${value}`;
+  if (value && typeof value === "object") {
+    for (const [key, inner] of Object.entries(value)) {
+      const found = wireless(inner, at ? `${at}.${key}` : key);
+      if (found) return found;
+    }
+  }
+  return null;
+}
 
 let prayerNameCache = null;
 /** Every prayer id PrayerHandler names, as "Protect from Melee"-style names. */

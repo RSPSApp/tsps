@@ -68,10 +68,14 @@ function createTravel(core) {
 
   // Missing map squares are off the map, not open floor.
   const regions = new Map();
-  const getFlag = (x, y, z) => {
-    const region = (x >> 6) * 256 + (y >> 6);
-    if (!regions.has(region)) regions.set(region, RegionManager.getRegion(x, y) !== undefined);
-    return regions.get(region) ? RegionManager.getClipping(x, y, z, null) : BLOCKED;
+  // Collision as the player's client knows it: its scene's, and the cache map's beyond (ClientCollision).
+  const flagsOf = (p) => {
+    const known = require("./ClientCollision.PlayerSdk").flagsFor(p, { RegionManager, World });
+    return (x, y, z) => {
+      const region = (x >> 6) * 256 + (y >> 6);
+      if (!regions.has(region)) regions.set(region, RegionManager.getRegion(x, y) !== undefined);
+      return regions.get(region) ? known(x, y, z) : BLOCKED;
+    };
   };
 
   // A closed door or gate on the map, for walls no transport row crosses.
@@ -111,6 +115,7 @@ function createTravel(core) {
 
   const plan = (p, goal, { exact, failed, ignoreRequirements }) => {
     const index = transports();
+    const getFlag = flagsOf(p);
     // Some annotations start on the blocked floor loc itself. Offer only a native reachable
     // approach to an Open-first multiloc, leaving all other routing edges untouched.
     const approachCache = new Map();

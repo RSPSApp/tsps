@@ -122,8 +122,9 @@ function sayKillDeathRatio({ player }) {
   return true;
 }
 
+/** Any player, a bot included: a bot's kills and deaths follow the player rules (the repeat-kill guard applies to all). */
 function isEligibleKillstreakPlayer(player) {
-  return player?.isPlayer?.() === true && player?.isPlayerBot?.() !== true;
+  return player?.isPlayer?.() === true;
 }
 
 function resolveColorTier(killstreak) {
@@ -215,16 +216,6 @@ function syncKillstreakGlow(player) {
 function formatThresholdAnnouncement(player, tier, streak) {
   const username = player?.getDisplayName?.() ?? "A player";
   return `@red@[Killstreak] @whi@${username} has reached ${tier.messageColorTag}${tier.label}@whi@ status with ${streak} kills in a row!`;
-}
-
-function shouldIncrementForBotKill(killer, victim) {
-  return (
-    isEligibleKillstreakPlayer(killer) &&
-    victim?.isPlayerBot?.() === true &&
-    killer !== victim &&
-    Wilderness.isIn?.(killer) === true &&
-    Wilderness.isIn?.(victim) === true
-  );
 }
 
 function updatePvpInterface(player) {
@@ -486,9 +477,7 @@ function playerDefeated({ killer, victim }) {
   const eligibility = { killer, victim, allow: true };
   pluginApi.emitCustomEvent("pvp:count-stats", eligibility);
   if (eligibility.allow === false) return;
-  const botKill = shouldIncrementForBotKill(killer, victim);
   const playerKill = isEligiblePlayerKill(killer, victim);
-  if (botKill) applyKillstreakProgressAndAnnouncements(killer);
   handleVictimDefeat(victim, { countDeath: playerKill });
   if (playerKill) handlePlayerKill(killer, victim);
 }

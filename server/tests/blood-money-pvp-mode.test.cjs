@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/blood-money-pvp-mode.test.cjs
 // Wiki (Blood money): a Deadman Mode currency. Here it is the PvP world's (PvpMode) currency: the PK shops only
-// price in it while Presets is on, so a regular world's Wilderness player and bot kills pay none (issue #3895).
+// price in it while Presets is on, so a regular world's Wilderness player and bot kills pay none (issue #3895). A bot is
+// a player here: its kill pays what a player's does, through KillStreaks (there is no bot-only payout).
 // Real Players and Inventories; only the network is stubbed.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -11,7 +12,6 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { Wilderness } = require("../dist/game/content/wilderness/Wilderness");
 const Presets = require("../plugins/modes/pvp/Presets.PvpMode");
-const DeathLoot = require("../plugins/bots/DeathLoot.Bots");
 
 let core, real, defeated;
 before(async () => {
@@ -23,7 +23,6 @@ before(async () => {
     emitCustomEvent: () => {},
   }, { get: (object, name) => object[name] ?? real[name] ?? (() => {}) });
   require("../plugins/combat/KillStreaks.plugin").register(api);
-  DeathLoot.initBotDeathLootCoreAccess(real);
 });
 
 let next = 0;
@@ -47,8 +46,7 @@ const money = (p) => p.getInventory().getAmount(core.ItemIdentifiers.BLOOD_MONEY
 
 function killBot(t, killer) {
   const bot = actor(t, { bot: true }).p;
-  DeathLoot.handleBotDeathItemDrop({ player: bot, killer, item: new core.Item(core.ItemIdentifiers.COINS, 1), dropEligible: false }, null);
-  DeathLoot.clearBotDeathLootPlan(bot);
+  defeated({ killer, victim: bot });
 }
 
 function killPlayer(t, killer) {
@@ -64,7 +62,7 @@ test("a regular world (PvpMode off) pays no blood money for Wilderness player or
   killBot(t, killer.p);
   assert.equal(money(killer.p), 0);
   assert.equal(killer.messages.some((m) => /blood money/i.test(m)), false, killer.messages.join("|"));
-  assert.equal(killer.p.getAttribute("pvp:killstreak"), 1, "the player kill still counts toward the streak");
+  assert.equal(killer.p.getAttribute("pvp:killstreak"), 2, "both kills count toward the streak: a bot is a player");
 });
 
 test("a PvP world (PvpMode on) still pays its blood money rewards", (t) => {
@@ -74,6 +72,6 @@ test("a PvP world (PvpMode on) still pays its blood money rewards", (t) => {
   killPlayer(t, killer.p);
   assert.equal(money(killer.p), 150, "base player-kill reward");
   killBot(t, killer.p);
-  assert.equal(money(killer.p), 300, "standard-profile bot reward");
+  assert.equal(money(killer.p), 300, "a bot's kill pays what a player's does");
   assert.ok(killer.messages.includes("You've received 150 blood money for that kill!"), killer.messages.join("|"));
 });

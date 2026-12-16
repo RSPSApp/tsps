@@ -54,4 +54,32 @@ function applyGround(state, frame) {
   return true;
 }
 
-module.exports = { applyGround, GROUND_ITEMS, GROUND_ITEMS_DELTA };
+const CHAT_MESSAGE = 120;
+/** The chat types a chat frame carries that the mirror names (the cache's chat types). */
+const CHAT_KINDS = { 0: "game", 3: "private", 6: "private_out", 9: "channel" };
+
+/**
+ * A chat line (CHAT_MESSAGE: text, chat type, from, channel prefix, the speaker's index), as the client decodes it, or null for
+ * another frame. `kind` is "private", "private_out" (one this player sent), "channel" (the friends chat), "clan" (any other line
+ * with a channel prefix: a clan's, a guest's, a group's), "game" or "typed" (a game line on another chat type).
+ */
+function decodeChat(frame) {
+  if (frame[0] !== CHAT_MESSAGE) return null;
+  const body = shortPayload(frame);
+  let at = 0;
+  const text = () => {
+    const end = body.indexOf(0, at);
+    const value = body.subarray(at, end < 0 ? body.length : end).toString("latin1");
+    at = end < 0 ? body.length : end + 1;
+    return value;
+  };
+  const line = text();
+  const chatType = body[at++];
+  const from = text();
+  const prefix = text();
+  const fromIndex = at + 2 <= body.length ? body.readUInt16BE(at) : 0xffff;
+  const kind = prefix && chatType !== 9 ? "clan" : (CHAT_KINDS[chatType] ?? "typed");
+  return { kind, chatType, text: line, from: from || null, channel: prefix || null, fromIndex: fromIndex === 0xffff ? -1 : fromIndex };
+}
+
+module.exports = { applyGround, decodeChat, GROUND_ITEMS, GROUND_ITEMS_DELTA, CHAT_MESSAGE };

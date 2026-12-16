@@ -505,6 +505,57 @@ export class RegionManager {
         return 0;
     }
 
+    /** Per region, this tick's overlay that undoes the world's shared runtime changes (see getMapClipping). */
+    private static readonly mapOverlays = new Map<number, { cycle: number; clips: Map<number, number> }>();
+
+    /**
+     * A tile's clipping from the cache map alone: what a client knows of a tile outside its scene, where it was
+     * never sent the world's changes (an opened door, a felled tree, a spawned fire). Inside a client's scene the
+     * live clipping is the same as the client's map, since every shared change there is sent to it
+     * (ObjectManager.onRegionChange). Private-area and player-owned objects are never in the shared clipping.
+     */
+    public static getMapClipping(x: number, y: number, height: number): number {
+        const regionId = RegionManager.regionIdForTile(x, y);
+        const cycle = World.getProcessCycle();
+        let overlay = RegionManager.mapOverlays.get(regionId);
+        if (!overlay || overlay.cycle !== cycle) {
+            overlay = { cycle, clips: RegionManager.buildMapOverlay(regionId) };
+            RegionManager.mapOverlays.set(regionId, overlay);
+        }
+        const key = ((height & 3) << 12) | ((x & 63) << 6) | (y & 63);
+        return overlay.clips.get(key) ?? RegionManager.getClipping(x, y, height, null);
+    }
+
+    /** The region's shared runtime objects taken out and the map objects they removed put back, on an overlay. */
+    private static buildMapOverlay(regionId: number): Map<number, number> {
+        const clips = new Map<number, number>();
+        const keyOf = (location: Location) =>
+            ((location.getZ() & 3) << 12) | ((location.getX() & 63) << 6) | (location.getY() & 63);
+        // The overlay is a private area's clip layer, so the server's own clipping rules write to it.
+        const layer = {
+            hasClip: (location: Location) => clips.has(keyOf(location)),
+            getClip: (location: Location) => clips.get(keyOf(location)) ?? 0,
+            setClip: (location: Location, value: number) => { clips.set(keyOf(location), value); },
+        } as unknown as PrivateArea;
+        const onLayer = (object: GameObject): GameObject => {
+            const copy = Object.create(object) as GameObject;
+            copy.getPrivateArea = () => layer;
+            return copy;
+        };
+        const regionX = regionId >> 8;
+        const regionY = regionId & 0xff;
+        const shared = (object: GameObject) => object != null && !object.getPrivateArea() && !object.getOwner()
+            && object.getLocation().getX() >> 6 === regionX && object.getLocation().getY() >> 6 === regionY;
+        // A stand-in for a map object (a door closed again) is the map's own state.
+        for (const object of ObjectManager.objectsInRegion(regionX, regionY)) {
+            if (shared(object) && !object.isBaseMap()) RegionManager.removeObjectClipping(onLayer(object));
+        }
+        for (const removed of World.getRemovedObjects()) {
+            if (shared(removed)) RegionManager.addObjectClipping(onLayer(removed));
+        }
+        return clips;
+    }
+
     public static wallExists(location: Location, area: PrivateArea, type: number) {
         const object = MapObjects.get(type, location, area);
         if (object) {

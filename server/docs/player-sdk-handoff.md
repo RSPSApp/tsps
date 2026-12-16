@@ -35,10 +35,14 @@ Written for an agent taking this over cold. Branch `feat/player-sdk` on the fork
 
 * **T1 done.** `docs/agents/bot-deployment.md` says what a bot hears. Bot-to-bot public chat works with no flag (a bot's own decoded player sync gives it a local list); the earlier failure in tests was `PlayerPunishment.IPMuted` throwing on a player with no host address. Test: `tests/player-sdk-client-options.test.cjs`.
 * **T2 not run** (needs a model credential). Unchanged from the text below the line, kept for whoever has one.
-* **T3 done.** Every read is decoded from the frames a client is sent (locs, instance tiles, boats, players and NPCs, the own tile) or is static; the debt ratchet is at 0 and `OPEN` in `tests/player-sdk-audit.test.cjs` is empty. What remains read from the server is listed with its reason in `docs/player-sdk.md`, "What is left" (handles, the mapLayer instance, the NPC map, the agent MCP and plan branches, the transport), with the known gaps (live clipping for routes; undecoded `REGION_REPLACEMENT*`, `LOC_ANIM`, `LOC_MERGE`, `MOVEMENT_POSITION`, `SOUND`; content that sends raw frames past the sender's chat record).
+* **T3 done.** Every read is decoded from the frames a client is sent (locs, instance tiles, boats, players and NPCs, the own tile) or is static; the debt ratchet is at 0 and `OPEN` in `tests/player-sdk-audit.test.cjs` is empty. What remains read from the server is listed with its reason in `docs/player-sdk.md`, "What is left" (handles, the mapLayer instance, the NPC map, the agent MCP and plan branches, the transport), with the known gaps (undecoded `REGION_REPLACEMENT*`, `LOC_ANIM`, `LOC_MERGE`, `MOVEMENT_POSITION`, `SOUND`; content that sends raw frames past the sender's chat record).
 * **Also fixed in the audit:** clicks are checked against what the client shows (an unshown loc option, hidden NPC/ground-item ops), multi-NPCs resolve from the client's varbits, gather picks the nearest tree by walk, not by straight line, `bot_plan` run of a saved plan no longer drops `setup`, a trade request reaches a bot as its `request` chat line, and a mirror that loses its place in the sync stream resyncs and logs once.
 * **T4:** walk, gather, dialogue and the admin-vs-client read checked live over the agent MCP; scene tests cover a teleport, a death and a relogin. PvP goldens re-recorded after the first-frame fix (a bot tracked before it had a world slot was synced as index 0 and never saw anyone). The broad subset passes except the known bank test; the full suite is still to run.
-* **T5 and T6 (next, same branch):** the plans below, agreed with the user on 2026-12-16.
+* **Clicks wait for the turn** (`sendNow` removed): a script's click is acted on at its player's turn, as a client's is (`tests/player-sdk-click-timing.test.cjs`).
+* **Routes on the client's map:** `ClientCollision.PlayerSdk.js` plans findPath, long routes and travel on the live clipping inside the client's scene and the cache map beyond it (`RegionManager.getMapClipping`).
+* **1:1 player parity:** every bot exception in content and core is gone (run energy, overheal, NPC aggression, the Wilderness teleport limit and level, ammunition, "I can't reach that!", trade hooks and accept delay); `tests/bot-player-parity.test.cjs` holds them. A raw `send` carries only values a packet can.
+* **T6 done:** a bot dies by the player route (DeathLoot and the dead death hooks removed; KillStreaks and LootKeys treat a bot as a player); `tests/bot-death-player-rules.test.cjs` compares 12 deaths with a player's.
+* **T5 (next, same branch):** the plan below, agreed with the user on 2026-12-16.
 
 ## T5: `sdk.llm` for scripts, `sdk.plan.brain` for plans (implementation plan)
 
@@ -121,7 +125,7 @@ Written for an agent taking this over cold. Branch `feat/player-sdk` on the fork
 - [ ] Write the docs. Report `API.md` size.
 - [ ] Live, dry run first: start the worktree server with `TSPS_LLM_PROVIDER=openai`, `TSPS_LLM_BASE_URL`, `TSPS_LLM_MODEL` for the user's Qwen server (values from the user, in the shell only), run `llm_chat_solo` on a bot with `dryRun`, then live; speak near it; say which model answered. Then the same with the Anthropic provider once a credential is available (T2).
 
-## T6: bots die by the player rules (implementation plan)
+## T6: bots die by the player rules (done; the plan as it was carried out)
 
 **Goal:** a bot's death follows the player route whoever kills it: items kept on death (risk, Protect Item, skull), untradeables, loot keys, graves, the drop going to the killer, blood money only through the player route.
 

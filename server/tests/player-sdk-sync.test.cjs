@@ -336,3 +336,73 @@ test("a bot that logs out and back in (a new player and session) is mirrored afr
   assert.notEqual(view, firstView, "a new login is a new client");
   assert.deepEqual(sceneTile(view.scene.players.get(again.getIndex())), tileOf(again));
 });
+
+test("a scene's changed locs do not outlive it: the client loads a new scene from the map, so the mirror drops what it was sent", () => {
+  const me = player(4, 4);
+  const view = ClientView.track(me, core.World);
+  const sentLoc = (x, y, id) => ({ getLocation: () => new core.Location(x, y, 0), getId: () => id, getType: () => 10, getFace: () => 0 });
+  const far = [{ x: 3093, y: 3493 }, { x: 3222, y: 3230 }, { x: 2964, y: 3378 }]; // Edgeville, Lumbridge, Falador
+  const failures = collectTapFailures(() => {
+    tick(2);
+    for (const [i, at] of far.entries()) {
+      me.getPacketSender().sendObject(sentLoc(me.getLocation().getX() + 1, me.getLocation().getY() + 1, 1276));
+      tick(1);
+      const mine = () => [...view.scene.locs.values()].filter((loc) => loc.id === 1276);
+      assert.equal(mine().length, 1, `the loc it was sent is in its scene (${i})`);
+      me.moveTo(new core.Location(at.x, at.y, 0));
+      tick(3);
+      // What is left was sent for the new scene (a world change there, re-sent on the region change), never the old scene's.
+      assert.deepEqual(mine(), [], `the scene it left took its locs with it (${i})`);
+      assert.ok(view.scene.locs.size < 50, "only the new scene's changes are kept");
+    }
+  });
+  assert.deepEqual(failures, []);
+});
+
+test("routes are planned on the client's map: the world's changes in its scene, the cache map beyond it", () => {
+  const { GameObject } = require("../dist/game/entity/impl/object/GameObject");
+  const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
+  const { flagsFor } = require("../plugins/player-sdk/ClientCollision.PlayerSdk");
+  const me = player(5, 5);
+  ClientView.track(me, core.World);
+  tick(2);
+  const far = { x: 3087, y: 3487 }; // Edgeville: never in a Lumbridge scene
+  RegionManager.loadMapFiles(far.x, far.y);
+  const open = (x, y) => RegionManager.getClipping(x, y, 0, null) === 0;
+  const near = { x: AT.x - 4, y: AT.y - 4 };
+  assert.ok(open(near.x, near.y) && open(far.x, far.y), "both tiles are open floor on the map");
+  const placed = [near, far].map(({ x, y }) => new GameObject(1276, new core.Location(x, y, 0), 10, 0, null)); // a tree
+  for (const object of placed) ObjectManager.register(object, true);
+  try {
+    tick(1);
+    assert.ok(!open(near.x, near.y) && !open(far.x, far.y), "the server's live clipping has both");
+    const flags = flagsFor(me);
+    assert.notEqual(flags(near.x, near.y, 0), 0, "in its scene the client was sent the tree");
+    assert.equal(flags(far.x, far.y, 0), 0, "out of its scene the client has only the cache map");
+    assert.equal(RegionManager.getMapClipping(far.x, far.y, 0), 0, "the cache map has no tree there");
+    assert.equal(RegionManager.getMapClipping(near.x, near.y, 0), 0);
+  } finally {
+    for (const object of placed) ObjectManager.deregister(object, true);
+  }
+  tick(1);
+  assert.ok(open(near.x, near.y) && open(far.x, far.y), "and the trees are gone again");
+});
+
+test("chat a client is sent as a raw frame reaches the mirror: friends chat, clan and private lines content sends past the sender", () => {
+  const { encodeChatMessage } = require("../dist/net/protocol/ClientProtocol");
+  const me = player(6, 6);
+  const view = ClientView.track(me, core.World);
+  tick(1);
+  const before = view.chat.length;
+  me.getSession().sendClientPacket(encodeChatMessage("channel", "meet at the bank", "Leader", "Bots", 12, 9));
+  me.getSession().sendClientPacket(encodeChatMessage("clan", "go north", "Leader", "Clan", 12, 11));
+  me.getSession().sendClientPacket(encodeChatMessage("private_in", "hi there", "Friend", "", 7, 3));
+  me.getPacketSender().sendMessage("Welcome to the game.");
+  const lines = view.chat.slice(before).map(({ type, from, channel, text }) => ({ type, from, channel, text }));
+  assert.deepEqual(lines, [
+    { type: "channel", from: "Leader", channel: "Bots", text: "meet at the bank" },
+    { type: "clan", from: "Leader", channel: "Clan", text: "go north" },
+    { type: "private", from: "Friend", channel: undefined, text: "hi there" },
+    { type: "game", from: null, channel: undefined, text: "Welcome to the game." },
+  ], "each line once: a raw frame decoded, a sender's line recorded once (not again from its frame)");
+});

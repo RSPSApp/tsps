@@ -284,10 +284,12 @@ Without it, sandboxed runs refuse to start; they never fall back to the trusted 
 
 **Bots** (`plugins/bots`, on the player SDK in `plugins/player-sdk`) is the server's only bot
 framework: bots that run bot scripts and nothing else. Everything they do is a client click,
-everything they read comes through the SDK. Beside the scripts it keeps the few rules a bot is
-held to that a player is not: a bot killed in the Wilderness drops its kit only to the real player
-who killed it, with blood money on a PvP world, and nothing otherwise (`DeathLoot.Bots.js`),
-and a bot's fired ammunition never lands for players to pick up.
+everything they read comes through the SDK. A bot is held to every rule a player is, with no
+exception either way: its run energy, hitpoint boosts, ammunition, NPC aggression, Wilderness
+level and teleport limit, trade accept delay, and its death (items kept, untradeables, the drop and
+loot key for its killer, kill streaks and blood money) are a player's (`tests/bot-player-parity`,
+`tests/bot-death-player-rules`). Only bookkeeping tells bots apart: PvP statistics count bot kills
+apart, and admin views list them.
 
 ### One system for every Bots bot
 
@@ -846,12 +848,14 @@ a ceiling only goes down, and the files a script's reads go through hold none of
 
 **Known gaps, named (not hidden reads, but a client does more than this):**
 
-* **Collision for routes** is the server's live clipping (`RegionManager.getClipping`), counted as the map. A client builds it from the map and
-  the loc frames it was sent; the two differ only where the client has not been sent a change.
+* **Collision for routes** is the client's map (`ClientCollision.PlayerSdk.js`): the live shared clipping inside the client's scene, where every
+  shared change is sent to it, and the cache map alone beyond (`RegionManager.getMapClipping`), where a client was sent nothing. Not in it yet:
+  a map loc hidden for one player only (`ObjectManager.hideMapObjectFor`) and private-area objects.
 * **Frames not decoded yet**: `REGION_REPLACEMENT` / `REGION_REPLACEMENT_COMPRESSED`, `LOC_ANIM`, `LOC_MERGE`, `MOVEMENT_POSITION`, `SOUND`.
-* **Chat, hints, graphics and projectiles are recorded at the `PacketSender` method**, not decoded from bytes: content that sends a raw frame
-  past the sender is not seen. The trade request line was one (it now goes through `sendRequestMessage`); clans, the friends chat and a few
-  interfaces still send raw frames.
+* **Hints, graphics and projectiles are recorded at the `PacketSender` method**, not decoded from bytes: content that sends one as a raw frame
+  past the sender is not seen. Chat is complete: a line a recorded method sends is kept from the call, and every other chat frame (the
+  friends chat, clans, Group Ironman, private messages, which content sends raw) is decoded from the frame (`Frames.decodeChat`), as types
+  `channel`, `clan`, `private`, `private_out`, `game` or `typed`.
 * **A watched bot is flushed only once it has a world slot.** A plan's script starts as the bot is spawned, before the world adds it; a
   sync encoded then was for index 0, and the bot never decoded another (it never saw its foe). `PlayerSession.flushClient` now waits for
   the slot (`tests/player-sdk-sync.test.cjs`). A tap that still loses its place resyncs, at most once in 10 ticks, and logs it once.

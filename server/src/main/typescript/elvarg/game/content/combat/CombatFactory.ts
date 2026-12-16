@@ -1300,10 +1300,6 @@ export class CombatFactory {
             CombatFactory.handleRetaliation(attacker, target);
         }
         target.getCombat().addDamage(attacker, damage);
-
-        if (target.isPlayerBot()) {
-            (target as any).getCombatInteraction?.()?.takenDamage?.(damage, attacker);
-        }
     }
 
     public static rewardExp(player: Player, hit: PendingHit) {

@@ -98,7 +98,7 @@ function routeFor(player, here, goal, nowMs) {
   const plan = planRoute({
     from: here,
     to: goal,
-    getFlag: (x, y, z) => core().RegionManager.getClipping(x, y, z, null),
+    getFlag: require("./ClientCollision.PlayerSdk").flagsFor(player),
     isDoor: isDoorTile(player),
   });
   budget.spentMs += Date.now() - startedAt;

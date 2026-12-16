@@ -1,7 +1,7 @@
 {
   "attuneSlots": 3,
   "cashOutCoins": 125000,
-  "sources": "Wiki: Sigil of <name> (Deadman: Armageddon), ids and options from the cache; kinds, prices and exclusive groups from SIGILS.md",
+  "sources": "Wiki: Sigil of <name> (Deadman: Armageddon), ids and options from the cache; kinds and prices from docs/deadman-sigils.md; only the three speed sigils are exclusive (the Wiki says only those 'cannot be used in conjunction')",
   "sigils": [
     {
       "name": "Sigil of the Ruthless Ranger",
@@ -85,16 +85,14 @@
       "attuned": 26131,
       "unattuned": 26132,
       "kind": "attune",
-      "price": 7500000,
-      "exclusiveGroup": "aggression"
+      "price": 7500000
     },
     {
       "name": "Sigil of Rampage",
       "attuned": 26134,
       "unattuned": 26135,
       "kind": "attune",
-      "price": 7500000,
-      "exclusiveGroup": "aggression"
+      "price": 7500000
     },
     {
       "name": "Sigil of Restoration",
@@ -108,16 +106,14 @@
       "attuned": 26005,
       "unattuned": 26006,
       "kind": "attune",
-      "price": 2500000,
-      "exclusiveGroup": "fortification"
+      "price": 2500000
     },
     {
       "name": "Sigil of Resistance",
       "attuned": 28489,
       "unattuned": 28490,
       "kind": "unlock",
-      "price": 5000000,
-      "exclusiveGroup": "resistance"
+      "price": 5000000
     },
     {
       "name": "Sigil of Pious Protection",
@@ -131,16 +127,14 @@
       "attuned": 29654,
       "unattuned": 29655,
       "kind": "attune",
-      "price": 10000000,
-      "exclusiveGroup": "fortification"
+      "price": 10000000
     },
     {
       "name": "Sigil of Titanium",
       "attuned": 28522,
       "unattuned": 28523,
       "kind": "unlock",
-      "price": 15000000,
-      "exclusiveGroup": "resistance"
+      "price": 15000000
     },
     {
       "name": "Sigil of Resilience",

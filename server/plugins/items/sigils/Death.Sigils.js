@@ -1,12 +1,13 @@
 "use strict";
 
-/** An attuned sigil stays with its owner on any death, beyond the kept count (but not an Ultimate Ironman's). An unattuned one is an ordinary item. */
+/** An attuned sigil stays with its owner on any death, beyond the kept count. An unattuned one is an ordinary item. */
 const Common = require("./Common.Sigils");
 
 function keepAttuned(event) {
   if (!Common.lookup(event.item?.getId?.())?.attuned) return;
-  // An Ultimate Ironman keeps nothing: answered here too, as the first hook to answer wins whatever the load order.
-  event.keep = event.player?.getAttribute?.("ironman:mode") !== "ultimate";
+  // Always kept, an Ultimate Ironman too (Wiki: "Attuned sigils are always kept"), so none can drop with its attuned state.
+  // The first hook to answer wins: this one is registered before the modes' (see the test that loads both).
+  event.keep = true;
 }
 
 const DESTROY_MESSAGE = "You must unattune the Sigil before you can destroy it.";

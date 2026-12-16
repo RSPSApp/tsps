@@ -18,10 +18,21 @@ function cast(player, graphicName) {
   player.performGraphic(Graphic.atHeight(CacheDefinitions.getSpotanimId(graphicName), GraphicHeight.SPELL_CAST));
 }
 
-/** Combat and a skull stop both, as they stop the worn-items screens. */
+/** A bank booth or banker in reach (LeagueMode's shared `league:near-bank`). */
+function nearBank(player) {
+  const query = { player, near: false };
+  api.emitCustomEvent("league:near-bank", query);
+  return query.near === true;
+}
+
+/** Combat and a skull stop both, as they stop the worn-items screens; the Wiki wants a bank for both directions. */
 function blocked(player, verb) {
-  if (!player.isSkulled() && !core.CombatFactory.inLiveCombat(player)) return false;
-  player.sendMessage(`You can't ${verb} a sigil while you are in combat or skulled.`);
+  if (player.isSkulled() || core.CombatFactory.inLiveCombat(player)) {
+    player.sendMessage(`You can't ${verb} a sigil while you are in combat or skulled.`);
+    return true;
+  }
+  if (nearBank(player)) return false;
+  player.sendMessage(`You can only ${verb} a sigil while in a bank.`);
   return true;
 }
 

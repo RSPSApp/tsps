@@ -40,10 +40,19 @@ function healMessage(name, amount) {
   return `${name} heals you for ${amount} Hitpoint${amount === 1 ? "" : "s"}.`;
 }
 
+/** "npc-healing:allowed" { player, allowed }: content that stops NPC healing (Deadman). Inert with no listener. */
+function refused(player) {
+  const request = { player, allowed: true };
+  pluginApi.emitCustomEvent("npc-healing:allowed", request);
+  if (!request.allowed) player.sendMessage("That isn't available on this world.");
+  return !request.allowed;
+}
+
 /** The Heal right-click option: silent at full health, the same heal as the dialogue otherwise. */
 function healOption(event) {
   const name = nurseName(event);
   if (!NURSE_NAMES.has(name)) return false;
+  if (refused(event.player)) return true;
   const amount = heal(event.player);
   if (amount > 0) event.player.sendMessage(healMessage(name, amount));
   return true;
@@ -57,8 +66,9 @@ function healAction(event) {
   const healingMessage = event.kind === "message"
     && typeof event.text === "string" && /heals you for \d+ Hitpoints?/i.test(event.text);
   if (!healingAction && !healingMessage) return;
-  const amount = heal(event.player);
   event.handled = true;
+  if (refused(event.player)) return;
+  const amount = heal(event.player);
   event.player.sendMessage(healMessage(name, amount));
 }
 

@@ -288,6 +288,10 @@ function onPubStep(event, pub) {
 }
 
 function heal(player, { flat, percent }) {
+  // "npc-healing:allowed" { player, allowed }: content that stops NPC healing (Deadman). Inert with no listener.
+  const request = { player, allowed: true };
+  pluginApi.emitCustomEvent?.("npc-healing:allowed", request);
+  if (!request.allowed) return void player.sendMessage("That isn't available on this world.");
   const skills = player.getSkillManager();
   const { Skill } = core();
   const max = skills.getMaxLevel(Skill.HITPOINTS);

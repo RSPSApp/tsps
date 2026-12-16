@@ -59,3 +59,11 @@ test("the ordinary world keeps its 30-minute skull, the Wilderness-only looting 
 test("the bolt pouch stays open in the ordinary world", (t) => {
   assert.equal(ask("bolt-pouch:disabled", { player: character(t), disabled: false }).disabled, false);
 });
+
+test("healing and trading are untouched in the ordinary world", (t) => {
+  const p = character(t);
+  const other = character(t);
+  assert.equal(ask("npc-healing:allowed", { player: p, allowed: true }).allowed, true);
+  other.getCombat().ticksSinceAttacked = () => 1;
+  assert.notEqual(PM.emitCanTrade(p, other), false);
+});

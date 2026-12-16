@@ -137,6 +137,11 @@ function refundBiggerAndBadderLater({ player }) {
   Common.later(player, 1, () => refundBiggerAndBadder({ player }));
 }
 
+/** `minigame:xp-reward` { player, minigame, allow }: Raging Echoes sells no Soul Wars or Pest Control experience. */
+function minigameXpReward(request) {
+  if (passive(request.player, "minigameXpOff")?.minigames.includes(request.minigame)) request.allow = false;
+}
+
 module.exports = function attach(api) {
   api.persistAttribute(REFUNDED_ATTRIBUTE, false);
   // Login runs before Slayer restores its saved unlocks, so ask a tick later; the relic unlock is immediate.
@@ -152,6 +157,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("slayer:task-reward", slayerTaskReward);
   api.onCustomEvent("slayer:superior-spawn", superiorSpawn);
   api.onCustomEvent("treasure-trails:scroll-boxes", scrollBoxes);
+  api.onCustomEvent("minigame:xp-reward", minigameXpReward);
 };
 
 module.exports.passive = passive;

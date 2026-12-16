@@ -32204,7 +32204,7 @@
           "tasks": [
             "done",
             "done",
-            "in-progress",
+            "done",
             "done"
           ],
           "plugin": {
@@ -32224,14 +32224,19 @@
             "server/plugins/bosses/skotizo/Totems.Skotizo.js",
             "server/plugins/bosses/data/skotizo.json",
             "docs/skotizo.md",
-            "server/plugins/bosses/skotizo/Teleports.Skotizo.js"
+            "server/plugins/bosses/skotizo/Teleports.Skotizo.js",
+            "server/plugins/npcs/NpcDrops.plugin.js",
+            "server/plugins/items/Arclight.plugin.js",
+            "server/tests/skotizo.test.cjs",
+            "server/tests/skotizo-loot-wiring.test.cjs"
           ],
           "devNotes": [
             "Main sync 9949ef068: PR #608 implements Skotizo beneath the Catacombs of Kourend: the dark totem on the altar into an instanced lair, his fight with the four awakened altars, kills, Combat Achievement tasks and loot (docs/skotizo.md).",
             "Kill credit stays in progress: the lair does not count as the Catacombs for Konar tasks. The altar's ancient-shard teleports and Darklight-to-Arclight menu are not built.",
             "Main 3b61a15a8 (6 November 2026): #2584 Ask before making Arclight, refuse away from the altar in the captured boxes, and lose no shards. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4226 Settings: dialogues, messages and switches follow their All Settings rows. #2862 Count Skotizo for Konar Catacombs demon tasks.",
-            "2026-11-24, main 74609edfe: The Catacombs altar offers the ancient-shard teleports (https://github.com/RSPSApp/tsps/pull/5902). Verified by server/tests/skotizo.test.cjs and docs/skotizo.md. Drops remains in-progress: no new evidence closes it. Existing task statuses are otherwise unchanged."
+            "2026-11-24, main 74609edfe: The Catacombs altar offers the ancient-shard teleports (https://github.com/RSPSApp/tsps/pull/5902). Verified by server/tests/skotizo.test.cjs and docs/skotizo.md. Drops remains in-progress: no new evidence closes it. Existing task statuses are otherwise unchanged.",
+            "2026-12-16, branch fix/skotizo-kill-credit (https://github.com/RSPSApp/tsps/issues/8018): Implement drops and kill credit is done. The second note above is stale: since #2862 (f66b165a88) a lair kill counts for Konar's Catacombs black- and greater-demon tasks, as the Wiki says (Skotizo, revision 15404238); #5902 added the altar's ancient-shard teleports; and Darklight with three ancient shards on the Catacombs altar has made Arclight since 32df1e0f91 (https://github.com/RSPSApp/tsps/pull/558, server/plugins/items/Arclight.plugin.js), asking first since #2584. This branch makes his gem sub-table a row of his main roll, as Mod Ash describes it on that page (1 in 100: ten noted uncut dragonstones 9 times in 10, an uncut onyx 1 time in 10). The export rolled the two gems beside the main roll, so a kill could drop a gem and a main item together, and 1 main roll in 100 dropped nothing; the main roll is now out of 1,000 so every row stays whole. Verified by server/tests/skotizo.test.cjs (each main row's share, the always drops, tertiaries and totem table, the brimstone key's 1/56 at his level, and no drop table for the spawns, the dark ankou or the altars) and server/tests/skotizo-loot-wiring.test.cjs: with every plugin loaded and every chance hitting, a real lair kill on a Konar Catacombs greater-demon task leaves the uniques, ensouled head, ashes, shards and a brimstone key on his tile for the killer only, Skotos follows through the Pets plugin, a summon's three spawns and a dark ankou roll nothing, and the task counts once. On a local server through the agent MCP: Darklight with two shards at the altar is refused and with three makes Arclight (1,000 charges) after asking; two kills on that task each counted once (5, 4, 3) and left their loot on one tile; six spawns and a dark ankou killed in the fights dropped nothing and did not count."
           ],
           "taskDetails": [
             {

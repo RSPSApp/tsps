@@ -59,6 +59,7 @@ Object.assign(renderer, {
         inputManager: new InputManager(),
         playerEcs: { size: () => 0 },
         worldViewManager: { interpolateEntities: noop },
+        getFrameCycle: () => 0,
         ambientSounds: { frame: noop },
         widgetManager: { rootInterface: 548 },
         roofsHidden: true,

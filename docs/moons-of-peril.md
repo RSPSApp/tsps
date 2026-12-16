@@ -422,7 +422,7 @@ and 3088); that is not implemented.
 
 | Tick | What happens |
 | ---: | --- |
-| 1 | Every `<moon>_dead` varbit back to 0. "Your Lunar Chest count is: <col=ff0000>N</col>." through Combat Achievements' "Moons of Peril" kill count (varp `total_pmoon_chests`, 4186). The loc shows `chest_sun01_open01` (51347) to the player. `pmoon_rewardinv` (847) is filled and `pmoon_reward` (868) opens as a modal, with sound 2655 and `interface_inv_init` on `reward_inv` (868:5, "Withdraw-1" / "Withdraw-all", ops 1, 2, 10). |
+| 1 | Every `<moon>_dead` varbit back to 0. "Your Lunar Chest count is: <col=ff0000>N</col>." through Combat Achievements' "Moons of Peril" kill count (varp `total_pmoon_chests`, 4186). The loc shows `chest_sun01_open01` (51347) to the player for 4 ticks, then `chest_sun01_default01` again, whether or not the reward window is still open (1693 tick 3604-3608; 1104 ticks 24762-24766, 26839-26843, 27157-27161; 3276 ticks 30822-30826). `pmoon_rewardinv` (847) is filled and `pmoon_reward` (868) opens as a modal, with sound 2655 and `interface_inv_init` on `reward_inv` (868:5, "Withdraw-1" / "Withdraw-all", ops 1, 2, 10). |
 | - | Withdraw-1 / Withdraw-all ("You take the items from the chest." once it is empty). `bank_all` (868:20): "You deposit your items into the bank." Uniques and loot go to the collection log as they are rolled. Loot left in the chest waits for the next Claim. |
 
 With nothing subdued: "You need to subdue at least one of the Moons before you can claim a

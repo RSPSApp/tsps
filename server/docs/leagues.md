@@ -1405,6 +1405,10 @@ Tier 1 counts once the character chose its first relic.
 - **Combat XP** (Raging Echoes tier 3 x2; Demonic Pacts tier 3 x1.5): Attack, Strength, Defence,
   Ranged, Magic, Hitpoints and Prayer gains multiplied on top of the league rate (multiplicative, as the Wiki says; Slayer is not
   listed and not included).
+- **Respawns** (Raging Echoes and Demonic Pacts, always): rocks, trees and NPCs come back in a third of the time
+  (`respawnDivisor` 3, at least a tick; Wiki "3x in most cases", "much higher" for some, such as runite rocks: the
+  rest is ours). Hooks `mining:respawn-ticks`, `woodcutting:deplete-tree` (`respawnTicks`) and `npc:respawn-ticks`.
+  Ground items are not covered.
 - **Run energy** (tier 1): the run energy drain modifier (`api.registerRunEnergyDrainModifier`)
   returns 0 for the character, so running never drains.
 - **Boosted drops** (Trailblazer Reloaded 2x/3x/4x/5x from tiers 1/4/6/8; Raging Echoes and

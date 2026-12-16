@@ -137,6 +137,25 @@ function refundBiggerAndBadderLater({ player }) {
   Common.later(player, 1, () => refundBiggerAndBadder({ player }));
 }
 
+/** The league world's faster respawns (Raging Echoes and Demonic Pacts: 3x, Wiki "in most cases"): ticks divided, at least 1. */
+function faster(ticks) {
+  const type = Common.worldLeague();
+  const divisor = type === null ? null : Common.passives(type).respawnDivisor;
+  return divisor > 1 && Number.isFinite(ticks) ? Math.max(1, Math.floor(ticks / divisor)) : ticks;
+}
+
+function respawnNpc(request) {
+  request.ticks = faster(request.ticks);
+}
+
+function respawnRock(request) {
+  request.ticks = faster(request.ticks);
+}
+
+function respawnTree(event) {
+  if (!event.handled) event.respawnTicks = faster(event.respawnTicks);
+}
+
 module.exports = function attach(api) {
   api.persistAttribute(REFUNDED_ATTRIBUTE, false);
   // Login runs before Slayer restores its saved unlocks, so ask a tick later; the relic unlock is immediate.
@@ -152,6 +171,9 @@ module.exports = function attach(api) {
   api.onCustomEvent("slayer:task-reward", slayerTaskReward);
   api.onCustomEvent("slayer:superior-spawn", superiorSpawn);
   api.onCustomEvent("treasure-trails:scroll-boxes", scrollBoxes);
+  api.onCustomEvent("npc:respawn-ticks", respawnNpc);
+  api.onCustomEvent("mining:respawn-ticks", respawnRock);
+  api.onCustomEvent("woodcutting:deplete-tree", respawnTree);
 };
 
 module.exports.passive = passive;

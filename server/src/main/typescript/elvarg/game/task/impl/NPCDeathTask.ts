@@ -156,7 +156,11 @@ export class NPCDeathTask extends Task {
         }
         this.npc.setDying(false);
         this.npc.setNpcTransformationId(-1);
-        const respawn = respawnTicks ?? this.npc.getDefinition().getRespawn();
+        let respawn = respawnTicks ?? this.npc.getDefinition().getRespawn();
+        // `npc:respawn-ticks` { npc, ticks }: content may shorten the wait (a league world's faster respawns).
+        const timing = { npc: this.npc, ticks: respawn };
+        PluginManager.emitCustomEvent("npc:respawn-ticks", timing);
+        if (Number.isFinite(timing.ticks) && respawn > 0) respawn = Math.max(1, timing.ticks);
         if (!skipDefaultRespawn && respawn > 0) {
             TaskManager.submit(new NPCRespawnTask(this.npc, respawn));
         }

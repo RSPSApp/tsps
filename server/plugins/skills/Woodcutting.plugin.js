@@ -1336,6 +1336,8 @@ function depleteTree(player, treeObject, tree) {
   const event = { player, object: treeObject, respawnTicks, handled: false, felled: false };
   pluginApi.emitCustomEvent("woodcutting:deplete-tree", event);
   if (event.handled) return event.felled === true;
+  // Content may shorten the wait ("woodcutting:deplete-tree" `respawnTicks`): the stump's timer and its return follow.
+  const wait = Number.isFinite(event.respawnTicks) ? Math.max(1, event.respawnTicks) : respawnTicks;
   const stump = new GameObject(
     resolveStumpId(treeObject.getId(), tree),
     treeObject.getLocation().clone(),
@@ -1345,8 +1347,8 @@ function depleteTree(player, treeObject, tree) {
   );
   ObjectManager.deregister(treeObject, true);
   ObjectManager.register(stump, true);
-  if (tree.respawnTimer !== false) sendRespawnTimer(player, stump, respawnTicks);
-  TaskManager.submit(new TreeRespawnTask(respawnTicks, treeObject, stump));
+  if (tree.respawnTimer !== false) sendRespawnTimer(player, stump, wait);
+  TaskManager.submit(new TreeRespawnTask(wait, treeObject, stump));
   return true;
 }
 

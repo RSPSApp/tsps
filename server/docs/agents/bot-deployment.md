@@ -147,7 +147,7 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
 ## Plans at startup (`.env`)
 
 ```bash
-BOT_PLANS_RUN=castle-wars,pest-control,varrock-oaks:now
+BOT_PLANS_RUN=castle-wars,pest-control,wilderness-pvp:now
 ```
 
 Plan ids (the template names in `::bots`), comma apart; read once at startup, so restart after editing.

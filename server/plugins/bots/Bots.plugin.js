@@ -102,7 +102,7 @@ module.exports = {
   config: {
     [POPULATION_CONFIG]: {
       type: "json", label: "Bots at startup", default: [],
-      help: "Started at startup: bot plans by id and bot groups, e.g. [\"varrock-oaks\", {\"script\":\"skilling\",\"count\":5,\"params\":{\"routine\":\"oak_trees\"},\"at\":{\"x\":3164,\"y\":3416,\"z\":0}}].",
+      help: "Started at startup: bot plans by id and bot groups, e.g. [\"wilderness-pvp\", {\"script\":\"roam\",\"count\":5,\"at\":{\"x\":3164,\"y\":3416,\"z\":0}}].",
     },
     "Bots:allowedActivities": {
       type: "json", label: "Bot activities allowed", defaultText: "Every activity",

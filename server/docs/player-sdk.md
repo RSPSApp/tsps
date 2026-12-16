@@ -10,7 +10,7 @@
 > Writing a script? Start with [docs/agents/bot-scripts.md](agents/bot-scripts.md).
 
 Status: **built**. The SDK and the bot script framework (the `bots` plugin) are the server's one bot
-system: PvP, skilling, minigames, companions and stress tests are all bot scripts.
+system: PvP, minigames, a few utility scripts and stress tests are all bot scripts.
 
 One API for controlling a player, shared by the agent MCP and the server's bots. It
 copies the shape of [rs-sdk](https://github.com/MaxBittker/rs-sdk)'s two layers (`sdk.*` and
@@ -359,10 +359,10 @@ location they log in where the plan is deployed) or `{ script?, players, params?
 players set up and/or running the script). Every login is a plan's: a single script run makes an
 automatic plan (`sdk.plan.run`), and a script itself never gets `sdk.plan`. Every plan is data in one of two
 places: the shipped plans in `plugins/bots/plans/` (
-`varrock-oaks`, `wilderness-pvp`, the minigames' and the rest), and `data/saves/bot-plans.json`, which
+`wilderness-pvp`, the minigames' and the rest), and `data/saves/bot-plans.json`, which
 plan-save and plan-delete write (deleting a shipped plan hides it). Runs are copies of a plan that remember their bots and are not saved; plan-stop logs
 those out. `Bots:population` can name plans and bot groups to start at startup:
-`["varrock-oaks", {"script":"skilling","count":5,"params":{"routine":"oak_trees"},"at":{"x":3164,"y":3416,"z":0}}]`.
+`["wilderness-pvp", {"script":"roam","count":5,"at":{"x":3164,"y":3416,"z":0}}]`.
 
 **Director scripts.** A script with `next` in place of `tasks`, `run` or `tick` plays other scripts
 in turn: `next({ username, isBot, params, state, previous, nowMs })` returns `{ script, params, forMs?, label? }`
@@ -519,8 +519,6 @@ registered script on a player who logged in, on new bots, or when a trigger fire
 watch it live in a browser before it is ever deployed to bots. `execute_code` stays for
 one-off code.
 
-The skilling routines are the `skilling` script's own data (below).
-
 ## PvP bots
 
 The PvP bots are a bot script, `pvp_fighter`
@@ -590,33 +588,6 @@ the edge scenarios' tiles moved off a walled-in spot the old deploy had quietly 
 twice from the same start with the same random numbers, once as the old direct call
 (`tests/helpers/pvp-direct-effects.cjs`) and once as the click, and compares the results.
 
-## Skilling bots
-
-The `skilling` script plays a skilling routine (`scripts/skilling/data/skilling-routines.json`: chop and bank, mine and smelt, fish and cook, sell at a general
-store), `::bot skilling routine oak_trees pace human`. Its steps are in
-`plugins/bots/bot-scripts/skilling/`, held to the same rule as the PvP engine: SDK only, and
-actions are clicks.
-
-- **Gather** (`InteractObject`): the tree's or rock's option (`sendInteractLoc`, "Chop down",
-  "Mine"). Targets come from `sdk.findObjects` and, out of live range,
-  `nearestIndexedObject` with `routeExists`; claims, skips and the far-spot walk are the step's own.
-- **Fish**: the spot's fishing option (`sendInteractNpc`) on a spot from
-  `sdk.npcClusters("fishingSpots")`; bait is account setup (`setup` with `ensure`, then `remove`).
-- **Cook**: raw food used on a range or fire (`sendUseItemOnLoc`), the cook menu answered with
-  `sendMakeItem`; with neither about, a log is chopped and lit (the tinderbox used on it).
-- **Light fire**: the tinderbox used on each log (`sendUseItemOnItem`) on a tile
-  `sdk.fireTileClear` allows.
-- **Smelt**: the furnace's Smelt click, then the bar in its menu.
-- **Bank**: the booth's Bank click, then the bank's deposit or withdraw clicks and Close.
-- **Sell**: Trade on a general store keeper, then the shop's Sell clicks.
-- **Drop**: Drop clicks, paced as a player's.
-- **Tools**: the axe or pickaxe (`sdk.bestTool`, then `setup` with `equipment`) and a tinderbox
-  (`setup` with `ensure`) are account setup, as at spawn. Resources never are: ores and logs come from
-  gathering or the bank.
-
-`Routine.BotScripts.js` schedules the steps (choices, fallbacks, a stall check, human pacing).
-Movement to far spots is walk clicks (`walkToward` in `Step.BotScripts.js`), as for the PvP bots.
-
 ## The scripts
 
 Every kind of bot the world needs is a script you can run on any player by itself, and a plan is only a list
@@ -625,23 +596,13 @@ counts.
 
 | Script | What it plays | Params |
 | --- | --- | --- |
-| `skilling` | the gather-and-bank routines (woodcutting, mining, fishing, ...) | `routine`, `area`, `pace` |
-| `make` | 214 methods: cook, burn, smelt, smith, fletch, craft, spin, mix, clean, bury, runecraft | `method`, `rounds` |
-| `train_combat` | fights monsters that suit its level (or a named one), eats, rests, loots, moves on | `style`, `trains`, `target`, `area`, `food`, `until`, ... |
-| `slayer` | a master's task, its monster's spawns, `train_combat` until done | `master`, `style`, `tasks` |
-| `boss` | banks for food, walks to a boss's spawn, prays, fights | `boss`, `protect`, `food`, `kills` |
-| `quest` | free-to-play quests: buys at the Grand Exchange, talks, kills, until the game says done | `quest` |
-| `ge_life` | bankstander, high alchemist, crafter, bonfire tender, chatter at the exchange | `role`, ... |
-| `pyramid_plunder` | Pyramid Plunder: the Guardian mummy, urns, chest, sarcophagus, doors; sells artefacts to Simon | `runs`, `sellAt` |
-| `agility` | laps of a course, the next obstacle after the last crossed, back to the start after a fall, marks of grace | `course`, `laps` |
-| `thieving` | pickpockets the best person its level allows (or one named), eats, opens coin pouches | `target`, `xp` |
-| `hunter` | bird snares or box traps where the creature lives, reset as they catch or fail | `creature`, `xp` |
-| `farming` | rakes, plants, harvests and clears the allotments or herb patch at a farming spot; notes the crop | `seed`, `area`, `harvests` |
-| `mahogany_homes` | Amy's contracts: a starter house if it has none, planks from the bank or GE, the client's furniture, the reward | `tier`, `contracts` |
-| `sailing` | boards its raft at The Pandemonium, sails to a raised shipwreck its level allows, salvages it with its hook | `range`, `xp` |
-| `nex_teammate` | waits in the Ancient Prison for `owner`, follows them in and fights Nex (phase prayers, the called mage first); `::bot nex [count]` logs up to four in | `owner`, `role` |
-| `pvp_fighter`, `pest_control`, `castle_wars`, `soul_wars`, `last_man_standing`, `bounty_hunter`, `soul_wars`, `pest_control` and `castle_wars`
-(`plugins/bots/bot-scripts/minigames/`, registered by `MinigameScripts.plugin.js`) are
+| `gather` | chops, mines or fishes what is named, banks or drops when full | `target`, `whenFull`, `keep` |
+| `walk_to` | walks to a tile (transports, doors, the long-route planner) | `tile`, `tolerance` |
+| `roam` | hangs around a place: short walks and pauses | `area`, `radius`, `pause` |
+| `stress_test` | steps about, chats and emotes (load for the player updates; the `--stressTest` flag) | `radius` |
+
+`pvp_fighter`, `pest_control`, `castle_wars`, `soul_wars`, `last_man_standing` and `bounty_hunter`
+(`pvp_fighter` in `PvpFighterScript.plugin.js`; the minigames in `plugins/bots/bot-scripts/minigames/`, registered by `MinigameScripts.plugin.js`) are
 bot scripts like any other: visible in `::bots`, the panel and the MCP, deployable and stoppable.
 Each one plays its minigame the way a player does: it walks to the lobby, clicks the game's own
 NPCs, objects and portals to enter, reads what the client shows (varbits, widgets, chat, nearby
@@ -783,8 +744,7 @@ Every file in `plugins/player-sdk/` has one job. There is no "server" layer any 
 What a script is handed is a **view** of `sdk` (`scriptView`, `Script.PlayerSdk.js`): `sdk.player()`, `sdk.core`, `sdk.owner` and `sdk.rules` throw, so the server's
 own player object is out of reach. Reads that were rebuilt from the mirror and the cache: `bestTool` (worn and carried items, skill levels, the tool tables,
 members items from the cache), `canTeleport` (busy, held in place, Wilderness level, teleblock; the destination's own rules answer when the player tries),
-`fishingOption` (the spot's cache definition), `inWilderness`, `questComplete`, the transport requirements (levels, items, variables, quests and the Karamja diary from the packets). `agilityLap` is gone:
-the Agility script counts the obstacles it crossed itself, by the experience each one gives.
+`fishingOption` (the spot's cache definition), `inWilderness`, `questComplete`, the transport requirements (levels, items, variables, quests and the Karamja diary from the packets). `agilityLap` is gone (a script counts what it crossed itself).
 
-Shared script modules (the PvP engine, the skilling steps) ask `server()` for the turn's reads: for a script that is its own `sdk` view, so only client reads,
+Shared script modules (the PvP engine) ask `server()` for the turn's reads: for a script that is its own `sdk` view, so only client reads,
 with the same guards, reach them; the agent MCP's code gets the full rules.

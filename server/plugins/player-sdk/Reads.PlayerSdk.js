@@ -100,7 +100,7 @@ const READ_SOURCES = {
 };
 
 const PLAN_READS = [
-  "instance", "owner",
+  "instance",
 ].filter((name) => !CLIENT_READS.includes(name));
 
 // Reads a client has only for its own player: the bag, the stats, the bank, the special bar, prayer points, the

@@ -219,7 +219,7 @@ function runScript(script, options) {
   // The whole run is its player's turn: shared modules asking turnServer() get this script's own
   // server, which acts only on this player (one script = one player's brain).
   const sdk = rawSdk.get(options.sdk) ?? options.sdk;
-  // Shared modules (the PvP engine, the skilling steps) ask for the turn's server. A script's is its own sdk view: only what a client
+  // Shared modules (the PvP engine) ask for the turn's server. A script's is its own sdk view: only what a client
   // reads, with the guards of an sdk read; the agent MCP's code gets the full rules.
   const turnServer = () => (sdk?.allowAnyPlayer === "any" ? require("./Sdk.PlayerSdk").rulesOf(sdk) : sdk?.allowAnyPlayer ? options.sdk : null);
   return asTurn(turnServer, () => runScriptHere(script, options));

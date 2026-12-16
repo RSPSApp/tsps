@@ -284,7 +284,7 @@ test("no bot state in JSON files: plans are the only bot files, everything else 
   // The JSON files the bots code ships are read-only reference tables, not state or deployment; a new one is a plan or a saved player's.
   const REFERENCE = new Set([
     "bot-scripts/make/data/make-methods.json", "bot-scripts/minigames/data/bounty-hunter-gear.json", "bot-scripts/pvp/data/hotspots.json",
-    "bot-scripts/pvp/data/pvp-kits.json", "bot-scripts/skilling/data/skilling-routines.json",
+    "bot-scripts/pvp/data/pvp-kits.json",
   ]);
   const found = filesUnder(path.join(SERVER, "plugins", "bots")).filter((file) => file.endsWith(".json")).map((file) => path.relative(path.join(SERVER, "plugins", "bots"), file).split(path.sep).join("/"));
   assert.deepEqual(found.filter((file) => !REFERENCE.has(file) && !file.startsWith("plans/")), [], "a new JSON file under plugins/bots: bot state is a saved player, deployment is a plan");

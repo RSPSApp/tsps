@@ -50,7 +50,6 @@ const { PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require("../player-sdk/ScriptRunt
 const { applySetup, describeSetup } = require("../accounts/setup/Setup.AccountSetup");
 const Plan = require("./Startup.Bots").configureDeployment();
 const { registerBotsWindow } = require("./interface/BotsWindow.Bots");
-const { listRoutines } = require("./bot-scripts/skilling/Routine.BotScripts");
 
 let openWindow = null;
 
@@ -406,8 +405,6 @@ const summary = (bot) => `${bot.name}: ${bot.applied ? `set up ${bot.applied}; `
  * ::bot, ::bots                             the bots window: bots, scripts, plans, Auto-skill (Me)
  * ::bot help                                these commands
  * ::bot <script> [count] [name value ...]   log bots in here on a script
- * ::bot recruit [kit <id>]                  a companion in a PvP kit that follows you (follow_player)
- * ::bot nex [count]                         up to 4 Nex teammates waiting for you in the Ancient Prison (nex_teammate)
  * ::bot list | scripts | remove <bot> | removeall | params <bot> <name> <value> ... |
  *        assign <bot> <script> [params] | setup <bot> <json> | hold <bot> | release <bot>
  */
@@ -423,7 +420,7 @@ function command({ player, parts = [] }) {
         }
       // falls through without a window (tests)
       case "help":
-        say(player, "::bot <script> [count] [name value ...] | recruit [kit <id>] | nex [count] | list | scripts | params | assign | setup | hold | release | remove | removeall | plans | plan run|stop|stopall <id>");
+        say(player, "::bot <script> [count] [name value ...] | list | scripts | params | assign | setup | hold | release | remove | removeall | plans | plan run|stop|stopall <id>");
         break;
       case "list": {
         const bots = list();
@@ -471,25 +468,6 @@ function command({ player, parts = [] }) {
       case "removeall":
         say(player, `Removed ${actions.removeall().removed.length} bots`);
         break;
-      case "recruit": {
-        // A companion in a PvP kit that follows you and fights beside you (follow_player).
-        const at = player.getLocation();
-        const params = { ...parseCommandParams(rest.join(" ")), owner: player.getUsername() };
-        const result = deploy({ script: "follow_player", params, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, source: "command", prefix: "Recruit" });
-        say(player, result.spawned.length ? `${result.spawned[0]} is following you.` : "No recruit could log in here.");
-        break;
-      }
-      case "nex": {
-        // Teammates for Nex, melee and ranged in turn, logged in at the Ancient Prison's safe room (nex_teammate).
-        const count = Math.min(4, Math.max(1, Number(rest[0]) || 4));
-        const spawned = [];
-        for (let index = 0; index < count; index++) {
-          const params = { owner: player.getUsername(), role: index % 2 ? "ranged" : "melee" };
-          spawned.push(...deploy({ script: "nex_teammate", params, location: { x: 2904, y: 5203, z: 0 }, source: "command", prefix: "Nex" }).spawned);
-        }
-        say(player, spawned.length ? `${spawned.join(", ")} wait for you at the Ancient Barrier.` : "No Nex teammate could log in.");
-        break;
-      }
       case "params":
         say(player, summary(setParams({ username: botName(rest[0]), params: parseCommandParams(rest.slice(1).join(" ")) })));
         break;
@@ -526,13 +504,7 @@ function registerControl(pluginApi) {
     const run = actions[action];
     if (!run) throw new Error(`No bot control action '${action}'`);
     return run(args);
-  }, {
-    routines: listRoutines,
-    skillLevel: (player, skill) => {
-      const id = api.core.Skill[String(skill).toUpperCase()];
-      return id ? player.getSkillManager().getMaxLevel(id) : 1;
-    },
-  });
+  }, {});
   if (openWindow) {
     api.registerCommand("bots", ({ player }) => {
       openWindow(player);

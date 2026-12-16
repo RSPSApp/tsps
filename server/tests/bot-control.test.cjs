@@ -156,9 +156,9 @@ test("deploys keep to the world's allowed bot activities", (t) => {
   assert.throws(() => deploy(undefined), /does not allow developer bots/);
   const startup = (source) => Host.deploy({ script: "no_such_script", at: { x: 3200, y: 3200, z: 0 }, source });
   assert.throws(() => startup("population"), /does not allow world bots/, "the startup population is the world's own");
-  assert.throws(() => startup("population:varrock-oaks"), /does not allow world bots/);
+  assert.throws(() => startup("population:wilderness-pvp"), /does not allow world bots/);
   allowed = ["world"];
-  assert.throws(() => startup("population:varrock-oaks"), /No bot script/);
+  assert.throws(() => startup("population:wilderness-pvp"), /No bot script/);
 });
 
 test("sandboxed code: player API only, no server, blocked calls refused, limits hold", { skip: !Sandbox.isAvailable() && "isolated-vm is not installed" }, async () => {
@@ -229,17 +229,5 @@ test("a director's bot plays its picks in turn, keeps the director as its script
   assert.equal(player.loggedOut, true);
   Scripts.resetScripts();
   Host.host.scripts = null;
-});
-
-test("a skilling routine the bot lacks the level for fails with why, instead of clicking forever", () => {
-  const { script } = require("../plugins/bots/bot-scripts/SkillingScript.plugin");
-  const ctx = (woodcutting) => ({
-    params: { routine: "willow_trees", pace: "bot" },
-    sdk: { ...fakeServer({ self: () => "bot", location: () => ({ x: 3087, y: 3235, z: 0 }), level: (_, skill) => (skill === "woodcutting" ? woodcutting : 99) }) },
-  });
-  assert.throws(() => script.onStart(ctx(1)), /willow_trees needs woodcutting 30; the bot has 1/);
-  const able = ctx(30);
-  script.onStart(able);
-  assert.ok(able.skilling, "at the level it starts the routine");
 });
 

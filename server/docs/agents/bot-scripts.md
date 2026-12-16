@@ -77,7 +77,7 @@ plan is one self-describing file.
 
 **"Please make me a skilling bot", step by step** (no architecture knowledge needed):
 
-1. `list_scripts` and `rg` the skilling data (`bot-scripts/skilling/data/skilling-routines.json`, the `gather`, `make` and `skilling` scripts). Most skills are **a new routine or parameters of an existing script, not a new script.** Add data to the existing one first.
+1. `list_scripts` and read the `gather` script. Most skilling is **parameters of an existing script, not a new script** (the shipped skilling, quest and Slayer scripts were removed; `gather` is the one that stays). Extend it before writing a new one.
 2. Only if nothing fits, write a new script (the checklist below), SDK calls only.
 3. Add its plan `plans/solo/<script>_solo.json` with a `category` (skilling) and `requires`. A starting account (levels, items) is `plans/default/default-<script>.json`.
 4. Try it over the agent MCP (`execute_code`, then `run_plan`; several bots when the real use has several), then restart once so it is registered.
@@ -219,7 +219,7 @@ scripts/agents/mcp run_plan '{"script":"use_object","count":1,"location":{"x":32
 ```
 
 Add its plan as `plans/solo/use_object_solo.json` (with `"requires": { "scripts": ["use_object"] }`): `{ "id": "use_object_solo", "name": "Use object solo", "category": "tools", "rows": [{ "script": "use_object", "count": 1, "params": {} }] }` (a test checks the shape; without it the script still gets a solo plan, in no category). Or open `::bots`, find `Use object solo` in Bot plans (search, or its category), set the parameters, choose *Run on* (a new bot, you, or a player) and Run. Copy a small
-existing script (`GatherScript`, `WalkToScript`, `BankItemsScript`) rather than starting empty.
+existing script (`GatherScript`, `WalkToScript`, `RoamScript`) rather than starting empty.
 
 Other fields: `members: true` for members-only content, and `progress` (see the reference). **There is no `setup` field** (`defineBotScript` throws): the
 account a new bot starts with (skills, items, bank, quests, place, PvP kit) is a plan, a
@@ -251,7 +251,7 @@ the first task whose `when` holds runs each turn; `tick` is a synchronous functi
   minigame's state are *data* (plain state a script reads); each bot then acts on its own turn. A
   world handler that hears something ("X killed Y") queues the reaction (`queueOwnTurn` in
   `BotState.BotScripts.js`); the bot runs it on its own turn (`runOwnTurn`, `speakTurn`). A shared
-  engine (the PvP engine, the skilling steps) acts through `Game.server()` / `turnServer()`:
+  engine (the PvP engine) acts through `Game.server()` / `turnServer()`:
   the server of the script whose turn is running, kept across awaits (`asTurn` in
   `plugins/player-sdk/Turn.PlayerSdk.js`).
 - **Plans are data, not brains.** A plan says which scripts run on how many players with which
@@ -301,7 +301,7 @@ state in files, or use a hidden channel to another bot.
 `resetMovement`, `holdMovement`, `approachObject`, `approachBlockedObject`, `clearSpells`, `cancelSpecial`) **throws for a
 script** (`HACKS` in `Rules.PlayerSdk.js`); `tests/bot-scripts-no-server-hacks.test.cjs` and its fixture
 `tests/fixtures/script-server-hacks.json` (`{}`) fail on any call in a script file. What a script did with them it now does
-with clicks: a step or a flee is a walk click (`PvpEffects.walkToward`, skilling `walkToward`), standing still is a click on
+with clicks: a step or a flee is a walk click (`PvpEffects.walkToward`), standing still is a click on
 its own tile (`PvpEffects.stand`), following is the Follow option, attacking redirects the fight, autocast off and the special bar
 are their clicks, a boat is the setup field `boat`, tools are `tools`/`ensure`. A walk click drops the fight as it does for a player, so the
 brain attacks again on its next decision. What a script reads is `sdk` itself: game state and rules a client shows or a player works out, plus `client`,
@@ -328,7 +328,7 @@ server's events) can be read only by the plan's side (the bots host,
 `plugins/bots/Briefing.Bots.js`, through `planView()`), which writes the script's **briefing** (below). `tests/player-sdk-surface.test.cjs`
 fails on any script that names a plan read, imports the reads module or touches the event bus.
 
-**The briefing is the last resort, not a convenience.** A new script declares no `briefing` unless it needs a fact no client could ever see (today only the plan's bot roster, the owner's whereabouts and a minigame instance). Before adding a field ask *"could the script read this from `sdk`, or remember it from what it saw (chat, shouts, hitsplats, nearby locs)?"*; if yes, do that instead. Mahogany Homes, Nex and Sailing once had briefing fields and now read the game as a player does. A field is added only with a registered reason (`FIELDS`), and a reviewer should reject one that is a convenience.
+**The briefing is the last resort, not a convenience.** A new script declares no `briefing` unless it needs a fact no client could ever see (today only the plan's bot roster and a minigame instance). Before adding a field ask *"could the script read this from `sdk`, or remember it from what it saw (chat, shouts, hitsplats, nearby locs)?"*; if yes, do that instead. Scripts that once had briefing fields now read the game as a player does. A field is added only with a registered reason (`FIELDS`), and a reviewer should reject one that is a convenience.
 
 **Where a read comes from: what the server sent the client, or what a client has locally (hard rule).** Live state must be built on **the
   packets the server sends the client** (the `ClientView` mirror: inventory, chat, varbits, interfaces; a client can never see more than
@@ -363,7 +363,7 @@ asking another player?*
 | `canAttack`, `inLevelRange`, `routeExists`, `canReachObject` | kept | rule-based; a player works out the same from the rules and the map. If one returns what a player could not work out, it moves out |
 | `frozen`, `dying` of another | kept | the ice and the death animation show |
 | `specialActive`, `specialStyle` of another | not shown (answers no) | only the attack animation is seen, never the bar or the clan list |
-| `playerNamed`, `online`, `connected` | on screen only | a client sees players near it; a far player's location or presence is the plan's (`briefing.ownerAt`, `ownerOnline`) |
+| `playerNamed`, `online`, `connected` | on screen only | a client sees players near it; a far player's location or presence is the plan's |
 | `npcClusters`, `agilityCourses`, `slayerTaskMonsters` | client read (static data) | wiki knowledge, not live state; a judgement call that can be overruled |
 | `sailing` | own only | the player's own boats |
 | timers (`potion`, `food`, `stun`) | own only | a player knows its own cooldowns |
@@ -380,10 +380,10 @@ only the server knows is *insider knowledge*. It never goes into `sdk`, `CLIENT_
 2. **It passes the fact to the script as an argument**: a declared parameter the script reads from `ctx.params`. For the shipped
    scripts that is the hidden **`briefing`** parameter (`type: "json"`, `Briefing.PARAM`, with `liveParams: true` and `Briefing.keep(ctx)` in
    `onStart`): the bots host (`plugins/bots/Briefing.Bots.js`) refreshes it every two ticks while the script runs. **It is deliberately
-   narrow, and per script**: every script gets `bots` (the plan's bots), `owner`, `ownerOnline`, `ownerAt`; PvP and minigame scripts add
+   narrow, and per script**: every script gets `bots` (the plan's bots); PvP and minigame scripts add
    their own `instance`. Nothing a client shows is
    in it: who attacks whom, overhead prayers, health bars (food), deaths and the world's type (`sdk.worldTag`) are noticed by the script itself
-   (`pvp/FightObserver.BotScripts.js`, `DamageMemory`, `FreezeMemory`); Mahogany Homes reads Amy's game message and the furniture's Repair/Remove/Build options, Nex's teammate learns the phase and called mage from her shouts in the chatbox (the owner's private chamber is a `private` parameter), and Sailing looks for raised wrecks (a "Shipwreck" loc with Inspect) around `sdk.salvageSites()`, the wiki's static spots; and tuning values are plain parameters (`retreatChance` of `pvp_fighter`).
+   (`pvp/FightObserver.BotScripts.js`, `DamageMemory`, `FreezeMemory`); and tuning values are plain parameters (`retreatChance` of `pvp_fighter`).
    A script reads it through `Briefing.BotScripts` (`isBot`, `instance`, `of(sdk)`, `params(sdk)`). **Review check for any new briefing field:** *why can't the script see this?* A field is registered in `FIELDS` of `Briefing.Bots.js` with a
    one-line reason, and `tests/briefing.test.cjs` fails on a field without one. If a client shows it, read it from `sdk` or remember it in the
    script; if it is a tuning value, make it a plain parameter. Never add a field for convenience. To add a fact, extend `briefingFor` (plan side), never `sdk`. While the script runs, the plan can
@@ -675,7 +675,7 @@ ones too, on its Running tab, with Stop and Stop all.
   Running tab to stop), the host panel (Plans, *Run*), `::bot plan run <id> [now] [ask|noask] [variable value ...]` /
   `stop <id>` / `stopall`, the agent MCP's `run_plan`, `bot_plan` (`op: "stop" | "stop_all" | "triggers" | "params"`), or
   `bots:control` (`plan-deploy`, `plan-stop`, `plan-stop-all`, `triggers`). Runs are not saved: the server
-  starts the ones in the `.env` (`BOT_PLANS_RUN=castle-wars,pest-control,varrock-oaks:now`; plan ids, each with its
+  starts the ones in the `.env` (`BOT_PLANS_RUN=castle-wars,pest-control,wilderness-pvp:now`; plan ids, each with its
   default variables; `:now` logs in at once; unset: all five minigame plans, waiting; the old
   `BOT_PLANS_ARMED` and `BOT_PLANS_DEPLOYED` still work). Nothing else needs defining first: the id of the plan is enough.
 - **The defaults**: `castle-wars` (a row for each team and role, 30 a team, so the plan covers the

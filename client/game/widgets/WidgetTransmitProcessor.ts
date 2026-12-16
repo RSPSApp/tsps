@@ -47,6 +47,7 @@ export class WidgetTransmitProcessor {
     private mouseFollowingTimers = new Set<any>();
     private mouseFollowingX = -1;
     private mouseFollowingY = -1;
+    private mouseFollowingEntry: string | undefined;
 
     constructor(private readonly deps: WidgetTransmitProcessorDeps) {}
 
@@ -60,6 +61,21 @@ export class WidgetTransmitProcessor {
         if (mouseX === this.mouseFollowingX && mouseY === this.mouseFollowingY) return;
         this.mouseFollowingX = mouseX;
         this.mouseFollowingY = mouseY;
+        this.rerunMouseFollowingTimers();
+    }
+
+    /**
+     * Re-runs the mouse-following timers when the hovered entry changed. Called after the frame's
+     * world pick, which comes after the run above: that one built the cursor box from the previous
+     * frame's entries. Undefined (nothing to follow, e.g. an open menu) only forgets the last entry.
+     */
+    runMouseFollowingTimersForEntry(entry: string | undefined): void {
+        if (entry === this.mouseFollowingEntry) return;
+        this.mouseFollowingEntry = entry;
+        if (entry !== undefined) this.rerunMouseFollowingTimers();
+    }
+
+    private rerunMouseFollowingTimers(): void {
         const cs2Vm = this.deps.getCs2Vm();
         if (!cs2Vm) return;
         const widgetManager = this.deps.getWidgetManager();

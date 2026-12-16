@@ -249,6 +249,7 @@ import { addExaminePriceLine, EXAMINE_PRICE_ALCH_VARBIT, EXAMINE_PRICE_GE_VARBIT
 import { alchemyValues, guidePrice, itemPricesPending } from "../network/serverConnection/domain/itemPrices";
 import { FriendLoginUpdates, friendLoginNoticesShown } from "./chat/FriendLoginUpdates";
 import { Cs2Vm, ScriptArgMagic, type ScriptEvent, createScriptEvent } from "../rs/cs2/Cs2Vm";
+import { minMenuSnapshot } from "../rs/cs2/minimenu";
 import { orderSocialSnapshot } from "../rs/cs2/SocialSort";
 import { setSpawnSearch } from "../rs/cs2/spawnSearch";
 import { Opcodes as Cs2Opcodes } from "../rs/cs2/Opcodes";
@@ -1091,7 +1092,7 @@ export class OsrsClient {
             const index = this.playerEcs.getIndexForServerId(this.controlledPlayerServerId);
             const aboard = index !== undefined && (this.playerEcs.getWorldViewId?.(index) ?? -1) === target.worldEntityIndex;
             const level = aboard ? this.playerEcs.getLevel(index!) | 0 : 0;
-            return { x: entity.position.x | 0, y: entity.position.z | 0, level };
+            return { x: entity.position.x, y: entity.position.z, level };
         }
         const x = target.x * 128 + 64;
         const y = target.y * 128 + 64;
@@ -1530,16 +1531,8 @@ export class OsrsClient {
         } catch {}
         try {
             setClientCycleProvider(() => {
-                const cycle = this.playerEcs.getClientCycle();
-                if (!this.clientTickLoopRunning || this.clientTickLastNowMs <= 0) return cycle;
-                const perf = (globalThis as any)?.performance;
-                const now =
-                    perf && typeof perf.now === "function"
-                        ? (perf.now.call(perf) as number)
-                        : Date.now();
-                const pendingMs =
-                    this.clientTickAccumulatedMs + Math.max(0, now - this.clientTickLastNowMs);
-                return cycle + Math.min(0.999, pendingMs / OsrsClient.CLIENT_TICK_MS);
+                // Never ahead of the cycles that have run.
+                return Math.min(this.playerEcs.getClientCycle() + 0.999, this.getFrameCycle());
             });
         } catch {}
         try {
@@ -5054,6 +5047,15 @@ export class OsrsClient {
         this.widgetTransmitProcessor.runMouseFollowingTimers(input.mouseX, input.mouseY);
     }
 
+    /** Per frame, after the world pick: rebuilds the cursor mouseover box when the pick changed what it names. */
+    refreshMouseoverAfterPick(): void {
+        if (!this.widgetTransmitProcessor || !this.isLoggedIn() || this.renderer?.uiHidden) return;
+        const entry = this.menuOpen ? undefined : minMenuSnapshot(this);
+        this.widgetTransmitProcessor.runMouseFollowingTimersForEntry(
+            entry && `${entry.option}|${entry.target}|${entry.numOps}`,
+        );
+    }
+
     private applyMasterVolume(): void {
         this.audioVarp.applyMasterVolume();
     }
@@ -7141,6 +7143,25 @@ export class OsrsClient {
         try {
             this.unsubscribeNotifications?.();
         } catch {}
+    }
+
+    /**
+     * The client cycle by the clock, with its fraction. Unlike getClientCycleFloat it keeps
+     * going while cycles that are due wait for their timer, so what moves by it alone (a boat
+     * and the camera following it) doesn't pause.
+     */
+    getFrameCycle(): number {
+        const cycle = this.playerEcs.getClientCycle();
+        if (!this.clientTickLoopRunning || this.clientTickLastNowMs <= 0) return cycle;
+        const perf = (globalThis as any)?.performance;
+        const now =
+            perf && typeof perf.now === "function" ? (perf.now.call(perf) as number) : Date.now();
+        // The tick loop drops any backlog beyond this, so the clock does too.
+        const pendingMs = Math.min(
+            OsrsClient.MAX_CLIENT_TICK_BACKLOG_MS,
+            this.clientTickAccumulatedMs + Math.max(0, now - this.clientTickLastNowMs),
+        );
+        return cycle + pendingMs / OsrsClient.CLIENT_TICK_MS;
     }
 
     private runClientTicks(ticks: number): void {

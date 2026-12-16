@@ -62,26 +62,29 @@ function levelPrompt(player) {
 function buyGraniteBody({ player }) {
   if (!Points.queenKilled(player)) {
     player.sendMessage("You need to defeat the Penance Queen before buying a granite body.");
-    return;
+    return false;
   }
   const inventory = player.getInventory();
   if (inventory.contains(GRANITE_BODY_ID)) {
     player.sendMessage("You already have a granite body.");
-    return;
+    return false;
   }
   const coins = api.core.ItemIdentifiers.COINS;
   if (inventory.getAmount(coins) < GRANITE_BODY_COST) {
     player.sendMessage(`You need ${GRANITE_BODY_COST.toLocaleString("en-US")} coins for a granite body.`);
-    return;
+    return false;
   }
   if (inventory.getFreeSlots() < 1) {
     player.sendMessage("You need a free inventory slot for the granite body.");
-    return;
+    return false;
   }
   inventory.delete(coins, GRANITE_BODY_COST);
   inventory.adds(GRANITE_BODY_ID, 1);
+  // The granite body is on the collection log's Barbarian Assault page (cache 243).
+  api.emitCustomEvent?.("collection-log:obtain", { player, itemId: GRANITE_BODY_ID, amount: 1 });
   api.emitCustomEvent?.("barbarian-assault:granite-body-bought", { player });
   player.sendMessage("Commander Connad sells you a granite body.");
+  return true;
 }
 
 function commanderTalk({ player }) {
@@ -98,9 +101,12 @@ function commanderTalk({ player }) {
       commanderTalk({ player });
     },
     "Buy a granite body (95,000 coins)", () => buyGraniteBody({ player }),
-    "High gamble", () => Points.highGamblePrompt(player),
     "Cancel", () => {},
   );
+}
+
+function queenRefusal(itemId) {
+  return `You need to defeat the Penance Queen before buying the ${itemId === 10551 ? "Fighter torso" : "Penance armour"}.`;
 }
 
 /** Queen-kill gate for the armour pieces the Wiki marks with a Queen requirement. */
@@ -110,7 +116,7 @@ function buyLimit(event) {
   if (!entry) return;
   if (Points.queenKilled(event.player)) return;
   event.limit = 0;
-  event.message = `You need to defeat the Penance Queen before buying the ${event.itemId === 10551 ? "Fighter torso" : "Penance armour"}.`;
+  event.message = queenRefusal(event.itemId);
 }
 
 function purchase(event) {
@@ -128,5 +134,5 @@ function attach(pluginApi) {
 
 module.exports = {
   SHOP_ID, GRANITE_BODY_ID, GRANITE_BODY_COST,
-  commanderTalk, levelPrompt, checkPoints, buyLimit, purchase, buyGraniteBody, attach, shopSource,
+  commanderTalk, levelPrompt, checkPoints, buyLimit, queenRefusal, purchase, buyGraniteBody, attach, shopSource,
 };

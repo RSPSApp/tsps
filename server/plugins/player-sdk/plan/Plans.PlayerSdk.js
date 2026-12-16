@@ -104,6 +104,8 @@ const state = {
   auto: new Map(),
   /** Automatic plans made but not deployed yet: not pruned until their deploy is over. */
   autoPending: new Set(),
+  /** lower-case username → the run (record.source) whose script a named player runs now: the last run that played it. */
+  playedBy: new Map(),
   loaded: false,
   /** () → [{ id, name, description, script }]: the host's scripts, each of which has a solo plan. */
   solo: null,
@@ -741,6 +743,7 @@ function deploy(id, { location, deploy: deployBots, play, setup: setUp = null, s
             }
             if (!row.script) continue;
             play({ username, script: row.script, params: row.params, origin: `${source}:${name}` });
+            notePlayed(record, username);
             record.players.push(username);
             // The plan grants a named player a model as it does a bot, once the player's script has started: a failed start grants nothing.
             if (row.brain) Llm.grant(username, row.brain, { by: record.source });
@@ -862,14 +865,31 @@ function stop(id, { removeBot, unplay }) {
     }
     for (const player of record.players) {
       try {
-        unplay(player);
-        stopped.push(player);
+        if (unplayIfMine(record, player, unplay)) stopped.push(player);
       } catch {
         // gone already
       }
     }
   }
   return { plan: key, instances: found.map(([name]) => name), removed, stopped };
+}
+
+/** The run has started its script on a named player: that player's script is this run's until another run plays it. */
+function notePlayed(record, username) {
+  state.playedBy.set(String(username).toLowerCase(), record.source);
+}
+
+/**
+ * Stops the script a run started on a named player, only if it is still that run's: a newer run that played the same player
+ * since owns what it runs now, and an older run stopping or dropping the player leaves it alone. Returns whether it stopped it.
+ */
+function unplayIfMine(record, username, unplay) {
+  const key = String(username).toLowerCase();
+  const owner = state.playedBy.get(key);
+  if (owner !== undefined && owner !== record.source) return false;
+  state.playedBy.delete(key);
+  unplay(username);
+  return true;
 }
 
 /** A bot logged out some other way: it is no longer part of its plan. */
@@ -960,6 +980,7 @@ function applyRowsTo(record, name, newRows, deps, { trigger } = {}) {
       if (row.setup) { deps.setup({ username, setup: row.setup, script: row.script, params: row.params }); if (!record.setUp.includes(username)) record.setUp.push(username); }
       if (!row.script) continue;
       deps.play({ username, script: row.script, params: row.params, origin: record.source });
+      notePlayed(record, username);
       if (!record.players.includes(username)) record.players.push(username);
       done.added.push(username);
     }
@@ -972,7 +993,7 @@ function applyRowsTo(record, name, newRows, deps, { trigger } = {}) {
     try {
       if (!row) {
         if (!waiting) for (const bot of botsOf(index)) dropBot(bot);
-        for (const player of before?.players ?? []) { try { deps.unplay(player); } catch { /* gone */ } record.players = record.players.filter((entry) => entry !== player); done.removed.push(player); }
+        for (const player of before?.players ?? []) { try { unplayIfMine(record, player, deps.unplay); } catch { /* gone */ } record.players = record.players.filter((entry) => entry !== player); done.removed.push(player); }
         continue;
       }
       if (waiting) continue;
@@ -982,7 +1003,7 @@ function applyRowsTo(record, name, newRows, deps, { trigger } = {}) {
       }
       if (row.players || before.players) {
         const now = new Set((row.players ?? []).map((n) => n.toLowerCase()));
-        for (const player of before.players ?? []) if (!now.has(player.toLowerCase())) { try { deps.unplay(player); } catch { /* gone */ } record.players = record.players.filter((entry) => entry !== player); done.removed.push(player); }
+        for (const player of before.players ?? []) if (!now.has(player.toLowerCase())) { try { unplayIfMine(record, player, deps.unplay); } catch { /* gone */ } record.players = record.players.filter((entry) => entry !== player); done.removed.push(player); }
         const had = new Set((before.players ?? []).map((n) => n.toLowerCase()));
         const changed = !sameJson(before.params, row.params) || before.script !== row.script || !sameJson(before.setup, row.setup);
         playOn(row, (row.players ?? []).filter((n) => changed || !had.has(n.toLowerCase())));
@@ -1116,6 +1137,7 @@ function reset() {
   state.deployed.clear();
   state.auto.clear();
   state.autoPending.clear();
+  state.playedBy.clear();
   state.loaded = false;
 }
 

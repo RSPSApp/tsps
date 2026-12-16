@@ -257,6 +257,25 @@ test("a changed model repacks only its own chunk", () => {
     assert.equal(again.chunks, 1, "the stump changes the one chunk it stands in");
 });
 
+test("a reused chunk never points at a vertex another chunk packed", () => {
+    // Instanced models pack model-local vertices (30 copies of the 120-face model draw instanced),
+    // so the same model drawn instanced in two chunks packs identical vertices. Each chunk must
+    // keep its own copies, or reusing the second after the first changes would leave its
+    // indices in the first chunk's old geometry.
+    const twins = (chunkX: number) => Array.from({ length: 30 }, (_, i) => sceneModel(models[4], chunkX * 1024 + 100 + (i % 6) * 128, 100 + Math.floor(i / 6) * 128, {
+        sceneHeight: 0, level: 0, priority: 0, lowDetail: false, forceMerge: false, interactId: 40001,
+    }));
+    const scene = [sceneModel(models[1], 900, 900, { level: 0, forceMerge: true }), ...twins(0), ...twins(1)];
+    const cache = new SceneChunkCache();
+    const cold = countPacking(() => byChunk(cache, scene));
+    assert.deepEqual(canonical(cold.result), canonical(direct(scene)), "cold chunked pack differs");
+
+    const changed = scene.slice(1);
+    const rebuilt = countPacking(() => byChunk(cache, changed));
+    assert.equal(rebuilt.chunks, 1, "only the first chunk changed");
+    assert.deepEqual(canonical(rebuilt.result), canonical(direct(changed)), "the reused twin chunk differs");
+});
+
 test("a model that changes colour at the same place is not mistaken for the old one", () => {
     const scene = makeScene();
     const cache = new SceneChunkCache();

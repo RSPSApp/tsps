@@ -388,7 +388,8 @@ function explodeTrio(session, minion) {
     if (Math.max(Math.abs(pos.x - at.x), Math.abs(pos.y - at.y)) > 1) continue;
     const damage = core.Misc.getRandom(Shared.EXPLODE_MAX);
     if (damage <= 0) continue;
-    player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
+    // The elemental's own hit: Thorns and shield reflect go back to it while it still stands.
+    Shared.hitPlayer(minion, player, damage);
     CombatAchievements.avoidableDamage(player, damage, "explode");
   }
   session.minions.delete(minion);

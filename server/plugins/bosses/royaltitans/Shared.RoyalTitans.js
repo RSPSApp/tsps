@@ -154,6 +154,11 @@ const TRIO_START_Y = Object.freeze({
 });
 
 const MELEE_MAX = 26;
+/**
+ * With one titan down, the survivor's stomp through Protect from Melee: "up to 10 hitpoints of
+ * prayer-piercing damage" (Wiki, Royal Titans/Strategies, Phase 2). Unprotected it is the full stomp.
+ */
+const PIERCE_MAX = 10;
 const WALL_MAX = 12;
 const BLAST_MAX = 26;
 /** Small explode damage (1-12 captured); exact max is an estimate (docs assumption 6). */
@@ -335,6 +340,46 @@ function init(pluginApi) {
   core = pluginApi.core;
 }
 
+let HitMethod = null;
+/** The titans' and elementals' scripted hits: melee-typed, with no hits of their own. */
+function hitMethod() {
+  if (!HitMethod) {
+    const { CombatMethod, CombatType } = core;
+    HitMethod = new (class extends CombatMethod {
+      type() {
+        return CombatType.MELEE;
+      }
+      hits() {
+        return [];
+      }
+    })();
+  }
+  return HitMethod;
+}
+
+/**
+ * Damage the fight deals to a player, as `attacker`'s own hit through the hit queue, so what answers
+ * an NPC's hit answers it (Demonic Pacts' Thorns and shield reflect, as they answer Sol Heredit's).
+ * The attacker is what made it: the stomping or landing titan, the titan whose element the wall or
+ * the blast tile is, the exploding elemental. The damage is already decided and typeless: no
+ * accuracy roll, no protection prayer. A 0 still lands as a hit (live shows a blocked stomp as a
+ * 0 hitsplat). With the attacker gone (a wall outliving its titan), it is plain damage, as before:
+ * the combat code drops a dead attacker's hits.
+ */
+function hitPlayer(attacker, player, damage) {
+  const amount = Math.max(0, Math.floor(damage));
+  if (attacker && attacker.isRegistered?.() !== false && attacker.getHitpoints?.() > 0) {
+    const hit = new core.PendingHit(attacker, player, hitMethod(), {
+      delay: 0, rollAccuracy: false, damage: amount, bypassProtectionPrayer: true,
+      experience: false, handleAfterHitEffects: false,
+    });
+    player.getCombat().getHitQueue().addPendingHit(hit, core.World.getProcessCycle());
+    return hit;
+  }
+  if (amount > 0) player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(amount, core.HitMask.RED)]);
+  return null;
+}
+
 /** Runs `action` `ticks` ticks from now (at least one). */
 function later(ticks, action) {
   const { Task, TaskManager } = core;
@@ -422,7 +467,7 @@ module.exports = {
   SAFE_TIMER_NPC_ID, SAFE_TIMER_HEADBAR, SAFE_TIMER_TICKS, STATIC_MELEE_CHANCE, WALK_DELAY_TICKS, WALK_MIN_STEPS, WALK_MAX_STEPS, ARM_TICKS, MINION_SPEED_TICKS, MINION_HITPOINTS, MINION_MAX,
   MINION_FUSE_TICKS, ROW_LIFETIME_TICKS, ROW_SPAWN_TICKS, MINION_SPAWN_TICKS,
   BLAST_FIRE_TICKS, BLAST_PULSE_OFFSETS, BLAST_INTERVALS, FIRST_BLAST_TICKS, BLAST_AREA, TRIO_START_Y,
-  MELEE_MAX, WALL_MAX, BLAST_MAX, EXPLODE_MAX,
+  MELEE_MAX, PIERCE_MAX, WALL_MAX, BLAST_MAX, EXPLODE_MAX,
   RANGED_ACCURACY_MULTIPLIER, ELEMENTAL_HIT_BONUS, ELEMENTAL_HIT_MIN, 
   CLAIM_MESSAGE_TICKS, CLAIM_LOOT_TICKS, CLAIM_DEATH_TICKS, CLAIM_REMOVE_TICKS, CLAIM_SPAWN_TICKS,
   TOTAL_KILLS_VARP, ENTER_WARNING_VARBIT,
@@ -441,6 +486,6 @@ module.exports = {
   KILLS_ATTRIBUTE, BEST_TICKS_ATTRIBUTE, STREAK_ATTRIBUTE, STREAK_FAILED_ATTRIBUTE,
   isLiveTitan, isCorpse, isMinion, isRowHitbox, isTitanNpc,
   animationsFor, minionKind, edgeDistance, tileKey, randomBetween, pick, shoutFor, formatTicks,
-  init, later, alive, fighting, tileOf, sessionOfNpc, nearestPlayer,
+  init, later, alive, fighting, tileOf, sessionOfNpc, nearestPlayer, hitPlayer,
   _test: { edgeDistance, tileKey, formatTicks, isTitanNpc },
 };

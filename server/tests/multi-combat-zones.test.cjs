@@ -335,6 +335,27 @@ test('single-way ground once listed as multi-combat', () => check([
   [1352, 3115, 0, true, 'the Gemstone Crab east mine'],
 ]));
 
+test('the Wilderness is multi-combat only where the captures show it', () => {
+  check([
+    [3100, 3630, 0, false, 'west of Ferox Enclave'], // off in 136 recordings from here to x 3186
+    [3155, 3634, 0, false, 'east of Ferox Enclave'],
+    [3190, 3680, 0, false, 'the west edge by the Graveyard of Shadows'], [3192, 3680, 0, true, 'inside that edge'],
+    [3160, 3519, 0, false, 'south of the ditch'],
+    [2998, 3950, 0, false, 'the Wilderness Agility Course'], [2998, 3916, 0, true, "the course's southern strip"],
+    [2986, 3920, 0, true, "west of the course's entrance"],
+    [3060, 3870, 0, false, 'north of the Lava Maze approach'],
+    [3160, 3800, 0, true, 'west of the Graveyard of Shadows'],
+    [3290, 3935, 1, true, "Rogues' Castle, upper floor"],
+    [2950, 3820, 1, true, 'the western Chaos Temple, upper floor'],
+    [3040, 3650, 0, true, "the Dark Warriors' Fortress"], [3250, 3900, 0, true, 'the Demonic Ruins side'],
+  ]);
+  // Only multi-combat changed there: the ground is as attackable as before.
+  const { Wilderness } = require('../dist/game/content/wilderness/Wilderness');
+  for (const [x, y] of [[3100, 3630], [2998, 3950], [3160, 3800], [3060, 3870]]) {
+    assert.equal(Wilderness.isPvpArea(new Location(x, y, 0)), true, `${x},${y}`);
+  }
+});
+
 test('the multi-combat index answers as a scan of the zones does', () => {
   const zones = WORLD_ZONE_BOUNDARIES['multi-combat'];
   const scan = (location) => zones.some((zone) => zone.inside(location));

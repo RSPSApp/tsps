@@ -55,3 +55,14 @@ test("an ordinary world's logout is never held back, whatever the profile", (t) 
   PM.emitInterfaceActionClick({ player: p, buttonId: (228 << 16) | 4, action: 0, groupId: 228, childId: 4, handled: false });
   assert.equal(queued, 0);
 });
+
+test("a skulled character's teleport is not held in the ordinary world", (t) => {
+  const p = character(t);
+  p.setSkullTimer(500);
+  const proceed = () => {};
+  const request = { player: p, handled: false, proceed, recheck: () => true, refused: () => {} };
+  PM.emitCustomEvent("teleport:confirm", request);
+  PM.emitCustomEvent("spell:teleport-confirm", request);
+  assert.equal(request.proceed, proceed);
+  assert.equal(request.handled, false);
+});

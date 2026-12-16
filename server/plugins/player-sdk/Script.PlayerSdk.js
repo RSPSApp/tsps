@@ -195,7 +195,7 @@ function describeParams(script, overrides = {}) {
 
 // What a script is not handed: the server's player object, its core, the rules object behind the reads. `sdk` is what a client
 // sees and does, so a script gets a view of it without these (the runtime, the actions and the SDK's own methods keep the real one).
-const SCRIPT_HIDDEN = new Set(["player", "core", "owner", "queryEngine"]);
+const SCRIPT_HIDDEN = new Set(["player", "core", "owner", "queryEngine", "adminEngine"]);
 // What a script's `sdk` shows: the four groups and the static data. The SDK's own flat methods are the groups' implementation and
 // are not part of it; naming one says where it went.
 const SCRIPT_SHOWN = new Set(["read", "write", "queries", "actions", "data", "allowAnyPlayer"]);

@@ -138,7 +138,7 @@ class PlayerSDK {
    */
   get admin() {
     if (this.allowAnyPlayer !== "any") throw new Error("sdk.admin is for the agent MCP's code; a script uses sdk, which is what a client sees and does (docs/agents/bot-scripts.md)");
-    return queriesOf(this);
+    return adminOf(this);
   }
 
   /**
@@ -1545,13 +1545,22 @@ function templateTile(player, x, y, z) {
   return { x: chunk.sourceChunkX * 8 + (localX & 7), y: chunk.sourceChunkY * 8 + (localY & 7), z: chunk.sourcePlane ?? z };
 }
 
-/** The server object the client reads delegate to: the own player's for a script, any player's for the MCP. */
+/** What sdk.read and sdk.queries delegate to: always the client's own view ("self"), for a script and for the agent MCP alike. */
 function queriesOf(sdk) {
   if (!sdk.queryEngine) {
     const { ClientQueries } = require("./Queries.PlayerSdk");
-    sdk.queryEngine = new ClientQueries(sdk.core, sdk.username, sdk.owner, { actor: sdk.allowAnyPlayer === "any" ? "any" : "self" });
+    sdk.queryEngine = new ClientQueries(sdk.core, sdk.username, sdk.owner, { actor: "self" });
   }
   return sdk.queryEngine;
+}
+
+/** The server-side engine behind sdk.admin (the agent MCP only): reads and changes any player. */
+function adminOf(sdk) {
+  if (!sdk.adminEngine) {
+    const { ClientQueries } = require("./Queries.PlayerSdk");
+    sdk.adminEngine = new ClientQueries(sdk.core, sdk.username, sdk.owner, { actor: "any" });
+  }
+  return sdk.adminEngine;
 }
 
 // The client-visible reads (Reads.PlayerSdk.CLIENT_READS) are methods of sdk itself.

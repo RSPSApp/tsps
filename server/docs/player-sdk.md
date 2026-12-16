@@ -781,7 +781,11 @@ Examples. `sdk.read.getInventory()` (packets), `sdk.read.objectSites(query)` (th
 
 ### `sdk.admin`: the agent MCP's own
 
+Who may call what, per namespace and per method: [the access table in API.md](../plugins/player-sdk/API.md#who-may-call-what). **Decision: `define_script` drafts do not get `sdk.admin`.** A draft runs through the script runtime, which hides admin, so it follows the saved-file rules; `execute_code` is the route for prototyping with admin.
+
 Setup, spawning, acting on any player, the server's own lists. Only the agent MCP's code (`execute_code`, `run_plan`) has it; a script, a client, the MCP's player tools and sandboxed runs get a throw.
+
+**Admin is for prototyping, and the move from draft to script file is where it must go.** `execute_code`, `run_plan` and `define_script` drafts may use `sdk.admin` freely (a draft runs on a bot through the script runtime, which hides admin, so a draft that needs admin is tried in `execute_code` first). A saved script file in `plugins/bots/bot-scripts` and a saved plan in `plugins/bots/plans` never reference `sdk.admin` or `sdk.plan` (`tests/bot-scripts-no-admin.test.cjs`); `save_plan` refuses drafts. A fact only the server knows reaches a shipped script as a plan parameter or through a game channel, never through `sdk`. `sdk.read.*` and `sdk.queries.*` never fall back to a server object for another player: `sdk.admin.hitpoints(other)` reads the server, `sdk.read.hitpoints(other)` reads what the client shows (the health bar).
 
 ### Script, plan, `sdk.admin` or a client group?
 
@@ -805,7 +809,7 @@ Setup, spawning, acting on any player, the server's own lists. Only the agent MC
 * **Instance tiles** come from the player's private area: the instance region packet's template chunks are not decoded.
 * **Boats** are read from the server's world entities: the world-entity packets are not mirrored.
 * **The player's own tile** now has one feed, `ownTile` in `ClientScene.PlayerSdk.js` (the movement, route, object-index and long-route helpers all read it there, no longer from the live player). That feed still reads the live player: the packets that carry a position (`PLAYER_SYNC`, `MOVEMENT_POSITION`) are built only for real sessions, so a headless bot is sent none. To close it, bots' sessions would have to be sent the player-sync (cost) and the mirror decode it. Tiles of other entities (objects, NPCs) stay under *Entities in view*.
-* **Another player's state** (the agent MCP and the bot host read other players through the same methods): fallback branches for a non-self actor in `Queries.PlayerSdk.js`; they belong under `sdk.admin`.
+* **Another player's state** is not debt any more: `sdk.read` and `sdk.queries` always answer from the own player's mirror and the client scene (for the script and for the agent MCP alike); another player out of view is null, 0 or false. The server's answer for any player is `sdk.admin.<read>(handle, ...)` (the `"any"` engine, MCP only).
 * **The transport** (`#dispatch`) hands a click to the server's message queue, as a network read would; that is the connection, not a read.
 * Not debt any more: `withdraw`/`deposit` of an amount and autocast were multi-message writes; they are a click plus an action now (`sdk.actions.setAutocast`, `sdk.actions.withdrawItem`).
 

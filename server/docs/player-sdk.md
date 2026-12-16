@@ -767,9 +767,10 @@ a ceiling only goes down, and the files a script's reads go through hold none of
 
 **Known gaps, named (not hidden reads, but a client does more than this):**
 
-* **Collision for routes** is the client's map (`ClientCollision.PlayerSdk.js`): the live shared clipping inside the client's scene, where every
-  shared change is sent to it, and the cache map alone beyond (`RegionManager.getMapClipping`), where a client was sent nothing. Not in it yet:
-  a map loc hidden for one player only (`ObjectManager.hideMapObjectFor`) and private-area objects.
+* **Collision for routes** is what the client builds (`ClientCollision.PlayerSdk.js`): inside its scene the map, or an instance's palette
+  templates, with every loc frame it was sent laid over it; beyond the scene the cache map alone (`RegionManager.getMapClipping`). The
+  server walks each player on the same collision (`RegionManager.playerObjectLayer`). Not on it yet: `tileBlocked`, `fireTileClear` and
+  `projectileClear`, which differ only on a tile with an object hidden from or shown to one player.
 * **Frames not decoded yet**: `REGION_REPLACEMENT` / `REGION_REPLACEMENT_COMPRESSED`, `LOC_ANIM`, `LOC_MERGE`, `MOVEMENT_POSITION`, `SOUND`.
 * **Hints, graphics and projectiles are recorded at the `PacketSender` method**, not decoded from bytes: content that sends one as a raw frame
   past the sender is not seen. Chat is complete: a line a recorded method sends is kept from the call, and every other chat frame (the

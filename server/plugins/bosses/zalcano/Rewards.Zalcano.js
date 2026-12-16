@@ -146,7 +146,7 @@ function share(contributions, random = Math.random, npc = null) {
   const { rewards } = Common.data;
   const mvp = mvpOf(contributions);
   const loot = new Map();
-  const queriesOf = new Map();
+  const rulesOf = new Map();
   for (const [player, entry] of contributions) {
     if (!eligible(entry)) {
       if (entry.shield + entry.health > 0) player.sendMessage(Common.message("tooLittle"));
@@ -159,7 +159,7 @@ function share(contributions, random = Math.random, npc = null) {
     if (!xpFocused(player)) drops.push(...mainRoll(player, main, isMvp));
     if (uniqueEligible(entry)) {
       const rules = chanceRulesFor(player);
-      queriesOf.set(player, rules);
+      rulesOf.set(player, rules);
       if (random() < boostedChance(shardChance(tertiary), rules, items.shard)) drops.push({ itemId: items.shard, amount: 1 });
       // Pets.plugin.js takes the pet out of the drops on npc-drops:roll.
       if (random() < boostedChance(1 / rewards.petChance, rules, items.pet)) drops.push({ itemId: items.pet, amount: 1 });
@@ -171,7 +171,7 @@ function share(contributions, random = Math.random, npc = null) {
   const roll = random();
   if (owner) {
     const { seedWeight, onyxWeight } = rewards;
-    const rules = queriesOf.get(owner) ?? [];
+    const rules = rulesOf.get(owner) ?? [];
     const plain = 1 / rewards.uniqueChance;
     const seedChance = boostedChance(plain * seedWeight / (seedWeight + onyxWeight), rules, items.toolSeed);
     const onyxChance = boostedChance(plain * onyxWeight / (seedWeight + onyxWeight), rules, items.uncutOnyx);

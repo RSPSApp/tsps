@@ -3,7 +3,7 @@
 // PvP and stat-setting preparation locks; experience lives in Experience.DeadmanMode.
 const PROFILE = "deadman";
 const PROTECTION_END_ATTRIBUTE = "deadman:protection-end-online";
-const PROTECTION_MS = 12 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
 const FIVE_MINUTES_MS = 5 * 60 * 1000;
 const ONE_MINUTE_MS = 60 * 1000;
 const PAGE = "Doomsayer";
@@ -27,9 +27,14 @@ function onlineTime(player) {
   return request.milliseconds;
 }
 
+/** The iteration's starting protection (data/iterations.json), in online time. */
+function protectionMs() {
+  return require("./Common.DeadmanMode").iteration(api).protectionHours * HOUR_MS;
+}
+
 function protectionEnd(player) {
   const value = player.getAttribute(PROTECTION_END_ATTRIBUTE);
-  return Number.isFinite(value) && value >= 0 ? value : PROTECTION_MS;
+  return Number.isFinite(value) && value >= 0 ? value : protectionMs();
 }
 
 function remaining(player) {
@@ -127,7 +132,7 @@ module.exports = function attach(pluginApi) {
   api.setWorldProfile(PROFILE);
   modeVarbit = api.core.CacheDefinitions.getVarbitId("deadman_mode");
   if (!Number.isInteger(modeVarbit) || modeVarbit < 0) throw new Error("Missing deadman_mode cache identity");
-  api.persistAttribute(PROTECTION_END_ATTRIBUTE, PROTECTION_MS);
+  api.persistAttribute(PROTECTION_END_ATTRIBUTE, protectionMs());
   api.onPlayerLogin(login);
   api.onCustomEvent("deadman:protection", queryProtection);
   api.onNpcDialogueVariant(selectVariant);

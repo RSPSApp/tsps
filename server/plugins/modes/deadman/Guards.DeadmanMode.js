@@ -70,7 +70,7 @@ function tick() {
   for (const player of core.World.getPlayers()) {
     if (!player || !Common.participant(player) || !player.isSkulled()) continue;
     const zone = Zones.zoneAt(player.getLocation());
-    const ids = zone && GUARDS[zone.name];
+    const ids = zone && (GUARDS[zone.name] ?? Common.iteration().fallbackGuards);
     if (!ids) continue;
     present.add(player);
     let state = watched.get(player);

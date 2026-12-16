@@ -1,11 +1,11 @@
 {
-  "$comment": "Each Deadman iteration is its own ruleset, as each league is (DeadmanMode:iteration, while DeadmanMode:enabled). The default, permanent (World 345, Wiki: Deadman Mode), is where the built values come from and loads every unit. Another iteration loads only the units listed for it and has only the values listed for it: a rule goes to one only with a sentence on that iteration's Wiki page. Annihilation: 'Disabled content and restrictions listed on the permanent Deadman Mode main page will also apply', its guards and Wizguards, and its looting bag rule. Reborn, Apocalypse and Armageddon have no rule built here beyond character entry.",
+  "$comment": "Each Deadman iteration is its own ruleset, as each league is (DeadmanMode:iteration, while DeadmanMode:enabled). The default, permanent (World 345, Wiki: Deadman Mode), is where the built values come from and loads every unit. Another iteration loads only the units listed for it and has only the values listed for it: a rule goes to one only with a sentence on that iteration's Wiki page. Annihilation: 'Disabled content and restrictions listed on the permanent Deadman Mode main page will also apply', its guards and Wizguards, and its looting bag rule. Reborn, Apocalypse and Armageddon have only character entry and their starting PvP protection. Annihilation has its own guarded zones; fallbackGuards (Varrock's ids, our choice) guard the zones the permanent world has no guard ids for.",
   "default": "permanent",
   "iterations": {
-    "permanent": { "name": "Permanent (World 345)", "skullSeconds": 300 },
-    "reborn": { "name": "Deadman: Reborn", "units": ["WorldType", "Preparation"] },
-    "apocalypse": { "name": "Deadman: Apocalypse", "units": ["WorldType", "Preparation"] },
-    "armageddon": { "name": "Deadman: Armageddon", "units": ["WorldType", "Preparation"] },
-    "annihilation": { "name": "Deadman: Annihilation", "units": ["WorldType", "Preparation", "Closed", "Features", "Consume", "Rules", "Guards"] }
+    "permanent": { "name": "Permanent (World 345)", "skullSeconds": 300, "protectionHours": 12 },
+    "reborn": { "name": "Deadman: Reborn", "protectionHours": 0.25, "units": ["WorldType", "Preparation"] },
+    "apocalypse": { "name": "Deadman: Apocalypse", "protectionHours": 1, "units": ["WorldType", "Preparation"] },
+    "armageddon": { "name": "Deadman: Armageddon", "protectionHours": 1, "units": ["WorldType", "Preparation"] },
+    "annihilation": { "name": "Deadman: Annihilation", "protectionHours": 1, "zones": "guarded-zones-annihilation.json", "fallbackGuards": [6582, 11203], "units": ["WorldType", "Preparation", "Closed", "Features", "Consume", "Rules", "Guards"] }
   }
 }

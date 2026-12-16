@@ -1,7 +1,12 @@
 "use strict";
 
-/** The permanent-Deadman guarded zones (data/guarded-zones.json, the Wiki's town protection polygons), on plane 0. */
-const { zones } = require("./data/guarded-zones.json");
+/**
+ * The selected iteration's guarded zones on plane 0: data/guarded-zones.json (the permanent Wiki's town protection
+ * polygons) unless data/iterations.json names another file.
+ */
+const Common = require("./Common.DeadmanMode");
+
+const zones = () => require(`./data/${Common.iteration().zones ?? "guarded-zones.json"}`).zones;
 
 /** Even-odd test of a tile in a polygon of corner tiles. */
 function inside(polygon, x, y) {
@@ -19,7 +24,7 @@ function zoneAt(location) {
   if (!location || location.getZ() !== 0) return null;
   const x = location.getX();
   const y = location.getY();
-  return zones.find((zone) => inside(zone.polygon, x, y)) ?? null;
+  return zones().find((zone) => inside(zone.polygon, x, y) && !zone.holes?.some((hole) => inside(hole, x, y))) ?? null;
 }
 
 module.exports = { zoneAt, inGuarded: (location) => zoneAt(location) !== null };

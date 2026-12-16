@@ -30,7 +30,9 @@ before(async () => {
   ironmanMode = 'none';
   events = [];
   const api = new Proxy({
-    core: { ...core, TaskManager: { submit() {} }, Bank: { ...core.Bank, getTabForItem: () => 0 } },
+    // Message boxes are recorded as their text (StatementDialogue itself is the engine's, checked live).
+    core: { ...core, TaskManager: { submit() {} }, Bank: { ...core.Bank, getTabForItem: () => 0 },
+      StatementDialogue: { send: (player, text) => (player.boxes ??= []).push(text) } },
     persistAttribute: () => {},
     emitCustomEvent(name, event) {
       events.push([name, event]);
@@ -73,18 +75,21 @@ function fakePlayer(x = 3363, y = 9644, z = 0) {
   const camera = [];
   const scripts = [];
   const player = {
-    messages: [], attributes: {}, xp, strings, hidden, camera, scripts, magic: 99, anims: 0, runEnergy: 100,
+    messages: [], typed: [], boxes: [], chatbox: -1, attributes: {}, xp, strings, hidden, camera, scripts, magic: 99, anims: 0, runEnergy: 100,
     getLocation: () => tile,
     moveTo: (to) => { tile = to; },
     isRegistered: () => true,
     sendMessage: (m) => player.messages.push(m),
     getAttribute: (k) => player.attributes[k],
     setAttribute: (k, v) => { player.attributes[k] = v; },
-    getSkillManager: () => ({ getCurrentLevel: () => player.magic, addExperiences: (skill, amount) => xp.push(amount) }),
+    getSkillManager: () => ({ getCurrentLevel: () => player.magic, addExperiences: (skill, amount) => xp.push(amount),
+      getExperience: () => xp.reduce((sum, amount) => sum + amount, 0) }),
     getRunEnergy: () => player.runEnergy,
     setRunEnergy: (value) => { player.runEnergy = value; },
     getPacketSender: () => ({
       sendSubInterface() {}, closeSubInterface() {}, sendSound() {}, sendSoundEffect() {}, sendRunEnergy() {},
+      sendTypedMessage: (type, text) => player.typed.push([type, text]),
+      getChatboxGroupId: () => player.chatbox,
       sendClientScript: (...args) => scripts.push(args),
       sendString: (text, id) => strings.set(id, text),
       sendInterfaceDisplayState: (id, hide) => hidden.set(id, hide),
@@ -225,13 +230,15 @@ test('the Enchanters Teleport needs Magic 7; the Exit Teleport leads back to the
   player.magic = 7;
   Lobby.enterEnchanting({ player, objectId: Common.ids.locs.enchantPortal });
   assert.deepEqual([player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()], Common.data.enchanting.arrive);
+  assert.deepEqual(player.typed, [[105, "You've entered the Enchantment Chamber."]], 'rsprox 1757 t18068: a filtered (105) line');
   Lobby.exit({ player, objectId: Common.ids.locs.exit });
   assert.deepEqual([player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()], Common.data.lobby.arrive);
   assert.equal(Lobby.exit({ player, objectId: 1 }), false);
 });
 
-test('each pile gives its shape, 1 in 32 a dragonstone; nothing with a full pack', () => {
+test('each pile gives its shape, 1 in 32 a dragonstone, with the pick sound; nothing with a full pack', () => {
   const player = fakePlayer();
+  const effects = recordEffects(player);
   const { locs, items } = Common.ids;
   Enchanting.takeFromPile({ player, objectId: locs.pentamidPile }, () => 0.5);
   assert.equal(player.items.get(items.pentamid), 1);
@@ -240,7 +247,8 @@ test('each pile gives its shape, 1 in 32 a dragonstone; nothing with a full pack
   player.setFree(0);
   Enchanting.takeFromPile({ player, objectId: locs.cubePile }, () => 0.5);
   assert.equal(player.items.get(items.cube) ?? 0, 0);
-  assert.equal(player.messages.at(-1), Common.message('inventoryFull'));
+  assert.deepEqual(player.typed, [[105, 'You have no space left in your inventory.']], 'rsprox 1757 t18135');
+  assert.deepEqual(effects.sounds, [2581, 2581], 'rsprox 1757: pick (2581) for each one taken');
 });
 
 test('MTA level 1 and 2 enchants return to the spellbook only after a successful cast', () => {
@@ -283,9 +291,19 @@ test('an enchant in the chamber turns the shape into an orb with the spell\'s ru
   assert.equal(player.items.get(items.orb), 1);
   assert.deepEqual(player.xp, [67]);
   assert.equal(Common.points(player, 'enchantment'), 6, '4 for the spell, +2 for the bonus cube');
+  assert.deepEqual(player.typed, [[105, 'You get 2 bonus points!']], "rsprox 1757 t18177: the bonus on a line of its own (16 there, a Leagues V world's 8 times)");
   assert.equal(player.strings.get(Common.ids.components.enchantPoints), '6');
   assert.equal(player.hidden.get(Common.ids.components.bonusCube), false);
   assert.equal(player.hidden.get(Common.ids.components.bonusPentamid), true);
+
+  // rsprox 1757 t18101: an orb can't be enchanted again, and the cast costs nothing.
+  player.slots = [null, { getId: () => items.orb }];
+  const orb = { player, spell, spellName: 'Lvl-4 Enchant', itemId: items.orb, slot: 1, handled: false };
+  Enchanting.enchantShape(orb);
+  assert.equal(orb.handled, true);
+  assert.equal(runesSpent, 1);
+  assert.equal(player.items.get(items.orb), 1);
+  assert.deepEqual(player.typed.at(-1), [105, 'You cannot convert the orbs.']);
 
   const outside = fakePlayer(3200, 3200);
   outside.items.set(items.cube, 1);
@@ -294,17 +312,26 @@ test('an enchant in the chamber turns the shape into an orb with the spell\'s ru
   assert.equal(elsewhere.handled, false, 'outside the chamber the jewellery spell says it can\'t');
 });
 
-test('the hole takes every orb for 20 XP each; 3 runes for every 20, given on leaving', () => {
+test('the hole takes every orb for 20 XP each with sound 1664; 3 runes for every 20, given on leaving', () => {
   const player = fakePlayer();
+  const effects = recordEffects(player);
   const { items, locs } = Common.ids;
-  player.items.set(items.orb, 45);
+  player.items.set(items.orb, 13);
   Enchanting.deposit({ player, objectId: locs.hole });
+  assert.deepEqual(player.messages, [], 'rsprox 1757: the hole says nothing of its own');
+  player.items.set(items.orb, 13);
+  Enchanting.deposit({ player, objectId: locs.hole });
+  assert.deepEqual(player.messages, [Common.message('orbsEnough')], 'rsprox 1757 t18236: 13 orbs, then 13 more');
+  player.items.set(items.orb, 19);
+  Enchanting.deposit({ player, objectId: locs.hole });
+  assert.equal(player.messages.length, 2, 'and again on reaching 40');
+  Enchanting.deposit({ player, objectId: locs.hole });
+  assert.deepEqual(effects.sounds, [1664, 1664, 1664], 'rsprox 1757: mta_deposit_orb (1664) for each deposit, none for an empty one');
   assert.equal(player.items.get(items.orb), 0);
-  assert.deepEqual(player.xp, [900]);
-  const given = Enchanting.payRunes(player, () => 0);
-  assert.deepEqual(given, { blood: 6 });
+  assert.deepEqual(player.xp, [260, 260, 380]);
+  assert.deepEqual(Enchanting.payRunes(player, () => 0), { orbs: 45, given: { blood: 6 } });
   assert.equal(player.items.get(Common.ids.items.blood), 6);
-  assert.deepEqual(Enchanting.payRunes(player), {}, 'paid once');
+  assert.deepEqual(Enchanting.payRunes(player), { orbs: 0, given: {} }, 'paid once');
 });
 
 test("leaving clears the room's items before the runes, so a full pack still gets them; logging out keeps both", () => {
@@ -319,14 +346,35 @@ test("leaving clears the room's items before the runes, so a full pack still get
   const inventory = player.getInventory();
   inventory.getFreeSlots = () => (player.items.get(items.cube) > 0 ? 0 : 27);
   player.getInventory = () => inventory;
+  player.setAttribute(Enchanting.TRIP_POINTS_ATTRIBUTE, 2528);
   area.postLeave(player, true);
   assert.equal(player.items.get(items.cube), 27, 'logout keeps the shapes');
   assert.equal(player.getAttribute(Enchanting.ORBS_ATTRIBUTE), 40, 'and the orbs counted');
+  assert.equal(player.getAttribute(Enchanting.TRIP_POINTS_ATTRIBUTE), 2528, "and the trip's points");
+  assert.deepEqual(player.boxes, []);
   area.postLeave(player, false);
   assert.equal(player.items.get(items.cube), 0);
   const runes = ['blood', 'death', 'cosmic'].reduce((sum, rune) => sum + (player.items.get(items[rune]) ?? 0), 0);
   assert.equal(runes, 6, 'two rewards of 3 runes, in the pack');
   assert.equal(player.getAttribute(Enchanting.ORBS_ATTRIBUTE), 0);
+  assert.equal(player.getAttribute(Enchanting.TRIP_POINTS_ATTRIBUTE), 0);
+  assert.equal(player.boxes.length, 1, 'the summary, at once (rsprox 1757 t18251)');
+  assert.match(player.boxes[0], /^In this trip you offered 40 orbs and earned 2,528 Enchantment Pizazz Points!<br>You've also been awarded /);
+  assert.deepEqual(player.messages, [], "rsprox 1757 t18251: the room's things go without a word");
+});
+
+test("the leaving summaries read as live's (rsprox 1757 t17676, t18251)", () => {
+  assert.equal(Graveyard.tripSummary(260, 128, { water: 4, earth: 3, nature: 3, death: 3, blood: 3 }),
+    'In this trip you gave 260 fruit portions and you earned 128 Graveyard Pizazz Points! You have been awarded 3 blood runes, 3 death runes, 3 nature runes, 4 water runes and 3 earth runes.');
+  assert.equal(Graveyard.tripSummary(0, 0, {}), null, 'no fruit in, no summary');
+  assert.equal(Enchanting.tripSummary(26, 2528, { death: 3 }),
+    "In this trip you offered 26 orbs and earned 2,528 Enchantment Pizazz Points!<br>You've also been awarded 3 death runes!");
+  assert.equal(Enchanting.tripSummary(5, 40, {}), 'In this trip you offered 5 orbs and earned 40 Enchantment Pizazz Points!', 'under 20 orbs: no runes part');
+  assert.equal(Enchanting.tripSummary(0, 0, {}), null);
+  const player = fakePlayer();
+  player.setAttribute(Graveyard.RUNES_OWED_ATTRIBUTE, 16);
+  assert.deepEqual(Graveyard.payRunes(player), { water: 4, earth: 3, nature: 3, death: 3, blood: 3 },
+    'rsprox 1757 t17676: 16 points gave 4 water runes and 3 of each other kind');
 });
 
 test("the room's shapes, orbs and dragonstones never leave it", () => {
@@ -706,11 +754,16 @@ test('Search takes one, Take-5 up to five as room allows; the empty cupboard say
   Alchemists.playground.offset = 0;
   Alchemists.takeFrom(player, locs.cupboard0, false);
   assert.equal(player.items.get(items.boots), 1);
+  assert.deepEqual(player.messages, ['You found: Leather boots'], 'rsprox 1757 t17693: "You found:" and the item');
   player.setFree(3);
   Alchemists.takeFrom(player, locs.cupboard4, true);
   assert.equal(player.items.get(items.longsword), 3);
+  assert.deepEqual(player.messages.slice(1), Array(3).fill('You found: Rune longsword'), 'one line for each item taken');
   Alchemists.takeFrom(player, locs.cupboard5, true);
   assert.equal(player.messages.at(-1), Common.message('cupboardEmpty'));
+  player.setFree(0);
+  Alchemists.takeFrom(player, locs.cupboard0, false);
+  assert.deepEqual(player.typed, [[105, 'You have no free space to hold any more items.']], 'rsprox 1757 t18006');
   assert.equal(Alchemists.takeFrom(player, 1, true), false);
 });
 
@@ -748,25 +801,44 @@ test("alching the room's items pays this turn's value in arena coins; the free o
   assert.equal(elsewhere.allowed, false);
 });
 
-test('the Coin Collector: a point per 100 (the rest a chance of one more), 10 real coins per 100, 2 XP a coin', () => {
+test("the Coin Collector: a point per 100 (the rest a chance of one more), 2 XP a coin, and the Wiki's 10 real coins per 100 of the trip, paid on leaving", () => {
   const [x, y, z] = playgroundTile();
   const { items } = Common.ids;
   const banked = [];
   const player = fakePlayer(x, y, z);
+  const effects = recordEffects(player);
   player.getBank = () => ({ contains: () => false, getAddableAmount: (item) => item.getAmount(), add: (item) => banked.push([item.getId(), item.getAmount()]) });
-  player.items.set(items.arenaCoins, 250);
-  assert.equal(Alchemists.depositCoins(player, () => 0.4), 3, '50% chance taken');
+  player.items.set(items.arenaCoins, 572);
+  assert.equal(Alchemists.depositCoins(player, () => 0.9), 5, 'the 72% chance not taken');
   assert.equal(player.items.get(items.arenaCoins), 0);
-  assert.deepEqual(banked, [[items.coins, 20]]);
-  assert.deepEqual(player.xp, [500]);
-  assert.equal(Common.points(player, 'alchemist'), 3);
-  player.items.set(items.arenaCoins, 250);
-  assert.equal(Alchemists.depositCoins(player, () => 0.6), 2);
+  assert.deepEqual(banked, [], 'nothing paid yet');
+  assert.deepEqual(player.xp, [1144]);
+  assert.equal(Common.points(player, 'alchemist'), 5);
+  assert.deepEqual(effects.sounds, [2114], 'rsprox 1757 t17820: coins_jingle_1');
+  assert.deepEqual(player.boxes, ["You've just deposited 572 coins, earning you 5 Alchemist Pizazz Points and 1,144 magic XP. So far you're taking 50 coins as a reward when you leave!"],
+    "rsprox 1757 t17820's box (48 points, 36,608 XP and 57 coins there, a Leagues V world); the coins are the Wiki's 10 per 100");
+  player.items.set(items.arenaCoins, 1033);
+  assert.equal(Alchemists.depositCoins(player, () => 0.2), 11, 'the 33% chance taken');
+  assert.equal(player.boxes.at(-1), "You've just deposited 1,033 coins, earning you 11 Alchemist Pizazz Points and 2,066 magic XP. So far you're taking 160 coins as a reward when you leave!",
+    "rsprox 1757 t18048: 160 after 1,033 more, as the Wiki's rule gives for the trip's 1,605");
+  assert.equal(Alchemists.payReward(player), 160);
+  assert.deepEqual(banked, [[items.coins, 160]]);
+  assert.deepEqual(player.messages, ["You've been awarded 160 coins straight into your bank as a reward!"], 'rsprox 1757 t18062');
+  assert.equal(Alchemists.payReward(player), 0, 'paid once');
+  for (const coins of [60, 60]) {
+    player.items.set(items.arenaCoins, coins);
+    Alchemists.depositCoins(player, () => 0.9);
+  }
+  assert.match(player.boxes.at(-1), /So far you're taking 10 coins as a reward when you leave!$/, 'counted over the trip: 60 and 60 make a 100');
+  assert.equal(Alchemists.payReward(player), 10);
+  assert.deepEqual(banked.at(-1), [items.coins, 10]);
   ironmanMode = 'ultimate';
   const uim = fakePlayer(x, y, z);
   uim.items.set(items.arenaCoins, 100);
   Alchemists.depositCoins(uim, () => 0.9);
+  Alchemists.payReward(uim);
   assert.equal(uim.items.get(items.coins), 10, 'an Ultimate Ironman gets them in the pack');
+  assert.deepEqual(uim.messages, [], 'with no bank line');
   ironmanMode = 'none';
 });
 
@@ -783,6 +855,63 @@ test('the Alchemists Teleport needs Magic 21 and no coins', () => {
   player.items.set(items.coins, 0);
   Alchemists.enter({ player, objectId: locs.alchemistsPortal });
   assert.deepEqual([player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()], playgroundTile());
+  assert.equal(player.messages.at(-1), "You've entered the Alchemists' Playground.", 'rsprox 1757 t17681');
+});
+
+test("clue scrolls and caskets keep a player out of every room; coin pouches out of the Alchemists' Playground (Wiki)", () => {
+  const [clue, casket, reward, box, pouch] = [2677, 2714, 20546, 24362, 22521];
+  assert.deepEqual([clue, casket, reward, box, pouch].map((id) => core.ItemDefinition.forId(id).getName()),
+    ['Clue scroll (easy)', 'Casket (easy)', 'Reward casket (easy)', 'Scroll box (easy)', 'Coin pouch']);
+  const { locs } = Common.ids;
+  const rooms = [
+    ['Enchanting Chamber', (player) => Lobby.enterEnchanting({ player, objectId: locs.enchantPortal })],
+    ["Alchemists' Playground", (player) => Alchemists.enter({ player, objectId: locs.alchemistsPortal })],
+    ['Creature Graveyard', (player) => Graveyard.enter({ player, objectId: locs.graveyardPortal })],
+    ['Telekinetic Theatre', (player) => Telekinetic.enter(player)],
+  ];
+  for (const [room, enter] of rooms) {
+    for (const id of [clue, casket, reward, box]) {
+      const player = fakePlayer(3363, 3318, 0);
+      player.items.set(id, 1);
+      player.slots = [{ getId: () => id }];
+      enter(player);
+      assert.deepEqual(player.messages, [Common.message('noClues')], `${room}, ${id}`);
+      assert.equal(player.getLocation().getY(), 3318, `${room}: not let in`);
+    }
+  }
+  const player = fakePlayer(3363, 3318, 0);
+  player.items.set(pouch, 3);
+  player.slots = [{ getId: () => pouch }];
+  Alchemists.enter({ player, objectId: locs.alchemistsPortal });
+  assert.deepEqual(player.messages, [Common.message('noCoins')]);
+  assert.equal(player.getLocation().getY(), 3318);
+});
+
+test("a player at a room's points cap still goes in, warned first (Wiki: Pizazz points)", () => {
+  testApi.spawnNpc = (definition) => fakeNpc(definition);
+  testApi.removeNpc = () => {};
+  const { locs } = Common.ids;
+  const rooms = [
+    ['enchantment', (player) => Lobby.enterEnchanting({ player, objectId: locs.enchantPortal })],
+    ['alchemist', (player) => Alchemists.enter({ player, objectId: locs.alchemistsPortal })],
+    ['graveyard', (player) => Graveyard.enter({ player, objectId: locs.graveyardPortal })],
+    ['telekinetic', (player) => Telekinetic.enter(player)],
+  ];
+  assert.deepEqual(rooms.map(([type]) => type).sort(), [...Common.POINT_TYPES].sort());
+  for (const [type, enter] of rooms) {
+    const cap = Common.data.points.caps[type];
+    const warning = `You can't hold any more ${type[0].toUpperCase()}${type.slice(1)} Pizazz Points.`;
+    for (const held of [cap - 1, cap]) {
+      const player = fakePlayer(3363, 3318, 0);
+      player.setAttribute(Common.POINTS_ATTRIBUTE(type), held);
+      enter(player);
+      assert.notEqual(player.getLocation().getY(), 3318, `${type} at ${held}: let in`);
+      assert.equal(player.messages.includes(warning), held === cap, `${type} at ${held}: warned only at the cap`);
+      if (held === cap) assert.equal(player.messages[0], warning, `${type}: the warning comes first`);
+      assert.equal(Common.points(player, type), held, 'and the points are as they were');
+      if (type === 'telekinetic') Telekinetic.removeSession(player);
+    }
+  }
 });
 
 test("leaving pays the arena coins in first, then the room's items and coins are gone", () => {
@@ -792,17 +921,22 @@ test("leaving pays the arena coins in first, then the room's items and coins are
   const player = fakePlayer(x, y, z);
   player.isPlayer = () => true;
   player.getAsPlayer = () => player;
-  player.getBank = () => ({ contains: () => false, getAddableAmount: (item) => item.getAmount(), add() {} });
+  const banked = [];
+  player.getBank = () => ({ contains: () => false, getAddableAmount: (item) => item.getAmount(), add: (item) => banked.push([item.getId(), item.getAmount()]) });
   const { items } = Common.ids;
   player.items.set(items.arenaCoins, 300);
   player.items.set(items.emerald, 4);
   const before = Common.points(player, 'alchemist');
   area.postLeave(player, true);
   assert.equal(player.items.get(items.arenaCoins), 300, 'logging out keeps them');
+  assert.deepEqual(banked, []);
   area.postLeave(player, false);
   assert.equal(Common.points(player, 'alchemist') - before, 3);
   assert.equal(player.items.get(items.arenaCoins), 0);
   assert.equal(player.items.get(items.emerald), 0);
+  assert.deepEqual(banked, [[items.coins, 30]], 'the reward, paid on the way out');
+  assert.deepEqual(player.boxes, [], 'leaving pays in without the box');
+  assert.deepEqual(player.messages, ["You've been awarded 30 coins straight into your bank as a reward!"], "rsprox 1757 t18062: the room's things go without a word");
 });
 
 test("a full bank can't swallow the Coin Collector's real coins: they go to the pack", () => {
@@ -812,8 +946,10 @@ test("a full bank can't swallow the Coin Collector's real coins: they go to the 
   player.getBank = () => ({ contains: () => false, getAddableAmount: () => 0, add() { throw new Error('nothing fits'); } });
   player.items.set(items.arenaCoins, 300);
   Alchemists.depositCoins(player, () => 0.9);
+  assert.equal(player.items.get(items.coins) ?? 0, 0, 'nothing paid at the deposit');
+  Alchemists.payReward(player);
   assert.equal(player.items.get(items.coins), 30);
-  assert.ok(!player.messages.some((m) => /added to your bank/.test(m)));
+  assert.ok(!player.messages.some((m) => /into your bank/.test(m)));
 });
 
 test('in the room an alchemy takes 5 ticks, Low Level Alchemy too; the core waits it out', () => {
@@ -841,6 +977,7 @@ const graveyardTile = () => Common.data.graveyard.arrive;
 test('each bone pile type gives its own kind, then the next kind after every four taken', () => {
   const [x, y, z] = graveyardTile();
   const player = fakePlayer(x, y, z);
+  const effects = recordEffects(player);
   const { locs, items } = Common.ids;
   for (let i = 0; i < 6; i++) Graveyard.grab({ player, objectId: locs.bonePile2 });
   assert.equal(player.items.get(items.bones2), 4);
@@ -848,6 +985,7 @@ test('each bone pile type gives its own kind, then the next kind after every fou
   for (let i = 0; i < 6; i++) Graveyard.grab({ player, objectId: locs.bonePile4 });
   assert.equal(player.items.get(items.bones4), 4);
   assert.equal(player.items.get(items.bones1), 2, 'kind 4 turns back to kind 1');
+  assert.deepEqual(effects.sounds, Array(12).fill(2581), 'rsprox 1757: pick (2581) for every bone taken');
   assert.equal(Graveyard.grab({ player, objectId: 1 }), false);
 });
 
@@ -947,13 +1085,22 @@ test('the chute: a point per 16 fruit (a peach is 2), at most 3 a deposit, 5 XP 
   player.items.set(items.banana, 20);
   assert.deepEqual(Graveyard.depositFruit(player, () => 0.2), { fruit: 20, points: 2 }, '20 bananas: 1 point and a 25% chance of a second');
   assert.deepEqual(player.xp, [100]);
+  assert.deepEqual(player.boxes, ["Congratulations - you've been awarded 2 runes and extra magic XP."], 'rsprox 1757 t17532: a message box');
   player.xp.length = 0;
   player.items.set(items.peach, 27);
   const most = Graveyard.depositFruit(player, () => 0.9);
   assert.deepEqual(most, { fruit: 54, points: 3 }, '27 peaches count as 24 (Wiki)');
   assert.equal(player.items.get(items.peach), 0, 'all of them go in');
   assert.deepEqual(player.xp, [270], 'and give XP');
+  assert.equal(player.boxes.at(-1), "Congratulations - you've been awarded 3 runes and extra magic XP.");
+  player.items.set(items.banana, 16);
+  Graveyard.depositFruit(player, () => 0.9);
+  assert.equal(player.boxes.at(-1), "Congratulations - you've been awarded a rune and extra magic XP.", 'rsprox 1757 t17518');
   assert.equal(Graveyard.depositFruit(fakePlayer(x, y, z)), null);
+  const empty = fakePlayer(x, y, z);
+  assert.equal(Graveyard.chute({ player: empty, objectId: Common.ids.locs.foodChute }), true);
+  assert.deepEqual(empty.boxes, ["You don't have any bananas or peaches to deposit."], 'rsprox 1757 t17492: a message box');
+  assert.equal(Graveyard.chute({ player: empty, objectId: 1 }), false);
 });
 
 /**
@@ -1213,9 +1360,35 @@ test('a bone hits for 2 three ticks after it appears if the player is still on i
     assert.equal(landings[0].delay, 3, 'three ticks later');
     assert.deepEqual(hits, [], 'nothing before it lands');
     if (dodge) player.moveTo(loc(3362, 9640, 1));
+    effects.sounds.length = 0;
     landings[0].execute();
     assert.deepEqual(hits, dodge ? [] : [2], dodge ? 'dodged (rsprox 1757: 2 of 2)' : 'hit for 2 (rsprox 1757: 4 of 4)');
+    assert.equal(effects.sounds.filter((id) => id === 518 || id === 519).length, dodge ? 0 : 1, 'a hit has its sound');
   }
+});
+
+test("a hit plays human_hit 518 or 519 at delay 20; a player with the deposit's box still open takes none", () => {
+  const [x, y, z] = [3363, 9639, 1];
+  const player = fakePlayer(x, y, z);
+  const hits = [];
+  const sounds = [];
+  player.getCombat = () => ({ getHitQueue: () => ({ addPendingDamage: (damage) => hits.push(...damage.map((d) => d.getDamage())) }) });
+  const sender = player.getPacketSender();
+  player.getPacketSender = () => ({ ...sender, sendSoundEffect: (...args) => sounds.push(args) });
+  const tiles = [`${x},${y}`];
+  assert.equal(Graveyard.land(player, tiles, () => 0), true);
+  assert.equal(Graveyard.land(player, tiles, () => 0.99), true);
+  assert.deepEqual(hits, [2, 2]);
+  assert.deepEqual(sounds, [[518, 1, 20, 255], [519, 1, 20, 255]], 'rsprox 1757 t17472 (518), t17572 (519): loops 1, delay 20');
+  player.chatbox = 229;
+  assert.equal(Graveyard.land(player, tiles), false, 'Wiki: leaving the dialogue box open prevents damage');
+  assert.deepEqual(hits, [2, 2]);
+  player.chatbox = 219;
+  assert.equal(Graveyard.land(player, tiles, () => 0), true, 'another chatbox (a choice menu, 219) is no shelter');
+  assert.deepEqual(hits, [2, 2, 2]);
+  player.chatbox = -1;
+  assert.equal(Graveyard.land(player, [`${x + 1},${y}`]), false, 'off the tile');
+  assert.equal(sounds.length, 3, 'a sound for each hit, none for the box or the miss');
 });
 
 test('every Graveyard point earns a rune, given on leaving; logging out keeps the room\'s things', () => {
@@ -1232,11 +1405,30 @@ test('every Graveyard point earns a rune, given on leaving; logging out keeps th
   area.postLeave(player, true);
   assert.equal(player.items.get(items.bones2), 3);
   assert.equal(player.getAttribute(Graveyard.RUNES_OWED_ATTRIBUTE), 2);
-  area.postLeave(player, false);
+  assert.equal(player.getAttribute(Graveyard.TRIP_FRUIT_ATTRIBUTE), 32, "logging out keeps the trip's fruit");
+  const tasks = [];
+  collecting(tasks, () => area.postLeave(player, false));
   assert.equal(player.items.get(items.bones2), 0);
   const runes = Common.data.graveyard.rewardRunes.reduce((sum, rune) => sum + (player.items.get(items[rune]) ?? 0), 0);
   assert.equal(runes, 2);
+  assert.equal(player.items.get(items.water), 1, 'in turn from water');
+  assert.equal(player.items.get(items.earth), 1);
   assert.equal(player.getAttribute(Graveyard.RUNES_OWED_ATTRIBUTE), 0);
+  assert.deepEqual(player.messages, [], "the room's bones go without a word (rsprox 1757)");
+  assert.equal(tasks.length, 1);
+  assert.equal(tasks[0].delay, 2, 'rsprox 1757 t17674, t17676: the summary two ticks after the runes');
+  assert.equal(player.boxes.length, 1, 'only the deposit so far');
+  tasks[0].execute();
+  assert.equal(player.boxes.at(-1), 'In this trip you gave 32 fruit portions and you earned 2 Graveyard Pizazz Points! You have been awarded 1 water rune and 1 earth rune.');
+  assert.equal(player.getAttribute(Graveyard.TRIP_FRUIT_ATTRIBUTE), 0);
+  player.items.set(items.banana, 16);
+  Graveyard.depositFruit(player, () => 0.9);
+  const summary = [];
+  collecting(summary, () => area.postLeave(player, false));
+  const boxes = player.boxes.length;
+  player.isRegistered = () => false;
+  summary[0].execute();
+  assert.equal(player.boxes.length, boxes, 'logged out before the two ticks: no box for a player no longer in the world');
 });
 
 test('the Graveyard Teleport needs Magic 15, and no fruit or bones', () => {
@@ -1268,7 +1460,29 @@ test('the Graveyard Teleport needs Magic 15, and no fruit or bones', () => {
   Graveyard.enter({ player, objectId: Common.ids.locs.graveyardPortal });
   assert.deepEqual([player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()], graveyardTile(),
     'bones no spell turns into fruit may go in');
+  assert.deepEqual(player.typed, [[105, "You've entered the Creature Graveyard."]], 'rsprox 1757 t17468: a filtered (105) line');
   player.items.set(dragonBones, 0);
+});
+
+test('a logout in the Telekinetic Theatre wakes the player in the hall (Wiki); other ways out keep their own end', () => {
+  const area = new (Telekinetic.defineArea())();
+  const maze = Common.data.telekinetic.mazes[0];
+  const at = (player) => [player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()];
+  const inside = (logout) => {
+    const player = fakePlayer(...maze.arrive);
+    player.isPlayer = () => true;
+    player.getAsPlayer = () => player;
+    area.postLeave(player, logout);
+    return at(player);
+  };
+  assert.deepEqual(inside(true), Common.data.lobby.arrive, 'Wiki: "will find their character in the lobby area upon next login"');
+  assert.deepEqual(inside(false), maze.arrive, 'a leave that is no logout is moved by whatever caused it');
+});
+
+test('teleports out of the four rooms are refused (Wiki)', () => {
+  for (const room of [Telekinetic, Enchanting, Alchemists, Graveyard]) {
+    assert.equal(new (room.defineArea())().canTeleport(fakePlayer(), 20, loc(3222, 3218, 0)), false);
+  }
 });
 
 // --- The Rewards Guardian's shop

@@ -1583,7 +1583,7 @@ export class CombatFactory {
         // run out mid-fight anyway, Player.processSkullTimer holds it).
         if (attacker.isSkulled()) {
             const retaliating = CombatFactory.wasAttackedBy(attacker, target) || attacker.getCombat().getAttacker() == target;
-            if (!retaliating) CombatFactory.extendSkull(attacker, CombatFactory.PVP_SKULL_SECONDS);
+            if (!retaliating) CombatFactory.extendSkull(attacker, CombatFactory.pvpSkullSeconds(attacker));
             return;
         }
 
@@ -1592,7 +1592,7 @@ export class CombatFactory {
         }
 
         // Wiki: a white skull lasts 30 minutes after attacking a player.
-        CombatFactory.skull(attacker, SkullType.WHITE_SKULL, CombatFactory.PVP_SKULL_SECONDS);
+        CombatFactory.skull(attacker, SkullType.WHITE_SKULL, CombatFactory.pvpSkullSeconds(attacker));
     }
 
     /**
@@ -1650,6 +1650,13 @@ export class CombatFactory {
     /** Entity flag: hits from this attacker neither start the target's retaliation nor hold its logout. */
     public static readonly BYSTANDER_FLAG = "combat:bystander";
     public static readonly PVP_SKULL_SECONDS = 30 * 60;
+
+    /** How long attacking a player skulls `player` for: 30 minutes, unless content says otherwise ("combat:pvp-skull-seconds", Deadman's 5). */
+    public static pvpSkullSeconds(player: Player): number {
+        const request = { player, seconds: CombatFactory.PVP_SKULL_SECONDS };
+        PluginManager.emitCustomEvent("combat:pvp-skull-seconds", request);
+        return Number.isFinite(request.seconds) && request.seconds > 0 ? request.seconds : CombatFactory.PVP_SKULL_SECONDS;
+    }
     /** Wiki: an amulet of avarice skull lasts 20 minutes after it comes off; a cape of skulls 20 from putting it on. */
     public static readonly ITEM_SKULL_SECONDS = 20 * 60;
 

@@ -30,6 +30,7 @@ custom events (listed in `gravestones/Events.Gravestones.js`). Core gives them t
 ## Which deaths make a grave
 - **PvM deaths** put every lost item in the grave, untradeables included. Before, untradeables outside the kept ones were always kept.
 - **PvP deaths** drop as before. So do Ultimate Ironmen's deaths, bots' deaths, and every death in a world with `pluginConfig` `"Gravestones:enabled": false`.
+- A mode can route a death differently through the `gravestones:rules` request (`tradeablesToFloor`, `untradeablesToGrave`); only permanent Deadman does (docs/deadman-mode-preparation.md). With no listener both are false and nothing above changes.
 - **Plugins that already handle death items** (minigames, Zulrah's, Nightmare's and Yama's retrieval, the looting bag) run first through `onPlayerDeathItemDrop`. A grave only gets what they leave.
 - **Supply piles:** with "Food/Potions can form supply piles on death" on (setting 84, `gravestone_supplypiles_disabled` 0), lost food and potions drop where the player died: "Some supplies have been dropped where you died." Food and potions are items with an Eat or Drink option.
 - **Wilderness PvM deaths:** food, potions and phoenix necklaces are deleted, and an existing grave moves to the new death.

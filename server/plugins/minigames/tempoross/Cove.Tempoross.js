@@ -276,4 +276,4 @@ function attachCove(api) {
   api.onPlayerLogin(recoverOnLogin);
 }
 
-module.exports = { Cove, coveOf, coveOfNpc, attachCove, INSIDE_ATTRIBUTE };
+module.exports = { Cove, coveOf, coveOfNpc, attachCove, INSIDE_ATTRIBUTE, areaClass };

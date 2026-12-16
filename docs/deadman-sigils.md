@@ -1,6 +1,6 @@
 # Deadman Sigils
 
-The combat sigils from Deadman: Armageddon, for the permanent Deadman mode only. Everything here is behind `DeadmanMode:enabled` (off by default); on any other world no sigil hook, drop, shop entry or option is registered and the items behave as the ordinary cache items. Wiki and recordings win over this document wherever they disagree. Values marked **(ours)** are not from the Wiki or a recording: they are our own design and can change.
+The combat sigils from Deadman: Armageddon, never for the permanent Deadman world. Everything here is behind `DeadmanMode:enabled` (off by default) and `DeadmanMode:iteration` (modes/deadman/data/iterations.json): attune in Armageddon and Annihilation, monster drops in Armageddon and earlier (Reborn, Apocalypse), the Skull Store and Skull Points in Annihilation, and nothing in `permanent`; on any other world no sigil hook, drop, shop entry or option is registered and the items behave as the ordinary cache items. Wiki and recordings win over this document wherever they disagree. Values marked **(ours)** are not from the Wiki or a recording: they are our own design and can change.
 
 Status: attuning, unlocking, unattuning, death handling and the drops are in the Sigils plugin; the skull and Skull Store are in `DeadmanMode` (`deadman/Skull.DeadmanMode.js`); the effects are a separate slice and are listed here as the design. The prices in the tables below are the drop weights (SIGILS.md's Armageddon coin values), not the Skull Store's.
 

@@ -667,8 +667,9 @@ function skillMessage(skillName, level) {
  * Why `requirement` isn't met, or null. Quests and diaries this server doesn't know are no bar.
  * An Agility level short of it gets the obstacle's own `levelMessage` when it has one.
  */
-function unmet(player, requirement, levelMessage) {
+function unmet(player, requirement, levelMessage, waiveAgility = false) {
   for (const [skillName, level] of Object.entries(requirement.skills ?? {})) {
+    if (waiveAgility && skillName === "agility") continue;
     const skill = core.Skill[skillName.toUpperCase()];
     if (player.getSkillManager().getCurrentLevel(skill) < level) {
       return (skillName === "agility" && levelMessage) || skillMessage(skillName, level);
@@ -713,14 +714,19 @@ function unmet(player, requirement, levelMessage) {
  * Agility level.
  */
 function usable(player, obstacle, level) {
+  // Content may waive the Agility level of a shortcut ("agility:waive-level", a Deadman charm); items, quests and
+  // other skills still apply.
+  const waiver = { player, obstacle, level, shortcut: !obstacle.course, waived: false };
+  pluginApi.emitCustomEvent("agility:waive-level", waiver);
+  const waived = waiver.shortcut && waiver.waived === true;
   if (!obstacle.requires) {
-    return agilityLevel(player) < level
+    return !waived && agilityLevel(player) < level
       ? { refusal: obstacle.levelMessage ?? `You need an Agility level of at least ${level} to attempt this.` }
       : { obstacle };
   }
   let refusal = null;
   for (const alternative of obstacle.requires) {
-    const reason = unmet(player, alternative, obstacle.levelMessage);
+    const reason = unmet(player, alternative, obstacle.levelMessage, waived);
     if (!reason) {
       const { steps, start, end } = alternative;
       return { obstacle: { ...obstacle, ...(alternative.method ? { method: alternative.method } : {}), ...(steps ? { steps } : {}), ...(start ? { start } : {}), ...(end ? { end } : {}) } };

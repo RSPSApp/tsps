@@ -111,7 +111,13 @@ const isSupply = (id) => {
 // everything else) drop where anyone can pick them up.
 const isDestroyedOnDestroy = (id) => !ItemDefinition.forId(id).isNoted()
   && (isSupply(id) || id === ItemIdentifiers.VIAL_OF_WATER);
-const canUseBag = (player) => Wilderness.isIn(player) || isInsideEnclave(player.getLocation?.());
+/** Where the bag takes items: the Wilderness and the Enclave, unless content says otherwise ("looting-bag:usable", Deadman's anywhere outside its guarded zones). */
+function bagUse(player) {
+  const request = { player, usable: Wilderness.isIn(player) || isInsideEnclave(player.getLocation?.()), message: MESSAGE.WILDERNESS_ONLY };
+  api?.emitCustomEvent("looting-bag:usable", request);
+  return request;
+}
+const canUseBag = (player) => bagUse(player).usable === true;
 const setting = (player, key) => player.getAttribute(key) === true;
 // Deposit mode lasts only while its panel is up: walking, a hit or another modal can close it
 // without sendBag, so the flag alone would outlive the panel.
@@ -199,7 +205,7 @@ function sendBag(player, deposit = false) {
 
 /** Why `item` can't go into the bag right now, or null when some of it can. */
 function refusal(player, bag, item) {
-  if (!canUseBag(player)) return MESSAGE.WILDERNESS_ONLY;
+  { const use = bagUse(player); if (use.usable !== true) return use.message; }
   if (isBag(item)) return MESSAGE.BAGCEPTION;
   if (!item?.isValid?.() || !item.isTradeable()) return MESSAGE.UNTRADEABLE;
   if (!room(bagItems(bag), { id: item.getId(), amount: 1, meta: item.getMeta?.() ?? null })) return MESSAGE.FULL;
@@ -324,8 +330,9 @@ function checkBag({ player, item }) {
 
 function depositOption({ player, item }) {
   if (!isBag(item)) return false;
-  if (!canUseBag(player)) {
-    player.sendMessage(MESSAGE.WILDERNESS_ONLY);
+  const use = bagUse(player);
+  if (use.usable !== true) {
+    player.sendMessage(use.message);
     return true;
   }
   return sendBag(player, true);

@@ -19,7 +19,7 @@ const SKULL = 33065;
 let core;
 let next = 9400;
 before(async () => {
-  PluginManager.pluginConfigCache = { "DeadmanMode:enabled": true };
+  PluginManager.pluginConfigCache = { "DeadmanMode:enabled": true, "DeadmanMode:iteration": "annihilation" };
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PluginManager.getCoreApi();

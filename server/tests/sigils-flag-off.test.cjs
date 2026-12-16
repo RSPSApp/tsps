@@ -8,7 +8,7 @@ const Sigils = require("../plugins/items/Sigils.plugin");
 
 function calls(enabled) {
   const seen = [];
-  const api = new Proxy({ getPluginConfig: (_key, fallback) => (enabled ? true : fallback), core: { CacheDefinitions: { getItem: () => ({ name: "Sigil" }) } } }, {
+  const api = new Proxy({ getPluginConfig: (key, fallback) => (key === "DeadmanMode:enabled" ? enabled : key === "DeadmanMode:iteration" ? "armageddon" : fallback), core: { CacheDefinitions: { getItem: () => ({ name: "Sigil" }) } } }, {
     get: (target, name) => (name in target ? target[name] : (...args) => { seen.push(String(name)); }),
   });
   Sigils.register(api);

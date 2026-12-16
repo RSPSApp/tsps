@@ -19,7 +19,7 @@ const DATA = require("../plugins/items/sigils/data/sigils.json");
 let core;
 let next = 9900;
 before(async () => {
-  PluginManager.pluginConfigCache = { "DeadmanMode:enabled": true };
+  PluginManager.pluginConfigCache = { "DeadmanMode:enabled": true, "DeadmanMode:iteration": "armageddon" };
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PluginManager.getCoreApi();
@@ -174,7 +174,7 @@ test("flag off: a Wilderness boss kill emits no npc-drops:add or :generated; fla
   assert.ok(boss > 0, "the first lair names its boss npc id");
   const run = (enabled) => {
     const emitted = [];
-    const api = new Proxy({ core, emitCustomEvent: (name) => { emitted.push(name); }, getPluginConfig: (key, fallback) => (key === "DeadmanMode:enabled" ? enabled : fallback) }, {
+    const api = new Proxy({ core, emitCustomEvent: (name) => { emitted.push(name); }, getPluginConfig: (key, fallback) => (key === "DeadmanMode:enabled" ? enabled : key === "DeadmanMode:iteration" ? "armageddon" : fallback) }, {
       get: (target, name) => (name in target ? target[name] : () => {}),
     });
     Loot.attach(api, { addDiscount: () => {}, playersIn: () => [] });

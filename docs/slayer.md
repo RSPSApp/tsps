@@ -29,6 +29,7 @@ The plugin is `server/plugins/skills/Slayer.plugin.js`; its units are in
 | `Finishers.Slayer.js` | Rock hammer, bag of salt, ice cooler, fungicide spray |
 | `Superiors.Slayer.js` | Superior monsters |
 | `Keys.Slayer.js` | Brimstone and Larran's keys from Konar's and Krystilia's task kills |
+| `NotedDrops.Slayer.js` | Duly Noted: noted mithril bars from mithril dragons on assignment |
 
 ## From the cache
 
@@ -166,6 +167,9 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
   inside the Wilderness Slayer Cave. A superior on such a task always drops its key. The keys are
   on no monster's drop table: `NpcDrops` strips the Wiki's "Konar task bonus" rows, which dropped
   a brimstone key from every superior kill, on task or not.
+- **Duly Noted (Wiki, Slayer Rewards and Mithril dragon):** with the unlock, mithril dragons drop their
+  mithril bars noted while they count for the assignment, whether it is mithril dragons or metal
+  dragons. A bonus that only counts them as on task does not note the bars.
 
 ### Cave horrors
 

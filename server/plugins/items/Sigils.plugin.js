@@ -1,5 +1,7 @@
 "use strict";
 
+const Deadman = require("../modes/deadman/Common.DeadmanMode");
+
 /**
  * Deadman sigils (docs/deadman-sigils.md, Wiki: Sigil of ... for Deadman: Armageddon). An unattuned sigil's Attune (or, for the
  * permanent unlocks, Unlock) turns it into its attuned form in place; Unattune turns it back. The attuned form is the
@@ -17,8 +19,11 @@ module.exports = {
   },
   register(api) {
     if (api.getPluginConfig("DeadmanMode:enabled", false) !== true) return;
-    require("./sigils/Attune.Sigils")(api);
-    require("./sigils/Death.Sigils")(api);
-    require("./sigils/Drops.Sigils")(api);
+    // Each iteration is its own ruleset (modes/deadman/data/iterations.json): permanent has no sigils at all.
+    if (Deadman.includes("SigilAttune", api)) {
+      require("./sigils/Attune.Sigils")(api);
+      require("./sigils/Death.Sigils")(api);
+    }
+    if (Deadman.includes("SigilDrops", api)) require("./sigils/Drops.Sigils")(api);
   },
 };

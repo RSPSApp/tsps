@@ -106,7 +106,7 @@ A long fight or loop is not a blocking call. Verified live over the agent MCP:
 2. Watch it: `execution_status { player }` returns the run's status and its recent `log(...)` lines
    while it runs. Log the moments that matter (hp, boss hp, prayer, a decision) every N ticks, and
    always when something is hit; only the recent lines are kept, so do not log every tick.
-3. When it goes wrong, do not wait for the end: `stop_execution { player }`, or just send the
+3. When it goes wrong (the error texts and their usual causes: [bot-scripts.md, "When a bot script goes wrong"](../../../server/docs/agents/bot-scripts.md#when-a-bot-script-goes-wrong)), do not wait for the end: `stop_execution { player }`, or just send the
    fixed code with another `execute_code` (a new run for the same player replaces the running one).
    The game state stays as it is (position, fight, hp, prayers, items), so the fix continues from
    there. Only the script's own variables are lost: pass what must carry over in `params`, or keep

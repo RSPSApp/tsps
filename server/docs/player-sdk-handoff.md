@@ -57,32 +57,46 @@ implementations. Use local providers and captured packets for these checks.
 
 ### 2. Close the live-parameter gap
 
-- [ ] Extend `tests/live-params.test.cjs` through both `startScript` and `startTurnScript`
+- [x] Extend `tests/live-params.test.cjs` through both `startScript` and `startTurnScript`
   with the real restricted view. At the review commit both returned false from `applyLiveParams`
   for an opted-in script. The old fixture bypassed the view. Check both `liveParams` and `onParams`.
-- [ ] Register the top-level context using the runtime's execution reference. Keep `execution`
+  Done in `5b442c8b38`. Confirmed first: through the script view `sdk.execution` is undefined, so `runScriptHere` never registered the run, and `startTurnScript` never did; both returned false (the new tests failed 4 of 4). `live-params` "startScript: a run script with onParams…", "startScript: liveParams without a hook…", "startTurnScript: a tick script with onParams or liveParams…" (both opt-ins), and the not-opted-in cases for both paths.
+- [x] Register the top-level context using the runtime's execution reference. Keep `execution`
   hidden from script code. A nested child cannot take over its parent's update target. Verify a
   changed value is visible on the next turn, one hook fires, the execution and state survive,
   and an unchanged value fires no hook. Confirm stopped runs reject updates.
-- [ ] Exercise the host's `setParams` with a briefing change. Assert `applied: "live"` and
+  Done in `5b442c8b38`: the Runner hands its execution to `runScript` (`startScript`'s `run` takes it; `startTurnScript` sets `run.live`), never through the script's sdk; only depth 0 registers. `live-params` "a nested child cannot take over its parent's update target" (also: a non-opted-in parent with an opted-in child is not live). Hook once, unchanged values fire none, the same execution carries on, stopped runs return false. `turn-scripts`' stale `immediate` fixture was updated (it failed on the branch before this).
+- [x] Exercise the host's `setParams` with a briefing change. Assert `applied: "live"` and
   no restart for opted-in scripts. Verify explicit restart and non-opted-in fallback separately.
+  Done in `5b442c8b38`: `live-params` "the host's setParams with a new briefing is applied live…": `applied: "live"`, no `sdk:stop`, the script reads the new briefing; `restart: true` and a script that does not opt in give `applied: "restart"` with one `sdk:stop`. Reverting the fix fails all five real-path tests.
+
+### 2b. Overlapping runs on one named player
+
+- [x] Stopping an older run that named the same player as a newer run unplayed the newer run's script (a live edit that dropped
+  the player did too). Done in `c0166f22da`: `Plans` notes which run last played each named player (`playedBy`) and unplays only
+  its own. `plan-apply-to-runs` "stopping an older run leaves a newer run's script…" and "editing an older run that drops a shared
+  player…"; reverting fails both.
 
 ### 3. Make the documented workflow reproducible
 
-- [ ] Extend `player-sdk-namespace-docs` to cover the quick start and the skill examples.
+- [x] Extend `player-sdk-namespace-docs` to cover the quick start and the skill examples.
   Require nonempty examples, check grouped calls against the registry, normalize example plans,
   and validate MCP argument objects against tool schemas offline. Include a negative case for a
   removed method and for an operation outside the JSON argument. Keep examples in their existing guides.
-- [ ] Test `scripts/agents/mcp` with a stub transport. Require clear nonzero failures for malformed
+  Done: `player-sdk-namespace-docs` "the guides' and skills' examples…" checks `bot-scripts.md`, `testing.md`, `bot-deployment.md` and the three bot skills: every grouped call exists in its group, no flat call that moved, every `scripts/agents/mcp` line is `<tool> '<one JSON object>'` valid against the tool's own schema (loaded offline from the tool modules, unknown keys refused), every example plan normalizes, each guide still has examples, and the quick start keeps its three parts. "the examples check catches…" holds the negative cases (removed method, flat call, `op` outside the JSON, bad op, misspelt key, unknown tool, bad JSON, empty plan). It found and fixed a stale `sdk.self()` in the MCP skill.
+- [x] Test `scripts/agents/mcp` with a stub transport. Require clear nonzero failures for malformed
   input, wrong worktree port, timeout, HTTP error, JSON-RPC error and tool failure. Handle JSON and
   event-stream success. Preserve the current CLI and `--list`. Keep checks offline.
-- [ ] Extend the existing audit and coverage scripts. Provide a strict nonzero exit on a misfit,
+  Done: the logic moved to `scripts/agents/mcp.cjs` (the `sh` file runs it; same CLI, `--list` kept). `agents-mcp-cli` (12 tests, a stub HTTP server): tools/call and tools/list bodies, JSON and event-stream answers, malformed input (exit 2, nothing sent), a shell `AGENT_MCP_PORT` that is not the worktree's (exit 2), no server, timeout (`MCP_TIMEOUT_MS`), HTTP error, JSON-RPC error, `isError` tool failure, a non-JSON-RPC answer (exit 1), and the `sh` entry forwarding.
+- [x] Extend the existing audit and coverage scripts. Provide a strict nonzero exit on a misfit,
   keep the existing table output, bound test concurrency and distinguish sampled methods,
   field assertions and exclusions. Expose one documented package command using existing tests.
   First run it locally from a clean build, then wire the offline subset into PR checks with the
   required cache available. Do not start servers or call paid providers in CI.
-- [ ] Update the existing guides and skills with the verified command. Keep the same pre-push
+  Done, without CI (left out on the owner's call): the audit exits 1 on any misfit; the coverage report reads the round-trip table from `tests/helpers/packet-roundtrip-cases.cjs` (no longer by requiring the test), reports sampled / field-asserted / excluded separately (68 state methods: 54 sampled, of which 2 are field-asserted from the bytes; 14 excluded), exits 1 on an unaccounted method, and runs its guard tests four at a time. The decode test now asserts the item and amount of `sendItemOnInterface` too. One command: `yarn test:player-sdk`.
+- [x] Update the existing guides and skills with the verified command. Keep the same pre-push
   instructions everywhere. Follow the server rule against adding standalone smoke scripts.
+  Done: `bot-scripts.md` step 6, both bot skills and this handoff name `yarn test:player-sdk`; `player-sdk.md` describes the audit's exit and the coverage categories.
 
 ### 4. Verify and report
 
@@ -98,11 +112,7 @@ implementations. Use local providers and captured packets for these checks.
 
 ### Follow-up work after verification
 
-Keep these separate from the current fixes. Prioritize field-by-field frame replay against
-the client and the map gaps under **Open** below. Start with a region transition, a changed
-object and a reconnect. Then measure stalled-action diagnostics, plan preview validation,
-model usage limits and performance under sustained load. Reuse existing fixtures and benchmarks.
-Leave random events, PvP accounting and provider selection unchanged pending owner decisions.
+Everything still to do is in **Open** below, in one list; take it from there. Leave the owner's decisions as they are until decided.
 
 ## Rules of the house (do not break)
 
@@ -139,8 +149,7 @@ Leave random events, PvP accounting and provider selection unchanged pending own
 * **A model for live checks:** `TSPS_LLM_PROVIDER=openai` with `TSPS_LLM_BASE_URL`, `TSPS_LLM_MODEL`, `TSPS_LLM_API_KEY` (any
   OpenAI-compatible `/v1/chat/completions`), or the default `anthropic` with `ANTHROPIC_API_KEY`; in the shell that starts the
   server, never in a file in the repo.
-* **Focused tests** (a few minutes): `cd server && node --test --test-concurrency=4 tests/player-sdk-*.test.cjs tests/bot-*.test.cjs
-  tests/pvp-*.test.cjs tests/briefing.test.cjs tests/live-params.test.cjs tests/scenario-bot-scripts.test.cjs`.
+* **Focused tests** (a few minutes): `yarn test:player-sdk` from `server/` (it builds, then runs `player-sdk-api.cjs --check`, the audit, the coverage report and the player SDK, bot, plan and PvP tests, four files at a time; every step exits nonzero on a failure).
 * **Full suite:** `node --test --test-concurrency=4 "tests/*.test.cjs"` with the server **stopped** (about 23,000 results). At 8
   workers beside a running server it ran the machine out of processes and took the server down with it. Compare failures with a worktree of `upstream/main`
   (`scripts/wt new`), file by file, and rerun the branch-only ones alone before calling them ours.
@@ -189,14 +198,51 @@ Measured cost of a watched bot decoding its own frames: 100 roaming bots in one 
 
 ## Open (not done here; name them in the PR)
 
+When a script or a call misbehaves, start at [bot-scripts.md, "When a bot script goes wrong"](agents/bot-scripts.md#when-a-bot-script-goes-wrong)
+(symptom, usual cause, what to check). The list below is what is known and not done, roughly in the order to take it.
+
+**What the client is sent (the mirror)**
+* **Field-by-field frame replay against the client.** Of 68 `state` sender methods, 54 are sampled on the real sender and 14
+  excluded with a reason; only 2 (`sendInterfaceDisplayState`, `sendItemOnInterface`) are decoded back from the bytes and compared.
+  The rest are checked for a frame and a mirror change only, and varps, varbits and most state are recorded from the sender's calls,
+  not decoded from frames (`yarn test:player-sdk` prints the counts). Start with a region transition, a changed object and a reconnect.
 * **Frames not decoded yet:** `REGION_REPLACEMENT*`, `LOC_ANIM`, `LOC_MERGE`, `MOVEMENT_POSITION`, `SOUND`. Hints, graphics and
-  projectiles are still recorded at the sender, not decoded from frames.
-* **Map gaps:** per-player hidden map locs (`hideMapObjectFor`) and private-area objects are not in the shared clipping; Travel's
-  closed-door lookup reads `MapObjects`.
-* **Decisions for the owner:** bots get no random events (they would stop every script); PvP statistics count bot kills apart.
-* **`sdk.llm` follow-ups:** a live run with the Anthropic provider; named providers (today one provider for the whole server);
-  chat tags (`<img=1>`) in names reach the model; two chat bots talk to each other until their budgets run out; `llm_chat` is
-  a minimal example (no game knowledge, no memory beyond the last lines).
+  projectiles are still recorded at the sender.
+* The `server` read source is empty (no client read takes live server state); keep it so (`player-sdk-read-sources`).
+
+**The map**
+* Per-player hidden map locs (`hideMapObjectFor`) and private-area objects are not in the shared clipping; Travel's closed-door
+  lookup reads `MapObjects`. A route can then be planned through something that player cannot pass.
+
+**The runtime and plans**
+* **The stall check is not wired.** `scriptAction` offers `madeProgress` (position, inventory, XP, hitpoints, then the script's
+  `progress`), but no host calls it: a routine that makes no progress runs until it throws (then 5/15/30/60 s back-off, failed after
+  6). Either call it from the bots host with a timeout, or drop it and the `progress` field from the docs.
+* Stalled-action diagnostics: `walkTo` (across planes too) and `sailTo` time out with where they stopped; check that every waiting action
+  does (a click the server ignores should end with what it waited for) and that `execution_status` shows it.
+* Plan preview validation: `bot_plan preview` checks scripts, counts and locations, not parameter values or setup items; a wrong
+  one shows only when the run starts.
+* `Plans` remembers which run last played a named player (`playedBy`); the entry is replaced by the next play and dropped on that
+  run's stop, not on logout. Harmless today; clear it in `forget` if a player-logout hook is added there.
+* Performance under sustained load (many bots, many tracked mirrors): measure with the existing benchmarks before raising counts.
+
+**`sdk.llm` and `sdk.plan.brain`**
+* A live run with the Anthropic provider (only the OpenAI-compatible one was run live, against Qwen).
+* Named providers (today one provider for the whole server, from the environment).
+* Chat tags (`<img=1>`) in names reach the model as text; two chat bots answer each other until their budgets run out;
+  `llm_chat` is a minimal example (no game knowledge, no memory beyond the last lines).
+* Measure the default limits (4 s between asks, 10 calls a minute, 20,000 tokens, 8 s timeout) on real conversations.
+
+**Tooling**
+* CI: wire the offline part of `yarn test:player-sdk` into PR checks (left out for now on the owner's call); it needs the cache.
+* `player-sdk-coverage.cjs` still requires the click-coverage and cache-smoke test files for their lists; move those tables to
+  helpers as the round-trip's were (`tests/helpers/packet-roundtrip-cases.cjs`).
+* The guides' check loads every agent MCP tool's schema offline except `Perf`'s (it needs a live world); its tools are unchecked.
+* `scripts/agents/mcp` now needs Node (it was `sh` and `curl`); Node is in every checkout already.
+* Windows-only baseline failures (for example the deadman-preparation tests' symlink `EPERM`) are upstream's, not this branch's.
+
+**Decisions for the owner**
+* Bots get no random events (they would stop every script); PvP statistics count bot kills apart; provider selection.
 
 ## The first task list (T1-T6), for the record
 

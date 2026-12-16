@@ -72,6 +72,10 @@ and [Before you push](../../../server/docs/agents/bot-scripts.md#before-you-push
 
 ## Lessons from real runs
 
+When something goes wrong, the symptom table is [bot-scripts.md, "When a bot script goes wrong"](../../../server/docs/agents/bot-scripts.md#when-a-bot-script-goes-wrong)
+(error text, usual cause, what to check); known gaps are under "Open" in the [handoff](../../../server/docs/player-sdk-handoff.md).
+
+
 - Look a name up in API.md before using it; the error for a wrong one only shows when the bot runs.
 - `sdk.read.objectSites({ name })` lists sites in map order, across the whole world; pass `near: { x, y, z }`
   (and `radius`) for the nearest first.

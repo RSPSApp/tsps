@@ -748,11 +748,44 @@ ones too, on its Running tab, with Stop and Stop all.
 
 ## Before you push
 
-```bash
-node --test tests/bot-scripts-sdk-only.test.cjs tests/player-sdk-api.test.cjs tests/player-sdk-scripts.test.cjs
-```
+`yarn test:player-sdk` from `server/`, with this worktree's server stopped (it builds, checks API.md, runs the audit, the
+coverage report and the player SDK, bot, plan and PvP tests, four files at a time). Say in the PR how you ran the script in game
+(the MCP calls and what you saw).
 
-and say in the PR how you ran the script in game (the MCP calls and what you saw).
+## When a bot script goes wrong
+
+Look before you change anything: `execution_status { player }` (the run's status, error and recent `log(...)` lines),
+`list_bots` (each bot's script, parameters, run and state), `bot_plan { op: "get" }` (runs, their bots and players) and the
+server log (`[player-sdk]` and `[Bots]` lines). In game, `::bots` shows plans and runs and `::bot list` the bots.
+
+| What you see | Usually | Check, then fix |
+| --- | --- | --- |
+| `sdk.getInventory is sdk.read.getInventory now` | an old flat call | use the grouped name; API.md lists every one |
+| `sdk.player is not part of what a client sees` (or `core`, `owner`) | reaching the server from a script | a client read from `sdk`; what no client could see is a plan parameter |
+| `sdk.plan is for the agent MCP's code…` / `sdk.admin is for…` | a script calling the orchestrator | move it to the plan (setup, trigger, parameter) |
+| `sdk.admin.resetCombat: a script plays as a player does…` | a server hack (`HACKS`) | the client click instead (walk, attack, stand, the prayer, Wield) |
+| `X has no parameter 'y'; it takes …` | a parameter name the script does not declare | the script's `params`; `bot_plan { op: "parameters" }` shows what a plan passes |
+| A name that "does not exist" only when the bot runs | a typo or a method that moved | API.md; `yarn test:player-sdk` checks the guides' examples |
+| The click "worked" but the next read shows nothing | a click is acted on at the player's turn | read the `sdk.actions` result, or wait (`waitForTicks(1)`, `waitForCondition`) and read then |
+| `The object shows no "Chop down" option; options: …` | wrong object, wrong option, or a different stage of it | the listed options; `sdk.read.objectSites({ name, near })` for the nearest |
+| `objectSites` picks one across the map | map order without `near` | pass `near: { x, y, z }` and a `radius` |
+| Walks into a wall, or `walkTo` fails at a door | the route uses the client's map: the scene it was sent, the cache beyond | a door a player opens, the bot opens; a transport not in `plugins/agent/data/transports.json` the script clicks itself |
+| The script restarts again and again | it throws; the runtime restarts it after 5, 15, 30, 60 s and fails it after 6 | the error in `execution_status`/`list_bots` (`lastError`) |
+| A plan update restarted the script | it does not take parameters live | `onParams` or `liveParams: true`; `setParams` answers `applied: "live"` or `"restart"` |
+| `execute_code` on a new bot: not online | a bot logs in a few ticks after `bot_plan run` returns | wait, or poll `list_bots` |
+| A draft vanished, its bots stopped | a server restart (nodemon restarts on any saved `.js`, `.ts`, `.json`) | `define_script` again; drafts live in memory and cannot be saved in a plan |
+| A named player stopped when another run ended | (fixed) only the run that last played a player stops it | `bot_plan get`: which run has the player |
+| `sdk.llm` is undefined | a draft or `execute_code` (by design), or no grant | a saved script on a bot whose plan row has a `brain` |
+| `sdk.llm` answers `refused` / `rate_limited` / `over_budget` / `timeout` / `error` | no grant or the grant changed; under 4 s since the last ask or 10 calls a minute; 20,000 tokens used; no answer in time; no provider | the row's `brain` and its `limits`; the provider env in the shell that started the server |
+| `say: split into chat lines, this text would send one the server runs as a command` | text that becomes `::…` after the 80-character split | say something else; a bot never types a command |
+| A bot dies, loses items, cannot run | bots live by the player rules (death, risk, run energy, aggression) | give what a player would need in the plan's setup |
+| A briefing field is refused in the log | a field without a reason in `FIELDS` | read it from `sdk` or remember it; a field is the last resort |
+| `… is a draft script (in memory only)` on save | a plan names a draft | make it a file in `plugins/bots/bot-scripts` first |
+| `scripts/agents/mcp` exits 2 | bad arguments (one JSON object; `op` inside it) or a shell `AGENT_MCP_PORT` that is not this worktree's | the message; unset `AGENT_MCP_PORT` |
+| `scripts/agents/mcp` exits 1 | no server, a timeout, an HTTP or JSON-RPC error, or the tool failed | start this worktree's server with `AGENT_MCP=1`; `MCP_TIMEOUT_MS` for long calls |
+
+Still stuck: shorten the run (a parameter for fewer ticks), log the decision you doubt every few ticks, and patch it with another
+`execute_code` from where the game state is (the MCP skill's "Iterate fast"). Do not reach for a server hack to make it pass.
 
 
 ## What PvP bots know and do (as a player does)

@@ -5,14 +5,14 @@ const { runScript, getScript, resolveParams, scriptView } = require("./Script.Pl
 
 // Runs bot scripts for deployed bots. Every script is offered to the bots runtime as a routine
 // (`script_<id>`) whose one Brain action keeps the script running through the Runner: a script
-// that fails starts again after a back-off, one that makes no progress is failed by the Brain's
-// stall check, and its status is kept on the bot for ::botinfo and the MCP.
+// that fails starts again after a back-off, and its status is kept on the bot for ::bots, list_bots and the MCP. The action
+// also offers `madeProgress` (a stall check, with the script's `progress`), which no host calls yet (handoff, Open).
 //
 // A tick script deployed as a routine runs inside the bot's turn: the routine's Brain action calls
 // `tick(ctx)` itself, once per update, in the tick slot the bot's brain has. Its clicks queue and are
 // acted on at the bot's turn later in the same tick, as a client's are, and it sees their result in
 // the next update, as a client does (tests/player-sdk-click-timing.test.cjs). Its run is still a Runner
-// execution, so takeovers, new parameters, ::botinfo and the MCP see it like any other.
+// execution, so takeovers, new parameters, ::bots and the MCP see it like any other.
 
 const PARAMS_ATTRIBUTE = "bots:params";
 const STATUS_ATTRIBUTE = "bots:status";

@@ -1346,6 +1346,25 @@ test("burn: logs lit for a fire (Burn Some Normal Logs)", async (t) => {
   assert.ok(done(f, "burn-some-normal-logs"));
 });
 
+test("burn: logs Woodsman burns as they are chopped count, Endless Harvest's doubled set too, none banked", async (t) => {
+  const f = pactsCharacter(t);
+  // Demonic Pacts' Endless Harvest (tier 1, slot 1) and Woodsman (tier 2, slot 3), their toggles on (the default).
+  f.player.setAttribute("league:relics", { 0: 1, 1: 3 });
+  const skills = f.player.getSkillManager();
+  skills.setMaxLevel(core.Skill.FIREMAKING, 99);
+  skills.setCurrentLevel(core.Skill.FIREMAKING, 99);
+  const firemaking = skills.getExperience(core.Skill.FIREMAKING);
+  const burnt = [];
+  PM.createApi("WoodsmanBurnObserver").onCustomEvent("league:log-burnt", (event) => event.player === f.player && burnt.push(event.amount));
+  assert.equal(await chop(t, f, 1666, 3136), 0, `the logs are burnt, not carried: ${f.messages}`);
+  const logs = burnt.reduce((sum, amount) => sum + amount, 0);
+  assert.ok(logs > 0 && logs % 2 === 0, `each chop burns two logs (Endless Harvest's doubled set): ${JSON.stringify(burnt)}`);
+  const magic = item("Magic logs");
+  assert.equal(f.player.getBank(core.Bank.getTabForItem(f.player, magic)).getAmount(magic), 0, "nothing banked");
+  assert.ok(skills.getExperience(core.Skill.FIREMAKING) > firemaking, "the Firemaking XP");
+  assert.ok(done(f, "burn-some-magic-logs"), `Burn Some Magic Logs: ${JSON.stringify(f.player.getAttribute("league:task-progress"))}`);
+});
+
 test("burn-food: food burnt on a fire (Burn Some Food)", async (t) => {
   const f = pactsCharacter(t);
   core.RegionManager.loadMapFiles(1666, 3136);

@@ -550,6 +550,16 @@ test("Woodsman: Fletching at once (ammunition 10), logs burnt while toggled, Hun
   assert.deepEqual([actions(who.relic, "logs"), actions(who.relic, "arrows")], [28, 10]);
   assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 1, "burnt");
   assert.ok(xp(who.relic, Skill.FIREMAKING) > 0);
+  const oneLog = xp(who.relic, Skill.FIREMAKING);
+  // With Endless Harvest: both sets burnt (Firemaking XP for two, the extra's Woodcutting XP), nothing banked.
+  const both = character("woodsman-harvest", "league", { ...ENDLESS_HARVEST, ...WOODSMAN });
+  const burnt = [];
+  custom["league:log-burnt"] = (custom["league:log-burnt"] ?? []).concat((event) => event.player === both && burnt.push(event.amount));
+  const chopped = gather(both, I.LOGS, 1, Skill.WOODCUTTING, 25);
+  assert.deepEqual([chopped.stored, chopped.consumed, banked(both, I.LOGS), both.getInventory().getAmount(I.LOGS)], [1, true, 0, 0]);
+  assert.equal(xp(both, Skill.FIREMAKING), 2 * oneLog, "two logs' Firemaking XP");
+  assert.equal(xp(both, Skill.WOODCUTTING), 25, "the extra log's Woodcutting XP (the first is the skill's own)");
+  assert.deepEqual(burnt, [2], "two lit logs for the tasks");
   assert.equal(emit("storage:room", { player: who.relic, itemId: I.LOGS, skill: Skill.WOODCUTTING, room: false }).room, true);
   toggle(who.relic, "league_relic_woodsman_toggle_burn");
   assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 0, "toggled off: kept");

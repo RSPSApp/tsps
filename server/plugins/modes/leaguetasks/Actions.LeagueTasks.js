@@ -26,7 +26,9 @@
  *   potion drunk (by its name, without doses), `potions:drunk` { name }, or a drink that is food
  *   (moon-lite, a LizardKicker), `food:eaten`; `eat-heal { heal }`: a food that restores at least
  *   that much, `food:eaten` { restores }.
- * - `burn { items, count }`: logs lit for a fire, `firemaking:success` { itemId }; `burn-food
+ * - `burn { items, count }`: logs lit for a fire, `firemaking:success` { itemId }, or burnt by a relic
+ *   as they are chopped where its league's tasks count them, `league:log-burnt` { itemId, amount?, tasks: true }
+ *   (Woodsman: confirmed by players; Shattered Relics' Slash & Burn sends none, unconfirmed); `burn-food
  *   { count }`: food burnt cooking it, `cooking:burnt`; `bury { items | any, count }`: bones buried,
  *   `prayer:buried` { itemId } (by hand, not a bonecrusher's).
  * - `cast { spells, count }`: a spell whose cost is paid, `magic:cast-committed` { spell } (a
@@ -531,8 +533,8 @@ function drank({ player, itemId, name }) {
   if (player) count(player, "drink", name ?? itemName(itemId));
 }
 
-function burnt({ player, itemId }) {
-  if (player) count(player, "burn", itemName(itemId));
+function burnt({ player, itemId, amount = 1 }) {
+  if (player) count(player, "burn", itemName(itemId), amount);
 }
 
 function burntFood({ player }) {
@@ -1108,6 +1110,7 @@ module.exports = function attach(api) {
   });
   api.onCustomEvent("magic:item-spell-cast", cast);
   api.onCustomEvent("firemaking:success", burnt);
+  api.onCustomEvent("league:log-burnt", (event) => event.tasks === true && burnt(event));
   api.onCustomEvent("cooking:burnt", burntFood);
   api.onCustomEvent("prayer:buried", buried);
   api.onCustomEvent("potions:drunk", drank);

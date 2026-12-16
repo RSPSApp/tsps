@@ -39,3 +39,5 @@ test("an excluded message really has no builder, and a reason", () => {
     assert.ok(reason.length > 10, `${type} needs a reason`);
   }
 });
+
+module.exports = { types, EXCLUDED };

@@ -753,3 +753,7 @@ members items from the cache), `canTeleport` (busy, held in place, Wilderness le
 
 Shared script modules (the PvP engine) ask `server()` for the turn's reads: for a script that is its own `sdk` view, so only client reads,
 with the same guards, reach them (`server()` resolves to `{ read, queries }` of the turn's sdk); the agent MCP's code gets the full queries.
+
+## Coverage drift report
+
+`node scripts/player-sdk-coverage.cjs` prints how much of the client's packet and click surface the SDK covers (state packets round-tripped through the real `PacketSender` and the mirror, client message types with a click, cache readers smoke-tested, each exclusion with a named reason) and exits non-zero on any gap. It runs `player-sdk-mirror-coverage`, `player-sdk-packet-roundtrip`, `player-sdk-click-coverage`, `player-sdk-cache-smoke`, `player-sdk-groups`, `player-sdk-read-sources`, `player-sdk-no-server-reads` and `player-sdk-api`.

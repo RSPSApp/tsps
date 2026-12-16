@@ -1,7 +1,7 @@
 "use strict";
 
 const Runner = require("./Runner.PlayerSdk");
-const { runScript, getScript, resolveParams } = require("./Script.PlayerSdk");
+const { runScript, getScript, resolveParams, scriptView } = require("./Script.PlayerSdk");
 
 // Runs bot scripts for deployed bots. Every script is offered to the bots runtime as a routine
 // (`script_<id>`) whose one Brain action keeps the script running through the Runner: a script
@@ -41,7 +41,9 @@ function startTurnScript({ username, script, params = {}, createSdk, origin = nu
   const execution = Runner.start({
     username, kind: "script", name: script.id, params: resolved, origin, timeoutMs: Infinity,
     createSdk: (options) => createSdk({ ...options, allowAnyPlayer: true }),
-    run: (sdk, log, runParams, carried, run) => new Promise((resolve, reject) => {
+    run: (raw, log, runParams, carried, run) => new Promise((resolve, reject) => {
+      // The same view every other script gets: the four groups (no server player, core or flat methods), and sdk.llm for a saved script.
+      const sdk = scriptView(raw, { llm: script.draft ? undefined : require("./ScriptLlm.PlayerSdk").llmFor(username, raw, { log }) });
       const ctx = { sdk, log, state: carried, params: runParams, script: script.id, turn: 0,
         runScript: (id, childParams = {}) => {
           const child = getScript(id);

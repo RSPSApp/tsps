@@ -493,9 +493,11 @@ merge an existing call before adding a near copy** (two calls that differ by one
 
 | It is about... | It goes in | Who may call it | Never |
 | --- | --- | --- | --- |
-| What a client sees or clicks: a read of the player's own view, one `send*` that builds a client message | `sdk.*` (`Sdk.PlayerSdk.js`) | scripts, the agent MCP | server state, other players |
-| Several clicks and waits that more than one script needs (go to the bank and deposit) | `sdk.actions.*` (`PlayerActions.PlayerSdk.js`), built from `sdk.*` calls, returns `{ success, message }` | scripts; the agent MCP reaches them by running a script (`execute_code` / `bot_plan op run`), never as a call of their own | a shortcut that skips what a click does |
-| What a client sees and clicks: reads (location, inventory, hitpoints, objects, NPCs near, game rules a player knows) and client actions | `sdk.*` / `sdk.actions.*` (`Sdk.PlayerSdk.js`, `Reads.PlayerSdk.js`; there is no `sdk.server`) | every script, for its own player. Reads are client-visible only; a fact no client could know is plan data (a parameter or a chat message)|
+| What the client was sent or has locally: the own inventory, a varbit, an NPC in view, the map | `sdk.read.*` (`Sdk.PlayerSdk.js`/`Queries.PlayerSdk.js`, classified in `READ_SOURCES`, `Reads.PlayerSdk.js`: `packets` or `static`) | every script, for its own player | a live server read; a fact no client could know (that is plan data) |
+| A rule a player works out from reads (can I attack, best tool, a route) | `sdk.queries.*` | every script | sending, waiting, the server |
+| One click: one client message | `sdk.write.*` (a `send<Name>` on `PlayerSDK`, built by a `Messages.PlayerSdk.js` builder) | every script | two messages, a wait, a decision |
+| Several clicks and waits that more than one script needs (go to the bank and deposit) | `sdk.actions.*` (`PlayerActions.PlayerSdk.js`), built from the other groups, returns `{ success, message }` | every script; the agent MCP reaches them by running a script (`execute_code` / `bot_plan op run`) | a shortcut that skips what a click does |
+| A model the bot thinks with | `sdk.llm.*` (`ScriptLlm.PlayerSdk.js`), granted by the plan (`sdk.plan.brain`) | saved scripts on a granted bot | anything beyond the bot's own four groups |
 | Who plays what, where and when: logging bots in or out, running a script on players, setting players up, triggers, asking a waiting player, **any orchestration of several bots** | `sdk.plan` (`plugins/player-sdk/plan/`) | plans, triggers and admin tools (`::bots`, the panel, the MCP); a script's `sdk.plan` throws | a script, a content plugin or `sdk` |
 
 The scripts themselves are **reactive**: each reads what its player sees and does the next thing a
@@ -519,7 +521,7 @@ Six steps, each with the exact call and what to check. The worked example is a w
 2. **Watch it in the client.** Log in as the player (or open the world view) and watch the bot act as a player would: it walks, clicks the tree, drops. If it does something a player could not, it is using something it must not: stop and fix.
 3. **Turn it into a `define_script` draft.** `define_script { id: "chop_and_drop", name: "Chop and drop", params: { tree: { type: "string", default: "Tree" } }, code: "<body>" }`. The code is only the body of `run` (`sdk`, `log`, `params`, `state`). Check `list_scripts` shows it with `draft: true`.
 4. **Put it in a plan and try a few bots.** `bot_plan { op: "run", plan: { id: "chop_test", rows: [{ script: "chop_and_drop", count: 3, location: {x,y,z}, setup: { tools: ["axe"] } }] } }`. The plan, not the script, gives the axe and the place. Check `observe { player }` for each bot (xp rising, inventory emptying) and stop with `bot_plan { op: "stop_all" }`. Tune live with `bot_plan { op: "params" }`; redefine the draft to change the code while it runs.
-5. **Save it.** The script becomes a file in `plugins/bots/bot-scripts/` (a `definePlayerScript`, same body as `run`), its `<script>_solo` plan in `plugins/bots/plans/solo/` (with a `category`), and the multi-bot plan with `bot_plan { op: "save", run: "run-chop_test-1", id: "chop_test" }`. `bot_plan op save` refuses a draft: make the file first.
+5. **Save it.** The script becomes a file in `plugins/bots/bot-scripts/` (a script object registered on `sdk:collect-scripts`, as `RoamScript.plugin.js` does; same body as `run`), its `<script>_solo` plan in `plugins/bots/plans/solo/` (with a `category`), and the multi-bot plan with `bot_plan { op: "save", run: "run-chop_test-1", id: "chop_test" }`. `bot_plan op save` refuses a draft: make the file first.
 6. **Run the tests.** `node --test tests/bot-scripts-*.test.cjs tests/player-sdk-*.test.cjs`, then `node scripts/player-sdk-api.cjs --check`.
 
 A worked script, in the groups:
@@ -554,8 +556,8 @@ You do not need to restart the server to develop a script. Everything before the
    (and, if it needs an account, a `default-<id>` plan), restart once, `list_scripts`, then `bot_plan op run` on a test account.
 4. `bot_plan op run` with `count` 1 (an automatic plan), then a plan of your own once it should run many.
 
-SDK changes also need a restart (the MCP loads them at startup). Rebuild with `yarn build` and
-restart after every script or SDK file change, since the server runs from `dist`.
+SDK changes also need a restart (the MCP loads them at startup). `yarn start` runs the server under nodemon, which restarts
+it when a script or SDK file is saved (bots and players drop); a server run from `dist` needs `yarn build` and a restart.
 
 ## Building a script from an RSProx log
 

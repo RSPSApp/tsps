@@ -32,8 +32,15 @@ plan live as before. It shows in `list_scripts` with `draft: true`, is gone afte
 works, write it as a script file in `plugins/bots/bot-scripts` (a draft is a test vehicle, not a way to ship); `remove_script { id }` drops it.
 `execute_code` stays the direct probe on one player.
 
-The rule, short: a bot script uses only `sdk.read/write/queries/actions.*` (never `sdk.plan`, `sdk.admin`), and it is the only
-place the bot's behaviour lives. Do not add a brain, hook, bot check, bot spawn or bot exemption to
+The rule, short: a bot script uses only `sdk.read/write/queries/actions.*` (never `sdk.plan`, `sdk.admin`; `sdk.llm` when its plan grants a model), and it is the only
+place the bot's behaviour lives.
+
+**What the SDK is now (read before writing):**
+- **Four groups, no flat methods.** `sdk.read` (what the client was sent: packets, the cache and map), `sdk.queries` (rules over reads, routes), `sdk.write` (one client message), `sdk.actions` (clicks and waits composed). A script's `sdk.getInventory()` throws "sdk.getInventory is sdk.read.getInventory now"; use the grouped name (`plugins/player-sdk/API.md`). Your own player: `sdk.read.self()`.
+- **A click is acted on at the player's turn, as a client's is.** Do not read the inventory or position back on the next line after a `sdk.write.*` click: use the `sdk.actions.*` result (`{ success, message }`), or wait (`sdk.actions.waitForTicks(1)`, `waitForCondition`) and then read.
+- **Routes use the client's map**: the scene the client was sent, the cache map beyond it. A door or gate a player must open, the bot must open too (`sdk.actions.walkTo` does it).
+- **Bots live by the player rules**, no exceptions: run energy drains, NPCs aggress, overheal decays, ammunition is spent, the Wilderness teleport limit holds, a death follows the player rules (risk, skull, Protect Item). A setup must give what a player would need (food, stamina, ammo, levels); a script that relied on an old bot exemption fails now.
+- **A model is the plan's grant, asked by the script**: `sdk.llm.run/ask/choose` in a saved script on a bot its plan granted (`brain`); absent in a draft and in `execute_code`, so test a model-using script as a file (`llm_chat_solo` is the example). Do not add a brain, hook, bot check, bot spawn or bot exemption to
 the content the bot plays (minigame, quest, skill); the bot enters and plays it like a player. If
 the SDK cannot see or do what a player can, extend the SDK.
 Use your own worktree's server and ports (`scripts/wt ls`); never another worktree's.
@@ -41,14 +48,16 @@ Use your own worktree's server and ports (`scripts/wt ls`); never another worktr
 ## Start
 
 ```bash
-cd server && AGENT_MCP=1 node ../scripts/run-with-env.mjs - ./dist/Server.js > /tmp/server.log 2>&1 &
-# wait for "[world-admin] listening", then ~15 s more; then from the repo root:
+AGENT_MCP=1 yarn start > server.log 2>&1 &   # from the worktree root; its own ports from .env
+# wait for "[agent-mcp] listening on", then ~15 s more; then:
 scripts/agents/mcp --list
-scripts/agents/mcp login '{"username":"t1","password":"pw12345"}'
+scripts/agents/mcp login '{"username":"t1","password":"pw123456"}'
 ```
 
-Restart the server after every change to a script file or to `plugins/player-sdk`; code you pass to
-`execute_code` needs no restart.
+`yarn start` runs the server under nodemon: saving a script file or anything in `plugins/player-sdk` restarts it (bots and
+logged-in players drop; log them in again). A server run from `dist` (`yarn --cwd server start`) needs `yarn build` and a
+restart instead. Code you pass to `execute_code` needs neither. A password the person will type in the client must be at
+least 8 characters.
 
 ## The loop
 
@@ -58,11 +67,11 @@ Restart the server after every change to a script file or to `plugins/player-sdk
    items, bank, quests, varbits, attributes ...; see testing.md). `command` (`::tele`, `::item`)
    is fine for what a setup does not cover. To watch, log in to that name in your own client and
    skip `login`/`logout`: every tool acts on your player.
-3. `execute_code { player, code, params }`: the body of a `run` script (`sdk`, `bot`, `log`,
-   `params`, `state`). Poll with `execution_status` and `observe` (a second `execute_code` replaces
+3. `execute_code { player, code, params }`: the body of a `run` script (`sdk`, `log`,
+   `params`, `state`; `execute_code` also has `sdk.admin` and `sdk.plan`, which a saved script never has). Poll with `execution_status` and `observe` (a second `execute_code` replaces
    the running one), and take screenshots for what the code cannot read.
-4. When it works: move it into `plugins/bots/bot-scripts/<Name>Script.plugin.js`, restart,
-   `list_scripts`, `bot_plan { op: "run", player, script, params }`.
+4. When it works: move it into `plugins/bots/bot-scripts/<Name>Script.plugin.js` with its `<script>_solo` plan in
+   `plugins/bots/plans/solo/` (with a `category`), let the server restart, `list_scripts`, `bot_plan { op: "run", players: [name], script, params }`.
 5. `bot_plan { op: "run", script, params, count: 1, location, setup? }`, watch `list_bots { filter }`.
    Every run is a plan's: it makes an automatic plan (in `list_bot_plans`; `bot_plan { op: "stop" }` ends it).
    Change a running run's parameters live with `bot_plan { op: "params", id: <run name>, params }` (rows or bots to narrow it), `bot_plan { op: "run", players, setup }`;
@@ -71,7 +80,7 @@ Restart the server after every change to a script file or to `plugins/player-sdk
    a plan of several bots refuses `players`. Only plans have a `category`; never call a plan a script.
    Make one script wait for a trigger: `bot_plan { op: "run", script, trigger, ask? }` (`op: "triggers"` lists them).
 6. Plans: `bot_plan { op: "save", plan }` (1-12 rows, `$variables`), `bot_plan { op: "preview", id,
-   location, variables }` to see what it would log in, then `deploy` (a run: a copy `<id>_1`; several run side by side); `stop` logs a run's bots out (`stop_all`: every run);
+   location, variables }` to see what it would log in, then `bot_plan { op: "run", id }` (a run: a copy `<id>_1`; several run side by side); `stop` logs a run's bots out (`stop_all`: every run);
    `list_bot_plans` shows plans and their runs; `bot_plan { op: "get" }` shows every row's
    script parameters.
    When bots should come on their own (a real player waiting for a game), give the plan a
@@ -133,6 +142,9 @@ To try one phase of a fight, set the boss's hitpoints: `::sethp <hp> [npc index 
 - Number params are whole numbers only. Toll gates and dig lairs make `walkTo` fail: set the route
   up, or use another entry.
 - Random behaviour makes tests flaky: assert sets of acceptable outcomes.
+- Reading state right after a click: it has not happened yet (the click is acted on at the turn). Use the action's result or wait a tick.
+- A `::` line typed with `sdk.write.say` runs as a command with the account's rights, as a client's does; a model's text can never start with `:` (refused at the tools boundary).
+- `sdk.llm` is `undefined` in `execute_code` and a draft: that is by design, not a missing grant.
 
 ## Before you push
 
@@ -144,7 +156,7 @@ and say in the PR which MCP calls you ran and what you saw.
 
 ## Do not reach for the briefing
 
-**The briefing is the last resort, not a convenience.** A new script declares no `briefing` unless it needs a fact no client could ever see (today only the plan's bot roster and a minigame instance). Before adding a field ask *"could the script read this from `sdk`, or remember it from what it saw (chat, shouts, hitsplats, nearby locs)?"*; if yes, do that instead. Scripts that once had briefing fields now read the game as a player does. A field is added only with a registered reason (`FIELDS`), and a reviewer should reject one that is a convenience.
+**The briefing is the last resort, not a convenience.** A new script declares no `briefing` unless it needs a fact no client could ever see (today only the plan's bot roster, the owner's whereabouts and a minigame instance). Before adding a field ask *"could the script read this from `sdk`, or remember it from what it saw (chat, shouts, hitsplats, nearby locs)?"*; if yes, do that instead. Scripts that once had briefing fields now read the game as a player does. A field is added only with a registered reason (`FIELDS`), and a reviewer should reject one that is a convenience.
 
 
 ## The flow, step by step

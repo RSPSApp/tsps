@@ -210,3 +210,22 @@ test("a model cannot make the bot type a command: '::' text is refused as a tool
   assert.equal(run.text, "item 995 1");
   assert.equal((await llm.ask("hi")).text, "teleto Mallory");
 });
+
+test("a tick script a bot runs at its turn gets the script view: no server player, no flat methods, and sdk.llm", async () => {
+  const { startTurnScript } = require("../plugins/player-sdk/ScriptRuntime.PlayerSdk");
+  const seen = {};
+  const raw = { ...botSdk(), player: { server: true }, core: {}, getInventory: () => [] };
+  const script = Script.defineBotScript({
+    id: "tick_probe", name: "Tick probe", style: "tick",
+    tick: ({ sdk }) => {
+      seen.llm = typeof sdk.llm?.ask;
+      try { sdk.player; seen.player = "visible"; } catch { seen.player = "hidden"; }
+      seen.read = typeof sdk.read.getPlayer;
+      return "stop";
+    },
+  });
+  const execution = startTurnScript({ username: "Tick Bot", script, createSdk: () => ({ sdk: raw }) });
+  execution.turn();
+  await execution.done;
+  assert.deepEqual(seen, { llm: "function", player: "hidden", read: "function" });
+});

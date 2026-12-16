@@ -20,7 +20,7 @@ const STAFF_GROUPS = [
 ];
 
 /**
- * Shield-slot items that supply runes the same way, for a Demonic Pacts character (EchoItems.js).
+ * Shield-slot items that supply runes the same way, for a Demonic Pacts or Raging Echoes character (EchoItems.js).
  * Wiki (Devil's element): unlimited air, water, earth and fire runes.
  */
 const OFFHAND_GROUPS = [

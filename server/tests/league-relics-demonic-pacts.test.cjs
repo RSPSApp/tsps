@@ -686,6 +686,21 @@ test("Nature's Accord: ten times the yield, noted, with its XP; crops never die 
   }
 });
 
+test("Nature's Accord at the Tithe Farm: a seed kept 20% of the time, plants that never die, tenfold fruit and XP; nobody else's", () => {
+  const who = cases(NATURES_ACCORD);
+  Math.random = () => 0.1;
+  const rules = emit("tithe-farm:plant-rules", { player: who.relic, crop: "Golovanova", keepSeed: false, undying: false });
+  assert.deepEqual([rules.undying, rules.keepSeed], [true, true]);
+  Math.random = () => 0.9;
+  assert.equal(emit("tithe-farm:plant-rules", { player: who.relic, crop: "Golovanova", keepSeed: false, undying: false }).keepSeed, false);
+  const pick = emit("tithe-farm:pick", { player: who.relic, crop: "Golovanova", amount: 1, experience: 6 });
+  assert.deepEqual([pick.amount, pick.experience], [10, 60]);
+  for (const player of others(who)) {
+    assert.equal(emit("tithe-farm:plant-rules", { player, crop: "Golovanova", keepSeed: false, undying: false }).undying, false);
+    assert.deepEqual([emit("tithe-farm:pick", { player, crop: "Golovanova", amount: 1, experience: 6 }).amount], [1]);
+  }
+});
+
 test("Nature's Accord: no Farming level to plant, make a seedling or a scarecrow (farming:level-rules)", (t) => {
   require("../plugins/skills/farming/Core.Farming").init({ core });
   const Patches = require("../plugins/skills/farming/Patches.Farming");
@@ -2381,7 +2396,7 @@ test("Transmute: Divergence turns 10 of a noted stack into the next tier, noted,
   assert.equal(inventory.getAmount(Common.noted(I.UNCUT_EMERALD)), 24, "the slot is empty: no more casts");
 });
 
-test("Transmute: Convergence goes a tier down; loose items convert in place: 10 or fewer held need no free slot, more need one for each", (t) => {
+test("Transmute: Convergence goes a tier down; loose items convert in place, the first 10 by slot, never needing a free slot", (t) => {
   const tick = withClock(t);
   const player = cases(TRANSMUTE).relic;
   const inventory = player.getInventory();
@@ -2409,21 +2424,26 @@ test("Transmute: Convergence goes a tier down; loose items convert in place: 10 
   assert.equal(inventory.getItems()[0].getId(), -1, "earlier empty slots stay empty");
   assert.equal(inventory.getItems()[3].getId(), I.UNCUT_DIAMOND);
   assert.equal(inventory.getItems()[6].getId(), I.UNCUT_DIAMOND);
-  // 237/01102: 16 held with none free, refused.
+  // More than 10 held, none free: the first 10 by slot convert (237/01106 tick 1690: 13 mithril ore
+  // with 6 free, a click on slot 5 turned slots 4-9 and 11-14). Launch day refused this (237/01102:
+  // 16 held with 0 free, tick 13031); Jagex fixed it on 16 April.
   inventory.resetItems();
   for (let count = 0; count < 16; count++) inventory.adds(I.UNCUT_RUBY, 1);
   for (let count = 0; count < 12; count++) inventory.adds(I.BRONZE_BAR, 1);
+  assert.equal(inventory.getFreeSlots(), 0);
   tick(5);
-  castOn(player, "Alchemic Divergence", 0);
-  assert.equal(inventory.getAmount(I.UNCUT_RUBY), 16, "16 held, none free");
+  const messages = player.sent.messages.length;
+  castOn(player, "Alchemic Divergence", 5);
+  assert.equal(inventory.getAmount(I.UNCUT_RUBY), 6, "16 held, none free: 10 convert");
+  assert.equal(inventory.getAmount(I.UNCUT_DIAMOND), 10);
+  for (let slot = 0; slot < 10; slot++) assert.equal(inventory.getItems()[slot].getId(), I.UNCUT_DIAMOND, `slot ${slot}`);
+  for (let slot = 10; slot < 16; slot++) assert.equal(inventory.getItems()[slot].getId(), I.UNCUT_RUBY, `slot ${slot}`);
+  assert.equal(player.sent.messages.length, messages, "no no-room line");
   inventory.resetItems();
   for (let count = 0; count < 22; count++) inventory.adds(I.BONES, 1);
   tick(5);
-  const messages = player.sent.messages.length;
   castOn(player, "Alchemic Divergence", 0);
-  assert.equal(inventory.getAmount(I.BONES), 22, "6 free slots for 10 bones");
-  assert.equal(player.sent.messages.at(-1), "<col=ff3045>You do not have inventory space for anymore transmuted items of that type.");
-  assert.equal(player.sent.messages.length, messages + 1);
+  assert.equal(inventory.getAmount(I.BONES), 12, "22 bones with 6 free: 10 convert");
 });
 
 test("Transmute: a click waiting for the cast is dropped under a dialogue opened meanwhile; without one it converts", (t) => {

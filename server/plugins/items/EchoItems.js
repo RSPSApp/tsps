@@ -5,7 +5,8 @@
  * equipment). Some of them were echo items in earlier leagues too, with other effects (the Devil's
  * element and the crystal blessing in Raging Echoes): the effects in these plugins are the Demonic
  * Pacts versions for a Demonic Pacts character, and the Devil's element and crystal blessing also
- * have their Raging Echoes versions here (`inRagingEchoes`).
+ * have their Raging Echoes versions here (`inRagingEchoes`); the Devil's element's is also a Grid Master character's (`inGridMaster`),
+ * the crystal blessing's is Raging Echoes only.
  */
 
 /** The Demonic Pacts league type (data/leagues.json, cache enum 2670). */

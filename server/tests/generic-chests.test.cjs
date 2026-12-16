@@ -28,6 +28,9 @@ const BUSY_VARBIT = 12393;
 const VARROCK_CLOSED = 5108; // fai_varrock_chest_closed
 const VARROCK_OPEN = 5109; // fai_varrock_chest_open
 const VARROCK_CHEST = [3271, 3416, 0]; // rsprox 3220
+const BURGH_CLOSED = 12768; // burgh_chest_closed
+const BURGH_OPEN = 12769; // burgh_chest_open
+const BURGH_CHEST = [3493, 9632, 0]; // rsprox 3056
 const VARROCK_OPEN_CHEST = [3188, 9818, 0]; // the map places this one already open
 
 let core;
@@ -40,7 +43,7 @@ before(async () => {
   core = PluginManager.getCoreApi();
   core.ObjectDefinition.init();
   core.RegionManager.init();
-  for (const [x, y] of [CHEST, VARROCK_CHEST, VARROCK_OPEN_CHEST]) core.RegionManager.loadMapFiles(x, y);
+  for (const [x, y] of [CHEST, VARROCK_CHEST, VARROCK_OPEN_CHEST, BURGH_CHEST]) core.RegionManager.loadMapFiles(x, y);
   PluginManager.emitServerStartup({});
 });
 after(() => PluginManager.emitServerShutdown({}));
@@ -223,4 +226,18 @@ test("a Varrock chest that the map places open shuts too", () => {
   click(player, VARROCK_OPEN, 2, VARROCK_OPEN_CHEST);
   assert.ok(until(() => hasLoc(VARROCK_CLOSED, VARROCK_OPEN_CHEST)));
   assert.ok(!hasLoc(VARROCK_OPEN, VARROCK_OPEN_CHEST));
+});
+
+test("the Burgh de Rott chest opens and closes the same way, and its Search is the garlic's (rsprox 3056 t2952-2971)", () => {
+  const { player, messages, animations } = actor(BURGH_CHEST[0], BURGH_CHEST[1] - 1);
+  click(player, BURGH_CLOSED, 1, BURGH_CHEST);
+  assert.ok(until(() => hasLoc(BURGH_OPEN, BURGH_CHEST)));
+  assert.ok(animations.includes(536));
+  click(player, BURGH_OPEN, 1, BURGH_CHEST);
+  assert.ok(until(() => messages.length > 0));
+  assert.equal(messages[0], "You search the chest...");
+  animations.length = 0;
+  click(player, BURGH_OPEN, 2, BURGH_CHEST);
+  assert.ok(until(() => hasLoc(BURGH_CLOSED, BURGH_CHEST)));
+  assert.deepEqual(animations, [535]);
 });

@@ -15,13 +15,18 @@
  * - Shut: human_closechest (535) and synth 51, the closed loc back on the next tick.
  * - Search on the open chest: "You search the chest but find nothing." on the handler tick.
  * The Varrock pair does the same: rsprox 3220 ticks 1134-1139 and 3219 ticks 2090-2102 (revision 232).
+ * So does the Burgh de Rott pair, but for its Search: rsprox 3056 ticks 2952-2971 and 365 ticks
+ * 15178-15185 (revision 231).
  */
 const { afterArrival, ignoreInputWhenDue } = require("./ArriveDelay");
 const { isHeldOpen } = require("./HeldOpen");
 
 const GENERIC_CLOSED = /^chestclosed(?:_|$)/;
 /** Closed and open locs of household chests outside the chestclosed family (cache gamevals). */
-const MORE_PAIRS = [["fai_varrock_chest_closed", "fai_varrock_chest_open"]]; // 5108, 5109
+const MORE_PAIRS = [
+  ["fai_varrock_chest_closed", "fai_varrock_chest_open"], // 5108, 5109
+  ["burgh_chest_closed", "burgh_chest_open"], // 12768, 12769; Burgh.InAidOfTheMyreque.js answers its Search
+];
 
 const SEARCH_NOTHING = "You search the chest but find nothing.";
 /** The client's BUSY varbit while the opening animation plays (captures: set and cleared a tick apart). */

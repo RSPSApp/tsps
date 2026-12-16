@@ -1400,6 +1400,8 @@ Tier 1 counts once the character chose its first relic.
 - **Combat XP** (Raging Echoes tier 3 x2; Demonic Pacts tier 3 x1.5): Attack, Strength, Defence,
   Ranged, Magic, Hitpoints and Prayer gains multiplied on top of the league rate (multiplicative, as the Wiki says; Slayer is not
   listed and not included).
+- **Wilderness bosses** (Demonic Pacts, always): the lairs need no medium Wilderness Diary or boss task
+  ([Wiki](https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Areas/Wilderness)): `wilderness-boss:gate`.
 - **Run energy** (tier 1): the run energy drain modifier (`api.registerRunEnergyDrainModifier`)
   returns 0 for the character, so running never drains.
 - **Boosted drops** (Trailblazer Reloaded 2x/3x/4x/5x from tiers 1/4/6/8; Raging Echoes and

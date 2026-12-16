@@ -217,6 +217,10 @@ function claim(player, area) {
 function meetsGate(player, lair) {
   if (!api.getPluginConfig(REQUIRE_DIARY_CONFIG, true)) return true;
   if (Common.isDiaryComplete(player, "medium")) return true;
+  // "wilderness-boss:gate" { player, open }: content may open the lairs (a league without the diary requirement).
+  const gate = { player, open: false };
+  api.emitCustomEvent("wilderness-boss:gate", gate);
+  if (gate.open) return true;
   const request = { player, task: null };
   api.emitCustomEvent("slayer:current-task", request);
   return (SLAYER_BOSSES[lair.key] ?? []).includes(String(request.task?.name ?? "").toLowerCase());

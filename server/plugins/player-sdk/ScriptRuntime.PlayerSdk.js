@@ -26,7 +26,7 @@ function startScript({ username, script, params = {}, createSdk, kind = "script"
   return Runner.start({
     // The MCP's bot_plan op run may use sdk.admin on any player, as its execute_code does.
     username, createSdk: (options) => createSdk({ ...options, allowAnyPlayer: origin === "mcp" ? "any" : true }), kind, name: script.id, params: resolved, origin, timeoutMs,
-    run: (sdk, log, runParams, state) => runScript(script, { sdk, log, state, params: runParams, lookup: getScript, username }),
+    run: (sdk, log, runParams, state, execution) => runScript(script, { sdk, log, state, params: runParams, lookup: getScript, username, execution }),
   });
 }
 
@@ -51,6 +51,8 @@ function startTurnScript({ username, script, params = {}, createSdk, origin = nu
           return runScript(child, { sdk, log, state: carried, params: childParams, lookup: getScript, depth: 1 });
         } };
       state = { ctx, resolve, reject, pending: null, started: false };
+      // The plan updates this run's parameters through the execution (applyLiveParams), as for any other script.
+      run.live = { script, ctx };
       run.signal.addEventListener("abort", () => reject(run.signal.reason), { once: true });
     }).finally(() => script.onStop?.(state?.ctx)),
   });

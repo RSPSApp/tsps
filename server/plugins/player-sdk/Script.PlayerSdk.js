@@ -244,10 +244,13 @@ function runScript(script, options) {
   // Shared modules (the PvP engine) ask for the turn's server. A script's is its own sdk view: only what a client
   // reads, with the guards of an sdk read; the agent MCP's code gets the full rules.
   const turnServer = () => (sdk?.allowAnyPlayer === "any" ? sdk : sdk?.allowAnyPlayer ? options.sdk : null);
-  return asTurn(turnServer, () => runScriptHere(script, options));
+  // The run the plan updates (applyLiveParams): the Runner's execution, handed in by the runtime, never read off the script's
+  // view (which does not show it); an sdk made with one carries it on the raw object.
+  const execution = options.execution ?? sdk?.execution ?? null;
+  return asTurn(turnServer, () => runScriptHere(script, { ...options, execution }));
 }
 
-async function runScriptHere(script, { sdk, log, state, params = {}, lookup, depth = 0, until = Infinity, username = null }) {
+async function runScriptHere(script, { sdk, log, state, params = {}, lookup, depth = 0, until = Infinity, username = null, execution = null }) {
   if (depth > MAX_NESTING) fail(`Scripts nest more than ${MAX_NESTING} deep`);
   const resolved = resolveParams(script, params);
   const ctx = {
@@ -259,8 +262,9 @@ async function runScriptHere(script, { sdk, log, state, params = {}, lookup, dep
     },
   };
   const over = () => Date.now() >= until;
-  // The plan can change this run's arguments while it runs (applyLiveParams), for a script that opts in.
-  if (!depth && sdk?.execution) sdk.execution.live = { script, ctx };
+  // The plan can change this run's arguments while it runs (applyLiveParams), for a script that opts in. Only the top-level
+  // script is the run's: a child (depth > 0) never takes over its parent's update target.
+  if (!depth && execution) execution.live = { script, ctx };
   await script.onStart?.(ctx);
   try {
     if (script.style === "run") return await script.run(ctx);

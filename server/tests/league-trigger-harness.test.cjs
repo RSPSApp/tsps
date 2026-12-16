@@ -243,7 +243,6 @@ function standFor(f, trigger) {
   if (!at) return;
   f.player.moveTo(new core.Location(...at));
   f.player.needsPlacement = false;
-  if (process.env.HARNESS_DEBUG) console.log('stand', trigger.area, trigger.place, at, f.player.getLocation().getX(), f.player.getLocation().getY());
 }
 
 const allSkills = () => Object.values(core.Skill).filter((each) => each instanceof core.Skill);

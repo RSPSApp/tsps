@@ -88,6 +88,18 @@ function leagueCharacter(t, type) {
   return f;
 }
 
+/** Wipes what one task's deed left (tasks done, progress, kills, worn sets, pack, equipment, levels) so one login serves a whole test. */
+function resetState(f) {
+  const { player } = f;
+  for (const attribute of ["league:tasks", "league:task-progress", "league:task-kills", "league:task-worn"]) player.setAttribute(attribute, {});
+  player.getInventory().resetItems();
+  player.getEquipment().resetItems?.();
+  const manager = player.getSkillManager();
+  for (const skill of allSkills()) { manager.setExperiences(skill, 0, false); manager.setMaxLevel(skill, 1); manager.setCurrentLevel(skill, 1); }
+  player.moveTo(new core.Location(1666, 3136, 0));
+  player.needsPlacement = false;
+}
+
 const PROGRESS = "league:task-progress";
 const KILLS = "league:task-kills";
 const catalog = require("../plugins/modes/data/league-tasks.json");
@@ -294,7 +306,7 @@ function standFor(f, trigger) {
   f.player.needsPlacement = false;
 }
 
-const allSkills = () => Object.values(core.Skill).filter((each) => each instanceof core.Skill);
+function allSkills() { return Object.values(core.Skill).filter((each) => each instanceof core.Skill); }
 const setLevels = (f, skills, level) => {
   const manager = f.player.getSkillManager();
   for (const skill of skills) { manager.setMaxLevel(skill, level); manager.setCurrentLevel(skill, level); }
@@ -341,25 +353,51 @@ function logItems(category) {
   return [...new Set(categories.flatMap((each) => each.items))];
 }
 
-DRIVERS["collection-log"] = {
-  preset: false,
-  eligible: (trigger) => plain(trigger, ["category"]) && Number(trigger.count) <= logItems(trigger.category ?? null).length,
-  drive: (f, trigger) => {
-    for (const itemId of logItems(trigger.category ?? null).slice(0, Number(trigger.count))) {
-      PM.emitCustomEvent("collection-log:obtain", { player: f.player, itemId, amount: 1, silent: true });
+/** Collection-log tasks climb one login's log: per category, the lowest count first, one slot short (not done) then the slot that does it. */
+for (const league of LEAGUES) {
+  test(`harness: every collection-log task of ${league.name} completes on its slot and not one before`, (t) => {
+    const failures = [];
+    const byCategory = new Map();
+    for (const task of tasksOf(league.type)) {
+      const trigger = task.trigger;
+      if (trigger?.kind !== "collection-log" || !plain(trigger, ["category"])) continue;
+      const category = trigger.category ?? null;
+      if (Number(trigger.count) > logItems(category).length) continue;
+      byCategory.set(category, (byCategory.get(category) ?? []).concat({ task, count: Number(trigger.count) }));
     }
-  },
-};
+    let driven = 0;
+    for (const [category, list] of byCategory) {
+      // A fresh login per category: a slot already in the log fires nothing when it is obtained again.
+      const f = leagueCharacter(t, league.type);
+      const items = logItems(category);
+      let filled = 0;
+      // Some items fill a linked slot too, so the log's own count steers the filling.
+      const slots = () => { const query = { player: f.player, category, count: null }; PM.emitCustomEvent("collection-log:slots", query); return Number(query.count) || 0; };
+      const fillUntil = (target) => { while (slots() < target && filled < items.length) { PM.emitCustomEvent("collection-log:obtain", { player: f.player, itemId: items[filled], amount: 1, silent: true }); filled++; } };
+      for (const { task, count } of list.sort((a, b) => a.count - b.count)) {
+        fillUntil(count - 1);
+        if (slots() < count && completed(f).includes(task.id)) { failures.push(`${task.id}: done at ${slots()} slots`); continue; }
+        fillUntil(count);
+        driven++;
+        if (!completed(f).includes(task.id)) failures.push(`${task.id}: not done at ${slots()} slots`);
+      }
+    }
+    assert.ok(driven > 0);
+    assert.deepEqual(failures, [], `${driven} collection-log tasks driven`);
+  });
+}
+
 
 for (const league of LEAGUES) for (const [kind, driver] of Object.entries(DRIVERS)) {
   test(`harness: every plain ${kind} task of ${league.name} completes on its own deed`, (t) => {
     const tasks = tasksOf(league.type);
     const failures = [];
     let driven = 0;
+    let f = null;
     for (const task of tasks) {
       const trigger = task.trigger;
       if (trigger?.kind !== kind || !driver.eligible(trigger)) continue;
-      const f = leagueCharacter(t, league.type);
+      if (f) resetState(f); else f = leagueCharacter(t, league.type);
       const need = Number(trigger.count) || 1;
       try {
         if (driver.preset !== false) f.player.setAttribute(kind === "kill" ? KILLS : PROGRESS, need > 1 ? { [task.id]: need - 1 } : {});
@@ -399,11 +437,12 @@ for (const league of LEAGUES) test(`harness: every plain equip task of ${league.
   const tasks = tasksOf(league.type);
   const failures = [];
   let driven = 0;
+  let f = null;
   for (const task of tasks) {
     const trigger = task.trigger;
     if (trigger?.kind !== "equip" || !plain(trigger, ["items", "count"]) || !trigger.items?.length) continue;
     const amount = Number(trigger.count) || 1;
-    const f = leagueCharacter(t, league.type);
+    if (f) resetState(f); else f = leagueCharacter(t, league.type);
     try {
       const skills = f.player.getSkillManager();
       for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH, core.Skill.DEFENCE, core.Skill.RANGED, core.Skill.MAGIC, core.Skill.PRAYER, core.Skill.HITPOINTS, core.Skill.SLAYER, core.Skill.MINING, core.Skill.SMITHING, core.Skill.WOODCUTTING, core.Skill.FIREMAKING, core.Skill.CRAFTING, core.Skill.AGILITY]) {

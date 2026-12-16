@@ -17,7 +17,13 @@ No native playthrough recorded; natural completion pending.
 
 ## Findings
 
-None recorded.
+- **Brother Tranquility after the quest** (fixed 2026-12-16). His Transport option did nothing, and his talk at Mos Le'Harmless offered a trip to Mos Le'Harmless. Now both carry the player to the other island:
+  - Transport at Mos Le'Harmless: no talk, the cast the tick after the player arrives (rsprox 3032 ticks 91-97, revision 231).
+  - Talk-to: the same lines at both places, then "Would you like me to take you to Harmony?" (rsprox 3030 ticks 5055-5144, revision 231) or "Do you want me to take you back to Mos Le'Harmless?" (ticks 5199-5297).
+  - The cast: animation 714 with delay 10, spotanim 111 and area sound 200. Five ticks later the player lands on 3785,2826 (every recorded trip out) or 3678,2963 (the one recorded trip back).
+  - Ours: Transport on Harmony skips the talk too, and Transport before the quest is complete is Talk-to. No recording shows either.
+- **His brainless body in the mill basement** (fixed 2026-12-16). The world NPC 1964 shows his body (552) until the operation. Talk-to on it played his quest talks and moved the quest on. It now has the Wiki's babble for the monks below the mill (Transcript:The Great Brain Robbery, 15383317) at every stage. Ours: with his own name and head, where the transcript calls the speaker "Monk". No quest step needs the body: 1953 and 1954 have every talk.
+- **One Brother Tranquility at each place** (fixed 2026-12-16). The world NPCs 1953 (Mos Le'Harmless) and 1954 (Harmony) show him at every value of varp 980: the zombie (550) to 90 and the human (551) from 100. The player's own 550 stood beside both all the time, and beside 1964 in the mill basement until `brain_multi_monk` (varbit 3407) hides that one at the operation. All three copies are gone. From the operation on nobody stands for him in the basement: he is upstairs, where the Wiki's doctor sends the player ("why not follow them upstairs").
 
 ## Runs
 

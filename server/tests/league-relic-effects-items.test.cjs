@@ -360,6 +360,9 @@ test("Clue Compass: STASH units and Falo, the last-read clue's step; it is the i
   choose("Falo the Bard");
   assert.deepEqual(at(teleports.at(-1)), [2689, 3550, 0]);
 
+  click("Clue compass", "Current-step", who.relic);
+  assert.equal(who.relic.messages.at(-1), "<col=ff0000>Read a Clue Scroll to allow the compass to find its location.", "no clue read yet (rsprox 126 tick 53)");
+
   // A clue read, through the trail's own state; the compass goes where it leads.
   who.relic.getInventory().add(new Item(I.CLUE_SCROLL_EASY_, 1), false);
   const slot = who.relic.getInventory().getSlotForItemId(I.CLUE_SCROLL_EASY_);

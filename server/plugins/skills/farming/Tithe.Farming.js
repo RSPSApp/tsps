@@ -89,6 +89,13 @@ function leave(player) {
     scoreFor(player).score = 0;
     sync(player);
 }
+/** The Farming level a Tithe Farm crop asks, which content may waive ("farming:level-rules" { kind: "tithe" }, a league relic). */
+function hasLevel(player, required) {
+    if (player.getSkillManager().getCurrentLevel(core.Skill.FARMING) >= required) return true;
+    const rules = { player, kind: "tithe", required, waived: false };
+    core.PluginManager.emitCustomEvent("farming:level-rules", rules);
+    return rules.waived === true;
+}
 function titheProcess({ player }) {
     const game = GAMES.get(player);
     if (!game) return;
@@ -102,7 +109,7 @@ const holdsTithe = (player, crop) => player.getInventory().contains(Data.itemId(
 /** Whether the seed table refuses `crop` now (the chat line is sent); used when the type is picked and again when the amount is confirmed. */
 function seedTableRefused(player, crop, table) {
     if (!player.getLocation().isWithinDistance(table.getLocation(), SEED_TABLE_RANGE)) return true;
-    if (player.getSkillManager().getCurrentLevel(core.Skill.FARMING) < crop.level) { player.sendMessage(`You need level ${crop.level} Farming.`); return true; }
+    if (!hasLevel(player, crop.level)) { player.sendMessage(`You need level ${crop.level} Farming.`); return true; }
     if (CROPS.some(other => other !== crop && holdsTithe(player, other))) { player.sendMessage("You can only use one type of seed at a time."); return true; }
     return false;
 }
@@ -172,8 +179,11 @@ function titheObject(event) {
     if (!plant) return;
     if (plant.dead) { if (Patches.requireTool(player, "Spade")) { plot.plant = undefined; player.performAnimation(new core.Animation(830)); } }
     else if (plant.stage === 3) {
-        if (Patches.give(player, Data.itemId(CROPS[plant.crop].name + " fruit"))) {
-            Patches.award(player, CROPS[plant.crop].xp);
+        // Content may change a harvest's fruit and XP ("tithe-farm:pick", a league relic's tenfold yield).
+        const pick = { player, crop: CROPS[plant.crop].name, amount: 1, experience: CROPS[plant.crop].xp };
+        core.PluginManager.emitCustomEvent("tithe-farm:pick", pick);
+        if (Patches.give(player, Data.itemId(CROPS[plant.crop].name + " fruit"), Math.max(1, pick.amount | 0))) {
+            Patches.award(player, pick.experience);
             core.PluginManager.emitCustomEvent("farming:success", { player, petBase: TANGLEROOT_BASE_DENOMINATOR });
             player.performAnimation(new core.Animation(2282));
             plot.plant = undefined;
@@ -191,9 +201,12 @@ function titheItem(event) {
     titheProcess({ player });
     const crop = CROPS.findIndex(c => id === Data.itemId(c.name + " seed"));
     if (crop >= 0 && !plot.plant) {
-        if (player.getSkillManager().getCurrentLevel(core.Skill.FARMING) < CROPS[crop].level || !Patches.requireTool(player, "Seed dibber")) return;
-        player.getInventory().deleteNumber(id, 1);
-        plot.plant = { crop, stage: 0, watered: false, dead: false, fertilized: false, nextAt: Date.now() + 60000 };
+        if (!hasLevel(player, CROPS[crop].level) || !Patches.requireTool(player, "Seed dibber")) return;
+        // Content may keep the seed or keep the crop from dying ("tithe-farm:plant-rules", a league relic).
+        const rules = { player, crop: CROPS[crop].name, keepSeed: false, undying: false };
+        core.PluginManager.emitCustomEvent("tithe-farm:plant-rules", rules);
+        if (rules.keepSeed !== true) player.getInventory().deleteNumber(id, 1);
+        plot.plant = { crop, stage: 0, watered: false, dead: false, fertilized: false, undying: rules.undying === true, nextAt: Date.now() + 60000 };
         // `tithe-farm:planted` { player, crop }: "Golovanova", "Bologano" or "Logavano" (a league's "Plant 100 ... seeds").
         core.PluginManager.emitCustomEvent("tithe-farm:planted", { player, crop: CROPS[crop].name });
         player.getPacketSender().sendVarbit(4901, crop + 1);

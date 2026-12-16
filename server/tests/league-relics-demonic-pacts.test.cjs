@@ -647,6 +647,21 @@ test("Nature's Accord: ten times the yield, noted, with its XP; crops never die 
   }
 });
 
+test("Nature's Accord at the Tithe Farm: a seed kept 20% of the time, plants that never die, tenfold fruit and XP; nobody else's", () => {
+  const who = cases(NATURES_ACCORD);
+  Math.random = () => 0.1;
+  const rules = emit("tithe-farm:plant-rules", { player: who.relic, crop: "Golovanova", keepSeed: false, undying: false });
+  assert.deepEqual([rules.undying, rules.keepSeed], [true, true]);
+  Math.random = () => 0.9;
+  assert.equal(emit("tithe-farm:plant-rules", { player: who.relic, crop: "Golovanova", keepSeed: false, undying: false }).keepSeed, false);
+  const pick = emit("tithe-farm:pick", { player: who.relic, crop: "Golovanova", amount: 1, experience: 6 });
+  assert.deepEqual([pick.amount, pick.experience], [10, 60]);
+  for (const player of others(who)) {
+    assert.equal(emit("tithe-farm:plant-rules", { player, crop: "Golovanova", keepSeed: false, undying: false }).undying, false);
+    assert.deepEqual([emit("tithe-farm:pick", { player, crop: "Golovanova", amount: 1, experience: 6 }).amount], [1]);
+  }
+});
+
 test("Nature's Accord: no Farming level to plant, make a seedling or a scarecrow (farming:level-rules)", (t) => {
   require("../plugins/skills/farming/Core.Farming").init({ core });
   const Patches = require("../plugins/skills/farming/Patches.Farming");

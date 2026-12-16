@@ -33,15 +33,15 @@ From the Wiki ([Singles-plus combat](https://oldschool.runescape.wiki/w/Singles-
 
 - A player may attack one a monster is fighting. On the first swing the monster stops, and no player may attack it
   for 12 seconds (20 ticks) (`CombatFactory.interruptMonsterFight`).
+- A player a monster is fighting may attack another player at once.
 - Artio, Calvar'ion and Spindel (`CombatFactory.UNINTERRUPTED_FLAG`) and the Revenant maledictus (always multi) keep
   attacking. Their hits don't free the player for a third one to attack.
 - Two players fighting each other can't be joined by a third, as in single-way combat.
 
 Ours, where the Wiki says nothing:
 
-- A player with a monster on them can't start a fight with another ("I'm already under attack."). Once the two are
-  fighting, monsters hold neither back. Artio, Calvar'ion and Spindel never do: they attack everyone in the lair,
-  so nobody there could attack a player.
+- The monster on a player who starts the fight keeps attacking them until the other player hits back, which interrupts
+  it like any other.
 - The interrupted monster attacks nobody during its 12 seconds.
 - The tile of the player being attacked decides whether the rule applies.
 - Another player's thrall counts as that player's attack, not as a monster.

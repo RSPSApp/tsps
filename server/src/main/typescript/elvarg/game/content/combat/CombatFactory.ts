@@ -863,13 +863,8 @@ export class CombatFactory {
                 return CanAttackResponse.CANT_ATTACK_IN_AREA;
             }
             const singlesPlusPvp = CombatFactory.isSinglesPlusPvp(attacker, target);
-            // Once the two are fighting, a monster on the attacker doesn't stop them either. Starting a fight with
-            // one on you is refused as in single-way: the Wiki only speaks of a target fighting a monster. Artio,
-            // Calvar'ion and Spindel never stop it: they attack everyone in the lair, so nobody could start one.
-            const pvpUnderWay = singlesPlusPvp &&
-                (attacker.getCombat().getAttacker() === target || target.getCombat().getAttacker() === attacker);
-            const monsterAside = (by: Mobile) => CombatFactory.isMonsterOn(by, attacker) &&
-                (pvpUnderWay || by.hasFlag?.(CombatFactory.UNINTERRUPTED_FLAG) === true);
+            // Wiki (PJ timer): in singles-plus "a player currently in combat with a NPC can immediately attack another player".
+            const monsterAside = (by: Mobile) => CombatFactory.isMonsterOn(by, attacker);
             if (
                 ServerPerf.measurePhase("combat.process.can_attack.attacker_busy", () =>
                     (

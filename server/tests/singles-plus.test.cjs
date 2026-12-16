@@ -204,16 +204,31 @@ test("Artio, Calvar'ion and Spindel keep attacking, and a third player still can
   }
 });
 
-test("a player with a monster on them can't start a fight, but goes on with one", (t) => {
-  const { victim, pker, npc } = scene(t, COURSE);
+test("a player a monster is fighting may attack another, and the monster stops once they are hit back", (t) => {
+  const s = monsterFight(scene(t, COURSE));
+  // Here the one the monster is on starts the fight.
+  const { victim: starter, third: other, npc } = s;
+  other.autoRetaliateReturn = () => false;
+  assert.equal(permission(starter, other), "CAN_ATTACK");
+  starter.getCombat().attack(other);
+  s.until(() => other.getCombat().getAttacker() === starter, 15, "the hit lands");
+  same(npc.getCombat().getTarget(), starter, "the monster stays on the one who started it");
+  assert.equal(permission(s.pker, other), "TARGET_IN_COMBAT", "a third player can't join");
+  other.getCombat().attack(starter);
+  s.until(() => npc.getTimers().has(TimerKey.SINGLES_PLUS_INTERRUPTED), 10, "hitting back interrupts it");
+  same(npc.getCombat().getTarget(), null);
+});
+
+test("with a monster on them, single-way ground still refuses", (t) => {
+  const { victim, pker, npc } = scene(t, SINGLE);
   pker.getCombat().setUnderAttack(npc);
   assert.equal(permission(pker, victim), "ALREADY_UNDER_ATTACK");
-  npc.setFlag(CombatFactory.UNINTERRUPTED_FLAG);
-  assert.equal(permission(pker, victim), "CAN_ATTACK", "but Artio, who attacks everyone in the lair, doesn't stop them");
-  npc.removeFlag(CombatFactory.UNINTERRUPTED_FLAG);
+});
+
+test("another player's hold on the attacker still refuses", (t) => {
+  const { victim, pker, third } = scene(t, COURSE);
+  pker.getCombat().setUnderAttack(third);
   assert.equal(permission(pker, victim), "ALREADY_UNDER_ATTACK");
-  victim.getCombat().setUnderAttack(pker);
-  assert.equal(permission(pker, victim), "CAN_ATTACK");
 });
 
 test("another player's thrall holds the victim as that player would", (t) => {
@@ -250,6 +265,28 @@ test("the icon is sent once on entering and once on leaving, before the multi ic
   assert.equal(log.length, 3);
   walk(3020, 3945);
   assert.deepEqual(log.slice(3), ["plus=0"]);
+});
+
+test("the icon goes off on the tick a player teleports out of the caves", (t) => {
+  const caves = Revenants._test.createCavesArea();
+  AreaManager.areas.push(caves);
+  AreaManager.areaSearchIndex = null;
+  const player = new Player(null, new core.Location(3210, 10145, 0));
+  player.setUsername("sp-leaver");
+  player.setRegistered(true);
+  const log = [];
+  t.mock.method(player, "getSession", () => ({ sendClientPacket: () => true, write: () => true }));
+  t.mock.method(player.getPacketSender(), "sendVarbit", function (id, value) { if (id === SINGLES_PLUS_VARBIT) log.push(value); return this; });
+  t.after(() => {
+    player.setArea(null);
+    AreaManager.areas.splice(AreaManager.areas.indexOf(caves), 1);
+    AreaManager.areaSearchIndex = null;
+  });
+  AreaManager.process(player);
+  assert.deepEqual(log, [1]);
+  player.setLocation(new core.Location(3087, 3496, 0));
+  AreaManager.process(player);
+  assert.deepEqual(log, [1, 0]);
 });
 
 test("the course's captured edges", () => {

@@ -91,11 +91,10 @@ export class AreaManager {
             }
         }
 
-        // Again after process, which may have moved the actor.
-        AreaManager.syncCombatIcons(c);
-
         // Update area..
         c.setArea(area);
+        // Again after process, which may have moved the actor, and with the area left behind: the icons go off this tick.
+        AreaManager.syncCombatIcons(c);
         // A process() teleport within the same area still needs a priority lookup next tick.
         AreaManager.areaHints.set(c, {
             area,

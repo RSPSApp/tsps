@@ -1,3 +1,4 @@
+const { ownTile } = require("./ClientScene.PlayerSdk"); // the client's own position: one feed (ClientScene), not a live-player read here
 const fs = require("fs");
 const path = require("path");
 const { core } = require("./Core.PlayerSdk");
@@ -493,8 +494,8 @@ function createObjectIndex(api, options = {}) {
     z
   ) {
     const objects = privateArea?.getObjects?.() ?? [];
-    const playerX = player.getLocation().getX();
-    const playerY = player.getLocation().getY();
+    const playerX = ownTile(player).x;
+    const playerY = ownTile(player).y;
     let closest = null;
     let closestDistance = Number.MAX_SAFE_INTEGER;
 
@@ -524,8 +525,8 @@ function createObjectIndex(api, options = {}) {
   function indexedFindInBounds(player, objectId, minX, maxX, minY, maxY, z) {
     ensurePersistentIndex();
 
-    const playerX = player.getLocation().getX();
-    const playerY = player.getLocation().getY();
+    const playerX = ownTile(player).x;
+    const playerY = ownTile(player).y;
     let closest = null;
     let closestDistance = Number.MAX_SAFE_INTEGER;
     const regionIds = regionIdsForBounds(RegionManager, minX, maxX, minY, maxY);
@@ -572,10 +573,10 @@ function createObjectIndex(api, options = {}) {
     }
     trackObjectId(objectId);
 
-    const loc = player.getLocation();
-    const baseX = loc.getX();
-    const baseY = loc.getY();
-    const z = loc.getZ();
+    const loc = ownTile(player);
+    const baseX = loc.x;
+    const baseY = loc.y;
+    const z = loc.z;
     const minX = baseX - radius;
     const maxX = baseX + radius;
     const minY = baseY - radius;
@@ -604,7 +605,7 @@ function createObjectIndex(api, options = {}) {
     }
     trackObjectId(objectId);
 
-    const z = from.z ?? player.getLocation().getZ();
+    const z = from.z ?? ownTile(player).z;
     const minX = Math.min(from.x, to.x) - margin;
     const maxX = Math.max(from.x, to.x) + margin;
     const minY = Math.min(from.y, to.y) - margin;

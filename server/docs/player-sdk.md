@@ -804,7 +804,7 @@ Setup, spawning, acting on any player, the server's own lists. Only the agent MC
 * **Entities in view** (players, NPCs, objects, ground items) are projected from the server's lists: the entity-update and loc/ground-item packets are not decoded into the mirror (`ClientScene`, `ClientWorld`, `ObjectIndex`, `NpcClusters`).
 * **Instance tiles** come from the player's private area: the instance region packet's template chunks are not decoded.
 * **Boats** are read from the server's world entities: the world-entity packets are not mirrored.
-* **The player's own tile** is read from the live player in the movement and route helpers; it should come from the movement packets (`ClientScene`'s steps).
+* **The player's own tile** now has one feed, `ownTile` in `ClientScene.PlayerSdk.js` (the movement, route, object-index and long-route helpers all read it there, no longer from the live player). That feed still reads the live player: the packets that carry a position (`PLAYER_SYNC`, `MOVEMENT_POSITION`) are built only for real sessions, so a headless bot is sent none. To close it, bots' sessions would have to be sent the player-sync (cost) and the mirror decode it. Tiles of other entities (objects, NPCs) stay under *Entities in view*.
 * **Another player's state** (the agent MCP and the bot host read other players through the same methods): fallback branches for a non-self actor in `Queries.PlayerSdk.js`; they belong under `sdk.admin`.
 * **The transport** (`#dispatch`) hands a click to the server's message queue, as a network read would; that is the connection, not a read.
 * Not debt any more: `withdraw`/`deposit` of an amount and autocast were multi-message writes; they are a click plus an action now (`sdk.actions.setAutocast`, `sdk.actions.withdrawItem`).

@@ -31,14 +31,14 @@ const CEILINGS = {
   "Queries.PlayerSdk.js": { entities: 9, instance: 3, liveMovement: 9, liveSkills: 7, lookup: 10, botFlag: 6, events: 2 },
   "PlayerActions.PlayerSdk.js": { boats: 1 },
   "Messages.PlayerSdk.js": { botFlag: 1 },
-  "Movement.PlayerSdk.js": { ownTile: 7, liveMovement: 1 },
+  "Movement.PlayerSdk.js": { ownTile: 1, liveMovement: 1 },
   "Travel.PlayerSdk.js": { entities: 1, ownTile: 2 },
   "ClientScene.PlayerSdk.js": { entities: 2, instance: 2, ownTile: 5, liveSkills: 2 },
-  "ObjectIndex.PlayerSdk.js": { instance: 6, ownTile: 6 },
-  "ObjectReach.PlayerSdk.js": { instance: 1, ownTile: 3 },
+  "ObjectIndex.PlayerSdk.js": { instance: 6, ownTile: 0 },
+  "ObjectReach.PlayerSdk.js": { instance: 1, ownTile: 2 },
   "WorldLists.PlayerSdk.js": { entities: 2, instance: 4, ownTile: 11, liveSkills: 4 }, // admin views (agent MCP context); ClientWorld projects from them
   "ClientView.PlayerSdk.js": { liveSkills: 1 },
-  "LongRoutes.PlayerSdk.js": { instance: 2, ownTile: 2 },
+  "LongRoutes.PlayerSdk.js": { instance: 2, ownTile: 0 },
   "NpcClusters.PlayerSdk.js": { entities: 1, instance: 1, ownTile: 1 },
   "PlayerSdk.plugin.js": { events: 3 }, // the plugin's own event wiring (login/logout), not a read a script can make
   "ScriptRuntime.PlayerSdk.js": { liveSkills: 1, botFlag: 1 },

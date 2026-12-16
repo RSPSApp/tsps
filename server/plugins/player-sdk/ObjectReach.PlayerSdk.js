@@ -1,4 +1,5 @@
 "use strict";
+const { ownTile } = require("./ClientScene.PlayerSdk"); // the client's own position: one feed (ClientScene), not a live-player read here
 
 /**
  * Wall-aware object reach from the core route finder: true when the bot can
@@ -27,11 +28,11 @@ function routeFinderFor(core) {
 
 /** The source-side route fields both checks share, read from where the player stands. */
 function sourceRoute(player) {
-  const from = player.getLocation();
+  const from = ownTile(player);
   return {
-    level: from.getZ(),
-    srcX: from.getX(),
-    srcY: from.getY(),
+    level: from.z,
+    srcX: from.x,
+    srcY: from.y,
     srcSize: Math.max(1, Math.floor(player.getSize?.() ?? 1)),
     privateArea: player.getPrivateArea?.() ?? null,
   };

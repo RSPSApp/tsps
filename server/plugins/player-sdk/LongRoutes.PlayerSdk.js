@@ -1,5 +1,6 @@
 "use strict";
 
+const { ownTile } = require("./ClientScene.PlayerSdk"); // the client's own position: one feed (ClientScene), not a live-player read here
 const { core } = require("./Core.PlayerSdk");
 const { isClosedDoor } = require("./Doors.PlayerSdk");
 const { planRoute } = require("./LongRoutePlanner.PlayerSdk");
@@ -118,8 +119,7 @@ function nextWaypoint(player, request, nowMs = Date.now()) {
   if (!player || !request || request.pvpOnly === true || player.getPrivateArea?.()) {
     return null;
   }
-  const loc = player.getLocation();
-  const here = { x: loc.getX(), y: loc.getY(), z: loc.getZ() };
+  const here = ownTile(player);
   const goal = { x: request.x, y: request.y, z: Number.isFinite(request.z) ? request.z : here.z };
   // Long walks, or any walk a straight dispatch already failed to path (a short
   // hop that needs a long detour round a fence).
@@ -162,8 +162,7 @@ function canReachSpot(player, goal, nowMs = Date.now()) {
   if (!player || player.getPrivateArea?.()) {
     return true;
   }
-  const loc = player.getLocation();
-  const here = { x: loc.getX(), y: loc.getY(), z: loc.getZ() };
+  const here = ownTile(player);
   const spot = { x: goal.x, y: goal.y, z: Number.isFinite(goal.z) ? goal.z : here.z };
   if (spot.z !== here.z || chebyshev(here, spot) <= LONG_ROUTE_MIN_TILES) {
     return true;

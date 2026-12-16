@@ -66,7 +66,7 @@ function burst(fight, object) {
   const players = fight.players();
   for (const player of players) player.getPacketSender().sendObjectAnimation(object, Common.animation(spores.burstAnim));
   Common.areaSound(players, object.getLocation(), spores.burstSound);
-  fight.at(2, () => Common.core.ObjectManager.deregister(object, false));
+  fight.at(2, () => Common.clearObject(fight, object));
 }
 
 function nearby(state, tile) {
@@ -113,7 +113,7 @@ function playerLeft(fight, player) {
 function clear(fight) {
   const state = fight.spores;
   if (!state) return;
-  for (const object of state.locs) Common.core.ObjectManager.deregister(object, false);
+  for (const object of state.locs) Common.clearObject(fight, object);
   fight.spores = null;
 }
 

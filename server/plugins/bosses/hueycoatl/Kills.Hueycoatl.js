@@ -94,6 +94,12 @@ function reflectedDamage({ target, hit }) {
   if (fight && takesNothing(target, fight)) hit.setDamage(0);
 }
 
+/** "combat:takes-nothing": whether a part of the fight takes no damage now (Thorns pays no XP then). */
+function takesNothingNow(request) {
+  const fight = fightOf(request?.npc);
+  if (fight && takesNothing(request.npc, fight)) request.takesNothing = true;
+}
+
 function modifyHit({ npc, hit }) {
   const fight = fightOf(npc);
   if (!fight) return;
@@ -282,6 +288,7 @@ function attach(pluginApi) {
   pluginApi.persistAttribute(Shared.BEST_TICKS_ATTRIBUTE, 0);
   pluginApi.onNpcHitModify(modifyHit);
   pluginApi.onCustomEvent("combat:damage-apply", reflectedDamage);
+  pluginApi.onCustomEvent("combat:takes-nothing", takesNothingNow);
   pluginApi.onCombatHitResolved(hitResolved);
   pluginApi.onCustomEvent("combat-achievements:personal-best", personalBest);
   pluginApi.onCustomEvent("combat-achievements:kill-count", killCounts);

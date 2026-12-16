@@ -84,6 +84,9 @@ function fightHead(phase, tailUp = false) {
   return { head, session };
 }
 
+/** Attack and Hitpoints XP together: what Thorns pays a melee-style player. */
+const thornsXp = (player) => player.getSkillManager().getExperience(core.Skill.ATTACK) + player.getSkillManager().getExperience(core.Skill.HITPOINTS);
+
 /** One tick of hits: each mobile's queue in turn. */
 function land(...mobiles) {
   const cycle = core.World.getProcessCycle();
@@ -95,11 +98,13 @@ test("head and final phases: a feather is the head's hit, and Thorns answers it 
     for (const damage of [2, 0]) {
       const player = pactsCharacter(t, { talent_thorns_damage: 1 });
       const { head, session } = fightHead(phase);
+      const xp = thornsXp(player);
       Attacks._test.featherHit(session, player, damage);
       land(player);
       assert.equal(player.getHitpoints(), 99 - damage, `${phase}: the feather lands`);
       land(head);
       assert.ok(head.getHitpoints() < 1500, `${phase}, ${damage}: Thorns hits the head (${head.getHitpoints()})`);
+      assert.ok(thornsXp(player) > xp, `${phase}: Thorns pays XP (04054: before 27 of 27 head-phase 3s)`);
     }
   }
 });
@@ -107,11 +112,13 @@ test("head and final phases: a feather is the head's hit, and Thorns answers it 
 test("body phase: Thorns answers on the head, which takes nothing", (t) => {
   const player = pactsCharacter(t, { talent_thorns_damage: 1 });
   const { head, session } = fightHead("body");
+  const xp = thornsXp(player);
   Attacks._test.featherHit(session, player, 2);
   land(player);
   assert.equal(player.getHitpoints(), 97);
   land(head);
   assert.equal(head.getHitpoints(), 1500, "the head is not hurt in the body phase");
+  assert.equal(thornsXp(player), xp, "no XP for a Thorns hit the head does not take (04054: 0 of 26)");
 });
 
 test("shield reflect sends a feather back to the head whole", (t) => {

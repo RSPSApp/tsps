@@ -96,7 +96,7 @@ export class ItemOnGroundManager {
             type = OperationType.DELETE;
         }
         // A bot an administrator drives sees ground items, as a player does; only one no client watches is skipped.
-        if ((player?.isUnwatchedBot?.() ?? player?.isPlayerBot?.()) === true) {
+        if ((player?.isUnwatchedBot?.() ?? player?.isPlayerBot?.()) === true && !player.getSession?.()?.hasFrameTap?.()) {
             return;
         }
         // Skip stale/disconnected sessions to avoid write-time crashes while broadcasting ground-item updates.

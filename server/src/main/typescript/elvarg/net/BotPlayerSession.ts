@@ -26,7 +26,15 @@ export class BotPlayerSession extends PlayerSession {
   }
 
   public flush(): void {
-    // Keep bot session open.
+    // Keep bot session open. A bot with a frame tap (the SDK's mirror) is sent the region's ground items as a client is.
+    if (this.hasFrameTap()) this.refreshGroundItemRegion();
+  }
+
+  /** A bot has no connection: its frames go to the taps only, never queued. */
+  public sendClientPacket(frame: Buffer): boolean {
+    if (!this.hasFrameTap()) return false;
+    this.tapFrame(frame);
+    return true;
   }
 
   public getChannel(): any {

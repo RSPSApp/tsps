@@ -7,6 +7,7 @@
 // player is tracked, so players nobody drives pay nothing.
 
 const Widgets = require("./ClientWidgets.PlayerSdk");
+const Frames = require("./Frames.PlayerSdk");
 
 const MAX_MESSAGES = 100;
 const MAX_CHAT = 500;
@@ -183,6 +184,8 @@ function newState() {
     animatedAt: -Infinity, consumed: null, vengeanceCastAt: -Infinity, vengeanceSpentAt: -Infinity,
     // The SDK's mirror.
     chat: [], chatSeen: 0, chatSerial: 0,
+    // Ground-item stacks the client was sent (Frames.PlayerSdk: GROUND_ITEMS, GROUND_ITEMS_DELTA), by stack id.
+    ground: new Map(),
     events: [], eventSerial: 0,
     inventories: new Map(), widgetItems: new Map(), hidden: new Map(),
     prompt: null, creationMenu: null, hint: null,
@@ -207,6 +210,12 @@ function track(player, World) {
   const sender = player.getPacketSender();
   const tick = () => World.getProcessCycle?.() ?? 0;
   Widgets.tap(player, state, tick);
+  // The frames themselves: ground items are decoded from what the session sends, not read from the server's list.
+  const session = player.getSession?.();
+  if (typeof session?.addFrameTap === "function") {
+    session.addFrameTap((frame) => Frames.applyGround(state, frame));
+    session.refreshGroundItemRegion?.(true); // the snapshot the client got before the mirror started
+  }
   // The varps the client was sent before the mirror started (login sends the saved ones): the sender keeps what it sent.
   for (const [id, value] of sender.sentVarps?.() ?? []) state.widgets.vars.varps[id] = value;
   const chat = (entry) => {
@@ -516,7 +525,12 @@ const WIRE_TAPPED = Object.freeze(new Set([
   "sendHideObjOps",
 ]));
 
+/** The ground-item stacks the client of `player` was sent and still holds. */
+function groundItemsSeen(player, World) {
+  return Array.from(track(player, World).ground.values());
+}
+
 module.exports = {
   SENDER_METHODS, WIRE_TAPPED, MAX_CHAT, MAX_EVENTS,
-  track, isTracked, varbitOf, prayerLit, clientInventory, clientEquipment, clientSkill, lastNpcAnimation, takeMessages, takeClient, emptyClientLog, describe, setCore,
+  track, isTracked, varbitOf, prayerLit, clientInventory, clientEquipment, clientSkill, lastNpcAnimation, takeMessages, takeClient, emptyClientLog, describe, setCore, groundItemsSeen,
 };

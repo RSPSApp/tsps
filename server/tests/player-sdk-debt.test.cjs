@@ -13,7 +13,7 @@ const DIR = path.join(__dirname, "../plugins/player-sdk");
 const strip = (text) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
 const KINDS = {
-  entities: [/getNearbyPlayersForUpdate|getNpcsNear|World\.getPlayers\(\)|World\.getNpcs\(\)|World\.getObjects|ObjectManager|GroundItemManager/g,
+  entities: [/getNearbyPlayersForUpdate|getNpcsNear|World\.getPlayers\(\)|World\.getNpcs\(\)|World\.getItems\(\)|World\.getObjects|ObjectManager|GroundItemManager/g,
     "players, NPCs, objects and ground items in view are projected from the server's lists: the entity-update and loc/ground-item packets are not decoded into the mirror"],
   instance: [/getPrivateArea/g, "instance tiles come from the player's private area: the instance region packet's template chunks are not decoded"],
   boats: [/getWorldEntit/g, "boats are read from the server's world entities: the world-entity packets are not mirrored"],

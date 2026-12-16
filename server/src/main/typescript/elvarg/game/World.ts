@@ -1584,6 +1584,9 @@ export class World {
                 try {
                     if (World.shouldRunNetworkUpdates(player)) {
                         player.getSession().flush(World.processCycle);
+                    } else if (player.getSession().hasFrameTap?.()) {
+                        // A bot the SDK's mirror watches is sent ground items as a client is, nothing else.
+                        player.getSession().flush(World.processCycle);
                     }
                 } catch (e) {
                     console.log(e);

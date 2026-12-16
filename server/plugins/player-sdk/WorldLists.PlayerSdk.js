@@ -1,6 +1,6 @@
 "use strict";
 
-const { lastNpcAnimation } = require("./ClientView.PlayerSdk");
+const { lastNpcAnimation, groundItemsSeen } = require("./ClientView.PlayerSdk");
 
 // The server's own lists of NPCs, map objects, ground items and players around a player, read on demand (nothing is cached). Scripts never
 // see these lists: the SDK reads (ClientWorld) take the client scene for NPCs and players and only project this module's objects and ground
@@ -133,15 +133,14 @@ function scene(core, p, radius, { npcs: withNpcs = true, players: withPlayers = 
     });
   }
 
+  // What the client was sent (the ground-item frames, decoded into the mirror), not the server's list.
   const groundByKey = new Map();
-  for (const item of World.getItems()) {
-    const at = item.getPosition();
+  for (const stack of groundItemsSeen(p, World)) {
+    const at = { getX: () => stack.x, getY: () => stack.y, getZ: () => stack.level };
     if (!near(at, root) && !(isDeck && near(at, here))) continue;
-    // A drop stays private to its owner until it turns public, as ItemOnGroundManager sends it.
-    if (core.ItemOnGroundManager?.canSee && !core.ItemOnGroundManager.canSee(p, item)) continue;
-    groundByKey.set(`${item.getItem().getId()}@${at.getX()},${at.getY()},${at.getZ()}`, {
-      id: item.getItem().getId(), name: item.getItem().getDefinition().getName(),
-      amount: item.getItem().getAmount(), ...tile(at),
+    groundByKey.set(`${stack.itemId}@${stack.x},${stack.y},${stack.level}`, {
+      id: stack.itemId, name: core.ItemDefinition.forId(stack.itemId)?.getName?.(),
+      amount: stack.quantity, ...tile(at),
     });
   }
 

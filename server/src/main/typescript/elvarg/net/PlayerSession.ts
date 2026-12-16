@@ -310,6 +310,39 @@ export class PlayerSession {
     );
   }
 
+  private frameTaps: Array<(frame: Buffer) => void> = [];
+
+  /**
+   * Hands every client frame this session is sent to `tap` (the player SDK's mirror decodes them). A session with a tap is
+   * "watched": it is sent what a client is, such as ground items, whatever the connection is.
+   */
+  public addFrameTap(tap: (frame: Buffer) => void): void {
+    this.frameTaps.push(tap);
+  }
+
+  public hasFrameTap(): boolean {
+    return this.frameTaps.length > 0;
+  }
+
+  protected tapFrame(frame: Buffer): void {
+    for (const tap of this.frameTaps) {
+      try { tap(frame); } catch (error) { console.warn("[PlayerSession] frame tap failed", error); }
+    }
+  }
+
+  /** Sends the ground items of the player's region when it changed since the last send (`force` sends them again). */
+  public refreshGroundItemRegion(force = false): void {
+    const player = this.player;
+    if (!player) return;
+    const sceneLocation = BoatManager.rootLocation(player);
+    const level = player.getLocation().getZ();
+    const region = ((sceneLocation.getX() >> 6) << 8) | (sceneLocation.getY() >> 6);
+    if (!force && region === this.lastGroundItemRegion && level === this.lastGroundItemLevel) return;
+    this.lastGroundItemRegion = region;
+    this.lastGroundItemLevel = level;
+    require("../game/entity/impl/grounditem/ItemOnGroundManager").ItemOnGroundManager.onRegionChange(player);
+  }
+
   public sendClientPacket(frame: Buffer): boolean {
     if (!this.isBinaryChannelOpen() || typeof this.channel.send !== "function") {
       return false;
@@ -323,6 +356,7 @@ export class PlayerSession {
     if (this.pendingPacketBytes + frame.length > MAX_GAME_MESSAGE_BYTES && !this.flushPackets()) {
       return false;
     }
+    if (this.frameTaps.length > 0) this.tapFrame(frame);
     this.pendingPackets.push(frame);
     this.pendingPacketBytes += frame.length;
     if (!this.packetFlushScheduled) {
@@ -409,12 +443,7 @@ export class PlayerSession {
       const tileArea = musicTile ? Music.tracksAt(musicTile.x, musicTile.y, musicTile.plane, Music.classic(audio)) : NO_TRACKS;
       // A tile with no music area (a gap between areas, an unmapped spot) keeps the one the player came from.
       const musicArea = tileArea.length === 0 && this.lastMusicArea ? this.lastMusicArea : tileArea;
-      if (groundItemRegion !== this.lastGroundItemRegion || current.level !== this.lastGroundItemLevel) {
-        this.lastGroundItemRegion = groundItemRegion;
-        this.lastGroundItemLevel = current.level;
-        require("../game/entity/impl/grounditem/ItemOnGroundManager")
-          .ItemOnGroundManager.onRegionChange(player);
-      }
+      this.refreshGroundItemRegion();
       const musicMode = audio?.[Music.MODE_VARP] ?? Music.AREA_MODE;
       const replay = Music.setting(audio, Music.LOOP_BIT) === 1;
       const areaTrack = typeof privateArea?.getMusicTrack === "function"

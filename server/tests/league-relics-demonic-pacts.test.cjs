@@ -2821,6 +2821,47 @@ test("Minion: each unique Zamorak item used on the whistle raises the max hit by
   }
 });
 
+test("Minion: its owner's kill drops worth the threshold go to the inventory (noted by the setting) while the minion is out; nobody else's, and none without it", () => {
+  const who = cases(MINION);
+  const player = who.relic;
+  const rules = Minion();
+  const drops = () => [{ itemId: I.RUNE_SCIMITAR, amount: 1, noted: false }, { itemId: I.BONES, amount: 1, noted: false }];
+  const kill = (owner, list) => emit("npc-drops:generated", { player: owner, npc: {}, npcId: 1, drops: list, handled: false }).drops;
+  assert.equal(kill(player, drops()).length, 2, "no minion out: nothing is looted");
+  rules.minions.set(player, { npc: {}, ticksLeft: 100 });
+  try {
+    player.getInventory().resetItems();
+    assert.deepEqual(kill(player, drops()), [], "threshold 0: everything");
+    assert.equal(player.getInventory().getAmount(Common.noted(I.RUNE_SCIMITAR)), 1);
+    player.getInventory().resetItems();
+    player.setAttribute(rules.PICKUP_VALUE_ATTRIBUTE, 1000);
+    const left = kill(player, drops());
+    assert.deepEqual(left.map((drop) => drop.itemId), [I.BONES], "bones are under 1,000");
+    assert.equal(player.getInventory().getAmount(Common.noted(I.RUNE_SCIMITAR)), 1);
+    player.getInventory().resetItems();
+    player.setAttribute(rules.PICKUP_VALUE_ATTRIBUTE, 0);
+    kill(player, [{ itemId: I.RAW_BIRD_MEAT, amount: 3, noted: false }]);
+    assert.equal(player.getInventory().getAmount(Common.noted(I.RAW_BIRD_MEAT)), 3, "noted by the setting");
+    player.getInventory().resetItems();
+    player.setAttribute(rules.NOTED_DISABLED_ATTRIBUTE, 1);
+    kill(player, [{ itemId: I.RAW_BIRD_MEAT, amount: 3, noted: false }]);
+    assert.equal(player.getInventory().getAmount(I.RAW_BIRD_MEAT), 3, "noted setting off");
+    player.getInventory().resetItems();
+    player.setAttribute(rules.ITEMS_DISABLED_ATTRIBUTE, 1);
+    assert.equal(kill(player, drops()).length, 2, "the items setting off");
+    player.setAttribute(rules.ITEMS_DISABLED_ATTRIBUTE, 0);
+    for (let slot = 0; slot < 28; slot++) player.getInventory().setItem(slot, new core.Item(I.COINS, 1));
+    assert.equal(kill(player, drops()).length, 2, "no room: the drops stay");
+    for (const other of others(who)) {
+      rules.minions.set(other, { npc: {}, ticksLeft: 100 });
+      assert.equal(kill(other, drops()).length, 2, `${other.getUsername()} has no relic`);
+    }
+  } finally {
+    for (const owner of Object.values(who)) rules.minions.delete(owner);
+    player.getInventory().resetItems();
+  }
+});
+
 test("Minion: the style the target is weakest to, and OSRS's hit chance for its 45,000 attack roll", (t) => {
   const formulas = core.AccuracyFormulasDpsCalc;
   const rolls = { melee: 9000, ranged: 4000, magic: 6000 };

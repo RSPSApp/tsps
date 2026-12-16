@@ -24,9 +24,15 @@
  * fights, unless its owner goes too far), and Looting (items, noted, a minimum value). Check says
  * the time left. No recording of Rules or Check, so their lines are ours.
  *
+ * Automatic looting (Wiki: "The minion will try to automatically loot items from creatures you kill ... A minimum
+ * value threshold and whether or not these should be noted is configurable on the whistle"): while its minion is
+ * out and the Looting items setting is on, each drop of the owner's kill worth at least the threshold (Grand
+ * Exchange value of one) goes to the owner's inventory, noted when the noted setting is on and the item has a note,
+ * as far as the inventory has room; the rest stays among the drops. Where the Wiki leaves it open the loot goes
+ * to the inventory at once (ours: no source says where, or when).
+ *
  * Not here, and why: the AoE in multicombat (no source gives its reach: the recordings show up to
- * five targets 0 to 7 tiles apart) and the automatic looting (nothing records where the loot goes
- * or when it is picked up); their Rules settings are stored for them. Its other messages (no
+ * five targets 0 to 7 tiles apart); its Rules setting is stored for it. Its other messages (no
  * recording of the whistle in use on a Demonic Pacts world; Grid Master's guardian lines name
  * another relic).
  */
@@ -248,6 +254,23 @@ function tick(player, minion) {
   return true;
 }
 
+/** `npc-drops:generated`: the owner's minion takes the drops worth the threshold, to the inventory while it fits. */
+function loot({ player, drops }) {
+  if (!player || !Array.isArray(drops) || !minions.has(player) || !active(player) || !ruleOn(player, "items")) return;
+  const threshold = pickupValue(player);
+  const inventory = player.getInventory();
+  for (let index = drops.length - 1; index >= 0; index--) {
+    const drop = drops[index];
+    const amount = Math.max(0, drop.amount | 0);
+    const definition = core.ItemDefinition.forId(drop.itemId);
+    if (!definition || amount <= 0 || (definition.getGrandExchangeValue?.() ?? 0) < threshold) continue;
+    const itemId = ruleOn(player, "noted") ? Common.noted(drop.itemId) : drop.itemId;
+    if (inventory.getAddableAmount(new core.Item(itemId, amount)) < amount) continue;
+    inventory.adds(itemId, amount);
+    drops.splice(index, 1);
+  }
+}
+
 function dismiss(player) {
   const minion = minions.get(player);
   minions.delete(player);
@@ -386,11 +409,12 @@ module.exports = function attach(pluginApi) {
   api.persistAttribute(PICKUP_VALUE_ATTRIBUTE, 0);
   api.onItemAction(DATA.whistle, { Blow: only(summon), Banish: only(dismiss), Rules: onlyEvent(rules), Check: only(check) });
   api.onItemOnItem(feed);
+  api.onCustomEvent("npc-drops:generated", loot);
   api.onCustomEvent("league:login", login);
   api.onPlayerLogout(logout);
 };
 
 Object.assign(module.exports, {
   ITEMS_ATTRIBUTE, AOE_DISABLED_ATTRIBUTE, FOLLOW_DISABLED_ATTRIBUTE, ITEMS_DISABLED_ATTRIBUTE, NOTED_DISABLED_ATTRIBUTE, PICKUP_VALUE_ATTRIBUTE,
-  minions, tick, maxHit, weakestStyle, hitChance, summon, dismiss, ruleOn, defenceRoll, targetOf, follow, approach,
+  minions, tick, loot, maxHit, weakestStyle, hitChance, summon, dismiss, ruleOn, defenceRoll, targetOf, follow, approach,
 });

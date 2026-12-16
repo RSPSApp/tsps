@@ -69,6 +69,16 @@ function facilityAt(boat, hotspot) {
   return position > 0 ? hotspotsOf(boat.type)[hotspot]?.allowed[position - 1] : undefined;
 }
 
+/** The stats rows (table 164) of the facilities built on the boat that have one. */
+function facilityStats(boat) {
+  return facilitiesOf(boat).flatMap((position, hotspot) => {
+    const facility = position > 0 ? facilityAt(boat, hotspot) : undefined;
+    const stats = facility === undefined ? -1 : CacheDefinitions.getDbRow(facility)?.int(FACILITY.stats, -1) ?? -1;
+    const row = stats >= 0 ? CacheDefinitions.getDbRow(stats) : undefined;
+    return row ? [row] : [];
+  });
+}
+
 /**
  * Builds (a facility row) or clears (undefined) a hotspot. A removed or replaced anchor or
  * crystal extractor takes its state with it: the new one is raised, or switched off and empty.
@@ -240,6 +250,7 @@ module.exports = {
   facilitiesOf,
   facilitiesUnaltered,
   facilityAt,
+  facilityStats,
   setFacility,
   allows,
   hotspotAt,

@@ -8,7 +8,9 @@
     "totalTasks": 10046,
     "journalTab": 8168,
     "_runeday": "current_runeday, days since 27 February 2002 (the client's date varbit; live sends it with the journal tabs, the Info panel's script reads it). Sent at a league login.",
-    "runeday": 9535
+    "runeday": 9535,
+    "_sailingBlocked": "content_restrict_sailing_serverside: 1 blocks Sailing (client proc sailing_blocked), so the skills tab's total (stat_totallevel, via restrict_content_skill) leaves Sailing out, as the league tasks do. No league had Sailing; Leagues VI sends 1 at every login (rsprox.net 1098, 1164, 1168). Sent at a league login.",
+    "sailingBlocked": 18166
   },
   "varps": {
     "pointsCompleted": 2614,

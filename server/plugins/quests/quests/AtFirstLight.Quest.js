@@ -859,7 +859,7 @@ module.exports = function registerAtFirstLightQuest(api) {
   }
 
   function syncVars({ player }) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     migrate(player);
     // Past Verity's first talk she has given the rumours introduction (saves from before it was recorded).
     if (stageOf(player) >= STAGE_VERITY) verityIntroduced(player, true);

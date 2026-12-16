@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/sigils-attune.test.cjs
 //
-// Deadman sigils (SIGILS.md): Attune/Unlock/Unattune in the inventory, three attune slots with the unlocks outside
+// Deadman sigils (docs/deadman-sigils.md): Attune/Unlock/Unattune in the inventory, three attune slots with the unlocks outside
 // them, the pairs that can't be combined, combat and skull refusals, the duplicate cash-out and the death keep.
 // Real engine: every plugin loaded, real Players, the item action hook and the real PlayerDeathTask.
 const assert = require("node:assert/strict");
@@ -15,11 +15,15 @@ const { PlayerDeathTask } = require("../dist/game/task/impl/PlayerDeath");
 const DATA = require("../plugins/items/sigils/data/sigils.json");
 
 let core;
+let bank = true;
 let next = 9800;
 before(async () => {
+  PluginManager.pluginConfigCache = { "DeadmanMode:enabled": true };
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PluginManager.getCoreApi();
+  // Registered after the real LeagueMode answer, so it has the last word: `bank` says whether the player stands in one.
+  PluginManager.createApi("SigilsBankTest").onCustomEvent("league:near-bank", (query) => { query.near = bank; });
   PluginManager.emitServerStartup({});
 });
 after(() => PluginManager.emitServerShutdown({}));
@@ -109,15 +113,29 @@ test("Unattune frees the slot", (t) => {
   assert.equal(idAt(player, extra), sigil("Fortification").attuned);
 });
 
-for (const [first, second] of [["Resistance", "Titanium"], ["Aggression", "Rampage"], ["Fortification", "the Rampart"],
-  ["the Swashbuckler", "the Gunslinger"], ["the Swashbuckler", "Arcane Swiftness"], ["the Gunslinger", "Arcane Swiftness"]]) {
+for (const [first, second] of [["the Swashbuckler", "the Gunslinger"], ["the Swashbuckler", "Arcane Swiftness"], ["the Gunslinger", "Arcane Swiftness"]]) {
   test(`${first} and ${second} can't be combined, either way round`, (t) => {
     for (const [one, other] of [[first, second], [second, first]]) {
       const fresh = actor(t).player;
-      click(fresh, give(fresh, sigil(one)), core.CacheDefinitions.getItem(sigil(one).unattuned).inventoryActions[0]);
+      const slot = give(fresh, sigil(one));
+      click(fresh, slot, core.CacheDefinitions.getItem(sigil(one).unattuned).inventoryActions[0]);
+      assert.equal(idAt(fresh, slot), sigil(one).attuned, "the first one is attuned");
       const blocked = give(fresh, sigil(other));
       click(fresh, blocked, core.CacheDefinitions.getItem(sigil(other).unattuned).inventoryActions[0]);
       assert.equal(idAt(fresh, blocked), sigil(other).unattuned);
+    }
+  });
+}
+
+// The Wiki only says these pairs' effects "do not stack", with no limit on permanent sigils: both can be held.
+for (const [first, second] of [["Resistance", "Titanium"], ["Aggression", "Rampage"], ["Fortification", "the Rampart"]]) {
+  test(`${first} and ${second} can be attuned together, either way round`, (t) => {
+    for (const [one, other] of [[first, second], [second, first]]) {
+      const { player } = actor(t);
+      const a = give(player, sigil(one)), b = give(player, sigil(other));
+      for (const slot of [a, b]) click(player, slot, core.CacheDefinitions.getItem(idAt(player, slot)).inventoryActions[0]);
+      assert.equal(idAt(player, a), sigil(one).attuned);
+      assert.equal(idAt(player, b), sigil(other).attuned);
     }
   });
 }
@@ -144,6 +162,22 @@ test("combat and a skull refuse both Attune and Unattune", (t) => {
   click(player, slot, "Unattune");
   assert.equal(idAt(player, slot), sigil("Resilience").attuned);
   assert.match(messages.at(-1), /combat or skulled/);
+});
+
+test("Attune and Unattune need a bank", (t) => {
+  const { player, messages } = actor(t);
+  const slot = give(player, sigil("Resilience"));
+  bank = false;
+  t.after(() => { bank = true; });
+  click(player, slot, "Attune");
+  assert.equal(idAt(player, slot), sigil("Resilience").unattuned);
+  assert.match(messages.at(-1), /only attune a sigil while in a bank/);
+  bank = true;
+  click(player, slot, "Attune");
+  bank = false;
+  click(player, slot, "Unattune");
+  assert.equal(idAt(player, slot), sigil("Resilience").attuned);
+  assert.match(messages.at(-1), /only unattune a sigil while in a bank/);
 });
 
 test("a duplicate offers 125,000 coins and cashing out removes it", (t) => {
@@ -237,10 +271,12 @@ test("a cash-out whose attuned copy has since gone is refused", (t) => {
   assert.equal(idAt(player, slot), resilience.unattuned);
 });
 
-test("an Ultimate Ironman keeps nothing, attuned sigils included", (t) => {
+test("an Ultimate Ironman keeps an attuned sigil too, whatever the hook order", (t) => {
   const { player } = actor(t);
   player.setAttribute("ironman:mode", "ultimate");
   const slot = give(player, sigil("Resilience"), true);
+  const plain = give(player, sigil("Consistency"));
   const kept = PlayerDeathTask.getItemsToKeep(player, 3);
-  assert.ok(!kept.includes(player.getInventory().getItems()[slot]));
+  assert.ok(kept.includes(player.getInventory().getItems()[slot]), "attuned kept (the real Ultimate Ironman hook is loaded)");
+  assert.ok(!kept.includes(player.getInventory().getItems()[plain]), "everything else is still lost");
 });

@@ -143,6 +143,32 @@ export function dispatchClientMessages(player: Player, messages: ClientMessages)
   return true;
 }
 
+/**
+ * Acts on decoded messages now, inside the caller's tick, through the same handlers a player's
+ * turn uses (animation-stall holds, interface closing, trade lock). For server bots whose brain
+ * decides and reads the result in one tick, as the PvP bots do; a player's own input waits for
+ * their turn instead (dispatchClientMessages).
+ */
+export function dispatchClientMessagesNow(player: Player, messages: ClientMessages): boolean {
+  if (!CONNECTIONS.has(player)) attachBotInput(player);
+  const connection = CONNECTIONS.get(player);
+  if (!connection) return false;
+  connection.dispatchNow(messages);
+  return true;
+}
+
+/**
+ * Gives a server bot (BotPlayerSession) the same input pipeline a client has, so the player SDK
+ * can drive it with client messages: they queue, wait out animation stalls and run at the start
+ * of its turn like a player's clicks. Nothing is sent back; the bot keeps its own session.
+ */
+export function attachBotInput(player: Player): boolean {
+  if (CONNECTIONS.has(player)) return true;
+  if (!player.isPlayerBot?.()) return false;
+  new ClientConnection(new HeadlessBinaryChannel()).bindBotPlayer(player);
+  return true;
+}
+
 /** Temporarily routes one client's input/output to an existing headless character. */
 export function controlPlayer(owner: Player, target: Player, released: () => void, options: { readOnly?: boolean } = {}): boolean {
   return CONNECTIONS.get(owner)?.controlPlayer(target, released, options) ?? false;
@@ -558,13 +584,20 @@ export class ClientConnection {
     return true;
   }
 
+  /** Input only: the bot's own session stays, and runs this connection's turn queue. */
+  public bindBotPlayer(player: Player): void {
+    this.player = player;
+    player.getSession().setTurnPacketProcessor(() => this.processTurnPackets(), () => this.hasTurnInput());
+    CONNECTIONS.set(player, this);
+  }
+
   private bindControlledPlayer(player: Player): void {
     this.turnPackets = [];
     this.stalledInput = null;
     this.player = player;
     const session = new PlayerSession(this.channel);
     session.setPlayer(player);
-    session.setTurnPacketProcessor(() => this.processTurnPackets());
+    session.setTurnPacketProcessor(() => this.processTurnPackets(), () => this.hasTurnInput());
     player.setSession(session);
     CONNECTIONS.set(player, this);
     player.setNeedsPlacement(true);
@@ -683,6 +716,13 @@ export class ClientConnection {
     });
   }
 
+  /** Runs messages as turn input at once; none of the turn handlers await, so they finish before this returns. */
+  public dispatchNow(messages: ClientMessages): void {
+    this.dispatch(messages, true).catch((error) => {
+      console.warn("[network] immediate client packet rejected", error);
+    });
+  }
+
   public idle(): Promise<void> {
     return this.input;
   }
@@ -700,6 +740,11 @@ export class ClientConnection {
    * They run even after a disconnect: input that arrived still counts while the player is held
    * in the world.
    */
+  /** Clicks are waiting for this player's next turn. */
+  public hasTurnInput(): boolean {
+    return this.turnPackets.length > 0 || this.stalledInput != null;
+  }
+
   public processTurnPackets(): void {
     if (this.turnPackets.length === 0 && this.stalledInput == null) return;
     const packets: ClientMessages = [];
@@ -827,7 +872,9 @@ export class ClientConnection {
         }
         case "movement_input":
           if (this.player && this.player.getStatus() !== PlayerStatus.TRADING) {
-            PluginManager.emitCustomEvent("player:movement-input", { player: this.player, packet });
+            const input = { player: this.player, packet, handled: false };
+            PluginManager.emitCustomEvent("player:before-movement-input", input);
+            if (!input.handled) PluginManager.emitCustomEvent("player:movement-input", input);
           }
           continue;
         case "move":
@@ -1764,7 +1811,11 @@ export class ClientConnection {
       const altSaved = String(characterSave?.getDisplayName?.() ?? "");
       if (altSaved && Accounts.key(altSaved) === Accounts.key(username)) username = altSaved;
     }
-    const pending: PendingLogin = { username, credentialName: primaryName, profile, passwordHash, save: characterSave, loginTokens, reconnect: (flags & LOGIN_FLAG_RECONNECT) !== 0 };
+    const pending: PendingLogin = {
+      username, credentialName: primaryName, isNewLoginAccount: credentials == null,
+      profile, passwordHash, save: characterSave, loginTokens,
+      reconnect: (flags & LOGIN_FLAG_RECONNECT) !== 0,
+    };
     const savedName = String((save ?? credentials)?.getDisplayName?.() ?? "");
     let responseName = savedName && Accounts.key(savedName) === Accounts.key(primaryName) ? savedName : primaryName;
     if (Accounts.key(pending.username) === Accounts.key(primaryName)) pending.username = responseName;
@@ -1815,7 +1866,7 @@ export class ClientConnection {
       return;
     }
     const session = new PlayerSession(this.channel);
-    session.setTurnPacketProcessor(() => this.processTurnPackets());
+    session.setTurnPacketProcessor(() => this.processTurnPackets(), () => this.hasTurnInput());
     const player = new Player(session, GameConstants.DEFAULT_LOCATION.clone());
     session.setPlayer(player);
     player.setUsername(pending.username);
@@ -1861,6 +1912,8 @@ export class ClientConnection {
       player,
       username: player.getUsername(),
       isNewAccount: pending.save == null,
+      accountName: pending.credentialName,
+      isNewLoginAccount: pending.isNewLoginAccount,
       profile: pending.profile,
       reconnect: pending.reconnect === true,
     });

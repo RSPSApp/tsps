@@ -544,8 +544,8 @@ test('a combat cast pays its Wiki base XP once, at the XP rate: splashes pay the
         new MagicCombatMethod().start(player, {});
         // What hits() does once the main target is rolled; a second call (a special's extra
         // target) must not pay again.
-        MagicCombatMethod.payBaseExperience(player, castSpell, hits[0].isAccurate());
-        MagicCombatMethod.payBaseExperience(player, castSpell, hits[0].isAccurate());
+        MagicCombatMethod.payBaseExperience(player, hits[0].getTarget(), castSpell, hits[0].isAccurate());
+        MagicCombatMethod.payBaseExperience(player, hits[0].getTarget(), castSpell, hits[0].isAccurate());
         for (const queued of hits) CombatFactory.rewardExp(player, queued);
         return skills.getExperience(Skill.MAGIC) - 13_034_431;
     };

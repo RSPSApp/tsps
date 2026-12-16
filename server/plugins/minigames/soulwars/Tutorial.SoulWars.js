@@ -80,7 +80,10 @@ function has(player, name) {
 
 /** Only a player who has watched the demonstration may wait for a game (Wiki). */
 function finished(player) {
-  return has(player, "finished");
+  if (has(player, "finished")) return true;
+  // The account's own soul_wars_finished_tutorial varbit counts too (an account set up with it).
+  const id = Common.core.CacheDefinitions.getVarbitId(VARBITS.finished);
+  return id != null && player.getPacketSender?.()?.getVarbit?.(id) === 1;
 }
 
 function stateOf(player) {

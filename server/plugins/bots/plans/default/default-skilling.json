@@ -1,0 +1,73 @@
+{
+  "id": "default-skilling",
+  "name": "Skilling (default setup)",
+  "description": "A skiller starts with the best axe and pickaxe its levels allow, a tinderbox, and the tool (and bait) of its fishing routine.",
+  "category": "skilling",
+  "requires": {
+    "scripts": [
+      "skilling"
+    ]
+  },
+  "rows": [
+    {
+      "script": "skilling",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "tools": [
+          "axe",
+          "pickaxe"
+        ],
+        "ensure": [
+          "Tinderbox"
+        ],
+        "when": [
+          {
+            "params": {
+              "routine": "net_fishing"
+            },
+            "setup": {
+              "ensure": [
+                "Small fishing net"
+              ]
+            }
+          },
+          {
+            "params": {
+              "routine": "fly_fishing"
+            },
+            "setup": {
+              "ensure": [
+                "Fly fishing rod",
+                [
+                  "Feather",
+                  600
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "routine": "lobster_fishing"
+            },
+            "setup": {
+              "ensure": [
+                "Lobster pot"
+              ]
+            }
+          },
+          {
+            "params": {
+              "routine": "harpoon_fishing"
+            },
+            "setup": {
+              "ensure": [
+                "Harpoon"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -208,8 +208,11 @@ export class Trading {
         this.container.refreshItems();
         const sender = this.player.getPacketSender();
         this.player.setInterfaceId(Trading.OFFER_INTERFACE);
+        // The offer inventory is a side modal over the tabs, not a replacement for the inventory
+        // tab (rsprox 227/00548 t28: 335 on 161:16 type 0, then 336 on 161:74 type 0). Closing
+        // the trade closes both modals, and the inventory tab was never touched.
         sender.sendSubInterface((161 << 16) | 16, Trading.OFFER_INTERFACE, 0)
-            .sendSubInterface((161 << 16) | 79, Trading.INVENTORY_INTERFACE, 1)
+            .sendSubInterface((161 << 16) | 74, Trading.INVENTORY_INTERFACE, 0)
             .sendInterfaceScript(3617, [Trading.INVENTORY_INTERFACE << 16])
             .sendInterfaceFlagsRange(Trading.INVENTORY_INTERFACE << 16, 0, 27, 1181694)
             .sendInterfaceFlagsRange((Trading.OFFER_INTERFACE << 16) | 25, 0, 27, 1181694)
@@ -415,9 +418,11 @@ export class Trading {
         this.sendState(true);
 
         this.player.setInterfaceId(Trading.CONFIRM_INTERFACE);
+        // The second screen has no side panel (rsprox 227/00548 t46: IF_CLOSESUB 161:74, then
+        // 334 on 161:16 type 0), so the tabs show again while both players confirm.
         this.player.getPacketSender()
-            .sendSubInterface((161 << 16) | 16, Trading.CONFIRM_INTERFACE, 0)
-            .sendSubInterface((161 << 16) | 79, 149, 1);
+            .closeSubInterface((161 << 16) | 74)
+            .sendSubInterface((161 << 16) | 16, Trading.CONFIRM_INTERFACE, 0);
         this.sendText(true);
 
     }

@@ -191,9 +191,9 @@ test("a second drink waits for the drink delay, as beer does", async t => {
   assert.equal(level(f, "STRENGTH"), 104);
 });
 
-// rsprox rec 20261111T225402-5ab63b4: one player (base Attack 64, Defence 61, Strength 58, Magic 70,
-// Cooking 60, Herblore 50) drinks each in turn. Each case sets the levels the capture had just before
-// the drink and checks the levels, lines and slot the server sent after it.
+// Bandit-HaxUnit's local rsprox recording 20261111T225402-5ab63b4 (revision 242): one player (base Attack 64,
+// Defence 61, Strength 58, Magic 70, Cooking 60, Herblore 50) drinks each in turn. Each case sets the levels
+// the capture had just before the drink and checks the levels, lines and slot the server sent after it.
 const BASE = { ATTACK: 64, DEFENCE: 61, STRENGTH: 58, MAGIC: 70, COOKING: 60, HERBLORE: 50, HITPOINTS: 69 };
 
 function capturedActor(t, current) {
@@ -568,3 +568,33 @@ for (const [name, cocktail, premade, heals, strength99, strength50] of GNOME_COC
     assert.equal(f.p.getHitpoints(), 50, "healing stops at the Hitpoints level");
   });
 }
+
+test("Blurberry special 9520 drinks as the cocktail: heals 7, Strength +2 + 5%, Attack -3 - 2%, leaves a glass (#784)", async t => {
+  // 9520 was never registered as a drink, so it did nothing; its effect is copied from 2064 (no recording of 9520).
+  assert.equal(I.BLURBERRY_SPECIAL_3, 9520);
+  assert.equal(core.CacheDefinitions.getItem(9520).name, "Blurberry special");
+  const f = actor(t);
+  f.inv.setItem(2, new core.Item(I.BLURBERRY_SPECIAL_3, 1));
+  await drink(f, 2);
+  assert.equal(slotId(f, 2), I.COCKTAIL_GLASS);
+  assert.equal(level(f, "STRENGTH"), 105);
+  assert.equal(level(f, "ATTACK"), 95);
+  assert.equal(f.p.getHitpoints(), 87);
+  assert.deepEqual(f.spam, ["You drink the cocktail. It tastes great, ", "although you feel slightly dizzy."]);
+  assert.deepEqual(f.game, []);
+});
+
+test("the second ids of Wizard blizzard, Short green guy, Drunk dragon and Choc saturday drink like the first (#783)", async t => {
+  for (const [first, id, name] of [[2054, 9508, "Wizard blizzard"], [2080, 9510, "Short green guy"], [2092, 9516, "Drunk dragon"], [2074, 9518, "Choc saturday"]]) {
+    assert.equal(core.CacheDefinitions.getItem(id).name, name);
+    const results = [];
+    for (const item of [first, id]) {
+      const f = actor(t);
+      f.inv.setItem(2, new core.Item(item, 1));
+      await drink(f, 2);
+      results.push([slotId(f, 2), level(f, "STRENGTH"), level(f, "ATTACK"), f.p.getHitpoints()]);
+    }
+    assert.equal(results[1][0], I.COCKTAIL_GLASS, name);
+    assert.deepEqual(results[1], results[0], name);
+  }
+});

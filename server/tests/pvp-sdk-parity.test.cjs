@@ -375,3 +375,30 @@ test("a PvP kit's style and free-to-play are read from its gear, and a hotspot d
   }
   assert.equal(buildPvpMetadata({ hotspotId: "edge_mid", style: "range" }).preferredCombatStyle, "range");
 });
+
+test("a standard PvP bot activates an offensive prayer alongside Smite", () => {
+  const { PvpCombatExecutionNode } = require("../plugins/bots/bot-scripts/pvp/PvpCombatExecutionNode.BotScripts");
+  const bot = fighter("pray");
+  const target = fighter("foe", 1);
+  try {
+    const node = new PvpCombatExecutionNode({});
+    const state = { pvp: { hotspotId: "edge_mains" } };
+    asTurn(playerServer(bot), () => {
+      node.reviewPrayers(bot, state, target, Date.now(), { confidenceTier: 2 });
+      assert.ok(PrayerHandler.isActivated(bot, PrayerHandler.SMITE));
+      assert.ok(node.resolveOffensivePrayerPriority(state, "melee").some(id => PrayerHandler.isActivated(bot, id)));
+      node.reviewPrayers(bot, state, target, Date.now(), { confidenceTier: 1 });
+      assert.ok(!node.resolveOffensivePrayerPriority(state, "melee").some(id => PrayerHandler.isActivated(bot, id)));
+    });
+  } finally {
+    cleanup([bot, target]);
+  }
+});
+
+test("both hybrid kits that can start with a rune crossbow have bolts equipped at login", () => {
+  const { stateKitSetup } = require("../plugins/bots/bot-scripts/pvp/PvpLoadoutPolicy.BotScripts");
+  for (const kitId of ["ancients_hybrid", "anti_pk_whip"]) {
+    const setup = stateKitSetup({ pvp: { kitId, profileId: "standard" } });
+    assert.ok(setup.equipment.some(([id, amount]) => id === I().DRAGONSTONE_BOLTS_E_ && amount > 0), kitId);
+  }
+});

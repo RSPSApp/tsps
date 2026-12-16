@@ -57,7 +57,7 @@ function equipmentGrandExchangeValue(player) {
 }
 
 function deactivatePrayerSet(player, prayerIds, exceptPrayerId = null) {
-  if (!player || !Array.isArray(prayerIds)) {
+  if (!player) {
     return;
   }
   for (const prayerId of prayerIds) {
@@ -71,7 +71,7 @@ function deactivatePrayerSet(player, prayerIds, exceptPrayerId = null) {
 }
 
 function activateFirstAvailablePrayer(player, prayerIds) {
-  if (!player || !Array.isArray(prayerIds)) {
+  if (!player) {
     return null;
   }
   const S = server();
@@ -93,7 +93,7 @@ function isPrayerActive(player, prayerId) {
 }
 
 function hasOtherActivePrayer(player, prayerIds, exceptPrayerId = null) {
-  if (!player || !Array.isArray(prayerIds)) {
+  if (!player) {
     return false;
   }
   const activePrayers = server().prayersOn(player);

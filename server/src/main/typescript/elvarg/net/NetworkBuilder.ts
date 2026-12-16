@@ -51,6 +51,7 @@ import {
   PlayerAppearance,
   resolveGameframeRoot,
   encodePluginMessage,
+  encodeTriggerOnDialogAbort,
   ChatType,
 } from "./protocol/ClientProtocol";
 import {
@@ -708,7 +709,15 @@ export class ClientConnection {
 
   public inject(messages: ClientMessages): void {
     // Watching is read-only for the viewer alone: what the watched player's own script clicks goes by its own connection.
-    if (this.control?.readOnly && this.control.targetConnection) return this.control.targetConnection.inject(messages);
+    if (this.control?.readOnly && this.control.targetConnection) {
+      // The viewer's client drew the prompt the watched player answers now. A client closes its own box when its player
+      // presses Enter; the viewer never typed, so it is told to close it without answering (trigger_ondialogabort runs
+      // meslayer_ondialogabort). Sent before the answer is acted on, so a prompt the answer opens (a PIN keypad) stays.
+      if (messages.some((message) => message.type === "dialogue_amount" || message.type === "dialogue_input")) {
+        this.control.target.getSession().sendClientPacket(encodeTriggerOnDialogAbort());
+      }
+      return this.control.targetConnection.inject(messages);
+    }
     // A server bot's clicks have no network to decode in order: they reach its turn queue now, as a client's packets that arrived
     // before the tick do, so a click its brain makes is acted on at its turn in the same tick (the brain runs before the turns).
     if (this.botInput) {

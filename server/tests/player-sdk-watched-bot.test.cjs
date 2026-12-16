@@ -91,3 +91,28 @@ test("a wait that starts while the client's scene is being rebuilt waits on, ins
   assert.equal(walked.error ?? null, null, `no error: ${walked.error}`);
   assert.equal(walked.result?.result, "arrived", JSON.stringify(walked.result));
 });
+
+test("a prompt the watched bot answers is closed on the viewer's screen too", async (t) => {
+  const { ClientConnection } = require("../dist/net/NetworkBuilder");
+  const { encodeTriggerOnDialogAbort } = require("../dist/net/protocol/ClientProtocol");
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const viewer = await scenario(t, { at: [3225, 3218, 0] });
+  const connection = new ClientConnection(openChannel());
+  connection.bindBotPlayer(viewer.player);
+  bot.sdk.read.getPlayer();
+  assert.equal(bot.core.controlPlayer(viewer.player, bot.player, () => {}, { readOnly: true }), true);
+  await bot.ticks(2);
+  // A prompt as a bank's Withdraw-X opens it: the viewer's client draws the box, the bot answers it.
+  let answered = null;
+  bot.player.setEnteredAmountAction({ execute: (amount) => { answered = amount; } });
+  bot.player.getPacketSender().sendEnterAmountPrompt("Enter amount:");
+  const sent = [];
+  const session = bot.player.getSession();
+  const send = session.sendClientPacket.bind(session);
+  session.sendClientPacket = (packet) => { sent.push(Buffer.from(packet)); return send(packet); };
+  bot.sdk.write.countDialog(5);
+  await bot.ticks(2);
+  assert.equal(answered, 5, "the bot's answer was taken");
+  assert.ok(sent.some((packet) => packet.equals(encodeTriggerOnDialogAbort())), "the viewer is told to close the box (trigger_ondialogabort)");
+  bot.core.releasePlayerControl(bot.player);
+});

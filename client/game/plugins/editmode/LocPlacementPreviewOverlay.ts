@@ -296,7 +296,7 @@ export class LocPlacementPreviewOverlay implements Overlay {
         const scene = new SceneBuffer(textureLoader, textureIdIndexMap, model.verticesCount);
         scene.addModel(model, faces);
         const vertices = scene.vertexBuf.byteArray();
-        const indices = new Int32Array(scene.indices);
+        const indices = scene.indices.slice();
         if (indices.length === 0) return undefined;
 
         const textures = new Map<number, Int32Array>();

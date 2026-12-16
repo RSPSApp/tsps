@@ -26,6 +26,7 @@ const UNITS = [
   require("./slayer/Superiors.Slayer"),
   require("./slayer/Keys.Slayer"),
   require("./slayer/MorytaniaDiary.Slayer"),
+  require("./slayer/NotedDrops.Slayer"),
   require("./slayer/Dev.Slayer"),
 ];
 

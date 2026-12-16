@@ -196,6 +196,14 @@ module.exports = function registerVampyreSlayerQuest(api) {
     player.getSkillManager().addExperiences(Skill.ATTACK, 4825);
   }
 
+  /** His own page: after The Blood Moon Rises he has moved to Myreque's Rest in Burgh de Rott and says why. */
+  function harlowStandard(player) {
+    const request = { player, key: "the_blood_moon_rises", complete: null };
+    api.emitCustomEvent("quest:is-complete", request);
+    const moved = request.complete === true;
+    return { page: "Dr Harlow", variant: moved ? "standard-dialogue-after-the-blood-moon-rises" : "standard-dialogue" };
+  }
+
   function selectVariant({ npcId, player }) {
     const stage = quest.getStage(player);
 
@@ -220,10 +228,7 @@ module.exports = function registerVampyreSlayerQuest(api) {
     }
 
     if (HARLOW_NPC_IDS.has(npcId)) {
-      if (stage >= STAGE_COMPLETE) {
-        // No post-quest Harlow transcript exists; fall back to his generic page.
-        return { page: "Dr Harlow", variant: "standard-dialogue" };
-      }
+      if (stage >= STAGE_COMPLETE) return harlowStandard(player);
       if (stage >= STAGE_HARLOW) {
         if (ownsStake(player)) remember(player, STAKE_RECEIVED_ATTRIBUTE);
         let variant = beerGiven(player, stage) ? AFTER_BEER_VARIANT : "dr-harlow-talking-to-him-again";
@@ -238,7 +243,7 @@ module.exports = function registerVampyreSlayerQuest(api) {
           variant: "dr-harlow",
         };
       }
-      return { page: "Dr Harlow", variant: "standard-dialogue" };
+      return harlowStandard(player);
     }
 
     return null;

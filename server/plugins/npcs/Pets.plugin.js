@@ -784,6 +784,17 @@ function answerCurrentPet(request) {
   if (pet?.isRegistered?.()) request.pet = pet;
 }
 
+/** "pets:rat-pits-cat" { player, cat }: the following cat's stage and follower, if any. */
+function answerRatPitsCat(request) {
+  const player = request?.player;
+  if (!player) return;
+  const npc = player.getAttribute?.(CURRENT_PET_ATTRIBUTE);
+  if (!npc?.isRegistered?.() || npc.getOwner?.() !== player) return;
+  const info = catInfoOf(getPetByNpcId(npc.getId()));
+  if (!info) return;
+  request.cat = { npc, stage: info.stage, colour: info.colour };
+}
+
 /**
  * "pets:owns" { player, itemId, owns }: whether the player owns the pet that item is (or one of
  * its family), as the Font of Consumption asks before it rolls an unsired.
@@ -1441,6 +1452,53 @@ function runAwayCat(player) {
   stopCatTask(player);
   syncFollowerIndex(player, null);
   player.sendMessage("Your kitten runs away.");
+}
+
+/** A combat death permanently removes the following cat (Wiki "Cat"). */
+function killRatPitsCat(request) {
+  const player = request?.player;
+  if (!player) return;
+  const npc = player.getAttribute?.(CURRENT_PET_ATTRIBUTE);
+  if (!npc?.isRegistered?.() || npc.getOwner?.() !== player) return;
+  const info = catInfoOf(getPetByNpcId(npc.getId()));
+  if (!info) return;
+  despawnPetNpc(npc);
+  player.setAttribute?.(CURRENT_PET_ATTRIBUTE, null);
+  player.setAttribute?.(LAST_PET_ATTRIBUTE, null);
+  player.setAttribute?.(ACTIVE_PET_ATTRIBUTE, null);
+  clearCatState(player);
+  stopCatTask(player);
+  syncFollowerIndex(player, null);
+  request.killed = true;
+}
+
+/**
+ * "pets:rat-pits-advance-growth" { player, minutes, advanced }: advance the following
+ * kitten/cat by the Wiki's 90-second growth unit (15 min -> 10 units, half -> 5 units).
+ */
+function advanceRatPitsGrowth(request) {
+  const player = request?.player;
+  const minutes = Number(request?.minutes) || 0;
+  if (!player || minutes <= 0) return;
+  const npc = player.getAttribute?.(CURRENT_PET_ATTRIBUTE);
+  if (!npc?.isRegistered?.() || npc.getOwner?.() !== player) return;
+  const pet = getPetByNpcId(npc.getId());
+  const info = catInfoOf(pet);
+  if (!info || !CAT_NEXT_STAGE[info.stage]) return;
+  let state = getCatState(player);
+  if (!state || state.stage !== info.stage) {
+    trackCatFollower(player, npc, pet);
+    state = getCatState(player);
+  }
+  if (!state || state.stage !== info.stage) return;
+  const growth = Math.max(1, Math.round(minutes * 60 / 90));
+  state.growth = (Number(state.growth) || 0) + growth;
+  const threshold = info.stage === "kitten" || info.stage === "hellkitten"
+    ? CAT_KITTEN_GROWTH
+    : CAT_ADULT_GROWTH;
+  if (state.growth >= threshold) advanceCatStage(player, npc, info, state);
+  else setCatState(player, state);
+  request.advanced = true;
 }
 
 function shooCat(player, npc) {
@@ -2415,6 +2473,9 @@ module.exports = {
     api.onCustomEvent("pets:skilling-roll", rollSkillingPet);
     api.onCustomEvent("npc-dialogue:action", reclaimPets);
     api.onCustomEvent("pets:current", answerCurrentPet);
+    api.onCustomEvent("pets:rat-pits-cat", answerRatPitsCat);
+    api.onCustomEvent("pets:rat-pits-advance-growth", advanceRatPitsGrowth);
+    api.onCustomEvent("pets:rat-pits-cat-died", killRatPitsCat);
     api.onCustomEvent("pets:owns", answerOwnsPet);
     api.onCustomEvent("pets:definitions", answerPetDefinitions);
     api.onCustomEvent("pets:eligible", answerPetEligibility);

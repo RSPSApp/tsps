@@ -1,7 +1,7 @@
 # Aquanite hopper
 
-The Aquanite hopper (item 32879) is a ranged off-hand (shield slot) made at Smithing 60 from an
-aquanite tendon and a mithril bar. Its effect is in
+The Aquanite hopper (item 32879) is a ranged off-hand (shield slot). The Wiki's recipe (an aquanite
+tendon and a mithril bar at Smithing 60) is not implemented. Its effect is in
 `server/plugins/combat/effects/AquaniteHopper.EquipmentEffects.js`, registered by
 `EquipmentEffects.plugin.js`.
 

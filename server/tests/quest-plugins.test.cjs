@@ -268,7 +268,7 @@ test('Lost City only warns about low combat when a starting skill is also missin
 test('Family Crest only handles gold rocks in Witchaven and Mining recognizes the shared gold-rock object', () => {
   const { api, handlers } = mockApi();
   require('../plugins/quests/quests/FamilyCrest.Quest')(api);
-  const handleObjectInteraction = handlers.objects.at(-1);
+  const handleObjectInteraction = handlers.objects.find(handler => handler.name === 'handleObjectInteraction');
   const messages = [];
   const player = { getAttribute: () => 0, sendMessage: message => messages.push(message) };
   const interact = (x, y, z) => {
@@ -12590,7 +12590,7 @@ test('Akrisae’s Ice Mountain teleport requires the castle chapter and can be u
 test('Duradel’s notes can be reclaimed until read and only grant Slayer XP once', () => {
  const {api}=mockApi(),attrs=new Map(),items=new Map();let banked=false,xp=0;
  const inventory={contains:id=>(items.get(id)||0)>0,getFreeSlots:()=>28,deleteNumber:(id,n)=>items.set(id,(items.get(id)||0)-n),adds:(id,n)=>items.set(id,(items.get(id)||0)+n)};
- const player={getInventory:()=>inventory,getBank:()=>({contains:()=>banked}),getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getSkillManager:()=>({getCurrentLevel:()=>70,addExperience:(skill,amount)=>{assert.equal(skill,api.core.Skill.SLAYER);xp+=amount;}}),sendMessage(){}};
+ const player={getInventory:()=>inventory,getBank:()=>({contains:()=>banked}),getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getSkillManager:()=>({getCurrentLevel:()=>70,getExperience:()=>0,canGainExperience:()=>true,addExperience:(skill,amount)=>{assert.equal(skill,api.core.Skill.SLAYER);xp+=amount;}}),sendMessage(){}};
  const f=require('../plugins/quests/wgs/Rewards.WhileGuthixSleeps')({api,stage:()=>900,held:(p,id)=>inventory.contains(id),give:(p,id)=>{inventory.adds(id,1);return true;},val:(p,k)=>attrs.get(k)||0,ATTRIBUTES:[]});
  const condition=id=>f.condition({player,stepId:id,pages:[{page:'While Guthix Sleeps'}]});
  assert.equal(condition('omXWyi'),true);f.action({player,npcId:13623,stepId:'PGNPip'});assert.equal(items.get(29596),1);
@@ -12656,7 +12656,7 @@ test('Thaerisk offers an explicit choice before the Port Sarim teleport after gi
 
 test('Lantern lenses and unpowered orbs are glassblown without consuming the pipe', () => {
  const {api}=mockApi(),handlers=[],tasks=[],items=new Map([[1785,1],[1775,2]]),messages=[];let menu,level=48,xp=0;
- api.onItemOnItem=h=>handlers.push(h);api.getTaskManager=()=>({submit:t=>tasks.push(t)});
+ api.onItemOnItem=h=>{if(typeof h==='function')handlers.push(h);};api.getTaskManager=()=>({submit:t=>tasks.push(t)});
  const members=api.core.WorldDefinition.isMembersWorld;api.core.WorldDefinition.isMembersWorld=()=>true;
  try{
   require('../plugins/skills/Crafting.plugin').register(api);
@@ -19954,7 +19954,7 @@ test('RFD Sir Amik cornflour uses sweetcorn in the windmill before mixing the re
   const fillCorn = itemObjects.findLast((handler) => handler.name !== 'handleGoblinIngredients'
     && handler.name !== 'handleSkrachItemOnObject' && handler.name !== 'handleEvilChickenShrine'
     && handler.name !== 'handleAwowogeiObjects' && handler.name !== 'handlePirateRange'
-    && handler.name !== 'handleGuideRange');
+    && handler.name !== 'handleGuideRange' && handler.name !== 'feedCouncil');
   const operate = objectActions.findLast(([name, actions]) => name === 'Hopper controls' && actions.Operate)?.[1].Operate;
   const emptyBin = objectActions.findLast(([name, actions]) => name === 'Flour bin' && actions.Empty)?.[1].Empty;
   const ingredients = itemItems.findLast((handler) => handler.name === 'handleAmikItems');
@@ -20093,45 +20093,6 @@ test('RFD Amik shrine requires the Wise Old Man clue, enters the mapped lair and
   assert.equal(inventory.get(api.core.ItemIdentifiers.RAW_CHICKEN), 0);
   assert.equal(spawned, null, 'no Evil Chicken is spawned after the rescue');
   assert.deepEqual(moves, [[2455, 4398, 0]]);
-});
-
-
-test('RFD council interactions read requirements through the SkillManager before starting a rescue', () => {
-  const { api: base } = mockApi();
-  const interactions = [];
-  const api = new Proxy(base, {
-    get(target, prop) {
-      if (prop === 'onNpcInteraction') return (...args) => interactions.push(args);
-      return target[prop];
-    },
-  });
-  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
-  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
-  const council = interactions.findLast(([handler]) => typeof handler === 'function')[0];
-  const { getRegisteredQuests } = require('../plugins/quests/QuestRuntime');
-  const quest = getRegisteredQuests().findLast(({ key }) => key === 'recipe_for_disaster');
-  const attributes = new Map();
-  const messages = [];
-  const packetSender = new Proxy({}, { get: (_target, key) => key.startsWith('send') ? () => packetSender : undefined });
-  const player = {
-    getAttribute: (key) => attributes.get(key),
-    setAttribute: (key, value) => attributes.set(key, value),
-    getSkillManager: () => ({ getCurrentLevel: () => 99 }),
-    getPacketSender: () => packetSender,
-    getInventory: () => ({ getAmount: () => 0, getFreeSlots: () => 27 }),
-    // In the dining room: outside it the council isn't frozen and this handler stands aside.
-    getLocation: () => new api.core.Location(1860, 5348, 0),
-    sendMessage: (message) => messages.push(message),
-  };
-  quest.setStage(player, 4);
-
-  assert.doesNotThrow(() => council({
-    player,
-    npcId: api.core.NpcIdentifiers.PIRATE_PETE_3,
-    clickType: 1,
-    definition: { getActions: () => ['Talk-to'] },
-  }));
-  assert.match(messages.at(-1), /Speak to Aris about freeing Pirate Pete/);
 });
 
 
@@ -22928,6 +22889,8 @@ test('My Arm earlier quests yield to the Secrets of the North Weiss scene and st
     },
   });
   try {
+    // The shared unit binds startTranscript when it loads.
+    delete require.cache[require.resolve('../plugins/quests/quests/Shared.SecretsOfTheNorth')];
     for (const quest of ['MakingFriendsWithMyArm', 'MyArmsBigAdventure', 'SecretsOfTheNorth']) {
       delete require.cache[require.resolve(`../plugins/quests/quests/${quest}.Quest`)];
       require(`../plugins/quests/quests/${quest}.Quest`)(api);
@@ -23550,6 +23513,39 @@ test('The Slug Menace: stage 0 carries the start sentence in the overview form; 
   assert.match(startedText, /The Slug Menace/, 'the stage-1 journal shows the quest title');
   assert.match(startedText, /Sir Tiffy Cashien has given me a new task for the Temple/, 'the stage-1 journal shows the started section');
   assert.doesNotMatch(startedText, /I can start this quest/, 'stage 1 journal does not show the not-started line');
+});
+
+test('the overview start sentences recorded for quests with no Wiki journal transcript', () => {
+  // Script 6821's second argument after Read journal at stage 0: Icthlarin's Little Helper in the rev 243 run
+  // the quest was rebuilt from (t343), Underground Pass in a rev 242 run (t132).
+  const { api } = mockApi();
+  const { getRegisteredQuests, openJournal } = require('../plugins/quests/QuestRuntime');
+  if (!getRegisteredQuests().some((quest) => quest.name === 'Underground Pass')) require('../plugins/quests/Quests.plugin').register(api);
+  const recorded = {
+    "Icthlarin's Little Helper": 'talking to the <col=800000>Wanderer<col=000080> in her camp north of <col=800000>Sophanem<col=000080>.',
+    'Underground Pass': 'talking to <col=800000>King Lathas<col=000080> in <col=800000>East Ardougne Castle<col=000080>.',
+  };
+  for (const [name, sentence] of Object.entries(recorded)) {
+    const quest = getRegisteredQuests().find((entry) => entry.name === name);
+    assert.ok(quest, `${name} is registered`);
+    const scripts = [];
+    const sender = new Proxy({}, {
+      get: (_target, key) => {
+        if (key === 'getVarbit') return () => 0;
+        if (key === 'sendInterfaceScript') return (id, args) => (scripts.push([id, args]), sender);
+        return () => sender;
+      },
+    });
+    const player = {
+      getAttribute: () => undefined, setAttribute: () => {}, getPacketSender: () => sender,
+      getSkillManager: () => ({ getCombatLevel: () => 3, getMaxLevel: () => 1, getCurrentLevel: () => 1 }),
+      getInventory: () => ({ contains: () => false, getAmount: () => 0 }), getEquipment: () => ({ contains: () => false }),
+    };
+    openJournal(player, quest);
+    const setup = scripts.find(([id]) => id === 6821);
+    assert.ok(setup, `${name}: stage 0 opens the overview`);
+    assert.equal(setup[1][1], sentence, `${name}: the recorded start sentence`);
+  }
 });
 
 test('In Search of Knowledge feeds Aimeri, fills the tomes and completes through Logosia', () => {

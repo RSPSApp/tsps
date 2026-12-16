@@ -43,7 +43,7 @@ function isOpen(player) {
 }
 
 function open(player) {
-  if (!player?.isPlayer?.() || player.isPlayerBot?.() === true) return false;
+  if (!player?.isPlayer?.()) return false;
   if (isOpen(player) || State.varbit(player, "slayer_helper_disabled") === 1) return false;
   const { content, overlay } = cacheIds();
   const sender = player.getPacketSender();

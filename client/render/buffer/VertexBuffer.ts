@@ -4,17 +4,23 @@ import { DataBuffer } from "../../game/buffer/DataBuffer";
 import { HD_VOID_FACE_UV_TAG } from "../../game/plugins/hd/HdVoidMaterial";
 import { HD_TZHAAR_FACE_UV_TAG } from "../../game/plugins/hd/HdTzHaarReskin";
 import { ACTOR_AUTHORED_MATERIAL_OFFSET, ACTOR_VERTEX_STRIDE } from "./ActorNormals";
+import { Int32IndexMap } from "../../common/utils/Int32IndexMap";
+
+/** The fractional part of v in 1/1024ths (a module function: a closure per vertex is garbage). */
+function fraction(v: number): number {
+    return Math.floor((v - Math.floor(v)) * 1024);
+}
 
 export class VertexBuffer extends DataBuffer {
     static readonly STRIDE = 12;
     static readonly HD_STRIDE = 16;
 
     // Hashes locate candidates; all packed words must match before reusing a vertex.
-    vertexIndices: Map<number, number>;
+    vertexIndices: Int32IndexMap;
 
     constructor(count: number, stride: number = VertexBuffer.STRIDE) {
         super(stride, count);
-        this.vertexIndices = new Map();
+        this.vertexIndices = new Int32IndexMap();
     }
 
     // Compress OSRS face priorities (typically 0..11) into 3 bits (0..7)
@@ -62,7 +68,6 @@ export class VertexBuffer extends DataBuffer {
         const yPos = clamp(-y + 0x4000, 0, 0x8000);
         const zPos = clamp(z + 0x4000, 0, 0x8000);
 
-        const fraction = (v: number) => Math.floor((v - Math.floor(v)) * 1024);
         const hasExtra = this.stride >= VertexBuffer.HD_STRIDE;
         const extra = this.stride === VertexBuffer.HD_STRIDE ? authoredMaterial : actorData;
         const fractions = this.stride >= 20

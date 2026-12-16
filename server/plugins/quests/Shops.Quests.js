@@ -11,7 +11,7 @@
  * - Shop versions whose names don't say which quest they follow ("Battle Runes
  *   (Post-miniquest)") are picked here for "npc-dialogue:shop".
  *
- * Not gated: player bots, and quests this server doesn't have (the shop stays open).
+ * Not gated: quests this server doesn't have (the shop stays open).
  */
 const DATA = require("./data/quest-shops.json");
 
@@ -72,7 +72,6 @@ function gateFor(name) {
 }
 
 function admits(player, gate) {
-  if (player.isPlayerBot?.()) return true;
   if (!questDone(player, gate.quest, gate.started === true)) return false;
   return gate.carrying === null || carries(player, gate.carrying);
 }
@@ -102,7 +101,7 @@ function canShop(event) {
 function stockVisible(event) {
   build();
   const gates = stockByShop.get(event.shopName);
-  if (!gates || event.player?.isPlayerBot?.()) return;
+  if (!gates) return;
   const closed = (gate) => gate.stage === null
     ? !questDone(event.player, gate.quest)
     : !questAtStage(event.player, gate.quest, gate.stage);

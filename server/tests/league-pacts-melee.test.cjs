@@ -845,22 +845,46 @@ test("the two-handed Crate of shields prop is no shield; Dinh's bulwark is", () 
   assert.equal(Melee._test.hasShield(holder), true);
 });
 
-test("recoil from a ring of recoil lands with 1% of the wearer's defence bonuses", () => {
+test("pact 64 adds 1% of the defence bonuses to a recoil ring's and Vengeance's damage, and to no other reflected hit", () => {
   const { holder, others } = cast("pact-recoil", { [effect("defence_recoil_scaling")]: 1 });
-  const recoil = (player) => {
-    const hit = splat(5).markReflected().setSource(player);
-    for (const handler of custom["combat:damage-apply"]) handler({ target: giant(), hit });
-    return hit.getDamage();
+  /** What the reflected hit `send` puts on a giant lands for. */
+  const lands = (send) => {
+    const attacker = giant();
+    const hits = [];
+    attacker.getCombat().getHitQueue().addPendingDamage = (sent) => hits.push(...sent);
+    send(attacker);
+    assert.equal(hits.length, 1);
+    for (const handler of custom["combat:damage-apply"]) handler({ target: attacker, hit: hits[0] });
+    return hits[0].getDamage();
   };
+  const recoil = (player) => lands((attacker) => core.CombatFactory.handleRecoil(player, attacker, 40));
+  const vengeance = (player) => lands((attacker) => core.CombatFactory.handleVengeance(player, attacker, 40));
+  // Retribution, Undying Retribution and Dharok's set send their reflected damage with no origin.
+  const other = (player) => lands((attacker) => attacker.getCombat().getHitQueue().addPendingDamage([splat(5).markReflected().setSource(player)]));
+
+  for (const player of [holder, ...others]) shield(player, ITEMS.runeKiteshield);
+  assert.equal(vengeance(holder), 31, "Vengeance needs no ring: 30 and the kiteshield's 1");
+  for (const player of [holder, ...others]) equip(player, core.Equipment.RING_SLOT, ITEMS.ringOfRecoil);
+  assert.deepEqual([recoil(holder), vengeance(holder)], [6, 31]);
+  assert.equal(other(holder), 5, "not for wearing the ring");
+  for (const player of others) assert.deepEqual([recoil(player), vengeance(player), other(player)], [5, 30, 5], "no pacts");
+});
+
+test("pact 64 leaves the shield reflect's damage alone, with a recoil ring on too, and adds to Thorns once", () => {
+  const { holder } = cast("pact-recoil-reflect", {
+    [effect("defence_recoil_scaling")]: 1, [effect("shield_reflect")]: 1, [effect("thorns_damage")]: 1,
+  });
   shield(holder, ITEMS.runeKiteshield);
-  assert.equal(recoil(holder), 5, "no recoil ring");
   equip(holder, core.Equipment.RING_SLOT, ITEMS.ringOfRecoil);
-  assert.equal(recoil(holder), 6);
-  for (const other of others) {
-    shield(other, ITEMS.runeKiteshield);
-    equip(other, core.Equipment.RING_SLOT, ITEMS.ringOfRecoil);
-    assert.equal(recoil(other), 5);
-  }
+  const attacker = giant();
+  const hits = [];
+  attacker.getCombat().getHitQueue().addPendingDamage = (sent) => hits.push(...sent);
+  const hit = Object.assign(landed(core.CombatType.MELEE, [splat(12)]), { getAttacker: () => attacker, updateTotalDamage() {} });
+  randoms([0]);
+  hooks.onPlayerHitModify({ player: holder, hit });
+  hooks.onCombatHitResolved({ attacker, target: holder, hit });
+  for (const each of hits) for (const handler of custom["combat:damage-apply"]) handler({ target: attacker, hit: each });
+  assert.deepEqual(hits.map((each) => each.getDamage()), [12, Melee._test.thornsDamage(holder)]);
 });
 
 test("Blindbag: the Dramen staff is no Blindbag weapon (Wiki, 6 May 2026)", () => {

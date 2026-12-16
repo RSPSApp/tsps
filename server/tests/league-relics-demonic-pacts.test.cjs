@@ -550,6 +550,16 @@ test("Woodsman: Fletching at once (ammunition 10), logs burnt while toggled, Hun
   assert.deepEqual([actions(who.relic, "logs"), actions(who.relic, "arrows")], [28, 10]);
   assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 1, "burnt");
   assert.ok(xp(who.relic, Skill.FIREMAKING) > 0);
+  const oneLog = xp(who.relic, Skill.FIREMAKING);
+  // With Endless Harvest: both sets burnt (Firemaking XP for two, the extra's Woodcutting XP), nothing banked.
+  const both = character("woodsman-harvest", "league", { ...ENDLESS_HARVEST, ...WOODSMAN });
+  const burnt = [];
+  custom["league:log-burnt"] = (custom["league:log-burnt"] ?? []).concat((event) => event.player === both && burnt.push(event.amount));
+  const chopped = gather(both, I.LOGS, 1, Skill.WOODCUTTING, 25);
+  assert.deepEqual([chopped.stored, chopped.consumed, banked(both, I.LOGS), both.getInventory().getAmount(I.LOGS)], [1, true, 0, 0]);
+  assert.equal(xp(both, Skill.FIREMAKING), 2 * oneLog, "two logs' Firemaking XP");
+  assert.equal(xp(both, Skill.WOODCUTTING), 25, "the extra log's Woodcutting XP (the first is the skill's own)");
+  assert.deepEqual(burnt, [2], "two lit logs for the tasks");
   assert.equal(emit("storage:room", { player: who.relic, itemId: I.LOGS, skill: Skill.WOODCUTTING, room: false }).room, true);
   toggle(who.relic, "league_relic_woodsman_toggle_burn");
   assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 0, "toggled off: kept");
@@ -3457,4 +3467,20 @@ test("item-use fixture preserves native named-pair, noted and handled filters wi
   assert.ok(notedLogs >= 0);
   handle(event(I.KNIFE, notedLogs));
   assert.equal(calls, 2, "the production noted filter is retained");
+});
+
+test("Transmute: Low and High Level Alchemy cost nature runes only while the relic is active, as its owner's spellbook shows", () => {
+  const who = cases(TRANSMUTE);
+  const bypass = (player, spellId, runeId) => {
+    const event = { player, spellbook: null, spellId, runeId, bypass: null };
+    hooks.onSpellRuneBypass(event);
+    return event.bypass;
+  };
+  for (const spellId of [1162, 1178]) {
+    who.relic.getInventory().resetItems();
+    assert.equal(bypass(who.relic, spellId, I.FIRE_RUNE), true, `alchemy ${spellId}: no fire runes with the relic`);
+    assert.equal(bypass(who.relic, spellId, I.NATURE_RUNE), null, "the nature rune is still paid (without the ledger)");
+    for (const player of others(who)) assert.equal(bypass(player, spellId, I.FIRE_RUNE), null, "without the relic it costs fire runes");
+  }
+  assert.equal(bypass(who.relic, 1158, I.FIRE_RUNE), null, "other spells keep their fire runes");
 });

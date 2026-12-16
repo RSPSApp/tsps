@@ -486,6 +486,14 @@ test('native trades preserve confirmation, settle once and still cancel through 
     saves.push({ player, reason, lobsters: count(player, LOBSTER), coins: count(player, COINS) });
   } };
   t.after(() => { GameConstants.PLAYER_PERSISTENCE = previousPersistence; });
+  // What sits in the side modal, and which group is in the inventory tab. rsprox 227/00548: the
+  // offer screen's inventory (336) is a side modal (161:74, type 0), the confirm screen has none,
+  // and the inventory (149) stays in its tab throughout.
+  const SIDE_MODAL = (161 << 16) | 74, INVENTORY_TAB = (161 << 16) | 79;
+  function panels(f) {
+    const sender = f.player.getPacketSender();
+    return { side: sender.getSubInterfaceAt(SIDE_MODAL), tab: sender.getSubInterfaceAt(INVENTORY_TAB)?.groupId };
+  }
   function actor(test) {
     const frames = [];
     const channel = { kind: 'test', binaryTransport: true, isOpen: () => true,
@@ -494,6 +502,8 @@ test('native trades preserve confirmation, settle once and still cancel through 
     const session = new PlayerSession(channel), player = new Player(session); session.setPlayer(player);
     player.setUsername('tradetest' + serial++); player.setIndex(serial); player.setRegistered(true);
     player.setNeedsPlacement(false);
+    // The inventory tab, as login mounts it: a trade must leave it alone.
+    player.getPacketSender().sendSubInterface(INVENTORY_TAB, 149, 1);
     const connection = new ClientConnection(channel); connection.player = player;
     test.after(() => { core.TaskManager.cancelTasks(player); player.setRegistered(false); session.flushPackets(); });
     return { player, session, connection, frames };
@@ -510,6 +520,10 @@ test('native trades preserve confirmation, settle once and still cancel through 
     a.player.getInventory().adds(LOBSTER, 3); b.player.getInventory().adds(COINS, 500);
     a.player.getTrading().requestTrade(b.player); b.player.getTrading().requestTrade(a.player);
     await action(a, 0, 0, 3, LOBSTER); await action(b, 0, 0, 200, COINS);
+    for (const f of [a, b]) {
+      assert.deepEqual(panels(f), { side: { targetUid: SIDE_MODAL, groupId: 336, type: 0 }, tab: 149 },
+        'the offer inventory is a side modal over the tabs, not the inventory tab');
+    }
     return [a, b];
   }
   async function confirm(pair) {
@@ -520,6 +534,7 @@ test('native trades preserve confirmation, settle once and still cancel through 
       partner: pair[1 - i].player.getUsername(), modal: 334 })), 'offer-close is an internal transition');
     for (const f of pair) {
       assert.equal(f.player.getPacketSender().getSubInterfaceAt((161 << 16) | 16)?.groupId, 334);
+      assert.deepEqual(panels(f), { side: undefined, tab: 149 }, 'the confirm screen has no side panel');
       assert.equal(Buffer.concat(f.frames).includes(Buffer.from('declined')), false);
     }
     assert.equal(count(pair[0].player, LOBSTER), 0, 'items remain in escrow until both confirm');
@@ -532,6 +547,7 @@ test('native trades preserve confirmation, settle once and still cancel through 
       assert.equal(f.player.getStatus(), PlayerStatus.NONE);
       assert.equal(f.player.getInterfaceId(), -1);
       assert.equal(f.player.getPacketSender().getSubInterfaceAt((161 << 16) | 16), undefined);
+      assert.deepEqual(panels(f), { side: undefined, tab: 149 }, 'the inventory tab was never replaced');
       assert.equal(f.player.getTrading().getContainer().getValidItems().length, 0);
     }
   }
@@ -737,7 +753,31 @@ test("a slot filled between the two accepts refuses the trade instead of deletin
   assert.equal(count(bob, LOBSTER), 0, "nothing given into too little room");
   assert.equal(alice.getTrading().getContainer().getAmount(LOBSTER), 3, "the lobsters are still on offer, not deleted");
   assert.ok(bob.messages.includes("Trade cannot be accepted, you don't have enough free inventory space."));
-  assert.deepEqual(alice.messages.slice(-3), ["", "@or3@bob will not be able to hold that item.", "@or3@They have 2 free inventory slots."],
-    "the partner gets the first screen's three lines");
+  assert.deepEqual(alice.messages.slice(-2), ["bob will not be able to hold that item.", "They have 2 free inventory slots."],
+    "the partner gets the first screen's lines");
   assert.equal(count(alice, COINS), 0, "and Alice did not receive Bob's side either");
+});
+
+test("the first accept checks both players' room, so neither can accept while one lacks it (#773)", () => {
+  const { TradeState } = require("../dist/game/content/Trading");
+  const { alice, bob } = startTrade();
+  // Bob has 2 free slots for Alice's 3 lobsters; Alice has room for Bob's coins.
+  for (let i = bob.getInventory().getFreeSlots(); i > 2; i--) bob.getInventory().adds(LOGS, 1);
+  const states = () => [alice.getTrading().getState(), bob.getTrading().getState()];
+
+  bob.getTrading().acceptTrade();
+  assert.deepEqual(states(), [TradeState.TRADE_SCREEN, TradeState.TRADE_SCREEN], "Bob, short of room, can't accept");
+  assert.equal(bob.messages.at(-1), "Trade cannot be accepted, you don't have enough free inventory space.");
+  assert.deepEqual(alice.messages.slice(-2), ["bob will not be able to hold that item.", "They have 2 free inventory slots."]);
+  for (const line of [...alice.messages, ...bob.messages]) {
+    assert.ok(line !== "" && !/@[a-z0-9]{3}@/.test(line), `no blank line or 317 colour tag: ${JSON.stringify(line)}`);
+  }
+
+  alice.getTrading().acceptTrade();
+  assert.deepEqual(states(), [TradeState.TRADE_SCREEN, TradeState.TRADE_SCREEN], "nor can Alice, so nothing is left half-accepted");
+
+  offer(bob, LOGS, 1); // a third free slot
+  bob.getTrading().acceptTrade();
+  alice.getTrading().acceptTrade();
+  assert.deepEqual(states(), [TradeState.CONFIRM_SCREEN, TradeState.CONFIRM_SCREEN], "with room, the trade goes on");
 });

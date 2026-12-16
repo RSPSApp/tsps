@@ -282,8 +282,11 @@ its own; rows for one struct from several units are merged into one) at a league
 `league:send-content`. Virtual struct and enum ids start at 200000 + league type x 1000; the relics
 use offsets 0-199, the ranks 900-901. The tasks' DB rows are their own id space (300000 + league
 type x 10000 + position) and replace the cache's task enums 5950 and 2671. A league the cache
-carries sends an empty payload (Demonic Pacts: no overrides at all), which also clears whatever
-another league left in the client.
+carries sends no enums or structs of its own, which also clears whatever another league left in
+the client. Its only rows are the cache's task rows it never had (`hiddenRows` in league-tasks.json:
+the generator's cache rows with no Wiki row, rev 243's "Reach Level 99 Sailing", added after
+Demonic Pacts ended), sent whole as the cache has them but with column 34 ("in current league") at
+0, so the list script (9428) hides them as the cache hides "Equip a Dragon Crossbow".
 
 The official client can't take content data, so the payload for the world's league is also public
 at `/api/league-content` on the game port (`{ league, datasets }`, `league` null on a plain world).
@@ -1203,11 +1206,9 @@ Animal Wrangler's Hunter and cooking ones) do not.
   takes the vault's seed, or its sapling once no seed is left (Wiki). Talk-to on a tool
   leprechaun offers the owner the tool store or switching the automatic harvest off and on (Wiki:
   "Talk to a leprechaun to disable the auto-harvest"; wording ours). A patch needs ultracompost applied by
-  hand before its first automatic harvest. Farming still uses the
-  server's ordinary growth grid, not the league's one-minute tick. Our capacity policy stops a full
-  bank without losing produce or XP; a partially banked cycle may resume during the same session,
-  but a manual patch action, logout, disconnect or missing seed/relic cancels the remainder. Retail
-  full-bank behavior is not established.
+  hand before its first automatic harvest. Our capacity policy stops a full bank without losing
+  produce or XP; a partially banked cycle may resume during the same session, but a manual
+  patch action, logout, disconnect or missing seed/relic cancels the remainder. Retail full-bank behaviour is not established.
 - **Pocket Kingdom** (Raging Echoes tier 7): the Pocket kingdom's Check (the approval and coffers;
   the wording is ours), Collect (Advisor Ghrim's collection, to the bank) and Manage-kingdom (the
   kingdom's interface) work anywhere, without Throne of Miscellania and with Royal Trouble's
@@ -1520,11 +1521,10 @@ the Chambers of Xeric's kodai insignia, the Colosseum's echo crystal, the brimst
 hasta, a Frozen Cache's ancient icon). A finished item is one, unnoted, whatever the part's stack (ours: the Colosseum's 2-3 echo
 crystals give one pair of echo boots). Boosted drops still match the parts' names, as they roll.
 
-Left out, with why: Raging Echoes' and Demonic Pacts' clue-step progress saved between clues (the trail runtime has
-no per-step save to carry across scrolls); their one-minute farming ticks (Farming's
-growth model has no tick-length seam, and Farming is under active work elsewhere); the
-crystal of memories's recording (none exists). The ironman restriction is under "The league character"
-above: every league character is a standard Ironman.
+Left out, with why: Raging Echoes' and Demonic Pacts' clue-step progress saved between clues (the trail
+runtime has no per-step save to carry across scrolls); the crystal of memories's recording (none exists).
+The ironman restriction is under "The league character" above: every league character is a standard
+Ironman.
 
 ## Combat masteries (Raging Echoes)
 
@@ -2691,7 +2691,7 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   `equip-each { items, any? }` (every one worn at some point, `any` completing alone) and
   `equip-count { items, count }` (that many different ones over time) for the items sharing a slot
   that cannot be worn at once (five godswords, six god books, the four Zenyte pieces); the gathered
-  ones are kept in `league:task-worn` (task id -> the worn units seen), so the same item worn twice
+  ones are kept in `league:task-worn` (task id -> the worn units seen, by the unit itself; older saves' list indexes are moved on read, and dropped for Demonic Pacts' four echo item tasks, whose lists changed), so the same item worn twice
   is no new one and the progress survives a logout; a unit is an item's name, its cache id, or a list
   of either ("any of"); `produce { items,
   count }` from `skills:produced` (cooking, crafting, fletching, herblore, smithing, with its
@@ -3028,9 +3028,8 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
 ## Not yet
 
 Most task triggers (see Tasks), remaining Echo encounter coverage (notably Sol Heredit), the tier
-passives left out above (clue-step progress and farming ticks), the boosted sources their own
-plugins have yet to ask about, and Shattered Relics' rules (see its section). Each is its own item
-on the progress tracker.
+passives left out above (clue-step progress), the boosted sources their own plugins have yet to ask
+about, and Shattered Relics' rules (see its section). Each is its own item on the progress tracker.
 Of the relics, the ones this cache cannot carry are their own item (Not in this cache, above).
 
 The records have no POH league hall to stand in: its trophy case, pedestals and scroll need the
@@ -3141,7 +3140,7 @@ Last Recall (tier 2) grants the Crystal of memories at a bank (the crystal and i
 
 ### Trailblazer League 2020: Infernal Gathering
 
-The 2020 tier 5 relic grants the same Trailblazer axe, pickaxe and harpoon at a bank (custom items 50003-50005) and burns, smelts and cooks what they gather as Trailblazer Reloaded's does (effect `infernalGathering`, now leagues 2 and 4), with two differences the Wiki gives (Past appearances): the 2020 tools had no Toggle, the effect always on (the op stays on the shared item and refuses in league 2: "Nothing interesting happens."; a stale off-attribute is ignored there), and no extra speed (Reloaded's relic text gives the one-tick and two-tick bonuses; 2020's calls the tools crystal-tool variants with no requirements). League 2's axe and harpoon are therefore ordinary speed, and its pickaxe mines at a crystal pickaxe's pace (3 ticks, 1 in 4 a tick less on a members world), given where Mining picks the pickaxe (`mining:pickaxe-row`), so shooting stars, Guardians of the Rift and the other loops pace the same. That the 2020 tools had no tick bonus is inferred from the Wiki not stating one. Not done: the Leagues Tutor's reclaim of a lost 2020 tool, and the tools' destruction on death (both in the Wiki; the Sage is not in a 2020 world).
+The 2020 tier 5 relic grants the same Trailblazer axe, pickaxe and harpoon at a bank (custom items 50003-50005) and burns, smelts and cooks what they gather as Trailblazer Reloaded's does (effect `infernalGathering`, now leagues 2 and 4), with two differences the Wiki gives (Past appearances): the 2020 tools had no Toggle, the effect always on (the op stays on the shared item and refuses in league 2: "Nothing interesting happens."; a stale off-attribute is ignored there), and no extra speed (Reloaded's relic text gives the one-tick and two-tick bonuses; 2020's calls the tools crystal-tool variants with no requirements). League 2's axe and harpoon are therefore ordinary speed, and its pickaxe mines at a crystal pickaxe's pace (3 ticks, 1 in 4 a tick less on a members world), given where Mining picks the pickaxe (`mining:pickaxe-row`), so shooting stars, Guardians of the Rift and the other loops pace the same. That the 2020 tools had no tick bonus is inferred from the Wiki not stating one. The 2020 tools are destroyed on death (Wiki, Trailblazer pickaxe, Past appearances: `effects.infernalGathering.destroyOnDeath` [2]; `keepRelicItem` otherwise keeps every relic item, and Reloaded's rule is unchanged) and a league 2 character gets a lost one back from the Leagues Tutor (the cache's one Leagues Tutor, multinpc 317 at 3226,3215 in npc-spawns.json, which shows as NPC 316 `league_tutor_normal` because tsps never sets the `league_account` varbit; no second tutor is spawned, and the Wiki's league-world version is 315 `league_tutor_league` with Collect-items, not used here. `sage` in the league 2 relic data has no `spawn`, only the `near` tile 3226,3215 and `nearDistance` 10, which covers the Wiki's pin 3225,3212; Talk-to "Do I have any League items to collect?", the same handover as the Sage. There is no Leagues Tutor at the Grand Exchange). No rsprox recording of either.
 
 
 

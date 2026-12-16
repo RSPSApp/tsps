@@ -7,6 +7,103 @@ PR to `RSPSApp/tsps` `main` replaces #7967 (its author closes it and links the n
 [player-sdk.md](player-sdk.md) first; the entry point for writing bots is the skill
 [`tsps-bot-scripts`](../../.agents/skills/tsps-bot-scripts/SKILL.md).
 
+## Execution plan for Claude after the December review
+
+Start here. The review covered the ten local commits after merge `c2ff4e94aa` through
+`5930745861` on `feat/player-sdk`. The findings below describe that snapshot. Fixes were
+already in progress when this plan was written. The T1–T6 sections below are history.
+
+Read the [root rules](../../AGENTS.md), [server rules](../AGENTS.md), [bot skill](../../.agents/skills/tsps-bot-scripts/SKILL.md),
+[SDK design](player-sdk.md), [script guide](agents/bot-scripts.md) and [deployment guide](agents/bot-deployment.md).
+Use `git status -sb`, `git log --oneline 5930745861..HEAD`, `git diff 5930745861 -- server`
+and `git diff --cached` to reconcile completed and in-flight work. Preserve other contributors'
+changes. Check which tests are already running before starting another suite. Work from
+`server/` for Node commands below. Use only this worktree's ports.
+
+### 1. Verify the fixes already underway
+
+For each checkbox, use the existing regression test if it exercises the production path.
+Otherwise add the smallest failing case to the named suite, fix the owning code, and rerun.
+Keep a short result beside each checked item with the test name and commit. Skip duplicate
+implementations. Use local providers and captured packets for these checks.
+
+- [x] **Chat, two paths** — In `player-sdk-llm-script` and `player-sdk-llm-tools`, drive
+  `llm_chat` through final quote and character filtering, then exercise `write_say` through
+  the actual 80-character splitter. Check every resulting public packet against the listener's
+  normalization. Cover exact boundaries, whitespace and tags. Ordinary multiline speech must still work.
+  Done in `37c72c90cf`: `player-sdk-llm-script` "llm_chat never says a command…", "a line that is not a command never becomes one when say splits it…", "say at the exact 80-character boundary…"; `player-sdk-llm-tools` "text a model sends can never become a '::' command…" (checked against `ChatPacketListener`'s strip-and-trim, asserted to still be there).
+- [x] **Nested scripts** — In `Script.PlayerSdk.js` and `ScriptRuntime.PlayerSdk.js`, check
+  saved → draft via `combo`, director and tick children. Drafts receive no model, admin or plan.
+  A saved parent retains its own permissions when the child returns. Test a draft at the top level too.
+  Done in `37c72c90cf`: `player-sdk-llm-script` "a script run inside another gets its own view…", "a saved parent keeps sdk.llm after a draft child returns; director and tick children…", "a saved script gets sdk.llm; a draft and execute_code do not".
+- [x] **Grant ownership** — Exercise `Plans.deploy`, `applyRows`, trigger spawn and removal,
+  named-player login failure, logout, replacement and stop. Check policy changes with unchanged
+  params. A failed row leaves no orphaned grant. Stopping an older run cannot revoke its replacement.
+  Verify both direct `bot_plan` runs and saved rows in `player-sdk-llm`.
+  Done in `37c72c90cf` for grants: `player-sdk-llm` "a named player whose script fails to start…", "a live update reconciles grants…", "a trigger's bots get their row's grant…", "stopping an older run does not take away the grant a newer run gave…". The same overlap still unplayed the newer run's *script*; that is fixed separately (see section 2b).
+- [x] **In-flight calls** — Hold a provider response, revoke or replace the grant, then release it.
+  Check the write spy stays empty even if the result says refused. Repeat between two tools in one
+  answer and during a stop. Ignore stale replies from `ask` and `choose` too.
+  Done in `37c72c90cf`: `player-sdk-llm-script` "a grant revoked while the model is answering…", "a grant replaced while the model answers…", "a grant revoked during one tool…", "ask and choose discard an answer…", "a run whose grant is revoked while the model writes its final line…" (write spies stay empty).
+- [x] **Default limits** — Have a fast provider read, then answer, under unmodified defaults.
+  Demonstrate completion while enforcing the configured interval, per-minute cap, budget and step
+  limit. Test cancellation during any wait. Keep the independent-call rate-limit test.
+  Done in `37c72c90cf`: `player-sdk-llm-script` "a multi-step run works under the default limits…"; the independent-call test "the rate limit holds…" is kept. There is no wait to cancel: a call inside the interval returns `rate_limited` at once.
+- [x] **Collision** — In `player-sdk-sync`, place a two-tile object across x=3199/3200 and
+  check both tiles plus x=3136 on the same row. The distant cache view must preserve the original
+  flags on all three. Repeat across y, with a rotated object and after removal. Exercise
+  `RegionManager.getMapClipping` and the SDK route lookup. Rebuild TypeScript before testing.
+  Done in `37c72c90cf`: `player-sdk-sync` "the map-only clipping is right across a region edge…" and "across the y edge too, with the object turned, and after it is gone…" (TypeScript rebuilt; reverting `buildMapOverlay` fails both).
+
+### 2. Close the live-parameter gap
+
+- [ ] Extend `tests/live-params.test.cjs` through both `startScript` and `startTurnScript`
+  with the real restricted view. At the review commit both returned false from `applyLiveParams`
+  for an opted-in script. The old fixture bypassed the view. Check both `liveParams` and `onParams`.
+- [ ] Register the top-level context using the runtime's execution reference. Keep `execution`
+  hidden from script code. A nested child cannot take over its parent's update target. Verify a
+  changed value is visible on the next turn, one hook fires, the execution and state survive,
+  and an unchanged value fires no hook. Confirm stopped runs reject updates.
+- [ ] Exercise the host's `setParams` with a briefing change. Assert `applied: "live"` and
+  no restart for opted-in scripts. Verify explicit restart and non-opted-in fallback separately.
+
+### 3. Make the documented workflow reproducible
+
+- [ ] Extend `player-sdk-namespace-docs` to cover the quick start and the skill examples.
+  Require nonempty examples, check grouped calls against the registry, normalize example plans,
+  and validate MCP argument objects against tool schemas offline. Include a negative case for a
+  removed method and for an operation outside the JSON argument. Keep examples in their existing guides.
+- [ ] Test `scripts/agents/mcp` with a stub transport. Require clear nonzero failures for malformed
+  input, wrong worktree port, timeout, HTTP error, JSON-RPC error and tool failure. Handle JSON and
+  event-stream success. Preserve the current CLI and `--list`. Keep checks offline.
+- [ ] Extend the existing audit and coverage scripts. Provide a strict nonzero exit on a misfit,
+  keep the existing table output, bound test concurrency and distinguish sampled methods,
+  field assertions and exclusions. Expose one documented package command using existing tests.
+  First run it locally from a clean build, then wire the offline subset into PR checks with the
+  required cache available. Do not start servers or call paid providers in CI.
+- [ ] Update the existing guides and skills with the verified command. Keep the same pre-push
+  instructions everywhere. Follow the server rule against adding standalone smoke scripts.
+
+### 4. Verify and report
+
+- [ ] Run the focused tests below and `node scripts/player-sdk-api.cjs --check`. If an SDK
+  signature or doc comment changed, regenerate using the existing generator first. Run
+  `node scripts/player-sdk-audit.cjs` and inspect open and misfit counts. Recheck affected
+  behaviour through the worktree MCP when available. Record what was actually exercised.
+- [ ] Reconcile the background full run with its starting revision. A run spanning edits cannot
+  certify the final tree. Run the final suite once on a stable build with the server stopped,
+  compare failures to the matching upstream base and rerun branch-only failures in isolation.
+  Record revision, commands, totals, skips, differences and untested paths here. Review
+  `git diff --check` and stage only owned changes. Leave publication to the owner.
+
+### Follow-up work after verification
+
+Keep these separate from the current fixes. Prioritize field-by-field frame replay against
+the client and the map gaps under **Open** below. Start with a region transition, a changed
+object and a reconnect. Then measure stalled-action diagnostics, plan preview validation,
+model usage limits and performance under sustained load. Reuse existing fixtures and benchmarks.
+Leave random events, PvP accounting and provider selection unchanged pending owner decisions.
+
 ## Rules of the house (do not break)
 
 * `sdk` is exactly what a client sees and does. Order of choice for any new fact: (1) a client read from `sdk`; (2) script-side
@@ -47,11 +144,11 @@ PR to `RSPSApp/tsps` `main` replaces #7967 (its author closes it and links the n
 * **Full suite:** `node --test --test-concurrency=4 "tests/*.test.cjs"` with the server **stopped** (about 23,000 results). At 8
   workers beside a running server it ran the machine out of processes and took the server down with it. Compare failures with a worktree of `upstream/main`
   (`scripts/wt new`), file by file, and rerun the branch-only ones alone before calling them ours.
-* **Known failures, all upstream.** The last completed full run (before T5): 117 failures in 56 files, of which 52 files fail the same way
+* **Historical baseline.** The last completed full run (before T5): 117 failures in 56 files, of which 52 files fail the same way
   on `upstream/main` 010a0195b0; the other branch-only ones were fixed, and the two left fail identically on upstream ("a client
   flooding one turn with input is disconnected", "every quest a cache hint names is a registered quest"). Other upstream failures
   seen: `qh728-q003` (Karuulm elevator), `world-config-docs`, the teleport-warning tests, `bank` "price checking quantities". The
-  branch adds no failing test there. A full run after T5 is in progress; its result goes here.
+  branch adds no failing test there. Record the post-T5 result with the revision it tested.
 
 ## What the branch does (each claim and the test that holds it)
 
@@ -65,7 +162,7 @@ PR to `RSPSApp/tsps` `main` replaces #7967 (its author closes it and links the n
 | Deaths (T6) | A bot dies by the player route (`DeathLoot.Bots.js` and dead hooks removed; KillStreaks and LootKeys treat a bot as a player). 12 cases match a player's death. | `bot-death-player-rules`, `pvp-golden` |
 | A model for scripts (T5) | `sdk.llm.run/ask/choose` in saved scripts on granted bots; the model's tools are only that bot's four groups (`LlmTools.PlayerSdk.js`, generated `llm-tools.json`); limits, budgets, timeouts and statuses in `plan/Llm.PlayerSdk.js`; `sdk.plan.brain` grants; `llm_chat` script and `llm_chat_solo` plan. Hard limits no policy lifts: a never-list (the script's own reads but `self`, `write_send`, `write_logout`, `write_reportAbuse`), and no string in a write or action that the server would read as a `::` command once it strips tags (`<::item` included); replies lose leading spaces, colons and tags. `sdk.plan.brain` reaches only the model module (its source, import and facade are tested). | `player-sdk-llm`, `player-sdk-llm-tools`, `player-sdk-llm-script`, `player-sdk-reasons`, `player-sdk-api-access` |
 | Script view everywhere | A tick script a bot runs at its turn gets the script view (and `sdk.llm` when granted), as a looping script does. | `player-sdk-llm-script` ("a tick script a bot runs at its turn ...") |
-| Plans | `bot_plan` run of a saved plan applies its `setup` to named players and refuses it for new bots; a plan's `brain` grants its bots and players and its grants end when it stops. | `bot-plan-run-setup`, `player-sdk-llm-script`, `live-params` |
+| Plans | `bot_plan` run of a saved plan applies its `setup` to named players and refuses it for new bots; a row's `brain` grants its bots however they log in (run, keeper, trigger) and its players once their script started; a live update reconciles the grants; they end when the plan stops. | `bot-plan-run-setup`, `player-sdk-llm` (grants follow the deployment), `live-params` |
 | Chat sent as raw frames | Channel, clan and private chat written as raw frames reaches the mirror once (`Frames.decodeChat`, `senderCalls`). | `player-sdk-sync` ("chat a client is sent as a raw frame ...") |
 | Fixes found in game | Tree choice by walk, not straight line; a tap that cannot decode logs once and resyncs; trade requests reach a bot; `PlayerPunishment.IPMuted` no longer throws for a player with no address; a bot tracked before it had a world slot no longer syncs as index 0; only a server bot's session binds at creation. | `player-sdk-nearest-by-walk`, `player-sdk-sync`, `player-sdk-client-options` |
 | Docs and skills | `docs/player-sdk.md`, `docs/agents/bot-scripts.md`, `docs/agents/bot-deployment.md`, `AGENTS.md`, the skills `tsps-bot-scripts` (entry point), `tsps-bot-scripts-mcp`, `tsps-bot-script-from-rsprox`. | `player-sdk-namespace-docs`, `player-sdk-api` |
@@ -123,7 +220,7 @@ Measured cost of a watched bot decoding its own frames: 100 roaming bots in one 
 * The model reaches `read`, `queries`, `write`, `actions` of its own bot and nothing else: no `admin`, `plan`, `llm`, server, filesystem, environment, network, web or code tool.
 * `sdk.plan.brain` never calls a client group or the model.
 * Credentials come from the environment only (`ANTHROPIC_API_KEY`, or none so the proxy injects one; `TSPS_LLM_API_KEY` for the OpenAI-compatible provider), never from a plan, script, parameter, tool result or chat, and never into prompts or logs. No model identifier in code beyond the configurable default, none in commits.
-* Defaults: timeout 8000 ms (max 30000), minimum interval 4000 ms, 10 calls a minute, token budget 20000 per bot, max tokens 200, reply at most 200 characters, `maxSteps` default 6, ceiling 12.
+* Defaults: timeout 8000 ms (max 30000), minimum interval 4000 ms between asks (not between a run's own steps), 10 calls a minute, token budget 20000 per bot, max tokens 200, reply at most 200 characters, `maxSteps` default 6, ceiling 12.
 * Statuses: `ok`, `refused`, `rejected`, `max_steps`, `rate_limited`, `over_budget`, `timeout`, `error`.
 * Never raise a debt ceiling. Regenerate `API.md` (`node scripts/player-sdk-api.cjs`). Commits as Budbomber; push only after the user's review.
 

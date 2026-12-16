@@ -8,12 +8,14 @@ Bot tests are not limited to one bot: `bot_plan op run` runs any plan (several b
 An agent with MCP support uses the `tsps` server registered for the checkout. In a worktree that
 entry can point at another checkout's server (see
 [docs/worktrees.md](../../../docs/worktrees.md)). `scripts/agents/mcp` calls the same tools from
-any shell, on `AGENT_MCP_PORT` from the checkout's `.env` (49700 in the main checkout):
+a POSIX shell such as Git Bash. Run from the worktree root. Check that the shell's
+`AGENT_MCP_PORT` is unset or matches this checkout's `.env` before calling the wrapper.
+Pass the tool name and one JSON object. Put `op` inside the object.
 
 ```bash
 scripts/agents/mcp --list                                # every tool and its input schema
-scripts/agents/mcp login '{"username":"t1","password":"pw12345","setup":{"location":[3222,3218,0],"skills":{"attack":70},"inventory":["Bronze axe"]}}'
-scripts/agents/mcp bot_plan op run '{"players":["t1"],"setup":{"location":[3093,3493,0],"equipment":["Rune scimitar"],"bank":[["Coins",100000]]}}'
+scripts/agents/mcp login '{"username":"t1","password":"pw123456","setup":{"location":[3222,3218,0],"skills":{"attack":70},"inventory":["Bronze axe"]}}'
+scripts/agents/mcp bot_plan '{"op":"run","players":["t1"],"setup":{"location":[3093,3493,0],"equipment":["Rune scimitar"],"bank":[["Coins",100000]]}}'
 ```
 
 ### Setting up a player: account setup first

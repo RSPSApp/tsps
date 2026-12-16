@@ -140,7 +140,7 @@ A copy waiting for its trigger takes the new rows and the new trigger. The resul
 ## Sailing
 
 `sdk.actions.sailTo(x, y, tolerance = 3, { timeoutTicks, stop })` sails the boat you are aboard to a tile, the way `walkTo` walks:
-board it and take the helm first (`interactLoc(/^Helm$/, "Navigate")`). It plans a route over open water with `sdk.planSail(x, y)`
+board it and take the helm first (`interactLoc(/^Helm$/, "Navigate")`). It plans a route over open water with `sdk.queries.planSail(x, y)`
 (a read: waypoints that keep the hull clear of land, or `no-route`), sets the headings, raises the sails if they are down, replans
 when the boat stalls and, with `stop` (default), lowers the sails on arrival. It fails with `not_aboard`, `cant_reach`, `aground`,
 `timeout` or `bad_args`. The planner is `plugins/player-sdk/SeaRoutes.PlayerSdk.js` (tests: `tests/sea-routes.test.cjs`).
@@ -165,17 +165,22 @@ when the boat stalls and, with `stop` (default), lowers the sails on arrival. It
 
 ## Quick start: one script, end to end
 
+For ordinary gathering, use the shipped `gather` script with `target`, `option` and `whenFull`.
+This example demonstrates a bounded number of clicks on a test account. Choose a tile
+within sight of the target and substitute it in both location examples. Verify the object
+and its option in the current world before running the loop.
+
 The behaviour is an async function. Try it first as an `execute_code` body, with no file and no
 server restart (the server must be running with the agent MCP, see [testing.md](testing.md)):
 
 ```bash
-scripts/agents/mcp login '{"username":"t1","password":"pw12345","setup":{"location":[3222,3218,0]}}'
+scripts/agents/mcp login '{"username":"t1","password":"pw123456","setup":{"location":[3222,3218,0]}}'
 scripts/agents/mcp execute_code '{"player":"t1","params":{"object":"Cabbage","option":"Pick","times":5},"code":"for (let i = 0; i < params.times; i++) { const result = await sdk.actions.interactLoc(params.object, params.option); log(result.message); if (!result.success) throw new Error(result.message); } return sdk.read.getInventory().length;"}'
 scripts/agents/mcp execution_status '{"player":"t1"}'
 ```
 
-Change it until it works. The body is the same as a `run` script's: `bot`, `sdk`, `log`, `state` and
-`params` are in scope, and `await` works. Then make it a file,
+In `execute_code`, use `sdk`, `log`, `params` and `state`. Check the action result and
+the inventory change. Try the same body as a draft with `define_script` before making it a file at
 `plugins/bots/bot-scripts/UseObjectScript.plugin.js`:
 
 ```js
@@ -184,7 +189,6 @@ Change it until it works. The body is the same as a `run` script's: `bot`, `sdk`
 // Bot script: use a map object over and over (pick a crop, say), then end.
 const useObject = {
   id: "use_object",
-  group: "skilling",
   name: "Use an object",
   description: "Clicks an option on the nearest object of that name, repeatedly, and ends when it fails.",
   params: {
@@ -198,29 +202,46 @@ const useObject = {
       log(result.message);
       if (!result.success) throw new Error(result.message); // a thrown error is reported and the script restarts after a back-off
     }
-    return { items: sdk.getInventory().length };
+    return { items: sdk.read.getInventory().length };
   },
 };
+
+function registerScript(event) {
+  event.register(useObject);
+}
 
 module.exports = {
   name: "UseObjectScript",
   description: "Bot script that uses a map object repeatedly.",
   script: useObject,
   register(api) {
-    api.onCustomEvent("sdk:collect-scripts", (event) => event.register(useObject));
+    api.onCustomEvent("sdk:collect-scripts", registerScript);
   },
 };
 ```
 
-Restart the server (a new file is only loaded at startup), then run the real thing:
+Once the worktree server has loaded the plugin, check `list_scripts`. Try one of the two
+runs below. Keep the returned run ID so you can stop that run with `bot_plan`.
 
 ```bash
 scripts/agents/mcp list_scripts                          # use_object is there, with its params
-scripts/agents/mcp bot_plan op run '{"player":"t1","script":"use_object","params":{"times":3}}'
-scripts/agents/mcp bot_plan op run '{"script":"use_object","count":1,"location":{"x":3222,"y":3218,"z":0}}'
+scripts/agents/mcp bot_plan '{"op":"run","player":"t1","script":"use_object","params":{"times":3}}'
+scripts/agents/mcp bot_plan '{"op":"run","script":"use_object","count":1,"location":{"x":3222,"y":3218,"z":0}}'
 ```
 
-Add its plan as `plans/solo/use_object_solo.json` (with `"requires": { "scripts": ["use_object"] }`): `{ "id": "use_object_solo", "name": "Use object solo", "category": "tools", "rows": [{ "script": "use_object", "count": 1, "params": {} }] }` (a test checks the shape; without it the script still gets a solo plan, in no category). Or open `::bots`, find `Use object solo` in Bot plans (search, or its category), set the parameters, choose *Run on* (a new bot, you, or a player) and Run. Copy a small
+Ship `plugins/bots/plans/solo/use_object_solo.json` alongside the script. The plan owns the category.
+
+```json
+{
+  "id": "use_object_solo",
+  "name": "Use object solo",
+  "category": "tools",
+  "requires": { "scripts": ["use_object"] },
+  "rows": [{ "script": "use_object", "count": 1, "params": {} }]
+}
+```
+
+Or open `::bots`, find `Use object solo` in Bot plans (search, or its category), set the parameters, choose *Run on* (a new bot, you, or a player) and Run. Copy a small
 existing script (`GatherScript`, `WalkToScript`, `RoamScript`) rather than starting empty.
 
 Other fields: `members: true` for members-only content, and `progress` (see the reference). **There is no `setup` field** (`defineBotScript` throws): the

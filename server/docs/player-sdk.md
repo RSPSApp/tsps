@@ -7,7 +7,9 @@
 > are, items from nowhere, resetting combat) is not on `sdk`: it belongs to the plan (`sdk.plan`), which hands scripts what they
 > need as parameters. A test classifies every read (`CLIENT_READS`); see [bot-scripts.md](agents/bot-scripts.md#bots-act-as-players-do-no-server-hacks).
 
-> Writing a script? Start with [docs/agents/bot-scripts.md](agents/bot-scripts.md).
+> Writing a script? Start with the [script guide](agents/bot-scripts.md). For exact calls use the
+> [generated API](../plugins/player-sdk/API.md). See the [handoff](player-sdk-handoff.md) for
+> current verification work and known gaps.
 
 Status: **built**. The SDK and the bot script framework (the `bots` plugin) are the server's one bot
 system: PvP, minigames, a few utility scripts and stress tests are all bot scripts.
@@ -26,7 +28,9 @@ copies the shape of [rs-sdk](https://github.com/MaxBittker/rs-sdk)'s two layers 
 | **`sdk.queries.*`** | Derived reads: `canAttack`, `maxHit`, `findPath`, `planTravel`, `bestTool`... computed from reads only |
 | **`sdk.actions.*`** | Derived writes: whole actions (`walkTo`, `interactLoc`, `openBank`...) returning `{ success, message }`, and the waits (`waitForTicks`, `waitForCondition`, `checkpoint`...) |
 | **`sdk.read.*` and `sdk.queries.*`** | **What a client sees** (`sdk.read.location(handle)`, `sdk.read.inventory(handle)`, `sdk.read.hitpoints(handle)`, `sdk.queries.canAttack(handle)`). There is **no `sdk.server`**. Scripts use these and nothing more; they throw nothing for being someone else's, and a script's actions act only on its own player (**one script = one player's brain**, see [agents/bot-scripts.md](agents/bot-scripts.md#the-principle-one-script--one-players-brain)). Facts no client could know are not here: they are plan data (a parameter or a game message), through the briefing a plan writes ([bot-scripts.md](agents/bot-scripts.md#no-hidden-reads-what-a-scripts-client-shows)); no hidden reads remain. Which names are client reads: `CLIENT_READS` in `plugins/player-sdk/Reads.PlayerSdk.js` |
-| **`sdk.admin.*`** | The agent MCP's own code (`execute_code`, `bot_plan op run`, on any player); never a script, a client, the MCP's player tools or a sandboxed run. Its one account change, `setup(handle, accountSetup)` (the account setup format: skills, items, `ensure`, `remove`, `boosts`, `teleport`, a PvP `kit`...), calls the same account actions the `::commands` and `setup_player` use (`plugins/accounts/setup/Actions.AccountSetup.js`) |
+| **`sdk.admin.*`** | Account administration and server-only reads available to trusted agent code. Scripts never receive this group. |
+| **`sdk.plan.*`** | Plan deployment, triggers, setup and model grants for trusted agent code |
+| **`sdk.llm.*`** | A saved script can ask the model its plan granted. See [model policy](agents/bot-deployment.md#giving-a-bot-an-llm-brain-sdkllm-and-sdkplanbrain). |
 | **Bot script** | One file that says what a player does; built with `defineBotScript` |
 | **Bots** | The plugin (`plugins/bots`) that hosts bot scripts: bots, plans, `::bots`, `::bot`, the MCP's bot tools |
 | **Bot** | A player nobody is logged in as, running a bot script |
@@ -64,13 +68,13 @@ its AI bots are gone; the agent MCP drives a bot through the same SDK.
 
 ## The two layers
 
-### `sdk`: state and single clicks
+### State and single clicks
 
-Mirrors rs-sdk's `PlayerSDK`. Everything is synchronous except the waits.
+Names in the lists below describe operations. Use the grouped signatures in the
+[API reference](../plugins/player-sdk/API.md) in executable code.
 
-- **State reads**, answered straight from server memory and limited to what this player's
-  client could see (the same radius and visibility the client gets; nothing about other
-  players that the client doesn't show):
+- **State reads** use the player's client mirror and static data. Use `sdk.read` for
+  observations and `sdk.queries` for derived answers. Examples include
   `getState()`, `getSkill(name)`, `getSkillXp(name)`, `getSkills()`, `getInventory()`,
   `getInventoryItem(slot)`, `findInventoryItem(pattern)`, `countInventoryItems(pattern)`,
   `getEquipment()`, `getEquipmentItem(slot)`, `findEquipmentItem(pattern)`, `getBankItems()`,
@@ -104,7 +108,7 @@ Mirrors rs-sdk's `PlayerSDK`. Everything is synchronous except the waits.
   `sendBankWithdraw`, `say`, `dm`, `sendPrivateMessage`.
 - **Waits:** `waitForCondition(pred, timeout)`, `waitForTicks(n)`, `waitForStateChange()`,
   `waitForChat(opts)`, `waitForTradeRequest()`. They resolve on game ticks, not timers.
-- **Anything else:** `sdk.send(message)` sends any player-input client message (see
+- **Anything else:** `sdk.write.send(message)` sends any player-input client message (see
   [Completeness](#completeness)); `getInterfaces()`, `getWidgetText(id)`,
   `getWidgetItems(id)`, `getVarp(id)`, `getVarbit(id)`, `getWorldEntities()`,
   `getProjectiles()`, `getGraphics()`, `getHintArrow()` read what the client was told.
@@ -114,7 +118,7 @@ Mirrors rs-sdk's `PlayerSDK`. Everything is synchronous except the waits.
 As in rs-sdk, a successful `send*` means the message was queued for the player's turn, not
 that it had its effect.
 
-### `bot`: complete tasks that check their result
+### `sdk.actions`: complete tasks that check their result
 
 Mirrors rs-sdk's `PlayerActions`, built only from `sdk` calls (never core). Each returns
 `{ success, message, ... }` from what it observed: logs gained, the tile reached, the bank
@@ -162,7 +166,7 @@ has to change what is already there.
 | --- | --- | --- |
 | Coordinates | `x`, `z` (north), `level` | `x`, `y`, `z` (plane), as everywhere else in tsps and the MCP |
 | Objects | "locs" | Kept as `Loc` in the API for parity; they are tsps map objects |
-| State | A snapshot the client publishes | Read on demand from the server; `getState()` builds a full snapshot only when asked |
+| State | A snapshot the client publishes | `sdk.read.getState()` assembles a snapshot on demand from the client view |
 | Waiting | Wall-clock timeouts | Game ticks |
 | Language | TypeScript, Bun | Plain JS plugin modules with JSDoc types, like the rest of `plugins/` |
 
@@ -171,57 +175,29 @@ has to change what is already there.
 The rule: **anything a real player can do, a script can do.** The two layers get there
 differently.
 
-### `sdk` is complete by construction
+### What the coverage tests establish
 
-A player can only act through client messages and only knows what the server sends their
-client. So `sdk` covers both of those whole, not a hand-picked list:
+For each client input type, [click coverage](../tests/player-sdk-click-coverage.test.cjs)
+checks for a builder or a documented exclusion. Use a typed `sdk.write` method first.
+Session traffic and administrative messages fall outside normal gameplay.
 
-- **Every client message.** `sdk.send(message)` accepts any player-input type
-  `decodeClientPackets` produces (`widget_action`, `widget_target`, `widget_drag`,
-  `world_entity_option`, `set_heading`, `dialogue_input`, `clan_channel_action`,
-  `friends_chat_action`, `emote`, `int_setting`, `plugin_message`, ...). The typed `send*`
-  methods are shorthands over it. Session plumbing (`login`, `handshake`, `hello`, `ping`,
-  `raw`, `character_*`, `logout` is `sdk.logout()`) is not exposed.
-- **Everything the client is told.** State is a mirror of what `PacketSender` sends this
-  player, recorded per player as the MCP's `track` already does for varbits, varps and
-  interfaces, extended to all of it:
-  - interfaces: what is open where, widget text, hidden/shown, item containers shown in
-    widgets (a raid party list, a reward chest, a shop);
-  - varps and varbits, so any state the UI shows is readable;
-  - chatbox: dialogue pages and options, number/text/name input prompts, game messages, chat;
-  - world: NPCs and players with their animations, overhead prayers, hitsplats and health
-    bars, spot graphics, projectiles, map objects, ground items, world entities (boats),
-    hint arrows;
-  - plugin messages the server sends to the client's own UI.
-- **A coverage test.** It fails when `decodeClientPackets` gains a player-input type that
-  `sdk.send` does not accept or document, or `PacketSender` gains an output that state
-  does not mirror. New content therefore can't silently fall outside the SDK.
+For outputs, [mirror coverage](../tests/player-sdk-mirror-coverage.test.cjs) checks sender
+classification and decoder coverage. [Packet round trips](../tests/player-sdk-packet-roundtrip.test.cjs)
+exercise sample calls on the real sender. Some samples permit no emitted frame or no visible
+change. A changed snapshot alone cannot establish that a field has the right value.
+For a new read, assert the value decoded from the packet, including its replacement or removal.
+See [known gaps](#what-is-left-no-open-debt-the-remaining-server-reads-and-their-reasons).
 
-Boss mechanics (dodging a projectile, stepping off a graphic, switching prayer on an
-animation) need the combat visuals above, which is why they are part of state and not left
-to a later PR.
+### `sdk.actions` grows with content
 
-### `bot` grows with content
-
-`bot` is convenience and is never "done". It starts with the rs-sdk set and gains domain
-modules as scripts need them, each built only on `sdk`:
-
-| Module | Examples |
-| --- | --- |
-| `bot.sailing` | board, take the helm, set heading, sail to, dock |
-| `bot.party` | open a raid or minigame party board, create, join by leader, leave, ready up |
-| `bot.teleports` | spells, jewellery with sub-options, tablets |
-| `bot.interfaces` | click a widget by text, Make-X menus, number/text prompts |
-| `bot.social` | clan chat, friends chat, join a channel |
-| `bot.minigames.*`, `bot.quests.*` | per activity, added when a script needs it |
-
-A script can always drop to `sdk` for something no module covers yet.
+Start with the [existing actions](../plugins/player-sdk/API.md). Compose them in a script
+when the sequence belongs to that activity. For a reusable interaction, extend the closest
+existing action first and test the result a player can observe.
 
 ### Where it can still be hard
 
-- **Interfaces driven by the real client's own scripts (CS2).** Some UIs work out in the
-  client what to send. A script has to send the same result itself, which needs that
-  knowledge in a `bot` module; nothing on the server is missing.
+- **Interfaces.** A widget click can depend on the displayed item, child index and option.
+  Check the visible widget state before sending the click and verify the resulting state.
 - **Transports the table doesn't have.** `walkTo` knows the transports in
   `plugins/agent/data/transports.json` (imported from the live game) and closed doors on the
   map; a way only through something else needs the script to click it itself.
@@ -237,30 +213,25 @@ client.
 
 - **Players with a connection** (a browser, or an MCP `login` headless client): unchanged.
   This is `dispatchClientMessages` today, so the browser keeps rendering everything.
-- **Bots:** `BotPlayerSession` has no input handling. The one core change is to move the
-  turn queue and `dispatch` out of `ClientConnection` into a small input pipeline that both a
-  real connection and a bot session use, and to register bots with it, so
-  `dispatchClientMessages` works for bots too. Bots still send nothing to a client.
-  Following rule 1, this is the generic core hook; nothing bot-specific goes into core.
-
-A message sent during a tick is handled on the player's next turn, as a click would be.
-Tick-driven bot code has to expect that one-tick delay.
+- **Bots** use the connection's turn queue through `bindBotPlayer`. A click submitted before
+  the player's turn can be processed that tick. Read the result on a later update or use a
+  composed action that waits for evidence. A watched bot receives frames for its SDK mirror.
 
 ## Who uses which layer
 
-| Caller | Layer | Style |
-| --- | --- | --- |
-| Agent MCP: new `execute_code` tool | `bot` and `sdk` | An async script, as in rs-sdk |
-| Agent MCP: existing player tools | `actions` / `sdk` | Same tool names, inputs and outputs, rebuilt on the SDK |
-| Bot scripts, `tasks` or `run` style | `actions` and `sdk` | Async (see [Bot script framework](#bot-script-framework)) |
-| Bot scripts, `tick` style (PvP) | `sdk` | A synchronous `tick` per game tick: read state, send clicks |
+| Caller | Access |
+| --- | --- |
+| Trusted agent code | The client groups plus `sdk.admin` and `sdk.plan` |
+| Saved script | The client groups and a model facade whose calls require a grant |
+| Draft script | The four client groups |
+| Sandboxed code | The isolate's restricted API |
 
 ### `execute_code`
 
-Runs agent-written JS with `actions`, `sdk` and `params` in scope for one named player, as rs-sdk's
-does: one execution per player (a new call cancels the running one), a time limit, captured
-`console.log`, and a result of `{ ok, result, logs, error, elapsedMs, world }`. It only exists
-when `AGENT_MCP=1`, on the localhost-only MCP port, the same trust as today's `command` tool.
+Run an async function body with `sdk`, `log`, `params` and `state` in scope.
+Use `await sdk.actions.walkTo(x, y)` for a composed action and `log(value)` for captured
+output. Starting a new main execution for the player supersedes the previous one.
+See [testing](agents/testing.md) for the worktree MCP and execution status.
 
 One code runner serves both callers, in two modes:
 
@@ -268,9 +239,9 @@ One code runner serves both callers, in two modes:
   does not need to be here.
 - **Sandboxed** (`execute_code` with `sandboxed: true`: code that is not trusted):
   a separate V8 isolate (`isolated-vm`, `plugins/player-sdk/Sandbox.PlayerSdk.js`) with only `sdk`,
-  `bot`, `log`, `params` and `state`: no `require`, no files, no network, no timers, no access
+  `log`, `params` and `state`: no `require`, no files, no network, no timers, no access
   to the server's objects. Memory is capped (64 MB), a synchronous loop is cut off after
-  250 ms, and stopping the run disposes of the isolate. `sdk` and `bot` calls cross into the
+  250 ms, and stopping the run disposes of the isolate. SDK calls cross into the
   server as copied JSON and are answered for that one bot only; a predicate
   (`waitForCondition(s => ...)`) is called back inside the isolate.
 
@@ -427,94 +398,39 @@ registered as a plugin, runnable by the bot runtime and by the MCP.
 
 ### A script is a plugin
 
-Each script is its own plugin file, so it is enabled, disabled, reloaded and marked
-`members: true` (rule 6) like any other content:
-
-```
-server/plugins/bots/bot-scripts/
-  OakChopper.plugin.js
-  VarrockGuardTrainer.plugin.js
-  EdgevillePker.plugin.js
-```
-
-```js
-const { defineBotScript } = require("../../player-sdk/Script.PlayerSdk");
-
-const oakChopper = defineBotScript({
-  id: "oak_chopper",
-  name: "Oak chopper",
-  capacity: 20,
-  setup: { location: { x: 3166, y: 3416, z: 0 }, equipment: ["Rune axe"] },
-  tasks: [
-    { name: "bank logs", when: ({ sdk }) => sdk.getInventory().length >= 28, run: bankLogs },
-    { name: "chop", when: () => true, run: chopOak },
-  ],
-});
-
-async function bankLogs({ bot }) {
-  await sdk.actions.openBank();
-  await sdk.actions.depositItem(/logs/i, -1);
-}
-
-async function chopOak({ bot }) {
-  await sdk.actions.chopTree(/^oak$/i);
-}
-
-module.exports = {
-  name: "OakChopper",
-  register(api) {
-    api.onCustomEvent("sdk:collect-scripts", ({ registerScript }) => registerScript(oakChopper));
-  },
-};
-```
-
-`register` stays attach-only (rule 3); the script is a module-level constant. Registration
-goes through a custom event (rule 5): `sdk:collect-scripts`.
+Use the [quick start](agents/bot-scripts.md#quick-start-one-script-end-to-end) for a complete
+plugin and solo plan. For a real example, compare [GatherScript](../plugins/bots/bot-scripts/GatherScript.plugin.js)
+with [gather_solo](../plugins/bots/plans/solo/gather_solo.json). A named handler for
+`sdk:collect-scripts` calls `event.register(definition)`. The plugin's `register` only attaches hooks.
 
 ### `defineBotScript` fields
 
-| Field | Required | What it is |
-| --- | --- | --- |
-| `id`, `name` | yes | Unique id (lowercase, `_`) and the name shown in the bots panel |
-| `members` | no | Members-only script; skipped on free-to-play worlds |
-| `capacity` | no | How many bots may run it at once (default 20) |
-| `setup` | no | The account a deployed bot starts with: an account setup (above), or a function of the resolved params that returns one, applied before the script starts and before a deployment's own setup; not an SDK action, since no player can do it |
-| One of `tasks`, `run`, `tick` | yes | The behaviour, in one of the three styles below |
-| `onStart`, `onStop` | no | Lifecycle hooks, given the script's context |
-| `pvpEngine` | no | Its bots spawn as PvP bots (a profile, kit and hotspot drawn, the kit worn) |
-| `progress(server)` | no | For a script deployed as a routine: given the bot's `sdk`, true when the bot is getting somewhere without moving, gaining or losing anything (a fight, for `pvp_fighter`), so the routine's stall check leaves it running |
-| `onParams(ctx, changed, previous)` | no | Opt in to live parameter changes: when a plan changes the running script's arguments (`bot_plan params`, `update` with `applyToRuns`, `sdk.plan.setParams`, the agent MCP), `ctx.params` is updated in place and this is told which keys changed; the script keeps running, no restart. `liveParams: true` opts in without a hook (the script re-reads `ctx.params` each turn). Without either the script starts again with the new parameters; `restart: true` forces that. See [bot-scripts](agents/bot-scripts.md#how-a-plan-talks-to-a-running-script) |
-| `on` | no | Event handlers: `death`, `chat`, `privateMessage`, `tradeRequest`, `attacked`, `levelUp` |
+A definition needs an `id`, a display `name` and exactly one of the four styles below.
+Declare inputs in `params`. Keep category, count, starting location, account setup and
+persistence in the plan. The [script validator](../plugins/player-sdk/Script.PlayerSdk.js)
+rejects script-level `setup`. Members-only content declares `members: true`.
 
-### Three styles, one runtime
+### Four styles, one runtime
 
-1. **`tasks`** (the default for most scripts): an ordered list of `{ name, when, run }`. Each
-   loop the runtime runs the first task whose `when` is true, then checks again. This is the
-   standard RSPS/botting "task script" pattern. It keeps scripts small, and the bots panel
-   and logs can show which task a bot is on.
-2. **`run`**: one async function for scripts that are easier as a straight sequence, like a
-   quest or a one-off errand. It is exactly what `execute_code` runs.
-3. **`tick`**: a function called once per game tick, for reaction-critical bots (PvP). Deployed
-   as a routine it runs inside the bot's turn, with an immediate SDK: clicks act at once and
-   their result can be read in the same tick (see PvP bots). It should not await; a tick that
-   returns a promise holds the next turn until it settles. Return `"stop"` to end.
+| Style | When to use it |
+| --- | --- |
+| `tasks` | Recheck an ordered list and run the first matching task. Use this for loops like gathering and banking. |
+| `run` | Perform an async sequence. Check the result of each action before continuing. |
+| `tick` | React to each update. Clicks queue for the player's turn. A pending promise delays the next tick callback. |
+| `next` | A director chooses the next child script and its parameters, or ends the sequence. |
 
-All three get the same context: `{ actions, sdk, state, signal, log, args }`. `state` is a plain
-object the script keeps between calls; `signal` is aborted when the bot is stopped, killed
-or logged out; `log` writes to the server log and the run's status.
+The normal script context includes `sdk`, `log`, `state`, `params`, `script` and `runScript`.
+A director's `next` receives the player name, parameters, state, previous selection and time.
+Use `onStart` and `onStop` for lifecycle hooks. See the
+[guide to live parameters](agents/bot-scripts.md#how-a-plan-talks-to-a-running-script)
+for `onParams` and `liveParams`. Check the reported `applied` value when testing a change.
+A restart can also pick up the new value.
 
 ### What the runtime standardizes
 
-So scripts don't each reinvent it:
-
-- **Start and stop:** spawning, applying `setup`, starting the script, stopping it on
-  `signal`, cleaning up on logout.
-- **Errors:** a task or `run` that throws is logged with the task name; the bot backs off and
-  retries (the existing `failureCooldownMs` behaviour) instead of the error escaping.
-- **Stuck detection:** a bot that hasn't moved, gained XP or changed inventory for a set time
-  is reported and restarted at its current task.
-- **Blocking UI:** level-up dialogs are dismissed before every `bot` call, as in rs-sdk.
-- **Status:** current task, last result and errors, kept on the bot (`list_bots`, `::bot list`).
+The bot host starts the script and tracks its progress, failures and retries.
+Use `list_bots` to inspect a deployed bot and `execution_status` for a player run.
+Test a script's cancellation and restart as well as its successful path.
 
 ### Running scripts from the MCP
 
@@ -561,8 +477,8 @@ states and entries, and nothing else. The engine reads the game only through `sd
 
 **SDK only.** A bot script requires nothing but other bot scripts, the SDK (`plugins/player-sdk/`) and
 Node built-ins: no game classes, no `api.core`. Players and NPCs reach it
-as handles, opaque values only `sdk` reads (`sdk.hitpoints(handle)`,
-`sdk.target(handle)`). `tests/bot-scripts-sdk-only.test.cjs` holds every script to that.
+as handles, opaque values only `sdk` reads (`sdk.read.hitpoints(handle)`,
+`sdk.read.target(handle)`). `tests/bot-scripts-sdk-only.test.cjs` holds every script to that.
 Code outside the scripts that writes the engine's state (a minigame naming a bot's target) stores
 a handle (`ClientQueries.handleOf(player)`).
 
@@ -571,7 +487,7 @@ a handle (`ClientQueries.handleOf(player)`).
 or NPC, a spell on a player, the spec bar, the autocast selector, the run and auto-retaliate
 settings. A bot running `pvp_fighter` clicks through its script's SDK; the host's support turn
 (eating when hit, on any script) clicks through the bot's own client SDK
-(`sdk.client(handle)`).
+(`sdk.read.client(handle)`).
 
 **Clicks wait for the turn, as a client's do.** A tick script runs in the bot's tick slot (the BotScripts host calls `tick`
 itself, before the players' turns); its clicks queue and are acted on at the bot's turn in the same tick, and it sees their result in
@@ -602,6 +518,8 @@ counts.
 | `gather` | chops, mines or fishes what is named, banks or drops when full | `target`, `whenFull`, `keep` |
 | `walk_to` | walks to a tile (transports, doors, the long-route planner) | `tile`, `tolerance` |
 | `roam` | hangs around a place: short walks and pauses | `area`, `radius`, `pause` |
+| `combo` | runs a sequence of scripts | `steps`, `loop` |
+| `llm_chat` | replies to nearby public chat when granted a model | `persona`, `pause` |
 | `stress_test` | steps about, chats and emotes (load for the player updates; the `--stressTest` flag) | `radius` |
 
 `pvp_fighter`, `pest_control`, `castle_wars`, `soul_wars`, `last_man_standing` and `bounty_hunter`
@@ -645,7 +563,7 @@ Every `sdk` method lives in exactly one of these four namespaces (`API.md` lists
 | **Raw** | **`sdk.read.*`**: what the server sent the client (`packets`), the cache and map (`static`), the script's own notes (`own`) | **`sdk.write.*`**: one client message each |
 | **Derived** | **`sdk.queries.*`**: reads plus the game's rules (`canAttack`, `bestTool`, a route) | **`sdk.actions.*`**: writes and waits composed |
 
-**Dependencies point one way:** actions use queries, reads and writes; queries use only reads (and other queries); a read calls no write; a write sends one client message (the named exceptions are the Withdraw-X / Deposit-X typed amount and the autocast selector, in `tests/player-sdk-groups.test.cjs`). The old flat names (`sdk.getInventory`, `sdk.sendUseItem`, `actions.walkTo`, `sdk.waitForTicks`) are gone for scripts: a script that names one gets an error pointing at the new name. Dropping the `send` prefix is the rule for writes (`sendUseItem` is `sdk.write.useItem`); `send` and `sendNow` keep their names; the waits are `sdk.actions.waitForTicks` and `sdk.actions.wait(n)`.
+**Dependencies point one way:** actions use queries, reads and writes; queries use only reads (and other queries); a read calls no write; a write sends one client message (the named exceptions are the Withdraw-X / Deposit-X typed amount and the autocast selector, in `tests/player-sdk-groups.test.cjs`). The old flat names (`sdk.getInventory`, `sdk.sendUseItem`, `actions.walkTo`, `sdk.waitForTicks`) are gone for scripts: a script that names one gets an error pointing at the new name. Dropping the `send` prefix is the rule for writes (`sendUseItem` is `sdk.write.useItem`); the generic sender is `sdk.write.send`; the waits are `sdk.actions.waitForTicks` and `sdk.actions.wait(n)`.
 
 A read's source is in `READ_SOURCES` (`Reads.PlayerSdk.js`). Reads of other players and NPCs come from the client scene
 (`ClientScene.PlayerSdk.js`): only what is in view, only what a client draws. The `server` category is empty and stays empty.
@@ -687,13 +605,13 @@ cache answers any read. How that is built:
   `componentId("bank:items")`. The cache holds names, not widget geometry or default text; the client draws geometry from its own cache, which a script
   does not need.
 - **Clicks on any widget:** `sendClickComponent`, `sendClickComponentWithOption`, `sendClickInterfaceOption`, `sendWidgetDrag`, `sendLocalTrigger` and
-  the other click builders; `sdk.send(message)` is the generic fallback.
+  the other click builders; `sdk.write.send(message)` is the generic fallback.
 
 Limit: the model starts when a player is first tracked, so an interface opened before that is unknown. Bots are tracked from login.
 
-## `sdk.objectSites`: where things are on the world map
+## `sdk.read.objectSites`: where things are on the world map
 
-A player looks up where things are on the wiki's map, so `sdk.objectSites({ name, near, radius, limit })` returns
+A player looks up where things are on the wiki's map, so `sdk.read.objectSites({ name, near, radius, limit })` returns
 `{ name, id, x, y, z }` for every placement of an object of that name anywhere in the world (nearest first with `near`):
 banks, anvils, ranges, altars. It is static placement read from the server's own map, so it is always current.
 
@@ -701,7 +619,7 @@ banks, anvils, ranges, altars. It is static placement read from the server's own
 
 ## Coverage of the write side (clicks)
 
-Every message a client can send in play has a click in the SDK, or a named reason it has none: `tests/player-sdk-click-coverage.test.cjs` fails on a new `ClientMessage` type (`ClientProtocol.ts`) that is neither built in `plugins/player-sdk` nor listed there with its reason (session messages, admin-only teleports, messages that share a server handler with a click we have). The generic fallback is `sdk.send(message)`.
+Every message a client can send in play has a click in the SDK, or a named reason it has none: `tests/player-sdk-click-coverage.test.cjs` fails on a new `ClientMessage` type (`ClientProtocol.ts`) that is neither built in `plugins/player-sdk` nor listed there with its reason (session messages, admin-only teleports, messages that share a server handler with a click we have). The generic fallback is `sdk.write.send(message)`.
 
 ## File layout: one place per kind
 
@@ -866,11 +784,15 @@ a ceiling only goes down, and the files a script's reads go through hold none of
 
 ## The final audit
 
-`node scripts/player-sdk-audit.cjs <file>` checks every method of the six namespaces against the rules and writes the verdict table (method, namespace, `fits` / `open` / `misfit`, fix or blocker); `tests/player-sdk-audit.test.cjs` fails on any misfit. It checks, per method body: a read sends nothing and is not derived from a query, an action or a write; a query does not click, wait or call an action; a write calls no query or action and sends a message (or says it sends nothing); only `sdk.admin` and `sdk.plan` reach the orchestrator; a read's reason names the source `READ_SOURCES` records (so a reason whose source or namespace no longer matches the code fails, proved by delete-one drills in the test); an admin reason says why only the server knows it. No method is open: the audit's server kinds are the debt test's, and a body that answers the own player from the mirror before any server branch (the agent MCP's and the plan's) fits; `OPEN` in the test is empty, so a new server read in a script's path fails it. The audit found no misfit among the 409 methods; `read.setAttribute` is the one client write kept under `read` on purpose (a script's own notes under `script:` keys only, `Reads.PlayerSdk.js`).
+`node scripts/player-sdk-audit.cjs <file>` checks every method of the six namespaces against the rules and writes the verdict table (method, namespace, `fits` / `open` / `misfit`, fix or blocker); `tests/player-sdk-audit.test.cjs` fails on any misfit. It checks, per method body: a read sends nothing and is not derived from a query, an action or a write; a query does not click, wait or call an action; a write calls no query or action and sends a message (or says it sends nothing); only `sdk.admin` and `sdk.plan` reach the orchestrator; a read's reason names the source `READ_SOURCES` records (so a reason whose source or namespace no longer matches the code fails, proved by delete-one drills in the test); an admin reason says why only the server knows it. No method is open: the audit's server kinds are the debt test's, and a body that answers the own player from the mirror before any server branch (the agent MCP's and the plan's) fits; `OPEN` in the test is empty, so a new server read in a script's path fails it. Run the audit for current counts. `read.setAttribute` is the one client write kept under `read` on purpose (a script's own notes under `script:` keys only, `Reads.PlayerSdk.js`).
 
 ## Coverage drift report
 
-`node scripts/player-sdk-coverage.cjs` prints how much of the client's packet and click surface the SDK covers (state packets round-tripped through the real `PacketSender` and the mirror, client message types with a click, cache readers smoke-tested, each exclusion with a named reason) and exits non-zero on any gap. It runs `player-sdk-mirror-coverage`, `player-sdk-packet-roundtrip`, `player-sdk-click-coverage`, `player-sdk-cache-smoke`, `player-sdk-groups`, `player-sdk-read-sources`, `player-sdk-no-server-reads` and `player-sdk-api`.
+From `server/` after a build, `node scripts/player-sdk-coverage.cjs` reports sampled
+state methods, click builders, exclusions and cache readers. It runs its own set of tests
+and exits nonzero when a guard fails. Run it separately from a full suite. For the exact
+file list see [the coverage script](../scripts/player-sdk-coverage.cjs). Check the
+[handoff](player-sdk-handoff.md) for the broader runtime and plan checks.
 
 ## Known test failures, and whose they are
 

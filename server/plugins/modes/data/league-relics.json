@@ -189,16 +189,16 @@
         "MITHRIL_ORE": "MITHRIL_BAR", "ADAMANTITE_ORE": "ADAMANTITE_BAR", "RUNITE_ORE": "RUNITE_BAR",
         "PERFECT_GOLD_ORE": "PERFECT_GOLD_BAR", "BUCKET_OF_SAND": "MOLTEN_GLASS"
       },
-      "modes": ["smelt and cut", "smelt", "cut", "off"], "modeText": { "smelt and cut": "smelt the ore and cut the gems you mine", "smelt": "smelt the ore you mine", "cut": "cut the gems you mine", "off": "leave what you mine as it is" }
+      "toggleLines": {"smelt and cut": "Your Echo pickaxe will smelt ores into bars and cut gems automatically when mined.", "off": "Your Echo pickaxe will no longer smelt ores into bars and cut gems automatically when mined."}, "_toggleLines": "rsprox Raging Echoes 543 ticks 394 and 403 (harpoon), Grid Master 3275 ticks 2452 and 2456 and 3278 tick 1030 (pickaxe, axe); the other modes keep the data's wording (ours)", "modes": ["smelt and cut", "off"]
     },
     "lumberjack": {
       "league": 5, "key": "lumberjack", "tool": "ECHO_AXE", "toolName": "Echo axe", "secondChance": 0.5,
-      "modes": ["burn", "fletch", "off"], "modeText": { "burn": "burn the logs you chop", "fletch": "fletch the logs you chop into arrow shafts", "off": "leave the logs as they are" }
+      "toggleLines": {"burn": "Your Echo axe will now burn logs when woodcutting.", "fletch": "Your Echo axe will now fletch logs into arrowshafts when woodcutting.", "off": "Your Echo axe will no longer burn or fletch logs when woodcutting."}, "_toggleLines": "the axe's fletch line is the Wiki's Transcript:Echo axe (\"Make arrow shafts.\"), whose other two lines match the recordings; rsprox Raging Echoes 543 ticks 394 and 403 (harpoon), Grid Master 3275 ticks 2452 and 2456 and 3278 tick 1030 (pickaxe, axe); the other modes keep the data's wording (ours)", "modes": ["burn", "fletch", "off"], "modeText": { "burn": "burn the logs you chop", "fletch": "fletch the logs you chop into arrow shafts", "off": "leave the logs as they are" }
     },
     "animalWrangler": {
       "league": 5, "key": "animal-wrangler", "tool": "ECHO_HARPOON", "toolName": "Echo harpoon", "harpoonBonus": 135, "secondChance": 0.5, "cookChance": 0.5, "ticksFaster": 1,
       "unbanked": ["RAW_KARAMBWANJI"], "uncooked": ["BIG_SHARK", "BIG_SWORDFISH", "BIG_BASS"], "boxTrapMultiplier": 2, "boxTrapLureTicks": 2,
-      "modes": ["cook", "off"], "modeText": { "cook": "cook half of what you catch", "off": "leave your catch raw" }
+      "toggleLines": {"cook": "Your Echo harpoon will cook fish automatically.", "off": "Your Echo harpoon will no longer cook fish automatically."}, "_toggleLines": "rsprox Raging Echoes 543 ticks 394 and 403 (harpoon), Grid Master 3275 ticks 2452 and 2456 and 3278 tick 1030 (pickaxe, axe); the other modes keep the data's wording (ours)", "modes": ["cook", "off"], "modeText": { "cook": "cook half of what you catch", "off": "leave your catch raw" }
     },
     "cornerCutter": { "league": 5, "key": "corner-cutter", "lapCount": 2, "lapXpMultiplier": 1.25, "markCoins": 10000, "doubled": 2, "courseItems": { "prifddinas": "CRYSTAL_SHARD", "agility-pyramid": "PYRAMID_TOP" }, "minigames": ["hallowed-sepulchre", "brimhaven-vouchers"], "greaves": 50002, "runXpBase": 10, "_runXpBase": "Grid Master (Wiki, Sage's greaves): 10 + floor(level * 2/3).", "runXp": { "4": [2, 3], "5": [66, 100] }, "_runXp": "Per league, as a fraction of the Agility level: Wiki 'Trickster' (2/3rds) and 'Sage's greaves' (Floor(level*0.66) in Raging Echoes). Remaining: Trailblazer Reloaded has no Sage here, so its greaves cannot be reclaimed once lost.", "runXpTicks": 10, "runStepTiles": 2 },
     "dodgyDeals": { "league": 5, "key": "dodgy-deals", "pouchLimitMultiplier": 3, "radius": 5 },

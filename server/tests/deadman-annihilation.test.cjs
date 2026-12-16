@@ -57,3 +57,25 @@ test("Annihilation protects for 1 hour and guards its own zones, Tempoross, Wint
   PM.emitCustomEvent("deadman:protection", query);
   assert.ok(query.remainingMilliseconds > 59 * 60 * 1000 && query.remainingMilliseconds <= 60 * 60 * 1000, String(query.remainingMilliseconds));
 });
+
+test("Annihilation also closes Pest Control, Temple Trekking, library turn-ins and pickpocketing in safezones", (t) => {
+  const p = character(t);
+  const sent = [];
+  p.sendMessage = (m) => sent.push(m);
+  const npc = (name, npcId, ops = ["Talk-to"]) => {
+    const event = { player: p, npc: { getDefinition: () => ({ getName: () => name }) }, definition: { getName: () => name, getInteractions: () => ops }, npcId, npcIndex: 1, clickType: 1, location: { x: 3200, y: 3200, z: 0 }, handled: false };
+    PM.emitNpcInteraction(event);
+    return sent.splice(0);
+  };
+  const refusal = ["That isn't available on this world."];
+  const follower = require("../plugins/minigames/data/temple-trekking.json").followers[0].id;
+  assert.deepEqual(npc("Follower", follower), refusal);
+  assert.deepEqual(npc("Villia", 1), refusal);
+  const boat = { player: p, objectId: core.ObjectIdentifiers.GANGPLANK_27, clickType: 1, handled: false, location: { x: 3200, y: 3200, z: 0 }, definition: { getName: () => "Gangplank", getInteractions: () => ["Cross"] }, object: { getId: () => core.ObjectIdentifiers.GANGPLANK_27, getLocation: () => ({ x: 3200, y: 3200, z: 0 }) } };
+  PM.emitObjectInteraction(boat);
+  assert.deepEqual(sent.splice(0), refusal);
+  p.setLocation(new core.Location(3220, 3220, 0));
+  assert.deepEqual(npc("Man", 1, ["Pickpocket"]), ["You can't pickpocket whilst in a guarded area, it's guarded!"]);
+  p.setLocation(new core.Location(3100, 3500, 0));
+  assert.ok(!npc("Man", 1, ["Pickpocket"]).some((m) => m.includes("guarded")));
+});

@@ -6,6 +6,6 @@
     "reborn": { "name": "Deadman: Reborn", "protectionHours": 0.25, "units": ["WorldType", "Preparation"] },
     "apocalypse": { "name": "Deadman: Apocalypse", "protectionHours": 1, "units": ["WorldType", "Preparation"] },
     "armageddon": { "name": "Deadman: Armageddon", "protectionHours": 1, "units": ["WorldType", "Preparation"] },
-    "annihilation": { "name": "Deadman: Annihilation", "protectionHours": 1, "zones": "guarded-zones-annihilation.json", "fallbackGuards": [6582, 11203], "units": ["WorldType", "Preparation", "Closed", "Features", "Consume", "Rules", "Guards"] }
+    "annihilation": { "name": "Deadman: Annihilation", "protectionHours": 1, "zones": "guarded-zones-annihilation.json", "fallbackGuards": [6582, 11203], "closed": ["pest-control", "temple-trekking", "arceuus-library"], "pickpocketClosedInGuardedZones": true, "units": ["WorldType", "Preparation", "Closed", "Features", "Consume", "Rules", "Guards"] }
   }
 }

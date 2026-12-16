@@ -13,7 +13,12 @@ export type WidgetTransmitProcessorDeps = {
     getCs2Vm: () => Cs2Vm | undefined;
     queueScriptEvent: (event: ScriptEvent, priority: number) => void;
     executeScriptListener: (widget: any, listener: any[]) => void;
+    /** Whether the last scene is still on screen while the player's new one builds (SceneFrameHold). */
+    isSceneHeld?: () => boolean;
 };
+
+/** fade_overlay, the screen fade. Its timer takes one step of the fade each time it runs. */
+const FADE_OVERLAY_GROUP = 174;
 
 /**
  * Timer scripts that rebuild a box at the mouse: 4725, the enhanced client's mouseover text
@@ -93,7 +98,11 @@ export class WidgetTransmitProcessor {
         this.mouseFollowingTimers.clear();
         const widgetManager = this.deps.getWidgetManager();
         if (!widgetManager || widgetManager.rootInterface === -1) return;
+        // OSRS runs no interface timers while it loads a map, so a fade in waits for the new place.
+        // Here the map builds while the client runs on, and the fade would lift on the old one.
+        const sceneHeld = this.deps.isSceneHeld?.() === true;
         for (const node of widgetManager.getActiveTimerWidgets()) {
+            if (sceneHeld && node.uid >>> 16 === FADE_OVERLAY_GROUP) continue;
             const event = createTimerEvent(node);
             if (event) {
                 this.deps.queueScriptEvent(event, 1);

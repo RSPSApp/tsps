@@ -27,6 +27,16 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
   back aboard, away from the wreck.
 - **fixed** Only lowering the sails counted as arriving. Letting go of the helm at the wreck didn't,
   and the hook then said to sail there. Stage 12 was stuck if the explanation was interrupted.
+- **fixed** Cutscenes: the fade hid the push and lifted before the player lay on the beach; the beach
+  showed again on the way to the pub and the walk there was missing; the sets ended in black; boarding,
+  the shipyard trip and Old Grog's exit moved people in view. All on live's ticks now (below).
+- **fixed** The client lifted a fade on the old place while the new map was still building ("Loading -
+  please wait"). Every faded teleport had this. The fade now waits, as live's does.
+- **fixed** Walking away during one of Jim's two camera shots left the camera there.
+- **open** The ship can appear a moment after the screen fades in on boarding: the client builds it apart
+  from the map. Seen in a slow software-rendered client.
+- **open** The client has no packet to hide object menus (live's `hidelocops`) during Jim's shots; NPC
+  and item menus are hidden.
 - **open** The client draws the deck without its players and NPCs for one frame shortly after the sails
   are set and after the helm is let go. The ship itself stays. Seen in a 10 fps clip; cause not traced.
 - **open** Live sends "You trim the sails, ..." on the spam channel; Sailing sends it as a game
@@ -132,6 +142,18 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
   the materials required to build the cargo hold." is a game message, then Jim's line.
 - **Shipyard visit**: fade, Junior Jim (14973) at 2083,2724; the portal's Exit at stage 30 fades back
   to the docks and Jim carries on from "Okay, looks like that's you all sorted, mate".
+- **Cutscene ticks** (1001910, 1001955, 1002185, 1002482; fades are `fade_overlay` cycles):
+  - boarding: 0 fade out (15), 1 aboard, 2 fade in, 3 Will speaks.
+  - Deploy: 0 fade out (50), 2 the set, 3 camera, 4 fade in, 6 "Right then, let's give this a go".
+    The player walks up to Will on "What do you make of these?".
+  - the push: 0 the push (13083, 13084), 1 fade out and silence, 7 the shore, 8 lying down (10044) and
+    the camera, 11 fade in (80), 12 getting up (8328), 14 "Eugh...".
+  - to the pub: four steps from tick 0, 2 fade out, 4 the landing at 3049,2970, 6 fade in, two steps to
+    3050,2968, then Steve.
+  - to the shipyard: 0 fade out (15), 1 there, 2 fade in, 3 Jim speaks.
+  - Old Grog: 0 fade out and minimap off, 3 gone, 4 fade in and the box's continue.
+  - During the salvage scene and Jim's shots `fov_clamp` (varbit 4606) is 3 and 4, and NPC and item menus
+    are hidden.
 - **Item boxes**: the cup (shown, given), saw, hammer, log book (31985: given, updated), crate
   (picked up, delivered), and Jim's tutorials: shipwright icon 32916, port task board 32913 with
   camera 3063,2985,640 to 3058,2986,280 and an arrow at 3058,2986 centre 140, log 31986 with camera
@@ -143,6 +165,13 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
   at the delivery (100 XP) and level 5 at completion (Wiki: 300 XP).
 
 ## Runs
+
+### 2026-12-16 · agent · claude-fable-5-2 (cutscenes)
+
+- **Scope:** the cutscenes, on `fix/pandemonium-cutscenes`, recorded in the vision client at about 4 fps
+  and compared with the rev 242 recordings.
+- **Result:** Deploy to the pub, the shipyard trip, Old Grog, Jim's two shots and boarding.
+- **Not checked:** how smooth the fades are; 4 fps can't show it.
 
 ### 2026-12-16 · agent · claude-fable-5-2
 

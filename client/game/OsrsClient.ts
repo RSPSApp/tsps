@@ -1961,6 +1961,7 @@ export class OsrsClient {
                 this.queueScriptEvent(event, (priority ?? 0) as 0 | 1 | 2),
             executeScriptListener: (widget, listener) =>
                 this.executeScriptListener(widget, listener),
+            isSceneHeld: () => this.renderer?.sceneFrameHold?.isHolding === true,
         });
     }
 

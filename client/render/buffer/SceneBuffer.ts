@@ -17,6 +17,7 @@ import { LocAnimatedData } from "../loc/LocAnimatedData";
 import { LocAnimatedGroup } from "../loc/LocAnimatedGroup";
 import { SceneLocEntity } from "../loc/SceneLocEntity";
 import { VertexBuffer } from "./VertexBuffer";
+import { Int32IndexMap } from "../../common/utils/Int32IndexMap";
 import { hdGroundFaceMatches, type HdGroundObjectColor } from "../../game/plugins/hd/HdGroundObjectColors";
 import type { HdGroundMaterial } from "../../game/plugins/hd/HdGroundMaterials";
 import { HdGroundBlend, hdGroundFaceRecipe } from "../../game/plugins/hd/HdGroundBlend";
@@ -122,6 +123,21 @@ export type SceneFragment = {
     byteLength: number;
 };
 
+/**
+ * A chunk that buildChunk or appendFragment put in a SceneBuffer: where its geometry lies in that
+ * buffer, and what a stored fragment of it keeps besides the geometry.
+ */
+export type SceneChunk = {
+    vertexOffset: number;
+    vertexCount: number;
+    /** In index elements, not bytes. */
+    indexOffset: number;
+    indexCount: number;
+    usedTextureIds: number[];
+    /** One list per SCENE_COMMAND_LISTS entry: offsets relative to the chunk, placement metadata only, with bounds. */
+    commands: DrawCommand[][];
+};
+
 type GeometrySpan = { offset: number; elements: number };
 
 function hdRouteCommand(command: DrawCommand, route: number, span?: GeometrySpan): DrawCommand {
@@ -136,7 +152,9 @@ export class SceneBuffer {
     vertexBuf: VertexBuffer;
     indices: number[] = [];
     /** Faces with a conditional HD alpha pass or an authored reverse face, in index-buffer order. */
-    private readonly hdRoutedFaces: { index: number; blendSlot: number; backface: boolean }[] = [];
+    private hdRoutedFaces: { index: number; blendSlot: number; backface: boolean }[] = [];
+    /** Vertex dedup table of the chunk buildChunk is building, kept for the next chunk. */
+    private chunkVertexIndices?: Int32IndexMap;
 
     drawCommands: DrawCommand[] = [];
     drawCommandsAlpha: DrawCommand[] = [];
@@ -351,16 +369,54 @@ export class SceneBuffer {
     }
 
     /**
-     * A finished buffer kept apart from the one it was built in: its packed vertices, indices and
-     * draw commands (offsets relative to the fragment), ready for appendFragment to rebase.
-     * Draw commands carry their bounds, so a re-used fragment skips the geometry scan.
+     * Runs `build` (geometry for this buffer) as if into a fresh SceneBuffer, but writes straight after
+     * what this buffer holds: the chunk gets its own draw command lists, HD routed faces, texture set
+     * and vertex dedup, so its output is what a fresh buffer appended with appendFragment would give,
+     * without building, copying and copying again. Its commands then join this buffer's lists.
      */
-    toFragment(): SceneFragment {
-        const vertexBytes = this.vertexBuf.byteArray().slice();
-        const indices = Int32Array.from(this.indices);
-        const bounded = new Map<DrawCommand, DrawCommand>();
-        const commands = SCENE_COMMAND_LISTS.map((list) => this[list].map((command) => {
-            let copy = bounded.get(command);
+    *buildChunk(build: Generator<void>): Generator<void, SceneChunk> {
+        const outerLists = SCENE_COMMAND_LISTS.map((list) => this[list]);
+        const outerRouted = this.hdRoutedFaces, outerTextures = this.usedTextureIds;
+        const outerVertexIndices = this.vertexBuf.vertexIndices;
+        const vertexOffset = this.vertexCount(), indexOffset = this.indices.length;
+        const vertexIndices = this.chunkVertexIndices ??= new Int32IndexMap();
+        vertexIndices.clear();
+        for (const list of SCENE_COMMAND_LISTS) this[list] = [];
+        this.hdRoutedFaces = [];
+        this.usedTextureIds = new Set();
+        this.vertexBuf.vertexIndices = vertexIndices;
+        let lists: DrawCommand[][] = [], textures = this.usedTextureIds;
+        try {
+            yield* build;
+        } finally {
+            lists = SCENE_COMMAND_LISTS.map((list) => this[list]);
+            textures = this.usedTextureIds;
+            SCENE_COMMAND_LISTS.forEach((list, i) => { this[list] = outerLists[i]; });
+            this.hdRoutedFaces = outerRouted;
+            this.usedTextureIds = outerTextures;
+            this.vertexBuf.vertexIndices = outerVertexIndices;
+        }
+        SCENE_COMMAND_LISTS.forEach((list, i) => {
+            const target = this[list];
+            for (const command of lists[i]) target.push(command);
+        });
+        for (const texture of textures) this.usedTextureIds.add(texture);
+        return {
+            vertexOffset, vertexCount: this.vertexCount() - vertexOffset,
+            indexOffset, indexCount: this.indices.length - indexOffset,
+            usedTextureIds: Array.from(textures),
+            commands: this.placementCommands(lists, indexOffset * 4),
+        };
+    }
+
+    /**
+     * Copies of draw commands for a stored fragment, offsets made relative to `byteBase`. They carry
+     * their bounds, so a re-used fragment skips the geometry scan, and placement metadata only.
+     */
+    private placementCommands(lists: DrawCommand[][], byteBase: number): DrawCommand[][] {
+        const copies = new Map<DrawCommand, DrawCommand>();
+        return lists.map((list) => list.map((command) => {
+            let copy = copies.get(command);
             if (!copy) {
                 // Packing needs placement metadata, never the SceneModel's decoded model mesh.
                 const instances = command.instances.map((instance): ModelInfo => ({
@@ -371,24 +427,41 @@ export class SceneBuffer {
                     hdGroundColor: instance.hdGroundColor, hdFaceProfile: instance.hdFaceProfile,
                     doubleSided: instance.doubleSided,
                 }));
-                copy = { ...command, instances, bounds: command.bounds ?? (command.elements > 0
+                copy = { ...command, offset: command.offset - byteBase, instances, bounds: command.bounds ?? (command.elements > 0
                     ? this.geometryBounds(command.offset, command.elements) : undefined) };
-                bounded.set(command, copy);
+                copies.set(command, copy);
             }
             return copy;
         }));
-        return {
-            vertexBytes,
-            vertexCount: this.vertexCount(),
-            indices,
-            usedTextureIds: Array.from(this.usedTextureIds),
-            commands,
-            byteLength: vertexBytes.byteLength + indices.byteLength,
-        };
+    }
+
+    /**
+     * Fragments of consecutive chunks of this buffer, to keep after the buffer itself is handed off:
+     * one compact copy of their geometry, which every fragment views (indices stay as this buffer
+     * numbers them, with indexBase).
+     */
+    chunkFragments(chunks: readonly SceneChunk[]): SceneFragment[] {
+        if (chunks.length === 0) return [];
+        const stride = this.vertexBuf.stride, first = chunks[0], last = chunks[chunks.length - 1];
+        const vertexBytes = this.vertexBuf.bytes.slice(first.vertexOffset * stride, (last.vertexOffset + last.vertexCount) * stride);
+        const indices = new Int32Array(last.indexOffset + last.indexCount - first.indexOffset);
+        const source = this.indices, base = first.indexOffset;
+        for (let i = 0; i < indices.length; i++) indices[i] = source[base + i];
+        return chunks.map((chunk) => {
+            const vertexStart = (chunk.vertexOffset - first.vertexOffset) * stride, indexStart = chunk.indexOffset - base;
+            const fragmentVertices = vertexBytes.subarray(vertexStart, vertexStart + chunk.vertexCount * stride);
+            const fragmentIndices = indices.subarray(indexStart, indexStart + chunk.indexCount);
+            return {
+                vertexBytes: fragmentVertices, vertexCount: chunk.vertexCount,
+                indices: fragmentIndices, indexBase: chunk.vertexOffset,
+                usedTextureIds: chunk.usedTextureIds, commands: chunk.commands,
+                byteLength: fragmentVertices.byteLength + fragmentIndices.byteLength,
+            };
+        });
     }
 
     /** Adds a fragment after what this buffer holds, rebasing its indices and draw commands. */
-    appendFragment(fragment: SceneFragment): void {
+    appendFragment(fragment: SceneFragment): SceneChunk {
         const vertexOffset = this.vertexCount(), indexOffset = this.indexByteOffset();
         this.vertexBuf.ensureSize(fragment.vertexCount);
         this.vertexBuf.bytes.set(fragment.vertexBytes, this.vertexBuf.byteOffset());
@@ -408,6 +481,11 @@ export class SceneBuffer {
                 this[list].push(copy);
             }
         });
+        return {
+            vertexOffset, vertexCount: fragment.vertexCount,
+            indexOffset: indexOffset / 4, indexCount: source.length,
+            usedTextureIds: fragment.usedTextureIds, commands: fragment.commands,
+        };
     }
 
     appendFarScenery(far: SceneBuffer): void {

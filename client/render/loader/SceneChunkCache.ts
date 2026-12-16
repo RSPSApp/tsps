@@ -76,6 +76,18 @@ export class SceneChunkCache {
         }
     }
 
+    /** Whether a square of this many bytes could be stored at all. */
+    fits(bytes: number): boolean {
+        return bytes <= this.maxBytes;
+    }
+
+    /** Drops a square's chunks, as storing chunks too big to keep does. */
+    forget(squareId: number): void {
+        const previous = this.squares.get(squareId);
+        if (previous) this.bytes -= SceneChunkCache.size(previous);
+        this.squares.delete(squareId);
+    }
+
     clear(): void {
         this.squares.clear();
         this.bytes = 0;

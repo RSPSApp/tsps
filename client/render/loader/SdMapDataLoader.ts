@@ -50,6 +50,7 @@ import {
     ModelFace,
     ModelMergeGroup,
     SceneBuffer,
+    SceneChunk,
     SceneFragment,
     SceneModel,
     getModelFaces,
@@ -949,8 +950,8 @@ export function* addSceneModelsByChunk(
 
     const modelSignatures = new Map<Model, number>();
     const previous = cache.chunksOf(squareId);
-    const next = new Map<number, { signature: string; fragment: SceneFragment;
-        vertexByteOffset: number; vertexOffset: number; indexOffset: number }>();
+    const placed: { key: number; signature: string; chunk: SceneChunk }[] = [];
+    let signatureBytes = 0;
     for (const [key, models] of byChunk) {
         yield;
         const parts: string[] = [context];
@@ -971,18 +972,30 @@ export function* addSceneModelsByChunk(
             );
         }
         const signature = parts.join(";");
+        signatureBytes += signature.length * 2;
         const stored = previous?.get(key);
-        let fragment = stored?.signature === signature ? stored.fragment : undefined;
-        if (!fragment) {
-            const chunkBuf = new SceneBuffer(textureLoader, sceneBuf.textureIdIndexMap, 1024, false, sceneBuf.hdMaterials, sceneBuf.roofCutawayGeometry);
-            yield* addSceneModels(modelHashBuf, textureLoader, chunkBuf, models, minimizeDrawCalls);
-            fragment = chunkBuf.toFragment();
-        }
         // Animated geometry may already precede these chunks in the destination buffer.
-        next.set(key, { signature, fragment, vertexByteOffset: sceneBuf.vertexBuf.byteOffset(),
-            vertexOffset: sceneBuf.vertexCount(), indexOffset: sceneBuf.indices.length });
-        sceneBuf.appendFragment(fragment);
+        const chunk = stored?.signature === signature
+            ? sceneBuf.appendFragment(stored.fragment)
+            : yield* sceneBuf.buildChunk(addSceneModels(modelHashBuf, textureLoader, sceneBuf, models, minimizeDrawCalls));
+        placed.push({ key, signature, chunk });
     }
+    // The destination's own buffers keep growing and are handed off: keep one compact copy of the
+    // chunks for the next build, unless the cache would refuse it anyway.
+    const last = placed[placed.length - 1]?.chunk;
+    const geometryBytes = !last ? 0 : (last.vertexOffset + last.vertexCount - placed[0].chunk.vertexOffset) * sceneBuf.vertexBuf.stride +
+        (last.indexOffset + last.indexCount - placed[0].chunk.indexOffset) * 4;
+    if (!cache.fits(geometryBytes + signatureBytes)) {
+        cache.forget(squareId);
+        return;
+    }
+    const fragments = sceneBuf.chunkFragments(placed.map((entry) => entry.chunk));
+    const next = new Map<number, { signature: string; fragment: SceneFragment;
+        vertexByteOffset: number; vertexOffset: number; indexOffset: number }>();
+    placed.forEach(({ key, signature, chunk }, i) => next.set(key, {
+        signature, fragment: fragments[i],
+        vertexByteOffset: chunk.vertexOffset * sceneBuf.vertexBuf.stride, vertexOffset: chunk.vertexOffset, indexOffset: chunk.indexOffset,
+    }));
     cache.store(squareId, next);
 }
 

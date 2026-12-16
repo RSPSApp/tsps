@@ -117,22 +117,22 @@ function byChunk(cache: SceneChunkCache, sceneModels: SceneModel[], square = 1, 
 /** Counts what the packing does: model groups packed, and chunks packed (a reused chunk is neither). */
 function countPacking<T>(run: () => T): { result: T; packed: number; chunks: number } {
     const addModelGroup = SceneBuffer.prototype.addModelGroup;
-    const toFragment = SceneBuffer.prototype.toFragment;
+    const buildChunk = SceneBuffer.prototype.buildChunk;
     let packed = 0;
     let chunks = 0;
     SceneBuffer.prototype.addModelGroup = function (group) {
         packed += group.models.length;
         return addModelGroup.call(this, group);
     };
-    SceneBuffer.prototype.toFragment = function () {
+    SceneBuffer.prototype.buildChunk = function (build) {
         chunks++;
-        return toFragment.call(this);
+        return buildChunk.call(this, build);
     };
     try {
         return { result: run(), packed, chunks };
     } finally {
         SceneBuffer.prototype.addModelGroup = addModelGroup;
-        SceneBuffer.prototype.toFragment = toFragment;
+        SceneBuffer.prototype.buildChunk = buildChunk;
     }
 }
 

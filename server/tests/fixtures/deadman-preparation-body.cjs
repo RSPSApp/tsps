@@ -161,6 +161,7 @@ before(async () => {
 after(async () => {
   for (const player of actors) {
     if (player.isRegistered()) {
+      player.setAttribute("deadman:logout-cleared", true);
       assert.equal(dispatchClientMessages(player, [{ type: "logout" }]), true, "cleanup logout phase: input accepted");
       await new Promise(setImmediate);
       core.World.process();
@@ -183,6 +184,8 @@ async function enter(name, password = PASSWORD) {
 }
 
 async function logout(player) {
+  // A Deadman logout waits for the 7 second timer (tests/deadman-logout-timer.test.cjs); here it has run.
+  player.setAttribute("deadman:logout-cleared", true);
   assert.equal(dispatchClientMessages(player, [{ type: "logout" }]), true);
   await new Promise(setImmediate);
   core.World.process();

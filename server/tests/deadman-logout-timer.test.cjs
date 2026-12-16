@@ -88,3 +88,35 @@ test("resuming early, after moving, or with no timer open does not log out; a ma
   const main = character(t, [], "main");
   assert.equal(press(main), false);
 });
+
+test("a skulled character's chosen teleport waits for the timer and then goes ahead; unskulled it is not held", (t) => {
+  const p = character(t);
+  const sent = watch(t, p);
+  p.setSkullTimer(500);
+  const calls = [];
+  const request = () => ({ player: p, handled: false, proceed: () => calls.push("proceed"), recheck: () => { calls.push("recheck"); return true; }, refused: () => calls.push("refused") });
+  cycle(t, 100);
+  const held = request();
+  PM.emitCustomEvent("teleport:confirm", held);
+  assert.deepEqual(calls, []);
+  held.proceed();
+  assert.deepEqual(calls, [], "waiting");
+  assert.deepEqual(sent.scripts, [[1149, ["before you can teleport...", 11, "Running away? Not so fast!", -1]]]);
+  cycle(t, 112);
+  resume(p);
+  assert.deepEqual(calls, ["recheck", "proceed"]);
+  // A resume that fails the recheck, or a replaced timer, is a no.
+  calls.length = 0;
+  const second = request();
+  PM.emitCustomEvent("spell:teleport-confirm", second);
+  second.proceed();
+  cycle(t, 130);
+  p.setLocation(new core.Location(3201, 3200, 0));
+  resume(p);
+  assert.deepEqual(calls, ["refused"], "moved");
+  p.setSkullTimer(0);
+  const free = request();
+  const before = free.proceed;
+  PM.emitCustomEvent("teleport:confirm", free);
+  assert.equal(free.proceed, before, "unskulled: untouched");
+});

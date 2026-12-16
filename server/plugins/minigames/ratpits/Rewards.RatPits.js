@@ -12,9 +12,10 @@
  * - 2007 RuneScape Help guide quotes the per-kill chat lines ("Your cat scores a
  *   kill." / "Opponent's cat scores a kill.").
  *
- * No live capture exists for the exact timing of the result overlay or whether the
- * lines are chatbox text or overhead speech. The winning overhead line, spoken lines,
- * and cat meow are sent immediately; the HUD stays for RESULT_DISPLAY_TICKS (30s).
+ * No live capture exists for the exact result overlay timing. Transcript:Kitten marks
+ * only "Come here kitty." as overhead; the victory/loss line and the cat's "Meow!" are
+ * chathead dialogue, played immediately on result. The HUD stays for
+ * RESULT_DISPLAY_TICKS (30s).
  */
 const Common = require("./Common.RatPits");
 
@@ -92,6 +93,10 @@ function closeBoard(player, session = null) {
   return true;
 }
 
+function closeAll() {
+  for (const player of [...boards.keys()]) closeBoard(player);
+}
+
 function showCredits(player, won) {
   const sender = player.getPacketSender();
   const comp = ids.scoresComponents;
@@ -103,9 +108,17 @@ function showCredits(player, won) {
   );
 }
 
-function meow(player) {
-  const follower = Common.followerCat(player)?.npc;
-  if (follower?.isRegistered?.()) follower.forceChat?.(Common.MESSAGES.catMeow);
+/** Transcript:Kitten Victory/Loss chathead chain: Player line, then the cat's "Meow!" if alive. */
+function playResultDialogue(player, won, coins) {
+  const { DialogueChainBuilder, PlayerDialogue, NpcDialogue } = core;
+  const chain = new DialogueChainBuilder();
+  chain.add(new PlayerDialogue(0, won ? Common.MESSAGES.victory(coins) : Common.MESSAGES.loss(coins)));
+  const cat = Common.followerCat(player);
+  const catNpcId = cat?.npc?.getId?.();
+  if (Number.isInteger(catNpcId) && cat?.npc?.isRegistered?.()) {
+    chain.add(new NpcDialogue(1, catNpcId, Common.MESSAGES.catMeow, cat?.npc?.getDefinition?.()?.getName?.()));
+  }
+  player.getDialogueManager().startDialogues(chain);
 }
 
 function onMatchStarted({ session } = {}) {
@@ -113,8 +126,10 @@ function onMatchStarted({ session } = {}) {
   for (const player of session.players) openBoard(player, session);
 }
 
-function onKill({ session, player, opponent, score, opponentScore } = {}) {
+function onKill(event = {}) {
+  const { session, player, opponent, score, opponentScore } = event;
   if (!session || !player) return;
+  event.handled = true;
   const board = boards.get(player);
   if (board && board.session === session) {
     renderScores(player, session);
@@ -138,6 +153,7 @@ function onKill({ session, player, opponent, score, opponentScore } = {}) {
 function onMatchEnded(payload = {}) {
   const { session, players = [], winner, loser, draw, reason, result, settlement, lostCats = [] } = payload;
   if (!session) return;
+  payload.handled = true;
   if (reason === "cancelled" || (!winner && !draw) || result == null) {
     for (const player of players) closeBoard(player, session);
     return;
@@ -173,11 +189,16 @@ function onMatchEnded(payload = {}) {
     player.getPacketSender().sendJingle(won ? Common.JINGLE_WIN : Common.JINGLE_LOSS, 0);
     if (won) {
       player.forceChat?.(Common.MESSAGES.victoryOverhead);
-      player.sendMessage(Common.MESSAGES.victory(wonCoins));
+      playResultDialogue(player, true, wonCoins);
+    } else if (!lost.has(player)) {
+      playResultDialogue(player, false, lostCoins);
     } else {
-      player.sendMessage(Common.MESSAGES.loss(lostCoins));
+      // A dead cat has no "Meow!" line, but the player's loss line still plays.
+      const { DialogueChainBuilder, PlayerDialogue } = core;
+      const chain = new DialogueChainBuilder();
+      chain.add(new PlayerDialogue(0, Common.MESSAGES.loss(lostCoins)));
+      player.getDialogueManager().startDialogues(chain);
     }
-    if (!lost.has(player)) meow(player);
   }
 }
 
@@ -195,7 +216,9 @@ module.exports = {
   attach,
   openBoard,
   closeBoard,
+  closeAll,
   renderScores,
+  playResultDialogue,
   onMatchStarted,
   onKill,
   onMatchEnded,

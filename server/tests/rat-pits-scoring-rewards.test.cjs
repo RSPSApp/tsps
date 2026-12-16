@@ -106,6 +106,15 @@ function option(player, target) {
   return PM.emitPlayerOption({ player, target, option: Common.CHALLENGE_OPTION_SLOT, handled: false });
 }
 
+async function continueDialogue(f) {
+  const group = f.p.getPacketSender().getChatboxGroupId();
+  await send(f, { type: "dialogue_continue", widgetId: group << 16, childIndex: -1 });
+}
+
+function currentDialogue(f) {
+  return f.p.getDialogueManager().getCurrent();
+}
+
 function click(player, group, child) {
   return PM.emitInterfaceActionClick({
     player, buttonId: (group << 16) | child, action: 1, groupId: group, childId: child, opId: 1, handled: false,
@@ -195,11 +204,28 @@ test("a win plays 84/83, shows Victorious/Defeated credits, speaks the transcrip
   assert.equal(lastString(a, Common.uid(scores, sc.creditWinner)), Common.MESSAGES.creditsVictorious);
   assert.equal(lastString(b, Common.uid(scores, sc.creditWinner)), Common.MESSAGES.creditsDefeated);
   assert.deepEqual(a.chats, [Common.MESSAGES.victoryOverhead]);
-  assert.ok(a.messages.includes(Common.MESSAGES.victory(200)));
-  assert.ok(b.messages.includes(Common.MESSAGES.loss(100)));
   assert.ok(b.messages.includes(Common.MESSAGES.catPassedAway));
-  assert.deepEqual(a.catChats, [Common.MESSAGES.catMeow]);
-  assert.deepEqual(b.catChats, [], "a dead cat does not meow");
+  // The transcript result lines are chathead dialogue, not game messages or cat overheads.
+  let current = currentDialogue(a);
+  assert.ok(current instanceof core.PlayerDialogue);
+  assert.equal(current.getText(), Common.MESSAGES.victory(200));
+  await continueDialogue(a);
+  current = currentDialogue(a);
+  assert.ok(current instanceof core.NpcDialogue);
+  assert.equal(current.getNpcId(), 5591);
+  assert.equal(current.getText(), Common.MESSAGES.catMeow);
+  await continueDialogue(a);
+  assert.equal(currentDialogue(a), undefined);
+
+  current = currentDialogue(b);
+  assert.ok(current instanceof core.PlayerDialogue);
+  assert.equal(current.getText(), Common.MESSAGES.loss(100));
+  await continueDialogue(b);
+  assert.equal(currentDialogue(b), undefined, "a dead cat has no Meow dialogue");
+  assert.deepEqual(a.catChats, []);
+  assert.deepEqual(b.catChats, []);
+  assert.equal(a.messages.includes(Common.MESSAGES.victory(200)), false);
+  assert.equal(b.messages.includes(Common.MESSAGES.loss(100)), false);
 
   // The HUD stays for the result window and then closes cleanly.
   for (let i = 0; i < Rewards.RESULT_DISPLAY_TICKS; i++) core.TaskManager.process();
@@ -220,12 +246,28 @@ test("an alive loser also meows, and a draw refunds both bets with no jingle", a
   assert.equal(session.phase, "ended");
   assert.equal(session.fight.result.winner, 1);
   assert.equal(session.fight.result.reason, "target");
-  assert.ok(a.messages.includes(Common.MESSAGES.loss(100)));
-  assert.ok(b.messages.includes(Common.MESSAGES.victory(200)));
+  assert.equal(a.messages.includes(Common.MESSAGES.loss(100)), false);
+  assert.equal(b.messages.includes(Common.MESSAGES.victory(200)), false);
   assert.deepEqual(a.chats, []);
   assert.deepEqual(b.chats, [Common.MESSAGES.victoryOverhead]);
-  assert.deepEqual(a.catChats, [Common.MESSAGES.catMeow]);
-  assert.deepEqual(b.catChats, [Common.MESSAGES.catMeow]);
+  let current = currentDialogue(a);
+  assert.ok(current instanceof core.PlayerDialogue);
+  assert.equal(current.getText(), Common.MESSAGES.loss(100));
+  await continueDialogue(a);
+  current = currentDialogue(a);
+  assert.ok(current instanceof core.NpcDialogue);
+  assert.equal(current.getText(), Common.MESSAGES.catMeow);
+  await continueDialogue(a);
+  current = currentDialogue(b);
+  assert.ok(current instanceof core.PlayerDialogue);
+  assert.equal(current.getText(), Common.MESSAGES.victory(200));
+  await continueDialogue(b);
+  current = currentDialogue(b);
+  assert.ok(current instanceof core.NpcDialogue);
+  assert.equal(current.getText(), Common.MESSAGES.catMeow);
+  await continueDialogue(b);
+  assert.deepEqual(a.catChats, []);
+  assert.deepEqual(b.catChats, []);
   Combat.setRandomSource(null);
 
   const c = actor(t, "ratpits-drawscore-c");
@@ -242,6 +284,8 @@ test("an alive loser also meows, and a draw refunds both bets with no jingle", a
   assert.equal(c.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000);
   assert.equal(d.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000);
   assert.equal(c.packets.displays.some(([id, hide]) => hide === false), false, "a draw does not show win/loss credits");
+  assert.equal(currentDialogue(c), undefined, "a draw has no victory/loss chathead chain");
+  assert.equal(currentDialogue(d), undefined);
   for (let i = 0; i < Rewards.RESULT_DISPLAY_TICKS; i++) core.TaskManager.process();
   assert.equal(c.packets.walkables.at(-1)[0], -1);
   assert.equal(d.packets.walkables.at(-1)[0], -1);
@@ -260,5 +304,7 @@ test("a cancelled fight closes the HUD without result lines or jingles", async (
   assert.equal(a.messages.includes(Common.MESSAGES.draw), false);
   assert.equal(b.messages.includes(Common.MESSAGES.draw), false);
   assert.equal(a.messages.includes(Common.MESSAGES.victory(200)), false);
+  assert.equal(currentDialogue(a), undefined);
+  assert.equal(currentDialogue(b), undefined);
   assert.equal(Rewards._test.boards.size === 0 || !Rewards._test.boards.has(a.p), true);
 });

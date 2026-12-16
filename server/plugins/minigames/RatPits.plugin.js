@@ -18,7 +18,7 @@ const Rewards = require("./ratpits/Rewards.RatPits");
 
 module.exports = {
   name: "RatPits",
-  description: "Adds the Rat Pits entry rules, entrance gates, challenge lobby, cat tactics, wagering and matches.",
+  description: "Adds the Rat Pits entry rules, entrance gates, challenge lobby, cat tactics, wagering, matches and scoring/rewards.",
   members: true,
   register(api) {
     Common.init(api);

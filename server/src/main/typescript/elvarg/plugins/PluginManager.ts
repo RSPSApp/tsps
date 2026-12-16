@@ -57,6 +57,7 @@ import {
   PluginSpellOnItemEvent,
   PluginSpellCastEvent,
   PluginNpcDeathEvent,
+  PluginNpcDeathAnimationEvent,
   PluginNpcBeforeDeathEvent,
   PluginNpcHitModifyEvent,
   PluginPlayerHitModifyEvent,
@@ -337,6 +338,7 @@ export class PluginManager {
     handler: (event: PluginNpcDialogueConditionEvent) => boolean | null | undefined;
   }> = [];
   private static npcDeathHooks: PluginHook<PluginNpcDeathEvent>[] = [];
+  private static npcDeathAnimationHooks: PluginHook<PluginNpcDeathAnimationEvent>[] = [];
   private static npcBeforeDeathHooks: PluginHook<PluginNpcBeforeDeathEvent>[] = [];
   private static playerBeforeDeathHooks: PluginHook<PluginPlayerBeforeDeathEvent>[] = [];
   private static npcHitModifyHooks: PluginHook<PluginNpcHitModifyEvent>[] = [];
@@ -1347,6 +1349,15 @@ export class PluginManager {
     }
     for (const hook of PluginManager.npcDeathHooks) {
       PluginManager.executeHook(hook, event, "npc_death", "npc_death");
+    }
+  }
+
+  public static emitNpcDeathAnimation(event: PluginNpcDeathAnimationEvent): void {
+    if (PluginManager.npcDeathAnimationHooks.length === 0) {
+      return;
+    }
+    for (const hook of PluginManager.npcDeathAnimationHooks) {
+      PluginManager.executeHook(hook, event, "npc_death_animation", "npc_death_animation");
     }
   }
 
@@ -3637,6 +3648,19 @@ export class PluginManager {
               return;
             }
             handler(event);
+          },
+        });
+      },
+      onNpcDeathAnimation: (handler) => {
+        if (typeof handler !== "function") {
+          return;
+        }
+        PluginManager.npcDeathAnimationHooks.push({
+          ...hookProfile(handler),
+          handler: (event) => {
+            if (event?.npc) {
+              handler(event);
+            }
           },
         });
       },

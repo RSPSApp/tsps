@@ -8,8 +8,7 @@
  * - Touch: "Begin the challenge?" Yes./No. "Challenge started: Archive Guardian.", music 887,
  *   npc_archive_guardian_spawn01 with its graphic, the exit's ops gone; five ticks later it is
  *   tfa_guardian (16659) and the four batteries are active. Its shield, the batteries and its
- *   health (twice the shield) scale with the party: 550/180/1,100 for two up to 1,260/400/2,520
- *   for five.
+ *   health scale with the party (SHIELD, BATTERY and HEALTH below).
  * - Flying, it acts every 5 ticks: a ranged attack (range_attack01, projectile 4201 per target,
  *   landing four ticks later with 4200), and every fifth a special that grows two mushrooms per
  *   player, one beside them and one three tiles off. A mushroom ripens three ticks later
@@ -117,13 +116,15 @@ const DAMAGE = {
   BEAM_ABSORBED: 20,
 };
 
+/** Hitpoints by party size (Wiki, Archive Guardian 15435392): the shield and the health pool on the ground. */
+const SHIELD = { 2: 550, 3: 800, 4: 1030, 5: 1260, 6: 1490, 7: 1720, 8: 1950 };
+const HEALTH = { 2: 1100, 3: 1600, 4: 2060, 5: 2520, 6: 2980, 7: 3440, 8: 3910 };
 /**
- * Hitpoints by party size (captured with 2-5 players): the shield, the batteries, and the
- * health pool on the ground, always twice the shield. A battery's break takes 40% of the shield.
- * Solo and duo got 10% more after release (Wiki: 610 for two); the duo battery follows (estimate).
+ * The batteries: 150 (cache), 45% more for three and another 42 points per further player (Wiki, Inert Guardian
+ * 15429564, quoting Mod Ash). Rounded to tens, as that growth gives all but two of the raid's other figures (estimate).
  */
-const SHIELD = { 2: 610, 3: 800, 4: 1030, 5: 1260 };
-const BATTERY = { 2: 200, 3: 250, 4: 330, 5: 400 };
+const BATTERY = { 2: 150, 3: 220, 4: 280, 5: 340, 6: 410, 7: 470, 8: 530 };
+/** What a battery's break takes of the shield. */
 const BATTERY_SHARE = 0.4;
 const SWOOP_FROM = 7;
 const SWOOP_LAND = 3;
@@ -157,7 +158,7 @@ class GuardianRoom extends Raid.Room {
     const { npc, loc } = Shared.ids();
     this.phase = PHASE.INERT;
     this.maxShield = this.scaled(SHIELD);
-    this.maxHealth = this.maxShield * 2;
+    this.maxHealth = this.scaled(HEALTH);
     this.health = this.maxHealth;
     this.landings = 0;
     this.enraged = false;
@@ -190,7 +191,7 @@ class GuardianRoom extends Raid.Room {
     this.phase = PHASE.WAKING;
     // Scaled for the party that touched it (Room.start fixed the size).
     this.maxShield = this.scaled(SHIELD);
-    this.maxHealth = this.maxShield * 2;
+    this.maxHealth = this.scaled(HEALTH);
     this.health = this.maxHealth;
     this.setExitOps(false);
     this.guardian.performGraphic(Shared.gfx(Shared.id("spotanim", "GUARDIAN_SPAWN")));
@@ -749,12 +750,22 @@ function touchGuardian(event) {
   return true;
 }
 
+/**
+ * "combat:npc-poison": its attacks never poison, though its definition calls it poisonous; only its mushrooms do
+ * (Wiki, Archive Guardian 15435392: "Yes (Mushrooms)"), which burst() applies itself.
+ */
+function attackPoison(event) {
+  const room = event.target?.isPlayer?.() ? Raid.raidOf(event.target)?.room : null;
+  if (room instanceof GuardianRoom && event.attacker === room.guardian) event.handled = true;
+}
+
 const HUB_DATA = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "..", "data", "fractured-archive.json"), "utf8")).hub;
 
 module.exports = function registerGuardian(api) {
   Shared.bind(api);
   Raid.registerRoom("GUARDIAN", GuardianRoom);
   api.onNpcInteraction("<col=00ffff>Inert Guardian</col>", { Touch: touchGuardian });
+  api.onCustomEvent("combat:npc-poison", attackPoison);
 };
 
-Object.assign(module.exports, { GuardianRoom, LAYOUT, TIME, DAMAGE, PHASE, SHIELD, BATTERY });
+Object.assign(module.exports, { GuardianRoom, LAYOUT, TIME, DAMAGE, PHASE, SHIELD, HEALTH, BATTERY });

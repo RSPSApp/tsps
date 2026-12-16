@@ -46,6 +46,15 @@ const YANILLE_PORTAL = 15482;
 const PETE = 7776;
 let lines = null;
 
+const GUARDED_PICKPOCKET = "You can't pickpocket whilst in a guarded area, it's guarded!";
+/** What each `closed` key of data/iterations.json refuses (Wiki: Deadman: Annihilation#Disabled content): npc names, npc ids and object ids. */
+const EXTRA = {
+  "pest-control": (O) => ({ objects: [O.GANGPLANK_27, O.GANGPLANK_48, O.GANGPLANK_49] }),
+  "temple-trekking": () => ({ npcIds: require("../../minigames/data/temple-trekking.json").followers.map((f) => f.id) }),
+  "arceuus-library": () => ({ npcNames: ["Sam", "Professor Gracklebone", "Villia"] }),
+};
+const extraNpcs = new Set();
+
 function objectLine(event) {
   const name = event.definition?.getName?.();
   return OBJECT_NAMES.get(name) ?? lines.get(event.objectId);
@@ -53,7 +62,8 @@ function objectLine(event) {
 
 function npcLine(event) {
   const name = event.definition?.getName?.() ?? event.npc?.getDefinition?.()?.getName?.();
-  return event.npcId === PETE ? MINIGAME : NPC_LINES.get(name);
+  if (event.npcId === PETE || extraNpcs.has(event.npcId) || extraNpcs.has(name)) return MINIGAME;
+  return NPC_LINES.get(name);
 }
 
 module.exports = function attach(api) {
@@ -80,6 +90,20 @@ module.exports = function attach(api) {
     else messageBox(api, event.player, line);
     event.handled = true;
   };
+  const { closed = [], pickpocketClosedInGuardedZones } = require("./Common.DeadmanMode").iteration(api);
+  extraNpcs.clear();
+  for (const key of closed) {
+    const { objects = [], npcIds = [], npcNames = [] } = EXTRA[key](O);
+    for (const id of objects) lines.set(id, MINIGAME);
+    for (const who of [...npcIds, ...npcNames]) extraNpcs.add(who);
+  }
+  if (pickpocketClosedInGuardedZones) api.onBeforeNpcInteraction((event) => {
+    const { player } = event;
+    if (event.handled || !Common.participant(player) || !require("./Safezones.DeadmanMode").zoneAt(player.getLocation())) return;
+    if (event.definition?.getInteractions?.()?.[event.clickType - 1] !== "Pickpocket") return;
+    player.sendMessage(GUARDED_PICKPOCKET);
+    event.handled = true;
+  });
   api.onBeforeObjectInteraction(refuse(objectLine));
   api.onBeforeNpcInteraction(refuse(npcLine));
 };

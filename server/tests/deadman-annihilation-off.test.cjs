@@ -50,3 +50,12 @@ test("with Deadman off the Annihilation choice protects nobody and guards nothin
   PM.emitCustomEvent("deadman:protection", query);
   assert.equal(query.remainingMilliseconds, null);
 });
+
+test("pickpocketing in town is untouched with Deadman off", (t) => {
+  const p = character(t);
+  const sent = [];
+  p.sendMessage = (m) => sent.push(m);
+  p.setLocation(new core.Location(3220, 3220, 0));
+  PM.emitNpcInteraction({ player: p, npc: { getDefinition: () => ({ getName: () => "Man" }) }, definition: { getName: () => "Man", getInteractions: () => ["Pickpocket"] }, npcId: 1, npcIndex: 1, clickType: 1, location: { x: 3220, y: 3220, z: 0 }, handled: false });
+  assert.ok(!sent.some((m) => m.includes("guarded")));
+});

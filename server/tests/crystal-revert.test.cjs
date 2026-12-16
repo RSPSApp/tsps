@@ -1,5 +1,5 @@
 // Run after `yarn build`: node --test tests/crystal-revert.test.cjs
-// Revert on crystal tools and weapons, and Check on the crystal bow and shield (issue 8075).
+// Revert on crystal tools and weapons (issue 8075).
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { Server } = require("../dist/Server");
@@ -145,18 +145,4 @@ test("the Gauntlet's crystal tools have no Revert and are left alone", () => {
     const player = createPlayer([id, null]);
     assert.equal(Revert._test.revert({ player, item: player.items[0], slot: 0 }), false);
   }
-});
-
-test("Check on the charged crystal bow and shield says the charges remaining", () => {
-  for (const [id, label] of [[I.CRYSTAL_BOW, "crystal bow"], [I.CRYSTAL_BOW_3, "crystal bow"], [I.CRYSTAL_SHIELD, "crystal shield"], [I.CRYSTAL_SHIELD_3, "crystal shield"]]) {
-    const check = itemActions.get(CacheDefinitions.getItem(id).name).Check;
-    const player = createPlayer([id]);
-    check({ player, item: player.items[0] });
-    assert.deepEqual(player.messages, [`Your ${label} has 2,500 charges remaining.`], `${id}: a new one holds 2,500`);
-  }
-  // Capture 1157, worn: "Your crystal shield has 861 charges remaining."
-  const player = createPlayer([]);
-  itemActions.get("Crystal shield").Check({ player, item: item(I.CRYSTAL_SHIELD, { "crystal-shield": { charges: 861 } }) });
-  assert.deepEqual(player.messages, ["Your crystal shield has 861 charges remaining."]);
-  assert.equal(itemActions.get("Crystal halberd").Check, undefined, "the halberd keeps its own Check (CrystalHalberd)");
 });

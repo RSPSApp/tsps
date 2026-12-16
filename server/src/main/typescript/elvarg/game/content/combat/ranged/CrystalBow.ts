@@ -41,6 +41,26 @@ export const CRYSTAL_BOW_ALL_WEAPON_IDS: number[] = [
 export const CRYSTAL_BOW_SHOTS_PER_STAGE = 250;
 
 /**
+ * The crystal bow sung at the singing bowl (23983, new 24123) keeps its charges on the item, not in its id:
+ * one a shot, 2,500 when new, up to 20,000 with crystal shards (Wiki: Crystal_bow, the cost per shot "at 2,500
+ * shots"; Crystal_shard). Empty, it "reverts into an inactive version of itself" (23985).
+ */
+export const CRYSTAL_BOW_CHARGES_META = "crystal-bow";
+export const CRYSTAL_BOW_START_CHARGES = 2500;
+export const CRYSTAL_BOW_MAX_CHARGES = 20000;
+
+export function isMetaChargedCrystalBow(itemId: number): boolean {
+    return STATIC_CRYSTAL_BOW_IDS.has(itemId);
+}
+
+/** The charges a modern crystal bow holds: its saved count, else a new one's 2,500. */
+export function crystalBowCharges(item: { getId(): number; getMetaValue(key: string): any } | null | undefined): number {
+    if (!item || !STATIC_CRYSTAL_BOW_IDS.has(item.getId())) return 0;
+    const saved = Number(item.getMetaValue(CRYSTAL_BOW_CHARGES_META)?.charges);
+    return Number.isFinite(saved) ? Math.max(0, Math.min(CRYSTAL_BOW_MAX_CHARGES, Math.floor(saved))) : CRYSTAL_BOW_START_CHARGES;
+}
+
+/**
  * Bows of Faerdhinen fire their own crystal arrows, each version its own colour
  * (RuneLite SpotanimID SP_ATTACK_ARROW_TRAVEL/LAUNCH_FAERDHINEN_*).
  */

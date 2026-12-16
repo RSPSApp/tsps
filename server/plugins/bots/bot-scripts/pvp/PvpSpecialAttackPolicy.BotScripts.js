@@ -314,7 +314,7 @@ function tryActivateSpecial(player, target) {
     return true;
   }
   equipStyleGear(player, special.style);
-  S.read.client(player).sendSetAutocast(null);
+  S.read.client(player).sendAutocastOff();
   const before = S.read.specialActive(player);
   const beforePercentage = S.read.specialEnergy(player);
   PvpEffects.specialAttack(player);

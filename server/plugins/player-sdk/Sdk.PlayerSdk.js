@@ -1021,10 +1021,8 @@ class PlayerSDK {
     const entry = this.getBankItem(bankSlot);
     if (!entry) throw new Error(this.isBankOpen() ? `The bank has nothing in slot ${bankSlot}` : "The bank is not open");
     const label = amount === "all" || amount === -1 ? "All" : [1, 5, 10].includes(amount) ? amount : "X";
-    // Withdraw-X opens the amount prompt; the answer is the next message, as a client sends it.
-    const click = this.send(Messages.bankWithdraw(this.core, bankSlot, entry.displayId, label));
-    if (label === "X") this.send(Messages.enterAmount(amount));
-    return click;
+    // One message: the click. Withdraw-X then opens the amount prompt; typing the answer is the next write (an action sends it).
+    return this.send(Messages.bankWithdraw(this.core, bankSlot, entry.displayId, label));
   }
 
   /** Deposit an inventory slot into the bank. */
@@ -1032,9 +1030,7 @@ class PlayerSDK {
     if (!this.isBankOpen()) throw new Error("The bank is not open");
     const item = Messages.inventoryItem(this.player(), slot);
     const label = amount === "all" || amount === -1 ? "All" : [1, 5, 10].includes(amount) ? amount : "X";
-    const click = this.send(Messages.bankDeposit(this.core, slot, item.getId(), label));
-    if (label === "X") this.send(Messages.enterAmount(amount));
-    return click;
+    return this.send(Messages.bankDeposit(this.core, slot, item.getId(), label)); // Deposit-X: the typed amount is the next write (an action)
   }
 
   /** Click Deposit inventory in the bank. */
@@ -1090,14 +1086,9 @@ class PlayerSDK {
     return this.send(Messages.togglePrayer(this.core, this.player(), prayer));
   }
 
-  /** Autocast a combat spell, by name, through the combat tab's autocast selector; null turns autocast off. */
-  sendSetAutocast(spell) {
-    if (spell == null) return this.send(Messages.autocastOff());
-    const object = combatSpellObject(spell);
-    if (!object) throw new Error(`No combat spell named ${spell}`);
-    let last = null;
-    for (const message of Messages.autocast(this.core, object)) last = this.send(message);
-    return last;
+  /** Turn autocast off through the combat tab's autocast selector (one click). */
+  sendAutocastOff() {
+    return this.send(Messages.autocastOff());
   }
 
   /** Switch running on or off. */

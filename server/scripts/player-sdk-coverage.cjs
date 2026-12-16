@@ -15,7 +15,7 @@ const { spawnSync } = require("node:child_process");
 const path = require("node:path");
 
 const root = path.join(__dirname, "..");
-const TESTS = ["mirror-coverage", "packet-roundtrip", "click-coverage", "cache-smoke", "groups", "read-sources", "no-server-reads", "api"].map((name) => `tests/player-sdk-${name}.test.cjs`);
+const TESTS = ["mirror-coverage", "packet-roundtrip", "click-coverage", "cache-smoke", "groups", "read-sources", "no-server-reads", "debt", "namespace-docs", "api"].map((name) => `tests/player-sdk-${name}.test.cjs`);
 
 require("../dist/Server").Server.installProductionPathResolver();
 const View = require("../plugins/player-sdk/ClientView.PlayerSdk.js");

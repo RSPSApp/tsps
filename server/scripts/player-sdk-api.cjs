@@ -160,6 +160,7 @@ function render() {
     "> `--check` (run by tests/player-sdk-api.test.cjs) fails when it is out of date.",
     "> **`sdk` is only what a client can see and control; anything a player could not know or do is the plan's (`sdk.plan`).**",
     "> How the SDK works, and what each group is for: [docs/player-sdk.md](../../docs/player-sdk.md).",
+    "> What each namespace may and must never do, the decision table and the open debt: [the hard rules](../../docs/player-sdk.md#the-namespaces-what-is-and-is-not-allowed).",
     "",
     "Every method lives in one of four groups on `sdk`:",
     "",

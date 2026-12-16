@@ -754,6 +754,61 @@ members items from the cache), `canTeleport` (busy, held in place, Wilderness le
 Shared script modules (the PvP engine) ask `server()` for the turn's reads: for a script that is its own `sdk` view, so only client reads,
 with the same guards, reach them (`server()` resolves to `{ read, queries }` of the turn's sdk); the agent MCP's code gets the full queries.
 
+## The namespaces: what is and is not allowed
+
+`sdk` is purely what a client can see and do. Four groups are the client; `sdk.plan` and `sdk.admin` are not. Each rule below has a test.
+
+| Group | May | Must never | Guard |
+|---|---|---|---|
+| `sdk.read` | The packet mirror (`ClientView`), the client scene, the cache and map, the script's own notes. A new read needs a source in `READ_SOURCES`. | Touch a server object, send a message, wait. | `player-sdk-read-sources`, `player-sdk-no-server-reads`, `player-sdk-debt`, `player-sdk-groups` |
+| `sdk.queries` | Call reads and other queries, or constants. | Send, wait, read the server, use a fact a client could not see. | `player-sdk-groups` |
+| `sdk.write` | Send exactly one client message, built by a `Messages` builder that reads only the mirror. | Send more than one message, wait, compose steps, decide anything. | `player-sdk-groups` (the multi-message list is empty), `player-sdk-click-coverage` |
+| `sdk.actions` | Compose writes, queries and reads, and wait. Return `{ success, message }`. | Reach the server, `sdk.plan` or `sdk.admin`, or call a flat method. | `player-sdk-groups` |
+
+For all four groups: a new method goes into the one group it belongs to (if it fits two, split it: a click is a write, the steps around it an action); it needs a test and a regenerated `API.md`; and a fact no client could see goes to the plan as a parameter, never into `sdk`.
+
+Examples. `sdk.read.getInventory()` (packets), `sdk.read.objectSites(query)` (the map), `sdk.queries.canAttack(h)` (reads and rules), `sdk.queries.findPath(a, b)` (the map), `sdk.write.useItem(slot, option)` (one `inventory_use` message), `sdk.actions.walkTo(x, y)` (click, wait for arrival, check), `sdk.actions.withdrawItem("Logs", 5)` (open-bank check, the click, the typed amount, the wait).
+
+### `sdk.plan`: the orchestrator
+
+`sdk.plan` is not a client group: it decides who plays what, where and when. Rules (most are in AGENTS.md):
+
+* **Who may use it:** the agent MCP and the bots host only. A script never gets it; it throws for a script (`tests/player-sdk-script-view.test.cjs`).
+* **What belongs in it:** rows, variables and triggers; setup at login and mid-run; live parameters and chat sent to running scripts; facts only the server knows, handed to a script as a parameter or through a game channel (chat, clan chat, a trade).
+* **What never does:** what a single player does (that is a script), a client read or click, plan logic inside a script or a trigger.
+* **Extending it:** a general optional capability other plans could use, backward compatible, with a test and docs; never a one-off, never code beside a plan. Plans stay JSON in `plugins/bots/plans` (`tests/bot-scripts-plans.test.cjs`).
+* **Naming:** a thing that runs is a plan. A plan of one bot is `<script>_solo`; only a solo plan has `Run on`; a plan of several bots has none (`tests/bot-scripts-plans.test.cjs`).
+
+### `sdk.admin`: the agent MCP's own
+
+Setup, spawning, acting on any player, the server's own lists. Only the agent MCP's code (`execute_code`, `run_plan`) has it; a script, a client, the MCP's player tools and sandboxed runs get a throw.
+
+### Script, plan, `sdk.admin` or a client group?
+
+| I need to... | It is | Why |
+|---|---|---|
+| Know my inventory, who is nearby, what a dialogue says | `sdk.read` | A client shows it |
+| Know whether I can attack that player, the best axe, a route | `sdk.queries` | Derived from reads |
+| Click one thing (use an item, a dialogue option) | `sdk.write` | One client message |
+| Walk to the bank, open it, deposit | `sdk.actions` | Clicks and waits composed |
+| Decide what one player does next, reacting to the game | a script | One player's brain |
+| Give a bot items, levels or a kit | the plan (`setup`) | A player cannot give himself items |
+| Tell bots where the other bot is, who leads | the plan (a parameter, or chat) | A player could not know it |
+| Start ten bots at a place at a time | the plan (rows, `trigger`) | Who plays, where and when |
+| Teleport a test player, read any player's state | `sdk.admin` | The agent MCP only |
+
+### Open debt (to do, not design)
+
+`tests/player-sdk-debt.test.cjs` counts every place the client groups still touch a live server object, each kind with its blocker; a ceiling only goes down. Today:
+
+* **Entities in view** (players, NPCs, objects, ground items) are projected from the server's lists: the entity-update and loc/ground-item packets are not decoded into the mirror (`ClientScene`, `ClientWorld`, `ObjectIndex`, `NpcClusters`).
+* **Instance tiles** come from the player's private area: the instance region packet's template chunks are not decoded.
+* **Boats** are read from the server's world entities: the world-entity packets are not mirrored.
+* **The player's own tile** is read from the live player in the movement and route helpers; it should come from the movement packets (`ClientScene`'s steps).
+* **Another player's state** (the agent MCP and the bot host read other players through the same methods): fallback branches for a non-self actor in `Queries.PlayerSdk.js`; they belong under `sdk.admin`.
+* **The transport** (`#dispatch`) hands a click to the server's message queue, as a network read would; that is the connection, not a read.
+* Not debt any more: `withdraw`/`deposit` of an amount and autocast were multi-message writes; they are a click plus an action now (`sdk.actions.setAutocast`, `sdk.actions.withdrawItem`).
+
 ## Coverage drift report
 
 `node scripts/player-sdk-coverage.cjs` prints how much of the client's packet and click surface the SDK covers (state packets round-tripped through the real `PacketSender` and the mirror, client message types with a click, cache readers smoke-tested, each exclusion with a named reason) and exits non-zero on any gap. It runs `player-sdk-mirror-coverage`, `player-sdk-packet-roundtrip`, `player-sdk-click-coverage`, `player-sdk-cache-smoke`, `player-sdk-groups`, `player-sdk-read-sources`, `player-sdk-no-server-reads` and `player-sdk-api`.

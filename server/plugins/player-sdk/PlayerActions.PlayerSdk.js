@@ -830,7 +830,9 @@ class PlayerActions {
     if (!this.sdk.read.isBankOpen()) return fail("bank_closed", "The bank is not open");
     const item = this.#inv(target);
     if (!item) return fail("no_item", `No ${target} in the inventory`);
-    this.sdk.write.bankDeposit(item.slot, amount === -1 ? "all" : amount);
+    const deposit = amount === -1 ? "all" : amount;
+    this.sdk.write.bankDeposit(item.slot, deposit);
+    if (![1, 5, 10, "all"].includes(deposit)) this.sdk.write.countDialog(deposit); // Deposit-X: type the amount the prompt asks for
     await this.sdk.actions.waitForTicks(1);
     return ok(`Deposited ${item.name}`, { item });
   }
@@ -841,6 +843,15 @@ class PlayerActions {
     this.sdk.write.bankDepositInventory();
     await this.sdk.actions.waitForTicks(1);
     return ok("Deposited the inventory");
+  }
+
+  /** Autocast a combat spell by name through the combat tab's autocast selector (a short run of clicks); null turns autocast off. */
+  async setAutocast(spell) {
+    if (spell == null) { this.sdk.write.autocastOff(); return ok("Autocast off"); }
+    const object = require("./Data.PlayerSdk").combatSpellObject(spell);
+    if (!object) return fail("no_spell", `No combat spell named ${spell}`);
+    for (const message of require("./Messages.PlayerSdk").autocast(this.core, object)) this.sdk.write.send(message);
+    return ok(`Autocast ${spell}`);
   }
 
   /** Withdraw an item from the open bank: an amount, or as notes. */
@@ -856,6 +867,7 @@ class PlayerActions {
     }
     const before = this.sdk.read.getInventory().length;
     this.sdk.write.bankWithdraw(item.slot, amount);
+    if (![1, 5, 10, "all", -1].includes(amount)) this.sdk.write.countDialog(amount); // Withdraw-X: type the amount the prompt asks for
     try {
       await this.sdk.actions.waitForCondition((sdk) => sdk.read.getInventory().length !== before || sdk.read.countInventoryItems(item.name) > 0, 3);
       return ok(`Withdrew ${item.name}`, { item });

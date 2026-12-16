@@ -4,6 +4,7 @@
 > `--check` (run by tests/player-sdk-api.test.cjs) fails when it is out of date.
 > **`sdk` is only what a client can see and control; anything a player could not know or do is the plan's (`sdk.plan`).**
 > How the SDK works, and what each group is for: [docs/player-sdk.md](../../docs/player-sdk.md).
+> What each namespace may and must never do, the decision table and the open debt: [the hard rules](../../docs/player-sdk.md#the-namespaces-what-is-and-is-not-allowed).
 
 Every method lives in one of four groups on `sdk`:
 
@@ -289,7 +290,7 @@ Raw writes: one message a client sends. The return value means sent, not done.
 | `sdk.write.setCombatStyle(slot)` | Combat style by its slot on the combat tab (0-3). |
 | `sdk.write.specialAttack(offhand = false)` | Click the special attack bar (`offhand` for the offhand weapon's bar). |
 | `sdk.write.togglePrayer(prayer)` | Click a prayer by name ("Protect from Melee", "Piety") or id; it toggles. |
-| `sdk.write.setAutocast(spell)` | Autocast a combat spell, by name, through the combat tab's autocast selector; null turns autocast off. |
+| `sdk.write.autocastOff()` | Turn autocast off through the combat tab's autocast selector (one click). |
 | `sdk.write.setRun(on)` | Switch running on or off. |
 | `sdk.write.setAutoRetaliate(on)` | Switch auto retaliate on or off. |
 | `sdk.write.spellOnNpc(index, spell)` | Cast a spell (by name) on an NPC by index. |
@@ -402,6 +403,7 @@ Derived writes: writes and waits composed, using queries and reads. They return 
 | `async sdk.actions.closeBank()` | Close the bank. |
 | `async sdk.actions.depositItem(target, amount = -1)` | Deposit matching items; amount -1 (or "all") deposits every one. |
 | `async sdk.actions.depositAll()` | Deposit the whole inventory into the open bank. |
+| `async sdk.actions.setAutocast(spell)` | Autocast a combat spell by name through the combat tab's autocast selector (a short run of clicks); null turns autocast off. |
 | `async sdk.actions.withdrawItem(target, amount = 1, { asNote = false } = {})` | Withdraw an item from the open bank: an amount, or as notes. |
 | `async sdk.actions.openShop(target = /shop\|store\|general/i, { timeoutTicks = 30 } = {})` | Open a shop by its keeper (name or pattern), walking to them. |
 | `async sdk.actions.closeShop()` | Close the shop. |

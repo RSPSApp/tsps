@@ -70,12 +70,8 @@ test("a query calls only reads and other queries: no message, no wait", () => {
   assert.deepEqual(bad, []);
 });
 
-// Writes that are one gesture but more than one message, each with its reason; this list only shrinks.
-const MULTI_MESSAGE = {
-  sendBankWithdraw: "Withdraw-X: the click, then the typed amount the client sends next",
-  sendBankDeposit: "Deposit-X: the click, then the typed amount the client sends next",
-  sendSetAutocast: "the autocast selector is a short run of widget clicks a client makes in a row",
-};
+// Writes that send more than one message: none (a gesture of several messages is an action).
+const MULTI_MESSAGE = {};
 
 test("a write sends one client message at most, but for the named multi-message gestures", () => {
   const bad = [];

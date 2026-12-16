@@ -7,6 +7,8 @@ Design background and the full reference: [docs/player-sdk.md](../player-sdk.md)
 
 ## The words
 
+> What each SDK namespace may and must never do, and the decision table (script, plan, `sdk.admin` or a client group?): [player-sdk.md](../player-sdk.md#the-namespaces-what-is-and-is-not-allowed). Building a bot step by step: [the flow](#building-a-bot-with-the-agent-mcp-the-flow).
+
 | Word | What it is | Where |
 | --- | --- | --- |
 | **Bot script** | One file that says what a player does (`defineBotScript` fields: `run`, `tasks` or `tick`, `params`; no `group` and no `setup`: see below) | `plugins/bots/bot-scripts/<Name>Script.plugin.js` |
@@ -507,6 +509,40 @@ Then: write the call with a unit test next to the others (`tests/player-sdk-*.te
 script, and run `tests/player-sdk-api.test.cjs`. If the same few lines appear in two scripts,
 that is an `sdk.actions.*` action waiting to be written; if two tools (the panel, `::bots`, the MCP) each
 build the same plan call, that is an `sdk.plan` function waiting to be written.
+
+## Building a bot with the agent MCP: the flow
+
+Six steps, each with the exact call and what to check. The worked example is a woodcutter that chops a tree and drops the logs. The four groups are `sdk.read` / `sdk.queries` / `sdk.write` / `sdk.actions` ([what each may do](../player-sdk.md#the-namespaces-what-is-and-is-not-allowed)); a script gets no `sdk.plan` and no `sdk.admin`.
+
+1. **Try one script with `execute_code` on a test player.** Put a player in place first (`run_plan { script: "walk_to", count: 1, location: {x,y,z}, params: {...} }` makes a bot; `execute_code` then runs beside it, or on your own player). Call:
+   `execute_code { player: "Bot 3160", code: "<body>", params: {...} }`. Check `status: "finished"`, the `result` and `logs` (use `log(...)`), and `error: null`. Check each `sdk.actions.*` result's `success`, not only that nothing threw.
+2. **Watch it in the client.** Log in as the player (or open the world view) and watch the bot act as a player would: it walks, clicks the tree, drops. If it does something a player could not, it is using something it must not: stop and fix.
+3. **Turn it into a `define_script` draft.** `define_script { id: "chop_and_drop", name: "Chop and drop", params: { tree: { type: "string", default: "Tree" } }, code: "<body>" }`. The code is only the body of `run` (`sdk`, `log`, `params`, `state`). Check `list_scripts` shows it with `draft: true`.
+4. **Put it in a plan and try a few bots.** `run_plan { plan: { id: "chop_test", rows: [{ script: "chop_and_drop", count: 3, location: {x,y,z}, setup: { tools: ["axe"] } }] } }`. The plan, not the script, gives the axe and the place. Check `observe { player }` for each bot (xp rising, inventory emptying) and stop with `bot_plan { op: "stop_all" }`. Tune live with `bot_plan { op: "params" }`; redefine the draft to change the code while it runs.
+5. **Save it.** The script becomes a file in `plugins/bots/bot-scripts/` (a `definePlayerScript`, same body as `run`), its `<script>_solo` plan in `plugins/bots/plans/solo/` (with a `category`), and the multi-bot plan with `save_plan { run: "run-chop_test-1", id: "chop_test" }`. `save_plan` refuses a draft: make the file first.
+6. **Run the tests.** `node --test tests/bot-scripts-*.test.cjs tests/player-sdk-*.test.cjs`, then `node scripts/player-sdk-api.cjs --check`.
+
+A worked script, in the groups:
+
+```js
+// plugins/bots/bot-scripts/ChopAndDropScript.plugin.js (the body of `run`)
+async run({ sdk, params, log }) {
+  const inventory = sdk.read.getInventory();                               // read: what the inventory packets say
+  if (inventory.length >= 28) {                                            // full: drop the logs, one click each
+    for (const item of inventory.filter((i) => /logs/i.test(i.name))) {
+      sdk.write.dropItem(item.slot);                                       // write: exactly one message
+      await sdk.actions.waitForTicks(1);                                   // action: wait
+    }
+    return;
+  }
+  const tree = sdk.read.findNearbyLoc(params.tree);                        // read: a tree in view
+  if (!tree) throw new Error(`No ${params.tree} near`);
+  const result = await sdk.actions.interactLoc(params.tree, "Chop down");  // action: walk, click, wait for the chop
+  if (!result.success) log(result.message);
+}
+```
+
+Never put an axe, a level or a place in the script: those are the plan's `setup` and `location`.
 
 ## Try it with the agent MCP first, then make it a plugin
 

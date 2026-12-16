@@ -145,3 +145,15 @@ and say in the PR which MCP calls you ran and what you saw.
 ## Do not reach for the briefing
 
 **The briefing is the last resort, not a convenience.** A new script declares no `briefing` unless it needs a fact no client could ever see (today only the plan's bot roster and a minigame instance). Before adding a field ask *"could the script read this from `sdk`, or remember it from what it saw (chat, shouts, hitsplats, nearby locs)?"*; if yes, do that instead. Scripts that once had briefing fields now read the game as a player does. A field is added only with a registered reason (`FIELDS`), and a reviewer should reject one that is a convenience.
+
+
+## The flow, step by step
+
+1. `execute_code { player, code, params }` on a test player (body gets `sdk, log, params, state`; `sdk.read`, `sdk.queries`, `sdk.write`, `sdk.actions`); check `status`, `result`, `logs`, and each action's `success`.
+2. Watch it in the client: it must act as a player would.
+3. `define_script { id, name, params, code }` as a draft; `list_scripts` shows `draft: true`.
+4. `run_plan { plan: { id, rows: [{ script, count, location, setup }] } }`; `observe { player }` per bot; `bot_plan { op: "stop_all" }`.
+5. Write the script as a file in `plugins/bots/bot-scripts`, its `<script>_solo` plan in `plugins/bots/plans/solo`, and `save_plan { run, id }` for a multi-bot plan.
+6. `node --test tests/bot-scripts-*.test.cjs tests/player-sdk-*.test.cjs` and `node scripts/player-sdk-api.cjs --check`.
+
+Full version with a worked chop-and-drop script and the namespace rules: `server/docs/agents/bot-scripts.md` ("Building a bot with the agent MCP: the flow") and `server/docs/player-sdk.md` ("The namespaces: what is and is not allowed").

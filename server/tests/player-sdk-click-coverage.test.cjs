@@ -29,12 +29,17 @@ const EXCLUDED = {
 };
 
 test("every client message has a click in the SDK, or a reason it has none", () => {
-  const missing = types.filter((type) => !EXCLUDED[type] && !new RegExp(`["']${type}["']`).test(sources));
+  // A builder produces the message: `type: "x"` in Messages.PlayerSdk.js / Sdk.PlayerSdk.js, not just the word somewhere in a comment or a list.
+  const builders = ["Messages.PlayerSdk.js", "Sdk.PlayerSdk.js"].map((name) => fs.readFileSync(path.join(sdkDir, name), "utf8")).join("\n");
+  const missing = types.filter((type) => !EXCLUDED[type] && !new RegExp(`type:\\s*["']${type}["']`).test(builders));
   assert.deepEqual(missing, [], "a ClientMessage type without a builder in plugins/player-sdk (add a click, or an EXCLUDED reason)");
 });
 
 test("an excluded message really has no builder, and a reason", () => {
+  const builders = ["Messages.PlayerSdk.js", "Sdk.PlayerSdk.js"].map((name) => fs.readFileSync(path.join(sdkDir, name), "utf8")).join("\n");
   for (const [type, reason] of Object.entries(EXCLUDED)) {
+    // An excuse that has gone stale (the builder exists now) is dropped, so the list only shrinks.
+    assert.equal(new RegExp(`type:\\s*["']${type}["']`).test(builders), false, `${type} has a builder now: drop it from EXCLUDED`);
     assert.ok(types.includes(type), `${type} is not a client message any more: drop it from EXCLUDED`);
     assert.ok(reason.length > 10, `${type} needs a reason`);
   }

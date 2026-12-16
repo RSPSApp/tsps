@@ -151,7 +151,7 @@ function autocast(player, spell) {
   const name = spell == null ? null : spellName(spell);
   record(player, "autocast", { spellId: spellIdOf(name) });
   if (name && server().read.autocastSpell(player) === name) return;
-  sdkFor(player).write.setAutocast(name);
+  sdkFor(player).actions.setAutocast(name);
 }
 
 /** The farthest a player clicks to walk in one go. */

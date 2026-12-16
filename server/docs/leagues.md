@@ -1059,9 +1059,10 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
   (`hunter:lure-interval`: the Wiki says "faster" and no more, so the number is ours), impling
   jars never break (`hunter:jar-kept`), and up to nine logs burn in one action
   (`firemaking:logs-per-action`, one fire, XP for each). It grants the Sage's greaves (see Corner Cutter). Not here: the barbarian firemaking hotfix. "Always succeed" covers what the Agility,
-  Hunter, Thieving and Firemaking plugins roll themselves: the Werewolf course, the Brimhaven
-  arena, the Hallowed Sepulchre and the Chambers of Xeric tightrope roll on their own and still
-  can fail.
+  Hunter, Thieving and Firemaking plugins roll themselves: the Werewolf course goes through the
+  Agility plugin's roll so it always succeeds; the Brimhaven Agility Arena's traps (darts, blades, spikes, pads)
+  ask `agility:roll` too (`objectId` is -1 for pressure pads, which have no loc; below the trap's level it still always fails; the broken planks are not rolls);
+  the Hallowed Sepulchre and the Chambers of Xeric tightrope (a level check) are not rolls here.
 
 ### Raging Echoes' gathering relics
 

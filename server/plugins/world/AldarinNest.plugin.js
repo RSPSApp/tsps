@@ -37,6 +37,7 @@ const REPLACED_TOKEN = "You go to retrieve your item from the nest, but find tha
 const NO_SPACE = "You don't have enough inventory space.";
 
 let core = null;
+let api = null;
 
 const storedItem = (player) => Number(player.getAttribute(ITEM_ATTRIBUTE)) || 0;
 const definition = (itemId) => core.ItemDefinition.forId(itemId);
@@ -107,6 +108,8 @@ function search({ player, objectId }) {
   player.setAttribute(SWAPPED_ATTRIBUTE, false);
   player.getInventory().adds(itemId, 1);
   sync(player);
+  // `aldarin-nest:retrieved` { player, itemId, swapped }: what a Search gave back (a league's "Obtain a Cake from a Nest").
+  api?.emitCustomEvent?.("aldarin-nest:retrieved", { player, itemId, swapped });
   const replaced = itemId === TOKEN ? REPLACED_TOKEN : REPLACED;
   show(player, itemId, swapped ? replaced : RETRIEVED);
   return true;
@@ -129,12 +132,13 @@ module.exports = {
   name: "AldarinNest",
   description: "The nice nest on top of the Aldarin windmill: leave one item in it, and some are swapped on logout.",
   members: true,
-  register(api) {
-    core = api.core;
-    api.persistAttribute(ITEM_ATTRIBUTE, 0);
-    api.persistAttribute(SWAPPED_ATTRIBUTE, false);
-    api.onItemOnObject(useOnNest);
-    api.onObjectInteraction("Nest", { Search: search });
-    api.onPlayerLogin(login);
+  register(pluginApi) {
+    core = pluginApi.core;
+    api = pluginApi;
+    pluginApi.persistAttribute(ITEM_ATTRIBUTE, 0);
+    pluginApi.persistAttribute(SWAPPED_ATTRIBUTE, false);
+    pluginApi.onItemOnObject(useOnNest);
+    pluginApi.onObjectInteraction("Nest", { Search: search });
+    pluginApi.onPlayerLogin(login);
   },
 };

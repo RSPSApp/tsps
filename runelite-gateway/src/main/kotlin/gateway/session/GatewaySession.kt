@@ -381,7 +381,7 @@ class GatewaySession(
     private fun onChat(chat: TspsChatMessage) {
         when {
             // Public chat goes overhead and to the chatbox through PLAYER_INFO.
-            chat.isPublic && chat.playerIndex >= 0 -> mirror?.queueChat(chat.playerIndex, EntityMirror.PublicChat(chat.text, chat.modIcon, chat.isAutotyper, chat.style))
+            chat.isPublic && chat.playerIndex >= 0 -> mirror?.queueChat(chat.playerIndex, EntityMirror.PublicChat(chat.plainText, chat.modIcon, chat.isAutotyper, chat.style))
             social.chat(chat) -> Unit
             chat.isGameMessage -> send(MessageGame(chat.type, chat.from.ifEmpty { null }, chat.text))
             else -> DropCounter.down(TspsServerPacket.CHAT_MESSAGE)

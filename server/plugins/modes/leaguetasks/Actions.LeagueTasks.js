@@ -26,7 +26,9 @@
  *   potion drunk (by its name, without doses), `potions:drunk` { name }, or a drink that is food
  *   (moon-lite, a LizardKicker), `food:eaten`; `eat-heal { heal }`: a food that restores at least
  *   that much, `food:eaten` { restores }.
- * - `burn { items, count }`: logs lit for a fire, `firemaking:success` { itemId }; `burn-food
+ * - `burn { items, count }`: logs lit for a fire, `firemaking:success` { itemId }, or burnt by a relic
+ *   as they are chopped where its league's tasks count them, `league:log-burnt` { itemId, amount?, tasks: true }
+ *   (Woodsman: confirmed by players; Shattered Relics' Slash & Burn sends none, unconfirmed); `burn-food
  *   { count }`: food burnt cooking it, `cooking:burnt`; `bury { items | any, count }`: bones buried,
  *   `prayer:buried` { itemId } (by hand, not a bonecrusher's).
  * - `cast { spells, count }`: a spell whose cost is paid, `magic:cast-committed` { spell } (a
@@ -99,7 +101,8 @@
  *   `agility:lap` { course, count }; Yama's stepping stones count each stone as a lap.
  *
  * - `chop-logs { count }`: any logs chopped (`woodcutting:success` giving an item named "... logs");
- *   `cook { count }`: anything cooked on a fire or range (`skills:produced` of kind "cook").
+ *   `cook { count }`: anything cooked on a fire or range (`skills:produced` of kind "cook"), or by
+ *   Hotfoot as it is caught (kind "hotfoot", each fish).
  *   `prayer { any: true }` takes whichever prayer is switched on.
  *
  * - `enter { place }`: the player inside one of the catalog's named places (its boxes, zones).
@@ -531,8 +534,8 @@ function drank({ player, itemId, name }) {
   if (player) count(player, "drink", name ?? itemName(itemId));
 }
 
-function burnt({ player, itemId }) {
-  if (player) count(player, "burn", itemName(itemId));
+function burnt({ player, itemId, amount = 1 }) {
+  if (player) count(player, "burn", itemName(itemId), amount);
 }
 
 function burntFood({ player }) {
@@ -823,7 +826,7 @@ const EVENT_KINDS = new Map([
   // Any logs chopped ("Chop any kind of logs"): a woodcutting success that gave logs, by the item's name.
   ["chop-logs", (_trigger, event) => Number(event.logAmount ?? 1) > 0 && /\blogs$/i.test(itemName(event.logId) ?? "")],
   // Something cooked on a fire or range (Cooking's `skills:produced` of kind "cook"), whatever it is.
-  ["cook", (_trigger, event) => event.skill === Common.core.Skill.COOKING && event.kind === "cook"],
+  ["cook", (_trigger, event) => event.skill === Common.core.Skill.COOKING && (event.kind === "cook" || event.kind === "hotfoot")],
   ["tob", (trigger, event) => trigger.modes.includes(event.mode)],
   // Counted from runecrafting:success's essence (see attach), not a custom event of its own.
   ["rc-essence", () => false],
@@ -877,7 +880,9 @@ function onEvent(kind) {
     const accepts = EVENT_KINDS.get(kind);
     // A tree or station can lie across a place boundary from the adjacent player.
     const location = kind === "chop-logs" ? event.location : event.stationLocation;
-    countTasks(player, type, (indexOf(type).events.get(kind) ?? []).filter((task) => accepts(task.trigger, event)), 1, location);
+    // Hotfoot's cooking (`skills:produced` kind "hotfoot") counts each fish it cooked.
+    const amount = event.kind === "hotfoot" ? Math.max(1, Number(event.amount) || 1) : 1;
+    countTasks(player, type, (indexOf(type).events.get(kind) ?? []).filter((task) => accepts(task.trigger, event)), amount, location);
   };
 }
 
@@ -1108,6 +1113,7 @@ module.exports = function attach(api) {
   });
   api.onCustomEvent("magic:item-spell-cast", cast);
   api.onCustomEvent("firemaking:success", burnt);
+  api.onCustomEvent("league:log-burnt", (event) => event.tasks === true && burnt(event));
   api.onCustomEvent("cooking:burnt", burntFood);
   api.onCustomEvent("prayer:buried", buried);
   api.onCustomEvent("potions:drunk", drank);

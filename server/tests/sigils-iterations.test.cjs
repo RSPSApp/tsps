@@ -4,6 +4,7 @@
 // Annihilation, monster drops Armageddon and earlier, the Skull Store Annihilation.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+require("../dist/Server").Server.installProductionPathResolver();
 const Common = require("../plugins/modes/deadman/Common.DeadmanMode");
 const Sigils = require("../plugins/items/Sigils.plugin");
 

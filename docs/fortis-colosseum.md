@@ -323,7 +323,7 @@ The Wiki's modifier table gives the effects. RuneLite's gameval tables name the 
 | Blasphemy | Prayer drained by 20/40/60% of each hit taken. |
 | Doom | A stack per hit taken, shown in the Doom hitsplat (type 73, RuneLite) with the count. 15/10/5 stacks kill; stacks clear when a wave is completed. |
 | Frailty | Hitpoints level lowered by 10/20/40% for the run, and healing above it is lost. The level comes back when the run ends (it is never saved). |
-| Myopia | Attack range 2/4/6 tiles shorter, never below 1. Manual casts are unaffected. |
+| Myopia | Attack range 2/4/6 tiles shorter, never below 1. Manual casts are unaffected. A halberd lowered to 1 tile keeps its diagonal reach: it still strikes a large enemy from a tile that only touches its corner, where a one-tile weapon cannot. |
 | Relentless | Max hits +1/+3/+6. Accuracy is rolled as if 33/66% of the Defence level were gone; at III every blow hits. |
 | Mantimayhem | I: two of each orb, each rolled on its own. II: an orb not prayed against envenoms, and the venom is cured when a wave ends. III: the orbs come in any order. |
 | Bees! | 1-3 swarms (NPC 12823, 2x2, 1 HP) appear on random tiles of the middle square (south-west tiles x 1818-1832, y 3100-3114) and step towards the player every 2 ticks from the next tick. The Wiki's Strategies page (Bees! row) has every 12 ticks; normal-world rev 243 recordings made after that value's 10 April 2024 change show 2 (local recordings 1002662: 704 of 763 gaps, 1002656: 201 of 216, as reported on PR #7981), and the Leagues VI recordings agree (rsprox.net 1150, 1156, 1239, 1247, 4119, 4127: 241 of 270 gaps, the rest on the player). Under one: up to 10 poison damage a tick (halved by antipoison) and poison, with its sting (anim 10823). A killed swarm returns 50 ticks later on its own spawn tile. |
@@ -349,7 +349,7 @@ All the damage above goes through the run, so it adds to the wave's damage taken
 The Bee Swarm page says 15-20 damage a tick where the modifier table says up to 10; the modifier table is followed.
 
 **Core additions** (generic, used by these modifiers):
-- `api.onCombatAttackDistance`: plugins can adjust an attacker's reach (Myopia).
+- `api.onCombatAttackDistance`: plugins can adjust an attacker's reach (Myopia). The reach check reads the range before this hook as well, so a weapon that reaches 2 tiles keeps the extended (line-of-sight) melee check when a modifier lowers it to 1 (`CombatRange.reaches`).
 - `SkillManager.setMaxLevelCap`: a temporary, unsaved cap on a base level (Frailty).
 - `api.core.AccuracyFormulasDpsCalc` (Relentless).
 - `Mobile.showHitsplat` and per-hit splat types (the Doom hitsplat). These are the same change as the Wintertodt branch's.

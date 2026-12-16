@@ -40083,18 +40083,22 @@
             "server/src/main/typescript/elvarg/game/content/combat/magic/CombatSpells.ts",
             "server/src/main/typescript/elvarg/game/content/combat/CombatSpecial.ts",
             "server/plugins/items/ToxicStaffOfTheDead.plugin.js",
-            "server/tests/toxic-staff.test.cjs"
+            "server/tests/toxic-staff.test.cjs",
+            "server/plugins/combat/specials/PowerOfDeath.SpecialAttack.js",
+            "server/plugins/items/StaffOfLight.plugin.js",
+            "server/tests/staff-of-light.test.cjs"
           ],
           "devNotes": [
             "No plugin: staff of the dead/light and the toxic staff share the STAFF/ANCIENT_STAFF melee interface and autocast spells.",
-            "Missing: staff of the dead 'Light' special and staff of light's passive; toxic staff Zulrah-scale charging is implemented (PR #266 below).",
+            "Implemented: the staffs' special attack, Power of Death (server/plugins/combat/specials/PowerOfDeath.SpecialAttack.js), and the toxic staff's Zulrah-scale charging (PR #266 below). The staff of light has no passive of its own: it has all of the staff of the dead's effects (Wiki: Staff of Light).",
             "WeaponInterfaces has no dedicated bladed-staff entry.",
             "PR #266 (5d3fe17e): ToxicStaffOfTheDead.plugin.js implements the toxic staff's Zulrah-scale model - 11,000 cap, 10 scales on entering combat and 10 per minute in combat, 25% venom on landed hits (100% on NPCs while a serpentine helm is worn), Check/Uncharge with scales returned, and the uncharged stage; covered by server/tests/toxic-staff.test.cjs.",
-            "PR #266 (5d3fe17e): the staff of the dead 'Light' special and staff of light passive remain task 3.",
+            "PR #266 (5d3fe17e) left the staffs' special attack to task 3; it has been delivered since (see above).",
             "PR #797 (4b572c780): finished the remaining Weapons & equipment tasks, so every task is now done.",
             "Main 3b61a15a8 (6 November 2026): #2390 Refuse uncharging and refunds that wouldn't fit, rather than losing them. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3175 PvP Arena: unranked duels.",
-            "2026-11-24, main 74609edfe: an uncharged toxic staff of the dead can be dismantled again, with its guard (https://github.com/RSPSApp/tsps/pull/6392). All tasks remain done."
+            "2026-11-24, main 74609edfe: an uncharged toxic staff of the dead can be dismantled again, with its guard (https://github.com/RSPSApp/tsps/pull/6392). All tasks remain done.",
+            "2026-12-16 (server/plugins/items/StaffOfLight.plugin.js): Saradomin's light used on a staff of the dead makes a staff of light, for good (Wiki: Staff of Light, revid 15364807). The question before it and the item boxes are ours, in the form of the quartz sceptres' recording. Verified with native packets in server/tests/staff-of-light.test.cjs. All tasks were already done; no status change."
           ],
           "taskDetails": [
             {

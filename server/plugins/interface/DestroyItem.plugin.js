@@ -205,7 +205,8 @@ function confirmDestroy({ player, action }) {
   }
   const remaining = player.getInventory().getItems()[pending.slot];
   if (remaining?.getId() !== pending.itemId || remaining.getAmount() < amount) {
-    player.getPacketSender().sendSound(DESTROY_SOUND, 100, 0);
+    // An item with its own destroy sound (the bee box's baw_bee_box_destroy_01) plays that one instead.
+    player.getPacketSender().sendSound(noteFor(pending.itemId)?.sound ?? DESTROY_SOUND, 100, 0);
   }
   close(player);
 }

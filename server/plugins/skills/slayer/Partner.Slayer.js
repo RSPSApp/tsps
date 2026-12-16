@@ -152,9 +152,9 @@ function partnerOf(player) {
   return entry ? { key: entry.partner, name: partnerName(entry.partner, entry.name), since: entry.since } : null;
 }
 
-/** The logged-in, non-bot player whose character is this `profile|encoded` key, or null. */
+/** The logged-in player whose character is this `profile|encoded` key, or null. */
 function playerByKey(key) {
-  return core.World.getPlayers().search((other) => other != null && other.isPlayerBot?.() !== true
+  return core.World.getPlayers().search((other) => other != null
     && identity(other) === key) ?? null;
 }
 
@@ -162,7 +162,7 @@ function playerByKey(key) {
 function playerByName(name) {
   const account = typedAccount(name);
   if (!account) return null;
-  return core.World.getPlayers().search((other) => other != null && other.isPlayerBot?.() !== true
+  return core.World.getPlayers().search((other) => other != null
     && accountName(other.getUsername?.())?.encoded === account.encoded) ?? null;
 }
 

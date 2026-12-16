@@ -23,7 +23,7 @@ let rolls = [];
 
 before(async () => {
   await CachePipeline.initialize();
-  const api = { core, emitCustomEvent() {}, onItemAction() {}, onItemOnItem() {} };
+  const api = { core, emitCustomEvent() {}, onItemAction() {}, onItemOnItem() {}, persistAttribute() {} };
   Shared.bind(api);
   InfernalHarpoon.attach(api);
   CrystalHarpoon.attach(api); // #4850: a crystal harpoon catch now spends one of its charges

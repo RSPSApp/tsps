@@ -6,10 +6,14 @@
  * Live (rsprox captures 1637, 3996): a burnt log still gets "You get some logs." (sent by the
  * woodcutting loop), with the smokepuff graphic at height 150 and the fire sound; "Check" says
  * "Infernal axe: 69.2% remaining." as a game message.
+ * "Toggle" (Wiki, 14 October 2026 update) turns the burning off and on for every infernal axe the
+ * player has; the setting is kept between sessions and doesn't touch the charges. No recording has it,
+ * so its messages are ours, worded like the Echo axe's (rsprox 3275, 3278).
  */
 const BURN_CHANCE = 3;
 const MAX_CHARGES = 5000;
 const CHARGES_META_KEY = "infernal-axe";
+const AUTO_BURN_ATTRIBUTE = "infernal-axe:auto-burn";
 const BURN_GRAPHIC = 86; // smokepuff
 const BURN_GRAPHIC_HEIGHT = 150;
 
@@ -45,7 +49,7 @@ function useCharge(player, item) {
 
 /** Returns true when the log was burnt instead of going to the inventory. */
 function tryBurnLog(player, axeId, logId) {
-  if (!unchargedByCharged.has(axeId) || Math.floor(Math.random() * BURN_CHANCE) !== 0) {
+  if (!unchargedByCharged.has(axeId) || !autoBurning(player) || Math.floor(Math.random() * BURN_CHANCE) !== 0) {
     return false;
   }
   const item = findChargedAxe(player, axeId);
@@ -71,6 +75,19 @@ function check({ player, item }) {
   return true;
 }
 
+function autoBurning(player) {
+  return player.getAttribute(AUTO_BURN_ATTRIBUTE) !== false;
+}
+
+/** "Toggle", on charged and uncharged axes alike. */
+function toggle({ player }) {
+  const on = !autoBurning(player);
+  player.setAttribute(AUTO_BURN_ATTRIBUTE, on);
+  player.sendMessage(on
+    ? "Your infernal axe will now burn logs when woodcutting."
+    : "Your infernal axe will no longer burn logs when woodcutting.");
+}
+
 function attach(pluginApi) {
   api = pluginApi;
   core = api.core;
@@ -80,8 +97,10 @@ function attach(pluginApi) {
     [ids.INFERNAL_AXE_OR_, ids.INFERNAL_AXE_UNCHARGED__2],
     [ids.INFERNAL_AXE_OR__3, ids.INFERNAL_AXE_UNCHARGED__4],
   ]);
-  api.onItemAction("Infernal axe", { Check: check });
-  api.onItemAction("Infernal axe (or)", { Check: check });
+  api.persistAttribute(AUTO_BURN_ATTRIBUTE, true);
+  api.onItemAction("Infernal axe", { Check: check, Toggle: toggle });
+  api.onItemAction("Infernal axe (or)", { Check: check, Toggle: toggle });
+  api.onItemAction("Infernal axe (uncharged)", { Toggle: toggle });
 }
 
-module.exports = { attach, tryBurnLog };
+module.exports = { attach, tryBurnLog, AUTO_BURN_ATTRIBUTE };

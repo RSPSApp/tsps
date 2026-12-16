@@ -196,4 +196,26 @@ const volumeAt = (system: any, instance: any) => (system as any).computeAmbientV
     assert.ok(Math.abs(gain().at(ctx.currentTime) - target) < 1e-6, "and fades back in");
 }
 
+// The collector reuses its instance objects: a slot that now holds another emitter gets that
+// emitter's key, and the one it held before fades out.
+{
+    const { ctx, system } = setup();
+    const slot = emitter();
+    const gain = soundGain(ctx);
+    frames(ctx, system, gain, 5, () => [slot]);
+    const before = [...(system as any).ambientSounds.keys()];
+    assert.deepEqual(before, ["1_576_64_0"]);
+    for (const [field, value, key] of [
+        ["x", 64 + 128 * 5, "1_704_64_0"], ["y", 64 + 128, "1_704_192_0"],
+        ["z", 128, "1_704_192_128"], ["locId", 2, "2_704_192_128"],
+    ] as const) {
+        (slot as any)[field] = value;
+        frames(ctx, system, gain, 1, () => [slot]);
+        const active = (system as any).ambientSounds;
+        assert.ok(active.has(key), `a changed ${field} keys the emitter as ${key}`);
+        assert.equal([...active.entries()].filter(([k, a]: any) => k !== key && !a.fadeOutActive).length, 0,
+            `the emitter the slot held before ${field} changed is fading out`);
+    }
+}
+
 console.log("Ambient gain ramp tests passed");

@@ -102,6 +102,11 @@ export interface AmbientSoundInstance {
     deferSwap?: boolean;
     exactPosition?: boolean;
     resetOnLoop?: boolean;
+    /**
+     * The emitter key last built for this object and the fields it came from. The collector reuses
+     * its instances, so the key is rebuilt only when one of them changes.
+     */
+    keyCache?: { locId: number; x: number; y: number; z: number; key: string };
 }
 
 type ActiveAmbientSound = {
@@ -879,7 +884,28 @@ export class SoundEffectSystem {
     }
 
     private ambientKey(instance: AmbientSoundInstance): string {
-        return `${instance.locId}_${quantAmbient(instance.x)}_${quantAmbient(instance.y)}_${quantAmbient(instance.z)}`;
+        // Runs for every emitter every frame; the fields rarely change between frames.
+        const cache = instance.keyCache;
+        if (
+            cache &&
+            cache.locId === instance.locId &&
+            cache.x === instance.x &&
+            cache.y === instance.y &&
+            cache.z === instance.z
+        ) {
+            return cache.key;
+        }
+        const key = `${instance.locId}_${quantAmbient(instance.x)}_${quantAmbient(instance.y)}_${quantAmbient(instance.z)}`;
+        if (cache) {
+            cache.locId = instance.locId;
+            cache.x = instance.x;
+            cache.y = instance.y;
+            cache.z = instance.z;
+            cache.key = key;
+        } else {
+            instance.keyCache = { locId: instance.locId, x: instance.x, y: instance.y, z: instance.z, key };
+        }
+        return key;
     }
 
     /**

@@ -205,7 +205,8 @@ assert.equal(clientCycleFraction(Number.NaN), 1);
 // --- Both renderers use it, and every frame sets the fraction and puts it back.
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 for (const path of ["../render/render/camera2.ts", "../render/webgpu/camera.ts"]) {
-    assert.match(read(path), /easeFollowFocal\((host|renderer), px, py, getClientCycleFloat\(\)\)/, path);
+    assert.match(read(path), /easeFollowFocal\((host|renderer), px, py, followClock\)/, path);
+    assert.match(read(path), /followClock = worldViewId >= 0 \? (host\.)?osrsClient\.getFrameCycle\(\) : getClientCycleFloat\(\)/, path);
 }
 const gameRenderer = read("../game/GameRenderer.ts");
 assert.match(gameRenderer, /onRenderStart\(\): void \{[^}]*playerEcs\.setRenderFraction\(fraction\);[^}]*npcEcs\.setRenderFraction\(fraction\);/s);

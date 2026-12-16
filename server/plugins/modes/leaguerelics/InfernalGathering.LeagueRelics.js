@@ -146,6 +146,17 @@ function deliver(request) {
   request.stored = request.amount;
 }
 
+/** 2020's tools were destroyed on death (Wiki, Trailblazer pickaxe, Past appearances); the Leagues Tutor gives them back (the keep rule is Unlock's `keepRelicItem`). */
+function destroyed(player, itemId) {
+  return Common.destroyedOnDeath(Common.effectLeague(player), itemId);
+}
+
+function deathDrop(event) {
+  if (!destroyed(event.player, event.item.getId())) return;
+  event.suppressDefaultDrop = true;
+  event.handled = true;
+}
+
 module.exports = function attach(pluginApi) {
   api = pluginApi;
   core = api.core;
@@ -160,6 +171,7 @@ module.exports = function attach(pluginApi) {
   api.onCustomEvent("fishing:tool", tool);
   api.onCustomEvent("storage:gather", gather);
   api.onCustomEvent("storage:room", room);
+  api.onPlayerDeathItemDrop(deathDrop);
 };
 
 /** The last `storage:gather` listener, after the banking relics and the containers. */

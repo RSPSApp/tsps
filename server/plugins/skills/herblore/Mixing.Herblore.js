@@ -10,7 +10,7 @@ const { actionExperience } = require("../SkillActions");
 const COMBINE_LEVEL_MESSAGE = (level) => `You need a Herblore level of ${level} to combine those.`;
 /** Adding to a finished potion (rsprox captures). */
 const UPGRADE_LEVEL_MESSAGE = (level) => `You need level ${level} Herblore to upgrade the potion.`;
-/** Super antifire before Dragon Slayer II (rsprox captures). */
+/** Super antifire without Dragon Slayer II or Primula's lesson (rsprox 3279, Grid Master world). */
 const SUPER_ANTIFIRE_QUEST_MESSAGE = "You don't know how to make super antifire potions yet. Maybe someone can teach you.";
 
 /**

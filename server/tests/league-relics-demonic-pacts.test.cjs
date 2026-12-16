@@ -130,6 +130,8 @@ before(async () => {
   Unlock = require("../plugins/modes/leaguerelics/Unlock.LeagueRelics");
   // The storage containers (the Knapsack): the Tutor asks storage:owned whether a closed one is owned.
   require("../plugins/items/StorageItems.plugin").register(api);
+  // The one-bag rule on pickups: "ground-items:take".
+  require("../plugins/items/LootingBag.plugin").register(api);
   require("../plugins/items/StorageItemsMembers.plugin").register(api);
   // The fairy mushroom opens the real fairy ring dials and spirit tree menu.
   require("../plugins/world/FairyRings.plugin").register(api);
@@ -577,6 +579,43 @@ test("Woodsman: Fletching at once (ammunition 10), logs burnt while toggled, Hun
   }
 });
 
+test("Woodsman: every harvested trap also gives one herb or tree seed from the Wiki's lists, banked; nobody else gets one", () => {
+  const who = cases(WOODSMAN);
+  const names = Common.data.effects.woodsman.trapSeeds;
+  assert.equal(names.length, 20, "the Wiki's 15 herb seeds and 5 tree seeds");
+  const ids = [];
+  const cache = core.CacheDefinitions;
+  for (let id = 0; id < cache.getCounts().items; id++) {
+    const definition = cache.getItem(id);
+    if (definition && names.includes(definition.name) && definition.noteTemplate < 0 && definition.placeholderTemplate < 0 && !ids.some((known) => cache.getItem(known).name === definition.name)) ids.push(id);
+  }
+  assert.equal(ids.length, 20, "every name is a cache item");
+  const seeds = (player) => ids.reduce((sum, id) => sum + banked(player, id), 0);
+  for (let harvest = 1; harvest <= 3; harvest++) {
+    emit("hunter:rewards", { player: who.relic, kind: "bird", rewards: [[I.RAW_BIRD_MEAT, 1]], xp: 34 });
+    assert.equal(seeds(who.relic), harvest, `${harvest} seeds after ${harvest} harvests`);
+  }
+  for (const player of others(who)) {
+    emit("hunter:rewards", { player, kind: "bird", rewards: [[I.RAW_BIRD_MEAT, 1]], xp: 34 });
+    assert.equal(seeds(player), 0, `${player.getUsername()} gets no seed`);
+  }
+  const seen = new Set();
+  const real = Math.random;
+  try {
+    for (let pick = 0; pick < 20; pick++) {
+      Math.random = () => (pick + 0.5) / 20;
+      const before = ids.map((id) => banked(who.relic, id));
+      emit("hunter:rewards", { player: who.relic, kind: "bird", rewards: [[I.RAW_BIRD_MEAT, 1]], xp: 34 });
+      const gained = ids.filter((id, index) => banked(who.relic, id) > before[index]);
+      assert.equal(gained.length, 1);
+      seen.add(gained[0]);
+    }
+  } finally {
+    Math.random = real;
+  }
+  assert.equal(seen.size, 20, "each of the twenty seeds can come");
+});
+
 test("Bank Heist, Grimoire, Reloaded and Nature's Fairy mushroom answer for Demonic Pacts' holders", () => {
   const effects = Common.data.effects;
   const heist = cases(BANK_HEIST);
@@ -590,7 +629,7 @@ test("Bank Heist, Grimoire, Reloaded and Nature's Fairy mushroom answer for Demo
   assert.equal(emit("magic:spell-unlocked", { player: grimoire.relic, unlocked: false }).unlocked, true);
   const echoes = character("echoes-grimoire", "league", { 6: 2 }, 5);
   assert.equal(Common.hasRelic(echoes, "grimoire"), true);
-  assert.equal(bypass(echoes), false, "Raging Echoes' Grimoire leaves the prayers alone");
+  assert.equal(bypass(echoes), true, "Raging Echoes' Grimoire unlocks every prayer too (Wiki)");
   for (const player of others(grimoire)) assert.equal(bypass(player), false);
   // The cache proc arceuus_spellbook_unlocked counts Demonic Pacts' Grimoire (struct 1132) as speaking to Tyss.
   const arceuus = (player) => emit(core.SpellbookLocks.ARCEUUS_UNLOCK_QUERY_EVENT, { player, unlocked: false }).unlocked;
@@ -644,6 +683,21 @@ test("Nature's Accord: ten times the yield, noted, with its XP; crops never die 
   for (const player of others(who)) {
     assert.equal(emit("farming:pick", { player, itemId: I.POTATO, amount: 1, experience: 9, stored: 0 }).amount, 1);
     assert.equal(emit("farming:plant-rules", { player, seedId: I.POTATO_SEED, keepSeed: false, undying: false }).undying, false);
+  }
+});
+
+test("Nature's Accord at the Tithe Farm: a seed kept 20% of the time, plants that never die, tenfold fruit and XP; nobody else's", () => {
+  const who = cases(NATURES_ACCORD);
+  Math.random = () => 0.1;
+  const rules = emit("tithe-farm:plant-rules", { player: who.relic, crop: "Golovanova", keepSeed: false, undying: false });
+  assert.deepEqual([rules.undying, rules.keepSeed], [true, true]);
+  Math.random = () => 0.9;
+  assert.equal(emit("tithe-farm:plant-rules", { player: who.relic, crop: "Golovanova", keepSeed: false, undying: false }).keepSeed, false);
+  const pick = emit("tithe-farm:pick", { player: who.relic, crop: "Golovanova", amount: 1, experience: 6 });
+  assert.deepEqual([pick.amount, pick.experience], [10, 60]);
+  for (const player of others(who)) {
+    assert.equal(emit("tithe-farm:plant-rules", { player, crop: "Golovanova", keepSeed: false, undying: false }).undying, false);
+    assert.deepEqual([emit("tithe-farm:pick", { player, crop: "Golovanova", amount: 1, experience: 6 }).amount], [1]);
   }
 });
 
@@ -2342,7 +2396,7 @@ test("Transmute: Divergence turns 10 of a noted stack into the next tier, noted,
   assert.equal(inventory.getAmount(Common.noted(I.UNCUT_EMERALD)), 24, "the slot is empty: no more casts");
 });
 
-test("Transmute: Convergence goes a tier down; loose items convert in place: 10 or fewer held need no free slot, more need one for each", (t) => {
+test("Transmute: Convergence goes a tier down; loose items convert in place, the first 10 by slot, never needing a free slot", (t) => {
   const tick = withClock(t);
   const player = cases(TRANSMUTE).relic;
   const inventory = player.getInventory();
@@ -2370,21 +2424,26 @@ test("Transmute: Convergence goes a tier down; loose items convert in place: 10 
   assert.equal(inventory.getItems()[0].getId(), -1, "earlier empty slots stay empty");
   assert.equal(inventory.getItems()[3].getId(), I.UNCUT_DIAMOND);
   assert.equal(inventory.getItems()[6].getId(), I.UNCUT_DIAMOND);
-  // 237/01102: 16 held with none free, refused.
+  // More than 10 held, none free: the first 10 by slot convert (237/01106 tick 1690: 13 mithril ore
+  // with 6 free, a click on slot 5 turned slots 4-9 and 11-14). Launch day refused this (237/01102:
+  // 16 held with 0 free, tick 13031); Jagex fixed it on 16 April.
   inventory.resetItems();
   for (let count = 0; count < 16; count++) inventory.adds(I.UNCUT_RUBY, 1);
   for (let count = 0; count < 12; count++) inventory.adds(I.BRONZE_BAR, 1);
+  assert.equal(inventory.getFreeSlots(), 0);
   tick(5);
-  castOn(player, "Alchemic Divergence", 0);
-  assert.equal(inventory.getAmount(I.UNCUT_RUBY), 16, "16 held, none free");
+  const messages = player.sent.messages.length;
+  castOn(player, "Alchemic Divergence", 5);
+  assert.equal(inventory.getAmount(I.UNCUT_RUBY), 6, "16 held, none free: 10 convert");
+  assert.equal(inventory.getAmount(I.UNCUT_DIAMOND), 10);
+  for (let slot = 0; slot < 10; slot++) assert.equal(inventory.getItems()[slot].getId(), I.UNCUT_DIAMOND, `slot ${slot}`);
+  for (let slot = 10; slot < 16; slot++) assert.equal(inventory.getItems()[slot].getId(), I.UNCUT_RUBY, `slot ${slot}`);
+  assert.equal(player.sent.messages.length, messages, "no no-room line");
   inventory.resetItems();
   for (let count = 0; count < 22; count++) inventory.adds(I.BONES, 1);
   tick(5);
-  const messages = player.sent.messages.length;
   castOn(player, "Alchemic Divergence", 0);
-  assert.equal(inventory.getAmount(I.BONES), 22, "6 free slots for 10 bones");
-  assert.equal(player.sent.messages.at(-1), "<col=ff3045>You do not have inventory space for anymore transmuted items of that type.");
-  assert.equal(player.sent.messages.length, messages + 1);
+  assert.equal(inventory.getAmount(I.BONES), 12, "22 bones with 6 free: 10 convert");
 });
 
 test("Transmute: a click waiting for the cast is dropped under a dialogue opened meanwhile; without one it converts", (t) => {
@@ -2818,6 +2877,119 @@ test("Minion: each unique Zamorak item used on the whistle raises the max hit by
     const event = { player: other, usedItemId: I.ZAMORAK_CAPE, usedItemSlot: 1, usedWithItemId: I.MINION_WHISTLE, usedWithItemSlot: 0, handled: false };
     hooks.onItemOnItem(event);
     assert.equal(event.handled, false);
+  }
+});
+
+test("Minion: its owner's placed kill drops worth the threshold are taken through the ground pickup (noted by the setting) while the minion is out; nobody else's, and none without it", (t) => {
+  t.mock.method(PluginManager, "emitCustomEvent", (name, payload) => emit(name, payload));
+  const who = cases(MINION);
+  const player = who.relic;
+  const rules = Minion();
+  const stacks = () => [[I.RUNE_SCIMITAR, 1], [I.BONES, 1]];
+  const lying = (owner) => core.World.getItems().filter((g) => g.getOwner() === owner.getUsername() && !g.isPendingRemoval());
+  /** The kill's drops placed on the floor as dropFor does, then its `npc-drops:placed` event. */
+  const kill = (owner, list) => {
+    // As NpcDrops.placeDrops reports them: a drop that merged into an earlier stack is not the kill's pile.
+    const items = list.flatMap(([id, amount]) => {
+      const item = new core.Item(id, amount);
+      const pile = core.ItemOnGroundManager.registerLocation(owner, item, owner.getLocation().clone());
+      return pile.getItem() === item ? [pile] : [];
+    });
+    emit("npc-drops:placed", { player: owner, npc: {}, npcId: 1, drops: [], items });
+    return lying(owner).map((g) => g.getItem().getId());
+  };
+  const clear = (owner) => { for (const g of lying(owner)) core.ItemOnGroundManager.deregister(g); };
+  try {
+    assert.equal(kill(player, stacks()).length, 2, "no minion out: nothing is looted");
+    clear(player);
+    rules.minions.set(player, { npc: {}, ticksLeft: 100 });
+    player.getInventory().resetItems();
+    assert.deepEqual(kill(player, stacks()), [], "threshold 0: everything");
+    assert.equal(player.getInventory().getAmount(Common.noted(I.RUNE_SCIMITAR)), 1);
+    player.getInventory().resetItems();
+    player.setAttribute(rules.PICKUP_VALUE_ATTRIBUTE, 1000);
+    assert.deepEqual(kill(player, stacks()), [I.BONES], "bones are under 1,000 and stay on the floor");
+    clear(player);
+    assert.equal(player.getInventory().getAmount(Common.noted(I.RUNE_SCIMITAR)), 1);
+    player.getInventory().resetItems();
+    player.setAttribute(rules.PICKUP_VALUE_ATTRIBUTE, 0);
+    kill(player, [[I.RAW_BIRD_MEAT, 3]]);
+    assert.equal(player.getInventory().getAmount(Common.noted(I.RAW_BIRD_MEAT)), 3, "noted by the setting");
+    player.getInventory().resetItems();
+    player.setAttribute(rules.NOTED_DISABLED_ATTRIBUTE, 1);
+    kill(player, [[I.RAW_BIRD_MEAT, 3]]);
+    assert.equal(player.getInventory().getAmount(I.RAW_BIRD_MEAT), 3, "noted setting off");
+    player.getInventory().resetItems();
+    player.setAttribute(rules.ITEMS_DISABLED_ATTRIBUTE, 1);
+    assert.equal(kill(player, stacks()).length, 2, "the items setting off");
+    clear(player);
+    player.setAttribute(rules.ITEMS_DISABLED_ATTRIBUTE, 0);
+    for (let slot = 0; slot < 28; slot++) player.getInventory().setItem(slot, new core.Item(I.COINS, 1));
+    assert.equal(kill(player, stacks()).length, 2, "no room: the drops stay");
+    clear(player);
+    // A stack the player dropped earlier merges with a kill's drop on the tile: the minion leaves it all.
+    player.getInventory().resetItems();
+    player.setAttribute(rules.NOTED_DISABLED_ATTRIBUTE, 1);
+    core.ItemOnGroundManager.registers(player, new core.Item(I.COINS, 1000));
+    kill(player, [[I.COINS, 5]]);
+    assert.equal(player.getInventory().getAmount(I.COINS), 0, "an earlier dropped stack is not looted");
+    assert.equal(lying(player).length, 1);
+    clear(player);
+    // Noting off: the pickup hooks are offered the pile first and may take it (a gem bag).
+    const offered = [];
+    t.mock.method(core.PluginManager, "emitGroundItemPickup", (event) => { offered.push(event.groundItemId); event.handled = true; return true; });
+    kill(player, [[I.RUNE_SCIMITAR, 1]]);
+    assert.deepEqual(offered, [I.RUNE_SCIMITAR], "offered to the pickup hooks");
+    assert.equal(player.getInventory().getAmount(I.RUNE_SCIMITAR), 0, "a hook that took it leaves the inventory alone");
+    clear(player);
+    player.setAttribute(rules.NOTED_DISABLED_ATTRIBUTE, 0);
+    offered.length = 0;
+    kill(player, [[I.RUNE_SCIMITAR, 1]]);
+    assert.deepEqual(offered, [], "noting on: the hooks are skipped for a pile that notes");
+    clear(player);
+    // Noting on, but a fire feather has no note: its quest guard (a pickup hook) still sees it and may refuse.
+    offered.length = 0;
+    assert.equal(core.ItemDefinition.forId(core.ItemIdentifiers.FIRE_FEATHER).getNoteId(), -1);
+    kill(player, [[core.ItemIdentifiers.FIRE_FEATHER, 1]]);
+    assert.deepEqual(offered, [core.ItemIdentifiers.FIRE_FEATHER], "an item with no note goes through the hooks even when noting");
+    assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.FIRE_FEATHER), 0);
+    assert.equal(lying(player).length, 1, "the refused feather stays on the floor");
+    clear(player);
+    for (const other of others(who)) {
+      rules.minions.set(other, { npc: {}, ticksLeft: 100 });
+      assert.equal(kill(other, stacks()).length, 2, `${other.getUsername()} has no relic`);
+      clear(other);
+    }
+  } finally {
+    for (const owner of Object.values(who)) { rules.minions.delete(owner); clear(owner); }
+    player.getInventory().resetItems();
+  }
+});
+
+test("Minion: loot is taken after every generated listener (a claimed drop is never placed) and a second looting bag stays on the floor", (t) => {
+  t.mock.method(PluginManager, "emitCustomEvent", (name, payload) => emit(name, payload));
+  const who = cases(MINION);
+  const player = who.relic;
+  const rules = Minion();
+  const bag = core.ItemIdentifiers.LOOTING_BAG;
+  const lying = () => core.World.getItems().filter((g) => g.getOwner() === player.getUsername() && !g.isPendingRemoval());
+  rules.minions.set(player, { npc: {}, ticksLeft: 100 });
+  try {
+    player.getInventory().resetItems();
+    // `npc-drops:generated` no longer reaches the minion: a drop a listener keeps is not looted from it.
+    const drops = [{ itemId: I.RUNE_SCIMITAR, amount: 1, noted: false }];
+    emit("npc-drops:generated", { player, npc: {}, npcId: 1, drops, handled: false });
+    assert.equal(drops.length, 1, "the drops are left to the other listeners");
+    assert.equal(player.getInventory().getAmount(Common.noted(I.RUNE_SCIMITAR)), 0);
+    player.getInventory().setItem(0, new core.Item(bag, 1));
+    const pile = core.ItemOnGroundManager.registerLocation(player, new core.Item(bag, 1), player.getLocation().clone());
+    emit("npc-drops:placed", { player, npc: {}, npcId: 1, drops: [], items: [pile] });
+    assert.equal(player.getInventory().getAmount(bag), 1, "the one-bag rule refuses a second bag");
+    assert.equal(lying().length, 1, "the bag stays on the floor");
+  } finally {
+    rules.minions.delete(player);
+    for (const g of lying()) core.ItemOnGroundManager.deregister(g);
+    player.getInventory().resetItems();
   }
 });
 

@@ -1718,6 +1718,20 @@ class ClientQueries {
     return Fishing.spotTools(id, this.core.NpcDefinition.forId(id)).find((entry) => entry.tool === tool)?.clickType ?? 0;
   }
 
+  /**
+   * What an item is worth, as a player looks it up (the Grand Exchange guide price and the high alchemy value, the Wiki's prices):
+   * `{ id, name, guide, highAlch }` for one of it, or null for no such item. `item`: an id, or an item record with `id` (from the
+   * inventory, the bank or the ground). Multiply by the stack's amount for a stack's worth.
+   */
+  itemValue(item) {
+    const id = typeof item === "number" ? item : item?.id;
+    if (!Number.isInteger(id) || id < 0) return null;
+    const definition = this.core.ItemDefinition.forId(id);
+    const name = definition?.getName?.();
+    if (!name || name === "null") return null;
+    return { id, name, guide: Math.max(0, definition.getGuidePrice?.() ?? 0), highAlch: Math.max(0, definition.getHighAlchValue?.() ?? 0) };
+  }
+
   /** Whether a fishing tool name is one the fishing skill knows. */
   fishingTool(tool) {
     return !!require("../skills/Fishing.plugin").TOOLS?.[tool];

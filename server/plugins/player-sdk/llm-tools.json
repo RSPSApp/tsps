@@ -1084,6 +1084,11 @@
     "description": "How many of an item the player holds (stacks and single items together).",
     "section": "read"
   },
+  "read_itemValue": {
+    "signature": "sdk.read.itemValue(item)",
+    "description": "What an item is worth, as a player looks it up (the Grand Exchange guide price and the high alchemy value, the Wiki's prices): `{ id, name, guide, highAlch }` for one of it, or null for no such item. `item`: an id, or an item record with `id` (from the inventory, the bank or the ground). Multiply by the stack's amount for a stack's worth.",
+    "section": "read"
+  },
   "read_level": {
     "signature": "sdk.read.level(handle, skill)",
     "description": "A skill's current (boosted or drained) level: any player's, which a client cannot see.",

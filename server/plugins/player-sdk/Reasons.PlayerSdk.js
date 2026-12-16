@@ -225,6 +225,7 @@ const REASONS = Object.freeze({
   "read.findNearbyPlayer": "packets: the client scene: the players and NPCs the player sync and NPC info packets put in view, the locs of the region rebuild and loc packets, the ground items of the object packets (Scene.PlayerSdk.js)",
   "read.findObjects": "static: the map and the object catalogue (collision, object index, map icons)",
   "read.fireNames": "static: the cache and the wiki-style game tables (static data a client also has)",
+  "read.itemValue": "static: the cache's item definitions and the Grand Exchange guide prices (what the GE, a price check and the Wiki show)",
   "read.fishingTool": "static: the cache and the wiki-style game tables (static data a client also has)",
   "read.forceChat": "own: the script's own notes and client",
   "read.forceMoving": "packets: the effect, animation and hitsplat packets the server sent (ClientView effects) and the client scene entry",

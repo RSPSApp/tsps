@@ -203,21 +203,27 @@ function track(player, World) {
         // frame) is read from the frame itself, as the client reads every line; one a recorded method sent is already kept.
         const line = state.senderCalls === 0 ? Frames.decodeChat(frame) : null;
         if (line) { state.recordChatFrame?.(line); return true; }
-        return Frames.applyGround(state, frame) || Scene.apply(state.scene, frame);
+        if (Frames.applyGround(state, frame)) return true;
+        // A restarted stream is decoded into a scene of its own, and the client keeps the one it had until the new one knows
+        // where it stands: a client never stands nowhere (watching a bot restarts its stream; its reads come before the flush).
+        const next = state.nextScene;
+        const applied = Scene.apply(next ?? state.scene, frame);
+        if (next && next.players.has(next.localIndex)) { Object.assign(state.scene, next); state.nextScene = null; }
+        return applied;
       } catch (error) {
         if (error instanceof Error) error.message += ` (frame opcode ${frame[0]}, ${frame.length} bytes, after ${state.scene.syncs} decoded syncs)`;
         // Lost its place in the stream: start the scene again from a fresh stream (as at login), at most once in RESYNC_TICKS.
         const current = player.getSession(); // not always the one it started on: watching a bot gives it another
         if (typeof current.restartTapStream === "function" && !(tick() - state.resyncedAt < RESYNC_TICKS)) {
           state.resyncedAt = tick();
-          Object.assign(state.scene, Scene.newScene());
+          state.nextScene = Scene.newScene();
           current.restartTapStream();
         }
         throw error;
       }
     };
     // Someone started or stopped watching: the frames now go through another session, the windows and items it is sent too.
-    tap.onRestart = (next) => { Object.assign(state.scene, Scene.newScene()); Widgets.tap(player, state, tick, next); };
+    tap.onRestart = (next) => { state.nextScene = Scene.newScene(); Widgets.tap(player, state, tick, next); };
     session.addFrameTap(tap);
     session.refreshGroundItemRegion?.(true); // the snapshot the client got before the mirror started
     // A bot is sent nothing until it is watched: its first frames (the scene, its own tile, who is around) are sent now, as a

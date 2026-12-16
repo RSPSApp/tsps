@@ -144,3 +144,28 @@ test("Withdraw-X while watched: the box the click opens is closed after the bot 
   assert.equal(sent.at(-1), "abort", `the last word to the viewer closes it: ${sent}`);
   bot.core.releasePlayerControl(bot.player);
 });
+
+test("starting to watch a bot does not leave it without a tile: it keeps the scene it had until the new stream has sent its own", async (t) => {
+  const { ClientConnection } = require("../dist/net/NetworkBuilder");
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const viewer = await scenario(t, { at: [3225, 3218, 0] });
+  const connection = new ClientConnection(openChannel());
+  connection.bindBotPlayer(viewer.player);
+  assert.deepEqual(here(bot), [3222, 3218]);
+  assert.equal(bot.core.controlPlayer(viewer.player, bot.player, () => {}, { readOnly: true }), true);
+  // The next tick's reads come before that tick's frames (scripts run before the flush): live, a script then read
+  // "Cannot read properties of null (reading 'index')" in getPlayer and "(reading 'x')" in waitForSettle.
+  const World = bot.core.World;
+  const cycle = World.getProcessCycle;
+  World.getProcessCycle = () => cycle.call(World) + 1;
+  try {
+    assert.deepEqual(here(bot), [3222, 3218], "it still knows where it stands");
+  } finally {
+    World.getProcessCycle = cycle;
+  }
+  await bot.ticks(2);
+  bot.sdk.write.walk(3222, 3220);
+  await bot.ticks(4);
+  assert.deepEqual(here(bot), [3222, 3220], "and the new stream takes over");
+  bot.core.releasePlayerControl(bot.player);
+});

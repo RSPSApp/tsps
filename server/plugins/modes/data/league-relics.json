@@ -604,7 +604,7 @@
               "icon": 9,
               "description": "- NPCs that drop clues have a 1 in 20 chance to drop one; clue geodes, nests and bottles are 10x as common.<br><br>- Unstarted clues are stackable scroll boxes with the fewest steps.",
               "grants": [],
-              "_note": "1 in 20, vessels x10, fewest steps, most casket rolls and every un-started clue a stackable scroll box (TreasureSeeker2020.LeagueRelics.js answers `treasure-trails:scroll-boxes`)."
+              "_note": "1 in 20, vessels x10, fewest steps and every un-started clue a stackable scroll box (TreasureSeeker2020.LeagueRelics.js answers `treasure-trails:scroll-boxes`); no maximum casket rolls (Reloaded's)."
             },
             {
               "key": "unnatural-selection",

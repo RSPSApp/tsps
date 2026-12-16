@@ -1776,6 +1776,8 @@ export interface PluginCoreApi {
   orbsGroupFor: typeof import("../net/protocol/ClientProtocol").orbsGroupFor;
   dataOrbsHidden: typeof import("../net/protocol/ClientProtocol").dataOrbsHidden;
   encodeFinePosition: typeof import("../net/protocol/ClientProtocol").encodeFinePosition;
+  /** A bare jingle (no track re-send), for plugins that time music themselves. */
+  encodePlayJingle: typeof import("../net/protocol/ClientProtocol").encodePlayJingle;
   Boundary: any;
   PolygonalBoundary: any;
   Area: any;

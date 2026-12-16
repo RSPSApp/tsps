@@ -52,6 +52,9 @@ function goUp(event) {
 
 function enterArena(player) {
   if (Run.runOf(player)) return;
+  // Capture (R1 t11): the entrance click sets the busy lock, which the arrival walk only
+  // clears when Minimus finishes his greeting.
+  player.getPacketSender().setBusyModal(true);
   Shared.fadeMove(player, () => Run.start(player));
 }
 
@@ -139,6 +142,7 @@ module.exports = function registerColosseumLobby(api) {
 };
 
 module.exports.tunnel = tunnel;
+module.exports.enterArena = enterArena;
 module.exports.bankChest = bankChest;
 module.exports.minimusVariant = minimusVariant;
 module.exports.answerHasRank = answerHasRank;

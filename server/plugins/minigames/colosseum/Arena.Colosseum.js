@@ -6,7 +6,7 @@
  *
  * Capture: a death shows "Oh dear, you are dead!" and puts you back in the lobby beside Minimus.
  * Wiki: dying is unsafe and your grave is in the lobby; dying, teleporting out or logging out
- * during a run forfeits it. This server has no graves, so what would drop lands in the lobby.
+ * during a run forfeits it. The grave hook below puts the run's death drops there.
  */
 
 const Shared = require("./Shared.Colosseum");
@@ -26,6 +26,61 @@ function ownRun(event) {
 /** Minimus answers from anywhere in the arena: no walking up to him (as live). */
 const MINIMUS_REACH = 64;
 
+/**
+ * Live: the intermission screen is a modal - every world click through it is dead input, and not
+ * one player move lands inside an intermission window in any of the three live captures. The busy
+ * lock covers movement from the tick it lands, but the screen opens a tick before busy on a
+ * Start-wave re-open (rsprox.net 1150, t12401-12402), and the world-interaction close would
+ * otherwise clear busy and let the very same click walk (the move and the screen's close on one
+ * tick). The screen's own buttons are widget clicks, not world interactions, so the offer and
+ * Confirm are untouched.
+ *
+ * Only between waves (a wave already completed): a player can walk away from the pre-wave-1
+ * screen on live, so before the first wave the screen is an ordinary interruptible modal and this
+ * refusal stands down (Run.openIntermission sets no busy there either).
+ */
+function refuseWorldInputWhileIntermission(event) {
+  const { player } = event;
+  const run = Run.runOf(player);
+  if (run?.stage !== "intermission" || run.wave < 1 || player.getInterfaceId() !== Shared.INTERFACE.INTERMISSION) return;
+  // The inventory click is NOT dead: four live drinks go through the screen and close it (R1
+  // t1066 ranging, t3208 restore, t3513 brew, R2 t585 - busy cleared and the screen closed on
+  // the drink's own tick, and the click on Minimus after re-opens with the choice warning), so
+  // inventory actions are let through to the ordinary world-interaction close.
+  if (event.packet) {
+    const type = event.packet.type;
+    if (type === "inventory_action" || type === "inventory_use_on") return;
+    // A click on Minimus himself is not dead either. Live closes the screen and answers with the
+    // choice warning (rsprox.net 1156 t16666, t17860, t18186 - each the tick after the screen opened, a click
+    // already in flight - and rsprox.net 1234 t116 on a modifier-button press); the interaction then retries
+    // two ticks later, warns again and re-opens the screen. Letting the click through gives the
+    // same shape in one tick: the ordinary close below, then Start-wave's warning and re-open.
+    if (type === "npc_option" && targetsMinimus(event.packet, run)) return;
+  }
+  event.handled = true;
+}
+
+/** Whether an `npc_option` click names this run's Minimus (Start-wave or Leave). */
+function targetsMinimus(packet, run) {
+  return run.minimus != null && packet.index === run.minimus.getIndex();
+}
+
+// The screen's X closes it between waves like any modal: the web client closes its own copy of the
+// screen the moment X is clicked and only then tells the server, so the close must run. Minimus,
+// who stays where he is, re-opens the same offer. (The old X-close refusal left the server certain
+// that 865 was still open while the client showed nothing, and the run was stuck.)
+
+/**
+ * The Manticore is "venomous" in the monster data, so the engine's own on-hit roll would envenom
+ * the player every fight - live venoms only under Mantimayhem II or III (the venom message is in 7 of 7 public
+ * captures that took one of them and in none of the 5 that did not; the plugin's own check, on the
+ * orb's land tick, is the only source).
+ * The event's handled flag is the engine's own opt-out.
+ */
+function noAutoVenom(event) {
+  if (event.attacker?.__colosseumRun) event.handled = true;
+}
+
 function reachMinimus(event) {
   const run = ownRun(event);
   if (run && event.npc === run.minimus) event.range = MINIMUS_REACH;
@@ -34,7 +89,9 @@ function reachMinimus(event) {
 function startWave(event) {
   const run = ownRun(event);
   if (!run || event.npc !== run.minimus) return false;
-  run.openIntermission();
+  // The click's answer: between waves, live warns that the pending choice must be made
+  // (Run.openIntermission sends it), then the screen comes back.
+  run.openIntermission({ choiceWarning: true });
   return true;
 }
 
@@ -112,17 +169,6 @@ function returnToLobby({ player }) {
   player.moveTo(Shared.loc(Shared.LOBBY_RESPAWN));
 }
 
-/** The run's NPCs fight only the player whose run it is. */
-function ownRunOnly(event) {
-  const run = event.attacker?.__colosseumRun ?? event.target?.__colosseumRun;
-  if (!run) return;
-  const other = event.attacker?.__colosseumRun ? event.target : event.attacker;
-  if (other?.isPlayer?.() && other !== run.player) event.allow = false;
-  // The seated Sol Heredit, his gib, and Minimus are scenery here.
-  const npc = event.attacker?.__colosseumRun ? event.attacker : event.target;
-  if (npc === run.sol || npc === run.minimus || npc === run.solGib) event.allow = false;
-}
-
 module.exports = function registerColosseumArena(api) {
   Shared.bind(api);
   api.persistAttribute(Run.ATTR_RUN);
@@ -132,10 +178,11 @@ module.exports = function registerColosseumArena(api) {
   api.onInterfaceActionButton(CONFIRM_BUTTON, confirm);
   api.onInterfaceActionButton(CLAIM_CONFIRM_BUTTON, claim);
   api.onCustomEvent("gravestones:grave-location", graveInLobby);
+  api.onCustomEvent("player:world-input", refuseWorldInputWhileIntermission);
+  api.onCustomEvent("combat:npc-poison", noAutoVenom);
   api.onPlayerDeath(dieInRun);
   api.onCustomEvent("player:dying", dyingInRun);
   api.onPlayerLogin(returnToLobby);
-  api.onCanAttack(ownRunOnly);
 };
 
 module.exports.pickModifier = pickModifier;

@@ -316,8 +316,11 @@ const INTERACTION_CLICKS = new Set<string>([
   "inventory_use_on",
 ]);
 
+/** The packets that walk the player: both are dead input under the busy modal. */
+const MOVE_PACKETS = new Set(["move", "pathfind"]);
 const WORLD_INTERACTIONS = new Set([
   "move",
+  "pathfind",
   "teleport",
   "world_map_click",
   "npc_option",
@@ -820,7 +823,11 @@ export class ClientConnection {
         if (input.handled) continue;
         if (
           (packet.type !== "move" || this.player.getMovementQueue().getMobility().canMove()) &&
-          !(packet.type === "inventory_action" && EquipPacketListener.preservesInterfaceOnEquip(this.player))
+          !(packet.type === "inventory_action" && EquipPacketListener.preservesInterfaceOnEquip(this.player)) &&
+          // A walk click while the busy modal is up is dead input on live: the screen stays and
+          // the player stays. It must not reach the world-interaction close either - that closes
+          // the interface, resetInterfaceState clears busy, and the same click would walk.
+          !(MOVE_PACKETS.has(packet.type) && this.player.getPacketSender().isBusyModal())
         ) {
           this.player.closeInterruptibleInterfaces();
         }
@@ -1958,6 +1965,9 @@ export class ClientConnection {
   private walk(x: number, y: number, modifierFlags: number, forceRun = false): void {
     const player = this.player;
     if (!player) return;
+    // A busy modal (12393) locks the player down: whatever calls setBusyModal takes walk clicks
+    // away from the client. Server-forced routes still move.
+    if (player.getPacketSender().isBusyModal()) return;
     // At a boat's helm a click sets the heading (the client normally sends SET_HEADING).
     if (BoatManager.steerToward(player, x, y)) return;
     player.getCombat().reset();

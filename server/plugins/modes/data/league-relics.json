@@ -546,7 +546,7 @@
               "description": "- Grants a ring of dueling, ring of returning, ring of wealth, games necklace, skills necklace and necklace of passage; they and several other teleport items no longer use charges.",
               "grants": [2552, 21129, 11980, 3853, 11968, 21146],
               "requiresBank": true,
-              "_note": "The master scroll book's charges are not done (it is not a Jewellery piece here)."
+              "_note": "The master scroll book is free too (EternalJeweller.LeagueRelics.js asks `jewellery:use-charge` for it)."
             },
             {
               "key": "last-recall",
@@ -599,7 +599,7 @@
               "icon": 9,
               "description": "- NPCs that drop clues have a 1 in 20 chance to drop one; clue geodes, nests and bottles are 10x as common.<br><br>- Unstarted clues are stackable scroll boxes with the fewest steps.",
               "grants": [],
-              "_note": "Clue perks only (1 in 20, vessels x10, fewest steps, most casket rolls); the stackable scroll boxes are not done."
+              "_note": "1 in 20, vessels x10, fewest steps, most casket rolls and every un-started clue a stackable scroll box (TreasureSeeker2020.LeagueRelics.js answers `treasure-trails:scroll-boxes`)."
             },
             {
               "key": "unnatural-selection",

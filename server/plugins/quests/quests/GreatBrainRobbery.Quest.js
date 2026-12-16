@@ -714,6 +714,13 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     TeleportHandler.teleport(player, cloneLocation(to), transportType(), false);
   }
 
+  /**
+   * His talk for a player at port at stage 1, who went back there with him: on Harmony he only offers the way to port.
+   * Ours: the Wiki has this talk for before the first trip, and no source shows him at this point. Its "Yes." leads to
+   * Harmony, where the quest goes on.
+   */
+  const BACK_AT_PORT = "starting-off-talking-to-brother-tranquility-again-before-being-teleported-to-harmony-island";
+
   /** `npcId` is the form the player clicked, whose head the chat shows: the healed monk's from the operation on. */
   function talkToTranquility(player, npcId) {
     const stage = quest.getStage(player);
@@ -733,21 +740,27 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
       if (stage === STAGE_OPERATION) quest.setStage(player, STAGE_BOSS);
       variant = "giving-brother-tranquility-the-good-news";
     } else if (stage >= STAGE_LIST) {
-      variant = "talking-to-brother-tranquility-at-harmony-island";
+      variant = atMosLeHarmless(player)
+        ? "talking-to-brother-tranquility-at-mos-le-harmless"
+        : "talking-to-brother-tranquility-at-harmony-island";
     } else if (stage >= STAGE_DOCTOR_SENT) {
       variant = "talking-to-brother-tranquility-at-mos-le-harmless";
     } else if (stage >= STAGE_DOCTOR_TASK) {
       variant = "at-harmony-island-cursed-with-poison-gas-talking-to-brother-tranquility-after-reciting-the-prayer-talking-to-brother-tranquility-again";
     } else if (stage === STAGE_WARDED) {
       variant = "at-harmony-island-cursed-with-poison-gas-talking-to-brother-tranquility-after-reciting-the-prayer";
-    } else if (stage === STAGE_GAS) {
+    } else if (stage === STAGE_GAS && !atMosLeHarmless(player)) {
       variant = "at-harmony-island-cursed-with-poison-gas-talking-to-brother-tranquility";
     } else if (stage >= STAGE_REPORTED) {
+      // Ours: at stage 5 too, for a player who left Harmony before the prayer. It belongs in the granary, and no source
+      // shows him at port then.
       variant = "reporting-back-to-brother-tranquility-talking-to-brother-tranquility-at-mos-le-harmless";
     } else if (stage >= STAGE_SPIED) {
       variant = "reporting-back-to-brother-tranquility";
     } else if (stage >= STAGE_STARTED) {
-      variant = "starting-off-talking-to-brother-tranquility-again-after-being-teleported-to-harmony-island";
+      variant = atMosLeHarmless(player)
+        ? BACK_AT_PORT
+        : "starting-off-talking-to-brother-tranquility-again-after-being-teleported-to-harmony-island";
     } else {
       variant = "starting-off";
     }
@@ -1547,14 +1560,21 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     if (quest.getStage(event.player) === 0) quest.setStage(event.player, STAGE_STARTED);
   }
 
+  /** Moves the quest on, never back: his later talks end in the trips of the earlier ones. */
+  function advance(player, stage) {
+    if (quest.getStage(player) < stage) quest.setStage(player, stage);
+  }
+
   function handleDialogueAction(event) {
     if (!QUEST_CHATHEADS.has(event.npcId)) return;
     const player = event.player;
     switch (event.stepId) {
       case "rsYDSe":
         event.handled = true;
-        quest.setStage(player, STAGE_STARTED);
+        advance(player, STAGE_STARTED);
         teleport(player, HARMONY_TILE);
+        // Ours: the first meeting with the zombie monks follows, which this player has had.
+        event.end = event.playing?.variant === BACK_AT_PORT;
         return;
       case "tfWNLf":
         event.handled = true;
@@ -1568,22 +1588,23 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
         return;
       case "HRJL7U":
         event.handled = true;
-        if (quest.getStage(player) < STAGE_REPORTED) quest.setStage(player, STAGE_REPORTED);
+        advance(player, STAGE_REPORTED);
         teleport(player, MOS_TILE);
         return;
       case "RzcjDw":
         event.handled = true;
-        quest.setStage(player, STAGE_GAS);
+        advance(player, STAGE_GAS);
         teleport(player, HARMONY_TILE);
         return;
       case "UoQUsd":
         event.handled = true;
-        quest.setStage(player, STAGE_DOCTOR_TASK);
-        teleport(player, MOS_TILE);
+        advance(player, STAGE_DOCTOR_TASK);
+        // His later talks end in this trip too, except at stage 14. With the doctor on Harmony, a player at Mos Le'Harmless needs the way back.
+        teleport(player, quest.getStage(player) >= STAGE_LIST && atMosLeHarmless(player) ? HARMONY_TILE : MOS_TILE);
         return;
       case "JfLzr7":
         event.handled = true;
-        quest.setStage(player, STAGE_LIST);
+        advance(player, STAGE_LIST);
         ensureHarmonyDoctor(player);
         teleport(player, HARMONY_TILE);
         return;

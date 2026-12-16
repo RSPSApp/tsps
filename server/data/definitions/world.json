@@ -279,7 +279,6 @@
     {"minX": 1841, "maxX": 1846, "minY": 3588, "maxY": 3588, "z": 0, "tags": ["multi-combat"]},
     { "minX": 2371, "maxX": 2422, "minY": 5062, "maxY": 5117, "z": 0, "tags": ["multi-combat"] },
     { "minX": 2376, "maxX": 2422, "minY": 5129, "maxY": 5167, "z": 0, "tags": ["multi-combat"] },
-    { "minX": 2896, "maxX": 2927, "minY": 3595, "maxY": 3630, "z": 0, "tags": ["multi-combat"] },
     { "_description": "Death Plateau thrower trolls (Wiki multicombat map)", "minX": 2848, "maxX": 2879, "minY": 3600, "maxY": 3607, "z": 0, "tags": ["multi-combat"] },
     { "_description": "Trollheim thrower trolls up to the God Wars Dungeon (Wiki multicombat map; rsprox 1633 tick 192)", "minX": 2896, "maxX": 2919, "minY": 3688, "maxY": 3695, "z": 0, "tags": ["multi-combat"] },
     { "minX": 2880, "maxX": 2911, "minY": 3696, "maxY": 3719, "z": 0, "tags": ["multi-combat"] },
@@ -304,7 +303,6 @@
     { "_description": "Theatre of Blood", "minX": 3136, "maxX": 3391, "minY": 4224, "maxY": 4479, "z": 2, "tags": ["multi-combat"] },
     { "_description": "Theatre of Blood", "minX": 3136, "maxX": 3391, "minY": 4224, "maxY": 4479, "z": 3, "tags": ["multi-combat"] },
     { "_description": "Gemstone Crab, north mine. The south edge is y 3162: the multiway indicator (varp 1021 bit 5) is on at y 3162 and above, off at y 3161 and below, at x 1267-1277 (rsprox 1098 ticks 8013, 26612, 26837; 1102 ticks 20170-20611; 1156 tick 20848; 3275 tick 7774). The other edges are not crossed in any recording", "minX": 1258, "maxX": 1284, "minY": 3162, "maxY": 3184, "z": 0, "tags": ["multi-combat"] },
-    { "_description": "Gemstone Crab, east mine. The indicator is on at x 1349-1356, y 3111-3122 and off at x 1324-1370, y 3082-3137 outside the box (rsprox 1098, 1156, 3275 on; 1098, 1102, 1106, 3072 off). The edges are not crossed in any recording", "minX": 1338, "maxX": 1364, "minY": 3096, "maxY": 3124, "z": 0, "tags": ["multi-combat"] },
     { "_description": "Gemstone Crab, south mine. The indicator is on at x 1238-1246, y 3038-3046 (rsprox 1156). The edges are not crossed in any recording", "minX": 1224, "maxX": 1250, "minY": 3029, "maxY": 3055, "z": 0, "tags": ["multi-combat"] },
     { "_description": "Tarn's Lair, the ruins below the Haunted Mine (map square 49,71). The multiway indicator (varbit 4605) turns on as the player arrives from the mine (rsprox LairOfTarnRazorlor.bin tick 120) and stays on through the ruins on every plane", "minX": 3136, "maxX": 3199, "minY": 4544, "maxY": 4607, "z": 0, "tags": ["multi-combat"] },
     { "_description": "Tarn's Lair, the ruins below the Haunted Mine (map square 49,71). The multiway indicator (varbit 4605) turns on as the player arrives from the mine (rsprox LairOfTarnRazorlor.bin tick 120) and stays on through the ruins on every plane (plane 1)", "minX": 3136, "maxX": 3199, "minY": 4544, "maxY": 4607, "z": 1, "tags": ["multi-combat"] },
@@ -1338,6 +1336,7 @@
     {"_description": "Trollheim, the ice wolves' pass (rsprox 3931, local 1002618)", "minX": 2880, "maxX": 2887, "minY": 3756, "maxY": 3757, "z": 0, "tags": ["multi-combat"]},
     {"_description": "Trollheim, south of the ice wolves (rsprox 3931, local 1002618)", "minX": 2886, "maxX": 2887, "minY": 3726, "maxY": 3727, "z": 0, "tags": ["multi-combat"]},
     {"_description": "Morytania Spider Cave, the passage south (rsprox 1452, 1453, 1454)", "minX": 3693, "maxX": 3693, "minY": 9849, "maxY": 9850, "z": 0, "tags": ["multi-combat"]},
-    {"_description": "Deep-sea dive, the diving bell (rsprox 4152, local 1002457)", "minX": 3885, "maxX": 3889, "minY": 6377, "maxY": 6389, "z": 1, "tags": ["multi-combat"]}
+    {"_description": "Deep-sea dive, the diving bell (rsprox 4152, local 1002457)", "minX": 3885, "maxX": 3889, "minY": 6377, "maxY": 6389, "z": 1, "tags": ["multi-combat"]},
+    {"_description": "Gemstone Crab, east mine (Wiki multicombat map, revision 15119386; the indicator is on at rsprox 1098, 1156, 3275 and off south of y 3101 at rsprox 1002348, 1002352, 1002363 (local))", "minX": 1345, "maxX": 1359, "minY": 3101, "maxY": 3122, "z": 0, "tags": ["multi-combat"]}
   ]
 }

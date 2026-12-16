@@ -327,6 +327,14 @@ test('the places #7969 reported are multi-combat', () => check([
   [2750, 2780, 0, true, 'Ape Atoll'],
 ]));
 
+test('single-way ground once listed as multi-combat', () => check([
+  [2906, 3611, 0, false, 'between Death Plateau and Trollheim'], // rsprox local 1001676, 1001997
+  [2916, 3620, 0, false, 'between Death Plateau and Trollheim'],
+  [2860, 3604, 0, true, "Death Plateau's thrower trolls"],
+  [1350, 3098, 0, false, 'south of the Gemstone Crab east mine'], // off in 7 recordings
+  [1352, 3115, 0, true, 'the Gemstone Crab east mine'],
+]));
+
 test('the multi-combat index answers as a scan of the zones does', () => {
   const zones = WORLD_ZONE_BOUNDARIES['multi-combat'];
   const scan = (location) => zones.some((zone) => zone.inside(location));

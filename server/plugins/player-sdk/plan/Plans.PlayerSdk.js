@@ -486,7 +486,7 @@ function normalizeLeaf(row, where, known, declared) {
   // Saved accounts: the bots are saved players (normal player saving) that come back as themselves.
   if (row.persistent === true) out.persistent = true;
   if (row.brain != null && row.brain !== false) {
-    try { out.brain = Llm.normalizeBrain(row.brain); } catch (error) { fail(`${where}: ${error.message}`); }
+    try { out.brain = Llm.normalizePolicy(row.brain); } catch (error) { fail(`${where}: ${error.message}`); }
   }
   return out;
 }
@@ -880,7 +880,7 @@ function spawnRow(record, index, at, count, deployBots) {
   for (const name of spawned) {
     record.bots.push(name);
     record.rowOf.set(name, index);
-    if (row.brain) Llm.attach(name, row.brain); // an LLM brain is a plan's: the row names it, no script holds it
+    if (row.brain) Llm.grant(name, row.brain); // a model is a plan's grant: the row names it, no script holds one
   }
   return spawned.length;
 }

@@ -10,7 +10,7 @@ const fs = require("node:fs");
 require("../dist/Server").Server.installProductionPathResolver();
 const { PlayerActions } = require("../plugins/player-sdk/PlayerActions.PlayerSdk");
 const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
-const { render, OUT } = require("../scripts/player-sdk-api.cjs");
+const { render, renderTools, OUT, TOOLS_OUT } = require("../scripts/player-sdk-api.cjs");
 
 const RS_SDK_BOT = [
   "openGE", "searchGE", "placeGEOffer", "cancelGEOffer", "collectGEOffer", "collectGE", "skipTutorial",
@@ -61,6 +61,7 @@ const has = (Class, name) => typeof Class.prototype[name] === "function";
 
 test("plugins/player-sdk/API.md is current (node scripts/player-sdk-api.cjs)", () => {
   assert.equal(fs.readFileSync(OUT, "utf8"), render(), "API.md is out of date: run node scripts/player-sdk-api.cjs");
+  assert.equal(fs.readFileSync(TOOLS_OUT, "utf8"), renderTools(), "llm-tools.json is out of date: run node scripts/player-sdk-api.cjs");
 });
 
 test("every rs-sdk bot method is here", () => {

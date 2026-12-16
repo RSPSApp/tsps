@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Writes plugins/player-sdk/API.md, the player SDK's method reference, from the source of its two
+// Writes plugins/player-sdk/API.md (and llm-tools.json, the same methods as a model's tool list), the player SDK's method reference, from the source of its two
 // layers (PlayerActions.PlayerSdk.js, Sdk.PlayerSdk.js) and the bot-only sdk.admin (Queries.PlayerSdk.js): every public method, its signature and
 // the comment above it, grouped by the sections the source marks. rs-sdk keeps its API.md the same
 // way. `--check` fails when the file is out of date (tests/player-sdk-api.test.cjs runs it).
@@ -13,6 +13,7 @@ const path = require("node:path");
 
 const SDK = path.join(__dirname, "..", "plugins", "player-sdk");
 const OUT = path.join(SDK, "API.md");
+const TOOLS_OUT = path.join(SDK, "llm-tools.json");
 const LAYERS = [
   { file: "PlayerActions.PlayerSdk.js", title: "actions: PlayerActions (whole actions)", className: "PlayerActions" },
   { file: "Sdk.PlayerSdk.js", title: "sdk: PlayerSDK (reads, single clicks, waits)", className: "PlayerSDK" },
@@ -202,10 +203,10 @@ function planMethods() {
   lines.forEach((line, index) => {
     const match = /^(async )?function (\w+)\(([^)]*)\) \{$/.exec(line);
     if (!match) return;
-    // sdk.plan.llm.<name>: the functions named llm<Name> are the `llm` facade's methods.
-    const llm = exported.has("llm") && /^llm[A-Z]/.exec(match[2]);
-    if (!llm && !exported.has(match[2])) return;
-    const name = llm ? `llm.${match[2][3].toLowerCase()}${match[2].slice(4)}` : match[2];
+    // sdk.plan.brain.<name>: the functions named brain<Name> are the `brain` facade's methods.
+    const facade = exported.has("brain") && /^brain[A-Z]/.exec(match[2]);
+    if (!facade && !exported.has(match[2])) return;
+    const name = facade ? `brain.${match[2][5].toLowerCase()}${match[2].slice(6)}` : match[2];
     out.push({ signature: `${match[1] ?? ""}${name}(${match[3].trim()})`, description: commentAbove(lines, index) || "Plan machinery: see docs/agents/bot-deployment.md." });
   });
   return out;
@@ -291,19 +292,38 @@ function render() {
   return out.join("\n");
 }
 
+/**
+ * llm-tools.json: what a model is told about each tool sdk.llm may give it (LlmTools.PlayerSdk.js): `<group>_<method>` ->
+ * { signature, description, section }. The section (the actions' own: "Getting about", "Banks and shops"...) picks the default set.
+ */
+function renderTools() {
+  const tools = {};
+  const sectionOf = (item) => (item.group !== "actions" ? item.group : item.layer === "sdk" ? "Waits and composed clicks (the SDK's own)" : item.section);
+  for (const item of classified().items) {
+    if (!["read", "queries", "write", "actions"].includes(item.group)) continue;
+    tools[`${item.group}_${item.as}`] = { signature: shown(item).replace(/^(static |async )+/, ""), description: item.description, section: sectionOf(item) };
+  }
+  const sorted = Object.fromEntries(Object.keys(tools).sort().map((name) => [name, tools[name]]));
+  return `${JSON.stringify(sorted, null, 2)}\n`;
+}
+
 if (require.main === module) {
-  const text = render();
+  const files = [[OUT, render()], [TOOLS_OUT, renderTools()]];
   if (process.argv.includes("--check")) {
-    const current = fs.existsSync(OUT) ? fs.readFileSync(OUT, "utf8") : "";
-    if (current !== text) {
-      console.error(`${path.relative(process.cwd(), OUT)} is out of date: run node scripts/player-sdk-api.cjs`);
-      process.exit(1);
+    for (const [file, text] of files) {
+      const current = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+      if (current !== text) {
+        console.error(`${path.relative(process.cwd(), file)} is out of date: run node scripts/player-sdk-api.cjs`);
+        process.exit(1);
+      }
     }
-    console.log("API.md is up to date");
+    console.log("API.md and llm-tools.json are up to date");
   } else {
-    fs.writeFileSync(OUT, text);
-    console.log(`Wrote ${path.relative(process.cwd(), OUT)}`);
+    for (const [file, text] of files) {
+      fs.writeFileSync(file, text);
+      console.log(`Wrote ${path.relative(process.cwd(), file)}`);
+    }
   }
 }
 
-module.exports = { REASONS, WHO, BANNERS, ACCESS, planMethods, render, methodsOf, classified, LAYERS, OUT };
+module.exports = { REASONS, WHO, BANNERS, ACCESS, planMethods, render, renderTools, methodsOf, classified, LAYERS, OUT, TOOLS_OUT };

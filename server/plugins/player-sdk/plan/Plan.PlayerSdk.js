@@ -21,7 +21,7 @@
 // plugins/bots/plans/). Plans.PlayerSdk is the store and engine behind it.
 
 const Plans = require("./Plans.PlayerSdk");
-const Llm = require("./Llm.PlayerSdk");
+const Brain = require("./Brain.PlayerSdk");
 const Triggers = require("./Triggers.PlayerSdk");
 const FillAreas = require("./FillAreas.PlayerSdk"); // the built-in fill-areas trigger
 const Prompt = require("./Prompt.PlayerSdk");
@@ -496,44 +496,38 @@ function start(S) {
 const forgetBot = (name) => Plans.forget(name);
 
 
-/**
- * sdk.plan.llm.chat(player, { persona, types, model, limits }): live chat for a bot. It reads what players said (the chat read a script
- * uses), the model writes one reply, the bot says it through sdk.write chat. Times out, rate limits and a token budget apply; on any error the bot says nothing.
- */
-function llmChat(player, options) {
-  return Llm.chat(player, options);
+/** sdk.plan.brain.grant(player, { persona, tools, model, limits }): lets a bot's saved script think with a model (sdk.llm). A plan row's `brain` does the same for its bots. */
+function brainGrant(player, policy) {
+  return Brain.grant(player, policy);
 }
 
-/**
- * sdk.plan.llm.choose(player, { actions, context, observe, persona, model, limits }): the model picks one of the allow-listed sdk.actions
- * methods plus arguments, which then runs as a normal click. A name outside the allow-list is rejected.
- */
-function llmChoose(player, options) {
-  return Llm.choose(player, options);
+/** sdk.plan.brain.revoke(player): takes the bot's model away; its script's next ask is refused. */
+function brainRevoke(player) {
+  return Brain.revoke(player);
 }
 
-/** sdk.plan.llm.attach(player, brain): gives a bot the brain of a plan row (`brain: "llm"` or { kind, mode, persona, actions, everyTicks, limits }). */
-function llmAttach(player, brain) {
-  return Llm.attach(player, brain);
+/** sdk.plan.brain.policy(player): the bot's policy, or null. */
+function brainPolicy(player) {
+  return Brain.policy(player);
 }
 
-/** sdk.plan.llm.detach(player): takes the brain away (the bot logging out does too). */
-function llmDetach(player) {
-  return Llm.detach(player);
+/** sdk.plan.brain.usage(player?): the tokens and calls a bot (or every granted bot) has used. */
+function brainUsage(player) {
+  return Brain.usage(player);
 }
 
-/** sdk.plan.llm.useProvider(provider): which model answers: { name, complete({ system, prompt, maxTokens, model, signal }) }; optional, backward compatible. */
-function llmUseProvider(provider, options) {
-  return Llm.useProvider(provider, options);
+/** sdk.plan.brain.useProvider(provider): which model answers: { name, complete }, "env" for the one the environment names, or null. */
+function brainUseProvider(provider) {
+  return Brain.useProvider(provider);
 }
 
-/** sdk.plan.llm.usage(player): the tokens and calls a bot has used. */
-function llmUsage(player) {
-  return Llm.usage(player);
+/** sdk.plan.brain.provider(): the name of the provider that answers, or null. */
+function brainProvider() {
+  return Brain.provider();
 }
 
 module.exports = {
-  llm: Llm.facade({ chat: llmChat, choose: llmChoose, attach: llmAttach, detach: llmDetach, useProvider: llmUseProvider, usage: llmUsage }),
+  brain: Object.freeze({ grant: brainGrant, revoke: brainRevoke, policy: brainPolicy, usage: brainUsage, useProvider: brainUseProvider, provider: brainProvider }),
   useHost, configure, hostApi, _host: () => host,
   list, get, save, update, remove, preview, parameters, players, updatedPlan,
   deploy, stop, stopAll, run, runPlan, saveRun, setParams, scriptTriggers,

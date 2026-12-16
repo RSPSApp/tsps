@@ -22,8 +22,9 @@ let pluginApi = null;
 function bindApi(api) {
   pluginApi = api;
   const Llm = require("./plan/Llm.PlayerSdk");
-  Llm.useSdkFactory(createSdk);
-  Llm.useProvider(Llm.anthropicProvider(), { active: false });
+  // The model the environment names (TSPS_LLM_PROVIDER, TSPS_LLM_BASE_URL, TSPS_LLM_MODEL; the key from the environment only).
+  const provider = Llm.providerFromEnv();
+  if (provider) Llm.useProvider(provider);
   bindCoreApi(api.core);
   ClientView.setCore(api.core);
   ServerFacts.bindCore(api.core, { onCustomEvent: api.onCustomEvent });

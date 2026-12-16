@@ -101,3 +101,48 @@ test('one tier carried goes straight to "How many?", which answers 0 and pays th
   assert.equal(numulites(p), 1000);
   assert.equal(p.getInventory().getAmount(obj('fossil_rare_unid')), 0);
 });
+
+// Review 1 on #8067: the chatheads as recorded (rsprox.net 3035, 3033): chathap1 567 on "What fossils" and
+// "All done", chatsad1 610 on "changed your mind" and "don't have any fossils", the player's "Goodbye." chatneu1 588.
+function heads(p) {
+  const anims = [];
+  const sender = p.getPacketSender();
+  const original = sender.sendInterfaceAnimation.bind(sender);
+  sender.sendInterfaceAnimation = (uid, anim) => { anims.push(anim); return original(uid, anim); };
+  return anims;
+}
+
+test('each line plays its recorded chathead', (t) => {
+  const p = actor(t);
+  const anims = heads(p);
+  plugin().trade(p, null);
+  assert.deepEqual(anims, [610], "no fossils: chatsad1");
+  anims.length = 0;
+  const inv = p.getInventory();
+  inv.adds(obj('fossil_small_unid'), 1); inv.adds(obj('fossil_rare_unid'), 1);
+  plugin().trade(p, null);
+  assert.deepEqual(anims, [567], 'What fossils: chathap1');
+  anims.length = 0;
+  plugin().askAmount(p, null, tier('Rare fossils.'));
+  p.getEnteredAmountAction().execute(1);
+  assert.deepEqual(anims, [567], 'All done: chathap1');
+  anims.length = 0;
+  plugin().askAmount(p, null, tier('Small fossils.'));
+  p.getEnteredAmountAction().execute(0);
+  assert.deepEqual(anims, [610], 'changed your mind: chatsad1');
+  anims.length = 0;
+  plugin().goodbye(p);
+  assert.deepEqual(anims, [588], "the player's Goodbye: chatneu1");
+});
+
+test('a numulite stack near the cap takes only the fossils it can pay for', (t) => {
+  const p = actor(t);
+  const inv = p.getInventory();
+  inv.adds(core.ItemIdentifiers.NUMULITE, 2147483000);
+  inv.adds(obj('fossil_rare_unid'), 3);
+  assert.equal(plugin().exchange(p, tier('Rare fossils.'), 3), 1, 'room for 647: one rare fossil (500)');
+  assert.equal(numulites(p), 2147483500);
+  assert.equal(inv.getAmount(obj('fossil_rare_unid')), 2, 'the rest stay');
+  assert.equal(plugin().exchange(p, tier('Rare fossils.'), 3), 0, 'no room: nothing taken');
+  assert.equal(inv.getAmount(obj('fossil_rare_unid')), 2);
+});

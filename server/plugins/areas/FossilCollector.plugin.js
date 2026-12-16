@@ -32,6 +32,14 @@ const NO_FOSSILS = "It looks like you don't have any fossils to trade.";
 const YES = "Yes please.";
 const GOODBYE = "Goodbye.";
 
+/** Chathead animations as recorded (rsprox.net 3035, 3033): chathap1, chatsad1, chatneu1. */
+const HAPPY = 567;
+const SAD = 610;
+const PLAYER_NEUTRAL = 588;
+
+/** The largest stack an inventory slot holds. */
+const MAX_STACK = 2147483647;
+
 /** Her tiers, in her menu's order: its option, the fossils' gameval names, numulites for each. */
 const TIERS = [
   { option: "Small fossils.", names: [...numbered("fossil_small", 5), "fossil_small_unid"], numulites: 100 },
@@ -67,9 +75,9 @@ function npcIdOf(npc) {
   return npc?.getId?.() ?? core.NpcIdentifiers.FOSSIL_COLLECTOR;
 }
 
-function say(player, npc, text, next) {
+function say(player, npc, text, expression, next) {
   const { DialogueChainBuilder, NpcDialogue, ActionDialogue } = core;
-  const chain = new DialogueChainBuilder().add(new NpcDialogue(0, npcIdOf(npc), text, NAME));
+  const chain = new DialogueChainBuilder().add(new NpcDialogue(0, npcIdOf(npc), text, NAME, expression));
   chain.add(new ActionDialogue(1, { execute: next }));
   player.getDialogueManager().startDialogues(chain);
 }
@@ -100,10 +108,14 @@ function mainMenu(player, npc) {
   if (!request.handled) player.getPacketSender().sendInterfaceRemoval();
 }
 
-/** Takes up to `wanted` of the tier, in inventory order, and pays for them. Returns how many. */
+/**
+ * Takes up to `wanted` of the tier, in inventory order, and pays for them. Returns how many.
+ * Never more than the numulite stack has room to pay for: a stack is capped silently.
+ */
 function exchange(player, tier, wanted) {
   const inventory = player.getInventory();
-  let left = Math.min(Math.floor(Number(wanted)) || 0, carried(player, tier));
+  const room = Math.floor((MAX_STACK - inventory.getAmount(core.ItemIdentifiers.NUMULITE)) / tier.numulites);
+  let left = Math.min(Math.floor(Number(wanted)) || 0, carried(player, tier), room);
   const taken = Math.max(left, 0);
   if (taken <= 0) return 0;
   const ids = new Set(idsOf(tier));
@@ -126,10 +138,10 @@ function askAmount(player, npc, tier) {
     acceptsZero: true, // recorded: 0 is answered ("So you've changed your mind?")
     execute: (amount) => {
       if (exchange(player, tier, amount) <= 0) {
-        say(player, npc, CHANGED_MIND, () => mainMenu(player, npc));
+        say(player, npc, CHANGED_MIND, SAD, () => mainMenu(player, npc));
         return;
       }
-      say(player, npc, ALL_DONE, () => choose(player, [YES, GOODBYE], (answer) =>
+      say(player, npc, ALL_DONE, HAPPY, () => choose(player, [YES, GOODBYE], (answer) =>
         answer === YES ? trade(player, npc) : goodbye(player)));
     },
   });
@@ -138,18 +150,18 @@ function askAmount(player, npc, tier) {
 
 function goodbye(player) {
   const { DialogueChainBuilder, PlayerDialogue } = core;
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0, GOODBYE)));
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0, GOODBYE, PLAYER_NEUTRAL)));
 }
 
 /** The trade, from either entry. */
 function trade(player, npc) {
   const tiers = tiersCarried(player);
   if (tiers.length === 0) {
-    say(player, npc, NO_FOSSILS, () => mainMenu(player, npc));
+    say(player, npc, NO_FOSSILS, SAD, () => mainMenu(player, npc));
   } else if (tiers.length === 1) {
     askAmount(player, npc, tiers[0]);
   } else {
-    say(player, npc, WHICH, () => choose(player, tiers.map((tier) => tier.option), (option) =>
+    say(player, npc, WHICH, HAPPY, () => choose(player, tiers.map((tier) => tier.option), (option) =>
       askAmount(player, npc, TIERS.find((tier) => tier.option === option))));
   }
 }
@@ -176,5 +188,5 @@ module.exports = {
     api.onNpcInteraction(NAME, { Trade: tradeOption });
     api.onCustomEvent("npc-dialogue:choice", tradeChoice);
   },
-  _test: { TIERS, exchange, tiersCarried, trade },
+  _test: { TIERS, exchange, tiersCarried, trade, askAmount, goodbye },
 };

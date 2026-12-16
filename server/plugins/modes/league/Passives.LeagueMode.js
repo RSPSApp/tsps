@@ -137,6 +137,12 @@ function refundBiggerAndBadderLater({ player }) {
   Common.later(player, 1, () => refundBiggerAndBadder({ player }));
 }
 
+/** `dizanas-quiver:ava-recovery` { player, recovery }: Demonic Pacts' Dizana's quiver saves ammo without an Ava's device applied. */
+function quiverAmmoSaving(request) {
+  const entry = passive(request.player, "quiverAmmoSaving");
+  if (entry) request.recovery = Math.max(request.recovery, entry.recovery);
+}
+
 module.exports = function attach(api) {
   api.persistAttribute(REFUNDED_ATTRIBUTE, false);
   // Login runs before Slayer restores its saved unlocks, so ask a tick later; the relic unlock is immediate.
@@ -152,6 +158,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("slayer:task-reward", slayerTaskReward);
   api.onCustomEvent("slayer:superior-spawn", superiorSpawn);
   api.onCustomEvent("treasure-trails:scroll-boxes", scrollBoxes);
+  api.onCustomEvent("dizanas-quiver:ava-recovery", quiverAmmoSaving);
 };
 
 module.exports.passive = passive;

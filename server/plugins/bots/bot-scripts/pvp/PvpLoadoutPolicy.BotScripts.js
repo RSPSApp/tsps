@@ -235,12 +235,37 @@ function applyCosmeticSwaps(items, canWear = () => true, rng = Math.random) {
   });
 }
 
+const OUTFITS = once(() => new Map(BOT_LOADOUT_DEFINITIONS.outfits.flatMap(({ kits, sets }) =>
+  kits.map(id => [id, sets.map(set => itemIds(set, "outfit"))]))));
+
+function dressKit(definition, equipment, canWear, rng = Math.random) {
+  const sets = OUTFITS().get(definition.id);
+  if (!sets || rng() >= 0.3) return equipment;
+  const D = data();
+  const worn = new Map(equipment.map(entry => [D.item(entry.id).equipSlot, entry]));
+  const choices = choose(sets, rng);
+  if (!choices.every(canWear)) return equipment;
+  // A team cape can pay for a coordinated outfit without adding value to the roll.
+  const replacements = [...choices];
+  if (worn.get(D.slots.cape)?.id === D.items.OBSIDIAN_CAPE || rng() < 0.25) {
+    replacements.push(itemId("TEAM_" + (1 + Math.floor(rng() * 50)) + "_CAPE", "team cape"));
+  }
+  let balance = 0;
+  for (const id of replacements) {
+    const { equipSlot, value } = D.item(id);
+    const old = worn.get(equipSlot);
+    balance += (old ? D.item(old.id).value : 0) - value;
+    worn.set(equipSlot, item(id));
+  }
+  return balance >= 0 ? [...worn.values()] : equipment;
+}
+
 function buildConfiguredEquipment(definition, magicPackage) {
   const canWear = (id) => data().canWearWithStats(definition.stats, id);
   const equipment = Object.values(definition.equipment ?? {})
     .map((spec) => resolveConfiguredItem(spec, magicPackage, canWear))
     .filter((entry) => entry != null);
-  return applyCosmeticSwaps(equipment, canWear);
+  return applyCosmeticSwaps(dressKit(definition, equipment, canWear), canWear);
 }
 
 function buildConfiguredInventory(definition, magicPackage) {
@@ -455,5 +480,5 @@ module.exports = {
   stateKitSetup,
   recordKit,
   needsLoadoutRestore,
-  __testing: { applyCosmeticSwaps, buildGeneratedKit, emptySlots },
+  __testing: { dressKit, applyCosmeticSwaps, buildGeneratedKit, emptySlots },
 };

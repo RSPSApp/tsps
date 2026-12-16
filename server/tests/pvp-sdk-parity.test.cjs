@@ -420,3 +420,86 @@ test("a Lunar PvP bot can actually cast Vengeance from its starting inventory", 
     cleanup([bot]);
   }
 });
+
+test("a fighter restores its original kit once after 50 quiet ticks, restarted by an attack", (t) => {
+  const Host = require("../plugins/bots/Host.Bots");
+  const [name] = Host.deploy({ script: "pvp_fighter", at: AT, params: { kit: "main_whip", fightsPerHour: 0 } });
+  const entry = Host.entryOf(name);
+  const bot = entry.player;
+  const victim = fighter("victim", 1);
+  t.after(() => { Host.remove(name); cleanup([bot, victim]); });
+  for (let i = 0; i < 5 && !entry.ready; i++) core.World.process();
+  assert.ok(entry.ready);
+  t.mock.method(entry.action, "update", () => "running");
+  const gear = items(bot.getEquipment()), pack = items(bot.getInventory());
+  const start = core.World.getProcessCycle();
+  let tick = start;
+  t.mock.method(core.World, "getProcessCycle", () => tick);
+  const turn = (elapsed) => { tick = start + elapsed; Host.turn(entry, Date.now()); };
+  bot.getInventory().resetItems();
+  bot.getEquipment().resetItems();
+  bot.setHitpoints(12);
+  bot.setSpecialPercentage(10);
+  bot.setRunEnergy(20);
+  bot.setPoisonDamage(4);
+  bot.getSkillManager().setCurrentLevel(core.Skill.PRAYER, 1, false);
+  PM.emitPlayerDefeated(bot, victim);
+  turn(49);
+  assert.equal(bot.getHitpoints(), 12);
+  PM.emitCombatHitPrepare({ attacker: victim, target: bot, combatType: core.CombatType.MELEE });
+  turn(50);
+  turn(98);
+  assert.equal(bot.getHitpoints(), 12);
+  assert.equal(bot.getInventory().getValidItems().length, 0);
+  turn(99);
+  assert.equal(bot.getHitpoints(), bot.getSkillManager().getMaxLevel(core.Skill.HITPOINTS));
+  assert.equal(bot.getSkillManager().getCurrentLevel(core.Skill.PRAYER), bot.getSkillManager().getMaxLevel(core.Skill.PRAYER));
+  assert.equal(bot.getSpecialPercentage(), 100);
+  assert.equal(bot.getRunEnergy(), 100);
+  assert.equal(bot.getPoisonDamage(), 0);
+  assert.equal(items(bot.getEquipment()), gear);
+  assert.equal(items(bot.getInventory()), pack);
+  bot.setHitpoints(42);
+  turn(160);
+  assert.equal(bot.getHitpoints(), 42);
+  PM.emitPlayerDefeated(bot, victim);
+  PM.emitPlayerDefeated(victim, bot);
+  turn(211);
+  assert.equal(bot.getHitpoints(), 42);
+});
+
+test("coordinated PvP outfits fit the wearer and never increase the rolled equipment value", (t) => {
+  const { getKit, KIT_DEFINITIONS } = require("../plugins/bots/bot-scripts/pvp/PvpKits.BotScripts");
+  const { __testing: { buildGeneratedKit, dressKit } } = require("../plugins/bots/bot-scripts/pvp/PvpLoadoutPolicy.BotScripts");
+  const { gameData } = require("../plugins/player-sdk/Data.PlayerSdk");
+  const data = gameData();
+  const expected = new Set(KIT_DEFINITIONS.outfits.flatMap(group => group.sets.flat()).map(key => I()[key]));
+  for (let n = 1; n <= 50; n++) expected.add(I()[`TEAM_${n}_CAPE`]);
+  t.mock.method(Math, "random", seeded(8126));
+  for (const { kits } of KIT_DEFINITIONS.outfits) {
+    for (const kitId of kits) {
+      const definition = getKit(kitId);
+      assert.ok(definition, kitId);
+      for (let i = 0; i < 160; i++) {
+        const { kit } = buildGeneratedKit(null, { pvp: { kitId, profileId: "elite" } });
+        for (const { id } of kit.equipment) {
+          if (expected.has(id)) {
+            assert.ok(data.canWearWithStats(kit.stats, id), kitId);
+            expected.delete(id);
+          }
+        }
+      }
+    }
+  }
+  assert.deepEqual([...expected], []);
+  const poor = [{ id: I().IRON_PLATEBODY, amount: 1 }];
+  assert.equal(dressKit(getKit("main_whip"), poor, () => true, () => 0), poor);
+  const setValue = (kit) => ["head", "weapon", "body", "legs"].reduce(
+    (sum, slot) => sum + data.item(I()[kit.equipment[slot]]).value, 0);
+  for (const kitId of ["full_guthan", "full_torag", "fremennik_berserker"]) {
+    assert.ok(setValue(getKit(kitId)) <= setValue(getKit("full_dharok")), kitId);
+    const { kit } = buildGeneratedKit(null, { pvp: { kitId, profileId: "standard" } });
+    assert.equal(kit.equipment.length, 9, kitId);
+    assert.ok(kit.equipment.every(({ id }) => data.canWearWithStats(kit.stats, id)), kitId);
+  }
+});

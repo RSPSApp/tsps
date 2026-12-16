@@ -918,6 +918,17 @@ export function* addSceneModels(
     if (!far) yield* appendFarSceneModels(modelHashBuf, textureLoader, sceneBuf, sceneModels);
 }
 
+const CHUNK_SIGNATURE_HEADER = 4;
+const CHUNK_SIGNATURE_WORDS = 25;
+let chunkSignatureScratch = new Float64Array(1024);
+
+/** Whether a stored chunk signature equals the first `words` of `scratch` (NaN never matches: a repack). */
+function sameSignature(stored: Float64Array | string, scratch: Float64Array, words: number): stored is Float64Array {
+    if (!(stored instanceof Float64Array) || stored.length !== words) return false;
+    for (let i = 0; i < words; i++) if (stored[i] !== scratch[i]) return false;
+    return true;
+}
+
 /** Scenery chunks packed by loc-only builds, per worker state (a new cache gets an empty one). */
 const sceneChunkCaches = new WeakMap<object, SceneChunkCache>();
 
@@ -944,7 +955,6 @@ export function* addSceneModelsByChunk(
     // Chunk output also depends on the texture slots the buffer packs into.
     let textureSlots = sceneBuf.textureIdIndexMap.size;
     for (const [id, index] of sceneBuf.textureIdIndexMap) textureSlots = (Math.imul(textureSlots, 31) + id * 4099 + index) | 0;
-    const context = `${minimizeDrawCalls ? 1 : 0}:${textureSlots}:${sceneBuf.vertexBuf.stride}:${Number(sceneBuf.roofCutawayGeometry)}`;
 
     const byChunk = new Map<number, SceneModel[]>();
     for (const sceneModel of sceneModels) {
@@ -956,11 +966,19 @@ export function* addSceneModelsByChunk(
 
     const modelSignatures = new Map<Model, number>();
     const previous = cache.chunksOf(squareId);
-    const placed: { key: number; signature: string; chunk: SceneChunk }[] = [];
+    const placed: { key: number; signature: Float64Array; chunk: SceneChunk }[] = [];
     let signatureBytes = 0;
     for (const [key, models] of byChunk) {
         yield;
-        const parts: string[] = [context];
+        // Every input the packing reads, as numbers (a string per chunk was garbage, then kept).
+        const words = CHUNK_SIGNATURE_HEADER + models.length * CHUNK_SIGNATURE_WORDS;
+        if (chunkSignatureScratch.length < words) chunkSignatureScratch = new Float64Array(Math.max(words, chunkSignatureScratch.length * 2));
+        const sig = chunkSignatureScratch;
+        sig[0] = minimizeDrawCalls ? 1 : 0;
+        sig[1] = textureSlots;
+        sig[2] = sceneBuf.vertexBuf.stride;
+        sig[3] = Number(sceneBuf.roofCutawayGeometry);
+        let at = CHUNK_SIGNATURE_HEADER;
         for (const sm of models) {
             const model = sm.model;
             let hash = modelSignatures.get(model);
@@ -969,19 +987,23 @@ export function* addSceneModelsByChunk(
                 modelSignatures.set(model, hash);
             }
             const ground = sm.hdGroundColor;
-            const groundKey = ground === undefined ? "none" : `${ground.rule}:${ground.hsl}:${Number(ground.winterOnly)}`;
-            parts.push(
-                `${hash},${model.faceCount},${model.verticesCount},${sm.interactId},${sm.interactType},${sm.level},` +
-                `${sm.planeCullLevel ?? sm.level},${sm.priority},${sm.sceneX},${sm.sceneZ},${sm.sceneHeight},` +
-                `${sm.roofTile?.join(":") ?? ""},${sm.heightOffset},${sm.doubleSided ? 1 : 0},${sm.lowDetail ? 1 : 0},${sm.forceMerge ? 1 : 0},` +
-                `${sm.groundConforming ? 1 : 0},${sm.contourGround},${sm.hdFaceProfile ?? 0},${groundKey}`,
-            );
+            sig[at++] = hash; sig[at++] = model.faceCount; sig[at++] = model.verticesCount;
+            sig[at++] = sm.interactId; sig[at++] = sm.interactType; sig[at++] = sm.level;
+            sig[at++] = sm.planeCullLevel ?? sm.level; sig[at++] = sm.priority;
+            sig[at++] = sm.sceneX; sig[at++] = sm.sceneZ; sig[at++] = sm.sceneHeight;
+            sig[at++] = sm.roofTile ? 1 : 0; sig[at++] = sm.roofTile?.[0] ?? 0; sig[at++] = sm.roofTile?.[1] ?? 0;
+            sig[at++] = sm.heightOffset; sig[at++] = sm.doubleSided ? 1 : 0; sig[at++] = sm.lowDetail ? 1 : 0;
+            sig[at++] = sm.forceMerge ? 1 : 0; sig[at++] = sm.groundConforming ? 1 : 0; sig[at++] = sm.contourGround;
+            sig[at++] = sm.hdFaceProfile ?? 0;
+            sig[at++] = ground ? 1 : 0; sig[at++] = ground?.rule ?? 0; sig[at++] = ground?.hsl ?? 0;
+            sig[at++] = ground ? Number(ground.winterOnly) : 0;
         }
-        const signature = parts.join(";");
-        signatureBytes += signature.length * 2;
         const stored = previous?.get(key);
+        const kept = stored !== undefined && sameSignature(stored.signature, sig, words) ? stored.signature : undefined;
+        const signature = kept ?? sig.slice(0, words);
+        signatureBytes += signature.byteLength;
         // Animated geometry may already precede these chunks in the destination buffer.
-        const chunk = stored?.signature === signature
+        const chunk = stored && kept
             ? sceneBuf.appendFragment(stored.fragment)
             : yield* sceneBuf.buildChunk(addSceneModels(modelHashBuf, textureLoader, sceneBuf, models, minimizeDrawCalls));
         placed.push({ key, signature, chunk });
@@ -996,7 +1018,7 @@ export function* addSceneModelsByChunk(
         return;
     }
     const fragments = sceneBuf.chunkFragments(placed.map((entry) => entry.chunk));
-    const next = new Map<number, { signature: string; fragment: SceneFragment;
+    const next = new Map<number, { signature: Float64Array; fragment: SceneFragment;
         vertexByteOffset: number; vertexOffset: number; indexOffset: number }>();
     placed.forEach(({ key, signature, chunk }, i) => next.set(key, {
         signature, fragment: fragments[i],

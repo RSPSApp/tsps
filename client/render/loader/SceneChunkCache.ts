@@ -1,7 +1,8 @@
 import type { SceneFragment } from "../buffer/SceneBuffer";
 
 type Chunk = {
-    signature: string;
+    /** Every input the chunk's packing read. Squares stored by older builds have a string, which never matches. */
+    signature: Float64Array | string;
     fragment: SceneFragment;
     vertexByteOffset: number;
     vertexOffset: number;
@@ -99,7 +100,7 @@ export class SceneChunkCache {
         for (const chunk of chunks.values()) {
             buffers.add(chunk.fragment.vertexBytes.buffer);
             buffers.add(chunk.fragment.indices.buffer);
-            size += chunk.signature.length * 2;
+            size += typeof chunk.signature === "string" ? chunk.signature.length * 2 : chunk.signature.byteLength;
         }
         for (const buffer of buffers) size += buffer.byteLength;
         return size;

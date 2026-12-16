@@ -751,12 +751,28 @@ test("Flamtaer bracelet: capture 1846's build lines, then Check and Break (issue
   const inventory = new Inventory(h.player);
   h.player.getInventory = () => inventory;
   inventory.setItem(4, bracelet);
+  const chains = [];
+  h.player.getDialogueManager = () => ({ startDialogues: (chain) => chains.push(chain) });
+  const entries = (chain) => [...chain.getDialogues().values()];
   assert.equal(actions.Break({ player: h.player, item: bracelet, slot: 4, interfaceId: h.core.Equipment.INVENTORY_INTERFACE_ID }), false,
     'the worn bracelet has no Break');
+  assert.equal(chains.length, 0);
   actions.Break({ player: h.player, item: bracelet, slot: 4, interfaceId: 149 });
+  const [question] = entries(chains[0]);
+  assert.equal(question.getTitle(), 'Status: 78 charges left.');
+  assert.deepEqual(question.getOptions(), ['Break the bracelet.', 'Cancel.']);
+  question.execute(2);
+  assert.equal(inventory.forSlot(4), bracelet, 'Cancel keeps the bracelet');
+  question.execute(1);
   assert.equal(inventory.forSlot(4).getId(), -1, 'Break destroys the bracelet');
   assert.equal(h.attrs.get(CHARGES), 80, 'the next bracelet starts with all 80');
-  assert.equal(h.messages.at(-1), 'You break the bracelet. Your next bracelet will start with 80 charges.');
+  assert.equal(entries(chains[1])[0].getText(),
+    'The bracelet shatters. Your next flamtaer bracelet will start afresh from 80 charges.');
+  const fresh = new h.core.Item(I.FLAMTAER_BRACELET, 1);
+  inventory.setItem(4, fresh);
+  actions.Break({ player: h.player, item: fresh, slot: 4, interfaceId: 149 });
+  assert.equal(entries(chains[2])[0].getText(), 'The bracelet is fully charged. There would be no point in breaking it.');
+  assert.equal(inventory.forSlot(4), fresh, 'a full bracelet is kept');
 });
 
 test('Shades of Mort\'ton reading the diary opens the captured book spread', () => {

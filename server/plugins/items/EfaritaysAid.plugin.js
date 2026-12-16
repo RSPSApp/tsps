@@ -8,7 +8,8 @@
  * - At 10 left "Your ring has 10 charges left." (red); at none "Your ring crumbles to dust." (red).
  * - Check shows the charges; Break destroys the ring so the next one starts with all 200.
  * No recording has a Check or Break reply for this ring: Check follows the Flamtaer bracelet's
- * recorded line (capture 1846), Break the Slayer bracelets' wording.
+ * recorded line (capture 1846); Break follows the recorded ring of recoil (1001536) and amulet of
+ * chemistry (4211) flow: a status menu, "Break the ring." / "Cancel.", then a shatter line.
  */
 
 const CHARGES_ATTRIBUTE = "efaritays-aid-charges";
@@ -16,6 +17,8 @@ const MAX_CHARGES = 200;
 const WARNING_CHARGES = 10;
 const WARNING_MESSAGE = `<col=ff0000>Your ring has ${WARNING_CHARGES} charges left.</col>`;
 const CRUMBLE_MESSAGE = "<col=ff0000>Your ring crumbles to dust.</col>";
+const FULL_MESSAGE = "The ring is fully charged. There would be no point in breaking it.";
+const BROKEN_MESSAGE = `The ring shatters. Your next efaritay's aid will start afresh from ${MAX_CHARGES} charges.`;
 
 let core = null;
 
@@ -61,14 +64,38 @@ function check({ player, item }) {
   player.sendMessage(`Your efaritay's aid has ${left} charge${left === 1 ? "" : "s"} left.`);
 }
 
-/** Inventory Break only: the worn ring has Check and Remove. */
-function breakRing({ player, item, slot, interfaceId }) {
-  if (!isRing(item) || interfaceId === core.Equipment.INVENTORY_INTERFACE_ID) return false;
+function showStatement(player, text) {
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+    new core.ItemStatementDialogue(0, core.ItemIdentifiers.EFARITAYS_AID, text),
+  ));
+}
+
+/** Confirmed Break: the ring is looked up again, since the menu may have stayed open. */
+function shatter(player, ring) {
   const inventory = player.getInventory();
-  if (!isRing(inventory.get(slot))) return false;
+  const slot = inventory.getItems().indexOf(ring);
+  if (slot < 0 || !isRing(inventory.getItems()[slot])) return;
   inventory.deleteAtSlot(slot, 1);
   player.setAttribute(CHARGES_ATTRIBUTE, MAX_CHARGES);
-  player.sendMessage(`You break the ring. Your next ring will start with ${MAX_CHARGES} charges.`);
+  showStatement(player, BROKEN_MESSAGE);
+}
+
+/** Inventory Break only (the worn ring has Check and Remove): a full ring is refused; a used one asks, then shatters. */
+function breakRing({ player, item, interfaceId }) {
+  if (!isRing(item) || interfaceId === core.Equipment.INVENTORY_INTERFACE_ID) return false;
+  const left = charges(player);
+  if (left >= MAX_CHARGES) {
+    showStatement(player, FULL_MESSAGE);
+    return;
+  }
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+    new core.OptionDialogue(0, {
+      executeOption(option) {
+        player.getPacketSender().sendInterfaceRemoval();
+        if (Number(option) === 1) shatter(player, item);
+      },
+    }, "Break the ring.", "Cancel.").setTitle(`Status: ${left} charge${left === 1 ? "" : "s"} left.`),
+  ));
 }
 
 module.exports = {
@@ -83,5 +110,5 @@ module.exports = {
   },
   CHARGES_ATTRIBUTE,
   MAX_CHARGES,
-  _test: { onHitResolved, check, breakRing, charges },
+  _test: { onHitResolved, check, breakRing, shatter, charges },
 };

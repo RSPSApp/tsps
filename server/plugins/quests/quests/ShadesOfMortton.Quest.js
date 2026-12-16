@@ -1320,14 +1320,44 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     player.sendMessage(`Your flamtaer bracelet has ${left} charge${left === 1 ? "" : "s"} left.`);
   }
 
-  /** Inventory Break (Wiki options): the bracelet goes, the next one starts with all 80. No recording has it. */
-  function breakBracelet({ player, item, slot, interfaceId }) {
-    if (item?.getId?.() !== ItemIdentifiers.FLAMTAER_BRACELET || interfaceId === Equipment.INVENTORY_INTERFACE_ID) return false;
+  function showBraceletStatement(player, text) {
+    const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new ItemStatementDialogue(0, ItemIdentifiers.FLAMTAER_BRACELET, text),
+    ));
+  }
+
+  /** Confirmed Break: the bracelet is looked up again, since the menu may have stayed open. */
+  function shatterBracelet(player, bracelet) {
     const inventory = player.getInventory();
-    if (inventory.get(slot)?.getId?.() !== ItemIdentifiers.FLAMTAER_BRACELET) return false;
+    const slot = inventory.getItems().indexOf(bracelet);
+    if (slot < 0 || inventory.getItems()[slot]?.getId?.() !== ItemIdentifiers.FLAMTAER_BRACELET) return;
     inventory.deleteAtSlot(slot, 1);
     player.setAttribute(BRACELET_CHARGES_ATTRIBUTE, FLAMTAER_BRACELET_CHARGES);
-    player.sendMessage(`You break the bracelet. Your next bracelet will start with ${FLAMTAER_BRACELET_CHARGES} charges.`);
+    showBraceletStatement(player,
+      `The bracelet shatters. Your next flamtaer bracelet will start afresh from ${FLAMTAER_BRACELET_CHARGES} charges.`);
+  }
+
+  /**
+   * Inventory Break (Wiki options): a full bracelet is refused; a used one asks, then shatters. No
+   * recording has it: the flow is the recorded ring of recoil's (1001536) and amulet of chemistry's (4211).
+   */
+  function breakBracelet({ player, item, interfaceId }) {
+    if (item?.getId?.() !== ItemIdentifiers.FLAMTAER_BRACELET || interfaceId === Equipment.INVENTORY_INTERFACE_ID) return false;
+    const left = braceletCharges(player);
+    if (left >= FLAMTAER_BRACELET_CHARGES) {
+      showBraceletStatement(player, "The bracelet is fully charged. There would be no point in breaking it.");
+      return;
+    }
+    const { DialogueChainBuilder, OptionDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new OptionDialogue(0, {
+        executeOption(option) {
+          player.getPacketSender().sendInterfaceRemoval();
+          if (Number(option) === 1) shatterBracelet(player, item);
+        },
+      }, "Break the bracelet.", "Cancel.").setTitle(`Status: ${left} charge${left === 1 ? "" : "s"} left.`),
+    ));
   }
 
   function materialAmount(player, itemId) {

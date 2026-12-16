@@ -368,15 +368,43 @@ function checkDodgyNecklace({ player }) {
   player.sendMessage(`Your dodgy necklace has ${charges} charge${charges === 1 ? "" : "s"} left.`);
 }
 
-/** Inventory Break (Wiki options; its update history adds it): the necklace goes, the next one starts with all 10. */
-function breakDodgyNecklace({ player, item, slot, interfaceId }) {
-  const id = core.ItemIdentifiers.DODGY_NECKLACE;
-  if (item?.getId?.() !== id || interfaceId === core.Equipment.INVENTORY_INTERFACE_ID) return false;
+function showNecklaceStatement(player, text) {
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+    new core.ItemStatementDialogue(0, core.ItemIdentifiers.DODGY_NECKLACE, text),
+  ));
+}
+
+/** Confirmed Break: the necklace is looked up again, since the menu may have stayed open. */
+function shatterDodgyNecklace(player, necklace) {
   const inventory = player.getInventory();
-  if (inventory.get(slot)?.getId?.() !== id) return false;
+  const slot = inventory.getItems().indexOf(necklace);
+  if (slot < 0 || inventory.getItems()[slot]?.getId?.() !== core.ItemIdentifiers.DODGY_NECKLACE) return;
   inventory.deleteAtSlot(slot, 1);
   player.setAttribute(DODGY_NECKLACE_ATTRIBUTE, DODGY_NECKLACE_CHARGES);
-  player.sendMessage(`You break the necklace. Your next necklace will start with ${DODGY_NECKLACE_CHARGES} charges.`);
+  showNecklaceStatement(player,
+    `The necklace shatters. Your next dodgy necklace will start afresh from ${DODGY_NECKLACE_CHARGES} charges.`);
+}
+
+/**
+ * Inventory Break (Wiki options; its update history adds it): a full necklace is refused; a used one
+ * asks, then shatters. No recording has it: the flow is the recorded ring of recoil's (1001536) and
+ * amulet of chemistry's (4211).
+ */
+function breakDodgyNecklace({ player, item, interfaceId }) {
+  if (item?.getId?.() !== core.ItemIdentifiers.DODGY_NECKLACE || interfaceId === core.Equipment.INVENTORY_INTERFACE_ID) return false;
+  const left = dodgyNecklaceCharges(player);
+  if (left >= DODGY_NECKLACE_CHARGES) {
+    showNecklaceStatement(player, "The necklace is fully charged. There would be no point in breaking it.");
+    return;
+  }
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+    new core.OptionDialogue(0, {
+      executeOption(option) {
+        player.getPacketSender().sendInterfaceRemoval();
+        if (Number(option) === 1) shatterDodgyNecklace(player, item);
+      },
+    }, "Break the necklace.", "Cancel.").setTitle(`Status: ${left} charge${left === 1 ? "" : "s"} left.`),
+  ));
 }
 
 function wearOutGloves(player) {

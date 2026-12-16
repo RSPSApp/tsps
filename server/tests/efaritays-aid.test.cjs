@@ -28,15 +28,18 @@ before(() => {
 function makePlayer({ ring = true, charges } = {}) {
   const worn = new Array(14).fill(null);
   if (ring) worn[core.Equipment.RING_SLOT] = new core.Item(core.ItemIdentifiers.EFARITAYS_AID, 1);
-  const inventory = new Map();
+  const inventory = new Array(28).fill(null);
+  const dialogues = [];
   const attrs = new Map(charges === undefined ? [] : [[ATTRIBUTE, charges]]);
   const messages = [];
   const player = {
-    worn, inventory, attrs, messages,
+    worn, inventory, attrs, messages, dialogues,
     isPlayer: () => true,
     getAsPlayer: () => player,
     getEquipment: () => ({ getItems: () => worn, set: (slot, item) => { worn[slot] = item.getId() > 0 ? item : null; }, refreshItems() {} }),
-    getInventory: () => ({ get: (slot) => inventory.get(slot) ?? null, deleteAtSlot: (slot) => inventory.delete(slot) }),
+    getInventory: () => ({ getItems: () => inventory, deleteAtSlot: (slot) => { inventory[slot] = null; } }),
+    getDialogueManager: () => ({ startDialogues: (chain) => dialogues.push(chain) }),
+    getPacketSender: () => ({ sendInterfaceRemoval() {} }),
     getAttribute: (key) => attrs.get(key),
     setAttribute: (key, value) => attrs.set(key, value),
     sendMessage: (message) => messages.push(message),
@@ -98,14 +101,51 @@ test("Check shows the player's charges", () => {
   actions.Check({ player: makePlayer(), item: ring });
 });
 
-test("Break destroys a carried ring and resets the charges; the worn ring has no Break", () => {
-  const player = makePlayer({ ring: false, charges: 12 });
+function entries(chain) {
+  return [...chain.getDialogues().values()];
+}
+
+function carried(player, slot = 2) {
   const ring = new core.Item(core.ItemIdentifiers.EFARITAYS_AID, 1);
-  player.inventory.set(2, ring);
-  assert.equal(actions.Break({ player, item: ring, slot: 2, interfaceId: core.Equipment.INVENTORY_INTERFACE_ID }), false);
-  assert.equal(player.inventory.has(2), true);
-  actions.Break({ player, item: ring, slot: 2, interfaceId: 149 });
-  assert.equal(player.inventory.has(2), false);
+  player.inventory[slot] = ring;
+  return ring;
+}
+
+test("Break refuses a full ring, and the worn ring has no Break", () => {
+  const player = makePlayer({ ring: false });
+  const ring = carried(player);
+  actions.Break({ player, item: ring, interfaceId: 149 });
+  assert.equal(entries(player.dialogues[0])[0].getText(), "The ring is fully charged. There would be no point in breaking it.");
+  assert.equal(player.inventory[2], ring, "the ring is kept");
+  player.attrs.set(ATTRIBUTE, 12);
+  assert.equal(actions.Break({ player, item: ring, interfaceId: core.Equipment.INVENTORY_INTERFACE_ID }), false);
+  assert.equal(player.dialogues.length, 1, "worn: nothing opens");
+});
+
+test("Break on a used ring asks first; Cancel keeps it, Break shatters it and the next starts at 200", () => {
+  const player = makePlayer({ ring: false, charges: 12 });
+  const ring = carried(player);
+  actions.Break({ player, item: ring, interfaceId: 149 });
+  assert.equal(player.inventory[2], ring, "nothing goes before the answer");
+  const [question] = entries(player.dialogues[0]);
+  assert.equal(question.getTitle(), "Status: 12 charges left.");
+  assert.deepEqual(question.getOptions(), ["Break the ring.", "Cancel."]);
+  question.execute(2);
+  assert.equal(player.inventory[2], ring, "Cancel keeps the ring");
+  assert.equal(player.attrs.get(ATTRIBUTE), 12);
+  question.execute(1);
+  assert.equal(player.inventory[2], null, "the ring is gone");
   assert.equal(player.attrs.get(ATTRIBUTE), 200);
-  assert.equal(player.messages.at(-1), "You break the ring. Your next ring will start with 200 charges.");
+  assert.equal(entries(player.dialogues[1])[0].getText(),
+    "The ring shatters. Your next efaritay's aid will start afresh from 200 charges.");
+});
+
+test("a Break answered after the ring has left the inventory does nothing", () => {
+  const player = makePlayer({ ring: false, charges: 12 });
+  const ring = carried(player);
+  actions.Break({ player, item: ring, interfaceId: 149 });
+  player.inventory[2] = null;
+  entries(player.dialogues[0])[0].execute(1);
+  assert.equal(player.attrs.get(ATTRIBUTE), 12);
+  assert.equal(player.dialogues.length, 1);
 });

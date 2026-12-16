@@ -1,6 +1,6 @@
 # Deadman Sigils
 
-The combat sigils from Deadman: Armageddon, for the permanent Deadman mode only. Everything here is behind `DeadmanMode:enabled` (off by default); on any other world no sigil hook, drop, shop entry or option is registered and the items behave as the ordinary cache items. Wiki and recordings win over this document wherever they disagree.
+The combat sigils from Deadman: Armageddon, for the permanent Deadman mode only. Everything here is behind `DeadmanMode:enabled` (off by default); on any other world no sigil hook, drop, shop entry or option is registered and the items behave as the ordinary cache items. Wiki and recordings win over this document wherever they disagree. Values marked **(ours)** are not from the Wiki or a recording: they are our own design and can change.
 
 Status: attuning, unlocking, unattuning, cash-out and death handling are in the Sigils plugin; drops, the shop and the effects are separate slices and are listed here as the design.
 
@@ -26,20 +26,20 @@ Resistance/Titanium, Aggression/Rampage and Fortification/Rampart can all be att
 
 Every monster out in the world can drop a sigil (Deadman worlds only). Raids, minigames and events don't drop them (no Inferno, Colosseum, Chambers of Xeric, Pest Control, Wintertodt and so on). The Wilderness counts.
 
-Each kill makes two rolls:
+Each kill makes two rolls (the whole drop design below is **ours**: the Wiki gives no formula, and drops are a later slice):
 
-1. **Does a sigil drop?** The more hitpoints the monster has, the better the chance: 1 in 100,000 ÷ its hitpoints.
+1. **Does a sigil drop?** The more hitpoints the monster has, the better the chance: 1 in 100,000 ÷ its hitpoints (ours).
 
    | Monster | Hitpoints | Chance |
    |---|---|---|
    | Hill giant | 35 | 1/2,857 |
    | A 100-hitpoint monster | 100 | 1/1,000 |
    | Big bosses | 1,000+ | 1/100 (the best possible) |
-   | Very weak monsters | — | never worse than 1/20,000 |
+   | Very weak monsters | — | never worse than 1/20,000 (ours: hitpoints are held to 5..1,000) |
 
 2. **Which sigil?** Cheaper sigils are much more common. A 750K starter sigil drops 20 times as often as a 15M one.
 
-The server's drop rate boosts the chance too. Every sigil drop is announced to the whole world.
+The server's drop rate boosts the chance too (ours: the `Sigils:dropRateMultiplier` setting). Every sigil drop is announced to the whole world (ours: the wording and the announcement are invented).
 
 ### The Sigil Shop
 
@@ -47,11 +47,11 @@ Every droppable sigil is sold for coins at its price below. The shop is not part
 
 ### Duplicates: cash them out
 
-Try to attune a sigil you already have attuned and you're offered to **cash it out for 125,000 coins**. This is a custom value of ours: the Wiki has no coin cash-out (Annihilation sells duplicates back for points; Armageddon sells them on the Grand Exchange).
+Try to attune a sigil you already have attuned and you're offered to **cash it out for 125,000 coins**. This is a custom value of ours, removed in the later skull-store branch (duplicates are sold back for points there): the Wiki has no coin cash-out (Annihilation sells duplicates back for points; Armageddon sells them on the Grand Exchange).
 
 ## The sigils
 
-### Starter sigils (750K, the most common drops)
+### Starter sigils (750K, the most common drops; every price here is ours, used as the drop weight)
 
 | Sigil | Effect |
 |---|---|
@@ -77,7 +77,7 @@ Try to attune a sigil you already have attuned and you're offered to **cash it o
 |---|---|---|
 | Consistency | 2.5M | +1 damage on every hit |
 | Aggression | 7.5M | +10% damage dealt, but +5% damage taken |
-| Rampage | 7.5M | Switching combat style within 6 seconds stacks +3% accuracy, up to 3 times |
+| Rampage | 7.5M | Each rampage count gives +3% damage and +3% accuracy, up to 3 counts; the count resets after 6 seconds without attacking (Wiki: Sigil of Rampage) |
 | Restoration (unlock) | 10M | Heals you for 10% of the damage you deal (not on special attacks) |
 
 ### Defence

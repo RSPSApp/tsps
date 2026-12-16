@@ -110,6 +110,12 @@ implementations. Use local providers and captured packets for these checks.
   Record revision, commands, totals, skips, differences and untested paths here. Review
   `git diff --check` and stage only owned changes. Leave publication to the owner.
 
+**Result (December 2026, `b8716df4db`, upstream `95ac0191bf` merged, server stopped):** `yarn test:player-sdk` 483 tests,
+481 pass, 0 fail, 2 skipped. Full suite, 2,687 files: 37,019 tests, 36,852 pass, 154 fail, 10 skipped, 3 todo. Every failing file
+was rerun at concurrency 4 here and on a clean upstream checkout: all fail the same way on upstream except three load flakes (they
+pass when rerun) and one of ours, the stale generated plugin table in `docs/world-configuration.md`, regenerated in `2c80dc59e3`.
+At concurrency 10 the late files run out of memory (`Fatal process out of memory: Zone`); use 4.
+
 ### Follow-up work after verification
 
 Everything still to do is in **Open** below, in one list; take it from there. Leave the owner's decisions as they are until decided.

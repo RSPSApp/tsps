@@ -70,6 +70,8 @@ function grab({ player, objectId }) {
 
 let spells = null;
 const LEARN_AT_ARENA = "You can only learn this spell from the Mage Training Arena.";
+/** A magic tablet breaking (rsprox_transcripts/229/02804.txt: synth 979 at delay 14). */
+const TABLET_BREAK_SOUND = { id: 979, delay: 14 };
 
 /** The two bones spells as Spells, so their runes, staves and level checks are the engine's. */
 function defineSpells() {
@@ -117,16 +119,26 @@ function castBonesSpell(event) {
     player.sendMessage(Common.message("peachesLocked"));
     return;
   }
-  const fruit = fruitFor(player);
-  if (fruit <= 0) {
+  if (fruitFor(player) <= 0) {
     player.sendMessage(Common.message("noBones"));
     return;
   }
-  const inventory = player.getInventory();
-  const fruitId = Common.ids.items[spell.data.fruit];
   if (!spell.canCast(player, true)) return;
-  // Room for the fruit (after the runes, which may free a slot): the bones' own slots and any
-  // free ones; what doesn't fit is lost, as in OSRS.
+  turnBonesToFruit(player, spell.data.fruit);
+  const { Animation, Graphic, GraphicHeight, Skill } = Common.core;
+  player.performAnimation(new Animation(722));
+  player.performGraphic(new Graphic(141, 0, GraphicHeight.MIDDLE));
+  player.getSkillManager().addExperiences(Skill.MAGIC, spell.baseExperience());
+  if (spell.data.sound) player.getPacketSender().sendSoundEffect(spell.data.sound, 1, 0, 255);
+}
+
+/**
+ * Every animals' bone carried becomes its kind's fruit. Room for the fruit (after the runes or the tablet, which
+ * may free a slot): the bones' own slots and any free ones; what doesn't fit is lost, as in OSRS.
+ */
+function turnBonesToFruit(player, fruitKey) {
+  const inventory = player.getInventory();
+  const fruit = fruitFor(player);
   const bones = BONES.reduce((sum, key) => sum + inventory.getAmount(Common.ids.items[key]), 0);
   const made = Math.min(fruit, bones + inventory.getFreeSlots());
   for (const key of BONES) {
@@ -134,12 +146,44 @@ function castBonesSpell(event) {
     const amount = inventory.getAmount(id);
     if (amount > 0) inventory.deleteNumber(id, amount);
   }
-  inventory.adds(fruitId, made);
-  const { Animation, Graphic, GraphicHeight, Skill } = Common.core;
+  inventory.adds(Common.ids.items[fruitKey], made);
+}
+
+/**
+ * Break on a Bones to bananas or Bones to peaches tablet inside the Graveyard: the spell on the animals' bones,
+ * without runes or experience. Wiki (Bones to peaches (tablet)): the peaches tablet works here only once the spell
+ * is unlocked, else "You have to unlock that spell to use it inside of Mage Training Arena." The tablet's
+ * animation, spotanim and sounds are the ones captured outside (rsprox_transcripts/229/02804.txt, see
+ * BonesTablets.plugin.js); no recording breaks one in the room. Outside the room it falls through to that plugin.
+ */
+function breakTablet({ player, itemId }, spellName) {
+  if (!inGraveyard(player.getLocation())) return false;
+  spells ??= defineSpells();
+  const spell = spells[spellName];
+  if (spell.data.unlock && player.getAttribute(PEACHES_UNLOCKED_ATTRIBUTE) !== true) {
+    player.sendMessage(Common.message("peachesLocked"));
+    return true;
+  }
+  if (fruitFor(player) <= 0) {
+    player.sendMessage(Common.message("noBones"));
+    return true;
+  }
+  player.getInventory().deleteNumber(itemId, 1);
+  turnBonesToFruit(player, spell.data.fruit);
+  const { Animation, Graphic, GraphicHeight } = Common.core;
   player.performAnimation(new Animation(722));
-  player.performGraphic(new Graphic(141, 0, GraphicHeight.MIDDLE));
-  player.getSkillManager().addExperiences(Skill.MAGIC, spell.baseExperience());
+  player.performGraphic(Graphic.atHeight(141, GraphicHeight.SPELL_CAST));
+  player.getPacketSender().sendSoundEffect(TABLET_BREAK_SOUND.id, 1, TABLET_BREAK_SOUND.delay, 255);
   if (spell.data.sound) player.getPacketSender().sendSoundEffect(spell.data.sound, 1, 0, 255);
+  return true;
+}
+
+function breakBananasTablet(event) {
+  return breakTablet(event, "Bones to Bananas");
+}
+
+function breakPeachesTablet(event) {
+  return breakTablet(event, "Bones to Peaches");
 }
 
 // --- The food chute
@@ -393,10 +437,12 @@ function attach(api) {
   api.onObjectInteraction("Bones", { Grab: grab });
   api.onObjectInteraction("Food chute", { Deposit: chute });
   api.onSpellCast(castBonesSpell);
+  api.onItemAction("Bones to bananas", { Break: breakBananasTablet });
+  api.onItemAction("Bones to peaches", { Break: breakPeachesTablet });
 }
 
 module.exports = {
-  attach, graveyard, inGraveyard, pileOf, nextBone, grab, fruitFor, castBonesSpell, depositFruit, chute, payRunes, tripSummary, settle,
-  rain, land, boneTiles, removeRoomItems, enter, defineArea, PEACHES_UNLOCKED_ATTRIBUTE, RUNES_OWED_ATTRIBUTE, TRIP_FRUIT_ATTRIBUTE,
-  TRIP_POINTS_ATTRIBUTE,
+  attach, graveyard, inGraveyard, pileOf, nextBone, grab, fruitFor, castBonesSpell, breakTablet, turnBonesToFruit, depositFruit,
+  chute, payRunes, tripSummary, settle, rain, land, boneTiles, removeRoomItems, enter, defineArea, PEACHES_UNLOCKED_ATTRIBUTE,
+  RUNES_OWED_ATTRIBUTE, TRIP_FRUIT_ATTRIBUTE, TRIP_POINTS_ATTRIBUTE,
 };

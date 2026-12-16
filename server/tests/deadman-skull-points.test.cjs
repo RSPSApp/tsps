@@ -101,3 +101,21 @@ test("a combat achievement pays by tier", (t) => {
   PluginManager.emitCustomEvent("combat-achievements:completed", { player, silent: false, task: { id: 2, name: "y", tier: 6 } });
   assert.equal(balance(), 25 + 75);
 });
+
+const kill = (player, name) => PluginManager.emitNpcDeath({ npc: { getCurrentDefinition: () => ({ getName: () => name }) }, killer: player });
+
+test("a boss pays its first-kill bonus once and then its per-kill points; Barrows pays 5 a brother", (t) => {
+  const { player, balance } = actor(t);
+  kill(player, "Zulrah");
+  assert.equal(balance(), require("../plugins/modes/deadman/data/boss-points.json").Zulrah.first + require("../plugins/modes/deadman/data/boss-points.json").Zulrah.perKill);
+  const one = balance();
+  kill(player, "Zulrah");
+  assert.equal(balance() - one, require("../plugins/modes/deadman/data/boss-points.json").Zulrah.perKill);
+  const two = balance();
+  kill(player, "Dharok the Wretched");
+  assert.equal(balance() - two, 25 + 5, "the first brother carries the first-kill bonus");
+  kill(player, "Verac the Defiled");
+  assert.equal(balance() - two, 25 + 10);
+  kill(player, "Goblin");
+  assert.equal(balance() - two, 25 + 10, "an ordinary monster pays nothing");
+});

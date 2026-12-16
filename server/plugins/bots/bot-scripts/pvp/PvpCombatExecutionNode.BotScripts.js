@@ -381,20 +381,13 @@ class PvpCombatExecutionNode {
     }
   }
 
-  /**
-   * Smite is worth the overhead only while the opponent is protecting an item and is
-   * risking enough for the drain to matter (issue #441). The choice sticks for that
-   * target until they stop protecting the item or stop risking.
-   */
+  // Protect Item has no overhead icon. Estimate risk from visible gear and roll once per target.
   shouldSmite(state, target, profile, targetUsername) {
     const pvp = state?.pvp;
     if (!pvp || !target || !targetUsername || Number(profile?.confidenceTier ?? 0) < 2) {
       return false;
     }
-    const protectsItem = server().prayerActive(target, PRAYERS.PROTECT_ITEM);
-    const smiteWanted =
-      protectsItem && equipmentGrandExchangeValue(target) >= VALUABLE_GEAR_VALUE;
-    if (!smiteWanted) {
+    if (equipmentGrandExchangeValue(target) < VALUABLE_GEAR_VALUE) {
       pvp.smiteTargetUsername = null;
       pvp.smiteActive = false;
       return false;

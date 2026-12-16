@@ -56,3 +56,17 @@ test("after a kill it jumps the real player who was on its victim", () => {
     bindServer(null);
   }
 });
+
+test("reviewing Smite never asks for an opponent's private Protect Item prayer", () => {
+  require("./helpers/sdk-core.cjs");
+  const { PvpCombatExecutionNode } = require("../plugins/bots/bot-scripts/pvp/PvpCombatExecutionNode.BotScripts");
+  const state = { pvp: { smiteActive: true, smiteTargetUsername: human.name } };
+  bindServer({ ...fake, equipment: () => [], prayerActive: () => assert.fail("private prayer read") });
+  try {
+    const node = new PvpCombatExecutionNode({});
+    assert.equal(node.shouldSmite(state, human, { confidenceTier: 2 }, human.name), false);
+    assert.equal(state.pvp.smiteActive, false);
+  } finally {
+    bindServer(null);
+  }
+});

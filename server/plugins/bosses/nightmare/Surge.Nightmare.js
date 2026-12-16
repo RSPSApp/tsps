@@ -19,7 +19,13 @@ function start(fight) {
   for (const player of fight.players()) Common.sounds(player, flowers.leaveSounds);
   fight.at(surge.jumpTicks, () => {
     if (!fight.surging) return;
-    boss.moveTo(fight.dream.tile([...from, Common.data.arena.plane]));
+    const at = fight.dream.tile([...from, Common.data.arena.plane]);
+    // Live telejumps there (the client sees her snap in place, not leave and come back) facing
+    // along the lane, ten tiles the way she will surge: 81 of 94 captured surges carry that face
+    // coord and all 81 match the surge direction (01757 4663 faces (3870, 9951), surges north to
+    // (3870, 9957) at 4667). A plain moveTo re-adds her with whatever way she was facing.
+    if (typeof boss.telejump === "function") boss.telejump(at);
+    else boss.moveTo(at);
     boss.performAnimation(Common.animation(flowers.returnAnim));
     boss.faceTile?.(fight.dream.tile([...to, Common.data.arena.plane]));
     for (const player of fight.players()) Common.sounds(player, [flowers.returnSound]);

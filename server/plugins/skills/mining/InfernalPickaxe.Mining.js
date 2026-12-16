@@ -4,10 +4,15 @@
  * 5,000 charges. Mining experience is unaffected. An empty pickaxe turns into its
  * uncharged form, which mines like a dragon pickaxe. Created and recharged by
  * using a smouldering stone (or dragon pickaxe) on it at 85 Smithing.
+ * "Check" says "Infernal pickaxe: 59.4% remaining." (rsprox captures 3139, 3162). "Toggle" (Wiki,
+ * 14 October 2026 update) turns the smelting off and on for every infernal pickaxe the player has;
+ * the setting is kept between sessions and doesn't touch the charges. No recording has it, so its
+ * messages are ours, worded like the Echo pickaxe's (rsprox 3275).
  */
 const COMBUST_CHANCE = 3;
 const MAX_CHARGES = 5000;
 const CHARGES_META_KEY = "infernal-pickaxe";
+const AUTO_SMELT_ATTRIBUTE = "infernal-pickaxe:auto-smelt";
 const SMITHING_LEVEL = 85;
 
 let api = null;
@@ -55,7 +60,8 @@ function useCharge(player, item) {
 /** Returns true when the ore was incinerated instead of being added. */
 function tryCombustOre(player, pickaxeId, oreId) {
   const xp = oreXp(oreId);
-  if (!chargedIds.has(pickaxeId) || !(xp > 0) || Math.floor(Math.random() * COMBUST_CHANCE) !== 0) {
+  if (!chargedIds.has(pickaxeId) || !(xp > 0) || !autoSmelting(player)
+    || Math.floor(Math.random() * COMBUST_CHANCE) !== 0) {
     return false;
   }
   const item = findChargedPickaxe(player, pickaxeId);
@@ -65,6 +71,26 @@ function tryCombustOre(player, pickaxeId, oreId) {
   player.getSkillManager().addExperiences(core.Skill.SMITHING, xp);
   useCharge(player, item);
   return true;
+}
+
+function autoSmelting(player) {
+  return player.getAttribute(AUTO_SMELT_ATTRIBUTE) !== false;
+}
+
+/** "Check": the charges left as a share of 5,000, to one decimal place. */
+function check({ player, item }) {
+  if (!item || !chargedIds.has(item.getId())) return false;
+  player.sendMessage(`Infernal pickaxe: ${((charges(item) / MAX_CHARGES) * 100).toFixed(1)}% remaining.`);
+  return true;
+}
+
+/** "Toggle", on charged and uncharged pickaxes alike. */
+function toggle({ player }) {
+  const on = !autoSmelting(player);
+  player.setAttribute(AUTO_SMELT_ATTRIBUTE, on);
+  player.sendMessage(on
+    ? "Your infernal pickaxe will smelt ores into bars automatically when mined."
+    : "Your infernal pickaxe will no longer smelt ores into bars automatically when mined.");
 }
 
 /** Creation needs 85 Smithing; recharging an uncharged pickaxe only restores charges. */
@@ -130,6 +156,11 @@ function attach(pluginApi) {
     [core.ItemIdentifiers.RUBIUM_SPLINTERS, 2],
   ]);
 
+  api.persistAttribute(AUTO_SMELT_ATTRIBUTE, true);
+  api.onItemAction("Infernal pickaxe", { Check: check, Toggle: toggle });
+  api.onItemAction("Infernal pickaxe (or)", { Check: check, Toggle: toggle });
+  api.onItemAction("Infernal pickaxe (uncharged)", { Toggle: toggle });
+
   api.onItemOnItem((event) => {
     const pickaxeItem = event.usedItem?.getId?.() === ItemIds.INFERNAL_PICKAXE_UNCHARGED_
       ? event.usedItem
@@ -162,5 +193,6 @@ module.exports = {
   attach,
   tryCombustOre,
   MAX_CHARGES,
+  AUTO_SMELT_ATTRIBUTE,
   _test: { charges, useCharge, handlePickaxeCreation, oreXp: (oreId) => oreXp(oreId) },
 };

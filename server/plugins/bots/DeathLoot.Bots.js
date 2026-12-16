@@ -155,8 +155,21 @@ function getOrCreateDeathLootPlan(victim, killer, runtime) {
   return plan;
 }
 
+function botKillCurrency(player, killer, itemId) {
+  return (itemId === ItemIdentifiers.COINS || itemId === ItemIdentifiers.BLOOD_MONEY) &&
+    player?.isPlayerBot?.() === true && killer?.isPlayerBot?.() === true;
+}
+
+function filterDeathLoot(event) {
+  if (botKillCurrency(event.player, event.killer, event.itemId)) event.allow = false;
+}
+
 function handleBotDeathItemDrop(event, runtime) {
   const victim = event?.player;
+  if (botKillCurrency(victim, event?.killer, event?.item?.getId?.())) {
+    event.handled = true;
+    return;
+  }
   if (!shouldSuppressDefaultBotDrops(victim)) {
     return;
   }
@@ -200,4 +213,5 @@ module.exports = {
   initBotDeathLootCoreAccess,
   clearBotDeathLootPlan,
   handleBotDeathItemDrop,
+  filterDeathLoot,
 };

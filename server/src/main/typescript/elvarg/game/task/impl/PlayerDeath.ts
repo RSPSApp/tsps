@@ -323,6 +323,13 @@ export class PlayerDeathTask extends Task {
         equipment.refreshItems();
     }
 
+    /** Ask before an item pays out separate loot, even when it bypasses the normal floor drops. */
+    public static allowsLoot(player: Player, killer: Player | null | undefined, itemId: number): boolean {
+        const query = { player, killer, itemId, allow: true };
+        PluginManager.emitCustomEvent("player-death:allow-loot", query);
+        return query.allow;
+    }
+
     /**
      * Who a PvP death's loot is dropped for: the killer, unless content says otherwise
      * (`player-death:loot-owner` { player, killer, owner }; an Ironman killer takes no other player's loot). Plugins

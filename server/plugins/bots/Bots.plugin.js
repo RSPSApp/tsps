@@ -116,6 +116,7 @@ module.exports = {
     Host.startHost(api);
     Control.registerControl(api);
     DeathLoot.initBotDeathLootCoreAccess(api);
+    api.onCustomEvent("player-death:allow-loot", DeathLoot.filterDeathLoot);
     api.onPlayerDeathItemDrop((event) => DeathLoot.handleBotDeathItemDrop(event, Host.host));
     api.onPlayerDefeated((event) => DeathLoot.clearBotDeathLootPlan(event?.victim));
     api.onCustomEvent("combat:ammo-saving", saveBotAmmunition);

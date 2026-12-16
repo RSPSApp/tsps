@@ -352,6 +352,7 @@ function onDeath({ player, killer }) {
   if (!byPlayer) return;
   if (inside) player.sendMessage("You died to another player in the Revenant Cave, you've lost your entry fee.");
   // An Ironman killer takes no other player's loot: the fee drops for the victim (PlayerDeathTask.lootOwner).
+  if (!core.PlayerDeathTask.allowsLoot(player, killer, COINS)) return;
   const owner = core.PlayerDeathTask.lootOwner(player, killer.getAsPlayer?.() ?? killer);
   core.ItemOnGroundManager.registerLocation(owner, new core.Item(COINS, fee), location.clone());
 }

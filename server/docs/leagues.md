@@ -2113,7 +2113,7 @@ The Civitas pottery task credits a successfully fired piece at either oven in th
 oven tile, so the same object ID elsewhere does not award credit. Opening the menu and cracking a
 piece do not count.
 
-`server/tests/league-trigger-harness.test.cjs` is a reusable harness over Demonic Pacts' catalog (with the overlay's triggers): for every plain `produce`, `burn`, `prayer`, `kill` and `equip` task (equip: the real wear click, else the worn item) it does the deed once, one short of the count, and fails by id any task that does not complete. Add a kind as a `DRIVERS` entry. It covers 400+ tasks that no test named, and found no trigger that fails to fire.
+`server/tests/league-trigger-harness.test.cjs` is a reusable harness over the Demonic Pacts, Trailblazer Reloaded and Raging Echoes catalogs (with the overlay's triggers): for every plain `produce`, `burn`, `prayer`, `kill`, `equip`, `eat`, `drink`, `cast`, `experience`, `enter`, `collection-log` and level task (`level`, `any-level`, `base-level`, `total-level`, `combat-level`; an `area` or `place` condition is met by standing there) it does the deed once, one short of the count where a count applies, and fails by id any task that does not complete. Add a kind as a `DRIVERS` entry. It found no trigger that fails to fire. Not driven: wearing, near, outside, source and event-field conditions, quests, diaries and the deed kinds.
 
 `server/tests/league-task-deeds.test.cjs` exercises the native producers. It also walks the Ent
 trail from the [#7455 report](https://github.com/RSPSApp/tsps/issues/7455), including running over

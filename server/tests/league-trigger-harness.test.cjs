@@ -80,6 +80,13 @@ function pactsCharacter(t, at = [1666, 3136, 0], areas = null) {
   return { player, connection, messages };
 }
 
+/** A league character of the given type: the Demonic Pacts login, its league type switched. */
+function leagueCharacter(t, type) {
+  const f = pactsCharacter(t, undefined, Array.from({ length: 30 }, (_, index) => index));
+  f.player.setAttribute("league:type", type);
+  return f;
+}
+
 const PROGRESS = "league:task-progress";
 const KILLS = "league:task-kills";
 const catalog = require("../plugins/modes/data/league-tasks.json");
@@ -90,10 +97,14 @@ function itemNamed(name) {
   }
   return item(name);
 }
-const overlay = require("../plugins/modes/data/league-task-triggers.json")["6"];
-/** The catalog's tasks with the trigger the league really uses (the overlay replaces a derived one). */
-const tasks = require("../plugins/modes/data/league-tasks.json").leagues["6"].tasks.map((task) => (overlay[task.id] ? { ...task, trigger: overlay[task.id] } : task));
-const plain = (trigger, extra = []) => Object.keys(trigger).every((key) => ["kind", "count", ...extra].includes(key));
+const LEAGUES = [{ type: 6, name: "Demonic Pacts" }, { type: 4, name: "Trailblazer Reloaded" }, { type: 5, name: "Raging Echoes" }];
+/** A league's catalog tasks with the trigger the league really uses (the overlay replaces a derived one). */
+const tasksOf = (type) => {
+  const overlay = require("../plugins/modes/data/league-task-triggers.json")[String(type)];
+  return require("../plugins/modes/data/league-tasks.json").leagues[String(type)].tasks.map((task) => (overlay[task.id] ? { ...task, trigger: overlay[task.id] } : task));
+};
+// A trigger with nothing but its names and a count; an `area` or `place` is a condition the harness meets by standing there.
+const plain = (trigger, extra = []) => Object.keys(trigger).every((key) => ["kind", "count", "area", "place", ...extra].includes(key));
 
 function completed(f) {
   const query = { player: f.player, ids: [] };
@@ -102,13 +113,14 @@ function completed(f) {
 }
 
 function npcId(name) {
-  return core.CacheDefinitions.getNpcId(name) ?? [...Array(20000).keys()].find((each) => core.CacheDefinitions.getNpc(each)?.name === name);
+  // The cache capitalises as it likes ("Spitting Wyvern"); the tasks match by lower case.
+  return core.CacheDefinitions.getNpcId(name) ?? [...Array(20000).keys()].find((each) => core.CacheDefinitions.getNpc(each)?.name?.toLowerCase() === name.toLowerCase());
 }
 
 function killNpc(f, name) {
   const { NPC } = require("../dist/game/entity/impl/npc/NPC");
   const { NPCDeathTask } = require("../dist/game/task/impl/NPCDeathTask");
-  const id = npcId(name);
+  const id = typeof name === "number" ? name : npcId(name);
   assert.ok(id !== undefined && id !== null, `no NPC ${name}`);
   const at = f.player.getLocation();
   const npc = new NPC(id, new core.Location(at.getX() + 1, at.getY(), at.getZ()));
@@ -144,21 +156,157 @@ const DRIVERS = {
   },
 };
 
-for (const [kind, driver] of Object.entries(DRIVERS)) {
-  test(`harness: every plain ${kind} task of Demonic Pacts completes on its own deed`, (t) => {
+/** A spell object by the name a trigger gives ("Earth Blast", "claws of guthix"), from the spell registries. */
+function spellNamed(name) {
+  const wanted = name.toLowerCase().replace(/[_ ]/g, "");
+  const alias = { lowlevelalchemy: "lowalchemy", highlevelalchemy: "highalchemy" }[wanted] ?? wanted;
+  for (const registry of [core.CombatSpells, core.EffectSpells]) {
+    for (const key of Object.getOwnPropertyNames(registry ?? {})) {
+      const value = registry[key];
+      if (value && typeof value === "object" && typeof value.spellId === "function" && key.toLowerCase().replace(/_/g, "") === alias) return value;
+    }
+  }
+  return null;
+}
+
+/** A tile in the middle of a named place's largest box. */
+function insidePlace(place) {
+  const rects = catalog.places[place].rects;
+  const [minX, minY, maxX, maxY] = rects.reduce((best, each) => ((each[2] - each[0] + 1) * (each[3] - each[1] + 1) > (best[2] - best[0] + 1) * (best[3] - best[1] + 1) ? each : best));
+  return [Math.floor((minX + maxX) / 2), Math.floor((minY + maxY) / 2), catalog.places[place].z ?? 0];
+}
+
+Object.assign(DRIVERS, {
+  eat: {
+    eligible: (trigger) => plain(trigger, ["items"]),
+    drive: (f, trigger) => PM.emitCustomEvent("food:eaten", { player: f.player, itemId: itemNamed(trigger.items[0]), restores: 1 }),
+  },
+  drink: {
+    eligible: (trigger) => plain(trigger, ["items"]),
+    drive: (f, trigger) => PM.emitCustomEvent("potions:drunk", { player: f.player, name: trigger.items[0] }),
+  },
+  cast: {
+    eligible: (trigger) => plain(trigger, ["spells", "outside"]) && spellNamed(trigger.spells[0]) !== null,
+    drive: (f, trigger) => PM.emitCustomEvent("magic:cast-committed", { player: f.player, spell: spellNamed(trigger.spells[0]) }),
+  },
+  experience: {
+    preset: false,
+    eligible: (trigger) => plain(trigger, ["skills", "amount"]),
+    drive: (f, trigger) => {
+      const manager = f.player.getSkillManager();
+      const names = trigger.skills.slice(0, Number(trigger.count) || 1);
+      names.forEach((name, index) => manager.setExperiences(core.Skill[name], index === names.length - 1 ? trigger.amount - 1 : trigger.amount, false));
+      manager.addExperiences(core.Skill[names[names.length - 1]], 10);
+    },
+  },
+  enter: {
+    preset: false,
+    // The Farming and Woodcutting Guilds put a player who did not come through the door back where they were, so a move
+    // into them proves nothing (their doors are farming-guild-door.test.cjs and league-task-deeds').
+    eligible: (trigger) => plain(trigger, ["place"]) && catalog.places[trigger.place]?.rects?.length > 0 && !["farming-guild", "woodcutting-guild"].includes(trigger.place),
+    drive: (f, trigger) => {
+      // A guild's door asks its level.
+      const manager = f.player.getSkillManager();
+      for (const skill of Object.values(core.Skill).filter((each) => each instanceof core.Skill)) { manager.setMaxLevel(skill, 99); manager.setCurrentLevel(skill, 99); }
+      f.player.moveTo(new core.Location(...insidePlace(trigger.place)));
+      f.player.needsPlacement = false;
+      PM.emitPlayerProcess({ player: f.player });
+    },
+  },
+});
+
+/** Where a league area (its id) is: a tile found by asking the areas plugin across the map, once. */
+let areaTiles = null;
+function tileInArea(area) {
+  if (!areaTiles) {
+    areaTiles = new Map();
+    for (let x = 1000; x < 4000; x += 16) {
+      for (let y = 2500; y < 4200; y += 16) {
+        const query = { x, y, league: 6, area: null };
+        PM.emitCustomEvent("league:area-at", query);
+        if (query.area !== null && !areaTiles.has(query.area)) areaTiles.set(query.area, [x, y]);
+      }
+    }
+  }
+  return areaTiles.get(area);
+}
+
+/** Stands the player where a trigger's `area` or `place` is. */
+function standFor(f, trigger) {
+  let at = null;
+  if (trigger.place !== undefined && trigger.kind !== "enter") at = insidePlace(trigger.place);
+  else if (trigger.area !== undefined) {
+    const tile = tileInArea(trigger.area);
+    assert.ok(tile, `no tile in area ${trigger.area}`);
+    at = [...tile, 0];
+  }
+  if (!at) return;
+  f.player.moveTo(new core.Location(...at));
+  f.player.needsPlacement = false;
+  if (process.env.HARNESS_DEBUG) console.log('stand', trigger.area, trigger.place, at, f.player.getLocation().getX(), f.player.getLocation().getY());
+}
+
+const allSkills = () => Object.values(core.Skill).filter((each) => each instanceof core.Skill);
+const setLevels = (f, skills, level) => {
+  const manager = f.player.getSkillManager();
+  for (const skill of skills) { manager.setMaxLevel(skill, level); manager.setCurrentLevel(skill, level); }
+};
+const levelled = (f, skill, level) => PM.emitPlayerLevelUp({ player: f.player, skill, oldLevel: level - 1, newLevel: level });
+
+for (const kind of ["level", "any-level", "base-level", "total-level", "combat-level"]) {
+  DRIVERS[kind] = {
+    preset: false,
+    eligible: (trigger) => Object.keys(trigger).every((key) => ["kind", "count", "level", "skill", "excluding"].includes(key))
+      && (kind !== "total-level" || trigger.level <= 2277) && (kind !== "combat-level" || trigger.level <= 126),
+    drive: (f, trigger) => {
+      const { Skill } = core;
+      if (kind === "level") { setLevels(f, [Skill[trigger.skill]], trigger.level); levelled(f, Skill[trigger.skill], trigger.level); return; }
+      if (kind === "any-level") {
+        const skill = allSkills().find((each) => !(trigger.excluding ?? []).some((name) => Skill[name] === each));
+        setLevels(f, [skill], trigger.level); levelled(f, skill, trigger.level); return;
+      }
+      if (kind === "base-level") setLevels(f, allSkills(), trigger.level);
+      else if (kind === "total-level") setLevels(f, allSkills(), 99);
+      else setLevels(f, [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.HITPOINTS, Skill.PRAYER, Skill.RANGED, Skill.MAGIC], 99);
+      levelled(f, Skill.ATTACK, 99);
+    },
+  };
+}
+
+/** The items a collection-log category (or all of them) holds, for filling that many slots for real. */
+function logItems(category) {
+  const Log = require("../plugins/achievements/collectionlog/Data.CollectionLog");
+  const categories = Log.tabs().flatMap((tab) => tab.categories).filter((each) => category == null || each.name.toLowerCase() === category.toLowerCase());
+  return [...new Set(categories.flatMap((each) => each.items))];
+}
+
+DRIVERS["collection-log"] = {
+  preset: false,
+  eligible: (trigger) => plain(trigger, ["category"]) && Number(trigger.count) <= logItems(trigger.category ?? null).length,
+  drive: (f, trigger) => {
+    for (const itemId of logItems(trigger.category ?? null).slice(0, Number(trigger.count))) {
+      PM.emitCustomEvent("collection-log:obtain", { player: f.player, itemId, amount: 1, silent: true });
+    }
+  },
+};
+
+for (const league of LEAGUES) for (const [kind, driver] of Object.entries(DRIVERS)) {
+  test(`harness: every plain ${kind} task of ${league.name} completes on its own deed`, (t) => {
+    const tasks = tasksOf(league.type);
     const failures = [];
     let driven = 0;
     for (const task of tasks) {
       const trigger = task.trigger;
       if (trigger?.kind !== kind || !driver.eligible(trigger)) continue;
-      const f = pactsCharacter(t, undefined, Object.values(catalog.areas).filter(Number.isInteger));
+      const f = leagueCharacter(t, league.type);
       const need = Number(trigger.count) || 1;
       try {
-        f.player.setAttribute(kind === "kill" ? KILLS : PROGRESS, need > 1 ? { [task.id]: need - 1 } : {});
+        if (driver.preset !== false) f.player.setAttribute(kind === "kill" ? KILLS : PROGRESS, need > 1 ? { [task.id]: need - 1 } : {});
         if (completed(f).includes(task.id)) { failures.push(`${task.id}: done before its deed`); continue; }
+        standFor(f, trigger);
         driver.drive(f, trigger);
         driven++;
-        if (!completed(f).includes(task.id)) failures.push(`${task.id}: ${trigger.kind} ${JSON.stringify(trigger.items ?? trigger.npcs ?? trigger.prayers)} x${need} did not complete`);
+        if (!completed(f).includes(task.id)) failures.push(`${task.id}: ${trigger.kind} ${JSON.stringify(trigger.items ?? trigger.npcs ?? trigger.prayers ?? trigger.place ?? trigger.skills ?? trigger.spells)} x${need} did not complete, player at ${f.player.getLocation().getX()},${f.player.getLocation().getY()},${f.player.getLocation().getZ()}`);
       } catch (error) {
         failures.push(`${task.id}: ${error.message}`);
       }
@@ -182,14 +330,15 @@ async function wearByClick(f, id) {
   await ticks(f, 3);
 }
 
-test("harness: every plain equip task of Demonic Pacts completes when its item is worn by the real wear click", async (t) => {
+for (const league of LEAGUES) test(`harness: every plain equip task of ${league.name} completes when its item is worn by the real wear click`, async (t) => {
+  const tasks = tasksOf(league.type);
   const failures = [];
   let driven = 0;
   for (const task of tasks) {
     const trigger = task.trigger;
     if (trigger?.kind !== "equip" || !plain(trigger, ["items", "count"]) || !trigger.items?.length) continue;
     const amount = Number(trigger.count) || 1;
-    const f = pactsCharacter(t, undefined, Object.values(catalog.areas).filter(Number.isInteger));
+    const f = leagueCharacter(t, league.type);
     try {
       const skills = f.player.getSkillManager();
       for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH, core.Skill.DEFENCE, core.Skill.RANGED, core.Skill.MAGIC, core.Skill.PRAYER, core.Skill.HITPOINTS, core.Skill.SLAYER, core.Skill.MINING, core.Skill.SMITHING, core.Skill.WOODCUTTING, core.Skill.FIREMAKING, core.Skill.CRAFTING, core.Skill.AGILITY]) {
@@ -199,6 +348,7 @@ test("harness: every plain equip task of Demonic Pacts completes when its item i
       const named = trigger.items[0];
       const id = typeof named === "number" ? named : itemNamed(named);
       f.player.getInventory().add(new core.Item(id, amount), true);
+      standFor(f, trigger);
       await wearByClick(f, id);
       // A click the real wear refuses (a quest, a chompy bird hat's id, an egg) falls back to the worn item itself: the task's
       // names must still match what the equipment holds.

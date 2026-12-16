@@ -11,7 +11,7 @@ const config = (iteration) => (key, fallback) => (key === "DeadmanMode:enabled" 
 
 function hooks(iteration) {
   const seen = [];
-  const api = new Proxy({ getPluginConfig: config(iteration), core: { CacheDefinitions: { getItem: () => ({ name: "Sigil" }) } } }, {
+  const api = new Proxy({ getPluginConfig: config(iteration), core: { CacheDefinitions: { getItem: () => ({ name: "Sigil" }) }, CombatType: { MELEE: 0, RANGED: 1, MAGIC: 2 }, PrayerHandler: {} } }, {
     get: (target, name) => (name in target ? target[name] : () => { seen.push(String(name)); }),
   });
   Sigils.register(api);

@@ -179,6 +179,20 @@ test("Trailblazer Reloaded completes each area's quests with it: Misthalin's and
   assert.equal(given.length, 2, "no area not yet unlocked");
 });
 
+test("Trailblazer League (2020) completes each area's diary tasks with it (Wiki, Areas)", () => {
+  worldLeague = 2;
+  const league = character("trailblazerdiaries");
+  worldLeague = 4;
+  const done = emitted.filter(([name, payload]) => name === "diary:task" && payload.player === league).map(([, payload]) => `${payload.diary}:${payload.task}`);
+  assert.ok(done.includes("lumbridge:grapple-across-the-river-lum"), "Misthalin's");
+  assert.ok(done.includes("karamja:eat-an-oomlie-wrap"), "Karamja's");
+  assert.equal(done.some((key) => key.startsWith("falador:")), false, "no area not yet unlocked");
+  const { BY_KEY, TIERS } = require("../plugins/achievements/diaries/Data.AchievementDiaries");
+  for (const [diary, tier, task] of Object.values(require("../plugins/modes/data/league-areas.json").leagues["2"].diaryTasks).flat()) {
+    assert.ok(TIERS.includes(tier) && BY_KEY.get(diary).tiers[tier].tasks.some((row) => row.key === task), `${diary} ${tier} ${task}`);
+  }
+});
+
 test("Raging Echoes completes its starting area's quests with the area (Wiki, Areas)", () => {
   worldLeague = 5;
   const league = character("echoesquests");

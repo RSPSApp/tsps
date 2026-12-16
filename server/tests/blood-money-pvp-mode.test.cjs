@@ -26,13 +26,13 @@ before(async () => {
 });
 
 let next = 0;
-function actor(t, { bot = false } = {}) {
+function actor(t, { bot = false, host: hostAddress } = {}) {
   const p = new Player(null);
   p.getSession = () => ({ sendClientPacket: () => true, write: () => true });
   p.setUsername(`bloodmoney${next++}`);
   p.setPlayerBot(bot);
   p.isRegistered = () => true;
-  const host = `10.0.0.${next}`;
+  const host = hostAddress ?? `10.0.0.${next}`;
   p.getHostAddress = () => host;
   p.setLocation(new core.Location(3093, 3540 + next, 0));
   const messages = [];
@@ -63,6 +63,21 @@ test("a regular world (PvpMode off) pays no blood money for Wilderness player or
   assert.equal(money(killer.p), 0);
   assert.equal(killer.messages.some((m) => /blood money/i.test(m)), false, killer.messages.join("|"));
   assert.equal(killer.p.getAttribute("pvp:killstreak"), 2, "both kills count toward the streak: a bot is a player");
+});
+
+test("the repeat-kill guard keys a bot by its account, not by the host \"bot\" every bot shares", (t) => {
+  const bot = (name) => { const b = actor(t, { bot: true, host: "bot" }).p; b.setUsername(name); return b; };
+  const killer = actor(t);
+  const first = bot("Bot 1001");
+  defeated({ killer: killer.p, victim: first });
+  defeated({ killer: killer.p, victim: bot("Bot 1002") });
+  assert.equal(killer.p.getAttribute("pvp:killstreak"), 2, "two bots are two targets, though both have the host \"bot\"");
+  defeated({ killer: killer.p, victim: first });
+  assert.equal(killer.p.getAttribute("pvp:killstreak"), 2, "the same bot again is a repeated kill");
+
+  const botKiller = bot("Bot 1003");
+  defeated({ killer: botKiller, victim: bot("Bot 1004") });
+  assert.equal(botKiller.getAttribute("pvp:killstreak"), 1, "a bot's kill on another bot is not a kill on its own host");
 });
 
 test("a PvP world (PvpMode on) still pays its blood money rewards", (t) => {

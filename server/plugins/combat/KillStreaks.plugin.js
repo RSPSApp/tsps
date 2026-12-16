@@ -236,16 +236,29 @@ function persistKillstreak(player) {
   pluginApi.emitCustomEvent("pvp:stats-changed", { player });
 }
 
+/**
+ * Who a kill was on, for the repeat-kill guard: a player's host address, so alts on one connection count as one target. Every
+ * bot shares the host "bot" (Spawn.Bots.js), so a bot is keyed by its account: two bots are two targets, and the same bot twice
+ * is one.
+ */
+function guardKey(player) {
+  if (player?.isPlayerBot?.() === true) {
+    const username = player.getUsername?.();
+    return username ? `bot:${String(username).toLowerCase()}` : undefined;
+  }
+  return player?.getHostAddress?.() || undefined;
+}
+
 function trackRecentKill(killer, victim) {
-  const victimHost = victim?.getHostAddress?.();
-  if (!killer || !victimHost) {
+  const victimKey = guardKey(victim);
+  if (!killer || !victimKey) {
     return;
   }
   const kills = recentKills(killer);
   if (kills.length >= RECENT_KILL_TARGET_LIMIT) {
     kills.shift();
   }
-  kills.push(victimHost);
+  kills.push(victimKey);
 }
 
 function shouldRewardPlayerKill(killer, victim) {
@@ -253,13 +266,13 @@ function shouldRewardPlayerKill(killer, victim) {
     return false;
   }
 
-  const killerHost = killer.getHostAddress?.();
-  const victimHost = victim.getHostAddress?.();
-  if (killerHost && victimHost && killerHost === victimHost) {
+  const killerKey = guardKey(killer);
+  const victimKey = guardKey(victim);
+  if (killerKey && victimKey && killerKey === victimKey) {
     return false;
   }
 
-  if (victimHost && recentKills(killer).includes(victimHost)) {
+  if (victimKey && recentKills(killer).includes(victimKey)) {
     return false;
   }
 

@@ -6492,6 +6492,18 @@ export class OsrsClient {
                 );
                 break;
 
+            case LoginErrorCode.TOO_MANY_INCORRECT:
+                // Live's first line for 16; its others send players to the Jagex Launcher, so
+                // these are live's own lines for waiting (code 14's).
+                this.loginState.loginIndex = LoginIndex.TRY_AGAIN;
+                this.loginState.setResponse(
+                    "",
+                    "Too many login attempts.",
+                    "Please wait a few minutes",
+                    "before trying again.",
+                );
+                break;
+
             case LoginErrorCode.MEMBERS_WORLD:
                 this.loginState.loginIndex = LoginIndex.TRY_AGAIN;
                 this.loginState.setResponse(
@@ -6695,12 +6707,10 @@ export class OsrsClient {
     ): "new_user" | "existing_user" | "login" | "cancel" | "connect" | undefined {
         switch (action.type) {
             case "new_user":
-                console.log("[Login] New user clicked - would open registration");
-                this.loginState.virtualKeyboardVisible = false;
-                return "new_user";
-
             case "existing_user":
-                this.loginState.promptCredentials();
+                // There's no sign-up: logging in with a name nobody has yet makes the account.
+                if (action.type === "new_user") this.loginState.promptNewAccount();
+                else this.loginState.promptCredentials();
                 if (isMobileMode) {
                     this.loginState.onMobile = true;
                     this.loginState.currentLoginField = this.loginState.username.length > 0 ? 1 : 0;
@@ -6708,7 +6718,7 @@ export class OsrsClient {
                 } else {
                     this.loginState.virtualKeyboardVisible = false;
                 }
-                return "existing_user";
+                return action.type;
 
             case "login":
                 // Prevent double-clicking login while already connecting

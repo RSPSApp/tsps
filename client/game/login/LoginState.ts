@@ -614,6 +614,12 @@ export class LoginState {
         this.setResponse("", "Enter your username & password.", "", "");
     }
 
+    /** New User: the login form, emptied, saying that a new name makes a new account. */
+    promptNewAccount(): void {
+        this.promptCredentials(false);
+        this.setResponse("", "Enter your username & password.", "A new name makes a new account.", "");
+    }
+
     /**
      * Get masked password string for display.
      */

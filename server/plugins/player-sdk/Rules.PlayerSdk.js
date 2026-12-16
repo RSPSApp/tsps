@@ -643,7 +643,7 @@ class ClientRules {
   /** Whether the player is standing in a multi-combat area. */
   inMulti(handle) {
     const view = this.#clientState(handle);
-    if (view) return (view.widgets.vars.varbits[MULTI_ICON_VARBIT] ?? 0) === 1; // the multi-combat icon the server sends the client
+    if (view) return require("./ClientView.PlayerSdk").varbitOf(view.widgets.vars, MULTI_ICON_VARBIT) === 1; // the multi-combat icon the server sends the client
     const tile = this.location(handle);
     if (!tile) return false;
     const location = locationOf(this.core, tile);
@@ -1217,8 +1217,9 @@ class ClientRules {
 
   /** Whether the player, standing on `from`, could hit `to` with a projectile (no wall between). */
   projectileClear(handle, from, to) {
+    // The map's sight lines between two tiles, in the map layer the client loaded; the shooter is only a size and that layer.
     return this.core.RegionManager.canProjectileAttack(
-      ClientRules.playerOf(handle), locationOf(this.core, from), locationOf(this.core, to)) === true;
+      this.#mapActor(handle), locationOf(this.core, from), locationOf(this.core, to)) === true;
   }
 
   /**
@@ -1449,8 +1450,9 @@ class ClientRules {
 
   /** Whether the quest tab shows the quest finished (the quest list's green entry); null when the game cannot tell. */
   questComplete(handle, name) {
-    const answer = this.ask("quest:is-complete", { player: handle, name });
-    return answer?.complete === undefined ? null : answer.complete === true;
+    const view = this.#clientState(handle);
+    if (!view) return null;
+    return require("./ClientQuests.PlayerSdk").questComplete(this.core, view.widgets.vars, name); // the quest list's own varps
   }
 
   /** Asks the server's plugins: emits a custom event with `payload` and returns the payload. */
@@ -1537,12 +1539,16 @@ class ClientRules {
    * The route finder's view of where a player stands: the tile the client shows it on, one tile big, in the map layer its client
    * loaded. The route finder reads only these, so no live server player goes into the question.
    */
+  #mapActor(handle) {
+    const region = this.#region(handle);
+    return { getSize: () => 1, getPrivateArea: () => region };
+  }
+
   #source(handle) {
     const tile = this.location(handle);
     if (!tile) return null;
     const at = locationOf(this.core, tile);
-    const region = this.#region(handle);
-    return { getLocation: () => at, getSize: () => 1, getPrivateArea: () => region };
+    return { getLocation: () => at, ...this.#mapActor(handle) };
   }
 
   /** Whether the route finder can get `handle` into clicking reach of another entity (a player or an NPC in view). */

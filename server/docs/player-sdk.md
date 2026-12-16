@@ -771,14 +771,20 @@ Every file in `plugins/player-sdk/` has one job. There is no "server" layer any 
 * the instance map layer (`getTemplateTile`, `getInstanceTile`, `#region`): the client's region rebuild decides which map it draws, and headless bots are not sent it;
 * finding the SDK's own player object, and the agent MCP / bot host fallbacks (they act on any player; a script never takes them);
 * own-player actions that are not client clicks (`HACKS`): they throw for a script.
-* the route planner's map questions (`canReachObject`, `canReachEntity`, `routeExists`, `projectileClear`, the transport finder behind `planTravel`): they take
-  the tile the client shows and the map layer it loaded, and ask the map and its collision. The door and gate rule inside `routeExists` and the quest and
-  unlock checks of a transport (`quest:is-complete`, "unlocked" events) still ask the server player and the server's plugins;
-* boats and world entities (`getWorldEntities`, `planSail`): the server's boat list;
+* the route planner's map questions (`canReachObject`, `canReachEntity`, `routeExists`, `projectileClear`, the transport finder behind `planTravel`): they take the
+  tile the client shows and the map layer it loaded (a stand-in with only a tile, a size and that layer, never the server player), and ask the map's collision.
+  Doors and multi-locs (the Al Kharid toll gate) resolve from the varbits and varps the client was sent; a quest is complete when its varp or varbit has
+  reached the cache row's end state, a diary tier by its complete varbit. An unlock only the server keeps (the axe stored at a canoe station) is not known to
+  a client, so those transports count as locked;
+* boats and world entities (`getWorldEntities`, `planSail`): the server's boat list. The client learns boats from world-entity update blocks inside the
+  player-info stream, which the mirror does not decode;
 * the client transport (`#dispatch`): a click is handed to the server's message queue, as a network read would.
 
 What a script is handed is a **view** of `sdk` (`scriptView`, `Script.PlayerSdk.js`): `sdk.player()`, `sdk.core`, `sdk.owner` and `sdk.rules` throw, so the server's
 own player object is out of reach. Reads that were rebuilt from the mirror and the cache: `bestTool` (worn and carried items, skill levels, the tool tables,
 members items from the cache), `canTeleport` (busy, held in place, Wilderness level, teleblock; the destination's own rules answer when the player tries),
-`fishingOption` (the spot's cache definition), `inWilderness`, the transport requirements (levels, items and variables from the packets). `agilityLap` is gone:
+`fishingOption` (the spot's cache definition), `inWilderness`, `questComplete`, the transport requirements (levels, items, variables, quests and the Karamja diary from the packets). `agilityLap` is gone:
 the Agility script counts the obstacles it crossed itself, by the experience each one gives.
+
+Shared script modules (the PvP engine, the skilling steps) ask `server()` for the turn's reads: for a script that is its own `sdk` view, so only client reads,
+with the same guards, reach them; the agent MCP's code gets the full rules.

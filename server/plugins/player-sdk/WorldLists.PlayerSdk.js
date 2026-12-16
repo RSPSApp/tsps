@@ -92,7 +92,7 @@ function scene(core, p, radius, { npcs: withNpcs = true, players: withPlayers = 
   const objects = [];
   for (const object of sceneObjects.values()) {
     if (object.getId() < 0) continue;
-    const definition = ObjectDefinition.forPlayer(object.getId(), p);
+    const definition = ObjectDefinition.forPlayer(object.getId(), require("./Doors.PlayerSdk").clientVars(p, core.World, core.CacheDefinitions));
     const options = definition?.getInteractions()?.filter(Boolean);
     const at = object.getLocation();
     const name = definition?.getName?.();

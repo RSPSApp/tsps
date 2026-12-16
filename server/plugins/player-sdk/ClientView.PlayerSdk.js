@@ -145,9 +145,35 @@ function lastNpcAnimation(npc, World) {
 }
 
 /** A varp or varbit the client was told: kept for good (`widgets.vars`) and logged for the agent MCP's per-call view (`client`). */
+let varStamp = 0;
 function setVar(state, kind, id, value) {
   state.widgets.vars[kind][id] = value;
+  (state.widgets.vars.stamp ??= { varps: {}, varbits: {} })[kind][id] = ++varStamp;
   state.client[kind][id] = value;
+  if (kind === "varbits") foldVarbit(state.widgets.vars, id, value);
+}
+
+/** A varbit is bits of a varp: where, from the cache. */
+function varbitLayout(id, cache = core?.CacheDefinitions) {
+  try { return cache?.getVarbit?.(id) ?? null; } catch { return null; }
+}
+
+/** A varbit sent to the client also changes the varp it lives in, as on the client. */
+function foldVarbit(vars, id, value) {
+  const layout = varbitLayout(id);
+  if (!layout) return;
+  const mask = (2 ** (layout.endBit - layout.startBit + 1)) - 1;
+  const base = vars.varps[layout.baseVar] ?? 0;
+  vars.varps[layout.baseVar] = (base & ~(mask << layout.startBit)) | ((value & mask) << layout.startBit);
+}
+
+/** A varbit as the client has it: cut out of its varp when the varp is known (the cache says where), else as it was sent. */
+function varbitOf(vars, id, cache) {
+  const layout = varbitLayout(id, cache);
+  const sent = vars.stamp?.varbits?.[id] ?? 0;
+  if (sent && sent > (vars.stamp?.varps?.[layout?.baseVar] ?? 0)) return vars.varbits[id];
+  if (layout && vars.varps[layout.baseVar] !== undefined) return (vars.varps[layout.baseVar] >> layout.startBit) & ((2 ** (layout.endBit - layout.startBit + 1)) - 1);
+  return vars.varbits[id] ?? 0;
 }
 
 function newState() {
@@ -181,6 +207,8 @@ function track(player, World) {
   const sender = player.getPacketSender();
   const tick = () => World.getProcessCycle?.() ?? 0;
   Widgets.tap(player, state, tick);
+  // The varps the client was sent before the mirror started (login sends the saved ones): the sender keeps what it sent.
+  for (const [id, value] of sender.sentVarps?.() ?? []) state.widgets.vars.varps[id] = value;
   const chat = (entry) => {
     state.chatSerial += 1;
     push(state.chat, { serial: state.chatSerial, tick: tick(), ...entry }, MAX_CHAT);
@@ -490,5 +518,5 @@ const WIRE_TAPPED = Object.freeze(new Set([
 
 module.exports = {
   SENDER_METHODS, WIRE_TAPPED, MAX_CHAT, MAX_EVENTS,
-  track, isTracked, prayerLit, clientInventory, clientEquipment, clientSkill, lastNpcAnimation, takeMessages, takeClient, emptyClientLog, describe, setCore,
+  track, isTracked, varbitOf, prayerLit, clientInventory, clientEquipment, clientSkill, lastNpcAnimation, takeMessages, takeClient, emptyClientLog, describe, setCore,
 };

@@ -8,19 +8,13 @@
 const path = require("node:path");
 const { planTravel, toLegs, indexTransports, unmetRequirements, key, BLOCKED } = require("../agent/mcp/TravelRoutes.AgentMcp");
 const { clientWorld, tile } = require("./ClientWorld.PlayerSdk");
+const Quests = require("./ClientQuests.PlayerSdk");
 
 const DATA_FILE = path.join(__dirname, "..", "agent", "data", "transports.json");
 // Transports are clicked from their origin tile; their loc or NPC is this close.
 const CLICK_RADIUS = 10;
 // What NPC boats offer before a quest renames the option (Travel -> "Port Sarim").
 const TRAVEL_OPTIONS = ["travel", "pay-fare", "take-boat", "board", "sail"];
-
-// The table's account unlocks the server tracks, and the custom event that answers each.
-// Unlisted ones (MOR_UL_REK, DRAGONTOOTH, ...) count as not unlocked.
-const UNLOCK_QUERIES = {
-  CANOE_AXE: { event: "canoes:stored-axe", request: { stored: false }, answer: "stored" },
-  KARAMJA_ELITE: { event: "diary:is-complete", request: { diary: "karamja", tier: "elite", complete: false }, answer: "complete" },
-};
 
 let transportIndex = null;
 const transports = () => (transportIndex ??= indexTransports(require(DATA_FILE)));
@@ -85,7 +79,7 @@ function createTravel(core) {
     for (const object of MapObjects.mapObjects.get(MapObjects.getHash(x, y, z)) ?? []) {
       const at = object.getLocation();
       if (at.getX() !== x || at.getY() !== y || at.getZ() !== z) continue;
-      const definition = ObjectDefinition.forPlayer(object.getId(), p);
+      const definition = ObjectDefinition.forPlayer(object.getId(), require("./Doors.PlayerSdk").clientVars(p, World, CacheDefinitions));
       const name = definition?.getName?.() ?? "";
       const option = definition?.getInteractions?.()?.find((value) => /^(open|release|pay-toll\(\d+gp\))$/i.test(value ?? ""));
       if (/door|gate/i.test(name) && option) return { type: "map-door", menu: `${option} ${name}`, id: object.getId(), object: { x, y, z } };
@@ -105,19 +99,11 @@ function createTravel(core) {
         return skill ? view.skills.get(skill.getIndex())?.level : undefined;
       },
       count: (ids) => carried.filter((e) => ids.includes(e.id)).reduce((sum, e) => sum + e.amount, 0),
-      unlocked: (name) => {
-        const ask = UNLOCK_QUERIES[name];
-        if (!ask) return false;
-        const request = { player: p, ...ask.request };
-        PluginManager.emitCustomEvent(ask.event, request);
-        return request[ask.answer] === true;
-      },
-      questComplete: (name) => {
-        const request = { player: p, name, complete: false };
-        PluginManager.emitCustomEvent("quest:is-complete", request);
-        return request.complete === true;
-      },
-      varbit: (id) => view.widgets.vars.varbits[id] ?? 0,
+      // What the client can tell: the diary tab's varbits and the quest list's varps. An unlock only the server keeps
+      // (the axe stored at a canoe station) is not known to a client, so those transports count as locked.
+      unlocked: (name) => name === "KARAMJA_ELITE" && Quests.diaryComplete(view.widgets.vars, "karamja", "elite"),
+      questComplete: (name) => Quests.questComplete(core, view.widgets.vars, name) === true,
+      varbit: (id) => View.varbitOf(view.widgets.vars, id, CacheDefinitions),
       varp: (id) => view.widgets.vars.varps[id] ?? 0,
     });
   };
@@ -141,7 +127,7 @@ function createTravel(core) {
           for (const object of MapObjects.mapObjects.get(MapObjects.getHash(ox, oy, z)) ?? []) {
             const pos = object.getLocation();
             if (object.getType() !== 22 || pos.getX() !== ox || pos.getY() !== oy || pos.getZ() !== z || !family(object.getId(), row)) continue;
-            const def = ObjectDefinition.forPlayer(object.getId(), p);
+            const def = ObjectDefinition.forPlayer(object.getId(), require("./Doors.PlayerSdk").clientVars(p, World, CacheDefinitions));
             // MovementQueue.buildObjectRouteSpec uses the resolved child's footprint for
             // type22, rectangle reach shape10, face and resolved access mask.
             if (!def || !(reach ??= new RsmodRouteFinding()).reachedAbsolute({ level: z, srcX: x, srcY: y, srcSize: Math.max(1, p.getSize()),

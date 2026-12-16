@@ -39,12 +39,13 @@ const CEILINGS = {
     [/ShopManager/g, 1, "a comment"],
     [/getCombat\(\)/g, 1, "an own-player action that throws for a script"],
     [/findBestUsableAxe|findBestPickaxe|checkReqs|agility\.progress|getSkillManager\(\)\.getCurrentLevel/g, 0, "tool, teleport and level rules are built from the mirror and the cache"],
+    [/emitCustomEvent|\.ask\(/g, 1, "ask (admin: asks the server's plugins; not a client read)"],
     [/getAttribute/g, 2, "attribute (script: keys only) and owner (admin, not a script's)"],
     [/isPlayerBot/g, 4, "isBot (admin) and the bot-only paths that throw or answer for the MCP and bot host"],
     [/getSkillManager/g, 6, "fallback branches of the level reads for the agent MCP and the bot host"],
   ],
   "Travel.PlayerSdk.js": [
-    [/getInventory\(\)|getEquipment\(\)|getSkillManager|getVarbit\(|getVarp\(/g, 0, "transport requirements come from the client mirror"],
+    [/getInventory\(\)|getEquipment\(\)|getSkillManager|getVarbit\(|getVarp\(|emitCustomEvent|quest:is-complete|diary:is-complete/g, 0, "transport requirements come from the client mirror"],
   ],
 };
 for (const [file, rules] of Object.entries(CEILINGS)) {

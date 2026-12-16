@@ -230,6 +230,22 @@ test("an uncharged piece never teleports from a direct worn option", () => {
   assert.equal(player.messages.at(-1), "Your amulet hasn't got any charges left.");
 });
 
+test("the worn Rub on an uncharged piece says it has no charges, as the inventory Rub does", () => {
+  for (const itemId of [ItemIds.AMULET_OF_GLORY, ItemIds.AMULET_OF_GLORY_T_, ItemIds.SKILLS_NECKLACE, ItemIds.COMBAT_BRACELET]) {
+    const player = createPlayer();
+    const piece = new Item(itemId, 1);
+    player.inventory.setItem(0, piece);
+    inventoryClick(player, piece, "Rub");
+    const inventoryLine = player.messages.pop();
+    player.inventory.setItem(0, new Item(-1, 0));
+    player.equipment.setItem(Equipment.AMULET_SLOT, piece);
+    // No option name on the event: the handler reads the worn option from the cache, as a real click does.
+    assert.equal(equippedClick(player, piece, 2).handled, true, `item ${itemId}`);
+    assert.equal(player.messages.at(-1), inventoryLine);
+    assert.equal(teleports.length, 0);
+  }
+});
+
 test("a games necklace crumbles after its last charge", () => {
   const player = createPlayer();
   const necklace = new Item(ItemIds.GAMES_NECKLACE_1_, 1);

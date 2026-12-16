@@ -1,5 +1,5 @@
 /**
- * Raging Echoes' and Trailblazer Reloaded's tutor, the Sage (data/league-relics.json, league 5 and 4 `sage`): the
+ * Raging Echoes' and Trailblazer Reloaded's tutor, the Sage, and Trailblazer (2020)'s Leagues Tutor (data/league-relics.json, league 5, 4 and 2 `sage`): the
  * Wiki's "The Sage (Raging Echoes League)" and "(Trailblazer Reloaded League)" stood in the Lumbridge Castle
  * courtyard on League worlds and gave back the items the character's relics hand out (Reloaded's also the
  * Dramen staff and the crystal of memories: the data's `items`). A world running either spawns it; the cache's NPC (14144) has only
@@ -18,13 +18,21 @@ function config(type) {
 }
 
 function isSage(npcId) {
-  return [4, 5].some((type) => config(type) !== null && Number(npcId) === config(type).npc);
+  return [2, 4, 5].some((type) => config(type) !== null && Number(npcId) === config(type).npc);
 }
 
-/** A league 4 or 5 character talking to its league's Sage. */
-function eligible(player, npcId) {
+/**
+ * A league 2, 4 or 5 character talking to its league's Sage (2020's Leagues Tutor: the cache's Grand Exchange tutor
+ * shares the NPC, so only the one by the Lumbridge spawn counts).
+ */
+function eligible(player, npcId, npc) {
   const type = Common.leagueOf(player);
-  return config(type) !== null && Number(npcId) === config(type).npc;
+  const sage = config(type);
+  if (sage === null || Number(npcId) !== sage.npc) return false;
+  if (!sage.nearDistance) return true;
+  const [x, y, z] = sage.spawn;
+  const at = npc?.getLocation?.();
+  return !!at && at.getZ() === z && Math.abs(at.getX() - x) <= sage.nearDistance && Math.abs(at.getY() - y) <= sage.nearDistance;
 }
 
 /** A world running Raging Echoes or Trailblazer Reloaded (plugin config `league:type`) has the Sage in Lumbridge. */
@@ -65,7 +73,7 @@ function handOver(player) {
 
 /** Talk-to: the collect question, or the Sage's own transcript. */
 function talk({ player, npc, npcId }) {
-  if (!eligible(player, npcId)) return false;
+  if (!eligible(player, npcId, npc)) return false;
   const { DialogueChainBuilder, OptionDialogue } = Common.core;
   const manager = player.getDialogueManager();
   let chosen = false;
@@ -83,6 +91,7 @@ function talk({ player, npc, npcId }) {
 module.exports = function attach(api) {
   api.onServerStartup(spawn);
   api.onNpcInteraction("The Sage", { "Talk-to": talk });
+  api.onNpcInteraction("Leagues Tutor", { "Talk-to": talk });
 };
 
 Object.assign(module.exports, { isSage, spawn, handOver });

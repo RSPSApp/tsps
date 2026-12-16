@@ -175,7 +175,7 @@
       "ticksFaster": { "4": { "woodcutting": 1, "fishing": 2 }, "5": { "woodcutting": 1, "fishing": 2 } },
       "_ticksFaster": "Wiki (Trailblazer Reloaded League/Relics, Infernal Gathering): one tick quicker than normal tools for the axe and pickaxe (the pickaxe's 2-tick roll is in Mining's table), two for the harpoon; 2023 only. The Wiki gives no baseline, so the axe's is the 4-tick chop and the harpoon's the spot's roll. Trailblazer League (2020)'s relic text gives no speed: its tools are crystal-tool variants with no requirements (the Wiki says no more), so league 2 has no faster chop or roll, and its pickaxe is Mining's crystal pace (`crystalMining`: 3 ticks, 1 in 4 a tick less on a members world).",
       "crystalMining": { "leagues": [2] },
-      "toggleLeagues": [4, 5],
+      "toggleLeagues": [4, 5], "destroyOnDeath": [2], "_destroyOnDeath": "Wiki (Trailblazer pickaxe, Past appearances): in Trailblazer League (2020) the tools were destroyed on death; unknown for Reloaded, so only league 2.",
       "_toggleLeagues": "Wiki (Trailblazer axe, pickaxe, harpoon, Past appearances): the 2020 tools had no Toggle option, the passive effect always active; the option was added on 23 November 2023 (4: Trailblazer Reloaded; 5: a Grid Master character, as before). The op stays on the item (the definitions are shared); in league 2 it refuses and changes nothing.",
       "burnLogs": "burn the logs you chop", "smeltOre": "smelt the ore you mine", "cookFish": "cook the fish you catch",
       "_comment": "plugins/modes/leaguerelics/InfernalGathering.LeagueRelics.js: the tools' Toggle option switches all three effects together (Wiki); the toggle's lines are ours. Smelting follows Power Miner's smeltBars (no coal needed, Wiki). The tools are custom items 50003-50005 over the Echo tools (the cache renamed Trailblazer's 25110, 25112 and 25114)."
@@ -496,6 +496,11 @@
   "leagues": {
     "2": {
       "_comment": "Trailblazer League (2020) (Wiki, Trailblazer_League_(2020)/Relics): six tiers at 0/500/2000/4000/7500/15000 points. The icons are Trailblazer Reloaded's closest relic sprites (the cache has none of this league's). Relics marked `_note` are listed but have no effect yet; the ones sharing a key with a later league's relic (endless-harvest, production-master, fairys-flight) use its effect.",
+      "sage": {
+        "_comment": "Trailblazer League (2020)'s tutor, the Leagues Tutor (Wiki 'Leagues Tutor (Trailblazer League)': Lumbridge Castle courtyard, map pin 3225,3212; options Talk-to, Check-pets, Collect-items; the Trailblazer tools' Past appearances: 'If lost, it was reclaimable from the Leagues Tutor'). The cache's Leagues Tutor (NPC 316, Grand Exchange) stands in for the 2020 NPC (hist315, not in the cache): only a league 2 character within `nearDistance` of the Lumbridge spawn gets this menu. Lines are ours.",
+        "npc": 316, "name": "Leagues Tutor", "spawn": [3225, 3212, 0], "nearDistance": 10,
+        "messages": {"ask": "Do I have any League items to collect?", "received": "You receive some League items from the Leagues Tutor.", "nothing": "You have no League items to collect.", "full": "You don't have enough inventory space for the rest of your League items."}
+      },
       "iconSprite": "league_4_relics",
       "tiers": [
         {

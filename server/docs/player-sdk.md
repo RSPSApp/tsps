@@ -755,7 +755,7 @@ with the same guards, reach them (`server()` resolves to `{ read, queries }` of 
 
 ## The namespaces: what is and is not allowed
 
-`sdk` is purely what a client can see and do. Four groups are the client; `sdk.plan` and `sdk.admin` are not. Each rule below has a test.
+`sdk` is purely what a client can see and do. Four groups are the client; `sdk.plan` and `sdk.admin` are not. `sdk.llm` is the one group of `sdk` that is not a client's: a granted server capability (`sdk.plan.brain`), for saved scripts only, absent elsewhere (a script feature-detects it), whose model reaches only the bot's own four groups. Each rule below has a test.
 
 | Group | May | Must never | Guard | Reason recorded in |
 |---|---|---|---|---|
@@ -763,6 +763,7 @@ with the same guards, reach them (`server()` resolves to `{ read, queries }` of 
 | `sdk.queries` | Call reads and other queries, or constants. | Send, wait, read the server, use a fact a client could not see. | `player-sdk-groups` | `Reasons.PlayerSdk.js` (`<group>.<name>`), shown as "Why here" in API.md |
 | `sdk.write` | Send exactly one client message, built by a `Messages` builder that reads only the mirror. | Send more than one message, wait, compose steps, decide anything. | `player-sdk-groups` (the multi-message list is empty), `player-sdk-click-coverage` | `Reasons.PlayerSdk.js` (`<group>.<name>`), shown as "Why here" in API.md |
 | `sdk.actions` | Compose writes, queries and reads, and wait. Return `{ success, message }`. | Reach the server, `sdk.plan` or `sdk.admin`, or call a flat method. | `player-sdk-groups` | `Reasons.PlayerSdk.js` (`<group>.<name>`), shown as "Why here" in API.md |
+| `sdk.llm` | Ask the model the plan granted this bot; give it tools of the bot's own four groups, within the plan's set. | Exist in a draft or `execute_code`; reach admin, plan, the server, the environment or the network; send a `::` command. | `player-sdk-llm-tools`, `player-sdk-llm-script`, `player-sdk-audit` (`llm`) | `Reasons.PlayerSdk.js` (`llm.<name>`) |
 
 For all four groups: a new method goes into the one group it belongs to (if it fits two, split it: a click is a write, the steps around it an action); it needs a test and a regenerated `API.md`; and a fact no client could see goes to the plan as a parameter, never into `sdk`.
 
@@ -805,7 +806,7 @@ Steps: (1) decide the namespace with the first column (a click is a write; the s
 
 | I need to... | It is | Why |
 |---|---|---|
-| I need a bot to chat or choose with a model | `sdk.plan.llm` (a plan row's `brain`, agent MCP only) | A model is orchestration: it sees only what the client sees, acts through `sdk.write` / `sdk.actions` from the plan's allow-list, and fails closed; [how](agents/bot-deployment.md#giving-a-bot-an-llm-brain-sdkplanllm) |
+| I need a bot to think with a model | the plan grants it (`sdk.plan.brain`, a row's `brain`); the bot's saved script asks (`sdk.llm`) | `sdk.llm` is the one group of `sdk` that is not a client's: a server capability the plan grants, for saved scripts only, absent elsewhere (a script feature-detects it). The model acts only through that bot's four client groups, within the plan's tools and limits, and fails closed; [how](agents/bot-deployment.md#giving-a-bot-an-llm-brain-sdkllm-and-sdkplanbrain) |
 | Know my inventory, who is nearby, what a dialogue says | `sdk.read` | A client shows it |
 | Know whether I can attack that player, the best axe, a route | `sdk.queries` | Derived from reads |
 | Click one thing (use an item, a dialogue option) | `sdk.write` | One client message |

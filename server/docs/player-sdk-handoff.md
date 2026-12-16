@@ -42,9 +42,10 @@ Written for an agent taking this over cold. Branch `feat/player-sdk` on the fork
 * **Routes on the client's map:** `ClientCollision.PlayerSdk.js` plans findPath, long routes and travel on the live clipping inside the client's scene and the cache map beyond it (`RegionManager.getMapClipping`).
 * **1:1 player parity:** every bot exception in content and core is gone (run energy, overheal, NPC aggression, the Wilderness teleport limit and level, ammunition, "I can't reach that!", trade hooks and accept delay); `tests/bot-player-parity.test.cjs` holds them. A raw `send` carries only values a packet can.
 * **T6 done:** a bot dies by the player route (DeathLoot and the dead death hooks removed; KillStreaks and LootKeys treat a bot as a player); `tests/bot-death-player-rules.test.cjs` compares 12 deaths with a player's.
-* **T5 (next, same branch):** the plan below, agreed with the user on 2026-12-16.
+* **T5 done (code, tests, docs):** the plan below. `sdk.llm` (saved scripts), `sdk.plan.brain` (grants only), the tools boundary (`LlmTools.PlayerSdk.js`, `llm-tools.json`), the `llm_chat` script and `llm_chat_solo` plan; `llm-chatter.json` removed. Beyond the plan: a model can never type a `::` command (the chat packet runs one with the account's rights), a row's `brain` also grants named players, and a plan's grants end when it stops or the bot logs out. The live check (Task 5's last step) is recorded below when run.
+* **Chat sent as a raw frame** (channel, clan, private) is decoded into the mirror (`Frames.decodeChat`); hints, graphics and projectiles are still recorded at the sender.
 
-## T5: `sdk.llm` for scripts, `sdk.plan.brain` for plans (implementation plan)
+## T5: `sdk.llm` for scripts, `sdk.plan.brain` for plans (done; the plan as it was carried out)
 
 > For agentic workers: use superpowers:executing-plans. Steps are checkboxes. Spec: the user's "script-facing LLM (sdk.llm) and plan-side policy (sdk.plan.brain)" brief, summarised here; where this plan and the brief differ, this plan was agreed with the user.
 

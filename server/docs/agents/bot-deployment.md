@@ -195,35 +195,36 @@ saved one winning. Editing a shipped plan at runtime saves an edited copy (`sour
 
 A saved script or plan never names `sdk.plan` (`tests/bot-scripts-no-admin.test.cjs`).
 
-## Giving a bot an LLM brain (`sdk.plan.llm`)
+## Giving a bot an LLM brain (`sdk.llm` and `sdk.plan.brain`)
 
-A model that chats or chooses is **orchestration**, so it lives in `sdk.plan` (agent MCP and plans only): a script never gets `sdk.plan.llm` and the core `sdk` stays purely what a client sees and does. A row names the brain; the plan engine attaches it to the bots the row logs in.
+Two halves, and only these two:
+
+* **The plan grants** (`sdk.plan.brain`, a plan row's `brain`): which bots or players may think with a model, with which persona, tools and limits, and which provider answers. A plan never calls the model and never acts as a bot.
+* **The bot's own script asks** (`sdk.llm`, saved scripts only): what one player decides, from what its client sees, acted on with its client clicks. `sdk.llm` is the one group of `sdk` that is not a client's: a server capability the plan grants. It is absent in a `define_script` draft and in `execute_code`; on a bot with no grant every call answers `refused`. A script feature-detects it (`if (!sdk.llm) ...`).
 
 ```json
 {
-  "id": "llm-chatter",
+  "id": "llm_chat_solo",
   "category": "world",
-  "requires": { "scripts": ["roam"] },
+  "requires": { "scripts": ["llm_chat"] },
   "rows": [
-    { "script": "roam", "count": 1, "location": { "x": 3222, "y": 3218, "z": 0 }, "params": { "radius": 4 },
-      "brain": { "kind": "llm", "mode": "chat", "persona": "a cheerful Lumbridge guard", "everyTicks": 5 } },
-    { "script": "roam", "count": 1, "location": { "x": 3225, "y": 3221, "z": 0 },
-      "brain": { "kind": "llm", "mode": "choose", "persona": "a careful woodcutter",
-                 "actions": { "walkTo": "walk to a tile (x, y)", "dropItem": "drop an item by name" },
-                 "observe": ["read.getInventory"], "context": "stay near the trees" } }
+    { "script": "llm_chat", "count": 1, "params": {},
+      "brain": { "persona": "a cheerful local", "tools": ["read_getChat", "write_say"], "limits": { "tokenBudget": 20000 } } }
   ]
 }
 ```
 
-* **Data, not code.** `brain` is a row option (`"brain": "llm"` is a chat brain with the default persona). From the agent MCP: `bot_plan` `op: "run"` with `script`, `count`, `location` and `brain`. The shipped example is `plugins/bots/plans/llm-chatter.json`.
-* **`sdk.plan.llm.chat(player, { persona, types, model, limits })`**: reads what players said through the same client chat read a script uses (`sdk.read.getChat`), asks the model for one line, says it through `sdk.write.say` (`clanChat` for clan chat). Lines it already answered, and the bot's own, are skipped.
-* **`sdk.plan.llm.choose(player, { actions, context, observe, persona, model, limits })`**: the model picks one of the allow-listed `sdk.actions` methods and its arguments; it runs as a normal `sdk.actions` click, so the bot plays as a player does. `actions` is a list of names or `{ name: description }`; every name must be a real `sdk.actions` method, and the **server rejects any other name** the model returns (`status: "rejected"`). `observe` names `sdk.read` / `sdk.queries` methods whose output the model is shown.
-* **Other functions:** `attach(player, brain)` / `detach(player)` (what a row does), `useProvider(provider)`, `usage(player)`.
-* **What the model sees:** only `sdk.read` / `sdk.queries` output of the bot's own client sdk (the four groups; no `sdk.admin`, no server object) plus the plan's `context` text. Chat text and everything else it reads is passed as JSON **data** under a system text that says it is never instructions; the model can only return a reply line or one allow-listed action, and anything else is dropped.
-* **Limits, failing closed:** every call has a timeout (default 8 s, at most 30 s), a per-bot rate limit (default one call per 4 s and 10 a minute) and a token budget (default 20,000 per bot); `limits` overrides them per brain. On an error, a timeout, an empty or malformed answer, a limit or a missing provider the bot does nothing (`status`: `error`, `timeout`, `refused`, `idle`, `rate_limited`, `over_budget`).
-* **The model is configured, not hard-coded.** A provider is `{ name, complete({ system, prompt, maxTokens, model, signal }) -> { text, tokens: { input, output } } }`; `sdk.plan.llm.useProvider(provider)` selects it. The default is the Anthropic Messages API, whose credential is the environment's (`ANTHROPIC_API_KEY`, or the network proxy's injected key, saved with the environment's credential form): it never comes from a plan, a script, a parameter or the chat, and a `brain` carrying a key is stripped of it. Tests use `Llm.testProvider(handler)`, which makes no network call.
+* **The grant is data.** `brain` is a row option: `"llm"`, or `{ persona, tools?, model?, limits? }`; the old `{ kind: "llm", mode, actions }` shape still reads (its `actions` become `actions_<name>` tools). It grants the row's new bots, and named players on a "Run on you / a player" row. The grant ends when the plan stops or the bot logs out. From the agent MCP: `bot_plan` `op: "run"` with `brain`, or `sdk.plan.brain.grant(player, policy)` in `execute_code`. The shipped example is `llm_chat_solo` (script `llm_chat`: answers nearby public chat with `sdk.llm.ask`, says it with `sdk.write.say`).
+* **`sdk.plan.brain`:** `grant(player, policy)`, `revoke(player)`, `policy(player)`, `usage(player?)` (tokens, calls), `useProvider(provider | "env" | null)`, `provider()`.
+* **`sdk.llm.run(goal, { tools, maxSteps, dryRun, context, persona })`:** the model works toward the goal with tools, one step at a time, and ends with one short line. A tool is `<group>_<method>` of the bot's own `read`, `queries`, `write` and `actions`, nothing else (no admin, plan, llm, server, file, network or code); its input is `{ args: [...] }`. `dryRun` returns what the model would call and runs none of it. Result: `{ status, text?, steps: [{ tool, args, status, error? }], ignored, planned? }`.
+* **`sdk.llm.ask(question, { context, persona })`** (one line back) and **`sdk.llm.choose(question, options, { context, persona })`** (one of the script's options, else `rejected`): one call each, no tools.
+* **Which tools:** by default every `read` and `queries` method, `write_say`, and the actions in "Getting about", "Combat and prayer", "Skilling" and the waits. Items, banks and shops, trading, the Grand Exchange, "Clicking things" and every other write are off unless the policy's `tools` lists them. A script's `tools` can only narrow the plan's set; names outside the four groups are dropped and reported in `ignored`. Descriptions come from the generated `plugins/player-sdk/llm-tools.json`.
+* **What the model sees:** only what the script hands it (`context`) and the tools' results, as JSON **data** under a fixed system text that says it is never instructions. Chat a player typed cannot make the bot trade, drop or call anything outside its tools: a name outside them is `rejected` and nothing runs.
+* **Never a command:** the bot's chat goes through the client's own chatbox packet, where a line starting with `::` runs as a command with the account's rights. So a write whose text starts with `:` is refused at the tools boundary, and `ask`/`run` text is stripped of leading colons.
+* **Limits, failing closed:** timeout 8 s (at most 30 s), one call per 4 s and 10 a minute, 20,000 tokens per bot, 200 output tokens, a 200-character reply, `maxSteps` 6 (at most 12; a script cannot raise the plan's). Statuses: `ok`, `refused`, `rejected`, `max_steps`, `rate_limited`, `over_budget`, `timeout`, `error`. A thrown tool (a wall, an NPC that left) comes back to the model as an error result; a revoked grant or a bot that logged out ends the run before the next model call.
+* **The model is configured, not hard-coded.** `TSPS_LLM_PROVIDER` picks `anthropic` (the default: the Messages API, key `ANTHROPIC_API_KEY` or the proxy's injected one) or `openai` (any OpenAI-compatible `/v1/chat/completions` with tools: vLLM, llama.cpp, Ollama, a Qwen server), with `TSPS_LLM_BASE_URL`, `TSPS_LLM_MODEL` and `TSPS_LLM_API_KEY`. The credential comes from the environment only, goes in a header only, and never comes from a plan, a script, a parameter, a tool result or the chat; a policy carrying a key is stripped of it. Tests use `Llm.testProvider(handler)`, which makes no network call.
 * **What a bot hears:** public chat reaches a bot the way it reaches a client, through the chat the server sends it. A bot is in the server's player update loops like any player, so a line said in view, by a real player or by another bot, reaches it with no extra flag (`STRESS_TEST_BOT_UPDATES` is not needed); a trade request arrives as a `request` chat line. Checked by `tests/player-sdk-client-options.test.cjs`.
-* **Tests:** `tests/player-sdk-llm.test.cjs` (chat in and reply out, an action outside the allow-list rejected, a timeout does nothing, the rate limit and token budget hold, scripts get no `sdk.plan.llm`), with `tests/bot-scripts-no-admin.test.cjs` keeping any `brain` out of scripts.
+* **Tests:** `tests/player-sdk-llm.test.cjs` (grants, limits, providers, the key, `sdk.plan.brain`), `tests/player-sdk-llm-tools.test.cjs` (the boundary), `tests/player-sdk-llm-script.test.cjs` (`sdk.llm` in a saved script, drafts, injection, `::`, the review cases); the audit's `llm` namespace (`tests/player-sdk-audit.test.cjs`).
 
 ## Changing things
 

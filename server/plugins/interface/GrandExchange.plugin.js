@@ -633,7 +633,7 @@ function taxExempt(itemId) {
  * at 5M per item. Exempt items, buy offers and aborted offers pay nothing.
  */
 function tax(offer) {
-  if (!offer?.sell || offer.aborted || taxExempt(offer.itemId)) return 0;
+  if (!offer?.sell || offer.aborted || offer.feeFree === true || taxExempt(offer.itemId)) return 0;
   const quantity = Math.max(0, Number(offer.quantity) || 0);
   if (!quantity) return 0;
   // The fee is on the price the item sold for (FEE_INFORMATION). Saved offers from before fill prices, or
@@ -701,7 +701,7 @@ function refresh(player, offer) {
 }
 
 function feeLabel(offer) {
-  return offer.sell && offer.itemId > 0 ? `Convenience fee: ${taxExempt(offer.itemId) ? "None" : "2%"}` : "";
+  return offer.sell && offer.itemId > 0 ? `Convenience fee: ${offer.feeFree === true || taxExempt(offer.itemId) ? "None" : "2%"}` : "";
 }
 
 function examine(itemId) {
@@ -824,6 +824,10 @@ function start(player, sell, slot = 0, itemId = -1) {
     quantity: 1,
     price: itemId > 0 ? (sell ? sellPrice(itemId) : price(itemId)) : 1,
   };
+  // Content may waive the convenience fee ("grand-exchange:fee-free", Deadman has none); recorded on the offer, which outlives the session.
+  const waiver = { player, free: false };
+  pluginApi?.emitCustomEvent("grand-exchange:fee-free", waiver);
+  if (waiver.free === true) offer.feeFree = true;
   offers.set(player, offer);
   player.getPacketSender().abortInputPrompt();
   refresh(player, offer);
@@ -1521,6 +1525,7 @@ module.exports = {
   },
   _test: {
     priceWarning,
+    start,
     confirm,
     setApi: (api) => { pluginApi = api; },
     setOffer: (player, offer) => offers.set(player, offer),

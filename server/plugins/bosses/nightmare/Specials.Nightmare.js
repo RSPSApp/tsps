@@ -228,7 +228,7 @@ const PROTECTION_PRAYERS = [["melee", "PROTECT_FROM_MELEE"], ["ranged", "PROTECT
 function curseHint(fight, player) {
   const { PrayerHandler } = Common.core;
   const on = PROTECTION_PRAYERS.find(([, handle]) => PrayerHandler.isActivated(player, PrayerHandler[handle]));
-  return on ? HINTS[blockedBy(fight, player, on[0])] ?? -1 : -1;
+  return on ? HINTS[blockedBy(fight, player, on[0])] ?? -1 : PrayerHandler.getHeadHint(player);
 }
 
 /**

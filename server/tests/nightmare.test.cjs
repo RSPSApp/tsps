@@ -549,7 +549,8 @@ function sporeFight(t, phosani = false) {
       PrayerHandler: {
         PROTECT_FROM_MELEE: 0, PROTECT_FROM_MISSILES: 1, PROTECT_FROM_MAGIC: 2,
         isActivated: (player, handle) => player.prayers.has(handle),
-        getHeadHint: (player) => (player.prayers.has(0) ? 0 : player.prayers.has(1) ? 1 : player.prayers.has(2) ? 2 : -1),
+        SMITE: 3,
+        getHeadHint: (player) => (player.prayers.has(0) ? 0 : player.prayers.has(1) ? 1 : player.prayers.has(2) ? 2 : player.prayers.has(3) ? 4 : -1),
       },
       ChatType: { SPAM: 105 },
       Skill: { PRAYER: 5 },
@@ -832,6 +833,19 @@ test("her curse shows the shuffled protection over the head while the prayerbook
   fight.curse.delete(player);
   tick();
   assert.equal(player.appearance.hint, 1, "when the curse lifts the overhead is the clicked prayer again");
+});
+
+test("her curse leaves an overhead that is not a protection (Smite, Redemption, Retribution) as it is", (t) => {
+  const { fight, addPlayer, tick } = sporeFight(t);
+  const player = addPlayer();
+  player.prayers.add(3); // Smite: the curse shuffles only the three protections
+  player.appearance.hint = 4;
+  fight.curse.set(player, { actions: 5, ending: false });
+  tick();
+  assert.equal(player.appearance.hint, 4, "Smite stays over the head while cursed");
+  fight.curse.delete(player);
+  tick();
+  assert.equal(player.appearance.hint, 4, "and after the curse lifts");
 });
 
 test("she telejumps to the lane start facing the way she will surge (rsprox: every face coord along the surge)", (t) => {

@@ -3,7 +3,7 @@
 Ladders, stairs, caves, holes and tunnels that did nothing in tsps (or went the wrong way) now move the player as live OSRS does: the same destination, animation, sound, fade and timing. They come from the [rsprox capture database](https://rsprox.net/database), not from a hand-written list.
 
 - **Data:** `server/plugins/world/data/loc-teleports.json`, one entry per loc placement and option.
-- **Trapdoors and drawers:** `server/plugins/world/data/loc-swaps.json`, trapdoors and household drawers whose Open and Close swap the loc for its other state. A row without `becomes` only sends its message (an open drawer's Search).
+- **Trapdoors and drawers:** `server/plugins/world/data/loc-swaps.json`, trapdoors and household drawers whose Open and Close swap the loc for its other state. A row without `becomes` only sends its message (an open drawer's Search). The swapped loc lasts 299 ticks from when it appears, or the row's `revertTicks` (499 for the mausoleum trapdoor 3432/3433 and Eadgar's kitchen drawers 3816/3817, rsprox 365 and 739); then the map's loc is back (`server/plugins/objects/LocRevert.js`, #8071). A later Open or Close restarts the count.
 - **Plugin:** `server/plugins/world/LocTeleports.plugin.js` plays the entries.
 - **Sync:** `server/scripts/sync-loc-teleports.cjs` writes the data from the captures. Its rules are in `server/scripts/loc-teleport-matching.cjs`, and its lasting decisions in `server/plugins/world/data/loc-teleport-sync.json`.
 

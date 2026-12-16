@@ -123,7 +123,7 @@ function attack(fight, target) {
     }
   });
   // Her protection is read on the tick the shot appears, not on the landing: with the right
-  // prayer on by then her hit is a zero (78-84% of 651/623 hits, none for more than 10), a
+  // prayer on by then her hit is a zero (79-86% of 834/819 hits, none for more than 10), a
   // prayer switched on with the landing is worth nothing (26 of 49 magic and 22 of 49 ranged
   // hits still land for more than 10, the same as praying none). The shot appears on the tick
   // before the hit (public capture 1757 4141-4142: magic dropped for missiles on the hit tick,

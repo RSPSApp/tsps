@@ -1526,6 +1526,8 @@
   {"level":0,"name":"Razvan","x":3492,"y":3235,"id":4468,"wanderRadius":3},
   {"level":0,"name":"Cornelius","x":3493,"y":3211,"id":6215,"wanderRadius":0},
   {"level":0,"name":"Cornelius","x":3496,"y":3212,"id":6214},
+  {"level":0,"name":"Veliaf Hurtz","x":3494,"y":3227,"id":15876,"wanderRadius":0,"direction":6,"source":"wiki"},
+  {"level":0,"name":"Dr Harlow","x":3495,"y":3231,"id":16276,"wanderRadius":1},
   {"level":0,"name":"Rat","x":3496,"y":3230,"id":2854,"wanderRadius":8},
   {"level":0,"name":"Rat","x":3496,"y":3242,"id":2854,"wanderRadius":8},
   {"level":0,"name":"Rat","x":3498,"y":3212,"id":2854,"wanderRadius":8},

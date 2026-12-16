@@ -384,7 +384,7 @@ function replaceLoc(object, id) {
 
 /**
  * A trapdoor's or drawer's Open or Close: the message, the animation and sound, then the swap.
- * A row without `becomes` (an open drawer's Search) only sends its message.
+ * A row without `becomes` (an open drawer's Search, Melzar's Maze's trapdoor) only sends its message.
  */
 function swapLoc(player, object, swap) {
   const { steps, at } = schedule();
@@ -405,7 +405,7 @@ function swapLoc(player, object, swap) {
  */
 function answerStates(request) {
   if (!request || !Array.isArray(request.states)) return;
-  const row = request.object ? swapFor(request.object, request.clickType) : swaps.get(swapKey(request.objectId, request.clickType));
+  const row = swaps.get(swapKey(request.objectId, request.clickType));
   if (!row || row.becomes != null) return;
   for (const swap of swaps.values()) {
     if (swap.id === request.objectId && swap.becomes != null && !request.states.includes(swap.becomes)) request.states.push(swap.becomes);

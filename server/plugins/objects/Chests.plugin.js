@@ -1,11 +1,10 @@
 /**
  * Generic household chests: "Open" swaps a closed chest for its open loc, "Shut"/"Close" swaps
- * it back, and searching an open one finds nothing. Only the cache's generic chest family is
- * paired, by gameval name (chestclosed -> chestopen, chestclosed_khazard -> chestopen_khazard,
- * chestclosedgold -> chestopengold),
- * so special Barrows, raid and key chests never match. General and quest "Chest" handlers load
- * first. Key and raid chest ids are outside this family, so those members-only plugins are not
- * load dependencies.
+ * it back, and searching an open one finds nothing. The cache's generic chest family is paired by
+ * gameval name (chestclosed -> chestopen, chestclosed_khazard -> chestopen_khazard) and the other
+ * household chests are named one by one (MORE_PAIRS), so special Barrows, raid and key chests never
+ * match. General and quest "Chest" handlers load first. Key and raid chest ids are not paired, so
+ * those members-only plugins are not load dependencies.
  *
  * rsprox captures (`chestclosed`/`chestopen`, Lumbridge and elsewhere: local 1001331 tick 474,
  * local 1001332 ticks 724-740, local 1001397, local 1002612 ticks 26-35, rsprox.net 3231 ticks
@@ -15,12 +14,20 @@
  *   NEXT tick, with BUSY cleared. No chat line.
  * - Shut: human_closechest (535) and synth 51, the closed loc back on the next tick.
  * - Search on the open chest: "You search the chest but find nothing." on the handler tick.
+ * The Varrock pair does the same: rsprox 3220 ticks 1134-1139 and 3219 ticks 2090-2102 (revision 232).
+ * So does the Burgh de Rott pair, but for its Search: rsprox 3056 ticks 2952-2971 and 365 ticks
+ * 15178-15185 (revision 231).
  */
 const { afterArrival, ignoreInputWhenDue } = require("./ArriveDelay");
 const { isHeldOpen } = require("./HeldOpen");
 
-// chestclosedgold -> chestopengold too: the gold chest is the same household chest (issue 8022).
-const GENERIC_CLOSED = /^chestclosed(?:_|gold$|$)/;
+const GENERIC_CLOSED = /^chestclosed(?:_|$)/;
+/** Closed and open locs of household chests outside the chestclosed family (cache gamevals). */
+const MORE_PAIRS = [
+  ["fai_varrock_chest_closed", "fai_varrock_chest_open"], // 5108, 5109
+  ["chestclosedgold", "chestopengold"], // 376, 379; issue 8022 (chestclosedgold_noop 34942 stays inert)
+  ["burgh_chest_closed", "burgh_chest_open"], // 12768, 12769; Burgh.InAidOfTheMyreque.js answers its Search
+];
 
 const SEARCH_NOTHING = "You search the chest but find nothing.";
 /** The client's BUSY varbit while the opening animation plays (captures: set and cleared a tick apart). */
@@ -36,16 +43,20 @@ let core;
 let openByClosed = null;
 let closedByOpen = null;
 
+function addPair(closedId, openId) {
+  if (closedId == null || openId == null) return;
+  openByClosed.set(closedId, openId);
+  if (!closedByOpen.has(openId)) closedByOpen.set(openId, closedId);
+}
+
 function buildPairs() {
   openByClosed = new Map();
   closedByOpen = new Map();
   for (const [id, name] of core.CacheDefinitions.getLocNames()) {
     if (!GENERIC_CLOSED.test(name)) continue;
-    const openId = core.CacheDefinitions.getLocId(name.replace("chestclosed", "chestopen"));
-    if (openId == null) continue;
-    openByClosed.set(id, openId);
-    if (!closedByOpen.has(openId)) closedByOpen.set(openId, id);
+    addPair(id, core.CacheDefinitions.getLocId(name.replace("chestclosed", "chestopen")));
   }
+  for (const pair of MORE_PAIRS) addPair(...pair.map((name) => core.CacheDefinitions.getLocId(name)));
 }
 
 function pairs() {

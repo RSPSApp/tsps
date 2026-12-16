@@ -49,7 +49,7 @@ The open Seers' drawers (25767) have Search as op 1 and Shut as op 2.
 A row with `at` is that placement's alone and comes before the loc's row for the option. `drawers1` at 2611,3324,1 has one: rec 1048 answers its Open with "The drawers are locked." a tick after arriving, and the drawers stay shut.
 
 Not done:
-- The white drawers' uncut red topaz (Wiki: [Drawers (white)](https://oldschool.runescape.wiki/w/Drawers_(white)?oldid=15397536), 1/1,000): there is no source for the line it is found with, so their Search only says the drawers are empty.
+- The white drawers' uncut red topaz (Wiki: [Drawers (white)](https://oldschool.runescape.wiki/w/Drawers_(white)?oldid=15397536), 1/1,000) is not added, so their Search only says the drawers are empty. It is the Wiki's "Something nice" mechanic, shared by 16 objects ([Template:Something nice](https://oldschool.runescape.wiki/w/Template:Something_nice)); [Uncut red topaz, "Something nice"](https://oldschool.runescape.wiki/w/Uncut_red_topaz#Something_nice) gives the find lines ("You find something nice.", then the player's "Wow, this is really nice.") and the other Search lines, so a follow-up that adds the mechanic for all 16 should start there.
 - The Wiki says the Seers' Village drawers in "the building south-west of the bank" are locked, but not which of the three placements (2709,3478,0; 2715,3473,0; 2716,3471,1) that is, so all three open.
 - `kr_sin_drawers*` and other drawers with no row.
 
@@ -369,6 +369,8 @@ Many trapdoors have to be opened before they can be climbed down: Open swaps the
 - the Paterdomus mausoleum.
 
 For Draynor's: "You open the trapdoor." a tick after arriving, the open-chest animation and sound a tick later, the open trapdoor on tick 3. The swap is seen by everyone, as the game sends it to the whole area. Draynor's open trapdoor has no Close in the rev 241 cache, so it stays open.
+
+Melzar's Maze's trapdoor (`dragon_slayer_qip_trapdoor_closed`, 25214 at 2928,3258,0) does not open from above: Open answers "That trapdoor can only be opened from below." a tick after arriving (rsprox 468, revision 233, ticks 6467-6468 and 6481). Its row has no `becomes`.
 
 Plugins that own a trapdoor (Edgeville's, the Werewolf course's) load first and keep it; Varrock's manholes stay with Misthalin. An open trapdoor is only on the map once opened, so the sync opens it while probing its Climb-down.
 

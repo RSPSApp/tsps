@@ -1644,6 +1644,15 @@ test("Draynor's trapdoor opens as captured, into the open trapdoor Ladders climb
   assert.equal(MapObjects.get(6434, new core.Location(3084, 3272, 0), null), null, "the closed one is gone");
 });
 
+test("Melzar's Maze's trapdoor answers that it only opens from below, and stays shut", () => {
+  // Captured (rec 468, rev 233, ticks 6467-6468): the message a tick after arriving, nothing else.
+  const trapdoor = locAt(25214, 2928, 3258, 0);
+  const visit = explorer([2929, 3258, 0]);
+  visit.player.sendMessage = (text) => visit.ticks[visit.ticks.length - 1].push(`message ${text}`);
+  assert.deepEqual(clickSwap(visit, trapdoor, 1, 2), [["message That trapdoor can only be opened from below."], [], []]);
+  assert.equal(MapObjects.get(25214, new core.Location(2928, 3258, 0), null), trapdoor, "still the closed trapdoor");
+});
+
 /** An explorer whose client varbits are kept, as a real PacketSender keeps them. */
 function varbitExplorer(at) {
   const visit = explorer(at);

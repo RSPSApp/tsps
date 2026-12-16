@@ -76,7 +76,7 @@ module.exports = function registerHopespearsWill(api) {
   const INVOKE_ANIMATION = 9289; // lotg_player_invokes_high_priest
   const BURY_ANIMATION = 827; // human_pickupfloor
   const BURY_SOUND = 2738;
-  // Yu'biusk: Land of the Goblins' arrival (3540,4386) and the capture's burial tile (3571,4374) are in it.
+  // Yu'biusk: Land of the Goblins' arrival (3572,4373) and the capture's burial tile (3571,4374) are in it.
   // Land of the Goblins' own YUBIUSK_ZONE reaches x 3900, which takes in the crypt (3738-3746), so it is
   // cut off short of it here. Ours: the exact edge.
   const YUBIUSK = { minX: 3500, maxX: 3650, minY: 4340, maxY: 4420, z: 0 };

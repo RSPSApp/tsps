@@ -126,9 +126,23 @@ function suppliedBoatProfile(boat) {
   return ship && ship.boat === boat ? ship.definition.sailing : undefined;
 }
 
+/**
+ * The boats.json type a boat's animations and helm stand tile come from: its own, or the one a
+ * supplied ship is built as (static-ships.json `sailing.boatType`).
+ */
+function modelType(boat) {
+  return boatType(BoatManager.getSpec(boat)?.type) ?? boatType(suppliedBoatProfile(boat)?.boatType);
+}
+
 /** A boat's animations by name from boats.json `anims` (helm, sail, trim), if known. */
 function boatAnim(boat, name) {
-  return (boatType(BoatManager.getSpec(boat)?.type) ?? suppliedBoatProfile(boat))?.anims?.[name];
+  return modelType(boat)?.anims?.[name];
+}
+
+/** The supplied ship (a quest's, not a boat of their own) the player is aboard as its owner, or undefined. */
+function suppliedBoatAboard(player) {
+  const boat = BoatManager.getBoatAboard(player);
+  return boat?.static && boat.ownerPlayerId === player.getIndex() && suppliedBoatProfile(boat) ? boat : undefined;
 }
 
 /**
@@ -370,6 +384,8 @@ module.exports = {
   content,
   boatType,
   suppliedBoatProfile,
+  suppliedBoatAboard,
+  modelType,
   boatAnim,
   dockById,
   tileBeside,

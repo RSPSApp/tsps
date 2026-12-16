@@ -63,12 +63,12 @@ function complete(player, id, type = Common.leagueOf(player)) {
   const external = Common.catalog(type).external;
   if (external) return external.complete(player, task);
   sendBits(player, bitsOf(type, [...completed, task.id]));
-  const award = { player, id: task.id, points: task.points, name: task.liveName ?? task.name, awarded: false };
+  const award = { player, id: task.id, points: task.points, name: task.name, awarded: false };
   Common.api.emitCustomEvent("league:award-task", award);
   if (!award.awarded) return false;
   const tier = Common.tierName(task.tier).toLowerCase();
   player.sendMessage(Common.message("completed", {
-    article: /^[aeiou]/.test(tier) ? "an" : "a", tier, colour: Common.colourOf(type), name: task.liveName ?? task.name,
+    article: /^[aeiou]/.test(tier) ? "an" : "a", tier, colour: Common.colourOf(type), name: task.name,
   }));
   // After the captured line: what a task's completion gives beyond its points (Demonic Pacts' pact point).
   Common.api.emitCustomEvent("league:task-completed", { player, league: type, id: task.id, pactTask: task.pactTask === true });

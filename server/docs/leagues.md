@@ -2182,9 +2182,7 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   position for every row, for the requirements, `pactTask` (79 tasks that award a pact point) and
   the description a trigger is derived from (it keeps "(not including Agility and Hitpoints)",
   which the cache's shorter text drops); the cache's name wins where the Wiki's differs ("Fully
-  clear a dense jungle", the Wiki's "Chop a dense jungle"), for the client's list; the live server's completed-task
-  line used the Wiki's wording (rsprox 1102, tick 15817), so the generator's `LIVE_NAMES` gives that task a
-  `liveName` the line uses. The client needs no overrides for it,
+  clear a dense jungle", the Wiki's "Chop a dense jungle"). The client needs no overrides for it,
   so `league:content-rows` adds none.
 - **The list** (`league_tasks`, 657; `data/league-task-list.json` holds every id below). As the
   cache's scripts read it (3202 -> 3204 -> 9428): the rows come from enum 5950 (position -> a row

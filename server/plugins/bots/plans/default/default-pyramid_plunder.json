@@ -1,0 +1,26 @@
+{
+  "id": "default-pyramid_plunder",
+  "name": "Pyramid Plunder (default setup)",
+  "description": "50 Thieving and the quest that opens the pyramid.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "pyramid_plunder"
+    ]
+  },
+  "rows": [
+    {
+      "script": "pyramid_plunder",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "skills": {
+          "thieving": 50
+        },
+        "quests": {
+          "Icthlarin's Little Helper": "complete"
+        }
+      }
+    }
+  ]
+}

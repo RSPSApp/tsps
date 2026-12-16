@@ -736,13 +736,6 @@ test('Recruit leaves the duel\'s Forfeit alone: slot 6 is neither taken nor writ
   assert.deepEqual(owner.option, [5, 'Recruit'], 'the only option clans ever sends');
 });
 
-test('Recruit leaves bots to the bots plugin', () => {
-  const owner = player('Owner');
-  const event = { player: owner, target: { isPlayerBot: () => true }, option: 5 };
-  hooks.playerOption(event);
-  assert.equal(event.handled, undefined);
-});
-
 test('the Clerk gives a member a cloak and vexillum once', () => {
   const owner = player('Owner');
   const added = [];

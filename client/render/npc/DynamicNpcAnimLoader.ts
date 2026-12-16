@@ -59,10 +59,31 @@ export function npcBaseFrameRequest(npcTypeId: number, faceProfile?: number): Np
     return request;
 }
 
+type AppearanceInputs = readonly [id: number, modelIds: unknown, recolorFrom: unknown, recolorTo: unknown,
+    retextureFrom: unknown, retextureTo: unknown, ambient: number, contrast: number, widthScale: number, heightScale: number];
+
+/**
+ * Appearance keys by type object and face profile, with the fields each was built from. Every
+ * frame asks for each NPC's key, so it is built again only when a field is replaced (a new id, a
+ * new model or recolour array) or the profile is new; the HD profile tables are static.
+ */
+const appearanceKeys = new WeakMap<NpcType, Map<number, { inputs: AppearanceInputs; key: string }>>();
+
 export function npcAppearanceKey(type: NpcType, faceProfile = hdAuthoredFaceProfileIndex("npc", type.id)): string {
-    return JSON.stringify([type.modelIds, type.recolorFrom, type.recolorTo,
+    let byProfile = appearanceKeys.get(type);
+    if (!byProfile) appearanceKeys.set(type, (byProfile = new Map()));
+    const cached = byProfile.get(faceProfile);
+    const inputs = cached?.inputs;
+    if (inputs && inputs[0] === type.id && inputs[1] === type.modelIds && inputs[2] === type.recolorFrom &&
+        inputs[3] === type.recolorTo && inputs[4] === type.retextureFrom && inputs[5] === type.retextureTo &&
+        inputs[6] === type.ambient && inputs[7] === type.contrast && inputs[8] === type.widthScale &&
+        inputs[9] === type.heightScale) return cached.key;
+    const key = JSON.stringify([type.modelIds, type.recolorFrom, type.recolorTo,
         type.retextureFrom, type.retextureTo, type.ambient, type.contrast,
         type.widthScale, type.heightScale, faceProfile, hdVoidNpcProfile(type.id)]);
+    byProfile.set(faceProfile, { key, inputs: [type.id, type.modelIds, type.recolorFrom, type.recolorTo,
+        type.retextureFrom, type.retextureTo, type.ambient, type.contrast, type.widthScale, type.heightScale] });
+    return key;
 }
 
 const CACHE_CONFIG = {

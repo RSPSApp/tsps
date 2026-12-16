@@ -82,11 +82,11 @@ test("the rod is on sale only once Otto has heard of the catch", () => {
   assert.equal(row.quantity, 1000, "Wiki: 1000 in stock");
 });
 
-test("the rest of Alry's stock is untouched, and player bots still see the rod", () => {
+test("the rest of Alry's stock is untouched, and player bots are gated like any player", () => {
   const fresh = openShop(playerAt(0));
   assert.ok(fresh.stock.some((row) => row.itemId === PEARL_FISHING_ROD), "other rows stay visible");
   const bot = openShop(playerAt(0, { bot: true }));
-  assert.ok(bot.stock.some((row) => row.itemId === ROD), "a bot is not gated");
+  assert.equal(bot.stock.some((row) => row.itemId === ROD), false, "a bot is gated too");
 });
 
 test("a missing player, junk state and an out-of-range stage are all safe", () => {

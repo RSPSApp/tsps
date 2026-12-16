@@ -394,11 +394,16 @@ function fail(player, { logout = false, died = false } = {}) {
   else hooks.failed(player, challenge, { logout, died });
 }
 
-/** Why the player can't take on challenge n (the Infinite Challenge, 7, needs the Sixth), or null. */
+/**
+ * Why the player can't take on challenge n (the Infinite Challenge, 7, needs the Sixth), or null. In a league the third
+ * challenge and beyond need no Inferno (Wiki, TzHaar-Ket-Rak's Challenges: "In the Trailblazer Reloaded League, Raging
+ * Echoes League, and Demonic Pacts League ... completion of the Inferno was not required to access the third challenge
+ * and beyond"), so the Sixth, and with it the League-only Challenge, can be reached.
+ */
 function refusal(player, number) {
   const previous = number === Common.SPECIAL ? Common.SIX : number - 1;
   if (number > 1 && Common.completions(player, previous) === 0) return "needPrevious";
-  if (number >= Common.data.infernoChallenge && !Common.defeatedZuk(player)) return "needZuk";
+  if (number >= Common.data.infernoChallenge && !Common.defeatedZuk(player) && !Common.inLeague(player)) return "needZuk";
   return null;
 }
 

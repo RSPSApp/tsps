@@ -1,6 +1,6 @@
 /** Optional Wiki reward: Kuradal's notes grant Slayer XP once and unlock demonbane crafting. */
 module.exports=function registerRewards({api,stage,held,give,val,play,ATTRIBUTES}){
- const {Skill,Bank,Task,TaskManager,HitDamage,HitMask}=api.core;
+ const {Skill,Bank,Task,TaskManager,HitDamage,HitMask,SkillManager}=api.core;
  const NOTES=29596,KURADAL=13623,RECEIVED='while-guthix-sleeps:duradel-notes',READ='while-guthix-sleeps:duradel-notes-read';
  ATTRIBUTES.push(RECEIVED,READ);
  // Tormented synapse weapons. Captured (rsprox.net recordings 3315 ticks 438-1776 and 3333 ticks
@@ -47,9 +47,13 @@ module.exports=function registerRewards({api,stage,held,give,val,play,ATTRIBUTES
  function action(e){if(e.npcId===KURADAL&&e.stepId==='PGNPip'&&stage(e.player)>=900&&!val(e.player,READ)&&!possessed(e.player)&&give(e.player,NOTES)){e.player.setAttribute(RECEIVED,1);e.box={items:[NOTES]};}}
  function read(e){
   const p=e.player;if(e.itemId!==NOTES||String(e.option).toLowerCase()!=='read'||stage(p)<900)return;e.handled=true;
-  if(!held(p,NOTES))return;p.getInventory().deleteNumber(NOTES,1);
+  if(!held(p,NOTES))return;
+  // Kept when the XP can't land (::lockxp, a world mode; #7941), unless Slayer is at the cap: then reading still unlocks the synapse weapons.
+  const skills=p.getSkillManager(),xp=15*skills.getCurrentLevel(Skill.SLAYER);
+  if(!val(p,READ)&&!skills.canGainExperience(Skill.SLAYER,xp)&&skills.getExperience(Skill.SLAYER)<SkillManager.MAX_EXPERIENCE){p.sendMessage('You cannot gain experience in that skill right now.');return;}
+  p.getInventory().deleteNumber(NOTES,1);
   if(val(p,READ))return;p.setAttribute(READ,1);p.setAttribute(RECEIVED,1);
-  p.getSkillManager().addExperience(Skill.SLAYER,15*p.getSkillManager().getCurrentLevel(Skill.SLAYER));
+  skills.addExperience(Skill.SLAYER,xp);
   p.sendMessage('Duradel’s notes reveal how to create emberlight, the scorching bow and the purging staff from tormented synapses.');
  }
  function ready(p,r){

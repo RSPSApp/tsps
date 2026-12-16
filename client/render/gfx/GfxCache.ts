@@ -256,7 +256,7 @@ export class GfxCache {
         const out = {
             key,
             vertices: sceneBuf.vertexBuf.byteArray(),
-            indices: new Int32Array(sceneBuf.indices),
+            indices: sceneBuf.indices.slice(),
             // One triangle per face, in order: the cache priorities the vertex packing bands.
             facePriorities: Uint8Array.from(faces, (face) => face.renderLayer ?? face.priority),
         };

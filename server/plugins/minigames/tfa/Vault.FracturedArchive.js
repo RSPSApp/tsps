@@ -15,13 +15,14 @@
  *   4126,5796 about 15 ticks after the party arrives.
  * - The loot itself was never seen. It follows the Wiki's chest table (data
  *   fractured-archive.json): three standard rolls (1/51 for five times as much) when no unique,
- *   and tertiaries.
+ *   and tertiaries. Jagex published the rates on 3 November 2026 (Update 15396686) and on
+ *   11 November raised the fragments' rate and the amount of ascension shards (Update 15399840).
  * - The party rolls once for a unique, at a fixed rate for its size (Wiki, The Fractured Archive
  *   15434770). On OSRS each player's contribution decides whose it is, and deaths lower it.
  *   Estimate: here every player has the same chance, as the raid counts no contribution.
  *   Ours: a party that changed size rolls for the smallest it had in a challenge (smallestSize),
  *   so nobody who was logged out for the fights raises the chance. No source covers that.
- * Estimates: the uniques' weights, the unique chest's tile, a player
+ * Estimates: the unique chest's tile, a player
  * opening only their own chest, the chest's item options (as the Tombs of Amascut's), and
  * leftovers going to the bank when a player leaves (the Wiki says the lobby's Loot Wheelbarrow
  * keeps them).
@@ -68,7 +69,7 @@ class VaultRoom extends Raid.Room {
     });
     const chance = 1 / this.scaled(LOOT.uniqueOneIn, this.raid.smallestSize ?? this.size);
     const lucky = Math.random() < chance ? Shared.randomOf(this.raid.players) : null;
-    for (const player of this.raid.players) this.loot.set(player.getUsername(), toEntries(rollLoot(player === lucky)));
+    for (const player of this.raid.players) this.loot.set(player.getUsername(), toEntries(rollLoot(player, player === lucky)));
     if ([...this.loot.values()].some((loot) => loot.unique)) {
       this.uniqueChest = this.spawn(named("npc", "tfa_unique_chest_vault_closed"), LAYOUT.unique, { scripted: true });
     }
@@ -201,8 +202,41 @@ function weightedPick(rows, weightAt) {
   return rows[rows.length - 1];
 }
 
+const oneIn = (chance) => Math.random() < 1 / chance;
+
+/** Carried, worn, banked or waiting among the unclaimed rewards. */
+function owns(player, id) {
+  return [player.getInventory(), player.getEquipment(), ...player.getBanks()].some((container) => container?.getAmount(id) > 0)
+    || held(player).some((entry) => entry.id === id);
+}
+
+/** Whether the player has this elemental fragment, or has broken one ("elemental-spells:fragment-absorbed"). */
+function hasFragment(player, id) {
+  if (owns(player, id)) return true;
+  const request = { player, itemId: id, absorbed: false };
+  Shared.api().emitCustomEvent("elemental-spells:fragment-absorbed", request);
+  return request.absorbed;
+}
+
+/** The elite clue, the folio and one fragment. Neither a second folio nor a second fragment of an element drops. */
+function rollTertiaries(player) {
+  const { ItemIdentifiers } = Shared.core();
+  const items = [];
+  const [clue, clueChance] = LOOT.clue;
+  if (oneIn(clueChance)) items.push([clue, 1]);
+  const [folio, folioChance] = LOOT.folio;
+  if (oneIn(folioChance) && ![ItemIdentifiers.ARCHIVISTS_FOLIO_INERT_, ItemIdentifiers.ARCHIVISTS_FOLIO].some((id) => owns(player, id))) {
+    items.push([folio, 1]);
+  }
+  if (oneIn(LOOT.fragments.oneIn)) {
+    const missing = LOOT.fragments.items.filter((name) => !hasFragment(player, itemId(name)));
+    if (missing.length > 0) items.push([Shared.randomOf(missing), 1]);
+  }
+  return items;
+}
+
 /** One player's loot: the party's unique if it is theirs, or three standard rolls; then the tertiaries and the pet. */
-function rollLoot(getsUnique = false) {
+function rollLoot(player, getsUnique = false) {
   const items = [];
   let unique = null;
   if (getsUnique) {
@@ -211,13 +245,13 @@ function rollLoot(getsUnique = false) {
   } else {
     for (let i = 0; i < LOOT.rolls; i++) {
       const [name, min, max] = weightedPick(LOOT.standard, 3);
-      const bonus = Math.random() < 1 / LOOT.bonusChance ? LOOT.bonusFactor : 1;
+      const bonus = oneIn(LOOT.bonusChance) ? LOOT.bonusFactor : 1;
       items.push([name, Shared.random(min, max) * bonus]);
     }
   }
-  for (const [name, oneIn] of LOOT.tertiary) if (Math.random() < 1 / oneIn) items.push([name, 1]);
-  const [pet, petOneIn] = LOOT.pet;
-  return { unique, items, pet: Math.random() < 1 / petOneIn ? pet : null };
+  items.push(...rollTertiaries(player));
+  const [pet, petChance] = LOOT.pet;
+  return { unique, items, pet: oneIn(petChance) ? pet : null };
 }
 
 /** An item by its gameval name (or an ItemIdentifiers constant, for the elite clue). */

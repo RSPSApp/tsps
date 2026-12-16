@@ -60,7 +60,10 @@ test("the two-player hitpoints are the cache's, and the monster data agrees", ()
 
 /** The vault for a party of `size`, its chests and locs left out. */
 function vault(size) {
-  const players = Array.from({ length: size }, (_, index) => ({ getUsername: () => `tfa${index}` }));
+  const empty = { getAmount: () => 0 };
+  const players = Array.from({ length: size }, (_, index) => ({
+    getUsername: () => `tfa${index}`, getInventory: () => empty, getEquipment: () => empty, getBanks: () => [], getAttribute: () => null,
+  }));
   const room = Object.create(Vault.VaultRoom.prototype);
   Object.assign(room, { raid: { players, roster: [] }, size: Math.max(2, size), placeObject() {}, spawn: () => null, later() {} });
   return room;
@@ -212,4 +215,128 @@ test("the Guardian's own attacks do not poison, and its mushrooms do", (t) => {
   room.special();
   h.ticks(f, Guardian.TIME.MUSHROOM_RIPENS + Guardian.TIME.MUSHROOM_FUSE + 1);
   assert.equal(player.isPoisoned(), true, "a mushroom burst beside the player");
+});
+
+// Update:Quest Month Kick Off, TFA Tweaks & More (15396686, 3 November 2026) and Update:Quest Month: Week Two & TFA
+// Changes (15399840, 11 November); Wiki, Chest (The Fractured Archive) 15430150.
+const { loot: LOOT } = require("../plugins/minigames/data/fractured-archive.json");
+const CLUE = 12073, FOLIO_INERT = 34722, FOLIO = 34723, SHARDS = 34669;
+const FRAGMENTS = { wind: 34675, water: 34673, earth: 34671, fire: 34677 };
+
+test("the loot has the published weights and rates", () => {
+  assert.deepEqual(LOOT.uniques, [["rondache", 5], ["zoryas_tome_uncharged", 4], ["tfa_zeal_reward", 3], ["ascension_crossbows", 2], ["obligator_uncharged", 1]]);
+  assert.deepEqual([LOOT.clue[1], LOOT.folio[1], LOOT.fragments.oneIn, LOOT.pet[1]], [10, 15, 14, 750]);
+});
+
+// Wiki, Chest (The Fractured Archive) 15430150, "Standard loot": item, least, most and weight out of 330.
+const STANDARD = [
+  [1391, "Battlestaff", 34, 38, 11],
+  [4087, "Dragon platelegs", 1, 1, 11],
+  [4585, "Dragon plateskirt", 1, 1, 11],
+  [1201, "Rune kiteshield", 5, 7, 11],
+  [561, "Nature rune", 301, 385, 11],
+  [9075, "Astral rune", 301, 385, 11],
+  [565, "Blood rune", 301, 385, 11],
+  [566, "Soul rune", 301, 380, 11],
+  [557, "Earth rune", 3009, 3719, 11],
+  [205, "Grimy harralander", 60, 66, 7],
+  [207, "Grimy ranarr weed", 18, 20, 7],
+  [3049, "Grimy toadflax", 24, 28, 7],
+  [5300, "Snapdragon seed", 3, 4, 7],
+  [5299, "Kwuarm seed", 7, 8, 7],
+  [22879, "Snape grass seed", 7, 8, 7],
+  [5315, "Yew seed", 4, 5, 7],
+  [1607, "Sapphire", 24, 27, 11],
+  [1605, "Emerald", 24, 26, 11],
+  [1603, "Ruby", 23, 27, 11],
+  [1601, "Diamond", 24, 26, 11],
+  [440, "Iron ore", 851, 915, 6],
+  [449, "Adamantite ore", 60, 72, 6],
+  [451, "Runite ore", 25, 26, 6],
+  [34669, "Ascension shards", 91, 95, 55],
+  [9194, "Onyx bolt tips", 50, 58, 11],
+  [575, "Earth orb", 68, 75, 11],
+  [245, "Wine of Zamorak", 32, 36, 7],
+  [30640, "Desiccated page", 30, 36, 6],
+  [30771, "Aether catalyst", 180, 191, 6],
+  [7936, "Pure essence", 1404, 1633, 6],
+  [6332, "Mahogany logs", 140, 152, 6],
+  [11237, "Dragon arrowtips", 350, 369, 6],
+  [383, "Raw shark", 80, 92, 6],
+];
+
+test("the standard table is the Wiki's, out of 330, and every item is the cache's", () => {
+  const { CacheDefinitions } = core;
+  const table = LOOT.standard.map(([name, ...row]) => {
+    const id = CacheDefinitions.getObjId(name);
+    return [id, CacheDefinitions.getItem(id)?.name, ...row];
+  });
+  assert.deepEqual(table, STANDARD);
+  assert.equal(LOOT.standard.reduce((sum, [, , , weight]) => sum + weight, 0), 330);
+});
+
+/** The loot of `player` with these random values in turn, and 0.999 after them. */
+function rolled(t, player, getsUnique, ...values) {
+  const random = t.mock.method(Math, "random", () => values.shift() ?? 0.999);
+  const loot = Vault.toEntries(Vault.rollLoot(player, getsUnique));
+  random.mock.restore();
+  return loot.entries.map(({ id, amount }) => [id, amount]);
+}
+
+test("a unique is drawn by its weight out of fifteen", (t) => {
+  const { player } = h.actor(t, { at: GUARDIAN_AT, done: [] });
+  const I = core.ItemIdentifiers;
+  const drawn = Array.from({ length: 15 }, (_, index) => rolled(t, player, true, (index + 0.5) / 15)[0][0]);
+  assert.deepEqual(drawn, [...Array(5).fill(I.RONDACHE), ...Array(4).fill(I.ZORYAS_TOME_UNCHARGED_), ...Array(3).fill(I.HORN_OF_BRAN),
+    ...Array(2).fill(I.ASCENSION_CROSSBOWS), I.OBLIGATOR_UNCHARGED_]);
+});
+
+test("ascension shards come 91 to 95 at a time, from the standard table alone", (t) => {
+  const { player } = h.actor(t, { at: GUARDIAN_AT, done: [] });
+  const before = LOOT.standard.slice(0, LOOT.standard.findIndex(([name]) => name === "ascension_shards")).reduce((sum, row) => sum + row[3], 0);
+  const shards = (before + 1) / 330;
+  assert.equal(LOOT.standard.filter(([name]) => name === "ascension_shards").length, 1);
+  // Each standard roll takes the item, the five-fold bonus and the amount.
+  assert.deepEqual(rolled(t, player, false, shards, 0.999, 0, shards, 0.999, 0.999, shards, 0, 0), [[SHARDS, 91], [SHARDS, 95], [SHARDS, 91 * 5]]);
+});
+
+/** The tertiaries after a unique: the clue's roll, the folio's, the fragment's and the pick among the missing ones. */
+const tertiaries = (t, player, ...values) => rolled(t, player, true, 0, ...values).slice(1).map(([id]) => id);
+
+test("the elite clue, the folio and the fragment roll at their rates", (t) => {
+  const { player } = h.actor(t, { at: GUARDIAN_AT, done: [] });
+  assert.deepEqual(tertiaries(t, player, 1 / 10 - 1e-9), [CLUE]);
+  assert.deepEqual(tertiaries(t, player, 1 / 10), []);
+  assert.deepEqual(tertiaries(t, player, 0.999, 1 / 15 - 1e-9), [FOLIO_INERT]);
+  assert.deepEqual(tertiaries(t, player, 0.999, 1 / 15), []);
+  assert.deepEqual(tertiaries(t, player, 0.999, 0.999, 1 / 14 - 1e-9, 0), [FRAGMENTS.wind]);
+  assert.deepEqual(tertiaries(t, player, 0.999, 0.999, 1 / 14, 0), []);
+});
+
+test("no folio drops while the player owns one, inert or charged", (t) => {
+  for (const folio of [FOLIO_INERT, FOLIO]) {
+    const carried = h.actor(t, { at: GUARDIAN_AT, done: [], items: [folio] }).player;
+    assert.deepEqual(tertiaries(t, carried, 0.999, 0), [], "carried");
+    const banked = h.actor(t, { at: GUARDIAN_AT, done: [] }).player;
+    banked.getBank(0).addItem(new core.Item(folio, 1));
+    assert.deepEqual(tertiaries(t, banked, 0.999, 0), [], "banked");
+    const waiting = h.actor(t, { at: GUARDIAN_AT, done: [], attributes: { [Vault.HELD_ATTRIBUTE]: [{ id: folio, amount: 1 }] } }).player;
+    assert.deepEqual(tertiaries(t, waiting, 0.999, 0), [], "among the unclaimed rewards");
+  }
+});
+
+test("a fragment is one the player does not have, and none drops after all four", async (t) => {
+  const f = h.actor(t, { at: GUARDIAN_AT, done: [], items: [FRAGMENTS.wind, FRAGMENTS.fire] });
+  const { player } = f;
+  const picks = () => [0, 0.34, 0.5, 0.999].map((pick) => tertiaries(t, player, 0.999, 0.999, 0, pick)[0]);
+  assert.deepEqual(picks(), [FRAGMENTS.water, FRAGMENTS.water, FRAGMENTS.earth, FRAGMENTS.earth]);
+  // A broken one counts as had: its element stays with the player.
+  const slot = player.getInventory().getItems().findIndex((item) => item.getId() === FRAGMENTS.wind);
+  await h.dispatch(f, { type: "inventory_action", widgetId: 149 << 16, itemId: FRAGMENTS.wind, slot, option: "Break", optionIndex: 1 });
+  assert.equal(player.getInventory().getAmount(FRAGMENTS.wind), 0);
+  assert.deepEqual(picks(), [FRAGMENTS.water, FRAGMENTS.water, FRAGMENTS.earth, FRAGMENTS.earth]);
+  player.getInventory().add(new core.Item(FRAGMENTS.water, 1), false);
+  assert.deepEqual(picks(), Array(4).fill(FRAGMENTS.earth));
+  player.getInventory().add(new core.Item(FRAGMENTS.earth, 1), false);
+  assert.deepEqual(picks(), Array(4).fill(undefined), "all four");
 });

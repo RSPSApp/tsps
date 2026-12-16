@@ -380,7 +380,7 @@ function combatHitResolved({ attacker, target, hit }) {
 /** Whether a blow satisfies a conditional kill's conditions (and the death event, for solo). */
 function blowSatisfies(task, blow, event, player) {
   const trigger = task.trigger;
-  if (!blow) return trigger.noDamage === true && trigger.fightType === undefined && trigger.worn === undefined && trigger.oneHit !== true && trigger.solo !== true;
+  if (!blow) return trigger.noDamage === true && !hurtPlayers.has(event.npc) && trigger.fightType === undefined && trigger.worn === undefined && trigger.oneHit !== true && trigger.solo !== true;
   const weapons = trigger.weapons ?? trigger.weapon;
   if (weapons !== undefined && !weapons.map(Number).includes(blow.weapon)) return false;
   const spells = trigger.spells ?? trigger.spell;

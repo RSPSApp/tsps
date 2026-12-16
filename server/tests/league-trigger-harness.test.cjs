@@ -190,19 +190,34 @@ async function wearByClick(f, id) {
 }
 
 /**
- * Equip tasks whose real wear click does not complete them here, each driven by putting the item straight into the
+ * Equip items whose real wear click does not complete their task here, each driven by putting the item straight into the
  * equipment instead (the task's names must still match what the equipment holds). Any other task needing it fails,
  * and a task listed here that no longer needs it fails, so the list cannot go stale.
  */
 const NEEDS_FALLBACK = new Set([
-  // Probably quest or requirement gated wear (the reasons are not checked one by one; the list pins the 16 that
-  // fell back when it was written).
-  "equip-a-helm-of-neitiznot", "equip-a-neitiznot-faceguard", "equip-a-heavy-ballista", "equip-a-crystal-bow",
-  "equip-a-crystal-shield", "equip-the-ancient-sceptre", "equip-a-dragon-scimitar", "equip-a-dragon-weapon",
-  // Chompy bird hats (a kill count gate).
-  "equip-a-marksman-chompy-hat", "equip-an-ogre-forester-chompy-hat", "equip-an-ogre-expert-chompy-hat", "equip-a-dragon-archer-chompy-hat",
-  // Items whose Wear click is another option, or whose name resolves to another item id.
-  "equip-an-egg", "equip-an-orange", "equip-a-spottier-cape", "equip-an-ornament-kit-item",
+  // `task id:item name` (a chompy hat by its id): only these items fall back, so a broken wear click on any other
+  // item of the same task still fails. Probably quest, kill-count or id gated; the reasons are not checked one by one.
+  "equip-an-egg:Egg",
+  "equip-an-orange:Orange",
+  "equip-a-dragon-scimitar:Dragon scimitar",
+  "equip-a-helm-of-neitiznot:Helm of Neitiznot",
+  "equip-a-marksman-chompy-hat:2983",
+  "equip-a-spottier-cape:Spottier cape",
+  "equip-an-ogre-forester-chompy-hat:2986",
+  "equip-a-dragon-weapon:Dragon mace",
+  "equip-a-dragon-weapon:Dragon scimitar",
+  "equip-a-dragon-weapon:Dragon scimitar (or)",
+  "equip-a-dragon-weapon:Dragon battleaxe",
+  "equip-a-dragon-weapon:Dragon halberd",
+  "equip-an-ornament-kit-item:Dragon scimitar (or)",
+  "equip-an-ornament-kit-item:Heavy ballista (or)",
+  "equip-a-crystal-bow:Crystal bow",
+  "equip-a-crystal-shield:Crystal shield",
+  "equip-an-ogre-expert-chompy-hat:2990",
+  "equip-the-ancient-sceptre:Ancient sceptre",
+  "equip-a-dragon-archer-chompy-hat:2993",
+  "equip-a-heavy-ballista:Heavy ballista",
+  "equip-a-neitiznot-faceguard:Neitiznot faceguard",
 ]);
 
 test("harness: every plain equip task of Demonic Pacts completes when each of its items is worn by the real wear click", async (t) => {
@@ -226,7 +241,7 @@ test("harness: every plain equip task of Demonic Pacts completes when each of it
         f.player.getInventory().add(new core.Item(id, amount), true);
         await wearByClick(f, id);
         if (!completed(f).includes(task.id)) {
-          fell.add(task.id);
+          fell.add(`${task.id}:${named}`);
           f.player.getInventory().resetItems();
           f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(id, amount));
           PM.emitCustomEvent("equipment:changed", { player: f.player });

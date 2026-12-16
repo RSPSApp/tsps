@@ -13,8 +13,9 @@
  * "Running away? Not so fast!", -1], resumed 2 ticks later): a skulled character's chosen teleport (`teleport:confirm`,
  * which carries `proceed`, `recheck` and `refused`) is held the same way and goes ahead on the resume (Wiki: "Skulled
  * players will not be able to teleport instantly ... they will receive the 7 second timer interface"). The 11 ticks and
- * the -1 are ours for Deadman (the recording's 2 is not a Deadman value). Not built: the portal and minecart variants
- * (no recording) and the unskulled "You must be out of combat for another X seconds to teleport." message.
+ * the -1 are ours for Deadman (the recording's 2 is not a Deadman value). Unskulled, a teleport
+ * within those 11 ticks of being hit answers "You must be out of combat for another X seconds to teleport." Not built:
+ * the portal and minecart variants (no recording).
  */
 const Common = require("./Common.DeadmanMode");
 
@@ -67,12 +68,18 @@ function delay(request) {
  */
 function confirm(request) {
   const { player } = request ?? {};
-  if (!player || typeof request.proceed !== "function" || !Common.participant(player) || !player.isSkulled()) return;
+  if (!player || typeof request.proceed !== "function" || !Common.participant(player)) return;
   const proceed = request.proceed;
   const recheck = typeof request.recheck === "function" ? request.recheck : () => true;
   const refused = () => request.refused?.();
   request.proceed = () => {
-    if (!player.isSkulled()) return proceed();
+    if (!player.isSkulled()) {
+      // Wiki: unskulled, a teleport works unless attacked in the last 7 seconds, then only says how long is left.
+      const left = TICKS - player.getCombat().ticksSinceAttacked();
+      if (!(left > 0)) return proceed();
+      player.sendMessage(`You must be out of combat for another ${Math.ceil(left * 0.6)} seconds to teleport.`);
+      return refused();
+    }
     start(player, TELEPORT_TEXT, -1, () => (recheck() ? proceed() : refused()), refused);
   };
 }

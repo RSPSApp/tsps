@@ -80,3 +80,29 @@ test("the bolt pouch is closed to a Deadman character only", (t) => {
   assert.deepEqual(sent, ["That isn't available on this world."]);
   assert.equal(ask("bolt-pouch:disabled", { player: character(t, [], "main"), disabled: false }).disabled, false);
 });
+
+test("no food off the floor within 15 ticks of being hit, and no wild yews, magics or flax in guarded zones", (t) => {
+  const p = character(t);
+  const sent = [];
+  p.sendMessage = (m) => sent.push(m);
+  const pick = (ticks, groundItemId) => {
+    p.getCombat().ticksSinceAttacked = () => ticks;
+    const event = { player: p, groundItem: { getItem: () => ({ getId: () => 0 }) }, groundItemId, clickType: 3, location: { x: 3200, y: 3200, z: 0 }, handled: false };
+    PM.emitGroundItemPickup(event);
+    return sent.splice(0).includes("You can't pick that up so soon after combat.");
+  };
+  assert.equal(pick(14, core.ItemIds.SHARK), true);
+  assert.equal(pick(15, core.ItemIds.SHARK), false);
+  assert.equal(pick(1, core.ItemIds.COINS), false);
+  const id = (name) => { for (let i = 1000; i < 20000; i++) if (core.ObjectDefinition.forId(i)?.getName?.() === name) return i; };
+  const click = (objectId) => {
+    const event = { player: p, objectId, clickType: 1, handled: false, location: { x: 3200, y: 3200, z: 0 }, definition: core.ObjectDefinition.forId(objectId), object: { getId: () => objectId, getLocation: () => ({ x: 3200, y: 3200, z: 0 }) } };
+    PM.emitObjectInteraction(event);
+    return sent.splice(0).includes("That isn't available on this world.");
+  };
+  p.setLocation(new core.Location(3220, 3220, 0));
+  for (const name of ["Yew tree", "Magic tree", "Flax"]) assert.equal(click(id(name)), true, name);
+  for (const patch of [8388, 8389, 8390, 8391]) assert.equal(click(patch), false, `tree patch ${patch}`);
+  p.setLocation(new core.Location(3100, 3500, 0));
+  assert.equal(click(id("Yew tree")), false);
+});

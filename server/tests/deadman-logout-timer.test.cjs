@@ -116,7 +116,16 @@ test("a skulled character's chosen teleport waits for the timer and then goes ah
   assert.deepEqual(calls, ["refused"], "moved");
   p.setSkullTimer(0);
   const free = request();
-  const before = free.proceed;
   PM.emitCustomEvent("teleport:confirm", free);
-  assert.equal(free.proceed, before, "unskulled: untouched");
+  calls.length = 0;
+  free.proceed();
+  assert.deepEqual(calls, ["proceed"], "unskulled and not hit: at once");
+  p.getCombat().ticksSinceAttacked = () => 1;
+  const said = [];
+  p.sendMessage = (m) => said.push(m);
+  const hit = request();
+  PM.emitCustomEvent("teleport:confirm", hit);
+  calls.length = 0;
+  hit.proceed();
+  assert.deepEqual([calls, said], [["refused"], ["You must be out of combat for another 6 seconds to teleport."]]);
 });

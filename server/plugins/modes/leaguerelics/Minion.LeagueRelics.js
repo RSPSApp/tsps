@@ -254,9 +254,14 @@ function tick(player, minion) {
   return true;
 }
 
-/** `npc-drops:generated`: the owner's minion takes the drops worth the threshold, to the inventory while it fits. */
-function loot({ player, drops }) {
-  if (!player || !Array.isArray(drops) || !minions.has(player) || !active(player) || !ruleOn(player, "items")) return;
+/**
+ * `npc-drops:generated`: the owner's minion takes the drops worth the threshold, to the inventory while it fits.
+ * A drop another plugin took over (`handled`: a chest, a corpse) is theirs. Plugins load in path order, so the
+ * bonecrusher and ash sanctifier (plugins/items) have already taken their bones and ashes: "prioritised over the
+ * minion looting" (Wiki).
+ */
+function loot({ player, drops, handled }) {
+  if (!player || handled === true || !Array.isArray(drops) || !minions.has(player) || !active(player) || !ruleOn(player, "items")) return;
   const threshold = pickupValue(player);
   const inventory = player.getInventory();
   for (let index = drops.length - 1; index >= 0; index--) {

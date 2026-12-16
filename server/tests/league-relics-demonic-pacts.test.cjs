@@ -2850,6 +2850,8 @@ test("Minion: its owner's kill drops worth the threshold go to the inventory (no
     player.setAttribute(rules.ITEMS_DISABLED_ATTRIBUTE, 1);
     assert.equal(kill(player, drops()).length, 2, "the items setting off");
     player.setAttribute(rules.ITEMS_DISABLED_ATTRIBUTE, 0);
+    assert.equal(emit("npc-drops:generated", { player, npc: {}, npcId: 1, drops: drops(), handled: true }).drops.length, 2, "drops another plugin took over are left");
+    player.setAttribute(rules.ITEMS_DISABLED_ATTRIBUTE, 0);
     for (let slot = 0; slot < 28; slot++) player.getInventory().setItem(slot, new core.Item(I.COINS, 1));
     assert.equal(kill(player, drops()).length, 2, "no room: the drops stay");
     for (const other of others(who)) {

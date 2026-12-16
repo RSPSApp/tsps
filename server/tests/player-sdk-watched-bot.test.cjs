@@ -75,3 +75,19 @@ test("withdrawing one item after another takes each from the slot the client sho
   }
   assert.deepEqual(s.sdk.read.getInventory().map((item) => item.name).sort(), [...names].sort());
 });
+
+test("a wait that starts while the client's scene is being rebuilt waits on, instead of failing on a tile it does not know yet", async (t) => {
+  // Watching a bot restarts its frame stream (Player.setSession moves the frame taps), and until the new stream's first player
+  // update the client knows no tile of its own, as between login and the first update. Live, a walk then threw
+  // "Cannot read properties of null (reading 'x')" in waitForSettle.
+  const ClientScene = require("../plugins/player-sdk/ClientScene.PlayerSdk");
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  assert.deepEqual(here(bot), [3222, 3218]);
+  const ownTile = ClientScene.ownTile;
+  let unknown = 3;
+  ClientScene.ownTile = (observer) => (unknown-- > 0 ? null : ownTile(observer));
+  t.after(() => { ClientScene.ownTile = ownTile; });
+  const walked = await bot.run("sdk.write.walk(3222, 3222); return sdk.actions.waitForSettle(12, { x: 3222, y: 3222 })", { maxTicks: 14 });
+  assert.equal(walked.error ?? null, null, `no error: ${walked.error}`);
+  assert.equal(walked.result?.result, "arrived", JSON.stringify(walked.result));
+});

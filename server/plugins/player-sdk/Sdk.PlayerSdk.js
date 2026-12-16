@@ -1382,10 +1382,13 @@ class PlayerSDK {
       await this.waitForTicks(1);
       const p = this.player();
       const here = at();
+      // No tile of its own yet: the client's stream restarted (a viewer began watching) and its first player update is
+      // still to come, as after a login. Not idle and not arrived: wait for it.
+      if (!here) continue;
       if (target && here.x === target.x && here.y === target.y) return { result: "arrived", ticks, player: this.getPlayer() };
       const open = this.#waitingOn(p);
       if (open) return { result: open, ticks, player: this.getPlayer() };
-      const moved = here.x !== last.x || here.y !== last.y || here.z !== last.z;
+      const moved = !last || here.x !== last.x || here.y !== last.y || here.z !== last.z;
       idle = moved || this.#activity(p).length ? 0 : idle + 1;
       last = here;
       if (idle >= STILL_TICKS) return { result: target ? "stuck" : "idle", ticks, player: this.getPlayer() };

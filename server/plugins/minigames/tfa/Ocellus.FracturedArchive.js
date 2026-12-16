@@ -78,9 +78,9 @@ const LAYOUT = {
     { loc: "tfa_ocellus_artifact_damage_melee", inactive: "tfa_ocellus_artifact_damage_melee_inactive", x: 4138, y: 5684, effect: "melee" },
   ],
 };
-/** Wiki (Ocellus), after the duo buff: the first phase's shield and the pool after it, two to eight. */
-const P1_HP = { 2: 2750, 3: 3630, 4: 4680, 5: 5730, 6: 6780, 7: 7830, 8: 8880 };
-const P3_HP = { 2: 5780, 3: 7610, 4: 9820, 5: 12020, 6: 14230, 7: 16430, 8: 18640 };
+/** Wiki (Ocellus 15422202): the first phase's shield and the pool after it, two to eight. */
+const P1_HP = { 2: 2500, 3: 3630, 4: 4680, 5: 5730, 6: 6780, 7: 7830, 8: 8880 };
+const P3_HP = { 2: 5250, 3: 7610, 4: 9820, 5: 12020, 6: 14230, 7: 16430, 8: 18640 };
 const P1_COLOURS = [132, 623, 853];
 /**
  * His headbars (captured): the first phase's blue one (10) with cyan hitsplats (18 yours, 19

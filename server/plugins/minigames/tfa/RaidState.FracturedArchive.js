@@ -322,6 +322,7 @@ class Room {
     this.stage = STAGE.STARTED;
     this.startCycle = Shared.cycle();
     this.size = this.raid.partySize();
+    this.raid.smallestSize = Math.min(this.raid.smallestSize ?? this.size, this.size);
     for (const player of this.roomPlayers()) {
       this.raid.member(player).fighting = true;
       if (this.def.announce) player.sendMessage(`Challenge started: ${this.def.name}.`);
@@ -479,6 +480,11 @@ class Raid {
     /** The raid's clock (10036): from the first challenge, never reset, stopped after Ocellus. */
     this.raidStart = -1;
     this.finishedTicks = -1;
+    /**
+     * The smallest party that any challenge of the raid was scaled for, taken as each one starts. A
+     * wipe ends the raid, so every challenge it holds was won once the vault asks.
+     */
+    this.smallestSize = null;
     /** Bosses beaten past the Guardian (0-3), and the side taken through each section. */
     this.section = 0;
     this.path = {};

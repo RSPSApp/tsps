@@ -130,11 +130,11 @@
     "postGuardian": {"npcs": ["armacus_selles_postguardian", "alliance_guardian_of_armadyl_3", "alliance_guardian_of_armadyl_4", "alliance_guardian_of_armadyl_5", "alliance_guardian_of_armadyl_6"], "tiles": [[4127, 5573], [4126, 5574], [4128, 5574], [4126, 5576], [4128, 5576]], "runTo": [4127, 5590]}
   },
   "loot": {
-    "$comment": "Wiki, Chest (The Fractured Archive): three standard rolls when no unique (weights out of 148, from the Drop Rate Project), each roll 1/51 to give five times as much; tertiaries per chest. The unique chance and the uniques' weights (the Wiki only ranks them: Rondache > Zorya's tome = Horn of Bran > Ascension crossbows > Obligator) are estimates; Orion's rate is the Wiki's 1/750. Aether catalyst (3/148) is left out: the cache has no item by that name.",
+    "$comment": "Wiki, Chest (The Fractured Archive): three standard rolls when no unique (weights out of 148, from the Drop Rate Project), each roll 1/51 to give five times as much; tertiaries per chest. uniqueOneIn is the party's chance of one unique by its size (Wiki, The Fractured Archive 15434770). The uniques' weights (the Wiki only ranks them: Rondache > Zorya's tome = Horn of Bran > Ascension crossbows > Obligator) are estimates; Orion's rate is the Wiki's 1/750. Aether catalyst (3/148) is left out: the cache has no item by that name.",
     "rolls": 3,
     "bonusChance": 51,
     "bonusFactor": 5,
-    "uniqueChance": 0.04,
+    "uniqueOneIn": { "2": 17, "3": 12.5, "4": 10.5, "5": 9.5, "6": 8.5, "7": 8, "8": 7.5 },
     "uniques": [["rondache", 30], ["zoryas_tome_uncharged", 22], ["tfa_zeal_reward", 22], ["ascension_crossbows", 16], ["obligator_uncharged", 10]],
     "standard": [
       ["battlestaff", 34, 37, 5],

@@ -16,7 +16,12 @@
  * - The loot itself was never seen. It follows the Wiki's chest table (data
  *   fractured-archive.json): three standard rolls (1/51 for five times as much) when no unique,
  *   and tertiaries.
- * Estimates: the unique chance and weights, the unique chest's tile, a player
+ * - The party rolls once for a unique, at a fixed rate for its size (Wiki, The Fractured Archive
+ *   15434770). On OSRS each player's contribution decides whose it is, and deaths lower it.
+ *   Estimate: here every player has the same chance, as the raid counts no contribution.
+ *   Ours: a party that changed size rolls for the smallest it had in a challenge (smallestSize),
+ *   so nobody who was logged out for the fights raises the chance. No source covers that.
+ * Estimates: the uniques' weights, the unique chest's tile, a player
  * opening only their own chest, the chest's item options (as the Tombs of Amascut's), and
  * leftovers going to the bank when a player leaves (the Wiki says the lobby's Loot Wheelbarrow
  * keeps them).
@@ -61,7 +66,9 @@ class VaultRoom extends Raid.Room {
       const chest = this.spawn(named("npc", `tfa_rewards_chest_vault_${slot + 1}_closed`), { x, y, z: 2 }, { scripted: true });
       if (chest) this.chests.set(slot, { npc: chest, open: false });
     });
-    for (const player of this.raid.players) this.loot.set(player.getUsername(), toEntries(rollLoot()));
+    const chance = 1 / this.scaled(LOOT.uniqueOneIn, this.raid.smallestSize ?? this.size);
+    const lucky = Math.random() < chance ? Shared.randomOf(this.raid.players) : null;
+    for (const player of this.raid.players) this.loot.set(player.getUsername(), toEntries(rollLoot(player === lucky)));
     if ([...this.loot.values()].some((loot) => loot.unique)) {
       this.uniqueChest = this.spawn(named("npc", "tfa_unique_chest_vault_closed"), LAYOUT.unique, { scripted: true });
     }
@@ -194,11 +201,11 @@ function weightedPick(rows, weightAt) {
   return rows[rows.length - 1];
 }
 
-/** One player's loot: a unique, or three standard rolls; then the tertiaries and the pet. */
-function rollLoot() {
+/** One player's loot: the party's unique if it is theirs, or three standard rolls; then the tertiaries and the pet. */
+function rollLoot(getsUnique = false) {
   const items = [];
   let unique = null;
-  if (Math.random() < LOOT.uniqueChance) {
+  if (getsUnique) {
     unique = weightedPick(LOOT.uniques, 1)[0];
     items.push([unique, 1]);
   } else {

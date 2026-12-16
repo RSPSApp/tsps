@@ -21,5 +21,6 @@ module.exports = {
     require("./sigils/Death.Sigils")(api);
     require("./sigils/Drops.Sigils")(api);
     require("./sigils/Effects.Sigils")(api);
+    require("./sigils/Activated.Sigils")(api);
   },
 };

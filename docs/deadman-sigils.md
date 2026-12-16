@@ -137,8 +137,9 @@ and differ (Aggression has no damage taken penalty here). `sigils/Effects.Sigils
   Pious Protection 35% less with the matching protection prayer, 5% more with a wrong one.
 - Accuracy (the attack roll): Deft Strikes +30% and Meticulousness +75% against monsters; Adroit 1% per missing hitpoint, 2% at or below 20 hitpoints.
 - Speed: Swashbuckler, Gunslinger, Arcane Swiftness take 1 tick off a melee, ranged or magic attack speed above 4.
+- Activated (`sigils/Activated.Sigils.js`; Activate and Check on the attuned item): Specialised Strikes (12 s, next special 10 energy cheaper, then 10 s cooldown), Porcupine (25 s, 4 damage back to the attacker of each landed hit taken, 1 minute cooldown; the 81+ worlds' figure, 2 on lower ones), Finality (12 s, next special attack accurate, 10 s cooldown). Timed by the wall clock; the cooldown starts when the effect is used up or ends.
 - Not built: the starter sigils' procs, Rigorous Ranger/Meticulous Mage (ammo and rune saving, flat accuracy), Barrows, Fortification (needs the defence bonus, not the roll), Lightbearer
-  (special regeneration), Binding, the activated sigils. Restoration does not tell multi-target hits from single ones. Precision, Rampart, Resilience and Binding have no Annihilation row on the Wiki.
+  (special regeneration), Binding. Restoration does not tell multi-target hits from single ones. Precision, Rampart, Resilience and Binding have no Annihilation row on the Wiki.
 
 ## Coming later
 

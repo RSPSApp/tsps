@@ -257,6 +257,7 @@ export const WORLD_ZONE_BOUNDARIES: Record<WorldZoneTag, Boundary[]> = Object.as
     pvp: [],
     safe: [],
     "multi-combat": [],
+    "singles-plus": [],
     "all-buildings-safe": [],
 });
 

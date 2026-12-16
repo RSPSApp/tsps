@@ -86,7 +86,6 @@
 - **Ghosts:** five uninteractable ghosts (NPC 10474, no name or options), at the middle of where each was seen wandering in the captures. Their wander radius matches the observed spread (3–12 tiles). The Wiki only says "numerous ghosts", so these positions and the count are approximate.
 
 ## Follow-ups
-- singles-plus combat;
 - the Forinthry surge skull icon, and passing the surge on by killing a surged player;
 - the revenant weapons' ether charges;
 - the drop delay: OSRS shows the loot 5 ticks after the death animation, and our NPC death task uses 2.

@@ -50,8 +50,8 @@ function init(api) {
   // Rev 242 retired the tutor ids for named successors in the same places (data/retired-npcs.json).
   // Ranged, Magic, Cooking and Prayer have none; their retired ids are no longer spawned.
   // Rev 243 reuses three of those ids for Farmer Bea (3217, 3218) and a swarm of killer wasps
-  // (3223), so NpcIdentifiers no longer names them; the dialogue index still lists the tutors'
-  // transcripts under them until it is regenerated.
+  // (3223), so NpcIdentifiers no longer names them, and the dialogue index lists Bea's transcripts at
+  // 3218 (the Wiki marks the tutors' old ids hist<id>); their Claim hooks still key on the old ids.
   NPC = {
     MELEE: N.CAPTAIN_HARLAN, RANGED: RETIRED_TUTOR.RANGED, MAGIC: RETIRED_TUTOR.MAGIC,
     COOKING: N.COOKING_TUTOR, CRAFTING: N.CADMUS, FISHING: N.FINLAY,

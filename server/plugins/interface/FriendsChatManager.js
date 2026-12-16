@@ -116,23 +116,6 @@ class FriendsChatManager {
         const owner = accountName(player.getUsername());
         return owner && !this.systemProfiles.has(owner.key) ? this.channels.get(owner.key) : undefined;
     }
-    static recruitBot(owner, bot) {
-        if (!bot.isPlayerBot() || owner.isPlayerBot())
-            return false;
-        if (!owner.getRelations().getFriendsChatChannelName()) {
-            this.gameMessage(owner, "Set up a chat-channel first to recruit bots.");
-            return false;
-        }
-        if (!this.join(owner, owner.getUsername(), true))
-            return false;
-        const relations = owner.getRelations();
-        relations.addFriend(bot.getLongUsername());
-        relations.setFriendRank(bot.getLongUsername(), Math.max(FriendsChatRank.Recruit, relations.getFriendsChatEntryRank(), relations.getFriendRank(bot.getLongUsername())));
-        this.persist(owner);
-        this.refreshOwnedChannel(owner);
-        this.sendSnapshot(owner);
-        return this.join(bot, owner.getUsername(), true);
-    }
     static channels = new Map();
     static membershipByPlayer = new Map();
     static temporaryBans = new Map();

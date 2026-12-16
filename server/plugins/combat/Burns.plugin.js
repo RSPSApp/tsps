@@ -29,9 +29,10 @@ function dead(target) {
   return target.getHitpoints() <= 0 || target.isDyingReturn?.() === true || target.isDyingFunction?.() === true;
 }
 
+/** `attacker` is who gets the credit; a burn from the surroundings (the scalding seas) has none. */
 function applyBurn(event) {
   const { attacker, target, severity = "normal", damage = 10 } = event;
-  if (!target || !attacker || !target.isRegistered() || dead(target) || immune(target, severity)) return;
+  if (!target || !target.isRegistered() || dead(target) || immune(target, severity)) return;
   const now = core.World.getProcessCycle();
   let state = activeBurns.get(target);
   if (state) {
@@ -62,20 +63,21 @@ function applyBurn(event) {
         const cycle = core.World.getProcessCycle();
         state.stacks = state.stacks.filter((stack) => stack.expiresAt >= cycle);
         if (state.stacks.length) {
-          const hit = new core.PendingHit(state.stacks[0].attacker, target, burnMethod, {
+          const credit = state.stacks.find((stack) => stack.attacker)?.attacker;
+          const hit = credit && new core.PendingHit(credit, target, burnMethod, {
             damage: state.stacks.length, delay: 0, rollAccuracy: false, experience: false,
             statusDamage: true, handleAfterHitEffects: false,
           });
           // Keep NPC style reductions, without treating the burn as a fresh attack (Smite,
           // poison, recoil, retaliation, skulling, ammunition and XP must not trigger again).
-          const resolved = target.isNpc() ? target.manipulateHit(hit) : hit;
-          for (const damage of resolved?.getHits() ?? []) {
+          const resolved = hit && target.isNpc() ? target.manipulateHit(hit) : hit;
+          for (const damage of resolved ? resolved.getHits() : [new core.HitDamage(state.stacks.length, core.HitMask.RED)]) {
             if (damage.getDamage() <= 0) continue;
             damage.setSplatTypes(BURN_HITSPLAT, BURN_HITSPLAT);
             let credited = 0;
             for (const stack of state.stacks) {
               if (credited++ >= damage.getDamage()) break;
-              target.getCombat().addDamage(stack.attacker, 1);
+              if (stack.attacker) target.getCombat().addDamage(stack.attacker, 1);
             }
             target.getCombat().getHitQueue().addPendingDamage([damage]);
           }

@@ -122,7 +122,7 @@ function metarialusLine(request) {
 
 /**
  * A tutor's menu again: their talk from its first menu, as a transcript's {{tact|initial}} shows it. A talk with
- * no menu (Metarialus's wail once ghostspeak is off) plays nothing, so the chat ends.
+ * no menu plays nothing, so the chat ends.
  */
 function tutorMenu(player, npc, npcId) {
   player.getDialogueManager().reset();

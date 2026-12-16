@@ -1,0 +1,18 @@
+{
+  "id": "pvp_fighter_solo",
+  "name": "PvP fighter solo",
+  "description": "One bot on PvP fighter: it runs on a new bot, on you or on another player.",
+  "category": "combat",
+  "requires": {
+    "scripts": [
+      "pvp_fighter"
+    ]
+  },
+  "rows": [
+    {
+      "script": "pvp_fighter",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

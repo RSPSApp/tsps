@@ -38,6 +38,12 @@ function protect(kind, request) {
 }
 
 const heatProtect = (request) => protect("desert-heat", request);
+/** Asked without a strike, by the sunbaked seas. */
+const carriesHeatProtection = (request) => {
+  const asked = { player: request.player, protected: false };
+  heatProtect(asked);
+  if (asked.protected) request.found = true;
+};
 const decayProtect = (request) => protect("swamp-decay", request);
 const chillProtect = (request) => protect("chill", request);
 
@@ -57,10 +63,11 @@ module.exports = function attach(api) {
   api.onCustomEvent("slayer:helmet", slayerHelmet);
   api.onCustomEvent("combat:status-apply", immunity);
   api.onCustomEvent("desert-heat:protect", heatProtect);
+  api.onCustomEvent("desert-heat:carries-protection", carriesHeatProtection);
   api.onCustomEvent("swamp-decay:protect", decayProtect);
   api.onCustomEvent("chill:protect", chillProtect);
   // Every rise in hitpoints, natural regeneration too (core Player.setHitpoints).
   api.onCustomEvent("stats:heal", heal);
 };
 
-Object.assign(module.exports, { slayerHelmet, immunity, heatProtect, decayProtect, chillProtect, heal });
+Object.assign(module.exports, { slayerHelmet, immunity, heatProtect, carriesHeatProtection, decayProtect, chillProtect, heal });

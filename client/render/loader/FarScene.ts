@@ -104,27 +104,49 @@ export function addFarTerrainChunk(buffer: SceneBuffer, scene: Scene, level: num
             // Preserve the compact renderer's existing vertex ordering and UV metadata.
             const vertex = (v: Vertex) => buffer.vertexBuf.addVertex(v.x + offset, v.y, v.z + offset, v.hsl, 255, -recipe / 64, 0, -1);
             const indices = ring.map(vertex), centerIndex = vertex(center);
-            for (let i = 0; i < indices.length; i++) buffer.indices.push(centerIndex, indices[i], indices[(i + 1) % indices.length]);
+            for (let i = 0; i < indices.length; i++) buffer.indices.push3(centerIndex, indices[i], indices[(i + 1) % indices.length]);
         }
     }
 }
 
 function isClosedMesh(model: Model): boolean {
     // Weld by position for this check; cache meshes may split a shared vertex for colour/UVs.
-    const positions = Array.from({ length: model.verticesCount }, (_, i) =>
-        `${model.verticesX[i]}:${model.verticesY[i]}:${model.verticesZ[i]}`);
-    const edges = new Map<string, number>();
+    // Integer ids and one sorted edge array instead of "x:y:z" strings per vertex and edge: those
+    // strings were a large share of the garbage a map square's build made.
+    const xs = model.verticesX, ys = model.verticesY, zs = model.verticesZ;
+    const order = new Int32Array(model.verticesCount);
+    for (let i = 0; i < order.length; i++) order[i] = i;
+    order.sort((a, b) => xs[a] - xs[b] || ys[a] - ys[b] || zs[a] - zs[b]);
+    const ids = new Int32Array(order.length);
+    let unique = 0;
+    for (let k = 0; k < order.length; k++) {
+        const v = order[k], p = order[k - 1];
+        if (k > 0 && (xs[v] !== xs[p] || ys[v] !== ys[p] || zs[v] !== zs[p])) unique++;
+        ids[v] = unique;
+    }
+    unique++;
+    const edges = new Float64Array(model.faceCount * 3);
+    let count = 0;
+    const edge = (a: number, b: number) => {
+        if (a !== b) edges[count++] = a < b ? a * unique + b : b * unique + a;
+    };
     for (let f = 0; f < model.faceCount; f++) {
         if (model.faceColors3[f] === -2) continue;
-        const face = [model.indices1[f], model.indices2[f], model.indices3[f]];
-        for (let e = 0; e < 3; e++) {
-            const a = positions[face[e]], b = positions[face[(e + 1) % 3]];
-            if (a === b) continue;
-            const key = a < b ? `${a}|${b}` : `${b}|${a}`;
-            edges.set(key, (edges.get(key) ?? 0) + 1);
-        }
+        const a = ids[model.indices1[f]], b = ids[model.indices2[f]], c = ids[model.indices3[f]];
+        edge(a, b);
+        edge(b, c);
+        edge(c, a);
     }
-    return edges.size > 0 && Array.from(edges.values()).every(count => count === 2);
+    if (count === 0) return false;
+    // Closed: every edge is shared by exactly two faces.
+    const sorted = edges.subarray(0, count).sort();
+    for (let i = 0; i < count;) {
+        let j = i + 1;
+        while (j < count && sorted[j] === sorted[i]) j++;
+        if (j - i !== 2) return false;
+        i = j;
+    }
+    return true;
 }
 
 /** Only cluster closed, un-contoured props. Open scenery often stitches to another model. */

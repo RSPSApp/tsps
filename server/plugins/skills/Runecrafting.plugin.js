@@ -28,6 +28,7 @@ const BloodEssence = require("./runecrafting/BloodEssence.Runecrafting");
 const Extracts = require("./runecrafting/Extracts.Runecrafting");
 const DarkEssence = require("./runecrafting/DarkEssence.Runecrafting");
 const BarkArmour = require("./runecrafting/BarkArmour.Runecrafting");
+const { actionExperience } = require("./SkillActions");
 let RUINS;
 /** The exit portal's sound (synth 200). */
 const EXIT_PORTAL_SOUND = 200;
@@ -490,7 +491,7 @@ function craftOurania(player) {
   Sounds.sendSound(player, Sound.CRAFT_RUNES);
   spam(player, OURANIA_CRAFT_MESSAGE);
   if (diary) spam(player, OURANIA_DIARY_MESSAGE);
-  player.getSkillManager().addExperiences(Skill.RUNECRAFTING, xp);
+  player.getSkillManager().addExperiences(Skill.RUNECRAFTING, actionExperience(pluginApi, player, "RUNECRAFTING", null, xp));
   // The rift guardian rolls per essence at the altar's own base; each rune is reported for its colour.
   for (const [rune, { essence, runeAmount, essenceIds, bonus }] of crafted) {
     pluginApi.emitCustomEvent("runecrafting:success", {
@@ -630,12 +631,14 @@ function handleCraftRunes(event) {
   }
 
   let craftedEssence = 0;
+  let ordinaryEssence = 0;
   const craftedEssenceIds = [];
   if (plan.length > 0) Extracts.take(inventory, extracts, true);
   for (const { essenceId, count, output } of plan) {
     takeEssence(inventory, essenceId, count, true);
     inventory.addItem(output);
     craftedEssence += count;
+    if (essenceId === ItemIdentifiers.RUNE_ESSENCE || essenceId === ItemIdentifiers.PURE_ESSENCE) ordinaryEssence += count;
     craftedXp += count * (runeData.essenceXp?.[essenceId]
       ?? (essenceId === ItemIdentifiers.DAEYALT_ESSENCE ? runeData.xp * DAEYALT_XP_SCALE : runeData.xp));
     craftedEssenceIds.push(essenceId);
@@ -646,9 +649,8 @@ function handleCraftRunes(event) {
     player.performGraphic(CRAFT_RUNES_GRAPHIC);
     player.performAnimation(CRAFT_RUNES_ANIMATION);
     Sounds.sendSound(player, Sound.CRAFT_RUNES);
-    player
-      .getSkillManager()
-      .addExperiences(Skill.RUNECRAFTING, craftedXp);
+    const xp = actionExperience(pluginApi, player, "RUNECRAFTING", runeData.runeId, craftedXp);
+    player.getSkillManager().addExperiences(Skill.RUNECRAFTING, xp);
     // The rift guardian rolls per essence (Wiki).
     pluginApi.emitCustomEvent("runecrafting:success", {
       player,
@@ -659,12 +661,12 @@ function handleCraftRunes(event) {
       amountPerEssence,
       runeAmount: craftedEssence * amountPerEssence + bonusRunes + extracts.runes,
       bonusRunes,
+      ordinaryEssence: player.__gotrTrip ? 0 : ordinaryEssence,
       extractRunes: extracts.runes,
       source: "altar",
       altarId: event.objectId,
       objectId: event.objectId,
       essenceIds: craftedEssenceIds,
-      altarId: event.objectId,
     });
     reportDaeyalt(player, craftedEssenceIds);
     if (event.objectId === ObjectIdentifiers.BLOOD_ALTAR) player.setAttribute(KOUREND_BLOOD_CRAFTED_ATTRIBUTE, 1);

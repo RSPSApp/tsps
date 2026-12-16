@@ -118,6 +118,35 @@ test('public chat is sentence-cased overhead and in the chatbox', () => {
   }
 });
 
+// "<" and ">" go out as <lt> and <gt>, which the fonts draw literally. A raw "<" would start a
+// tag ("<img=1>" would draw a crown), and stripping them lost what was typed (#780).
+test('brackets in public chat are escaped, not stripped, after the 80-character cut', () => {
+  const nearby = World.getNearbyPlayersForUpdate;
+  World.getNearbyPlayersForUpdate = () => [];
+  try {
+    const speaker = listener('Bob', 7, []);
+    const hears = listener('Alice', 8, []);
+    speaker.player.getLocalPlayers = () => [hears.player];
+    ChatPacketListener.handleText(speaker.player, 'i <3 you <img=1> -> ok');
+    const text = 'I <lt>3 you <lt>img=1<gt> -<gt> ok';
+    assert.deepEqual(speaker.frames, [['overhead', text], [2, 'Bob', text]]);
+    assert.deepEqual(hears.frames, [[2, 'Bob', text]]);
+
+    const long = listener('Carol', 9, []);
+    ChatPacketListener.handleText(long.player, '<'.repeat(85));
+    assert.deepEqual(long.frames[0], ['overhead', '<lt>'.repeat(80)], 'cut at 80 typed characters, then escaped');
+
+    // The filter still reads the words without brackets: one can't split a blocked word.
+    const split = listener('Dave', 10, []);
+    const told = [];
+    split.player.sendMessage = (message) => told.push(message);
+    ChatPacketListener.handleText(split.player, 'visit site.c<o>m');
+    assert.deepEqual([split.frames, told], [[], ['Your message did not make it past the filter.']]);
+  } finally {
+    World.getNearbyPlayersForUpdate = nearby;
+  }
+});
+
 // "red:wave:" and the pattern colours: colour (0-20) and effect (0-5) follow the text, then a
 // pattern's colour - 12 indices for colours 13-20. Builds that send none decode as before.
 const styledChatPacket = (kind, text, style) => {

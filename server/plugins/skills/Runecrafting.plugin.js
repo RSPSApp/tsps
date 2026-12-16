@@ -324,6 +324,16 @@ function initialize(api) {
   ]);
 }
 
+/**
+ * What content multiplies a craft's runes by ("runecrafting:rune-multiplier" { player, runeId, altarId, multiplier },
+ * a Deadman charm). 1 with no listener; only a whole number of at least 1 counts.
+ */
+function craftMultiplier(player, runeId, altarId) {
+  const request = { player, runeId, altarId, multiplier: 1 };
+  pluginApi.emitCustomEvent("runecrafting:rune-multiplier", request);
+  return Number.isInteger(request.multiplier) && request.multiplier >= 1 ? request.multiplier : 1;
+}
+
 function runeMultiplier(level, runeData) {
   let amount = 1;
   for (const [requiredLevel, multiplier] of runeData.multiplier) {
@@ -453,7 +463,7 @@ function craftOurania(player) {
     while (preview.contains(essence.id)) {
       preview.deleted(essence.id, 1, false);
       const rune = rollOuraniaRune(weights);
-      const amount = diary && Math.random() * 100 < rune.extraChance ? 2 : 1;
+      const amount = (diary && Math.random() * 100 < rune.extraChance ? 2 : 1) * craftMultiplier(player, rune.runeId, OURANIA_ALTAR);
       const output = new Item(rune.runeId, amount);
       if (preview.getAddableAmount(output) < amount) {
         inventory.full();
@@ -599,7 +609,7 @@ function handleCraftRunes(event) {
     return true;
   }
 
-  const amountPerEssence = runeMultiplier(level, runeData);
+  const amountPerEssence = runeMultiplier(level, runeData) * craftMultiplier(player, runeData.runeId, event.objectId);
   let craftedXp = 0;
   const inventory = player.getInventory();
   const preview = new pluginApi.core.Inventory(player).setItems(inventory.getCopiedItems());

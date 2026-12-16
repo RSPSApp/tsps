@@ -45,7 +45,7 @@ test("bot scripts require only other bot scripts, the SDK and Node built-ins", (
 
 // One script = one player's brain: a script gets its `sdk` and `sdk.admin` from the runtime and
 // never builds one, so it cannot act as another player. Of the SDK it may import only what builds
-// scripts and reads (no PlayerSDK or ClientRules constructor, no hostServer, no runtime).
+// scripts and reads (no PlayerSDK or ClientQueries constructor, no hostServer, no runtime).
 const SCRIPT_SDK_MODULES = new Set(["Data.PlayerSdk", "Handles.PlayerSdk", "Reads.PlayerSdk", "Movement.PlayerSdk", "Script.PlayerSdk", "Turn.PlayerSdk"]);
 
 test("a script imports only the SDK's script surface, never a way to build another player's SDK or server", () => {
@@ -59,7 +59,7 @@ test("a script imports only the SDK's script surface, never a way to build anoth
       const name = path.basename(target).replace(/\.js$/, "");
       if (!SCRIPT_SDK_MODULES.has(name)) offenders.push(`${path.relative(SERVER, file)}: ${match[1]}`);
     }
-    for (const forbidden of [/\bnew\s+(PlayerSDK|ClientRules)\b/, /\bhostServer\b/, /\bplayerServer\b/, /\bactor\s*:\s*["']any["']/]) {
+    for (const forbidden of [/\bnew\s+(PlayerSDK|ClientQueries)\b/, /\bhostServer\b/, /\bplayerServer\b/, /\bactor\s*:\s*["']any["']/]) {
       if (forbidden.test(source.replace(/\/\/.*$/gm, ""))) offenders.push(`${path.relative(SERVER, file)}: ${forbidden}`);
     }
   }
@@ -106,17 +106,17 @@ test("a script's SDK has no sdk.admin and no sdk.server; its reads are sdk's own
   assert.equal(typeof sdk.self, "function");
   const human = { isPlayerBot: () => false, getUsername: () => "human", getPacketSender: () => ({}) };
   const humanSdk = new PlayerSDK({ core: fakeCore(human), username: "human", owner: human, allowAnyPlayer: true });
-  const { ClientRules } = require("../plugins/player-sdk/Rules.PlayerSdk");
-  assert.equal(ClientRules.playerOf(humanSdk.self()), human, "a script works the same on your own player");
+  const { ClientQueries } = require("../plugins/player-sdk/Queries.PlayerSdk");
+  assert.equal(ClientQueries.playerOf(humanSdk.self()), human, "a script works the same on your own player");
 });
 
 // One script = one player's brain: a script reads anything, but acts only on its own player.
 test("a script's own-player server acts on its own player and throws on any other", () => {
   const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
-  const { PLAYER_ACTIONS } = require("../plugins/player-sdk/Rules.PlayerSdk");
+  const { PLAYER_ACTIONS } = require("../plugins/player-sdk/Queries.PlayerSdk");
   const other = { isPlayerBot: () => true, getUsername: () => "other", isRegistered: () => true, getPacketSender: () => ({}) };
-  const { rulesOf } = require("../plugins/player-sdk/Sdk.PlayerSdk");
-  const sdk = { admin: rulesOf(new PlayerSDK({ core: fakeCore(botPlayer), username: "bot", owner: botPlayer, allowAnyPlayer: true })) };
+  const { queriesOf } = require("../plugins/player-sdk/Sdk.PlayerSdk");
+  const sdk = { admin: queriesOf(new PlayerSDK({ core: fakeCore(botPlayer), username: "bot", owner: botPlayer, allowAnyPlayer: true })) };
   assert.ok(PLAYER_ACTIONS.includes("forceChat") && PLAYER_ACTIONS.includes("setAttribute") && PLAYER_ACTIONS.includes("client"));
   assert.ok(!PLAYER_ACTIONS.includes("setup"), "account setup is not a script action: it is the plan's");
   assert.throws(() => sdk.admin.setup(botPlayer, { inventory: [] }), /plays as a player does/);
@@ -128,10 +128,10 @@ test("a script's own-player server acts on its own player and throws on any othe
 });
 
 test("world-level code reads through worldServer() and never acts; the host and the MCP act on anyone", () => {
-  const { ClientRules, PLAYER_ACTIONS } = require("../plugins/player-sdk/Rules.PlayerSdk");
+  const { ClientQueries, PLAYER_ACTIONS } = require("../plugins/player-sdk/Queries.PlayerSdk");
   // worldServer() and hostServer() are these, over the bound core.
-  const world = new ClientRules(fakeCore(botPlayer), null, null, { actor: "world" });
-  const host = new ClientRules(fakeCore(botPlayer), null, null, { actor: "any" });
+  const world = new ClientQueries(fakeCore(botPlayer), null, null, { actor: "world" });
+  const host = new ClientQueries(fakeCore(botPlayer), null, null, { actor: "any" });
   for (const action of PLAYER_ACTIONS) {
     assert.throws(() => world[action](botPlayer), /world-level code only reads|plays as a player does/, action);
     assert.equal(Object.hasOwn(host, action), false, `${action}: the host's server is not wrapped`);
@@ -183,9 +183,9 @@ test("sandboxed code sees neither sdk.admin nor sdk.data", () => {
 });
 
 test("sdk.admin.ask hands other plugins game entities, and their answers come back to the script", () => {
-  const { ClientRules } = require("../plugins/player-sdk/Rules.PlayerSdk");
+  const { ClientQueries } = require("../plugins/player-sdk/Queries.PlayerSdk");
   const entity = { isPlayer: () => true, getIndex: () => 1, getUsername: () => "bot", getLocation: () => ({ x: 1 }) };
-  const handle = ClientRules.handleOf(entity);
+  const handle = ClientQueries.handleOf(entity);
   let seen = null;
   const core = { PluginManager: { emitCustomEvent: (name, payload) => {
     seen = payload.player;
@@ -193,7 +193,7 @@ test("sdk.admin.ask hands other plugins game entities, and their answers come ba
     payload.also = payload.player;
   } } };
   const request = { player: handle, result: null };
-  const answer = new ClientRules(core).ask("some:event", request);
+  const answer = new ClientQueries(core).ask("some:event", request);
   assert.equal(seen, entity, "the other plugin gets the game entity");
   assert.equal(answer, request, "the script's own payload carries the answer");
   assert.deepEqual(request.result, { handled: true });
@@ -258,7 +258,7 @@ test("every plugin file under plugins/bots sits where the plugin loader looks (P
 });
 
 test("no plan logic in sdk.* or sdk.admin: they never require the plan engine nor deploy, arm or log bots in", () => {
-  for (const name of ["Sdk.PlayerSdk.js", "Rules.PlayerSdk.js", "Handles.PlayerSdk.js", "PlayerActions.PlayerSdk.js"]) {
+  for (const name of ["Sdk.PlayerSdk.js", "Queries.PlayerSdk.js", "Handles.PlayerSdk.js", "PlayerActions.PlayerSdk.js"]) {
     const file = path.join(SDK, name);
     if (!fs.existsSync(file)) continue;
     const code = fs.readFileSync(file, "utf8").replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");

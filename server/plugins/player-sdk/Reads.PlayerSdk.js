@@ -11,10 +11,10 @@
 //                 `planView()` in Handles) reads them, to write the **briefing**: the parameter the plan hands a
 //                 script, kept current while it runs (`liveParams`). That is the way insider knowledge reaches a
 //                 script: as an argument, never as a read.
-//   everything else on ClientRules (setup, spawning, admin, own-player hacks) is `sdk.admin`, for the
+//   everything else on ClientQueries (setup, spawning, admin, own-player hacks) is `sdk.admin`, for the
 //                 agent MCP's code alone.
 //
-// tests/player-sdk-surface.test.cjs fails when a ClientRules method is in none of these lists.
+// tests/player-sdk-surface.test.cjs fails when a ClientQueries method is in none of these lists.
 
 // The test for every entry: could a player get this by looking at the screen, or by asking another player? Borderline
 // reads are restricted (a bot that knows slightly less is still a fair test; one that knows slightly more hides problems).

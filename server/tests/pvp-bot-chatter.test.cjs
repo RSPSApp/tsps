@@ -626,7 +626,7 @@ for (const [name, seenBy, canEngage, taunts] of [
     const { World } = require('../dist/game/World');
     t.mock.method(World, 'getNearbyPlayersForUpdate', () => [bot, human, victim]);
     DamageMemory.reset();
-    const { ClientRules: Seen } = require('../plugins/player-sdk/Rules.PlayerSdk');
+    const { ClientQueries: Seen } = require('../plugins/player-sdk/Queries.PlayerSdk');
     for (const attacker of seenBy) DamageMemory.note('victim', attacker, Date.now(), Seen.handleOf(attacker === 'bot' ? bot : human));
     const state = { pvp: {}, autonomy: { allowedAutonomousModes: ['pvp'] } };
     const policy = new AvengeOpponentPolicy({
@@ -636,7 +636,7 @@ for (const [name, seenBy, canEngage, taunts] of [
     const engage = t.mock.method(policy, 'engageImmediately', () => canEngage);
     const lines = [];
     t.mock.method(bot, 'forceChat', line => lines.push(line));
-    const { ClientRules: Handles, playerServer } = require('../plugins/player-sdk/Rules.PlayerSdk');
+    const { ClientQueries: Handles, playerServer } = require('../plugins/player-sdk/Queries.PlayerSdk');
     asTurn(playerServer(bot), () => policy.handle({ killer: Handles.handleOf(human), victim: Handles.handleOf(victim), nowMs: 1000 }));
     assert.equal(engage.mock.callCount(), 0, 'nothing happens outside the bot\'s turn');
     const { runOwnTurn } = require('../plugins/bots/bot-scripts/BotState.BotScripts');

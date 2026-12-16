@@ -10,7 +10,7 @@
 // Dependencies point one way: actions use queries, reads and writes; queries use only reads (and other queries); a write
 // sends exactly one client message; a read reads packets, the cache and the map, or the script's own notes.
 //
-// The methods are implemented in Sdk.PlayerSdk.js (PlayerSDK), Rules.PlayerSdk.js (the query engine behind the client reads)
+// The methods are implemented in Sdk.PlayerSdk.js (PlayerSDK), Queries.PlayerSdk.js (the query engine behind the client reads)
 // and PlayerActions.PlayerSdk.js; this file only says which group each belongs to and builds the namespaces from the lists
 // that classify them (Reads.PlayerSdk.js).
 

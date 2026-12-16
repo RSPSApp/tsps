@@ -342,7 +342,7 @@ function stopPlan({ id }) {
 
 /** Once the world is up: running plans' kept rows stay full and each run's trigger runs (sdk.plan.start). */
 function startKeeper() {
-  const { worldServer } = require("../player-sdk/Rules.PlayerSdk");
+  const { worldServer } = require("../player-sdk/Queries.PlayerSdk");
   return Plan.start(worldServer());
 }
 

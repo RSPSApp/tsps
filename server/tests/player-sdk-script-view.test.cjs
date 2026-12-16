@@ -6,9 +6,9 @@ const assert = require("node:assert/strict");
 const { scriptView } = require("../plugins/player-sdk/Script.PlayerSdk");
 
 test("a script's sdk view hides the server's player, core, owner and rules", () => {
-  const sdk = { allowAnyPlayer: true, core: {}, owner: {}, rules: {}, player() { return {}; }, read: { tick: () => 7 }, write: {}, queries: {}, actions: {} };
+  const sdk = { allowAnyPlayer: true, core: {}, owner: {}, queryEngine: {}, player() { return {}; }, read: { tick: () => 7 }, write: {}, queries: {}, actions: {} };
   const view = scriptView(sdk);
-  for (const name of ["player", "core", "owner", "rules"]) assert.throws(() => view[name], /not part of what a client sees/);
+  for (const name of ["player", "core", "owner", "queryEngine"]) assert.throws(() => view[name], /not part of what a client sees/);
   assert.equal(view.read.tick(), 7, "the group's own methods still run");
   assert.deepEqual(Object.keys(view.write), []);
 });

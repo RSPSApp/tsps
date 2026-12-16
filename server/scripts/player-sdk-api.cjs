@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Writes plugins/player-sdk/API.md, the player SDK's method reference, from the source of its two
-// layers (PlayerActions.PlayerSdk.js, Sdk.PlayerSdk.js) and the bot-only sdk.admin (Rules.PlayerSdk.js): every public method, its signature and
+// layers (PlayerActions.PlayerSdk.js, Sdk.PlayerSdk.js) and the bot-only sdk.admin (Queries.PlayerSdk.js): every public method, its signature and
 // the comment above it, grouped by the sections the source marks. rs-sdk keeps its API.md the same
 // way. `--check` fails when the file is out of date (tests/player-sdk-api.test.cjs runs it).
 //
@@ -17,13 +17,13 @@ const LAYERS = [
   { file: "PlayerActions.PlayerSdk.js", title: "actions: PlayerActions (whole actions)", className: "PlayerActions" },
   { file: "Sdk.PlayerSdk.js", title: "sdk: PlayerSDK (reads, single clicks, waits)", className: "PlayerSDK" },
   {
-    file: "Rules.PlayerSdk.js", title: "sdk.admin: server facts and actions (bot-only)", className: "ClientRules",
+    file: "Queries.PlayerSdk.js", title: "sdk.admin: server facts and actions (bot-only)", className: "ClientQueries",
     intro: [
       "A bot script's SDK has `sdk.admin` (the bot-script runtime grants it, on its own player only). Code the agent MCP runs",
       "(`execute_code`, `interject`, drafts) has it on any player. The MCP's player tools, sdk:create and sandboxed code get a",
       "client's SDK, where reading `sdk.admin` throws.",
       "Reads take any player or NPC; actions that change the game are a bot's own account setup",
-      "(a kit, a spawn). Everything a bot does in the game still goes through `sdk.send*` clicks.",
+      "(a kit, a spawn). Everything a bot does in the game still goes through `sdk.write.*` clicks.",
     ],
   },
 ];
@@ -88,27 +88,33 @@ const KINDS = [
   ["click", "Clicks", "Raw writes: one message a client sends (`sdk.send*`). The return value means sent, not done."],
   ["routine", "Routines", "Derived writes: clicks and waits composed (`actions.*`, `sdk.wait*`). They return what happened, checked in the game."],
 ];
-const PATH_RULES = new Set(["findPath", "sendFindPath", "planTravel", "planSail", "isDoorTemporarilyBlocked"]);
-const ROUTINES_IN_SDK = new Set(["clickTransport", "blockDoorTemporarily", "checkpoint", "sendWait"]);
+const Groups = require("../plugins/player-sdk/Groups.PlayerSdk");
+// The kind of a method is its group: read, write (click), queries (rule) or actions (routine); the name is `sdk.<group>.<as>`.
+const GROUP_OF_KIND = { read: "read", click: "write", rule: "queries", routine: "actions" };
+const KIND_OF_GROUP = { read: "read", write: "click", queries: "rule", actions: "routine" };
 
 function sourceOf(name) {
   for (const [source, names] of Object.entries(READ_SOURCES)) if (names.includes(name)) return source;
   return null;
 }
 
-/** The kind (and a read's source) of a method of the client layer (PlayerSDK). */
+/** The kind (and a read's source) of a method of the client layer (PlayerSDK), from where Groups puts it. */
 function sdkKind(name) {
-  if (PATH_RULES.has(name)) return { kind: "rule" };
-  if (ROUTINES_IN_SDK.has(name) || /^wait/.test(name)) return { kind: "routine" };
-  if (name === "send" || /^send/.test(name) || /^click(Dialog|Interface)/.test(name)) return { kind: "click" };
-  if (/^(take)/.test(name)) return { kind: "read", source: "own" };
-  return { kind: "read", source: "packets" };
+  const where = Groups.classify(name);
+  if (!where) return { kind: "read", source: "own" };
+  const kind = KIND_OF_GROUP[where.group];
+  if (kind !== "read") return { kind };
+  return { kind, source: sourceOf(name) === "rule" ? null : sourceOf(name) ?? (/^take/.test(name) ? "own" : "packets") };
 }
 
 function classified() {
   const items = [];
-  const add = (layer, section, method, kind, source) => items.push({ layer, section, ...method, kind, source });
   const nameOf = (method) => method.signature.replace(/\(.*/, "").replace(/^(static |async )+/, "");
+  const add = (layer, section, method, kind, source) => {
+    const flat = nameOf(method);
+    const where = layer === "actions" ? { group: "actions", as: flat } : Groups.classify(flat) ?? { group: "read", as: flat };
+    items.push({ layer, section, ...method, kind, source, group: where.group, as: where.as });
+  };
   for (const section of methodsOf(LAYERS[0])) for (const method of section.methods) add("actions", section.title, method, "routine");
   for (const section of methodsOf(LAYERS[1])) {
     for (const method of section.methods) {
@@ -125,12 +131,26 @@ function classified() {
       add("sdk", section.title, method, source === "rule" ? "rule" : "read", source === "rule" ? null : source);
     }
   }
-  return { items, admin };
+  // Two flat names can share one grouped name (sendSay and say are both sdk.write.say): list it once.
+  const seen = new Set();
+  const unique = items.filter((item) => {
+    const key = `${item.group}.${item.as}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return { items: unique, admin };
 }
 
-const PREFIX = { actions: "actions.", sdk: "sdk." };
-/** `async walkTo(...)` shown as `async actions.walkTo(...)`. */
-const shown = (layer, signature) => signature.replace(/^((?:static |async )*)/, `$1${PREFIX[layer]}`);
+/** `async walkTo(...)` shown as `async sdk.actions.walkTo(...)`: the group and the name inside it. */
+const shown = (item) => item.signature.replace(/^((?:static |async )*)\w+/, `$1sdk.${item.group}.${item.as}`);
+
+const GROUPS = [
+  ["read", "sdk.read.*: reads", "Raw reads: what the server sent the client (packets), what the cache and map say (static), or the script's own notes. Each carries its source. Calls no write."],
+  ["queries", "sdk.queries.*: queries", "Derived reads: what a player works out from reads and the game's rules (can I attack, what is the best tool, a route). Calls only reads and other queries."],
+  ["write", "sdk.write.*: writes", "Raw writes: one message a client sends. The return value means sent, not done."],
+  ["actions", "sdk.actions.*: actions", "Derived writes: writes and waits composed, using queries and reads. They return what happened, checked in the game."],
+];
 
 function render() {
   const out = [
@@ -139,50 +159,47 @@ function render() {
     "> Generated from the source by `node scripts/player-sdk-api.cjs`. Do not edit by hand;",
     "> `--check` (run by tests/player-sdk-api.test.cjs) fails when it is out of date.",
     "> **`sdk` is only what a client can see and control; anything a player could not know or do is the plan's (`sdk.plan`).**",
-    "> How the SDK works, and what each layer is for: [docs/player-sdk.md](../../docs/player-sdk.md).",
+    "> How the SDK works, and what each group is for: [docs/player-sdk.md](../../docs/player-sdk.md).",
     "",
-    "Every method fits one of four kinds:",
+    "Every method lives in one of four groups on `sdk`:",
     "",
     "| | Reads (what is) | Writes (what is done) |",
     "|---|---|---|",
-    "| **Raw** (what the client has or does) | **Reads**: the packets the server sent, the cache and map, the script's own notes | **Clicks**: one client message |",
-    "| **Derived** (composed) | **Rules**: reads plus the game's rules | **Routines**: clicks and waits composed |",
+    "| **Raw** (what the client has or does) | **`sdk.read.*`**: the packets the server sent, the cache and map, the script's own notes | **`sdk.write.*`**: one client message each |",
+    "| **Derived** (composed) | **`sdk.queries.*`**: reads plus the game's rules | **`sdk.actions.*`**: writes and waits composed |",
     "",
+    "Dependencies point one way: actions use queries, reads and writes; queries use only reads; a write sends exactly one client message.",
     "A read's **source** is where its data comes from: `packets` (what the server sent this client), `static` (cache, map, wiki",
-    "knowledge), `own` (the script's own notes and client), or `server` (**migration debt**: a live read of a server object, guarded",
-    "but not yet built on packets; this list only shrinks). `async` methods must be awaited.",
+    "knowledge) or `own` (the script's own notes and client). There is no `server` source. `async` methods must be awaited.",
     "",
   ];
   const { items, admin } = classified();
-  for (const [kind, title, blurb] of KINDS) {
-    const of = items.filter((item) => item.kind === kind);
+  for (const [group, title, blurb] of GROUPS) {
+    const of = items.filter((item) => item.group === group);
     out.push(`## ${title}`, "", blurb, "");
-    if (kind === "read") {
-      for (const source of ["packets", "static", "own", "server"]) {
-        const group = of.filter((item) => item.source === source);
-        if (!group.length) continue;
-        out.push(`### Source: ${source}${source === "server" ? " (debt, only shrinks)" : ""}`, "", "| Signature | Description |", "|---|---|");
-        for (const item of group) out.push(`| \`${cell(shown(item.layer, item.signature))}\` | ${cell(item.description)} |`);
+    if (group === "read") {
+      for (const source of ["packets", "static", "own"]) {
+        const rows = of.filter((item) => item.source === source);
+        if (!rows.length) continue;
+        out.push(`### Source: ${source}`, "", "| Signature | Description |", "|---|---|");
+        for (const item of rows) out.push(`| \`${cell(shown(item))}\` | ${cell(item.description)} |`);
         out.push("");
       }
       continue;
     }
-    for (const layer of ["sdk", "actions"]) {
-      const group = of.filter((item) => item.layer === layer);
-      if (!group.length) continue;
-      // The actions layer keeps its own sections (getting about, banks...); the sdk layer's sections are mixed, so one table.
-      const titles = layer === "actions" ? [...new Set(group.map((item) => item.section))] : [null];
-      for (const sectionTitle of titles) {
-        out.push(`### ${PREFIX[layer]}*${sectionTitle ? ` ${sectionTitle}` : ""}`, "", "| Signature | Description |", "|---|---|");
-        for (const item of group.filter((each) => sectionTitle === null || each.section === sectionTitle)) {
-          out.push(`| \`${cell(shown(layer, item.signature))}\` | ${cell(item.description)} |`);
-        }
-        out.push("");
+    // The actions keep their own sections (getting about, banks...); the other groups' sections are mixed, so one table.
+    const sectionOf = (item) => (item.layer === "sdk" ? "Waits and composed clicks (the SDK's own)" : item.section);
+    const titles = group === "actions" ? [...new Set(of.map(sectionOf))] : [null];
+    for (const sectionTitle of titles) {
+      out.push(`### sdk.${group}.*${sectionTitle ? ` ${sectionTitle}` : ""}`, "", "| Signature | Description |", "|---|---|");
+      for (const item of of.filter((each) => sectionTitle === null || sectionOf(each) === sectionTitle)) {
+        out.push(`| \`${cell(shown(item))}\` | ${cell(item.description)} |`);
       }
+      out.push("");
     }
   }
-  const unclassified = items.filter((item) => !item.kind);
-  out.push("## Unclassified", "", unclassified.length ? unclassified.map((item) => `- \`${item.signature}\``).join("\n") : "_Nothing: every method fits the framework._", "");
+  const unclassified = items.filter((item) => !item.kind || !item.group);
+  out.push("## Unclassified", "", unclassified.length ? unclassified.map((item) => `- \`${item.signature}\``).join("\n") : "_Nothing: every method fits a group._", "");
   const layer = LAYERS[2];
   out.push("## sdk.admin: server facts and actions (agent MCP only; a script never has it)", "", ...(layer.intro ?? []), "");
   for (const sectionTitle of [...new Set(admin.map((item) => item.section))]) {

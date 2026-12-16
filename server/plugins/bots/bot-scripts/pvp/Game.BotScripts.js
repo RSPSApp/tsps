@@ -1,7 +1,7 @@
 "use strict";
 
 // The PvP engine's one line to the game: the player SDK's server facts and actions (sdk,
-// plugins/player-sdk/Rules.PlayerSdk.js), bound once by the pvp_fighter script. Every module of the
+// plugins/player-sdk/Queries.PlayerSdk.js), bound once by the pvp_fighter script. Every module of the
 // engine asks `server()`; none requires the game or the bots runtime, only the SDK.
 
 const { turnView } = require("../../../player-sdk/Handles.PlayerSdk");

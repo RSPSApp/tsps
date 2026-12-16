@@ -82,7 +82,12 @@ test("every sdk method fits the framework: a read (with its source), a rule, a c
   const { items, admin } = classified();
   assert.deepEqual(items.filter((item) => !["read", "rule", "click", "routine"].includes(item.kind)), [], "Unclassified methods");
   for (const item of items.filter((each) => each.kind === "read")) assert.ok(item.source, `${item.signature} is a read without a source`);
-  const listed = new Set(items.map((item) => item.signature.replace(/\(.*/, "").replace(/^(static |async )+/, "")));
+  const listedGrouped = new Set(items.map((item) => `${item.group}.${item.as}`));
+  const Groups = require("../plugins/player-sdk/Groups.PlayerSdk");
+  const flat = Groups.flatNames(PlayerSDK, PlayerActions);
+  // A flat name is listed when its grouped name is (sendSay and say are both sdk.write.say).
+  const listed = new Set([...flat].filter(([, grouped]) => listedGrouped.has(grouped)).map(([name]) => name));
+  for (const item of items) listed.add(item.signature.replace(/\(.*/, "").replace(/^(static |async )+/, ""));
   assert.deepEqual(CLIENT_READS.filter((name) => !listed.has(name)), [], "a client read is missing from the reference");
   assert.deepEqual(admin.filter((item) => CLIENT_READS.includes(item.signature.replace(/\(.*/, ""))), [], "a client read listed as admin");
   const sdkMethods = Object.getOwnPropertyNames(PlayerSDK.prototype).filter((name) => name !== "constructor" && !name.startsWith("#"));

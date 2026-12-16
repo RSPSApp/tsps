@@ -8,7 +8,7 @@
 const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
 const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
 const { Wilderness } = require("../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
-const { ATTR_BOT_OWNER } = require("../player-sdk/Rules.PlayerSdk");
+const { ATTR_BOT_OWNER } = require("../player-sdk/Queries.PlayerSdk");
 const LootKeys = require("../items/LootKeys.plugin");
 const Presets = require("../modes/pvp/Presets.PvpMode");
 

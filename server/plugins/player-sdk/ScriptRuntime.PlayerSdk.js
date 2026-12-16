@@ -148,8 +148,8 @@ function scriptAction(script, createSdk, { params: fixedParams = null } = {}) {
       const moved = signature !== run.signature;
       run.signature = signature;
       if (moved || !script.progress) return moved;
-      const { ClientRules, coreApi } = require("./Rules.PlayerSdk");
-      return script.progress(new ClientRules(coreApi(), ctx.player.getUsername(), ctx.player)) === true;
+      const { ClientQueries, coreApi } = require("./Queries.PlayerSdk");
+      return script.progress(new ClientQueries(coreApi(), ctx.player.getUsername(), ctx.player)) === true;
     },
     stop(ctx) {
       const run = runs.get(ctx.player);

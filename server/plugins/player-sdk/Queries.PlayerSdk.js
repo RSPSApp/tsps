@@ -132,7 +132,7 @@ function payloadOf(payload, depth = 0) {
   if (!payload || typeof payload !== "object") return payload;
   const out = Array.isArray(payload) ? [] : {};
   for (const [key, value] of Object.entries(payload)) {
-    if (isEntity(value)) out[key] = ClientRules.handleOf(value);
+    if (isEntity(value)) out[key] = ClientQueries.handleOf(value);
     else out[key] = depth < 3 && plain(value) && !players.has(value) ? payloadOf(value, depth + 1) : value;
   }
   return out;
@@ -257,19 +257,19 @@ const NPC_CLUSTER_KINDS = {
  * Code that runs before any bot is there (a script's data, at load) asks this one.
  */
 function worldServer() {
-  world ??= new ClientRules(coreApi(), null, null, { actor: "world" });
+  world ??= new ClientQueries(coreApi(), null, null, { actor: "world" });
   return world;
 }
 
 /** A server that acts on any player: the bot host's runtime and the agent MCP, never a script. */
 function hostServer() {
-  host ??= new ClientRules(coreApi(), null, null, { actor: "any" });
+  host ??= new ClientQueries(coreApi(), null, null, { actor: "any" });
   return host;
 }
 
 /** A script's server for its own player (the host's turns for a bot it logged in). */
 function playerServer(player) {
-  return new ClientRules(coreApi(), player?.getUsername?.() ?? null, player ?? null, { actor: "self" });
+  return new ClientQueries(coreApi(), player?.getUsername?.() ?? null, player ?? null, { actor: "self" });
 }
 
 /** The server of the script whose turn is running (across its awaits), else the world's. */
@@ -289,7 +289,7 @@ function skillOf(core, name) {
   return skill;
 }
 
-class ClientRules {
+class ClientQueries {
   /**
    * @param {object} core the plugin core API (`api.core`)
    * @param {string} [username] the bot this server answers for (`self`)
@@ -306,7 +306,7 @@ class ClientRules {
     this.actor = actor;
     if (actor !== "any") {
       for (const name of PLAYER_ACTIONS) {
-        const act = ClientRules.prototype[name];
+        const act = ClientQueries.prototype[name];
         this[name] = (handle, ...rest) => {
           if (HACKS.has(name)) {
             throw new Error(`sdk.admin.${name}: a script plays as a player does (the client's clicks); it cannot change its own state directly. See AGENTS.md "Bots act as players do".`);
@@ -320,7 +320,7 @@ class ClientRules {
 
   /** The player a handle names: a handle, or an online player's name (a script's own name is its own). */
   resolve(handle) {
-    return typeof handle === "string" ? this.core.World.getPlayerByName(handle) : ClientRules.playerOf(handle);
+    return typeof handle === "string" ? this.core.World.getPlayerByName(handle) : ClientQueries.playerOf(handle);
   }
 
   /** Throws unless this server may act on the player: one script = one player's brain. */
@@ -364,7 +364,7 @@ class ClientRules {
 
   /** This bot's own handle. */
   self() {
-    return ClientRules.handleOf(this.ownPlayer ?? this.core.World.getPlayerByName(this.username));
+    return ClientQueries.handleOf(this.ownPlayer ?? this.core.World.getPlayerByName(this.username));
   }
 
   /** The handle of the player online by that name, or null. */
@@ -373,35 +373,35 @@ class ClientRules {
     if (own) {
       const wanted = String(name).toLowerCase();
       const found = require("./ClientScene.PlayerSdk").clientScene(this.core, own).players.find((entry) => String(entry.name).toLowerCase() === wanted);
-      return found ? ClientRules.handleOf(found.actor) : null;
+      return found ? ClientQueries.handleOf(found.actor) : null;
     }
-    return ClientRules.handleOf(this.core.World.getPlayerByName(name));
+    return ClientQueries.handleOf(this.core.World.getPlayerByName(name));
   }
 
   /** A player's username. */
   name(handle) {
     const shown = this.#shown(handle);
     if (shown !== undefined) return shown?.kind === "player" ? shown.name : null;
-    return ClientRules.playerOf(handle)?.getUsername?.() ?? null;
+    return ClientQueries.playerOf(handle)?.getUsername?.() ?? null;
   }
 
   /** Whether the player is a bot. */
   isBot(handle) {
-    return ClientRules.playerOf(handle)?.isPlayerBot?.() === true;
+    return ClientQueries.playerOf(handle)?.isPlayerBot?.() === true;
   }
 
   /** The player's (or NPC's) index in the world's list, as a client addresses it in a click. */
   index(handle) {
     const shown = this.#shown(handle);
     if (shown !== undefined) return shown?.index ?? -1;
-    return ClientRules.playerOf(handle)?.getIndex?.() ?? -1;
+    return ClientQueries.playerOf(handle)?.getIndex?.() ?? -1;
   }
 
   /** An NPC's type id (its definition), or -1 for a player. */
   npcId(handle) {
     const shown = this.#shown(handle);
     if (shown !== undefined) return shown?.kind === "npc" ? shown.typeId : -1;
-    const npc = ClientRules.playerOf(handle);
+    const npc = ClientQueries.playerOf(handle);
     return npc?.isNpc?.() === true ? npc.getId() : -1;
   }
 
@@ -410,7 +410,7 @@ class ClientRules {
    * brain's support turn eating for any routine): an immediate SDK, each click acting at once.
    */
   client(handle) {
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     if (!player) throw new Error("No such player");
     let sdk = clients.get(player);
     if (!sdk) {
@@ -426,14 +426,14 @@ class ClientRules {
   online(handle) {
     const shown = this.#shown(handle);
     if (shown !== undefined) return shown !== null;
-    return ClientRules.playerOf(handle)?.isRegistered?.() === true;
+    return ClientQueries.playerOf(handle)?.isRegistered?.() === true;
   }
 
   /** Whether a real player's client is still connected (a bot is always). */
   connected(handle) {
     const shown = this.#shown(handle);
     if (shown !== undefined) return shown !== null;
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     return !!player && (player.isPlayerBot?.() === true || this.core.World.isPlayerSessionConnected(player) === true);
   }
 
@@ -444,7 +444,7 @@ class ClientRules {
   #tile(handle) {
     const shown = this.#shown(handle);
     if (shown !== undefined) return shown ? { x: shown.x, y: shown.y, z: shown.z } : null;
-    return tileOf(ClientRules.playerOf(handle)?.getLocation?.());
+    return tileOf(ClientQueries.playerOf(handle)?.getLocation?.());
   }
 
   /**
@@ -452,7 +452,7 @@ class ClientRules {
    * objects, fire tiles) take it, as the client's own region rebuild decides what map it draws; it is not a live fact of any player.
    */
   #region(handle) {
-    return ClientRules.playerOf(handle)?.getPrivateArea?.() ?? null;
+    return ClientQueries.playerOf(handle)?.getPrivateArea?.() ?? null;
   }
 
   /** A token for the instance the player is in (null in the open world): equal tokens, same instance. */
@@ -464,7 +464,7 @@ class ClientRules {
   location(handle) {
     const shown = this.#shown(handle);
     if (shown !== undefined) return shown ? { x: shown.x, y: shown.y, z: shown.z } : null;
-    return tileOf(ClientRules.playerOf(handle)?.getLocation?.());
+    return tileOf(ClientQueries.playerOf(handle)?.getLocation?.());
   }
 
   /**
@@ -478,7 +478,7 @@ class ClientRules {
       if (!candidate || candidate.isPlayerBot?.() === true) return;
       if (!World.isPlayerSessionConnected(candidate) || !candidate.isRegistered?.()) return;
       if ((candidate.getHitpoints?.() ?? 0) <= 0 || !Wilderness.isIn(candidate)) return;
-      out.push(ClientRules.handleOf(candidate));
+      out.push(ClientQueries.handleOf(candidate));
     });
     return out;
   }
@@ -490,7 +490,7 @@ class ClientRules {
     World.getPlayers().forEach((candidate) => {
       if (!candidate || candidate.isPlayerBot?.() === true) return;
       if (!World.isPlayerSessionConnected(candidate) || !candidate.isRegistered?.()) return;
-      out.push(ClientRules.handleOf(candidate));
+      out.push(ClientQueries.handleOf(candidate));
     });
     return out;
   }
@@ -499,7 +499,7 @@ class ClientRules {
   allPlayers() {
     const out = [];
     this.core.World.getPlayers().forEach((candidate) => {
-      if (candidate?.isRegistered?.()) out.push(ClientRules.handleOf(candidate));
+      if (candidate?.isRegistered?.()) out.push(ClientQueries.handleOf(candidate));
     });
     return out;
   }
@@ -508,28 +508,28 @@ class ClientRules {
   teleporting(handle) {
     const shown = this.#shown(handle);
     if (shown !== undefined) return shown?.teleporting === true;
-    return ClientRules.playerOf(handle)?.isTeleportingReturn?.() === true;
+    return ClientQueries.playerOf(handle)?.isTeleportingReturn?.() === true;
   }
 
   /** Whether the game moves the player itself (a knockback, an agility obstacle): it cannot walk. */
   forceMoving(handle) {
     const shown = this.#shown(handle);
     if (shown !== undefined) return shown?.forced === true;
-    return ClientRules.playerOf(handle)?.getForceMovement?.() != null;
+    return ClientQueries.playerOf(handle)?.getForceMovement?.() != null;
   }
 
   /** Whether auto retaliate is on. */
   autoRetaliate(handle) {
     const view = this.#clientState(handle);
     if (view) return (view.widgets.vars.varps[172] ?? 1) === 0; // the combat tab's retaliate varp: 0 = on
-    return ClientRules.playerOf(handle)?.autoRetaliateReturn?.() === true;
+    return ClientQueries.playerOf(handle)?.autoRetaliateReturn?.() === true;
   }
 
   /** Run energy, 0 to 100. */
   runEnergy(handle) {
     const view = this.#clientState(handle);
     if (view) return view.runEnergy;
-    return ClientRules.playerOf(handle)?.getRunEnergy?.() ?? 0;
+    return ClientQueries.playerOf(handle)?.getRunEnergy?.() ?? 0;
   }
 
   /**
@@ -544,7 +544,7 @@ class ClientRules {
     if (this.actor !== "self") return undefined;
     const own = this.ownPlayer ?? this.core.World.getPlayerByName(this.username);
     if (!own) return undefined;
-    const target = ClientRules.playerOf(handle);
+    const target = ClientQueries.playerOf(handle);
     if (!target) return null;
     return require("./ClientScene.PlayerSdk").clientScene(this.core, own).of(target);
   }
@@ -553,7 +553,7 @@ class ClientRules {
   #ownScene(handle) {
     if (this.actor !== "self") return null;
     const own = this.ownPlayer ?? this.core.World.getPlayerByName(this.username);
-    if (!own || ClientRules.playerOf(handle) !== own) return null;
+    if (!own || ClientQueries.playerOf(handle) !== own) return null;
     const scene = require("./ClientScene.PlayerSdk").clientScene(this.core, own);
     return { scene, me: scene.self };
   }
@@ -568,76 +568,76 @@ class ClientRules {
 
   #clientState(handle) {
     if (this.actor !== "self") return null;
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     if (!player || player !== (this.ownPlayer ?? this.core.World.getPlayerByName(this.username))) return null;
     return require("./ClientView.PlayerSdk").track(player, this.core.World);
   }
 
   #clientInventory(handle) {
     if (this.actor !== "self") return null;
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     if (!player || player !== (this.ownPlayer ?? this.core.World.getPlayerByName(this.username))) return null;
     return require("./ClientView.PlayerSdk").clientInventory(player, this.core.World);
   }
 
   /** The player's inventory slot by slot: `{ id, amount }`, or null for an empty slot. */
   inventory(handle) {
-    return this.#clientInventory(handle) ?? itemsOf(ClientRules.playerOf(handle)?.getInventory?.());
+    return this.#clientInventory(handle) ?? itemsOf(ClientQueries.playerOf(handle)?.getInventory?.());
   }
 
   /** How many of an item the player holds (stacks and single items together). */
   itemAmount(handle, itemId) {
     const shown = this.#clientInventory(handle);
     if (shown) return shown.reduce((total, item) => total + (item?.id === itemId ? item.amount : 0), 0);
-    return ClientRules.playerOf(handle)?.getInventory?.()?.getAmount?.(itemId) ?? 0;
+    return ClientQueries.playerOf(handle)?.getInventory?.()?.getAmount?.(itemId) ?? 0;
   }
 
   /** The first inventory slot holding the item, or -1. */
   inventorySlot(handle, itemId) {
     const shown = this.#clientInventory(handle);
     if (shown) return shown.findIndex((item) => item?.id === itemId);
-    return (ClientRules.playerOf(handle)?.getInventory?.()?.getItems?.() ?? []).findIndex((item) => item?.getId?.() === itemId);
+    return (ClientQueries.playerOf(handle)?.getInventory?.()?.getItems?.() ?? []).findIndex((item) => item?.getId?.() === itemId);
   }
 
   /** Whether every inventory slot is taken. */
   inventoryFull(handle) {
     const shown = this.#clientInventory(handle);
     if (shown) return shown.every((item) => item != null);
-    return ClientRules.playerOf(handle)?.getInventory?.()?.isFull?.() === true;
+    return ClientQueries.playerOf(handle)?.getInventory?.()?.isFull?.() === true;
   }
 
   /** The player's worn equipment slot by slot: `{ id, amount }`, or null for an empty slot. */
   equipment(handle) {
     const view = this.#clientState(handle);
-    if (view) return require("./ClientView.PlayerSdk").clientEquipment(ClientRules.playerOf(handle), this.core.World);
+    if (view) return require("./ClientView.PlayerSdk").clientEquipment(ClientQueries.playerOf(handle), this.core.World);
     const shown = this.#shown(handle);
     if (shown !== undefined) { // another player: the worn items the appearance block shows
       const items = [];
       (shown?.worn ?? []).forEach((id, index) => { items[WORN_SLOT_IDS[index]] = id > 0 ? { id, amount: 1 } : null; });
       return items;
     }
-    return itemsOf(ClientRules.playerOf(handle)?.getEquipment?.());
+    return itemsOf(ClientQueries.playerOf(handle)?.getEquipment?.());
   }
 
   /** Whether the handle is a player (an attacker or a target can also be an NPC). */
   isPlayer(handle) {
     const shown = this.#shown(handle);
     if (shown !== undefined) return shown?.kind === "player";
-    return ClientRules.playerOf(handle)?.isPlayer?.() === true;
+    return ClientQueries.playerOf(handle)?.isPlayer?.() === true;
   }
 
   /** The players this player's client shows (its local players), as handles. */
   localPlayers(handle) {
     const own = this.#ownScene(handle);
-    if (own) return own.scene.players.slice(1).map((entry) => ClientRules.handleOf(entry.actor));
-    return (ClientRules.playerOf(handle)?.getLocalPlayers?.() ?? []).map((player) => ClientRules.handleOf(player));
+    if (own) return own.scene.players.slice(1).map((entry) => ClientQueries.handleOf(entry.actor));
+    return (ClientQueries.playerOf(handle)?.getLocalPlayers?.() ?? []).map((player) => ClientQueries.handleOf(player));
   }
 
   /** The player's spellbook: "normal", "ancient" or "lunar". */
   spellbook(handle) {
     const view = this.#clientState(handle);
     if (view) return ["normal", "ancient", "lunar"][view.widgets.vars.varbits[4070] ?? 0] ?? "normal";
-    return spellbookName(this.core, ClientRules.playerOf(handle)?.getSpellbook?.());
+    return spellbookName(this.core, ClientQueries.playerOf(handle)?.getSpellbook?.());
   }
 
   /** Whether the player is standing in a multi-combat area. */
@@ -653,14 +653,14 @@ class ClientRules {
   /** The players near this one that the world updates it about (its update bucket), as handles. */
   nearbyPlayers(handle) {
     const own = this.#ownScene(handle);
-    if (own) return own.scene.players.slice(1).map((entry) => ClientRules.handleOf(entry.actor));
-    const player = ClientRules.playerOf(handle);
-    return player ? this.core.World.getNearbyPlayersForUpdate(player).map((other) => ClientRules.handleOf(other)) : [];
+    if (own) return own.scene.players.slice(1).map((entry) => ClientQueries.handleOf(entry.actor));
+    const player = ClientQueries.playerOf(handle);
+    return player ? this.core.World.getNearbyPlayersForUpdate(player).map((other) => ClientQueries.handleOf(other)) : [];
   }
 
   /** A plugin's state on the player (a persisted attribute, saved with the player), as plain data, or null. Read only. */
   attribute(handle, key) {
-    const value = ClientRules.playerOf(handle)?.getAttribute?.(String(key));
+    const value = ClientQueries.playerOf(handle)?.getAttribute?.(String(key));
     return value === undefined || value === null ? null : JSON.parse(JSON.stringify(value));
   }
 
@@ -671,7 +671,7 @@ class ClientRules {
    */
   setAttribute(handle, key, value) {
     if (!/^[a-z0-9_-]+:[a-z0-9_.-]+$/i.test(String(key))) throw new Error("sdk.admin.setAttribute: the key is 'plugin:name'");
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     if (!player) return false;
     player.setAttribute(String(key), JSON.parse(JSON.stringify(value ?? null)));
     return true;
@@ -679,13 +679,13 @@ class ClientRules {
 
   /** The username of the player a recruited bot belongs to (it follows and fights for them), or null. */
   owner(handle) {
-    return ClientRules.playerOf(handle)?.getAttribute?.(ATTR_BOT_OWNER) ?? null;
+    return ClientQueries.playerOf(handle)?.getAttribute?.(ATTR_BOT_OWNER) ?? null;
   }
 
 
   /** Whether the player is busy (a dialogue, an interface, a teleport...): it cannot act. */
   busy(handle) {
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     if (this.actor === "self" && this.#clientState(handle)) {
       const scene = this.#ownScene(handle);
       // What a client shows: a modal over the game screen or in the chatbox, a death, a teleport in progress.
@@ -703,7 +703,7 @@ class ClientRules {
   hitpoints(handle) {
     const view = this.#clientState(handle);
     if (view) return view.skills.get(this.core.Skill.HITPOINTS.getIndex())?.level ?? 0;
-    return ClientRules.playerOf(handle)?.getHitpoints?.() ?? 0;
+    return ClientQueries.playerOf(handle)?.getHitpoints?.() ?? 0;
   }
 
   /**
@@ -721,7 +721,7 @@ class ClientRules {
       }
       return require("./ClientScene.PlayerSdk").healthRatio(shown);
     }
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     if (!player) return 0;
     const max = Number(player.getSkillManager?.()?.getMaxLevel?.(skillOf(this.core, "hitpoints")) ?? 0) || 1;
     return Math.min(1, Math.max(0, Math.ceil((player.getHitpoints() / max) * 30) / 30));
@@ -740,7 +740,7 @@ class ClientRules {
       if (prayer !== undefined) out[prayer] = true;
       return out;
     }
-    const on = ClientRules.playerOf(handle)?.getPrayerActive?.() ?? [];
+    const on = ClientQueries.playerOf(handle)?.getPrayerActive?.() ?? [];
     const out = [];
     for (const id of this.core.PrayerHandler.OVERHEAD_PRAYERS) if (on[id]) out[id] = true;
     return out;
@@ -750,41 +750,41 @@ class ClientRules {
   dying(handle) {
     const shown = this.#shown(handle);
     if (shown !== undefined) return shown?.dying === true;
-    return ClientRules.playerOf(handle)?.isDyingReturn?.() === true;
+    return ClientQueries.playerOf(handle)?.isDyingReturn?.() === true;
   }
 
   /** A skill's current (boosted or drained) level: any player's, which a client cannot see. */
   level(handle, skill) {
     const view = this.#clientState(handle);
     if (view) return view.skills.get(skillOf(this.core, skill).getIndex())?.level ?? 0;
-    return Number(ClientRules.playerOf(handle)?.getSkillManager?.()?.getCurrentLevel?.(skillOf(this.core, skill)) ?? 0);
+    return Number(ClientQueries.playerOf(handle)?.getSkillManager?.()?.getCurrentLevel?.(skillOf(this.core, skill)) ?? 0);
   }
 
   /** A skill's experience. */
   experience(handle, skill) {
     const view = this.#clientState(handle);
     if (view) return view.skills.get(skillOf(this.core, skill).getIndex())?.xp ?? 0;
-    return Number(ClientRules.playerOf(handle)?.getSkillManager?.()?.getExperience?.(skillOf(this.core, skill)) ?? 0);
+    return Number(ClientQueries.playerOf(handle)?.getSkillManager?.()?.getExperience?.(skillOf(this.core, skill)) ?? 0);
   }
 
   /** A skill's base level. */
   maxLevel(handle, skill) {
     const view = this.#clientState(handle);
     if (view) return view.skills.get(skillOf(this.core, skill).getIndex())?.max ?? 0;
-    return Number(ClientRules.playerOf(handle)?.getSkillManager?.()?.getMaxLevel?.(skillOf(this.core, skill)) ?? 0);
+    return Number(ClientQueries.playerOf(handle)?.getSkillManager?.()?.getMaxLevel?.(skillOf(this.core, skill)) ?? 0);
   }
 
   /** Whether the player is frozen (bound, iced, entangled). */
   frozen(handle) {
     const shown = this.#shown(handle);
     if (shown !== undefined) return shown?.frozen === true;
-    return ClientRules.playerOf(handle)?.getTimers?.()?.has?.(this.core.TimerKey.FREEZE) === true;
+    return ClientQueries.playerOf(handle)?.getTimers?.()?.has?.(this.core.TimerKey.FREEZE) === true;
   }
 
 
   /** The hitpoints the player will have once the hits already on their way land. */
   hitpointsAfterPendingDamage(handle) {
-    const pending = ClientRules.playerOf(handle)?.getHitpointsAfterPendingDamage?.();
+    const pending = ClientQueries.playerOf(handle)?.getHitpointsAfterPendingDamage?.();
     return Number(pending ?? this.level(handle, "hitpoints"));
   }
 
@@ -797,12 +797,12 @@ class ClientRules {
       const last = steps[steps.length - 1];
       return !!last && steps.slice(-3, -1).some((then) => then.x !== last.x || then.y !== last.y || then.z !== last.z);
     }
-    return ClientRules.playerOf(handle)?.getMovementQueue?.()?.hasPendingWork?.() === true;
+    return ClientQueries.playerOf(handle)?.getMovementQueue?.()?.hasPendingWork?.() === true;
   }
 
   /** Whether the player's own character played an animation within the last few ticks (chopping, fishing, cooking: a client sees it work). */
   animating(handle) {
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     if (!player) return false;
     const World = this.core.World;
     return World.getProcessCycle() - require("./ClientView.PlayerSdk").track(player, World).animatedAt <= ANIMATION_RECENT;
@@ -813,7 +813,7 @@ class ClientRules {
    * inventory under the eating animation within 3 ticks; a potion is an item named with its dose), "stun" (the "You've been stunned!" line within 5 ticks).
    */
   onCooldown(handle, kind) {
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     if (!player) return false;
     const World = this.core.World;
     const view = require("./ClientView.PlayerSdk").track(player, World);
@@ -831,7 +831,7 @@ class ClientRules {
   teleblocked(handle) {
     const view = this.#clientState(handle);
     if (view) return (view.effects.get(EFFECT_TELE_BLOCK) ?? 0) > (this.core.World.getProcessCycle?.() ?? 0);
-    const timer = ClientRules.playerOf(handle)?.getCombat?.()?.getTeleblockTimer?.();
+    const timer = ClientQueries.playerOf(handle)?.getCombat?.()?.getTeleblockTimer?.();
     return !!timer && !timer.finished();
   }
 
@@ -843,14 +843,14 @@ class ClientRules {
       const now = this.core.World.getProcessCycle?.() ?? 0;
       return now - view.vengeanceCastAt <= 50 && view.vengeanceSpentAt < view.vengeanceCastAt;
     }
-    return ClientRules.playerOf(handle)?.hasVengeanceReturn?.() === true;
+    return ClientQueries.playerOf(handle)?.hasVengeanceReturn?.() === true;
   }
 
   /** Whether Vengeance's cooldown is over for the player. */
   vengeanceReady(handle) {
     const view = this.#clientState(handle);
     if (view) return (view.effects.get(EFFECT_VENGEANCE) ?? 0) <= (this.core.World.getProcessCycle?.() ?? 0);
-    return ClientRules.playerOf(handle)?.getVengeanceTimer?.()?.finished?.() === true;
+    return ClientQueries.playerOf(handle)?.getVengeanceTimer?.()?.finished?.() === true;
   }
 
   // ---------------------------------------------------------------------------------------
@@ -861,7 +861,7 @@ class ClientRules {
   prayerActive(handle, prayerId) {
     const view = this.#clientState(handle);
     if (view) return this.#prayerLit(view, prayerId);
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     return !!player && this.core.PrayerHandler.isActivated(player, prayerId) === true;
   }
 
@@ -873,7 +873,7 @@ class ClientRules {
       for (const id of this.core.PrayerData.prayerData.keys()) if (this.#prayerLit(view, id)) out[id] = true;
       return out;
     }
-    return [...(ClientRules.playerOf(handle)?.getPrayerActive?.() ?? [])];
+    return [...(ClientQueries.playerOf(handle)?.getPrayerActive?.() ?? [])];
   }
 
   /**
@@ -894,15 +894,15 @@ class ClientRules {
    * player who just died, the damage as it stood at the death.
    */
   recentDamagers(handle) {
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     const entries = player?.__recentDeathDamagerEntries ?? player?.getCombat?.()?.getRecentDamagerEntries?.() ?? [];
-    return entries.map((entry) => ({ player: ClientRules.handleOf(entry?.player ?? null), damage: Number(entry?.damage ?? 0) }));
+    return entries.map((entry) => ({ player: ClientQueries.handleOf(entry?.player ?? null), damage: Number(entry?.damage ?? 0) }));
   }
 
   /** The worn weapon's item id as the client shows it (own: the equipment tab it was sent; others: their appearance), or undefined outside a script. */
   #wornWeapon(handle) {
     const view = this.#clientState(handle);
-    if (view) return require("./ClientView.PlayerSdk").clientEquipment(ClientRules.playerOf(handle), this.core.World)[this.core.Equipment.WEAPON_SLOT]?.id ?? -1;
+    if (view) return require("./ClientView.PlayerSdk").clientEquipment(ClientQueries.playerOf(handle), this.core.World)[this.core.Equipment.WEAPON_SLOT]?.id ?? -1;
     const shown = this.#shown(handle);
     return shown === undefined ? undefined : shown?.weapon ?? -1;
   }
@@ -914,7 +914,7 @@ class ClientRules {
       const definition = weapon > 0 ? this.core.ItemDefinition.forId(weapon) : null;
       return weaponInterfaceName(definition?.getWeaponInterface?.() ?? this.core.WeaponInterfaces.UNARMED);
     }
-    return weaponInterfaceName(ClientRules.playerOf(handle)?.getWeapon?.() ?? null);
+    return weaponInterfaceName(ClientQueries.playerOf(handle)?.getWeapon?.() ?? null);
   }
 
   /** Whether the player wields a staff (it may autocast). */
@@ -924,14 +924,14 @@ class ClientRules {
       const definition = weapon > 0 ? this.core.ItemDefinition.forId(weapon) : null;
       return weapon > 0 && this.core.Equipment.canAutocastWith(definition?.getWeaponInterface?.() ?? this.core.WeaponInterfaces.UNARMED) === true;
     }
-    return ClientRules.playerOf(handle)?.getEquipment?.()?.hasStaffEquipped?.() === true;
+    return ClientQueries.playerOf(handle)?.getEquipment?.()?.hasStaffEquipped?.() === true;
   }
 
   /** Whether the player was seen casting a combat spell in the last few ticks (the cast animation; a client never sees which spell). */
   casting(handle) {
     const shown = this.#shown(handle);
     if (shown !== undefined) return shown?.casting === true;
-    return ClientRules.playerOf(handle)?.getCombat?.()?.getCastSpell?.() != null;
+    return ClientQueries.playerOf(handle)?.getCombat?.()?.getCastSpell?.() != null;
   }
 
   /** The combat spell the player autocasts, by name, or null. */
@@ -939,13 +939,13 @@ class ClientRules {
     const view = this.#clientState(handle);
     if (view) return view.widgets.vars.varbits[275] === 1 ? combatSpellNameOf(this.core.Autocasting.autocastSpell(view.widgets.vars.varbits[276] ?? 0)) : null;
     if (this.actor === "self") return null; // another player's autocast is not shown
-    return combatSpellNameOf(ClientRules.playerOf(handle)?.getCombat?.()?.getAutocastSpell?.() ?? null);
+    return combatSpellNameOf(ClientQueries.playerOf(handle)?.getCombat?.()?.getAutocastSpell?.() ?? null);
   }
 
 
   /** Bot-only: drops the player's queued manual cast and its autocast, as switching to a weapon attack. */
   clearSpells(handle) {
-    const combat = ClientRules.playerOf(handle)?.getCombat?.();
+    const combat = ClientQueries.playerOf(handle)?.getCombat?.();
     combat?.setCastSpell?.(null);
     combat?.setAutocastSpell?.(null);
   }
@@ -954,19 +954,19 @@ class ClientRules {
   special(handle) {
     const weapon = this.#wornWeapon(handle);
     if (weapon !== undefined) return weapon > 0 ? specialRecord(this.core, this.core.CombatSpecial.getForWeaponId(weapon)) : null;
-    return specialRecord(this.core, ClientRules.playerOf(handle)?.getCombatSpecial?.() ?? null);
+    return specialRecord(this.core, ClientQueries.playerOf(handle)?.getCombatSpecial?.() ?? null);
   }
 
   /** The player's special attack energy, in percent. */
   specialEnergy(handle) {
     const view = this.#clientState(handle);
     if (view) return view.specialEnergy;
-    return Number(ClientRules.playerOf(handle)?.getSpecialPercentage?.() ?? 0);
+    return Number(ClientQueries.playerOf(handle)?.getSpecialPercentage?.() ?? 0);
   }
 
   /** Bot-only: switches the special attack off, and drops a queued one (the spec bar shows it off). */
   cancelSpecial(handle) {
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     if (!player) return;
     player.setSpecialActivated(false);
     player.getCombat().setSpecialAttackQueued(false);
@@ -1039,7 +1039,7 @@ class ClientRules {
    * hits, rather than the combat follow pulling it back); 0 ends the hold.
    */
   holdMovement(handle, ticks = 1) {
-    ClientRules.playerOf(handle)?.getCombat?.()?.preserveMovementForTicks?.(ticks);
+    ClientQueries.playerOf(handle)?.getCombat?.()?.preserveMovementForTicks?.(ticks);
   }
 
   /** Ticks until the player's next attack is ready. */
@@ -1054,7 +1054,7 @@ class ClientRules {
   specialActive(handle) {
     const view = this.#clientState(handle);
     if (view) return view.specialActive === true;
-    return ClientRules.playerOf(handle)?.isSpecialActivated?.() === true;
+    return ClientQueries.playerOf(handle)?.isSpecialActivated?.() === true;
   }
 
   /** The combat style of the player's special attack ("melee", "ranged", "magic"), or null. */
@@ -1106,8 +1106,8 @@ class ClientRules {
   /** Who the player is attacking (a handle), or null. */
   target(handle) {
     const shown = this.#shown(handle);
-    if (shown !== undefined) return shown?.faces ? ClientRules.handleOf(shown.faces) : null;
-    return ClientRules.handleOf(ClientRules.playerOf(handle)?.getCombat?.()?.getTarget?.() ?? null);
+    if (shown !== undefined) return shown?.faces ? ClientQueries.handleOf(shown.faces) : null;
+    return ClientQueries.handleOf(ClientQueries.playerOf(handle)?.getCombat?.()?.getTarget?.() ?? null);
   }
 
   /** Who last attacked the player and is still in combat with it (a handle), or null. */
@@ -1118,71 +1118,71 @@ class ClientRules {
       const own = this.ownPlayer ?? this.core.World.getPlayerByName(this.username);
       const scene = shown ? require("./ClientScene.PlayerSdk").clientScene(this.core, own) : null;
       const found = scene && [...scene.players, ...scene.npcs].find((entry) => entry.actor !== shown.actor && entry.faces === shown.actor);
-      return found ? ClientRules.handleOf(found.actor) : null;
+      return found ? ClientQueries.handleOf(found.actor) : null;
     }
-    return ClientRules.handleOf(ClientRules.playerOf(handle)?.getCombat?.()?.getAttacker?.() ?? null);
+    return ClientQueries.handleOf(ClientQueries.playerOf(handle)?.getCombat?.()?.getAttacker?.() ?? null);
   }
 
 
 
   /** Whether `by` has dealt the player damage that still counts toward its kill. */
   damagedBy(handle, by) {
-    const other = ClientRules.playerOf(by);
-    return !!other && ClientRules.playerOf(handle)?.getCombat?.()?.damageMapContains?.(other) === true;
+    const other = ClientQueries.playerOf(by);
+    return !!other && ClientQueries.playerOf(handle)?.getCombat?.()?.damageMapContains?.(other) === true;
   }
 
   /** Bot-only: ends the player's attack (the target is dropped, the fight's timers stop). */
   resetCombat(handle) {
-    ClientRules.playerOf(handle)?.getCombat?.()?.reset?.();
+    ClientQueries.playerOf(handle)?.getCombat?.()?.reset?.();
   }
 
   /** Bot-only: forgets who attacked the player, so it is no longer "under attack". */
   clearUnderAttack(handle) {
-    ClientRules.playerOf(handle)?.getCombat?.()?.setUnderAttack?.(null);
+    ClientQueries.playerOf(handle)?.getCombat?.()?.setUnderAttack?.(null);
   }
 
   /** Bot-only: forgets the damage the player has taken, so no one has kill credit on it. */
   clearDamageMap(handle) {
-    ClientRules.playerOf(handle)?.getCombat?.()?.clearDamageMap?.();
+    ClientQueries.playerOf(handle)?.getCombat?.()?.clearDamageMap?.();
   }
 
   /** Bot-only: the player follows `target` to attack it (null: stop). */
   setCombatFollowing(handle, target) {
-    ClientRules.playerOf(handle)?.setCombatFollowing?.(ClientRules.playerOf(target));
+    ClientQueries.playerOf(handle)?.setCombatFollowing?.(ClientQueries.playerOf(target));
   }
 
   /** Who the player is interacting with (facing, for an attack or a follow), as a handle, or null. */
   interacting(handle) {
     const shown = this.#shown(handle);
-    if (shown !== undefined) return shown?.faces ? ClientRules.handleOf(shown.faces) : null;
-    return ClientRules.handleOf(ClientRules.playerOf(handle)?.getInteractingMobile?.() ?? null);
+    if (shown !== undefined) return shown?.faces ? ClientQueries.handleOf(shown.faces) : null;
+    return ClientQueries.handleOf(ClientQueries.playerOf(handle)?.getInteractingMobile?.() ?? null);
   }
 
   /** Bot-only: the player interacts with (faces) `target`, or no one (null). */
   setInteraction(handle, target) {
-    ClientRules.playerOf(handle)?.setMobileInteraction?.(ClientRules.playerOf(target));
+    ClientQueries.playerOf(handle)?.setMobileInteraction?.(ClientQueries.playerOf(target));
   }
 
   /** Bot-only: the player stops facing a tile or anyone it was turned to. */
   faceNobody(handle) {
-    ClientRules.playerOf(handle)?.setPositionToFace?.(null);
+    ClientQueries.playerOf(handle)?.setPositionToFace?.(null);
   }
 
   /** Bot-only: the player stops interacting with and facing anyone. */
   clearInteraction(handle) {
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     player?.setMobileInteraction?.(null);
     player?.setPositionToFace?.(null);
   }
 
   /** Bot-only: text over the player's head, without a chat message. */
   forceChat(handle, text) {
-    ClientRules.playerOf(handle)?.forceChat?.(text);
+    ClientQueries.playerOf(handle)?.forceChat?.(text);
   }
 
   /** Bot-only: the player follows `target` (null: stop). */
   setFollowing(handle, target) {
-    ClientRules.playerOf(handle)?.setFollowing?.(ClientRules.playerOf(target));
+    ClientQueries.playerOf(handle)?.setFollowing?.(ClientQueries.playerOf(target));
   }
 
   // ---------------------------------------------------------------------------------------
@@ -1193,20 +1193,20 @@ class ClientRules {
   running(handle) {
     const view = this.#clientState(handle);
     if (view) return view.running;
-    return ClientRules.playerOf(handle)?.isRunningReturn?.() === true;
+    return ClientQueries.playerOf(handle)?.isRunningReturn?.() === true;
   }
 
   /** Whether the player's run is switched on. */
   runToggled(handle) {
     const view = this.#clientState(handle);
     if (view) return view.running;
-    return ClientRules.playerOf(handle)?.getMovementQueue?.()?.isRunToggled?.() === true;
+    return ClientQueries.playerOf(handle)?.getMovementQueue?.()?.isRunToggled?.() === true;
   }
 
 
   /** Whether a tile is blocked for the player (walls, objects; its instance's own map). */
   tileBlocked(handle, tile) {
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     return this.core.RegionManager.blocked(locationOf(this.core, tile), this.#region(handle)) === true;
   }
 
@@ -1228,32 +1228,32 @@ class ClientRules {
    * The same tile asked again keeps the request. Marks the player's appearance for update.
    */
   queueRoute(handle, x, y, options = {}) {
-    return navigation().queueRouteAndFlagAppearance(ClientRules.playerOf(handle), x, y, options);
+    return navigation().queueRouteAndFlagAppearance(ClientQueries.playerOf(handle), x, y, options);
   }
 
   /** Bot-only: as queueRoute, without the appearance update. */
   requestMove(handle, x, y, options = {}) {
-    return navigation().requestMovement(ClientRules.playerOf(handle), x, y, options);
+    return navigation().requestMovement(ClientQueries.playerOf(handle), x, y, options);
   }
 
   /** The bot's pending movement request (its target, its failed path attempts), or null. */
   pendingMove(handle) {
-    return navigation().peekMovementRequest(ClientRules.playerOf(handle)) ?? null;
+    return navigation().peekMovementRequest(ClientQueries.playerOf(handle)) ?? null;
   }
 
   /** Bot-only: walks a pending movement request now, this turn. */
   dispatchMove(handle, request, state) {
-    return navigation().dispatchMovementRequest(ClientRules.playerOf(handle), request, state);
+    return navigation().dispatchMovementRequest(ClientQueries.playerOf(handle), request, state);
   }
 
   /** Bot-only: drops the bot's pending movement request. */
   clearMove(handle) {
-    navigation().clearMovementRequest(ClientRules.playerOf(handle));
+    navigation().clearMovementRequest(ClientQueries.playerOf(handle));
   }
 
   /** Bot-only: stops the player where it is (empties its walk queue). */
   stopWalking(handle) {
-    ClientRules.playerOf(handle)?.getMovementQueue?.()?.reset?.();
+    ClientQueries.playerOf(handle)?.getMovementQueue?.()?.reset?.();
   }
 
   /**
@@ -1261,7 +1261,7 @@ class ClientRules {
    * tasks (a skilling action), except a forced move under way (a ditch jump), which finishes.
    */
   resetMovement(handle) {
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     if (!player) return;
     if (player.getForceMovement?.() == null) {
       try {
@@ -1398,7 +1398,7 @@ class ClientRules {
   setNpcHitpoints(npc, hitpoints) {
     if (this.actor !== "any") throw new Error("sdk.admin.setNpcHitpoints: for code the agent MCP runs; a script plays the game as a player does");
     try {
-      const target = typeof npc === "number" ? this.core.World.getNpcs().get(npc) : ClientRules.playerOf(npc);
+      const target = typeof npc === "number" ? this.core.World.getNpcs().get(npc) : ClientQueries.playerOf(npc);
       return { ok: true, ...require("../accounts/setup/Actions.AccountSetup").setNpcHitpoints(target, hitpoints) };
     } catch (error) {
       return { ok: false, error: error.message };
@@ -1429,7 +1429,7 @@ class ClientRules {
   /** Bot-only: runs `fn` every `ticks` game ticks, from the next one; returns a function that stops it. */
   every(ticks, fn) {
     const { Task, TaskManager } = this.core;
-    const task = new (class ClientRulesTask extends Task {
+    const task = new (class ClientQueriesTask extends Task {
       constructor() { super(ticks); }
       execute() { fn(); }
     })();
@@ -1475,7 +1475,7 @@ class ClientRules {
    * the open world rather than the bot's instance.
    */
   findObjects(handle, ids, { regionRadius = 1, z, ownArea = true } = {}) {
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     const loc = this.#tile(handle);
     if (!loc) return [];
     const found = botWorld().objectSearch?.findCandidatesByIds?.(player, ids, {
@@ -1489,7 +1489,7 @@ class ClientRules {
    * `margin` tiles (a ditch, a gate on the way): `{ id, x, y, z, face }` or null.
    */
   objectOnRoute(handle, to, objectId, margin = 1) {
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     const from = player?.getLocation?.();
     if (!from) return null;
     const object = botWorld().objectSearch?.findObjectOnRoute?.(player, from, { x: to.x, y: to.y, z: to.z ?? from.getZ() }, objectId, margin);
@@ -1499,24 +1499,24 @@ class ClientRules {
 
   /** The nearest indexed object of these ids anywhere (far regions too), `accept(id, x, y, z)` filtering: `{ x, y, z }` or null. */
   nearestIndexedObject(handle, ids, accept) {
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     return botWorld().objectSearch?.findNearestIndexedLocation?.(player, ids, { accept }) ?? null;
   }
 
   /** Whether the object is still there (a felled tree, a depleted rock is another object). */
   objectExists(handle, object) {
-    return gameObject(this.core, ClientRules.playerOf(handle), object) != null;
+    return gameObject(this.core, ClientQueries.playerOf(handle), object) != null;
   }
 
   /** The object's options (Chop down, Bank, Smelt...), in click order. */
   objectOptions(handle, object) {
-    const found = gameObject(this.core, ClientRules.playerOf(handle), object);
+    const found = gameObject(this.core, ClientQueries.playerOf(handle), object);
     return found?.getDefinition?.()?.getInteractions?.() ?? [];
   }
 
   /** Objects with one of these names within `maxTiles` on the bot's floor (fires, anyone's): `{ id, x, y, z }` each. */
   objectsNamed(handle, names, maxTiles) {
-    const loc = ClientRules.playerOf(handle)?.getLocation?.();
+    const loc = ClientQueries.playerOf(handle)?.getLocation?.();
     if (!loc) return [];
     const out = [];
     for (const object of this.core.World.getObjects()) {
@@ -1567,21 +1567,21 @@ class ClientRules {
    * undefined while it is still planning (its per-tick budget is spent: ask again next tick).
    */
   routeExists(handle, spot, nowMs) {
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     const check = botWorld().routes?.canReachSpot ?? require("./LongRoutes.PlayerSdk").canReachSpot;
     return check(player, spot, nowMs);
   }
 
   /** Bot-only: a staged walk toward a far object; false when it is close enough to click. */
   approachObject(handle, object, options = {}) {
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     const found = gameObject(this.core, player, object);
     return !!found && navigation().approachObject(player, found, options);
   }
 
   /** Bot-only: a staged walk toward a near object behind a fence or gate; false when it can be clicked. */
   approachBlockedObject(handle, object, options = {}) {
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     const found = gameObject(this.core, player, object);
     return !!found && navigation().approachBlockedObject(player, found, { ...options, canReach: reachCheckers(this.core).object });
   }
@@ -1592,14 +1592,14 @@ class ClientRules {
     if (own) {
       return own.scene.npcs
         .filter((npc) => npc.z === own.me.z && Math.max(Math.abs(npc.x - own.me.x), Math.abs(npc.y - own.me.y)) <= radius)
-        .map((npc) => ClientRules.handleOf(npc.actor));
+        .map((npc) => ClientQueries.handleOf(npc.actor));
     }
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     const loc = player?.getLocation?.();
     if (!loc) return [];
     return this.core.World.getNpcsNear(loc, radius, this.#region(handle))
       .filter((npc) => npc.isRegistered?.() !== false)
-      .map((npc) => ClientRules.handleOf(npc));
+      .map((npc) => ClientQueries.handleOf(npc));
   }
 
   /**
@@ -1666,7 +1666,7 @@ class ClientRules {
     const own = this.#ownScene(handle);
     if (own) return own.me.aboard === true;
     const { BoatManager } = require("../../src/main/typescript/elvarg/game/content/sailing/BoatManager");
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     return !!player && BoatManager.getBoatAboard(player) != null;
   }
 
@@ -1675,7 +1675,7 @@ class ClientRules {
     const own = this.#ownScene(handle);
     if (own) return own.me.boat ?? null;
     const { BoatManager } = require("../../src/main/typescript/elvarg/game/content/sailing/BoatManager");
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     const at = player && BoatManager.getBoatAboard(player) != null ? BoatManager.rootLocation(player) : null;
     return at ? { x: at.getX(), y: at.getY(), z: at.getZ() } : null;
   }
@@ -1716,7 +1716,7 @@ class ClientRules {
 
   /** The first raw food in the inventory the bot may cook on a fire or range: `{ slot, id }`, or null. */
   cookable(handle) {
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     const Cooking = require("../skills/Cooking.plugin");
     for (const [slot, item] of (player?.getInventory?.()?.getItems?.() ?? []).entries()) {
       const food = item ? Cooking.COOKABLE_BY_RAW?.get(item.getId()) : null;
@@ -1739,7 +1739,7 @@ class ClientRules {
   canBurn(handle, logId, { cutOnly = false } = {}) {
     const Firemaking = require("../skills/Firemaking.plugin");
     if (cutOnly && !Firemaking.isWoodcuttingLog?.(logId)) return false;
-    return Firemaking.canPlayerBurnLog?.(ClientRules.playerOf(handle), logId) === true;
+    return Firemaking.canPlayerBurnLog?.(ClientQueries.playerOf(handle), logId) === true;
   }
 
   /** Whether a fire can be lit on the tile: walkable, no object, no fire (a bank floor refuses). */
@@ -1787,7 +1787,7 @@ class ClientRules {
   presetsOpen(handle) {
     const view = this.#clientState(handle);
     if (view) return view.widgets.mounts.has(require("../modes/pvp/Presets.PvpMode").groupId());
-    return require("../modes/pvp/Presets.PvpMode").isPresetInterfaceOpen(ClientRules.playerOf(handle)) === true;
+    return require("../modes/pvp/Presets.PvpMode").isPresetInterfaceOpen(ClientQueries.playerOf(handle)) === true;
   }
 
   /** The widget id of the presets interface's Load button (what a player clicks to load the preset it picked). */
@@ -1802,7 +1802,7 @@ class ClientRules {
 
   /** Usable bank booths near the bot, on every floor (an instance: its own floor): `{ id, x, y, z }` each. */
   bankBooths(handle, { regionRadius = 2 } = {}) {
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     if (!player) return [];
     const { BANK_BOOTH_IDS, isUsableBankBooth } = require("./BankBooths.PlayerSdk");
     const ids = [...BANK_BOOTH_IDS];
@@ -1826,7 +1826,7 @@ class ClientRules {
   bankAmount(handle, itemId) {
     const view = this.#clientState(handle);
     if (view) return view.widgets.mounts.has(BANK_GROUP) ? (view.bank ?? []).filter((item) => item.id === itemId).reduce((sum, item) => sum + item.amount, 0) : 0;
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     let amount = 0;
     for (let tab = 0; tab < this.core.Bank.TOTAL_BANK_TABS; tab++) {
       for (const item of player?.getBank?.(tab)?.getItems?.() ?? []) if (item?.getId?.() === itemId) amount += item.getAmount();
@@ -1842,7 +1842,7 @@ class ClientRules {
       if (view.widgets.mounts.has(BANK_GROUP)) for (const item of view.bank ?? []) amounts.set(item.id, (amounts.get(item.id) ?? 0) + item.amount);
       return amounts;
     }
-    const player = ClientRules.playerOf(handle);
+    const player = ClientQueries.playerOf(handle);
     const amounts = new Map();
     for (let tab = 0; tab < this.core.Bank.TOTAL_BANK_TABS; tab++) {
       for (const item of player?.getBank?.(tab)?.getItems?.() ?? []) {
@@ -1886,13 +1886,13 @@ class ClientRules {
     }
     const shown = this.#shown(handle);
     if (shown !== undefined) return shown?.combat ?? 0;
-    return Number(ClientRules.playerOf(handle)?.getSkillManager?.()?.getCombatLevel?.() ?? 0);
+    return Number(ClientQueries.playerOf(handle)?.getSkillManager?.()?.getCombatLevel?.() ?? 0);
   }
 }
 
 const styleOf = styleName;
 
-// Each server bot's own client SDK (ClientRules.client), for as long as the player object lives.
+// Each server bot's own client SDK (ClientQueries.client), for as long as the player object lives.
 const clients = new WeakMap();
 
 const itemsOf = (container) => (container?.getItems?.() ?? [])
@@ -1913,4 +1913,4 @@ function tokenOf(object) {
   return token;
 }
 
-module.exports = { ClientRules, setHandlesArePlayers, bindCore, bindBotWorld, worldServer, hostServer, playerServer, turnServer, asTurn, PLAYER_ACTIONS, coreApi, ATTR_BOT_OWNER, NPC_CLUSTER_KINDS };
+module.exports = { ClientQueries, setHandlesArePlayers, bindCore, bindBotWorld, worldServer, hostServer, playerServer, turnServer, asTurn, PLAYER_ACTIONS, coreApi, ATTR_BOT_OWNER, NPC_CLUSTER_KINDS };

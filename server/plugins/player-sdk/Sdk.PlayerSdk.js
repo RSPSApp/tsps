@@ -138,7 +138,7 @@ class PlayerSDK {
    */
   get admin() {
     if (this.allowAnyPlayer !== "any") throw new Error("sdk.admin is for the agent MCP's code; a script uses sdk, which is what a client sees and does (docs/agents/bot-scripts.md)");
-    return rulesOf(this);
+    return queriesOf(this);
   }
 
   /**
@@ -277,7 +277,7 @@ class PlayerSDK {
       area: this.#area(p),
       busy: this.#activity(p),
       open: this.#waitingOn(p),
-      movementBlocked: rulesOf(this).movementBlocked(rulesOf(this).self()) === true,
+      movementBlocked: queriesOf(this).movementBlocked(queriesOf(this).self()) === true,
     };
   }
 
@@ -1555,19 +1555,19 @@ function templateTile(player, x, y, z) {
 }
 
 /** The server object the client reads delegate to: the own player's for a script, any player's for the MCP. */
-function rulesOf(sdk) {
-  if (!sdk.rules) {
-    const { ClientRules } = require("./Rules.PlayerSdk");
-    sdk.rules = new ClientRules(sdk.core, sdk.username, sdk.owner, { actor: sdk.allowAnyPlayer === "any" ? "any" : "self" });
+function queriesOf(sdk) {
+  if (!sdk.queryEngine) {
+    const { ClientQueries } = require("./Queries.PlayerSdk");
+    sdk.queryEngine = new ClientQueries(sdk.core, sdk.username, sdk.owner, { actor: sdk.allowAnyPlayer === "any" ? "any" : "self" });
   }
-  return sdk.rules;
+  return sdk.queryEngine;
 }
 
 // The client-visible reads (Reads.PlayerSdk.CLIENT_READS) are methods of sdk itself.
-installClientReads(PlayerSDK.prototype, rulesOf);
+installClientReads(PlayerSDK.prototype, queriesOf);
 require("./Groups.PlayerSdk").installGroups(PlayerSDK.prototype);
 
 module.exports = {
-  rulesOf, PlayerSDK, templateTile, ExecutionStopped, toRegex, isRegExp, pickByName, readDialogue, prayerNames, describe,
+  queriesOf, PlayerSDK, templateTile, ExecutionStopped, toRegex, isRegExp, pickByName, readDialogue, prayerNames, describe,
   DEFAULT_RADIUS, MAX_SCAN_RADIUS, DEFAULT_WAIT_TICKS,
 };

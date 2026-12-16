@@ -6,7 +6,7 @@ const ClientView = require("./ClientView.PlayerSdk");
 const Runner = require("./Runner.PlayerSdk");
 const Scripts = require("./Script.PlayerSdk");
 const { startScript, scriptAction } = require("./ScriptRuntime.PlayerSdk");
-const ServerFacts = require("./Rules.PlayerSdk");
+const ServerFacts = require("./Queries.PlayerSdk");
 const { bindCoreApi } = require("./Core.PlayerSdk");
 
 // The player SDK (docs/player-sdk.md): `sdk` (PlayerSDK) reads what one player's client shows and

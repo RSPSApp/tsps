@@ -74,7 +74,9 @@ tsps does the same: `SkillLevelUp` emits `level-up:announced` `{ player, skill, 
 
 ## PvP worlds
 
-Before opening, the click is offered to other plugins as `skills:stat-clicked` (`{ player, childId, handled }`). `SetSkillLevel` claims it while presets are enabled (PvP worlds) and opens its "Set level" prompt, as before: for combat skills, and for every skill for developers. On every other world, and for other skills, the guide opens.
+View guide opens the guide on every world. While presets are enabled (PvP worlds), `SetSkillLevel` gives each stat the player may set (combat skills; every skill for developers) a third option, **Set <skill> level**, which opens its "Set level" prompt. Until #779 the left click opened that prompt there while the hover still said View guide.
+
+The option is op 3, below the cache's own, so View guide stays the left click. IF_SETACTIONS replaces all of a component's ops, so `SetSkillLevel` sends the cache's first (`SkillGuide.statOps`: op 1 blank, or "Toggle <skill> XP" where script 393 shows it, then View guide). Script 393 starts with `if_clearops` whenever it draws a stat, so the labels are sent once the tab is mounted (after login, the Welcome Screen's play button and `gameframe:tab-mounted`) and again each time the Skills tab is clicked. If the script clears them anyway, the option is missing until then; the left click is still View guide.
 
 ## Not done yet
 

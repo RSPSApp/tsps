@@ -3,6 +3,17 @@ const { CombatFactory } = require("../../src/main/typescript/elvarg/game/content
 const { Wilderness } = require("../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
 const { PlayerRights } = require("../../src/main/typescript/elvarg/game/model/rights/PlayerRights");
 const Presets = require("../modes/pvp/Presets.PvpMode");
+const SkillGuide = require("./SkillGuide.plugin");
+
+/**
+ * "Set <skill> level" goes after a stat's own ops, as op 3: View guide (op 2) stays the left
+ * click the cache labels, and op 1 keeps the cache's "Toggle <skill> XP" on mobile.
+ */
+const SET_LEVEL_OP = 3;
+/** The stats' cache events (ops 1 and 2 transmit) with op 3's. */
+const STAT_EVENTS = (1 << 1) | (1 << 2) | (1 << SET_LEVEL_OP);
+/** The Welcome Screen's play button: it mounts the gameframe again, and its tabs with it. */
+const WELCOME_PLAY_BUTTON = (378 << 16) | 72;
 
 // Skills keyed by their component in the Skills tab (interface 320).
 const SKILLS = new Map([
@@ -72,16 +83,46 @@ function promptForLevel(player, skill) {
 }
 
 /**
- * A Skills tab click, offered by SkillGuide before it opens the guide: on PvP worlds (presets
- * enabled) a settable skill gets the level prompt instead; everywhere else the guide opens.
+ * On PvP worlds (presets enabled), each stat this player may set (combat skills; every skill for
+ * developers) gets "Set <skill> level" as op 3. IF_SETACTIONS replaces all of a stat's ops, so
+ * the cache's own (SkillGuide.statOps) go first.
+ *
+ * Script 393 draws the stats' ops as the Skills tab loads, starting with if_clearops, so this is
+ * sent once the tab is mounted (after login, the Welcome Screen's play button, or a tab mounted
+ * again) and whenever the Skills tab is opened, for a script that loaded late (a cold browser
+ * cache) or ran again. Lost, the option is only missing: View guide still does what it says.
  */
-function claimStatClick(offer) {
-  const { player, childId } = offer;
-  if (offer.handled || !Presets.isEnabled()) return;
-  const skill = SKILLS.get(Number(childId));
-  if (!skill || (!skill.canSetLevel() && !isDeveloper(player))) return;
-  offer.handled = true;
+function offerSetLevel(player) {
+  if (!Presets.isEnabled()) return;
+  const sender = player.getPacketSender();
+  for (const [childId, skill] of SKILLS) {
+    if (!skill.canSetLevel() && !isDeveloper(player)) continue;
+    const uid = (SkillGuide.STATS << 16) | childId;
+    sender.sendInterfaceActions(uid, [
+      ...SkillGuide.statOps(player, childId),
+      `Set <col=ff981f>${SkillGuide.statName(childId)}</col> level`,
+    ]);
+    sender.sendInterfaceFlags(uid, STAT_EVENTS);
+  }
+}
 
+/** After the login or play button that mounts the tab: the hooks run before the mount is sent. */
+function offerSetLevelLater({ player }) {
+  queueMicrotask(() => offerSetLevel(player));
+  return false;
+}
+
+/** "Set <skill> level": the level prompt, unless gear, combat or the Wilderness forbids it. */
+function onInterfaceClick(event) {
+  const groupId = Number(event.groupId);
+  const childId = Number(event.childId);
+  if (SkillGuide.SKILLS_TAB_STONES.get(groupId) === childId) offerSetLevel(event.player);
+  if (groupId !== SkillGuide.STATS || Number(event.opId ?? event.action) !== SET_LEVEL_OP) return;
+  const skill = SKILLS.get(childId);
+  if (!skill || !Presets.isEnabled()) return;
+  event.handled = true;
+
+  const { player } = event;
   const reason = blockReason(player, skill);
   if (reason) {
     player.sendMessage(reason);
@@ -92,8 +133,13 @@ function claimStatClick(offer) {
 
 module.exports = {
   name: "SetSkillLevel",
-  description: "On PvP worlds with presets, clicking a Skills tab stat prompts you to set that skill's level, with checks against gear, combat and the Wilderness.",
+  description: "On PvP worlds with presets, Skills tab stats you may set (combat skills; every skill for developers) get a \"Set <skill> level\" option that prompts for the level, with checks against gear, combat and the Wilderness. The left click still opens the skill guide.",
   register(api) {
-    api.onCustomEvent("skills:stat-clicked", claimStatClick);
+    api.onInterfaceActionClick(onInterfaceClick);
+    api.onPlayerLogin(offerSetLevelLater);
+    api.onInterfaceActionButton(WELCOME_PLAY_BUTTON, offerSetLevelLater);
+    api.onCustomEvent("gameframe:tab-mounted", (event) => {
+      if (event.group === SkillGuide.STATS) offerSetLevelLater(event);
+    });
   },
 };

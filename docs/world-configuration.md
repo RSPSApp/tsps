@@ -280,8 +280,9 @@ world, and the minigames keep their fill-ins. To bring a startup population back
 ## PvP mode
 
 The shipped `world.json` turns `PvpMode` off, as OSRS has none of it: no `::presets` or `::kits`,
-no presets after a PvP death, prayers need their unlock quests and scrolls, and clicking a stat
-in the Skills tab opens its skill guide instead of asking for a level. A PvP world turns it on:
+no presets after a PvP death, prayers need their unlock quests and scrolls, and Skills tab stats
+have no "Set <skill> level" option (their left click opens the skill guide on every world). A PvP
+world turns it on:
 
 ```json
 {
@@ -706,7 +707,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `ReportAbuse` | ReportAbuse | interface | yes | Report option on players and the chatbox Report button open the report form; submitted reports are written to a JSON-lines file. |
 | `RunAutoEnable` | RunAutoEnable | interface | yes | Settings option to turn run back on by itself once energy recovers to a chosen threshold after running out. |
 | `ScreenHighlight` | ScreenHighlight | interface | yes | Step-by-step highlight walkthrough overlay with text and Continue button that other content, such as the league tutorial, can trigger. |
-| `SetSkillLevel` | SetSkillLevel | interface | yes | On PvP worlds with presets, clicking a Skills tab stat prompts you to set that skill's level, with checks against gear, combat and the Wilderness. |
+| `SetSkillLevel` | SetSkillLevel | interface | yes | On PvP worlds with presets, Skills tab stats you may set (combat skills; every skill for developers) get a "Set <skill> level" option that prompts for the level, with checks against gear, combat and the Wilderness. The left click still opens the skill guide. |
 | `Settings` | Settings | interface | yes | All Settings browser, keybindings panel and game client layout dropdown, saving the chosen settings and XP drop options per player. |
 | `SideChannels` | SideChannels | interface | yes | Tab bar of the social tab, switching between chat channel, Your Clan, grouping and (for Group Ironmen) the Group Ironman tab, and remembering the chosen tab between logins. |
 | `SideJournalDefaults` | SideJournalDefaults | interface | yes | The side journal's tabs and the custom Character Summary, with buttons that follow each player's commands. |

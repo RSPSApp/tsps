@@ -21,7 +21,6 @@ const { Skill } = require("../dist/game/model/Skill");
 
 let clickHandler;
 let levelUpAnnounced;
-let claim = () => {};
 SkillGuide.register({
   core: { CacheDefinitions, Skill },
   onInterfaceActionClick(handler) {
@@ -29,9 +28,6 @@ SkillGuide.register({
   },
   onCustomEvent(name, handler) {
     if (name === "level-up:announced") levelUpAnnounced = handler;
-  },
-  emitCustomEvent(name, payload) {
-    if (name === "skills:stat-clicked") claim(payload);
   },
 });
 
@@ -140,19 +136,33 @@ test("with the new-style guide row off, View guide opens the old skill_guide wit
   assert.deepEqual(account.sent, [["closeInterface", OLD_GUIDE]]);
 });
 
-test("a click another plugin claims (the PvP level prompt) opens no guide; other options are left alone", (t) => {
+test("only View guide opens the guide: other options (Toggle XP, a PvP world's Set level) are left alone", () => {
   const account = player();
-  claim = (offer) => {
-    assert.equal(offer.childId, 1);
-    offer.handled = true;
-  };
-  t.after(() => { claim = () => {}; });
-  assert.equal(click(account, 320, 1).handled, true);
-  assert.deepEqual(account.sent, []);
-  claim = () => {};
   assert.equal(click(account, 320, 1, { action: 1 }).handled, false, "option 1 is Toggle XP on some worlds");
+  assert.equal(click(account, 320, 1, { action: 3 }).handled, false, "option 3 is SetSkillLevel's");
   assert.equal(click(account, 320, 25).handled, false);
   assert.deepEqual(account.sent, []);
+});
+
+test("statOps gives a stat the ops script 393 draws: Toggle XP only where proc 1972 holds, then View guide", () => {
+  const { MOBILE_CLIENT_ATTRIBUTE } = require("../dist/net/protocol/ClientProtocol");
+  const osmSimulate = varbit("osm_simulate");
+  const account = (attributes = {}, varbits = {}) => ({
+    getAttribute: (key) => attributes[key],
+    getPacketSender: () => ({ getVarbit: (id) => varbits[id] ?? 0 }),
+  });
+  assert.deepEqual(SkillGuide.statOps(account(), 1), ["", "View <col=ff981f>Attack</col> guide"]);
+  assert.deepEqual(SkillGuide.statOps(account({ [MOBILE_CLIENT_ATTRIBUTE]: true }), 1),
+    ["Toggle <col=ff981f>Attack</col> XP", "View <col=ff981f>Attack</col> guide"]);
+  assert.deepEqual(SkillGuide.statOps(account({}, { [osmSimulate]: 1 }), 20),
+    ["Toggle <col=ff981f>Cooking</col> XP", "View <col=ff981f>Cooking</col> guide"]);
+  // Enum 108's names, keyed by the guide number each stat gives script 393.
+  const names = [...GUIDE_SKILL_BY_STAT.keys()].map((child) => SkillGuide.statName(child));
+  assert.deepEqual(names, [
+    "Attack", "Strength", "Defence", "Ranged", "Prayer", "Magic", "Runecraft", "Construction",
+    "Hitpoints", "Agility", "Herblore", "Thieving", "Crafting", "Fletching", "Slayer", "Hunter",
+    "Mining", "Smithing", "Fishing", "Cooking", "Firemaking", "Woodcutting", "Farming", "Sailing",
+  ]);
 });
 
 test("the guide's skill link reopens it on that skill, and its close button closes it", () => {

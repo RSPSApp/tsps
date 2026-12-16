@@ -2,7 +2,7 @@
 // The audit of every SDK method against the rules (docs/player-sdk.md, AGENTS.md). `audit()` returns one row per method:
 //   { key, namespace, verdict: "fits" | "open", blocker?, problems: [] }
 // A row with problems is a misfit; the test (tests/player-sdk-audit.test.cjs) fails on any, so none is left unrecorded.
-// `node scripts/player-sdk-audit.cjs <file>` writes the table (markdown) to <file>.
+// `node scripts/player-sdk-audit.cjs [<file>]` prints the counts (and writes the table, markdown, to <file>); it exits 1 on any misfit.
 const fs = require("node:fs");
 const path = require("node:path");
 require("../dist/Server").Server.installProductionPathResolver();
@@ -121,4 +121,5 @@ if (require.main === module) {
   const count = (pred) => rows.filter(pred).length;
   console.log(`${rows.length} methods: ${count((r) => !r.problems.length && r.verdict === "fits")} fit, ${count((r) => r.verdict === "open")} open, ${count((r) => r.problems.length)} misfits`);
   for (const row of rows.filter((r) => r.problems.length)) console.log("MISFIT", row.key, row.problems.join("; "));
+  if (count((r) => r.problems.length)) process.exitCode = 1;
 }

@@ -36,7 +36,7 @@ The rule, short: a bot script uses only `sdk.read/write/queries/actions.*` (neve
 place the bot's behaviour lives.
 
 **What the SDK is now (read before writing):**
-- **Four groups, no flat methods.** `sdk.read` (what the client was sent: packets, the cache and map), `sdk.queries` (rules over reads, routes), `sdk.write` (one client message), `sdk.actions` (clicks and waits composed). A script's `sdk.getInventory()` throws "sdk.getInventory is sdk.read.getInventory now"; use the grouped name (`plugins/player-sdk/API.md`). Your own player: `sdk.read.self()`.
+- **Four groups, no flat methods.** `sdk.read` (what the client was sent: packets, the cache and map), `sdk.queries` (rules over reads, routes), `sdk.write` (one client message), `sdk.actions` (clicks and waits composed). A flat call from a script (the old `getInventory` straight on `sdk`) throws "sdk.getInventory is sdk.read.getInventory now"; use the grouped name (`plugins/player-sdk/API.md`). Your own player: `sdk.read.self()`.
 - **A click is acted on at the player's turn, as a client's is.** Do not read the inventory or position back on the next line after a `sdk.write.*` click: use the `sdk.actions.*` result (`{ success, message }`), or wait (`sdk.actions.waitForTicks(1)`, `waitForCondition`) and then read.
 - **Routes use the client's map**: the scene the client was sent, the cache map beyond it. A door or gate a player must open, the bot must open too (`sdk.actions.walkTo` does it).
 - **Bots live by the player rules**, no exceptions: run energy drains, NPCs aggress, overheal decays, ammunition is spent, the Wilderness teleport limit holds, a death follows the player rules (risk, skull, Protect Item). A setup must give what a player would need (food, stamina, ammo, levels); a script that relied on an old bot exemption fails now.
@@ -121,7 +121,7 @@ A long fight or loop is not a blocking call. Verified live over the agent MCP:
 Setup notes: list a non-stackable item once per slot (`["Shark", "Shark", ...]`; an amount above 1 on one
 fails with "does not stack"); a stackable takes its amount in every form (`["Dragon arrow", 3000]`,
 `{ item, amount }`, `ensure`, and under `equipment` for worn ammo). In `execute_code`, `sdk.admin.setup(target, setup)`
-takes a handle (`sdk.self()`) or an online player's name, and it does not throw: it returns
+takes a handle (`sdk.read.self()`) or an online player's name, and it does not throw: it returns
 `{ ok, applied }` or `{ ok: false, error }`, so read `ok` (a setup that failed changes nothing and says nothing
 otherwise). `appearance: { gender, kits, colors }` changes the character's looks (the base body parts, not
 worn items). `godmode` in a setup is for testing only; a test that must prove a script survives sets every mode to false.
@@ -166,6 +166,6 @@ and say in the PR which MCP calls you ran and what you saw.
 3. `define_script { id, name, params, code }` as a draft; `list_scripts` shows `draft: true`.
 4. `bot_plan { op: "run", plan: { id, rows: [{ script, count, location, setup }] } }`; `observe { player }` per bot; `bot_plan { op: "stop_all" }`.
 5. Write the script as a file in `plugins/bots/bot-scripts`, its `<script>_solo` plan in `plugins/bots/plans/solo`, and `bot_plan { op: "save", run, id }` for a multi-bot plan.
-6. `node --test tests/bot-scripts-*.test.cjs tests/player-sdk-*.test.cjs` and `node scripts/player-sdk-api.cjs --check`.
+6. `yarn test:player-sdk` from `server/` (it builds, then runs `player-sdk-api.cjs --check`, the audit, the coverage report and the player SDK, bot, plan and PvP tests, four files at a time; every step exits nonzero on a failure).
 
 Full version with a worked chop-and-drop script and the namespace rules: `server/docs/agents/bot-scripts.md` ("Building a bot with the agent MCP: the flow") and `server/docs/player-sdk.md` ("The namespaces: what is and is not allowed").

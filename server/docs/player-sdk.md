@@ -784,13 +784,14 @@ a ceiling only goes down, and the files a script's reads go through hold none of
 
 ## The final audit
 
-`node scripts/player-sdk-audit.cjs <file>` checks every method of the six namespaces against the rules and writes the verdict table (method, namespace, `fits` / `open` / `misfit`, fix or blocker); `tests/player-sdk-audit.test.cjs` fails on any misfit. It checks, per method body: a read sends nothing and is not derived from a query, an action or a write; a query does not click, wait or call an action; a write calls no query or action and sends a message (or says it sends nothing); only `sdk.admin` and `sdk.plan` reach the orchestrator; a read's reason names the source `READ_SOURCES` records (so a reason whose source or namespace no longer matches the code fails, proved by delete-one drills in the test); an admin reason says why only the server knows it. No method is open: the audit's server kinds are the debt test's, and a body that answers the own player from the mirror before any server branch (the agent MCP's and the plan's) fits; `OPEN` in the test is empty, so a new server read in a script's path fails it. Run the audit for current counts. `read.setAttribute` is the one client write kept under `read` on purpose (a script's own notes under `script:` keys only, `Reads.PlayerSdk.js`).
+`node scripts/player-sdk-audit.cjs [<file>]` (exits 1 on any misfit) checks every method of the six namespaces against the rules and writes the verdict table (method, namespace, `fits` / `open` / `misfit`, fix or blocker); `tests/player-sdk-audit.test.cjs` fails on any misfit. It checks, per method body: a read sends nothing and is not derived from a query, an action or a write; a query does not click, wait or call an action; a write calls no query or action and sends a message (or says it sends nothing); only `sdk.admin` and `sdk.plan` reach the orchestrator; a read's reason names the source `READ_SOURCES` records (so a reason whose source or namespace no longer matches the code fails, proved by delete-one drills in the test); an admin reason says why only the server knows it. No method is open: the audit's server kinds are the debt test's, and a body that answers the own player from the mirror before any server branch (the agent MCP's and the plan's) fits; `OPEN` in the test is empty, so a new server read in a script's path fails it. Run the audit for current counts. `read.setAttribute` is the one client write kept under `read` on purpose (a script's own notes under `script:` keys only, `Reads.PlayerSdk.js`).
 
 ## Coverage drift report
 
-From `server/` after a build, `node scripts/player-sdk-coverage.cjs` reports sampled
-state methods, click builders, exclusions and cache readers. It runs its own set of tests
-and exits nonzero when a guard fails. Run it separately from a full suite. For the exact
+From `server/` after a build, `node scripts/player-sdk-coverage.cjs` reports the state methods sampled on the real sender,
+the few whose fields are decoded back from the bytes and compared (the rest are checked only for a frame and a mirror change),
+the exclusions, click builders and cache readers. It runs its own set of tests, four files at a time, and exits nonzero when a
+guard fails or a state method has neither a sample nor a reason. `yarn test:player-sdk` runs it with the API check, the audit and the focused tests. Run it separately from a full suite. For the exact
 file list see [the coverage script](../scripts/player-sdk-coverage.cjs). Check the
 [handoff](player-sdk-handoff.md) for the broader runtime and plan checks.
 

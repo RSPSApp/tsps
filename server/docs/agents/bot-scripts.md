@@ -543,7 +543,7 @@ Six steps, each with the exact call and what to check. The worked example is a w
 3. **Turn it into a `define_script` draft.** `define_script { id: "chop_and_drop", name: "Chop and drop", params: { tree: { type: "string", default: "Tree" } }, code: "<body>" }`. The code is only the body of `run` (`sdk`, `log`, `params`, `state`). Check `list_scripts` shows it with `draft: true`.
 4. **Put it in a plan and try a few bots.** `bot_plan { op: "run", plan: { id: "chop_test", rows: [{ script: "chop_and_drop", count: 3, location: {x,y,z}, setup: { tools: ["axe"] } }] } }`. The plan, not the script, gives the axe and the place. Check `observe { player }` for each bot (xp rising, inventory emptying) and stop with `bot_plan { op: "stop_all" }`. Tune live with `bot_plan { op: "params" }`; redefine the draft to change the code while it runs.
 5. **Save it.** The script becomes a file in `plugins/bots/bot-scripts/` (a script object registered on `sdk:collect-scripts`, as `RoamScript.plugin.js` does; same body as `run`), its `<script>_solo` plan in `plugins/bots/plans/solo/` (with a `category`), and the multi-bot plan with `bot_plan { op: "save", run: "run-chop_test-1", id: "chop_test" }`. `bot_plan op save` refuses a draft: make the file first.
-6. **Run the tests.** `node --test tests/bot-scripts-*.test.cjs tests/player-sdk-*.test.cjs`, then `node scripts/player-sdk-api.cjs --check`.
+6. **Run the tests.** `yarn test:player-sdk` from `server/` (it builds, then runs `player-sdk-api.cjs --check`, the audit, the coverage report and the player SDK, bot, plan and PvP tests, four files at a time; every step exits nonzero on a failure). Stop this worktree's server first.
 
 A worked script, in the groups:
 

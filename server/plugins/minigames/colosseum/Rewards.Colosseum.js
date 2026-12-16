@@ -15,8 +15,8 @@
  * - Glory per wave: the completion bonus (100 x wave, plus 1,000 on wave 12), the same again
  *   while the wave's damage counter is 0 (the Wiki's "no damage from NPCs": environmental damage -
  *   Solarflare, molten sand, the sky javelin - does not count), every active modifier's Glory times
- *   its tier, and a time bonus of 500 x wave less wave points a tick, floored at 0 and rounded
- *   down to even (the Wiki). Only the best
+ *   its tier, and a time bonus of 500 x wave less wave points a tick, floored at 0 and not
+ *   rounded (the Wiki rounds it down to even; live does not). Only the best
  *   run counts, and dying keeps a run's Glory; teleporting out doesn't.
  * - Wave 12's pet roll (Smol Heredit, 1/200).
  * rsprox 1227 and 4117: the rewards modal, item withdrawal, banking and discard confirmation.
@@ -111,15 +111,16 @@ function modifierGlory(run) {
 /**
  * A wave's Glory, in the Wiki's four parts: the completion bonus (100 x wave, and 1,000 more on
  * wave 12), a second 100 x wave while no damage is on the wave's counter, the active modifiers'
- * Glory times their tier, and the time bonus, wave x (500 - the wave's ticks) floored at 0 and
- * rounded down to the next even number.
+ * Glory times their tier, and the time bonus, wave x (500 - the wave's ticks) floored at 0.
  *
- * The time bonus keeps the Wiki's rounding ("it is impossible to receive an odd-numbered time
- * bonus"). The recordings differ: 125 of the twelve Leagues VI captures' 482 wave completions
- * kept an odd bonus (rsprox.net 1150, 1156 and 1239, revisions 237-238), and so did three wave-1
- * completions in our own normal-world runs (63, 63 and 109 ticks). The rounding is kept as the
- * Wiki's rule; dropping `- (time % 2)` is the whole change if the recordings are to win. The no-damage part is awarded when `colosseum_wave_damage_taken` (4134) is 0, which is also how the
- * intermission's own script (4943) draws the summary tab's "Damage taken" line.
+ * The time bonus is **not** rounded, which differs from the Wiki ("it is impossible to receive an
+ * odd-numbered time bonus ... rounded down to the next even number"). Normal-world rev 243
+ * completions keep the odd figure (wave 1 in 63 ticks gives 837 = 100 + 100 + 200 + 437, local ids
+ * 1002662, 1002664 and 1002665; wave 3 in 253 ticks gives 1941 with a 741 bonus, 1002663), as do 125
+ * of the twelve Leagues VI captures' 482 completions (rsprox.net 1150, 1156 and 1239, revisions
+ * 237-238). The recording of the mode whose content it is outranks the Wiki. The no-damage part
+ * is awarded when `colosseum_wave_damage_taken` (4134) is 0, which is also how the intermission's
+ * own script (4943) draws the summary tab's "Damage taken" line.
  */
 function gloryFor(run, wave) {
   const time = Math.max(0, (GLORY.timeStart - run.waveTicks) * wave);
@@ -127,7 +128,7 @@ function gloryFor(run, wave) {
     + (wave >= Shared.FINAL_WAVE ? GLORY.final : 0)
     + (run.waveDamage > 0 ? 0 : GLORY.noDamage * wave)
     + modifierGlory(run)
-    + time - (time % 2);
+    + time;
 }
 
 /** A wave cleared: its loot joins the chest, the next wave's is rolled, and Glory is earned. */

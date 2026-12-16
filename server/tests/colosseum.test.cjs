@@ -2561,22 +2561,23 @@ test('a cleared wave banks its loot and earns Glory; dying loses the loot but ke
   assert.deepEqual(player.inventories[844], [], 'the preview is emptied');
 });
 
-test("a wave's Glory is the Wiki's four parts, the time bonus rounded down to even, with wave 12's extra 1,000", () => {
+test("a wave's Glory is the Wiki's four parts, the time bonus unrounded, with wave 12's extra 1,000", () => {
   const Rewards = require('../plugins/minigames/colosseum/Rewards.Colosseum');
   // Blasphemy I (100) and Myopia II (200 x 2): the modifiers are worth 500 a wave from here on.
   const { run } = runWith({ blasphemy: 1, myopia: 2 }, 'GloryMath');
-  // Wave 1 over 21 ticks with a hit: 100 completion + 0 (damage) + 500 + (500 - 21) x 1 = 1,079
-  // before the rounding. The 479 is odd and the Wiki rounds it down: 478, so 1,078. (The recordings
-  // keep the odd bonus - rsprox.net 1239 t93 is one - so the rounding is the Wiki's rule, kept.)
+  // Wave 1 over 21 ticks with a hit: 100 completion + 0 (damage) + 500 + (500 - 21) x 1 = 1,079.
+  // The 479 is odd and stays odd: the Wiki rounds the time bonus down to even, but normal-world
+  // completions keep the odd figure (wave 1 in 63 ticks: 837 = 100 + 100 + 200 + 437) and so do 125 of
+  // the Leagues VI captures' 482 (rsprox.net 1239 t93 is one: 679).
   run.waveDamage = 10;
   run.waveTicks = 21;
-  assert.equal(Rewards.gloryFor(run, 1), 1078, 'an odd time bonus is rounded down to even');
-  // Wave 3 in 167 ticks: (500 - 167) x 3 = 999, rounded down to 998.
+  assert.equal(Rewards.gloryFor(run, 1), 1079, 'no rounding down to even');
+  // Wave 3 in 167 ticks: (500 - 167) x 3 = 999 stays 999.
   run.waveTicks = 167;
-  assert.equal(Rewards.gloryFor(run, 3), 300 + 500 + 998, 'wave 3 in 167 ticks: 998, not 999');
+  assert.equal(Rewards.gloryFor(run, 3), 300 + 500 + 999, 'wave 3 in 167 ticks: 999, not 998');
   run.waveDamage = 0;
   run.waveTicks = 21;
-  assert.equal(Rewards.gloryFor(run, 2), 200 + 200 + 500 + 2 * 479, 'wave 2, no damage: 1,858 (the time bonus is already even)');
+  assert.equal(Rewards.gloryFor(run, 2), 200 + 200 + 500 + 2 * 479, 'wave 2, no damage: 1,858');
   // A wave past 500 ticks is worth no time bonus at all: floored at 0, never negative (1156 w2 and
   // 1239 w2 both ran long and kept their completion and modifier Glory only).
   run.waveDamage = 5;
@@ -2586,6 +2587,11 @@ test("a wave's Glory is the Wiki's four parts, the time bonus rounded down to ev
   run.waveDamage = 0;
   run.waveTicks = 144;
   assert.equal(Rewards.gloryFor(run, 12), 1200 + 1000 + 1200 + 500 + 12 * (500 - 144), 'wave 12: 8,172');
+  // A normal-world completion: wave 1 in 63 ticks, no damage, one 200-Glory modifier: 837.
+  const { run: single } = runWith({ myopia: 1 }, 'GloryNormalWorld');
+  single.waveDamage = 0;
+  single.waveTicks = 63;
+  assert.equal(Rewards.gloryFor(single, 1), 100 + 100 + 200 + 437, 'normal-world wave 1 in 63 ticks: 837');
 });
 
 test('a completion sends the lifetime wave count first, then the durations, then the Glory', (t) => {

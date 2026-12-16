@@ -177,7 +177,7 @@ function canAttackByWildernessLevel(attacker, target) {
 }
 
 function sendThrottled(player, messages) {
-  if (!player || player?.isPlayerBot?.() === true) {
+  if (!player) {
     return;
   }
   const now = World.getProcessCycle();
@@ -189,17 +189,6 @@ function sendThrottled(player, messages) {
   for (const message of messages) {
     sender?.sendMessage?.(message);
   }
-}
-
-const CLAN_CHAT_ATTRIBUTE = "clan-chat:channel";
-
-function shareClanChat(attacker, target) {
-  if (!attacker || !target || attacker === target) {
-    return false;
-  }
-  const attackerClan = attacker.getAttribute?.(CLAN_CHAT_ATTRIBUTE);
-  const targetClan = target.getAttribute?.(CLAN_CHAT_ATTRIBUTE);
-  return attackerClan != null && attackerClan === targetClan;
 }
 
 // ---------------------------------------------------------------------------
@@ -228,7 +217,7 @@ const lastSafeBadgeVisible = new WeakMap();
 const lastLevelRowVisible = new WeakMap();
 
 function mountPvpIcons(player) {
-  if (!player || player?.isPlayerBot?.() === true) {
+  if (!player) {
     return;
   }
   const sender = player.getPacketSender();
@@ -272,7 +261,7 @@ function syncPvpIcons(player, visible) {
 // follows PvP ground, the crossed skull follows safe ground, and the level row only exists
 // where a level does.
 function syncOverlay(player, facts) {
-  if (!player || player?.isPlayerBot?.() === true) {
+  if (!player) {
     return;
   }
   syncPvpIcons(player, facts?.pvpOverlay === true);
@@ -292,7 +281,7 @@ function syncLevelRow(player, levelled) {
 }
 
 function syncSafeBadge(player, inSafeZone) {
-  if (!player || player?.isPlayerBot?.() === true || lastSafeBadgeVisible.get(player) === inSafeZone) {
+  if (!player || lastSafeBadgeVisible.get(player) === inSafeZone) {
     return;
   }
   lastSafeBadgeVisible.set(player, inSafeZone);
@@ -327,7 +316,7 @@ function syncPvpLayout(player, facts, force = false) {
 }
 
 function refreshWildernessUi(player, facts, inWilderness) {
-  if (!player || player?.isPlayerBot?.() === true || !facts) {
+  if (!player || !facts) {
     return;
   }
 
@@ -360,12 +349,10 @@ function refreshWildernessUi(player, facts, inWilderness) {
 // Hook handlers
 // ---------------------------------------------------------------------------
 
-function isRealPlayer(mobile) {
-  return mobile?.isPlayer?.() === true && mobile.isPlayerBot?.() !== true;
+function isPlayer(mobile) {
+  return mobile?.isPlayer?.() === true;
 }
 
-// Only real players in the area get here - bots never reach any of it, which is why the
-// combat rules derive a level from the tile instead of trusting the stored one.
 function processPlayer(state, player, api) {
   const facts = tileFactsOf(player);
   if (!facts) {
@@ -453,9 +440,6 @@ function remountIfOnline(player) {
 }
 
 function onPlayerLogin(state, api, player) {
-  if (player?.isPlayerBot?.() === true) {
-    return;
-  }
   // The mount is sent twice: now, and again once the client has had time to build its
   // gameframe - a login inside the wilderness otherwise shows no overlay at all.
   api.getTaskManager().submit(new api.core.CountdownTask({}, MOUNT_RETRY_TICKS, () => remountIfOnline(player)));
@@ -499,9 +483,6 @@ function canAttack(attacker, target, method) {
     return attackerInWild || targetInWild ? false : null;
   }
 
-  // Only bots: OSRS has no rule against attacking someone in your chat-channel.
-  if (attacker.isPlayerBot?.() && shareClanChat(attacker, target)) return false;
-
   if (!canAttackByWildernessLevel(attacker, target)) {
     sendThrottled(attacker, LEVEL_DIFFERENCE_MESSAGES);
     return false;
@@ -517,8 +498,7 @@ function canTeleport(player, wildernessLevelLimit) {
   const levelLimit = wildernessLevelLimit ?? TELEPORT_BLOCK_LEVEL;
   if (
     wildernessLevelOf(player) > levelLimit &&
-    player.getRights() !== PlayerRights.DEVELOPER &&
-    !(player.isPlayerBot?.() && hasGlobalWorldTag("pvp"))
+    player.getRights() !== PlayerRights.DEVELOPER
   ) {
     player.sendMessage("Teleport spells are blocked in this level of Wilderness.");
     player.sendMessage(
@@ -541,13 +521,13 @@ function npcAggressionTolerance(player) {
 function wildernessRules(api, state) {
   return {
     process(mobile) {
-      if (isRealPlayer(mobile)) processPlayer(state, mobile, api);
+      if (isPlayer(mobile)) processPlayer(state, mobile, api);
     },
     postEnter(mobile) {
-      if (isRealPlayer(mobile)) processPlayer(state, mobile, api);
+      if (isPlayer(mobile)) processPlayer(state, mobile, api);
     },
     postLeave(mobile, logout) {
-      if (isRealPlayer(mobile)) playerLeft(api, state, mobile, logout);
+      if (isPlayer(mobile)) playerLeft(api, state, mobile, logout);
     },
     canAttack,
     canTeleport,

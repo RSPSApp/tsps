@@ -9,10 +9,10 @@
  * - Souls: Forgotten Souls, wolves, fragments and the obelisk;
  * - Supplies: the tables, potions, bandages, bones and the activity bar;
  * - Barricades: the item's Set-up, the attackable barricade and the team cap;
- * - Bots: filling the queue on small worlds (world config `SoulWars:seedBots`), and playing;
  * - Rewards: the Nomad's Zeal shop (experience, imbues and the other rewards);
  * - Tutorial: the Nomad's demonstration, needed before a first game;
  * - Scoreboard: the lobby scoreboard's personal and global statistics.
+ * Bots play it as players do: the soul_wars bot script (plugins/bots) and its fill rule.
  */
 const Common = require("./soulwars/Common.SoulWars");
 const Lobby = require("./soulwars/Lobby.SoulWars");
@@ -24,7 +24,6 @@ const Souls = require("./soulwars/Souls.SoulWars");
 const Supplies = require("./soulwars/Supplies.SoulWars");
 const Barricades = require("./soulwars/Barricades.SoulWars");
 const Stats = require("./soulwars/Stats.SoulWars");
-const Bots = require("./soulwars/Bots.SoulWars");
 const Rewards = require("./soulwars/Rewards.SoulWars");
 const Tutorial = require("./soulwars/Tutorial.SoulWars");
 const Scoreboard = require("./soulwars/Scoreboard.SoulWars");
@@ -39,10 +38,6 @@ module.exports = {
   name: "Soul Wars",
   description: "Adds Soul Wars: the lobby and queue, the instanced arena, team avatars, graveyards, souls and fragments, and the obelisk.",
   config: {
-    "SoulWars:seedBots": {
-      type: "boolean", label: "Seed Soul Wars with bots", default: false,
-      help: "Development aid: fills the lobby with bots. Leave off so production lobbies are players only.",
-    },
     "SoulWars:minPlayers": {
       // The world has 2048 usable player slots; the lobby also reads its capacity at runtime.
       type: "number", label: "Players needed to start", defaultText: "20, as on the Wiki", integer: true, min: 2, max: 2048,
@@ -62,7 +57,6 @@ module.exports = {
     Souls.attachSouls(api);
     Supplies.attachSupplies(api);
     Barricades.attachBarricades(api);
-    Bots.attachBots(api);
     Rewards.attachRewards(api);
     Tutorial.attachTutorial(api);
     Scoreboard.attachScoreboard(api);

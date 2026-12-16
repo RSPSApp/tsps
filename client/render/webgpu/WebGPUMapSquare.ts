@@ -10,7 +10,7 @@ import type { Frustum } from "../../game/Frustum";
 import { getMapSquareId } from "../../rs/map/MapFileIndex";
 import { Scene } from "../../rs/scene/Scene";
 import { hdSceneryPassMatches, type DrawRange } from "../DrawRange";
-import { sceneryBatchVisibility, sceneryRangeVisible } from "../SceneryVisibility";
+import { SCENERY_CULL_BLOCK, sceneryBatchVisibility, sceneryBlockVisibility, sceneryRangeVisible } from "../SceneryVisibility";
 import { LocAnimated, type LocFrameSoundHandler } from "../loc/LocAnimated";
 import { LocAnimationUpdater, type LocAnimationGeometry } from "../loc/LocAnimationUpdater";
 import { hasSunkenLocs, sunkenRangeIndices } from "../loc/SunkenLocs";
@@ -1094,6 +1094,9 @@ export class WebGPUMapSquare implements MapSquare {
             const bundles = batch.bundles[depth ? 1 : 0];
             for (const bundle of bundles) if (bundle) bundle.commands.length = 0;
             const planes = batch.planes;
+            // Straddling batches are classified again per block of ranges, as for the batch.
+            let block = -1;
+            let blockVisibility: -1 | 0 | 1 = 0;
             const visible = (i: number): boolean => {
                 const range = batch.ranges[i];
                 return !!range && range[1] > 0 && range[2] > 0 &&
@@ -1102,9 +1105,19 @@ export class WebGPUMapSquare implements MapSquare {
                     roofRangeVisible(range, planes?.[i] ?? 0, roofPlaneLimit, roofMask) &&
                     (this.worldEntity || sceneryRangeVisible(range, baseX, baseZ,
                         visibility.tileX, visibility.tileZ, visibility.distance, visibility.lodDistance,
-                        batch.lod, visibility.camera, visibility.shadow, contained));
+                        batch.lod, visibility.camera, visibility.shadow, contained || blockVisibility === 1));
             };
             for (let i = 0; i < batch.ranges.length; i++) {
+                if ((i >>> 5) !== block) {
+                    block = i >>> 5;
+                    blockVisibility = contained || this.worldEntity ? 1 : sceneryBlockVisibility(batch.ranges, block,
+                        baseX, baseZ, visibility.tileX, visibility.tileZ, visibility.distance, visibility.lodDistance,
+                        batch.lod, visibility.camera, visibility.shadow);
+                    if (blockVisibility < 0) {
+                        i = (block + 1) * SCENERY_CULL_BLOCK - 1;
+                        continue;
+                    }
+                }
                 if (!visible(i)) continue;
                 const range = batch.ranges[i];
                 let elements = range[1] | 0;
@@ -1115,7 +1128,12 @@ export class WebGPUMapSquare implements MapSquare {
                     while (i + 1 < batch.ranges.length && ((i + 1) >>> 5) === (first >>> 5)) {
                         const next = batch.ranges[i + 1];
                         if (!next || next.batchKey !== range.batchKey || next[2] !== 1 ||
-                            next[0] !== range[0] + elements * DRAW_RANGE_INDEX_BYTES || !visible(i + 1)) break;
+                            next[0] !== range[0] + elements * DRAW_RANGE_INDEX_BYTES) break;
+                        if (!visible(i + 1)) {
+                            // Consume the hidden range so the outer loop won't test it again.
+                            i++;
+                            break;
+                        }
                         elements += next[1];
                         i++;
                     }

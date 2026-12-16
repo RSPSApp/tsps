@@ -105,7 +105,7 @@ One state machine in core owns every transition, so no path can leave a boat hal
 | at sea | disembark at port B's gangplank | docked at B, where it is | move the player to B's landing tile; dispose the instance; set `returnPoint`; leave a moored boat there (below) |
 | at sea | teleport (any source) | sunk | dispose the instance; the teleport proceeds |
 | at sea | Escape (helm) | sunk | dispose the instance; move the player to `returnPoint` |
-| at sea | death | sunk (to confirm) | dispose the instance; gravestone at `returnPoint` |
+| at sea | death | sunk | dispose the instance as the death takes effect; gravestone at the last gangplank (`Death.Sailing.js`) |
 | at sea | logout / disconnect | at sea (saved) | save the boat's position and angle; dispose the instance |
 | at sea (saved) | login | at sea (aboard) | respawn the instance at the saved position; board the player |
 | sunk | shipwright retrieve at port P | docked at P | fee: raft 250 gp (PR 1 has no damage or facilities) |
@@ -167,6 +167,13 @@ tsps has no world views, but it has `PrivateArea` (used by Construction's house)
 - salvaging: shipwrecks rise and sink at every site the cache places them; a boat's salvaging hook reels salvage in from one nearby for Sailing XP, and a salvaging station (on a boat or at a port) sorts it into loot for more. Data in `plugins/skills/sailing/data/sailing-salvage.json`
 - salvage sorting results (rsprox captures, rev 235: 62,000 "You sort through the <type> salvage and find: N x <item>." lines in about 80 recordings): every salvage type's finds and rates match its Wiki table except where the Wiki records a later change: cannonball quantities (raised 18 March 2026), Fremennik salvage's ironwood and rosewood logs, and Facility bottles (4 February 2026). Opulent salvage's other 40/424 go to the rare seed, useful herb and combat herb tables and a gem table whose empty slot is one coin, 10/424 each (41,430 sorts: 4.6% grimy herbs, 2.4% seeds, 1.2% gems, talismans and key halves, 1.1% single coins; only nature talismans). A ring of wealth doesn't change these rolls, since the salvage gem table has no "nothing" slot. Its talisman slot still rolls the imported talisman table, as every gem-table drop does, until the drop import gives the location talisman. No Sailors' amulet came from 57,000 Plundered, Fremennik and Opulent sorts, where the Wiki gives 1/300-1/450: it isn't rolled while the player owns one. The player's own hook puts salvage in the inventory (1,166 of 1,179 "You reel in some salvage." lines), and a full inventory gives "Your inventory is too full to hold any more <type> salvage." in a message box. Clue scrolls (Small beginner, Fishy easy, Barracuda medium 1/300; Martial hard 1/500; 95% of that with the tier's combat achievements; Fishy and Martial salvage's clues are pre-rolls that replace the sort's loot, the others tertiary) and Soup at 1/800,000 per sort are from the Wiki only
 - Barracuda Trials (`BarracudaTrials.Sailing.js`): the Tempor Tantrum, the Jubbly Jive and the Gwenith Glide, in [barracuda-trials.md](barracuda-trials.md).
+- rapids and fetid pools (`Rapids.Sailing.js`; the cache map's locs, rsprox), for any player's own boat, on the Barracuda Trials' courses and off them:
+  - rapids: gentle 60352, strong 60353, powerful 60354, deadly 60355. Each one sailed through adds a stack (at most 15) of half a tile a tick, up to the hull's cap; with none up, strong rapids start at two and powerful at three ([Wiki](https://oldschool.runescape.wiki/w/Rapids); 940, 944, 948, 1029). 16 ticks after the last one two stacks go, then two more every 4 ticks (3578 ticks 167-187; 908 ticks 3016-3040, 5254-5278). Sound 10698 the tick after.
+  - charted rapids (59376-59445) are multilocs on their sea's `sailing_sea_*_charting_complete` varbit: nothing until the player has charted the sea, then gentle, strong or (Weissmelt) powerful rapids.
+  - a helm below the rapids' tier (1-4) gets no speed but "The boat's helm was not strong enough to safely traverse the X rapids.", sound 10700 and a hit: 4 from gentle (996, 1001, 3455, 3795), 15 from strong (907, 1013). Off a trial, a boat sunk this way loses its cargo as in combat.
+  - fetid pools (60359-60363) hold the boat to half a tile a tick for about 6 ticks. The first 6 ticks of a burst of speed keep them off and end a slow already on; later in the burst they slow the boat as usual (907, 908, 944, 948: all 75 slows during a burst come 6 ticks or more into it). The small bubbles (60358) don't slow it: 3 messages in 158 recorded passes well clear of the other pools.
+  - a Barracuda Trial's start or restart clears the stacks and any slow (908 ticks 3061, 3452).
+  - ours: deadly rapids' four stacks, the 15 powerful and deadly rapids take off a weak helm's boat, and the 3 tiles from a pool within which a burst says it protects the boat (82 of the 85 recorded messages, though 30 other bursts as near had none).
 - sea charting (`Charting.Sailing.js`): the 358 charting tasks, their sea and ocean bonuses and the Captain's log variables, in [sea-charting.md](sea-charting.md).
 - crewmates (`Crew.Sailing.js` and `crew/`; live captures from normal worlds and [rsprox.net](https://rsprox.net/database), the cache and the Wiki):
   - data: the ten crewmates are `data/sailing-crew.json` joined with cache table 173 (`sailing_crew`: the ship NPC, Helmsmanship/Privateering/Deckhandiness). The saved state is the `sailing:crew` attribute: met, recruited, five slots and each slot's job.
@@ -191,7 +198,75 @@ tsps has no world views, but it has `PrivateArea` (used by Construction's house)
   - on a cannon or making repairs: see Combat below.
   - not done yet: trawling or a crewmate working the wind catcher (they go there and stand; live's switch it on and off).
   - level-up unlock boxes: each level's picture(s) beside its text, as live (`plugins/interface/data/level-up-pictures.json`, see [settings.md](settings.md)).
-- developer commands: `::maxboat [default|salvaging|combat|fishing]` gives the boat being customised in the shipyard (else the active one) every part's best tier and a preset's facilities, replacing what was built (not while aboard it; the shipyard's display is rebuilt); `::raft`, `::skiff` and `::sloop` give a boat docked at The Pandemonium, `::pandemonium` teleports to its gangplank, `::sailingtools` shows every tool in the cargo hold's tools compartment (their quests don't exist yet), and `::boatmats <hull|keel|sails|helm> <tier> [boat]` or `::boatmats facility <name>` spawns a part's or facility's materials for the shipyard. The dock is where xrsps's raft docks (gangplank 59836 at 3070, 2987); the Pandemonium quest comes later. Junior Jim's Buy-boat opens the Boat Emporium omnishop (`BoatShop.Sailing.js`), and the boat is moored at his dock
+- developer commands: `::maxboat [default|salvaging|combat|fishing]` gives the boat being customised in the shipyard (else the active one) every part's best tier, the eternal brazier and a preset's facilities, replacing what was built (not while aboard it; the shipyard's display is rebuilt); `::raft`, `::skiff` and `::sloop` give a boat docked at The Pandemonium, `::pandemonium` teleports to its gangplank, `::sailingtools` shows every tool in the cargo hold's tools compartment (their quests don't exist yet), and `::boatmats <hull|keel|sails|helm> <tier> [boat]` or `::boatmats facility <name>` spawns a part's or facility's materials for the shipyard. The dock is where xrsps's raft docks (gangplank 59836 at 3070, 2987); the Pandemonium quest comes later. Junior Jim's Buy-boat opens the Boat Emporium omnishop (`BoatShop.Sailing.js`), and the boat is moored at his dock
+
+## Sea hazards
+
+Hazardous waters and the edge of the charted sea. Code: `Hazards.Sailing.js` and `hazards/`
+(`Areas`, `Kinds`, `Crew`, `Border`); tests: `server/tests/sailing-hazards.test.cjs`. Every player's
+own boat is checked once a tick, after the boats move.
+
+| Hazard | Kept off by | Effect | Source |
+| --- | --- | --- | --- |
+| Stormy | storm resistance (oak sails) | 10 to the boat every 12 ticks, lightning (NPC 15492) on the deck for 2; no slow | 3834, 1002175 |
+| Jagged reefs | nothing | 5 (Crandor) or 20 (Aehecatl) to the boat every 15 ticks | 940, 944, 3467, 3795, 1002485 |
+| Crystal-flecked | adamant keel | 20 to the boat every 6 ticks, spotanim 3333 by it, sound 3821 | beta 1001238, Wiki |
+| Profane | nothing | 5 to the boat, the player and their Prayer every 12 ticks, 7 to a player with no Prayer left; no prayers; sound 10454 | beta 1001238, Wiki |
+| Sunbaked | nothing | a warning, then 1 to 13 to the player every 18 ticks | 944 (the warning), beta 381 and 1001238, Wiki |
+| Fetid | inoculation station | a warning; after *18 ticks* 5 to the player every *6*, and disease (from *20*) | 948, 3467 (the warning), Wiki |
+| Tangled kelp | adamant helm | 4 to the boat every *6 ticks* | Wiki |
+| Icy | eternal brazier | a warning, the crew frozen; after *18 ticks* the player frozen, and *2, 4, 6... up to 10* to them and the boat every *6* | 1029 (the warning), Wiki |
+| Eternal cold | nothing | 50 to the boat every *15 ticks*, the crew frozen; after *18* the player frozen, and *4, 8, 12... up to 20* to them every *6* | 951 (the first hit), Wiki |
+| Scalding | nothing | 10 to the boat, 4 to the player and a burn every tick | Wiki |
+
+The numbers in *italics* are ours: no recording stays in those waters long enough, and the Wiki gives no
+timing ("every few ticks", "soon afterwards", "increasing damage"). Recorded boats left fetid water after
+7 ticks and icy seas after 15 with only the warning; 18 is the sunbaked seas' wait. 951's boat was in the
+eternal cold for 9 to 15 ticks and was hit once, so 15 follows the reefs. To replace them, record some 60
+ticks in each without the part for it.
+
+- The first effect comes as the boat enters. The count runs on outside: coming straight back neither
+  adds a hit nor skips one (3467 ticks 10112-10117).
+- All but storms take the way off the boat at once and hold it to half a tile a tick (940 tick 3009:
+  3 tiles a tick to half of one).
+- The crew panic (position 1, all five crew slots and those aboard on the side panel), dropping their
+  jobs; those at a hook say "It's not safe to salvage while in hazardous waters." (958, 959). They take
+  no orders until the boat picks up speed outside, its second safe tick, and are idle then (940, 3467). In icy seas and the eternal cold they
+  freeze instead: spotanim 369, no animation, no word from those at a hook (1029, 951).
+- A frozen player can't walk, but at the helm can still steer out; away from it, a teleport is the way out. Leaving the waters or the boat
+  thaws them (ours). They show the crew's spotanim (ours).
+- A Sanfew serum's immunity keeps the disease off, not the damage (Wiki). Each effect puts
+  the disease back at its worst (Wiki) without restarting its 30-tick clock, or it would never drain (ours).
+- The burn is the shared one (`Burns.plugin.js`): at most 5 stacks, and it outlasts the waters. Nobody is credited with it.
+- A wreck in waters the boat isn't safe in can't be salvaged, from outside them either (1002499).
+  Protected boats salvage there as anywhere (3538 and many others).
+- Lightning clouds slow any boat, but do 3 to 5 damage at storm resistance 1 and a blocked 0 at 2 (939, 940).
+- The edge of the sea: "The seas here are dangerous. You cannot sail any further this way." every 5
+  ticks, and from 16 ticks in sound 2218 and a camera shake every 6, until the boat turns back (966).
+- Hazards can sink the boat (its cargo is lost as in any capsize) and kill the player. Dying aboard
+  sinks the boat and puts the grave by the last gangplank, food included; a mooring point doesn't
+  count (`Death.Sailing.js`; Wiki; `server/tests/sailing-death.test.cjs`). An Ultimate Ironman's items
+  fall there too (ours, as is a guest's grave by the host's last gangplank). A player whose boat sinks
+  before their death takes effect is ashore by then, and dies there as anyone does (ours).
+- **Areas** (`data/sea-hazards.json`): the cache has none, only the hazards' scenery, so each is a
+  polygon around its scenery, fitted to some 50 recorded crossings (nearly all within about 1.5 tiles, one off Crandor within 2) and to the charting
+  tasks the cache tags with a hazard. In the beta, boats left the profane and sunbaked waters sooner
+  than today's scenery ends; the areas follow the scenery. One task tagged icy (Winter's Edge's current duck) starts 24 tiles
+  south of the ice. Kelp and scalding waters have no recorded crossing.
+- Where two areas touch, the first in the file counts (ours); the eternal cold has icy scenery in it too.
+- The counts are the boat's while it is out: logging back in at sea starts them over, with the
+  warning. Live's isn't known.
+- The Wiki's general text has hazards slow every ship; its stormy seas don't, nor do the recordings (3834, 1002175).
+- Recorded difference: the beta's crystals didn't slow the boat; the Wiki says they do. Thirst
+  took 12 and 3 in beta 381, and 7 and a 0 in 1001238; the Wiki's hazards table says 1 to 13, its Sunbaked
+  seas page 12. How the damage is spread is ours (evenly).
+- The sunbaked seas have their own line for a player with heat protection, which doesn't help there: water,
+  a choc-ice, or any worn desert clothing, circlet or amulet (Wiki; that one piece is enough is ours).
+- Ours: the north edge of the sea; guests suffer what the captain does; the line a blocked prayer
+  gives; when crew start waving or crying, and which; 6 to 10 from lightning without storm
+  resistance; a crewmate's refusal of a wreck out in unsafe waters. The player's hit shows a tick
+  after the boat's (live: the same tick).
+- Not there: the cursed seas, whose effects the Wiki doesn't know.
 
 ## Combat
 
@@ -276,7 +351,7 @@ Bounty tasks, Repair kits).
   hitsplats on it (the client draws a deck NPC's hitsplats and health bars where its deck is drawn) (12 for the owner's block, as captured) with the boat's health bar (headbar 19,
   100 wide, on a skiff; 21, 140 wide, on a sloop; the raft's 17, 60 wide, follows the sizes'
   pattern). The HP goes to `sailing_sidepanel_boat_hp` and the slot's stored HP. At 0 the boat is
-  lost: all of its cargo goes when a creature or ship sank it (Wiki; a Barracuda Trial's hazards
+  lost: all of its cargo goes when a creature, a ship, rapids or a sea hazard sank it (Wiki; a Barracuda Trial's hazards
   only send the player back, as before) and the player escapes to land; the boat is sunk until a
   shipwright recovers it.
 - **Repairs.** A repair kit's Apply aboard (rsprox.net recording 3455): `human_repairkit`, sound 2101
@@ -341,7 +416,6 @@ Headless tests like `trade.test.cjs` and `bank.test.cjs`, one per lifecycle row:
 
 ## Open questions
 
-- Death at sea: does the boat sink, or return to its last dock?
 - Recovery fee once boats take damage and have facilities (the wiki gives only the base fee).
 - The Escape message and its confirmation prompt are placeholders; the live wording is unconfirmed. The board and disembark lines are captured.
 - Logging out at sea when the boat last left from an island mooring point rather than a port (a Dec 2025 fix changed this; unclear if it differs).

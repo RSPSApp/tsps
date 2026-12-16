@@ -17,6 +17,21 @@ export function escapeBracketsOsrs(input: string): string {
     return out.join("");
 }
 
+/**
+ * Escaped text as pieces to draw one after another, with every `<lt>` and `<gt>` its own "<" or
+ * ">" piece. The fonts read tags and text templates in what they draw, so a typed bracket drawn
+ * apart from the text around it can never start one.
+ */
+export function splitEscapedBracketsOsrs(text: string): string[] {
+    const pieces: string[] = [];
+    for (const piece of text.split(/(<lt>|<gt>)/)) {
+        if (piece === "<lt>") pieces.push("<");
+        else if (piece === "<gt>") pieces.push(">");
+        else if (piece.length > 0) pieces.push(piece);
+    }
+    return pieces;
+}
+
 function isLetterOsrs(ch: string): boolean {
     // Close enough to Java Character.isLetter for CP-1252 chat input.
     return ch.toLowerCase() !== ch.toUpperCase();

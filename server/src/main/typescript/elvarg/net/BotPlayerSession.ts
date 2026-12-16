@@ -16,7 +16,9 @@ export class BotPlayerSession extends PlayerSession {
   }
 
   public processPackets(): void {
-    // Bots do not receive network packets.
+    // Bots receive no network packets; a bot driven by the player SDK has an input queue
+    // (attachBotInput) whose clicks run here, at the start of its turn, like a client's.
+    super.processPackets();
   }
 
   public write(_builder: PacketBuilder): void {

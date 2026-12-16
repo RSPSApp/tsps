@@ -1053,6 +1053,24 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     })),
+    // Bea's farm gate (baw_fencegate_l/r 33155/33156, The Birds and the Wasps), opened from the farm in the user's capture
+    // TheBirdsAndTheWasps (local 1002658 ticks 674-678, rev 243): baw_fencing_invisible_wall (33157) on both gate tiles, the
+    // leaves swung a quarter onto the two tiles west of the right one, gate_open (67) with gate_close (66) 60 cycles
+    // late in the same tick, the player across the west edge and the gate back two ticks later.
+    Object.freeze({
+      closed: [[O.GATE_329, 3304, 3369, 0, 0], [O.GATE_330, 3304, 3370, 0, 0]],
+      opened: [
+        [O.GAP_55, 3304, 3370, 0, 0],
+        [O.GAP_55, 3304, 3369, 0, 0],
+        [O.GATE_330, 3303, 3370, 0, 1],
+        [O.GATE_329, 3302, 3370, 0, 1],
+      ],
+      crossX: 3304,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 67,
+      delayedSound: [66, 60],
+    }),
     // Camelot castle's grounds gate (kr_camelot_metalgateclosedl/r), crossed both ways in the user's rsprox captures
     // (local 1001994 ticks 16536-16541, 17415-17419 and 17539-17543, local 1001800 ticks 23184 and 23277; rev 242):
     // Open puts inviswall 38848 on both gate tiles and the nameless open leaves on the tiles north, sound 69
@@ -3124,8 +3142,10 @@ function handlePassThroughGate(player, objectId, location, object = null, outcom
   // Captured: the opening sound only; the gate shuts silently (1636, 1663, 3220). A strictCrossing
   // gate waits until its crossing step is accepted, so a frozen or held opener opens nothing.
   const sendOpenSound = () => {
-    if (!gate.silent)
-      core.Sounds.sendSound(player, gate.openSoundId == null ? core.Sound.GATE_OPEN : new core.Sound(gate.openSoundId, 1, 0, 0));
+    if (gate.silent) return;
+    core.Sounds.sendSound(player, gate.openSoundId == null ? core.Sound.GATE_OPEN : new core.Sound(gate.openSoundId, 1, 0, 0));
+    // `delayedSound` [id, cycles]: a second synth sent with the opening one, delayed (Bea's gate's gate_close).
+    if (gate.delayedSound) core.Sounds.sendSound(player, new core.Sound(gate.delayedSound[0], 1, gate.delayedSound[1], 0));
   };
   // Some doors are a retained blocker, not an open/close swap. Reuse the same scoped
   // ordinary step and cleanup without inventing an open leaf or an auto-close timer.

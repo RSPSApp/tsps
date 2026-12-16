@@ -31,10 +31,7 @@ before(async () => {
   core = PM.getCoreApi();
   I = core.ItemIdentifiers;
   Presets = require("../plugins/modes/pvp/Presets.PvpMode");
-  // Bot-free loading also skips BH because it depends on PlayerBots. Register its
-  // canonical plugin once for these real-area tests; no bot runtime or World loop runs.
-  assert.equal(AreaManager.areas.some((area) => area.getName() === "BountyHunterLobby"), false);
-  require("../plugins/minigames/BountyHunter.plugin").register(PM.createApi("BountyHunter"));
+  // Bounty Hunter loads with the rest: its real areas, once each.
   assert.equal(AreaManager.areas.filter((area) => area.getName() === "BountyHunterLobby").length, 1);
   assert.equal(AreaManager.areas.filter((area) => area.getName() === "BountyHunterArena").length, 1);
   PM.emitServerStartup({});

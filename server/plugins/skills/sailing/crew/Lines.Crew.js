@@ -25,6 +25,9 @@ const CONDITIONAL = Object.freeze({
 });
 /** Said only when their transcript has it; a crewmate without one says the captured line instead. */
 const NO_FALLBACK = new Set(["helm", "hook", "repaired", "noAmmo"]);
+/** At a salvaging hook in waters unsafe for the boat (rsprox 958, 959); Jenkins only ever woos. */
+const UNSAFE = "It's not safe to salvage while in hazardous waters.";
+const WORDLESS = "ghost_jenkins";
 const FALLBACK = ["while-at-sea", "at-sea-while-idle"];
 
 /** Per crewmate id: situation -> lines. Read once, keeping only the crew pages. */
@@ -134,4 +137,11 @@ function say(npc, crew, situation) {
   return line;
 }
 
-module.exports = { SITUATIONS, lineFor, say, npcLines, variantSteps, stepsAfter, findStep };
+/** Has a crewmate say why they can't salvage here. */
+function sayUnsafe(npc, crew) {
+  if (crew.key === WORDLESS) return say(npc, crew, "hook") ?? say(npc, crew, "idle");
+  npc.forceChat(UNSAFE);
+  return UNSAFE;
+}
+
+module.exports = { SITUATIONS, lineFor, say, sayUnsafe, npcLines, variantSteps, stepsAfter, findStep };

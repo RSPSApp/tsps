@@ -291,7 +291,7 @@ test("the past-experience answer sets its option defaults, saved like a Settings
   assert.equal(returning.varbits.has(13772) || returning.varbits.has(6091) || returning.varbits.has(4180), false);
 });
 
-test("a new account skips the welcome screen, designs its character, then gets the experience screen", async () => {
+test("a new account skips welcome and waits for appearance and account setup before Past Experience", async t => {
   const { player, sent } = tutorialPlayer(undefined, 3094, 3104);
   player.setAttribute(PROGRESS, undefined);
   const roots = [];
@@ -327,8 +327,17 @@ test("a new account skips the welcome screen, designs its character, then gets t
   assert.ok(sent.scripts.some(([id, text]) => id === 1974 && String(text).includes("Setting your appearance")));
   assert.notEqual(interfaceId, 929, "the experience screen waits for the design");
 
-  // Confirming the design closes it; the experience screen follows.
+  let held = true;
+  const emit = PluginManager.emitCustomEvent;
+  t.mock.method(PluginManager, "emitCustomEvent", (name, event) => {
+    if (name === "account:creation-pending" && event.player === player && held) event.pending = true;
+    return emit.call(PluginManager, name, event);
+  });
   sender.sendInterfaceRemoval();
+  ticks(1);
+  assert.notEqual(interfaceId, 929, "account setup can defer Past Experience after appearance");
+  held = false;
+  PluginManager.emitCustomEvent("account:creation-complete", { player });
   ticks(1);
   assert.equal(interfaceId, 929);
   assert.ok(sent.scripts.some(([id, text]) => id === 1974 && String(text).includes("Past Experience")));

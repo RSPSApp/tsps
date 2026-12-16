@@ -347,6 +347,7 @@ export class PlayerUpdateDecoder {
         // moveType === 3: relative/absolute displacement. The movement flag or
         // cached traversal speed decides whether this is a snap, walk, or run.
         const absolute = stream.readBits(1) === 1;
+        const fromLevel = state.level | 0;
         let targetX = state.tileX | 0;
         let targetY = state.tileY | 0;
         let targetPlane = state.level | 0;
@@ -392,6 +393,7 @@ export class PlayerUpdateDecoder {
                 directions: [],
                 movedTwoTiles: false,
                 teleport: true,
+                fromLevel,
             };
         } else {
             this.applyMultiStepDelta(
@@ -597,25 +599,29 @@ export class PlayerUpdateDecoder {
                 }
                 if ((mask & PlayerUpdateMask.ForceMovement) !== 0) {
                     const fm = readForcedMovement(stream, clientCycle);
-                    // A teleport in the same update (such as climbing onto a roof, then a forced
-                    // move along it) still has to land first, or the level change is lost and
-                    // the player is drawn on the old plane until they next move.
-                    if (state.pendingMove?.teleport) {
-                        movements.push({
-                            index,
-                            mode: "teleport",
-                            tile: { x: state.pendingMove.tileX, y: state.pendingMove.tileY, level: state.level },
-                            subX: toSubCoord(state.pendingMove.tileX),
-                            subY: toSubCoord(state.pendingMove.tileY),
-                            snap: true,
-                        });
-                    }
                     const baseX = state.pendingMove ? state.pendingMove.tileX : state.tileX;
                     const baseY = state.pendingMove ? state.pendingMove.tileY : state.tileY;
                     fm.startTileX = (baseX + (fm.startDeltaX | 0)) | 0;
                     fm.startTileY = (baseY + (fm.startDeltaY | 0)) | 0;
                     fm.endTileX = (baseX + (fm.endDeltaX | 0)) | 0;
                     fm.endTileY = (baseY + (fm.endDeltaY | 0)) | 0;
+                    // The forced move replaces the teleport (PlayerSlot.applyExactMove): the player
+                    // stays drawn where they were and the move carries them on. Only a change of
+                    // level has to land first (climbing onto a roof, then a forced move along it), or
+                    // the player is drawn on the old plane until they next move; it lands on the
+                    // move's start, so a jump teleported to its end in the same tick (Yama's
+                    // stepping stones) is not drawn there before it slides from the start.
+                    const pending = state.pendingMove;
+                    if (pending?.teleport && (pending.fromLevel ?? state.level) !== state.level) {
+                        movements.push({
+                            index,
+                            mode: "teleport",
+                            tile: { x: fm.startTileX, y: fm.startTileY, level: state.level },
+                            subX: toSubCoord(fm.startTileX),
+                            subY: toSubCoord(fm.startTileY),
+                            snap: true,
+                        });
+                    }
                     update.forcedMovement = fm;
 
                     // PlayerSlot.applyExactMove(...) immediately calls setPathStart(endX, endY),

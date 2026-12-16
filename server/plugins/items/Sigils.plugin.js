@@ -7,7 +7,7 @@
  */
 module.exports = {
   name: "Sigils",
-  description: "Deadman-only sigils (DeadmanMode:enabled): Attune and Unattune with three attune slots, permanent unlocks, the speed trio that can't be combined, a cash-out for duplicates, sigils kept on death, and the monster drops (a bank is needed to attune or unattune).",
+  description: "Deadman-only sigils (DeadmanMode:enabled): Attune and Unattune with three attune slots, permanent unlocks, the speed trio that can't be combined, sell-back of duplicates at the Skull Store, sigils kept on death, and the monster drops (a bank is needed to attune or unattune).",
   members: true,
   config: {
     "Sigils:dropRateMultiplier": {

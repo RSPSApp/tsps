@@ -879,7 +879,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `SeekingArrows` | SeekingArrows | items | yes | Makes successful bow hits with seeking arrows deal at least three damage. (members only) |
 | `SerpentineHelm` | SerpentineHelm | items | yes | Charges the serpentine helm with Zulrah's scales for poison and venom immunity and a chance to envenom targets, spending scales in combat. (members only) |
 | `ShadowflameQuadrant` | ShadowflameQuadrant | items | yes | The Shadowflame quadrant's second elemental spell, its spells counting as the target's weakness, and its 8-tile reach without melee. (members only) |
-| `Sigils` | Sigils | items | yes | Deadman-only sigils (DeadmanMode:enabled): Attune and Unattune with three attune slots, permanent unlocks, the speed trio that can't be combined, a cash-out for duplicates, sigils kept on death, and the monster drops (a bank is needed to attune or unattune). (members only) |
+| `Sigils` | Sigils | items | yes | Deadman-only sigils (DeadmanMode:enabled): Attune and Unattune with three attune slots, permanent unlocks, the speed trio that can't be combined, sell-back of duplicates at the Skull Store, sigils kept on death, and the monster drops (a bank is needed to attune or unattune). (members only) |
 | `SkillCapes` | SkillCapes | items | yes | Handles skillcapes and the max cape: buying from the skill masters, trimming, Boost, teleports, worn options and their perks. (members only) |
 | `SlayerHelmet` | SlayerHelmet | items | yes | Adds the black mask and Slayer helmet: Slayer-task accuracy and damage boosts, assembling and disassembling, imbuing with a scroll, and uncharging a charged black mask. (members only) |
 | `SlayersStaff` | SlayersStaff | items | yes | Adds Magic Dart for 55 Slayer with staves such as the Slayer's staff, plus the Slayer's staff (e)'s charges and Slayer's enchantment. (members only) |
@@ -973,7 +973,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `ValeTotems` | ValeTotems | minigames | yes | Adds the Vale Totems Fletching minigame in the Auburn Valley: building and decorating totems, ent offerings, loot and research points. (members only) |
 | `VolcanicMine` | VolcanicMine | minigames | yes | Adds the Volcanic Mine on Fossil Island: Petrified Pete, vents, gas, lava, the boulder, hazards and the reward on exit. (members only) |
 | `Wintertodt` | Wintertodt | minigames | yes | Adds Wintertodt: the world-wide round behind the Doors of Dinh, the camp outside and its reward cart. (members only) |
-| `DeadmanMode` | DeadmanMode | modes | yes | Unfinished permanent Deadman character entry and protection preparation. XP and PvP are disabled. (members only) |
+| `DeadmanMode` | DeadmanMode | modes | yes | Unfinished permanent Deadman character entry and protection preparation, with the Deadman's skull and its Skull Store. XP and PvP are disabled. (members only) |
 | `EchoBosses` | EchoBosses | modes | yes | Leagues VI Echo encounters using normal-mechanics placeholders. (members only) |
 | `FreeToPlay` | FreeToPlay | modes | no | Switches this world to free-to-play. The spawn must be inside a free-to-play area. |
 | `GridMaster` | GridMaster | modes | yes | Grid Master: its own character, the 7x7 task grid, tile and line rewards and the mode's rates. (members only) |

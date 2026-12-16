@@ -4,7 +4,6 @@
 const Common = require("./Common.Sigils");
 
 const { DATA } = Common;
-const MAX_INT = 0x7fffffff;
 const CAST_ANIMATION = "human_spellcast_dmm";
 const ATTUNE_GRAPHIC = "sigil_attune_combat";
 const UNATTUNE_GRAPHIC = "sigil_unattune";
@@ -48,32 +47,13 @@ function setForm(player, slot, expected, newId) {
   return true;
 }
 
-function cashOut(player, slot, itemId) {
-  if (player.getInventory().getItems()[slot]?.getId() !== itemId) return;
-  // The attuned copy may have been dropped, banked away or unattuned while the prompt was open.
-  if (!Common.attunedSigils(player, core).includes(Common.lookup(itemId).sigil)) return;
-  const coins = DATA.cashOutCoins;
-  if (player.getInventory().getAmount(core.ItemIdentifiers.COINS) > MAX_INT - coins) {
-    player.sendMessage("You don't have enough space in your inventory for the coins.");
-    return;
-  }
-  player.getInventory().deleteAtSlot(slot, 1);
-  player.getInventory().add(new core.Item(core.ItemIdentifiers.COINS, coins));
-  player.sendMessage(`You cash the sigil out for ${coins.toLocaleString("en-US")} coins.`);
-}
-
-function offerCashOut(player, slot, itemId) {
-  api.sendMultiChatboxPrompt(player, `You already have this sigil attuned. Cash it out for ${DATA.cashOutCoins.toLocaleString("en-US")} coins?`,
-    "Cash it out", () => cashOut(player, slot, itemId), "Keep it", () => {});
-}
-
 function attune(event) {
   const { player, slot } = event;
   const { sigil } = Common.lookup(event.itemId);
   if (blocked(player, "attune")) return true;
   const attuned = Common.attunedSigils(player, core);
   if (attuned.includes(sigil)) {
-    offerCashOut(player, slot, event.itemId);
+    player.sendMessage("You already have this sigil attuned. Use it on your Deadman's skull to sell it back.");
     return true;
   }
   const clash = conflictingSigil(sigil, attuned);

@@ -25111,7 +25111,7 @@
             "done",
             "done",
             "done",
-            "in-progress"
+            "done"
           ],
           "plugin": {
             "name": "MageTrainingArena",
@@ -25130,14 +25130,16 @@
             "server/plugins/minigames/magetrainingarena/Rewards.MageTrainingArena.js",
             "server/plugins/minigames/data/mage-training-arena.json",
             "server/tests/mage-training-arena.test.cjs",
+            "server/tests/mage-training-arena-plugins.test.cjs",
             "server/plugins/minigames/magetrainingarena/Telekinetic.MageTrainingArena.js",
             "docs/mage-training-arena.md"
           ],
           "devNotes": [
-            "Main 281766303 (2 November 2026): #1742 adds the fourth room: ten Telekinetic mazes, collision-based statue slides, Observe/Reset/New-maze, correct maze/streak rewards and saved streaks. All four entry/session/scoring routes and the existing Rewards Guardian shop (including wand upgrades and Bones to Peaches) are implemented. Room mechanics remain partial because Graveyard falling-bone damage and its death-point penalty are absent.",
+            "Main 281766303 (2 November 2026): #1742 adds the fourth room: ten Telekinetic mazes, collision-based statue slides, Observe/Reset/New-maze, correct maze/streak rewards and saved streaks. All four entry/session/scoring routes and the existing Rewards Guardian shop (including wand upgrades and Bones to Peaches) are implemented. Room mechanics remain partial because Graveyard falling-bone damage and its death-point penalty are absent. (Both shipped soon after: the falling bones on 3 November in 936ca5fbd3, https://github.com/RSPSApp/tsps/pull/2291, and the 10-point death cost on 5 November in 4d4275cf18, https://github.com/RSPSApp/tsps/pull/2772.)",
             "Main 3b61a15a8 (6 November 2026): #2288 Mage Training Arena: Fix Telekinetic Theatre behavior; #2291 Add falling bones and fruit feedback to the MTA Creature Graveyard; #2363 fix: restore spellbook tab after MTA enchantments; #2388 fix: match the four-tick player death window; #2472 Record successful activity rewards in the collection log; #2503 Play Bones to Bananas' sound. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3652 Bones to Peaches needs the Mage Training Arena unlock outside the Arena too. #2772 Deduct Graveyard Pizazz points on death.",
-            "2026-11-24, main 74609edfe: The Creature Graveyard gate refuses every bone the spells turn into fruit (https://github.com/RSPSApp/tsps/pull/4874, server/tests/mage-training-arena.test.cjs). Room mechanics remains in-progress per its earlier notes. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: The Creature Graveyard gate refuses every bone the spells turn into fruit (https://github.com/RSPSApp/tsps/pull/4874, server/tests/mage-training-arena.test.cjs). Room mechanics remains in-progress per its earlier notes. Existing task statuses are unchanged.",
+            "2026-12-16, branch fix/mta-room-mechanics on main 6cebc4bb8f (https://github.com/RSPSApp/tsps/issues/153), checked against the Wiki and rsprox 1757 (rev 227, Leagues V): the Graveyard gaps named on 2 November shipped in 936ca5fbd3 (https://github.com/RSPSApp/tsps/pull/2291) and 4d4275cf18 (https://github.com/RSPSApp/tsps/pull/2772). This branch adds the rooms' remaining Wiki rules: no room lets a clue scroll or casket in, nor the Alchemists' Playground a coin pouch; teleports out of the rooms are refused; a Telekinetic logout wakes in the entrance hall; a player at a room's points cap is warned before going in; the Graveyard's deposit box holds off the falling bones until it closes; the Enchanting Chamber's reward runes are blood, death or cosmic; the Alchemists' Playground banks a real coin per 10 deposited on leaving (1757: 57 for 572 coins). Entry lines, deposit boxes, leaving summaries and sounds read and arrive as captured (server/tests/mage-training-arena.test.cjs; server/tests/mage-training-arena-plugins.test.cjs loads every plugin and uses the real TeleportHandler and a real Player). Checked live through the agent MCP: each portal and its clue refusal; the rune costs of Lvl-1 Enchant, High Level Alchemy, Bones to Bananas and Telekinetic Grab; each room's leaving reset (room items gone, rewards paid, the maze guardian despawned and a fresh maze on re-entry); a refused teleport; a Telekinetic logout waking in the hall; and a death to a falling bone that cost 10 Graveyard points and settled the trip in the hall. Room mechanics and cleanup is done. No source gives these, so they stay best guesses (docs/mage-training-arena.md, Not established): the wording of the refusal, full-pack, empty-deposit, empty-cupboard, points-cap and guardian lines and the form of the cap warning; the Graveyard's rune order after water; the Enchanting summary with several kinds of rune; the Ultimate Ironman reward line; Bones to Bananas' sound and the female hit sounds."
           ],
           "taskDetails": [
             {

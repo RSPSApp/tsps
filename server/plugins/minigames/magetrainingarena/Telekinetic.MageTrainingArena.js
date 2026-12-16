@@ -8,7 +8,10 @@
  *   another 8 points, 1,000 XP, 10 law runes and full run energy;
  * - New-maze on the completed guardian moves the player to the next maze; Reset returns the
  *   statue to its start without breaking the streak; leaving (and logging out) clears the maze
- *   but keeps the streak, as the Wiki says.
+ *   but keeps the streak, as the Wiki says;
+ * - a player who logs out in the theatre wakes in the entrance hall, the one room that keeps no
+ *   progress over a logout (Wiki: Mage_Training_Arena); clue scrolls and caskets can't be taken
+ *   in, and teleports out are refused (Wiki).
  */
 const Common = require("./Common.MageTrainingArena");
 
@@ -137,8 +140,9 @@ function forget({ player }) {
   removeSession(player);
 }
 
-/** The Telekinetic Teleport: Magic 33. */
+/** The Telekinetic Teleport: Magic 33, and no clue scrolls or caskets. */
 function enter(player) {
+  if (Common.refuseClues(player)) return true;
   const existing = sessionOf(player);
   if (existing) {
     player.moveTo(Common.toLocation(existing.maze.arrive));
@@ -151,6 +155,7 @@ function enter(player) {
   }
   const index = randomMazeIndex();
   if (!startSession(player, index)) return true;
+  Common.warnIfCapped(player, "telekinetic");
   player.moveTo(Common.toLocation(Common.data.telekinetic.mazes[index].arrive));
   player.sendMessage(Common.message("telekineticEntered"));
   return true;
@@ -395,9 +400,19 @@ function defineArea() {
       if (sessionOf(player)) sendOverlay(player);
     }
 
-    postLeave(mobile) {
+    /** Wiki: teleporting out of the arena's rooms is not allowed. */
+    canTeleport() {
+      return false;
+    }
+
+    postLeave(mobile, logout) {
       if (!mobile?.isPlayer?.()) return;
-      removeSession(mobile.getAsPlayer());
+      const player = mobile.getAsPlayer();
+      removeSession(player);
+      // Logging out here saves the hall, so the player wakes there (Wiki); a destination another
+      // system already gave (a death's respawn) is left alone.
+      const inside = this.getBoundaries().some((boundary) => boundary.inside(player.getLocation()));
+      if (logout && inside) player.moveTo(Common.toLocation(Common.data.lobby.arrive));
     }
   };
 }

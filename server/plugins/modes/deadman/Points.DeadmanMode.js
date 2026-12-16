@@ -9,7 +9,7 @@
  * - Clue caskets: 5, 8, 15, 20, 30 or 55 (beginner to master) a casket, five times that for the first of a tier.
  * - Achievement diaries: 15, 25, 40 or 60 for each easy, medium, hard or elite task.
  * - Combat achievements: 10, 15, 25, 35, 50 or 75 for each easy to grandmaster task.
- * Not built: boss kills (a first-kill bonus and a per-kill figure per boss) and Breach damage.
+ * Boss kills: the first kill pays `first`, each later one `perKill`, up to 100 kills a boss (data/boss-points.json). Not built: Breach damage.
  */
 const LEVEL_POINTS = (level) => (level >= 99 ? 300 : level >= 50 ? 10 : 5);
 const CLUE = { beginner: 5, easy: 8, medium: 15, hard: 20, elite: 30, master: 55 };
@@ -56,16 +56,21 @@ function bossKill({ npc, killer }) {
   const key = brother ? "barrows" : name;
   const row = brother ? { first: BOSSES.barrows.first, perKill: 5 } : BOSSES[name];
   if (!row) return;
-  const seen = new Set(killer.getAttribute(KILLED) ?? []);
-  if (!seen.has(key)) killer.setAttribute(KILLED, [...seen, key]);
-  award(killer, row.perKill + (seen.has(key) ? 0 : row.first), "boss");
+  // Wiki: the first kill of a boss pays five times the points (that is `first`, instead of the per-kill figure), and "any kill past the first 100 kills gives no points"
+  // (Barrows counts 100 runs: six brothers each).
+  const kills = { ...(killer.getAttribute(KILLED) ?? {}) };
+  const done = Number(kills[key]) || 0;
+  if (done >= (brother ? 600 : 100)) return;
+  kills[key] = done + 1;
+  killer.setAttribute(KILLED, kills);
+  award(killer, done === 0 ? row.first : row.perKill, "boss");
 }
 
 module.exports = function attachPoints(pluginApi) {
   api = pluginApi;
   api.persistAttribute(LEVELS, {});
   api.persistAttribute(CLUES, []);
-  api.persistAttribute(KILLED, []);
+  api.persistAttribute(KILLED, {});
   api.onNpcDeath(bossKill);
   api.onPlayerLevelUp(levelUp);
   api.onCustomEvent("collection-log:slot-filled", ({ player }) => player && award(player, SLOT_POINTS, "collection-log"));

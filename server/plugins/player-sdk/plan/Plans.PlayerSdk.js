@@ -463,7 +463,11 @@ function normalizeLeaf(row, where, known, declared) {
   if (row.players !== undefined) {
     const players = Array.isArray(row.players) ? row.players.map((name) => String(name).trim()).filter(Boolean) : fail(`${where}: players must be a list of names`);
     if (!players.length || players.length > MAX_COUNT) fail(`${where}: players must name 1-${MAX_COUNT} players`);
-    return { script, count: players.length, params: { ...params }, players: [...new Set(players)], ...(row.setup ? { setup: row.setup } : {}) };
+    let brain;
+    if (row.brain != null && row.brain !== false) {
+      try { brain = Llm.normalizePolicy(row.brain); } catch (error) { fail(`${where}: ${error.message}`); }
+    }
+    return { script, count: players.length, params: { ...params }, players: [...new Set(players)], ...(row.setup ? { setup: row.setup } : {}), ...(brain ? { brain } : {}) };
   }
   const counted = declared(row.count, where);
   const count = counted ? row.count : Number(row.count ?? 1);
@@ -736,6 +740,7 @@ function deploy(id, { location, deploy: deployBots, play, setup: setUp = null, s
               record.setUp.push(username);
             }
             if (!row.script) continue;
+            if (row.brain) Llm.grant(username, row.brain); // the plan grants a named player a model as it does a bot
             play({ username, script: row.script, params: row.params, origin: `${source}:${name}` });
             record.players.push(username);
           } catch (error) {
@@ -844,6 +849,8 @@ function stop(id, { removeBot, unplay }) {
   const stopped = [];
   for (const [name, record] of found) {
     state.deployed.delete(name);
+    // A plan's grants end with it: its bots and players no longer think with its model.
+    for (const who of [...record.bots, ...record.players]) Llm.revoke(who);
     for (const bot of record.bots) {
       try {
         removeBot(bot);
@@ -867,6 +874,7 @@ function stop(id, { removeBot, unplay }) {
 /** A bot logged out some other way: it is no longer part of its plan. */
 function forget(name) {
   const lower = String(name).toLowerCase();
+  Llm.revoke(name);
   for (const record of state.deployed.values()) record.bots = record.bots.filter((bot) => bot.toLowerCase() !== lower);
 }
 

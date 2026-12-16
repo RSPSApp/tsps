@@ -34,7 +34,7 @@ test("every namespace has its own section with its who banner", () => {
 
 test("each method's label agrees with its group", () => {
   const { items } = classified();
-  const expected = { read: "script + draft + MCP", queries: "script + draft + MCP", write: "script + draft + MCP", actions: "script + draft + MCP", admin: "MCP only", plan: "MCP only" };
+  const expected = { read: "script + draft + MCP", queries: "script + draft + MCP", write: "script + draft + MCP", actions: "script + draft + MCP", admin: "MCP only", plan: "MCP only", llm: "saved scripts on a bot the plan granted" };
   assert.deepEqual(WHO, expected);
   for (const group of ["read", "queries", "write", "actions"]) {
     const rows = section(SECTIONS[group]).split("\n").filter((line) => /^\| `/.test(line));
@@ -47,6 +47,8 @@ test("each method's label agrees with its group", () => {
     for (const row of rows) assert.equal(row.split(" | ")[1], WHO[group], `${group}: wrong label in ${row.slice(0, 60)}`);
   }
   assert.equal(section("sdk.plan").split("\n").filter((line) => /^\| `/.test(line)).length, planMethods().length);
+  const llmRows = section("sdk.llm").split("\n").filter((line) => /^\| `/.test(line));
+  assert.deepEqual(llmRows.map((row) => row.split(" | ")[1]), ["saved scripts on a bot the plan granted", "saved scripts on a bot the plan granted", "saved scripts on a bot the plan granted"]);
 });
 
 test("an admin or plan method is never listed without its banner, and admin entries say what a script does instead", () => {

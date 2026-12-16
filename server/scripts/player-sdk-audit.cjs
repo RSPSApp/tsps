@@ -6,7 +6,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 require("../dist/Server").Server.installProductionPathResolver();
-const { REASONS, classified, planMethods } = require("./player-sdk-api.cjs");
+const { REASONS, classified, planMethods, llmMethods } = require("./player-sdk-api.cjs");
 const { READ_SOURCES } = require("../plugins/player-sdk/Reads.PlayerSdk");
 
 const SDK = path.join(__dirname, "..", "plugins", "player-sdk");
@@ -46,6 +46,8 @@ const NEVER = {
   write: [[/\bthis\.(queries|actions)\./, "a write calls a query or an action"], [/\badminEngine\b|\badminOf\b|\bsdk\.admin\b|\bsdk\.plan\b|\bthis\.(admin|plan)\b/, "a write reaches admin or plan"], [/\bawait\b/, "a write waits"]],
   actions: [[/\badminEngine\b|\badminOf\b|\bsdk\.admin\b|\bsdk\.plan\b|\bthis\.(admin|plan)\b/, "an action reaches admin or plan"]],
 };
+const BRAIN_NEVER = [[/\b(read|queries|write|actions)\.\w+\(|\bcall\(/, "sdk.plan.brain calls the model or a client group"], [/\badmin\b|World\./, "sdk.plan.brain reaches admin or the server"]];
+const LLM_NEVER = [[/\.admin\b|\bsdk\.plan\b|adminEngine|World\.|getPlayerByName|process\.env|require\("(?:node:)?(?:fs|child_process|net|http|https)"\)/, "sdk.llm reaches beyond the bot's four client groups"]];
 const SENDS = /\bthis\.send\(|#dispatch\(|\bsend\(|Messages\.|\.#?send[A-Z]/;
 
 function audit({ reasons = REASONS, sources = READ_SOURCES } = {}) {
@@ -81,10 +83,23 @@ function audit({ reasons = REASONS, sources = READ_SOURCES } = {}) {
     if (!/^server-only: /.test(reasons[key] ?? "")) problems.push("an admin reason says why only the server knows it");
     rows.push({ key, namespace: "admin", verdict: "fits", blocker: null, problems });
   }
+  // sdk.plan.brain only grants and meters: it never calls the model and never acts as a bot.
+  const brain = strip(fs.readFileSync(path.join(SDK, "plan", "Brain.PlayerSdk.js"), "utf8"));
+  const brainProblem = BRAIN_NEVER.find(([pattern]) => pattern.test(brain))?.[1];
   for (const item of planMethods()) {
     const key = `plan.${item.signature.replace(/\(.*/, "").replace(/^async /, "")}`;
     const problems = reasons[key] ? [] : ["no recorded reason"];
+    if (key.startsWith("plan.brain.") && brainProblem) problems.push(brainProblem);
     rows.push({ key, namespace: "plan", verdict: "fits", blocker: null, problems });
+  }
+  // sdk.llm reaches the bot's own client groups through the tools boundary, and nothing else.
+  const llm = strip(["ScriptLlm.PlayerSdk.js", "LlmTools.PlayerSdk.js"].map((file) => fs.readFileSync(path.join(SDK, file), "utf8")).join("\n"));
+  const llmProblem = LLM_NEVER.find(([pattern]) => pattern.test(llm))?.[1];
+  for (const item of llmMethods()) {
+    const key = `llm.${item.name}`;
+    const problems = reasons[key] ? [] : ["no recorded reason"];
+    if (llmProblem) problems.push(llmProblem);
+    rows.push({ key, namespace: "llm", verdict: "fits", blocker: null, problems });
   }
   return rows;
 }

@@ -101,11 +101,12 @@ const KIND_OF_GROUP = { read: "read", write: "click", queries: "rule", actions: 
 const CLIENT_WHO = "script + draft + MCP";
 const WHO = {
   read: CLIENT_WHO, queries: CLIENT_WHO, write: CLIENT_WHO, actions: CLIENT_WHO,
-  admin: "MCP only", plan: "MCP only",
+  admin: "MCP only", plan: "MCP only", llm: "saved scripts on a bot the plan granted",
 };
 const BANNERS = {
   client: "**Who: scripts, drafts and the agent MCP.**",
   admin: "**Who: agent MCP only. Never in a saved script or plan.** A prototype that needs admin goes in `execute_code`. When it becomes a script, the admin part moves to a plan setup or parameter, or a game channel.",
+  llm: "**Who: a saved script, on a bot its plan granted a model (`sdk.plan.brain`).** Absent in a `define_script` draft and in `execute_code`; on a bot with no grant every call answers `refused`. The one group of `sdk` that is not a client's: the model acts only through the bot's own four client groups.",
   plan: "**Who: plan machinery. Never in a script.** `execute_code` (agent MCP) may call it to prototype; a saved plan, a `define_script` draft and a sandboxed run never do.",
 };
 const ACCESS = [
@@ -212,6 +213,14 @@ function planMethods() {
   return out;
 }
 
+/** sdk.llm's methods, from the signature lines at the top of ScriptLlm.PlayerSdk.js. */
+function llmMethods() {
+  const text = fs.readFileSync(path.join(SDK, "ScriptLlm.PlayerSdk.js"), "utf8");
+  return [...text.matchAll(/^\/\/ {3}sdk\.llm\.(\w+)\(([^)]*)\)\s+-> (.+)$/gm)].map((match) => ({
+    name: match[1], signature: `${match[1]}(${match[2].trim()})`, description: `Answers \`${match[3].trim()}\`.`,
+  }));
+}
+
 function render() {
   const out = [
     "# Player SDK API reference",
@@ -289,6 +298,11 @@ function render() {
     "| Function | Who | Why here | Description |", "|---|---|---|---|");
   for (const item of planMethods()) out.push(`| \`${cell(item.signature)}\` | ${WHO.plan} | ${why(`plan.${item.signature.replace(/\(.*/, "").replace(/^async /, "")}`)} | ${cell(item.description)} |`);
   out.push("");
+  out.push("## sdk.llm: a model for a saved script (the plan grants it)", "", BANNERS.llm, "",
+    "Statuses: `ok`, `refused`, `rejected`, `max_steps`, `rate_limited`, `over_budget`, `timeout`, `error`. The model's tools are `<group>_<method>` of `read`, `queries`, `write` and `actions` (described in `llm-tools.json`); the plan's policy picks them, a script can only narrow them. Guide: [docs/agents/bot-deployment.md](../../docs/agents/bot-deployment.md#giving-a-bot-an-llm-brain-sdkllm-and-sdkplanbrain).", "",
+    "| Signature | Who | Why here | Description |", "|---|---|---|---|");
+  for (const item of llmMethods()) out.push(`| \`sdk.llm.${cell(item.signature)}\` | ${WHO.llm} | ${why(`llm.${item.name}`)} | ${cell(item.description)} |`);
+  out.push("");
   return out.join("\n");
 }
 
@@ -326,4 +340,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { REASONS, WHO, BANNERS, ACCESS, planMethods, render, renderTools, methodsOf, classified, LAYERS, OUT, TOOLS_OUT };
+module.exports = { REASONS, WHO, BANNERS, ACCESS, planMethods, llmMethods, render, renderTools, methodsOf, classified, LAYERS, OUT, TOOLS_OUT };

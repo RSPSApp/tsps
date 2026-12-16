@@ -94,6 +94,9 @@ async function dispatch(view, names, name, input, { maxArgs = 8, maxArgChars = 5
   if (!where) return { status: "rejected", error: `'${String(name).slice(0, 60)}' is not one of your tools` };
   const given = input && typeof input === "object" && Array.isArray(input.args) ? input.args : [];
   if (given.length > maxArgs) return { status: "rejected", error: `at most ${maxArgs} arguments` };
+  // Text a model has the bot send is chat, never a command: a client's chat line that starts with "::" runs as one, with the
+  // account's rights (ChatPacketListener), so a write whose text starts with ":" is refused.
+  if (where.group === "write" && given.some((arg) => typeof arg === "string" && /^\s*:/.test(arg))) return { status: "rejected", error: "chat cannot start with ':' (that is a command)" };
   const args = [];
   for (const arg of given) {
     if (typeof arg === "string") { args.push(arg.slice(0, maxArgChars)); continue; }

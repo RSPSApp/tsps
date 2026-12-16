@@ -358,7 +358,7 @@ function run({ script, params = {}, count, at, location, players: names, setup, 
     const chosen = triggerRows({ script, trigger: waits, params, count, at: where, countSet: count !== undefined });
     rows = chosen.rows;
     own = { id: waits, ask: askOf(ask) ?? chosen.ask };
-  } else if (names?.length) rows.push({ script: script ?? "", players: names, params, ...(setup ? { setup } : {}) }); // a brain rides on new bots' rows
+  } else if (names?.length) rows.push({ script: script ?? "", players: names, params, ...(setup ? { setup } : {}), ...(brain ? { brain } : {}) });
   else {
     for (let left = Math.floor(Number(count ?? 1) || 0), at = 0; left > 0 && rows.length < Plans.MAX_ROWS; left -= ROW_MAX, at += ROW_MAX) {
       const given = rest.names?.slice(at, at + ROW_MAX);

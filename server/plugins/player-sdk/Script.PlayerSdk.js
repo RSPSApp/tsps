@@ -201,10 +201,12 @@ const SCRIPT_HIDDEN = new Set(["player", "core", "owner", "queryEngine", "adminE
 const SCRIPT_SHOWN = new Set(["read", "write", "queries", "actions", "data", "allowAnyPlayer"]);
 let movedTo = null;
 const rawSdk = new WeakMap();
-function scriptView(sdk) {
+// `llm`: the run's sdk.llm (ScriptLlm.PlayerSdk.js), given to a saved script only; a draft and execute_code have none.
+function scriptView(sdk, { llm } = {}) {
   const view = new Proxy(sdk, {
     get(target, prop) {
       if (typeof prop === "symbol" || prop === "then") return Reflect.get(target, prop, target);
+      if (prop === "llm") return llm;
       if (SCRIPT_HIDDEN.has(prop)) throw new Error(`sdk.${String(prop)} is not part of what a client sees: a script uses the sdk reads and clicks (docs/agents/bot-scripts.md)`);
       if (!SCRIPT_SHOWN.has(prop)) {
         movedTo ??= require("./Groups.PlayerSdk").flatNames(require("./Sdk.PlayerSdk").PlayerSDK, require("./PlayerActions.PlayerSdk").PlayerActions);
@@ -225,7 +227,11 @@ function scriptView(sdk) {
  */
 function runScript(script, options) {
   if (options.depth) return runScriptHere(script, options);
-  if (options.sdk?.allowAnyPlayer === true) options = { ...options, sdk: scriptView(options.sdk) };
+  if (options.sdk?.allowAnyPlayer === true) {
+    // sdk.llm: a saved script's, on its own bot; whether the bot may use a model is the plan's grant (sdk.plan.brain).
+    const llm = !script.draft && options.username ? require("./ScriptLlm.PlayerSdk").llmFor(options.username, options.sdk, { log: options.log }) : undefined;
+    options = { ...options, sdk: scriptView(options.sdk, { llm }) };
+  }
   // The whole run is its player's turn: shared modules asking turnServer() get this script's own
   // server, which acts only on this player (one script = one player's brain).
   const sdk = rawSdk.get(options.sdk) ?? options.sdk;

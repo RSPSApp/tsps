@@ -7,7 +7,7 @@ const { test } = require("node:test");
 const fs = require("node:fs");
 const path = require("node:path");
 require("../dist/Server").Server.installProductionPathResolver();
-const { REASONS, classified, planMethods } = require("../scripts/player-sdk-api.cjs");
+const { REASONS, classified, planMethods, llmMethods } = require("../scripts/player-sdk-api.cjs");
 const { READ_SOURCES } = require("../plugins/player-sdk/Reads.PlayerSdk");
 
 const SDK = path.join(__dirname, "..", "plugins", "player-sdk");
@@ -17,13 +17,14 @@ const keys = [
   ...items.map((item) => `${item.group}.${item.as}`),
   ...admin.map((item) => `admin.${flatOf(item)}`),
   ...planMethods().map((item) => `plan.${item.signature.replace(/\(.*/, "").replace(/^async /, "")}`),
+  ...llmMethods().map((item) => `llm.${item.name}`),
 ];
 const PLACEHOLDER = /^(todo|tbd|fixme|n\/a|none|-|\.\.\.|reason|why|needed|because|xxx)\b/i;
 
-test("every method of all six namespaces has a recorded reason", () => {
+test("every method of all seven namespaces has a recorded reason", () => {
   const missing = keys.filter((key) => !REASONS[key]);
   assert.deepEqual(missing, [], "add each to plugins/player-sdk/Reasons.PlayerSdk.js (docs/player-sdk.md: How to extend each namespace)");
-  for (const namespace of ["read", "queries", "write", "actions", "admin", "plan"]) assert.ok(keys.some((key) => key.startsWith(`${namespace}.`)), namespace);
+  for (const namespace of ["read", "queries", "write", "actions", "admin", "plan", "llm"]) assert.ok(keys.some((key) => key.startsWith(`${namespace}.`)), namespace);
 });
 
 test("a reason is a real sentence: not empty, not a placeholder, one line, long enough to say something", () => {
@@ -78,6 +79,8 @@ test("each kind of reason says what its namespace requires, and it is true", () 
       assert.match(reason, /^server-only: /, `${key}: an admin reason says why only the server can do it`);
     } else if (namespace === "plan") {
       assert.ok(/plan|orchestrat|run|trigger|setup|parameter|who plays/i.test(reason), `${key}: a plan reason says why it is orchestration`);
+    } else if (namespace === "llm") {
+      assert.match(reason, /^the one non-client group: /, `${key}: an sdk.llm reason says it is the one group that is not a client's`);
     } else {
       assert.fail(`${key}: unknown namespace`);
     }

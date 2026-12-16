@@ -605,3 +605,15 @@ Who runs what, where and when: deploying, arming, triggers, the waiting-player p
 | `brain.usage(player)` | MCP only | orchestration: the plan reads what a bot's model has spent (tokens, calls) to keep it within budget; optional | sdk.plan.brain.usage(player?): the tokens and calls a bot (or every granted bot) has used. |
 | `brain.useProvider(provider)` | MCP only | orchestration setup: which model (a pluggable provider, or the environment's) answers; the credential is the environment's, never the plan's; optional | sdk.plan.brain.useProvider(provider): which model answers: { name, complete }, "env" for the one the environment names, or null. |
 | `brain.provider()` | MCP only | orchestration: the plan reads which provider answers; optional | sdk.plan.brain.provider(): the name of the provider that answers, or null. |
+
+## sdk.llm: a model for a saved script (the plan grants it)
+
+**Who: a saved script, on a bot its plan granted a model (`sdk.plan.brain`).** Absent in a `define_script` draft and in `execute_code`; on a bot with no grant every call answers `refused`. The one group of `sdk` that is not a client's: the model acts only through the bot's own four client groups.
+
+Statuses: `ok`, `refused`, `rejected`, `max_steps`, `rate_limited`, `over_budget`, `timeout`, `error`. The model's tools are `<group>_<method>` of `read`, `queries`, `write` and `actions` (described in `llm-tools.json`); the plan's policy picks them, a script can only narrow them. Guide: [docs/agents/bot-deployment.md](../../docs/agents/bot-deployment.md#giving-a-bot-an-llm-brain-sdkllm-and-sdkplanbrain).
+
+| Signature | Who | Why here | Description |
+|---|---|---|---|
+| `sdk.llm.run(goal, { tools, maxSteps, dryRun, context, persona })` | saved scripts on a bot the plan granted | the one non-client group: a saved script on a bot the plan granted lets a model reach a goal through that bot's own client groups only, within the plan's tools, steps and budget; optional, absent in drafts and execute_code | Answers `{ status, text?, steps, ignored, planned? }`. |
+| `sdk.llm.ask(question, { context, persona })` | saved scripts on a bot the plan granted | the one non-client group: a saved script asks the granted model one question about what it saw (handed in as data) and gets one line back; no tools; optional | Answers `{ status, text? }`. |
+| `sdk.llm.choose(question, options, { context, persona })` | saved scripts on a bot the plan granted | the one non-client group: a saved script asks the granted model to pick one of its own options; an answer outside them is rejected; no tools; optional | Answers `{ status, choice? }`. |

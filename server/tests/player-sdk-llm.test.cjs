@@ -208,3 +208,32 @@ test("the model module reaches no client group, no admin and no server", () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "plugins", "player-sdk", "plan", "Llm.PlayerSdk.js"), "utf8").replace(/^\s*\/\/.*$/gm, "");
   assert.doesNotMatch(source, /\.admin\b|adminEngine|World\.|getPlayerByName|\b(read|queries|write|actions)\.[a-zA-Z]+\(/);
 });
+
+test("sdk.plan.brain only grants and meters: no client group, no model call, in its source or when it runs", async () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "plugins", "player-sdk", "plan", "Brain.PlayerSdk.js"), "utf8").replace(/^\s*\/\/.*$/gm, "");
+  assert.doesNotMatch(source, /\b(read|queries|write|actions)\.\w+\(|\bcall\(/);
+  const provider = Llm.testProvider(() => "never");
+  const Brain = require("../plugins/player-sdk/plan/Brain.PlayerSdk");
+  assert.equal(Brain.useProvider(provider), "test");
+  assert.equal(Brain.provider(), "test");
+  assert.equal(Brain.grant("Bot One", { persona: "p", tools: ["read_getChat"] }).persona, "p");
+  assert.deepEqual(Brain.policy("Bot One").tools, ["read_getChat"]);
+  assert.equal(Brain.usage("Bot One").tokens, 0);
+  assert.equal(Brain.revoke("Bot One"), true);
+  assert.equal(Brain.policy("Bot One"), null);
+  assert.equal(provider.calls.length, 0);
+});
+
+test("a plan row's brain is validated with the plan, and the plan engine exposes sdk.plan.brain, not sdk.plan.llm", () => {
+  require("../dist/Server").Server.installProductionPathResolver();
+  const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
+  const Plans = require("../plugins/player-sdk/plan/Plans.PlayerSdk");
+  assert.equal(Plan.llm, undefined);
+  assert.deepEqual(Object.keys(Plan.brain).sort(), ["grant", "policy", "provider", "revoke", "usage", "useProvider"]);
+  const known = { scripts: new Map([["llm_chat", { id: "llm_chat", name: "LLM chat" }]]) };
+  const plan = (brain) => Plans.normalize({ id: "llm_test", name: "T", category: "world", rows: [{ script: "llm_chat", count: 1, location: { x: 3222, y: 3218, z: 0 }, brain }] }, known);
+  assert.equal(plan({ persona: "guard", apiKey: "sk-no" }).rows[0].brain.persona, "guard");
+  assert.doesNotMatch(JSON.stringify(plan({ persona: "guard", apiKey: "sk-no" })), /sk-no/);
+  assert.throws(() => plan({ kind: "bash" }), /row 1: brain 'bash'/);
+  assert.equal(plan(undefined).rows[0].brain, undefined, "a row without a brain is unchanged");
+});

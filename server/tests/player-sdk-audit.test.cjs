@@ -17,8 +17,8 @@ const OPEN = [];
 const rows = audit();
 
 test("every method has a verdict and none is a misfit", () => {
-  assert.ok(rows.length >= 400, "the audit covers all six namespaces");
-  assert.deepEqual(new Set(rows.map((row) => row.namespace)), new Set(["read", "queries", "write", "actions", "admin", "plan"]));
+  assert.ok(rows.length >= 400, "the audit covers all seven namespaces");
+  assert.deepEqual(new Set(rows.map((row) => row.namespace)), new Set(["read", "queries", "write", "actions", "admin", "plan", "llm"]));
   assert.deepEqual(rows.filter((row) => row.problems.length).map((row) => `${row.key}: ${row.problems.join("; ")}`), []);
 });
 
@@ -50,4 +50,9 @@ test("drill: a method with its reason deleted is caught", () => {
 test("drill: a read moved to the wrong source category is caught", () => {
   const moved = Object.fromEntries(Object.entries(READ_SOURCES).map(([source, names]) => [source, source === "packets" ? names.filter((name) => name !== "getSkills") : source === "static" ? [...names, "getSkills"] : names]));
   assert.deepEqual(audit({ sources: moved }).filter((row) => row.problems.length).map((row) => row.key), ["read.getSkills"]);
+});
+
+test("drill: an sdk.llm method with its reason deleted is caught", () => {
+  const { "llm.run": _gone, ...rest } = REASONS;
+  assert.deepEqual(audit({ reasons: rest }).filter((row) => row.problems.length).map((row) => row.key), ["llm.run"]);
 });

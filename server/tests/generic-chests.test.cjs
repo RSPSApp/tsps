@@ -262,3 +262,62 @@ test("the Burgh de Rott chest opens and closes the same way, and its Search is t
   assert.ok(until(() => hasLoc(BURGH_CLOSED, BURGH_CHEST)));
   assert.deepEqual(animations, [535]);
 });
+
+// Issue 8071: each Open or Shut changes the chest for 299 ticks from the tick the new loc appears,
+// then the map's chest is back (rsprox 3178: 375/378 open at t4296, closed at t4595). A Shut drops
+// the Open's countdown; a chest the map places open opens again (rsprox 3231: the broken chest 2380
+// shut at t5249, back at t5548; 365: wardrobe 388/390 shut at t8789, open at t9088).
+test("an opened chest closes by itself 299 ticks after it opened (#8071)", () => {
+  const { player } = actor();
+  click(player, CLOSED, 1);
+  assert.ok(until(() => hasLoc(OPEN)), "open");
+  player.setRegistered(false); // nobody stays to click it
+  tick(298);
+  assert.ok(hasLoc(OPEN), "still open 298 ticks after it opened");
+  tick();
+  assert.ok(hasLoc(CLOSED) && !hasLoc(OPEN), "the map's closed chest 299 ticks after");
+});
+
+test("a Shut drops the Open's countdown: the chest stays shut, and a later Open counts afresh (#8071)", () => {
+  const { player } = actor();
+  click(player, CLOSED, 1);
+  assert.ok(until(() => hasLoc(OPEN)));
+  tick(100);
+  click(player, OPEN, 3);
+  assert.ok(until(() => hasLoc(CLOSED)), "shut 100 ticks in");
+  tick(250); // past the Open's 299
+  assert.ok(hasLoc(CLOSED) && !hasLoc(OPEN), "nothing happens when the Open's time would have run out");
+  click(player, CLOSED, 1);
+  assert.ok(until(() => hasLoc(OPEN)), "opened again");
+  tick(298);
+  assert.ok(hasLoc(OPEN), "the new Open has its own 299 ticks");
+  tick();
+  assert.ok(hasLoc(CLOSED));
+});
+
+test("a chest the map places open opens again 299 ticks after a Shut (#8071)", () => {
+  assert.ok(until(() => hasLoc(VARROCK_OPEN, VARROCK_OPEN_CHEST), 400), "the map's open chest");
+  const { player } = actor(VARROCK_OPEN_CHEST[0], VARROCK_OPEN_CHEST[1] + 1);
+  click(player, VARROCK_OPEN, 2, VARROCK_OPEN_CHEST);
+  assert.ok(until(() => hasLoc(VARROCK_CLOSED, VARROCK_OPEN_CHEST)), "shut");
+  tick(298);
+  assert.ok(hasLoc(VARROCK_CLOSED, VARROCK_OPEN_CHEST), "still shut 298 ticks after");
+  tick();
+  assert.ok(hasLoc(VARROCK_OPEN, VARROCK_OPEN_CHEST) && !hasLoc(VARROCK_CLOSED, VARROCK_OPEN_CHEST),
+    "open again, as the map has it");
+});
+
+test("a chest that something else changed meanwhile is left alone when the countdown runs out (#8071)", () => {
+  const { player } = actor();
+  click(player, CLOSED, 1);
+  assert.ok(until(() => hasLoc(OPEN)));
+  const open = core.MapObjects.get(OPEN, new core.Location(...CHEST), null);
+  const OTHER = VARROCK_OPEN; // any other loc a quest might put there
+  core.ObjectManager.replaceInPlace(open, new core.GameObject(OTHER, open.getLocation().clone(),
+    open.getType(), open.getFace(), null));
+  tick(300);
+  assert.ok(hasLoc(OTHER) && !hasLoc(CLOSED), "the other loc stays");
+  const other = core.MapObjects.get(OTHER, new core.Location(...CHEST), null);
+  core.ObjectManager.replaceInPlace(other, new core.GameObject(CLOSED, other.getLocation().clone(),
+    other.getType(), other.getFace(), null));
+});

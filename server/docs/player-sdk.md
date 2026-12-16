@@ -819,6 +819,9 @@ Steps: (1) decide the namespace with the first column (a click is a write; the s
 
 ### Open debt (to do, not design)
 
+**One blocker sits under four of the five items, and it is a server decision, not missing SDK code.** A headless bot's session is sent no world-update packets at all: `World.shouldRunNetworkUpdates` returns false for a bot without a network client ("avoids O(players^2) visibility work"), and `PacketSender` skips the interface and sync packets for unwatched bots. So there are no entity-update, loc, ground-item, region-template, world-entity or `PLAYER_SYNC`/`MOVEMENT_POSITION` packets for the mirror to decode, whatever the decoder looks like. Closing any of them means sending those packets to every bot session (`STRESS_TEST_BOT_UPDATES=1` is the existing switch that counts bots as observers) **and** writing the decoders. That is a performance decision for the server (every bot becomes an observer of everything near it) and has not been taken or measured here; until then the ceilings stay and the counts below are the honest state. Nothing in the ratchet was raised in this work.
+
+
 `tests/player-sdk-debt.test.cjs` counts every place the client groups still touch a live server object, each kind with its blocker; a ceiling only goes down. Today:
 
 * **Entities in view** (players, NPCs, objects, ground items) are projected from the server's lists: the entity-update and loc/ground-item packets are not decoded into the mirror (`ClientScene`, `ClientWorld`, `ObjectIndex`, `NpcClusters`).
@@ -832,3 +835,10 @@ Steps: (1) decide the namespace with the first column (a click is a write; the s
 ## Coverage drift report
 
 `node scripts/player-sdk-coverage.cjs` prints how much of the client's packet and click surface the SDK covers (state packets round-tripped through the real `PacketSender` and the mirror, client message types with a click, cache readers smoke-tested, each exclusion with a named reason) and exits non-zero on any gap. It runs `player-sdk-mirror-coverage`, `player-sdk-packet-roundtrip`, `player-sdk-click-coverage`, `player-sdk-cache-smoke`, `player-sdk-groups`, `player-sdk-read-sources`, `player-sdk-no-server-reads` and `player-sdk-api`.
+
+## Known test failures, and whose they are
+
+Checked against the merge-base `06102e437c` (a worktree built there):
+
+* `bank.test.cjs` "price checking quantities" and the Cook's Assistant milk test pass at the merge-base and fail only with upstream's later files (`PriceChecker.plugin.js` from `87df6e9720`, `CooksAssistant.Quest.js` from `754d792d68`). They come from commits merged from main, not from the SDK.
+* `world-admin-rank-ui.test.cjs` needs `jsdom`, which is a client dependency that is not installed in the cloud container (environmental).

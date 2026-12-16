@@ -140,6 +140,7 @@ interface Task {
   position?: number;
   /** Completing it awards a Demonic Pact point (the Wiki's `pactTask=yes`). */
   pactTask?: true;
+  liveName?: string;
   trigger?: Trigger;
 }
 
@@ -2536,6 +2537,14 @@ function eraTasksOf(league: League, era: EraLeague, wikiRows: WikiRow[]): EraTas
 /** The cache league's tasks no rule maps, with the description the rules read (`--unmapped <file>`). */
 const unmappedRows: string[] = [];
 
+/**
+ * Tasks the live league worded differently from the cache's row (rev 241): the server's "completed a task"
+ * line names them as the live server did (`liveName`; the list the client draws keeps the cache's `name`, the id
+ * the cache name's slug). Keyed by league key, then the cache position.
+ * Demonic Pacts 472: the live line reads "Chop a dense jungle" (rsprox 1102, tick 15817); the cache says "Fully clear a dense jungle".
+ */
+const LIVE_NAMES: Record<string, Record<number, string>> = { "demonic-pacts": { 472: "Chop a dense jungle" } };
+
 /** A cache task row the league never had (no Wiki row): the client is sent it as not in this league. */
 interface HiddenRow { position: number; rowId: number; name: string }
 
@@ -2569,6 +2578,7 @@ function cacheLeagueTasks(league: League, wikiRows: WikiRow[], names: Names, rep
       requirements: [plain(wiki.s), plain(wiki.other)].filter(Boolean).join("; "), skills: skillsOf(wiki.s), position: row.position,
     };
     if (wiki.pactTask) task.pactTask = true;
+    if (LIVE_NAMES[league.key]?.[row.position]) task.liveName = LIVE_NAMES[league.key][row.position];
     if (derived.trigger) task.trigger = derived.trigger;
     else unmappedRows.push([task.id, row.name, plainTargets(wiki.description)].join("\t"));
     tasks.push(task);

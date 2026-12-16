@@ -7,6 +7,7 @@ const { ItemIds, NpcIds } = require("../../src/main/typescript/elvarg/util/IdEnu
 const WorldDefinition = require("../../src/main/typescript/elvarg/game/definition/WorldDefinition");
 const { CacheDefinitions } = require("../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
 const QuestRuntime = require("../quests/QuestRuntime");
+const Storage = require("../items/storage/Common.StorageItems");
 const InfernalHarpoon = require("./fishing/InfernalHarpoon.Fishing");
 const CrystalHarpoon = require("./fishing/CrystalHarpoon.Fishing");
 const Guild = require("./fishing/Guild.Fishing");
@@ -757,8 +758,8 @@ function storageRoom(player, itemId) {
 }
 
 /** An open container takes the catch first ("storage:gather"); the rest goes to the inventory. */
-function giveCatch(player, itemId, amount, xp = 0, tool = null) {
-  const request = { player, itemId, amount, stored: 0, skill: Skill.FISHING, xp, tool };
+function giveCatch(player, itemId, amount, xp = 0, tool = null, after = undefined) {
+  const request = { player, itemId, amount, stored: 0, skill: Skill.FISHING, xp, tool, after };
   pluginApi?.emitCustomEvent("storage:gather", request);
   const stored = Math.max(0, Math.min(amount, request.stored));
   if (amount === stored) return stored;
@@ -977,6 +978,8 @@ function landCatch(player, tool, variant, caught, spotId = null) {
   // Each fish needs a free slot, its own stack or room in an open fish barrel. Holy Lake shrimps
   // are lost to a full inventory that still takes karambwanji (Wiki: Fishing spot (karambwanji)).
   const landed = [];
+  // Storage listeners' lines (a relic's "You bank the ..."), after the catch lines and fishing:success's.
+  const after = [];
   for (const kind of caught) {
     const fish = bigOrFish(kind);
     if (!hasRoom(player, fish)) break;
@@ -986,7 +989,7 @@ function landCatch(player, tool, variant, caught, spotId = null) {
     const xp = fish.experience * xpMultiplier;
     let credited = 0;
     if (!variant.infernal || !InfernalHarpoon.tryCookFish(player, fish.id)) {
-      credited = giveCatch(player, fish.id, amount, xp, tool);
+      credited = giveCatch(player, fish.id, amount, xp, tool, after);
       spam(player, fish.message(amount));
       // Junk (a casket, an old boot) is no fish, so it is its own event: "fishing:junk"
       // { player, itemId, amount }, for a league's "Obtain a Casket from Fishing" or an old boot.
@@ -1027,6 +1030,7 @@ function landCatch(player, tool, variant, caught, spotId = null) {
     pluginApi.emitCustomEvent("fishing:success", event);
     if (event.stop) stop = true;
   }
+  Storage.sendAfter(after);
 
   // Bait and feathers are only used up by a catch, one per cast.
   const bait = variant.baitless ? undefined : findBait(player, tool);

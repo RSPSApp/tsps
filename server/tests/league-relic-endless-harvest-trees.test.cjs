@@ -202,3 +202,56 @@ test("starting combat without stepping cancels Endless Harvest before a relocate
   await ticks(f, 8);
   assert.equal(catches(f, item), before);
 });
+
+/** Every chat line the player is sent, in order (game messages and typed ones such as spam). */
+function chatLog(t, f) {
+  const lines = [];
+  const sender = f.player.getPacketSender();
+  for (const name of ["sendMessage", "sendTypedMessage"]) {
+    const original = sender[name].bind(sender);
+    t.mock.method(sender, name, (...args) => {
+      lines.push(String(name === "sendTypedMessage" ? args[1] : args[0]));
+      return original(...args);
+    });
+  }
+  return lines;
+}
+
+/** 234/03285: the skill's own line first, then "You bank the ... you would have gained, giving you a total of N.". */
+function assertBankedAfter(lines, gathered, banked) {
+  const first = lines.findIndex((line) => line.startsWith(banked));
+  assert.ok(first >= 0, `a banked line: ${JSON.stringify(lines)}`);
+  assert.ok(lines.slice(0, first).some((line) => line === gathered), `"${gathered}" before the banked line: ${JSON.stringify(lines)}`);
+  for (let i = 0; i < lines.length; i++) {
+    if (!lines[i].startsWith(banked)) continue;
+    assert.equal(lines.slice(0, i).filter((line) => line === gathered).length, lines.slice(0, i + 1).filter((line) => line.startsWith(banked)).length,
+      `each banked line follows its own gather line: ${JSON.stringify(lines)}`);
+  }
+}
+
+test("the banked line follows the skill's own line: Woodcutting, Fishing and Mining", async (t) => {
+  const wood = pactsCharacter(t, { 0: 1 });
+  const woodLines = chatLog(t, wood);
+  await chop(t, wood, 12);
+  assertBankedAfter(woodLines, "You get some logs.", "You bank the Logs you would have gained, giving you a total of ");
+
+  const fisher = pactsCharacter(t, { 0: 1 });
+  const fishLines = chatLog(t, fisher);
+  await fish(t, fisher);
+  assertBankedAfter(fishLines, "You catch a lobster.", "You bank the Raw lobster you would have gained, giving you a total of ");
+
+  const miner = pactsCharacter(t, { 0: 1 });
+  const mineLines = chatLog(t, miner);
+  const skills = miner.player.getSkillManager();
+  skills.setMaxLevel(core.Skill.MINING, 99);
+  skills.setCurrentLevel(core.Skill.MINING, 99);
+  miner.player.getInventory().add(new core.Item(core.ItemIdentifiers.RUNE_PICKAXE), true);
+  core.RegionManager.loadMapFiles(AT[0], AT[1]);
+  const rock = new core.GameObject(core.CacheDefinitions.getLocId("ironrock2"), new core.Location(AT[0] + 1, AT[1], 0), 10, 0, null);
+  core.ObjectManager.register(rock, true);
+  t.after(() => core.ObjectManager.deregister(rock, true));
+  await miner.connection.dispatch([{ type: "object_option", id: rock.getId(), x: AT[0] + 1, y: AT[1], action: "Mine" }]);
+  miner.connection.processTurnPackets();
+  await ticks(miner, 12);
+  assertBankedAfter(mineLines, "You manage to mine some iron.", "You bank the Iron ore you would have gained, giving you a total of ");
+});

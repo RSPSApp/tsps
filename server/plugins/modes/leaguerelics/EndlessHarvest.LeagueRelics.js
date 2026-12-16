@@ -14,6 +14,7 @@
  * which are never banked: a Demonic Pacts video; the line's text from the Grid Master recording 234/03285).
  */
 const Common = require("./Common.LeagueRelics");
+const Storage = require("../../items/storage/Common.StorageItems");
 const Toggles = require("./Toggles.LeagueRelics");
 
 let core;
@@ -53,7 +54,7 @@ function gather(request) {
   if (banks(player) && Common.bank(player, itemId, left + extra)) {
     request.stored = amount;
     placed = extra;
-    bankedLine(player, itemId);
+    bankedLine(request, itemId);
   } else {
     placed = Math.max(0, Math.min(extra, player.getInventory().getAddableAmount(new core.Item(itemId, left + extra)) - left));
     if (placed > 0) player.getInventory().adds(itemId, placed);
@@ -63,13 +64,18 @@ function gather(request) {
   if (placed > 0 && request.product?.xp > 0) player.getSkillManager().addExperiences(request.product.skill, request.product.xp * placed);
 }
 
-/** The banked line, in the leagues that send it: the item's name and the bank's total of it after the deposit. */
-function bankedLine(player, itemId) {
+/**
+ * The banked line, in the leagues that send it: the item's name and the bank's total of it after the deposit,
+ * after the skill's own lines (234/03285: "You manage to mine some iron.", then "You bank the Steel bar ...").
+ */
+function bankedLine(request, itemId) {
+  const { player } = request;
   if (!effect.bankMessageLeagues?.includes(Common.leagueOf(player))) return;
   const item = core.ItemDefinition.forId(itemId)?.getName?.();
   if (!item) return;
   const total = player.getBank(core.Bank.getTabForItem(player, itemId)).getAmount(itemId);
-  player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, Common.message("harvestBanked", { item, total: total.toLocaleString("en-US") }));
+  const text = Common.message("harvestBanked", { item, total: total.toLocaleString("en-US") });
+  Storage.lineAfter(request, () => player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, text));
 }
 
 /** `storage:room`: the bank's room counts for the relic's own skills, so a full inventory keeps gathering. */

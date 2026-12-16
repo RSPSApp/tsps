@@ -9,6 +9,7 @@ const { CacheDefinitions } = require("../../src/main/typescript/elvarg/game/cach
 const { ItemIds, ObjectIds } = require("../../src/main/typescript/elvarg/util/IdEnums");
 const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
 const InfernalPickaxe = require("./mining/InfernalPickaxe.Mining");
+const Storage = require("../items/storage/Common.StorageItems");
 const CrystalPickaxe = require("./mining/CrystalPickaxe.Mining");
 const ClueGeodes = require("./mining/ClueGeodes.Mining");
 const CalcifiedWater = require("./mining/CalcifiedWater.Mining");
@@ -1078,12 +1079,13 @@ class MiningTask extends Task {
         && !handOver.taker && CacheDefinitions.getItem(oreId)?.isTradable;
       let pendingOre = null;
       let kept = false;
+      const after = [];
       if (!handOver.taker) {
         if (InfernalPickaxe.tryCombustOre(player, state.pickaxe.id, oreId)) {
           player.performGraphic(new pluginApi.core.Graphic(SMOKEPUFF_GRAPHIC, 0, SMOKEPUFF_HEIGHT));
           player.getPacketSender().sendSoundEffect(SMELT_SOUND, 1, 0, 1);
         } else {
-          pendingOre = prepareOre(player, oreId, amount, outcome?.xp ?? state.rock.xp);
+          pendingOre = prepareOre(player, oreId, amount, outcome?.xp ?? state.rock.xp, after);
           countOre(player, state.rock.countEach ? amount : 1);
           kept = true;
           oreYield.spend?.();
@@ -1109,6 +1111,8 @@ class MiningTask extends Task {
       if (kept && !state.rock.outcomes) mineExtraOre(player, state.rock, outcome, extraOreId);
       const minedNpcRock = state.npcRock;
       pluginApi.emitCustomEvent("mining:success", { player, skill: Skill.MINING, petBase: state.rock.petBase, itemId: oreId, petRolled: petRoll.handled, amount: kept ? amount : 0, pickaxeId: state.pickaxe?.id ?? null, objectId: state.objectId, location: state.location });
+      // A relic's "You bank the Steel bar ..." after "You manage to mine some iron." (234/03285).
+      Storage.sendAfter(after);
       const regularYield = regularOre && kept && amount === 1 && oreId === state.rock.oreId;
       if (regularYield && giveBonusItem(pluginApi, player, "MINING", oreId)) spam(player, "You mine an extra piece of ore.");
       if (minedNpcRock) {
@@ -1183,9 +1187,9 @@ function giveOre(player, oreId, amount, xp = 0) {
   return stored + accepted;
 }
 
-/** Storage resolves first; a winning pet can take room reserved for the remaining ore. */
-function prepareOre(player, oreId, amount, xp) {
-  const request = { player, itemId: oreId, amount, stored: 0, skill: Skill.MINING, xp: xp * ProspectorOutfit.xpMultiplier(player) };
+/** Storage resolves first; a winning pet can take room reserved for the remaining ore. `after` holds storage listeners' lines. */
+function prepareOre(player, oreId, amount, xp, after = undefined) {
+  const request = { player, itemId: oreId, amount, stored: 0, skill: Skill.MINING, xp: xp * ProspectorOutfit.xpMultiplier(player), after };
   pluginApi.emitCustomEvent("storage:gather", request);
   return amount > request.stored ? new pluginApi.core.Item(oreId, amount - request.stored) : null;
 }

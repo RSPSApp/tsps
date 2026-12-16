@@ -21,6 +21,7 @@
 module.exports = function registerVampyreSlayerQuest(api) {
   const { Skill, Animation, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, ObjectManager, GameObject } = api.core;
   const { registerQuest, questStartMessage } = require("../QuestRuntime");
+  const LocRevert = require("../../objects/LocRevert");
 
   // Rev 241 moved Morgan's and Harlow's names into NPC transforms: the world spawns the
   // nameless parents 3479/3480, and interactions resolve to these variants. Content is
@@ -332,9 +333,12 @@ module.exports = function registerVampyreSlayerQuest(api) {
       new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text)).add(new EndDialogue(1)));
   }
 
+  /** Open and Close each last 299 ticks, then the map's cupboard is back (rsprox 3202 t15159-15458). */
   function swapCupboard(object, id) {
+    const next = new GameObject(id, object.getLocation().clone(), object.getType(), object.getFace(), object.getPrivateArea());
     ObjectManager.deregister(object, true);
-    ObjectManager.register(new GameObject(id, object.getLocation().clone(), object.getType(), object.getFace(), object.getPrivateArea()), true);
+    ObjectManager.register(next, true);
+    LocRevert.swapped(api.core, object, next);
   }
 
   function openCupboard(player, object) {

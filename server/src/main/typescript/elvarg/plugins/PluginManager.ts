@@ -2071,6 +2071,14 @@ export class PluginManager {
       const subOption = PluginManager.itemActionSubOption(CacheDefinitions.getItem(event.itemId), event);
       if (subOption !== null) event.subOption = subOption;
     }
+    // A worn click (IF_BUTTON) carries no option text: name it from the item's worn options
+    // (params 451+) once, so a catch-all hook matching `event.option` sees "Check" as it does
+    // from the inventory. Remove (op1) stays unnamed.
+    if (event && !event.option && Number.isInteger(event.itemId) &&
+      event.interfaceId === getEquipmentClass().INVENTORY_INTERFACE_ID) {
+      const option = PluginManager.itemActionOption(CacheDefinitions.getItem(event.itemId), event);
+      if (option) event.option = option;
+    }
     for (const hook of PluginManager.itemActionHooks) {
       PluginManager.executeHook(hook, event, "item_action", "item_action");
     }

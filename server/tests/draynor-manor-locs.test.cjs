@@ -163,7 +163,7 @@ function until(condition, limit = 10) {
 // Wardrobe (capture t44-59, bug report 2026-12-05-005853)
 // ---------------------------------------------------------------------------
 
-test("the wardrobe animates on the click, opens a tick later, stays open, and closes a tick later", (t) => {
+test("the wardrobe animates on the click, opens a tick later, and closes a tick later", (t) => {
   t.mock.method(core.Misc, "getRandom", () => 10); // not 0: the empty wardrobe
   const { player, animations, sounds, varbits } = actor(3092, 3361, 0);
   click(player, O.WARDROBE, 3091, 3361);
@@ -175,7 +175,7 @@ test("the wardrobe animates on the click, opens a tick later, stays open, and cl
   assert.deepEqual(varbits.filter(([id]) => id === BUSY_VARBIT), [[BUSY_VARBIT, 1], [BUSY_VARBIT, 0]],
     "the BUSY varbit is set and cleared");
   tick(5);
-  assert.ok(hasLoc(3091, 3361, 0, O.WARDROBE_OPEN), "the wardrobe stays open until Close");
+  assert.ok(hasLoc(3091, 3361, 0, O.WARDROBE_OPEN), "the wardrobe stays open");
 
   const searched = [];
   player.getPacketSender().sendMessage = (message) => { searched.push(message); return player.getPacketSender(); };
@@ -214,6 +214,20 @@ test("two clicks on one wardrobe in a tick roll one opening", (t) => {
   tick(3);
   assert.equal(rolls, 1, "one opening rolls the 1/21 skeleton chance once");
   assert.ok(hasLoc(3091, 3361, 0, O.WARDROBE_SKELETON));
+});
+
+test("an opened wardrobe closes by itself 299 ticks after it opened (#8071)", (t) => {
+  // rsprox 365: wardrobe 388/390 shut at t8789, back as the map has it at t9088; 3202: the Draynor
+  // wardrobe 5622 the same 299 ticks.
+  t.mock.method(core.Misc, "getRandom", () => 10);
+  assert.ok(until(() => hasLoc(3091, 3361, 0, O.WARDROBE), 400), "closed to start with");
+  const { player } = actor(3092, 3361, 0);
+  click(player, O.WARDROBE, 3091, 3361);
+  assert.ok(until(() => hasLoc(3091, 3361, 0, O.WARDROBE_OPEN)), "open");
+  tick(298);
+  assert.ok(hasLoc(3091, 3361, 0, O.WARDROBE_OPEN), "still open 298 ticks after");
+  tick(1);
+  assert.ok(hasLoc(3091, 3361, 0, O.WARDROBE), "the map's wardrobe 299 ticks after");
 });
 
 test("the other cache wardrobe family maps to its open leaves too", () => {

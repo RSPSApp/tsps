@@ -6,7 +6,7 @@
  * MIT License
  * https://github.com/fuzhenn/frustum-intersects/blob/master/src/index.js
  */
-import { mat4, vec3, vec4 } from "gl-matrix";
+import { mat4, vec4 } from "gl-matrix";
 
 type Planes = [vec4, vec4, vec4, vec4, vec4, vec4];
 
@@ -20,14 +20,8 @@ function setComponents(out: vec4, x: number, y: number, z: number, w: number) {
     return out;
 }
 
-function distanceToPoint(plane: vec4, p: vec3) {
-    return plane[0] * p[0] + plane[1] * p[1] + plane[2] * p[2] + plane[3];
-}
-
 export class Frustum {
     planes: Planes;
-
-    p: vec3;
 
     constructor() {
         this.planes = [
@@ -38,7 +32,6 @@ export class Frustum {
             [0, 0, 0, 0],
             [0, 0, 0, 0],
         ];
-        this.p = [0, 0, 0];
     }
 
     setPlanes(me: mat4) {
@@ -74,16 +67,14 @@ export class Frustum {
     }
 
     intersectsBox(box: number[][]) {
+        const min = box[0], max = box[1];
         for (let i = 0; i < 6; i++) {
             const plane = this.planes[i];
-            // corner at max distance
-            this.p[0] = plane[0] > 0 ? box[1][0] : box[0][0];
-            this.p[1] = plane[1] > 0 ? box[1][1] : box[0][1];
-            this.p[2] = plane[2] > 0 ? box[1][2] : box[0][2];
-
-            if (distanceToPoint(plane, this.p) < 0) {
-                return false;
-            }
+            // Test the furthest corner directly without writing a scratch vector per plane.
+            const x = plane[0], y = plane[1], z = plane[2];
+            if (x * (x > 0 ? max[0] : min[0]) +
+                y * (y > 0 ? max[1] : min[1]) +
+                z * (z > 0 ? max[2] : min[2]) + plane[3] < 0) return false;
         }
 
         return true;

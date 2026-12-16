@@ -42,7 +42,7 @@ for (const entry of fs.readdirSync(path.join(SERVER, "data", "definitions"))) {
 const world = JSON.parse(fs.readFileSync(path.join(SERVER, "data", "definitions", "world.json"), "utf8"));
 world.name = `Disposable preparation fixture: ${scenario}`;
 delete world.disabledPlugins;
-world.plugins = { ...world.plugins, JsonPlayerPersistence: true, SqlitePlayerPersistence: false, PlayerBots: false, TutorialIsland: false };
+world.plugins = { ...world.plugins, JsonPlayerPersistence: true, SqlitePlayerPersistence: false, TutorialIsland: false };
 if (lockRegression) world.plugins.PvpMode = true;
 world.pluginConfig = { ...world.pluginConfig, "DeadmanMode:enabled": profile === "deadman",
   "league:type": profile === "league" || (conflict && competing !== "hardcore") ? 4 : 0,
@@ -161,6 +161,7 @@ before(async () => {
 after(async () => {
   for (const player of actors) {
     if (player.isRegistered()) {
+      player.setAttribute("deadman:logout-cleared", true);
       assert.equal(dispatchClientMessages(player, [{ type: "logout" }]), true, "cleanup logout phase: input accepted");
       await new Promise(setImmediate);
       core.World.process();
@@ -183,6 +184,8 @@ async function enter(name, password = PASSWORD) {
 }
 
 async function logout(player) {
+  // A Deadman logout waits for the 7 second timer (tests/deadman-logout-timer.test.cjs); here it has run.
+  player.setAttribute("deadman:logout-cleared", true);
   assert.equal(dispatchClientMessages(player, [{ type: "logout" }]), true);
   await new Promise(setImmediate);
   core.World.process();

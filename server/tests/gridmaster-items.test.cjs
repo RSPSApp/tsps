@@ -56,6 +56,11 @@ test("the Thousand-dragon ward stops its statuses while worn", () => {
     assert.equal(request.protected, true);
   }
   assert.equal(heat(-1), false);
+  for (const id of [ward, -1]) {
+    const request = { player: wearing(Equipment.SHIELD_SLOT, id), found: false };
+    Items.carriesHeatProtection(request);
+    assert.equal(request.found, id === ward, "told to the sunbaked seas too");
+  }
 });
 
 test("Sunlit bracers double a heal", () => {

@@ -249,6 +249,7 @@ import { addExaminePriceLine, EXAMINE_PRICE_ALCH_VARBIT, EXAMINE_PRICE_GE_VARBIT
 import { alchemyValues, guidePrice, itemPricesPending } from "../network/serverConnection/domain/itemPrices";
 import { FriendLoginUpdates, friendLoginNoticesShown } from "./chat/FriendLoginUpdates";
 import { Cs2Vm, ScriptArgMagic, type ScriptEvent, createScriptEvent } from "../rs/cs2/Cs2Vm";
+import { minMenuSnapshot } from "../rs/cs2/minimenu";
 import { orderSocialSnapshot } from "../rs/cs2/SocialSort";
 import { setSpawnSearch } from "../rs/cs2/spawnSearch";
 import { Opcodes as Cs2Opcodes } from "../rs/cs2/Opcodes";
@@ -5052,6 +5053,15 @@ export class OsrsClient {
         const input = this.inputManager;
         if (!this.widgetTransmitProcessor || !input) return;
         this.widgetTransmitProcessor.runMouseFollowingTimers(input.mouseX, input.mouseY);
+    }
+
+    /** Per frame, after the world pick: rebuilds the cursor mouseover box when the pick changed what it names. */
+    refreshMouseoverAfterPick(): void {
+        if (!this.widgetTransmitProcessor || !this.isLoggedIn() || this.renderer?.uiHidden) return;
+        const entry = this.menuOpen ? undefined : minMenuSnapshot(this);
+        this.widgetTransmitProcessor.runMouseFollowingTimersForEntry(
+            entry && `${entry.option}|${entry.target}|${entry.numOps}`,
+        );
     }
 
     private applyMasterVolume(): void {

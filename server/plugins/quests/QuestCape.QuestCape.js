@@ -253,7 +253,7 @@ function teleport({ player, itemId }) {
 }
 
 function equipmentRequirementsApply(player) {
-  return pluginApi.getPluginConfig("quests:equipment-requirements", true) !== false && !player.isPlayerBot?.();
+  return pluginApi.getPluginConfig("quests:equipment-requirements", true) !== false;
 }
 
 function canEquip(event) {

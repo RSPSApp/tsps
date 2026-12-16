@@ -127,6 +127,7 @@ function login({ player }) {
 
 module.exports = {
   name: "AldarinNest",
+  description: "The nice nest on top of the Aldarin windmill: leave one item in it, and some are swapped on logout.",
   members: true,
   register(api) {
     core = api.core;

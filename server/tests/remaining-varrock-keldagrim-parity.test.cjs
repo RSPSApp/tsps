@@ -192,7 +192,7 @@ function player() {
       getCurrentLevel: skill => levels.get(skill.getIndex()) ?? 99,
       getMaxLevel: skill => levels.get(skill.getIndex()) ?? 99,
     }),
-    getMovementQueue: () => ({ size() { return 0; }, reset() { return this; }, setBlockMovement: noop }),
+    getMovementQueue: () => ({ size() { return 0; }, reset() { return this; }, setBlockMovement() { return this; }, getBlockMovementGeneration: () => 0 }),
     getForceMovement: () => null,
     getLocation: () => location, moveTo: to => { location = to; },
     getArea: () => null, getPrivateArea: () => null, setArea: noop, getIndex: () => p.index, getSpellbook: () => p.spellbook ?? core.MagicSpellbook.NORMAL,
@@ -234,7 +234,7 @@ test('Giant Dwarf start moves the boat ride to Blasidar and refuses to rewind', 
   assert.equal(h.quest.getStage(p), 20, 'the start choice must not rewind progress');
 });
 
-test('Giant Dwarf clothes chain requires the book, fuel and 200 coins without eating them early', () => {
+test('Giant Dwarf clothes chain requires the book, fuel and 200 coins without eating them early', t => {
   const h = harness('GiantDwarf'), p = player();
   h.quest.setStage(p, 20);
   h.emit('npc-dialogue:choice', { player: p, npcId: N.VERMUNDI, option: "Yes, I'm looking for some special clothes." });
@@ -254,11 +254,15 @@ test('Giant Dwarf clothes chain requires the book, fuel and 200 coins without ea
   p.items.set(I.LOGS, 1);
   machine(I.COAL);
   assert.equal(p.attrs.get('quest.giant_dwarf.machine'), 1);
+  t.mock.method(Math, 'random', () => 0);
   p.levels.set(core.Skill.FIREMAKING.getIndex(), 15);
   machine(I.TINDERBOX);
+  h.tick(20);
+  assert.ok(p.messages.includes('...but fail miserably.'));
   assert.notEqual(p.attrs.get('quest.giant_dwarf.machine'), 2, 'Firemaking 15 must not light the machine');
   p.levels.set(core.Skill.FIREMAKING.getIndex(), 16);
   machine(I.TINDERBOX);
+  h.tick(20);
   assert.equal(p.attrs.get('quest.giant_dwarf.machine'), 2);
   h.action(p, N.VERMUNDI, 'xcf363');
   assert.equal(p.items.get(I.EXQUISITE_CLOTHES), undefined, 'no clothes without payment');

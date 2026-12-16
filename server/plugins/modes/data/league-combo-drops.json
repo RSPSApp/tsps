@@ -19,6 +19,7 @@
     { "source": "Adamant dragon", "part": "dragon_slice", "finished": "dragon_kiteshield", "leagues": [5], "npcs": ["Adamant dragon"] },
     { "source": "Rune dragon", "part": "dragon_lump", "finished": "dragon_platebody", "leagues": [5], "npcs": ["Rune dragon"] },
     { "source": "Doom of Mokhaiotl", "part": "mokhaiotl_cloth", "finished": "confliction_gauntlets", "leagues": [6] },
+    { "source": "Vorkath", "part": "vorkath_head", "finished": "avas_assembler", "leagues": [6] },
     { "source": "Brimstone chest", "part": "broken_dragon_hasta", "finished": "brut_dragon_spear", "leagues": [5, 6] }
   ]
 }

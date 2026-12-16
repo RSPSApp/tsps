@@ -108,6 +108,14 @@ test("a Demonic Pacts character's sale is paid for and leaves the stock as it wa
   assert.equal(stock(), original + 1, "a main character's sale adds as on any world");
 });
 
+test("Trailblazer Reloaded shops restock after every transaction (Wiki)", (t) => {
+  const original = fresh();
+  const league = character(t, "league");
+  league.setAttribute("league:type", 4);
+  buy(league);
+  assert.equal(stock(), original);
+});
+
 test("Leagues IV to VI add their shop stock; the charter ship crossbow only at Sunset Coast", (t) => {
   const getConfig = PM.getPluginConfig.bind(PM);
   let leagueType = 0;

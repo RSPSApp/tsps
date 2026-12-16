@@ -377,6 +377,15 @@ test("Clue Compass: STASH units and Falo, the last-read clue's step; it is the i
   click("Clue compass", "Current-step", who.relic);
   assert.deepEqual(at(teleports.at(-1)), [trail.step.location.x, trail.step.location.y, trail.step.location.z ?? 0]);
 
+  // A step the compass cannot lead to (a kill step, a hot-cold one) answers with the recorded line (rsprox 1768 tick 611).
+  const unreachable = (request) => { Object.assign(request, { location: { x: 3200, y: 3200, z: 0 }, target: "kill" }); };
+  custom["treasure-trails:current-step"] = (custom["treasure-trails:current-step"] ?? []).concat(unreachable);
+  const before = teleports.length;
+  click("Clue compass", "Current-step", who.relic);
+  custom["treasure-trails:current-step"] = custom["treasure-trails:current-step"].filter((handler) => handler !== unreachable);
+  assert.equal(who.relic.messages.at(-1), "The Clue Compass doesn't respond to that clue step.");
+  assert.equal(teleports.length, before, "no teleport");
+
   const falo = (player, itemId) => {
     const request = { player, kind: "falo", itemId, waived: false };
     for (const handler of custom["treasure-trails:requirement-waived"]) handler(request);

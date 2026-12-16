@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/sigils-activated.test.cjs
 //
 // The activated sigils (docs/deadman-sigils.md): Specialised Strikes, Porcupine and Finality through the real item action,
-// the special cost event and the combat hooks. Time is faked through Date.now.
+// the special cost event and the combat hooks. Time is faked through the game tick (World.getProcessCycle).
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -42,11 +42,12 @@ function actor(t, sigil) {
     clickType: core.CacheDefinitions.getItem(entry.attuned).inventoryActions.indexOf(option) + 1, option, handled: false });
   return { player, messages, use };
 }
-const at = (t, ms) => t.mock.method(Date, "now", () => ms);
+let tick = 0;
+const at = (t, ticks) => { tick = ticks; if (!core.World.getProcessCycle.mock) t.mock.method(core.World, "getProcessCycle", () => tick); };
 const special = (player, cost) => { const q = { player, specialId: 1, cost, available: 100, allow: false, phase: "check" }; PluginManager.emitCustomEvent("combat-special:cost", q); return q; };
 
 test("Specialised Strikes: next special costs 10 less for 12 seconds, once, then a 10 second cooldown", (t) => {
-  at(t, 1000);
+  at(t, 100);
   const { player, messages, use } = actor(t, "Specialised Strikes");
   assert.equal(special(player, 50).cost, 50, "not activated yet");
   assert.ok(use("Activate"));
@@ -59,15 +60,15 @@ test("Specialised Strikes: next special costs 10 less for 12 seconds, once, then
   assert.equal(special(player, 50).cost, 50, "used up");
   use("Activate");
   assert.match(messages.at(-1), /cooldown/);
-  at(t, 1000 + 11000);
+  at(t, 100 + 19);
   use("Activate");
   assert.match(messages.at(-1), /You activate/);
-  at(t, 1000 + 11000 + 13000);
+  at(t, 100 + 19 + 22);
   assert.equal(special(player, 50).cost, 50, "ran out unused");
 });
 
 test("Finality: the next special rolls accurate within 12 seconds, an ordinary attack does not use it", (t) => {
-  at(t, 5000);
+  at(t, 100);
   const { player, use } = actor(t, "Finality");
   const roll = () => { const r = { attacker: player, target: {}, combatType: 0, forceAccurate: false, bypassProtectionPrayer: false }; PluginManager.emitCombatHitRoll(r); return r.forceAccurate; };
   player.isSpecialActivated = () => true;
@@ -81,7 +82,7 @@ test("Finality: the next special rolls accurate within 12 seconds, an ordinary a
 });
 
 test("Porcupine reflects 4 to the attacker of a hit taken for 25 seconds", (t) => {
-  at(t, 9000);
+  at(t, 100);
   const { player, use } = actor(t, "the Porcupine");
   const queued = [];
   const attacker = { isPlayer: () => false, isNpc: () => true, getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => queued.push(...hits.map((h) => h.getDamage())) }) }) };
@@ -93,13 +94,13 @@ test("Porcupine reflects 4 to the attacker of a hit taken for 25 seconds", (t) =
   hitMe(7);
   hitMe(0);
   assert.deepEqual(queued, [4], "a landed hit only");
-  at(t, 9000 + 26000);
+  at(t, 100 + 44);
   hitMe(7);
   assert.deepEqual(queued, [4], "ended");
 });
 
 test("Check says active, cooldown or ready", (t) => {
-  at(t, 1000);
+  at(t, 100);
   const { messages, use } = actor(t, "Finality");
   use("Check");
   assert.match(messages.at(-1), /ready/);

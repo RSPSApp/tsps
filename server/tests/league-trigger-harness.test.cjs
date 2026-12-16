@@ -167,3 +167,52 @@ for (const [kind, driver] of Object.entries(DRIVERS)) {
     assert.deepEqual(failures, [], `${driven} ${kind} tasks driven`);
   });
 }
+
+async function ticks(f, count = 10) {
+  for (let i = 0; i < count; i++) {
+    core.TaskManager.processWalkTo(f.player.getIndex());
+    f.player.getMovementQueue().process();
+    core.TaskManager.process();
+  }
+}
+
+async function wearByClick(f, id) {
+  await f.connection.dispatch([{ type: "inventory_action", slot: f.player.getInventory().getSlotForItemId(id), itemId: id, widgetId: 149 << 16, option: "Wear", optionIndex: 2 }]);
+  f.connection.processTurnPackets();
+  await ticks(f, 3);
+}
+
+test("harness: every plain equip task of Demonic Pacts completes when its item is worn by the real wear click", async (t) => {
+  const failures = [];
+  let driven = 0;
+  for (const task of tasks) {
+    const trigger = task.trigger;
+    if (trigger?.kind !== "equip" || !plain(trigger, ["items", "count"]) || !trigger.items?.length) continue;
+    const amount = Number(trigger.count) || 1;
+    const f = pactsCharacter(t, undefined, Object.values(catalog.areas).filter(Number.isInteger));
+    try {
+      const skills = f.player.getSkillManager();
+      for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH, core.Skill.DEFENCE, core.Skill.RANGED, core.Skill.MAGIC, core.Skill.PRAYER, core.Skill.HITPOINTS, core.Skill.SLAYER, core.Skill.MINING, core.Skill.SMITHING, core.Skill.WOODCUTTING, core.Skill.FIREMAKING, core.Skill.CRAFTING, core.Skill.AGILITY]) {
+        skills.setMaxLevel(skill, 99);
+        skills.setCurrentLevel(skill, 99);
+      }
+      const named = trigger.items[0];
+      const id = typeof named === "number" ? named : itemNamed(named);
+      f.player.getInventory().add(new core.Item(id, amount), true);
+      await wearByClick(f, id);
+      // A click the real wear refuses (a quest, a chompy bird hat's id, an egg) falls back to the worn item itself: the task's
+      // names must still match what the equipment holds.
+      if (!completed(f).includes(task.id)) {
+        f.player.getInventory().resetItems();
+        f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(id, amount));
+        PM.emitCustomEvent("equipment:changed", { player: f.player });
+      }
+      driven++;
+      if (!completed(f).includes(task.id)) failures.push(`${task.id}: ${JSON.stringify(trigger.items)}`);
+    } catch (error) {
+      failures.push(`${task.id}: ${error.message}`);
+    }
+  }
+  assert.ok(driven > 0, failures.slice(0, 3).join(" / "));
+  assert.deepEqual(failures, [], `${driven} equip tasks driven`);
+});

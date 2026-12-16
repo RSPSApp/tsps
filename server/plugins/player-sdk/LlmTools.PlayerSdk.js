@@ -14,6 +14,29 @@ const DEFAULT_WRITES = new Set(["write_say"]);
 
 const NAME = /^(read|queries|write|actions)_([A-Za-z][A-Za-z0-9]*)$/;
 
+/**
+ * Never a model's tool, whatever the plan's policy lists: the script's own reads (its notebook, its log, overhead text, a whole
+ * client SDK; READ_SOURCES.own, all but the bot's own handle), a raw client message (it skips every click's own checks), logging
+ * out and abuse reports. A model serves its script; these would let it rewrite or end that script, or act as no click of its own.
+ */
+const NEVER = Object.freeze(new Set([
+  ...require("./Reads.PlayerSdk").READ_SOURCES.own.filter((name) => name !== "self").map((name) => `read_${name}`),
+  "write_send", "write_logout", "write_reportAbuse",
+]));
+
+/**
+ * Whether text would run as a command when a client sends it: ChatPacketListener.handleText strips < and >, trims, and runs
+ * "::..." with the account's rights (tests/player-sdk-llm-tools.test.cjs fails if the server's rule changes). Any leading ":" is refused.
+ */
+const commandLike = (text) => String(text).replace(/[<>]/g, "").trim().startsWith(":");
+
+/** Whether any string in a value (arrays and objects searched) would run as a command. */
+function carriesCommand(value, level = 0) {
+  if (typeof value === "string") return commandLike(value);
+  if (level > 8 || value === null || typeof value !== "object") return false;
+  return Object.values(value).some((child) => carriesCommand(child, level + 1));
+}
+
 /** The four groups of an sdk (or a script's view of one), frozen: the only thing a model's tools are looked up in. */
 function toolView(sdk) {
   return Object.freeze(Object.fromEntries(GROUPS.map((group) => [group, sdk[group]])));
@@ -24,6 +47,7 @@ function resolve(view, name) {
   const match = NAME.exec(String(name));
   if (!match) return null;
   const [, group, method] = match;
+  if (NEVER.has(match[0])) return null;
   if (!GROUPS.includes(group) || !Object.hasOwn(view, group)) return null;
   const object = view[group];
   if (!object || !Object.hasOwn(object, method) || typeof object[method] !== "function") return null;
@@ -94,9 +118,9 @@ async function dispatch(view, names, name, input, { maxArgs = 8, maxArgChars = 5
   if (!where) return { status: "rejected", error: `'${String(name).slice(0, 60)}' is not one of your tools` };
   const given = input && typeof input === "object" && Array.isArray(input.args) ? input.args : [];
   if (given.length > maxArgs) return { status: "rejected", error: `at most ${maxArgs} arguments` };
-  // Text a model has the bot send is chat, never a command: a client's chat line that starts with "::" runs as one, with the
-  // account's rights (ChatPacketListener), so a write whose text starts with ":" is refused.
-  if (where.group === "write" && given.some((arg) => typeof arg === "string" && /^\s*:/.test(arg))) return { status: "rejected", error: "chat cannot start with ':' (that is a command)" };
+  // Text a model has the bot send is chat, never a command: a chat line that starts with "::" once the server strips its tags runs
+  // as one, with the account's rights. Every string in a write or an action, however deep, is checked as the server reads it.
+  if ((where.group === "write" || where.group === "actions") && carriesCommand(given)) return { status: "rejected", error: "text cannot start with ':' (that is a command)" };
   const args = [];
   for (const arg of given) {
     if (typeof arg === "string") { args.push(arg.slice(0, maxArgChars)); continue; }
@@ -121,4 +145,4 @@ function depth(value, level = 0) {
   return deepest;
 }
 
-module.exports = { GROUPS, toolView, resolve, DEFAULT_TOOLS, effectiveTools, manifest, dispatch };
+module.exports = { GROUPS, NEVER, commandLike, toolView, resolve, DEFAULT_TOOLS, effectiveTools, manifest, dispatch };

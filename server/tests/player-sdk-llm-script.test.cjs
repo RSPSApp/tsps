@@ -229,3 +229,17 @@ test("a tick script a bot runs at its turn gets the script view: no server playe
   await execution.done;
   assert.deepEqual(seen, { llm: "function", player: "hidden", read: "function" });
 });
+
+test("an answer wrapped in < > or spaces still cannot form a command once the server strips the tags", async () => {
+  // What ChatPacketListener does before it looks for "::".
+  const asServer = (text) => String(text).replace(/[<>]/g, "").trim();
+  const answers = ["<::item 995 1", " <>::tele 3093 3493", "<b>::master</b>", "> : ::bank", "<<::>>::item 1 1"];
+  Llm.useProvider(scripted([...answers]));
+  Llm.grant("Bot One", { limits: loose });
+  const llm = llmFor("Bot One", botSdk());
+  for (const answer of answers) {
+    const { status, text } = await llm.ask("hi");
+    assert.equal(status, "ok");
+    assert.ok(!asServer(text).startsWith(":"), `${JSON.stringify(answer)} came back as ${JSON.stringify(text)}`);
+  }
+});

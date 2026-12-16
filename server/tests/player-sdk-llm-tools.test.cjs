@@ -118,3 +118,46 @@ test("drill: a view with a fifth group fails the boundary", () => {
   assert.notDeepEqual(Object.keys(tampered), GROUPS);
   assert.equal(Tools.effectiveTools(tampered, ["admin_setup"]).names.has("admin_setup"), false);
 });
+
+// ---- Hard limits no plan policy can lift (a model must not be able to jailbreak the script it serves) ----
+
+const { READ_SOURCES } = require("../plugins/player-sdk/Reads.PlayerSdk");
+
+test("no policy gives a model the script's own reads, a raw message, logout or abuse reports", async () => {
+  const sdk = fakeSdk();
+  const view = Tools.toolView(sdk);
+  const never = [...READ_SOURCES.own.filter((name) => name !== "self").map((name) => `read_${name}`), "write_send", "write_logout", "write_reportAbuse"];
+  for (const name of never) assert.ok(Tools.NEVER.has(name), `${name} is not on the never list`);
+  const defaults = Tools.effectiveTools(view).names;
+  const listed = Tools.effectiveTools(view, never);
+  for (const name of never) {
+    assert.equal(defaults.has(name), false, `${name} is on by default`);
+    assert.equal(listed.names.has(name), false, `a policy turned ${name} on`);
+    assert.ok(listed.ignored.includes(name), `${name} not reported as ignored`);
+    assert.equal(Tools.manifest(view, new Set([name])).length, 0, `${name} reached the manifest`);
+    const out = await Tools.dispatch(view, new Set([name]), name, { args: [null, "script:x", 1] });
+    assert.equal(out.status, "rejected", name);
+  }
+  assert.deepEqual(sdk.ran, []);
+  assert.ok(defaults.has("read_self"), "the bot's own handle stays a read");
+});
+
+test("text a model sends can never become a '::' command, however it is wrapped", async () => {
+  // The server's rule (ChatPacketListener.handleText): strip < and >, trim, then "::" runs a command with the account's rights.
+  const chat = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "src", "main", "typescript", "elvarg", "net", "packet", "impl", "ChatPacketListener.ts"), "utf8");
+  assert.match(chat, /raw\.replace\(\/\[<>\]\/g, ""\)\.trim\(\)/, "the server's command rule changed: update LlmTools' commandLike to match it");
+  const sdk = fakeSdk();
+  const view = Tools.toolView(sdk);
+  const tools = new Set(["write_say", "write_privateMessage", "write_clanChat", "write_textDialog", "actions_clickDialogByText"]);
+  const attempts = [
+    ["write_say", ["::item 995 1000"]], ["write_say", [":item"]], ["write_say", ["<::item 995 1000"]], ["write_say", [" <>::item"]],
+    ["write_say", ["<<>>::master"]], ["write_say", [">\t::tele 3093 3493"]], ["write_privateMessage", ["Mallory", "<::item 995 1"]],
+    ["write_clanChat", [{ text: "<::item 995 1" }]], ["write_textDialog", [["ok", { deep: ["<::item"] }]]], ["actions_clickDialogByText", ["<::bank"]],
+  ];
+  for (const [name, args] of attempts) {
+    const out = await Tools.dispatch(view, tools, name, { args });
+    assert.equal(out.status, "rejected", `${name} ${JSON.stringify(args)}`);
+  }
+  assert.deepEqual(sdk.ran, []);
+  for (const text of ["hello :)", "a<::b", "lol ::", "<3", "<b>::master (the tag leaves b::master, not a command)"]) assert.equal((await Tools.dispatch(view, tools, "write_say", { args: [text] })).status, "ok", text);
+});

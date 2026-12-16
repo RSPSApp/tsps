@@ -15,8 +15,13 @@ const Llm = require("./plan/Llm.PlayerSdk");
 const Tools = require("./LlmTools.PlayerSdk");
 
 // A model's words are chat, never a command: a line a client sends that starts with "::" runs as one (ChatPacketListener), with
-// the account's rights. So nothing the model writes reaches a script starting with ":".
-const spoken = (text, max) => Llm.ONE_LINE(text, max).replace(/^[\s:]+/, "");
+// the account's rights. So nothing the model writes reaches a script as text the server would read as one.
+// The server strips < and > before it looks for "::", so leading tags, spaces and colons all go, until no command can form.
+const spoken = (text, max) => {
+  let said = Llm.ONE_LINE(text, max);
+  while (Tools.commandLike(said)) said = said.replace(/^[\s:<>]+/, "");
+  return said;
+};
 
 const truncate = (value, max) => {
   let text;

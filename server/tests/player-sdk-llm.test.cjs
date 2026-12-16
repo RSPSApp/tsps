@@ -224,6 +224,22 @@ test("sdk.plan.brain only grants and meters: no client group, no model call, in 
   assert.equal(provider.calls.length, 0);
 });
 
+test("sdk.plan.brain is the plan's side only: it reaches no client group, no sdk.admin and no script code, only the model module", () => {
+  const dir = path.join(__dirname, "..", "plugins", "player-sdk");
+  const strip = (file) => fs.readFileSync(path.join(dir, file), "utf8").replace(/^\s*\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  const brain = strip("plan/Brain.PlayerSdk.js");
+  assert.deepEqual([...brain.matchAll(/require\(([^)]*)\)/g)].map((m) => m[1]), ['"./Llm.PlayerSdk"'], "Brain may require only the model module");
+  assert.doesNotMatch(brain, /\b(read|queries|write|actions|admin|llm)\s*[.[]|adminEngine|ScriptLlm|LlmTools|PlayerSDK|PlayerActions/);
+  // The model module it uses holds grants, limits and providers: no SDK, no client group, no admin.
+  const model = strip("plan/Llm.PlayerSdk.js");
+  assert.deepEqual([...model.matchAll(/require\(([^)]*)\)/g)].map((m) => m[1]), [], "the model module requires nothing");
+  assert.doesNotMatch(model, /\.(read|queries|write|actions|admin)\.\w+|adminEngine|PlayerSDK|PlayerActions/);
+  // The facade sdk.plan.brain hands out is Brain's six functions and nothing else.
+  const facade = strip("plan/Plan.PlayerSdk.js").match(/function brain\w+\([^)]*\)\s*\{[^}]*\}/g) ?? [];
+  assert.ok(facade.length >= 6);
+  for (const body of facade) assert.match(body, /^function brain\w+\([^)]*\)\s*\{\s*return Brain\.\w+\([^)]*\);\s*\}$/, body);
+});
+
 test("a plan row's brain is validated with the plan, and the plan engine exposes sdk.plan.brain, not sdk.plan.llm", () => {
   require("../dist/Server").Server.installProductionPathResolver();
   const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");

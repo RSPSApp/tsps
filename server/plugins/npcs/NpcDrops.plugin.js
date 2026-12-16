@@ -1296,8 +1296,11 @@ function dropFor(player, npc, npcId, location, damagers = []) {
   // and `public` gives it to everyone at once (the Chambers of Xeric).
   const where = { player, npc, npcId, location, public: false };
   pluginApi.emitCustomEvent("npc-drops:location", where);
-  placeDrops(player, drops, where.location, where.public === true ? { public: true } : {});
+  const items = placeDrops(player, drops, where.location, where.public === true ? { public: true } : {});
   reportLoot(player, npcId, drops);
+  // After every `npc-drops:generated` listener ran and the loot lies on the ground: `items` are the placed piles,
+  // for a plugin that takes them through the ground pickup path (the League minion's auto-loot).
+  pluginApi.emitCustomEvent("npc-drops:placed", { player, npc, npcId, drops, items });
   return drops.length;
 }
 
@@ -1339,9 +1342,10 @@ function droppedItemId(drop) {
  * Puts rolled drops on the ground for `player` (noted where the table says), or currency in the
  * pack when a worn ring of wealth has Coin collection on. A drop may carry its own `ground`
  * ({ goesGlobal, despawnDelay }, as ItemOnGroundManager.registerLocation takes them) for a stack
- * that lies longer or stays the killer's; every other drop keeps the placement's options.
+ * that lies longer or stays the killer's; every other drop keeps the placement's options. Returns the placed piles.
  */
 function placeDrops(player, drops, location, placement = {}) {
+  const placed = [];
   for (const drop of drops) {
     if (!validDrop(drop)) {
       continue;
@@ -1363,13 +1367,14 @@ function placeDrops(player, drops, location, placement = {}) {
       ? item.getDefinition().isStackable()
       : false;
     if (stackable) {
-      itemOnGroundManager.registerLocation(player, item, location, undefined, lifetime);
+      placed.push(itemOnGroundManager.registerLocation(player, item, location, undefined, lifetime));
     } else {
       for (let i = 0; i < amount; i++) {
-        itemOnGroundManager.registerLocation(player, new Item(itemId, 1), location, undefined, lifetime);
+        placed.push(itemOnGroundManager.registerLocation(player, new Item(itemId, 1), location, undefined, lifetime));
       }
     }
   }
+  return placed;
 }
 
 /**

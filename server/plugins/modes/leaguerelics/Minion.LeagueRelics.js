@@ -254,26 +254,35 @@ function tick(player, minion) {
   return true;
 }
 
+/** The piles the minion is taking right now: `ground-items:reward` notes them when the Rules say so. */
+const taking = new WeakSet();
+
 /**
- * `npc-drops:generated`: the owner's minion takes the drops worth the threshold, to the inventory while it fits.
- * A drop another plugin took over (`handled`: a chest, a corpse) is theirs. Plugins load in path order, so the
- * bonecrusher and ash sanctifier (plugins/items) have already taken their bones and ashes: "prioritised over the
- * minion looting" (Wiki).
+ * `npc-drops:placed`: the owner's minion takes the piles worth the threshold, through the ground pickup path so a
+ * second looting bag, the herb sack, gem bag and seed box and an Ironman's limits apply as to any pickup. Runs after
+ * every `npc-drops:generated` listener, so only real kill drops are looted and a plugin that claims a drop (a
+ * chest, a corpse, Hespori, sea creatures) keeps it. What does not fit stays on the floor. Plugins load in path
+ * order, so the bonecrusher and ash sanctifier (plugins/items) have already taken their bones and ashes:
+ * "prioritised over the minion looting" (Wiki).
  */
-function loot({ player, drops, handled }) {
-  if (!player || handled === true || !Array.isArray(drops) || !minions.has(player) || !active(player) || !ruleOn(player, "items")) return;
+function loot({ player, items }) {
+  if (!player || !Array.isArray(items) || !minions.has(player) || !active(player) || !ruleOn(player, "items")) return;
   const threshold = pickupValue(player);
-  const inventory = player.getInventory();
-  for (let index = drops.length - 1; index >= 0; index--) {
-    const drop = drops[index];
-    const amount = Math.max(0, drop.amount | 0);
-    const definition = core.ItemDefinition.forId(drop.itemId);
-    if (!definition || amount <= 0 || (definition.getGrandExchangeValue?.() ?? 0) < threshold) continue;
-    const itemId = ruleOn(player, "noted") ? Common.noted(drop.itemId) : drop.itemId;
-    if (inventory.getAddableAmount(new core.Item(itemId, amount)) < amount) continue;
-    inventory.adds(itemId, amount);
-    drops.splice(index, 1);
+  for (const pile of items) {
+    const definition = core.ItemDefinition.forId(pile.getItem().getId());
+    if (!definition || (definition.getGrandExchangeValue?.() ?? 0) < threshold) continue;
+    taking.add(pile);
+    try {
+      core.ItemOnGroundManager.transferToInventory(player, pile);
+    } finally {
+      taking.delete(pile);
+    }
   }
+}
+
+/** The Rules' noted setting turns what the minion takes into notes (where a note exists). */
+function noteTaken(request) {
+  if (taking.has(request.groundItem) && ruleOn(request.player, "noted")) request.noted = true;
 }
 
 function dismiss(player) {
@@ -414,7 +423,8 @@ module.exports = function attach(pluginApi) {
   api.persistAttribute(PICKUP_VALUE_ATTRIBUTE, 0);
   api.onItemAction(DATA.whistle, { Blow: only(summon), Banish: only(dismiss), Rules: onlyEvent(rules), Check: only(check) });
   api.onItemOnItem(feed);
-  api.onCustomEvent("npc-drops:generated", loot);
+  api.onCustomEvent("npc-drops:placed", loot);
+  api.onCustomEvent("ground-items:reward", noteTaken);
   api.onCustomEvent("league:login", login);
   api.onPlayerLogout(logout);
 };

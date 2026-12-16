@@ -130,6 +130,8 @@ before(async () => {
   Unlock = require("../plugins/modes/leaguerelics/Unlock.LeagueRelics");
   // The storage containers (the Knapsack): the Tutor asks storage:owned whether a closed one is owned.
   require("../plugins/items/StorageItems.plugin").register(api);
+  // The one-bag rule on pickups: "ground-items:take".
+  require("../plugins/items/LootingBag.plugin").register(api);
   require("../plugins/items/StorageItemsMembers.plugin").register(api);
   // The fairy mushroom opens the real fairy ring dials and spirit tree menu.
   require("../plugins/world/FairyRings.plugin").register(api);
@@ -2858,45 +2860,82 @@ test("Minion: each unique Zamorak item used on the whistle raises the max hit by
   }
 });
 
-test("Minion: its owner's kill drops worth the threshold go to the inventory (noted by the setting) while the minion is out; nobody else's, and none without it", () => {
+test("Minion: its owner's placed kill drops worth the threshold are taken through the ground pickup (noted by the setting) while the minion is out; nobody else's, and none without it", (t) => {
+  t.mock.method(PluginManager, "emitCustomEvent", (name, payload) => emit(name, payload));
   const who = cases(MINION);
   const player = who.relic;
   const rules = Minion();
-  const drops = () => [{ itemId: I.RUNE_SCIMITAR, amount: 1, noted: false }, { itemId: I.BONES, amount: 1, noted: false }];
-  const kill = (owner, list) => emit("npc-drops:generated", { player: owner, npc: {}, npcId: 1, drops: list, handled: false }).drops;
-  assert.equal(kill(player, drops()).length, 2, "no minion out: nothing is looted");
-  rules.minions.set(player, { npc: {}, ticksLeft: 100 });
+  const stacks = () => [[I.RUNE_SCIMITAR, 1], [I.BONES, 1]];
+  const lying = (owner) => core.World.getItems().filter((g) => g.getOwner() === owner.getUsername() && !g.isPendingRemoval());
+  /** The kill's drops placed on the floor as dropFor does, then its `npc-drops:placed` event. */
+  const kill = (owner, list) => {
+    const items = list.map(([id, amount]) => core.ItemOnGroundManager.registerLocation(owner, new core.Item(id, amount), owner.getLocation().clone()));
+    emit("npc-drops:placed", { player: owner, npc: {}, npcId: 1, drops: [], items });
+    return lying(owner).map((g) => g.getItem().getId());
+  };
+  const clear = (owner) => { for (const g of lying(owner)) core.ItemOnGroundManager.deregister(g); };
   try {
+    assert.equal(kill(player, stacks()).length, 2, "no minion out: nothing is looted");
+    clear(player);
+    rules.minions.set(player, { npc: {}, ticksLeft: 100 });
     player.getInventory().resetItems();
-    assert.deepEqual(kill(player, drops()), [], "threshold 0: everything");
+    assert.deepEqual(kill(player, stacks()), [], "threshold 0: everything");
     assert.equal(player.getInventory().getAmount(Common.noted(I.RUNE_SCIMITAR)), 1);
     player.getInventory().resetItems();
     player.setAttribute(rules.PICKUP_VALUE_ATTRIBUTE, 1000);
-    const left = kill(player, drops());
-    assert.deepEqual(left.map((drop) => drop.itemId), [I.BONES], "bones are under 1,000");
+    assert.deepEqual(kill(player, stacks()), [I.BONES], "bones are under 1,000 and stay on the floor");
+    clear(player);
     assert.equal(player.getInventory().getAmount(Common.noted(I.RUNE_SCIMITAR)), 1);
     player.getInventory().resetItems();
     player.setAttribute(rules.PICKUP_VALUE_ATTRIBUTE, 0);
-    kill(player, [{ itemId: I.RAW_BIRD_MEAT, amount: 3, noted: false }]);
+    kill(player, [[I.RAW_BIRD_MEAT, 3]]);
     assert.equal(player.getInventory().getAmount(Common.noted(I.RAW_BIRD_MEAT)), 3, "noted by the setting");
     player.getInventory().resetItems();
     player.setAttribute(rules.NOTED_DISABLED_ATTRIBUTE, 1);
-    kill(player, [{ itemId: I.RAW_BIRD_MEAT, amount: 3, noted: false }]);
+    kill(player, [[I.RAW_BIRD_MEAT, 3]]);
     assert.equal(player.getInventory().getAmount(I.RAW_BIRD_MEAT), 3, "noted setting off");
     player.getInventory().resetItems();
     player.setAttribute(rules.ITEMS_DISABLED_ATTRIBUTE, 1);
-    assert.equal(kill(player, drops()).length, 2, "the items setting off");
-    player.setAttribute(rules.ITEMS_DISABLED_ATTRIBUTE, 0);
-    assert.equal(emit("npc-drops:generated", { player, npc: {}, npcId: 1, drops: drops(), handled: true }).drops.length, 2, "drops another plugin took over are left");
+    assert.equal(kill(player, stacks()).length, 2, "the items setting off");
+    clear(player);
     player.setAttribute(rules.ITEMS_DISABLED_ATTRIBUTE, 0);
     for (let slot = 0; slot < 28; slot++) player.getInventory().setItem(slot, new core.Item(I.COINS, 1));
-    assert.equal(kill(player, drops()).length, 2, "no room: the drops stay");
+    assert.equal(kill(player, stacks()).length, 2, "no room: the drops stay");
+    clear(player);
     for (const other of others(who)) {
       rules.minions.set(other, { npc: {}, ticksLeft: 100 });
-      assert.equal(kill(other, drops()).length, 2, `${other.getUsername()} has no relic`);
+      assert.equal(kill(other, stacks()).length, 2, `${other.getUsername()} has no relic`);
+      clear(other);
     }
   } finally {
-    for (const owner of Object.values(who)) rules.minions.delete(owner);
+    for (const owner of Object.values(who)) { rules.minions.delete(owner); clear(owner); }
+    player.getInventory().resetItems();
+  }
+});
+
+test("Minion: loot is taken after every generated listener (a claimed drop is never placed) and a second looting bag stays on the floor", (t) => {
+  t.mock.method(PluginManager, "emitCustomEvent", (name, payload) => emit(name, payload));
+  const who = cases(MINION);
+  const player = who.relic;
+  const rules = Minion();
+  const bag = core.ItemIdentifiers.LOOTING_BAG;
+  const lying = () => core.World.getItems().filter((g) => g.getOwner() === player.getUsername() && !g.isPendingRemoval());
+  rules.minions.set(player, { npc: {}, ticksLeft: 100 });
+  try {
+    player.getInventory().resetItems();
+    // `npc-drops:generated` no longer reaches the minion: a drop a listener keeps is not looted from it.
+    const drops = [{ itemId: I.RUNE_SCIMITAR, amount: 1, noted: false }];
+    emit("npc-drops:generated", { player, npc: {}, npcId: 1, drops, handled: false });
+    assert.equal(drops.length, 1, "the drops are left to the other listeners");
+    assert.equal(player.getInventory().getAmount(Common.noted(I.RUNE_SCIMITAR)), 0);
+    player.getInventory().setItem(0, new core.Item(bag, 1));
+    const pile = core.ItemOnGroundManager.registerLocation(player, new core.Item(bag, 1), player.getLocation().clone());
+    emit("npc-drops:placed", { player, npc: {}, npcId: 1, drops: [], items: [pile] });
+    assert.equal(player.getInventory().getAmount(bag), 1, "the one-bag rule refuses a second bag");
+    assert.equal(lying().length, 1, "the bag stays on the floor");
+  } finally {
+    rules.minions.delete(player);
+    for (const g of lying()) core.ItemOnGroundManager.deregister(g);
     player.getInventory().resetItems();
   }
 });

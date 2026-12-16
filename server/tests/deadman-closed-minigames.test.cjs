@@ -54,10 +54,10 @@ function click(p, { objectId = 1, name, option = "Enter" }) {
   PM.emitObjectInteraction(event);
   return { handled: event.handled, sent };
 }
-function talk(p, name) {
+function talk(p, name, npcId = 1) {
   const sent = [];
   p.sendMessage = (m) => sent.push(m);
-  const event = { player: p, npc: { getDefinition: () => ({ getName: () => name }) }, definition: { getName: () => name }, npcId: 1, npcIndex: 1, clickType: 1, location: { x: 3200, y: 3200, z: 0 }, handled: false };
+  const event = { player: p, npc: { getDefinition: () => ({ getName: () => name }) }, definition: { getName: () => name }, npcId, npcIndex: 1, clickType: 1, location: { x: 3200, y: 3200, z: 0 }, handled: false };
   PM.emitNpcInteraction(event);
   return { handled: event.handled, sent };
 }
@@ -81,4 +81,18 @@ test("other doors, other people and main characters are left alone", (t) => {
   const main = character(t, [], "main");
   assert.equal(click(main, { name: "Soul Wars Portal" }).handled, false);
   assert.equal(talk(main, "Dominic Onion").handled, false);
+});
+
+test("Fight Pits' door, the Volcanic Mine entrance and Petrified Pete refuse a Deadman character only", (t) => {
+  const p = character(t);
+  for (const e of [{ name: "Hot vent door", objectId: core.ObjectIdentifiers.HOT_VENT_DOOR_3 }, { name: "Hole", objectId: 31031 }]) {
+    const r = click(p, e);
+    assert.deepEqual([r.handled, r.sent], [true, [MESSAGE]], JSON.stringify(e));
+  }
+  const pete = talk(p, "Petrified Pete", 7776);
+  assert.deepEqual([pete.handled, pete.sent], [true, [MESSAGE]]);
+  assert.equal(click(p, { name: "Hole", objectId: 31032 }).handled, false);
+  const main = character(t, [], "main");
+  assert.deepEqual(click(main, { name: "Hot vent door", objectId: core.ObjectIdentifiers.HOT_VENT_DOOR_3 }).sent.filter((m) => m === MESSAGE), [], "the pits plugin may handle it itself");
+  assert.deepEqual(talk(main, "Petrified Pete", 7776).sent.filter((m) => m === MESSAGE), []);
 });

@@ -6,7 +6,8 @@
  * Standing, Nightmare Zone, Soul Wars, Trouble Brewing, Volcanic Mine), refused at the way in, before the minigame
  * hears the click. Built for the entrances found in the plugins: the Castle Wars portals, Clan Wars' challenge portal,
  * the Soul Wars portal, Nightmare Zone's Dominic Onion, Last Man Standing's Lisa and Trouble Brewing's three
- * helpers. Not built: Fight Pits (entered by zone) and Volcanic Mine (no entrance handler of its own).
+ * helpers, Fight Pits' city door (HOT_VENT_DOOR_3: the only way to the waiting area, so the zone is never entered), and
+ * the Volcanic Mine entrance hole (loc 31031) and Petrified Pete (npc 7776), both from plugins/minigames/data/volcanic-mine.json.
  * The refusal line is ours (the Wiki gives none).
  */
 const Common = require("./Common.DeadmanMode");
@@ -15,22 +16,24 @@ const REFUSAL = "That isn't available on this world.";
 const OBJECT_NAMES = new Set(["Challenge portal", "Soul Wars Portal"]);
 const NPC_NAMES = new Set(["Dominic Onion", "Lisa", "San Fan", "Fancy Dan", "Honest Jimmy"]);
 
-let castleWars = null;
+const VOLCANIC_ENTRANCE = 31031;
+const PETE = 7776;
+let byId = null;
 
 function closedObject(event) {
   const name = event.definition?.getName?.();
-  return OBJECT_NAMES.has(name) || castleWars.has(event.objectId);
+  return OBJECT_NAMES.has(name) || byId.has(event.objectId);
 }
 
 function closedNpc(event) {
   const name = event.definition?.getName?.() ?? event.npc?.getDefinition?.()?.getName?.();
-  return NPC_NAMES.has(name);
+  return NPC_NAMES.has(name) || event.npcId === PETE;
 }
 
 module.exports = function attach(api) {
   if (!Common.enabled(api)) return;
   const O = api.core.ObjectIdentifiers;
-  castleWars = new Set([O.ZAMORAK_PORTAL, O.SARADOMIN_PORTAL, O.GUTHIX_PORTAL]);
+  byId = new Set([O.ZAMORAK_PORTAL, O.SARADOMIN_PORTAL, O.GUTHIX_PORTAL, O.HOT_VENT_DOOR_3, VOLCANIC_ENTRANCE]);
   const refuse = (closed) => (event) => {
     if (!Common.participant(event.player) || !closed(event)) return;
     event.player.sendMessage(REFUSAL);

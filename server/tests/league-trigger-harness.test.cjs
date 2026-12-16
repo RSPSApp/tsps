@@ -84,6 +84,7 @@ function pactsCharacter(t, at = [1666, 3136, 0], areas = null) {
 function leagueCharacter(t, type) {
   const f = pactsCharacter(t, undefined, Array.from({ length: 30 }, (_, index) => index));
   f.player.setAttribute("league:type", type);
+  f.type = type;
   return f;
 }
 
@@ -151,8 +152,11 @@ const DRIVERS = {
     },
   },
   kill: {
-    eligible: (trigger) => plain(trigger, ["npcs"]) && trigger.npcs.length > 0,
-    drive: (f, trigger) => killNpc(f, trigger.npcs[0]),
+    // `credited`: a kill the combat achievements credit (a boss ending scripted, not a death task).
+    eligible: (trigger) => plain(trigger, ["npcs", "credited", "solo"]) && trigger.npcs.length > 0,
+    drive: (f, trigger) => (trigger.credited
+      ? PM.emitCustomEvent("combat-achievements:kill", { player: f.player, monster: trigger.npcs[0], amount: 1, solo: trigger.solo === true })
+      : killNpc(f, trigger.npcs[0])),
   },
 };
 
@@ -215,14 +219,59 @@ Object.assign(DRIVERS, {
   },
 });
 
+const QuestRuntime = () => require("../plugins/quests/QuestRuntime");
+
+Object.assign(DRIVERS, {
+  // A quest completed through the real quest object (its own completion event and stage).
+  quest: {
+    preset: false,
+    eligible: (trigger) => plain(trigger, ["name"]) && QuestRuntime().questNamed(trigger.name) !== undefined,
+    drive: (f, trigger) => {
+      const quest = QuestRuntime().questNamed(trigger.name);
+      // A quest an area unlock already completed is found by the login sweep.
+      if (!quest.complete(f.player, { scroll: false, announce: false })) PM.emitCustomEvent("league:login", { player: f.player, league: f.type });
+    },
+  },
+  // A diary tier: every task of it but the last silently, then the last through the real `diary:task` request.
+  diary: {
+    preset: false,
+    eligible: (trigger) => plain(trigger, ["diary", "tier"]),
+    drive: (f, trigger) => {
+      const { BY_KEY } = require("../plugins/achievements/diaries/Data.AchievementDiaries");
+      const Progress = require("../plugins/achievements/diaries/Progress.AchievementDiaries");
+      const diary = BY_KEY.get(trigger.diary);
+      assert.ok(diary, `no diary ${trigger.diary}`);
+      const keys = diary.tiers[trigger.tier].tasks.map((task) => task.key);
+      for (const key of keys.slice(0, -1)) Progress.completeTask(f.player, diary, key, { silent: true });
+      PM.emitCustomEvent("diary:task", { player: f.player, diary: trigger.diary, task: keys[keys.length - 1] });
+    },
+  },
+  // A content plugin's own event: its item, `where` fields, `atLeast`/`atMost` fields and `sum` field as the trigger asks.
+  deed: {
+    eligible: (trigger) => plain(trigger, ["event", "items", "where", "atLeast", "atMost", "sum"]) && typeof trigger.event === "string",
+    drive: (f, trigger) => {
+      const event = { player: f.player };
+      if (trigger.items?.length) event.itemId = typeof trigger.items[0] === "number" ? trigger.items[0] : itemNamed(trigger.items[0]);
+      for (const [field, value] of Object.entries(trigger.where ?? {})) event[field] = Array.isArray(value) ? value[0] : value;
+      for (const [field, value] of Object.entries({ ...trigger.atLeast, ...trigger.atMost })) event[field] = value;
+      if (trigger.sum) event[trigger.sum] = 1;
+      PM.emitCustomEvent(trigger.event, event);
+      // A spoken line counts when the player continues past it (`after`).
+      event.after?.();
+    },
+  },
+});
+
 /** Where a league area (its id) is: a tile found by asking the areas plugin across the map, once. */
-let areaTiles = null;
-function tileInArea(area) {
+const areaTilesByLeague = new Map();
+function tileInArea(area, type) {
+  let areaTiles = areaTilesByLeague.get(type);
   if (!areaTiles) {
     areaTiles = new Map();
+    areaTilesByLeague.set(type, areaTiles);
     for (let x = 1000; x < 4000; x += 16) {
       for (let y = 2500; y < 4200; y += 16) {
-        const query = { x, y, league: 6, area: null };
+        const query = { x, y, league: type, area: null };
         PM.emitCustomEvent("league:area-at", query);
         if (query.area !== null && !areaTiles.has(query.area)) areaTiles.set(query.area, [x, y]);
       }
@@ -236,7 +285,7 @@ function standFor(f, trigger) {
   let at = null;
   if (trigger.place !== undefined && trigger.kind !== "enter") at = insidePlace(trigger.place);
   else if (trigger.area !== undefined) {
-    const tile = tileInArea(trigger.area);
+    const tile = tileInArea(trigger.area, f.type);
     assert.ok(tile, `no tile in area ${trigger.area}`);
     at = [...tile, 0];
   }
@@ -258,6 +307,19 @@ for (const kind of ["level", "any-level", "base-level", "total-level", "combat-l
     preset: false,
     eligible: (trigger) => Object.keys(trigger).every((key) => ["kind", "count", "level", "skill", "excluding"].includes(key))
       && (kind !== "total-level" || trigger.level <= 2277) && (kind !== "combat-level" || trigger.level <= 126),
+    // One short of the level: not done yet.
+    short: (f, trigger) => {
+      const { Skill } = core;
+      if (kind === "level") { setLevels(f, [Skill[trigger.skill]], trigger.level - 1); levelled(f, Skill[trigger.skill], trigger.level - 1); return; }
+      if (kind === "any-level") {
+        const skill = allSkills().find((each) => !(trigger.excluding ?? []).some((name) => Skill[name] === each));
+        setLevels(f, [skill], trigger.level - 1); levelled(f, skill, trigger.level - 1); return;
+      }
+      if (kind === "base-level") setLevels(f, allSkills(), trigger.level - 1);
+      else if (kind === "total-level") setLevels(f, allSkills(), Math.floor((trigger.level - 1) / allSkills().length));
+      else setLevels(f, allSkills(), 1);
+      levelled(f, Skill.ATTACK, 1);
+    },
     drive: (f, trigger) => {
       const { Skill } = core;
       if (kind === "level") { setLevels(f, [Skill[trigger.skill]], trigger.level); levelled(f, Skill[trigger.skill], trigger.level); return; }
@@ -304,6 +366,10 @@ for (const league of LEAGUES) for (const [kind, driver] of Object.entries(DRIVER
         if (driver.preset !== false) f.player.setAttribute(kind === "kill" ? KILLS : PROGRESS, need > 1 ? { [task.id]: need - 1 } : {});
         if (completed(f).includes(task.id)) { failures.push(`${task.id}: done before its deed`); continue; }
         standFor(f, trigger);
+        if (driver.short) {
+          driver.short(f, trigger);
+          if (completed(f).includes(task.id)) { failures.push(`${task.id}: done one short of its level`); continue; }
+        }
         driver.drive(f, trigger);
         driven++;
         if (!completed(f).includes(task.id)) failures.push(`${task.id}: ${trigger.kind} ${JSON.stringify(trigger.items ?? trigger.npcs ?? trigger.prayers ?? trigger.place ?? trigger.skills ?? trigger.spells)} x${need} did not complete, player at ${f.player.getLocation().getX()},${f.player.getLocation().getY()},${f.player.getLocation().getZ()}`);
@@ -366,3 +432,23 @@ for (const league of LEAGUES) test(`harness: every plain equip task of ${league.
   assert.ok(driven > 0, failures.slice(0, 3).join(" / "));
   assert.deepEqual(failures, [], `${driven} equip tasks driven`);
 });
+
+for (const league of LEAGUES) {
+  test(`harness: every event a ${league.name} deed task names is emitted by some content plugin`, () => {
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const sources = [];
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) { if (entry.name !== "leaguetasks") walk(full); } else if (/\.(js|cjs|ts)$/.test(entry.name)) sources.push(fs.readFileSync(full, "utf8"));
+      }
+    };
+    walk(path.resolve(__dirname, "../plugins"));
+    walk(path.resolve(__dirname, "../src/main/typescript"));
+    const text = sources.join("\n");
+    const missing = [...new Set(tasksOf(league.type).filter((task) => task.trigger?.kind === "deed").map((task) => task.trigger.event))]
+      .filter((event) => !text.includes(`"${event}"`) && !text.includes(`'${event}'`) && !text.includes(`\`${event}\``));
+    assert.deepEqual(missing, [], "a deed event no plugin names is never sent");
+  });
+}

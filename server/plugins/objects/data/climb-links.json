@@ -118,6 +118,27 @@
       "down": { "id": 9728, "x": 3111, "y": 3126, "z": 0 },
       "landing": { "x": 3111, "y": 3125, "z": 0 },
       "downLanding": { "x": 3111, "y": 9530, "z": 0 }
+    },
+    {
+      "name": "Ardougne Rat Pits ladder (cache map: the surface Climb-down ladder 10322 at 2561,3320,0 and the pit Climb-up ladder 10309 at 2661,9641,0 are 100 tiles apart horizontally, beyond the generic same-column search. Landings from the cache map's walkable, reachable side: surface 2562,3320,0 and pit 2662,9641,0 inside the Ardougne pit room)",
+      "up": { "id": 10309, "x": 2661, "y": 9641, "z": 0 },
+      "down": { "id": 10322, "x": 2561, "y": 3320, "z": 0 },
+      "landing": { "x": 2562, "y": 3320, "z": 0 },
+      "downLanding": { "x": 2662, "y": 9641, "z": 0 }
+    },
+    {
+      "name": "Varrock Rat Pits manhole (cache map: the surface Climb-down manhole 10321 at 3267,3400,0 and the pit Climb-up ladder 10309 at 2895,5097,0 are 181 tiles apart horizontally, beyond the generic same-column search. Landings from the cache map's walkable, reachable side: surface 3268,3400,0 and pit 2894,5097,0 beside the ladder)",
+      "up": { "id": 10309, "x": 2895, "y": 5097, "z": 0 },
+      "down": { "id": 10321, "x": 3267, "y": 3400, "z": 0 },
+      "landing": { "x": 3268, "y": 3400, "z": 0 },
+      "downLanding": { "x": 2894, "y": 5097, "z": 0 }
+    },
+    {
+      "name": "Keldagrim Rat Pits stairs (agent transports rows 5188/5189: down from 2914,10187,0 via stairs 10288 at 2914,10188,0 lands on the plane-1 landing 1943,4705,1, and up via stairs 10287 at 1943,4703,1 returns to 2914,10187,0; the landing then leads down the internal stairs 6086 to the plane-0 pit room)",
+      "up": { "id": 10287, "x": 1943, "y": 4703, "z": 1 },
+      "down": { "id": 10288, "x": 2914, "y": 10188, "z": 0 },
+      "landing": { "x": 2914, "y": 10187, "z": 0 },
+      "downLanding": { "x": 1943, "y": 4705, "z": 1 }
     }
   ],
   "messages": {

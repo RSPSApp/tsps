@@ -78,6 +78,15 @@ async function send(f, packet) {
   f.c.processTurnPackets();
 }
 
+/** One real tick: world clock, tasks, queued packets, movement and route checks. */
+function tick(f) {
+  core.World.processCycle++;
+  core.TaskManager.process();
+  f.c.processTurnPackets();
+  f.p.getMovementQueue().process();
+  core.TaskManager.processWalkTo(f.p.getIndex());
+}
+
 async function continueDialogue(f) {
   const group = f.p.getPacketSender().getChatboxGroupId();
   await send(f, { type: "dialogue_continue", widgetId: group << 16, childIndex: -1 });
@@ -202,13 +211,15 @@ test("a challenge without catspeak goes to the target prompt and accepts with no
   assert.equal(a.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000);
   assert.equal(b.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000);
 
-  // Decline cancels and notifies the challenger.
-  const c = actor(t, "ratpits-decline-c", { x: 2981, y: 9640, stage: 17, cat: 5584 });
-  a.messages.length = 0;
-  option(a.p, c.p);
+  // Decline cancels and notifies the challenger. (The first pair is now in the betting
+  // session started by the plugin, so use a fresh pair.)
+  const d = actor(t, "ratpits-decline-d", { x: 2981, y: 9640, stage: 17, cat: 5584 });
+  const c = actor(t, "ratpits-decline-c", { x: 2983, y: 9640, stage: 17, cat: 5584 });
+  d.messages.length = 0;
+  option(d.p, c.p);
   await choose(c, 2);
   assert.equal(sessions.length, 1);
-  assert.equal(a.messages.at(-1), Common.MESSAGES.declined(Common.displayName(c.p)));
+  assert.equal(d.messages.at(-1), Common.MESSAGES.declined(Common.displayName(c.p)));
 });
 
 test("catspeak amulet uses the transcript tactic dialogue in order on both players", async (t) => {
@@ -289,4 +300,96 @@ test("Pets answers the Rat Pits cat query with the following cat's stage", (t) =
   PM.emitCustomEvent("pets:rat-pits-cat", result);
   assert.equal(result.cat.stage, "wily");
   assert.equal(result.cat.npc, f.p.getAttribute("pets:current"));
+});
+
+
+test("closing the tactic dialogue is not left busy, and invites expire on their own timer", async (t) => {
+  const a = actor(t, "ratpits-close-tactic-a", { x: 2650, y: 9640, stage: 7, cat: 5591 });
+  const b = actor(t, "ratpits-close-tactic-b", { x: 2652, y: 9640, stage: 7, cat: 5591 });
+  for (const f of [a, b]) f.p.getEquipment().set(core.Equipment.AMULET_SLOT, new core.Item(core.ItemIdentifiers.CATSPEAK_AMULET));
+
+  option(a.p, b.p);
+  assert.ok(a.p.getDialogueManager().getCurrent() instanceof core.PlayerDialogue);
+  assert.equal(RatPits._test.Challenge.isBusy(a.p), true);
+  await send(a, { type: "interface_close" });
+  assert.equal(RatPits._test.Challenge.isBusy(a.p), false, "closed tactic dialogue no longer holds busy");
+  // A new challenge reopens the tactic dialogue rather than saying the player is busy.
+  option(a.p, b.p);
+  assert.ok(a.p.getDialogueManager().getCurrent() instanceof core.PlayerDialogue);
+  await send(a, { type: "interface_close" });
+
+  // Target side: accept an invite, close the tactic dialogue, and the invite expires on its task.
+  const c = actor(t, "ratpits-close-target-c", { x: 2654, y: 9640, stage: 7, cat: 5591 });
+  const d = actor(t, "ratpits-close-target-d", { x: 2656, y: 9640, stage: 7, cat: 5591 });
+  d.p.getEquipment().set(core.Equipment.AMULET_SLOT, new core.Item(core.ItemIdentifiers.CATSPEAK_AMULET));
+  option(c.p, d.p);
+  assert.ok(core.MultiChatboxPrompt.getPending(d.p));
+  await choose(d, 1);
+  assert.ok(d.p.getDialogueManager().getCurrent() instanceof core.PlayerDialogue);
+  await send(d, { type: "interface_close" });
+  for (let i = 0; i < RatPits._test.Challenge.INVITE_TICKS; i++) core.TaskManager.process();
+  assert.equal(RatPits._test.Challenge.isBusy(d.p), false, "closed tactic dialogue and expired invite leave no busy state");
+
+  // A no-amulet challenger creates the invite directly; the timer closes the target prompt and tells both.
+  const e = actor(t, "ratpits-expire-e", { x: 2658, y: 9640, stage: 7, cat: 5591 });
+  const f = actor(t, "ratpits-expire-f", { x: 2660, y: 9640, stage: 7, cat: 5591 });
+  e.messages.length = 0;
+  f.messages.length = 0;
+  option(e.p, f.p);
+  assert.ok(core.MultiChatboxPrompt.getPending(f.p), "invite prompt opens");
+  for (let i = 0; i < RatPits._test.Challenge.INVITE_TICKS - 1; i++) core.TaskManager.process();
+  assert.ok(core.MultiChatboxPrompt.getPending(f.p), "prompt remains before the expiry tick");
+  core.TaskManager.process();
+  assert.equal(core.MultiChatboxPrompt.getPending(f.p), null, "expiry closes the target prompt");
+  assert.ok(e.messages.includes(Common.MESSAGES.challengeExpired));
+  assert.ok(f.messages.includes(Common.MESSAGES.challengeExpired));
+  assert.equal(RatPits._test.Challenge.isBusy(e.p), false);
+  assert.equal(RatPits._test.Challenge.isBusy(f.p), false);
+});
+
+test("an accepted session with no match listener tells both players, as the standalone section does", (t) => {
+  const a = actor(t, "ratpits-unhandled-a", { x: 2650, y: 9640, stage: 7, cat: 5591 });
+  const b = actor(t, "ratpits-unhandled-b", { x: 2652, y: 9640, stage: 7, cat: 5591 });
+  const challenge = RatPits._test.Challenge;
+  const saved = challenge._test.acceptedListeners.splice(0);
+  try {
+    challenge._test.notifyAccepted({ pit: Common.pitByKey("ardougne"), players: [a.p, b.p] });
+  } finally {
+    challenge._test.acceptedListeners.push(...saved);
+  }
+  assert.ok(a.messages.includes(Common.MESSAGES.challengeUnavailable));
+  assert.ok(b.messages.includes(Common.MESSAGES.challengeUnavailable));
+});
+
+test("the real object_option climb lands in each pit once Ratcatchers opens it", async (t) => {
+  core.RegionManager.init?.();
+  const cases = [
+    { name: "ardougne", id: core.ObjectIdentifiers.LADDER_135, x: 2561, y: 3320, z: 0, from: [2562, 3320, 0], stage: 7, dest: [2662, 9641, 0] },
+    { name: "varrock", id: core.ObjectIdentifiers.MANHOLE_5, x: 3267, y: 3400, z: 0, from: [3268, 3400, 0], stage: 14, dest: [2894, 5097, 0] },
+    { name: "port_sarim", id: core.ObjectIdentifiers.MANHOLE_5, x: 3018, y: 3232, z: 0, from: [3018, 3231, 0], stage: 17, dest: [2962, 9650, 0] },
+  ];
+  for (const entry of cases) {
+    core.RegionManager.loadMapFiles(entry.x, entry.y);
+    core.RegionManager.loadMapFiles(...entry.dest);
+    const f = actor(t, `ratpits-climb-${entry.name}`, { x: entry.from[0], y: entry.from[1], z: entry.from[2], stage: entry.stage, cat: entry.name === "ardougne" ? 5591 : entry.name === "varrock" ? 1619 : 5584 });
+    await send(f, { type: "object_option", id: entry.id, x: entry.x, y: entry.y, clickType: 1 });
+    for (let i = 0; i < 5; i++) tick(f);
+    const at = f.p.getLocation();
+    assert.deepEqual([at.getX(), at.getY(), at.getZ()], entry.dest, `${entry.name}: lands in its pit`);
+    assert.equal(Common.playerPit(f.p)?.key, entry.name, `${entry.name}: inside the pit boundary`);
+  }
+
+  // Keldagrim: the stairs land on the plane-1 stair landing, then the internal Climb-down reaches the plane-0 pit.
+  core.RegionManager.loadMapFiles(2914, 10188);
+  core.RegionManager.loadMapFiles(1943, 4705);
+  const k = actor(t, "ratpits-climb-keldagrim", { x: 2914, y: 10187, z: 0, stage: 17, cat: 5584 });
+  await send(k, { type: "object_option", id: core.ObjectIdentifiers.STAIRS_43, x: 2914, y: 10188, clickType: 1 });
+  for (let i = 0; i < 5; i++) tick(k);
+  assert.deepEqual([k.p.getLocation().getX(), k.p.getLocation().getY(), k.p.getLocation().getZ()], [1943, 4705, 1]);
+  // The landing is a teleport placement; clear the update flags the world update would ack.
+  k.p.setNeedsPlacement(false);
+  k.p.setResetMovementQueue(false);
+  await send(k, { type: "object_option", id: 6086, x: 1942, y: 4705, clickType: 1 });
+  for (let i = 0; i < 5; i++) tick(k);
+  assert.equal(Common.playerPit(k.p)?.key, "keldagrim", "Keldagrim pit room is on plane 0");
 });

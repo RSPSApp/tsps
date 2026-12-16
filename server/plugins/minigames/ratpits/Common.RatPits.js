@@ -83,7 +83,8 @@ const PITS = [
     requiredLabel: "cat",
     targetKills: 7,
     growthMinutesOnWin: 15,
-    boundary: { minX: 2895, maxX: 2925, minY: 5070, maxY: 5112, z: 0 },
+    // The pit ladder at 2895,5097 is used from its west tile 2894,5097 (cache map).
+    boundary: { minX: 2894, maxX: 2925, minY: 5070, maxY: 5112, z: 0 },
     rats: [
       { id: 4610, hitpoints: 2, attack: 1, strength: 1, defence: 1 },
       { id: 4611, hitpoints: 1, attack: 2, strength: 1, defence: 1 },
@@ -216,6 +217,7 @@ const MESSAGES = {
   declined: (target) => `${target} declined your rat pit challenge.`,
   challengeCancelled: "The rat pit challenge was cancelled.",
   challengeExpired: "The rat pit challenge timed out.",
+  challengeUnavailable: "No Rat Pits match is available right now.",
   notEnoughCoinsToBet: (amount) => `You need ${amount} coins to place that bet.`,
   betsMustMatch: "Both players must place the same bet.",
   draw: "The match is a draw.",
@@ -291,7 +293,7 @@ function cacheIds() {
   return ids;
 }
 
-const uid = (group, child) => (group << 16) | child;
+const uid = (group, child) => (group << 16) | (Number(child) & 0xffff);
 
 function locationOf(mobile) {
   return mobile?.getLocation?.() ?? null;

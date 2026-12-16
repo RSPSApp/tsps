@@ -11,8 +11,8 @@
 const Common = require("./Common.RatPits");
 
 const INVITE_TICKS = 100; // one minute; no capture fixes the retail timeout
-const invites = new Map(); // challenger -> { challenger, target, pit, strategy, cat, expiresAt }
-const preparing = new WeakSet();
+const invites = new Map(); // challenger -> { challenger, target, pit, strategy, cat, expiresAt, task }
+const preparing = new WeakMap(); // player -> dialogue owner token
 const busyChecks = [];
 const acceptedListeners = [];
 
@@ -23,15 +23,49 @@ function now() {
   return core?.World?.getProcessCycle?.() ?? 0;
 }
 
+function stopInviteTask(invite) {
+  if (!invite?.task) return;
+  try { invite.task.stop?.(); } catch { /* already stopped */ }
+  invite.task = null;
+}
+
+function closePrompt(player) {
+  if (!player?.isRegistered?.()) return;
+  if (player.getPacketSender?.().isChatboxInterface?.(219)) player.getPacketSender().sendInterfaceRemoval();
+}
+
+function expireInvite(invite) {
+  if (!invite || invites.get(invite.challenger) !== invite) return false;
+  stopInviteTask(invite);
+  invites.delete(invite.challenger);
+  closePrompt(invite.target);
+  for (const player of [invite.challenger, invite.target]) {
+    if (player?.isRegistered?.()) player.sendMessage(Common.MESSAGES.challengeExpired);
+  }
+  return true;
+}
+
 function pruneInvites() {
   const cycle = now();
-  for (const [challenger, invite] of [...invites]) {
+  for (const invite of [...invites.values()]) {
     if (invite.expiresAt > cycle) continue;
-    invites.delete(challenger);
-    const promptOpen = invite.target?.getPacketSender?.().isChatboxInterface?.(219);
-    if (promptOpen) invite.target.getPacketSender().sendInterfaceRemoval();
-    if (invite.challenger?.isRegistered?.()) invite.challenger.sendMessage(Common.MESSAGES.challengeExpired);
+    expireInvite(invite);
   }
+}
+
+function scheduleInviteExpiry(invite) {
+  stopInviteTask(invite);
+  const task = new (class extends core.Task {
+    constructor() {
+      super(INVITE_TICKS, invite, false);
+    }
+    execute() {
+      this.stop();
+      expireInvite(invite);
+    }
+  })();
+  invite.task = task;
+  core.TaskManager.submit(task);
 }
 
 function pendingFor(player) {
@@ -44,7 +78,11 @@ function pendingFor(player) {
 
 function isBusy(player, ignoreInvite = null) {
   if (!player) return true;
-  if (preparing.has(player)) return true;
+  const token = preparing.get(player);
+  if (token) {
+    if (player.getDialogueManager?.().getOwner?.() === token) return true;
+    preparing.delete(player);
+  }
   const pending = pendingFor(player);
   if (pending && pending !== ignoreInvite) return true;
   if (player.getHitpoints?.() <= 0 || player.isRegistered?.() === false) return true;
@@ -80,7 +118,11 @@ function notifyAccepted(session) {
   for (const listener of [...acceptedListeners]) {
     if (listener.fn(session) === true) handled = true;
   }
-  if (!handled) return;
+  if (!handled) {
+    for (const player of session?.players ?? []) {
+      if (player?.isRegistered?.()) player.sendMessage(Common.MESSAGES.challengeUnavailable);
+    }
+  }
 }
 
 function catName(player) {
@@ -90,14 +132,11 @@ function catName(player) {
   return undefined;
 }
 
-function closePrompt(player) {
-  if (!player?.isRegistered?.()) return;
-  if (player.getPacketSender?.().isChatboxInterface?.(219)) player.getPacketSender().sendInterfaceRemoval();
-}
-
 /**
  * Transcript:Kitten Rat Pits section: player question, cat's question, then the four
  * options, followed by the player's confirmation line and the end of the dialogue.
+ * The chain carries an owner token so a closed/replaced dialogue never leaves the
+ * player (or the accepting target) marked busy.
  */
 function askTactic(player, pit, cat, onChosen) {
   if (!Common.understandsCats(player)) {
@@ -105,6 +144,11 @@ function askTactic(player, pit, cat, onChosen) {
     return;
   }
   const { DialogueChainBuilder, PlayerDialogue, NpcDialogue, OptionDialogue, ActionDialogue } = core;
+  const token = {};
+  const finish = (picked) => {
+    if (preparing.get(player) === token) preparing.delete(player);
+    onChosen(picked);
+  };
   const chain = new DialogueChainBuilder();
   chain.add(new PlayerDialogue(0, Common.MESSAGES.strategyPlayer));
   const catNpcId = cat?.npc?.getId?.();
@@ -116,7 +160,7 @@ function askTactic(player, pit, cat, onChosen) {
       const picked = Common.STRATEGY_OPTIONS[Number(option) - 1];
       if (!picked) {
         player.getPacketSender().sendInterfaceRemoval();
-        onChosen(null);
+        finish(null);
         return;
       }
       const confirmation = new DialogueChainBuilder();
@@ -124,17 +168,19 @@ function askTactic(player, pit, cat, onChosen) {
       confirmation.add(new ActionDialogue(1, {
         execute() {
           player.getPacketSender().sendInterfaceRemoval();
-          onChosen(picked);
+          finish(picked);
         },
       }));
-      player.getDialogueManager().startDialogues(confirmation);
+      player.getDialogueManager().startDialogues(confirmation, token);
     },
   }, ...Common.STRATEGY_OPTIONS.map((strategy) => strategy.option)).setTitle(Common.MESSAGES.strategyTitle));
-  player.getDialogueManager().startDialogues(chain);
+  preparing.set(player, token);
+  player.getDialogueManager().startDialogues(chain, token);
 }
 
 function removeInvite(invite, message) {
   if (!invite || invites.get(invite.challenger) !== invite) return false;
+  stopInviteTask(invite);
   invites.delete(invite.challenger);
   closePrompt(invite.target);
   if (message) {
@@ -150,6 +196,7 @@ function cancelFor(player, message = Common.MESSAGES.challengeCancelled) {
   for (const invite of [...invites.values()]) {
     if (invite.challenger !== player && invite.target !== player) continue;
     const other = invite.challenger === player ? invite.target : invite.challenger;
+    stopInviteTask(invite);
     invites.delete(invite.challenger);
     if (invite.target === player) closePrompt(player);
     else closePrompt(invite.target);
@@ -189,9 +236,7 @@ function challenge(player, target) {
     player.sendMessage(pair.message);
     return false;
   }
-  preparing.add(player);
   askTactic(player, pair.pit, pair.ownCat, (strategy) => {
-    preparing.delete(player);
     if (!strategy) {
       player.sendMessage(Common.MESSAGES.challengeCancelled);
       return;
@@ -210,6 +255,7 @@ function challenge(player, target) {
       expiresAt: now() + INVITE_TICKS,
     };
     invites.set(player, invite);
+    scheduleInviteExpiry(invite);
     player.sendMessage(Common.MESSAGES.challenged(Common.displayName(target)));
     target.sendMessage(Common.MESSAGES.challengedYou(Common.displayName(player)));
     const opened = api.sendMultiChatboxPrompt(
@@ -244,9 +290,7 @@ function acceptInvite(invite) {
     return false;
   }
   closePrompt(target);
-  preparing.add(target);
   askTactic(target, pair.pit, pair.otherCat, (strategy) => {
-    preparing.delete(target);
     const current = validatePair(challenger, target, invite);
     if (!strategy) {
       removeInvite(invite);
@@ -293,7 +337,9 @@ module.exports = {
   pendingFor,
   _test: {
     invites,
+    acceptedListeners,
     askTactic,
+    notifyAccepted,
     validatePair,
   },
 };

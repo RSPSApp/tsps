@@ -16,7 +16,7 @@ const Challenge = require("./ratpits/Challenge.RatPits");
 
 module.exports = {
   name: "RatPits",
-  description: "Adds the Rat Pits cat-vs-rat minigame: four quest-gated pits, player challenges, betting, cat tactics, matches, rewards and cleanup.",
+  description: "Adds the Rat Pits entry rules, entrance gates, challenge lobby and cat tactics.",
   members: true,
   register(api) {
     Common.init(api);

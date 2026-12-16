@@ -1,5 +1,6 @@
 const { Boundary } = require("../../src/main/typescript/elvarg/game/model/Boundary");
 const { ItemIds } = require("../../src/main/typescript/elvarg/util/IdEnums");
+const AtmosphereOverlay = require("./AtmosphereOverlay");
 
 const DARKNESS_TICKS_ATTRIBUTE = "darkness:no-light-ticks";
 // OSRS Wiki Light sources: warning after 9 seconds (15 ticks), insects after 18 (30 ticks),
@@ -78,6 +79,36 @@ const MOS_LE_HARMLESS_CAVE_BOUNDS = [
 ];
 
 /**
+ * How lit a dark area is: each light source's brightness (Wiki, Light sources: "There are three levels
+ * of brightness, and these will stack (for example, the brightness of three candles is equivalent to
+ * the brightness of one bullseye lantern)... a brightness level above three makes no difference"),
+ * per carried or worn copy. The Firemaking cape (and the capes with its perk) and a built Fire of
+ * Eternal Light are 3.
+ */
+const BRIGHTNESS = new Map([
+  [ItemIds.LIT_TORCH, 1], [ItemIds.LIT_CANDLE, 1], [ItemIds.LIT_BLACK_CANDLE, 1],
+  [ItemIds.CANDLE_LANTERN_3, 1], [ItemIds.CANDLE_LANTERN_6, 1],
+  [ItemIds.OIL_LAMP_3, 2], [ItemIds.OIL_LANTERN_3, 2], [ItemIds.SAPPHIRE_LANTERN_3, 2],
+  [ItemIds.BULLSEYE_LANTERN_3, 3], [ItemIds.EMERALD_LANTERN_2, 3],
+  [ItemIds.BRUMA_TORCH, 2], [ItemIds.BRUMA_TORCH_2, 2], [ItemIds.BRUMA_TORCH_OFF_HAND_, 2],
+  [ItemIds.MINING_HELMET, 2],
+  [ItemIds.KANDARIN_HEADGEAR_1, 2], [ItemIds.KANDARIN_HEADGEAR_2, 2], [ItemIds.KANDARIN_HEADGEAR_3, 2], [ItemIds.KANDARIN_HEADGEAR_4, 2],
+]);
+const FULL_BRIGHTNESS = 3;
+
+/**
+ * What the player sees in the dark, as live sends it (rsprox 3015, 3199 and Leagues VI 1156, 4053,
+ * 4066): varbit darkness_level (278) at 3 less the brightness, with its overlay in
+ * overlay_atmosphere (3 darkness_dark, 2 darkness_medium, 1 darkness_light, 0 none), and the minimap
+ * hidden (minimap_state 6719 at 2) at level 3 only. Leaving sets 0 and closes the overlay.
+ */
+const DARKNESS_LEVEL_VARBIT = 278;
+const MINIMAP_STATE_VARBIT = 6719;
+const MINIMAP_HIDDEN = 2;
+const DARKNESS_OVERLAYS = [null, 97, 98, 96];
+const DARKNESS_OVERLAY_FAMILY = [96, 97, 98];
+
+/**
  * Each dark area, with the varbit of a Fire of Eternal Light that lights it for good, if any (Wiki: Fire of
  * Eternal Light, an inextinguishable light source in its area; FireOfEternalLight builds them).
  */
@@ -103,6 +134,22 @@ function carriesFiremakingCape(player) {
   const request = { player, skill: "FIREMAKING", inventory: true, result: false };
   pluginApi?.emitCustomEvent("skillcape:has-perk", request);
   return request.result === true;
+}
+
+/** The summed brightness of what the player carries and wears, at most 3. */
+function brightness(player, excludedInventoryItem) {
+  if (carriesFiremakingCape(player)) return FULL_BRIGHTNESS;
+  let total = 0;
+  const count = (container, ids, excluded) => {
+    for (const item of container?.getItems?.() ?? []) {
+      if (item && item !== excluded && ids.has(item.getId())) total += BRIGHTNESS.get(item.getId()) ?? FULL_BRIGHTNESS;
+    }
+  };
+  count(player?.getInventory?.(), CARRIED_LIGHT_SOURCE_IDS, excludedInventoryItem);
+  const equipment = player?.getEquipment?.();
+  count(equipment, CARRIED_LIGHT_SOURCE_IDS);
+  count(equipment, EQUIPPED_LIGHT_SOURCE_IDS);
+  return Math.min(FULL_BRIGHTNESS, total);
 }
 
 function hasLightSource(player, excludedInventoryItem) {
@@ -190,7 +237,37 @@ function clearDarknessTimer(player) {
   }
 }
 
+/** The darkness level last sent to each player (0 or absent: none). */
+const shownLevel = new WeakMap();
+
+/** The level in `area`: 3 less the brightness, 0 with its fire built. */
+function darknessLevel(player, area) {
+  return fireLit(player, area) ? 0 : FULL_BRIGHTNESS - brightness(player);
+}
+
+/** Sends a changed level (the varbit, the minimap) and keeps its overlay in the atmosphere slot. */
+function showDarkness(player, level) {
+  const before = shownLevel.get(player) ?? 0;
+  if (before !== level) {
+    const sender = player.getPacketSender();
+    sender.sendVarbit(DARKNESS_LEVEL_VARBIT, level);
+    if ((before === FULL_BRIGHTNESS) !== (level === FULL_BRIGHTNESS)) {
+      sender.sendVarbit(MINIMAP_STATE_VARBIT, level === FULL_BRIGHTNESS ? MINIMAP_HIDDEN : 0);
+    }
+    if (level === 0) shownLevel.delete(player);
+    else shownLevel.set(player, level);
+  }
+  AtmosphereOverlay.hold(player, DARKNESS_OVERLAYS[level], DARKNESS_OVERLAY_FAMILY);
+}
+
+/** Out of the dark: no insects, no darkness on the screen. */
+function leaveDarkness(player) {
+  clearDarknessTimer(player);
+  showDarkness(player, 0);
+}
+
 function processDarkness(player, area) {
+  showDarkness(player, darknessLevel(player, area));
   if (canSee(player, area)) {
     clearDarknessTimer(player);
     return;
@@ -226,7 +303,7 @@ function canAttackInDarkness(attacker, area) {
 function processDarknessAt(player) {
   const area = darkAreaAt(player.getLocation());
   if (area) processDarkness(player, area);
-  else clearDarknessTimer(player);
+  else leaveDarkness(player);
 }
 
 function canAttackInDarknessAt(attacker) {
@@ -253,7 +330,7 @@ function createDarkArea(api, dark) {
 
     postLeave(mobile) {
       if (mobile.isPlayer()) {
-        clearDarknessTimer(mobile);
+        leaveDarkness(mobile.getAsPlayer());
       }
     }
 
@@ -267,7 +344,7 @@ function createDarkArea(api, dark) {
 
 module.exports = {
   name: "Darkness",
-  description: "Makes Lumbridge Swamp Caves, the Mole Hole and Mos Le'Harmless Cave dark: without a lit light source you are warned, then bitten by insects every tick, and cannot attack; your last light cannot be dropped there.",
+  description: "Makes Lumbridge Swamp Caves, the Mole Hole and Mos Le'Harmless Cave dark: the screen darkens by how bright your light sources are, and without a lit one the minimap goes, you are warned, then bitten by insects every tick, and cannot attack; your last light cannot be dropped there.",
   hasLightSource,
   darkAreaAt,
   canSee,
@@ -278,6 +355,9 @@ module.exports = {
   processDarknessAt,
   canAttackInDarknessAt,
   clearDarknessTimer,
+  leaveDarkness,
+  brightness,
+  darknessLevel,
   darknessTickMessage,
   takesDarknessDamage,
   DARKNESS_WARNING_TICKS,

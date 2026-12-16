@@ -242,12 +242,12 @@ test("trigger logic lives in plans and triggers/, never in a bot script, and no 
   assert.deepEqual(offenders, []);
 });
 
-test("a script's sdk refuses sdk.plan: deploying, arming and player setup belong in a plan", () => {
+test("a script's sdk refuses sdk.plan: deploying, arming and player setup belong in a plan (only the agent MCP's code has it)", () => {
   const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
-  for (const allowAnyPlayer of [false, true, "any"]) {
+  for (const allowAnyPlayer of [false, true]) {
     const sdk = new PlayerSDK({ core: {}, username: "Bot", allowAnyPlayer });
-    assert.throws(() => sdk.plan, /sdk\.plan is not for scripts/);
-    assert.throws(() => sdk.plan.deploy("castle-wars"), /not for scripts/);
+    assert.throws(() => sdk.plan, /sdk\.plan is for the agent MCP/);
+    assert.throws(() => sdk.plan.deploy("castle-wars"), /agent MCP/);
   }
 });
 
@@ -262,7 +262,10 @@ test("no plan logic in sdk.* or sdk.admin: they never require the plan engine no
     const file = path.join(SDK, name);
     if (!fs.existsSync(file)) continue;
     const code = fs.readFileSync(file, "utf8").replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
-    assert.doesNotMatch(code, /require\([^)]*\/plan\/|Plan\.PlayerSdk|Plans\.PlayerSdk|Triggers\.PlayerSdk/, `${name} requires the plan engine`);
+    // The one allowed use: the gated `get plan()` getter of Sdk.PlayerSdk.js (the agent MCP's code only), a single require.
+    const gate = name === "Sdk.PlayerSdk.js" ? 'if (this.allowAnyPlayer !== "any") throw new Error("sdk.plan is for' : null;
+    const checked = gate ? code.replace(/(get plan\(\) \{[\s\S]*?\n  \})/, (getter) => (getter.includes(gate) && (getter.match(/require\(/g) ?? []).length === 1 ? "" : getter)) : code;
+    assert.doesNotMatch(checked, /require\([^)]*\/plan\/|Plan\.PlayerSdk|Plans\.PlayerSdk|Triggers\.PlayerSdk/, `${name} requires the plan engine`);
     assert.doesNotMatch(code, /\b(deployBots|armScript|disarmScript|registerTrigger|defineTrigger)\b/, `${name} has plan logic`);
   }
 });

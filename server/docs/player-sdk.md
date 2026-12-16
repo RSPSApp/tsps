@@ -773,10 +773,10 @@ Examples. `sdk.read.getInventory()` (packets), `sdk.read.objectSites(query)` (th
 
 `sdk.plan` is not a client group: it decides who plays what, where and when. Rules (most are in AGENTS.md):
 
-* **Who may use it:** the agent MCP and the bots host only. A script never gets it; it throws for a script (`tests/player-sdk-script-view.test.cjs`).
+* **Who may use it:** the agent MCP's code (`execute_code`, and the code a `bot_plan` run executes) to prototype orchestration, such as a new trigger, and the bots host. `get plan()` has the same gate as `get admin()` (`allowAnyPlayer === "any"`) and returns the plan machinery (`plugins/player-sdk/plan/Plan.PlayerSdk.js`, bound to the host once by `Plan.useHost`, so `sdk.plan` and the `bot_plan` tool share one engine). A saved script, a saved plan, a `define_script` draft, a sandboxed run and a client get a throw (`tests/player-sdk-plan-access.test.cjs`, `tests/player-sdk-script-view.test.cjs`). **Drafts get neither `sdk.admin` nor `sdk.plan`.**
 * **What belongs in it:** rows, variables and triggers; setup at login and mid-run; live parameters and chat sent to running scripts; facts only the server knows, handed to a script as a parameter or through a game channel (chat, clan chat, a trade).
 * **What never does:** what a single player does (that is a script), a client read or click, plan logic inside a script or a trigger.
-* **Extending it:** a general optional capability other plans could use, backward compatible, with a test and docs; never a one-off, never code beside a plan. Plans stay JSON in `plugins/bots/plans` (`tests/bot-scripts-plans.test.cjs`).
+* **Extending it:** a general optional capability other plans could use, backward compatible, with a test and docs; never a one-off, never code beside a plan. Prototype it in `execute_code` with `sdk.plan.defineTrigger(...)`, ship it as a registered trigger or a plan ([how](agents/bot-deployment.md#extending-sdkplan-adding-a-trigger-or-an-orchestration-function)). Plans stay JSON in `plugins/bots/plans` (`tests/bot-scripts-plans.test.cjs`).
 * **Naming:** a thing that runs is a plan. A plan of one bot is `<script>_solo`; only a solo plan has `Run on`; a plan of several bots has none (`tests/bot-scripts-plans.test.cjs`).
 
 ### `sdk.admin`: the agent MCP's own
@@ -800,6 +800,7 @@ Setup, spawning, acting on any player, the server's own lists. Only the agent MC
 | Tell bots where the other bot is, who leads | the plan (a parameter, or chat) | A player could not know it |
 | Start ten bots at a place at a time | the plan (rows, `trigger`) | Who plays, where and when |
 | Teleport a test player, read any player's state | `sdk.admin` | The agent MCP only |
+| Try a new trigger or orchestration step before it ships | `sdk.plan` in `execute_code` | Prototype there; ship it as a plan (JSON) or a registered trigger. A saved script, a saved plan and a draft never call `sdk.plan` |
 
 ### Open debt (to do, not design)
 

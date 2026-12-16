@@ -14,7 +14,7 @@
 |---|---|---|---|---|
 | `sdk.read`, `sdk.queries`, `sdk.write`, `sdk.actions` | yes | no (plans are JSON and call no sdk) | yes | yes |
 | `sdk.admin` | no (it throws; `tests/bot-scripts-no-admin.test.cjs` guards the files) | no | no (drafts follow the saved-file rules) | yes, prototyping only |
-| `sdk.plan` | no (it throws) | the engine runs plans; plans do not call it | no | yes (the `bot_plan` tool: ops `run`, `save`, `stop`, ...) |
+| `sdk.plan` | no (it throws) | the engine runs plans; plans do not call it | no (it throws) | yes |
 
 A `define_script` draft runs through the script runtime, which hides `sdk.admin` and `sdk.plan`: drafts follow the saved-file rules, and `execute_code` is the route for prototyping with admin. Each method below carries a **Who** label derived from its group: `script + draft + MCP` (the four client groups) or `MCP only` (admin, plan).
 
@@ -574,9 +574,9 @@ Each entry says what a script does instead. The client reads below also exist on
 
 ## sdk.plan: plan machinery (never in a script)
 
-**Who: plan machinery. Never in a script.**
+**Who: plan machinery. Never in a script.** `execute_code` (agent MCP) may call it to prototype; a saved plan, a `define_script` draft and a sandboxed run never do.
 
-Who runs what, where and when: deploying, arming, triggers, the waiting-player prompt, setting players up. Plans are JSON in `plugins/bots/plans`; this machinery (`plugins/player-sdk/plan/`) carries them out, and the agent MCP reaches it through `bot_plan`, `bot_plan op run` and `bot_plan op save`. Full guide: [docs/agents/bot-deployment.md](../../docs/agents/bot-deployment.md).
+Who runs what, where and when: deploying, arming, triggers, the waiting-player prompt, setting players up. Plans are JSON in `plugins/bots/plans`; this machinery (`plugins/player-sdk/plan/`) carries them out, and the agent MCP drives it through the `bot_plan` tool, and its `execute_code` calls it as `sdk.plan.<function>` to prototype orchestration (a new trigger, say). Extending it: [docs/agents/bot-deployment.md](../../docs/agents/bot-deployment.md#extending-sdkplan-adding-a-trigger-or-an-orchestration-function). Full guide: [docs/agents/bot-deployment.md](../../docs/agents/bot-deployment.md).
 
 | Function | Who | Description |
 |---|---|---|

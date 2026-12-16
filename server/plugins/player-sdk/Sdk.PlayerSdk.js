@@ -142,12 +142,15 @@ class PlayerSDK {
   }
 
   /**
-   * Never here: sdk.plan (deploying, arming, triggers, the waiting-player prompt, setting players up)
-   * belongs to plans, their triggers and the admin tools (player-sdk/plan/Plan.PlayerSdk). A script
-   * is one player's brain: what it does goes in the script, who runs it where and when in a plan.
+   * The plan machinery (player-sdk/plan/Plan.PlayerSdk: deploying, arming, triggers, the waiting-player prompt, setting players
+   * up), for the code the agent MCP runs (`execute_code`, a `bot_plan` run's code) to prototype orchestration, a new trigger say.
+   * Never for a saved script, a saved plan, a `define_script` draft, a sandboxed run or a client: a script is one player's brain;
+   * what it does goes in the script, who runs it where and when in a plan (docs/agents/bot-deployment.md). The module is bound to
+   * the host once (BotScripts: Plan.useHost), so this is the same machinery the `bot_plan` tool drives.
    */
   get plan() {
-    throw new Error("sdk.plan is not for scripts: a script plays one player; deploying, arming, triggers and player setup belong in a plan (docs/agents/bot-deployment.md)");
+    if (this.allowAnyPlayer !== "any") throw new Error("sdk.plan is for the agent MCP's code (execute_code); a script, a define_script draft and a sandboxed run get none: a script plays one player, and deploying, arming, triggers and player setup belong in a plan (docs/agents/bot-deployment.md)");
+    return require("./plan/Plan.PlayerSdk");
   }
 
   /** Whether the player is online. */

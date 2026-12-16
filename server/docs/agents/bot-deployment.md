@@ -56,7 +56,7 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
 
 ## sdk.plan
 
-`require("../player-sdk/plan/Plan.PlayerSdk")` in the operator code; a script cannot.
+`require("../player-sdk/plan/Plan.PlayerSdk")` in the operator code, or `sdk.plan` in the agent MCP's `execute_code` (the same module, bound to the host); a saved script, a `define_script` draft and a sandboxed run cannot (it throws).
 
 | Area | Calls |
 | --- | --- |
@@ -181,6 +181,18 @@ per listing, so an id twice gives two copies (`_1`, `_2`).
 No plan is built in code or registered by a plugin. Shipped and saved plans are merged by id, the
 saved one winning. Editing a shipped plan at runtime saves an edited copy (`source: "edited"`); deleting it hides it. The `Bots:population` world config names plans
 (and single script groups) to deploy at startup.
+
+## Extending `sdk.plan`: adding a trigger or an orchestration function
+
+`sdk.plan` is the extension surface for orchestration (who plays what, where and when). Prototype in `execute_code`, ship in the plan layer.
+
+1. **Prototype.** In `execute_code`: `sdk.plan.defineTrigger({ id, name, description, question?, every?, check?, args?, run })` defines a trigger for this session; `sdk.plan.registerTrigger(trigger)` adds a ready-made one. Try it with `bot_plan { op: "run", plan: { id, rows, trigger: { id } } }` and watch it fire. Nothing here is saved.
+2. **Ship a trigger.** Put it in `plugins/bots/` (a plugin file that calls `Plan.configure({ triggers: [...] })` or `Plan.defineTrigger`, as the minigame triggers do), reference it from a plan's JSON (`trigger: { id, args }`), never from a script. Triggers live with plans.
+3. **Ship an orchestration function.** Add it to `plugins/player-sdk/plan/` (`Plan.PlayerSdk.js` exports it; it shows in the generated `sdk.plan` section of `API.md`) and, if the agent should drive it, an op or argument on `bot_plan`.
+4. **The rules.** An extension is **optional** (a new argument has a default, a new function changes no existing one) and **backward compatible**: every existing plan, saved plan and trigger keeps working unchanged. It is general (other plans could use it), not a one-off.
+5. **The test.** Every extension ships a test that shows it works and that an existing behaviour did not change (see `tests/player-sdk-plan-access.test.cjs` for registering a trigger without touching the others, and `tests/bot-scripts-plans.test.cjs`). Regenerate `API.md` (`node scripts/player-sdk-api.cjs`).
+
+A saved script or plan never names `sdk.plan` (`tests/bot-scripts-no-admin.test.cjs`).
 
 ## Changing things
 

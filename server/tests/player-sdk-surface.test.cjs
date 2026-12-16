@@ -42,7 +42,7 @@ test("sdk itself carries each client read and no hidden read, no admin, no serve
   for (const name of PLAN_READS) assert.ok(!(name in sdk) || !["isBot", "instance"].includes(name), `sdk.${name} would be a hidden fact`);
   assert.equal(sdk.server, undefined);
   assert.throws(() => sdk.admin, /sdk\.admin is for the agent MCP/);
-  assert.throws(() => sdk.plan, /not for scripts/);
+  assert.throws(() => sdk.plan, /sdk\.plan is for the agent MCP/);
 });
 
 test("no script names sdk.plan, sdk.admin or sdk.server, or an own-player hack", () => {

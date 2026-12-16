@@ -6281,3 +6281,20 @@ test("deed (Raging Echoes): Grandpa Jack's rod and Meztlan's banishment are cred
   PM.emitCustomEvent("fishing-contest:rod-bought", { player: f.player });
   assert.ok(done(f, "obtain-jack-s-legendary-rod"));
 });
+
+test("Trailblazer League (2020): Daeyalt shards, 60 clean agility tickets and the Prince Awowogei back", (t) => {
+  const f = pactsCharacter(t);
+  const { player } = f;
+  player.setAttribute("league:type", 2);
+  PM.emitCustomEvent("daeyalt:converted", { player, amount: 1999 });
+  assert.equal(done(f, "convert-2-000-daeyalt-shards-into-essence"), false, "1999 is short");
+  PM.emitCustomEvent("daeyalt:converted", { player, amount: 2000 });
+  assert.equal(done(f, "convert-2-000-daeyalt-shards-into-essence"), true);
+  PM.emitCustomEvent("brimhaven-agility-arena:streak", { player, tickets: 59 });
+  assert.equal(done(f, "receive-60-agility-arena-tickets-with-no-mistakes"), false, "59 is short");
+  PM.emitCustomEvent("brimhaven-agility-arena:streak", { player, tickets: 60 });
+  assert.equal(done(f, "receive-60-agility-arena-tickets-with-no-mistakes"), true);
+  player.getEquipment().setItem(core.Equipment.CAPE_SLOT, new core.Item(item("Princely monkey"), 1));
+  PM.emitCustomEvent("equipment:changed", { player });
+  assert.equal(done(f, "equip-a-prince-awowogei-monkey-back"), true);
+});

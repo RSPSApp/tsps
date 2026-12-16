@@ -50,14 +50,18 @@ function show(player, message = null) {
 }
 
 /** A new PIN entered twice; `done(pin)` when both match. */
-function enterNew(player, title, done) {
-  Keypad.show(player, title, (first) => {
+function enterNew(player, done) {
+  const { keypad, messages } = Common.data;
+  Keypad.show(player, keypad.newTitle, (first) => {
     // The entered-amount action is cleared after this answer; the second prompt opens next tick.
-    Common.later(player, 1, () => Keypad.show(player, title, (second) => {
-      if (first !== second) return show(player, Common.data.messages.mismatch);
-      done(first);
-    }, { instruction: Common.data.keypad.again }));
-  });
+    Common.later(player, 1, () => {
+      player.getPacketSender().sendSoundEffect(keypad.confirmSound, 1, 0, 0);
+      Keypad.show(player, keypad.confirmTitle, (second) => {
+        if (first !== second) return show(player, messages.mismatch);
+        done(first);
+      }, { instruction: keypad.again });
+    });
+  }, { instruction: keypad.newInstruction });
 }
 
 /** The current PIN first; `then()` once it is right. */
@@ -76,8 +80,8 @@ function forgot(player) {
 }
 
 function setPin(player) {
-  const { keypad, messages } = Common.data;
-  enterNew(player, keypad.settingsTitle, (pin) => {
+  const { messages } = Common.data;
+  enterNew(player, (pin) => {
     Common.set(player, "pendingHash", Common.hash(player, pin));
     Common.set(player, "pendingAt", Common.now() + Common.delayDays(player) * Common.MS_PER_DAY);
     const line = Common.fill(messages.set, { days: Common.delayDays(player) });
@@ -108,26 +112,31 @@ function setup(request) {
   if (!player) return;
   request.handled = true;
   Common.settle(player);
-  const title = request.title ?? Common.data.keypad.settingsTitle;
+  const { keypad } = Common.data;
+  const firstTitle = request.title ?? keypad.newTitle;
+  const confirmTitle = request.title ?? keypad.confirmTitle;
   const cancelled = () => request.cancelled?.();
-  const first = Keypad.show(player, title, (pin) => {
+  const first = Keypad.show(player, firstTitle, (pin) => {
     // The entered-amount action is cleared after this answer; the second prompt opens next tick.
-    Common.later(player, 1, () => Keypad.show(player, title, (second) => {
-      if (pin !== second) {
-        player.sendMessage(Common.data.messages.mismatch);
-        cancelled();
-        return;
-      }
-      activatePin(player, second);
-      request.done?.(second);
-    }, { instruction: Common.data.keypad.again, onCancel: cancelled }));
-  }, { onCancel: cancelled });
+    Common.later(player, 1, () => {
+      player.getPacketSender().sendSoundEffect(keypad.confirmSound, 1, 0, 0);
+      Keypad.show(player, confirmTitle, (second) => {
+        if (pin !== second) {
+          player.sendMessage(Common.data.messages.mismatch);
+          cancelled();
+          return;
+        }
+        activatePin(player, second);
+        request.done?.(second);
+      }, { instruction: keypad.again, onCancel: cancelled });
+    });
+  }, { instruction: keypad.newInstruction, onCancel: cancelled });
   if (!first) cancelled();
 }
 
 function changePin(player) {
-  const { keypad, messages } = Common.data;
-  verify(player, () => enterNew(player, keypad.settingsTitle, (pin) => {
+  const { messages } = Common.data;
+  verify(player, () => enterNew(player, (pin) => {
     Common.set(player, "hash", Common.hash(player, pin));
     player.sendMessage(messages.changed);
     show(player, messages.changed);

@@ -838,6 +838,19 @@ test('new mainland characters choose an account type on a world with Tutorial Is
     assert.equal(f.p.getInterfaceId(),890,'setup is shown again');
     assert.equal(require('../plugins/interface/bankpin/Common.BankPin').hasPin(f.p),false);
   });
+  await t.test('another screen replacing the PIN keypad ends the initial setup instead of orphaning it',async t=>{
+    const f=actor(t);await login(f,true);await appearance(f);
+    await button(f,22);await answer(f,1);
+    assert.equal(f.p.getInterfaceId(),213,'the PIN keypad is open');
+    await f.c.dispatch([{type:'widget_action',widgetId:(116<<16)|32,groupId:116,childId:32,buttonNum:1,slot:-1,itemId:-1}]);
+    f.c.processTurnPackets();await flush();
+    assert.notEqual(f.p.getInterfaceId(),213,'All Settings replaced the keypad');
+    assert.ok(f.p.getInterfaceId()>=0,'the replacing screen is open');
+    await f.c.dispatch([{type:'interface_close'}]);f.c.processTurnPackets();await flush();
+    assert.equal(f.p.getAttribute(pending),false,'the setup ended with the replacing screen');
+    assert.equal(f.p.getInterfaceId(),-1);
+    assert.equal(require('../plugins/modes/ironman/Common.Ironman').modeOf(f.p),'none');
+  });
   await t.test('None finishes the initial choice and existing characters get no upgrade entitlement',async t=>{
     const f=actor(t);await login(f,true);await appearance(f);assert.equal(f.p.getInterfaceId(),890);
     await button(f,21);assert.notEqual(f.p.getInterfaceId(),890);assert.notEqual(f.p.getAttribute(pending),true);assert.equal(require('../plugins/modes/ironman/Common.Ironman').modeOf(f.p),'none');

@@ -640,12 +640,14 @@ test("skipping the island as an Ironman opens the setup with every mode, then en
   assert.notEqual(declined.getAttribute("ironman:mode"), "hardcore", "no setup was opened");
 });
 
-test("cancelling the keypad, a mismatched PIN or closing it leaves the setup choice unset", () => {
+test("cancelling the keypad, a mismatched PIN or closing it leaves the setup choice unset", async () => {
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
   const { player, sent } = tutorialPlayer(671, 3132, 3085);
   PluginManager.emitCustomEvent("ironman:open-setup", { player, upgrades: true, handled: false });
   click(player, IRONMAN_SETUP_HARDCORE);
   player.getEnteredAmountAction().execute(1);
   player.getEnteredAmountAction().execute(12345); // Exit on the keypad
+  await flush();
   assert.equal(player.getAttribute("ironman:mode") ?? "none", "none");
   assert.equal(require("../plugins/interface/bankpin/Common.BankPin").hasPin(player), false);
   assert.equal(sent.interfaces.at(-1), 890, "the setup comes back after Exit");
@@ -656,6 +658,7 @@ test("cancelling the keypad, a mismatched PIN or closing it leaves the setup cho
   player.getEnteredAmountAction().execute(1234);
   ticks(1);
   player.getEnteredAmountAction().execute(5678);
+  await flush();
   assert.equal(player.getAttribute("ironman:mode") ?? "none", "none");
   assert.equal(require("../plugins/interface/bankpin/Common.BankPin").hasPin(player), false);
   assert.ok(sent.messages.includes("Those numbers did not match. Your PIN has not been set."));
@@ -664,6 +667,7 @@ test("cancelling the keypad, a mismatched PIN or closing it leaves the setup cho
   click(player, IRONMAN_SETUP_HARDCORE);
   player.getEnteredAmountAction().execute(1);
   PluginManager.emitCustomEvent("interface:closed", { player, interfaceId: 213 });
+  await flush();
   assert.equal(player.getAttribute("ironman:mode") ?? "none", "none");
   assert.equal(sent.interfaces.at(-1), 890, "the setup comes back after closing the keypad");
 });

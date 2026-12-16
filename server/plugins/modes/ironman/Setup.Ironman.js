@@ -86,7 +86,15 @@ function reopenAfterPin(player, open) {
   if (openSetups.get(player) !== open) return;
   if (typeof player.isRegistered === "function" && !player.isRegistered()) return;
   open.awaitingPin = false;
-  showSetupInterface(player);
+  // Wait for the interface change that cancelled the keypad to finish (Player.setInterfaceId emits
+  // interface:closed before storing the next interface). If another screen replaced the keypad,
+  // close the setup instead of overwriting that screen and orphaning the setup.
+  queueMicrotask(() => {
+    if (openSetups.get(player) !== open) return;
+    if (typeof player.isRegistered === "function" && !player.isRegistered()) return;
+    if (player.getInterfaceId() >= 0) return endSetup(player);
+    showSetupInterface(player);
+  });
 }
 
 function finishChoice(player, open, mode, withPin) {

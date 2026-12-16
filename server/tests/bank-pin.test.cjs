@@ -55,7 +55,7 @@ function tick(n = 1) {
 
 function fakePlayer(name = 'pintest') {
   const player = {
-    attributes: {}, messages: [], strings: {}, hidden: {}, interface: -1, amount: null, banksOpened: 0,
+    attributes: {}, messages: [], strings: {}, hidden: {}, sounds: [], interface: -1, amount: null, banksOpened: 0,
     getUsername: () => name,
     getInterfaceId: () => player.interface,
     getAttribute: (k) => player.attributes[k],
@@ -69,6 +69,7 @@ function fakePlayer(name = 'pintest') {
       sendInterface: (id) => { player.interface = id; },
       sendString: (text, uid) => { player.strings[uid] = text; },
       sendInterfaceDisplayState: (uid, hide) => { player.hidden[uid] = hide; },
+      sendSoundEffect: (id) => { player.sounds.push(id); },
     }),
   };
   return player;
@@ -123,10 +124,13 @@ test('setting a PIN: entered twice, pending for the delay, then active; a mismat
   Settings.show(player);
   click(player, u().settings.setPin);
   assert.equal(player.interface, 213);
-  assert.equal(player.strings[u().keypad.title], 'Bank of Gielinor');
+  assert.equal(player.strings[u().keypad.title], 'Set new PIN');
+  assert.equal(player.strings[u().keypad.instruction], 'Please choose a new FOUR DIGIT PIN using the buttons below.');
   enter(player, '0042');
   tick();
+  assert.equal(player.strings[u().keypad.title], 'Confirm new PIN');
   assert.equal(player.strings[u().keypad.instruction], 'Now please enter that number again.');
+  assert.deepEqual(player.sounds, [1040], 'sound 1040 as the confirm keypad opens');
   enter(player, '0042');
   assert.equal(Common.hasPin(player), false, 'not yet');
   assert.equal(Common.pendingPin(player), true);
@@ -154,8 +158,13 @@ test('bank-pin:setup enters a new PIN twice and makes it active at once; exit or
   const request = { player, handled: false, done: (pin) => { assert.equal(pin, '0042'); done++; }, cancelled: () => cancelled++ };
   Settings.setup(request);
   assert.equal(request.handled, true);
+  assert.equal(player.strings[u().keypad.title], 'Set new PIN');
+  assert.equal(player.strings[u().keypad.instruction], 'Please choose a new FOUR DIGIT PIN using the buttons below.');
   enter(player, '0042');
   tick();
+  assert.equal(player.strings[u().keypad.title], 'Confirm new PIN');
+  assert.equal(player.strings[u().keypad.instruction], 'Now please enter that number again.');
+  assert.deepEqual(player.sounds, [1040], 'sound 1040 as the confirm keypad opens');
   enter(player, '0042');
   assert.equal(done, 1);
   assert.equal(cancelled, 0);

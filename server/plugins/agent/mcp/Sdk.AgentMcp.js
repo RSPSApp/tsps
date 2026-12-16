@@ -173,8 +173,9 @@ get: one plan's definition, its runs and \`parameters\`. parameters: every row's
       run: z.string().optional().describe("For save: a run's name to save as a plan (with `id`, the new plan's id)"),
       name: z.string().optional().describe("For save with run: the new plan's name"), description: z.string().optional().describe("For save with run: its description"),
       category: z.string().optional().describe("For save with run: its category"),
+      brain: z.union([z.literal("llm"), z.record(z.any())]).optional().describe("For run with a script: an LLM brain for the new bots, \"llm\" or { kind: \"llm\", mode: \"chat\"|\"choose\", persona, actions (the allow-list of sdk.actions names, for choose), observe, everyTicks, limits }. A plan row takes the same `brain`. Orchestration only: the model sees what a client sees, acts through sdk.write chat / sdk.actions, and does nothing on error, timeout or limit"),
     },
-    async ({ op, id, script, params, rowIndexes, bots, replace, restart, location, plan, variables, ask, trigger, changes, players, rows, applyToRuns, player: one, count, names, setup, run, name, description, category }) => {
+    async ({ op, id, script, params, rowIndexes, bots, replace, restart, location, plan, variables, ask, trigger, changes, players, rows, applyToRuns, player: one, count, names, setup, run, name, description, category, brain }) => {
       const current = () => {
         const found = control("plans").find((entry) => entry.id === String(id ?? "").toLowerCase());
         if (!found) throw new Error(`No plan '${id}'`);
@@ -194,7 +195,7 @@ get: one plan's definition, its runs and \`parameters\`. parameters: every row's
           if (plan) return control("plan-run", { plan, location, variables, trigger, ask, source: "mcp" });
           if (id) return control("plan-deploy", { id, location, variables, rows, trigger, ask, players: who, source: "mcp" });
           if (!who && !location && !trigger) throw new Error("Give player(s), or count and location for new bots");
-          return control("script-run", { script, params: params ?? {}, names, setup, players: who, trigger, ask, count: who ? undefined : trigger ? count : count ?? 1, location, source: "mcp" });
+          return control("script-run", { script, params: params ?? {}, names, setup, players: who, trigger, ask, count: who ? undefined : trigger ? count : count ?? 1, location, brain, source: "mcp" });
         }
         case "save": {
           if (!!plan === !!run) throw new Error("Give plan (to save) or run (to save a run as a plan)");

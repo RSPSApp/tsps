@@ -1,0 +1,25 @@
+{
+  "id": "llm-chatter",
+  "name": "LLM chatter",
+  "description": "A few bots standing around Lumbridge that answer what players say, each in its own voice, through an LLM brain (the plan's chat brain). Needs a model credential in the environment; without one the bots stay silent.",
+  "category": "world",
+  "requires": {
+    "scripts": ["roam"]
+  },
+  "rows": [
+    {
+      "script": "roam",
+      "count": 1,
+      "location": { "x": 3222, "y": 3218, "z": 0 },
+      "params": { "radius": 4 },
+      "brain": { "kind": "llm", "mode": "chat", "persona": "a cheerful Lumbridge guard who likes to talk about the castle", "everyTicks": 5 }
+    },
+    {
+      "script": "roam",
+      "count": 1,
+      "location": { "x": 3225, "y": 3221, "z": 0 },
+      "params": { "radius": 4 },
+      "brain": { "kind": "llm", "mode": "chat", "persona": "a nervous new adventurer who asks other players for tips", "everyTicks": 5 }
+    }
+  ]
+}

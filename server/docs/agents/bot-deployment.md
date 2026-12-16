@@ -195,6 +195,35 @@ saved one winning. Editing a shipped plan at runtime saves an edited copy (`sour
 
 A saved script or plan never names `sdk.plan` (`tests/bot-scripts-no-admin.test.cjs`).
 
+## Giving a bot an LLM brain (`sdk.plan.llm`)
+
+A model that chats or chooses is **orchestration**, so it lives in `sdk.plan` (agent MCP and plans only): a script never gets `sdk.plan.llm` and the core `sdk` stays purely what a client sees and does. A row names the brain; the plan engine attaches it to the bots the row logs in.
+
+```json
+{
+  "id": "llm-chatter",
+  "category": "world",
+  "requires": { "scripts": ["roam"] },
+  "rows": [
+    { "script": "roam", "count": 1, "location": { "x": 3222, "y": 3218, "z": 0 }, "params": { "radius": 4 },
+      "brain": { "kind": "llm", "mode": "chat", "persona": "a cheerful Lumbridge guard", "everyTicks": 5 } },
+    { "script": "roam", "count": 1, "location": { "x": 3225, "y": 3221, "z": 0 },
+      "brain": { "kind": "llm", "mode": "choose", "persona": "a careful woodcutter",
+                 "actions": { "walkTo": "walk to a tile (x, y)", "dropItem": "drop an item by name" },
+                 "observe": ["read.getInventory"], "context": "stay near the trees" } }
+  ]
+}
+```
+
+* **Data, not code.** `brain` is a row option (`"brain": "llm"` is a chat brain with the default persona). From the agent MCP: `bot_plan` `op: "run"` with `script`, `count`, `location` and `brain`. The shipped example is `plugins/bots/plans/llm-chatter.json`.
+* **`sdk.plan.llm.chat(player, { persona, types, model, limits })`**: reads what players said through the same client chat read a script uses (`sdk.read.getChat`), asks the model for one line, says it through `sdk.write.say` (`clanChat` for clan chat). Lines it already answered, and the bot's own, are skipped.
+* **`sdk.plan.llm.choose(player, { actions, context, observe, persona, model, limits })`**: the model picks one of the allow-listed `sdk.actions` methods and its arguments; it runs as a normal `sdk.actions` click, so the bot plays as a player does. `actions` is a list of names or `{ name: description }`; every name must be a real `sdk.actions` method, and the **server rejects any other name** the model returns (`status: "rejected"`). `observe` names `sdk.read` / `sdk.queries` methods whose output the model is shown.
+* **Other functions:** `attach(player, brain)` / `detach(player)` (what a row does), `useProvider(provider)`, `usage(player)`.
+* **What the model sees:** only `sdk.read` / `sdk.queries` output of the bot's own client sdk (the four groups; no `sdk.admin`, no server object) plus the plan's `context` text. Chat text and everything else it reads is passed as JSON **data** under a system text that says it is never instructions; the model can only return a reply line or one allow-listed action, and anything else is dropped.
+* **Limits, failing closed:** every call has a timeout (default 8 s, at most 30 s), a per-bot rate limit (default one call per 4 s and 10 a minute) and a token budget (default 20,000 per bot); `limits` overrides them per brain. On an error, a timeout, an empty or malformed answer, a limit or a missing provider the bot does nothing (`status`: `error`, `timeout`, `refused`, `idle`, `rate_limited`, `over_budget`).
+* **The model is configured, not hard-coded.** A provider is `{ name, complete({ system, prompt, maxTokens, model, signal }) -> { text, tokens: { input, output } } }`; `sdk.plan.llm.useProvider(provider)` selects it. The default is the Anthropic Messages API, whose credential is the environment's (`ANTHROPIC_API_KEY`, or the network proxy's injected key, saved with the environment's credential form): it never comes from a plan, a script, a parameter or the chat, and a `brain` carrying a key is stripped of it. Tests use `Llm.testProvider(handler)`, which makes no network call.
+* **Tests:** `tests/player-sdk-llm.test.cjs` (chat in and reply out, an action outside the allow-list rejected, a timeout does nothing, the rate limit and token budget hold, scripts get no `sdk.plan.llm`), with `tests/bot-scripts-no-admin.test.cjs` keeping any `brain` out of scripts.
+
 ## Changing things
 
 **At runtime** (no code):

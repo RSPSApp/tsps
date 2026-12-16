@@ -21,6 +21,9 @@ let pluginApi = null;
 
 function bindApi(api) {
   pluginApi = api;
+  const Llm = require("./plan/Llm.PlayerSdk");
+  Llm.useSdkFactory(createSdk);
+  Llm.useProvider(Llm.anthropicProvider(), { active: false });
   bindCoreApi(api.core);
   ClientView.setCore(api.core);
   ServerFacts.bindCore(api.core, { onCustomEvent: api.onCustomEvent });

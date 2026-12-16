@@ -4,7 +4,7 @@
 // stopped together. A plan is
 //
 //   { id, name, description?, variables?, trigger?, auto?,
-//     rows: [{ script, count, params?, location?, setup?, prefix?, keep?, near?, persistent? }
+//     rows: [{ script, count, params?, location?, setup?, prefix?, keep?, near?, persistent?, brain? }
 //          | { script, players: [names], params? }] }
 //
 // A row with `players` runs the script on players already online (real ones too); a row with
@@ -33,6 +33,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { choiceKey } = require("../Script.PlayerSdk");
+const Llm = require("./Llm.PlayerSdk");
 
 const MAX_ROWS = 12;
 const MAX_SAVED = 50;
@@ -484,6 +485,9 @@ function normalizeLeaf(row, where, known, declared) {
   if (row.activity) out.activity = String(row.activity).slice(0, 32);
   // Saved accounts: the bots are saved players (normal player saving) that come back as themselves.
   if (row.persistent === true) out.persistent = true;
+  if (row.brain != null && row.brain !== false) {
+    try { out.brain = Llm.normalizeBrain(row.brain); } catch (error) { fail(`${where}: ${error.message}`); }
+  }
   return out;
 }
 
@@ -814,6 +818,7 @@ function preview(id, { location, variables = {}, rows: given = null, scripts = n
     out.count = row.count;
     if (row.keep) out.keep = true;
     if (row.persistent) out.persistent = true;
+    if (row.brain) out.brain = row.brain;
     if (row.near) Object.assign(out, { near: row.near, perRegion: row.perRegion, where: null });
     if (!Number.isInteger(row.count) || row.count < 0 || row.count > maxCount(row)) problems.push(`row ${index + 1}: count must be 0-${maxCount(row)}`);
     else if (row.count > 0 && !at && !row.near) problems.push(`row ${index + 1} has no location: deploy the plan from a place`);
@@ -875,13 +880,14 @@ function spawnRow(record, index, at, count, deployBots) {
   for (const name of spawned) {
     record.bots.push(name);
     record.rowOf.set(name, index);
+    if (row.brain) Llm.attach(name, row.brain); // an LLM brain is a plan's: the row names it, no script holds it
   }
   return spawned.length;
 }
 
 const sameJson = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 /** What makes a row's bots different players (not just a different brain setting): a change here logs them in again. */
-const identityOf = (row) => ({ script: row.script, setup: row.setup, names: row.names, activity: row.activity, persistent: row.persistent, prefix: row.prefix, location: row.location, near: row.near, players: undefined });
+const identityOf = (row) => ({ script: row.script, setup: row.setup, names: row.names, activity: row.activity, persistent: row.persistent, brain: row.brain, prefix: row.prefix, location: row.location, near: row.near, players: undefined });
 
 /**
  * Brings a running copy in line with a changed plan, live, matching rows by index: a row that is gone loses its bots (and its

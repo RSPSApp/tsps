@@ -201,8 +201,12 @@ function planMethods() {
   const out = [];
   lines.forEach((line, index) => {
     const match = /^(async )?function (\w+)\(([^)]*)\) \{$/.exec(line);
-    if (!match || !exported.has(match[2])) return;
-    out.push({ signature: `${match[1] ?? ""}${match[2]}(${match[3].trim()})`, description: commentAbove(lines, index) || "Plan machinery: see docs/agents/bot-deployment.md." });
+    if (!match) return;
+    // sdk.plan.llm.<name>: the functions named llm<Name> are the `llm` facade's methods.
+    const llm = exported.has("llm") && /^llm[A-Z]/.exec(match[2]);
+    if (!llm && !exported.has(match[2])) return;
+    const name = llm ? `llm.${match[2][3].toLowerCase()}${match[2].slice(4)}` : match[2];
+    out.push({ signature: `${match[1] ?? ""}${name}(${match[3].trim()})`, description: commentAbove(lines, index) || "Plan machinery: see docs/agents/bot-deployment.md." });
   });
   return out;
 }

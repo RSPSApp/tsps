@@ -806,6 +806,7 @@ Steps: (1) decide the namespace with the first column (a click is a write; the s
 
 | I need to... | It is | Why |
 |---|---|---|
+| I need a bot to chat or choose with a model | `sdk.plan.llm` (a plan row's `brain`, agent MCP only) | A model is orchestration: it sees only what the client sees, acts through `sdk.write` / `sdk.actions` from the plan's allow-list, and fails closed; [how](agents/bot-deployment.md#giving-a-bot-an-llm-brain-sdkplanllm) |
 | Know my inventory, who is nearby, what a dialogue says | `sdk.read` | A client shows it |
 | Know whether I can attack that player, the best axe, a route | `sdk.queries` | Derived from reads |
 | Click one thing (use an item, a dialogue option) | `sdk.write` | One client message |
@@ -833,6 +834,10 @@ Until that is built the ceilings stay and the counts below are the honest state.
 * **Another player's state** is not debt any more: `sdk.read` and `sdk.queries` always answer from the own player's mirror and the client scene (for the script and for the agent MCP alike); another player out of view is null, 0 or false. The server's answer for any player is `sdk.admin.<read>(handle, ...)` (the `"any"` engine, MCP only).
 * **The transport** (`#dispatch`) hands a click to the server's message queue, as a network read would; that is the connection, not a read.
 * Not debt any more: `withdraw`/`deposit` of an amount and autocast were multi-message writes; they are a click plus an action now (`sdk.actions.setAutocast`, `sdk.actions.withdrawItem`).
+
+## The final audit
+
+`node scripts/player-sdk-audit.cjs <file>` checks every method of the six namespaces against the rules and writes the verdict table (method, namespace, `fits` / `open` / `misfit`, fix or blocker); `tests/player-sdk-audit.test.cjs` fails on any misfit. It checks, per method body: a read sends nothing and is not derived from a query, an action or a write; a query does not click, wait or call an action; a write calls no query or action and sends a message (or says it sends nothing); only `sdk.admin` and `sdk.plan` reach the orchestrator; a read's reason names the source `READ_SOURCES` records (so a reason whose source or namespace no longer matches the code fails, proved by delete-one drills in the test); an admin reason says why only the server knows it. The methods that still touch a server object are listed in the test with their blockers (`read.getState`, `read.getWorldEntities`, `read.getInstanceTile`, `read.nearbyPlayers`, `read.objectsNamed`, `read.npcsNear`, `queries.fireTileClear`): entities, instance tiles and boats, as in *Open debt*. The audit found no misfit among the 409 methods; `read.setAttribute` is the one client write kept under `read` on purpose (a script's own notes under `script:` keys only, `Reads.PlayerSdk.js`).
 
 ## Coverage drift report
 

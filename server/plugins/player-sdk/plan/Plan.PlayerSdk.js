@@ -21,6 +21,7 @@
 // plugins/bots/plans/). Plans.PlayerSdk is the store and engine behind it.
 
 const Plans = require("./Plans.PlayerSdk");
+const Llm = require("./Llm.PlayerSdk");
 const Triggers = require("./Triggers.PlayerSdk");
 const FillAreas = require("./FillAreas.PlayerSdk"); // the built-in fill-areas trigger
 const Prompt = require("./Prompt.PlayerSdk");
@@ -340,7 +341,7 @@ const slug = (script) => String(script).toLowerCase().replace(/[^a-z0-9_-]+/g, "
  * each Pest Control lander, each Last Man Standing mode). Every login, every script started on a
  * player and every account setup is a plan's.
  */
-function run({ script, params = {}, count, at, location, players: names, setup, prefix, activity, trigger, ask, source = "run", ...rest }) {
+function run({ script, params = {}, count, at, location, players: names, setup, prefix, activity, trigger, ask, brain, source = "run", ...rest }) {
   if (!script && !(names?.length && setup)) fail("Name a script (or players and a setup)");
   if (script && !need().scripts().has(script)) fail(`No script '${script}'`);
   const where = at ?? location;
@@ -357,11 +358,11 @@ function run({ script, params = {}, count, at, location, players: names, setup, 
     const chosen = triggerRows({ script, trigger: waits, params, count, at: where, countSet: count !== undefined });
     rows = chosen.rows;
     own = { id: waits, ask: askOf(ask) ?? chosen.ask };
-  } else if (names?.length) rows.push({ script: script ?? "", players: names, params, ...(setup ? { setup } : {}) });
+  } else if (names?.length) rows.push({ script: script ?? "", players: names, params, ...(setup ? { setup } : {}) }); // a brain rides on new bots' rows
   else {
     for (let left = Math.floor(Number(count ?? 1) || 0), at = 0; left > 0 && rows.length < Plans.MAX_ROWS; left -= ROW_MAX, at += ROW_MAX) {
       const given = rest.names?.slice(at, at + ROW_MAX);
-      rows.push({ script, count: Math.min(ROW_MAX, left), params, location: where, setup, prefix, activity, ...(given?.length ? { names: given } : {}) });
+      rows.push({ script, count: Math.min(ROW_MAX, left), params, location: where, setup, prefix, activity, ...(brain ? { brain } : {}), ...(given?.length ? { names: given } : {}) });
     }
     if (!rows.length) fail("Log in at least one bot");
   }
@@ -494,7 +495,45 @@ function start(S) {
 /** A bot logged out some other way: it is no longer part of its plan. */
 const forgetBot = (name) => Plans.forget(name);
 
+
+/**
+ * sdk.plan.llm.chat(player, { persona, types, model, limits }): live chat for a bot. It reads what players said (the chat read a script
+ * uses), the model writes one reply, the bot says it through sdk.write chat. Times out, rate limits and a token budget apply; on any error the bot says nothing.
+ */
+function llmChat(player, options) {
+  return Llm.chat(player, options);
+}
+
+/**
+ * sdk.plan.llm.choose(player, { actions, context, observe, persona, model, limits }): the model picks one of the allow-listed sdk.actions
+ * methods plus arguments, which then runs as a normal click. A name outside the allow-list is rejected.
+ */
+function llmChoose(player, options) {
+  return Llm.choose(player, options);
+}
+
+/** sdk.plan.llm.attach(player, brain): gives a bot the brain of a plan row (`brain: "llm"` or { kind, mode, persona, actions, everyTicks, limits }). */
+function llmAttach(player, brain) {
+  return Llm.attach(player, brain);
+}
+
+/** sdk.plan.llm.detach(player): takes the brain away (the bot logging out does too). */
+function llmDetach(player) {
+  return Llm.detach(player);
+}
+
+/** sdk.plan.llm.useProvider(provider): which model answers: { name, complete({ system, prompt, maxTokens, model, signal }) }; optional, backward compatible. */
+function llmUseProvider(provider, options) {
+  return Llm.useProvider(provider, options);
+}
+
+/** sdk.plan.llm.usage(player): the tokens and calls a bot has used. */
+function llmUsage(player) {
+  return Llm.usage(player);
+}
+
 module.exports = {
+  llm: Llm.facade({ chat: llmChat, choose: llmChoose, attach: llmAttach, detach: llmDetach, useProvider: llmUseProvider, usage: llmUsage }),
   useHost, configure, hostApi, _host: () => host,
   list, get, save, update, remove, preview, parameters, players, updatedPlan,
   deploy, stop, stopAll, run, runPlan, saveRun, setParams, scriptTriggers,

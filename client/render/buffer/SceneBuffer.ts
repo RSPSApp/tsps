@@ -978,11 +978,6 @@ export class SceneBuffer {
                 ? hdFaceShadeCorrection(normalData?.bakedModel ?? model, fa, fb, fc) : 0;
             const tzHaarVariant = tzHaarProfile >= 0 && compactColor && !matchGroundColor && !emitter && !faceFlags
                 ? hdTzHaarFaceVariant(tzHaarProfile, model, index, hslA, hslB, hslC) : 0;
-            const packColor = (hsl: number) => {
-                if (!compactColor) return undefined;
-                const color = packHdModelColor(hsl, geometricNormal ? hsl : baseHsl, correction, emitter, faceFlags);
-                return tzHaarVariant ? packHdTzHaarColor(color, tzHaarVariant) : color;
-            };
             const actorFlags = this.smoothActor ? packHdActorFaceFlags(faceFlags) : 0;
             // Textured actor faces do not use the lower HSL word, leaving room for their override.
             const actorMaterial = textureIndex >= 0 && textureId === HD_VOID_TEXTURE ? Number((voidNpc & 1) !== 0) : baseHsl;
@@ -1016,7 +1011,7 @@ export class SceneBuffer {
                 renderLayer ?? priority,
                 renderLayer !== undefined,
                 normals ? (normalA << 16) | actorMaterial : 0,
-                packColor(hslA),
+                compactColor ? packFaceColor(hslA, geometricNormal, baseHsl, correction, emitter, faceFlags, tzHaarVariant) : undefined,
                 actorFlags,
                 matchGroundColor,
                 voidColor,
@@ -1036,7 +1031,7 @@ export class SceneBuffer {
                 renderLayer ?? priority,
                 renderLayer !== undefined,
                 normals ? (normalB << 16) | actorMaterial : 0,
-                packColor(hslB),
+                compactColor ? packFaceColor(hslB, geometricNormal, baseHsl, correction, emitter, faceFlags, tzHaarVariant) : undefined,
                 actorFlags,
                 matchGroundColor,
                 voidColor,
@@ -1056,7 +1051,7 @@ export class SceneBuffer {
                 renderLayer ?? priority,
                 renderLayer !== undefined,
                 normals ? (normalC << 16) | actorMaterial : 0,
-                packColor(hslC),
+                compactColor ? packFaceColor(hslC, geometricNormal, baseHsl, correction, emitter, faceFlags, tzHaarVariant) : undefined,
                 actorFlags,
                 matchGroundColor,
                 voidColor,
@@ -1167,6 +1162,13 @@ export function isModelFaceTransparent(textureLoader: TextureLoader, face: Model
     return (
         face.alpha < 0xff || (face.textureId !== -1 && textureLoader.isTransparent(face.textureId))
     );
+}
+
+/** A compact HD face colour (a module function: a closure per face was a large share of build garbage). */
+function packFaceColor(hsl: number, geometricNormal: boolean, baseHsl: number, correction: number, emitter: boolean,
+    faceFlags: number, tzHaarVariant: number): number {
+    const color = packHdModelColor(hsl, geometricNormal ? hsl : baseHsl, correction, emitter, faceFlags);
+    return tzHaarVariant ? packHdTzHaarColor(color, tzHaarVariant) : color;
 }
 
 function faceTransparencyToAlpha(transparency: number): number {

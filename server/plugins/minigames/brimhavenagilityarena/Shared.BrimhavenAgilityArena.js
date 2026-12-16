@@ -159,6 +159,13 @@ function init(pluginApi) {
   core = pluginApi.core;
 }
 
+/** A trap's roll as content may change it ("agility:roll", a league relic that makes Agility always succeed). */
+function trapRoll(player, kind, success) {
+  const request = { player, objectId: OBJECTS[kind] ?? -1, success };
+  api.emitCustomEvent("agility:roll", request);
+  return request.success;
+}
+
 function tileKey(x, y) {
   return `${x},${y}`;
 }
@@ -360,7 +367,7 @@ function trapAt(x, y) {
 }
 
 module.exports = {
-  init,
+  init, trapRoll,
   core: () => core,
   setRandom: (fn) => { random = fn; },
   CYCLE_TICKS, CYCLE_TASK_KEY, ARENA_PLANE, ARENA, HUT, ENTRY, ENTRY_FEE, PAID_ATTRIBUTE, NPC,

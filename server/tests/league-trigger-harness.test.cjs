@@ -97,7 +97,7 @@ function itemNamed(name) {
   }
   return item(name);
 }
-const LEAGUES = [{ type: 6, name: "Demonic Pacts" }, { type: 4, name: "Trailblazer Reloaded" }, { type: 5, name: "Raging Echoes" }];
+const LEAGUES = [{ type: 6, name: "Demonic Pacts" }, { type: 2, name: "Trailblazer 2020" }, { type: 4, name: "Trailblazer Reloaded" }, { type: 5, name: "Raging Echoes" }];
 /** A league's catalog tasks with the trigger the league really uses (the overlay replaces a derived one). */
 const tasksOf = (type) => {
   const overlay = require("../plugins/modes/data/league-task-triggers.json")[String(type)];
@@ -311,6 +311,7 @@ for (const league of LEAGUES) for (const [kind, driver] of Object.entries(DRIVER
         failures.push(`${task.id}: ${error.message}`);
       }
     }
+    t.diagnostic(`${league.name} ${kind}: ${driven} driven of ${tasks.filter((task) => task.trigger?.kind === kind).length}`);
     assert.ok(driven > 0, `no ${kind} task driven`);
     assert.deepEqual(failures, [], `${driven} ${kind} tasks driven`);
   });

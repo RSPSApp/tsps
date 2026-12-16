@@ -2370,8 +2370,9 @@ test("Transmute: Convergence goes a tier down; loose items convert in place, the
   assert.equal(inventory.getItems()[0].getId(), -1, "earlier empty slots stay empty");
   assert.equal(inventory.getItems()[3].getId(), I.UNCUT_DIAMOND);
   assert.equal(inventory.getItems()[6].getId(), I.UNCUT_DIAMOND);
-  // More than 10 held, none free: the first 10 by slot convert (237/01106: 13 mithril ore, a click on
-  // slot 5 turned slots 4-9 and 11-14). Launch day refused this (237/01102); Jagex fixed it on 16 April.
+  // More than 10 held, none free: the first 10 by slot convert (237/01106 tick 1690: 13 mithril ore
+  // with 6 free, a click on slot 5 turned slots 4-9 and 11-14). Launch day refused this (237/01102:
+  // 16 held with 0 free, tick 13031); Jagex fixed it on 16 April.
   inventory.resetItems();
   for (let count = 0; count < 16; count++) inventory.adds(I.UNCUT_RUBY, 1);
   for (let count = 0; count < 12; count++) inventory.adds(I.BRONZE_BAR, 1);

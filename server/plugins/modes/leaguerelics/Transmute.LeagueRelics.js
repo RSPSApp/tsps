@@ -13,13 +13,14 @@
  *   `transmute`: Flow State's 2), a click during a cast waiting for it. As recorded (237/01102, 01106, 238/04211): a stack, noted or stackable, gives 10 of the
  *   next tier in the same form (noted stays noted) and is cast on again every 5 ticks while its
  *   slot holds it, with the graphic alone; loose items convert up to 10 of those held, in place,
- *   the first 10 by slot (237/01106: 13 mithril ore, slots 4-9 and 11-14 turned to coal from a
- *   click on slot 5), so they never need a free slot (237/01102: 10 uncut rubies with none free).
- *   Launch day refused more than 10 held without free slots (237/01102, 15 April 2026: the red
- *   no-room line at 23 held with 4 free, 16 with 11, 15 with 12, 11 with 16); Jagex fixed that the
- *   next day (r/2007scape, 16 April 2026, "You do not have inventory space for anymore transmuted
- *   items of that type.", JagexHusky: "It'll be fixed shortly"; players then: "it has been fixed
- *   now"), and no later recording shows the line (37 recordings with casts, 16 April-2 June). With
+ *   the first 10 by slot, so they never need a free slot: 237/01106 (16 April 2026, tick 1690)
+ *   holds 13 mithril ore with 6 free and a click on slot 5 turns slots 4-9 and 11-14 to coal at
+ *   1694; 237/01102 turns 10 uncut rubies with none free in their own slots. Launch day refused
+ *   more than 10 held without a free slot for each (237/01102, 15 April 2026: the red no-room line
+ *   at 23 held with 0 free, 16 with 0, 15 with 1, 11 with 5); Jagex fixed that the next day
+ *   (r/2007scape, 16 April 2026, "You do not have inventory space for anymore transmuted items of
+ *   that type.", JagexHusky: "It'll be fixed shortly"; players then: "it has been fixed now"), and
+ *   no later recording shows the line (37 recordings with casts, 16 April-2 June). With
  *   the bank toggle on a stack's products go to the bank.
  *   The lines: "Nothing interesting happens." for an item no row has, an item box for the lowest
  *   tier, the red no-room line, each word for word.

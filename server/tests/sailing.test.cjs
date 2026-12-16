@@ -2577,6 +2577,27 @@ test("a stack takes one slot, and a full hold says so", () => {
   }
 });
 
+test("withdrawing onto a stack takes only what fits under 2,147,483,647; the rest stays in the hold (#773)", () => {
+  const h = holdHarness();
+  try {
+    const MAX = 2147483647;
+    h.give(2, 1000);
+    h.open();
+    h.click(943, 24, 1); // All
+    h.click(944, 1, 1, h.slotOf(2), 2);
+    assert.equal(cargo.countIn(h.boat(), 2), 1000);
+    h.give(2, MAX - 600);
+    h.click(943, 10, 6, 0, 2); // Withdraw-All
+    assert.equal(h.player.getInventory().getAmount(2), MAX, "the stack fills to the cap");
+    assert.equal(cargo.countIn(h.boat(), 2), 400, "and the 400 that don't fit stay in the hold");
+    h.click(943, 10, 6, 0, 2);
+    assert.equal(cargo.countIn(h.boat(), 2), 400, "a full stack takes none");
+    assert.deepEqual(h.player.messages.slice(-1), ["You don't have enough inventory space."]);
+  } finally {
+    h.done();
+  }
+});
+
 test("tools go to the tools compartment and come back out, without using space", () => {
   const h = holdHarness();
   try {

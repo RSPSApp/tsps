@@ -96,7 +96,7 @@ class PlayerSDK {
    * @param {boolean} [options.immediate] every click acts at once, inside the caller's tick (sendNow)
    * @param {object} [options.owner] the player itself, for a server bot's own client (sdk.admin.client)
    * @param {boolean|"any"} [options.allowAnyPlayer] grants sdk.admin: true for the bot-script runtime
-   *   (server bots only), "any" for code the agent MCP runs (execute_code, run_plan: any player);
+   *   (server bots only), "any" for code the agent MCP runs (execute_code, bot_plan op run: any player);
    *   never the MCP's player tools, a client or a sandbox
    */
   constructor({ core, username, execution = null, emit = null, immediate = false, owner = null, allowAnyPlayer = false }) {

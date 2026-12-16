@@ -137,7 +137,7 @@ reads only if nothing else uses them (`questComplete` is used by `Travel`).
 
 ## Step 4: Non-obvious reasons to keep
 
-- **The agent MCP live checks** (gather, walk, dialogue, drop-and-pickup) run through `execute_code` and `run_plan` with
+- **The agent MCP live checks** (gather, walk, dialogue, drop-and-pickup) run through `execute_code` and `bot_plan op run` with
   `gather` and `walk_to`. Dialogue and drop-and-pickup are written ad hoc, not as scripts. So `gather` and `walk_to` are kept.
 - **Mahogany Homes** needs `Banking` + `Ge`. Keeping it keeps ~100 lines of helpers.
 - **`roam`** is the fixture of the plan engine's tests (59 uses); `stress_test` has a server flag.

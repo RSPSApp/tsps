@@ -1381,7 +1381,7 @@ class ClientQueries {
   /**
    * For code the agent MCP runs and the plan's own setup (never a script): changes the player's account with an account setup (skills, items, quests,
    * hitpoints, godmode, location...: the format at the top of accounts/setup/Setup.AccountSetup.js,
-   * the agent MCP's run_plan setup). The whole setup is checked first; one that can't be applied
+   * the agent MCP's bot_plan op run setup). The whole setup is checked first; one that can't be applied
    * whole changes nothing. `handle` is a player handle or an online player's name. Returns `{ ok: true, applied }`
    * (what it did, in words) or `{ ok: false, error }`: it does not throw, so read `ok`.
    */

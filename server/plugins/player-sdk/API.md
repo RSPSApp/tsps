@@ -10,11 +10,11 @@
 
 <a id="access"></a>
 
-| Namespace | Saved bot script | Saved plan | `define_script` draft | `execute_code` / `run_plan` (agent MCP) |
+| Namespace | Saved bot script | Saved plan | `define_script` draft | `execute_code` / `bot_plan` run (agent MCP) |
 |---|---|---|---|---|
 | `sdk.read`, `sdk.queries`, `sdk.write`, `sdk.actions` | yes | no (plans are JSON and call no sdk) | yes | yes |
 | `sdk.admin` | no (it throws; `tests/bot-scripts-no-admin.test.cjs` guards the files) | no | no (drafts follow the saved-file rules) | yes, prototyping only |
-| `sdk.plan` | no (it throws) | the engine runs plans; plans do not call it | no | yes (the `bot_plan`, `run_plan` and `save_plan` tools) |
+| `sdk.plan` | no (it throws) | the engine runs plans; plans do not call it | no | yes (the `bot_plan` tool: ops `run`, `save`, `stop`, ...) |
 
 A `define_script` draft runs through the script runtime, which hides `sdk.admin` and `sdk.plan`: drafts follow the saved-file rules, and `execute_code` is the route for prototyping with admin. Each method below carries a **Who** label derived from its group: `script + draft + MCP` (the four client groups) or `MCP only` (admin, plan).
 
@@ -487,7 +487,7 @@ _Nothing: every method fits a group._
 
 **Who: agent MCP only. Never in a saved script or plan.** A prototype that needs admin goes in `execute_code`. When it becomes a script, the admin part moves to a plan setup or parameter, or a game channel.
 
-Only the code the agent MCP runs (`execute_code`, `run_plan`) has `sdk.admin`, on any player. A bot script, a `define_script` draft, a
+Only the code the agent MCP runs (`execute_code`, `bot_plan op run`) has `sdk.admin`, on any player. A bot script, a `define_script` draft, a
 player's client and the MCP's player tools get a throw. Reads take any player or NPC and answer from the server; actions that change
 the game are an account setup (a kit, a spawn) or a hack a player could not do. Everything a bot does in the game goes through `sdk.write.*` clicks.
 
@@ -553,7 +553,7 @@ Each entry says what a script does instead. The client reads below also exist on
 
 | Signature | Who | Description | In a script, use instead |
 |---|---|---|---|
-| `setup(handle, setup)` | MCP only | For code the agent MCP runs and the plan's own setup (never a script): changes the player's account with an account setup (skills, items, quests, hitpoints, godmode, location...: the format at the top of accounts/setup/Setup.AccountSetup.js, the agent MCP's run_plan setup). The whole setup is checked first; one that can't be applied whole changes nothing. `handle` is a player handle or an online player's name. Returns `{ ok: true, applied }` (what it did, in words) or `{ ok: false, error }`: it does not throw, so read `ok`. | the plan: a row's `setup` or `plans/default/default-<script>.json` |
+| `setup(handle, setup)` | MCP only | For code the agent MCP runs and the plan's own setup (never a script): changes the player's account with an account setup (skills, items, quests, hitpoints, godmode, location...: the format at the top of accounts/setup/Setup.AccountSetup.js, the agent MCP's bot_plan op run setup). The whole setup is checked first; one that can't be applied whole changes nothing. `handle` is a player handle or an online player's name. Returns `{ ok: true, applied }` (what it did, in words) or `{ ok: false, error }`: it does not throw, so read `ok`. | the plan: a row's `setup` or `plans/default/default-<script>.json` |
 | `setNpcHitpoints(npc, hitpoints)` | MCP only | Testing, for code the agent MCP runs: sets an NPC's hitpoints (1 to its maximum) to try one phase of a fight. `npc` is an NPC handle (npcsNear) or its index (sdk.getNearbyNpcs). Returns `{ ok: true, hitpoints, max }` or `{ ok: false, error }`. A script plays as a player does and never changes an NPC. | nothing: a player cannot set an NPC's health (a plan's setup can) |
 
 ### Events and timers (bot-only: world-level bot code that reacts to the game)
@@ -576,7 +576,7 @@ Each entry says what a script does instead. The client reads below also exist on
 
 **Who: plan machinery. Never in a script.**
 
-Who runs what, where and when: deploying, arming, triggers, the waiting-player prompt, setting players up. Plans are JSON in `plugins/bots/plans`; this machinery (`plugins/player-sdk/plan/`) carries them out, and the agent MCP reaches it through `bot_plan`, `run_plan` and `save_plan`. Full guide: [docs/agents/bot-deployment.md](../../docs/agents/bot-deployment.md).
+Who runs what, where and when: deploying, arming, triggers, the waiting-player prompt, setting players up. Plans are JSON in `plugins/bots/plans`; this machinery (`plugins/player-sdk/plan/`) carries them out, and the agent MCP reaches it through `bot_plan`, `bot_plan op run` and `bot_plan op save`. Full guide: [docs/agents/bot-deployment.md](../../docs/agents/bot-deployment.md).
 
 | Function | Who | Description |
 |---|---|---|

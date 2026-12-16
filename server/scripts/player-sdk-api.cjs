@@ -19,7 +19,7 @@ const LAYERS = [
   {
     file: "Queries.PlayerSdk.js", title: "sdk.admin: server facts and actions (bot-only)", className: "ClientQueries",
     intro: [
-      "Only the code the agent MCP runs (`execute_code`, `run_plan`) has `sdk.admin`, on any player. A bot script, a `define_script` draft, a",
+      "Only the code the agent MCP runs (`execute_code`, `bot_plan op run`) has `sdk.admin`, on any player. A bot script, a `define_script` draft, a",
       "player's client and the MCP's player tools get a throw. Reads take any player or NPC and answer from the server; actions that change",
       "the game are an account setup (a kit, a spawn) or a hack a player could not do. Everything a bot does in the game goes through `sdk.write.*` clicks.",
     ],
@@ -93,7 +93,7 @@ const KIND_OF_GROUP = { read: "read", write: "click", queries: "rule", actions: 
 
 // Who may call each namespace (docs/player-sdk.md "the namespaces"): derived from the group, never written per method.
 // A saved bot script, a saved plan (JSON: it calls no sdk), a define_script draft (runs through the script runtime, which
-// hides admin and plan: drafts follow the saved-file rules) and the agent MCP (execute_code, run_plan).
+// hides admin and plan: drafts follow the saved-file rules) and the agent MCP (execute_code, bot_plan op run).
 const CLIENT_WHO = "script + draft + MCP";
 const WHO = {
   read: CLIENT_WHO, queries: CLIENT_WHO, write: CLIENT_WHO, actions: CLIENT_WHO,
@@ -107,7 +107,7 @@ const BANNERS = {
 const ACCESS = [
   ["read, queries, write, actions", "yes", "no (plans are JSON and call no sdk)", "yes", "yes"],
   ["admin", "no (it throws; `tests/bot-scripts-no-admin.test.cjs` guards the files)", "no", "no (drafts follow the saved-file rules)", "yes, prototyping only"],
-  ["plan", "no (it throws)", "the engine runs plans; plans do not call it", "no", "yes (the `bot_plan`, `run_plan` and `save_plan` tools)"],
+  ["plan", "no (it throws)", "the engine runs plans; plans do not call it", "no", "yes (the `bot_plan` tool: ops `run`, `save`, `stop`, ...)"],
 ];
 // What a script does instead of each admin-only method: the client click or read, else the plan's or a game channel.
 const INSTEAD = {
@@ -218,7 +218,7 @@ function render() {
     "",
     "<a id=\"access\"></a>",
     "",
-    "| Namespace | Saved bot script | Saved plan | `define_script` draft | `execute_code` / `run_plan` (agent MCP) |",
+    "| Namespace | Saved bot script | Saved plan | `define_script` draft | `execute_code` / `bot_plan` run (agent MCP) |",
     "|---|---|---|---|---|",
     ...ACCESS.map((row) => `| \`${row[0].split(", ").map((n) => `sdk.${n}`).join("`, `")}\` | ${row.slice(1).join(" | ")} |`),
     "",
@@ -276,7 +276,7 @@ function render() {
     out.push("");
   }
   out.push("## sdk.plan: plan machinery (never in a script)", "", BANNERS.plan, "",
-    "Who runs what, where and when: deploying, arming, triggers, the waiting-player prompt, setting players up. Plans are JSON in `plugins/bots/plans`; this machinery (`plugins/player-sdk/plan/`) carries them out, and the agent MCP reaches it through `bot_plan`, `run_plan` and `save_plan`. Full guide: [docs/agents/bot-deployment.md](../../docs/agents/bot-deployment.md).", "",
+    "Who runs what, where and when: deploying, arming, triggers, the waiting-player prompt, setting players up. Plans are JSON in `plugins/bots/plans`; this machinery (`plugins/player-sdk/plan/`) carries them out, and the agent MCP reaches it through `bot_plan`, `bot_plan op run` and `bot_plan op save`. Full guide: [docs/agents/bot-deployment.md](../../docs/agents/bot-deployment.md).", "",
     "| Function | Who | Description |", "|---|---|---|");
   for (const item of planMethods()) out.push(`| \`${cell(item.signature)}\` | ${WHO.plan} | ${cell(item.description)} |`);
   out.push("");

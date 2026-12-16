@@ -1,6 +1,6 @@
 "use strict";
 // A saved script file and a saved plan never use sdk.admin or sdk.plan: admin is for prototyping over the agent MCP
-// (execute_code, run_plan, define_script drafts). Moving a draft into a script file is where admin use must go: a fact only
+// (execute_code, bot_plan op run, define_script drafts). Moving a draft into a script file is where admin use must go: a fact only
 // the server knows reaches a shipped script as a plan parameter or through a game channel.
 const test = require("node:test");
 const assert = require("node:assert/strict");

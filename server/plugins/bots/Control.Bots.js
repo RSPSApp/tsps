@@ -42,7 +42,7 @@
 // admin surface; the deployment itself is sdk.plan's (player-sdk/plan/Plan.PlayerSdk).
 //
 // A takeover: a run started on a bot from outside its script (the MCP's execute_code and
-// run_plan) holds the script while it runs and resumes it when the run ends,
+// bot_plan op run) holds the script while it runs and resumes it when the run ends,
 // unless the run was started with then="hold". Interjections run beside and hold nothing.
 
 const Host = require("./Host.Bots");
@@ -226,7 +226,7 @@ const actions = {
   "plan-preview": ({ id, location, rows, players, variables, trigger, ask }) => Plan.preview(id, { location, rows, players, variables, trigger, ask }),
   "plan-parameters": ({ id, variables, rows }) => Plan.parameters(id, { variables, rows }),
   // A single script and/or account setup through an automatic plan: new bots (count, location) or
-  // online players (players: names, your own too). What the agent MCP's run_plan run calls.
+  // online players (players: names, your own too). What the agent MCP's bot_plan op run run calls.
   // With `trigger` (a trigger's id) the run waits for it: nothing logs in until it fires.
   "script-run": ({ script, params, count, location, players, setup, names, prefix, trigger, ask, source = "control" }) => {
     // A script runs on one player: several names are one solo run each.

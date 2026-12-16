@@ -86,3 +86,15 @@ test("there is no Deadman's chest to loot", (t) => {
   });
   assert.equal(handled, false);
 });
+
+test("a Farming harvest and a chinchompa catch are not tripled or noted", (t) => {
+  const p = character(t);
+  p.getInventory().setItem(0, new core.Item(30682, 1));
+  p.getInventory().setItem(1, new core.Item(30679, 1));
+  const harvest = { player: p, crop: "SNAPE_GRASS", patch: null, itemId: 231, amount: 1, experience: 10, stored: 0 };
+  PM.emitCustomEvent("farming:pick", harvest);
+  assert.deepEqual([harvest.itemId, harvest.amount, harvest.experience], [231, 1, 10]);
+  const catchRequest = { player: p, npcId: 5079, rewards: [[10033, 1]], xp: 198, catches: 1 };
+  PM.emitCustomEvent("hunter:rewards", catchRequest);
+  assert.deepEqual([catchRequest.xp, catchRequest.rewards[0][1]], [198, 1]);
+});

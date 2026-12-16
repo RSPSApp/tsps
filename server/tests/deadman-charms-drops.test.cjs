@@ -229,3 +229,25 @@ test("Accumulation triples a gathered resource, Stockpiling notes it into the in
   gather(farming, { skill: core.Skill.COOKING });
   assert.equal(farming.getInventory().getAmount(LOGS), 0, "only Mining, Woodcutting and Fishing");
 });
+
+test("Accumulation triples a Farming harvest and a chinchompa catch with their XP; Stockpiling notes the harvest", (t) => {
+  const SNAPE_GRASS = 231;
+  const harvest = (p) => { const request = { player: p, crop: "SNAPE_GRASS", patch: null, itemId: SNAPE_GRASS, amount: 1, experience: 10, stored: 0 }; PM.emitCustomEvent("farming:pick", request); return request; };
+  assert.deepEqual([harvest(character(t)).amount, harvest(character(t)).experience], [1, 10], "no charm");
+  const acc = character(t);
+  acc.getInventory().add(new core.Item(ACCUMULATION), false);
+  assert.deepEqual([harvest(acc).amount, harvest(acc).experience], [3, 30]);
+  const stock = character(t);
+  stock.getInventory().add(new core.Item(STOCKPILING), false);
+  const noted = harvest(stock);
+  assert.equal(noted.itemId, core.ItemDefinition.forId(SNAPE_GRASS).getNoteId());
+  assert.equal(noted.amount, 1);
+  const main = character(t, { profile: "main" });
+  main.getInventory().add(new core.Item(ACCUMULATION), false);
+  assert.equal(harvest(main).amount, 1);
+  const chin = (p, npcId) => { const request = { player: p, npcId, rewards: [[core.ItemIdentifiers.GREY_CHINCHOMPA ?? 10033, 1]], xp: 198, catches: 1 }; PM.emitCustomEvent("hunter:rewards", request); return request; };
+  const id = [...Array(12000).keys()].find((n) => core.NpcDefinition.forId(n)?.getName?.() === "Chinchompa");
+  const got = chin(acc, id);
+  assert.deepEqual([got.xp, got.rewards[0][1]], [594, 3]);
+  assert.deepEqual([chin(acc, core.NpcIdentifiers.HILL_GIANT).xp, chin(character(t), id).xp], [198, 198]);
+});

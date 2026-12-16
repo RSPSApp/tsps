@@ -285,8 +285,11 @@ export class Trading {
         let interact_: Player = this.interact;
         let t_state = interact_.getTrading().getState();
         if (this.state == TradeState.TRADE_SCREEN) {
-            if (!Trading.receiverCanHold(this.interact, this.container.getValidItems())) {
-                Trading.sendCannotHold(this.interact);
+            // Both players, as at the final accept: asking only about the partner let a player without room accept,
+            // and the trade then stuck half-accepted once the partner's accept was refused.
+            const short = Trading.shortOfRoom(this.player, interact_);
+            if (short) {
+                Trading.sendCannotHold(short);
                 return;
             }
             this.state = (TradeState.ACCEPTED_TRADE_SCREEN);
@@ -309,8 +312,7 @@ export class Trading {
             if (this.state === TradeState.ACCEPTED_CONFIRM_SCREEN && t_state === TradeState.ACCEPTED_CONFIRM_SCREEN) {
                 // Room was checked at the first screen; worn gear taken off since can fill it (the equipment tab stays
                 // usable through a trade), and a full inventory would drop what it receives. Ask again for both.
-                const short = [this.player, interact_].find((receiver) =>
-                    !Trading.receiverCanHold(receiver, receiver.getTrading().getInteract().getTrading().getContainer().getValidItems()));
+                const short = Trading.shortOfRoom(this.player, interact_);
                 if (short) {
                     this.state = TradeState.CONFIRM_SCREEN;
                     interact_.getTrading().setState(TradeState.CONFIRM_SCREEN);
@@ -535,14 +537,23 @@ export class Trading {
         return this.state;
     }
 
-    /** The refusal when `receiver` lacks room: the same lines at either accept, to both sides. */
+    /**
+     * The refusal when `receiver` lacks room: the same lines at either accept, to both sides. No rsprox capture or Wiki
+     * page has live's wording for this refusal (searched for #773), so these keep the old wording, as plain game lines:
+     * the web client printed the 317 `@or3@` colour tag as text, and the blank line before them as an empty line.
+     */
     static sendCannotHold(receiver: Player): void {
         const freeSlots = receiver.getInventory().getFreeSlots();
         const giver = receiver.getTrading().getInteract();
-        giver.sendMessage("");
-        giver.sendMessage("@or3@" + receiver.getDisplayName() + " will not be able to hold that item.");
-        giver.sendMessage("@or3@They have " + freeSlots + " free inventory slot" + (freeSlots == 1 ? "." : "s."));
+        giver.sendMessage(receiver.getDisplayName() + " will not be able to hold that item.");
+        giver.sendMessage("They have " + freeSlots + " free inventory slot" + (freeSlots == 1 ? "." : "s."));
         receiver.sendMessage("Trade cannot be accepted, you don't have enough free inventory space.");
+    }
+
+    /** The first of `receivers` who can't hold everything their partner offers. */
+    private static shortOfRoom(...receivers: Player[]): Player | undefined {
+        return receivers.find((receiver) =>
+            !Trading.receiverCanHold(receiver, receiver.getTrading().getInteract().getTrading().getContainer().getValidItems()));
     }
 
     /**

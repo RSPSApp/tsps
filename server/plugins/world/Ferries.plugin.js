@@ -14,6 +14,7 @@
  * - Andras.Ferries.js: Andras's Port Phasmatys - Slepe boat, its fare and permanent access;
  * - Kathy.Ferries.js: Kathy Corkat's boat between the Tree Gnome Stronghold and the Piscatoris
  *   Fishing Colony, its fare until Swan Song's start and her Ring of Charos(a) option;
+ * - Sandicrahb.Ferries.js: Sandicrahb's boat to Crabclaw Isle and its fare by Kourend & Kebos Diary tier;
  * - Morytania.Ferries.js: the boats between Burgh de Rott, Meiyerditch, the Icyene Graveyard and
  *   Slepe after Sins of the Father.
  *
@@ -26,13 +27,14 @@ const Voyages = require("./ferries/Voyages.Ferries");
 const Routes = require("./ferries/Routes.Ferries");
 const Andras = require("./ferries/Andras.Ferries");
 const Kathy = require("./ferries/Kathy.Ferries");
+const Sandicrahb = require("./ferries/Sandicrahb.Ferries");
 const Morytania = require("./ferries/Morytania.Ferries");
 
 module.exports = {
   name: "Ferries",
-  description: "NPC ferries without another home: Entrana monks, Void Knight squires, Veos, Rellekka boats, Captain Bentley, Jeb, Achilka's riverboat, Andras's Slepe boat, Kathy Corkat's Piscatoris boat, the Morytania boats after Sins of the Father and others.",
+  description: "NPC ferries without another home: Entrana monks, Void Knight squires, Veos, Rellekka boats, Captain Bentley, Jeb, Achilka's riverboat, Andras's Slepe boat, Kathy Corkat's Piscatoris boat, Sandicrahb's Crabclaw Isle boat, the Morytania boats after Sins of the Father and others.",
   members: true,
-  _test: { Common, Voyages, Routes, Andras, Kathy, Morytania },
+  _test: { Common, Voyages, Routes, Andras, Kathy, Sandicrahb, Morytania },
   register(api) {
     Common.init(api);
     api.onPlayerLogout(Voyages.landNow);
@@ -40,6 +42,7 @@ module.exports = {
     Routes.attach(api);
     Andras.attach(api);
     Kathy.attach(api);
+    Sandicrahb.attach(api);
     Morytania.attach(api);
   },
 };

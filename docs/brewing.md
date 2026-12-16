@@ -51,6 +51,8 @@ The breweries, the orchard press and the brews are in `server/plugins/skills/dat
 
 ## Burgh de Rott
 
+After The Blood Moon Rises Veliaf Hurtz runs the inn above as Myreque's Rest: he stands at the Wiki's pin (3494, 3227, 0) and sells beer and meat pies, and Dr Harlow has moved there from the Blue Moon Inn in Varrock. The cache shows both (15876, 16276) only at `myq6` 178. Ours: Veliaf faces the bar north of him, and Dr Harlow stands between the tables (3495, 3231, 0) and wanders one tile, as in Varrock: the Wiki only says that he is in the bar. The beer that Veliaf accepts (Wiki) is not implemented.
+
 The Wiki adds the brewery below Myreque's Rest after The Blood Moon Rises. The cache has it only in a plane-2 copy of the inn's cellar, so after the quest the trapdoor's Climb-down lands there (3490, 9631, 2) and that copy's ladder climbs back up (ours: no trapdoor recording comes from a player past the quest, so the landing tile is the plane-0 one). Vasile (15771, shown as 15772 at `myq6` 178) is spawned at (3493, 9629, 2) and wanders two tiles, ours: no source gives his tile; the other tutors wander (rsprox 378, 1098). A vat, valve, barrel or press of this brewery used before the quest answers "Nothing interesting happens." (ours: the game's own reply to a use that does nothing, so a player who reaches it early learns nothing invented).
 
 ## The apple press

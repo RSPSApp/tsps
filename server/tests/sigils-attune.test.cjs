@@ -246,12 +246,18 @@ test("a cash-out whose attuned copy has since gone is refused", (t) => {
   assert.equal(idAt(player, slot), resilience.unattuned);
 });
 
-test("an Ultimate Ironman keeps an attuned sigil too, whatever the hook order", (t) => {
-  const { player } = actor(t);
-  player.setAttribute("ironman:mode", "ultimate");
-  const slot = give(player, sigil("Resilience"), true);
-  const plain = give(player, sigil("Consistency"));
-  const kept = PlayerDeathTask.getItemsToKeep(player, 3);
-  assert.ok(kept.includes(player.getInventory().getItems()[slot]), "attuned kept (the real Ultimate Ironman hook is loaded)");
-  assert.ok(!kept.includes(player.getInventory().getItems()[plain]), "everything else is still lost");
+test("an Ultimate Ironman keeps an attuned sigil too, in either hook registration order", (t) => {
+  const hooks = PluginManager.shouldKeepItemOnDeathHooks;
+  const original = [...hooks];
+  t.after(() => hooks.splice(0, hooks.length, ...original));
+  for (const order of [original, [...original].reverse()]) {
+    hooks.splice(0, hooks.length, ...order);
+    const { player } = actor(t);
+    player.setAttribute("ironman:mode", "ultimate");
+    const slot = give(player, sigil("Resilience"), true);
+    const plain = give(player, sigil("Consistency"));
+    const kept = PlayerDeathTask.getItemsToKeep(player, 3);
+    assert.ok(kept.includes(player.getInventory().getItems()[slot]), "attuned kept (the real Ultimate Ironman hook is loaded)");
+    assert.ok(!kept.includes(player.getInventory().getItems()[plain]), "everything else is still lost");
+  }
 });

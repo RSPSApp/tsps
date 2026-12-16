@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * Monster drops (SIGILS.md). A kill of an NPC in the open world rolls twice: whether a sigil drops, 1 in
+ * Monster drops (docs/deadman-sigils.md; Deadman only, the plugin attaches nothing otherwise). A kill of an NPC in the open world rolls twice: whether a sigil drops, 1 in
  * 100,000 / its hitpoints (hitpoints held between 5 and 1,000, so never worse than 1/20,000 or better than 1/100),
  * then which one, weighted by the inverse of its price (a 750K sigil is 20 times a 15M one). The world's
  * `Sigils:dropRateMultiplier` multiplies the first chance. Every sigil drop is announced to the world.

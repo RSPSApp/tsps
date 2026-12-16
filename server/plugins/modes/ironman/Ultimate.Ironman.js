@@ -52,8 +52,14 @@ function bank(event) {
   event.player.sendMessage(Common.message("ultimateBank"));
 }
 
+let api;
+
+/** An Ultimate Ironman keeps nothing, except what another plugin always keeps ("ironman:always-kept", whatever the hook order). */
 function keepOnDeath(event) {
-  if (Common.modeOf(event.player) === "ultimate") event.keep = false;
+  if (Common.modeOf(event.player) !== "ultimate") return;
+  const query = { player: event.player, item: event.item, keep: false };
+  api.emitCustomEvent("ironman:always-kept", query);
+  event.keep = query.keep === true ? true : false;
 }
 
 function packSet(request) {
@@ -62,7 +68,8 @@ function packSet(request) {
   request.player.sendMessage("Ultimate Ironmen cannot pack item sets.");
 }
 
-module.exports = function attach(api) {
+module.exports = function attach(pluginApi) {
+  api = pluginApi;
   api.onCanBank(bank);
   api.onShouldKeepItemOnDeath(keepOnDeath);
   api.onCustomEvent("item-sets:can-pack", packSet);

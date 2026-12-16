@@ -3,7 +3,7 @@
 /**
  * The passive sigils of Deadman: Annihilation (docs/deadman-sigils.md, Wiki: each Sigil of ... page, its Annihilation row).
  * An attuned sigil held in the inventory or bank is active (Common.attunedSigils). Damage: Consistency +1 on a landed hit,
- * Aggression +10%, Rampage +7% a count (not with Aggression), Restoration, Resistance 25% / Titanium 60% less from monsters
+ * Aggression +10%, Rampage +7% a count (6 idle seconds = 10 game ticks) (not with Aggression), Restoration, Resistance 25% / Titanium 60% less from monsters
  * (the better one only), Pious Protection. Accuracy: Deft Strikes +30% and Meticulousness +75% against monsters, Adroit, Rampage.
  * Speed: Swashbuckler, Gunslinger and Arcane Swiftness take 1 tick off an attack speed above 4.
  */
@@ -12,7 +12,7 @@ const { targetNpc } = require("../../combat/effects/GearChecks.EquipmentEffects"
 
 const RAMPAGE_MAX = 2;
 const RAMPAGE_STEP = 0.07;
-const RAMPAGE_IDLE_MS = 6000;
+const RAMPAGE_IDLE_TICKS = 10; // 6 seconds
 const FROM_NPC = { "Sigil of Resistance": 0.75, "Sigil of Titanium": 0.4 };
 const MONSTER_ACCURACY = { "Sigil of Deft Strikes": 1.3, "Sigil of Meticulousness": 1.75 };
 const SPEED = { MELEE: "Sigil of the Swashbuckler", RANGED: "Sigil of the Gunslinger", MAGIC: "Sigil of Arcane Swiftness" };
@@ -26,17 +26,17 @@ module.exports = function attach(api) {
     if (!entity?.isPlayer?.()) return new Set();
     return new Set(attunedSigils(entity.getAsPlayer?.() ?? entity, core).map((entry) => entry.name));
   };
-  const count = (player, now = Date.now()) => {
+  const count = (player, now = core.World.getProcessCycle()) => {
     const state = rampage.get(player);
-    return state && now - state.at <= RAMPAGE_IDLE_MS ? state.count : 0;
+    return state && now - state.at <= RAMPAGE_IDLE_TICKS ? state.count : 0;
   };
 
   api.onCombatHitPrepare((event) => {
     const player = event.attacker;
     if (!has(player).has("Sigil of Rampage")) return;
     const state = rampage.get(player);
-    const now = Date.now();
-    const live = state && now - state.at <= RAMPAGE_IDLE_MS;
+    const now = core.World.getProcessCycle();
+    const live = state && now - state.at <= RAMPAGE_IDLE_TICKS;
     const next = live && state.type !== event.combatType ? Math.min(RAMPAGE_MAX, state.count + 1) : 0;
     rampage.set(player, { type: event.combatType, count: next, at: now });
   });

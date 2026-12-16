@@ -31,7 +31,7 @@
  * Stage windows (Wiki: Darkness of Hallowvale, Vyrewatch, Transcript:Vyrewatch): vyrewatch stop the
  * player in Meiyerditch from the arrival (50) on, during and after the quest; before the hideout
  * (80) the offer is tithe/fight/distract, after it tithe/mines/distract. A full set of vyre noble
- * clothing, or The Blood Moon Rises, makes them tolerant. Never for bots.
+ * clothing, or The Blood Moon Rises, makes them tolerant.
  */
 module.exports = function attachHassle(context) {
   const { api, state, common, STAGE, VARBIT, PAGE } = context;
@@ -262,8 +262,6 @@ module.exports = function attachHassle(context) {
   // Who the vyrewatch leave alone
   // ---------------------------------------------------------------------------
 
-  const isBot = (player) => player?.isPlayerBot?.() === true;
-
   function questComplete(player, key) {
     const request = { player, key, complete: null };
     api.emitCustomEvent("quest:is-complete", request);
@@ -281,7 +279,7 @@ module.exports = function attachHassle(context) {
   const tolerated = (player) => wearsNobleClothing(player) || questComplete(player, "the_blood_moon_rises");
 
   function canBeStopped(player) {
-    if (isBot(player) || !player.isRegistered?.()) return false;
+    if (!player.isRegistered?.()) return false;
     if (state.stage(player) < STAGE.ARRIVED) return false;
     if (tolerated(player)) return false;
     // Ours: a player just sent to the mines (2580 = 2) is left alone until live's flag drops back to 1.
@@ -638,7 +636,7 @@ module.exports = function attachHassle(context) {
 
   function talkVyrewatch(event) {
     const { player, npc } = event;
-    if (!player || !npc || isBot(player) || optionOf(event) !== "Talk-to") return;
+    if (!player || !npc || optionOf(event) !== "Talk-to") return;
     const id = npc.getId();
     if (!FLYING.has(id) && !LANDED.has(id)) return;
     const holder = engaged.get(npc);
@@ -823,7 +821,6 @@ module.exports = function attachHassle(context) {
   const mine = new MeiyerditchMineArea(MINE_BOUNDS);
 
   function meiyerditchTick(player) {
-    if (isBot(player)) return;
     const cooldown = cooldowns.get(player) ?? 0;
     if (cooldown > 0) cooldowns.set(player, cooldown - 1);
     if (state.get(player, VARBIT.VAMP_HASSLE) === 2 && !encounters.has(player)) {

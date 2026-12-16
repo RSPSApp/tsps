@@ -28,6 +28,8 @@
  *   before it is accepted; a left offer is noticed at the next Talk-to of a giver, or at logout.
  * - Running out of time is silent; the giver keeps the task and plays the failed variant at the next Talk-to, then
  *   a new giver is drawn: the Wiki's note says the giver only changes once the current one has been spoken to.
+ * - Time that runs out during the hand-in's conversation fails the task too, with nothing taken: the Wiki asks for the
+ *   items in time, and they change hands at the reward.
  * - Logging out (or a login after a crash) fails an accepted task the same way and counts an open offer as declined:
  *   the Wiki lists logging out among the failures and says nothing more.
  * - A giver whose Talk-to a quest holds (Santiri and Saro in The Giant Dwarf, the rowdy dwarf in Forgettable
@@ -151,14 +153,18 @@ function drawTask(name) {
   return { theme, item, amount, minutes: time };
 }
 
+const outOfTime = (player) => {
+  const deadline = Number(player.getAttribute(DEADLINE_ATTRIBUTE) ?? 0);
+  return deadline > 0 && Date.now() > deadline;
+};
+
 /**
  * A task offered and left, or taken and out of time, is settled before the giver is asked; a giver a quest holds
  * gives the task up and another dwarf becomes the giver.
  */
 function settle(player) {
   if (statusOf(player) === OFFERED) endTask(player);
-  const deadline = Number(player.getAttribute(DEADLINE_ATTRIBUTE) ?? 0);
-  if (statusOf(player) === ACTIVE && deadline > 0 && Date.now() > deadline) failTask(player);
+  if (statusOf(player) === ACTIVE && outOfTime(player)) failTask(player);
   if (!Object.hasOwn(data.givers, giverOf(player))) drawGiver(player);
   else if (held(player, giverOf(player))) endTask(player);
 }
@@ -313,16 +319,26 @@ function replyAs(event, reroute) {
 }
 
 /**
- * Atomic: the items are checked again and the reward is rolled and checked before anything is taken; then the
- * items go, the reward is paid and a new giver is drawn. False when nothing happened.
+ * Atomic: the time and the items are checked again and the reward is rolled and checked before anything is taken;
+ * then the items go, the reward is paid and a new giver is drawn. False when nothing was handed in.
  */
 function handIn(player, conversation, reward) {
   const task = taskOf(player);
   const { task: asked } = conversation;
   if (statusOf(player) !== ACTIVE || giverOf(player) !== conversation.name || !task
     || task.item.id !== asked.item.id || task.amount !== asked.amount) return false;
+  if (outOfTime(player)) {
+    failTask(player);
+    return false;
+  }
   const inventory = player.getInventory();
   if (inventory.getAmount(task.item.id) < task.amount) return false;
+  // The items stay when none of the theme's skills can take the experience (::lockxp, a world mode, the cap).
+  if (reward !== "coins" && !data.themes[task.theme].skills.some((skill) =>
+    player.getSkillManager().canGainExperience(core.Skill[skill], task.item.xp * task.amount))) {
+    player.sendMessage("You cannot gain experience in those skills right now.");
+    return false;
+  }
   const { COINS } = core.ItemIdentifiers;
   let coins = 0;
   if (reward === "coins") {

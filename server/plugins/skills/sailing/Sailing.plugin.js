@@ -5,6 +5,7 @@ module.exports = {
   description: "Sailing boats, travel, shipyards, crews, port tasks, sea charting and combat.",
   members: true,
   register(api) {
+    require("./Death.Sailing").register(api);
     require("./DropWarning.Sailing").register(api);
     require("./Amenities.Sailing").register(api);
     require("./Anchor.Sailing").register(api);
@@ -17,11 +18,13 @@ module.exports = {
     require("./Crew.Sailing").register(api);
     require("./CrystalExtractor.Sailing").register(api);
     require("./Gangplank.Sailing").register(api);
+    require("./Hazards.Sailing").register(api);
     require("./Helm.Sailing").register(api);
     require("./Kegs.Sailing").register(api);
     require("./PortTasks.Sailing").register(api);
     require("./Panel.Sailing").register(api);
     require("./Commands.Sailing").register(api);
+    require("./Rapids.Sailing").register(api);
     require("./Salvaging.Sailing").register(api);
     require("./Schematics.Sailing").register(api);
     require("./SeaCombat.Sailing").register(api);

@@ -1,0 +1,18 @@
+{
+  "id": "follow_player_solo",
+  "name": "Follow a player solo",
+  "description": "One bot on Follow a player: it runs on a new bot, on you or on another player.",
+  "category": "world",
+  "requires": {
+    "scripts": [
+      "follow_player"
+    ]
+  },
+  "rows": [
+    {
+      "script": "follow_player",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

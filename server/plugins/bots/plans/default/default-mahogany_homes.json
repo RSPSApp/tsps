@@ -1,0 +1,24 @@
+{
+  "id": "default-mahogany_homes",
+  "name": "Mahogany Homes (default setup)",
+  "description": "A builder starts with its hammer and saw.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "mahogany_homes"
+    ]
+  },
+  "rows": [
+    {
+      "script": "mahogany_homes",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "ensure": [
+          "Hammer",
+          "Saw"
+        ]
+      }
+    }
+  ]
+}

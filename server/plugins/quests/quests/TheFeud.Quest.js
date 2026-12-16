@@ -47,10 +47,11 @@
  * ids and placements.
  *
  * Gaps / approximations:
- *  - The wiki transcript has no words for the safe dial, the red hot sauce on the
- *    trough, the bucket on the dung, a successful pickpocket/knock-out or the
- *    money pot, so those play short OSRS-style messages instead of invented
- *    dialogue; the safe itself is a two-page chatbox dial requiring 1,1,2,3,5,8.
+ *  - The wiki transcript has no words for the safe dial, a successful
+ *    pickpocket/knock-out or the money pot, so those play short OSRS-style
+ *    messages instead of invented dialogue; the safe itself is a two-page
+ *    chatbox dial requiring 1,1,2,3,5,8. The red hot sauce, the trough and the
+ *    dung work at any quest stage and live in UgthankiDung.plugin.js.
  *  - The shared Doors plugin opens the mayor's house door; this plugin's named
  *    Door handler refuses it before the stake-out and without the keys, then lets
  *    the shared plugin perform the open.
@@ -70,15 +71,12 @@ module.exports = function registerTheFeudQuest(api) {
   const { giveReward } = require("../QuestRuntime");
   const {
     Equipment,
-    GameObject,
     HitDamage,
     HitMask,
     Item,
     ItemIdentifiers,
-    Location,
     NpcIdentifiers,
     ObjectIdentifiers,
-    ObjectManager,
     Skill,
     TimerKey,
   } = api.core;
@@ -218,37 +216,30 @@ module.exports = function registerTheFeudQuest(api) {
   const SNAKE_CHARM_ITEM_ID = ItemIdentifiers.SNAKE_CHARM; // 4605
   const SNAKE_BASKET_ITEM_ID = ItemIdentifiers.SNAKE_BASKET; // 4606
   const SNAKE_BASKET_FULL_ITEM_ID = ItemIdentifiers.SNAKE_BASKET_FULL; // 4607
-  const RED_HOT_SAUCE_ITEM_ID = ItemIdentifiers.RED_HOT_SAUCE; // 4610
   const DESERT_DISGUISE_ITEM_ID = ItemIdentifiers.DESERT_DISGUISE; // 4611
-  const BUCKET_ITEM_ID = ItemIdentifiers.BUCKET; // 1925
 
   const MONEY_POT_OBJECT_ID = ObjectIdentifiers.MONEY_POT; // 6230
   const DOOR_LEFT_OBJECT_ID = ObjectIdentifiers.DOOR_165; // 6238
   const DOOR_RIGHT_OBJECT_ID = ObjectIdentifiers.DOOR_167; // 6240
   const POISON_TABLE_OBJECT_ID = ObjectIdentifiers.TABLE_62; // 6246
-  const TROUGH_OBJECT_IDS = new Set([
-    ObjectIdentifiers.TROUGH_7, // 6255
-    ObjectIdentifiers.TROUGH_8, // 6256
-  ]);
-  const DUNG_OBJECT_ID = ObjectIdentifiers.DUNG; // 6257
   const BED_OBJECT_ID = ObjectIdentifiers.BED_37; // 6274
   const DESK_OBJECT_ID = ObjectIdentifiers.STUDY_DESK_3; // 6275
   const LANDSCAPE_OBJECT_ID = ObjectIdentifiers.LANDSCAPE_3; // 6276
   const CACTUS_OBJECT_ID = ObjectIdentifiers.CACTUS_7; // 6277
 
-  const DUNG_TILE = { x: 3342, y: 2959, z: 0 };
   const SAFE_SEQUENCE = [1, 1, 2, 3, 5, 8];
 
-  /** Leftovers the quest consumes; they do not survive its completion. */
+  /**
+   * Leftovers the quest consumes; they do not survive its completion. Ugthanki dung and the red
+   * hot sauce stay: later quests and the Camulet need them (UgthankiDung.plugin.js).
+   */
   const LEFTOVER_ITEM_IDS = [
     KEYS_ITEM_ID,
     JEWELS_ITEM_ID,
     RECEIPT_ITEM_ID,
     NOTE_FIBONACCI_ITEM_ID,
     NOTE_NUMBERS_ITEM_ID,
-    UGTHANKI_DUNG_ITEM_ID,
     HAGS_POISON_ITEM_ID,
-    RED_HOT_SAUCE_ITEM_ID,
     SNAKE_BASKET_FULL_ITEM_ID,
   ];
 
@@ -286,7 +277,6 @@ module.exports = function registerTheFeudQuest(api) {
   const FLAG_HAG_ASKED = 1 << 9;
 
   let quest;
-  let dungInstalled = false;
   const safeDials = new WeakMap();
   const snakeAttempts = new WeakMap();
 
@@ -725,10 +715,6 @@ module.exports = function registerTheFeudQuest(api) {
         return !questComplete("beneath_cursed_sands", player);
       case "_DkAxL":
         return questComplete("beneath_cursed_sands", player);
-      case "Y8ytAH": // kebab seller: full inventory
-        return freeSlots(player) < 1;
-      case "tNA2KV": // kebab seller: otherwise
-        return freeSlots(player) >= 1;
       case "R-ZW5K": // snake charmer: no room for the kit
         return freeSlots(player) < 2;
       case "nJAtvc": // snake charmer: has the charm, lost the basket
@@ -1290,17 +1276,6 @@ module.exports = function registerTheFeudQuest(api) {
           syncVarbits(player);
         }
         return;
-      // Kebab seller gives the red hot sauce.
-      case "ekGbm6":
-        if (stage(player) < STAGE_SNAKE_GIVEN || stage(player) >= STAGE_POISON_MADE) return;
-        if (held(player, RED_HOT_SAUCE_ITEM_ID)) return;
-        if (freeSlots(player) < 1) {
-          player.sendMessage("You need a free inventory space for the sauce.");
-          return;
-        }
-        player.getInventory().adds(RED_HOT_SAUCE_ITEM_ID, 1);
-        event.handled = true;
-        return;
       // Snake charmer replacement pieces.
       case "Y3IL4b":
         if (stage(player) < STAGE_POISON_PLAN || stage(player) >= STAGE_POISON_MADE) return;
@@ -1437,26 +1412,6 @@ module.exports = function registerTheFeudQuest(api) {
     return false; // let the shared Doors plugin open it
   }
 
-  /** The dung pile is a cache "Pick-up" loc as well as a bucket target. */
-  function pickUpDung(event) {
-    const { player } = event;
-    if (!questActive(player) || stage(player) < STAGE_SNAKE_GIVEN || stage(player) > STAGE_POISON_MADE) {
-      return false;
-    }
-    event.handled = true;
-    if (held(player, UGTHANKI_DUNG_ITEM_ID)) {
-      player.sendMessage("You already have some camel dung.");
-      return true;
-    }
-    if (freeSlots(player) < 1) {
-      player.sendMessage("You don't have enough room in your inventory to take the dung.");
-      return true;
-    }
-    player.getInventory().adds(UGTHANKI_DUNG_ITEM_ID, 1);
-    player.sendMessage("You pick up the camel dung.");
-    return true;
-  }
-
   function handleObjectInteraction(event) {
     const { objectId } = event;
     const action = actionOf(event);
@@ -1471,9 +1426,6 @@ module.exports = function registerTheFeudQuest(api) {
     }
     if (objectId === LANDSCAPE_OBJECT_ID && action === "Search") {
       return searchMayorLandscape(event);
-    }
-    if (objectId === DUNG_OBJECT_ID && action === "Pick-up") {
-      return pickUpDung(event);
     }
     return false;
   }
@@ -1495,41 +1447,6 @@ module.exports = function registerTheFeudQuest(api) {
     if (startTranscript(api, player, SNAKE_CHARMER_ID, "Ali the Snake Charmer", "standard-dialogue-using-a-coin-on-the-money-pot")) {
       player.getInventory().deleteNumber(COINS_ITEM_ID, 1);
     }
-    return true;
-  }
-
-  function sauceOnTrough(event) {
-    const { player, objectId } = event;
-    if (!TROUGH_OBJECT_IDS.has(objectId)) return false;
-    const current = stage(player);
-    if (!questActive(player) || current < STAGE_SNAKE_GIVEN || current >= STAGE_POISON_MADE) return false;
-    event.handled = true;
-    if (!held(player, RED_HOT_SAUCE_ITEM_ID)) {
-      player.sendMessage("You need the red hot sauce.");
-      return true;
-    }
-    player.getInventory().deleteNumber(RED_HOT_SAUCE_ITEM_ID, 1);
-    installDung();
-    player.sendMessage("You pour the red hot sauce into the trough.");
-    return true;
-  }
-
-  function bucketOnDung(event) {
-    const { player, objectId } = event;
-    if (objectId !== DUNG_OBJECT_ID) return false;
-    if (!questActive(player) || stage(player) < STAGE_SNAKE_GIVEN || stage(player) > STAGE_POISON_MADE) return false;
-    event.handled = true;
-    if (!held(player, BUCKET_ITEM_ID)) {
-      player.sendMessage("You need a bucket to collect the dung.");
-      return true;
-    }
-    if (freeSlots(player) < 1) {
-      player.sendMessage("You don't have enough room in your inventory for the dung.");
-      return true;
-    }
-    player.getInventory().deleteNumber(BUCKET_ITEM_ID, 1);
-    player.getInventory().adds(UGTHANKI_DUNG_ITEM_ID, 1);
-    player.sendMessage("You scoop the dung into the bucket.");
     return true;
   }
 
@@ -1576,12 +1493,6 @@ module.exports = function registerTheFeudQuest(api) {
     const { itemId, objectId } = event;
     if (objectId === MONEY_POT_OBJECT_ID && itemId === COINS_ITEM_ID) {
       return coinOnMoneyPot(event);
-    }
-    if (TROUGH_OBJECT_IDS.has(objectId) && itemId === RED_HOT_SAUCE_ITEM_ID) {
-      return sauceOnTrough(event);
-    }
-    if (objectId === DUNG_OBJECT_ID && itemId === BUCKET_ITEM_ID) {
-      return bucketOnDung(event);
     }
     if (objectId === POISON_TABLE_OBJECT_ID && itemId === HAGS_POISON_ITEM_ID) {
       return poisonOnTable(event);
@@ -1701,15 +1612,6 @@ module.exports = function registerTheFeudQuest(api) {
     }
     state.page = state.index >= 4 ? 1 : 0;
     showSafePrompt(player);
-  }
-
-  function installDung() {
-    if (dungInstalled) return;
-    dungInstalled = true;
-    ObjectManager.register(
-      new GameObject(DUNG_OBJECT_ID, new Location(DUNG_TILE.x, DUNG_TILE.y, DUNG_TILE.z), 10, 0, null),
-      true
-    );
   }
 
   // ==========================================================================
@@ -1985,8 +1887,6 @@ module.exports = function registerTheFeudQuest(api) {
   // Named forms first; the id-based handler stays as the fallback for transformed
   // locs whose cache name is not the base one.
   api.onItemOnObject("Coins", "Money Pot", coinOnMoneyPot, { noted: false });
-  api.onItemOnObject("Red hot sauce", "Trough", sauceOnTrough, { noted: false });
-  api.onItemOnObject("Bucket", "Dung", bucketOnDung, { noted: false });
   api.onItemOnObject("Hag's poison", "Table", poisonOnTable, { noted: false });
   api.onItemOnObject("Keys", "Door", keysOnMayorDoor, { noted: false });
   api.onItemOnObject(handleItemOnObject, { noted: false });
@@ -1996,7 +1896,6 @@ module.exports = function registerTheFeudQuest(api) {
   api.onObjectInteraction("Bed", { Search: searchMayorBed });
   api.onObjectInteraction("Landscape", { Search: searchMayorLandscape });
   api.onObjectInteraction("Door", { Open: openMayorDoor });
-  api.onObjectInteraction("Dung", { "Pick-up": pickUpDung });
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemAction("Oak blackjack", { Wield: wieldBlackjack });
   api.onItemAction("Willow blackjack", { Wield: wieldBlackjack });

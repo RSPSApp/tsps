@@ -570,6 +570,10 @@ test("Woodsman: Fletching at once (ammunition 10), logs burnt while toggled, Hun
   assert.equal(xp(both, Skill.WOODCUTTING), 25, "the extra log's Woodcutting XP (the first is the skill's own)");
   assert.deepEqual(burnt, [2], "two lit logs for the tasks");
   assert.deepEqual(both.sent.typed, [], "burnt logs are not banked: no banked line (a Demonic Pacts video)");
+  toggle(both, "league_relic_woodsman_toggle_burn");
+  const kept = gather(both, I.LOGS, 1, Skill.WOODCUTTING, 25);
+  assert.deepEqual([kept.consumed, banked(both, I.LOGS)], [undefined, 2], "burning off: Endless Harvest banks the logs");
+  assert.deepEqual(both.sent.typed.map(({ text }) => text), ["You bank the Logs you would have gained, giving you a total of 2."], "and says so");
   assert.equal(emit("storage:room", { player: who.relic, itemId: I.LOGS, skill: Skill.WOODCUTTING, room: false }).room, true);
   toggle(who.relic, "league_relic_woodsman_toggle_burn");
   assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 0, "toggled off: kept");

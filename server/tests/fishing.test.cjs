@@ -129,6 +129,18 @@ test("fishing spots, catch chances and the catch cascade follow OSRS", async () 
   assert.deepEqual(rollCatch(player({ fishing: 50 }), TOOLS.HARPOON, () => 0.99), []);
   const rolls = [0.99, 0];
   assert.deepEqual(rollCatch(player({ fishing: 50 }), TOOLS.HARPOON, () => rolls.shift()), [FISH.TUNA]);
+  // A miss a relic turns into a catch (Barbarian Gathering's second chance) lands what a success lands, in the
+  // same mix: at 77, 39/256 swordfish, then 52/256 of the rest tuna, so slightly more tuna, never always swordfish.
+  const { rescuedCatch } = Fishing;
+  const rescue = [0.99, 0.99, 0.99, 0];
+  assert.deepEqual(rescuedCatch(player({ fishing: 77 }), TOOLS.HARPOON, 100, () => rescue.shift()), [FISH.TUNA], "a fresh attempt, repeated");
+  let seed = 7;
+  const lcg = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const tally = { tuna: 0, swordfish: 0 };
+  for (let i = 0; i < 20000; i++) tally[rescuedCatch(player({ fishing: 77 }), TOOLS.HARPOON, 100, lcg)[0] === FISH.TUNA ? "tuna" : "swordfish"]++;
+  const tunaShare = (52 / 256) * (1 - 39 / 256) / (39 / 256 + (52 / 256) * (1 - 39 / 256));
+  assert.ok(Math.abs(tally.tuna / 20000 - tunaShare) < 0.02, `rescued tuna share ${tally.tuna / 20000} vs ${tunaShare}`);
+  assert.deepEqual(rescuedCatch(player({ fishing: 77 }), TOOLS.HARPOON, 100, () => 0.99), [FISH.SWORDFISH], "bounded: the best fish");
 
   // Big net: every roll stands alone, so one cast can land the junk, two mackerel, cod and bass.
   const junk = [FISH.LEATHER_BOOTS, FISH.SEAWEED, FISH.LEATHER_GLOVES, FISH.OYSTER, FISH.CASKET];

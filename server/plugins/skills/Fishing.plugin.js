@@ -713,6 +713,22 @@ function catchInterval(player, tool) {
   return Math.max(1, request.ticks | 0);
 }
 
+/**
+ * What a miss turned into a catch lands: what a successful attempt lands, in the same mix
+ * (a fresh attempt, repeated until it catches), so a second chance never favours the top fish:
+ * at 77 Fishing a harpoon spot still lands slightly more tuna than swordfish. Bounded; past
+ * the bound (chances near zero) the best fish the player can land.
+ */
+function rescuedCatch(player, tool, bonus = 100, random = Math.random) {
+  for (let i = 0; i < RESCUE_ROLLS; i++) {
+    const caught = rollCatch(player, tool, random, bonus);
+    if (caught.length > 0) return caught;
+  }
+  return bestCatch(player, tool);
+}
+
+const RESCUE_ROLLS = 1000;
+
 /** The best fish the player can land with this tool (the tool lists them highest first); a table's roll on it. */
 function bestCatch(player, tool) {
   if (tool.table) return rollTable(tool.table);
@@ -1201,10 +1217,10 @@ class FishingTask extends Task {
       if (animateOnRoll && !barehand) player.performAnimation(new Animation(loopAnimationId));
 
       let caught = rollCatch(player, session.tool, Math.random, variant.bonus);
-      // Content may turn a miss into a catch ("fishing:attempt", a league relic's second chance): the best fish the player can land.
+      // Content may turn a miss into a catch ("fishing:attempt", a league relic's second chance): what a success lands.
       const attempt = { player, success: caught.length > 0 };
       pluginApi.emitCustomEvent("fishing:attempt", attempt);
-      if (caught.length === 0 && attempt.success) caught = bestCatch(player, session.tool);
+      if (caught.length === 0 && attempt.success) caught = rescuedCatch(player, session.tool, variant.bonus);
       // A vessel's bait goes with every attempt, caught or not (Wiki: Raw karambwan).
       session.tool.vessel?.useBait(player);
       if (caught.length === 0) {
@@ -1319,6 +1335,7 @@ module.exports = {
   rollInterval,
   pikeInterval,
   rollCatch,
+  rescuedCatch,
   rollTable,
   findTool,
   catchInterval,

@@ -293,7 +293,7 @@ function inClanHub(player) {
 
 /** Always shown, as the bots' is on the same slot; recruitClanMember says where it works. */
 function showRecruitOption(player) {
-  if (player.isPlayerBot?.() !== true) player.getPacketSender().sendPlayerOption(RECRUIT_OPTION_SLOT, "Recruit", false);
+  player.getPacketSender().sendPlayerOption(RECRUIT_OPTION_SLOT, "Recruit", false);
 }
 
 function wearsVexillum(player) {
@@ -359,7 +359,7 @@ function recruitClanMember(player, target) {
 
 function recruit(event) {
   const { player, target, option } = event;
-  if (option !== RECRUIT_OPTION_SLOT || !target || target.isPlayerBot?.() === true) return;
+  if (option !== RECRUIT_OPTION_SLOT || !target) return;
   event.handled = true;
   if (Formation.isForming(player)) Formation.invite(player, target);
   else if (!Core.clanOf(player) && inClanHub(player)) player.sendMessage("Talk to the Clerk to form a clan first.");

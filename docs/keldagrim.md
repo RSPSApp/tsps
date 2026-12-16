@@ -62,6 +62,8 @@ Ours (no source covers them):
   Talk-to of a giver or at logout. The Wiki fails a task left before it is accepted.
 - Running out of time is silent: the giver keeps the task, tells the player at the next Talk-to
   and only then passes it on, as the Wiki's note says the giver changes once spoken to.
+- Time that runs out during the hand-in's conversation fails the task too, with nothing taken: the
+  Wiki asks for the items in time, and they change hands at the reward.
 - Logging out fails an accepted task the same way and counts an open offer as declined; a login
   after a crash does the same. The Wiki lists logging out and says no more.
 - A giver whose Talk-to a quest holds (Santiri and Saro in The Giant Dwarf, the rowdy dwarf in

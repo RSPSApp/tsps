@@ -8,6 +8,7 @@ import { Mobile } from "../../../../entity/impl/Mobile";
 import { Animation } from "../../../../model/Animation";
 import { Graphic } from "../../../../model/Graphic";
 import { GraphicHeight } from "../../../../model/GraphicHeight";
+import type { Location } from "../../../../model/Location";
 import { Projectile } from "../../../../model/Projectile";
 import { CrossFloor } from "../../../../CrossFloor";
 import { Sound } from "../../../../Sound";
@@ -212,12 +213,13 @@ export class RangedCombatMethod extends CombatMethod {
             const flightTicks = Math.max(1, ...hitDelays);
             const landing = { attacker: character, target, location: target.getLocation().clone() };
             PluginManager.emitCustomEvent("ranged:ammo-drop-location", landing);
-            RangedCombatMethod.pendingShots.set(character, { pos: landing.location.clone(), amount: arrows, flightTicks });
+            const ordinaryTarget = character.isSpecialActivated() ? undefined : target;
+            RangedCombatMethod.pendingShots.set(character, { pos: landing.location.clone(), amount: arrows, flightTicks, ordinaryTarget });
         }
     }
 
     /** The shot start() fired, paid once the swing's hits are rolled. */
-    private static readonly pendingShots = new WeakMap<Mobile, { pos: any; amount: number; flightTicks: number }>();
+    private static readonly pendingShots = new WeakMap<Mobile, { pos: Location; amount: number; flightTicks: number; ordinaryTarget?: Mobile }>();
 
     finished(character: Mobile, target: Mobile) {
         super.finished(character, target);
@@ -234,7 +236,7 @@ export class RangedCombatMethod extends CombatMethod {
         const shot = RangedCombatMethod.pendingShots.get(character);
         if (!shot) return;
         RangedCombatMethod.pendingShots.delete(character);
-        if (character.isPlayer()) CombatFactory.decrementAmmo(character.getAsPlayer(), shot.pos, shot.amount, shot.flightTicks);
+        if (character.isPlayer()) CombatFactory.decrementAmmo(character.getAsPlayer(), shot.pos, shot.amount, shot.flightTicks, shot.ordinaryTarget);
     }
 
     /**

@@ -206,7 +206,7 @@ export class MagicCombatMethod extends CombatMethod {
         if (landingCycle != null) {
             for (const hit of hits.concat(multiCombatHits)) MagicCombatMethod.queueAncientImpact(hit, landingCycle);
         }
-        MagicCombatMethod.payBaseExperience(character, spell, hits[0].isAccurate());
+        MagicCombatMethod.payBaseExperience(character, target, spell, hits[0].isAccurate());
         MagicCombatMethod.sendBloodDrainLine(character, spell, hits.concat(multiCombatHits));
         if (multiCombatHits.length > 0) {
             return hits.concat(multiCombatHits);
@@ -312,11 +312,11 @@ export class MagicCombatMethod extends CombatMethod {
      * the splash value when the main target splashes (lower for the binding spells and Tele Block).
      * rewardExp adds the per-damage XP. Powered staves' built-in spells have none.
      */
-    private static payBaseExperience(character: Mobile, spell: CombatSpell, accurate: boolean): void {
+    private static payBaseExperience(character: Mobile, target: Mobile, spell: CombatSpell, accurate: boolean): void {
         if (!MagicCombatMethod.baseExperienceOwed.delete(character)) return;
         const experience = accurate ? spell.baseExperience() : spell.splashExperience();
         if (experience > 0) {
-            character.getAsPlayer().getSkillManager().addExperience(Skill.MAGIC, experience, true);
+            CombatFactory.awardCombatExperience(character.getAsPlayer(), target, Skill.MAGIC, experience);
         }
     }
 
@@ -343,7 +343,7 @@ export class MagicCombatMethod extends CombatMethod {
             return false;
         }
 
-        return character.getCombat().getCastSpell().canCast(character.getAsPlayer(), true);
+        return character.getCombat().getCastSpell().canCast(character.getAsPlayer(), true, target);
     }
 
     public canPursue(character: Mobile, target: Mobile): boolean {

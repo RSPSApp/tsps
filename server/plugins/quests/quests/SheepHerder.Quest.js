@@ -640,7 +640,6 @@ module.exports = function registerSheepHerderQuest(api) {
   }
 
   function handleZoneEnter({ player }) {
-    if (player?.isPlayerBot?.() === true) return;
     ensureSheep(player);
   }
 

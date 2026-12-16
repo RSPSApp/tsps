@@ -18,6 +18,7 @@ module.exports = function registerSaradominsBlessedSwordSpecialAttack(api) {
   api.registerCombatSpecial({
     id: "saradomins_blessed_sword",
     itemIds: [
+      ItemIdentifiers.SARAS_BLESSED_SWORD_FULL_,
       ItemIdentifiers.SARADOMINS_BLESSED_SWORD,
       ItemIdentifiers.SARADOMINS_BLESSED_SWORD_2,
     ],

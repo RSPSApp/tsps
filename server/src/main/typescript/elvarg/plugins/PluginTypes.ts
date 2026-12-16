@@ -12,6 +12,7 @@ import type { PlayerRights } from "../game/model/rights/PlayerRights";
 export interface PluginLoginPending {
   username: string;
   credentialName: string;
+  isNewLoginAccount: boolean;
   profile: import("../game/entity/impl/player/persistence/PlayerProfile").PlayerProfile;
   passwordHash: string;
   save: any | null;
@@ -59,8 +60,12 @@ export interface PluginPlayerLocationChangeEvent {
 export interface PluginPlayerLoginEvent {
   player: any;
   username: string;
-  /** True only when login created a player because no saved account exists (or no save for this profile). */
+  /** True when the selected character has no playable save for this profile. */
   isNewAccount?: boolean;
+  /** Primary credential name, even when the selected character is an alternate. */
+  accountName?: string;
+  /** No existing profile for the primary supplied credentials. */
+  isNewLoginAccount?: boolean;
   /** "main", or the world's own character chosen at login, such as "league" or "hardcore" (persistence/PlayerProfile). */
   profile?: string;
   /** True when the client resumed a dropped connection by itself rather than from the login screen. */
@@ -89,6 +94,7 @@ export type PluginSocialPacketEvent = {
     | { type: "chat_filter"; publicMode: number; privateMode: number; tradeMode: number }
     | { type: "report_abuse"; name: string; ruleId: number; mute: boolean }
     | { type: "chat"; text: string; messageType: "friends_chat" }
+    // As typed (cut to 80): "<" and ">" are not escaped, so escape them before showing the text.
     | { type: "public_chat"; text: string; autoChat: boolean };
 };
 
@@ -406,6 +412,8 @@ export interface PluginCanGainExperienceEvent {
   skill: any;
   experience: number;
   allow: boolean | null;
+  /** Only asked (SkillManager.canGainExperience): no gain follows, so a hook shows nothing for it. */
+  preview?: boolean;
   /**
    * Multiplies the gain after the world's rate (1 leaves it alone); a hook that sets a rate
    * multiplies what it finds, so several stack. A league profile's rate lives here.
@@ -1061,7 +1069,7 @@ export interface PluginRangedAmmoResolver {
 export interface PluginRangedAmmoHandler {
   checkAmmo(player: any, amountRequired: number, silent?: boolean): boolean | null;
   /** `delayTicks`: the shot's flight time; floor drops and the count apply as it lands. */
-  decrementAmmo(player: any, pos: any, amount: number, delayTicks?: number): boolean;
+  decrementAmmo(player: any, pos: any, amount: number, delayTicks?: number, target?: any): boolean;
 }
 
 /** A container that can supply runes the inventory cannot, e.g. a rune pouch. */
@@ -1712,6 +1720,8 @@ export interface PluginCoreApi {
   Item: any;
   Flag: any;
   Appearance: any;
+  BotPlayerSession: any;
+  PlayerSave: any;
   Direction: any;
   Equipment: any;
   Bank: any;
@@ -1759,6 +1769,7 @@ export interface PluginCoreApi {
   encodeClanSettingsDelta: typeof import("../net/protocol/ClientProtocol").encodeClanSettingsDelta;
   encodeClanVar: typeof import("../net/protocol/ClientProtocol").encodeClanVar;
   MOBILE_CLIENT_ATTRIBUTE: typeof import("../net/protocol/ClientProtocol").MOBILE_CLIENT_ATTRIBUTE;
+  NATIVE_CLIENT_ATTRIBUTE: typeof import("../net/protocol/ClientProtocol").NATIVE_CLIENT_ATTRIBUTE;
   XPDROPS_ENABLED_ATTRIBUTE: typeof import("../net/protocol/ClientProtocol").XPDROPS_ENABLED_ATTRIBUTE;
   encodeGameframeBootstrap: typeof import("../net/protocol/ClientProtocol").encodeGameframeBootstrap;
   resolveGameframeRoot: typeof import("../net/protocol/ClientProtocol").resolveGameframeRoot;
@@ -1769,6 +1780,8 @@ export interface PluginCoreApi {
   PolygonalBoundary: any;
   Area: any;
   ServerPerf: any;
+  /** The world's areas (multi-combat, Wilderness...): what areaManager().inMulti and the rest read. */
+  AreaManager: any;
   /** The ::pluginperf data: per-plugin hook and area timings, collected only while enabled. */
   PluginPerf: {
     snapshot(limit?: number): any[];
@@ -1854,6 +1867,9 @@ export interface PluginCoreApi {
   /** The parked owner left the world: release the controlled player and close the owner's connection. */
   endPlayerControl: (controlled: any) => boolean;
   dispatchClientMessages: (player: any, messages: any[]) => boolean;
+  /** Gives a server bot a client input queue, so client messages can drive it (the player SDK). */
+  attachBotInput: (player: any) => boolean;
+  dispatchClientMessagesNow: (player: any, messages: any[]) => boolean;
   connectHeadlessClient: (username: string, password: string) => Promise<{ player?: any; error?: string }>;
   CachePipeline: typeof import("../game/cache/CachePipeline").CachePipeline;
   CacheIndexDat2: typeof import("../game/cache/codec/rs/cache/CacheIndex").CacheIndexDat2;

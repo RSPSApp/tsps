@@ -57,6 +57,7 @@ const clickHost = {
     serverList: [{ ownerUsername: "toby" }],
     canvasWidth: 800,
     canvasHeight: 600,
+    safeInsets: { top: 0, right: 0, bottom: 0, left: 0 },
     contentScale: 1,
     layoutConfig: { isTouch: false, minTouchTarget: 44 },
     fontPlain12: { measure: (text: string) => text.length * 6 },

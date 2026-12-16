@@ -1,0 +1,147 @@
+---
+name: tsps-bot-scripts-mcp
+description: Create, test, deploy and stop TSPS bot scripts and bot plans with the agent MCP, without restarting the server for each change. Use when asked to write, try, run, tune or deploy a bot script or plan.
+---
+
+# Bot scripts over the agent MCP
+
+Read [server/docs/agents/bot-scripts.md](../../../server/docs/agents/bot-scripts.md) first for the
+rules (SDK only, when to extend it, the guide's worked example). This skill is the working loop.
+
+**The principle: one script = one player's brain.** A script reads anything but acts only on the
+player it runs on; its own-player actions on another player throw. `sdk` is exactly what a client sees and does (there is no `sdk.server`); `sdk.plan` and `sdk.admin` throw for a script. Coordinate bots through shared
+data and let each act on its own turn. Every script must also work on your own (non-bot) player.
+Read the principle in the guide before writing one. A plan talks to a running script by changing its arguments (`bot_plan params`, `update` with `applyToRuns`): a script with `onParams`/`liveParams` takes them mid-run, any other restarts (`restart: true` forces it). **Insider knowledge** (a fact only the server knows) is never an `sdk` read: the plan works it out and passes it to the script as a parameter (updated live with `bot_plan params`; `onParams`/`liveParams`) or says it in chat; extend `sdk.plan` if it cannot yet. A script has no `setup` field: a new bot's
+starting account is a `default-<script_id>` plan (see the guide's checklist), and deployment is only
+ever a plan or `sdk.plan`.
+
+**The agent MCP can run any plan, not just a solo one** (`run_plan`: several bots, saved or minigame plans). Several bots often test better than one, so test with the plan that matches the real use.
+
+**The boundary** (guide: "Where does it go?"): a script (JS) is one player's reactive behaviour; a plan is JSON only (rows, variables, a trigger
+that `uses` `fill-areas` with `args`, a category), one file in `plugins/bots/plans`; `sdk.plan` runs plans; `sdk.*` and `actions.*` are all scripts call. Never plan logic in a script, never JS beside a plan. Reuse or parameterise an existing script before writing
+one; extend the SDK only when composing existing calls cannot do it, and only backward compatibly. When a plan cannot say what you need (about other bots), extend `sdk.plan` with a general optional argument other plans could use (old plan JSON unchanged without it, a test over a fake world), never a script.
+
+**Test the whole plan, not one bot at a time.** `run_plan { plan: { id, rows: [...], trigger? } }` runs a plan you write inline, saves
+nothing and runs as `run-<id>-<n>`; change its script parameters live with `bot_plan { op: "params", id: "run-<id>-<n>", params }`,
+`interject` on any of its bots, stop it with `bot_plan { op: "stop" }`; when it is right, `save_plan { run: "run-<id>-<n>", id }` keeps it.
+
+**Try a script without a file or a restart: draft scripts.** `define_script { id, name?, params?, code }` registers an in-memory `run`
+script (an async function body like `execute_code`'s: `sdk, actions, log, params, state`), which a plan row, inline or `rows`, can name like any
+script. Define the same id again to change it live: the bots running it start again with the new code, and `bot_plan { op: "params" }` changes the
+plan live as before. It shows in `list_scripts` with `draft: true`, is gone after a restart, and `save_plan` refuses a plan that uses one. When it
+works, write it as a script file in `plugins/bots/bot-scripts` (a draft is a test vehicle, not a way to ship); `remove_script { id }` drops it.
+`execute_code` stays the direct probe on one player.
+
+The rule, short: a bot script uses only `sdk.*` and `actions.*` (never `sdk.plan`, `sdk.admin`), and it is the only
+place the bot's behaviour lives. Do not add a brain, hook, bot check, bot spawn or bot exemption to
+the content the bot plays (minigame, quest, skill); the bot enters and plays it like a player. If
+the SDK cannot see or do what a player can, extend the SDK.
+Use your own worktree's server and ports (`scripts/wt ls`); never another worktree's.
+
+## Start
+
+```bash
+cd server && AGENT_MCP=1 node ../scripts/run-with-env.mjs - ./dist/Server.js > /tmp/server.log 2>&1 &
+# wait for "[world-admin] listening", then ~15 s more; then from the repo root:
+scripts/agents/mcp --list
+scripts/agents/mcp login '{"username":"t1","password":"pw12345"}'
+```
+
+Restart the server after every change to a script file or to `plugins/player-sdk`; code you pass to
+`execute_code` needs no restart.
+
+## The loop
+
+1. `list_scripts` to see what exists; reuse before writing.
+2. Put a test account in the scenario with one account setup: `login { username, password, setup }`
+   or `run_plan { players: [player], setup }` (any online player: location, skills, boosts, items, worn
+   items, bank, quests, varbits, attributes ...; see testing.md). `command` (`::tele`, `::item`)
+   is fine for what a setup does not cover. To watch, log in to that name in your own client and
+   skip `login`/`logout`: every tool acts on your player.
+3. `execute_code { player, code, params }`: the body of a `run` script (`sdk`, `bot`, `log`,
+   `params`, `state`). Poll with `execution_status` and `observe` (a second `execute_code` replaces
+   the running one), and take screenshots for what the code cannot read.
+4. When it works: move it into `plugins/bots/bot-scripts/<Name>Script.plugin.js`, restart,
+   `list_scripts`, `run_plan { player, script, params }`.
+5. `run_plan { script, params, count: 1, location, setup? }`, watch `list_bots { filter }`.
+   Every run is a plan's: it makes an automatic plan (in `list_bot_plans`; `bot_plan { op: "stop" }` ends it).
+   Change a running run's parameters live with `bot_plan { op: "params", id: <run name>, params }` (rows or bots to narrow it), `run_plan { players, setup }`;
+   `hold_bot` / `release_bot` pause and resume. Online players (yours too): `run_plan { players }` (one solo run each). Every script has a solo plan
+   `<script>_solo` (a plan of one bot): `run_plan { id: "roam_solo", players: ["you"] }` runs it on one player;
+   a plan of several bots refuses `players`. Only plans have a `category`; never call a plan a script.
+   Make one script wait for a trigger: `run_plan { script, trigger, ask? }` (`op: "triggers"` lists them).
+6. Plans: `save_plan { plan }` (1-12 rows, `$variables`), `bot_plan { op: "preview", id,
+   location, variables }` to see what it would log in, then `deploy` (a run: a copy `<id>_1`; several run side by side); `stop` logs a run's bots out (`stop_all`: every run);
+   `list_bot_plans` shows plans and their runs; `bot_plan { op: "get" }` shows every row's
+   script parameters.
+   When bots should come on their own (a real player waiting for a game), give the plan a
+   `trigger: { id, ask? }` (`bot_plan { op: "triggers" }` lists them); `deploy` then waits for it (or `trigger: "now"` logs in at once). `stop` ends it. Trigger logic lives in the plan and `plugins/bots/plans/triggers/`,
+   **never in the script** (it must run the same on an existing player; a script never gets `sdk.plan`)
+   and **never in a content plugin** (deployment lives only in plans and `sdk.plan`). Reference: [bot-deployment.md](../../../server/docs/agents/bot-deployment.md).
+7. Clean up: `remove_bot`, `bot_plan stop`, `logout`, and stop your server.
+
+## Tell the person how to watch
+
+Never start a game client: everything works headless. Do tell the person they can watch and steer
+the player live from their own client (`yarn start`, the worktree's client URL). A player you made
+with `login`: give its username and password, `logout` it before they log in (one login per
+account), then keep driving the name without `login`. An existing player: give just the username.
+Bots: the host panel's Bots section, Running, Watch. Details: `docs/agents/testing.md`.
+
+## Iterate fast: patch a run while it is going
+
+A long fight or loop is not a blocking call. Verified live over the agent MCP:
+
+1. Start it with a short wait: `execute_code { player, code, waitSeconds: 1 }` returns at once with
+   `status: "running"` and the run carries on (the default wait blocks you until it ends).
+2. Watch it: `execution_status { player }` returns the run's status and its recent `log(...)` lines
+   while it runs. Log the moments that matter (hp, boss hp, prayer, a decision) every N ticks, and
+   always when something is hit; only the recent lines are kept, so do not log every tick.
+3. When it goes wrong, do not wait for the end: `stop_execution { player }`, or just send the
+   fixed code with another `execute_code` (a new run for the same player replaces the running one).
+   The game state stays as it is (position, fight, hp, prayers, items), so the fix continues from
+   there. Only the script's own variables are lost: pass what must carry over in `params`, or keep
+   it in `state` (kept between runs).
+4. `interject` runs one action inside a running script without replacing it ("eat now").
+5. Draft scripts (`define_script`) are for bots in a plan; redefining one restarts its bots with a
+   fresh script state, so for a fight on one player patching with `execute_code` is quicker.
+6. Starting point: one `run_plan { players: [name], script, setup }` puts a player back to a known
+   state (gear, stats, position) in one call; keep that setup JSON in a file and reuse it for every retry.
+   Never wait on a whole run to see one decision: shorten it (`params.ticks`) and read the log.
+
+Setup notes: list a non-stackable item once per slot (`["Shark", "Shark", ...]`; an amount above 1 on one
+fails with "does not stack"); a stackable takes its amount in every form (`["Dragon arrow", 3000]`,
+`{ item, amount }`, `ensure`, and under `equipment` for worn ammo). In `execute_code`, `sdk.admin.setup(target, setup)`
+takes a handle (`sdk.self()`) or an online player's name, and it does not throw: it returns
+`{ ok, applied }` or `{ ok: false, error }`, so read `ok` (a setup that failed changes nothing and says nothing
+otherwise). `appearance: { gender, kits, colors }` changes the character's looks (the base body parts, not
+worn items). `godmode` in a setup is for testing only; a test that must prove a script survives sets every mode to false.
+To try one phase of a fight, set the boss's hitpoints: `::sethp <hp> [npc index or name]` (through `command`) or
+`sdk.admin.setNpcHitpoints(npcIndex, hp)` in `execute_code`.
+
+## Pitfalls
+
+- `execute_code` on a bot replaces its running script; poll with `list_bots`/`observe`, not another
+  `execute_code`. A script's log lines disappear when it ends: read `execution_status` before then.
+- `execute_code` and `run_plan` have `sdk.admin.*` on any player (a sandboxed run does not):
+  `sdk.admin.setup(sdk.admin.self(), { skills: { fishing: 40 } })` changes the account as
+  a `run_plan` setup does.
+- Searches of nearby objects/NPCs are per plane: a bot upstairs sees nothing on the ground floor.
+- Loc options are not per player: an object you already used still shows its option, so a script
+  must remember what it did.
+- Bank withdraw/deposit X: the click comes first, then the amount (the SDK does this).
+- Number params are whole numbers only. Toll gates and dig lairs make `walkTo` fail: set the route
+  up, or use another entry.
+- Random behaviour makes tests flaky: assert sets of acceptable outcomes.
+
+## Before you push
+
+```bash
+node --test tests/bot-scripts-sdk-only.test.cjs tests/player-sdk-api.test.cjs tests/player-sdk-scripts.test.cjs
+```
+
+and say in the PR which MCP calls you ran and what you saw.
+
+## Do not reach for the briefing
+
+**The briefing is the last resort, not a convenience.** A new script declares no `briefing` unless it needs a fact no client could ever see (today only the plan's bot roster, the owner's whereabouts and a minigame instance). Before adding a field ask *"could the script read this from `sdk`, or remember it from what it saw (chat, shouts, hitsplats, nearby locs)?"*; if yes, do that instead. Mahogany Homes, Nex and Sailing once had briefing fields and now read the game as a player does. A field is added only with a registered reason (`FIELDS`), and a reviewer should reject one that is a convenience.

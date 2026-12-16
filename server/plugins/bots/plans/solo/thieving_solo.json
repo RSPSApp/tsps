@@ -1,0 +1,18 @@
+{
+  "id": "thieving_solo",
+  "name": "Pickpocketing solo",
+  "description": "One bot on Pickpocketing: it runs on a new bot, on you or on another player.",
+  "category": "skilling",
+  "requires": {
+    "scripts": [
+      "thieving"
+    ]
+  },
+  "rows": [
+    {
+      "script": "thieving",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

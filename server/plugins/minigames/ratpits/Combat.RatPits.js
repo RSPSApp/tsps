@@ -91,6 +91,65 @@ function createFight(pit, participants) {
     cats[index].target = { ...rat, hp: rat.hitpoints };
   }
 
+  function buildResult(reasonOverride = null) {
+    const reached = cats.map((cat) => cat.kills >= pit.targetKills);
+    const out = cats.map((cat) => cat.outcome);
+    let winner = null;
+    let draw = false;
+    let reason = reasonOverride ?? "";
+    if (reasonOverride) {
+      if (out.every(Boolean)) draw = true;
+      else if (out[0]) winner = 1;
+      else if (out[1]) winner = 0;
+      else if (cats[0].kills > cats[1].kills) winner = 0;
+      else if (cats[1].kills > cats[0].kills) winner = 1;
+      else draw = true;
+    } else if (out.every(Boolean)) {
+      draw = true;
+      reason = "both cats lost";
+    } else if (out[0]) {
+      winner = 1;
+      reason = `cat ${out[0]}`;
+    } else if (out[1]) {
+      winner = 0;
+      reason = `cat ${out[1]}`;
+    } else if (reached[0] && reached[1]) {
+      draw = true;
+      reason = "both reached target";
+    } else if (reached[0]) {
+      winner = 0;
+      reason = "target";
+    } else if (reached[1]) {
+      winner = 1;
+      reason = "target";
+    } else if (cats[0].kills > cats[1].kills) {
+      winner = 0;
+      reason = "time";
+    } else if (cats[1].kills > cats[0].kills) {
+      winner = 1;
+      reason = "time";
+    } else {
+      draw = true;
+      reason = "time";
+    }
+    return {
+      winner,
+      draw,
+      reason,
+      ticks,
+      scores: cats.map((cat) => cat.kills),
+      outcomes: out,
+      cats: cats.map((cat) => ({
+        stage: cat.stage,
+        strategy: cat.strategy.key,
+        kills: cat.kills,
+        outcome: cat.outcome,
+        hp: cat.hp,
+        maxHp: cat.maxHp,
+      })),
+    };
+  }
+
   function step() {
     const events = [];
     if (finished) return { done: true, result, events, cats, ticks };
@@ -138,60 +197,31 @@ function createFight(pit, participants) {
     const out = cats.map((cat) => cat.outcome);
     if (reached.some(Boolean) || out.some(Boolean) || ticks >= Common.MATCH_TICKS) {
       finished = true;
-      let winner = null;
-      let draw = false;
-      let reason = "";
-      if (out.every(Boolean)) {
-        draw = true;
-        reason = "both cats lost";
-      } else if (out[0]) {
-        winner = 1;
-        reason = `cat ${out[0]}`;
-      } else if (out[1]) {
-        winner = 0;
-        reason = `cat ${out[1]}`;
-      } else if (reached[0] && reached[1]) {
-        draw = true;
-        reason = "both reached target";
-      } else if (reached[0]) {
-        winner = 0;
-        reason = "target";
-      } else if (reached[1]) {
-        winner = 1;
-        reason = "target";
-      } else if (cats[0].kills > cats[1].kills) {
-        winner = 0;
-        reason = "time";
-      } else if (cats[1].kills > cats[0].kills) {
-        winner = 1;
-        reason = "time";
-      } else {
-        draw = true;
-        reason = "time";
-      }
-      result = {
-        winner,
-        draw,
-        reason,
-        ticks,
-        scores: cats.map((cat) => cat.kills),
-        outcomes: cats.map((cat) => cat.outcome),
-        cats: cats.map((cat) => ({
-          stage: cat.stage,
-          strategy: cat.strategy.key,
-          kills: cat.kills,
-          outcome: cat.outcome,
-          hp: cat.hp,
-          maxHp: cat.maxHp,
-        })),
-      };
+      result = buildResult();
     }
+    return { done: finished, result, events, cats, ticks };
+  }
+
+  /** A follower vanishing or player leaving mid-fight abandons (as a flee): the other side wins. */
+  function abandon(indices, reason = "cat left") {
+    const events = [];
+    if (finished) return { done: true, result, events, cats, ticks };
+    for (const index of new Set(indices)) {
+      const cat = cats[index];
+      if (!cat || cat.outcome) continue;
+      cat.outcome = "fled";
+      events.push({ type: "fled", index });
+    }
+    if (events.length === 0) return { done: finished, result, events, cats, ticks };
+    finished = true;
+    result = buildResult(reason);
     return { done: finished, result, events, cats, ticks };
   }
 
   return {
     cats,
     step,
+    abandon,
     get ticks() { return ticks; },
     get finished() { return finished; },
     get result() { return result; },

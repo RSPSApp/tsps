@@ -17,7 +17,7 @@ const Match = require("./ratpits/Match.RatPits");
 
 module.exports = {
   name: "RatPits",
-  description: "Adds the Rat Pits entry rules, entrance gates, challenge lobby and cat tactics.",
+  description: "Adds the Rat Pits entry rules, entrance gates, challenge lobby, cat tactics, wagering and matches.",
   members: true,
   register(api) {
     Common.init(api);

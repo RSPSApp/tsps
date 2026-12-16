@@ -51,8 +51,8 @@ function actor(t, name, { x = 2650, y = 9640, z = 0, stage = 7, coins = 1000, ca
     messages.push(String(message));
     return p.getPacketSender();
   });
-  const packets = { strings: [], interfaces: [], removals: [] };
-  for (const [name, bucket] of [["sendInterface", "interfaces"], ["sendInterfaceRemoval", "removals"]]) {
+  const packets = { strings: [], interfaces: [], removals: [], jingles: [] };
+  for (const [name, bucket] of [["sendInterface", "interfaces"], ["sendInterfaceRemoval", "removals"], ["sendJingle", "jingles"]]) {
     const original = p.getPacketSender()[name].bind(p.getPacketSender());
     t.mock.method(p.getPacketSender(), name, (...args) => {
       packets[bucket].push(args);
@@ -454,4 +454,124 @@ test("closing the wager screen or declining cancels the session without charging
   assert.ok(c.messages.includes(Common.MESSAGES.challengeCancelled));
   assert.equal(c.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 500);
   assert.equal(d.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 500);
+});
+
+
+test("the match itself announces kills and results with jingles when no feedback listener handles them", async (t) => {
+  const a = actor(t, "ratpits-fallback-a", { coins: 1000 });
+  const b = actor(t, "ratpits-fallback-b", { coins: 1000 });
+  const session = await challengePair(t, a, b);
+  const { betting, confirm, bettingComponents: bc, confirmComponents: cc } = ids();
+  click(a.p, betting, bc.accept);
+  click(a.p, confirm, cc.yes);
+  click(b.p, betting, bc.accept);
+  click(b.p, confirm, cc.yes);
+  assert.equal(session.phase, "fight");
+
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", (name, payload) => {
+    if (name === "ratpits:kill" || name === "ratpits:match-ended") return;
+    return emit(name, payload);
+  });
+  Combat.setRandomSource(() => 0);
+  session.fight.cats[1].attack = 0;
+  for (let i = 0; i < 40 && session.phase === "fight"; i++) core.TaskManager.process();
+  assert.equal(session.phase, "ended");
+  assert.equal(session.fight.result.winner, 0);
+  assert.ok(a.messages.includes(Common.MESSAGES.yourCatScores));
+  assert.ok(b.messages.includes(Common.MESSAGES.opponentCatScores));
+  assert.ok(a.messages.includes(Common.MESSAGES.victory(200)));
+  assert.ok(b.messages.includes(Common.MESSAGES.loss(100)));
+  assert.deepEqual(a.packets.jingles.map(([id]) => id), [Common.JINGLE_WIN]);
+  assert.deepEqual(b.packets.jingles.map(([id]) => id), [Common.JINGLE_LOSS]);
+  Combat.setRandomSource(null);
+});
+
+test("a full inventory drops the winner's pot on the ground instead of losing it", async (t) => {
+  const a = actor(t, "ratpits-fullinv-a", { coins: 100 });
+  const b = actor(t, "ratpits-fullinv-b", { coins: 100 });
+  const session = await challengePair(t, a, b);
+  const { betting, confirm, bettingComponents: bc, confirmComponents: cc } = ids();
+  click(a.p, betting, bc.accept);
+  click(a.p, confirm, cc.yes);
+  click(b.p, betting, bc.accept);
+  click(b.p, confirm, cc.yes);
+  assert.equal(session.phase, "fight");
+  for (let slot = 0; slot < 28; slot++) a.p.getInventory().setItem(slot, new core.Item(core.ItemIdentifiers.BONES, 1));
+  const cleanup = () => {
+    for (const item of [...core.World.getItems()]) {
+      if ((item.getOwner?.() === a.p.getUsername() || item.getOwner?.() === b.p.getUsername())
+          && core.World.getItems().includes(item)) core.ItemOnGroundManager.deregister(item);
+    }
+  };
+  t.after(cleanup);
+  Combat.setRandomSource(() => 0);
+  session.fight.cats[1].attack = 0;
+  for (let i = 0; i < 40 && session.phase === "fight"; i++) core.TaskManager.process();
+  assert.equal(session.phase, "ended");
+  assert.equal(session.fight.result.winner, 0);
+  assert.equal(session.settlement.payouts.get(a.p), 200);
+  assert.equal(a.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 0, "inventory was full");
+  const drops = core.World.getItems().filter((item) => item.getOwner?.() === a.p.getUsername()
+    && item.getItem().getId() === core.ItemIdentifiers.COINS);
+  assert.equal(drops.length, 1);
+  assert.equal(drops[0].getItem().getAmount(), 200);
+  assert.ok(drops[0].getPosition().equals(a.p.getLocation()));
+  cleanup();
+  Combat.setRandomSource(null);
+});
+
+test("leaving mid-fight forfeits the leaver's stake to the opponent", async (t) => {
+  const a = actor(t, "ratpits-forfeit-a", { coins: 1000 });
+  const b = actor(t, "ratpits-forfeit-b", { coins: 1000 });
+  const session = await challengePair(t, a, b);
+  const { betting, confirm, bettingComponents: bc, confirmComponents: cc } = ids();
+  click(a.p, betting, bc.accept);
+  click(a.p, confirm, cc.yes);
+  click(b.p, betting, bc.accept);
+  click(b.p, confirm, cc.yes);
+  assert.equal(session.phase, "fight");
+  assert.equal(a.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 900);
+  assert.equal(b.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 900);
+
+  a.p.setRegistered(false);
+  PM.emitPlayerLogout({ player: a.p, username: a.p.getUsername() });
+  assert.equal(session.phase, "ended");
+  assert.equal(session.fight.result.winner, 1);
+  assert.equal(session.fight.result.reason, "player left");
+  assert.equal(a.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 900);
+  assert.equal(b.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1100);
+  assert.equal(session.settlement.payouts.get(b.p), 200);
+  a.p.setRegistered(true);
+});
+
+test("a follower that grows into a new NPC in place keeps fighting for its owner", async (t) => {
+  const a = actor(t, "ratpits-growswap-a", { coins: 1000 });
+  const b = actor(t, "ratpits-growswap-b", { coins: 1000 });
+  const session = await challengePair(t, a, b);
+  const { betting, confirm, bettingComponents: bc, confirmComponents: cc } = ids();
+  click(a.p, betting, bc.accept);
+  click(a.p, confirm, cc.yes);
+  click(b.p, betting, bc.accept);
+  click(b.p, confirm, cc.yes);
+  assert.equal(session.phase, "fight");
+  const original = a.p.getAttribute("pets:current");
+  assert.equal(original.getId(), 5591);
+
+  const growth = { player: a.p, minutes: 180, advanced: false };
+  PM.emitCustomEvent("pets:rat-pits-advance-growth", growth);
+  assert.equal(growth.advanced, true);
+  const replacement = a.p.getAttribute("pets:current");
+  assert.notEqual(replacement, original);
+  assert.equal(replacement.getId(), 1619);
+
+  Combat.setRandomSource(() => 0);
+  session.fight.cats[1].attack = 0;
+  for (let i = 0; i < 40 && session.phase === "fight"; i++) core.TaskManager.process();
+  assert.equal(session.phase, "ended");
+  assert.equal(session.fight.result.winner, 0);
+  assert.equal(session.fight.result.reason, "target");
+  assert.equal(a.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1100);
+  assert.equal(b.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 900);
+  Combat.setRandomSource(null);
 });

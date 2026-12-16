@@ -193,6 +193,11 @@ function handleClick(event) {
 }
 
 /** Takes both matching wagers once. Returns false without taking anything if either cannot pay. */
+function persist(player) {
+  if (!player) return;
+  api?.emitCustomEvent?.("persistence:save", { player, reason: "rat-pits-settlement" });
+}
+
 function escrow(session) {
   if (session.escrowed) return false;
   const coins = core.ItemIdentifiers.COINS;
@@ -215,16 +220,41 @@ function escrow(session) {
   }
   session.escrowed = true;
   session.escrow = new Map(session.players.map((player) => [player, bet]));
+  for (const player of session.players) persist(player);
   return true;
+}
+
+/** Coins go to the inventory as far as they fit (stack included); overflow is dropped under the player. */
+function payCoins(player, amount) {
+  const total = Math.max(0, Math.trunc(Number(amount) || 0));
+  if (!player || total <= 0) return 0;
+  const coins = core.ItemIdentifiers.COINS;
+  const inventory = player.getInventory?.();
+  let fits = 0;
+  if (inventory) {
+    const requested = new core.Item(coins, total);
+    fits = Math.max(0, Math.min(total, Number(inventory.getAddableAmount?.(requested)) || 0));
+    if (fits > 0) {
+      const before = inventory.getAmount(coins);
+      inventory.add(new core.Item(coins, fits), true);
+      fits = Math.max(0, inventory.getAmount(coins) - before);
+    }
+  }
+  const rest = total - fits;
+  if (rest > 0) {
+    const at = player.getLocation?.();
+    if (at) core.ItemOnGroundManager.registerLocation(player, new core.Item(coins, rest), at.clone());
+  }
+  return fits + rest;
 }
 
 function refundStake(session, player) {
   const amount = session.escrow?.get(player);
   if (!amount) return 0;
   session.escrow.delete(player);
-  if (player?.isRegistered?.() !== false && player.getInventory) {
-    player.getInventory().adds(core.ItemIdentifiers.COINS, amount);
-  }
+  // Always return the stake, even while logout/removal has already cleared
+  // isRegistered(); the logout save runs after these hooks.
+  if (player) payCoins(player, amount);
   return amount;
 }
 
@@ -246,23 +276,28 @@ function settle(session, result) {
     const winner = session.players[result.winner];
     const pot = [...session.escrow.values()].reduce((sum, amount) => sum + amount, 0);
     session.escrow.clear();
-    if (winner?.isRegistered?.() !== false && winner.getInventory) {
-      winner.getInventory().adds(core.ItemIdentifiers.COINS, pot);
-    }
+    if (winner) payCoins(winner, pot);
     payouts.set(winner, pot);
   } else {
     for (const player of session.players) payouts.set(player, refundStake(session, player));
   }
   session.settlement = { winner: result?.winner ?? null, draw: result?.draw === true, payouts };
+  for (const player of session.players) persist(player);
   return session.settlement;
 }
 
 /** Refund anything still held when a session is cancelled before settlement. */
 function refundAll(session) {
-  if (!session.escrowed || session.settled) return;
+  if (session.settled) return session.settlement ?? null;
   session.settled = true;
-  for (const player of session.players) refundStake(session, player);
-  session.escrow?.clear();
+  const payouts = new Map(session.players.map((player) => [player, 0]));
+  if (session.escrowed) {
+    for (const player of session.players) payouts.set(player, refundStake(session, player));
+    session.escrow?.clear();
+    for (const player of session.players) persist(player);
+  }
+  session.settlement = { winner: null, draw: true, reason: "cancelled", payouts };
+  return session.settlement;
 }
 
 function attach(pluginApi, hooks = {}) {

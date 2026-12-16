@@ -29,7 +29,7 @@ function cancelSession(session, byPlayer = null, { notify = true } = {}) {
   const wasFighting = session.phase === "fight";
   session.phase = "ended";
   stopTask(session);
-  Betting.refundAll(session);
+  const settlement = Betting.refundAll(session);
   for (const player of session.players) {
     if (sessions.get(player) === session) sessions.delete(player);
   }
@@ -44,7 +44,7 @@ function cancelSession(session, byPlayer = null, { notify = true } = {}) {
       draw: true,
       reason: "cancelled",
       result: null,
-      settlement: session.settlement ?? { winner: null, draw: true, payouts: new Map() },
+      settlement: settlement ?? session.settlement ?? { winner: null, draw: true, payouts: new Map() },
       scores: session.fight?.cats?.map((cat) => cat.kills) ?? [0, 0],
       lostCats: [...session.lostCats],
     });
@@ -93,6 +93,25 @@ function startSession(data) {
   return true;
 }
 
+/**
+ * The player must still be followed by the same pet. Pets swaps the follower NPC
+ * instance in place when a cat grows or turns lazy; matching owner and colour and
+ * refreshing session.cats keeps that cat in the match instead of counting it as gone.
+ */
+function followingCat(session, player) {
+  const expected = session.cats.get(player);
+  const current = Common.followerCat(player);
+  if (!expected || !current?.npc) return null;
+  if (current.npc.isRegistered?.() !== true || current.npc.getOwner?.() !== player) return null;
+  if (expected.colour !== undefined && current.colour !== expected.colour) return null;
+  if (session.cats.get(player) !== current) session.cats.set(player, current);
+  return current;
+}
+
+function catStillPresent(session, player) {
+  return followingCat(session, player) !== null;
+}
+
 function canFight(session) {
   if (!session || session.phase !== "betting") return false;
   const [a, b] = session.players;
@@ -102,6 +121,7 @@ function canFight(session) {
   for (const player of session.players) {
     const eligibility = Common.catEligibility(player, session.pit);
     if (!eligibility.ok) return false;
+    if (!catStillPresent(session, player)) return false;
   }
   return true;
 }
@@ -138,7 +158,10 @@ function startFight(session) {
         this.stop();
         return;
       }
-      const tick = session.fight.step();
+      const missing = session.players
+        .map((player, index) => (catStillPresent(session, player) ? -1 : index))
+        .filter((index) => index >= 0);
+      const tick = missing.length ? session.fight.abandon(missing) : session.fight.step();
       for (const event of tick.events) handleFightEvent(session, event);
       if (tick.done) {
         this.stop();
@@ -154,20 +177,28 @@ function handleFightEvent(session, event) {
   const player = session.players[event.index];
   const opponent = other(session, player);
   if (event.type === "kill") {
-    api.emitCustomEvent("ratpits:kill", {
+    const payload = {
       session,
       player,
       opponent,
       score: event.score,
       opponentScore: session.fight.cats[1 - event.index].kills,
-    });
+      handled: false,
+    };
+    api.emitCustomEvent("ratpits:kill", payload);
+    if (!payload.handled) {
+      if (player?.isRegistered?.()) player.sendMessage(Common.MESSAGES.yourCatScores);
+      if (opponent?.isRegistered?.()) opponent.sendMessage(Common.MESSAGES.opponentCatScores);
+    }
   } else if (event.type === "fled") {
     api.emitCustomEvent("ratpits:cat-fled", { session, player, opponent });
   } else if (event.type === "died") {
     const request = { player, killed: false };
     api.emitCustomEvent("pets:rat-pits-cat-died", request);
-    if (request.killed) session.lostCats.add(player);
-    if (player?.isRegistered?.()) player.sendMessage(Common.MESSAGES.catPassedAway);
+    if (request.killed) {
+      session.lostCats.add(player);
+      if (player?.isRegistered?.()) player.sendMessage(Common.MESSAGES.catPassedAway);
+    }
     api.emitCustomEvent("ratpits:cat-died", { session, player, opponent, killed: request.killed });
   }
 }
@@ -185,10 +216,30 @@ function awardGrowth(session, result) {
   }
 }
 
+function fallbackFeedback(session, result, settlement) {
+  if (result.draw) {
+    for (const player of session.players) {
+      if (player?.isRegistered?.()) player.sendMessage(Common.MESSAGES.draw);
+    }
+    return;
+  }
+  const winner = result.winner === 0 || result.winner === 1 ? session.players[result.winner] : null;
+  const loser = winner ? other(session, winner) : null;
+  const wonCoins = winner ? settlement?.payouts?.get(winner) ?? 0 : 0;
+  const lostCoins = loser ? session.bets?.get(loser) ?? 0 : 0;
+  for (const player of session.players) {
+    if (!player?.isRegistered?.()) continue;
+    const won = player === winner;
+    player.getPacketSender().sendJingle(won ? Common.JINGLE_WIN : Common.JINGLE_LOSS, 0);
+    player.sendMessage(won ? Common.MESSAGES.victory(wonCoins) : Common.MESSAGES.loss(lostCoins));
+  }
+}
+
 function finishMatch(session) {
   if (!session || session.phase !== "fight") return;
   const result = session.fight?.result;
   if (!result) return;
+  stopTask(session);
   session.phase = "ended";
   session.task = null;
   const settlement = Betting.settle(session, result);
@@ -210,8 +261,10 @@ function finishMatch(session) {
     settlement,
     scores: result.scores,
     lostCats: [...session.lostCats],
+    handled: false,
   };
   api.emitCustomEvent("ratpits:match-ended", payload);
+  if (!payload.handled) fallbackFeedback(session, result, settlement);
 }
 
 function attach(pluginApi) {
@@ -230,10 +283,29 @@ function sessionOf(player) {
   return sessions.get(player) ?? null;
 }
 
+function forfeitSession(session, player) {
+  if (!session || session.phase !== "fight" || !session.fight) return false;
+  const index = session.players.indexOf(player);
+  if (index < 0) return false;
+  const tick = session.fight.abandon([index], "player left");
+  for (const event of tick.events) handleFightEvent(session, event);
+  if (session.phase === "fight" && tick.done) finishMatch(session);
+  return true;
+}
+
 function cancelForPlayer(player, notify = true) {
   const session = sessions.get(player);
   if (!session) return false;
+  if (session.phase === "fight" && session.escrowed) return forfeitSession(session, player);
   return cancelSession(session, player, { notify });
+}
+
+function cancelAll(notify = false) {
+  let changed = false;
+  for (const session of new Set(sessions.values())) {
+    if (cancelSession(session, null, { notify })) changed = true;
+  }
+  return changed;
 }
 
 module.exports = {
@@ -243,10 +315,14 @@ module.exports = {
   finishMatch,
   cancelSession,
   cancelForPlayer,
+  cancelAll,
   sessionOf,
   _test: {
     sessions,
     canFight,
+    catStillPresent,
+    followingCat,
+    fallbackFeedback,
     awardGrowth,
   },
 };

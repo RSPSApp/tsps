@@ -26,7 +26,7 @@ async function main() {
     assert.equal(state.username, "", "a new account starts from an empty form");
     assert.equal(state.password, "");
     assert.equal(state.currentLoginField, 0, "typing starts in the username");
-    assert.deepEqual(responses(state), ["", "Enter your username & password.", "A new name makes a new account.", ""]);
+    assert.deepEqual(responses(state), ["Enter your username & password.", "A new name makes a new account.", "", ""]);
 
     (globalThis as any).self = globalThis;
     require.extensions[".glsl"] = (module, file) => { module.exports = readFileSync(file, "utf8"); };
@@ -40,11 +40,11 @@ async function main() {
     assert.equal(client.processLoginAction({ type: "new_user" }), "new_user");
     assert.equal(client.loginState.loginIndex, LoginIndex.LOGIN_FORM, "New User opens the login form");
     assert.equal(client.loginState.username, "");
-    assert.equal(client.loginState.response2, "A new name makes a new account.");
-    client.loginState.username = "Zezima";
-    client.loginState.loginIndex = LoginIndex.WELCOME;
+    assert.equal(client.loginState.response1, "A new name makes a new account.");
+    assert.equal(client.processLoginAction({ type: "cancel" }), "cancel");
+    assert.equal(client.loginState.loginIndex, LoginIndex.WELCOME);
     assert.equal(client.processLoginAction({ type: "existing_user" }), "existing_user");
-    assert.equal(client.loginState.username, "Zezima", "Existing User keeps the remembered name");
+    assert.equal(client.loginState.username, "Zezima", "Existing User keeps the remembered name, after New User too");
     assert.deepEqual(responses(client.loginState), ["", "Enter your username & password.", "", ""]);
 
     // Code 16, too many wrong passwords: live's first line, then live's own lines for waiting.

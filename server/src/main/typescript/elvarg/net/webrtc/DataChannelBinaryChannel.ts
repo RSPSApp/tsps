@@ -33,6 +33,12 @@ export class DataChannelBinaryChannel implements BinaryChannel {
       : "";
   }
 
+  /** The selected remote candidate's address, whatever its type: for a relay, the relay's. */
+  public get sourceAddress(): string {
+    const address = this.peer.selectedCandidatePair()?.remote?.address ?? "";
+    return isIP(address) ? address : "";
+  }
+
   public get bufferedAmount(): number {
     return this.channel.bufferedAmount;
   }

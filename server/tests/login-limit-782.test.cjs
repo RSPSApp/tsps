@@ -145,7 +145,7 @@ test('addresses are limited by IPv4 address or IPv6 /64', () => {
   assert.equal(addressKey('64:ff9b::198.51.100.7'), '64:ff9b:0:0::/64');
   assert.equal(addressKey('fe80::1%eth0'), 'fe80:0:0:0::/64');
   assert.equal(addressKey('headless'), 'headless', 'a channel\'s own name is its address');
-  assert.equal(addressKey(''), undefined, 'an unknown address has no limit of its own');
+  assert.equal(addressKey(''), 'unidentified', 'connections with no address share one');
 });
 
 test('five wrong passwords in a row shut an address out of every account, the right one included', async () => {
@@ -255,6 +255,51 @@ test('logins sent together get no extra guesses', async () => {
   assertRefused(await login('Acct0', 'secret', { address: '198.51.100.7' }), 'and the five that ran shut the address out');
 });
 
+test('logins sent together all get in when their passwords are right, a few at a time', async () => {
+  // As the agent MCP's load_spawn does: 25 at once from "headless".
+  const names = Array.from({ length: 25 }, (_, i) => `Load${i}`);
+  for (const name of names) seed(name, 'loadtest');
+  let release;
+  gate = new Promise((resolve) => { release = resolve; });
+  const results = Promise.all(names.map((name) => login(name, 'loadtest', { address: 'headless' })));
+  for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(checked.length, ADDRESS_LIMIT, 'the rest wait for a check to end');
+  release();
+  assert.deepEqual((await results).map((result) => result.success), names.map(() => true));
+  assert.equal(checked.length, names.length);
+});
+
+test('a new account isn\'t held up by checks running from its address, only by its lock', async () => {
+  const names = Array.from({ length: ADDRESS_LIMIT }, (_, i) => `Acct${i}`);
+  for (const name of names) seed(name, 'secret');
+  let release;
+  gate = new Promise((resolve) => { release = resolve; });
+  const guesses = Promise.all(names.map((name) => login(name, 'guess', { address: '198.51.100.7' })));
+  for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal((await login('Newbie', 'fresh1', { address: '198.51.100.7' })).success, true, 'nothing to guess');
+  release();
+  assert.deepEqual((await guesses).map((result) => result.code), names.map(() => 3));
+  assertRefused(await login('Newbie2', 'fresh1', { address: '198.51.100.7' }), 'once shut out, no new account either');
+});
+
+test('any login that gets in makes its address one the owner used, a remembered one too', async () => {
+  // Nothing is known after a restart; a remembered login or a new account counts as much as a password.
+  const save = seed('Victim', 'secret');
+  const issued = tokens.issueLoginToken([], Date.now());
+  save.attributes[tokens.LOGIN_TOKENS_ATTRIBUTE] = issued.entries;
+  assert.equal((await login('Victim', issued.token, { address: '192.0.2.1', flags: tokens.LOGIN_FLAG_TOKEN })).success, true);
+  assert.equal((await login('Fresh', 'fresh1', { address: '192.0.2.5' })).success, true, 'a new account');
+  seed('Fresh', 'fresh1'); // as its first save would
+  for (const name of ['Victim', 'Fresh']) {
+    for (let i = 0; i < ACCOUNT_LIMIT; i++) {
+      assert.equal((await login(name, `guess${i}`, { address: `10.0.${name.length}.${i + 1}` })).code, 3);
+    }
+  }
+  assertRefused(await login('Victim', 'secret', { address: '10.0.9.9' }));
+  assert.equal((await login('Victim', 'secret', { address: '192.0.2.1' })).success, true);
+  assert.equal((await login('Fresh', 'fresh1', { address: '192.0.2.5' })).success, true);
+});
+
 test('checks still running count against the account limit too', () => {
   const now = Date.now();
   const running = [];
@@ -294,7 +339,7 @@ test('every login path is limited: the RuneLite gateway, by each player\'s own a
     'another player behind the same gateway still logs in');
 });
 
-test('every login path is limited: WebRTC, and a relayed connection by account only', async () => {
+test('every login path is limited: WebRTC, a relayed connection by its relay', async () => {
   seed('Victim', 'secret');
   function webRtcChannel(remote) {
     const sent = [];
@@ -306,15 +351,30 @@ test('every login path is limited: WebRTC, and a relayed connection by account o
   for (let i = 0; i < ADDRESS_LIMIT; i++) assert.equal((await login('Victim', `guess${i}`, { channel: webRtcChannel(direct) })).code, 3);
   assertRefused(await login('Victim', 'secret', { channel: webRtcChannel(direct) }));
 
-  // A relay hides the player's address (DataChannelBinaryChannel gives ""): no address to shut out,
-  // so the account's limit is what holds, and an unknown address is never one the owner used.
-  LoginLimiter.clear();
-  checked.length = 0;
+  // A relay hides the player's address (remoteAddress ""), so its connections count as the relay's,
+  // whatever the client calls its candidates: forcing a relay gets no unlimited guesses.
   const relayed = { type: 'relay', address: '192.0.2.200' };
   assert.equal(webRtcChannel(relayed).remoteAddress, '');
-  for (let i = 0; i < ACCOUNT_LIMIT; i++) assert.equal((await login('Victim', `guess${i}`, { channel: webRtcChannel(relayed) })).code, 3);
+  assert.equal(webRtcChannel(relayed).sourceAddress, '192.0.2.200');
+  for (let i = 0; i < ADDRESS_LIMIT; i++) assert.equal((await login('Victim', `guess${i}`, { channel: webRtcChannel(relayed) })).code, 3);
   assertRefused(await login('Victim', 'secret', { channel: webRtcChannel(relayed) }));
-  assert.equal(checked.length, ACCOUNT_LIMIT);
+  assertRefused(await login('Victim', 'secret', { channel: webRtcChannel({ type: 'prflx', address: '192.0.2.200' }) }), 'not signalled');
+  assert.equal((await login('Victim', 'secret', { channel: webRtcChannel({ type: 'relay', address: '192.0.2.201' }) })).success, true);
+});
+
+test('connections with no address share one limit, and never count as the owner\'s', async () => {
+  seed('Victim', 'secret');
+  assert.equal((await login('Victim', 'secret', { address: '' })).success, true);
+  for (let i = 0; i < ADDRESS_LIMIT; i++) assert.equal((await login('Victim', `guess${i}`, { address: '' })).code, 3);
+  assertRefused(await login('Victim', 'secret', { address: '' }));
+  assert.equal((await login('Victim', 'secret', { address: '198.51.100.8' })).success, true);
+
+  LoginLimiter.clear();
+  assert.equal((await login('Victim', 'secret', { address: '' })).success, true);
+  for (let i = 0; i < ACCOUNT_LIMIT; i++) {
+    assert.equal((await login('Victim', `guess${i}`, { address: `10.0.0.${i + 1}` })).code, 3);
+  }
+  assertRefused(await login('Victim', 'secret', { address: '' }));
 });
 
 test('a full table drops its least recently used entry', () => {

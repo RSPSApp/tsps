@@ -15,8 +15,9 @@ import { isIP } from "net";
  *   owner still gets in from those, or with "Stay logged in". Both numbers are ours.
  *
  * Tokens (remembered and resumed logins) are never limited: they can't be guessed. Checks still
- * running count against both limits, so logins sent in parallel get no extra guesses. Everything
- * is held in memory, in tables that drop their least recently used entry once full (#4814).
+ * running count against both limits, so logins sent together get no extra guesses; one held back
+ * only by them waits for a check to end instead of being refused. Everything is held in memory,
+ * in tables that drop their least recently used entry once full (#4814).
  */
 
 /** Wrong passwords in a row that shut an address out. */
@@ -31,6 +32,10 @@ export const MAX_ACCOUNTS = 10_000;
 /** Accounts whose logged-in addresses are remembered; only good logins add to it. */
 export const MAX_KNOWN_ACCOUNTS = 50_000;
 export const MAX_KNOWN_ADDRESSES = 8;
+/** How long a login held back only by checks still running waits for one to end. */
+export const ADMIT_WAIT_MS = 10_000;
+/** The address of a connection that can't name one. Such connections share it, so none is unlimited. */
+export const UNIDENTIFIED_ADDRESS = "unidentified";
 
 /** LOGIN_RESPONSE code 16 and its text: the live client's first line for it. */
 export const TOO_MANY_ATTEMPTS = 16;
@@ -50,17 +55,17 @@ interface AccountState {
 }
 
 export interface LoginAttempt {
-    /** Records the outcome of the check `begin` allowed. Call it exactly once. */
+    /** Records the outcome of the check `begin` or `admit` allowed. Call it exactly once. */
     finish(correct: boolean, now: number): void;
 }
 
 /**
  * The key an address is limited under: IPv4 as it is, IPv6 by its /64 (one household's or
- * server's block), a channel's own name ("headless") as it is. Undefined when the address is
- * unknown: a WebRTC connection through a relay, which IP bans can't reach either.
+ * server's block), a channel's own name ("headless") as it is, and no address at all as
+ * UNIDENTIFIED_ADDRESS.
  */
-export function addressKey(address: string): string | undefined {
-    if (!address) return undefined;
+export function addressKey(address: string): string {
+    if (!address) return UNIDENTIFIED_ADDRESS;
     const plain = address.split("%")[0];
     if (isIP(plain) !== 6) return address;
     const groups = ipv6Groups(plain);
@@ -99,15 +104,13 @@ export class LoginLimiter {
     private static readonly accounts = new Map<string, AccountState>();
     /** The addresses that have logged in to each account since the server started, newest first. */
     private static readonly known = new Map<string, string[]>();
+    /** Wakes the logins waiting in `admit`. */
+    private static readonly waiting = new Set<() => void>();
 
-    /**
-     * Whether `address` is shut out of every account, or already has as many checks running as it
-     * has wrong passwords left: asked before anything else about a password login.
-     */
+    /** Whether `address` is shut out of every account: asked before anything else about a password login. */
     static addressLocked(address: string, now: number): boolean {
-        const key = addressKey(address);
-        const state = key === undefined ? undefined : LoginLimiter.addresses.get(key);
-        return state !== undefined && LoginLimiter.addressRefuses(state, now);
+        const state = LoginLimiter.addresses.get(addressKey(address));
+        return state !== undefined && now < state.lockedUntil;
     }
 
     /**
@@ -116,13 +119,77 @@ export class LoginLimiter {
      */
     static begin(address: string, account: string, now: number): LoginAttempt | undefined {
         const key = addressKey(address);
-        const byAddress = key === undefined ? undefined : LoginLimiter.addresses.get(key);
-        if (byAddress && LoginLimiter.addressRefuses(byAddress, now)) return undefined;
-        const byAccount = LoginLimiter.accounts.get(account);
-        const known = key !== undefined && (LoginLimiter.known.get(account)?.includes(key) ?? false);
-        if (byAccount && !known && LoginLimiter.accountRefuses(byAccount, now)) return undefined;
+        return LoginLimiter.verdict(key, account, now) === "go" ? LoginLimiter.start(key, account) : undefined;
+    }
 
-        if (key !== undefined) LoginLimiter.addressState(key).checking++;
+    /**
+     * `begin`, except that a login held back only by checks still running waits for one to end,
+     * for up to ADMIT_WAIT_MS, rather than being refused. Logins sent together (the agent MCP's
+     * load_spawn sends 25) all get in, a few at a time, while guesses sent together still get no
+     * more than the limit allows. Refused once `gone` says its connection closed.
+     */
+    static async admit(address: string, account: string, gone: () => boolean = () => false): Promise<LoginAttempt | undefined> {
+        const key = addressKey(address);
+        const deadline = Date.now() + ADMIT_WAIT_MS;
+        for (;;) {
+            const now = Date.now();
+            const verdict = LoginLimiter.verdict(key, account, now);
+            if (verdict === "go") return LoginLimiter.start(key, account);
+            if (verdict === "refuse" || gone() || now >= deadline) return undefined;
+            await new Promise<void>((resolve) => {
+                const wake = (): void => {
+                    clearTimeout(timer);
+                    LoginLimiter.waiting.delete(wake);
+                    resolve();
+                };
+                const timer = setTimeout(wake, deadline - now);
+                LoginLimiter.waiting.add(wake);
+            });
+        }
+    }
+
+    /**
+     * Records a login that got in, by password, token or as a new account: its address is now one
+     * the account's owner used, which the per-account limit doesn't refuse.
+     */
+    static loggedIn(address: string, account: string): void {
+        const key = addressKey(address);
+        if (key === UNIDENTIFIED_ADDRESS) return;
+        const addresses = touch(LoginLimiter.known, account, MAX_KNOWN_ACCOUNTS, () => [] as string[]);
+        const next = [key, ...addresses.filter((other) => other !== key)].slice(0, MAX_KNOWN_ADDRESSES);
+        addresses.splice(0, addresses.length, ...next);
+    }
+
+    /** Forgets everything and wakes the waiting logins; for tests. */
+    static clear(): void {
+        LoginLimiter.addresses.clear();
+        LoginLimiter.accounts.clear();
+        LoginLimiter.known.clear();
+        for (const wake of [...LoginLimiter.waiting]) wake();
+    }
+
+    /** Whether a check may start now, never will while things stand, or must wait for checks running. */
+    private static verdict(key: string, account: string, now: number): "go" | "wait" | "refuse" {
+        let verdict: "go" | "wait" = "go";
+        const byAddress = LoginLimiter.addresses.get(key);
+        if (byAddress) {
+            LoginLimiter.lapse(byAddress, now);
+            if (now < byAddress.lockedUntil || byAddress.wrong.length >= ADDRESS_LIMIT) return "refuse";
+            if (byAddress.wrong.length + byAddress.checking >= ADDRESS_LIMIT) verdict = "wait";
+        }
+        const byAccount = LoginLimiter.accounts.get(account);
+        // loggedIn never records UNIDENTIFIED_ADDRESS, so it's never known.
+        const known = LoginLimiter.known.get(account)?.includes(key) ?? false;
+        if (byAccount && !known) {
+            LoginLimiter.expire(byAccount, now);
+            if (byAccount.wrong.length >= ACCOUNT_LIMIT) return "refuse";
+            if (byAccount.wrong.length + byAccount.checking >= ACCOUNT_LIMIT) verdict = "wait";
+        }
+        return verdict;
+    }
+
+    private static start(key: string, account: string): LoginAttempt {
+        LoginLimiter.addressState(key).checking++;
         LoginLimiter.accountState(account).checking++;
         let finished = false;
         return {
@@ -134,48 +201,36 @@ export class LoginLimiter {
         };
     }
 
-    /** Forgets everything; for tests. */
-    static clear(): void {
-        LoginLimiter.addresses.clear();
-        LoginLimiter.accounts.clear();
-        LoginLimiter.known.clear();
-    }
-
-    private static finish(key: string | undefined, account: string, correct: boolean, now: number): void {
-        if (key !== undefined) {
-            const state = LoginLimiter.addressState(key);
-            state.checking = Math.max(0, state.checking - 1);
-            LoginLimiter.lapse(state, now);
-            if (correct) {
-                state.wrong = state.wrong.filter((entry) => entry.account !== account);
-            } else if (now >= state.lockedUntil) {
-                state.wrong.push({ account, at: now });
-                if (state.wrong.length >= ADDRESS_LIMIT) {
-                    console.warn(`[login] ${state.wrong.length} wrong passwords in a row from ${key}: refusing it for ${ADDRESS_LOCK_MS / 60_000} minutes`);
-                    state.lockedUntil = now + ADDRESS_LOCK_MS;
-                    state.wrong = [];
-                }
+    private static finish(key: string, account: string, correct: boolean, now: number): void {
+        const byAddress = LoginLimiter.addressState(key);
+        byAddress.checking = Math.max(0, byAddress.checking - 1);
+        LoginLimiter.lapse(byAddress, now);
+        if (correct) {
+            byAddress.wrong = byAddress.wrong.filter((entry) => entry.account !== account);
+        } else if (now >= byAddress.lockedUntil) {
+            byAddress.wrong.push({ account, at: now });
+            if (byAddress.wrong.length >= ADDRESS_LIMIT) {
+                console.warn(`[login] ${byAddress.wrong.length} wrong passwords in a row from ${key}: refusing it for ${ADDRESS_LOCK_MS / 60_000} minutes`);
+                byAddress.lockedUntil = now + ADDRESS_LOCK_MS;
+                byAddress.wrong = [];
             }
-            if (state.checking === 0 && state.wrong.length === 0 && now >= state.lockedUntil) LoginLimiter.addresses.delete(key);
         }
+        if (byAddress.checking === 0 && byAddress.wrong.length === 0 && now >= byAddress.lockedUntil) LoginLimiter.addresses.delete(key);
 
-        const state = LoginLimiter.accountState(account);
-        state.checking = Math.max(0, state.checking - 1);
-        LoginLimiter.expire(state, now);
+        const byAccount = LoginLimiter.accountState(account);
+        byAccount.checking = Math.max(0, byAccount.checking - 1);
+        LoginLimiter.expire(byAccount, now);
         if (!correct) {
-            state.wrong.push(now);
-            if (state.wrong.length > ACCOUNT_LIMIT) state.wrong.shift();
-            else if (state.wrong.length === ACCOUNT_LIMIT) {
+            byAccount.wrong.push(now);
+            if (byAccount.wrong.length > ACCOUNT_LIMIT) byAccount.wrong.shift();
+            else if (byAccount.wrong.length === ACCOUNT_LIMIT) {
                 console.warn(`[login] ${ACCOUNT_LIMIT} wrong passwords for ${account} within ${ACCOUNT_WINDOW_MS / 60_000} minutes: refusing it new addresses`);
             }
         }
-        if (state.checking === 0 && state.wrong.length === 0) LoginLimiter.accounts.delete(account);
+        if (byAccount.checking === 0 && byAccount.wrong.length === 0) LoginLimiter.accounts.delete(account);
 
-        if (correct && key !== undefined) {
-            const addresses = touch(LoginLimiter.known, account, MAX_KNOWN_ACCOUNTS, () => [] as string[]);
-            const next = [key, ...addresses.filter((other) => other !== key)].slice(0, MAX_KNOWN_ADDRESSES);
-            addresses.splice(0, addresses.length, ...next);
-        }
+        // A check ended, so a login waiting on it may start.
+        for (const wake of [...LoginLimiter.waiting]) wake();
     }
 
     private static addressState(key: string): AddressState {
@@ -184,16 +239,6 @@ export class LoginLimiter {
 
     private static accountState(account: string): AccountState {
         return touch(LoginLimiter.accounts, account, MAX_ACCOUNTS, () => ({ wrong: [], checking: 0 }));
-    }
-
-    private static addressRefuses(state: AddressState, now: number): boolean {
-        LoginLimiter.lapse(state, now);
-        return now < state.lockedUntil || state.wrong.length + state.checking >= ADDRESS_LIMIT;
-    }
-
-    private static accountRefuses(state: AccountState, now: number): boolean {
-        LoginLimiter.expire(state, now);
-        return state.wrong.length + state.checking >= ACCOUNT_LIMIT;
     }
 
     /** A run of wrong passwords ends ADDRESS_LOCK_MS after its last one. */

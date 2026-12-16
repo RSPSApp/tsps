@@ -324,6 +324,9 @@ export class LoginState {
     /** Remember username checkbox hover state */
     rememberUsernameHover: boolean = false;
 
+    /** The name New User emptied, which Existing User puts back if nothing was typed over it. */
+    private nameBeforeNewUser: string = "";
+
     /** The current login attempt uses the remembered token instead of a password. */
     loginWithToken: boolean = false;
 
@@ -587,6 +590,7 @@ export class LoginState {
         this.mobileWorldSelectFilter = "";
         this.virtualKeyboardVisible = false;
         this.loginWithToken = false;
+        this.nameBeforeNewUser = "";
         this.loadPersistedLoginState();
         this.showRememberedLogin();
     }
@@ -609,15 +613,21 @@ export class LoginState {
         if (!preserveUsername) {
             this.username = "";
             this.password = "";
+        } else if (!this.username) {
+            this.username = this.nameBeforeNewUser;
         }
+        this.nameBeforeNewUser = "";
         this.currentLoginField = this.username.length > 0 ? 1 : 0;
         this.setResponse("", "Enter your username & password.", "", "");
     }
 
     /** New User: the login form, emptied, saying that a new name makes a new account. */
     promptNewAccount(): void {
+        const name = this.username;
         this.promptCredentials(false);
-        this.setResponse("", "Enter your username & password.", "A new name makes a new account.", "");
+        this.nameBeforeNewUser = name;
+        // A line higher than the form's usual text, so the hint isn't pressed against the username.
+        this.setResponse("Enter your username & password.", "A new name makes a new account.", "", "");
     }
 
     /**

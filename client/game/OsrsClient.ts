@@ -6493,8 +6493,9 @@ export class OsrsClient {
                 break;
 
             case LoginErrorCode.TOO_MANY_INCORRECT:
-                // Live's first line for 16; its others send players to the Jagex Launcher, so
-                // these are live's own lines for waiting (code 14's).
+                // Live's first line for 16. Its other two send players to the Jagex Launcher, so
+                // these are live's second and third lines for 14, "The server is being updated."
+                // (RuneLite's injected client 1.13.4; this client's 14 has older text).
                 this.loginState.loginIndex = LoginIndex.TRY_AGAIN;
                 this.loginState.setResponse(
                     "",

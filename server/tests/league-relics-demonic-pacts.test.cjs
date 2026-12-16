@@ -2925,7 +2925,15 @@ test("Minion: its owner's placed kill drops worth the threshold are taken throug
     player.setAttribute(rules.NOTED_DISABLED_ATTRIBUTE, 0);
     offered.length = 0;
     kill(player, [[I.RUNE_SCIMITAR, 1]]);
-    assert.deepEqual(offered, [], "noting on: the hooks are skipped");
+    assert.deepEqual(offered, [], "noting on: the hooks are skipped for a pile that notes");
+    clear(player);
+    // Noting on, but a fire feather has no note: its quest guard (a pickup hook) still sees it and may refuse.
+    offered.length = 0;
+    assert.equal(core.ItemDefinition.forId(core.ItemIdentifiers.FIRE_FEATHER).getNoteId(), -1);
+    kill(player, [[core.ItemIdentifiers.FIRE_FEATHER, 1]]);
+    assert.deepEqual(offered, [core.ItemIdentifiers.FIRE_FEATHER], "an item with no note goes through the hooks even when noting");
+    assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.FIRE_FEATHER), 0);
+    assert.equal(lying(player).length, 1, "the refused feather stays on the floor");
     clear(player);
     for (const other of others(who)) {
       rules.minions.set(other, { npc: {}, ticksLeft: 100 });

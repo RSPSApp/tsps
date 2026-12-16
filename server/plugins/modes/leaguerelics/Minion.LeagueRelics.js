@@ -278,7 +278,12 @@ function loot({ player, items }) {
       const at = pile.getPosition();
       const event = { player, groundItem: pile, groundItemId: pile.getItem().getId(), clickType: 1,
         location: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false };
-      if (ruleOn(player, "noted") || !core.PluginManager.emitGroundItemPickup(event)) core.ItemOnGroundManager.transferToInventory(player, pile);
+      // Skipped only for a pile that really notes (as ItemOnGroundManager.rewardItem tests it), so a quest or random
+      // event guard on an item with no note (the Heroes' fire feather) still applies. A refusal hook's side effect
+      // (the feather's "Ouch!") also runs at range here, as on a Take: accepted.
+      const noteId = definition.isNoted() ? -1 : definition.getNoteId();
+      const notes = ruleOn(player, "noted") && noteId >= 0 && core.ItemDefinition.forId(noteId).isNoted();
+      if (notes || !core.PluginManager.emitGroundItemPickup(event)) core.ItemOnGroundManager.transferToInventory(player, pile);
     } finally {
       taking.delete(pile);
     }

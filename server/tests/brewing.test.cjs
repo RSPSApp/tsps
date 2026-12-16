@@ -1425,7 +1425,7 @@ test("Metarialus: a pot used on him without ghostspeak gives his wail and sells 
   assert.deepEqual([count(f, I.ALE_YEAST), count(f, I.POT), count(f, I.ECTO_TOKEN)], [0, 1, 5]);
 });
 
-test("Metarialus: ghostspeak taken off while his offer's options show, the line picked ends the talk", async (t) => {
+test("Metarialus: ghostspeak taken off while his offer's options show closes the chat and nothing is sold", async (t) => {
   const f = actor(t, "port-phasmatys");
   f.p.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(I.GHOSTSPEAK_AMULET, 1));
   const metarialus = npcNear(t, f, 3242);
@@ -1434,16 +1434,16 @@ test("Metarialus: ghostspeak taken off while his offer's options show, the line 
   until(f, "Coins are of no use to me.");
   f.p.getDialogueManager().advance();
   tick(1);
-  // The worn amulet's Remove in the equipment tab; the options stay up.
+  assert.ok(showing(f).includes("No, that's too much"), "the offer's options show");
+  // The worn amulet's Remove in the equipment tab.
   await f.c.dispatch([{ type: "widget_action", widgetId: (387 << 16) | 17, groupId: 387, childId: 17, buttonNum: 1, slot: -1, itemId: I.GHOSTSPEAK_AMULET }]);
   f.c.processTurnPackets();
   tick(1);
   assert.deepEqual([count(f, I.GHOSTSPEAK_AMULET), f.p.getEquipment().getItems()[core.Equipment.AMULET_SLOT]?.getId()], [1, -1], "taken off");
-  choose(f, "No, that's too much");
-  assert.equal(showing(f), "No, that's too much I'm afraid.");
+  assert.equal(showing(f), "", "the chat is closed");
   f.p.getDialogueManager().advance();
   tick(1);
-  assert.deepEqual([showing(f), count(f, I.ALE_YEAST), count(f, I.POT)], ["", 0, 1], "no menu without ghostspeak, and no wail");
+  assert.deepEqual([showing(f), count(f, I.ALE_YEAST), count(f, I.POT), count(f, I.ECTO_TOKEN)], ["", 0, 1, 5], "no menu, no wail and no sale");
 });
 
 test("each player has their own vats: a second player's brew leaves the first one's alone", (t) => {

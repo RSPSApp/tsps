@@ -109,6 +109,7 @@ Script 56 reads started and complete; script 2200 reads count, the total and rew
 **The claim conversations** come from each NPC's Wiki transcript, stored per tier in the data file. Claiming works like this:
 - **Which tier:** the lowest finished, unclaimed tier, as long as every lower tier is finished. Otherwise Talk-to plays the NPC's transcript as before.
 - **Skill requirement:** Ardougne's elite reward needs 91 Smithing, per its transcript.
+- **Upgrading:** a lower tier's item the player owns is turned into the new tier's item in the inventory or worn slot, and only the lamp is added. A copy in the bank is removed and the new item goes in the inventory with the lamp. Recordings 102, 1843, 1844, 1850 and 1857 (rev 227) show the bank case; 787 (rev 234) shows the carried case.
 - **Reclaiming:** the transcript's "<NPC> gives you another …" line hands back the highest claimed tier's item only while the player owns none of it in the inventory, worn or bank. Otherwise the NPC says "You don't need another … right now."
 
 ## Fremennik noted drops

@@ -94,3 +94,19 @@ test("climbing into the ring keeps the burns", (t) => {
   assert.equal(player.getLocation().getX(), 3000, "climbed in");
   assert.ok(remaining(player) > 0);
 });
+
+test("a burn from the surroundings (the scalding seas) hurts every 4 ticks and credits nobody", (t) => {
+  const player = actor(t, 3000, 3001);
+  burn(player, undefined, 3);
+  assert.ok(remaining(player) > 0);
+  const hits = [];
+  const queue = player.getCombat().getHitQueue();
+  t.mock.method(queue, "addPendingDamage", (damage) => damage.forEach((hit) => hits.push(hit.getDamage())));
+  const credit = t.mock.method(player.getCombat(), "addDamage", () => {});
+  for (let i = 0; i < 8; i++) {
+    core.World.processCycle = (core.World.processCycle | 0) + 1;
+    core.TaskManager.process();
+  }
+  assert.deepEqual(hits, [3, 3]);
+  assert.equal(credit.mock.callCount(), 0);
+});

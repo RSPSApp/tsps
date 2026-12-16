@@ -149,7 +149,7 @@ function confirmDesign(player) {
 
 /** Modes may put their own welcome before the ordinary first-login designer. */
 function initialDesign({ player, isNewAccount }) {
-  if (!isNewAccount || player.isPlayerBot?.() === true) return;
+  if (!isNewAccount) return;
   queueMicrotask(() => {
     const request = { player, handled: false };
     pluginApi.emitCustomEvent?.("account:initial-design", request);

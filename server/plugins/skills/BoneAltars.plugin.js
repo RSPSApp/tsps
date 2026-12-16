@@ -20,7 +20,7 @@
  *     pray at as well as these (`anyAltar`, at the bone's burying experience). A league relic's coins.
  */
 const DATA = require("./data/bone-altars.json");
-const { pauseForLevelUp, actionInterval } = require("./SkillActions");
+const { pauseForLevelUp, actionInterval, actionExperience } = require("./SkillActions");
 
 let api = null;
 let core = null;
@@ -117,7 +117,7 @@ function dataBlessing(altar) {
 }
 
 /** One offering of the first `boneId` carried; false when there is none left or the altar is gone. */
-function offer(player, object, altar, boneId, bone, cost = 1) {
+function offer(player, object, altar, { boneId, bone, cost, isBone }) {
   const inventory = player.getInventory();
   const slot = inventory.getSlotForItemId(boneId);
   if (slot < 0 || (cost > 1 && inventory.getAmount(boneId) < cost)) return false;
@@ -133,7 +133,8 @@ function offer(player, object, altar, boneId, bone, cost = 1) {
   if (message) player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, message);
   // Experience first: a level-up pop-up resets the player's animation, and this offering's
   // animation still plays over it.
-  player.getSkillManager().addExperiences(core.Skill.PRAYER, blessing.experience);
+  const xp = isBone ? actionExperience(api, player, "PRAYER", boneId, blessing.experience) : blessing.experience;
+  player.getSkillManager().addExperiences(core.Skill.PRAYER, xp);
   // `bone-altars:offered` { player, itemId, site, burners }: one bone offered. site is the data altar's loc
   // ("chaosaltar") or a house altar's buildable ("GILDED_ALTAR"), burners the house's lit burners (a league's
   // Chaos Temple and gilded altar tasks).
@@ -157,7 +158,7 @@ const offerings = new WeakMap();
  * it; a level-up pop-up pauses it, as it does other skilling (docs/settings.md). Content may
  * offer faster ("skills:action-interval", a league relic's 2-tick pace).
  */
-function keepOffering(player, object, altar, boneId, bone, cost = 1) {
+function keepOffering(player, object, altar, payment) {
   let tick = 0;
   const interval = actionInterval(api, player, core.Skill.PRAYER, "offer", DATA.intervalTicks);
   const task = new (class extends core.Task {
@@ -166,7 +167,7 @@ function keepOffering(player, object, altar, boneId, bone, cost = 1) {
       if (!player.isRegistered() || player.getHitpoints() <= 0) return this.stop();
       if (this.levelUpPaused) return;
       if (++tick % interval !== 0) return;
-      if (!offer(player, object, altar, boneId, bone, cost)) this.stop();
+      if (!offer(player, object, altar, payment)) this.stop();
     }
   })();
   offerings.set(player, task);
@@ -187,8 +188,9 @@ function pauseOffering(event) {
  * offering, so offering by hand is faster than letting it repeat (Wiki: Pay-to-play Prayer training).
  */
 function startOffering(player, object, altar, itemId, offering = undefined) {
-  const counted = boneFor(itemId) ? null : offering === undefined ? offeringFor(player, itemId) : offering;
-  const bone = counted?.bone ?? boneFor(itemId);
+  const inventoryBone = boneFor(itemId);
+  const counted = inventoryBone ? null : offering === undefined ? offeringFor(player, itemId) : offering;
+  const bone = counted?.bone ?? inventoryBone;
   if (!bone) return false;
   const cost = counted?.cost ?? 1;
   if (cost > 1 && player.getInventory().getAmount(itemId) < cost) {
@@ -201,10 +203,11 @@ function startOffering(player, object, altar, itemId, offering = undefined) {
   }
   stopOffering({ player });
   // Register the loop before the immediate offering so its first XP drop can pause it too.
-  keepOffering(player, object, altar, itemId, bone, cost);
+  const payment = { boneId: itemId, bone, cost, isBone: inventoryBone != null };
+  keepOffering(player, object, altar, payment);
   // Several uses in one tick each offered at once (N bones, N chaos altar saves, a tick): one offering a tick.
   if (lastOffering.get(player) === core.World.getProcessCycle()) return true;
-  if (!offer(player, object, altar, itemId, bone, cost)) stopOffering({ player });
+  if (!offer(player, object, altar, payment)) stopOffering({ player });
   return true;
 }
 

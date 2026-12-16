@@ -1,0 +1,18 @@
+{
+  "id": "gather_solo",
+  "name": "Gather (any skill) solo",
+  "description": "One bot on Gather (any skill): it runs on a new bot, on you or on another player.",
+  "category": "skilling",
+  "requires": {
+    "scripts": [
+      "gather"
+    ]
+  },
+  "rows": [
+    {
+      "script": "gather",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

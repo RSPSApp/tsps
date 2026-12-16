@@ -54,6 +54,13 @@ export class LoginScreenAnimation {
     private redFlashTimer: number = 0;
     private greenFlashTimer: number = 0;
     private lastCycle: number = 0;
+    private paintedCycle = -1;
+    private revision = 0;
+
+    /** Changes only when new pixels have been written to the reusable canvas. */
+    get frameId(): number {
+        return this.revision;
+    }
     private noiseOffset: number = 0;
     private sparkCycle: number = 0;
     private offscreenCanvas: OffscreenCanvas | null = null;
@@ -353,6 +360,9 @@ export class LoginScreenAnimation {
 
     /** Render fire to offscreen canvas. */
     private renderFireToCanvas(): OffscreenCanvas | null {
+        if (this.offscreenCanvas && this.paintedCycle === this.lastCycle) {
+            return this.offscreenCanvas;
+        }
         this.updatePalette();
 
         const width = LoginScreenAnimation.FIRE_WIDTH;
@@ -422,6 +432,8 @@ export class LoginScreenAnimation {
         }
 
         this.offscreenCtx.putImageData(imageData, 0, 0);
+        this.paintedCycle = this.lastCycle;
+        this.revision++;
         return this.offscreenCanvas;
     }
 
@@ -443,6 +455,7 @@ export class LoginScreenAnimation {
         this.redFlashTimer = 0;
         this.greenFlashTimer = 0;
         this.lastCycle = 0;
+        this.paintedCycle = -1;
         this.noiseOffset = 0;
         this.sparkCycle = 0;
         this.lastTimeMs = 0;

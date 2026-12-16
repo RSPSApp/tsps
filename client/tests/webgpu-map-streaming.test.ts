@@ -318,6 +318,7 @@ function loaderFixture() {
 test("new object state cancels obsolete worker builds instead of waiting several build times", async (t) => {
     const { Pool } = require("threads");
     const { RenderDataWorkerPool } = require("../game/worker/RenderDataWorkerPool");
+    const { SdMapDataLoader } = require("../render/loader/SdMapDataLoader");
     const { LocUpdates } = require("../render/webgpu/locUpdates");
     const treeId = 1276, stumpId = 1342, fireId = 26185;
     t.mock.timers.enable({ apis: ["setTimeout"] });
@@ -361,6 +362,7 @@ test("new object state cancels obsolete worker builds instead of waiting several
         const pool = Pool(() => Promise.resolve(worker), 1);
         const r = f.renderer;
         Object.assign(r, {
+            dataLoader: new SdMapDataLoader(),
             locOverrides: new Map(), locSpawns: new Map(), addedLocs: new Map(),
             terrainOverrides: new Map(), mapRegionReplacements: new Map(), worldEntityOverlays: new Map(),
             loadMapData: WebGPURenderer.prototype.loadMapData,

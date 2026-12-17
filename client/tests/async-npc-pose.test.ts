@@ -142,8 +142,15 @@ test("renderer context changes cannot publish stale poses", async () => {
         assert.notEqual(f.queue.getKey([1, 1, 0]), preciseKey);
         assert.equal(precise.signal.aborted, true);
         f.queue.get([1, 1, 0], 1); await turn();
+        const dry = f.calls[f.calls.length - 1];
+        assert.equal(dry.input.preserveVanillaNormals, true);
+        assert.equal(dry.input.collectSnowContact, false);
+        f.loader.collectSnowContact = true;
+        assert.notEqual(f.queue.getKey([1, 1, 0]), dry.input.key, "a warm GPU key cannot hide a missing contact");
+        assert.equal(dry.signal.aborted, true);
+        f.queue.get([1, 1, 0], 1); await turn();
         const pending = f.calls[f.calls.length - 1];
-        assert.equal(pending.input.preserveVanillaNormals, true);
+        assert.equal(pending.input.collectSnowContact, true);
         f.queue.dispose(); pending.resolve(f.geometry(pending.input)); await turn();
         assert.equal(f.loader.getCachedGeometry(pending.input.key), undefined);
         assert.equal(f.queue.get([1, 1, 0], 1), undefined);

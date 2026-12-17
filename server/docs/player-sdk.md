@@ -224,8 +224,9 @@ TSPS's own definitions (static) or the packets the client is sent:
 2. **Teleports in `planTravel`: spells and home teleports done.** `planTravel(..., { teleports: true })` and `walkTo(..., { teleports:
    true })` start a route with a spell or home teleport the player can cast (runes, levels, spellbook, Wilderness level), imported from
    Shortest Path by `scripts/import-shortest-path.cjs`; off by default. Still to come: jewellery, tablets, fairy rings, spirit trees.
-3. **Quest state, diaries and the shop catalogue.** Each quest's state from its varps; diary tasks and their completion from the
-   diary definitions and varbits; which shop sells what.
+3. **Done:** `sdk.queries.questStates()` (each quest's state from its var as sent, its requirements and start point from the
+   cache's quest row), `questPoints()`, `diaryStates()` (per tier: how many tasks are done, complete, claimed, and the task texts; the
+   client is not sent which task is done) and `sdk.read.shops({ item })` (shops.json) with `npcClusters("shops")` for the keepers.
 
 ## How actions reach the game
 

@@ -414,6 +414,30 @@ class PlayerSDK {
   }
 
   /**
+   * The quest list and its overviews: `{ name, state, members, difficulty, requirements, startNpc, start }` per quest. `state` is
+   * "not_started", "in_progress" or "complete" (the quest's var as sent, against the cache row's states); `requirements`
+   * (`skills` by name, `quests` by name, `questPoints`, `combat`) is in `unmetRequirements`' shape; `start` is the overview's
+   * "Show on Map" point. `query`: `name` (one quest), `state` (only quests in it).
+   */
+  questStates(query = {}) {
+    return require("./ClientQuests.PlayerSdk").questStates(this.core, track(this.player(), this.core.World).widgets.vars, query);
+  }
+
+  /** The quest points the quest tab shows (varp 101). */
+  questPoints() {
+    return require("./ClientQuests.PlayerSdk").questPoints(track(this.player(), this.core.World).widgets.vars);
+  }
+
+  /**
+   * The achievement diary tab, per diary tier: `{ diary, name, tier, done, total, complete, claimed, tasks }`. `done` is how many
+   * of the tier's tasks are done, as sent (the client is not told which); `tasks` are the journal's texts. `query`: `diary`
+   * ("varrock"), `tier` ("easy").
+   */
+  diaryStates(query = {}) {
+    return require("./ClientQuests.PlayerSdk").diaryStates(track(this.player(), this.core.World).widgets.vars, query);
+  }
+
+  /**
    * The Group Ironman group storage while it is open (interface shared_bank): its items as the client draws them, from inventory
    * inv_group_temp, `[{ slot, id, name, count }]`; null when it is not open.
    */

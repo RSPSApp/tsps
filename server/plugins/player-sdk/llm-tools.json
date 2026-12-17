@@ -489,6 +489,11 @@
     "description": "The first raw food in the inventory the bot may cook on a fire or range: `{ slot, id }`, or null.",
     "section": "queries"
   },
+  "queries_diaryStates": {
+    "signature": "sdk.queries.diaryStates(query = {})",
+    "description": "The achievement diary tab, per diary tier: `{ diary, name, tier, done, total, complete, claimed, tasks }`. `done` is how many of the tier's tasks are done, as sent (the client is not told which); `tasks` are the journal's texts. `query`: `diary` (\"varrock\"), `tier` (\"easy\").",
+    "section": "queries"
+  },
   "queries_findPath": {
     "signature": "sdk.queries.findPath(x, y, { exact = false } = {})",
     "description": "The walking route to a tile on this plane, without walking it: `{ result, from, destination, tiles, waypoints }` from the long-route planner. A waypoint through a closed door or gate carries `door: true` and the `doors` there; doors are never opened.",
@@ -582,6 +587,16 @@
   "queries_questComplete": {
     "signature": "sdk.queries.questComplete(handle, name)",
     "description": "Whether the quest tab shows the quest finished (the quest list's green entry); null when the game cannot tell.",
+    "section": "queries"
+  },
+  "queries_questPoints": {
+    "signature": "sdk.queries.questPoints()",
+    "description": "The quest points the quest tab shows (varp 101).",
+    "section": "queries"
+  },
+  "queries_questStates": {
+    "signature": "sdk.queries.questStates(query = {})",
+    "description": "The quest list and its overviews: `{ name, state, members, difficulty, requirements, startNpc, start }` per quest. `state` is \"not_started\", \"in_progress\" or \"complete\" (the quest's var as sent, against the cache row's states); `requirements` (`skills` by name, `quests` by name, `questPoints`, `combat`) is in `unmetRequirements`' shape; `start` is the overview's \"Show on Map\" point. `query`: `name` (one quest), `state` (only quests in it).",
     "section": "queries"
   },
   "queries_routeExists": {
@@ -1196,7 +1211,7 @@
   },
   "read_npcClusters": {
     "signature": "sdk.read.npcClusters(kind, keys, from)",
-    "description": "The nearest clusters of an NPC kind's spawns: \"fishingSpots\" (keyed by the fishing tool they take), \"generalStoreKeepers\" (key \"keeper\") or \"combatLevels\" (attackable NPCs, keyed by combat level) or \"attackableNames\" (the same, keyed by lower-case name), or \"names\" (any NPC, by lower-case name) or \"options\" (any NPC, by what it offers: \"bank\", \"trade\", \"pickpocket\"). `{ key, x, y, z, count, distance }` each, nearest first.",
+    "description": "The nearest clusters of an NPC kind's spawns: \"fishingSpots\" (keyed by the fishing tool they take), \"generalStoreKeepers\" (key \"keeper\") or \"combatLevels\" (attackable NPCs, keyed by combat level) or \"attackableNames\" (the same, keyed by lower-case name), or \"names\" (any NPC, by lower-case name) or \"options\" (any NPC, by what it offers: \"bank\", \"trade\", \"pickpocket\") or \"shops\" (shopkeepers, by the lower-case name of the shop they open: `read.shops`). `{ key, x, y, z, count, distance }` each, nearest first.",
     "section": "read"
   },
   "read_npcId": {
@@ -1332,6 +1347,11 @@
   "read_setAttribute": {
     "signature": "sdk.read.setAttribute(handle, key, value)",
     "description": "A plugin's state on the player itself: saves `value` (plain data) under `key` (\"plugin:name\") as a persisted attribute, so a script keeps what it knows about its own account with the account. Only the script's own player; never items, levels or anything else of the account (that is the plan's setup).",
+    "section": "read"
+  },
+  "read_shops": {
+    "signature": "sdk.read.shops(query = {})",
+    "description": "The game's shops, as the wiki lists them: `{ id, name, currency, generalStore, keepers: [{ id, name }], stock: [{ id, name, amount }] }`. `query`: `item` (an item id or name: shops that stock it), `name` (the shop's name, or a RegExp). Where a keeper stands is `npcClusters(\"shops\", [shopName.toLowerCase()])`. The price is the shop's own: read it in the shop interface (its Value option).",
     "section": "read"
   },
   "read_skillMethods": {

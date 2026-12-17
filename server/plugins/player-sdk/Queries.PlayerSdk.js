@@ -217,6 +217,25 @@ function generalStoreKeepers() {
   return keepers;
 }
 
+// Every shop a keeper opens (shops.json, the game's own shop list): its name, currency and stock. Shop name (lower case) by keeper id.
+let shopList = null;
+let shopNamesByKeeper = null;
+function shopCatalogue() {
+  if (!shopList) {
+    const raw = JSON.parse(require("node:fs").readFileSync(path.join(DEFINITIONS, "shops.json"), "utf8"));
+    shopList = (Array.isArray(raw) ? raw : raw.shops ?? []).filter((shop) => shop.npcInteractions?.length);
+    shopNamesByKeeper = new Map();
+    for (const shop of shopList) {
+      for (const link of shop.npcInteractions) for (const npcId of link.npcIds ?? []) {
+        const names = shopNamesByKeeper.get(npcId) ?? [];
+        names.push(String(shop.name).toLowerCase());
+        shopNamesByKeeper.set(npcId, names);
+      }
+    }
+  }
+  return { shops: shopList, byKeeper: shopNamesByKeeper };
+}
+
 // How each NPC cluster kind groups an NPC definition (null: not one).
 const UNFIGHTABLE = new Set(["duck", "duckling"]);
 const NPC_CLUSTER_KINDS = {
@@ -227,6 +246,8 @@ const NPC_CLUSTER_KINDS = {
     return tools.length ? tools : null;
   },
   generalStoreKeepers: (definition) => (generalStoreKeepers().has(definition?.getId?.()) ? "keeper" : null),
+  // Shopkeepers by the shop they open, lower case ("bob's brilliant axes."): where to find the keeper `read.shops` names.
+  shops: (definition) => shopCatalogue().byKeeper.get(definition?.getId?.()) ?? null,
   // Opponents to train on, keyed by combat level (ducks swim where a bot cannot fight them).
   attackableNames: (definition) => {
     const name = String(definition?.getName?.() ?? "").toLowerCase();
@@ -1625,7 +1646,7 @@ class ClientQueries {
 
   /**
    * The nearest clusters of an NPC kind's spawns: "fishingSpots" (keyed by the fishing tool they
-   * take), "generalStoreKeepers" (key "keeper") or "combatLevels" (attackable NPCs, keyed by combat level) or "attackableNames" (the same, keyed by lower-case name), or "names" (any NPC, by lower-case name) or "options" (any NPC, by what it offers: "bank", "trade", "pickpocket"). `{ key, x, y, z, count, distance }` each, nearest first.
+   * take), "generalStoreKeepers" (key "keeper") or "combatLevels" (attackable NPCs, keyed by combat level) or "attackableNames" (the same, keyed by lower-case name), or "names" (any NPC, by lower-case name) or "options" (any NPC, by what it offers: "bank", "trade", "pickpocket") or "shops" (shopkeepers, by the lower-case name of the shop they open: `read.shops`). `{ key, x, y, z, count, distance }` each, nearest first.
    */
   npcClusters(kind, keys, from) {
     const clusters = require("./NpcClusters.PlayerSdk");
@@ -1799,6 +1820,32 @@ class ClientQueries {
    */
   skillMethods(query = {}) {
     return require("./SkillMethods.PlayerSdk").skillMethods(this.core, query);
+  }
+
+  /**
+   * The game's shops, as the wiki lists them: `{ id, name, currency, generalStore, keepers: [{ id, name }], stock: [{ id, name, amount }] }`.
+   * `query`: `item` (an item id or name: shops that stock it), `name` (the shop's name, or a RegExp). Where a keeper stands is
+   * `npcClusters("shops", [shopName.toLowerCase()])`. The price is the shop's own: read it in the shop interface (its Value option).
+   */
+  shops(query = {}) {
+    const itemName = (id) => this.core.ItemDefinition.forId(id)?.getName?.() ?? null;
+    const want = query.item === undefined ? null : typeof query.item === "number" ? query.item : String(query.item).toLowerCase();
+    const out = [];
+    for (const shop of shopCatalogue().shops) {
+      if (query.name instanceof RegExp ? !query.name.test(shop.name) : query.name && String(shop.name).toLowerCase() !== String(query.name).toLowerCase()) continue;
+      const stock = (shop.originalStock ?? []).map(({ id, amount }) => ({ id, name: itemName(id), amount }));
+      if (want !== null && !stock.some((item) => (typeof want === "number" ? item.id === want : String(item.name).toLowerCase() === want))) continue;
+      const keeperIds = [...new Set(shop.npcInteractions.flatMap((link) => link.npcIds ?? []))];
+      out.push({
+        id: shop.id,
+        name: shop.name,
+        currency: String(shop.currency ?? "COINS").toLowerCase(),
+        generalStore: shop.generalStore === true || /general store/i.test(shop.name ?? ""),
+        keepers: keeperIds.map((id) => ({ id, name: this.core.NpcDefinition?.forId?.(id)?.getName?.() ?? null })),
+        stock,
+      });
+    }
+    return out;
   }
 
   /** A smelting recipe by bar name ("bronze_bar", "Iron bar") or bar id: `{ barId, name, ingredients: [[itemId, amount]] }`, or null. */

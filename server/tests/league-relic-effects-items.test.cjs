@@ -449,7 +449,7 @@ test("Grimoire (Demonic Pacts): choosing it re-sends the prayer book's unlock fl
     for (const handler of custom["league:relic-unlocked"]) handler({ player: echoes, relic: "grimoire" });
     assert.deepEqual(synced, ["pacts", "echoes"], "Demonic Pacts' and Raging Echoes' Grimoire hand out the prayers (#8035)");
     for (const handler of custom["league:relics-reset"]) handler({ player: pacts });
-    assert.deepEqual(synced, ["pacts", "pacts"], "a relic reset takes them back");
+    assert.deepEqual(synced, ["pacts", "echoes", "pacts"], "a relic reset takes them back");
   } finally {
     custom["prayer:sync-unlocks"] = custom["prayer:sync-unlocks"].filter((handler) => handler !== record);
   }

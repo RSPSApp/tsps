@@ -41604,7 +41604,9 @@
             "docs/audits/weapon-census.csv",
             "server/tests/weapon-data.test.cjs",
             "server/plugins/combat/specials/TonalzticsOfRalos.SpecialAttack.js",
-            "server/plugins/items/TonalzticsOfRalos.plugin.js"
+            "server/plugins/items/TonalzticsOfRalos.plugin.js",
+            "server/plugins/combat/specials/SaradominsBlessedSword.SpecialAttack.js",
+            "server/tests/saradomins-blessed-sword.test.cjs"
           ],
           "devNotes": [
             "2026-11-16: Soulflame horn Entice now spends its grant on dragon/burning claws and affects their second accuracy check; early first-check success still spends it. Source: Soulflame horn Wiki; docs/soulflame-horn.md records the PvP second-check inference and verification limits. Real Player/NPC/PendingHit integration checks pass 17/17, focused consumers pass, and independent review passed four additional real scenarios. Native two-client horn/NPC/PvP controls, actual mortal-fixture claw HP loss, logout saves and owned service cleanup verified; native first-check successes did not exercise the affected second check. Existing wider Special attacks task assessments are unchanged.",
@@ -41622,7 +41624,8 @@
             "Main 8403b60db (4 November 2026): #2025, #2028, #2030, #2049, #2183, #2196 — Magic shortbow/Dark Bow/Zamorak special presentation, AGS-to-maul timing, native orb activation and charged Tonalztics Division were corrected. NPC second-hit defence projection applies without mutating stats before impact.",
             "Main 3b61a15a8 (6 November 2026): #2356 Add configurable cross-floor visibility and combat. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3423 feat: Scorching bow special attack (Scorching shackles).",
-            "2026-11-24, main 74609edfe: the special attack orb's restore ring and respawn timer restart (https://github.com/RSPSApp/tsps/pull/5235); special damage multipliers no longer floor one short (https://github.com/RSPSApp/tsps/pull/4951); the special orb republishes after refusals (https://github.com/RSPSApp/tsps/pull/6159); dragon tool special sounds stay in the private area (https://github.com/RSPSApp/tsps/pull/6152); the Soulflame horn's Entice applies to claw specials (https://github.com/RSPSApp/tsps/pull/6017); Leagues VI echo weapon effects such as the Fang of the hound and Drygore blowpipe (https://github.com/RSPSApp/tsps/pull/5181, https://github.com/RSPSApp/tsps/pull/5180). All tasks remain done."
+            "2026-11-24, main 74609edfe: the special attack orb's restore ring and respawn timer restart (https://github.com/RSPSApp/tsps/pull/5235); special damage multipliers no longer floor one short (https://github.com/RSPSApp/tsps/pull/4951); the special orb republishes after refusals (https://github.com/RSPSApp/tsps/pull/6159); dragon tool special sounds stay in the private area (https://github.com/RSPSApp/tsps/pull/6152); the Soulflame horn's Entice applies to claw specials (https://github.com/RSPSApp/tsps/pull/6017); Leagues VI echo weapon effects such as the Fang of the hound and Drygore blowpipe (https://github.com/RSPSApp/tsps/pull/5181, https://github.com/RSPSApp/tsps/pull/5180). All tasks remain done.",
+            "2026-12-17, branch fix/sbs-special-max-hit: Saradomin's blessed sword's special (Saradomin's Lightning) hits up to the melee max hit plus 25%, as the Wiki page Saradomin's blessed sword (revision 15186426) gives, rolled against Magic defence. Its traits read the max hit from the selected spell (maximumHitSource \"magic\"), which is 1 with no spell, so every special hit 0 or 1; it now reads the melee max hit (\"physical_melee\"), as Voidwaker's special does. Checked in game over the agent MCP at the Lumbridge cows with 99 Attack and Strength: on main 72 specials all hit 1; on this branch 72 specials hit up to 30 (max 31), 12 of them above the normal max hit of 25. Its experience (melee) and protection prayer are unchanged."
           ],
           "taskDetails": [
             {

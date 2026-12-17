@@ -69,6 +69,15 @@ Ours, not the recording:
 
 Travel: `travel_to` could not route Lumbridge to the Feldip Hills or the Feldip Hills to Karamja beach (canoe and charter legs), so those legs used `::tele`. Everything else used `travel_to`.
 
+Rechecked on 17 December 2026 on `3a7a54ad90`, after merging main (#8155, #8157, #8158, #8159, #8167, #8169):
+- **Hand-in:** cooked jubbly on the frozen Skrach (12343). The scroll comes up on the same tick, as at tick 1868: jingle 152, the title, the jubbly model at zoom 400 placed at 78,128, and the 7 recorded lines. Varbit 1904 goes to 170 and 1863 to 0. The tally (1852) waits until the scroll is closed, then Aris says "...You only have 7 council members left to protect!". The recording says 2 here because that account had freed more guests.
+- **Shared code:** the scroll now uses main's shared code and main's guest varbits. Skrach adds only his `scroll` row.
+- **Eat prompt:** Eat on the cooked jubbly asks "Are you sure you want to eat this?". No gives "You decided not to eat the jubbly bird.". It now uses main's `food:confirm` event, not a `food.json` field.
+- **Old saves:** progress is stored as `skrach-progress`. A save from before this change keeps main's `skrach-stage`, whose numbers meant different steps. They are read through a table that never moves a player past a step they had reached; for example, main's 130, the rock, reads as 110.
+- **Logout:** a logout while the jubbly is on the spit gives back the raw jubbly. A logout just after the chompy is cooked still brings the boat.
+
+Known difference until the combined osrsreboxed-db PR: the Wiki's transcript names the speaker of the Inspect-again line "Skrach needs Jubbly chompy in order to be unfrozen, ..." as "Fortuneteller". The recording shows Aris (ticks 88 and 1856, head 4847), so tsps renames her when the line plays. Dumper fixes for the RFD quest line will come together in one osrsreboxed-db PR after the whole quest line is merged.
+
 ## Runs
 
 ### 2026-12-17 · agent · claude-opus-5-5

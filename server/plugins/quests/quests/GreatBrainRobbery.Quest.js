@@ -47,27 +47,18 @@
  *   the Wiki's instance, and the anchor drops where it dies (its attacks are
  *   Barrelchest.GreatBrainRobbery.js); the nave's Sorebones spawns are still there
  *   at stage 18, where the Wiki has only Mi-Gor;
+ * - the cache maps the Harmony spawn 1955 (Dr Fenkenstrain) to a visible NPC only
+ *   while varp 980 is 70-130, which this stage map does not use, so a visible
+ *   Fenkenstrain (1269) is spawned per player at the mill basement from stage 15;
+ * - the cache spawns 1953/1954/1964 (Brother Tranquility at Mos Le'Harmless,
+ *   Harmony Island and the mill basement) resolve to null definitions at quest
+ *   stages, so a visible 550 is spawned per player beside each;
  * - the holy symbol (1718) stands in for the wiki's "blessed symbol of Saradomin".
- *
- * After the quest Brother Tranquility carries the player between Mos Le'Harmless and
- * Harmony Island, by Transport or at the end of his talk:
- * - Transport at Mos Le'Harmless casts the tick after the player arrives, with no talk
- *   (rsprox 3032 ticks 91-97, revision 231, normal world);
- * - his talk offers Harmony at Mos Le'Harmless and the way back on Harmony (rsprox 3030
- *   ticks 5055-5144 and 5199-5297, revision 231, normal world); the cast is a tick after
- *   the chat closes;
- * - both cast 714 (delay 10), spotanim 111 and area sound 200, and land five ticks later on
- *   3785,2826 or 3678,2963. Varbit busy is 1 meanwhile (rsprox 1134 ticks 10307-10312,
- *   revision 237, a Leagues world; the older recordings have no such varbit);
- * - Ours: no recording shows Transport on Harmony or before the quest is complete. It skips
- *   the talk on Harmony too, as at Mos Le'Harmless, and is Talk-to before completion, as he
- *   then has only the quest's own trips to offer.
  */
 const attachBarrelchestCombat = require("./Barrelchest.GreatBrainRobbery");
 
 module.exports = function registerGreatBrainRobberyQuest(api) {
   const {
-    CountdownTask,
     Equipment,
     GameObject,
     Item,
@@ -78,8 +69,6 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     ObjectManager,
     RegionManager,
     Skill,
-    TaskManager,
-    TeleportHandler,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
@@ -100,16 +89,17 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   // identifier exists; confirmed against data/definitions/npc-spawns.json.
   const TRANQUILITY_MOS_NPC_ID = 1953; // Mos Le'Harmless dock
   const TRANQUILITY_HARMONY_NPC_ID = 1954; // Harmony Island windmill
+  const TRANQUILITY_BASEMENT_NPC_ID = 1964; // Harmony Island mill basement
   const FENKENSTRAIN_HARMONY_NPC_ID = 1955; // Harmony Island mill basement
 
   const TRANQUILITY_NPC_IDS = new Set([
     NpcIdentifiers.BROTHER_TRANQUILITY,
     NpcIdentifiers.BROTHER_TRANQUILITY_2,
+    NpcIdentifiers.BROTHER_TRANQUILITY_3,
     TRANQUILITY_MOS_NPC_ID,
     TRANQUILITY_HARMONY_NPC_ID,
+    TRANQUILITY_BASEMENT_NPC_ID,
   ]);
-  /** 552, his own body without a brain in the mill basement, which the cache (1964) shows until the operation. */
-  const TRANQUILITY_BODY_NPC_ID = NpcIdentifiers.BROTHER_TRANQUILITY_3;
   const RUFUS_NPC_IDS = new Set([NpcIdentifiers.RUFUS, RUFUS_CHAT_ID]);
   const FENKENSTRAIN_NPC_IDS = new Set([FENKENSTRAIN_CHAT_ID, FENKENSTRAIN_HARMONY_NPC_ID]);
   const MIGOR_NPC_IDS = new Set([MIGOR_CHAT_ID]);
@@ -222,10 +212,6 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   const SECRET_ROOM_TILE = new Location(3818, 2844, 0);
   const HARMONY_TILE = new Location(3788, 2830, 0);
   const MOS_TILE = new Location(3681, 2963, 0);
-  // Where Brother Tranquility's trips land after the quest (rsprox 3030 and 3032, see the header).
-  const HARMONY_LANDING_TILE = new Location(3785, 2826, 0);
-  const MOS_LANDING_TILE = new Location(3678, 2963, 0);
-  const TRANSPORT_LAND_TICK = 5;
   // Mi-Gor waits in the nave, in the aisle between the pews, and the Barrelchest rises behind him
   // ("When you enter the monastery, only Mi-Gor will be there"). The 3x3 boss needs open floor:
   // east of the nave wall it stood on the study's bookcases (3820, 2843-2845) and never moved.
@@ -234,10 +220,18 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
 
   // From outside the west door, so Mi-Gor stands in the nave before the player steps in.
   const MONASTERY_ZONE = { minX: 3800, maxX: 3832, minY: 2828, maxY: 2856, levels: [0] };
+  const HARMONY_BASEMENT_ZONE = { minX: 3776, maxX: 3794, minY: 9218, maxY: 9232, levels: [0] };
 
-  // The world's Dr Fenkenstrain (1955), whom the cache shows while varp 980 is 70-130: from stage 14 on.
-  const HARMONY_DOCTOR_TILE = new Location(3784, 9225, 0);
-  const GRANARY_TILE = new Location(3786, 2824, 0);
+  // The cache hides spawn 1955 (Harmony Dr Fenkenstrain) unless varp 980 is 70-130,
+  // which our own stage map does not use, so a visible 1269 is spawned per player.
+  const HARMONY_DOCTOR_TILE = new Location(3785, 9225, 0);
+  // Cache spawns 1953/1954/1964 ("null" definitions with no options at quest stages)
+  // are replaced by a visible 550 per player beside each, like the 1269 doctor.
+  const TRANQUILITY_TILES = {
+    tranquilityMos: new Location(3680, 2963, 0),
+    tranquilityHarmony: new Location(3786, 2824, 0),
+    tranquilityBasement: new Location(3787, 9224, 0),
+  };
   // brain_multi_monk (varbit 3407): turns the mill zombie monks into cured monks.
   const BRAIN_MULTI_MONK_VARBIT = 3407;
 
@@ -274,6 +268,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   const QUEST_CHATHEADS = new Set([
     TRANQUILITY_CHAT_ID,
     NpcIdentifiers.BROTHER_TRANQUILITY_2,
+    NpcIdentifiers.BROTHER_TRANQUILITY_3,
     FENKENSTRAIN_CHAT_ID,
     RUFUS_CHAT_ID,
     MIGOR_CHAT_ID,
@@ -607,6 +602,42 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     npcsByPlayer.set(player, entry);
   }
 
+  function ensureHarmonyDoctor(player) {
+    if (!quest || quest.getStage(player) < STAGE_LIST) return;
+    const entry = npcsByPlayer.get(player) ?? {};
+    if (!entry.doctor) {
+      entry.doctor = api.spawnNpc({
+        id: FENKENSTRAIN_CHAT_ID,
+        x: HARMONY_DOCTOR_TILE.getX(),
+        y: HARMONY_DOCTOR_TILE.getY(),
+        z: HARMONY_DOCTOR_TILE.getZ(),
+        owner: player,
+        ownerOnly: true,
+        wanderRadius: 0,
+      });
+    }
+    npcsByPlayer.set(player, entry);
+  }
+
+  /** Visible 550 copies beside the null cache spawns 1953/1954/1964, per player. */
+  function ensureTranquility(player) {
+    if (!quest) return;
+    const entry = npcsByPlayer.get(player) ?? {};
+    for (const [key, tile] of Object.entries(TRANQUILITY_TILES)) {
+      if (entry[key]) continue;
+      entry[key] = api.spawnNpc({
+        id: TRANQUILITY_CHAT_ID,
+        x: tile.getX(),
+        y: tile.getY(),
+        z: tile.getZ(),
+        owner: player,
+        ownerOnly: true,
+        wanderRadius: 0,
+      });
+    }
+    npcsByPlayer.set(player, entry);
+  }
+
   function spawnBarrelchest(player) {
     const entry = npcsByPlayer.get(player) ?? {};
     if (!entry.barrelchest) {
@@ -642,65 +673,26 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   // NPCs
   // ==========================================================================
 
-  function atMosLeHarmless(player) {
-    return nearLocation(player.getLocation(), MOS_TILE, 10);
-  }
-
   /**
    * The post-quest "Yes, please." is a wiki {{tact|above}} jump, which a direct
    * startTranscript cannot resolve; surface it as the action the handler runs.
-   * The Wiki has this talk on Harmony only; at Mos Le'Harmless the last question and the
-   * refusing option are the recorded ones (rsprox 3030 ticks 5055-5144).
    */
-  function resolvePostQuestTransport(steps, atMos) {
+  function resolvePostQuestTransport(steps) {
     return steps.map((step) => {
-      if (atMos && step.text === "Do you want me to take you back to Mos Le'Harmless?") {
-        return { ...step, text: "Would you like me to take you to Harmony?" };
-      }
       if (step.type !== "choice" || !step.options) return step;
       return {
         ...step,
         options: step.options.map((option) => {
           const transport = (option.steps ?? []).find((entry) => entry.id === "F6MVz8");
-          if (!transport) return atMos ? { ...option, text: "Not at the moment, thanks." } : option;
-          return { ...option, steps: [{ type: "action", action: "teleport", id: transport.id, text: "The player is teleported to the other island." }] };
+          return transport
+            ? { ...option, steps: [{ type: "action", action: "teleport", id: transport.id, text: "The player is teleported back to Mos Le'Harmless." }] }
+            : option;
         }),
       };
     });
   }
 
-  let transportTeleport = null;
-
-  function transportType() {
-    if (transportTeleport) return transportTeleport;
-    const { Animation, Graphic, Priority, TeleportType } = api.core;
-    const animation = new Animation(714, 10); // human_castteleport
-    animation.priority = Priority.HIGH;
-    transportTeleport = new TeleportType(TRANSPORT_LAND_TICK, animation, null, Animation.DEFAULT_RESET_ANIMATION,
-      new Graphic(111, 0, 92), null, null, { busy: true, areaSoundRange: 10 });
-    return transportTeleport;
-  }
-
-  /** A tick after the answer the player may have died, logged out or started another teleport. */
-  function canBeCarried(player) {
-    return player.isRegistered() && player.getHitpoints() > 0 && !player.isDyingReturn() && !player.isTeleportingReturn();
-  }
-
-  /** Brother Tranquility's trip to the other island, after the quest. */
-  function carryAcross(player) {
-    const to = atMosLeHarmless(player) ? HARMONY_LANDING_TILE : MOS_LANDING_TILE;
-    TeleportHandler.teleport(player, cloneLocation(to), transportType(), false);
-  }
-
-  /**
-   * His talk for a player at port at stage 1, who went back there with him: on Harmony he only offers the way to port.
-   * Ours: the Wiki has this talk for before the first trip, and no source shows him at this point. Its "Yes." leads to
-   * Harmony, where the quest goes on.
-   */
-  const BACK_AT_PORT = "starting-off-talking-to-brother-tranquility-again-before-being-teleported-to-harmony-island";
-
-  /** `npcId` is the form the player clicked, whose head the chat shows: the healed monk's from the operation on. */
-  function talkToTranquility(player, npcId) {
+  function talkToTranquility(player) {
     const stage = quest.getStage(player);
     if (stage >= STAGE_COMPLETE && flag(player, PENDING_LAMP_REWARD_ATTRIBUTE)) {
       const inventory = player.getInventory();
@@ -718,44 +710,25 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
       if (stage === STAGE_OPERATION) quest.setStage(player, STAGE_BOSS);
       variant = "giving-brother-tranquility-the-good-news";
     } else if (stage >= STAGE_LIST) {
-      variant = atMosLeHarmless(player)
-        ? "talking-to-brother-tranquility-at-mos-le-harmless"
-        : "talking-to-brother-tranquility-at-harmony-island";
+      variant = "talking-to-brother-tranquility-at-harmony-island";
     } else if (stage >= STAGE_DOCTOR_SENT) {
       variant = "talking-to-brother-tranquility-at-mos-le-harmless";
     } else if (stage >= STAGE_DOCTOR_TASK) {
       variant = "at-harmony-island-cursed-with-poison-gas-talking-to-brother-tranquility-after-reciting-the-prayer-talking-to-brother-tranquility-again";
     } else if (stage === STAGE_WARDED) {
       variant = "at-harmony-island-cursed-with-poison-gas-talking-to-brother-tranquility-after-reciting-the-prayer";
-    } else if (stage === STAGE_GAS && !atMosLeHarmless(player)) {
+    } else if (stage === STAGE_GAS) {
       variant = "at-harmony-island-cursed-with-poison-gas-talking-to-brother-tranquility";
     } else if (stage >= STAGE_REPORTED) {
-      // Ours: at stage 5 too, for a player who left Harmony before the prayer. It belongs in the granary, and no source
-      // shows him at port then.
       variant = "reporting-back-to-brother-tranquility-talking-to-brother-tranquility-at-mos-le-harmless";
     } else if (stage >= STAGE_SPIED) {
       variant = "reporting-back-to-brother-tranquility";
     } else if (stage >= STAGE_STARTED) {
-      variant = atMosLeHarmless(player)
-        ? BACK_AT_PORT
-        : "starting-off-talking-to-brother-tranquility-again-after-being-teleported-to-harmony-island";
+      variant = "starting-off-talking-to-brother-tranquility-again-after-being-teleported-to-harmony-island";
     } else {
       variant = "starting-off";
     }
-    startTranscript(api, player, npcId, PAGE, variant,
-      stage >= STAGE_COMPLETE ? (steps) => resolvePostQuestTransport(steps, atMosLeHarmless(player)) : undefined);
-  }
-
-  /**
-   * His brainless body only babbles, and never moves the quest. The Wiki has one talk for it and the monks beside it
-   * and calls the speaker "Monk" there; ours: the babble comes from the body that was clicked.
-   */
-  function talkToTranquilityBody(player) {
-    const asBody = (step) => (step.type === "line" ? { ...step, speaker: "Brother Tranquility" } : step);
-    startTranscript(api, player, TRANQUILITY_BODY_NPC_ID, PAGE,
-      "starting-off-talking-to-the-monks-inside-the-mill-talking-to-the-monks-or-brother-tranquility-below-the-mill",
-      (steps) => steps.map((step) => (step.type !== "random" ? step
-        : { ...step, options: step.options.map((option) => ({ ...option, steps: option.steps.map(asBody) })) })));
+    startTranscript(api, player, TRANQUILITY_CHAT_ID, PAGE, variant, stage >= STAGE_COMPLETE ? resolvePostQuestTransport : undefined);
   }
 
   function talkToRufus(player) {
@@ -841,16 +814,10 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
       startTranscript(api, player, MIGOR_CHAT_ID, PAGE, "confronting-mi-gor");
       return;
     }
-    if (TRANQUILITY_NPC_IDS.has(npcId) && (action === "Talk-to" || action === "Transport")) {
-      event.handled = true;
-      if (action === "Transport" && quest.isComplete(player)) carryAcross(player);
-      else talkToTranquility(player, npcId);
-      return;
-    }
     if (action !== "Talk-to") return;
-    if (npcId === TRANQUILITY_BODY_NPC_ID) {
+    if (TRANQUILITY_NPC_IDS.has(npcId)) {
       event.handled = true;
-      talkToTranquilityBody(player);
+      talkToTranquility(player);
       return;
     }
     if (RUFUS_NPC_IDS.has(npcId)) {
@@ -1538,21 +1505,14 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     if (quest.getStage(event.player) === 0) quest.setStage(event.player, STAGE_STARTED);
   }
 
-  /** Moves the quest on, never back: his later talks end in the trips of the earlier ones. */
-  function advance(player, stage) {
-    if (quest.getStage(player) < stage) quest.setStage(player, stage);
-  }
-
   function handleDialogueAction(event) {
     if (!QUEST_CHATHEADS.has(event.npcId)) return;
     const player = event.player;
     switch (event.stepId) {
       case "rsYDSe":
         event.handled = true;
-        advance(player, STAGE_STARTED);
+        quest.setStage(player, STAGE_STARTED);
         teleport(player, HARMONY_TILE);
-        // Ours: the first meeting with the zombie monks follows, which this player has had.
-        event.end = event.playing?.variant === BACK_AT_PORT;
         return;
       case "tfWNLf":
         event.handled = true;
@@ -1560,29 +1520,27 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
         return;
       case "F6MVz8":
         event.handled = true;
-        TaskManager.submit(new CountdownTask(player, 1, () => {
-          if (canBeCarried(player)) carryAcross(player);
-        }));
+        teleport(player, MOS_TILE);
         return;
       case "HRJL7U":
         event.handled = true;
-        advance(player, STAGE_REPORTED);
+        if (quest.getStage(player) < STAGE_REPORTED) quest.setStage(player, STAGE_REPORTED);
         teleport(player, MOS_TILE);
         return;
       case "RzcjDw":
         event.handled = true;
-        advance(player, STAGE_GAS);
+        quest.setStage(player, STAGE_GAS);
         teleport(player, HARMONY_TILE);
         return;
       case "UoQUsd":
         event.handled = true;
-        advance(player, STAGE_DOCTOR_TASK);
-        // His later talks end in this trip too, except at stage 14. With the doctor on Harmony, a player at Mos Le'Harmless needs the way back.
-        teleport(player, quest.getStage(player) >= STAGE_LIST && atMosLeHarmless(player) ? HARMONY_TILE : MOS_TILE);
+        quest.setStage(player, STAGE_DOCTOR_TASK);
+        teleport(player, MOS_TILE);
         return;
       case "JfLzr7":
         event.handled = true;
-        advance(player, STAGE_LIST);
+        quest.setStage(player, STAGE_LIST);
+        ensureHarmonyDoctor(player);
         teleport(player, HARMONY_TILE);
         return;
       case "DjDfxn":
@@ -1675,7 +1633,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
         return;
       case "l0AWhd":
         event.handled = true;
-        teleport(player, GRANARY_TILE);
+        teleport(player, TRANQUILITY_TILES.tranquilityHarmony);
         player.sendMessage("The player collapses, and is sent back to the granary.");
         return;
       case "rCFhoj":
@@ -1706,12 +1664,16 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   function handleStageChanged(event) {
     if (event?.key !== "great_brain_robbery" || !event.player) return;
     ensureCrate(event.player);
+    ensureHarmonyDoctor(event.player);
     ensureMiGor(event.player);
+    ensureTranquility(event.player);
   }
 
   function handleLogin({ player }) {
     ensureQuestObjects(player);
     ensureMiGor(player);
+    ensureHarmonyDoctor(player);
+    ensureTranquility(player);
     if (quest.getStage(player) >= STAGE_OPERATION) {
       player.getPacketSender().sendVarbit(BRAIN_MULTI_MONK_VARBIT, 1);
     }
@@ -1724,6 +1686,8 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
 
   function handleZoneEnter(event) {
     ensureMiGor(event.player);
+    ensureHarmonyDoctor(event.player);
+    ensureTranquility(event.player);
   }
 
   function handleLogout({ player }) {
@@ -1910,6 +1874,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   api.onCustomEvent("ladders:climb", claimStairsClimb);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onZoneEnter(MONASTERY_ZONE, handleZoneEnter);
+  api.onZoneEnter(HARMONY_BASEMENT_ZONE, handleZoneEnter);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onPlayerDeath(stopDoorWalk);

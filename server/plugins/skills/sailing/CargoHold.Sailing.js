@@ -147,12 +147,10 @@ function withdraw(player, slot, itemId, amount) {
     return;
   }
   const inventory = player.getInventory();
-  const held = cargo.countIn(boat, itemId);
-  // A stack stops at 2,147,483,647, and add() deletes what goes past it: take only what fits.
   const room = cargo.isStackable(itemId)
-    ? inventory.getAddableAmount(new Item(itemId, Math.min(amount, held)))
+    ? (inventory.contains(itemId) || inventory.getFreeSlots() > 0 ? Number.MAX_SAFE_INTEGER : 0)
     : inventory.getFreeSlots();
-  const wanted = Math.min(amount, room, held);
+  const wanted = Math.min(amount, room, cargo.countIn(boat, itemId));
   if (wanted <= 0) {
     player.sendMessage("You don't have enough inventory space.");
     return;

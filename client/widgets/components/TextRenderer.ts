@@ -1,6 +1,6 @@
 import { BitmapFont } from "../../rs/font/BitmapFont";
 import type { GLRenderer } from "../gl/renderer";
-import { getBitmapFontAtlas, writeGlyphQuad } from "../../ui/text/BitmapFontAtlas";
+import { getBitmapFontAtlas } from "../../ui/text/BitmapFontAtlas";
 import { resolveTextTemplates } from "../../rs/font/textTemplates";
 
 export type FontLoader = (id: number) => BitmapFont | undefined;
@@ -309,6 +309,47 @@ function scaleRange(origin: number, start: number, end: number, scale: number): 
     return [scaledStart, scaledEnd];
 }
 
+function appendScaledQuad(
+    buffer: QuadBuffer,
+    originX: number,
+    originY: number,
+    scaleX: number,
+    scaleY: number,
+    left: number,
+    top: number,
+    right: number,
+    bottom: number,
+    u0: number,
+    v0: number,
+    u1: number,
+    v1: number,
+): void {
+    const [x0, x1] = scaleRange(originX, left, right, scaleX);
+    const [y0, y1] = scaleRange(originY, top, bottom, scaleY);
+    if (x1 <= x0 || y1 <= y0) return;
+
+    ensureQuadBufferCapacity(buffer, 1);
+    const offset = buffer.quadCount * 16;
+    const data = buffer.data;
+    data[offset + 0] = x0;
+    data[offset + 1] = y0;
+    data[offset + 2] = u0;
+    data[offset + 3] = v0;
+    data[offset + 4] = x1;
+    data[offset + 5] = y0;
+    data[offset + 6] = u1;
+    data[offset + 7] = v0;
+    data[offset + 8] = x1;
+    data[offset + 9] = y1;
+    data[offset + 10] = u1;
+    data[offset + 11] = v1;
+    data[offset + 12] = x0;
+    data[offset + 13] = y1;
+    data[offset + 14] = u0;
+    data[offset + 15] = v1;
+    buffer.quadCount++;
+}
+
 function getInlineCanvasTexture(glr: GLRenderer, canvas: HTMLCanvasElement) {
     let id = _inlineCanvasIds.get(canvas);
     if (id === undefined) {
@@ -382,11 +423,21 @@ function drawBitmapRunGL(
         if (glyph?.drawable) {
             const left = penX + glyph.lb;
             const top = baselineY - atlas.ascent + glyph.tb;
-            ensureQuadBufferCapacity(buffer, 1);
-            if (writeGlyphQuad(buffer.data, buffer.quadCount * 16, glyph, originX, originY, left, top,
-                scaleX, scaleY, glr.blendsTexelSteps)) {
-                buffer.quadCount++;
-            }
+            appendScaledQuad(
+                buffer,
+                originX,
+                originY,
+                scaleX,
+                scaleY,
+                left,
+                top,
+                left + glyph.w,
+                top + glyph.h,
+                glyph.u0,
+                glyph.v0,
+                glyph.u1,
+                glyph.v1,
+            );
         }
 
         penX += glyph?.adv ?? font.advances[ch] ?? glyph?.w ?? 0;

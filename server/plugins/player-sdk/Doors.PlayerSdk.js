@@ -12,18 +12,10 @@ const DOOR_NAMES = new Set([
 
 const TOLL_OPTION = /^pay-toll\((\d+)gp\)$/i;
 
-/** What the client was told of its variables (the packet mirror), shaped as the cache's multi-loc lookup reads them. */
-function clientVars(player, World = core().World, cache = undefined) {
-  const View = require("./ClientView.PlayerSdk");
-  const vars = View.track(player, World).widgets.vars;
-  const sender = { getVarbit: (id) => View.varbitOf(vars, id, cache), getVarp: (id) => vars.varps[id] ?? 0 };
-  return { getPacketSender: () => sender };
-}
-
-/** The object as this player sees it: multi-locs (Al Kharid's toll gate) resolve per player, from the variables it was sent. */
-function definitionFor(object, player, World) {
+/** The object as this player sees it: multi-locs (Al Kharid's toll gate) resolve per player. */
+function definitionFor(object, player) {
   try {
-    return (player && core().ObjectDefinition.forPlayer(object.getId(), clientVars(player, World))) ?? object?.getDefinition?.();
+    return (player && core().ObjectDefinition.forPlayer(object.getId(), player)) ?? object?.getDefinition?.();
   } catch {
     return object?.getDefinition?.();
   }
@@ -54,4 +46,4 @@ function isClosedDoor(object, player) {
   return passOption(object, player) > 0;
 }
 
-module.exports = { DOOR_NAMES, TOLL_OPTION, clientVars, definitionFor, passOption, isClosedDoor };
+module.exports = { DOOR_NAMES, TOLL_OPTION, definitionFor, passOption, isClosedDoor };

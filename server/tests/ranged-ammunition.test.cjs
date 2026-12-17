@@ -144,13 +144,40 @@ function roll(value, fn) {
 
 const shot = (harness, rollValue, pos = POS) => roll(rollValue, () => Factory.decrementAmmo(harness.player, pos, 1));
 
-test("a bot's shots spend and drop ammunition as a player's do (a bot is held to the player rules)", (t) => {
+test('bot shots cannot create farmable ammunition, including double shots and plugin-owned ammo', (t) => {
+  const { saveBotAmmunition } = require('../plugins/bots/Bots.plugin');
+  const { TaskManager } = require('../dist/game/task/TaskManager');
+  const events = new Map([['combat:ammo-saving', saveBotAmmunition]]);
+  t.mock.method(PluginManager, 'emitCustomEvent', (name, event) => events.get(name)?.(event));
+  const scheduled = [];
+  t.mock.method(TaskManager, 'submit', task => scheduled.push(task));
   drops.length = 0;
+  for (const [itemId, rangedWeapon, amount] of [
+    [Items.RUNE_ARROW, RangedWeapon.MAGIC_SHORTBOW, 1],
+    [Items.DRAGONSTONE_BOLTS_E_, RangedWeapon.RUNE_CROSSBOW, 1],
+    [Items.DRAGON_ARROW, RangedWeapon.DARK_BOW, 2],
+  ]) {
+    const bot = ammoHarness({ itemId, rangedWeapon });
+    bot.player.isPlayerBot = () => true;
+    for (const delay of [0, 3]) roll(0.50, () => Factory.decrementAmmo(bot.player, POS, amount, delay));
+    assert.deepEqual(drops, [], 'bot shots never drop ammunition for players to collect');
+    assert.deepEqual(scheduled, [], 'no delayed bot ammunition drops are queued');
+    assert.equal(bot.ammo().getAmount(), 5, 'the bot can keep fighting');
+  }
+
+  const human = ammoHarness();
+  human.player.isPlayerBot = () => false;
+  shot(human, 0.50);
+  assert.equal(human.ammo().getAmount(), 4);
+  assert.deepEqual(drops, [{ id: Items.BRONZE_ARROW, amount: 1, position: POS }], 'players still recover fired ammo');
+
+  const pluginAmmo = t.mock.method(PluginManager, 'decrementRangedAmmo', () => true);
   const bot = ammoHarness();
   bot.player.isPlayerBot = () => true;
-  shot(bot, 0.50);
-  assert.equal(bot.ammo().getAmount(), 4, 'the arrow is spent');
-  assert.deepEqual(drops, [{ id: Items.BRONZE_ARROW, amount: 1, position: POS }], 'and lands where the target stood');
+  Factory.decrementAmmo(bot.player, POS, 1);
+  assert.equal(pluginAmmo.mock.callCount(), 0, 'bot shots are saved before quiver or other plugin ammo can drop');
+  Factory.decrementAmmo(human.player, POS, 1);
+  assert.equal(pluginAmmo.mock.callCount(), 1, 'players still reach plugin-owned ammunition handlers');
 });
 
 test('fired ammo breaks 20% of the time and otherwise lands where the target stood', () => {
@@ -686,7 +713,7 @@ test('Fire Warrior ordinary attack eligibility and queued hits', async t => {
     assert.ok(adjacent,'quest-room spawn has legal adjacent tile');
     p.setLocation(new core.Location(origin.getX()+adjacent[0],origin.getY()+adjacent[1],0));
     AreaManager.process(p); AreaManager.process(npc);
-    assert.equal(AreaManager.inMulti(npc),true,'the quest room is multi-combat (rsprox local 1002171, 1002176, 1002629)');
+    assert.equal(AreaManager.inMulti(npc),false,'quest-room fixture is not in a multi area');
     assert.equal(npc.isMultiCombat(),false,'the cache NPC is not always multi');
     return {p,npc,channel};
   }

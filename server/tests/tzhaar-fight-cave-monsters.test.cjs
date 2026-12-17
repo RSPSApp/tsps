@@ -823,33 +823,3 @@ test("Jad's death graphic follows the real animation wait, with one win after re
   }
   console.log("JAD_RELATIVE_DEATH=" + JSON.stringify(observations));
 });
-
-// #7974: on a TzTok-Jad task the whole run is on task (Wiki, Slayer task/TzHaar: 11,760 Slayer XP from the waves and
-// healers; rsprox 83 gives each its hitpoints), and leaving it any way but the win ends the task, a teleport included.
-test("a TzTok-Jad task: a wave monster gives its hitpoints in Slayer XP and takes no kill off; being moved out (::tele) ends the task", (t) => {
-  const State = require("../plugins/skills/slayer/State.Slayer");
-  const f = resume(t, 1);
-  State.update(f.p, { slayer_master: 5 }, { slayer_target: 97, slayer_count: 1, slayer_count_original: 1 });
-  const messages = [];
-  const sender = f.p.getPacketSender();
-  const send = sender.sendMessage.bind(sender);
-  sender.sendMessage = (text, ...rest) => { messages.push(String(text)); return send(text, ...rest); };
-  const living = () => inCave(f).filter((npc) => npc.getHitpoints() > 0);
-  for (let i = 0; i < 15 && living().length === 0; i++) tick(f, 1);
-  const [monster] = living();
-  assert.ok(monster, "control: wave 1 came");
-  const hitpoints = monster.getDefinition().getHitpoints();
-  const slayerXp = () => f.p.getSkillManager().getExperience(core.Skill.SLAYER);
-  monster.getCombat().addDamage(f.p, hitpoints);
-  monster.setHitpoints(0);
-  const removeGone = () => { for (const npc of core.World.getRemoveNPCQueue().splice(0)) core.World.getNpcs().remove(npc); };
-  for (let i = 0; i < 10 && slayerXp() === 0; i++) { tick(f, 1); removeGone(); }
-  assert.equal(slayerXp(), hitpoints, `the ${monster.getDefinition().getName()}'s hitpoints in Slayer XP`);
-  assert.equal(State.varp(f.p, "slayer_count"), 1, "no kill taken off");
-  assert.ok(!messages.some((m) => m.includes("You no longer have a slayer task")), "control: the task stands");
-  f.p.moveTo(new core.Location(2438, 5168, 0)); // out of the cave, as ::tele puts them (the cave refuses teleports)
-  tick(f, 1);
-  assert.equal(f.p.getAttribute(ATTR_WAVE), null, "control: the run is over");
-  assert.equal(State.varp(f.p, "slayer_count"), 0, "the task goes");
-  assert.ok(messages.includes("You no longer have a slayer task as you left the fight cave."), messages.join(" | "));
-});

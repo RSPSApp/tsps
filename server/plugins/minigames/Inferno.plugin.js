@@ -64,7 +64,6 @@ module.exports = {
     api.onCombatHitResolved(zuk.provoke);
     api.onCombatHitResolved(run.hitReaction);
     api.onCustomEvent("slayer:on-task-match", run.onTaskMatch);
-    api.onCustomEvent("slayer:task-kill", run.zukSlayerXp);
     api.onCustomEvent("npc-drops:claim", zuk.claimZukDrops);
     api.onCustomEvent("bestiary:encounters", run.describeEncounters);
     api.onCustomEvent("bestiary:encounters", zuk.describeEncounters);

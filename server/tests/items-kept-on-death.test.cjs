@@ -45,6 +45,7 @@ const names = (items) => items.map((item) => item.getDefinition().getName());
 test('Bounty Hunter bots use normal death drops, including Protect Item', (t) => {
   const { PluginManager } = require('../dist/plugins/PluginManager');
   const { ItemOnGroundManager } = require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
+  const botLoot = require('../plugins/bots/DeathLoot.Bots');
   const at = new Location(3446, 4005);
   const whip = new Item(I.ABYSSAL_WHIP, 1);
   const sword = new Item(I.RUNE_SCIMITAR, 1);
@@ -68,8 +69,14 @@ test('Bounty Hunter bots use normal death drops, including Protect Item', (t) =>
     PluginManager.emitPlayerDeathItemDrop = emitItemDrop;
     ItemOnGroundManager.registerLocation = register;
   });
-  // No bot handler: a bot's drop takes the player route (nothing marks it handled).
-  PluginManager.emitPlayerDeathItemDrop = (event) => event.handled;
+  botLoot.initBotDeathLootCoreAccess({
+    getWorld: () => ({}),
+    getItemOnGroundManager: () => ({ registerNonGlobals: () => assert.fail('BH must use core drops') }),
+  });
+  PluginManager.emitPlayerDeathItemDrop = (event) => {
+    botLoot.handleBotDeathItemDrop(event);
+    return event.handled;
+  };
   ItemOnGroundManager.registerLocation = (owner, item, position) => {
     assert.equal(owner, killer);
     assert.equal(position, at);

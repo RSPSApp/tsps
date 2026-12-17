@@ -37,7 +37,7 @@ function toCoinsOnPvpDeath(event, api) {
   const coins = deathCoins(item);
   if (coins <= 0) return;
   event.handled = true;
-  if (!event.location || !PlayerDeathTask.allowsLoot(player, killer, COINS)) return;
+  if (!event.location) return;
   const { Item, ItemOnGroundManager } = api.core;
   ItemOnGroundManager.registerLocation(PlayerDeathTask.lootOwner(player, killer), new Item(COINS, coins), event.location);
 }

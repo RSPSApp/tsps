@@ -735,9 +735,9 @@ test('LOTG machine only runs at stage 50 and completes once through the box', ()
   h.login(p);
   assert.equal(p.varbits.get(13618), 0, 'machine explanation is false before Oldak explains it');
   assert.equal(p.varbits.get(13611), 0, 'fairy ring is idle before activation');
-  h.line(p, N.OLDAK_4, 'Ah, the machine is nearly ready.');
+  h.line(p, N.OLDAK_3, 'Ah, the machine is nearly ready.');
   assert.equal(p.varbits.get(13618), 0, 'the intro line does not publish the explanation');
-  h.line(p, N.OLDAK_4, 'The inner circle has a radius of one zurg, the middle circle has a radius of two zurgs, and the outer circle has a radius of three zurgs. You will need to distribute the power in proportion to the area of each circle.');
+  h.line(p, N.OLDAK_3, 'The inner circle has a radius of one zurg, the middle circle has a radius of two zurgs, and the outer circle has a radius of three zurgs. You will need to distribute the power in proportion to the area of each circle.');
   assert.equal(p.varbits.get(13618), 1, 'Oldak publishes the machine explanation bit');
   assert.equal(h.quest.getStage(p), 50, 'the explanation does not advance the quest');
   object(h, p, core.ObjectIdentifiers.MACHINE_20);
@@ -758,7 +758,7 @@ test('LOTG machine only runs at stage 50 and completes once through the box', ()
   assert.ok(p.log.some((row) => row[0] === 'closeSubInterface' && row[1] === ((161 << 16) | 16)));
   assert.equal(p.varbits.get(13611), 1, 'correct relay publishes the animating flag');
   assert.equal(h.quest.getStage(p), 50, 'activation does not advance the stage before arrival');
-  h.action(p, N.OLDAK_4, 'UszKmx');
+  h.action(p, N.OLDAK_3, 'UszKmx');
   assert.equal(h.quest.getStage(p), 52);
   assert.equal(p.varbits.get(13611), 2, 'arrival publishes the captured cutscene value');
   assert.ok(p.log.some((row) => row[0] === 'sendCameraMoveTo' && row[1] === 3568 && row[2] === 4366 && row[3] === 450), 'Yu\'biusk camera track');

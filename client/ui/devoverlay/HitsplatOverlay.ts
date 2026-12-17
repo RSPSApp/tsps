@@ -263,18 +263,19 @@ export class HitsplatOverlay implements Overlay {
                 const pIdx = order[(variant + i) % order.length];
                 // slot offsets and animated x/y offsets are applied in screen
                 // space before the hitsplat box is laid out from its top edge.
-                const cx = Math.round(stackDxBase[pIdx] * resolvedScale) + animXOffset;
-                const topY = Math.round(stackDyBase[pIdx] * resolvedScale + baseTop) + animYOffset;
+                const cx = ((stackDxBase[pIdx] * resolvedScale) | 0) + animXOffset;
+                const topY = ((stackDyBase[pIdx] * resolvedScale) | 0) + baseTop + animYOffset;
 
                 if (primaryBgParts) {
-                    const lw = Math.round(primaryBgParts.left.w * resolvedScale);
-                    const lh = Math.round(primaryBgParts.left.h * resolvedScale);
-                    const rw = Math.round(primaryBgParts.right.w * resolvedScale);
+                    const lw = (primaryBgParts.left.w * resolvedScale) | 0;
+                    const lh = (primaryBgParts.left.h * resolvedScale) | 0;
+                    const rw = (primaryBgParts.right.w * resolvedScale) | 0;
                     // Calculate actual total width from sprites, not hardcoded
                     // Total width = left + middle*n + right
-                    const middleWidth = Math.round(
-                            (primaryBaseWidth - primaryBgParts.left.w - primaryBgParts.right.w) * resolvedScale,
-                        );
+                    const middleWidth =
+                        ((primaryBaseWidth - primaryBgParts.left.w - primaryBgParts.right.w) *
+                            resolvedScale) |
+                        0;
                     const totalWidth = lw + middleWidth + rw;
                     const lx = cx - (totalWidth >> 1);
                     const ly = topY;
@@ -301,14 +302,15 @@ export class HitsplatOverlay implements Overlay {
                         .texture("u_sprite", primaryBgParts.left.tex)
                         .draw();
 
-                    const mw = Math.round(
-                            (primaryBaseWidth - primaryBgParts.left.w - primaryBgParts.right.w) * resolvedScale,
-                        );
-                    const mh = Math.round(primaryBgParts.mid.h * resolvedScale);
+                    const mw =
+                        ((primaryBaseWidth - primaryBgParts.left.w - primaryBgParts.right.w) *
+                            resolvedScale) |
+                        0;
+                    const mh = (primaryBgParts.mid.h * resolvedScale) | 0;
                     const mx0 = lx + lw;
                     for (let px = 0; px < mw; px += primaryBgParts.mid.w * resolvedScale) {
                         const x = mx0 + px;
-                        const w = Math.min(primaryBgParts.mid.w * resolvedScale, mw - px);
+                        const w = Math.min(primaryBgParts.mid.w * resolvedScale, mw - px) | 0;
                         quadVerts[0] = x;
                         quadVerts[1] = ly;
                         quadVerts[2] = x;
@@ -331,7 +333,7 @@ export class HitsplatOverlay implements Overlay {
                             .draw();
                     }
 
-                    const rh = Math.round(primaryBgParts.right.h * resolvedScale);
+                    const rh = (primaryBgParts.right.h * resolvedScale) | 0;
                     const rx = lx + lw + mw;
                     quadVerts[0] = rx;
                     quadVerts[1] = ly;
@@ -356,8 +358,8 @@ export class HitsplatOverlay implements Overlay {
                 } else {
                     const sprite = primarySprite;
                     if (!sprite) continue;
-                    const w = Math.round(sprite.w * resolvedScale);
-                    const hq = Math.round(sprite.h * resolvedScale);
+                    const w = (sprite.w * resolvedScale) | 0;
+                    const hq = (sprite.h * resolvedScale) | 0;
                     const x = cx - (w >> 1);
                     const y = topY;
                     quadVerts[0] = x;
@@ -418,12 +420,13 @@ export class HitsplatOverlay implements Overlay {
                 if (type2Def && numberText2 !== undefined) {
                     // Calculate position: right of primary hitsplat with 2px gap
                     const primaryWidth = primaryBgParts
-                        ? Math.round((primaryBgParts.left.w +
+                        ? ((primaryBgParts.left.w +
                               (primaryBaseWidth - primaryBgParts.left.w - primaryBgParts.right.w) +
                               primaryBgParts.right.w) *
-                              resolvedScale)
+                              resolvedScale) |
+                          0
                         : primarySprite
-                          ? Math.round(primarySprite.w * resolvedScale)
+                          ? (primarySprite.w * resolvedScale) | 0
                           : this.width * resolvedScale;
                     const secondaryXOffset = ((primaryWidth >> 1) + 2) | 0;
                     const scx = cx + secondaryXOffset;
@@ -444,19 +447,20 @@ export class HitsplatOverlay implements Overlay {
 
                     if (sec2LeftSprite && sec2MidSprite && sec2RightSprite) {
                         // Render secondary background (left + mid + right)
-                        const slw = Math.round(sec2LeftSprite.w * resolvedScale);
-                        const slh = Math.round(sec2LeftSprite.h * resolvedScale);
-                        const srw = Math.round(sec2RightSprite.w * resolvedScale);
+                        const slw = (sec2LeftSprite.w * resolvedScale) | 0;
+                        const slh = (sec2LeftSprite.h * resolvedScale) | 0;
+                        const srw = (sec2RightSprite.w * resolvedScale) | 0;
                         // Calculate secondary width based on text width or minimum
                         const sec2TextInfo = this.digits
                             ? this.buildTextTexture(numberText2, type2Def.textColor ?? 0xffffff)
                             : undefined;
                         const sec2TextWidth = sec2TextInfo
-                            ? Math.round(sec2TextInfo.w * resolvedScale)
+                            ? (sec2TextInfo.w * resolvedScale) | 0
                             : 20;
-                        const sec2MiddleWidth = Math.round(
-                            Math.max(sec2MidSprite.w, sec2TextWidth - slw - srw + 8) * resolvedScale,
-                        );
+                        const sec2MiddleWidth =
+                            (Math.max(sec2MidSprite.w, sec2TextWidth - slw - srw + 8) *
+                                resolvedScale) |
+                            0;
                         const sec2TotalWidth = slw + sec2MiddleWidth + srw;
                         const slx = scx;
                         const sly = topY;
@@ -483,7 +487,7 @@ export class HitsplatOverlay implements Overlay {
                             .draw();
 
                         // Draw middle parts
-                        const smh = Math.round(sec2MidSprite.h * resolvedScale);
+                        const smh = (sec2MidSprite.h * resolvedScale) | 0;
                         const smx0 = slx + slw;
                         for (
                             let px = 0;
@@ -492,7 +496,7 @@ export class HitsplatOverlay implements Overlay {
                         ) {
                             const sx = smx0 + px;
                             const sw =
-                                Math.min(sec2MidSprite.w * resolvedScale, sec2MiddleWidth - px);
+                                Math.min(sec2MidSprite.w * resolvedScale, sec2MiddleWidth - px) | 0;
                             quadVerts[0] = sx;
                             quadVerts[1] = sly;
                             quadVerts[2] = sx;
@@ -515,7 +519,7 @@ export class HitsplatOverlay implements Overlay {
                         }
 
                         // Draw right part
-                        const srh = Math.round(sec2RightSprite.h * resolvedScale);
+                        const srh = (sec2RightSprite.h * resolvedScale) | 0;
                         const srx = slx + slw + sec2MiddleWidth;
                         quadVerts[0] = srx;
                         quadVerts[1] = sly;

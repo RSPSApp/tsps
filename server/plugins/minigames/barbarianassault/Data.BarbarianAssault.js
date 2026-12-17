@@ -375,57 +375,17 @@ const TIMER_INTERFACE = 494;
 const WAVE_COMPLETE_INTERFACE = 497;
 const SHOP_INTERFACE = 491;
 
-/**
- * The reward shop's scripts read each role's points as 512 * POINTS_EXTRA + POINTS (cache
- * scripts 1371-1374) and the Queen kills as 16 * QUEEN_KILLS_16 + 2 * QUEEN_KILLS + varp 263
- * (script 1370), so both numbers are sent in parts.
- */
 const VARBIT = Object.freeze({
   POINTS: { attacker: 4759, collector: 4760, healer: 4761, defender: 4762 },
-  POINTS_EXTRA: { attacker: 4763, collector: 4764, healer: 4765, defender: 4766 },
   LEVEL: { attacker: 3251, defender: 3253, collector: 3254, healer: 3255 },
   QUEEN_KILLS: 4767,
-  QUEEN_KILLS_16: 2460,
   GAMBLE_COUNT: 4768,
 });
-
-/**
- * Interface 491's own varps (scripts 1364-1370): the row the player selected, the wave they
- * are on (script 1369 offers the low gamble above wave 2 and the medium one above wave 5), and
- * the odd Queen kill.
- */
-const SHOP_VARP = Object.freeze({ SELECTED: 261, WAVE: 262, QUEEN_KILL_ODD: 263 });
-
-/**
- * Interface 491's sixteen rows (script 1367 draws them from enums 1403-1407: names in 1405,
- * costs in 1407, the Queen-kill flag in 1404). A row's Select button is dynamic child row - 1
- * of 491:3.
- */
-const REWARD_ROWS = Object.freeze([
-  { row: 1, level: ROLE.ATTACKER },
-  { row: 2, level: ROLE.COLLECTOR },
-  { row: 3, level: ROLE.DEFENDER },
-  { row: 4, level: ROLE.HEALER },
-  { row: 5, item: 10548 }, // "Penance Fighter hat": Fighter hat
-  { row: 6, item: 10550 }, // "Penance Ranger hat": Ranger hat
-  { row: 7, item: 10549 }, // "Penance Runner hat": Runner hat
-  { row: 8, item: 10547 }, // "Penance Healer hat": Healer hat
-  { row: 9, item: 10551 }, // "Penance torso": Fighter torso
-  { row: 10, item: 10555 }, // Penance skirt
-  { row: 11, item: 10552 }, // "Penance boots": Runner boots
-  { row: 12, item: 10553 }, // Penance gloves
-  { row: 13, graniteBody: true },
-  { row: 14, gamble: "low" },
-  { row: 15, gamble: "medium" },
-  { row: 16, gamble: "high" },
-]);
 
 const ATTRIBUTE = Object.freeze({
   POINTS: { attacker: "barbarian-assault:honour-attacker", collector: "barbarian-assault:honour-collector", defender: "barbarian-assault:honour-defender", healer: "barbarian-assault:honour-healer" },
   LEVEL: { attacker: "barbarian-assault:level-attacker", collector: "barbarian-assault:level-collector", defender: "barbarian-assault:level-defender", healer: "barbarian-assault:level-healer" },
   QUEEN_KILLS: "barbarian-assault:queen-kills",
-  /** The wave the player is on: the one they last started, or the next after one they won. */
-  WAVE: "barbarian-assault:wave",
 });
 
 const MAX_HONOUR_PER_ROLE = 5000;
@@ -458,7 +418,7 @@ module.exports = {
   QUEEN_SPAWN_TICKS, QUEEN_EGG_TICKS, QUEEN_HITS,
   ARENA, OBJECT, SURFACE_RETURN, LOBBY_BOUNDS,
   OVERLAY_HUD_UID, HORN_INTERFACE, TIMER_INTERFACE, WAVE_COMPLETE_INTERFACE, SHOP_INTERFACE,
-  VARBIT, SHOP_VARP, REWARD_ROWS, ATTRIBUTE, MAX_HONOUR_PER_ROLE, LEVEL_COSTS,
+  VARBIT, ATTRIBUTE, MAX_HONOUR_PER_ROLE, LEVEL_COSTS,
   COLLECTOR_CAPACITY, ATTACKER_BONUS, HEALER_HEAL, DEFENDER_LURE_RANGE,
   SHOP_STOCK,
 };

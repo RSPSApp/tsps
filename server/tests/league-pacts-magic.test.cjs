@@ -276,26 +276,6 @@ test("air spells: a chance to max hit per prayer bonus, doubled against an air-w
   for (const other of others) assert.equal(roll(other), 3);
 });
 
-// Wiki (Demonic Pacts): "Stat boosts, attack speed increases, and melee range increases apply, but effects like
-// Thorns, Echoes, and Blindbag do not work against players."
-test("PvP: against a player, no forced air max hit, no water heal, no fire burn", () => {
-  const air = cast("pvpairmax", "talent_air_spell_max_hit_prayer_bonus").pacts;
-  air.getCombat().setCastSpell(spell("WIND_WAVE"));
-  air.getBonusManager().getOtherBonus()[core.BonusManager.PRAYER] = 10;
-  Math.random = () => 0;
-  const opponent = character("pvp-magic-victim");
-  const rolled = query("combat:hit-rolled", { attacker: air, target: opponent, combatType: core.CombatType.MAGIC, damage: 3, minimum: 0, maximum: 20 }).damage;
-  assert.equal(rolled, 3, "the roll stays");
-  const water = cast("pvpwaterheal", "talent_water_spell_bouce_heal").pacts;
-  heals.length = 0;
-  hooks.onCombatHitResolved(landed(water, character("pvp-water-victim"), "WATER_SURGE", 20));
-  assert.equal(heals.length, 0, "no heal");
-  const fire = cast("pvpfireburn", "talent_fire_spell_burn_bounce").pacts;
-  const victim = character("pvp-fire-victim");
-  hooks.onCombatHitResolved(landed(fire, victim, "FIRE_SURGE", 20));
-  assert.equal(victim.getCombat().getHitQueue().hasPendingWork(), false, "no burn");
-});
-
 test("fire casts burn up to 6% of max hitpoints for twice that in damage, never the last hitpoint", () => {
   const { pacts, others } = cast("fireburn", "talent_fire_hp_consume_for_damage");
   const castAndHit = (player, spellName = "FIRE_SURGE") => {
@@ -394,7 +374,7 @@ test("earth spell hits lower the target's Defence and Magic by 2", () => {
   assert.equal(target.getCurrentLevel(core.Skill.MAGIC), Math.max(0, magic - 2));
   const opponent = character("earthdrain-victim");
   hooks.onCombatHitResolved(landed(pacts, opponent, "EARTH_SURGE", 10));
-  assert.equal(level(opponent, core.Skill.DEFENCE), 99, "not a player: an effect, not a stat boost (Wiki, PvP)");
+  assert.equal(level(opponent, core.Skill.DEFENCE), 97, "a player too");
   for (const other of others) {
     const untouched = npc();
     hooks.onCombatHitResolved(landed(other, untouched, "EARTH_SURGE", 10));

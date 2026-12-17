@@ -270,7 +270,7 @@ test("animated Cerberus scenery keeps its stock frames and gets an area-scoped H
         elements > 0 || (inside.entry.anim.framesAlpha?.[frame]?.[1] ?? 0) > 0),
         "every animation frame still has drawable stock geometry");
     assert.deepEqual(inside.entry.anim, outside.entry.anim);
-    assert.deepEqual(inside.buffer.indices.toArray(), outside.buffer.indices.toArray());
+    assert.deepEqual(inside.buffer.indices, outside.buffer.indices);
     assert.deepEqual(inside.buffer.vertexBuf.byteArray(), outside.buffer.vertexBuf.byteArray());
 
     function flags({ buffer, entry }: ReturnType<typeof bake>) {

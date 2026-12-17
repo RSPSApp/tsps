@@ -1,7 +1,7 @@
 import { Location } from "../../model/Location";
 import { Boundary } from "../../model/Boundary";
 import { Mobile } from "../../entity/impl/Mobile";
-import { isMultiCombatZone, WORLD_ZONE_BOUNDARIES } from "../../definition/WorldDefinition";
+import { WORLD_ZONE_BOUNDARIES } from "../../definition/WorldDefinition";
 
 import { RegionManager } from "../../collision/RegionManager";
 
@@ -89,7 +89,8 @@ export class Wilderness {
 
     /** Multi-combat zones are per plane (world.json `z`); the plane defaults to the surface. */
     public static isMulti(x: number, y: number, z: number = 0): boolean {
-        return isMultiCombatZone(new Location(x, y, z));
+        const location = new Location(x, y, z);
+        return WORLD_ZONE_BOUNDARIES["multi-combat"].some((boundary) => boundary.inside(location));
     }
 
     public static intersectsArea(minX: number, maxX: number, minY: number, maxY: number, z: number): boolean {

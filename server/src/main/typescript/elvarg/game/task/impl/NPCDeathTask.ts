@@ -70,15 +70,6 @@ export class NPCDeathTask extends Task {
             case 1:
                 this.npc.performAnimation(new Animation(this.npc.getCurrentDefinition().getDeathAnim()));
                 NpcCombatSounds.death(this.npc, this.damagers.length > 0 ? this.damagers : this.killer ? [this.killer] : []);
-                PluginManager.emitNpcDeathAnimation({
-                    npc: this.npc,
-                    npcId: this.npc.getId(),
-                    location: {
-                        x: this.npc.getLocation().getX(),
-                        y: this.npc.getLocation().getY(),
-                        z: this.npc.getLocation().getZ(),
-                    },
-                });
                 this.setDelay(Math.max(1, this.npc.getCurrentDefinition().getDeathTicks()));
                 break;
             case 0:

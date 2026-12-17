@@ -18,11 +18,8 @@
  *   taking into account unlocked areas").
  * - A kill counts when the NPC counts for the task (Data.npcCountsFor); Konar's must be in her
  *   area, Krystilia's in the Wilderness. Slayer XP is the monster's hitpoints. Content may also count
- *   a monster the task does not name as on task ("slayer:on-task-match", the Fight Caves' and the
- *   Inferno's monsters under a TzTok-Jad or TzKal-Zuk task): its bonuses and its Slayer XP, but no kill.
- * - Hot Stuff: a TzHaar task taken alone may be swapped for TzTok-Jad, or TzKal-Zuk once the player
- *   has killed him, from the same master (tzhaarOffer, takeTzhaarOffer; Masters.Slayer.js asks): 1
- *   kill, up to 2 with the Master Combat Achievement rewards and 3 with the Grandmaster ones.
+ *   a monster the task does not name as on task for the bonuses only ("slayer:on-task-match", the
+ *   Inferno's waves under a TzKal-Zuk task), which counts no kill.
  * - Content may offer a choice of tasks with a kill count the player picks (Offer.Slayer.js,
  *   "slayer:task-offer": a league relic); the pick comes here (assignPicked).
  * - Mortimer offers a choice of tasks instead (Choice.Slayer.js); the chosen one comes here
@@ -431,63 +428,6 @@ function assignPicked(player, master, entry, bossId, amount, random = Math.rando
   return assignLine(player, master, entry, bossId, amount, random);
 }
 
-/** The TzHaar task (slayer_task 96) and the two it may become with Hot Stuff. */
-const TZHAAR_TASK_ID = 96;
-const TZTOK_JAD_TASK_ID = 97;
-const TZKAL_ZUK_TASK_ID = 105;
-const HOT_STUFF = "Hot Stuff";
-
-/**
- * "combat-achievements:count" { player, monster } -> total: the player's TzKal-Zuk kill count, which the
- * Inferno's completions feed at login and with each win.
- */
-function zukKills(player) {
-  const request = { player, monster: "TzKal-Zuk", total: 0 };
-  api.emitCustomEvent("combat-achievements:count", request);
-  return Number(request.total) || 0;
-}
-
-/**
- * The tasks a TzHaar task may become, TzKal-Zuk first as live's menu lists them (rsprox 198), or [] when
- * there is no offer. The unlock's own text promises it ("You may also be offered a chance to slay TzTok-Jad
- * or TzKal-Zuk"); TzKal-Zuk needs one kill of him first (Wiki: Slayer task/TzHaar), and a task shared with
- * a Slayer partner has none, as the master's line offers it "as you are undertaking this task alone".
- */
-function tzhaarOffer(player) {
-  const task = current(player);
-  if (task?.taskId !== TZHAAR_TASK_ID || partnerTask(player)) return [];
-  const unlock = [...Data.get().unlocks.values()].find((entry) => entry.name === HOT_STUFF);
-  if (!unlock || !hasUnlockBit(player, unlock.bit)) return [];
-  return zukKills(player) > 0 ? [TZKAL_ZUK_TASK_ID, TZTOK_JAD_TASK_ID] : [TZTOK_JAD_TASK_ID];
-}
-
-/**
- * The most kills a TzTok-Jad or TzKal-Zuk task may be: 1, 2 with the Master Combat Achievement rewards,
- * 3 with the Grandmaster ones (Wiki: Combat Achievements, the tiers' rewards), held as the other tier
- * perks are (combatAchievementTier).
- */
-function tzhaarBossMax(player) {
-  const tier = combatAchievementTier(player);
-  if (tier >= CA_TIERS.indexOf("Grandmaster") + 1) return 3;
-  return tier >= CA_TIERS.indexOf("Master") + 1 ? 2 : 1;
-}
-
-/**
- * Swaps the TzHaar task for the TzTok-Jad or TzKal-Zuk one `taskId` names, of `amount` kills, from the
- * same master, and returns the master's line for it; null when the offer no longer stands (the task
- * changed meanwhile, or the amount is out of range), leaving the task as it is.
- */
-function takeTzhaarOffer(player, taskId, amount) {
-  if (!tzhaarOffer(player).includes(taskId)) return null;
-  if (!Number.isInteger(amount) || amount < 1 || amount > tzhaarBossMax(player)) return null;
-  const master = Data.get().masters.get(current(player).masterId);
-  const task = Data.get().taskById.get(taskId);
-  if (!master || !task) return null;
-  clear(player);
-  const set = setTask(player, master, { task, min: amount, max: amount, areaRows: [] }, 0, null, null, Math.random, amount);
-  return `Your new task is to kill ${set.amount} ${set.task.displayName}.`;
-}
-
 /** One of the boss tasks the player qualifies for from this master (and `allowed` lets through), by boss id. */
 function rollBoss(player, random = Math.random, allowed = null, master = null) {
   const bosses = bossChoices(player, master).filter(([bossId, task]) => !allowed || allowed(task, bossId));
@@ -661,9 +601,8 @@ function matchesTaskArea(task, { id, location, npc, player }) {
 /**
  * `slayer:on-task-match` { player, task, npc, npcId, name, location, onTask }: an encounter may count a
  * monster the task's own list does not cover as on task, for the equipment and drop bonuses that ask
- * `slayer:on-task` (the Fight Caves' and the Inferno's monsters under a TzTok-Jad or TzKal-Zuk task, whose
- * Wiki pages promise them). Its kill gives its Slayer XP (encounterKill), but it is no counted kill: the
- * task's count stays what it was.
+ * `slayer:on-task` (the Inferno's waves under a TzKal-Zuk task, whose Wiki page promises them). It is no
+ * counted kill: the task's count and its Slayer XP stay what they were.
  */
 function matchesOnTaskEncounter(task, { npc = null, npcId, name, location = null, player = null }) {
   const request = { player, task, npc, npcId, name, location, onTask: false };
@@ -747,7 +686,7 @@ function npcKilled({ killer, npc, npcId }) {
   const task = current(player);
   const killed = killedAs(npc, npcId);
   if (!countsFor(task, npc, player, killed)) {
-    if (!encounterKill(player, task, npc, killed)) offTaskKill(player, npc, killed);
+    offTaskKill(player, npc, killed);
     return;
   }
   const hitpoints = killed.definition.getHitpoints();
@@ -815,21 +754,6 @@ function offTaskKill(player, npc, killed = killedAs(npc)) {
   // The Morytania Diary counts it too (not Mortimer's modifier: there is no task).
   const xp = kill.xp * MorytaniaDiary.boost(player, npc);
   if (xp > 0) player.getSkillManager().addExperiences(core.Skill.SLAYER, xp);
-}
-
-/**
- * A kill an encounter counts as the task's ("slayer:on-task-match"): the monster's hitpoints in Slayer XP,
- * added to the task's own for its completion line, and no kill taken off the task. On a TzTok-Jad task the
- * Fight Caves' waves and Jad's healers give theirs (Wiki, Slayer task/TzHaar: 25,250 from Jad and 11,760
- * from the waves; rsprox 83, every wave monster and healer on a TzTok-Jad task), and the Inferno's on a
- * TzKal-Zuk one (rsprox 198 and 199). False when the encounter doesn't count it.
- */
-function encounterKill(player, task, npc, killed) {
-  if (!task || !matchesOnTaskEncounter(task, { npc, npcId: killed.id, name: killed.name, location: npc.getLocation(), player })) return false;
-  const xp = actionExperience(api, player, "SLAYER", null, killed.definition.getHitpoints() * modifierBoost(task, MODIFIER.XP));
-  if (xp > 0) player.getSkillManager().addExperiences(core.Skill.SLAYER, xp);
-  player.setAttribute(TASK_XP_ATTRIBUTE, (Number(player.getAttribute(TASK_XP_ATTRIBUTE)) || 0) + Math.max(0, xp));
-  return true;
 }
 
 /**
@@ -1035,12 +959,6 @@ module.exports = {
   assign,
   assignChosen,
   assignPicked,
-  TZHAAR_TASK_ID,
-  TZTOK_JAD_TASK_ID,
-  TZKAL_ZUK_TASK_ID,
-  tzhaarOffer,
-  tzhaarBossMax,
-  takeTzhaarOffer,
   bossChoices,
   eligible,
   blockedTaskIds,

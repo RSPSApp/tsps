@@ -618,33 +618,3 @@ test("the amulet of avarice: +20% against revenants in the caves, and Forinthry 
   outside.getCombat = () => ({ getTarget: () => target });
   assert.equal(Avarice.boost(outside, 1000), 1000, "outside the caves");
 });
-
-// Issue 8086: worn, both bracelets offer "Check" and "Toggle absorption" (cache params 451-452,
-// no hyphen); the inventory spells it "Toggle-absorption".
-test("a worn bracelet's Check and Toggle absorption work, charged or not", () => {
-  const { Player } = require("../dist/game/entity/impl/player/Player");
-  const { ItemActionPacketListener } = require("../dist/net/packet/impl/ItemActionPacketListener");
-  Bracelet(PluginManager.createApi("RevenantBraceletWornTest"));
-  for (const id of [ITEMS.BRACELET_CHARGED, ITEMS.BRACELET_UNCHARGED]) {
-    const p = new Player(null);
-    p.setUsername("etherworn");
-    p.getSession = () => ({ sendClientPacket: () => true });
-    const messages = [];
-    p.sendMessage = (message) => messages.push(message);
-    const bracelet = new core.Item(id, 1);
-    if (id === ITEMS.BRACELET_CHARGED) bracelet.setMetaValue("charges", 100);
-    p.getEquipment().setItem(core.Equipment.HANDS_SLOT, bracelet);
-    const worn = [0, 1, 2, 3, 4].map((i) => CacheDefinitions.getItem(id).params?.get?.(451 + i));
-    assert.deepEqual(worn.slice(0, 2), ["Check", "Toggle absorption"], `${id}'s worn options (cache)`);
-    const click = (option) => ItemActionPacketListener.handleAction(
-      p, core.Equipment.INVENTORY_INTERFACE_ID, id, core.Equipment.HANDS_SLOT, 2 + worn.indexOf(option));
-    click("Toggle absorption");
-    assert.equal(messages.at(-1), "Your bracelet will now automatically absorb ether from defeated revenants.", `${id} toggles on`);
-    click("Check");
-    const amount = id === ITEMS.BRACELET_CHARGED ? "100 (<col=007f00>0.6%</col>)" : "0 (<col=007f00>0.0%</col>)";
-    assert.equal(messages.at(-1), `The bracelet has ${amount} charges, it will absorb ether from defeated revenants.`, `${id} checks`);
-    click("Toggle absorption");
-    assert.equal(messages.at(-1), "Your bracelet will no longer automatically absorb ether from defeated revenants.", `${id} toggles off`);
-    assert.ok(!messages.includes("Nothing interesting happens."), `${id}: ${messages.join(" | ")}`);
-  }
-});

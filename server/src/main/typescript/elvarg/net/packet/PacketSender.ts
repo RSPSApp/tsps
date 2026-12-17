@@ -340,11 +340,6 @@ export class PacketSender {
     return this;
   }
 
-  /** Every varp the client has been sent, by id (what a reconnecting client is replayed): the packets' own state. */
-  public sentVarps(): ReadonlyMap<number, number> {
-    return this.varps;
-  }
-
   public replayVarps(): void {
     for (const [id, value] of this.varps) this.player.getSession().sendClientPacket(encodeVarp(id, value));
   }

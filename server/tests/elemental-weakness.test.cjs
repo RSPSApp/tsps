@@ -172,7 +172,7 @@ test('other spellbooks and god spells do not receive elemental scaling or weakne
 test('breaking an elemental fragment permanently adds two to that element base only', t => {
   const actions = new Map();
   require('../plugins/combat/elementalspells/Fragments.ElementalSpells').attach({
-    persistAttribute: () => {}, onCustomEvent: () => {}, onItemAction: (name, handlers) => actions.set(name, handlers),
+    persistAttribute: () => {}, onItemAction: (name, handlers) => actions.set(name, handlers),
   });
   const f = fixture(t, {spell:'WIND_WAVE',type:0,percent:0});
   assert.equal(f.max(),20);

@@ -213,25 +213,3 @@ test("sulphurous essence on the shrine's Eyatlalli still reaches her offerings t
   assert.equal(p.getInventory().getAmount(essence), 0);
   assert.equal(p.getSkillManager().getExperience(Common.core.Skill.RUNECRAFTING) - before, 150);
 });
-
-// rsprox 1693 (tick 3604-3608), 1104 (24762-24766, 26839-26843, 27157-27161), 3276 (30822-30826):
-// Claim shows the chest open (chest_sun01_open01) for 4 ticks, then closed again, reward window or not.
-test('the Lunar Chest shows open for 4 ticks after a Claim, then closed again', (t) => {
-  const p = realPlayer(t);
-  const shown = [];
-  t.mock.method(p.getPacketSender(), 'sendObject', function (loc) { shown.push(loc.getId()); return this; });
-  const { TaskManager } = PluginManager.getCoreApi();
-  const where = new Location(1512, 9579, 0);
-  const chest = { getLocation: () => where, getType: () => 10, getFace: () => 0 };
-  const { loc, openLoc, openTicks } = Common.data.chest;
-  assert.equal(openTicks, 4);
-  Common.setDead(p, 'blood', true);
-  for (const actions of hooks.objects['Lunar Chest'] ?? []) actions.Claim({ player: p, objectId: loc, object: chest });
-  assert.deepEqual(shown, [openLoc], 'open as the Claim is made');
-  for (let tick = 1; tick < openTicks; tick++) TaskManager.process();
-  assert.deepEqual(shown, [openLoc], 'still open 3 ticks on');
-  TaskManager.process();
-  assert.deepEqual(shown, [openLoc, loc], 'closed 4 ticks after');
-  for (let tick = 0; tick < 10; tick++) TaskManager.process();
-  assert.deepEqual(shown, [openLoc, loc], 'and nothing more');
-});

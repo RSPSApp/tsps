@@ -177,18 +177,19 @@ export class HitsplatLayer {
             for (let i = 0; i < count; i++) {
                 const pIdx = this.drawOrder[(variant + i) % this.drawOrder.length];
                 const cx =
-                    anchorScreenX + Math.round(this.stackDxBase[pIdx] * resolvedScale) + animXOffset;
+                    anchorScreenX + (((this.stackDxBase[pIdx] * resolvedScale) | 0) + animXOffset);
                 const topY =
                     anchorScreenY +
-                    Math.round(this.stackDyBase[pIdx] * resolvedScale + baseTop) + animYOffset;
+                    (((this.stackDyBase[pIdx] * resolvedScale) | 0) + baseTop + animYOffset);
 
                 if (primaryBgParts) {
-                    const lw = Math.round(primaryBgParts.left.width * resolvedScale);
-                    const lh = Math.round(primaryBgParts.left.height * resolvedScale);
-                    const rw = Math.round(primaryBgParts.right.width * resolvedScale);
-                    const middleWidth = Math.round(
-                            (primaryBaseWidth - primaryBgParts.left.width - primaryBgParts.right.width) * resolvedScale,
-                        );
+                    const lw = (primaryBgParts.left.width * resolvedScale) | 0;
+                    const lh = (primaryBgParts.left.height * resolvedScale) | 0;
+                    const rw = (primaryBgParts.right.width * resolvedScale) | 0;
+                    const middleWidth =
+                        ((primaryBaseWidth - primaryBgParts.left.width - primaryBgParts.right.width) *
+                            resolvedScale) |
+                        0;
                     const totalWidth = lw + middleWidth + rw;
                     const lx = cx - (totalWidth >> 1);
                     const ly = topY;
@@ -208,14 +209,15 @@ export class HitsplatLayer {
                         animAlpha,
                     );
 
-                    const mw = Math.round(
-                            (primaryBaseWidth - primaryBgParts.left.width - primaryBgParts.right.width) * resolvedScale,
-                        );
-                    const mh = Math.round(primaryBgParts.mid.height * resolvedScale);
+                    const mw =
+                        ((primaryBaseWidth - primaryBgParts.left.width - primaryBgParts.right.width) *
+                            resolvedScale) |
+                        0;
+                    const mh = (primaryBgParts.mid.height * resolvedScale) | 0;
                     const mx0 = lx + lw;
                     for (let px = 0; px < mw; px += primaryBgParts.mid.width * resolvedScale) {
                         const x = mx0 + px;
-                        const w = Math.min(primaryBgParts.mid.width * resolvedScale, mw - px);
+                        const w = Math.min(primaryBgParts.mid.width * resolvedScale, mw - px) | 0;
                         this.screen.queueTexture(
                             primaryBgParts.mid,
                             x,
@@ -233,7 +235,7 @@ export class HitsplatLayer {
                         );
                     }
 
-                    const rh = Math.round(primaryBgParts.right.height * resolvedScale);
+                    const rh = (primaryBgParts.right.height * resolvedScale) | 0;
                     const rx = lx + lw + mw;
                     this.screen.queueTexture(
                         primaryBgParts.right,
@@ -253,8 +255,8 @@ export class HitsplatLayer {
                 } else {
                     const sprite = primarySprite;
                     if (!sprite) continue;
-                    const w = Math.round(sprite.width * resolvedScale);
-                    const hq = Math.round(sprite.height * resolvedScale);
+                    const w = (sprite.width * resolvedScale) | 0;
+                    const hq = (sprite.height * resolvedScale) | 0;
                     const x = cx - (w >> 1);
                     const y = topY;
                     this.screen.queueTexture(sprite, x, y, w, hq, 0, 0, 1, 1, 1, 1, 1, animAlpha);
@@ -284,14 +286,15 @@ export class HitsplatLayer {
 
                 if (type2Def && numberText2 !== undefined) {
                     const primaryWidth = primaryBgParts
-                        ? Math.round((primaryBgParts.left.width +
+                        ? ((primaryBgParts.left.width +
                               (primaryBaseWidth -
                                   primaryBgParts.left.width -
                                   primaryBgParts.right.width) +
                               primaryBgParts.right.width) *
-                              resolvedScale)
+                              resolvedScale) |
+                          0
                         : primarySprite
-                          ? Math.round(primarySprite.width * resolvedScale)
+                          ? (primarySprite.width * resolvedScale) | 0
                           : this.width * resolvedScale;
                     const secondaryXOffset = ((primaryWidth >> 1) + 2) | 0;
                     const scx = cx + secondaryXOffset;
@@ -310,18 +313,19 @@ export class HitsplatLayer {
                             : undefined;
 
                     if (sec2LeftSprite && sec2MidSprite && sec2RightSprite) {
-                        const slw = Math.round(sec2LeftSprite.width * resolvedScale);
-                        const slh = Math.round(sec2LeftSprite.height * resolvedScale);
-                        const srw = Math.round(sec2RightSprite.width * resolvedScale);
+                        const slw = (sec2LeftSprite.width * resolvedScale) | 0;
+                        const slh = (sec2LeftSprite.height * resolvedScale) | 0;
+                        const srw = (sec2RightSprite.width * resolvedScale) | 0;
                         const sec2TextInfo = this.digits
                             ? this.buildTextTexture(numberText2, type2Def.textColor ?? 0xffffff)
                             : undefined;
                         const sec2TextWidth = sec2TextInfo
-                            ? Math.round(sec2TextInfo.w * resolvedScale)
+                            ? (sec2TextInfo.w * resolvedScale) | 0
                             : 20;
-                        const sec2MiddleWidth = Math.round(
-                            Math.max(sec2MidSprite.width, sec2TextWidth - slw - srw + 8) * resolvedScale,
-                        );
+                        const sec2MiddleWidth =
+                            (Math.max(sec2MidSprite.width, sec2TextWidth - slw - srw + 8) *
+                                resolvedScale) |
+                            0;
                         const sec2TotalWidth = slw + sec2MiddleWidth + srw;
                         const slx = scx;
                         const sly = topY;
@@ -342,12 +346,12 @@ export class HitsplatLayer {
                             animAlpha,
                         );
 
-                        const smh = Math.round(sec2MidSprite.height * resolvedScale);
+                        const smh = (sec2MidSprite.height * resolvedScale) | 0;
                         const smx0 = slx + slw;
                         const midStep = sec2MidSprite.width * resolvedScale;
                         for (let px = 0; px < sec2MiddleWidth; px += midStep) {
                             const sx = smx0 + px;
-                            const sw = Math.min(midStep, sec2MiddleWidth - px);
+                            const sw = Math.min(midStep, sec2MiddleWidth - px) | 0;
                             this.screen.queueTexture(
                                 sec2MidSprite,
                                 sx,
@@ -365,7 +369,7 @@ export class HitsplatLayer {
                             );
                         }
 
-                        const srh = Math.round(sec2RightSprite.height * resolvedScale);
+                        const srh = (sec2RightSprite.height * resolvedScale) | 0;
                         const srx = slx + slw + sec2MiddleWidth;
                         this.screen.queueTexture(
                             sec2RightSprite,

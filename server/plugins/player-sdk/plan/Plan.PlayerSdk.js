@@ -21,7 +21,6 @@
 // plugins/bots/plans/). Plans.PlayerSdk is the store and engine behind it.
 
 const Plans = require("./Plans.PlayerSdk");
-const Brain = require("./Brain.PlayerSdk");
 const Triggers = require("./Triggers.PlayerSdk");
 const FillAreas = require("./FillAreas.PlayerSdk"); // the built-in fill-areas trigger
 const Prompt = require("./Prompt.PlayerSdk");
@@ -341,7 +340,7 @@ const slug = (script) => String(script).toLowerCase().replace(/[^a-z0-9_-]+/g, "
  * each Pest Control lander, each Last Man Standing mode). Every login, every script started on a
  * player and every account setup is a plan's.
  */
-function run({ script, params = {}, count, at, location, players: names, setup, prefix, activity, trigger, ask, brain, source = "run", ...rest }) {
+function run({ script, params = {}, count, at, location, players: names, setup, prefix, activity, trigger, ask, source = "run", ...rest }) {
   if (!script && !(names?.length && setup)) fail("Name a script (or players and a setup)");
   if (script && !need().scripts().has(script)) fail(`No script '${script}'`);
   const where = at ?? location;
@@ -358,11 +357,11 @@ function run({ script, params = {}, count, at, location, players: names, setup, 
     const chosen = triggerRows({ script, trigger: waits, params, count, at: where, countSet: count !== undefined });
     rows = chosen.rows;
     own = { id: waits, ask: askOf(ask) ?? chosen.ask };
-  } else if (names?.length) rows.push({ script: script ?? "", players: names, params, ...(setup ? { setup } : {}), ...(brain ? { brain } : {}) });
+  } else if (names?.length) rows.push({ script: script ?? "", players: names, params, ...(setup ? { setup } : {}) });
   else {
     for (let left = Math.floor(Number(count ?? 1) || 0), at = 0; left > 0 && rows.length < Plans.MAX_ROWS; left -= ROW_MAX, at += ROW_MAX) {
       const given = rest.names?.slice(at, at + ROW_MAX);
-      rows.push({ script, count: Math.min(ROW_MAX, left), params, location: where, setup, prefix, activity, ...(brain ? { brain } : {}), ...(given?.length ? { names: given } : {}) });
+      rows.push({ script, count: Math.min(ROW_MAX, left), params, location: where, setup, prefix, activity, ...(given?.length ? { names: given } : {}) });
     }
     if (!rows.length) fail("Log in at least one bot");
   }
@@ -495,39 +494,7 @@ function start(S) {
 /** A bot logged out some other way: it is no longer part of its plan. */
 const forgetBot = (name) => Plans.forget(name);
 
-
-/** sdk.plan.brain.grant(player, { persona, tools, model, limits }): lets a bot's saved script think with a model (sdk.llm). A plan row's `brain` does the same for its bots. */
-function brainGrant(player, policy) {
-  return Brain.grant(player, policy);
-}
-
-/** sdk.plan.brain.revoke(player): takes the bot's model away; its script's next ask is refused. */
-function brainRevoke(player) {
-  return Brain.revoke(player);
-}
-
-/** sdk.plan.brain.policy(player): the bot's policy, or null. */
-function brainPolicy(player) {
-  return Brain.policy(player);
-}
-
-/** sdk.plan.brain.usage(player?): the tokens and calls a bot (or every granted bot) has used. */
-function brainUsage(player) {
-  return Brain.usage(player);
-}
-
-/** sdk.plan.brain.useProvider(provider): which model answers: { name, complete }, "env" for the one the environment names, or null. */
-function brainUseProvider(provider) {
-  return Brain.useProvider(provider);
-}
-
-/** sdk.plan.brain.provider(): the name of the provider that answers, or null. */
-function brainProvider() {
-  return Brain.provider();
-}
-
 module.exports = {
-  brain: Object.freeze({ grant: brainGrant, revoke: brainRevoke, policy: brainPolicy, usage: brainUsage, useProvider: brainUseProvider, provider: brainProvider }),
   useHost, configure, hostApi, _host: () => host,
   list, get, save, update, remove, preview, parameters, players, updatedPlan,
   deploy, stop, stopAll, run, runPlan, saveRun, setParams, scriptTriggers,

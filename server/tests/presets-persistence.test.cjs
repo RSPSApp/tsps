@@ -46,7 +46,13 @@ function playerWithAttributes(attributes = new Map()) {
 function assertBotPresetLoot() {
   const { Location } = require("../dist/game/model/Location");
   const lootKeys = require("../plugins/items/LootKeys.plugin");
+  const botDeathLoot = require("../plugins/bots/DeathLoot.Bots");
+  const ground = [];
   const location = new Location(3090, 3600);
+  botDeathLoot.initBotDeathLootCoreAccess({
+    getWorld: () => ({}),
+    getItemOnGroundManager: () => ({ registerNonGlobals: (_player, item) => ground.push(item) }),
+  });
   const bot = { isPlayerBot: () => true };
   const preset = presets.getGlobalPresetPool()[0];
   const items = [...preset.getInventory(), ...preset.getEquipment()].map((source) => {
@@ -61,9 +67,8 @@ function assertBotPresetLoot() {
   const drops = items.filter((item) => item.isTradeable());
   assert.ok(drops.length > 0);
 
-  // A bot dies by the player route (tests/bot-death-player-rules): its drops fall to the ground, or into a loot key
-  // for a killer who has keys on, as a player's do.
   for (const keysEnabled of [false, true]) {
+    ground.length = 0;
     const received = [];
     const attributes = new Map([[lootKeys.ENABLED_ATTRIBUTE, keysEnabled]]);
     const killer = {
@@ -75,26 +80,35 @@ function assertBotPresetLoot() {
         contains: () => false, adds() {}, addItem: (item) => received.push(item),
       }),
       getPacketSender: () => ({ sendMessage() {} }),
-      sendMessage() {},
+      sendMessage: () => assert.ok(keysEnabled, "ground loot must not announce suppressed preset drops"),
     };
     const victim = {
       isPlayer: () => true, isPlayerBot: () => true,
       getLocation: () => location, setAttribute() {},
     };
-    const events = drops.map((item) => ({ player: victim, killer, item, location, dropEligible: true, handled: false }));
-    for (const event of events) lootKeys._test.queueDrop(event);
+    const protectedDrop = { player: victim, killer, item: drops[0], location, dropEligible: false, handled: false };
+    lootKeys._test.queueDrop(protectedDrop);
+    botDeathLoot.handleBotDeathItemDrop(protectedDrop);
+    assert.equal(protectedDrop.handled, true, "protected items cannot reach the ground or a key");
+    assert.equal(ground.length, 0);
+    for (const item of drops) {
+      const event = { player: victim, killer, item, location, dropEligible: true, handled: false };
+      lootKeys._test.queueDrop(event);
+      botDeathLoot.handleBotDeathItemDrop(event);
+    }
     lootKeys._test.createLootKey({ killer, victim });
     if (keysEnabled) {
-      assert.ok(events.every((event) => event.suppressDefaultDrop === true), "the key holds them, not the floor");
+      assert.equal(ground.length, 0);
       assert.equal(received.length, 1);
       assert.ok(lootKeys.isLootKey(received[0]));
       assert.deepEqual(lootKeys.keyItems(received[0]), drops.map((item) => ({
         id: item.getId(), amount: item.getAmount(), meta: item.getMeta(),
       })));
     } else {
-      assert.ok(events.every((event) => event.suppressDefaultDrop !== true && event.handled === false), "the core drops them on the floor");
+      assert.deepEqual(ground.map((item) => item.getId()), drops.map((item) => item.getId()));
       assert.equal(received.length, 0);
     }
+    botDeathLoot.clearBotDeathLootPlan(victim);
   }
 }
 

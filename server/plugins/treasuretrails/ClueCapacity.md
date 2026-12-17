@@ -89,6 +89,48 @@ The thirteen consumed flags are registered for persistence and sent on login.
 The case-eligibility query is available for Mimic reward integration; this
 standalone change does not alter Mimic payouts or acquisition.
 
+## Clue juggling
+
+`Juggling.ClueCapacity.js` lets a player keep clues on the floor while they
+work on another of the same tier.
+
+- **An hour on the floor.** A clue scroll, challenge scroll or Mimic the player
+  drops lies 6100 ticks (61 minutes), the owner's alone, never turning public.
+  Live sends it as `despawn=6100, ownership=self, neverturnpublic=true`
+  (rsprox 91: beginner, ticks 14074, 14319 and 14356; rsprox 1768: master,
+  tick 12943), and a stack re-sent later counts down to the same tick.
+  Picking it up and dropping it again starts a new hour. The update
+  "Miscellaneous Quality of Life Changes" (6 March 2024) made it so for clues a
+  player drops; drops from NPCs are unchanged, and scroll boxes keep the
+  ordinary timer (Jagex on "Stackable Clues are here!"). Challenge scrolls and
+  Mimics are from Wiki Guide:Clue Juggling, with no recording. The drop policy
+  sets these through the drop event's `ground` options; the Wilderness still
+  shows a drop at once.
+- **Paused while logged out.** Wiki Guide:Clue Juggling: "Logging out pauses
+  the timer". The Wiki's beginner clue page says instead that the timers reset
+  at a logout; no recording shows either.
+- **One step count per tier.** Steps done belong to the tier, not to the
+  scroll. rsprox 91 (Leagues V, ticks 14320-14381): a beginner clue fresh from
+  a scroll box read "You have completed 2 steps on this beginner clue scroll."
+  (tick 14364). Those were the two steps done on the clue dropped at 14356, and
+  the new clue gave its casket one step later. The runtimes ask
+  `treasure-trails:step-count` {player, tier, count} when a trail starts and
+  send `treasure-trails:step-done` {player, tier, completed, casket} after each
+  step. The count is saved per tier (`treasure-trails:<tier>-step-count`).
+  - A step moves the tier's clues on the floor with it. A clue's own length
+    stays its own, so a clue whose count reaches its length ends on its next
+    step.
+  - A new clue starts at the count. Opening a scroll box does not reset it,
+    although the Wiki guide says it does: the recording wins.
+  - A casket sets the count, and every clue of the tier on the floor, back
+    to 0 (Wiki guide: "the steps-progress on all scrolls on the ground will be
+    reset to zero").
+- **Not done.** Dropped clues do not survive a server restart, as no ground
+  item does (the Wiki says live keeps them through a system update). There are
+  no other worlds for them to follow the player to.
+
+Verification: `node --test tests/clue-juggling.test.cjs`.
+
 Sources checked23 October2026:
 
 - [Treasure Trails](https://oldschool.runescape.wiki/w/Treasure_Trails)

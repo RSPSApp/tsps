@@ -6,7 +6,8 @@ const Dialogue = require("./Dialogue.TreasureTrails");
 const League = require("./LeagueAreas.TreasureTrails");
 const { playDig } = require("./Dig.TreasureTrails");
 const Wizards = require("./Wizards.TreasureTrails");
-const { TIERS, META_PREFIX, completedAttribute, sharedCompletedCount } = require("./Tiers.TreasureTrails");
+const Tiers = require("./Tiers.TreasureTrails");
+const { TIERS, META_PREFIX, completedAttribute, sharedCompletedCount } = Tiers;
 const SKILL_CHALLENGES = require("./data/skill-challenges.json");
 const NPC_SPAWNS = require("../../../data/definitions/npc-spawns.json");
 const MASTER_PARTS = require("./data/master-parts.json");
@@ -154,6 +155,9 @@ function tierOfItem(id) {
   return TIERS.find(tier => data(tier).byItem.has(id)) ?? null;
 }
 
+function sharedSteps(player, tier, length) { return Tiers.sharedSteps(api, player, tier, length); }
+function stepDone(player, tier, completed, casket) { Tiers.stepDone(api, player, tier, completed, casket); }
+
 function trailLength(tier, random = Math.random, player = null) {
   const [minimum, maximum] = tier.length;
   const length = minimum + Math.floor(random() * (maximum - minimum + 1));
@@ -209,7 +213,8 @@ function stateOf(player, slot, random = Math.random) {
   }
   // A clue without a trail (a drop, box or vessel) starts one on a random step of its tier.
   const step = pick(League.openSteps(player, data(tier).rollable), random);
-  const state = { version: 1, token: randomUUID(), revision: 0, completed: 0, length: trailLength(tier, random, player), row: step.row, ...stepState(tier, step, random, player) };
+  const length = trailLength(tier, random, player);
+  const state = { version: 1, token: randomUUID(), revision: 0, completed: sharedSteps(player, tier.name, length), length, row: step.row, ...stepState(tier, step, random, player) };
   const replacement = stepItem(tier, step, state);
   inventory.setItem(slot, replacement);
   inventory.refreshItems();
@@ -391,6 +396,7 @@ function advance(player, snapshot, random = Math.random, said = {}, show = true,
   if (!mergeCasket) inventory.setItem(trail.slot, received);
   inventory.refreshItems();
   if (show) Dialogue.itemBox(player, received.getId(), words);
+  stepDone(player, trail.tier.name, trail.state.completed + 1, casket);
   return true;
 }
 
@@ -920,4 +926,4 @@ module.exports = function attachTreasureTrails(pluginApi) {
 
 Object.assign(module.exports, { META_PREFIX, EMOTE_RADIUS, MUSIC_RADIUS, data, tierOfItem, trailLength, stateOf, trails, read, checkSteps,
   advance, nextItem, partOffered, puzzleSlot, lightSlot, boxSlot, auxiliarySlot, handOutPuzzle, summon, liveEncounter, partsText, wearing, TORN_PARTS, MASTER_PARTS, startedTrails, stillHeld, rollable, talk, search, keyDrop, killDrop, holdsKillStep, dig, emote, encounterDied,
-  songPlayed, emoteReady, answered, clueText, restore, categoryCount, completedAttribute, metaKey, requirementWaived, stepState });
+  songPlayed, emoteReady, answered, clueText, restore, categoryCount, completedAttribute, metaKey, requirementWaived, stepState, sharedSteps, stepDone });

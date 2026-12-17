@@ -31,4 +31,22 @@ function sharedCompletedCount(player) {
   return TIERS.reduce((sum, tier) => sum + (Number(player.getAttribute(completedAttribute(tier))) || 0), beginner);
 }
 
-module.exports = { TIERS, byName, META_PREFIX, completedAttribute, sharedCompletedCount };
+/**
+ * "treasure-trails:step-count" { player, tier, count }: the steps done on the tier's trail, which every clue of the
+ * tier shares (rsprox 91, Leagues V, tick 14364: a beginner clue fresh from a box read "You have completed 2 steps",
+ * the two done on the clue then on the floor, and gave its casket one step later). A new trail starts there, short
+ * of its own last step.
+ */
+function sharedSteps(api, player, tier, length) {
+  if (!player) return 0;
+  const request = { player, tier, count: 0 };
+  api?.emitCustomEvent?.("treasure-trails:step-count", request);
+  return Number.isInteger(request.count) ? Math.max(0, Math.min(length - 1, request.count)) : 0;
+}
+
+/** "treasure-trails:step-done" { player, tier, completed, casket }: a step was finished; `casket` when it ended the trail. */
+function stepDone(api, player, tier, completed, casket) {
+  api?.emitCustomEvent?.("treasure-trails:step-done", { player, tier, completed, casket });
+}
+
+module.exports = { TIERS, byName, META_PREFIX, completedAttribute, sharedCompletedCount, sharedSteps, stepDone };

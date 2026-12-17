@@ -954,6 +954,9 @@ export interface PluginItemDropEvent {
   itemId: number;
   slot: number;
   dropToGround: boolean;
+  /** How the dropped stack lies on the floor, if not as an ordinary drop: a policy may keep it the owner's
+   * (`goesGlobal: false`) or give it its own lifetime in ticks (`despawnDelay`, a juggled clue scroll's hour). */
+  ground?: { goesGlobal?: boolean; despawnDelay?: number };
   handled: boolean;
 }
 

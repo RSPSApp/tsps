@@ -5,7 +5,7 @@ const Data = require("./Data.BeginnerTreasureTrails");
 const { playDig } = require("../trails/Dig.TreasureTrails");
 const Dialogue = require("../trails/Dialogue.TreasureTrails");
 const League = require("../trails/LeagueAreas.TreasureTrails");
-const { TIERS, completedAttribute, sharedCompletedCount } = require("../trails/Tiers.TreasureTrails");
+const { TIERS, completedAttribute, sharedCompletedCount, sharedSteps, stepDone } = require("../trails/Tiers.TreasureTrails");
 const TRAIL_META = "treasure-trails:beginner";
 const COMPLETED_ATTRIBUTE = completedAttribute({ name: "beginner" });
 const COUNT_VARBIT_NAME = "collection_clues_beginner_completed";
@@ -59,7 +59,8 @@ function stateOf(item, player = null) {
     item.setMetaValue(TRAIL_META, rerolled);
     return rerolled;
   }
-  const state = newStep({ version: 1, token: randomUUID(), revision: 0, completed: 0, length: lengthFor(player) }, Math.random, player);
+  const length = lengthFor(player);
+  const state = newStep({ version: 1, token: randomUUID(), revision: 0, completed: sharedSteps(api, player, "beginner", length), length }, Math.random, player);
   item.setMetaValue(TRAIL_META, state);
   return state;
 }
@@ -131,6 +132,7 @@ function advance(player, snapshot, words = {}) {
     player.getInventory().refreshItems();
     itemBox(player, trail.item.getId(), words.clue ?? "You've found a new clue!");
   }
+  stepDone(api, player, "beginner", completed, completed >= trail.state.length);
   return true;
 }
 

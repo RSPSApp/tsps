@@ -483,7 +483,6 @@ export class PrayerHandler {
             }
             PrayerHandler.startDrain(player);
             player.markPrayerActivatedThisTick();
-            player.notePrayerSwitched(prayerId, true);
             // Loaded lazily, as in canUse: PluginManager imports Player.
             require("../../plugins/PluginManager").PluginManager.emitCustomEvent("prayer:activated", { player, prayerId });
             if (pd.hint !== -1) {
@@ -603,7 +602,6 @@ export class PrayerHandler {
             const upgrade = this.upgradeOf(player, prayerId);
             if (upgrade) player.getPacketSender().sendVarbit(upgrade.varbit, 0);
             if (audible) Sounds.sendSound(player, Sound.PRAYER_TURN_OFF);
-            player.notePrayerSwitched(prayerId, false);
             if (pd.hint !== -1) {
                 const hintId = this.getHeadHint(c);
                 player.getAppearance().setHeadHint(hintId);
@@ -695,14 +693,13 @@ export class PrayerHandler {
         // A prayer activated this tick takes effect immediately (the
         // protection/boost applies right away) but isn't charged until the
         // following tick - this is what makes 1-tick prayer flicking free.
-        const activatedThisTick = player.consumePrayerActivatedThisTick();
+        if (player.consumePrayerActivatedThisTick()) {
+            return;
+        }
 
         // Recordings 1764, 1852, 4152: Prayer shows 0 on one tick and every prayer
         // is switched off, with this message, on the next. After a Redemption heal the
-        // others first wait for the drain counter to fill (docs/prayer-drain.md). A prayer
-        // switched on this tick doesn't keep them on: points smited to 0 that tick still
-        // switch every prayer off, so a death that tick takes Protect Item and Retribution
-        // with them (Wiki: Smite 15365443, Changes, 12 January 2017).
+        // others first wait for the drain counter to fill (docs/prayer-drain.md).
         if (points <= 0 && !player.isPrayerRunOutDeferred()) {
             // Raw3167: shutdown one tick after zero, with one depletion sound, not one off sound per prayer.
             if (player.getPrayerActive().some(Boolean)) {
@@ -711,9 +708,6 @@ export class PrayerHandler {
                 player.sendMessage(RUN_OUT_MESSAGE);
             }
             PrayerHandler.stopDrain(player);
-            return;
-        }
-        if (activatedThisTick) {
             return;
         }
 

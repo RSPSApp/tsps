@@ -652,7 +652,6 @@
     "complete-a-task-for-the-wise-old-man": {"kind": "deed", "event": "wise-old-man:task-completed", "count": 1}
   },
   "5": {
-    "obtain-a-cake-from-a-nest": {"kind": "deed", "event": "aldarin-nest:retrieved", "where": {"itemId": 1891, "swapped": true}, "count": 1},
     "pick-a-cabbage-in-varrock": {"kind": "deed", "event": "world:picked", "where": {"plant": "Cabbage", "region": 12852}, "count": 1},
     "use-the-northern-staircase-in-lumbridge": {"kind": "object-op", "objectIds": [56230], "place": "lumbridge-castle-north-stairs", "count": 1},
     "get-a-gem-from-a-gorak": {"kind": "obtain", "items": ["Uncut sapphire", "Uncut emerald", "Uncut ruby", "Uncut diamond"], "source": "drop", "from": ["Gorak"], "count": 1},

@@ -28,7 +28,7 @@ and its units in `server/plugins/quests/inaid/`.
   furnace (1980), blood tithe cast (1981), temple trapdoor (1982), tomb boards (1983), store stock
   (1984), Ivan's armour/sickle/food (1986-1988, 2003, 2005), the crate (1991-1993), the tithe chats
   (1995-1997), fight and ambush deaths (1999, 2000), route (2001), warhammer (2004), rubble message
-  (2006), garlic chests (2009), the Canifis hideout's Myreque (10367), vampyre aggression (15488) and Temple Trekking's
+  (2006), the Canifis hideout's Myreque (10367), vampyre aggression (15488) and Temple Trekking's
   NPCs (1954). The cache's multilocs and multinpcs read them, so every repair and every NPC move is
   per player. They are saved in `in-aid-of-the-myreque:varbits` and sent again at login.
 - Saves from before this alignment used other stage numbers and attributes; they are migrated once
@@ -113,15 +113,6 @@ and its units in `server/plugins/quests/inaid/`.
 - Read on the plaster fragment 7628 (op 2, t2757-2775): six objectboxes 193 with its model (zoom 400), the Wiki's text; nothing else changes.
 - Read on the dusty scroll 7629 (op 2, t2778): `toplevel_mainmodal_open`, the long scroll 625 and `longscroll_setup` (418) with an empty title and Sialathin's letter to Lantania (the Wiki's text). Closed with its close button (t2788).
 - A find that goes into the inventory is on the client with its objectbox (the inventory is sent on the same tick). `ItemContainer.add` without a refresh flag used to change the inventory without sending it (issue 6415).
-
-### Garlic chests
-- Closed chest 12768 `burgh_chest_closed` / open chest 12769 `burgh_chest_open`, at 3493,3213,0, 3493,9632,0, 3493,9632,2 and 3515,9837,0. They hold garlic once this quest is complete (Wiki, Myreque's Rest 15318695: "After In Aid of the Myreque, players can search the chest in the basement to find garlic"), as it was in every recording. Open and Close are the generic chests' ([generic-chests.md](../../generic-chests.md)).
-- Search (rsprox 3056 ticks 2960-2967 and rsprox 365 ticks 15187-15189 and 15337-15339, revision 231): seq 535 and sound 51, and two ticks later two game messages, "You search the chest..." and one of:
-  - "...you find a bulb of garlic which you add to your inventory.", with the garlic and varbit 2009 `myq2_garlic_chest` + 1 (1 -> 2 in 365 at 3515,9837, 2 -> 3 in 3056 at 3493,9632).
-  - "...you find a bulb of garlic, but you have no free space.", with 2009 unchanged.
-  - "...but the chest is empty.", at 2009 = 3. Ours: also before the quest is complete, as it is the only recorded line for no garlic. 2009 stays 0 then.
-- Ours: a second Search before the first has answered does nothing, and a player who has left the tile by then gets no answer and no bulb. No recording shows either.
-- 2009 has two bits, so it counts all the chests together and a player gets three bulbs in all. Many recorded accounts log in with 3 and no recording read shows it going down, so the chests are taken not to fill again.
 
 ## The store, crate, bank and furnace (110-210)
 

@@ -363,7 +363,7 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `Bots:allowedActivities` | json | *Every activity* | **Bot activities allowed.** A list of the activities bots may log in for; any other is refused, e.g. ["bounty-hunter", "last-man-standing"]. Activities: world (the startup population), bounty-hunter, last-man-standing, castle-wars, soul-wars, pest-control, developer (::bot, the admin panels, the agent MCP, --stressTest). |
-| `Bots:population` | json | `[]` | **Bots at startup.** Started at startup: bot plans by id and bot groups, e.g. ["wilderness-pvp", {"script":"roam","count":5,"at":{"x":3164,"y":3416,"z":0}}]. |
+| `Bots:population` | json | `[]` | **Bots at startup.** Started at startup: bot plans by id and bot groups, e.g. ["varrock-oaks", {"script":"skilling","count":5,"params":{"routine":"oak_trees"},"at":{"x":3164,"y":3416,"z":0}}]. |
 
 #### Plugin area `combat` (`pluginConfig`)
 
@@ -439,6 +439,12 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | `ShootingStars:announce` | boolean | `false` | **Announce landings.** Tells everyone online where a star landed. Useful on small worlds; OSRS has no such message. |
 | `ShootingStars:intervalMinutes` | number (> 0) | *90* | **Minutes between shooting stars.** Time between stars; a random 15 minutes either way is added on top. |
 
+#### Plugin area `tools` (`pluginConfig`)
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `WorldAdmin:playerTools` | boolean | `true` | **Player tools.** Show live teleport, item, skill and quest controls in the Players panel. The panel token grants owner access. |
+
 #### Plugin area `world` (`pluginConfig`)
 
 | Key | Type | Default | Description |
@@ -489,7 +495,6 @@ This table lists bundled plugins that have a description. The world config page 
 | `ForthosDungeon` | ForthosDungeon | areas | yes | Forthos Dungeon: the Spider's Den's multi-combat room, the grubby gate's 57 Thieving unlock and the one-way east Temple Door. (members only) |
 | `ForthosTempleKey` | ForthosTempleKey | areas | yes | Forthos Dungeon's temple key: Olbertus' coin for dragonstones, the Stone Relief, the Sacred Bone Burner's faith, ashes and the key. (members only) |
 | `FossilBoneMachine` | FossilBoneMachine | areas | yes | Feed enriched bones into Fossil Island's strange machine for Prayer experience. (members only) |
-| `FossilCollector` | FossilCollector | areas | yes | The Fossil Collector at the Museum Camp trades numulites for Fossil Island fossils. (members only) |
 | `FossilIslandUnderwater` | FossilIslandUnderwater | areas | yes | Fossil Island rowboats and the sea floor dive, with an oxygen bar that drowns players lacking a fishbowl helmet and diving apparatus, and the merfolk trident's pufferfish charges. (members only) |
 | `FossilStorage` | FossilStorage | areas | yes | Fossil Island Museum Camp's fossil storage crates and the cleaning bench that cleans unidentified fossils. (members only) |
 | `GrandTree` | GrandTree | areas | yes | Opens and shuts the Grand Tree's front doors and the stronghold's main gate and walks the player through, as captured. (members only) |
@@ -509,7 +514,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `MotherlodeMine` | MotherlodeMine | areas | yes | Motherlode Mine: mining pay-dirt, washing it in Prospector Percy's machine and collecting ore from the sack, with its HUD. (members only) |
 | `MuseumCamp` | MuseumCamp | areas | yes | Fossil Island Museum Camp's improvements: building the bank chest, well, cooking pot, spinning wheel and loom with Construction, and petting the camp's dog. (members only) |
 | `MuseumEntrance` | MuseumEntrance | areas | yes | Guards entry to the Varrock Museum cleaning area, including on free worlds. |
-| `MythsGuild` | MythsGuild | areas | yes | The Myths' Guild's statue down to its basement, the guild dog's Pet, its top floor's edges, its three guild portals and Primula's super antifire lesson. (members only) |
+| `MythsGuild` | MythsGuild | areas | yes | The Myths' Guild's statue down to its basement, the guild dog's Pet, its top floor's edges and its three guild portals. (members only) |
 | `MythsGuildBarrier` | MythsGuildBarrier | areas | yes | The Myths' Guild magical barriers (bridge and basement) and the Lithkren Vault barriers: open after Dragon Slayer II. (members only) |
 | `ParamayaInn` | ParamayaInn | areas | yes | Kaleb Paramaya's dormitory tickets, bought through his dialogue. |
 | `PortPhasmatysBarrier` | PortPhasmatysBarrier | areas | yes | Port Phasmatys energy barriers and Ghost guards: a 2 ecto-token toll before Ghosts Ahoy, free passage after. (members only) |
@@ -592,13 +597,29 @@ This table lists bundled plugins that have a description. The world config page 
 | `Yama` | Yama | bosses | yes | Yama at the bottom of the Chasm of Fire: the Voice of Yama, a solo instance, the three-phase fight with the Judge of Yama, the loot, and his contracts. (members only) |
 | `Zalcano` | Zalcano | bosses | yes | Zalcano under Prifddinas: the platforms and barrier, the shared fight, mining, refining, imbuing and throwing tephra, and contribution rewards. (members only) |
 | `Zulrah` | Zulrah | bosses | yes | Zulrah: the sacrificial boat from Zul-Andra, the fight at its shrine and what it leaves behind. (members only) |
+| `AgilityScript` | AgilityScript | bots | yes | Player script: Agility courses. (members only) |
+| `BankItemsScript` | BankItemsScript | bots | yes | Bot script that banks a bot's items. |
+| `BossScript` | BossScript | bots | yes | Bot script: kill a boss, with banking and prayer. (members only) |
 | `Bots` | Bots | bots | yes | Bots that play through the player SDK alone: each runs one bot script (PvP, skilling, minigames), acting only through client clicks. |
+| `CombatScript` | CombatScript | bots | yes | Bot script: train combat on the monsters that suit the bot, melee, ranged or magic. |
+| `FarmingScript` | FarmingScript | bots | yes | Player script: allotment and herb farming. (members only) |
+| `FollowPlayerScript` | FollowPlayerScript | bots | yes | Bot script: a companion that follows a player and fights beside them. |
 | `GatherScript` | GatherScript | bots | yes | Bot script that gathers from objects or NPCs for any gathering skill. |
-| `LlmChatScript` | LlmChatScript | bots | yes | Bot script: answers nearby public chat through the model its plan grants. |
+| `GeLifeScript` | GeLifeScript | bots | yes | Bot script: life around the Grand Exchange. |
+| `HunterScript` | HunterScript | bots | yes | Player script: Hunter trapping. (members only) |
+| `MahoganyHomesScript` | MahoganyHomesScript | bots | yes | Player script: Mahogany Homes. (members only) |
+| `MakeScript` | MakeScript | bots | yes | Bot script: the make methods (cooking to runecrafting) from the bank. |
 | `MinigameScripts` | MinigameScripts | bots | yes | Bot scripts that play the minigames (Last Man Standing, Bounty Hunter, Castle Wars, Soul Wars, Pest Control). |
+| `NexTeammateScript` | NexTeammateScript | bots | yes | Player script: a Nex teammate. (members only) |
 | `PvpFighterScript` | PvpFighterScript | bots | yes | Bot script: the PvP bots' fighting, as a configurable script. |
+| `PyramidPlunderScript` | PyramidPlunderScript | bots | yes | Bot script: Pyramid Plunder. (members only) |
+| `QuestScript` | QuestScript | bots | yes | Bot script: free-to-play quests played through the player SDK. |
 | `RoamScript` | RoamScript | bots | yes | Bot script: hang around a place, walking about it now and then. |
+| `SailingScript` | SailingScript | bots | yes | Player script: Sailing, shipwreck salvaging. (members only) |
+| `SkillingScript` | SkillingScript | bots | yes | Bot script: the skilling routines (woodcutting, mining, fishing and what follows them), as one configurable script. |
+| `SlayerScript` | SlayerScript | bots | yes | Bot script: Slayer tasks from a master, hunted with train_combat. (members only) |
 | `StressTestScript` | StressTestScript | bots | yes | Bot script: bots that load-test player updates. |
+| `ThievingScript` | ThievingScript | bots | yes | Player script: pickpocketing. (members only) |
 | `WalkToScript` | WalkToScript | bots | yes | Bot script that walks a bot to a tile. |
 | `AnimationStalls` | AnimationStalls | combat | yes | Holds a place for fully stalling animations, where movement and hits freeze, that the cache cannot express. It has no entries yet. |
 | `ArceuusQuestLock` | ArceuusQuestLock | combat | yes | Blocks the Arceuus combat and utility spells until A Kingdom Divided is done, except Ghostly Grasp, Inferior Demonbane, teleports and reanimation. |
@@ -692,6 +713,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `SkillGuide` | SkillGuide | interface | yes | Opens the skill guide (new or old style, as All Settings chooses) when you pick View guide on a Skills tab stat, highlighting what your level-ups since you last looked unlocked (the Skills tab flashes until clicked), and opens a quest's journal from the Quest XP tab. |
 | `SkillLevelUp` | SkillLevelUp | interface | yes | Level-up feedback: chat message, unlock messages, graphic, sound and the level-up pop-up, which pauses skilling until you press Continue. |
 | `SpellbookSublist` | SpellbookSublist | interface | yes | The spellbook's Jewellery Enchantments View and Back buttons, which show the Enchant spells in the Magic tab. |
+| `StaffCrowns` | StaffCrowns | interface | yes | Shows rank crowns or account-mode icons before player names. |
 | `TabFilters` | TabFilters | interface | yes | Prayer and spellbook filter menus that hide prayers or spells, saved per player, with unusable spells hidden for new accounts. |
 | `TeleportInterface` | TeleportInterface | interface | yes | Adds the ::teleports command, a searchable teleport list with tabs, favourites, recent teleports and a Wilderness warning. |
 | `Teleports` | Teleports | interface | yes | Handles the home, training, PvP and boss teleport buttons and their dialogue menus, including boss instance destinations. |
@@ -710,7 +732,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `AmuletOfChemistry` | AmuletOfChemistry | items | yes | Amulet of chemistry: 5% extra-dose chance with five charges. Alchemist's amulet: 15% chance, charging, noted refunds and persistent item charges. (members only) |
 | `AncientRingCrafting` | AncientRingCrafting | items | yes | Desert Treasure II ancient rings: break Fremennik rings with a chisel, combine icons with vestiges and craft the finished rings at a furnace. (members only) |
 | `AncientRings` | AncientRings | items | yes | Stops the Ultor, Bellator, Magus and Venator rings being worn until the player has killed the matching Desert Treasure II boss. (members only) |
-| `AncientSceptre` | AncientSceptre | items | yes | Ancient sceptre passive: boosts the Ancient magic smoke, shadow, blood and ice spell effects by 10%, for the quartz sceptres too; the blood ancient sceptre's Blood spells overheal by 10%; the ice ancient sceptre's Ice spells are 10% more accurate against targets that can be frozen; the shadow ancient sceptre's Shadow spells also drain Strength and Defence. (members only) |
+| `AncientSceptre` | AncientSceptre | items | yes | Ancient sceptre passive: boosts the Ancient magic smoke, shadow, blood and ice spell effects by 10%, for the quartz sceptres too; the blood ancient sceptre's Blood spells overheal by 10%; the ice ancient sceptre's Ice spells are 10% more accurate against targets that can be frozen. (members only) |
 | `Arclight` | Arclight | items | yes | Arclight: made at an altar from the Darklight, charged with ancient shards, and infused per sword for extra damage against demons. (members only) |
 | `AscensionCrossbows` | AscensionCrossbows | items | yes | Ascension crossbows: fires ascension bolts and alternates the left and right firing animations on every shot. (members only) |
 | `AshSanctifier` | AshSanctifier | items | yes | Ash sanctifier: Tyss gives it after the hard Kourend & Kebos diary; charged with death runes, it scatters the ashes demons drop for Prayer XP. (members only) |
@@ -738,16 +760,13 @@ This table lists bundled plugins that have a description. The world config page 
 | `Camulet` | Camulet | items | yes | Camulet: teleports to Enakhra's Temple or the quarry entrance using charges, recharged with ugthanki dung. (members only) |
 | `CapeOfSkulls` | CapeOfSkulls | items | yes | Cape of skulls: warns before you wear it, then skulls the player for 20 minutes, again on re-equip or login. (members only) |
 | `Chinchompas` | Chinchompas | items | yes | Chinchompa weapons: fuse-based accuracy by distance, area explosion hitting nearby targets in multicombat, and one chinchompa used per throw. (members only) |
-| `ChristmasCracker` | ChristmasCracker | items | yes | Pulling a Christmas cracker with another player: both wish for a partyhat and a trinket and both get them. |
 | `Chronicle` | Chronicle | items | yes | Chronicle: teleports to the Champions' Guild for one charge, charged with teleport cards up to 1,000, with Check charges. |
 | `ChuggingBarrel` | ChuggingBarrel | items | yes | Chugging barrel: assemble and dismantle it, store five potions at 100 doses each, and drink one dose of every potion in one click. (members only) |
 | `CircletOfWater` | CircletOfWater | items | yes | Circlet of water: charged with water runes up to 500,000 charges, uncharge, and stands in for drinks against desert heat. (members only) |
 | `CombinationRunes` | CombinationRunes | items | yes | Counts combination runes (mist, dust, mud, smoke, steam, lava) and aether runes as both of their runes in spell costs, spent before plain runes. (members only) |
 | `CrystalArmour` | CrystalArmour | items | yes | Crystal armour in every colour: boosts crystal bow and Faerdhinen accuracy and damage (melee and powered staves too with the crystal blessing), loses charges when hit, takes shards and reverts to seeds. (members only) |
-| `CrystalBowAndShield` | CrystalBowAndShield | items | yes | Crystal bow and crystal shield charges: Check, one charge per bow shot and per hit the shield takes, crystal shards up to 20,000, and the inactive form when empty. (members only) |
 | `CrystalHalberd` | CrystalHalberd | items | yes | Crystal halberd: starts with 2,500 charges, loses one per hit, takes crystal shards up to 20,000 and goes inactive at zero. (members only) |
 | `CrystalRecolour` | CrystalRecolour | items | yes | Crystal equipment recolours: the Elven Clan crystals recolour crystal armour and the corrupted blade of Saeldor and bow of Faerdhinen, keeping their charges. (members only) |
-| `CrystalRevert` | CrystalRevert | items | yes | Revert on crystal tools (back to the dragon tool and a crystal tool seed) and crystal bows, halberds and shields (back to a crystal weapon seed). (members only) |
 | `CrystalSaw` | CrystalSaw | items | yes | Crystal saw: an invisible +3 Construction boost from the inventory for saw-and-hammer furniture, 28 charges (56 with the medium Western Provinces Diary), Check. (members only) |
 | `CrystalSinging` | CrystalSinging | items | yes | Crystal singing at the Prifddinas singing bowl: turns crystal seeds and shards into crystal armour, tools, weapons and teleport crystals for Smithing and Crafting XP. (members only) |
 | `DevilsElement` | DevilsElement | items | yes | The Devil's element's effects: Demonic Pacts' 30% weakness to every element on every target, and the older doubled weakness (Raging Echoes, Grid Master). (members only) |
@@ -763,7 +782,6 @@ This table lists bundled plugins that have a description. The world config page 
 | `DyeMixing` | DyeMixing | items | yes | Mixes red, yellow and blue dyes into orange, green and purple dye, and dyes capes. |
 | `EclipseAtlatl` | EclipseAtlatl | items | yes | Eclipse atlatl: a short-range thrown weapon using atlatl darts, with its own attack speed and combat method and the Eclipse Moon set bonus. (members only) |
 | `Ectoplasmator` | Ectoplasmator | items | yes | Ectoplasmator: carried in the inventory, killing a spectral creature gives Prayer XP equal to 20% of its max health. (members only) |
-| `EfaritaysAid` | EfaritaysAid | items | yes | Efaritay's aid: 200 charges, one per successful hit on a vampyre, with Check and Break. (members only) |
 | `ElementalTomes` | Elemental Tomes | items | yes | Tomes of fire and water: charged with burnt or soaked pages, boosting spell damage and saving runes, with page-storing and bank options. (members only) |
 | `ElementalStaves` | ElementalStaves | items | yes | Elemental staves, battlestaves, the Kodai wand, the twinflame staff, the Shadowflame quadrant and the Devil's element supply their element's runes to spells automatically. |
 | `Emblems` | Emblems | items | yes | Mysterious emblems: they downgrade a tier when you die to a player and are dropped on the ground instead of kept. |
@@ -863,7 +881,6 @@ This table lists bundled plugins that have a description. The world config page 
 | `Spade` | Spade | items | yes | Plays the digging animation and sound for the Dig option on spades (the Large spade only says it cannot dig), lets content refuse a dig before it starts, leaves the click open for treasure trails and quest digs, and says nothing was found when none of them claims it. |
 | `SpellRuneSaving` | SpellRuneSaving | items | yes | Gives the Staff of the dead family a 1 in 7 chance, and the Kodai wand a 15% chance, to save a spell's runes. (members only) |
 | `SpinningPlate` | SpinningPlate | items | yes | Spin on the spinning plate: 11 plays 2 ticks apart, then it stops and the player cheers. |
-| `StaffOfLight` | StaffOfLight | items | yes | Combines Saradomin's light with a staff of the dead into a staff of light, after asking. (members only) |
 | `SteelKeyRing` | SteelKeyRing | items | yes | Stores reusable keys and opens the native Check-keys interface. |
 | `StorageItems` | StorageItems | items | yes | Adds the Forestry kit and what every storage item shares. |
 | `StorageItemsMembers` | StorageItems (members) | items | yes | Adds the coal bag, gem bag, gem pouch, fish barrel, log basket, plank sack, tackle box, meat and fur pouches and reagent pouch, filled by gathering skills. (members only) |
@@ -930,7 +947,6 @@ This table lists bundled plugins that have a description. The world config page 
 | `PartyRoom` | PartyRoom | minigames | yes | Adds the Falador Party Room: the party chest, its offer interface, the balloon drops, the barmaids' beer and dances, and the staircases to the Old School Museum. |
 | `PestControl` | PestControl | minigames | yes | Adds Pest Control: novice, intermediate and veteran boats, portals, void knight defence, commendation points, the Squire's shop, the Dodgy Squire's Void kit buy-back, the outpost's score board of wins per lander and the Void seal's Rub. (members only) |
 | `PyramidPlunder` | PyramidPlunder | minigames | yes | Adds Pyramid Plunder in Sophanem: eight timed rooms of urns and chests, the Pharaoh's sceptre and Simon Templeton buying artefacts. (members only) |
-| `RatPits` | RatPits | minigames | yes | Adds the Rat Pits entry rules, entrance gates, challenge lobby, cat tactics, wagering, matches and scoring/rewards. (members only) |
 | `RoguesDen` | RoguesDen | minigames | yes | Adds Rogues' Den in Burthorpe: its traps and agility obstacles, the wall and lobby safes and the equipment crate rewards. (members only) |
 | `ShadesOfMortton` | Shades of Mort'ton | minigames | yes | Adds the Shades of Mort'ton minigame: shades and their remains, the catacombs, tomb doors and chests, and funeral pyres. (members only) |
 | `SorceresssGarden` | SorceresssGarden | minigames | yes | Adds Sorceress's Garden in Al Kharid: the four seasonal mazes with elementals and sq'irk trees, searching the house shelves for beer glasses, and brewing and handing in sq'irkjuice. (members only) |
@@ -965,7 +981,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `AliLeafletDropper` | AliLeafletDropper | npcs | yes | Ali the Leaflet Dropper in Al Kharid hands out the Al kharid flyer (Take-flyer and his Talk-to), and the flyer can be read. |
 | `Alpaca` | Alpaca | npcs | yes | Lets players shear Varlamore's alpacas for wool with shears, as captured: the sheared alpaca grows its wool back 50 ticks later. (members only) |
 | `Amrod` | Amrod | npcs | yes | Amrod exchanges unnoted crystal seeds for crystal shards in Prifddinas. (members only) |
-| `Apothecary` | Apothecary | npcs | yes | Gives the Varrock Apothecary's Potions interface: strength, energy and antipoison potions made from the player's own ingredients, feeding the Varrock diary. Half the time he gives a free potion to a player who asks. |
+| `Apothecary` | Apothecary | npcs | yes | Gives the Varrock Apothecary's Potions interface: strength, energy and antipoison potions made from the player's own ingredients, feeding the Varrock diary. |
 | `Asyff` | Asyff | npcs | yes | Adds Asyff and Pellem's Custom Fur Clothing: the Wiki's kebbit, camo, Larupia, Graahk and Kyatt sets, gloves and capes for their fur and coin fees. (members only) |
 | `BanditInsults` | BanditInsults | npcs | yes | Desert bandits shout at players wearing Saradomin or Zamorak items. (members only) |
 | `Baraek` | Baraek | npcs | yes | Makes Baraek in Varrock sell fur for 20 coins, or 18 as the fallback, taking the coins and giving the fur from his dialogue. |
@@ -1144,6 +1160,9 @@ This table lists bundled plugins that have a description. The world config page 
 | `Thieving` | Thieving | skills | yes | Thieving: pickpocketing NPCs (with the Civitas urchins' distractions of the Wealthy citizens), opening coin pouches, stealing from stalls, blackjacking, the ham trapdoor, the H.A.M. Hideout's concussions and jail door, the Ardougne castle doors, Dorgesh-Kaan's rich and average chests, the Isle of Souls Dungeon chest, the Aldarin villa chests, the Sailing pirate chests, the Lizardman Temple chests, the lock-pick doors of the magic axe hut, Pirates' Hideout, East Ardougne and the Chaos Druid Tower, the Ardougne Sewers gate, the Crumbling Tower's Dark Chest and Civitas illa Fortis's house robbery (stealing valuables). (members only) |
 | `Woodcutting` | Woodcutting | skills | yes | Woodcutting: chopping trees with the Forestry despawn timer, stump respawns, the logs-chopped tracker, and bird's nest and ring drops. |
 | `AdminPanel` | AdminPanel | tools | yes | Native ::admin panel for Admin, Owner and Developer accounts: players, direct teleports, pictured items and NPCs, live player editing, cheats and bot deployment. |
+| `Authoring.CacheEditor` | CacheEditorAuthoring | tools | yes | Opens a loopback-only writable service for the cache editor that saves overlay rows and uploads, imports the Blender add-ons' exports and extracts cache models, animations and graphics, only when explicitly enabled for local development. |
+| `Catalog.CacheEditor` | CacheEditorCatalog | tools | yes | Serves read-only cache data to the cache editor page and applies its saved overlay rows at startup so authored changes are live on the next boot. |
+| `WorldAdmin` | WorldAdmin | tools | yes | Local web page for editing world.json settings and plugin switches. |
 | `BeginnerTreasureTrails` | BeginnerTreasureTrails | treasuretrails | yes | Beginner clue scroll trails: the clue runtime, rewards, collection log count and the minor and major scroll case capacity. |
 | `CasketRewardScreen` | CasketRewardScreen | treasuretrails | yes | Shows the reward screen when opening elite and master clue caskets, then delivers the items to the inventory or ground when it closes, even across logout. |
 | `ClueCapacity` | ClueCapacity | treasuretrails | yes | Limits how many clue scrolls, caskets and vessels a player may hold across all six tiers, including case and Mimic bonuses, and opens nests, bottles and geodes. |
@@ -1161,6 +1180,8 @@ This table lists bundled plugins that have a description. The world config page 
 | `ChristmasDinner` | ChristmasDinner | world | yes | The Christmas 2025 Dinner event: scene, NPC dialogue, serving platters, escort and completion cutscene and rewards, running only in its calendar window. |
 | `CommemorativePlaques` | CommemorativePlaques | world | yes | Reading the Clan Cup Trophy on the Giants' Plateau or the Crack the Clue III noticeboard in Falador opens the cba_plaque winners list with live's text. |
 | `CrossFloor` | CrossFloor | world | no | See nearby players, NPCs, ground items and temporary objects on lower floors. |
+| `CustomAnimations` | CustomAnimations | world | yes | Loads the cache editor's animation and graphic assets as custom animations and graphics, and sends them to players at login. |
+| `CustomSprites` | CustomSprites | world | yes | Serves the world's own sprites (data/sprites) to the browser client over the content API. |
 | `Darkness` | Darkness | world | yes | Makes Lumbridge Swamp Caves, the Mole Hole and Mos Le'Harmless Cave dark: without a lit light source you are warned, then bitten by insects every tick, and cannot attack; your last light cannot be dropped there. |
 | `DateMinutes` | DateMinutes | world | yes | Sends the client the current minute since 1970 on login and each new minute, so home and minigame teleport cooldown timers can display. |
 | `DefinitionArchives` | DefinitionArchives | world | yes | Installs bundled item, NPC and object definition changes at runtime, sends them to every client on login and when they change, and serves them at /api/definition-archives for the RuneLite gateway. |
@@ -1173,7 +1194,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `EventScheduler` | EventScheduler | world | yes | Opens and closes seasonal event windows from the events calendar, handles event reward claims, and adds the owner-only ::forceevent command. |
 | `EventsRewardShop` | EventsRewardShop | world | yes | Nevet's Events Reward Shop at the Grand Exchange: Grid Master cosmetics for the Grid Points the account's Grid Master character earned. |
 | `FairyRings` | FairyRings | world | yes | Fairy rings: the three-dial interface for all 64 codes, travel log with favourites, last-destination, quest-gated rings and the Zanaris exit rings. (members only) |
-| `Ferries` | Ferries | world | yes | NPC ferries without another home: Entrana monks, Void Knight squires, Veos, Rellekka boats, Captain Bentley, Jeb, Achilka's riverboat, Andras's Slepe boat, Kathy Corkat's Piscatoris boat, Sandicrahb's Crabclaw Isle boat, the Morytania boats after Sins of the Father and others. (members only) |
+| `Ferries` | Ferries | world | yes | NPC ferries without another home: Entrana monks, Void Knight squires, Veos, Rellekka boats, Captain Bentley, Jeb, Achilka's riverboat, Andras's Slepe boat, Kathy Corkat's Piscatoris boat, the Morytania boats after Sins of the Father and others. (members only) |
 | `FireOfEternalLight` | FireOfEternalLight | world | yes | Lets players build the Fires of Eternal Light, Nourishment, Dehumidification and Unseasonal Warmth in the Old fire pits. (members only) |
 | `FishingCrane` | FishingCrane | world | yes | Repair broken fishing cranes in Port Piscarilius with a hammer, planks and nails (30 Crafting and Construction); one success also repairs for helpers nearby. (members only) |
 | `FreeMovement` | Free movement | world | yes | Continuous free movement: moves players by client input at walk and run speed with server-checked timing, and sends fine positions to observers. |

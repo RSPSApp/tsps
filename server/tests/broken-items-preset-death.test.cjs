@@ -203,23 +203,3 @@ test("an Ironman killer's entry fees (Revenant Caves, wilderness boss caves) dro
     assert.deepEqual(atBoss.get(I.COINS), [(ironman ? boss : bossKiller).p.getUsername()], `boss caves, Ironman ${ironman}`);
   }
 });
-
-test("bot versus bot deaths do not pay repair costs, quest item coins or ring imbues", (t) => {
-  const victim = actor(t);
-  const killer = actor(t);
-  victim.p.setPlayerBot(true);
-  killer.p.setPlayerBot(true);
-  for (const [slot, id] of [I.FIRE_CAPE, I.BARROWS_GLOVES, I.RING_OF_WEALTH_I_, I.COINS, I.BLOOD_MONEY].entries()) {
-    assert.ok(id);
-    victim.inv.setItem(slot, new core.Item(id, 1));
-  }
-  victim.p.setAttribute("revenant-caves:fee-paid", true);
-  victim.p.setAttribute("wilderness-bosses:fee-paid", true);
-  victim.p.setAttribute("wilderness-bosses:fee-amount", 50000);
-  victim.p.setAttribute("wilderness-bosses:visited", true);
-  const drops = deathOwners(t, victim, killer);
-  assert.equal(drops.has(I.COINS), false);
-  assert.equal(drops.has(I.BLOOD_MONEY), false);
-  assert.equal(killer.inv.getAmount(I.COINS), 0);
-  assert.equal(killer.inv.getAmount(I.BLOOD_MONEY), 0);
-});

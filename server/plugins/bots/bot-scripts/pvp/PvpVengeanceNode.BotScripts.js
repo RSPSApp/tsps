@@ -1,8 +1,8 @@
 "use strict";
 
 const PvpEffects = require("./PvpEffects.BotScripts");
-const { isF2pKit, VENGEANCE_RUNES } = require("./PvpKits.BotScripts");
-const { server, data, tileDistance } = require("./Game.BotScripts");
+const { isF2pKit } = require("./PvpKits.BotScripts");
+const { server, tileDistance } = require("./Game.BotScripts");
 
 const PROFILE_VENGEANCE_USE_CHANCE = Object.freeze({
   novice: 0.34,
@@ -23,10 +23,13 @@ function isEngagedWithTarget(player, target) {
   }
   const S = server();
   return !!(
-    S.read.target(player) === target ||
-    S.read.attacker(player) === target ||
-    S.read.target(target) === player ||
-    S.read.attacker(target) === player
+    S.target(player) === target ||
+    S.attacker(player) === target ||
+    S.combatFollowing(player) === target ||
+    S.following(player) === target ||
+    S.target(target) === player ||
+    S.attacker(target) === player ||
+    S.combatFollowing(target) === player
   );
 }
 
@@ -56,24 +59,24 @@ class PvpVengeanceNode {
       return { handled: false, status: "running" };
     }
     const S = server();
-    if (S.read.spellbook(player) !== "lunar") {
+    if (S.spellbook(player) !== "lunar") {
       return { handled: false, status: "running" };
     }
     if (nowMs < Number(pvp.nextVengeanceAttemptAt ?? 0)) {
       return { handled: false, status: "running" };
     }
     if (
-      !S.read.online(target) ||
-      S.read.healthRatio(target) <= 0 ||
-      S.read.healthRatio(player) <= 0
+      !S.online(target) ||
+      S.healthRatio(target) <= 0 ||
+      S.healthRatio(player) <= 0
     ) {
       return { handled: false, status: "running" };
     }
-    if (S.read.hasVengeance(player)) {
+    if (S.hasVengeance(player)) {
       pvp.nextVengeanceAttemptAt = nowMs + randomInRange(1200, 2200);
       return { handled: false, status: "running" };
     }
-    if (!S.read.vengeanceReady(player)) {
+    if (!S.vengeanceReady(player)) {
       pvp.nextVengeanceAttemptAt = nowMs + randomInRange(900, 1800);
       return { handled: false, status: "running" };
     }
@@ -87,7 +90,7 @@ class PvpVengeanceNode {
       return { handled: false, status: "running" };
     }
 
-    const here = S.read.location(player), there = S.read.location(target);
+    const here = S.location(player), there = S.location(target);
     const distance = here && there ? tileDistance(here, there) : 99;
     const engaged = isEngagedWithTarget(player, target);
     if (!engaged && distance > resolvePrecastDistance(profile)) {
@@ -95,17 +98,8 @@ class PvpVengeanceNode {
       return { handled: false, status: "running" };
     }
 
-    // A refused cast for missing runes or Magic level interrupts the current attack.
-    if (S.read.level(player, "magic") < 94 || S.read.maxLevel(player, "defence") < 40) return { handled: false, status: "running" };
-    if (!pvp.ownGear) {
-      const inventory = S.read.inventory(player);
-      if (!Object.entries(VENGEANCE_RUNES).every(([key, amount]) =>
-        inventory.some(entry => entry?.id === data().items[key] && entry.amount >= amount))) {
-        return { handled: false, status: "running" };
-      }
-    }
     PvpEffects.castSelf(player, "Vengeance");
-    if (S.read.hasVengeance(player)) {
+    if (S.hasVengeance(player)) {
       pvp.lastVengeanceAt = nowMs;
       pvp.nextVengeanceAttemptAt = nowMs + randomInRange(1800, 3200);
       this.setPhase?.(state, this.pvpPhase?.COMBAT ?? "combat");

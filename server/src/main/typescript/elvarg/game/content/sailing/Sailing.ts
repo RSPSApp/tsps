@@ -252,21 +252,7 @@ export class Sailing {
             return chosen && Sailing.dockedHere(chosen, dockId) ? null : "You can't choose that boat at the moment.";
         }
         if (Sailing.boatToBoard(player, dockId)) return null;
-        return Sailing.elsewhereRefusal(Sailing.activeBoat(player) ?? player.getSailing().boats[0]);
-    }
-
-    /**
-     * Why the player can't board the boat they were last on at `dockId` (Board-previous), or null.
-     * Another of their boats moored there isn't boarded in its place.
-     */
-    public static previousBoatRefusal(player: Player, dockId: string): string | null {
-        if (BoatManager.getBoatAboard(player)) return "You're already on a boat.";
-        const boat = Sailing.activeBoat(player);
-        return boat && Sailing.dockedHere(boat, dockId) ? null : Sailing.elsewhereRefusal(boat);
-    }
-
-    /** Where a boat that isn't at this dock is, as live's refusals say it. */
-    private static elsewhereRefusal(boat: OwnedBoat | undefined): string {
+        const boat = Sailing.activeBoat(player) ?? player.getSailing().boats[0];
         if (boat?.location.kind === "sunk") return Sailing.LOST_AT_SEA;
         const elsewhere = boat?.location.kind === "docked" ? Sailing.docks.get(boat.location.dock) : undefined;
         if (elsewhere) return `You cannot board your boat as it is currently docked at ${elsewhere.theName ?? elsewhere.id}.`;
@@ -381,8 +367,9 @@ export class Sailing {
     }
 
     /** Whether the boat the player is aboard is close enough to `dockId` to step ashore there. */
-    public static boatNearDock(player: Player, dockId: string, instance = Sailing.instanceAboard(player)): boolean {
+    public static boatNearDock(player: Player, dockId: string): boolean {
         const dock = Sailing.docks.get(dockId);
+        const instance = Sailing.instanceAboard(player);
         return !!dock && !!instance && Sailing.mooredAt(instance, dock);
     }
 

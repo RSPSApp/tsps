@@ -14,6 +14,7 @@
 
 const Host = require("./Host.Bots");
 const Control = require("./Control.Bots");
+const DeathLoot = require("./DeathLoot.Bots");
 const Spawn = require("./Spawn.Bots");
 const Plans = require("./Startup.Bots");
 
@@ -51,6 +52,10 @@ function deployPopulation() {
 }
 
 /** `combat:ammo-saving`: a bot's arrows and bolts are kit, not loot; they never land for players to pick up. */
+function saveBotAmmunition(event) {
+  if (event?.player?.isPlayerBot?.() === true) event.saved = true;
+}
+
 const GRAND_EXCHANGE = Object.freeze({ x: 3164, y: 3488, z: 0 });
 
 /** `--stressTest[=count]` (Server.ts): that many stress_test bots at the Grand Exchange. */
@@ -90,13 +95,14 @@ function startServer() {
 }
 
 module.exports = {
+  saveBotAmmunition,
   name: "Bots",
   description: "Bots that play through the player SDK alone: each runs one bot script (PvP, skilling, minigames), acting only through client clicks.",
   dependsOn: ["PlayerSdk"],
   config: {
     [POPULATION_CONFIG]: {
       type: "json", label: "Bots at startup", default: [],
-      help: "Started at startup: bot plans by id and bot groups, e.g. [\"wilderness-pvp\", {\"script\":\"roam\",\"count\":5,\"at\":{\"x\":3164,\"y\":3416,\"z\":0}}].",
+      help: "Started at startup: bot plans by id and bot groups, e.g. [\"varrock-oaks\", {\"script\":\"skilling\",\"count\":5,\"params\":{\"routine\":\"oak_trees\"},\"at\":{\"x\":3164,\"y\":3416,\"z\":0}}].",
     },
     "Bots:allowedActivities": {
       type: "json", label: "Bot activities allowed", defaultText: "Every activity",
@@ -109,18 +115,10 @@ module.exports = {
     for (const key of ["bots:pool", "bots:traits", "bots:favourites"]) api.persistAttribute(key);
     Host.startHost(api);
     Control.registerControl(api);
-    api.onPlayerDefeated(Host.onDefeated);
-    api.onCombatHitPrepare(Host.onIncomingAttack);
-    // Currency can also be paid directly by item conversions and kill streaks.
-    const { COINS, BLOOD_MONEY } = api.core.ItemIdentifiers;
-    const botCurrency = (player, killer, id) => (id === COINS || id === BLOOD_MONEY) &&
-      player?.isPlayerBot?.() && killer?.isPlayerBot?.();
-    api.onCustomEvent("player-death:allow-loot", (event) => {
-      if (botCurrency(event.player, event.killer, event.itemId)) event.allow = false;
-    });
-    api.onPlayerDeathItemDrop((event) => {
-      if (event.dropEligible && botCurrency(event.player, event.killer, event.item.getId())) event.handled = true;
-    });
+    DeathLoot.initBotDeathLootCoreAccess(api);
+    api.onPlayerDeathItemDrop((event) => DeathLoot.handleBotDeathItemDrop(event, Host.host));
+    api.onPlayerDefeated((event) => DeathLoot.clearBotDeathLootPlan(event?.victim));
+    api.onCustomEvent("combat:ammo-saving", saveBotAmmunition);
     api.onServerStartup(startServer);
     api.onPlayerLogout(Host.onLogout);
     api.onCustomEvent("sdk:run-started", Host.noteRun);

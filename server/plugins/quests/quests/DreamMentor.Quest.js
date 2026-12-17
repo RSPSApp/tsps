@@ -25,11 +25,6 @@
  * brazier; 0 hides both). Varbit 2430 lunar_brazier_lit lights the Dream Hall
  * ceremonial brazier (multiloc 17025 at 2072,3911).
  *
- * In the dream the player cannot use Prayer or any teleport, the ring of life and escape crystals included; the
- * lectern "at the north of the arena is the only way to leave" (Wiki: Dream Mentor 15350904). The Wiki has a line for
- * neither refusal here: the teleport's is Lunar Diplomacy's, which is the same Dream World, and the Prayer line is
- * ours.
- *
  * Rewards per the OSRS Wiki: 2 Quest points, 15,000 Hitpoints and 10,000 Magic
  * XP, a dreamy lamp, the seven Dream Mentor Lunar spells and Lunar Isle bank
  * access without a Seal of Passage.
@@ -59,8 +54,6 @@
  */
 module.exports = function registerDreamMentorQuest(api) {
   const {
-    Area,
-    Boundary,
     CacheDefinitions,
     ItemDefinition,
     ItemIdentifiers,
@@ -68,11 +61,9 @@ module.exports = function registerDreamMentorQuest(api) {
     NpcIdentifiers,
     ObjectDefinition,
     ObjectIdentifiers,
-    PrayerHandler,
     Skill,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts } = require("../QuestRuntime");
-  const { refuseTeleport, silenceEscapes } = require("../lunardiplomacy/Dream.LunarDiplomacy");
 
   const PAGE = "Dream Mentor";
   const START_HOOK = "quest:dream-mentor:start";
@@ -195,9 +186,6 @@ module.exports = function registerDreamMentorQuest(api) {
   };
 
   const DREAM_ENTRY = new Location(1824, 5156, 2);
-  /** The arena's whole floor on the map; nothing around it can be walked on. */
-  const DREAM_ARENA = new Boundary(1809, 1840, 5136, 5167, 2);
-  const PRAYER_REFUSED = "You can't use Prayer in the dream.";
   const DREAM_EXIT = new Location(2074, 3913, 0);
   const STATIC_INADEQUACY_TILE = { x: 1823, y: 5149, z: 2 };
   const BOSS_TILES = [
@@ -905,24 +893,6 @@ module.exports = function registerDreamMentorQuest(api) {
     player.moveTo(DREAM_EXIT);
   }
 
-  class DreamArena extends Area {
-    postEnter(mobile) {
-      if (mobile.isPlayer()) PrayerHandler.deactivatePrayers(mobile);
-    }
-
-    canTeleport(player) {
-      return refuseTeleport(api.core, player);
-    }
-  }
-
-  const inArena = (player) => DREAM_ARENA.inside(player.getLocation());
-
-  function refusePrayer(event) {
-    if (!inArena(event.player)) return;
-    event.disabled = true;
-    event.message = PRAYER_REFUSED;
-  }
-
   function respawnDreamBossOnLogin(player) {
     if (stageOf(player) !== STAGE_DREAM) {
       restoreStaticInadequacy();
@@ -1255,13 +1225,8 @@ module.exports = function registerDreamMentorQuest(api) {
 
   function leaveLectern(event) {
     const { player } = event;
-    if (event.objectId !== OUR_LIVES_OBJECT_ID) return;
+    if (event.objectId !== OUR_LIVES_OBJECT_ID || stageOf(player) !== STAGE_DREAM) return;
     event.handled = true;
-    // The only way out, so it also works for a player whom the quest does not expect here (ours).
-    if (stageOf(player) !== STAGE_DREAM) {
-      leaveDream(player);
-      return;
-    }
     startTranscript(api, player, cyrisusNpcId(player), PAGE, "cyrisus-courage-leaving-the-dream");
   }
 
@@ -1420,9 +1385,6 @@ module.exports = function registerDreamMentorQuest(api) {
   api.onItemAction("Cyrisus's chest", { "Look-in": lookInChest });
   api.onItemAction("Dreamy lamp", { Rub: rubDreamyLamp });
   api.onObjectInteraction("Our lives", { Leave: leaveLectern });
-  api.registerArea(new DreamArena([DREAM_ARENA]));
-  api.onPrayerDisabled(refusePrayer);
-  silenceEscapes(api, inArena);
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);

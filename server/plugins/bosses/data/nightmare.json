@@ -178,11 +178,11 @@
     "shieldSound": 4320
   },
   "attacks": {
-    "about": "As captured: her animation, then on tick 3 the projectile (heights here in the server's units; rev-237 captures carry 346 and 124 on the wire, which is 86.5 and 31, while rev-227 prints 86 - a floor of the same start height) and on tick 4 the hit; melee lands on tick 2. Max hits from the Wiki: 50 melee and 33 magic or ranged, 120% into the wrong prayer and 20% through the right one; Phosani's 73 and 80, blocked in full by the right prayer.",
+    "about": "As captured: her animation, then on tick 3 the projectile (heights here in the server's units, the capture's rev-237 values over 4) and on tick 4 the hit; melee lands on tick 2. Max hits from the Wiki: 50 melee and 33 magic or ranged, 120% into the wrong prayer and 20% through the right one; Phosani's 73 and 80, blocked in full by the right prayer.",
     "magic": {
       "anim": 8595,
       "sounds": [[4334, 10], [4239, 32], [4286, 35], [4333, 50], [4258, 84]],
-      "projectile": { "id": 1764, "start": 0, "base": 30, "angle": 14, "progress": 96, "startHeight": 86.5, "endHeight": 31 },
+      "projectile": { "id": 1764, "start": 0, "base": 30, "angle": 14, "progress": 96, "startHeight": 86, "endHeight": 31 },
       "projectileTicks": 3,
       "hitTicks": 4,
       "impact": { "id": 1765, "height": 124 },
@@ -191,7 +191,7 @@
     "ranged": {
       "anim": 8596,
       "sounds": [[4221, 2], [4251, 26], [4340, 56], [4237, 86], [4270, 90], [4323, 93]],
-      "projectile": { "id": 1766, "start": 0, "base": 20, "angle": 14, "progress": 96, "startHeight": 86.5, "endHeight": 31 },
+      "projectile": { "id": 1766, "start": 0, "base": 20, "angle": 14, "progress": 96, "startHeight": 86, "endHeight": 31 },
       "projectileTicks": 3,
       "hitTicks": 4,
       "impactSound": 4219
@@ -272,10 +272,6 @@
     "deathAnim": 8566,
     "deathSound": 4252,
     "despawnTicks": 2
-  },
-  "cleared": {
-    "about": "What her objects become for the client once they have done their job: the cache's invisible loc, on the same tile with the same shape and rotation, as live replaces them (rsprox 1757, 39 flower tiles at once at 4092, a burst spore's tile at 4642). The server forgets the old object either way.",
-    "loc": 29733
   },
   "flowers": {
     "about": "She leaves, comes back at the centre and splits the arena with a cross of flowers through (3872, 9951): one quadrant, between two lines of white petals, is safe. Captured ticks from her segment animation.",

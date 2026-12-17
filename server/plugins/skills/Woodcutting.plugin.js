@@ -9,7 +9,6 @@ const { Sound } = require("../../src/main/typescript/elvarg/game/Sound");
 const { Sounds } = require("../../src/main/typescript/elvarg/game/Sounds");
 const { ItemIds, ObjectIds } = require("../../src/main/typescript/elvarg/util/IdEnums");
 const Guild = require("./woodcutting/Guild.Woodcutting");
-const Storage = require("../items/storage/Common.StorageItems");
 const ClueNests = require("./woodcutting/ClueNests.Woodcutting");
 const InfernalAxe = require("./woodcutting/InfernalAxe.Woodcutting");
 const CrystalAxe = require("./woodcutting/CrystalAxe.Woodcutting");
@@ -99,9 +98,9 @@ function inventoryBlocks(player, tree) {
 }
 
 /** Storage takes the logs first; retain an unstored yield until the pet opportunity resolves. */
-function prepareLog(player, logId, xp = 0, amount = 1, storage = true, after = undefined) {
+function prepareLog(player, logId, xp = 0, amount = 1, storage = true) {
   if (!storage) return new Item(logId, amount);
-  const request = { player, itemId: logId, amount, stored: 0, skill: Skill.WOODCUTTING, xp, after };
+  const request = { player, itemId: logId, amount, stored: 0, skill: Skill.WOODCUTTING, xp };
   pluginApi.emitCustomEvent("storage:gather", request);
   return request.stored < amount ? new Item(logId, amount - request.stored) : null;
 }
@@ -1579,12 +1578,11 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
         && state.tree.petBase > 0 && logId !== ItemIds.BARK;
       const logAmount = rolled?.amount ?? KandarinHeadgear.logsPerChop(player, logId);
       let pendingLog = null;
-      const after = [];
       let burnt = false;
       if (!felling.skipLog) {
         burnt = InfernalAxe.tryBurnLog(player, state.axe.id, logId);
         if (!burnt) {
-          pendingLog = prepareLog(player, logId, xp, logAmount, state.tree.storage !== false, after);
+          pendingLog = prepareLog(player, logId, xp, logAmount, state.tree.storage !== false);
           if (isLog && state.tree.countsLogs !== false) countLog(player);
         }
       }
@@ -1626,8 +1624,6 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
         logAmount: felling.skipLog ? 0 : burnt ? 1 : logAmount,
         axeId: state.axe?.id ?? null,
       });
-      // A relic's "You bank the Logs ..." after "You get some logs." and woodcutting:success's lines.
-      Storage.sendAfter(after);
       ClueNests.rollClueNests(player, state.tree);
       if (regularLog && !felling.skipLog && !burnt && giveBonusItem(pluginApi, player, "WOODCUTTING", logId)) {
         sendSpam(player, "You cut an extra log.");
@@ -1740,7 +1736,6 @@ function endWoodcuttingSession({ player }) {
 
 module.exports = {
   name: "Woodcutting",
-  AXES_BEST_FIRST,
   description: "Woodcutting: chopping trees with the Forestry despawn timer, stump respawns, the logs-chopped tracker, and bird's nest and ring drops.",
   register(api) {
     pluginApi = api;

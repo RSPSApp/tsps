@@ -17,7 +17,7 @@ let core;
 let next = 2100;
 /** The hit queues' cycle, one a turn (HitQueue.process skips a cycle it has run). */
 let cycle = 1000000;
-const AT = [1605, 3076, 0]; // single-way combat
+const AT = [1666, 3136, 0];
 const FLASK_OF_FERVOUR = { 7: 3 };
 
 before(async () => {

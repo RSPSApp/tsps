@@ -784,8 +784,8 @@ test("in single-combat, the PrivateArea pass does not engage a second hunter in 
 test("a hunter on a single tile does not join one that engaged under multi rules", (t) => {
   // Review of #3861: a mugger on a multi tile engages, and one on the single tile beside the
   // multi boundary must still leave the player to it.
-  const multiAt = new core.Location(3265, 3153, 0), singleAt = new core.Location(3262, 3151, 0);
-  const s = scene(t, { spawn: multiAt, playerAt: new core.Location(3265, 3151, 0) });
+  const multiAt = new core.Location(3305, 3160, 0), singleAt = new core.Location(3309, 3158, 0);
+  const s = scene(t, { spawn: multiAt, playerAt: new core.Location(3306, 3158, 0) });
   const single = secondHunter(t, MUGGER, singleAt);
   assert.ok(AreaManager.inMulti(s.player), "the player stands in multi");
   assert.ok(AreaManager.inMulti(s.npc), "the first hunter stands in multi");

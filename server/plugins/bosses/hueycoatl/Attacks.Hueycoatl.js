@@ -45,44 +45,6 @@ function hit(player, damage) {
   player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
 }
 
-let FeatherMethod = null;
-/** The feather's hit: typeless (its damage and the prayer are already decided; melee-typed only as the
- * method needs a type, as the Royal Titans' scripted hits), with no hits of its own. */
-function featherMethod() {
-  if (!FeatherMethod) {
-    const { CombatMethod, CombatType } = core;
-    FeatherMethod = new (class extends CombatMethod {
-      type() {
-        return CombatType.MELEE;
-      }
-      hits() {
-        return [];
-      }
-    })();
-  }
-  return FeatherMethod;
-}
-
-/**
- * A feather lands as the head's own hit, so what answers an NPC's hit answers it (Demonic Pacts'
- * Thorns and shield reflect, back to the head), except while the tail is up. As recorded (Leagues VI
- * 4054, Thorns held): every feather of the body phase is answered on the head for 0 (26 of 26),
- * every one of the head phase for Thorns' 3 (27 of 27), none of the tail phase (4 of 4; 4052: 5 of
- * 5). The glowing symbols and the tail slam are answered by nothing (4052, 4054): plain damage.
- * A 0 lands as a hit too (Thorns answers it). With the head gone, plain damage.
- */
-function featherHit(session, player, damage) {
-  const { head, tailUp } = session.fight;
-  if (tailUp || !head?.isRegistered?.() || !(head.getHitpoints?.() > 0)) {
-    hit(player, damage);
-    return;
-  }
-  const pending = new core.PendingHit(head, player, featherMethod(), {
-    delay: 0, rollAccuracy: false, damage, bypassProtectionPrayer: true, experience: false, handleAfterHitEffects: false,
-  });
-  player.getCombat().getHitQueue().addPendingHit(pending, core.World.getProcessCycle());
-}
-
 function graphic(id) {
   return new core.Graphic(id);
 }
@@ -120,7 +82,7 @@ function launchFeather(session, player, style, generation) {
     const damage = prayed ? Shared.randomBetween(0, Shared.RAIN_FIRE_PRAYED_MAX) : Shared.randomBetween(0, Shared.RAIN_FIRE_MAX);
     player.performGraphic(graphic(Shared.GFX.IMPACT[style]));
     sender.sendSoundEffect(Shared.SOUND.FEATHER_IMPACT[style], 1, 0);
-    featherHit(session, player, damage);
+    hit(player, damage);
     if (!prayed && damage > 0) CombatAchievements.avoidable(player);
   });
 }
@@ -222,4 +184,4 @@ function attach(pluginApi) {
   PrayerHandler = core.PrayerHandler;
 }
 
-module.exports = { attach, rainFire, symbols, slam, testSymbols, _test: { symbolTiles, sample, featherHit } };
+module.exports = { attach, rainFire, symbols, slam, testSymbols, _test: { symbolTiles, sample } };

@@ -9,9 +9,9 @@ const walkTo = require('../plugins/bots/bot-scripts/WalkToScript.plugin.js').scr
 
 // A clock-free stand-in for the SDK: waits resolve at once and checkpoints honour the execution.
 function fakeSdk(execution, tick = { now: 0 }) {
-  const flat = {
+  return {
     tick: () => tick.now,
-    async waitForTicks(n = 1) { tick.now += n; await flat.checkpoint(); },
+    async waitForTicks(n = 1) { tick.now += n; await this.checkpoint(); },
     async checkpoint() {
       if (execution?.signal?.aborted) throw execution.signal.reason;
       while (execution?.gate) {
@@ -20,9 +20,8 @@ function fakeSdk(execution, tick = { now: 0 }) {
       }
     },
   };
-  return { read: flat, write: flat, queries: flat, actions: flat };
 }
-const createSdk = ({ execution }) => ({ sdk: fakeSdk(execution) });
+const createSdk = ({ execution }) => ({ sdk: fakeSdk(execution), actions: {} });
 
 test('parameters: defaults, text input and checks', () => {
   const script = Scripts.defineBotScript(gather);
@@ -80,7 +79,7 @@ test('combo runs steps written as text', async () => {
 test('runner: a new run replaces the old one; an interjection runs beside it and pauses only when asked', async () => {
   let release;
   const blocker = new Promise((resolve) => { release = resolve; });
-  const first = Runner.start({ username: 'qa', createSdk, run: async (sdk) => { for (;;) await sdk.actions.waitForTicks(1).then(() => new Promise((r) => setImmediate(r))); } });
+  const first = Runner.start({ username: 'qa', createSdk, run: async (sdk) => { for (;;) await sdk.waitForTicks(1).then(() => new Promise((r) => setImmediate(r))); } });
   const beside = Runner.start({ username: 'qa', createSdk, interject: true, run: async () => { await blocker; return 'side'; } });
   assert.equal(first.status, 'running');
   assert.equal(first.gate, null, 'an interjection does not pause the main run by default');
@@ -123,43 +122,4 @@ test('the routine action starts the script with the bot\'s parameters and backs 
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(calls, 2, 'starts again after the back-off');
   action.stop({ player });
-});
-
-test('a script whose tasks never wait still lets ticks pass: it cannot stop the server', async () => {
-  const { PlayerSDK } = require('../plugins/player-sdk/Sdk.PlayerSdk');
-  let tick = 1;
-  const abort = new AbortController();
-  const raw = new PlayerSDK({ core: { World: { getProcessCycle: () => tick } }, username: 'loop', execution: { signal: abort.signal, gate: null } });
-  const sdk = { read: { tick: () => raw.tick() }, actions: { checkpoint: () => raw.checkpoint(), waitForTicks: (n) => raw.waitForTicks(n) } };
-  let runs = 0;
-  const script = Scripts.defineBotScript({ id: 'never_waits', name: 'Never waits', tasks: [{ name: 'spin', run() {
-    if (++runs > 5000) throw new Error('5000 runs and no tick passed');
-    return tick > 3 ? 'stop' : undefined;
-  } }] });
-  const previous = PlayerSDK.nextTick;
-  PlayerSDK.nextTick = async () => { tick++; };
-  try {
-    await Scripts.runScript(script, { sdk, log: () => {}, state: {} });
-  } finally {
-    PlayerSDK.nextTick = previous;
-  }
-  assert.ok(runs < 200, `${runs} runs in 3 ticks`);
-});
-
-test('attack waits for the target itself when something else already has the player in combat', async () => {
-  const { PlayerActions } = require('../plugins/player-sdk/PlayerActions.PlayerSdk');
-  const npc = { index: 7, name: 'Dragon', options: ['Attack'] };
-  const player = { targetIndex: 3, inCombat: true };
-  let waits = 0;
-  const sdk = {
-    read: { getPlayer: () => player, getNearbyNpc: () => npc, getNearbyNpcs: () => [npc] },
-    write: { interactNpc: () => {} },
-    actions: { async waitForCondition(check, ticks) {
-      for (let i = 0; i < ticks; i++) { if (check(sdk)) return true; waits++; if (i === 1) player.targetIndex = 7; }
-      throw new Error('timeout');
-    } },
-  };
-  const result = await new PlayerActions(sdk).attack(npc);
-  assert.equal(result.success, true);
-  assert.equal(waits, 2, 'not a success before the player turned to this target');
 });

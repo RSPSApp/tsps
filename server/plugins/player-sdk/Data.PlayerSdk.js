@@ -219,7 +219,7 @@ function weaponInterfaceName(weaponInterface) {
 /** The definitions, built on first use from the game's own tables. */
 function gameData() {
   if (!built) {
-    const core = require("./Queries.PlayerSdk").coreApi();
+    const core = require("./Server.PlayerSdk").coreApi();
     tables = combatSpellTables(core);
     interfaceNames = weaponInterfaceNames(core);
     built = build(core);

@@ -1,8 +1,7 @@
 // Run after `yarn build`: node --test tests/turn-scripts.test.cjs
 //
 // Tick scripts deployed as routines run inside the bot's turn (plugins/player-sdk/ScriptRuntime.PlayerSdk.js):
-// the routine's Brain action calls tick() itself, synchronously, with the script view of the bot's SDK (its clicks queue for
-// the bot's turn: tests/player-sdk-click-timing.test.cjs).
+// the routine's Brain action calls tick() itself, synchronously, with an immediate SDK.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
@@ -11,16 +10,16 @@ const { defineBotScript } = require("../plugins/player-sdk/Script.PlayerSdk");
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 let n = 0;
-const createSdk = ({ execution }) => ({ sdk: { execution, read: {}, write: {}, queries: {}, actions: {} }, bot: {} });
+const createSdk = ({ execution, immediate }) => ({ sdk: { immediate, execution }, bot: {} });
 
 function script(extra) {
   return defineBotScript({ id: `turn_${++n}`, name: "Turn test", params: { stopAt: { type: "number", default: 3 } }, ...extra });
 }
 
-test("a turn runs the tick at once, inside the caller, with the script view of the SDK", async () => {
+test("a turn runs the tick at once, inside the caller, with an immediate SDK", async () => {
   const calls = [];
   const s = script({
-    onStart: (ctx) => calls.push(["start", typeof ctx.sdk.read, ctx.sdk.execution]),
+    onStart: (ctx) => calls.push(["start", ctx.sdk.immediate]),
     tick: (ctx) => {
       calls.push(["tick", ctx.turn, ctx.nowMs]);
       return ctx.turn >= ctx.params.stopAt ? "stop" : undefined;
@@ -30,7 +29,7 @@ test("a turn runs the tick at once, inside the caller, with the script view of t
   const execution = startTurnScript({ username: `turner${n}`, script: s, createSdk });
   assert.equal(execution.timer, null, "a routine has no timeout");
   execution.turn(1000);
-  assert.deepEqual(calls, [["start", "object", undefined], ["tick", 1, 1000]], "ran synchronously in the turn");
+  assert.deepEqual(calls, [["start", true], ["tick", 1, 1000]], "ran synchronously in the turn");
   execution.turn(1600);
   execution.turn(2200);
   const summary = await execution.done;

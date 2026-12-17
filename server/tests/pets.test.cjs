@@ -152,7 +152,6 @@ function createPlayer({ level = 99, xp = 13034431 } = {}) {
     getSkillManager: () => ({ getMaxLevel: () => level, getExperience: () => xp }),
     getInventory: () => ({
       isFull: () => inventory.length >= 28,
-      getFreeSlots: () => 28 - inventory.length,
       adds: (itemId) => inventory.push(itemId),
       deleteNumber: (itemId, amount) => {
         for (let i = 0; i < amount; i++) inventory.splice(inventory.indexOf(itemId), 1);
@@ -880,7 +879,9 @@ test("no shop sells pet items", () => {
 
 test("Penance Princess is gated behind a Queen kill and a 500-point high gamble", () => {
   const player = createPlayer();
-  assert.deepEqual(BarbarianAssault._test.highGamble(player, () => 0), { allowed: false, reason: "queen" });
+  assert.deepEqual(BarbarianAssault._test.highGamble(player, () => 0), {
+    allowed: false, reason: "queen", pet: false, awarded: false,
+  });
   assert.equal(player.inventory.includes(BarbarianAssault._test.PENANCE_PET_ITEM_ID), false);
 
   BarbarianAssault._test.recordQueenKill(player);
@@ -889,8 +890,9 @@ test("Penance Princess is gated behind a Queen kill and a 500-point high gamble"
   assert.equal(BarbarianAssault._test.highGamble(player, () => 0).reason, "points");
 
   BarbarianAssault._test.addHonour({ player, points: 500 });
-  const won = BarbarianAssault._test.highGamble(player, () => 0);
-  assert.deepEqual([won.allowed, won.pet, won.awarded], [true, true, true]);
+  assert.deepEqual(BarbarianAssault._test.highGamble(player, () => 0), {
+    allowed: true, pet: true, awarded: true,
+  });
   assert.ok(player.inventory.includes(BarbarianAssault._test.PENANCE_PET_ITEM_ID));
   assert.equal(BarbarianAssault._test.honourOf(player), BarbarianAssault._test.QUEEN_KILL_HONOUR);
   assert.equal(player.getAttribute("barbarian-assault:high-gambles"), 1);
@@ -900,8 +902,9 @@ test("a high gamble can miss the pet and still spends the honour points", () => 
   const player = createPlayer();
   BarbarianAssault._test.recordQueenKill(player);
   BarbarianAssault._test.addHonour({ player, points: 500 });
-  const missed = BarbarianAssault._test.highGamble(player, () => 0.999999);
-  assert.deepEqual([missed.allowed, missed.pet, missed.awarded], [true, false, false]);
+  assert.deepEqual(BarbarianAssault._test.highGamble(player, () => 0.999999), {
+    allowed: true, pet: false, awarded: false,
+  });
   assert.equal(player.inventory.includes(BarbarianAssault._test.PENANCE_PET_ITEM_ID), false);
   assert.equal(BarbarianAssault._test.honourOf(player), BarbarianAssault._test.QUEEN_KILL_HONOUR);
 });

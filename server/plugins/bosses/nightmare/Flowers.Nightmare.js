@@ -168,7 +168,8 @@ function process() {}
 function clear(fight) {
   const state = fight.flowers;
   if (!state) return;
-  for (const object of state.locs) Common.clearObject(fight, object);
+  const { ObjectManager } = Common.core;
+  for (const object of state.locs) ObjectManager.deregister(object, false);
   fight.flowers = null;
   fight.boss?.getMovementQueue?.().setBlockMovement(false);
 }

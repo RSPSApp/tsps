@@ -269,12 +269,7 @@ function boardSuppliedPanel(event) {
   for (const [id, value] of Object.entries(values)) setVarbit(player, Number(id), value);
   TaskManager.submit(new (class extends Task {
     constructor() { super(1, player); }
-    execute() {
-      this.stop();
-      if (!applySuppliedPanel(player, record)) return;
-      // Boarding shows the sails at rest here too (rsprox 242, the tick after boarding the quest's ship).
-      if (boat.helmPlayerId === undefined) animateSails(player, boat, "down", "down", { settle: false });
-    }
+    execute() { this.stop(); applySuppliedPanel(player, record); }
   })());
   event.accepted = true;
 }

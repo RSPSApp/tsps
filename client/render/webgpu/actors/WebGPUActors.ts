@@ -124,8 +124,6 @@ export class WebGPUActors {
     private priorityGeometry?: ActorGeometryCache;
     private gfx?: ActorGfxRuntime;
     private playerPose?: PlayerPoseGeometry;
-    private playerVisible?: (geometry: PosedActorGeometry) => boolean;
-    private playerCull?: { map: WebGPUMapSquare; dataIndex: number; modelYOffset: number; pid: number };
     private dynamicNpcLoader?: DynamicNpcAnimLoader;
     private npcPose?: NpcPoseGeometry;
     private asyncNpcPoses?: AsyncNpcPoseCache;
@@ -1164,13 +1162,14 @@ export class WebGPUActors {
             if (dataIndex < 0) continue;
             state.playerByPid.set(pid, dataIndex);
 
-            // One cull callback for every player: it reads the player being packed from these fields.
-            const cull = (this.playerCull ??= { map, dataIndex, modelYOffset, pid });
-            cull.map = map;
-            cull.dataIndex = dataIndex;
-            cull.modelYOffset = modelYOffset;
-            cull.pid = pid;
-            const visible = (this.playerVisible ??= (geometry: PosedActorGeometry) => this.playerInView(geometry));
+            const visible = (geometry: PosedActorGeometry) => {
+                if (!geometry.bounds) return true;
+                this.stats.playerBoundsTests++;
+                const keep = this.actorVisible(geometry.bounds, map, dataIndex, modelYOffset,
+                    (client.playerEcs.getWorldViewId(pid) | 0) >= 0);
+                if (!keep) this.stats.playersCulled++;
+                return keep;
+            };
             let posed = this.playerPose?.resolve(pid, true, visible);
             let poseRow = posed?.matrices ? this.poseRowFor(posed.poseKey!, posed.matrices) : -1;
             if (posed?.matrices && poseRow < 0) {
@@ -1179,30 +1178,31 @@ export class WebGPUActors {
             }
             if (!posed) continue;
             if (posed.logicalHeight !== undefined) client.playerEcs.setAnimatedHeight(pid, posed.logicalHeight);
-            // The geometry keys are kept on the mesh: the same mesh is drawn every frame it is unchanged.
-            let keys = posed.geometryKeys;
-            if (!keys || keys.from !== posed.key) {
-                keys = posed.geometryKeys = { from: posed.key, opaque: `p:${posed.key}|o`, alpha: `p:${posed.key}|a` };
+            const timeLoaded = map.timeLoaded;
+            const passes: [GpuGeometry | undefined, ActorDrawItem[], ScenePipeline][] = [
+                [
+                    this.geometry?.getOrCreate(`p:${posed.key}|o`, posed.opaqueVertices, posed.opaqueIndices, posed.opaqueLabels),
+                    state.opaque,
+                    this.pipelines.get("player")![0],
+                ],
+                [
+                    this.geometry?.getOrCreate(`p:${posed.key}|a`, posed.alphaVertices, posed.alphaIndices, posed.alphaLabels),
+                    state.alpha,
+                    this.pipelines.get("player")![1],
+                ],
+            ];
+            let entry: number | undefined;
+            for (const [geometry, items, pipeline] of passes) {
+                if (!geometry) continue;
+                items.push({
+                    pipeline,
+                    geometry,
+                    entry: entry ??= this.actorEntry(state, map, timeLoaded, modelYOffset, dataIndex, 0, 0, 0, poseRow),
+                    playerPid: pid,
+                    gearTextureIds: items === state.alpha ? posed.gearTextureIds : undefined,
+                });
             }
-            const pipelines = this.pipelines.get("player")!;
-            const opaque = this.geometry?.getOrCreate(keys.opaque, posed.opaqueVertices, posed.opaqueIndices, posed.opaqueLabels);
-            const alpha = this.geometry?.getOrCreate(keys.alpha, posed.alphaVertices, posed.alphaIndices, posed.alphaLabels);
-            if (!opaque && !alpha) continue;
-            const entry = this.actorEntry(state, map, map.timeLoaded, modelYOffset, dataIndex, 0, 0, 0, poseRow);
-            if (opaque) state.opaque.push({ pipeline: pipelines[0], geometry: opaque, entry, playerPid: pid, gearTextureIds: undefined });
-            if (alpha) state.alpha.push({ pipeline: pipelines[1], geometry: alpha, entry, playerPid: pid, gearTextureIds: posed.gearTextureIds });
         }
-    }
-
-    /** The view cull for the player packPlayers is packing (playerCull). */
-    private playerInView(geometry: PosedActorGeometry): boolean {
-        if (!geometry.bounds) return true;
-        const { map, dataIndex, modelYOffset, pid } = this.playerCull!;
-        this.stats.playerBoundsTests++;
-        const keep = this.actorVisible(geometry.bounds, map, dataIndex, modelYOffset,
-            (this.renderer.osrsClient.playerEcs.getWorldViewId(pid) | 0) >= 0);
-        if (!keep) this.stats.playersCulled++;
-        return keep;
     }
 
     /**

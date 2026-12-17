@@ -6,7 +6,7 @@
 // (t794), the collapsed wall (t799-803), the trapdoor (t807, t811-812), the plane-1 cellar and its
 // 15 rubble locs (t812), the mine and scoop chains (t819-838), the finds (t856, t921, t975, t1013),
 // the last scoop's plaque camera (t1105-1119), the plaque (t1133), the rubble pile (t1242-1255) and
-// the refused bucket drop (t1187). The garlic chests follow rsprox 3056 and 365. Real plugins, a real Player; clicks go through PluginManager.
+// the refused bucket drop (t1187). Real plugins, a real Player; clicks go through PluginManager.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -656,90 +656,4 @@ test("the general store's ladder goes between the floor and the roof on plane 2,
   tick(4);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [3513, 3237, 0]);
   assert.ok(seen.anims.includes(827));
-});
-
-const GARLIC_CHEST = 12769, GARLIC_CHEST_AT = { x: 3493, y: 9632, z: 0 }, GARLIC_VARBIT = 2009;
-const searchGarlic = (p) => click(p, GARLIC_CHEST, "Search", GARLIC_CHEST_AT);
-
-test("a garlic chest gives a bulb two ticks after its Search, three to a player, then it is empty (rsprox 3056 t2960-2967)", (t) => {
-  const { p, seen } = player(t, 430, {}, { x: 3493, y: 9631, z: 0 });
-  const varbits = [];
-  const sender = p.getPacketSender();
-  const sendVarbit = sender.sendVarbit.bind(sender);
-  sender.sendVarbit = (id, value) => { varbits.push([id, value]); return sendVarbit(id, value); };
-  for (let bulb = 1; bulb <= 3; bulb++) {
-    seen.messages.length = seen.anims.length = seen.sounds.length = 0;
-    searchGarlic(p);
-    assert.deepEqual(seen.anims, [535], "human_closechest");
-    assert.deepEqual(seen.sounds, [[51, 0]]);
-    tick();
-    assert.deepEqual(seen.messages, [], "nothing a tick later");
-    tick();
-    assert.deepEqual(seen.messages, ["You search the chest...", "...you find a bulb of garlic which you add to your inventory."]);
-    assert.equal(p.getInventory().getAmount(I.GARLIC), bulb);
-    assert.deepEqual(varbits.at(-1), [GARLIC_VARBIT, bulb]);
-  }
-  seen.messages.length = 0;
-  searchGarlic(p);
-  tick(2);
-  assert.deepEqual(seen.messages, ["You search the chest...", "...but the chest is empty."]);
-  assert.equal(p.getInventory().getAmount(I.GARLIC), 3);
-  assert.equal(varbit(p, GARLIC_VARBIT), 3, "saved");
-});
-
-test("before the quest is complete a garlic chest is empty (ours), and counts nothing", (t) => {
-  for (const stage of [0, 110, 420]) {
-    const { p, seen } = player(t, stage, {}, { x: 3493, y: 9631, z: 0 });
-    searchGarlic(p);
-    assert.deepEqual([seen.anims, seen.sounds], [[535], [[51, 0]]]);
-    tick(2);
-    assert.deepEqual(seen.messages, ["You search the chest...", "...but the chest is empty."], `stage ${stage}`);
-    assert.equal(p.getInventory().getAmount(I.GARLIC), 0);
-    assert.equal(varbit(p, GARLIC_VARBIT), 0);
-  }
-});
-
-test("a second Search before the first has answered does nothing (ours)", (t) => {
-  const { p, seen } = player(t, 430, {}, { x: 3493, y: 9631, z: 0 });
-  searchGarlic(p);
-  tick();
-  searchGarlic(p);
-  assert.deepEqual([seen.anims, seen.sounds], [[535], [[51, 0]]]);
-  tick(4);
-  assert.equal(seen.messages.length, 2);
-  assert.equal(p.getInventory().getAmount(I.GARLIC), 1);
-  searchGarlic(p);
-  tick(2);
-  assert.equal(p.getInventory().getAmount(I.GARLIC), 2, "and the next one works again");
-});
-
-test("a player who has left the garlic chest before it answers gets no bulb (ours)", (t) => {
-  const { p, seen } = player(t, 430, {}, { x: 3493, y: 9631, z: 0 });
-  searchGarlic(p);
-  tick();
-  p.setLocation(new core.Location(3492, 9631, 0));
-  tick(3);
-  assert.deepEqual(seen.messages, []);
-  assert.equal(p.getInventory().getAmount(I.GARLIC), 0);
-  assert.equal(varbit(p, GARLIC_VARBIT), 0);
-  searchGarlic(p);
-  tick(2);
-  assert.equal(p.getInventory().getAmount(I.GARLIC), 1, "the chest is not stuck");
-});
-
-test("a garlic chest keeps its bulb when the inventory is full (rsprox 365 t15187-15189)", (t) => {
-  const { p, seen } = player(t, 430, { [GARLIC_VARBIT]: 1 }, { x: 3493, y: 9631, z: 0 });
-  for (let slot = 0; slot < 28; slot++) p.getInventory().add(new core.Item(I.SPADE, 1));
-  searchGarlic(p);
-  tick(2);
-  assert.deepEqual(seen.messages, ["You search the chest...", "...you find a bulb of garlic, but you have no free space."]);
-  assert.equal(p.getInventory().getAmount(I.GARLIC), 0);
-  assert.equal(varbit(p, GARLIC_VARBIT), 1);
-});
-
-test("a quest stage set from outside keeps the garlic count", (t) => {
-  const { p } = player(t, 0, { [GARLIC_VARBIT]: 2 });
-  PM.emitCustomEvent("quest:stage-changed", { player: p, key: "in_aid_of_the_myreque", stage: 430 });
-  assert.equal(varbit(p, GARLIC_VARBIT), 2);
-  assert.equal(varbit(p, V.WALL), 1);
 });

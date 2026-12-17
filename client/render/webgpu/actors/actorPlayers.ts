@@ -41,37 +41,6 @@ export interface PosedActorGeometry {
     poseKey?: string;
     bounds?: ActorBounds;
     logicalHeight?: number;
-    /** The renderer's geometry keys for this mesh, and the key they were built from. */
-    geometryKeys?: { from: string; opaque: string; alpha: string };
-}
-
-/** A player's last pose key and the inputs it was built from (resolve runs per player, per frame). */
-type PoseKeyMemo = {
-    key: string;
-    appKey: string;
-    seqId: number;
-    frameIdx: number;
-    cycleKey: string;
-    overlaySeqId: number;
-    overlayFrameIdx: number;
-    precisionKey: string;
-    normalKey: string;
-};
-
-/** A GPU-posed result, kept with the rest mesh and matrices it was built from. */
-type GpuPosed = { rest: PosedActorGeometry; matrices: Float32Array; posed: PosedActorGeometry };
-
-/**
- * Moves a hit to the back of an insertion-ordered LRU map, but only once the map is near full:
- * only then can an entry be evicted, and an entry in use is touched long before the map fills its
- * last quarter. Deleting and re-inserting on every hit (each player, every frame) cost more than
- * the lookup.
- */
-export function touch<V>(cache: Map<string, V>, key: string, value: V, max: number): void {
-    if (cache.size > max - (max >> 2)) {
-        cache.delete(key);
-        cache.set(key, value);
-    }
 }
 
 /** One unshared face corner per label: shared by player and NPC rest meshes. */
@@ -101,7 +70,7 @@ export function buildLabelledActorRestMesh(
         }
         return {
             vertices: sceneBuf.vertexBuf.byteArray() as Uint8Array,
-            indices: sceneBuf.indices.slice(),
+            indices: Int32Array.from(sceneBuf.indices),
             labels,
         };
     };
@@ -137,8 +106,6 @@ export class PlayerPoseGeometry {
     private readonly skeletalDurationCache = new Map<number, number>();
     private readonly poseCache = new Map<string, Float32Array | null>();
     private readonly restCache = new Map<string, PosedActorGeometry>();
-    private readonly gpuPosedCache = new Map<string, GpuPosed>();
-    private readonly poseKeys: (PoseKeyMemo | undefined)[] = [];
     private readonly rigs = new WeakMap<Model, LabelRig | null>();
     private readonly opaqueSceneBuf: SceneBuffer;
     private readonly alphaSceneBuf: SceneBuffer;
@@ -210,12 +177,15 @@ export class PlayerPoseGeometry {
         }
 
         const interpolation = playerInterpolation(this.client, pid, seqId, frameIdx, overlaySeqId, overlayFrameIdx);
+        const overlayKey =
+            overlaySeqId !== undefined && overlayFrameIdx !== undefined
+                ? `|${overlaySeqId | 0}|${overlayFrameIdx | 0}`
+                : "";
         const cycleKey = interpolationKey(interpolation);
         const precisionKey = this.removeVertexSnapping === true ? ":precise" : "";
         const preserveVanillaNormals = this.client.clientPlugins?.hdSettings?.()?.preserveVanillaNormals === true;
         const normalKey = preserveVanillaNormals ? ":vanilla-normals" : "";
-        const key = this.poseKeyFor(pid, appKey, seqId, frameIdx, cycleKey, overlaySeqId, overlayFrameIdx,
-            precisionKey, normalKey);
+        const key = `${appKey}|${seqId}|${frameIdx}${cycleKey}${overlayKey}${precisionKey}${normalKey}`;
         // Joint poses need normals calculated from the final vertex positions.
         allowGpu &&= !preserveVanillaNormals || !base.baseModel.faceColors3.includes(-1);
 
@@ -226,12 +196,13 @@ export class PlayerPoseGeometry {
         if (allowGpu) {
             const matrices = this.poseFor(key, base, { seqId, frameIdx, interpolation, overlaySeqId, overlayFrameIdx });
             const rest = matrices ? this.restMeshFor(appKey, base.baseModel) : undefined;
-            if (rest && matrices) return this.gpuPosed(key, rest, matrices, base.baseModel);
+            if (rest && matrices) return { ...rest, matrices, poseKey: key, logicalHeight: this.rigFor(base.baseModel)!.height(matrices) };
         }
 
         const cached = this.geomCache.get(key);
         if (cached) {
-            touch(this.geomCache, key, cached, MAX_CPU_GEOMETRY_ENTRIES);
+            this.geomCache.delete(key);
+            this.geomCache.set(key, cached);
             return cached;
         }
 
@@ -261,61 +232,6 @@ export class PlayerPoseGeometry {
         this.skeletalDurationCache.clear();
         this.poseCache.clear();
         this.restCache.clear();
-        this.gpuPosedCache.clear();
-        this.poseKeys.length = 0;
-    }
-
-    /**
-     * The pose key, `${appKey}|${seqId}|${frameIdx}${cycleKey}${overlayKey}${precisionKey}${normalKey}`.
-     * A player's last key is returned while its inputs are unchanged, so a player in the same pose
-     * keeps the same string: the caches, pose rows and uploaded-pose checks compare it at once
-     * instead of hashing and comparing a new string each frame.
-     */
-    private poseKeyFor(
-        pid: number,
-        appKey: string,
-        seqId: number,
-        frameIdx: number,
-        cycleKey: string,
-        overlaySeqId: number | undefined,
-        overlayFrameIdx: number | undefined,
-        precisionKey: string,
-        normalKey: string,
-    ): string {
-        const hasOverlay = overlaySeqId !== undefined && overlayFrameIdx !== undefined;
-        const overlaySeq = hasOverlay ? overlaySeqId! | 0 : -1;
-        const overlayFrame = hasOverlay ? overlayFrameIdx! | 0 : -1;
-        const memo = this.poseKeys[pid];
-        if (memo && memo.appKey === appKey && memo.seqId === seqId && memo.frameIdx === frameIdx &&
-            memo.cycleKey === cycleKey && memo.overlaySeqId === overlaySeq && memo.overlayFrameIdx === overlayFrame &&
-            memo.precisionKey === precisionKey && memo.normalKey === normalKey) {
-            return memo.key;
-        }
-        const overlayKey = hasOverlay ? `|${overlaySeq}|${overlayFrame}` : "";
-        const key = `${appKey}|${seqId}|${frameIdx}${cycleKey}${overlayKey}${precisionKey}${normalKey}`;
-        this.poseKeys[pid] = {
-            key, appKey, seqId, frameIdx, cycleKey, overlaySeqId: overlaySeq, overlayFrameIdx: overlayFrame,
-            precisionKey, normalKey,
-        };
-        return key;
-    }
-
-    /** The GPU-posed result for a pose, kept while its rest mesh and matrices are the same objects. */
-    private gpuPosed(key: string, rest: PosedActorGeometry, matrices: Float32Array, baseModel: Model): PosedActorGeometry {
-        const hit = this.gpuPosedCache.get(key);
-        if (hit && hit.rest === rest && hit.matrices === matrices) {
-            touch(this.gpuPosedCache, key, hit, MAX_POSE_ENTRIES);
-            return hit.posed;
-        }
-        const posed = { ...rest, matrices, poseKey: key, logicalHeight: this.rigFor(baseModel)!.height(matrices) };
-        // The rest mesh's own geometry keys are its, not this result's to inherit by accident.
-        posed.geometryKeys = undefined;
-        if (hit) this.gpuPosedCache.delete(key);
-        this.gpuPosedCache.set(key, { rest, matrices, posed });
-        while (this.gpuPosedCache.size > MAX_POSE_ENTRIES) {
-            this.gpuPosedCache.delete(this.gpuPosedCache.keys().next().value as string);
-        }
-        return posed;
     }
 
     private get removeVertexSnapping(): boolean | undefined {
@@ -332,7 +248,8 @@ export class PlayerPoseGeometry {
         if (this.removeVertexSnapping !== true && needsWholeNumberPose(anim.seqId | 0)) return undefined;
         const cached = this.poseCache.get(key);
         if (cached !== undefined) {
-            touch(this.poseCache, key, cached, MAX_POSE_ENTRIES);
+            this.poseCache.delete(key);
+            this.poseCache.set(key, cached);
             return cached ?? undefined;
         }
         let matrices: Float32Array | null = null;
@@ -385,18 +302,18 @@ export class PlayerPoseGeometry {
      * so each face corner carries its own label (+ 1; 0 = unlabelled, left unposed).
      */
     private restMeshFor(appKey: string, baseModel: Model): PosedActorGeometry | undefined {
-        // Keyed by the appearance key itself: the mesh's own key is built only when it is built.
-        const hit = this.restCache.get(appKey);
+        const key = `rest:${appKey}`;
+        const hit = this.restCache.get(key);
         if (hit) {
-            touch(this.restCache, appKey, hit, MAX_REST_MESH_ENTRIES);
+            this.restCache.delete(key);
+            this.restCache.set(key, hit);
             return hit;
         }
-        const key = `rest:${appKey}`;
         const rig = this.rigFor(baseModel);
         if (!rig) return undefined;
         const textureLoader = this.client.textureLoader as TextureLoader;
         const rest = buildLabelledActorRestMesh(key, baseModel, rig, textureLoader, this.textureIdIndexMap);
-        this.restCache.set(appKey, rest);
+        this.restCache.set(key, rest);
         while (this.restCache.size > MAX_REST_MESH_ENTRIES) {
             this.restCache.delete(this.restCache.keys().next().value as string);
         }
@@ -508,14 +425,14 @@ export class PlayerPoseGeometry {
                 this.opaqueSceneBuf.addModel(model, opaqueFaces, undefined, true, actorNormals);
             }
             const opaqueVertices = new Uint8Array(this.opaqueSceneBuf.vertexBuf.byteArray());
-            const opaqueIndices = this.opaqueSceneBuf.indices.slice();
+            const opaqueIndices = new Int32Array(this.opaqueSceneBuf.indices);
 
             this.resetSceneBuf(this.alphaSceneBuf);
             if (alphaFaces.length > 0) {
                 this.alphaSceneBuf.addModel(model, alphaFaces, undefined, true, actorNormals);
             }
             const alphaVertices = new Uint8Array(this.alphaSceneBuf.vertexBuf.byteArray());
-            const alphaIndices = this.alphaSceneBuf.indices.slice();
+            const alphaIndices = new Int32Array(this.alphaSceneBuf.indices);
 
             model.calculateBoundsCylinder();
             return [{

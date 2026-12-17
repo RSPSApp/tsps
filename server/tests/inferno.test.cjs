@@ -209,7 +209,7 @@ class FakeArea {
 }
 
 function createWorld() {
-  const world = { cycle: 0, tasks: [], npcs: [], objects: new Set(), removedObjects: [], hits: [], projectiles: 0, sent: [], areaProjectiles: [], forceMoves: [], providers: new Map(), hooks: {}, random: 0, events: [], listeners: new Map() };
+  const world = { cycle: 0, tasks: [], npcs: [], objects: new Set(), removedObjects: [], hits: [], projectiles: 0, sent: [], areaProjectiles: [], forceMoves: [], providers: new Map(), hooks: {}, random: 0, events: [] };
   const core = {
     World: { getProcessCycle: () => world.cycle },
     Location,
@@ -334,11 +334,7 @@ function createWorld() {
     registerNpcCombatMethodProvider: (ids, ctor) => { for (const id of [ids].flat()) world.providers.set(id, ctor); },
     persistAttribute: (key) => (world.persisted ??= []).push(key),
     sendMultiChatboxPrompt: (player, title, ...pairs) => { world.prompt = { title, pairs }; return true; },
-    emitCustomEvent: (name, event) => {
-      world.events.push(name);
-      for (const listener of world.listeners.get(name) ?? []) listener(event);
-      if (name === 'diary:tokkul' && world.eliteKaramja) event.amount *= 2;
-    },
+    emitCustomEvent: (name, event) => { world.events.push(name); if (name === 'diary:tokkul' && world.eliteKaramja) event.amount *= 2; },
   };
   for (const name of ['onNpcDialogueCondition', 'onCustomEvent', 'onObjectFirstClick', 'onObjectSecondClick', 'onObjectRoute', 'onPlayerLogin', 'onPlayerLogout', 'onPlayerProcess',
     'onPlayerBeforeDeath', 'onPlayerDeath', 'onShouldDropItemsOnDeath', 'onCanTeleport', 'onCanAttack', 'onNpcBeforeDeath', 'onCombatHitResolved',
@@ -2292,78 +2288,4 @@ test("Zuk's fireball is decided when it is fired: the shield then is the shield 
   tick(player, 8);
   assert.equal(player.getHitpoints(), shielded, 'covered at the launch: the shield takes it');
   run.leave(player);
-});
-
-// --- A TzKal-Zuk Slayer task (#7974): his credit and XP, and a lost run ending it.
-
-/** Every `name` event's payload until the test ends. */
-function listen(t, name, listener = null) {
-  const seen = [];
-  const record = (event) => { seen.push(event); listener?.(event); };
-  world.listeners.set(name, [...(world.listeners.get(name) ?? []), record]);
-  t.after(() => world.listeners.set(name, world.listeners.get(name).filter((each) => each !== record)));
-  return seen;
-}
-
-test("a TzKal-Zuk task: his kill is credited after his kill count, as he falls, and gives the Wiki's 101,890 Slayer XP with the recorded line", (t) => {
-  assert.ok(world.hooks.onCustomEvent.includes(run.zukSlayerXp), 'the plugin answers slayer:task-kill');
-  const { player, session } = startAt(69);
-  const orderAtCredit = [];
-  const credits = listen(t, 'slayer:credit-kill', () => orderAtCredit.push([...world.events]));
-  const leaves = listen(t, 'slayer:leave-task-area');
-  tick(player, 21);
-  const zuk = session.zuk.zuk;
-  kill(zuk);
-  for (let i = 0; i < 4 && credits.length === 0; i++) tick(player);
-  assert.equal(credits.length, 1, 'credited once, with the kill');
-  assert.equal(credits[0].player, player);
-  assert.equal(credits[0].npc, zuk);
-  const events = orderAtCredit[0];
-  // rsprox 199: the duration and kill count lines, then the Slayer reward line and its XP, on one tick.
-  assert.ok(events.lastIndexOf('combat-achievements:kill') > -1, 'after the kill count');
-  assert.ok(player.messages.some((message) => message.startsWith('Duration:')), 'and the duration line');
-
-  const reward = { player, npcId: Npcs.TZKAL_ZUK, xp: 1200 };
-  run.zukSlayerXp(reward);
-  assert.equal(reward.xp, run.ZUK_SLAYER_XP);
-  assert.equal(run.ZUK_SLAYER_XP, 101890);
-  assert.equal(player.messages.at(-1), 'You are granted an extra reward of 100k Slayer XP for slaying TzKal-Zuk.');
-  const other = { player, npcId: Npcs.JALTOK_JAD, xp: 350 };
-  run.zukSlayerXp(other);
-  assert.equal(other.xp, 350, 'only Zuk');
-
-  tick(player, 8);
-  assert.equal(run.sessionOf(player), null, 'control: the run is over');
-  assert.equal(leaves.length, 0, 'a won run keeps the rest of a task of 2 or 3');
-});
-
-test('a lost run - the leave prompt, or a death - ends a TzKal-Zuk task, naming the Inferno', (t) => {
-  const leaves = listen(t, 'slayer:leave-task-area');
-  const left = startAt(12);
-  run.leave(left.player);
-  assert.deepEqual(leaves.map(({ player, npcId, message }) => [player, npcId, message]), [[left.player, Npcs.TZKAL_ZUK, 'the Inferno']]);
-  const died = startAt(12);
-  tick(died.player, RESUME_TICKS);
-  died.player.setHitpoints(0);
-  run.runDeath({ player: died.player, handled: false });
-  assert.equal(leaves.length, 2, 'a death too');
-  assert.equal(leaves[1].player, died.player);
-  assert.equal(run.sessionOf(died.player), null, 'control: the run is over');
-});
-
-test('a death on the tick of his killing hit still credits a TzKal-Zuk task, once, with the pay-out', (t) => {
-  const credits = listen(t, 'slayer:credit-kill');
-  const leaves = listen(t, 'slayer:leave-task-area');
-  const { player, session } = startAt(69);
-  tick(player, 21);
-  const zuk = session.zuk.zuk;
-  kill(zuk);
-  player.setHitpoints(0);
-  run.runDeath({ player, handled: false });
-  assert.equal(run.sessionOf(player), null, 'control: the death paid the win');
-  assert.equal(player.items.get(Items.INFERNAL_CAPE), 1, 'control: the cape');
-  assert.deepEqual(credits.map(({ npc }) => npc), [zuk], 'credited with the pay-out');
-  tick(player, 6);
-  assert.equal(credits.length, 1, 'and only once');
-  assert.equal(leaves.length, 0, 'a win');
 });

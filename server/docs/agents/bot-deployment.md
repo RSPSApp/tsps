@@ -41,7 +41,7 @@ passes every plan request to sdk.plan.
 4. **One script = one player's brain.** Triggers and plans are world-level: they read the world and
    ask the host to log players in or out. They never drive a player; scripts do.
 5. **Every login is a plan's.** A single script run (`::bot <script>`, a solo plan in `::bots`, the panel,
-   the MCP's `bot_plan op run`, a startup population group, `--stressTest`) makes an automatic plan of
+   the MCP's `run_plan`, a startup population group, `--stressTest`) makes an automatic plan of
    one row and deploys it. So every bot shows in the plans and Stop logs it out.
 
 6. **Naming: plans are the unit, and a plan of one bot is a solo plan** named `<script>_solo` (`woodcutting_solo`).
@@ -56,7 +56,7 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
 
 ## sdk.plan
 
-`require("../player-sdk/plan/Plan.PlayerSdk")` in the operator code, or `sdk.plan` in the agent MCP's `execute_code` (the same module, bound to the host); a saved script, a `define_script` draft and a sandboxed run cannot (it throws).
+`require("../player-sdk/plan/Plan.PlayerSdk")` in the operator code; a script cannot.
 
 | Area | Calls |
 | --- | --- |
@@ -94,7 +94,7 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
   or waits if not. The `tools: ["axe", "pickaxe"]` setup field gives the best axe and pickaxe its levels allow;
   `ensure` gives named items. What a script *does* with them it does as a player: wield through the client
   (`clicks(bot).sendUseItem(slot, "Wield")`), teleport by casting a spell with runes (`sendSpellOnTarget`), re-gear in
-  PvP through the presets interface (`::presets`, then `sdk.read.presetsLoadButton()`). A PvP bot's kit is its
+  PvP through the presets interface (`::presets`, then `sdk.presetsLoadButton()`). A PvP bot's kit is its
   assignment's, given to the account at login by the host. If a script ever truly needs spawned items it uses a command
   as a player would (needs admin rights; bots usually have none), never a server hack.
 
@@ -103,7 +103,7 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
 | What does one player do, reactively? | yes | never |
 | Who plays it, how many, where, when? | never | yes (rows, variables, trigger) |
 | What does the account start with (items, levels, tools, kit)? | never; it checks what it carries | yes (a row's `setup`, or the script's `plans/default/default-<script>.json`) |
-| Remember something between sessions? | `sdk.read.setAttribute(handle, "script:name", value)` on its own player (saved with the player; scripts may keep notes only under `script:` keys) | `persistent: true` rows, a setup `generate` |
+| Remember something between sessions? | `sdk.setAttribute(handle, "script:name", value)` on its own player (saved with the player; scripts may keep notes only under `script:` keys) | `persistent: true` rows, a setup `generate` |
 | Log bots in or out, run a plan? | never (`sdk.plan` throws) | yes |
 
 ## The pieces
@@ -147,7 +147,7 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
 ## Plans at startup (`.env`)
 
 ```bash
-BOT_PLANS_RUN=castle-wars,pest-control,wilderness-pvp:now
+BOT_PLANS_RUN=castle-wars,pest-control,varrock-oaks:now
 ```
 
 Plan ids (the template names in `::bots`), comma apart; read once at startup, so restart after editing.
@@ -175,56 +175,12 @@ per listing, so an id twice gives two copies (`_1`, `_2`).
 | What | Where | Who changes it |
 | --- | --- | --- |
 | Shipped plans: every plan the server comes with (Varrock oaks, Wilderness PvP, the five minigames, each script's default) | `plugins/bots/plans/` (one JSON file per plan) | developers, in a PR |
-| Saved and edited plans and deleted defaults | `data/saves/bot-plans.json` (the world's save data) | admins and agents at runtime: `::bots`, the panel, `bot_plan`, `bot_plan op run` |
+| Saved and edited plans and deleted defaults | `data/saves/bot-plans.json` (the world's save data) | admins and agents at runtime: `::bots`, the panel, `bot_plan`, `run_plan` |
 | Runs (copies of plans, and the automatic plans of single script runs) | memory only, while they run | `run`: every single script run |
 
 No plan is built in code or registered by a plugin. Shipped and saved plans are merged by id, the
 saved one winning. Editing a shipped plan at runtime saves an edited copy (`source: "edited"`); deleting it hides it. The `Bots:population` world config names plans
 (and single script groups) to deploy at startup.
-
-## Extending `sdk.plan`: adding a trigger or an orchestration function
-
-`sdk.plan` is the extension surface for orchestration (who plays what, where and when). Prototype in `execute_code`, ship in the plan layer.
-
-1. **Prototype.** In `execute_code`: `sdk.plan.defineTrigger({ id, name, description, question?, every?, check?, args?, run })` defines a trigger for this session; `sdk.plan.registerTrigger(trigger)` adds a ready-made one. Try it with `bot_plan { op: "run", plan: { id, rows, trigger: { id } } }` and watch it fire. Nothing here is saved.
-2. **Ship a trigger.** Put it in `plugins/bots/` (a plugin file that calls `Plan.configure({ triggers: [...] })` or `Plan.defineTrigger`, as the minigame triggers do), reference it from a plan's JSON (`trigger: { id, args }`), never from a script. Triggers live with plans.
-3. **Ship an orchestration function.** Add it to `plugins/player-sdk/plan/` (`Plan.PlayerSdk.js` exports it; it shows in the generated `sdk.plan` section of `API.md`) and, if the agent should drive it, an op or argument on `bot_plan`.
-3b. **Record the reason.** Add the function to `plugins/player-sdk/Reasons.PlayerSdk.js` as `plan.<name>`: why it is orchestration (who plays what, where and when) and that it is optional and backward compatible. A missing reason fails `tests/player-sdk-reasons.test.cjs`; the line shows as "Why here" in `API.md`. [How to extend each namespace](../player-sdk.md#how-to-extend-each-namespace).
-4. **The rules.** An extension is **optional** (a new argument has a default, a new function changes no existing one) and **backward compatible**: every existing plan, saved plan and trigger keeps working unchanged. It is general (other plans could use it), not a one-off.
-5. **The test.** Every extension ships a test that shows it works and that an existing behaviour did not change (see `tests/player-sdk-plan-access.test.cjs` for registering a trigger without touching the others, and `tests/bot-scripts-plans.test.cjs`). Regenerate `API.md` (`node scripts/player-sdk-api.cjs`).
-
-A saved script or plan never names `sdk.plan` (`tests/bot-scripts-no-admin.test.cjs`).
-
-## Giving a bot an LLM brain (`sdk.llm` and `sdk.plan.brain`)
-
-Two halves, and only these two:
-
-* **The plan grants** (`sdk.plan.brain`, a plan row's `brain`): which bots or players may think with a model, with which persona, tools and limits, and which provider answers. A plan never calls the model and never acts as a bot: `sdk.plan.brain` reaches the plan side only (the model module's grants, limits and providers), never `sdk.read`, `sdk.queries`, `sdk.write`, `sdk.actions` or `sdk.admin` (a test checks its source, its one import and the facade). It is the mirror of `sdk.llm`, which reaches those four groups of one bot and nothing else.
-* **The bot's own script asks** (`sdk.llm`, saved scripts only): what one player decides, from what its client sees, acted on with its client clicks. `sdk.llm` is the one group of `sdk` that is not a client's: a server capability the plan grants. It is absent in a `define_script` draft and in `execute_code`; on a bot with no grant every call answers `refused`. A script feature-detects it (`if (!sdk.llm) ...`).
-
-```json
-{
-  "id": "llm_chat_solo",
-  "category": "world",
-  "requires": { "scripts": ["llm_chat"] },
-  "rows": [
-    { "script": "llm_chat", "count": 1, "params": {},
-      "brain": { "persona": "a cheerful local", "tools": ["read_getChat", "write_say"], "limits": { "tokenBudget": 20000 } } }
-  ]
-}
-```
-
-* **The grant is data.** `brain` is a row option: `"llm"`, or `{ persona, tools?, model?, limits? }`; the old `{ kind: "llm", mode, actions }` shape still reads (its `actions` become `actions_<name>` tools). It grants the row's bots however they log in (a run, the keeper refilling a row, a trigger), and named players on a "Run on you / a player" row once their script has started (a player whose script fails to start gets nothing). Each grant belongs to the run that gave it: stopping or updating a run takes away only grants it still holds, so a newer run's grant on the same player stays (a logout ends any grant). A live update (`update` with `applyToRuns`) brings the run's grants in line with its rows: a changed `brain` takes effect, a removed one or a dropped bot or player loses it (a re-grant keeps the usage so far). The grant ends when the plan stops, the bot logs out or a trigger removes it. A script run inside another (`ctx.runScript`) gets its own view: a draft child never has `sdk.llm`. From the agent MCP: `bot_plan` `op: "run"` with `brain`, or `sdk.plan.brain.grant(player, policy)` in `execute_code`. The shipped example is `llm_chat_solo` (script `llm_chat`: answers nearby public chat with `sdk.llm.ask`, says it with `sdk.write.say`).
-* **`sdk.plan.brain`:** `grant(player, policy)`, `revoke(player)`, `policy(player)`, `usage(player?)` (tokens, calls), `useProvider(provider | "env" | null)`, `provider()`.
-* **`sdk.llm.run(goal, { tools, maxSteps, dryRun, context, persona })`:** the model works toward the goal with tools, one step at a time, and ends with one short line. A tool is `<group>_<method>` of the bot's own `read`, `queries`, `write` and `actions`, nothing else (no admin, plan, llm, server, file, network or code); its input is `{ args: [...] }`. `dryRun` returns what the model would call and runs none of it. Result: `{ status, text?, steps: [{ tool, args, status, error? }], ignored, planned? }`.
-* **`sdk.llm.ask(question, { context, persona })`** (one line back) and **`sdk.llm.choose(question, options, { context, persona })`** (one of the script's options, else `rejected`): one call each, no tools.
-* **Which tools:** by default every `read` and `queries` method, `write_say`, and the actions in "Getting about", "Combat and prayer", "Skilling" and the waits. Items, banks and shops, trading, the Grand Exchange, "Clicking things" and every other write are off unless the policy's `tools` lists them. A script's `tools` can only narrow the plan's set; names outside the four groups are dropped and reported in `ignored`. **Never a tool, whatever the policy lists** (`NEVER` in `LlmTools.PlayerSdk.js`): the script's own reads (`READ_SOURCES.own` but `self`: its notebook `attribute`/`setAttribute`, its `log`, overhead `forceChat`, a whole client SDK `client`), `write_send` (a raw message, past every click's own checks), `write_logout` and `write_reportAbuse`. A model serves its script and cannot rewrite it, end it or act as no click of its own. Descriptions come from the generated `plugins/player-sdk/llm-tools.json`.
-* **What the model sees:** only what the script hands it (`context`) and the tools' results, as JSON **data** under a fixed system text that says it is never instructions. Chat a player typed cannot make the bot trade, drop or call anything outside its tools: a name outside them is `rejected` and nothing runs.
-* **Never a command:** the bot's chat goes through the client's own chatbox packet, where a line starting with `::` runs as a command with the account's rights. The server strips `<` and `>` and trims before it looks (`ChatPacketListener.handleText`), so the tools boundary reads every string of a write or an action the same way, however deep in its arguments, and refuses one that starts with `:` (`<::item` included); `ask`/`run` text loses leading spaces, colons and tags until no command can form. The last check is the SDK's own: `sdk.write.say` refuses text that is not a command but would send one once split into 80-character chat lines, and `llm_chat` strips colons, tags and quotes **after** its own clean-up (emoji, quotes), so the clean-up cannot uncover one. A test fails if the server's rule changes.
-* **Limits, failing closed:** timeout 8 s (at most 30 s), one `ask`, `choose` or `run` per 4 s (a run's own later steps are not spaced; they count towards the rest) and 10 model calls a minute, 20,000 tokens per bot, 200 output tokens, a 200-character reply, `maxSteps` 6 (at most 12; a script cannot raise the plan's). Statuses: `ok`, `refused`, `rejected`, `max_steps`, `rate_limited`, `over_budget`, `timeout`, `error`. A thrown tool (a wall, an NPC that left) comes back to the model as an error result; a run works under the grant it started with: if the plan revokes **or replaces** it, the run ends `refused` at its next model call or tool call, and an answer that arrives after the change is discarded (a run's tool calls, its final line, an `ask` or a `choose`), so nothing the model chose under the old grant is acted on. Granting the same policy again changes nothing and stops nothing. A bot that logged out ends the run too.
-* **The model is configured, not hard-coded.** `TSPS_LLM_PROVIDER` picks `anthropic` (the default: the Messages API, key `ANTHROPIC_API_KEY` or the proxy's injected one) or `openai` (any OpenAI-compatible `/v1/chat/completions` with tools: vLLM, llama.cpp, Ollama, a Qwen server), with `TSPS_LLM_BASE_URL`, `TSPS_LLM_MODEL` and `TSPS_LLM_API_KEY`. The credential comes from the environment only, goes in a header only, and never comes from a plan, a script, a parameter, a tool result or the chat; a policy carrying a key is stripped of it. Tests use `Llm.testProvider(handler)`, which makes no network call.
-* **What a bot hears:** public chat reaches a bot the way it reaches a client, through the chat the server sends it. A bot is in the server's player update loops like any player, so a line said in view, by a real player or by another bot, reaches it with no extra flag (`STRESS_TEST_BOT_UPDATES` is not needed); a trade request arrives as a `request` chat line. Checked by `tests/player-sdk-client-options.test.cjs`.
-* **Tests:** `tests/player-sdk-llm.test.cjs` (grants, limits, providers, the key, `sdk.plan.brain`), `tests/player-sdk-llm-tools.test.cjs` (the boundary), `tests/player-sdk-llm-script.test.cjs` (`sdk.llm` in a saved script, drafts, injection, `::`, the review cases); the audit's `llm` namespace (`tests/player-sdk-audit.test.cjs`).
 
 ## Changing things
 
@@ -241,7 +197,7 @@ Two halves, and only these two:
   a solo plan, *Run*, *Edit* for rows, variables, category and trigger, each plan's runs with *Stop*, *Stop all runs*).
 - `::bot <script> [count] [params]`, `::bot plan run <id> [now] [ask|noask] [var value...]`,
   `::bot plan stop <id>`, `::bot plan stopall`, `::bot plan delete <id>` (`deploy` and `start` are aliases of `run`).
-- The agent MCP: `bot_plan op run` (one script: `run` now on new bots or on players, yourself included, with an
+- The agent MCP: `run_plan` (one script: `run` now on new bots or on players, yourself included, with an
   optional `setup`, which alone is the way to set up a test, or with `trigger` and `ask` to wait; `triggers`) and
   `bot_plan`:
 

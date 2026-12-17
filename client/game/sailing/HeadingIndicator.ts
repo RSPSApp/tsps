@@ -94,7 +94,7 @@ export function placeArrow(
 
 /** Whether a world point lies on a boat's own footprint (its world entity's zones). */
 export function isOverBoat(boat: WorldEntity, sizeX: number, sizeZ: number, x: number, y: number): boolean {
-    const theta = boat.position.orientation * RS_ANGLE_TO_RADIANS;
+    const theta = (boat.position.orientation & 2047) * RS_ANGLE_TO_RADIANS;
     const dx = x - boat.position.x;
     const dy = y - boat.position.z;
     const localX = dx * Math.cos(theta) - dy * Math.sin(theta);

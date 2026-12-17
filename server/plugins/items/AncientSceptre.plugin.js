@@ -15,9 +15,6 @@
  * resistance under 100, and no "combat:unfreezable" flag), and the
  * 10% adds to the additive magic accuracy percentage, as Zuriel's staff's Ice accuracy does; the page
  * doesn't say whether it is added or multiplied.
- * The shadow ancient sceptre's Shadow spells lower Strength and Defence as well as Attack, "if they have not already
- * been drained", all by the same 11% (rush, burst) or 16.5% (blitz, barrage) (Wiki: Shadow spells 15008756). Ours:
- * each of the two is checked by itself and rounded down, as the Attack drain is.
  * Not modelled: the smoke ancient sceptre's 20% healing reduction on poisoned targets, as tsps has no
  * healing-reduction effect yet.
  * The list of ids is Autocasting.ancientSceptres(), which also lets them autocast Ancient Magicks.
@@ -26,9 +23,6 @@ let core;
 const TIERS = ["RUSH", "BURST", "BLITZ", "BARRAGE"];
 const BLOOD_SCEPTRES = ["BLOOD_ANCIENT_SCEPTRE_2", "BLOOD_ANCIENT_SCEPTRE_L_"];
 const ICE_SCEPTRES = ["ICE_ANCIENT_SCEPTRE_2", "ICE_ANCIENT_SCEPTRE_L_"];
-const SHADOW_SCEPTRES = ["SHADOW_ANCIENT_SCEPTRE_2", "SHADOW_ANCIENT_SCEPTRE_L_"];
-/** What each Shadow spell takes from a level before the sceptre's x1.1, by tier (CombatSpells' Attack drain). */
-const SHADOW_DRAINS = [0.1, 0.1, 0.15, 0.15];
 const ICE_ACCURACY_PERCENT = 10;
 /** An NPC its Wiki page makes freeze-immune carries this flag (CombatFactory.freezeTicks). */
 const UNFREEZABLE_FLAG = "combat:unfreezable";
@@ -88,31 +82,14 @@ function bloodOverheal(event) {
   if (target > player.getHitpoints()) player.setHitpoints(target);
 }
 
-/** After the spell's own Attack drain, lowers the target's Strength and Defence with a shadow sceptre. */
-function shadowDrain({ attacker, target, spell, effectMultiplier }) {
-  const tier = spellTier(spell, "SHADOW");
-  if (tier < 0 || !SHADOW_SCEPTRES.some((name) => core.ItemIdentifiers[name] === weaponId(attacker))) return;
-  const npc = target.isPlayer() ? null : target.getAsNpc?.();
-  const levels = npc ?? target.getSkillManager?.();
-  if (!levels) return;
-  for (const skill of [core.Skill.STRENGTH, core.Skill.DEFENCE]) {
-    const level = levels.getCurrentLevel(skill);
-    if (level < levels.getMaxLevel(skill)) continue;
-    const drained = level - Math.floor(level * SHADOW_DRAINS[tier] * effectMultiplier);
-    if (npc) npc.setCurrentLevels(skill, drained);
-    else levels.setCurrentLevelCombat(skill, drained);
-  }
-}
-
 module.exports = {
   name: "AncientSceptre",
-  description: "Ancient sceptre passive: boosts the Ancient magic smoke, shadow, blood and ice spell effects by 10%, for the quartz sceptres too; the blood ancient sceptre's Blood spells overheal by 10%; the ice ancient sceptre's Ice spells are 10% more accurate against targets that can be frozen; the shadow ancient sceptre's Shadow spells also drain Strength and Defence.",
+  description: "Ancient sceptre passive: boosts the Ancient magic smoke, shadow, blood and ice spell effects by 10%, for the quartz sceptres too; the blood ancient sceptre's Blood spells overheal by 10%; the ice ancient sceptre's Ice spells are 10% more accurate against targets that can be frozen.",
   members: true,
   register(api) {
     core = api.core;
     api.onCustomEvent("magic:hit-effects", enhanceAncientEffect);
     api.onCustomEvent("magic:hit-effects-applied", bloodOverheal);
-    api.onCustomEvent("magic:hit-effects-applied", shadowDrain);
     api.registerMagicAccuracyPercentModifier(iceAccuracy);
   },
   _test: { iceAccuracy, canBeFrozenNow },

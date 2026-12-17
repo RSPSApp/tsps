@@ -1042,12 +1042,6 @@ export class World {
         }
     }
 
-    /** Wakes the regions of everyone who keeps one awake, and their NPCs: when a bot starts being watched (its frame tap), as at login. */
-    public static wakeRegions(): void {
-        World.refreshActiveRegions();
-        World.activeNpcsForUpdate = World.collectActiveNpcsForUpdate();
-    }
-
     public static refreshActiveRegions(): void {
         const snapshot = World.activeRegionIndex.update(
             World.players,
@@ -1078,9 +1072,9 @@ export class World {
         if (!player) {
             return false;
         }
-        // A bot nothing observes (no client, no SDK mirror) needs no world update packets.
+        // Bots have no real client session and do not need to receive world update packets.
         // Keeping them out of update-recipient loops avoids O(players^2) visibility work.
-        if (player.isPlayerBot?.() === true && !player.getSession().isObserved()) {
+        if (player.isPlayerBot?.() === true && !player.getSession().hasNetworkClient()) {
             return false;
         }
         if (!World.isPlayerSessionConnected(player)) {

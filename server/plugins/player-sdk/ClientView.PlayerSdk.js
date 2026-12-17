@@ -6,10 +6,6 @@
 // fails when PacketSender gains a method that is not listed. Recording starts the first time a
 // player is tracked, so players nobody drives pay nothing.
 
-const Widgets = require("./ClientWidgets.PlayerSdk");
-const Frames = require("./Frames.PlayerSdk");
-const Scene = require("./Scene.PlayerSdk");
-
 const MAX_MESSAGES = 100;
 const MAX_CHAT = 500;
 const MAX_EVENTS = 200;
@@ -18,7 +14,7 @@ const MAX_VISUALS = 64;
 /**
  * Every PacketSender method, classified:
  * - "state": kept in the mirror (varbits, interfaces, prompts, ...), readable at any time;
- * - "event": appended to the event log (`sdk.read.getClientEvents()`), newest last;
+ * - "event": appended to the event log (`sdk.getClientEvents()`), newest last;
  * - "query": reads the sender's own state, nothing goes to the client;
  * - "presentation": camera, sound and music only, which change nothing a player acts on.
  */
@@ -88,6 +84,7 @@ const ALSO_LOGGED = new Set([
 ]);
 
 const tracked = new WeakMap();
+const npcAnimations = new WeakMap();
 
 const emptyClientLog = () => ({ varbits: {}, varps: {}, interfaces: [], graphics: [], interactionModes: [] });
 
@@ -123,64 +120,45 @@ function push(list, entry, max) {
   if (list.length > max) list.splice(0, list.length - max);
 }
 
-
-/** A varp or varbit the client was told: kept for good (`widgets.vars`) and logged for the agent MCP's per-call view (`client`). */
-let varStamp = 0;
-function setVar(state, kind, id, value) {
-  state.widgets.vars[kind][id] = value;
-  (state.widgets.vars.stamp ??= { varps: {}, varbits: {} })[kind][id] = ++varStamp;
-  state.client[kind][id] = value;
-  if (kind === "varbits") foldVarbit(state.widgets.vars, id, value);
-}
-
-/** A varbit is bits of a varp: where, from the cache. */
-function varbitLayout(id, cache = core?.CacheDefinitions) {
-  try { return cache?.getVarbit?.(id) ?? null; } catch { return null; }
-}
-
-/** A varbit sent to the client also changes the varp it lives in, as on the client. */
-function foldVarbit(vars, id, value) {
-  const layout = varbitLayout(id);
-  if (!layout) return;
-  const mask = (2 ** (layout.endBit - layout.startBit + 1)) - 1;
-  const base = vars.varps[layout.baseVar] ?? 0;
-  vars.varps[layout.baseVar] = (base & ~(mask << layout.startBit)) | ((value & mask) << layout.startBit);
-}
-
-/** A varbit as the client has it: cut out of its varp when the varp is known (the cache says where), else as it was sent. */
-function varbitOf(vars, id, cache) {
-  const layout = varbitLayout(id, cache);
-  const sent = vars.stamp?.varbits?.[id] ?? 0;
-  if (sent && sent > (vars.stamp?.varps?.[layout?.baseVar] ?? 0)) return vars.varbits[id];
-  if (layout && vars.varps[layout.baseVar] !== undefined) return (vars.varps[layout.baseVar] >> layout.startBit) & ((2 ** (layout.endBit - layout.startBit + 1)) - 1);
-  return vars.varbits[id] ?? 0;
+/** NPC animation and overhead text as the client last saw them, recorded per NPC on first look. */
+function lastNpcAnimation(npc, World) {
+  let animation = npcAnimations.get(npc);
+  if (!animation) {
+    animation = { id: npc.getAnimation?.()?.getId?.() ?? null, tick: World.getProcessCycle(), chat: npc.forcedChat ?? null, chatTick: World.getProcessCycle() };
+    npcAnimations.set(npc, animation);
+    const perform = npc.performAnimation?.bind(npc);
+    if (perform) npc.performAnimation = (next) => {
+      animation.id = next?.getId?.() ?? null;
+      animation.tick = World.getProcessCycle();
+      return perform(next);
+    };
+    const chat = npc.forceChat?.bind(npc);
+    if (chat) npc.forceChat = (text) => {
+      animation.chat = text;
+      animation.chatTick = World.getProcessCycle();
+      return chat(text);
+    };
+  }
+  return animation;
 }
 
 function newState() {
   return {
     // The agent MCP's per-call views: emptied by takeMessages / takeClient.
     messages: [], client: emptyClientLog(),
-    animatedAt: -Infinity, consumed: null, vengeanceCastAt: -Infinity, vengeanceSpentAt: -Infinity,
+    animatedAt: -Infinity,
     // The SDK's mirror.
-    chat: [], chatSeen: 0, chatSerial: 0, senderCalls: 0,
-    // Ground-item stacks the client was sent (Frames.PlayerSdk: GROUND_ITEMS, GROUND_ITEMS_DELTA), by stack id.
-    ground: new Map(),
-    // The scene the client was sent (Scene.PlayerSdk: the players, NPCs, locs and boats in view, its map and its own tile).
-    scene: Scene.newScene(),
+    chat: [], chatSeen: 0, chatSerial: 0,
     events: [], eventSerial: 0,
     inventories: new Map(), widgetItems: new Map(), hidden: new Map(),
     prompt: null, creationMenu: null, hint: null,
     graphics: [], projectiles: [],
     playerOptions: new Map(), interactionMode: null, multi: 0, specialActive: false,
-    skills: new Map(), effects: new Map(), bank: null, runEnergy: 0, running: false, weightKg: 0, specialEnergy: 0,
+    skills: new Map(), runEnergy: 0, running: false, specialEnergy: 0,
     quickPrayers: false, tab: null, destination: null, chatModes: null, running: null,
-    rejectedOps: 0, attackTimer: null,
-    widgets: Widgets.newWidgets(),
+    rejectedOps: 0,
   };
 }
-
-// How often a tap that cannot decode its frames may ask for a fresh stream (one is a login's worth of frames).
-const RESYNC_TICKS = 10;
 
 /**
  * Records what the client of `player` is told from now on. Returns the record; the client still
@@ -193,57 +171,9 @@ function track(player, World) {
   tracked.set(player, state);
   const sender = player.getPacketSender();
   const tick = () => World.getProcessCycle?.() ?? 0;
-  Widgets.tap(player, state, tick);
-  // The frames themselves: ground items are decoded from what the session sends, not read from the server's list.
-  const session = player.getSession?.();
-  if (typeof session?.addFrameTap === "function") {
-    const tap = (frame) => {
-      try {
-        // A chat line sent past the sender's recorded methods (a friends chat, clan or private line content sends as a raw
-        // frame) is read from the frame itself, as the client reads every line; one a recorded method sent is already kept.
-        const line = state.senderCalls === 0 ? Frames.decodeChat(frame) : null;
-        if (line) { state.recordChatFrame?.(line); return true; }
-        if (Frames.applyGround(state, frame)) return true;
-        // A restarted stream is decoded into a scene of its own, and the client keeps the one it had until the new one knows
-        // where it stands: a client never stands nowhere (watching a bot restarts its stream; its reads come before the flush).
-        const next = state.nextScene;
-        const applied = Scene.apply(next ?? state.scene, frame);
-        if (next && next.players.has(next.localIndex)) { Object.assign(state.scene, next); state.nextScene = null; }
-        return applied;
-      } catch (error) {
-        if (error instanceof Error) error.message += ` (frame opcode ${frame[0]}, ${frame.length} bytes, after ${state.scene.syncs} decoded syncs)`;
-        // Lost its place in the stream: start the scene again from a fresh stream (as at login), at most once in RESYNC_TICKS.
-        const current = player.getSession(); // not always the one it started on: watching a bot gives it another
-        if (typeof current.restartTapStream === "function" && !(tick() - state.resyncedAt < RESYNC_TICKS)) {
-          state.resyncedAt = tick();
-          state.nextScene = Scene.newScene();
-          current.restartTapStream();
-        }
-        throw error;
-      }
-    };
-    // Someone started or stopped watching: the frames now go through another session, the windows and items it is sent too.
-    tap.onRestart = (next) => { state.nextScene = Scene.newScene(); Widgets.tap(player, state, tick, next); };
-    session.addFrameTap(tap);
-    session.refreshGroundItemRegion?.(true); // the snapshot the client got before the mirror started
-    // A bot is sent nothing until it is watched: its first frames (the scene, its own tile, who is around) are sent now, as a
-    // client's are at login, so the first read has them. A connected client's tap gets its own stream from the next flush.
-    if (session.hasNetworkClient?.() !== true && typeof session.flush === "function") {
-      World.wakeRegions?.(); // a watched bot wakes its region, as a player does
-      session.flush(tick());
-    }
-  }
-  // The varps the client was sent before the mirror started (login sends the saved ones): the sender keeps what it sent.
-  for (const [id, value] of sender.sentVarps?.() ?? []) state.widgets.vars.varps[id] = value;
   const chat = (entry) => {
     state.chatSerial += 1;
     push(state.chat, { serial: state.chatSerial, tick: tick(), ...entry }, MAX_CHAT);
-  };
-  state.recordChatFrame = ({ kind, chatType, text, from, channel, fromIndex }) => {
-    if (kind === "game" || kind === "typed") push(state.messages, text, MAX_MESSAGES);
-    if (kind === "game" && !from) chat({ type: "game", from: null, text });
-    else if (kind === "game" || kind === "typed") chat({ type: "typed", chatType, from, text });
-    else chat({ type: kind, chatType, from, fromIndex, ...(channel ? { channel } : {}), text });
   };
   const event = (method, args) => {
     state.eventSerial += 1;
@@ -259,7 +189,6 @@ function track(player, World) {
   const rememberRun = () => {
     state.runEnergy = Number(player.getRunEnergy?.() ?? 0);
     state.running = player.isRunningReturn?.() === true;
-    state.weightKg = Number(player.getWeightKg?.() ?? 0); // the run orb packet carries the carried weight
   };
   // `record` updates the mirror before the real method runs.
   const records = {
@@ -280,9 +209,9 @@ function track(player, World) {
     },
     sendRequestMessage: (chatType, message, from, fromIndex) => chat({ type: "request", chatType, from, fromIndex, text: String(message) }),
     sendSpecialMessage: (...args) => chat({ type: "special", from: null, text: String(args.find((arg) => typeof arg === "string") ?? "") }),
-    sendVarbit: (id, value) => { setVar(state, "varbits", id, value); },
-    sendConfig: (id, value) => { setVar(state, "varps", id, value); },
-    sendVarpLong: (id, value) => { setVar(state, "varps", id, Number(value)); },
+    sendVarbit: (id, value) => { state.client.varbits[id] = value; },
+    sendConfig: (id, value) => { state.client.varps[id] = value; },
+    sendVarpLong: (id, value) => { state.client.varps[id] = Number(value); },
     sendInterface: (id) => state.client.interfaces.push(`open ${id}`),
     sendInterfaceRemoval: () => state.client.interfaces.push("close main"),
     closeSubInterface: (target) => {
@@ -329,11 +258,7 @@ function track(player, World) {
     sendEnterAmountPrompt: (title) => { state.prompt = { kind: "amount", title }; },
     sendEnterInputPrompt: (title) => { state.prompt = { kind: "text", title }; },
     abortInputPrompt: () => { state.prompt = null; },
-    // The packet is built from the menu's title, its first 18 item ids and their labels.
-    sendCreationMenu: (menu) => {
-      const items = (menu?.getItems?.() ?? []).filter((id) => Number.isInteger(id)).slice(0, 18);
-      state.creationMenu = items.length ? { title: menu.getTitle?.() ?? "", items, labels: menu.getOptions?.()?.labels ?? [] } : state.creationMenu;
-    },
+    sendCreationMenu: (menu) => { state.creationMenu = describe(menu); },
     closeCreationMenu: () => { state.creationMenu = null; },
     sendInventory: (inventoryId, capacity, items, ownerGroupId) => {
       state.inventories.set(inventoryId, {
@@ -351,32 +276,10 @@ function track(player, World) {
     sendInterfaceItems: (widget, items) => state.widgetItems.set(widget, itemList(items)),
     sendItemContainer: (containerOrWidget, widget) => {
       if (typeof containerOrWidget === "number") return;
-      const next = itemList(containerOrWidget?.getItems?.() ?? []);
-      if (widget === INVENTORY_WIDGET) {
-        // An item that left a slot (eaten, drunk, dropped): the client's own memory of what it just used.
-        const now = new Map(next.map((entry) => [entry.slot, entry]));
-        for (const old of state.widgetItems.get(widget) ?? []) {
-          const entry = now.get(old.slot);
-          if (!entry || entry.id !== old.id || entry.amount < old.amount) state.consumed = { tick: tick(), id: old.id };
-        }
-      }
-      state.widgetItems.set(widget, next);
+      state.widgetItems.set(widget, itemList(containerOrWidget?.getItems?.() ?? []));
     },
     sendPlayerOption: (slot, option) => state.playerOptions.set(slot, option),
     sendMultiIcon: (value) => { state.multi = value; },
-    // The timers the client draws beside the minimap (vengeance cooldown, freeze, teleblock): sprite id -> the tick they end.
-    sendEffectTimer: (seconds, effect) => {
-      const key = effect?.getClientSprite?.() ?? effect;
-      if (key === 157 && seconds > 0) state.vengeanceCastAt = tick(); // Vengeance cast: its cooldown timer starts
-      if (!(seconds > 0)) state.effects.delete(key);
-      else state.effects.set(key, tick() + Math.ceil((seconds * 1000) / 600));
-    },
-    // The bank as it was last drawn: what a client can read while the bank is open. Every display slot is kept, the
-    // placeholders (amount 0) and the gaps a tab still shows (id -1) too: a bank click names the slot the client
-    // draws, so an item's slot is its place in this list, not its place among the items.
-    sendBankSnapshot: () => {
-      state.bank = (core?.Bank?.layout?.(player) ?? []).map(({ item }) => ({ id: item.getId(), amount: item.getAmount() }));
-    },
     sendSpecialAttackState: (active) => { state.specialActive = active === true; },
     // The client shows what it was last sent: a skill's level, base level and experience, the run orb, the special bar.
     sendSkill: (skill) => remember(skill),
@@ -385,11 +288,6 @@ function track(player, World) {
     sendRunStatus: () => rememberRun(),
     updateSpecialAttackOrb: () => { state.specialEnergy = Number(player.getSpecialPercentage?.() ?? 0); },
     sendQuickPrayersState: (active) => { state.quickPrayers = active === true; },
-    sendInteractionOption: (option, slot, top) => { state.widgets.interactionOptions.set(slot, { option, top: top === true }); },
-    clearInterfaceText: (start, end) => {
-      for (const uid of [...state.widgets.text.keys()]) if (uid >= start && uid <= end) state.widgets.text.delete(uid);
-    },
-    sendAttackTimer: (remaining) => { state.attackTimer = { tick: tick(), remaining: Number(remaining) || 0 }; },
     sendTab: (id) => { state.tab = id; },
     sendDestination: (x, y) => { state.destination = { x, y }; },
     sendChatOptions: (publicChat, privateChat, tradeChat) => { state.chatModes = { publicChat, privateChat, tradeChat }; },
@@ -413,7 +311,6 @@ function track(player, World) {
     const legacyMount = method === "sendSubInterface";
     sender[method] = (...args) => {
       if (legacyMount) legacyMountCalls.push({ pending: true });
-      state.senderCalls += 1;
       try {
         record?.(...args);
         while (state.client.interfaces.length > MAX_MESSAGES) state.client.interfaces.shift();
@@ -421,7 +318,6 @@ function track(player, World) {
         if (logged) event(method, args);
         return original(...args);
       } finally {
-        state.senderCalls -= 1;
         if (legacyMount) legacyMountCalls.pop();
       }
     };
@@ -429,31 +325,10 @@ function track(player, World) {
   // What the client holds from the start (login sent it before anything was recorded): skills, run orb, special bar.
   for (const skill of core?.Skill?.values?.() ?? []) remember(skill);
   rememberRun();
-  // The prayer tab and the combat tab as login drew them: each lit prayer's varbit (or its bit of the Ruinous mask), retaliate.
-  const lit = player.getPrayerActive?.() ?? [];
-  let ruinous = 0;
-  for (const data of core?.PrayerData?.prayerData?.values?.() ?? []) {
-    if (data.ruinousBit >= 0) { if (lit[data.prayerId]) ruinous |= 1 << data.ruinousBit; } else setVar(state, "varbits", data.configId, lit[data.prayerId] ? 1 : 0);
-  }
-  setVar(state, "varbits", core?.PrayerHandler?.RUINOUS_ACTIVE_VARBIT ?? 14827, ruinous);
-  const book = player.getSpellbook?.();
-  setVar(state, "varbits", 4070, book === core?.MagicSpellbook?.ANCIENT ? 1 : book === core?.MagicSpellbook?.LUNAR ? 2 : 0);
-  const cast = player.getCombat?.()?.getAutocastSpell?.() ?? null;
-  setVar(state, "varbits", 275, cast ? 1 : 0);
-  setVar(state, "varbits", 276, cast ? core?.Autocasting?.resolveAutocastIndex?.(cast) ?? 0 : 0);
-  setVar(state, "varps", 172, player.autoRetaliateReturn?.() ? 0 : 1);
   state.specialEnergy = Number(player.getSpecialPercentage?.() ?? 0);
   state.widgetItems.set(EQUIPMENT_WIDGET, itemList(player.getEquipment?.()?.getItems?.() ?? []));
   // Its inventory as last sent (login sent it before anything was recorded).
   state.widgetItems.set(INVENTORY_WIDGET, itemList(player.getInventory?.()?.getItems?.() ?? []));
-  // The overhead line a client reads when the rebound goes off.
-  const shout = player.forceChat?.bind(player);
-  if (shout) {
-    player.forceChat = (text) => {
-      if (text === "Taste vengeance!") state.vengeanceSpentAt = tick();
-      return shout(text);
-    };
-  }
   const animate = player.performAnimation?.bind(player);
   if (animate) {
     player.performAnimation = (animation) => {
@@ -490,20 +365,6 @@ function clientSkill(player, World, skill) {
   return track(player, World).skills.get(skill.getIndex?.() ?? skill) ?? { level: 0, max: 0, xp: 0 };
 }
 
-/** Whether a prayer (by id) is lit: the client's varbits say so (one per prayer, or the Ruinous bit set). */
-function prayerLit(state, core, prayerId) {
-  const data = core.PrayerData.prayerData.get(prayerId);
-  if (!data) return false;
-  const bits = state.widgets.vars.varbits;
-  if (data.ruinousBit >= 0) return (((bits[core.PrayerHandler.RUINOUS_ACTIVE_VARBIT] ?? 0) >> data.ruinousBit) & 1) === 1;
-  return (bits[data.configId] ?? 0) === 1;
-}
-
-/** Whether this player's client is being recorded (a player nobody drives is not). */
-function isTracked(player) {
-  return tracked.has(player);
-}
-
 // The core API, for the private-message text decode; set by PlayerSdk.plugin.js at register.
 let core = null;
 function setCore(value) { core = value; }
@@ -538,25 +399,7 @@ function takeClient(player, World) {
   return Object.fromEntries(Object.entries(log).filter(([, value]) => Object.keys(value).length > 0));
 }
 
-/**
- * `state` methods with no record of their own: what they change reaches the client as widget packets, and ClientWidgets taps
- * the session so the mirror sees those packets (mounts, text, hidden, items, flags, scripts, varps...). Whichever sender
- * method or plugin writes them, the model is the same. tests/player-sdk-mirror-coverage.test.cjs checks every `state` method
- * has a record or is listed here.
- */
-const WIRE_TAPPED = Object.freeze(new Set([
-  "replayVarps", "sendSubInterface", "mountSubInterface", "closeSubInterfaceMount", "closeInterface", "closeInterruptibleInterfaces",
-  "closeChatboxFor", "sendChatboxInterface", "sendRootInterface", "sendSidebarInterface", "sendTabInterface", "sendWalkableInterface",
-  "sendMagicTabInterface", "sendConfiguredInterface", "sendInterfaceSet", "sendString", "sendInventorySlot", "sendHideNpcOps",
-  "sendHideObjOps",
-]));
-
-/** The ground-item stacks the client of `player` was sent and still holds. */
-function groundItemsSeen(player, World) {
-  return Array.from(track(player, World).ground.values());
-}
-
 module.exports = {
-  SENDER_METHODS, WIRE_TAPPED, MAX_CHAT, MAX_EVENTS,
-  track, isTracked, varbitOf, prayerLit, clientInventory, clientEquipment, clientSkill, takeMessages, takeClient, emptyClientLog, describe, setCore, groundItemsSeen,
+  SENDER_METHODS, MAX_CHAT, MAX_EVENTS,
+  track, clientInventory, clientEquipment, clientSkill, lastNpcAnimation, takeMessages, takeClient, emptyClientLog, describe, setCore,
 };

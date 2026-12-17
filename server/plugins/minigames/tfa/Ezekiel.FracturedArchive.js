@@ -54,8 +54,8 @@ const LAYOUT = {
   /** The finale's open 3x3 in front of him. */
   pen: { minX: 4062, maxX: 4064, minY: 5534, maxY: 5536 },
 };
-/** By party size (Wiki, Ezekiel 15421824); five players also captured (6,870). */
-const HITPOINTS = { 2: 3000, 3: 4350, 4: 5610, 5: 6870, 6: 8130, 7: 9390, 8: 10650 };
+/** Wiki (Strategies), after the duo buff; five players also captured (6,870). */
+const HITPOINTS = { 2: 3300, 3: 4350, 4: 5610, 5: 6870 };
 
 const TIME = {
   FIRST_SPECIAL: 6,

@@ -110,7 +110,7 @@ test("ownership and the collection log survive a save after the chest", (t) => {
 test("an actual rollLoot pet goes through toEntries and is delivered by the chest", async (t) => {
   const { player } = actor(t);
   t.mock.method(Math, "random", () => 0);
-  const rolled = Vault.rollLoot(player);
+  const rolled = Vault.rollLoot();
   assert.equal(rolled.pet, "ocelluspet");
   const loot = Vault.toEntries(rolled);
   assert.equal(loot.pet, core.ItemIdentifiers.ORION);
@@ -124,7 +124,7 @@ test("an actual rollLoot pet goes through toEntries and is delivered by the ches
 test("an actual rollLoot pet is delivered when unclaimed loot is banked", async (t) => {
   const { player } = actor(t);
   t.mock.method(Math, "random", () => 0);
-  const loot = Vault.toEntries(Vault.rollLoot(player));
+  const loot = Vault.toEntries(Vault.rollLoot());
   const room = vaultRoom(player);
   room.loot.set(player.getUsername(), loot);
   room.bankUnclaimed(player);

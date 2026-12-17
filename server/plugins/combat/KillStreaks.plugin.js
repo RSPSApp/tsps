@@ -1,4 +1,3 @@
-const { PlayerDeathTask } = require("../../src/main/typescript/elvarg/game/task/impl/PlayerDeath");
 const { Flag } = require("../../src/main/typescript/elvarg/game/model/Flag");
 const { Wilderness } = require("../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
 const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
@@ -123,9 +122,8 @@ function sayKillDeathRatio({ player }) {
   return true;
 }
 
-/** Any player, a bot included: a bot's kills and deaths follow the player rules (the repeat-kill guard applies to all). */
 function isEligibleKillstreakPlayer(player) {
-  return player?.isPlayer?.() === true;
+  return player?.isPlayer?.() === true && player?.isPlayerBot?.() !== true;
 }
 
 function resolveColorTier(killstreak) {
@@ -219,6 +217,16 @@ function formatThresholdAnnouncement(player, tier, streak) {
   return `@red@[Killstreak] @whi@${username} has reached ${tier.messageColorTag}${tier.label}@whi@ status with ${streak} kills in a row!`;
 }
 
+function shouldIncrementForBotKill(killer, victim) {
+  return (
+    isEligibleKillstreakPlayer(killer) &&
+    victim?.isPlayerBot?.() === true &&
+    killer !== victim &&
+    Wilderness.isIn?.(killer) === true &&
+    Wilderness.isIn?.(victim) === true
+  );
+}
+
 function updatePvpInterface(player) {
   if (!isEligibleKillstreakPlayer(player)) {
     return;
@@ -237,29 +245,16 @@ function persistKillstreak(player) {
   pluginApi.emitCustomEvent("pvp:stats-changed", { player });
 }
 
-/**
- * Who a kill was on, for the repeat-kill guard: a player's host address, so alts on one connection count as one target. Every
- * bot shares the host "bot" (Spawn.Bots.js), so a bot is keyed by its account: two bots are two targets, and the same bot twice
- * is one.
- */
-function guardKey(player) {
-  if (player?.isPlayerBot?.() === true) {
-    const username = player.getUsername?.();
-    return username ? `bot:${String(username).toLowerCase()}` : undefined;
-  }
-  return player?.getHostAddress?.() || undefined;
-}
-
 function trackRecentKill(killer, victim) {
-  const victimKey = guardKey(victim);
-  if (!killer || !victimKey) {
+  const victimHost = victim?.getHostAddress?.();
+  if (!killer || !victimHost) {
     return;
   }
   const kills = recentKills(killer);
   if (kills.length >= RECENT_KILL_TARGET_LIMIT) {
     kills.shift();
   }
-  kills.push(victimKey);
+  kills.push(victimHost);
 }
 
 function shouldRewardPlayerKill(killer, victim) {
@@ -267,13 +262,13 @@ function shouldRewardPlayerKill(killer, victim) {
     return false;
   }
 
-  const killerKey = guardKey(killer);
-  const victimKey = guardKey(victim);
-  if (killerKey && victimKey && killerKey === victimKey) {
+  const killerHost = killer.getHostAddress?.();
+  const victimHost = victim.getHostAddress?.();
+  if (killerHost && victimHost && killerHost === victimHost) {
     return false;
   }
 
-  if (victimKey && recentKills(killer).includes(victimKey)) {
+  if (victimHost && recentKills(killer).includes(victimHost)) {
     return false;
   }
 
@@ -411,7 +406,6 @@ function awardKillstreakScaledReward(killer, victim, streak, options = {}) {
     return;
   }
 
-  if (!PlayerDeathTask.allowsLoot(victim, killer, ItemIdentifiers.BLOOD_MONEY)) return;
   awardBloodMoney(killer, victim, totalReward);
   const sender = killer.getPacketSender?.();
   if (!sender) {
@@ -492,7 +486,9 @@ function playerDefeated({ killer, victim }) {
   const eligibility = { killer, victim, allow: true };
   pluginApi.emitCustomEvent("pvp:count-stats", eligibility);
   if (eligibility.allow === false) return;
+  const botKill = shouldIncrementForBotKill(killer, victim);
   const playerKill = isEligiblePlayerKill(killer, victim);
+  if (botKill) applyKillstreakProgressAndAnnouncements(killer);
   handleVictimDefeat(victim, { countDeath: playerKill });
   if (playerKill) handlePlayerKill(killer, victim);
 }

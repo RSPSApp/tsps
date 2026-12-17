@@ -207,34 +207,3 @@ test("the policy check tells the dying player nothing, even when an area would m
   assert.deepEqual(told, []);
   assert.equal(player.getPacketSender(), sender, "the real sender is back afterwards");
 });
-
-// Wiki: Skull (status) 15409474: with PK Skull Prevention off, attacks that hit several targets do
-// hit players who have not attacked yet. The check used to answer every read of the dying player's
-// sender with itself, so the setting's varbit looked on for everyone and such players were skipped.
-test("the policy check reads the dying player's own settings: with PK Skull Prevention off the fire reaches a player who never attacked them", () => {
-  const SkullPrevention = require("../plugins/combat/SkullPrevention.plugin");
-  const SKULL_PREVENTION_VARBIT = 13131;
-  const hooks = [];
-  SkullPrevention.register({ core, onCanAttack: (hook) => hooks.push(hook) });
-  stub(core.CombatFactory, "wouldSkull", () => true);
-  stub(core.CombatFactory, "canAttackByPolicy", (attacker, target) => {
-    const event = { attacker, target, allow: null };
-    for (const hook of hooks) hook(event);
-    return event.allow === false ? core.CanAttackResponse.CANT_ATTACK_IN_AREA : core.CanAttackResponse.CAN_ATTACK;
-  });
-  for (const [setting, hits] of [[0, 1], [1, 0]]) {
-    const player = dyingPlayer();
-    const told = [];
-    player.getPacketSender = () => ({
-      getVarbit: (id) => (id === SKULL_PREVENTION_VARBIT ? setting : 0),
-      sendMessage: (text) => told.push(text),
-    });
-    const bystander = fakeMobile("Bystander", 3201, 3200, { npc: false });
-    world.players = [player, bystander];
-    submitted.length = 0;
-    die(player);
-    submitted[0].execute();
-    assert.equal(bystander.hits.length, hits, `PK Skull Prevention ${setting ? "on" : "off"}`);
-    assert.deepEqual(told, [], "still nothing is said to the dying player");
-  }
-});

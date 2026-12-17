@@ -1,21 +1,18 @@
 /**
  * The Enchanting Chamber (Wiki: Mage_Training_Arena/Enchanting_Chamber, Hole_(Enchanting_Chamber),
  * Dragonstone_(Mage_Training_Arena), Cube_Pile and the other piles, Enchantment_Guardian):
- * - Magic 7 (Lvl-1 Enchant) to go in, without clue scrolls or caskets;
+ * - Magic 7 (Lvl-1 Enchant) to go in;
  * - the piles give their shape (1 in 32 a dragonstone instead); six dragonstones also lie about the
  *   room (the world's ground items);
  * - any Lvl-1 to Lvl-7 Enchant turns a shape or dragonstone into an orb, with the spell's own
  *   runes and XP: Enchantment Pizazz Points equal to the spell's level, doubled on every 10th
- *   shape, +2 for the bonus shape (after doubling, "You get 2 bonus points!"), and twice the level
- *   for a dragonstone; an orb can't be enchanted again;
+ *   shape, +2 for the bonus shape (after doubling), and twice the level for a dragonstone;
  * - the bonus shape changes every 24 seconds, announced by the guardian and shown on the
  *   overlay;
  * - the hole takes the orbs: 20 Magic XP each, and every 20 earn 3 blood, death or cosmic runes,
- *   given on leaving with the trip's summary in a message box;
- * - the room's shapes, orbs and dragonstones never leave it - by the exit or death, without a word
- *   (rsprox 1757); logging out keeps them and the trip so far (since 8 May 2024); teleports out
- *   are refused (Wiki).
- * Messages and sounds: rsprox 1757 (rev 227), see the data's messages.
+ *   given on leaving;
+ * - the room's shapes, orbs and dragonstones never leave it - by the exit, a teleport or death;
+ *   logging out keeps them and the orbs counted so far (since 8 May 2024).
  */
 const Common = require("./Common.MageTrainingArena");
 
@@ -24,8 +21,6 @@ const MAGIC_TAB = 6;
 const ENCHANTED_ATTRIBUTE = "mage-training-arena:shapes-enchanted";
 /** Orbs deposited this visit, towards the runes given on leaving (kept over a logout). */
 const ORBS_ATTRIBUTE = "mage-training-arena:orbs-deposited";
-/** Points earned this visit, for the leaving summary (kept over a logout). */
-const TRIP_POINTS_ATTRIBUTE = "mage-training-arena:enchantment-trip-points";
 const SHAPES = ["cube", "cylinder", "pentamid", "icosahedron"];
 const PILE_SHAPE = { cubePile: "cube", cylinderPile: "cylinder", icosahedronPile: "icosahedron", pentamidPile: "pentamid" };
 const BONUS_COMPONENT = { cube: "bonusCube", cylinder: "bonusCylinder", pentamid: "bonusPentamid", icosahedron: "bonusIcosahedron" };
@@ -106,12 +101,11 @@ function takeFromPile({ player, objectId }, random = Math.random) {
   if (!key) return false;
   const inventory = player.getInventory();
   if (inventory.getFreeSlots() === 0) {
-    Common.spam(player, Common.message("pileFull"));
+    player.sendMessage(Common.message("inventoryFull"));
     return true;
   }
   const { items } = Common.ids;
   inventory.adds(random() < 1 / Common.data.enchant.dragonstoneChance ? items.dragonstone : items[PILE_SHAPE[key]], 1);
-  player.getPacketSender().sendSoundEffect(Common.data.enchant.pickSound, 1, 0, 255);
   return true;
 }
 
@@ -132,16 +126,10 @@ function enchantShape(event) {
   const { items } = Common.ids;
   const shape = shapeOf(itemId);
   const dragonstone = itemId === items.dragonstone;
-  const orb = itemId === items.orb;
-  if ((!shape && !dragonstone && !orb) || !inChamber(player.getLocation())) return;
+  if ((!shape && !dragonstone) || !inChamber(player.getLocation())) return;
   const spellLevel = Common.data.enchant.spells[spellName];
   if (!spellLevel) return;
   event.handled = true;
-  if (orb) {
-    // rsprox 1757 t18101: an enchant on an orb, no runes or XP spent.
-    Common.spam(player, Common.message("orbsUnconvertible"));
-    return;
-  }
   const inventory = player.getInventory();
   if (inventory.getItems()[slot]?.getId() !== itemId || !spell.canCast(player, true)) return;
   const { core } = Common;
@@ -156,15 +144,7 @@ function enchantShape(event) {
     count = (Number(player.getAttribute(ENCHANTED_ATTRIBUTE)) || 0) + 1;
     player.setAttribute(ENCHANTED_ATTRIBUTE, count);
   }
-  // The bonus shape's 2 go in on their own, as live names them (rsprox 1757 t18177: "You get 16
-  // bonus points!" on a Leagues V world, whose points are 8 times).
-  let gained = Common.awardPoints(player, "enchantment", enchantPoints(spellLevel, { dragonstone, count, bonus: false }));
-  if (!dragonstone && shape === chamber.bonus) {
-    const bonus = Common.awardPoints(player, "enchantment", Common.data.enchant.bonus);
-    if (bonus > 0) Common.spam(player, Common.message("bonusPoints", { points: Common.formatNumber(bonus) }));
-    gained += bonus;
-  }
-  player.setAttribute(TRIP_POINTS_ATTRIBUTE, (Number(player.getAttribute(TRIP_POINTS_ATTRIBUTE)) || 0) + gained);
+  Common.awardPoints(player, "enchantment", enchantPoints(spellLevel, { dragonstone, count, bonus: shape === chamber.bonus }));
   updateOverlay(player);
   // toplevel_sidebutton_switch, as accepted jewellery enchant clicks outside the arena.
   player.getPacketSender().sendClientScript(SIDE_BUTTON_SWITCH_SCRIPT, MAGIC_TAB);
@@ -172,10 +152,6 @@ function enchantShape(event) {
 
 // --- The hole
 
-/**
- * The hole takes every orb with its sound, and no line of its own; the deposit that reaches 20
- * orbs (and each 20 after) says the runes are earned (rsprox 1757 t18159, t18236).
- */
 function deposit({ player, objectId }) {
   if (objectId !== Common.ids.locs.hole) return false;
   const { enchant } = Common.data;
@@ -183,13 +159,8 @@ function deposit({ player, objectId }) {
   if (orbs <= 0) return true;
   player.getInventory().deleteNumber(Common.ids.items.orb, orbs);
   player.getSkillManager().addExperiences(Common.core.Skill.MAGIC, orbs * enchant.orbXp);
-  const before = Number(player.getAttribute(ORBS_ATTRIBUTE)) || 0;
-  const after = Math.min(enchant.orbCap, before + orbs);
-  player.setAttribute(ORBS_ATTRIBUTE, after);
-  if (Math.floor(after / enchant.orbsPerReward) > Math.floor(before / enchant.orbsPerReward)) {
-    player.sendMessage(Common.message("orbsEnough"));
-  }
-  player.getPacketSender().sendSoundEffect(enchant.depositSound, 1, 0, 255);
+  player.setAttribute(ORBS_ATTRIBUTE, Math.min(enchant.orbCap, (Number(player.getAttribute(ORBS_ATTRIBUTE)) || 0) + orbs));
+  player.sendMessage(Common.message("orbsDeposited", { count: orbs, s: orbs === 1 ? "" : "s" }));
   return true;
 }
 
@@ -201,30 +172,19 @@ function payRunes(player, random = Math.random) {
   const rewards = Math.floor(orbs / enchant.orbsPerReward);
   const given = {};
   for (let i = 0; i < rewards; i++) {
-    const rune = enchant.rewardRuneTypes[Math.floor(random() * enchant.rewardRuneTypes.length)];
+    const rune = ["blood", "death", "cosmic"][Math.floor(random() * 3)];
     given[rune] = (given[rune] ?? 0) + enchant.rewardRunes;
   }
-  // No room: they go on the floor rather than vanishing.
-  Common.giveRunes(player, given);
-  return { orbs, given };
-}
-
-/** The leaving summary's text, or null when the trip neither earned points nor deposited orbs. */
-function tripSummary(orbs, points, given) {
-  if (orbs <= 0 && points <= 0) return null;
-  const text = Common.message("enchantingTrip", { orbs: Common.formatNumber(orbs), points: Common.formatNumber(points) });
-  const runes = Common.runeList(given, Common.data.enchant.rewardRuneTypes);
-  return runes ? `${text}<br>${Common.message("enchantingTripRunes", { runes })}` : text;
-}
-
-/** Leaving: the runes, then the trip's summary in a message box (rsprox 1757 t18251). */
-function settle(player, random = Math.random) {
-  const points = Number(player.getAttribute(TRIP_POINTS_ATTRIBUTE)) || 0;
-  player.setAttribute(TRIP_POINTS_ATTRIBUTE, 0);
-  const { orbs, given } = payRunes(player, random);
-  const text = tripSummary(orbs, points, given);
-  if (text) Common.mesbox(player, text);
-  return text;
+  const { Item, ItemOnGroundManager } = Common.core;
+  for (const [rune, amount] of Object.entries(given)) {
+    const id = Common.ids.items[rune];
+    const inventory = player.getInventory();
+    // No room: they go on the floor rather than vanishing.
+    if (inventory.contains(id) || inventory.getFreeSlots() > 0) inventory.adds(id, amount);
+    else ItemOnGroundManager.registerLocation(player, new Item(id, amount), player.getLocation().clone());
+    player.sendMessage(Common.message("runesForOrbs", { amount, rune: `${rune} runes` }));
+  }
+  return given;
 }
 
 /** The room's items stay in the room. */
@@ -255,11 +215,6 @@ function defineArea() {
       return "Enchanting Chamber";
     }
 
-    /** Wiki: teleporting out of the arena's rooms is not allowed. */
-    canTeleport() {
-      return false;
-    }
-
     postEnter(mobile) {
       if (!mobile?.isPlayer?.()) return;
       sendOverlay(mobile.getAsPlayer());
@@ -272,8 +227,8 @@ function defineArea() {
       Common.closeOverlay(player);
       if (logout) return;
       // The room's items first: the runes may need the space they took.
-      removeRoomItems(player);
-      settle(player);
+      if (removeRoomItems(player) > 0) player.sendMessage(Common.message("itemsTaken"));
+      payRunes(player);
     }
   };
 }
@@ -281,7 +236,6 @@ function defineArea() {
 function attach(api) {
   api.persistAttribute(ENCHANTED_ATTRIBUTE, 0);
   api.persistAttribute(ORBS_ATTRIBUTE, 0);
-  api.persistAttribute(TRIP_POINTS_ATTRIBUTE, 0);
   chamber.area = new (defineArea())();
   Common.registerRoom("enchanting", chamber.area);
   api.onObjectInteraction("Cube Pile", { "Take-from": takeFromPile });
@@ -293,6 +247,6 @@ function attach(api) {
 }
 
 module.exports = {
-  attach, chamber, inChamber, shapeOf, takeFromPile, enchantPoints, enchantShape, deposit, payRunes, tripSummary, settle,
-  removeRoomItems, rotateBonus, updateOverlay, defineArea, SHAPES, ENCHANTED_ATTRIBUTE, ORBS_ATTRIBUTE, TRIP_POINTS_ATTRIBUTE,
+  attach, chamber, inChamber, shapeOf, takeFromPile, enchantPoints, enchantShape, deposit, payRunes,
+  removeRoomItems, rotateBonus, updateOverlay, defineArea, SHAPES, ENCHANTED_ATTRIBUTE, ORBS_ATTRIBUTE,
 };

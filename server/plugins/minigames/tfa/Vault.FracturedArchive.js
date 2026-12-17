@@ -15,16 +15,8 @@
  *   4126,5796 about 15 ticks after the party arrives.
  * - The loot itself was never seen. It follows the Wiki's chest table (data
  *   fractured-archive.json): three standard rolls (1/51 for five times as much) when no unique,
- *   and tertiaries. Jagex published the rates on 3 November 2026 (Update 15396686) and on
- *   11 November raised the fragments' rate and the amount of ascension shards (Update 15399840).
- * - The party rolls once for a unique, at a fixed rate for its size (Wiki, The Fractured Archive
- *   15434770). On OSRS each player's contribution decides whose it is, and deaths lower it.
- *   Estimate: here every player has the same chance, as the raid counts no contribution.
- *   Ours: a party that changed size rolls for the smallest it had in a challenge (smallestSize),
- *   so nobody who was logged out for the fights raises the chance. No source covers that.
- * - Ours: a member logged out as the party arrives has their loot rolled when they come back
- *   (no unique), or at their next login, into the bank, if the raid has ended by then.
- * Estimates: the unique chest's tile, a player
+ *   and tertiaries.
+ * Estimates: the unique chance and weights, the unique chest's tile, a player
  * opening only their own chest, the chest's item options (as the Tombs of Amascut's), and
  * leftovers going to the bank when a player leaves (the Wiki says the lobby's Loot Wheelbarrow
  * keeps them).
@@ -69,33 +61,17 @@ class VaultRoom extends Raid.Room {
       const chest = this.spawn(named("npc", `tfa_rewards_chest_vault_${slot + 1}_closed`), { x, y, z: 2 }, { scripted: true });
       if (chest) this.chests.set(slot, { npc: chest, open: false });
     });
-    /** Who has had their loot rolled, by username: each member of the party once, whether they claim it or not. */
-    this.rolled = new Set();
-    const chance = 1 / this.scaled(LOOT.uniqueOneIn, this.raid.smallestSize ?? this.size);
-    const lucky = Math.random() < chance ? Shared.randomOf(this.raid.players) : null;
-    for (const player of this.raid.players) this.rollFor(player, player === lucky);
+    for (const player of this.raid.players) this.loot.set(player.getUsername(), toEntries(rollLoot()));
     if ([...this.loot.values()].some((loot) => loot.unique)) {
       this.uniqueChest = this.spawn(named("npc", "tfa_unique_chest_vault_closed"), LAYOUT.unique, { scripted: true });
     }
     this.later(RIFT_AFTER, () => this.spawn(named("npc", "tfa_vault_exit_small"), LAYOUT.rift, { scripted: true, fadeIn: 90 }));
   }
 
-  /**
-   * A member's loot, rolled once. A member who was logged out when the party got here has theirs
-   * rolled as they come back (the unique was decided among those present, as before).
-   */
-  rollFor(player, getsUnique = false) {
-    const name = player.getUsername();
-    if (this.rolled.has(name) || this.raid.slotOf(player) < 0) return;
-    this.rolled.add(name);
-    this.loot.set(name, toEntries(rollLoot(player, getsUnique)));
-  }
-
   onArrive(player) {
-    this.rollFor(player);
     const slot = this.raid.slotOf(player);
     player.getPacketSender().sendVarbit(named("varbit", "tfa_vault_own_chest"), slot + 1);
-    sendClaimable(player, this.loot.has(player.getUsername()));
+    player.getPacketSender().sendVarbit(named("varbit", "tfa_has_claimable_loot"), this.loot.has(player.getUsername()) ? 1 : 0);
   }
 
   /** Open: their own chest opens into a Rift (captured); someone else's is left alone (estimate). */
@@ -147,7 +123,7 @@ class VaultRoom extends Raid.Room {
     player.getPacketSender().sendInventory(CHEST_INV, CHEST_SLOTS, shown.map(({ id, amount }) => ({ id, amount })));
     if (loot.entries.length === 0) {
       this.loot.delete(player.getUsername());
-      sendClaimable(player);
+      player.getPacketSender().sendVarbit(named("varbit", "tfa_has_claimable_loot"), 0);
     }
   }
 
@@ -191,23 +167,9 @@ class VaultRoom extends Raid.Room {
     this.raid.leaveFinished(player);
   }
 
-  /** A member who logs out, drops or abandons, in the vault or in a room behind it, has their unclaimed loot banked. */
-  onPlayerGone(player) {
+  /** Logging out (or dropping) in the vault banks their unclaimed loot before the save. */
+  onPlayerLogout(player) {
     this.bankUnclaimed(player);
-  }
-
-  /**
-   * The raid ends with the vault reached: a member still logged out has their loot owed, rolled and
-   * banked when they next log in (OWED_ATTRIBUTE), as nobody is left for them to come back to.
-   */
-  destroy() {
-    if (!this.destroyed && this.rolled) {
-      for (const name of this.raid.away?.keys() ?? []) {
-        const member = this.raid.roster.find((other) => other.getUsername() === name);
-        if (member && !this.rolled.has(name)) owe(member);
-      }
-    }
-    super.destroy();
   }
 
   bankUnclaimed(player) {
@@ -232,56 +194,23 @@ function weightedPick(rows, weightAt) {
   return rows[rows.length - 1];
 }
 
-const oneIn = (chance) => Math.random() < 1 / chance;
-
-/** Carried, worn, banked or waiting among the unclaimed rewards. */
-function owns(player, id) {
-  return [player.getInventory(), player.getEquipment(), ...player.getBanks()].some((container) => container?.getAmount(id) > 0)
-    || held(player).some((entry) => entry.id === id);
-}
-
-/** Whether the player has this elemental fragment, or has broken one ("elemental-spells:fragment-absorbed"). */
-function hasFragment(player, id) {
-  if (owns(player, id)) return true;
-  const request = { player, itemId: id, absorbed: false };
-  Shared.api().emitCustomEvent("elemental-spells:fragment-absorbed", request);
-  return request.absorbed;
-}
-
-/** The elite clue, the folio and one fragment. Neither a second folio nor a second fragment of an element drops. */
-function rollTertiaries(player) {
-  const { ItemIdentifiers } = Shared.core();
-  const items = [];
-  const [clue, clueChance] = LOOT.clue;
-  if (oneIn(clueChance)) items.push([clue, 1]);
-  const [folio, folioChance] = LOOT.folio;
-  if (oneIn(folioChance) && ![ItemIdentifiers.ARCHIVISTS_FOLIO_INERT_, ItemIdentifiers.ARCHIVISTS_FOLIO].some((id) => owns(player, id))) {
-    items.push([folio, 1]);
-  }
-  if (oneIn(LOOT.fragments.oneIn)) {
-    const missing = LOOT.fragments.items.filter((name) => !hasFragment(player, itemId(name)));
-    if (missing.length > 0) items.push([Shared.randomOf(missing), 1]);
-  }
-  return items;
-}
-
-/** One player's loot: the party's unique if it is theirs, or three standard rolls; then the tertiaries and the pet. */
-function rollLoot(player, getsUnique = false) {
+/** One player's loot: a unique, or three standard rolls; then the tertiaries and the pet. */
+function rollLoot() {
   const items = [];
   let unique = null;
-  if (getsUnique) {
+  if (Math.random() < LOOT.uniqueChance) {
     unique = weightedPick(LOOT.uniques, 1)[0];
     items.push([unique, 1]);
   } else {
     for (let i = 0; i < LOOT.rolls; i++) {
       const [name, min, max] = weightedPick(LOOT.standard, 3);
-      const bonus = oneIn(LOOT.bonusChance) ? LOOT.bonusFactor : 1;
+      const bonus = Math.random() < 1 / LOOT.bonusChance ? LOOT.bonusFactor : 1;
       items.push([name, Shared.random(min, max) * bonus]);
     }
   }
-  items.push(...rollTertiaries(player));
-  const [pet, petChance] = LOOT.pet;
-  return { unique, items, pet: oneIn(petChance) ? pet : null };
+  for (const [name, oneIn] of LOOT.tertiary) if (Math.random() < 1 / oneIn) items.push([name, 1]);
+  const [pet, petOneIn] = LOOT.pet;
+  return { unique, items, pet: Math.random() < 1 / petOneIn ? pet : null };
 }
 
 /** An item by its gameval name (or an ItemIdentifiers constant, for the elite clue). */
@@ -369,7 +298,6 @@ function deliver(player, entries) {
     if (left > 0) kept.push({ id: entry.id, amount: left });
   }
   player.setAttribute(HELD_ATTRIBUTE, kept.length > 0 ? kept : null);
-  sendClaimable(player);
   return { kept, carried };
 }
 
@@ -386,36 +314,8 @@ function held(player) {
   return Array.isArray(value) ? value : [];
 }
 
-/** The lobby's Loot Wheelbarrow looks full while loot is owed: in the player's chest (`inChest`), or kept for want of space. */
-function sendClaimable(player, inChest = false) {
-  player.getPacketSender().sendVarbit(named("varbit", "tfa_has_claimable_loot"), inChest || held(player).length > 0 ? 1 : 0);
-}
-
-/** Saved on a member logged out when the raid ended past Ocellus: their loot, still to be rolled. */
-const OWED_ATTRIBUTE = "tfa:unclaimed-owed";
-
-/** Marks an offline member's save as owed loot. */
-function owe(member) {
-  const persistence = Shared.core().GameConstants?.PLAYER_PERSISTENCE;
-  if (!persistence) return;
-  const name = member.getUsername();
-  const update = (save) => {
-    save.attributes = { ...(save.attributes ?? {}), [OWED_ATTRIBUTE]: true };
-  };
-  Promise.resolve()
-    .then(() => persistence.updateOffline(name, update, "tfa-owed-loot", member.getProfile()))
-    .catch((error) => console.warn(`[fractured-archive] could not keep ${name}'s vault loot`, error));
-}
-
-/** Each login rolls loot owed from a vault the member missed, then tries the held rewards again. */
+/** Each login tries the held rewards again. */
 function deliverHeld({ player }) {
-  if (player.getAttribute(OWED_ATTRIBUTE)) {
-    player.setAttribute(OWED_ATTRIBUTE, null);
-    const loot = toEntries(rollLoot(player));
-    logLoot(player, loot);
-    player.sendMessage(deliveredMessage(deliver(player, [...held(player), ...loot.entries])));
-    return;
-  }
   if (held(player).length === 0) return;
   const result = deliver(player, held(player));
   player.sendMessage(result.kept.length > 0
@@ -526,8 +426,7 @@ module.exports = function registerVault(api) {
   api.onObjectInteraction("Merit scroll", { Read: readMerits });
   api.onInterfaceActionClick(chestClick);
   api.persistAttribute(HELD_ATTRIBUTE, null);
-  api.persistAttribute(OWED_ATTRIBUTE, null);
   api.onPlayerLogin(deliverHeld);
 };
 
-Object.assign(module.exports, { VaultRoom, LAYOUT, rollLoot, toEntries, awardPet, logLoot, HELD_ATTRIBUTE, OWED_ATTRIBUTE, deliverHeld });
+Object.assign(module.exports, { VaultRoom, LAYOUT, rollLoot, toEntries, awardPet, logLoot, HELD_ATTRIBUTE, deliverHeld });

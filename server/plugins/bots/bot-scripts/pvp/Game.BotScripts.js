@@ -1,7 +1,7 @@
 "use strict";
 
 // The PvP engine's one line to the game: the player SDK's server facts and actions (sdk,
-// plugins/player-sdk/Queries.PlayerSdk.js), bound once by the pvp_fighter script. Every module of the
+// plugins/player-sdk/Server.PlayerSdk.js), bound once by the pvp_fighter script. Every module of the
 // engine asks `server()`; none requires the game or the bots runtime, only the SDK.
 
 const { turnView } = require("../../../player-sdk/Handles.PlayerSdk");
@@ -11,8 +11,7 @@ let bound = null;
 
 /** Binds the server the engine asks (tests bind their own). */
 function bindServer(server) {
-  // A test's fake is flat (every name on one object): it stands for each group.
-  bound = server && !(server.read && server.queries) ? { read: server, queries: server, write: server, actions: server } : server;
+  bound = server;
 }
 
 /**

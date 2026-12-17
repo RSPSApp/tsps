@@ -16,10 +16,6 @@
  * berries and 5 coins.
  *
  * A strength potion made here feeds the Varrock diary task through STRENGTH_POTION_MADE_EVENT.
- *
- * "Have you got any good potions to give away?" gets a potion (the spot cream) "roughly half the time" (Wiki,
- * Potion (Apothecary) 15397093). The Wiki's transcript has only the refusal. Not from OSRS: his two other lines,
- * and that he rolls before he looks for a potion in the inventory, are Lost City's (apothecary.rs2).
  */
 const INTERFACE = "apothecary_potions";
 const SIDEBUTTON_SWITCH_SCRIPT = 915;
@@ -38,12 +34,6 @@ const MISSING_MESSAGE = "You haven't got the required items.";
 const STRENGTH_POTION_MADE_EVENT = "apothecary:strength-potion-made";
 /** The conversations' action for "Can you make potions for me?" (a shop name in the export). */
 const DIALOGUE_TARGET = "Apothecary's Potions";
-const PAGE = "Apothecary";
-const POTION = 195;
-const POTION_CHANCE = 0.5;
-const NO_CHARITY = "Sorry, charity is not my strong point. Do you need anything else?";
-const GIVES_POTION = "Ok then. Try this potion.";
-const HAS_POTION = "Only that spot cream. Hope you enjoy it.";
 const OP_AMOUNTS = { 1: 1, 2: 5 };
 const OP_X = 3;
 const OP_ALL = 4;
@@ -194,22 +184,6 @@ function dialogueOpen(event) {
   })());
 }
 
-/**
- * The transcript's refusal, turned into the potion half the time. His first menu follows either way (ours: it
- * follows every other answer of his).
- */
-function freePotion(event) {
-  if (event.playing?.page !== PAGE || event.text !== NO_CHARITY || Math.random() >= POTION_CHANCE) return;
-  const inventory = event.player.getInventory();
-  if (inventory.getAmount(POTION) > 0) {
-    event.text = HAS_POTION;
-    return;
-  }
-  event.text = GIVES_POTION;
-  // Ours: with a full inventory it lands under the player, so the roll is not lost.
-  event.before = () => inventory.forceAdd(event.player, new core.Item(POTION, 1));
-}
-
 function start(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
@@ -217,12 +191,11 @@ function start(pluginApi) {
 
 module.exports = {
   name: "Apothecary",
-  description: "Gives the Varrock Apothecary's Potions interface: strength, energy and antipoison potions made from the player's own ingredients, feeding the Varrock diary. Half the time he gives a free potion to a player who asks.",
+  description: "Gives the Varrock Apothecary's Potions interface: strength, energy and antipoison potions made from the player's own ingredients, feeding the Varrock diary.",
   register(pluginApi) {
     start(pluginApi);
     pluginApi.onNpcInteraction("Apothecary", { Potions: potionsOption });
     pluginApi.onCustomEvent("npc-dialogue:action", dialogueOpen);
-    pluginApi.onCustomEvent("npc-dialogue:line", freePotion);
     for (const potion of POTIONS) pluginApi.onInterfaceActionButton(component(potion.key), buy.bind(null, potion));
   },
   _test: {

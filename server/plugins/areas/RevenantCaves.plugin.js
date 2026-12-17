@@ -10,7 +10,7 @@
  *   the entrances.
  * - The Revenant cave teleport scroll: "Teleport" to an entrance (its sub-options, or the one
  *   chosen with "Config" on a left-click).
- * - Singles-plus combat inside (docs/single-combat.md).
+ * - Singles-plus indicator (varbit 5961) while inside.
  * - The caves are Wilderness: an actor holds one area, so the caves' area runs the Wilderness
  *   plugin's own rules ("wilderness:rules") first - PvP attacks, the overlay, teleport limits.
  */
@@ -27,6 +27,7 @@ const MAX_FEE = 2_147_483_647;
 const FEE_CONFIG = "RevenantCaves:entryFee";
 
 const BUSY_VARBIT = 12393;
+const SINGLES_PLUS_VARBIT = 5961;
 const SCROLL_LOCATION_VARBIT = 20096;
 const CREVICE_WARNING_VARBIT = 6506;
 
@@ -351,7 +352,6 @@ function onDeath({ player, killer }) {
   if (!byPlayer) return;
   if (inside) player.sendMessage("You died to another player in the Revenant Cave, you've lost your entry fee.");
   // An Ironman killer takes no other player's loot: the fee drops for the victim (PlayerDeathTask.lootOwner).
-  if (!core.PlayerDeathTask.allowsLoot(player, killer, COINS)) return;
   const owner = core.PlayerDeathTask.lootOwner(player, killer.getAsPlayer?.() ?? killer);
   core.ItemOnGroundManager.registerLocation(owner, new core.Item(COINS, fee), location.clone());
 }
@@ -380,14 +380,12 @@ function createCavesArea() {
 
     postEnter(mobile) {
       rules()?.postEnter(mobile);
+      if (mobile.isPlayer()) mobile.getAsPlayer().getPacketSender().sendVarbit(SINGLES_PLUS_VARBIT, 1);
     }
 
     postLeave(mobile, logout) {
       rules()?.postLeave(mobile, logout);
-    }
-
-    isSinglesPlus() {
-      return true;
+      if (mobile.isPlayer()) mobile.getAsPlayer().getPacketSender().sendVarbit(SINGLES_PLUS_VARBIT, 0);
     }
 
     canAttack(attacker, target, method) {

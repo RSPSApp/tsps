@@ -620,35 +620,6 @@ test('the dodgy necklace prevents a stun and uses a charge; the tenth crumbles i
     assert.equal(log.at(-1), 'Your dodgy necklace protects you. It then crumbles to dust.');
 });
 
-test('the dodgy necklace breaks from the inventory only, after asking, and the next one starts with 10 charges (issue 8081)', () => {
-    const { breakDodgyNecklace } = Pickpocket._test;
-    const necklace = { getId: () => I.DODGY_NECKLACE };
-    const items = new Array(28).fill(null);
-    items[5] = necklace;
-    const chains = [];
-    const who = player({ attributes: { 'thieving.dodgy-necklace-charges': 3 } });
-    who.getInventory = () => ({ getItems: () => items, deleteAtSlot: (slot) => { items[slot] = null; } });
-    who.getDialogueManager = () => ({ startDialogues: (chain) => chains.push(chain) });
-    who.getPacketSender = () => ({ sendInterfaceRemoval() {} });
-    const entries = (chain) => [...chain.getDialogues().values()];
-    assert.equal(breakDodgyNecklace({ player: who, item: necklace, interfaceId: Equipment.INVENTORY_INTERFACE_ID }), false, 'worn: no Break');
-    assert.equal(chains.length, 0);
-    breakDodgyNecklace({ player: who, item: necklace, interfaceId: 149 });
-    const [question] = entries(chains[0]);
-    assert.equal(question.getTitle(), 'Status: 3 charges left.');
-    assert.deepEqual(question.getOptions(), ['Break the necklace.', 'Cancel.']);
-    question.execute(2);
-    assert.equal(items[5], necklace, 'Cancel keeps it');
-    question.execute(1);
-    assert.equal(items[5], null);
-    assert.equal(who.attrs.get('thieving.dodgy-necklace-charges'), 10);
-    assert.equal(entries(chains[1])[0].getText(), 'The necklace shatters. Your next dodgy necklace will start afresh from 10 charges.');
-    items[5] = necklace;
-    breakDodgyNecklace({ player: who, item: necklace, interfaceId: 149 });
-    assert.equal(entries(chains[2])[0].getText(), 'The necklace is fully charged. There would be no point in breaking it.');
-    assert.equal(items[5], necklace, 'a full necklace is kept');
-});
-
 test('gloves of silence wear out after 62 failed pickpockets', () => {
     const { wearOutGloves } = Pickpocket._test;
     const who = player({ worn: { [Equipment.HANDS_SLOT]: I.GLOVES_OF_SILENCE } });

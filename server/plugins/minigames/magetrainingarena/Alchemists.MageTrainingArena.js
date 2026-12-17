@@ -1,28 +1,20 @@
 /**
  * The Alchemists' Playground (Wiki: Mage_Training_Arena/Alchemist's_Playground, Coin_Collector,
  * Alchemy_Guardian, Coins_(Mage_Training_Arena)):
- * - Low Level Alchemy (Magic 21) to go in; no coins, coin pouches, clue scrolls or caskets may be
- *   taken in;
+ * - Low Level Alchemy (Magic 21) to go in; no coins may be taken in;
  * - six cupboards hold boots, a kiteshield, a helm, an emerald, a longsword and nothing, always in
- *   that clockwise order, the order turning round the cupboards; Search takes one, Take-5 five,
- *   each "You found:" in the chat;
+ *   that clockwise order, the order turning round the cupboards; Search takes one, Take-5 five;
  * - every 60 seconds the items move and each takes one of the values 1, 5, 8, 15 and 30 coins,
  *   shown on the overlay; sometimes one is free to convert - its alchemy uses no runes;
  * - alching one gives that many of the arena's coins (low or high alchemy alike, with the
  *   spell's own XP); the Coin Collector takes them: 1 Alchemist Pizazz Point per 100 (the rest
- *   a chance of one more) and 2 Magic XP per coin, in a message box that counts the reward so far:
- *   the Wiki's 10 real coins per 100 deposited, counted over the trip and paid on leaving to the
- *   bank (the inventory for an Ultimate Ironman). rsprox 1757, a Leagues V world, promised a coin
- *   per 10 (57 for 572 coins, then 160 after 1,033 more), recorded as the difference;
+ *   a chance of one more), 10 real coins per 100 to the bank (the inventory for an Ultimate
+ *   Ironman) and 2 Magic XP per coin;
  * - both alchemies take 5 ticks here (Wiki), so a cast inside that is refused;
- * - leaving deposits the arena's coins first, then the room's items and coins are gone without a
- *   word and the reward is paid; logging out keeps them all (since 8 May 2024); teleports out are
- *   refused (Wiki).
+ * - leaving deposits the arena's coins first, then the room's items and coins are gone; logging
+ *   out keeps both (since 8 May 2024).
  */
 const Common = require("./Common.MageTrainingArena");
-
-/** The trip's coins paid in, kept over a logout: its reward is counted on them once, paid on leaving. */
-const COINS_DEPOSITED_ATTRIBUTE = "mage-training-arena:alchemist-coins-deposited";
 
 const playground = {
   area: null,
@@ -123,15 +115,10 @@ function takeFrom(player, objectId, many) {
   const inventory = player.getInventory();
   const amount = Math.min(many ? Common.data.alchemists.takeMany : 1, inventory.getFreeSlots());
   if (amount <= 0) {
-    Common.spam(player, Common.message("cupboardFull"));
+    player.sendMessage(Common.message("inventoryFull"));
     return true;
   }
-  const id = Common.ids.items[key];
-  const item = Common.core.ItemDefinition.forId(id)?.getName?.() ?? "";
-  for (let i = 0; i < amount; i++) {
-    inventory.adds(id, 1);
-    player.sendMessage(Common.message("found", { item }));
-  }
+  for (let i = 0; i < amount; i++) inventory.adds(Common.ids.items[key], 1);
   return true;
 }
 
@@ -181,11 +168,8 @@ function isUltimateIronman(player) {
   return query.mode === "ultimate";
 }
 
-/**
- * Pays in every arena coin carried; returns the points earned. The message box (rsprox 1757
- * t17820, t18048) gives the points and XP gained and the reward so far; leaving pays in silently.
- */
-function depositCoins(player, random = Math.random, box = true) {
+/** Pays in every arena coin carried; returns the points earned. */
+function depositCoins(player, random = Math.random) {
   const { alchemists } = Common.data;
   const { items } = Common.ids;
   const coins = player.getInventory().getAmount(items.arenaCoins);
@@ -194,58 +178,33 @@ function depositCoins(player, random = Math.random, box = true) {
   const whole = Math.floor(coins / alchemists.coinsPerPoint);
   const rest = coins % alchemists.coinsPerPoint;
   const points = whole + (random() < rest / alchemists.coinsPerPoint ? 1 : 0);
-  const gained = Common.awardPoints(player, "alchemist", points);
-  const xp = Common.gainMagicXp(player, coins * alchemists.depositXp);
-  const deposited = (Number(player.getAttribute(COINS_DEPOSITED_ATTRIBUTE)) || 0) + coins;
-  player.setAttribute(COINS_DEPOSITED_ATTRIBUTE, deposited);
-  const owed = rewardFor(deposited);
-  player.getPacketSender().sendSoundEffect(alchemists.depositSound, 1, 0, 255);
-  if (box) {
-    const { formatNumber } = Common;
-    Common.mesbox(player, Common.message("deposited", { coins: formatNumber(coins), points: formatNumber(gained), xp: formatNumber(xp), owed: formatNumber(owed) }));
-  }
+  Common.awardPoints(player, "alchemist", points);
+  player.getSkillManager().addExperiences(Common.core.Skill.MAGIC, coins * alchemists.depositXp);
+  const real = whole * alchemists.coinsBack;
+  if (real > 0) payCoins(player, real);
+  player.sendMessage(Common.message("deposited", { coins: coins.toLocaleString("en-GB"), cs: coins === 1 ? "" : "s", points, s: points === 1 ? "" : "s" }));
   if (inPlayground(player.getLocation())) updateOverlay(player);
   return points;
 }
 
 /**
- * The real coins a trip's deposits earn: the Wiki's 10 for each whole 100, counted over the trip.
- * rsprox 1757, a Leagues V world, promised a coin per 10 (57 for 572); the Wiki outranks it.
- */
-function rewardFor(deposited) {
-  const { coinsPerPoint, coinsBack } = Common.data.alchemists;
-  return Math.floor(deposited / coinsPerPoint) * coinsBack;
-}
-
-/** On leaving: the trip's real coins, and the line when the bank took them (rsprox 1757 t18062). */
-function payReward(player) {
-  const owed = rewardFor(Number(player.getAttribute(COINS_DEPOSITED_ATTRIBUTE)) || 0);
-  player.setAttribute(COINS_DEPOSITED_ATTRIBUTE, 0);
-  if (owed <= 0) return 0;
-  const banked = payCoins(player, owed);
-  if (banked > 0) player.sendMessage(Common.message("coinsAwarded", { coins: Common.formatNumber(banked) }));
-  return owed;
-}
-
-/**
  * The real coins: to the bank, or the inventory for an Ultimate Ironman (Wiki). What the bank
- * can't take goes to the pack, and what the pack can't take to the floor. Returns what the bank took.
+ * can't take goes to the pack, and what the pack can't take to the floor.
  */
 function payCoins(player, amount) {
   const { Bank, Item, ItemOnGroundManager } = Common.core;
   const coins = Common.ids.items.coins;
   let left = amount;
-  let banked = 0;
   if (!isUltimateIronman(player) && Bank && player.getBank) {
     const bank = player.getBank(Bank.getTabForItem(player, coins));
     const room = Math.min(left, Number(bank?.getAddableAmount?.(new Item(coins, left))) || 0);
     if (room > 0) {
       bank.add(new Item(coins, room));
       left -= room;
-      banked = room;
+      player.sendMessage(Common.message("coinsToBank", { coins: room.toLocaleString("en-GB") }));
     }
   }
-  if (left <= 0) return banked;
+  if (left <= 0) return;
   const inventory = player.getInventory();
   const carried = Math.min(left, Number(inventory.getAddableAmount?.(new Item(coins, left)) ?? left) || 0);
   if (carried > 0) {
@@ -253,7 +212,6 @@ function payCoins(player, amount) {
     left -= carried;
   }
   if (left > 0) ItemOnGroundManager.registerLocation(player, new Item(coins, left), player.getLocation().clone());
-  return banked;
 }
 
 function collector({ player, objectId }) {
@@ -277,17 +235,7 @@ function removeRoomItems(player) {
   return removed;
 }
 
-/** Coins and coin pouches can't be brought in (Wiki: Alchemist's_Playground, Mage_Training_Arena). */
-function carriesCoins(player) {
-  const inventory = player.getInventory();
-  if (inventory.contains(Common.ids.items.coins)) return true;
-  return (inventory.getItems?.() ?? []).some((item) => {
-    const id = item?.getId?.() ?? -1;
-    return id > 0 && Common.core.ItemDefinition.forId(id)?.getName?.() === "Coin pouch";
-  });
-}
-
-/** The Alchemists Teleport: Magic 21 (boostable), and no coins, coin pouches or clues (Wiki). */
+/** The Alchemists Teleport: Magic 21 (boostable), and no coins (Wiki). */
 function enter({ player, objectId }) {
   if (objectId !== Common.ids.locs.alchemistsPortal) return false;
   const { level, arrive } = Common.data.alchemists;
@@ -295,14 +243,11 @@ function enter({ player, objectId }) {
     player.sendMessage(Common.message("level", { level, room: "Alchemists' Playground" }));
     return true;
   }
-  if (carriesCoins(player)) {
+  if (player.getInventory().contains(Common.ids.items.coins)) {
     player.sendMessage(Common.message("noCoins"));
     return true;
   }
-  if (Common.refuseClues(player)) return true;
-  Common.warnIfCapped(player, "alchemist");
   player.moveTo(Common.toLocation(arrive));
-  player.sendMessage(Common.message("alchemistsEntered"));
   return true;
 }
 
@@ -320,11 +265,6 @@ function defineArea() {
       return "Alchemists' Playground";
     }
 
-    /** Wiki: teleporting out of the arena's rooms is not allowed. */
-    canTeleport() {
-      return false;
-    }
-
     postEnter(mobile) {
       if (!mobile?.isPlayer?.()) return;
       const player = mobile.getAsPlayer();
@@ -333,21 +273,19 @@ function defineArea() {
       updateOverlay(player);
     }
 
-    /** Coins are paid in on any way out but a logout (that keeps them, since 8 May 2024); then the items go and the reward is paid. */
+    /** Coins are paid in on any way out but a logout (that keeps them, since 8 May 2024); then the items go. */
     postLeave(mobile, logout) {
       if (!mobile?.isPlayer?.()) return;
       const player = mobile.getAsPlayer();
       Common.closeOverlay(player);
       if (logout) return;
-      depositCoins(player, Math.random, false);
-      removeRoomItems(player);
-      payReward(player);
+      depositCoins(player);
+      if (removeRoomItems(player) > 0) player.sendMessage(Common.message("itemsTaken"));
     }
   };
 }
 
 function attach(api) {
-  api.persistAttribute(COINS_DEPOSITED_ATTRIBUTE, 0);
   playground.area = new (defineArea())();
   Common.registerRoom("alchemists", playground.area);
   api.onObjectInteraction("Alchemists Teleport", { Enter: enter });
@@ -360,5 +298,5 @@ function attach(api) {
 
 module.exports = {
   attach, playground, inPlayground, cupboardItem, change, takeFrom, alchemyPolicy, runeBypass, alchemyCompleted,
-  depositCoins, payReward, payCoins, carriesCoins, removeRoomItems, enter, updateOverlay, defineArea, COINS_DEPOSITED_ATTRIBUTE,
+  depositCoins, removeRoomItems, enter, updateOverlay, defineArea,
 };

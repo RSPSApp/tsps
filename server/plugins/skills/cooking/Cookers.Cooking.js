@@ -737,19 +737,10 @@ function cookOne(player, session) {
     inventory.deleteAtSlot(rawSlot, 1);
     session.selected = null;
   }
-  // A raw cooked from a stack frees no slot, so a burn with a full inventory has nowhere to put the burnt item (it was
-  // deleted, raw and all). A food that spills (`spillCooked`) drops it to the floor below; any other puts the raw back,
-  // as a success with no room does.
-  if ((burnRequest.burn || cookable.alwaysBurns) && !cookable.spillCooked && typeof inventory.getAddableAmount === "function"
-    && inventory.getAddableAmount(new Item(session.cookable.burnt, 1)) === 0) {
-    inventory.addItem(rawRestore);
-    return;
-  }
   if (!burnRequest.burn && !cookable.alwaysBurns) {
     const output = new Item(cookable.cooked, cookedAmount(cookable));
     const noRoom = typeof inventory.getAddableAmount === "function" && inventory.getAddableAmount(output) === 0;
-    // Swamp paste and karambwanji with no room drop to the ground (`spillCooked`): a raw left in its stack frees no
-    // slot. Wiki (Karambwanji): fish "that do not fit in the inventory will automatically fall to the floor."
+    // Swamp paste with no room drops to the ground (`spillCooked`): raw paste left in its stack frees no slot.
     const spilled = noRoom && cookable.spillCooked;
     if (noRoom && !spilled) {
       inventory.addItem(rawRestore);
@@ -803,14 +794,7 @@ function cookOne(player, session) {
     player.getInventory().addItem(new Item(session.cookable.burnt, 1));
     countCook(player, false);
   } else {
-    // A food that spills drops its burnt item with no room too, as its cooked one does (karambwanji ashes: the Wiki
-    // names only the fish, so the ashes are inferred).
-    const burnt = new Item(session.cookable.burnt, 1);
-    if (cookable.spillCooked && typeof inventory.getAddableAmount === "function" && inventory.getAddableAmount(burnt) === 0) {
-      inventory.forceAdd(player, burnt);
-    } else {
-      inventory.addItem(burnt);
-    }
+    player.getInventory().addItem(new Item(session.cookable.burnt, 1));
     if (cookable.returnOnBurn && cookable.returnItem !== undefined) giveBack(player, cookable);
     // "cooking:burnt" { player, rawId, itemId }: the food burnt (a league's "Burn Some Food").
     Common.api.emitCustomEvent("cooking:burnt", { player, rawId: session.cookable.raw, itemId: session.cookable.burnt });

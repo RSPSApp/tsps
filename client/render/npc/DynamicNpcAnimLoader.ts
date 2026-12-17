@@ -604,7 +604,7 @@ export class DynamicNpcAnimLoader {
 
         const geometry = {
             vertices: new Uint8Array(sceneBuf.vertexBuf.byteArray()),
-            indices: sceneBuf.indices.slice(),
+            indices: new Int32Array(sceneBuf.indices),
         };
         prepareTriangleCorners(geometry, ACTOR_VERTEX_STRIDE);
         return geometry;

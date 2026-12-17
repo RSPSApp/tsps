@@ -156,39 +156,32 @@ test("deploys keep to the world's allowed bot activities", (t) => {
   assert.throws(() => deploy(undefined), /does not allow developer bots/);
   const startup = (source) => Host.deploy({ script: "no_such_script", at: { x: 3200, y: 3200, z: 0 }, source });
   assert.throws(() => startup("population"), /does not allow world bots/, "the startup population is the world's own");
-  assert.throws(() => startup("population:wilderness-pvp"), /does not allow world bots/);
+  assert.throws(() => startup("population:varrock-oaks"), /does not allow world bots/);
   allowed = ["world"];
-  assert.throws(() => startup("population:wilderness-pvp"), /No bot script/);
+  assert.throws(() => startup("population:varrock-oaks"), /No bot script/);
 });
 
 test("sandboxed code: player API only, no server, blocked calls refused, limits hold", { skip: !Sandbox.isAvailable() && "isolated-vm is not installed" }, async () => {
   const createSdk = ({ execution }) => ({
     sdk: {
-      read: {
-        getInventory: () => [{ slot: 0, name: "Logs" }],
-        findInventoryItem: (matcher) => (matcher instanceof RegExp && matcher.test("Logs") ? { slot: 0 } : null),
-      },
-      write: {},
-      queries: {},
-      actions: {
-        async waitForCondition(predicate) { for (let tick = 0; tick < 5; tick++) { if (predicate({ tick })) return { tick }; await new Promise((r) => setImmediate(r)); } return null; },
-        async waitForTicks() { await new Promise((r) => setTimeout(r, 5)); if (execution.signal.aborted) throw execution.signal.reason; },
-        async acceptTrade() { return { success: true }; },
-        async chopTree(target) { return { success: true, message: target }; },
-      },
+      getInventory: () => [{ slot: 0, name: "Logs" }],
+      findInventoryItem: (matcher) => (matcher instanceof RegExp && matcher.test("Logs") ? { slot: 0 } : null),
+      async waitForCondition(predicate) { for (let tick = 0; tick < 5; tick++) { if (predicate({ tick })) return { tick }; await new Promise((r) => setImmediate(r)); } return null; },
+      async waitForTicks() { await new Promise((r) => setTimeout(r, 5)); if (execution.signal.aborted) throw execution.signal.reason; },
     },
+    actions: { async acceptTrade() { return { success: true }; }, async chopTree(target) { return { success: true, message: target }; } },
   });
   const run = (code, extra = {}) => Runner.start({ username: `sandbox${Math.random()}`, createSdk, code, sandbox: true, ...extra }).done;
-  const good = await run('log("hi"); state.n = 1; return [await sdk.read.getInventory(), await sdk.read.findInventoryItem(/log/i), await sdk.actions.waitForCondition((s) => s.tick >= 2), (await sdk.actions.chopTree("Oak")).message, state.n];');
+  const good = await run('log("hi"); state.n = 1; return [await sdk.getInventory(), await sdk.findInventoryItem(/log/i), await sdk.waitForCondition((s) => s.tick >= 2), (await actions.chopTree("Oak")).message, state.n];');
   assert.equal(good.status, "finished", good.error);
   assert.deepEqual(good.result, [[{ slot: 0, name: "Logs" }], { slot: 0 }, { tick: 2 }, "Oak", 1]);
   assert.deepEqual(good.logs, ["hi"]);
   assert.equal(good.sandboxed, true);
   assert.equal((await run("return [typeof require, typeof process, typeof fetch, typeof setTimeout].join()")).result, "undefined,undefined,undefined,undefined");
-  assert.match((await run("return await sdk.actions.acceptTrade();", { sandboxBlocked: ["acceptTrade"] })).error, /not a function/);
+  assert.match((await run("return await actions.acceptTrade();", { sandboxBlocked: ["acceptTrade"] })).error, /not a function/);
   assert.match((await run("for (;;) {}")).error, /timed out/);
   assert.match((await run("const a = []; for (;;) a.push(new Array(1e6).fill(1));")).error, /memory/);
-  const endless = Runner.start({ username: "sandboxstop", createSdk, code: "for (;;) await sdk.actions.waitForTicks(1);", sandbox: true });
+  const endless = Runner.start({ username: "sandboxstop", createSdk, code: "for (;;) await sdk.waitForTicks(1);", sandbox: true });
   setTimeout(() => endless.stop("cancelled", "test"), 30);
   assert.equal((await endless.done).status, "cancelled");
 });
@@ -236,5 +229,17 @@ test("a director's bot plays its picks in turn, keeps the director as its script
   assert.equal(player.loggedOut, true);
   Scripts.resetScripts();
   Host.host.scripts = null;
+});
+
+test("a skilling routine the bot lacks the level for fails with why, instead of clicking forever", () => {
+  const { script } = require("../plugins/bots/bot-scripts/SkillingScript.plugin");
+  const ctx = (woodcutting) => ({
+    params: { routine: "willow_trees", pace: "bot" },
+    sdk: { ...fakeServer({ self: () => "bot", location: () => ({ x: 3087, y: 3235, z: 0 }), level: (_, skill) => (skill === "woodcutting" ? woodcutting : 99) }) },
+  });
+  assert.throws(() => script.onStart(ctx(1)), /willow_trees needs woodcutting 30; the bot has 1/);
+  const able = ctx(30);
+  script.onStart(able);
+  assert.ok(able.skilling, "at the level it starts the routine");
 });
 

@@ -81,10 +81,23 @@ export class SceneTileModel {
     overlayMinimapHslNe: number;
     overlayMinimapHslNw: number;
 
-    /** Model vertices of the tile shape (4 to 6). */
-    readonly vertexCount: number;
-    /** Whether a face has the invisible colour (hidden, or textured over an invisible overlay). */
-    readonly hasInvalidFaceColor: boolean;
+    vertexX: Int32Array;
+    vertexY: Int32Array;
+    vertexZ: Int32Array;
+
+    facesA: Int32Array;
+    facesB: Int32Array;
+    facesC: Int32Array;
+
+    faceColorsA: Int32Array;
+    faceColorsB: Int32Array;
+    faceColorsC: Int32Array;
+
+    minimapFaceColorsA: Int32Array;
+    minimapFaceColorsB: Int32Array;
+    minimapFaceColorsC: Int32Array;
+
+    faceTextures?: Int32Array;
 
     faces: SceneTileFace[] = [];
     // Faces with an invisible overlay colour and no texture. They are never
@@ -139,25 +152,29 @@ export class SceneTileModel {
             lightNw,
         ));
 
+        const underlayMinimapHslSw = adjustUnderlayLight(blendUnderlayHslSw, lightSw);
+        const underlayMinimapHslSe = adjustUnderlayLight(blendUnderlayHslSw, lightSe);
+        const underlayMinimapHslNe = adjustUnderlayLight(blendUnderlayHslSw, lightNe);
+        const underlayMinimapHslNw = adjustUnderlayLight(blendUnderlayHslSw, lightNw);
 
         const overlayHslSw = (this.overlayHslSw = adjustOverlayLight(overlayHsl, lightSw));
         const overlayHslSe = (this.overlayHslSe = adjustOverlayLight(overlayHsl, lightSe));
         const overlayHslNe = (this.overlayHslNe = adjustOverlayLight(overlayHsl, lightNe));
         const overlayHslNw = (this.overlayHslNw = adjustOverlayLight(overlayHsl, lightNw));
 
-        (this.overlayMinimapHslSw = adjustOverlayLight(
+        const overlayMinimapHslSw = (this.overlayMinimapHslSw = adjustOverlayLight(
             overlayMinimapHsl,
             lightSw,
         ));
-        (this.overlayMinimapHslSe = adjustOverlayLight(
+        const overlayMinimapHslSe = (this.overlayMinimapHslSe = adjustOverlayLight(
             overlayMinimapHsl,
             lightSe,
         ));
-        (this.overlayMinimapHslNe = adjustOverlayLight(
+        const overlayMinimapHslNe = (this.overlayMinimapHslNe = adjustOverlayLight(
             overlayMinimapHsl,
             lightNe,
         ));
-        (this.overlayMinimapHslNw = adjustOverlayLight(
+        const overlayMinimapHslNw = (this.overlayMinimapHslNw = adjustOverlayLight(
             overlayMinimapHsl,
             lightNw,
         ));
@@ -166,10 +183,14 @@ export class SceneTileModel {
         this.overlayRgb = overlayRgb;
 
         const vertexIndices = tileShapeVertexIndices[shape];
-        const vertexCount = (this.vertexCount = vertexIndices.length);
-        // Per-vertex values live in module scratch: a tile keeps only its faces.
-        const vertexX = SCRATCH_X, vertexY = SCRATCH_Y, vertexZ = SCRATCH_Z;
-        const underlayHsls = SCRATCH_UNDERLAY, overlayHsls = SCRATCH_OVERLAY;
+        const vertexCount = vertexIndices.length;
+        this.vertexX = new Int32Array(vertexCount);
+        this.vertexY = new Int32Array(vertexCount);
+        this.vertexZ = new Int32Array(vertexCount);
+        const underlayHsls = new Array<number>(vertexCount);
+        const underlayMinimapHsls = new Array<number>(vertexCount);
+        const overlayHsls = new Array<number>(vertexCount);
+        const overlayMinimapHsls = new Array<number>(vertexCount);
         const tileX = x * TILE_SIZE;
         const tileY = y * TILE_SIZE;
 
@@ -191,135 +212,171 @@ export class SceneTileModel {
             let vertZ = 0;
             let vertY = 0;
             let vertUnderlayHsl = 0;
+            let vertUnderlayMinimapHsl = 0;
             let vertOverlayHsl = 0;
+            let vertOverlayMinimapHsl = 0;
 
             if (vertexIndex === 1) {
                 vertX = tileX;
                 vertZ = tileY;
                 vertY = heightSw;
                 vertUnderlayHsl = underlayHslSw;
+                vertUnderlayMinimapHsl = underlayMinimapHslSw;
                 vertOverlayHsl = overlayHslSw;
+                vertOverlayMinimapHsl = overlayMinimapHslSw;
             } else if (vertexIndex === 2) {
                 vertX = tileX + HALF_TILE_SIZE;
                 vertZ = tileY;
                 vertY = (heightSe + heightSw) >> 1;
                 vertUnderlayHsl = mixHsl(underlayHslSe, underlayHslSw);
+                vertUnderlayMinimapHsl = (underlayMinimapHslSe + underlayMinimapHslSw) >> 1;
                 vertOverlayHsl = (overlayHslSe + overlayHslSw) >> 1;
+                vertOverlayMinimapHsl = (overlayMinimapHslSe + overlayMinimapHslSw) >> 1;
             } else if (vertexIndex === 3) {
                 vertX = tileX + TILE_SIZE;
                 vertZ = tileY;
                 vertY = heightSe;
                 vertUnderlayHsl = underlayHslSe;
+                vertUnderlayMinimapHsl = underlayMinimapHslSe;
                 vertOverlayHsl = overlayHslSe;
+                vertOverlayMinimapHsl = overlayMinimapHslSe;
             } else if (vertexIndex === 4) {
                 vertX = tileX + TILE_SIZE;
                 vertZ = tileY + HALF_TILE_SIZE;
                 vertY = (heightNe + heightSe) >> 1;
                 vertUnderlayHsl = mixHsl(underlayHslSe, underlayHslNe);
+                vertUnderlayMinimapHsl = (underlayMinimapHslSe + underlayMinimapHslNe) >> 1;
                 vertOverlayHsl = (overlayHslSe + overlayHslNe) >> 1;
+                vertOverlayMinimapHsl = (overlayMinimapHslSe + overlayMinimapHslNe) >> 1;
             } else if (vertexIndex === 5) {
                 vertX = tileX + TILE_SIZE;
                 vertZ = tileY + TILE_SIZE;
                 vertY = heightNe;
                 vertUnderlayHsl = underlayHslNe;
+                vertUnderlayMinimapHsl = underlayMinimapHslNe;
                 vertOverlayHsl = overlayHslNe;
+                vertOverlayMinimapHsl = overlayMinimapHslNe;
             } else if (vertexIndex === 6) {
                 vertX = tileX + HALF_TILE_SIZE;
                 vertZ = tileY + TILE_SIZE;
                 vertY = (heightNe + heightNw) >> 1;
                 vertUnderlayHsl = mixHsl(underlayHslNw, underlayHslNe);
+                vertUnderlayMinimapHsl = (underlayMinimapHslNw + underlayMinimapHslNe) >> 1;
                 vertOverlayHsl = (overlayHslNw + overlayHslNe) >> 1;
+                vertOverlayMinimapHsl = (overlayMinimapHslNw + overlayMinimapHslNe) >> 1;
             } else if (vertexIndex === 7) {
                 vertX = tileX;
                 vertZ = tileY + TILE_SIZE;
                 vertY = heightNw;
                 vertUnderlayHsl = underlayHslNw;
+                vertUnderlayMinimapHsl = underlayMinimapHslNw;
                 vertOverlayHsl = overlayHslNw;
+                vertOverlayMinimapHsl = overlayMinimapHslNw;
             } else if (vertexIndex === 8) {
                 vertX = tileX;
                 vertZ = tileY + HALF_TILE_SIZE;
                 vertY = (heightNw + heightSw) >> 1;
                 vertUnderlayHsl = mixHsl(underlayHslNw, underlayHslSw);
+                vertUnderlayMinimapHsl = (underlayMinimapHslNw + underlayMinimapHslSw) >> 1;
                 vertOverlayHsl = (overlayHslNw + overlayHslSw) >> 1;
+                vertOverlayMinimapHsl = (overlayMinimapHslNw + overlayMinimapHslSw) >> 1;
             } else if (vertexIndex === 9) {
                 vertX = tileX + HALF_TILE_SIZE;
                 vertZ = tileY + QUARTER_TILE_SIZE;
                 vertY = (heightSe + heightSw) >> 1;
                 vertUnderlayHsl = mixHsl(underlayHslSe, underlayHslSw);
+                vertUnderlayMinimapHsl = (underlayMinimapHslSe + underlayMinimapHslSw) >> 1;
                 vertOverlayHsl = (overlayHslSe + overlayHslSw) >> 1;
+                vertOverlayMinimapHsl = (overlayMinimapHslSe + overlayMinimapHslSw) >> 1;
             } else if (vertexIndex === 10) {
                 vertX = tileX + THREE_QTR_TILE_SIZE;
                 vertZ = tileY + HALF_TILE_SIZE;
                 vertY = (heightNe + heightSe) >> 1;
                 vertUnderlayHsl = mixHsl(underlayHslSe, underlayHslNe);
+                vertUnderlayMinimapHsl = (underlayMinimapHslSe + underlayMinimapHslNe) >> 1;
                 vertOverlayHsl = (overlayHslSe + overlayHslNe) >> 1;
+                vertOverlayMinimapHsl = (overlayMinimapHslSe + overlayMinimapHslNe) >> 1;
             } else if (vertexIndex === 11) {
                 vertX = tileX + HALF_TILE_SIZE;
                 vertZ = tileY + THREE_QTR_TILE_SIZE;
                 vertY = (heightNe + heightNw) >> 1;
                 vertUnderlayHsl = mixHsl(underlayHslNw, underlayHslNe);
+                vertUnderlayMinimapHsl = (underlayMinimapHslNw + underlayMinimapHslNe) >> 1;
                 vertOverlayHsl = (overlayHslNw + overlayHslNe) >> 1;
+                vertOverlayMinimapHsl = (overlayMinimapHslNw + overlayMinimapHslNe) >> 1;
             } else if (vertexIndex === 12) {
                 vertX = tileX + QUARTER_TILE_SIZE;
                 vertZ = tileY + HALF_TILE_SIZE;
                 vertY = (heightNw + heightSw) >> 1;
                 vertUnderlayHsl = mixHsl(underlayHslNw, underlayHslSw);
+                vertUnderlayMinimapHsl = (underlayMinimapHslNw + underlayMinimapHslSw) >> 1;
                 vertOverlayHsl = (overlayHslNw + overlayHslSw) >> 1;
+                vertOverlayMinimapHsl = (overlayMinimapHslNw + overlayMinimapHslSw) >> 1;
             } else if (vertexIndex === 13) {
                 vertX = tileX + QUARTER_TILE_SIZE;
                 vertZ = tileY + QUARTER_TILE_SIZE;
                 vertY = heightSw;
                 vertUnderlayHsl = underlayHslSw;
+                vertUnderlayMinimapHsl = underlayMinimapHslSw;
                 vertOverlayHsl = overlayHslSw;
+                vertOverlayMinimapHsl = overlayMinimapHslSw;
             } else if (vertexIndex === 14) {
                 vertX = tileX + THREE_QTR_TILE_SIZE;
                 vertZ = tileY + QUARTER_TILE_SIZE;
                 vertY = heightSe;
                 vertUnderlayHsl = underlayHslSe;
+                vertUnderlayMinimapHsl = underlayMinimapHslSe;
                 vertOverlayHsl = overlayHslSe;
+                vertOverlayMinimapHsl = overlayMinimapHslSe;
             } else if (vertexIndex === 15) {
                 vertX = tileX + THREE_QTR_TILE_SIZE;
                 vertZ = tileY + THREE_QTR_TILE_SIZE;
                 vertY = heightNe;
                 vertUnderlayHsl = underlayHslNe;
+                vertUnderlayMinimapHsl = underlayMinimapHslNe;
                 vertOverlayHsl = overlayHslNe;
+                vertOverlayMinimapHsl = overlayMinimapHslNe;
             } else {
                 vertX = tileX + QUARTER_TILE_SIZE;
                 vertZ = tileY + THREE_QTR_TILE_SIZE;
                 vertY = heightNw;
                 vertUnderlayHsl = underlayHslNw;
+                vertUnderlayMinimapHsl = underlayMinimapHslNw;
                 vertOverlayHsl = overlayHslNw;
+                vertOverlayMinimapHsl = overlayMinimapHslNw;
             }
 
-            vertexX[i] = vertX;
-            vertexY[i] = vertY;
-            vertexZ[i] = vertZ;
+            this.vertexX[i] = vertX;
+            this.vertexY[i] = vertY;
+            this.vertexZ[i] = vertZ;
             underlayHsls[i] = vertUnderlayHsl;
+            underlayMinimapHsls[i] = vertUnderlayMinimapHsl;
             overlayHsls[i] = vertOverlayHsl;
+            overlayMinimapHsls[i] = vertOverlayMinimapHsl;
         }
 
         const tileFaces = tileShapeFaces[shape];
         const faceCount = tileFaces.length / 4;
         this.normalFaceCount = faceCount;
 
-        // Faces that share a corner on the same side (underlay or overlay) share its vertex object.
-        const shared = SCRATCH_VERTICES;
-        shared.fill(undefined);
-        const corner = (index: number, isOverlay: boolean): SceneTileVertex => {
-            const slot = index * 2 + (isOverlay ? 1 : 0);
-            return shared[slot] ??= {
-                x: vertexX[index],
-                y: vertexY[index],
-                z: vertexZ[index],
-                hsl: (isOverlay ? overlayHsls : underlayHsls)[index],
-                u: (vertexX[index] - tileX) / TILE_SIZE,
-                v: (vertexZ[index] - tileY) / TILE_SIZE,
-                textureId: isOverlay ? textureId : -1,
-            };
-        };
+        this.facesA = new Int32Array(faceCount);
+        this.facesB = new Int32Array(faceCount);
+        this.facesC = new Int32Array(faceCount);
 
-        let hasInvalidFaceColor = false;
+        this.faceColorsA = new Int32Array(faceCount);
+        this.faceColorsB = new Int32Array(faceCount);
+        this.faceColorsC = new Int32Array(faceCount);
+
+        this.minimapFaceColorsA = new Int32Array(faceCount);
+        this.minimapFaceColorsB = new Int32Array(faceCount);
+        this.minimapFaceColorsC = new Int32Array(faceCount);
+
+        if (textureId !== -1) {
+            this.faceTextures = new Int32Array(faceCount);
+        }
+
         let tileFaceIndex = 0;
+
         for (let i = 0; i < faceCount; i++) {
             const isOverlay = tileFaces[tileFaceIndex++] === 1;
             let a = tileFaces[tileFaceIndex++];
@@ -338,25 +395,93 @@ export class SceneTileModel {
                 c = (c - rotation) & 3;
             }
 
-            const invalidColor = (isOverlay ? overlayHsls : underlayHsls)[a] === INVALID_HSL_COLOR;
-            if (invalidColor) hasInvalidFaceColor = true;
-            const isHiddenFace = invalidColor && (!isOverlay || textureId === -1);
+            this.facesA[i] = a;
+            this.facesB[i] = b;
+            this.facesC[i] = c;
+            let faceTextureId = -1;
+            let hslA = 0;
+            let hslB = 0;
+            let hslC = 0;
+            let minimapHslA = 0;
+            let minimapHslB = 0;
+            let minimapHslC = 0;
+            if (isOverlay) {
+                hslA = overlayHsls[a];
+                hslB = overlayHsls[b];
+                hslC = overlayHsls[c];
+                minimapHslA = overlayMinimapHsls[a];
+                minimapHslB = overlayMinimapHsls[b];
+                minimapHslC = overlayMinimapHsls[c];
+                faceTextureId = textureId;
+                if (this.faceTextures) {
+                    this.faceTextures[i] = textureId;
+                }
+            } else {
+                hslA = underlayHsls[a];
+                hslB = underlayHsls[b];
+                hslC = underlayHsls[c];
+                minimapHslA = underlayMinimapHsls[a];
+                minimapHslB = underlayMinimapHsls[b];
+                minimapHslC = underlayMinimapHsls[c];
+                if (this.faceTextures) {
+                    this.faceTextures[i] = -1;
+                }
+            }
+
+            this.faceColorsA[i] = hslA;
+            this.faceColorsB[i] = hslB;
+            this.faceColorsC[i] = hslC;
+
+            this.minimapFaceColorsA[i] = minimapHslA;
+            this.minimapFaceColorsB[i] = minimapHslB;
+            this.minimapFaceColorsC[i] = minimapHslC;
+
+            const isHiddenFace = hslA === INVALID_HSL_COLOR && faceTextureId === -1;
+
+            const u0 = (this.vertexX[a] - tileX) / TILE_SIZE;
+            const v0 = (this.vertexZ[a] - tileY) / TILE_SIZE;
+
+            const u1 = (this.vertexX[b] - tileX) / TILE_SIZE;
+            const v1 = (this.vertexZ[b] - tileY) / TILE_SIZE;
+
+            const u2 = (this.vertexX[c] - tileX) / TILE_SIZE;
+            const v2 = (this.vertexZ[c] - tileY) / TILE_SIZE;
 
             (isHiddenFace ? this.hiddenFaces : this.faces).push({
                 isOverlay,
-                vertices: [corner(a, isOverlay), corner(b, isOverlay), corner(c, isOverlay)],
+                vertices: [
+                    {
+                        x: this.vertexX[a],
+                        y: this.vertexY[a],
+                        z: this.vertexZ[a],
+                        hsl: hslA,
+                        u: u0,
+                        v: v0,
+                        textureId: faceTextureId,
+                    },
+                    {
+                        x: this.vertexX[b],
+                        y: this.vertexY[b],
+                        z: this.vertexZ[b],
+                        hsl: hslB,
+                        u: u1,
+                        v: v1,
+                        textureId: faceTextureId,
+                    },
+                    {
+                        x: this.vertexX[c],
+                        y: this.vertexY[c],
+                        z: this.vertexZ[c],
+                        hsl: hslC,
+                        u: u2,
+                        v: v2,
+                        textureId: faceTextureId,
+                    },
+                ],
             });
         }
-        this.hasInvalidFaceColor = hasInvalidFaceColor;
     }
 }
-
-const SCRATCH_X = new Int32Array(6);
-const SCRATCH_Y = new Int32Array(6);
-const SCRATCH_Z = new Int32Array(6);
-const SCRATCH_UNDERLAY = new Float64Array(6);
-const SCRATCH_OVERLAY = new Float64Array(6);
-const SCRATCH_VERTICES: (SceneTileVertex | undefined)[] = new Array(12).fill(undefined);
 
 /** Tile-relative [x, y] of each model vertex index, 0-1 with y pointing north. */
 const TILE_VERTEX_POSITIONS: readonly (readonly [number, number])[] = [

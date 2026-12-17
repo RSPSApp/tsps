@@ -10,8 +10,6 @@
  *    InteractHighlightOverlay's compose pass).
  */
 
-import { TEXEL_AA_WGSL } from "../../../ui/devoverlay/texelAa";
-
 export const SCREEN_OVERLAY_WGSL = `
 struct ScreenUniforms {
     u_resolution: vec2<f32>,
@@ -20,7 +18,8 @@ struct ScreenUniforms {
 
 @group(0) @binding(0) var<uniform> screen: ScreenUniforms;
 @group(1) @binding(0) var u_sprite: texture_2d<f32>;
-${TEXEL_AA_WGSL}
+@group(1) @binding(1) var u_sampler: sampler;
+
 struct ScreenOut {
     @builtin(position) position: vec4<f32>,
     @location(0) v_uv: vec2<f32>,
@@ -44,7 +43,7 @@ fn vs_overlay(
 
 @fragment
 fn fs_overlay(in: ScreenOut) -> @location(0) vec4<f32> {
-    let texel = texelAa(u_sprite, in.v_uv);
+    let texel = textureSample(u_sprite, u_sampler, in.v_uv);
     return vec4<f32>(texel.rgb * in.v_tint.rgb, texel.a * in.v_tint.a);
 }
 `;

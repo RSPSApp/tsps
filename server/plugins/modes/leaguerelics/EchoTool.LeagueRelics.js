@@ -24,9 +24,7 @@ function toggle(core, effect, { player }) {
   const modes = effect.modes;
   const next = modes[(modes.indexOf(mode(player, effect)) + 1) % modes.length];
   player.setAttribute(modeAttribute(effect), next);
-  // The modes the recordings show say their own line (effect.toggleLines); the rest use ours.
-  const recorded = effect.toggleLines?.[next];
-  player.sendMessage(recorded ?? Common.message("echoToggle", { tool: effect.toolName, mode: effect.modeText[next] }));
+  player.sendMessage(Common.message("echoToggle", { tool: effect.toolName, mode: effect.modeText[next] }));
 }
 
 function attach(api, effect) {

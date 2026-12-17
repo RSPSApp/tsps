@@ -85,7 +85,7 @@ function resetWillowBranches(state, at) {
 }
 function advanceTithe(plant, now) {
     while (!plant.dead && plant.stage < 3 && plant.nextAt <= now) {
-        if (!plant.watered && !plant.undying) { plant.dead = true; break; }
+        if (!plant.watered) { plant.dead = true; break; }
         plant.stage++;
         plant.watered = false;
         plant.nextAt += plant.fertilized ? 30_000 : MINUTE;

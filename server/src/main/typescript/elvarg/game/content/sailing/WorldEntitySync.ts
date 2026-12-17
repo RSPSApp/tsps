@@ -45,18 +45,15 @@ interface ViewerState {
  * range is moved, and one that leaves range is removed.
  */
 export class WorldEntitySync {
-    private static readonly viewers = new WeakMap<object, ViewerState>();
+    private static readonly viewers = new WeakMap<Player, ViewerState>();
 
-    /**
-     * The packets to send this tick, before player sync, or none if nothing changed. `viewer` names the client they go to: the
-     * player's own, or a second one watching the same player (a frame tap that joined mid-session, PlayerSession.flushTapStream).
-     */
-    public static flush(player: Player, viewer: object = player): Buffer[] {
-        let state = WorldEntitySync.viewers.get(viewer);
+    /** The packets to send this tick, before player sync, or none if nothing changed. */
+    public static flush(player: Player): Buffer[] {
+        let state = WorldEntitySync.viewers.get(player);
         const session = player.getSession?.();
         if (!state || state.session !== session) {
             state = { session, order: [], boats: new Map(), positions: new Map(), locChanges: new Map(), teleports: new Map() };
-            WorldEntitySync.viewers.set(viewer, state);
+            WorldEntitySync.viewers.set(player, state);
         }
         const visible = WorldEntitySync.boatsInView(player);
         const visibleIds = new Set(visible.map((boat) => boat.entityIndex));

@@ -209,8 +209,8 @@ export function updateCameraFollow(host: WebGLOsrsRendererHost, deltaTime?: numb
         if (worldViewId >= 0) {
             const projected = projectDeckToWorld(host, worldViewId, px, py);
             if (!projected) return; // not placed yet: keep the camera where it is
-            px = projected.x;
-            py = projected.y;
+            px = Math.round(projected.x);
+            py = Math.round(projected.y);
         }
         // A camera target (a spectator's) stands in for the player.
         const cameraTarget = host.osrsClient.getCameraTargetPosition();
@@ -239,9 +239,7 @@ export function updateCameraFollow(host: WebGLOsrsRendererHost, deltaTime?: numb
 
         // The focal point eases toward the player every frame, as natively. What still eases
         // per client cycle (the pitch pressure below) gets the whole cycles that passed.
-        // A boat is drawn by the frame clock, so its camera eases by it too.
-        const followClock = worldViewId >= 0 ? host.osrsClient.getFrameCycle() : getClientCycleFloat();
-        const smoothingCycles = easeFollowFocal(host, px, py, followClock);
+        const smoothingCycles = easeFollowFocal(host, px, py, getClientCycleFloat());
 
         const focalSubX = host.followCamFocalXSub;
         const focalSubZ = host.followCamFocalZSub;
@@ -332,11 +330,8 @@ export function updateCameraFollow(host: WebGLOsrsRendererHost, deltaTime?: numb
         let desiredPosX = targetX - forward[0] * dist;
         let desiredPosZ = targetZ - forward[2] * dist;
         // Keep camera in integer sub-tile units (1/128 tile) to match OSRS camera math and prevent shimmer.
-        // Not at sea, where the rounding shakes the boat on screen by up to a unit every frame.
-        if (worldViewId < 0) {
-            desiredPosX = Math.round(desiredPosX * 128) / 128;
-            desiredPosZ = Math.round(desiredPosZ * 128) / 128;
-        }
+        desiredPosX = Math.round(desiredPosX * 128) / 128;
+        desiredPosZ = Math.round(desiredPosZ * 128) / 128;
 
         // Always snap X/Z for tight player follow (prevents stutter/drift vs player)
         camera.snapToPosition(desiredPosX, undefined, desiredPosZ);

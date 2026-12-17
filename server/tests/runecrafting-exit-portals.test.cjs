@@ -880,38 +880,3 @@ test("Locate pulls towards the altar's ruins in the live words, and tells the le
   assert.deepEqual(player.log, ["message The talisman pulls towards the south-west."]);
   assert.deepEqual(emitted.filter(([name]) => name === "runecrafting:located"), [["runecrafting:located", { player, itemId: 1438 }]]);
 });
-
-function locator(x, y) {
-  const { Location } = PluginManager.getCoreApi();
-  return { ...visitor(), getLocation: () => new Location(x, y, 0) };
-}
-
-test("the elemental talisman locates the nearest elemental ruins, and cannot tell on a tie (Wiki: Elemental talisman)", () => {
-  // Lumbridge: the water ruins (3182, 3162) are nearest.
-  const lumbridge = locator(3222, 3218);
-  emitted.length = 0;
-  assert.equal(handlers["item Elemental talisman:Locate"]({ player: lumbridge, itemId: ItemIdentifiers.ELEMENTAL_TALISMAN }), true);
-  assert.deepEqual(lumbridge.log, ["message The talisman pulls towards the south-west."]);
-  assert.equal(emitted.filter(([name]) => name === "runecrafting:located").length, 1);
-
-  // 64 tiles from both the water ruins and the fire ruins (3310, 3252).
-  const between = locator(3246, 3207);
-  emitted.length = 0;
-  assert.equal(handlers["item Elemental talisman:Locate"]({ player: between, itemId: ItemIdentifiers.ELEMENTAL_TALISMAN }), true);
-  assert.deepEqual(between.log, ["message You cannot tell which direction the Talisman is pulling..."]);
-  assert.equal(emitted.filter(([name]) => name === "runecrafting:located").length, 0);
-});
-
-test("the wrath talisman locates its ruins south of the Myths' Guild (Wiki: Mysterious ruins)", () => {
-  const player = locator(3222, 3218);
-  assert.equal(handlers["item Wrath talisman:Locate"]({ player, itemId: ItemIdentifiers.WRATH_TALISMAN }), true);
-  assert.deepEqual(player.log, ["message The talisman pulls towards the south-west."]);
-});
-
-test("the catalytic talisman's Locate does nothing interesting (Wiki; rsprox capture 1840)", () => {
-  const player = locator(3222, 3218);
-  emitted.length = 0;
-  assert.equal(handlers["item Catalytic talisman:Locate"]({ player, itemId: ItemIdentifiers.CATALYTIC_TALISMAN }), true);
-  assert.deepEqual(player.log, ["message Nothing interesting happens."]);
-  assert.equal(emitted.filter(([name]) => name === "runecrafting:located").length, 0);
-});

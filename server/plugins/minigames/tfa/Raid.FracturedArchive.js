@@ -110,7 +110,7 @@ function dieInArchive(event) {
  */
 function useTransporter(event) {
   const raid = raidIn(event.player);
-  const room = raid && Raid.roomOf(event.player);
+  const room = raid?.room;
   const tile = room?.def.transporter;
   if (!tile) return false;
   const member = raid.member(event.player);
@@ -175,19 +175,6 @@ function returnAfterLogout({ player }) {
   if (Shared.inArchive(player.getLocation())) player.moveTo(Shared.loc(Shared.TILE.LEAVE));
 }
 
-/**
- * A logout that no area of the raid sees, as the player still stands in the lobby: a member in the fade into the Archive,
- * or a spectator on the way in. Any other logout has left the raid by now.
- */
-function leaveOnLogout({ player }) {
-  Raid.watchedBy(player)?.removeWatcher(player);
-  const raid = Raid.raidOf(player);
-  if (!raid) return;
-  const arrived = raid.member(player).roomKey !== null;
-  raid.remove(player);
-  if (!arrived) raid.dropFromRoster(player);
-}
-
 // ---------------------------------------------------------------- room hooks
 
 /** A room can change hits on its NPCs as they land (the Guardian's shield). */
@@ -216,7 +203,6 @@ module.exports = function registerRaid(api) {
   api.onPlayerDeath(dieInArchive);
   api.onInterfaceActionClick(spectateClick);
   api.onPlayerLogin(returnAfterLogout);
-  api.onPlayerLogout(leaveOnLogout);
   api.onNpcHitModify(roomModifiesHit);
   api.onNpcBeforeDeath(roomHoldsOn);
   api.onNpcDeath(roomNpcDied);

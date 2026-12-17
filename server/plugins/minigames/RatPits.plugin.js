@@ -18,7 +18,7 @@ const Rewards = require("./ratpits/Rewards.RatPits");
 
 module.exports = {
   name: "RatPits",
-  description: "Adds the Rat Pits entry rules, entrance gates, challenge lobby, cat tactics, wagering, matches and scoring/rewards.",
+  description: "Adds the Rat Pits cat-vs-rat minigame: four quest-gated pits, player challenges, betting, cat tactics, matches, rewards and cleanup.",
   members: true,
   register(api) {
     Common.init(api);
@@ -27,7 +27,7 @@ module.exports = {
     Rewards.attach(api);
     const leave = (player, logout) => {
       Challenge.left(player, logout);
-      Match.cancelForPlayer(player, logout !== true);
+      Match.cancelForPlayer(player, true);
       Rewards.closeBoard(player);
     };
     const hooks = { onLeave: leave };
@@ -37,6 +37,11 @@ module.exports = {
     api.onPlayerOption(handlePlayerOption);
     api.onPlayerLogout(({ player }) => leave(player, true));
     api.onPlayerDisconnect(({ player }) => leave(player, true));
+    api.onPlayerDeath(({ player }) => leave(player, false));
+    api.onServerShutdown(() => {
+      Match.cancelAll(false);
+      Rewards.closeAll();
+    });
   },
   _test: {
     Common,

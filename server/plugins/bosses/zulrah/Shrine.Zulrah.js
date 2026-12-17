@@ -232,6 +232,10 @@ function lootUnderPlayer(event) {
 
 function capDamage({ npc, hit }) {
   if (!Shared.isZulrah(npc) || !npc.__zulrahFight) return;
+  // "zulrah:damage-cap" { player, uncapped }: content may lift the cap (the leagues).
+  const cap = { player: npc.__zulrahFight.player, uncapped: false };
+  Shared.api().emitCustomEvent("zulrah:damage-cap", cap);
+  if (cap.uncapped) return;
   let capped = false;
   for (const part of hit.getHits()) {
     if (part.getDamage() <= DAMAGE_CAP) continue;

@@ -50,14 +50,18 @@ function show(player, message = null) {
 }
 
 /** A new PIN entered twice; `done(pin)` when both match. */
-function enterNew(player, title, done) {
-  Keypad.show(player, title, (first) => {
+function enterNew(player, done) {
+  const { keypad, messages } = Common.data;
+  Keypad.show(player, keypad.newTitle, (first) => {
     // The entered-amount action is cleared after this answer; the second prompt opens next tick.
-    Common.later(player, 1, () => Keypad.show(player, title, (second) => {
-      if (first !== second) return show(player, Common.data.messages.mismatch);
-      done(first);
-    }, { instruction: Common.data.keypad.again }));
-  });
+    Common.later(player, 1, () => {
+      player.getPacketSender().sendSoundEffect(keypad.confirmSound, 1, 0, 0);
+      Keypad.show(player, keypad.confirmTitle, (second) => {
+        if (first !== second) return show(player, messages.mismatch);
+        done(first);
+      }, { instruction: keypad.again });
+    });
+  }, { instruction: keypad.newInstruction });
 }
 
 /** The current PIN first; `then()` once it is right. */
@@ -76,8 +80,8 @@ function forgot(player) {
 }
 
 function setPin(player) {
-  const { keypad, messages } = Common.data;
-  enterNew(player, keypad.settingsTitle, (pin) => {
+  const { messages } = Common.data;
+  enterNew(player, (pin) => {
     Common.set(player, "pendingHash", Common.hash(player, pin));
     Common.set(player, "pendingAt", Common.now() + Common.delayDays(player) * Common.MS_PER_DAY);
     const line = Common.fill(messages.set, { days: Common.delayDays(player) });
@@ -86,9 +90,53 @@ function setPin(player) {
   });
 }
 
+/** A new PIN entered twice during mode selection: active at once, as live's mode message says. */
+function activatePin(player, pin) {
+  Common.set(player, "hash", Common.hash(player, pin));
+  Common.set(player, "pendingHash", "");
+  Common.set(player, "pendingAt", 0);
+  Common.set(player, "deleteAt", 0);
+  Common.set(player, "failures", 0);
+  Common.set(player, "lockedUntil", 0);
+  Common.unlock(player);
+}
+
+/**
+ * "bank-pin:setup" { player, title?, done?, cancelled?, handled }: Ironman mode selection asks for
+ * a new PIN through this event. It is entered twice, stored active immediately (no 7-day pending
+ * period, as the captured mode line says it is in effect), and `done(pin)` runs once stored. Exit,
+ * a mismatch or an external close calls `cancelled()`, leaving the PIN unset.
+ */
+function setup(request) {
+  const { player } = request ?? {};
+  if (!player) return;
+  request.handled = true;
+  Common.settle(player);
+  const { keypad } = Common.data;
+  const firstTitle = request.title ?? keypad.newTitle;
+  const confirmTitle = request.title ?? keypad.confirmTitle;
+  const cancelled = () => request.cancelled?.();
+  const first = Keypad.show(player, firstTitle, (pin) => {
+    // The entered-amount action is cleared after this answer; the second prompt opens next tick.
+    Common.later(player, 1, () => {
+      player.getPacketSender().sendSoundEffect(keypad.confirmSound, 1, 0, 0);
+      Keypad.show(player, confirmTitle, (second) => {
+        if (pin !== second) {
+          player.sendMessage(Common.data.messages.mismatch);
+          cancelled();
+          return;
+        }
+        activatePin(player, second);
+        request.done?.(second);
+      }, { instruction: keypad.again, onCancel: cancelled });
+    });
+  }, { instruction: keypad.newInstruction, onCancel: cancelled });
+  if (!first) cancelled();
+}
+
 function changePin(player) {
-  const { keypad, messages } = Common.data;
-  verify(player, () => enterNew(player, keypad.settingsTitle, (pin) => {
+  const { messages } = Common.data;
+  verify(player, () => enterNew(player, (pin) => {
     Common.set(player, "hash", Common.hash(player, pin));
     player.sendMessage(messages.changed);
     show(player, messages.changed);
@@ -276,6 +324,7 @@ function attach(api) {
   api.onInterfaceActionClick(onClick);
   api.onCustomEvent("interface:closed", closed);
   api.onCustomEvent("bank-pin:status", status);
+  api.onCustomEvent("bank-pin:setup", setup);
   api.onCanBank(canBank);
   api.onPlayerLogin(login);
   api.onPlayerLogout(logout);
@@ -283,5 +332,5 @@ function attach(api) {
 }
 
 module.exports = {
-  attach, show, onClick, onAction, canBank, login, logout, forgot, advanceTime,
+  attach, show, onClick, onAction, canBank, login, logout, forgot, advanceTime, setup, activatePin,
 };

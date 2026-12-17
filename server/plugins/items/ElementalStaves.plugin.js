@@ -33,9 +33,12 @@ function wornId(player, slot) {
   return player?.getEquipment?.()?.get?.(slot)?.getId?.() ?? -1;
 }
 
+function staffRunes(weaponId) {
+  return STAFF_GROUPS.find(([staffIds]) => staffIds.includes(weaponId))?.[1] ?? [];
+}
+
 function suppliedRunes(player) {
-  const weaponId = wornId(player, Equipment.WEAPON_SLOT);
-  const weapon = STAFF_GROUPS.find(([staffIds]) => staffIds.includes(weaponId))?.[1] ?? [];
+  const weapon = staffRunes(wornId(player, Equipment.WEAPON_SLOT));
   const shieldId = wornId(player, Equipment.SHIELD_SLOT);
   const offhand = OFFHAND_GROUPS.find(([ids]) => ids.includes(shieldId))?.[1] ?? [];
   if (!offhand.length || !pluginApi || !(inDemonicPacts(pluginApi, player) || inRagingEchoes(pluginApi, player) || inGridMaster(pluginApi, player))) return weapon;
@@ -54,6 +57,7 @@ function reportSuppliedRunes(request) {
 }
 
 module.exports = {
+  staffRunes,
   name: "ElementalStaves",
   description: "Elemental staves, battlestaves, the Kodai wand, the twinflame staff, the Shadowflame quadrant and the Devil's element supply their element's runes to spells automatically.",
   register(api) {

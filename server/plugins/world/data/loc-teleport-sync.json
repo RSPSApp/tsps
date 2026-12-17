@@ -110,6 +110,10 @@
       "requires": [
         {"wornAny": [[7534, 7535], [32386]], "refuse": {"message": "You cannot go diving without your diving helmet and diving apparatus!"}}
       ]},
+    {"name": "desert_trasure_back_door_skew", "x": 3233, "y": 2888, "z": 0, "source": "https://oldschool.runescape.wiki/w/Ancient_Pyramid (the outside entrance to Level 4 can only be used after the quest) and Transcript:Desert_Treasure_I ('Trying to use the passage')",
+      "requires": [
+        {"quest": "desert_treasure_i", "refuse": {"message": "This passage doesn't seem to lead anywhere..."}}
+      ]},
     {"name": "elid_crevice_clickzone", "source": "https://oldschool.runescape.wiki/w/Crevice_(Spirits_of_the_Elid)",
       "requires": [
         {"tied": 954, "refuse": {"mesbox": "That looks too steep to safely climb down with just your bare hands."}}

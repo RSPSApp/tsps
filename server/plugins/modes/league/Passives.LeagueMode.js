@@ -147,6 +147,11 @@ function wildernessPvm(request) {
   if (passive(request.player, "lootKeysOff") && Common.core.Wilderness.isIn(request.player)) request.pvm = true;
 }
 
+/** `wilderness-boss:gate` { player, open }: Demonic Pacts' Wilderness bosses need no medium Wilderness Diary. */
+function wildernessBossGate(request) {
+  if (passive(request.player, "wildernessBossesOpen")) request.open = true;
+}
+
 module.exports = function attach(api) {
   api.persistAttribute(REFUNDED_ATTRIBUTE, false);
   // Login runs before Slayer restores its saved unlocks, so ask a tick later; the relic unlock is immediate.
@@ -164,6 +169,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("treasure-trails:scroll-boxes", scrollBoxes);
   api.onCustomEvent("loot-keys:disabled", lootKeysOff);
   api.onCustomEvent("gravestones:treat-as-pvm", wildernessPvm);
+  api.onCustomEvent("wilderness-boss:gate", wildernessBossGate);
 };
 
 module.exports.passive = passive;

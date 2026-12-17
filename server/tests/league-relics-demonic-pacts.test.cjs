@@ -597,13 +597,9 @@ test("Woodsman: every harvested trap also gives one herb or tree seed from the W
   const who = cases(WOODSMAN);
   const names = Common.data.effects.woodsman.trapSeeds;
   assert.equal(names.length, 20, "the Wiki's 15 herb seeds and 5 tree seeds");
-  const ids = [];
-  const cache = core.CacheDefinitions;
-  for (let id = 0; id < cache.getCounts().items; id++) {
-    const definition = cache.getItem(id);
-    if (definition && names.includes(definition.name) && definition.noteTemplate < 0 && definition.placeholderTemplate < 0 && !ids.some((known) => cache.getItem(known).name === definition.name)) ids.push(id);
-  }
-  assert.equal(ids.length, 20, "every name is a cache item");
+  const ids = names.map((key) => core.ItemIdentifiers[key]);
+  assert.ok(ids.every(Number.isInteger) && new Set(ids).size === 20, "every key is an ItemIdentifiers item");
+  assert.ok(!names.includes("GOUT_TUBER"), "the Gout tuber is left out on purpose");
   const seeds = (player) => ids.reduce((sum, id) => sum + banked(player, id), 0);
   for (let harvest = 1; harvest <= 3; harvest++) {
     emit("hunter:rewards", { player: who.relic, kind: "bird", rewards: [[I.RAW_BIRD_MEAT, 1]], xp: 34 });
@@ -648,7 +644,11 @@ test("Bank Heist, Grimoire, Reloaded and Nature's Fairy mushroom answer for Demo
   // The cache proc arceuus_spellbook_unlocked counts Demonic Pacts' Grimoire (struct 1132) as speaking to Tyss.
   const arceuus = (player) => emit(core.SpellbookLocks.ARCEUUS_UNLOCK_QUERY_EVENT, { player, unlocked: false }).unlocked;
   assert.equal(arceuus(grimoire.relic), true, "the Arceuus book without Tyss");
-  assert.equal(arceuus(echoes), false, "only Demonic Pacts' Grimoire is named by the cache");
+  assert.equal(arceuus(echoes), true, "Raging Echoes' Grimoire opens it too (Wiki, rsprox 1764 tick 413)");
+  const books = (player) => emit("magic:spellbook-unlocked", { player, book: "ANCIENT", unlocked: false }).unlocked;
+  assert.equal(books(echoes), true, "Ancient and Lunar without their quests (Wiki)");
+  assert.equal(books(grimoire.relic), false, "Demonic Pacts' Grimoire leaves the quest books to their quests");
+  assert.equal(books(character("echoes-no-grimoire", "league", { 6: 1 }, 5)), false, "an Echoes character without the relic");
   for (const player of others(grimoire)) assert.equal(arceuus(player), false);
 
   const accord = cases(NATURES_ACCORD);

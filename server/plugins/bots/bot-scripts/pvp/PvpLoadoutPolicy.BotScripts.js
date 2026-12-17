@@ -352,6 +352,16 @@ function buildGeneratedKit(player, state) {
     spellbook: magicPackage?.spellbook ?? built.spellbook ?? "normal",
     autocast: magicPackage?.autocastSpell ?? built.autocastSpell ?? null,
   };
+  // The staff can be a switch or the starting weapon. Reserve three food slots for 16 casts.
+  const I = data().items;
+  if ([...kit.equipment, ...kit.inventory].some(entry => entry.id === I.ANCIENT_STAFF)) {
+    kit.spellbook = "ancient";
+    const barrage = kit.stats[6] >= data().combatSpell("Ice Barrage").level;
+    kit.autocast = barrage ? "Ice Barrage" : "Ice Blitz";
+    kit.inventory.unshift(item(I.WATER_RUNE, 16 * (barrage ? 6 : 3)), item(I.BLOOD_RUNE, 32),
+      item(I.DEATH_RUNE, 16 * (barrage ? 4 : 2)));
+    kit.inventory = kit.inventory.slice(0, 28);
+  }
   return { kit, kitId: definition.id, style: kitStyle(definition), profileId: profile?.id ?? "standard" };
 }
 

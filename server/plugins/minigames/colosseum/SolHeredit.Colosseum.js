@@ -5,29 +5,32 @@
  *
  * Wiki (Sol Heredit; "Fortis Colosseum/Strategies", Sol Heredit):
  * - Phases at 1350, 1125, 750, 375 and 150 HP, each announced. A transition marks 6 tiles in
- *   the 9x9 around the player (one the player's own) with a beam of light that leaves molten
- *   sand 2 ticks later, and adds a light crystal (four at most). At 150 (enraged) it is 5
- *   tiles, then one more every 3 ticks, and the crystals fire about every 7 seconds.
+ *   the 9x9 around the player (one the player's own) with a beam of light at D+1 that leaves
+ *   molten sand at D+6, and adds a light crystal at D+2 (four at most); the next attack is D+7.
+ *   At 150 (enraged) it is 5 tiles at once, then one more every 3 ticks, and the crystals fire
+ *   every 12 ticks.
  * - His AOE attacks need him beside the player and deal up to 44 typeless damage to a player
  *   standing in them. He can't move for 4 ticks from one. A second Spear or Shield in a row uses
  *   the second pattern; a different attack resets it, as does a special; he opens every phase
  *   with a Spear. Spears are 7-tick attacks and Shields 6, a tick faster from 75%.
+ * - Specials (triple and grapple) come 2-8 plain attacks apart (the one recorded fight:
+ *   2, 3, 5, 5, 6, 7, 7, 8), once a phase has unlocked them.
  * - Triple attack (below 90%): hits 3, 6 and 9 ticks after it starts (the last at 10 from 50%)
- *   for 15/25/35 (15/30/45 from 50%) unless Protect from Melee is on as it lands. A protection
- *   prayer already on in the 2 ticks before a hit is turned off and the hit lands.
- * - Grapple (below 75%): he calls a slot; clicking the worn item there within 4 ticks defends
- *   it, and on the last tick it is a perfect parry: the player's next attack within 5 ticks
- *   is a max hit. Otherwise up to 45 damage and the item is torn off into the inventory (kept,
- *   though the Leagues VI recordings show it staying worn: see GRAPPLE_LINES).
- * - Crystals patrol the arena's edge and periodically charge a beam across it, firing 3 ticks
- *   later (2 when enraged) for up to 75 to a player in its path.
+ *   for 15/25/35 (15/30/45 from 50%) unless Protect from Melee is on at the end of the hit's
+ *   tick. Any protection prayer on at H-1 is "praying early": it is switched off and the blow
+ *   lands. A click on the hit tick itself blocks.
+ * - Grapple (below 75%): he calls a slot; clicking the worn item there defends it on the click,
+ *   and a click on the 4th tick, as the grab lands, is a perfect parry: the player's next attack
+ *   within 5 ticks is a max hit. Otherwise up to 45 damage. The Wiki has the item torn off into
+ *   the inventory; every recorded grab leaves it worn (see GRAPPLE_LINES), so it stays on.
+ * - Crystals patrol the arena's edge and periodically charge a beam across it, firing 4 ticks
+ *   later (3 when enraged) for up to 75 to a player in its path.
  * - With Totemic, a totem heals him 75 every 7 ticks.
  * Transcript (npc-dialogues.json): every line he says.
  * RuneLite (gameval): his and the crystal's animations and graphics.
- * Offline_Scape: the attack pool and its 2-attack special cooldown, attack timings it
- * measured (triple 12/11 ticks, grapple and transitions 7), the crystals' patrols, the 25-35
- * tick laser cooldown, his landing tile and the player's. RSPS-only facts are marked there in
- * docs/fortis-colosseum.md.
+ * Offline_Scape: the attack pool, attack timings it measured (triple 12/11 ticks, grapple and
+ * transitions 7), the crystals' patrols, the 25-35 tick laser cooldown, his landing tile and the
+ * player's. RSPS-only facts are marked there in docs/fortis-colosseum.md.
  */
 
 const Shared = require("./Shared.Colosseum");
@@ -35,6 +38,7 @@ const Patterns = require("./SolPatterns.Colosseum");
 const Hazards = require("./Hazards.Colosseum");
 const Effects = require("./ModifierEffects.Colosseum");
 const Hud = require("./Hud.Colosseum");
+const Waves = require("./Waves.Colosseum");
 const DIALOGUES = require("../../../data/definitions/npc-dialogues.json")["Sol Heredit"].variants;
 
 const SOL = 12821;
@@ -47,7 +51,43 @@ const ANIM = {
   jump: 10876, land: 10877, spear: 10883, grapple: 10884, shield: 10885, tripleLong: 10886, tripleShort: 10887,
   crystalSpawn: 10798, crystalCharge: 10801, crystalFire: 10802,
 };
-const GFX = { land: 2666, tripleLong: 2667, tripleShort: 2668, beam: 2698, smoke: [2669, 2670, 2671, 2672], crystalEnd: 2697 };
+const GFX = { land: 2666, tripleLong: 2667, tripleShort: 2668, beam: 2698, smoke: [2669, 2670, 2671], crystalEnd: 2697, death: 2680 };
+/** The animations the crystals and the molten sand despawn with on the kill tick (capture). */
+const DESPAWN = { crystal: 10800, sand: 10814 };
+/** The phase burst's per-tile delay, in client cycles (capture: every tile 30). */
+const BURST_DELAY = 30;
+/**
+ * The cutscene's camera, minimap and the landing's facing (capture, anchored on the wave-start tick):
+ * minimap off at +1 and back on at +6, `cam_forceangle(181, 0)` at +5, `cam_shake` on all three axes
+ * at +7 (random amplitude 5), `cam_reset` at +10, and he lands facing (1825, 3106).
+ */
+const CAMERA_ANGLE = { pitch: 181, yaw: 0 };
+const CAMERA_SHAKE = 5;
+const CAMERA_RESET_TICKS = 4;
+const LANDING_FACE = { x: 1825, y: 3106 };
+/** minimap_state: 2 hides the minimap, 0 shows it (capture 0 -> 2 -> 0 around the landing). */
+const MINIMAP_STATE_VARBIT = 6719;
+/**
+ * The first visit's establishing shot. Capture: rsprox.net 1150, the only recorded first visit - its
+ * first entry ever, t14753 to t14765, the one entry of 33 that carries a page or a camera packet.
+ * The wave start fades the screen out and sets `colosseum_boss_cutscene_seen`; two ticks later
+ * `cutscene_status` comes on and the camera swings from the arena to his seat as the minimap hides;
+ * three ticks later the screen clears and the camera settles on the seat; six ticks later comes his
+ * greeting, and the jump. Coordinates, heights and rates are the wire's values, not a movement
+ * model: one sample.
+ */
+const CUTSCENE = {
+  move: { x: 1824, y: 3104, height: 1390, rate: 232, rate2: 100 },
+  look: { x: 1824, y: 3122, height: 990, rate: 232, rate2: 232 },
+  settle: { x: 1824, y: 3112, height: 1390, rate: 7, rate2: 0 },
+  cameraAt: 2, clearAt: 3, greetAt: 6,
+};
+/** colosseum_boss_cutscene_seen: set with the shot, never cleared (capture t14753, once in twelve). */
+const BOSS_CUTSCENE_SEEN_VARBIT = 9809;
+/** cutscene_status: on for the shot, off when it hands the camera back (capture t14755 -> t14764). */
+const CUTSCENE_STATUS_VARBIT = 542;
+/** The landing's HUD replaces the greeting's box five ticks after its page opens (t14759 -> t14764). */
+const GREETING_BOX_TICKS = 5;
 
 const PHASES = [
   { hp: 1500, variant: "standard-dialogue-during-the-fight-start-of-fight" },
@@ -62,40 +102,92 @@ const ENRAGED = 5;
  * Spear and Shield land 3 ticks after their animation, smoke and damage together (rsprox.net 1150,
  * 1156, 1239, 1247, 4119, 4143: 490 of 490 smokes, 185 of 228 hits on the player; the triples'
  * +3/+6/+9 and the grapple's +4 already matched live in the same count).
+ *
+ * The smoke is one of **three** graphics - `spotanim_colossi_finalboss_01/02/03_melee` (2669/2670/
+ * 2671) drawn at random per tile. The cache's fourth variant (2672, `..._04_melee`) never appears:
+ * 0 of about 13,000 live impact sends across R1 and rsprox.net 1150, 1239, 1247 and 4143.
  */
 const AOE = { max: 44, landsAfter: 3, frozen: 4 };
 const SPEED = { spear: 7, shield: 6, tripleShort: 12, tripleLong: 12, grapple: 7, transition: 7 };
-const SPECIAL_COOLDOWN = 2;
+/**
+ * Capture (the one recorded fight): the gaps between specials, in plain attacks, were
+ * 2, 3, 5, 5, 6, 7, 7, 8. The special is forced once the gap is up rather than drawn from a
+ * pool, so the range is the whole rule; it rests on that single fight.
+ */
+const SPECIAL_GAP = { min: 2, max: 8 };
+function specialCooldown() {
+  return SPECIAL_GAP.min + Math.floor(Math.random() * (SPECIAL_GAP.max - SPECIAL_GAP.min + 1));
+}
 const TRIPLE = { early: [15, 25, 35], late: [15, 30, 45], hitsEarly: [3, 6, 9], hitsLate: [3, 6, 10] };
-const GRAPPLE = { window: 4, frozen: 5, minDamage: 20, maxDamage: 45, maxHitTicks: 5 };
-const SAND = { transition: 6, enraged: 5, enragedEvery: 3, landsAfter: 2 };
+/** The prayers the triple's "eager prayer" rule switches off (t23563: protect-from-magic, not melee). */
+const EAGER_PRAYERS = ["PROTECT_FROM_MAGIC", "PROTECT_FROM_MISSILES", "PROTECT_FROM_MELEE"];
+const GRAPPLE = { animDelay: 30, window: 4, frozen: 5, minDamage: 20, maxDamage: 45, maxHitTicks: 5 };
+/**
+ * Capture (R1, 13 of 13 beams - five transitions and eight enraged ones): the molten sand appears
+ * five ticks after its beam is sent, and every beam comes with the two crystal sounds (8053 at
+ * delay 30, 10046 at delay 90). A transition is Sol's attack due tick: the line is said on it
+ * (D), the beam and its sounds go out at D+1, the new crystal at D+2, the sand at D+6, and the
+ * next attack is D+7 (5 of 5).
+ */
+const SAND = { transition: 6, enraged: 5, enragedEvery: 3, landsAfter: 5, beamAfter: 1, crystalAfter: 2 };
 /**
  * The crystals' beams. Live (rsprox.net 1150, 1156, 1239, 1247, 4119, 4143): every crystal charges on
  * the same tick and fires 4 ticks later (3 once enraged: 104 of 104, and 9 of the 15 enraged ones, the
  * rest charged before the enrage); the next charge comes 29-39 ticks after the last (most of 95; the
- * rest later), a 25-35 cooldown counted from the fire, and about 12 apart once enraged. No recording
- * shows a beam hitting the player, so its damage stays the Wiki's.
+ * rest later; the normal-world fight: 28-47, nine gaps), a 25-35 cooldown counted from the fire, and
+ * about 12 apart once enraged (13, 13 in the normal-world fight). No recording shows a beam hitting
+ * the player, so its damage stays the Wiki's.
  */
 const LASER = { minCooldown: 25, maxCooldown: 35, enragedCooldown: 12, charge: 4, enragedCharge: 3, length: 14, min: 60, max: 75 };
+/**
+ * Capture (R1, 12 beams, every one the same): a beam travels **three** client cycles a tile, the
+ * first tile at 3 and the thirteenth at 39, and its impact graphic (2697, height 128) plays on the
+ * tile one step **past** the last beam tile at the last tile's own delay.
+ */
+const BEAM = { cyclesPerTile: 3, height: 128 };
 
 /**
- * The slots he grapples, what he calls out and what the messages name (transcript). The callouts
- * are live's overhead text, red with the body part in white (rsprox.net 1150, 1156, 1239, 4119,
- * 4143, 1247: all 25 grapples).
+ * The grapple call as live sends it: the words in red with the body part in white, overhead as a `say`
+ * and in the chatbox as a game message under his name (capture): the chat copy is the say text with
+ * `@mes_hl_red@` in place of the opening red colour tag. " OFF!" is in the calls that have it (the feet
+ * call; body and legs have none). The hands call has no capture; it is built like the feet one.
  */
+const GRAPPLE_CALLS = {
+  body: { say: "I'LL CRUSH YOUR <col=ffffff>BODY<col=ff0000>!" },
+  back: { say: "I'LL BREAK YOUR <col=ffffff>BACK<col=ff0000>!" },
+  hands: { say: "I'LL TWIST YOUR <col=ffffff>HANDS<col=ff0000> OFF!" },
+  legs: { say: "I'LL BREAK YOUR <col=ffffff>LEGS<col=ff0000>!" },
+  feet: { say: "I'LL CUT YOUR <col=ffffff>FEET<col=ff0000> OFF!" },
+};
+
+/** The slots he grapples and what the defence messages name (transcript). */
 const GRAPPLES = [
-  { slot: "BODY_SLOT", line: "<col=ff0000>I'LL CRUSH YOUR <col=ffffff>BODY<col=FF0000>!", part: "body" },
-  { slot: "CAPE_SLOT", line: "<col=ff0000>I'LL BREAK YOUR <col=ffffff>BACK<col=FF0000>!", part: "back" },
-  { slot: "HANDS_SLOT", line: "<col=ff0000>I'LL TWIST YOUR <col=ffffff>HANDS<col=FF0000> OFF!", part: "hands" },
-  { slot: "LEG_SLOT", line: "<col=ff0000>I'LL BREAK YOUR <col=ffffff>LEGS<col=FF0000>!", part: "legs" },
-  { slot: "FEET_SLOT", line: "<col=ff0000>I'LL CUT YOUR <col=ffffff>FEET<col=FF0000> OFF!", part: "feet" },
+  { slot: "BODY_SLOT", part: "body" },
+  { slot: "CAPE_SLOT", part: "back" },
+  { slot: "HANDS_SLOT", part: "hands" },
+  { slot: "LEG_SLOT", part: "legs" },
+  { slot: "FEET_SLOT", part: "feet" },
 ];
+
+function grappleSay(part) {
+  return "<col=ff0000>" + (GRAPPLE_CALLS[part]?.say ?? "");
+}
+
+function grappleChat(part) {
+  return "@mes_hl_red@" + (GRAPPLE_CALLS[part]?.say ?? "");
+}
+
+/** The body part as the defence line names it: "Legs", "Feet", ... (capture). */
+function partName(part) {
+  return part ? part[0].toUpperCase() + part.slice(1) : part;
+}
 
 /**
  * Crystals by the order they come: the edge they patrol and the way they fire (Offline_Scape). Each
  * appears on one of the first three tiles of its edge, `spawn` stepped 0-2 along `along` (rsprox.net
  * 1150, 1156, 1239, 1247, 4119, 4143: 132 crystals, north x 1819-1821, east y 3101-3103, south x
- * 1819-1821, west y 3101-3103; the patrols' ends and their step every 2 ticks matched already).
+ * 1819-1821, west y 3101-3103; the normal-world fight's four fit too: 1821, 3103, 1819, 3102; the
+ * patrols' ends and their step every 2 ticks matched already).
  */
 const CRYSTALS = (() => {
   const { minX, maxX, minY, maxY } = Patterns.ARENA;
@@ -109,10 +201,10 @@ const CRYSTALS = (() => {
 const CRYSTAL_SPAWN_TILES = 3;
 const CRYSTAL_STEP_TICKS = 2;
 const CRYSTAL_SPAWN_LOCK = 4;
-/** On his death tick the crystals play their despawn, and go the next tick (1150: four of four, every kill). */
-const CRYSTAL_DESPAWN = { anim: 10800, after: 1 };
 
-const ATTR = { ATTEMPTS: "colosseum:sol-attempts", KILLS: "colosseum:sol-kills" };
+const ATTR = {
+  ATTEMPTS: "colosseum:sol-attempts", KILLS: "colosseum:sol-kills", CUTSCENE: "colosseum:sol-cutscene",
+};
 
 function randomInclusive(min, max) {
   return min + Math.floor(Math.random() * (max - min + 1));
@@ -156,92 +248,222 @@ function fightOf(npc) {
 
 // ---------------------------------------------------------------- the start
 
-/** Wave 12 starts: Sol's greeting for this attempt, then he jumps down. */
+/**
+ * Wave 12 starts: the first visit's establishing shot, then his greeting for this attempt, then he
+ * jumps down. Live says the page and starts the jump on the same tick (capture, below).
+ */
 function begin(run) {
   const player = run.player;
   run.stage = "sol";
   const attempts = (Number(player.getAttribute(ATTR.ATTEMPTS)) || 0) + 1;
   player.setAttribute(ATTR.ATTEMPTS, attempts);
-  if ((Number(player.getAttribute(ATTR.KILLS)) || 0) > 0) {
-    jump(run);
-    return;
-  }
-  const variant = attempts === 1 ? "standard-dialogue-first-attempt"
-    : attempts === 2 ? "standard-dialogue-second-attempt"
-      : attempts === 3 ? "standard-dialogue-third-attempt"
-        : "standard-dialogue-subsequent-attempts-without-defeating-heredit";
-  const { DialogueChainBuilder, NpcDialogue, ActionDialogue } = Shared.core();
-  const lines = DIALOGUES[variant].filter((step) => step.npc);
-  const chain = new DialogueChainBuilder();
-  lines.forEach((step, index) => chain.add(new NpcDialogue(index, SOL, step.npc)));
-  chain.add(new ActionDialogue(lines.length, { execute: () => jump(run) }));
-  player.getDialogueManager().startDialogues(chain, run);
-  jumpWhenGreetingEnds(run);
+  if (firstVisit(player)) shot(run);
+  else greet(run);
 }
 
 /**
- * He jumps once his greeting is gone, however it went: read through, closed, or replaced by another
- * box. Live doesn't wait on it (rsprox.net 1150, 237: the first line closes the tick it opens, with
- * no continue clicked, and he jumps the next tick). A player action such as a prayer click closes
- * the box without ending the chain (`closeChatForPlayerAction`), so the box itself is checked: a
- * greeting only its `ActionDialogue` could finish left him on his seat for the rest of the run.
+ * The shot belongs to the account, not the attempt: `colosseum_boss_cutscene_seen` (9809) is set
+ * with it and never cleared (rsprox.net 1150 t14753; the other eleven captures never print it, and
+ * their 32 entries jump with no page and no camera packet). A player with a kill has seen it too,
+ * which also covers saves written before the flag existed.
  */
-function jumpWhenGreetingEnds(run) {
-  Shared.later(run, 1, () => {
+function firstVisit(player) {
+  return !player.getAttribute(ATTR.CUTSCENE) && (Number(player.getAttribute(ATTR.KILLS)) || 0) <= 0;
+}
+
+/**
+ * The first visit's establishing shot, tick for tick from rsprox.net 1150 (t14753 to t14765): the
+ * screen fades out with the wave start, the camera swings to his seat, the screen clears for the
+ * greeting six ticks in, and the jump runs from there.
+ */
+function shot(run) {
+  const player = run.player;
+  const sender = player.getPacketSender();
+  player.setAttribute(ATTR.CUTSCENE, 1);
+  run.solShot = true;
+  sender.sendVarbit(BOSS_CUTSCENE_SEEN_VARBIT, 1);
+  sender.setBusyModal(true);
+  Shared.fade(player, true);
+  run.faded = true;
+  Shared.later(run, CUTSCENE.cameraAt, () => {
     if (run.stage !== "sol") return;
-    const player = run.player;
-    const showing = player.getDialogueManager().getOwner() === run && player.getPacketSender().getChatboxGroupId() >= 0;
-    if (showing) jumpWhenGreetingEnds(run);
-    else jump(run);
+    sender.sendVarbit(CUTSCENE_STATUS_VARBIT, 1);
+    moveCamera(sender, CUTSCENE.move);
+    moveCamera(sender, CUTSCENE.look, true);
+    sender.sendVarbit(MINIMAP_STATE_VARBIT, 2);
+  });
+  Shared.later(run, CUTSCENE.clearAt, () => {
+    if (run.stage !== "sol") return;
+    Shared.fade(player, false);
+    run.faded = false;
+    moveCamera(sender, CUTSCENE.settle);
+  });
+  Shared.later(run, CUTSCENE.greetAt, () => {
+    if (run.stage !== "sol") return;
+    greet(run, true);
   });
 }
 
+/** cam_moveto / cam_lookat with the capture's rates (they are the wire's own fields, not a speed). */
+function moveCamera(sender, at, look = false) {
+  const motion = { rate: at.rate, rate2: at.rate2 };
+  if (look) sender.sendCameraLookAt(at.x, at.y, at.height, motion);
+  else sender.sendCameraMoveTo(at.x, at.y, at.height, motion);
+}
+
+/**
+ * His greeting for this attempt - nothing once he has been beaten - and the jump, on the same tick.
+ *
+ * Live does not wait for the box (rsprox.net 1150 t14759-14763, the only recorded first visit): the
+ * page opens with "Click here to continue", no continue is clicked and none is needed, he jumps the
+ * next tick, and the box is replaced by the landing's HUD five ticks after the page opened. The
+ * chain stays live in between, so a player who clicks does get the Wiki's later lines. Upstream waits
+ * for the box to go instead, which strands a player who never clicks.
+ */
+function greet(run, fromShot = false) {
+  const player = run.player;
+  if ((Number(player.getAttribute(ATTR.KILLS)) || 0) <= 0) {
+    const attempts = Number(player.getAttribute(ATTR.ATTEMPTS)) || 1;
+    const variant = attempts === 1 ? "standard-dialogue-first-attempt"
+      : attempts === 2 ? "standard-dialogue-second-attempt"
+        : attempts === 3 ? "standard-dialogue-third-attempt"
+          : "standard-dialogue-subsequent-attempts-without-defeating-heredit";
+    const { DialogueChainBuilder, NpcDialogue, ActionDialogue } = Shared.core();
+    const lines = DIALOGUES[variant].filter((step) => step.npc);
+    const chain = new DialogueChainBuilder();
+    lines.forEach((step, index) => chain.add(new NpcDialogue(index, SOL, step.npc)));
+    chain.add(new ActionDialogue(lines.length, { execute: () => jump(run) }));
+    player.getDialogueManager().startDialogues(chain, run);
+    Shared.later(run, GREETING_BOX_TICKS, () => {
+      // Only if the greeting is still what the chatbox shows.
+      const sender = player.getPacketSender();
+      const stillShowing = player.getDialogueManager().getOwner?.() === run && sender.getChatboxGroupId() >= 0;
+      if (stillShowing) sender.closeChatForPlayerAction?.();
+    });
+  }
+  jump(run, fromShot);
+}
+
 /** He leaps from his seat, the gladiators close the middle off, and he lands. */
-function jump(run) {
+function jump(run, fromShot = false) {
   if (run.stage !== "sol") return;
   const { Animation } = Shared.core();
   run.stage = "sol-landing";
+  const sender = run.player.getPacketSender();
+  // Capture, anchored on the wave-start tick:
+  // +0 the seated Sol plays the arena jump and busy comes on; +1 the screen fades to black, the jump
+  //    line is said and the minimap goes; +4 the player is put on (1825, 3103); +5 the camera is forced
+  //    and the seat's blocker goes; +6 he lands at (1823, 3108) with the barricade and the minimap
+  //    comes back; +8 the boss bar opens.
   run.sol?.performAnimation(new Animation(ANIM.jump));
-  run.player.sendMessage("Sol Heredit jumps down from his seat...");
-  Shared.fadeMove(run.player, () => land(run));
+  sender.setBusyModal(true);
+  Shared.later(run, 1, () => {
+    if (run.stage !== "sol-landing") return;
+    Shared.fade(run.player, true);
+    run.faded = true;
+    // Capture: red, closed with </col>.
+    run.player.sendMessage("@mes_hl_red@Sol Heredit jumps down from his seat...</col>");
+    sender.sendVarbit(MINIMAP_STATE_VARBIT, 2);
+  });
+  Shared.later(run, 4, () => {
+    if (run.stage !== "sol-landing") return;
+    run.player.moveTo(Shared.loc(PLAYER_START));
+  });
+  Shared.later(run, 5, () => {
+    if (run.stage !== "sol-landing") return;
+    // Capture (the first visit, t14764): the shot ends on this tick, handing the camera back
+    // (cam_reset, cutscene_status off) before the forced angle is set.
+    if (fromShot) {
+      run.solShot = false;
+      sender.sendCameraReset();
+      sender.sendVarbit(CUTSCENE_STATUS_VARBIT, 0);
+    }
+    // cam_forceangle(181, 0): the camera looks north from behind the player while he lands.
+    Shared.forceAngle(run.player, CAMERA_ANGLE.pitch, CAMERA_ANGLE.yaw);
+    // Capture: at +5 his seat becomes a visible throne (R1 t4921 adds throne_civitas_colosseum01_big01
+    // there); the invisible seat blocker stays underneath for the rest of the run.
+    const { GameObject, ObjectManager } = Shared.core();
+    ObjectManager.register(new GameObject(Shared.OBJECT.SOL_THRONE, Shared.loc(Shared.SOL_SEAT), 10, 0, run.area), true);
+  });
+  Shared.later(run, 6, () => land(run));
 }
 
 function land(run) {
   if (run.stage !== "sol-landing") return;
   const { Animation, GameObject, ObjectManager, TimerKey } = Shared.core();
-  removeSeat(run);
+  const sender = run.player.getPacketSender();
+  // The seated Sol goes on the landing tick, and the barricade goes up.
+  if (run.sol) {
+    run.area.detach?.(run.sol);
+    Shared.api().removeNpc(run.sol);
+    run.sol = null;
+  }
   run.barricade = Patterns.barricade().map(({ x, y, rotation }) => {
     const object = new GameObject(pick(BARRICADE_LOCS), Shared.loc({ x, y }), 10, rotation, run.area);
     ObjectManager.register(object, true);
     return object;
   });
-  run.player.moveTo(Shared.loc(PLAYER_START));
   const npc = run.spawnEnemy({ id: SOL, ...LANDING });
   if (!npc) return;
   npc.performAnimation(new Animation(ANIM.land));
-  npc.performGraphic(gfx(GFX.land));
-  npc.getTimers?.().registers(TimerKey.FREEZE, 3);
+  npc.performGraphic(gfx(GFX.land, 15));
+  npc.faceTile?.(Shared.loc(LANDING_FACE));
+  /**
+   * Capture: the first telegraph comes at landing+5 - R1 4922 -> 4927, and the first Sol fight of
+   * each of the six rsprox.net captures that lands him (rsprox.net 1150 14765 -> 14770, rsprox.net 1156 9687 -> 9692,
+   * rsprox.net 1239 751 -> 756, rsprox.net 1247 741 -> 746, rsprox.net 4119 8603 -> 8608, rsprox.net 4143 647 -> 652), 7 of 7.
+   *
+   * A register of N is spent on the tick it is set (the repository ticks the same tick the plugin
+   * registers), so the NPC is free again N-1 ticks later: 6 puts the first telegraph at
+   * landing+5.
+   */
+  npc.getTimers?.().registers(TimerKey.FREEZE, 6);
+  // Capture (R1: 9 steps in 445 ticks, single tiles as the player strays out of his reach): he
+  // follows like any melee fighter, routed around what stands between them.
+  npc.setFlag?.("combat:smart-pathing");
   run.solFight = {
     npc, phase: 0, forced: "spear", last: null, second: false, specialCooldown: 0,
     crystals: [], laserCooldown: LASER.minCooldown, enragedSandIn: SAND.enragedEvery, grapple: null,
     maxHitUntil: -1, triple: null,
     achievements: { onlyAllowedWeapons: true, ran: false, perfectFootwork: true },
   };
-  say(run.solFight, line(PHASES[0].variant));
+  // Capture: the fade clears and busy (12393) and the minimap come back on the landing tick; the
+  // camera shakes on the next one (+7) on all three axes and is released four ticks later (+10).
+  Shared.fade(run.player, false);
+  run.faded = false;
+  sender.setBusyModal(false);
+  sender.sendVarbit(MINIMAP_STATE_VARBIT, 0);
+  Shared.later(run, 1, () => {
+    for (const axis of [0, 1, 2]) sender.sendCameraShake(axis, CAMERA_SHAKE);
+  });
+  Shared.later(run, CAMERA_RESET_TICKS, () => sender.sendCameraReset());
   run.stage = "wave";
   run.waveTicks = 0;
-  Hazards.waveStarted(run);
+  // Capture (the twelve Leagues VI recordings): the final wave's modifiers start three ticks after
+  // the landing, where waves 1-11 start theirs on the wave's first tick - the four orbs are added at
+  // landing+3 in all 18 Sol fights that have them, and the bee jars are thrown then in all 7 with
+  // Bees!. Sol's speech comes on the same tick as the jar (landing+3). Quartet's warbander joins on
+  // the same tick (four runs that had it, 4 of 4).
+  Shared.later(run, 3, () => {
+    if (run.stage !== "wave") return;
+    const quartet = Waves.solQuartetNpc(run.modifiers, run.random, run.area);
+    if (quartet) run.spawnEnemy(quartet);
+    Hazards.waveStarted(run);
+  });
   Hud.landed(run);
+  // Capture: he speaks three ticks after landing, not on the landing tick.
+  const greeting = line(PHASES[0].variant);
+  Shared.later(run, 3, () => {
+    if (run.stage !== "wave" || !run.solFight || run.solFight.npc.getHitpoints() <= 0) return;
+    tell(run, greeting);
+  });
 }
 
-function removeSeat(run) {
-  const { GameObject, ObjectManager } = Shared.core();
-  if (run.sol) {
-    run.area.detach?.(run.sol);
-    Shared.api().removeNpc(run.sol);
-    run.sol = null;
-  }
-  ObjectManager.deregister(new GameObject(Shared.OBJECT.SOL_SEAT_BLOCKER, Shared.loc(Shared.SOL_SEAT), 10, 0, run.area), true);
+/** Sol's lines are said overhead and in the chatbox (capture: 9 npc_say lines in a clean run). */
+function tell(run, text) {
+  if (!text) return;
+  say(run.solFight, text);
+  Shared.npcSay(run.player, "Sol Heredit", text);
 }
 
 // ---------------------------------------------------------------- his attacks
@@ -270,12 +492,21 @@ function hurtBySolAttack(run, amount, { footwork = true } = {}) {
     run.hurt(amount, "RED", true);
     return null;
   }
-  const { PendingHit, World } = Shared.core();
+  const { CombatFactory, PendingHit, World } = Shared.core();
   const hit = new PendingHit(npc, run.player, solMethod(), {
     delay: 0, rollAccuracy: false, damage: amount, bypassProtectionPrayer: true,
     experience: false, handleAfterHitEffects: false,
   });
-  run.player.getCombat().getHitQueue().addPendingHit(hit, World.getProcessCycle());
+  const queue = run.player.getCombat().getHitQueue();
+  const now = World.getProcessCycle();
+  if (queue.hasProcessed(now)) {
+    // The player's turn is over (a triple blow read after this tick's input): the hit is resolved
+    // and its splat landed on this tick, not queued for the next.
+    CombatFactory.executeHit(hit);
+    queue.landDueNow(now);
+    return null;
+  }
+  queue.addPendingHit(hit, now);
   return hit;
 }
 
@@ -332,46 +563,75 @@ function triple(run, fight) {
   const player = run.player;
   const praying = () => PrayerHandler.isActivated(player, PrayerHandler.PROTECT_FROM_MELEE);
   hits.forEach((at, index) => {
+    // Every read below is the prayer as it stands at the END of its tick - after that tick's
+    // clicks - because that is what live's varbit shows (R1, 11 triples: protect-from-melee
+    // switched on at H blocks the blow on H, switched off at H+1, and the next "H-1" reads it
+    // off, so the usual flick draws nothing). The engine runs its tasks BEFORE the player's input,
+    // so a plain task would read the tick before: the click on H would still take the hit, and
+    // the off-click at H+1 would still look "on" to the next blow's early check.
+    //   H-1: any protection prayer standing is "praying early": switched off, the line, and the
+    //        blow lands (a magic prayer standing is condemned too).
+    //        A click on H-1 therefore IS early, while a click on H blocks.
+    //   H:   the blow lands unless Protect from Melee is on.
     const state = { early: false };
-    for (const before of [at - 2, at - 1]) {
-      Shared.later(run, before, () => {
-        if (run.stage !== "wave" || !praying()) return;
-        state.early = true;
-        PrayerHandler.deactivatePrayer(player, PrayerHandler.PROTECT_FROM_MELEE);
-        player.sendMessage(DIALOGUES["standard-dialogue-praying-early-against-the-triple-attack"][0].text);
-      });
-    }
-    Shared.later(run, at, () => {
+    Shared.afterInput(run, at - 1, () => {
+      if (run.stage !== "wave") return;
+      const standing = EAGER_PRAYERS.filter((prayer) => PrayerHandler.isActivated(player, PrayerHandler[prayer]));
+      if (standing.length === 0) return;
+      state.early = true;
+      for (const prayer of standing) PrayerHandler.deactivatePrayer(player, PrayerHandler[prayer]);
+      player.sendMessage(DIALOGUES["standard-dialogue-praying-early-against-the-triple-attack"][0].text);
+    });
+    Shared.afterInput(run, at, () => {
       if (run.stage !== "wave" || fight.npc.getHitpoints() <= 0) return;
-      if (state.early || !praying()) hurtBySolAttack(run, damage[index] + Effects.maxHitBonus(run));
+      if (!state.early && praying()) {
+        // Capture (R1, every triple): a parried blow shows a BLUE 0 hitsplat on the player on
+        // the blow's own tick (t5001 -> 5004/5007/5010; late triples +3/+6/+10).
+        parrySplat(run);
+        return;
+      }
+      // The player's turn is over: hurtBySolAttack lands the splat on this tick, not the next.
+      hurtBySolAttack(run, damage[index] + Effects.maxHitBonus(run));
     });
   });
   fight.last = null;
   return late ? SPEED.tripleLong : SPEED.tripleShort - (fight.phase >= 2 ? 1 : 0);
 }
 
+/** A parried blow: a zero-damage BLUE hitsplat on the player, landed on its own tick. */
+function parrySplat(run) {
+  const { HitDamage, HitMask, World } = Shared.core();
+  const queue = run.player.getCombat().getHitQueue();
+  queue.addPendingDamage([new HitDamage(0, HitMask.BLUE)]);
+  queue.landDueNow(World.getProcessCycle());
+}
+
 /**
- * Live (rsprox.net 1150, 1156, 1247, 4119, 4143: 25 grapples): a click on the called slot defends
- * on that tick (+1 to +3), with the green line and the player's parry animation; a click on the 4th
- * tick, the tick the grab lands, is the perfect parry instead. A wrong slot only gets the red line,
- * and the player can still click the right one. An undefended grab lands on the 4th tick with the
- * red line naming the worn item in cyan.
+ * Live (rsprox.net 1150, 1156, 1247, 4119, 4143: 25 grapples; the normal-world fight's three agree):
+ * a click on the called slot defends on that tick (+1 to +3), with the green line and the player's
+ * parry animation; a click on the 4th tick, the tick the grab lands, is the perfect parry instead. A
+ * wrong slot only gets the red line, and the player can still click the right one. An undefended
+ * grab lands on the 4th tick with the red line naming the worn item in cyan. The window is the same
+ * when he is enraged (the normal-world fight's enraged grapple was a +3 click, an ordinary defend).
  *
- * The item is torn off into the inventory, as the Wiki's Sol Heredit page says ("the equipment will
- * be torn from the player ... placing it into the player's inventory"; nothing in its change history
- * takes that back). The recordings contradict it, and it is unexplained: in all 18 failed grapples
- * (1150, 1156, 1247; Leagues VI) the item stayed worn, with 1-16 free inventory slots and no change
- * to the worn items in the 6 ticks after (the same Torag's platelegs were grabbed twice, 42 ticks
- * apart). Every one is a Leagues VI recording; no non-league recording shows a grapple, so a
- * Leagues-only difference or an outdated Wiki can't be told apart. The Wiki's mechanic is kept.
+ * The item stays worn. The Wiki's Sol Heredit page has it torn off into the inventory, but no
+ * recording shows that: the 18 failed grapples in rsprox.net 1150, 1156 and 1247 (Leagues VI) all
+ * leave it worn with 1-16 free inventory slots, and so does the one in the normal-world fight (the
+ * boots, with 16 free slots, no change to the worn items after it).
+ *
+ * The lines are rev 243's: `@mes_hl_red@`/`@mes_hl_gre@`/`@mes_hl_cya@` where the Leagues VI
+ * recordings (rev 237-238) carry the colours themselves (ff3045, 229628, 00e6e6).
  */
 const GRAPPLE_LINES = {
-  wrong: "<col=ff3045>You defended the wrong body part!</col>",
-  perfect: "<col=229628>You perfectly parry Sol Heredit's grapple!",
-  defended: (part) => `<col=229628>You successfully defend your ${part} from Sol Heredit's grapple!</col>`,
-  grabbed: (name) => `<col=ff3045>Sol Heredit grabs hold of your <col=00e6e6>${name}</col> <col=ff3045>and deals massive damage!</col>`,
+  wrong: "@mes_hl_red@You defended the wrong body part!</col>",
+  // Live leaves the perfect-parry line without a closing tag.
+  perfect: "@mes_hl_gre@You perfectly parry Sol Heredit's grapple!",
+  defended: (part) => `@mes_hl_gre@You successfully defend your ${partName(part)} from Sol Heredit's grapple!</col>`,
+  grabbed: (name) => `@mes_hl_red@Sol Heredit grabs hold of your @mes_hl_cya@${name}</col> @mes_hl_red@and deals massive damage!</col>`,
 };
 const PARRY_ANIM = 4177;
+/** colosseum_sol_grapple_pending: 1 from the call until the grab is defended or lands (every live grapple). */
+const GRAPPLE_PENDING_VARBIT = 9800;
 /** Grabs on their way in: the hit, and what its line names once it lands. */
 const grabs = new WeakMap();
 
@@ -379,8 +639,16 @@ function grapple(run, fight) {
   const { Animation, Equipment, TimerKey } = Shared.core();
   const choice = pick(GRAPPLES);
   fight.grapple = { ...choice, slot: Equipment[choice.slot], started: cycle(), defended: false, hit: null };
-  say(fight, choice.line);
-  fight.npc.performAnimation(new Animation(ANIM.grapple));
+  run.player.getPacketSender().sendVarbit(GRAPPLE_PENDING_VARBIT, 1);
+  say(fight, grappleSay(choice.part));
+  // Capture: the chat copy is a game message under his name, `@mes_hl_red@` for the opening red,
+  // the say text otherwise (" OFF!" included).
+  run.player.sendMessage(`Sol Heredit: ${grappleChat(choice.part)}`);
+  // Capture: the cape grapple has its own crack (varl_colossi_back_break_02).
+  if (choice.part === "back") Shared.sound(run.player, Shared.SOUND.BACK_BREAK);
+  // Capture (R1, 3 of 3 grapples): the telegraph is sent with delay=30 - a tick after the call
+  // (the spear, shield and triple animations carry none).
+  fight.npc.performAnimation(new Animation(ANIM.grapple, GRAPPLE.animDelay));
   fight.npc.getTimers?.().registers(TimerKey.FREEZE, GRAPPLE.frozen);
   Shared.later(run, GRAPPLE.window, () => grappleLands(run, fight));
   fight.last = null;
@@ -398,34 +666,22 @@ function grappleLands(run, fight) {
   Shared.later(run, 1, () => { if (fight.grapple === grip) fight.grapple = null; });
   if (grip.defended || run.stage !== "wave" || fight.npc.getHitpoints() <= 0) return;
   const player = run.player;
+  player.getPacketSender().sendVarbit(GRAPPLE_PENDING_VARBIT, 0);
   const item = player.getEquipment?.().getItems?.()[grip.slot];
   const name = item && item.getId() >= 0 ? item.getDefinition?.()?.getName?.() ?? grip.part : grip.part;
   const damage = randomInclusive(GRAPPLE.minDamage, GRAPPLE.maxDamage) + Effects.maxHitBonus(run);
   grip.hit = hurtBySolAttack(run, damage, { footwork: false });
-  if (grip.hit) {
-    grabs.set(grip.hit, { run, name, slot: grip.slot });
-  } else {
-    player.sendMessage(GRAPPLE_LINES.grabbed(name));
-    tearOff(player, grip.slot);
-  }
+  if (grip.hit) grabs.set(grip.hit, { run, name });
+  else player.sendMessage(GRAPPLE_LINES.grabbed(name));
 }
 
-/** A grab landing: its line, the item torn off, and the hit taken fails Perfect Footwork. */
+/** A grab landing: its line, and the hit taken fails Perfect Footwork. The item stays worn (GRAPPLE_LINES). */
 function grabLanded({ hit }) {
   const grab = grabs.get(hit);
   if (!grab) return;
   grabs.delete(hit);
   if (grab.run.solFight?.achievements) grab.run.solFight.achievements.perfectFootwork = false;
   grab.run.player.sendMessage(GRAPPLE_LINES.grabbed(grab.name));
-  tearOff(grab.run.player, grab.slot);
-}
-
-/** The grabbed item into the inventory (the Wiki; see GRAPPLE_LINES for what the recordings show). */
-function tearOff(player, slot) {
-  const item = player.getEquipment?.().getItems?.()[slot];
-  if (!item || item.getId() < 0) return;
-  const { EquipPacketListener } = require("../../../src/main/typescript/elvarg/net/packet/impl/EquipPacketListener");
-  EquipPacketListener.unequip(player, slot);
 }
 
 /** A slot clicked while he grapples: the item stays on, and the click is the player's answer. */
@@ -443,6 +699,7 @@ function defend(event) {
     return;
   }
   grip.defended = true;
+  player.getPacketSender().sendVarbit(GRAPPLE_PENDING_VARBIT, 0);
   if (grip.hit) Shared.core().HitQueue.dropHitsFrom(fight.npc);
   if (grip.hit) grabs.delete(grip.hit);
   player.performAnimation(new Animation(PARRY_ANIM));
@@ -450,7 +707,7 @@ function defend(event) {
     player.sendMessage(GRAPPLE_LINES.perfect);
     fight.maxHitUntil = cycle() + GRAPPLE.maxHitTicks;
   } else {
-    player.sendMessage(GRAPPLE_LINES.defended(grip.part[0].toUpperCase() + grip.part.slice(1)));
+    player.sendMessage(GRAPPLE_LINES.defended(grip.part));
   }
 }
 
@@ -464,28 +721,36 @@ function parried(event) {
   event.forceMaxHit = true;
 }
 
-/** The pool he picks from: Spears and Shields, and the specials once off cooldown (Offline_Scape). */
+/** The specials a phase has unlocked, or none. */
+function specialFor(fight) {
+  const pool = [];
+  if (fight.phase >= 1) pool.push("triple");
+  if (fight.phase >= 2) pool.push("grapple");
+  return pool.length > 0 ? pick(pool) : null;
+}
+
+/** The pool he picks from: Spears and Shields, and a forced special once its gap is up. */
 function nextAttack(fight) {
   if (fight.forced) return fight.forced;
-  const pool = ["spear", "spear", "shield", "shield"];
   if (fight.specialCooldown <= 0) {
-    if (fight.phase >= 1) pool.push("triple");
-    if (fight.phase >= 2) pool.push("grapple");
+    const special = specialFor(fight);
+    if (special) return special;
   }
-  return pick(pool);
+  return pick(["spear", "shield"]);
 }
 
 function attack(npc) {
   const fight = fightOf(npc);
   const run = npc.__colosseumRun;
   if (!fight || run.stage !== "wave") return SPEED.spear;
+  if (phaseDue(fight)) return transition(run, fight);
   const choice = nextAttack(fight);
   fight.forced = null;
   if (choice === "spear" || choice === "shield") {
     fight.specialCooldown--;
     return aoe(run, fight, choice);
   }
-  fight.specialCooldown = SPECIAL_COOLDOWN;
+  fight.specialCooldown = specialCooldown();
   fight.second = false;
   return choice === "triple" ? triple(run, fight) : grapple(run, fight);
 }
@@ -523,24 +788,49 @@ function method() {
 
 function placeSand(run, tiles) {
   const sender = run.player.getPacketSender();
-  for (const tile of tiles) sender.sendGraphic(gfx(GFX.beam), Shared.loc(tile));
+  // Capture: each tile's beam graphic is sent with the same 30-cycle delay.
+  for (const tile of tiles) sender.sendGraphic(gfx(GFX.beam, BURST_DELAY), Shared.loc(tile));
+  // Capture (13 of 13 beams): the crystal's two charge sounds, once per beam, not per tile.
+  Shared.sound(run.player, Shared.SOUND.CRYSTAL_CHARGE, { delay: 30 });
+  Shared.sound(run.player, Shared.SOUND.CRYSTAL_CHARGE_TOP, { delay: 90 });
   Shared.later(run, SAND.landsAfter, () => {
     if (run.stage !== "wave") return;
     for (const tile of tiles) Hazards.addSand(run, tile, true, "sol");
   });
 }
 
+/**
+ * A phase change is one of his attacks: when his next attack comes due with his hitpoints under
+ * the next phase's mark, he says the new line and sets the sand beams instead of attacking
+ * (R1, 5 of 5: the line on the due tick, the beam one tick later - the hitpoints crossed the
+ * mark 1 to 5 ticks before the beam, never on it, except one crossing on the due tick itself). A
+ * special in progress is never cut into.
+ */
+function phaseDue(fight) {
+  return fight.phase + 1 < PHASES.length && fight.npc.getHitpoints() <= PHASES[fight.phase + 1].hp;
+}
+
 function transition(run, fight) {
   const { TimerKey } = Shared.core();
-  const at = tileOf(run.player);
-  const others = fight.phase === ENRAGED ? SAND.enraged - 1 : SAND.transition - 1;
-  const taken = (tile) => Hazards.hasSand(run, tile) || sameTile(tile, at);
-  placeSand(run, [at, ...Patterns.sandTargets(at, others, run.random, taken)]);
-  if (fight.phase < ENRAGED && fight.crystals.length < CRYSTALS.length) spawnCrystal(run, fight);
+  fight.phase++;
+  tell(run, line(PHASES[fight.phase].variant));
+  Hud.phaseChanged(run);
   if (fight.phase === ENRAGED) fight.laserCooldown = LASER.enragedCooldown;
   fight.npc.getTimers?.().registers(TimerKey.FREEZE, 5);
-  fight.npc.getCombat().setAttackDelay(SPEED.transition);
   fight.forced = "spear";
+  // The tiles are drawn around the player where he stands at the beam, not the due tick.
+  Shared.later(run, SAND.beamAfter, () => {
+    if (run.stage !== "wave" || fight.npc.getHitpoints() <= 0) return;
+    const at = tileOf(run.player);
+    const others = fight.phase === ENRAGED ? SAND.enraged - 1 : SAND.transition - 1;
+    const taken = (tile) => Hazards.hasSand(run, tile) || sameTile(tile, at);
+    placeSand(run, [at, ...Patterns.sandTargets(at, others, run.random, taken)]);
+  });
+  Shared.later(run, SAND.crystalAfter, () => {
+    if (run.stage !== "wave" || fight.npc.getHitpoints() <= 0) return;
+    if (fight.phase < ENRAGED && fight.crystals.length < CRYSTALS.length) spawnCrystal(run, fight);
+  });
+  return SPEED.transition;
 }
 
 function spawnCrystal(run, fight) {
@@ -579,15 +869,23 @@ function fireCrystal(run, fight, crystal) {
   }
   const sender = run.player.getPacketSender();
   crystal.npc.performAnimation(new Animation(ANIM.crystalCharge));
-  for (const tile of path) sender.sendGraphic(gfx(crystal.data.charge, tile.ring * 2, 128), Shared.loc(tile));
+  for (const tile of path) sender.sendGraphic(gfx(crystal.data.charge, (tile.ring + 1) * BEAM.cyclesPerTile, BEAM.height), Shared.loc(tile));
+  // The four sounds are per volley, not per crystal: the two charge calls go out three ticks before
+  // the charge (tick()) and the beam pair belongs to the sand placement (placeSand).
   const charge = fight.phase === ENRAGED ? LASER.enragedCharge : LASER.charge;
-  crystal.busyUntil = run.waveTicks + charge + 2;
+  // Capture: the crystal stops patrol four ticks before its charge and moves again seven after it
+  // (a pause of 10-12 ticks around the volley, against 4-5 before + the charge + 2 before).
+  crystal.busyUntil = run.waveTicks + charge + 3;
   Shared.later(run, charge, () => {
     if (run.stage !== "wave" || !crystal.npc.isRegistered()) return;
     crystal.npc.performAnimation(new Animation(ANIM.crystalFire));
-    for (const tile of path) sender.sendGraphic(gfx(crystal.data.attack, tile.ring * 2, 128), Shared.loc(tile));
+    Shared.areaSound(run.player, Shared.SOUND.CRYSTAL_BEAM, tileOf(crystal.npc), { radius: 20 });
+    for (const tile of path) sender.sendGraphic(gfx(crystal.data.attack, (tile.ring + 1) * BEAM.cyclesPerTile, BEAM.height), Shared.loc(tile));
     const last = path.at(-1);
-    if (last) sender.sendGraphic(gfx(GFX.crystalEnd, last.ring * 2, 80), Shared.loc(last));
+    if (last) {
+      const beyond = { x: last.x + dx, y: last.y + dy };
+      sender.sendGraphic(gfx(GFX.crystalEnd, path.length * BEAM.cyclesPerTile, BEAM.height), Shared.loc(beyond));
+    }
     const at = tileOf(run.player);
     if (path.some((tile) => sameTile(tile, at))) run.hurt(randomInclusive(LASER.min, LASER.max), "RED", true);
   });
@@ -596,43 +894,38 @@ function fireCrystal(run, fight, crystal) {
 /** Every tick of wave 12: phase changes, enraged sand, the crystals. */
 function tick(run) {
   const fight = run.solFight;
-  if (!fight || run.stage !== "wave") return;
-  if (fight.npc.getHitpoints() <= 0) {
-    // Before the run sees the wave cleared this tick and clears its hazards.
-    if (fight.crystals.length > 0) despawnCrystals(run, fight);
-    return;
+  if (!fight || run.stage !== "wave" || fight.npc.getHitpoints() <= 0) return;
+  // Capture: he faces the player on every tick of the fight (R1 re-sends the facing 126 times),
+  // which needs the interaction:keep pattern to survive the facing-dedup (like the Inferno trio).
+  if (run.player.isRegistered()) {
+    fight.npc.setFlag?.("interaction:keep", true);
+    fight.npc.setMobileInteraction?.(run.player);
   }
   Hud.update(run);
-  const phase = fight.phase;
-  while (fight.phase + 1 < PHASES.length && fight.npc.getHitpoints() <= PHASES[fight.phase + 1].hp) {
-    fight.phase++;
-    say(fight, line(PHASES[fight.phase].variant));
-    transition(run, fight);
-  }
-  if (fight.phase !== phase) Hud.phaseChanged(run);
   if (fight.phase === ENRAGED && --fight.enragedSandIn <= 0) {
     fight.enragedSandIn = SAND.enragedEvery;
     placeSand(run, Patterns.sandTargets(tileOf(run.player), 1, run.random, (tile) => Hazards.hasSand(run, tile)));
   }
   for (const crystal of fight.crystals) patrol(run, crystal);
-  if (fight.crystals.length > 0 && --fight.laserCooldown <= 0) {
-    for (const crystal of fight.crystals) fireCrystal(run, fight, crystal);
-    // Counted from the charge: enraged, about 12 apart; otherwise the charge's 4 ticks and then 25-35 from the fire.
-    fight.laserCooldown = fight.phase === ENRAGED ? LASER.enragedCooldown
-      : LASER.charge + randomInclusive(LASER.minCooldown, LASER.maxCooldown);
-  }
-}
-
-/** His death tick: the crystals play their despawn and go the tick after, not with the wave's other hazards. */
-function despawnCrystals(run, fight) {
-  const { Animation } = Shared.core();
-  const crystals = fight.crystals;
-  fight.crystals = [];
-  for (const { npc } of crystals) {
-    run.hazards.delete(npc);
-    if (!npc.isRegistered()) continue;
-    npc.performAnimation(new Animation(CRYSTAL_DESPAWN.anim));
-    Shared.later(run, CRYSTAL_DESPAWN.after, () => { if (npc.isRegistered()) Shared.api().removeNpc(npc); });
+  if (fight.crystals.length > 0) {
+    const due = --fight.laserCooldown;
+    // Capture: the volley locks every crystal's patrol four ticks before its charge (last move
+    // charge-4/-5) and releases it seven ticks after (first move charge+7).
+    if (due === 4) {
+      for (const crystal of fight.crystals) crystal.busyUntil = run.waveTicks + 11;
+    }
+    // Capture: the two charge sounds are sent once per volley, three ticks before the charge, with
+    // their own delays (75 and 210 cycles); 8253 plays just before the charge and 8213 at its beam.
+    if (due === 3) {
+      Shared.sound(run.player, Shared.SOUND.CRYSTAL_TOTEM_FIRST_BEAM, { delay: 75 });
+      Shared.sound(run.player, Shared.SOUND.CRYSTAL_TOTEM_FUSE, { delay: 210 });
+    }
+    if (due <= 0) {
+      for (const crystal of fight.crystals) fireCrystal(run, fight, crystal);
+      // Counted from the charge: enraged, about 12 apart; otherwise the charge's 4 ticks and then 25-35 from the fire.
+      fight.laserCooldown = fight.phase === ENRAGED ? LASER.enragedCooldown
+        : LASER.charge + randomInclusive(LASER.minCooldown, LASER.maxCooldown);
+    }
   }
 }
 
@@ -643,19 +936,66 @@ function defeated(run) {
   const fight = run.solFight;
   if (!fight) return;
   Hud.defeated(run);
-  say(fight, line("standard-dialogue-death"));
+  // Capture: the line is said one tick after the wave-completed message (R1 5358 -> 5359).
+  const lastWords = line("standard-dialogue-death");
+  Shared.later(run, 1, () => {
+    if (run.solFight === fight) tell(run, lastWords);
+  });
   const player = run.player;
   player.setAttribute(ATTR.KILLS, (Number(player.getAttribute(ATTR.KILLS)) || 0) + 1);
 }
 
+/**
+ * The killing blow (capture R1 t5357-5358): on the hit's own tick the crystals play their despawn
+ * animation and the molten sand its, everything still in the world; one tick later his death graphic
+ * joins the death animation and the sand goes, its pools reverting to the tiles' base locs. These used
+ * to ride `onNpcDeath`, which fires when his body leaves the world ten ticks later - long after the
+ * crystals were `del`d, so none of it ever reached the wire.
+ */
+function killed(event) {
+  const npc = event.target;
+  const run = npc?.__colosseumRun;
+  const fight = run?.solFight;
+  if (!fight || fight.npc !== npc || npc.getHitpoints() > 0 || fight.killed) return;
+  fight.killed = true;
+  const { Animation, ObjectManager } = Shared.core();
+  for (const crystal of fight.crystals) crystal.npc.performAnimation?.(new Animation(DESPAWN.crystal));
+  sandDespawn(run);
+  Shared.later(run, 1, () => {
+    if (run.stage === "ended") return;
+    npc.performGraphic?.(gfx(GFX.death));
+    sandDespawn(run);
+    for (const [key, pool] of [...run.sand]) {
+      if (pool.kind !== "sol") continue;
+      ObjectManager.deregister(pool.object, true);
+      run.sand.delete(key);
+    }
+  });
+}
+
+/** The molten sand's despawn animation, sent for every pool still placed. */
+function sandDespawn(run) {
+  const { Animation } = Shared.core();
+  for (const pool of run.sand.values()) {
+    run.player.getPacketSender().sendObjectAnimation?.(pool.object, new Animation(DESPAWN.sand));
+  }
+}
+
 function playerDied(run) {
   const fight = run.solFight;
-  if (fight && fight.npc.getHitpoints() > 0) say(fight, line("standard-dialogue-killing-the-player"));
+  if (fight && fight.npc.getHitpoints() > 0) tell(run, line("standard-dialogue-killing-the-player"));
 }
 
 /** The run is over: the barricade comes down. */
 function cleared(run) {
   Hud.drop(run);
+  // The establishing shot can end mid-flight (a death, a logout): hand the camera back here, as live
+  // does on the tick the shot finishes, so a player is not left looking at the seat.
+  if (run.solShot) {
+    run.solShot = false;
+    run.player.getPacketSender().sendCameraReset();
+    run.player.getPacketSender().sendVarbit(CUTSCENE_STATUS_VARBIT, 0);
+  }
   const { ObjectManager } = Shared.core();
   for (const object of run.barricade ?? []) ObjectManager.deregister(object, true);
   run.barricade = [];
@@ -666,17 +1006,20 @@ module.exports = function registerSolHeredit(api) {
   Shared.bind(api);
   api.persistAttribute(ATTR.ATTEMPTS);
   api.persistAttribute(ATTR.KILLS);
+  api.persistAttribute(ATTR.CUTSCENE);
   api.registerNpcCombatMethodProvider([SOL], method(), { singleton: false });
   api.onCanUnequip(defend);
   api.onCombatHitRoll(parried);
   api.onCombatHitResolved(grabLanded);
   api.onCustomEvent("combat:damage-applied", Hud.damageApplied);
+  api.onCustomEvent("combat:damage-applied", killed);
 };
 
 module.exports.SOL = SOL;
 module.exports.ATTR = ATTR;
 module.exports.PHASES = PHASES;
 module.exports.begin = begin;
+module.exports.jump = jump;
 module.exports.land = land;
 module.exports.tick = tick;
 module.exports.attack = attack;
@@ -687,4 +1030,5 @@ module.exports.playerDied = playerDied;
 module.exports.cleared = cleared;
 module.exports.method = method;
 module.exports.nextAttack = nextAttack;
+module.exports.SPECIAL_GAP = SPECIAL_GAP;
 module.exports._test = { hurtBySolAttack };

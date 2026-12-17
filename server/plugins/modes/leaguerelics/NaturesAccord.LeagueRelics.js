@@ -1,7 +1,7 @@
 /**
  * Nature's Accord (https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Relics), Demonic Pacts'
- * tier 5 relic: a 20% chance to keep the seed or sapling planted, crops that never die (a
- * diseased one waits for a cure, as Overgrown's), and ten times the yield of every patch, noted,
+ * tier 5 relic: a 20% chance to keep the seed or sapling planted, crops that never catch disease
+ * and never die (confirmed on the OSRS Discord), and ten times the yield of every patch, noted,
  * with the experience of all of it. Its Fairy mushroom (from the cache's relic struct) is Fairy's
  * Flight's (FairysFlight.LeagueRelics.js, alias `nature-s-accord`). Patches and plants need no
  * Farming level (`farming:level-rules`): planting a seed or sapling, making a seedling, making and
@@ -22,6 +22,7 @@ function active(player) {
 
 function planting(rules) {
   if (!active(rules.player)) return;
+  rules.diseaseFree = true;
   rules.undying = true;
   if (!rules.keepSeed && Math.random() < effect.seedSaveChance) {
     rules.keepSeed = true;

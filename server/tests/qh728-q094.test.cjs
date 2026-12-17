@@ -1683,6 +1683,31 @@ test('the Cook\'s time-bubble talk plays once and sets hundred_timebubble_exposi
   }
 });
 
+test('with Pirate Pete inspected, the first talk after the feast is still the Cook\'s time-bubble talk', () => {
+  // RFD-Start: Pirate Pete inspected at tick 1006, then the Cook's first-time lines at 1242 and the pirate's recap
+  // from the menu at 1256. The pirate page's own copy of the talk has no first-time lines.
+  const h = harness();
+  const p = dialoguePlayer();
+  try {
+    h.quest.setStage(p, 4);
+    p.setAttribute('recipe-for-disaster:feast-seen', true);
+    p.setAttribute('recipe-for-disaster:pirate-state', 16);
+    const select = h.variants.find(handler => handler.name === 'selectVariant');
+    const pages = [{ page: "Recipe for Disaster/Another Cook's Quest" }, { page: 'Recipe for Disaster/Freeing Pirate Pete' }];
+    assert.deepEqual(select({ player: p, npcId: core.NpcIdentifiers.COOK, pages }),
+      { page: "Recipe for Disaster/Another Cook's Quest", variant: 'recipe-for-success' });
+    const first = runImportedVariant(h, p, core.NpcIdentifiers.COOK, "Recipe for Disaster/Another Cook's Quest", 'recipe-for-success',
+      ['Protecting the Pirate', 'More...']);
+    assert.ok(first.includes('With the foods, and that big portal thingy, and everything!'), JSON.stringify(first.slice(0, 8)));
+    assert.equal(p.getAttribute('recipe-for-disaster:timebubble-exposition'), true);
+    assert.deepEqual(select({ player: p, npcId: core.NpcIdentifiers.COOK, pages }),
+      { page: 'Recipe for Disaster/Freeing Pirate Pete', variant: 'finishing-up-talking-to-the-cook' },
+      'later talks keep the pirate page\'s recap');
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
 test('the Cook\'s "go and see the feast" line brings live\'s game message as it shows', () => {
   const h = harness();
   try {

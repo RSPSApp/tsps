@@ -934,7 +934,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     if (COOK_IDS.has(npcId) && page) {
       if (recoverOpeningFeast(player)) syncRescueQuestVarbits(player);
-      if (pirateState(player) & 16) {
+      // Live (RFD-Start ticks 1006-1249): with Pirate Pete inspected, the first talk after the feast is still the
+      // opening's time-bubble talk; the pirate's recap is one of its menu options. His own page's copy has no
+      // first-time lines, so it serves only later talks.
+      if ((pirateState(player) & 16) && player.getAttribute(TIMEBUBBLE_ATTRIBUTE)) {
         const pirateVariant = pages.find((entry) => entry.page === PIRATE_PAGE);
         if (pirateVariant) return { page: PIRATE_PAGE, variant: "finishing-up-talking-to-the-cook" };
       }

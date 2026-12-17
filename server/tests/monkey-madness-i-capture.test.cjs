@@ -380,7 +380,11 @@ test("a posted Monkey Archer shoots from its post and never follows", async (t) 
   archer.getCombat().attack(f.player);
   const seen = new Set();
   for (let i = 0; i < 30; i++) {
+    // The player runs out of its range, into the houses: live, the archer stays put (0 walk updates).
+    if (i === 4) f.player.moveTo(new h.core.Location(2766, 2790, 0));
     h.tick(f);
+    archer.process(); // the harness turns only the player
+    archer.resetUpdating?.();
     seen.add(`${archer.getLocation().getX()},${archer.getLocation().getY()}`);
   }
   assert.deepEqual([...seen], ["2752,2782"]);

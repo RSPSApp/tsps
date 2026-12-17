@@ -298,7 +298,8 @@ test("the world's Dr Fenkenstrain has his talk after the quest", async (t) => {
 });
 
 // The Barrelchest anchor (Wiki 15419327): he hands over a broken one (Transcript:Brother Tranquility 15255919,
-// rsprox 3030 tick 4859) and Smith repairs it.
+// rsprox 3030 tick 4859) and Smith repairs it. The recording has "earlier, I thought" where the Wiki transcript (the
+// generated dialogue) has "earlier. I thought"; the test follows the generated data until it is regenerated.
 const HANDOVER = "Brother Tranquility: This washed up on the beach earlier. I thought you could get it fixed by Smithing Smith in Mos Le'Harmless. It could be valuable.";
 const count = (f, id) => f.player.getInventory().getAmount(id);
 
@@ -354,4 +355,36 @@ test("Smith takes nothing from a player who is a coin short", async (t) => {
   const { f, said } = await smith(t, [BOOK, BROKEN], 229999);
   assert.ok(said.includes("PLAYER: That's too much for me at the moment."), said.join("\n"));
   assert.deepEqual([count(f, ANCHOR), count(f, BROKEN), count(f, COINS)], [0, 1, 229999]);
+});
+
+// The repaired anchor takes the broken one's slot, not the first free one.
+async function smithAt(t, layout) {
+  const f = h.actor(t, { stage: COMPLETE, at: [3689, 2954, 0], items: [], done: [] });
+  const inventory = f.player.getInventory();
+  inventory.resetItems();
+  for (const [slot, id, amount] of layout) inventory.setItem(slot, new core.Item(id, amount ?? 1));
+  const npc = h.spawn(f, 4018, [3689, 2955, 0]);
+  await h.converse(f, () => h.talk(f, npc, TALK_TO), ["I have this anchor, can you fix it?", "Yes please."]);
+  return inventory;
+}
+
+test("the repaired anchor is in the broken one's slot with slot 0 empty", async (t) => {
+  const inventory = await smithAt(t, [[1, BOOK], [3, COINS, 230000], [5, BROKEN]]);
+  assert.equal(inventory.getItems()[5].getId(), ANCHOR);
+  assert.equal(inventory.getItems()[0].getId(), -1, "slot 0 stays empty");
+  assert.equal(inventory.getAmount(COINS), 0);
+});
+
+test("with exactly 230,000 coins in slot 0 the anchor still takes the broken one's slot", async (t) => {
+  const inventory = await smithAt(t, [[0, COINS, 230000], [1, BOOK], [5, BROKEN]]);
+  assert.equal(inventory.getItems()[5].getId(), ANCHOR);
+  assert.equal(inventory.getItems()[0].getId(), -1);
+});
+
+test("with a full inventory the repair still works", async (t) => {
+  const layout = [[0, BOOK], [1, BROKEN], [2, COINS, 230001]];
+  for (let slot = 3; slot < 28; slot++) layout.push([slot, core.ItemIdentifiers.BONES ?? 526]);
+  const inventory = await smithAt(t, layout);
+  assert.equal(inventory.getItems()[1].getId(), ANCHOR);
+  assert.equal(inventory.getAmount(COINS), 1);
 });

@@ -62,6 +62,10 @@
  * - with no anchor in the inventory or bank he first hands over a broken one (Transcript:Brother Tranquility
  *   15255919, rsprox 3030 tick 4859). Ours: a worn one counts, and a full inventory puts it on the floor.
  * Smith repairs the broken anchor for 230,000 coins (Wiki: Barrelchest anchor 15419327).
+ * - The hand-over line differs from the Wiki in punctuation only: the recording (rsprox 3030 tick 4859, revision 231,
+ *   world 367) has "This washed up on the beach earlier, I thought you could get it fixed by Smithing Smith in
+ *   Mos Le'Harmless." with a comma where the Wiki transcript (and so the generated dialogue data) has a period after
+ *   "earlier". Recorded wording wins (sources.md); the data is generated, so the period stays until it is regenerated.
  * - Ours: no recording shows Transport on Harmony or before the quest is complete. It skips
  *   the talk on Harmony too, as at Mos Le'Harmless, and is Talk-to before completion, as he
  *   then has only the quest's own trips to offer.
@@ -802,9 +806,10 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     if (npcId !== SMITH_NPC_ID || option !== "Yes please.") return;
     if (!held(player, BROKEN_ANCHOR_ITEM_ID) || !held(player, COINS_ITEM_ID, ANCHOR_REPAIR_COST)) return;
     const inventory = player.getInventory();
-    inventory.deleteNumber(BROKEN_ANCHOR_ITEM_ID, 1);
+    const slot = inventory.getSlotForItemId(BROKEN_ANCHOR_ITEM_ID);
     inventory.deleteNumber(COINS_ITEM_ID, ANCHOR_REPAIR_COST);
-    inventory.adds(BARRELCHEST_ANCHOR_ITEM_ID, 1);
+    inventory.setItem(slot, new Item(BARRELCHEST_ANCHOR_ITEM_ID, 1));
+    inventory.refreshItems();
   }
 
   /**

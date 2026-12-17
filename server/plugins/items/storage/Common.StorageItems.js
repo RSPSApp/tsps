@@ -10,8 +10,25 @@
 
 /** `storage:room` `{ player, itemId, room }`: whether an open container would take one more. */
 const ROOM_EVENT = "storage:room";
-/** `storage:gather` `{ player, itemId, amount, stored }`: open containers take what fits; the gatherer adds the rest. */
+/**
+ * `storage:gather` `{ player, itemId, amount, stored, after? }`: open containers take what fits; the gatherer adds the rest.
+ * `after`: a gatherer whose own lines come after the event (Mining, Woodcutting, Fishing: "You get some logs.") gives
+ * an empty list and calls `sendAfter` once its success event is out; a listener's line about the gather ("You bank
+ * the Logs you would have gained...", 234/03285: after the skill's line and the Forager's Pouch's) goes in with
+ * `lineAfter`, or out at once where the gatherer gives no list.
+ */
 const GATHER_EVENT = "storage:gather";
+
+/** A `storage:gather` listener's line: after the gatherer's own lines when it takes them (`after`), else now. */
+function lineAfter(request, send) {
+  if (Array.isArray(request?.after)) request.after.push(send);
+  else send();
+}
+
+/** The gatherer, its own lines sent: the listeners' lines, in order, once each. */
+function sendAfter(list) {
+  for (const send of list?.splice(0) ?? []) send();
+}
 /** `storage:amount` `{ player, itemId, amount }`: adds what a carried container lets the player use. */
 const AMOUNT_EVENT = "storage:amount";
 /** `storage:take` `{ player, itemId, amount, taken }`: takes up to `amount` from carried containers. */
@@ -417,6 +434,8 @@ function answerContents(event) {
 module.exports = {
   ROOM_EVENT,
   GATHER_EVENT,
+  lineAfter,
+  sendAfter,
   AMOUNT_EVENT,
   TAKE_EVENT,
   BANK_EMPTY_EVENT,

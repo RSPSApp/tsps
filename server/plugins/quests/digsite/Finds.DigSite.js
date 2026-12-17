@@ -5,6 +5,7 @@
  */
 const S = require("./State.DigSite");
 const Exams = require("./Exams.DigSite");
+const LocRevert = require("../../objects/LocRevert");
 
 const { STAGE, PAGE } = S;
 
@@ -179,12 +180,15 @@ function markStudentTeddy(event) {
   if (event.target === "student") S.setFlag(event.player, S.STUDENT_TEDDY_ATTRIBUTE);
 }
 
+/** Open and Shut each last 299 ticks, then the map's cupboard is back (rsprox 3231 t4686-4985). */
 function replaceLoc(object, newId) {
   const { GameObject, Location, ObjectManager } = S.shared.core;
   const at = object.getLocation();
+  const next = new GameObject(newId, new Location(at.getX(), at.getY(), at.getZ()),
+    object.getType(), object.getFace(), object.getPrivateArea() ?? null);
   ObjectManager.deregister(object, true);
-  ObjectManager.register(new GameObject(newId, new Location(at.getX(), at.getY(), at.getZ()),
-    object.getType(), object.getFace(), object.getPrivateArea() ?? null), true);
+  ObjectManager.register(next, true);
+  LocRevert.swapped(S.shared.core, object, next);
 }
 
 function swingCupboard(player, object, newId, animation, sound) {

@@ -5,10 +5,14 @@
  * harpoon. A smouldering stone on a dragon harpoon makes one (75 Fishing and 85 Cooking, not
  * boostable; 200 Fishing and 350 Cooking experience), and a smouldering stone or another dragon
  * harpoon recharges an uncharged one. Harpoons with no charge data yet count as fully charged.
+ * "Toggle" (Wiki, 14 October 2026 update) turns the cooking off and on for every infernal harpoon the
+ * player has; the setting is kept between sessions and doesn't touch the charges. No recording has it,
+ * so its messages are ours, worded like the Echo harpoon's (rsprox 543).
  */
 const COOK_CHANCE = 3;
 const MAX_CHARGES = 5000;
 const CHARGES_META_KEY = "infernal-harpoon";
+const AUTO_COOK_ATTRIBUTE = "infernal-harpoon:auto-cook";
 const CREATE_LEVELS = Object.freeze({ fishing: 75, cooking: 85 });
 const CREATE_XP = Object.freeze({ fishing: 200, cooking: 350 });
 
@@ -22,8 +26,27 @@ function charges(item) {
   return Number.isFinite(saved) ? Math.max(0, Math.min(MAX_CHARGES, Math.floor(saved))) : MAX_CHARGES;
 }
 
-/** The charged infernal harpoon the player is wielding or carrying, wielded first. */
+function autoCooking(player) {
+  return player.getAttribute(AUTO_COOK_ATTRIBUTE) !== false;
+}
+
+/** "Toggle", on charged and uncharged harpoons alike. */
+function toggle({ player }) {
+  const on = !autoCooking(player);
+  player.setAttribute(AUTO_COOK_ATTRIBUTE, on);
+  player.sendMessage(on
+    ? "Your infernal harpoon will cook fish automatically."
+    : "Your infernal harpoon will no longer cook fish automatically.");
+}
+
+/**
+ * The charged infernal harpoon the player is wielding or carrying, wielded first; none while
+ * "Toggle" has the cooking off, so the catch is kept and no charge is used.
+ */
 function findCharged(player) {
+  if (!autoCooking(player)) {
+    return null;
+  }
   const weapon = player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT];
   if (weapon && unchargedByCharged.has(weapon.getId())) {
     return weapon;
@@ -141,11 +164,13 @@ function attach(pluginApi) {
   ]);
   chargedByUncharged = new Map([...unchargedByCharged].map(([charged, uncharged]) => [uncharged, charged]));
 
-  api.onItemAction("Infernal harpoon", { Check: checkCharges });
-  api.onItemAction("Infernal harpoon (or)", { Check: checkCharges });
+  api.persistAttribute(AUTO_COOK_ATTRIBUTE, true);
+  api.onItemAction("Infernal harpoon", { Check: checkCharges, Toggle: toggle });
+  api.onItemAction("Infernal harpoon (or)", { Check: checkCharges, Toggle: toggle });
+  api.onItemAction("Infernal harpoon (uncharged)", { Toggle: toggle });
   api.onItemOnItem("Smouldering stone", "Dragon harpoon", makeHarpoon, { noted: false });
   api.onItemOnItem("Smouldering stone", "Infernal harpoon (uncharged)", rechargeHarpoon, { noted: false });
   api.onItemOnItem("Dragon harpoon", "Infernal harpoon (uncharged)", rechargeHarpoon, { noted: false });
 }
 
-module.exports = { attach, tryCookFish, tryCookKept, charges, MAX_CHARGES };
+module.exports = { attach, tryCookFish, tryCookKept, charges, MAX_CHARGES, AUTO_COOK_ATTRIBUTE };

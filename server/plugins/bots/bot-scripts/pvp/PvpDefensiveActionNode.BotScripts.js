@@ -1,6 +1,7 @@
 "use strict";
 
 const PvpEffects = require("./PvpEffects.BotScripts");
+const { fightMonster } = require("./PvpValidateEngagementNode.BotScripts");
 const Briefing = require("../Briefing.BotScripts");
 const { server, data, tileDistance } = require("./Game.BotScripts");
 const { applyGeneratedPvpLoadout } = require("./PvpLoadoutPolicy.BotScripts");
@@ -124,29 +125,36 @@ class PvpDefensiveActionNode {
       }
     }
 
-    if (S.read.frozen(player) || S.queries.movementBlocked(player)) {
-      return this.fightWhileTrapped(player, state, nowMs, target);
+    // A blocked escape can leave the bot on the same tile without a visible freeze graphic.
+    const attacker = S.read.attacker(player);
+    const stuck = attacker && !S.read.isPlayer(attacker) && retreat.walkFrom && sameTile(location, retreat.walkFrom);
+    if (stuck || S.queries.movementBlocked(player)) {
+      return this.fightWhileTrapped(player, state, nowMs, attacker ?? target);
     }
     PvpEffects.setRunning(player, S.read.runEnergy(player) > 0);
-    if (level < RETREAT_TELEPORT_LEVEL && !S.read.attacker(player)) {
+    if (level < RETREAT_TELEPORT_LEVEL && !attacker) {
       PvpEffects.walkToward(player, home.x, home.y, home.z);
       return running;
     }
     // Run below the teleport limit in deep Wilderness. At lower levels, flee the pursuer.
-    const pursuer = S.read.attacker(player) ?? target;
+    const pursuer = attacker ?? target;
     const attackerLocation = pursuer ? S.read.location(pursuer) : null;
     const dx = attackerLocation ? Math.sign(location.x - attackerLocation.x) : 1;
     const dy = attackerLocation ? Math.sign(location.y - attackerLocation.y) : 0;
     const deep = level >= RETREAT_TELEPORT_LEVEL;
     const targetX = location.x + (deep ? 0 : (dx || (dy ? 0 : 1)) * RETREAT_STEP_TILES);
     const targetY = location.y + (deep ? -RETREAT_STEP_TILES : dy * RETREAT_STEP_TILES);
+    retreat.walkFrom = location;
     PvpEffects.walkToward(player, targetX, targetY);
     return running;
   }
 
-  fightWhileTrapped(player, state, nowMs, target) {
+  fightWhileTrapped(player, state, nowMs, attacker) {
     const S = server();
-    const attacker = S.read.attacker(player) ?? target;
+    if (attacker && !S.read.isPlayer(attacker)) {
+      fightMonster(player, attacker, state, nowMs);
+      return { handled: true, status: "running" };
+    }
     if (!attacker || !S.queries.canAttack(player, attacker)) {
       return { handled: true, status: "running" };
     }

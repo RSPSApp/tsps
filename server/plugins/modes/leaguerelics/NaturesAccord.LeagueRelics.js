@@ -15,8 +15,7 @@
  * https://discord.com/channels/636001942279159830/636001942773956609/1490087138363183265 and
  * .../1490087183149957351; OSRS Discord #game-questions, 2026-04-18: "Nature's Accord guarantees health and
  * multiplies yield", https://discord.com/channels/324132423636090880/434286997360738305/1495092909878542567).
- * That is about this relic only: Overgrown (Raging Echoes), whose Wiki text is the same, keeps "a diseased crop
- * waits for a cure" until a source says otherwise.
+ * Overgrown (Raging Echoes), whose Wiki text is the same, prevents disease too (Overgrown.LeagueRelics.js, its source).
  * Not here: the spirit tree count, which Farming's level sets rather than gates. Tree Gnome Village completes on unlock (FairysFlight, its `completes`).
  */
 const Common = require("./Common.LeagueRelics");

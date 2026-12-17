@@ -71,7 +71,7 @@
   },
   "actions_closeBank": {
     "signature": "sdk.actions.closeBank()",
-    "description": "Close the bank.",
+    "description": "Close the bank, or a deposit box that is open in its place.",
     "section": "Banks and shops"
   },
   "actions_closeInterface": {

@@ -17,7 +17,10 @@ test("openDepositBox opens it; depositItem puts an amount in, depositAll the res
     const allLogs = await sdk.actions.depositItem("Logs");
     const shrimpsLeft = sdk.read.getInventory().filter((i) => i.name === "Raw shrimps").length;
     const rest = await sdk.actions.depositAll();
-    return { opened, two, allLogs, shrimpsLeft, rest };
+    const closed = await sdk.actions.closeBank();
+    await sdk.actions.waitForTicks(2);
+    const reopened = await sdk.actions.openDepositBox();
+    return { opened, two, allLogs, shrimpsLeft, rest, closed, reopened };
   }, { maxTicks: 60 });
   assert.equal(run.error ?? null, null, run.why);
   assert.equal(run.result.opened.success, true, JSON.stringify(run.result.opened));
@@ -26,6 +29,8 @@ test("openDepositBox opens it; depositItem puts an amount in, depositAll the res
   assert.equal(run.result.shrimpsLeft, 4, "Deposit-1 took one");
   assert.equal(run.result.rest.success, true);
   assert.equal(bot.sdk.read.getInventory().length, 0, "Deposit inventory emptied it");
+  assert.equal(run.result.closed.success, true);
+  assert.notEqual(run.result.reopened.message, "The deposit box is open", "closeBank closed the box, so it opened again");
 });
 
 test("depositItem with neither the bank nor a deposit box open still fails as before", async (t) => {

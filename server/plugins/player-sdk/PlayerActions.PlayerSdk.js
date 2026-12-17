@@ -989,8 +989,9 @@ class PlayerActions {
   }
 
   /** Close the bank. */
+  /** Close the bank, or a deposit box that is open in its place. */
   async closeBank() {
-    if (!this.sdk.read.isBankOpen()) return ok("The bank is closed");
+    if (!this.sdk.read.isBankOpen() && !this.#depositBoxOpen()) return ok("The bank is closed");
     return this.closeInterface();
   }
 

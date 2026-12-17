@@ -14,6 +14,8 @@ const { GameConstants } = require("../dist/game/GameConstants");
 
 let core;
 let next = 1700;
+const prompts = [];
+let realShowPrompt;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -22,8 +24,18 @@ before(async () => {
   core = PM.getCoreApi();
   core.RegionManager.init();
   PM.emitServerStartup({});
+  // One spy for the whole file (a spy installed per pass would wrap the previous pass's spy and leak past the test): every menu a relic item opens.
+  const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
+  realShowPrompt = MultiChatboxPrompt.showPrompt;
+  MultiChatboxPrompt.showPrompt = function (plugin, player, title, pairs) {
+    prompts.push(title);
+    return realShowPrompt.call(this, plugin, player, title, pairs);
+  };
 });
-after(() => PM.emitServerShutdown({}));
+after(() => {
+  require("../dist/game/model/menu/MultiChatboxPrompt").MultiChatboxPrompt.showPrompt = realShowPrompt;
+  PM.emitServerShutdown({});
+});
 
 /** An item's id by its display name: the first unnoted one ("Attack potion(3)"). */
 let itemIds = null;
@@ -445,15 +457,8 @@ for (const [name, type, picks] of [["IV Undying Retribution", 4, { 7: 2 }], ["V 
 }
 
 // Relic items: the inventory option the client sends opens the relic's menu or does its job; without the relic it does neither.
-const prompts = [];
 const state = (f) => ({ at: [f.player.getLocation().getX(), f.player.getLocation().getY()].join(), ui: f.player.getInterfaceId(), menus: prompts.length, messages: f.messages.length });
 const opened = (name, type, picks, item, option) => relic(`${name}: ${item} ${option}`, type, picks, async (f, t) => {
-  const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
-  const show = MultiChatboxPrompt.showPrompt;
-  t.mock.method(MultiChatboxPrompt, "showPrompt", (plugin, player, title, pairs) => {
-    prompts.push(title);
-    return show.call(MultiChatboxPrompt, plugin, player, title, pairs);
-  });
   const id = typeof item === "number" ? item : itemNamed(item);
   give(f, id);
   const before = state(f);
@@ -462,7 +467,10 @@ const opened = (name, type, picks, item, option) => relic(`${name}: ${item} ${op
   const after = state(f);
   return { moved: before.at !== after.at, ui: after.ui, menus: prompts.slice(before.menus), said: f.messages.slice(before.messages) };
 }, (a, b) => {
-  assert.ok(a.moved || a.ui !== b.ui || a.menus.join() !== b.menus.join() || a.said.join() !== b.said.join(), JSON.stringify([a, b]));
+  assert.ok(a.moved || a.ui !== b.ui || a.menus.length > 0 || a.said.join() !== b.said.join(), JSON.stringify([a, b]));
+  // The non-holder sees no relic behaviour at all: no menu, no interface, no teleport.
+  assert.deepEqual(b.menus, [], "no menu without the relic");
+  assert.equal(b.ui, -1, "no interface without the relic");
   assert.equal(b.moved, false, "no teleport without the relic");
 });
 opened("IV Globetrotter", 4, { 1: 2 }, "Globetrotter pendant", "Nexus");
@@ -690,13 +698,10 @@ opened("DP Conniving Clues", 6, { 3: 2 }, "Clue contract", "Teleport-to-clue");
 opened("DP Evil Eye", 6, { 2: 2 }, "Evil eye", "Teleport");
 // The item only comes with the relic, and serves any league character holding it: its menu is what is driven.
 relic("V Grimoire: the Arcane grimoire offers the spellbooks", 5, { 6: 2 }, async (f, t) => {
-  const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
-  const show = MultiChatboxPrompt.showPrompt;
-  const titles = [];
-  t.mock.method(MultiChatboxPrompt, "showPrompt", (plugin, player, title, pairs) => { titles.push(title); return show.call(MultiChatboxPrompt, plugin, player, title, pairs); });
+  const seen = prompts.length;
   give(f, itemNamed("Arcane grimoire"));
   await itemOption(f, itemNamed("Arcane grimoire"), "Change Spellbook");
-  return titles;
+  return prompts.slice(seen);
 }, (a) => assert.ok(a.length >= 1));
 opened("IV Ruinous Powers", 4, { 5: 3 }, "Ruinous powers", "Change Prayerbook");
 

@@ -342,6 +342,7 @@ test("the infernal axe burns a third of its logs for half Firemaking XP and spen
     core: { ...core, ItemIdentifiers },
     emitCustomEvent: (_name, request) => { request.xp = 100; },
     onItemAction: (name, handlers) => actions.set(name, handlers),
+    persistAttribute() {},
   });
   const axe = {
     id: ItemIdentifiers.INFERNAL_AXE,
@@ -361,6 +362,9 @@ test("the infernal axe burns a third of its logs for half Firemaking XP and spen
     performGraphic: (graphic) => graphics.push([graphic.id, graphic.height]),
     getPacketSender: () => ({ sendSoundEffect: (id) => sounds.push(id) }),
     sendMessage: (text) => messages.push(text),
+    attributes: new Map(),
+    getAttribute(key) { return this.attributes.get(key); },
+    setAttribute(key, value) { this.attributes.set(key, value); },
   };
   const random = Math.random;
   try {

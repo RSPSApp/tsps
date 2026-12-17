@@ -58,6 +58,11 @@ function createPlayer(name, index) {
         return () => { status = PlayerStatus.NONE; interfaceId = -1; return sender; };
       }
       if (key === "sendString") return (text, uid) => { texts.set(uid, text); return sender; };
+      // The request line goes out through the sender, as the real one encodes it (the client mirror records it there).
+      if (key === "sendRequestMessage") return (chatType, message, from, fromIndex) => {
+        packets.push(require("../dist/net/protocol/ClientProtocol").encodeChatMessage("trade", message, from, "", fromIndex, chatType));
+        return sender;
+      };
       return () => sender;
     },
   });
@@ -753,7 +758,31 @@ test("a slot filled between the two accepts refuses the trade instead of deletin
   assert.equal(count(bob, LOBSTER), 0, "nothing given into too little room");
   assert.equal(alice.getTrading().getContainer().getAmount(LOBSTER), 3, "the lobsters are still on offer, not deleted");
   assert.ok(bob.messages.includes("Trade cannot be accepted, you don't have enough free inventory space."));
-  assert.deepEqual(alice.messages.slice(-3), ["", "@or3@bob will not be able to hold that item.", "@or3@They have 2 free inventory slots."],
-    "the partner gets the first screen's three lines");
+  assert.deepEqual(alice.messages.slice(-2), ["bob will not be able to hold that item.", "They have 2 free inventory slots."],
+    "the partner gets the first screen's lines");
   assert.equal(count(alice, COINS), 0, "and Alice did not receive Bob's side either");
+});
+
+test("the first accept checks both players' room, so neither can accept while one lacks it (#773)", () => {
+  const { TradeState } = require("../dist/game/content/Trading");
+  const { alice, bob } = startTrade();
+  // Bob has 2 free slots for Alice's 3 lobsters; Alice has room for Bob's coins.
+  for (let i = bob.getInventory().getFreeSlots(); i > 2; i--) bob.getInventory().adds(LOGS, 1);
+  const states = () => [alice.getTrading().getState(), bob.getTrading().getState()];
+
+  bob.getTrading().acceptTrade();
+  assert.deepEqual(states(), [TradeState.TRADE_SCREEN, TradeState.TRADE_SCREEN], "Bob, short of room, can't accept");
+  assert.equal(bob.messages.at(-1), "Trade cannot be accepted, you don't have enough free inventory space.");
+  assert.deepEqual(alice.messages.slice(-2), ["bob will not be able to hold that item.", "They have 2 free inventory slots."]);
+  for (const line of [...alice.messages, ...bob.messages]) {
+    assert.ok(line !== "" && !/@[a-z0-9]{3}@/.test(line), `no blank line or 317 colour tag: ${JSON.stringify(line)}`);
+  }
+
+  alice.getTrading().acceptTrade();
+  assert.deepEqual(states(), [TradeState.TRADE_SCREEN, TradeState.TRADE_SCREEN], "nor can Alice, so nothing is left half-accepted");
+
+  offer(bob, LOGS, 1); // a third free slot
+  bob.getTrading().acceptTrade();
+  alice.getTrading().acceptTrade();
+  assert.deepEqual(states(), [TradeState.CONFIRM_SCREEN, TradeState.CONFIRM_SCREEN], "with room, the trade goes on");
 });

@@ -34,10 +34,11 @@ ItemDefinition.forId = (id) => {
 };
 
 let grounded = [];
+let mergedInto = null;
 let handlers = {};
 NpcDrops.register(new Proxy({
   core: {},
-  getItemOnGroundManager: () => ({ registerLocation: (_player, item, location) => grounded.push({ id: item.getId(), amount: item.getAmount(), location }) }),
+  getItemOnGroundManager: () => ({ registerLocation: (_player, item, location) => { grounded.push({ id: item.getId(), amount: item.getAmount(), location }); return mergedInto ?? { getItem: () => item }; } }),
   onCustomEvent: (name, fn) => { handlers[name] = fn; },
   emitCustomEvent: (name, event) => { if (name === "npc-drops:roll") for (const drop of extraDrops) event.drops.push(drop); },
 }, { get: (target, key) => (key in target ? target[key] : () => undefined) }));
@@ -114,4 +115,16 @@ test("an unknown npc id rolls no table, drops nothing and does not throw; a plug
   NpcDrops.__internals.dropFor(killer, { getId: () => -12345 }, -12345, where);
   assert.deepEqual(grounded.map(({ id, amount }) => [id, amount]), [[COINS, 7]]);
   assert.deepEqual(tracked, [[COINS, 7]], "the loot tracker reports only what spawned");
+});
+
+test("placeDrops returns the piles the kill created, not an earlier stack a drop merged into", () => {
+  const earlier = { getItem: () => ({ merged: true }) };
+  const placed = NpcDrops.__internals.placeDrops(player(), [{ itemId: BONES, amount: 1 }], where);
+  assert.equal(placed.length, 1);
+  mergedInto = earlier;
+  try {
+    assert.deepEqual(NpcDrops.__internals.placeDrops(player(), [{ itemId: COINS, amount: 25 }], where), [], "a merged stack is not the kill's");
+  } finally {
+    mergedInto = null;
+  }
 });

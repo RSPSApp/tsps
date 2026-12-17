@@ -426,14 +426,29 @@ test("super combat takes the three super potions and torstol, leaving two vials"
   assert.match(missing.sent.dialogue, /You don't have the right ingredients: 1 x Super attack\(4\) 1 x Super defence\(4\) 1 x Super strength\(4\) 1 x Torstol/);
 });
 
-test("super antifire needs Dragon Slayer II", () => {
-  world.quests.set("dragon_slayer_ii", false);
+// Wiki (Super antifire potion 15364835, Extended super antifire 15434122): Dragon Slayer II and Primula's lesson.
+test("super antifire and its extended form need Dragon Slayer II and Primula's lesson", () => {
+  const recipes = [["4dose1antidragon", "crushed_dragon_bones", "4dose3antidragon"], ["4dose2antidragon", "crushed_dragon_bones", "4dose4antidragon"],
+    ...[1, 2, 3, 4].map((dose) => [`${dose}dose3antidragon`, "lava_shard", `${dose}dose4antidragon`])];
+  for (const [potion, secondary, product] of recipes) {
+    for (const [quest, taught] of [[false, false], [false, true], [true, false]]) {
+      world.quests.set("dragon_slayer_ii", quest);
+      world.unlocks.set("super_antifire", taught);
+      const who = player([[potion], [secondary, secondary === "lava_shard" ? 4 : 1]], 98);
+      use(who, secondary, potion);
+      assert.deepEqual(who.sent.messages, ["You don't know how to make super antifire potions yet. Maybe someone can teach you."], `${product}: quest ${quest}, taught ${taught}`);
+      assert.equal(who.inv.count(product), 0);
+      assert.equal(who.inv.count(potion), 1);
+    }
+    world.quests.set("dragon_slayer_ii", true);
+    world.unlocks.set("super_antifire", true);
+    const who = player([[potion], [secondary, secondary === "lava_shard" ? 4 : 1]], 98);
+    use(who, secondary, potion);
+    assert.equal(who.inv.count(product), 1, product);
+  }
+  world.unlocks.set("super_antifire", true);
   const who = player([["4dose1antidragon"], ["crushed_dragon_bones"]], 92);
   use(who, "crushed_dragon_bones", "4dose1antidragon");
-  assert.deepEqual(who.sent.messages, ["You don't know how to make super antifire potions yet. Maybe someone can teach you."]);
-  world.quests.set("dragon_slayer_ii", true);
-  use(who, "crushed_dragon_bones", "4dose1antidragon");
-  assert.equal(who.inv.count("4dose3antidragon"), 1);
   assert.deepEqual(who.sent.spam, ["You mix the crushed superior dragon bones into your antifire potion."]);
 });
 

@@ -179,6 +179,54 @@ test("Trailblazer Reloaded completes each area's quests with it: Misthalin's and
   assert.equal(given.length, 2, "no area not yet unlocked");
 });
 
+test("Trailblazer Reloaded completes each area's diary tasks with it (Wiki, Areas)", () => {
+  const league = character("areadiaries");
+  const done = emitted.filter(([name, payload]) => name === "diary:task" && payload.player === league).map(([, payload]) => `${payload.diary}:${payload.task}`);
+  assert.ok(done.includes("lumbridge:grapple-across-the-river-lum"), "Misthalin's");
+  assert.ok(done.includes("karamja:eat-an-oomlie-wrap"), "Karamja's");
+  assert.equal(done.some((key) => key.startsWith("falador:")), false, "no area not yet unlocked");
+  const { BY_KEY, TIERS } = require("../plugins/achievements/diaries/Data.AchievementDiaries");
+  for (const [diary, tier, task] of Object.values(require("../plugins/modes/data/league-areas.json").leagues["4"].diaryTasks).flat()) {
+    assert.ok(TIERS.includes(tier) && BY_KEY.get(diary).tiers[tier].tasks.some((row) => row.key === task), `${diary} ${tier} ${task}`);
+  }
+});
+
+test("a Trailblazer Reloaded character whose area content predates the diary tasks gets them at its next login, once", () => {
+  const old = character("olddiaries", "league", { login: false });
+  old.setAttribute("league:area-content", [MISTHALIN, KARAMJA]);
+  old.setAttribute("league:areas", [MISTHALIN, KARAMJA]);
+  const tasks = () => emitted.filter(([name, payload]) => name === "diary:task" && payload.player === old).map(([, payload]) => `${payload.diary}:${payload.task}`);
+  hooks.onPlayerLogin({ player: old, username: "olddiaries", isNewAccount: false, profile: "league" });
+  const first = tasks();
+  assert.ok(first.includes("lumbridge:grapple-across-the-river-lum"), "Misthalin's");
+  assert.ok(first.includes("karamja:eat-an-oomlie-wrap"), "Karamja's");
+  assert.equal(emitted.some(([name, payload]) => name === "league:complete-quests" && payload.player === old), false, "the quests were already given");
+  hooks.onPlayerLogin({ player: old, username: "olddiaries", isNewAccount: false, profile: "league" });
+  assert.equal(tasks().length, first.length, "not again");
+});
+
+test("a Demonic Pacts character whose diary tasks were already done is not re-sent them, so the Fremennik kings and tiara survive", () => {
+  const fremennik = require("../plugins/achievements/diaries/FremennikDiary.AchievementDiaries");
+  const rows = require("../plugins/modes/data/league-areas.json").leagues["6"].diaryTasks["8"];
+  // The diaries plugin answers `diary:has-task`; here every task of the area is already done.
+  custom["diary:has-task"] = (custom["diary:has-task"] ?? []).concat((query) => { query.done = rows.some(([diary, , task]) => diary === query.diary && task === query.task); });
+  custom["diary:task"] = (custom["diary:task"] ?? []).concat(fremennik._test.onDiaryTask);
+  worldLeague = 6;
+  const old = character("pactsdiaries", "league", { login: false });
+  worldLeague = 4;
+  old.setAttribute("league:area-content", [8]);
+  old.setAttribute("league:areas", [8]);
+  old.setAttribute("fremennik-diary:dagannoth-kings", ["Dagannoth Rex", "Dagannoth Prime"]);
+  old.setAttribute("fremennik-diary:tiara-stage", 2);
+  worldLeague = 6;
+  hooks.onPlayerLogin({ player: old, username: "pactsdiaries", isNewAccount: false, profile: "league" });
+  worldLeague = 4;
+  const sent = emitted.filter(([name, payload]) => name === "diary:task" && payload.player === old);
+  assert.equal(sent.length, 0, "tasks already done are not emitted again");
+  assert.deepEqual(old.getAttribute("fremennik-diary:dagannoth-kings"), ["Dagannoth Rex", "Dagannoth Prime"]);
+  assert.equal(old.getAttribute("fremennik-diary:tiara-stage"), 2);
+});
+
 test("Raging Echoes completes its starting area's quests with the area (Wiki, Areas)", () => {
   worldLeague = 5;
   const league = character("echoesquests");
@@ -342,6 +390,22 @@ test("the map squares follow the Wiki's areas; instances and the places open to 
   assert.equal(areaAt(1565, 5075, { league: 6 }), MISTHALIN, "and Demonic Pacts");
   assert.equal(areaAt(1565, 5075, { league: 5 }), FREMENNIK, "Raging Echoes: its metal dragons need the Fremennik Province");
   assert.equal(areaAt(3000, 3000, { league: 99 }), null, "no league, no areas");
+});
+
+test("clue step places off the surface map belong to their Wiki area, in every league", () => {
+  // Each is a Treasure Trails step tile on a map square of its own (no surface square above it), Wiki leagueRegion.
+  for (const league of [4, 5, 6]) {
+    for (const [name, x, y, expected] of [
+      ["the Burthorpe Games Room (easy emote)", 2207, 4952, ASGARNIA], ["Cerberus's Lair (the Key Master)", 1310, 1251, ASGARNIA],
+      ["the Death Altar", 2205, 4838, TIRANNWN], ["Pyramid Plunder's 7th room", 1944, 4427, DESERT],
+      ["the Agility Pyramid's top", 3043, 4697, DESERT], ["the Shadow Dungeon", 2629, 5071, KANDARIN],
+      ["Damis's corner of the Shadow Dungeon", 2744, 5116, KANDARIN], ["the Watchtower's top floor", 2930, 4717, KANDARIN],
+      ["Eagles' Peak", 2297, 3529, KANDARIN], ["the Piscatoris Hunter area", 2359, 3564, KANDARIN],
+      ["King Percival in the Fisher Realm", 2634, 4682, KARAMJA], ["the Viyeldi caves", 2410, 4714, KARAMJA],
+      ["the Varrock Museum's terrorbird", 1756, 4940, MISTHALIN], ["the Fairy Queen's hideout", 2347, 4435, MISTHALIN],
+      ["Yu'biusk", 3572, 4372, MISTHALIN],
+    ]) assert.equal(areaAt(x, y, { league }), expected, `league ${league}: ${name} (${x}, ${y})`);
+  }
 });
 
 test("Bank Heist's destinations all belong to an area but Zanaris, those off the surface map too (#7198)", () => {

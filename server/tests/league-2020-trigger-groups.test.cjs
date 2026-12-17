@@ -24,7 +24,7 @@ before(async () => {
 });
 after(() => PM.emitServerShutdown({}));
 
-const TYPE = 2;
+let TYPE = 2;
 const tasks = () => {
   const overlay = require("../plugins/modes/data/league-task-triggers.json")[String(TYPE)];
   return require("../plugins/modes/data/league-tasks.json").leagues[String(TYPE)].tasks.map((task) => (overlay[task.id] ? { ...task, trigger: overlay[task.id] } : task));
@@ -77,7 +77,7 @@ function itemId(name) {
     for (let id = 0; id < core.CacheDefinitions.getCounts().items; id++) {
       const definition = core.CacheDefinitions.getItem(id);
       const key = definition?.name?.toLowerCase();
-      if (key && key !== "null" && !itemIds.has(key) && !(definition.notedTemplate >= 0 || definition.certtemplate >= 0)) itemIds.set(key, id);
+      if (key && key !== "null" && !itemIds.has(key) && !(definition.noteTemplate >= 0 || definition.placeholderTemplate >= 0)) itemIds.set(key, id);
     }
   }
   const id = itemIds.get(name.toLowerCase());
@@ -106,8 +106,11 @@ const units = {
   "equip-any-set": (trigger) => [trigger.sets[0]],
   "equip-each": (trigger) => trigger.items.map((unit) => [unit]),
 };
-for (const [kind, groups] of Object.entries(units)) {
-  test(`Trailblazer 2020: every plain ${kind} task completes once its items are worn by the real wear click`, async (t) => {
+const NAMES = { 2: "Trailblazer 2020", 4: "Trailblazer Reloaded", 5: "Raging Echoes", 6: "Demonic Pacts" };
+for (const type of [2, 4, 5, 6]) for (const [kind, groups] of Object.entries(units)) {
+  test(`${NAMES[type]}: every plain ${kind} task completes once its items are worn by the real wear click`, async (t) => {
+    TYPE = type;
+    areaTiles = null;
     const failures = [];
     let driven = 0;
     for (const task of tasks().filter((each) => each.trigger?.kind === kind && plain(each.trigger, ["items", "sets", "any"]))) {
@@ -124,8 +127,8 @@ for (const [kind, groups] of Object.entries(units)) {
         failures.push(`${task.id}: ${error.message}`);
       }
     }
-    t.diagnostic(`${kind}: ${driven} driven`);
-    assert.ok(driven > 0);
+    t.diagnostic(`${NAMES[type]} ${kind}: ${driven} driven`);
+    if (type === 2) assert.ok(driven > 0);
     assert.deepEqual(failures, []);
   });
 }
@@ -157,6 +160,8 @@ const EVENTS = {
 };
 for (const [kind, { extra, emit }] of Object.entries(EVENTS)) {
   test(`Trailblazer 2020: every plain ${kind} task completes on its own deed`, (t) => {
+    TYPE = 2;
+    areaTiles = null;
     const failures = [];
     let driven = 0;
     for (const task of tasks().filter((each) => each.trigger?.kind === kind && plain(each.trigger, extra))) {

@@ -6,7 +6,8 @@
  * One PrivateArea over the real arena room per player, entered by presenting the mimic
  * casket (item 23184) to the strange casket upstairs in Watson's house. The challenge
  * casket (7979) is spawned for the fight and removed with the area; the open-world
- * 8633 spawn is untouched. Leaving (keyhole), logging out or dying ends the fight.
+ * 8633 spawn is untouched. Leaving (keyhole), logging out or dying ends the fight, and logging
+ * back in puts the player by the strange casket.
  */
 
 const Shared = require("./Shared.Mimic");
@@ -232,10 +233,32 @@ function graveOutside(request) {
   request.tile = { x, y, z };
 }
 
+/** On the arena room's tiles of the real map, where a fight's instance stands. */
+function insideArena(location) {
+  if (!location) return false;
+  const { minX, maxX, minY, maxY, z } = Shared.ARENA;
+  const x = location.getX(), y = location.getY();
+  return location.getZ() === z && x >= minX && x <= maxX && y >= minY && y <= maxY;
+}
+
+/**
+ * Logging back in where a fight was: the fight ended at the logout (postLeave), so the player
+ * comes back by the strange casket, where the keyhole puts them, and not into the empty room,
+ * whose keyhole answers only inside a fight. Ours: no capture; Vorkath's, Skotizo's and the
+ * Giant Mole's instances also log their players back in outside.
+ */
+function leaveOnLogin({ player }) {
+  if (!player || !insideArena(player.getLocation?.())) return;
+  const area = player.getArea?.();
+  if (area instanceof areaClass() && sessions.has(area)) return;
+  doLeave(player);
+}
+
 function attach(api) {
   pluginApi = api;
   api.onObjectInteraction("Keyhole", { Use: leave, Exit: leave });
   api.onCustomEvent("gravestones:grave-location", graveOutside);
+  api.onPlayerLogin(leaveOnLogin);
 }
 
 module.exports = { attach, enterArena, leave, end, sessionOf, areaClass, spawnNpc };

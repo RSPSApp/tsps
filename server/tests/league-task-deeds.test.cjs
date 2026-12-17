@@ -4316,6 +4316,7 @@ test("a dense jungle cleared, a Paramaya ticket bought, mithril smelted at the V
   assert.ok(!done(f, "fully-clear-a-dense-jungle"));
   jungle("dense");
   assert.ok(done(f, "fully-clear-a-dense-jungle"), `${f.messages}`);
+  assert.ok(f.messages.some((line) => line.includes("completed a medium task: <col=FE206A>Fully clear a dense jungle</col>")), `the line names the task as the list does: ${f.messages}`);
   f.player.getInventory().adds(995, 100);
   const kaleb = npcAt(t, f, "Kaleb Paramaya", 1, 0);
   PM.emitNpcInteraction({ player: f.player, npc: kaleb, npcId: kaleb.getId(), definition: kaleb.getDefinition(), clickType: 1, handled: false });
@@ -6280,4 +6281,21 @@ test("deed (Raging Echoes): Grandpa Jack's rod and Meztlan's banishment are cred
   assert.ok(!done(f, "obtain-jack-s-legendary-rod"));
   PM.emitCustomEvent("fishing-contest:rod-bought", { player: f.player });
   assert.ok(done(f, "obtain-jack-s-legendary-rod"));
+});
+
+test("Trailblazer League (2020): Daeyalt shards, 60 clean agility tickets and the Prince Awowogei back", (t) => {
+  const f = pactsCharacter(t);
+  const { player } = f;
+  player.setAttribute("league:type", 2);
+  PM.emitCustomEvent("daeyalt:converted", { player, amount: 1999 });
+  assert.equal(done(f, "convert-2-000-daeyalt-shards-into-essence"), false, "1999 is short");
+  PM.emitCustomEvent("daeyalt:converted", { player, amount: 2000 });
+  assert.equal(done(f, "convert-2-000-daeyalt-shards-into-essence"), true);
+  PM.emitCustomEvent("brimhaven-agility-arena:streak", { player, tickets: 59 });
+  assert.equal(done(f, "receive-60-agility-arena-tickets-with-no-mistakes"), false, "59 is short");
+  PM.emitCustomEvent("brimhaven-agility-arena:streak", { player, tickets: 60 });
+  assert.equal(done(f, "receive-60-agility-arena-tickets-with-no-mistakes"), true);
+  player.getEquipment().setItem(core.Equipment.CAPE_SLOT, new core.Item(item("Princely monkey"), 1));
+  PM.emitCustomEvent("equipment:changed", { player });
+  assert.equal(done(f, "equip-a-prince-awowogei-monkey-back"), true);
 });

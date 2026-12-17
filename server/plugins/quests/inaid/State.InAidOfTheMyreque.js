@@ -92,6 +92,7 @@ const VARBIT = Object.freeze({
   WARHAMMER_GIVEN: 2004, // gadderanks_warhammer_give
   IVAN_FOOD: 2005, // burgh_ivan_food_give
   RUBBLE_MESSAGE: 2006, // burgh_rubble_bucket_message
+  GARLIC_CHEST: 2009, // myq2_garlic_chest: bulbs taken from the Burgh de Rott chests after the quest (0-3)
   HIDEOUT_NPCS: 10367, // route_hideout_npcs: the Canifis hideout's multinpcs 9620-9630
   VAMPYRE_AGGRESSION: 15488, // vampyre_aggression
   TEMPLE_TREK_NPCS: 1954, // templetrek_npcs_visible (set at completion)
@@ -272,6 +273,8 @@ function createState(api, getQuest) {
   function stageChanged({ player, key, stage: value }) {
     if (key !== getQuest()?.key || !player || ownChange.has(player)) return;
     const next = impliedVarbits(value);
+    const garlic = get(player, VARBIT.GARLIC_CHEST);
+    if (garlic) next[VARBIT.GARLIC_CHEST] = garlic; // not part of the quest's progress
     const sender = player.getPacketSender();
     for (const varbit of Object.keys(vars(player))) if (!(varbit in next)) sender.sendVarbit(Number(varbit), 0);
     player.setAttribute(SAVE_VERSION_ATTRIBUTE, SAVE_VERSION);

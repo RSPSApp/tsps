@@ -1789,6 +1789,8 @@ export class CombatSpells {
         cast.heal(Math.floor(damage * 0.25));
     }
 
+    // The Blood spells heal a quarter of `damage`, the roll before the target's health cut it
+    // (CombatSpell.wouldHaveDealt; Wiki, Blood spells), once for each target the spell hits.
     public static BLOOD_RUSH = new CombatAncientSpellExtend(
         () => { return new Animation(1978); },
         () => { },

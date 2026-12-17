@@ -100,7 +100,11 @@ butterflies and moths 95, 1634, 3279, 4051; herbiboar 127, 552, 554, 1858; bird 
   and `You begin setting up the trap.` (`... a trap.` for nets and deadfalls) come at once, all
   spam. A box trap or snare goes on the floor until its loc replaces it (2 and 3 ticks); a tree or
   boulder shows its setting loc and the trap stands a tick later. Reset lays again three ticks
-  after the dismantle.
+  after the dismantle. Every laid snare and box trap stands at rotation 2 (17,987 of 17,993 in the index).
+- Bird snares laid in a row go by the skilling timer (local 1002659 ticks 339-354, 566-581, 1009-1016): a snare
+  standing sets it to 4, and the next one clicked while it runs, or on the tick it is up, stands when it is up, with
+  the line but no set-up animation or sound. Once it has run out a snare takes its 3 ticks again. Ours: a timer
+  another skill left counts the same. No recording shows box traps laid in a row, so they keep their 2 ticks.
 - Deadfalls leave their 5212 animation to play out (about 4 ticks) after setting up, baiting and
   dismantling: live sends no reset (`keepsAnimation`; the user's rsprox recording
   pyre-fur-and-smallpouch-1, rev 242, and 1105, 1108, 1757). Other traps still reset when the action
@@ -109,13 +113,25 @@ butterflies and moths 95, 1634, 3279, 4051; herbiboar 127, 552, 554, 1858; bird 
 - Each trap state sends the cache's `add_overlaytimer_loc` timer: yellow while it waits, green on a
   catch, red when it failed.
 - A catch shows the creature's trapping loc (the cache's `_full_` loc renamed `_trapping_`, or
-  `_catching_` for saplings; box traps add the side the creature came from) and a miss the failing
+  `_catching_` for saplings; box traps add the side opposite the one the creature came from) and a miss the failing
   loc, with the trap's sound; the full or failed loc follows two ticks later. No message is sent.
   Since the 7 October 2026 update a missed net trap then stands as the cache's `hunting_sapling_up_reset_<colour>`
   and `hunting_sapling_net_reset_<colour>` locs (Dismantle, Reset) for the usual 100 ticks before it collapses
   (rsprox 241/911545, 242/911710, 242/912180). Dismantle returns the rope and net; Reset sets the trap again.
+- A bird lands before that, caught or missed: it reaches the snare, plays `bird_landontrap` (5171) 3 ticks later and the
+  trapping or failing loc shows a tick after (rev 230-243: 496 catches, 408 misses). Live hops it onto the snare in one
+  tick; ours walks the last tile or two.
+- A caught bird is back 6 ticks after it is gone (local 1002659 and every other recorded one), a butterfly 7 (7,391 of
+  7,397). Chinchompas and embertailed jerboas take 7 (Wiki infoboxes: [Chinchompa](https://oldschool.runescape.wiki/w/Chinchompa_(Hunter)),
+  [Embertailed jerboa](https://oldschool.runescape.wiki/w/Embertailed_jerboa)); recorded difference: 38 of 42 chinchompas came back
+  after 6, and recording 4002's (rev 237) jerboas after 49. Ours: 7 for ferrets too (one recorded, 6), and the older 10
+  for moths and the other traps' prey (none recorded).
 - Check and Dismantle: the trap's own animation (5212, or 5207 for snares and nets), then two ticks
-  later sound 2632, `You dismantle the trap.` and `You've caught a <creature>.` (spam). Pitfalls
+  later sound 2632, `You dismantle the trap.` and `You've caught a <creature>.` (spam), then whatever the
+  catch completes (local 1002659 tick 600). Where the rest goes depends on the trap (rsprox captures): a box trap's
+  rumour part comes before the lines (8 of 8 in 1104, 1108, 1118, 1129 and 4002) and its other lines after; a deadfall's
+  catch completes before them (22 of 23 in 1105, 1108 and 1757; its one recorded part came between the two lines, ours
+  before); nets and pitfalls send everything after. Pitfalls
   send the dismantle line at once and `You've caught a <creature>!` a tick later. Collapses:
   `The box trap that you laid has collapsed.`, `The net trap that you set has collapsed.` (spam),
   `The bird snare that you laid has fallen over.` (game), `The deadfall trap that you constructed has

@@ -68,7 +68,7 @@ function paintGround(scene: Scene, x: number, z: number, level: number, overlayI
 function groundFaces(buffer: SceneBuffer, far: boolean, level = 0) {
     const commands = far ? buffer.drawCommandsLod : buffer.drawCommands;
     return commands.filter(command => command.instances[0].level === level).flatMap(command =>
-        buffer.indices.slice(command.offset / 4, command.offset / 4 + command.elements).map(index => {
+        buffer.indices.toArray().slice(command.offset / 4, command.offset / 4 + command.elements).map(index => {
             const at = index * buffer.vertexBuf.stride, view = buffer.vertexBuf.view;
             const x = view.getUint32(at, true), y = view.getUint32(at + 4, true), z = view.getUint32(at + 8, true);
             return { x: (x >>> 17) - 16384, y: 16384 - (y & 32767), z: (z >>> 17) - 16384,

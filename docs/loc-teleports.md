@@ -3,7 +3,7 @@
 Ladders, stairs, caves, holes and tunnels that did nothing in tsps (or went the wrong way) now move the player as live OSRS does: the same destination, animation, sound, fade and timing. They come from the [rsprox capture database](https://rsprox.net/database), not from a hand-written list.
 
 - **Data:** `server/plugins/world/data/loc-teleports.json`, one entry per loc placement and option.
-- **Trapdoors and drawers:** `server/plugins/world/data/loc-swaps.json`, trapdoors and household drawers whose Open and Close swap the loc for its other state. A row without `becomes` only sends its message (an open drawer's Search).
+- **Trapdoors and drawers:** `server/plugins/world/data/loc-swaps.json`, trapdoors and household drawers whose Open and Close swap the loc for its other state. A row without `becomes` only sends its message (an open drawer's Search). The swapped loc lasts 299 ticks from when it appears, or the row's `revertTicks` (499 for the mausoleum trapdoor 3432/3433 and Eadgar's kitchen drawers 3816/3817, rsprox 365 and 739); then the map's loc is back (`server/plugins/objects/LocRevert.js`, #8071). A later Open or Close restarts the count.
 - **Plugin:** `server/plugins/world/LocTeleports.plugin.js` plays the entries.
 - **Sync:** `server/scripts/sync-loc-teleports.cjs` writes the data from the captures. Its rules are in `server/scripts/loc-teleport-matching.cjs`, and its lasting decisions in `server/plugins/world/data/loc-teleport-sync.json`.
 
@@ -32,7 +32,28 @@ Close/Shut is answered on the click tick on live, so those rows are timed from t
 
 Limit: like the trapdoor rows, Open always uses the walked timing. Live plays it a tick sooner when the player is already next to the drawers and doesn't walk (rec 4283 tick 1967, rec 3237 tick 3707: the anim on the response tick, the loc a tick later). In tsps it is a tick late then.
 
-Treasure Trails clue steps in drawers come first (its `onBeforeObjectInteraction`), and live opens those to the `*open_inactive` loc with sound 58 instead. Left out: `drawers1`, which rec 1048 (2611,3324,1) answers with "The drawers are locked.", and `drawers3`, `kr_sin_drawers*` and other drawers no capture shows being opened.
+Treasure Trails clue steps in drawers come first (its `onBeforeObjectInteraction`), and live opens those to the `*open_inactive` loc with sound 58 instead.
+
+#### Drawers and cupboards with no recording (#8022)
+
+These had no rows either, so Open did nothing at about a hundred placements. No capture shows any of them opened outside a clue step, so each copies the nearest recorded family:
+
+| Loc | Open | Search (open) | Close / Shut | From |
+|---|---|---|---|---|
+| `drawers1` (348/349), `drawers3` (352/353), `arena_hospital_drawers2` (3190/3191), `kr_seers_village_drawers1` (25766/25767) | as `drawers2`: 536, sound 64 | "The drawers are empty." | as `drawers2`: 535, sound 63 | `drawers2` rows; Wiki: [Drawers (scenery)](https://oldschool.runescape.wiki/w/Drawers_(scenery)?oldid=15397700) for the Search line |
+| `cupboard` (367/370), `cupboard_big` (369/372, whose open loc has Close) | 536, sound 58 | "You search the cupboard but find nothing." | 535, sound 57 | the 1x2 cupboard 2400/2401 (rec 3219, 1710: 536 and 58 on Open, 57 as it shuts); the Search line from cupboards 10383/10385 (rec 333, 3018) |
+| `cupboardhigh` (368/371) | `human_openhighcupboard` (542), sound 58 | as above | `human_closehighcupboard` (541), sound 57 | the other high cupboards (Fremennik Trials, Creature of Fenkenstrain) |
+
+The open Seers' drawers (25767) have Search as op 1 and Shut as op 2.
+
+A row with `at` is that placement's alone and comes before the loc's row for the option. `drawers1` at 2611,3324,1 has one: rec 1048 answers its Open with "The drawers are locked." a tick after arriving, and the drawers stay shut.
+
+Not done:
+- The white drawers' uncut red topaz (Wiki: [Drawers (white)](https://oldschool.runescape.wiki/w/Drawers_(white)?oldid=15397536), 1/1,000) is not added, so their Search only says the drawers are empty. It is the Wiki's "Something nice" mechanic, shared by 16 objects ([Template:Something nice](https://oldschool.runescape.wiki/w/Template:Something_nice)); [Uncut red topaz, "Something nice"](https://oldschool.runescape.wiki/w/Uncut_red_topaz#Something_nice) gives the find lines ("You find something nice.", then the player's "Wow, this is really nice.") and the other Search lines, so a follow-up that adds the mechanic for all 16 should start there.
+- The Wiki says the Seers' Village drawers in "the building south-west of the bank" are locked, but not which of the three placements (2709,3478,0; 2715,3473,0; 2716,3471,1) that is, so all three open.
+- `kr_sin_drawers*` and other drawers with no row.
+
+The gold chest (`chestclosedgold` 376 / `chestopengold` 379) is a household chest in `Chests.plugin.js`, which now pairs it too.
 
 ### Mount Karuulm elevator (#5158, item 6)
 
@@ -131,7 +152,8 @@ Locs live OSRS turned some players away from need their requirement before they 
 - a total level;
 - worn items (any one set);
 - an item used on the loc once before, which stays (a rope tied to a crevice);
-- a skill level (`skill`, `atLeast`) or a Slayer task (`slayerTask`, any of the names; the Slayer plugin's `slayer:current-task` answers it).
+- a skill level (`skill`, `atLeast`) or a Slayer task (`slayerTask`, any of the names; the Slayer plugin's `slayer:current-task` answers it);
+- a completed quest (`quest`) or a started quest (`questStarted`).
 
 **Refusal kinds:**
 - a game message;
@@ -146,6 +168,7 @@ Locs live OSRS turned some players away from need their requirement before they 
 | The Elid crevice (all three tiles) | A rope used on it once | A message box: "That looks too steep to safely climb down with just your bare hands." |
 | Araxxor's lair web tunnel (3655, 9814) | 92 Slayer, Priest in Peril, an araxyte or spider task | Not captured: the lair's own lines ("You need a Slayer level of at least 92 to enter Araxxor's lair.") |
 | Kalphite Lair tunnel (3515, 9520, 2) | Death to the Dorgeshuun ([Wiki](https://oldschool.runescape.wiki/w/Tunnel_(Kalphite_Lair))) | "It looks like the tunnel is blocked at the other end." (rsprox local 1001685, tick 8528) |
+| Ancient Pyramid south tunnel (3233, 2888) | Desert Treasure I ([Wiki](https://oldschool.runescape.wiki/w/Ancient_Pyramid): the outside entrance to Level 4 can only be used after the quest) | "This passage doesn't seem to lead anywhere..." (Transcript:Desert_Treasure_I, "Trying to use the passage") |
 
 **Kalphite Lair and the Dorgesh-Kaan South Dungeon:** the Lair's Tunnel (23596) and the dungeon's two Blocked tunnel tiles (22656, 22657 at 2710, 5206-5207) lead to each other ([Wiki](https://oldschool.runescape.wiki/w/Blocked_tunnel)). Only the refusal is captured: live sent the message two ticks after the player arrived (local 1001685, ticks 8526 and 8528); the plugin refuses on the handler's tick, one after arriving. The crossing itself isn't captured, so the landings are the walkable tiles in front of the other end (west of the Lair tunnel, where the recording's player stood to use it; east of the blocked tunnel, each Lair tile to the tile opposite; the agent's Shortest Path transports land both Lair tiles at 2711, 5206, equally uncaptured) and the move comes two ticks after arriving, with no animation or sound (ours). The dungeon's darkness is not part of these entries.
 
@@ -348,6 +371,8 @@ Many trapdoors have to be opened before they can be climbed down: Open swaps the
 - the Paterdomus mausoleum.
 
 For Draynor's: "You open the trapdoor." a tick after arriving, the open-chest animation and sound a tick later, the open trapdoor on tick 3. The swap is seen by everyone, as the game sends it to the whole area. Draynor's open trapdoor has no Close in the rev 241 cache, so it stays open.
+
+Melzar's Maze's trapdoor (`dragon_slayer_qip_trapdoor_closed`, 25214 at 2928,3258,0) does not open from above: Open answers "That trapdoor can only be opened from below." a tick after arriving (rsprox 468, revision 233, ticks 6467-6468 and 6481). Its row has no `becomes`.
 
 Plugins that own a trapdoor (Edgeville's, the Werewolf course's) load first and keep it; Varrock's manholes stay with Misthalin. An open trapdoor is only on the map once opened, so the sync opens it while probing its Climb-down.
 

@@ -16,7 +16,7 @@
 // on the bot from outside (the MCP) holds its script meanwhile (Control.Bots).
 
 const { scriptAction, PARAMS_ATTRIBUTE } = require("../player-sdk/ScriptRuntime.PlayerSdk");
-const { BotServer, worldServer, playerServer, asTurn, ATTR_BOT_OWNER } = require("../player-sdk/Server.PlayerSdk");
+const { ClientQueries, worldServer, playerServer, asTurn, ATTR_BOT_OWNER } = require("../player-sdk/Queries.PlayerSdk");
 const { startObjectIndex } = require("../player-sdk/ObjectIndex.PlayerSdk");
 const { createInitialState, clearAllBehaviorStates } = require("./bot-scripts/BotState.BotScripts");
 const { createPvpRuntime } = require("./bot-scripts/pvp/PvpRuntime.BotScripts");
@@ -145,7 +145,7 @@ function directNext(entry, nowMs) {
   clearAllBehaviorStates(entry.state);
   setMode(entry.state, child);
   child.prepare?.({ state: entry.state, params });
-  child.enter?.({ player: BotServer.handleOf(entry.player), state: entry.state });
+  child.enter?.({ player: ClientQueries.handleOf(entry.player), state: entry.state });
   entry.action = scriptAction(child, createSdk, { params });
   entry.playing = { script: child.id, params, label: pick.label ?? child.name, since: nowMs, until: nowMs + (pick.forMs ?? Infinity) };
 }
@@ -291,6 +291,7 @@ function assign(username, scriptId, params = {}) {
   const { resolveParams } = require("../player-sdk/Script.PlayerSdk");
   entry.action?.stop?.({ player: entry.player });
   if (entry.script !== script) leaveHook(entry);
+  if (entry.state.pvp) entry.state.pvp.restockAt = null;
   entry.script = script;
   entry.player.setAttribute(PARAMS_ATTRIBUTE, resolveParams(script, params));
   entry.action = script.style === "director" ? null : scriptAction(script, createSdk);
@@ -298,6 +299,7 @@ function assign(username, scriptId, params = {}) {
   clearAllBehaviorStates(entry.state);
   setMode(entry.state, script);
   script.prepare?.({ state: entry.state, params: entry.player.getAttribute(PARAMS_ATTRIBUTE) });
+  if (entry.ready) rememberLoadout(entry);
   return entry;
 }
 
@@ -342,6 +344,47 @@ function turn(entry, nowMs) {
   return asTurn(entry.server, () => turnHere(entry, nowMs));
 }
 
+// Only the host restores accounts. A fighter script running on a human never gets a refill.
+const RESTOCK_TICKS = 50; // 30 seconds at 600 ms per game tick.
+
+function rememberLoadout(entry) {
+  entry.restock = entry.script.id === "pvp_fighter" ? {
+    inventory: entry.player.getInventory().getCopiedItems(),
+    equipment: entry.player.getEquipment().getCopiedItems(),
+  } : null;
+}
+
+function onDefeated({ killer, victim }) {
+  const dead = host.entries.get(victim?.getUsername?.());
+  if (dead?.restock) dead.state.pvp.restockAt = null;
+  const entry = host.entries.get(killer?.getUsername?.());
+  if (entry?.restock && entry.player === killer && killer !== victim && victim?.isPlayer?.()) {
+    entry.state.pvp.restockAt = host.api.core.World.getProcessCycle() + RESTOCK_TICKS;
+  }
+}
+
+function onIncomingAttack({ target }) {
+  if (!target?.isPlayerBot?.()) return;
+  const pvp = host.entries.get(target.getUsername())?.state.pvp;
+  if (pvp?.restockAt != null) pvp.restockAt = host.api.core.World.getProcessCycle() + RESTOCK_TICKS;
+}
+
+function restockAfterKill(entry) {
+  const { player, restock } = entry;
+  const core = host.api.core;
+  if (core.World.getProcessCycle() < entry.state.pvp.restockAt || player.isDyingReturn() || player.getHitpoints() <= 0) return;
+  const combat = player.getCombat();
+  if (combat.getTarget() || combat.getAttacker() || combat.ticksSinceAttacked() < RESTOCK_TICKS ||
+      combat.getHitQueue().hasIncomingPlayerHit()) return;
+  entry.state.pvp.restockAt = null;
+  player.setSpecialActivated(false);
+  applySetup(player, { heal: true }, core);
+  player.getInventory().setItems(restock.inventory.map(item => item.clone())).refreshItems();
+  player.getEquipment().setItems(restock.equipment.map(item => item.clone())).refreshItems();
+  require("../accounts/setup/Actions.AccountSetup").refreshLook(player);
+  entry.state.pvp.runtimeCombatSnapshot = null;
+}
+
 function turnHere(entry, nowMs) {
   const player = entry.player;
   if (!player.isRegistered?.()) {
@@ -357,10 +400,12 @@ function turnHere(entry, nowMs) {
     host.api.emitPlayerLogin?.({ player, username: entry.username, isNewAccount: false });
     host.api.emitCustomEvent?.("account:skip-onboarding", { player });
     for (const plan of entry.setup ?? []) applySetup(player, plan, host.api.core);
-    entry.script.enter?.({ player: BotServer.handleOf(player), state: entry.state });
+    entry.script.enter?.({ player: ClientQueries.handleOf(player), state: entry.state });
+    rememberLoadout(entry);
   }
   if (entry.held) return;
   try {
+    if (entry.state.pvp?.restockAt != null) restockAfterKill(entry);
     if (entry.script.style === "director") {
       entry.script.turn?.({ username: entry.username, nowMs });
       const done = entry.lastResult === "success" || entry.lastResult === "failed";
@@ -404,6 +449,9 @@ function tickAll() {
   const nowMs = Date.now();
   const entries = entryList();
   require("./Briefing.Bots").refresh(entries, (args) => require("./Control.Bots").actions.params(args));
+  // A client sees every tick whether or not its player acts: the scene remembers health bars and who faced whom.
+  const scenes = require("../player-sdk/ClientScene.PlayerSdk");
+  for (const entry of entries) if (entry.player) scenes.clientScene(host.api.core, entry.player);
   for (const entry of entries) turn(entry, nowMs);
   walkRunners(nowMs);
 }
@@ -420,7 +468,7 @@ function onLogout({ player }) {
 }
 
 module.exports = {
-  setupPlans,
+  setupPlans, onDefeated, onIncomingAttack,
   host, startHost, startWorld, noteRun, deploy, assign, remove, entryOf, entryList, scriptById, scripts, refreshScripts, onLogout, tickAll, turn, directNext,
   BEHAVIOR_MODE,
 };

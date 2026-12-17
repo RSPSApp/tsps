@@ -79,7 +79,7 @@ function solFight(player) {
   npc.setMaxHitpoints(1500);
   npc.setHitpoints(1500);
   const run = {
-    player, stage: "wave", dying: false, waveDamage: 0, doomStacks: 0, hitByEnemy: false,
+    player, stage: "wave", dying: false, waveDamage: 0, doomStacks: 0,
     modifiers: { tierOf: () => 0, has: () => false },
     hurt() { throw new Error("not run.hurt"); },
   };
@@ -105,7 +105,6 @@ test("Thorns answers Sol's attack: his hit lands on the player, and Thorns hits 
   assert.ok(npc.getHitpoints() < 1500, `Thorns hit him back: ${npc.getHitpoints()}`);
   assert.equal(run.solFight.achievements.perfectFootwork, false);
   assert.equal(run.waveDamage, 20, "the run counts it as an enemy's blow (Glory, Doom, Blasphemy)");
-  assert.equal(run.hitByEnemy, true);
 });
 
 test("shield reflect answers Sol's attack: the player takes 0 and he takes the hit", (t) => {
@@ -122,4 +121,18 @@ test("shield reflect answers Sol's attack: the player takes 0 and he takes the h
   assert.equal(player.getHitpoints(), 99, "reflected whole");
   land(npc);
   assert.equal(npc.getHitpoints(), 1470, "the 30 is his");
+});
+
+test("a triple blow read after the player's turn lands that tick, and Thorns still answers it", (t) => {
+  const player = pactsCharacter(t, { talent_thorns_damage: 1 });
+  const { run, npc } = solFight(player);
+  // The triple reads the prayer after this tick's input, once the player's queue has run: the blow is
+  // resolved there and then, its splat on this tick, not left in the queue for the next one.
+  land(player);
+  assert.equal(player.getCombat().getHitQueue().hasProcessed(core.World.getProcessCycle()), true);
+  assert.equal(Sol._test.hurtBySolAttack(run, 25), null, "resolved at once, nothing left queued");
+  assert.equal(player.getHitpoints(), 74, "the 25 lands on this tick");
+  land(npc);
+  assert.ok(npc.getHitpoints() < 1500, `Thorns hit him back: ${npc.getHitpoints()}`);
+  assert.equal(run.waveDamage, 25, "the run counts it as an enemy's blow");
 });

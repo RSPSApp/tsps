@@ -39,6 +39,11 @@ const SCENARIOS = {
     bots: [{ at: [3100, 3660], params: { profile: "standard", kit: "zerker_venge_ags", hotspot: "roaming" } }],
     humans: [{ at: [3096, 3662], setup: HUMAN_MELEE, fights: true }],
   },
+  halberd_to_ags: {
+    seed: 7, ticks: 45,
+    bots: [{ at: [3100, 3800], params: { profile: "veteran", kit: "dhalberd_venge_ags", hotspot: "roaming" } }],
+    humans: [{ at: [3102, 3802], setup: HUMAN_STRONG, fights: true }],
+  },
   deep_wild_nh: {
     seed: 23, ticks: 300,
     bots: [{ at: [3100, 3800], params: { profile: "elite", kit: "sotd_hybrid_claws", hotspot: "roaming" } }],
@@ -209,6 +214,7 @@ async function play(name) {
     .map((item) => (item && item.getId() > 0 ? (item.getAmount() > 1 ? `${item.getId()}x${item.getAmount()}` : `${item.getId()}`) : ""))
     .join(",").replace(/,+$/, "");
   const PRAYERS = Object.entries(PrayerHandler).filter(([key, value]) => /^[A-Z_]+$/.test(key) && Number.isInteger(value));
+  const { STATUS_ATTRIBUTE } = require("../../plugins/player-sdk/ScriptRuntime.PlayerSdk");
   const describe = (player, isBot) => {
     const at = player.getLocation();
     const combat = player.getCombat();
@@ -225,6 +231,9 @@ async function play(name) {
       `inv ${items(player.getInventory())}`,
     ];
     if (isBot) {
+      // A paused script can still auto-retaliate. Never record that as a healthy fight.
+      const status = player.getAttribute(STATUS_ATTRIBUTE);
+      if (status?.error) throw new Error(player.getUsername() + ": " + status.error);
       const pvp = pvpRuntime().statesByName.get(player.getUsername())?.pvp;
       parts.push(`phase ${pvp?.phase ?? "-"}${pvp?.retreat ? " retreat" : ""}`, `foe ${pvp?.targetUsername ?? "-"}`);
     }

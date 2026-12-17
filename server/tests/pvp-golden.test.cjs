@@ -65,6 +65,20 @@ function firstDifference(expected = [], actual = []) {
 for (const name of names) {
   test(`golden: ${name}`, { timeout: 600_000 }, async () => {
     const trace = await results.get(name);
+    // Check outcomes even when recording so a broken fight cannot become the new baseline.
+    if (name === "halberd_to_ags") {
+      const lines = trace.lines.DevBot1;
+      const wield = lines.findIndex(line => /spec 100 .*eq (?:[^,]*,){3}11802,/.test(line));
+      assert.ok(wield >= 0, "equipped the AGS with full energy");
+      assert.match(lines[wield + 1], /target Human1 .*spec 50 .*eq (?:[^,]*,){3}11802,/, "spent 50% on the AGS attack");
+    }
+    if (name === "outmatched_eats_and_runs") {
+      const lines = trace.lines.DevBot1;
+      const hp = line => Number(/hp (\d+)/.exec(line)[1]);
+      assert.ok(lines.some((line, i) => i > 0 && line.includes("target Human1") &&
+        hp(lines[i - 1]) > 0 && hp(line) - hp(lines[i - 1]) >= 10 &&
+        line.split(",385").length < lines[i - 1].split(",385").length), "ate a shark and healed in combat");
+    }
     if (RECORD) {
       recorded[name] = trace;
       return;

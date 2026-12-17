@@ -39,40 +39,63 @@ function crush(t, p) {
 const prayer = (p) => p.getSkillManager().getCurrentLevel(Skill.PRAYER);
 const pulse = () => { for (let tick = 0; tick < Gland.PULSE_TICKS; tick++) TaskManager.process(); };
 
-test('Crush takes the gland and restores 8 Prayer now and every 4 ticks, 20 times, as rsprox.net 1756 has it', (t) => {
+test('Crush takes the gland and restores Prayer now and every 4 ticks, 20 times, as rsprox.net 1756 has it', (t) => {
+  t.mock.method(Math, 'random', () => 0);
   const { p, messages } = player(t, 10);
   const { handled, removed, groundItem } = crush(t, p);
   assert.equal(handled, true);
   assert.deepEqual(removed, [groundItem]);
   assert.deepEqual(messages, ['You crush the gland, releasing its unholy blessing.']);
   assert.equal(p.getPacketSender().getVarbit(Gland.BLESSING_VARBIT), 20);
-  assert.equal(prayer(p), 18);
+  assert.equal(prayer(p), 20, 'the Wiki\'s low end, 10');
   pulse();
   assert.equal(p.getPacketSender().getVarbit(Gland.BLESSING_VARBIT), 19);
-  assert.equal(prayer(p), 26);
+  assert.equal(prayer(p), 30);
   for (let n = 2; n < 20; n++) pulse();
   assert.equal(p.getPacketSender().getVarbit(Gland.BLESSING_VARBIT), 1);
-  assert.equal(prayer(p), 99, '20 restores of 8 from 10, capped at the base level');
+  assert.equal(prayer(p), 99, '20 restores from 10, capped at the base level');
   pulse();
   assert.equal(p.getPacketSender().getVarbit(Gland.BLESSING_VARBIT), 0);
   assert.equal(messages.at(-1), "The gland's unholy blessing dissipates.");
+  assert.equal(Gland.blessed(p), false);
 });
 
-test('a restore never takes Prayer above the base level', (t) => {
-  const { p } = player(t, 95);
-  crush(t, p);
+test('each restore is a whole number from the Wiki\'s 10-15, never above the base level', (t) => {
+  const { p } = player(t, 10);
+  for (const [roll, gained] of [[0, 10], [0.5, 13], [0.999, 15]]) {
+    p.getSkillManager().setCurrentLevel(Skill.PRAYER, 10, false);
+    Gland.restore(p, () => roll);
+    assert.equal(prayer(p) - 10, gained);
+  }
+  p.getSkillManager().setCurrentLevel(Skill.PRAYER, 95, false);
+  Gland.restore(p, () => 0.999);
   assert.equal(prayer(p), 99);
-  for (let n = 0; n < 25; n++) pulse();
 });
 
-test('teleporting away ends the blessing', (t) => {
+test('a teleport\'s landing ends the blessing; a ladder or a long walk does not', (t) => {
+  t.mock.method(Math, 'random', () => 0);
   const { p, messages } = player(t, 10);
   crush(t, p);
-  p.setLocation(new Location(3222, 3218, 0));
+  p.setLocation(new Location(4119, 4383, 1));
   pulse();
+  assert.equal(p.getPacketSender().getVarbit(Gland.BLESSING_VARBIT), 19, 'still running after a plane change');
+  assert.equal(prayer(p), 30);
+  PluginManager.emitCustomEvent('teleport:landed', { player: p, to: new Location(3222, 3218, 0) });
   assert.equal(p.getPacketSender().getVarbit(Gland.BLESSING_VARBIT), 0);
-  assert.equal(prayer(p), 18, 'no restore after the teleport');
+  pulse();
+  assert.equal(prayer(p), 30, 'no restore after the teleport');
   assert.equal(messages.length, 1);
+  assert.equal(Gland.blessed(p), false);
+});
+
+test('a logout mid-blessing drops the player', (t) => {
+  const { p } = player(t, 10);
+  crush(t, p);
+  assert.equal(Gland.blessed(p), true);
+  TaskManager.cancelTasks(p);
+  PluginManager.emitPlayerLogout({ player: p, username: 'gland' });
+  for (let n = 0; n < 25; n++) pulse();
+  assert.equal(Gland.blessed(p), false);
 });
 
 test('the gland cannot be telegrabbed', () => {

@@ -9,36 +9,40 @@
  * 11420, spotanim 2112 (delay 15), synths 2698 (delay 5) and 4265 (delay 10), "You crush the gland,
  * releasing its unholy blessing.", varbit 10945 (the blessing's pulses left) to 20 and the first
  * restore. Every 4 ticks after, 10945 counts down with another restore, 20 restores in all; 4 ticks
- * after the last it reaches 0 with "The gland's unholy blessing dissipates." Each restore is 8 Prayer
- * points (the capture's 99 Prayer; the Wiki's 10-15 isn't what it shows), up to the base level.
- * The Wiki: teleporting away ends it. Ours notices a teleport as a jump further than a run covers
- * between two pulses, and ends it quietly (the capture never teleports).
+ * after the last it reaches 0 with "The gland's unholy blessing dissipates."
+ *
+ * Each restore follows the Wiki's "large increments (10–15 prayer points)", up to the base level, a
+ * whole number picked evenly in that range (the Wiki gives no rule). Recorded difference: 1756 is a
+ * Leagues V world and restores 8 at 99 Prayer; a league recording ranks below the Wiki for main-game
+ * content (server/docs/agents/sources.md).
+ * The Wiki: teleporting away ends it. Ours ends it quietly on any teleport's landing (`teleport:landed`);
+ * the capture never teleports.
  */
 const BLESSING_VARBIT = 10945;
 const PULSES = 20;
 const PULSE_TICKS = 4;
-const RESTORE = 8;
+const RESTORE = [10, 15];
 const ANIMATION = 11420;
 const SPOTANIM = 2112;
 const SPOTANIM_DELAY = 15;
 const SOUNDS = [[2698, 5], [4265, 10]];
 const CRUSH_OPTION = 3;
-/** Two tiles a tick while running. */
-const MAX_STEP = 2 * PULSE_TICKS;
 
 let api;
 let core;
-const blessings = new Map();
+/** Weak, so a player who logs out mid-blessing (their task is cancelled) isn't kept. */
+const blessings = new WeakMap();
 
 function isGland(groundItem) {
   return groundItem?.getItem?.()?.getId?.() === core.ItemIdentifiers.SMOULDERING_GLAND;
 }
 
-function restore(player) {
+function restore(player, random = Math.random) {
   const skills = player.getSkillManager();
   const max = skills.getMaxLevel(core.Skill.PRAYER);
   const current = skills.getCurrentLevel(core.Skill.PRAYER);
-  if (current < max) skills.setCurrentLevel(core.Skill.PRAYER, Math.min(max, current + RESTORE), true);
+  const amount = RESTORE[0] + Math.floor(random() * (RESTORE[1] - RESTORE[0] + 1));
+  if (current < max) skills.setCurrentLevel(core.Skill.PRAYER, Math.min(max, current + amount), true);
 }
 
 function end(player, blessing) {
@@ -60,7 +64,7 @@ function crush(event) {
   player.sendMessage("You crush the gland, releasing its unholy blessing.");
   const previous = blessings.get(player);
   if (previous) end(player, previous);
-  const blessing = { left: PULSES, at: player.getLocation().clone(), task: null };
+  const blessing = { left: PULSES, task: null };
   blessing.task = new (class extends core.Task {
     constructor() { super(PULSE_TICKS, player, false); }
     execute() { pulse(player, blessing); }
@@ -73,13 +77,6 @@ function crush(event) {
 }
 
 function pulse(player, blessing) {
-  const here = player.getLocation();
-  if (player.isRegistered?.() === false || here.getZ() !== blessing.at.getZ()
-    || Math.max(Math.abs(here.getX() - blessing.at.getX()), Math.abs(here.getY() - blessing.at.getY())) > MAX_STEP) {
-    end(player, blessing);
-    return;
-  }
-  blessing.at = here.clone();
   blessing.left--;
   if (blessing.left === 0) {
     end(player, blessing);
@@ -88,6 +85,11 @@ function pulse(player, blessing) {
   }
   player.getPacketSender().sendVarbit(BLESSING_VARBIT, blessing.left);
   restore(player);
+}
+
+function teleported({ player }) {
+  const blessing = blessings.get(player);
+  if (blessing) end(player, blessing);
 }
 
 function noTelegrab(event) {
@@ -99,6 +101,9 @@ function attach(pluginApi) {
   core = pluginApi.core;
   api.onGroundItemClick(core.ItemIdentifiers.SMOULDERING_GLAND, CRUSH_OPTION, crush);
   api.onCustomEvent("magic:can-telekinetic-grab", noTelegrab);
+  api.onCustomEvent("teleport:landed", teleported);
+  // The logout cancels the player's task before its next pulse, so the blessing is dropped here.
+  api.onPlayerLogout(({ player }) => blessings.delete(player));
 }
 
-module.exports = { attach, crush, PULSES, PULSE_TICKS, RESTORE, BLESSING_VARBIT };
+module.exports = { attach, crush, restore, PULSES, PULSE_TICKS, RESTORE, BLESSING_VARBIT, blessed: (player) => blessings.has(player) };

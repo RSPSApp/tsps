@@ -143,10 +143,12 @@ play the same way:
 - Every 4 ticks after that, 10945 counts down and another restore lands, 20 restores in all.
 - Four ticks after the last restore, 10945 reaches 0 with "The gland's unholy blessing dissipates.".
 
-Each restore is 8 Prayer points, capped at the base level. The capture is at 99 Prayer, so whether
-the amount scales with level isn't recorded. The Wiki's 10-15 isn't what it shows. Per the Wiki,
-teleporting ends the blessing. Ours detects a teleport as a jump further than running covers between
-two restores, and ends it without a message.
+Each restore is a whole number from the Wiki's "10–15 prayer points", picked evenly (the Wiki gives no
+rule), capped at the base level. Recorded difference: 1756 is a Leagues V world and restores 8 at
+99 Prayer. For main-game content a league recording ranks below the Wiki
+(`server/docs/agents/sources.md`), and no normal-world recording exists. Per the Wiki, teleporting
+ends the blessing. Ours ends it, without a message, on any teleport's landing (`teleport:landed`).
+Ladders and walking don't end it. A logout drops it.
 
 ## Not done
 

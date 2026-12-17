@@ -181,6 +181,21 @@ module.exports = function registerLegendsQuest(api) {
     ItemIdentifiers.GILDED_AXE, // 23279
     ItemIdentifiers.CRYSTAL_AXE, // 23673
   ]);
+  const ALL_AXES = new Set([
+    ItemIdentifiers.BRONZE_AXE,
+    ItemIdentifiers.IRON_AXE,
+    ItemIdentifiers.STEEL_AXE,
+    ItemIdentifiers.BLACK_AXE,
+    ItemIdentifiers.MITHRIL_AXE,
+    ItemIdentifiers.ADAMANT_AXE,
+    ...YOMMI_AXES,
+  ]);
+  const MACHETES = new Set([
+    ItemIdentifiers.MACHETE, // 975
+    ItemIdentifiers.OPAL_MACHETE, // 6313
+    ItemIdentifiers.JADE_MACHETE, // 6315
+    ItemIdentifiers.RED_TOPAZ_MACHETE, // 6317
+  ]);
   const LOGS = ItemIdentifiers.LOGS; // 1511
   const BLUE_HAT = ItemIdentifiers.BLUE_HAT_3; // 740 (viyeldihat)
   const UNPOWERED_ORB = ItemIdentifiers.UNPOWERED_ORB; // 567
@@ -262,6 +277,10 @@ module.exports = function registerLegendsQuest(api) {
   const CORRUPT_TOTEMS = new Set([ObjectIdentifiers.TOTEM_POLE_2, ObjectIdentifiers.TOTEM_POLE_4]); // 2936/2938
   const GOOD_TOTEM = ObjectIdentifiers.TOTEM_POLE_3; // 2937
   const UNDERGROUND_WATER_POOL = ObjectIdentifiers.SACRED_WATER; // 2941 (lgwaterpool, revealed under Boulder)
+  const KHARAZI_TREES = new Set([ObjectIdentifiers.JUNGLE_TREE_2, ObjectIdentifiers.JUNGLE_TREE_3]); // 2889, 2890
+  const KHARAZI_BUSHES = new Set([ObjectIdentifiers.JUNGLE_BUSH, ObjectIdentifiers.JUNGLE_BUSH_2]); // 2892, 2893
+  const KHARAZI_STUMP = ObjectIdentifiers.TREE_STUMP_13; // 1353
+  const KHARAZI_SLASHED_BUSH = ObjectIdentifiers.SLASHED_BUSH; // 2894
   const SACRED_POOL = ObjectIdentifiers.WATER_POOL; // 2942 (LostCity sacred_water)
   const POLLUTED_POOL = ObjectIdentifiers.POLLUTED_WATER; // 2943
   const REEDS = ObjectIdentifiers.TALL_REEDS; // 2944
@@ -336,7 +355,7 @@ module.exports = function registerLegendsQuest(api) {
   const SOAKED_ATTRIBUTE = "quest.legends_quest.soaked";
   const GEMS_ATTRIBUTE = "quest.legends_quest.gems"; // 7-bit mask for the gem room rocks
 
-  const KHARAZI = { minX: 2720, maxX: 2980, minY: 2880, maxY: 2960, levels: [0] };
+  const KHARAZI = { minX: 2720, maxX: 2980, minY: 2880, maxY: 2938, levels: [0] };
   // OSRS Shaman cave crevice drop (LostCity 0_43_145_21_61); the cave floor west
   // of the entry tunnel. (2797,9341) is a wall tile and strands the player.
   const SHAMAN_CAVE_ENTRANCE = { x: 2773, y: 9341, z: 0 };
@@ -467,6 +486,94 @@ module.exports = function registerLegendsQuest(api) {
       if (player.getEquipment?.()?.contains?.(axeId)) return true;
     }
     return false;
+  }
+
+  function hasAnyTool(player, toolSet) {
+    for (const id of toolSet) {
+      if (held(player, id)) return true;
+      if (player.getEquipment?.()?.contains?.(id)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Live OSRS rev 243.1 ticks 3057-3147 & 6061-6079: hacking through Kharazi
+   * Jungle trees (2889/2890) with an axe and jungle bushes (2892/2893) with a
+   * machete clears the loc for 7 ticks (1353 / 2894), grants 100 Woodcutting XP
+   * and steps the player through to the far side.
+   */
+  const hackingKharazi = new WeakSet();
+
+  function kharaziLandingTile(x, y, z) {
+    if (standableTile(x, y, z)) return true;
+    // Live OSRS rev 243.1 ticks 6061 & 6072: the Kharazi Jungle border strip has map
+    // flag 0x200000 (blocked floor), so hacking steps 2 tiles onto the next jungle tile.
+    const objs = api.core.MapObjects?.getObjectsAt?.(new Location(x, y, z), null) ?? [];
+    return objs.some((o) => {
+      const id = o.getId?.();
+      return KHARAZI_TREES.has(id) || KHARAZI_BUSHES.has(id) || id === KHARAZI_STUMP || id === KHARAZI_SLASHED_BUSH;
+    });
+  }
+
+  function hackKharaziObstacle(player, object, isTree) {
+    if (!object || hackingKharazi.has(player)) return;
+    if (isTree && !hasAnyTool(player, ALL_AXES)) {
+      player.sendMessage("You need an axe to chop through this jungle tree.");
+      return;
+    }
+    if (!isTree && !hasAnyTool(player, MACHETES)) {
+      player.sendMessage("You need a machete to hack through this jungle bush.");
+      return;
+    }
+    const origId = object.getId();
+    const loc = object.getLocation();
+    const ox = loc.getX();
+    const oy = loc.getY();
+    const oz = loc.getZ();
+    const px = player.getLocation().getX();
+    const py = player.getLocation().getY();
+    if (Math.abs(ox - px) > 1 || Math.abs(oy - py) > 1) {
+      player.sendMessage("I can't reach that!");
+      return;
+    }
+    const dx = Math.sign(ox - px);
+    const dy = Math.sign(oy - py);
+    player.sendMessage(isTree ? "You swing your axe at the tree." : "You swing your machete at the jungle plant.");
+    if (api.core.Animation) player.performAnimation(new api.core.Animation(isTree ? 867 : 910));
+    hackingKharazi.add(player);
+
+    const finish = () => {
+      hackingKharazi.delete(player);
+      if (player.isRegistered?.() === false) return;
+      const cleared = replaceObject(object, isTree ? KHARAZI_STUMP : KHARAZI_SLASHED_BUSH);
+      if (cleared && TaskManager && CountdownTask) {
+        TaskManager.submit(new CountdownTask(cleared, 7, () => {
+          replaceObject(cleared, origId);
+        }));
+      }
+      player.getSkillManager().addExperiences(Skill.WOODCUTTING, 100);
+      player.getPacketSender?.()?.sendSound?.(2736, 1, 0);
+      player.sendMessage("You get some wood.");
+      player.sendMessage(isTree ? "You hack your way through the tree." : "You hack your way through the jungle bush.");
+      const farX = ox + dx;
+      const farY = oy + dy;
+      if ((dx !== 0 || dy !== 0) && kharaziLandingTile(farX, farY, oz)) {
+        player.sendMessage("You move deeper into the jungle.");
+        if (!obstacleRunnerReady) {
+          ObstacleRunner.init(api);
+          obstacleRunnerReady = true;
+        }
+        ObstacleRunner.run({ player }, [{ walk: [[farX, farY]], traversalType: 1 }]);
+      } else {
+        player.sendMessage("This way is blocked off, no chance to get through here!");
+      }
+    };
+
+    if (TaskManager && CountdownTask) {
+      TaskManager.submit(new CountdownTask(player, 2, finish));
+    } else {
+      finish();
+    }
   }
 
   function spawnBookOfBinding(player) {
@@ -742,7 +849,15 @@ module.exports = function registerLegendsQuest(api) {
   }
 
   function spawnGujuo(player) {
-    if (findSpawn(player, GUJUO_ID)) return;
+    const existing = findSpawn(player, GUJUO_ID);
+    if (existing) {
+      const pLoc = player.getLocation();
+      const nLoc = existing.getLocation?.();
+      if (nLoc && nLoc.getZ() === pLoc.getZ() && Math.max(Math.abs(nLoc.getX() - pLoc.getX()), Math.abs(nLoc.getY() - pLoc.getY())) <= 6) {
+        return;
+      }
+      despawn(player, GUJUO_ID);
+    }
     spawnNear(player, GUJUO_ID, 1, 0, 0);
   }
 
@@ -810,6 +925,11 @@ module.exports = function registerLegendsQuest(api) {
   }
 
   function useBullroarer(player) {
+    if (api.core.Animation) player.performAnimation(new api.core.Animation(908));
+    if (api.core.Graphic && api.core.GraphicHeight) {
+      player.performGraphic(new api.core.Graphic(81, 0, api.core.GraphicHeight.MIDDLE));
+    }
+    player.getPacketSender?.()?.sendSound?.(1640, 1, 0);
     player.sendMessage("You swing the bullroarer above your head.");
     player.sendMessage("You feel a bit silly at first, but soon it makes an interesting sound.");
     if (!inKharazi(player)) {
@@ -1712,6 +1832,8 @@ module.exports = function registerLegendsQuest(api) {
     JAGGED_WALL,
     ...FIRE_WALLS,
     TUNNEL_CREVICE,
+    ...KHARAZI_TREES,
+    ...KHARAZI_BUSHES,
   ]);
 
   /** The tiles a multi-tile object occupies (solid locs rotate with their face). */
@@ -1745,6 +1867,29 @@ module.exports = function registerLegendsQuest(api) {
     const fy = Number(from?.y ?? from?.getY?.());
     if (!Number.isFinite(fx) || !Number.isFinite(fy)) return;
     const z = tile.getZ();
+    const isKharaziBorder = KHARAZI_TREES.has(event.objectId) || KHARAZI_BUSHES.has(event.objectId);
+    if (isKharaziBorder) {
+      const ox = tile.getX();
+      const oy = tile.getY();
+      // Live OSRS rev 243.1 ticks 484, 491, 698, 847, 3080: only chop when adjacent to
+      // the obstacle's anchor tile; if already adjacent (including on a 0x200000 border tile),
+      // stay put, otherwise walk to an adjacent standable tile or let the engine reject it.
+      if (Math.abs(fx - ox) <= 1 && Math.abs(fy - oy) <= 1) {
+        event.destination = { x: fx, y: fy, z };
+        return;
+      }
+      const adj = [
+        { x: ox, y: oy + 1, z },
+        { x: ox, y: oy - 1, z },
+        { x: ox + 1, y: oy, z },
+        { x: ox - 1, y: oy, z },
+      ].filter((c) => standableTile(c.x, c.y, z));
+      if (adj.length) {
+        adj.sort((a, b) => Math.hypot(a.x - fx, a.y - fy) - Math.hypot(b.x - fx, b.y - fy));
+        event.destination = adj[0];
+      }
+      return;
+    }
     const { x0, y0, x1, y1 } = objectFootprint(event.object);
     const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
     const north = { x: clamp(fx, x0, x1), y: y1 + 1, z };
@@ -1991,6 +2136,16 @@ module.exports = function registerLegendsQuest(api) {
       event.handled = true;
       return;
     }
+    if (KHARAZI_TREES.has(objectId) && ALL_AXES.has(itemId)) {
+      hackKharaziObstacle(player, event.object, true);
+      event.handled = true;
+      return;
+    }
+    if (KHARAZI_BUSHES.has(objectId) && MACHETES.has(itemId)) {
+      hackKharaziObstacle(player, event.object, false);
+      event.handled = true;
+      return;
+    }
     if (REEDS === objectId && (itemId === KNIFE || itemId === MACHETE)) {
       cutReed(player);
       event.handled = true;
@@ -2102,6 +2257,16 @@ module.exports = function registerLegendsQuest(api) {
     const { player, objectId } = event;
     if (!player) return;
 
+    if (KHARAZI_TREES.has(objectId)) {
+      event.handled = true;
+      hackKharaziObstacle(player, event.object, true);
+      return;
+    }
+    if (KHARAZI_BUSHES.has(objectId)) {
+      event.handled = true;
+      hackKharaziObstacle(player, event.object, false);
+      return;
+    }
     if (ENTRANCE_ROCKS.has(objectId)) {
       event.handled = true;
       const stage = questStage(player);
@@ -2127,6 +2292,14 @@ module.exports = function registerLegendsQuest(api) {
     }
     if (FIRE_WALLS.has(objectId)) {
       event.handled = true;
+      const optText = String(event.option ?? "").toLowerCase();
+      if (optText.includes("investigate") && questStage(player) < STAGE_DEFEATED_FIRE) {
+        if (questStage(player) >= STAGE_FOUND_ENTRANCE && questStage(player) < STAGE_SPOKE_UNGADULU) {
+          quest.setStage(player, STAGE_SPOKE_UNGADULU);
+        }
+        startTranscript(api, player, NpcIdentifiers.UNGADULU, PAGE, "metal-of-the-sun-talking-to-ungadulu");
+        return;
+      }
       if (questStage(player) >= STAGE_DEFEATED_FIRE) {
         player.sendMessage("You feel completely fine to walk through these flames. The magic of Ungadulu's spell protects you.");
         moveAcross(player, event.location);
@@ -2541,6 +2714,7 @@ module.exports = function registerLegendsQuest(api) {
   function handleLogout({ player }) {
     if (player) {
       crossingGuild.delete(player);
+      hackingKharazi.delete(player);
       clearSpawns(player);
     }
   }

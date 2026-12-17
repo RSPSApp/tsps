@@ -22,9 +22,9 @@ const { Location } = require("../dist/game/model/Location");
 const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
 const runtime = require("../plugins/quests/QuestRuntime");
 
-const CRASH = new Location(2892, 2725, 0);
-const ATOLL = new Location(2803, 2707, 0);
-const HANGAR = new Location(2394, 9889, 0);
+const CRASH = new Location(2893, 2727, 0);
+const ATOLL = new Location(2802, 2707, 0);
+const HANGAR = new Location(2649, 4516, 0);
 const STRONGHOLD = new Location(2395, 3500, 0);
 const STAGE_COMPLETE = 9;
 const hookErrors = [];
@@ -68,6 +68,11 @@ after(() => {
   assert.deepEqual(hookErrors, [], "the native dialogue path has no plugin hook errors");
 });
 
+/** Lets a faded trip run its course. */
+function ticks(count) {
+  for (let i = 0; i < count; i++) core.TaskManager.process();
+}
+
 function traveller(at) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
     close() {}, onData() {}, onError() {}, onClose() {} };
@@ -104,7 +109,10 @@ async function talkUntilMoved(t, at, npcId, to, choose) {
   assert.ok(npc, "the NPC spawned");
   t.after(() => npc.setRegistered?.(false));
   PM.emitNpcInteraction({ player: p, npc, npcId, action: "Talk-to", clickType: 1, handled: false });
-  for (let i = 0; i < 20 && !p.getLocation().equals(to); i++) await step(choose);
+  for (let i = 0; i < 20 && !p.getLocation().equals(to); i++) {
+    await step(choose);
+    ticks(9);
+  }
   return { p, lines };
 }
 

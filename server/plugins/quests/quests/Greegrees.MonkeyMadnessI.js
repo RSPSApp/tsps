@@ -4,14 +4,15 @@
  * reopening an unfinished offer resumes that same request without a second charge.
  * No retail tick cadence is inferred here. Generated transcripts remain read-only.
  */
-module.exports = function greegreeExchanges(api, { stageOf, setStage, garkorAsked,
-  talismanGiven, remainsGiven, startTranscript }) {
+module.exports = function greegreeExchanges(api, { stageOf, garkorAsked,
+  talismanGiven, remainsGiven, startTranscript, chapterThree }) {
   const { ItemIdentifiers: I, NpcIdentifiers: N } = api.core;
   const STATE_ATTRIBUTE = "monkey-madness-i:greegree-exchange";
   const PAGE = "Monkey Madness I";
   const AFTER_BOTH = "chapter-2-creating-the-monkey-gree-gree-after-using-both-items-on-zooknock";
   const TALISMAN_FIRST = "chapter-2-creating-the-monkey-gree-gree-using-the-monkey-talisman-on-zooknock-first";
   const REMAINS_FIRST = "chapter-2-creating-the-monkey-gree-gree-using-the-monkey-remains-on-zooknock-first";
+  const SPELL_SOUND = 190;
   const INITIAL_STAGE = 7, CHAPTERS_STAGE = 8;
   const products = new Map([
     [I.MONKEY_BONES, I.KARAMJAN_MONKEY_GREEGREE],
@@ -62,10 +63,8 @@ module.exports = function greegreeExchanges(api, { stageOf, setStage, garkorAske
   }
   function completeScene(event) {
     const offer = state(event.player);
-    // The exporter has an END before the Chapter 3 marker. Select the continuous
-    // initial scene, including that canonical marker, so interrupted playback can resume.
-    return play(event, AFTER_BOTH, steps => offer.initial
-      ? steps.filter(step => step.type !== "end") : steps.slice(0, 3));
+    // The first one carries on into the cutscene that opens chapter 3.
+    return play(event, AFTER_BOTH, steps => offer.initial ? steps : steps.slice(0, 3));
   }
   function talk(event) {
     if (!owns(event)) return false;
@@ -109,7 +108,7 @@ module.exports = function greegreeExchanges(api, { stageOf, setStage, garkorAske
     else if (!offer.remainsCredit) offer.remains = itemId;
     save(player, offer);
     play(event, ready(player, offer) ? AFTER_BOTH : itemId === I.MONKEY_TALISMAN ? TALISMAN_FIRST : REMAINS_FIRST,
-      ready(player, offer) ? steps => offer.initial ? steps.filter(step => step.type !== "end") : steps.slice(0, 3) : undefined);
+      ready(player, offer) ? steps => offer.initial ? steps : steps.slice(0, 3) : undefined);
     return true;
   }
   function choice(event) {
@@ -126,7 +125,7 @@ module.exports = function greegreeExchanges(api, { stageOf, setStage, garkorAske
   }
   function action(event) {
     const { player, stepId } = event;
-    if (!["RiFs2s", "uDWMj-", "-wRWky", "hOYpYN", "qNLIG9"].includes(stepId) || !owns(event)) return false;
+    if (!["RiFs2s", "uDWMj-", "-wRWky", "hOYpYN"].includes(stepId) || !owns(event)) return false;
     event.handled = true;
     const offer = state(player);
     if (!offer) { event.end = true; return true; }
@@ -134,12 +133,9 @@ module.exports = function greegreeExchanges(api, { stageOf, setStage, garkorAske
       event.box = { items: [stepId === "RiFs2s" ? I.MONKEY_TALISMAN : offer.remains] };
       return true;
     }
-    if (stepId === "hOYpYN") return true;
-    if (stepId === "qNLIG9") {
-      if (offer.initial && offer.committed) {
-        save(player, null);
-        if (stageOf(player) < CHAPTERS_STAGE) setStage(player, CHAPTERS_STAGE);
-      }
+    if (stepId === "hOYpYN") {
+      // Cut off by a logout it plays again: the exchange stays committed until the curtain falls.
+      chapterThree(event, () => save(player, null));
       return true;
     }
     event.box = { items: [products.get(offer.remains)] };
@@ -161,6 +157,7 @@ module.exports = function greegreeExchanges(api, { stageOf, setStage, garkorAske
     if (!offer.talismanCredit) inv.deleteNumber(I.MONKEY_TALISMAN, 1);
     if (!offer.remainsCredit) inv.deleteNumber(offer.remains, 1);
     inv.adds(products.get(offer.remains), 1);
+    player.getPacketSender().sendSoundEffect(SPELL_SOUND, 1, 0, 255);
     save(player, offer.initial ? { ...offer, committed: true } : null);
     return true;
   }

@@ -75,6 +75,9 @@ function playerAt(x, y, options = {}) {
     getAppearance: () => ({ isMale: () => true }),
     getSkillManager: () => ({ addExperiences() {} }),
     sendMessage() {},
+    performAnimation() {},
+    getPosition: () => location,
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; } }),
   };
   p.manager = new DialogueManager(p);
   if (options.stage !== undefined) quest.setStage(p, options.stage);
@@ -133,7 +136,8 @@ test('Monkey Minder capture completes the Ardougne hard diary task through regis
 
   // The player is placed in the pen after the Minder's last line, so the placement and the diary task move to the end.
   finishTranscript(player);
-  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2602, 3280]);
+  for (let i = 0; i < 8; i++) core.TaskManager.process();
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2604, 3281]);
   assert.equal(player.getAttribute('quest.monkey_madness_i.monkey-captured'), true);
 
   const completed = player.getAttribute(TASKS_ATTRIBUTE).ardougne;

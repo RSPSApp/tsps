@@ -14,13 +14,15 @@
  * Estimates (no capture yet): DISTURB/wake ranges, throw-adjacent timings, the exact
  * candy flight arc, and the challenge transform having no animation. Elite and master
  * Treasure Trails caskets hand out the Mimic through Reward.Mimic's
- * "treasure-trails:mimic-casket" answer. The boss timer remains a follow-up.
+ * "treasure-trails:mimic-casket" answer. Kills.Mimic times the fight from the challenge to the
+ * killing blow: the kill count, fight duration and personal best.
  */
 
 const Shared = require("./mimic/Shared.Mimic");
 const Lair = require("./mimic/Lair.Mimic");
 const Challenge = require("./mimic/Challenge.Mimic");
 const Fight = require("./mimic/Fight.Mimic");
+const Kills = require("./mimic/Kills.Mimic");
 const Minions = require("./mimic/Minions.Mimic");
 const Commands = require("./mimic/Commands.Mimic");
 const Dialogue = require("./mimic/Dialogue.Mimic");
@@ -36,6 +38,7 @@ module.exports = {
     Lair.attach(api);
     Challenge.attach(api);
     Fight.attach(api);
+    Kills.attach(api);
     Minions.attach(api);
     Commands.attach(api);
     Retrieval.attach(api);

@@ -38,6 +38,15 @@ const Llm = require("./Llm.PlayerSdk");
 const MAX_ROWS = 12;
 const MAX_SAVED = 50;
 const MAX_COUNT = 100;
+// How long a named player's run may last, in minutes: 0 runs until the plan stops; left out, the SDK's own limit (10 minutes)
+// applies, as before. Bots a plan logs in have no limit (the bots host runs them until the plan stops).
+const MAX_RUN_MINUTES = 24 * 60;
+function runMinutes(value, where) {
+  if (value === undefined || value === null) return undefined;
+  const minutes = Number(value);
+  if (!Number.isFinite(minutes) || minutes < 0 || minutes > MAX_RUN_MINUTES) fail(`${where}: minutes must be 0 (until the plan stops) to ${MAX_RUN_MINUTES}`);
+  return minutes;
+}
 const ID = /^[a-z][a-z0-9_-]{0,47}$/;
 /** What kind of thing a plan does, for listing it (a plan's own `category`; scripts have none). */
 const CATEGORIES = Object.freeze(["skilling", "combat", "quests", "minigames", "world", "tools"]);
@@ -469,8 +478,10 @@ function normalizeLeaf(row, where, known, declared) {
     if (row.brain != null && row.brain !== false) {
       try { brain = Llm.normalizePolicy(row.brain); } catch (error) { fail(`${where}: ${error.message}`); }
     }
-    return { script, count: players.length, params: { ...params }, players: [...new Set(players)], ...(row.setup ? { setup: row.setup } : {}), ...(brain ? { brain } : {}) };
+    const minutes = runMinutes(row.minutes, where);
+    return { script, count: players.length, params: { ...params }, players: [...new Set(players)], ...(row.setup ? { setup: row.setup } : {}), ...(brain ? { brain } : {}), ...(minutes !== undefined ? { minutes } : {}) };
   }
+  if (row.minutes !== undefined) fail(`${where}: minutes is for a row of named players (bots a plan logs in run until it stops)`);
   const counted = declared(row.count, where);
   const count = counted ? row.count : Number(row.count ?? 1);
   if (row.near !== undefined && row.near !== NEAR_WILDERNESS_PLAYERS) fail(`${where}: near can only be "${NEAR_WILDERNESS_PLAYERS}"`);
@@ -742,7 +753,7 @@ function deploy(id, { location, deploy: deployBots, play, setup: setUp = null, s
               record.setUp.push(username);
             }
             if (!row.script) continue;
-            play({ username, script: row.script, params: row.params, origin: `${source}:${name}` });
+            play({ username, script: row.script, params: row.params, origin: `${source}:${name}`, ...(row.minutes !== undefined ? { minutes: row.minutes } : {}) });
             notePlayed(record, username);
             record.players.push(username);
             // The plan grants a named player a model as it does a bot, once the player's script has started: a failed start grants nothing.
@@ -796,7 +807,7 @@ function onPlayers(id, players, variables = {}, given = null) {
     const wanted = row.players ? row.players.length : row.count;
     if (!wanted) continue;
     if (taken + wanted > names.length) fail(`Plan ${base.name} needs ${taken + wanted}+ players, ${names.length} named`);
-    rows.push({ script: row.script, params: row.params, players: names.slice(taken, taken + wanted) });
+    rows.push({ script: row.script, params: row.params, players: names.slice(taken, taken + wanted), ...(row.minutes !== undefined ? { minutes: row.minutes } : {}) });
     taken += wanted;
   }
   if (!rows.length) fail(`Plan ${base.name} has nobody to run`);
@@ -979,7 +990,7 @@ function applyRowsTo(record, name, newRows, deps, { trigger } = {}) {
     for (const username of usernames) {
       if (row.setup) { deps.setup({ username, setup: row.setup, script: row.script, params: row.params }); if (!record.setUp.includes(username)) record.setUp.push(username); }
       if (!row.script) continue;
-      deps.play({ username, script: row.script, params: row.params, origin: record.source });
+      deps.play({ username, script: row.script, params: row.params, origin: record.source, ...(row.minutes !== undefined ? { minutes: row.minutes } : {}) });
       notePlayed(record, username);
       if (!record.players.includes(username)) record.players.push(username);
       done.added.push(username);

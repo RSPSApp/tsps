@@ -118,7 +118,7 @@ function build(core) {
     /**
      * Ids by their cache name, as a client's cache has them (null when unknown): `varbit("br_saferadius")`,
      * `varp(name)`, `component("br_overlay:kill_count")` (packed group << 16 | child), `interface(name)`,
-     * `loc(name)`, `npc(name)`, `obj(name)`. For reading what the game shows (getVarbit, getWidgetText)
+     * `loc(name)`, `npc(name)`, `obj(name)`, `inv(name)` (an inventory, for getWidgetItems). For reading what the game shows (getVarbit, getWidgetText)
      * and finding its locs, NPCs and items.
      */
     cache: Object.freeze({
@@ -129,6 +129,7 @@ function build(core) {
       loc: (name) => core.CacheDefinitions.getLocId?.(name) ?? null,
       npc: (name) => core.CacheDefinitions.getNpcId?.(name) ?? null,
       obj: (name) => core.CacheDefinitions.getObjId?.(name) ?? null,
+      inv: (name) => core.CacheDefinitions.getInventoryId?.(name) ?? null,
     }),
     /** Map object ids by their identifier name (WILDERNESS_DITCH, ...), from the cache dump. */
     objects: core.ObjectIdentifiers,

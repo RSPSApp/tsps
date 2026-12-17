@@ -695,3 +695,36 @@ test("bot_plan op run runs a plan you give without saving it, and bot_plan op sa
   await tools.get("bot_plan")({ op: "stop", id: ran.instance });
   await assert.rejects(tools.get("bot_plan")({ op: "run", plan: { id: "bad", rows: [{ script: "no_such_script", count: 1, location: { x: 1, y: 1, z: 0 } }] } }), /no script/);
 });
+
+test("a run on a named player lasts the minutes it is given (0 until it is stopped); left out, the SDK's own limit", () => {
+  const api = setup();
+  // Named players here are not bots (an earlier test stubs Host.entryOf to find every name).
+  const entryOf = Host.entryOf;
+  Host.entryOf = (name) => { throw new Error(`no bot ${name}`); };
+  try {
+  const runs = [];
+  api.onCustomEvent("sdk:run-script", (event) => {
+    runs.push(event);
+    event.execution = { params: event.params, summary: () => ({ status: "running" }) };
+  });
+  control("script-run", { script: "roam", players: ["Lena"] });
+  assert.equal("timeoutMs" in runs.at(-1), false, "no minutes: the run keeps the SDK's default limit");
+  control("script-run", { script: "roam", players: ["Lena"], minutes: 45 });
+  assert.equal(runs.at(-1).timeoutMs, 45 * 60_000);
+  control("script-run", { script: "roam", players: ["Lena", "Moe"], minutes: 0 });
+  assert.deepEqual(runs.slice(-2).map((run) => [run.username, run.timeoutMs]), [["Lena", Infinity], ["Moe", Infinity]], "0: until it is stopped, on each player");
+  // A saved plan's row of named players carries it; a run's own minutes win over the row's.
+  control("plan-save", { plan: { id: "long", rows: [{ script: "roam", players: ["Nia"], minutes: 90 }] } });
+  control("plan-deploy", { id: "long" });
+  assert.deepEqual([runs.at(-1).username, runs.at(-1).timeoutMs], ["Nia", 90 * 60_000]);
+  control("plan-save", { plan: { id: "solo-long", rows: [{ script: "roam", count: 1 }] } });
+  control("plan-deploy", { id: "solo-long", players: ["Oto"], minutes: 20 });
+  assert.deepEqual([runs.at(-1).username, runs.at(-1).timeoutMs], ["Oto", 20 * 60_000]);
+  // Bots a plan logs in run until the plan stops: minutes on their row, or a run of new bots, is refused.
+  assert.throws(() => control("plan-save", { plan: { id: "x", rows: [{ script: "roam", count: 1, minutes: 5 }] } }), /minutes is for a row of named players/);
+  assert.throws(() => control("script-run", { script: "roam", count: 1, location: { x: 3200, y: 3200, z: 0 }, minutes: 5 }), /minutes is for a run on players/);
+  assert.throws(() => control("plan-save", { plan: { id: "x", rows: [{ script: "roam", players: ["Lena"], minutes: -1 }] } }), /minutes must be 0/);
+  } finally {
+    Host.entryOf = entryOf;
+  }
+});

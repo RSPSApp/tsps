@@ -151,7 +151,7 @@ function triggerSpec(plan, trigger, ask, values = null) {
  * the plan's rows instead of new bots (now); `rows` replace its rows for this run (their script
  * parameters as set in ::bots, say).
  */
-function deploy(id, { location, variables, players: names, rows, source = "plan", trigger, ask } = {}) {
+function deploy(id, { location, variables, players: names, rows, source = "plan", trigger, ask, minutes } = {}) {
   const values = coerce(id, variables);
   const named = names?.length > 0;
   if (named && trigger && trigger !== "now") fail("A trigger fills with new bots: run on players now");
@@ -159,7 +159,8 @@ function deploy(id, { location, variables, players: names, rows, source = "plan"
   const spec = named ? null : triggerSpec(plan, trigger, ask, Plans.resolveVariables(plan, values));
   return Plans.deploy(id, {
     location, source: spec ? "trigger" : source, variables: values, trigger: spec,
-    rows: named ? Plans.onPlayers(id, names, values, rows) : rows ?? null,
+    // `minutes`: how long the named player's run lasts (0 until the plan stops), over the row's own.
+    rows: named ? Plans.onPlayers(id, names, values, rows).map((row) => (minutes !== undefined ? { ...row, minutes } : row)) : rows ?? null,
     deploy: deployBots,
     play: (args) => need().play(args),
     setup: setUpPlayer,
@@ -341,7 +342,7 @@ const slug = (script) => String(script).toLowerCase().replace(/[^a-z0-9_-]+/g, "
  * each Pest Control lander, each Last Man Standing mode). Every login, every script started on a
  * player and every account setup is a plan's.
  */
-function run({ script, params = {}, count, at, location, players: names, setup, prefix, activity, trigger, ask, brain, source = "run", ...rest }) {
+function run({ script, params = {}, count, at, location, players: names, setup, prefix, activity, trigger, ask, brain, minutes, source = "run", ...rest }) {
   if (!script && !(names?.length && setup)) fail("Name a script (or players and a setup)");
   if (script && !need().scripts().has(script)) fail(`No script '${script}'`);
   const where = at ?? location;
@@ -358,7 +359,8 @@ function run({ script, params = {}, count, at, location, players: names, setup, 
     const chosen = triggerRows({ script, trigger: waits, params, count, at: where, countSet: count !== undefined });
     rows = chosen.rows;
     own = { id: waits, ask: askOf(ask) ?? chosen.ask };
-  } else if (names?.length) rows.push({ script: script ?? "", players: names, params, ...(setup ? { setup } : {}), ...(brain ? { brain } : {}) });
+  } else if (names?.length) rows.push({ script: script ?? "", players: names, params, ...(setup ? { setup } : {}), ...(brain ? { brain } : {}), ...(minutes !== undefined ? { minutes } : {}) });
+  else if (minutes !== undefined) fail("minutes is for a run on players (bots a plan logs in run until it stops)");
   else {
     for (let left = Math.floor(Number(count ?? 1) || 0), at = 0; left > 0 && rows.length < Plans.MAX_ROWS; left -= ROW_MAX, at += ROW_MAX) {
       const given = rest.names?.slice(at, at + ROW_MAX);

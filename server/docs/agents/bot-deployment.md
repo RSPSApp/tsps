@@ -61,7 +61,7 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
 | Area | Calls |
 | --- | --- |
 | plans | `list()`, `get(id)`, `save(plan)`, `update(id, changes)`, `remove(id)`, `preview(id, opts)`, `parameters(id, opts)`, `players(id, names, variables)` (solo plans only) |
-| running | `deploy(id, { location, variables, players, rows, source, trigger, ask })`, `stop(id)`, `stopAll()`, `run({ script?, params, count, at, players, setup, ... })` |
+| running | `deploy(id, { location, variables, players, rows, source, trigger, ask, minutes })`, `stop(id)`, `stopAll()`, `run({ script?, params, count, at, players, setup, minutes, ... })`. `minutes` (and a row of named players' `minutes`): how long a run on a player lasts, 0 until the plan stops; left out, the SDK's 10-minute limit. Bots a plan logs in have none |
 | triggers of a run | `deploy(id, { ..., trigger, ask })` and `run({ script, trigger, ask, ... })` take the trigger as an argument; `stopAll()` stops every run; `scriptTriggers(script)` lists the triggers a script can wait for |
 | triggers | `triggers()`, `defineTrigger(spec)`, `registerTrigger(trigger)`, `start(S)` (the keeper and the trigger tick) |
 | prompt | `ask(username, question, answers)` |

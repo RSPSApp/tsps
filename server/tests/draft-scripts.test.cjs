@@ -81,3 +81,16 @@ test("the sdk:scripts listing carries a script's activity, so a trigger deploys 
   assert.equal(deps.activityOf("lms_like"), "last-man-standing");
   assert.equal(deps.activityOf("file_script"), "developer");
 });
+
+test("a run's own time limit reaches the Runner: a run told to last until stopped has no timer, one left alone keeps the default", () => {
+  const api = setup();
+  const started = (extra) => { const event = { username: "nobody", id: "file_script", params: {}, ...extra }; api.emitCustomEvent("sdk:run-script", event); return event; };
+  const forever = started({ timeoutMs: Infinity });
+  assert.ifError(forever.error);
+  assert.equal(forever.execution.timer, null, "Infinity: no timer");
+  forever.execution.stop?.("cancelled", "test");
+  const plain = started({});
+  assert.ifError(plain.error);
+  assert.ok(plain.execution.timer, "left out: the Runner's default 10-minute timer");
+  plain.execution.stop?.("cancelled", "test");
+});

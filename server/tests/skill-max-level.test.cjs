@@ -179,9 +179,10 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
       isVisible: () => visible, setVisible(v) { visible = v; }, isDyingFunction: () => false, getHitpoints: () => 1,
       getLocation: () => npcLocation, moveTo(p) { npcLocation = p; }, getSpawnPosition: () => trap.location.clone(),
       getMovementQueue: () => ({ reset() {}, isMovementBlocked: () => blocked, setBlockMovement(v) { blocked = v; } }),
-      getCombat: () => ({ getTarget: () => null, getAttacker: () => null, reset() {} }),
+      getCombat: () => ({ getTarget: () => null, getAttacker: () => null, reset() {} }), performAnimation() {},
     };
     p.moveTo(trap.location.clone().add(1, 0)); npcs = [npc]; advance(6);
+    assert.equal(trap.state, "luring", "the bird lands first"); advance(1);
     assert.equal(trap.state, "closing", "the trapping loc shows for two ticks");
     advance(2);
     assert.equal(trap.state, "caught"); assert.equal(visible, false);

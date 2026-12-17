@@ -30,6 +30,11 @@ lists: rings, necklaces, bracelets and amulets, sapphire to zenyte plus opal (Lv
 - **Free worlds.** Lvl-1 through Lvl-4 can enchant only their sapphire, emerald, ruby and
   diamond amulets respectively. Other jewellery is refused before runes or XP are spent,
   including the ruby ring even though both it and the ring of forging are free items.
+- **Ruby necklace (members worlds).** Lvl-3 Enchant refuses a ruby necklace until the player
+  has completed The Dig Site and shown a clean necklace to a Varrock Museum archaeologist, with
+  "You have not yet discovered the secret to enchanting ruby necklaces."; the refused cast
+  spends no runes or XP. After that lesson, remembered in the museum state, it makes a Digsite
+  pendant (5) as usual. Free worlds keep their members-only refusal for the ruby necklace recipe.
 - **Look.** Gold amulets play the spell's own sequence, graphic and sound. Rings, necklaces
   and bracelets play `human_cast_enchantring` (931) with `enchant_ring` (238) at height 92.
   Their sound is 147 for Lvl-1, 142 for Lvl-2, 140 for Lvl-5 and 144 for Lvl-6 and Lvl-7; Lvl-3
@@ -48,6 +53,13 @@ Evidence:
   automatically cast it again every 7 ticks"; the updates of 21 August 2014 (one queued cast),
   21 February 2019 (the next items of the same type enchant automatically) and 12 February
   2025 (the first jewellery in the inventory is converted, not the one the spell was cast on).
+- [Clean necklace](https://oldschool.runescape.wiki/w/Clean_necklace) and
+  [Digsite pendant](https://oldschool.runescape.wiki/w/Digsite_pendant): the ruby necklace
+  requires the clean-necklace lesson from a Varrock Museum archaeologist first, and the
+  refused cast's exact message. No live recording covers this refusal or its precedence over
+  level/rune checks; the Wiki is the only source, and it does not say which refusal wins when
+  the player also lacks Magic 49 or the runes (this policy runs before the spell's level and
+  rune checks).
 - [Lvl-1 Enchant](https://oldschool.runescape.wiki/w/Lvl-1_Enchant): opal jewellery and the
   sapphire bracelet's Bracelet of clay.
 - rsprox 4119 (rev 237, a Leagues VI world): one Lvl-1 Enchant on a sapphire ring enchants all

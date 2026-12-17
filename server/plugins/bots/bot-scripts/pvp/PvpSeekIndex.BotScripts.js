@@ -41,7 +41,7 @@ function buildPvpSeekIndex({ entries, pvpMode, isInCombat }) {
       continue;
     }
     entryByPlayer.set(player, entry);
-    const location = S.location(player);
+    const location = S.read.location(player);
     if (location) {
       addToBucket(botBuckets, location, entry);
     }
@@ -49,7 +49,7 @@ function buildPvpSeekIndex({ entries, pvpMode, isInCombat }) {
       continue;
     }
     const targetUsername = state.pvp?.targetUsername ?? null;
-    const username = S.name(player);
+    const username = S.read.name(player);
     if (targetUsername) {
       activePvpTargetCounts.set(
         targetUsername,
@@ -81,7 +81,7 @@ function buildPvpSeekIndex({ entries, pvpMode, isInCombat }) {
 
 /** Values bucketed within maxDistanceTiles (chunk-granular) of sourcePlayer. */
 function nearby(buckets, sourcePlayer, maxDistanceTiles) {
-  const location = sourcePlayer ? server().location(sourcePlayer) : null;
+  const location = sourcePlayer ? server().read.location(sourcePlayer) : null;
   if (!location) {
     return [];
   }
@@ -119,7 +119,7 @@ function hotspotFightCount(index, hotspotId) {
 
 /** Folds an engagement started mid-tick into the shared index. */
 function trackEngagement(index, player, state, targetUsername) {
-  const username = player ? server().name(player) : null;
+  const username = player ? server().read.name(player) : null;
   if (!index || !username || !targetUsername) {
     return;
   }

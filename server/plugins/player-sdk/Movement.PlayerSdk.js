@@ -1,4 +1,5 @@
 "use strict";
+const { ownTile } = require("./ClientScene.PlayerSdk"); // the client's own position: one feed (ClientScene), not a live-player read here
 
 // Bot-only movement requests: a bot asks for a walk to a tile, and its next turns walk it there in
 // route segments (long walks follow a planned route past fences and rivers). sdk.admin's
@@ -103,7 +104,7 @@ function sanitizeTargetTile(player, restricted, targetX, targetY) {
   if (!isForbiddenTargetY(y, restricted)) {
     return { x: safeX, y };
   }
-  const currentY = player?.getLocation?.()?.getY?.();
+  const currentY = player ? ownTile(player)?.y : undefined;
   const safeY = Number.isFinite(currentY) && currentY <= 3522 ? 3520 : 3525;
   return { x: safeX, y: safeY };
 }
@@ -134,11 +135,11 @@ function isAtTarget(player, target) {
   if (!player || !target) {
     return false;
   }
-  const loc = player.getLocation();
+  const loc = ownTile(player);
   return (
-    loc.getX() === target.x &&
-    loc.getY() === target.y &&
-    loc.getZ() === target.z
+    loc.x === target.x &&
+    loc.y === target.y &&
+    loc.z === target.z
   );
 }
 
@@ -163,9 +164,9 @@ function resolveSegmentTarget(
     return sanitizeTargetTile(player, restricted, targetX, targetY);
   }
   const maxSegmentTiles = Math.max(1, Math.floor(maxRouteSegmentTiles));
-  const loc = player.getLocation();
-  const currentX = loc.getX();
-  const currentY = loc.getY();
+  const loc = ownTile(player);
+  const currentX = loc.x;
+  const currentY = loc.y;
   const dx = targetX - currentX;
   const dy = targetY - currentY;
   const chebyshevDistance = Math.max(Math.abs(dx), Math.abs(dy));
@@ -198,8 +199,7 @@ function requestMovement(player, targetX, targetY, options = {}) {
   if (!Number.isFinite(targetX) || !Number.isFinite(targetY)) {
     return false;
   }
-  const loc = player.getLocation?.();
-  const z = Number.isFinite(options.z) ? Math.floor(options.z) : loc?.getZ?.();
+  const z = Number.isFinite(options.z) ? Math.floor(options.z) : ownTile(player)?.z;
   const restricted = isRestricted(options.state ?? null);
   const target = sanitizeTargetTile(player, restricted, targetX, targetY);
   const requestedAtMs = Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
@@ -274,7 +274,8 @@ function requestMovement(player, targetX, targetY, options = {}) {
  */
 function approachObject(player, object, options = {}) {
   const objectLoc = object?.getLocation?.();
-  const playerLoc = player?.getLocation?.();
+  const here = player ? ownTile(player) : null;
+  const playerLoc = here && { getX: () => here.x, getY: () => here.y, getZ: () => here.z };
   if (!objectLoc || !playerLoc) {
     return false;
   }
@@ -333,7 +334,7 @@ function dispatchMovementRequest(player, request, state = request?.state) {
   );
   const segmentZ = Number.isFinite(target.z)
     ? target.z
-    : player.getLocation()?.getZ?.() ?? 0;
+    : ownTile(player).z;
   const unreachableTracker = getUnreachableSegmentTracker(player);
   if (unreachableTracker) {
     pruneUnreachableSegments(unreachableTracker, nowMs);
@@ -368,8 +369,8 @@ function dispatchMovementRequest(player, request, state = request?.state) {
   if (stepAllowed) {
     // Check intermediate tiles too: the queue can contain distant checkpoints.
     const queue = player.getMovementQueue();
-    let x = player.getLocation().getX();
-    let y = player.getLocation().getY();
+    let x = ownTile(player).x;
+    let y = ownTile(player).y;
     route: for (const point of queue.pointsReturn()) {
       const destination = point.position;
       while (x !== destination.getX() || y !== destination.getY()) {
@@ -393,7 +394,7 @@ function dispatchMovementRequest(player, request, state = request?.state) {
   ) {
     request.debugAt = nowMs;
     const username = player.getUsername?.() ?? "?";
-    const here = player.getLocation();
+    const here = { getX: () => ownTile(player).x, getY: () => ownTile(player).y };
     const nextWaypoints = (request.route?.waypoints ?? [])
       .slice(request.route?.index ?? 0, (request.route?.index ?? 0) + 3)
       .map((point) => `${point.x},${point.y}${point.door ? "d" : ""}`)

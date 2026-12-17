@@ -2494,3 +2494,83 @@ test("the Dark Warriors' Fortress first floor is Wilderness, so Krystilia's task
   assert.equal(Tasks.countsFor(task, upper, null), true,
     "a fortress first-floor dark warrior counts for Krystilia's task");
 });
+
+// --- Hot Stuff (#7974): the TzHaar task's offer, its count, the swap, and the XP of the bosses' runs.
+
+/** Duradel's master id (slayer-masters.json "5"), one of the three with a TzHaar row. */
+const HOT_STUFF_MASTER = 5;
+
+function withHotStuff(player) {
+  const unlock = [...Data.get().unlocks.values()].find((entry) => entry.name === "Hot Stuff");
+  setVarp(player, "slayer_rewards_unlocks", 1 << unlock.bit);
+}
+
+/** Answers "combat-achievements:count" for `player`'s TzKal-Zuk kills, as the Inferno feeds it. */
+function withZukKills(t, player, total) {
+  const answer = (request) => { if (request.player === player && request.monster === "TzKal-Zuk") request.total = total; };
+  handlers.events.set("combat-achievements:count", [...(handlers.events.get("combat-achievements:count") ?? []), answer]);
+  t.after(() => handlers.events.set("combat-achievements:count", handlers.events.get("combat-achievements:count").filter((fn) => fn !== answer)));
+}
+
+test("Hot Stuff offers TzTok-Jad for a TzHaar task, TzKal-Zuk too after a kill of him; none without it, for another task or a partner's", (t) => {
+  const player = createPlayer();
+  giveTask(player, HOT_STUFF_MASTER, "Tzhaar", 150);
+  assert.deepEqual(Tasks.tzhaarOffer(player), [], "no offer without Hot Stuff");
+  withHotStuff(player);
+  assert.deepEqual(Tasks.tzhaarOffer(player), [Tasks.TZTOK_JAD_TASK_ID]);
+  withZukKills(t, player, 1);
+  assert.deepEqual(Tasks.tzhaarOffer(player), [Tasks.TZKAL_ZUK_TASK_ID, Tasks.TZTOK_JAD_TASK_ID], "TzKal-Zuk first, as live lists them");
+  player.setAttribute(Tasks.PARTNER_TASK_ATTRIBUTE, "partner|key");
+  assert.deepEqual(Tasks.tzhaarOffer(player), [], "a partner's task: the offer is for a task undertaken alone");
+  player.setAttribute(Tasks.PARTNER_TASK_ATTRIBUTE, null);
+  giveTask(player, HOT_STUFF_MASTER, "Bloodveld", 150);
+  assert.deepEqual(Tasks.tzhaarOffer(player), [], "another task");
+  assert.deepEqual([taskId("Tzhaar"), taskId("TzTok-Jad"), taskId("TzKal-Zuk")], [Tasks.TZHAAR_TASK_ID, Tasks.TZTOK_JAD_TASK_ID, Tasks.TZKAL_ZUK_TASK_ID]);
+});
+
+test("a TzTok-Jad or TzKal-Zuk task is 1 kill, 2 with the Master rewards and 3 with the Grandmaster ones, while their points are held", () => {
+  const player = createPlayer();
+  for (const [claimed, met, max] of [[0, true, 1], [4, true, 1], [5, true, 2], [6, true, 3], [6, false, 1]]) {
+    const undo = withCombatAchievementTiers(player, claimed, met);
+    try {
+      assert.equal(Tasks.tzhaarBossMax(player), max, `${claimed} tiers, points ${met ? "held" : "not held"}`);
+    } finally { undo(); }
+  }
+});
+
+test("taking the offer swaps the task from the same master; a count out of range, or a boss not offered, keeps TzHaar", (t) => {
+  const player = createPlayer();
+  withHotStuff(player);
+  giveTask(player, HOT_STUFF_MASTER, "Tzhaar", 150);
+  setVarbit(player, "slayer_tasks_completed", 11);
+  const undo = withCombatAchievementTiers(player, 5);
+  t.after(undo);
+  assert.equal(Tasks.takeTzhaarOffer(player, Tasks.TZTOK_JAD_TASK_ID, 3), null, "3 is past the Master rewards' 2");
+  assert.equal(Tasks.takeTzhaarOffer(player, Tasks.TZTOK_JAD_TASK_ID, 0), null);
+  assert.equal(Tasks.takeTzhaarOffer(player, Tasks.TZKAL_ZUK_TASK_ID, 1), null, "no TzKal-Zuk without a kill of him");
+  assert.equal(varp(player, "slayer_target"), Tasks.TZHAAR_TASK_ID);
+  assert.equal(varp(player, "slayer_count"), 150);
+  assert.equal(Tasks.takeTzhaarOffer(player, Tasks.TZTOK_JAD_TASK_ID, 2), "Your new task is to kill 2 TzTok-Jad.");
+  assert.deepEqual([varp(player, "slayer_target"), varp(player, "slayer_count"), varp(player, "slayer_count_original")], [Tasks.TZTOK_JAD_TASK_ID, 2, 2]);
+  assert.equal(varbit(player, "slayer_master"), HOT_STUFF_MASTER, "the same master's, for the points");
+  assert.equal(varbit(player, "slayer_tasks_completed"), 11, "and the streak");
+  assert.equal(Tasks.takeTzhaarOffer(player, Tasks.TZTOK_JAD_TASK_ID, 1), null, "the offer went with the TzHaar task");
+});
+
+test("on a TzTok-Jad task a monster its encounter counts gives its hitpoints in Slayer XP and takes no kill off (Wiki: Slayer task/TzHaar)", (t) => {
+  const player = createPlayer();
+  giveTask(player, HOT_STUFF_MASTER, "TzTok-Jad", 1);
+  const inRun = npcNamed("Tz-Kih");
+  const prior = handlers.events.get("slayer:on-task-match");
+  // The Fight Caves answer for the monsters of the player's own run (TzhaarFightCaves.onTaskMatch).
+  handlers.events.set("slayer:on-task-match", [(request) => { if (request.npc === inRun) request.onTask = true; }]);
+  t.after(() => (prior ? handlers.events.set("slayer:on-task-match", prior) : handlers.events.delete("slayer:on-task-match")));
+  kill(player, inRun);
+  const hitpoints = inRun.getDefinition().getHitpoints();
+  assert.ok(hitpoints > 0);
+  assert.deepEqual(player.xp, [[Skill.SLAYER, hitpoints]]);
+  assert.equal(varp(player, "slayer_count"), 1, "no kill taken off the task");
+  assert.equal(player.getAttribute(Tasks.TASK_XP_ATTRIBUTE), hitpoints, "counted in the task's XP");
+  kill(player, npcNamed("Tz-Kih"));
+  assert.equal(player.xp.length, 1, "one outside the run gives nothing");
+});

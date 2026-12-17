@@ -1,5 +1,7 @@
 "use strict";
 
+const mapLayer = (player) => require("./ObjectReach.PlayerSdk").mapLayer(player); // the instance map the client's scene was built from
+const { ownTile } = require("./ClientScene.PlayerSdk"); // the client's own position: one feed (ClientScene), not a live-player read here
 const { core } = require("./Core.PlayerSdk");
 const { isClosedDoor } = require("./Doors.PlayerSdk");
 const { planRoute } = require("./LongRoutePlanner.PlayerSdk");
@@ -96,7 +98,7 @@ function routeFor(player, here, goal, nowMs) {
   const plan = planRoute({
     from: here,
     to: goal,
-    getFlag: (x, y, z) => core().RegionManager.getClipping(x, y, z, null),
+    getFlag: require("./ClientCollision.PlayerSdk").flagsFor(player),
     isDoor: isDoorTile(player),
   });
   budget.spentMs += Date.now() - startedAt;
@@ -115,11 +117,10 @@ function routeFor(player, here, goal, nowMs) {
  * leg). Planned once per movement request and stored on it.
  */
 function nextWaypoint(player, request, nowMs = Date.now()) {
-  if (!player || !request || request.pvpOnly === true || player.getPrivateArea?.()) {
+  if (!player || !request || request.pvpOnly === true || mapLayer(player)) {
     return null;
   }
-  const loc = player.getLocation();
-  const here = { x: loc.getX(), y: loc.getY(), z: loc.getZ() };
+  const here = ownTile(player);
   const goal = { x: request.x, y: request.y, z: Number.isFinite(request.z) ? request.z : here.z };
   // Long walks, or any walk a straight dispatch already failed to path (a short
   // hop that needs a long detour round a fence).
@@ -159,11 +160,10 @@ function nextWaypoint(player, request, nowMs = Date.now()) {
  * undefined (not planned yet: this tick's planning budget is spent).
  */
 function canReachSpot(player, goal, nowMs = Date.now()) {
-  if (!player || player.getPrivateArea?.()) {
+  if (!player || mapLayer(player)) {
     return true;
   }
-  const loc = player.getLocation();
-  const here = { x: loc.getX(), y: loc.getY(), z: loc.getZ() };
+  const here = ownTile(player);
   const spot = { x: goal.x, y: goal.y, z: Number.isFinite(goal.z) ? goal.z : here.z };
   if (spot.z !== here.z || chebyshev(here, spot) <= LONG_ROUTE_MIN_TILES) {
     return true;

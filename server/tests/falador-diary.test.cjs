@@ -161,7 +161,11 @@ test("NPC deaths credit only the right NPC in its own area and only for a player
   assert.deepEqual(run("death", { killer: { isPlayer: () => false }, npc: npc("Duck", 2990, 3380) }), []);
   assert.deepEqual(run("death", { killer: p, npc: npc("Mogre", 2982, 3113) }), ["kill-a-mogre-at-mudskipper-point"]);
   assert.deepEqual(run("death", { killer: p, npc: npc("Skeletal Wyvern", 3025, 9543) }), ["kill-a-skeletal-wyvern-in-the-asgarnia-ice-dunge"]);
-  assert.deepEqual(run("death", { killer: p, npc: npc("Blue dragon", 2903, 9780) }), ["kill-the-blue-dragon-under-the-heroes-guild"]);
+  assert.deepEqual(run("death", { killer: p, npc: npc("Blue dragon", 2908, 9905) }), ["kill-the-blue-dragon-under-the-heroes-guild"]);
+  assert.deepEqual(run("death", { killer: p, npc: npc("Blue dragon", 2909, 9905) }), ["kill-the-blue-dragon-under-the-heroes-guild"]);
+  // Taverley Dungeon's blue dragons are not under the Heroes' Guild (spawns 2897,9796 and 2903,9780).
+  assert.deepEqual(run("death", { killer: p, npc: npc("Blue dragon", 2897, 9796) }), []);
+  assert.deepEqual(run("death", { killer: p, npc: npc("Blue dragon", 2903, 9780) }), []);
   assert.deepEqual(run("death", { killer: p, npc: npc("Giant Mole", 1759, 5189) }), ["kill-the-giant-mole-beneath-falador-park"]);
   assert.deepEqual(run("death", { killer: p, npc: npc("Giant Mole", 2990, 3380) }), []);
 });
@@ -365,4 +369,34 @@ test("Climb-down on the Port Sarim manhole lands in the Rat Pits and credits the
   const { p, tile } = climb(ladder.getDefinition().getName(), "Climb-up", ladder, [2962, 9650]);
   assert.deepEqual(tile, [3018, 3233, 0]);
   assert.deepEqual(zoneEnter(p, ...tile), []);
+});
+
+test("real Blue dragon deaths reach the Falador diary only from the Heroes' Guild basement", () => {
+  const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  new NpcDefinitionLoader().load();
+  core.ObjectDefinition.init();
+  const tasks = [];
+  const realApi = PluginManager.createApi("FaladorDiaryBlueDragonTest");
+  realApi.onCustomEvent("diary:task", (event) => { if (event.diary === "falador") tasks.push(event.task); });
+  plugin.register(realApi);
+
+  const player = new Player(null, new core.Location(2908, 9905, 0));
+  player.setIndex(9010);
+  player.setUsername("falador-blue-dragon-test");
+  player.setRegistered(true);
+  player.setNeedsPlacement(false);
+  player.getSession = () => ({ sendClientPacket: () => true, write() {} });
+  player.setHitpoints(10);
+
+  // Both use the real NPC definition and the engine's death event.
+  const kill = (x, y) => {
+    const dragon = core.NPC.create(267, new core.Location(x, y, 0));
+    PluginManager.emitNpcDeath({ killer: player, npc: dragon, npcId: dragon.getId(), location: { x, y, z: 0 } });
+  };
+  kill(2908, 9905);
+  assert.deepEqual(tasks, ["kill-the-blue-dragon-under-the-heroes-guild"]);
+  tasks.length = 0;
+  kill(2897, 9796);
+  assert.deepEqual(tasks, [], "Taverley Dungeon's blue dragon does not count");
 });

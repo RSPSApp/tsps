@@ -46,6 +46,7 @@
 const fs = require("fs");
 const path = require("path");
 const { listWarps, warpForObject, warpMenuActions, warpArrival } = require("./MapWarps");
+const LocRevert = require("../objects/LocRevert");
 
 const MINIMAP_STATE_VARBIT = 6719;
 const MINIMAP_OFF = 2;
@@ -374,12 +375,17 @@ function travel(player, entry, destination, answer = null) {
   runSteps(player, steps, moveTick, release);
 }
 
-/** Puts `id` in place of the loc, for everyone (the game sends it as a zone update). */
-function replaceLoc(object, id) {
+/**
+ * Puts `id` in place of the loc, for everyone (the game sends it as a zone update). The map's loc
+ * comes back `revertTicks` later (LocRevert's 299 when the row has none).
+ */
+function replaceLoc(object, id, revertTicks) {
   const { GameObject, Location, ObjectManager } = core;
   const location = object.getLocation();
+  const next = new GameObject(id, new Location(location.getX(), location.getY(), location.getZ()), object.getType(), object.getFace(), null);
   ObjectManager.deregister(object, true);
-  ObjectManager.register(new GameObject(id, new Location(location.getX(), location.getY(), location.getZ()), object.getType(), object.getFace(), null), true);
+  ObjectManager.register(next, true);
+  LocRevert.swapped(core, object, next, revertTicks);
 }
 
 /**
@@ -393,7 +399,7 @@ function swapLoc(player, object, swap) {
   const swapTick = fromClick(swap.tick);
   if (swap.becomes != null) at(swapTick, () => {
     // Someone else may have opened or closed it meanwhile.
-    if (core.MapObjects.get(swap.id, object.getLocation(), object.getPrivateArea?.() ?? null) === object) replaceLoc(object, swap.becomes);
+    if (core.MapObjects.get(swap.id, object.getLocation(), object.getPrivateArea?.() ?? null) === object) replaceLoc(object, swap.becomes, swap.revertTicks);
   });
   runSteps(player, steps, swapTick);
 }

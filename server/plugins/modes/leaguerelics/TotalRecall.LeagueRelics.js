@@ -3,7 +3,7 @@
  * Echoes' tier 6 relic: the Crystal of Echoes' Save-memory keeps one place with the Hitpoints
  * (up to 127, as live stored them), Prayer and special attack energy of the moment; Teleport-back
  * returns there from any Wilderness level, in unlocked areas, and sets those three back;
- * Check-memories says what is kept (the wording is ours). No cooldown; the memory outlasts death.
+ * Check-memories says the area of the saved memory (recorded line; it does not list the Hitpoints). No cooldown; the memory outlasts death.
  * Not in an instance (Wiki), nor underwater at Fossil Island.
  */
 const Common = require("./Common.LeagueRelics");
@@ -40,10 +40,14 @@ function save(player) {
     prayer: player.getSkillManager().getCurrentLevel(core.Skill.PRAYER),
     special: player.getSpecialPercentage(),
   });
-  // The area the memory is of, by the region table's own name (recordings: "Fremennik Province", "Kharidian Desert", "Ignore region" for a square no area names).
-  const where = { x: at.getX(), y: at.getY(), base: true, area: null, name: null };
+  player.sendMessage(Common.message("recallSaved", { area: areaName(at.getX(), at.getY()) }));
+}
+
+/** The area a tile is in, by the region table's own name (recordings: "Fremennik Province", "Kharidian Desert", "Ignore region" for a square no area names). */
+function areaName(x, y) {
+  const where = { x, y, base: true, area: null, name: null };
   Common.api.emitCustomEvent("league:area-at", where);
-  player.sendMessage(Common.message("recallSaved", { area: where.name ?? "Ignore region" }));
+  return where.name ?? "Ignore region";
 }
 
 function memory(player) {
@@ -76,7 +80,7 @@ function check(player) {
     player.sendMessage(Common.message("recallNothing"));
     return;
   }
-  player.sendMessage(Common.message("recallMemory", { ...saved }));
+  player.sendMessage(Common.message("recallMemory", { area: areaName(saved.x, saved.y) }));
 }
 
 /** An option's handler for the relic's owner; anyone else's click goes on to the game's own (false). */

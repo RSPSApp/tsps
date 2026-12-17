@@ -38,19 +38,31 @@ function holder(t) {
   }));
   return { p, messages };
 }
-const save = (p) => {
+const click = (p, option) => {
   const slot = p.getInventory().getItems().findIndex((item) => item && core.ItemDefinition.forId(item.getId()).getName() === "Crystal of Echoes");
   assert.ok(slot >= 0, "the relic handed out the crystal");
   const item = p.getInventory().getItems()[slot];
-  PM.emitItemAction({ player: p, interfaceId: core.Equipment.INVENTORY_INTERFACE_ID, item, itemId: item.getId(), slot, clickType: 1, option: "Save-memory", handled: false });
+  PM.emitItemAction({ player: p, interfaceId: core.Equipment.INVENTORY_INTERFACE_ID, item, itemId: item.getId(), slot, clickType: 1, option, handled: false });
 };
 
 test("Save-memory names the area the memory is of, as recorded", (t) => {
   const { p, messages } = holder(t);
-  save(p);
+  click(p, "Save-memory");
   assert.equal(messages.at(-1), "Your Crystal of echoes stores a memory of your saved memory from <col=ff0000>Misthalin</col>.");
   p.setAttribute("league:areas", [1, 2, 3, 4, 5, 6, 7, 8, 11, 20, 21]);
   p.moveTo(new core.Location(2661, 3657, 0)); p.needsPlacement = false;
-  save(p);
+  click(p, "Save-memory");
   assert.equal(messages.at(-1), "Your Crystal of echoes stores a memory of your saved memory from <col=ff0000>Fremennik Province</col>.");
+});
+
+test("Check-memories says the saved tile's area, as recorded; a refused save says the recorded line", (t) => {
+  const { p, messages } = holder(t);
+  click(p, "Save-memory");
+  p.setAttribute("league:areas", [1, 2, 3, 4, 5, 6, 7, 8, 11, 20, 21]);
+  p.moveTo(new core.Location(2661, 3657, 0)); p.needsPlacement = false;
+  click(p, "Check-memories");
+  assert.equal(messages.at(-1), "You have a memory of teleporting from Misthalin stored in your Crystal of echoes.", "the saved tile's area, not where the player stands");
+  p.getPrivateArea = () => ({});
+  click(p, "Save-memory");
+  assert.equal(messages.at(-1), "You are unable to store this location.");
 });

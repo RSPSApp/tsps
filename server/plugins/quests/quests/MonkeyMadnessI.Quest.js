@@ -654,9 +654,8 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
         : "chapter-1-talking-to-king-narnode-after-starting-the-quest";
     }
     if (stage >= STAGE_STARTED && !hasItem(player, GNOME_ROYAL_SEAL_ITEM)) {
-      // No dedicated "lost the seal" dialogue exists in the dump; the start page's
-      // "Yes." branch re-issues the seal through its AT80aC message step.
-      return "chapter-1-talking-to-king-narnode-shareen";
+      // The Wiki's section has no words ("missing", jVSc3d): its gap is the start page's seal box (lostSealSteps).
+      return "chapter-1-talking-to-king-narnode-after-losing-the-royal-seal";
     }
     if (stage === 0) {
       return flag(player, DECLINED_ATTRIBUTE)
@@ -1090,6 +1089,9 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     if (exchanges.action(event)) return;
     if (!DIALOGUE_NPC_IDS.has(event.npcId)) return;
     switch (stepId) {
+      case "jVSc3d": // the lost seal's missing words: only the start page's box, nothing invented
+        event.steps = lostSealSteps();
+        return;
       case "AT80aC": // Narnode hands over a copy of the Royal Seal
         // The start was refused (a prerequisite quest is unfinished), so no seal.
         if (stageOf(player) < STAGE_STARTED) {
@@ -1440,6 +1442,20 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   // ==========================================================================
   // Choice / line handlers
   // ==========================================================================
+
+  /** The start page's "Narnode hands you a copy of the Royal Seal." box (AT80aC). */
+  function lostSealSteps() {
+    const find = (steps) => {
+      for (const step of steps ?? []) {
+        if (step?.id === "AT80aC") return step;
+        const inner = find(step?.steps) ?? (step?.options ?? []).map((option) => find(option.steps)).find(Boolean);
+        if (inner) return inner;
+      }
+      return null;
+    };
+    const step = find(loadTranscripts(api)?.[PAGE]?.variants?.["chapter-1-talking-to-king-narnode-shareen"]);
+    return step ? [step] : [];
+  }
 
   /** The steps of the Monkey minder's usual menu option `text`, or null. */
   function minderAnswer(text) {

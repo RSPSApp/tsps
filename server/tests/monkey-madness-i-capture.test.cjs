@@ -400,3 +400,12 @@ test("the crying child is a game message, not a box", async (t) => {
   assert.ok(f.messages.some(({ text }) => text === "The monkey child is too busy crying..."), f.messages.map(({ text }) => text).join(" | "));
   assert.ok(!lines.some((line) => line.includes("too busy crying")), `not in a box: ${lines.join(" | ")}`);
 });
+
+test("a lost seal is handed out again without the King asking for help a second time", async (t) => {
+  const f = h.actor(t, { at: [2465, 3494, 0], stage: 1, done: ["grand_tree", "tree_gnome_village"] });
+  const lines = await talk(f, 8019);
+  assert.equal(has(f, ITEM.seal), 1, lines.join(" | "));
+  assert.ok(lines.some((line) => line.includes("Narnode hands you a copy of the Royal Seal.")), lines.join(" | "));
+  assert.ok(!lines.some((line) => line.startsWith("menu")), `no start question: ${lines.join(" | ")}`);
+  assert.equal(h.stage(f), 1);
+});

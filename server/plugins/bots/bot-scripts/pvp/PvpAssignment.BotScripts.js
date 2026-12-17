@@ -16,7 +16,7 @@ function choose(values) {
 function kitOptions({ hotspotId = null, band = null, style = null, profile = null, excludeF2p = true } = {}) {
   const hotspot = hotspotId ? getWildernessHotspot(hotspotId) : null;
   return {
-    f2p: hotspot ? hotspot.f2p : excludeF2p && server().membersWorld() ? false : null,
+    f2p: hotspot ? hotspot.f2p : excludeF2p && server().queries.membersWorld() ? false : null,
     band: band ?? hotspot?.combatLevelRange ?? null,
     style,
     profile,

@@ -9,6 +9,9 @@ import { TaskManager } from "../TaskManager";
 import { PoisonClock } from "../../content/combat/PoisonClock";
 import type { Player } from "../../entity/impl/player/Player";
 
+/** RuneLite `HitsplatID.VENOM`: the dark green venom hitsplat. */
+const VENOM_HITSPLAT_TYPE = 5;
+
 export class CombatPoisonEffect extends Task {
   private static readonly active = new WeakMap<Mobile, CombatPoisonEffect>();
   private entity: Mobile;
@@ -102,7 +105,10 @@ export class CombatPoisonEffect extends Task {
       // formula), escalates by 2 each hit up to a cap of 20, and does not
       // decay or expire on its own - only a cure ends it.
       const generation = this.entity.getVenomGeneration();
-      const hit = new HitDamage(currentValue, HitMask.GREEN).onApplied(damageTaken => {
+      // The venom hitsplat is its own type, not the poison one the green mask maps
+      // to (65). The id is RuneLite's own (HitsplatID.VENOM); no capture of ours
+      // shows a venom tick, so it is not checked against live's wire.
+      const hit = new HitDamage(currentValue, HitMask.GREEN).setSplatTypes(VENOM_HITSPLAT_TYPE, VENOM_HITSPLAT_TYPE).onApplied(damageTaken => {
         if (damageTaken > 0 && this.entity.isRegistered() && this.entity.isVenomed() &&
             this.entity.getVenomGeneration() === generation) {
           this.entity.setLastVenomDamage(damageTaken);

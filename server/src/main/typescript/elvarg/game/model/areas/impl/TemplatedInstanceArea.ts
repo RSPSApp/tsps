@@ -93,6 +93,12 @@ export class TemplatedInstanceArea extends PrivateArea {
     private readonly chunks: (TemplateChunk | null)[];
     private clipGrid: Int32Array | null = null;
     private locIndex = new Map<number, PlacedLoc[]>();
+    /**
+     * Template locs whose turned anchor falls just outside the instance while the loc covers instance tiles (a 3x3 tree at a
+     * chunk's edge, turned): the client draws them and clips the tiles they cover (its scene, not the instance, bounds them), so
+     * they clip here too and are found at their anchor. By "x,y,z".
+     */
+    private spillIndex = new Map<string, PlacedLoc[]>();
     /** Template locs taken out at runtime (a loc_del), kept out when the index is rebuilt. */
     private removedLocs = new Map<string, PlacedLoc>();
     private sceneVersion = 0;
@@ -254,7 +260,6 @@ export class TemplatedInstanceArea extends PrivateArea {
      */
     public override removeTemplateObject(object: GameObject): void {
         const location = object.getLocation();
-        if (!this.contains(location)) return;
         const list = this.locsAt(location);
         const index = list.findIndex((loc) => loc.object === object);
         if (index < 0) return;
@@ -273,10 +278,7 @@ export class TemplatedInstanceArea extends PrivateArea {
         for (const [key, loc] of this.removedLocs) {
             if (loc.object !== object) continue;
             this.removedLocs.delete(key);
-            const index = this.tileIndex(loc.x, loc.y, loc.z);
-            const list = this.locIndex.get(index);
-            if (list) list.push(loc);
-            else this.locIndex.set(index, [loc]);
+            this.index(loc);
             return;
         }
     }
@@ -306,6 +308,7 @@ export class TemplatedInstanceArea extends PrivateArea {
         usedSlots[this.slot] = false;
         this.clipGrid = null;
         this.locIndex.clear();
+        this.spillIndex.clear();
         this.removedLocs.clear();
         super.destroy();
     }
@@ -318,9 +321,24 @@ export class TemplatedInstanceArea extends PrivateArea {
     }
 
     private locsAt(location: Location): PlacedLoc[] {
-        if (!this.contains(location)) return [];
         this.collision();
+        if (!this.contains(location)) return this.spillIndex.get(`${location.getX()},${location.getY()},${location.getZ()}`) ?? [];
         return this.locIndex.get(this.tileIndex(location.getX(), location.getY(), location.getZ())) ?? [];
+    }
+
+    /** Files a placed loc under its anchor: the instance's grid, or the spill index for an anchor just outside it. */
+    private index(loc: PlacedLoc): void {
+        if (this.contains(new Location(loc.x, loc.y, loc.z))) {
+            const index = this.tileIndex(loc.x, loc.y, loc.z);
+            const list = this.locIndex.get(index);
+            if (list) list.push(loc);
+            else this.locIndex.set(index, [loc]);
+            return;
+        }
+        const key = `${loc.x},${loc.y},${loc.z}`;
+        const list = this.spillIndex.get(key);
+        if (list) list.push(loc);
+        else this.spillIndex.set(key, [loc]);
     }
 
     private objectFor(loc: PlacedLoc): GameObject {
@@ -366,6 +384,7 @@ export class TemplatedInstanceArea extends PrivateArea {
         const grid = new Int32Array(PLANES * width * height);
         this.clipGrid = grid;
         this.locIndex = new Map();
+        this.spillIndex = new Map();
 
         const settings = new Uint8Array(grid.length);
         for (let plane = 0; plane < PLANES; plane++) {
@@ -400,8 +419,10 @@ export class TemplatedInstanceArea extends PrivateArea {
                 }
             }
         }
-        for (const locs of this.locIndex.values()) {
-            for (const loc of locs) RegionManager.addObjectClipping(this.objectFor(loc));
+        for (const index of [this.locIndex, this.spillIndex]) {
+            for (const locs of index.values()) {
+                for (const loc of locs) RegionManager.addObjectClipping(this.objectFor(loc));
+            }
         }
         // Spawned locs (resources, doors swapped at runtime) keep their collision.
         for (const object of this.getObjects()) RegionManager.addObjectClipping(object);
@@ -423,6 +444,16 @@ export class TemplatedInstanceArea extends PrivateArea {
         }
     }
 
+    /** Whether a loc anchored at (x, y, z), turned to `face`, covers any tile of the instance. */
+    private covers(x: number, y: number, z: number, definition: ObjectDefinition | null, face: number): boolean {
+        const sizeX = definition?.getSizeX() ?? 1;
+        const sizeY = definition?.getSizeY() ?? 1;
+        const [w, h] = (face & 1) === 1 ? [sizeY, sizeX] : [sizeX, sizeY];
+        const left = x - this.getBaseX();
+        const bottom = y - this.getBaseY();
+        return z >= 0 && z < PLANES && left + w > 0 && bottom + h > 0 && left < this.widthChunks * 8 && bottom < this.heightChunks * 8;
+    }
+
     private placeChunkLocs(plane: number, chunkX: number, chunkY: number, bridge: (x: number, y: number) => boolean): void {
         const chunk = this.getChunk(plane, chunkX, chunkY);
         const region = chunk && getTemplateRegion(regionOf(chunk));
@@ -436,13 +467,13 @@ export class TemplatedInstanceArea extends PrivateArea {
             const y = this.getBaseY() + chunkY * 8 + toY;
             // As in the main world, a loc over a bridge sits (and collides) a plane lower.
             const z = this.contains(new Location(x, y, 1)) && bridge(x, y) ? plane - 1 : plane;
-            if (z < 0 || !this.contains(new Location(x, y, z))) continue;
+            if (z < 0) continue;
+            // The client keeps a loc wherever its anchor lands in its scene; one anchored outside the instance matters here only
+            // where it covers instance tiles (its clipping, and a player standing next to it).
+            if (!this.contains(new Location(x, y, z)) && !this.covers(x, y, z, definition, (loc.face + chunk.rotation) & 3)) continue;
             const placed: PlacedLoc = { id: loc.id, x, y, z, type: loc.type, face: (loc.face + chunk.rotation) & 3 };
             if (this.removedLocs.has(removedKey(placed))) continue;
-            const index = this.tileIndex(x, y, z);
-            const list = this.locIndex.get(index);
-            if (list) list.push(placed);
-            else this.locIndex.set(index, [placed]);
+            this.index(placed);
         }
     }
 }
@@ -469,4 +500,33 @@ function rotateSquare(x: number, y: number, last: number, rotation: number): [nu
         case 2: return [last - x, last - y];
         default: return [last - y, x];
     }
+}
+
+const IDENTITY_PLANES = 3;
+
+/**
+ * The REBUILD_REGION for a scene whose chunks are the real map's own, limited to `regions`
+ * (planes 0-2): the client builds an instanced scene that looks at the cache map where it stands.
+ */
+export function encodeIdentityScene(regions: number[], centerChunkX: number, centerChunkY: number): Buffer {
+    const palette = Array.from({ length: PLANES }, () =>
+        Array.from({ length: SCENE_CHUNKS }, () => new Array<number>(SCENE_CHUNKS).fill(-1)));
+    const seen = new Set<number>();
+    const xteas: number[][] = [];
+    for (let plane = 0; plane < IDENTITY_PLANES; plane++) {
+        for (let x = 0; x < SCENE_CHUNKS; x++) {
+            for (let y = 0; y < SCENE_CHUNKS; y++) {
+                const chunkX = centerChunkX - 6 + x;
+                const chunkY = centerChunkY - 6 + y;
+                const regionId = ((chunkX >> 3) << 8) | (chunkY >> 3);
+                if (!regions.includes(regionId)) continue;
+                palette[plane][x][y] = packTemplateChunk({ sourceChunkX: chunkX, sourceChunkY: chunkY, sourcePlane: plane, rotation: 0 });
+                if (!seen.has(regionId)) {
+                    seen.add(regionId);
+                    xteas.push(CachePipeline.getXtea(regionId));
+                }
+            }
+        }
+    }
+    return encodeRebuildRegion(centerChunkX, centerChunkY, true, palette, xteas);
 }

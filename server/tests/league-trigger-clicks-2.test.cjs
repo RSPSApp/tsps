@@ -354,7 +354,11 @@ perTask("emote", "widget_action 216:2", async (f, tr) => {
 // steal: the stall's "Steal-from", clicked until the loot the task names comes up (a stall's loot is random).
 perTask("steal", "object_option Steal-from", async (f, tr, task) => {
   const ids = tr.objectIds ?? tr.stalls.flatMap(objectsNamed);
-  const candidates = ids.filter((each) => options(each).includes("steal-from"));
+  // A loc stall (Port Roberts, Mor Ul Rek) is only reachable in its own town, so a task named for the generic stall (Tirannwn's gem stall)
+  // does not drive it: its loot rows (a cut diamond off Port Roberts' gem stall) would complete the task where no player could.
+  const stalls = require("../plugins/skills/thieving/Stalls.Thieving")._test;
+  const locStalls = new Set([...stalls.PORT_ROBERTS_STALLS.keys(), ...stalls.MOR_UL_REK_STALLS.keys()]);
+  const candidates = ids.filter((each) => options(each).includes("steal-from") && (tr.objectIds || !locStalls.has(core.CacheDefinitions.getLocNames().get(each))));
   if (!candidates.length) return "unreached";
   // A name is shared by many locs (variants, empty stalls); the first one the thieving plugin answers is the stall.
   for (const id of candidates) {

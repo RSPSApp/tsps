@@ -380,7 +380,7 @@ function combatHitResolved({ attacker, target, hit }) {
 /** Whether a blow satisfies a conditional kill's conditions (and the death event, for solo). */
 function blowSatisfies(task, blow, event, player) {
   const trigger = task.trigger;
-  if (!blow) return trigger.noDamage === true && trigger.fightType === undefined && trigger.worn === undefined && trigger.oneHit !== true && trigger.solo !== true;
+  if (!blow) return trigger.noDamage === true && !hurtPlayers.has(event.npc) && trigger.fightType === undefined && trigger.worn === undefined && trigger.oneHit !== true && trigger.solo !== true;
   const weapons = trigger.weapons ?? trigger.weapon;
   if (weapons !== undefined && !weapons.map(Number).includes(blow.weapon)) return false;
   const spells = trigger.spells ?? trigger.spell;
@@ -416,12 +416,23 @@ function creditConditional(player, type, name, npcId, at, event) {
       if (ticks.length >= (Number(task.trigger.window.count) || Number(task.trigger.count) || 1)) { deleteWindow(player, task.id); reached.push(task); }
       continue;
     }
+    const need = Number(task.trigger.count) || 1;
     const total = (Number(progress[task.id]) || 0) + 1;
-    if (total >= (Number(task.trigger.count) || 1)) { delete progress[task.id]; reached.push(task); }
-    else progress[task.id] = total;
+    progress[task.id] = Math.min(total, need);
+    if (total >= need) reached.push(task);
   }
   player.setAttribute(Common.KILLS_ATTRIBUTE, progress);
-  for (const task of reached) Complete.complete(player, task.id, type);
+  completeAndClear(player, type, reached);
+}
+
+/** Completes each task, then drops its kills: one its locked area refuses (Complete) keeps them, at its count. */
+function completeAndClear(player, type, tasks) {
+  for (const task of tasks) {
+    if (!Complete.complete(player, task.id, type)) continue;
+    const kept = { ...killsOf(player) };
+    delete kept[task.id];
+    player.setAttribute(Common.KILLS_ATTRIBUTE, kept);
+  }
 }
 
 function windowOf(player, taskId, ticks) {
@@ -449,12 +460,13 @@ function creditAnyWith(player, type, npc, at) {
     if (task.trigger.without && wearsAny(player, task.trigger.without)) continue;
     if (task.trigger.items && !task.trigger.items.map(Number).includes(blow.weapon)) continue;
     if (task.trigger.spells && !task.trigger.spells.includes(blow.spell)) continue;
+    const need = Number(task.trigger.count) || 1;
     const total = (Number(progress[task.id]) || 0) + 1;
-    if (total >= (Number(task.trigger.count) || 1)) { delete progress[task.id]; reached.push(task); }
-    else progress[task.id] = total;
+    progress[task.id] = Math.min(total, need);
+    if (total >= need) reached.push(task);
   }
   player.setAttribute(Common.KILLS_ATTRIBUTE, progress);
-  for (const task of reached) Complete.complete(player, task.id, type);
+  completeAndClear(player, type, reached);
 }
 
 /** `kill-any-one { npcs, count }`: one of the group reaching the count (its own kills, not the total). */
@@ -677,6 +689,20 @@ function login({ player, league }) {
   checkKillEachLeft(player);
 }
 
+/**
+ * An area unlocked: the state sweeps again, so a quest, diary, Combat Achievement or level task its
+ * area refused (Complete's locked-area rule) completes now, not at the next login. The area list is
+ * saved before `league:area-unlocked`. Kill-each progress is left alone: the player has not moved.
+ */
+function areaUnlocked({ player, league }) {
+  if (!player || !Common.catalog(league)) return;
+  checkLevels(player);
+  checkExperience(player);
+  checkDiaries(player);
+  checkAchievements(player);
+  checkQuests(player, league);
+}
+
 module.exports = function attach(api) {
   api.persistAttribute(Common.KILLS_ATTRIBUTE, {});
   api.onNpcDeath(npcDeath);
@@ -693,6 +719,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("quest:completed", questCompleted);
   api.onCustomEvent("league:login", login);
   api.onCustomEvent("tasks:login", login);
+  api.onCustomEvent("league:area-unlocked", areaUnlocked);
 };
 // The pure decision the kill conditions make, for tests (a task's trigger, a recorded blow, the death).
 module.exports._test = { blowSatisfies, conditionalKill };

@@ -2,7 +2,13 @@
 
 Gold bars used on a furnace open the cache's `crafting_gold` interface (446).
 All 32 products use the existing Crafting level/XP tables. Quantity buttons choose
-1, 5, 10, X or all; the mould stays in the inventory. Each item is produced on
+1, 5, 10, X or all; the mould stays in the inventory. A menu opens on the quantity
+last chosen for it, or on All when none has been chosen. Opening on All writes
+min(28, carried bars) to varp 2224, as live does (rsprox 1001757, 1002732, 1001630) and
+the anvil does; a 'perfect' gold bar with no plain gold bar opens on 1 (rsprox 1002252
+t1561, 1002185 t9330). An All click writes its 28 cap (script 2930). 0 selects the X button with
+its "?" label, not All; a custom X amount below the carried bar count uses the menu's
+extra quantity button, and at or above it All is highlighted. Each item is produced on
 the third tick, then every three ticks, using `human_furnace` (899) and sound 2725.
 There is no per-item chat message. Moving, losing ingredients, dying or opening
 another interface stops a batch.
@@ -91,6 +97,9 @@ Not done:
   rune costs, manual timing, GIF animations and sound-file metadata. Diamond
   necklaces produce Phoenix necklaces; Dragon necklaces produce uncharged Skills
   necklaces. The level 6 and 7 GIFs share the amulet effect.
+- [Update: Halloween 2017 & Make-All](https://oldschool.runescape.wiki/w/Update:Halloween_2017_%26_Make-All):
+  the game remembers the last quantity chosen when the same menu is opened again, and
+  otherwise defaults to All.
 - Cache 241: `dump:widget 446`, scripts 429/2928, sequences 719–721/899,
   spot animations 114–116/153–154/452, and item definitions. The per-level amulet effects
   follow the Wiki spell GIFs; the other casts are under "Enchanting jewellery".

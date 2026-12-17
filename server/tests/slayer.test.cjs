@@ -1384,6 +1384,22 @@ test("superiors: Bigger and Badder spawns one 1 time in 200, worth ten times its
   assert.equal(player.xp.at(-1)[1], superior.getDefinition().getHitpoints() * 10);
 });
 
+// Wiki (Superior slayer monster, oldid 15413774): the Cockathrice and Nechryarch rows each span two monsters, and the
+// Moonlight Cockatrice and Greater Nechryael pages say they share the normal monster's superior.
+test("superiors: a Moonlight Cockatrice brings a Cockathrice and a Greater Nechryael a Nechryarch", () => {
+  const player = createPlayer();
+  Rewards.setUnlockBit(player, 35, true);
+  for (const [monster, superior, normal] of [
+    ["Moonlight Cockatrice", "Cockathrice", "Cockatrice"],
+    ["Greater Nechryael", "Nechryarch", "Nechryael"],
+  ]) {
+    assert.ok(Superiors.taskKill({ player, npc: npcNamed(monster) }, () => 0), monster);
+    assert.equal(CacheDefinitions.getNpc(spawned.at(-1).id).name, superior, monster);
+    // The superior's normal monster stays the one listed first (unique chance, ::superior).
+    assert.equal(CacheDefinitions.getNpc(Superiors.normalIdOf(npcNamed(superior))).name, normal, superior);
+  }
+});
+
 // Wiki (Superior slayer monster): a guaranteed Larran's key only "on-task in the Wilderness Slayer Cave".
 test("a Krystilia superior is a guaranteed Larran's key only in the Wilderness Slayer Cave", () => {
   const larran = { denominator: Keys.larranDenominator, caveBoost: true };

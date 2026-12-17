@@ -22,6 +22,9 @@
  *   goes and the brulee becomes the brulee supreme in its slot, with "The dragon's token has vanished from your
  *   backpack."; the music comes back a tick later and K'klik leaves as above three ticks after that.
  * The fire's two 0 hitsplats on the player (3085, 3091) are not sent here.
+ *
+ * The rub tile is saved as `recipe-for-disaster:kklik-scene-exit` from the rub until the player is back on it, and the
+ * quest's own login handler calls `recover`, so a logout or a crash anywhere in the scene comes back on that tile.
  */
 const { createQuestScenes } = require("../QuestScenes");
 
@@ -47,7 +50,7 @@ const FLAMBE_LINES = new Set(["Sure, that's easy.", "Okay, if you're sure."]);
 
 module.exports = function createKKlik(api, { wearsIceGloves, wearsAntiDragonShield, flambe }) {
   const { ActionDialogue, Animation, DialogueChainBuilder, Graphic, StatementDialogue } = api.core;
-  const Scenes = createQuestScenes(api, { onEnd: sceneEnded, recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
+  const Scenes = createQuestScenes(api, { onEnd: sceneEnded });
   /** player -> { origin, dragon, talking, flambing, leaving } */
   const states = new WeakMap();
 
@@ -72,6 +75,8 @@ module.exports = function createKKlik(api, { wearsIceGloves, wearsAntiDragonShie
     const here = player.getLocation();
     const origin = [here.getX(), here.getY(), here.getZ()];
     states.set(player, { origin, dragon: null, talking: false, flambing: false, leaving: false });
+    // Saved before anything moves, so a save landing anywhere in the scene has the real tile to come back to.
+    player.setAttribute(SCENE_EXIT_ATTRIBUTE, origin);
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
       new ActionDialogue(0, { execute: () => StatementDialogue.send(player, FADE_TEXT, false) }, true)));
     api.emitCustomEvent("music:unlock-track", { player, trackId: MUSIC });
@@ -84,6 +89,12 @@ module.exports = function createKKlik(api, { wearsIceGloves, wearsAntiDragonShie
   function arrive(player) {
     const state = states.get(player);
     if (!state) return;
+    // Moved, teleported or died during the fade: no scene, the screen and controls come back where they are.
+    const here = player.getLocation();
+    if (player.getHitpoints() <= 0 || here.getX() !== state.origin[0] || here.getY() !== state.origin[1] || here.getZ() !== state.origin[2]) {
+      cancel(player);
+      return;
+    }
     const scene = Scenes.open(player, "Recipe for Disaster: K'klik", ARENA_BOUNDS,
       { canTeleport: () => false, npcAggression: () => false },
       { instance: ARENA, at: PLAYER_TILE, exit: state.origin });
@@ -132,7 +143,7 @@ module.exports = function createKKlik(api, { wearsIceGloves, wearsAntiDragonShie
   }
 
   /** "npc-dialogue:line" inside the scene: K'klik's entrance and the flambe. */
-  function handleLine(request) {
+  function handleKKlikLine(request) {
     const state = states.get(request.player);
     if (!state?.talking || !Scenes.get(request.player)) return;
     if (request.text === FIRST_LINE && !state.dragon) {
@@ -147,7 +158,7 @@ module.exports = function createKKlik(api, { wearsIceGloves, wearsAntiDragonShie
   }
 
   /** The transcript's own flambe messages are the scene's here (capture tick 3090). */
-  function handleAction(event) {
+  function handleKKlikAction(event) {
     if (!states.get(event.player)?.flambing) return;
     if (event.stepId === "AprD5B" || event.stepId === "IRpgsV") event.handled = true;
   }
@@ -208,8 +219,18 @@ module.exports = function createKKlik(api, { wearsIceGloves, wearsAntiDragonShie
     });
   }
 
+  function cancel(player) {
+    states.delete(player);
+    player.setAttribute(SCENE_EXIT_ATTRIBUTE, null);
+    player.getPacketSender().sendInterfaceRemoval();
+    Scenes.controls(player, false);
+    Scenes.fade(player, false);
+  }
+
   function sceneEnded(player, _scene, logout) {
     const state = states.get(player);
+    // A logout is saved on the scene's exit (the rub tile) by Scenes.end itself; otherwise the move back is leave()'s.
+    player.setAttribute(SCENE_EXIT_ATTRIBUTE, null);
     if (logout || !state?.leaving) states.delete(player);
     else Scenes.later(player, 4, () => states.delete(player));
   }
@@ -218,13 +239,23 @@ module.exports = function createKKlik(api, { wearsIceGloves, wearsAntiDragonShie
     return states.has(player);
   }
 
-  api.onPlayerLogout?.(({ player }) => {
-    if (states.has(player) && !Scenes.get(player)) {
-      // Logged out during the fade before the instance: nothing to restore but the controls.
-      states.delete(player);
-      Scenes.controls(player, false);
-    }
-  });
+  /** The quest's logout handler: a logout during the fade, before the instance, keeps the player where they rubbed. */
+  function logout(player) {
+    if (!states.has(player) || Scenes.get(player)) return;
+    states.delete(player);
+    player.setAttribute(SCENE_EXIT_ATTRIBUTE, null);
+    Scenes.controls(player, false);
+  }
 
-  return { summon, handleLine, handleAction, playing };
+  /** The quest's login handler: a player saved inside the copy (the server stopped there) comes back on the rub tile. */
+  function recover(player) {
+    const exit = player?.getAttribute?.(SCENE_EXIT_ATTRIBUTE);
+    if (!Array.isArray(exit) || states.has(player)) return;
+    player.setAttribute(SCENE_EXIT_ATTRIBUTE, null);
+    player.moveTo(new api.core.Location(...exit));
+  }
+
+  api.persistAttribute(SCENE_EXIT_ATTRIBUTE, null);
+
+  return { summon, handleLine: handleKKlikLine, handleAction: handleKKlikAction, playing, logout, recover };
 };

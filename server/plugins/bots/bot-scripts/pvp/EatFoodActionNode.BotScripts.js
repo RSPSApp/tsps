@@ -86,8 +86,9 @@ class EatFoodActionNode {
     const tickEat = !isF2pPvp && Number(pvpProfile?.confidenceTier ?? 0) >= 3 &&
       S.read.hitpoints(player) <= 0 &&
       Math.random() < Number(pvpProfile.tickEatChance ?? 0);
-    const lowEnough = tickEat ||
-      currentHp <= Math.max(1, Math.ceil(maxHp * Math.max(0.1, lowHpRatio * 0.72)));
+    // Leave a KO window for F2P finishers. A high-HP veteran otherwise skips the wait at nearly 36 HP.
+    const criticalHp = Math.max(1, Math.ceil(maxHp * Math.max(0.1, lowHpRatio * 0.72)));
+    const lowEnough = tickEat || currentHp <= (isF2pPvp ? Math.min(24, criticalHp) : criticalHp);
     if (currentHp > lowHpThreshold && !tickEat) {
       if (isF2pPvp) {
         state.pvp.f2pFoodPending = false;

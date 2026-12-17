@@ -342,6 +342,7 @@ class PvpController {
       return false;
     }
     this.setPhase(state, PVP_PHASE.SEEKING);
+    state.pvp.pendingSpec = null;
     state.pvp.targetUsername = null;
     state.pvp.targetPlayer = null;
     state.pvp.currentTargetScore = 0;
@@ -552,6 +553,7 @@ class PvpController {
     }
 
     PvpEffects.attack(sourcePlayer, targetPlayer);
+    const S = server();
     trackEngagement(
       index,
       sourcePlayer,

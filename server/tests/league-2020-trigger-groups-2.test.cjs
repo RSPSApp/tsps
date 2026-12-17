@@ -29,7 +29,6 @@ const tasks = () => {
   const overlay = require("../plugins/modes/data/league-task-triggers.json")[String(TYPE)];
   return require("../plugins/modes/data/league-tasks.json").leagues[String(TYPE)].tasks.map((task) => (overlay[task.id] ? { ...task, trigger: overlay[task.id] } : task));
 };
-const plain = (trigger, extra) => Object.keys(trigger).every((key) => ["kind", "count", ...extra].includes(key));
 
 function character(t) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
@@ -84,23 +83,6 @@ function itemId(name) {
   assert.ok(id !== undefined, `no item ${name}`);
   return id;
 }
-/** The concrete item ids one trigger unit asks worn: a name or id, the first of a list, every part of an `{ all }`. */
-const leaves = (unit) => (Array.isArray(unit) ? leaves(unit[0]) : unit && typeof unit === "object" ? unit.all.flatMap(leaves) : [itemId(unit)]);
-
-async function ticks(f, count) {
-  for (let i = 0; i < count; i++) {
-    core.TaskManager.processWalkTo(f.player.getIndex());
-    f.player.getMovementQueue().process();
-    core.TaskManager.process();
-  }
-}
-async function wear(f, id) {
-  f.player.getInventory().add(new core.Item(id, 1), true);
-  await f.connection.dispatch([{ type: "inventory_action", slot: f.player.getInventory().getSlotForItemId(id), itemId: id, widgetId: 149 << 16, option: "Wear", optionIndex: 2 }]);
-  f.connection.processTurnPackets();
-  await ticks(f, 3);
-}
-
 
 async function wear(f, id) {
   f.player.getInventory().add(new core.Item(id, 1), true);
@@ -110,7 +92,6 @@ async function wear(f, id) {
 }
 const progressKey = "league:task-progress";
 const KILLS = "league:task-kills";
-const manager = () => require("../plugins/quests/QuestRuntime");
 const npcId = (name) => core.CacheDefinitions.getNpcId(name) ?? [...Array(20000).keys()].find((each) => core.CacheDefinitions.getNpc(each)?.name?.toLowerCase() === name.toLowerCase());
 let objectIds = null;
 const objectId = (name) => {
@@ -236,8 +217,6 @@ function standFor(f, trigger) {
   f.player.needsPlacement = false;
 }
 
-// Extra keys a trigger may carry that the deed needs no more than standing for (conditions the Worker-2 kinds cover).
-const IGNORED = ["kind", "count", "area", "place", "resetOn", "source", "from", "credited"];
 for (const [kind, drive] of Object.entries(KINDS)) {
   test(`Trailblazer 2020: every ${kind} task completes on its own deed`, (t) => {
     const f = character(t);
@@ -254,11 +233,10 @@ for (const [kind, drive] of Object.entries(KINDS)) {
         if (kind === "kill-each") {
           killNpc(f, Object.keys(tr.npcs)[0]);
         } else {
-          const times = kind === "obtain-all" || kind === "kill-any-one" || COUNTED_BY_EVENT.has(kind) || need === 1 ? 1 : 1;
-          for (let n = 0; n < times; n++) drive(f, tr);
+          drive(f, tr);
         }
         driven++;
-        if (!completed(f).includes(task.id)) failures.push(`${task.id}${before ? " (done before)" : ""}: ${JSON.stringify(tr).slice(0, 140)}`);
+        if (before || !completed(f).includes(task.id)) failures.push(`${task.id}${before ? " (done before)" : ""}: ${JSON.stringify(tr).slice(0, 140)}`);
       } catch (error) {
         failures.push(`${task.id}: ${error.message}`);
       }
@@ -280,13 +258,14 @@ test("Trailblazer 2020: every credited kill task completes on the credited event
     try {
       f.player.setAttribute(KILLS, { ...(f.player.getAttribute(KILLS) ?? {}), [task.id]: need - 1 });
       standFor(f, tr);
+      const before = completed(f).includes(task.id);
       if (npcId(tr.npcs[0]) !== undefined) {
         killNpc(f, tr.npcs[0]);
         if (completed(f).includes(task.id)) failures.push(`${task.id}: a death counted`);
       }
       emit("combat-achievements:kill", { player: f.player, monster: tr.npcs[0], amount: 1 });
       driven++;
-      if (!completed(f).includes(task.id)) failures.push(`${task.id}: ${JSON.stringify(tr)}`);
+      if (before || !completed(f).includes(task.id)) failures.push(`${task.id}${before ? " (done before)" : ""}: ${JSON.stringify(tr)}`);
     } catch (error) {
       failures.push(`${task.id}: ${error.message}`);
     }

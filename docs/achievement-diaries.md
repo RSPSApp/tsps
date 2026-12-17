@@ -140,6 +140,29 @@ Once every diary tier is complete, Twiggy O'Korn's Talk-to conversation offers t
 
 The owned-cape route covers a cape in inventory or bank. With only a worn cape, the server uses the completed-diary conversation; the exact retail variant for that case is unknown. The words come from the imported Wiki transcript; the transaction checks and stale-confirmation message are server behavior. Exact live packet timing has not been verified.
 
+The cape's own options are in `CapeOptions.AchievementDiaries.js`. Teleport, carried or worn, opens the menu interface (187, "Select a destination") listing the diary masters below in this order; the client numbers them 1–9 and A–G, the keyboard shortcuts the Wiki gives. Teleport's submenu entries, carried or worn, go straight to one; the cache labels them by region. Each teleport is the standard cast, refused deeper than level 20 Wilderness, and lands on a random free tile of the 3×3 around the tile below: the Wiki maps each landing area as that 3×3, and where an area is irregular (Two-pints, Jarr, Pirate Jackie the Fruit, Kaleb Paramaya, Toby) the tiles it leaves out are exactly the 3×3's blocked ones. Using the cape needs every diary complete. Trim needs every quest (the `quest-cape:can-use` answer Twiggy's sale uses) and Untrim needs nothing; both change the cape where it is, carried or worn. A cape on the house cape hanger teleports through the same menu.
+
+| Submenu entry | Menu entry | Landing area centre |
+| --- | --- | --- |
+| Ardougne | 1. Two-pints | 2574, 3324, 0 |
+| Desert | 2. Jarr | 3300, 3121, 0 |
+| Falador | 3. Sir Rebral | 2977, 3345, 0 |
+| Fremennik | 4. Thorodin | 2659, 3627, 0 |
+| Kandarin | 5. Flax keeper (in place of The 'Wedge') | 2744, 3444, 0 |
+| Karamja | 6. Pirate Jackie the Fruit | 2810, 3191, 0 |
+| Karamja (Shilo) | 7. Kaleb Paramaya | 2861, 2995, 1 |
+| Karamja (Jungle) | 8. Jungle forester | 2795, 2945, 0 |
+| Karamja (Mor Ul Rek) | 9. TzHaar-Mej | 2455, 5133, 0 |
+| Kourend & Kebos | A. Elise | 1647, 3666, 0 |
+| Lumbridge & Draynor | B. Mikasi (the landing is nearer the Lumbridge Guide) | 3239, 3220, 0 |
+| Morytania | C. Le-sabrè | 3465, 3477, 0 |
+| Varrock | D. Toby | 3224, 3414, 0 |
+| Wilderness | E. Lesser Fanatic | 3122, 3516, 0 |
+| Western Provinces | F. Elder Gnome child | 2467, 3459, 0 |
+| Twiggy O'Korn | G. Twiggy O'Korn | 3097, 3226, 0 |
+
+Sources: [Achievement diary cape](https://oldschool.runescape.wiki/w/Achievement_diary_cape) (revision 15432057) for the list, its order and the landing areas; the cache for the options and submenu labels. No rsprox capture shows the cape's menu, a teleport with it, or Trim and Untrim.
+
 ## Lamps and the xpreward interface
 
 Every lamp (the genie's lamp and the diary lamps) uses OSRS's "Choose the stat you wish to be advanced!" interface (xpreward, 240), through `server/plugins/interface/XpReward.plugin.js` and the `xpreward:open` event. As captured rubbing a genie's lamp:
@@ -153,10 +176,13 @@ Every lamp (the genie's lamp and the diary lamps) uses OSRS's "Choose the stat y
 ## Unverified
 
 - **The NPC locations in the tier-complete box and the reminder.** Only Ardougne ("Two-pints at the Flying Horse Inn in Ardougne") and the Karamja, Morytania and Western reminders are captured; the rest follow the Wiki's description of where the NPC stands.
+- **The diary cape's menu and teleports.** No capture shows them. The title copies the max cape's captured teleport menu; the entries, their order and the landing areas follow the Wiki; the cast, the Wilderness limit, the diary requirement to teleport and the quest requirement to trim follow this server's other capes.
 - **Server-written messages, not dialogue transcript lines:**
   - "You need 2 free inventory spaces to claim your reward."
   - "You can no longer claim this reward."
   - "You don't need another … right now."
   - "You don't have enough inventory space."
   - the diary lamps' message box, "You have been awarded … XP!" (the genie lamp's is captured).
+  - "You need to complete every Achievement Diary before using your Achievement diary cape."
+  - "You need to complete every quest before trimming your Achievement diary cape."
 - **The task message's area name for the other diaries:** "… in the Kourend & Kebos area."

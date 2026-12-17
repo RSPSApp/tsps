@@ -344,6 +344,22 @@ test("the map squares follow the Wiki's areas; instances and the places open to 
   assert.equal(areaAt(3000, 3000, { league: 99 }), null, "no league, no areas");
 });
 
+test("clue step places off the surface map belong to their Wiki area, in every league", () => {
+  // Each is a Treasure Trails step tile on a map square of its own (no surface square above it), Wiki leagueRegion.
+  for (const league of [4, 5, 6]) {
+    for (const [name, x, y, expected] of [
+      ["the Burthorpe Games Room (easy emote)", 2207, 4952, ASGARNIA], ["Cerberus's Lair (the Key Master)", 1310, 1251, ASGARNIA],
+      ["the Death Altar", 2205, 4838, TIRANNWN], ["Pyramid Plunder's 7th room", 1944, 4427, DESERT],
+      ["the Agility Pyramid's top", 3043, 4697, DESERT], ["the Shadow Dungeon", 2629, 5071, KANDARIN],
+      ["Damis's corner of the Shadow Dungeon", 2744, 5116, KANDARIN], ["the Watchtower's top floor", 2930, 4717, KANDARIN],
+      ["Eagles' Peak", 2297, 3529, KANDARIN], ["the Piscatoris Hunter area", 2359, 3564, KANDARIN],
+      ["King Percival in the Fisher Realm", 2634, 4682, KARAMJA], ["the Viyeldi caves", 2410, 4714, KARAMJA],
+      ["the Varrock Museum's terrorbird", 1756, 4940, MISTHALIN], ["the Fairy Queen's hideout", 2347, 4435, MISTHALIN],
+      ["Yu'biusk", 3572, 4372, MISTHALIN],
+    ]) assert.equal(areaAt(x, y, { league }), expected, `league ${league}: ${name} (${x}, ${y})`);
+  }
+});
+
 test("Bank Heist's destinations all belong to an area but Zanaris, those off the surface map too (#7198)", () => {
   const { destinations } = require("../plugins/modes/data/league-bank-heist.json");
   const expected = {

@@ -20,15 +20,16 @@ before(async () => {
   core = PluginManager.getCoreApi();
   Scroll.register({
     core,
+    onServerStartup: (start) => start(),
     onItemOnItem: (fn) => { onItemOnItem = fn; },
     onItemAction: (name, actions) => uncharges.set(name, actions.Uncharge),
     sendMultiChatboxPrompt: (player, title, yes, onYes) => { prompt = { title, yes, onYes }; },
   });
 });
 
-function item(id, amount = 1) {
+function item(id, amount = 1, preset = false) {
   let current = id;
-  return { getId: () => current, setId: (next) => { current = next; }, getAmount: () => amount };
+  return { isPresetItem: () => preset, getId: () => current, setId: (next) => { current = next; }, getAmount: () => amount };
 }
 
 function player(...items) {
@@ -36,7 +37,7 @@ function player(...items) {
   const messages = [];
   const inventory = {
     getItems: () => slots,
-    deleteNumber(id) { const i = slots.findIndex((it) => it?.getId() === id); slots[i] = null; },
+    deleteAtSlot(slot) { slots[slot] = null; },
     getAddableAmount: () => (slots.includes(null) ? 1 : 0),
     add(added) { slots[slots.indexOf(null)] = item(added.getId()); },
     full() { messages.push("full"); },
@@ -90,4 +91,30 @@ test("Uncharge gives the scroll back on the scroll's form only", () => {
   prompt.onYes();
   assert.equal(ring.getId(), I.RING_OF_THE_GODS);
   assert.equal(p.slots[1].getId(), I.SCROLL_OF_IMBUING);
+});
+
+test("only ordinary rings and scrolls may be converted, including after confirmation", () => {
+  const I = core.ItemIdentifiers;
+  const presetScroll = item(I.SCROLL_OF_IMBUING, 1, true);
+  const scroll = item(I.SCROLL_OF_IMBUING);
+  const presetRing = item(I.RING_OF_THE_GODS, 1, true);
+  const ring = item(I.RING_OF_THE_GODS);
+  const p = player(presetScroll, scroll, presetRing, ring);
+  assert.equal(use(p, presetScroll, ring).handled, false);
+  assert.equal(use(p, scroll, presetRing).handled, false);
+  assert.equal(use(p, scroll, ring).handled, true);
+  assert.equal(p.slots[0], presetScroll);
+  assert.equal(p.slots[1], null);
+
+  const uncharge = uncharges.get("Ring of the gods (i)");
+  prompt = null;
+  ring.isPresetItem = () => true;
+  assert.equal(uncharge({ player: p, item: ring }), true);
+  assert.equal(prompt, null);
+  ring.isPresetItem = () => false;
+  uncharge({ player: p, item: ring });
+  ring.isPresetItem = () => true;
+  prompt.onYes();
+  assert.equal(p.slots[1], null);
+  assert.equal(ring.getId(), 26764);
 });

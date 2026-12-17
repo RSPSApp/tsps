@@ -50,6 +50,12 @@ scene that was not watched to the end plays when its way out is used (varbit 256
 
   The player left after the first two, which reset the bar. It filled at 1,517 on the seventh monster of the second visit,
   within the Wiki's 7-8 kills.
+- **fixed** Tolna's heads waited to be attacked when the player was over twice their level (46) or had built up
+  tolerance (issue 8179). In the recording the east head shoots (projectile 640, tick 3206) as the chamber fades in,
+  14 ticks before the player clicks one, so the heads now attack on sight.
+- **checked** The heads' lines in the chamber's cut scene ("Why should I speak to you?" and the rest) have no chathead:
+  the recording shows each in a message box (interface 229, ticks 3139-3198), and the Wiki's transcript gives them no
+  speaker.
 - **open** Two of the six holes' reaper landing tiles are inferred: the recording's player never found one there.
 - **open** Wiki and recording differ on Tolna's ranged head: the recording's shots are 6 ticks apart, the Wiki says 5.
   The Wiki's speeds are used for all three heads.

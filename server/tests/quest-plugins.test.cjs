@@ -24524,7 +24524,7 @@ test("RFD Skrach journal reads main's old skrach-stage values without skipping a
       .map((line) => line.replace(/<[^>]*>/g, '')).join(' ');
   };
   assert.match(latest(20), /do him a favour/);
-  assert.match(latest(80), /swam over with the boat/);
+  assert.match(latest(80), /crude ogre boat/, 'main had brought the boat by its 80');
   assert.match(latest(130), /bloated toads and the ogre bellows/);
   assert.match(latest(150), /Jubbly meat now/);
   assert.match(latest(160), /cooked jubbly on Skrach/);

@@ -58,10 +58,11 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const SKRACH_PROGRESS_ATTRIBUTE = "recipe-for-disaster:skrach-progress";
   /**
    * Main's skrach-stage values (before the RFD-SkrachUglogwee parity pass) as capture values, each the last step
-   * the save surely reached: 20/30/40 agreed and talking, 50 trimmed, 60/70 hollowed, 80 chompy cooked, 90/100 on
+   * the save surely reached: 20/30/40 agreed and talking, 50 trimmed, 60/70 hollowed, 80 chompy cooked (main had
+   * already brought the boat and offered the free ride then, so 100), 90/100 on
    * Feldip, 110-130 gas and toads (bellows, bloated toad, rock), 140 a balloon toad, 150 bait out or a burnt bird.
    */
-  const SKRACH_OLD_STAGES = new Map([[10, 10], [20, 30], [30, 30], [40, 30], [50, 60], [60, 70], [70, 70], [80, 90],
+  const SKRACH_OLD_STAGES = new Map([[10, 10], [20, 30], [30, 30], [40, 30], [50, 60], [60, 70], [70, 70], [80, 100],
     [90, 100], [100, 100], [110, 110], [120, 110], [130, 110], [140, 120], [150, 130], [160, 160], [170, 170]]);
   /**
    * Rantz's spit-roast at 2630,2990 is this multiloc (6895, varbit ogre_spit_roaster); a use on it names the
@@ -927,8 +928,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (quest.isComplete(player) || hasFlag(player, 32)) return 170;
     const state = skrachState(player);
     // Saves from before the capture's values: the steps the state bits record.
-    // Main's bits: 8 on Feldip, 16 chompy cooked, 256 the arrow, 4 hollowed, 2 trimmed, 128 the tree pushed, 1 agreed.
-    const legacy = state & 8 ? 100 : state & 16 ? 90 : state & 256 ? 80 : state & 4 ? 70 : state & 2 ? 60
+    // Main's bits: 8 on Feldip, 16 chompy cooked (the boat had come: 100), 256 the arrow, 4 hollowed, 2 trimmed, 128 the tree pushed, 1 agreed.
+    const legacy = state & 8 ? 100 : state & 16 ? 100 : state & 256 ? 80 : state & 4 ? 70 : state & 2 ? 60
       : state & 128 ? 50 : state & 1 ? 30 : 0;
     const old = SKRACH_OLD_STAGES.get(Number(player.getAttribute(SKRACH_STAGE_ATTRIBUTE)) || 0) ?? 0;
     return Math.max(Number(player.getAttribute(SKRACH_PROGRESS_ATTRIBUTE)) || 0, old, legacy);

@@ -1,5 +1,5 @@
 /**
- * Recipe for Disaster: Freeing Skrach Uglogwee, as the user's live capture RFD-SkrachUglogwee (rev 242) plays it.
+ * Recipe for Disaster: Freeing Skrach Uglogwee, as the user's live capture RFD-SkrachUglogwee (rev 243.1) plays it.
  * docs/quests/recipe-for-disaster/README.md lists the capture facts; the progress varbit 1904 follows the capture:
  *
  *   10 Aris's "Oh Ok then, I guess I'll talk to Rantz."   20 Rantz's "Skrach...he big boss?" line
@@ -70,6 +70,8 @@ module.exports = function createSkrach(api, rfd) {
     [ItemIdentifiers.OGRE_BELLOWS_2_, ItemIdentifiers.OGRE_BELLOWS_1_], [ItemIdentifiers.OGRE_BELLOWS_1_, ItemIdentifiers.OGRE_BELLOWS]]);
   /** Wiki (Balloon toad): the ball of wool is used up one time in fifteen (the capture's two toads kept it). */
   const WOOL_USED_CHANCE = 1 / 15;
+  const BRUTAL_ARROWS = new Set([ItemIdentifiers.BRONZE_BRUTAL, ItemIdentifiers.IRON_BRUTAL, ItemIdentifiers.STEEL_BRUTAL,
+    ItemIdentifiers.BLACK_BRUTAL, ItemIdentifiers.MITHRIL_BRUTAL, ItemIdentifiers.ADAMANT_BRUTAL, ItemIdentifiers.RUNE_BRUTAL]);
   /** Karamja beach by Rantz's arrow (the palm at about 2760,3090); the capture's fire was at 2760,3080. */
   const KARAMJA_BEACH = { minX: 2740, maxX: 2780, minY: 3068, maxY: 3100 };
   const FELDIP = { minX: 2510, maxX: 2680, minY: 2890, maxY: 3050 };
@@ -105,6 +107,23 @@ module.exports = function createSkrach(api, rfd) {
     player.getMovementQueue().reset().setBlockMovement(on);
   }
   const isBusy = (player) => acting.has(player);
+  /**
+   * A box that keeps the player held until it is gone (the axe's box, Bugs's last line): live releases on its
+   * Continue (ticks 692-698). Any other close (a drop, a wield, an inventory click, a logout) releases too.
+   */
+  const holds = new WeakMap();
+  function holdUntilClosed(player, release) {
+    holds.set(player, release);
+  }
+  function endHold(player) {
+    const release = holds.get(player);
+    if (!release) return;
+    holds.delete(player);
+    release();
+  }
+  function boxClosed({ player }) {
+    if (player) endHold(player);
+  }
   // Steps already paid for whose result is still to come, settled on a logout: "boat" (the chompy is cooked, the
   // scene not yet open) and "roast" (the raw jubbly is on the spit).
   const pending = new WeakMap();
@@ -392,10 +411,11 @@ module.exports = function createSkrach(api, rfd) {
         player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
           new NpcDialogue(0, NpcIdentifiers.OGRE_BOAT, "Dad says you can get a lift back with us if you want?", "Bugs", 588),
           new ActionDialogue(1, { execute: () => {
-            release(player);
+            endHold(player);
             sender(player).sendInterfaceRemoval();
           } }),
         ));
+        holdUntilClosed(player, () => release(player));
       });
     });
   }
@@ -449,10 +469,11 @@ module.exports = function createSkrach(api, rfd) {
       player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
         new StatementDialogue(0, trim ? "You trim the roots of the tree back." : "You hollow out a bit of the boat..."),
         new ActionDialogue(1, { execute: () => {
-          busy(player, false);
+          endHold(player);
           sender(player).sendInterfaceRemoval();
         } }),
       ));
+      holdUntilClosed(player, () => busy(player, false));
     });
   }
 
@@ -460,7 +481,8 @@ module.exports = function createSkrach(api, rfd) {
   function chompyCooked({ player, itemId }) {
     if (itemId !== ItemIdentifiers.COOKED_CHOMPY || !active(player)) return;
     const value = progress(player);
-    if (value < 80 || value >= 90 || !within(player.getLocation(), KARAMJA_BEACH) || isBusy(player)) return;
+    // From 90 too: a save made during the boat's lead-in (90 at +2, the scene at +4) plays it again.
+    if (value < 80 || value >= 100 || !within(player.getLocation(), KARAMJA_BEACH) || isBusy(player)) return;
     // The scene interrupts the cooking: left running, each skewered chompy of a cook-menu batch would cook
     // under the open scene and restart it.
     api.emitCustomEvent("player:interaction-cleared", { player, reason: "interface" });
@@ -689,7 +711,10 @@ module.exports = function createSkrach(api, rfd) {
     const { Equipment } = api.core;
     const weapon = attacker.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.();
     const arrows = attacker.getEquipment().get(Equipment.AMMUNITION_SLOT)?.getId?.();
-    if (![ItemIdentifiers.OGRE_BOW, ItemIdentifiers.COMP_OGRE_BOW].includes(weapon) || arrows !== ItemIdentifiers.OGRE_ARROW) {
+    // The Wiki's Items required: ogre arrows with either bow, or brutal arrows with the comp ogre bow.
+    const ogreArrows = arrows === ItemIdentifiers.OGRE_ARROW && [ItemIdentifiers.OGRE_BOW, ItemIdentifiers.COMP_OGRE_BOW].includes(weapon);
+    const brutal = BRUTAL_ARROWS.has(arrows) && weapon === ItemIdentifiers.COMP_OGRE_BOW;
+    if (!ogreArrows && !brutal) {
       event.allow = false;
       event.message = "Jubblies can only be hunted with an ogre bow and ogre arrows.";
     }
@@ -819,6 +844,7 @@ module.exports = function createSkrach(api, rfd) {
     if (pending.get(player) === "boat" && active(player)) setProgress(player, 100);
     if (pending.get(player) === "roast") player.getInventory().adds(ItemIdentifiers.RAW_JUBBLY, 1);
     pending.delete(player);
+    holds.delete(player);
     freeRiders.delete(player);
     for (const [npc, bait] of [...baits]) {
       if (bait.player !== player) continue;
@@ -842,6 +868,7 @@ module.exports = function createSkrach(api, rfd) {
   api.onCustomEvent("cooking:success", chompyCooked);
   api.onCustomEvent("npc-drops:claim", dropClaim);
   api.onCustomEvent("food:confirm", confirmJubblyEat);
+  api.onCustomEvent("interface:closed", boxClosed);
   api.onNpcInteraction("Rantz", { "Talk-to": rantzTalk });
   api.onNpcInteraction(boatBoard);
   api.onNpcInteraction(pluck);

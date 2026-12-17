@@ -101,6 +101,10 @@ test("the bait draws a jubbly that only an ogre bow with ogre arrows may shoot",
   assert.match(refused.message, /ogre bow and ogre arrows/);
   equip(I.MAGIC_SHORTBOW, I.OGRE_ARROW);
   assert.equal(PM.emitCanAttackDecision(p, bird, "ranged").allow, false, "not an ogre bow");
+  equip(I.OGRE_BOW, I.RUNE_BRUTAL);
+  assert.equal(PM.emitCanAttackDecision(p, bird, "ranged").allow, false, "brutal arrows need the comp ogre bow");
+  equip(I.COMP_OGRE_BOW, I.RUNE_BRUTAL);
+  assert.notEqual(PM.emitCanAttackDecision(p, bird, "ranged").allow, false, "brutal arrows with the comp ogre bow (Wiki)");
   equip(I.OGRE_BOW, I.OGRE_ARROW);
   assert.notEqual(PM.emitCanAttackDecision(p, bird, "ranged").allow, false, "the ogre bow with ogre arrows may shoot");
   core.World.getNpcs().remove?.(bird);
@@ -149,4 +153,112 @@ test("Inspect again mid-rescue: Aris's own line, named and headed as the recordi
   assert.equal(steps[1].speaker, "Aris");
   assert.deepEqual(steps[1].speaker_ids, [4847]);
   assert.equal(steps[0].player, "What should I do now to help Skrach?");
+});
+
+// ---- Review of f6fb17b3e: saves at 90, the holds, the boat trips and the boat scene -------------------------------
+
+const BEACH = [2760, 3080];
+const onBeach = (t, index, progress) => {
+  const p = player(t, index, progress);
+  p.setLocation(new core.Location(BEACH[0], BEACH[1], 0));
+  return p;
+};
+const cooked = (p) => PM.emitCustomEvent("cooking:success", { player: p, itemId: core.ItemIdentifiers.COOKED_CHOMPY });
+
+test("a save left at 90 (made during the boat's lead-in) plays the boat again from a cooked chompy", (t) => {
+  const p = onBeach(t, 9375, 90);
+  cooked(p);
+  ticks(30);
+  assert.equal(p.getAttribute(PROGRESS), 100);
+  assert.equal(p.getMovementQueue().isMovementBlocked?.() ?? false, true, "Bugs's last line still holds the player");
+  p.getPacketSender().sendInterfaceRemoval(true);
+  assert.equal(p.getMovementQueue().isMovementBlocked?.() ?? false, false, "closing the box any way releases");
+});
+
+test("main's old 'chompy cooked' saves read as the boat having come", (t) => {
+  const p = player(t, 9376, 0);
+  p.setAttribute("recipe-for-disaster:skrach-stage", 80);
+  p.setAttribute("recipe-for-disaster:skrach-state", 1 | 2 | 4 | 16);
+  p.setAttribute(PROGRESS, 0);
+  // Read back through the varbit the quest sends: 1904 is 100 and 1908 (the boat) is on.
+  const sent = new Map();
+  t.mock.method(p.getPacketSender(), "sendVarbit", function (id, value) { sent.set(id, value); return this; });
+  PM.emitPlayerLogin({ player: p, username: p.getUsername(), isNewAccount: false });
+  assert.equal(sent.get(1904), 100);
+  assert.equal(sent.get(1908), 1);
+});
+
+test("the boat scene: 90 at +2, 100 at +20 (ticks 1011-1031), once only, and a logout in the lead-in still brings it", (t) => {
+  const p = onBeach(t, 9377, 80);
+  let commotions = 0;
+  const ps = p.getPacketSender();
+  const jingle = ps.sendJingle.bind(ps);
+  t.mock.method(ps, "sendJingle", (id, delay) => { if (id === 115) commotions++; return jingle(id, delay); });
+  cooked(p);
+  ticks(1);
+  assert.equal(p.getAttribute(PROGRESS), 80);
+  cooked(p); // a second chompy during the lead-in
+  ticks(1);
+  assert.equal(p.getAttribute(PROGRESS), 90);
+  ticks(17);
+  assert.equal(p.getAttribute(PROGRESS), 90, "still on the way");
+  ticks(1);
+  assert.equal(p.getAttribute(PROGRESS), 100);
+  ticks(10);
+  assert.equal(commotions, 1, "the scene ran once");
+
+  const q = onBeach(t, 9378, 80);
+  cooked(q);
+  ticks(1);
+  PM.emitPlayerLogout({ player: q, username: q.getUsername() });
+  assert.equal(q.getAttribute(PROGRESS), 100);
+});
+
+test("the axe's box holds the player until it is gone, however it closes", (t) => {
+  const I = core.ItemIdentifiers;
+  const p = player(t, 9379, 50);
+  p.setLocation(new core.Location(2653, 2964, 0));
+  give(p, I.BRONZE_AXE);
+  const tree = new core.GameObject(12549, new core.Location(2653, 2963, 0), 10, 0, null);
+  const useAxe = () => PM.emitItemOnObject({ player: p, object: tree, objectId: 12549, itemId: I.BRONZE_AXE, itemSlot: 0,
+    item: new core.Item(I.BRONZE_AXE, 1), location: { x: 2653, y: 2963, z: 0 }, handled: false });
+  assert.equal(useAxe(), true);
+  ticks(4);
+  assert.equal(p.getAttribute(PROGRESS), 60);
+  assert.equal(p.getMovementQueue().isMovementBlocked(), true, "held while the box is up, as live (ticks 692-698)");
+  p.getPacketSender().sendInterfaceRemoval(true); // what a drop does
+  assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(useAxe(), true);
+  ticks(4);
+  assert.equal(p.getAttribute(PROGRESS), 70, "the next axe use hollows the boat");
+  PM.emitPlayerLogout({ player: p, username: p.getUsername() });
+  assert.equal(p.getMovementQueue().isMovementBlocked(), false, "a logout releases too");
+});
+
+test("the paid ogre boat: two chompies to Karamja, two herbs back, as ship journeys with the arrival message", (t) => {
+  const I = core.ItemIdentifiers;
+  const cond = (p, npcId, stepId, text) => PM.emitNpcDialogueCondition({ player: p, npcId, stepId, text, pages: ["Ogre boat"] });
+  const act = (p, npcId, stepId) => PM.emitCustomEvent("npc-dialogue:action", { player: p, npcId, stepId, handled: false });
+
+  const p = player(t, 9380, 100);
+  p.setLocation(new core.Location(2652, 2966, 0));
+  const messages = [];
+  t.mock.method(p, "sendMessage", (text) => messages.push(text));
+  give(p, I.RAW_CHOMPY, I.RAW_CHOMPY, I.RAW_CHOMPY);
+  assert.equal(cond(p, 6260, "n8xiFU", "If the player does not have two chompies:"), false);
+  assert.equal(cond(p, 6260, "7ke2SD", "If the player has sufficient payment:"), true);
+  act(p, 6260, "f2OXgM");
+  assert.equal(p.getInventory().getAmount(I.RAW_CHOMPY), 1, "two taken");
+  ticks(14);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2758, 3085]);
+  assert.ok(messages.includes("The barely sea-worthy log arrives at Karamja beach."), JSON.stringify(messages));
+
+  give(p, I.SNAKE_WEED, I.ROGUES_PURSE);
+  assert.equal(cond(p, 6261, "jx9b44", "If the player does not have two snake weed or two Rogue's purse:"), false);
+  assert.equal(cond(p, 6261, "SN91cd", "If the player has sufficient payment:"), true);
+  act(p, 6261, "Lt1Y5S");
+  assert.equal(p.getInventory().getAmount(I.SNAKE_WEED) + p.getInventory().getAmount(I.ROGUES_PURSE), 0);
+  ticks(14);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2652, 2966]);
+  assert.ok(messages.includes("The barely sea-worthy log arrives at the Feldip Hills."));
 });

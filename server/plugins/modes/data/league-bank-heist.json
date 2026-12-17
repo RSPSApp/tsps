@@ -67,7 +67,7 @@
     { "name": "Mage Arena", "x": 2534, "y": 4712, "z": 0, "source": "wiki" },
     { "name": "Mage Training Arena", "x": 3365, "y": 3318, "z": 0, "source": "wiki" },
     { "name": "Mining Guild", "x": 3013, "y": 9718, "z": 0, "source": "wiki", "requires": [{"levels": {"mining": 60}}], "requiresSource": "the guild's entry (Wiki); rsprox 3270, 3275, 3278: struck below it, open at it or above (40 struck, 61 open)" },
-    { "name": "Mistrock", "x": 1379, "y": 2865, "z": 0, "source": "ours: the bank at Mistrock (Wiki: Mistrock, map 1387,2862)" },
+    { "name": "Mistrock", "x": 1381, "y": 2865, "z": 0, "source": "wiki (the map pin on Bank Heist (Demonic Pacts League), read 2026-12-17)" },
     { "name": "Mor Ul Rek", "x": 2543, "y": 5141, "z": 0, "source": "wiki" },
     { "name": "Mos Le'Harmless", "x": 3680, "y": 2982, "z": 0, "source": "wiki" },
     { "name": "Motherload Mine", "x": 3760, "y": 5666, "z": 0, "source": "wiki" },
@@ -96,7 +96,7 @@
     { "name": "Shilo Village", "x": 2852, "y": 2954, "z": 0, "source": "wiki" },
     { "name": "Sophanem", "x": 2799, "y": 5169, "z": 0, "source": "wiki", "quest": "Contact!" },
     { "name": "Sulphur Mine", "x": 1454, "y": 3858, "z": 0, "source": "wiki" },
-    { "name": "Tal Teklan", "x": 1244, "y": 3121, "z": 0, "source": "ours: the bank at Tal Teklan (Wiki: Tal Teklan, map 1223,3111)" },
+    { "name": "Tal Teklan", "x": 1245, "y": 3120, "z": 0, "source": "wiki (the map pin on Bank Heist (Demonic Pacts League), read 2026-12-17)" },
     { "name": "Tarn's Lair", "x": 3195, "y": 4569, "z": 0, "source": "wiki", "quest": "Haunted Mine" },
     { "name": "Tombs of Amascut", "x": 3354, "y": 9120, "z": 0, "source": "wiki", "quest": "Beneath Cursed Sands" },
     { "name": "Trahaearn Mine", "x": 3307, "y": 12443, "z": 0, "source": "wiki" },
@@ -114,5 +114,23 @@
     { "name": "Woodcutting Guild", "x": 1592, "y": 3476, "z": 0, "source": "wiki", "requires": [{"levels": {"woodcutting": 60}}], "requiresSource": "the guild's entry (Wiki); rsprox 3270, 3275, 3278: struck below it, open at it or above (58 struck, 60 open)" },
     { "name": "Yanille", "x": 2613, "y": 3092, "z": 0, "source": "rsprox (recorded landing)" },
     { "name": "Zanaris", "x": 2381, "y": 4458, "z": 0, "source": "wiki" }
-  ]
+  ],
+  "demonicPacts": {
+    "$comment": "Demonic Pacts' menu (BankHeist.LeagueRelics.js): the briefcase's area submenu in this cache (subops and worn params Asgarnia...Wilderness, the Evil eye's and the Map of alacrity's), so Teleport lists the regions and a region its banks, as Evil Eye's menu does. No recording shows the relic's own menu (every Leagues VI upload on rsprox.net is one player who took Evil Eye). The banks under each region are the Wiki's map pins on Bank Heist (Demonic Pacts League), each with its region, read 2026-12-17 (97 pins, every one in the area the server's map gives its tile), plus the three underground banks the map cannot pin (Alchemy Guild, Giants' Foundry, Guardians of the Rift: Raging Echoes' text list, in the area of their tile). Misthalin's 13 (Draynor, Edgeville, the Grand Exchange, Varrock, Lumbridge, the Cooks' Guild, Fossil Island, Volcanic Mine, Chest-wreck, Isle of Souls, Dorgesh-Kaan) are not listed: Demonic Pacts never opens Misthalin, and the Wiki pins none of them. Zanaris, open from everywhere ('Global' on the Wiki's map), is under Varlamore, as Evil Eye's data puts the Abyssal Sire (ours). Within a region, live's order of 234/3278. Names are the destinations' above. The region titles are live's (Evil Eye's menu, 237/01133); the region's title is ours, after Evil Eye's ('Evil Eye teleports - <region>') and Leagues V's ('Bank Heist teleports').",
+    "menu": { "title": "Select a region", "areaTitle": "Bank Heist teleports - {region}" },
+    "cast": { "tick": 1, "landTick": 5, "animation": "bank_heist01", "mapGraphic": "leagues_6_bank_heist" },
+    "_cast": "Other players' casts in rsprox.net 1104 (rev 237, transcribed with every player shown; ticks 7141, 11484): bank_heist01 on the caster and map_anim leagues_6_bank_heist on their tile the same tick, no area sound, the player gone four ticks later. The pick's tick is not seen from outside: one tick before the cast, as the Evil eye's (237/04057). The caster's own synths are not seen either: none.",
+    "areas": [
+      { "name": "Asgarnia", "area": 3, "banks": ["Ancient Prison", "Camdozaal", "Crafting Guild", "Falador (East)", "Falador (West)", "Mining Guild", "Motherload Mine", "Port Sarim", "Rogues den", "Void Knights' Outpost", "Warriors' Guild"] },
+      { "name": "Desert", "region": "Kharidian Desert", "area": 6, "banks": ["Al Kharid", "Emir's Arena", "Giants' Foundry", "Guardians of the Rift", "Mage Training Arena", "Nardah", "Shantay Pass", "Sophanem", "Tombs of Amascut", "Unkah"] },
+      { "name": "Fremennik", "region": "Fremennik Province", "area": 8, "banks": ["Blast Furnace", "Etceteria", "Jatizso", "Keldagrim", "Lunar Isle", "Neitiznot", "Peer the Seer"] },
+      { "name": "Kandarin", "area": 4, "banks": ["Ape Atoll", "Ardougne (North)", "Ardougne (South)", "Barbarian Outpost", "Castle Wars", "Catherby", "Corsair Cove", "Fishing Guild", "Gnome Stronghold (North)", "Gnome Stronghold (South)", "Legends' Guild", "Myths' Guild", "Ourania", "Piscatoris", "Port Khazard", "Seers' Village", "Yanille"] },
+      { "name": "Karamja", "area": 2, "banks": ["Mor Ul Rek", "Rionasta", "Shilo Village", "Tzhaar City"] },
+      { "name": "Kourend", "region": "Great Kourend", "area": 20, "banks": ["Arceuus", "Blast mine", "Chambers of Xeric", "Charcoal camp", "Ent Dungeon", "Farming Guild", "Hosidius", "Hosidius Kitchen", "Kourend Castle", "Land's End", "Lovakengj", "Lovakengj mine", "Mount Karuulm", "Port Piscarilius", "Saltpetre mine", "Shayzien", "Shayzien War Tent", "Sulphur Mine", "Vinery", "Wintertodt", "Woodcutting Guild"] },
+      { "name": "Morytania", "area": 5, "banks": ["Burgh de Rott", "Canifis", "Darkmeyer", "Hallowed Sepulchre", "Mos Le'Harmless", "Port Phasmatys", "Tarn's Lair", "Trouble Brewing", "Ver Sinhaza"] },
+      { "name": "Tirannwn", "area": 7, "banks": ["Gauntlet", "Lletya", "Prifddinas (North)", "Prifddinas (South)", "Trahaearn Mine"] },
+      { "name": "Varlamore", "area": 21, "banks": ["Alchemy Guild", "Aldarin", "Auburnvale", "Cam Torum", "Civitas illa Fortis (East)", "Civitas illa Fortis (West)", "Fortis Colosseum", "Hueycoatl", "Hunter Guild", "Mistrock", "Nemus Retreat", "Quetzacalli Gorge", "Tal Teklan", "Zanaris"] },
+      { "name": "Wilderness", "area": 11, "banks": ["Ferox Enclave", "Mage Arena"] }
+    ]
+  }
 }

@@ -32,7 +32,7 @@ function fixture() {
   const core = { ItemIdentifiers: {MIMIC: 23184, MAHOGANY_PLANK: 8782}, NpcIdentifiers: {THE_MIMIC: 7979, THE_MIMIC_2: 8633},
     ObjectIdentifiers: {}, PrivateArea, Boundary: class {}, Location, World: {getRemoveNPCQueue: () => queue},
     Item, ItemDefinition: {forId: id => ({getId: () => id, isStackable: () => true, getNoteId: () => -1, getName: () => "Coins"})} };
-  const api = {core, registerArea() {}, onObjectInteraction() {}, persistAttribute() {}, onItemAction() {},
+  const api = {core, registerArea() {}, onObjectInteraction() {}, persistAttribute() {}, onItemAction() {}, onPlayerLogin() {},
     onCustomEvent(name, handler) { if (!events.has(name)) events.set(name, []); events.get(name).push(handler); },
     emitCustomEvent(name, event) { for (const handler of events.get(name) ?? []) handler(event); },
     spawnNpc: definition => ({ hp: 100, getId: () => definition.id, isRegistered: () => true, getHitpoints() { return this.hp; },

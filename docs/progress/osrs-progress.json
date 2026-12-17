@@ -31001,8 +31001,8 @@
           "tasks": [
             "done",
             "done",
-            "in-progress",
-            "in-progress"
+            "done",
+            "done"
           ],
           "plugin": {
             "name": "The Mimic",
@@ -31027,14 +31027,20 @@
             "server/plugins/treasuretrails/Rolls.RewardCaskets.js",
             "server/plugins/treasuretrails/trails/Caskets.TreasureTrails.js",
             "server/tests/treasure-trails-master.test.cjs",
-            "server/plugins/bosses/mimic/Retrieval.Mimic.js"
+            "server/plugins/bosses/mimic/Retrieval.Mimic.js",
+            "server/plugins/bosses/mimic/Kills.Mimic.js",
+            "server/plugins/achievements/combatachievements/data/monsters.json",
+            "server/tests/mimic-fight-timer.test.cjs",
+            "server/tests/mimic-fight-timer-wiring.test.cjs",
+            "server/tests/mimic-arena-exit.test.cjs"
           ],
           "devNotes": [
             "Main 21a2a1daa: elite/master Treasure Trails now supply Mimic caskets through the existing encounter owner, respecting opt-in, one-at-a-time ownership and first-encounter dry protection. Each casket retains its clue tier, original rolls, attempts and victory across save/loss/recovery.",
             "Core fight and once-only base/attempt-scaled reward payout remain implemented. Reward edge rules/tertiaries, the 90k Strange Casket retrieval fee and boss timer remain partial; normal clue acquisition no longer blocks the entry task.",
             "Main 3b61a15a8 (6 November 2026): #2624 Pets: Bloodhound casket award, Felkrash's wily cats and grown hellcats; #2625 Master clues: count reanimated abyssal and Fiyr shade kills, and roll Piles and Lovada; #2657 Clue scrolls: OSRS text for the strange device readings. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3646 Mimic: the second fight no longer ends on its first tick. #3511 Transfer clue casket rewards when the reward screen closes. #2931 Respect floor-decoration collision in plugin walkable-tile checks. 4 merged PRs changed recorded implementation files for this entry.",
-            "2026-11-24, main 74609edfe: A Mimic from a casket stack replaces one casket (https://github.com/RSPSApp/tsps/pull/4906), a casket that becomes the Mimic still rolls its tertiaries (https://github.com/RSPSApp/tsps/pull/5620), and the scroll case is awarded until opened (https://github.com/RSPSApp/tsps/pull/5907). Verified by server/tests/mimic-payout.test.cjs, server/tests/treasure-trails-master.test.cjs and docs/mimic.md. Drops and Failure and recovery remain in-progress: the ring rate shift, base clue rolls and boss timer are still open. Existing task statuses are otherwise unchanged."
+            "2026-11-24, main 74609edfe: A Mimic from a casket stack replaces one casket (https://github.com/RSPSApp/tsps/pull/4906), a casket that becomes the Mimic still rolls its tertiaries (https://github.com/RSPSApp/tsps/pull/5620), and the scroll case is awarded until opened (https://github.com/RSPSApp/tsps/pull/5907). Verified by server/tests/mimic-payout.test.cjs, server/tests/treasure-trails-master.test.cjs and docs/mimic.md. Drops and Failure and recovery remain in-progress: the ring rate shift, base clue rolls and boss timer are still open. Existing task statuses are otherwise unchanged.",
+            "2026-12-16, branch fix/mimic-rewards (https://github.com/RSPSApp/tsps/issues/8016): a Mimic kill now tells \"Your Mimic kill count is: N.\" and the fight duration against the player's best (m:ss, or m:ss.cc with precise timing), timed from the challenge to the killing blow, before the Mimic Veteran line. The kill counts once, through the Mimic plugin (Combat Achievements countedByEvent); before, Combat Achievements counted it silently by the NPC's name, and nothing told a count or a time. The best is saved per player: the Combat Achievements boss page shows it and Reset time clears it (Combat Achievements/Bosses, revision 15428589: Personal Best shown), and a new best goes to clan broadcasts. Logging back in after a logout in the fight now puts the player by the strange casket, not in the empty room. The earlier note's other open items were already on main: the ring rate shift and the original clue rolls (#852, #1022) and the scroll case until opened (#5907), as The Mimic, revision 15308038, gives them. Verified by server/tests/mimic-fight-timer.test.cjs, server/tests/mimic-fight-timer-wiring.test.cjs (every plugin loaded), server/tests/mimic-arena-exit.test.cjs and docs/mimic.md. Checked in game on a local server through the agent MCP: a master casket turned into the Mimic, and three kills told the count, then \"Fight duration: 2:55 (new personal best)\", \"1:49.80 (new personal best)\" with precise timing on, and \"2:53. Personal best: 1:50\", with Mimic Veteran after the first kill's two lines; the boss page showed the best and Reset time cleared it; a connection dropped mid-fight came back by the strange casket with one attempt spent and no time, as did a death. Drops and kill credit is done: the elite and master tables resolve by casket tier (that Wiki revision lists Elite drops and Master drops for the one NPC, so the criterion now says tier, not id) and only the challenger is credited. Failure and recovery is done: leaving, dying or logging out tears the instance down, and the player comes back by the strange casket. The Mimic has no time limit (the Wiki ends an attempt only by leaving or dying), so the expiry wording is dropped. Evidence gaps: no capture has the Mimic (rsprox has none of npcs 7979, 8633 or 8635-8637), so the clock's span, the name \"Mimic\" in the lines and the login tile are ours. server/tests/mimic-retrieval.test.cjs fails 6 of 7 cases on main as on this branch: a tackle box's bait reaches the retrieval lot loose instead of staying in the box (nothing is lost)."
           ],
           "taskDetails": [
             {
@@ -31081,7 +31087,7 @@
                 "No pet."
               ],
               "acceptanceCriteria": [
-                "Correct table per id resolves.",
+                "Correct table per casket tier resolves (elite or master).",
                 "Killer-only credit."
               ],
               "refs": [
@@ -31093,12 +31099,12 @@
             {
               "name": "Implement failure and recovery",
               "steps": [
-                "Tear down the instance on wipe/logout and on the timer expiry.",
+                "Tear down the instance on wipe/logout (the Mimic has no time limit).",
                 "Standard death rules (confirm whether the Mimic death is safe).",
                 "A failed trigger should not strand the player."
               ],
               "acceptanceCriteria": [
-                "No instance persists after failure/expiry.",
+                "No instance persists after a death, logout or leaving.",
                 "Player returns to the previous location safely."
               ],
               "refs": [

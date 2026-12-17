@@ -41,7 +41,8 @@ const TASK = {
 const CATHERBY = { minX: 2810, maxX: 2870, minY: 3410, maxY: 3460, z: 0 };
 const SEERS_VILLAGE = { minX: 2670, maxX: 2780, minY: 3430, maxY: 3530, z: 0 };
 const SEERS_BANK_ROOF = { minX: 2720, maxX: 2732, minY: 3486, maxY: 3495, z: 3 };
-const WATER_OBELISK_SHORE = { x: 2840, y: 3434, z: 0 };
+// The Crossbow Tree's landing tile east of the shore, rsprox 358 tick 1469.
+const WATER_OBELISK_SHORE = { x: 2841, y: 3433, z: 0 };
 const HEMENSTER_CHEST = { x: 2639, y: 3424, z: 0 };
 const SEERS_AGENT = { x: 2737, y: 3502, z: 0, radius: 4 };
 const BA_BLACKBOARD = [20134];

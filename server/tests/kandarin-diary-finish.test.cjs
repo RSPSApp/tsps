@@ -231,12 +231,12 @@ test("five sharks need five Catherby catches, five gauntlet cooks and reset on a
 
 test("water obelisk grapple credits only the grapple landing on the Catherby shore", (t) => {
   const f = fixture(t);
-  at(f.player, 2840, 3434);
+  at(f.player, 2841, 3433);
   T.agilityObstacle({ player: f.player, shortcut: "Crossbow Tree", method: "grapple" });
   assert.deepEqual(f.tasks, [T.TASK.waterObelisk]);
 
   const barehanded = fixture(t);
-  at(barehanded.player, 2840, 3434);
+  at(barehanded.player, 2841, 3433);
   T.agilityObstacle({ player: barehanded.player, shortcut: "Crossbow Tree", method: "barehanded" });
   assert.equal(barehanded.tasks.length, 0);
 

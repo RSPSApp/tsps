@@ -405,8 +405,8 @@
     "section": "Waits and composed clicks (the SDK's own)"
   },
   "actions_walkTo": {
-    "signature": "sdk.actions.walkTo(x, y, tolerance = 3, { timeoutTicks = 500, run, z } = {})",
-    "description": "Walk to a tile, as a player would: on this floor it plans the route, walks it leg by leg, opens closed doors and gates on the way and replans when blocked. On another floor (`z`), or when no walk gets there, it travels: the route joins the walking by the live game's stairs, ladders, shortcuts, boats and other transports this player meets the requirements of (sdk.planTravel), and clicks each. Arrives within `tolerance` tiles, on floor `z` (default: this one).",
+    "signature": "sdk.actions.walkTo(x, y, tolerance = 3, { timeoutTicks = 500, run, z, teleports = false } = {})",
+    "description": "Walk to a tile, as a player would: on this floor it plans the route, walks it leg by leg, opens closed doors and gates on the way and replans when blocked. On another floor (`z`), or when no walk gets there, it travels: the route joins the walking by the live game's stairs, ladders, shortcuts, boats and other transports this player meets the requirements of (sdk.planTravel), and clicks each. Arrives within `tolerance` tiles, on floor `z` (default: this one). With `teleports`, the route may start with a teleport this player can cast (a spell or home teleport, its runes and levels met) when that is quicker; off by default.",
     "section": "Getting about"
   },
   "actions_withdrawFromGroupStorage": {
@@ -570,7 +570,7 @@
     "section": "queries"
   },
   "queries_planTravel": {
-    "signature": "sdk.queries.planTravel(x, y, z, { exact = false, avoid = [] } = {})",
+    "signature": "sdk.queries.planTravel(x, y, z, { exact = false, avoid = [], teleports = false } = {})",
     "description": "A route to (x, y, z) the way a player goes anywhere on the main map: walking on every floor, joined by the live game's doors, stairs, ladders, shortcuts, boats and other transports (plugins/player-sdk/Travel.PlayerSdk.js), using only those whose requirements (skills, items, quests, varbits) this player meets. `{ result: \"planned\", legs: [{ kind: \"walk\", tiles } | { kind: \"transport\", transport, arrive }], cost }`; `{ result: \"needs-requirements\", needs }` when only transports this player can't use lead there; `{ result: \"no-route\" }`. `avoid` lists transport keys (from a leg's `key`) to route around.",
     "section": "queries"
   },

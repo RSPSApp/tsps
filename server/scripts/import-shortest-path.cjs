@@ -53,6 +53,39 @@ const FIELDS = {
 };
 const COLUMNS = ["from", "to", "menu", "id", ...Object.values(FIELDS)];
 
+// Teleports that start anywhere and are cast, not clicked on the map: the standard, Ancient, Lunar and Arceuus spells and the home
+// teleports. Each row is a destination with what the cast needs (runes, level, quests, the spellbook's varbit) and the highest
+// Wilderness level it works from. Items, minigame and house teleports, and the destination networks, are not imported yet.
+const TELEPORT_FILES = { spells: "teleportation_spells.tsv", home: "teleportation_spells_home.tsv" };
+const TELEPORT_FIELDS = { ...FIELDS, "Wilderness level": "wilderness" };
+const TELEPORT_COLUMNS = ["to", ...Object.values(TELEPORT_FIELDS)];
+
+function readTeleports(text, type, skipped) {
+  const lines = text.split(/\r?\n/);
+  const header = lines.find((line) => line.startsWith("# Destination"));
+  if (!header) throw new Error(`${type} has no "# Destination" header`);
+  const columns = header.slice(2).split("\t");
+  const rows = [];
+  for (const line of lines) {
+    if (!line.trim() || line.startsWith("#")) continue;
+    const cells = line.split("\t");
+    const value = (name) => (cells[columns.indexOf(name)] ?? "").trim();
+    const to = tile(value("Destination"));
+    if (!to || !value("Display info")) {
+      skipped.push(`${type}: ${line}`);
+      continue;
+    }
+    const row = [to];
+    for (const [column, field] of Object.entries(TELEPORT_FIELDS)) {
+      const text = value(column);
+      row.push(!text ? null : field === "ticks" || field === "wilderness" ? Number(text) : text);
+    }
+    while (row.length && row.at(-1) === null) row.pop();
+    rows.push(row);
+  }
+  return rows;
+}
+
 function argValue(flag) {
   const index = process.argv.indexOf(flag);
   if (index >= 0 && (!process.argv[index + 1] || process.argv[index + 1].startsWith("--"))) {
@@ -117,11 +150,12 @@ function readItemGroups(text) {
 }
 
 function format(data) {
-  const { transports, ...head } = data;
+  const { transports, teleportColumns, teleports, ...head } = data;
   const top = JSON.stringify(head, null, 2).replace(/\n}$/, "");
-  const tables = Object.entries(transports).map(([type, rows]) =>
-    `    ${JSON.stringify(type)}: [\n${rows.map((row) => `      ${JSON.stringify(row)}`).join(",\n")}\n    ]`);
-  return `${top},\n  "transports": {\n${tables.join(",\n")}\n  }\n}\n`;
+  const tables = (groups) => Object.entries(groups).map(([type, rows]) =>
+    `    ${JSON.stringify(type)}: [\n${rows.map((row) => `      ${JSON.stringify(row)}`).join(",\n")}\n    ]`).join(",\n");
+  const tail = teleports ? `,\n  "teleportColumns": ${JSON.stringify(teleportColumns)},\n  "teleports": {\n${tables(teleports)}\n  }` : "";
+  return `${top},\n  "transports": {\n${tables(transports)}\n  }${tail}\n}\n`;
 }
 
 function exactKeys(value, keys) {
@@ -233,6 +267,9 @@ function generate(repo, ref) {
     itemGroups: readItemGroups(read("src/main/resources/item-variations.tsv")),
     columns: COLUMNS,
     transports,
+    teleportColumns: TELEPORT_COLUMNS,
+    teleports: Object.fromEntries(Object.entries(TELEPORT_FILES).map(([type, name]) =>
+      [type, readTeleports(read(`src/main/resources/transports/${name}`), type, skipped)])),
   };
   return { data, skipped };
 }

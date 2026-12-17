@@ -221,7 +221,9 @@ TSPS's own definitions (static) or the packets the client is sent:
 1. **Done:** `sdk.read.skillMethods({ skill, level })`, every method of all 24 skills from the skill plugins' own tables
    (SkillMethods.PlayerSdk.js); `npcClusters("options", ["bank"])` finds NPCs by what they offer; `sdk.queries.unmetRequirements`
    checks skills, items, quests and varbits as `planTravel` checks a transport.
-2. **Teleports in `planTravel`.** Home, spellbook, jewellery and tablet teleports, fairy rings and spirit trees the player can use.
+2. **Teleports in `planTravel`: spells and home teleports done.** `planTravel(..., { teleports: true })` and `walkTo(..., { teleports:
+   true })` start a route with a spell or home teleport the player can cast (runes, levels, spellbook, Wilderness level), imported from
+   Shortest Path by `scripts/import-shortest-path.cjs`; off by default. Still to come: jewellery, tablets, fairy rings, spirit trees.
 3. **Quest state, diaries and the shop catalogue.** Each quest's state from its varps; diary tasks and their completion from the
    diary definitions and varbits; which shop sells what.
 

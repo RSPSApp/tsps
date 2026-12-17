@@ -154,14 +154,16 @@ class PlayerActions {
    * closed doors and gates on the way and replans when blocked. On another floor (`z`), or when no
    * walk gets there, it travels: the route joins the walking by the live game's stairs, ladders,
    * shortcuts, boats and other transports this player meets the requirements of (sdk.planTravel),
-   * and clicks each. Arrives within `tolerance` tiles, on floor `z` (default: this one).
+   * and clicks each. Arrives within `tolerance` tiles, on floor `z` (default: this one). With `teleports`, the route may start with
+   * a teleport this player can cast (a spell or home teleport, its runes and levels met) when that is quicker; off by default.
    */
-  async walkTo(x, y, tolerance = 3, { timeoutTicks = 500, run, z } = {}) {
+  async walkTo(x, y, tolerance = 3, { timeoutTicks = 500, run, z, teleports = false } = {}) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return fail("bad_args", `walkTo needs numeric coordinates, got (${x}, ${y})`);
     if (z !== undefined && (!Number.isInteger(z) || z < 0 || z > 3)) return fail("bad_args", `walkTo's z is a floor, 0-3, got ${z}`);
     const deadline = this.sdk.read.tick() + timeoutTicks;
     if (run !== undefined && this.sdk.read.getPlayer().running !== run) this.sdk.write.setRun(run);
     await this.dismissBlockingUI();
+    if (teleports) return this.#travel(x, y, z ?? this.sdk.read.getPlayer().z, tolerance, deadline, { teleports });
     if (z !== undefined && z !== this.sdk.read.getPlayer().z) return this.#travel(x, y, z, tolerance, deadline);
     const walked = await this.#walkOnFloor(x, y, tolerance, deadline);
     if (walked.success || !["cant_reach", "stuck"].includes(walked.reason)) return walked;
@@ -213,7 +215,7 @@ class PlayerActions {
    * walkTo by travel: sdk.planTravel's route, walked on each floor and its transports clicked. A
    * transport that does not take the player where the route says is routed around.
    */
-  async #travel(x, y, z, tolerance, deadline) {
+  async #travel(x, y, z, tolerance, deadline, { teleports = false } = {}) {
     const avoid = new Set();
     const legs = []; // what was taken, for the result
     const taken = new Set();
@@ -226,7 +228,7 @@ class PlayerActions {
       // Plans run on the game thread and bots resume together: once this tick's plans have taken their share, wait a tick.
       while (planning.tick === this.sdk.read.tick() && planning.ms >= PLAN_MS_PER_TICK) await this.sdk.actions.waitForTicks(1);
       const started = Date.now();
-      const route = this.sdk.queries.planTravel(x, y, z, { avoid: [...avoid], exact: tolerance === 0 });
+      const route = this.sdk.queries.planTravel(x, y, z, { avoid: [...avoid], exact: tolerance === 0, teleports });
       if (planning.tick !== this.sdk.read.tick()) Object.assign(planning, { tick: this.sdk.read.tick(), ms: 0 });
       planning.ms += Date.now() - started;
       if (route.result === "needs-requirements") {
@@ -236,7 +238,18 @@ class PlayerActions {
       // A walk the player is already at the end of is no step.
       const steps = route.legs.filter((leg) => leg.kind !== "walk" || !sameTile(leg.tiles.at(-1), here));
       const next = steps[0];
-      if (!steps.some((leg) => leg.kind === "transport")) {
+      if (next?.kind === "teleport") {
+        // Cast it from the spellbook, as a player clicks the spell, and wait to land near where it goes.
+        const { teleport } = next;
+        const from = at();
+        this.sdk.write.spellOnTarget(teleport.name);
+        const landed = await this.#waitUntil(() => { const now = at(); return now.z === teleport.to.z && chebyshev(now, teleport.to) <= 10 && chebyshev(now, from) > 10; },
+          (teleport.ticks ?? 5) + 10);
+        legs.push({ teleport: teleport.name, to: teleport.to, landed: !!landed });
+        if (!landed) avoid.add(next.key);
+        continue;
+      }
+      if (!steps.some((leg) => leg.kind === "transport" || leg.kind === "teleport")) {
         // Only walking left: walk the planned tiles to the end, then see where that left us.
         for (const walk of steps) {
           const walked = await this.#walkTiles(walk.tiles, deadline);

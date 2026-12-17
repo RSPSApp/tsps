@@ -830,29 +830,62 @@ class PlayerSDK {
    * transports this player can't use lead there; `{ result: "no-route" }`. `avoid` lists transport
    * keys (from a leg's `key`) to route around.
    */
-  planTravel(x, y, z, { exact = false, avoid = [] } = {}) {
+  planTravel(x, y, z, { exact = false, avoid = [], teleports = false } = {}) {
     const p = this.player();
     const { transportKey, describe, itemGroupsOf } = Travel;
     const travel = travelFor(this.core);
     const here = this.#here();
     const goal = { x, y, z: z ?? here.z };
-    const memo = [here.x, here.y, here.z, goal.x, goal.y, goal.z, exact, [...avoid].sort()].join(",");
+    const memo = [here.x, here.y, here.z, goal.x, goal.y, goal.z, exact, [...avoid].sort(), teleports].join(",");
     const mine = memo + "," + p.getUsername();
     for (const k of [memo, mine]) { const hit = noRoutes.get(k); if (hit && hit.until > Date.now()) return hit.result; }
     const failed = new Set(avoid);
     const withKeys = (legs) => legs.map((leg) => (leg.kind === "transport" ? { ...leg, key: transportKey(leg.transport) } : leg));
-    const planned = (route) => ({ result: "planned", legs: withKeys(route.legs), cost: route.cost });
+    const walked = (route) => ({ result: "planned", legs: withKeys(route.legs), cost: route.cost });
+    // With teleports, a teleport this player can cast here, then the way from where it lands, when that is quicker.
+    const planned = (route) => (teleports ? this.#viaTeleport(p, travel, goal, { exact, failed, walking: route && walked(route) }) : null) ?? walked(route);
     // Past requirements first: no way at all then costs one search, not two. Its best route, when this player meets
     // every transport on it, is also their best (their routes are a part of these).
     const unrestricted = travel.plan(p, goal, { exact, failed, ignoreRequirements: true });
-    if (!unrestricted) return remember(memo, { result: "no-route" });
+    if (!unrestricted) return (teleports && this.#viaTeleport(p, travel, goal, { exact, failed })) || remember(memo, { result: "no-route" });
     const needs = unrestricted.legs.filter((leg) => leg.kind === "transport" && leg.transport.type !== "map-door")
       .map((leg) => ({ ...describe(leg.transport), unmet: travel.unmet(p, leg.transport, itemGroupsOf()) }))
       .filter((entry) => entry.unmet.length);
     if (!needs.length) return planned(unrestricted);
     const route = travel.plan(p, goal, { exact, failed });
     if (route) return planned(route);
-    return remember(mine, { result: "needs-requirements", needs });
+    return (teleports && this.#viaTeleport(p, travel, goal, { exact, failed })) || remember(mine, { result: "needs-requirements", needs });
+  }
+
+  /**
+   * The quickest route that starts with a teleport this player can cast where it stands (its runes, levels, quests, spellbook and
+   * the Wilderness level; Travel.teleports()), if it beats `walking`: the teleports landing nearest the goal are planned from where
+   * they land. A teleport leg: `{ kind: "teleport", teleport: { type, name, to, ticks }, key }`. null when none helps.
+   */
+  #viaTeleport(p, travel, goal, { exact, failed, walking = null }) {
+    const here = this.#here();
+    const wilderness = require("../areas/Wilderness.plugin").wildernessLevelOfTile?.(new this.core.Location(here.x, here.y, here.z)) ?? 0;
+    const far = (tile) => Math.max(Math.abs(tile.x - goal.x), Math.abs(tile.y - goal.y)) + (tile.z === goal.z ? 0 : 64);
+    const itemGroups = Travel.itemGroupsOf();
+    const usable = Travel.teleports()
+      .filter((teleport) => !failed.has(`teleport:${teleport.name}`) && wilderness <= (teleport.wilderness ?? 20) && far(teleport.to) + 20 < far(here))
+      .filter((teleport) => travel.unmet(p, teleport, itemGroups).length === 0)
+      .sort((a, b) => far(a.to) - far(b.to));
+    let best = walking;
+    const seen = new Set();
+    for (const teleport of usable) {
+      if (seen.has(teleport.name) || seen.size >= 3) continue;
+      seen.add(teleport.name);
+      const route = travel.plan(p, goal, { exact, failed, from: teleport.to });
+      if (!route) continue;
+      const cost = (teleport.ticks ?? 5) + route.cost;
+      if (best && best.cost <= cost) continue;
+      best = { result: "planned", cost, legs: [
+        { kind: "teleport", key: `teleport:${teleport.name}`, teleport: { type: teleport.type, name: teleport.name, to: teleport.to, ticks: teleport.ticks } },
+        ...route.legs.map((leg) => (leg.kind === "transport" ? { ...leg, key: Travel.transportKey(leg.transport) } : leg)),
+      ] };
+    }
+    return best && best !== walking ? best : null;
   }
 
   /**

@@ -1741,6 +1741,211 @@ test('an enchanted ingredient on the cake tin makes the raw mix (RFD-LumbridgeGu
   }
 });
 
+/** A pack with real slots (28), for the slot order the recording shows. */
+function slotPack(p, layout) {
+  const slots = Array(28).fill(-1);
+  for (const [slot, id] of Object.entries(layout)) slots[Number(slot)] = id;
+  const pack = {
+    slots,
+    getAmount: id => slots.filter(slot => slot === id).length,
+    contains: id => slots.includes(id),
+    getFreeSlots: () => slots.filter(slot => slot === -1).length,
+    isFull: () => !slots.includes(-1),
+    getSlotForItemId: id => slots.indexOf(id),
+    adds: (id) => {
+      const free = slots.indexOf(-1);
+      if (free < 0) { p.messages.push('Not enough space in your inventory.'); return pack; }
+      slots[free] = id;
+      return pack;
+    },
+    deleteNumber: (id) => {
+      const at = slots.indexOf(id);
+      if (at >= 0) slots[at] = -1;
+      return pack;
+    },
+    refreshItems: () => pack,
+    getItems: () => slots.filter(id => id >= 0).map(id => ({ getId: () => id, getAmount: () => 1, getDefinition: () => ({ getWeight: () => 0 }) })),
+  };
+  p.getInventory = () => pack;
+  return pack;
+}
+
+/** The flour quiz up to its first item set. */
+function flourToDisplay(h, p) {
+  const texts = runRegisteredTranscript(h, p, core.NpcIdentifiers.WIZARD_TRAIBORN, guideTraiborn(h), [GUIDE_ASK, 'Quiz me!']);
+  assert.ok(texts.at(-1).startsWith('For enchanting this item you will be shown a selection of items'));
+  return texts;
+}
+
+function pressSetButton(h, p) {
+  const button = { player: p, buttonId: (264 << 16) | 24, groupId: 264, childId: 24, handled: false };
+  for (const handler of h.buttons) handler(button);
+  return button.handled;
+}
+
+test('closing the flour item set without its button ends the quiz (RFD-LumbridgeGuide ticks 1711, 1726)', () => {
+  const h = harness();
+  try {
+    const ids = core.ItemIdentifiers;
+    const p = guidePlayer(h, { state: 1 | 2, items: [ids.POT_OF_FLOUR] });
+    p.getSession = () => ({ getCurrentMusicTrack: () => 85 });
+    flourToDisplay(h, p);
+    assertLatestVarbit(p, 6719, 2);
+    const from = p.log.length;
+    for (const handler of h.custom['interface:closed']) handler({ player: p, interfaceId: 264 });
+    assertLatestVarbit(p, 6719, 0);
+    assert.ok(!p.manager.getCurrent(), 'no question follows');
+    assert.equal(p.prompt ?? null, null);
+    assert.ok(p.log.slice(from).some(([method, id]) => method === 'sendSong' && id === 85), 'the area track comes back');
+    assert.equal(pressSetButton(h, p), false, 'the quiz is over: Traiborn must be asked again');
+    assert.equal(p.items.get(ids.POT_OF_FLOUR), 1);
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
+test('a wrong flour answer goes back to the area track, and the retry repeats the rules (RFD-LumbridgeGuide ticks 1705-1710)', () => {
+  const h = harness();
+  try {
+    const ids = core.ItemIdentifiers;
+    const { SETS } = require('../plugins/quests/quests/LumbridgeGuide.RecipeForDisaster');
+    const p = guidePlayer(h, { state: 1 | 2, items: [ids.POT_OF_FLOUR] });
+    p.getSession = () => ({ getCurrentMusicTrack: () => 85 });
+    const texts = flourToDisplay(h, p);
+    assert.equal(pressSetButton(h, p), true);
+    const wrongPick = (options, seen) => {
+      const set = SETS.find(entry => entry.text === seen.at(-1));
+      return set ? set.options[(set.answer + 1) % set.options.length] : 'Quiz me!';
+    };
+    let afterWrong = -1;
+    const pickOnce = (options, seen) => {
+      if (afterWrong < 0 && options.includes('Quiz me!')) afterWrong = p.log.length;
+      return wrongPick(options, seen);
+    };
+    continueTalk(p, pickOnce, texts);
+    assert.ok(texts.includes("Sorry, that's not right. You'll have to start again."));
+    const wrongAt = p.log.findLastIndex(([method, id]) => method === 'sendSound' && id === 1031);
+    assert.ok(wrongAt >= 0);
+    assert.ok(p.log.slice(wrongAt).some(([method, id]) => method === 'sendSong' && id === 85), 'the area track');
+    assert.ok(texts.at(-1).startsWith('For enchanting this item you will be shown a selection of items'), 'the rules again');
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
+test('a quiz won without its raw ingredient enchants nothing (review of #8167, finding 3)', () => {
+  const h = harness();
+  try {
+    const ids = core.ItemIdentifiers;
+    const { SETS, QUESTIONS } = require('../plugins/quests/quests/LumbridgeGuide.RecipeForDisaster');
+
+    // Flour: the pot goes during the last item set.
+    const p = guidePlayer(h, { state: 1 | 2, items: [ids.POT_OF_FLOUR] });
+    const texts = flourToDisplay(h, p);
+    const right = (options, seen) => {
+      const set = SETS.find(entry => entry.text === seen.at(-1));
+      assert.ok(set);
+      return set.options[set.answer];
+    };
+    for (let round = 0; round < 3; round++) {
+      if (round === 2) p.items.set(ids.POT_OF_FLOUR, 0);
+      assert.equal(pressSetButton(h, p), true);
+      continueTalk(p, right, texts);
+    }
+    assert.ok(!texts.includes("That's correct."), JSON.stringify(texts.slice(-3)));
+    assert.equal(p.attrs.get('recipe-for-disaster:guide-state'), 1 | 2);
+    for (const id of [ids.ENCHANTED_EGG, ids.ENCHANTED_FLOUR, ids.ENCHANTED_MILK]) assert.equal(p.items.get(id) ?? 0, 0);
+    assert.equal(pressSetButton(h, p), false, 'the quiz is over');
+
+    // Milk: the bucket goes before the third answer; no win sting.
+    const m = guidePlayer(h, { items: [ids.BUCKET_OF_MILK] });
+    let answered = 0;
+    const milkTexts = runRegisteredTranscript(h, m, core.NpcIdentifiers.WIZARD_TRAIBORN, guideTraiborn(h), (options, seen) => {
+      for (const fixed of [GUIDE_ASK, "Okay. I'm ready!"]) if (options.includes(fixed)) return fixed;
+      const q = QUESTIONS.find(entry => entry.text === seen.at(-1));
+      assert.ok(q);
+      if (++answered === 3) m.items.set(ids.BUCKET_OF_MILK, 0);
+      return q.options[q.answer];
+    });
+    assert.ok(milkTexts.includes("Correct! Well done. That's all three answered!"));
+    assert.ok(!milkTexts.includes("That's correct."));
+    assert.equal(m.attrs.get('recipe-for-disaster:guide-state') & 2, 0);
+    assert.ok(!m.log.some(([method, id]) => method === 'sendJingle' && id === 113), 'no win sting');
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
+test('another quiz starts its count from nothing (review of #8167, finding 4)', () => {
+  const h = harness();
+  try {
+    const ids = core.ItemIdentifiers;
+    const { QUESTIONS } = require('../plugins/quests/quests/LumbridgeGuide.RecipeForDisaster');
+    const p = guidePlayer(h, { items: [ids.BUCKET_OF_MILK] });
+    p.attrs.set('recipe-for-disaster:guide-quiz', { tot: 2, q1: 8, q2: 10, last: 1 });
+    const texts = runRegisteredTranscript(h, p, core.NpcIdentifiers.WIZARD_TRAIBORN, guideTraiborn(h), (options, seen) => {
+      for (const fixed of [GUIDE_ASK, "Okay. I'm ready!"]) if (options.includes(fixed)) return fixed;
+      const q = QUESTIONS.find(entry => entry.text === seen.at(-1));
+      assert.ok(q);
+      return q.options[q.answer];
+    });
+    assert.deepEqual(texts.filter(text => text.startsWith('--- Question')),
+      ['--- Question 1 ---', '--- Question 2 ---', '--- Question 3 ---']);
+    assert.ok(texts.includes('Correct! Good job! Two more to go.'));
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
+test('the mix and the bake take the recorded slots, and a full pack keeps the tin (RFD-LumbridgeGuide ticks 1945, 2161, 1995, 2201)', () => {
+  const h = harness();
+  try {
+    const ids = core.ItemIdentifiers;
+    const mix = h.itemOnItem.find(handler => handler.name === 'handleMix');
+    // Tick 1945: egg 7, flour 8, milk 9, tin 10. Tick 2161: egg 7, tin 8, flour 9, milk 10.
+    for (const layout of [{ 7: ids.ENCHANTED_EGG, 8: ids.ENCHANTED_FLOUR, 9: ids.ENCHANTED_MILK, 10: ids.CAKE_TIN },
+      { 7: ids.ENCHANTED_EGG, 8: ids.CAKE_TIN, 9: ids.ENCHANTED_FLOUR, 10: ids.ENCHANTED_MILK }]) {
+      const p = makePlayer();
+      h.quest.setStage(p, 4);
+      const filler = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map(slot => [slot, ids.COINS]));
+      const pack = slotPack(p, { ...filler, ...layout });
+      const event = { player: p, usedItemId: ids.ENCHANTED_MILK, usedWithItemId: ids.CAKE_TIN, handled: false };
+      mix(event);
+      assert.equal(event.handled, true);
+      assert.deepEqual(pack.slots.slice(7, 11), [ids.POT, ids.RAW_GUIDE_CAKE, ids.BUCKET, -1]);
+    }
+
+    // Ticks 1995/2201: the pot dropped from slot 7, the raw cake in 8: cake 7, tin 8.
+    const cook = h.itemOnObject.find(handler => handler.name === 'handleRangeItem');
+    const counts = [];
+    h.api.onCustomEvent('cooking:count', event => counts.push(event));
+    const p = makePlayer();
+    h.quest.setStage(p, 4);
+    const filler = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map(slot => [slot, ids.COINS]));
+    const pack = slotPack(p, { ...filler, 8: ids.RAW_GUIDE_CAKE, 9: ids.BUCKET });
+    const bake = { player: p, itemId: ids.RAW_GUIDE_CAKE, objectId: 114, handled: false };
+    cook(bake);
+    assert.equal(bake.handled, true);
+    assert.deepEqual(pack.slots.slice(7, 10), [ids.CAKE_OF_GUIDANCE, ids.CAKE_TIN, ids.BUCKET]);
+    assert.equal(counts.length, 1, 'cooking_success_count goes up');
+    assert.equal(counts[0].burnt, false);
+
+    // A full pack: refused before the animation, nothing lost.
+    const full = makePlayer();
+    h.quest.setStage(full, 4);
+    const fullPack = slotPack(full, Object.fromEntries(Array.from({ length: 28 }, (_, slot) => [slot, slot === 3 ? ids.RAW_GUIDE_CAKE : ids.COINS])));
+    const refused = { player: full, itemId: ids.RAW_GUIDE_CAKE, objectId: 114, handled: false };
+    cook(refused);
+    assert.equal(refused.handled, true);
+    assert.equal(fullPack.slots[3], ids.RAW_GUIDE_CAKE);
+    assert.ok(!full.log.some(([method]) => method === 'performAnimation'));
+    assert.deepEqual(full.messages, ["You don't have enough inventory space."]);
+    assert.equal(counts.length, 1);
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
 test('Rantz ownership: OSF stages win, including after Skrach starts, and RFD resumes after', () => {
   const h = harness();
   const hooks = registerRealNpcHooks(['RecipeForDisaster', 'BigChompyBirdHunting', 'OneSmallFavour']);

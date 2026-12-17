@@ -320,6 +320,8 @@ function createLumbridgeGuide(api, rfd) {
   /** The player's "Okay. Let's start!" and Traiborn's rules, with the quiz track (ticks 625-626). */
   function startQuiz(player, npcId, kind, { retry = false } = {}) {
     active.set(player, { kind, npcId, overlay: null, phase: "talk" });
+    // The count belongs to one quiz: another quiz starts from nothing.
+    if (quiz(player).last !== LAST_GAME[kind]) resetQuiz(player);
     setQuiz(player, { last: LAST_GAME[kind] });
     const next = kind === "egg" ? () => eggRound(player) : kind === "milk" ? () => milkQuestion(player) : () => flourDisplay(player);
     // A milk retry goes straight back to its first question (tick 1537); egg and flour hear the rules again.
@@ -439,7 +441,7 @@ function createLumbridgeGuide(api, rfd) {
       return;
     }
     // Tick 1454: the third name; the egg goes, the mark shows and the win sting plays.
-    enchant(player, "egg");
+    if (!enchant(player, "egg")) return;
     sender.sendSound(SYNTH_CORRECT, 1, 0);
     for (const component of [21, 17, 13]) hide(player, 0, component, false);
     sender.sendSound(SYNTH_EGG_CORRECT, 1, 0);
@@ -498,7 +500,7 @@ function createLumbridgeGuide(api, rfd) {
     play(player, state.npcId, [npc(lines[2], 588),
       // Tick 1608: the milk goes with "That's correct.", the win sting and the area's track.
       run(() => {
-        enchant(player, "milk");
+        if (!enchant(player, "milk")) return false;
         winSting(player);
         areaSong(player, NO_FADES);
         closeOverlay(player);
@@ -520,11 +522,11 @@ function createLumbridgeGuide(api, rfd) {
     if (!state) return false;
     const set = pick(SETS, "group", player);
     state.set = set;
-    state.phase = "display";
     const sender = player.getPacketSender();
     const inventory = SET_INVENTORY + set.group - 1;
     player.getDialogueManager().reset();
     sender.sendInterfaceRemoval();
+    state.phase = "display";
     sender.sendInventory(inventory, set.items.length, set.items.map((id) => ({ id, amount: 1 })), DISPLAY_GROUP);
     sender.sendInterfaceScript(2524, [3355702, 0]);
     sender.sendInterface(DISPLAY_GROUP);
@@ -575,7 +577,7 @@ function createLumbridgeGuide(api, rfd) {
       return;
     }
     // Tick 1849: the flour goes and the area's track comes back; no win sting for the flour.
-    enchant(player, "flour");
+    if (!enchant(player, "flour")) return;
     areaSong(player, SONG_FADES);
     closeOverlay(player);
     play(player, state.npcId, [npc("That's correct.", 588),
@@ -594,18 +596,35 @@ function createLumbridgeGuide(api, rfd) {
     if (!state) return;
     resetQuiz(player);
     player.getPacketSender().sendSound(SYNTH_WRONG, 1, 0);
-    // The flour's wrong answer keeps the quiz track (no recording of it changing).
-    if (kind !== "flour") areaSong(player, SONG_FADES);
+    // Ticks 669, 1535, 1705: back to the area's track.
+    areaSong(player, SONG_FADES);
     closeOverlay(player);
     play(player, state.npcId, [npc(text, 588), tryAgain(player, state.npcId, kind)]);
   }
 
-  /** The third right answer: the ingredient is Traiborn's to keep, and its bit is set. */
+  /**
+   * The third right answer: the ingredient is Traiborn's to keep, and its bit is set. Live always has it
+   * in the pack here (tick 1454); without it (dropped mid-quiz) the quiz ends with nothing enchanted.
+   * Returns false then, and the caller stops before the reward lines.
+   */
   function enchant(player, kind) {
     const raw = { egg: ItemIdentifiers.EGG, milk: ItemIdentifiers.BUCKET_OF_MILK, flour: ItemIdentifiers.POT_OF_FLOUR }[kind];
+    if (!has(player, raw)) {
+      endQuiz(player);
+      player.getPacketSender().sendInterfaceRemoval();
+      return false;
+    }
     player.getInventory().deleteNumber(raw, 1);
     resetQuiz(player);
     setGuideState(player, guideState(player) | { egg: EGG, milk: MILK, flour: FLOUR }[kind]);
+    return true;
+  }
+
+  /** The quiz stops without a reward: its overlay goes and the area's track comes back (tick 1711). */
+  function endQuiz(player) {
+    closeOverlay(player);
+    active.delete(player);
+    areaSong(player, SONG_FADES);
   }
 
   /**
@@ -653,12 +672,18 @@ function createLumbridgeGuide(api, rfd) {
     flourQuestion(event.player);
   }
 
-  /** The item set closed another way (Escape): the questions start, as live's "when you stop viewing". */
+  /**
+   * The item set closed another way than its button (Escape, a drop): the quiz ends and Traiborn has to be
+   * asked again (ticks 1711 and 1726; the Wiki's "don't use the ESC key").
+   */
   function handleClosed({ player, interfaceId }) {
     const state = player && active.get(player);
     if (!state) return;
     if (interfaceId === DISPLAY_GROUP && state.phase === "display") {
-      flourQuestion(player);
+      const sender = player.getPacketSender();
+      for (let i = 0; i < SETS.length; i++) sender.sendInventoryStopTransmit(SET_INVENTORY + i);
+      sender.sendVarbit(6719, 0);
+      endQuiz(player);
       return;
     }
     // A conversation walked away from mid-quiz: its overlay goes with it.
@@ -677,8 +702,8 @@ function createLumbridgeGuide(api, rfd) {
   }
 
   /**
-   * Any enchanted ingredient on the cake tin (tick 1945): the egg's slot takes the pot, the flour's the
-   * raw cake, the milk's the bucket, and the tin goes.
+   * Any enchanted ingredient on the cake tin (ticks 1945, 2161): the egg, flour, milk and tin go, then the
+   * pot, raw cake and bucket take the first free slots in that order.
    */
   function handleMix(event) {
     const { player, usedItemId, usedWithItemId } = event;
@@ -693,28 +718,31 @@ function createLumbridgeGuide(api, rfd) {
       return;
     }
     const inventory = player.getInventory();
-    const { Item } = api.core;
-    const swap = (from, to) => inventory.setItem(inventory.getSlotForItemId(from), new Item(to, 1));
-    swap(ItemIdentifiers.ENCHANTED_EGG, ItemIdentifiers.POT);
-    swap(ItemIdentifiers.ENCHANTED_FLOUR, ItemIdentifiers.RAW_GUIDE_CAKE);
-    swap(ItemIdentifiers.ENCHANTED_MILK, ItemIdentifiers.BUCKET);
-    inventory.setItem(inventory.getSlotForItemId(ItemIdentifiers.CAKE_TIN), new Item(-1, 0));
-    inventory.refreshItems();
+    for (const id of [ItemIdentifiers.ENCHANTED_EGG, ItemIdentifiers.ENCHANTED_FLOUR, ItemIdentifiers.ENCHANTED_MILK,
+      ItemIdentifiers.CAKE_TIN]) inventory.deleteNumber(id, 1);
+    for (const id of [ItemIdentifiers.POT, ItemIdentifiers.RAW_GUIDE_CAKE, ItemIdentifiers.BUCKET]) inventory.adds(id, 1);
     player.sendMessage("You made an uncooked Cake of Guidance mix!");
   }
 
   /**
-   * Cook on the castle range with the raw cake (tick 1995): it bakes at once, in its slot, the tin comes
-   * back, 60 Cooking XP, and guide stage 4. The Wiki names only this range.
+   * Cook on the castle range with the raw cake (ticks 1995, 2201): it bakes at once; the raw cake goes, then
+   * the cake and the tin take the first free slots. 60 Cooking XP, cooking_success_count up one, and guide
+   * stage 4. The Wiki names only this range.
    */
   function bake(player, object) {
     const inventory = player.getInventory();
-    const { Animation, Item, Skill } = api.core;
+    const { Animation, Skill } = api.core;
+    // The tin needs a slot of its own (ours: no recording of a full pack).
+    if (inventory.getFreeSlots() < 1) {
+      player.sendMessage("You don't have enough inventory space.");
+      return;
+    }
     player.performAnimation(new Animation(896));
     player.setPositionToFace?.(object.getLocation());
-    inventory.setItem(inventory.getSlotForItemId(ItemIdentifiers.RAW_GUIDE_CAKE), new Item(ItemIdentifiers.CAKE_OF_GUIDANCE, 1));
-    inventory.refreshItems();
+    inventory.deleteNumber(ItemIdentifiers.RAW_GUIDE_CAKE, 1);
+    inventory.adds(ItemIdentifiers.CAKE_OF_GUIDANCE, 1);
     inventory.adds(ItemIdentifiers.CAKE_TIN, 1);
+    api.emitCustomEvent("cooking:count", { player, burnt: false });
     player.getPacketSender().sendTypedMessage(105, "You successfully bake a Cake of Guidance.");
     player.getPacketSender().sendSound(2577, 1, 0);
     player.getSkillManager().addExperiences(Skill.COOKING, 60);

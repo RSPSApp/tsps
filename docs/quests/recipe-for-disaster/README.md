@@ -134,20 +134,32 @@ Played start to finish on `6a338f9698` (agent, claude-opus-5-5, slot 8, headless
 | Wrong name: "Nope, that's not right...", "Try again?", the rules again | count back to 0 | yes, ticks 665-675 |
 | Three names in a row: win sting, "Congratulations!", the magic words; Traiborn keeps the egg | 2 / 1 / 0 / 0 / 0 | yes, ticks 787-1462 |
 | Milk: "--- Question N ---", overlay 3, a wrong answer; the retry goes straight to question 1; three right | 2 / 1 / 1 / 0 / 0 | yes, ticks 1529-1625 |
-| Flour: item sets on interface 264 (continue button and Escape both lead to the question), overlay 1, three right; all three enchanted items handed out | 3 / 1 / 1 / 1 / 1 | yes, ticks 1648-1858 |
+| Flour: item sets on interface 264 (the continue button leads to the question), overlay 1, three right; all three enchanted items handed out | 3 / 1 / 1 / 1 / 1 | yes, ticks 1648-1858 |
 | Relog mid-way (egg and milk done) | kept | yes |
 | Enchanted milk lost: "I lost the milk!", another milk, "Thank you." | unchanged | yes, ticks 1874-1883 |
 | Enchanted milk on the cake tin: pot, raw cake and bucket in place, tin gone, "You made an uncooked Cake of Guidance mix!" | unchanged | yes, tick 1945 |
-| Cook on the Lumbridge Castle range: cake in its slot, tin back, 60 Cooking XP, "You successfully bake a Cake of Guidance." | 4 | yes, tick 1995 |
+| Cook on the Lumbridge Castle range: raw cake out, then cake and tin into the first free slots, 60 Cooking XP, "You successfully bake a Cake of Guidance." | 4 | yes, tick 1995 |
 | Inspect after baking: "I have made the cake!" | 4 | yes |
 | Cake on the Guide: scroll "You have freed the Lumbridge Guide!" (cake at zoom 400, the five captured lines), quiz varbits and 1861 to 0; Aris's "[number] left" after the scroll closes | 5 / 0 / 0 / 0 / 0 | yes, ticks 2403-2407 |
 
 Differences left as they are:
 - Milk questions 7 and 9-14 and their options, and Hetty's and Gronigen's egg answers, are the Wiki's: the recording asked only the others.
-- Not recorded, ours: a flour retry repeats the rules; a partial mix says "Nothing interesting happens."; a replacement with a full inventory; the journal's stage 1 and 5 lines and the not-yet-enchanted ingredient lines.
+- Not recorded, ours: a partial mix says "Nothing interesting happens."; a replacement with a full inventory; the journal's stage 1 and 5 lines and the not-yet-enchanted ingredient lines.
 - Not implemented: the empty chair (12318) left where the Guide sat. The capture places it for every rescue, so it belongs to the shared council code.
 - The Cook's and Traiborn's transcript gaps are left to the generated data.
 
 Tests: `qh728-q094`, `quest-helper-rfd`, `quest-plugins` (RFD), `quests-login-death-hooks`.
 
 Rechecked on 17 December 2026 after merging main (#8155, #8157, #8158): Inspect is now spoken by main's frozen Aris and still gives the baked-cake line; the hand-in sends the cake at zoom 400 once, clears 1861 (now from main's guest-visible varbits), holds 1852 until the scroll closes, then Aris says "7 council members left".
+
+Review 1 fixes, 17 December 2026 (agent, claude-opus-5-5, slot 8, headless MCP):
+
+| Check | Result | Recording |
+| --- | --- | --- |
+| Escape on the flour item set | 264 closes, 6719 to 0, no question, the pot kept; Traiborn has to be asked again | ticks 1711, 1726 |
+| The 264:24 button | the question follows | tick 1700 |
+| Mix with the tin between egg and flour (egg 7, tin 8, flour 9, milk 10) | pot 7, raw cake 8, bucket 9, 10 empty | tick 2161 |
+| Bake with the pot dropped from 7 and the raw cake in 8 | cake 7, tin 8, 1896 = 4, 10648 up one | ticks 1995, 2201 |
+| Bake with a full pack | refused, "You don't have enough inventory space." (ours), nothing lost | not recorded |
+
+Unit-tested only: a wrong flour answer brings back the area track (tick 1705); a quiz won after its raw ingredient was dropped enchants nothing; a new quiz starts its count from 0.

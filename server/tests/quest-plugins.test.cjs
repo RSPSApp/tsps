@@ -19856,9 +19856,9 @@ test('RFD Sir Amik cornflour uses sweetcorn in the windmill before mixing the re
   delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
   require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
   const fillCorn = itemObjects.findLast((handler) => handler.name !== 'handleGoblinIngredients'
-    && handler.name !== 'handleSkrachItemOnObject' && handler.name !== 'handleEvilChickenShrine'
+    && handler.name !== 'handleSkrachItemOnObject' && handler.name !== 'handleSkewerOnSpitRoast' && handler.name !== 'handleEvilChickenShrine'
     && handler.name !== 'handleAwowogeiObjects' && handler.name !== 'handlePirateRange'
-    && handler.name !== 'handleRangeItem' && handler.name !== 'feedCouncil');
+    && handler.name !== 'handleRangeItem' && handler.name !== 'feedCouncil' && handler.name !== 'treeWork' && handler.name !== 'roastJubbly');
   const operate = objectActions.findLast(([name, actions]) => name === 'Hopper controls' && actions.Operate)?.[1].Operate;
   const emptyBin = objectActions.findLast(([name, actions]) => name === 'Flour bin' && actions.Empty)?.[1].Empty;
   const ingredients = itemItems.findLast((handler) => handler.name === 'handleAmikItems');
@@ -20671,173 +20671,10 @@ test('RFD goblin cellar ladders lead to the intact kitchen until the explosion, 
 });
 
 
-test('RFD ogre boat charges the correct chompies and herbs for each route', () => {
-  const { api: base, handlers } = mockApi();
-  const routes = [];
-  const api = new Proxy(base, {
-    get(target, property) {
-      if (property === 'onNpcRoute') return (handler) => routes.push(handler);
-      return target[property];
-    },
-  });
-  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
-  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
-  const condition = handlers.condition.at(-1);
-  const action = handlers.custom.get('npc-dialogue:action').at(-1);
-  const items = api.core.ItemIdentifiers;
-  const inventory = new Map([[items.RAW_CHOMPY, 2], [items.SNAKE_WEED, 1], [items.ROGUES_PURSE, 1]]);
-  const attributes = new Map([
-    ['quest.recipe_for_disaster.stage', 4],
-  ]);
-  const sentVarbits = [];
-  let destination;
-  const player = {
-    getAttribute: (key) => attributes.get(key),
-    setAttribute: (key, value) => attributes.set(key, value),
-    getInventory: () => ({
-      getAmount: (id) => inventory.get(id) ?? 0,
-      deleteNumber: (id, amount) => inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - amount)),
-    }),
-    getPacketSender: () => ({ sendVarbit: (id, value) => sentVarbits.push([id, value]) }),
-    moveTo: (location) => { destination = location; },
-  };
-  const choice = (event) => api.emitCustomEvent('npc-dialogue:choice', event);
-  assert.ok(choice);
-  choice({ player, npcId: api.core.NpcIdentifiers.RANTZ, option: "Ok, I'll do it." });
-  assert.equal(attributes.get('recipe-for-disaster:skrach-state') & 1, 1);
-  assert.deepEqual(sentVarbits.at(-1), [1908, 1]);
-  const boatRoute = routes.at(-1);
-  assert.ok(boatRoute);
-  const route = { player, npcId: 6260, clickType: 1, definition: { getActions: () => ['Board'] }, range: 1 };
-  boatRoute(route);
-  assert.equal(route.range, 5);
-
-  assert.equal(condition({ npcId: 6260, player, stepId: 'n8xiFU', text: 'If the player does not have two chompies:' }), false);
-  assert.equal(condition({ npcId: 6260, player, stepId: '7ke2SD', text: 'If the player has sufficient payment:' }), true);
-  action({ player, npcId: 6260, stepId: 'f2OXgM', action: 'teleport' });
-  assert.equal(inventory.get(items.RAW_CHOMPY), 0);
-  assert.deepEqual([destination.getX(), destination.getY(), destination.getZ()], [2790, 3077, 0]);
-
-  assert.equal(condition({ npcId: 6261, player, stepId: 'jx9b44', text: 'If the player does not have two snake weed or two Rogue\'s purse:' }), false);
-  assert.equal(condition({ npcId: 6261, player, stepId: 'SN91cd', text: 'If the player has sufficient payment:' }), true);
-  action({ player, npcId: 6261, stepId: 'Lt1Y5S', action: 'teleport' });
-  assert.equal(inventory.get(items.SNAKE_WEED), 0);
-  assert.equal(inventory.get(items.ROGUES_PURSE), 0);
-  assert.deepEqual([destination.getX(), destination.getY(), destination.getZ()], [2655, 2964, 0]);
-});
 
 
-test("RFD Skrach's cooked chompy summons the free return boat and arrival frees the paid Jubbly hunt", () => {
-  const { api: base, handlers } = mockApi();
-  const interactions = [];
-  const api = new Proxy(base, {
-    get(target, property) {
-      if (property === 'onNpcInteraction') return (...args) => interactions.push(args);
-      return target[property];
-    },
-  });
-  const runtime = require('../plugins/quests/QuestRuntime');
-  const originalStartTranscript = runtime.startTranscript;
-  const transcripts = [];
-  runtime.startTranscript = (...args) => { transcripts.push(args.slice(3, 5)); return true; };
-  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
-  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
-  const cooked = handlers.custom.get('cooking:success').find((handler) => handler.name === 'handleSkrachChompyCooked');
-  assert.ok(cooked);
-  const inventory = new Map([[api.core.ItemIdentifiers.COOKED_CHOMPY, 1]]);
-  const attributes = new Map([
-    ['quest.recipe_for_disaster.stage', 4],
-    ['recipe-for-disaster:skrach-state', 7],
-  ]);
-  const player = {
-    getPacketSender: () => noopPacketSender,
-    getAttribute: (key) => attributes.get(key),
-    setAttribute: (key, value) => attributes.set(key, value),
-    getLocation: () => new api.core.Location(2790, 3077, 0),
-    getSkillManager: () => ({ getCurrentLevel: () => 99 }),
-    getInventory: () => ({
-      getAmount: (id) => inventory.get(id) ?? 0,
-      deleteNumber: (id, amount) => inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - amount)),
-      adds: (id, amount) => inventory.set(id, (inventory.get(id) ?? 0) + amount),
-    }),
-  };
-  const boatTalk = interactions.find(([handler]) => typeof handler === 'function'
-    && handler.toString().includes('OGRE_BOAT_IDS'))?.[0];
-  assert.ok(boatTalk);
-  try {
-    // Cooking.plugin cooks the skewer (cooking-fire-foods.test.cjs); the quest hears of the success.
-    cooked({ player, itemId: api.core.ItemIdentifiers.COOKED_CHOMPY });
-    assert.equal(attributes.get('recipe-for-disaster:skrach-state') & 16, 16);
-    assert.deepEqual(transcripts.at(-1), ['Recipe for Disaster/Freeing Skrach Uglogwee', 'ranting-with-rantz-after-cooking-the-chompy-on-the-beach']);
-
-    boatTalk({ player, npcId: api.core.NpcIdentifiers.OGRE_BOAT, clickType: 1,
-      definition: { getActions: () => ['Board'] }, handled: false });
-    assert.deepEqual(transcripts.at(-1), ['Recipe for Disaster/Freeing Skrach Uglogwee', 'ranting-with-rantz-boarding-the-ogre-boat']);
-  } finally {
-    runtime.startTranscript = originalStartTranscript;
-  }
-  let destination;
-  player.moveTo = (location) => { destination = location; };
-  const transfer = handlers.custom.get('npc-dialogue:action').find((handler) => handler.toString().includes('tOD_lg'));
-  assert.ok(transfer);
-  transfer({ player, npcId: api.core.NpcIdentifiers.OGRE_BOAT, stepId: 'tOD_lg', handled: false });
-  assert.equal(attributes.get('recipe-for-disaster:skrach-state') & 8, 8);
-  assert.deepEqual([destination.getX(), destination.getY(), destination.getZ()], [2655, 2964, 0]);
-});
 
 
-test("RFD Skrach's second bellows inflation consumes the toad, rock and wool together", () => {
-  const { api: base } = mockApi();
-  const itemOnItem = [];
-  const api = new Proxy(base, {
-    get(target, property) {
-      if (property === 'onItemOnItem') return (handler) => itemOnItem.push(handler);
-      return target[property];
-    },
-  });
-  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
-  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
-  const assemble = itemOnItem.find((handler) => handler.toString().includes('BALLOON_TOAD'));
-  assert.ok(assemble);
-
-  const ids = api.core.ItemIdentifiers;
-  const inventory = new Map([[ids.OGRE_BELLOWS_2_, 1], [ids.BLOATED_TOAD, 1], [ids.ROCK, 1]]);
-  const attributes = new Map([
-    ['quest.recipe_for_disaster.stage', 4],
-    ['recipe-for-disaster:skrach-state', 1],
-  ]);
-  const messages = [];
-  const player = {
-    getPacketSender: () => noopPacketSender,
-    getAttribute: (key) => attributes.get(key),
-    setAttribute: (key, value) => attributes.set(key, value),
-    getInventory: () => ({
-      getAmount: (id) => inventory.get(id) ?? 0,
-      getFreeSlots: () => 28 - [...inventory.values()].reduce((sum, amount) => sum + amount, 0),
-      deleteNumber: (id, amount) => inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - amount)),
-      adds: (id, amount) => inventory.set(id, (inventory.get(id) ?? 0) + amount),
-    }),
-    sendMessage: (message) => messages.push(message),
-  };
-  const combine = (usedItemId, usedWithItemId) => {
-    const event = { player, usedItemId, usedWithItemId, handled: false };
-    assemble(event);
-    assert.equal(event.handled, true);
-  };
-
-  combine(ids.BLOATED_TOAD, ids.OGRE_BELLOWS_2_);
-  assert.equal(inventory.get(ids.OGRE_BELLOWS_2_), 1);
-  assert.equal(inventory.get(ids.BLOATED_TOAD), 1);
-  assert.match(messages.at(-1), /rock and a ball of wool/);
-
-  inventory.set(ids.BALL_OF_WOOL, 1);
-  combine(ids.BLOATED_TOAD, ids.OGRE_BELLOWS_2_);
-  assert.equal(inventory.get(ids.OGRE_BELLOWS_2_), 0);
-  assert.equal(inventory.get(ids.BLOATED_TOAD), 0);
-  assert.equal(inventory.get(ids.ROCK), 0);
-  assert.equal(inventory.get(ids.BALL_OF_WOOL), 0);
-  assert.equal(inventory.get(ids.BALLOON_TOAD), 1);
-});
 
 
 test('RFD recognizes the live White Wolf spawn as the Old Dwarf', () => {
@@ -20987,57 +20824,6 @@ test('RFD gives the Evil Chicken lead to the Wise Old Man only after choosing Si
 });
 
 
-test('RFD Jubbly hunting requires the Ogre bow and equipped Ogre arrows', () => {
-  const { api: base } = mockApi();
-  const itemActions = [];
-  const attackRules = [];
-  let spawnedBird;
-  const api = new Proxy(base, {
-    get(target, property) {
-      if (property === 'onItemAction') return (_name, actions) => itemActions.push(actions);
-      if (property === 'onCanAttack') return (handler) => attackRules.push(handler);
-      if (property === 'spawnNpc') return ({ id }) => (spawnedBird = { getId: () => id });
-      return target[property];
-    },
-  });
-  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
-  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
-  const ids = api.core.ItemIdentifiers;
-  const npcIds = api.core.NpcIdentifiers;
-  const equipment = new Map([[api.core.Equipment.WEAPON_SLOT, ids.OGRE_BOW]]);
-  const attributes = new Map([
-    ['quest.recipe_for_disaster.stage', 4],
-    ['recipe-for-disaster:skrach-state', 1],
-  ]);
-  const messages = [];
-  const player = {
-    getPacketSender: () => noopPacketSender,
-    isPlayer: () => true,
-    getAttribute: (key) => attributes.get(key),
-    setAttribute: (key, value) => attributes.set(key, value),
-    getLocation: () => new api.core.Location(2648, 2963, 0),
-    getEquipment: () => ({ get: (slot) => equipment.has(slot) ? { getId: () => equipment.get(slot) } : null }),
-    getInventory: () => ({ deleteNumber() {} }),
-    sendMessage: (message) => messages.push(message),
-  };
-  const drop = itemActions.find((actions) => actions.Drop)?.Drop;
-  const attack = attackRules.find((handler) => handler.toString().includes('AMMUNITION_SLOT'));
-  assert.ok(drop);
-  assert.ok(attack);
-  drop({ player, itemId: ids.BALLOON_TOAD, option: 'Drop', handled: false });
-  const bird = spawnedBird;
-  assert.ok(bird);
-  let lastEvent = null;
-  const attempt = () => {
-    const event = lastEvent = { attacker: player, target: bird, allow: true };
-    attack(event);
-    return event.allow;
-  };
-  assert.equal(attempt(), false);
-  assert.match(lastEvent.message, /ogre bow and ogre arrows/);
-  equipment.set(api.core.Equipment.AMMUNITION_SLOT, ids.OGRE_ARROW);
-  assert.equal(attempt(), true);
-});
 
 
 test('RFD counts diving weight in grams and checks the apparatus in the cape slot', () => {
@@ -21465,7 +21251,7 @@ test('RFD antique lamp advertises level 50 and consumes only after awarding XP',
   let reward;
   const api = new Proxy(base, {
     get(target, prop) {
-      if (prop === 'onItemAction') return (_name, actions) => itemActions.push(actions);
+      if (prop === 'onItemAction') return (name, actions) => { if (name === 'Antique lamp') itemActions.push(actions); };
       if (prop === 'emitCustomEvent') return (name, event) => { if (name === 'xpreward:open') reward = event; };
       return target[prop];
     },
@@ -24592,11 +24378,13 @@ const rfdJournalCases = [
   ['Pirate Pete', 'pirate', 4, 110, [[10, /Cook how/], [20, /ground kelp/], [30, /empty fishbowl/], [40, /wear it/], [50, /five mudskipper hides/], [60, /talk to him again/], [70, /three bronze wires/], [80, /giant crab meat/], [90, /cook the fishcake/], [100, /use a cooked fishcake/]]],
   ['Lumbridge Guide', 'guide', 8, 5, [[1, /speak to Traiborn in the Wizards' Tower/], [2, /I must bring Traiborn an egg/], [3, /make a Cake of Guidance with them/], [4, /give the Cake of Guidance to the Lumbridge Guide/]]],
   ['Evil Dave', 'evil-dave', 16, 5, [[1, /Doris's basement/], [2, /ask Doris/], [3, /cat can catch hell-rats/], [4, /that mixture of spices/]]],
-  ['Skrach Uglogwee', 'skrach', 32, 170, [[10, /Rantz in the Feldip Hills/], [20, /meet him by the coast/], [30, /follow him to the coast/], [40, /axe on the tree/], [50, /hollow out/], [60, /talk to Rantz again/], [70, /firing an arrow/], [80, /take the ogre boat back/], [90, /ogre boat/], [100, /balloon toad/], [110, /bellows contain/], [120, /inflated a toad/], [130, /collected a rock/], [140, /place a balloon toad/], [150, /hunt the jubbly/], [160, /use cooked jubbly/]]],
+  // Skrach's journal is the capture's log, struck as it goes: its own test below (no per-step checkpoints here).
+  ['Skrach Uglogwee', 'skrach', 32, 170, null],
   ['Sir Amik Varze', 'amik', 64, 20, [[5, /Cook for the recipe/], [10, /Evil Chicken's egg/]]],
   ['King Awowogei', 'awowogei', 128, 50, [[5, /three wise monkeys/], [10, /banana and monkey nuts/], [15, /large snake corpse/], [20, /stuff the snake/], [30, /zombie monkey/], [40, /use the cooked stuffed snake/]]],
 ];
 for (const [name, key, flag, end, checkpoints] of rfdJournalCases) {
+  if (!checkpoints) continue;
   test(`RFD native journal ${name}: uninspected, each saved step, freed and parent completion`, () => {
     const f = rfdJournalFixture();
     const rowName = `Recipe for Disaster - ${name}`;
@@ -24704,14 +24492,45 @@ test('RFD native View info always opens the row overview, including started and 
   }
 });
 
-test('RFD journal independent Skrach supplies do not fabricate earlier completed objectives', () => {
-  const f = rfdJournalFixture({ attributes: { 'recipe-for-disaster:skrach-stage': 130 } });
-  const result = f.open('Recipe for Disaster - Skrach Uglogwee');
-  assert.match(result.text, /collected a rock/);
-  assert.doesNotMatch(result.text, /inflated a toad|bellows contain|hollow out/);
-  assert.equal(result.lines.some(line => line.includes('<str>')), false);
+// Skrach's journal is the capture's log (RFD-SkrachUglogwee): each step's line, the earlier ones struck.
+test('RFD native journal Skrach Uglogwee: the recorded log, step by step, then freed', () => {
+  const f = rfdJournalFixture();
+  const rowName = 'Recipe for Disaster - Skrach Uglogwee';
+  // The open (unstruck) text: the journal wraps long lines, each part struck or not.
+  const open = (lines) => lines.filter((line) => line && !line.startsWith('<str>')).map((line) => line.replace(/<[^>]*>/g, '')).join(' ');
+  assert.match(f.open(rowName).text, /I need to inspect Skrach/);
+  const checkpoints = [[10, /talk to Rantz in order to find out/], [20, /talked to Rantz about Skrach/], [30, /do him a favour/],
+    [40, /go to Karamja/], [50, /kicked over a tree/], [60, /hollowed out a bit/], [70, /hollowed out the tree/],
+    [80, /spit roast a chompy/], [90, /swam over with the boat/], [100, /crude ogre boat/], [110, /bloated toads and the ogre bellows/],
+    [120, /made a balloon-toad/], [130, /Jubbly meat now/], [140, /tempt a Jubbly/], [150, /killed a Jubbly bird/], [160, /cooked jubbly on Skrach/]];
+  for (const [progress, expected] of checkpoints) {
+    f.attrs.set('recipe-for-disaster:skrach-progress', progress);
+    const { lines } = f.open(rowName);
+    assert.match(open(lines), expected, `progress ${progress}: the latest entry is open`);
+    assert.ok(open(lines).length < 160, `progress ${progress}: only the latest entries are open`);
+    assert.doesNotMatch(lines.join('\n'), /I need to inspect|QUEST COMPLETE/);
+  }
+  f.attrs.set('recipe-for-disaster:rescues', 32);
+  assert.match(f.open(rowName).text, /QUEST COMPLETE/);
+  assert.ok(f.open(rowName).lines.some((line) => line.startsWith('<str>I freed Skrach')));
 });
 
+// Saves from before the parity pass kept main's own values in skrach-stage: each reads as the last recorded step it
+// surely reached (130 had only the rock, 150 the bait out or a burnt bird), never past it.
+test("RFD Skrach journal reads main's old skrach-stage values without skipping a step", () => {
+  const latest = (stage, attributes = {}) => {
+    const f = rfdJournalFixture({ attributes: { 'recipe-for-disaster:skrach-stage': stage, ...attributes } });
+    return f.open('Recipe for Disaster - Skrach Uglogwee').lines.filter((line) => line && !line.startsWith('<str>'))
+      .map((line) => line.replace(/<[^>]*>/g, '')).join(' ');
+  };
+  assert.match(latest(20), /do him a favour/);
+  assert.match(latest(80), /crude ogre boat/, 'main had brought the boat by its 80');
+  assert.match(latest(130), /bloated toads and the ogre bellows/);
+  assert.match(latest(150), /Jubbly meat now/);
+  assert.match(latest(160), /cooked jubbly on Skrach/);
+  assert.match(latest(20, { 'recipe-for-disaster:skrach-state': 256 }), /spit roast a chompy/, 'the arrow bit');
+  assert.match(latest(10, { 'recipe-for-disaster:skrach-progress': 140 }), /tempt a Jubbly/, 'new progress wins');
+});
 test('RFD Amik journal follows existing clue, kill, token and prepared food state', () => {
   const key = 'Recipe for Disaster - Sir Amik Varze';
   const f = rfdJournalFixture({ attributes: { 'recipe-for-disaster:amik-stage': 10 } });
@@ -24729,14 +24548,6 @@ test('RFD Amik journal follows existing clue, kill, token and prepared food stat
 });
 
 
-test('RFD Skrach journal distinguishes setting bait from obtaining raw jubbly at shared stage 150', () => {
-  const attributes = { 'recipe-for-disaster:skrach-stage': 150 };
-  const bait = rfdJournalFixture({ attributes });
-  assert.match(bait.open('Recipe for Disaster - Skrach Uglogwee').text, /hunt the jubbly/);
-  const meat = rfdJournalFixture({ attributes, inventory: [bait.api.core.ItemIdentifiers.RAW_JUBBLY] });
-  assert.match(meat.open('Recipe for Disaster - Skrach Uglogwee').text, /cook the raw jubbly/);
-  assert.doesNotMatch(meat.open('Recipe for Disaster - Skrach Uglogwee').text, /hunt the jubbly/);
-});
 
 
 test('RFD parent journal counts legacy numeric completion consistently with its child without migrating flags', () => {

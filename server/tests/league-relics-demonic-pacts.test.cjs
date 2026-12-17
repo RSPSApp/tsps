@@ -2230,14 +2230,15 @@ test("Evil Eye and Bank Heist: Mor Ul Rek's inner city is struck through and ref
     withLeague({}, () => {
       custom["quest:is-complete"] = [(query) => { query.complete = true; }];
       const heist = character("gate-heist", "league", BANK_HEIST);
-      click(heist, I.BANKERS_BRIEFCASE, "Teleport");
+      const heistKaramja = HEIST_DATA.demonicPacts.areas.findIndex((entry) => entry.name === "Karamja");
+      click(heist, I.BANKERS_BRIEFCASE, "Teleport", { subOp: heistKaramja });
       const labels = menuOf(heist).labels;
       assert.ok(labels.includes("<str>Mor Ul Rek</str>"), "struck without a Jad kill (3270, 3275, 3276)");
       assert.ok(labels.includes("Tzhaar City"), "the outer city's bank stays open");
       pick(heist, "Mor Ul Rek");
       assert.equal(heist.sent.messages.at(-1), gate);
       jadKills.set("gate-heist", 1);
-      click(heist, I.BANKERS_BRIEFCASE, "Teleport");
+      click(heist, I.BANKERS_BRIEFCASE, "Teleport", { subOp: heistKaramja });
       assert.ok(menuOf(heist).labels.includes("Mor Ul Rek"), "open once completed, with no cape (3276)");
       pick(heist, "Mor Ul Rek");
       assert.ok(ticksTo(heist, bank) > 0, "the inner city's bank");
@@ -3444,9 +3445,11 @@ test("Gauntlet carried Flask of Fervour: selected relic retains one flask, reset
 const HEIST_DATA = require("../plugins/modes/data/league-bank-heist.json");
 const pack = ({ x, y, z = 0 }) => ((z << 28) | (x << 14) | y) >>> 0;
 
-test("Bank Heist: live's menu, its 113 banks in live's order, an area not unlocked or a quest not done struck through; a pick teleports and sends the varp", () => {
-  const who = cases(BANK_HEIST);
-  const player = who.relic;
+/** Raging Echoes' Bank Heist (tier 3, its second relic), whose menu is live's single list. */
+const BANK_HEIST_RAGING_ECHOES = { 2: 2 };
+
+test("Bank Heist (Raging Echoes): live's menu, its 113 banks in live's order, an area not unlocked or a quest not done struck through; a pick teleports and sends the varp", () => {
+  const player = character("heist-echoes", "league", BANK_HEIST_RAGING_ECHOES, 5);
   const catherby = (x, y) => x >= 2780 && x <= 2840 && y >= 3400 && y <= 3470;
   withLeague({ unlocked: ["misthalin"], areaAt: (x, y) => (catherby(x, y) ? "kandarin" : "misthalin") }, () => {
     custom["quest:is-complete"] = [(query) => { query.complete = query.name !== "Contact!"; }];
@@ -3472,7 +3475,76 @@ test("Bank Heist: live's menu, its 113 banks in live's order, an area not unlock
     assert.equal(click(player, I.BANKERS_BRIEFCASE, "Last-destination").handled, true);
     assert.ok(ticksTo(player, edgeville) > 0, "Last-destination goes back");
   });
-  for (const other of others(who)) assert.equal(click(other, I.BANKERS_BRIEFCASE, "Teleport").handled, false);
+});
+
+test("Bank Heist (Demonic Pacts): the briefcase's area submenu is the data's regions; Misthalin's banks are not listed, every other bank once, each in the area of its tile", () => {
+  require("../plugins/modes/leagueareas/Common.LeagueAreaUnlocks").init({ core });
+  const { areaAt } = require("../plugins/modes/leagueareas/Regions.LeagueAreaUnlocks");
+  const { areas } = HEIST_DATA.demonicPacts;
+  const subops = core.CacheDefinitions.getItem(I.BANKERS_BRIEFCASE).subops[0].filter((entry) => entry !== null);
+  assert.deepEqual(areas.map((entry) => entry.name), subops, "the cache's submenu, in its order");
+  const listed = areas.flatMap((entry) => entry.banks);
+  assert.equal(new Set(listed).size, listed.length, "no bank twice");
+  const MISTHALIN = 1;
+  const left = HEIST_DATA.destinations.filter((bank) => !listed.includes(bank.name));
+  assert.deepEqual(left.filter((bank) => areaAt(DP, bank.x, bank.y) !== MISTHALIN).map((bank) => bank.name), [], "only Misthalin's are left out");
+  assert.equal(left.length, 13);
+  const elsewhere = areas.flatMap((entry) => entry.banks.map((name) => HEIST_DATA.destinations.find((bank) => bank.name === name))
+    .filter((bank) => areaAt(DP, bank.x, bank.y) !== entry.area).map((bank) => bank.name));
+  assert.deepEqual(elsewhere, ["Zanaris"], "Zanaris is open from everywhere (ours: under Varlamore)");
+  // Within a region, live's order (234/3278).
+  for (const entry of areas) {
+    const order = entry.banks.map((name) => HEIST_DATA.destinations.findIndex((bank) => bank.name === name));
+    assert.deepEqual(order, [...order].sort((a, b) => a - b), entry.name);
+  }
+});
+
+test("Bank Heist (Demonic Pacts): Teleport lists the regions, a region its banks; a pick plays the relic's own cast (rsprox.net 1104) and sends the varp; Last-destination goes back", (t) => {
+  const who = cases(BANK_HEIST);
+  const player = who.relic;
+  const mapAnims = [];
+  t.mock.method(core.World, "sendLocalGraphics", (id, at) => mapAnims.push([id, at.getX(), at.getY()]));
+  withLeague({ unlocked: [21, 2] }, () => {
+    custom["quest:is-complete"] = [(query) => { query.complete = true; }];
+    assert.equal(click(player, I.BANKERS_BRIEFCASE, "Teleport").handled, true);
+    assert.deepEqual(menuOf(player), {
+      title: "Select a region",
+      labels: ["<str>Asgarnia</str>", "<str>Kharidian Desert</str>", "<str>Fremennik Province</str>", "<str>Kandarin</str>", "Karamja",
+        "<str>Great Kourend</str>", "<str>Morytania</str>", "<str>Tirannwn</str>", "Varlamore", "<str>Wilderness</str>"],
+      numbered: 1,
+    }, "an area not unlocked struck through");
+    pick(player, "Varlamore");
+    const varlamore = HEIST_DATA.demonicPacts.areas.find((entry) => entry.name === "Varlamore");
+    assert.deepEqual(menuOf(player), { title: "Bank Heist teleports - Varlamore", labels: [...varlamore.banks.map((name) => (name === "Alchemy Guild" ? "<str>Alchemy Guild</str>" : name)), "Back"], numbered: 1 }, "Alchemy Guild struck: 70 Herblore");
+    assert.ok(!menuOf(player).labels.includes("Edgeville"));
+    pick(player, "Back");
+    assert.equal(menuOf(player).title, "Select a region");
+    pick(player, "Asgarnia");
+    assert.equal(player.sent.messages.at(-1), Common.message("areaLocked"));
+
+    // Worn or carried, the submenu goes straight to a region.
+    const karamja = HEIST_DATA.demonicPacts.areas.findIndex((entry) => entry.name === "Karamja");
+    click(player, I.BANKERS_BRIEFCASE, "Teleport", { subOp: karamja });
+    assert.equal(menuOf(player).title, "Bank Heist teleports - Karamja");
+    click(player, I.BANKERS_BRIEFCASE, "Teleport", { subOp: karamja, worn: true });
+    assert.equal(menuOf(player).title, "Bank Heist teleports - Karamja");
+
+    click(player, I.BANKERS_BRIEFCASE, "Teleport", { subOp: HEIST_DATA.demonicPacts.areas.indexOf(varlamore) });
+    const from = player.getLocation().clone();
+    pick(player, "Aldarin");
+    const aldarin = HEIST_DATA.destinations.find((bank) => bank.name === "Aldarin");
+    assert.equal(player.sent.configs.get(core.CacheDefinitions.getVarpId("league_bank_heist_last_destination")), pack(aldarin), "the tile, as live packs it");
+    core.TaskManager.process();
+    core.TaskManager.process();
+    assert.equal(player.getAnimation()?.getId(), core.CacheDefinitions.getSeqId("bank_heist01"), "the relic's own animation");
+    assert.deepEqual(mapAnims, [[core.CacheDefinitions.getSpotanimId("leagues_6_bank_heist"), from.getX(), from.getY()]], "the map_anim on the caster's tile");
+    const landed = ticksTo(player, aldarin);
+    assert.ok(landed > 0 && landed <= 4, `the move four ticks after the cast (${landed})`);
+    relocate(player, new Location(3200, 3200, 0));
+    assert.equal(click(player, I.BANKERS_BRIEFCASE, "Last-destination").handled, true);
+    assert.ok(ticksTo(player, aldarin) > 0, "Last-destination goes back");
+  });
+  for (const other of [who.without, who.main]) assert.equal(click(other, I.BANKERS_BRIEFCASE, "Teleport").handled, false);
 });
 
 test("Bank Heist: Cam Torum's bank is on the city's plane (#7169)", () => {
@@ -3580,8 +3652,7 @@ test("Fairy's Flight completes Tree Gnome Village for Reloaded, Raging Echoes an
 });
 
 test("Bank Heist: a guild's levels (current, as its door counts them), the Cooks' Guild bank's diary and Alchemy Guild's Herblore strike it, as live does", () => {
-  const who = cases(BANK_HEIST);
-  const player = who.relic;
+  const player = character("heist-guilds", "league", BANK_HEIST_RAGING_ECHOES, 5);
   const skills = player.getSkillManager();
   const set = (levels) => { for (const [skill, value] of Object.entries(levels)) skills.setCurrentLevel(Skill[skill.toUpperCase()], value, false); };
   const struck = () => {
@@ -3610,6 +3681,18 @@ test("Bank Heist: a guild's levels (current, as its door counts them), the Cooks
       assert.ok(struck().has("Cook's Guild"), "85 Cooking without the diary (3278)");
       hardVarrock = true;
       assert.ok(!struck().has("Cook's Guild"), "the hard Varrock Diary");
+
+      // Demonic Pacts' regions strike and refuse them the same way.
+      const dp = character("heist-guilds-dp", "league", BANK_HEIST);
+      const kourend = HEIST_DATA.demonicPacts.areas.findIndex((entry) => entry.name === "Kourend");
+      dp.getSkillManager().setCurrentLevel(Skill.FARMING, 44, false);
+      click(dp, I.BANKERS_BRIEFCASE, "Teleport", { subOp: kourend });
+      assert.ok(menuOf(dp).labels.includes("<str>Farming Guild</str>"), "struck below its line");
+      pick(dp, "Farming Guild");
+      assert.equal(dp.sent.messages.at(-1), "You don't meet the requirements to teleport there.");
+      dp.getSkillManager().setCurrentLevel(Skill.FARMING, 45, false);
+      click(dp, I.BANKERS_BRIEFCASE, "Teleport", { subOp: kourend });
+      assert.ok(menuOf(dp).labels.includes("Farming Guild"), "open at it");
     } finally {
       custom["diary:is-complete"] = saved;
     }

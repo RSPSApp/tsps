@@ -40,9 +40,24 @@ const SCENARIOS = {
     humans: [{ at: [3096, 3662], setup: HUMAN_MELEE, fights: true }],
   },
   halberd_to_ags: {
-    seed: 7, ticks: 45,
+    seed: 53, ticks: 45,
     bots: [{ at: [3100, 3800], params: { profile: "veteran", kit: "dhalberd_venge_ags", hotspot: "roaming" } }],
     humans: [{ at: [3102, 3802], setup: HUMAN_STRONG, fights: true }],
+  },
+  ancient_staff: {
+    seed: 7, ticks: 24,
+    bots: [{ at: [3100, 3800], params: { profile: "standard", kit: "nh_pure", hotspot: "roaming" } }],
+    humans: [{ at: [3102, 3802], setup: { skills: { ...HUMAN_STRONG.skills, defence: 1, attack: 60 }, equipment: ["Dragon scimitar"] }, fights: true }],
+  },
+  step_away: {
+    seed: 7, ticks: 32,
+    bots: [{ at: [3100, 3800], params: { profile: "standard", kit: "main_whip", hotspot: "roaming", fightsPerHour: 0 } }],
+    humans: [{ at: [3100, 3799], setup: { ...HUMAN_STRONG, equipment: ["Abyssal whip"] }, fights: false }],
+  },
+  frozen_click: {
+    seed: 7, ticks: 32,
+    bots: [{ at: [3100, 3800], params: { profile: "standard", kit: "main_whip", hotspot: "roaming", fightsPerHour: 0 } }],
+    humans: [{ at: [3100, 3799], setup: { ...HUMAN_STRONG, equipment: ["Abyssal whip"] }, fights: false }],
   },
   deep_wild_nh: {
     seed: 23, ticks: 300,
@@ -253,11 +268,28 @@ async function play(name) {
     .filter(({ d }) => d <= 12)
     .sort((a, b) => a.d - b.d)[0]?.bot ?? null;
 
+  let client;
+  if (name === "step_away" || name === "frozen_click") {
+    pvpRuntime().statesByName.get(usernames[0]).roaming.nextWalkAt = Infinity;
+    const human = humans[0].player;
+    human.setAutoRetaliate(false);
+    // Attach the input queue while keeping the opponent human during combat.
+    human.setPlayerBot(true);
+    core.attachBotInput(human);
+    human.setPlayerBot(false);
+    const { PlayerSDK } = req("plugins/player-sdk/Sdk.PlayerSdk");
+    client = new PlayerSDK({ core, username: human.getUsername(), owner: human });
+  }
   for (let tick = 0; tick < scenario.ticks; tick++) {
     for (const { player, fights } of humans) {
       if (!fights || player.getHitpoints() <= 0 || player.getCombat().getTarget()) continue;
       const foe = player.getCombat().getAttacker?.() ?? nearestBot(player);
       if (foe) player.getCombat().attack(foe);
+    }
+    if (client && tick === 2) client.write.interactPlayer(bots[0].getIndex(), "Attack");
+    if (client && tick === 4) {
+      if (name === "frozen_click") humans[0].player.getTimers().registers(core.TimerKey.FREEZE, 25);
+      client.write.walk(3100, 3798);
     }
     step();
     await new Promise((resolve) => setImmediate(resolve));

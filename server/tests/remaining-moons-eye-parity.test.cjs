@@ -1543,10 +1543,16 @@ test('Perilous Moons tunnel gates use the expected destinations and leave the no
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1355, 9538, 0]);
   const messageCount = told();
   h.tick(5);
-  h.object(p, O.ENTRANCE_15, { x: 1356, y: 9536, z: 0 }, 1, ['Pass-through']);
+  h.object(p, O.ENTRANCE_15, { x: 1354, y: 9536, z: 0 }, 1, ['Pass-through']);
   h.tick(1);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1512, 9563, 0]);
   assert.equal(told(), messageCount + 1);
+  h.tick(5);
+  p.moveTo(new core.Location(1355, 9538, 0));
+  h.object(p, O.ENTRANCE_15, { x: 1356, y: 9536, z: 0 }, 1, ['Pass-through']);
+  h.tick(1);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1512, 9563, 0]);
+  assert.equal(told(), messageCount + 2);
   h.tick(5);
   p.moveTo(new core.Location(1510, 9582, 0));
   h.object(p, O.ENTRANCE_17, { x: 1493, y: 9579, z: 0 }, 1, ['Pass-through']);
@@ -1594,6 +1600,7 @@ test('cache placements prove Perilous tunnel gates are real Pass-through objects
   const { RegionManager } = require('../dist/game/collision/RegionManager');
   RegionManager.init();
   for (const [id, x, y, z, lx, ly, lz] of [
+    [core.ObjectIdentifiers.ENTRANCE_15, 1354, 9536, 0, 1512, 9563, 0],
     [core.ObjectIdentifiers.ENTRANCE_15, 1356, 9536, 0, 1512, 9563, 0],
     [core.ObjectIdentifiers.ENTRANCE_17, 1527, 9670, 0, 1513, 9596, 0],
     [core.ObjectIdentifiers.ENTRANCE_17, 1512, 9560, 0, 1355, 9538, 0],

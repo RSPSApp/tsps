@@ -1,6 +1,6 @@
 "use strict";
 
-// The account changes every tool shares: the agent MCP's run_plan setup (a plan's player setup), the staff ::commands, a bot
+// The account changes every tool shares: the agent MCP's bot_plan op run setup (a plan's player setup), the staff ::commands, a bot
 // script's sdk.admin, scenario tests and bot deployments all change a player through these, and
 // the account setup format (Setup.AccountSetup.js) is these in one checked object.
 //
@@ -214,6 +214,7 @@ function setQuestStage(player, quest, stage) {
 
 function setSpellbook(player, book) {
   player.setSpellbook(book);
+  player.getPacketSender().sendTabInterface(6, book.getInterfaceId());
 }
 
 function setHitpoints(player, value) {

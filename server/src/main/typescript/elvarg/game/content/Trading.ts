@@ -12,7 +12,7 @@ import { Task } from "../task/Task";
 import { TaskManager } from "../task/TaskManager";
 import { Misc } from "../../util/Misc";
 import { PluginManager } from "../../plugins/PluginManager";
-import { ChatType, encodeChatMessage, encodeTradeClose, encodeTradeOpen, encodeTradeRequest, encodeTradeUpdate, TradePartyView } from "../../net/protocol/ClientProtocol";
+import { ChatType, encodeTradeClose, encodeTradeOpen, encodeTradeRequest, encodeTradeUpdate, TradePartyView } from "../../net/protocol/ClientProtocol";
 
 const ATTR_SKIP_PERSISTENCE = "bot-skip-persistence";
 
@@ -185,15 +185,11 @@ export class Trading {
                 t_.getTrading().initiateTrade();
             } else {
                 // The client shows "<name> wishes to trade with you." and makes it clickable.
-                t_.getSession().sendClientPacket(encodeChatMessage(
-                    "trade", "wishes to trade with you.", this.player.getDisplayName(), "",
-                    this.player.getIndex(), Trading.TRADE_REQUEST_CHAT_TYPE,
-                ));
+                // Through the sender (the same frame), so what records the client's chat (the player SDK's mirror) sees it too.
+                t_.getPacketSender().sendRequestMessage(
+                    Trading.TRADE_REQUEST_CHAT_TYPE, "wishes to trade with you.", this.player.getDisplayName(), this.player.getIndex(),
+                );
                 t_.getSession().sendClientPacket(encodeTradeRequest(this.player.getIndex(), this.player.getDisplayName()));
-                if (t_.isPlayerBot && t_.isPlayerBot()) {
-                    // Player Bots: Automatically accept any trade request
-                    (t_ as any).getTradingInteraction?.().acceptTradeRequest?.(this.player);
-                }
             }
             this.request_delay.start(2);
         } else {
@@ -222,9 +218,6 @@ export class Trading {
         this.sendText(true);
         sender.sendInterfaceScript(Trading.OWN_OFFER_PRICES_SCRIPT, Trading.offerPrices(this.container))
             .sendInterfaceScript(Trading.OTHER_OFFER_PRICES_SCRIPT, Trading.offerPrices(this.interact.getTrading().getContainer()));
-        if (this.player.isPlayerBot && this.player.isPlayerBot()) {
-            (this.player as any).getTradingInteraction?.().addItemsToTrade?.(this.container, this.interact);
-        }
     }
 
     /**
@@ -299,10 +292,6 @@ export class Trading {
             if (this.state == TradeState.ACCEPTED_TRADE_SCREEN && t_state == TradeState.ACCEPTED_TRADE_SCREEN) {
                 this.player.getTrading().confirmScreen();
                 interact_.getTrading().confirmScreen();
-            } else {
-                if (interact_.isPlayerBot && interact_.isPlayerBot()) {
-                    (interact_ as any).getTradingInteraction?.().acceptTrade?.();
-                }
             }
         } else if (this.state === TradeState.CONFIRM_SCREEN) {
             // Both are in the same state. Do the second-stage accept.
@@ -345,9 +334,6 @@ export class Trading {
                     received: givingItems,
                     given: receivingItems,
                 });
-                if (this.player.isPlayerBot && this.player.isPlayerBot() && receivingItems.length > 0) {
-                    (this.player as any).getTradingInteraction?.().receivedItems?.(receivingItems, interact_);
-                }
                 // Reset attributes for both players...
                 this.resetAttributes();
                 interact_.getTrading().resetAttributes();
@@ -362,17 +348,12 @@ export class Trading {
                 this.player.getPacketSender().sendTypedMessage(ChatType.TRADE, Trading.ACCEPTED_MESSAGE);
                 interact_.getPacketSender().sendTypedMessage(ChatType.TRADE, Trading.ACCEPTED_MESSAGE);
             }
-        } else {
-            if (interact_.isPlayerBot && interact_.isPlayerBot()) {
-                (interact_ as any).getTradingInteraction?.().acceptTrade?.();
-            }
         }
         this.button_delay.start(1);
     }
 
     private acceptDelayEnabled(): boolean {
-        return !this.player.isPlayerBot?.()
-            && this.player.getPacketSender().getVarbit(Trading.ACCEPT_DELAY_SETTING_VARBIT) === 1;
+        return this.player.getPacketSender().getVarbit(Trading.ACCEPT_DELAY_SETTING_VARBIT) === 1;
     }
 
     private acceptDelayRemaining(): number {
@@ -395,7 +376,6 @@ export class Trading {
     }
 
     private startAcceptCountdown(): void {
-        if (this.player.isPlayerBot?.()) return;
         this.updateAcceptCountdown();
         if (this.acceptDelayTask?.isRunning()) return;
         const trade = this;

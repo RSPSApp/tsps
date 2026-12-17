@@ -1284,18 +1284,80 @@ module.exports = function registerShadesOfMorttonQuest(api) {
       ItemIdentifiers.FLAMTAER_BRACELET;
   }
 
-  /** One bracelet charge per build; Wiki: it disappears after 80. */
+  function braceletCharges(player) {
+    const saved = Number(player.getAttribute(BRACELET_CHARGES_ATTRIBUTE));
+    return Number.isInteger(saved) && saved > 0 && saved <= FLAMTAER_BRACELET_CHARGES ? saved : FLAMTAER_BRACELET_CHARGES;
+  }
+
+  /**
+   * One bracelet charge per build; Wiki: it disappears after 80. Capture 1846 words every build:
+   * spam down to 2 left, then a red game message for the last charge and the crumble.
+   */
   function useBraceletCharge(player) {
-    const left = (Number(player.getAttribute(BRACELET_CHARGES_ATTRIBUTE)) || FLAMTAER_BRACELET_CHARGES) - 1;
-    if (left > 0) {
+    const left = braceletCharges(player) - 1;
+    const prefix = "Your Flamtaer bracelet helps you build the temple quicker.";
+    if (left > 1) {
       player.setAttribute(BRACELET_CHARGES_ATTRIBUTE, left);
+      player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, `${prefix} It has ${left} charges left.`);
+      return;
+    }
+    if (left === 1) {
+      player.setAttribute(BRACELET_CHARGES_ATTRIBUTE, left);
+      player.sendMessage(`${prefix} <col=ff0000>It has 1 charge left.</col>`);
       return;
     }
     player.setAttribute(BRACELET_CHARGES_ATTRIBUTE, FLAMTAER_BRACELET_CHARGES);
     const equipment = player.getEquipment();
     equipment.set?.(Equipment.HANDS_SLOT, new api.core.Item(-1));
     equipment.refreshItems?.();
-    player.sendMessage("Your Flamtaer bracelet crumbles to dust.");
+    player.sendMessage(`${prefix} <col=ff0000>It then crumbles to dust.</col>`);
+  }
+
+  /** Check, carried or worn: capture 1846's line, lower-case name included. */
+  function checkBracelet({ player, item }) {
+    if (item?.getId?.() !== ItemIdentifiers.FLAMTAER_BRACELET) return false;
+    const left = braceletCharges(player);
+    player.sendMessage(`Your flamtaer bracelet has ${left} charge${left === 1 ? "" : "s"} left.`);
+  }
+
+  function showBraceletStatement(player, text) {
+    const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new ItemStatementDialogue(0, ItemIdentifiers.FLAMTAER_BRACELET, text),
+    ));
+  }
+
+  /** Confirmed Break: the bracelet is looked up again, since the menu may have stayed open. */
+  function shatterBracelet(player, bracelet) {
+    const inventory = player.getInventory();
+    const slot = inventory.getItems().indexOf(bracelet);
+    if (slot < 0 || inventory.getItems()[slot]?.getId?.() !== ItemIdentifiers.FLAMTAER_BRACELET) return;
+    inventory.deleteAtSlot(slot, 1);
+    player.setAttribute(BRACELET_CHARGES_ATTRIBUTE, FLAMTAER_BRACELET_CHARGES);
+    showBraceletStatement(player,
+      `The bracelet shatters. Your next flamtaer bracelet will start afresh from ${FLAMTAER_BRACELET_CHARGES} charges.`);
+  }
+
+  /**
+   * Inventory Break (Wiki options): a full bracelet is refused; a used one asks, then shatters. No
+   * recording has it: the flow is the recorded ring of recoil's (1001536) and amulet of chemistry's (4211).
+   */
+  function breakBracelet({ player, item, interfaceId }) {
+    if (item?.getId?.() !== ItemIdentifiers.FLAMTAER_BRACELET || interfaceId === Equipment.INVENTORY_INTERFACE_ID) return false;
+    const left = braceletCharges(player);
+    if (left >= FLAMTAER_BRACELET_CHARGES) {
+      showBraceletStatement(player, "The bracelet is fully charged. There would be no point in breaking it.");
+      return;
+    }
+    const { DialogueChainBuilder, OptionDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new OptionDialogue(0, {
+        executeOption(option) {
+          player.getPacketSender().sendInterfaceRemoval();
+          if (Number(option) === 1) shatterBracelet(player, item);
+        },
+      }, "Break the bracelet.", "Cancel.").setTitle(`Status: ${left} charge${left === 1 ? "" : "s"} left.`),
+    ));
   }
 
   function materialAmount(player, itemId) {
@@ -1661,6 +1723,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onItemAction(handleItemAction);
+  api.onItemAction("Flamtaer bracelet", { Check: checkBracelet, Break: breakBracelet });
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemOnObject(handleItemOnObject, { noted: false });

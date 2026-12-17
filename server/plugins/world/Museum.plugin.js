@@ -63,6 +63,8 @@ const WRONG_CASE_ANIMATION = 575;
 // rsprox 1723, 1757, 1843, local 100664, 101177: a placement's animation and sound, with an item box.
 const PLACE_ANIMATION = 832;
 const SOUND_PLACE = 2739;
+// Wiki (Clean necklace, Digsite pendant): Lvl-3 Enchant refuses a ruby necklace until an archaeologist teaches it.
+const RUBY_NECKLACE_ENCHANT_REFUSAL = "You have not yet discovered the secret to enchanting ruby necklaces.";
 
 const DIG_SITE_KEY = "the_dig_site";
 const WHAT_LIES_BELOW_KEY = "what_lies_below";
@@ -640,6 +642,16 @@ function showArtefact(event) {
   runtime.startTranscript(api, player, npcId, page, "standard-dialogue", selectAssessment(itemId));
 }
 
+/** Refuse Lvl-3 Enchant's ruby necklace recipe until The Dig Site is done and a clean necklace has been shown. */
+function blockUndiscoveredRubyNecklaceEnchant(recipe) {
+  const { ItemIds } = api.core;
+  if (recipe.declined || recipe.spellName !== "Lvl-3 Enchant"
+    || recipe.itemId !== ItemIds.RUBY_NECKLACE || recipe.resultId !== ItemIds.DIGSITE_PENDANT_5_) return;
+  if (isShown(recipe.player, ITEM.CLEAN_NECKLACE) && isQuestComplete(recipe.player, DIG_SITE_KEY)) return;
+  recipe.declined = true;
+  recipe.message = RUBY_NECKLACE_ENCHANT_REFUSAL;
+}
+
 /** The Wiki's three necklace tboxes, shown with the necklace model as in the reporter's capture. */
 function showNecklaceMessage(message) {
   if (!NPC.ARCHAEOLOGISTS.has(message.npcId) || message.kind !== "message") return;
@@ -1107,6 +1119,7 @@ module.exports = {
     pluginApi.onCustomEvent("npc-dialogue:line", completeMinasLine);
     pluginApi.onCustomEvent("npc-dialogue:action", showMinasMessage);
     pluginApi.onCustomEvent("npc-dialogue:action", showNecklaceMessage);
+    pluginApi.onCustomEvent("magic:enchant-item-policy", blockUndiscoveredRubyNecklaceEnchant);
     pluginApi.onNpcDialogueCondition(answerMinasCondition);
     pluginApi.onNpcDialogueCondition(answerArtefactCondition);
     pluginApi.onObjectInteraction("Dig Site specimen rocks", { Take: takeFind });

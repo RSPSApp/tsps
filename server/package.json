@@ -46,6 +46,7 @@
     "test:voice-chat": "yarn build && node --test tests/voice-chat.test.cjs",
     "test:cache-editor": "yarn build && node --test tests/cache-editor.test.cjs",
     "test:prices": "node --test tests/fetch-prices.test.cjs",
+    "test:player-sdk": "yarn build && node scripts/player-sdk-api.cjs --check && node scripts/player-sdk-audit.cjs && node scripts/player-sdk-coverage.cjs && node --test --test-concurrency=4 \"tests/player-sdk-*.test.cjs\" \"tests/bot-*.test.cjs\" \"tests/plan-*.test.cjs\" \"tests/pvp-*.test.cjs\" \"tests/*bot-scripts*.test.cjs\" tests/live-params.test.cjs tests/turn-scripts.test.cjs tests/draft-scripts.test.cjs tests/briefing.test.cjs tests/agents-mcp-cli.test.cjs",
     "test:protocol": "TS_NODE_COMPILER_OPTIONS='{\"target\":\"es2020\"}' ts-node ./scripts/login-protocol-harness.ts",
     "test:dorgeshuun-optional-tour": "yarn build && node --test tests/dorgeshuun-optional-tour.test.cjs",
     "test:quest-list": "TS_NODE_COMPILER_OPTIONS='{\"target\":\"es2020\"}' ts-node ./scripts/quest-list-smoke.ts",

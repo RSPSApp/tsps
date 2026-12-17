@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/blood-money-pvp-mode.test.cjs
 // Wiki (Blood money): a Deadman Mode currency. Here it is the PvP world's (PvpMode) currency: the PK shops only
-// price in it while Presets is on, so a regular world's Wilderness player and bot kills pay none (issue #3895).
+// price in it while Presets is on, so a regular world's Wilderness player and bot kills pay none (issue #3895). A bot is
+// a player here: its kill pays what a player's does, through KillStreaks (there is no bot-only payout).
 // Real Players and Inventories; only the network is stubbed.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -11,7 +12,6 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { Wilderness } = require("../dist/game/content/wilderness/Wilderness");
 const Presets = require("../plugins/modes/pvp/Presets.PvpMode");
-const DeathLoot = require("../plugins/bots/DeathLoot.Bots");
 
 let core, real, defeated;
 before(async () => {
@@ -23,17 +23,16 @@ before(async () => {
     emitCustomEvent: () => {},
   }, { get: (object, name) => object[name] ?? real[name] ?? (() => {}) });
   require("../plugins/combat/KillStreaks.plugin").register(api);
-  DeathLoot.initBotDeathLootCoreAccess(real);
 });
 
 let next = 0;
-function actor(t, { bot = false } = {}) {
+function actor(t, { bot = false, host: hostAddress } = {}) {
   const p = new Player(null);
   p.getSession = () => ({ sendClientPacket: () => true, write: () => true });
   p.setUsername(`bloodmoney${next++}`);
   p.setPlayerBot(bot);
   p.isRegistered = () => true;
-  const host = `10.0.0.${next}`;
+  const host = hostAddress ?? `10.0.0.${next}`;
   p.getHostAddress = () => host;
   p.setLocation(new core.Location(3093, 3540 + next, 0));
   const messages = [];
@@ -47,8 +46,7 @@ const money = (p) => p.getInventory().getAmount(core.ItemIdentifiers.BLOOD_MONEY
 
 function killBot(t, killer) {
   const bot = actor(t, { bot: true }).p;
-  DeathLoot.handleBotDeathItemDrop({ player: bot, killer, item: new core.Item(core.ItemIdentifiers.COINS, 1), dropEligible: false }, null);
-  DeathLoot.clearBotDeathLootPlan(bot);
+  defeated({ killer, victim: bot });
 }
 
 function killPlayer(t, killer) {
@@ -64,7 +62,22 @@ test("a regular world (PvpMode off) pays no blood money for Wilderness player or
   killBot(t, killer.p);
   assert.equal(money(killer.p), 0);
   assert.equal(killer.messages.some((m) => /blood money/i.test(m)), false, killer.messages.join("|"));
-  assert.equal(killer.p.getAttribute("pvp:killstreak"), 1, "the player kill still counts toward the streak");
+  assert.equal(killer.p.getAttribute("pvp:killstreak"), 2, "both kills count toward the streak: a bot is a player");
+});
+
+test("the repeat-kill guard keys a bot by its account, not by the host \"bot\" every bot shares", (t) => {
+  const bot = (name) => { const b = actor(t, { bot: true, host: "bot" }).p; b.setUsername(name); return b; };
+  const killer = actor(t);
+  const first = bot("Bot 1001");
+  defeated({ killer: killer.p, victim: first });
+  defeated({ killer: killer.p, victim: bot("Bot 1002") });
+  assert.equal(killer.p.getAttribute("pvp:killstreak"), 2, "two bots are two targets, though both have the host \"bot\"");
+  defeated({ killer: killer.p, victim: first });
+  assert.equal(killer.p.getAttribute("pvp:killstreak"), 2, "the same bot again is a repeated kill");
+
+  const botKiller = bot("Bot 1003");
+  defeated({ killer: botKiller, victim: bot("Bot 1004") });
+  assert.equal(botKiller.getAttribute("pvp:killstreak"), 1, "a bot's kill on another bot is not a kill on its own host");
 });
 
 test("a PvP world (PvpMode on) still pays its blood money rewards", (t) => {
@@ -74,6 +87,23 @@ test("a PvP world (PvpMode on) still pays its blood money rewards", (t) => {
   killPlayer(t, killer.p);
   assert.equal(money(killer.p), 150, "base player-kill reward");
   killBot(t, killer.p);
-  assert.equal(money(killer.p), 300, "standard-profile bot reward");
+  assert.equal(money(killer.p), 300, "a bot's kill pays what a player's does");
   assert.ok(killer.messages.includes("You've received 150 blood money for that kill!"), killer.messages.join("|"));
+});
+
+test("bot kills pay no blood money and suppress carried currency even outside the Wilderness", (t) => {
+  require("./helpers/sdk-core.cjs");
+  require("../plugins/bots/Bots.plugin").register(PluginManager.createApi("Bots"));
+  const killer = actor(t, { bot: true }).p;
+  const victim = actor(t, { bot: true }).p;
+  t.mock.method(Presets, "isEnabled", () => true);
+  killBot(t, killer);
+  defeated({ killer, victim });
+  assert.equal(money(killer), 0);
+  victim.setLocation(new core.Location(3446, 4005, 0));
+  for (const id of [core.ItemIdentifiers.COINS, core.ItemIdentifiers.BLOOD_MONEY, core.ItemIdentifiers.SHARK]) {
+    const event = { player: victim, killer, item: new core.Item(id, 1), dropEligible: true, handled: false };
+    PluginManager.emitPlayerDeathItemDrop(event);
+    assert.equal(event.handled, id !== core.ItemIdentifiers.SHARK);
+  }
 });

@@ -137,6 +137,57 @@ function refundBiggerAndBadderLater({ player }) {
   Common.later(player, 1, () => refundBiggerAndBadder({ player }));
 }
 
+/**
+ * The league world's respawn rule (Raging Echoes and Demonic Pacts): the recorded ticks for the rocks and trees measured in
+ * league recordings (`respawn.rocks` / `respawn.trees`, by name), else the Wiki's "3x in most cases" (`divisor`), at least a tick.
+ */
+function respawnRule() {
+  const type = Common.worldLeague();
+  return type === null ? null : Common.passives(type).respawn ?? null;
+}
+
+function faster(ticks, recorded) {
+  const rule = respawnRule();
+  if (!rule || !Number.isFinite(ticks)) return ticks;
+  if (Number.isFinite(recorded)) return Math.max(1, recorded);
+  return rule.divisor > 1 ? Math.max(1, Math.floor(ticks / rule.divisor)) : ticks;
+}
+
+function respawnNpc(request) {
+  request.ticks = faster(request.ticks);
+}
+
+function respawnRock(request) {
+  request.ticks = faster(request.ticks, respawnRule()?.rocks?.[request.rock]);
+}
+
+function respawnTree(event) {
+  if (!event.handled) event.respawnTicks = faster(event.respawnTicks, respawnRule()?.trees?.[event.tree?.name]);
+}
+
+/** `minigame:xp-reward` { player, minigame, allow, message }: Raging Echoes sells no Soul Wars or Pest Control experience. */
+function minigameXpReward(request) {
+  const entry = passive(request.player, "minigameXpOff");
+  if (!entry?.minigames.includes(request.minigame)) return;
+  request.allow = false;
+  request.message = entry.message;
+}
+
+/** `tormented-synapse:instant` { player, instant }: Raging Echoes' Inspect converts a synapse to emberlight, a scorching bow or a purging staff. */
+function synapseInstant(request) {
+  if (passive(request.player, "synapseInstant")) request.instant = true;
+}
+
+/** `zulrah:damage-cap` { player, uncapped }: Raging Echoes and Demonic Pacts have no cap on a hit on Zulrah. */
+function zulrahDamageCap(request) {
+  if (passive(request.player, "zulrahUncapped")) request.uncapped = true;
+}
+
+/** `wilderness-boss:gate` { player, open }: Demonic Pacts' Wilderness bosses need no medium Wilderness Diary. */
+function wildernessBossGate(request) {
+  if (passive(request.player, "wildernessBossesOpen")) request.open = true;
+}
+
 module.exports = function attach(api) {
   api.persistAttribute(REFUNDED_ATTRIBUTE, false);
   // Login runs before Slayer restores its saved unlocks, so ask a tick later; the relic unlock is immediate.
@@ -152,6 +203,13 @@ module.exports = function attach(api) {
   api.onCustomEvent("slayer:task-reward", slayerTaskReward);
   api.onCustomEvent("slayer:superior-spawn", superiorSpawn);
   api.onCustomEvent("treasure-trails:scroll-boxes", scrollBoxes);
+  api.onCustomEvent("npc:respawn-ticks", respawnNpc);
+  api.onCustomEvent("mining:respawn-ticks", respawnRock);
+  api.onCustomEvent("woodcutting:deplete-tree", respawnTree);
+  api.onCustomEvent("minigame:xp-reward", minigameXpReward);
+  api.onCustomEvent("tormented-synapse:instant", synapseInstant);
+  api.onCustomEvent("zulrah:damage-cap", zulrahDamageCap);
+  api.onCustomEvent("wilderness-boss:gate", wildernessBossGate);
 };
 
 module.exports.passive = passive;

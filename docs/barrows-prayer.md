@@ -2,8 +2,11 @@
 
 The underground Prayer drain occurs every 30 ticks, starting afresh on entering a crypt
 or entering the tunnels from outside, and removes eight points plus one per defeated
-brother. Ghommal's hilt 2–6 or the corresponding Avernic defenders prevent it when worn.
-See the [Barrows strategy guide](https://oldschool.runescape.wiki/w/Barrows/Strategies).
+brother. Ghommal's hilt 2–6 or the corresponding Avernic defenders prevent it when worn,
+while the Medium tier of Combat Achievements is held: its rewards claimed and the points
+still reaching it (the Medium tier's reward; tiers whose points fall short lose their
+rewards). See the [Barrows strategy guide](https://oldschool.runescape.wiki/w/Barrows/Strategies)
+and [Combat Achievements](https://oldschool.runescape.wiki/w/Combat_Achievements).
 
 Normal-world rsprox capture 1694 (revision 226) shows the crypt drain at ticks 8831,
 8898, 8946, 8996 and 9076, 30 ticks after entry. There is no face on the first drain

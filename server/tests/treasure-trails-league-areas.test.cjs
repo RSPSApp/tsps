@@ -19,7 +19,7 @@ const Runtime = attachTrails;
 const League = require("../plugins/treasuretrails/trails/LeagueAreas.TreasureTrails");
 const { byName } = require("../plugins/treasuretrails/trails/Tiers.TreasureTrails");
 
-const VARLAMORE = 21, ASGARNIA = 3, DESERT = 6;
+const VARLAMORE = 21, KARAMJA = 2, ASGARNIA = 3, KANDARIN = 4, DESERT = 6, WILDERNESS = 11;
 const handlers = new Map();
 const state = { league: 6, unlocked: [VARLAMORE] };
 const api = new Proxy({
@@ -31,7 +31,10 @@ const api = new Proxy({
 Common.init(api);
 attachTrails(api);
 api.onCustomEvent("league:profile", query => { query.league = state.league; });
-api.onCustomEvent("league:areas", query => { query.unlocked = state.league == null ? [] : [...state.unlocked]; });
+api.onCustomEvent("league:areas", query => {
+  query.unlocked = state.league == null ? [] : [...state.unlocked];
+  query.unlockedKeys = query.unlocked.map(id => Common.area(id).key);
+});
 api.onCustomEvent("league:area-at", query => {
   query.area = state.league == null && !query.base ? null : Regions.areaAt(query.base ? null : state.league, query.x, query.y);
   query.key = query.area == null ? null : Common.area(query.area).key;
@@ -62,6 +65,30 @@ test("a kill step follows where its NPCs spawn", () => {
   assert.equal(League.stepOpen(player, crocodile), false, "crocodiles live in the desert");
   as(6, [VARLAMORE, DESERT], () => assert.equal(League.stepOpen(player, crocodile), true));
   assert.equal(League.stepOpen(player, step("elite", "cluehelper_cryptic_elite_earth_nagua")), true, "earth nagua live in Varlamore");
+});
+
+test("the Fortis Grand Museum yawn needs Kandarin, where its turquoise robe top is sold (live gives Varlamore's other four)", () => {
+  assert.equal(given("easy", "cluehelper_emote_easy_vm01"), false);
+  const varlamore = Runtime.data(byName.get("easy")).rollable.filter(entry => entry.location && Regions.areaAt(6, entry.location.x, entry.location.y) === VARLAMORE);
+  const offered = League.openSteps(player, varlamore).map(entry => entry.key).sort();
+  assert.equal(offered.length, 4, `Aldarin bank, the Hunter Guild, Ranulph and Quetzacalli Gorge: ${offered}`);
+  as(6, [VARLAMORE, KANDARIN], () => assert.equal(given("easy", "cluehelper_emote_easy_vm01"), true));
+  as(null, [], () => assert.equal(given("easy", "cluehelper_emote_easy_vm01"), true, "off a league it is"));
+});
+
+test("steps Demonic Pacts' changelog and relic footnote gate by area are given only with those areas", () => {
+  const everything = [VARLAMORE, KARAMJA, ASGARNIA, KANDARIN, 5, DESERT, 7, 8, WILDERNESS, 20];
+  const bjr = step("hard", "cluehelper_fairyring_hard_4");
+  as(6, [VARLAMORE, KARAMJA, KANDARIN], () => assert.equal(League.stepOpen(player, bjr), false, "BJR 1123 without Asgarnia"));
+  as(6, [VARLAMORE, KARAMJA, KANDARIN, ASGARNIA], () => assert.equal(League.stepOpen(player, bjr), true, "BJR 1123 with all three"));
+  const pyramid = step("hard", "cluehelper_emote_hard_4");
+  as(6, [VARLAMORE, DESERT], () => assert.equal(League.stepOpen(player, pyramid), false, "the agility pyramid cheer with the Desert alone"));
+  as(6, [VARLAMORE, DESERT, WILDERNESS], () => assert.equal(League.stepOpen(player, pyramid), true, "with the Wilderness"));
+  as(6, [VARLAMORE, DESERT, KANDARIN], () => assert.equal(League.stepOpen(player, pyramid), true, "or Kandarin"));
+  for (const key of ["cluehelper_coordinate_master_11", "cluehelper_emote_master_16"]) {
+    as(6, everything, () => assert.equal(League.stepOpen(player, step("master", key)), false, `${key} is never given in Demonic Pacts`));
+    as(5, everything, () => assert.equal(League.stepRuleMet(player, step("master", key)), true, `${key}: the rule is Demonic Pacts'`));
+  }
 });
 
 test("every clue step tile belongs to an area, is Sailing-only, or is open on the Wiki (audit script)", () => {

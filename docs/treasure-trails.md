@@ -426,7 +426,11 @@ Puro-Puro, the Abyss in Demonic Pacts). `node scripts/audit-league-clue-areas.cj
 `server/`, after `yarn build`) lists the step tiles that are not; `tests/treasure-trails-league-areas.test.cjs`
 runs it for leagues 4, 5 and 6. Steps only Sailing reaches (`league-clue-areas.json` `sailing`) are never
 given to a league character, since no league has Sailing. An elite "kill a ..." step has no tile: it is open
-where one of its NPCs' world spawns is.
+where one of its NPCs' world spawns is. Live also gates some steps one by one, by the areas their items or
+route need; those are `league-clue-areas.json` `steps` (`never`, `all` or `any` area keys, per league, each
+with its source: the Fortis Grand Museum yawn needs Kandarin for its turquoise robe top, and Demonic Pacts'
+changelog and relic footnote give BJR 1123, the agility pyramid cheer, the Obelisk of Air coordinate and the
+catacombs arclight step). These rules are the same whatever relics the player chose.
 
 ## STASH units
 

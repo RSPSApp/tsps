@@ -20,5 +20,33 @@
       [33, 55, "Drumstick Isle (master hot/cold)"],
       [50, 36, "The Great Conch (master hot/cold)"]
     ]
+  },
+  "steps": {
+    "_comment": "Steps live gates beyond where they are, by the areas their items or route need (league-areas.json keys), keyed by the cache's step key. `leagues`: the league types the rule is sourced for. `never`: not given; `all`: every area unlocked; `any`: one of them. The same whatever relics the player chose.",
+    "cluehelper_emote_easy_vm01": {
+      "leagues": [5, 6], "all": ["kandarin"],
+      "step": "Yawn in the Fortis Grand Museum. Equip an emerald necklace, blue skirt and turqoise gnome robe top.",
+      "source": "The turquoise robe top is sold only at Rometti's Fine Fashions in the Gnome Stronghold (shops.json; Wiki Turquoise_robe_top, no drop source); the blue skirt is sold at Floria's Fashion in Civitas illa Fortis and the necklace is crafted. A Demonic Pacts player in Discord got 118 easy clues in Varlamore and only the other four steps there (Aldarin bank 27, Hunter Guild 46, Ranulph 25, Quetzacalli Gorge 20), and rsprox 1102 and 1105 (Varlamore, Karamja, Tirannwn) show the same four."
+    },
+    "cluehelper_fairyring_hard_4": {
+      "leagues": [6], "all": ["kandarin", "karamja", "asgarnia"],
+      "step": "B J R 1 1 2 3",
+      "source": "Wiki Demonic_Pacts_League, 29 April 2026 (More Leagues VI Fixes): 'The clue scroll requiring the BJR 1123 fairy ring will now be given to players who have unlocked Kandarin, Karamja and Asgarnia.'"
+    },
+    "cluehelper_emote_hard_4": {
+      "leagues": [6], "any": ["kandarin", "wilderness"],
+      "step": "Cheer at the top of the agility pyramid. Equip a blue mystic robe top, and any rune heraldic shield.",
+      "source": "Wiki Demonic_Pacts_League/Relics, Tier 1 footnote: 'the hard clue scroll step to cheer at the top of the agility pyramid will not be given unless the player has unlocked Kandarin or the Wilderness.'"
+    },
+    "cluehelper_coordinate_master_11": {
+      "leagues": [6], "never": true,
+      "step": "12 degrees 45 minutes north 20 degrees 09 minutes east (Wilderness, the Obelisk of Air)",
+      "source": "Wiki Demonic_Pacts_League, 6 May 2026 (Further Leagues VI Changes): 'The master clue steps that requires access to the Obelisk of Air and that require arclight within the Catacombs of Kourend are no longer being given this Leagues, with Misthalin disabled.'"
+    },
+    "cluehelper_emote_master_16": {
+      "leagues": [6], "never": true,
+      "step": "Slap your head in the centre of the Kourend catacombs. Equip arclight or emberlight along with the amulet of the damned.",
+      "source": "Wiki Demonic_Pacts_League, 6 May 2026 (Further Leagues VI Changes), as cluehelper_coordinate_master_11."
+    }
   }
 }

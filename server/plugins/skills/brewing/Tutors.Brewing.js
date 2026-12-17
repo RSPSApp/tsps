@@ -9,9 +9,9 @@
  * - After the purchase, "No, that's too much I'm afraid." and a refusal each coin tutor goes back to their
  *   menu, however the talk started: Blandebir's transcript does after each ({{tact|initial}}), and Lucrezia's
  *   and Vasile's end these branches with {{tact|other}} ("shows other options"), which Lucrezia's video shows
- *   as her menu (CmpuChlD32U 07:25-07:32). The dialogue engine reads {{tact|other}} after the purchase and
- *   "too much" as the offer's options again, and a talk started by a pot has not shown the menu, so this unit
- *   starts the menu itself.
+ *   as her menu (CmpuChlD32U 07:25-07:32). The dialogue engine goes back to that menu after a reply to the
+ *   offer when the talk has shown it (#7940), but a talk started by a pot has not shown it, so this unit
+ *   starts the menu itself after each of these lines, however the talk began.
  * - Metarialus's transcript is marked incomplete: after his offer (video CmpuChlD32U 05:17 gives the offer
  *   line) it has only the line for a player with neither a pot nor the tokens, which goes back to his menu.
  *   The rest is Ours, mirrored from Blandebir's: the missing pot or tokens line, or the offer's two options.
@@ -122,7 +122,7 @@ function metarialusLine(request) {
 
 /**
  * A tutor's menu again: their talk from its first menu, as a transcript's {{tact|initial}} shows it. A talk with
- * no menu (Metarialus's wail once ghostspeak is off) plays nothing, so the chat ends.
+ * no menu plays nothing, so the chat ends.
  */
 function tutorMenu(player, npc, npcId) {
   player.getDialogueManager().reset();

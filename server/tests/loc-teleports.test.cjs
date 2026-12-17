@@ -1002,8 +1002,8 @@ test("a failed native H.A.M. attempt retries; an optional lockpick improves the 
   assert.deepEqual(animations, [537]);
   // Normal capture 3199: 2402 on click T13124, again with 537 at T13125.
   assert.deepEqual(sounds, [sound(2402), sound(2402)]);
-  nativeTicks(player, 7);
-  assert.equal(thievingXp(player), 0, "no outcome before the nine-tick attempt");
+  nativeTicks(player, 5);
+  assert.equal(thievingXp(player), 0, "no outcome before the seven-tick attempt ends");
   nativeTicks(player, 1);
   assert.equal(thievingXp(player), 0.5);
   assert.equal(player.getPacketSender().getVarbit(235), 0);
@@ -1013,7 +1013,9 @@ test("a failed native H.A.M. attempt retries; an optional lockpick improves the 
   player.getInventory().add(new core.Item(core.ItemIdentifiers.LOCKPICK, 1), false);
   nativeTicks(player, 1);
   assert.deepEqual(sounds, [sound(2402), sound(2402), sound(2581), sound(2402)], "one sound with the automatic retry animation");
-  nativeTicks(player, 8);
+  nativeTicks(player, 5);
+  assert.deepEqual(animations, [537, 536, 537], "the second attempt takes seven ticks too");
+  nativeTicks(player, 1);
   assert.deepEqual(animations, [537, 536, 537, 536]);
   assert.equal(player.getPacketSender().getVarbit(235), 1);
   assert.equal(thievingXp(player), 0.5, "the 3.8 XP waits a tick after the pick");
@@ -1569,6 +1571,95 @@ test("the older drawers open with sound 64 and shut with 63, as captured", () =>
   assert.ok(MapObjects.get(350, at, null), "drawers2 is back a tick later");
 });
 
+test("opened drawers close by themselves 299 ticks after they opened (#8071)", () => {
+  // rsprox 3202 (rev 232): drawers 350/351 at 3097,3277,0 open at t12049 and t13831, closed again
+  // at t12348 and t14130, with nobody clicking them.
+  const at = new core.Location(3097, 3277, 0);
+  const closed = locAt(350, 3097, 3277, 0);
+  const visit = explorer([3097, 3276, 0]);
+  clickSwap(visit, closed, 1, 0);
+  for (let i = 0; i < 5 && !MapObjects.get(351, at, null); i++) runTicks(visit, 1);
+  assert.ok(MapObjects.get(351, at, null), "open");
+  runTicks(visit, 298);
+  assert.ok(MapObjects.get(351, at, null), "still open 298 ticks after");
+  runTicks(visit, 1);
+  assert.ok(MapObjects.get(350, at, null), "the map's drawers 299 ticks after");
+  assert.equal(MapObjects.get(351, at, null), null);
+});
+
+test("a loc-swaps row's revertTicks: the mausoleum trapdoor stays open 499 ticks (#8071)", () => {
+  // rsprox 365 (rev 231): trapdoor 3432/3433 open at t7515, closed at t8014.
+  const swap = require("../plugins/world/data/loc-swaps.json").swaps.find((row) => row.id === 3432);
+  assert.equal(swap.revertTicks, 499);
+  const at = new core.Location(3422, 3485, 0);
+  const closed = locAt(3432, 3422, 3485, 0);
+  const visit = explorer([3422, 3484, 0]);
+  clickSwap(visit, closed, 1, 0);
+  for (let i = 0; i < 5 && !MapObjects.get(3433, at, null); i++) runTicks(visit, 1);
+  assert.ok(MapObjects.get(3433, at, null), "open");
+  runTicks(visit, 498);
+  assert.ok(MapObjects.get(3433, at, null), "still open 498 ticks after");
+  runTicks(visit, 1);
+  assert.ok(MapObjects.get(3432, at, null), "shut 499 ticks after");
+});
+
+/** Opens `closedId` at `at`, searches and shuts the open `openId`; the ticks each click logs. */
+function openSearchShut({ closedId, openId, at, from, searchOp, shutOp }) {
+  const tile = new core.Location(...at);
+  const closed = locAt(closedId, ...at);
+  const visit = explorer(from);
+  visit.player.sendMessage = (text) => visit.ticks[visit.ticks.length - 1].push(`message ${text}`);
+  const opened = clickSwap(visit, closed, 1, 2);
+  const open = MapObjects.get(openId, tile, null);
+  assert.ok(open, `${openId} is in place`);
+  assert.equal(MapObjects.get(closedId, tile, null), null, `${closedId} is gone`);
+  visit.ticks.push([]);
+  const searched = clickSwap(visit, open, searchOp, 0);
+  visit.ticks.push([]);
+  const shut = clickSwap(visit, open, shutOp, 0);
+  assert.equal(MapObjects.get(openId, tile, null), open, "still open on the click tick");
+  runTicks(visit, 1);
+  assert.ok(MapObjects.get(closedId, tile, null), `${closedId} is back a tick later`);
+  return { opened, searched, shut };
+}
+
+test("drawers1, drawers3, the Emir's Arena hospital and Seers' drawers open, are empty and shut (#8022)", () => {
+  for (const [closedId, openId, at, from, searchOp, shutOp] of [
+    [348, 349, [3010, 3237, 0], [3011, 3237, 0], 2, 3], // Port Sarim
+    [352, 353, [2970, 3214, 1], [2970, 3213, 1], 2, 3],
+    [3190, 3191, [3360, 3279, 0], [3361, 3279, 0], 2, 3],
+    [25766, 25767, [2709, 3478, 0], [2710, 3478, 0], 1, 2], // the open Seers' drawers: Search op1, Shut op2
+  ]) {
+    const { opened, searched, shut } = openSearchShut({ closedId, openId, at, from, searchOp, shutOp });
+    assert.deepEqual(opened, [[], ["anim 536", "sound 64"], []], `${closedId} Open`);
+    assert.deepEqual(searched, [["message The drawers are empty."]], `${openId} Search`);
+    assert.deepEqual(shut, [["anim 535", "sound 63"]], `${openId} Shut`);
+  }
+});
+
+test("the drawers rec 1048 found locked stay shut (#8022)", () => {
+  const locked = locAt(348, 2611, 3324, 1);
+  const visit = explorer([2611, 3323, 1]);
+  visit.player.sendMessage = (text) => visit.ticks[visit.ticks.length - 1].push(`message ${text}`);
+  // Rec 1048: the line a tick after arriving at 2611,3323,1, which is the handler's tick.
+  assert.deepEqual(clickSwap(visit, locked, 1, 3), [["message The drawers are locked."], [], [], []]);
+  assert.equal(MapObjects.get(locked.getId(), locked.getLocation(), null), locked, "still closed");
+  assert.equal(MapObjects.get(349, locked.getLocation(), null), null);
+});
+
+test("household cupboards open, are empty and shut, the high one with the high-cupboard animations (#8022)", () => {
+  for (const [closedId, openId, at, from, openAnim, shutAnim, shutOp] of [
+    [367, 370, [2766, 3196, 0], [2767, 3196, 0], 536, 535, 3], // Brimhaven
+    [368, 371, [2770, 3190, 0], [2771, 3190, 0], 542, 541, 3], // Brimhaven
+    [369, 372, [2698, 3404, 0], [2700, 3404, 0], 536, 535, 3], // Sorcerer's Tower: its open one has Close
+  ]) {
+    const { opened, searched, shut } = openSearchShut({ closedId, openId, at, from, searchOp: 2, shutOp });
+    assert.deepEqual(opened, [[], [`anim ${openAnim}`, "sound 58"], []], `${closedId} Open`);
+    assert.deepEqual(searched, [["message You search the cupboard but find nothing."]], `${openId} Search`);
+    assert.deepEqual(shut, [[`anim ${shutAnim}`, "sound 57"]], `${openId} Shut`);
+  }
+});
+
 test("Draynor's trapdoor opens as captured, into the open trapdoor Ladders climbs down", () => {
   // Captured: "You open the trapdoor." a tick after arriving, the open-chest animation and
   // sound 91 a tick later, the open trapdoor on tick 3. Its Climb-down already led to the
@@ -1583,6 +1674,15 @@ test("Draynor's trapdoor opens as captured, into the open trapdoor Ladders climb
   assert.deepEqual(visit.ticks, [["message You open the trapdoor."], ["anim 536", "sound 91"], []]);
   assert.ok(MapObjects.get(6435, new core.Location(3084, 3272, 0), null), "the open trapdoor is in place");
   assert.equal(MapObjects.get(6434, new core.Location(3084, 3272, 0), null), null, "the closed one is gone");
+});
+
+test("Melzar's Maze's trapdoor answers that it only opens from below, and stays shut", () => {
+  // Captured (rec 468, rev 233, ticks 6467-6468): the message a tick after arriving, nothing else.
+  const trapdoor = locAt(25214, 2928, 3258, 0);
+  const visit = explorer([2929, 3258, 0]);
+  visit.player.sendMessage = (text) => visit.ticks[visit.ticks.length - 1].push(`message ${text}`);
+  assert.deepEqual(clickSwap(visit, trapdoor, 1, 2), [["message That trapdoor can only be opened from below."], [], []]);
+  assert.equal(MapObjects.get(25214, new core.Location(2928, 3258, 0), null), trapdoor, "still the closed trapdoor");
 });
 
 /** An explorer whose client varbits are kept, as a real PacketSender keeps them. */

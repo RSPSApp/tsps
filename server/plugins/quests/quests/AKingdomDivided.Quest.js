@@ -1675,7 +1675,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
   ];
 
   function syncStoryNpcs(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const stage = stageOf(player);
     for (const spawn of STORY_SPAWNS) {
       const inStage = stage >= spawn.from && stage < spawn.to;
@@ -2373,7 +2373,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
 
   function handlePlayerDeath(event) {
     const { player, itemsLost } = event;
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     if (itemsLost === false) return;
     if (respawnPoint(player) !== RESPAWN_KOUREND) return;
     event.handled = true;

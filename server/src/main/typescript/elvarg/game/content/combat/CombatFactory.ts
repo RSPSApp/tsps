@@ -759,6 +759,50 @@ export class CombatFactory {
         attacker.getCombat().setUnderAttack(null);
     }
 
+    /**
+     * Singles-plus combat (docs/single-combat.md): a player attacking another goes before the monsters either is
+     * fighting. The target's tile decides, as for area attacks (areaAttackSpreads).
+     */
+    private static isSinglesPlusPvp(attacker: Mobile, target: Mobile): boolean {
+        return attacker.isPlayer() && target.isPlayer() && AreaManager.inSinglesPlus(target);
+    }
+
+    /** A monster on `player`: an NPC nobody owns, or their own (a superior). Another player's thrall is that player's attack. */
+    private static isMonsterOn(npc: Mobile | null, player: Mobile): boolean {
+        if (npc == null || !npc.isNpc()) return false;
+        const owner = npc.getAsNpc().getOwner();
+        return owner == null || owner === player;
+    }
+
+    /** Set on a monster that keeps attacking a player another interrupts (Artio, Calvar'ion, Spindel). */
+    public static readonly UNINTERRUPTED_FLAG = "combat:singles-plus-uninterrupted";
+    /** Wiki (PJ timer): an interrupted monster can't be attacked for 12 seconds. */
+    private static readonly INTERRUPTED_TICKS = 20;
+
+    /**
+     * The first real swing at a player in singles-plus combat. Wiki (PJ timer): the monster they are fighting
+     * "will immediately stop attacking and cannot be attacked by any players for 12 seconds". Hits it already has in
+     * flight still land. One that isn't interrupted (UNINTERRUPTED_FLAG, always-multi) is left alone.
+     */
+    public static interruptMonsterFight(attacker: Mobile, target: Mobile): void {
+        const combat = target.getCombat();
+        const monsters = [...new Set([combat.getAttacker(), combat.getTarget?.()])]
+            .filter((npc) => CombatFactory.isMonsterOn(npc, target));
+        if (monsters.length === 0 || !CombatFactory.isSinglesPlusPvp(attacker, target)) return;
+        for (const monster of monsters) {
+            if (monster.getAsNpc().isMultiCombat() || monster.hasFlag?.(CombatFactory.UNINTERRUPTED_FLAG) === true) continue;
+            // Only a fight between the two: one that has since turned to somebody else is theirs.
+            const fighting = monster.getCombat().getTarget();
+            if (fighting != null && fighting !== target) continue;
+            monster.getCombat().reset();
+            monster.getTimers().registers(TimerKey.ATTACK_IMMUNITY, CombatFactory.INTERRUPTED_TICKS);
+            monster.getTimers().registers(TimerKey.SINGLES_PLUS_INTERRUPTED, CombatFactory.INTERRUPTED_TICKS);
+            combat.clearAttackerIf(monster);
+            // Let go of it too, or the refused attack would stand in the way of hitting the player back.
+            if (combat.getTarget() === monster) combat.clearInteraction(false);
+        }
+    }
+
     /** Target/area ownership checks safe to run before pursuit; no ammo or runes are consumed. */
     public static canAttackPermission(
         attacker: Mobile,
@@ -814,6 +858,13 @@ export class CombatFactory {
             // single-way combat (Wiki: Superior slayer monster). Only the busy-with-another-attacker clause is
             // lifted; the hit queue and the target checks below still apply.
             const ownSuperior = CombatFactory.isOwnSuperiorInSingleWay(attacker, target);
+            // Interrupted in singles-plus combat: it sits the 12 seconds out.
+            if (attacker.isNpc() && attacker.getTimers?.()?.has(TimerKey.SINGLES_PLUS_INTERRUPTED)) {
+                return CanAttackResponse.CANT_ATTACK_IN_AREA;
+            }
+            const singlesPlusPvp = CombatFactory.isSinglesPlusPvp(attacker, target);
+            // Wiki (PJ timer): in singles-plus "a player currently in combat with a NPC can immediately attack another player".
+            const monsterAside = (by: Mobile) => CombatFactory.isMonsterOn(by, attacker);
             if (
                 ServerPerf.measurePhase("combat.process.can_attack.attacker_busy", () =>
                     (
@@ -821,8 +872,11 @@ export class CombatFactory {
                         CombatFactory.isBeingAttacked(attacker) &&
                         attacker.getCombat().getAttacker() != target &&
                         attacker.getCombat().getAttacker().getHitpoints() > 0 &&
-                        lockedBy(attacker)
-                    ) || !(ownSuperior
+                        lockedBy(attacker) &&
+                        !(singlesPlusPvp && monsterAside(attacker.getCombat().getAttacker()))
+                    ) || !(singlesPlusPvp
+                        ? attacker.getCombat().getHitQueue().isEmptyBut(target, monsterAside)
+                        : ownSuperior
                         // Hits already in flight from unowned monsters (the standard monster) do not hold the own
                         // superior's attack; hits from players and owned monsters still do.
                         ? attacker.getCombat().getHitQueue().isEmptyButFreeNpcs(target)
@@ -840,12 +894,18 @@ export class CombatFactory {
                 return by != null && by.isNpc() && by.getAsNpc().getOwner() == null && by.getCombat().getTarget() !== mobile;
             };
             const superiorOfTarget = attacker.isNpc() && target.isPlayer() && CombatFactory.isOwnSuperiorInSingleWay(target, attacker);
+            // Wiki (PJ timer): Artio, Calvar'ion and Spindel keep attacking a player another has interrupted.
+            const uninterrupted = attacker.isNpc() && target.isPlayer() &&
+                attacker.hasFlag?.(CombatFactory.UNINTERRUPTED_FLAG) === true && AreaManager.inSinglesPlus(target);
             // Here we check if we are already in combat with another entity.
             if (
-                ServerPerf.measurePhase("combat.process.can_attack.target_busy", () =>
+                !uninterrupted && ServerPerf.measurePhase("combat.process.can_attack.target_busy", () =>
                     (CombatFactory.isBeingAttacked(target) && target.getCombat().getAttacker() != attacker && lockedBy(target) &&
-                        !(superiorOfTarget && releasedStandardTag(target))) ||
-                    !hitQueueFree(target, attacker)
+                        !(superiorOfTarget && releasedStandardTag(target)) &&
+                        !(singlesPlusPvp && CombatFactory.isMonsterOn(target.getCombat().getAttacker(), target))) ||
+                    !(singlesPlusPvp
+                        ? target.getCombat().getHitQueue().isEmptyBut(attacker, (by) => CombatFactory.isMonsterOn(by, target))
+                        : hitQueueFree(target, attacker))
                 )
             ) {
                 return CanAttackResponse.TARGET_IN_COMBAT;
@@ -1166,6 +1226,8 @@ export class CombatFactory {
             combatType !== CombatType.MELEE &&
             target.getBlockAnim() >= 0 &&
             method?.playsBlockAnimation?.() !== false &&
+            // An Ancient spell queued its victims' blocks at the cast (MagicCombatMethod.queueAncientImpact).
+            resolvedHit.getQueuedImpact?.().block !== true &&
             target.getHitpoints() >
                 target.getCombat().getHitQueue().getQueuedDamage() + damage
         ) {
@@ -1293,15 +1355,18 @@ export class CombatFactory {
         // incorrectly applying skulls to the defender.
         // A bystander (an always-multi minion such as a nechryael's death spawn) hurts without
         // engaging: no auto-retaliate against it and no logout hold (Wiki: Death spawn).
-        if (attacker.hasFlag?.(CombatFactory.BYSTANDER_FLAG) !== true) {
+        const holder = target.getCombat().getAttacker();
+        const bystander = attacker.hasFlag?.(CombatFactory.BYSTANDER_FLAG) === true;
+        if (!bystander && attacker.isNpc() && target.isPlayer() && holder?.isPlayer() === true && holder.getHitpoints() > 0 &&
+            AreaManager.inSinglesPlus(target)) {
+            // Singles-plus: a monster's hit (one in flight when it was interrupted, or a boss that keeps attacking)
+            // doesn't take the player from the player fighting them, or a third could join in.
+            target.getCombat().markHeldHit(attacker);
+        } else if (!bystander) {
             target.getCombat().setUnderAttack(attacker);
             CombatFactory.handleRetaliation(attacker, target);
         }
         target.getCombat().addDamage(attacker, damage);
-
-        if (target.isPlayerBot()) {
-            (target as any).getCombatInteraction?.()?.takenDamage?.(damage, attacker);
-        }
     }
 
     public static rewardExp(player: Player, hit: PendingHit) {
@@ -1332,7 +1397,7 @@ export class CombatFactory {
             // must read castSpell or it would award no Magic XP at all.
             if ((player.getCombat().getCastSpell() ?? player.getCombat().getPreviousCast()) != null) {
                 if (hit.isAccurate() && !defensiveMagicSplit) {
-                    player.getSkillManager().addExperience(Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 2, true);
+                    CombatFactory.awardCombatExperience(player, target, Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 2);
                 }
             }
         }
@@ -1343,7 +1408,7 @@ export class CombatFactory {
         }
 
         // Add hp xp (1.33/damage)
-        player.getSkillManager().addExperience(Skill.HITPOINTS, (hitDamage * OSRS_DAMAGE_XP) / 3, true);
+        CombatFactory.awardCombatExperience(player, target, Skill.HITPOINTS, (hitDamage * OSRS_DAMAGE_XP) / 3);
 
         // Magic xp was already added
         if (hit.getCombatType() === CombatType.MAGIC) {
@@ -1351,8 +1416,8 @@ export class CombatFactory {
                 return;
             }
             // Defensive casting is not an even split: 1.33 magic / 1.0 defence.
-            player.getSkillManager().addExperience(Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 3, true);
-            player.getSkillManager().addExperience(Skill.DEFENCE, hitDamage, true);
+            CombatFactory.awardCombatExperience(player, target, Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 3);
+            CombatFactory.awardCombatExperience(player, target, Skill.DEFENCE, hitDamage);
             return;
         }
 
@@ -1363,8 +1428,15 @@ export class CombatFactory {
             if (!skill) {
                 continue;
             }
-            player.getSkillManager().addExperience(skill, (hitDamage * OSRS_DAMAGE_XP) / exp.length, true);
+            CombatFactory.awardCombatExperience(player, target, skill, (hitDamage * OSRS_DAMAGE_XP) / exp.length);
         }
+    }
+
+    public static awardCombatExperience(player: Player, target: Mobile, skill: Skill, experience: number): void {
+        const award = { player, target, skill, experience, multiplier: 1 };
+        PluginManager.emitCustomEvent("combat:experience", award);
+        const multiplier = Number.isFinite(award.multiplier) && award.multiplier >= 0 ? award.multiplier : 1;
+        player.getSkillManager().addExperience(skill, experience * multiplier, true);
     }
 
     public static isAttacking(character: Mobile): boolean {
@@ -1933,10 +2005,25 @@ export class CombatFactory {
         PrayerHandler.deactivatePrayer(player, PrayerHandler.VINDICATION, false);
     }
 
-    /** Smite drains a quarter of the damage dealt from the target's Prayer, rounded down (Wiki: Smite). */
+    /** Per smited player: the process cycle of their last Smite drain, and how much Smite took on it. */
+    private static readonly smitedOnCycle = new WeakMap<Player, { cycle: number; drained: number }>();
+
+    /**
+     * Smite drains a quarter of the damage dealt from the target's Prayer, rounded down (Wiki: Smite). Since
+     * 16 August 2018 a player can only be smited, in a single tick, for up to their current Hitpoints (Wiki:
+     * Smite 15365443, Changes; Update:Duel Arena Changes and iOS Beta News): every Smite that lands on them
+     * in one tick shares that amount. The Ancient mace's special attack drains on its own, outside it.
+     */
     public static handleSmite(attacker: Mobile, victim: Player, damage: number) {
-        const drain = Math.floor(damage / 4);
+        const cycle = World.getProcessCycle();
+        let smited = CombatFactory.smitedOnCycle.get(victim);
+        if (smited?.cycle !== cycle) {
+            smited = { cycle, drained: 0 };
+            CombatFactory.smitedOnCycle.set(victim, smited);
+        }
+        const drain = Math.min(Math.floor(damage / 4), Math.max(0, victim.getHitpoints() - smited.drained));
         if (drain > 0) {
+            smited.drained += drain;
             victim.getSkillManager().decreaseCurrentLevel(Skill.PRAYER, drain, 0);
         }
     }
@@ -2041,7 +2128,7 @@ export class CombatFactory {
      * @param delayTicks the shot's flight time in ticks. The shot is rolled and paid now, as the
      *   worn count drops on the firing tick; only the floor drop waits until the projectile lands.
      */
-    public static decrementAmmo(player: Player, pos: Location, amount: number, delayTicks = 0) {
+    public static decrementAmmo(player: Player, pos: Location, amount: number, delayTicks = 0, target?: Mobile) {
         // Get the ranged weapon data
         const rangedWeapon = player.getCombat().getRangedWeapon();
 
@@ -2054,7 +2141,7 @@ export class CombatFactory {
         }
 
         // Plugin-owned ammunition (toxic blowpipe scales, the Gauntlet's bows) consumes itself.
-        if (PluginManager.decrementRangedAmmo(player, pos, amount, delayTicks)) {
+        if (PluginManager.decrementRangedAmmo(player, pos, amount, delayTicks, target)) {
             return;
         }
 
@@ -2136,8 +2223,9 @@ export class CombatFactory {
         // the rest is recovered by a plugin (Ava's devices).
         // Content may keep some shots out of the roll altogether (a league relic): `saved` of
         // `amount` are neither broken nor dropped. The device's recovery applies to the rest.
-        // `extra`: shots the content gives back on top (Demonic Pacts' Regenerate above 100%), added to the same stack.
-        const saving = { player, itemId: ammoItem.getId(), amount, saved: 0, extra: 0 };
+        // `extra`: shots the content gives back on top (Demonic Pacts' Regenerate), added to the same stack;
+        // the shot itself still breaks, drops or is recovered.
+        const saving = { player, target, itemId: ammoItem.getId(), amount, saved: 0, extra: 0 };
         PluginManager.emitCustomEvent("ranged:ammo-saving", saving);
         const rolled = amount - Math.min(amount, Math.max(0, saving.saved | 0));
         const extra = Math.max(0, saving.extra | 0);

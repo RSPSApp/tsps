@@ -499,7 +499,8 @@ test('accurate combat spells expose a typed generic hit-effects event to plugins
         CombatSpells.FIRE_WAVE.onHitCalc(hit);
         assert.equal(events.length, 2);
         assert.equal(events[0][0], 'magic:hit-effects');
-        assert.deepEqual(events[0][1], { attacker, target, spell: CombatSpells.FIRE_WAVE, hit, allowed: true, effectMultiplier: 1 });
+        // damage: the roll before the target's health cap (CombatSpell.wouldHaveDealt); a hit without splats gives its total.
+        assert.deepEqual(events[0][1], { attacker, target, spell: CombatSpells.FIRE_WAVE, hit, damage: 9, allowed: true, effectMultiplier: 1 });
         assert.equal(events[1][0], 'magic:hit-effects-applied');
         assert.equal(events[1][1], events[0][1], 'post-effect handlers see the final shared context');
 
@@ -544,8 +545,8 @@ test('a combat cast pays its Wiki base XP once, at the XP rate: splashes pay the
         new MagicCombatMethod().start(player, {});
         // What hits() does once the main target is rolled; a second call (a special's extra
         // target) must not pay again.
-        MagicCombatMethod.payBaseExperience(player, castSpell, hits[0].isAccurate());
-        MagicCombatMethod.payBaseExperience(player, castSpell, hits[0].isAccurate());
+        MagicCombatMethod.payBaseExperience(player, hits[0].getTarget(), castSpell, hits[0].isAccurate());
+        MagicCombatMethod.payBaseExperience(player, hits[0].getTarget(), castSpell, hits[0].isAccurate());
         for (const queued of hits) CombatFactory.rewardExp(player, queued);
         return skills.getExperience(Skill.MAGIC) - 13_034_431;
     };

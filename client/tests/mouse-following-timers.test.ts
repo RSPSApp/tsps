@@ -53,6 +53,13 @@ assert.deepEqual(ranNow, [4725], "another tick without mouse movement doesn't re
 processor.runMouseFollowingTimers(12, 10);
 assert.deepEqual(ranNow, [4725, 4725], "a frame after the mouse moved re-runs it");
 
+// The world pick runs after that re-run: a new entry under a still mouse re-runs it once more.
+for (const entry of ["Attack|Goblin|2", "Attack|Goblin|2", undefined, "Attack|Goblin|2"]) {
+    processor.runMouseFollowingTimersForEntry(entry);
+}
+assert.deepEqual(ranNow, [4725, 4725, 4725, 4725], "a new entry, and the same one after a menu closed, re-run it");
+ranNow.length = 2;
+
 mouseBox.hidden = true;
 processor.runMouseFollowingTimers(14, 10);
 assert.deepEqual(ranNow, [4725, 4725], "a hidden box isn't rebuilt");

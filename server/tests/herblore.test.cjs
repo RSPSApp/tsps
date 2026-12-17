@@ -426,14 +426,29 @@ test("super combat takes the three super potions and torstol, leaving two vials"
   assert.match(missing.sent.dialogue, /You don't have the right ingredients: 1 x Super attack\(4\) 1 x Super defence\(4\) 1 x Super strength\(4\) 1 x Torstol/);
 });
 
-test("super antifire needs Dragon Slayer II", () => {
-  world.quests.set("dragon_slayer_ii", false);
+// Wiki (Super antifire potion 15364835, Extended super antifire 15434122): Dragon Slayer II and Primula's lesson.
+test("super antifire and its extended form need Dragon Slayer II and Primula's lesson", () => {
+  const recipes = [["4dose1antidragon", "crushed_dragon_bones", "4dose3antidragon"], ["4dose2antidragon", "crushed_dragon_bones", "4dose4antidragon"],
+    ...[1, 2, 3, 4].map((dose) => [`${dose}dose3antidragon`, "lava_shard", `${dose}dose4antidragon`])];
+  for (const [potion, secondary, product] of recipes) {
+    for (const [quest, taught] of [[false, false], [false, true], [true, false]]) {
+      world.quests.set("dragon_slayer_ii", quest);
+      world.unlocks.set("super_antifire", taught);
+      const who = player([[potion], [secondary, secondary === "lava_shard" ? 4 : 1]], 98);
+      use(who, secondary, potion);
+      assert.deepEqual(who.sent.messages, ["You don't know how to make super antifire potions yet. Maybe someone can teach you."], `${product}: quest ${quest}, taught ${taught}`);
+      assert.equal(who.inv.count(product), 0);
+      assert.equal(who.inv.count(potion), 1);
+    }
+    world.quests.set("dragon_slayer_ii", true);
+    world.unlocks.set("super_antifire", true);
+    const who = player([[potion], [secondary, secondary === "lava_shard" ? 4 : 1]], 98);
+    use(who, secondary, potion);
+    assert.equal(who.inv.count(product), 1, product);
+  }
+  world.unlocks.set("super_antifire", true);
   const who = player([["4dose1antidragon"], ["crushed_dragon_bones"]], 92);
   use(who, "crushed_dragon_bones", "4dose1antidragon");
-  assert.deepEqual(who.sent.messages, ["You don't know how to make super antifire potions yet. Maybe someone can teach you."]);
-  world.quests.set("dragon_slayer_ii", true);
-  use(who, "crushed_dragon_bones", "4dose1antidragon");
-  assert.equal(who.inv.count("4dose3antidragon"), 1);
   assert.deepEqual(who.sent.spam, ["You mix the crushed superior dragon bones into your antifire potion."]);
 });
 
@@ -909,6 +924,45 @@ test("a worn amulet of chemistry sometimes gives a potion one dose more and spen
     use(bare, "snape_grass", "ranarrvial");
     assert.equal(bare.inv.count("3doseprayerrestore"), 1, "only a worn amulet works");
   });
+});
+
+test("an output modifier can add a dose after chemistry without adding or charging twice", (t) => {
+  const output = "herblore:adjust-output";
+  const experience = "skills:action-experience";
+  api.onCustomEvent(output, (mix) => {
+    if (mix.productId === obj("3doseantipoison")) mix.productId = obj("4doseantipoison");
+  });
+  api.onCustomEvent(experience, (award) => { award.multiplier *= 1.1; });
+  t.after(() => { hooks.customEvents.delete(output); hooks.customEvents.delete(experience); });
+  const random = t.mock.method(Math, "random", () => 0.055);
+  const mix = () => {
+    const who = player([["marrentillvial"], ["unicorn_horn_dust"]], 99, {
+      amulet: "amulet_of_chemistry",
+    });
+    use(who, "unicorn_horn_dust", "marrentillvial");
+    assert.equal(who.inv.count("4doseantipoison"), 1);
+    assert.equal(who.inv.count("3doseantipoison"), 0);
+    assert.equal(who.inv.count("unicorn_horn_dust"), 0);
+    assert.equal(who.sent.xp, 37.5 * 1.10);
+    return who;
+  };
+  assert.equal(mix().getAttribute(CHARGES), undefined);
+  random.mock.mockImplementation(() => 0);
+  assert.equal(mix().getAttribute(CHARGES), 4);
+});
+
+test("an ingredient modifier can retain a secondary when finishing a potion", (t) => {
+  const consumption = "herblore:adjust-consumption";
+  const experience = "skills:action-experience";
+  api.onCustomEvent(consumption, ({ consume }) => { consume[1].count = 0; });
+  api.onCustomEvent(experience, (award) => { award.multiplier *= 1.12; });
+  t.after(() => { hooks.customEvents.delete(consumption); hooks.customEvents.delete(experience); });
+  const who = player([["ranarrvial"], ["snape_grass"]], 38);
+  use(who, "snape_grass", "ranarrvial");
+  assert.equal(who.inv.count("ranarrvial"), 0);
+  assert.equal(who.inv.count("snape_grass"), 1);
+  assert.equal(who.inv.count("3doseprayerrestore"), 1);
+  assert.ok(Math.abs(who.sent.xp - 98) < 1e-8);
 });
 
 test("the amulet leaves unfinished potions and 4-dose potions alone, and extends variable-dose upgrades", () => {

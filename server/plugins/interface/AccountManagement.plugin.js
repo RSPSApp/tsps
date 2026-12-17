@@ -23,7 +23,6 @@ function savedTab(player) {
 }
 
 function sendTab({ player }) {
-  if (player.isPlayerBot?.()) return;
   const tab = savedTab(player);
   if (tab !== 0) player.getPacketSender().sendVarbit(ACCOUNT_CURRENT_TAB_VARBIT, tab);
 }

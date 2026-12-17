@@ -615,6 +615,28 @@ test("a repair kit's Apply repairs the boat as captured; its hitpoints by tier",
   }
 });
 
+test("a manual repair modifier respects the boat health cap", () => {
+  const player = captain();
+  const { owned } = aboardWithCannon(player, { type: "skiff", cannon: "adamant cannon" });
+  const { Item } = api.core;
+  const kit = api.core.ItemIdentifiers.REPAIR_KIT;
+  api.onCustomEvent("sailing:manual-repair", (event) => {
+    if (event.player === player) event.hitpoints += 1;
+  });
+  try {
+    owned.damage = 10;
+    player.inventory.add(new Item(kit, 2));
+    applyKit(player, kit);
+    assert.equal(owned.damage, 4);
+    tick(3);
+    applyKit(player, kit);
+    assert.equal(owned.damage, 0);
+    assert.equal(player.inventory.getAmount(kit), 0);
+  } finally {
+    leave(player);
+  }
+});
+
 test("a repair kit used ashore is refused with live's line and kept", () => {
   const player = captain();
   const { Item } = require("../dist/game/model/Item");
@@ -997,6 +1019,29 @@ test("a cannon's flash plays on its deck tile by its rotation; the ball leaves t
     assert.deepEqual([shot.startHeight, shot.endHeight], [30, 53], "120 -> 210 in rsprox's v2 print, an osprey");
   } finally {
     Projectile.prototype.sendProjectile = original;
+    World.getNpcs().remove(osprey);
+    leave(player);
+  }
+});
+
+test("an Ancient burst or barrage cast from the deck shows its projectile falling on the sea creature", (t) => {
+  const player = captain();
+  const { boat, owned, loc, hotspot } = aboardWithCannon(player);
+  const osprey = seaNpc(OSPREY, outboard(boat, owned, hotspot.id, loc, 4));
+  const { CombatSpells } = require("../dist/game/content/combat/magic/CombatSpells");
+  player.getSize = () => 1;
+  t.mock.method(World, "forEachNetworkPlayer", (fn) => fn(player));
+  try {
+    for (const name of ["ICE_RUSH", "ICE_BURST", "ICE_BARRAGE", "SMOKE_BARRAGE"]) {
+      player.sent.length = 0;
+      const projectile = CombatSpells[name].castProjectile(player, osprey);
+      projectile.sendProjectile();
+      assert.equal(player.sent.filter(([key]) => key === "sendProjectile").length, 1, `${name} is sent to the caster`);
+    }
+    const fall = CombatSpells.ICE_BARRAGE.castProjectile(player, osprey);
+    assert.ok(fall.start.equals(osprey.getLocation()), "it falls from the creature's tile at sea");
+    assert.equal(fall.privateArea, null, "in the main world, not the deck");
+  } finally {
     World.getNpcs().remove(osprey);
     leave(player);
   }

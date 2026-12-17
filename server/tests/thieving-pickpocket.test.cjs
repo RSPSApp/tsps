@@ -137,7 +137,7 @@ function failThreeTrapdoorPicks(t, setup = () => {}) {
     const task = submitted[at];
     assert.ok(task, 'the pick runs as a task');
     const perTick = [];
-    for (let tick = 0; tick < 3 * 9; tick++) {
+    for (let tick = 0; tick < 3 * 7; tick++) {
         const sent = updates.length;
         task.execute();
         perTick.push(updates.length - sent);
@@ -149,7 +149,7 @@ function failThreeTrapdoorPicks(t, setup = () => {}) {
     return { gained: skills.getExperience(core.Skill.THIEVING) - before };
 }
 
-test('a H.A.M. trapdoor roll: the attempt line first, human_openchest each roll; a pick sends 2402, then 52 and the XP a tick later (rsprox 1723, 3199, 3275)', (t) => {
+test('a H.A.M. trapdoor roll: the attempt line first, human_openchest each roll; a pick sends 2402, then 52 and the XP a tick later (rsprox 1723, 3199, 3275), every seven ticks (rsprox 1723)', (t) => {
     const core = PluginManager.getCoreApi();
     const { Player } = require('../dist/game/entity/impl/player/Player');
     const player = new Player(null);
@@ -178,10 +178,10 @@ test('a H.A.M. trapdoor roll: the attempt line first, human_openchest each roll;
     assert.deepEqual(log.filter((line) => !/ xp 0\.5$/.test(line)), [
         `0 ${attempt}`, '0 sound 2402',
         '1 anim 537', '1 sound 2402',
-        `9 ${attempt}`, '9 anim 536', '9 sound 2581', `9 ${HamTrapdoor._test.NUMB_MESSAGE}`,
-        '10 anim 537', '10 sound 2402',
-        `18 ${attempt}`, '18 anim 536', '18 You pick the lock on the trapdoor.', '18 varbit 235=1', '18 sound 2402',
-        '19 sound 52', '19 xp 3.8',
+        `7 ${attempt}`, '7 anim 536', '7 sound 2581', `7 ${HamTrapdoor._test.NUMB_MESSAGE}`,
+        '8 anim 537', '8 sound 2402',
+        `14 ${attempt}`, '14 anim 536', '14 You pick the lock on the trapdoor.', '14 varbit 235=1', '14 sound 2402',
+        '15 sound 52', '15 xp 3.8',
     ]);
 });
 
@@ -618,6 +618,35 @@ test('the dodgy necklace prevents a stun and uses a charge; the tenth crumbles i
     dodgyNecklaceProtects(who, () => 0);
     assert.equal(who.slots.get(Equipment.AMULET_SLOT), -1);
     assert.equal(log.at(-1), 'Your dodgy necklace protects you. It then crumbles to dust.');
+});
+
+test('the dodgy necklace breaks from the inventory only, after asking, and the next one starts with 10 charges (issue 8081)', () => {
+    const { breakDodgyNecklace } = Pickpocket._test;
+    const necklace = { getId: () => I.DODGY_NECKLACE };
+    const items = new Array(28).fill(null);
+    items[5] = necklace;
+    const chains = [];
+    const who = player({ attributes: { 'thieving.dodgy-necklace-charges': 3 } });
+    who.getInventory = () => ({ getItems: () => items, deleteAtSlot: (slot) => { items[slot] = null; } });
+    who.getDialogueManager = () => ({ startDialogues: (chain) => chains.push(chain) });
+    who.getPacketSender = () => ({ sendInterfaceRemoval() {} });
+    const entries = (chain) => [...chain.getDialogues().values()];
+    assert.equal(breakDodgyNecklace({ player: who, item: necklace, interfaceId: Equipment.INVENTORY_INTERFACE_ID }), false, 'worn: no Break');
+    assert.equal(chains.length, 0);
+    breakDodgyNecklace({ player: who, item: necklace, interfaceId: 149 });
+    const [question] = entries(chains[0]);
+    assert.equal(question.getTitle(), 'Status: 3 charges left.');
+    assert.deepEqual(question.getOptions(), ['Break the necklace.', 'Cancel.']);
+    question.execute(2);
+    assert.equal(items[5], necklace, 'Cancel keeps it');
+    question.execute(1);
+    assert.equal(items[5], null);
+    assert.equal(who.attrs.get('thieving.dodgy-necklace-charges'), 10);
+    assert.equal(entries(chains[1])[0].getText(), 'The necklace shatters. Your next dodgy necklace will start afresh from 10 charges.');
+    items[5] = necklace;
+    breakDodgyNecklace({ player: who, item: necklace, interfaceId: 149 });
+    assert.equal(entries(chains[2])[0].getText(), 'The necklace is fully charged. There would be no point in breaking it.');
+    assert.equal(items[5], necklace, 'a full necklace is kept');
 });
 
 test('gloves of silence wear out after 62 failed pickpockets', () => {

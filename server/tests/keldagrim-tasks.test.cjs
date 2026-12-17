@@ -256,6 +256,18 @@ test("a hand-in pays coins per item rolled once, or XP per item in the Wiki's sk
   assert.equal(xp(f, "MINING"), mining, "Santiri's weapons teach Attack alone");
   assert.ok(f.messages.includes("You feel more experienced."));
   assert.equal(f.player.getInventory().getAmount(I.BLACK_HALBERD), 0);
+  // Issue 7941: with the XP locked, the items and the task stay.
+  f.player.setAttribute("skills:xp-locked", true);
+  const locked = xp(f, "ATTACK");
+  active(f, "Santiri", "weapons", I.BLACK_HALBERD, 3);
+  f.player.getInventory().add(new core.Item(I.BLACK_HALBERD, 3));
+  await talk(f, santiri, ["Please teach me that."]);
+  assert.equal(f.player.getInventory().getAmount(I.BLACK_HALBERD), 3, "the halberds stay");
+  assert.equal(xp(f, "ATTACK"), locked);
+  assert.ok(f.messages.includes("You cannot gain experience in those skills right now."), f.messages.join(" / "));
+  assert.equal(f.player.getAttribute(TASK) !== "", true, "the task is still on");
+  f.player.setAttribute("skills:xp-locked", false);
+  f.player.getInventory().resetItems();
   // Santiri's iron pickaxes are a weapon: Attack only (Wiki 15392311).
   const before = [xp(f, "ATTACK"), xp(f, "MINING")];
   active(f, "Santiri", "weapons", I.IRON_PICKAXE, 4);
@@ -433,6 +445,30 @@ test("a hand-in checks again at the reward: items gone or no room take nothing",
   await talk(f, santiri, ["I'd like the gold."]);
   assert.equal(coins(f), 142 * 3);
   assert.equal(f.player.getInventory().getAmount(I.IRON_MACE), 0);
+});
+
+test("time running out at the reward question fails the task: nothing taken, no coins or XP, and the giver says so next", async (t) => {
+  const f = character(t);
+  const I = core.ItemIdentifiers;
+  const hervi = dwarf(t, f, "Hervi");
+  const xp = () => f.player.getSkillManager().getExperience(core.Skill.SMITHING);
+  for (const option of ["I'd like the gold.", "Please teach me that."]) {
+    f.player.getInventory().resetItems();
+    f.player.getInventory().add(new core.Item(I.STEEL_BAR, 3));
+    active(f, "Hervi", "bars", I.STEEL_BAR, 3);
+    await talk(f, hervi);
+    const before = xp();
+    f.player.setAttribute(DEADLINE, Date.now() - 1); // while the question is open
+    const pending = core.MultiChatboxPrompt.getPending(f.player);
+    await send(f, { type: "dialogue_continue", widgetId: core.OptionDialogue.OPTIONS_WIDGET_ID, childIndex: pending.options.indexOf(option) + 1 }, 1);
+    assert.deepEqual([coins(f), xp() - before, f.player.getInventory().getAmount(I.STEEL_BAR)], [0, 0, 3], option);
+    assert.equal(f.player.getAttribute(STATUS), "failed", option);
+    assert.equal(f.player.getDialogueManager().getCurrent(), undefined, "the conversation ends");
+  }
+  await talk(f, hervi);
+  assert.deepEqual(f.lines, ["Time's up! And I don't have my 3 bars of steel!"]);
+  assert.equal(f.player.getInventory().getAmount(I.STEEL_BAR), 3, "the failed talk takes nothing either");
+  assert.equal(f.player.getAttribute(STATUS), "", "and passes the task on");
 });
 
 test("out of time the giver tells the player once, keeps the items and passes the task on", async (t) => {
@@ -841,6 +877,29 @@ test("the rowdy dwarf pays nothing and ends the talk when his item has gone befo
   assert.ok(closed.mock.callCount() >= 1, "the chatbox closes");
 });
 
+test("the rowdy dwarf pays nothing when the time runs out before his reward line; its last moment still pays", async (t) => {
+  const f = character(t);
+  const I = core.ItemIdentifiers;
+  const rowdy = dwarf(t, f, "Rowdy dwarf");
+  for (const late of [1, 0]) {
+    f.player.getInventory().resetItems();
+    f.player.getInventory().add(new core.Item(I.BANANA, 1));
+    active(f, "Rowdy dwarf", "wacky", I.BANANA, 1);
+    await send(f, { type: "npc_option", index: rowdy.getIndex(), clickType: 1 });
+    const deadline = f.player.getAttribute(DEADLINE);
+    const clock = t.mock.method(Date, "now", () => deadline + late);
+    for (let i = 0; i < 10 && f.player.getDialogueManager().getCurrent(); i++) {
+      const group = f.player.getPacketSender().getChatboxGroupId();
+      await send(f, { type: "dialogue_continue", widgetId: (group << 16) | ([231, 217].includes(group) ? 5 : 0), childIndex: -1 }, 1);
+    }
+    clock.mock.restore();
+    assert.equal(coins(f) > 0, late === 0);
+    assert.equal(f.player.getInventory().getAmount(I.BANANA), late);
+    assert.equal(f.player.getAttribute(STATUS), late ? "failed" : "");
+    f.player.getPacketSender().sendInterfaceRemoval();
+  }
+});
+
 /** Whether a quest owns this dwarf's Talk-to: asked with Tati as the giver, so the tasks' own hook answers nothing. */
 function questOwns(f, npc) {
   const saved = [GIVER, STATUS, TASK, DEADLINE].map((key) => f.player.getAttribute(key));
@@ -1057,4 +1116,60 @@ test("a Forgettable Tale request saved for the Digsite's broken glass takes the 
   await talk(f, rowdy);
   assert.equal(f.player.getInventory().getAmount(1469), 0, "the dwarf takes the common glass");
   assert.equal(f.player.getAttribute("quest.forgettable_tale.seeds") & 2, 2, "and gives his seed");
+});
+
+// Wiki (Forgettable Tale..., revid 15413443): "wait a few minutes and talk to him again for a different request". The five
+// minutes, and that a player who carries the item keeps the request, are ours.
+test("the rowdy dwarf asks for another item after five minutes, unless the player carries the one he asked for", async (t) => {
+  const REQUEST = "quest.forgettable_tale.item-request", SEEDS = "quest.forgettable_tale.seeds";
+  const I = core.ItemIdentifiers;
+  const quest = Runtime.getRegisteredQuests().find((each) => each.key === "forgettable_tale");
+  let now = 1_800_000_000_000;
+  t.mock.method(Date, "now", () => now);
+  const asks = (f) => f.lines.find((line) => /Get me\.\.\.|What wash it again/.test(line));
+  const f = character(t);
+  const rowdy = dwarf(t, f, "Rowdy dwarf");
+  quest.setStage(f.player, 3);
+  rolls(t, 0);
+  await talk(f, rowdy);
+  assert.equal(asks(f), "Lemme think... oh yesh. Get me... potion.");
+
+  now += 5 * MINUTE - 1;
+  await talk(f, rowdy);
+  assert.equal(asks(f), "Where's my ehm... What wash it again? Oh yesh... potion.", "a moment short of five minutes");
+  now += 1;
+  await talk(f, rowdy);
+  assert.equal(asks(f), "Where's my ehm... What wash it again? Oh yesh... amulet mould.", "the first roll skips the current item");
+  assert.ok(f.lines.includes("I'm still looking for that."));
+
+  // The time is saved with the request and counts while the player is away.
+  const loaded = character(t);
+  PlayerSave.fromPlayer(f.player).applyToPlayer(loaded.player);
+  now += 5 * MINUTE - 1;
+  await talk(loaded, rowdy);
+  assert.match(asks(loaded), /amulet mould\.$/);
+  PM.emitCustomEvent("agent:advance-time", { player: loaded.player, ms: 1, handledBy: [] });
+  await talk(loaded, rowdy);
+  assert.match(asks(loaded), /potion\.$/);
+
+  // A banknote keeps the request too, but he only takes the item itself.
+  now += 60 * MINUTE;
+  const note = core.ItemDefinition.forId(I.POTION).getNoteId();
+  loaded.player.getInventory().add(new core.Item(note, 1));
+  await talk(loaded, rowdy);
+  assert.match(asks(loaded), /potion\.$/, "he still wants what the player carries as a note");
+  assert.ok(loaded.lines.includes("I'm still looking for that."));
+  assert.equal(loaded.player.getInventory().getAmount(note), 1);
+  loaded.player.getInventory().deleteNumber(note, 1);
+  loaded.player.getInventory().add(new core.Item(I.POTION, 1));
+  await talk(loaded, rowdy);
+  assert.match(asks(loaded), /potion\.$/, "he still wants what the player brings");
+  assert.equal(loaded.player.getInventory().getAmount(I.POTION), 0);
+  assert.equal(loaded.player.getAttribute(SEEDS) & 2, 2, "and gives his seed");
+
+  const old = character(t);
+  quest.setStage(old.player, 3);
+  old.player.setAttribute(REQUEST, I.BANANA);
+  await talk(old, rowdy);
+  assert.match(asks(old), /potion\.$/, "a request saved without its time is renewed");
 });

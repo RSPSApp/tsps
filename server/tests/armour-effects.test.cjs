@@ -579,7 +579,7 @@ test("Skillcape.forId resolves every cape variant", () => {
 test("all six Barrows families Check pristine and each used quarter in inventory and equipment", () => {
   const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
   let action;
-  const { api } = buildApi({ onItemAction: (handler) => { action = handler; } });
+  const { api } = buildApi({ onItemAction: (handler) => { if (typeof handler === "function") action = handler; } });
   api.core.CacheDefinitions = CacheDefinitions;
   BarrowsEquipment.register(api);
   const bases = [4708, 4710, 4712, 4714, 4716, 4718, 4720, 4722, 4724, 4726, 4728, 4730,
@@ -678,7 +678,7 @@ test("Check distinguishes every pristine Echo Ahrim piece from its used 100% var
   const { Barrows } = require("../dist/game/content/combat/Barrows");
   const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
   let action;
-  const { api } = buildApi({ onItemAction: (handler) => { action = handler; } });
+  const { api } = buildApi({ onItemAction: (handler) => { if (typeof handler === "function") action = handler; } });
   api.core.CacheDefinitions = CacheDefinitions;
   BarrowsEquipment.register(api);
   for (const part of ["HOOD", "STAFF", "ROBETOP", "ROBESKIRT"]) {

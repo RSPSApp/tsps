@@ -49,15 +49,17 @@ Cargo lost on death, capsizing and teleporting (courier crates, bounty items, sa
 
 The [quest guide](https://oldschool.runescape.wiki/w/Pandemonium) puts the player aboard Will and Anne's boat, then has them deploy its hook at the wreck. [RSProx capture 381](https://rsprox.net/download/381), revision 231, identifies the owned tutorial as entity 16 at tick 336: an 8x8 scene copied from chunk `(480,800)`, with a 2x5 hull. The active revision 241 cache maps that hull to world-entity type 2 (bounds 256x640, deck centre `(512,448)`); type 1/chunk `(480,807)` is the raft. Boarding is local `(4,4)`, Will `(4,3)` and Anne `(3,2)`, all within the two-column walkable deck.
 
-Initial boarding follows the ship with a freely rotatable camera, rather than sending fixed move/look commands. In recording 381's Sailing Beta, boarding at tick 335 targets the world entity and Will automatically speaks at 337; the [October 2026 quest guide](https://www.youtube.com/watch?v=oY8TutuQ-6s) also shows the view changing during the onboard dialogue. The canonical crew conversation keeps stage 6 until Anne's last instructions, then changes to 8. The native helm interaction itself earns stage 10; the extra route-acknowledgement menu is unnecessary. Each spoken crew line turns the player to that actual owned deck actor, and taking the helm releases Will's initial facing target. A deferred boarding conversation cannot replace newer UI or survive its ship's retirement; interrupted stage-6 saves can recover by talking to the crew. Stage-8/10 resumes retain their helm/sails route, while the later Deploy and shore cameras remain separate.
+The camera stays on the player when boarding and moves to the ship when the helm is taken, as in the revision 242 recordings (recording 381's Sailing Beta moved it on boarding). The screen fades out, the player is aboard a tick later, it fades in on the next and Will speaks by himself on the third. The canonical crew conversation keeps stage 6 until Anne's last instructions, then changes to 8. The native helm interaction itself earns stage 10; the extra route-acknowledgement menu is unnecessary. Each spoken crew line turns the player to that actual owned deck actor, and taking the helm releases Will's initial facing target. A deferred boarding conversation cannot replace newer UI or survive its ship's retirement; interrupted stage-6 saves can recover by talking to the crew. Stage-8/10 resumes retain their helm/sails route, while the later Deploy and shore cameras remain separate.
 
 The capture places `sailing_intro_navigating` at `(4,6)`, `sailing_boat_sails_intro` at `(4,4)` and `sailing_intro_salvaging_hook` at `(3,4)`, rotation 1, all on display plane 1. Those map to current ids 59620, 59553 and 60480. Hook opflags 15 include Deploy; the real OPLOC1 at tick 497 names the parent's historical id 58012, while its visible child is 60482 in this cache. Server-side deck lookup remains at z=0. Keeping the hook in the initial blueprint also makes the first native sync after a wreck-stage login send it.
 
 The world map already contains `sailing_intro_wreck` 58208 at `(3031,3035,0)`; no extra wreck model belongs on the deck. The tutorial's course follows the observed full-sail start, headings and stopped wreck point from ticks 368–459, checked with the real hull/collision code. The course does not replay optional sail-trim boosts, so exact journey timing is not claimed. Arrival keeps the voyage camera; the capture's later fixed camera belongs to Deploy.
 
-Deploy copies the capture's separate cinematic ship from map origin `(1472,4480)` into an owner-only 8x8 instance. At source `(1498,4512,1)`, the camera moves to `(1490,4509,550)` and looks at `(1510,4514,350)`, with rates 232/100. The active cache's named cutscene Will/Anne are 14961/14966. The canonical transcript drives the human hook drop/reset (13576/13578), cup/medallion double box, approach, and simultaneous human-overboard/Anne-push sequences (13083/13084). These actor/sequence pairs are observed together in capture 381; they are not borrowed from other models.
+The ship isn't one of the player's own boats, so `Sailing.instanceAboard` is undefined on it. Helm, sail and gangplank code finds it with `suppliedBoatAboard` (`SailingContent.Sailing.js`), and its animations are those of the `boatType` named in `static-ships.json`. Disembark emits `sailing:disembark-supplied` for the quest to take the player ashore. Where the ship is kept between logins, going ashore and arriving are in [the quest's notes](quests/pandemonium/README.md).
 
-The push switches the same instance to shore origin `(3008,2944)`, player source `(3034,2995,0)`, camera move `(3026,3000,550)`/look `(3036,2993,350)`, and captured floor/get-up sequences 10044/8328. Native Continue advances the existing shore text. Stage 14 remains pending until its owned final fade finishes, when stage 16 and normal-world landing `(3049,2970,0)` commit together. Closing, replacement dialogue, logout, death or leaving removes only that scene's actors/tasks/source; retries retain a carried cup. Pose cleanup checks the last accepted animation generation, including after a sync flush, so it cannot clear a newer feature's animation. Existing version-two stage-16 and later saves are retained, as is the older stage-ladder migration; there is no blanket rewind of completed progress. Tests exercise native input, instance/camera packets, actor privacy, item/stage commits and cancellation/save recovery; browser rendering and exact frame parity were not tested.
+Deploy builds an owner-only 13x13 instance: open sea from map origin `(2984,2984)`, with the 8x8 cinematic ship from `(1472,4480)` laid over the middle, so no edge of the set shows. The player stands at source `(1498,4510,1)`, the camera moves to `(1490,4513,550)` and looks at `(1510,4508,350)`, with rates 232/100 and `fov_clamp` (varbit 4606) at 3. These, and the ticks of every scene, are from the revision 242 recordings (1001910, 1001955, 1002185, 1002482); they replace capture 381's. The tick by tick order is in [the quest's notes](quests/pandemonium/README.md). The active cache's named cutscene Will/Anne are 14961/14966. The canonical transcript drives the human hook drop/reset (13576/13578), cup/medallion double box, approach, and simultaneous human-overboard/Anne-push sequences (13083/13084). These actor/sequence pairs are observed together in capture 381; they are not borrowed from other models.
+
+The push plays in full view. Once the screen is dark the same instance switches to shore origin `(2984,2944)`, player source `(3034,2995,0)`, camera move `(3026,3000,550)`/look `(3036,2993,350)`, and captured floor/get-up sequences 10044/8328. Native Continue advances the existing shore text. The player then walks off up the beach as the screen fades out. Stage 14 remains pending until that fade finishes, when stage 16 and normal-world landing `(3049,2970,0)` commit together; the screen fades in as the player walks two steps into the pub. A client still building a map holds the fade, and the server's close of it, until the new place can be drawn (`SceneFrameHold`, 10 seconds at most), as OSRS does. Closing, replacement dialogue, logout, death or leaving removes only that scene's actors/tasks/source; retries retain a carried cup. Pose cleanup checks the last accepted animation generation, including after a sync flush, so it cannot clear a newer feature's animation. Existing version-two stage-16 and later saves are retained, as is the older stage-ladder migration; there is no blanket rewind of completed progress. Tests exercise native input, instance/camera packets, actor privacy, item/stage commits and cancellation/save recovery; browser rendering and exact frame parity were not tested.
 
 Jim's first captain's-log conversation assigns courier task 599 at its canonical request message, before the first Port Sarim ledger visit. A full task list keeps the request pending for retry. A carried source-port crate can be returned to its own ledger without a boat: only its exact carried task's taken count decreases; no delivery, quest progress or reward is granted. Other cargo and crew remain attached to their own task/boat. Ordinary shipwrights refuse to destroy a boat while its hold contains outstanding noncancellable task cargo. Withdraw that crate and return it to its source ledger (or deliver it) first; unrelated cargo retains the normal destruction warning.
 
@@ -105,7 +107,7 @@ One state machine in core owns every transition, so no path can leave a boat hal
 | at sea | disembark at port B's gangplank | docked at B, where it is | move the player to B's landing tile; dispose the instance; set `returnPoint`; leave a moored boat there (below) |
 | at sea | teleport (any source) | sunk | dispose the instance; the teleport proceeds |
 | at sea | Escape (helm) | sunk | dispose the instance; move the player to `returnPoint` |
-| at sea | death | sunk (to confirm) | dispose the instance; gravestone at `returnPoint` |
+| at sea | death | sunk | dispose the instance as the death takes effect; gravestone at the last gangplank (`Death.Sailing.js`) |
 | at sea | logout / disconnect | at sea (saved) | save the boat's position and angle; dispose the instance |
 | at sea (saved) | login | at sea (aboard) | respawn the instance at the saved position; board the player |
 | sunk | shipwright retrieve at port P | docked at P | fee: raft 250 gp (PR 1 has no damage or facilities) |
@@ -138,7 +140,8 @@ tsps has no world views, but it has `PrivateArea` (used by Construction's house)
   - a tsps boat is only sailed, and boarded by guests, while its owner is aboard (one left moored is empty), so a guest boards where the owner is aboard and moored: the boat's last port is this dock and it is within 15 tiles of the landing. Which of the two captured refusals live uses for "not at this dock" is a guess.
   - a guest is a passenger: `Sailing.instanceAboard` is undefined for them, so the helm, cargo hold and the other owner checks refuse them as they refuse anyone without a boat. They see the boat's sidepanel with role 0 (the guest's role value isn't captured), and the captain's head count (19235) follows them.
   - leaving: Disembark at the port the boat is moored at (line not captured; the owner's is used); a teleport, death or logout just takes them off. When the boat leaves the sea (its owner disembarks, sinks it or logs out) guests are put ashore at the boat's last dock with "You find yourself back on shore." (captured on a guest's next login).
-  - not built: Board-previous, and [Limbo](https://oldschool.runescape.wiki/w/Limbo) for hopping worlds on somebody else's boat.
+  - Board-previous boards the boat last used without asking which (rsprox 242, local 1002482 tick 3613). If it isn't here the player gets Board's refusal for that boat, never another of their boats; with no last boat it works as Board (both ours).
+  - not built: [Limbo](https://oldschool.runescape.wiki/w/Limbo) for hopping worlds on somebody else's boat.
 - helm: Navigate (walking onto the helm tile first) / Stop-navigating, the sail buttons (move mode from varbit 19175), clicking to set a heading; the first heading after taking the helm (moored, 4) sets full sail, while with the sails lowered at the helm (stopped, 0) a heading only turns the boat, on the spot at 128 a tick (the user's crew-combat capture: 640 -> 1280 in five ticks with the sails down after the Stop button); Escape, after a yes/no confirmation. Asking for more speed at full sail says "The boat is already going as fast as it can."
 - helm animations (rsprox: the skiff's and sloop's; boats.json `anims.helm`, each size's set from the cache: `sailing_alpha_helm_raft01_*`, `sailing_alpha_helm_small01_*`, `sailing_helm_3x8_*` and their `human_` versions): taking the helm plays `active01` on the helmsman and the helm loc together; every 10 ticks after, both replay `active01_loop` while they navigate (the trim's own loop replaces it while the sails are trimmed); leaving resets the helmsman and plays the loc's `inactive01`. The raft's are matched by name, not captured. Navigate walks to the boat type's helm stand tile (boats.json `helmStand`, from the wheel), which the helm animations are made for (rsprox): the raft's own helm tile, south of the skiff's wheel, south-east of the sloop's (every recorded sloop navigation). At the helm the helmsman faces the bow, three tiles ahead (rsprox: the skiff's facing, the sloop's face angle 0), not the wheel. Stop-navigating resets the helm animation facing the bow and turns them to the wheel a tick later (live turns them on the same tick: face angle 768 on the sloop, 1024 on the skiff). Clicking any other loc from the helm leaves it and stops the boat (rsprox, salvaging hooks' Deploy from the helm); the sail cloth's options are used from the helm
 - sails (rsprox capture of a skiff's sails, tick by tick): a boat's sail is two deck locs, the mast (the sails part) and the sail cloth beside it (`sailing_boat_sail_kandarin_<size>_<linen|canvas|cotton>`, the material the built sails' option names). Every change plays on both on the same tick (the cloth with the `_offset` animation): the transition (`down_to_full`, `full_to_half`, ...) or, when the state doesn't change, the state's own loop; a tick later the new state's loop (`down`, `half` or `full`). Full and half are up; stopped, moored and reversing are down. Each size's animations are in `boats.json` `anims.sail`.
@@ -167,6 +170,13 @@ tsps has no world views, but it has `PrivateArea` (used by Construction's house)
 - salvaging: shipwrecks rise and sink at every site the cache places them; a boat's salvaging hook reels salvage in from one nearby for Sailing XP, and a salvaging station (on a boat or at a port) sorts it into loot for more. Data in `plugins/skills/sailing/data/sailing-salvage.json`
 - salvage sorting results (rsprox captures, rev 235: 62,000 "You sort through the <type> salvage and find: N x <item>." lines in about 80 recordings): every salvage type's finds and rates match its Wiki table except where the Wiki records a later change: cannonball quantities (raised 18 March 2026), Fremennik salvage's ironwood and rosewood logs, and Facility bottles (4 February 2026). Opulent salvage's other 40/424 go to the rare seed, useful herb and combat herb tables and a gem table whose empty slot is one coin, 10/424 each (41,430 sorts: 4.6% grimy herbs, 2.4% seeds, 1.2% gems, talismans and key halves, 1.1% single coins; only nature talismans). A ring of wealth doesn't change these rolls, since the salvage gem table has no "nothing" slot. Its talisman slot still rolls the imported talisman table, as every gem-table drop does, until the drop import gives the location talisman. No Sailors' amulet came from 57,000 Plundered, Fremennik and Opulent sorts, where the Wiki gives 1/300-1/450: it isn't rolled while the player owns one. The player's own hook puts salvage in the inventory (1,166 of 1,179 "You reel in some salvage." lines), and a full inventory gives "Your inventory is too full to hold any more <type> salvage." in a message box. Clue scrolls (Small beginner, Fishy easy, Barracuda medium 1/300; Martial hard 1/500; 95% of that with the tier's combat achievements; Fishy and Martial salvage's clues are pre-rolls that replace the sort's loot, the others tertiary) and Soup at 1/800,000 per sort are from the Wiki only
 - Barracuda Trials (`BarracudaTrials.Sailing.js`): the Tempor Tantrum, the Jubbly Jive and the Gwenith Glide, in [barracuda-trials.md](barracuda-trials.md).
+- rapids and fetid pools (`Rapids.Sailing.js`; the cache map's locs, rsprox), for any player's own boat, on the Barracuda Trials' courses and off them:
+  - rapids: gentle 60352, strong 60353, powerful 60354, deadly 60355. Each one sailed through adds a stack (at most 15) of half a tile a tick, up to the hull's cap; with none up, strong rapids start at two and powerful at three ([Wiki](https://oldschool.runescape.wiki/w/Rapids); 940, 944, 948, 1029). 16 ticks after the last one two stacks go, then two more every 4 ticks (3578 ticks 167-187; 908 ticks 3016-3040, 5254-5278). Sound 10698 the tick after.
+  - charted rapids (59376-59445) are multilocs on their sea's `sailing_sea_*_charting_complete` varbit: nothing until the player has charted the sea, then gentle, strong or (Weissmelt) powerful rapids.
+  - a helm below the rapids' tier (1-4) gets no speed but "The boat's helm was not strong enough to safely traverse the X rapids.", sound 10700 and a hit: 4 from gentle (996, 1001, 3455, 3795), 15 from strong (907, 1013). Off a trial, a boat sunk this way loses its cargo as in combat.
+  - fetid pools (60359-60363) hold the boat to half a tile a tick for about 6 ticks. The first 6 ticks of a burst of speed keep them off and end a slow already on; later in the burst they slow the boat as usual (907, 908, 944, 948: all 75 slows during a burst come 6 ticks or more into it). The small bubbles (60358) don't slow it: 3 messages in 158 recorded passes well clear of the other pools.
+  - a Barracuda Trial's start or restart clears the stacks and any slow (908 ticks 3061, 3452).
+  - ours: deadly rapids' four stacks, the 15 powerful and deadly rapids take off a weak helm's boat, and the 3 tiles from a pool within which a burst says it protects the boat (82 of the 85 recorded messages, though 30 other bursts as near had none).
 - sea charting (`Charting.Sailing.js`): the 358 charting tasks, their sea and ocean bonuses and the Captain's log variables, in [sea-charting.md](sea-charting.md).
 - crewmates (`Crew.Sailing.js` and `crew/`; live captures from normal worlds and [rsprox.net](https://rsprox.net/database), the cache and the Wiki):
   - data: the ten crewmates are `data/sailing-crew.json` joined with cache table 173 (`sailing_crew`: the ship NPC, Helmsmanship/Privateering/Deckhandiness). The saved state is the `sailing:crew` attribute: met, recruited, five slots and each slot's job.
@@ -191,7 +201,75 @@ tsps has no world views, but it has `PrivateArea` (used by Construction's house)
   - on a cannon or making repairs: see Combat below.
   - not done yet: trawling or a crewmate working the wind catcher (they go there and stand; live's switch it on and off).
   - level-up unlock boxes: each level's picture(s) beside its text, as live (`plugins/interface/data/level-up-pictures.json`, see [settings.md](settings.md)).
-- developer commands: `::maxboat [default|salvaging|combat|fishing]` gives the boat being customised in the shipyard (else the active one) every part's best tier and a preset's facilities, replacing what was built (not while aboard it; the shipyard's display is rebuilt); `::raft`, `::skiff` and `::sloop` give a boat docked at The Pandemonium, `::pandemonium` teleports to its gangplank, `::sailingtools` shows every tool in the cargo hold's tools compartment (their quests don't exist yet), and `::boatmats <hull|keel|sails|helm> <tier> [boat]` or `::boatmats facility <name>` spawns a part's or facility's materials for the shipyard. The dock is where xrsps's raft docks (gangplank 59836 at 3070, 2987); the Pandemonium quest comes later. Junior Jim's Buy-boat opens the Boat Emporium omnishop (`BoatShop.Sailing.js`), and the boat is moored at his dock
+- developer commands: `::maxboat [default|salvaging|combat|fishing]` gives the boat being customised in the shipyard (else the active one) every part's best tier, the eternal brazier and a preset's facilities, replacing what was built (not while aboard it; the shipyard's display is rebuilt); `::raft`, `::skiff` and `::sloop` give a boat docked at The Pandemonium, `::pandemonium` teleports to its gangplank, `::sailingtools` shows every tool in the cargo hold's tools compartment (their quests don't exist yet), and `::boatmats <hull|keel|sails|helm> <tier> [boat]` or `::boatmats facility <name>` spawns a part's or facility's materials for the shipyard. The dock is where xrsps's raft docks (gangplank 59836 at 3070, 2987); the Pandemonium quest comes later. Junior Jim's Buy-boat opens the Boat Emporium omnishop (`BoatShop.Sailing.js`), and the boat is moored at his dock
+
+## Sea hazards
+
+Hazardous waters and the edge of the charted sea. Code: `Hazards.Sailing.js` and `hazards/`
+(`Areas`, `Kinds`, `Crew`, `Border`); tests: `server/tests/sailing-hazards.test.cjs`. Every player's
+own boat is checked once a tick, after the boats move.
+
+| Hazard | Kept off by | Effect | Source |
+| --- | --- | --- | --- |
+| Stormy | storm resistance (oak sails) | 10 to the boat every 12 ticks, lightning (NPC 15492) on the deck for 2; no slow | 3834, 1002175 |
+| Jagged reefs | nothing | 5 (Crandor) or 20 (Aehecatl) to the boat every 15 ticks | 940, 944, 3467, 3795, 1002485 |
+| Crystal-flecked | adamant keel | 20 to the boat every 6 ticks, spotanim 3333 by it, sound 3821 | beta 1001238, Wiki |
+| Profane | nothing | 5 to the boat, the player and their Prayer every 12 ticks, 7 to a player with no Prayer left; no prayers; sound 10454 | beta 1001238, Wiki |
+| Sunbaked | nothing | a warning, then 1 to 13 to the player every 18 ticks | 944 (the warning), beta 381 and 1001238, Wiki |
+| Fetid | inoculation station | a warning; after *18 ticks* 5 to the player every *6*, and disease (from *20*) | 948, 3467 (the warning), Wiki |
+| Tangled kelp | adamant helm | 4 to the boat every *6 ticks* | Wiki |
+| Icy | eternal brazier | a warning, the crew frozen; after *18 ticks* the player frozen, and *2, 4, 6... up to 10* to them and the boat every *6* | 1029 (the warning), Wiki |
+| Eternal cold | nothing | 50 to the boat every *15 ticks*, the crew frozen; after *18* the player frozen, and *4, 8, 12... up to 20* to them every *6* | 951 (the first hit), Wiki |
+| Scalding | nothing | 10 to the boat, 4 to the player and a burn every tick | Wiki |
+
+The numbers in *italics* are ours: no recording stays in those waters long enough, and the Wiki gives no
+timing ("every few ticks", "soon afterwards", "increasing damage"). Recorded boats left fetid water after
+7 ticks and icy seas after 15 with only the warning; 18 is the sunbaked seas' wait. 951's boat was in the
+eternal cold for 9 to 15 ticks and was hit once, so 15 follows the reefs. To replace them, record some 60
+ticks in each without the part for it.
+
+- The first effect comes as the boat enters. The count runs on outside: coming straight back neither
+  adds a hit nor skips one (3467 ticks 10112-10117).
+- All but storms take the way off the boat at once and hold it to half a tile a tick (940 tick 3009:
+  3 tiles a tick to half of one).
+- The crew panic (position 1, all five crew slots and those aboard on the side panel), dropping their
+  jobs; those at a hook say "It's not safe to salvage while in hazardous waters." (958, 959). They take
+  no orders until the boat picks up speed outside, its second safe tick, and are idle then (940, 3467). In icy seas and the eternal cold they
+  freeze instead: spotanim 369, no animation, no word from those at a hook (1029, 951).
+- A frozen player can't walk, but at the helm can still steer out; away from it, a teleport is the way out. Leaving the waters or the boat
+  thaws them (ours). They show the crew's spotanim (ours).
+- A Sanfew serum's immunity keeps the disease off, not the damage (Wiki). Each effect puts
+  the disease back at its worst (Wiki) without restarting its 30-tick clock, or it would never drain (ours).
+- The burn is the shared one (`Burns.plugin.js`): at most 5 stacks, and it outlasts the waters. Nobody is credited with it.
+- A wreck in waters the boat isn't safe in can't be salvaged, from outside them either (1002499).
+  Protected boats salvage there as anywhere (3538 and many others).
+- Lightning clouds slow any boat, but do 3 to 5 damage at storm resistance 1 and a blocked 0 at 2 (939, 940).
+- The edge of the sea: "The seas here are dangerous. You cannot sail any further this way." every 5
+  ticks, and from 16 ticks in sound 2218 and a camera shake every 6, until the boat turns back (966).
+- Hazards can sink the boat (its cargo is lost as in any capsize) and kill the player. Dying aboard
+  sinks the boat and puts the grave by the last gangplank, food included; a mooring point doesn't
+  count (`Death.Sailing.js`; Wiki; `server/tests/sailing-death.test.cjs`). An Ultimate Ironman's items
+  fall there too (ours, as is a guest's grave by the host's last gangplank). A player whose boat sinks
+  before their death takes effect is ashore by then, and dies there as anyone does (ours).
+- **Areas** (`data/sea-hazards.json`): the cache has none, only the hazards' scenery, so each is a
+  polygon around its scenery, fitted to some 50 recorded crossings (nearly all within about 1.5 tiles, one off Crandor within 2) and to the charting
+  tasks the cache tags with a hazard. In the beta, boats left the profane and sunbaked waters sooner
+  than today's scenery ends; the areas follow the scenery. One task tagged icy (Winter's Edge's current duck) starts 24 tiles
+  south of the ice. Kelp and scalding waters have no recorded crossing.
+- Where two areas touch, the first in the file counts (ours); the eternal cold has icy scenery in it too.
+- The counts are the boat's while it is out: logging back in at sea starts them over, with the
+  warning. Live's isn't known.
+- The Wiki's general text has hazards slow every ship; its stormy seas don't, nor do the recordings (3834, 1002175).
+- Recorded difference: the beta's crystals didn't slow the boat; the Wiki says they do. Thirst
+  took 12 and 3 in beta 381, and 7 and a 0 in 1001238; the Wiki's hazards table says 1 to 13, its Sunbaked
+  seas page 12. How the damage is spread is ours (evenly).
+- The sunbaked seas have their own line for a player with heat protection, which doesn't help there: water,
+  a choc-ice, or any worn desert clothing, circlet or amulet (Wiki; that one piece is enough is ours).
+- Ours: the north edge of the sea; guests suffer what the captain does; the line a blocked prayer
+  gives; when crew start waving or crying, and which; 6 to 10 from lightning without storm
+  resistance; a crewmate's refusal of a wreck out in unsafe waters. The player's hit shows a tick
+  after the boat's (live: the same tick).
+- Not there: the cursed seas, whose effects the Wiki doesn't know.
 
 ## Combat
 
@@ -276,7 +354,7 @@ Bounty tasks, Repair kits).
   hitsplats on it (the client draws a deck NPC's hitsplats and health bars where its deck is drawn) (12 for the owner's block, as captured) with the boat's health bar (headbar 19,
   100 wide, on a skiff; 21, 140 wide, on a sloop; the raft's 17, 60 wide, follows the sizes'
   pattern). The HP goes to `sailing_sidepanel_boat_hp` and the slot's stored HP. At 0 the boat is
-  lost: all of its cargo goes when a creature or ship sank it (Wiki; a Barracuda Trial's hazards
+  lost: all of its cargo goes when a creature, a ship, rapids or a sea hazard sank it (Wiki; a Barracuda Trial's hazards
   only send the player back, as before) and the player escapes to land; the boat is sunk until a
   shipwright recovers it.
 - **Repairs.** A repair kit's Apply aboard (rsprox.net recording 3455): `human_repairkit`, sound 2101
@@ -333,6 +411,7 @@ The tsps client already decodes `REBUILD_WORLDENTITY`, `WORLDENTITY_INFO` and wo
 - Items dropped aboard lie on the dropper's deck tile in the boat's scene, with the usual reveal and despawn timers (rsprox capture 3837, rev 235: `obj_add` on the deck tile). The client puts them on the deck's map square, on the deck plane where its floor and locs are, so they move with the boat, and their click box is there too. WebGPU gives their meshes the deck's placement matrix each frame (`GroundItemMeshes`); WebGL lays them out again once a rebuilt deck square (a boat setting sail) gets its deck plane.
 - A boat's idle animation (the raft's is sequence 13424: about 1.2 degrees of pitch and 5 model units of lift) is part of its placement, in the order the OSRS client composes it (`Scene.drawInternal`): move the deck to its hull centre, animate, turn to the heading, place in the world (`WorldEntityAnimator.compose`). Applied after the view matrix instead, the pitch turned the hull about the camera, so the boat rose and sank by tens of units, more the further the camera was.
 - A boat's move ends 33 client cycles after its position arrived (`WorldEntity`, OSRS `LinearWorldEntityInterpolator`), not 33 after the move began. Positions arrive every 30 cycles, so a move starts about 3 cycles after its position and lasts 30. Counted from the move's start each lasted 34, the boat fell behind, and every few seconds it covered two positions in one move: a surge of speed.
+- A boat moves every frame by one clock, `OsrsClient.getFrameCycle`, and by parts of a unit. Its cycle and the fraction of it used to come from two clocks (the client's cycle and the server tick's phase), so it jumped back and forth along its course by up to a cycle's distance. The camera following a boat eases by the same clock and isn't rounded to whole units.
 - A player's grab, hold and trim sequences at a helm (13340-13344, 13351-13355, 13362-13366) are posed on the CPU with the game's whole-number steps (`needsWholeNumberPose`), unless vertex snapping is removed in the HD settings. The exact label-matrix pose puts a hand up to 8 model units (raft) or about 10 (larger hulls) from where the game does, beside the helm it holds; other sequences differ by 3-5 and keep the exact pose, so this id list is a special case of a general difference. A crewmate at the helm is gated the same way (`actorNpcs.ts`). The idle helm sequences (13334, 13345, 13356) are left out of scenery smoothing.
 
 ## Testing
@@ -341,7 +420,6 @@ Headless tests like `trade.test.cjs` and `bank.test.cjs`, one per lifecycle row:
 
 ## Open questions
 
-- Death at sea: does the boat sink, or return to its last dock?
 - Recovery fee once boats take damage and have facilities (the wiki gives only the base fee).
 - The Escape message and its confirmation prompt are placeholders; the live wording is unconfirmed. The board and disembark lines are captured.
 - Logging out at sea when the boat last left from an island mooring point rather than a port (a Dec 2025 fix changed this; unclear if it differs).

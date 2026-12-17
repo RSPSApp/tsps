@@ -94,6 +94,34 @@ test("clicking the banner opens rsps.app and leaves the player on the welcome sc
   assert.deepEqual(ready, [], "still on the welcome screen");
 });
 
+test("account creation defers the welcome screen and Play resumes the gameframe once", async t => {
+  const f = actor(t);
+  const roots = () => f.frames.filter(frame => frame.equals(encodeWidgetSetRoot(WELCOME_SCREEN)));
+  const ready = [];
+  let held = true;
+  const emit = PM.emitCustomEvent;
+  t.mock.method(PM, "emitCustomEvent", (name, event) => {
+    if (event.player === f.p) {
+      if (name === "account:creation-pending" && held) event.pending = true;
+      if (name === "gameframe:ready") ready.push(event.player);
+    }
+    return emit.call(PM, name, event);
+  });
+  await login(f);
+  assert.equal(roots().length, 0);
+  PM.emitCustomEvent("account:creation-complete", { player: f.p });
+  await flush();
+  assert.equal(roots().length, 0, "another active hold still defers the screen");
+  held = false;
+  PM.emitCustomEvent("account:creation-complete", { player: f.p });
+  PM.emitCustomEvent("account:creation-complete", { player: f.p });
+  await flush();
+  assert.equal(roots().length, 1);
+  assert.deepEqual(ready, []);
+  await click(f, (WELCOME_SCREEN << 16) | 72);
+  assert.deepEqual(ready, [f.p]);
+});
+
 test("the banner sprite is served to the browser client", () => {
   const list = ContentApi.resolve("GET", "/api/sprites");
   assert.equal(list.status, 200);

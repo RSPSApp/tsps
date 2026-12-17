@@ -21,15 +21,22 @@ before(async()=>{
  });
  locs.register(PluginManager.createApi('TravelMultilocNative'));
 });
-function setup(open=0, control={}){
- const p=new Player(new PlayerSession({kind:'test',isOpen:()=>true,send:()=>true,close(){},onData(){},onError(){},onClose(){}}));
- p.setUsername(`multiloc${nextIndex}`).setIndex(nextIndex++);p.setRegistered(true);p.setLocation(new core.Location(3077,3492,0));
+function setup(open=0, control={}, start=[3078,3493,0]){
+ const session=new PlayerSession({kind:'test',isOpen:()=>true,send:()=>true,close(){},onData(){},onError(){},onClose(){}});
+ const p=new Player(session);session.setPlayer(p); // bound as a login binds it, so its frames reach the SDK's scene
+ p.setUsername(`multiloc${nextIndex}`).setIndex(nextIndex++);p.setRegistered(true);p.setLocation(new core.Location(...start)); // where live stands to use it (rsprox 3212, 3216, 3219): the trapdoor opens from its east side only (12266 mask 27, face 3)
  p.getPacketSender().sendVarbit(1888,open);
  const sent=[];let handler;
  const ctx=createContext(core,{registerTool(){}});
  ctx.find=()=>p;ctx.tool=(_n,_d,_s,h)=>handler=h;
- ctx.sleepTicks=async(count)=>{for(let i=0;i<count;i++){core.World.processCycle++;core.TaskManager.process();p.getMovementQueue().process();core.TaskManager.processRemainingWalkTo();p.resetUpdating();control.afterTick?.(p);}};
- ctx.send=(player,packet)=>{sent.push(packet);assert.equal(packet.type,'object_option');new ObjectActionPacketListener().executeAction(player,packet.id,packet.x,packet.y,undefined,packet.action);};
+ // A tick sends the client its update frames (the SDK's scene reads the player's tile from them), as the world's tick does.
+ ctx.sleepTicks=async(count)=>{for(let i=0;i<count;i++){core.World.processCycle++;core.TaskManager.process();p.getMovementQueue().process();core.TaskManager.processRemainingWalkTo();p.getSession().flush(core.World.processCycle);p.resetUpdating();control.afterTick?.(p);}};
+ // The context's own settle finds players through World; this one ticks the test's player (walk legs only).
+ ctx.settle=async(_name,maxTicks,target)=>{for(let ticks=1;ticks<=maxTicks;ticks++){await ctx.sleepTicks(1);const l=p.getLocation();
+   if(target&&l.getX()===target.x&&l.getY()===target.y)return{result:'arrived',ticks,messages:[]};}return{result:target?'stuck':'idle',ticks:maxTicks,messages:[]};};
+ ctx.send=(player,packet)=>{
+   if(packet.type==='move'){sent.push({action:'move'});player.getMovementQueue().requestWalk(new core.Location(packet.worldX,packet.worldY,player.getLocation().getZ()),false);return;}
+   sent.push(packet);assert.equal(packet.type,'object_option');new ObjectActionPacketListener().executeAction(player,packet.id,packet.x,packet.y,undefined,packet.action);};
  travel._test.setTransports({columns:['from','to','menu','id','ticks'],transports:{transports:[[[3077,3493,0],[3077,9893,0],'Open trapdoor',12267,1]]}});
  travel(ctx,{areas:{get:()=>null}});
  return {p,sent,ctx,go:(budgetTicks=35)=>handler({player:p.getUsername(),x:3077,y:9893,z:0,exact:false,run:false,budgetTicks,retryFailed:true,skipWalks:false})};
@@ -70,4 +77,30 @@ test('a native scene object replacement after opening prevents continuation',asy
  }});
  try{const r=await h.go();assert.equal(r.result,'blocked');assert.deepEqual(h.sent.map(p=>p.action),['Open']);}
  finally{if(replacement){core.MapObjects.remove(replacement);core.MapObjects.add(original);}}
+});
+
+test('from a side the trapdoor\'s access mask closes, travel walks to its east side first, then opens and goes down (#7942)',async()=>{
+ const h=setup(0,{},[3077,3492,0]);const r=await h.go();assert.equal(r.result,'arrived',JSON.stringify(r));assert.equal(h.p.getLocation().getY(),9893);
+ assert.deepEqual(h.sent.map(p=>p.action),['move','Open','Go-down']);
+});
+
+test('the player SDK\'s walkTo takes the trapdoor from its one open side in one call: Open, then Go-down (#7942)',async()=>{
+ const {PlayerSDK}=require('../plugins/player-sdk/Sdk.PlayerSdk');
+ const {PlayerActions}=require('../plugins/player-sdk/PlayerActions.PlayerSdk');
+ const h=setup();
+ const sdk=new PlayerSDK({core,username:h.p.getUsername(),owner:h.p});
+ const clicks=[];
+ sdk.send=(packet)=>{
+   if(packet.type==='move')h.p.getMovementQueue().requestWalk(new core.Location(packet.worldX,packet.worldY,h.p.getLocation().getZ()),false);
+   else if(packet.type==='object_option'){clicks.push(packet.action);new ObjectActionPacketListener().executeAction(h.p,packet.id,packet.x,packet.y,undefined,packet.action);}
+   return {success:true,sent:packet};
+ };
+ const previous=PlayerSDK.nextTick;
+ // A tick sends the client its update frames (what the SDK's scene reads the player's tile from), then resets the flags.
+ PlayerSDK.nextTick=async()=>{core.World.processCycle++;core.TaskManager.process();h.p.getMovementQueue().process();core.TaskManager.processRemainingWalkTo();h.p.getSession().flush(core.World.processCycle);h.p.resetUpdating();};
+ try{
+  const r=await new PlayerActions(sdk).walkTo(3077,9893,3);
+  assert.equal(h.p.getLocation().getY(),9893,JSON.stringify(r));
+  assert.deepEqual(clicks,['Open','Go-down']);
+ }finally{PlayerSDK.nextTick=previous;}
 });

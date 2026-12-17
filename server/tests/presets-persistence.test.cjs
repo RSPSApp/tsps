@@ -46,17 +46,11 @@ function playerWithAttributes(attributes = new Map()) {
 function assertBotPresetLoot() {
   const { Location } = require("../dist/game/model/Location");
   const lootKeys = require("../plugins/items/LootKeys.plugin");
-  const botDeathLoot = require("../plugins/bots/runtime/DeathLoot.PlayerBots");
-  const ground = [];
   const location = new Location(3090, 3600);
-  botDeathLoot.initBotDeathLootCoreAccess({
-    getWorld: () => ({}),
-    getItemOnGroundManager: () => ({ registerNonGlobals: (_player, item) => ground.push(item) }),
-  });
   const bot = { isPlayerBot: () => true };
   const preset = presets.getGlobalPresetPool()[0];
   const items = [...preset.getInventory(), ...preset.getEquipment()].map((source) => {
-    const item = presets._test.spawnPresetItem(source, preset, bot);
+    const item = presets._test.spawnPresetItem(source, preset, bot, true);
     assert.notEqual(item, source);
     assert.deepEqual(item.getMeta(), source.getMeta());
     assert.equal(item.isLostOnDeath(), false);
@@ -67,8 +61,9 @@ function assertBotPresetLoot() {
   const drops = items.filter((item) => item.isTradeable());
   assert.ok(drops.length > 0);
 
+  // A bot dies by the player route (tests/bot-death-player-rules): its drops fall to the ground, or into a loot key
+  // for a killer who has keys on, as a player's do.
   for (const keysEnabled of [false, true]) {
-    ground.length = 0;
     const received = [];
     const attributes = new Map([[lootKeys.ENABLED_ATTRIBUTE, keysEnabled]]);
     const killer = {
@@ -80,35 +75,26 @@ function assertBotPresetLoot() {
         contains: () => false, adds() {}, addItem: (item) => received.push(item),
       }),
       getPacketSender: () => ({ sendMessage() {} }),
-      sendMessage: () => assert.ok(keysEnabled, "ground loot must not announce suppressed preset drops"),
+      sendMessage() {},
     };
     const victim = {
       isPlayer: () => true, isPlayerBot: () => true,
       getLocation: () => location, setAttribute() {},
     };
-    const protectedDrop = { player: victim, killer, item: drops[0], location, dropEligible: false, handled: false };
-    lootKeys._test.queueDrop(protectedDrop);
-    botDeathLoot.handleBotDeathItemDrop(protectedDrop);
-    assert.equal(protectedDrop.handled, true, "protected items cannot reach the ground or a key");
-    assert.equal(ground.length, 0);
-    for (const item of drops) {
-      const event = { player: victim, killer, item, location, dropEligible: true, handled: false };
-      lootKeys._test.queueDrop(event);
-      botDeathLoot.handleBotDeathItemDrop(event);
-    }
+    const events = drops.map((item) => ({ player: victim, killer, item, location, dropEligible: true, handled: false }));
+    for (const event of events) lootKeys._test.queueDrop(event);
     lootKeys._test.createLootKey({ killer, victim });
     if (keysEnabled) {
-      assert.equal(ground.length, 0);
+      assert.ok(events.every((event) => event.suppressDefaultDrop === true), "the key holds them, not the floor");
       assert.equal(received.length, 1);
       assert.ok(lootKeys.isLootKey(received[0]));
       assert.deepEqual(lootKeys.keyItems(received[0]), drops.map((item) => ({
         id: item.getId(), amount: item.getAmount(), meta: item.getMeta(),
       })));
     } else {
-      assert.deepEqual(ground.map((item) => item.getId()), drops.map((item) => item.getId()));
+      assert.ok(events.every((event) => event.suppressDefaultDrop !== true && event.handled === false), "the core drops them on the floor");
       assert.equal(received.length, 0);
     }
-    botDeathLoot.clearBotDeathLootPlan(victim);
   }
 }
 
@@ -408,10 +394,9 @@ test("loading a preset only puts on what the preset's own levels can wear", () =
     loaded = presets.applyPreset(player, preset);
     assert.ok(worn.get(Equipment.WEAPON_SLOT).isPresetItem(), "human preset gear keeps its restrictions");
     messages.length = 0;
-    player.isPlayerBot = () => true;
-    assert.equal(presets.applyPreset(player, preset), true);
+    assert.equal(presets.applyPreset(player, preset, { server: true }), true);
     assert.ok([...worn.values()].every((item) => !item.isPresetItem() && !item.isUnbankable() && !item.isLostOnDeath()),
-      "bots receive ordinary equipment through the real preset loader");
+      "a server kit (an account setup's kit) is ordinary equipment through the real preset loader");
   } finally {
     patched.forEach(([owner, name]) => { owner[name] = owner[`_${name}_original`]; delete owner[`_${name}_original`]; });
   }
@@ -581,6 +566,7 @@ test("deposit booth slot actions reach Bank.deposit", () => {
     onInterfaceActionButton() {},
     onItemOnObject() {},
     emitCanBank: () => null,
+    emitCustomEvent() {}, // bank:deposit-box-item: no potion storage here
   });
 
   let amount = 1;
@@ -655,7 +641,7 @@ test('preset combat levels in the list match the skill manager formula', () => {
   }
 });
 
-test('loading a preset in the Wilderness keeps a Tele Block on a bot', () => {
+test('loading a server kit in the Wilderness keeps a Tele Block', () => {
   const { Bank } = require('../dist/game/model/container/impl/Bank');
   const { CombatSpecial } = require('../dist/game/content/combat/CombatSpecial');
   const { PrayerHandler } = require('../dist/game/content/PrayerHandler');
@@ -711,7 +697,7 @@ test('loading a preset in the Wilderness keeps a Tele Block on a bot', () => {
   patched.forEach(([owner, name]) => { owner[`_${name}_original`] = owner[name]; });
   patched.forEach(([owner, name, replacement]) => { owner[name] = replacement; });
   try {
-    assert.equal(presets.applyPreset(player, presets.getGlobalPresetPool()[0]), true);
+    assert.equal(presets.applyPreset(player, presets.getGlobalPresetPool()[0], { server: true }), true);
   } finally {
     patched.forEach(([owner, name]) => { owner[name] = owner[`_${name}_original`]; delete owner[`_${name}_original`]; });
   }

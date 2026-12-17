@@ -133,7 +133,7 @@ function sharedMask(id) {
 
 /** On login: the saved Slayer varps go back to the client; the old plugin's attributes go. */
 function restore({ player }) {
-  if (!player || player.isPlayerBot?.() === true) return;
+  if (!player) return;
   for (const name of OLD_ATTRIBUTES) {
     if (player.getAttribute(name) != null) player.setAttribute(name, null);
   }

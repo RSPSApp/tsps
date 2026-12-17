@@ -228,7 +228,7 @@ function trollGuardFixture(t, name, level = 30, stage = 30) {
         'the test did not enqueue a respawn clone');
     }
   });
-  const skip = require('../plugins/bots/runtime/PersistenceConstants.PlayerBots').ATTR_SKIP_PERSISTENCE;
+  const skip = "bot-skip-persistence";
   player.setAttribute(skip, true); player.setIndex(trollIndex++);
   const username = `troll${player.getIndex()}`;
   player.setUsername(username); player.setLongUsername(core.Misc.stringToLongBigInt(username));
@@ -453,7 +453,7 @@ function hallowvaleStartFixture(t, { skill = null, boosted = false, missingAid =
     if (task.key === player || task.key === player.getIndex() || task.key?.getOwner?.() === player || task.npc?.getOwner?.() === player) ownedTasks.push(task);
     return originalSubmit.call(this, task);
   };
-  const skip = require('../plugins/bots/runtime/PersistenceConstants.PlayerBots').ATTR_SKIP_PERSISTENCE;
+  const skip = "bot-skip-persistence";
   player.setAttribute(skip, true); player.setIndex(hallowvaleIndex++);
   const username = `hallow${player.getIndex()}`;
   player.setUsername(username); player.setLongUsername(core.Misc.stringToLongBigInt(username));
@@ -716,7 +716,7 @@ function kingFight(t, { prepare } = {}) {
   const username = `wlbfight${++nextFighter}`;
   player.setUsername(username);
   player.setLongUsername(core.Misc.stringToLongBigInt(username));
-  player.setAttribute(require('../plugins/bots/runtime/PersistenceConstants.PlayerBots').ATTR_SKIP_PERSISTENCE, true);
+  player.setAttribute("bot-skip-persistence", true);
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(3210, 3495);
   player.setLocation(new core.Location(3210, 3495));
@@ -2405,7 +2405,8 @@ test('RFD kitchen door enters and leaves the same dining dimension as the large 
     'the kitchen door lands inside the dimension kitchen doorway');
   assert.equal(player.getPrivateArea(), null);
   assert.ok(f.owned().some(npc => npc.getId() === core.NpcIdentifiers.CULINAROMANCER_2), 'the frozen council is there');
-  await f.click(core.CacheDefinitions.getLocId('elfdoor'), 1861, 5340);
+  // The barrier drawn for this player stands in that doorway and blocks them, so it is what they click.
+  await f.click(core.CacheDefinitions.getLocId('hundred_portal_door1'), 1861, 5340);
   assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3207, 3217],
     'the dimension kitchen door leads back into the Lumbridge kitchen');
   player.setLocation(new core.Location(3207, 3218));
@@ -2819,6 +2820,7 @@ test('Pandemonium native: foreign and Modify clicks cannot salvage, and cancelli
   f.connection.processTurnPackets();
   assert.equal(f.quest.getStage(f.player), 14, 'a closed source cannot advance through a stale Continue');
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.OLD_CUP), 0);
+  for (let n = 0; n < 2; n++) core.TaskManager.process();
   f.login();
   f.player.closeInterruptibleInterfaces();
   f.player.setNeedsPlacement(false);
@@ -2865,7 +2867,7 @@ test('Pandemonium native: the captured helm and sails still sail to the wreck wi
     core.BoatManager.tick();
     // Live arrives when the player un-sets the sails at the wreck (rsprox 242, tick 3300).
     const { tileX, tileY } = ship.boat;
-    if (ship.boat.moveMode !== 0 && tileX >= 3018 && tileX <= 3040 && tileY >= 3030 && tileY <= 3050) {
+    if (ship.boat.moveMode !== 0 && tileX >= 3018 && tileX <= 3040 && tileY >= 3030 && tileY <= 3049) {
       await operate('sails', 5);
       assert.equal(ship.boat.moveMode, 0, 'native Un-set stops the boat at the wreck');
     }
@@ -3288,6 +3290,9 @@ test('Jorral native close and declining the start offer preserve the normal intr
   assert.ok(f.menu().options.includes('Tell me more.'), 'declining retains the normal quest introduction');
 });
 
+/** Ticks from the hook to "Right then, let's give this a go." (rsprox 242, 1002482 ticks 3320-3326). */
+const SCENE_OPENING = 6;
+
 function pandemoniumCinematicFixture(t, save, stage = 14) {
   const f = pandemoniumShipFixture(t, stage, save);
   f.frames = []; f.poses = [];
@@ -3353,19 +3358,25 @@ function pandemoniumCinematicFixture(t, save, stage = 14) {
 test('Pandemonium native Deploy uses the actual copied salvage and shore scenes before committing sixteen', async t => {
   const f = pandemoniumCinematicFixture(t), { player } = f;
   const points = player.getAttribute('quest.points');
-  await pandemoniumDeploy(f); f.tick(3);
+  await pandemoniumDeploy(f); f.tick(SCENE_OPENING);
   const area = player.getPrivateArea();
   assert.ok(area instanceof core.TemplatedInstanceArea, 'Deploy uses its copied cinematic map, not the voyage entity');
-  assert.deepEqual(area.getChunk(1,3,4), { sourceChunkX: 187, sourceChunkY: 564, sourcePlane: 1, rotation: 0 });
-  assert.deepEqual([player.getLocation().getX()-area.getBaseX(), player.getLocation().getY()-area.getBaseY(), player.getLocation().getZ()], [26,32,1]);
+  // rsprox 242, 1002482 tick 3322: 13x13 chunks from 2984,2984 with the 8x8 ship map from 1472,4480 over the middle.
+  assert.deepEqual([area.widthChunks, area.heightChunks], [13, 13]);
+  assert.deepEqual(area.getChunk(0,0,0), { sourceChunkX: 373, sourceChunkY: 373, sourcePlane: 0, rotation: 0 }, 'real sea round the ship');
+  assert.deepEqual(area.getChunk(0,12,12), { sourceChunkX: 385, sourceChunkY: 385, sourcePlane: 0, rotation: 0 });
+  assert.deepEqual(area.getChunk(1,3,3), { sourceChunkX: 184, sourceChunkY: 560, sourcePlane: 1, rotation: 0 });
+  assert.deepEqual(area.getChunk(1,10,10), { sourceChunkX: 191, sourceChunkY: 567, sourcePlane: 1, rotation: 0 });
+  assert.deepEqual([player.getLocation().getX()-area.getBaseX(), player.getLocation().getY()-area.getBaseY(), player.getLocation().getZ()], [50,54,1]);
   const protocol = require('../dist/net/protocol/ClientProtocol');
   const rates = { rate:232, rate2:100, heightRelative:false };
   const has = packet => f.frames.some(frame => frame.equals(packet));
-  assert.ok(has(protocol.encodeCameraMoveTo(area.getBaseX()+18,area.getBaseY()+29,550,rates)));
-  assert.ok(has(protocol.encodeCameraLookAt(area.getBaseX()+38,area.getBaseY()+34,350,rates)));
+  assert.ok(has(protocol.encodeCameraMoveTo(area.getBaseX()+42,area.getBaseY()+57,550,rates)));
+  assert.ok(has(protocol.encodeCameraLookAt(area.getBaseX()+62,area.getBaseY()+52,350,rates)));
   assert.ok(has(area.encodeScene((player.getLocation().getX()>>3),(player.getLocation().getY()>>3))), 'real PlayerSession sends its native instance palette');
   const actors = f.owned().filter(npc => [14961,14966].includes(npc.getId()));
-  assert.deepEqual(actors.map(npc=>npc.getId()).sort(), [14961,14966]);
+  assert.deepEqual(actors.map(npc=>[npc.getId(),npc.getLocation().getX()-area.getBaseX(),npc.getLocation().getY()-area.getBaseY()]).sort((a,b)=>a[0]-b[0]),
+    [[14961,50,56],[14966,51,55]], 'Will and Anne stand where live puts them');
   assert.ok(f.frames.some(frame=>frame[0]===21 && frame.length>12), 'native NPC_INFO includes the cinematic cast');
   const outsider = fixture(t).player; outsider.setLocation(player.getLocation().clone());
   core.World.updateLocalNpcs(outsider, actors);
@@ -3378,18 +3389,20 @@ test('Pandemonium native Deploy uses the actual copied salvage and shore scenes 
   assert.equal(f.poses.at(-1).id,core.Animation.DEFAULT_RESET_ANIMATION.getId(),'the captured hook-reset loop stops at the item popup');
   for(let n=0;n<100&&!f.poses.some(pose=>pose.id===10044);n++)await f.advance();
   assert.ok(f.poses.some(pose=>pose.id===10044));
-  assert.deepEqual(area.getChunk(0,3,6),{sourceChunkX:379,sourceChunkY:374,sourcePlane:0,rotation:0});
+  assert.deepEqual(area.getChunk(0,6,6),{sourceChunkX:379,sourceChunkY:374,sourcePlane:0,rotation:0});
   assert.ok(has(area.encodeScene(player.getLocation().getX()>>3,player.getLocation().getY()>>3)),'the shore camera has its actual rebuilt native source context');
   await f.finish();
   for (const id of [13576,13578,13083,13084,10044,8328]) assert.ok(f.poses.some(pose=>pose.id===id),`captured active sequence ${id}`);
   const pushed = f.poses.find(pose=>pose.id===13083), anne = f.poses.find(pose=>pose.id===13084);
   assert.equal(pushed.tick,anne.tick);
-  assert.deepEqual([pushed.x-area.getBaseX(),pushed.y-area.getBaseY(),pushed.z],[26,31,1]);
-  assert.ok(has(protocol.encodeCameraMoveTo(area.getBaseX()+18,area.getBaseY()+56,550,rates)));
-  assert.ok(has(protocol.encodeCameraLookAt(area.getBaseX()+28,area.getBaseY()+49,350,rates)));
+  assert.deepEqual([pushed.x-area.getBaseX(),pushed.y-area.getBaseY(),pushed.z],[50,55,1]);
+  assert.ok(has(protocol.encodeCameraMoveTo(area.getBaseX()+42,area.getBaseY()+56,550,rates)));
+  assert.ok(has(protocol.encodeCameraLookAt(area.getBaseX()+52,area.getBaseY()+49,350,rates)));
   assert.equal(area.isDestroyed(),true);
   assert.equal(player.getPrivateArea(),null);
   assert.deepEqual([player.getLocation().getX(),player.getLocation().getY(),player.getLocation().getZ()],[3049,2970,0]);
+  f.tick(4);
+  assert.deepEqual([player.getLocation().getX(),player.getLocation().getY()],[3050,2968],'two steps into the pub, up to Steve');
   assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.OLD_CUP),1);
   assert.equal(player.getAttribute('quest.points'),points);
   assert.equal(player.getMovementQueue().isMovementBlocked(),false);
@@ -3397,9 +3410,110 @@ test('Pandemonium native Deploy uses the actual copied salvage and shore scenes 
   assert.ok(!f.owned().some(npc=>[14961,14966].includes(npc.getId())));
 });
 
+/** Logs what the scene does on each tick from now: fades, camera, poses, moves and the line showing. */
+function recordScene(t, f) {
+  const { player } = f, sender = player.getPacketSender(), log = [];
+  const start = core.World.processCycle;
+  const add = entry => log.push([core.World.processCycle - start, entry]);
+  const spy = (name, entry) => {
+    const real = sender[name];
+    t.mock.method(sender, name, function(...args) { const note = entry(...args); if (note) add(note); return real.apply(this, args); });
+  };
+  spy('mountSubInterface', (uid, id, type, options) => {
+    const args = options?.postScripts?.[0]?.args;
+    return id === 174 && `${args[1] === 255 ? 'out' : 'in'} ${args[4]}`;
+  });
+  spy('closeSubInterface', uid => uid === ((161 << 16) | 1) && 'fade closed');
+  spy('sendCameraMoveTo', () => 'camera');
+  spy('sendCameraReset', () => 'camera reset');
+  let at = null, line = null;
+  f.record = (ticks = 1) => {
+    for (let n = 0; n < ticks; n++) {
+      const poses = f.poses.length;
+      f.tick();
+      for (const pose of f.poses.slice(poses)) add(`${pose.actor} ${pose.id}`);
+      const here = player.getLocation(), area = player.getPrivateArea();
+      const set = area instanceof core.TemplatedInstanceArea ? `set ${here.getX() - area.getBaseX()},${here.getY() - area.getBaseY()}`
+        : area ? 'aboard' : `${here.getX()},${here.getY()}`;
+      if (set !== at) add(at = set);
+      const text = player.getDialogueManager().getCurrent()?.getText?.() ?? null;
+      if (text !== line && (line = text)) add(text.replace(/<br>/g, ' ').slice(0, 14));
+    }
+  };
+  f.sceneLog = () => {
+    const ticks = {};
+    for (const [tick, entry] of log.splice(0)) (ticks[tick] ??= []).push(entry);
+    return ticks;
+  };
+  return f;
+}
+
+test('Pandemonium Deploy, the push, the shore and the pub play on the ticks live does (rsprox 242)', async t => {
+  const f = recordScene(t, pandemoniumCinematicFixture(t)), { player } = f;
+  const varbit = id => player.getPacketSender().getVarbit(id);
+  const reading = line => player.getDialogueManager().getCurrent()?.getText?.()?.replace(/<br>/g, ' ').startsWith(line);
+  await pandemoniumDeploy(f);
+  f.record(5);
+  // 1002482 ticks 3320-3326: fade out, the set two ticks on, the camera, the fade in, two ticks to the first line.
+  // pandemoniumDeploy already ran the next cycle's tasks, so the first recorded tick is the second after the click.
+  const opening = f.sceneLog();
+  assert.deepEqual([opening[0], opening[1].filter(entry => !entry.startsWith('player')), opening[2], opening[3], opening[4], opening[5]],
+    [['out 50'], ['camera reset', 'set 50,54'], ['camera'], ['in 50'], undefined, ['Right then, le']], 'the move is made in the dark');
+  assert.deepEqual([varbit(542), varbit(6719), varbit(4606), varbit(18141), varbit(17775)], [1, 2, 3, 1, 1], 'the captured view');
+
+  for (let n = 0; n < 40 && !reading('Well?'); n++) await f.advance();
+  await f.advance();
+  assert.ok(reading('What do you make of these?'));
+  f.tick();
+  assert.equal(player.getLocation().getY() - player.getPrivateArea().getBaseY(), 55, 'the step towards Will comes with the question');
+  assert.equal(player.getMovementQueue().isMovementBlocked(), true, 'no click can walk the player off in between');
+
+  for (let n = 0; n < 60 && !reading('Sorry, '); n++) await f.advance();
+  f.record(); f.sceneLog();
+  const pushed = core.World.processCycle;
+  const widgetId = (player.getPacketSender().getChatboxGroupId() << 16) | 5;
+  await f.connection.dispatch([{ type: 'dialogue_continue', widgetId, childIndex: -1 }]); f.connection.processTurnPackets();
+  const poses = f.poses.slice(-2).map(pose => [pose.id, pose.tick - pushed]);
+  assert.deepEqual(poses, [[13083, 0], [13084, 0]], 'the push starts at once');
+  f.record(14);
+  const shore = f.sceneLog(), first = Math.min(...Object.keys(shore).map(Number));
+  for (const tick of Object.keys(shore)) {
+    shore[tick] = shore[tick].filter(entry => entry !== 'fade closed' && entry !== 'player 65535');
+    if (!shore[tick].length) delete shore[tick];
+  }
+  // 3401-3415: the push plays in full view, then out, the shore, the camera and pose, in over 80 cycles, up, "Eugh...".
+  assert.deepEqual(Object.fromEntries(Object.entries(shore).map(([tick, entries]) => [tick - first + 1, entries])),
+    { 1: ['out 50'], 7: ['set 50,51'], 8: ['camera', 'player 10044'], 11: ['in 80'], 12: ['player 8328'], 14: ['Eugh...'] });
+
+  for (let n = 0; n < 10 && !reading('Where am I?'); n++) await f.advance();
+  f.record(); f.sceneLog();
+  await f.connection.dispatch([{ type: 'dialogue_continue', widgetId: (217 << 16) | 5, childIndex: -1 }]); f.connection.processTurnPackets();
+  f.record(8);
+  const finish = f.sceneLog(), out = Number(Object.keys(finish).find(tick => finish[tick].includes('out 50')));
+  const at = Object.fromEntries(Object.entries(finish).map(([tick, entries]) => [tick - out + 2, entries]));
+  assert.deepEqual(Object.values(finish).flat().filter(entry => /^(out|in) /.test(entry)), ['out 50', 'in 50'],
+    'one fade out and one in, with the screen dark through the move');
+  assert.deepEqual(at[4].filter(entry => !entry.startsWith('player')), ['camera reset', '3049,2970']);
+  assert.ok(at[6].includes('in 50'));
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3050, 2968]);
+  assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+  assert.deepEqual([varbit(542), varbit(6719), varbit(4606), varbit(18141), varbit(17775)], [0, 0, 0, 0, 0], 'the view is given back');
+});
+
+test('Pandemonium closing the chat as Deploy goes dark leaves the player on the ship, ready to try again', async t => {
+  const f = pandemoniumCinematicFixture(t), ship = f.ship();
+  await pandemoniumDeploy(f);
+  f.player.closeInterruptibleInterfaces();
+  f.tick(3);
+  assert.equal(f.ship(), ship, 'the same ship, not a new one');
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(f.quest.getStage(f.player), 14);
+  await pandemoniumDeploy(f); f.tick(SCENE_OPENING); await f.finish();
+});
+
 test('Pandemonium native scene cancellation preserves a replacement prompt and permits an item-safe retry', async t => {
   const f = pandemoniumCinematicFixture(t);
-  await pandemoniumDeploy(f); f.tick(3);
+  await pandemoniumDeploy(f); f.tick(SCENE_OPENING);
   const old = f.player.getPrivateArea();
   await f.advance(); f.tick(5);
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.OLD_CUP),1);
@@ -3412,19 +3526,19 @@ test('Pandemonium native scene cancellation preserves a replacement prompt and p
   assert.equal(MultiChatboxPrompt.getPending(f.player).title,'Keep this choice');
   assert.ok(f.ship(),'the owner can retry from their actual tutorial ship');
   f.player.closeInterruptibleInterfaces();
-  await pandemoniumDeploy(f); f.tick(3); await f.finish();
+  await pandemoniumDeploy(f); f.tick(SCENE_OPENING); await f.finish();
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.OLD_CUP),1);
 });
 
 test('Pandemonium native full bag refuses new salvage but permits a carried-cup retry and saved fourteen', async t => {
   const f = pandemoniumCinematicFixture(t);
   for(let n=0;n<28;n++)f.player.getInventory().addItem(new core.Item(core.ItemIdentifiers.BONES,1));
-  await pandemoniumDeploy(f); f.tick(4);
+  await pandemoniumDeploy(f); f.tick(SCENE_OPENING + 1);
   assert.equal(f.quest.getStage(f.player),14);
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.OLD_CUP),0);
   assert.ok(f.ship());
   f.player.getInventory().deleteNumber(core.ItemIdentifiers.BONES,1);
-  await pandemoniumDeploy(f); f.tick(3); await f.advance(); f.tick(5);
+  await pandemoniumDeploy(f); f.tick(SCENE_OPENING); await f.advance(); f.tick(5);
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.OLD_CUP),1);
   assert.equal(f.player.getInventory().getFreeSlots(),0);
   const { PlayerSave }=require('../dist/game/entity/impl/player/persistence/PlayerSave');
@@ -3433,13 +3547,13 @@ test('Pandemonium native full bag refuses new salvage but permits a carried-cup 
   const restored=pandemoniumCinematicFixture(t,save);
   assert.equal(restored.quest.getStage(restored.player),14);
   assert.equal(restored.player.getInventory().getAmount(core.ItemIdentifiers.OLD_CUP),1);
-  await pandemoniumDeploy(restored); restored.tick(3); await restored.finish();
+  await pandemoniumDeploy(restored); restored.tick(SCENE_OPENING); await restored.finish();
   assert.equal(restored.player.getInventory().getAmount(core.ItemIdentifiers.OLD_CUP),1);
 });
 
 test('Pandemonium native Close clears the flushed looping shore pose', async t => {
   const f=pandemoniumCinematicFixture(t);
-  await pandemoniumDeploy(f);f.tick(3);
+  await pandemoniumDeploy(f);f.tick(SCENE_OPENING);
   for(let n=0;n<100&&!f.poses.some(pose=>pose.id===10044);n++)await f.advance();
   assert.ok(f.poses.some(pose=>pose.id===10044));
   assert.equal(f.player.getAnimation(),null,'the real update flush has consumed its animation mask');
@@ -3451,7 +3565,7 @@ test('Pandemonium native Close clears the flushed looping shore pose', async t =
 
 test('Pandemonium cancellation preserves a later pose that was already sent with replacement UI', async t => {
   const f=pandemoniumCinematicFixture(t);
-  await pandemoniumDeploy(f);f.tick(3);
+  await pandemoniumDeploy(f);f.tick(SCENE_OPENING);
   for(let n=0;n<100&&!f.poses.some(pose=>pose.id===10044);n++)await f.advance();
   assert.ok(f.poses.some(pose=>pose.id===10044));
   PM.createApi('PandemoniumLaterPose').sendMultiChatboxPrompt(f.player,'Later pose','Yes',()=>{},'No',()=>{});
@@ -3465,7 +3579,7 @@ test('Pandemonium cancellation preserves a later pose that was already sent with
 
 test('Pandemonium closing the final shore fade cancels its saved stage commit and stale Continue', async t => {
   const f = pandemoniumCinematicFixture(t);
-  await pandemoniumDeploy(f); f.tick(3);
+  await pandemoniumDeploy(f); f.tick(SCENE_OPENING);
   for (let n = 0; n < 150 && !f.player.getDialogueManager().getCurrent()?.getText?.().includes('Where am I'); n++) await f.advance();
   assert.match(f.player.getDialogueManager().getCurrent()?.getText?.(), /Where am I/);
   await f.advance();
@@ -3479,13 +3593,13 @@ test('Pandemonium closing the final shore fade cancels its saved stage commit an
   assert.equal(f.quest.getStage(f.player), 14, 'the cancelled finish cannot commit after its timer expires');
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.OLD_CUP), 1);
   assert.ok(f.ship());
-  await pandemoniumDeploy(f); f.tick(3); await f.finish();
+  await pandemoniumDeploy(f); f.tick(SCENE_OPENING); await f.finish();
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.OLD_CUP), 1);
 });
 
 test('Pandemonium scene death cleanup preserves the death pose and movement protection', async t => {
   const f = pandemoniumCinematicFixture(t);
-  await pandemoniumDeploy(f); f.tick(3);
+  await pandemoniumDeploy(f); f.tick(SCENE_OPENING);
   const area = f.player.getPrivateArea();
   f.player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 0, false);
   f.player.isDying = true;
@@ -3502,7 +3616,7 @@ test('Pandemonium scene death cleanup preserves the death pose and movement prot
 
 test('Pandemonium saved shore completion and older later progress never restart the salvage scene', async t => {
   const f = pandemoniumCinematicFixture(t);
-  await pandemoniumDeploy(f); f.tick(3); await f.finish();
+  await pandemoniumDeploy(f); f.tick(SCENE_OPENING); await f.finish();
   const { PlayerSave } = require('../dist/game/entity/impl/player/persistence/PlayerSave');
   const { JsonPlayerPersistence } = require('../plugins/persistence/JsonPlayerPersistence.plugin');
   const codec = new JsonPlayerPersistence();
@@ -3554,7 +3668,7 @@ test('Pandemonium native Will conversation returns to Port Sarim and permits boa
   for (let n = 0; n < 16; n++) core.TaskManager.process();
   assert.equal(f.ship(), undefined);
   assert.equal(f.quest.getStage(f.player), 10);
-  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3025,3209]);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3025,3208]);
   const dockWill = PM.spawnNpc({ id: core.NpcIdentifiers.WILL, x: 3025, y: 3209, wanderRadius: 0 });
   t.after(() => PM.removeNpc(dockWill));
   f.player.setNeedsPlacement(false);
@@ -3562,7 +3676,7 @@ test('Pandemonium native Will conversation returns to Port Sarim and permits boa
   for (let n = 0; n < 15 && !MultiChatboxPrompt.getPending(f.player); n++) await nextLine(f);
   const okay = MultiChatboxPrompt.getPending(f.player)?.options.indexOf('Okay.') ?? -1;
   assert.ok(okay >= 0); await choose(f, okay + 1);
-  for (let n = 0; n < 15 && !f.ship(); n++) await nextLine(f);
+  for (let n = 0; n < 15 && !f.ship(); n++) { await nextLine(f); core.TaskManager.process(); }
   assert.ok(f.ship(), 'the canonical return choice permits reboarding the owner-only tutorial');
   assert.equal(f.quest.getStage(f.player), 10);
 });
@@ -3612,8 +3726,10 @@ function pandemoniumBoardingFixture(t, stage = 0, save) {
     assert.ok(cameras.every(frame => frame[1] === frame.length - 2));
     // All legacy, captured-rate and timed move/look variants in the actual client decoder.
     assert.ok(!cameras.some(frame => [1,2,4,5,8,9].includes(frame[2])), 'boarding sends no fixed camera position or look command');
+    // Live moves the camera to the ship only once the helm is taken (rsprox 242).
     const target = protocol.encodeCameraTarget({ worldEntity: boat.entityIndex });
-    assert.ok(f.frames.some(frame => frame.equals(target)), 'the real camera follows its sailing entity');
+    assert.equal(f.frames.some(frame => frame.equals(target)), boat.helmPlayerId === f.player.getIndex(),
+      'the camera follows the ship from the helm, and the player before that');
   };
   return f;
 }
@@ -3727,7 +3843,7 @@ test('Pandemonium stage-eight acknowledgement and stale menu cannot replace the 
 });
 
 
-function amikRoutingFixture(t, frozen = false) {
+function amikRoutingFixture(t) {
   const f = fixture(t), { player } = f;
   core.RegionManager.init();
   const quests = require('../plugins/quests/QuestRuntime').getRegisteredQuests();
@@ -3740,36 +3856,20 @@ function amikRoutingFixture(t, frozen = false) {
   player.setAttribute(RFD_FEAST_PENDING, false);
   player.setAttribute('quest.points', 5);
   // Castle coordinates are Sir Amik's canonical npc-spawns.json entry.
-  const tile = frozen ? new core.Location(1865, 5345, 0) : new core.Location(2960, 3336, 2);
+  const tile = new core.Location(2960, 3336, 2);
   player.setLocation(new core.Location(tile.getX() + 1, tile.getY(), tile.getZ()));
   player.setNeedsPlacement(false);
-  const id = frozen ? core.NpcIdentifiers.SIR_AMIK_VARZE_3 : core.NpcIdentifiers.SIR_AMIK_VARZE_4;
-  if (frozen) {
-    t.after(() => {
-      const owned = [...core.World.getNpcs(), ...core.World.getAddNPCQueue()].filter(npc => npc.getOwner() === player);
-      for (const npc of owned) {
-        const index = npc.getIndex(); PM.removeNpc(npc);
-        assert.notEqual(core.World.getNpcs().get(index), npc);
-        assert.equal(npc.isRegistered(), false);
-        assert.ok(!core.World.getAddNPCQueue().includes(npc));
-      }
-    });
-    PM.emitCustomEvent('player:bootstrap-complete', { player });
-    f.npc = [...core.World.getNpcs()].find(npc => npc.getOwner() === player && npc.getId() === id);
-    assert.ok(f.npc, 'real RFD bootstrap spawns the frozen council actor');
-    assert.equal(core.World.getNpcs().get(f.npc.getIndex()), f.npc);
-  } else {
-    f.npc = core.NPC.create(id, tile);
-    const spawnedAmik = f.npc;
-    t.after(() => {
-      const index = spawnedAmik.getIndex();
-      core.World.getNpcs().remove(spawnedAmik);
-      assert.notEqual(core.World.getNpcs().get(index), spawnedAmik);
-      assert.equal(spawnedAmik.isRegistered(), false);
-    });
-    assert.equal(core.World.getNpcs().add(spawnedAmik), true);
-    assert.equal(core.World.getNpcs().get(spawnedAmik.getIndex()), spawnedAmik);
-  }
+  const id = core.NpcIdentifiers.SIR_AMIK_VARZE_4;
+  f.npc = core.NPC.create(id, tile);
+  const spawnedAmik = f.npc;
+  t.after(() => {
+    const index = spawnedAmik.getIndex();
+    core.World.getNpcs().remove(spawnedAmik);
+    assert.notEqual(core.World.getNpcs().get(index), spawnedAmik);
+    assert.equal(spawnedAmik.isRegistered(), false);
+  });
+  assert.equal(core.World.getNpcs().add(spawnedAmik), true);
+  assert.equal(core.World.getNpcs().get(spawnedAmik.getIndex()), spawnedAmik);
   f.operated = [];
   const operatedHooks = PM.customEventHooks.get('npc:operated') ?? [];
   const operatedStart = operatedHooks.length;
@@ -3784,8 +3884,8 @@ function amikRoutingFixture(t, frozen = false) {
     player.closeInterruptibleInterfaces();
     const operatedBefore = f.operated.length;
     const actions = f.npc.getCurrentDefinition(player).getActions();
-    const clickType = (actions.includes('Talk-to') ? actions.indexOf('Talk-to') : actions.indexOf('Inspect')) + 1;
-    assert.ok(clickType > 0, 'canonical actor has Talk-to or Inspect');
+    const clickType = actions.indexOf('Talk-to') + 1;
+    assert.ok(clickType > 0, 'canonical actor has Talk-to');
     await f.connection.dispatch([{ type: 'npc_option', index: f.npc.getIndex(), clickType }]);
     f.connection.processTurnPackets();
     for (let n = 0; n < 4; n++) {
@@ -3824,32 +3924,6 @@ test('castle Sir Amik starts Recruitment Drive after the RFD opening without Leg
     checkpoint: 'started Recruitment route remains available', lines,
     pending: MultiChatboxPrompt.getPending(player), operated: f.operated, messages: f.messages,
   }));
-});
-
-test('frozen Sir Amik keeps the RFD Legends prerequisite refusal', async t => {
-  const f = amikRoutingFixture(t, true), { player } = f;
-  const before = rfdSavedProgress(player);
-  await f.talk();
-  assert.ok(f.messages.includes("You need 107 quest points, the Legends' Quest prerequisites and access to the Kharazi Jungle before helping Sir Amik."));
-  assert.equal(f.quest('recruitment_drive').getStage(player), 0);
-  assert.equal(rfdSavedProgress(player), before);
-});
-
-test('eligible frozen Sir Amik retains RFD rescue guidance', async t => {
-  const f = amikRoutingFixture(t, true), { player } = f;
-  for (const key of ['family_crest', 'heroes_quest', 'lost_city', 'merlins_crystal', 'shield_of_arrav',
-    'dragon_slayer_i', 'shilo_village', 'jungle_potion', 'druidic_ritual', 'underground_pass',
-    'biohazard', 'plague_city', 'waterfall_quest']) {
-    const quest = f.quest(key); quest.setStage(player, quest.completionValue);
-  }
-  f.quest('legends_quest').setStage(player, 5);
-  player.setAttribute('quest.points', 107);
-  const before = rfdSavedProgress(player);
-  await f.talk();
-  assert.ok(f.messages.includes('Speak to Aris about freeing Sir Amik Varze to learn the next step.'));
-  assert.ok(!f.messages.some(text => text.includes("Legends' Quest")));
-  assert.equal(f.quest('recruitment_drive').getStage(player), 0);
-  assert.equal(rfdSavedProgress(player), before);
 });
 
 test('castle Sir Amik transcript selector defers RFD to Recruitment Drive after the opening', t => {

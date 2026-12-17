@@ -29,7 +29,6 @@ const SPLASH_MIN = 5;
 const SPLASH_MAX = 15;
 const ROCK_PROJECTILE = 304;
 const ROCK_FLIGHT_TICKS = 3;
-const BOT_FIRE_COOLDOWN_MS = 4200;
 const CATAPULT_RELEASE_ANIM = 441;
 const CATAPULT_RESET_ANIM = 442;
 
@@ -176,51 +175,6 @@ function breakCatapult({ player, objectId, object, itemSlot }) {
   return true;
 }
 
-/** Clicks whose landing tile matches the wanted (x, y); 0-30, trunc(h/2) picks the tile. */
-function clicksForTarget(teamId, x, y) {
-  const { landing, step } = catapults()[teamId];
-  const clicks = (steps) => {
-    const k = Math.max(0, Math.min(MAX_CLICKS >> 1, Math.trunc(steps)));
-    return Math.min(MAX_CLICKS, k * 2 + 1);
-  };
-  return landingTile({
-    horizontal: clicks(step * (x - landing[0])),
-    vertical: clicks(-step * (y - landing[1])),
-    teamId,
-  });
-}
-
-const lastBotShot = new WeakMap();
-
-/**
- * Scripted fire (bot crew): same rock/projectile/splash as the interface, aimed straight
- * at the tile by inverting the landing mapping. False when the machine is not ready.
- */
-function botFire(player, x, y) {
-  if (!player || !game.isPlaying(player)) {
-    return false;
-  }
-  const teamId = game.getTeamId(player);
-  const catapult = catapults()[teamId];
-  if (!catapult || !Number.isFinite(x) || !Number.isFinite(y)) {
-    return false;
-  }
-  const now = Date.now();
-  if (now < (lastBotShot.get(player) ?? 0)) {
-    return false;
-  }
-  if (game.getTeamVar(teamId, game.TEAM_VARBIT.CATAPULT_BROKEN) === 1) {
-    return false;
-  }
-  if (!player.getInventory().contains(core.ItemIdentifiers.ROCK_5)) {
-    return false;
-  }
-  lastBotShot.set(player, now + BOT_FIRE_COOLDOWN_MS);
-  player.getInventory().delete(core.ItemIdentifiers.ROCK_5, 1);
-  launchRock(teamId, clicksForTarget(teamId, x, y));
-  return true;
-}
-
 function repairCatapult({ player, objectId, object }) {
   const owner = ownerOf(objectId);
   if (!owner || objectId !== catapults()[owner].brokenId) {
@@ -245,7 +199,6 @@ function repairCatapult({ player, objectId, object }) {
 module.exports = function attachCastleWarsCatapults(api, castleWars) {
   game = castleWars;
   core = api.core;
-  castleWars.catapultFire = botFire;
   api.onObjectInteraction("Catapult", { Operate: operateCatapult, Repair: repairCatapult });
   api.onItemOnObject("Explosive potion", "Catapult", breakCatapult);
   api.onItemOnObject("Toolkit", "Catapult", repairCatapult);

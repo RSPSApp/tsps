@@ -208,7 +208,7 @@ test('34621/34624/34625 trail multi-locs use their real 2x2 collision footprints
   }
 });
 
-test('rotated rectangular multi-loc 34591 Furnace keeps rotation and the resolved access mask', async () => {
+test('rotated rectangular multi-loc 34591 Furnace keeps rotation and the placed loc\'s access mask', async () => {
   await ensureCache();
   const furnace = placement(34591, 1384, 3828);
   assert.equal(furnace.getType(), 10);
@@ -231,8 +231,10 @@ test('rotated rectangular multi-loc 34591 Furnace keeps rotation and the resolve
   const spec = specFor(furnace);
   assert.deepEqual(
     [spec.reachWidth, spec.reachLength, spec.reachAngle, spec.reachBlockAccessFlags],
-    [2, 3, 1, 0],
-    'rotation stays on the spec and the child access mask is preserved',
+    [2, 3, 1, 29],
+    // The side-access mask is the placed multiloc's, not the child's 0 (rsprox 1149: the Elven Crystal
+    // Chest 37342 is approached only from the side its mask leaves open; rsmod reads it from the base too).
+    'rotation stays on the spec and the placed loc\'s access mask applies',
   );
   const rf = new RsmodRouteFinding(RegionManager.getClipping.bind(RegionManager));
   const old = oldChildSpec(34591);

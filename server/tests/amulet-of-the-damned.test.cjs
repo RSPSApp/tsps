@@ -8,16 +8,19 @@ Server.installProductionPathResolver();
 const { Barrows } = require("../dist/game/content/combat/Barrows");
 const { Equipment } = require("../dist/game/model/container/impl/Equipment");
 const { Bank } = require("../dist/game/model/container/impl/Bank");
+const { CombatType } = require("../dist/game/content/combat/CombatType");
 const BarrowsEquipment = require("../plugins/items/BarrowsEquipment.plugin");
 
 let dropPolicy;
 let deathDrop;
+let dealtDamage;
+let hitResolved;
 BarrowsEquipment.register({
   core: { Bank },
   onNpcDialogueCondition() {},
   getBonusManager: () => ({ update() {} }),
   getTaskManager: () => ({ submit() {} }),
-  getCombatFactory: () => ({ inCombat: () => false }),
+  getCombatFactory: () => ({ inCombat: () => false, fullGuthans: () => false, fullAhrims: () => false, fullKarils: () => false, fullTorags: () => false }),
   registerBonusProvider() {},
   registerMeleeDefenseModifier() {},
   registerRangedDefenseModifier() {},
@@ -25,8 +28,8 @@ BarrowsEquipment.register({
   registerMeleeHitModifier() {},
   onCombatHitRoll() {},
   onCombatHitDamage() {},
-  onPlayerDealtDamage() {},
-  onCombatHitResolved() {},
+  onPlayerDealtDamage(handler) { dealtDamage = handler; },
+  onCombatHitResolved(handler) { hitResolved = handler; },
   onPlayerLogin() {},
   onPlayerLogout() {},
   onCanEquip() {},
@@ -96,4 +99,47 @@ test("an intact amulet can be dropped while a used one is destroyed", () => {
   const used = item(Barrows.AMULET_OF_THE_DAMNED);
   assert.equal(dropPolicy({ player: {}, item: used, handled: false }), undefined);
   assert.equal(used.getId(), -1);
+});
+
+const AHRIMS_SET = {
+  [Equipment.HEAD_SLOT]: 4708,
+  [Equipment.WEAPON_SLOT]: 4710,
+  [Equipment.BODY_SLOT]: 4712,
+  [Equipment.LEG_SLOT]: 4714,
+};
+
+/** An accurate 20-damage magic hit; `primary` false is a victim a burst or barrage caught. */
+function magicHit(primary) {
+  const splat = { multiplied: false, multiplyDamage() { this.multiplied = true; }, getDamage: () => 20 };
+  return {
+    splat,
+    getHandleAfterHitEffects: () => true,
+    isPrimaryTarget: () => primary,
+    isAccurate: () => true,
+    getCombatType: () => CombatType.MAGIC,
+    getTotalDamage: () => 20,
+    getHits: () => [splat],
+    updateTotalDamage() {},
+  };
+}
+
+// The damned Ahrim's damage boost and the damned Dharok's reflection belong to the hit on the target the spell
+// was cast on: an Ice Barrage's caught victims run the spell's after-hit effects but trigger neither.
+test("damned set effects skip a barrage's caught victims and keep the primary target", (t) => {
+  t.mock.method(Math, "random", () => 0);
+  const ahrims = playerWearing({ ...AHRIMS_SET, [Equipment.AMULET_SLOT]: Barrows.AMULET_OF_THE_DAMNED_FULL });
+  const dharoks = { ...playerWearing({ ...DHAROKS_SET, [Equipment.AMULET_SLOT]: Barrows.AMULET_OF_THE_DAMNED_FULL }),
+    isPlayer: () => true, getAsPlayer() { return this; }, getHitpoints: () => 99 };
+  const reflected = [];
+  const caster = { ...ahrims, isNpc: () => false, isPlayer: () => true, getAsPlayer() { return this; },
+    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (damage) => reflected.push(damage) }) }) };
+
+  for (const primary of [false, true]) {
+    const hit = magicHit(primary);
+    dealtDamage({ player: caster, target: dharoks, hit });
+    hitResolved({ attacker: caster, target: dharoks, hit });
+    const who = primary ? "the primary target" : "a caught victim";
+    assert.equal(hit.splat.multiplied, primary, `damned Ahrim's boost on ${who}`);
+    assert.equal(reflected.length, primary ? 1 : 0, `damned Dharok's reflection from ${who}`);
+  }
 });

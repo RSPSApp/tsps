@@ -1,0 +1,6 @@
+[
+  {"id": "edge_low", "x": 3073, "y": 3531, "radius": 5},
+  {"id": "edge_mid", "x": 3090, "y": 3531, "radius": 5},
+  {"id": "edge_mains", "x": 3108, "y": 3531, "radius": 5},
+  {"id": "varrock_ditch", "x": 3245, "y": 3533, "radius": 8, "f2p": true}
+]

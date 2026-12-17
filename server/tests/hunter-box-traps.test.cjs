@@ -128,6 +128,20 @@ function catchIn(trap) {
   return trap.objects.at(-1);
 }
 
+test("a doubled box-trap catch reaches hunter:success as catches: 2 (Animal Wrangler)", t => {
+  const emit = H.api.emitCustomEvent, caught = [];
+  t.mock.method(H.api, 'emitCustomEvent', (name, request) => {
+    if (name === 'hunter:rewards') request.catches *= 2;
+    if (name === 'hunter:success') caught.push(request);
+    emit(name, request);
+  });
+  const { p } = actor(t);
+  const object = catchIn(layTrap(p, 'box', core.ItemIdentifiers.BOX_TRAP));
+  assert.equal(Traps.check({ player: p, object }), true);
+  tick(); tick();
+  assert.equal(caught.at(-1)?.catches, 2);
+});
+
 test('checking a caught box trap plays the dismantle sound as an area sound at the trap', t => {
   const { p, sounds, spam } = actor(t);
   const box = layTrap(p, 'box', core.ItemIdentifiers.BOX_TRAP);

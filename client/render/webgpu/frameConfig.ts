@@ -106,7 +106,8 @@ export function computeWebGPURoofPlaneLimit(renderer: WebGPURenderer): number {
     const cameraTile = getCameraTileXY(renderer);
     const playerTile = roofPlayerTile(renderer, getPlayerTileXY(renderer));
 
-    let playerPlane = getPlayerBasePlane(renderer) | 0;
+    // Keep the native logical plane used by bridge-linked draw ranges, not the height plane.
+    let playerPlane = (renderer.osrsClient.getCameraTargetPosition()?.level ?? renderer.getPlayerRawPlane()) | 0;
     const worldViewId = getControlledPlayerWorldViewId(renderer);
     if (worldViewId >= 0) {
         const entity = renderer.osrsClient.worldViewManager.getWorldEntity(worldViewId);

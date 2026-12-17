@@ -153,7 +153,6 @@ module.exports = function registerHauntedMineQuest(api) {
   ]);
   // The large doors by the crystals (2772,4450); the level-2 pair (2789,4593) shares the ids.
   const CRYSTAL_DOOR_MAX_Y = 4480;
-  const BOSS_DOOR_OBJECT_ID = ObjectIdentifiers.DOOR_137; // 4962
   const LARGE_DOOR_OBJECT_IDS = new Set([
     ObjectIdentifiers.LARGE_DOOR_38, // 4963
     ObjectIdentifiers.LARGE_DOOR_39, // 4964
@@ -1550,10 +1549,6 @@ module.exports = function registerHauntedMineQuest(api) {
       startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_LARGE_DOOR);
       return;
     }
-    if (objectId !== BOSS_DOOR_OBJECT_ID || !object) return;
-    request.handled = true;
-    ObjectManager.deregister(object, true);
-    Sounds.sendSound(player, Sound.DOOR_OPEN);
   }
 
   // ==========================================================================

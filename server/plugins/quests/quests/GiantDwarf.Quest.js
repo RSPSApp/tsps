@@ -138,6 +138,7 @@ module.exports = function registerGiantDwarfQuest(api) {
   const SANTIRI_SAPPHIRES_AFTER_VARIANT =
     "an-axe-fit-for-a-king-using-the-sapphires-on-the-axe-after-having-thurgo-repair-it";
   const WIELD_RESTORED_AXE_VARIANT = "an-axe-fit-for-a-king-trying-to-wield-the-restored-axe";
+  const HUGI_LIBRARY_OPTION = "Can you tell me more about the library?";
   const HUGI_CLOTHES_VARIANT = "clothes-fit-for-a-king-talking-to-hugi";
   const HUGI_IMCANDO_VARIANT = "an-axe-fit-for-a-king-talking-to-hugi-with-the-knight-s-sword-incomplete";
   const RELDO_IMCANDO_VARIANT = "an-axe-fit-for-a-king-talking-to-reldo-with-the-knight-s-sword-incomplete";
@@ -164,10 +165,16 @@ module.exports = function registerGiantDwarfQuest(api) {
   const BOATMAN_MINES_VARIANT = "standard-dialogue-mines";
   const BOATMAN_CITY_VARIANT = "standard-dialogue-keldagrim";
   const BOATMAN_RETURN_REPLY = "Yes, please take me.";
-  // The dock anchors are the current cache NPC spawns and Wiki Dwarven Boatman map pins.
-  // Arrival is adjacent; the native regression checks both tiles against the active map.
-  const MINES_BOAT_LANDING = new Location(2841, 10129, 0);
-  const CITY_BOAT_LANDING = new Location(2888, 10226, 0);
+  // Live's landing tiles for the repeat ride (local 1002261 ticks 4688, 5040, 510; local 1002271
+  // tick 474; local 1001613 tick 2619): every ride to the mines and to the city lands on these.
+  const MINES_BOAT_LANDING = new Location(2838, 10127, 0);
+  const CITY_BOAT_LANDING = new Location(2892, 10225, 0);
+  // The ride as captured: fade out at once, busy the next tick, the message and the move 3 ticks
+  // in, the fade back 1 tick later and the overlay closed (busy cleared) 3 ticks after that.
+  const BOAT_RIDE_BUSY_TICKS = 1;
+  const BOAT_RIDE_MOVE_TICKS = 3;
+  const BOAT_RIDE_FADE_IN_TICKS = 4;
+  const BOAT_RIDE_CLOSE_TICKS = 7;
   const VELDABAN_NPC_IDS = new Set([
     NpcIdentifiers.COMMANDER_VELDABAN, // 2228
     NpcIdentifiers.COMMANDER_VELDABAN_2, // 6045
@@ -810,16 +817,7 @@ module.exports = function registerGiantDwarfQuest(api) {
       if (clothes >= CLOTHES_TOLD) return VERMUNDI_RETURN_VARIANT;
       return VERMUNDI_FIRST_VARIANT;
     }
-    if (npcId === LIBRARIAN_NPC_ID) {
-      if (stage < STAGE_ITEMS || stage >= STAGE_COMPLETE) return null;
-      const needsImcando =
-        axeStarted(player) &&
-        !questComplete(player, KNIGHTS_SWORD) &&
-        !flag(player, AXE_LIBRARIAN_ATTRIBUTE);
-      if (needsImcando) return HUGI_IMCANDO_VARIANT;
-      if (clothesState(player) <= CLOTHES_TOLD && !flag(player, LIBRARIAN_ATTRIBUTE)) return HUGI_CLOTHES_VARIANT;
-      return null;
-    }
+    if (npcId === LIBRARIAN_NPC_ID) return selectLibrarianVariant(player);
     if (npcId === DROMUND_NPC_ID) {
       if (stage < STAGE_ITEMS || stage >= STAGE_COMPLETE) return null;
       if (hasModelBit(player, MODEL_BOOTS) || hasItem(player, EXQUISITE_BOOTS_ITEM)) return null;
@@ -838,6 +836,40 @@ module.exports = function registerGiantDwarfQuest(api) {
       return repairable ? THURGO_AXE_VARIANT : null;
     }
     return null;
+  }
+
+  /** The Keldagrim tasks ask whether this quest owns a giver's Talk-to: Santiri and Saro, as selectVariant answers. */
+  function keldagrimGiverHeld(event) {
+    const npcId = event.giver === "Santiri" ? SANTIRI_NPC_ID : event.giver === "Saro" ? SARO_NPC_ID : null;
+    if (npcId !== null && selectVariant({ npcId, player: event.player })) event.held = true;
+  }
+
+  function selectLibrarianVariant(player) {
+    const stage = stageOf(player);
+    if (stage < STAGE_ITEMS || stage >= STAGE_COMPLETE) return null;
+    const needsImcando =
+      axeStarted(player) &&
+      !questComplete(player, KNIGHTS_SWORD) &&
+      !flag(player, AXE_LIBRARIAN_ATTRIBUTE);
+    if (needsImcando) return HUGI_IMCANDO_VARIANT;
+    if (clothesState(player) <= CLOTHES_TOLD && !flag(player, LIBRARIAN_ATTRIBUTE)) return HUGI_CLOTHES_VARIANT;
+    return null;
+  }
+
+  /**
+   * Between a Rock... picks Hugi's talk from its start onwards, also once complete, so this
+   * quest's question joins that menu instead of waiting for a talk that never comes.
+   */
+  function addLibrarianQuestion(notice) {
+    if (notice.npcId !== LIBRARIAN_NPC_ID) return;
+    const options = notice.options ?? [];
+    if (!options.some((option) => option.text === HUGI_LIBRARY_OPTION)) return;
+    const variant = selectLibrarianVariant(notice.player);
+    if (!variant) return;
+    const steps = loadTranscripts(api)[PAGE]?.variants?.[variant] ?? [];
+    const own = steps.find((step) => step.type === "choice")?.options ?? [];
+    const missing = own.filter((option) => !options.some((shown) => shown.text === option.text));
+    if (missing.length) notice.options = [...options, ...missing];
   }
 
   function rikiItemVariant(player) {
@@ -1795,9 +1827,37 @@ module.exports = function registerGiantDwarfQuest(api) {
   function boatmanJourney(player, npcId) {
     if (!BOATMAN_NPC_IDS.has(npcId) || stageOf(player) < STAGE_STARTED
       || player.busy?.() || player.getMovementQueue?.().isMovementBlocked?.()) return false;
-    const destination = npcId === CITY_BOATMAN_NPC_ID ? MINES_BOAT_LANDING : CITY_BOAT_LANDING;
-    player.moveTo(destination.clone());
+    const toMines = npcId === CITY_BOATMAN_NPC_ID;
+    boatRide(player, toMines ? MINES_BOAT_LANDING : CITY_BOAT_LANDING,
+      toMines ? "The dwarf ferries you to the Mines." : "The dwarf ferries you to Keldagrim.");
     return true;
+  }
+
+  /** The faded ferry ride; the player is held from the click until the overlay closes. */
+  function boatRide(player, destination, message) {
+    const { TaskManager, CountdownTask } = api.core;
+    const key = { player, unit: "giant-dwarf-boat-ride" };
+    const sender = player.getPacketSender();
+    const mq = player.getMovementQueue();
+    mq.setBlockMovement(true).reset();
+    const hold = mq.getBlockMovementGeneration();
+    const here = () => player.isRegistered?.() !== false;
+    fade(player, true);
+    TaskManager.submit(new CountdownTask(key, BOAT_RIDE_BUSY_TICKS, () => here() && sender.sendVarbit(BUSY_VARBIT, 1)));
+    TaskManager.submit(new CountdownTask(key, BOAT_RIDE_MOVE_TICKS, () => {
+      // A death or teleport that took its own hold ends the ride where the player is.
+      if (!here() || mq.getBlockMovementGeneration() !== hold) return;
+      player.sendMessage(message);
+      player.moveTo(destination.clone());
+    }));
+    TaskManager.submit(new CountdownTask(key, BOAT_RIDE_FADE_IN_TICKS, () => here() && fade(player, false)));
+    TaskManager.submit(new CountdownTask(key, BOAT_RIDE_CLOSE_TICKS, () => {
+      // A teleport that took its own hold keeps it.
+      if (mq.getBlockMovementGeneration() === hold) mq.setBlockMovement(false);
+      if (!here()) return;
+      sender.sendVarbit(BUSY_VARBIT, 0);
+      sender.closeSubInterface(FADE_UID);
+    }));
   }
 
   function travelWithBoatman({ player, npcId }) {
@@ -2183,8 +2243,10 @@ module.exports = function registerGiantDwarfQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:menu", addLibrarianQuestion);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("keldagrim-tasks:giver-held", keldagrimGiverHeld);
   api.onNpcsInteraction(SECRETARY_NAMES, { "Talk-to": handleConsortiumNpc });
   api.onNpcsInteraction(DIRECTOR_NAMES, { "Talk-to": handleConsortiumNpc });
   api.onNpcInteraction("Commander Veldaban", { "Talk-to": talkToVeldaban });

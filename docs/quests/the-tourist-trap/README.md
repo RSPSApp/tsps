@@ -21,11 +21,9 @@ No native playthrough recorded; natural completion pending.
   gives his introduction before the clothing offer, whose state is saved separately; the guard's
   pineapple request saves stage 9 before walking out or teleporting; the seated Captain Siad's
   transform-parent spawn has zero wander radius, including queued spawns and respawn clones;
-  Technical plans have Read text, with a post-quest variant; only the guard at the underground
-  checkpoint is protected from player attacks (ordinary camp guards remain attackable); inventory
+  Technical plans have Read text, with a post-quest variant; inventory
   Ana's Look plays the imported barrel reply; each cave-side loc crosses to the opposite side
-  regardless of later quest progress. The shared guard cache type still has an Attack menu option;
-  the checkpoint's attack click and combat permission are refused server-side.
+  regardless of later quest progress.
   Sources: imported transcript, cache placements/identifiers, the
   [Wiki walkthrough](https://oldschool.runescape.wiki/w/The_Tourist_Trap), and the
   [Technical plans Wiki text mirrored by OSRS Index](https://osrsindex.com/wiki/technical-plans?site=osrs_wiki).

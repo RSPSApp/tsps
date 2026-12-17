@@ -73,13 +73,17 @@ function npc(t, id, hitpoints) {
   return n;
 }
 
-/** Summons a greater ghost that always rolls its max, targeting `target`, and registers it. */
+/**
+ * Summons a greater ghost that always rolls its max and registers it, then arms it the way live does:
+ * a thrall fights the last NPC its owner personally hit, not the owner's clicked target, so the owner's
+ * landed hit on `target` is what engages it (a summon starts stood down).
+ */
 function thrall(t, p, target, maxHit = THRALL_MAX) {
   t.mock.method(Misc, "getRandom", (max) => max);
   // A thrall lasts a tick per Magic level.
   p.getSkillManager().setCurrentLevel(core.Skill.MAGIC, 99, false);
-  p.getCombat().setTarget(target);
   ArceuusThralls.summon(p, GREATER_GHOST, 0, maxHit, 6);
+  ArceuusThralls.noteOwnerHit(p, target);
   const queue = World.getAddNPCQueue();
   while (queue.length > 0) {
     const ghost = queue.shift();
@@ -118,7 +122,7 @@ test("Nex: a thrall's hit lands in full and is credited to its owner", (t) => {
   const p = player(t);
   const { boss, fight } = nexFight(t);
   thrall(t, p, boss);
-  ticks(boss, 4);
+  ticks(boss, 5);
   assert.equal(boss.getHitpoints(), NEX_HITPOINTS - THRALL_MAX);
   assert.equal(fight.contribution.get(p), THRALL_MAX);
 });
@@ -128,7 +132,7 @@ test("Nex: during a siphon a thrall's hit heals her instead", (t) => {
   const { boss, fight } = nexFight(t, { siphonUntil: Infinity });
   boss.setHitpoints(NEX_HITPOINTS - 50);
   thrall(t, p, boss);
-  ticks(boss, 4);
+  ticks(boss, 5);
   assert.equal(boss.getHitpoints(), NEX_HITPOINTS - 50 + THRALL_MAX);
   assert.equal(fight.record.siphonHealed, true);
   assert.equal(fight.contribution.get(p) ?? 0, 0);
@@ -140,9 +144,9 @@ test("Nex: a thrall's hit can't take her below the phase's floor", (t) => {
   const { boss } = nexFight(t);
   boss.setHitpoints(floor + 1);
   thrall(t, p, boss);
-  ticks(boss, 4);
+  ticks(boss, 5);
   assert.equal(boss.getHitpoints(), floor, "down to the floor");
-  ticks(boss, 4);
+  ticks(boss, 5);
   assert.equal(boss.getHitpoints(), floor, "and no further");
 });
 
@@ -154,7 +158,7 @@ test("Nex: a thrall's hit on a vulnerable mage counts as its owner's share", (t)
   mage.__nexMage = "fumus";
   fight.vulnerable.add("fumus");
   thrall(t, p, mage);
-  ticks(mage, 4);
+  ticks(mage, 5);
   assert.equal(mage.getHitpoints(), 350 - THRALL_MAX);
   assert.equal(fight.contribution.get(p), THRALL_MAX);
 });
@@ -163,7 +167,7 @@ test("Nex: while she is immune a thrall's hit does nothing", (t) => {
   const p = player(t);
   const { boss } = nexFight(t, { immuneUntil: Infinity });
   thrall(t, p, boss);
-  ticks(boss, 4);
+  ticks(boss, 5);
   assert.equal(boss.getHitpoints(), NEX_HITPOINTS);
 });
 
@@ -180,7 +184,7 @@ test("Alchemical Hydra: its shield takes 75% off a thrall's hit, a recoil and ve
   const p = player(t);
   const { hydra } = hydraFight(t);
   thrall(t, p, hydra, 8);
-  ticks(hydra, 4);
+  ticks(hydra, 5);
   assert.equal(hydra.getHitpoints(), 1100 - 2, "a thrall's 8 does 2");
 
   p.getEquipment().set(core.Equipment.RING_SLOT, new core.Item(core.ItemIdentifiers.RING_OF_RECOIL));
@@ -197,7 +201,7 @@ test("Alchemical Hydra: unshielded, a thrall's hit, a recoil and vengeance land 
   const p = player(t);
   const { hydra } = hydraFight(t, { shielded: false });
   thrall(t, p, hydra, 8);
-  ticks(hydra, 4);
+  ticks(hydra, 5);
   assert.equal(hydra.getHitpoints(), 1100 - 8);
 
   p.getEquipment().set(core.Equipment.RING_SLOT, new core.Item(core.ItemIdentifiers.RING_OF_RECOIL));

@@ -23,21 +23,21 @@ const START_HOOK = 'quest:rag-and-bone-man-i:start';
 const COMPLETE_ACTION = 'TzmM_e';
 
 const BONES = [
-  { raw: core.ItemIdentifiers.GOBLIN_SKULL, vinegar: core.ItemIdentifiers.BONE_IN_VINEGAR,
+  { raw: core.ItemIdentifiers.GOBLIN_SKULL, vinegar: core.ItemIdentifiers.GOBLIN_SKULL_IN_VINEGAR,
     cleaned: core.ItemIdentifiers.GOBLIN_SKULL_2, npcId: 3045, npcName: 'Goblin' },
-  { raw: core.ItemIdentifiers.BEAR_RIBS, vinegar: core.ItemIdentifiers.BONE_IN_VINEGAR_2,
+  { raw: core.ItemIdentifiers.BEAR_RIBS, vinegar: core.ItemIdentifiers.BEAR_RIBS_IN_VINEGAR,
     cleaned: core.ItemIdentifiers.BEAR_RIBS_2, npcId: 2839, npcName: 'Black bear' },
-  { raw: core.ItemIdentifiers.BIG_FROG_LEG, vinegar: core.ItemIdentifiers.BONE_IN_VINEGAR_33,
+  { raw: core.ItemIdentifiers.BIG_FROG_LEG, vinegar: core.ItemIdentifiers.BIG_FROG_LEG_IN_VINEGAR,
     cleaned: core.ItemIdentifiers.BIG_FROG_LEG_2, npcId: 8701, npcName: 'Big frog' },
-  { raw: core.ItemIdentifiers.RAM_SKULL, vinegar: core.ItemIdentifiers.BONE_IN_VINEGAR_3,
+  { raw: core.ItemIdentifiers.RAM_SKULL, vinegar: core.ItemIdentifiers.RAM_SKULL_IN_VINEGAR,
     cleaned: core.ItemIdentifiers.RAM_SKULL_2, npcId: 1261, npcName: 'Ram' },
-  { raw: core.ItemIdentifiers.UNICORN_BONE, vinegar: core.ItemIdentifiers.BONE_IN_VINEGAR_4,
+  { raw: core.ItemIdentifiers.UNICORN_BONE, vinegar: core.ItemIdentifiers.UNICORN_BONE_IN_VINEGAR,
     cleaned: core.ItemIdentifiers.UNICORN_BONE_2, npcId: 2837, npcName: 'Unicorn' },
-  { raw: core.ItemIdentifiers.MONKEY_PAW, vinegar: core.ItemIdentifiers.BONE_IN_VINEGAR_15,
+  { raw: core.ItemIdentifiers.MONKEY_PAW, vinegar: core.ItemIdentifiers.MONKEY_PAW_IN_VINEGAR,
     cleaned: core.ItemIdentifiers.MONKEY_PAW_2, npcId: 2848, npcName: 'Monkey' },
-  { raw: core.ItemIdentifiers.GIANT_RAT_BONE, vinegar: core.ItemIdentifiers.BONE_IN_VINEGAR_5,
+  { raw: core.ItemIdentifiers.GIANT_RAT_BONE, vinegar: core.ItemIdentifiers.GIANT_RAT_BONE_IN_VINEGAR,
     cleaned: core.ItemIdentifiers.GIANT_RAT_BONE_2, npcId: 2856, npcName: 'Giant rat' },
-  { raw: core.ItemIdentifiers.GIANT_BAT_WING, vinegar: core.ItemIdentifiers.BONE_IN_VINEGAR_6,
+  { raw: core.ItemIdentifiers.GIANT_BAT_WING, vinegar: core.ItemIdentifiers.GIANT_BAT_WING_IN_VINEGAR,
     cleaned: core.ItemIdentifiers.GIANT_BAT_WING_2, npcId: 2834, npcName: 'Giant bat' },
 ];
 const ALL_BONES = (1 << BONES.length) - 1;
@@ -175,6 +175,20 @@ test('fresh stage 0, decline and accept follow the start contract on wire 1', ()
   assert.equal(p.getAttribute('quest.rag_and_bone_man_i.declined'), 0);
   h.start(p);
   assert.equal(h.quest.getStage(p), 1);
+});
+
+test('revision 243: the start reaches the quest through the named variant 16895, the id interactions carry', () => {
+  // 1259 is a nameless multinpc on varbit 16877 since revision 243; NPC.getContentId gives its child.
+  const variant = core.NpcIdentifiers.ODD_OLD_MAN_2;
+  assert.equal(variant, 16895);
+  const h = harness();
+  const p = makePlayer();
+  assert.equal(h.variants[0]({ player: p, npcId: variant }), 'starting-off');
+  (h.custom['npc-dialogue:choice'][0])({ player: p, npcId: variant, option: 'No' });
+  assert.equal(p.getAttribute('quest.rag_and_bone_man_i.declined'), 1);
+  (h.custom['npc-dialogue:hook'][0])({ player: p, npcId: variant, hook: START_HOOK });
+  assert.equal(h.quest.getStage(p), 1);
+  assert.equal(p.lastConfig(VARP), 1);
 });
 
 test('mandatory route: eight drops, vinegar, boiler cleaning, hand-in and completion on wire 4', () => {
@@ -315,10 +329,10 @@ test('boiler recovery: full bag keeps the bone, relog refunds the vinegar bone',
   const p = makePlayer();
   h.start(p);
   p.items.set(core.ItemIdentifiers.LOGS, 1);
-  p.items.set(core.ItemIdentifiers.BONE_IN_VINEGAR, 1);
+  p.items.set(core.ItemIdentifiers.GOBLIN_SKULL_IN_VINEGAR, 1);
   p.items.set(core.ItemIdentifiers.TINDERBOX, 1);
   h.itemOnObject[0](objectEvent(p, core.ItemIdentifiers.LOGS));
-  h.itemOnObject[0](objectEvent(p, core.ItemIdentifiers.BONE_IN_VINEGAR));
+  h.itemOnObject[0](objectEvent(p, core.ItemIdentifiers.GOBLIN_SKULL_IN_VINEGAR));
   h.itemOnObject[0](objectEvent(p, core.ItemIdentifiers.TINDERBOX));
   for (let i = 0; i < 28; i++) p.items.set(900000 + i, 1);
   h.objectInteraction['Pot-boiler']['Remove-Bone']({ player: p });
@@ -326,8 +340,8 @@ test('boiler recovery: full bag keeps the bone, relog refunds the vinegar bone',
 
   // The relog hand-back uses the persisted pending-bone attribute.
   p.items.clear();
-  p.attrs.set('quest.rag_and_bone_man_i.boiler', core.ItemIdentifiers.BONE_IN_VINEGAR);
+  p.attrs.set('quest.rag_and_bone_man_i.boiler', core.ItemIdentifiers.GOBLIN_SKULL_IN_VINEGAR);
   h.logins[0]({ player: p });
-  assert.equal(p.items.get(core.ItemIdentifiers.BONE_IN_VINEGAR), 1);
+  assert.equal(p.items.get(core.ItemIdentifiers.GOBLIN_SKULL_IN_VINEGAR), 1);
   assert.equal(p.getAttribute('quest.rag_and_bone_man_i.boiler'), 0);
 });

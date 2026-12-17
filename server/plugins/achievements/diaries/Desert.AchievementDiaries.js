@@ -88,7 +88,7 @@ function counter(player, attribute, task, target) {
   const value = (Number(player.getAttribute(attribute)) || 0) + 1;
   if (value < target) {
     player.setAttribute(attribute, value);
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, task);
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, task, value);
     return;
   }
   player.setAttribute(attribute, 0);
@@ -168,7 +168,7 @@ function thieved({ player, method, target }) {
 function knockedOut({ player, npcId }) {
   if (MENAPHITE_THUG_IDS.includes(npcId) && player.getAttribute(THUG_KNOCKED_ATTRIBUTE) !== true) {
     player.setAttribute(THUG_KNOCKED_ATTRIBUTE, true);
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASKS.menaphiteThug);
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASKS.menaphiteThug, 1);
   }
 }
 

@@ -85,6 +85,11 @@ export class HitDamage {
         this.uncapped = rolled;
     }
 
+    /** The damage before capTo cut it to the target's health; the damage itself when it was not cut. */
+    public getUncappedDamage(): number {
+        return this.uncapped ?? this.damage;
+    }
+
     /**
      * Scales the damage, rounding down as OSRS does (a 17 into a protection prayer in PvP is 10).
      * A splat capTo cut scales its uncapped roll and is capped again: to `limit` when given (the
@@ -163,7 +168,7 @@ export class HitDamage {
         return this.creditsSource;
     }
 
-    /** Damage rebounded by recoil, vengeance or retribution; a death from it doesn't trigger Retribution. */
+    /** A rebound; a death from it doesn't trigger Retribution. */
     private reflected = false;
 
     public markReflected(): HitDamage {

@@ -661,12 +661,7 @@ export class Misc {
     }
   }
 
-  // public static getFormattedPlayTime(player: Player): string {
-  public static getFormattedPlayTime(player: any): string {
-    const now = new Date().getTime();
-    const creationDate = player.getCreationDate().getTime();
-    const elapsed = now - creationDate;
-
+  public static getFormattedPlayTime(elapsed: number): string {
     const secondsInMilli = 1000;
     const minutesInMilli = secondsInMilli * 60;
     const hoursInMilli = minutesInMilli * 60;

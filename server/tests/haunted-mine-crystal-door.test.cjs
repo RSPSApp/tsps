@@ -209,3 +209,102 @@ test("Wiki and capture 3063: after the first descent the ghost never comes back"
   }
   assert.ok(tiles.some((tile) => /^280[0-4],451[45]$/.test(tile)), `the route crossed the trigger rows (${tiles.join(" ")})`);
 });
+
+const CRANE_DOOR = { id: 4962, x: 2799, y: 4453 };
+const craneDoor = () => locAt(CRANE_DOOR.id, CRANE_DOOR.x, CRANE_DOOR.y);
+const openCraneDoor = (f) => f.connection.dispatch([{ type: "object_option", ...CRANE_DOOR, clickType: 1 }]);
+
+// Primary rsprox1768 (227.1):5898->5899 west and6033->6034 east are ordinary one-tile walks,
+// sound62, with no loc-removal/replacement/animation packet. Rev242 retains this closed wall.
+test("crane door: real Open crosses both ways without removing the natural closed wall", async (t) => {
+  settle();
+  const original = craneDoor();
+  assert.ok(original, "natural cache4962 is present, not a constructed test door");
+  assert.equal(original.getType(), 0); assert.equal(original.getFace(), 0);
+  // An old-product run removes the door. Restore only that original fixture after a failing control.
+  t.after(() => { if (!craneDoor()) core.ObjectManager.register(original, true); });
+  const f = nativeActor(t, [2799, 4453]);
+  const before = core.World.getProcessCycle();
+  await openCraneDoor(f);
+  core.World.process();
+  core.World.process();
+  assert.deepEqual(at(f.player), [2798, 4453], "ordinary Open walks west across the doorway");
+  assert.equal(craneDoor(), original, "closed wall is never deregistered or swapped");
+  assert.equal(f.player.hasFlag("movement:ignore-clipping"), false, "borrowed clipping ends after the step");
+  assert.equal(f.sounds.filter(([, id]) => id === 62).length, 1, "one captured door-open sound");
+  assert.ok(f.sounds[0][0] > before);
+  await openCraneDoor(f);
+  core.World.process(); core.World.process();
+  assert.deepEqual(at(f.player), [2799, 4453], "a new ordinary Open walks back east");
+  assert.equal(craneDoor(), original);
+  assert.equal(f.sounds.filter(([, id]) => id === 62).length, 2);
+  // A normal movement packet does not inherit the opener's one-step permission.
+  await f.connection.dispatch([{ type: "move", worldX: 2798, worldY: 4453, modifierFlags: 0 }]);
+  settle();
+  assert.deepEqual(at(f.player), [2799, 4453], "the retained door blocks a later ordinary crossing");
+});
+
+test("crane door: an approached Open crosses one tick after reaching the door", async (t) => {
+  settle();
+  const f = nativeActor(t, [2802, 4454], { running: true });
+  await openCraneDoor(f);
+  let arrival, crossing;
+  for (let i = 0; i < 12 && crossing == null; i++) {
+    core.World.process();
+    if (at(f.player).join() === "2799,4453" && arrival == null) arrival = core.World.getProcessCycle();
+    if (at(f.player).join() === "2798,4453") crossing = core.World.getProcessCycle();
+    assert.ok(craneDoor(), "door stays shut throughout approach/crossing");
+  }
+  assert.ok(Number.isInteger(arrival));
+  assert.equal(crossing, arrival + 1, "record1768 ticks5898->5899");
+  assert.deepEqual(f.sounds.filter(([, id]) => id === 62).map(([cycle]) => cycle), [crossing]);
+  settle();
+});
+
+test("crane door: blocked opener and a different player's normal walk cannot borrow passage", async (t) => {
+  settle();
+  const a = nativeActor(t, [2799, 4453]);
+  a.player.getMovementQueue().setBlockMovement(true);
+  await openCraneDoor(a); core.World.process(); core.World.process();
+  assert.deepEqual(at(a.player), [2799, 4453]);
+  assert.equal(a.player.hasFlag("movement:ignore-clipping"), false);
+  assert.equal(a.sounds.length, 0);
+  a.player.getMovementQueue().setBlockMovement(false);
+  const b = nativeActor(t, [2798, 4453]);
+  await openCraneDoor(a);
+  await b.connection.dispatch([{ type: "move", worldX: 2800, worldY: 4453, modifierFlags: 0 }]);
+  core.World.process(); core.World.process();
+  assert.deepEqual(at(a.player), [2798, 4453]);
+  assert.equal(at(b.player)[0] < 2799, true, "closed wall still blocks a different player");
+  assert.equal(b.player.hasFlag("movement:ignore-clipping"), false);
+  assert.ok(craneDoor());
+});
+
+for (const end of ["death", "logout", "displacement", "prior-flag"]) {
+  test(`crane door: ${end} settles only its own borrowed clipping permission`, async (t) => {
+    settle();
+    const f = nativeActor(t, [2799, 4453]);
+    if (end === "prior-flag") f.player.setFlag("movement:ignore-clipping", true);
+    await openCraneDoor(f); core.World.process();
+    assert.deepEqual(at(f.player), [2798, 4453]);
+    assert.equal(f.player.hasFlag("movement:ignore-clipping"), true, "accepted ordinary step owns a temporary permission");
+    if (end === "death") PluginManager.emitPlayerDeath({ player: f.player });
+    if (end === "logout") PluginManager.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+    if (end === "displacement") f.player.moveTo(new core.Location(2802, 4454, 0));
+    core.World.process(); core.World.process();
+    assert.equal(f.player.hasFlag("movement:ignore-clipping"), end === "prior-flag", "pre-existing permission is retained; borrowed one ends");
+    assert.equal(f.player.getAttribute("doors:walk-over-prior-clipping"), null);
+    assert.ok(craneDoor(), "no lifecycle hook removes the shared door");
+  });
+}
+
+
+test("crane door: replayed queued Open does not create a lasting opening or permission", async (t) => {
+  settle(); const f = nativeActor(t, [2799, 4453]);
+  await openCraneDoor(f); await openCraneDoor(f);
+  core.World.process(); core.World.process();
+  assert.deepEqual(at(f.player), [2798, 4453]);
+  assert.equal(f.sounds.filter(([, id]) => id === 62).length, 1);
+  assert.ok(craneDoor());
+  assert.equal(f.player.hasFlag("movement:ignore-clipping"), false);
+});

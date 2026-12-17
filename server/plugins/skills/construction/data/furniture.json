@@ -24,6 +24,8 @@
   {"key": "SHORT_PLANT", "experience": 31, "menuRowId": 5890, "buildAnimationId": 827, "objectIds": [5131], "materials": []},
   {"key": "LARGE_LEAF_BUSH", "experience": 70, "menuRowId": 5891, "buildAnimationId": 827, "objectIds": [5132], "materials": []},
   {"key": "HUGE_PLANT", "experience": 100, "menuRowId": 5892, "buildAnimationId": 827, "objectIds": [5133], "materials": []},
+  {"key": "BEEHIVE_STYLE_1", "experience": 0, "menuRowId": 6024, "buildAnimationId": 827, "objectIds": [47481, 49938, 49941], "materials": []},
+  {"key": "BEEHIVE_STYLE_2", "experience": 0, "menuRowId": 6025, "buildAnimationId": 827, "objectIds": [49939, 49940, 49942], "materials": []},
   {"key": "PLANT", "experience": 31, "menuRowId": 5893, "buildAnimationId": 827, "objectIds": [5134], "materials": []},
   {"key": "SMALLER_FERN", "experience": 70, "menuRowId": 5894, "buildAnimationId": 827, "objectIds": [5135], "materials": []},
   {"key": "SMALL_FERN", "experience": 100, "menuRowId": 5895, "buildAnimationId": 827, "objectIds": [5136], "materials": []},

@@ -29,6 +29,7 @@ before(() => {
     onItemOnNpc: (handler) => { showCape = handler; },
     onCustomEvent: (name, handler) => { if (name === 'npc-dialogue:action') dialogueAction = handler; if (name === 'npc-dialogue:menu') menuHandler = handler; },
     persistAttribute() {},
+    onPlayerLogin() {},
   };
   require('../plugins/areas/MorUiRek.plugin').register(api);
   pass = handlers['Hot vent door'].Pass;

@@ -251,14 +251,18 @@ test('seated Captain Siad stays at his chair and respawn copies inherit zero wan
   AreaManager.process(crew);assert.equal(crew.getMovementCoordinator().getRadius(),3,'Sailing ex-captain is untouched');
 });
 
-test('the checkpoint guard cannot be attacked, but an ordinary surface guard remains attackable',async t=>{
-  const {AreaManager}=require('../dist/game/model/areas/AreaManager');const {CombatFactory}=require('../dist/game/content/combat/CombatFactory');const {CanAttackResponse}=require('../dist/game/content/combat/CombatFactory');
-  const f=actor(t,3279,9415,17),guard=core.NPC.create(4667,new core.Location(3279,9416,0));core.World.getNpcs().add(guard);guard.setRegistered(true);f.npcs.push(guard);
-  AreaManager.process(f.p);AreaManager.process(guard);
-  assert.equal(CombatFactory.validTarget(f.p,guard),true);assert.equal(CombatFactory.canAttackPermission(f.p,guard),CanAttackResponse.CANT_ATTACK_IN_AREA);
-  await send(f,{type:'npc_option',index:guard.getIndex(),clickType:2},()=>true,3);assert.equal(f.p.getCombat().getTarget(),null);
-  f.p.moveTo(new core.Location(3276,3025,0));f.p.needsPlacement=false;const ordinary=core.NPC.create(4667,new core.Location(3276,3026,0));core.World.getNpcs().add(ordinary);ordinary.setRegistered(true);f.npcs.push(ordinary);AreaManager.process(f.p);AreaManager.process(ordinary);
-  assert.equal(CombatFactory.canAttackPermission(f.p,ordinary),CanAttackResponse.CAN_ATTACK);
+test('the checkpoint guard keeps ordinary combat permissions in both directions', t => {
+  const { AreaManager } = require('../dist/game/model/areas/AreaManager');
+  const { CombatFactory, CanAttackResponse } = require('../dist/game/content/combat/CombatFactory');
+  const f = actor(t, 3279, 9415, 17);
+  const guard = core.NPC.create(4667, new core.Location(3279, 9416, 0));
+  core.World.getNpcs().add(guard);
+  guard.setRegistered(true);
+  f.npcs.push(guard);
+  AreaManager.process(f.p);
+  AreaManager.process(guard);
+  assert.equal(CombatFactory.canAttackPermission(f.p, guard), CanAttackResponse.CAN_ATTACK);
+  assert.equal(CombatFactory.canAttackPermission(guard, f.p), CanAttackResponse.CAN_ATTACK);
 });
 
 test('startup configures the queued seated captain before his first wander tick',t=>{

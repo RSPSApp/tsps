@@ -333,7 +333,7 @@ export class MagicOnItemPacketListener {
    * `box` is a whole question of its own, shown alone without the "Really cast" line, and asks
    * whatever `text` says (a clue scroll's "Wouldn't you rather solve the clue?", rsprox 1000473).
    */
-  private castAlchemy(player: any, spellId: number, slot: number, itemId: number, confirmed = false, source?: unknown): void {
+  private castAlchemy(player: any, spellId: number, slot: number, itemId: number, confirmed = false, source?: unknown, automatic = false): void {
     const inventory = player.getInventory();
     const clickedItem = inventory.getItems()[slot];
     if (!clickedItem || clickedItem.getId() !== itemId) {
@@ -373,6 +373,12 @@ export class MagicOnItemPacketListener {
       // Content may lower the level, waive the runes, keep the item or cast again on what is left (a league relic).
       requiredLevel, freeRunes: false, keepItem: false, recast: false };
     PluginManager.emitCustomEvent("magic:alchemy-policy", policy);
+    // `pause`: a relic's automatic cast waits a tick (Golden God: paused during production skilling, tried again on the
+    // next tick); the keep roll it made is made again then.
+    if (automatic && (policy as any).pause === true) {
+      this.queueAlchemy(player, { spellId, slot, itemId, item: inventory.getItems()[slot], source, automatic: true }, 1);
+      return;
+    }
     // Content may cast faster ("skills:action-interval", a league relic's 2-tick pace), from the pace the policy settled on.
     const pace = { player, skill: Skill.MAGIC, kind: "alchemy", ticks: policy.castTicks };
     PluginManager.emitCustomEvent("skills:action-interval", pace);
@@ -493,7 +499,7 @@ export class MagicOnItemPacketListener {
         const sender = player.getPacketSender?.();
         if (!queued.automatic
           && (player.hasBlockingInterface?.() || sender?.hasInputPrompt?.())) return;
-        listener.castAlchemy(player, queued.spellId, queued.slot, queued.itemId, true, queued.source);
+        listener.castAlchemy(player, queued.spellId, queued.slot, queued.itemId, true, queued.source, queued.automatic === true);
       }
     });
   }

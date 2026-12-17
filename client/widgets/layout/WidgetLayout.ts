@@ -13,6 +13,8 @@ export type WidgetLike = {
     y?: number;
     width?: number;
     height?: number;
+    /** Local HUD placement in parent layout units. Cache scripts keep their own raw position. */
+    overlayPosition?: { x: number; y: number };
     // IF3 alignment modes
     widthMode?: number;
     heightMode?: number;
@@ -74,6 +76,11 @@ export function alignSize(w: WidgetLike, parentW: number, parentH: number) {
 }
 
 export function alignPosition(w: WidgetLike, parentW: number, parentH: number) {
+    if (w.overlayPosition) {
+        w.x = w.overlayPosition.x;
+        w.y = w.overlayPosition.y;
+        return;
+    }
     // PARITY: Preserve the widget's original position modes from cache.
     // Interfaces like level up dialog (233) use xPosMode=1, yPosMode=1 to center
     // themselves within their container (e.g., chatbox MES_LAYER).

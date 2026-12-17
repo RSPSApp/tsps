@@ -43,6 +43,8 @@ const NPC_OPCODES = [MenuOpcode.NpcFirstOption, MenuOpcode.NpcSecondOption,
     MenuOpcode.NpcThirdOption, MenuOpcode.NpcFourthOption, MenuOpcode.NpcFifthOption];
 /** 601:50, the mobile layout's tab stones, which the action button keeps clear of. */
 const MOBILE_STONES = (MOBILE_ROOT_INTERFACE << 16) | 50;
+/** A TouchAction option's id for "Walk here", the tap when a swap lowered the target's options. */
+export const WALK_HERE_ID = -1;
 /** A collision counts while it is this fresh, in ms. */
 const REFUSAL_MS = 300;
 /** How square-on the walk must hit the edge (cosine), so sliding along a fence targets nothing. */
@@ -243,11 +245,23 @@ export class TouchControlsPlugin extends Plugin implements ClientPlugin {
     interact(id: number): void {
         const focus = this.focus;
         const option = focus?.options[id];
-        if (!focus || !option || !this.canMove()) return;
+        if (!focus || !(option || id === WALK_HERE_ID) || !this.canMove()) return;
         if (this.stick) {
             this.suspended = true;
             this.heading = undefined;
             this.stopWalking();
+        }
+        if (!option) {
+            // A "Walk here" swap: walk to the target's tile, as a left click on it would.
+            const tile = this.targetTile(focus);
+            if (!tile) return;
+            const args = [tile.x - ClientState.baseX, tile.y - ClientState.baseY, MenuOpcode.WalkHere, 0, "Walk here", ""] as const;
+            if (this.client.menuAction) this.client.menuAction(...args);
+            else {
+                menuAction(args[0], args[1], args[2], args[3], -1, args[4], args[5], 0, 0);
+                ClientState.mouseCrossState = 100;
+            }
+            return;
         }
         if (focus.kind === "obj") {
             // As the world menu's ground item entries send them.
@@ -489,6 +503,18 @@ export class TouchControlsPlugin extends Plugin implements ClientPlugin {
         };
     }
 
+    /** The tile a click on the target walks to: a loc's origin, an NPC's south-west tile. */
+    private targetTile(target: TouchTarget): { x: number; y: number } | undefined {
+        if (target.kind === "loc") return { x: target.loc.tileX, y: target.loc.tileY };
+        const npcs = this.client.npcEcs;
+        if (target.kind !== "npc" || !npcs) return undefined;
+        const size = Math.max(1, npcs.getSize(target.ecsId));
+        return {
+            x: Math.floor((npcs.getWorldX(target.ecsId) - size * 64) / 128),
+            y: Math.floor((npcs.getWorldY(target.ecsId) - size * 64) / 128),
+        };
+    }
+
     private playerTile(): { x: number; y: number; plane: number } | undefined {
         const players = this.client.playerEcs;
         const index = players?.getIndexForServerId(this.client.controlledPlayerServerId ?? -1);
@@ -565,7 +591,7 @@ export class TouchControlsPlugin extends Plugin implements ClientPlugin {
 
     /**
      * The options in the order the world menu shows them, after the client plugins' menu
-     * transforms (Menu Entry Swapper's left-click swaps and presets): the first is the tap.
+     * transforms (Menu Entry Swapper's swaps): the first is the tap.
      */
     private menuOrder(target: TouchTarget): TouchAction["options"] {
         // `identifier` carries each entry's place in target.options through the transforms.
@@ -578,12 +604,22 @@ export class TouchControlsPlugin extends Plugin implements ClientPlugin {
             const { stack, name, deprioritized } = target.options[identifier];
             return { ...entry, target: name, targetType: MenuTargetType.OBJ, targetId: stack.itemId, deprioritized };
         });
-        const ordered = applyMenuTransform(entries, { surface: "world", menu: true })
-            .filter((e) => typeof e.identifier === "number" && e.identifier in target.options);
+        // Walk here, as the menu has it below the target's options: a "Walk here" swap (or an
+        // option set to right-click) lowers them under it, and then it is the tap.
+        const walk: SimpleMenuEntry = { option: "Walk here", target: "", targetType: MenuTargetType.NONE, identifier: WALK_HERE_ID, onClick: () => {} };
+        const withWalk = target.kind === "obj" ? entries : [...entries, walk];
+        const ordered = applyMenuTransform(withWalk, { surface: "world", menu: true })
+            .filter((e) => e.identifier === WALK_HERE_ID || (typeof e.identifier === "number" && e.identifier in target.options));
         // Deprioritized entries sit below the rest, as in the menu.
-        const ids = new Set([...ordered.filter((e) => !e.deprioritized), ...ordered.filter((e) => e.deprioritized)]
-            .map((e) => e.identifier!));
-        return [...ids].map((id) => ({ option: target.options[id].option, target: entries[id].target!, id }));
+        const ids = [...new Set([...ordered.filter((e) => !e.deprioritized), ...ordered.filter((e) => e.deprioritized)]
+            .map((e) => e.identifier!))];
+        // Walk here is only kept as the tap; otherwise the button lists the target's options.
+        const walkFirst = ids[0] === WALK_HERE_ID;
+        return ids
+            .filter((id) => id !== WALK_HERE_ID || walkFirst)
+            .map((id) => id === WALK_HERE_ID
+                ? { option: "Walk here", target: target.name, id }
+                : { option: target.options[id].option, target: entries[id].target!, id });
     }
 
     private publish(): void {

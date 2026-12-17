@@ -364,6 +364,9 @@ export class LoginState {
     /** Currently hovered server index (-1 = none) */
     hoveredServerIndex: number = -1;
 
+    /** Page of the server list shown when it has more worlds than fit the screen */
+    serverListPage: number = 0;
+
     /** In game, the server the World Switcher asks to confirm switching to */
     serverSwitchConfirm: ServerListEntry | null = null;
 
@@ -562,6 +565,7 @@ export class LoginState {
         this.currentLoginField = 0;
         this.serverListOpen = false;
         this.hoveredServerIndex = -1;
+        this.serverListPage = 0;
         this.serverSwitchConfirm = null;
         this.worldSelectOpen = false;
         this.hoveredWorldId = -1;

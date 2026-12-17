@@ -21,7 +21,6 @@ const sellOptions: SimpleMenuEntry[] = [
 ];
 const defaults = (): MenuSwapperPluginConfig => ({
     enabled: true,
-    presets: { bank: false, trade: false, pickpocket: false, shiftDrop: false },
     swaps: {},
     shiftSwaps: {},
 });
@@ -56,7 +55,7 @@ const shiftSubmenu = configure.entries.find((entry) => entry.option === SWAP_SHI
 assert.ok(shiftSubmenu, "Shift-right-clicking a shop item should offer a shift-click swap");
 assert.deepEqual(
     shiftSubmenu.subEntries?.map((entry) => entry.option),
-    ["Sell 1", "Sell 5", "Sell 10", "Sell 50", "Value", "Reset"],
+    ["Sell 1", "Sell 5", "Sell 10", "Sell 50", "Value"],
 );
 
 const selected = transformShopMenu(false, {

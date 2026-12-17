@@ -5,7 +5,7 @@ import gateway.headless.HeadlessClient
 import gateway.headless.TestCache
 import net.rsprox.protocol.game.outgoing.model.info.npcinfo.NpcInfo
 import net.rsprox.protocol.game.outgoing.model.info.npcinfo.NpcUpdateType
-import net.rsprox.protocol.game.outgoing.model.info.playerinfo.PlayerInfo
+import net.rsprox.protocol.game.outgoing.model.info.playerinfo.PlayerInfoV2
 import net.rsprox.protocol.game.outgoing.model.info.playerinfo.PlayerUpdateType
 import net.rsprox.protocol.game.outgoing.model.interfaces.IfOpenSub
 import net.rsprox.protocol.game.outgoing.model.interfaces.IfSetEventsV2
@@ -52,7 +52,7 @@ class ContentTest {
                 }
             }
             assertTrue(guide >= 0, "the Lumbridge Guide is in view")
-            assertTrue(options > 0, "the guide offers options")
+            assertTrue(options > 0, "the guide offers options; lines: $lines")
             assertTrue(ANSWER in lines, "the chosen option is said, then answered: $lines")
         }
     }
@@ -85,7 +85,7 @@ class ContentTest {
             game.button(SPELLBOOK, VARROCK_TELEPORT)
             var at: Pair<Int, Int>? = null
             game.ticks(TELEPORT_TICKS) { message ->
-                val update = (message as? PlayerInfo)?.updates?.get(game.index) as? PlayerUpdateType.HighResolutionMovement
+                val update = (message as? PlayerInfoV2)?.updates?.get(game.index) as? PlayerUpdateType.HighResolutionMovement
                 if (update != null) at = update.coord.x to update.coord.z
             }
             val (x, z) = requireNotNull(at) { "the player never moved" }

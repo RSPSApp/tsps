@@ -56,7 +56,9 @@
  *    with real base-6 guesses and base-3 feedback; the sun puzzle uses Quest Helper's two altar orders and
  *    the player must tell Itzla where to stand; the moon puzzle uses the captured
  *    order-2 kindling counts (2, 6, 6); the crypt runs all six captured waves.
- *    Boss special attacks remain ordinary spawned bosses.
+ *    The four boss fights (the Emissary Enforcer, Lucius and Chimalli, Ennius
+ *    Tullus and Augur Metzli) are scripted from rsprox recordings 3128 and 1162
+ *    in ../finaldawn/, each keyed on its NPC ids rather than the quest stage.
  *  - The safe-house window/door sequence and purse/branch steps use the captured
  *    stages, objects and a private Janus trap scene; the potato sack, knife and
  *    purse are the captured ground pickups. The Enforcer patrol and detection
@@ -72,6 +74,8 @@
  * every id via scripts/lookup-gameval.ts and the cache definitions.
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
+const Enforcer = require("../finaldawn/Enforcer.TheFinalDawn");
+const attachMetzliFight = require("../finaldawn/Metzli.TheFinalDawn");
 
 module.exports = function registerTheFinalDawnQuest(api) {
   const {
@@ -482,7 +486,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
   const TEMPLE_CORRIDOR_TILE = { x: 1711, y: 9704, z: 0 };
   const TEMPLE_HIDDEN_ROOM_TILE = { x: 1723, y: 9708, z: 0 };
-  const TEMPLE_ENFORCER_TILE = { x: 1723, y: 9707, z: 0 };
+  // Captures 3128 tick 649 and 1162 tick 8346: the fight starts with the player moved to the
+  // chamber's middle and the Enforcer three tiles west of them.
+  const TEMPLE_ENFORCER_TILE = { x: 1712, y: 9706, z: 0 };
+  const TEMPLE_FIGHT_TILE = { x: 1715, y: 9706, z: 0 };
   const PALACE_TILE = { x: 1680, y: 3176, z: 0 };
   const CAM_TORUM_TILE = { x: 1440, y: 9560, z: 1 };
   const CAM_TORUM_MARKET_TILE = { x: 1441, y: 9550, z: 1 };
@@ -493,10 +500,17 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const STREAMBOUND_TILE = { x: 1481, y: 9669, z: 0 };
   const EARTHBOUND_TILE = { x: 1390, y: 9676, z: 0 };
   const ANCIENT_PRISON_TILE = { x: 1347, y: 9590, z: 0 };
-  const TWINS_ARENA_TILE = { x: 1362, y: 9520, z: 0 };
+  // Capture 3128 tick 1905: the twins appear on these tiles as the fight starts.
+  const LUCIUS_TILE = { x: 1361, y: 9513, z: 0 };
+  const CHIMALLI_TILE = { x: 1365, y: 9513, z: 0 };
   const TWINS_ARENA_LANDING = { x: 1363, y: 9518, z: 0 }; // capture 3128 after the twins cutscene
   const TONALI_CAVERN_TILE = { x: 1330, y: 9450, z: 1 };
   const METZLI_CHAMBER_TILE = { x: 1311, y: 9497, z: 1 };
+  /** 3128: the chamber's floor, the player's tile after the cutscene (3876), Itzla's when the fight starts (4083). */
+  const METZLI_CHAMBER = { minX: 1304, maxX: 1318, minY: 9490, maxY: 9504, z: 1 };
+  const METZLI_PLAYER_TILE = { x: 1310, y: 9493, z: 1 };
+  const METZLI_ITZLA_TILE = { x: 1312, y: 9493, z: 1 };
+  const ITZLA_COMBAT_ID = NpcIdentifiers.PRINCE_ITZLA_ARKAN_17; // 14277 vmq4_itzla_combat
 
   // Capture 3128 places these owner-only quest barrels over the decorative 56495 row.
   const TEUMO_BARREL_OBJECTS = [
@@ -639,6 +653,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const ACTION_WAVES_ENDS = "QwN4C2";
   const ACTION_DESCEND = "Lv4I-P";
   const ACTION_DOORS_OPEN = "Harl6K";
+  const METZLI_FIGHT_LINE = "Time to finish this.";
   const ACTION_COMPLETE = "P0uE8w";
 
   /** Transient passphrase selections, keyed per player. */
@@ -922,7 +937,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   }
 
   function ensureQuestNpcs(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const stage = quest.getStage(player);
     if (quest.isComplete(player)) return;
     const templePhase = stage >= STAGE_TASKED && stage < STAGE_REPORTED;
@@ -991,7 +1006,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (stage >= STAGE_ENNIUS && stage <= STAGE_DESCEND) return { x: 1312, y: 9493, z: 1 };
     if (stage === STAGE_CAVERN) return { x: 1327, y: 9446, z: 1 };
     if (stage >= STAGE_PUZZLES_DONE && stage <= STAGE_DOORS) return { x: 1311, y: 9464, z: 1 };
-    if (stage >= STAGE_METZLI && stage <= STAGE_ARCHIVE) return { x: 1311, y: 9497, z: 1 };
+    // 3128 3846: in the confrontation Itzla stands by the doors (14278 at 1312,9490), Metzli on her own tile.
+    if (stage === STAGE_METZLI) return { x: 1312, y: 9490, z: 1 };
+    if (stage >= STAGE_METZLI_DEAD && stage <= STAGE_ARCHIVE) return { x: 1311, y: 9497, z: 1 };
     if (stage >= STAGE_EXPLORE) return { x: 1311, y: 9533, z: 1 };
     return null;
   }
@@ -1870,7 +1887,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
   /** In robes the sermon cutscene plays; without them the transcript's emissary objects. */
   function enterTemple(player, npcId = EMISSARY_TEMPLE_ID) {
-    if (!player || player.isPlayerBot?.() === true || quest.getStage(player) !== STAGE_TASKED) return;
+    if (!player || quest.getStage(player) !== STAGE_TASKED) return;
     if (sermonStarting.has(player) || Scenes.get(player)?.name === SERMON_SCENE) return;
     if (!wearingEmissaryRobes(player)) {
       play(player, npcId, "infiltration-ii-entering-the-twilight-temple");
@@ -2086,6 +2103,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
         if (give(player, EMISSARY_SCROLL_ITEM, "You have no room for the emissary scroll.")) {
           player.sendMessage("You recover the emissary scroll from the floor.");
         }
+        return;
+      }
+      // The fight was left (dialogue closed, death, logout) before he fell: searching the chest replays
+      // its own transcript, whose "Death." step starts the fight again. The "again" line ("You already
+      // have the scroll from this chest.") doesn't fit a player who never got the scroll.
+      if (stage === STAGE_FIGHT && !tracked(player, "enforcer")?.isRegistered?.()) {
+        syncTracked(player, "enforcer", null);
+        searchTempleChest(player);
         return;
       }
       if (stage >= STAGE_FIGHT || held(player, EMISSARY_SCROLL_ITEM)) {
@@ -2334,6 +2359,13 @@ module.exports = function registerTheFinalDawnQuest(api) {
         return;
       }
       if (stage === STAGE_WAVES) spawnCultistWave(player);
+      if (stage === STAGE_ENNIUS) {
+        // A death or a logout during the fight leaves no Ennius: going back in starts it again.
+        fadePulse(player);
+        openCryptScene(player);
+        syncTracked(player, "ennius-boss", null);
+        spawnEnnius(player);
+      }
     }
   }
 
@@ -2680,8 +2712,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
   }
 
   function spawnTwins(player) {
-    syncTracked(player, "chimalli", { id: CHIMALLI_ID, x: TWINS_ARENA_TILE.x - 1, y: TWINS_ARENA_TILE.y, z: TWINS_ARENA_TILE.z, wanderRadius: 0 });
-    syncTracked(player, "lucius", { id: LUCIUS_ID, x: TWINS_ARENA_TILE.x + 1, y: TWINS_ARENA_TILE.y, z: TWINS_ARENA_TILE.z, wanderRadius: 0 });
+    syncTracked(player, "chimalli", { id: CHIMALLI_ID, ...CHIMALLI_TILE, wanderRadius: 0 });
+    syncTracked(player, "lucius", { id: LUCIUS_ID, ...LUCIUS_TILE, wanderRadius: 0 });
   }
 
   /** Capture 3128: fade out, land inside the twins arena, then release controls and fight. */
@@ -2694,39 +2726,85 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
   function spawnEnforcer(player) {
     if (tracked(player, "enforcer")) return;
-    syncTracked(player, "enforcer", {
+    player.moveTo(new Location(TEMPLE_FIGHT_TILE.x, TEMPLE_FIGHT_TILE.y, TEMPLE_FIGHT_TILE.z));
+    const enforcer = syncTracked(player, "enforcer", {
       id: ENFORCER_ID,
       x: TEMPLE_ENFORCER_TILE.x,
       y: TEMPLE_ENFORCER_TILE.y,
       z: TEMPLE_ENFORCER_TILE.z,
       wanderRadius: 0,
     });
+    if (enforcer) Enforcer.engage(enforcer, player);
   }
+
+  // Capture 3128 tick 2617: the player lands at 1334,9353 and Ennius at 1337,9353, with fires
+  // closing the arena's west and north sides; he attacks 4 ticks later (2621). The fight itself
+  // is ../finaldawn/Ennius.TheFinalDawn.js.
+  const ENNIUS_PLAYER_TILE = { x: 1334, y: 9353, z: 2 };
+  const ENNIUS_BOSS_TILE = { x: 1337, y: 9353, z: 2 };
+  const ENNIUS_FIRST_ATTACK_TICKS = 4;
+  const ENNIUS_ARENA_LOCS = [
+    [56661, 1331, 9352], [56661, 1331, 9353], [56661, 1331, 9354], [56661, 1331, 9355], // vmq4_crypt_ennius_exit
+    [56662, 1334, 9358], [56662, 1335, 9358], [56662, 1336, 9358], [56662, 1337, 9358], // vmq4_crypt_ennius_itzla_blockage
+    [26209, 1335, 9359], [26209, 1336, 9359], // invisible_type8_blocking
+  ];
 
   function spawnEnnius(player) {
     if (tracked(player, "ennius-boss")) return;
     cameraBeat(player, [1327, 9349, 420], [1336, 9359, 419], 80);
-    const tile = player.getLocation();
-    const boss = syncTracked(player, "ennius-boss", {
-      id: ENNIUS_BOSS_ID,
-      x: tile.getX(),
-      y: tile.getY() + 2,
-      z: tile.getZ(),
-      wanderRadius: 0,
-    });
-    if (boss) Scenes.get(player)?.area?.enter(boss);
+    const scene = Scenes.get(player);
+    if (scene) for (const [id, x, y] of ENNIUS_ARENA_LOCS) Scenes.loc(scene, { id, x, y, z: ENNIUS_BOSS_TILE.z });
+    player.moveTo(new Location(ENNIUS_PLAYER_TILE.x, ENNIUS_PLAYER_TILE.y, ENNIUS_PLAYER_TILE.z));
+    const boss = syncTracked(player, "ennius-boss", { id: ENNIUS_BOSS_ID, ...ENNIUS_BOSS_TILE, wanderRadius: 0 });
+    if (boss) {
+      scene?.area?.enter(boss);
+      boss.getCombat().attack(player);
+      boss.getCombat().setAttackDelay(ENNIUS_FIRST_ATTACK_TICKS);
+    }
     setStage(player, STAGE_ENNIUS);
   }
 
   function spawnMetzli(player) {
-    if (tracked(player, "metzli-boss")) return;
+    if (tracked(player, "metzli-boss")?.isRegistered?.()) return;
+    // 3128 4083: she stands on the chamber's middle tile.
     syncTracked(player, "metzli-boss", {
       id: METZLI_BOSS_ID,
-      x: METZLI_CHAMBER_TILE.x + 1,
-      y: METZLI_CHAMBER_TILE.y + 3,
+      x: METZLI_CHAMBER_TILE.x,
+      y: METZLI_CHAMBER_TILE.y,
       z: METZLI_CHAMBER_TILE.z,
       wanderRadius: 0,
     });
+  }
+
+  /**
+   * Metzli.TheFinalDawn.js runs the fight; the quest only puts her and the fighting Itzla (14277, 3128 4083) in the
+   * chamber and tells it to start.
+   */
+  function beginMetzliFight(player) {
+    if (quest.getStage(player) !== STAGE_METZLI) return;
+    spawnMetzli(player);
+    const boss = tracked(player, "metzli-boss");
+    const ally = syncTracked(player, "itzla", { id: ITZLA_COMBAT_ID, ...METZLI_ITZLA_TILE, wanderRadius: 0 });
+    api.emitCustomEvent("final-dawn:metzli-fight", { player, boss, ally });
+  }
+
+  function inMetzliChamber(player) {
+    const at = player.getLocation();
+    return at.getZ() === METZLI_CHAMBER.z && at.getX() >= METZLI_CHAMBER.minX && at.getX() <= METZLI_CHAMBER.maxX
+      && at.getY() >= METZLI_CHAMBER.minY && at.getY() <= METZLI_CHAMBER.maxY;
+  }
+
+  /** 3128 4065-4083: walking back into the chamber mid-fight, she starts again without the cutscene. */
+  function handleMetzliChamberEnter({ player }) {
+    // Not while the confrontation is playing: its last line starts the fight.
+    if (player && quest.getStage(player) === STAGE_METZLI && !Scenes.chatOpen(player)) beginMetzliFight(player);
+  }
+
+  function handleMetzliDefeated({ player }) {
+    if (!player || quest.getStage(player) !== STAGE_METZLI) return;
+    syncTracked(player, "metzli-boss", null);
+    setStage(player, STAGE_METZLI_DEAD);
+    play(player, ITZLA_QUEST_ID, "crypt-assault-upon-defeating-metzli");
   }
 
   function ownedNpcAlive(player, ids) {
@@ -2784,10 +2862,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       return;
     }
     if (npcId === METZLI_BOSS_ID) {
-      if (stage !== STAGE_METZLI) return;
-      syncTracked(player, "metzli-boss", null);
-      setStage(player, STAGE_METZLI_DEAD);
-      play(player, ITZLA_QUEST_ID, "crypt-assault-upon-defeating-metzli");
+      handleMetzliDefeated({ player });
       return;
     }
     if (npcId === CHIMALLI_ID || npcId === LUCIUS_ID) {
@@ -2813,6 +2888,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (player && isEmissaryTempleNpc(npcId)) {
       handlePassphraseLine(event);
       handleSermonLine(event);
+    }
+    // The cutscene's last line ("Time to finish this.") starts the fight.
+    if (player && text === METZLI_FIGHT_LINE && quest.getStage(player) === STAGE_METZLI) {
+      event.after = () => beginMetzliFight(player);
     }
     if (!player || !ITZLA_IDS.has(npcId)) return;
     const line = String(text ?? "");
@@ -2968,7 +3047,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
       case ACTION_CHEST_FIGHT:
         if (npcId !== ENFORCER_ID) return;
         setStage(player, STAGE_FIGHT);
-        spawnEnforcer(player);
+        // The fight starts after "Death." (3128 tick 647-649), not while he is still talking.
+        if (stepId === ACTION_CHEST_FIGHT) spawnEnforcer(player);
         return;
       case ACTION_BACKROOM_ENDS:
         if (!isEmissaryTempleNpc(npcId) || quest.getStage(player) !== STAGE_BASEMENT) return;
@@ -3073,7 +3153,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
         if (npcId !== ITZLA_QUEST_ID) return;
         cameraBeat(player, [1318, 9492, 460], [1305, 9498, 459], 80);
         setStage(player, STAGE_DOORS);
-        player.moveTo(new Location(METZLI_CHAMBER_TILE.x, METZLI_CHAMBER_TILE.y, METZLI_CHAMBER_TILE.z));
+        player.moveTo(new Location(METZLI_PLAYER_TILE.x, METZLI_PLAYER_TILE.y, METZLI_PLAYER_TILE.z));
         setStage(player, STAGE_METZLI);
         spawnMetzli(player);
         play(player, ITZLA_QUEST_ID, "crypt-assault-confronting-metzli");
@@ -3117,6 +3197,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     syncNeypotzliCheckpoint(player);
     syncQuestVarbits(player);
     if (quest.getStage(player) === STAGE_WAVES) spawnCultistWave(player);
+    if (quest.getStage(player) === STAGE_METZLI && inMetzliChamber(player)) beginMetzliFight(player);
     if (quest.getStage(player) === STAGE_QUEEN_CAM && inInterrogationZone(player)) resumeInterrogation(player);
     refreshQuestList(player);
   }
@@ -3274,7 +3355,11 @@ module.exports = function registerTheFinalDawnQuest(api) {
   api.onItemAction("Emissary scroll", { Read: readEmissaryScroll });
   api.onObjectInteraction(handleObject);
   api.onObjectInteraction(handleGlowingSymbol);
+  require("../finaldawn/Ennius.TheFinalDawn")(api);
   api.onNpcDeath(handleNpcDeath);
+  Enforcer.attach(api);
+  // The twins' fight (Lucius and Chimalli) keys on their ids alone, so it lives in its own file.
+  require("../finaldawn/Twins.TheFinalDawn")(api);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onNpcDialogueCondition(answerCondition);
@@ -3284,6 +3369,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("door:toggle", handleDoorToggle);
+  api.onCustomEvent("final-dawn:metzli-defeated", handleMetzliDefeated);
+  api.onZoneEnter({ ...METZLI_CHAMBER, levels: [METZLI_CHAMBER.z] }, handleMetzliChamberEnter);
+  attachMetzliFight(api);
   api.onCustomEvent("perilous-moons:transport", handlePerilousTransport);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   for (const key of [...STRANGE_TILE_LINKS.keys(), ...CRYPT_STRANGE_TILE_LINKS.keys()]) {

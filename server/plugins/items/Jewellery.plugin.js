@@ -243,7 +243,7 @@ function equippedDestination(piece, event) {
   const name = event.option ?? wornOptionName(event.itemId, event.clickType);
   const named = destinationNamed(piece, name);
   if (named) return named;
-  if (name && piece.teleportOptions?.some((option) => normalise(option) === normalise(name))) {
+  if (name && (piece.teleportOptions ?? ["Rub"]).some((option) => normalise(option) === normalise(name))) {
     return "rub";
   }
   return name ? null : piece.destinations[event.clickType - FIRST_WORN_OPTION_CLICK] ?? null;

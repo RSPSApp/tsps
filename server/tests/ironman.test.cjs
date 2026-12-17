@@ -321,10 +321,10 @@ test('only Ultimate Ironmen are refused item-set packing', () => {
 
 test("a Hardcore Ironman's dangerous death makes them a standard Ironman; a safe death doesn't", () => {
   const safe = account("safe", "hardcore");
-  hooks.onPlayerDeath({ player: safe, killer: null, itemsLost: false, handled: false });
+  custom["player:died"]({ player: safe, killer: null, itemsLost: false });
   assert.equal(safe.getAttribute("ironman:mode"), "hardcore");
   const hcim = account("hcim", "hardcore");
-  hooks.onPlayerDeath({ player: hcim, killer: null, itemsLost: true, handled: false });
+  custom["player:died"]({ player: hcim, killer: null, itemsLost: true });
   assert.equal(hcim.getAttribute("ironman:mode"), "ironman");
   assert.deepEqual([hcim.varbits.get(1777), hcim.varbits.get(5403), hcim.varbits.get(1776)], [1, 1, 1]);
   assert.ok(hcim.varbits.get(5405) > 8000, "the downgrade date in days since 27 Feb 2002");
@@ -788,6 +788,9 @@ test('new mainland characters choose an account type on a world with Tutorial Is
   process.env.DISABLE_PLAYER_BOTS='1';
   const PM=PluginManager,{PlayerSession}=require('../dist/net/PlayerSession'),{ClientConnection}=require('../dist/net/NetworkBuilder');
   loadPluginsWithoutTutorialIsland();core.RegionManager.init();core.ObjectDefinition.init();PM.emitServerStartup({});
+  // The earlier harness-only tests point Common.Ironman at harnessApi; restore real event dispatch
+  // for the plugin-manager setup flow exercised here.
+  require('../plugins/modes/ironman/Common.Ironman').init({ core, emitCustomEvent: (name, payload) => PM.emitCustomEvent(name, payload) });
   t.after(()=>PM.emitServerShutdown({}));
   const pending='ironman:initial-setup-pending';let index=1700;
   const flush=()=>new Promise(resolve=>setImmediate(resolve));
@@ -806,12 +809,47 @@ test('new mainland characters choose an account type on a world with Tutorial Is
     await f.c.dispatch([{type:'appearance',gender:look[0],kits:[1,7,2,3,4,5,6].map(i=>look[i]),colors:[8,9,10,11,12].map(i=>look[i])}]);f.c.processTurnPackets();await flush();
   }
   async function button(f,child){await f.c.dispatch([{type:'widget_action',widgetId:(890<<16)|child,groupId:890,childId:child,buttonNum:1,slot:-1,itemId:-1}]);f.c.processTurnPackets();await flush();}
+  async function answer(f,amount){await f.c.dispatch([{type:'dialogue_amount',amount}]);f.c.processTurnPackets();await flush();}
+  async function pin(f,pin=1234){
+    assert.equal(f.p.getInterfaceId(),213,'the PIN keypad opens');
+    await answer(f,pin);core.TaskManager.process();await flush();
+    assert.equal(f.p.getInterfaceId(),213,'the keypad asks for the PIN again');
+    await answer(f,pin);
+  }
   for(const [child,mode] of [[22,'ironman'],[23,'ultimate'],[24,'hardcore']]) await t.test(mode,async t=>{
     const f=actor(t);await login(f,true);await appearance(f);
     assert.equal(f.p.getInterfaceId(),890,'new character gets the existing native setup');assert.equal(f.p.getAttribute(pending),true);
     await button(f,child);assert.ok(f.p.getEnteredAmountAction());
-    await f.c.dispatch([{type:'dialogue_amount',amount:1}]);f.c.processTurnPackets();await flush();
+    await answer(f,1);
+    assert.equal(f.p.getInterfaceId(),213,'Proceed asks for the new PIN before setting the mode');
+    assert.equal(f.p.getAttribute('ironman:mode')??'none','none');
+    await pin(f);
     assert.equal(f.p.getAttribute('ironman:mode'),mode);assert.notEqual(f.p.getAttribute(pending),true);
+    const pinState=require('../plugins/interface/bankpin/Common.BankPin');
+    assert.equal(pinState.hasPin(f.p),true,'the new PIN is active at once');
+  });
+  await t.test('a mismatched PIN leaves the choice unset and returns to the setup',async t=>{
+    const f=actor(t);await login(f,true);await appearance(f);
+    await button(f,22);await answer(f,1);
+    await answer(f,1234);core.TaskManager.process();await flush();
+    await answer(f,5678);
+    assert.equal(f.p.getAttribute('ironman:mode')??'none','none');
+    assert.equal(f.p.getAttribute(pending),true);
+    assert.equal(f.p.getInterfaceId(),890,'setup is shown again');
+    assert.equal(require('../plugins/interface/bankpin/Common.BankPin').hasPin(f.p),false);
+  });
+  await t.test('another screen replacing the PIN keypad ends the initial setup instead of orphaning it',async t=>{
+    const f=actor(t);await login(f,true);await appearance(f);
+    await button(f,22);await answer(f,1);
+    assert.equal(f.p.getInterfaceId(),213,'the PIN keypad is open');
+    await f.c.dispatch([{type:'widget_action',widgetId:(116<<16)|32,groupId:116,childId:32,buttonNum:1,slot:-1,itemId:-1}]);
+    f.c.processTurnPackets();await flush();
+    assert.notEqual(f.p.getInterfaceId(),213,'All Settings replaced the keypad');
+    assert.ok(f.p.getInterfaceId()>=0,'the replacing screen is open');
+    await f.c.dispatch([{type:'interface_close'}]);f.c.processTurnPackets();await flush();
+    assert.equal(f.p.getAttribute(pending),false,'the setup ended with the replacing screen');
+    assert.equal(f.p.getInterfaceId(),-1);
+    assert.equal(require('../plugins/modes/ironman/Common.Ironman').modeOf(f.p),'none');
   });
   await t.test('None finishes the initial choice and existing characters get no upgrade entitlement',async t=>{
     const f=actor(t);await login(f,true);await appearance(f);assert.equal(f.p.getInterfaceId(),890);
@@ -825,6 +863,25 @@ test('new mainland characters choose an account type on a world with Tutorial Is
     PM.emitCustomEvent('account:skip-onboarding',{player:f.p});await flush();await flush();
     assert.notEqual(f.p.getInterfaceId(),679,'designer closed');assert.notEqual(f.p.getInterfaceId(),890,'no Ironman setup after it');
     assert.notEqual(f.p.getAttribute(pending),true);assert.equal(require('../plugins/modes/ironman/Common.Ironman').modeOf(f.p),'none');
+  });
+  await t.test('Ironman setup resumes after the account setup provider releases its hold', async t => {
+    const f = actor(t);
+    const emit = PM.emitCustomEvent;
+    let held = true;
+    t.mock.method(PM, 'emitCustomEvent', (name, event) => {
+      if (name === 'account:creation-pending' && event.player === f.p && held) event.pending = true;
+      return emit.call(PM, name, event);
+    });
+    await login(f, true);
+    await appearance(f);
+    assert.notEqual(f.p.getInterfaceId(), 890);
+    assert.equal(f.p.getAttribute(pending), true);
+    held = false;
+    PM.emitCustomEvent('account:creation-complete', { player: f.p });
+    await flush();
+    assert.equal(f.p.getInterfaceId(), 890);
+    await button(f, 21);
+    assert.notEqual(f.p.getAttribute(pending), true);
   });
   await t.test('chat commands wait for the initial decision too: ::teleports cannot replace the designer or the setup',async t=>{
     const f=actor(t);await login(f,true);assert.equal(f.p.getInterfaceId(),679,'PRE: the designer is up');

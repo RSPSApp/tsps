@@ -20,6 +20,7 @@ export type WidgetInputState = {
     if1AlternativeScrollbarWidth: number;
     lastHoverHitX: number;
     lastHoverHitY: number;
+    lastHoverHitRebuild?: number;
     cachedHoverHits: any[] | null;
     lastHoverListenerCycle: number;
     /** The client cycle the held-widget handlers last ran in. */

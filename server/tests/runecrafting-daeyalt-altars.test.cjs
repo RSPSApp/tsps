@@ -77,3 +77,21 @@ test('a pure-essence-only altar binds daeyalt essence held alone (Wiki: Daeyalt 
   assert.equal(player.getInventory().getAmount(ItemIdentifiers.COSMIC_RUNE), 4);
   assert.deepEqual(player.xp, [4 * 8 * 1.5]);
 });
+
+test('altar action hooks distinguish ordinary essence from daeyalt', () => {
+  const { ItemIdentifiers: I, ObjectIdentifiers: O } = core;
+  const player = crafter(14, [[I.DAEYALT_ESSENCE, 2], [I.PURE_ESSENCE, 3]]);
+  const api = PluginManager.createApi('RunecraftingActionTest');
+  const ordinary = [];
+  api.onCustomEvent('runecrafting:success', (event) => {
+    if (event.player === player) ordinary.push(event.ordinaryEssence);
+  });
+  api.onCustomEvent('skills:action-experience', (event) => {
+    if (event.player === player && event.skill === 'RUNECRAFTING') event.multiplier *= 1.08;
+  });
+  assert.equal(craft(player, O.ALTAR_37), true);
+  assert.equal(craft(player, O.ALTAR_37), true);
+  assert.deepEqual(ordinary, [0, 3]);
+  assert.equal(player.getInventory().getAmount(I.FIRE_RUNE), 5);
+  assert.deepEqual(player.xp, [21 * 1.08, 21 * 1.08]);
+});

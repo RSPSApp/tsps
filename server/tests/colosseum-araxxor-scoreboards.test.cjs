@@ -35,6 +35,7 @@ before(() => {
     onObjectInteraction: (name, actions) => { (hooks.objects[name] ??= []).push(actions); },
     onPlayerDeath: (handler) => hooks.deaths.push(handler),
     onCustomEvent() {}, // the boards' busy reset on close: scoreboard-busy.test.cjs
+    onObjectRoute() {},
   };
   Colosseum(api);
   Araxxor.attach(api);
@@ -196,4 +197,22 @@ test('a click on the Araxxor scoreboard finds its shape-10 copy, not the straigh
   const board = MapObjects.get(ARAXXOR_BOARD, new Location(3658, 9813, 0), null);
   assert.ok(board, 'the cache places it here twice (shapes 10 and 4)');
   assert.equal(board.getType(), 10);
+});
+
+test("Araxxor Read is taken from the board's north side, as recorded (rsprox 1075, 1076, 4068), not its masked east tile", () => {
+  const board = { getLocation: () => new Location(3658, 9813, 0) };
+  const route = (x, y) => {
+    const event = { objectId: ARAXXOR_BOARD, clickType: 1, object: board, sourceLocation: { x, y, z: 0 }, destination: null };
+    Araxxor.routeToBoard(event);
+    return event.destination && [event.destination.x, event.destination.y];
+  };
+  // North of it, within two tiles: read where they stand (1076 tick 1925: 3659,9814, no step).
+  for (const [x, y] of [[3658, 9814], [3659, 9814], [3658, 9815], [3659, 9815]]) assert.deepEqual(route(x, y), [x, y]);
+  // From the east tile (1076 tick 3000) and further east (1075): to 3659,9814.
+  assert.deepEqual(route(3660, 9813), [3659, 9814]);
+  assert.deepEqual(route(3667, 9813), [3659, 9814]);
+  assert.deepEqual(route(3650, 9820), [3658, 9814]);
+  const other = { objectId: 1, clickType: 1, object: board, sourceLocation: { x: 3660, y: 9813, z: 0 }, destination: null };
+  Araxxor.routeToBoard(other);
+  assert.equal(other.destination, null, "only this board");
 });

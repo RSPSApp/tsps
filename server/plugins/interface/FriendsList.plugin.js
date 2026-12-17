@@ -1,4 +1,4 @@
-const { FriendsChatManager, FriendsChatRank, CHAT_FILTERS_ATTRIBUTE, CLAN_CHAT_ATTRIBUTE, FRIENDS_PANEL_ATTRIBUTE } = require("./FriendsChatManager");
+const { FriendsChatManager, FriendsChatRank, CHAT_FILTERS_ATTRIBUTE, FRIENDS_PANEL_ATTRIBUTE } = require("./FriendsChatManager");
 
 let pluginApi = null;
 
@@ -61,18 +61,6 @@ function showChangedDisplayName({ player }) {
   if (player) FriendsChatManager.onDisplayNameChanged(player);
 }
 
-/**
- * OSRS has no rule against attacking someone in your chat-channel. Only bots are held back,
- * since a recruited bot shouldn't pick its owner's channel as a target.
- */
-function keepRecruitedBotsFriendly(event) {
-  if (event.allow !== null) return;
-  const { attacker, target } = event;
-  if (!attacker?.isPlayerBot?.() || !target || attacker === target) return;
-  const channel = attacker.getAttribute?.(CLAN_CHAT_ATTRIBUTE);
-  if (channel != null && channel === target.getAttribute?.(CLAN_CHAT_ATTRIBUTE)) event.allow = false;
-}
-
 const FRIENDS_LIST_GROUP = 429; // friends
 
 function restoreFriendsPanel({ player }) {
@@ -101,7 +89,6 @@ module.exports = {
     api.onCustomEvent("player:bootstrap-complete", restoreFriendsPanel);
     api.onCustomEvent("gameframe:ready", restoreFriendsPanel);
     api.onCustomEvent("gameframe:tab-mounted", restoreFriendsPanelOnMount);
-    api.onCanAttack(keepRecruitedBotsFriendly);
 
     api.onPlayerLogin(({ player }) => {
       FriendsChatManager.onLogin(player);

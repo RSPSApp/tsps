@@ -582,9 +582,15 @@ test('Prying Times crowbar, key and crate need the real materials and stages', (
   assert.ok(h.xp.some((entry) => entry.amount === 800));
 });
 
+// rsprox 3455: the grog crate is sea charting's drink crate (59283 "Pry-open") at (3013,2998).
+const pryGrogCrate = (h, extra = {}) => {
+  const event = { player: h.player, objectId: 59283, clickType: 1, option: 'Pry-open', location: { x: 3013, y: 2998, z: 0 }, handled: false, ...extra };
+  for (const fn of h.hooks.beforeObject) fn(event);
+  return event;
+};
+
 test('Prying Times does not give a second stout after the player has sampled it', () => {
   const h = makeHarness('../plugins/quests/quests/PryingTimes.Quest');
-  const O = h.core.ObjectIdentifiers;
   h.quest.setStage(h.player, 25);
   h.attrs.set('prying-times:drank-stout', true);
   h.varbits.set(19136, 1);
@@ -594,7 +600,7 @@ test('Prying Times does not give a second stout after the player has sampled it'
     location: { kind: 'at_sea', fineX: 3013 * 128, fineY: 2998 * 128 },
   }];
 
-  h.hooks.genericObjects[0]({ player: h.player, objectId: O.SEALED_CRATE });
+  pryGrogCrate(h);
 
   const line = "The crate contains a bottle of fish bladder stout, but you don't take it as you've already sampled it before.";
   assert.ok(h.boxes.includes(line));
@@ -1119,15 +1125,14 @@ test('Current Affairs recovers a lost duck and a revoked form through the real v
 
 test('Prying Times needs the boat deck at the crate and blocks when task slots are full', () => {
   const h = makeHarness('../plugins/quests/quests/PryingTimes.Quest');
-  const use = h.hooks.genericObjects[0];
   h.quest.setStage(h.player, 25);
-  use({ player: h.player, objectId: 58405 });
+  assert.equal(pryGrogCrate(h).handled, true);
   assert.match(h.messages.at(-1), /on your boat at the crate/);
 
   h.varbits.set(19136, 1);
   h.sailing.activeBoatSlot = 0;
   h.sailing.boats = [{ slot: 0, location: { kind: 'at_sea', fineX: 3013 * 128, fineY: 2998 * 128 } }];
-  use({ player: h.player, objectId: 58405 });
+  pryGrogCrate(h);
   assert.equal(h.transcripts.at(-1).variant, 'the-grog-reaching-the-sealed-crate');
 
   h.quest.setStage(h.player, 5);
@@ -1135,6 +1140,48 @@ test('Prying Times needs the boat deck at the crate and blocks when task slots a
   h.action(h.core.NpcIdentifiers.SQUAWKING_STEVE_BEANIE, 'nbTB-L');
   assert.equal(h.quest.getStage(h.player), 5, 'a full board cannot accept task 600');
   assert.match(h.messages.at(-1), /more port tasks/);
+});
+
+test('Prying Times answers the Pry-open of the real drink crate from the deck at stage 25 (#7518)', () => {
+  const h = makeHarness('../plugins/quests/quests/PryingTimes.Quest');
+  const I = h.core.ItemIdentifiers, N = h.core.NpcIdentifiers;
+  const helm = [];
+  h.hooks.custom.set('sailing:leave-helm', [(event) => helm.push(event.player)]);
+  const sounds = [];
+  const sender = h.player.getPacketSender();
+  h.player.getPacketSender = () => new Proxy(sender, {
+    get: (target, key) => key === 'sendSoundEffect' ? (id) => { sounds.push(id); return target; } : target[key],
+  });
+  h.varbits.set(19136, 1);
+  h.sailing.activeBoatSlot = 0;
+  h.sailing.boats = [{ slot: 0, location: { kind: 'at_sea', fineX: 3010 * 128, fineY: 2995 * 128 } }];
+
+  assert.equal(h.worldObjects.length, 0, 'no quest-only 58405 crate is placed over the drink crate');
+  assert.ok(!h.worldObjects.some((object) => object.getId?.() === 58405));
+
+  // Before the key test, and once the quest is done, sea charting answers it.
+  h.quest.setStage(h.player, 20);
+  h.inventory.set(I.CROWBAR, 1);
+  assert.equal(pryGrogCrate(h).handled, false);
+  assert.equal(h.transcripts.length, 0);
+
+  h.quest.setStage(h.player, 25);
+  assert.equal(pryGrogCrate(h, { location: { x: 2994, y: 3134, z: 0 } }).handled, false, 'another drink crate is charting\'s');
+  assert.equal(pryGrogCrate(h, { objectId: 58405 }).handled, false, "Steve's crate id is not the grog crate");
+  const event = pryGrogCrate(h);
+  assert.equal(event.handled, true);
+  assert.deepEqual(helm, [h.player], 'Pry-open lets go of the helm');
+  assert.equal(h.transcripts.at(-1).variant, 'the-grog-reaching-the-sealed-crate');
+
+  const take = h.action(N.DRINK_TROLL, 'Gyue8X', { kind: 'message' });
+  assert.equal(h.inventory.get(I.BOTTLE_OF_FISH_BLADDER_STOUT), 1);
+  assert.deepEqual(take.box, { items: [I.BOTTLE_OF_FISH_BLADDER_STOUT] }, 'the pry line sits beside the stout');
+  assert.deepEqual(sounds, [67]);
+  assert.deepEqual(h.action(N.DRINK_TROLL, 'XoCD16', { kind: 'message' }).box, { items: [I.BOTTLE_OF_FISH_BLADDER_STOUT] });
+  assert.deepEqual(h.action(N.DRINK_TROLL, 'e8ZLus', { kind: 'message' }).box, { items: [I.BOTTLE_OF_FISH_BLADDER_STOUT] });
+
+  h.quest.setStage(h.player, 35);
+  assert.equal(pryGrogCrate(h).handled, false, 'after the quest it is an ordinary drink crate');
 });
 
 test('Prying Times start gate requires both quests, both skills and an open task slot', () => {

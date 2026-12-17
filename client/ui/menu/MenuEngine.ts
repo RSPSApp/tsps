@@ -28,8 +28,10 @@ export type SimpleMenuEntry = {
     shiftClick?: boolean; // Whether this entry can be executed via shift-click (bypasses menu)
     forceLeftClick?: boolean; // Forces left-click execution even when the menu would open
     subEntries?: SimpleMenuEntry[]; // Nested submenu entries (rendered as a child menu)
-    swapPinned?: boolean; // A plugin's chosen left-click (a shift-click swap); after Cast/Use
+    subOp?: number; // a loc sub-menu row's own 1-based cache sub-op (a fairy ring favourite's slot)
+    swapPinned?: boolean; // A swap's chosen left-click on the top row (a shift-click swap, an object's 5th op); after Cast/Use
     opSubIndex?: number; // 1-based submenu row of a widget op; a pinned row's left-click sends it
+    opIndex?: number; // a widget entry's op (1-10); an inventory item's ops are INVENTORY_OBJ_OP_WIDGET_OPS
 };
 
 export type MenuClickContext = {
@@ -407,6 +409,9 @@ export function chooseDefaultMenuEntry(
     if (first && !first.action) first.action = inferMenuAction(first.option);
     return first;
 }
+
+/** The inventory widget op (1-based) of each item op 1-5; widget op 5 is Use. */
+export const INVENTORY_OBJ_OP_WIDGET_OPS: readonly number[] = [2, 3, 4, 6, 7];
 
 /**
  * Get the shift-click action index for an item based on ObjType configuration.

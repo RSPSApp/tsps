@@ -88,7 +88,7 @@ let kit;
 
 function build(coreApi) {
   const I = coreApi.ItemIdentifiers;
-  kit = [[I.BUTTERFLY_NET, 1], [I.IMPLING_JAR, 7], [I.IMPLING_SCROLL, 1]];
+  kit = [[I.INSECT_NET, 1], [I.IMPLING_JAR, 7], [I.IMPLING_SCROLL, 1]];
   jarIds = [I.BABY_IMPLING_JAR, I.YOUNG_IMPLING_JAR, I.GOURMET_IMPLING_JAR, I.EARTH_IMPLING_JAR,
     I.ESSENCE_IMPLING_JAR, I.ECLECTIC_IMPLING_JAR, I.NATURE_IMPLING_JAR, I.MAGPIE_IMPLING_JAR,
     I.NINJA_IMPLING_JAR, I.DRAGON_IMPLING_JAR, I.LUCKY_IMPLING_JAR, I.CRYSTAL_IMPLING_JAR];
@@ -105,7 +105,7 @@ function build(coreApi) {
     },
     net: {
       pay: [[I.GOURMET_IMPLING_JAR, 3], [I.EARTH_IMPLING_JAR, 2], [I.ESSENCE_IMPLING_JAR, 1]],
-      give: [I.MAGIC_BUTTERFLY_NET, 1],
+      give: [I.MAGIC_INSECT_NET, 1],
       message: "Elnock takes the impling jars and gives you a magic butterfly net.",
     },
     generator: {

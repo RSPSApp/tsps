@@ -20,6 +20,21 @@ Status legend: **done**, **in progress**, **planned**.
 
 ## Architecture
 
+### Bridge-linked floors and roof removal
+
+Roof removal uses the player's native logical plane in both backends, including a spectator
+camera's target plane. It does not infer that plane from bridge-promoted height sampling:
+scene building has already linked every upper tile in a bridge column down one plane.
+This keeps the upper floor at Sunset Coast (`1512, 2986`, plane 1) eligible for drawing.
+The native transparent terrain overlay remains unchanged; existing floor meshes supply the
+surface. `Hide roofs` still removes geometry above the player's logical plane.
+
+`client/tests/webgpu-roof-on-deck.test.ts` exercises the installed cache's bridge scene,
+emitted upper-floor mesh, actual height lookup and both roof producers. It also covers
+native planes 0–3, non-bridge columns, spectator targets and the existing boat-deck control.
+This is the floor slice of [#7460](https://github.com/RSPSApp/tsps/issues/7460); it does not
+establish that the separately reported Pacts-menu hover behavior is resolved.
+
 ```
 Renderer                     frame scheduler (unchanged)
   └─ GameRenderer<T>         game shell: MapManager, input, cache, streaming policy

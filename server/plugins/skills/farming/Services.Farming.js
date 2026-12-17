@@ -1011,7 +1011,6 @@ function settingClicked(request) {
  * protection confirmation setting once.
  */
 function settingsLogin({ player }) {
-    if (player.isPlayerBot?.() === true) return;
     const farm = Patches.farmFor(player);
     if (farm.barbarian?.autoSmash) player.getPacketSender().sendVarbit(AUTO_SMASH_POTS_VARBIT, 1);
     if (farm.gardenerNoAsk !== undefined) {

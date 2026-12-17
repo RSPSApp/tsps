@@ -1,8 +1,8 @@
-import { SoundEffect } from "../../../../rs/audio/legacy/SoundEffect";
+import { decodeSoundEffect, type SoundEffectSource } from "../../../../rs/audio/SoundEffectLoader";
 import { CacheSystem } from "../../../../rs/cache/CacheSystem";
 import { IndexType } from "../../../../rs/cache/IndexType";
 import { retryOnMissingGroup } from "../../../../rs/cache/js5/retryOnMissingGroup";
-import { ByteBuffer } from "../../../../rs/io/ByteBuffer";
+import { audioDecoder } from "../../AudioDecoder";
 import { RawSoundData, loadVorbisSample } from "../../VorbisWasm";
 
 /**
@@ -32,7 +32,14 @@ export class SoundCache {
         const file = await retryOnMissingGroup(() => index.getFile(groupId, fileId));
         if (!file) return null;
         try {
-            const raw = SoundEffect.decode(new ByteBuffer(file.data)).toRawSound();
+            const { data } = file;
+            const source: SoundEffectSource = {
+                kind: "synth",
+                data: new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+            };
+            const raw = audioDecoder.available
+                ? await audioDecoder.decodeEffect(source, false)
+                : decodeSoundEffect(source, false);
             return { ...raw, looped: false };
         } catch (err) {
             console.warn("[SoundCache] failed to decode sound effect", groupId, fileId, err);

@@ -464,7 +464,44 @@ function handleStartHook({ player, npcId, hook }) {
   giveLetter(player, items().UNSTAMPED_LETTER);
 }
 
+/** Look-at opens the cache's own certificate page, one interface a level. */
+const CERTIFICATE_PAGES = new Map([
+  ["LEVEL_1_CERTIFICATE", "qip_digsite_cert_lv1"],
+  ["LEVEL_2_CERTIFICATE", "qip_digsite_cert_lv2"],
+  ["LEVEL_3_CERTIFICATE", "qip_digsite_cert_lv3"],
+]);
+
+const CERTIFICATE_NAME_LINE = 5;
+
+function lookAtCertificate({ player, itemId }) {
+  const name = [...CERTIFICATE_PAGES.keys()].find((key) => items()[key] === itemId);
+  if (!name) return false;
+  const page = S.shared.core.CacheDefinitions.getInterfaceId(CERTIFICATE_PAGES.get(name));
+  // The page's own "<name>" line is the holder's.
+  player.getPacketSender().sendString(player.getDisplayName(), (page << 16) | CERTIFICATE_NAME_LINE).sendInterface(page);
+  return true;
+}
+
+/** Wiki (Signpost (Digsite)): each plot's post says which certificate it needs. */
+const SIGNPOSTS = new Map([
+  ["SIGNPOST_13", "This site is for training purposes only."],
+  ["SIGNPOST_14", "Level 1 digs only."],
+  ["SIGNPOST_15", "Level 2 digs only."],
+  ["SIGNPOST_16", "Level 3 digs only."],
+  ["SIGNPOST_17", "Private dig."],
+]);
+
+function readSignpost({ player, objectId }) {
+  const { ObjectIdentifiers } = S.shared.core;
+  const text = [...SIGNPOSTS].find(([name]) => ObjectIdentifiers[name] === objectId)?.[1];
+  if (!text) return false;
+  player.sendMessage(text);
+  return true;
+}
+
 function attach(api) {
+  for (const level of [1, 2, 3]) api.onItemAction(`Level ${level} certificate`, { "Look-at": lookAtCertificate });
+  api.onObjectInteraction("Signpost", { Read: readSignpost });
   for (const student of STUDENTS.values()) api.persistAttribute(student.attribute, 0);
   for (const attribute of Object.values(S.LEARNT_ATTRIBUTES)) api.persistAttribute(attribute, 0);
   api.persistAttribute(S.STAMPED_ATTRIBUTE, false);

@@ -176,17 +176,49 @@ test("by hand on the upper floor: its monk attacks whatever is worn", () => {
   assert.equal(pickups.length, 0);
 });
 
-test("by hand in the Wilderness: never taken, and nothing else happens", () => {
-  for (const [tile, id] of [[CHURCH, WINE], [DUNGEON, DISPLAY_WINE]]) {
-    reset();
-    const p = player();
-    const event = { player: p, groundItem: wine(...tile, id), handled: false };
-    handlers.get("pickup")(event);
-    assert.equal(event.handled, true);
-    assert.deepEqual(p.messages, []);
+test("by hand at the Wilderness church: punished like a grab, and the wine stays", () => {
+  reset();
+  const p = player();
+  const groundItem = wine(...CHURCH);
+  const event = { player: p, groundItem, handled: false };
+  handlers.get("pickup")(event);
+  assert.equal(event.handled, true, "the generic take never runs");
+  assert.deepEqual(p.messages, ["STOP STEALING MY WINE! GAH!"]);
+  assert.deepEqual(p.graphics, [78]);
+  assert.deepEqual(p.sounds, [229]);
+  assert.equal(p.current.attack, 94, "drained on the take");
+  assert.deepEqual(p.hits, [], "the hit waits for the next tick");
+  runTicks();
+  assert.deepEqual(p.hits, [5]);
+  assert.equal(pickups.length, 0, "the wine is not taken");
+  // Every click is punished again: live's repeat Takes each draw the flame and a hit.
+  handlers.get("pickup")({ player: p, groundItem, handled: false });
+  assert.equal(p.messages.length, 2);
+  runTicks();
+  assert.deepEqual(p.hits, [5, 5]);
+  assert.equal(pickups.length, 0);
+});
+
+test("the hit follows current Hitpoints, not the level", () => {
+  reset();
+  // rsprox captures, local 1001999: Hitpoints level 52 is hit 3 at 40 left, 2 at 37 and 1 at 19.
+  for (const [left, hit] of [[40, 3], [37, 2], [19, 1]]) {
+    const p = player({ hitpoints: 52, levels: { hitpoints: left } });
+    handlers.get("pickup")({ player: p, groundItem: wine(...CHURCH), handled: false });
     runTicks();
-    assert.equal(pickups.length, 0);
+    assert.deepEqual(p.hits, [hit], `${left} of 52 Hitpoints`);
   }
+});
+
+test("by hand in the Deep Wilderness Dungeon: never taken, and nothing else happens", () => {
+  reset();
+  const p = player();
+  const event = { player: p, groundItem: wine(...DUNGEON, DISPLAY_WINE), handled: false };
+  handlers.get("pickup")(event);
+  assert.equal(event.handled, true);
+  assert.deepEqual(p.messages, []);
+  runTicks();
+  assert.equal(pickups.length, 0);
 });
 
 test("other ground items and dropped wine are left alone", () => {

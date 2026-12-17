@@ -1416,11 +1416,10 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     }
     if (objectId === CANDLES_ID && option === "Investigate") {
       event.handled = true;
-      if (hasItem(player, MYSTERIOUS_NOTE_LEMON_ITEM)) {
-        heatLemonNote(player);
-      } else {
-        player.sendMessage("A candle burns on the table.");
-      }
+      // Wiki (Candles): Investigate burns, whatever is carried; the note must be used on them.
+      player.forceChat("Ow!");
+      player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(2, api.core.HitMask.RED)]);
+      player.sendMessage("You deduce that the candles are hot.");
       return;
     }
     if ((objectId === JUNGLE_GRASS_ID || objectId === JUNGLE_GRASS_MULTI_ID) && option === "Investigate") {
@@ -1727,7 +1726,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   function heatLemonNote(player) {
     player.getInventory().deleteNumber(MYSTERIOUS_NOTE_LEMON_ITEM, 1);
     addItem(player, MYSTERIOUS_NOTE_HEATED_ITEM);
-    player.sendMessage("You hold the note over the candle; hidden writing starts to brown.");
+    player.sendMessage("You carefully heat the paper over the heat from a candle.");
   }
 
   function handleItemOnNpc(event) {

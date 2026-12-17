@@ -122,7 +122,7 @@ function valid(player, session) {
 
 function openMenu(event, type) {
   const { player, item, slot, itemId } = event;
-  if (!alive(player) || player.isPlayerBot() || !plain(item) || player.getInventory().getItems()[slot] !== item) return;
+  if (!alive(player) || !plain(item) || player.getInventory().getItems()[slot] !== item) return;
   const ids = ui(), session = { type, item, slot, source: itemId, selected: null };
   sessions.delete(player);
   const sender = player.getPacketSender();

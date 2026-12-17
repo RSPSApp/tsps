@@ -582,23 +582,67 @@
     color: var(--rl-text);
 }
 
+/* QuestHelperPanel's title: "Quest Helper" in white, in the plain default font, with the settings cog. */
 .rl-qh-title,
 .rl-qh-quest-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 6px;
-    font-family: var(--rl-font-bold);
+    font-family: var(--rl-font);
 }
 
-.rl-qh-quest-header h3 {
-    margin: 4px 0;
+/* QuestOverviewPanel's actionsContainer: the quest name in white on DARKER_GRAY, 30 tall, inset 5 5 5 10,
+   with the close button on the right. */
+.rl-qh-quest-header {
+    box-sizing: border-box;
+    height: 30px;
+    padding: 5px 5px 5px 10px;
+    background: var(--rl-darker-gray);
 }
 
-.rl-qh-status {
+.rl-sidebar-panel .rl-qh-quest-header h3 {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     margin: 0;
-    font-family: var(--rl-font-small);
-    color: #e4c27a;
+    font-family: inherit;
+    font-size: inherit;
+    color: #fff;
+}
+
+/* The cog: DARK_GRAY_HOVER under the mouse, LIGHT_GRAY while the settings view is open. */
+.rl-qh-icon-button.rl-qh-settings[aria-pressed="true"] {
+    background: var(--rl-light-gray);
+}
+
+.rl-qh-icon-button.rl-qh-settings:hover {
+    background: var(--rl-dark-gray-hover);
+}
+
+/* questListMessage: grey text under the search bar while there is nothing to list. */
+.rl-sidebar-panel .rl-qh-message {
+    margin: 0;
+    color: #808080;
+}
+
+/* Spacing between QuestHelperPanel's parts (the panel itself puts 4px between them): titlePanel and
+   searchQuestsPanel are each inset 10, so 20 between the title and the search bar and 16 down to the quest,
+   whose QuestOverviewPanel is inset 6, 4 wider each side than the search bar. */
+.rl-qh-title {
+    margin-bottom: 16px;
+}
+
+.rl-qh-search-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 12px;
+}
+
+.rl-qh-overview {
+    margin: 0 -4px;
 }
 
 .rl-qh-icon-button {
@@ -607,6 +651,11 @@
     border: none;
     background: transparent;
     cursor: pointer;
+}
+
+.rl-qh-quest-header .rl-qh-icon-button {
+    flex: 0 0 auto;
+    padding: 3px;
 }
 
 .rl-qh-icon-button:hover,
@@ -628,159 +677,258 @@
     background: var(--rl-hover);
 }
 
-.rl-qh-button-active {
-    border-color: var(--rl-orange);
-    color: var(--rl-orange);
-}
-
 .rl-qh-search {
     flex: 0 0 auto;
 }
 
+/* filterStackPanel: an 8px strut, the three dropdown rows, then the skill filter; 10 below the lot. */
 .rl-qh-filters {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    padding-top: 8px;
+    margin-bottom: 10px;
 }
 
+/* makeDropdownPanel: DROPDOWN_HEIGHT 26 including the 6px bottom border. */
+/* makeDropdownPanel: label (a JTextArea, so top-aligned) on the left, the combo box at its
+   preferred width on the right; DROPDOWN_HEIGHT 26 = the 20px box + BORDER_OFFSET 6 below. */
 .rl-qh-dropdown {
-    flex-direction: row;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    height: 20px;
+    margin-bottom: 6px;
+    color: #fff;
+}
+
+/* FlatLaf JComboBox under RuneLiteLAF: DARKER_GRAY, 1px Component.borderColor, ComboBox.padding
+   2/6, a chevron in ComboBox.buttonArrowColor (lighter on hover). */
+.rl-qh-combo {
+    position: relative;
+    display: grid;
+}
+
+.rl-qh-combo > button,
+.rl-qh-combo-sizer {
+    grid-area: 1 / 1;
+    box-sizing: border-box;
+    padding: 0 22px 0 6px;
+    font-family: var(--rl-font);
+    font-size: inherit;
+}
+
+.rl-qh-combo-sizer {
+    border: 1px solid transparent;
+    display: flex;
+    flex-direction: column;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    white-space: nowrap;
+}
+
+.rl-qh-combo > button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 20px;
+    margin: 0;
+    border: 1px solid #171717;
+    background: #1e1e1e;
+    color: #fff;
+    text-align: left;
+    white-space: nowrap;
+    cursor: default;
+}
+
+.rl-qh-combo-arrow {
+    position: absolute;
+    right: 7px;
+    top: 7px;
+    color: #a4a4a4;
+}
+
+.rl-qh-combo > button:hover .rl-qh-combo-arrow {
+    color: #bebebe;
+}
+
+/* The combo popup: below the box, at least as wide, PopupMenu.borderColor 1px, rows 20px with
+   the box's padding; DropdownRenderer: white on DARK_GRAY, the selection LIGHT_GRAY on the list
+   background (DARKER_GRAY). Up to ComboBox.maximumRowCount (15) rows. */
+.rl-qh-combo-popup {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 20;
+    min-width: 100%;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid #4d4d4d;
+    background: #282828;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+    max-height: 302px;
+    overflow-y: auto;
+}
+
+.rl-qh-combo-popup li {
+    height: 20px;
+    line-height: 20px;
+    padding: 0 6px;
+    white-space: nowrap;
+    color: #fff;
+    background: #282828;
+    cursor: default;
+}
+
+.rl-qh-combo-popup li[aria-selected="true"] {
+    color: #a5a5a5;
+    background: #1e1e1e;
+}
+
+.rl-qh-skill-bar {
+    display: flex;
     align-items: center;
     justify-content: space-between;
+    width: 100%;
+    padding: 2px 4px 2px 0;
+    border: none;
+    background: transparent;
+    color: #fff;
+    font-family: var(--rl-font);
+    text-align: left;
+    cursor: pointer;
 }
 
-.rl-qh-dropdown select {
-    width: 140px;
-}
-
+/* SkillFilterPanel: inset 10, 6 per row, 7 apart. */
 .rl-qh-skills {
     display: grid;
     grid-template-columns: repeat(6, 1fr);
-    gap: 2px;
+    gap: 7px;
+    padding: 10px;
 }
 
+/* SkillIconButton: 5/10 padding, DARKER_GRAY, Color.RED.darker() once filtered, .brighter() on hover. */
 .rl-qh-skill {
     display: flex;
     justify-content: center;
-    padding: 3px 0;
+    padding: 5px 0;
     border: none;
     background: var(--rl-darker-gray);
     cursor: pointer;
+}
+
+.rl-qh-skill:hover {
+    background: #2a2a2a;
+}
+
+.rl-qh-skill-off {
+    background: #b20000;
+}
+
+.rl-qh-skill-off:hover {
+    background: #fe0000;
 }
 
 .rl-qh-skill img {
     image-rendering: pixelated;
 }
 
-/* SkillIconButton: a filtered-out skill is dimmed. */
-.rl-qh-skill-off img {
-    opacity: 0.3;
+/* questListPanel: inset 8 at the top, 5 between rows. */
+.rl-qh-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding-top: 8px;
 }
 
+/* QuestSelectPanel(text): a 30px DARKER_GRAY header. */
 .rl-qh-section-title {
-    margin: 6px 0 2px;
-    padding: 4px 6px;
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    height: 30px;
     background: var(--rl-darker-gray);
-    font-family: var(--rl-font-bold);
+    color: #fff;
 }
 
-/* QuestSelectPanel: the name in its state colour beside the start button. */
+/* QuestSelectPanel: a 20px row, the name in its state colour, the start button at the end. */
 .rl-qh-quest {
-    display: grid;
-    grid-template-columns: 1fr auto;
+    display: flex;
     align-items: center;
-    gap: 0 6px;
-    width: 100%;
-    margin-bottom: 2px;
-    padding: 4px 6px;
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--rl-text);
-    font-family: var(--rl-font);
-    text-align: left;
+    flex: 0 0 auto;
+    gap: 3px;
+    height: 20px;
+}
+
+.rl-qh-quest-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.rl-qh-start {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 27px;
+    height: 20px;
+    padding: 0;
+    border: 1px solid var(--rl-medium-gray);
+    background: var(--rl-darker-gray);
     cursor: pointer;
 }
 
-.rl-qh-quest:hover {
-    background: var(--rl-darker-gray);
-}
-
-.rl-qh-quest[aria-pressed="true"] {
-    border-color: var(--rl-orange);
-}
-
-.rl-qh-quest-detail {
-    grid-column: 1 / -1;
-    color: var(--rl-light-gray);
+.rl-qh-start:hover {
+    background: var(--rl-dark-gray-hover);
 }
 
 .rl-qh-warn {
     color: #edb86d;
 }
 
-.rl-qh-accent {
-    color: #e4c27a;
-}
-
 .rl-qh-wrap {
     overflow-wrap: anywhere;
 }
 
-.rl-qh-complete {
-    font-family: var(--rl-font-bold);
-    color: #8ade8a;
+/* QuestStepPanel: 5px above each section; the header is DARKER_GRAY.darker() with white bold
+   text (7 7 3 7 inset), BRAND_ORANGE with black text while current. applyDimmer darkens the
+   header text of a collapsed section. The body is DARKER_GRAY, 10px 5px inset. */
+.rl-qh-section {
+    margin-top: 5px;
 }
 
-.rl-qh-direction {
-    padding: 8px;
-    border: 1px solid #6d704b;
-}
-
-.rl-qh-direction-arrow {
-    display: inline-block;
-    font-size: 24px;
-    color: #00ffff;
-}
-
-.rl-qh-current {
-    padding: 6px;
-    background: var(--rl-darker-gray);
-}
-
-.rl-qh-step-text {
-    white-space: pre-line;
-    line-height: 1.4;
-}
-
-.rl-qh-collapsible {
-    background: var(--rl-darker-gray);
-}
-
-.rl-qh-collapsible-header {
+.rl-qh-section-header {
     display: flex;
     align-items: center;
     background: #151515;
 }
 
-.rl-qh-collapsible-toggle {
+.rl-sidebar-panel .rl-qh-section-toggle {
     flex: 1 1 auto;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 7px;
+    padding: 7px 7px 3px;
     border: none;
     background: transparent;
-    color: var(--rl-text);
+    color: #fff;
     font-family: var(--rl-font-bold);
+    font-size: var(--rl-font-size);
     text-align: left;
     cursor: pointer;
 }
 
-.rl-qh-active > .rl-qh-collapsible-header {
+.rl-qh-collapsed > .rl-qh-section-header .rl-qh-section-toggle {
+    color: #b2b2b2;
+}
+
+.rl-qh-active > .rl-qh-section-header {
     background: var(--rl-orange);
 }
 
-.rl-qh-active > .rl-qh-collapsible-header .rl-qh-collapsible-toggle {
+.rl-qh-active > .rl-qh-section-header .rl-qh-section-toggle {
     color: #000;
 }
 
@@ -789,67 +937,119 @@
     accent-color: var(--rl-orange);
 }
 
-.rl-qh-collapsible-body {
-    padding: 6px 7px;
+.rl-qh-section-body {
+    padding: 10px 5px;
+    background: var(--rl-darker-gray);
 }
 
-.rl-qh-collapsible-body h4 {
-    margin: 6px 0 2px;
-}
-
-.rl-qh-reqs,
-.rl-qh-plain {
+.rl-qh-reqs {
     margin: 0 0 6px;
     padding-left: 0;
     list-style: none;
 }
 
-.rl-qh-check {
-    display: inline-block;
-    width: 14px;
+/* QuestOverviewPanel's intro panel: DARKER_GRAY under a 5px DARK_GRAY top border, 5px inset. */
+.rl-qh-intro {
+    padding: 5px;
+    border-top: 5px solid var(--rl-dark-gray);
+    background: var(--rl-darker-gray);
 }
 
-.rl-qh-none {
-    color: var(--rl-light-gray);
+/* QuestRequirementsPanel: a white header (5px inset) over a DARK_GRAY list box, 10px apart. */
+.rl-qh-group {
+    margin-bottom: 10px;
 }
 
-.rl-qh-note {
-    color: var(--rl-light-gray);
+/* Plain like a list line, not the panel's bold heading font. */
+.rl-sidebar-panel .rl-qh-group-header {
+    margin: 0;
+    padding: 5px;
+    color: #fff;
+    font-family: inherit;
+    font-size: inherit;
 }
 
-.rl-qh-link {
-    color: var(--rl-text);
+.rl-qh-group-list {
+    padding: 5px;
+    background: var(--rl-dark-gray);
 }
 
-.rl-qh-link:hover {
+.rl-qh-group-list > .rl-qh-reqs,
+.rl-qh-group-list > p {
+    margin: 0;
+}
+
+/* Read out to a screen reader, never drawn. */
+.rl-qh-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.rl-qh-text {
+    white-space: pre-line;
+}
+
+/* createGenericGroup (Enemies, Notes, External Resources) pads its list 10px top and bottom. */
+.rl-qh-group-generic > .rl-qh-group-list {
+    padding: 10px 5px;
+}
+
+/* The wiki button: DARK_GRAY, at the right edge (BorderLayout.EAST), cyan and underlined on hover. */
+.rl-qh-group-list > .rl-qh-wiki {
+    display: block;
+    width: fit-content;
+    margin-left: auto;
+    padding: 2px 4px;
+    color: #fff;
+    background: var(--rl-dark-gray);
+    text-decoration: none;
+}
+
+.rl-qh-group-list > .rl-qh-wiki:hover {
     color: #00b3b3;
     text-decoration: underline;
 }
 
-/* A requirement that links to its item sources keeps the met/not-met colour its row sets, and stays
-   underlined so the link can be seen without hovering for it. */
+.rl-qh-none {
+    color: #808080;
+}
+
+.rl-qh-note {
+    color: #808080;
+}
+
+/* A requirement that links to its item sources keeps the met/not-met colour its row sets. Like
+   QuestRequirementsPanel's labels it is only underlined while the mouse is over it. */
 .rl-qh-req-link,
 .rl-qh-req-link:visited {
     color: inherit;
-    text-decoration: underline;
-    text-underline-offset: 2px;
+    text-decoration: none;
 }
 
-.rl-qh-req-link:hover {
+.rl-qh-req-link:hover,
+.rl-qh-req-link:focus-visible {
     color: inherit;
-    text-decoration-thickness: 2px;
+    text-decoration: underline;
 }
 
-/* QuestStepPanel: steps LIGHT_GRAY, the current one BRAND_ORANGE, faded ones DARK_GRAY. */
+/* QuestStepPanel's step rows: plain text panes, LIGHT_GRAY, between 1px DARK_GRAY.brighter()
+   lines, inset 5 5 10 0. The current one is BRAND_ORANGE, faded ones DARK_GRAY. */
 .rl-qh-steps {
     margin: 0;
-    padding-left: 18px;
+    padding: 0;
+    list-style: none;
     color: #c0c0c0;
     white-space: pre-line;
 }
 
 .rl-qh-steps li {
-    margin-bottom: 6px;
+    padding: 5px 0 10px 5px;
+    border-top: 1px solid #393939;
+    border-bottom: 1px solid #393939;
 }
 
 .rl-qh-step-active {
@@ -860,16 +1060,144 @@
     color: #404040;
 }
 
+/* AssistLevelPanel: white titles, text inset 10, 200x50 buttons, BRAND_ORANGE on the level in use and
+   DARKER_GRAY on the others; the three levels 5 apart. */
 .rl-qh-assist {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 6px;
+    gap: 5px;
+}
+
+.rl-qh-assist p {
+    margin: 0;
+}
+
+.rl-qh-assist-title {
+    color: #fff;
+    padding: 0 0 3px 10px;
+}
+
+.rl-qh-assist-level {
+    display: flex;
+    flex-direction: column;
+}
+
+.rl-qh-assist-name {
+    padding: 10px 0 0 10px;
+    color: #fff;
+}
+
+.rl-qh-assist-text {
+    padding: 10px;
+}
+
+.rl-sidebar-panel .rl-qh-assist-button {
+    align-self: center;
+    width: 200px;
+    height: 50px;
+    margin: 5px 0;
+    border: none;
     background: var(--rl-darker-gray);
+    color: #fff;
+    font-family: var(--rl-font);
+    font-size: var(--rl-font-size);
+    cursor: pointer;
+}
+
+.rl-sidebar-panel .rl-qh-assist-button-active {
+    background: var(--rl-orange);
 }
 
 /* The search field's magnifier, as RuneLite's IconTextField draws it. */
 .rl-qh-search img {
     flex: 0 0 auto;
     image-rendering: pixelated;
+}
+
+/* Loot Tracker (RuneLite's LootTrackerPanel): toolbar, summary, collapsible boxes of 5-wide item grids. */
+.rl-loot-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    background: var(--rl-darker-gray);
+}
+
+.rl-loot-action {
+    width: 30px;
+    height: 22px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: 1px solid transparent;
+    cursor: pointer;
+}
+
+.rl-loot-action:hover,
+.rl-loot-action:focus-visible {
+    border-color: #5a5a5a;
+    outline: none;
+}
+
+.rl-loot-action img {
+    image-rendering: pixelated;
+}
+
+/* RuneLite's faded toggle images (ImageUtil.alphaOffset): the view not chosen is dim. */
+.rl-loot-action.off img {
+    opacity: 0.3;
+}
+
+.rl-loot-action.off:hover img {
+    opacity: 0.6;
+}
+
+.rl-loot-header {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 24px;
+    padding: 0 7px;
+    background: #151515; /* DARKER_GRAY.darker() */
+    cursor: pointer;
+    font-family: var(--rl-font-small);
+}
+
+.rl-loot-header:hover {
+    background: var(--rl-darker-gray);
+}
+
+.rl-loot-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 1px;
+    padding-top: 1px;
+    background: var(--rl-dark-gray);
+}
+
+.rl-loot-cell {
+    height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--rl-darker-gray);
+    overflow: hidden;
+}
+
+.rl-loot-cell img {
+    width: 36px;
+    height: 32px;
+    image-rendering: pixelated;
+}
+
+.rl-loot-cell-fallback {
+    max-width: 100%;
+    overflow: hidden;
+    color: #ffff00;
+    font-family: var(--rl-font-small);
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }

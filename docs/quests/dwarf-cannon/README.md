@@ -120,9 +120,9 @@ if the talk is abandoned before he runs off; the crate also works at varp 0 = 4 
 
 Newest first.
 
-- **open** The Catherby agility shortcut Rocks (62423, 2867,3428, 68 Agility) do nothing on
-  Climb: the loc has no handler, but the travel data lists it, so `travel_to` between Lawgof and
-  Nulodion stalls there. Not quest code; the 2026-12-06 run used a Falador teleport tablet to get past.
+- **resolved (#7705)** The Catherby agility shortcut Rocks (62423, 2867,3428, 68 Agility) did nothing on
+  Climb: the loc had no handler, but the travel data lists it, so `travel_to` between Lawgof and
+  Nulodion stalled there. Not quest code; the 2026-12-06 run used a Falador teleport tablet to get past.
 - **fixed** #1963: the X on the cannon repair interface (IF1 409, component 11, buttonType 3)
   did not close it. The client now closes the modal on an IF1 buttonType 3 click
   (`handleWidgetActionCloseButton`).

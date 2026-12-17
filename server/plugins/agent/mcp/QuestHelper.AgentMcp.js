@@ -13,6 +13,15 @@ module.exports = function registerQuestHelperTools(ctx) {
     return instance;
   };
 
+  const locSize = (id) => {
+    try {
+      const def = ObjectDefinition.forId(id);
+      return def ? [def.getSizeX(), def.getSizeY()] : [1, 1];
+    } catch {
+      return [1, 1];
+    }
+  };
+
   const inCache = (kind, id) => {
     try {
       if (kind === "npc") return !!NpcDefinition.forId(id);
@@ -110,7 +119,7 @@ module.exports = function registerQuestHelperTools(ctx) {
         geItems: step.geItems,
         inventoryHighlights: step.inventoryHighlights,
       },
-      targets: resolveTargets(step?.targets, snapshot, inCache),
+      targets: resolveTargets(step?.targets, snapshot, inCache, locSize),
       section,
       sections: sectionIndex(result.sections),
       pluginMessages: result.pluginMessages ?? [],

@@ -2,7 +2,8 @@ import { strict as assert } from "node:assert";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QuestHelperSession } from "../game/plugins/questhelper/QuestHelperSession";
-import { QuestHelperPanel } from "../game/plugins/questhelper/QuestHelperPanel";
+import { QuestHelperPanel, defaultSettings, enumLabel } from "../game/plugins/questhelper/QuestHelperPanel";
+import { FILTER_SKILLS } from "../game/plugins/questhelper/QuestHelperOrdering";
 
 const quests: any[] = [
     {questKey:"learning_the_ropes",name:"Tutorial Island",supported:true,status:"IN_PROGRESS"},
@@ -27,17 +28,23 @@ assert.equal(session.getState().selected,"cooks_assistant","manual selection is 
 const state:any={selected:"",status:"Choose a quest.",catalog:{quests,sourceCommit:"abc"},result:null};
 const plugin:any={getState:()=>state,subscribe:()=>()=>{},selectQuest(){},retry(){}};
 let html=renderToStaticMarkup(createElement(QuestHelperPanel,{plugin}));
-assert.match(html,/Recommended next/);
-assert.match(html,/Continue guide/);
-assert.match(html,/Finish Tutorial Island/);
+// QuestHelperPanel's list: no recommendations, only QuestSelectPanel rows (name + start button) under section headers.
+assert.ok(!/Recommended|Continue guide|Start guide/.test(html),"RuneLite has no recommended section");
+assert.match(html,/aria-label="Start Tutorial Island"/);
+assert.ok(!/Requirements met|Complete<|rl-qh-quest-detail/.test(html),"rows carry no detail text");
+assert.match(html,/class="rl-qh-section-title">Quests</);
+const full:any={...plugin,getConfig:()=>({...defaultSettings(),showCompletedQuests:true}),setConfig(){},filteredSkills:()=>new Set(["Cooking"]),setSkillFiltered(){}};
+html=renderToStaticMarkup(createElement(QuestHelperPanel,{plugin:full}));
+const at=(text:string)=>{const k=html.indexOf(text);assert.ok(k>=0,text);return k;};
+assert.ok(at(">Filters<")<at(">Difficulty<")&&at(">Difficulty<")<at(">Ordering<")&&at(">Ordering<")<at(">Skill filtering<")&&at(">Skill filtering<")<at('aria-label="Search quests"'),"filters sit above the search bar, as allDropdownSections does");
+for(const label of ["Show All","Show Meets Reqs","Free To Play","Player Made Quests","Achievement Diary","Grandmaster","A To Z","Optimal Ironman","Quest Points Asc"])at(`>${label}</span>`);
+assert.ok(!html.includes('type="checkbox"'),"Show completed quests is config only");
+assert.match(html,/quest_helper_collapsed\.png/);
+assert.ok(!html.includes('aria-label="Skill filters"'),"the skill grid starts collapsed");
+assert.match(html,/style="color:#[0-9a-f]{6}">Sheep Shearer/,"a finished quest is drawn in the pass colour");
+assert.equal(enumLabel("SHOW_MEETS_REQS"),"Show Meets Reqs");
+assert.deepEqual([...FILTER_SKILLS],["Attack","Defence","Strength","Hitpoints","Ranged","Prayer","Magic","Cooking","Woodcutting","Fletching","Fishing","Firemaking","Crafting","Smithing","Mining","Herblore","Agility","Thieving","Slayer","Farming","Runecraft","Hunter","Construction","Sailing"],"Skill.values() order");
 state.catalog.quests=quests.map(q=>q.questKey==="learning_the_ropes"?{...q,status:"FINISHED"}:q);
-html=renderToStaticMarkup(createElement(QuestHelperPanel,{plugin}));
-const recommendations=html.split('aria-label="Recommended quests"')[1]?.split('</section>')[0]??"";
-assert.match(recommendations,/Existing adventure/);
-assert.match(recommendations,/Start guide/);
-assert.match(recommendations,/Rune Mysteries/);
-assert.ok(!recommendations.includes("Sheep Shearer"),"completed starter is excluded");
-assert.ok(!recommendations.includes("Tutorial Island"),"completed tutorial is excluded");
 const completedMessages:any[]=[];
 const completed=new QuestHelperSession(data=>completedMessages.push(data),()=>"finished-session");
 completed.select("cooks_assistant");completed.update("Experienced");
@@ -50,4 +57,4 @@ const freshMessages:any[]=[];
 const fresh=new QuestHelperSession(data=>freshMessages.push(data),()=>"fresh-session");
 fresh.update("AfterTutorial");fresh.acceptCatalog({protocol:1,session:"fresh-session",sourceCommit:"abc",quests:state.catalog.quests,diagnostics:[]});
 assert.equal(fresh.getState().selected,"","completed tutorial is never automatically restarted");
-console.log("Quest Helper first-login guidance and recommendations passed");
+console.log("Quest Helper first-login guidance and RuneLite quest list passed");

@@ -133,6 +133,45 @@ function setLevel(player, skill, level) {
 }
 const levelUp = (player, skill, level) => hooks.onPlayerLevelUp({ player, skill, oldLevel: setLevel(player, skill, level), newLevel: level });
 
+test("Demonic Pacts counts completed boss sets only and credits Hotfoot output", () => {
+  const previous = worldLeague;
+  worldLeague = 6;
+  const player = character("parity-completions");
+  const before = custom["combat-achievements:summary"];
+  let bosses = [];
+  custom["combat-achievements:summary"] = [summary => Object.assign(summary, { monsters: ["Giants", "Wyrms", ...bosses], bosses })];
+  try {
+    for (const handler of custom["combat-achievements:completed"]) handler({ player });
+    assert.ok(!completed(player).includes("complete-all-tasks-for-1-boss"));
+    bosses = ["King Black Dragon"];
+    for (const handler of custom["combat-achievements:completed"]) handler({ player });
+    assert.ok(completed(player).includes("complete-all-tasks-for-1-boss"));
+    assert.ok(!completed(player).includes("complete-all-tasks-for-3-bosses"));
+    for (const handler of custom["skills:produced"]) handler({ player, itemId: core.ItemIdentifiers.RUNITE_BAR, kind: "hotfoot", amount: 1 });
+    assert.ok(completed(player).includes("smelt-a-runite-bar"));
+  } finally {
+    custom["combat-achievements:summary"] = before;
+    worldLeague = previous;
+  }
+});
+
+test("the Demonic Pacts perfect Brimhaven task uses the awarded ticket streak", () => {
+  const previous = worldLeague;
+  worldLeague = 6;
+  try {
+    const player = character("brimhaven-streak");
+    const id = "receive-30-agility-arena-tickets-with-no-mistakes";
+    emit("brimhaven-agility-arena:streak", { player, tickets: 28 });
+    assert.ok(!completed(player).includes(id));
+    emit("minigame:points", { player, minigame: "brimhaven-vouchers", points: 100 });
+    assert.ok(!completed(player).includes(id));
+    emit("brimhaven-agility-arena:streak", { player, tickets: 30 });
+    assert.ok(completed(player).includes(id));
+  } finally {
+    worldLeague = previous;
+  }
+});
+
 test("the catalog is sound: the Wiki's counts and points, unique ids, verified triggers", () => {
   const expected = {
     // Trailblazer League (2020), from the offline Wiki: 963 tasks, 115,770 points (docs/plans/leagues-ii.md).
@@ -249,7 +288,17 @@ test("Demonic Pacts, the cache's own league: no catalog overrides, and a task's 
   const pacts = character("pacts");
   worldLeague = 4;
   assert.equal(dataset(pacts, "enumOverrides")?.find((row) => row.enumId === 5950), undefined, "the client's own task enum stands");
-  assert.equal((dataset(pacts, "dbRowOverrides") ?? []).length, 0, "and its own rows");
+  // Only the row rev 243 added after the league (no Wiki row), sent as not in this league so the
+  // list script (9428, column 34) hides it; every other column as the cache has it.
+  assert.deepEqual(catalog.leagues["6"].hiddenRows, [{ position: 1593, rowId: 17314, name: "Reach Level 99 Sailing" }]);
+  const rows = dataset(pacts, "dbRowOverrides") ?? [];
+  assert.deepEqual(rows.map((row) => row.rowId), [17314], "and its own rows, but for the one it hides");
+  const cached = CacheDefinitions.getDbRow(17314);
+  const expected = Object.fromEntries([...cached.columns].map(([column, values]) => [column, [...values]]));
+  expected[list.columns.inCurrentLeague] = [0];
+  assert.deepEqual(rows[0], { rowId: 17314, tableId: list.table, columns: expected });
+  assert.equal(cached.columns.get(list.columns.inCurrentLeague)[0], 1, "the cache itself still lists it");
+  assert.ok(!catalog.leagues["6"].tasks.some((task) => task.position === 1593), "no task for it");
   const giant = catalog.leagues["6"].tasks.find((task) => task.id === "defeat-a-hill-giant");
   const last = catalog.leagues["6"].tasks.at(-1);
   assert.deepEqual([last.position, catalog.leagues["6"].tasks.length], [1592, 1592], "past the one row the cache leaves out of the league, a task keeps its cache position");
@@ -336,6 +385,24 @@ test("a kill awards its task once: the completion bit first, then the points, th
   const before = { ...league.getAttribute("league:task-kills") };
   kill(league, "Unicorn");
   assert.deepEqual(league.getAttribute("league:task-kills"), before, "a kill no task accepts counts for nothing");
+});
+
+test("Demonic Pacts' first-level tasks: one drop past 5 and 10 completes both; Agility, Hitpoints and Runecraft do not count (#7100)", () => {
+  worldLeague = 6;
+  const pacts = character("firstlevels");
+  worldLeague = 4;
+  // Recorded difference: live rec 1098 (Leagues VI) awards Level 5 (tick 476) and Level 10 (tick 820) on Agility,
+  // and the Pacts cache text doesn't exclude it either. The Wiki's task list does, and the Wiki is followed.
+  levelUp(pacts, Skill.AGILITY, 12);
+  assert.ok(completed(pacts).includes("achieve-your-first-level-up"), "Agility counts for the first level-up");
+  levelUp(pacts, Skill.HITPOINTS, 12);
+  assert.ok(!completed(pacts).includes("achieve-your-first-level-10"), "Agility and Hitpoints are excluded");
+  levelUp(pacts, Skill.RUNECRAFTING, 7);
+  assert.ok(!completed(pacts).includes("achieve-your-first-level-5"), "Runecraft is excluded from level 5");
+  levelUp(pacts, Skill.WOODCUTTING, 22);
+  for (const id of ["achieve-your-first-level-5", "achieve-your-first-level-10", "achieve-your-first-level-20"]) {
+    assert.ok(completed(pacts).includes(id), `1 -> 22 in one drop completes ${id}`);
+  }
 });
 
 test("Demonic Pacts' list as captured: the row events to the cache list's last key, the override wipe, the search and its close", () => {
@@ -472,7 +539,7 @@ test("Combat Achievement tasks: a tier, counts, speed tasks and a monster's ever
   assert.deepEqual(byName("Mole Combat Achievements").trigger, { kind: "ca-boss", monster: "Giant Mole" }, "enum 3970's name");
   assert.equal(byName("Hueycoatl Combat Achievements").trigger.monster, "Hueycoatl, The");
   const state = { completed: 49, speed: 4, monsters: ["Giant Mole"], easy: false };
-  custom["combat-achievements:summary"] = [(query) => Object.assign(query, { completed: state.completed, speed: state.speed, monsters: state.monsters })];
+  custom["combat-achievements:summary"] = [(query) => Object.assign(query, { completed: state.completed, speed: state.speed, monsters: state.monsters, bosses: state.monsters })];
   custom["combat-achievements:tier"] = [(query) => { query.unlocked = query.tier === "Easy" && state.easy; }];
   try {
     const fire = () => { for (const handler of custom["combat-achievements:completed"]) handler({ player: warrior }); };
@@ -558,7 +625,7 @@ test("deeds award Demonic Pacts tasks from the skills' own events: worn, made, g
   assert.deepEqual(trigger("fill-a-crate-with-bananas"), { kind: "object-op", objectIds: [2072], option: "fill", count: 1 });
   assert.deepEqual(trigger("use-the-mine-cart-transportation-system"), { kind: "object-op", objects: ["Minecart", "Train cart"], count: 1 });
   assert.deepEqual(trigger("use-the-abyss").objects, ["Air rift", "Mind rift", "Water rift", "Earth rift", "Fire rift", "Body rift", "Cosmic rift", "Chaos rift", "Nature rift", "Law rift", "Death rift", "Blood rift"]);
-  assert.deepEqual(trigger("use-the-pottery-oven-in-civitas"), { kind: "object-op", objectIds: [58655], option: "fire", event: "pottery:fired", count: 1 });
+  assert.deepEqual(trigger("use-the-pottery-oven-in-civitas"), { kind: "object-op", objectIds: [11601], place: "civitas-pottery-ovens", option: "fire", event: "pottery:fired", count: 1 });
   // The successful open's own event, with the pouches actually opened (a refused Open-all emits nothing).
   assert.deepEqual(trigger("open-28-coin-pouches-at-once"), { kind: "coin-pouch", pouches: 28, count: 1 });
   assert.deepEqual(trigger("open-the-mystery-box"), { kind: "item-op", items: ["Mystery box"], option: "open", count: 1 });
@@ -1007,6 +1074,71 @@ test("a quest trigger fires on quest:completed by name and is caught up at login
   assert.deepEqual(completed(shearer), ["complete-sheep-shearer"]);
 });
 
+test("a task of an area the character has not unlocked does not complete, wherever the deed was (the Wiki's rule)", () => {
+  // "Completing a task requires its respective area to be unlocked" (Demonic_Pacts_League/Tasks):
+  // the reported bug was "Catch a Snowy Knight" (Fremennik) completing with Fremennik locked.
+  const league = character("locked-areas");
+  const complete = (id) => { const request = { player: league, id }; for (const handler of custom["league:complete-task"]) handler(request); return request.completed; };
+  let unlocked = [1, 2];
+  const saved = custom["league:areas"];
+  custom["league:areas"] = [(query) => { query.league = 4; query.areas = [1, 2, 3, 4, 5, 6, 7, 8, 11, 20]; query.unlocked = unlocked; }];
+  try {
+    assert.equal(complete("catch-a-snowy-knight"), false, "Fremennik locked");
+    assert.equal(complete("1-sarachnis-kill"), false, "Kourend & Kebos (enum 10, region 20) locked");
+    assert.equal(complete("reach-total-level-100"), true, "a General task is open");
+    assert.ok(!completed(league).includes("catch-a-snowy-knight"));
+    unlocked = [1, 2, 8, 20];
+    assert.equal(complete("catch-a-snowy-knight"), true, "Fremennik unlocked");
+    assert.equal(complete("1-sarachnis-kill"), true, "Kourend unlocked");
+  } finally {
+    if (saved) custom["league:areas"] = saved; else delete custom["league:areas"];
+  }
+});
+
+test("a quest task refused while its area was locked completes when the area is unlocked, without a relog", () => {
+  // Trailblazer Reloaded's Death to the Dorgeshuun "Can be done without Asgarnia unlocked"; its task needs Asgarnia.
+  const league = character("unlock-sweep");
+  let unlocked = [1, 2];
+  const saved = custom["league:areas"];
+  custom["league:areas"] = [(query) => { query.league = 4; query.areas = [1, 2, 3, 4, 5, 6, 7, 8, 11, 20]; query.unlocked = unlocked; }];
+  try {
+    completedQuests.add("Death to the Dorgeshuun");
+    for (const handler of custom["quest:completed"]) handler({ player: league, key: "death-to-the-dorgeshuun", quest: { name: "Death to the Dorgeshuun" } });
+    assert.ok(!completed(league).includes("complete-death-to-the-dorgeshuun"), "Asgarnia locked");
+    unlocked = [1, 2, 3];
+    for (const handler of custom["league:area-unlocked"]) handler({ player: league, league: 4, area: 3, slot: 2 });
+    assert.ok(completed(league).includes("complete-death-to-the-dorgeshuun"), "the unlock completes it");
+  } finally {
+    completedQuests.delete("Death to the Dorgeshuun");
+    if (saved) custom["league:areas"] = saved; else delete custom["league:areas"];
+  }
+});
+
+test("a count task reaching its count while its area is locked keeps its progress: one deed after the unlock completes it", () => {
+  const league = character("locked-count");
+  let unlocked = [1, 2];
+  const saved = custom["league:areas"];
+  custom["league:areas"] = [(query) => { query.league = 4; query.areas = [1, 2, 3, 4, 5, 6, 7, 8, 11, 20]; query.unlocked = unlocked; }];
+  const make = (amount) => { for (const handler of custom["skills:produced"]) handler({ player: league, itemId: 12625, amount }); };
+  const progress = () => (league.getAttribute("league:task-progress") ?? {})["make-20-stamina-potions"];
+  try {
+    make(19);
+    assert.equal(progress(), 19);
+    make(1);
+    assert.ok(!completed(league).includes("make-20-stamina-potions"), "Asgarnia locked");
+    assert.equal(progress(), 20, "the refused 20th keeps the count");
+    make(5);
+    assert.equal(progress(), 20, "capped at the count");
+    unlocked = [1, 2, 3];
+    for (const handler of custom["league:area-unlocked"]) handler({ player: league, league: 4, area: 3, slot: 2 });
+    make(1);
+    assert.ok(completed(league).includes("make-20-stamina-potions"), "one potion after the unlock");
+    assert.equal(progress(), undefined, "the completed task's progress is dropped");
+  } finally {
+    if (saved) custom["league:areas"] = saved; else delete custom["league:areas"];
+  }
+});
+
 test("league:complete-task and ::leaguetask complete a catalog task once; a main character sees nothing", () => {
   const league = character("completer");
   const complete = (id) => { const request = { player: league, id }; for (const handler of custom["league:complete-task"]) handler(request); return request; };
@@ -1451,6 +1583,34 @@ test("Trailblazer League 2020: 50 red chinchompas count in Kandarin only", (t) =
   assert.ok(completed(player).includes("catch-50-red-chinchompas-in-kandarin"));
 });
 
+test("a doubled box-trap catch counts as 2 toward a chinchompa task (rsprox 120: the task's count rises by 2 a catch)", (t) => {
+  const answers = custom["league:area-at"];
+  custom["league:area-at"] = [(query) => { query.area = 0; }];
+  t.after(() => { custom["league:area-at"] = answers; });
+  worldLeague = 5;
+  const player = character("doublechins");
+  worldLeague = 4;
+  const doubled = () => emit("hunter:success", { player, method: "box", npcId: npcId("Chinchompa"), catches: 2 });
+  for (let i = 0; i < 24; i++) doubled();
+  assert.ok(!completed(player).includes("catch-50-grey-chinchompas"), "48 so far");
+  doubled();
+  assert.ok(completed(player).includes("catch-50-grey-chinchompas"), "25 doubled catches are 50");
+});
+
+test("Mine 250 Blessed Bone Shards counts every shard a swing gives (rsprox 1105: the task count rose by 1 to 3 a swing, 250 at tick 15584)", (t) => {
+  const answers = custom["league:area-at"];
+  custom["league:area-at"] = [(query) => { query.area = 21; }];
+  t.after(() => { custom["league:area-at"] = answers; });
+  worldLeague = 6;
+  const player = character("shardminer");
+  worldLeague = 4;
+  const shards = core.ItemIdentifiers.BLESSED_BONE_SHARDS;
+  for (let i = 0; i < 83; i++) emit("mining:success", { player, itemId: shards, amount: 3 });
+  assert.ok(!completed(player).includes("mine-250-blessed-bone-shards"), "249 shards");
+  emit("mining:success", { player, itemId: shards, amount: 1 });
+  assert.ok(completed(player).includes("mine-250-blessed-bone-shards"), "250 shards");
+});
+
 test("the Zanaris advanced jutting wall completes 'Take the Advanced Shortcut to the Cosmic Altar'; the medium one does not (Trailblazer Reloaded)", () => {
   const walker = character("cosmicshortcut");
   const cross = (shortcut) => { for (const handler of custom["agility:obstacle"] ?? []) handler({ player: walker, objectId: 17002, shortcut, location: { x: 2400, y: 4404, z: 0 } }); };
@@ -1566,4 +1726,9 @@ test("Raging Echoes maps the deeds it shares with the other leagues (Puro-Puro c
     assert.ok(overlay["5"][id]?.kind, `league 5: ${id} is mapped`);
     assert.deepEqual(overlay["5"][id], overlay["4"][id], `the same trigger as Trailblazer Reloaded's`);
   }
+});
+
+test("Obtain a Cake from a Nest is a Raging Echoes deed on a swapped cake from the Aldarin nest", () => {
+  const row = require("../plugins/modes/data/league-task-triggers.json")["5"]["obtain-a-cake-from-a-nest"];
+  assert.deepEqual(row, { kind: "deed", event: "aldarin-nest:retrieved", where: { itemId: 1891, swapped: true }, count: 1 });
 });

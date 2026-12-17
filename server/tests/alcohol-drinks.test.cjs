@@ -191,9 +191,9 @@ test("a second drink waits for the drink delay, as beer does", async t => {
   assert.equal(level(f, "STRENGTH"), 104);
 });
 
-// rsprox rec 20261111T225402-5ab63b4: one player (base Attack 64, Defence 61, Strength 58, Magic 70,
-// Cooking 60, Herblore 50) drinks each in turn. Each case sets the levels the capture had just before
-// the drink and checks the levels, lines and slot the server sent after it.
+// Bandit-HaxUnit's local rsprox recording 20261111T225402-5ab63b4 (revision 242): one player (base Attack 64,
+// Defence 61, Strength 58, Magic 70, Cooking 60, Herblore 50) drinks each in turn. Each case sets the levels
+// the capture had just before the drink and checks the levels, lines and slot the server sent after it.
 const BASE = { ATTACK: 64, DEFENCE: 61, STRENGTH: 58, MAGIC: 70, COOKING: 60, HERBLORE: 50, HITPOINTS: 69 };
 
 function capturedActor(t, current) {
@@ -403,7 +403,7 @@ const MATURE_BREWS = [
   ["GREENMANS_ALE_M_", ["You drink the Greenman's Ale.", "It has a strange taste."], { HERBLORE: 52, ATTACK: 93, STRENGTH: 93, DEFENCE: 93 }],
   ["DRAGON_BITTER_M_", ale("Dragon Bitter"), { STRENGTH: 102, ATTACK: 93 }],
   ["DWARVEN_STOUT_M_", ["You drink the Dwarven Stout. It tastes foul.", "It tastes pretty strong too."], { MINING: 52, SMITHING: 52, ATTACK: 93, STRENGTH: 93, DEFENCE: 93 }],
-  ["AXEMANS_FOLLY_M_", null, { WOODCUTTING: 52, ATTACK: 95, STRENGTH: 95 }],
+  ["AXEMANS_FOLLY_M_", ale("ale"), { WOODCUTTING: 52, ATTACK: 95, STRENGTH: 95 }],
   ["CHEFS_DELIGHT_M_", ale("ale"), { COOKING: 54, ATTACK: 92, STRENGTH: 92 }],
   ["MATURE_WMB", ["You drink the Wizard's Mind Bomb.", "You feel very strange."], { MAGIC: 54, ATTACK: 93, STRENGTH: 93, DEFENCE: 93 }],
   ["MATURE_CIDER", ale("cider"), { FARMING: 52, ATTACK: 95, STRENGTH: 95 }],
@@ -416,12 +416,108 @@ for (const [item, lines, expected] of MATURE_BREWS) {
     await drink(f, 3);
     assert.equal(slotId(f, 3), I.BEER_GLASS);
     assert.equal(f.p.getHitpoints(), 82);
-    if (lines) assert.deepEqual(f.spam, lines);
+    assert.deepEqual(f.spam, lines);
     assert.deepEqual(f.animations, [829]);
     const after = { ATTACK: 99, STRENGTH: 99, DEFENCE: 99, ...expected };
     for (const [name, value] of Object.entries(after)) assert.equal(level(f, name), value, name);
   });
 }
+
+// Issue 784: these six sent Potions' "You have finished your potion.". No Wiki page or rsprox.net
+// recording gives their lines; ours: Axeman's folly, Slayer's respite and Bandit's brew send the ale
+// line Asgarnian ale and Chef's delight send and the mature moonlight mead keeps the young mead's
+// (rsprox.net rec 365), as the other mature brews keep theirs.
+const MEAD = ["You drink the foul smelling brew.", "It tastes like something just died in your mouth."];
+for (const [item, lines] of [["AXEMANS_FOLLY", ale("ale")], ["AXEMANS_FOLLY_M_", ale("ale")],
+  ["SLAYERS_RESPITE", ale("ale")], ["SLAYERS_RESPITE_M_", ale("ale")], ["MOONLIGHT_MEAD_M_", MEAD],
+  ["BANDITS_BREW", ale("ale")]]) {
+  test(`${item} sends its drink lines and no potion line, leaving a beer glass`, async t => {
+    const f = actor(t);
+    f.inv.setItem(5, new core.Item(I[item], 1));
+    await drink(f, 5);
+    assert.equal(slotId(f, 5), I.BEER_GLASS);
+    assert.deepEqual(f.spam, lines);
+    assert.deepEqual(f.game, []);
+  });
+}
+
+// Wizard's mind bomb, Dwarven stout, Axeman's folly and Bandit's brew are drunk under their own names
+// (the items'), not as the house's ales: Potions reports the name to getPotionName and the dose events.
+for (const [item, name] of [["WIZARDS_MIND_BOMB", "Wizard's mind bomb"], ["DWARVEN_STOUT", "Dwarven stout"],
+  ["AXEMANS_FOLLY", "Axeman's folly"], ["BANDITS_BREW", "Bandit's brew"]]) {
+  test(`${item} is drunk as ${name}`, async t => {
+    const Potions = require("../plugins/items/Potions.plugin");
+    assert.equal(Potions.getPotionName(I[item]), name);
+    const events = [];
+    const emit = PM.emitCustomEvent;
+    t.mock.method(PM, "emitCustomEvent", function (event, payload) {
+      if (/^potions:(dose|drinking|drunk)$/.test(event)) events.push([event, payload?.name]);
+      return emit.call(this, event, payload);
+    });
+    const f = actor(t);
+    f.inv.setItem(5, new core.Item(I[item], 1));
+    await drink(f, 5);
+    assert.equal(slotId(f, 5), I.BEER_GLASS);
+    assert.deepEqual(events, [["potions:dose", name], ["potions:drinking", name], ["potions:drunk", name]]);
+  });
+}
+
+// potions:register-copy with `of` and `pours: false`: a stand-in copy chain (the four Potion of power
+// doses, which Potions does not register) drinks as the item `of` names, under its name and with its
+// lines, and stays out of pouring, out of it into its empty vessel and into it from another dose.
+test("a copy registered with of and pours: false drinks as that item and never pours", async t => {
+  const Potions = require("../plugins/items/Potions.plugin");
+  const chain = [I.POTION_OF_POWER_4_, I.POTION_OF_POWER_3_, I.POTION_OF_POWER_2_, I.POTION_OF_POWER_1_];
+  const request = { of: I.WIZARDS_MIND_BOMB, chain, pours: false };
+  PM.emitCustomEvent("potions:register-copy", request);
+  assert.equal(request.registered, true);
+  for (const id of chain) assert.equal(Potions.getPotionName(id), "Wizard's mind bomb");
+  const events = [];
+  const emit = PM.emitCustomEvent;
+  t.mock.method(PM, "emitCustomEvent", function (event, payload) {
+    if (/^potions:(dose|drinking|drunk)$/.test(event)) events.push([event, payload?.name]);
+    return emit.call(this, event, payload);
+  });
+  const f = actor(t);
+  f.inv.setItem(5, new core.Item(chain[0], 1));
+  await drink(f, 5);
+  assert.equal(slotId(f, 5), chain[1]);
+  assert.deepEqual(f.spam, ["You drink the Wizard's Mind Bomb.", "You feel very strange."]);
+  assert.deepEqual(f.game, []);
+  const mindBomb = "Wizard's mind bomb";
+  assert.deepEqual(events, [["potions:dose", mindBomb], ["potions:drinking", mindBomb], ["potions:drunk", mindBomb]]);
+  const pour = (used, usedWith) => {
+    f.inv.setItem(0, new core.Item(used, 1));
+    f.inv.setItem(1, new core.Item(usedWith, 1));
+    const event = { player: f.p, usedItemId: used, usedWithItemId: usedWith, usedItemSlot: 0, usedWithItemSlot: 1,
+      usedItem: f.inv.getItems()[0], usedWithItem: f.inv.getItems()[1], handled: false };
+    PM.emitItemOnItem(event);
+    return [event.handled, slotId(f, 0), slotId(f, 1)];
+  };
+  assert.deepEqual(pour(chain[0], I.BEER_GLASS), [false, chain[0], I.BEER_GLASS], "not out of it into its empty glass");
+  assert.deepEqual(pour(I.BEER_GLASS, chain[0]), [false, I.BEER_GLASS, chain[0]], "nor with the glass used on it");
+  assert.deepEqual(pour(chain[3], chain[2]), [false, chain[3], chain[2]], "nor into it from another dose");
+});
+
+// potions:register-copy with `animation`: a stand-in copy chain (the four Goblin potion doses, which Potions
+// does not register) drinks with its own seq, as Brewing's kegs do, over the one of the drink it copies (a cup of
+// tea, which has its own), and that drink keeps its own.
+test("a copy registered with an animation drinks with it; the drink it copies keeps its own", async t => {
+  const chain = [I.GOBLIN_POTION_4_, I.GOBLIN_POTION_3_, I.GOBLIN_POTION_2_, I.GOBLIN_POTION_1_];
+  const animation = core.CacheDefinitions.getSeqId("farming_keg_drink");
+  const request = { of: I.CUP_OF_TEA_9, chain, pours: false, animation };
+  PM.emitCustomEvent("potions:register-copy", request);
+  assert.equal(request.registered, true);
+  const f = actor(t);
+  f.inv.setItem(5, new core.Item(chain[0], 1));
+  await drink(f, 5);
+  assert.equal(slotId(f, 5), chain[1]);
+  for (const key of [core.TimerKey.POTION, core.TimerKey.FOOD]) f.p.getTimers().cancel(key);
+  f.inv.setItem(6, new core.Item(I.CUP_OF_TEA_9, 1));
+  await drink(f, 6);
+  assert.equal(slotId(f, 6), I.EMPTY_CUP_3, "the tea's own cup");
+  assert.deepEqual(f.animations, [animation, 3702], "the copy's own over the tea's, then the tea's own");
+});
 
 // Gnome cocktails that make you dizzy (Wiki pages of each, and of the Blurberry Bar premades, which
 // drink the same). rsprox captures at 99/99: short green guy (rec 3467 tick 20092) Attack 95,
@@ -472,3 +568,33 @@ for (const [name, cocktail, premade, heals, strength99, strength50] of GNOME_COC
     assert.equal(f.p.getHitpoints(), 50, "healing stops at the Hitpoints level");
   });
 }
+
+test("Blurberry special 9520 drinks as the cocktail: heals 7, Strength +2 + 5%, Attack -3 - 2%, leaves a glass (#784)", async t => {
+  // 9520 was never registered as a drink, so it did nothing; its effect is copied from 2064 (no recording of 9520).
+  assert.equal(I.BLURBERRY_SPECIAL_3, 9520);
+  assert.equal(core.CacheDefinitions.getItem(9520).name, "Blurberry special");
+  const f = actor(t);
+  f.inv.setItem(2, new core.Item(I.BLURBERRY_SPECIAL_3, 1));
+  await drink(f, 2);
+  assert.equal(slotId(f, 2), I.COCKTAIL_GLASS);
+  assert.equal(level(f, "STRENGTH"), 105);
+  assert.equal(level(f, "ATTACK"), 95);
+  assert.equal(f.p.getHitpoints(), 87);
+  assert.deepEqual(f.spam, ["You drink the cocktail. It tastes great, ", "although you feel slightly dizzy."]);
+  assert.deepEqual(f.game, []);
+});
+
+test("the second ids of Wizard blizzard, Short green guy, Drunk dragon and Choc saturday drink like the first (#783)", async t => {
+  for (const [first, id, name] of [[2054, 9508, "Wizard blizzard"], [2080, 9510, "Short green guy"], [2092, 9516, "Drunk dragon"], [2074, 9518, "Choc saturday"]]) {
+    assert.equal(core.CacheDefinitions.getItem(id).name, name);
+    const results = [];
+    for (const item of [first, id]) {
+      const f = actor(t);
+      f.inv.setItem(2, new core.Item(item, 1));
+      await drink(f, 2);
+      results.push([slotId(f, 2), level(f, "STRENGTH"), level(f, "ATTACK"), f.p.getHitpoints()]);
+    }
+    assert.equal(results[1][0], I.COCKTAIL_GLASS, name);
+    assert.deepEqual(results[1], results[0], name);
+  }
+});

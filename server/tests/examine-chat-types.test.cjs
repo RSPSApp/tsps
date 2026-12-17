@@ -4,6 +4,8 @@
 // connection's real dispatch, on a real Player.
 process.env.DISABLE_PLAYER_BOTS = '1';
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { before, test } = require('node:test');
 require('../dist/Server').Server.installProductionPathResolver();
@@ -88,8 +90,7 @@ function contextualExaminer(t, enabled = true) {
   return { ...f, p, npc, strings, opens, scripts, examine };
 }
 
-test('an entity-examine capability probe only acknowledges support', async (t) => {
-  const f = contextualExaminer(t);
+async function probeExamine(t, f) {
   const messages = [];
   t.mock.method(f.p.getSession(), 'sendClientPacket', bytes => {
     messages.push(decodePluginMessagePayload(bytes.subarray(3)));
@@ -97,9 +98,17 @@ test('an entity-examine capability probe only acknowledges support', async (t) =
   });
   await f.conn.dispatch([{ type: 'plugin_message', channel: 'entity-examine',
     data: { type: 'probe', probeId: 17 } }], true);
-  assert.deepEqual(messages, [{ channel: 'entity-examine', data: { type: 'supported', probeId: 17 } }]);
   assert.deepEqual(f.opens, []);
   assert.deepEqual(f.typed, []);
+  return messages;
+}
+
+test('stock plugin discovery leaves both Hub features inactive', async (t) => {
+  const files = PM.discoverPluginFiles(path.resolve(__dirname, '../plugins/interface'), PM.MAX_PLUGIN_DEPTH);
+  assert.ok(!files.some(file => ['Bestiary.plugin.js', 'MonsterExamine.plugin.js'].includes(path.basename(file))));
+  assert.deepEqual(await probeExamine(t, contextualExaminer(t, false)), [
+    { channel: 'entity-examine', data: { type: 'unavailable', probeId: 17 } },
+  ]);
 });
 
 test('enabled monster examine opens a native model and live stats without consuming combat or rolling RNG', async (t) => {
@@ -207,4 +216,18 @@ test('dialogue, animation holds and repeated requests cannot replace protected i
   await f.examine();
   await f.examine();
   assert.equal(f.opens.length, 1);
+});
+
+test('loading the installed Monster Examine entry enables the contextual capability', async (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'tsps-examine-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const entry = path.join(directory, 'MonsterExamine.plugin.js');
+  const source = require.resolve('../plugins/interface/MonsterExamine.entry');
+  fs.writeFileSync(entry, `module.exports = require(${JSON.stringify(source)});\n`);
+  t.mock.method(PM, 'loadPluginSwitches', () => ({ switches: new Map() }));
+  PM.loadFromDirectory(directory);
+  assert.ok(PM.getLoadedPluginFiles(directory)?.has(entry));
+  assert.deepEqual(await probeExamine(t, contextualExaminer(t, false)), [
+    { channel: 'entity-examine', data: { type: 'supported', probeId: 17 } },
+  ]);
 });

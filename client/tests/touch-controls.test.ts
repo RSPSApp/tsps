@@ -10,6 +10,7 @@ import {
 import { findBlockingTarget, type TouchTargetWorld } from "../game/plugins/touchcontrols/TouchTargets";
 import { GameState } from "../game/login/GameState";
 import { MenuOpcode } from "../ui/menu/MenuState";
+import { ClientState } from "../game/ClientState";
 import { setMenuTransform } from "../ui/menu/menuTransforms";
 import { applyMenuSwaps } from "../game/plugins/menuswapper/menuSwaps";
 import { npcOpsVisibility } from "../game/NpcOpsVisibility";
@@ -304,7 +305,7 @@ const refusal = (fromX: number, fromY: number, toX: number, toY: number): Contin
 {
     const swaps = { "npc:90": { option: "Bank", name: "Banker" } };
     setMenuTransform((entries, context) => applyMenuSwaps(entries, { ...context, isShiftHeld: false },
-        { enabled: true, presets: { bank: false, trade: false, pickpocket: false, shiftDrop: false }, swaps, shiftSwaps: {} },
+        { enabled: true, swaps, shiftSwaps: {} },
         () => {}));
     const { client } = makeClient({
         playerEcs: { getIndexForServerId: () => 0, getX: () => 64, getY: () => 64, getLevel: () => 0 },
@@ -319,6 +320,33 @@ const refusal = (fromX: number, fromY: number, toX: number, toY: number): Contin
     const plugin = touchControls(client);
     plugin.onClientTick();
     assert.deepEqual(plugin.getUiState().action?.options.map((o) => o.option), ["Bank", "Talk-to", "Collect"]);
+    setMenuTransform(undefined);
+}
+
+// A "Walk here" swap: the NPC's options go below Walk here, so the tap walks to its tile.
+{
+    const swaps = { "npc:90": { option: "Walk here", name: "Banker", op: -1 } };
+    setMenuTransform((entries, context) => applyMenuSwaps(entries, { ...context, isShiftHeld: false },
+        { enabled: true, swaps, shiftSwaps: {} },
+        () => {}));
+    const sent: unknown[][] = [];
+    const { client } = makeClient({
+        playerEcs: { getIndexForServerId: () => 0, getX: () => 64 + 128 * 3, getY: () => 64 + 128 * 4, getLevel: () => 0 },
+        sceneGeometry: { locsAtTile: () => [] },
+        locTypeLoader: { load: () => undefined },
+        npcEcs: {
+            forEachActive: (fn) => fn(1), getServerId: () => 5, getNpcTypeId: () => 90, getSize: () => 1,
+            getWorldX: () => 64 + 128 * 3, getWorldY: () => 64 + 128 * 4, getLevel: () => 0,
+        },
+        npcTypeLoader: { load: () => ({ id: 90, name: "Banker", actions: ["Talk-to", null, "Bank", "Collect", null] }) as never },
+        menuAction: (...args) => sent.push(args),
+    });
+    const plugin = touchControls(client);
+    plugin.onClientTick();
+    const focusOptions = plugin.getUiState().action?.options ?? [];
+    assert.deepEqual(focusOptions.map((o) => o.option), ["Walk here", "Bank", "Talk-to", "Collect"]);
+    plugin.interact(focusOptions[0].id);
+    assert.deepEqual(sent[0]?.slice(0, 3), [3 - ClientState.baseX, 4 - ClientState.baseY, MenuOpcode.WalkHere]);
     setMenuTransform(undefined);
 }
 

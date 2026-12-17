@@ -36,15 +36,28 @@ The full-plugin decoded Eat tests for same-name cabbage variants, energy restora
   pizza."). The eat line and every line after it (the heal line, kebab outcomes, drains) are
   spam messages, which the chat's game filter hides: the rsprox.net index has them as type=spam,
   "It heals some health." alone 38,575 times. The exceptions are the Araxyte venom sac's line
-  (865 sends, all game messages) and the Bottle of wine's two lines (game messages, rec
-  20261111T225402-5ab63b4 tick 26), both marked `"messageType": "game"`. Refusals ("You cannot eat here.", the
-  blighted and area lines) stay game messages.
+  (865 sends, all game messages) and the Bottle of wine's two lines (game messages,
+  Bandit-HaxUnit's local rsprox recording 20261111T225402-5ab63b4 (revision 242) tick 26), both marked
+  `"messageType": "game"`. Refusals ("You cannot eat here.", the blighted and area lines) stay game messages.
 - **Pizzas and baked potatoes (rsprox.net index):** a pizza's first bite is "You eat half of the
   pineapple pizza." (recs 1751, 1827, 1000276-1000352, rev 227) or "You eat half of the meat
   pizza." (rec 1000195), the second "You eat the remaining pineapple pizza.". The topped potatoes
   say "You eat a baked potato with tuna and sweetcorn." (recs 1001400-1001646, rev 241), "... with
   chilli con carne." (recs 1000381, 1000402) and "... with mushroom and onion." (recs 1863,
   1000233, 1000241), each followed by "It heals some health.".
+- **Wiki eat lines (no recording eats these):** the monkey bar, monkey nuts and banana stew send
+  "You eat the monkey bar." (".. monkey nuts.", ".. banana stew.") as a game message that the
+  game filter doesn't hide, and the same line whether or not it heals, with no heal line (Wiki:
+  Monkey bar, Monkey nuts, Banana stew). The red banana ("You eat the red banana. It's tastier than
+  your average banana."), Tchiki monkey nuts ("You eat the Tchiki monkey nuts. They taste nutty.")
+  and stuffed snake ("You eat the stuffed snake—it's quite a meal! It tastes like chicken.") have
+  their own eat lines. The Ugthanki kebab makes the player say "Yum!" "if any hitpoints were
+  restored when eaten"; the bad kebab (id 1883, same cache name) has its own row without it.
+  Papaya fruit restores 5% run energy (Wiki: Ugthanki kebab, Ugthanki kebab (bad), Papaya fruit).
+- **Kebabs at full Hitpoints (Wiki: Kebab, Varlamorian kebab):** the kebab's "It heals some
+  health." outcome sends no line when eaten at full Hitpoints. The Varlamorian kebab says "You
+  eat the kebab.", and its good and some-health outcomes say "It doesn't seem to do a lot."
+  instead at full Hitpoints; its amazing outcome keeps its line (the Wiki notes none for it).
 - **Refusals:** "You cannot eat here." where a plugin bars food (`onCanEat`), "You're currently
   stunned!", the blighted foods (any item the cache names "Blighted ...") where blighted items are not
   allowed ("The blighted manta ray can be eaten only in the Wilderness."; the rule is
@@ -109,13 +122,14 @@ fields and CountdownTask ticks, covering treatment stages, expiry timing,
 replacement, death, overheal boundaries and existing immunity. Potion intake,
 quest unlocks, broader antidote/anti-venom tiers and orb remedy selection remain
 separate audits; this correction does not establish complete food/potion parity.
-| `outcomes` | A table of results by `weight`, each with its heal, boosts, drains, `drainRandom` (a random skill but Hitpoints) and messages (kebabs). |
+| `outcomes` | A table of results by `weight`, each with its heal, boosts, drains, `drainRandom` (a random skill but Hitpoints) and messages (kebabs); an outcome's `fullHealthMessage` replaces its line when it heals nothing (`null`: no line). |
 | `overheal` | `{ "percent", "max" }`: Hitpoints may rise above the base level by that share of it (rounded down), at most `max` (haddock: 20% or 10, whichever is lower; Wiki: Haddock). Like the anglerfish, not while in combat in a PvP area. |
 | `special` | `anglerfish`: its heal from the eater's Hitpoints level (the level levelled up to, not the health left) and its overheal (not in combat in a PvP area). |
 | `message`, `messages`, `healMessage`, `afterMessage` | The eat line (or one per bite), the heal line (`null` for none), and a line after it. |
 | `fullHealthMessage` | The line sent in place of the heal line when the bite heals nothing (cooked mystery meat). |
-| `messageType` | `"game"`: the eat line and the lines after it are game messages, not spam (the Araxyte venom sac; the Bottle of wine, rec 20261111T225402-5ab63b4 tick 26). |
+| `messageType` | `"game"`: the eat line and the lines after it are game messages, not spam (the Araxyte venom sac; the Bottle of wine, Bandit-HaxUnit's local rsprox recording 20261111T225402-5ab63b4 (revision 242) tick 26). |
 | `say` | A line the player says overhead as they eat it, on the same tick as the (spam) eat line (the cup of tea). |
+| `sayWhenHealed` | `true`: say `say` only when the bite restored Hitpoints (the Ugthanki kebab's "Yum!"). |
 | `countsEaten` | `false`: eating it leaves the `tracking_food_eaten` varp alone (the Halloween 2020 candies). |
 | `refuse` | The item can't be eaten; this is the message. |
 
@@ -181,7 +195,8 @@ leave their vessel. Checked 7 November 2026 against the Wiki pages
   punch) heal 9, leave a cocktail glass and print "You drink the cocktail. It tastes great." (Wiki
   pages of each). rsprox captures: the line is spam, with sound 2401 and human_eat; a pineapple
   punch adds a second spam line, "You feel slightly reinvigorated.", even at full health (rsprox
-  948 tick 18256), and a fruit blast sends none (local 20261111T225402-5ab63b4 tick 37). The glass
+  948 tick 18256), and a fruit blast sends none (Bandit-HaxUnit's local rsprox
+  recording 20261111T225402-5ab63b4 (revision 242) tick 37). The glass
   goes to the first free slot once the drink is gone (`leavesInFreeSlot`): the fruit blast drunk
   from slot 14 left the glass in slot 8, the first free one, and the punch's glass took its own
   slot 11, the first free once drunk. Ours: the premades follow their cocktails' captured lines and
@@ -311,9 +326,9 @@ Potions answers a registered drink's first op, and also any later op the cache n
 Karamjan rum's Drink is its fourth op (`inventory:items` op6 on the wire), which the first-op
 hook alone missed.
 
-From [rsprox captures](https://rsprox.net/database). Rec `20261111T225402-5ab63b4` (rev 242, "225402" below) is one
-player with base Attack 64, Defence 61, Strength 58, Magic 70, Cooking 60 and Herblore 50 drinking
-each in turn:
+From [rsprox captures](https://rsprox.net/database), by number, and "225402", Bandit-HaxUnit's local rsprox
+recording 20261111T225402-5ab63b4 (revision 242), in which one player with base Attack 64, Defence 61,
+Strength 58, Magic 70, Cooking 60 and Herblore 50 drinks each in turn:
 
 | Drink | Recording (tick) | Lines (spam) | Slot after | Levels sent |
 | --- | --- | --- | --- | --- |
@@ -352,6 +367,9 @@ Ours:
 - The house Beer, Asgarnian ale and Chef's delight are taken to send their stock lines, as the
   captured house Greenman's ale and Dragon bitter do.
 - Dwarven stout's lines are the Wiki's.
+- Axeman's folly, Slayer's respite, their mature brews and Bandit's brew send the ale line Asgarnian
+  ale and Chef's delight send, as no Wiki page or rsprox.net recording gives theirs; the mature
+  moonlight mead sends the young mead's ([Potion drink lines](potion-drink-lines.md)).
 - The keg's camera sway is filed under the atmospheric camera shake setting.
 
 ### Bottle of wine

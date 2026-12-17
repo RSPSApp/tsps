@@ -4,13 +4,12 @@
  */
 module.exports = function registerRecipeForDisasterQuest(api) {
   const { CombatType, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
-  const { registerQuest, QUEST_POINTS_ATTRIBUTE, refreshQuestList, loadTranscripts } = require("../QuestRuntime");
+  const { registerQuest, QUEST_POINTS_ATTRIBUTE, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
 
   const PAGE = "Recipe for Disaster/Another Cook's Quest";
   const QUEST = "recipe_for_disaster";
   const FEAST_PENDING_ATTRIBUTE = "recipe-for-disaster:feast-pending";
   const FEAST_SEEN_ATTRIBUTE = "recipe-for-disaster:feast-seen";
-  const FEAST_VARIANT = "chef-surprise-the-lumbridge-secret-council";
   const FLAGS_ATTRIBUTE = "recipe-for-disaster:rescues";
   const PIRATE_ATTRIBUTE = "recipe-for-disaster:pirate-state";
   const PIRATE_HIDES_ATTRIBUTE = "recipe-for-disaster:pirate-hides-given";
@@ -21,6 +20,29 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const GOBLIN_SLOP_RECEIVED = 4;
   const DWARF_STATE_ATTRIBUTE = "recipe-for-disaster:dwarf-state";
   const DWARF_STAGE_ATTRIBUTE = "recipe-for-disaster:dwarf-stage";
+  // Mountain Dwarf state bits beside the ale count (bits 0-2): 16 the barmaid's secret is known,
+  // 0x100 Rohak's first talk is over, 0x200/0x400/0x800 the fee agreed/paid/cake made.
+  const DWARF_BEER_KNOWN = 16;
+  const DWARF_DAD_MET = 0x100;
+  /** After "Several beers later....": Rohak sits drunk at his table (multi_dad 2) until the fee is agreed. */
+  const DWARF_DRUNK_AT_TABLE = 0x1000;
+  /** Ticks per sobering step once the fee is paid (RFD-MountainDwarf ticks 1089-1392: 4 -> 0). */
+  const DWARF_SOBER_TICKS = 100;
+  /** Rohak's table, where his hot rock cake is put down (capture ticks 1129, 1576). */
+  const DWARF_CAKE_TABLE = { x: 2867, y: 9875, z: 0 };
+  /** The capture's ground timers for that cake: the quest's first one, then a bought one. */
+  const DWARF_CAKE_DESPAWN = 50;
+  const DWARF_BOUGHT_CAKE_DESPAWN = 500;
+  /** Rohak bakes for 21 ticks after the hand-over box is continued (ticks 1108-1129, 1555-1576). */
+  const DWARF_BAKE_TICKS = 21;
+  const DWARF_JUGGLE_TICKS = 11;
+  // Hot cakes being taken: a second click in the tick before one is removed does nothing.
+  const DWARF_CAKES_TAKEN = new WeakSet();
+  const DWARF_SOBER_TIMERS = new WeakMap();
+  /** A rescue's Aris line, held until its completion scroll closes. */
+  const RESCUE_SCROLL_PENDING = new WeakMap();
+  // Players whose completion scroll is open: the tally (1852) counts the new rescue once it is closed (tick 1309).
+  const RESCUE_TALLY_HELD = new WeakSet();
   const GUIDE_STATE_ATTRIBUTE = "recipe-for-disaster:guide-state";
   const GUIDE_STAGE_ATTRIBUTE = "recipe-for-disaster:guide-stage";
   const DAVE_STATE_ATTRIBUTE = "recipe-for-disaster:evil-dave-state";
@@ -80,17 +102,40 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   ]);
   // The public Varrock Aris starts Demon Slayer; these are her banquet forms.
   const BANQUET_ARIS_IDS = new Set([NpcIdentifiers.ARIS_2, NpcIdentifiers.ARIS_3]);
+  /**
+   * The frozen-room Aris: the cache's multinpc 4847 on varbit 1850, Aris 11890 while 1850 is 3 or 4 and
+   * hidden otherwise (RFD-Start capture tick 744). Clicks reach her handlers as 11890 through
+   * NPC.getContentId, and her chat heads name 11890, the form the client draws for live's head 4847.
+   * The feast's casting Aris stays the plain 11891, as live spawns it.
+   */
+  const FROZEN_ARIS = 4847;
   const RESCUES = [
-    { name: "the Mountain Dwarf", page: "Recipe for Disaster/Freeing the Mountain Dwarf", ids: [NpcIdentifiers.MOUNTAIN_DWARF], item: ItemIdentifiers.DWARVEN_ROCK_CAKE_2, flag: 1, variant: "starting-out-inspecting-the-dwarf", finish: "finishing-up-freeing-the-dwarf" },
+    { name: "the Mountain Dwarf", page: "Recipe for Disaster/Freeing the Mountain Dwarf", ids: [NpcIdentifiers.MOUNTAIN_DWARF], item: ItemIdentifiers.DWARVEN_ROCK_CAKE_2, flag: 1, variant: "starting-out-inspecting-the-dwarf", finish: "finishing-up-freeing-the-dwarf",
+      // RFD-MountainDwarf tick 1301: the subquest's own scroll (hot cake model at 78,128); Aris speaks once it closes.
+      scroll: { title: "You have freed the Mountain Dwarf!", model: ItemIdentifiers.DWARVEN_ROCK_CAKE, position: [78, 128],
+        lines: ["1 Quest Point", "1,000 Cooking XP", "1,000 Slayer XP", "Increased Culinaromancer's", "Chest Access"] } },
     { name: "the goblin generals", page: "Recipe for Disaster/Freeing the Goblin generals", ids: [NpcIdentifiers.GENERAL_WARTFACE_5, NpcIdentifiers.GENERAL_BENTNOZE_5], item: ItemIdentifiers.SLOP_OF_COMPROMISE, flag: 2, variant: "starting-out-inspecting-the-goblin-generals", finish: "finishing-up-freeing-the-goblin-generals" },
     { name: "Pirate Pete", page: "Recipe for Disaster/Freeing Pirate Pete", ids: [NpcIdentifiers.PIRATE_PETE_3], item: ItemIdentifiers.COOKED_FISHCAKE, flag: 4, variant: "starting-out-inspecting-pirate-pete", finish: "finishing-up-using-the-fishcake-on-pirate-pete" },
     { name: "the Lumbridge Guide", page: "Recipe for Disaster/Freeing the Lumbridge Guide", ids: [NpcIdentifiers.LUMBRIDGE_GUIDE, NpcIdentifiers.LUMBRIDGE_GUIDE_4], item: ItemIdentifiers.CAKE_OF_GUIDANCE, flag: 8, variant: "starting-out-inspecting-the-lumbridge-guide", finish: "finishing-up-freeing-the-lumbridge-guide" },
-    { name: "Evil Dave", page: "Recipe for Disaster/Freeing Evil Dave", ids: [NpcIdentifiers.EVIL_DAVE_3], item: ItemIdentifiers.SPICY_STEW, flag: 16, variant: "starting-out-inspecting-evil-dave", finish: "saving-dave-giving-dave-the-right-stew" },
+    { name: "Evil Dave", page: "Recipe for Disaster/Freeing Evil Dave", ids: [NpcIdentifiers.EVIL_DAVE_3], item: ItemIdentifiers.SPICY_STEW, flag: 16, variant: "starting-out-inspecting-evil-dave", finish: "saving-dave-giving-dave-the-right-stew",
+      // RFD-EvilDave tick 3562: the stew model at zoom 400; the scroll opens after Dave's lines, before Aris's.
+      scroll: { title: "You have freed Evil Dave!", model: ItemIdentifiers.SPICY_STEW, zoom: 400, position: [78, 128], before: "Aris",
+        lines: ["1 Quest Point", "7,000 Cooking XP", "Ability to make Spicy Stew", "Ability to own a Hell-Cat", "Increased Culinaromancer's", "Chest Access"] } },
     { name: "Skrach Uglogwee", page: "Recipe for Disaster/Freeing Skrach Uglogwee", ids: [NpcIdentifiers.SKRACH_UGLOGWEE], item: ItemIdentifiers.COOKED_JUBBLY, flag: 32, variant: "starting-off-inspecting-skrach-uglogwee", finish: "jubbly-hunt-freeing-skrach-uglogwee" },
     { name: "Sir Amik Varze", page: "Recipe for Disaster/Freeing Sir Amik Varze", ids: [NpcIdentifiers.SIR_AMIK_VARZE_3, NpcIdentifiers.SIR_AMIK_VARZE_4], item: ItemIdentifiers.BRULEE_SUPREME, flag: 64, variant: "starting-out-inspecting-sir-amik-varze", finish: "finishing-up-using-the-brulee-supreme-on-sir-amik-varze" },
     { name: "King Awowogei", page: "Recipe for Disaster/Freeing King Awowogei", ids: [NpcIdentifiers.AWOWOGEI], item: ItemIdentifiers.STUFFED_SNAKE, flag: 128, variant: "starting-out-inspecting-king-awowogei", finish: "finishing-up-feeding-king-awowogei" },
   ];
   const COUNCIL_IDS = new Set(RESCUES.flatMap(({ ids }) => ids));
+  // The frozen guests are locs, not the seated NPCs used while the feast plays. Read their
+  // exact type/face/seat from the same cached room as its time bubble (+24 tiles below).
+  const COUNCIL_LOC_FLAGS = new Map([
+    [ObjectIdentifiers.DWARF_2, 1],
+    [ObjectIdentifiers.GENERAL_WARTFACE_2, 2], [ObjectIdentifiers.GENERAL_BENTNOZE_2, 2],
+    [ObjectIdentifiers.PIRATE_PETE_2, 4], [ObjectIdentifiers.LUMBRIDGE_GUIDE_2, 8],
+    [ObjectIdentifiers.EVIL_DAVE_2, 16], [ObjectIdentifiers.SKRACH_UGLOGWEE_2, 32],
+    [ObjectIdentifiers.SIR_AMIK_VARZE_2, 64], [ObjectIdentifiers.AWOWOGEI_3, 128],
+  ]);
+
   const STAGE_STARTED = 1;
   const STAGE_OPENING_COMPLETE = 4;
   const STAGE_COMPLETE = 5;
@@ -121,8 +166,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const DINING_KITCHEN_DOOR = ObjectIdentifiers.DOOR_302;
   const DIMENSION_LARGE_DOORS = new Set([ObjectIdentifiers.LARGE_DOOR_15, ObjectIdentifiers.LARGE_DOOR_17]);
   const DIMENSION_KITCHEN_DOOR = ObjectIdentifiers.DOOR_30;
-  /** Where the feast's walk-in from the large doors ends. */
-  const DINING_ENTRY = { x: 1867, y: 5348, z: 0 };
   // Live lands a large-door entrant on 1866,5323 in the cache's frozen copy of the room (the
   // Shortest Path transport in plugins/agent/data/transports.json): just inside the barrier.
   // This room is that copy 24 tiles north, so the same tile is 1866,5347.
@@ -154,7 +197,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     { id: NpcIdentifiers.SKRACH_UGLOGWEE, x: 1863, y: 5352 },
     { id: NpcIdentifiers.SIR_AMIK_VARZE_3, x: 1865, y: 5345 },
     { id: NpcIdentifiers.AWOWOGEI, x: 1865, y: 5343 },
-    { id: NpcIdentifiers.ARIS_3, x: 1866, y: 5351 },
+    { id: FROZEN_ARIS, x: 1866, y: 5351 },
   ];
   // These are the cache's own per-model seated/frozen rigs, not human animations
   // applied to the dwarf, ogre, goblins or monkey.
@@ -166,48 +209,27 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     [NpcIdentifiers.SKRACH_UGLOGWEE, "ogre"], [NpcIdentifiers.CULINAROMANCER, "cul"],
   ]);
   const FEAST_HEAD = [1863, 5341, 0];
-  const FEAST_DOOR = [1868, 5347, 0];
-  const FEAST_DOOR_OBJECT = ObjectIdentifiers.LARGE_DOOR_15; // castledoubledoorl, 1521
-  // The feast's camera, one shot per stage direction of the Wiki transcript ("Camera pans to
-  // Mountain Dwarf.", "Camera switches to Wartface and Bentnoze." ...) and on each later actor
-  // as they act. No live recording covers this cutscene, so the framing is ours: the camera sits
-  // across the table from whoever speaks, at the heights the captured quest cutscenes use
-  // (move 450-900, look 80-260). A "switch" cuts at the captured cut rates; a "pan" glides at
-  // a captured quest-cutscene glide (cam_moveto rate=10, rate2=20) that lands within a line.
-  const FEAST_PAN = { rate: 10, rate2: 20 };
-  const FEAST_OPENING_SHOT = { move: [1863, 5353, 800], look: [1863, 5341, 150] };
-  const FEAST_HORACIO_SHOT = { move: [1863, 5346, 560], look: [1863, 5341, 180] };
-  const FEAST_SPY_SHOT = { move: [1861, 5349, 500], look: [1865, 5351, 180] };
-  const FEAST_WIDE_SHOT = { move: [1863, 5354, 900], look: [1863, 5346, 100] };
-  const FEAST_SHOTS = new Map([
-    ["XaiZ99", { ...FEAST_HORACIO_SHOT, pan: true }],
-    ["3Yulm_", FEAST_SPY_SHOT], ["9XHwuQ", FEAST_SPY_SHOT],
-    ["8J08ap", { move: [1866, 5344, 450], look: [1862, 5345, 110], pan: true }],
-    ["6oXtXi", { move: [1866, 5346, 480], look: [1862, 5347, 170], pan: true }],
-    ["C8WkoA", { move: [1866, 5349, 470], look: [1862, 5350, 110] }],
-    ["QkbX04", { move: [1864, 5347, 600], look: [1864, 5353, 260] }],
-    ["uD2WTl", { move: [1861, 5348, 480], look: [1865, 5349, 170] }],
-    ["yFRs14", { move: [1861, 5346, 480], look: [1865, 5347, 170], pan: true }],
-    ["-ph0H8", { move: [1861, 5344, 480], look: [1865, 5345, 180], pan: true }],
-    ["SPJBD9", { move: [1861, 5343, 450], look: [1865, 5343, 80] }],
-    ["2dDdeS", FEAST_HORACIO_SHOT],
-    ["lDT9yg", { move: [1863, 5346, 560], look: [1862, 5341, 180] }],
-    ["j-YkVf", { move: [1861, 5349, 500], look: [1866, 5351, 150] }],
-    ["smgzvU", { move: [1863, 5345, 600], look: [1868, 5348, 180] }],
-    ["YKM4VY", { move: [1863, 5347, 600], look: [1863, 5341, 200] }],
-    ["8R1_CN", { ...FEAST_WIDE_SHOT, pan: true }],
-    ["44MzE_", { move: [1862, 5345, 600], look: [1867, 5349, 180] }],
-    ["keglCJ", { move: [1862, 5344, 650], look: [1865, 5349, 150], pan: true }],
-    ["UOCpz9", FEAST_WIDE_SHOT],
-  ]);
+  // The feast plays as live's timed cutscene (RFD-Start capture, ticks 402-748): no Continue, and
+  // each line, camera move, spawn and sound on the capture's tick.
+  const FEAST_FIRST_TICK = 405;
+  const FEAST_STARTING = new WeakSet();
+  /** Where the feast leaves the player: live's 1866,5324 in the cache's frozen copy, 24 tiles south. */
+  const FEAST_LANDING = { x: 1866, y: 5348, z: 0 };
+  /** 100_mm_awowogei_cutscene_player: the player plays the late king until he is kicked to his seat. */
+  const FEAST_AWOWOGEI_FORM = 5264;
+  /** desert_treasure_invisible_npc: says the monkey's "Ikik..." from behind him. */
+  const FEAST_INVISIBLE_NPC = 716;
+  const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
+  const FEAST_SILENCE = 147;
+  const FEAST_JINGLE = 4; // "100th banquest cutscene"
+  /** 100dwarfvisible ... 100monkeyvisible (varp 679 bits 0-7) and the rescue each follows. */
+  const GUEST_VISIBLE_VARBITS = [[1858, 1], [1859, 2], [1860, 4], [1861, 8], [1862, 16], [1863, 32], [1864, 64], [1865, 128]];
+  const CULINAROMANCER_VISIBLE_VARBIT = 1866;
+  /** hundred_timebubble_exposition (varp 678 bit 22): the Cook's time-bubble talk has played. */
+  const TIMEBUBBLE_EXPOSITION_VARBIT = 1854;
+  const TIMEBUBBLE_ATTRIBUTE = "recipe-for-disaster:timebubble-exposition";
   const { createQuestScenes } = require("../QuestScenes");
   const Feast = createQuestScenes(api, { onEnd: feastEnded });
-  function ensureCouncilTalkActions() {
-    for (const { id } of COUNCIL_SPAWNS) {
-      const actions = api.core.NpcDefinition.forId(id)?.getActions?.();
-      if (Array.isArray(actions) && !actions.includes("Talk-to")) actions[0] = "Talk-to";
-    }
-  }
   function ensureOgreBoatTalkActions() {
     try {
       for (const id of [4858, 4859, 6260, 6261]) {
@@ -248,7 +270,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const EVIL_CHICKEN_BY_PLAYER = new WeakMap();
   const FAIRY_DRAGON_BY_PLAYER = new WeakMap();
   const OLD_DWARF_IDS = new Set([NpcIdentifiers.OLD_DWARF, 4810, 6254, 6255]);
-  const DWARF_NPCS = new Set([...OLD_DWARF_IDS, NpcIdentifiers.ROHAK, NpcIdentifiers.ROHAK_2,
+  // Rohak under all his names: the multi NPC shows as 4810-4812 by quest progress, and a talk reports that id.
+  const ROHAK_IDS = new Set([...OLD_DWARF_IDS, NpcIdentifiers.ROHAK, NpcIdentifiers.ROHAK_2]);
+  const DWARF_NPCS = new Set([...ROHAK_IDS,
     NpcIdentifiers.EMILY, NpcIdentifiers.KAYLEE, NpcIdentifiers.TINA, NpcIdentifiers.TINA_2]);
   const TRAIBORN_IDS = new Set([NpcIdentifiers.WIZARD_TRAIBORN, NpcIdentifiers.WIZARD_TRAIBORN_2]);
   const DORIS_IDS = new Set([NpcIdentifiers.DORIS]);
@@ -265,7 +289,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     NpcIdentifiers.EVIL_DAVE_3, NpcIdentifiers.EVIL_DAVE_4, NpcIdentifiers.EVIL_DAVE_5]);
   const UNDERWATER_ZONE = { minX: 2938, maxX: 3002, minY: 9470, maxY: 9540, z: 1 };
   const MUDSKIPPER_CAVE = { minX: 2943, maxX: 2957, minY: 9518, maxY: 9535, z: 1 };
-  const CRAB_PEN = { minX: 2970, maxX: 2988, minY: 9513, maxY: 9526, z: 1 };
+  const CRAB_PEN = { minX: 2970, maxX: 2988, minY: 9515, maxY: 9526, z: 1 };
   /** Shadow of the Storm's Uzer ruins: its Evil Dave is the same cache id 902, not the Edgeville rescue. */
   const SHADOW_UZER_DAVE_AREA = { minX: 2700, maxX: 2745, minY: 4875, maxY: 4925, levels: [0, 2] };
   const DAVE_SPICES = [
@@ -320,8 +344,17 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     syncAwowogeiQuestVarbits(player);
     const sender = player.getPacketSender();
     const main = mainQuestValue(stage(player), player);
+    // The guests' 100*visible varbits (varp 679): all on as the feast starts, each off once its guest is
+    // freed (RFD captures). The Culinaromancer's stays on until the quest is done.
+    const council = stage(player) >= STAGE_OPENING_COMPLETE && !quest.isComplete(player)
+      && !player.getAttribute(FEAST_PENDING_ATTRIBUTE);
+    for (const [varbitId, flag] of GUEST_VISIBLE_VARBITS) sender.sendVarbit(varbitId, council && !hasFlag(player, flag) ? 1 : 0);
+    sender.sendVarbit(CULINAROMANCER_VISIBLE_VARBIT, council ? 1 : 0);
+    sender.sendVarbit(TIMEBUBBLE_EXPOSITION_VARBIT, player.getAttribute(TIMEBUBBLE_ATTRIBUTE) ? 1 : 0);
     const completedRescues = [...RESCUE_QUEST_VARBITS.values()]
       .filter(([varbitId, completedValue]) => (sender.getVarbit?.(varbitId) ?? 0) >= completedValue).length;
+    // hundred_subquest_tally: the freed council members alone (RFD-MountainDwarf: 1 with Evil Dave, 2 after the dwarf).
+    sender.sendVarbit(1852, Math.max(0, completedRescues - (RESCUE_TALLY_HELD.has(player) ? 1 : 0)));
     // Native RFD children include Another Cook's Quest (state 2) and the final battle (5).
     sender.sendVarbit(SUBQUESTS_COMPLETED_VARBIT, completedRescues + (main >= 2 ? 1 : 0) + (main >= STAGE_COMPLETE ? 1 : 0));
   }
@@ -343,8 +376,16 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     player.setAttribute(PIRATE_STAGE_ATTRIBUTE, next);
     syncPirateQuestVarbits(player);
   }
-  function handlePirateMilestoneLine({ player, npcId, text }) {
-    if (!MURPHY_IDS.has(npcId) || hasFlag(player, 4) || stage(player) < STAGE_OPENING_COMPLETE) return;
+  function handlePirateMilestoneLine({ player, npcId, text, pages }) {
+    if (hasFlag(player, 4) || stage(player) < STAGE_OPENING_COMPLETE) return;
+    // Live sets 10 on the Continue after this last line of Aris's inspect (RFD-Start ticks 1015 -> 1016, varbit
+    // 1895 0 -> 10); it is set as the line shows, one click early, so closing the chat here still gives the stage.
+    if (BANQUET_ARIS_IDS.has(npcId) && text === "Ooooh yeah... I'll be right back!"
+      && pages?.some(({ page, variants }) => page === PIRATE_PAGE && variants?.includes("starting-out-inspecting-pirate-pete"))) {
+      setPirateStage(player, 10);
+      return;
+    }
+    if (!MURPHY_IDS.has(npcId)) return;
     if (text?.includes("In the meantime I'll wait, and if you want me to take you diving I'll be ready.")) {
       setPirateStage(player, 20);
     }
@@ -365,9 +406,14 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       setAmikStage(player, 10);
     }
   }
-  function handleAwowogeiMilestoneLine({ player, npcId, text }) {
+  function handleAwowogeiMilestoneLine({ player, npcId, text, pages }) {
     if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 128)) return;
-    if (npcId === NpcIdentifiers.AWOWOGEI && text === "What? No. Definitely not.") {
+    // Live sets 5 on the Continue after Aris's last inspect line (RFD-Start ticks 991 -> 992, varbit 1914 0 -> 5);
+    // it is set as the line shows, one click early, so closing the chat here still gives the stage. The king's own line too.
+    if ((npcId === NpcIdentifiers.AWOWOGEI && text === "What? No. Definitely not.")
+      || (BANQUET_ARIS_IDS.has(npcId) && text === "Yes, of course."
+        && pages?.some(({ page, variants }) => page === "Recipe for Disaster/Freeing King Awowogei"
+          && variants?.includes("starting-out-inspecting-king-awowogei")))) {
       setAwowogeiStage(player, 5);
     } else if (WISE_MONKEY_BITS.has(npcId)
       && (text === "What? eh? Did you say something?" || text === "Who's there? Hello?")) {
@@ -408,7 +454,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   }
   function handleGuideMilestoneLine({ player, npcId, text, pages }) {
     if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 8)) return;
-    if (BANQUET_ARIS_IDS.has(npcId) && text === "Okay, thanks, I'll get right on it!"
+    // Live sets 1 as the player accepts (RFD-Start capture, varbit 1896 0 -> 1 on this line).
+    if (BANQUET_ARIS_IDS.has(npcId) && text === "Yes, I'm sure I can make a cake."
       && pages?.some(({ page, variants }) => page === "Recipe for Disaster/Freeing the Lumbridge Guide"
         && variants?.includes("starting-out-inspecting-the-lumbridge-guide"))) {
       setGuideStage(player, 1);
@@ -421,14 +468,45 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const saved = Number(player.getAttribute(DWARF_STAGE_ATTRIBUTE)) || 0;
     const state = dwarfState(player);
     const legacy = state & 0x800 ? 50 : state & 0x400 ? 40 : state & 0x200 ? 30
-      : (state & 7) > 0 ? 20 : state !== 0 ? 10 : 0;
+      : (state & 7) > 0 || state & DWARF_DAD_MET ? 20 : 0;
     return Math.max(saved, legacy);
   }
+  /** Rohak has told his name (his first talk), or later: anything he did since implies it. */
+  function dwarfDadMet(player) {
+    return (dwarfState(player) & (DWARF_DAD_MET | 7 | 0xE00)) !== 0 || hasFlag(player, 1) || quest.isComplete(player);
+  }
+  /**
+   * The capture's varbits (RFD-MountainDwarf): hundred_dwarf_quest 1892 is the stage; hundred_dwarf_beer 1891 is
+   * the barmaid's secret (tick 464); hundred_dwarf_multi_dad 1890 picks Rohak's form, 0 "An old Dwarf", 1 Rohak,
+   * 2 drunk Rohak at his table (npc 6255), from the "Several beers later" box (1015) until the fee is agreed (1046), then again
+   * from the paid fee on (1089, and still after the rescue); hundred_dwarf_drunk 1893 counts the ales and sobers
+   * down a step every 100 ticks once the fee is paid (1089-1392).
+   */
   function syncDwarfQuestVarbits(player) {
     const state = dwarfState(player);
-    player.getPacketSender().sendVarbit(1892, dwarfQuestStage(player));
-    player.getPacketSender().sendVarbit(1891, dwarfQuestStage(player) >= 20 ? 1 : 0);
-    player.getPacketSender().sendVarbit(1893, state & 7);
+    const progress = dwarfQuestStage(player);
+    const sender = player.getPacketSender();
+    sender.sendVarbit(1892, progress);
+    sender.sendVarbit(1891, state & DWARF_BEER_KNOWN || progress >= 60 ? 1 : 0);
+    sender.sendVarbit(1890, progress >= 40 ? 2 : progress >= 30 ? 1 : state & DWARF_DRUNK_AT_TABLE ? 2 : dwarfDadMet(player) ? 1 : 0);
+    sender.sendVarbit(1893, state & 7);
+    // 100dwarfvisible: the frozen dwarf still sits at the banquet (cleared on the rescue, tick 1301).
+    sender.sendVarbit(1858, stage(player) >= STAGE_OPENING_COMPLETE && progress < 60 ? 1 : 0);
+  }
+  /** One sobering step every 100 ticks while Rohak still has ales in him after the paid fee. */
+  function startDwarfSobering(player) {
+    if (DWARF_SOBER_TIMERS.has(player) || (dwarfState(player) & 7) === 0 || dwarfQuestStage(player) < 40) return;
+    const task = new api.core.CountdownTask(player, DWARF_SOBER_TICKS, () => {
+      DWARF_SOBER_TIMERS.delete(player);
+      if (player.isRegistered?.() === false) return;
+      const count = dwarfState(player) & 7;
+      if (count === 0) return;
+      player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~7) | (count - 1));
+      syncDwarfQuestVarbits(player);
+      startDwarfSobering(player);
+    });
+    DWARF_SOBER_TIMERS.set(player, task);
+    api.core.TaskManager.submit(task);
   }
   function goblinQuestStage(player) {
     if (quest.isComplete(player) || hasFlag(player, 2)) return 40;
@@ -474,7 +552,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function handleDaveMilestoneLine(event) {
     const { player, npcId, text } = event;
     if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 16)) return;
-    if (BANQUET_ARIS_IDS.has(npcId) && text?.includes("In her basement. I make no judgement about that.")) {
+    // Live sets 1 on this line (RFD-Start capture, varbit 1878 0 -> 1).
+    if (BANQUET_ARIS_IDS.has(npcId) && text === "Yes. He lives in Edgeville.") {
       setDaveStage(player, 1);
       return;
     }
@@ -485,7 +564,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         const recipe = Object.fromEntries(DAVE_SPICES.map(({ color }) => [color, 1 + Math.floor(Math.random() * 3)]));
         player.setAttribute(DAVE_RECIPE_ATTRIBUTE, recipe);
       }
-      setDaveStage(player, 2);
+      // Capture tick 840: varbit 1878 goes to 2 as the player continues past this line.
+      event.after = () => setDaveStage(player, 2);
       return;
     }
     if (DORIS_IDS.has(npcId) && text?.includes("I'd better go and kill some hell-rats then.")) {
@@ -513,24 +593,63 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const { player, npcId, text } = event;
     if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 1)) return;
     if (BANQUET_ARIS_IDS.has(npcId)
-      && text?.includes("His fondness for rock cakes could prove key in")) {
+      // Live sets 10 on Aris's first line (RFD-Start capture, varbit 1892 0 -> 10).
+      && text?.startsWith("To protect our short angry friend from the culinaromancer's magics")) {
       setDwarfStage(player, 10);
       return;
     }
     if ([NpcIdentifiers.EMILY, NpcIdentifiers.KAYLEE, NpcIdentifiers.TINA, NpcIdentifiers.TINA_2].includes(npcId)
       && text?.startsWith("Mmmmm... the secret is in the gold.")) {
-      player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | 16);
-      setDwarfStage(player, 20);
+      // Only hundred_dwarf_beer: the stage stays 10 until Rohak's first talk (capture tick 464).
+      player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | DWARF_BEER_KNOWN);
+      syncDwarfQuestVarbits(player);
       return;
     }
     if (!DWARF_NPCS.has(npcId)) return;
-    if (text === "Fer you! Anyfin'! Fer a price of course!") {
+    if (text?.startsWith("You're delusional. Never would old Rohak give away his special recipe")) {
+      // Capture tick 839: stage 20 and Rohak's name (multi_dad 1) as he says it.
+      player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | DWARF_DAD_MET);
+      setDwarfStage(player, 20);
+    } else if (text === "Fer you! Anyfin'! Fer a price of course!") {
       player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | 0x200);
       setDwarfStage(player, 30);
-    } else if (text?.startsWith("Also... you'll need to get the ingredients too.")) {
+    } else if (text?.startsWith("You didn't say I'd have to run around... but ok!")) {
+      // Stage 40 on the line after the fee's box (tick 1086); Rohak goes back to his table a little
+      // drunk three ticks later (1089: multi_dad 2, drunk 4 -> 3) and sobers from there.
       player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | 0x400);
       setDwarfStage(player, 40);
+      api.core.TaskManager.submit(new api.core.CountdownTask(player, 3, () => {
+        if (player.isRegistered?.() === false) return;
+        const count = dwarfState(player) & 7;
+        if (count > 3) player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~7) | 3);
+        syncDwarfQuestVarbits(player);
+        startDwarfSobering(player);
+      }));
     }
+  }
+  /**
+   * Live sets hundred_timebubble_exposition on "So... I don't suppose..." (RFD-Start capture tick 1248, varp
+   * 678 bit 22), the line after the first-time talk. The imported transcript ends that talk one line early
+   * (its "end" after "Gah!..."), so its last line sets it too.
+   */
+  const TIMEBUBBLE_LINES = new Set(["So... I don't suppose you can remember exactly how I defeated him can you?",
+    "Gah! This time travel stuff makes my head hurt!"]);
+  /** RFD-Start capture tick 364: the game message arrives with the Cook's first line after the hand-in. */
+  const FEAST_PROMPT_LINE = "You absolutely MUST go through into the dining room just there and see the feast I have prepared.";
+  function handleFeastPromptLine(event) {
+    if (!COOK_IDS.has(event.npcId) || event.text !== FEAST_PROMPT_LINE) return;
+    const before = event.before;
+    event.before = () => {
+      before?.();
+      event.player.sendMessage("Honestly, you must go and look at the amazing feast that's been prepared!");
+    };
+  }
+
+  function handleTimebubbleLine({ player, npcId, text }) {
+    if (!COOK_IDS.has(npcId) || stage(player) < STAGE_OPENING_COMPLETE || player.getAttribute(TIMEBUBBLE_ATTRIBUTE)
+      || !TIMEBUBBLE_LINES.has(text)) return;
+    player.setAttribute(TIMEBUBBLE_ATTRIBUTE, true);
+    player.getPacketSender().sendVarbit(TIMEBUBBLE_EXPOSITION_VARBIT, 1);
   }
   function handleRescueStatusQuery(event) {
     const { player, rescue } = event;
@@ -586,7 +705,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function frozenRoomFromCache() {
     if (frozenRoomLayout) return frozenRoomLayout;
     const { CacheDefinitions, Location, MapObjects } = api.core;
-    const ids = new Set(FROZEN_ROOM_LOCS.map((name) => CacheDefinitions.getLocId(name)));
+    const ids = new Set([...FROZEN_ROOM_LOCS.map((name) => CacheDefinitions.getLocId(name)), ...COUNCIL_LOC_FLAGS.keys()]);
     const { minX, maxX, minY, maxY, z } = FROZEN_ROOM_SOURCE;
     const layout = [];
     for (let x = minX; x <= maxX; x++) {
@@ -600,13 +719,23 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return frozenRoomLayout = layout;
   }
   function showFrozenRoom(player) {
-    if (FROZEN_ROOM_BY_PLAYER.has(player)) return;
     const { GameObject, Location, ObjectManager } = api.core;
-    FROZEN_ROOM_BY_PLAYER.set(player, frozenRoomFromCache().map(({ id, x, y, z, type, face }) => {
-      const object = new GameObject(id, new Location(x, y, z), type, face, null).setOwner(player);
+    const wanted = frozenRoomFromCache().filter(({ id }) => !hasFlag(player, COUNCIL_LOC_FLAGS.get(id) ?? 0));
+    const previous = FROZEN_ROOM_BY_PLAYER.get(player) ?? [];
+    const current = previous.filter(object => {
+      if (wanted.some(({ id, x, y, z }) => object.getId() === id
+        && object.getLocation().equals(new Location(x, y, z)))) return true;
+      ObjectManager.deregister(object, true);
+      return false;
+    });
+    for (const { id, x, y, z, type, face } of wanted) {
+      const location = new Location(x, y, z);
+      if (current.some(object => object.getId() === id && object.getLocation().equals(location))) continue;
+      const object = new GameObject(id, location, type, face, null).setOwner(player);
       ObjectManager.register(object, true);
-      return object;
-    }));
+      current.push(object);
+    }
+    FROZEN_ROOM_BY_PLAYER.set(player, current);
   }
   function hideFrozenRoom(player) {
     for (const object of FROZEN_ROOM_BY_PLAYER.get(player) ?? []) api.core.ObjectManager.deregister(object, true);
@@ -618,12 +747,11 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       hideFrozenRoom(player);
       return;
     }
-    ensureCouncilTalkActions();
     if (inZone(player, DINING_DIMENSION)) showFrozenRoom(player);
     else hideFrozenRoom(player);
     const spawns = [...COUNCIL_SPAWNS, { id: NpcIdentifiers.CULINAROMANCER_2, x: FEAST_HEAD[0], y: FEAST_HEAD[1] }].filter(({ id }) => {
       const rescue = RESCUES.find((entry) => entry.ids.includes(id));
-      return !rescue || !hasFlag(player, rescue.flag);
+      return !rescue;
     });
     const existing = COUNCIL_BY_PLAYER.get(player);
     if (existing?.length === spawns.length && existing.every((npc) => npc?.isRegistered?.() !== false)) return;
@@ -743,9 +871,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const ids = [ObjectIdentifiers.PILE_OF_ROCK_5, ObjectIdentifiers.PILE_OF_ROCK_6,
       ObjectIdentifiers.PILE_OF_ROCK_7, ObjectIdentifiers.PILE_OF_ROCK_8];
     // The underwater entrance is in cache, but its quest rock piles are absent
-    // from the loaded region data. Place them around the entrance's west lip.
-    const tiles = [{ x: 2946, y: 9515 }, { x: 2947, y: 9515 },
-      { x: 2946, y: 9517 }, { x: 2947, y: 9517 }];
+    // from the loaded region data. The cache cliff occupies x2946/2947; place the
+    // piles on its accessible east edge, beside the cave entrance.
+    const tiles = [{ x: 2948, y: 9514 }, { x: 2948, y: 9513 },
+      { x: 2948, y: 9512 }, { x: 2948, y: 9511 }];
     for (let index = 0; index < tiles.length; index++) {
       const tile = tiles[index];
       ObjectManager.register(new GameObject(ids[index], new Location(tile.x, tile.y, 1), 10, 0, null), true);
@@ -807,7 +936,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     if (COOK_IDS.has(npcId) && page) {
       if (recoverOpeningFeast(player)) syncRescueQuestVarbits(player);
-      if (pirateState(player) & 16) {
+      // Live (RFD-Start ticks 1006-1249): with Pirate Pete inspected, the first talk after the feast is still the
+      // opening's time-bubble talk; the pirate's recap is one of its menu options. His own page's copy has no
+      // first-time lines, so it serves only later talks.
+      if ((pirateState(player) & 16) && player.getAttribute(TIMEBUBBLE_ATTRIBUTE)) {
         const pirateVariant = pages.find((entry) => entry.page === PIRATE_PAGE);
         if (pirateVariant) return { page: PIRATE_PAGE, variant: "finishing-up-talking-to-the-cook" };
       }
@@ -832,16 +964,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
           return { page: finalPage, variant: portalOpen ? "starting-off-talking-to-aris-again" : "starting-off" };
         }
       }
-      if (stage(player) >= STAGE_OPENING_COMPLETE) {
-        const nextRescue = RESCUES.find((entry) => !hasFlag(player, entry.flag));
-        if (nextRescue && pages.some((entry) => entry.page === nextRescue.page)) {
-          return { page: nextRescue.page, variant: nextRescue.variant };
-        }
-      }
-      const arisPage = pages.find((entry) => entry.page === "Recipe for Disaster/Another Cook's Quest");
-      if (arisPage && stage(player) < STAGE_OPENING_COMPLETE) {
-        return { page: arisPage.page, variant: "chef-surprise-talking-to-aris" };
-      }
+      // Talk-to in the frozen room is her own conversation (RFD-Start capture: "Hi." / "Hello there
+      // adventurer. How can I assist you?"); each rescue starts from Inspect on its guest.
+      const arisPage = pages.find((entry) => entry.page === PAGE);
+      if (arisPage) return { page: arisPage.page, variant: "chef-surprise-talking-to-aris" };
     }
     if (DWARF_NPCS.has(npcId) && stage(player) >= STAGE_OPENING_COMPLETE && !hasFlag(player, 1)
       && pages.some((entry) => entry.page === DWARF_PAGE)) {
@@ -901,6 +1027,17 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const ownPage = pageNames.some(page => page.startsWith("Recipe for Disaster"));
     // The castle Cook's shared menu is the only non-RFD page RFD answers.
     const ownCondition = ownPage || (COOK_IDS.has(npcId) && pageNames.includes("Cook (Lumbridge)"));
+    if (ROHAK_IDS.has(npcId)) {
+      const cake = [ItemIdentifiers.DWARVEN_ROCK_CAKE, ItemIdentifiers.DWARVEN_ROCK_CAKE_2];
+      // Rohak's talk once the dwarf is freed (Transcript:Rohak), and the quest's lost-cake check.
+      if (pageNames.includes("Rohak")) {
+        if (stepId === "9LEXSe") return cake.some((id) => has(player, id));
+        if (stepId === "RCICmB") return !has(player, ItemIdentifiers.COINS, 100);
+        if (stepId === "BY_3gG") return has(player, ItemIdentifiers.COINS, 100);
+      }
+      if (stepId === "NYvt8V") return cake.some((id) => owns(player, id));
+      if (stepId === "Gznnkq") return !cake.some((id) => owns(player, id));
+    }
     if (OGRE_BOAT_IDS.has(npcId)) {
       const inventory = player.getInventory();
       const chompies = [ItemIdentifiers.RAW_CHOMPY, ItemIdentifiers.RAW_CHOMPY_2,
@@ -935,6 +1072,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     // to the F2P line on a members world and makes RFD appear unavailable.
     if (ownCondition && value.includes("free-to-play world")) return false;
     if (ownCondition && value.includes("members' world")) return true;
+    // hundred_timebubble_exposition: the Cook's time-bubble talk plays once.
+    if (ownPage && COOK_IDS.has(npcId) && value === "when talking to the cook for the first time:") {
+      return !player.getAttribute(TIMEBUBBLE_ATTRIBUTE);
+    }
     if (ownPage && stepId === "2hoQn_") return !completedQuest(player, "beneath_cursed_sands");
     if (ownPage && stepId === "thzrOu") return completedQuest(player, "beneath_cursed_sands");
     if (ownCondition && (value.includes("does not meet the requirements") || value.includes("doesn't meet the requirements"))) {
@@ -1001,6 +1142,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       if (value.includes("has all the items")) return count === ingredients.length;
       if (value.includes("doesn't have enough money")) return !has(player, ItemIdentifiers.COINS, 100);
       if (value.includes("has enough money")) return has(player, ItemIdentifiers.COINS, 100);
+      // The barmaids' ale menu (3 coins a drink).
+      if (value.includes("does not have 3 or more coins")) return !has(player, ItemIdentifiers.COINS, 3);
+      if (value.includes("has 3 or more coins")) return has(player, ItemIdentifiers.COINS, 3);
     }
     if (stepId === "WmehZl") return player.getInventory().getAmount(ItemIdentifiers.ROCK_7) < 5;
     if (stepId === "-Rkyte") return player.getInventory().getAmount(ItemIdentifiers.ROCK_7) >= 5;
@@ -1038,10 +1182,29 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return null;
   }
 
+  /**
+   * The transcript's start hook comes with "Yes.", but live starts the quest later. At RFD-Start capture
+   * tick 218, varp 678 = 1 and "You've started a new quest" arrive as the Cook's 100-coins line shows,
+   * after he has listed the ingredients. A player who closes the chat before then has not started it.
+   */
+  const START_ACCEPTED = new WeakSet();
+  const START_LINE = "I have given you 100 coins to cover any expenses you may incur, feel free to keep the change.";
   function handleHook({ player, npcId, hook }) {
     if (!COOK_IDS.has(npcId) || hook !== START_HOOK || stage(player) !== 0) return;
-    quest.setStage(player, STAGE_STARTED);
-    player.getInventory().adds(ItemIdentifiers.COINS, 100);
+    START_ACCEPTED.add(player);
+  }
+
+  function handleStartLine(event) {
+    const { player, npcId, text } = event;
+    if (!COOK_IDS.has(npcId) || text !== START_LINE || !START_ACCEPTED.has(player)) return;
+    const before = event.before;
+    event.before = () => {
+      before?.();
+      if (!START_ACCEPTED.delete(player) || stage(player) !== 0) return;
+      quest.setStage(player, STAGE_STARTED);
+      player.sendMessage(questStartMessage(player, "Recipe for Disaster"));
+      player.getInventory().adds(ItemIdentifiers.COINS, 100);
+    };
   }
 
   function handleMurphy(event) {
@@ -1319,42 +1482,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       event.handled = true;
       return;
     }
-    if (DWARF_NPCS.has(event.npcId) && ["v6k1zE", "ALTCu0"].includes(stepId)) {
-      for (const id of [ItemIdentifiers.BOWL_OF_WATER, ItemIdentifiers.EGG,
-        ItemIdentifiers.POT_OF_FLOUR, ItemIdentifiers.BUCKET_OF_MILK]) player.getInventory().deleteNumber(id, 1);
-      return;
-    }
-    if (DWARF_NPCS.has(event.npcId) && stepId === "wpCexm") {
-      if (hasSpace(player)) {
-        player.getInventory().adds(ItemIdentifiers.DWARVEN_ROCK_CAKE, 1);
-        player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | 0x800);
-        setDwarfStage(player, 50);
-      }
-      else player.sendMessage("You need an empty inventory slot to take the hot rock cake.");
-      return;
-    }
-    if (DWARF_NPCS.has(event.npcId) && stepId === "dqFo5Y") {
-      const count = dwarfState(player) & 7;
-      if (count === 0 && has(player, ItemIdentifiers.ASGOLDIAN_ALE)) {
-        player.getInventory().deleteNumber(ItemIdentifiers.ASGOLDIAN_ALE, 1);
-        player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~7) | 1);
-        syncDwarfQuestVarbits(player);
-      }
-      return;
-    }
-    if (DWARF_NPCS.has(event.npcId) && stepId === "f9I7o9") {
-      player.getInventory().deleteNumber(ItemIdentifiers.COINS, 100);
-      return;
-    }
-    if (DWARF_NPCS.has(event.npcId) && ["9KHClW", "VIoVIB", "QrDkgJ", "nEtD3S"].includes(stepId)) {
-      const cost = { "9KHClW": 50, VIoVIB: 100, QrDkgJ: 200, nEtD3S: 150 }[stepId];
-      player.getInventory().deleteNumber(ItemIdentifiers.COINS, cost);
-      if (stepId === "9KHClW") player.getInventory().deleteNumber(ItemIdentifiers.CHOCOLATE_BAR, 1);
-      if (stepId === "VIoVIB") player.getInventory().deleteNumber(ItemIdentifiers.PLAIN_PIZZA, 1);
-      player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | 16);
-      syncDwarfQuestVarbits(player);
-      return;
-    }
+    if (DWARF_NPCS.has(event.npcId) && event.pages?.some(({ page }) => page === DWARF_PAGE)
+      && handleDwarfStep(event)) return;
+    if (ROHAK_IDS.has(event.npcId) && event.pages?.some(({ page }) => page === "Rohak")
+      && handleRohakCakeStep(event)) return;
     if (event.npcId === NpcIdentifiers.MURPHY && event.pages?.some(({ page }) => page === PIRATE_PAGE)
       && stepId === "FY6rCP") {
       if (!has(player, ItemIdentifiers.EMPTY_FISHBOWL) || !hasSpace(player)) {
@@ -1383,7 +1514,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       }
       setPirateState(player, pirateState(player) | 4);
       player.setAttribute(PIRATE_FIRST_DIVE_ATTRIBUTE, true);
-      moveTo(player, 2960, 9512, 1);
+      moveTo(player, 2963, 9477, 1);
       setPirateStage(player, 40);
       return;
     }
@@ -1433,24 +1564,104 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     };
   }
 
+  /**
+   * Dave's first-visit menus as live has them (capture ticks 567-640): "Nice basement!", "Weren't you
+   * going to give up evil?" and "What did you eat at the secret council meeting?" first; after a
+   * story the menu leaves that story out, "So have you had any luck with the demon-summoning?" comes
+   * only after "Nice basement!", and "See you later." is added. The lines are the Wiki's.
+   */
+  function daveFirstMenus(steps) {
+    const choice = steps.find((step) => step.type === "choice");
+    if (!choice) return steps;
+    const option = (start) => choice.options.find((entry) => entry.text.startsWith(start));
+    const lines = (entry) => (entry?.steps ?? []).filter((step) => step.type !== "jump");
+    const nice = option("Nice basement"), evil = option("Weren't you"), ate = option("What did you eat");
+    const demon = option("So have you had any luck"), bye = option("See you later");
+    if (![nice, evil, ate, demon, bye].every(Boolean)) return steps;
+    const menu = (options) => ({ type: "choice", options });
+    // Unrolled, not cyclic (the dialogue runner walks step trees); past the last level the Wiki's own menu carries on.
+    const pick = (entry, next) => ({ text: entry.text, steps: next ? [...lines(entry), next] : entry.steps });
+    const after = (story, depth) => {
+      if (depth <= 0) return choice;
+      if (story === "nice") return menu([pick(demon, after("demon", depth - 1)), pick(evil, after("evil", depth - 1)), pick(ate), pick(bye)]);
+      if (story === "demon") return menu([pick(evil, after("evil", depth - 1)), pick(ate), pick(bye)]);
+      return menu([pick(nice, after("nice", depth - 1)), pick(ate), pick(bye)]);
+    };
+    const afterNice = after("nice", 8), afterEvil = after("evil", 8);
+    return steps.map((step) => step === choice ? menu([pick(nice, afterNice), pick(evil, afterEvil), pick(ate)]) : step);
+  }
+  /**
+   * After "I can't not, I already have!", "There will be a temporal paradox..." and "I don't know",
+   * live goes back to the five time-travel explanations (capture ticks 754, 773, 784), the menu that
+   * opened them; the imported "shows other options" replays the three answers instead.
+   */
+  function daveFoodAnswersGoBack(raw) {
+    const branches = loadTranscripts(api)?.["Recipe for Disaster/Freeing Evil Dave"]?.branches ?? {};
+    const answers = (step) => step?.type === "choice" && step.options?.some((entry) => entry.text === "I can't not, I already have!");
+    const holds = (steps, seen = new Set()) => (steps ?? []).some((step) => answers(step)
+      || (step?.type === "call" && !seen.has(step.branch) && (seen.add(step.branch), holds(branches[step.branch], seen)))
+      || holds(step?.steps, seen) || (step?.options ?? []).some((entry) => holds(entry.steps, seen)));
+    const fix = (steps, inlined = new Set()) => (steps ?? []).map((step) => {
+      if (answers(step)) {
+        return { ...step, options: step.options.map((entry) => ({ ...entry, steps: (entry.steps ?? []).map((inner, i, all) =>
+          i === all.length - 1 && inner.type === "jump" && inner.reference === "other" ? { ...inner, reference: "previous" } : inner) })) };
+      }
+      if (step?.type === "call" && !inlined.has(step.branch) && holds(branches[step.branch])) {
+        return { type: "jump", steps: fix(branches[step.branch], new Set([...inlined, step.branch])) };
+      }
+      const out = { ...step };
+      if (Array.isArray(step?.steps)) out.steps = fix(step.steps, inlined);
+      if (Array.isArray(step?.options)) out.options = step.options.map((entry) => ({ ...entry, steps: fix(entry.steps, inlined) }));
+      return out;
+    });
+    return fix(raw);
+  }
+  /**
+   * Whether the player's follower is a hellcat of any stage (hellkitten, hellcat, overgrown, wily, lazy),
+   * as the Pets plugin's cat stages say: its "pets:rat-pits-cat" answer gives the following cat's stage.
+   */
+  function followedByHellcat(player) {
+    const request = { player, cat: null };
+    api.emitCustomEvent("pets:rat-pits-cat", request);
+    return String(request.cat?.stage ?? "").includes("hell");
+  }
+  /**
+   * Talk-to Dave (RFD-EvilDave capture). After "Welcome", a hellcat following the player draws
+   * "Woah, that's one totally evil cat!" (ticks 1596-3274). Holding a spicy stew before Dave has
+   * approved one, the player asks him to taste it at once, with no menu (ticks 1346, 1491, 1595);
+   * once he has, "Could you taste this stew please?" is the fourth option (ticks 3260, 3275).
+   */
   function handleDaveTalk(event) {
     if (!EVIL_DAVE_IDS.has(event.npcId) || stage(event.player) < STAGE_OPENING_COMPLETE || hasFlag(event.player, 16)) return false;
     if (atShadowUzerDave(event.player)) return false;
     const option = event.definition?.getActions?.()?.[event.clickType - 1];
     if (option !== "Talk-to") return false;
     event.handled = true;
-    const state = Number(event.player.getAttribute(DAVE_STATE_ATTRIBUTE)) || 0;
+    const { player, npcId } = event;
+    const state = Number(player.getAttribute(DAVE_STATE_ATTRIBUTE)) || 0;
     if (!(state & 1)) {
-      if (!event.player.getAttribute(DAVE_RECIPE_ATTRIBUTE)) {
+      if (!player.getAttribute(DAVE_RECIPE_ATTRIBUTE)) {
         const recipe = Object.fromEntries(DAVE_SPICES.map(({ color }) => [color, 1 + Math.floor(Math.random() * 3)]));
-        event.player.setAttribute(DAVE_RECIPE_ATTRIBUTE, recipe);
+        player.setAttribute(DAVE_RECIPE_ATTRIBUTE, recipe);
       }
-      syncDaveQuestVarbits(event.player);
+      syncDaveQuestVarbits(player);
     }
-    require("../QuestRuntime").startTranscript(api, event.player, event.npcId,
-      "Recipe for Disaster/Freeing Evil Dave", state & 1
-        ? "talking-to-evil-dave-talking-to-evil-dave-again-after-getting-him-to-tell-you-what-he-ate"
-        : "talking-to-evil-dave");
+    const page = "Recipe for Disaster/Freeing Evil Dave";
+    const variant = state & 1
+      ? "talking-to-evil-dave-talking-to-evil-dave-again-after-getting-him-to-tell-you-what-he-ate"
+      : "talking-to-evil-dave";
+    const catLine = followedByHellcat(player)
+      ? [{ type: "line", speaker: "Evil Dave", text: "Woah, that's one totally evil cat! It looks way more evil than you!" }] : [];
+    const stewSlot = state & 2 ? player.getInventory().getSlotForItemId(ItemIdentifiers.SPICY_STEW) : -1;
+    const tasting = stewSlot >= 0 ? daveTastingSteps(player, stewSlot) : null;
+    require("../QuestRuntime").startTranscript(api, player, npcId, page, variant, (raw) => {
+      const [welcome, ...wiki] = daveFoodAnswersGoBack(raw);
+      const rest = state & 1 ? wiki : daveFirstMenus(wiki);
+      if (!tasting) return [welcome, ...catLine, ...rest];
+      if (!(state & 4)) return [welcome, ...catLine, ...tasting];
+      return [welcome, ...catLine, ...rest.map((step) => step.type === "choice"
+        ? { ...step, options: [...step.options, { text: "Could you taste this stew please?", steps: tasting }] } : step)];
+    });
     return true;
   }
 
@@ -1460,13 +1671,36 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (option !== "Talk-to") return false;
     event.handled = true;
     const state = Number(event.player.getAttribute(DAVE_STATE_ATTRIBUTE)) || 0;
-    const variant = state & 2 ? "getting-the-recipe-from-doris-talking-to-doris-again"
+    const tasted = (state & 4) !== 0;
+    const variant = tasted ? "getting-the-recipe-from-doris-stew-tasting-with-evil-dave-talking-to-doris-again"
+      : state & 2 ? "getting-the-recipe-from-doris-talking-to-doris-again"
       : state & 1 ? "getting-the-recipe-from-doris" : "talking-to-doris";
     require("../QuestRuntime").startTranscript(api, event.player, event.npcId,
-      "Recipe for Disaster/Freeing Evil Dave", variant);
+      "Recipe for Disaster/Freeing Evil Dave", variant, state & 2 ? dorisAgainSteps : undefined);
     return true;
   }
+  /**
+   * Doris once the spices are promised (RFD-EvilDave capture). Before Dave approves a stew the Wiki's
+   * "How did Dave come to be evil?" has no lines, though live plays the four lines the later variant
+   * lists (ticks 925-951), so they are taken from there. After he approves one the menu is Yes / the
+   * wilderness / how Dave came to be evil (tick 3300); the Wiki's "What's happened to my cat?" turns a
+   * following hellcat back, which tsps does not do yet, so that option is left out.
+   */
+  function dorisAgainSteps(raw) {
+    const later = loadTranscripts(api)?.["Recipe for Disaster/Freeing Evil Dave"]?.variants?.["getting-the-recipe-from-doris-stew-tasting-with-evil-dave-talking-to-doris-again"];
+    const evilSteps = later?.find(step => step?.type === "choice")?.options
+      ?.find(option => option.text === "How did Dave come to be evil?")?.steps ?? [];
+    return raw.map(step => step?.type !== "choice" ? step : {
+      ...step,
+      options: step.options
+        .filter(option => option.text !== "What's happened to my cat?")
+        .map(option => option.text === "How did Dave come to be evil?" && !(option.steps?.length) ? { ...option, steps: evilSteps } : option),
+    });
+  }
 
+  // RFD-EvilDave capture (2026-12-16, ticks 1232-1537): every hell-rat the cat catches after Doris's
+  // line drops one spice of 1-4 doses beside its ashes, owner-only for 200 ticks, with no game
+  // message (the player's "Hey well done puss, you got it!" is the cat's).
   function dropDaveSpice({ player, verminName, location }) {
     if (verminName !== "Hell-Rat" || stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 16)
       || !(Number(player.getAttribute(DAVE_STATE_ATTRIBUTE)) & 2) || !location) return;
@@ -1474,66 +1708,157 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const dose = 1 + Math.floor(Math.random() * spice.ids.length);
     const { Item, Location } = api.core;
     api.getItemOnGroundManager().registerLocation(player, new Item(spice.ids[spice.ids.length - dose], 1),
-      new Location(location.getX(), location.getY(), location.getZ()));
-    player.sendMessage(`Your cat catches a hell-rat and finds ${spice.color} spice (${dose}).`);
+      new Location(location.getX(), location.getY(), location.getZ()), player.getPrivateArea(),
+      { goesGlobal: false, despawnDelay: 200 });
   }
 
   function spiceForItem(itemId) {
     for (const spice of DAVE_SPICES) {
       const index = spice.ids.indexOf(itemId);
-      if (index >= 0) return { color: spice.color, doses: spice.ids.length - index };
+      if (index >= 0) return { color: spice.color, ids: spice.ids, doses: spice.ids.length - index };
     }
+    if (itemId === ItemIdentifiers.EMPTY_SPICE_SHAKER) return { color: null, ids: null, doses: 0 };
     return null;
   }
+  /** A shaker holding `doses` of a colour's spice, or the empty shaker. */
+  function spiceShaker(spice, doses) {
+    return doses > 0 ? spice.ids[spice.ids.length - doses] : ItemIdentifiers.EMPTY_SPICE_SHAKER;
+  }
+  function setInventorySlot(player, slot, itemId) {
+    player.getInventory().setItem(slot, new api.core.Item(itemId, itemId < 0 ? 0 : 1)).refreshItems();
+  }
 
+  /**
+   * Same-colour shakers pour together like potion doses (capture ticks 1481, 1658, 2498): the
+   * shaker used on gets up to four doses, the one used keeps the rest or empties. Different
+   * colours are left to the engine's "Nothing interesting happens." (tick 1653).
+   */
+  function handleDaveSpiceCombine(event) {
+    const { player, usedItemId, usedWithItemId, usedItemSlot, usedWithItemSlot } = event;
+    const used = spiceForItem(usedItemId), target = spiceForItem(usedWithItemId);
+    if (!used || !target || !used.color || used.color !== target.color || usedItemSlot === usedWithItemSlot) return;
+    event.handled = true;
+    const total = used.doses + target.doses;
+    const into = Math.min(4, total);
+    if (into === target.doses) return;
+    setInventorySlot(player, usedWithItemSlot, spiceShaker(target, into));
+    setInventorySlot(player, usedItemSlot, spiceShaker(used, total - into));
+  }
+
+  /**
+   * One dose per use (capture ticks 1286-3230): the shaker steps down a dose, its last dose leaves
+   * the empty shaker, and the stew in that slot becomes the spicy stew. A plain stew starts over:
+   * the stew's dose varbits 1879-1882 go to zero and the new colour to one (ticks 1333, 1487).
+   */
   function handleDaveStewMix(event) {
-    const { player, usedItemId, usedWithItemId } = event;
+    const { player, usedItemId, usedWithItemId, usedItemSlot, usedWithItemSlot } = event;
     if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 16)
       || !(Number(player.getAttribute(DAVE_STATE_ATTRIBUTE)) & 2)) return;
-    const stewId = [ItemIdentifiers.STEW, ItemIdentifiers.STEW_2, ItemIdentifiers.STEW_3]
-      .find((id) => id === usedItemId || id === usedWithItemId);
-    const spicyId = [ItemIdentifiers.SPICY_STEW, ItemIdentifiers.SPICY_STEW_2]
-      .find((id) => id === usedItemId || id === usedWithItemId);
-    const spiceItem = [usedItemId, usedWithItemId].map(spiceForItem).find(Boolean);
-    if (!spiceItem || (!stewId && !spicyId)) return;
+    const stews = [ItemIdentifiers.STEW, ItemIdentifiers.STEW_2, ItemIdentifiers.STEW_3, ItemIdentifiers.SPICY_STEW];
+    const stewSlot = stews.includes(usedWithItemId) ? usedWithItemSlot : stews.includes(usedItemId) ? usedItemSlot : -1;
+    const spiceSlot = stewSlot === usedWithItemSlot ? usedItemSlot : usedWithItemSlot;
+    const stewId = stewSlot === usedWithItemSlot ? usedWithItemId : usedItemId;
+    const spice = spiceForItem(stewSlot === usedWithItemSlot ? usedItemId : usedWithItemId);
+    if (stewSlot < 0 || !spice?.color) return;
     event.handled = true;
-    const existing = player.getAttribute(DAVE_STEW_ATTRIBUTE);
-    const doses = stewId ? {} : { ...(existing?.doses ?? {}) };
-    doses[spiceItem.color] = (doses[spiceItem.color] || 0) + spiceItem.doses;
-    if (doses[spiceItem.color] > 4) {
+    const plain = stewId !== ItemIdentifiers.SPICY_STEW;
+    const doses = plain ? {} : { ...(player.getAttribute(DAVE_STEW_ATTRIBUTE)?.doses ?? {}) };
+    // Ours: no recording adds a fourth dose of a colour. The recipe and the stew's smell stop at three.
+    if ((doses[spice.color] || 0) >= 3) {
       player.sendMessage("That stew already has too much of that spice.");
       return;
     }
-    player.getInventory().deleteNumber(stewId ?? spicyId, 1);
-    player.getInventory().deleteNumber([usedItemId, usedWithItemId].find((id) => spiceForItem(id)), 1);
-    player.getInventory().adds(ItemIdentifiers.SPICY_STEW, 1);
+    doses[spice.color] = (doses[spice.color] || 0) + 1;
+    setInventorySlot(player, spiceSlot, spiceShaker(spice, spice.doses - 1));
+    if (plain) setInventorySlot(player, stewSlot, ItemIdentifiers.SPICY_STEW);
     player.setAttribute(DAVE_STEW_ATTRIBUTE, { doses });
     syncDaveQuestVarbits(player);
-    player.sendMessage(`You add ${spiceItem.doses} dose${spiceItem.doses === 1 ? "" : "s"} of ${spiceItem.color} spice to the stew.`);
+    player.sendMessage(`You add some ${spice.color} spice to the stew.`);
+  }
+
+  /** Smell (capture ticks 1296, 3478): a box naming the stew's red, yellow, orange and brown doses. */
+  const DAVE_SMELL_WORDS = ["No", "A little", "Some", "A lot"];
+  function handleDaveStewSmell(event) {
+    const { player } = event;
+    if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 16)) return false;
+    const doses = player.getAttribute(DAVE_STEW_ATTRIBUTE)?.doses ?? {};
+    const parts = ["red", "yellow", "orange", "brown"]
+      .map((color) => `${DAVE_SMELL_WORDS[Math.min(3, Number(doses[color]) || 0)]} ${color} spice`);
+    const { DialogueChainBuilder, StatementDialogue } = api.core;
+    const chain = new DialogueChainBuilder();
+    chain.add(new StatementDialogue(0, `The stew smells like it contains: ${parts.join(" ")}.`));
+    player.getDialogueManager().startDialogues(chain);
+    return true;
+  }
+
+  // Dave's answer to a stew he eats: the bowl comes back with his eating animation and sound on
+  // that line, two ticks after the player's question (capture ticks 1321-1323).
+  const DAVE_TASTING = new WeakMap();
+  const DAVE_EATS_LINES = new Set([
+    "That stew doesn't have any spices in it at all! That can't be right!",
+    "That's nothing like the stew I tasted. All the spices are wrong.",
+    "Hmm... I think you've got the amount of one spice right, but the others are wrong.",
+    "You've got the amount of two of the spices right, but two of them are wrong.",
+    "That stew is pretty evil! But I think one of the spices is still a bit wrong.",
+  ]);
+  function handleDaveTastingLine(event) {
+    const { player, text } = event;
+    const pending = DAVE_TASTING.get(player);
+    if (!pending || !EVIL_DAVE_IDS.has(event.npcId)) return;
+    if (text === "Now I just have to go back in time and give it to your earlier self!") {
+      // Capture tick 3246: stage 4 once the player has said it, and the stew is kept ("Don't eat it all!").
+      DAVE_TASTING.delete(player);
+      event.after = () => {
+        player.setAttribute(DAVE_STATE_ATTRIBUTE, (Number(player.getAttribute(DAVE_STATE_ATTRIBUTE)) || 0) | 4);
+        setDaveStage(player, 4);
+      };
+      return;
+    }
+    if (!DAVE_EATS_LINES.has(text)) return;
+    DAVE_TASTING.delete(player);
+    const npc = event.npc ?? pending.npc;
+    event.before = () => {
+      if (player.getInventory().get(pending.slot)?.getId?.() === pending.itemId) {
+        setInventorySlot(player, pending.slot, ItemIdentifiers.BOWL);
+      }
+      npc?.performAnimation?.(new api.core.Animation(829));
+      player.getPacketSender().sendSound(2393, 1, 0);
+    };
   }
 
   function handleDaveStewTaste(event) {
     const { player, npcId, itemId } = event;
-    if (!EVIL_DAVE_IDS.has(npcId) || ![ItemIdentifiers.SPICY_STEW, ItemIdentifiers.STEW, ItemIdentifiers.STEW_2, ItemIdentifiers.STEW_3].includes(itemId)
+    if (!EVIL_DAVE_IDS.has(npcId) || atShadowUzerDave(player)
+      || ![ItemIdentifiers.SPICY_STEW, ItemIdentifiers.STEW, ItemIdentifiers.STEW_2, ItemIdentifiers.STEW_3].includes(itemId)
       || stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 16)) return;
     event.handled = true;
+    tasteDaveStew(player, npcId, event.target, event.slot, itemId);
+  }
+  /** The tasting variant for the stew in `slot`, with Dave's eating armed for that stew. */
+  function daveTastingVariant(player, itemId) {
     const recipe = player.getAttribute(DAVE_RECIPE_ATTRIBUTE);
     const stew = player.getAttribute(DAVE_STEW_ATTRIBUTE);
     const plain = itemId !== ItemIdentifiers.SPICY_STEW;
     const matching = !plain && recipe && stew ? DAVE_SPICES.filter(({ color }) => Number(recipe[color]) === Number(stew.doses?.[color])).length : 0;
-    const variant = plain ? "getting-the-recipe-from-doris-stew-tasting-with-evil-dave-plain-stew"
+    return plain ? "getting-the-recipe-from-doris-stew-tasting-with-evil-dave-plain-stew"
       : matching === 4 ? "getting-the-recipe-from-doris-stew-tasting-with-evil-dave-correct-spicy-stew"
       : matching === 3 ? "getting-the-recipe-from-doris-stew-tasting-with-evil-dave-three-spices-correct"
         : matching === 2 ? "getting-the-recipe-from-doris-stew-tasting-with-evil-dave-two-spices-correct"
           : matching === 1 ? "getting-the-recipe-from-doris-stew-tasting-with-evil-dave-one-spice-correct"
             : "getting-the-recipe-from-doris-stew-tasting-with-evil-dave-completely-wrong-spicy-stew";
-    player.getInventory().deleteNumber(itemId, 1);
-    if (matching === 4) {
-      player.setAttribute(DAVE_STATE_ATTRIBUTE, (Number(player.getAttribute(DAVE_STATE_ATTRIBUTE)) || 0) | 4);
-      setDaveStage(player, 4);
-    } else syncDaveQuestVarbits(player);
-    require("../QuestRuntime").startTranscript(api, player, npcId, "Recipe for Disaster/Freeing Evil Dave", variant);
   }
+  function daveTastingSteps(player, slot) {
+    const itemId = player.getInventory().get(slot)?.getId?.();
+    const steps = loadTranscripts(api)?.["Recipe for Disaster/Freeing Evil Dave"]?.variants?.[daveTastingVariant(player, itemId)];
+    if (!Array.isArray(steps)) return null;
+    DAVE_TASTING.set(player, { slot, itemId });
+    return steps;
+  }
+  function tasteDaveStew(player, npcId, npc, slot, itemId) {
+    DAVE_TASTING.set(player, { slot, itemId, npc });
+    require("../QuestRuntime").startTranscript(api, player, npcId, "Recipe for Disaster/Freeing Evil Dave", daveTastingVariant(player, itemId));
+  }
+
 
   function handleLampRub(event) {
     if (event.itemId !== ItemIdentifiers.ANTIQUE_LAMP_3 || !quest.isComplete(event.player)) return false;
@@ -1579,7 +1904,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       const state = Number(player.getAttribute(DAVE_STATE_ATTRIBUTE)) || 0;
       const rightRecipe = recipe && stew && DAVE_SPICES.every(({ color }) => Number(recipe[color]) === Number(stew.doses?.[color]));
       if (!(state & 4) || !rightRecipe) {
-        player.sendMessage("First find the right recipe with Evil Dave in Edgeville, then bring that same stew back to the banquet.");
+        // The Wiki transcript's two refusals: a stew Dave has not approved yet, and a wrong one.
+        require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_3, rescue.page, !(state & 4)
+          ? "saving-dave-using-a-spicy-stew-on-dave-before-confirming-what-stew-is-correct"
+          : "saving-dave-using-the-wrong-spicy-spew-on-dave");
         return;
       }
     }
@@ -1588,6 +1916,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       return;
     }
     player.getInventory().deleteNumber(rescue.item, 1);
+    if (rescue.scroll) RESCUE_TALLY_HELD.add(player);
     completed(player, rescue.flag);
     if (rescue.flag === 4) {
       const skills = player.getSkillManager();
@@ -1605,63 +1934,172 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       for (const [skill, amount] of rewards) player.getSkillManager().addExperiences(skill, amount);
     }
     const { startTranscript } = require("../QuestRuntime");
-    startTranscript(api, player, npcId, rescue.page, rescue.finish);
+    // Aris's "[number] council members left" (capture tick 1309: 6 left after the second rescue).
+    const left = RESCUES.filter((entry) => !hasFlag(player, entry.flag)).length;
+    const finish = () => startTranscript(api, player, npcId, rescue.page, rescue.finish,
+      (steps) => JSON.parse(JSON.stringify(steps).replaceAll("[number]", String(left))));
+    if (rescue.scroll?.before) {
+      finishAroundScroll(player, npcId, rescue, left);
+      return;
+    }
+    if (rescue.scroll) {
+      openRescueScroll(player, rescue.scroll);
+      RESCUE_SCROLL_PENDING.set(player, finish);
+      return;
+    }
+    finish();
     player.sendMessage(`You have freed ${rescue.name}.`);
   }
 
-  function handleCouncilInteraction(event) {
-    const { player, npcId } = event;
-    if (!inZone(player, DINING_DIMENSION) || stage(player) < STAGE_OPENING_COMPLETE) return false;
-    const option = event.definition?.getActions?.()?.[event.clickType - 1];
-    if (option !== "Talk-to" && option !== "Inspect") return false;
-    const rescue = RESCUES.find((entry) => entry.ids.includes(npcId));
-    if (!rescue) return false;
+  /** A subquest's completion scroll, as live sends it (RFD-MountainDwarf tick 1301). */
+  function openRescueScroll(player, scroll) {
+    const sender = player.getPacketSender();
+    const uid = (child) => (153 << 16) | child;
+    sender.sendJingle(152, 0); // quest complete 1
+    sender.sendInterfaceRemoval();
+    sender.sendInterfaceScript(2524, [-1, -1]);
+    sender.sendInterface(153);
+    sender.sendInterfaceFlagsRange(uid(16), -1, -1, 1 << 1);
+    sender.sendString(scroll.title, uid(4));
+    sender.sendItemOnInterfaces(uid(5), scroll.model, 1);
+    sender.sendInterfacePosition?.(uid(5), scroll.position[0], scroll.position[1]);
+    for (let i = 0; i < 7; i++) sender.sendString(scroll.lines[i] ?? "", uid(9 + i));
+  }
+
+  function rescueScrollClosed({ player, interfaceId }) {
+    if (interfaceId !== undefined && interfaceId !== 153) return;
+    const finish = RESCUE_SCROLL_PENDING.get(player);
+    if (!finish) return;
+    RESCUE_SCROLL_PENDING.delete(player);
+    RESCUE_TALLY_HELD.delete(player);
+    syncRescueQuestVarbits(player);
+    finish();
+  }
+
+  function councilObjectRescue(event) {
+    const { player, object } = event;
+    if (!player || !object || !inZone(player, DINING_DIMENSION)
+      || stage(player) < STAGE_OPENING_COMPLETE || quest.isComplete(player)
+      || player.getAttribute(FEAST_PENDING_ATTRIBUTE) || Feast.get(player)
+      || object.getOwner() !== player || object.getPrivateArea() !== player.getPrivateArea()
+      || !FROZEN_ROOM_BY_PLAYER.get(player)?.includes(object)) return null;
+    const flag = COUNCIL_LOC_FLAGS.get(event.definition?.id);
+    return RESCUES.find(entry => entry.flag === flag && !hasFlag(player, flag)) ?? null;
+  }
+
+  function inspectCouncil(event) {
+    const rescue = councilObjectRescue(event);
+    if (!rescue || event.definition.getActions()?.[event.clickType - 1] !== "Inspect") return;
     event.handled = true;
+    const { player } = event;
     if (!rescueRequirement(player, rescue.flag)) {
       player.sendMessage(rescueRequirementText(rescue.flag));
+      return;
+    }
+    if (rescue.flag === 16 && inspectDave(player, rescue)) return;
+    startRescue(player, rescue);
+  }
+
+  /**
+   * Inspect on the frozen Dave (RFD-EvilDave capture). Once briefed, Aris repeats her reminder
+   * (tick 282). Holding the stew Dave approved, Inspect frees him (tick 3543); the Wiki has
+   * "use the stew on Dave" for that, which still works through feedCouncil.
+   */
+  function inspectDave(player, rescue) {
+    const stage = daveQuestStage(player);
+    if (stage >= 4 && player.getInventory().contains(ItemIdentifiers.SPICY_STEW)) {
+      rescueByItem({ player, npcId: rescue.ids[0], itemId: ItemIdentifiers.SPICY_STEW, handled: false });
       return true;
     }
-    if (hasFlag(player, rescue.flag)) return true;
-    if (has(player, rescue.item)) {
-      player.sendMessage(`Use the prepared item on ${rescue.name} to free them.`);
-      return true;
-    }
-    player.sendMessage(`Speak to Aris about freeing ${rescue.name} to learn the next step.`);
+    if (stage < 1) return false;
+    // Once Dave has approved a stew, the Wiki's "Saving Dave" section has its own Inspect row; before
+    // that Aris repeats her reminder, as the capture shows at stage 1.
+    require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_3, rescue.page,
+      stage >= 4 ? "saving-dave-inspecting-dave" : "starting-out-talking-to-aris-again");
     return true;
   }
 
-  function handleArisInteraction(event) {
-    const { player, npcId } = event;
-    if (!BANQUET_ARIS_IDS.has(npcId) || stage(player) < STAGE_OPENING_COMPLETE || canBeginFinale(player)) return false;
-    const option = event.definition?.getActions?.()?.[event.clickType - 1];
-    if (option !== "Talk-to") return false;
-    event.handled = true;
-    const pending = RESCUES.filter((entry) => !hasFlag(player, entry.flag));
-    const available = pending.filter((entry) => rescueRequirement(player, entry.flag));
-    if (available.length === 0) {
-      if (pending.length === 0) return false;
-      player.sendMessage(rescueRequirementText(pending[0].flag));
-      return true;
-    }
-    const startRescue = (rescue) => {
-      if (rescue.flag === 4) setPirateState(player, pirateState(player) | 16);
-      if (rescue.flag === 64) player.setAttribute(AMIK_STATE_ATTRIBUTE, 1);
-      require("../QuestRuntime").startTranscript(api, player, npcId, rescue.page, rescue.variant);
-    };
-    if (available.length === 1) {
-      startRescue(available[0]);
-      return true;
-    }
-    const showRescueChoices = (offset = 0) => {
-      const page = available.slice(offset, offset + 4);
-      const choices = page.flatMap((rescue) => [`Free ${rescue.name}`, () => startRescue(rescue)]);
-      if (offset + page.length < available.length) {
-        choices.push("More rescues…", () => showRescueChoices(offset + page.length));
+  const RESCUE_SCROLL_MID = new WeakMap();
+  /**
+   * A rescue whose scroll comes in the middle of its finish (RFD-EvilDave ticks 3545-3574): the
+   * stew goes and the ice gate sounds on the tick of the hand-in, the freed guest's lines play,
+   * then the chat closes for the scroll; the `before` speaker (Aris) talks once it is closed.
+   */
+  function finishAroundScroll(player, npcId, rescue, left) {
+    if (rescue.flag === 16) player.getPacketSender().sendSound(1860, 1, 0);
+    const { startTranscript } = require("../QuestRuntime");
+    // Evil Dave's page writes the count as "[X] council member[s]".
+    const counted = (raw) => JSON.parse(JSON.stringify(raw).replaceAll("[number]", String(left))
+      .replaceAll("[X] council member[s]", `${left} council member${left === 1 ? "" : "s"}`));
+    const split = (steps) => Math.max(0, steps.findIndex((step) => step.speaker === rescue.scroll.before));
+    // What follows the scroll: the `before` speaker's lines, played once it is closed.
+    const tail = () => startTranscript(api, player, npcId, rescue.page, rescue.finish, (raw) => {
+      const steps = counted(raw);
+      return steps.slice(split(steps));
+    });
+    const mid = { scroll: rescue.scroll, tail };
+    RESCUE_SCROLL_MID.set(player, mid);
+    startTranscript(api, player, npcId, rescue.page, rescue.finish, (raw) => {
+      const steps = counted(raw);
+      const at = steps.findIndex((step) => step.speaker === rescue.scroll.before);
+      return at < 0 ? steps : [...steps.slice(0, at), { type: "action", action: "recipe-for-disaster:rescue-scroll" }, ...steps.slice(at)];
+    });
+    watchScrollMid(player, mid);
+  }
+  /**
+   * The freed guest's lines can be cut short (Escape, walking off, a teleport, another chat) before the
+   * scroll's step is reached. The reward is already given, so the scroll still opens once the chat is
+   * gone and the `before` speaker follows its close, which also lets the tally (1852) count the rescue.
+   */
+  function watchScrollMid(player, mid) {
+    // Keyed on the record, not the player, so nothing that cancels the player's own tasks drops it.
+    api.core.TaskManager.submit(new api.core.CountdownTask(mid, 1, () => {
+      if (RESCUE_SCROLL_MID.get(player) !== mid || player.isRegistered?.() === false) return;
+      // A chain or a chatbox menu (a transcript's or an item's options) is still up: wait for it.
+      if (player.getDialogueManager().isActive() || api.core.MultiChatboxPrompt?.getPending?.(player)) {
+        watchScrollMid(player, mid);
+        return;
       }
-      api.sendMultiChatboxPrompt(player, "Which council member would you like to help?", ...choices);
-    };
-    showRescueChoices();
-    return true;
+      openMidScroll(player, mid, mid.tail);
+    }));
+  }
+  function openMidScroll(player, mid, then) {
+    RESCUE_SCROLL_MID.delete(player);
+    openRescueScroll(player, mid.scroll);
+    if (mid.scroll.zoom) player.getPacketSender().sendItemOnInterfaces((153 << 16) | 5, mid.scroll.model, mid.scroll.zoom);
+    RESCUE_SCROLL_PENDING.set(player, then);
+  }
+  function handleDaveScrollAction(action) {
+    // "*Dave shudders*" is a message box (capture tick 614), not a chat line.
+    if (action.kind === "message" && action.text === "*Dave shudders*"
+      && action.playing?.page === "Recipe for Disaster/Freeing Evil Dave") {
+      action.box = { statement: true };
+      return;
+    }
+    const mid = action.player && RESCUE_SCROLL_MID.get(action.player);
+    if (action.action !== "recipe-for-disaster:rescue-scroll" || !mid) return;
+    action.handled = true;
+    action.wait = (resume) => openMidScroll(action.player, mid, resume);
+  }
+
+  function feedCouncil(event) {
+    const rescue = councilObjectRescue(event);
+    if (rescue?.flag === 1 && event.itemId === ItemIdentifiers.DWARVEN_ROCK_CAKE) {
+      refuseHotCake({ ...event, npcId: NpcIdentifiers.MOUNTAIN_DWARF });
+      event.handled = true;
+      return;
+    }
+    if (!rescue || event.itemId !== rescue.item) return;
+    const handover = { ...event, npcId: rescue.ids[0] };
+    rescueByItem(handover);
+    event.handled = handover.handled;
+  }
+
+  function startRescue(player, rescue) {
+    if (rescue.flag === 4) setPirateState(player, pirateState(player) | 16);
+    if (rescue.flag === 64 && !Number(player.getAttribute(AMIK_STATE_ATTRIBUTE))) player.setAttribute(AMIK_STATE_ATTRIBUTE, 1);
+    // The frozen Aris speaks, in the form varbit 1850 shows her (FROZEN_ARIS).
+    require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_2, rescue.page, rescue.variant);
   }
 
   function handleAmikWiseOldMan(event) {
@@ -1682,7 +2120,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
 
   function handleAmikWiseOldManChoice({ player, npcId, option }) {
     if (!player || !AMIK_WOM_ACTIVE.has(player) || !WISE_OLD_MAN_IDS.has(npcId)) return;
-    if (option === "Is there anything I can do for you?") AMIK_WOM_PENDING_BRIEFING.add(player);
+    if (option === "The Evil Chicken") AMIK_WOM_PENDING_BRIEFING.add(player);
     else AMIK_WOM_PENDING_BRIEFING.delete(player);
   }
 
@@ -1695,7 +2133,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function handleAmikWiseOldManBriefing({ player, npcId, pages, text }) {
     if (!player || !AMIK_WOM_PENDING_BRIEFING.has(player) || !WISE_OLD_MAN_IDS.has(npcId)
       || Number(player.getAttribute(AMIK_STATE_ATTRIBUTE)) !== 1
-      || hasFlag(player, 64) || text?.replace(/\s+/g, " ") !== "I'm sure I can think of a few little jobs. This won't be a quest, mind you, just a little favour..."
+      || hasFlag(player, 64) || text?.replace(/\s+/g, " ") !== "here somewhere, if you're really thinking of going there you should be extremely careful, it's claimed that the chicken has forced some very powerful creatures to guard his lair."
       || !pages?.some(({ page, variants }) => page === "Recipe for Disaster/Freeing Sir Amik Varze"
         && variants?.includes("finding-the-lair-talking-to-the-wise-old-man"))) return;
     AMIK_WOM_PENDING_BRIEFING.delete(player);
@@ -2281,14 +2719,15 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   }
 
   function dwarfNpcVariant(player, npcId) {
-    if (OLD_DWARF_IDS.has(npcId) && dwarfState(player) === 0 && !has(player, ItemIdentifiers.ASGOLDIAN_ALE)) {
+    // "An old Dwarf" until his first talk ends, even with Asgoldian ale in the pack (capture tick 809).
+    if (OLD_DWARF_IDS.has(npcId) && !dwarfDadMet(player)) {
       return "below-white-wolf-mountain-talking-to-an-old-dwarf";
     }
     if ([NpcIdentifiers.EMILY, NpcIdentifiers.KAYLEE, NpcIdentifiers.TINA, NpcIdentifiers.TINA_2].includes(npcId)) {
       const names = new Map([[NpcIdentifiers.EMILY, "emily"], [NpcIdentifiers.KAYLEE, "kaylee"],
         [NpcIdentifiers.TINA, "tina"], [NpcIdentifiers.TINA_2, "tina"]]);
       const name = names.get(npcId);
-      return `the-golden-nectar-talking-to-${name}${dwarfState(player) & 16 ? "-again" : ""}`;
+      return `the-golden-nectar-talking-to-${name}${dwarfState(player) & DWARF_BEER_KNOWN ? "-again" : ""}`;
     }
     const ales = dwarfState(player) & 7;
     if (dwarfState(player) & 0x800) return "getting-the-recipe-talking-to-rohak-after-he-has-made-the-rock-cake";
@@ -2302,6 +2741,239 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       if (ales === 3) return "getting-the-recipe-talking-to-rohak-with-a-fourth-asgoldian-ale-in-inventory";
     }
     return "below-white-wolf-mountain-talking-to-rohak-again";
+  }
+
+  /** Rohak's hot rock cake on his table, the player's own (capture: obj_add_specific, ownership self). */
+  function placeDwarfCake(player, despawnDelay) {
+    const { Item, Location } = api.core;
+    api.core.ItemOnGroundManager.registerLocation(player, new Item(ItemIdentifiers.DWARVEN_ROCK_CAKE, 1),
+      new Location(DWARF_CAKE_TABLE.x, DWARF_CAKE_TABLE.y, DWARF_CAKE_TABLE.z), player.getPrivateArea(),
+      { goesGlobal: false, despawnDelay });
+    player.getPacketSender().sendSound(1014, 1, 0); // 100_drop_rockcake
+  }
+
+  /** Rohak bakes (seq dwarf_mountain_dad_cooking, sound 100_dwarf_cooking) 3 ticks after the hand-over. */
+  function startDwarfBaking(player, npc) {
+    api.core.TaskManager.submit(new api.core.CountdownTask(player, 3, () => {
+      if (player.isRegistered?.() === false) return;
+      const sequence = api.core.CacheDefinitions.getSeqId("dwarf_mountain_dad_cooking");
+      if (npc && sequence != null && sequence >= 0) npc.performAnimation(new api.core.Animation(sequence));
+      player.getPacketSender().sendSound(1017, 1, 0);
+    }));
+  }
+
+  function dwarfIngredients() {
+    return [ItemIdentifiers.BOWL_OF_WATER, ItemIdentifiers.EGG, ItemIdentifiers.POT_OF_FLOUR, ItemIdentifiers.BUCKET_OF_MILK];
+  }
+
+  /** The Rising Sun's three ales at 3 coins, sold in the talk itself (capture ticks 524-525). */
+  const DWARF_BAR_SALES = {
+    sDOJm1: [ItemIdentifiers.ASGARNIAN_ALE, "You buy an Asgarnian Ale."],
+    // rsprox 105340 / 105366: the Rising Sun's other two sale messages.
+    HdmZhe: [ItemIdentifiers.WIZARDS_MIND_BOMB, "You buy a Wizard's Mind Bomb."],
+    "6PAoLg": [ItemIdentifiers.DWARVEN_STOUT, "You buy a Dwarven Stout."],
+  };
+
+  /**
+   * The Mountain Dwarf transcript's message and action steps, as RFD-MountainDwarf shows them: hand-overs are item
+   * boxes, the cake is baked over 21 ticks and put on Rohak's table. True when the step was the dwarf's.
+   */
+  function handleDwarfStep(event) {
+    const { player, stepId } = event;
+    const coinBox = { items: [ItemIdentifiers.COINS] };
+    const aleBox = { items: [ItemIdentifiers.ASGOLDIAN_ALE] };
+    const sale = DWARF_BAR_SALES[stepId];
+    if (sale) {
+      event.handled = true;
+      if (!has(player, ItemIdentifiers.COINS, 3)) return true;
+      if (!hasSpace(player) && player.getInventory().getAmount(ItemIdentifiers.COINS) !== 3) {
+        player.sendMessage("You don't have enough inventory space.");
+        return true;
+      }
+      player.getInventory().deleteNumber(ItemIdentifiers.COINS, 3);
+      player.getInventory().adds(sale[0], 1);
+      player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, sale[1]);
+      return true;
+    }
+    switch (stepId) {
+      case "QrDkgJ": case "nEtD3S": case "9KHClW": case "VIoVIB": {
+        const cost = { "9KHClW": 50, VIoVIB: 100, QrDkgJ: 200, nEtD3S: 150 }[stepId];
+        player.getInventory().deleteNumber(ItemIdentifiers.COINS, cost);
+        if (stepId === "9KHClW") player.getInventory().deleteNumber(ItemIdentifiers.CHOCOLATE_BAR, 1);
+        if (stepId === "VIoVIB") player.getInventory().deleteNumber(ItemIdentifiers.PLAIN_PIZZA, 1);
+        // "You hand over 200 gold." is a coins box (tick 462).
+        if (stepId === "QrDkgJ" || stepId === "nEtD3S") event.box = coinBox;
+        return true;
+      }
+      case "dqFo5Y":
+        // The first ale (tick 976): an ale box, and hundred_dwarf_drunk 1 as it opens.
+        if ((dwarfState(player) & 7) === 0 && has(player, ItemIdentifiers.ASGOLDIAN_ALE)) {
+          player.getInventory().deleteNumber(ItemIdentifiers.ASGOLDIAN_ALE, 1);
+          player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~7) | 1);
+          syncDwarfQuestVarbits(player);
+        }
+        event.box = aleBox;
+        return true;
+      case "OH0YOi":
+        event.box = aleBox;
+        return true;
+      case "mP-U6j":
+        // "Several beers later...." (1011); Rohak is at his table drunk once it is continued (1015) and
+        // "looks very drunk" three ticks on (1018).
+        event.box = { statement: true };
+        event.after = () => {
+          player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | DWARF_DRUNK_AT_TABLE);
+          syncDwarfQuestVarbits(player);
+          api.core.TaskManager.submit(new api.core.CountdownTask(player, 3, () => {
+            if (player.isRegistered?.() !== false) player.sendMessage("Rohak the dwarf looks very drunk.");
+          }));
+        };
+        return true;
+      case "f9I7o9":
+        player.getInventory().deleteNumber(ItemIdentifiers.COINS, 100);
+        event.box = coinBox;
+        return true;
+      case "v6k1zE": case "ALTCu0":
+        // An egg box (1106); once continued the chat closes while Rohak bakes (1108-1129).
+        event.box = { items: [ItemIdentifiers.EGG], pauseTicks: DWARF_BAKE_TICKS };
+        event.after = () => startDwarfBaking(player, event.npc);
+        return true;
+      case "wpCexm":
+        // Tick 1129: the ingredients go, the hot cake is on the table, a game message and the same words in a box.
+        for (const id of dwarfIngredients()) player.getInventory().deleteNumber(id, 1);
+        placeDwarfCake(player, DWARF_CAKE_DESPAWN);
+        player.sendMessage("Rohak places the cake on the table.");
+        player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | 0x800);
+        setDwarfStage(player, 50);
+        event.box = { statement: true };
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /** The second to fourth ales: drunk on Rohak's "Don't mind if I do!" (ticks 994, 1004, 1008). */
+  function handleDwarfAleLine(event) {
+    const { player, npcId, text, playing } = event;
+    if (!DWARF_NPCS.has(npcId) || playing?.page !== DWARF_PAGE || text !== "Don't mind if I do!"
+      || stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 1)) return;
+    const count = dwarfState(player) & 7;
+    if (count < 1 || count >= 4 || !has(player, ItemIdentifiers.ASGOLDIAN_ALE)) return;
+    player.getInventory().deleteNumber(ItemIdentifiers.ASGOLDIAN_ALE, 1);
+    player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~7) | (count + 1));
+    syncDwarfQuestVarbits(player);
+    const said = { 2: "Rohak the dwarf looks a bit drunk.", 3: "Rohak the dwarf looks a little more drunk." }[count + 1];
+    if (said) {
+      api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => {
+        if (player.isRegistered?.() !== false) player.sendMessage(said);
+      }));
+    }
+  }
+
+  /**
+   * Taking Rohak's hot cake (Wiki: Dwarven rock cake). On the pickup tick the player reaches down (human_pickupfloor,
+   * sound 1014). The cake is taken a tick later (rsprox 3250 ticks 6483-6484, 7266-7267, 7285-7286; RFD-MountainDwarf
+   * 1152-1153). Ice gloves or Smiths gloves (i) cool it, and other gloves take it hot with a sizzle. Bare hands juggle it
+   * for 11 ticks, held where they stand (a walk click at 7277 is ignored). Then they are burnt for 2 above 3 Hitpoints
+   * and drop it on that tile (7278).
+   */
+  function takeDwarfCake(event) {
+    const { player, groundItem } = event;
+    // The table or wherever a juggled cake was dropped (rsprox 3250 tick 7285 takes it from the floor).
+    if (event.groundItemId !== ItemIdentifiers.DWARVEN_ROCK_CAKE) return;
+    const hands = equipmentId(player, api.core.Equipment.HANDS_SLOT);
+    const gloved = hands != null && hands >= 0;
+    if (gloved && !hasSpace(player)) return;
+    event.handled = true;
+    if (DWARF_CAKES_TAKEN.has(groundItem)) return;
+    DWARF_CAKES_TAKEN.add(groundItem);
+    const sender = player.getPacketSender();
+    const reach = api.core.CacheDefinitions.getSeqId("human_pickupfloor");
+    player.performAnimation(new api.core.Animation(reach != null && reach >= 0 ? reach : 827));
+    sender.sendSound(1014, 1, 0); // 100_drop_rockcake
+    const juggleTile = player.getLocation();
+    const dropAt = new api.core.Location(juggleTile.getX(), juggleTile.getY(), juggleTile.getZ());
+    if (!gloved) {
+      // Held for the reach and the juggle: clicks are dropped and the player stays on the tile the cake falls to.
+      player.getCombat().holdFullStall(true);
+      player.delayFor(1 + DWARF_JUGGLE_TICKS);
+    }
+    api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => {
+      if (player.isRegistered?.() === false || groundItem.isPendingRemoval?.()) {
+        if (!gloved) player.getCombat().releaseFullStall();
+        return;
+      }
+      // Gloves and space are asked again: the rest of the pickup tick may have filled the pack or taken the gloves off.
+      // Then the cake stays where it is and can be taken again.
+      const handsNow = equipmentId(player, api.core.Equipment.HANDS_SLOT);
+      if (gloved && (handsNow == null || handsNow < 0 || !hasSpace(player))) {
+        DWARF_CAKES_TAKEN.delete(groundItem);
+        return;
+      }
+      api.core.ItemOnGroundManager.deregister(groundItem);
+      if (gloved) {
+        const cools = handsNow === ItemIdentifiers.ICE_GLOVES || handsNow === ItemIdentifiers.SMITHS_GLOVES_I_;
+        player.getInventory().adds(cools ? ItemIdentifiers.DWARVEN_ROCK_CAKE_2 : ItemIdentifiers.DWARVEN_ROCK_CAKE, 1);
+        player.sendMessage(cools ? "Your ice gloves cool the hot rock cake as you pick it up."
+          : "Your gloves sizzle with the heat from the hot rock cake.");
+        sender.sendSound(1019, 1, 0); // 100_sizzle_gloves
+        return;
+      }
+      const juggle = api.core.CacheDefinitions.getSeqId("hot_cake_juggle");
+      player.performAnimation(new api.core.Animation(juggle != null && juggle >= 0 ? juggle : 3399));
+      sender.sendSound(1016, 1, 0);
+      api.core.TaskManager.submit(new api.core.CountdownTask(player, DWARF_JUGGLE_TICKS, () => {
+        player.getCombat().releaseFullStall();
+        if (player.isRegistered?.() === false) return;
+        if ((player.getHitpointsAfterPendingDamage?.() ?? player.getHitpoints?.() ?? 0) > 3) {
+          player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(2, api.core.HitMask.RED)]);
+        }
+        player.sendMessage("Ow! Ow! That's hot!<br>You burn your hands on the hot rock cake then drop it.");
+        player.getPacketSender().sendSound(521, 1, 20); // human_hit
+        api.core.ItemOnGroundManager.registerLocation(player, new api.core.Item(ItemIdentifiers.DWARVEN_ROCK_CAKE, 1),
+          dropAt, player.getPrivateArea(), { goesGlobal: false, despawnDelay: DWARF_CAKE_DESPAWN });
+      }));
+    }));
+  }
+
+  /**
+   * Another rock cake from Rohak once the dwarf is freed (Transcript:Rohak; RFD-MountainDwarf ticks 1551-1582): the
+   * 100 coins go with the choice, he bakes for 21 ticks with the chat closed, then the cake is on his table with a
+   * cake-and-coins box.
+   */
+  function handleRohakCakeStep(event) {
+    const { player, stepId } = event;
+    if (stepId === "XpQQHh") {
+      event.handled = true;
+      player.getInventory().deleteNumber(ItemIdentifiers.COINS, 100);
+      return true;
+    }
+    if (stepId === "90AKbB") {
+      event.handled = true;
+      startDwarfBaking(player, event.npc);
+      event.wait = (resume) => api.core.TaskManager.submit(new api.core.CountdownTask(player, DWARF_BAKE_TICKS, () => {
+        if (player.isRegistered?.() === false) return;
+        placeDwarfCake(player, DWARF_BOUGHT_CAKE_DESPAWN);
+        resume();
+      }));
+      return true;
+    }
+    if (stepId === "WKEEcw") {
+      event.box = { items: [ItemIdentifiers.DWARVEN_ROCK_CAKE, 1001] }; // coins_100
+      return true;
+    }
+    return false;
+  }
+
+  /** Rohak's own talk after the rescue (Transcript:Rohak "After the Recipe for Disaster subquest"). */
+  function handleRohakAfterRescue(event) {
+    const { player, npcId } = event;
+    if (!ROHAK_IDS.has(npcId) || !(hasFlag(player, 1) || quest.isComplete(player))) return false;
+    if (event.definition?.getActions?.()?.[event.clickType - 1] !== "Talk-to") return false;
+    event.handled = true;
+    require("../QuestRuntime").startTranscript(api, player, npcId, "Rohak", "after-the-recipe-for-disaster-subquest",
+      undefined, event.npc ?? null);
+    return true;
   }
 
   function fillDwarfBartenderJump(steps, npcId, variant, speaker) {
@@ -2319,16 +2991,63 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         key === "speaker" && nested === "Emily" ? speaker : replaceSpeaker(nested),
       ]));
     };
+    // Emily's Wiki variant leaves "What ales are you serving?" empty: her sisters' ale menu, in her name.
+    const alesOption = loadTranscripts(api)?.[DWARF_PAGE]?.variants?.["the-golden-nectar-talking-to-kaylee"]
+      ?.find((step) => step.type === "choice")?.options?.find((option) => option.text === "What ales are you serving?");
+    const asSpeaker = (value) => {
+      if (Array.isArray(value)) return value.map(asSpeaker);
+      if (!value || typeof value !== "object") return value;
+      return Object.fromEntries(Object.entries(value).map(([key, nested]) => [
+        key, key === "speaker" && nested === "Kaylee" ? speaker : asSpeaker(nested)]));
+    };
     const fill = (list) => (list ?? []).map((step) => {
       if (!step || typeof step !== "object") return step;
       if (step.type === "choice") {
-        return { ...step, options: (step.options ?? []).map((option) =>
+        const options = (step.options ?? []).map((option) =>
           option.text === "What can you tell me about dwarves and ale?"
             && (option.steps ?? []).some((entry) => entry?.type === "jump")
             ? { ...option, steps: replaceSpeaker(sourceOption.steps) }
-            : { ...option, steps: fill(option.steps) }) };
+            : option.text === "What ales are you serving?" && !(option.steps ?? []).length && alesOption?.steps
+              ? { ...option, steps: fill(asSpeaker(alesOption.steps)) }
+              : { ...option, steps: fill(option.steps) });
+        // Live's ale menu ends with the dwarves question too (RFD-MountainDwarf tick 488); the Wiki's lists four.
+        if (options.some((option) => option.text === "One Asgarnian Ale, please.")
+          && !options.some((option) => option.text === "What can you tell me about dwarves and ale?")) {
+          options.push({ text: "What can you tell me about dwarves and ale?", steps: replaceSpeaker(sourceOption.steps) });
+        }
+        return { ...step, options };
       }
       return { ...step, ...(Array.isArray(step.steps) ? { steps: fill(step.steps) } : {}) };
+    });
+    return fill(steps);
+  }
+
+  const DWARF_REMAKE_VARIANT = "getting-the-recipe-talking-to-rohak-after-he-has-made-the-rock-cake";
+  /**
+   * A lost cake baked again: the Wiki's remake ends on "same as above" (GHjqha), a jump into the first bake in
+   * another variant, which the dialogue runner cannot follow. Play that bake's end (the cake on the table, wpCexm,
+   * and Rohak's line) there instead.
+   */
+  function fillDwarfRemakeJump(steps) {
+    const first = loadTranscripts(api)?.[DWARF_PAGE]?.variants?.["getting-the-recipe-talking-to-rohak-again"];
+    const find = (list) => {
+      for (const step of list ?? []) {
+        if (!step || typeof step !== "object") continue;
+        const at = Array.isArray(step.steps) ? step.steps.findIndex((entry) => entry?.id === "wpCexm") : -1;
+        if (at >= 0) return step.steps.slice(at);
+        const nested = find(step.steps) ?? (step.options ?? []).map((option) => find(option.steps)).find(Boolean);
+        if (nested) return nested;
+      }
+      return null;
+    };
+    const end = find(first);
+    if (!end) return steps;
+    const fill = (list) => (list ?? []).flatMap((step) => {
+      if (!step || typeof step !== "object") return [step];
+      if (step.type === "jump" && step.id === "GHjqha") return end;
+      return [{ ...step,
+        ...(Array.isArray(step.steps) ? { steps: fill(step.steps) } : {}),
+        ...(Array.isArray(step.options) ? { options: step.options.map((option) => ({ ...option, steps: fill(option.steps) })) } : {}) }];
     });
     return fill(steps);
   }
@@ -2370,23 +3089,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const { startTranscript } = require("../QuestRuntime");
     const variant = dwarfNpcVariant(player, npcId);
     const speaker = event.definition?.getName?.() ?? api.core.NpcDefinition.forId(npcId)?.getName?.();
-    const select = [NpcIdentifiers.KAYLEE, NpcIdentifiers.KAYLEE_2,
+    const select = [NpcIdentifiers.EMILY, NpcIdentifiers.KAYLEE, NpcIdentifiers.KAYLEE_2,
       NpcIdentifiers.TINA, NpcIdentifiers.TINA_2].includes(npcId)
-      ? (steps) => fillDwarfBartenderJump(steps, npcId, variant, speaker) : undefined;
+      ? (steps) => fillDwarfBartenderJump(steps, npcId, variant, speaker)
+      : variant === DWARF_REMAKE_VARIANT ? fillDwarfRemakeJump : undefined;
+    // The ales are handed over on their own lines (handleAction's dqFo5Y, handleDwarfAleLine), as live
+    // counts them (capture ticks 976, 994, 1004, 1008), not when the talk starts.
     startTranscript(api, player, npcId, DWARF_PAGE, variant, select);
-    if ([...OLD_DWARF_IDS, NpcIdentifiers.ROHAK, NpcIdentifiers.ROHAK_2].includes(npcId)) {
-      const count = dwarfState(player) & 7;
-      if (count === 0 && variant.includes("asgoldian-ale-in-inventory")) {
-        player.getInventory().deleteNumber(ItemIdentifiers.ASGOLDIAN_ALE, 1);
-        player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~7) | 1);
-      } else if (count > 0 && count < 4 && variant.includes("second-asgoldian-ale")) {
-        player.getInventory().deleteNumber(ItemIdentifiers.ASGOLDIAN_ALE, 1);
-        player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~7) | (count + 1));
-      } else if (count > 0 && count < 4 && (variant.includes("third-asgoldian-ale") || variant.includes("fourth-asgoldian-ale"))) {
-        player.getInventory().deleteNumber(ItemIdentifiers.ASGOLDIAN_ALE, 1);
-        player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~7) | (count + 1));
-      }
-    }
     syncDwarfQuestVarbits(player);
     return true;
   }
@@ -2396,18 +3105,26 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 1)) return;
     if (isItemPair(event, ItemIdentifiers.COINS, ItemIdentifiers.ASGARNIAN_ALE)) {
       event.handled = true;
-      player.getInventory().deleteNumber(ItemIdentifiers.COINS, 1);
-      player.getInventory().deleteNumber(ItemIdentifiers.ASGARNIAN_ALE, 1);
-      addItem(player, ItemIdentifiers.ASGOLDIAN_ALE);
+      // The ale turns golden in its own slot, one coin goes (capture ticks 530-537).
+      const aleSlot = event.usedItemId === ItemIdentifiers.ASGARNIAN_ALE ? event.usedItemSlot : event.usedWithItemSlot;
+      const inventory = player.getInventory();
+      inventory.deleteNumber(ItemIdentifiers.COINS, 1);
+      if (inventory.get?.(aleSlot)?.getId?.() === ItemIdentifiers.ASGARNIAN_ALE) {
+        inventory.setItem(aleSlot, new api.core.Item(ItemIdentifiers.ASGOLDIAN_ALE, 1)).refreshItems();
+      } else {
+        inventory.deleteNumber(ItemIdentifiers.ASGARNIAN_ALE, 1);
+        inventory.adds(ItemIdentifiers.ASGOLDIAN_ALE, 1);
+      }
+      player.getPacketSender().sendSound(1015, 1, 0); // 100_drop_coin
+      // Wiki (Asgoldian ale, Trivia): "the coin"; the recordings send "a coin" (RFD-MountainDwarf, rsprox 1003231).
+      player.sendMessage("You drop the coin into the ale and watch it dissolve.");
       return;
     }
   }
 
-  function handleDwarfBarChoice(event) {
-    if (![NpcIdentifiers.EMILY, NpcIdentifiers.KAYLEE, NpcIdentifiers.TINA, NpcIdentifiers.TINA_2].includes(event.npcId)
-      || event.option !== "What ales are you serving?") return;
-    event.handled = true;
-    api.core.ShopManager.open(event.player, 1301, true);
+  /** Asgoldian ale's Drink (capture tick 632; Wiki: Asgoldian ale). */
+  function refuseAsgoldianAle({ player }) {
+    player.sendMessage("I don't think I'd like gold in beer thanks. Leave it for the dwarves.");
   }
 
   function handleSkrachItems(event) {
@@ -2935,6 +3652,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const { player, objectId } = event;
     const { ObjectIdentifiers } = api.core;
     if (![ObjectIdentifiers.AWOWOGEI, ObjectIdentifiers.AWOWOGEI_2, ObjectIdentifiers.AWOWOGEI_3].includes(objectId)
+      || inZone(player, DINING_DIMENSION)
       || stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 128)
       || !completedQuest(player, "monkey_madness_i")) return;
     const option = event.definition?.getActions?.()?.[event.clickType - 1];
@@ -3113,42 +3831,430 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return flags(player) === ALL_RESCUES ? 4 : 3;
   }
 
-  function frozenPose(npc, prefix, animate = false) {
-    const { Animation, CacheDefinitions } = api.core;
-    const idle = CacheDefinitions.getSeqId(`100_${prefix}_froze`);
+  function frozenPose(npc, prefix) {
+    const idle = api.core.CacheDefinitions.getSeqId(`100_${prefix}_froze`);
     if (idle !== null) npc.setBaseAnimations?.({ idle, walk: idle });
-    if (animate) npc.performAnimation(new Animation(CacheDefinitions.getSeqId(`100_${prefix}_freeze`)));
   }
 
-  function feastActor(scene, name, id, tile, face = FEAST_HEAD) {
-    const npc = Feast.actor(scene, id, tile, face);
-    if (npc) scene.cast.set(name, npc);
-    return npc;
+  /** Each speaker's chat-head name and the NPC whose head the box shows (Selim or Osman is the scene's spy). */
+  const FEAST_SPEAKERS = {
+    duke: "Duke Horacio", guide: "Lumbridge Guide", dave: "Evil Dave", amik: "Sir Amik Varze",
+    skrach: "Skrach Uglogwee", dwarf: "Mountain Dwarf", pirate: "Pirate Pete", bentnoze: "General Bentnoze",
+    wartface: "General Wartface", cul: "Culinaromancer", aris: "Aris",
+  };
+
+  /**
+   * A feast line: live shows each in a chat box with its Continue held back and moves the scene on by
+   * itself. Only the Duke's introductions, the Culinaromancer's "MUAHAHAHA!" and Aris's last line go to
+   * the chat history (`logged`); the rest are on screen only (RFD-Start capture, ticks 409-733).
+   */
+  function feastChat(scene, speaker, text, anim, logged = false) {
+    const player = scene.owner;
+    const { ActionDialogue, DialogueChainBuilder, NpcDialogue } = api.core;
+    const isPlayer = speaker === "player";
+    const name = isPlayer ? player.getDisplayName() : speaker === "spy" ? scene.spy : FEAST_SPEAKERS[speaker];
+    const headId = isPlayer ? -1 : speaker === "spy" ? scene.spyId : scene.cast.get(speaker)?.getId();
+    const group = isPlayer ? 217 : 231;
+    const uid = (component) => (group << 16) | component;
+    let historyWritten = !logged;
+    const show = () => {
+      if (!historyWritten) NpcDialogue.sendDialogueChatLine(player, name, text);
+      historyWritten = true;
+      const sender = player.getPacketSender();
+      sender.sendChatboxInterface(group);
+      if (isPlayer) sender.sendPlayerHeadOnInterface(uid(2));
+      else sender.sendNpcHeadOnInterface(headId, uid(2));
+      sender.sendInterfaceAnimation(uid(2), anim);
+      sender.sendString(name, uid(4)).sendString(text, uid(6))
+        .sendClientScript(600, 1, 1, NpcDialogue.chatLineHeight(text), uid(6))
+        .sendString("", uid(5)).sendInterfaceFlagsRange(uid(5), -1, -1, 0);
+    };
+    const line = new ActionDialogue(0, { execute: show }, true);
+    line.getText = () => text.replace(/<br>/g, " ");
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(line));
+    scene.holdDialogue = player.getDialogueManager().getCurrent();
   }
 
-  function feastAnimation(npc, name) {
-    if (npc) npc.performAnimation(new api.core.Animation(api.core.CacheDefinitions.getSeqId(name)));
+  /**
+   * The feast, tick by tick as the RFD-Start capture plays it (ticks 402-748, keyed by capture tick):
+   * the player watches as Awowogei, late, is kicked to his seat; walks in as themselves; and the
+   * Culinaromancer freezes the council until Aris stops time.
+   */
+  function feastTimeline(scene) {
+    const { Animation, ForceMovement, Graphic, Location } = api.core;
+    const player = scene.owner;
+    const out = () => player.getPacketSender();
+    const who = (name) => (name === "player" ? player : scene.cast.get(name));
+    const say = (name, text) => who(name)?.forceChat(text);
+    const chat = (name, text, anim, logged) => feastChat(scene, name, text, anim, logged);
+    const face = (name, [x, y]) => { const mobile = who(name); if (mobile) Feast.face(mobile, [x, y]); };
+    const cut = { rate: 232, rate2: 232 };
+    const rates = (rate, rate2 = rate) => ({ rate, rate2 });
+    const move = ([x, y, h], motion = cut) => out().sendCameraMoveTo(x, y, h, motion);
+    const look = ([x, y, h], motion = cut) => out().sendCameraLookAt(x, y, h, motion);
+    const shot = (from, to) => { move(from); look(to); };
+    const seq = (name, id, delay = 0) => who(name)?.performAnimation(new Animation(id, delay));
+    const spot = (name, id, height, delay = 0) => who(name)?.performGraphic(Graphic.atHeight(id, height, delay));
+    const mapAnim = (id, height, [x, y]) => out().sendGraphic(Graphic.atHeight(id, height), new Location(x, y, 0));
+    const smoke = (tile) => mapAnim(86, 124, tile);
+    const sound = (id, loops = 1, delay = 0) => out().sendSoundEffect(id, loops, delay, 255);
+    const step = (name, [x, y]) => who(name)?.getMovementQueue().reset().addSteps(new Location(x, y, 0));
+    const add = (name, id, tile, faceTile, direction) => {
+      const npc = Feast.actor(scene, id, [...tile, 0], faceTile, { direction: direction?.getId?.() });
+      if (npc) scene.cast.set(name, npc);
+    };
+    const remove = (name) => {
+      const npc = scene.cast.get(name);
+      scene.cast.delete(name);
+      if (npc) Feast.removeActor(scene, npc);
+    };
+    const place = ([x, y]) => player.moveTo(new Location(x, y, 0));
+    const walk = (tile, run) => feastWalk(scene, tile, run);
+    const wind = ([x, y]) => out().sendProjectile(new Location(x, y, 0), new Location(x, 5354, 0), 0, 500, 159,
+      114 / 4, 114 / 4, null, 30, 0, 0);
+    const { Direction } = api.core;
+    const selim = scene.spy === "Selim";
+    const timeline = new Map();
+    const at = (tick, run) => timeline.set(tick, [...(timeline.get(tick) ?? []), run]);
+
+    at(405, () => {
+      Feast.controls(player, true, true);
+      Feast.hideTabs(player);
+      out().sendVarbit(VARBIT_RFD, 3);
+      for (const [varbitId] of GUEST_VISIBLE_VARBITS) out().sendVarbit(varbitId, 1);
+      out().sendVarbit(CULINAROMANCER_VISIBLE_VARBIT, 1);
+    });
+    at(406, () => {
+      // The player is the late Awowogei until he is kicked to his seat.
+      player.setNpcTransformationId(FEAST_AWOWOGEI_FORM);
+      player.getUpdateFlag().flag(api.core.Flag.APPEARANCE);
+      add("guide", NpcIdentifiers.LUMBRIDGE_GUIDE_4, [1865, 5349], [1864, 5349]);
+      add("dave", NpcIdentifiers.EVIL_DAVE_3, [1865, 5347], [1864, 5347]);
+      add("amik", NpcIdentifiers.SIR_AMIK_VARZE_3, [1865, 5345], [1864, 5345]);
+      add("duke", NpcIdentifiers.DUKE_HORACIO, [1867, 5348], [1866, 5348]);
+      add("skrach", NpcIdentifiers.SKRACH_UGLOGWEE, [1863, 5352], null, Direction.SOUTH);
+      add("dwarf", NpcIdentifiers.MOUNTAIN_DWARF, [1862, 5345], [1863, 5345]);
+      add("pirate", NpcIdentifiers.PIRATE_PETE_3, [1862, 5347], [1863, 5347]);
+      add("bentnoze", NpcIdentifiers.GENERAL_BENTNOZE_5, [1862, 5349], [1862, 5350]);
+      add("wartface", NpcIdentifiers.GENERAL_WARTFACE_5, [1862, 5351], null, Direction.SOUTH);
+      add("monkey", NpcIdentifiers.AWOWOGEI_2, [1860, 5351], null, Direction.SOUTH);
+      add("spy", scene.spyId, [1862, 5343], [1863, 5343]);
+    });
+    at(407, () => {
+      shot([1861, 5348, 275], [1867, 5348, 250]);
+      Feast.fade(player, false);
+      feastMusic(player);
+    });
+    at(409, () => {
+      say("duke", "Welcome, gentlemen,");
+      move([1864, 5348, 275], rates(1));
+      chat("duke", "Welcome, gentlemen, to Lumbridge Castle.", 568);
+    });
+    at(414, () => say("duke", "to Lumbridge Castle."));
+    at(419, () => {
+      shot([1865, 5345, 275], [1862, 5343, 250]);
+      chat("duke", selim ? "I welcome Selim, Acting Spymaster<br>for the Emir of Al Kharid."
+        : "I welcome Osman, Spymaster<br>for the Emir of Al Kharid.", 568, true);
+    });
+    at(426, () => { say("spy", "I thank you for your"); chat("spy", "I thank you for your hospitality.", 593); });
+    at(431, () => say("spy", "hospitality."));
+    at(436, () => {
+      look([1862, 5345, 250], rates(2));
+      chat("duke", "I welcome the chief guard of<br>the White Wolf Mountain dwarves.", 568, true);
+    });
+    at(444, () => { say("dwarf", "The beer's good!"); chat("dwarf", "The beer's good!", 567); });
+    at(448, () => { look([1862, 5347, 250], rates(2)); chat("duke", "I welcome Pirate Pete<br>from Braindeath Island.", 568, true); });
+    at(456, () => { say("pirate", "Your rum's got no flavour!"); chat("pirate", "Your rum's got no flavour!", 600); });
+    at(461, () => { shot([1865, 5350, 250], [1862, 5350, 250]); chat("duke", "I welcome the chief<br>of the Goblin Village.", 568, true); });
+    at(469, () => { say("bentnoze", "That me!"); chat("bentnoze", "That me! Give me chair!", 615); });
+    at(472, () => say("bentnoze", "Give me chair!"));
+    at(475, () => { say("wartface", "No, it me!"); chat("wartface", "No, it me! Chair mine!", 615); });
+    at(478, () => say("wartface", "Chair mine!"));
+    at(481, () => {
+      face("duke", [1863, 5352]);
+      shot([1866, 5350, 325], [1864, 5352, 250]);
+      chat("duke", "I welcome Skrach Uglogwee<br>of the Feldip Hills ogres.", 568, true);
+    });
+    // A monkey wanders behind the goblins through the welcomes (the capture's steps), then goes.
+    for (const [tick, x, y] of [[427, 1859, 5350], [434, 1860, 5351], [438, 1860, 5352], [446, 1861, 5351],
+      [447, 1861, 5350], [448, 1861, 5351], [449, 1861, 5352], [450, 1860, 5351], [451, 1860, 5350],
+      [452, 1859, 5351], [464, 1860, 5350], [471, 1859, 5350], [472, 1860, 5351], [473, 1861, 5351],
+      [474, 1861, 5350]]) at(tick, () => step("monkey", [x, y]));
+    at(474, () => say("monkey", "Eeek scrtch squee?"));
+    at(486, () => remove("monkey"));
+    at(489, () => {
+      say("skrach", "Der ogres, dey call me");
+      face("skrach", [1867, 5348]);
+      chat("skrach", "Der ogres, dey call me Bone Cruncher.", 563);
+    });
+    at(494, () => say("skrach", "Bone Cruncher."));
+    at(499, () => {
+      face("duke", [1865, 5349]);
+      face("skrach", [1863, 5351]);
+      shot([1862, 5347, 250], [1865, 5349, 250]);
+      chat("duke", "I welcome my neighbour,<br>Phileas the Lumbridge Guide.", 568, true);
+    });
+    at(507, () => { say("guide", "I didn't have far to travel!"); chat("guide", "I didn't have far to travel!", 605); });
+    at(512, () => {
+      face("duke", [1865, 5347]);
+      look([1865, 5347, 250], rates(2));
+      chat("duke", "From the town of Edgeville,<br>I welcome Evil Dave.", 568, true);
+    });
+    at(520, () => { say("dave", "These secret meetings are"); chat("dave", "These secret meetings are SOOO EVIL!", 606); });
+    at(525, () => say("dave", "SOOO EVIL!"));
+    at(530, () => {
+      face("duke", [1865, 5345]);
+      look([1865, 5345, 250], rates(2));
+      chat("duke", "A hearty welcome to Sir Amik Varze,<br>leader of the White Knights...", 568, true);
+    });
+    at(538, () => { place([1865, 5352]); say("amik", "Do get a move on!"); chat("amik", "Do get a move on!", 562); });
+    at(543, () => {
+      face("player", [1867, 5348]);
+      face("duke", [1865, 5343]);
+      shot([1862, 5343, 250], [1865, 5343, 250]);
+      chat("duke", "... and finally, I welcome the<br>ruler of Ape Atoll, Awowogei.", 568, true);
+    });
+    at(548, () => shot([1864, 5348, 275], [1867, 5348, 250]));
+    at(551, () => { say("duke", "Awowogei?"); face("duke", [1864, 5347]); chat("duke", "Awowogei?", 575); });
+    at(555, () => { walk([1866, 5350], true); shot([1865, 5346, 250], [1867, 5349, 200]); });
+    at(556, () => { walk([1866, 5349], false); face("duke", [1866, 5349]); });
+    at(557, () => { face("player", [1867, 5348]); say("duke", "Please sit down!"); chat("duke", "Please sit down!", 610); });
+    // The monkey's "Ikik..." comes from an invisible NPC behind him, as live does it.
+    at(561, () => add("ikik", FEAST_INVISIBLE_NPC, [1867, 5352], null, Direction.SOUTH));
+    at(563, () => { say("ikik", "Ikik..."); sound(630); });
+    at(564, () => {
+      // The kick: two tiles back, sliding (exactmove 15-25 cycles, facing south) as he blocks.
+      const from = new Location(1866, 5349, 0);
+      place([1866, 5351]);
+      const slide = new ForceMovement(from, new Location(0, 2, 0), 15, 25, 2, -1);
+      player.setForceMovement(slide);
+      player.performAnimation(new Animation(1393, 10));
+      Feast.later(scene, 1, () => { if (player.getForceMovement() === slide) player.setForceMovement(null); });
+      say("duke", "SIT DOWN!");
+      seq("duke", 423);
+      remove("ikik");
+      sound(2565);
+      sound(634, 1, 15);
+      chat("duke", "SIT DOWN!", 614);
+    });
+    at(568, () => {
+      face("duke", [1865, 5343]);
+      add("awowogei", NpcIdentifiers.AWOWOGEI, [1865, 5343], [1864, 5343]);
+      sound(632, 3);
+      walk([1866, 5345], true);
+    });
+    at(571, () => place([1861, 5339]));
+    at(573, () => {
+      player.setNpcTransformationId(-1);
+      player.getUpdateFlag().flag(api.core.Flag.APPEARANCE);
+      say("guide", "I think he's lost his");
+      face("duke", [1865, 5349]);
+      shot([1862, 5351, 300], [1865, 5349, 250]);
+      chat("guide", "I think he's lost his Amulet of humanspeak.", 606);
+    });
+    at(578, () => say("guide", "Amulet of humanspeak."));
+    at(583, () => { say("duke", "Aris seems"); move([1864, 5349, 300], rates(1, 0)); chat("duke", "Aris seems to be late...", 589); });
+    at(587, () => say("duke", "to be late..."));
+    at(591, () => {
+      face("duke", [1867, 5349]);
+      add("oldman", NpcIdentifiers.MYSTERIOUS_OLD_MAN_2, [1867, 5349], [1867, 5348]);
+      say("oldman", "Greetings, Horacio!");
+      seq("oldman", 858, 10);
+      smoke([1867, 5349]);
+      sound(1930);
+    });
+    at(592, () => { say("duke", "Oh, what now?"); smoke([1867, 5349]); chat("duke", "Oh, what now?", 614); });
+    at(596, () => say("oldman", "Here you go Horacio, it's all yours!"));
+    at(598, () => {
+      say("duke", "Excuse me while I");
+      face("duke", [1866, 5348]);
+      remove("oldman");
+      smoke([1867, 5349]);
+      sound(1930);
+      chat("duke", "Excuse me while I deal with this...", 563);
+    });
+    at(599, () => smoke([1867, 5349]));
+    at(602, () => say("duke", "deal with this..."));
+    at(607, () => step("duke", [1868, 5348]));
+    at(608, () => shot([1865, 5345, 275], [1862, 5343, 250]));
+    at(609, () => {
+      remove("duke");
+      say("spy", "We should do something");
+      sound(62);
+      chat("spy", "We should do something about that old man.", 593);
+    });
+    at(614, () => say("spy", "about that old man."));
+    at(619, () => { say("dwarf", "Agreed."); look([1862, 5345, 250], rates(2)); chat("dwarf", "Agreed.", 567); });
+    at(623, () => look([1862, 5343, 250], rates(3)));
+    at(624, () => {
+      add("bob", NpcIdentifiers.EVIL_BOB, [1862, 5342], [1862, 5343]);
+      say("bob", "Meoooooow!");
+      smoke([1862, 5342]);
+      sound(1930);
+      sound(339);
+    });
+    at(625, () => smoke([1862, 5342]));
+    at(626, () => { say("spy", "Nooooooooooooo!"); chat("spy", "Nooooooooooooo!", 571); });
+    at(629, () => { spot("spy", 111, 92); seq("spy", 714); sound(200); });
+    at(630, () => remove("bob"));
+    at(631, () => smoke([1862, 5342]));
+    at(632, () => { remove("spy"); smoke([1862, 5342]); sound(1930); look([1862, 5345, 250], rates(2)); });
+    at(634, () => { say("dwarf", "Wow - another one!"); chat("dwarf", "Wow - another one!", 575); });
+    at(638, () => { shot([1867, 5346, 325], [1861, 5340, 250]); sound(62); walk([1861, 5342], false); });
+    at(639, () => { say("player", "Ooh - nice food!"); sound(60); chat("player", "Ooh - nice food!", 567); });
+    at(644, () => {
+      say("skrach", "You come here.");
+      face("skrach", [1861, 5342]);
+      shot([1863, 5342, 400], [1864, 5350, 375]);
+      chat("skrach", "You come here.", 567);
+      walk([1861, 5351], false);
+    });
+    at(648, () => { say("player", "Hello?"); chat("player", "Hello?", 554); });
+    at(652, () => {
+      say("skrach", "Is you my dinner?");
+      say("bentnoze", "Let go!");
+      chat("skrach", "Is you my dinner?", 554);
+    });
+    at(653, () => face("player", [1863, 5352]));
+    at(656, () => {
+      say("player", "No, I'm not!");
+      face("skrach", [1861, 5351]);
+      chat("player", "No, I'm not!", 614);
+      walk([1862, 5352], false);
+    });
+    at(660, () => shot([1864, 5350, 400], [1863, 5342, 375]));
+    at(661, () => {
+      place([1864, 5354]);
+      face("skrach", [1863, 5341]);
+      add("cul", NpcIdentifiers.CULINAROMANCER, [1863, 5341], [1863, 5346]);
+      say("cul", "Ahah! I'm BACK!");
+      seq("cul", 715);
+      mapAnim(601, 30, [1863, 5341]);
+      move([1863, 5346, 375], rates(1, 0));
+      sound(1595, 3);
+      sound(201);
+      chat("cul", "Ahah! I'm BACK!", 605);
+    });
+    at(665, () => say("awowogei", "Ek uhuh!"));
+    at(666, () => { say("amik", "Did we invite you?"); shot([1862, 5347, 300], [1865, 5345, 250]); chat("amik", "Did we invite you?", 554); });
+    at(667, () => step("cul", [1864, 5341]));
+    at(668, () => step("cul", [1865, 5341]));
+    at(669, () => face("cul", [1865, 5343]));
+    at(671, () => {
+      say("cul", "Hah! Your chef did!");
+      look([1865, 5342, 275], rates(3));
+      chat("cul", "Hah! Your chef did! And now I'll kill you!", 615);
+    });
+    at(672, () => step("cul", [1865, 5342]));
+    at(675, () => say("cul", "And now I'll kill you!"));
+    // A wind wave down each side of the table; each guest freezes as it passes.
+    at(679, () => { spot("cul", 158, 92); seq("cul", 727); wind([1865, 5342]); sound(222); });
+    at(680, () => {
+      seq("awowogei", 3392);
+      shot([1860, 5353, 350], [1865, 5342, 200]);
+      chat("cul", "MUAHAHAHA!", 605, true);
+    });
+    at(682, () => { seq("amik", 3370); look([1865, 5345, 200], rates(1)); sound(518, 1, 10); });
+    at(683, () => step("cul", [1864, 5342]));
+    at(684, () => { seq("dave", 3367); step("cul", [1863, 5342]); look([1865, 5347, 200], rates(1)); sound(519, 1, 10); });
+    at(685, () => step("cul", [1862, 5342]));
+    at(686, () => { seq("guide", 3361); face("cul", [1862, 5343]); look([1865, 5349, 200], rates(1)); sound(520, 1, 10); });
+    at(688, () => { seq("skrach", 3380); look([1865, 5351, 200], rates(1)); sound(451, 1, 20); });
+    at(691, () => {
+      spot("cul", 158, 92);
+      seq("cul", 727);
+      wind([1862, 5342]);
+      shot([1866, 5350, 275], [1862, 5343, 200]);
+      sound(222);
+    });
+    at(694, () => { seq("dwarf", 3376); look([1862, 5345, 200], rates(2, 3)); sound(419, 1, 10); });
+    at(696, () => { seq("pirate", 3373, 10); look([1862, 5347, 200], rates(2, 3)); sound(521, 1, 10); });
+    at(697, () => step("cul", [1863, 5342]));
+    at(698, () => { seq("bentnoze", 3384); face("cul", [1867, 5347]); look([1862, 5349, 200], rates(2, 3)); sound(472, 1, 10); });
+    at(699, () => { seq("wartface", 3388); look([1862, 5351, 200], rates(3)); sound(472, 1, 20); });
+    at(701, () => { add("aris", NpcIdentifiers.ARIS_3, [1868, 5347], null, Direction.SOUTH); shot([1861, 5355, 375], [1866, 5345, 250]); });
+    at(703, () => { step("aris", [1867, 5347]); say("aris", "Sorry I'm late..."); sound(45); chat("aris", "Sorry I'm late...", 567); });
+    at(704, () => face("aris", [1866, 5347]));
+    at(708, () => {
+      say("cul", "I remember you...");
+      seq("cul", 2891, 10);
+      face("aris", [1863, 5342]);
+      shot([1863, 5347, 375], [1863, 5342, 300]);
+      chat("cul", "I remember you...", 575);
+    });
+    at(713, () => { say("aris", "Aaargh!"); seq("aris", 2105, 10); look([1867, 5347, 300], rates(20)); chat("aris", "Aaargh!", 571); });
+    at(717, () => {
+      say("cul", "Muahahaha!");
+      spot("cul", 158, 92, 30);
+      seq("cul", 727, 30);
+      look([1863, 5342, 300], rates(20));
+      chat("cul", "Muahahaha!", 605);
+    });
+    at(719, () => {
+      say("aris", "TEMPUS CESSIT!");
+      seq("aris", 710, 30);
+      shot([1866, 5344, 275], [1867, 5347, 225]);
+      sound(1036);
+      chat("aris", "TEMPUS CESSIT!", 614);
+    });
+    at(722, () => Feast.fade(player, true, 15, 255, 0xffffff));
+    at(726, () => seq("cul", 3364));
+    at(729, () => { shot([1862, 5355, 375], [1866, 5342, 325]); Feast.fade(player, false, 50, 255, 0xffffff); sound(1039); });
+    at(733, () => {
+      face("aris", [1864, 5354]);
+      move([1858, 5346, 375], rates(2, 1));
+      chat("aris", `${player.getDisplayName()}, you must help me defeat this evil!`, 610, true);
+    });
+    at(741, () => Feast.fade(player, true));
+    at(744, () => finishFeast(scene));
+    return timeline;
   }
 
-  function feastGraphic(npc, name) {
-    if (npc) npc.performGraphic(new api.core.Graphic(api.core.CacheDefinitions.getSpotanimId(name)));
+  /** The feast's own music: silence, then its jingle (100th banquest cutscene). */
+  function feastMusic(player) {
+    const session = player.getSession?.();
+    if (typeof session?.setCurrentMusicTrack === "function") session.setCurrentMusicTrack(FEAST_SILENCE);
+    else player.getPacketSender().sendSong(FEAST_SILENCE);
+    player.getPacketSender().sendJingle(FEAST_JINGLE);
   }
 
-  function feastTeleportOut(scene, name) {
-    const npc = scene.cast.get(name);
-    if (!npc) return;
-    // The named human teleport asset lasts three ticks in this cache. Cats use
-    // the graphic only; a human sequence would deform Evil Bob's model.
-    if (name !== "Evil Bob") feastAnimation(npc, "human_castteleport");
-    feastGraphic(npc, "teleport_casting");
-    scene.cast.delete(name);
-    Feast.later(scene, 3, () => Feast.removeActor(scene, npc));
+  /**
+   * A scripted walk or run for the held player, in the capture's straight line; it goes through the
+   * shut kitchen door, which live opens and closes as the player passes (door sounds 62 and 60).
+   * The hold comes back once they arrive.
+   */
+  function feastWalk(scene, [x, y], run) {
+    const player = scene.owner;
+    const queue = player.getMovementQueue();
+    queue.setBlockMovement(false);
+    queue.setClickRunOverride(run);
+    queue.reset();
+    player.setFlag(IGNORE_CLIPPING_FLAG, true);
+    queue.addSteps(new api.core.Location(x, y, 0));
+    scene.walkingTo = [x, y];
   }
 
-  function openFeastDoor(scene) {
-    const { MapObjects, Location } = api.core;
-    const object = MapObjects.get(FEAST_DOOR_OBJECT, new Location(...FEAST_DOOR), scene.area);
-    if (object) api.emitCustomEvent("door:open", { player: scene.owner, object, handled: false });
+  /** Ends the walk once the player arrives, or at once (`abandon`) when the scene ends. */
+  function settleFeastWalk(scene, abandon = false) {
+    const target = scene.walkingTo;
+    const player = scene.owner;
+    const at = player.getLocation();
+    if (!target || (!abandon && (at.getX() !== target[0] || at.getY() !== target[1]))) return;
+    scene.walkingTo = null;
+    player.removeFlag(IGNORE_CLIPPING_FLAG);
+    const queue = player.getMovementQueue();
+    queue.endClickRunOverride();
+    if (abandon) queue.reset();
+    else queue.reset().setBlockMovement(true);
+  }
+
+  /**
+   * `player:world-input`: live ignores clicks on the world for the whole feast (RFD-Start: `busy` 1 and
+   * minimap state 2 from tick 403/405 to 748). Movement is unblocked during the scripted walks, so a walk
+   * click would otherwise close the held chat box and end the scene.
+   */
+  function holdFeastWorldInput(event) {
+    if (Feast.get(event.player) || FEAST_STARTING.has(event.player)) event.handled = true;
   }
 
   function canContinueFeast(scene) {
@@ -3158,190 +4264,94 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       && player.getPrivateArea() === scene.area;
   }
 
+  /** Capture tick 402, the tick after the door click: the screen fades out; the room is entered at 405. */
   function startFeast(player) {
-    if (Feast.get(player)) return;
+    if (Feast.get(player) || FEAST_STARTING.has(player)) return;
+    FEAST_STARTING.add(player);
     for (const npc of COUNCIL_BY_PLAYER.get(player) ?? []) api.removeNpc(npc);
     COUNCIL_BY_PLAYER.delete(player);
     hideFrozenRoom(player);
-    const scene = Feast.open(player, "recipe-for-disaster-feast", [[1855, 1870, 5338, 5358, 0]], {
-      process(mobile) {
-        if (mobile === player && (!canContinueFeast(scene)
-          || (scene.started && (scene.finishing || scene.transitioning
-            ? player.getDialogueManager().getCurrent() !== scene.holdDialogue
-            : player.getDialogueManager().getOwner() !== scene.dialogueOwner)))) Feast.end(player, false);
-      },
+    player.getMovementQueue().reset().setBlockMovement(true);
+    Feast.fade(player, true);
+    Feast.later(player, FEAST_FIRST_TICK - 402, () => {
+      if (!FEAST_STARTING.delete(player)) return;
+      if (player.getHitpoints() > 0 && !player.isDying && player.getAttribute(FEAST_PENDING_ATTRIBUTE)
+        && stage(player) === STAGE_OPENING_COMPLETE) return openFeast(player);
+      player.getMovementQueue().setBlockMovement(false);
+      Feast.closeFade(player);
     });
+  }
+
+  function openFeast(player) {
+    const scene = Feast.open(player, "recipe-for-disaster-feast", [[1855, 1870, 5338, 5358, 0]], {
+      musicTrack: FEAST_SILENCE,
+      process(mobile) {
+        // Closing the chat box (or anything else taking it over) stops the scene, as a death or logout does.
+        if (mobile === player && !scene.finished && (!canContinueFeast(scene)
+          || player.getDialogueManager().getCurrent() !== scene.holdDialogue)) Feast.end(player, false);
+      },
+    }, { at: [1869, 5348, 0] });
     scene.cast = new Map();
     scene.finished = false;
-    scene.spy = completedQuest(player, "beneath_cursed_sands") ? "Selim" : "Osman";
-    Feast.controls(player, true, true);
-    Feast.fade(player, true);
+    const selim = completedQuest(player, "beneath_cursed_sands");
+    scene.spy = selim ? "Selim" : "Osman";
+    scene.spyId = selim ? NpcIdentifiers.SELIM_2 : NpcIdentifiers.OSMAN_4;
     Feast.hold(player);
     scene.holdDialogue = player.getDialogueManager().getCurrent();
-    // The ordinary upper room and the guests' seats are the cache-authored
-    // banquet template. Transient entrants are staged beside its real doors/table.
-    moveTo(player, 1869, 5348, 0);
-    for (const spawn of COUNCIL_SPAWNS) {
-      if (spawn.id === NpcIdentifiers.ARIS_3 || spawn.id === NpcIdentifiers.AWOWOGEI) continue;
-      const name = api.core.NpcDefinition.forId(spawn.id).getName();
-      feastActor(scene, name, spawn.id, [spawn.x, spawn.y, 0]);
-    }
-    feastActor(scene, "Duke Horacio", NpcIdentifiers.DUKE_HORACIO, FEAST_HEAD, [1863, 5348]);
-    feastActor(scene, scene.spy, scene.spy === "Selim" ? NpcIdentifiers.SELIM_2 : NpcIdentifiers.OSMAN_4, [1865, 5351, 0]);
-    feastActor(scene, "Awowogei", NpcIdentifiers.AWOWOGEI_2, [1866, 5343, 0]);
-    Feast.later(scene, 2, () => {
-      if (Feast.get(player) !== scene) return;
-      if (!canContinueFeast(scene) || player.getDialogueManager().getCurrent() !== scene.holdDialogue) return Feast.end(player, false);
-      // The camera leaves the hidden player (the room is loaded by now) as the screen fades in.
-      feastShot(player, FEAST_OPENING_SHOT);
-      Feast.fade(player, false);
-      scene.started = true;
-      playFeast(scene);
-    });
-  }
-
-  function playFeast(scene, afterStep) {
-    const player = scene.owner;
-    scene.transitioning = false;
-    scene.playback = { player, npc: scene.cast.get("Duke Horacio"), npcId: NpcIdentifiers.DUKE_HORACIO,
-      variant: { page: PAGE, variant: FEAST_VARIANT }, exact: true,
-      select: afterStep ? steps => steps.slice(steps.findIndex(step => step.id === afterStep) + 1) : undefined };
-    api.emitCustomEvent("npc-dialogue:start", scene.playback);
-    if (!scene.playback.handled) return Feast.end(player, false);
-    scene.dialogueOwner = player.getDialogueManager().getOwner();
-  }
-
-  function waitForFeastActor(scene, afterStep) {
-    const player = scene.owner;
-    scene.playback.cancel();
-    // A close callback may have installed a different dialogue. It owns its UI.
-    if (player.getDialogueManager().isActive()) return Feast.end(player, false);
-    scene.transitioning = true;
-    Feast.hold(player);
-    scene.holdDialogue = player.getDialogueManager().getCurrent();
-    // A newly spawned actor must pass a completed native NPC_INFO update before
-    // the dialogue runner can safely resolve its first overhead line.
-    Feast.later(scene, 2, () => {
-      if (Feast.get(player) !== scene) return;
-      if (!canContinueFeast(scene) || player.getDialogueManager().getCurrent() !== scene.holdDialogue) return Feast.end(player, false);
-      playFeast(scene, afterStep);
-    });
+    const timeline = feastTimeline(scene);
+    let tick = FEAST_FIRST_TICK;
+    const play = () => {
+      if (Feast.get(player) !== scene || scene.finished) return;
+      if (!canContinueFeast(scene)) return Feast.end(player, false);
+      settleFeastWalk(scene);
+      for (const run of timeline.get(tick) ?? []) {
+        run();
+        if (Feast.get(player) !== scene || scene.finished) return;
+      }
+      tick++;
+      Feast.later(scene, 1, play);
+    };
+    play();
   }
 
   function feastEnded(player, scene) {
-    Feast.closeFade(player);
     const manager = player.getDialogueManager();
-    scene.playback?.cancel?.();
     if (manager.getCurrent() === scene.holdDialogue) {
       player.getPacketSender().sendInterfaceRemoval();
       if (manager.getCurrent() === scene.holdDialogue) manager.reset();
     }
-    if (!scene.finished) moveTo(player, DINING_EXIT.x, DINING_EXIT.y, DINING_EXIT.z);
+    if (player.getNpcTransformationId?.() === FEAST_AWOWOGEI_FORM) {
+      player.setNpcTransformationId(-1);
+      player.getUpdateFlag().flag(api.core.Flag.APPEARANCE);
+    }
+    if (player.getForceMovement?.()) player.setForceMovement(null);
+    settleFeastWalk(scene, true);
+    if (scene.finished) return;
+    Feast.closeFade(player);
+    Feast.restoreTabs(player);
+    syncRescueQuestVarbits(player);
+    moveTo(player, DINING_EXIT.x, DINING_EXIT.y, DINING_EXIT.z);
   }
 
+  /**
+   * Capture tick 744: the player lands in the frozen room (live rebuilds to the cache's copy; this room
+   * is that copy 24 tiles north), the screen fades in a tick later and the cutscene lets go at 748.
+   */
   function finishFeast(scene) {
-    if (scene.finishing) return;
-    scene.finishing = true;
     const player = scene.owner;
-    Feast.hold(player);
-    scene.holdDialogue = player.getDialogueManager().getCurrent();
-    Feast.fade(player, true);
-    Feast.later(scene, 2, () => {
-      if (Feast.get(player) !== scene) return;
-      if (!canContinueFeast(scene) || player.getDialogueManager().getCurrent() !== scene.holdDialogue) return Feast.end(player, false);
-      scene.finished = true;
-      player.setAttribute(FEAST_SEEN_ATTRIBUTE, true);
-      player.setAttribute(FEAST_PENDING_ATTRIBUTE, false);
-      Feast.end(player, false);
-      moveTo(player, COUNCIL_ENTRY.x, COUNCIL_ENTRY.y, COUNCIL_ENTRY.z);
-      syncRescueQuestVarbits(player);
-      spawnCouncil(player);
+    scene.finished = true;
+    player.setAttribute(FEAST_SEEN_ATTRIBUTE, true);
+    player.setAttribute(FEAST_PENDING_ATTRIBUTE, false);
+    Feast.end(player, false, { release: false });
+    moveTo(player, FEAST_LANDING.x, FEAST_LANDING.y, FEAST_LANDING.z);
+    player.getPacketSender().sendCameraReset();
+    syncRescueQuestVarbits(player);
+    spawnCouncil(player);
+    Feast.later(player, 1, () => Feast.fade(player, false));
+    Feast.later(player, 4, () => {
+      Feast.controls(player, false);
+      Feast.restoreTabs(player);
     });
-  }
-
-  function handleFeastLine(event) {
-    const scene = Feast.get(event.player);
-    if (!scene || !event.pages?.some(({ page, variants }) => page === PAGE && variants?.includes(FEAST_VARIANT))) return;
-    const name = event.step.speaker === "Osman/Selim" ? scene.spy : event.step.speaker;
-    const npc = scene.cast.get(name);
-    if (!npc) return;
-    event.speakerId = npc.getId();
-    event.speakerName = name;
-    if (event.step.presentation === "overhead") event.actors = [npc];
-  }
-
-  function feastShot(player, { move, look, pan }) {
-    Feast.camera(player, move, look, pan ? FEAST_PAN : Feast.CAMERA_RATES);
-  }
-
-  // Full canonical story, with model-specific game-authored assets. Dialogue
-  // Continue drives reading pace; FEAST_SHOTS frames each stage direction.
-  function handleFeastAction(event) {
-    const scene = Feast.get(event.player);
-    if (!scene || !event.pages?.some(({ page, variants }) => page === PAGE && variants?.includes(FEAST_VARIANT))) return;
-    const actor = name => scene.cast.get(name);
-    const { Location, ForceMovement, ForceMovementTask, TaskManager, CacheDefinitions } = api.core;
-    const { stepId } = event;
-    event.handled = true;
-    const shot = FEAST_SHOTS.get(stepId);
-    if (shot) feastShot(event.player, shot);
-    if (stepId === "51KbmY") {
-      actor("Awowogei").getMovementQueue().reset().addSteps(new Location(1864, 5342, 0));
-    } else if (stepId === "uAnh15") {
-      feastAnimation(actor("Duke Horacio"), "human_unarmedkick");
-      actor("Awowogei").getMovementQueue().reset();
-      actor("Awowogei").exactMove(new Location(1866, 5343, 0));
-    } else if (stepId === "wkskGX") {
-      actor("Awowogei").moveTo(new Location(1865, 5343, 0));
-      actor("Awowogei").setNpcTransformationId(NpcIdentifiers.AWOWOGEI);
-      Feast.face(actor("Awowogei"), [1863, 5343]);
-    } else if (stepId === "lDT9yg") {
-      const oldMan = feastActor(scene, "Mysterious Old Man", NpcIdentifiers.MYSTERIOUS_OLD_MAN, [1862, 5341, 0]);
-      feastGraphic(oldMan, "teleport_casting");
-      feastAnimation(oldMan, "emote_bow");
-      waitForFeastActor(scene, stepId);
-    } else if (stepId === "lFBUM6") feastTeleportOut(scene, "Mysterious Old Man");
-    else if (stepId === "V4KsQO") feastTeleportOut(scene, "Duke Horacio");
-    else if (stepId === "j-YkVf") {
-      const bob = feastActor(scene, "Evil Bob", NpcIdentifiers.EVIL_BOB, [1866, 5351, 0], [1865, 5351]);
-      feastGraphic(bob, "teleport_casting");
-      waitForFeastActor(scene, stepId);
-    } else if (stepId === "jRldYp") {
-      feastTeleportOut(scene, scene.spy);
-      feastTeleportOut(scene, "Evil Bob");
-    } else if (stepId === "smgzvU") {
-      openFeastDoor(scene);
-      const player = event.player;
-      const start = player.getLocation().clone();
-      const walk = new ForceMovementTask(player, 2, new ForceMovement(start,
-        new Location(DINING_ENTRY.x - start.getX(), DINING_ENTRY.y - start.getY(), 0),
-        0, 60, 3, CacheDefinitions.getSeqId("human_walk_f")));
-      walk.key = scene;
-      TaskManager.submit(walk);
-    } else if (stepId === "YKM4VY") {
-      feastGraphic(feastActor(scene, "Culinaromancer", NpcIdentifiers.CULINAROMANCER, FEAST_HEAD, [1863, 5348]), "teleport_casting");
-    } else if (stepId === "8R1_CN") {
-      feastAnimation(actor("Culinaromancer"), "human_casting");
-      for (const [name, npc] of scene.cast) if (FEAST_POSES.has(npc.getId()) && name !== "Culinaromancer") feastGraphic(npc, "100_rings_spot");
-    } else if (stepId === "44MzE_") {
-      openFeastDoor(scene);
-      const aris = feastActor(scene, "Aris", NpcIdentifiers.ARIS_3, [1868, 5348, 0], FEAST_HEAD);
-      aris.getMovementQueue().reset().addSteps(new Location(1866, 5351, 0));
-    } else if (stepId === "j3mNp4") feastAnimation(actor("Aris"), "emote_panic");
-    else if (stepId === "keglCJ") {
-      Feast.face(actor("Culinaromancer"), [1866, 5351]);
-      feastAnimation(actor("Culinaromancer"), "human_casting");
-      feastGraphic(actor("Aris"), "100_rings_spot");
-    } else if (stepId === "U-DQ9S") feastAnimation(actor("Aris"), "100_gypsy_freeze");
-    else if (stepId === "UOCpz9") {
-      for (const npc of scene.cast.values()) {
-        const prefix = FEAST_POSES.get(npc.getId());
-        if (prefix) frozenPose(npc, prefix, true);
-      }
-      event.player.getPacketSender().sendSubInterface((161 << 16) | 1, 174, 1,
-        { postScripts: [{ scriptId: 948, args: [0xffffff, 0, 0xffffff, 255, 50] }] });
-      Feast.later(scene, 2, () => { if (Feast.get(event.player) === scene && !scene.finishing) Feast.closeFade(event.player); });
-    } else if (stepId === "Fx3emi") finishFeast(scene);
   }
 
   // Recover unmarked opening-only saves; recorded rescue progress keeps its access.
@@ -3597,15 +4607,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (event.npcId !== NpcIdentifiers.MOUNTAIN_DWARF
       || event.itemId !== ItemIdentifiers.DWARVEN_ROCK_CAKE || stage(event.player) < STAGE_OPENING_COMPLETE) return;
     event.handled = true;
-    if (equipmentId(event.player, api.core.Equipment.HANDS_SLOT) === ItemIdentifiers.ICE_GLOVES) {
-      event.player.getInventory().deleteNumber(ItemIdentifiers.DWARVEN_ROCK_CAKE, 1);
-      addItem(event.player, ItemIdentifiers.DWARVEN_ROCK_CAKE_2);
-      require("../QuestRuntime").startTranscript(api, event.player, event.npcId, DWARF_PAGE,
-        "getting-the-recipe-cooling-the-rock-cake-by-wearing-ice-gloves");
-    } else {
-      require("../QuestRuntime").startTranscript(api, event.player, event.npcId, DWARF_PAGE,
-        "getting-the-recipe-attempting-to-free-the-dwarf-with-a-hot-rock-cake");
-    }
+    // Ice gloves cool the cake as it is taken from Rohak's table (takeDwarfCake), not here.
+    require("../QuestRuntime").startTranscript(api, event.player, NpcIdentifiers.ARIS_3, DWARF_PAGE,
+      "getting-the-recipe-attempting-to-free-the-dwarf-with-a-hot-rock-cake");
   }
 
   function coolCakeAfterIcefiend(event) {
@@ -3626,6 +4630,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
 
   function handleLogout({ player }) {
     if (player) {
+      FEAST_STARTING.delete(player);
       Feast.end(player, true);
       Feast.cancel(player);
       hideFrozenRoom(player);
@@ -3727,6 +4732,49 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return match ? lines.map(value => `${match[1]}${value}${match[3]}`) : lines;
   }
 
+  /**
+   * The Mountain Dwarf's journal as live writes it (RFD-MountainDwarf tick 1097, at stage 40): each step done is a
+   * struck line, the ingredients are listed, then the next thing to do. Live's lines for the other stages' next
+   * step were not recorded, so those (marked) are ours.
+   */
+  function dwarfJournal(player) {
+    const progress = dwarfQuestStage(player);
+    const done = progress >= 60;
+    const strike = (text) => `<str>${text}</str>`;
+    const lines = [];
+    const todo = (...next) => lines.push(...next.map((text) => `<col=000080>${text}`));
+    const intro = ["I have to free the Mountain Dwarf!", "I should inspect his frozen self in the Lumbridge Castle Dining room."];
+    if (progress < 10) {
+      todo(intro[0], "I should inspect his frozen self in the Lumbridge Castle", "Dining room.");
+      return lines;
+    }
+    lines.push(...intro.map(strike), strike("I have completed the Fishing Contest quest!"));
+    if (progress >= 20) lines.push(strike("I have spoken to the dwarf's Dad in the tunnel under the mountain."));
+    if (dwarfState(player) & DWARF_BEER_KNOWN || done) lines.push(strike("I know how to make Golden Asgarnian Ale."));
+    if (progress >= 30) lines.push(strike("Rohak has agreed to make the rock cake for a fee."));
+    if (progress >= 40) {
+      lines.push(strike("I have paid Rohak his fee and need to gather ingredients for the rock cake."));
+      for (const [id, name] of [[ItemIdentifiers.POT_OF_FLOUR, "Pot of flour"], [ItemIdentifiers.EGG, "Egg"],
+        [ItemIdentifiers.BOWL_OF_WATER, "Bowl of water"], [ItemIdentifiers.BUCKET_OF_MILK, "Bucket of milk"]]) {
+        lines.push(progress >= 50 || has(player, id) ? strike(name) : `<col=800000>${name}`);
+      }
+    }
+    if (done) {
+      lines.push(strike("Rohak baked me a rock cake and I used it to free the Mountain Dwarf."), "", "<col=ff0000>QUEST COMPLETE!</col>"); // ours
+    } else if (progress >= 50) {
+      todo("I need to cool Rohak's hot rock cake, then use it", "on the Mountain Dwarf in the dining room."); // ours
+    } else if (progress >= 40) {
+      lines.push("<col=000080>I should take the ingredients to", "<col=800000>Rohak<col=000080> beneath the mountain.");
+    } else if (progress >= 30) {
+      todo("I should ask Rohak how much he wants for the rock cake."); // ours
+    } else if (progress >= 20) {
+      todo("I need to get Rohak drunk enough to bake me his rock cakes."); // ours
+    } else {
+      todo("I should find the dwarf's father in the tunnel under", "White Wolf Mountain."); // ours
+    }
+    return lines;
+  }
+
   function amikJournalDetails(player) {
     if (has(player, ItemIdentifiers.BRULEE_SUPREME)) return ["I need to use the creme brulee supreme on Sir Amik Varze in the dining room."];
     if (has(player, ItemIdentifiers.BRULEE_3)) return ["My brulee is ready to flambe. I need to rub a dragon token and ask the dragon to help."];
@@ -3753,6 +4801,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (readStage) {
       if (stage(player) < STAGE_OPENING_COMPLETE) return ["I must help the Cook prepare the banquet before I can rescue the council members."];
       if (player.getAttribute(FEAST_PENDING_ATTRIBUTE)) return ["I should enter the dining room in Lumbridge Castle to attend the banquet."];
+      if (child === "Mountain Dwarf") return dwarfJournal(player);
       const progress = readStage(player);
       const steps = rescueJournals[child];
       const current = steps.filter(([value]) => value <= progress).pop() ?? steps[0];
@@ -3783,6 +4832,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     ensureOgreBoatTalkActions();
     syncRescueQuestVarbits(player);
+    startDwarfSobering(player);
     player.getPacketSender().sendVarbit(VARBIT_OGRE_BOAT,
       (skrachState(player) & 1) || hasFlag(player, 32) ? 1 : 0);
     spawnCouncil(player);
@@ -3797,6 +4847,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.persistAttribute(FLAGS_ATTRIBUTE);
   api.persistAttribute(FEAST_PENDING_ATTRIBUTE, false);
   api.persistAttribute(FEAST_SEEN_ATTRIBUTE, false);
+  api.persistAttribute(TIMEBUBBLE_ATTRIBUTE, false);
   api.persistAttribute(PIRATE_ATTRIBUTE);
   api.persistAttribute(PIRATE_HIDES_ATTRIBUTE);
   api.persistAttribute(PIRATE_STAGE_ATTRIBUTE, 0);
@@ -3843,27 +4894,29 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleHook);
+  api.onCustomEvent("npc-dialogue:line", handleStartLine);
   api.onCustomEvent("recipe-for-disaster:rescue-status", handleRescueStatusQuery);
   api.onCustomEvent("recipe-for-disaster:breadcrumbs", handleBreadcrumbsQuery);
   api.onCustomEvent("recipe-for-disaster:complete-rescue", handleCompleteRescue);
   api.onCustomEvent("npc-drops:quest-item", handleAmikQuestItemDrop);
   api.onCustomEvent("npc-dialogue:choice", handlePirateChoice);
   api.onCustomEvent("npc-dialogue:choice", handleSkrachChoice);
-  api.onCustomEvent("npc-dialogue:choice", handleDwarfBarChoice);
   api.onCustomEvent("npc-dialogue:choice", handleAmikWiseOldManChoice);
   api.onCustomEvent("interface:closed", handleAmikWiseOldManBriefingClosed);
   api.onCustomEvent("npc-dialogue:condition", handleGuideConditionGrant);
-  api.onCustomEvent("npc-dialogue:action", handleFeastAction);
+  api.onCustomEvent("npc-dialogue:action", handleDaveScrollAction);
   api.onCustomEvent("npc-dialogue:action", handleAction);
-  api.onCustomEvent("npc-dialogue:line", handleFeastLine);
   api.onCustomEvent("npc-dialogue:line", handleFlambeLine);
   api.onCustomEvent("npc-dialogue:line", handleDwarfMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleGoblinMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleDaveMilestoneLine);
+  api.onCustomEvent("npc-dialogue:line", handleDaveTastingLine);
   api.onCustomEvent("npc-dialogue:line", handleGuideMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleAmikWiseOldManBriefing);
   api.onCustomEvent("npc-dialogue:line", handleMurphyGearReceipt);
   api.onCustomEvent("npc-dialogue:line", handlePirateMilestoneLine);
+  api.onCustomEvent("npc-dialogue:line", handleTimebubbleLine);
+  api.onCustomEvent("npc-dialogue:line", handleFeastPromptLine);
   api.onCustomEvent("npc-dialogue:line", handlePirateNungMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleSkrachMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleAmikMilestoneLine);
@@ -3876,7 +4929,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onItemOnItem(handleAwowogeiItems, { noted: false });
   api.onItemOnItem(handleGuideCakeItems, { noted: false });
   api.onItemOnItem(handleDaveStewMix, { noted: false });
+  api.onItemOnItem(handleDaveSpiceCombine, { noted: false });
   api.onItemOnNpc(rescueByItem);
+  api.onItemOnObject(feedCouncil, { noted: false });
   api.onItemOnNpc(handleDaveStewTaste);
   api.onItemOnNpc(refuseHotCake);
   api.onItemOnNpc(handleNungItem);
@@ -3894,6 +4949,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onItemOnObject(handleGuideRange, { noted: false });
   api.onItemAction("Antique lamp", { Rub: handleLampRub });
   api.onItemAction("Dragon token", { Rub: handleDragonToken });
+  api.onItemAction("Spicy stew", { Smell: handleDaveStewSmell });
   api.onNpcDeath(handleNpcDeath);
   api.onNpcDeath(handleJubblyDeath);
   api.onNpcDeath(handleAmikCombatDrop);
@@ -3904,13 +4960,19 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onPrayerDisabled(disableFinalRoomPrayers);
   api.onPlayerDeath(handleFinalRoomDeath);
   api.onNpcDeath(coolCakeAfterIcefiend);
-  api.onNpcInteraction(handleArisInteraction);
   api.onNpcInteraction("Murphy", { "Talk-to": handleMurphy });
   api.onNpcInteraction("Goblin Cook", { "Talk-to": handleGoblinCook });
   api.onObjectInteraction("Ladder", { "Climb-down": handleGoblinLadder, "Climb-up": handleGoblinLadder });
   api.onNpcInteraction("Old dwarf", { "Talk-to": handleDwarfNpc });
   api.onNpcInteraction(handleDwarfNpc);
   api.onNpcInteraction("Rohak", { "Talk-to": handleDwarfNpc });
+  api.onNpcInteraction(handleRohakAfterRescue);
+  api.onNpcInteraction("Rohak", { "Talk-to": handleRohakAfterRescue });
+  api.onGroundItemPickup(takeDwarfCake);
+  api.onItemAction("Asgoldian ale", { Drink: refuseAsgoldianAle });
+  api.onCustomEvent("npc-dialogue:line", handleDwarfAleLine);
+  api.onCustomEvent("quest:completed-scroll-closed", rescueScrollClosed);
+  api.onCustomEvent("interface:closed", rescueScrollClosed);
   api.onNpcInteraction("Emily", { "Talk-to": handleDwarfNpc });
   api.onNpcInteraction("Kaylee", { "Talk-to": handleDwarfNpc });
   api.onNpcInteraction("Tina", { "Talk-to": handleDwarfNpc });
@@ -3939,6 +5001,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onObjectRoute(routeAwowogeiDungeonExit);
   api.onObjectRoute(routeCulinaromancerChest);
   api.onCustomEvent("door:toggle", handleDiningDoors);
+  api.onCustomEvent("player:world-input", holdFeastWorldInput);
   api.onObjectInteraction("Barrier", { "Pass-through": passDiningBarrier });
   api.onObjectInteraction(handleCulinaromancerChest);
   api.onCustomEvent("shop:buy-price", priceCulinaromancerChest);
@@ -3952,7 +5015,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onPlayerLogin(syncQuestState);
   api.onPlayerLogout(handleLogout);
   api.onCustomEvent("player:bootstrap-complete", syncQuestState);
-  api.onNpcInteraction(handleCouncilInteraction);
+  api.onObjectInteraction(inspectCouncil);
   installPirateRockPiles();
   ensureOgreBoatTalkActions();
 };

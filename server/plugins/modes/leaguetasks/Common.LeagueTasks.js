@@ -22,7 +22,7 @@ let api = null;
 let core = null;
 let data = null;
 let leagues = null;
-/** League type -> { key, fromCache, tasks, slots (list positions), byId }. */
+/** League type -> { key, fromCache, hiddenRows (the cache rows a `fromCache` league never had), tasks, slots (list positions), byId }. */
 const catalogs = new Map();
 /** The named places triggers give (a guild, a dungeon, an island): key -> { name, rects: [minX, minY, maxX, maxY] }. */
 let places = {};
@@ -46,7 +46,7 @@ function init(pluginApi) {
       return { ...task, index: Number.isInteger(task.position) ? task.position : index, trigger };
     });
     const slots = tasks.reduce((most, task) => Math.max(most, task.index + 1), 0);
-    catalogs.set(Number(type), { key: league.key, fromCache: league.fromCache === true, tasks, slots, byId: new Map(tasks.map((task) => [task.id, task])) });
+    catalogs.set(Number(type), { key: league.key, fromCache: league.fromCache === true, hiddenRows: league.hiddenRows ?? [], tasks, slots, byId: new Map(tasks.map((task) => [task.id, task])) });
   }
   addGridCatalog(JSON.parse(fs.readFileSync(path.join(dir, "..", "gridmaster", "data", "tile-triggers.json"), "utf8")));
 }

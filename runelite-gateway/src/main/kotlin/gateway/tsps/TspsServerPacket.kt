@@ -53,6 +53,7 @@ object TspsServerPacket {
     const val WIDGET_SET_ROOT = 102
     const val WIDGET_OPEN_SUB = 103
     const val WIDGET_CLOSE_SUB = 104
+    const val WIDGET_SET_ACTIONS = 171
     const val WIDGET_SET_TEXT = 105
     const val WIDGET_SET_HIDDEN = 106
     const val WIDGET_SET_ITEM = 107
@@ -165,6 +166,7 @@ object TspsServerPacket {
             WIDGET_OPEN_SUB to -2,
             WIDGET_CLOSE_SUB to 4,
             WIDGET_SET_TEXT to -2,
+            WIDGET_SET_ACTIONS to -2,
             WIDGET_SET_MODEL to 8,
             WIDGET_SET_POSITION to 8,
             WIDGET_SET_ANGLE to 10,

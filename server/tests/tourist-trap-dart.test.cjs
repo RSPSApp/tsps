@@ -171,10 +171,10 @@ test('missing supplies keep the actual conversation from granting permission',as
   const f=tentActor(t);supplies(f,2);await permissionConversation(f);assert.notEqual(f.p.getAttribute(PERMISSION),true);
 });
 test('permission rechecks supplies on continue and ignores other NPCs and quest stages',t=>{
-  const f=tentActor(t);supplies(f);let e={player:f.p,npcId:SHABIM,text:PERMISSION_LINE};PM.emitCustomEvent('npc-dialogue:line',e);assert.equal(typeof e.after,'function');
+  const f=tentActor(t);supplies(f);let e={player:f.p,npcId:SHABIM,text:PERMISSION_LINE,step:{npc:PERMISSION_LINE}};PM.emitCustomEvent('npc-dialogue:line',e);assert.equal(typeof e.after,'function');
   f.p.getInventory().deleteNumber(core.ItemIdentifiers.BRONZE_BAR,1);e.after();assert.notEqual(f.p.getAttribute(PERMISSION),true);
   supplies(f);quest().setStage(f.p,30);e.after();assert.notEqual(f.p.getAttribute(PERMISSION),true);
-  const unrelated={player:f.p,npcId:GUARD,text:PERMISSION_LINE};PM.emitCustomEvent('npc-dialogue:line',unrelated);assert.equal(unrelated.after,undefined);
+  const unrelated={player:f.p,npcId:GUARD,text:PERMISSION_LINE,step:{npc:PERMISSION_LINE}};PM.emitCustomEvent('npc-dialogue:line',unrelated);assert.equal(unrelated.after,undefined);
 });
 test('the cache tent door walks both ways, the guard accepts plans, and the real anvil makes a tip',async t=>{
   const f=tentActor(t);supplies(f);await permissionConversation(f);assert.equal(f.p.getAttribute(PERMISSION),true);
@@ -230,6 +230,7 @@ test('the slave resumes his trade only after actually offering it, and lost-clot
   const variant=()=>PM.emitNpcDialogueVariant({player:f.p,npcId:id});
   assert.equal(variant(),'inside-the-camp-talking-to-male-slave-by-the-mine-door-entrance');
   const line={player:f.p,npcId:id,text:"You're either incredibly brave or incredibly stupid. But what would I wear if you take my clothes? Get me some nice desert clothes and I'll think about it?"};
+  line.step={npc:line.text};
   PM.emitCustomEvent('npc-dialogue:line',line);assert.equal(typeof line.after,'function');line.after();
   assert.equal(variant(),'inside-the-camp-talking-to-the-male-slave-after-he-offers-to-trade');
   quest().setStage(f.p,7);assert.equal(variant(),'inside-the-camp-talking-to-the-male-slave-after-losing-the-slave-clothes');

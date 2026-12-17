@@ -78,7 +78,9 @@ const RAID_OVERLOAD_STEP_TICKS = 25;
 const ATTR_OVERLOAD_STATE = "potions:overload:state";
 /**
  * The Arceuus spellbook. arceuus_corruption is 1 or 2 while a lesser or greater corruption waits for its hit.
- * Each cooldown varbit is 1 while its cooldown lasts, and arceuus_resurrection_active while a thrall is up.
+ * Each cooldown varbit is 1 while its cooldown lasts, and arceuus_resurrection_active while a risen thrall is up:
+ * the thrall module sets arceuus:thrall-risen with its resurrect line five ticks after the cast and clears it with
+ * every grave line, so this follows live's raise and lower rather than the summon itself.
  */
 const CORRUPTION_VARBIT = 12136;
 const CORRUPTION_BY_TOTAL = { 6: 1, 12: 2 };
@@ -90,7 +92,8 @@ const ARCEUUS_COOLDOWNS = [
   [12290, "arceuus:thrall-until"], // resurrection
 ];
 const RESURRECTION_ACTIVE_VARBIT = 12413;
-const ATTR_THRALL = "arceuus:thrall";
+/** Set with the resurrect message, cleared with every grave line: a risen thrall, not the summon. */
+const ATTR_THRALL_RISEN = "arceuus:thrall-risen";
 /** buff_bar_ammo_type and buff_bar_ammo_amount: the ammo slot's item (-1 when empty) and count; buff_bar_weapon stays -1. */
 const AMMO_TYPE_VARP = 3158;
 const AMMO_AMOUNT_VARP = 3159;
@@ -202,7 +205,7 @@ function spellTimers(player, now, cycle) {
     ["varbit", MAGIC_IMBUE_VARBIT, Math.ceil(cyclesUntil(attribute(ATTR_MAGIC_IMBUE_UNTIL), cycle) / MAGIC_IMBUE_STEP_TICKS)],
     ["varbit", CORRUPTION_VARBIT, CORRUPTION_BY_TOTAL[Number(attribute(ATTR_CORRUPTION))] ?? 0],
     ...ARCEUUS_COOLDOWNS.map(([varbit, key]) => ["varbit", varbit, flag(cyclesUntil(attribute(key), cycle) > 0)]),
-    ["varbit", RESURRECTION_ACTIVE_VARBIT, flag(attribute(ATTR_THRALL) != null)],
+    ["varbit", RESURRECTION_ACTIVE_VARBIT, flag(attribute(ATTR_THRALL_RISEN) != null)],
   ];
 }
 
@@ -336,7 +339,7 @@ function syncEffects(player) {
 }
 
 function sync(player, force = false) {
-  if (!player || player.isPlayerBot?.()) return;
+  if (!player) return;
   const state = getState(player);
   const prior = force ? undefined : states.get(player);
   states.set(player, state);
@@ -370,7 +373,7 @@ function login({ player }) {
 
 function tick({ player }) {
   sync(player);
-  if (player && !player.isPlayerBot?.()) {
+  if (player) {
     syncAmmoBuff(player);
     syncAntifireBuff(player);
   }

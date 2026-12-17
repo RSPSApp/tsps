@@ -139,7 +139,7 @@ tradeable rewards requires a win. This clarifies the recorded line, which mislea
 ## Bots
 
 PvP bots fill a mode's waiting area while a real player waits for it (world config
-`LastManStanding:seedBots`, on by default). In the arena they fight on the PlayerBots PvP brain,
+`LastManStanding:seedBots`, on by default). In the arena they fight on the BotScripts PvP engine,
 pick the nearest free survivor, walk back into the safe zone when the fog has them, spend a key at
 once on its loot (and wear what fits), and never retreat. They log out when their game is over, and
 a game with only bots left ends. `LastManStanding:minPlayers` lowers the 24 (and Casual's 4) for
@@ -171,8 +171,10 @@ lacked (the script stopped there and left a bare rectangle on screen), and scree
   for "<col=000080>Redemption</col> is currently disabled here."; `emitPrayerDisabled` returns the
   message and how to show it.
 - `ChatType.BROADCAST` (14), the chat type of the fog and crate announcements.
-- Potions plugin: `potions:register-copy` `{ name, chain, emptyItemId }` registers another
-  plugin's own dose chain as a copy of a potion.
+- Potions plugin: `potions:register-copy` `{ name, chain, emptyItemId, of, pours, animation }` registers another
+  plugin's own dose chain as a copy of a potion: the one called `name`, or the one item `of` is a
+  dose of; `pours: false` keeps the copy out of pouring and `animation` gives it its own drinking
+  animation. A copy divides into its own empty vessel (`br_vial_empty` for the game's potions).
 - `ItemAliases`: an item that stands in for another in the id-keyed weapon tables (special attacks,
   ranged weapons, ammunition, weapon profiles, and the ammunition check), on `api.core`.
 - Combat: a player's melee hit on a player no longer takes a fixed extra tick; as for magic and

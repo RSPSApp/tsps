@@ -95,7 +95,7 @@ function settleLead(groupId, account, token) {
 
 function login({ player }) {
   const me = Members.identify(player);
-  if (!me || player.isPlayerBot?.() === true) return;
+  if (!me) return;
   settle();
   Store.setPresent(me.profile, me.account, true);
   awaited.delete(`${me.profile}|${me.account}`);

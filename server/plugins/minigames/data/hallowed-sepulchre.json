@@ -22,34 +22,39 @@
     "fadeCloseAfter": 2
   },
 
-  "_floors": "source: the SW corner of the 96x96 area each floor copies (12x12 chunks, planes 0-3); centre: the first teleport. Variants: the start tile and the varbits set at the floor's start, as recorded. agility: Wiki main page (52/62/72/77/87). xp: recorded completion XP / 15 (the Wiki's two tables disagree; see _xp).",
+  "_floors": "source: the SW corner of the 96x96 area each floor copies (12x12 chunks, planes 0-3); centre: the first teleport, a tick before the start tile (a variant's own centre if it has one). Variants: the start tile, the way the player faces there (sent with the move) and the varbits set at the floor's start, as recorded. The floor 2 south (2528,5980) and north (2528,5988) layouts and the floor 4 north layout (2528,5860, centre 2528,5856) are rsprox 101743 and 104062 (rev 227/234); the rest 1862 and 3299. agility: Wiki main page (52/62/72/77/87). xp: recorded completion XP / 15 (the Wiki's two tables disagree; see _xp).",
   "floors": [
     { "floor": 1, "source": [2224, 5936], "centre": [2272, 5984, 2], "agility": 52, "xp": 500,
       "variants": [
-        { "start": [2253, 6018, 2], "varbits": { "hallowed_ranged_state": 1 } },
-        { "start": [2309, 6011, 2], "varbits": { "hallowed_ranged_state": 1 } },
-        { "start": [2234, 5960, 2], "varbits": { "hallowed_construction_state": 1, "hallowed_adventurer_floor1_west": 1 } },
-        { "start": [2293, 5949, 2], "varbits": { "hallowed_construction_state": 1, "hallowed_adventurer_floor1_west": 1 } }
+        { "start": [2253, 6018, 2], "face": "south", "varbits": { "hallowed_ranged_state": 1 } },
+        { "start": [2309, 6011, 2], "face": "west", "varbits": { "hallowed_ranged_state": 1 } },
+        { "start": [2234, 5960, 2], "face": "east", "varbits": { "hallowed_construction_state": 1, "hallowed_adventurer_floor1_west": 1 } },
+        { "start": [2293, 5949, 2], "face": "north", "varbits": { "hallowed_construction_state": 1, "hallowed_adventurer_floor1_west": 1 } }
       ] },
     { "floor": 2, "source": [2480, 5936], "centre": [2528, 5984, 2], "agility": 62, "xp": 850,
       "variants": [
-        { "start": [2532, 5984, 2], "varbits": { "hallowed_prayer_state": 1, "hallowed_adventurer_floor2_south": 1 } },
-        { "start": [2524, 5984, 2], "varbits": { "hallowed_ranged_state": 1, "hallowed_adventurer_floor2_north": 1 } }
+        { "start": [2532, 5984, 2], "face": "east", "varbits": { "hallowed_prayer_state": 1, "hallowed_adventurer_floor2_south": 1 } },
+        { "start": [2524, 5984, 2], "face": "west", "varbits": { "hallowed_ranged_state": 1, "hallowed_adventurer_floor2_north": 1 } },
+        { "start": [2528, 5980, 2], "face": "south", "varbits": { "hallowed_prayer_state": 1 } },
+        { "start": [2528, 5988, 2], "face": "north", "varbits": { "hallowed_ranged_state": 1 } }
       ] },
     { "floor": 3, "source": [2352, 5808], "centre": [2400, 5856, 2], "agility": 72, "xp": 1525,
       "variants": [
-        { "start": [2404, 5856, 2], "varbits": { "hallowed_ranged_state": 1, "hallowed_prayer_state": 1 } },
-        { "start": [2396, 5856, 2], "varbits": { "hallowed_ranged_state": 1, "hallowed_magic_state": 1, "hallowed_alternate_safespot": 1 } }
+        { "start": [2404, 5856, 2], "face": "east", "varbits": { "hallowed_ranged_state": 1, "hallowed_prayer_state": 1 } },
+        { "start": [2396, 5856, 2], "face": "west", "varbits": { "hallowed_ranged_state": 1, "hallowed_magic_state": 1, "hallowed_alternate_safespot": 1 } }
       ] },
     { "floor": 4, "source": [2480, 5808], "centre": [2528, 5848, 2], "agility": 77, "xp": 2800,
       "variants": [
-        { "start": [2528, 5852, 2], "varbits": { "hallowed_prayer_state": 1, "hallowed_construction_state": 1 } }
+        { "start": [2528, 5852, 2], "face": "south", "varbits": { "hallowed_prayer_state": 1, "hallowed_construction_state": 1 } },
+        { "start": [2528, 5860, 2], "centre": [2528, 5856, 2], "face": "north", "varbits": { "hallowed_magic_state": 1, "hallowed_prayer_state": 1 } }
       ] },
     { "floor": 5, "source": [2224, 5808], "centre": [2272, 5856, 2], "agility": 87, "xp": 5575,
       "variants": [
-        { "start": [2272, 5884, 2], "varbits": { "hallowed_ranged_state": 1, "hallowed_magic_state": 1, "hallowed_construction_state": 1 } }
+        { "start": [2272, 5884, 2], "face": "south", "varbits": { "hallowed_ranged_state": 1, "hallowed_magic_state": 1, "hallowed_construction_state": 1 } }
       ] }
   ],
+  "_facing": "A facing by name: the tile one step that way is what the player faces (south 0, west 512, north 1024, east 1536).",
+  "facing": { "south": [0, -1], "west": [-1, 0], "north": [0, 1], "east": [1, 0] },
   "_xp": "Recorded completion XP: 7,500/12,750/22,875/42,000/83,625 (3299, x15) and 8,000/13,600/24,400/44,800 (1862, x16). The Wiki main table says 575/925/1,600/2,875/5,725 and the Stairs page 500/850/1,425/2,625/5,850.",
 
   "_timer": "Game ticks. 202 at the start of floor 1, +200 at each floor start; it stops at 1 (expired). Warnings when it shows these values. Token: +100 (Wiki: one extra minute).",
@@ -99,7 +104,7 @@
 
   "items": {
     "mark": 24711, "shard": 24709, "token": 24719, "grapple": 24721, "focus": 24723, "symbol": 24725, "hammer": 24727, "ring": 24731,
-    "mithGrapple": 9418, "plank": 960, "nails": 1539, "saw": 8794, "crystalSaw": 9625, "hammerTool": 2347, "vampyreDust": 3325,
+    "mithGrapple": 9418, "plank": 960, "nails": 1539, "vampyreDust": 3325,
     "lockpick": 1523, "strangeLockpick": 24740
   },
 
@@ -113,7 +118,8 @@
     "pillarSwing": "dorgesh_grapple_swing", "pillarSwingReverse": "dorgesh_grapple_swing_reverse"
   },
   "spotanims": { "grapple": 1036, "obelisk": 1237, "teleportCasting": 111 },
-  "sounds": { "brazierLit": 958, "grappleSwing": 2407, "obelisk": 2655, "shardTeleport": 200 },
+  "_sounds": "Recorded (rsprox 101743, 104062): the drop's jump 2462 (delay 15, with the jump), each platform or stone hop 2461 (delay 5), the grapple 2928 and 3503 (delay 6) with its swing animation and 2455 with \"...and swing safely\".",
+  "sounds": { "brazierLit": 958, "grappleFire": 2928, "grappleLine": 3503, "grappleLand": 2455, "drop": 2462, "hop": 2461, "obelisk": 2655, "shardTeleport": 200 },
 
   "_obstacles": "Keyed by template tile 'x,y,z'. Drops, the middle stairs and the platforms' hops are recorded as listed; the pillar, bridge and portal geometry is derived from the loc (see Skills.HallowedSepulchre.js), which reproduces the recorded F3 pillar, F1 bridge and F3 portal.",
   "drops": {
@@ -132,13 +138,21 @@
     "2259,5983,2": [2261, 5984, 1],
     "2536,5957,2": [2555, 5958, 1],
     "2531,5842,2": [2523, 5842, 1],
-    "_2285,5983,2": "Not recorded (hallowed_floor_1_eastpath_stairs): floor 1 mirrors about x 2272 (the platforms 2265/2279, these stairs 2259/2285), so the mirror of 38464's landing. The floor 2 north and south stairs (38466, 38468) cannot be derived and no recorded layout uses them.",
-    "2285,5983,2": [2283, 5984, 1]
+    "_2285,5983,2": "Not recorded (hallowed_floor_1_eastpath_stairs): floor 1 mirrors about x 2272 (the platforms 2265/2279, these stairs 2259/2285), so the mirror of 38464's landing.",
+    "2285,5983,2": [2283, 5984, 1],
+    "_2511,5966,2": "hallowed_floor_2_southpath_stairs (38468), rsprox 101743; hallowed_floor_2_northpath_stairs (38466) lands on its own tile a plane down, rsprox 104062.",
+    "2511,5966,2": [2511, 5969, 1],
+    "2549,6008,2": [2548, 6008, 1]
   },
-  "stairIds": [38463, 38464, 38467, 38474],
+  "_stairsFacing": "The way the player faces on landing, sent with the move (recorded: 38464 east, 38467 north, 38474 west, 38468 north, 38466 west; 38463 the mirror of 38464).",
+  "stairsFacing": {
+    "2259,5983,2": "east", "2285,5983,2": "west", "2536,5957,2": "north", "2531,5842,2": "west",
+    "2511,5966,2": "north", "2549,6008,2": "west"
+  },
+  "stairIds": [38463, 38464, 38466, 38467, 38468, 38474],
   "_platforms": "Two hops of two tiles from the click side, 2 ticks apart (recorded). 38458 _01_west goes west, 38456 _01_east east, 38459 _02 north. The F5 stepping stones (38477) are three hops south, the last at 34 cycles.",
   "platforms": { "38458": [-1, 0], "38456": [1, 0], "38459": [0, 1], "38455": [0, 1], "38457": [0, -1] },
-  "_floor2Stones": "hallowed_floor_2_steppingstone, four stones two tiles apart (not recorded): a hop onto the stone clicked, 10 Agility XP each (Wiki: Platform, floor 2 upper).",
+  "_floor2Stones": "hallowed_floor_2_steppingstone, four stones two tiles apart. Recorded (rsprox 104062, the north layout): one click crosses the whole row from the tile before the first stone to the tile past the last, five hops of two tiles one tick apart (12/27 cycles, sound 2461), the first two ticks after arriving. XP: 10 for the whole row (Wiki, Platform: \"The 4 consecutive platforms on the floor 2 will reward 10 experience when jumped across\"; not recorded).",
   "floor2Stones": { "ids": [38470], "xp": 10 },
   "returnStairs": 38461,
   "steppingStones": { "ids": [38477], "from": [2272, 5865, 0], "hops": [[2272, 5863, 27], [2272, 5862, 27], [2272, 5860, 34]] },
@@ -147,6 +161,8 @@
   "lockedStairs": 38454,
   "obelisk": 38451,
   "pillar": 39524,
+  "_grapple": "hallowed_ranged_grapple (39523), on one side of each pillar pair: the swing's loc animation plays on it, dorgesh_grapple_swing swinging towards it and the reverse away (recorded, 1862 (2404,5868,2) and 101743 (2284,5835,1)).",
+  "grapple": 39523,
   "_bridge": "hallowed_construction_multi (39527) on floors 1-4 and floor 5's hallowed_construction_pool_multi (39528), both multilocs on hallowed_construction_state (Fix at 1, Walk-over at 2). Recorded, local 1000598 tick 24648-24651: the floor 5 bridge refused once the floor was sealed.",
   "bridge": [39527, 39528],
   "portal": 39533,
@@ -174,14 +190,16 @@
     "_wiki": "Magic 200 per conjure, Prayer 200 per brazier, Construction by plank (plank 150, oak 300, teak 450, mahogany 700; recorded 2,400/16 = 150 with planks and steel nails).",
     "portalMagic": 200,
     "brazierPrayer": 200,
-    "bridgeConstruction": [[960, 150], [8778, 300], [8780, 450], [8782, 700]]
+    "bridgeConstruction": [[960, 150], [8778, 300], [8780, 450], [8782, 700]],
+    "_bridgeNails": "Each plank takes its own nails (recorded refusal, rsprox 101743): planks with steel, oak with mithril, teak with adamant, mahogany with rune.",
+    "bridgeNails": { "960": 1539, "8778": 4822, "8780": 4823, "8782": 4824 }
   },
 
   "_requirements": "Wiki: Ranged 62 with a crossbow and a mith grapple (or a Hallowed grapple); Construction 56 with 2 planks, 5 nails, a saw and a hammer; Prayer 54 with 2 vampyre dust (1 with a Hallowed symbol); coffins Thieving 66; the grand coffin Thieving 84 or Agility 92 (Jagex update, 12 Aug 2026).",
   "_quest": "Wiki: the Sepulchre needs Sins of the Father completed. Unrecorded: the refusal's wording.",
   "quest": "sins_of_the_father",
   "requirements": { "ranged": 62, "construction": 56, "prayer": 54, "thieving": 66, "grandThieving": 84, "brazierDust": 2 },
-  "_enchants": "Wiki: the portal takes any of the Lvl-1 to Lvl-7 Enchant spells; the highest one the player can cast is used. [magic level, [[rune, amount]]].",
+  "_enchants": "Wiki: the portal takes any of the Lvl-1 to Lvl-7 Enchant spells; the highest one the player can cast is used, the lowest with the Hallowed focus worn (Hallowed Sepulchre/Strategies). [magic level, [[rune, amount]]].",
   "enchants": [
     [93, [[564, 1], [565, 20], [566, 20]]],
     [87, [[564, 1], [557, 20], [554, 20]]],
@@ -233,6 +251,9 @@
     "tokenOutside": "The Hallowed token can only be used inside the Hallowed Sepulchre minigame.",
     "tokenExpired": "The Hallowed token is unresponsive as you have run out of time.",
     "strangerShards": "The Mysterious Stranger hands you some strange crystal shards.",
+    "_recorded101743": "rsprox 101743: the bridge's refusal is a message box; the sealed portal's line.",
+    "noBridgeMaterials": "To repair the bridge you need a hammer, a saw and either 2 planks and 5 steel nails, 2 oak planks and 5 mithril nails, 2 teak planks and 5 adamant nails or 2 mahogany planks & 5 rune nails.",
+    "portalExpired": "The magic of the Hallowed Sepulchre prevents you from using this portal.",
 
     "_calibrated": "Not in any recording; worded after the recorded lines. The level refusals follow the game's usual wording.",
     "agilityLevel": "You need an Agility level of {level} to go down to the next floor.",
@@ -240,9 +261,7 @@
     "skillLevel": "You need a {skill} level of {level} to do that.",
     "noGrapple": "You need a crossbow equipped and a mith grapple to use this pillar.",
     "grappleExpired": "The magic of the Hallowed Sepulchre prevents you from using this pillar.",
-    "noBridgeMaterials": "You need two planks, five nails, a saw and a hammer to repair this bridge.",
     "portalNoSpell": "You need to be able to cast an enchantment spell to power this portal.",
-    "portalExpired": "The magic of the Hallowed Sepulchre prevents you from powering this portal.",
     "brazierLit": "You see the flame change as your offerings are accepted.",
     "coffinSealed": "The coffin has been sealed shut by the magic of the Hallowed Sepulchre.",
     "coffinLooted": "You have already looted this coffin.",
@@ -594,7 +613,8 @@
       "forward": 38448,
       "period": 6,
       "inertFrom": 4,
-      "distance": [3, 7],
+      "distance": [3, 10],
+      "_distance": "1862/3299 pushed 3-7 tiles; 101743 and 104062 4-10 (one of 10, 2542 -> 2532 on floor 4).",
       "graphics": {
         "readyForward": 1815,
         "readyBackward": 1816,
@@ -619,11 +639,13 @@
       "4": 2,
       "5": 3
     },
+    "_respawn": "From the hit: the death animation, the move (with the stun's spotanim cleared), the fade in, the HUD. A hit stepped into (the hit a tick after the step) at +2/+4/+5/+7; a hit taken standing still a tick sooner, +1/+3/+4/+6 (recorded in all four runs: 1862 16 of 68, 3299 14 of 65, 101743 and 104062 likewise).",
     "respawn": {
       "deathAt": 2,
       "moveAt": 4,
       "fadeInAt": 5,
       "hudAt": 7,
+      "standingSooner": 1,
       "deathSeq": "human_death",
       "zoneReach": 6
     },
@@ -634,6 +656,9 @@
       [2, 2540, 5984, 2540, 5984, 1, 2549, 5984, 1],
       [2, 2544, 5983, 2544, 5983, 2, 2535, 5984, 2],
       [2, 2556, 5973, 2556, 5973, 1, 2555, 5969, 1],
+      [2, 2517, 5971, 2517, 5971, 1, 2511, 5969, 1],
+      [2, 2528, 6000, 2528, 6004, 1, 2528, 6011, 1],
+      [3, 2370, 5871, 2371, 5881, 2, 2373, 5884, 2],
       [3, 2399, 5830, 2401, 5848, 1, 2402, 5828, 1],
       [3, 2411, 5837, 2412, 5844, 2, 2411, 5846, 2],
       [3, 2424, 5843, 2426, 5863, 2, 2428, 5868, 2],
@@ -644,14 +669,18 @@
       [4, 2507, 5819, 2509, 5833, 2, 2505, 5835, 2],
       [4, 2520, 5824, 2524, 5826, 2, 2519, 5822, 2],
       [4, 2504, 5831, 2506, 5852, 1, 2502, 5857, 1],
+      [4, 2505, 5876, 2505, 5876, 2, 2506, 5865, 2],
+      [4, 2519, 5877, 2537, 5879, 2, 2539, 5878, 2],
+      [4, 2542, 5869, 2548, 5869, 2, 2511, 5873, 2],
+      [4, 2552, 5831, 2554, 5859, 1, 2550, 5862, 1],
       [5, 2255, 5881, 2264, 5882, 2, 2272, 5883, 2],
-      [5, 2245, 5876, 2245, 5876, 2, 2247, 5880, 2],
+      [5, 2245, 5864, 2245, 5876, 2, 2247, 5880, 2],
       [5, 2243, 5848, 2245, 5857, 1, 2249, 5827, 1],
       [5, 2253, 5880, 2287, 5881, 1, 2251, 5881, 1],
       [5, 2296, 5864, 2296, 5864, 0, 2300, 5828, 0],
       [5, 2246, 5875, 2296, 5877, 0, 2300, 5873, 0]
     ],
-    "_zones": "[floor, x0, y0, x1, y1, z, respawn x, y, z]: the recorded hit areas and where each sent the player. A hit uses the nearest zone within zoneReach tiles on its plane, else the floor's last landing. Floor 3's level-1 zone respawns at (2398,5828,1) on layout B.",
+    "_zones": "[floor, x0, y0, x1, y1, z, respawn x, y, z]: the recorded hit areas and where each sent the player (1862 and 3299; the floor 2 south/north, floor 3 west-corridor, floor 4 north-layout and floor 5 (2245,5864) ones 101743 and 104062). A hit uses the nearest zone within zoneReach tiles on its plane, else the floor's last landing. Floor 3's level-1 zone respawns at (2398,5828,1) on layout B.",
     "altRespawn": [3, 2398, 5828, 1],
     "viewDistance": 16
   }

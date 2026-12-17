@@ -102,6 +102,11 @@ export interface AmbientSoundInstance {
     deferSwap?: boolean;
     exactPosition?: boolean;
     resetOnLoop?: boolean;
+    /**
+     * The emitter key last built for this object and the fields it came from. The collector reuses
+     * its instances, so the key is rebuilt only when one of them changes.
+     */
+    keyCache?: { locId: number; x: number; y: number; z: number; key: string };
 }
 
 type ActiveAmbientSound = {
@@ -117,12 +122,20 @@ type ActiveAmbientSound = {
     /** Delay (seconds) applied after the current overlay finishes playing. */
     pendingOverlayDelaySec?: number;
     currentSoundIndex: number;
+    /** The overlay that is due but still decoding. */
+    waitingSoundIndex?: number;
     stopAt?: number;
     fadeOutActive?: boolean;
     /** Fading to silence before switching to a different resolved sound set. */
     swapPending?: boolean;
     fadeInDurationSec: number;
     fadeOutDurationSec: number;
+    /**
+     * The gain the param's timeline is heading for (or holds), and the fade override it was
+     * scheduled with. A frame asking for the same target leaves the timeline alone.
+     */
+    gainTarget?: number;
+    gainOverride?: string;
     /** The sound fields soundKeyFor last keyed, and the key it built from them. */
     keyedSoundId?: number;
     keyedSoundIds?: AmbientSoundInstance["soundIds"];
@@ -180,6 +193,8 @@ export class SoundEffectSystem {
     private lastAmbientUpdateTime = -1;
     private readonly warnedSounds = new Set<number>();
     private readonly pendingRetries = new Map<number, PendingSoundRetry[]>();
+    /** Ambient sounds being decoded (Infinity), or that failed and when to try them again. */
+    private readonly ambientLoads = new Map<number, number>();
     private disposed = false;
     // Memory leak fix: track context resume listener cleanup
     private contextResumeCleanup: (() => void) | null = null;
@@ -281,13 +296,12 @@ export class SoundEffectSystem {
         const cached = this.decodedCache.get(cacheKey);
         if (cached) return cached;
 
-        const t0 = performance.now();
-        const raw = loadedRaw ?? this.loader.load(soundId, trimOnset);
+        // With a decoder thread, a sound not decoded yet is left to loadWithRetry: a synth can
+        // take longer than a frame.
+        const raw = loadedRaw ?? (this.loader.decodesOffThread ? undefined : this.loader.load(soundId, trimOnset));
         if (!raw) return undefined;
-        const t1 = performance.now();
 
         const decoded = this.toFloatData(raw);
-        const t2 = performance.now();
 
         // Only log issues once per sound ID to avoid spam
         if (decoded.channelData.length === 0) {
@@ -311,6 +325,24 @@ export class SoundEffectSystem {
         }
 
         return decoded;
+    }
+
+    /**
+     * An ambient sound's whole recording, once decoded. The emitters ask again every frame, so
+     * one that is not ready yet is only started here.
+     */
+    private ambientSound(soundId: number): DecodedSound | undefined {
+        const decoded = this.decode(soundId, undefined, false);
+        if (decoded || !this.loader.decodesOffThread) return decoded;
+        if ((this.ambientLoads.get(soundId) ?? 0) > performance.now()) return undefined;
+        this.ambientLoads.set(soundId, Infinity);
+        void this.loader.loadWithRetry(soundId, false).then((raw) => {
+            if (raw) this.ambientLoads.delete(soundId);
+            // One that cannot be read now is not worth asking for again every frame.
+            else this.ambientLoads.set(soundId, performance.now() + 10_000);
+            if (raw && !this.disposed) this.decode(soundId, raw, false);
+        });
+        return undefined;
     }
 
     private retryMissingSound(soundId: number, options: PlaySoundOptions): void {
@@ -451,8 +483,8 @@ export class SoundEffectSystem {
 
         const decoded = this.decode(soundId, loadedRaw);
         if (!decoded) {
-            // Cache group may still be streaming in (sparse cache); retry once
-            // it lands instead of silently dropping the sound.
+            // The sound is decoding on its thread, or its cache group is still streaming in
+            // (sparse cache): play it once it lands instead of silently dropping it.
             this.retryMissingSound(soundId, options);
             return;
         }
@@ -735,6 +767,7 @@ export class SoundEffectSystem {
                     this.stopActiveSources(active);
                     active.soundKey = soundKey;
                     active.currentSoundIndex = -1;
+                    active.waitingSoundIndex = undefined;
                     active.nextChangeTime = Infinity;
                     active.pendingOverlayDelaySec = undefined;
                     active.swapPending = false;
@@ -832,7 +865,7 @@ export class SoundEffectSystem {
         ctx: AudioContext,
         now: number,
     ): void {
-        const decoded = this.decode(soundId, undefined, false);
+        const decoded = this.ambientSound(soundId);
         if (!decoded) {
             return;
         }
@@ -851,7 +884,28 @@ export class SoundEffectSystem {
     }
 
     private ambientKey(instance: AmbientSoundInstance): string {
-        return `${instance.locId}_${quantAmbient(instance.x)}_${quantAmbient(instance.y)}_${quantAmbient(instance.z)}`;
+        // Runs for every emitter every frame; the fields rarely change between frames.
+        const cache = instance.keyCache;
+        if (
+            cache &&
+            cache.locId === instance.locId &&
+            cache.x === instance.x &&
+            cache.y === instance.y &&
+            cache.z === instance.z
+        ) {
+            return cache.key;
+        }
+        const key = `${instance.locId}_${quantAmbient(instance.x)}_${quantAmbient(instance.y)}_${quantAmbient(instance.z)}`;
+        if (cache) {
+            cache.locId = instance.locId;
+            cache.x = instance.x;
+            cache.y = instance.y;
+            cache.z = instance.z;
+            cache.key = key;
+        } else {
+            instance.keyCache = { locId: instance.locId, x: instance.x, y: instance.y, z: instance.z, key };
+        }
+        return key;
     }
 
     /**
@@ -1097,6 +1151,20 @@ export class SoundEffectSystem {
         overrideDurationSec?: number,
         overrideCurve?: number,
     ): void {
+        // Called every frame for every emitter. Rescheduling cancels the timeline, reads the live
+        // value and queues a ramp of several steps, and it would restart a fade still in progress,
+        // so a target already scheduled with the same fade is left to play out.
+        const override =
+            overrideDurationSec === undefined ? "" : `${overrideDurationSec}:${overrideCurve ?? ""}`;
+        if (
+            active.gainTarget !== undefined &&
+            Math.abs(active.gainTarget - targetGain) < 0.001 &&
+            active.gainOverride === override
+        ) {
+            return;
+        }
+        active.gainTarget = targetGain;
+        active.gainOverride = override;
         const gain = active.gainNode.gain;
         gain.cancelScheduledValues(now);
         const current = gain.value;
@@ -1146,6 +1214,8 @@ export class SoundEffectSystem {
         // matching the reference's hardcoded 150ms linear fallback.
         const duration = 0.15;
         const gain = active.gainNode.gain;
+        active.gainTarget = 0;
+        active.gainOverride = "fade-out";
         gain.cancelScheduledValues(now);
         const current = gain.value;
         gain.setValueAtTime(current, now);
@@ -1203,14 +1273,18 @@ export class SoundEffectSystem {
 
         // Uniform random pick (the same sound may repeat back-to-back)
         let nextIndex: number;
-        if (instance.loopSequentially) {
+        if (active.waitingSoundIndex !== undefined && active.waitingSoundIndex < validSoundIds.length) {
+            // Still the sound picked when it was first due, which was not decoded then.
+            nextIndex = active.waitingSoundIndex;
+        } else if (instance.loopSequentially) {
             nextIndex = (active.currentSoundIndex + 1) % validSoundIds.length;
         } else {
             nextIndex = Math.floor(Math.random() * validSoundIds.length);
         }
         const nextSoundId = validSoundIds[nextIndex];
 
-        const decoded = this.decode(nextSoundId, undefined, false);
+        const decoded = this.ambientSound(nextSoundId);
+        active.waitingSoundIndex = decoded ? undefined : nextIndex;
         if (!decoded) {
             return;
         }

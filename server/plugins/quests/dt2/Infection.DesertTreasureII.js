@@ -17,8 +17,8 @@
  *   time is the shortest the capture shows; the real one may lie between 10 and 17.
  * - At 100 ([2668], [2742], [2913]): "You're almost overwhelmed by the Strangler infection, but you
  *   manage to retreat!" and anim 10394; two ticks later the meter is 0, the HUD closes and the screen
- *   fades; three more and the player stands at the last place they were uninfected, then the fade
- *   lifts and the HUD comes back on the ninth tick. After the herbs that is 1159,3442 facing south;
+ *   fades; three more and the player stands at the last place they were uninfected, two more and the
+ *   fade lifts, and the HUD comes back on the ninth tick. After the herbs that is 1159,3442 facing south;
  *   after the berries 1122,3314 facing north (Wiki: "if you become fully infected, you will respawn
  *   near here"). Before either, ours uses 1192,3404 beside Kasonde once the city is entered, else
  *   the boat's landing, 1194,3452 (the capture has no retreat before the herbs).
@@ -59,8 +59,8 @@ const GRIP_SOUND = 7250;
 const GRIP_MESSAGE = "<col=e00a19>Some Strangler tendrils grip you in place!</col>";
 const RETREAT_MESSAGE = "<col=e00a19>You're almost overwhelmed by the Strangler infection, but you manage to retreat!";
 const RETREAT_ANIM = 10394;
-/** Ticks after the hit: 0 and the fade, the move, the fade lifting, the HUD. */
-const RETREAT = { reset: 2, move: 5, fadeIn: 6, hud: 9 };
+/** Ticks after the hit: 0 and the fade, the move, the fade lifting, the HUD ([2668]-[2675], [2742]-[2749], [2913]-[2920]). */
+const RETREAT = { reset: 2, move: 5, fadeIn: 7, hud: 9 };
 /** Where a retreat lands, by the last checkpoint ([x, y, facing dx, facing dy]). */
 const CHECKPOINTS = {
   berries: [1122, 3314, 0, 1],

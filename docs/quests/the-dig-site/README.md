@@ -26,9 +26,33 @@ Newest first. All are on the change for issue #6215.
 - **fixed** The exams marked every answer wrong, students handed out the certificates, the trowel,
   specimen jar and rock pick could not be had, and Terry Balando advanced the quest on Talk-to. #6215
 - **fixed** The students in the purple skirt and orange shirt were swapped (NPC 3633 and 3634). #6215
-- **open** The training, level 1 and level 2 digs are not built.
-- **open** The curator's reward for the level 3 certificate is not built.
 - **open** The blast has no camera shake or sound, and the trowel dig animation is a stand-in.
+
+## Certificates and signposts follow-up · 2026-12-12
+
+Issue #7366, items 1 and 2: Look-at on each certificate opens its cache page
+(`qip_digsite_cert_lv1`..`lv3`, 440/441/444) with the holder's name, and reading a Dig Site
+signpost (locs 2366-2370) gives the
+[Wiki's line](https://oldschool.runescape.wiki/w/Signpost_(Digsite)) for that plot. Item 7: the
+curator already takes certificates used on him, after the quest too, and swaps the level 3 one for
+a chocolate cake or a fruit blast; a test now covers it. Checked in a headless client (level 1
+page). Talk-to on the curator does not offer the certificates. No recording of a certificate Look-at is in
+the local corpus; the signpost lines match recordings 3229 and 3230 (rev 232) and the Wiki.
+- **fixed** The training, level 1 and level 2 digs could not be dug. #7366 item 4
+
+## Training and level 1-2 digs · 2026-12-12
+
+Issue #7366, item 4. Tables, XP and tools from the OSRS Wiki Soil page. Training needs no exam;
+level 1 needs the first exam, leather gloves and boots; level 2 the second exam and a rock pick.
+The player's tile picks the dig. Plot bounds are the soil placed in the cache. No capture of a
+dig: timing and animation are the level 3 stand-ins.
+
+## Museum displays follow-up · 2026-12-14
+
+Issue #7366, item 8: once the quest is complete the Varrock Museum's two cases (locs 12232 and
+12233) show the talisman and the stone tablet. The server sends `vm_digsite_talisman` (3644) and
+`vm_digsite_tablet` (3643) with the quest's other varbits, so characters who had already finished
+get them at login. The ids and the multilocs come from the cache; no recording was checked.
 
 ## Level 3 soil loot follow-up · 2026-12-08
 

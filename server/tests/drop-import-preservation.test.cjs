@@ -105,7 +105,7 @@ test('God Wars generals preserve exact source fractions in one exclusive pool', 
         .map(([id]) => id).sort();
     assert.deepEqual(conditionalTables, ['corporeal_beast']);
     assert.deepEqual(Object.entries(dump.tables).filter(([, table]) => table.entries.some(entry => entry.weight_basis === 'conditional_pool')).map(([id]) => id).sort(),
-        ['duke_sucellus', 'the_leviathan', 'the_whisperer', 'vardorvis'], 'conditional pools are the Forgotten Four');
+        ['duke_sucellus', 'the_leviathan', 'the_whisperer', 'vardorvis', 'yama'], 'conditional pools are the Forgotten Four and Yama (what his ordered uniques leave)');
 });
 
 test('the revenant import rolls the unique, secondary and main pools on the same kill', async t => {

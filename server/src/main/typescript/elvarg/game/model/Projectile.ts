@@ -136,6 +136,30 @@ export class Projectile {
         ).withSource(source);
     }
 
+    /**
+     * A projectile that falls onto `victim` (an Ancient burst or barrage): it starts on the victim's south-west
+     * tile and ends `size >> 1` tiles north-east of it (RSProx: 102 of 102 Ice Burst projectiles on Inferno
+     * monsters of sizes 1 to 4 start on the south-west tile and end 0, 1, 1 and 2 tiles in, so a 4x4's end is
+     * not `centreOf`'s). Across a boat's deck it uses the main-world tiles, as createProjectile does.
+     */
+    static fallingOn(source: Mobile, victim: Mobile, projectileId: number, delay: number, speed: number,
+                     startHeight: number, endHeight: number): Projectile {
+        const across = CombatPosition.acrossDeck(source, victim);
+        const start = across ? BoatManager.rootLocation(victim) : victim.getLocation();
+        const inset = Math.max(1, victim.getSize()) >> 1;
+        return new Projectile(
+            start,
+            inset > 0 ? start.transform(inset, inset) : start,
+            victim,
+            projectileId,
+            delay,
+            speed,
+            startHeight,
+            endHeight,
+            across ? null : source.getPrivateArea()
+        );
+    }
+
     /** `centreOf`, from the main-world tile under a mobile aboard a boat. */
     private static rootCentreOf(mobile: Mobile): Location {
         const location = BoatManager.rootLocation(mobile);

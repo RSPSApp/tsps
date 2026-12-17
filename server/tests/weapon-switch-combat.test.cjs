@@ -1,6 +1,8 @@
 // Run after `yarn build`: node --test tests/weapon-switch-combat.test.cjs
-// A weapon switch from the inventory keeps the attack running (#4112, docs/weapon-switching.md): live
-// swings the new weapon on the tick the old weapon's cooldown ends, with no new click (rsprox captures).
+// A gear change mid-fight drops the attack (docs/weapon-switching.md): live stops swinging the
+// moment a Wield or Wear lands, only a shot already in flight still hits, and the player must click
+// the target again to fight on. Taking gear off never drops it, on any screen and whether or not the
+// removal succeeds, and neither does a monster taking gear off (the Chaos Elemental's disarm).
 // Two real Players in the Wilderness, the real Wield packet through ClientConnection, the real player turn.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -101,7 +103,7 @@ async function fight(t, attacker, victim, cycles, onCycle) {
   return attacks;
 }
 
-test("dragon knives to a Voidwaker special: the special swings when the knives' cooldown ends, with no new click", async (t) => {
+test("dragon knives to a Voidwaker special: the switch ends the fight, the special never swings", async (t) => {
   const attacker = fighter(t, "koknifer", 3100);
   const victim = fighter(t, "kovictim", 3101);
   attacker.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(-1, 0));
@@ -113,16 +115,14 @@ test("dragon knives to a Voidwaker special: the special swings when the knives' 
     await attacker.connection.dispatch([wieldPacket(attacker.p, voidwaker)]);
     attacker.connection.processTurnPackets();
     CombatSpecial.activate(attacker.p);
-    assert.equal(attacker.p.getCombat().getTarget(), victim.p, "the switch keeps the attack on the victim");
+    assert.equal(attacker.p.getCombat().getTarget(), null, "the switch drops the attack on the victim");
   });
-  assert.deepEqual(attacks.slice(0, 2), [
+  assert.deepEqual(attacks, [
     { cycle: 1001, weapon: "Dragon knife", special: false },
-    { cycle: 1004, weapon: "Voidwaker", special: true },
-  ], "knives throw, then the special the tick their 3-tick cooldown runs out");
-  assert.equal(attacks[2]?.cycle, 1008, "and the Voidwaker carries on at its own 4 ticks");
+  ], "the knives throw once, and nothing swings after the switch");
 });
 
-test("a maple shortbow to dragon claws at range: the claws walk in and special off the bow's cooldown", async (t) => {
+test("a maple shortbow to dragon claws at range: the claws never swing after the switch", async (t) => {
   const attacker = fighter(t, "kobowman", 3110);
   const victim = fighter(t, "kotarget", 3114);
   wieldNow(attacker.p, "maple_shortbow");
@@ -135,15 +135,14 @@ test("a maple shortbow to dragon claws at range: the claws walk in and special o
     await attacker.connection.dispatch([wieldPacket(attacker.p, claws)]);
     attacker.connection.processTurnPackets();
     CombatSpecial.activate(attacker.p);
+    assert.equal(attacker.p.getCombat().getTarget(), null, "the switch drops the attack");
   });
   assert.equal(attacks[0]?.weapon, "Maple shortbow");
   assert.equal(attacks[0]?.cycle, 1001);
-  assert.equal(attacks[1]?.weapon, "Dragon claws", "the claws swing without the victim being clicked again");
-  assert.equal(attacks[1]?.special, true);
-  assert.equal(attacks[1]?.cycle, 1001 + 4, "on the bow's 4-tick cooldown, having closed in meanwhile");
+  assert.equal(attacks.length, 1, "the bow shoots once, and the claws never swing");
 });
 
-test("a refused Wield keeps the attack too, and any other inventory action still ends it", async (t) => {
+test("a refused Wield ends the fight too, and so does any other inventory action", async (t) => {
   const attacker = fighter(t, "kowielder", 3120);
   const victim = fighter(t, "kodummy", 3121);
   const dagger = CacheDefinitions.getObjId("dragon_dagger");
@@ -164,7 +163,76 @@ test("a refused Wield keeps the attack too, and any other inventory action still
     }
   });
   assert.equal(attacker.p.getInventory().getAmount(dagger), 1, "the dragon dagger needs Lost City");
-  assert.equal(targets.refused, victim.p, "a refused Wield leaves the fight alone");
+  // Live (rev 243.1 recording): a Wield refused for a missing level drops the fight the same way.
+  assert.equal(targets.refused, null, "a refused Wield has already dropped the fight");
   assert.equal(attacker.p.getInventory().getAmount(bones), 0, "the bones were dropped");
   assert.equal(targets.dropped, null, "a Drop is still a hard interruption");
+});
+
+test("removing the weapon from the equipment tab keeps the attack", async (t) => {
+  const attacker = fighter(t, "kounequipper", 3130);
+  const victim = fighter(t, "kobowdummy", 3131);
+  const bow = CacheDefinitions.getObjId("maple_shortbow");
+  wieldNow(attacker.p, "maple_shortbow");
+  attacker.p.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(CacheDefinitions.getObjId("adamant_arrow"), 500));
+  assert.equal(EquipPacketListener.resolveEquipmentSlot(387, 18), core.Equipment.WEAPON_SLOT, "the equipment tab's weapon child");
+  const attacks = await fight(t, attacker, victim, 8, async (cycle) => {
+    if (cycle !== 1002) return;
+    assert.equal(attacker.p.getCombat().getTarget(), victim.p, "the fight is running before the Remove");
+    await attacker.connection.dispatch([{
+      type: "widget_action", widgetId: (387 << 16) | 18,
+      groupId: 387, childId: 18, buttonNum: 1, itemId: bow, slot: -1,
+    }]);
+    attacker.connection.processTurnPackets();
+    assert.equal(attacker.p.getEquipment().getItems()[core.Equipment.WEAPON_SLOT].getId(), -1, "the bow came off");
+    assert.equal(attacker.p.getInventory().getAmount(bow), 1, "the bow is in the inventory");
+    assert.equal(attacker.p.getCombat().getTarget(), victim.p, "a successful Remove keeps the attack");
+  });
+  assert.equal(attacks.length >= 2, true, "the player keeps attacking, bare-handed, after the Remove");
+  assert.equal(attacker.p.getCombat().getTarget(), victim.p, "the fight never dropped");
+});
+
+test("a Remove that fails for lack of space keeps the attack", async (t) => {
+  const attacker = fighter(t, "konospace", 3134);
+  const victim = fighter(t, "konospacedummy", 3135);
+  const bow = CacheDefinitions.getObjId("maple_shortbow");
+  wieldNow(attacker.p, "maple_shortbow");
+  attacker.p.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(CacheDefinitions.getObjId("adamant_arrow"), 500));
+  const bones = CacheDefinitions.getObjId("bones");
+  for (let i = 0; i < attacker.p.getInventory().capacity(); i++) {
+    attacker.p.getInventory().add(new core.Item(bones, 1), false);
+  }
+  assert.equal(attacker.p.getInventory().getFreeSlots(), 0, "the inventory is full");
+  const attacks = await fight(t, attacker, victim, 8, async (cycle) => {
+    if (cycle !== 1002) return;
+    await attacker.connection.dispatch([{
+      type: "widget_action", widgetId: (387 << 16) | 18,
+      groupId: 387, childId: 18, buttonNum: 1, itemId: bow, slot: -1,
+    }]);
+    attacker.connection.processTurnPackets();
+    assert.equal(attacker.p.getEquipment().getItems()[core.Equipment.WEAPON_SLOT].getId(), bow, "the bow stayed worn");
+    // Live (rev 243.1 recording, and 235 rec 03368 for a Remove that succeeds): the fight goes on.
+    assert.equal(attacker.p.getCombat().getTarget(), victim.p, "a refused Remove keeps the attack");
+  });
+  assert.equal(attacks.length >= 2, true, "the player keeps attacking with the bow");
+  assert.equal(attacker.p.getCombat().getTarget(), victim.p, "the fight never dropped");
+});
+
+test("a monster taking the weapon off does not end the attack", async (t) => {
+  const attacker = fighter(t, "kostripped", 3132);
+  const victim = fighter(t, "kodisarmdummy", 3133);
+  wieldNow(attacker.p, "maple_shortbow");
+  attacker.p.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(CacheDefinitions.getObjId("adamant_arrow"), 500));
+  const attacks = await fight(t, attacker, victim, 8, async (cycle) => {
+    if (cycle !== 1002) return;
+    assert.equal(attacker.p.getCombat().getTarget(), victim.p, "the fight is running before the strip");
+    // The Chaos Elemental's disarm (ChaosElemental.plugin.js) takes worn items off a
+    // player mid-fight: a server-side unequip must leave their attack alone, so only
+    // the player's own gear clicks drop it.
+    assert.equal(EquipPacketListener.unequip(attacker.p, core.Equipment.WEAPON_SLOT), true, "the weapon comes off");
+    assert.equal(attacker.p.getCombat().getTarget(), victim.p, "the strip keeps the attack");
+  });
+  assert.equal(attacks.length >= 2, true, "the player keeps attacking after the strip");
+  assert.equal(attacks[0]?.weapon, "Maple shortbow");
+  assert.equal(attacker.p.getCombat().getTarget(), victim.p, "the fight never dropped");
 });

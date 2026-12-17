@@ -324,7 +324,8 @@ export function computeFrameRoofPlaneLimit(host: WebGLOsrsRendererHost, ): numbe
 
         // Deck actors stand on level 0 of a boat scene while the deck and its facilities are
         // on the boat's base plane, so measure roofs from the deck plane when aboard.
-        let playerPlane = host.getPlayerBasePlane() | 0;
+        // Roof ranges use logical scene planes; height promotion is not invertible at plane 3.
+        let playerPlane = (host.osrsClient.getCameraTargetPosition()?.level ?? host.getPlayerRawPlane()) | 0;
         const worldViewId = host.getControlledPlayerWorldViewId();
         if (worldViewId >= 0) {
             // Roofs are the world's, where the deck is drawn: the deck tile itself is thousands

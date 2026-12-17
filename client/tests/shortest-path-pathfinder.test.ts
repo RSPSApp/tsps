@@ -2,6 +2,7 @@ import { strict as assert } from "node:assert";
 import { CollisionMap } from "../game/plugins/shortestpath/pathfinder/CollisionMap";
 import { Pathfinder } from "../game/plugins/shortestpath/pathfinder/Pathfinder";
 import type { PathfinderConfig, PathTransport } from "../game/plugins/shortestpath/pathfinder/PathfinderConfig";
+import { toPathfinderConfig } from "../game/plugins/shortestpath/pathfinder/PathSearch";
 import { FLAG_EAST, FLAG_NORTH, FLAG_WALL_EAST, packRegionPosition, SplitFlagMap } from "../game/plugins/shortestpath/pathfinder/SplitFlagMap";
 import { packWorldPoint as p, unpackWorldPlane, unpackWorldX, unpackWorldY } from "../game/plugins/shortestpath/WorldPointUtil";
 
@@ -138,6 +139,80 @@ const xyz = (packed: number) => `${unpackWorldX(packed)},${unpackWorldY(packed)}
     search.cancel();
     assert.equal(search.runFor(10), true);
     assert.equal(search.getResult()!.terminationReason, "CANCELLED");
+}
+
+// --- Bank-pickup routing (CARRIED -> BANKED) ------------------------------------------------------
+{
+    const map = new MapBuilder().open(3200, 3200, 3263, 3263, 0).build();
+    const start = p(3202, 3202, 0);
+    const bankTile = p(3206, 3202, 0); // 4 tiles east of start
+    const target = p(3260, 3260, 0); // 58 tiles away directly
+    const bankedTeleport = transport(42, -1, p(3258, 3258, 0), 5, { isTeleport: true, maxWildernessLevel: 20 });
+
+    // 1. Detours through the nearby bank and takes the banked teleport when cheaper than walking.
+    //    Cost: walk 4 to bank + 10 bank visit + 5 teleport + 2 walk = 21 < 58 direct walk.
+    const cfg = toPathfinderConfig(map, {
+        start,
+        targets: [target],
+        transports: [],
+        transportDestinations: [bankedTeleport.destination],
+        avoidWilderness: true,
+        unreachableTargetDistance: 2,
+        collisionAwareBlockedTargets: true,
+        calculationCutoffMillis: 3000,
+        bankedTransports: [bankedTeleport],
+        bankLocations: [bankTile],
+        bankVisitCost: 10,
+    });
+    const banked = new Pathfinder(cfg, start, [target]).run();
+    assert.equal(banked.reached, true);
+    assert.equal(banked.cost, 4 + 10 + 5 + 2, "walk 4 + bank visit 10 + teleport 5 + walk 2");
+    const visitIdx = banked.path.findIndex((s) => s.banked === true);
+    assert.ok(visitIdx > 0, "transitions to banked state after walking to the bank");
+    assert.equal(banked.path[visitIdx - 1].packed, bankTile, "arrives at bank tile in CARRIED");
+    assert.equal(banked.path[visitIdx - 1].banked, undefined, "pre-bank step is CARRIED");
+    assert.equal(banked.path[visitIdx].packed, bankTile, "bank-visit step stays on bank tile");
+    assert.equal(banked.path[visitIdx].transport, -1, "bank-visit step has transport -1");
+    assert.equal(banked.path[visitIdx].banked, true, "bank-visit step is BANKED");
+    assert.equal(banked.path[visitIdx + 1].transport, 42, "takes the banked teleport right after banking");
+    assert.equal(banked.path[visitIdx + 1].banked, true);
+    assert.equal(banked.path.at(-1)!.banked, true);
+
+    // 2. Skips the bank and walks directly when walking is cheaper than detour + bankVisitCost + teleport.
+    const direct = new Pathfinder(config(map, [], {
+        bankedTeleports: [bankedTeleport],
+        bankLocations: new Set([bankTile]),
+        bankVisitCost: 60, // 4 + 60 + 5 + 2 = 71 > 58 direct walk
+    }), start, [target]).run();
+    assert.equal(direct.reached, true);
+    assert.equal(direct.cost, 58);
+    assert.ok(direct.path.every((s) => s.banked !== true), "all steps remain CARRIED");
+    assert.ok(!direct.path.some((s) => s.transport === 42), "does not use banked teleport");
+
+    // 3. Skips the bank when a carried teleport is already available and cheaper.
+    const carriedTeleport = transport(9, -1, p(3255, 3255, 0), 5, { isTeleport: true, maxWildernessLevel: 20 });
+    const carriedWins = new Pathfinder(config(map, [carriedTeleport], {
+        bankedTeleports: [bankedTeleport],
+        bankLocations: new Set([bankTile]),
+        bankVisitCost: 10, // carried: 5 + 5 = 10 < banked: 4 + 10 + 5 + 2 = 21
+    }), start, [target]).run();
+    assert.equal(carriedWins.reached, true);
+    assert.equal(carriedWins.cost, 10);
+    assert.ok(carriedWins.path.every((s) => s.banked !== true), "stays CARRIED");
+    assert.ok(carriedWins.path.some((s) => s.transport === 9), "uses carried teleport");
+
+    // 4. Multiple banks: automatically picks the cheaper bank detour.
+    const farBank = p(3220, 3202, 0); // 18 tiles east
+    const nearBank = p(3202, 3205, 0); // 3 tiles north
+    const multiBank = new Pathfinder(config(map, [], {
+        bankedTeleports: [bankedTeleport],
+        bankLocations: new Set([farBank, nearBank]),
+        bankVisitCost: 10,
+    }), start, [target]).run();
+    assert.equal(multiBank.reached, true);
+    assert.equal(multiBank.cost, 3 + 10 + 5 + 2, "picks nearer bank (3 tiles) over far bank (18 tiles)");
+    const multiVisit = multiBank.path.find((s) => s.banked === true)!;
+    assert.equal(multiVisit.packed, nearBank);
 }
 
 console.log("shortest-path-pathfinder: ok");

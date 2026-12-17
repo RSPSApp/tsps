@@ -52,7 +52,7 @@ function groupOf(player) {
 function onlinePlayer(account) {
   let found = null;
   api.core.World.getPlayers().forEach((player) => {
-    if (!found && player && player.isPlayerBot?.() !== true && groupOf(player).account === account) found = player;
+    if (!found && player && groupOf(player).account === account) found = player;
   });
   return found;
 }

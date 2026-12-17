@@ -22,7 +22,19 @@ recording is silent. Runs are listed newest first.
 
 - **open** The feather's compass readings in the recording don't fit a simple rule around the sacks;
   the transcript's directions are kept.
-- **open** The crone on Entrana is a chathead only, with no NPC to click, as in the recording.
+- **open** When the crone leaves is not recorded: the recording loses her from view at tick 807,
+  15 ticks after the talk, still wandering. Ours removes her once the player is more than 15 tiles
+  from her, or logs out. Talk-to on her (her only option, Wiki) is not recorded either; ours plays her
+  part of the High Priest's Grail talk.
+- **fixed** The crone was a chathead only. She is added at 2851,3342 facing south as her first line
+  opens (tick 740), the player turns to her, and she walks north, north, north-west, north to the
+  tile south of the player (ticks 741-745). One per player: the "Wait!" talk (tick 768) adds none
+  (issue #7650).
+- **fixed** The Black Knight Titan followed the player off his tile. He never moves (Wiki; idle on
+  2791,4722 through the recorded fight) and respawns 5 ticks after removal (Wiki respawn 5; the
+  recording removes him at tick 2390 and adds him at 2394, a gap of 4). His tile has the cache's
+  blocked map flag, so it stays impassable while he is dead, and every crossing needs a kill until
+  Percival is king (Wiki) (issue #7650).
 - **open** Merlin's lines at stage 9 without the Grail are not in the recording; the transcript's are
   kept.
 - **open** In the recording the Grail leaves the inventory at tick 3704, with no visible cause, and is

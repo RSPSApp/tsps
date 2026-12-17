@@ -111,9 +111,9 @@
   "bundle": {
     "id": "christmas-2025",
     "targetCache": {
-      "name": "osrs-242_2026-11-03",
+      "name": "osrs-243_2026-12-09",
       "game": "oldschool",
-      "revision": 242
+      "revision": 243
     },
     "sourceCache": {
       "name": "osrs-235_2025-12-17",
@@ -130,7 +130,7 @@
         "symbol": "xmas25_queue_npc_1",
         "dataBase64": "YxIDmhEDMwM0AzUDNg0DKF8AAWpMo///CDy9PL48vzzAPME8wjzDPMQ8xQA=",
         "crc": 2411202293,
-        "id": 16876
+        "id": 17005
       },
       {
         "kind": "npc",
@@ -138,7 +138,7 @@
         "symbol": "xmas25_queue_npc_2",
         "dataBase64": "YxIDmhEDMwM0AzUDNg0DKF8AAWpMo///Bzy+PL88wDzBPMI8wzzEPMUA",
         "crc": 3846263467,
-        "id": 16877
+        "id": 17006
       },
       {
         "kind": "npc",
@@ -146,7 +146,7 @@
         "symbol": "xmas25_queue_npc_3",
         "dataBase64": "YxIDmhEDMwM0AzUDNg0DKF8AAWpMo///Bjy/PMA8wTzCPMM8xDzFAA==",
         "crc": 2306182982,
-        "id": 16878
+        "id": 17007
       },
       {
         "kind": "npc",
@@ -154,7 +154,7 @@
         "symbol": "xmas25_queue_npc_4",
         "dataBase64": "YxIDmhEDMwM0AzUDNg0DKF8AAWpMo///BTzAPME8wjzDPMQ8xQA=",
         "crc": 1444900182,
-        "id": 16879
+        "id": 17008
       },
       {
         "kind": "npc",
@@ -162,7 +162,7 @@
         "symbol": "xmas25_queue_npc_5",
         "dataBase64": "YxIDmhEDMwM0AzUDNg0DKF8AAWpMo///BDzBPMI8wzzEPMUA",
         "crc": 3933770217,
-        "id": 16880
+        "id": 17009
       },
       {
         "kind": "npc",
@@ -170,7 +170,7 @@
         "symbol": "xmas25_queue_npc_6",
         "dataBase64": "YxIDmhEDMwM0AzUDNg0DKF8AAWpMo///AzzCPMM8xDzFAA==",
         "crc": 3625392768,
-        "id": 16881
+        "id": 17010
       },
       {
         "kind": "npc",
@@ -178,7 +178,7 @@
         "symbol": "xmas25_queue_npc_7",
         "dataBase64": "YxIDmhEDMwM0AzUDNg0DKF8AAWpMo///AjzDPMQ8xQA=",
         "crc": 574099962,
-        "id": 16882
+        "id": 17011
       },
       {
         "kind": "npc",
@@ -186,7 +186,7 @@
         "symbol": "xmas25_queue_npc_8",
         "dataBase64": "YxIDmhEDMwM0AzUDNg0DKF8AAWpMo///ATzEPMUA",
         "crc": 4207287578,
-        "id": 16883
+        "id": 17012
       },
       {
         "kind": "npc",
@@ -194,7 +194,7 @@
         "symbol": "xmas25_queue_npc_9",
         "dataBase64": "YxIDmhEDMwM0AzUDNg0DKF8AAWpMo///ADzFAA==",
         "crc": 3346190458,
-        "id": 16884
+        "id": 17013
       },
       {
         "kind": "npc",
@@ -202,7 +202,7 @@
         "symbol": "xmas25_table_npc_1",
         "dataBase64": "YxIDmhEDMwM0AzUDNg0DKF8AAWpMpP//Azy8PL08vjy/AA==",
         "crc": 4240712271,
-        "id": 16885
+        "id": 17014
       },
       {
         "kind": "npc",
@@ -210,7 +210,7 @@
         "symbol": "xmas25_table_npc_2",
         "dataBase64": "YxIDmhEDMwM0AzUDNg0DKF8AAWpMpf//Azy8PL08vjy/AA==",
         "crc": 559086538,
-        "id": 16886
+        "id": 17015
       },
       {
         "kind": "npc",
@@ -218,7 +218,7 @@
         "symbol": "xmas25_table_npc_3",
         "dataBase64": "YxIDmhEDMwM0AzUDNg0DKF8AAWpMpv//Azy8PL08vjy/AA==",
         "crc": 2627245828,
-        "id": 16887
+        "id": 17016
       },
       {
         "kind": "npc",
@@ -226,7 +226,7 @@
         "symbol": "xmas25_table_npc_4",
         "dataBase64": "YxIDmhEDMwM0AzUDNg0DKF8AAWpMp///Azy8PL08vjy/AA==",
         "crc": 1091456641,
-        "id": 16888
+        "id": 17017
       },
       {
         "kind": "npc",
@@ -234,7 +234,7 @@
         "symbol": "xmas25_stool_empty",
         "dataBase64": "ZAplCl8AAGNdAjxjb2w9MDBmZmZmPlN0b29sAAEBpBD5AQAACQgAAAAKAA==",
         "crc": 2010848944,
-        "id": 16889
+        "id": 17018
       },
       {
         "kind": "npc",
@@ -242,7 +242,7 @@
         "symbol": "xmas25_sir_prysin",
         "dataBase64": "EQMzAzQDNQM2DQMoHlRhbGstdG8AXwAAYwJTaXIgUHJ5c2luAAEGRHJEeURrRHBEdkRtPAFEfAA=",
         "crc": 1036265456,
-        "id": 16890
+        "id": 17019
       },
       {
         "kind": "npc",
@@ -250,7 +250,7 @@
         "symbol": "xmas25_aggie",
         "dataBase64": "DAFfAAARAzMDNAM1AzYNAygeVGFsay10bwAoBmKWKQwajkIUl54pDCIlKQwfECkMEcYMwgJBZ2dpZQABCAF5QEtIegHfDwgBYThVAWk8AkA/AGYA",
         "crc": 2791674899,
-        "id": 16891
+        "id": 17020
       },
       {
         "kind": "npc",
@@ -258,7 +258,7 @@
         "symbol": "xmas25_jobless_jim",
         "dataBase64": "EQMzAzQDNQM2DQMoHlRhbGstdG8AXwAAKAEajhUYAkpvYmxlc3MgSmltAAEG5szm2Ob9J+rm4uaePALmUABRAA==",
         "crc": 3550600691,
-        "id": 16892
+        "id": 17021
       },
       {
         "kind": "npc",
@@ -266,7 +266,7 @@
         "symbol": "xmas25_hans",
         "dataBase64": "XwAADAERAzMDNAM1AzYNAygeVGFsay10bwBjKAYfjgMYIiUHnqhAEcYjkAMY1H0UtWKWABwCSGFucwABCQDZAPZvY2gGALBufQC5AUAAvTwCADcARQA=",
         "crc": 281193068,
-        "id": 16893
+        "id": 17022
       },
       {
         "kind": "npc",
@@ -274,7 +274,7 @@
         "symbol": "xmas25_karim",
         "dataBase64": "XwAADAERAzMDNAM1AzYNAygeVGFsay10bwBjKAZilhYUIiXNnBqOKQyoQBInEcYSJ9R9EqECS2FyaW0AAQcA6259APkBMWgIALAAtTwCAEMAUQA=",
         "crc": 2789117152,
-        "id": 16894
+        "id": 17023
       },
       {
         "kind": "npc",
@@ -282,7 +282,7 @@
         "symbol": "xmas25_oziach",
         "dataBase64": "XwAADAERAzMDNAM1AzYNAygeVGFsay10bwBjKAQAPYmpACmNJRqOG45iluSaAk96aWFjaAABCQDrAPcBOGc2AKQAsQCwbn0AtTwCAEMATwA=",
         "crc": 468677408,
-        "id": 16895
+        "id": 17024
       },
       {
         "kind": "npc",
@@ -290,7 +290,7 @@
         "symbol": "xmas25_rommik",
         "dataBase64": "XwAADAERAzMDNAM1AzYNAygeVGFsay10bwBjKARilimjIiUWFKhAEifUfRKhAlJvbW1pawABCADZbn0A/QExaAgAsAC1AhE8AgA3AFUA",
         "crc": 3243254352,
-        "id": 16896
+        "id": 17025
       },
       {
         "kind": "npc",
@@ -298,7 +298,7 @@
         "symbol": "xmas25_doris",
         "dataBase64": "DAERAzMDNAM1AzYNAygeVGFsay10bwBfAABjKAIiJZ03qEARxgJEb3JpcwABCAGYNCEB0SKOAWE0IjQbAbU8AjHFM/oA",
         "crc": 4081875273,
-        "id": 16897
+        "id": 17026
       },
       {
         "kind": "npc",
@@ -306,7 +306,7 @@
         "symbol": "xmas25_herquin",
         "dataBase64": "XwAAEQMzAzQDNQM2DQMoHlRhbGstdG8AYwJIZXJxdWluAAEKAOst5CWULfAt+Sw+J+ouXQC1Lfo8AwBDJOkuXAA=",
         "crc": 3721162529,
-        "id": 16898
+        "id": 17027
       },
       {
         "kind": "npc",
@@ -314,7 +314,7 @@
         "symbol": "xmas25_puffin",
         "dataBase64": "DhbwDRbxXwAAYxIDmgJQdWZmaW4AAQJZCOn4AA==",
         "crc": 1009753777,
-        "id": 16899
+        "id": 17028
       },
       {
         "kind": "npc",
@@ -322,7 +322,7 @@
         "symbol": "xmas25_cutscene_chef_with_plate",
         "dataBase64": "XwAAZBQONYENNYAoBgBrILEiJSCxq5ggyAB7INwAWiISIpwgsQJDb29rAAEJAOYUXznHOwIq5CfqMc4AtennPAIAPxRXAA==",
         "crc": 337672754,
-        "id": 16900
+        "id": 17029
       },
       {
         "kind": "npc",
@@ -330,7 +330,7 @@
         "symbol": "xmas25_cutscene_chef_no_plate",
         "dataBase64": "XwAAZBQRAzMDNAM1AzYNAygoBgBrILEiJSCxq5ggyAB7INwAWiISIpwgsQJDb29rAAEIAOYUXznHOwIq5CfqMc4AtTwCAD8UVwA=",
         "crc": 2882730742,
-        "id": 16901
+        "id": 17030
       },
       {
         "kind": "npc",
@@ -338,7 +338,7 @@
         "symbol": "xmas25_cutscene_bartender",
         "dataBase64": "XwAADAFhAIJiAHwRAzMDNAM1AzYNAygSA5ooBhqOE5AiJZQxIpyUMWKWQQwOFCoQI5CUKQJCYXJ0ZW5kZXIAAQoA6wD6b2NlDSrkJ+ovagC1OwIBRzwCAEMAUgA=",
         "crc": 1092672623,
-        "id": 16902
+        "id": 17031
       },
       {
         "kind": "npc",
@@ -346,7 +346,7 @@
         "symbol": "xmas25_cutscene_woman1",
         "dataBase64": "DAFfAAARAzMDNAM1AzYNAyhKAAFLAAFMAAFNAAcSA5ooBgBn6LkAWOjCAE7osQA36MoiJYi9Go4hXgJXb21hbgABBwGGJJENlCnSRIwBZgG1PAEAcfkEAAAABf///+sAAAAG////6wAAAAf////rAAAACP///+sA",
         "crc": 3171640574,
-        "id": 16903
+        "id": 17032
       },
       {
         "kind": "npc",
@@ -354,7 +354,7 @@
         "symbol": "xmas25_cutscene_jonny",
         "dataBase64": "DAFfAABhAIJiAHwRAzMDNAM1AzYNAyhKAAFLAAFMAAFNAAhjEgOaKARilg+OIiUpDKhAEcYhlJivAkpvbm55IHRoZSBCZWFyZAABCGQ6TtwBK0G/AJ8AsUsyZDE8AmQjZCb5AQAAABoAAAACAA==",
         "crc": 733182437,
-        "id": 16904
+        "id": 17033
       },
       {
         "kind": "npc",
@@ -362,7 +362,7 @@
         "symbol": "xmas25_cutscene_dr_harlow",
         "dataBase64": "XwAADAERC98DNAM1AzYNC+AeVGFsay10bwBfAAASA5ooBRqOFGciJQBvqEARxmKWAI4dFhHGAkRyIEhhcmxvdwABCgDZAPUrtgEuDHYAnwCxK7pufQC1PAMANwBOK7QA",
         "crc": 790028977,
-        "id": 16905
+        "id": 17034
       },
       {
         "kind": "npc",
@@ -370,7 +370,7 @@
         "symbol": "xmas25_cutscene_barbarian",
         "dataBase64": "DAERAzMDNAM1AzYNAyhfAAASA5ooASFcFhACQmFyYmFyaWFuAAEGL24uCS37LgEuBi4DPAEvZwA=",
         "crc": 2700865144,
-        "id": 16906
+        "id": 17035
       },
       {
         "kind": "npc",
@@ -378,7 +378,7 @@
         "symbol": "xmas25_cutscene_freddie",
         "dataBase64": "DAENAyhfAAASA5ooBSIlABIajsKrEcYRxmKWABISEgAIAk1vZF9GcmVkZGllAAEHL2kA9m+HaAgn6m66ALUA",
         "crc": 523219615,
-        "id": 16907
+        "id": 17036
       },
       {
         "kind": "loc",
@@ -386,7 +386,7 @@
         "symbol": "xmas22_pub01_rugmiddle01",
         "dataBase64": "EwARKAMDngMeAAAKoSXCA44BATDwFgA=",
         "crc": 1873965746,
-        "id": 63334
+        "id": 63942
       },
       {
         "kind": "loc",
@@ -394,7 +394,7 @@
         "symbol": "xmas22_pub01_rugcorner01",
         "dataBase64": "EwARKAMDngMeAAAc4SXCA44BATDvFgA=",
         "crc": 1302710028,
-        "id": 63335
+        "id": 63943
       },
       {
         "kind": "loc",
@@ -402,7 +402,7 @@
         "symbol": "xmas22_pub01_rugside01",
         "dataBase64": "EwARKAMDngMeAAAc4SXCA44BATDxFgA=",
         "crc": 1528646006,
-        "id": 63336
+        "id": 63944
       },
       {
         "kind": "loc",
@@ -410,7 +410,7 @@
         "symbol": "xmas25_table01_empty01",
         "dataBase64": "EwEdCicPGAoEPQCbKAQVnB2jFhgdnhYUHhoaEh6WBQHpyAJUYWJsZQAA",
         "crc": 2432922200,
-        "id": 63337
+        "id": 63945
       },
       {
         "kind": "loc",
@@ -418,7 +418,7 @@
         "symbol": "xmas25_table01_empty01_op1",
         "dataBase64": "EwEdCicPGAoEPQCbHlNlcnZlACgEFZwdoxYYHZ4WFB4aGhIelgUB6cgCVGFibGUAAA==",
         "crc": 3872191343,
-        "id": 63338
+        "id": 63946
       },
       {
         "kind": "loc",
@@ -426,7 +426,7 @@
         "symbol": "xmas25_table01_drink01",
         "dataBase64": "EwEdCicPGAoEPQCbHlNlcnZlACgEFZwdoxYYHZ4WFB4aGhIelgUB6ccCVGFibGUAAA==",
         "crc": 963984574,
-        "id": 63339
+        "id": 63947
       },
       {
         "kind": "loc",
@@ -434,7 +434,7 @@
         "symbol": "xmas25_table01_food01",
         "dataBase64": "EwEdCicPGAoEPQCbKAQVnB2jFhgdnhYUHhoaEh6WBQHpyQJUYWJsZQAA",
         "crc": 2256037403,
-        "id": 63340
+        "id": 63948
       },
       {
         "kind": "loc",
@@ -442,7 +442,7 @@
         "symbol": "xmas25_table01_vegetable01",
         "dataBase64": "EwEOAz0Amh0UEigEGTMdoxkrHZ4ZJx4aGaMelgUCYfPIwwJUYWJsZQAA",
         "crc": 1069288662,
-        "id": 63341
+        "id": 63949
       },
       {
         "kind": "loc",
@@ -450,7 +450,7 @@
         "symbol": "xmas25_table_1",
         "dataBase64": "GAoEEwFNTKv//wPsoOyh7KLsowA=",
         "crc": 3476830405,
-        "id": 63342
+        "id": 63950
       },
       {
         "kind": "loc",
@@ -458,7 +458,7 @@
         "symbol": "xmas25_table_2",
         "dataBase64": "GAoEEwFNTKz//wPsoOyh7KLsowA=",
         "crc": 2991537821,
-        "id": 63343
+        "id": 63951
       },
       {
         "kind": "loc",
@@ -466,7 +466,7 @@
         "symbol": "xmas25_table_3",
         "dataBase64": "GAoEEwFNTK3//wPsoOyh7KLsowA=",
         "crc": 1876551448,
-        "id": 63344
+        "id": 63952
       },
       {
         "kind": "loc",
@@ -474,7 +474,7 @@
         "symbol": "xmas25_table_4",
         "dataBase64": "GAoEEwFNTK7//wPsoOyh7KLsowA=",
         "crc": 3524496342,
-        "id": 63345
+        "id": 63953
       },
       {
         "kind": "loc",
@@ -482,7 +482,7 @@
         "symbol": "xmas25_blue_inn_drinks_bar_middle",
         "dataBase64": "EwEWEigEFZwdoxYYHhoWFB6WGhIfEgUE6c1WnWJCYi0CQmFyAAA=",
         "crc": 2963835835,
-        "id": 63346
+        "id": 63954
       },
       {
         "kind": "loc",
@@ -490,7 +490,7 @@
         "symbol": "xmas25_blue_inn_drinks_bar_middle_interact",
         "dataBase64": "EwEWHkdldCBEcmluayBGcm9tABIoBBWcHaMWGB4aFhQelhoSHxIFBOnNVp1iQmItAkJhcgAA",
         "crc": 2568602950,
-        "id": 63347
+        "id": 63955
       },
       {
         "kind": "loc",
@@ -498,7 +498,7 @@
         "symbol": "xmas25_blue_inn_drinks_bar_middle2",
         "dataBase64": "EwEWEigGqHOoq0OzRKcVnB2jFhgeGhYUHpYaEh8SBQTpzVaeVp1iNQJCYXIAAA==",
         "crc": 3781538516,
-        "id": 63348
+        "id": 63956
       },
       {
         "kind": "loc",
@@ -506,7 +506,7 @@
         "symbol": "xmas25_blue_inn_drinks_bar_middle2_interact",
         "dataBase64": "EwEWHkdldCBEcmluayBGcm9tABIoBqhzqKtDs0SnFZwdoxYYHhoWFB6WGhIfEgUE6c1WnladYjUCQmFyAAA=",
         "crc": 2356687054,
-        "id": 63349
+        "id": 63957
       },
       {
         "kind": "loc",
@@ -514,7 +514,7 @@
         "symbol": "xmas25_blue_inn_drinks_bar_left",
         "dataBase64": "EwEWEigEFZwdoxYYHhoWFB6WGhIfEgUE6cxWnladYi0CQmFyAAA=",
         "crc": 1585092757,
-        "id": 63350
+        "id": 63958
       },
       {
         "kind": "loc",
@@ -522,7 +522,7 @@
         "symbol": "xmas25_blue_inn_drinks_bar_left_interact",
         "dataBase64": "EwEWHkdldCBEcmluayBGcm9tABIoBBWcHaMWGB4aFhQelhoSHxIFBOnMVp5WnWItAkJhcgAA",
         "crc": 2009847400,
-        "id": 63351
+        "id": 63959
       },
       {
         "kind": "loc",
@@ -530,7 +530,7 @@
         "symbol": "xmas25_blue_inn_drinks_bar_right",
         "dataBase64": "EwEWPhIoBBWcHaMWGB4aFhQelhoSHxIFBOnMVp5iLmI8AkJhcgAA",
         "crc": 1032537558,
-        "id": 63352
+        "id": 63960
       },
       {
         "kind": "loc",
@@ -538,7 +538,7 @@
         "symbol": "xmas25_blue_inn_drinks_bar_right_interact",
         "dataBase64": "EwEWPh5HZXQgRHJpbmsgRnJvbQASKAQVnB2jFhgeGhYUHpYaEh8SBQTpzFaeYi5iPAJCYXIAAA==",
         "crc": 1072910105,
-        "id": 63353
+        "id": 63961
       },
       {
         "kind": "loc",
@@ -546,7 +546,7 @@
         "symbol": "xmas25_blue_inn_bar_middle",
         "dataBase64": "EwEWEigEFZwdoxYYHhoWFB6WGhIfEgUE6ctiQGJBVpwCQmFyAAA=",
         "crc": 2107759095,
-        "id": 63354
+        "id": 63962
       },
       {
         "kind": "loc",
@@ -554,7 +554,7 @@
         "symbol": "xmas25_blue_inn_bar_middle_interact",
         "dataBase64": "EwEWHkdldCBEcmluayBGcm9tABIoBBWcHaMWGB4aFhQelhoSHxIFBOnLYkBiQVacAkJhcgAA",
         "crc": 1410373386,
-        "id": 63355
+        "id": 63963
       },
       {
         "kind": "loc",
@@ -562,7 +562,7 @@
         "symbol": "xmas25_blue_inn_bar_middle2",
         "dataBase64": "EwEWEigEFZwdoxYYHhoWFB6WGhIfEgUE6ctiQGI8Vp8CQmFyAAA=",
         "crc": 1302718440,
-        "id": 63356
+        "id": 63964
       },
       {
         "kind": "loc",
@@ -570,7 +570,7 @@
         "symbol": "xmas25_blue_inn_bar_middle2_interact",
         "dataBase64": "EwEWHkdldCBEcmluayBGcm9tABIoBBWcHaMWGB4aFhQelhoSHxIFBOnLYkBiPFafAkJhcgAA",
         "crc": 1679075605,
-        "id": 63357
+        "id": 63965
       },
       {
         "kind": "loc",
@@ -578,7 +578,7 @@
         "symbol": "xmas25_blue_inn_bar_middle3",
         "dataBase64": "EwEWEigEFZwdoxYYHhoWFB6WGhIfEgUE6ctiLWJBVp8CQmFyAAA=",
         "crc": 3607697493,
-        "id": 63358
+        "id": 63966
       },
       {
         "kind": "loc",
@@ -586,7 +586,7 @@
         "symbol": "xmas25_blue_inn_bar_middle3_interact",
         "dataBase64": "EwEWHkdldCBEcmluayBGcm9tABIoBBWcHaMWGB4aFhQelhoSHxIFBOnLYi1iQVafAkJhcgAA",
         "crc": 4273493672,
-        "id": 63359
+        "id": 63967
       },
       {
         "kind": "loc",
@@ -594,7 +594,7 @@
         "symbol": "xmas25_blue_inn_bar_left",
         "dataBase64": "EwEWEigEFZwdoxYYHhoWFB6WGhIfEgUE6cpiLmJCYj8CQmFyAAA=",
         "crc": 3973846525,
-        "id": 63360
+        "id": 63968
       },
       {
         "kind": "loc",
@@ -602,7 +602,7 @@
         "symbol": "xmas25_blue_inn_bar_right",
         "dataBase64": "EwEWPhIoBBWcHaMWGB4aFhQelhoSHxIFA+nKYkJiPAJCYXIAAA==",
         "crc": 1910390897,
-        "id": 63361
+        "id": 63969
       },
       {
         "kind": "loc",
@@ -610,7 +610,7 @@
         "symbol": "xmas25_bar_drinks_middle",
         "dataBase64": "EwFNTK///wHsqeyqAA==",
         "crc": 1764597895,
-        "id": 63362
+        "id": 63970
       },
       {
         "kind": "loc",
@@ -618,7 +618,7 @@
         "symbol": "xmas25_bar_drinks_middle2",
         "dataBase64": "EwFNTK///wHsq+ysAA==",
         "crc": 2508115850,
-        "id": 63363
+        "id": 63971
       },
       {
         "kind": "loc",
@@ -626,7 +626,7 @@
         "symbol": "xmas25_bar_drinks_left",
         "dataBase64": "EwFNTK///wHsreyuAA==",
         "crc": 2183394004,
-        "id": 63364
+        "id": 63972
       },
       {
         "kind": "loc",
@@ -634,7 +634,7 @@
         "symbol": "xmas25_bar_drinks_right",
         "dataBase64": "EwFNTK///wHsr+ywAA==",
         "crc": 4234872192,
-        "id": 63365
+        "id": 63973
       },
       {
         "kind": "loc",
@@ -642,7 +642,7 @@
         "symbol": "xmas25_bar_middle",
         "dataBase64": "EwFNTK///wHsseyyAA==",
         "crc": 2124105646,
-        "id": 63366
+        "id": 63974
       },
       {
         "kind": "loc",
@@ -650,7 +650,7 @@
         "symbol": "xmas25_bar_middle2",
         "dataBase64": "EwFNTK///wHss+y0AA==",
         "crc": 2194155683,
-        "id": 63367
+        "id": 63975
       },
       {
         "kind": "loc",
@@ -658,7 +658,7 @@
         "symbol": "xmas25_bar_middle3",
         "dataBase64": "EwFNTK///wHstey2AA==",
         "crc": 2509575677,
-        "id": 63368
+        "id": 63976
       },
       {
         "kind": "loc",
@@ -666,7 +666,7 @@
         "symbol": "xmas25_crate01_carrot01",
         "dataBase64": "HRQeU2VhcmNoACgGGSsdoxknHZ4Zox4aGZ4elhoaHxIalh+OBQK/vwtmAkNyYXRlAAA=",
         "crc": 3987373246,
-        "id": 63369
+        "id": 63977
       },
       {
         "kind": "loc",
@@ -674,7 +674,7 @@
         "symbol": "xmas25_crate01_tomato01",
         "dataBase64": "HRQeU2VhcmNoACgGGSsdoxknHZ4Zox4aGZ4elhoaHxIalh+OBQK/v+nYAkNyYXRlAAA=",
         "crc": 1578875645,
-        "id": 63370
+        "id": 63978
       },
       {
         "kind": "loc",
@@ -682,7 +682,7 @@
         "symbol": "xmas25_crate01_vegetable01",
         "dataBase64": "HRQeU2VhcmNoACgGGSsdoxknHZ4Zox4aGZ4elhoaHxIalh+OBQK/v+nZAkNyYXRlAAA=",
         "crc": 1231072958,
-        "id": 63371
+        "id": 63979
       },
       {
         "kind": "loc",
@@ -690,7 +690,7 @@
         "symbol": "xmas25_crate01_broccoli01",
         "dataBase64": "HRQeU2VhcmNoACgGGSsdoxknHZ4Zox4aGZ4elhoaHxIalh+OBQJRcOnUAkNyYXRlAAA=",
         "crc": 735723945,
-        "id": 63372
+        "id": 63980
       },
       {
         "kind": "loc",
@@ -698,7 +698,7 @@
         "symbol": "xmas25_crate01_fruit01",
         "dataBase64": "HRQeU2VhcmNoACgGGSsdoxknHZ4Zox4aGZ4elhoaHxIalh+OBQJRcOnWAkNyYXRlAAA=",
         "crc": 86796591,
-        "id": 63373
+        "id": 63981
       },
       {
         "kind": "loc",
@@ -706,7 +706,7 @@
         "symbol": "xmas25_crate01_fish01",
         "dataBase64": "HRQeU2VhcmNoACgGGSsdoxknHZ4Zox4aGZ4elhoaHxIalh+OBQJRcOnVAkNyYXRlAAA=",
         "crc": 1017206250,
-        "id": 63374
+        "id": 63982
       },
       {
         "kind": "loc",
@@ -714,7 +714,7 @@
         "symbol": "xmas25_crate01_meat01",
         "dataBase64": "HRQeU2VhcmNoACgGGSsdoxknHZ4Zox4aGZ4elhoaHxIalh+OBQJRcOnXAkNyYXRlAAA=",
         "crc": 307723628,
-        "id": 63375
+        "id": 63983
       },
       {
         "kind": "loc",
@@ -722,7 +722,7 @@
         "symbol": "xmas25_snowball_pile",
         "dataBase64": "HRQnCkAOAg8CQQEAQwEAQgEAHlRha2UtZnJvbQAgaGlkZGVuABUbPQI4QBIoAphtmG2YdZjrBQG3LgJTbm93YmFsbCBwaWxlAAA=",
         "crc": 2819201067,
-        "id": 63376
+        "id": 63984
       },
       {
         "kind": "obj",
@@ -730,7 +730,7 @@
         "symbol": "template_for_placeholder",
         "dataBase64": "AQJUSwAABAu4BQIAXgEVAA==",
         "crc": 38701168,
-        "id": 34766
+        "id": 35077
       },
       {
         "kind": "obj",

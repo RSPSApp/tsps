@@ -218,6 +218,56 @@ test("paddling from Lumbridge to the Champions' Guild emits canoe:departed for t
   assert.deepEqual(events.filter((event) => event.name === "canoe:departed").map(({ from: a, to: b }) => [a, b]), [[1, 2]], "2 ticks after the choice, not at the arrival");
 });
 
+test("only trips from or to Ferox Enclave or the Wilderness pond row through the cave (#7630)", () => {
+  const { RIDES, rideFor } = plugin._test;
+  for (const from of stations.filter((s) => s.tree)) for (const to of stations) {
+    if (from.river !== to.river || from.id === to.id) continue;
+    const wilderness = [5, 0].includes(from.id) || [5, 0].includes(to.id);
+    assert.equal(rideFor(from, to), wilderness ? RIDES.cave : RIDES.river, `${from.id}>${to.id}`);
+  }
+});
+
+test("the cave ride plays the captured scene: tile, camera, short paddle loop, cave scenery and timing (local 1002252)", () => {
+  const from = stations.find((station) => station.id === 5); const to = stations.find((station) => station.id === 4);
+  const p = player(from);
+  make(p, from, TYPES[0]);
+  plugin._test.paddle({ player: p, object: object(from) });
+  choose(p, 953, 22);
+  spawned.length = 0; p.packets.length = 0;
+  let faced = null;
+  p.setPositionToFace = (at) => { faced = at; };
+  advance(2);
+  assert.deepEqual([p.location.getX(), p.location.getY()], [1845, 4492]);
+  assert.deepEqual([faced.getX(), faced.getY()], [1844, 4492]);
+  assert.equal(p.animation, CacheDefinitions.getSeqId("canoeing_rowing"));
+  assert.deepEqual(sent(p, "sendCameraMoveTo").map(([x, y, h]) => [x, y, h]), [[1838, 4492, 275]]);
+  assert.deepEqual(sent(p, "sendCameraLookAt").map(([x, y, h]) => [x, y, h]), [[1845, 4492, 100]]);
+  assert.deepEqual(sent(p, "sendSoundEffect").map(([id, loops]) => [id, loops]), [[2728, 10]]);
+  const npc = (name) => CacheDefinitions.getNpcId(name);
+  const at = () => spawned.map((n) => [n.spawn.id, n.spawn.x, n.spawn.y]);
+  assert.deepEqual(at(), [[npc("canoeing_cave_scenery_1"), 1842, 4489]]);
+  advance(5);
+  assert.deepEqual(at(), [
+    [npc("canoeing_cave_scenery_1"), 1842, 4489], [npc("canoeing_cave_scenery_2"), 1846, 4489],
+    [npc("canoeing_cave_scenery_1"), 1842, 4483], [npc("canoeing_cave_scenery_2"), 1846, 4485],
+    [npc("canoeing_cave_scenery_3"), 1846, 4481],
+  ]);
+  assert.ok(spawned.every((n) => n.flags.has("movement:ignore-clipping") && n.steps.length === 1 && n.steps[0].getY() === 4511), "each walks north until the ride ends");
+  const fades = () => sent(p, "mountSubInterface").filter(([, group]) => group === 174).length;
+  assert.equal(fades(), 1, "the fade clears on +1");
+  advance(6);
+  assert.equal(fades(), 1, "no fade to black yet on +11");
+  advance(1);
+  assert.equal(fades(), 2, "the fade to black on +12");
+  assert.equal(spawned.length, 5, "the cave scenery never respawns");
+  advance(8);
+  assert.deepEqual([p.location.getX(), p.location.getY()], [1845, 4492], "still rowing on +20");
+  advance(1);
+  assert.deepEqual([p.location.getX(), p.location.getY()], to.landing, "lands on +21");
+  assert.match(spam(p).at(-1), /You arrive at Edgeville/);
+  assert.equal(p.blocked, false); assert.equal(p.area, null);
+});
+
 test("the Wilderness pond choice offers paired confirmation options and rows there", () => {
   const from = stations[4]; const to = stations[5]; const p = player(from);
   make(p, from, TYPES[3]);
@@ -230,8 +280,8 @@ test("the Wilderness pond choice offers paired confirmation options and rows the
   yes(p, 0, prompts[0].pairs[0]);
   advance(2);
   assert.equal(p.blocked, true);
-  assert.deepEqual([p.location.getX(), p.location.getY()], [1817, 4515]);
-  advance(26);
+  assert.deepEqual([p.location.getX(), p.location.getY()], [1845, 4492], "the pond is rowed to through the cave");
+  advance(21);
   assert.deepEqual([p.location.getX(), p.location.getY()], to.landing);
   assert.equal(p.blocked, false); assert.equal(plugin._test.state(p, from), 0);
   assert.match(spam(p).at(-1), /Your canoe sinks/);

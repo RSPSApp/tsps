@@ -37,7 +37,7 @@ import { HD_SCENE_SHADERS } from "./hdSceneShaders";
 import type { HdInfernalCape, HdOptions, HdTextureResolution } from "../HdConfig";
 import { HdMist } from "../HdMist";
 import { HdSceneInputs } from "../HdSceneInputs";
-import { HdPostProcess } from "./hdPostProcess";
+import { HdPostProcess, hdDepthOfFieldStrength } from "./hdPostProcess";
 import { HdSky, HD_SKY_FLOATS } from "../HdSky";
 import { resolveHdSkyArea } from "../HdSkyAreas";
 import { HD_VOID_TEXTURE } from "../HdVoidMaterial";
@@ -468,6 +468,16 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
         this.skyPass.draw(pass, renderer.osrsClient.camera, this.sky.uniforms, sampleCount);
     }
 
+    needsSceneDepth(renderer: WebGPURenderer, worldDrawn: boolean): boolean {
+        const options = this.options();
+        return options.ambientOcclusion || this.drawsClutter(renderer, worldDrawn, options)
+            || hdDepthOfFieldStrength(renderer, options) > 0;
+    }
+
+    private drawsClutter(renderer: WebGPURenderer, worldDrawn: boolean, options: HdOptions): boolean {
+        return options.grass && worldDrawn && renderer.osrsClient.isLoggedIn();
+    }
+
     /**
      * HdPlugin's grade, finally done on the assembled frame: SSAO, bloom and the ACES tonemap
      * (hd-tonemap) replace the display-referred per-surface grade that clipped highlights.
@@ -480,7 +490,7 @@ class HdWebGPUExtension implements WebGPUSceneExtension {
         // pass has nothing to stand the blades on and beforeScene has not set their light.
         this.clutter ??= new HdClutterLayer(this.device);
         const options = this.options();
-        if (options.grass && frame.worldDrawn && renderer.osrsClient.isLoggedIn()) {
+        if (this.drawsClutter(renderer, frame.worldDrawn, options)) {
             try {
                 const u = this.uniforms;
                 this.clutter.setLight(

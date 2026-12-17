@@ -14,11 +14,12 @@
     "voidFlare": 14179
   },
   "varbits": {
-    "about": "chasm_voice_progress picks the Voice's variant (2: Talk-to, Travel, Join); yama_throne_state the throne's (0: Yama, Talk-to and Challenge; 1: the empty throne).",
+    "about": "chasm_voice_progress picks the Voice's variant (2: Talk-to, Travel, Join); yama_throne_state the throne's (0: Yama, Talk-to and Challenge; 1: the empty throne); busy (12393) is the client's busy state, set from the slam to 2 ticks after the landing.",
     "voiceProgress": 16284,
     "voiceMet": 2,
     "throneState": 16286,
-    "multiway": 4605
+    "multiway": 4605,
+    "busy": 12393
   },
   "voice": {
     "respawn": [
@@ -45,6 +46,8 @@
     ]
   },
   "domain": {
+    "npcViewDistance": 64,
+    "npcViewDistanceAbout": "How far the challenger sees NPCs in the domain (the world's is 15). Live uses the large NPC update throughout: the throne (1500, 10089) is in view from the arrival tile (1503, 10050), 39 tiles away, and the Judge of Yama (1478, 10098) from the arena, 21 and more tiles away (captured, 3 recordings). 64 covers the whole instance's arena from any tile of it.",
     "arrival": [
       1503,
       10050,
@@ -79,7 +82,7 @@
     }
   },
   "fight": {
-    "about": "As captured from the Challenge: the throne's summon at once (and the flames close the arena), Yama two ticks later, attackable (and the HUD) three ticks after that; the glyphs light two ticks after that and his first attack comes three ticks later. Ticks below count from that moment unless said.",
+    "about": "As captured from the Challenge: the throne's summon at once (and the flames close the arena), Yama two ticks later, the throne empties two ticks after that and he is attackable (with the HUD) a tick later; the glyphs light two ticks after that and his first attack comes three ticks later. After the Judge, counted from the landing: the HUD and the glyphs 3 ticks on, his first attack 6 (captured: 8 of 8 phase starts). Ticks below count from that moment unless said.",
     "yamaTile": [
       1501,
       10076,
@@ -88,6 +91,11 @@
     "yamaFace": "NORTH",
     "summonTicks": 2,
     "attackableTicks": 3,
+    "stillTicks": {
+      "about": "Captured (4 kills, phases 1 and 2, ticks with the challenger out of his reach): after a special he never walked in the 4 ticks from it (0 of 44) and always after (25 of 25); after a standard attack (or the flares) never in the 2 ticks after it (0 of 6), always from the 3rd (11 of 11).",
+      "standard": 3,
+      "special": 4
+    },
     "throneSummon": {
       "anim": 12154,
       "spot": 3278
@@ -126,10 +134,18 @@
         "no": "No."
       }
     },
-    "glyphsAfterTicks": 2,
+    "glyphsAfterTicks": {
+      "1": 2,
+      "2": 0
+    },
+    "throneEmptiesTicks": 2,
+    "healthBar": {
+      "id": 20,
+      "width": 120
+    },
     "firstAttackTicks": {
       "1": 5,
-      "2": 4,
+      "2": 3,
       "3": 3
     },
     "phaseStartTicks": {
@@ -205,11 +221,15 @@
       ]
     },
     "streak": {
-      "damage": 10
+      "damage": [
+        16,
+        20
+      ]
     },
     "glyphs": {
       "immunityTicks": 10,
-      "strength": 1
+      "strength": 1,
+      "relightTicks": 96
     },
     "flares": {
       "count": 2,
@@ -289,7 +309,7 @@
     "petChance": 0
   },
   "contracts": {
-    "about": "Yama's contracts (Wiki: Yama#Contracts and each contract's page; rsprox 799, 3347, 3386, 3389, 3431, 800). Used on Yama they are signed and burn up, and the fight that follows has the baseline's changes and the contract's own. terms and rewardText are the lines its Read shows (captured; the Wiki's for Shard, Worm and Harmony, whose Read no recording has); model is the overlay script's second argument (captured; Worm and Harmony are not, and take the other acquisition contracts'). reward is what a kill gives in place of his standard loot (keepSections: the table sections that still roll, with the tertiary drops; Wiki: uniques can drop from any contracted fight) ([item, amount] rows; oathplate gives the piece chosen at signing); returned: the contract drops again with it (Wiki). name: the item's cache name (title case since the 19 August 2026 rename; the recordings, rev 234-235, have the older lower-case names in the burn and fulfilled lines, which are built from it).",
+    "about": "Yama's contracts (Wiki: Yama#Contracts and each contract's page; rsprox 799, 3347, 3386, 3389, 3431, 800). Used on Yama they are signed and burn up, and the fight that follows has the baseline's changes and the contract's own. terms and rewardText are the lines its Read shows (captured; the Wiki's for Shard, Worm and Harmony, whose Read no recording has); model is the overlay script's second argument (captured; Worm and Harmony are not, and take the other acquisition contracts'). reward is what a kill gives in place of his standard loot (the table's ordered uniques and its tertiary drops still roll; Wiki: uniques can drop from any contracted fight) ([item, amount] rows; oathplate gives the piece chosen at signing); returned: the contract drops again with it (Wiki). name: the item's cache name (title case since the 19 August 2026 rename; the recordings, rev 234-235, have the older lower-case names in the burn and fulfilled lines, which are built from it).",
     "overlay": {
       "interface": 914,
       "script": 7879,
@@ -872,13 +892,10 @@
       "spot": 759,
       "sound": 140
     },
-    "pet": 30888,
-    "keepSections": [
-      "Unique"
-    ]
+    "pet": 30888
   },
   "overheads": {
-    "about": "Yama's lines in a fight (Wiki transcript); captured: 'The deal is done.' on a first death, 'Lacking.' after, 'Enough.' at a phase change, 'Colabi, infernus' with a Meteor Strike.",
+    "about": "Yama's lines in a fight (Wiki transcript); captured: 'The deal is done.' on a first death, 'Lacking.' after, 'Enough.' at a phase change, a line with every phase 2 special (the rockfall lines with Meteor Strike, the stomp ones with Shadow Stomp) and none with phase 1's.",
     "firstDeath": "The deal is done.",
     "death": [
       "Lacking.",
@@ -1191,8 +1208,55 @@
       ]
     ]
   },
+  "challengeLines": {
+    "about": "Captured (2 recordings: 4 of the 6 Challenge clicks after a result): clicking Challenge after a fight, the throne says one line of the Wiki's after-battle list for that result (the Wiki: 'can appear as an overhead quote if Yama is challenged') as an overhead and a chat head without a continue button, and the fight starts the tick after. Not every time: `share` is 4 of 6. The lists are the Wiki's (Transcript:Yama); no public recording has a line after a result. A private sample had a death draw from the escaped list; that is not followed (the Wiki says the defeated list). The escaped list's last Wiki line (only for a player who has won many times) is left out.",
+    "share": 0.67,
+    "closeTicks": 2,
+    "expression": 2,
+    "victorious": [
+      "I hope you are finding the spoils from my treasury to your liking. There are plenty more for you to claim.",
+      "Your victories mount. You are getting better at this.",
+      "A victory earned. But there is room for improvement, is there not?",
+      "Here we go again. I suppose it is entertaining watching you desperately guzzle potions, at the very least.",
+      "I must once again commend your strategy. Employing tactics so boring that they put your opponents to sleep is very novel.",
+      "Back again I see. I can see how you find these bouts exhilarating, being such a feeble opponent.",
+      "Your willingness to wager your soul continues to surprise. I suppose you think of it even less worth than I do.",
+      "Honestly, I expected more. That it takes you as long as it does to defeat my inhibited form is rather embarrassing.",
+      "You look happy with yourself. How endearing.",
+      "You return once more. Excellent.",
+      "Ah, you have returned. Your competence matches only your greed."
+    ],
+    "escaped": [
+      "If you are struggling to achieve victory, I suppose avoiding defeat is the best you can do.",
+      "You must be tired, having to run all the way back here.",
+      "Back for more? Well, you can always escape again I suppose.",
+      "Excellent work evading. Next time, try fighting back.",
+      "Our last bout was cut short. Perhaps the next will be more fruitful.",
+      "Back again? Watching you escape in such a hurry, I thought you might never return.",
+      "Ah, I see your legs have stopped quivering. Perhaps next time you will fight to the end.",
+      "I hear adventurers like to boast about their feats. I wonder if people realise how readily they run at the first sight of risk.",
+      "A well executed retreat. You must be very practiced.",
+      "There is no shame in defeat. There is plenty to be found in your cowardice, however."
+    ],
+    "defeated": [
+      "Don't let a single defeat set you back. You could have so many more.",
+      "My treasury remains over capacity. And here I was hoping to be relieved of some of its contents.",
+      "What a shame for our last bout to have ended that way! Maybe you will do better next time.",
+      "Back after being defeated so quickly? I suppose what you lack in skill you make up for with perseverance.",
+      "Some losses are unavoidable. Yours, of course, was not.",
+      "Your donation is greatly appreciated.",
+      "Defeat finds you. Of course, that is hardly unexpected."
+    ]
+  },
+  "burn": {
+    "about": "Captured (one burn, tick 280): set alight on the tick after the rock lands, 1 damage at once and every 4 ticks, 11 hits for a burn of 10, the varbit counting down from 10 at the second hit to 0 on the last; the hitsplat is type 74 (not the plain 16). The others' id 75 is a guess.",
+    "splat": {
+      "mine": 74,
+      "others": 75
+    }
+  },
   "glyphs": {
-    "about": "Five 3x3 glyphs (captured). The three by the throne and to the south take the element of the phase's first special, the two at the sides the other; standing on a glyph's centre absorbs it a tick later (10 ticks of immunity to its element), and it goes out for the phase.",
+    "about": "Five 3x3 glyphs (captured). The three by the throne and to the south take the element of the phase's first special, the two at the sides the other; a glyph is absorbed on the tick after the player is first seen on its centre (even passing through), giving 10 ticks of immunity to its element, and it lights again 96 ticks after (captured: 17 of 17), unless the phase has changed.",
     "major": [
       [
         1497,
@@ -1231,6 +1295,7 @@
       "shadow": 3281
     },
     "absorbSlot": 2,
+    "blockSplat": { "mine": 44, "others": 45 },
     "byYamaDistance": [
       [
         1,
@@ -1293,7 +1358,7 @@
     }
   },
   "specials": {
-    "about": "Every fourth attack (Wiki, captured). Its element is the other one from the last; standard attacks then take that element. Void flares stand in for one shadow special a phase and keep the element (Wiki). Phase 1: the flaming rock and the shadow spike; phase 2: Meteor Strike and Shadow Stomp (captured).",
+    "about": "Every fourth attack (Wiki, captured). Its element is the other one from the last; standard attacks then take that element. Void flares stand in for a shadow special and keep the element (Wiki), again every 3rd shadow turn, theirs counting (a player's report of a full turn of the glyphs). Phase 1: the flaming rock and the shadow spike; phase 2: Meteor Strike and Shadow Stomp (captured). Unprotected, the rock hits for 35-53 and the spike for 33-50: uniform ranges fitted to the unprotected tanks of two recordings (12 each: rock 36-52, spike 34-49, the one that killed the player excluded), widened by about one sample gap; the Wiki gives no number. The spike drains a third of its damage in prayer (checked on all of them)",
     "rockfall": {
       "anim": 12145,
       "spot": 3253,
@@ -1304,7 +1369,7 @@
         "end": 180,
         "angle": 60,
         "progress": 100,
-        "startHeight": 2000,
+        "startHeight": 500,
         "endHeight": 0
       },
       "impact": {
@@ -1316,7 +1381,8 @@
         "delay": 180
       },
       "hitDelay": 6,
-      "maxHit": 46,
+      "minHit": 35,
+      "maxHit": 53,
       "burn": 10
     },
     "spike": {
@@ -1329,7 +1395,7 @@
         "end": 180,
         "angle": 60,
         "progress": 100,
-        "startHeight": 2000,
+        "startHeight": 500,
         "endHeight": 0
       },
       "impact": {
@@ -1341,7 +1407,8 @@
         "delay": 180
       },
       "hitDelay": 6,
-      "maxHit": 46,
+      "minHit": 33,
+      "maxHit": 50,
       "prayerDrainShare": 0.33
     },
     "meteor": {
@@ -1369,6 +1436,14 @@
         ]
       ],
       "burn": 8,
+      "noRun": {
+        "about": "Captured (8 of 8 Meteor Strikes): the run setting (varp option_run 173) goes 1 -> 0 on the tick the marker appears (warnTicks) and 0 -> 1 on the tick it lands (hitTicks); the steps between are all walks. No stun: no animation or graphic on the challenger, the same click-by-click walking. (The client's runinvert_mode, varbit 13132, goes 3 -> 0 and back 5 or 10 ticks after the run returns; not sent.)",
+        "varp": 173
+      },
+      "shake": {
+        "about": "Captured (8 of 8 phase 2 Meteor Strikes, none of the Stomps): the camera shakes as it lands and resets 2 ticks on.",
+        "resetTicks": 2
+      },
       "sound": {
         "id": 156,
         "range": 15
@@ -1385,8 +1460,8 @@
         "end": 90,
         "angle": 127,
         "progress": 150,
-        "startHeight": 10,
-        "endHeight": 10
+        "startHeight": 2.5,
+        "endHeight": 2.5
       },
       "sound": {
         "id": 10270,
@@ -1403,13 +1478,19 @@
     },
     "flares": {
       "anim": 12144,
-      "spawnTicks": 2
+      "spawnTicks": 2,
+      "repeatEveryShadows": 3
     }
   },
   "flares": {
     "about": "Captured (rsprox 3285, 3340): flares take four tiles in turn, from a random one, the turn carrying on through the phases; each spawns with 12135 and can't be attacked until its bars show 3 ticks later (headbar 75 fills over 630 cycles in phases 1 and 2, 600 for phase 3's pair, 360 for the one a swing summons); 2 ticks after the bar is full it explodes (12136 with a red or blue spot: 26, 25 and 17 ticks after spawning), heals Yama at once and hits the player a tick later; then it is gone. Wiki: 140 hitpoints (71 in phase 3), 42-45 at full health (23-25 in phase 3), less as they are hurt; a glyph of the flare's element blocks it. Captured: the hit falls by 1 for every 4 hitpoints the flare has lost (11 from one on 16 of 71, 16 from one on 28 of 140) and the heal is the hit x 8 / 3, rounded down (9 explosions).",
     "npc": 14179,
     "spawnAnim": 12135,
+    "healthBar": {
+      "id": 2,
+      "width": 40
+    },
+    "healSplat": 6,
     "chargeBar": {
       "id": 75,
       "afterTicks": 3,
@@ -1429,6 +1510,12 @@
     },
     "removeAfterTicks": 2,
     "maxActive": 4,
+    "shadowModels": [
+      17003,
+      17006,
+      17009
+    ],
+    "shadowModelsAbout": "Captured (rsprox 20261209-10, 3 recordings): a flare comes with a body_customisation of these three models in its add when it is a shadow one: all 8 recorded flares that exploded blue had it and none of the 4 that exploded red (35 of the 50 recorded adds have it; the rest died before showing a colour). The kind is only otherwise seen at the explosion (a red or blue spot).",
     "demonbaneVulnerability": 2,
     "tiles": [
       [
@@ -1455,45 +1542,102 @@
     "lostHitpointsPerDamage": 4
   },
   "hazards": {
-    "about": "Before every special but the phase's first, alternately a shadow wave (10 ticks before) and fire streaks (9 before), as captured. Phase 2 sends two waves and more streaks (Wiki).",
+    "about": "Before every special but the phase's first, one hazard, alternately a shadow wave (10 ticks before) and fire streaks (9 before), as captured (never both for the same special). Phase 2 sends a second wave from the other corner 4 ticks after the first and a second set of streaks 6 ticks after the first.",
     "wave": {
-      "about": "One wave sweeps the arena diagonally from the south-east or south-west, 2 tiles a tick: each tile shows its spot after 15 cycles per step (captured: vfx_shadow_wall_03 from the south-east, _02 from the south-west). A tile's step: south-east y - x - 8548, south-west x + y - 11552. Up to 20 and protection prayers off (Wiki); its damage is in rules.",
+      "about": "One wave sweeps the arena diagonally from the south-east or south-west, 2 tiles a tick: each tile shows its spot after 15 cycles per step (captured: vfx_shadow_wall_03 from the south-east, _02 from the south-west). A tile's step: south-east y - x - 8548, south-west x + y - 11552. Up to 20 and protection prayers off (Wiki; captured 16 to 20, 6 hits); the prayers can't be turned back on for 2 ticks (captured, 3 of 3: refused on the next tick, accepted the one after); its damage is in rules.",
       "spot": {
         "southEast": 3266,
         "southWest": 3265
       },
+      "message": "<col=ff3045>You've been injured and can't use protection prayers!</col>",
+      "refusedMessage": "You've been injured and can't use that prayer!",
+      "lockTicks": 2,
       "leadTicks": 10,
+      "count": {
+        "1": 1,
+        "2": 2
+      },
+      "secondAfterTicks": 4,
+      "sound": {
+        "about": "Captured (4 kills): yama_shadow_wave_04 once a tick for each wave while its front (the tiles it reaches that tick) is within 5 tiles of the challenger (Chebyshev; 452 of 460 ticks with the sound had one, 26 without a sound).",
+        "id": 10238,
+        "radius": 5
+      },
       "from": {
         "southEast": -8548,
         "southWest": -11552
       }
     },
     "streak": {
-      "about": "Captured: 8 streaks on random rows, each from the east or west edge: 3 ticks lit at the edge, then 2 tiles a tick across (vfx_fire_wall_01 at 15 and 30 cycles). Walking through is safe; standing in one burns and binds (Wiki). The damage and bind are estimates.",
+      "about": "Captured (rsprox 20261209, 4 kills, 28 sets): a set is 6 to 9 streaks on distinct rows, each from the west or east end of its row (lanes: the row, the west start tile, the east start tile, null where never seen in 28 sets). A streak is lit at its start tile for 3 ticks, then moves 2 tiles a tick from half a tick after the last (the first tile a tick on is lit at 30 cycles alone, then 15 and 30 each tick: vfx_fire_wall_01) to the tile before the far start. Phase 1 has one set, phase 2 a second one 6 ticks after the first. Walking through is safe; standing in one burns and binds (Wiki). Damage 17 to 20 (captured: 20, 18, 17; the wave's range is the estimate) and the bind 3 ticks (a player's report; the first step comes 3 ticks after the hit, 3 of 3 live and 3 of 3 here).",
       "spot": 3267,
+      "message": "<col=ff0000>You've been seared to the ground!</col>",
+      "hitAnim": 3170,
       "leadTicks": 9,
-      "rows": {
-        "1": 8,
-        "2": 12
+      "count": [6, 9],
+      "sets": {
+        "1": 1,
+        "2": 2
       },
+      "setGapTicks": 6,
+      "lanes": [
+        [10068, 1488, null],
+        [10069, 1492, 1513],
+        [10070, 1489, 1514],
+        [10071, 1489, 1514],
+        [10072, 1489, 1515],
+        [10073, 1490, 1516],
+        [10074, 1488, 1517],
+        [10075, 1489, 1515],
+        [10076, 1489, 1515],
+        [10077, 1489, 1515],
+        [10078, 1490, 1515],
+        [10079, 1490, 1516],
+        [10080, 1490, 1516],
+        [10081, 1489, 1516],
+        [10082, 1489, 1516],
+        [10083, 1489, 1516],
+        [10084, 1490, 1517],
+        [10085, 1489, 1517],
+        [10086, 1491, 1516],
+        [10087, 1496, 1511],
+        [10088, 1497, 1519]
+      ],
       "warnTicks": 3,
-      "bindTicks": 2,
+      "bindTicks": 3,
       "sound": {
+        "about": "Captured (4 kills): yama_fire_wave_02 (delayed 3) once a tick while a streak's lit tiles are within 7 tiles of the challenger (248 of 261 ticks with the sound; 18 near without).",
         "id": 10215,
-        "delay": 3
+        "delay": 3,
+        "radius": 7
       }
     }
   },
   "transition": {
-    "about": "Captured: at the next attack after a threshold Yama says one of his lines, 12147 with spot 3276; the fall starts two ticks later (12149), the HUD and glyphs go at four with a fade, and at six the player lands by the stepping stones (12152, spot 3275 in slot 5) and the Judge appears.",
+    "about": "Captured: at the next attack after a threshold Yama says one of his lines, 12147 with spot 3276; the fall starts two ticks later (12149), the HUD and glyphs go at four with a fade, and at six the player lands by the stepping stones (12152, spot 3275 in slot 5) and the Judge appears. The way back: the Judge's death animation starts the tick after the killing hit, Yama returns 5 ticks on, the fall (with its fade, the minimap two ticks later) 6 on, the landing 9 on, then the HUD 3 ticks after that.",
     "anim": 12147,
     "spot": 3276,
     "fallTicks": 2,
     "fallAnim": 12149,
     "fallAnimDelay": 5,
     "fadeTicks": 4,
+    "minimapOffTicks": 2,
     "landTicks": 6,
     "landAnim": 12152,
+    "slamSpot": {
+      "id": 3274,
+      "slot": 5
+    },
+    "landHold": {
+      "about": "Captured (8 landings): busy clears 2 ticks after the landing (every prayer on is cancelled then, with its sound) and the first jump is a tick after that; coming back, busy clears a tick after the landing and the first move the tick after that (8 of 8 each).",
+      "busyTicks": 2,
+      "freeTicks": 3,
+      "prayersOff": true
+    },
+    "returnHold": {
+      "busyTicks": 1,
+      "freeTicks": 2
+    },
     "landSpot": {
       "id": 3275,
       "slot": 5,
@@ -1518,7 +1662,7 @@
     ]
   },
   "judge": {
-    "about": "Captured: the Judge at the corridor's far end, praying Melee and Missiles (head icon 7; 6 is Missiles and Magic), casting (69) every 4 ticks while the player crosses: two fire surges at its end walk a tile a tick down the corridor (up to 30, Wiki; spot 1466). On the platform it throws a fireball at the player's tile every 5 ticks (about 20 there, 13-18 to itself if it lands under it, Wiki) and the cavern shakes on its 5th and 13th (5-7). Hits on it always land at their max (Wiki).",
+    "about": "Captured: the Judge at the corridor's far end, praying Melee and Missiles (head icon 7; 6 is Missiles and Magic), casting (69) every 4 ticks while the player crosses: two fire surges at its end walk a tile a tick down the corridor (up to 30, Wiki; spot 1466). On the platform it throws a fireball at the player's tile every 5 ticks (about 20 there, 13-18 to itself if it lands under it, Wiki) and the cavern shakes on its 5th and 10th cast (5-7; the Wiki has the second around the 13th). Hits on it always land at their max (Wiki).",
     "npc": 14180,
     "tile": [
       1478,
@@ -1546,9 +1690,14 @@
       "maxHit": 30,
       "spot": 1466,
       "spotHeight": 120,
-      "waterAbout": "Wiki (Yama/Strategies): a fire spell can be attacked with water spells, which deal the player's max hit. It has no hitpoints in the cache: the pool is an estimate, big enough to show any max hit, and a water spell's hit puts it out. Other attacks are refused (estimate).",
+      "firstOnlyShare": 0.44,
       "hitpoints": 100,
-      "waterOnly": "Only a water spell can put out a fire spell."
+      "waterOnly": "Only a water spell can put out a fire spell.",
+      "about": "Captured: a cast sends two surges on different columns, the first cast of a crossing one in 4 of 9 (11 of 11 later casts sent two; public recordings: 760 adds). A surge has no options at all (enabled ops 0 on all 760 public adds), which the client shows as no menu entries. No recording shows a cast on one, refused or not, so the Wiki's water spell (Fire spell (NPC), Yama/Strategies: dodge them or attack them with water spells, which deal the player's max hit) is kept: only a water spell can target one, always landing its max and putting it out, any other attack is refused."
+    },
+    "healthBar": {
+      "id": 12,
+      "width": 70
     },
     "platformY": 10096,
     "fireball": {
@@ -1560,7 +1709,7 @@
         "end": 120,
         "angle": 30,
         "progress": 128,
-        "startHeight": 345,
+        "startHeight": 86.25,
         "endHeight": 0
       },
       "impact": {
@@ -1593,15 +1742,22 @@
       ]
     },
     "shake": {
-      "attacks": [
-        5,
-        13
-      ],
+      "about": "Captured (8 Judge phases): the ground shakes on the Judge's 5th cast (a surge cast counts, 19 ticks after the landing) and again on its 10th, 23 ticks on (all 8 second shakes in the public recordings are on the 10th cast, none on the 13th the Wiki gives), the same tick as the cast: a camera shake on the three axes (5-8 each, no sine), the rumbling sound looping 5 times, the camera reset a tick later and the hit 2 ticks after the shake (6 or 7 in 9 of 9; the Wiki has 5-7).",
+      "everyCasts": 5,
       "damage": [
         5,
         7
       ],
-      "sound": 1678
+      "hitTicks": 2,
+      "resetTicks": 1,
+      "random": [
+        5,
+        8
+      ],
+      "sound": {
+        "id": 1678,
+        "loops": 5
+      }
     },
     "deathAnim": 9042,
     "deathSound": 5023,
@@ -1625,7 +1781,9 @@
       "reach": 3,
       "spacingTicks": 3,
       "shadowTicks": 3,
+      "minHit": 14,
       "maxHit": 20,
+      "hitAbout": "The Wiki's 'up to 20' per crash. A live recording of crashes taken on purpose has 7 hits on a player who stood in one as the shadows appeared: 14, 14, 14, 18, 19, 19, 19, none low (as a player had reported, and as the unprotected specials: rock 36-52, spike 34-49, the low end about 0.7 of the top). So 14-20 uniform: the shape of the roll is a guess (7 samples, 20 not seen, 14 three times). The tile is read as the shadows appear and the hit lands the next tick: 7 of 7 who stood on one then were hit, 0 of 4 who stepped onto one a tick later.",
       "sounds": [
         [
           9335,
@@ -1642,7 +1800,7 @@
       ],
       "startTicks": 2
     },
-    "wavesAbout": "Captured: a wave is both corners at once. Each cycle sends them on turns 1, 3 and 4 (7, 21 and 28 ticks in); the first cycle only the middle one. Wiki: the column where the later waves cross can shift a tile east or west."
+    "wavesAbout": "Captured: a wave is both corners at once. Each cycle sends them on turns 1, 3 and 4 (7, 21 and 28 ticks in); the first cycle only the middle one. In the plain fight always crossing at the same column (none of 28 captured sets shifted); under a contract the 2nd and 3rd of a set cross a column east, west or not at all (Wiki: Yama/Strategies, 'in all contract fights')."
   },
   "lockbox": {
     "about": "Wiki: Forgotten lockbox (item 30763). One reward per opening, from the Wiki table's 403 chances: dragon bolts (unf) 125 at 60, dragon darts 125 at 60, oathplate shards 14 at 60, dragon darts 80 at 50, oathplate shards 11 at 50, dragon platelegs at 50, dragon plateskirt at 50, 233,333 coins at 20, and oathplate helm, chest or legs at 1 each. The messages are the Wiki transcript's.",
@@ -1717,13 +1875,12 @@
     ]
   },
   "kill": {
-    "about": "Captured: 12161 with spot 3284; five ticks later the success messages, Yama back on his throne (12165, spot 3286) and the victory jingle; his line four ticks after that; the loot two ticks later in front of the throne.",
+    "about": "Captured: 12161 with spot 3284; five ticks later the success messages and Yama back on his throne (12165, spot 3286), with no jingle (none in 4 of 4); his line four ticks after that; the loot two ticks later in front of the throne, with the special-loot sound only when it holds a unique (2 of 4 kills: the dossier and the shards; the other two, certificates, were silent). uniqueItems: the Wiki's Unique section.",
     "anim": 12161,
     "spot": 3284,
     "throneTicks": 5,
     "throneAnim": 12165,
     "throneSpot": 3286,
-    "jingle": 76,
     "lineTicks": 9,
     "lootTicks": 11,
     "lootTile": [
@@ -1731,6 +1888,7 @@
       10088,
       0
     ],
+    "uniqueItems": [30750, 30753, 30756, 30759, 30763, 30765, 30803],
     "lootSound": {
       "id": 6765,
       "delay": 30

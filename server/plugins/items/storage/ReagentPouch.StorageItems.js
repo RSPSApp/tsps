@@ -75,6 +75,7 @@ const family = {
   gathers: (player) => Storage.hasOpen(player, family),
   gathered: (player, id) => player.sendMessage(pickedLine(id)),
   bankEmpty: bankUse,
+  bankBulk: true,
   bankFills: (player) => Storage.inventoryIds(player).some(family.accepts),
 };
 

@@ -9,8 +9,8 @@
  *   the side away from it, with graphic 3417 and anim 12458; two side by side at delve 5. At
  *   delves 1-2 half pray Melee (headicon 0), at delve 3 any prayer (0-2); coloured larvae from
  *   delve 4 show the two prayers they use (6 melee, 7 magic, 8 ranged). They crawl a tile every
- *   2 ticks (melee ones often every tick) to the Doom's centre tile, where they vanish: the
- *   charge varbit (17758) goes up, the player takes graphic 3426 and a hit of the charge, and the
+ *   2 ticks, melee ones too (every larva step in rsprox 1164, 1168, 3285, 3340 and 3342), to
+ *   the Doom's centre tile, where they vanish: the charge varbit (17758) goes up, the player takes graphic 3426 and a hit of the charge, and the
  *   Doom heals 9 plus the charge. Killed, a larva plays 12459, its 3x3 shows graphic 3374, and it
  *   goes the next tick; hitting it with the style it prays says "The demonic larva seems
  *   resistant to your attack." (purple).
@@ -273,9 +273,8 @@ class HazardSet {
       this.larvaReached(larva);
       return;
     }
-    // Capture: melee larvae crawl a tile a tick more often than not; the others every 2 ticks.
-    const every = state.style === "melee" && this.run.random() < 0.5 ? 1 : LARVA.crawlTicks;
-    if (this.run.ticks - state.movedAt < every) return;
+    // Capture: every larva, melee ones included, crawls a tile every 2 ticks.
+    if (this.run.ticks - state.movedAt < LARVA.crawlTicks) return;
     state.movedAt = this.run.ticks;
     const next = this.larvaStep(larva, centre)
       ?? at.transform(step(at.getX(), centre.getX()), step(at.getY(), centre.getY()));

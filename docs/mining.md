@@ -70,6 +70,7 @@ OSRS Wiki rock pages (https://oldschool.runescape.wiki/w/Soft_clay_rocks, `/w/Le
 | Nickel | 74 | 80.5 | 2 min (200 ticks) | 2-16 ores |
 | Rubium | 48 | 30 | 35.4 s (59 ticks) | at least 2 successes, then a 1/6 chance each |
 | Sunstone | 53 | 23 | 5.4 s (9 ticks) | 1 |
+| Sunstone monolith | 53 | 15 | never depletes | 1 per roll at the pickaxe's interval (estimated chance) |
 | Infernal shale | 78 | 13.2-100 (one of ten values) | 9 ticks | 1 |
 | Gem rocks | 40 | 65 | 99 ticks | 1 |
 | Amethyst | 92 | 240 | 75 s (125 ticks) | 2-3 |
@@ -313,11 +314,11 @@ count belongs to the player (`bracelet-of-clay:charges`) and the bracelet is gon
 cape or celestial ring extra from a clay rock is soft clay as well (the armour asks by the rock's own ore, clay
 tier 1 per [Mining enhancers](https://oldschool.runescape.wiki/w/Mining_enhancers)).
 
-No recording in the index has a bracelet of clay worn, so nothing here is from a capture. Not verified: the crumble
-line (ours), whether the second soft clay of a soft clay rock and an enhancer's extra use a charge (here the
+No recording in the index has a bracelet of clay worn, so nothing here is from a capture. Not verified:
+whether the second soft clay of a soft clay rock and an enhancer's extra use a charge (here the
 bracelet's own soft clay each cost one, extras cost none), and the Wiki's soft clay armour tier (its table says 2,
-its prose 3), so soft clay rocks are not yet in the Varrock armour table. The Wiki's worn Check option is not in
-the rev 241 cache (the item has no worn option params), so there is none.
+its prose 3), so soft clay rocks are not yet in the Varrock armour table. The worn Check and crumble lines are the
+ones RuneLite's Item Charges plugin matches.
 
 ## Prospector outfit
 
@@ -370,6 +371,8 @@ the members' area. Its rules are `plugins/areas/MiningGuild.plugin.js`; Mining a
 The area is the tiles reachable from the cave with the inner doors shut, in the active cache: x 2999-3058 and y
 9696-9728, x 3017-3021 and y 9729-9732, and x 3042-3044 at y 9729.
 
+The amalgamations of the Scar essence mine are in [scar-essence-mine.md](scar-essence-mine.md).
+
 ## Not done
 
 - Runite rocks in the Wilderness also take 6 minutes instead of 12 (Wiki Runite rocks); only the Mining Guild's
@@ -393,7 +396,12 @@ The area is the tiles reachable from the cave with the inner doors shut, in the 
 - No recordings of a successful Mine on lead, nickel, rubium, soft clay, lovakite, sunstone or infernal shale: the
   messages follow the recorded pattern (`You manage to mine some lead.`, `... soft clay.`, `... rubium splinters.`,
   `... infernal shale.`) and are unverified.
-- Sunstone momentum (better odds, 28 XP and a 20% extra chunk for 5 ticks after a success) is not modelled.
+- Sunstone momentum (28 XP and a 20% extra chunk for 5 ticks after a success) is modelled in
+  `Mining.plugin.js`; the only published success curve is the Wiki's momentum rate (75% at 53, 100%
+  at 80, marked unconfirmed), used for every rock roll, so the separate non-momentum chance is not
+  established. The Sunstone monolith never uses momentum and rolls at the pickaxe's interval; its
+  success chart is unpublished, so the `[20, 70]` curve is an estimate fitted to the one recorded
+  success in four rolls at level 86 (recording 1002257).
 - Infernal shale's Wiki lists ten XP values at 1/11 each; one value must be twice as likely, so all ten are
   equally weighted for now.
 - Varrock armour is supported only on the ordinary ores listed above; other rocks and the armour 4 gem-table

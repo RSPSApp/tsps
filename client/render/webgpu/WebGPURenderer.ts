@@ -34,7 +34,6 @@ import { SdMapDataLoader } from "../loader/SdMapDataLoader";
 import { SdMapLoaderInput, snapshotMapInput } from "../loader/SdMapLoaderInput";
 import type { WorldEntityAnimator } from "../WorldEntityAnimator";
 import { pickSeaPoint, projectDeckToWorld, updateWorldEntityMotion } from "../render/worldEntityMotion";
-import { getServerTickPhaseNow } from "../../network/serverConnection/timing";
 import { RoofCutaway } from "../RoofCutaway";
 import { WebGPUMapSquare, type SceneryDrawContext } from "./WebGPUMapSquare";
 import { fogSettings, resolveFogRange, resolveTerrainCutoff, smoothBandingEnabled } from "../RenderDistancePolicy";
@@ -75,7 +74,6 @@ import { LocUpdates, type LocReloadGroup } from "./locUpdates";
 import { getClientCycle } from "../../network/ServerConnection";
 import { WebGPUUi } from "./ui/WebGPUUi";
 import { WebGPUHeldScene } from "./heldScene";
-import { SceneFrameHold } from "../SceneFrameHold";
 import type { UiRenderMetrics } from "./ui/WebGPUUi";
 
 interface QueuedMap {
@@ -149,7 +147,6 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     private playerMask?: PlayerMaskTarget;
     /** The last world drawn, presented while the player's square builds (SceneFrameHold). */
     private heldScene?: WebGPUHeldScene;
-    private readonly sceneFrameHold = new SceneFrameHold();
 
     private dataLoader = new SdMapDataLoader();
 
@@ -232,8 +229,6 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     nextWorldEntityLoadToken: number = 1;
     readonly worldEntityLoadTokens = new Map<number, number>();
     readonly worldEntityReloadAfterMs = new Map<number, number>();
-    /** 0..1 within the active client simulation tick; decks interpolate between tiles with it. */
-    clientTickPhase: number = 0;
 
     constructor(osrsClient: OsrsClient) {
         super(osrsClient);
@@ -673,26 +668,6 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         return { entityIndex, overlay, transform };
     }
 
-    /** Server tick phase mapped onto the local client tick, for deck interpolation. */
-    private updateClientTickPhase(timeSec: number): void {
-        let phaseFromServer = Number.NaN;
-        try {
-            const { phase, tickMs } = getServerTickPhaseNow();
-            const tickLengthMs = Math.max(1, tickMs | 0);
-            const clampedPhase = Math.max(0, Math.min(1, phase));
-            const msIntoServerTick = clampedPhase * tickLengthMs;
-            const clientTickMs = 20;
-            phaseFromServer = (msIntoServerTick % clientTickMs) / clientTickMs;
-        } catch {
-            phaseFromServer = Number.NaN;
-        }
-        if (!Number.isFinite(phaseFromServer)) {
-            const ticksF = timeSec / 0.02;
-            phaseFromServer = ticksF - Math.floor(ticksF);
-        }
-        this.clientTickPhase = Math.max(0, Math.min(1, phaseFromServer));
-    }
-
     /** Builds a scene in the map worker (instances build theirs through here). */
     async loadSceneData(
         input: Omit<SdMapLoaderInput, "loadedTextureIds">,
@@ -1053,9 +1028,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             // Deck interpolation runs before the camera: it projects the deck coordinates the
             // player stands in to their world position (camera.ts) and places each deck.
             const cycle = getClientCycle() | 0;
-            this.updateClientTickPhase(timeSec);
             this.worldEntityAnimator?.tick(cycle);
-            this.osrsClient.worldViewManager.interpolateEntities(cycle, this.clientTickPhase);
+            this.osrsClient.worldViewManager.interpolateEntities(this.osrsClient.getFrameCycle());
             updateWorldEntityMotion(this);
             ensureWorldEntityOverlaysLoaded(this, performance.now());
             this.osrsClient.camera.applySmoothing(deltaTime);
@@ -1134,7 +1108,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         // again with the interface over it, as OSRS draws its loading box over its last frame.
         const playerSquareReady =
             loggedIn &&
-            this.mapManager.isSquareReadyAt(this.playerPosUni[0], this.playerPosUni[1], this.stats.frameCount);
+            this.mapManager.isSquareDrawnAt(this.playerPosUni[0], this.playerPosUni[1], this.stats.frameCount);
         const holdScene =
             loggedIn &&
             this.sceneFrameHold.update(
@@ -1158,7 +1132,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             lodDistance: resolveWebGPULodDistance(this), camera: camera.frustum,
             roofCutaway: this.roofCutaway,
             fillTerrainGaps: world.extensionActive && hdTerrainGapsActive(this, this.playerPosUni[0], this.playerPosUni[1],
-                environmentViewPlane(this), this.osrsClient.clientPlugins.hdSettings()),
+                environmentViewPlane(this), this.osrsClient.clientPlugins.hdSettings?.()),
         };
 
         // The extension's own passes (117 HD: uniforms, lights, shadow map) go in the same
@@ -1227,6 +1201,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             this.msaaTargets.destroy();
             this.msaaTargets = undefined;
         }
+        const keepSceneDepth = world.extensionActive && (!msaa || hdrTarget !== undefined)
+            && (sceneExtension?.needsSceneDepth?.(this, drawScene) ?? true);
         // The HDR target holds linear light, so the display-referred sky clear is linearised;
         // the tonemap pass re-encodes it.
         const toLinear = (value: number) => Math.pow(Math.max(value, 0), 2.2);
@@ -1257,7 +1233,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                 depthClearValue: 1.0,
                 depthLoadOp: "clear",
                 // Later passes sample scene depth. Discard it when no pass needs it.
-                depthStoreOp: world.extensionActive && (!msaa || hdrTarget) ? "store" : "discard",
+                depthStoreOp: keepSceneDepth ? "store" : "discard",
             },
         });
 
@@ -1297,8 +1273,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
 
         pass.end();
 
-        // The HDR post pass reads single-sampled depth.
-        if (msaa && hdrTarget) msaa.resolveDepth(encoder, this.depthView);
+        // Depth readers in the HDR post chain use single-sampled depth.
+        if (msaa && hdrTarget && keepSceneDepth) msaa.resolveDepth(encoder, this.depthView);
         if (shaderFxActive) {
             const mask = shaderFxMask ? this.encodePlayerMask(encoder, width, height) : undefined;
             shaderFx!.encodeTo(encoder, shaderFx!.ensureSource(width, height), fxaa?.ensure(width, height) ?? canvasView, width, height, mask);
@@ -1371,7 +1347,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         pass.setBindGroup(SCENE_GROUP, world.sceneBindGroup);
         pass.setBindGroup(WORLD_TEXTURES_GROUP, world.depthTextureBindGroup);
         const cycle = getClientCycle() | 0;
-        const hd = this.osrsClient.clientPlugins.hdSettings();
+        const hd = this.osrsClient.clientPlugins.hdSettings?.();
         const [x, z] = this.playerPosUni;
         const showRoofShadows = hd?.roofShadows && environmentAt(this, x, z).allowRoofShadows !== false;
         const roof = showRoofShadows ? 3 : this.frameRoofPlaneLimit;

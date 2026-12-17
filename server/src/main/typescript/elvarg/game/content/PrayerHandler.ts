@@ -75,6 +75,23 @@ export class PrayerHandler {
         return this.PRAYER_BY_CHILD.get(childId) ?? null;
     }
 
+    /**
+     * The prayer book child (group 541) a click on `prayerId` uses, the inverse of
+     * prayerIdForChild; null when the player's open book has no slot for it. Zeal sits in
+     * Piety's slot.
+     */
+    public static childForPrayer(prayerId: number, player?: Player): number | null {
+        if (player && this.ruinousBookOpen(player)) {
+            const slot = prayerId - this.RUINOUS_FIRST;
+            return slot >= 0 && slot < this.RUINOUS_COUNT ? 9 + slot : null;
+        }
+        const bookId = prayerId === this.ZEAL ? this.PIETY : prayerId;
+        for (const [childId, id] of this.PRAYER_BY_CHILD) {
+            if (id === bookId) return childId;
+        }
+        return null;
+    }
+
     public static togglePrayer(player: Player, childId: number): boolean {
         let prayerId = this.prayerIdForChild(childId, player);
         if (prayerId === null) return false;
@@ -364,9 +381,9 @@ export class PrayerHandler {
         if (character.isPlayer()) {
             const player = character.getAsPlayer();
             if (player.getSkillManager().getCurrentLevel(Skill.PRAYER) <= 0) {
+                // The client's own script (cs2 462) prints "You need to recharge your Prayer at an
+                // altar." with its sound; live only sends the prayer's state back (100896 t3345).
                 PrayerHandler.sendState(player, pd, false);
-                player.sendMessage("You do not have enough Prayer points.");
-                Sounds.sendSound(player, Sound.PRAYER_INSUFFICIENT);
                 return;
             }
             if (!PrayerHandler.canUse(player, pd, true)) {
@@ -466,6 +483,7 @@ export class PrayerHandler {
             }
             PrayerHandler.startDrain(player);
             player.markPrayerActivatedThisTick();
+            player.notePrayerSwitched(prayerId, true);
             // Loaded lazily, as in canUse: PluginManager imports Player.
             require("../../plugins/PluginManager").PluginManager.emitCustomEvent("prayer:activated", { player, prayerId });
             if (pd.hint !== -1) {
@@ -585,6 +603,7 @@ export class PrayerHandler {
             const upgrade = this.upgradeOf(player, prayerId);
             if (upgrade) player.getPacketSender().sendVarbit(upgrade.varbit, 0);
             if (audible) Sounds.sendSound(player, Sound.PRAYER_TURN_OFF);
+            player.notePrayerSwitched(prayerId, false);
             if (pd.hint !== -1) {
                 const hintId = this.getHeadHint(c);
                 player.getAppearance().setHeadHint(hintId);
@@ -668,16 +687,23 @@ export class PrayerHandler {
             return;
         }
 
+        const points = player.getSkillManager().getCurrentLevel(Skill.PRAYER);
+        if (points > 0) {
+            player.setPrayerRunOutDeferred(false);
+        }
+
         // A prayer activated this tick takes effect immediately (the
         // protection/boost applies right away) but isn't charged until the
         // following tick - this is what makes 1-tick prayer flicking free.
-        if (player.consumePrayerActivatedThisTick()) {
-            return;
-        }
+        const activatedThisTick = player.consumePrayerActivatedThisTick();
 
         // Recordings 1764, 1852, 4152: Prayer shows 0 on one tick and every prayer
-        // is switched off, with this message, on the next.
-        if (player.getSkillManager().getCurrentLevel(Skill.PRAYER) <= 0) {
+        // is switched off, with this message, on the next. After a Redemption heal the
+        // others first wait for the drain counter to fill (docs/prayer-drain.md). A prayer
+        // switched on this tick doesn't keep them on: points smited to 0 that tick still
+        // switch every prayer off, so a death that tick takes Protect Item and Retribution
+        // with them (Wiki: Smite 15365443, Changes, 12 January 2017).
+        if (points <= 0 && !player.isPrayerRunOutDeferred()) {
             // Raw3167: shutdown one tick after zero, with one depletion sound, not one off sound per prayer.
             if (player.getPrayerActive().some(Boolean)) {
                 PrayerHandler.deactivatePrayers(player, false);
@@ -685,6 +711,9 @@ export class PrayerHandler {
                 player.sendMessage(RUN_OUT_MESSAGE);
             }
             PrayerHandler.stopDrain(player);
+            return;
+        }
+        if (activatedThisTick) {
             return;
         }
 
@@ -720,8 +749,10 @@ export class PrayerHandler {
         // A modified rate is fractional (20.4) and sums with float error; the epsilon keeps 100 x 20.4 at 2,040.
         const drainTreshold = Math.floor(pointDrain / drainResistance + 1e-9);
         if (drainTreshold >= 1) {
-            const total = player.getSkillManager().getCurrentLevel(Skill.PRAYER) - drainTreshold;
-            player.getSkillManager().setCurrentLevel(Skill.PRAYER, total, true);
+            if (points > 0) {
+                player.getSkillManager().setCurrentLevel(Skill.PRAYER, Math.max(0, points - drainTreshold), true);
+            }
+            player.setPrayerRunOutDeferred(false);
             pointDrain -= drainTreshold * drainResistance;
             if (pointDrain < 0) {
                 pointDrain = 0;
@@ -733,6 +764,7 @@ export class PrayerHandler {
 
     private static stopDrain(player: Player) {
         player.setPrayerPointDrain(0);
+        player.setPrayerRunOutDeferred(false);
         player.setDrainingPrayer(false);
     }
 

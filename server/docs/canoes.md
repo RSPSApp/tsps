@@ -39,6 +39,15 @@ does not move the player away from their normal respawn or logout position.
   3199,3344. [RSProx 1723](https://rsprox.net/download/1723), revision 227: Edgeville arrival
   3128,3503. Their sinking canoes sit at 3197,3342 and 3127,3504; 1723 also shows another
   player's log sinking at Lumbridge, 3239,3240 (all rotation 1). Decode errors later in these older recordings do not affect the canoe sections.
+- Wilderness cave ride (issue [#7630](https://github.com/RSPSApp/tsps/issues/7630)), rsprox captures
+  local 1002252, 1002291 and 1002297, revision 242: five Ferox Enclave -> Edgeville Waka rides, all
+  the same scene. The copied map is 1832-1855, 4480-4511; the player rows at 1845,4492 facing
+  1844,4492, the camera moves to 1838,4492 (height 275) and looks at 1845,4492 (height 100), rates
+  100/100, and the paddle loop 2728 plays 10 times. With the rowing start: `canoeing_cave_scenery_1`
+  at 1842,4489; +1 `canoeing_cave_scenery_2` at 1846,4489; +2 scenery_1 at 1842,4483; +3 scenery_2 at
+  1846,4485; +5 `canoeing_cave_scenery_3` at 1846,4481. Each steps one tile north per tick until the
+  ride ends; none is deleted or respawned. The fade clears on +1, fades to black on +12, the player
+  is moved to the landing on +15 and the cutscene ends with the usual arrival on +21.
 - Current cache `osrs-241_2026-10-20`: `dump:loc` confirms every tree placement, `Gamevals`
   resolves all loc/varbit/animation/NPC identifiers, and `dump:widget 416`, `952`, `953` plus
   clientscripts 3093/3095/3103–3108/7886/7891 confirm native controls, level filtering and
@@ -69,8 +78,11 @@ The rowing scene uses the captured source map, camera, west-facing rowing animat
 captured scenery: four NPCs stepping north through the map one tile a tick, the three that reach
 y 4522 deleted on +7 and replaced further south (scenery_1 at 1821,4500 on +7, bullrush 1820,4501
 and leaf 1819,4505 on +10). Every ride in RSProx 4005 is the same 26-tick scene whatever the
-distance. The first Chop-down swing waits three ticks after the click lands, and the tree falls
-with sound 2734, as captured. The underground Wilderness tunnel transition is not reproduced,
-and the station walk-to-chop-tile live does before swinging is not reproduced either. The Wilderness confirmation uses the existing chatbox prompt with a
+distance. Trips that start or end at Ferox Enclave or the Wilderness pond play the cave scene
+instead (Evidence above). Only Ferox -> Edgeville is recorded; that trips into Ferox and to the pond
+use the cave too comes from the issue's live screenshot and report. Both scenes move the player to
+the landing on the arrival tick rather than a few ticks earlier under the black fade (river +25,
+cave +15), so the player sees no difference. The first Chop-down swing waits three ticks after the click lands, and the tree falls
+with sound 2734, as captured. The station walk-to-chop-tile live does before swinging is not reproduced. The Wilderness confirmation uses the existing chatbox prompt with a
 one-way warning; the captured native Wilderness warning interface was unavailable.
 Assistant right-click storage works; generated NPC teaching transcripts are not rewritten.

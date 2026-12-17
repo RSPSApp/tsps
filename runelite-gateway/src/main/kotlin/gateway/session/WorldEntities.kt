@@ -5,7 +5,7 @@ import gateway.down.MapRebuild
 import gateway.tsps.TspsPacket
 import gateway.tsps.TspsReader
 import net.rsprot.protocol.game.outgoing.info.worldentityinfo.WorldEntityAvatar
-import net.rsprot.protocol.game.outgoing.map.RebuildWorldEntityV4
+import net.rsprot.protocol.game.outgoing.map.RebuildWorldEntityV2
 
 /**
  * Boats: tsps's world entities, as rsprot world-entity avatars.
@@ -37,8 +37,8 @@ class WorldEntities(private val world: EntityWorld) {
 
         fun contains(x: Int, z: Int): Boolean = x - baseX in 0 until (sizeX shl 3) && z - baseZ in 0 until (sizeZ shl 3)
 
-        fun rebuild(): RebuildWorldEntityV4 =
-            RebuildWorldEntityV4(baseX, baseZ, sizeX, sizeZ) { x, z, level ->
+        fun rebuild(): RebuildWorldEntityV2 =
+            RebuildWorldEntityV2(baseX, baseZ, sizeX, sizeZ) { x, z, level ->
                 zones[(level * SCENE_ZONES + (x - zoneX + SCENE_CENTRE)) * SCENE_ZONES + (z - zoneZ + SCENE_CENTRE)]?.let(MapRebuild::zone)
             }
     }

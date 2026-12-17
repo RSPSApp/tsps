@@ -9,6 +9,7 @@ export const TELEPORTATION_ITEM = {
     "Inventory (perm)": "INVENTORY_NON_CONSUMABLE",
     "Inventory and Bank": "INVENTORY_AND_BANK",
     "Inventory and Bank (perm)": "INVENTORY_AND_BANK_NON_CONSUMABLE",
+    "Inventory (all) and Bank (perm)": "INVENTORY_ALL_AND_BANK_NON_CONSUMABLE",
     Unlocked: "UNLOCKED",
     "Unlocked (perm)": "UNLOCKED_NON_CONSUMABLE",
     All: "ALL",
@@ -16,17 +17,38 @@ export const TELEPORTATION_ITEM = {
 } as const;
 export type TeleportationItem = (typeof TELEPORTATION_ITEM)[keyof typeof TELEPORTATION_ITEM];
 
+/** RespawnPoint: where the player respawns (shown by name, as upstream's dropdown). */
+export const RESPAWN_POINT = {
+    Lumbridge: "LUMBRIDGE",
+    Falador: "FALADOR",
+    Camelot: "CAMELOT",
+    Edgeville: "EDGEVILLE",
+    Prifddinas: "PRIFDDINAS",
+    "Ferox Enclave": "FEROX_ENCLAVE",
+    "Kourend Castle": "KOUREND_CASTLE",
+    "Civitas illa Fortis": "CIVITAS_ILLA_FORTIS",
+} as const;
+export type RespawnPoint = (typeof RESPAWN_POINT)[keyof typeof RESPAWN_POINT];
+
 export const TILE_COUNTER = { Disabled: "DISABLED", Travelled: "TRAVELLED", Remaining: "REMAINING" } as const;
 export type TileCounter = (typeof TILE_COUNTER)[keyof typeof TILE_COUNTER];
 
-/** TileStyle: the styles this port draws (upstream's sprite, tracer and turn-marker styles are not ported). */
-export const TILE_STYLE = { Tiles: "TILES", Lines: "LINES" } as const;
+/** TileStyle: how the path is drawn on game tiles (upstream TileStyle.java). */
+export const TILE_STYLE = {
+    Tiles: "TILES",
+    Lines: "LINES",
+    "Arrow line": "ARROW_LINE",
+    "Turn markers": "TURN_MARKERS",
+    Tracer: "TRACER",
+    "Sprite markers": "SPRITE_MARKERS",
+} as const;
 export type TileStyle = (typeof TILE_STYLE)[keyof typeof TILE_STYLE];
 
 /**
- * Shortest Path 1.22.5's config (group "shortestpath"): ShortestPathConfig's display, colour and
+ * Shortest Path 1.23.1's config (group "shortestpath"): ShortestPathConfig's display, colour and
  * debug items, and the routing settings upstream keeps in its sidebar panel (settings/ConfigKey,
- * config-items.tsv), with the same keys, names, descriptions and defaults. Colours are ARGB.
+ * config-items.tsv), with the same keys, descriptions and defaults (with `useTeleportationItems`
+ * labelled "Teleportation Items Mode" to disambiguate it from `teleportationItemsEnabled`). Colours are ARGB.
  */
 export const ShortestPathConfig = ConfigGroup(
     CONFIG_GROUP,
@@ -137,12 +159,26 @@ export const ShortestPathConfig = ConfigGroup(
             default: true,
         }),
         useTeleportationItems: ConfigItem({
-            name: "Use Teleportation Items",
-            description: "Whether to include teleportation items from the player's inventory and equipment. Options labelled (perm) only use permanent non-charge items. The All options do not check skill, quest or item requirements.",
+            name: "Teleportation Items Mode",
+            description: "Which teleportation items and tablets to use. (perm) options skip consumables, such as tablets. Inventory (all) and Bank (perm) allows carried consumables, but banked permanent items only. The All options do not check skill, quest or item requirements.",
             position: 16,
             section: "sectionSettings",
             enum: TELEPORTATION_ITEM,
             default: "INVENTORY_NON_CONSUMABLE" as TeleportationItem,
+        }),
+        teleportationItemsEnabled: ConfigItem({
+            name: "Use Teleportation Items",
+            description: "Whether to include teleportation items in the path. Which items count is set by Teleportation Items Mode in the plugin settings.",
+            position: 16.1,
+            section: "sectionSettings",
+            default: true,
+        }),
+        useTeleportationTablets: ConfigItem({
+            name: "Use Teleportation Tablets",
+            description: "Whether to include teleport tablets in the path. Which tablets count is set by Teleportation Items Mode in the plugin settings. Tablets are consumable, so (perm) options exclude them.",
+            position: 16.2,
+            section: "sectionSettings",
+            default: true,
         }),
         useTeleportationLevers: ConfigItem({
             name: "Use Teleportation Levers",
@@ -186,12 +222,13 @@ export const ShortestPathConfig = ConfigGroup(
             section: "sectionSettings",
             default: true,
         }),
-        respawnPrifddinas: ConfigItem({
-            name: "Prifddinas Respawn Point",
-            description: "Enable if your respawn point is Prifddinas. The game does not expose the Prifddinas respawn to the client, so the plugin cannot detect it automatically",
+        respawnPoint: ConfigItem({
+            name: "Respawn Point",
+            description: "Your respawn point. Updates when you change it in game",
             position: 23,
             section: "sectionSettings",
-            default: false,
+            enum: RESPAWN_POINT,
+            default: "LUMBRIDGE" as RespawnPoint,
         }),
         unlockCanoeAxe: ConfigItem({
             name: "Axe Stored At A Canoe Station",
@@ -214,17 +251,10 @@ export const ShortestPathConfig = ConfigGroup(
             section: "sectionSettings",
             default: false,
         }),
-        unlockMorUlRek: ConfigItem({
-            name: "Mor Ul Rek Inner City Unlocked",
-            description: "Enable after showing a fire cape to a TzHaar-Ket guard to permanently unlock the inner city. The plugin cannot currently detect this unlock automatically. Once enabled, you do not need to carry a fire cape to use the hot vent doors",
-            position: 27,
-            section: "sectionSettings",
-            default: false,
-        }),
         unlockBalloonLogBasket: ConfigItem({
             name: "Balloon Log Basket Stocked",
             description: "Enable if you have stored logs in the balloon transport baskets. The game does not expose the stored logs to the client, so the plugin cannot detect them automatically. Enabling this declares the unlock without verification",
-            position: 28,
+            position: 27,
             section: "sectionSettings",
             default: false,
         }),
@@ -274,36 +304,28 @@ export const ShortestPathConfig = ConfigGroup(
             section: "sectionSettings",
             default: true,
         }),
-        showTileCounter: ConfigItem({
-            name: "Show Tile Counter",
-            description: "Whether to display the number of tiles travelled, number of tiles remaining or disable counting",
-            position: 35,
-            section: "sectionSettings",
-            enum: TILE_COUNTER,
-            default: "DISABLED" as TileCounter,
-        }),
-        tileCounterStep: ConfigItem({
-            name: "Tile Counter Step",
-            description: "The number of tiles between the displayed tile counter numbers",
-            position: 36,
-            section: "sectionSettings",
-            range: { min: 0 },
-            default: 1,
-        }),
         calculationCutoff: ConfigItem({
             name: "Calculation Cutoff",
             description: "The cutoff threshold in number of ticks (0.6 seconds) of no progress being made towards the path target before the calculation will be stopped",
             position: 37,
             section: "sectionSettings",
-            range: { min: 0 },
+            range: { min: 1, max: 30 },
             default: 5,
         }),
-        showTransportInfo: ConfigItem({
-            name: "Show Transport Info",
-            description: "Whether to display transport destination hint info, e.g. which chat option and text to click",
+        highlightBankPickupItems: ConfigItem({
+            name: "Highlight Bank Pickup Items",
+            description: "Highlight items in the bank that need to be picked up for the current path",
             position: 38,
             section: "sectionSettings",
             default: true,
+        }),
+        costBankVisit: ConfigItem({
+            name: "Bank Visit Threshold",
+            description: "How many extra tiles fetching a teleport item from your bank must save to be preferred over options already at hand (0 treats banking as free)",
+            position: 38.5,
+            section: "sectionSettings",
+            range: { min: 0, max: 10000 },
+            default: 0,
         }),
         collisionAwareBlockedTargets: ConfigItem({
             name: "Collision-Aware Blocked Targets",
@@ -496,34 +518,85 @@ export const ShortestPathConfig = ConfigGroup(
             range: { min: 0 },
             default: 0,
         }),
-            drawMap: ConfigItem({
+        drawMap: ConfigItem({
             name: "Draw Path On World Map",
-            description: "Whether the path should be drawn on the world map",
+            description: "Draw the path on the world map",
             position: 178,
             section: "sectionDisplay",
             default: true,
         }),
         drawMinimap: ConfigItem({
             name: "Draw Path On Minimap",
-            description: "Whether the path should be drawn on the minimap",
+            description: "Draw the path on the minimap",
             position: 179,
             section: "sectionDisplay",
             default: true,
         }),
         drawTiles: ConfigItem({
             name: "Draw Path On Tiles",
-            description: "Whether the path should be drawn on the game tiles",
+            description: "Draw the path on the game tiles",
             position: 180,
             section: "sectionDisplay",
             default: true,
         }),
         pathStyle: ConfigItem({
             name: "Path Style",
-            description: "Whether to display the path as tiles, a segmented line, or a line with direction arrows",
+            description: "Draw the path as tiles, a segmented line, or a line with direction arrows",
             position: 181,
             section: "sectionDisplay",
             enum: TILE_STYLE,
             default: "TILES" as TileStyle,
+        }),
+        showTeleportPulse: ConfigItem({
+            name: "Teleport Pulse",
+            description: "Pulse the tile when the next teleport on the path is due",
+            position: 182,
+            section: "sectionDisplay",
+            default: false,
+        }),
+        showTransportInfo: ConfigItem({
+            name: "Show Transport Info",
+            description: "Whether to display transport destination hint info, e.g. which chat option and text to click",
+            position: 191,
+            section: "sectionDisplay",
+            default: true,
+        }),
+        showBankPickupInfo: ConfigItem({
+            name: "Show Transport Hint At Pickup",
+            description: "Whether to also display the transport hint on the bank tile alongside the bank pick-up label",
+            position: 191.5,
+            section: "sectionDisplay",
+            default: false,
+        }),
+        highlightSpellbookSpells: ConfigItem({
+            name: "Highlight Spellbook Spells",
+            description: "Highlight spells in the spellbook that need to be cast for the current path step",
+            position: 192,
+            section: "sectionDisplay",
+            default: true,
+        }),
+        highlightInventoryItems: ConfigItem({
+            name: "Highlight Inventory Items",
+            description: "Highlight items in the inventory and equipment that need to be used for the current path step",
+            position: 193,
+            section: "sectionDisplay",
+            default: true,
+        }),
+        showTileCounter: ConfigItem({
+            name: "Show Tile Counter",
+            description: "Whether to display the number of tiles travelled, number of tiles remaining or disable counting",
+            position: 194,
+            section: "sectionDisplay",
+            enum: TILE_COUNTER,
+            default: "DISABLED" as TileCounter,
+        }),
+        tileCounterStep: ConfigItem({
+            name: "Tile Counter Step",
+            description: "The number of tiles between the displayed tile counter numbers",
+            position: 195,
+            section: "sectionDisplay",
+            range: { min: 0 },
+            default: 1,
         }),
         colourPath: ConfigItem({
             name: "Path",
@@ -572,12 +645,29 @@ export const ShortestPathConfig = ConfigGroup(
         }),
         colourText: ConfigItem({
             name: "Text",
-            description: "Colour of the text of the tile counter and fairy ring codes",
+            description: "Text colour for the tile counter and fairy ring codes",
             position: 189,
             section: "sectionColours",
             color: true,
             alpha: true,
             default: 0xffffffff,
+        }),
+        colourTeleportPulse: ConfigItem({
+            name: "Teleport Pulse",
+            description: "Pulsing teleport highlight colour",
+            position: 190,
+            section: "sectionColours",
+            color: true,
+            default: 0xffffaa00,
+        }),
+        colourBankPickupHighlight: ConfigItem({
+            name: "Bank Pickup Highlight",
+            description: "Highlight colour for bank items needed on the current path",
+            position: 200,
+            section: "sectionColours",
+            color: true,
+            alpha: true,
+            default: 0xff00ffff,
         }),
         drawTransports: ConfigItem({
             name: "Draw Transports",

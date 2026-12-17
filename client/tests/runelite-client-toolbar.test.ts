@@ -14,6 +14,7 @@ import { ClientToolbar } from "@runelite/client/ui/ClientToolbar";
 import { NavigationButton } from "@runelite/client/ui/NavigationButton";
 import { PluginListPanel } from "@runelite/client/ui/plugin/PluginListPanel";
 import { GroundItemsPlugin } from "../game/plugins/grounditems/GroundItemsPlugin";
+import { ChatPastePlugin } from "../game/plugins/chatpaste/ChatPastePlugin";
 import { MenuSwapperPlugin } from "../game/plugins/menuswapper/MenuSwapperPlugin";
 import { NotesPlugin } from "../game/plugins/notes/NotesPlugin";
 import { SidebarPanel } from "../game/sidebar/SidebarPanel";
@@ -94,6 +95,7 @@ async function main(): Promise<void> {
         ConfigPlugin,
         NotesPlugin,
         MenuSwapperPlugin,
+        ChatPastePlugin,
         GroundItemsPlugin,
     ]);
     await settle();
@@ -103,9 +105,13 @@ async function main(): Promise<void> {
         ["Configuration", "Notes"],
         "Notes is on by default and Menu Entry Swapper off, as RuneLite",
     );
+    // Menu Entry Swapper has no button, as in RuneLite: its settings are behind its cog.
     await pluginManager.setPluginEnabled(MenuSwapperPlugin, true);
-    assert.deepEqual(tooltips(), ["Configuration", "Menu Entry Swapper", "Notes"]);
+    assert.deepEqual(tooltips(), ["Configuration", "Notes"]);
     await pluginManager.setPluginEnabled(MenuSwapperPlugin, false);
+    await pluginManager.setPluginEnabled(NotesPlugin, false);
+    assert.deepEqual(tooltips(), ["Configuration"]);
+    await pluginManager.setPluginEnabled(NotesPlugin, true);
     assert.deepEqual(tooltips(), ["Configuration", "Notes"]);
 
     // The hub: the client's own row first, listed plugins with a switch, a cog only with settings.
@@ -115,7 +121,8 @@ async function main(): Promise<void> {
     assert.ok(hub.indexOf("RSPS.app") < hub.indexOf("Ground Items"), "client settings row first");
     assert.ok(!hub.includes(">Configuration<"), "the hidden Configuration plugin isn't listed");
     assert.ok(hub.includes('aria-label="Ground Items settings"'), "a cog where there are settings");
-    assert.ok(!hub.includes('aria-label="Menu Entry Swapper settings"'), "no cog without settings");
+    assert.ok(hub.includes('aria-label="Menu Entry Swapper settings"'), "Menu Entry Swapper's settings are behind its cog");
+    assert.ok(!hub.includes('aria-label="Chat Paste settings"'), "no cog without settings");
     assert.ok(hub.includes('aria-checked="false" aria-label="Enable Menu Entry Swapper"'));
     assert.ok(hub.includes('aria-checked="true" aria-label="Disable Notes"'));
     // RuneLite's rows: the description only in the tooltip, a pin star, image cog and switch.

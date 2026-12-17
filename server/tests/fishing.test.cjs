@@ -88,7 +88,8 @@ test("fishing spots, catch chances and the catch cascade follow OSRS", async () 
       getEquipment: () => ({ contains: (id) => equipment.includes(id) }),
       getLocation: () => at,
       sendMessage: (message) => messages.push(message),
-      getPacketSender: () => ({ sendTypedMessage: (type, message) => messages.push(message), sendSoundEffect() {} }),
+      getAttribute(key) { return (this.attributes ??= new Map()).get(key); }, setAttribute(key, value) { (this.attributes ??= new Map()).set(key, value); },
+      getPacketSender: () => ({ sendConfig() {}, sendTypedMessage: (type, message) => messages.push(message), sendSoundEffect() {} }),
     };
   }
 
@@ -128,6 +129,17 @@ test("fishing spots, catch chances and the catch cascade follow OSRS", async () 
   assert.deepEqual(rollCatch(player({ fishing: 50 }), TOOLS.HARPOON, () => 0.99), []);
   const rolls = [0.99, 0];
   assert.deepEqual(rollCatch(player({ fishing: 50 }), TOOLS.HARPOON, () => rolls.shift()), [FISH.TUNA]);
+  // A miss a relic turns into a catch (Barbarian Gathering's second chance) lands one of the fish the player can
+  // land, evenly (Wiki: Module:Echo skill success xp chart, standard + echo / count), never always the top one.
+  const { rescuedCatch } = Fishing;
+  assert.deepEqual(rescuedCatch(player({ fishing: 77 }), TOOLS.HARPOON, () => 0), [FISH.SWORDFISH]);
+  assert.deepEqual(rescuedCatch(player({ fishing: 77 }), TOOLS.HARPOON, () => 0.99), [FISH.TUNA]);
+  assert.deepEqual(rescuedCatch(player({ fishing: 40 }), TOOLS.HARPOON, () => 0), [FISH.TUNA], "swordfish need 50");
+  let seed = 7;
+  const lcg = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  let rescuedTuna = 0;
+  for (let i = 0; i < 20000; i++) if (rescuedCatch(player({ fishing: 77 }), TOOLS.HARPOON, lcg)[0] === FISH.TUNA) rescuedTuna++;
+  assert.ok(Math.abs(rescuedTuna / 20000 - 0.5) < 0.02, `rescued tuna share ${rescuedTuna / 20000}`);
 
   // Big net: every roll stands alone, so one cast can land the junk, two mackerel, cod and bass.
   const junk = [FISH.LEATHER_BOOTS, FISH.SEAWEED, FISH.LEATHER_GLOVES, FISH.OYSTER, FISH.CASKET];
@@ -214,7 +226,8 @@ test("the infernal harpoon cooks a third of its catch, runs on 5,000 charges and
       }),
       getLocation: () => null,
       sendMessage: (message) => messages.push(message),
-      getPacketSender: () => ({ sendTypedMessage: (type, message) => messages.push(message), sendSoundEffect() {} }),
+      getAttribute(key) { return (this.attributes ??= new Map()).get(key); }, setAttribute(key, value) { (this.attributes ??= new Map()).set(key, value); },
+      getPacketSender: () => ({ sendConfig() {}, sendTypedMessage: (type, message) => messages.push(message), sendSoundEffect() {} }),
     };
   }
 
@@ -555,7 +568,8 @@ test("minnow fishing: Wiki catch rates, rotating spots, flying fish and Kylie's 
       }),
       getEquipment: () => ({ getItems: () => new Array(14).fill(null), contains: () => false }),
       getLocation: () => new Location(...Platform.PLATFORM_LANDING),
-      getPacketSender: () => ({ sendInterfaceRemoval() {}, sendEnterAmountPrompt: (text) => { p.promptText = text; }, sendTypedMessage: (type, message) => p.messages.push(message), sendSoundEffect() {} }),
+      getAttribute(key) { return (this.attributes ??= new Map()).get(key); }, setAttribute(key, value) { (this.attributes ??= new Map()).set(key, value); },
+      getPacketSender: () => ({ sendConfig() {}, sendInterfaceRemoval() {}, sendEnterAmountPrompt: (text) => { p.promptText = text; }, sendTypedMessage: (type, message) => p.messages.push(message), sendSoundEffect() {} }),
       setEnteredAmountAction: (action) => { p.prompt = action; },
       sendMessage: (message) => p.messages.push(message),
     };
@@ -659,7 +673,8 @@ async function fishingLoop({ emitCustomEvent = TAUGHT_BAREHAND } = {}) {
       getLocation: () => p.at,
       performAnimation: (animation) => p.animations.push(animation.getId()),
       sendMessage: (message) => p.messages.push(message),
-      getPacketSender: () => ({ sendTypedMessage: (type, message) => p.messages.push(message), sendSoundEffect() {} }),
+      getAttribute(key) { return (this.attributes ??= new Map()).get(key); }, setAttribute(key, value) { (this.attributes ??= new Map()).set(key, value); },
+      getPacketSender: () => ({ sendConfig() {}, sendTypedMessage: (type, message) => p.messages.push(message), sendSoundEffect() {} }),
       getDialogueManager: () => ({ startDialogues: (chain) => p.statements.push(chain) }),
       getEquipment: () => ({ contains: () => false, getItems: () => new Array(14).fill(null) }),
       getSkillManager: () => ({
@@ -671,6 +686,14 @@ async function fishingLoop({ emitCustomEvent = TAUGHT_BAREHAND } = {}) {
         contains: (id) => slots.some((item) => item?.getId() === id && item.getAmount() > 0),
         getAmount: (id) => slots.filter((item) => item?.getId() === id).reduce((sum, item) => sum + item.getAmount(), 0),
         getFreeSlots: () => slots.filter((item) => !item).length,
+        getAddableAmount(item) {
+          const id = item.getId();
+          const amount = item.getAmount();
+          const held = stackable(id) && slots.find((entry) => entry?.getId() === id);
+          const free = slots.filter((entry) => !entry).length;
+          if (held) return Math.min(amount, 0x7fffffff - held.getAmount());
+          return stackable(id) ? (free > 0 ? amount : 0) : Math.min(amount, free);
+        },
         isFull: () => slots.every(Boolean),
         full() {},
         refreshItems() {},
@@ -721,6 +744,46 @@ async function withRandom(value, body) {
     Math.random = random;
   }
 }
+
+test("a reward modifier can add one fish without duplicating a trophy or the catch event", async () => {
+  let catches = 0;
+  const { core, Fishing, fisher, amount } = await fishingLoop({ emitCustomEvent(name, request) {
+    if (name === "skills:action-experience") request.multiplier *= 1.1;
+    if (name === "skills:bonus-item") request.chance = 0.08;
+    if (name === "fishing:success") catches++;
+  } });
+  const { ItemIdentifiers: I, NpcIdentifiers: N } = core;
+  const { FISH, TOOLS, landCatch } = Fishing;
+  const ordinary = fisher(), trophy = fisher();
+  const landShark = (player) => landCatch(player, TOOLS.SHARK_HARPOON, {}, [FISH.SHARK], N.FISHING_SPOT_20);
+  await withRandom(0.02, () => landShark(ordinary));
+  assert.equal(amount(ordinary, I.RAW_SHARK), 2);
+  assert.equal(ordinary.xp, FISH.SHARK.experience * 1.1);
+  await withRandom(0.0001, () => landShark(trophy));
+  assert.equal(amount(trophy, I.BIG_SHARK), 1);
+  assert.equal(amount(trophy, I.RAW_SHARK), 0);
+  assert.equal(catches, 2);
+});
+
+test("fishing publishes a substitute tool's cast and loop sequences", async () => {
+  const { core, fisher, spot, start, ticks } = await fishingLoop({
+    emitCustomEvent(name, request) {
+      if (name !== "fishing:tool") return;
+      request.variant = { ...request.variants[0], baitless: true, animationId: 6703, loopAnimationId: 6704 };
+    },
+  });
+  const { ItemIdentifiers: I, NpcIdentifiers: N } = core;
+  const pool = spot(N.ROD_FISHING_SPOT_10, 7);
+  const barehanded = fisher();
+  const withRod = fisher({ items: [[I.FLY_FISHING_ROD], [I.FEATHER, 10]] });
+  await withRandom(0.02, async () => {
+    start(barehanded, pool, "Lure");
+    start(withRod, pool, "Lure");
+    ticks(4);
+    assert.deepEqual(barehanded.animations, [6703, 6704]);
+    assert.deepEqual(withRod.animations, [622, 623]);
+  });
+});
 
 test("fishing spots roll on the Wiki's tick lengths after the captured first roll", async () => {
   const { core, Fishing, fisher, amount, spot, start, ticks } = await fishingLoop();
@@ -1043,6 +1106,23 @@ test("karambwan vessels fish every 4 ticks and every attempt uses the karambwanj
   assert.equal(Fishing.rollInterval(Fishing.TOOLS.KARAMBWAN_VESSEL), 4);
   assert.equal(Fishing.catchChance(99, FISH.KARAMBWAN), 161 / 256);
   assert.equal(Fishing.catchChance(65, FISH.KARAMBWAN), 107 / 256);
+});
+
+test("a miss a relic rescues lands any fish the player can land, not always the top one", async () => {
+  // Barbarian Gathering's second chance ("fishing:attempt"): every miss rescued. With every roll at 0.99 each
+  // attempt misses both charts, and the even pick lands the second fish, tuna; the old best-fish rescue gave swordfish.
+  const { core, fisher, amount, spot, start, ticks } = await fishingLoop({ emitCustomEvent(name, request) {
+    TAUGHT_BAREHAND(name, request);
+    if (name === "fishing:attempt") request.success = true;
+  } });
+  const { ItemIdentifiers: I, NpcIdentifiers: N } = core;
+  await withRandom(0.99, async () => {
+    const p = fisher({ level: 77, items: [[I.HARPOON]] });
+    start(p, spot(N.FISHING_SPOT_10, 61), "Harpoon");
+    ticks(20);
+    assert.ok(amount(p, I.RAW_TUNA) > 0, "rescued misses land tuna");
+    assert.equal(amount(p, I.RAW_SWORDFISH), 0, "not the top fish every time");
+  });
 });
 
 test("barehand shark plays the cache start, ready and shark-finish sequences", async () => {

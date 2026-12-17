@@ -1,0 +1,231 @@
+{
+ "_comment": "Keldagrim tasks, hand-kept from the Wiki: Keldagrim tasks (revid 15392311) for the givers' themes, rates and amounts and every item's XP and coins (per item), and the givers' transcripts for the variant and option names. themes.<theme>.minutes: base + each per item, or from-to at random (wacky). skills: the XP reward's skills (Tati's pickaxe theme gives the item's XP in both). condition: the hand-in transcript's condition for the theme. xp 0: no XP option. plural/phrase: the item's words in the transcript's [item] (ours where the transcripts give no example). givers.<name>.themes: [theme, weight, fewest, most]; offers: theme -> offer variant; accept/decline/giveUp: the offer's and the reminder's option texts; reroute: an option whose transcript jump lost its target, played as another variant's option.",
+ "themes": {
+  "ores": {
+   "minutes": { "base": 10, "each": 1 }, "skills": ["MINING"], "condition": "Ore item request:",
+   "items": [
+    { "name": "Clay", "id": 434, "xp": 0, "coins": [142, 163], "plural": "pieces of clay" },
+    { "name": "Copper ore", "id": 436, "xp": 0, "coins": [142, 163], "plural": "pieces of copper ore" },
+    { "name": "Tin ore", "id": 438, "xp": 0, "coins": [142, 163], "plural": "pieces of tin ore" },
+    { "name": "Iron ore", "id": 440, "xp": 50, "coins": [142, 163], "plural": "pieces of iron ore" },
+    { "name": "Mithril ore", "id": 447, "xp": 100, "coins": [243, 243], "plural": "pieces of mithril ore" },
+    { "name": "Coal", "id": 453, "xp": 100, "coins": [142, 163], "plural": "pieces of coal" },
+    { "name": "Silver ore", "id": 442, "xp": 75, "coins": [142, 163], "plural": "pieces of silver ore" },
+    { "name": "Gold ore", "id": 444, "xp": 100, "coins": [225, 225], "plural": "pieces of gold ore" }
+   ]
+  },
+  "bars": {
+   "minutes": { "base": 15, "each": 1 }, "skills": ["SMITHING"], "condition": "Bar item request:",
+   "items": [
+    { "name": "Bronze bar", "id": 2349, "xp": 100, "coins": [142, 163], "plural": "bars of bronze" },
+    { "name": "Iron bar", "id": 2351, "xp": 100, "coins": [142, 163], "plural": "bars of iron" },
+    { "name": "Steel bar", "id": 2353, "xp": 100, "coins": [150, 150], "plural": "bars of steel" },
+    { "name": "Mithril bar", "id": 2359, "xp": 150, "coins": [450, 450], "plural": "bars of mithril" },
+    { "name": "Silver bar", "id": 2355, "xp": 125, "coins": [225, 225], "plural": "bars of silver" },
+    { "name": "Gold bar", "id": 2357, "xp": 150, "coins": [450, 450], "plural": "bars of gold" }
+   ]
+  },
+  "armour": {
+   "minutes": { "base": 0, "each": 5 }, "skills": ["DEFENCE"], "condition": "Armour item request:",
+   "items": [
+    { "name": "Leather vambraces", "id": 1063, "xp": 100, "coins": [142, 163], "plural": "leather vambraces" },
+    { "name": "Bronze platebody", "id": 1117, "xp": 100, "coins": [240, 240], "plural": "bronze platebodies" },
+    { "name": "Iron med helm", "id": 1137, "xp": 100, "coins": [142, 163], "plural": "iron med helms" },
+    { "name": "Iron chainbody", "id": 1101, "xp": 100, "coins": [315, 315], "plural": "iron chainbodies" },
+    { "name": "Iron boots", "id": 4121, "xp": 100, "coins": [142, 163], "plural": "iron boots" },
+    { "name": "Iron sq shield", "id": 1175, "xp": 100, "coins": [252, 252], "plural": "iron sq shields" },
+    { "name": "Steel full helm", "id": 1157, "xp": 100, "coins": [825, 825], "plural": "steel full helms" },
+    { "name": "Steel platebody", "id": 1119, "xp": 100, "coins": [3000, 3000], "plural": "steel platebodies" },
+    { "name": "Steel platelegs", "id": 1069, "xp": 100, "coins": [1500, 1500], "plural": "steel platelegs" },
+    { "name": "Steel studs", "id": 2370, "xp": 100, "coins": [225, 225], "plural": "steel studs" },
+    { "name": "Steel kiteshield", "id": 1193, "xp": 100, "coins": [1275, 1275], "plural": "steel kiteshields" }
+   ]
+  },
+  "weapons": {
+   "minutes": { "base": 0, "each": 5 }, "skills": ["ATTACK"], "condition": "Weapon item request:",
+   "items": [
+    { "name": "Iron mace", "id": 1420, "xp": 100, "coins": [142, 163], "plural": "iron maces" },
+    { "name": "Iron axe", "id": 1349, "xp": 100, "coins": [142, 163], "plural": "iron axes" },
+    { "name": "Iron pickaxe", "id": 1267, "xp": 100, "coins": [210, 210], "plural": "iron pickaxes" },
+    { "name": "Iron battleaxe", "id": 1363, "xp": 100, "coins": [273, 273], "plural": "iron battleaxes" },
+    { "name": "Iron longsword", "id": 1293, "xp": 100, "coins": [210, 210], "plural": "iron longswords" },
+    { "name": "Steel dagger", "id": 1207, "xp": 100, "coins": [187, 187], "plural": "steel daggers" },
+    { "name": "Steel mace", "id": 1424, "xp": 100, "coins": [337, 337], "plural": "steel maces" },
+    { "name": "Steel axe", "id": 1353, "xp": 100, "coins": [300, 300], "plural": "steel axes" },
+    { "name": "Steel shortsword", "id": 1281, "xp": 100, "coins": [487, 487], "plural": "steel shortswords" },
+    { "name": "Steel spear", "id": 1241, "xp": 100, "coins": [487, 487], "plural": "steel spears" },
+    { "name": "Steel halberd", "id": 3194, "xp": 100, "coins": [1500, 1500], "plural": "steel halberds" },
+    { "name": "Black halberd", "id": 3196, "xp": 150, "coins": [2880, 2880], "plural": "black halberds" },
+    { "name": "Mithril dagger", "id": 1209, "xp": 150, "coins": [487, 487], "plural": "mithril daggers" }
+   ]
+  },
+  "pickaxe": {
+   "minutes": { "base": 0, "each": 5 }, "skills": ["ATTACK", "MINING"], "condition": "Pickaxe request:",
+   "items": [
+    { "name": "Iron pickaxe", "id": 1267, "xp": 100, "coins": [210, 210], "plural": "iron pickaxes" }
+   ]
+  },
+  "clothing": {
+   "minutes": { "base": 0, "each": 5 }, "skills": ["CRAFTING"], "condition": "Crafting item request:",
+   "items": [
+    { "name": "Needle", "id": 1733, "xp": 75, "coins": [142, 163], "plural": "needles" },
+    { "name": "Thread", "id": 1734, "xp": 75, "coins": [142, 163], "plural": "thread" },
+    { "name": "Wool", "id": 1737, "xp": 75, "coins": [142, 163], "plural": "pieces of wool" },
+    { "name": "Ball of wool", "id": 1759, "xp": 75, "coins": [142, 163], "plural": "balls of wool" }
+   ]
+  },
+  "general": {
+   "minutes": { "base": 5, "each": 3 }, "skills": ["CRAFTING"], "condition": "General item request:",
+   "items": [
+    { "name": "Rope", "id": 954, "xp": 100, "coins": [142, 163], "plural": "ropes" },
+    { "name": "Bowl", "id": 1923, "xp": 100, "coins": [142, 163], "plural": "bowls" },
+    { "name": "Pot", "id": 1931, "xp": 100, "coins": [142, 163], "plural": "pots" },
+    { "name": "Pie dish", "id": 2313, "xp": 100, "coins": [142, 163], "plural": "pie dishes" },
+    { "name": "Empty oil lamp", "id": 4525, "xp": 100, "coins": [142, 163], "plural": "empty oil lamps" },
+    { "name": "Knife", "id": 946, "xp": 100, "coins": [142, 163], "plural": "knives" },
+    { "name": "Bronze arrow", "id": 882, "xp": 100, "coins": [142, 163], "plural": "bronze arrows" },
+    { "name": "Pestle and mortar", "id": 233, "xp": 100, "coins": [142, 163], "plural": "pestles and mortars" },
+    { "name": "Shears", "id": 1735, "xp": 100, "coins": [142, 163], "plural": "pairs of shears" },
+    { "name": "Gold necklace", "id": 1654, "xp": 100, "coins": [675, 675], "plural": "gold necklaces" }
+   ]
+  },
+  "wacky": {
+   "minutes": { "from": 15, "to": 20 }, "skills": [], "condition": null,
+   "items": [
+    { "name": "Amulet mould", "id": 1595, "xp": 0, "phrase": "an amulet mould" },
+    { "name": "Anchovy pizza", "id": 2297, "xp": 0, "phrase": "an anchovy pizza" },
+    { "name": "Ashes", "id": 592, "xp": 0, "phrase": "some ashes" },
+    { "name": "Banana", "id": 1963, "xp": 0, "phrase": "a banana" },
+    { "name": "Bat bones", "id": 530, "xp": 0, "phrase": "some bat bones" },
+    { "name": "Broken glass", "id": 1469, "xp": 0, "phrase": "some broken glass" },
+    { "name": "Brown toy horsey", "id": 2520, "xp": 0, "phrase": "a brown toy horsey" },
+    { "name": "Burnt chicken", "id": 2144, "xp": 0, "phrase": "a burnt chicken" },
+    { "name": "Cabbage", "id": 1965, "xp": 0, "phrase": "a cabbage" },
+    { "name": "Right eye patch", "id": 1025, "xp": 0, "phrase": "a right eye patch" },
+    { "name": "Fake beard", "id": 4593, "xp": 0, "phrase": "a fake beard" },
+    { "name": "Flyer", "id": 956, "xp": 0, "phrase": "a flyer" },
+    { "name": "King worm", "id": 2162, "xp": 0, "phrase": "a king worm" },
+    { "name": "Pink skirt", "id": 1013, "xp": 0, "phrase": "a pink skirt" },
+    { "name": "Potato", "id": 1942, "xp": 0, "phrase": "a potato" },
+    { "name": "Potion", "id": 195, "xp": 0, "phrase": "a potion" },
+    { "name": "Red cape", "id": 1007, "xp": 0, "phrase": "a red cape" },
+    { "name": "Steel dart", "id": 808, "xp": 0, "phrase": "a steel dart" },
+    { "name": "Spinning plate", "id": 4613, "xp": 0, "phrase": "a spinning plate" },
+    { "name": "Studded chaps", "id": 1097, "xp": 0, "phrase": "some studded chaps" },
+    { "name": "Swamp tar", "id": 1939, "xp": 0, "phrase": "some swamp tar" },
+    { "name": "Ugthanki dung", "id": 4601, "xp": 0, "phrase": "some ugthanki dung" },
+    { "name": "Vampyre dust", "id": 3325, "xp": 0, "phrase": "some vampyre dust" },
+    { "name": "White apron", "id": 1005, "xp": 0, "phrase": "a white apron" }
+   ]
+  }
+ },
+ "givers": {
+  "Agmundi": {
+   "weight": 4,
+   "themes": [["clothing", 12, 2, 4], ["ores", 3, 2, 3], ["bars", 1, 2, 3]],
+   "offers": {
+    "clothing": "keldagrim-tasks-getting-a-crafting-item-request",
+    "ores": "keldagrim-tasks-getting-a-bar-or-ore-item-request",
+    "bars": "keldagrim-tasks-getting-a-bar-or-ore-item-request"
+   },
+   "before": "keldagrim-tasks-talking-to-her-before-acquiring-the-item-request",
+   "failed": "keldagrim-tasks-talking-to-her-after-failing-to-bring-the-request-in-time",
+   "handIn": "keldagrim-tasks-bringing-her-the-item-request",
+   "accept": ["What do you need help with?"],
+   "decline": ["I'm incredibly busy, yes."],
+   "giveUp": ["I've had enough of this lousy job!"]
+  },
+  "Gunslik": {
+   "weight": 4,
+   "themes": [["general", 27, 3, 5], ["wacky", 9, 1, 1], ["bars", 3, 2, 3], ["ores", 1, 2, 3]],
+   "wackyCoins": [950, 1099],
+   "offers": {
+    "wacky": "keldagrim-tasks-getting-a-wacky-item-request",
+    "general": "keldagrim-tasks-getting-any-other-item-request",
+    "bars": "keldagrim-tasks-getting-any-other-item-request",
+    "ores": "keldagrim-tasks-getting-any-other-item-request"
+   },
+   "before": "keldagrim-tasks-talking-to-him-before-acquiring-the-item-request",
+   "failed": "keldagrim-tasks-talking-to-him-after-failing-to-bring-the-request-in-time",
+   "handIn": "keldagrim-tasks-bringing-him-the-item-request",
+   "accept": ["Sounds interesting, what can I do for you?"],
+   "decline": ["I'm not interested, no."],
+   "giveUp": ["I don't know and I don't care. I quit!"]
+  },
+  "Hervi": {
+   "weight": 4,
+   "themes": [["ores", 3, 3, 5], ["bars", 1, 3, 5]],
+   "offers": {
+    "ores": "keldagrim-tasks-getting-an-item-request",
+    "bars": "keldagrim-tasks-getting-an-item-request"
+   },
+   "before": "keldagrim-tasks-talking-to-him-before-acquiring-the-item-request",
+   "failed": "keldagrim-tasks-talking-to-him-after-failing-to-bring-the-request-in-time",
+   "handIn": "keldagrim-tasks-handing-in-the-item-request",
+   "accept": ["Yes, I love quests!"],
+   "decline": ["No, quests are dull and boring."],
+   "giveUp": ["Not anytime soon. Or at all."]
+  },
+  "Santiri": {
+   "weight": 4,
+   "themes": [["weapons", 12, 3, 5], ["ores", 3, 3, 5], ["bars", 1, 3, 5]],
+   "offers": {
+    "weapons": "keldagrim-tasks-getting-a-weapon-item-request",
+    "ores": "keldagrim-tasks-getting-a-bar-or-ore-item-request",
+    "bars": "keldagrim-tasks-getting-a-bar-or-ore-item-request"
+   },
+   "before": "keldagrim-tasks-talking-to-him-before-acquiring-the-item-request",
+   "failed": "keldagrim-tasks-talking-to-him-after-failing-to-bring-the-request-in-time",
+   "handIn": "keldagrim-tasks-bringing-him-the-item-request",
+   "accept": ["What's the task?"],
+   "decline": ["Sorry, I'm a little busy."],
+   "giveUp": ["No, I've given up on that."]
+  },
+  "Saro": {
+   "weight": 4,
+   "themes": [["armour", 12, 3, 5], ["ores", 3, 3, 6], ["bars", 1, 3, 6]],
+   "offers": {
+    "armour": "keldagrim-tasks-getting-an-armour-item-request",
+    "ores": "keldagrim-tasks-getting-a-bar-or-ore-item-request",
+    "bars": "keldagrim-tasks-getting-a-bar-or-ore-item-request"
+   },
+   "before": "keldagrim-tasks-talking-to-him-before-acquiring-the-item-request",
+   "failed": "keldagrim-tasks-talking-to-him-after-failing-to-bring-the-request-in-time",
+   "handIn": "keldagrim-tasks-bringing-him-the-item-request",
+   "accept": ["What do you need me to do?", "What's the task?"],
+   "decline": ["I don't have time for that, no.", "Sorry, I'm a little busy."],
+   "giveUp": ["I don't want to look for them anymore."],
+   "reroute": {
+    "Sorry, I'm a little busy.": { "variant": "keldagrim-tasks-getting-an-armour-item-request", "option": "I don't have time for that, no." }
+   }
+  },
+  "Tati": {
+   "weight": 4,
+   "themes": [["ores", 6, 2, 3], ["bars", 3, 2, 3], ["pickaxe", 1, 3, 5]],
+   "offers": {
+    "ores": "keldagrim-tasks-getting-a-metal-bar-or-ore-item-request",
+    "bars": "keldagrim-tasks-getting-a-metal-bar-or-ore-item-request",
+    "pickaxe": "keldagrim-tasks-getting-a-pickaxe-request"
+   },
+   "before": "keldagrim-tasks-talking-to-him-before-acquiring-the-item-request",
+   "failed": "keldagrim-tasks-talking-to-him-after-failing-to-bring-the-request-in-time",
+   "handIn": "keldagrim-tasks-bringing-him-the-item-request",
+   "accept": ["What's it about?"],
+   "decline": ["I don't work for rude people."],
+   "giveUp": ["I've had enough of this wild goose chase."]
+  },
+  "Rowdy dwarf": {
+   "weight": 1,
+   "themes": [["wacky", 1, 1, 1]],
+   "wackyCoins": [1000, 1099],
+   "offers": { "wacky": "keldagrim-tasks-getting-an-item-request" },
+   "before": "keldagrim-tasks-talking-to-him-before-acquiring-the-item-request",
+   "failed": "keldagrim-tasks-talking-to-him-after-failing-to-bring-the-request-in-time",
+   "handIn": "keldagrim-tasks-bringing-him-the-item-request",
+   "payLine": "Ooo, that'sh great! Let me get your reward... here, some coins for you.",
+   "accept": ["What can I do for you then?"],
+   "decline": ["Stay away from me!"],
+   "giveUp": ["No, and I can't be bothered anymore."]
+  }
+ }
+}

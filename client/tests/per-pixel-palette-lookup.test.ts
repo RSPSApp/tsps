@@ -20,6 +20,37 @@ const red = (hsl: number) => HSL_RGB_MAP[hsl] >> 16;
 assert.deepEqual([red(20), red(60), red(100)], [60, 146, 212]);
 assert.equal(Math.round((red(20) + red(100)) / 2), 136, "RGB interpolation is 10 darker at the middle");
 
+// Resolve the helper's parameter precision in the expanded shader, not the location or spelling
+// of the fix: an explicit highp parameter also works. GLSL ES fragment ints default to mediump.
+function shader(file: string): string {
+    return read(file).replace(/^#include "([^"]+)";?/gm,
+        (_, include) => shader(path.posix.join(path.posix.dirname(file), include)));
+}
+function hslParameterMaximum(source: string): number {
+    const clean = source.replace(/\/\*[^]*?\*\/|\/\/[^\n]*/g, "");
+    const parameter = /\bhslToRgb\(\s*(?:(?:const|in)\s+)*(?:(lowp|mediump|highp)\s+)?int\s+hsl\b/.exec(clean);
+    assert.ok(parameter, "the actual packed-HSL conversion parameter exists");
+    const defaults = [...clean.slice(0, parameter.index).matchAll(/\bprecision\s+(lowp|mediump|highp)\s+int\s*;/g)];
+    const precision = (parameter[1] ?? defaults.at(-1)?.[1] ?? "mediump") as "lowp" | "mediump" | "highp";
+    return { lowp: 255, mediump: 32767, highp: 2147483647 }[precision]!;
+}
+const packedMask = /int hsl = int\(\(v1 >> 15u\) & (0x[\da-f]+)u\)/i.exec(read("render/shaders/includes/vertex.glsl"));
+assert.ok(packedMask, "use the production vertex decoder's packed colour domain");
+const maximumPackedHsl = Number(packedMask[1]);
+assert.equal(maximumPackedHsl, 65535);
+assert.ok((HSL_RGB_MAP[41664] & 255) > (HSL_RGB_MAP[41664] >>> 16), "blue is in the upper signed-16-bit half");
+for (const file of ["render/shaders/main.frag.glsl", "render/shaders/player.frag.glsl"]) {
+    const maximum = hslParameterMaximum(shader(file));
+    assert.ok(maximum >= maximumPackedHsl,
+        `${file}: hslToRgb parameter guarantees only ${maximum}, but the vertex decoder supplies ${maximumPackedHsl}`);
+}
+// Qualifier/default precedence controls: widening after the function is too late, and an
+// explicit parameter can either widen a medium default or narrow a high default.
+const explicitHighp = read("render/shaders/includes/hsl-to-rgb.glsl").replace(/\bint hsl\b/, "highp int hsl");
+assert.ok(hslParameterMaximum(explicitHighp) >= maximumPackedHsl);
+assert.ok(hslParameterMaximum("vec3 hslToRgb(int hsl) {} precision highp int;") < maximumPackedHsl);
+assert.ok(hslParameterMaximum("precision highp int; vec3 hslToRgb(mediump int hsl) {}") < maximumPackedHsl);
+
 // Every vertex shader that feeds the scene fragment shaders passes the HSL screen-linearly
 // (times w, with w beside it: GLSL ES 3.00 has no noperspective).
 for (const file of [

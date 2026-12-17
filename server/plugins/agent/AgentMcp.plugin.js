@@ -49,8 +49,18 @@ function normalPlayer(event) {
   pluginApi.emitCustomEvent("account:refresh-chat-icons", { player: event.player });
 }
 
+// Sent to every MCP client: what to tell the person about watching and steering a player.
+const INSTRUCTIONS = [
+  "Drives players in a running tsps server with no client: everything works headless, so never start a game client for the person.",
+  "The person can watch a player live, and steer it, from their own game client (they run it themselves: `yarn start`, then the worktree's client URL). Tell them so whenever you drive a player:",
+  "- A player you create with `login`: give them its username and password. One login per account: to let them log in, `logout` it first, then keep driving the same name (no `login` again); the tools act on their connection.",
+  "- An existing player (theirs, already online): give just the username, and never call `login`/`logout` for it.",
+  "- Their own clicks interrupt yours; the camera is theirs. Without logging out they can only watch read-only, from the host panel's Bots section (Watch).",
+  "Bots: a script is one player's brain (it runs the same on new bots and on existing players); a plan says which scripts run on how many players. `bot_plan` does everything with plans: get, save, update, delete, preview, deploy (on new bots, or a solo plan on one player), stop, stop_all and triggers. A run takes the plan's own trigger unless told otherwise: with one, bots come when it fires (optionally asking the waiting player first). Every script has a solo plan `<script>_solo` (one bot), the only kind that runs on a player; plans, not scripts, have categories. When bots come is the plan's trigger, never the script's, and never a content plugin's.",
+].join("\n");
+
 function buildMcpServer(core) {
-  const server = new McpServer({ name: "tsps-agent", version: "1.0.0" });
+  const server = new McpServer({ name: "tsps-agent", version: "1.0.0" }, { instructions: INSTRUCTIONS });
   const ctx = createContext(core, server);
   require("./mcp/Session.AgentMcp")(ctx);
   require("./mcp/World.AgentMcp")(ctx);
@@ -76,6 +86,7 @@ function buildMcpServer(core) {
   require("./mcp/Load.AgentMcp")(ctx);
   require("./mcp/Perf.AgentMcp")(ctx);
   require("./mcp/Vision.AgentMcp")(ctx);
+  require("./mcp/Sdk.AgentMcp")(ctx, { emit: (name, payload) => pluginApi.emitCustomEvent(name, payload) });
   return server;
 }
 

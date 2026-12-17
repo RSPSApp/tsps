@@ -59,9 +59,19 @@ function option(player, bit, text) {
 
 // ---------------------------------------------------------------- arriving
 
-/** The Gravestones plugin asks whether the office takes a first grave's owner. */
+/** Whether a plugin answers that this player skips the tutorial (`deaths-office:skip-tutorial` { player, skip }). */
+function skipsTutorial(player) {
+  const request = { player, skip: false };
+  Common.api().emitCustomEvent("deaths-office:skip-tutorial", request);
+  return request.skip === true;
+}
+
+/**
+ * The Gravestones plugin asks whether the office takes a first grave's owner. One a plugin skips (such as
+ * a scripted bot) dies as a player who has met Death already: its grave, its respawn point.
+ */
 function firstGrave(request) {
-  if (request.accepted || Common.state(request.player).ironman === "ultimate") return;
+  if (request.accepted || Common.state(request.player).ironman === "ultimate" || skipsTutorial(request.player)) return;
   request.accepted = true;
   arriving.add(request.player);
 }

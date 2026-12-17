@@ -8,8 +8,8 @@ const createGhorrock = require("./Ghorrock.DesertTreasureII");
 module.exports = function registerSucellusPrison(api) {
   const { ItemIdentifiers: I, NpcIdentifiers: N } = api.core;
   const ghorrock = createGhorrock(api);
-  const { later, sound, fadeOut, fadeIn, fadeMove, objectbox, doubleObjectbox, mesbox, confirm, openLock, passGate } = ghorrock;
-  const { startTranscript } = require("../QuestRuntime");
+  const { later, sound, fadeOut, fadeIn, fadeMove, objectbox, doubleObjectbox, mesbox, confirm, openLock, passGate, showOpenChest } = ghorrock;
+  const { startTranscript, openLongScroll } = require("../QuestRuntime");
   const PAGE = "Desert Treasure II - The Fallen Empire";
   const AREA = "desert-treasure-ii:sucellus-area";
   const PROGRESS = "desert-treasure-ii:sucellus-prison-progress";
@@ -37,6 +37,14 @@ module.exports = function registerSucellusPrison(api) {
   const ASSASSIN_FROZEN_SCENE = 12413;
   const ASSASSIN_IDS = [N.ASSASSIN_7, N.ASSASSIN_8, ASSASSIN_FROZEN_SCENE];
   const SQUEEZE = { start: 2489, land: 2490, anim: 2595 };
+  // The prison's fades run from and back to its 200 tint, not the usual 255 (1703, 9096-10228).
+  const PRISON_FADE_OPACITY = 200, FADE_CYCLES = 50;
+  const CLUE_MODAL_SCRIPT = 2524;
+  const CLUE_INTERFACES = { codeConverter: 826, strangeSlider: 827, requisitionNote: 840, gridNote: 841 };
+  const WARNING_LETTER_TEXT = "Caeso,<br><br>If you're reading this, you've no doubt already seen the horrifying truth for yourself. The Duke thinks he's destined to restore the empire, at the small cost of all our lives! You need to get out, as soon as you can. I left a key for you in the chest in this room. To unlock it, simply look to that which gives light. Once you have the key, head for the storeroom in administration. From there, you're on your own. Good luck.";
+  const LIBRARY_NOTE_TEXT = "Have you visited the library recently? I find most of the books there to not be worth looking at, but I hear they've recently added some of Duke Quirinius' work. Be sure to take a look when you're next up there, but when you do, I'd recommend taking careful note of each book's location. Oh, and remember: Various people emerged near us.";
+  // The Assassin's exit after the gear chest: ticks from the departure box (1703, 9793 -> 9796, 9797).
+  const ASSASSIN_EXIT = { leave: 3, fadeIn: 4 };
   const SAFE_ROOMS = [
     [2900, 2912, 6439, 6450], // enclosed north-west room containing the Emerald chests
     [2957, 2971, 6413, 6421], // the seven-bed room, west of its eastern gate
@@ -162,7 +170,13 @@ module.exports = function registerSucellusPrison(api) {
       player.moveTo(areaLocation(area, ...crevice.to));
       player.performAnimation?.(new api.core.Animation(SQUEEZE.anim));
       sound(player, SQUEEZE.land);
-    });
+    }, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
+  }
+
+  /** "Squeeze through the crevice?" (Yes./No.) at the cleared blockage. */
+  function confirmBlockageSqueeze(player, area) {
+    confirm(player, "Squeeze through the crevice?", () => squeeze(player, area,
+      { to: [2966, 6428, 2], ticks: 2, text: "You squeeze through the crevice..." }));
   }
 
   function pickPadlock(player, event) {
@@ -189,9 +203,10 @@ module.exports = function registerSucellusPrison(api) {
 
   /**
    * The key chests (1703): sounds 2419 x2 and 52, then the key's objectbox with sound 51. The key and
-   * the step are given together, so a logout before the box can't lose the key; only the box waits.
+   * the step are given together, so a logout before the box can't lose the key; only the box waits,
+   * with the chest shown open (Ghorrock showOpenChest).
    */
-  function openCodeChest(player, chest) {
+  function openCodeChest(player, chest, object) {
     if (!roomForKey(player, chest)) return;
     openLock(player, chest.key, () => {
       if (state(player) !== chest.from || !roomForKey(player, chest)) return;
@@ -199,6 +214,7 @@ module.exports = function registerSucellusPrison(api) {
       player.getInventory().adds(KEYS[chest.key], 1);
       setState(player, chest.to);
       later(player, 1, () => {
+        showOpenChest(object, player.getAttribute(AREA));
         sound(player, 51, 45);
         objectbox(player, KEYS[chest.key], `You unlock the chest and find ${chest.article} ${chest.key} key inside.`);
         if (chest.key === "ruby") spawnAssassin(player, player.getAttribute(AREA));
@@ -371,16 +387,18 @@ module.exports = function registerSucellusPrison(api) {
     const { player, stepId, npcId } = event;
     const area = player?.getAttribute(AREA);
     if (!player?.getAttribute(ESCAPED) || !atArea(player, area) || !ASSASSIN_IDS.includes(npcId)) return false;
-    // "The assassin collects his sword and departs.": a mesbox, then a fade and 52 (1703, 191925-191987).
+    // "The assassin collects his sword and departs." (1703, 191925-191987, ticks 9793-9797): the
+    // mesbox opens without its continue as the fade starts; the Assassin goes and 52 is set three
+    // ticks in; the fade lifts a tick later and the box is sent again with its continue.
     if (stepId === "FyTltG" && state(player) === 50) {
-      event.box = { statement: true };
-      event.after = () => {
-        fadeMove(player, 2, () => {
-          removeOwnedNpc(area, player.getAttribute(ASSASSIN));
-          player.setAttribute(ASSASSIN, null);
-          advance(player, 50, 52);
-        });
-      };
+      event.box = { statement: true, holdTicks: ASSASSIN_EXIT.fadeIn };
+      fadeOut(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
+      later(player, ASSASSIN_EXIT.leave, () => {
+        removeOwnedNpc(area, player.getAttribute(ASSASSIN));
+        player.setAttribute(ASSASSIN, null);
+        advance(player, 50, 52);
+      });
+      later(player, ASSASSIN_EXIT.fadeIn, () => fadeIn(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY));
       return true;
     }
     if (stepId === "IME-83" && state(player) === 56) {
@@ -481,8 +499,8 @@ module.exports = function registerSucellusPrison(api) {
     if (chest && progress === chest.from && !has(player, KEYS[chest.key])) {
       event.handled = true;
       if (chest.note) {
-        api.sendMultiChatboxPrompt(player, chest.note, "Attempt to open the chest.", () => openCodeChest(player, chest), "Do nothing.", () => {});
-      } else openCodeChest(player, chest);
+        api.sendMultiChatboxPrompt(player, chest.note, "Attempt to open the chest.", () => openCodeChest(player, chest, event.object), "Do nothing.", () => {});
+      } else openCodeChest(player, chest, event.object);
       return true;
     }
 
@@ -543,19 +561,20 @@ module.exports = function registerSucellusPrison(api) {
       }
     }
 
-    // Multiloc 49517: Unblock until 15178 is set, then Enter (1703, 185536-185722).
+    // Multiloc 49517: Unblock until 15178 is set, then Enter (1703, 185536-185722). Continuing the
+    // unblock's mesbox goes straight to the squeeze prompt (1703, 9483 -> 9486).
     if (onTile("blockage") && option === "unblock" && progress >= 30 && !player.getAttribute(CREVICE_CLEARED)) {
       event.handled = true;
       player.setAttribute(CREVICE_CLEARED, true);
       player.getPacketSender().sendVarbit(BLOCKAGE_VARBIT, 1);
       sound(player, 1470);
-      mesbox(player, "You remove the ice blocking the crevice, opening the way to the<br>other side.");
+      mesbox(player, "You remove the ice blocking the crevice, opening the way to the<br>other side.",
+        () => confirmBlockageSqueeze(player, area));
       return true;
     }
     if (onTile("blockage") && option === "enter" && player.getAttribute(CREVICE_CLEARED)) {
       event.handled = true;
-      confirm(player, "Squeeze through the crevice?", () => squeeze(player, area,
-        { to: [2966, 6428, 2], ticks: 2, text: "You squeeze through the crevice..." }));
+      confirmBlockageSqueeze(player, area);
       return true;
     }
 
@@ -571,6 +590,7 @@ module.exports = function registerSucellusPrison(api) {
       sound(player, 52, 10);
       player.getPacketSender().sendVarbit(GEAR_VARBIT, 1);
       setState(player, 50);
+      showOpenChest(event.object, area);
       sound(player, 51, 45);
       sound(player, 2582);
       mesbox(player, "You find your items in the chest.");
@@ -601,12 +621,17 @@ module.exports = function registerSucellusPrison(api) {
     }
   }
 
-  /** Stairs 49100: a fade, and 3039,6417 in the asylum three ticks later with 60 (1703, 205773-205781). */
+  /**
+   * Stairs 49100: a fade from the prison's 200, 3039,6417 in the asylum three ticks later with 60,
+   * and the fade lifting to the asylum's 255 two ticks after that (1703, 205747-205857, 10228-10233).
+   */
   function climbToAsylum(player, area) {
-    fadeMove(player, 3, () => {
+    fadeOut(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
+    later(player, 3, () => {
       player.moveTo(areaLocation(area, 3039, 6417, 0));
       advance(player, 58, 60);
     });
+    later(player, 5, () => fadeIn(player));
   }
 
   function handlePrisonStairs(request) {
@@ -635,7 +660,7 @@ module.exports = function registerSucellusPrison(api) {
     fadeMove(player, 2, () => {
       setState(player, 54);
       startDefence(player, area);
-    });
+    }, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
   }
 
   function startDefence(player, area) {
@@ -709,7 +734,7 @@ module.exports = function registerSucellusPrison(api) {
     // The Assassin freezes Jhallan (12355, projectile 368), and the player is left beside him (1703, 203731-204086).
     defence.ending = true;
     const at = jhallan?.getLocation?.();
-    fadeOut(player);
+    fadeOut(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
     later(player, 2, () => {
       endDefence(player, area);
       const frozen = spawnJhallan(area, player, N.JHALLAN_5, ...DEFENCE_TILE);
@@ -719,7 +744,7 @@ module.exports = function registerSucellusPrison(api) {
       player.getCombat?.()?.reset?.();
       player.moveTo(areaLocation(area, 2978, 6370, 2));
       spawnAssassin(player, area);
-      fadeIn(player);
+      fadeIn(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
     });
     return true;
   }
@@ -763,23 +788,35 @@ module.exports = function registerSucellusPrison(api) {
     startTranscript(api, event.player, event.npcId, PAGE, "duke-sucellus-of-the-sixth-legion-getting-ambushed-by-jhallan");
     return true;
   }
-  function readClue(event, itemId, bit, message) {
+  /**
+   * The clues, as the cache and the Wiki have them: the two letters are long scrolls (625) with the
+   * Wiki transcripts (Transcript:Warning letter, Transcript:Library note), as 1703 shows the
+   * prisoner's letter; the rest open their own cache interfaces (morse_code_converter 826,
+   * ghorrock_requisition_note 840, ghorrock_square_cipher 841, sliding_cipher 827), each
+   * self-contained.
+   */
+  function readClue(event, itemId, bit, show) {
     if (!event.player?.getAttribute(ESCAPED) || !has(event.player, itemId)) return false;
     event.handled = true;
     event.player.setAttribute(CLUES_READ, (Number(event.player.getAttribute(CLUES_READ)) || 0) | bit);
-    event.player.sendMessage(message);
+    show(event.player);
     return true;
   }
-  function readWarningLetter(event) { return readClue(event, I.WARNING_LETTER, 1, "The warning letter compares the candle holders with the strokes on the banners above them. Use those counts to work out the chest code."); }
-  function readRequisitionNote(event) { return readClue(event, I.REQUISITION_NOTE, 2, "The request names point to the word VIAL. The identifier column and grid note locate its chest and reveal the letters to enter."); }
-  function readGridNote(event) { return readClue(event, I.GRID_NOTE, 16, "The grid note locates the vial chest in the administration room."); }
-  function readCodeConverter(event) { return readClue(event, I.CODE_CONVERTER, 4, "The converter deciphers the coded letters along the purple arrow route. Follow the arrows between the beds and use the seven chest names to work out the final sequence."); }
-  function readLibraryNote(event) { return readClue(event, I.LIBRARY_NOTE, 8, "The note asks you to find books written by Duke Quirinius and quotes: 'Various people emerged near us.' The first letter of each word may be useful."); }
+  function openClueInterface(player, group) {
+    const sender = player.getPacketSender();
+    sender.sendInterfaceScript(CLUE_MODAL_SCRIPT, [-1, -1]);
+    sender.sendInterface(group);
+  }
+  function readWarningLetter(event) { return readClue(event, I.WARNING_LETTER, 1, (player) => openLongScroll(player, "", [WARNING_LETTER_TEXT])); }
+  function readRequisitionNote(event) { return readClue(event, I.REQUISITION_NOTE, 2, (player) => openClueInterface(player, CLUE_INTERFACES.requisitionNote)); }
+  function readGridNote(event) { return readClue(event, I.GRID_NOTE, 16, (player) => openClueInterface(player, CLUE_INTERFACES.gridNote)); }
+  function readCodeConverter(event) { return readClue(event, I.CODE_CONVERTER, 4, (player) => openClueInterface(player, CLUE_INTERFACES.codeConverter)); }
+  function readLibraryNote(event) { return readClue(event, I.LIBRARY_NOTE, 8, (player) => openLongScroll(player, "", [LIBRARY_NOTE_TEXT])); }
   function inspectStrangeSlider(event) {
     if (!event.player?.getAttribute(ESCAPED) || !has(event.player, I.STRANGE_SLIDER)) return false;
     event.handled = true;
     event.player.setAttribute(SLIDER_INSPECTED, true);
-    event.player.sendMessage("You align the slider: place I below, evenly between H and L.");
+    openClueInterface(event.player, CLUE_INTERFACES.strangeSlider);
     return true;
   }
   function handleJournal(event) {

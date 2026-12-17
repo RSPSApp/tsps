@@ -19,6 +19,8 @@ const original = {
 };
 let shield = false;
 let prayer = false;
+// What the stubbed rollAccuracy answers: true when the dragon's Magic attack roll beats the player's
+// Magic defence roll (the player then takes the full burn), false when the player wins the roll.
 let accurate = false;
 
 before(async () => {
@@ -75,20 +77,59 @@ function range(setup, options = {}) {
 }
 
 test("chromatic dragonfire max hits follow the Wiki damage table", () => {
-  assert.deepEqual(range({ accurate: false }), [0, 50], "unprotected, failed accuracy roll");
-  assert.deepEqual(range({ accurate: true }), [0, 30], "unprotected, won accuracy roll");
+  assert.deepEqual(range({ accurate: true }), [0, 50], "unprotected, the dragon wins the accuracy roll");
+  assert.deepEqual(range({ accurate: false }), [0, 30], "unprotected, the player wins the accuracy roll");
   assert.deepEqual(range({ shield: true }), [0, 5], "anti-dragon shield");
   assert.deepEqual(range({ prayer: true }), [0, 10], "Protect from Magic");
   assert.deepEqual(range({ shield: true, prayer: true }), [0, 5], "shield and Protect from Magic");
-  assert.deepEqual(range({ potion: Tier.ANTIFIRE, accurate: false }), [0, 35], "antifire, failed roll");
-  assert.deepEqual(range({ potion: Tier.ANTIFIRE, accurate: true }), [0, 15], "antifire, won roll");
+  assert.deepEqual(range({ potion: Tier.ANTIFIRE, accurate: true }), [0, 35], "antifire, the dragon wins the roll");
+  assert.deepEqual(range({ potion: Tier.ANTIFIRE, accurate: false }), [0, 15], "antifire, the player wins the roll");
   assert.deepEqual(range({ potion: Tier.SUPER_ANTIFIRE }), [0, 0], "super antifire");
   assert.deepEqual(range({ shield: true, potion: Tier.ANTIFIRE }), [0, 0], "shield and antifire");
   assert.deepEqual(range({ prayer: true, potion: Tier.ANTIFIRE }), [0, 0], "Protect from Magic and antifire");
 });
 
+// Wiki Dragonfire, Mechanics: "When the player wins the accuracy roll, the damage dealt is reduced". With the real
+// rolls a green dragon's Magic attack roll (4,928) beats a 99 Magic, 99 Defence player's Magic defence roll (6,784)
+// about 36% of the time and a level 1 player's (512) about 95% of the time, so the better defended player is burnt
+// far less often. The other tests stub the roll, which is how the two outcomes once ended up swapped.
+test("a high Magic defence resists the breath more often, with the real accuracy roll", () => {
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { NPC } = require("../dist/game/entity/impl/npc/NPC");
+  const { Skill } = require("../dist/game/model/Skill");
+  const dragon = new NPC(core.NpcIdentifiers.GREEN_DRAGON, new core.Location(3200, 3200, 0));
+  const fullBurnShare = (level) => {
+    const target = new Player(null);
+    for (const skill of [Skill.MAGIC, Skill.DEFENCE]) {
+      target.getSkillManager().setMaxLevels(skill, level, false);
+      target.getSkillManager().setCurrentLevel(skill, level, false);
+    }
+    let burnt = 0;
+    for (let breath = 0; breath < 2000; breath++) {
+      const { damage, messages } = Dragonfire.resolveChromaticDragonfireDamage(dragon, target, { maxHit: 50 });
+      if (messages[0].text === "You're horribly burnt by the dragon fire!") {
+        burnt++;
+      } else {
+        assert.equal(messages[0].text, "You manage to resist some of the dragon fire!");
+        assert.ok(damage <= 30, `a resisted breath hit ${damage}`);
+      }
+    }
+    return burnt / 2000;
+  };
+  ({ shield = false, prayer = false } = {});
+  AccuracyFormulasDpsCalc.rollAccuracy = original.rollAccuracy;
+  try {
+    const defended = fullBurnShare(99);
+    const undefended = fullBurnShare(1);
+    assert.ok(defended < 0.5, `99 Magic and Defence: burnt ${defended} of the time, expected about 0.36`);
+    assert.ok(undefended > 0.8, `level 1: burnt ${undefended} of the time, expected about 0.95`);
+  } finally {
+    AccuracyFormulasDpsCalc.rollAccuracy = () => accurate;
+  }
+});
+
 test("metallic dragonfire ignores Protect from Magic", () => {
-  assert.deepEqual(range({ prayer: true, accurate: false }, { prayerProtects: false }), [0, 50]);
+  assert.deepEqual(range({ prayer: true, accurate: true }, { prayerProtects: false }), [0, 50]);
   assert.deepEqual(range({ prayer: true, shield: true }, { prayerProtects: false }), [0, 5]);
 });
 
@@ -133,7 +174,7 @@ test("registered chromatic and metallic providers keep their custom prayer damag
       return pending;
     };
     assert.equal(breath(Chromatic).getTotalDamage(), 10, "chromatic prayer leaves its 0-10 table, not a second prayer cut");
-    accurate = false;
+    accurate = true;
     assert.equal(breath(Metallic).getTotalDamage(), 50, "metallic ignores prayer and keeps its custom 0-50 breath");
   } finally {
     core.DamageFormulas.sourceHitBounds = originalBounds;
@@ -156,7 +197,7 @@ test("the Scrambled! red dragon breathes for at most 10, an ordinary red dragon 
   const originalRandomInclusive = core.Misc.randomInclusive;
   core.DamageFormulas.sourceHitBounds = () => ({ minimum: 0, maximum: 0 });
   core.Misc.randomInclusive = (_min, max) => max;
-  ({ shield = false, prayer = false, accurate = false } = {});
+  ({ shield = false, prayer = false, accurate = true } = {});
   try {
     const victim = player();
     Object.assign(victim, {
@@ -187,7 +228,7 @@ test("the Scrambled! red dragon breathes for at most 10, an ordinary red dragon 
 });
 
 test("antifire is subtracted after the damage roll", () => {
-  ({ shield, prayer, accurate } = { shield: false, prayer: false, accurate: false });
+  ({ shield, prayer, accurate } = { shield: false, prayer: false, accurate: true });
   const target = player({ potion: Tier.ANTIFIRE });
   try {
     Math.random = () => 20 / 51; // rolls 20 of 0-50
@@ -253,15 +294,15 @@ function messagesFor(setup) {
 }
 
 test("each protection layer sends the captured message", () => {
-  assert.deepEqual(messagesFor({ accurate: true }), [{ text: "You manage to resist some of the dragon fire!", spam: false }]);
-  assert.deepEqual(messagesFor({ accurate: false }), [{ text: "You're horribly burnt by the dragon fire!", spam: false }]);
+  assert.deepEqual(messagesFor({ accurate: false }), [{ text: "You manage to resist some of the dragon fire!", spam: false }]);
+  assert.deepEqual(messagesFor({ accurate: true }), [{ text: "You're horribly burnt by the dragon fire!", spam: false }]);
   assert.deepEqual(messagesFor({ shield: true }), [{ text: "Your shield absorbs most of the dragon fire!", spam: true }]);
   assert.deepEqual(messagesFor({ prayer: true }), [{ text: "Your prayers resist some of the dragon fire!", spam: true }]);
   assert.deepEqual(messagesFor({ shield: true, potion: Tier.ANTIFIRE }), [
     { text: "Your shield absorbs most of the dragon fire!", spam: true },
     { text: "Your antifire potion helps to protect you from the dragon's breath!", spam: true },
   ]);
-  assert.deepEqual(messagesFor({ accurate: false, potion: Tier.ANTIFIRE }), [
+  assert.deepEqual(messagesFor({ accurate: true, potion: Tier.ANTIFIRE }), [
     { text: "You're horribly burnt by the dragon fire!", spam: false },
     { text: "Your antifire potion helps to protect you from the dragon's breath!", spam: true },
   ]);

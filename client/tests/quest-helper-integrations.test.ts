@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { EventBus } from "@runelite/client/eventbus/EventBus";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
+import { WorldMapPointManager } from "@runelite/client/ui/overlay/worldmap/WorldMapPointManager";
 import { PluginManager } from "@runelite/client/plugins/PluginManager";
 import { CLIENT_TOKEN } from "@runelite/client/plugins/PluginInjector";
 import { GameStateChanged, GameTick, PluginChanged, PluginMessage } from "@runelite/api/events";
@@ -42,7 +43,7 @@ async function main() {
             isEffectivelyHidden: () => false,
         },
     };
-    manager.getInjector().provide(CLIENT_TOKEN, client);
+    manager.getInjector().provide(CLIENT_TOKEN, client);manager.getInjector().provide(WorldMapPointManager,new WorldMapPointManager());
     manager.loadCorePlugins([QuestHelperPlugin]);
     const plugin = manager.getPlugin(QuestHelperPlugin)!;
     await manager.setPluginEnabled(QuestHelperPlugin, true);

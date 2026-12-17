@@ -7,7 +7,7 @@
  */
 const { asPlayer, weaponName } = require("./GearChecks.EquipmentEffects");
 
-let core;
+let core, emit;
 
 const STUN_TICKS = [
   ["oak blackjack", 1],
@@ -27,11 +27,16 @@ function stunOpponent({ attacker, target, hit }) {
   const ticks = player ? stunTicks(player) : 0;
   const damage = hit.getTotalDamage?.() ?? 0;
   if (!ticks || damage <= 0 || hit.getCombatType?.() !== core.CombatType.MELEE) return;
-  if (randomInt(damage) > randomInt(target.getHitpoints())) target.getCombat().delayAttack(ticks);
+  if (randomInt(damage) > randomInt(target.getHitpoints())) {
+    target.getCombat().delayAttack(ticks);
+    // A league's "Stun a monster" (rsprox 1757 t21614: the wolf's stunned_blackjack and the task on one tick).
+    if (target.isNpc?.()) emit?.("combat:blackjack-stun", { player, npc: target, ticks });
+  }
 }
 
 module.exports = function registerBlackjackEffects(api) {
   core = api.core;
+  emit = api.emitCustomEvent?.bind(api);
   api.onCombatHitResolved(stunOpponent);
 };
 

@@ -247,3 +247,49 @@ test("awakened: an orb at the gate, three poisons to wake 1,697 hitpoints, its o
   assert.deepEqual(done,['Duke Sucellus Sleeper']);
   h.Site.leave(h.p);
 });
+
+test("awakened: the orb stays in view on every tile it crosses, as captured",t=>{
+  // rsprox 3285: toa_het_orb (11708) crosses row 6451 by jump-less teleports, never a del/add
+  // until it leaves; a plain moveTo drops it from the player's NPCs every tick.
+  const h=H.harness(t),i=h.C.data.items;
+  let yes;
+  h.api.sendMultiChatboxPrompt=(player,question,first,accept)=>{yes=accept;};
+  h.api.onCustomEvent('quest:is-complete',e=>{e.complete=true;});
+  h.add(i.awakenerOrb);
+  h.interact({player:h.p,objectId:49138,location:{x:3039,y:6433,z:0},handled:false});
+  yes();
+  const s=h.C.sessionOf(h.p);
+  h.add(i.poison,3);h.move([3039,6451]);
+  for(let n=0;n<3;n++)h.Prep.feed({player:h.p,npc:s.boss});
+  h.step();
+  const fight=s.fight;
+  fight.nextAttack=Infinity;
+  require('../plugins/bosses/dukesucellus/Hazards.DukeSucellus').bile(fight);
+  s.boss.setHitpoints(500);
+  h.p.setHitpoints(99);
+  for(let n=0;n<4&&!fight.orb;n++)h.step();
+  assert.ok(fight.orb,'the orb crosses below 32%');
+  const {World}=require('../dist/game/World');
+  const npc=fight.orb.npc;
+  // The harness spawns without the world's NPC list (its own isRegistered); the view check
+  // needs the orb registered there for real.
+  delete npc.isRegistered;
+  assert.equal(World.getNpcs().add(npc),true);
+  t.after(()=>{if(World.getNpcs().get(npc.getIndex())===npc)World.getNpcs().remove(npc);});
+  npc.setNeedsPlacement(false);
+  World.updateLocalNpcs(h.p,[npc]);
+  assert.ok(h.p.getLocalNpcs().includes(npc),'in view as it appears');
+  let steps=0;
+  while(fight.orb&&fight.orb.npc===npc&&steps<12){
+    const from=npc.getLocation().clone();
+    h.p.setHitpoints(99);
+    h.step();
+    if(!fight.orb||npc.getLocation().equals(from))continue;
+    steps++;
+    World.updateLocalNpcs(h.p,[npc]);
+    assert.ok(h.p.getLocalNpcs().includes(npc),`still in view on step ${steps}`);
+    npc.resetUpdating();
+    npc.setNeedsPlacement(false);
+  }
+  assert.ok(steps>=5,`it crossed the row (${steps} steps)`);
+});

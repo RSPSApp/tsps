@@ -25,8 +25,10 @@ const Combination = require("./runecrafting/Combination.Runecrafting");
 const ElementalAmulets = require("./runecrafting/ElementalAmulets.Runecrafting");
 const Raiments = require("./runecrafting/Raiments.Runecrafting");
 const BloodEssence = require("./runecrafting/BloodEssence.Runecrafting");
+const Extracts = require("./runecrafting/Extracts.Runecrafting");
 const DarkEssence = require("./runecrafting/DarkEssence.Runecrafting");
 const BarkArmour = require("./runecrafting/BarkArmour.Runecrafting");
+const { actionExperience } = require("./SkillActions");
 let RUINS;
 /** The exit portal's sound (synth 200). */
 const EXIT_PORTAL_SOUND = 200;
@@ -250,6 +252,8 @@ function initialize(api) {
     // The ruins say "Blood Talisman" when it's held to them (rsprox captures 1636, 1840, 1850); the
     // altar's exit portal leads to (3559, 9780), beside the ruins under Mort'ton (rsprox capture 1636).
     [ItemIdentifiers.BLOOD_TALISMAN, { name: "Blood talisman", holdName: "Blood Talisman", runeId: ItemIdentifiers.BLOOD_RUNE, x: 1722, y: 3826, ruinX: 3559, ruinY: 9780, locateMessage: "The talisman doesn't seem to work. Maybe the ruins are deep underground." }],
+    // Wiki (Mysterious ruins, Wrath): the ruins are at (2445, 2824), south of the Myths' Guild.
+    [ItemIdentifiers.WRATH_TALISMAN, { name: "Wrath talisman", runeId: ItemIdentifiers.WRATH_RUNE, x: 2335, y: 4826, ruinX: 2445, ruinY: 2824 }],
   ]);
 
   // Ruins are unnamed base locs; the cache supplies their named variants and tiara varbits.
@@ -489,7 +493,7 @@ function craftOurania(player) {
   Sounds.sendSound(player, Sound.CRAFT_RUNES);
   spam(player, OURANIA_CRAFT_MESSAGE);
   if (diary) spam(player, OURANIA_DIARY_MESSAGE);
-  player.getSkillManager().addExperiences(Skill.RUNECRAFTING, xp);
+  player.getSkillManager().addExperiences(Skill.RUNECRAFTING, actionExperience(pluginApi, player, "RUNECRAFTING", null, xp));
   // The rift guardian rolls per essence at the altar's own base; each rune is reported for its colour.
   for (const [rune, { essence, runeAmount, essenceIds, bonus }] of crafted) {
     pluginApi.emitCustomEvent("runecrafting:success", {
@@ -606,8 +610,12 @@ function handleCraftRunes(event) {
   const essences = essenceIds.reduce((sum, essenceId) => sum + essenceCount(preview, essenceId), 0);
   // The active blood essence's extra blood runes, charged once the craft goes through.
   const blood = BloodEssence.roll(player, runeData.runeId, essences);
+  // Runic extracts, one an essence; they go before the runes are added, so a last one frees its slot.
+  const extracts = Extracts.plan(player, runeData.runeId, essences);
+  Extracts.take(preview, extracts);
   let bonus = Raiments.bonusRunes(player, essences * amountPerEssence) + blood.amount;
   const bonusRunes = bonus;
+  bonus += extracts.runes;
   for (const essenceId of essenceIds) {
     // Simulate each complete input stack in order: its freed slot can hold the runes.
     const count = essenceCount(preview, essenceId);
@@ -625,11 +633,14 @@ function handleCraftRunes(event) {
   }
 
   let craftedEssence = 0;
+  let ordinaryEssence = 0;
   const craftedEssenceIds = [];
+  if (plan.length > 0) Extracts.take(inventory, extracts, true);
   for (const { essenceId, count, output } of plan) {
     takeEssence(inventory, essenceId, count, true);
     inventory.addItem(output);
     craftedEssence += count;
+    if (essenceId === ItemIdentifiers.RUNE_ESSENCE || essenceId === ItemIdentifiers.PURE_ESSENCE) ordinaryEssence += count;
     craftedXp += count * (runeData.essenceXp?.[essenceId]
       ?? (essenceId === ItemIdentifiers.DAEYALT_ESSENCE ? runeData.xp * DAEYALT_XP_SCALE : runeData.xp));
     craftedEssenceIds.push(essenceId);
@@ -640,9 +651,8 @@ function handleCraftRunes(event) {
     player.performGraphic(CRAFT_RUNES_GRAPHIC);
     player.performAnimation(CRAFT_RUNES_ANIMATION);
     Sounds.sendSound(player, Sound.CRAFT_RUNES);
-    player
-      .getSkillManager()
-      .addExperiences(Skill.RUNECRAFTING, craftedXp);
+    const xp = actionExperience(pluginApi, player, "RUNECRAFTING", runeData.runeId, craftedXp);
+    player.getSkillManager().addExperiences(Skill.RUNECRAFTING, xp);
     // The rift guardian rolls per essence (Wiki).
     pluginApi.emitCustomEvent("runecrafting:success", {
       player,
@@ -651,13 +661,14 @@ function handleCraftRunes(event) {
       rolls: craftedEssence,
       runeId: runeData.runeId,
       amountPerEssence,
-      runeAmount: craftedEssence * amountPerEssence + bonusRunes,
+      runeAmount: craftedEssence * amountPerEssence + bonusRunes + extracts.runes,
       bonusRunes,
+      ordinaryEssence: player.__gotrTrip ? 0 : ordinaryEssence,
+      extractRunes: extracts.runes,
       source: "altar",
       altarId: event.objectId,
       objectId: event.objectId,
       essenceIds: craftedEssenceIds,
-      altarId: event.objectId,
     });
     reportDaeyalt(player, craftedEssenceIds);
     if (event.objectId === ObjectIdentifiers.BLOOD_ALTAR) player.setAttribute(KOUREND_BLOOD_CRAFTED_ATTRIBUTE, 1);
@@ -724,13 +735,47 @@ function locateDirection(player, ruinX, ruinY) {
   return [northSouth, eastWest].filter(Boolean).join("-");
 }
 
+/**
+ * Wiki (Elemental talisman, "Locate function"): it pulls towards whichever of the four elemental
+ * altars' ruins is nearest, and when more than one is nearest it cannot tell which. The Wiki does
+ * not say how distance is measured; this uses tile distance (the larger of the x and y gaps).
+ */
+function nearestElementalRuins(player) {
+  const here = player.getLocation();
+  let nearest = [];
+  let best = Infinity;
+  for (const ruins of RUINS) {
+    if (!ruins.elemental) continue;
+    const talisman = TALISMANS.get(ruins.talismanId);
+    const distance = Math.max(Math.abs(talisman.ruinX - here.getX()), Math.abs(talisman.ruinY - here.getY()));
+    if (distance < best) {
+      best = distance;
+      nearest = [talisman];
+    } else if (distance === best) {
+      nearest.push(talisman);
+    }
+  }
+  return nearest.length === 1 ? nearest[0] : null;
+}
+
 function handleTalismanLocate(event) {
-  const talisman = TALISMANS.get(event.itemId);
+  const player = event.player;
+  if (event.itemId === ItemIdentifiers.CATALYTIC_TALISMAN) {
+    // Wiki (Catalytic talisman); rsprox capture 1840, tick 10533.
+    player.sendMessage("Nothing interesting happens.");
+    return true;
+  }
+
+  const elemental = event.itemId === ItemIdentifiers.ELEMENTAL_TALISMAN;
+  const talisman = elemental ? nearestElementalRuins(player) : TALISMANS.get(event.itemId);
+  if (elemental && !talisman) {
+    player.sendMessage("You cannot tell which direction the Talisman is pulling...");
+    return true;
+  }
   if (!talisman) {
     return false;
   }
 
-  const player = event.player;
   if (talisman.locateMessage) {
     player.sendMessage(talisman.locateMessage);
     return true;
@@ -1046,6 +1091,12 @@ function abyssalBraceletProtects(player) {
   return true;
 }
 
+/** Worn Check: the charges in the item's name. Our wording: no recording or Wiki line. */
+function checkAbyssalBracelet({ player, itemId }) {
+  const charges = ABYSSAL_BRACELETS.length - ABYSSAL_BRACELETS.indexOf(itemId);
+  player.sendMessage(`Your abyssal bracelet has ${charges} ${charges === 1 ? "charge" : "charges"} left.`);
+}
+
 function teleportToAbyss(player, mage) {
   if (player.getAttribute(TRAVEL_ATTRIBUTE)) return;
   if (!hasCompletedEnterTheAbyss(player)) {
@@ -1275,6 +1326,9 @@ module.exports = {
     api.onPlayerDeath(cancelTravelOnDeath);
     api.onCustomEvent("equipment:changed", syncTiaraOptions);
     api.onCustomEvent("runecrafting:dark-altar-venerate", venerateDarkAltar);
+    for (const [index] of ABYSSAL_BRACELETS.entries()) {
+      api.onItemAction(`Abyssal bracelet(${ABYSSAL_BRACELETS.length - index})`, { Check: checkAbyssalBracelet });
+    }
     api.onItemOnObject(handleTalismanOnRuins, { noted: false });
     api.onItemOnObject(handleBindTiara, { noted: false });
     api.onItemOnObject(useDenseOnDarkAltar, { noted: false });
@@ -1290,6 +1344,7 @@ module.exports = {
     ElementalAmulets.attach(api);
     Raiments.attach(api);
     BloodEssence.attach(api);
+    Extracts.attach(api);
     DarkEssence.attach(api);
     BarkArmour.attach(api);
     api.onCustomEvent("runecrafting:altar-rune", answerAltarRune);
@@ -1297,6 +1352,8 @@ module.exports = {
     for (const talisman of TALISMANS.values()) {
       api.onItemAction(talisman.name, { Locate: handleTalismanLocate });
     }
+    api.onItemAction("Elemental talisman", { Locate: handleTalismanLocate });
+    api.onItemAction("Catalytic talisman", { Locate: handleTalismanLocate });
 
     for (const npcName of RUNE_ESSENCE_TELEPORT_NPCS) {
       api.onNpcInteraction(npcName, { Teleport: handleRuneEssenceTeleport });

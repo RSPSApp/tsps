@@ -246,7 +246,7 @@ function nativeLocLoaders() {
 
 test("Tree Gnome orbs: ordinary scene construction submits the completed variant's default sequence", () => {
     const { info, loader, vars } = nativeLocLoaders();
-    assert.equal(info.game, "oldschool"); assert.equal(info.revision, 242);
+    assert.equal(info.game, "oldschool"); assert.equal(info.revision, 243);
     const parent = loader.locTypeLoader.load(1293);
     assert.equal(parent.transformVarbit, 598); assert.equal(parent.seqId, 332);
     const setup = spiritTreeScene(loader, info);
@@ -272,7 +272,7 @@ test("Tree Gnome orbs: ordinary scene construction submits the completed variant
         const freshLogin = submitTreeScene(loader, vars, spiritTreeScene(loader, info), smooth);
         assert.equal(freshLogin.submitted[0].seqId, 333, "fresh completed login/map reload has the same selected sequence");
         assert.deepEqual(freshLogin.groups[0].anim.frames, after.groups[0].anim.frames);
-        assert.deepEqual(freshLogin.buffer.indices, after.buffer.indices);
+        assert.deepEqual(freshLogin.buffer.indices.toArray(), after.buffer.indices.toArray());
     }
     const completed = loader.locTypeLoader.load(26261);
     const moving = [0, 4].map(frame => loader.getModelAnimated(completed, 10, 0, 333, frame)!);
@@ -335,7 +335,7 @@ test("scoped animated multilocs use the selected variant and render center in bo
     assert.deepEqual(baked, groups.flatMap((group, i) =>
         group.anim.frames.flatMap(() => [[false, i === 0 ? -1 : profile], [true, i === 0 ? -1 : profile]])));
 
-    const packedVertices = ([offset, elements]: readonly number[]) => buffer.indices
+    const packedVertices = ([offset, elements]: readonly number[]) => buffer.indices.toArray()
         .slice(offset / 4, offset / 4 + elements)
         .map(index => [0, 4, 8].map(word => buffer.vertexBuf.view.getUint32(index * buffer.vertexBuf.stride + word, true)));
     for (const frame of [0, groups[0].anim.baseFrame]) {

@@ -260,9 +260,17 @@ export function getMobileGameplayUiScale(host: WebGLOsrsRendererHost,
         // lowered to 175% (Easter 2026 update). The layout above is the 400% baseline, so a
         // smaller percentage spreads the same interface over more layout pixels.
         const scalingPercent = getOsrsInterfaceScalingPercent(true);
-        return defaultScale *
+        const scaled = defaultScale *
             (OSRS_INTERFACE_SCALING_DEFAULT_MOBILE_PERCENT /
                 Math.max(OSRS_INTERFACE_SCALING_MIN_MOBILE_PERCENT, scalingPercent));
+        // Ours: the 175% minimum is for tablets. On a phone it spread the interface over a
+        // 2382x1150 layout, with the whole side panel about 60 CSS px wide and nothing left to
+        // tap the setting back with. A phone never draws an interface pixel smaller than this.
+        if (shortestCssEdge > RENDER_CONSTANTS.MOBILE_GAMEPLAY_UI_PHONE_MAX_EDGE) return scaled;
+        return Math.min(
+            scaled,
+            Math.max(defaultScale, 1 / RENDER_CONSTANTS.MOBILE_GAMEPLAY_UI_PHONE_MIN_PIXEL),
+        );
     
 }
 
@@ -430,11 +438,15 @@ export function getCanvasResolutionScale(host: Pick<WebGLOsrsRendererHost, "osrs
         // so the 3D scene is always native-resolution. computeUiRenderMetrics
         // snaps the widget render scale to an integer device-pixel ratio so
         // NEAREST-sampled sprites and bitmap fonts stay pixel-perfect.
-        // Handhelds cap at 2 for fill-rate/memory; the iOS scene framebuffer is
-        // compensated via its quality profile so 3D cost stays flat. This is a hardware
-        // memory cap, so it stays on every Performance preset, including High.
+        // Handhelds render at their own pixel ratio, up to 3. They used to stop at 2, which
+        // left a 3x phone's browser to stretch every frame by 1.5 and softened the interface's
+        // bitmap fonts. The Low preset keeps that 2x cap for phones that need the fill rate and
+        // memory back; the pixel budget below still bounds every preset.
         const handheld = isHandheldDevice;
-        const maxScale = isLoginLikeState ? 3 : handheld ? 2 : 3;
+        const handheldMaxScale = getPerformancePolicy().preset === "low"
+            ? RENDER_CONSTANTS.HANDHELD_LOW_CANVAS_SCALE
+            : 3;
+        const maxScale = isLoginLikeState ? 3 : handheld ? handheldMaxScale : 3;
         const targetScale = Math.min(dpr, maxScale);
 
         const safeCssWidth = Number.isFinite(cssWidth) ? Math.max(1, cssWidth) : 1;
@@ -501,8 +513,17 @@ export function getSceneResolutionScale(host: WebGLOsrsRendererHost, ): number {
             0.5,
             Math.min(1, policy.sceneResolution, host.sceneResolutionScale || 1, pluginScale),
         );
+        // A handheld's scene keeps the pixel count it had on the 2x canvas phones used to stop
+        // at: Auto's half becomes a third of a 3x canvas, Medium and High's whole becomes two
+        // thirds. So the sharper interface costs the 3D scene nothing here. Low still has its
+        // 2x canvas.
+        const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
+        const canvasScale = Math.min(3, dpr);
+        const mobileBaseline = isHandheldDevice && policy.preset !== "low" && canvasScale > RENDER_CONSTANTS.HANDHELD_LOW_CANVAS_SCALE
+            ? baseline * (RENDER_CONSTANTS.HANDHELD_LOW_CANVAS_SCALE / canvasScale)
+            : baseline;
         const resolution = host.osrsClient.clientPlugins.hdSettings?.()?.sceneResolutionScale;
-        const scale = resolution === undefined ? baseline : resolveHdResolutionScale(resolution, baseline);
+        const scale = resolution === undefined ? mobileBaseline : resolveHdResolutionScale(resolution, mobileBaseline);
         host.osrsClient.mobileEffectiveResolutionScale = scale;
         return scale;
     

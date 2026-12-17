@@ -150,11 +150,13 @@ const roofHost: any = {
     getPlayerTileXY: () => a,
     getCameraTileXY: () => a,
     getPlayerBasePlane: () => 0,
+    getPlayerRawPlane: () => 0,
     getControlledPlayerWorldViewId: () => -1,
     getCameraPitchRs: () => 350,
     getRoofTargetTile: () => a,
     osrsClient: {
         isLoggedIn: () => true,
+        getCameraTargetPosition: () => undefined,
         roofsHidden: false,
         clientPlugins: { roofCutaway: () => { hookCalls++; return plugin.roofCutaway(openSky); } },
     },
@@ -168,5 +170,21 @@ assert.equal(hookCalls, 1, "the plugin is bypassed when Hide roofs is on");
 assert.equal(cutaway.getMask(left), undefined, "the stock setting clears the previous local mask");
 roofHost.osrsClient.roofsHidden = false;
 assert.equal(computeFrameRoofPlaneLimit(roofHost), 3, "turning the native setting off restores the plugin");
+
+// Immersive Roofs receives the same logical plane as stock roof culling, even
+// when the height/render-plane helper has promoted the player onto a bridge.
+roofHost.getPlayerRawPlane = () => 1;
+roofHost.getPlayerBasePlane = () => 2;
+roofHost.osrsClient.controlledPlayerServerId = 1;
+roofHost.osrsClient.playerEcs = {
+    getIndexForServerId: () => 0, getX: () => a.x * 128 + 64, getY: () => a.y * 128 + 64,
+    getLevel: () => 1, getWorldViewId: () => -1,
+};
+roofHost.osrsClient.clientPlugins.roofCutaway = (context: any) => {
+    assert.equal(context.playerTile.plane, 1);
+    assert.equal(context.playerPlane, 1);
+    return [];
+};
+assert.equal(computeFrameRoofPlaneLimit(roofHost), 3);
 
 console.log("immersive roofs: ok");

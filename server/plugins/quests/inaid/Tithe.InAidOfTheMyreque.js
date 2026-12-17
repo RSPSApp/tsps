@@ -1,7 +1,7 @@
 /**
  * In Aid of the Myreque: Tithe (see ../quests/InAidOfTheMyreque.Quest.js for the unit map).
  *
- * Stages 210-280 as the live capture plays them (revision 242, the user's recording; capture ticks
+ * Stages 210-280 as the live capture plays them (Bandit-HaxUnit's local rsprox recording, revision 242; capture ticks
  * in the comments, facts in docs/quests/in-aid-of-the-myreque):
  *
  * - The tinderbox on the fuelled furnace (12805 at varbit 1980=2) holds an item box, plays the

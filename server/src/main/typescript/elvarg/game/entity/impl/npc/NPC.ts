@@ -177,6 +177,8 @@ export class NPC extends Mobile {
      */
     private typeCustomisation: NpcTypeCustomisationView | undefined = undefined;
     private typeCustomisationResetUntil = 0;
+    /** This one NPC's enabled menu options (live's `enabled_ops`); undefined: the type's own. */
+    private enabledOps: number | undefined = undefined;
     private isDying: boolean;
     private owner: Player;
     private ownerOnly: boolean = false;
@@ -948,8 +950,8 @@ export class NPC extends Mobile {
 
     /**
      * Changes this NPC's type for every viewer, e.g. a Leagues Echo boss: the normal boss with
-     * another model list, no recolours, its own name and combat level. Omitted fields keep the
-     * type's; null resets everything.
+     * another model list, no recolours, its own name and combat level, or no options at all
+     * (`noOps`, as live's enabled ops 0). Omitted fields keep the type's; null resets everything.
      */
     public setTypeCustomisation(customisation: NpcTypeCustomisationView | null): NPC {
         if (!customisation || !Object.values(customisation).some((value) => value !== undefined)) {
@@ -957,12 +959,13 @@ export class NPC extends Mobile {
             this.typeCustomisationResetUntil = World.getProcessCycle() + 5;
             return this;
         }
-        const { models, recolours, name, combatLevel } = customisation;
+        const { models, recolours, name, combatLevel, noOps } = customisation;
         this.typeCustomisation = {
             ...(models ? { models: models.map((model) => model | 0) } : {}),
             ...(recolours ? { recolours: recolours.map(({ from, to }) => ({ from: from | 0, to: to | 0 })) } : {}),
             ...(name !== undefined ? { name: String(name) } : {}),
             ...(combatLevel !== undefined ? { combatLevel: combatLevel | 0 } : {}),
+            ...(noOps ? { noOps: true } : {}),
         };
         this.typeCustomisationResetUntil = 0;
         return this;
@@ -976,6 +979,19 @@ export class NPC extends Mobile {
             return undefined;
         }
         return this.typeCustomisation;
+    }
+
+    /**
+     * Which of this type's five menu options are enabled for this one NPC (live's per-NPC
+     * `enabled_ops`): bit i set means option i+1, 0x1f all of them. Undefined: the type's own.
+     */
+    public setEnabledOps(mask: number): NPC {
+        this.enabledOps = mask & 0x1f;
+        return this;
+    }
+
+    public getEnabledOps(): number | undefined {
+        return this.enabledOps;
     }
 
     /** The customisation to send this update, or undefined when there is none (or a reset expired). */
@@ -1079,9 +1095,14 @@ export class NPC extends Mobile {
      * Moves the NPC to `destination` at once, staying in view, as OSRS's NPC telejump does: clients
      * see it snap there in place, its animation carrying on, rather than vanish for a tick and
      * come back (a plain moveTo) or glide (exactMove).
+     *
+     * A step it took earlier in the tick is dropped: the sync encodes a walk or run direction ahead
+     * of a changed tile, so it would send a one-tile step and leave clients showing it where it was.
      */
     public telejump(destination: Location): NPC {
         this.moveTo(destination);
+        this.setWalkingDirection(Direction.NONE);
+        this.setRunningDirection(Direction.NONE);
         this.telejumped = true;
         return this;
     }

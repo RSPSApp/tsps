@@ -3,16 +3,22 @@
  * - Shadow waves (captured): a diagonal wall sweeping the arena from the south-east or
  *   south-west, 2 tiles a tick, every tile's map animation sent at once with its delay. A
  *   player on a tile as it passes takes up to 20 and loses their protection prayers (Wiki).
- * - Fire streaks (captured): rows lit at the east or west edge for 3 ticks, then crossing at 2
- *   tiles a tick. Walking through is safe; standing in one burns and binds (Wiki).
+ * - Fire streaks (captured): lanes lit from a start tile outside the floor at the east or west
+ *   edge for 3 ticks, then crossing at 2 tiles a tick (lanes in sets, 6-9 streaks in phase 2).
+ *   Walking through is safe; standing in one burns and binds for 3 ticks (player-reported).
  * - Shadow Crash (phase 3, captured): three rocks in a line through the player, their shadows
- *   closing in on the middle one in a bowtie 3 ticks later, up to 20 there (Wiki).
+ *   closing in on the middle one in a bowtie 3 ticks later; a player on it as the shadows appear takes
+ *   14-20 the tick after (captured; 20 is the Wiki's top).
  */
 const Common = require("./Common.Yama");
 const Hits = require("./Hits.Yama");
+const Glyphs = require("./Glyphs.Yama");
 
 const CYCLES_PER_STEP = 15;
 const STREAK_CYCLES = [15, 30];
+/** The arena's waves and streaks still see a glyph on the tick it fades (Glyphs.immune). */
+const FADING = { fading: true };
+const PROTECTION_VARBITS = [4116, 4117, 4118];
 const PROTECTION = ["PROTECT_FROM_MAGIC", "PROTECT_FROM_MISSILES", "PROTECT_FROM_MELEE"];
 
 let arenaTiles = null;
@@ -33,11 +39,22 @@ function onFloor(x, y) {
   return Boolean(row) && row[1].some(([minX, maxX]) => x >= minX && x <= maxX);
 }
 
+/** Tiles from a streak's start to the floor's edge on its row, in its direction (0 when the row has no floor). */
+function floorReach({ y, start, dir }) {
+  const row = Common.data.arena.rows.find(([rowY]) => rowY === y);
+  if (!row) return 0;
+  const edge = dir > 0 ? Math.max(...row[1].map(([, maxX]) => maxX)) : Math.min(...row[1].map(([minX]) => minX));
+  return Math.max(0, (edge - start) * dir);
+}
+
 const shuffled = (list) => list.map((item) => [Math.random(), item]).sort((a, b) => a[0] - b[0]).map(([, item]) => item);
 
 // ------------------------------------------------------------------ shadow waves
 
-/** `shift` moves where a pair of waves crosses by that many columns (Wiki: phase 3). */
+/**
+ * The step at which a wave from `corner` reaches a tile (captured: a pair always crosses at the same column).
+ * `shift` moves where a pair crosses by that many columns: a contract's 2nd and 3rd waves of a set (Wiki: Yama/Strategies).
+ */
 function waveStep(corner, x, y, shift = 0) {
   const offset = Common.data.hazards.wave.from[corner];
   return corner === "southEast" ? y - x + offset + shift : x + y + offset - shift;
@@ -57,6 +74,20 @@ function wave(fight, corner, shift = 0) {
   fight.waves.push({ corner, shift, start: fight.tick, last });
 }
 
+/**
+ * Whether the wave's front (the tiles it reaches this tick) is within the sound's radius of (x, y): live plays
+ * the wave's sound once a tick while it is (captured: 4 kills, 452 of 460 ticks with a sound had one within 5 tiles).
+ */
+function nearFront(wave, elapsed, x, y) {
+  const { radius } = Common.data.hazards.wave.sound;
+  for (const [tx, ty] of tiles()) {
+    if (Math.abs(tx - x) > radius || Math.abs(ty - y) > radius) continue;
+    const step = waveStep(wave.corner, tx, ty, wave.shift);
+    if (step >= 0 && Math.floor(step / 2) === elapsed) return true;
+  }
+  return false;
+}
+
 function processWaves(fight) {
   const { player, session } = fight;
   const [x, y] = session.worldTile(player.getLocation());
@@ -64,18 +95,50 @@ function processWaves(fight) {
     const elapsed = fight.tick - wave.start;
     if (elapsed > wave.last / 2 + 1) return false;
     const step = waveStep(wave.corner, x, y, wave.shift);
-    if (!wave.hit && onFloor(x, y) && Math.floor(step / 2) === elapsed) {
-      wave.hit = true;
-      shadowBurn(fight);
-    }
+    if (nearFront(wave, elapsed, x, y)) Hits.sound(player, Common.data.hazards.wave.sound);
+    // Injured, a challenger is not hit again (captured: a second wave a tick after the first one's hit did nothing;
+    // under a glyph two soaks came on consecutive ticks, so a wave isn't limited to one hit either).
+    if (onFloor(x, y) && Math.floor(step / 2) === elapsed && !injured(player)) shadowBurn(fight);
     return true;
   });
+}
+
+/** Per player: the tick their protection prayers come back after a wave (captured: refused on the next tick, back on the one after). */
+const lockedUntil = new WeakMap();
+
+/** Whether a wave's hit still holds the challenger (`lockTicks`: the prayers' lock, the same injury). */
+function injured(player) {
+  const until = lockedUntil.get(player);
+  return until != null && Common.core.World.getProcessCycle() < until;
+}
+
+function prayerLocked(event) {
+  const until = lockedUntil.get(event.player);
+  if (until == null) return;
+  if (Common.core.World.getProcessCycle() >= until) {
+    lockedUntil.delete(event.player);
+    return;
+  }
+  if (!PROTECTION_VARBITS.includes(event.prayer?.configId)) return;
+  event.disabled = true;
+  event.message = Common.data.hazards.wave.refusedMessage;
+}
+
+function attachHazards(api) {
+  api.onPrayerDisabled(prayerLocked);
 }
 
 function shadowBurn(fight) {
   const { PrayerHandler } = Common.core;
   const { player } = fight;
+  if (Glyphs.immune(fight, "shadow", FADING)) {
+    Glyphs.blocked(fight, "shadow", FADING);
+    return;
+  }
+  const { message, lockTicks } = Common.data.hazards.wave;
   Hits.damage(player, Hits.randomInt(...Common.rules(fight).wave.damage));
+  player.sendMessage(message);
+  lockedUntil.set(player, Common.core.World.getProcessCycle() + lockTicks);
   for (const prayer of PROTECTION) {
     if (PrayerHandler.isActivated(player, PrayerHandler[prayer])) PrayerHandler.deactivatePrayer(player, PrayerHandler[prayer]);
   }
@@ -83,41 +146,67 @@ function shadowBurn(fight) {
 
 // ------------------------------------------------------------------ fire streaks
 
-/** `count` streaks on distinct random rows, each from a random edge. */
-function streaks(fight, count) {
-  const { warnTicks, sound } = Common.data.hazards.streak;
-  const rows = shuffled(Common.data.arena.rows.filter(([, ranges]) => ranges.length === 1)).slice(0, count);
-  for (const [y, [[minX, maxX]]] of rows) {
-    const fromWest = Math.random() < 0.5;
-    fight.streaks.push({ y, x: fromWest ? minX : maxX, dir: fromWest ? 1 : -1, minX, maxX, wait: warnTicks, tiles: [] });
+/**
+ * One set of streaks: 6 to 9 on distinct rows, each from the west or east start tile its row has
+ * (captured: the start is a tile outside the floor, lit for `warnTicks`).
+ */
+function streaks(fight) {
+  const { warnTicks, count, lanes } = Common.data.hazards.streak;
+  const [fewest, most] = count;
+  const how = fewest + Math.floor(Math.random() * (most - fewest + 1));
+  for (const [y, west, east] of shuffled(lanes).slice(0, how)) {
+    const fromWest = east == null || (west != null && Math.random() < 0.5);
+    const start = fromWest ? west : east;
+    const far = fromWest ? east : west;
+    fight.streaks.push({ y, start, dir: fromWest ? 1 : -1, far, wait: warnTicks, stepsRun: 0, tiles: [] });
   }
-  Hits.sound(fight.player, sound);
 }
 
+/**
+ * Each tick: a streak shows its start tile while it waits, then (captured) the tile after it alone at
+ * 30 cycles, and from the next tick two more each, at 15 and 30: tile `2k` and `2k + 1` from the start
+ * on the k-th tick of the move, up to the tile before the row's far start (a lane never seen from its far end,
+ * i.e. with none, runs to the floor's edge on its row: the far start there is unknown).
+ */
 function processStreaks(fight) {
   const { player, session } = fight;
-  const { spot, bindTicks } = Common.data.hazards.streak;
+  const { spot, bindTicks, message, hitAnim } = Common.data.hazards.streak;
   const { damage } = Common.rules(fight).streak;
   const here = session.worldTile(player.getLocation());
   const moved = !fight.lastTile || fight.lastTile[0] !== here[0] || fight.lastTile[1] !== here[1];
   fight.streaks = fight.streaks.filter((streak) => {
     if (streak.wait > 0) {
       streak.wait--;
-      streak.tiles = [streak.x];
-      Hits.tileGraphic(player, session.tile([streak.x, streak.y, 0]), spot, { delay: STREAK_CYCLES[0] });
+      streak.tiles = [streak.start];
+      Hits.tileGraphic(player, session.tile([streak.start, streak.y, 0]), spot, { delay: STREAK_CYCLES[0] });
     } else {
-      const next = [streak.x + streak.dir, streak.x + streak.dir * 2].filter((x) => x >= streak.minX && x <= streak.maxX);
-      if (next.length === 0) return false;
-      next.forEach((x, i) => Hits.tileGraphic(player, session.tile([x, streak.y, 0]), spot, { delay: STREAK_CYCLES[i] }));
-      streak.tiles = next;
-      streak.x = next[next.length - 1];
+      const k = streak.stepsRun++;
+      const reach = streak.far == null ? floorReach(streak) : Math.abs(streak.far - streak.start) - 1;
+      const next = [2 * k, 2 * k + 1].filter((i) => i >= 1 && i <= reach);
+      if (next.length === 0 && 2 * k > reach) return false;
+      next.forEach((i) => {
+        const x = streak.start + streak.dir * i;
+        Hits.tileGraphic(player, session.tile([x, streak.y, 0]), spot, { delay: STREAK_CYCLES[i % 2 === 0 ? 0 : 1] });
+      });
+      streak.tiles = next.map((i) => streak.start + streak.dir * i);
     }
     if (!moved && here[1] === streak.y && streak.tiles.includes(here[0])) {
-      Hits.damage(player, damage);
-      Hits.root(player, bindTicks);
+      if (Glyphs.immune(fight, "fire", FADING)) {
+        Glyphs.blocked(fight, "fire", FADING);
+      } else {
+        Hits.damage(player, Hits.randomInt(...damage));
+        Hits.root(player, bindTicks);
+        player.sendMessage(message);
+        player.performAnimation(new Common.core.Animation(hitAnim));
+      }
     }
     return true;
   });
+  // Captured: one sound a tick while a streak's lit tiles are near (7 tiles: 248 of 261 ticks with one, 18 without).
+  const { sound } = Common.data.hazards.streak;
+  const near = fight.streaks.some((streak) =>
+    streak.tiles.some((x) => Math.abs(x - here[0]) <= sound.radius && Math.abs(streak.y - here[1]) <= sound.radius));
+  if (near) Hits.sound(player, sound);
   fight.lastTile = here;
 }
 
@@ -157,13 +246,13 @@ function crash(fight, axis, previous) {
   Hits.tileGraphic(player, session.tile([cx - ux * reach, cy - uy * reach, 0]), spec.rock, { delay: 3 });
   for (const [id, delay] of spec.sounds) Hits.sound(player, { id, delay });
   const cells = bowtie(direction, reach).filter(({ dx, dy }) => onFloor(cx + dx, cy + dy));
+  // Captured: the tile the player ends the tick the shadows appear on decides it, and the hit lands a tick later
+  // (7 of 7 who stood on one then were hit on the next tick; 0 of 4 who stepped onto one a tick after were).
   fight.at(spec.shadowTicks, () => {
     for (const { dx, dy, delay } of cells) Hits.tileGraphic(player, session.tile([cx + dx, cy + dy, 0]), spec.shadow, { delay });
-  });
-  fight.at(spec.shadowTicks + 1, () => {
     const [px, py] = session.worldTile(player.getLocation());
-    const hit = cells.some(({ dx, dy }) => cx + dx === px && cy + dy === py);
-    if (hit) Hits.damage(player, Hits.randomInt(0, spec.maxHit));
+    if (!cells.some(({ dx, dy }) => cx + dx === px && cy + dy === py)) return;
+    fight.at(1, () => Hits.damage(player, Hits.randomInt(spec.minHit, spec.maxHit)));
   });
   return direction;
 }
@@ -195,4 +284,4 @@ function clear(fight) {
   fight.streaks = [];
 }
 
-module.exports = { wave, streaks, shadowCrash, process, clear, bowtie, waveStep, onFloor, tiles };
+module.exports = { attachHazards, wave, streaks, shadowCrash, process, clear, bowtie, waveStep, onFloor, tiles };

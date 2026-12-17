@@ -3,7 +3,8 @@
 /**
  * Tombs of Amascut reward items: fortifying Masori with Armadylean plates (and chiselling
  * Armadyl armour into them), the arcane sigil on Elidinis' ward, the Thread of Elidinis on a
- * rune pouch, the keris partisan's jewels and the pet's remnants. Tumeken's shadow is
+ * rune pouch, the keris partisan's jewels (Attach, and Dismantle on the jewelled partisans) and
+ * the pet's remnants. Tumeken's shadow is
  * plugins/items/TumekensShadow.plugin.js; the ornament kits are data in items/data/ornament-kits.json.
  * Wiki: the plate counts, levels and experience (Armadylean plate; Masori mask (f), body, chaps),
  * the ward (10,000 soul runes, 260 experience in each skill; it dismantles, the runes aren't returned),
@@ -210,15 +211,62 @@ function kerisJewels() {
   ];
 }
 
-function attachJewel(player, jewel) {
+/**
+ * The jewel goes onto a keris partisan in the inventory, by the jewel's Attach option or by using
+ * one on the other. Captured (rsprox 227/01751, 227/01864, Attach on each of the three jewels): the
+ * partisan and the jewel go, the jewelled partisan comes, and the line names the jewel as the
+ * cache does ("You attach the Eye of the Corruptor to your keris partisan."). Ours: with no
+ * partisan in the inventory nothing happens (returns false; no capture of it).
+ */
+function attachJewel(player, jewel, jewelSlot) {
   const { Item } = Shared.core();
   const I = ids();
   const inventory = player.getInventory();
-  if (!inventory.contains(jewel.id) || !inventory.contains(I.KERIS_PARTISAN)) return;
-  inventory.deleteNumber(jewel.id, 1);
-  inventory.deleteNumber(I.KERIS_PARTISAN, 1);
-  inventory.addItem(new Item(jewel.partisan, 1));
-  player.sendMessage(`You attach the ${jewel.name.toLowerCase()} to your keris partisan.`);
+  const items = inventory.getItems();
+  // Only plain copies, as the ward and Masori take them: a preset jewel or partisan never makes a
+  // plain jewelled partisan (which Dismantle would split into plain items).
+  const plain = (slot, id) => slot >= 0 && items[slot]?.getId() === id && !restricted(items[slot]);
+  const jSlot = plain(jewelSlot ?? -1, jewel.id) ? jewelSlot : items.findIndex((item, slot) => plain(slot, jewel.id));
+  const pSlot = items.findIndex((item, slot) => plain(slot, I.KERIS_PARTISAN));
+  if (jSlot < 0 || pSlot < 0) {
+    const held = (id) => items.some((item) => item?.getId() === id);
+    if (!held(jewel.id) || !held(I.KERIS_PARTISAN)) return false;
+    player.sendMessage(PRESET_TEXT);
+    return true;
+  }
+  // Captured: the jewelled partisan takes the keris partisan's slot (227/01864 tick 1148, 227/01751).
+  inventory.setItem(pSlot, new Item(jewel.partisan, 1));
+  inventory.deleteAtSlot(jSlot, 1, false);
+  inventory.refreshItems();
+  player.sendMessage(`You attach the ${jewel.name} to your keris partisan.`);
+  return true;
+}
+
+/**
+ * Dismantle on a jewelled keris partisan: it comes apart into the keris partisan, in its slot, and
+ * the jewel. Captured (rsprox 227/01864, Dismantle on the partisans of corruption and of the sun):
+ * no message, sound or animation.
+ */
+function dismantlePartisan({ player, itemId, slot }) {
+  const { Item } = Shared.core();
+  const I = ids();
+  const jewel = kerisJewels().find((entry) => entry.partisan === itemId);
+  const inventory = player.getInventory();
+  const item = inventory.getItems()[slot];
+  if (!jewel || item?.getId() !== itemId) return false;
+  if (restricted(item)) {
+    player.sendMessage(PRESET_TEXT);
+    return true;
+  }
+  // Ours: the room check and its line are the ward's Dismantle below; no capture has a full inventory.
+  if (inventory.getFreeSlots() < 1) {
+    player.sendMessage("You don't have enough inventory space.");
+    return true;
+  }
+  inventory.setItem(slot, new Item(I.KERIS_PARTISAN, 1));
+  inventory.addItem(new Item(jewel.id, 1));
+  inventory.refreshItems();
+  return true;
 }
 
 /** Wiki: the fortified ward comes apart again; the soul runes don't come back. */
@@ -290,8 +338,14 @@ function useChisel(event) {
 function useKerisJewel(event) {
   const jewel = kerisJewels().find((entry) => entry.id === event.usedItemId || entry.id === event.usedWithItemId);
   if (!jewel) return false;
-  attachJewel(event.player, jewel);
+  const jewelSlot = event.usedItemId === jewel.id ? event.usedItemSlot : event.usedWithItemSlot;
+  attachJewel(event.player, jewel, jewelSlot);
   return true;
+}
+
+function attachOption({ player, itemId, slot }) {
+  const jewel = kerisJewels().find((entry) => entry.id === itemId);
+  return jewel ? attachJewel(player, jewel, slot) : false;
 }
 
 module.exports = function registerTombsItems(api) {
@@ -301,6 +355,10 @@ module.exports = function registerTombsItems(api) {
   api.onItemOnItem("Arcane sigil", "Elidinis' ward", fortifyWard);
   api.onItemOnItem("Thread of Elidinis", "Rune pouch", threadRunePouch);
   for (const name of ["Eye of the Corruptor", "Breach of the Scarab", "Jewel of the Sun", "Jewel of Amascut"]) api.onItemOnItem("Keris partisan", name, useKerisJewel);
+  for (const name of ["Eye of the Corruptor", "Breach of the Scarab", "Jewel of the Sun", "Jewel of Amascut"]) api.onItemAction(name, { Attach: attachOption });
+  for (const name of ["Keris partisan of corruption", "Keris partisan of breaching", "Keris partisan of the sun", "Keris partisan of amascut"]) {
+    api.onItemAction(name, { Dismantle: dismantlePartisan });
+  }
   api.onItemAction("Elidinis' ward (f)", { Dismantle: dismantleWard });
   api.onItemOnNpc(remnantOnPet);
   api.onPlayerLogin(sendUnlocks);

@@ -142,9 +142,24 @@ function lootKeysOff(request) {
   if (passive(request.player, "lootKeysOff")) request.disabled = true;
 }
 
-/** `gravestones:treat-as-pvm` { player, killer, pvm }: a Wilderness PvP death is a PvM death (items to a grave). */
+/** The victims of a Wilderness PvP death treated as PvM (their grave goes to the respawn point), and when. */
+const pvpAsPvm = new WeakMap();
+
+/** `player-death:treat-as-pvm` { player, killer, pvm }: a Wilderness PvP death is a PvM death (items to a grave). */
 function wildernessPvm(request) {
-  if (passive(request.player, "lootKeysOff") && Common.core.Wilderness.isIn(request.player)) request.pvm = true;
+  if (!passive(request.player, "lootKeysOff") || !Common.core.Wilderness.isIn(request.player)) return;
+  request.pvm = true;
+  pvpAsPvm.set(request.player, { time: Date.now() });
+}
+
+/** `gravestones:grave-location` { player, location, tile }: that death's grave moves to the respawn point (Wiki, Areas/Wilderness). */
+function pvpGraveLocation(request) {
+  const death = pvpAsPvm.get(request.player);
+  if (!death || Date.now() - death.time > 5000 || request.tile) return;
+  const point = { player: request.player, location: null };
+  Common.api.emitCustomEvent("respawn-point:location", point);
+  const respawn = point.location ?? Common.core.GameConstants.DEFAULT_LOCATION;
+  request.tile = { x: respawn.getX(), y: respawn.getY(), z: respawn.getZ() };
 }
 
 /** `minigame:xp-reward` { player, minigame, allow, message }: Raging Echoes sells no Soul Wars or Pest Control experience. */
@@ -186,7 +201,8 @@ module.exports = function attach(api) {
   api.onCustomEvent("slayer:superior-spawn", superiorSpawn);
   api.onCustomEvent("treasure-trails:scroll-boxes", scrollBoxes);
   api.onCustomEvent("loot-keys:disabled", lootKeysOff);
-  api.onCustomEvent("gravestones:treat-as-pvm", wildernessPvm);
+  api.onCustomEvent("player-death:treat-as-pvm", wildernessPvm);
+  api.onCustomEvent("gravestones:grave-location", pvpGraveLocation);
   api.onCustomEvent("minigame:xp-reward", minigameXpReward);
   api.onCustomEvent("tormented-synapse:instant", synapseInstant);
   api.onCustomEvent("zulrah:damage-cap", zulrahDamageCap);

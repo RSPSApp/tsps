@@ -44,23 +44,59 @@ function character(t, profile) {
 }
 after(() => PM.emitServerShutdown({}));
 
-test("loot keys are disabled and a Wilderness PvP death is PvM only for Raging Echoes and Demonic Pacts characters", (t) => {
+function death(t, profile, leagueType) {
+  const getConfig = PM.getPluginConfig.bind(PM);
+  t.mock.method(PM, "getPluginConfig", (key, fallback) => key === "league:type" ? leagueType : getConfig(key, fallback));
+  const victim = character(t, profile);
+  const killer = character(t, profile);
+  // setLocation pulls these test characters back to the spawn; the Wilderness is level 11 here.
+  victim.location = new core.Location(3100, 3600, 0);
+  killer.location = new core.Location(3100, 3601, 0);
+  const inventory = victim.getInventory();
+  inventory.resetItems();
+  inventory.add(new core.Item(4151, 1));
+  inventory.add(new core.Item(1127, 1));
+  for (const id of [11802, 11832, 11834]) inventory.add(new core.Item(id, 1)); // the three most valuable are kept
+  victim.getEquipment().setItem(core.Equipment.CAPE_SLOT, new core.Item(6570, 1));
+  const floor = [];
+  t.mock.method(core.ItemOnGroundManager, "registerLocation", (owner, item) => (floor.push(item.getId()), { getItem: () => item }));
+  require("../dist/game/task/impl/PlayerDeath").PlayerDeathTask.dropItems(victim, killer, victim.location);
+  const grave = require("../plugins/world/gravestones/Storage.Gravestones").grave(victim);
+  return { floor, grave: (grave?.items ?? []).map((entry) => entry.id), tile: grave && { x: grave.x, y: grave.y } };
+}
+
+test("a league Wilderness PvP death is a real PvM death: the items go to a grave at the respawn point", (t) => {
+  for (const type of [5, 6]) {
+    const { floor, grave, tile } = death(t, "league", type);
+    assert.ok(grave.includes(4151) && grave.includes(1127), `type ${type}: tradeables in the grave`);
+    assert.ok(grave.includes(6570), `type ${type}: the fire cape unbroken in the grave`);
+    assert.deepEqual(floor, [], `type ${type}: nothing on the floor, no broken-item coins`);
+    const respawn = core.GameConstants.DEFAULT_LOCATION;
+    assert.deepEqual(tile, { x: respawn.getX(), y: respawn.getY() }, `type ${type}: at the respawn point, not the death tile`);
+  }
+});
+
+test("the ordinary world and Trailblazer Reloaded keep PvP death rules", (t) => {
+  for (const [profile, type] of [["main", 5], ["league", 4]]) {
+    const { floor, grave } = death(t, profile, type);
+    assert.ok(!grave.includes(4151), `${profile}/${type}: the whip is not in a grave`);
+    assert.ok(floor.includes(4151), `${profile}/${type}: the whip is on the floor`);
+  }
+});
+
+test("loot keys are disabled only for Raging Echoes and Demonic Pacts characters", (t) => {
   const getConfig = PM.getPluginConfig.bind(PM);
   let leagueType = 5;
   t.mock.method(PM, "getPluginConfig", (key, fallback) => key === "league:type" ? leagueType : getConfig(key, fallback));
-  t.mock.method(core.Wilderness, "isIn", () => true);
-  const answers = (profile) => {
-    const player = character(t, profile);
-    const keys = { player, disabled: false };
+  const disabled = (profile) => {
+    const keys = { player: character(t, profile), disabled: false };
     PM.emitCustomEvent("loot-keys:disabled", keys);
-    const grave = { player, killer: {}, pvm: false };
-    PM.emitCustomEvent("gravestones:treat-as-pvm", grave);
-    return [keys.disabled, grave.pvm];
+    return keys.disabled;
   };
-  assert.deepEqual(answers("league"), [true, true]);
-  assert.deepEqual(answers("main"), [false, false]);
+  assert.equal(disabled("league"), true);
+  assert.equal(disabled("main"), false);
   leagueType = 6;
-  assert.deepEqual(answers("league"), [true, true]);
+  assert.equal(disabled("league"), true);
   leagueType = 4;
-  assert.deepEqual(answers("league"), [false, false]);
+  assert.equal(disabled("league"), false);
 });

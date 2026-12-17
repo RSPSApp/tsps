@@ -1424,9 +1424,11 @@ Tier 1 counts once the character chose its first relic.
   Ranged, Magic, Hitpoints and Prayer gains multiplied on top of the league rate (multiplicative, as the Wiki says; Slayer is not
   listed and not included).
 - **Loot keys and Wilderness deaths** (Raging Echoes and Demonic Pacts, always): loot keys are disabled
-  (`loot-keys:disabled`), and a PvP death in the Wilderness is treated as a PvM one, its lost items going to a
-  gravestone (`gravestones:treat-as-pvm`; Wiki Areas/Wilderness). The grave then moving to the respawn point is
-  Gravestones' own rule.
+  (`loot-keys:disabled`), and a PvP death in the Wilderness is treated as a PvM one (Wiki Areas/Wilderness):
+  the core asks `player-death:treat-as-pvm` before any item rule and, when answered, drops the killer, so kept items,
+  Ironman loot, broken items and components all take the PvM branch and the lost items go to a gravestone; the league
+  answers `gravestones:grave-location` for that death with the `respawn-point:location` tile, so the grave moves to the
+  respawn point. PvM deaths and other worlds are unchanged.
 - **Minigame experience** (Raging Echoes, always): Soul Wars and Pest Control sell none
   ([Wiki](https://oldschool.runescape.wiki/w/Raging_Echoes_League)): `minigame:xp-reward`. The refusal line is the recorded one
   ("Buying XP from Soul wars & Pest Control has been disabled this league.", rec 1000248 tick 2153, Soul Wars; Pest Control is inferred), carried by the passive's `message`; other worlds keep the minigames' own line.

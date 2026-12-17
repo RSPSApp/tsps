@@ -1204,14 +1204,15 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
       case "bMU8zc":
       case "Qqo-Tv":
       case "DnJPCU":
-      case "PBHrhE":
       case "-T1dZk":
-      case "jZpa3c":
-      case "z7Z7B0":
         event.box = { statement: true };
-        if (stepId === "jZpa3c") {
-          player.setAttribute(CHILD_TOY_LOST_AT_ATTRIBUTE, Date.now());
-        }
+        return;
+      // Game messages live, not boxes (capture local 1003132: the child's crying, and the string, a filtered one).
+      case "jZpa3c":
+        player.setAttribute(CHILD_TOY_LOST_AT_ATTRIBUTE, Date.now());
+        return;
+      case "PBHrhE":
+      case "z7Z7B0":
         return;
       case "D5FkX-": // into the hole under the crate
         event.box = { statement: true };

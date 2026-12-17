@@ -389,3 +389,14 @@ test("a posted Monkey Archer shoots from its post and never follows", async (t) 
   }
   assert.deepEqual([...seen], ["2752,2782"]);
 });
+
+test("the crying child is a game message, not a box", async (t) => {
+  const now = Date.now();
+  const f = await onAtoll(t, [2802, 2762, 0], { monkey: true, stage: 8, attributes: {
+    [ATTRIBUTE("child-uncle")]: true, [ATTRIBUTE("child-wanted")]: true, [ATTRIBUTE("child-bananas-at")]: now - 600000,
+    [ATTRIBUTE("child-toy")]: true, [ATTRIBUTE("child-toy-lost-at")]: now } });
+  f.player.getEquipment().setItem(h.core.Equipment.AMULET_SLOT, new h.core.Item(ITEM.amulet));
+  const lines = await talk(f, 5268);
+  assert.ok(f.messages.some(({ text }) => text === "The monkey child is too busy crying..."), f.messages.map(({ text }) => text).join(" | "));
+  assert.ok(!lines.some((line) => line.includes("too busy crying")), `not in a box: ${lines.join(" | ")}`);
+});

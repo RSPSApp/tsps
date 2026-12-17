@@ -23,6 +23,45 @@ Only the Mountain Dwarf rescue was played naturally with its reward; the goblin 
 - **fixed** The opening feast and the dining dimension ([#3839](https://github.com/RSPSApp/tsps/issues/3839)): the Lumbridge kitchen door (`hundred_lumbridge_door`) now enters the same dimension as the large doors and the dimension's kitchen door (`elfdoor`) leads back to the kitchen; the feast camera frames each Wiki stage direction instead of staying on the hidden player; the frozen room shows the cache's time-bubble walls, doorway barriers (Pass-through leads out) and the rings on the Culinaromancer. No recording covers this cutscene, so the camera framing is ours.
 - **open** Parked for a rescue-wire source correction; later loaded hash differs from the reviewed one.
 
+## Freeing Skrach Uglogwee parity — 16 December 2026
+
+Played start to finish on `907ebc6610` (agent, claude-opus-5-5, slot 6, headless MCP), from the frozen Skrach to the reward scroll and Aris's count. The account had Big Chompy Bird Hunting done and the opening feast seen. Checked against the live recording RFD-SkrachUglogwee and [Freeing Skrach Uglogwee](https://oldschool.runescape.wiki/w/Recipe_for_Disaster/Freeing_Skrach_Uglogwee).
+
+| Step | 1904 after | Matches the recording |
+| --- | --- | --- |
+| Aris: "Oh Ok then, I guess I'll talk to Rantz." | 10 | yes |
+| Rantz's "Skrach...he big boss?" continued | 20 | yes, on the player's next line |
+| "Ok, I'll do it." (Rantz by the tree appears, 1905=1) | 30 | yes |
+| Tree scene ("Close!" held, fade, kick, 1906 1 then 2, "...very good...") | 40, then 50 | yes, same tick gaps |
+| Axe on the tree: "You trim the roots of the tree back." / "You hollow out a bit of the boat..." | 60 / 70 | yes, box at +4 |
+| Bow shot ("Rantz prepares to shoot the bow...", arrow, 1907=1) | 80 | yes, 80 at +10 |
+| Skewered chompy on a Karamja beach fire; commotion box and boat scene | 90, then 100 (1908=1) | yes, 90 two ticks after the cook |
+| Free ride: game message, minimap off, 11-tick ship journey, arrival game message (1909=1) | 100 | yes |
+| Rantz's balloon toad line | 110 | yes |
+| Rock pile, then bellows on a bloated toad ("You blow the bloated toad up into a balloon toad.") | 120 | yes |
+| Drop the balloon toad ("You carefully place the balloon toad bait.") | 130 | yes |
+| A jubbly arrives (hint arrow, 14192=7) | 140 | yes |
+| Kill with the ogre bow, pluck (raw jubbly, big bones, feathers) | 150 | yes |
+| Raw jubbly on Rantz's spit-roast (1770 6, 7, 0; cooked at +5) | 160 | yes, 160 at +6 |
+| Cooked jubbly on Skrach: the scroll, then "You only have 7 council members left to protect!" | 170 | yes |
+
+Also checked:
+- The paid trip from the Feldip Hills to Karamja takes two chompies. No player line is spoken, and the arrival message is "The barely sea-worthy log arrives at Karamja beach."
+- Eating the cooked jubbly asks "Are you sure you want to eat this?". No gives "You decided not to eat the jubbly bird."
+- The journal follows the recorded log, with earlier lines struck.
+- After a relog following the rescue, 1904 stays 170 and Rantz no longer stands by the tree.
+
+Ours, not the recording:
+- The scenes use a private area on the real tiles. Live builds an instance.
+- If the bait roll fails, the toad floats off.
+- The jubbly leaves after 100 ticks.
+- A burnt jubbly says "You accidentally burn the Jubbly." The recording never burns one.
+- Wool is used up 1 time in 15, as the Wiki says. The recording never used any.
+- The journal's highlighted words are plain text.
+- Where the Wiki and the recording word a line differently, the Wiki's wording is kept.
+
+Travel: `travel_to` could not route Lumbridge to the Feldip Hills or the Feldip Hills to Karamja beach (canoe and charter legs), so those legs used `::tele`. Everything else used `travel_to`.
+
 ## Runs
 
 ### date not recorded · agent · model not recorded

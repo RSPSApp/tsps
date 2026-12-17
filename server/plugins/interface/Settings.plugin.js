@@ -1391,6 +1391,11 @@ function saveXpDropsGoal(player) {
     saveXpDropsPoint(player, selection.endVarp, end);
     saveXpDropsPoint(player, selection.startVarp, start);
   } else if (type === XPDROPS_TYPE_TRACKER) {
+    // Live refuses only a start above the current XP (rec 1001363 t402); Tracker's own default is the current XP.
+    if (start > selection.current) {
+      refuseXpDrops(player, "You can't set the start point of your tracker higher than your current XP in the skill.");
+      return true;
+    }
     saveXpDropsPoint(player, selection.endVarp, -1);
     saveXpDropsPoint(player, selection.startVarp, start);
   } else {

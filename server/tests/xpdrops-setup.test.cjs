@@ -349,6 +349,24 @@ test("Save: none clears, a tracker saves its start, a goal is checked in order a
   assert.deepEqual(f.p.getAttribute("settings:xpdrops-setup")[HERBLORE_END], HERBLORE_XP + 1, "kept for the next login");
 });
 
+test("Save refuses a tracker whose start is above the current XP, and stays on the screen", async (t) => {
+  const f = actor(t);
+  await open(f);
+  await row(f, HERBLORE_ROW);
+  await tracker(f);
+  await send(f, setup(TRACKER_START, SET_LEVEL));
+  await send(f, answer(99));
+  await save(f);
+  assert.deepEqual(f.messages, ["You can't set the start point of your tracker higher than your current XP in the skill."], "rec 1001363 t402");
+  assert.deepEqual(f.sounds, [2277]);
+  assert.equal(f.varbit(SKILL_VARBIT), 9, "it stays on the screen");
+  assert.deepEqual([f.varp(HERBLORE_START), f.varp(HERBLORE_END)], [0, 0], "nothing saved");
+  await send(f, setup(TRACKER_START, SET_LEVEL));
+  await send(f, answer(20));
+  await save(f);
+  assert.deepEqual([f.varp(HERBLORE_START), f.varp(HERBLORE_END)], [4470, -1], "a lower start saves (rec 1001363 t417)");
+});
+
 test("Cancel goes back to the list and saves nothing", async (t) => {
   const f = actor(t);
   await open(f);

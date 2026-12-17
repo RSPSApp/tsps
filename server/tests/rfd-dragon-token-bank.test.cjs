@@ -122,8 +122,9 @@ function councilLoc(f, row) { return core.MapObjects.getPrivateArea(f.p, row.id,
 
 test("council control: Talk-to Aris after the feast is her own conversation, as live plays it", async t => {
   const f = councilActor(t);
-  const aris = [...core.World.getNpcs()].find(n => n.getId() === 11891 && n.getOwner() === f.p);
-  assert.ok(aris, "the normal post-feast producer spawned Aris for this player");
+  const aris = [...core.World.getNpcs()].find(n => n.getId() === 4847 && n.getOwner() === f.p);
+  assert.ok(aris, "the normal post-feast producer spawned the frozen Aris (multinpc 4847) for this player");
+  assert.equal(aris.getContentId(f.p), 11890, "varbit 1850 = 3 shows her as Aris 11890, as live does");
   await councilSend(f, { type: "npc_option", index: aris.getIndex(), clickType: 1 });
   // RFD-Start capture: "Hi." / "Hello there adventurer. How can I assist you?"; the rescues start from Inspect.
   assert.equal(f.p.getDialogueManager().getCurrent()?.getText?.(), "Hi.");

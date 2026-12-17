@@ -19,7 +19,8 @@ The opening (Another Cook's Quest, the feast and the frozen room) was played on 
 
 - **fixed** The opening against the RFD-Start capture (a full live run): the feast is now live's timed cutscene, tick for tick (camera, chat boxes, history, overheads, walks, the kick), and Continue no longer skips it. The player lands on live's tile. Aris's Talk-to is her own conversation, with no invented rescue menu. Inspect milestones are set on live's lines (Pirate Pete 1895=10 added). The Cook's time-bubble talk sets 1854 once. The quest-start message and the "Honestly, you must go…" message come where live sends them.
 - **open** Transcript (osrsreboxed-db) differences from the capture: the Cook's "Angry! It makes me angry!" answer ends the chat (its `continue` jump has no body); the ingredient line loses its line breaks; the Cook's greeting and the end of his first-time time-bubble talk differ; Aris's "Who are you?" is missing live's extra lines.
-- **open** The frozen Aris stays NPC 11891 (live: 4847), and the room keeps its 24-tile offset from live's.
+- **fixed** The frozen-room Aris is live's multinpc 4847, showing Aris 11890 on varbit 1850 (it was the plain 11891).
+- **open** The frozen room keeps its 24-tile offset from live's.
 
 - **fixed** Sir Amik Varze's Wise Old Man briefing is accepted only after the canonical Strange beasts → The Evil Chicken lair warning. The unrelated generic-jobs option does not grant this quest milestone; cancellation leaves it available. Verified through imported transcript tests; no new whole-quest completion claim. [Wiki transcript](https://oldschool.runescape.wiki/w/Transcript:Recipe_for_Disaster/Freeing_Sir_Amik_Varze?oldid=15320992).
 

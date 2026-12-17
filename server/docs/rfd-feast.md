@@ -75,6 +75,8 @@ feast without consuming ingredients or granting another point.
 
 ## The frozen room
 
+Aris is live's NPC 4847: a multinpc on varbit 1850 that shows Aris 11890 while 1850 is 3
+or 4, and nothing otherwise. Clicks reach her handlers as 11890 (`NPC.getContentId`).
 Inspecting a frozen guest plays Aris's rescue explanation for that guest, as live does.
 Talk-to on Aris is her own conversation ("Hi." / "Hello there adventurer. How can I
 assist you?"); there is no rescue menu. The quest-helper milestones are set on the lines
@@ -115,7 +117,6 @@ consumed ingredients and no feast flags.
 Collect is the existing Grand Exchange collection box: native visible loc 12309
 resolves its parent 12308 and uses op3 (`Bank, null, Collect, Buy-food, Buy-items`).
 
-Known differences from live: the frozen Aris stays 11891 (live shows 4847, a multinpc of
-11890), and the room keeps its 24-tile offset. No generated dialogue or other exported
+Known difference from live: the room keeps its 24-tile offset. No generated dialogue or other exported
 JSON is modified; the transcript differences found against the capture are listed in
 the PR for osrsreboxed-db.

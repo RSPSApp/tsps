@@ -146,7 +146,8 @@ function createRfdRenderer({core, getQuests}) {
       const cook = () => npc([N.COOK, N.COOK_2, N.COOK_3, N.COOK_4, N.COOK_5, N.COOK_6, N.COOK_7, N.COOK_8], 3209, 3215);
       const council = (ids, tx, ty) => at(1855, 1870, 5338, 5358)
         ? npc(ids, tx, ty) : object([12349, 12350], 3213, 3221);
-      const aris = () => council([N.ARIS_2, N.ARIS_3], 1866, 5351);
+      // 4847: the frozen-room Aris, a multinpc showing 11890 (Recipe for Disaster's FROZEN_ARIS).
+      const aris = () => council([4847, N.ARIS_2, N.ARIS_3], 1866, 5351);
       const requirements = [];
       const need = (name, met, ids, quantity) => {
         const r = {name, met: Boolean(met)};

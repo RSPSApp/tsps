@@ -79,6 +79,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   ]);
   // The public Varrock Aris starts Demon Slayer; these are her banquet forms.
   const BANQUET_ARIS_IDS = new Set([NpcIdentifiers.ARIS_2, NpcIdentifiers.ARIS_3]);
+  /**
+   * The frozen-room Aris: the cache's multinpc 4847 on varbit 1850, Aris 11890 while 1850 is 3 or 4 and
+   * hidden otherwise (RFD-Start capture tick 744). Clicks reach her handlers as 11890 through
+   * NPC.getContentId, and her chat heads name 11890, the form the client draws for live's head 4847.
+   * The feast's casting Aris stays the plain 11891, as live spawns it.
+   */
+  const FROZEN_ARIS = 4847;
   const RESCUES = [
     { name: "the Mountain Dwarf", page: "Recipe for Disaster/Freeing the Mountain Dwarf", ids: [NpcIdentifiers.MOUNTAIN_DWARF], item: ItemIdentifiers.DWARVEN_ROCK_CAKE_2, flag: 1, variant: "starting-out-inspecting-the-dwarf", finish: "finishing-up-freeing-the-dwarf" },
     { name: "the goblin generals", page: "Recipe for Disaster/Freeing the Goblin generals", ids: [NpcIdentifiers.GENERAL_WARTFACE_5, NpcIdentifiers.GENERAL_BENTNOZE_5], item: ItemIdentifiers.SLOP_OF_COMPROMISE, flag: 2, variant: "starting-out-inspecting-the-goblin-generals", finish: "finishing-up-freeing-the-goblin-generals" },
@@ -161,7 +168,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     { id: NpcIdentifiers.SKRACH_UGLOGWEE, x: 1863, y: 5352 },
     { id: NpcIdentifiers.SIR_AMIK_VARZE_3, x: 1865, y: 5345 },
     { id: NpcIdentifiers.AWOWOGEI, x: 1865, y: 5343 },
-    { id: NpcIdentifiers.ARIS_3, x: 1866, y: 5351 },
+    { id: FROZEN_ARIS, x: 1866, y: 5351 },
   ];
   // These are the cache's own per-model seated/frozen rigs, not human animations
   // applied to the dwarf, ogre, goblins or monkey.
@@ -1701,7 +1708,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function startRescue(player, rescue) {
     if (rescue.flag === 4) setPirateState(player, pirateState(player) | 16);
     if (rescue.flag === 64 && !Number(player.getAttribute(AMIK_STATE_ATTRIBUTE))) player.setAttribute(AMIK_STATE_ATTRIBUTE, 1);
-    require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_3, rescue.page, rescue.variant);
+    // The frozen Aris speaks, in the form varbit 1850 shows her (FROZEN_ARIS).
+    require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_2, rescue.page, rescue.variant);
   }
 
   function handleAmikWiseOldMan(event) {

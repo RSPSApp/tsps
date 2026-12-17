@@ -2345,7 +2345,10 @@ test('RFD first dining entry plays the feast on the capture\'s ticks and freezes
   assert.ok(f.effects.some(e => e.id === 11561 && e.method === 'performGraphic' && e.values[0].getId() === 111), 'Selim is teleported away');
   assert.ok(f.nativeFrames.some(packet => packet[0] === 21 && packet.length > 12), 'actual PlayerSession emits the visible cast in native NPC_INFO');
   assert.ok(f.owned().some(npc => npc.getId() === 4849), 'the Culinaromancer remains visibly frozen');
-  assert.ok(f.owned().filter(npc => npc.getId() !== 11891 && npc.getId() !== 4849).every(npc => npc.getBaseAnimationsForUpdate()?.length), 'the ordinary rescue IDs retain frozen poses');
+  const frozenAris = f.owned().find(npc => npc.getId() === 4847);
+  assert.ok(frozenAris, 'the frozen room has live\'s multinpc Aris 4847');
+  assert.equal(frozenAris.getContentId(player), 11890, 'shown as Aris 11890 while varbit 1850 = 3');
+  assert.ok(f.owned().filter(npc => npc.getId() !== 4847 && npc.getId() !== 4849).every(npc => npc.getBaseAnimationsForUpdate()?.length), 'the ordinary rescue IDs retain frozen poses');
   await f.enter();
   assert.equal(player.getPrivateArea(), null, 'repeat entry goes to the dormant room without replay');
   assert.equal(player.getAttribute('quest.points'), points + 1);

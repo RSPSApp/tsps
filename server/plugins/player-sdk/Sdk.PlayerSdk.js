@@ -367,6 +367,63 @@ class PlayerSDK {
     return this.getBankItems().find((item) => regex.test(item.name)) ?? null;
   }
 
+  /**
+   * A clan of one type as the clan packets told the client (CLANSETTINGS and CLANCHANNEL, full and delta): 0 your clan, 1 your
+   * Group Ironman group (affined), 2 a guest clan. `{ name, owner, members: [{ name, rank, muted, extraInfo }], vars: { id: value },
+   * channel: { name, users: [{ name, rank, world }] } | null }`, or null when the client has none of that type.
+   */
+  getClan(clanType = 0) {
+    const clan = track(this.player(), this.core.World).clans?.[clanType];
+    const settings = clan?.settings;
+    if (!settings && !clan?.channel) return null;
+    return {
+      name: settings?.name ?? clan.channel?.name ?? null,
+      owner: settings?.members[settings.ownerSlot]?.name ?? null,
+      members: (settings?.members ?? []).map((member) => ({ ...member })),
+      vars: { ...(settings?.vars ?? {}) },
+      channel: clan?.channel ? { name: clan.channel.name, users: clan.channel.users.map((user) => ({ ...user })) } : null,
+    };
+  }
+
+  /**
+   * The Group Ironman group as its tab draws it (clan type 1): `{ name, leader, size, prestige, lives, members: [{ name, leader,
+   * online, world, prestige }] }`, or null outside a group. online/world from the clan channel; a member's prestige star is extra-info
+   * bit 28; size, group prestige and Hardcore lives are clan settings 37, 39 and 41 (gim_sidepanel's scripts).
+   */
+  getGroup() {
+    const clan = this.getClan(GIM_CLAN_TYPE);
+    if (!clan || !clan.members.length) return null;
+    const online = new Map((clan.channel?.users ?? []).map((user) => [user.name.toLowerCase(), user.world]));
+    return {
+      name: clan.name, leader: clan.owner, size: clan.vars[37] ?? clan.members.length, prestige: clan.vars[39] === 1, lives: clan.vars[41] ?? 0,
+      members: clan.members.map((member) => ({
+        name: member.name, leader: member.name === clan.owner, online: online.has(member.name.toLowerCase()),
+        world: online.get(member.name.toLowerCase()) ?? null, prestige: (member.extraInfo & (1 << 28)) !== 0,
+      })),
+    };
+  }
+
+  /**
+   * The account type the client shows (the ironman varbit): "none", "ironman", "ultimate", "hardcore", "group",
+   * "group-hardcore" or "group-unranked"; null when the cache does not name the varbit.
+   */
+  accountMode() {
+    const varbit = this.data.cache.varbit("ironman");
+    if (varbit == null) return null;
+    return ACCOUNT_MODES[this.getVarbit(varbit)] ?? "none";
+  }
+
+  /**
+   * The Group Ironman group storage while it is open (interface shared_bank): its items as the client draws them, from inventory
+   * inv_group_temp, `[{ slot, id, name, count }]`; null when it is not open.
+   */
+  getGroupStorage() {
+    const main = this.data.cache.interface("shared_bank");
+    const inv = this.data.cache.inv("inv_group_temp");
+    if (main == null || inv == null || !this.isInterfaceOpen(main)) return null;
+    return this.getWidgetItems(inv).map(({ slot, id, name, amount }) => ({ slot, id, name, count: amount }));
+  }
+
   /** The open shop: name, currency and stock (slot, name, count, price), or null. */
   getShop() {
     const shop = track(this.player(), this.core.World).widgets.shop; // the SHOP_OPEN packet the client was sent
@@ -1378,8 +1435,12 @@ class PlayerSDK {
     };
     let last = at();
     let idle = 0;
+    // "I can't reach that!" in the chatbox ends the wait: the click will not happen, though the server's walk-to-interact
+    // keeps the player busy for up to 30 ticks after it (a player reads it and clicks something else).
+    const since = track(this.player(), this.core.World).chatSerial;
     for (let ticks = 1; ticks <= maxTicks; ticks++) {
       await this.waitForTicks(1);
+      if (cannotReach(this.getChat({ types: ["game"], limit: 10 }), since)) return { result: "cant_reach", ticks, player: this.getPlayer() };
       const p = this.player();
       const here = at();
       // No tile of its own yet: the client's stream restarted (a viewer began watching) and its first player update is
@@ -1524,6 +1585,12 @@ const ANIMATION_TICKS = 5;
 const CHECKPOINTS_PER_TICK = 30;
 // Ticks without movement or activity before a player counts as idle.
 const STILL_TICKS = 2;
+// Clan type 1 is the Group Ironman group (affined); the ironman varbit's values, as the account tab and gim_sidepanel read them.
+const GIM_CLAN_TYPE = 1;
+const ACCOUNT_MODES = Object.freeze(["none", "ironman", "ultimate", "hardcore", "group", "group-hardcore", "group-unranked"]);
+// The game's answer to a click the player cannot walk to (MovementQueue, Combat): a chat line the client shows.
+const CANT_REACH = /^I can't reach that!?$/;
+const cannotReach = (chat, since) => chat.some((entry) => entry.serial > since && CANT_REACH.test(entry.text ?? ""));
 const SESSION_MESSAGES = new Set([
   "login", "login_forget", "handshake", "hello", "ping", "raw",
   "character_select", "character_create", "character_delete",
@@ -1650,6 +1717,6 @@ installClientReads(PlayerSDK.prototype, queriesOf);
 require("./Groups.PlayerSdk").installGroups(PlayerSDK.prototype);
 
 module.exports = {
-  queriesOf, PlayerSDK, templateTile, ExecutionStopped, toRegex, isRegExp, pickByName, readDialogue, prayerNames, describe,
+  queriesOf, PlayerSDK, templateTile, ExecutionStopped, toRegex, isRegExp, pickByName, readDialogue, prayerNames, describe, cannotReach,
   DEFAULT_RADIUS, MAX_SCAN_RADIUS, DEFAULT_WAIT_TICKS,
 };

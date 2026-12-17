@@ -640,6 +640,8 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
         const scriptedSky = host.skyboxModel >= 0 && !!hd && !shouldReplaceHdScriptedSky(hd,
             resolveHdSkyArea(host, playerX, playerZ, environmentViewPlane(host), hd));
         const weatherOptions = host.osrsClient.isLoggedIn() ? host.osrsClient.clientPlugins.realWeather() : undefined;
+        const collectSnowContact = !!weatherOptions?.weather && weatherOptions.snowAccumulation;
+        if (host.dynamicNpcAnimLoader) host.dynamicNpcAnimLoader.collectSnowContact = collectSnowContact;
         if (host.osrsClient.isLoggedIn()) host.weatherMapRefresh.update(host, time, !!weatherOptions?.weather);
         const weatherSky = weatherOptions?.lighting
             ? sampleWeatherSceneSky(host, environmentAt(host, playerX, playerZ), weatherOptions) : undefined;
@@ -771,7 +773,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             opaqueBatches = Math.max(0, host._frameBatches - passStartBatches);
             profiler.endPhase();
             // The pre-scene shadow passes also draw actors. Collect submissions for the main scene here.
-            host.collectSnowActors(!!weatherOptions?.weather && weatherOptions.snowAccumulation);
+            host.collectSnowActors(collectSnowContact);
             profiler.startPhase("opaqueActor");
             passStartIndices = host._frameIndices;
             passStartBatches = host._frameBatches;

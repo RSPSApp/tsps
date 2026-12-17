@@ -15,8 +15,9 @@ export type AnimationFrames = {
      * holds one blended frame per client cycle, and keyframe i's run starts at frameStarts[i].
      */
     frameStarts?: number[];
-    /** Ground contact for a static NPC model. */
-    npcSnowContact?: NpcGroundContact;
+    /** Static NPCs can be measured when snow collection starts, even on an already loaded map. */
+    staticNpcTypeId?: number;
+    npcSnowContact?: NpcGroundContact | null;
     /** The unanimated model OSRS draws after a one-shot loc sequence ends. */
     baseFrame?: number;
 };

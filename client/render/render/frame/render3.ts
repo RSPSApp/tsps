@@ -383,7 +383,9 @@ export function renderTransparentNpcPass(host: WebGLOsrsRendererHost,
                     (drawCall as any).offsets[j] = frame[0];
                     (drawCall as any).numElements[j] = frame[1];
                     drawRanges[j] = frame;
-                    if (frame[1] > 0) host.submitSnowNpc(id, dataOffset + j, anim.npcSnowContact);
+                    if (host.frameSnowActors && frame[1] > 0) {
+                        host.submitSnowNpc(id, dataOffset + j, host.dynamicNpcAnimLoader?.getStaticSnowContact(anim));
+                    }
                 }
 
                 host.draw(drawCall, drawRanges);

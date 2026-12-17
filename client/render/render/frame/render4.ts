@@ -374,7 +374,9 @@ export function renderOpaqueActorPass(host: WebGLOsrsRendererHost,
                         (drawCall as any).offsets[j] = frame[0];
                         (drawCall as any).numElements[j] = frame[1];
                         drawRanges[j] = frame;
-                        if (frame[1] > 0) host.submitSnowNpc(id, baseOffsetNpc + j, anim.npcSnowContact);
+                        if (host.frameSnowActors && frame[1] > 0) {
+                            host.submitSnowNpc(id, baseOffsetNpc + j, host.dynamicNpcAnimLoader?.getStaticSnowContact(anim));
+                        }
                     }
                     drawNpcBlended(host, drawCall, drawRanges);
 

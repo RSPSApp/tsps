@@ -63,7 +63,6 @@ import { LocAnimatedGroup } from "../loc/LocAnimatedGroup";
 import { SceneLocEntity } from "../loc/SceneLocEntity";
 import { getSceneLocs, isDoorLoc, isDoorLocType, isLowDetail, isRoofLocModelType } from "../loc/SceneLocs";
 import { createNpcDatas } from "../npc/NpcData";
-import { measureNpcGroundContact } from "../npc/NpcGroundContact";
 import {
     type NpcInstance,
     type NpcRenderBundle,
@@ -1530,8 +1529,15 @@ function addNpcStaticFrame(
     npcType: NpcType,
 ): AnimationFrames | undefined {
     let model;
+    let staticType = npcType;
     try {
-        model = npcModelLoader.getModel(npcType, -1, -1);
+        for (let depth = 0; staticType.transforms && depth < 32; depth++) {
+            const transformed = staticType.transform(npcModelLoader.varManager, npcModelLoader.npcTypeLoader);
+            if (!transformed) return undefined;
+            staticType = transformed;
+        }
+        if (staticType.transforms) return undefined;
+        model = npcModelLoader.getModel(staticType, -1, -1);
     } catch {
         return undefined;
     }
@@ -1545,7 +1551,7 @@ function addNpcStaticFrame(
     return {
         frames: [frame],
         framesAlpha: alphaFrame[1] > 0 ? [alphaFrame] : undefined,
-        npcSnowContact: measureNpcGroundContact(model),
+        staticNpcTypeId: staticType.id,
     };
 }
 

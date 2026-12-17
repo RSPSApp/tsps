@@ -473,6 +473,7 @@ export class WebGPUActors {
         const world = this.world;
         if (!world) return;
         const client = this.renderer.osrsClient;
+        if (this.dynamicNpcLoader) this.dynamicNpcLoader.collectSnowContact = !!this.renderer.frameSnowActors;
         this.setNpcPoseWorkerEnabled(client.clientPlugins.hdSettings?.()?.asyncModelProcessing !== false);
         this.shadow = shadow;
         const stats = this.stats;

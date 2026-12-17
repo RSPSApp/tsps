@@ -119,7 +119,7 @@ export class NpcPoseGeometry {
             const width = source.npcType.widthScale / 128, height = source.npcType.heightScale / 128;
             pose.snowContact = posedNpcGroundContact(source.baseModel, labels, pose.matrices, width, height) ?? null;
         }
-        return { ...rest, matrices: pose.matrices, poseKey: key, snowContact: pose.snowContact ?? undefined };
+        return { ...rest, matrices: pose.matrices, poseKey: key, snowContact: collectSnowContact ? pose.snowContact ?? undefined : undefined };
     }
 
     clear(): void {

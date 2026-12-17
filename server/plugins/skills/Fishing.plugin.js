@@ -714,20 +714,17 @@ function catchInterval(player, tool) {
 }
 
 /**
- * What a miss turned into a catch lands: what a successful attempt lands, in the same mix
- * (a fresh attempt, repeated until it catches), so a second chance never favours the top fish:
- * at 77 Fishing a harpoon spot still lands slightly more tuna than swordfish. Bounded; past
- * the bound (chances near zero) the best fish the player can land.
+ * What a miss turned into a catch lands (a relic's second chance): one of the fish the player can
+ * land, each as likely, not the highest; a table's roll on it. The Wiki's chart for Barbarian
+ * Gathering (Module:Echo skill success xp chart, echoInterp: standard + echo / count) splits the
+ * second chance evenly, so at 77 a harpoon spot still lands slightly more tuna than swordfish.
  */
-function rescuedCatch(player, tool, bonus = 100, random = Math.random) {
-  for (let i = 0; i < RESCUE_ROLLS; i++) {
-    const caught = rollCatch(player, tool, random, bonus);
-    if (caught.length > 0) return caught;
-  }
-  return bestCatch(player, tool);
+function rescuedCatch(player, tool, random = Math.random) {
+  if (tool.table) return rollTable(tool.table, random);
+  const landable = tool.fish.filter((fish) => !fish.junk && getFishingLevel(player) >= fish.level && meetsLevels(player, fish.requires) &&
+    (WorldDefinition.isMembersWorld() || CacheDefinitions.getItem(fish.id)?.isMembers !== true));
+  return landable.length ? [landable[Math.floor(random() * landable.length)]] : [];
 }
-
-const RESCUE_ROLLS = 1000;
 
 /** The best fish the player can land with this tool (the tool lists them highest first); a table's roll on it. */
 function bestCatch(player, tool) {
@@ -1217,10 +1214,10 @@ class FishingTask extends Task {
       if (animateOnRoll && !barehand) player.performAnimation(new Animation(loopAnimationId));
 
       let caught = rollCatch(player, session.tool, Math.random, variant.bonus);
-      // Content may turn a miss into a catch ("fishing:attempt", a league relic's second chance): what a success lands.
+      // Content may turn a miss into a catch ("fishing:attempt", a league relic's second chance): any fish the player can land, evenly.
       const attempt = { player, success: caught.length > 0 };
       pluginApi.emitCustomEvent("fishing:attempt", attempt);
-      if (caught.length === 0 && attempt.success) caught = rescuedCatch(player, session.tool, variant.bonus);
+      if (caught.length === 0 && attempt.success) caught = rescuedCatch(player, session.tool);
       // A vessel's bait goes with every attempt, caught or not (Wiki: Raw karambwan).
       session.tool.vessel?.useBait(player);
       if (caught.length === 0) {

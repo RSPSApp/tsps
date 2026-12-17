@@ -157,3 +157,11 @@ test("the two tank doors reject the other route's key", async (t) => {
     assert.deepEqual(position(f), [x, y + 1, 1]);
   }
 });
+
+test("the damaged-key door leads to the walkable side of the west slope", async (t) => {
+  const f = actor(t, [2648, 9185, 1], [h.core.ItemIdentifiers.COMBAT_DAMAGED_KEY]);
+  await click(f, 28783, 2648, 9185, "Open");
+  assert.deepEqual(position(f), [2648, 9186, 1]);
+  await click(f, 28753, 2645, 9187, "Scale", 12);
+  assert.deepEqual(position(f), [2645, 9189, 0]);
+});

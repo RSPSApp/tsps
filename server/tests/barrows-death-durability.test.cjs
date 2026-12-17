@@ -61,6 +61,35 @@ test("a developer, who keeps everything, killed in the Wilderness keeps every Ba
   assert.equal(broken(kept) || broken(lost), false, "neither piece broken");
 });
 
+/** The Items Kept on Death screen's last item snapshot (as ring-of-wealth-death.test.cjs reads it). */
+function preview(t, player, { pvp = false, wilderness = false } = {}) {
+  const sender = player.getPacketSender(), snapshots = [];
+  const send = sender.sendInterfaceScript;
+  t.mock.method(sender, "sendInterfaceScript", function (...args) {
+    if (args[0] === 972) snapshots.push({ args: args[1], inventories: args[4] });
+    return send.apply(this, args);
+  });
+  assert.equal(PM.emitInterfaceActionClick({ player, buttonId: (387 << 16) | 5, action: 0 }), true);
+  for (const action of [...(pvp ? [2] : []), ...(wilderness ? [3] : [])]) {
+    assert.equal(PM.emitInterfaceActionClick({ player, buttonId: (4 << 16) | 12, action }), true);
+  }
+  return snapshots.at(-1);
+}
+
+test("the Items Kept on Death Wilderness preview shows an unkept degraded Barrows piece lost, as the death breaks it", (t) => {
+  const p = wp(t);
+  p.setSkullTimer(1000);
+  const helm = new core.Item(I.DHAROKS_HELM, 1);
+  Barrows()._test.setDurability(helm, 500); // Dharok's helm 50, untradeable
+  p.getInventory().setItem(0, helm);
+  const { inventories } = preview(t, p, { pvp: true, wilderness: true });
+  assert.deepEqual(inventories[584].slots.map(({ itemId }) => itemId), [I.DHAROKS_HELM_50]);
+  assert.deepEqual(inventories[468].slots.map(({ itemId }) => itemId), [1991], "lost, not kept (323)");
+  // PvP outside the Wilderness: a player kill there breaks nothing, so the piece is kept as untradeables are.
+  const outside = preview(t, p, { pvp: true });
+  assert.deepEqual(outside.inventories[468].slots.map(({ itemId }) => itemId), [323]);
+});
+
 test("a player kill outside the Wilderness breaks no Barrows piece, as Death.BrokenItems breaks nothing there", (t) => {
   const killer = stand(wp(t)), victim = stand(wp(t));
   const { kept, lost } = dressed(victim);

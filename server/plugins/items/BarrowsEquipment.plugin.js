@@ -283,6 +283,14 @@ function defilerDamage({ attacker, target, damage }) {
 }
 
 /**
+ * "items:lost-to-pvp-killer": the Wilderness preview shows a degraded piece (untradeable) lost, as a player kill there
+ * gives it to the killer broken (the death hook below).
+ */
+function lostToPvpKiller(query) {
+  if (Number(query?.wildernessLevel) > 0 && Barrows.isBarrowsItem(query.item?.getId?.())) query.lost = true;
+}
+
+/**
  * "equipment-repair:pieces": every damaged piece in the inventory at its NPC price, for EquipmentRepair's menu (worn
  * pieces are not repaired there: rsprox 2600 tick 1649). A repaired piece is its family's undamaged item.
  */
@@ -499,6 +507,7 @@ module.exports = {
     api.onCustomEvent("npc-dialogue:menu", blacksmithMenu);
     api.onCustomEvent("npc-dialogue:choice", blacksmithChoice);
     api.onCustomEvent("equipment-repair:pieces", repairPieces);
+    api.onCustomEvent("items:lost-to-pvp-killer", lostToPvpKiller);
     api.onCustomEvent("equipment:effects", addSetTexts);
     api.onCustomEvent(api.core.Bank.PLACEHOLDER_IDENTITY_EVENT, placeholderIdentity);
   },

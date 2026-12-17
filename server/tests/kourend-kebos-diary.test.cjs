@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 
 const Plugin = require("../plugins/achievements/diaries/KourendKebosDiary.AchievementDiaries");
+const Progress = require("../plugins/achievements/diaries/Progress.AchievementDiaries");
 const { ItemIdentifiers: I } = require("../dist/util/ItemIdentifiers");
 const { NpcIdentifiers: N } = require("../dist/util/NpcIdentifiers");
 const { ObjectIdentifiers: O } = require("../dist/util/ObjectIdentifiers");
@@ -14,13 +15,16 @@ const api = {
   persistAttribute: () => {},
 };
 Plugin._test.setApi(api);
+Progress({ core: api.core, persistAttribute() {}, onPlayerLogin() {}, emitCustomEvent: api.emitCustomEvent });
 
 function location(x, y, z = 0) {
   return { getX: () => x, getY: () => y, getZ: () => z, x, y, z };
 }
 
 function player(x, y, z = 0, attributes = new Map()) {
+  const messages = [];
   return {
+    messages,
     isRegistered: () => true,
     isPlayer: () => true,
     getHitpoints: () => 10,
@@ -29,6 +33,7 @@ function player(x, y, z = 0, attributes = new Map()) {
     getLocation: () => location(x, y, z),
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
+    sendMessage: (message) => messages.push(String(message)),
   };
 }
 
@@ -85,9 +90,11 @@ test("trout is River Molch only, and an anglerfish must be caught before it is c
   Plugin._test.cooked({ player: cook, itemId: I.ANGLERFISH });
   assert.deepEqual(fired(cook), [], "not caught in Kourend");
   Plugin._test.fished({ player: cook, itemId: I.RAW_ANGLERFISH });
+  assert.deepEqual(cook.messages, ["<col=0040ff>Achievement Diary Stage Task - Current stage: 1.</col>"]);
   Plugin._test.cooked({ player: cook, itemId: I.ANGLERFISH });
   Plugin._test.cooked({ player: cook, itemId: I.ANGLERFISH });
   assert.deepEqual(fired(cook), ["catch-an-anglerfish-and-cook-it-whilst-in-great"]);
+  assert.equal(cook.messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 1);
 });
 
 test("woodland chinchompa, Farming Guild mahogany, fairy ring CIR and the Hosidius portal", () => {

@@ -27,6 +27,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const RESCUE_TALLY_HELD = new WeakSet();
   const GUIDE_STATE_ATTRIBUTE = "recipe-for-disaster:guide-state";
   const GUIDE_STAGE_ATTRIBUTE = "recipe-for-disaster:guide-stage";
+  /** Traiborn's quiz: its count and last picks (1900-1903), kept between talks as live keeps them. */
+  const GUIDE_QUIZ_ATTRIBUTE = "recipe-for-disaster:guide-quiz";
+  const GUIDE_VISION_EXIT_ATTRIBUTE = "recipe-for-disaster:guide-vision-exit";
   const DAVE_STATE_ATTRIBUTE = "recipe-for-disaster:evil-dave-state";
   const DAVE_STAGE_ATTRIBUTE = "recipe-for-disaster:evil-dave-stage";
   const DAVE_RECIPE_ATTRIBUTE = "recipe-for-disaster:evil-dave-recipe";
@@ -88,7 +91,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     { name: "the Mountain Dwarf", page: "Recipe for Disaster/Freeing the Mountain Dwarf", ids: [NpcIdentifiers.MOUNTAIN_DWARF], item: ItemIdentifiers.DWARVEN_ROCK_CAKE_2, flag: 1, variant: "starting-out-inspecting-the-dwarf", finish: "finishing-up-freeing-the-dwarf" },
     { name: "the goblin generals", page: "Recipe for Disaster/Freeing the Goblin generals", ids: [NpcIdentifiers.GENERAL_WARTFACE_5, NpcIdentifiers.GENERAL_BENTNOZE_5], item: ItemIdentifiers.SLOP_OF_COMPROMISE, flag: 2, variant: "starting-out-inspecting-the-goblin-generals", finish: "finishing-up-freeing-the-goblin-generals" },
     { name: "Pirate Pete", page: "Recipe for Disaster/Freeing Pirate Pete", ids: [NpcIdentifiers.PIRATE_PETE_3], item: ItemIdentifiers.COOKED_FISHCAKE, flag: 4, variant: "starting-out-inspecting-pirate-pete", finish: "finishing-up-using-the-fishcake-on-pirate-pete" },
-    { name: "the Lumbridge Guide", page: "Recipe for Disaster/Freeing the Lumbridge Guide", ids: [NpcIdentifiers.LUMBRIDGE_GUIDE, NpcIdentifiers.LUMBRIDGE_GUIDE_4], item: ItemIdentifiers.CAKE_OF_GUIDANCE, flag: 8, variant: "starting-out-inspecting-the-lumbridge-guide", finish: "finishing-up-freeing-the-lumbridge-guide" },
+    { name: "the Lumbridge Guide", page: "Recipe for Disaster/Freeing the Lumbridge Guide", ids: [NpcIdentifiers.LUMBRIDGE_GUIDE, NpcIdentifiers.LUMBRIDGE_GUIDE_4], item: ItemIdentifiers.CAKE_OF_GUIDANCE, flag: 8, variant: "starting-out-inspecting-the-lumbridge-guide", finish: "finishing-up-freeing-the-lumbridge-guide",
+      // RFD-LumbridgeGuide tick 2403: the cake at zoom 400, opened on the hand-in; Aris speaks once it closes (2407).
+      scroll: { title: "You have freed the Lumbridge Guide!", model: ItemIdentifiers.CAKE_OF_GUIDANCE, zoom: 400, position: [78, 128],
+        lines: ["1 Quest Point", "2,500 Cooking XP", "2,500 Magic XP", "Increased Culinaromancer's", "Chest Access"] } },
     { name: "Evil Dave", page: "Recipe for Disaster/Freeing Evil Dave", ids: [NpcIdentifiers.EVIL_DAVE_3], item: ItemIdentifiers.SPICY_STEW, flag: 16, variant: "starting-out-inspecting-evil-dave", finish: "saving-dave-giving-dave-the-right-stew" },
     { name: "Skrach Uglogwee", page: "Recipe for Disaster/Freeing Skrach Uglogwee", ids: [NpcIdentifiers.SKRACH_UGLOGWEE], item: ItemIdentifiers.COOKED_JUBBLY, flag: 32, variant: "starting-off-inspecting-skrach-uglogwee", finish: "jubbly-hunt-freeing-skrach-uglogwee" },
     { name: "Sir Amik Varze", page: "Recipe for Disaster/Freeing Sir Amik Varze", ids: [NpcIdentifiers.SIR_AMIK_VARZE_3, NpcIdentifiers.SIR_AMIK_VARZE_4], item: ItemIdentifiers.BRULEE_SUPREME, flag: 64, variant: "starting-out-inspecting-sir-amik-varze", finish: "finishing-up-using-the-brulee-supreme-on-sir-amik-varze" },
@@ -405,11 +411,22 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return Math.max(Number(player.getAttribute(GUIDE_STAGE_ATTRIBUTE)) || 0, legacy);
   }
   function syncGuideQuestVarbits(player) {
-    const state = Number(player.getAttribute(GUIDE_STATE_ATTRIBUTE)) || 0;
-    player.getPacketSender().sendVarbit(1896, guideQuestStage(player));
-    player.getPacketSender().sendVarbit(1894, state & 1 ? 1 : 0);
-    player.getPacketSender().sendVarbit(1897, state & 4 ? 1 : 0);
-    player.getPacketSender().sendVarbit(1898, state & 2 ? 1 : 0);
+    // The hand-in clears the quiz varbits with the rescue (RFD-LumbridgeGuide tick 2403).
+    const freed = hasFlag(player, 8);
+    const state = freed ? 0 : Number(player.getAttribute(GUIDE_STATE_ATTRIBUTE)) || 0;
+    const quiz = (!freed && player.getAttribute(GUIDE_QUIZ_ATTRIBUTE)) || {};
+    const sender = player.getPacketSender();
+    sender.sendVarbit(1896, guideQuestStage(player));
+    sender.sendVarbit(1894, state & 1 ? 1 : 0);
+    sender.sendVarbit(1897, state & 4 ? 1 : 0);
+    sender.sendVarbit(1898, state & 2 ? 1 : 0);
+    sender.sendVarbit(1899, state & 8 ? 1 : 0);
+    sender.sendVarbit(1900, Number(quiz.q1) || 0);
+    sender.sendVarbit(1901, Number(quiz.q2) || 0);
+    sender.sendVarbit(1902, Number(quiz.tot) || 0);
+    sender.sendVarbit(1903, Number(quiz.last) || 0);
+    // 1861 100guidevisible: the frozen Guide is shown until the hand-in (login 1, tick 2403 0).
+    sender.sendVarbit(1861, stage(player) >= STAGE_OPENING_COMPLETE && !freed ? 1 : 0);
   }
   function setGuideStage(player, value) {
     const next = Math.max(Number(player.getAttribute(GUIDE_STAGE_ATTRIBUTE)) || 0, value);
@@ -422,9 +439,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       && pages?.some(({ page, variants }) => page === "Recipe for Disaster/Freeing the Lumbridge Guide"
         && variants?.includes("starting-out-inspecting-the-lumbridge-guide"))) {
       setGuideStage(player, 1);
-      return;
     }
-    if (TRAIBORN_IDS.has(npcId) && text?.includes("Bring me the basic ingredients")) setGuideStage(player, 2);
   }
   function dwarfQuestStage(player) {
     if (quest.isComplete(player) || hasFlag(player, 1)) return 60;
@@ -973,6 +988,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (ownPage && value.includes("lost the enchanted milk")) {
       return (Number(player.getAttribute(GUIDE_STATE_ATTRIBUTE)) & 2) !== 0 && !has(player, ItemIdentifiers.ENCHANTED_MILK);
     }
+    // Aris on Inspect once the cake is baked (RFD-LumbridgeGuide ticks 2023, 2390).
+    if (ownPage && value.includes("still has the cake")) return has(player, ItemIdentifiers.CAKE_OF_GUIDANCE);
+    if (ownPage && value.includes("has lost the cake")) return !has(player, ItemIdentifiers.CAKE_OF_GUIDANCE);
     if (ownPage && value.includes("still has the slop of compromise")) return has(player, ItemIdentifiers.SLOP_OF_COMPROMISE);
     if (ownPage && value.includes("lost the slop of compromise")) return !has(player, ItemIdentifiers.SLOP_OF_COMPROMISE);
     if ((ownCondition && value.includes("meets the requirements")) ||
@@ -1649,7 +1667,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     sender.sendInterface(153);
     sender.sendInterfaceFlagsRange(uid(16), -1, -1, 1 << 1);
     sender.sendString(scroll.title, uid(4));
-    sender.sendItemOnInterfaces(uid(5), scroll.model, 1);
+    // `zoom`: the model's recorded zoom (RFD-EvilDave tick 3562, RFD-GoblinGenerals tick 1431: 400).
+    sender.sendItemOnInterfaces(uid(5), scroll.model, scroll.zoom ?? 1);
     sender.sendInterfacePosition?.(uid(5), scroll.position[0], scroll.position[1]);
     for (let i = 0; i < 7; i++) sender.sendString(scroll.lines[i] ?? "", uid(9 + i));
   }
@@ -1698,7 +1717,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function startRescue(player, rescue) {
     if (rescue.flag === 4) setPirateState(player, pirateState(player) | 16);
     if (rescue.flag === 64 && !Number(player.getAttribute(AMIK_STATE_ATTRIBUTE))) player.setAttribute(AMIK_STATE_ATTRIBUTE, 1);
-    require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_3, rescue.page, rescue.variant);
+    const variant = rescue.flag === 8 ? Guide.inspectVariant(player, rescue.variant) : rescue.variant;
+    require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_3, rescue.page, variant);
   }
 
   function handleArisInteraction(event) {
@@ -1823,181 +1843,17 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return true;
   }
 
-  const GUIDE_QUIZZES = {
-    egg: {
-      input: ItemIdentifiers.EGG,
-      output: ItemIdentifiers.ENCHANTED_EGG,
-      questions: [
-        ["A vision shows a ghostly woman in white. Who is she?", "Velorina", ["Gertrude", "Hetty"]],
-        ["A vision shows an elf with long blond hair. Who is he?", "Islwyn", ["Unferth", "Reldo"]],
-        ["A vision shows a man wearing a crown in East Ardougne. Who is he?", "King Lathas", ["King Roald", "Sir Amik Varze"]],
-        ["A vision shows a man in a blue shirt with a book. Who is he?", "Reldo", ["Ali Morrisane", "Unferth"]],
-        ["A vision shows a woman in a pink top. Who is she?", "Gertrude", ["Velorina", "Hetty"]],
-        ["A vision shows a witch in a pointed hat. Who is she?", "Hetty", ["Gertrude", "Velorina"]],
-        ["A vision shows a pirate in a bandana. Who is he?", "Pirate Pete", ["Ali Morrisane", "Islwyn"]],
-        ["A vision shows a man in ordinary clothes from a nearby farm. Who is he?", "Unferth", ["Reldo", "King Lathas"]],
-        ["A vision shows a desert merchant with a white beard. Who is he?", "Ali Morrisane", ["Reldo", "Unferth"]],
-        ["A vision shows a man in a brown vest. Who is he?", "Professor Gronigen", ["King Lathas", "Sir Amik Varze"]],
-      ],
+  // Traiborn's quizzes, the ingredients and the cake: LumbridgeGuide.RecipeForDisaster.js.
+  const Guide = require("./LumbridgeGuide.RecipeForDisaster")(api, {
+    stage, STAGE_OPENING_COMPLETE, hasFlag, has, hasSpace, guideQuestStage, setGuideStage, syncGuideQuestVarbits, TRAIBORN_IDS,
+    QUIZ_ATTRIBUTE: GUIDE_QUIZ_ATTRIBUTE,
+    VISION_EXIT_ATTRIBUTE: GUIDE_VISION_EXIT_ATTRIBUTE,
+    guideState: (player) => Number(player.getAttribute(GUIDE_STATE_ATTRIBUTE)) || 0,
+    setGuideState: (player, value) => {
+      player.setAttribute(GUIDE_STATE_ATTRIBUTE, value);
+      syncGuideQuestVarbits(player);
     },
-    milk: {
-      input: ItemIdentifiers.BUCKET_OF_MILK,
-      output: ItemIdentifiers.ENCHANTED_MILK,
-      questions: [
-        ["What is the combat level of the goblins near Lumbridge?", "2", ["1", "5"]],
-        ["What defence level is required to wear a Mystic hat?", "20", "10 30".split(" ")],
-        ["What ingredients are used in a cake?", "Flour, egg and milk", ["Flour, potatoes and water", "Egg, chocolate and milk"]],
-        ["How many coins does the Al Kharid gate guard charge?", "10", ["5", "20"]],
-        ["Which castle does not lie between Morytania and Asgarnia?", "Keep Le Faye", ["Lumbridge Castle", "Canafis Castle"]],
-        ["A gold ring is to 5 as a holy symbol is to...", "16", ["20", "32"]],
-        ["A glass vial is to 33 as a glass orb is to...", "46", ["42", "49"]],
-        ["Which guild is closest to the Fishing Platform?", "Legends' Guild", ["Fishing Guild", "Cooks' Guild"]],
-        ["What is the bar west of Pollnivneach called?", "Bandit Camp", ["Bedabin Camp", "Nardah"]],
-        ["Which direction does the River Salve run?", "North to south", ["South to north", "East to west"]],
-        ["Where can you hear howling one way and buzzing the other?", "Catherby", ["Seers' Village", "Ardougne"]],
-        ["What do you need to make glass?", "Sand, a bucket, soda ash and a glassblowing pipe", ["Clay, a jug, ashes and a chisel", "Sand, a pot, seaweed and a knife"]],
-        ["Which tower is closest to the Crafting Guild?", "Dark Wizards' Tower", ["Wizards' Tower", "Watchtower"]],
-      ],
-    },
-    flour: {
-      input: ItemIdentifiers.POT_OF_FLOUR,
-      output: ItemIdentifiers.ENCHANTED_FLOUR,
-      questions: [
-        ["Which item began with the letter 'M'?", "Mind talisman", ["Chaos rune", "Oak shield"], "Coins, Mind talisman, Black shield, Fire rune, Steel platebody, Leather boots, Hammer, Sardine, Water rune, Bronze dagger."],
-        ["Which of the following items was NOT shown to you?", "Trout", ["Sardine", "Hammer"], "Air rune, Bronze pickaxe, Black longsword, Gold ring, Mind rune, Leather gloves, Lobster, Tinderbox, Oak shortbow, Bucket."],
-        ["How many weapons were you shown?", "Three", ["Two", "Four"], "Maple longbow, Magic shortbow, Black longsword, Fire rune, Chaos rune, Mind talisman, Trout, Cup of tea, Hammer, Gold ring."],
-        ["Which items were among those you were shown?", "Guthix prayer book, magic logs and pike", ["A trout, a tinderbox and a bucket", "A dragon scimitar, a shark and a coal"], "Guthix prayer book, Magic logs, Pike, Air rune, Gold ring, Mithril platebody, Lobster, Steel dagger, Jug of water, Tinderbox."],
-        ["How many types of runes were there?", "Two", ["One", "Three"], "Mind rune, Fire rune, Bronze axe, Leather gloves, Gold necklace, Swordfish, Steel platelegs, Bucket, Maple shortbow, Hammer."],
-      ],
-    },
-  };
-
-  function shuffled(values) {
-    const result = [...values];
-    for (let i = result.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [result[i], result[j]] = [result[j], result[i]];
-    }
-    return result;
-  }
-
-  function guideHas(player, itemId) { return has(player, itemId); }
-
-  function guideQuizDialogue(player, npcId, kind) {
-    const quiz = GUIDE_QUIZZES[kind];
-    const { startDialogue } = require("../QuestRuntime");
-    const questions = shuffled(quiz.questions).slice(0, 3);
-    const ask = (index) => {
-      if (index >= questions.length) {
-        return [{ exec: () => {
-          if (!has(player, quiz.input)) {
-            player.sendMessage("Bring the ingredient back and try the enchantment again.");
-            return;
-          }
-          player.getInventory().deleteNumber(quiz.input, 1);
-          player.getInventory().adds(quiz.output, 1);
-          player.setAttribute(GUIDE_STATE_ATTRIBUTE, (Number(player.getAttribute(GUIDE_STATE_ATTRIBUTE)) || 0) | ({ egg: 1, milk: 2, flour: 4 }[kind]));
-          syncGuideQuestVarbits(player);
-          if ((Number(player.getAttribute(GUIDE_STATE_ATTRIBUTE)) & 7) === 7) setGuideStage(player, 3);
-          player.sendMessage(`Traiborn enchants the ${kind} with your knowledge.`);
-        } }];
-      }
-      const [question, answer, wrong, memoryDisplay] = questions[index];
-      const options = shuffled([answer, ...wrong]);
-      return [
-        ...(memoryDisplay ? [{ npc: [`Memorise these items: ${memoryDisplay}`] }] : []),
-        { npc: [question] },
-        { options: options.map((option) => ({
-          text: option,
-          next: option === answer
-            ? [{ npc: [index === questions.length - 1 ? "Correct. The enchantment takes hold." : "Correct. One more question." ] }, ...ask(index + 1)]
-            : [{ npc: ["That answer is not right. The quiz begins again."] },
-              { exec: () => startDialogue(api, player, { npcId }, ask(0)) }],
-        })) },
-      ];
-    };
-    startDialogue(api, player, { npcId }, [
-      { npc: [`Let's enchant your ${kind}. Answer three questions correctly without a mistake.`] },
-      ...ask(0),
-    ]);
-  }
-
-  function handleTraiborn(event) {
-    const { player, npcId } = event;
-    if (!TRAIBORN_IDS.has(npcId) || stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 8)) return false;
-    const option = event.definition?.getActions?.()?.[event.clickType - 1];
-    if (option !== "Talk-to") return false;
-    event.handled = true;
-    const { startTranscript } = require("../QuestRuntime");
-    const enchanted = [ItemIdentifiers.ENCHANTED_EGG, ItemIdentifiers.ENCHANTED_MILK, ItemIdentifiers.ENCHANTED_FLOUR];
-    if (enchanted.every((id) => has(player, id))) {
-      player.sendMessage("Bake the enchanted egg, enchanted milk and enchanted flour together in a cake tin.");
-      return true;
-    }
-    const guideState = Number(player.getAttribute(GUIDE_STATE_ATTRIBUTE)) || 0;
-    const lost = [[1, ItemIdentifiers.ENCHANTED_EGG], [2, ItemIdentifiers.ENCHANTED_MILK],
-      [4, ItemIdentifiers.ENCHANTED_FLOUR]].some(([bit, id]) => (guideState & bit) !== 0 && !has(player, id));
-    if (lost) {
-      startTranscript(api, player, npcId, "Recipe for Disaster/Freeing the Lumbridge Guide",
-        "finishing-up-talking-to-wizard-traiborn-again");
-      return true;
-    }
-    const available = Object.entries(GUIDE_QUIZZES).find(([, quiz]) => has(player, quiz.input)
-      && !has(player, quiz.output));
-    if (available) {
-      guideQuizDialogue(player, npcId, available[0]);
-      return true;
-    }
-    startTranscript(api, player, npcId, "Recipe for Disaster/Freeing the Lumbridge Guide",
-      guideState === 0
-        ? "the-quiz-talking-to-wizard-traiborn"
-        : "the-quiz-talking-to-wizard-traiborn-again");
-    return true;
-  }
-
-  function handleGuideConditionGrant(event) {
-    const { player, stepId } = event;
-    if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 8)) return;
-    const itemId = { IBOxgj: ItemIdentifiers.ENCHANTED_EGG, FJEB5g: ItemIdentifiers.ENCHANTED_FLOUR,
-      OjKquk: ItemIdentifiers.ENCHANTED_MILK }[stepId];
-    if (itemId === undefined || has(player, itemId)) return;
-    if (!hasSpace(player)) {
-      player.sendMessage("You need an empty inventory slot for the replacement ingredient.");
-      return;
-    }
-    player.getInventory().adds(itemId, 1);
-    event.handled = true;
-  }
-
-  function handleGuideCakeItems(event) {
-    const { player, usedItemId, usedWithItemId } = event;
-    if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 8)) return;
-    const ingredients = [ItemIdentifiers.ENCHANTED_EGG, ItemIdentifiers.ENCHANTED_MILK, ItemIdentifiers.ENCHANTED_FLOUR];
-    if (![...ingredients, ItemIdentifiers.CAKE_TIN].includes(usedItemId)
-      || ![...ingredients, ItemIdentifiers.CAKE_TIN].includes(usedWithItemId)) return;
-    event.handled = true;
-    if (!ingredients.every((id) => has(player, id)) || !has(player, ItemIdentifiers.CAKE_TIN)) {
-      player.sendMessage("A Cake of Guidance needs an enchanted egg, enchanted milk, enchanted flour and a cake tin.");
-      return;
-    }
-    for (const id of [...ingredients, ItemIdentifiers.CAKE_TIN]) player.getInventory().deleteNumber(id, 1);
-    addItem(player, ItemIdentifiers.RAW_GUIDE_CAKE);
-    if ((Number(player.getAttribute(GUIDE_STATE_ATTRIBUTE)) & 7) === 7) setGuideStage(player, 3);
-    player.sendMessage("You combine the enchanted ingredients in the cake tin to make a raw Cake of Guidance.");
-  }
-
-  function handleGuideRange(event) {
-    if (event.itemId !== ItemIdentifiers.RAW_GUIDE_CAKE || stage(event.player) < STAGE_OPENING_COMPLETE
-      || hasFlag(event.player, 8)) return;
-    const { ObjectIdentifiers } = api.core;
-    if (![ObjectIdentifiers.COOKING_RANGE, ObjectIdentifiers.RANGE, ObjectIdentifiers.COOKING_RANGE_2,
-      ObjectIdentifiers.RANGE_2, ObjectIdentifiers.RANGE_3].includes(event.objectId)) return;
-    event.handled = true;
-    event.player.getInventory().deleteNumber(ItemIdentifiers.RAW_GUIDE_CAKE, 1);
-    addItem(event.player, ItemIdentifiers.CAKE_OF_GUIDANCE);
-    setGuideStage(event.player, 4);
-    event.player.sendMessage("You bake the Cake of Guidance.");
-  }
+  });
 
   function canBeginFinale(player) {
     return stage(player) >= STAGE_OPENING_COMPLETE && flags(player) === ALL_RESCUES
@@ -3806,6 +3662,44 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return lines;
   }
 
+  /**
+   * The Lumbridge Guide's own journal, laid out as live sends it (RFD-LumbridgeGuide ticks 1624, 1920, 2017);
+   * already split into lines. Stage 1, a quiz still owed for the egg or milk, and stage 5 are ours, in the
+   * same form (not recorded).
+   */
+  function guideJournal(player) {
+    const progress = guideQuestStage(player);
+    const state = Number(player.getAttribute(GUIDE_STATE_ATTRIBUTE)) || 0;
+    const lines = progress >= 2 ? ["<str>I agreed to make a Cake of Guidance for the Lumbridge Guide.",
+      "<str>Traiborn told me I need to enchant ingredients with knowledge", "<str>to make the cake."]
+      : ["<str>I agreed to make a Cake of Guidance for the Lumbridge Guide.",
+        "@qj_normal@I should speak to @qj_highlight@Traiborn @qj_normal@in the @qj_highlight@Wizards' Tower@qj_normal@."];
+    if (progress === 2) {
+      const done = { 1: "an egg", 2: "the milk", 4: "the flour" };
+      for (const bit of [1, 2, 4]) {
+        if (state & bit) lines.push(`<str>I successfully enchanted ${done[bit]} (Traiborn is looking after it`, "<str>for me).");
+      }
+      const owed = { 1: "an @qj_highlight@egg.", 2: "a @qj_highlight@bucket of milk.", 4: "a @qj_highlight@pot of flour." };
+      for (const bit of [1, 2, 4]) {
+        if (!(state & bit)) lines.push(`@qj_normal@I must bring @qj_highlight@Traiborn @qj_normal@${owed[bit]}`);
+      }
+    }
+    if (progress >= 3) {
+      lines.push("<str>I successfully enchanted the three ingredients. (Traiborn is", "<str>looking after them for me)");
+    }
+    if (progress === 3) {
+      lines.push("@qj_normal@I have got the @qj_highlight@enchanted ingredients @qj_normal@from @qj_highlight@Traiborn @qj_normal@and must",
+        "@qj_highlight@@qj_normal@make a @qj_highlight@Cake of Guidance @qj_normal@with them.");
+    }
+    if (progress >= 4) lines.push("<str>I made the Cake of Guidance.");
+    if (progress === 4) {
+      lines.push("@qj_normal@I must give the Cake of Guidance to the @qj_highlight@Lumbridge Guide @qj_normal@ in",
+        "@qj_normal@@qj_highlight@@qj_highlight@Lumbridge Castle.");
+    }
+    if (progress >= 5) lines.push("<str>I freed the Lumbridge Guide with a Cake of Guidance.", "", "<col=ff0000>QUEST COMPLETE!</col>");
+    return Object.assign(lines, { wrapped: true });
+  }
+
   function journalProgress(player, context) {
     const name = context?.row?.displayname?.[0];
     const child = name?.startsWith("Recipe for Disaster - ") ? name.slice("Recipe for Disaster - ".length) : null;
@@ -3821,6 +3715,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       if (stage(player) < STAGE_OPENING_COMPLETE) return ["I must help the Cook prepare the banquet before I can rescue the council members."];
       if (player.getAttribute(FEAST_PENDING_ATTRIBUTE)) return ["I should enter the dining room in Lumbridge Castle to attend the banquet."];
       const progress = readStage(player);
+      if (child === "Lumbridge Guide" && progress >= 1) return guideJournal(player);
       const steps = rescueJournals[child];
       const current = steps.filter(([value]) => value <= progress).pop() ?? steps[0];
       const complete = progress >= steps[steps.length - 1][0];
@@ -3840,11 +3735,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   }
 
   function buildJournal(player, _quest, context) {
-    return journalProgress(player, context).flatMap(wrapJournalLine);
+    const lines = journalProgress(player, context);
+    return lines.wrapped ? lines : lines.flatMap(wrapJournalLine);
   }
 
   function syncQuestState({ player }) {
     recoverOpeningFeast(player);
+    Guide.recover(player);
     if (player.getAttribute(FEAST_PENDING_ATTRIBUTE) && inZone(player, DINING_DIMENSION) && !Feast.get(player)) {
       moveTo(player, DINING_EXIT.x, DINING_EXIT.y, DINING_EXIT.z);
     }
@@ -3874,6 +3771,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.persistAttribute(DWARF_STAGE_ATTRIBUTE, 0);
   api.persistAttribute(GUIDE_STATE_ATTRIBUTE);
   api.persistAttribute(GUIDE_STAGE_ATTRIBUTE, 0);
+  api.persistAttribute(GUIDE_QUIZ_ATTRIBUTE, null);
+  api.persistAttribute(GUIDE_VISION_EXIT_ATTRIBUTE, null);
   api.persistAttribute(DAVE_STATE_ATTRIBUTE);
   api.persistAttribute(DAVE_STAGE_ATTRIBUTE, 0);
   api.persistAttribute(DAVE_RECIPE_ATTRIBUTE);
@@ -3919,7 +3818,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleDwarfBarChoice);
   api.onCustomEvent("npc-dialogue:choice", handleAmikWiseOldManChoice);
   api.onCustomEvent("interface:closed", handleAmikWiseOldManBriefingClosed);
-  api.onCustomEvent("npc-dialogue:condition", handleGuideConditionGrant);
   api.onCustomEvent("npc-dialogue:action", handleFeastAction);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleFeastLine);
@@ -3941,7 +3839,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onItemOnItem(handleDwarfItems, { noted: false });
   api.onItemOnItem(handleAmikItems, { noted: false });
   api.onItemOnItem(handleAwowogeiItems, { noted: false });
-  api.onItemOnItem(handleGuideCakeItems, { noted: false });
+  api.onItemOnItem(Guide.handleMix, { noted: false });
   api.onItemOnItem(handleDaveStewMix, { noted: false });
   api.onItemOnNpc(rescueByItem);
   api.onItemOnObject(feedCouncil, { noted: false });
@@ -3959,7 +3857,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onItemOnItem(handlePirateFoodItems, { noted: false });
   api.onItemOnItem(handleSkrachItems, { noted: false });
   api.onItemOnObject(handlePirateRange, { noted: false });
-  api.onItemOnObject(handleGuideRange, { noted: false });
+  api.onItemOnObject(Guide.handleRangeItem, { noted: false });
+  api.onBeforeObjectInteraction(Guide.handleRangeOp);
+  api.onInterfaceActionClick(Guide.handleDisplayButton);
+  api.onCustomEvent("interface:closed", Guide.handleClosed);
   api.onItemAction("Antique lamp", { Rub: handleLampRub });
   api.onItemAction("Dragon token", { Rub: handleDragonToken });
   api.onNpcDeath(handleNpcDeath);
@@ -3988,7 +3889,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onNpcInteraction("Rantz", { "Talk-to": handleRantzTalk });
   api.onNpcInteraction(handleOgreBoatTalk);
   api.onNpcRoute(routeOgreBoat);
-  api.onNpcInteraction("Wizard Traiborn", { "Talk-to": handleTraiborn });
+  api.onNpcInteraction("Wizard Traiborn", { "Talk-to": Guide.handleTraiborn });
   api.onNpcInteraction(handleDaveTalk);
   api.onNpcInteraction("Doris", { "Talk-to": handleDorisTalk });
   api.onNpcInteraction("Wise Old Man", { "Talk-to": handleAmikWiseOldMan });

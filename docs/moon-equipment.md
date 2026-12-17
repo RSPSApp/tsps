@@ -35,7 +35,7 @@ and `blood_moon_helm_broken` (the Blue set is `frost_moon_*`). The Last Man Stan
   in 3926 and 4057; the newest is used. The pieces were renamed from "Blood moon helm" on
   16 September 2026 (Wiki), so the lines use the cache's names.
 - **Broken:** at 0 the piece turns broken and stays worn; it cannot be put on again until
-  repaired. The Bloodrager and Frostweaver set effects still count it (Wiki, each set's page).
+  repaired. The set effects still count it (Wiki, each set's page).
 
 ## Check
 

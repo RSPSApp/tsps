@@ -721,16 +721,17 @@ test("Conniving Clues: the clue perks, no items at emote, Falo and Charlie steps
   assert.equal(contract.sent.messages.at(-1), "Read a Clue Scroll to allow the contract to find its location.", "the cache's line");
 });
 
-test("Nature's Accord: ten times the yield, noted, with its XP; crops never die and a seed is kept 20% of the time", () => {
+test("Nature's Accord: ten times the yield, noted, with its XP; crops never catch disease or die and a seed is kept 20% of the time", () => {
   const who = cases(NATURES_ACCORD);
   const pick = emit("farming:pick", { player: who.relic, itemId: I.POTATO, amount: 1, experience: 9, stored: 0 });
   assert.deepEqual([pick.itemId, pick.amount, pick.experience], [Common.noted(I.POTATO), 10, 90]);
   Math.random = () => 0.1;
-  const rules = emit("farming:plant-rules", { player: who.relic, seedId: I.POTATO_SEED, keepSeed: false, undying: false, message: null });
-  assert.deepEqual([rules.undying, rules.keepSeed], [true, true]);
+  const rules = emit("farming:plant-rules", { player: who.relic, seedId: I.POTATO_SEED, keepSeed: false, diseaseFree: false, undying: false, message: null });
+  assert.deepEqual([rules.diseaseFree, rules.undying, rules.keepSeed], [true, true, true]);
   for (const player of others(who)) {
     assert.equal(emit("farming:pick", { player, itemId: I.POTATO, amount: 1, experience: 9, stored: 0 }).amount, 1);
-    assert.equal(emit("farming:plant-rules", { player, seedId: I.POTATO_SEED, keepSeed: false, undying: false }).undying, false);
+    const theirs = emit("farming:plant-rules", { player, seedId: I.POTATO_SEED, keepSeed: false, diseaseFree: false, undying: false });
+    assert.deepEqual([theirs.diseaseFree, theirs.undying], [false, false]);
   }
 });
 

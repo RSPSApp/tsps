@@ -260,15 +260,41 @@ function groundRegion(x: number, z: number, span: number): GroundRegion {
     };
 }
 
-/** Weather on exposed terrain, with local accumulation and tracks that survive map streaming. */
-export class WeatherGround {
+/** Material and height data published together after a full pass over the visible regions. */
+class GroundAtlas {
     /** Height corners for each source plane, deposition, then roof footprints. */
     readonly data = new Float32Array(WEATHER_GROUND_SIZE * WEATHER_GROUND_HEIGHT * 4).fill(WEATHER_INVALID_GROUND_HEIGHT);
-    readonly shelter = new WeatherShelterField(WEATHER_GROUND_SIZE, WEATHER_GROUND_PLANES);
-    private readonly walls = new Uint16Array(WEATHER_GROUND_SIZE ** 2 * WEATHER_GROUND_PLANES);
-    readonly climate = new WeatherClimateMask();
     /** UNORM wetness, snow depth, gloss and land coverage (sand occupies the upper half of alpha). */
     readonly coverage = new Uint8Array(WEATHER_SURFACE_SIZE ** 2 * 4);
+    objectSand = 0;
+    sandActive = false;
+    activeSnow = false;
+    activeDeepSnow = false;
+    hasWeather = false;
+    readonly tileRegions: (GroundRegion | undefined)[] = new Array(WEATHER_GROUND_SIZE ** 2);
+    readonly tileIndices = new Uint32Array(WEATHER_GROUND_SIZE ** 2);
+    readonly tilePlanes = new Uint8Array(WEATHER_GROUND_SIZE ** 2);
+}
+
+/** Weather on exposed terrain, with local accumulation and tracks that survive map streaming. */
+export class WeatherGround {
+    private readonly walls = new Uint16Array(WEATHER_GROUND_SIZE ** 2 * WEATHER_GROUND_PLANES);
+    /** Retained fraction and fresh snowfall on bare ground, shared with footprints. */
+    private readonly snowRetention = new Float32Array(WEATHER_GROUND_SIZE ** 2);
+    private readonly snowRefill = new Float32Array(WEATHER_GROUND_SIZE ** 2 * SURFACE_TEXELS_PER_TILE);
+    private atlas = new GroundAtlas();
+    private spare?: GroundAtlas;
+    private build?: Generator<number, void>;
+    private readonly tracksBeforeStep = new Map<GroundRegion, Map<number, number>>();
+    private lastFrame = -Infinity;
+
+    get data() { return this.atlas.data; }
+    get coverage() { return this.atlas.coverage; }
+    get objectSand() { return this.atlas.objectSand; }
+    get sandActive() { return this.atlas.sandActive; }
+
+    readonly shelter = new WeatherShelterField(WEATHER_GROUND_SIZE, WEATHER_GROUND_PLANES);
+    readonly climate = new WeatherClimateMask();
     /** Higher-resolution UNORM channels for removed and banked snow. */
     readonly trackMask = new Uint8Array(WEATHER_TRACK_SIZE ** 2 * WEATHER_TRACK_CHANNELS);
     trackRevision = 0;
@@ -277,10 +303,8 @@ export class WeatherGround {
     readonly objectTops = new Float32Array(WEATHER_OBJECT_SIZE ** 2 * 4);
     objectSnow = 0;
     objectWetness = 0;
-    objectSand = 0;
     objectTopsActive = false;
     objectRevision = 0;
-    sandActive = false;
     originX = 0;
     originZ = 0;
     private lastBuild = -Infinity;
@@ -290,19 +314,10 @@ export class WeatherGround {
     private instanceRegionX?: number;
     private instanceRegionY?: number;
     private lastActorSample = -Infinity;
-    private activeSnow = false;
-    private activeDeepSnow = false;
-    private hasWeather = false;
     private readonly dirtyTrackTiles = new Set<number>();
     private readonly paintedTrackTiles = new Set<number>();
     private readonly regions = new Map<string, GroundRegion>();
     private readonly history = new WeatherGroundHistory(REBUILD_INTERVAL_MS * 3);
-    private readonly tileRegions: (GroundRegion | undefined)[] = new Array(WEATHER_GROUND_SIZE ** 2);
-    private readonly tileIndices = new Uint32Array(WEATHER_GROUND_SIZE ** 2);
-    private readonly tilePlanes = new Uint8Array(WEATHER_GROUND_SIZE ** 2);
-    /** Retained fraction and fresh snowfall on bare ground, shared with footprints. */
-    private readonly snowRetention = new Float32Array(WEATHER_GROUND_SIZE ** 2);
-    private readonly snowRefill = new Float32Array(WEATHER_GROUND_SIZE ** 2 * SURFACE_TEXELS_PER_TILE);
     private readonly objectDistance = new Uint8Array(WEATHER_SURFACE_SIZE ** 2).fill(MAX_OBJECT_DISTANCE);
     private readonly horizontalDistance = new Uint8Array(WEATHER_SURFACE_SIZE ** 2);
     private readonly tileObjectDistance = new Uint8Array(WEATHER_GROUND_SIZE ** 2).fill(MAX_OBJECT_DISTANCE);
@@ -313,11 +328,11 @@ export class WeatherGround {
     private actorEpoch = 0;
 
     get active(): boolean {
-        return this.hasWeather;
+        return this.atlas.hasWeather;
     }
 
     hasSandHistory(now: number): boolean {
-        return this.sandActive || this.history.hasSand(now);
+        return this.atlas.sandActive || this.history.hasSand(now);
     }
 
     update(renderer: GroundHost, weather: AtmosphereFrame, now: number): boolean {
@@ -340,10 +355,28 @@ export class WeatherGround {
             (this.climatePlane !== plane || this.instanceRegionX !== renderer.instanceRegionX ||
                 this.instanceRegionY !== renderer.instanceRegionY));
         const rebuild = recentered || changedRegionalLogic || changedClimateSource || now - this.lastBuild >= REBUILD_INTERVAL_MS;
-        const wasActive = this.hasWeather;
+        const wasActive = this.atlas.hasWeather;
         const rain = weather.surface ? weather.rain : 0;
         const dust = weather.surface && weather.kind === "Sandstorm" ? weather.dust : 0;
-        if (rebuild) {
+        // Ordinary frames advance the same weather observation a few map rows at a time.
+        // A recenter or a long gap needs a complete atlas immediately.
+        const frameMs = now - this.lastFrame;
+        const synchronous = recentered || changedClimateSource || changedRegionalLogic || frameMs >= REBUILD_INTERVAL_MS;
+        this.lastFrame = now;
+        let published = false;
+        if (this.build && synchronous) {
+            // Settled regions already carry per-tile timestamps. Catch the rest up from their
+            // own observations on the new pass, without finishing an atlas we cannot display.
+            const current = this.atlas;
+            this.atlas = this.spare!;
+            this.refreshTrackTiles(this.regions.values(), this.lastBuild);
+            this.atlas = current;
+            this.build = undefined;
+            this.tracksBeforeStep.clear();
+        } else if (this.build) {
+            published = this.advanceBuild(frameMs);
+        }
+        if (!this.build && rebuild) {
             const elapsed = Number.isFinite(this.lastBuild) ? Math.max(0, (now - this.lastBuild) / 1000) : REBUILD_INTERVAL_MS / 1000;
             const scope = renderer.instanceActive ? "instance" : weatherScope(playerX, playerZ);
             const preview = settings?.previewWeather ?? "Automatic";
@@ -389,30 +422,16 @@ export class WeatherGround {
             const objectsHaveWeather = Math.max(this.objectSnow, this.objectWetness) >= MIN_COVERAGE;
             if (!wasActive && !objectsHaveWeather && !this.history.hasPrecipitation(now) && this.regions.size === 0) return false;
 
-            this.data.fill(WEATHER_INVALID_GROUND_HEIGHT, 0, DEPOSITION_DATA_OFFSET);
-            this.data.fill(0, DEPOSITION_DATA_OFFSET);
-            this.walls.fill(0);
             this.climate.update(renderer, originX, originZ, WEATHER_GROUND_SIZE, regionalLogic, plane);
-            this.coverage.fill(0);
-            this.tileRegions.fill(undefined);
-            this.hasWeather = false;
-            this.activeSnow = false;
-            this.activeDeepSnow = false;
             this.rebuildObjectTops(renderer, recentered);
-            if (this.groundDistanceRevision !== this.objectRevision && (this.history.hasSolidPrecipitation(now) || this.sandActive)) {
+            if (this.groundDistanceRevision !== this.objectRevision && (this.history.hasSolidPrecipitation(now) || this.atlas.sandActive)) {
                 this.rebuildObjectDistance();
             }
-            this.objectSand = 0;
-            this.sandActive = false;
-            const visible = this.rebuild(renderer, weather, now, scope);
-            this.shelter.update({ data: this.data, walls: this.walls, deposits: DEPOSITION_DATA_OFFSET,
-                roofs: SHELTER_MASK_OFFSET, originX, originZ });
-            this.sandActive ||= this.objectTopsActive && this.objectSand >= MIN_COVERAGE;
-            this.refreshTrackTiles(visible, now);
-            this.hasWeather ||= this.objectTopsActive && objectsHaveWeather;
+            this.build = this.buildAtlas(renderer, { ...weather }, now, scope, objectsHaveWeather);
+            if (!published || synchronous) published = this.advanceBuild(synchronous ? Infinity : frameMs);
         }
 
-        const trackActors = this.activeSnow && renderer.frameSnowActors !== null;
+        const trackActors = this.atlas.activeSnow && renderer.frameSnowActors !== null;
         if (trackActors && now - this.lastActorSample >= ACTOR_INTERVAL_MS) {
             this.lastActorSample = now;
             this.trackActors(renderer, now, playerX, playerZ);
@@ -420,7 +439,50 @@ export class WeatherGround {
             this.steps.clear();
         }
         if (this.dirtyTrackTiles.size) this.publishTracks();
-        return rebuild && (this.hasWeather || wasActive);
+        return published && (this.atlas.hasWeather || wasActive);
+    }
+
+    /** A complete atlas stays available to both renderers and to footsteps between slices. */
+    private advanceBuild(frameMs: number): boolean {
+        const current = this.atlas;
+        this.atlas = this.spare ?? new GroundAtlas();
+        this.spare = current;
+        const deadline = performance.now() + 2;
+        // At lower refresh rates process proportionately more cells per frame, so a busy
+        // renderer still observes continuous snowfall instead of recording a gap in history.
+        const minimumCells = WEATHER_GROUND_SIZE ** 2 * frameMs / REBUILD_INTERVAL_MS;
+        let cells = 0;
+        do {
+            const slice = this.build!.next();
+            if (slice.done) {
+                this.build = undefined;
+                this.tracksBeforeStep.clear();
+                return true;
+            }
+            cells += slice.value;
+        } while (cells < minimumCells || performance.now() < deadline);
+        this.spare = this.atlas;
+        this.atlas = current;
+        return false;
+    }
+
+    private *buildAtlas(
+        renderer: GroundHost, weather: AtmosphereFrame, now: number, scope: string, objectsHaveWeather: boolean,
+    ): Generator<number, void> {
+        const atlas = this.atlas;
+        atlas.data.fill(WEATHER_INVALID_GROUND_HEIGHT, 0, DEPOSITION_DATA_OFFSET);
+        atlas.data.fill(0, DEPOSITION_DATA_OFFSET);
+        this.walls.fill(0);
+        atlas.coverage.fill(0);
+        atlas.tileRegions.fill(undefined);
+        atlas.hasWeather = atlas.activeSnow = atlas.activeDeepSnow = atlas.sandActive = false;
+        atlas.objectSand = 0;
+        const visible = yield* this.rebuild(renderer, weather, now, scope);
+        this.shelter.update({ data: atlas.data, walls: this.walls, deposits: DEPOSITION_DATA_OFFSET,
+            roofs: SHELTER_MASK_OFFSET, originX: this.originX, originZ: this.originZ });
+        atlas.sandActive ||= this.objectTopsActive && atlas.objectSand >= MIN_COVERAGE;
+        this.refreshTrackTiles(visible, now);
+        atlas.hasWeather ||= this.objectTopsActive && objectsHaveWeather;
     }
 
     private rebuildObjectTops(renderer: GroundHost, recentered: boolean): void {
@@ -540,12 +602,13 @@ export class WeatherGround {
         }
     }
 
-    private rebuild(renderer: GroundHost, weather: AtmosphereFrame, now: number, playerScope: string): GroundRegion[] {
+    private *rebuild(renderer: GroundHost, weather: AtmosphereFrame, now: number, playerScope: string): Generator<number, GroundRegion[]> {
         const { worldEntityMapIds, visibleMaps } = renderer.mapManager;
         const cameraPlane = renderer.getPlayerRawPlane?.() ?? 0;
         const visible: GroundRegion[] = [];
-        for (const map of visibleMaps) {
-            if (worldEntityMapIds.has(map.id) || !map.heightMapData?.length) continue;
+        const maps = visibleMaps.filter(map => !worldEntityMapIds.has(map.id) && map.heightMapData?.length);
+        const playerX = renderer.playerPosUni[0], playerZ = renderer.playerPosUni[1];
+        for (const map of maps) {
             const offsetX = Math.floor(map.getRenderBaseWorldX()) - this.originX;
             const offsetZ = Math.floor(map.getRenderBaseWorldY()) - this.originZ;
             const span = map.getLocalTileSpan();
@@ -554,8 +617,7 @@ export class WeatherGround {
             if (startX >= endX || startZ >= endZ) continue;
 
             const worldX = offsetX + this.originX, worldZ = offsetZ + this.originZ;
-            const playerMap = renderer.playerPosUni[0] >= worldX && renderer.playerPosUni[0] < worldX + span &&
-                renderer.playerPosUni[1] >= worldZ && renderer.playerPosUni[1] < worldZ + span;
+            const playerMap = playerX >= worldX && playerX < worldX + span && playerZ >= worldZ && playerZ < worldZ + span;
             const centerX = worldX + span * 0.5, centerZ = worldZ + span * 0.5;
             const scope = renderer.instanceActive ? playerScope : weatherScope(centerX, centerZ);
             const environment = resolveHdEnvironment(centerX, centerZ).name;
@@ -584,7 +646,7 @@ export class WeatherGround {
             for (let z = startZ; z < endZ; z++) {
                 for (let x = startX; x < endX; x++) {
                     const tile = (z + offsetZ) * WEATHER_GROUND_SIZE + x + offsetX;
-                    if (this.tileRegions[tile]) continue;
+                    if (this.atlas.tileRegions[tile]) continue;
                     const localIndex = z * span + x;
                     let eligibility = state.eligibility[localIndex];
                     if (eligibility === UNKNOWN_DEPOSITION) {
@@ -595,19 +657,20 @@ export class WeatherGround {
                     const allowed = this.regionalLogic ? eligibility : DEPOSIT_ALL;
                     this.settleScenery(state, tile, localIndex, now, weatherSince(state.settlementAt[localIndex], eligibility), allowed);
                     const exposed = this.writeTerrain(renderer, map, tile, localIndex, x, z);
-                    const flags = this.data[DEPOSITION_DATA_OFFSET + tile * 4 + 2];
+                    const flags = this.atlas.data[DEPOSITION_DATA_OFFSET + tile * 4 + 2];
                     const eaves = ((flags >> 2) & GROUND_PLANE_MASK) & ~(flags >> (2 + WEATHER_GROUND_PLANES));
                     const settling = exposed | eaves;
                     if (settling === 0) continue;
                     // All exposed planes draw buildup. Tracks belong to the active world plane.
                     const plane = (settling & (1 << cameraPlane)) !== 0 ? cameraPlane : 31 - Math.clz32(settling);
-                    this.data[DEPOSITION_DATA_OFFSET + tile * 4 + 3] = exposed | (plane << WEATHER_GROUND_PLANES);
+                    this.atlas.data[DEPOSITION_DATA_OFFSET + tile * 4 + 3] = exposed | (plane << WEATHER_GROUND_PLANES);
                     const overlay = map.tileOverlays?.[plane]?.[x + map.borderSize]?.[z + map.borderSize] ?? 0;
                     const profile = groundProfile(this.material(map, plane, x, z, overlay));
                     this.settleTile(map, state, tile, localIndex, plane, x, z, profile,
                         now, weatherSince(state.sampledAt[localIndex], eligibility), (allowed & DEPOSIT_SNOW) !== 0,
                         weather.wind, weather.windDirection);
                 }
+                yield endX - startX;
             }
         }
         while (this.regions.size > MAX_TRACKED_SQUARES) this.regions.delete(this.regions.keys().next().value!);
@@ -631,11 +694,11 @@ export class WeatherGround {
         region.sand[local] = sand;
         region.settlementAt[local] = now;
         const i = DEPOSITION_DATA_OFFSET + tile * 4;
-        this.data[i] = snow;
-        this.data[i + 1] = sand;
-        this.data[i + 2] = allowed;
-        this.objectSand = Math.max(this.objectSand, sand);
-        this.hasWeather ||= this.objectTopsActive && Math.max(snow, sand) >= MIN_COVERAGE;
+        this.atlas.data[i] = snow;
+        this.atlas.data[i + 1] = sand;
+        this.atlas.data[i + 2] = allowed;
+        this.atlas.objectSand = Math.max(this.atlas.objectSand, sand);
+        this.atlas.hasWeather ||= this.objectTopsActive && Math.max(snow, sand) >= MIN_COVERAGE;
     }
 
     private material(map: GroundMap, plane: number, x: number, z: number, overlay: number): HdGroundMaterial {
@@ -684,14 +747,14 @@ export class WeatherGround {
             const footprint = physicalRoofs?.[index] || WEATHER_FULL_SHELTER;
             if ((footprint & ~cover) !== 0) exposed |= bit;
             if (cover === 0) continue;
-            this.data[SHELTER_MASK_OFFSET + tile * 4 + plane] = cover;
+            this.atlas.data[SHELTER_MASK_OFFSET + tile * 4 + plane] = cover;
             sheltered |= bit;
             // Partial projections include eaves and exposed corners even on a tile
             // flagged for roof visibility. Let walls and outdoor access split them.
             if (flagged && (ceiling | fallback) === WEATHER_FULL_SHELTER) indoors |= bit;
         }
         // The two deposit permission bits are followed by covered and indoor plane masks.
-        this.data[DEPOSITION_DATA_OFFSET + tile * 4 + 2] += (sheltered | (indoors << WEATHER_GROUND_PLANES)) << 2;
+        this.atlas.data[DEPOSITION_DATA_OFFSET + tile * 4 + 2] += (sheltered | (indoors << WEATHER_GROUND_PLANES)) << 2;
         return exposed;
     }
 
@@ -702,10 +765,10 @@ export class WeatherGround {
         const right = ix < size - 1 ? left + 1 : left;
         const down = iz < size - 1 ? size : 0;
         const i = (tile + plane * WEATHER_GROUND_SIZE ** 2) * 4;
-        this.data[i] = heights[left] * HEIGHT_UNITS;
-        this.data[i + 1] = heights[right] * HEIGHT_UNITS;
-        this.data[i + 2] = heights[left + down] * HEIGHT_UNITS;
-        this.data[i + 3] = heights[right + down] * HEIGHT_UNITS;
+        this.atlas.data[i] = heights[left] * HEIGHT_UNITS;
+        this.atlas.data[i + 1] = heights[right] * HEIGHT_UNITS;
+        this.atlas.data[i + 2] = heights[left + down] * HEIGHT_UNITS;
+        this.atlas.data[i + 3] = heights[right + down] * HEIGHT_UNITS;
     }
 
     private settleTile(
@@ -767,6 +830,11 @@ export class WeatherGround {
         const snowPeriods = snowAllowed ? periods : NO_PERIODS;
         // Flat, unobstructed samples with the same starting depth have identical histories.
         const uniformExposure = xDrift === 0 && zDrift === 0 && this.tileObjectDistance[tile] === MAX_OBJECT_DISTANCE;
+        // During a normal observation, identical exposure gives exactly the same fall fraction
+        // even when adjacent samples have different slopes, capacities or starting depths.
+        const short = snowPeriods.length === 1 && snowPeriods[0].seconds <= 1 ? snowPeriods[0] : undefined;
+        const stepRate = short ? baseFallRate * short.snow / short.snowDepth : 0;
+        let lastExposure = -1, stepFall = 0;
         let lastDepth = -1, lastSettled = 0, lastRefill = 0;
         for (let row = 0; row < WEATHER_SURFACE_RESOLUTION; row++) {
             let drift = startDrift + zDrift * row;
@@ -785,20 +853,33 @@ export class WeatherGround {
                     // The first snow holds at obstructions. Fresh snow grips the powder already in open areas.
                     const baseCapacity = snowCapacity * clamp(drift, 0.68, 1.22);
                     const refillExposure = snowRefillExposure[distance];
-                    for (const weather of snowPeriods) {
-                        const capacity = baseCapacity * weather.snowDepth;
-                        const fallRate = baseFallRate * weather.snow / weather.snowDepth;
-                        let grip = smooth((settled / capacity - 0.08) / 0.23);
-                        if (fallRate > 0 && weather.seconds > 1 && grip < 1 && refillExposure < 1) {
-                            const middle = settlePrecipitationPeriod(settled, capacity, fallRate * Math.max(refillExposure, 0.30 + 0.70 * grip),
-                                weather.meltRate, Math.sqrt(weather.retain), weather.seconds * 0.5);
-                            grip = smooth((middle / capacity - 0.08) / 0.23);
-                        }
+                    if (short) {
+                        const capacity = baseCapacity * short.snowDepth;
+                        const grip = smooth((settled / capacity - 0.08) / 0.23);
                         const exposure = Math.max(refillExposure, 0.30 + 0.70 * grip);
-                        settled = settlePrecipitationPeriod(settled, capacity, fallRate * exposure, weather.meltRate, weather.retain, weather.seconds);
-                        if (tracked) {
-                            refill = refill * weather.retain +
-                                settlePrecipitationPeriod(0, capacity, fallRate * refillExposure, weather.meltRate, weather.retain, weather.seconds);
+                        if (exposure !== lastExposure) {
+                            lastExposure = exposure;
+                            stepFall = -Math.expm1(-stepRate * exposure * short.seconds);
+                        }
+                        settled = addPrecipitation(settled * short.retain, capacity, stepFall);
+                        if (tracked) refill = capacity * (exposure === refillExposure ? stepFall :
+                            -Math.expm1(-stepRate * refillExposure * short.seconds));
+                    } else {
+                        for (const weather of snowPeriods) {
+                            const capacity = baseCapacity * weather.snowDepth;
+                            const fallRate = baseFallRate * weather.snow / weather.snowDepth;
+                            let grip = smooth((settled / capacity - 0.08) / 0.23);
+                            if (fallRate > 0 && weather.seconds > 1 && grip < 1 && refillExposure < 1) {
+                                const middle = settlePrecipitationPeriod(settled, capacity, fallRate * Math.max(refillExposure, 0.30 + 0.70 * grip),
+                                    weather.meltRate, Math.sqrt(weather.retain), weather.seconds * 0.5);
+                                grip = smooth((middle / capacity - 0.08) / 0.23);
+                            }
+                            const exposure = Math.max(refillExposure, 0.30 + 0.70 * grip);
+                            settled = settlePrecipitationPeriod(settled, capacity, fallRate * exposure, weather.meltRate, weather.retain, weather.seconds);
+                            if (tracked) {
+                                refill = refill * weather.retain +
+                                    settlePrecipitationPeriod(0, capacity, fallRate * refillExposure, weather.meltRate, weather.retain, weather.seconds);
+                            }
                         }
                     }
                     lastSettled = settled;
@@ -807,10 +888,10 @@ export class WeatherGround {
                 region.snow[localSnow + index] = settled;
                 this.snowRefill[localRefill + index] = refill;
                 maximumSnow = Math.max(maximumSnow, settled);
-                this.coverage[sample * 4 + 1] = snowByte(settled);
+                this.atlas.coverage[sample * 4 + 1] = snowByte(settled);
                 const grains = Math.round(sand * sandExposure[distance] * (255 - WEATHER_LAND_COVERAGE));
-                this.sandActive ||= grains > 0;
-                this.coverage[sample * 4 + 3] = WEATHER_LAND_COVERAGE + grains;
+                this.atlas.sandActive ||= grains > 0;
+                this.atlas.coverage[sample * 4 + 3] = WEATHER_LAND_COVERAGE + grains;
                 drift += xDrift;
             }
         }
@@ -818,24 +899,24 @@ export class WeatherGround {
         const wetted = clamp(wetness + melting);
         region.wet[local] = wetted;
 
-        this.tileRegions[tile] = region;
-        this.tileIndices[tile] = local;
+        this.atlas.tileRegions[tile] = region;
+        this.atlas.tileIndices[tile] = local;
         this.snowRetention[tile] = snowAllowed ? retain : 0;
         if (wetted < MIN_COVERAGE && maximumSnow < MIN_COVERAGE && sand === 0) return;
 
-        this.hasWeather = true;
-        this.activeSnow ||= maximumSnow >= MIN_WALKABLE_SNOW;
-        this.activeDeepSnow ||= maximumSnow >= 0.90;
+        this.atlas.hasWeather = true;
+        this.atlas.activeSnow ||= maximumSnow >= MIN_WALKABLE_SNOW;
+        this.atlas.activeDeepSnow ||= maximumSnow >= 0.90;
         const bridge = (map.getTileRenderFlag?.(1, x, z) ?? 0) & TILE_FLAG_BRIDGE;
-        this.tilePlanes[tile] = (1 << plane) | (bridge && plane > 0 ? 1 << (plane - 1) : 0);
+        this.atlas.tilePlanes[tile] = (1 << plane) | (bridge && plane > 0 ? 1 << (plane - 1) : 0);
 
         const wet = byte(wetted), gloss = byte(profile.gloss * (1 - 0.6 * runoff));
         for (let row = 0; row < WEATHER_SURFACE_RESOLUTION; row++) {
             const start = (fineZ + row) * WEATHER_SURFACE_SIZE + fineX;
             for (let column = 0; column < WEATHER_SURFACE_RESOLUTION; column++) {
                 const cell = (start + column) * 4;
-                this.coverage[cell] = wet;
-                this.coverage[cell + 2] = gloss;
+                this.atlas.coverage[cell] = wet;
+                this.atlas.coverage[cell + 2] = gloss;
             }
         }
     }
@@ -916,7 +997,7 @@ export class WeatherGround {
         variation: number, plane: number, size: number, humanSole: boolean): void {
         const scale = WEATHER_TRACK_RESOLUTION;
         const cx = x - this.originX, cz = z - this.originZ;
-        const radius = (this.activeDeepSnow ? DEEP_STEP_RADIUS : STEP_RADIUS) * size;
+        const radius = (this.atlas.activeDeepSnow ? DEEP_STEP_RADIUS : STEP_RADIUS) * size;
         const firstColumn = Math.max(0, Math.floor((cx - radius) * scale));
         const lastColumn = Math.min(WEATHER_TRACK_SIZE - 1, Math.floor((cx + radius) * scale));
         const firstRow = Math.max(0, Math.floor((cz - radius) * scale));
@@ -934,11 +1015,11 @@ export class WeatherGround {
                 const along = (dx * ux + dz * uz) / size, side = (dz * ux - dx * uz) / size;
                 if (along * along + side * side >= radiusSquared) continue;
                 const tile = Math.floor(row / scale) * WEATHER_GROUND_SIZE + Math.floor(column / scale);
-                const region = this.tileRegions[tile];
-                if (!region || (this.tilePlanes[tile] & (1 << plane)) === 0) continue;
-                const floor = this.data[DEPOSITION_DATA_OFFSET + tile * 4 + 3] >> WEATHER_GROUND_PLANES;
+                const region = this.atlas.tileRegions[tile];
+                if (!region || (this.atlas.tilePlanes[tile] & (1 << plane)) === 0) continue;
+                const floor = this.atlas.data[DEPOSITION_DATA_OFFSET + tile * 4 + 3] >> WEATHER_GROUND_PLANES;
                 if (this.trackUnderRoof(tile, floor, column, row) || this.trackOverWater(tile, floor, column, row)) continue;
-                const local = this.tileIndices[tile];
+                const local = this.atlas.tileIndices[tile];
                 const localColumn = column % scale, localRow = row % scale;
                 const sample = snowSampleForTrack(localColumn, localRow);
                 const snow = region.snow[local * SURFACE_TEXELS_PER_TILE + sample];
@@ -998,7 +1079,7 @@ export class WeatherGround {
         if (this.objectTops[sample + 3] >= 0) return false;
         const i = (tile + plane * WEATHER_GROUND_SIZE ** 2) * 4;
         const fx = (column % scale + 0.5) / scale, fz = (row % scale + 0.5) / scale;
-        const a = this.data[i], b = this.data[i + 1], c = this.data[i + 2], d = this.data[i + 3];
+        const a = this.atlas.data[i], b = this.atlas.data[i + 1], c = this.atlas.data[i + 2], d = this.atlas.data[i + 3];
         const near = a + (b - a) * fx, far = c + (d - c) * fx;
         return Math.abs(this.objectTops[sample] - (near + (far - near) * fz)) < 0.30;
     }
@@ -1006,6 +1087,11 @@ export class WeatherGround {
     private transferSnow(samples: readonly SnowTransfer[], scale: number): void {
         const cellsPerTile = PLANE_COUNT * TRACK_TEXELS_PER_TILE;
         for (const { region, cell, before, weight } of samples) {
+            if (this.build) {
+                let prior = this.tracksBeforeStep.get(region);
+                if (!prior) this.tracksBeforeStep.set(region, prior = new Map());
+                if (!prior.has(cell)) prior.set(cell, before);
+            }
             const local = Math.floor(cell / cellsPerTile);
             if (!region.tracks.delete(cell)) region.trackCountByTile[local]++;
             region.tracks.set(cell, before + weight * scale);
@@ -1028,7 +1114,7 @@ export class WeatherGround {
         }
     }
 
-    private refreshTrackTiles(visible: readonly GroundRegion[], now: number): void {
+    private refreshTrackTiles(visible: Iterable<GroundRegion>, now: number): void {
         for (const tile of this.paintedTrackTiles) this.dirtyTrackTiles.add(tile);
         for (const region of visible) {
             for (const [cell, depth] of region.tracks) {
@@ -1038,18 +1124,21 @@ export class WeatherGround {
                 const z = region.z - this.originZ + Math.floor(local / region.span);
                 if (x < 0 || x >= WEATHER_GROUND_SIZE || z < 0 || z >= WEATHER_GROUND_SIZE) continue;
                 const tile = z * WEATHER_GROUND_SIZE + x;
-                if (this.tileRegions[tile] !== region) continue;
+                if (this.atlas.tileRegions[tile] !== region) continue;
                 const pixel = Math.floor(cell / PLANE_COUNT) % TRACK_TEXELS_PER_TILE;
                 const sample = snowSampleForTrack(pixel % WEATHER_TRACK_RESOLUTION, Math.floor(pixel / WEATHER_TRACK_RESOLUTION));
                 // Powder fills the depression independently of the snow around it.
-                const remaining = Math.max(0, Math.abs(depth) * this.snowRetention[tile]
+                // Steps stamped after this observation do not refill retroactively.
+                const prior = this.tracksBeforeStep.get(region)?.get(cell) ?? depth;
+                const remaining = Math.max(0, Math.abs(prior) * this.snowRetention[tile]
                     - this.snowRefill[tile * SURFACE_TEXELS_PER_TILE + sample]);
-                if (snowByte(remaining) === 0) {
+                const updated = depth - prior + Math.sign(prior) * remaining;
+                if (snowByte(Math.abs(updated)) === 0) {
                     region.tracks.delete(cell);
                     region.trackCountByTile[local]--;
                 } else {
-                    region.tracks.set(cell, Math.sign(depth) * remaining);
-                    if (this.activeSnow) this.dirtyTrackTiles.add(tile);
+                    region.tracks.set(cell, updated);
+                    if (this.atlas.activeSnow) this.dirtyTrackTiles.add(tile);
                 }
             }
         }
@@ -1059,10 +1148,10 @@ export class WeatherGround {
         const scale = WEATHER_TRACK_RESOLUTION;
         let minX = WEATHER_TRACK_SIZE, minZ = WEATHER_TRACK_SIZE, maxX = -1, maxZ = -1;
         for (const tile of this.dirtyTrackTiles) {
-            const region = this.activeSnow ? this.tileRegions[tile] : undefined;
-            const local = this.tileIndices[tile];
-            const planes = this.tilePlanes[tile];
-            const floor = this.data[DEPOSITION_DATA_OFFSET + tile * 4 + 3] >> WEATHER_GROUND_PLANES;
+            const region = this.atlas.activeSnow ? this.atlas.tileRegions[tile] : undefined;
+            const local = this.atlas.tileIndices[tile];
+            const planes = this.atlas.tilePlanes[tile];
+            const floor = this.atlas.data[DEPOSITION_DATA_OFFSET + tile * 4 + 3] >> WEATHER_GROUND_PLANES;
             const localSnow = local * SURFACE_TEXELS_PER_TILE;
             const startX = (tile % WEATHER_GROUND_SIZE) * scale;
             const startZ = Math.floor(tile / WEATHER_GROUND_SIZE) * scale;
@@ -1114,6 +1203,10 @@ export class WeatherGround {
     }
 
     reset(): void {
+        this.build = undefined;
+        this.spare = undefined;
+        this.tracksBeforeStep.clear();
+        this.lastFrame = -Infinity;
         this.regions.clear();
         this.history.clear();
         this.waterOverlays.clear();
@@ -1122,17 +1215,17 @@ export class WeatherGround {
         this.objectTops.fill(0);
         this.objectSnow = 0;
         this.objectWetness = 0;
-        this.objectSand = 0;
+        this.atlas.objectSand = 0;
         this.objectTopsActive = false;
         this.objectDistance.fill(MAX_OBJECT_DISTANCE);
         this.tileObjectDistance.fill(MAX_OBJECT_DISTANCE);
         this.objectRevision++;
-        this.tileRegions.fill(undefined);
+        this.atlas.tileRegions.fill(undefined);
         this.lastBuild = -Infinity;
         this.lastActorSample = -Infinity;
-        this.activeSnow = false;
-        this.activeDeepSnow = false;
-        this.sandActive = false;
+        this.atlas.activeSnow = false;
+        this.atlas.activeDeepSnow = false;
+        this.atlas.sandActive = false;
         // Leave hasWeather set until update() reports the cleared textures.
     }
 }

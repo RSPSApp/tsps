@@ -126,6 +126,47 @@ test("ground weather retains sloped snow and separates wetness from gloss", () =
     assert.ok(slopeSnow < coverage(ground, 8.5, 4.5, 1));
 });
 
+test("a busy 15 FPS scene spreads settlement across frames and publishes the same complete atlas", (t) => {
+    const host = testTerrain();
+    const size = WEATHER_GROUND_SIZE;
+    const map = host.mapManager.visibleMaps[0];
+    map.getLocalTileSpan = () => size;
+    map.heightMapSize = size;
+    map.heightMapData = new Int16Array(size * size * 4);
+    host.playerPosUni = [origin + size / 2, origin + size / 2];
+    const reference = new WeatherGround();
+    const sliced = new WeatherGround();
+    for (let now = -4_000; now <= 0; now += 250) {
+        reference.update(host, snowfall, now);
+        sliced.update(host, snowfall, now);
+    }
+    const before = sliced.coverage;
+    const bytes = before.slice();
+    // Exhaust the time budget on each row: only the guaranteed minimum work per frame runs.
+    let clock = 0;
+    t.mock.method(performance, "now", () => clock += 3);
+    for (const now of [64, 128, 192, 256, 320, 384]) {
+        assert.equal(sliced.update(host, snowfall, now), false);
+        assert.equal(sliced.coverage, before);
+        assert.deepEqual(sliced.coverage, bytes);
+    }
+    assert.equal(reference.update(host, snowfall, 256), true);
+    assert.equal(sliced.update(host, snowfall, 448), true);
+    assert.deepEqual(sliced.coverage, reference.coverage);
+    assert.deepEqual(sliced.data, reference.data);
+    assert.deepEqual(sliced.shelter.data, reference.shelter.data);
+
+    // Recenter during the next partial pass. Only finish the new view and keep overlapping snow.
+    assert.equal(sliced.update(host, snowfall, 512), false);
+    reference.update(host, snowfall, 512);
+    host.playerPosUni[0] += 16;
+    assert.equal(sliced.update(host, snowfall, 576), true);
+    reference.update(host, snowfall, 576);
+    assert.equal(sliced.originX, reference.originX);
+    assert.deepEqual(sliced.coverage, reference.coverage);
+    assert.deepEqual(sliced.shelter.data, reference.shelter.data);
+});
+
 test("moving players and NPCs compact snow, with no trail across teleports or roofs", () => {
     const ground = new WeatherGround();
     const terrain = testTerrain();

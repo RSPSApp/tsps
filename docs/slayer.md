@@ -380,6 +380,10 @@ its task-kill path now calls.
 ### Other rules
 
 - **Turael and Aya** offer to replace a task they wouldn't give, which resets the streak (Wiki).
+  A Krystilia task always counts as one they wouldn't give, even when they assign the same monster
+  (it has to be killed in the Wilderness), and replacing it resets only the Wilderness streak. The
+  Wiki's Turael says such a request "will not work", but a user capture (rev 243, #8216) has Aya
+  replace Krystilia's 85 skeletons with 19 cows.
 - **Slayer level:** a monster with a Slayer level can't be attacked below it.
 
 ### Slayer helper
@@ -537,7 +541,12 @@ screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w
   and Aya say the short "You're still hunting X, you have # to go.", and for a task they wouldn't
   give go on with their transcript's offer to replace it, naming the standard and the Wilderness
   streak ("...standard task streak of 1. ... Wilderness task streak of 13."). Assignment plays that
-  branch of their transcript.
+  branch of their transcript. For a Krystilia task they say three lines the transcript lacks
+  instead (user capture, rev 243, #8216, the same for every task in it): "You're still hunting X
+  in the Wilderness on assignment from Krystilia, with # to go.", "Slaying in the Wilderness is
+  hard - I could give you a new assignment, if you'd like." and "If I replace your assignment, you
+  will reset your current Wilderness task streak of #. Is that okay? It won't affect your standard
+  task streak of #."
 - **Krystilia's first task** (recordings 3279, 3434): Assignment starts with her Wilderness warning
   ("Before I assign you anything, ..."), her transcript's branch for a player who has never had a
   Wilderness task.

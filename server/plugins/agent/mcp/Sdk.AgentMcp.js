@@ -173,10 +173,9 @@ get: one plan's definition, its runs and \`parameters\`. parameters: every row's
       run: z.string().optional().describe("For save: a run's name to save as a plan (with `id`, the new plan's id)"),
       name: z.string().optional().describe("For save with run: the new plan's name"), description: z.string().optional().describe("For save with run: its description"),
       category: z.string().optional().describe("For save with run: its category"),
-      minutes: z.number().min(0).max(1440).optional().describe("For run on player(s): how long the run lasts in minutes, 0 until it is stopped (default: the SDK's 10-minute limit). A plan row of named players takes the same `minutes`; bots a plan logs in have no limit"),
       brain: z.union([z.literal("llm"), z.record(z.any())]).optional().describe("For run with a script: grant the run's bots or players a model (sdk.plan.brain.grant), \"llm\" or { persona, tools?: [\"<group>_<method>\", ...] (default: reads, queries, write_say, getting about, combat, skilling, waits), model?, limits?: { timeoutMs, minIntervalMs, maxCallsPerMinute, tokenBudget, maxSteps, ... } }. A plan row takes the same `brain`. The script asks the model itself (sdk.llm, saved scripts only, e.g. llm_chat); the model acts only through that bot's client groups and fails closed. The grant ends when the plan stops."),
     },
-    async ({ op, id, script, params, rowIndexes, bots, replace, restart, location, plan, variables, ask, trigger, changes, players, rows, applyToRuns, player: one, count, names, setup, run, name, description, category, brain, minutes }) => {
+    async ({ op, id, script, params, rowIndexes, bots, replace, restart, location, plan, variables, ask, trigger, changes, players, rows, applyToRuns, player: one, count, names, setup, run, name, description, category, brain }) => {
       const current = () => {
         const found = control("plans").find((entry) => entry.id === String(id ?? "").toLowerCase());
         if (!found) throw new Error(`No plan '${id}'`);
@@ -199,11 +198,11 @@ get: one plan's definition, its runs and \`parameters\`. parameters: every row's
             if (setup && !who) throw new Error("setup with a saved plan applies to players: give player(s), or put the setup on the plan's rows");
             const setUp = setup ? control("script-run", { setup, players: who, source: "mcp" }) : null;
             if (setUp && setUp.ok === false) return setUp;
-            const deployed = control("plan-deploy", { id, location, variables, rows, trigger, ask, players: who, minutes, source: "mcp" });
+            const deployed = control("plan-deploy", { id, location, variables, rows, trigger, ask, players: who, source: "mcp" });
             return setUp ? { ...deployed, setUp: [...(setUp.setUp ?? []), ...(deployed.setUp ?? [])], problems: [...(setUp.problems ?? []), ...(deployed.problems ?? [])] } : deployed;
           }
           if (!who && !location && !trigger) throw new Error("Give player(s), or count and location for new bots");
-          return control("script-run", { script, params: params ?? {}, names, setup, players: who, trigger, ask, count: who ? undefined : trigger ? count : count ?? 1, location, brain, minutes, source: "mcp" });
+          return control("script-run", { script, params: params ?? {}, names, setup, players: who, trigger, ask, count: who ? undefined : trigger ? count : count ?? 1, location, brain, source: "mcp" });
         }
         case "save": {
           if (!!plan === !!run) throw new Error("Give plan (to save) or run (to save a run as a plan)");

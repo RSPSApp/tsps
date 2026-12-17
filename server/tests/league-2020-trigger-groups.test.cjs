@@ -128,7 +128,7 @@ for (const type of [2, 4, 5, 6]) for (const [kind, groups] of Object.entries(uni
       }
     }
     t.diagnostic(`${NAMES[type]} ${kind}: ${driven} driven`);
-    if (type === 2) assert.ok(driven > 0);
+    assert.ok(driven > 0);
     assert.deepEqual(failures, []);
   });
 }

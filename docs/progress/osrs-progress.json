@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-11",
+  "updated": "2026-12-16",
   "note": "Progress measures functional equivalence with OSRS through implementation tasks: done counts fully, in progress counts halfway, and to do counts zero. Automated test coverage is evidence, not a scoring requirement. Reconciled against tsps main 3e9ee2d67 on 11 November 2026, covering 1,355 merged PRs since the 6 November checkpoint 3b61a15a8. This sync credits the implemented portions of Clan Wars, Burthorpe Games Room, ranked PvP Arena, Trouble Brewing, Intelligence Gathering, Halloween, seasonal rares, Brutus and Maggot King. It also records Hunter Rumours, diary and League task updates, Sailing, bank-funded Grand Exchange offers, Curse of the Empty Lord, quest progression fixes, combat and interface work. Existing inventory, task scope and weights are retained. Only merged main changes are credited. On 24 November 2026 the items touched by PRs merged after 3e9ee2d67 were reviewed against main 74609edfe (https://github.com/RSPSApp/tsps/pull/6691): each credited item has a dated note; 57 touched items were reviewed and left unchanged (listed in that PR). Statuses move to done only where a task's full acceptance is met, and to in-progress where a slice is delivered.",
   "schema": {
     "item": [
@@ -23273,7 +23273,7 @@
         {
           "name": "Mage Arena",
           "tasks": [
-            "in-progress",
+            "done",
             "done",
             "done",
             "done"
@@ -23289,7 +23289,9 @@
             "server/plugins/minigames/magearena/BattleMages.MageArena.js",
             "server/plugins/minigames/magearena/Levers.MageArena.js",
             "server/plugins/minigames/magearena/Spells.MageArena.js",
-            "server/plugins/minigames/magearena/Statues.MageArena.js"
+            "server/plugins/minigames/magearena/Statues.MageArena.js",
+            "server/plugins/minigames/magearena/MageArenaI.MageArena.js",
+            "server/plugins/minigames/magearena/Kolodion.MageArena.js"
           ],
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): PR #482 implements arena travel, god-spell cast counters and unlocks, statue capes and battle-mage combat.",
@@ -23297,7 +23299,8 @@
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4150 Implement Kolodion’s Mage Arena I duel. #3935 Mage Arena II: the miniquest, its symbol and followers, and imbuing the god capes. #3910 Kolodion: play his after-Mage-Arena-I talk and answer its conditions.",
             "2026-11-24, main 74609edfe: A god spell's 100th cast opens the congratulations box and the charge-complete message matches live (https://github.com/RSPSApp/tsps/pull/5831, https://github.com/RSPSApp/tsps/pull/5569); the completed Mage Arena I journal lists the god-spell casts left (https://github.com/RSPSApp/tsps/pull/5487). Entry remains in-progress per its earlier notes. Existing task statuses are unchanged.",
             "2026-11-29, https://github.com/RSPSApp/tsps/pull/7009: Mage Arena I's duel now follows rsprox 3344 tick for tick (arrival smoke and 7-tick opening, each form's teleport out and the next one in, the closing teleport back), Kolodion casts the three god spells, the Chamber guardian offers his shop and Charge talk after the miniquest, a full-pack prayer gets the transcript's refusal, and the pools send their draw-order merge (rsprox 3344, 4155). Verified by the four Mage Arena and Charge test files (79 pass) and a headless playthrough to the staff. Remaining: no black demon Slayer credit for the last form. Task statuses are unchanged.",
-            "2026-11-29, Mage Arena II (#3701): re-checked against rsprox capture 3344 and the current Wiki. The Enchanted symbol plays its temperature sounds, compares with the last reading of any follower, uses the Wiki map's 19 points and rotates every 25 minutes; followers have their own animations, hit and death sounds, death puff and remains on the middle tile, and Porazdir arrives in his spawning form; remains and the symbol follow their death rules. Verified by server/tests/mage-arena-ii.test.cjs, mage-arena-kolodion.test.cjs and docs/mage-arena-ii.md. Special-attack rates and timings remain unrecorded choices. Task statuses are unchanged."
+            "2026-11-29, Mage Arena II (#3701): re-checked against rsprox capture 3344 and the current Wiki. The Enchanted symbol plays its temperature sounds, compares with the last reading of any follower, uses the Wiki map's 19 points and rotates every 25 minutes; followers have their own animations, hit and death sounds, death puff and remains on the middle tile, and Porazdir arrives in his spawning form; remains and the symbol follow their death rules. Verified by server/tests/mage-arena-ii.test.cjs, mage-arena-kolodion.test.cjs and docs/mage-arena-ii.md. Special-attack rates and timings remain unrecorded choices. Task statuses are unchanged.",
+            "2026-12-16, main 6cebc4bb8f: Entry and requirement rules is now done. The Kolodion challenge that kept it partial is in place: Mage Arena I's duel (https://github.com/RSPSApp/tsps/pull/4150), matched to rsprox 3344 in https://github.com/RSPSApp/tsps/pull/7009, and the sparkling pool to the god statues refuses a player who has not won it (Levers.MageArena.js, MageArenaI.MageArena.js), as the Wiki's sparkling pool page says. God spells keep their 60 Magic and god staff requirements (CombatSpells.ts) and need 100 charged casts outside the arena (Spells.MageArena.js); the arena lever goes through TeleportHandler.checkReqs, so Tele Block and the Wilderness rules still apply. Verified by server/tests/mage-arena.test.cjs (13/13), mage-arena-kolodion.test.cjs (27/27), mage-arena-ii.test.cjs (38/38), charge-spell.test.cjs (14/14) and god-spell-drains.test.cjs (7/7). The god portals and per-god chambers in this task's steps are corrected in its last step. Limitations: no test pulls a lever under Tele Block. Outside this task: Slayer credit for Kolodion's last form, if the Wiki confirms it, and the Mage Arena II follower specials' rates (docs/mage-arena-ii.md). Other task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -23305,7 +23308,8 @@
               "steps": [
                 "Add the three god portals and the Mage Arena bank/lever in the deep Wilderness; require 60 Magic to cast god spells and the matching staff equipped.",
                 "Block entry to a god chamber without that god's staff and apply normal Wilderness death rules in the arena.",
-                "Handle logout/teleport rules inside the arena per the wiki."
+                "Handle logout/teleport rules inside the arena per the wiki.",
+                "Corrected (2026-12-16): OSRS has no god portals and no chamber per god. The sparkling pool, usable after Mage Arena I, leads to one cave with the three god statues, where the Chamber guardian gives or sells the god staves (https://oldschool.runescape.wiki/w/Sparkling_pool?oldid=14449864, https://oldschool.runescape.wiki/w/Mage_Arena_bank?oldid=15340075). Entering needs no staff; the pool's Mage Arena I gate is in place (Levers.MageArena.js)."
               ],
               "acceptanceCriteria": [
                 "God spells enforce their Magic/staff requirements; the missing Kolodion challenge remains tracked as partial.",
@@ -25329,7 +25333,7 @@
           "tasks": [
             "done",
             "done",
-            "in-progress",
+            "done",
             "done"
           ],
           "plugin": {
@@ -25362,7 +25366,8 @@
             "Rewards stay in progress: purchased reward items have no effects yet and the potion storage unlock has no bank section. The alembic's second chance after a miss is not modelled.",
             "Main 3b61a15a8 (6 November 2026): #2316 fix: allow alembic recovery after a mistimed click. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3231 fix: prescription goggles save the secondary ingredients of a potion.",
-            "2026-11-24, main 74609edfe: The conveyor's empty hand-in box, filled-order sound and lab box lines follow captures (https://github.com/RSPSApp/tsps/pull/4827). Reward follow-ups delivered: the alchemist's amulet charges, brews extra doses and recovers (https://github.com/RSPSApp/tsps/pull/6007), the reagent pouch has Fill/Open/Check/Empty and its bank panel (https://github.com/RSPSApp/tsps/pull/5333), the outfit's Change swaps each piece's look (https://github.com/RSPSApp/tsps/pull/6320) and the Alchemist's signet chest opens with the Wiki's four loot stacks (https://github.com/RSPSApp/tsps/pull/6521). Documented in docs/mastering-mixology.md. Objectives and rewards remains in-progress: potion packs' Open, Herblore using the reagent pouch's contents and the potion storage bank section are still open. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: The conveyor's empty hand-in box, filled-order sound and lab box lines follow captures (https://github.com/RSPSApp/tsps/pull/4827). Reward follow-ups delivered: the alchemist's amulet charges, brews extra doses and recovers (https://github.com/RSPSApp/tsps/pull/6007), the reagent pouch has Fill/Open/Check/Empty and its bank panel (https://github.com/RSPSApp/tsps/pull/5333), the outfit's Change swaps each piece's look (https://github.com/RSPSApp/tsps/pull/6320) and the Alchemist's signet chest opens with the Wiki's four loot stacks (https://github.com/RSPSApp/tsps/pull/6521). Documented in docs/mastering-mixology.md. Objectives and rewards remains in-progress: potion packs' Open, Herblore using the reagent pouch's contents and the potion storage bank section are still open. Existing task statuses are unchanged.",
+            "2026-12-16, main 6cebc4bb8f: Objectives and rewards is now done. The gaps the 2026-11-24 note listed had shipped: the potion storage bank section on 2026-11-15 (https://github.com/RSPSApp/tsps/pull/5679), and the potion packs' Open and Herblore using an open reagent pouch's secondaries on 2026-12-08 (https://github.com/RSPSApp/tsps/pull/7510). A hand-in deletes the deposited potions before resin and Herblore XP are added once (Orders.Mixology.js); the reward shop checks inventory space before payment, refuses a full inventory and debits once per unit (Omnishop.plugin.js). Verified by server/tests/mastering-mixology.test.cjs (34/34) and herblore.test.cjs (89/89); on a local server, through the agent MCP, an Apprentice and an Expert pack each opened into noted 3-dose potions and used up one pack. Limitations: no test opens a potion pack, and the pack weights are the Wiki's Drop Rate Project estimates. Other task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -25951,7 +25956,7 @@
         {
           "name": "The Gauntlet",
           "tasks": [
-            "in-progress",
+            "done",
             "done",
             "done",
             "done"
@@ -25973,7 +25978,9 @@
             "server/src/main/typescript/elvarg/game/model/areas/impl/TemplatedInstanceArea.ts",
             "docs/gauntlet.md",
             "server/tests/gauntlet.test.cjs",
-            "server/tests/echo-corrupted-hunllef-drops.test.cjs"
+            "server/tests/echo-corrupted-hunllef-drops.test.cjs",
+            "server/plugins/minigames/gauntlet/Lobby.Gauntlet.js",
+            "server/plugins/minigames/gauntlet/Run.Gauntlet.js"
           ],
           "devNotes": [
             "Greenfield. Instanced PvM in Prifddinas: gather resources in the prep phase, craft weapons/armour and food, then fight the Hunllef (with a harder Corrupted Gauntlet). Model the instance on PestControl.plugin.js's PrivateArea/match and a prep-timer state machine.",
@@ -25982,7 +25989,8 @@
             "Main 3b61a15a8 (6 November 2026): #2431 Items: Implement Mithril seed planting; #2538 Stop reward chests losing what a stack can't hold. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "2026-11-24, main 74609edfe: Gathering timing, XP, shards, messages and sounds follow captures (https://github.com/RSPSApp/tsps/pull/5499, docs/gauntlet.md); Hunllef prayers let prayer-penetrating hits through (https://github.com/RSPSApp/tsps/pull/5154). Entry remains in-progress per its earlier notes. Existing task statuses are unchanged.",
             "2026-11-24, #6708: normal, Corrupted and Echo entries durably store carried inventory/equipment and restore exact slots/metadata on exit, death, logout or recovery. Selected Demonic Pacts Flask of Fervour remains usable when carried into a run, with entry cooldown reset (https://oldschool.runescape.wiki/w/Flask_of_fervour_(item)); non-League players also receive ordinary item storage (https://oldschool.runescape.wiki/w/Ultimate_Ironman_Guide/Minigames). See docs/gauntlet.md and native tests in server/tests/gauntlet.test.cjs plus server/tests/league-relics-demonic-pacts.test.cjs: delayed/failed writes, stale transfer inputs, real backend reload, both fades and flask activation. Existing task statuses remain; no rendered clients or retail timing capture were used, and supplying an uncarried flask is not claimed.",
-            "2026-11-29: the Leagues VI Echo Corrupted Hunllef replaces its normal-fight placeholder with live's encounter (111 recorded Leagues VI Echo kills; Wiki Corrupted Hunllef (Echo)): arrival at the boss room door with the Echo kit, the triple prayer and Crystalline Severance, two-hit attacks every 4 ticks with the prayer inversion, orange tornadoes on their loop and its own homing ones, live's floor patterns and timing, the re-prayer at 75/50/25%, and the 7-tick death with the Echo death form. Verified by server/tests/gauntlet.test.cjs, echo-corrupted-hunllef-drops.test.cjs and an agent MCP run from the entrance to the kill, the chest, a death and an exit. Existing task statuses are unchanged."
+            "2026-11-29: the Leagues VI Echo Corrupted Hunllef replaces its normal-fight placeholder with live's encounter (111 recorded Leagues VI Echo kills; Wiki Corrupted Hunllef (Echo)): arrival at the boss room door with the Echo kit, the triple prayer and Crystalline Severance, two-hit attacks every 4 ticks with the prayer inversion, orange tornadoes on their loop and its own homing ones, live's floor patterns and timing, the re-prayer at 75/50/25%, and the 7-tick death with the Echo death form. Verified by server/tests/gauntlet.test.cjs, echo-corrupted-hunllef-drops.test.cjs and an agent MCP run from the entrance to the kill, the chest, a death and an exit. Existing task statuses are unchanged.",
+            "2026-12-16, main 6cebc4bb8f: Entry, instance and mode rules is now done. The Song of the Elves unlock that kept it partial shipped on 2026-11-06 (https://github.com/RSPSApp/tsps/pull/2788): the lobby refuses entry until the quest is complete (Lobby.Gauntlet.js). Logging out or disconnecting ends the run, takes everything gathered and destroys its map (Run.Gauntlet.js, RunState.Gauntlet.js). Verified by server/tests/gauntlet.test.cjs (86/86). The dragon's impact graphic (docs/gauntlet.md) is monster parity, not this task. Other task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -26154,7 +26162,7 @@
             "done",
             "done",
             "done",
-            "in-progress"
+            "done"
           ],
           "plugin": {
             "name": "Farming",
@@ -26175,7 +26183,8 @@
             "Remaining parity: original reward interface/Tithe overlay and complete Zamorak equipment checks for Bologa; menus currently use shared dialogue prompts. Tithe.Farming.js handles field exit/logout and temporary plot disposal.",
             "Main 3b61a15a8 (6 November 2026): #2238 feat: complete Ardougne easy and medium diary tasks; #2384 Farming: Fix gardener shop access and update patch parity; #2490 Credit supported Kourend and Kebos Diary gameplay tasks; #2527 Finish seven remaining Falador diary gameplay tasks; #2665 Auto-store seeds in an open seed box; #2672 Add the silklined herb sack. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #2827 Support Overgrown automatic herb harvests.",
-            "2026-11-24, main 74609edfe: Talk-to on Farmer Gricoller now plays his dialogue instead of opening the shop (https://github.com/RSPSApp/tsps/pull/6479), leaving through the farm door from inside no longer re-enters and wipes the seeds (https://github.com/RSPSApp/tsps/pull/6478), and bank placeholders no longer count as owned Tithe Farm sacks (https://github.com/RSPSApp/tsps/pull/6608). Farm mechanics and cleanup remains in-progress: the original reward interface/Tithe overlay and complete Bologa equipment checks are still open. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: Talk-to on Farmer Gricoller now plays his dialogue instead of opening the shop (https://github.com/RSPSApp/tsps/pull/6479), leaving through the farm door from inside no longer re-enters and wipes the seeds (https://github.com/RSPSApp/tsps/pull/6478), and bank placeholders no longer count as owned Tithe Farm sacks (https://github.com/RSPSApp/tsps/pull/6608). Farm mechanics and cleanup remains in-progress: the original reward interface/Tithe overlay and complete Bologa equipment checks are still open. Existing task statuses are unchanged.",
+            "2026-12-16, main 6cebc4bb8f: Farm mechanics and cleanup is now done. The gaps that kept it partial had all shipped before the import: the Tithe overlay (https://github.com/RSPSApp/tsps/pull/1291), the native reward shop (https://github.com/RSPSApp/tsps/pull/1326), the seed-table choice offset (https://github.com/RSPSApp/tsps/pull/1301) and the Bologa equipment checks (https://github.com/RSPSApp/tsps/pull/967). Since then the seed table asks how many seeds, and a can used on a water source fills the other empty cans (https://github.com/RSPSApp/tsps/pull/6617). Every cache option on the plants (Water, Clear, Harvest) and every item used on a plot has a handler, and each run is a per-player area destroyed with its objects on leaving or logging out (Tithe.Farming.js). Verified by server/tests/tithe-entry.test.cjs (6/6), tithe-rewards.test.cjs (3/3), farming-tithe-overlay.test.cjs (8/8), farming-tithe-rewards-interface.test.cjs (15/15), farming-tithe-seed-confirmation.test.cjs (8/8) and bologa-blessing.test.cjs (12/12). On a local server, through the agent MCP, a planted seedling was watered, and the door's \"Leave and discard this batch\" took the seeds and fertiliser and left the plot empty on re-entry. The farmer hazards in this task's first step are corrected in its last step. Limitations: the overlay's exact packet timing is unrecorded, and Farming.md still calls the reward interface a gap. Other task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -26239,7 +26248,8 @@
                 "Implement the watering can refill, the growth/harvest timings, the farmer's soil/water hazards and any crowd-control (the farmer pushing players).",
                 "Handle the crop cap/failure states and the seed box.",
                 "On run end remove temporary objects and reset the farm plots.",
-                "Add the missing Tithe overlay and verify the remaining presentation/plot timing parity documented in Farming.md."
+                "Add the missing Tithe overlay and verify the remaining presentation/plot timing parity documented in Farming.md.",
+                "Corrected (2026-12-16): Tithe Farm has no soil or water hazards and the farmer does not push players. The Wiki describes none, and since 17 May 2023 each farm is an instanced, solo run (https://oldschool.runescape.wiki/w/Tithe_Farm?oldid=15370294), so no hazard handlers are owed."
               ],
               "acceptanceCriteria": [
                 "Every plot/hazard interaction has a handler.",
@@ -26463,7 +26473,7 @@
           "tasks": [
             "in-progress",
             "done",
-            "in-progress",
+            "done",
             "done"
           ],
           "plugin": {
@@ -26480,7 +26490,9 @@
             "server/plugins/minigames/volcanicmine/Retrieval.VolcanicMine.js",
             "server/plugins/minigames/data/volcanic-mine.json",
             "server/tests/volcanic-mine.test.cjs",
-            "docs/volcanic-mine.md"
+            "docs/volcanic-mine.md",
+            "server/plugins/minigames/volcanicmine/OrePack.VolcanicMine.js",
+            "server/tests/volcanic-ore-pack.test.cjs"
           ],
           "devNotes": [
             "Main 62d662706: #1489 mining and boulder timing from captures.",
@@ -26490,7 +26502,8 @@
             "Main 3b61a15a8 (6 November 2026): #2574 Stop Volcanic Mine shop points at the Wiki cap of 2,097,151. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3284 fix: minigame mining and harpooning stop when the tool is gone.",
             "2026-11-24, main 74609edfe: Petrified Pete sells the persistent heat-proof vessel capacity upgrade (https://github.com/RSPSApp/tsps/pull/2998); 10+ and 20+ player teams get the western and eastern boulder channels (https://github.com/RSPSApp/tsps/pull/5892); the prospector outfit raises Mining XP (https://github.com/RSPSApp/tsps/pull/4445); Peter's Toggle Fossils switches fossil drops (https://github.com/RSPSApp/tsps/pull/5327); the Volcanic Mine teleport tablet lands at the entrance (https://github.com/RSPSApp/tsps/pull/5312). Documented in docs/volcanic-mine.md. Entry remains in-progress: the Kudos/Museum Camp eligibility check is still open. Rewards remains in-progress: the ore pack unlock is still missing. Existing task statuses are unchanged.",
-            "2026-12-06, feat/volcanic-ore-pack: the ore pack (item 27693) now opens instead of doing nothing. It gives noted ores filled up to the Wiki's 3,300 shop-point cap and the loot table's per-ore maximums, using the Wiki's ore type distribution (3,193 packs: iron 20.06, coal 5.94, silver 5.37, gold 4.18, mithril 3.68, adamantite 1.55, runite 0.45 an opening) priced with Petrified Pete's shop stock, plus a broken dragon pickaxe at 1/100; the free-slot check and messages follow the Giants' Foundry pack. The open line is ours because the Wiki has no line for this pack. Verified by server/tests/volcanic-ore-pack.test.cjs (6/6). Objectives and rewards stays in-progress: the task's acceptance covers the exit reward and shop debits, both already in place; the ore pack is a parity slice, not a new acceptance. Entry's Kudos note is also not in the Wiki's Volcanic Mine requirements (50 Mining and Pete's fee); left for a separate correction."
+            "2026-12-06, feat/volcanic-ore-pack: the ore pack (item 27693) now opens instead of doing nothing. It gives noted ores filled up to the Wiki's 3,300 shop-point cap and the loot table's per-ore maximums, using the Wiki's ore type distribution (3,193 packs: iron 20.06, coal 5.94, silver 5.37, gold 4.18, mithril 3.68, adamantite 1.55, runite 0.45 an opening) priced with Petrified Pete's shop stock, plus a broken dragon pickaxe at 1/100; the free-slot check and messages follow the Giants' Foundry pack. The open line is ours because the Wiki has no line for this pack. Verified by server/tests/volcanic-ore-pack.test.cjs (6/6). Objectives and rewards stays in-progress: the task's acceptance covers the exit reward and shop debits, both already in place; the ore pack is a parity slice, not a new acceptance. Entry's Kudos note is also not in the Wiki's Volcanic Mine requirements (50 Mining and Pete's fee); left for a separate correction.",
+            "2026-12-16, main 6cebc4bb8f: Objectives and rewards is now done. As the 2026-12-06 ore pack note (https://github.com/RSPSApp/tsps/pull/7422) says, both acceptance lines were already met, and with the ore pack in nothing listed under this task remains. Rewards come only from the game's own points, paid once at a valid exit: a second exit click is refused, the points are cleared before the single Mining XP and shop point payout, and a collapse, eruption, death or logout pays nothing (Game.VolcanicMine.js). Shop points are a saved attribute, and Petrified Pete's shop debits them once, after its space checks (ShopManager.ts). Verified by server/tests/volcanic-mine.test.cjs (40/40), volcanic-ore-pack.test.cjs (8/8) and shop-payment-capacity.test.cjs (48/48). docs/volcanic-mine.md still lists the ore pack as missing. Other task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -27137,7 +27150,7 @@
             "done",
             "done",
             "in-progress",
-            "in-progress"
+            "done"
           ],
           "plugin": {
             "name": "ShadesOfMortton",
@@ -27148,7 +27161,10 @@
           "implementedIn": [
             "server/plugins/minigames/ShadesOfMortton.plugin.js",
             "server/plugins/minigames/shadesofmortton/Catacombs.ShadesOfMortton.js",
-            "server/plugins/minigames/data/shades-of-mortton.json"
+            "server/plugins/minigames/data/shades-of-mortton.json",
+            "server/plugins/quests/quests/ShadesOfMortton.Quest.js",
+            "server/plugins/minigames/shadesofmortton/Pyres.ShadesOfMortton.js",
+            "server/plugins/minigames/shadesofmortton/Rewards.ShadesOfMortton.js"
           ],
           "devNotes": [
             "2026-11-24, #6658: the Shade Catacombs surface exit (shadelair_bronzedoor at 3493,9726,0) now returns the player to the accessible tile 3485,3322,0 outside the wooden entrance, instead of crossing north into blocked underground terrain. Leaving requires no key and retains a carried key; the two internal bronze doors keep their entry-key and free-return rules. Cache revision 242 establishes the exit placement and a collision-free surface landing with an ordinary walking route back to Mort'ton. Sources: https://oldschool.runescape.wiki/w/Shade_Catacombs; implementation server/plugins/minigames/shadesofmortton/Catacombs.ShadesOfMortton.js and server/plugins/minigames/data/shades-of-mortton.json; native production-input regression in server/tests/shades-of-mortton.test.cjs checks the mapped exit, walk-away route, key rules and stale remote/wrong-plane callbacks. Existing task statuses and remaining chest-reward/cleanup scope stay unchanged. The precise retail landing tile, timing and effects have not been captured; no rendered client was opened.",
@@ -27156,7 +27172,8 @@
             "Main 63592d406: #1227/#1231 add shades rising and sinking with their remains, the catacombs entrance, tomb doors and keyed chests, and all 13 funeral-pyre woods with remains/wood rules, lighting, the Shade Spirit and the 21% coins-or-key reward on the stand.",
             "Partial: the repeatable temple repair/sanctity loop, the Undead Zealot, the catacomb altar and coffins and the uniques (Amulet of the Damned, Zealot's robes, Flamtaer bag, fine cloth, coffin locks, runescrolls) are missing; the per-wood Prayer XP bonus is not applied.",
             "Main 3b61a15a8 (6 November 2026): #2311 Add the Undead Zealot and the Shade Catacombs altar; #2371 Vary Shades of Mort'ton pyre Prayer XP by log and add the diary bonuses. Existing completion credit and documented limitations are retained unless explicitly updated below.",
-            "2026-11-24, main 74609edfe: Coffins, Dampe's first coffin and the Flamtaer bag's storage are implemented (https://github.com/RSPSApp/tsps/pull/6435, docs/storage-items.md). The silver-chest note already recorded on 2026-11-17 is https://github.com/RSPSApp/tsps/pull/6160. Objectives and cleanup remain in-progress per that note (other chest metals, book UI, scroll unlocks). Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: Coffins, Dampe's first coffin and the Flamtaer bag's storage are implemented (https://github.com/RSPSApp/tsps/pull/6435, docs/storage-items.md). The silver-chest note already recorded on 2026-11-17 is https://github.com/RSPSApp/tsps/pull/6160. Objectives and cleanup remain in-progress per that note (other chest metals, book UI, scroll unlocks). Existing task statuses are unchanged.",
+            "2026-12-16, main 6cebc4bb8f: The temple repair and sanctity loop and its HUD (interface 171: the shared repair, the player's resources and sanctity) shipped on 2026-11-10 (https://github.com/RSPSApp/tsps/pull/4093, recorded only under the quest), and spam clicks stopped rerolling repairs on 2026-11-25 (https://github.com/RSPSApp/tsps/pull/6779). Runescroll Read and the splitbark infusions shipped on 2026-11-15 (https://github.com/RSPSApp/tsps/pull/5857, recorded under Runecraft). Arena mechanics and cleanup is now done: a chest opens within one tick (room check, one key deleted, then the loot), a burner who logs out has their pyre finished once, and sanctity is never saved and is zeroed at login, as the Wiki says (https://oldschool.runescape.wiki/w/Shades_of_Mort%27ton_(minigame)?oldid=15413761). The Wiki's temple defence, where the shared repair falls as shades attack the walls, is modelled as a decay of the shared repair once nobody has built for a minute (an estimate, listed as unverified in ShadesOfMortton.Quest.js); a player's repairing stops on death, logout or moving. Verified by server/tests/shades-of-mortton.test.cjs (45/45) and remaining-rituals-parity.test.cjs (25/25). Objectives, scoring and rewards stays in-progress: its acceptance lines are met (a cremated remain can give a key; the HUD follows the repair, resources and sanctity), but the bronze, steel, black and gold chests keep their old tables and only the silver lock drops, no table gives Zealot's robes, the silver rates are provisional and the books have no interface. Other task statuses are unchanged."
           ],
           "taskDetails": [
             {

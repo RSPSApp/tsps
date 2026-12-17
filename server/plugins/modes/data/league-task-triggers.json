@@ -1062,6 +1062,7 @@
   },
   "6": {
     "thieve-a-diamond-from-a-gem-stall-in-tirannwn": {"kind": "steal", "stalls": ["Gem stall"], "count": 1, "items": ["Diamond", "Uncut diamond"], "area": 7},
+    "catch-500-chinchompas": {"kind": "hunt", "npcs": ["Chinchompa", "Carnivorous chinchompa", "Black chinchompa"], "count": 500},
     "equip-every-dagannoth-king-ring": {"kind": "equip-each", "items": ["Archers ring", "Berserker ring", "Seers ring", "Warrior ring"]},
     "defeat-a-jaguar-without-taking-any-damage-from-it": {"kind":"kill","npcs":["Jaguar","Jaguar warrior"],"noDamage":true,"count":1},
     "obtain-the-temple-key": {"kind": "deed", "event": "forthos:temple-key-taken", "count": 1},

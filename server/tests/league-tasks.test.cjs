@@ -1074,6 +1074,27 @@ test("a quest trigger fires on quest:completed by name and is caught up at login
   assert.deepEqual(completed(shearer), ["complete-sheep-shearer"]);
 });
 
+test("a task of an area the character has not unlocked does not complete, wherever the deed was (the Wiki's rule)", () => {
+  // "Completing a task requires its respective area to be unlocked" (Demonic_Pacts_League/Tasks):
+  // the reported bug was "Catch a Snowy Knight" (Fremennik) completing with Fremennik locked.
+  const league = character("locked-areas");
+  const complete = (id) => { const request = { player: league, id }; for (const handler of custom["league:complete-task"]) handler(request); return request.completed; };
+  let unlocked = [1, 2];
+  const saved = custom["league:areas"];
+  custom["league:areas"] = [(query) => { query.league = 4; query.areas = [1, 2, 3, 4, 5, 6, 7, 8, 11, 20]; query.unlocked = unlocked; }];
+  try {
+    assert.equal(complete("catch-a-snowy-knight"), false, "Fremennik locked");
+    assert.equal(complete("1-sarachnis-kill"), false, "Kourend & Kebos (enum 10, region 20) locked");
+    assert.equal(complete("reach-total-level-100"), true, "a General task is open");
+    assert.ok(!completed(league).includes("catch-a-snowy-knight"));
+    unlocked = [1, 2, 8, 20];
+    assert.equal(complete("catch-a-snowy-knight"), true, "Fremennik unlocked");
+    assert.equal(complete("1-sarachnis-kill"), true, "Kourend unlocked");
+  } finally {
+    if (saved) custom["league:areas"] = saved; else delete custom["league:areas"];
+  }
+});
+
 test("league:complete-task and ::leaguetask complete a catalog task once; a main character sees nothing", () => {
   const league = character("completer");
   const complete = (id) => { const request = { player: league, id }; for (const handler of custom["league:complete-task"]) handler(request); return request; };

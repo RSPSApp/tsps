@@ -159,6 +159,7 @@ test("a new league character starts with Misthalin and Karamja; a main character
   assert.equal(areaAt(league.getLocation().getX(), league.getLocation().getY()), MISTHALIN, "a new character starts in Misthalin (this world's spawn is on the Wilderness ditch)");
   const areas = query("league:areas", { player: league });
   assert.deepEqual([areas.league, areas.unlocked, areas.next, areas.available], [4, [1, 2], { slot: 2, tasks: 60 }, false]);
+  assert.deepEqual(areas.areas, [1, 2, 3, 4, 5, 6, 7, 8, 11, 20], "every area of the league, for the task list's locked-area rule");
 
   const main = character("mainstarter", "main");
   assert.equal(main.getAttribute("league:areas"), undefined);

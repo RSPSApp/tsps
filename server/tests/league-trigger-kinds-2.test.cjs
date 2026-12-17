@@ -225,10 +225,18 @@ function die(f, npc) {
   task.execute();
   task.execute();
 }
+/** A resolved hit with the surface every combat-hit listener reads (the real PendingHit's accessors), not just the ones the league task reads. */
+function hitOf(attacker, target, { spell = null, type = null, damage = 1 } = {}) {
+  return {
+    getSpell: () => spell, getCombatType: () => type, getTotalDamage: () => damage,
+    isAccurate: () => damage > 0, getHits: () => [], getCombatMethod: () => null, getHandleAfterHitEffects: () => false,
+    getAttacker: () => attacker, getTarget: () => target,
+  };
+}
 /** A killing blow as the combat hook sees it: a spell, a style, a total damage. */
 function blow(f, npc, { spell = null, style = null, damage = 1 } = {}) {
   const type = style === null ? null : core.CombatType[style.toUpperCase()];
-  PM.emitCombatHitResolved({ attacker: f.player, target: npc, hit: { getSpell: () => spell, getCombatType: () => type, getTotalDamage: () => damage } });
+  PM.emitCombatHitResolved({ attacker: f.player, target: npc, hit: hitOf(f.player, npc, { spell, type, damage }) });
 }
 const wield = (f, id) => f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(id, 1));
 const unequip = (f) => f.player.getEquipment().resetItems?.();
@@ -253,7 +261,8 @@ const killWith = (f, name, { weapon, spell } = {}) => {
 
 /**
  * Per kind, one deed of the trigger. `own: true` means the driver gives the whole count itself (the others are driven by one deed
- * after progress is set to one short); `short(f, tr)` leaves the task one short of done and completes nothing.
+ * after progress is set to one short); `short(f, tr)` leaves the task one short of done and the loop asserts it is not done, then
+ * `drive` completes it. A kind with no `short` is a count of one: nothing is done before its deed (checked), so there is no step short of it.
  */
 const DRIVERS_2 = {
   "level-up": { own: true, drive: (f) => PM.emitPlayerLevelUp({ player: f.player, skill: core.Skill.ATTACK, oldLevel: 1, newLevel: 2 }) },
@@ -274,7 +283,7 @@ const DRIVERS_2 = {
   "pick-each": { own: true, drive: (f, tr) => {
     const plants = Object.entries(tr.plants);
     plants.forEach(([plant, need], index) => { for (let i = 0; i < need - (index === plants.length - 1 ? 1 : 0); i++) emit("world:picked", { player: f.player, plant }); });
-    assert.equal(completed(f).includes("pick-6-wheat-6-cabbages-and-6-potatoes"), false, "one short");
+    assert.equal(completed(f).includes(f.taskId), false, "one short");
     emit("world:picked", { player: f.player, plant: plants[plants.length - 1][0] });
   } },
   pickpocket: { drive: (f, tr) => emit("thieving:success", { player: f.player, method: "pickpocket", target: tr.npcs[0] }) },
@@ -291,21 +300,21 @@ const DRIVERS_2 = {
   "slayer-tasks": { drive: (f) => emit("slayer:task-completed", { player: f.player }) },
   "superior-kills": { drive: (f) => emit("slayer:superior-killed", { player: f.player }) },
   alch: { drive: (f, tr) => emit("magic:alchemy-completed", { player: f.player, coins: tr.coins }) },
-  "rc-essence": { own: true, drive: (f, tr) => emit("runecrafting:success", { player: f.player, rolls: tr.count }) },
+  "rc-essence": { own: true, short: (f, tr) => emit("runecrafting:success", { player: f.player, rolls: Number(tr.count) - 1 }), drive: (f) => emit("runecrafting:success", { player: f.player, rolls: 1 }) },
   "coin-pouch": { drive: (f, tr) => emit("coin-pouch:opened", { player: f.player, coins: tr.coins ?? 100000, pouches: tr.pouches ?? 1 }) },
   "item-op": { drive: (f, tr) => emit("item:operated", { player: f.player, itemId: itemOf(first(tr.items)), option: tr.option ?? "check", amount: tr.amount ?? 1 }) },
   shortcut: { drive: (f, tr) => emit("agility:obstacle", { player: f.player, shortcut: tr.shortcuts[0] }) },
-  "prayer-restore": { drive: (f, tr) => emit("altars:prayed", { player: f.player, restored: tr.amount }) },
+  "prayer-restore": { drive: (f, tr) => emit("altars:prayed", { player: f.player, restored: tr.amount, location: f.player.getLocation() }) },
   "archery-target": { drive: (f, tr) => emit("archery-competition:score", { player: f.player, score: tr.points }) },
   buy: { drive: (f, tr) => emit("shop:purchase", { player: f.player, shopName: tr.shops[0], itemId: itemOf(tr.items[0]) }) },
   pet: { drive: (f, tr) => emit("pets:obtained", { player: f.player, skill: tr.skilling ? "FISHING" : undefined }) },
   "colosseum-glory": { drive: (f, tr) => emit("colosseum:glory", { player: f.player, glory: tr.glory }) },
   miscellania: { drive: (f, tr) => emit("miscellania:collected", { player: f.player, approval: tr.approval }) },
-  "motherlode-nuggets": { own: true, drive: (f, tr) => emit("motherlode:nuggets", { player: f.player, amount: tr.count }) },
+  "motherlode-nuggets": { own: true, short: (f, tr) => emit("motherlode:nuggets", { player: f.player, amount: Number(tr.count) - 1 }), drive: (f) => emit("motherlode:nuggets", { player: f.player, amount: 1 }) },
   "nest-seed": { drive: (f, tr) => emit("woodcutting:nest-search", { player: f.player, itemId: itemOf(tr.items[0]) }) },
-  "eat-heal": { own: true, drive: (f, tr) => emit("food:eaten", { player: f.player, itemId: item("Shrimps"), restores: tr.heal }) },
+  "eat-heal": { own: true, short: (f, tr) => emit("food:eaten", { player: f.player, itemId: item("Shrimps"), restores: Number(tr.heal) - 1 }), drive: (f, tr) => emit("food:eaten", { player: f.player, itemId: item("Shrimps"), restores: tr.heal }) },
   teleport: { drive: (f, tr) => emit("spell:teleport-arrival", { player: f.player, name: tr.spells[0] }) },
-  rifts: { own: true, drive: (f, tr) => emit("guardians-of-the-rift:rift-closed", { player: f.player, rifts: tr.count }) },
+  rifts: { own: true, short: (f, tr) => emit("guardians-of-the-rift:rift-closed", { player: f.player, rifts: Number(tr.count) - 1 }), drive: (f, tr) => emit("guardians-of-the-rift:rift-closed", { player: f.player, rifts: tr.count }) },
   foundry: { drive: (f, tr) => emit("giants-foundry:sword-handed-in", { player: f.player, quality: Math.max(1, tr.quality ?? 1) }) },
   rumours: { drive: (f) => emit("hunter:rumour-completed", { player: f.player }) },
   tob: { drive: (f, tr) => emit("tob:completed", { player: f.player, mode: tr.modes[0] }) },
@@ -314,14 +323,22 @@ const DRIVERS_2 = {
     const npc = spawnNpc(f, tr.npcs?.[0] ?? "Zulrah");
     npc.setHitpoints?.(5000);
     if (tr.weapons) wield(f, tr.weapons[0]);
-    PM.emitCombatHitResolved({ attacker: f.player, target: npc, hit: { getTotalDamage: () => Math.max(1, tr.min ?? 1), getSpell: () => (tr.spells ? spellNamed(tr.spells[0]) : null), getCombatType: () => null } });
+    PM.emitCombatHitResolved({ attacker: f.player, target: npc, hit: hitOf(f.player, npc, { damage: Math.max(1, tr.min ?? 1), spell: tr.spells ? spellNamed(tr.spells[0]) : null }) });
   } },
-  "kill-any-with": { own: true, drive: (f, tr) => {
+  "kill-any-with": { own: true, short: (f, tr) => {
+    if ((Number(tr.count) || 1) < 2) return;
+    f.player.setAttribute(KILLS, { [f.taskId]: (Number(tr.count) || 1) - 2 });
+    killWith(f, (tr.excluding ?? []).includes("Imp") ? "Goblin" : "Cow", { weapon: tr.items ? tr.items[0] : undefined, spell: tr.spells?.[0] });
+  }, drive: (f, tr) => {
     f.player.setAttribute(KILLS, { [f.taskId]: (Number(tr.count) || 1) - 1 });
     const name = (tr.excluding ?? []).includes("Imp") ? "Goblin" : "Cow";
     killWith(f, name, { weapon: tr.items ? tr.items[0] : undefined, spell: tr.spells?.[0] });
   } },
-  "kill-any-one": { own: true, drive: (f, tr) => {
+  "kill-any-one": { own: true, short: (f, tr) => {
+    if ((Number(tr.count) || 1) < 2) return;
+    f.player.setAttribute(KILLS, { [f.taskId]: { [tr.npcs[0]]: (Number(tr.count) || 1) - 2 } });
+    die(f, spawnNpc(f, tr.npcs[0]));
+  }, drive: (f, tr) => {
     f.player.setAttribute(KILLS, { [f.taskId]: { [tr.npcs[0]]: (Number(tr.count) || 1) - 1 } });
     die(f, spawnNpc(f, tr.npcs[0]));
   } },
@@ -331,16 +348,21 @@ const DRIVERS_2 = {
       emit("collection-log:obtain", { player: f.player, itemId: itemOf(unit), amount: 1, silent: true });
     });
   } },
-  "kill-each": { own: true, drive: (f, tr) => {
+  "kill-each": { own: true, short: (f, tr) => {
+    const entries = Object.entries(tr.npcs);
+    if (!(entries[0][1] > 1)) return;
+    f.player.setAttribute(KILLS, { [f.taskId]: Object.fromEntries(entries.map(([name, need], index) => [name, index === 0 ? need - 2 : need])) });
+    die(f, spawnNpc(f, entries[0][0]));
+  }, drive: (f, tr) => {
     const entries = Object.entries(tr.npcs);
     // Every unit but the last kill of the first NPC is done already; the last kill finishes it.
     f.player.setAttribute(KILLS, { [f.taskId]: Object.fromEntries(entries.map(([name, need], index) => [name, index === 0 ? need - 1 : need])) });
     die(f, spawnNpc(f, entries[0][0]));
   } },
-  "equip-all": { own: true, drive: (f, tr) => { wear(f, tr.items.flatMap(unitIds)); emit("equipment:changed", { player: f.player }); } },
-  "equip-each": { own: true, drive: (f, tr) => { tr.items.forEach((unit) => { wear(f, unitIds(unit)); emit("equipment:changed", { player: f.player }); }); } },
-  "equip-count": { own: true, drive: (f, tr) => { tr.items.slice(0, Number(tr.count)).forEach((unit) => { wear(f, unitIds(unit)); emit("equipment:changed", { player: f.player }); }); } },
-  "equip-any-set": { own: true, drive: (f, tr) => { wear(f, tr.sets[0].flatMap(unitIds)); emit("equipment:changed", { player: f.player }); } },
+  "equip-all": { own: true, short: (f, tr) => { const ids = tr.items.flatMap(unitIds); wear(f, ids.slice(0, -1)); emit("equipment:changed", { player: f.player }); }, drive: (f, tr) => { wear(f, tr.items.flatMap(unitIds)); emit("equipment:changed", { player: f.player }); } },
+  "equip-each": { own: true, short: (f, tr) => { tr.items.slice(0, -1).forEach((unit) => { wear(f, unitIds(unit)); emit("equipment:changed", { player: f.player }); }); }, drive: (f, tr) => { tr.items.forEach((unit) => { wear(f, unitIds(unit)); emit("equipment:changed", { player: f.player }); }); } },
+  "equip-count": { own: true, short: (f, tr) => { tr.items.slice(0, Number(tr.count) - 1).forEach((unit) => { wear(f, unitIds(unit)); emit("equipment:changed", { player: f.player }); }); }, drive: (f, tr) => { tr.items.slice(0, Number(tr.count)).forEach((unit) => { wear(f, unitIds(unit)); emit("equipment:changed", { player: f.player }); }); } },
+  "equip-any-set": { own: true, short: (f, tr) => { wear(f, tr.sets[0].flatMap(unitIds).slice(0, -1)); emit("equipment:changed", { player: f.player }); }, drive: (f, tr) => { wear(f, tr.sets[0].flatMap(unitIds)); emit("equipment:changed", { player: f.player }); } },
 };
 
 for (const league of LEAGUES) for (const [kind, driver] of Object.entries(DRIVERS_2)) {
@@ -360,6 +382,10 @@ for (const league of LEAGUES) for (const [kind, driver] of Object.entries(DRIVER
         if (!driver.own) f.player.setAttribute(PROGRESS, need > 1 ? { [task.id]: need - 1 } : {});
         standFor(f, tr);
         if (completed(f).includes(task.id)) { failures.push(`${task.id}: done before its deed`); continue; }
+        if (driver.short) {
+          driver.short(f, tr);
+          if (completed(f).includes(task.id)) { failures.push(`${task.id}: done one short`); continue; }
+        }
         driver.drive(f, tr);
         driven++;
         if (!completed(f).includes(task.id)) failures.push(`${task.id}: ${JSON.stringify(tr).slice(0, 160)}`);

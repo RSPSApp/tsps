@@ -15,9 +15,12 @@ const Pickable = require('../plugins/objects/Pickable.plugin');
 
 const log = [];
 const tasks = [];
+const actionsByName = new Map();
+let members = true;
 Pickable.register({
+    core: { WorldDefinition: { isMembersWorld: () => members } },
     getTaskManager: () => ({ submit: (task) => { task.setRunning(true); tasks.push(task); } }),
-    onObjectInteraction: () => {},
+    onObjectInteraction: (name, actions) => actionsByName.set(name, actions),
 });
 Sounds.sendSound = (_player, sound) => log.push(`sound ${sound.getId?.() ?? sound.id}`);
 ObjectManager.deregister = (object) => log.push(`remove ${object.getId()}`);
@@ -42,14 +45,14 @@ function player({ gloves = -1 } = {}) {
     };
 }
 
-/** One pick: what its first tick logs, then what the next tick logs. */
-function pickOnce(object, who = player(), random = 0) {
+/** One pick through the registered object action: what its first tick logs, then what the next tick logs. */
+function pickOnce(object, who = player(), random = 0.5) {
     const original = Math.random;
     Math.random = () => random;
     try {
         log.length = 0;
         tasks.length = 0;
-        Pickable._test.pick({ player: who, object, definition: object.getDefinition() });
+        actionsByName.get(object.getDefinition().getName()).Pick({ player: who, object, definition: object.getDefinition() });
         const first = [...log];
         log.length = 0;
         const pickTask = tasks.shift();
@@ -66,6 +69,7 @@ test('the data file names items as the cache does, and sweetcorn empties into it
     await CachePipeline.initialize(path.resolve(__dirname, '..'));
     for (const entry of Pickable._test.PICKABLES) {
         assert.equal(CacheDefinitions.getItem(entry.item).name, entry.itemName, entry.name);
+        if (entry.seed) assert.equal(CacheDefinitions.getItem(entry.seed.item).name, entry.seed.itemName, `${entry.name} seed`);
         for (const [pickId, emptyId] of Object.entries(entry.empty ?? {})) {
             assert.deepEqual((CacheDefinitions.getObject(Number(pickId)).actions ?? []).filter(Boolean), ['Pick']);
             assert.equal(CacheDefinitions.getObject(emptyId).name, entry.name);
@@ -118,7 +122,7 @@ test('as captured (nettles, recs 1001702 and 1000376): the sound with the animat
     assert.equal(respawn.getDelay(), 13, 'removed 2 ticks in, back 13 ticks later');
     log.length = 0;
     tasks.length = 0;
-    Pickable._test.pick({ player: player({ gloves: 1 }), object: plant(1181, 'Nettles', 3604), definition: nettles.getDefinition() });
+    actionsByName.get('Nettles').Pick({ player: player({ gloves: 1 }), object: plant(1181, 'Nettles', 3604), definition: nettles.getDefinition() });
     assert.equal(tasks[0].getDelay(), 2, 'the nettles come 2 ticks after the animation');
 });
 
@@ -133,6 +137,38 @@ test('cabbage respawns after 40 to 80 ticks (Wiki)', () => {
     const cabbage = Pickable._test.PICKABLES.find((entry) => entry.name === 'Cabbage');
     assert.equal(Pickable._test.respawnTicks(cabbage, () => 0), 40);
     assert.equal(Pickable._test.respawnTicks(cabbage, () => 0.9999), 80);
+});
+
+test('crops give their seed at 3/103 in place of the crop on members worlds, and never on free-to-play', () => {
+    const crops = [
+        [312, 'Potato', 1942, 5318, 'You pick a potato.', 'You pick a potato seed.'],
+        [3366, 'Onion', 1957, 5319, 'You pick an onion.', 'You pick an onion seed.'],
+        [1161, 'Cabbage', 1965, 5324, 'You pick a cabbage.', 'You pick a cabbage seed.'],
+        [51829, 'Sweetcorn', 5986, 5320, 'You pick some sweetcorn.', 'You pick a sweetcorn seed.'],
+    ];
+    const chance = 3 / 103;
+    let x = 3900;
+    members = true;
+    for (const [id, name, crop, seed, message, seedMessage] of crops) {
+        const below = pickOnce(plant(id, name, x++), player(), chance - 1e-9);
+        assert.equal(below.next[0], `item ${seed} x1`, `${name}: the seed replaces the crop`);
+        assert.ok(!below.next.includes(`item ${crop} x1`), `${name}: not both`);
+        assert.ok(below.next.includes(`spam:${seedMessage}`), `${name}: the seed pick line`);
+        assert.ok(!below.next.includes(`spam:${message}`), `${name}: not the crop pick line`);
+        assert.ok(below.next.includes('sound 2581'), `${name}: still the pick sound`);
+        const at = pickOnce(plant(id, name, x++), player(), chance);
+        assert.equal(at.next[0], `item ${crop} x1`, `${name}: at the boundary the crop is given`);
+        assert.ok(at.next.includes(`spam:${message}`), `${name}: the crop pick line`);
+    }
+    const draynor = pickOnce(plant(11494, 'Cabbage', x++), player(), 0);
+    assert.equal(draynor.next[0], 'item 1965 x1', 'Draynor Manor cabbage never gives a seed');
+    try {
+        members = false;
+        const f2p = pickOnce(plant(312, 'Potato', x++), player(), 0);
+        assert.equal(f2p.next[0], 'item 1942 x1', 'no seeds on free-to-play worlds');
+    } finally {
+        members = true;
+    }
 });
 
 // Wild banana trees have their own depletion handler, but use the same pick sound.
@@ -176,12 +212,13 @@ test('wild bananas: full inventory and searching an empty tree give no reward or
 test('world:picked carries the plant\'s map region (a league\'s "Pick Wheat in Catherby")', () => {
     const picked = [];
     Pickable.register({
+        core: { WorldDefinition: { isMembersWorld: () => members } },
         getTaskManager: () => ({ submit: (task) => { task.setRunning(true); tasks.push(task); } }),
-        onObjectInteraction: () => {},
-        emitCustomEvent: (name, event) => { if (name === 'world:picked') picked.push({ plant: event.plant, region: event.region }); },
+        onObjectInteraction: (name, actions) => actionsByName.set(name, actions),
+        emitCustomEvent: (name, event) => { if (name === 'world:picked') picked.push({ plant: event.plant, region: event.region, itemId: event.itemId }); },
     });
     const wheat = plant(15506, 'Wheat');
     const location = new Location(2820, 3470, 0);
     pickOnce({ ...wheat, getLocation: () => location });
-    assert.deepEqual(picked, [{ plant: 'Wheat', region: 11318 }]);
+    assert.deepEqual(picked, [{ plant: 'Wheat', region: 11318, itemId: 1947 }]);
 });

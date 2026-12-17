@@ -27,15 +27,17 @@ Picking nettles (Edgeville, rsprox recs 1001702 at tick 15597 and 1000376 at tic
 
 ## From the Wiki
 
-| Plant | Item | Depletes | Respawn |
-| --- | --- | --- | --- |
-| Wheat | Grain | always (capture) | 20 ticks (capture) |
-| Potato | Potato | always | 50 ticks |
-| Onion | Onion | always | 50 ticks |
-| Cabbage | Cabbage | always | 40 to 80 ticks, depending on world population |
-| Sweetcorn | Sweetcorn | always, turning into its empty version (51829 → 51831, 51830 → 51832) | estimated at 20 ticks (the Wiki says "a short amount of time") |
-| Flax | Flax | 3 in 16 picks | 10 ticks (Mod Ash) |
-| Nettles | Nettles | always (capture) | 15 ticks (capture, one respawn seen) |
+| Plant | Item | Seed (members worlds) | Depletes | Respawn |
+| --- | --- | --- | --- | --- |
+| Wheat | Grain | — | always (capture) | 20 ticks (capture) |
+| Potato | Potato | Potato seed, 3/103 in place of the potato | always | 50 ticks |
+| Onion | Onion | Onion seed, 3/103 in place of the onion | always | 50 ticks |
+| Cabbage | Cabbage | Cabbage seed, 3/103 in place of the cabbage | always | 40 to 80 ticks, depending on world population |
+| Sweetcorn | Sweetcorn | Sweetcorn seed, 3/103 in place of the sweetcorn | always, turning into its empty version (51829 → 51831, 51830 → 51832) | estimated at 20 ticks (the Wiki says "a short amount of time") |
+| Flax | Flax | — | 3 in 16 picks | 10 ticks (Mod Ash) |
+| Nettles | Nettles | — | always (capture) | 15 ticks (capture, one respawn seen) |
+
+The four crop seed drops are the Wiki drop tables' estimated 3/103 (Drop Rate Project), awarded instead of the crop on members worlds. A seed pick sends the seed's own spam line: "You pick a cabbage seed." is recorded in rsprox local 1003006 (rev 243, members world 508, tick 982), and "You pick a potato seed.", "You pick an onion seed." and "You pick a sweetcorn seed." follow that pattern. Draynor Manor's special Cabbage (11494) never gives a seed.
 
 **Nettles need gloves.** Any gloves work except beekeeper's gloves; the Wiki lists the gloves that work, and any worn gloves is an approximation of that list. Without gloves, the player gets no nettles and takes up to 2 damage.
 
@@ -44,7 +46,8 @@ Picking nettles (Edgeville, rsprox recs 1001702 at tick 15597 and 1000376 at tic
 These are worth checking against captures:
 - **Messages:** "You pick an onion.", "You pick a cabbage.", "You pick some sweetcorn.", "You pick some flax." and "You have been stung by the nettles!".
 - **Bare-handed nettles:** no capture picks them without gloves, so the sting's timing, and whether the first sound plays, are ours.
-- **Sweetcorn:** its respawn time, and its rare sweetcorn seed (not modelled).
+- **Crop seeds:** the drop rates are the Wiki's Drop Rate Project estimate; only the cabbage seed pick line is recorded (rsprox local 1003006), so the potato, onion and sweetcorn seed lines are inferred from it.
+- **Sweetcorn:** its respawn time.
 
 ## Not covered
 

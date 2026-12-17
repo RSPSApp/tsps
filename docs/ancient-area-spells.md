@@ -22,6 +22,49 @@ on the clicked ankou still hit the two beside it, for 8 and 19. Each accurate vi
 effects for itself: an Ice spell's freeze, a Smoke spell's poison, a Shadow spell's Attack drain
 and a Blood spell's heal, each against that victim's resistance and immunity.
 
+## Blood heal
+
+A Blood spell heals a quarter of the damage it rolled against each target it hits, before the
+target's remaining health caps that roll. The
+[Blood spells](https://oldschool.runescape.wiki/w/Blood_spells) page bases the heal on the "damage
+the spell would have done", and [Blood Barrage](https://oldschool.runescape.wiki/w/Blood_Barrage)
+says a target with little health left, or immune to the spell's damage, still gives the full heal.
+So a Blood Barrage that rolls 29 against a target with 3 Hitpoints left deals 3 and heals 7. The
+damage dealt, and the XP paid for it, stay capped.
+
+- Each target's quarter rounds down on its own, as it did before. Mod Ash says "The 1/4 calculation
+  rounds down first" ([bloodbark-armour.md](bloodbark-armour.md)). No source says whether a burst or
+  barrage rounds once over all its targets instead.
+- `PendingHit` caps each roll to the target's health when it is rolled.
+  `CombatSpell.wouldHaveDealt` reads the roll before that cap (`HitDamage.getUncappedDamage`).
+  `onHitCalc` passes the roll to the spell's effect and to the `magic:hit-effects` listeners as
+  `damage`.
+- A hook that changes the roll before the cap (`combat:hit-rolled`, `combat:hit-finalize`) changes
+  the heal with it.
+- Content zeroes a hit on a target immune to the spell's damage when the hit lands
+  (`onNpcHitModify`). Examples are the Desert Treasure II totems, and Surok's warriors in While Guthix
+  Sleeps until they are weakened. The cast has already taken the heal from the roll by then, so such
+  a target heals the caster, as the Wiki says.
+- A monster under attack immunity (`TimerKey.ATTACK_IMMUNITY`) can't be attacked at all
+  (`TARGET_IS_IMMUNE`), so no cast reaches it and it gives no heal.
+- The bloodbark armour's top-up and the blood ancient sceptre's overheal scale the same roll
+  ([bloodbark-armour.md](bloodbark-armour.md)).
+- Not modelled: monsters immune to life leech, which the Blood spells page lists (Zebak, the Desert
+  Treasure II wights, Sotetseg, the Wardens).
+- Between players, the heal is taken at the roll, before the protection prayer's cut at the hit. No
+  source covers this.
+
+## Status effects and death
+
+- The effects go on at the cast, on targets alive to be attacked. A burst or barrage skips a victim
+  with no Hitpoints left.
+- Smoke spells don't poison a target immune to poison: a poison-immune monster, or a player under an
+  antipoison. An antipoison cures their poison.
+- None of the effects outlives its target. A player's respawn clears the freeze, its immunity, the
+  poison and the drain, and the freeze timer overlay goes back to 0. A monster respawns as a new NPC.
+- The caster's range and logout rules for a freeze are in [freezes.md](freezes.md#pvp-range).
+- `server/tests/ancient-magicks-status-death.test.cjs` covers the Blood heal and these cases.
+
 ## Presentation
 
 A victim the spell lands on plays the spell's impact graphic and impact sound at its own tile,

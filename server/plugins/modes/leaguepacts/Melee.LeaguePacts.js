@@ -29,8 +29,12 @@
  * - 43 talent_light_weapon_doublehit: a melee attack (not a special) with a weapon under 1kg is
  *   followed by an ordinary melee hit of its own accuracy rolled from 40% of the max hit (at least
  *   1), with the same delay; on `onPlayerDealtDamage` (once per attack: the first hit queued that
- *   cycle). Ours: "40% of your base max hit" read as 40% of the max hit rolled, and the hit
- *   works against players too (the Wiki names Thorns, Echoes and Blindbag as off in PvP, not this).
+ *   cycle). Ours: "40% of your base max hit" read as 40% of the max hit rolled.
+ * PvP (Wiki: "Stat boosts, attack speed increases, and melee range increases apply, but effects like
+ *   Thorns, Echoes, and Blindbag do not work against players"), read as its rule: the max and min
+ *   hit, strength and range and speed pacts apply against players; the extra hit (43), Blindbag,
+ *   the echo (71), spec energy (66), the distance heal (26), Thorns, reflect (23) and the block heal
+ *   (75, on a player's hit) do not.
  * - 44 talent_free_random_weapon_attack_chance (N% per heavy-weapon attack, not a special), 72
  *   talent_unique_blindbag_chance (+2% per unique heavy melee weapon in the inventory, up to 10%)
  *   and 68 talent_unique_blindbag_damage (+N% Blindbag max hit per unique one, up to 10%): Blindbag
@@ -413,6 +417,8 @@ function dealt({ player, target, hit }) {
     if (lastAttack.get(player) === cycle) return;
     lastAttack.set(player, cycle);
   }
+  // PvP: only stat boosts apply (Wiki); the heal and the extra hit are effects.
+  if (isPlayerTarget(target)) return;
   distanceHeal(player, target);
   const held = weapon(player);
   if (!kind && isLight(held) && value(player, "doubleHit")) core.CombatFactory.addPendingHit(queueDerived(player, target, hit, "double"));
@@ -479,7 +485,14 @@ function thorns(player, attacker, hit) {
   const splats = Math.max(1, hit.getHits?.()?.length ?? 1);
   // The XP budget: the hitpoints the NPC has left after damage already queued, shared by every splat.
   let remaining = attacker.getHitpoints() - (attacker.getCombat().getHitQueue().getQueuedDamage?.() ?? 0);
+  // "combat:takes-nothing" { npc, takesNothing }: an NPC that takes no damage now (content zeroes its
+  // hits as they land, as the Hueycoatl's head in the body phase) still gets its Thorns splat, a 0,
+  // but pays no XP for it (live: 237/04054, Attack XP before 0 of the 26 body-phase Thorns 0s, and
+  // before 27 of 27 head-phase 3s).
+  const immune = { npc: attacker, takesNothing: false };
+  api.emitCustomEvent("combat:takes-nothing", immune);
   const paid = (amount) => {
+    if (immune.takesNothing) return 0;
     const counted = Math.max(0, Math.min(amount, remaining));
     remaining -= counted;
     return counted;
@@ -515,7 +528,7 @@ function blockHeal(player, hit) {
 
 /** 66, 71: a landed melee hit's energy and its two-handed Ranged echo chance. */
 function meleeLanded(player, target, hit) {
-  const restore = value(player, "specRestore");
+  const restore = isPlayerTarget(target) ? 0 : value(player, "specRestore");
   if (restore) {
     const damaging = (hit.getHits?.() ?? []).filter((each) => each.getDamage() > 0).length;
     if (damaging > 0 && player.getSpecialPercentage() < 100) {
@@ -539,7 +552,7 @@ function resolved({ attacker, target, hit }) {
   if (!hit || !attacker || !target) return;
   if (attacker.isPlayer?.() && isMelee(hit.getCombatType?.()) && !isRangedEcho(hit)) meleeLanded(attacker, target, hit);
   if (!target.isPlayer?.()) return;
-  blockHeal(target, hit);
+  if (!attacker.isPlayer?.()) blockHeal(target, hit);
   if (attacker.isNpc?.()) thorns(target, attacker, hit);
 }
 

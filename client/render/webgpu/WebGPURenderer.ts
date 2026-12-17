@@ -34,7 +34,6 @@ import { SdMapDataLoader } from "../loader/SdMapDataLoader";
 import { SdMapLoaderInput, snapshotMapInput } from "../loader/SdMapLoaderInput";
 import type { WorldEntityAnimator } from "../WorldEntityAnimator";
 import { pickSeaPoint, projectDeckToWorld, updateWorldEntityMotion } from "../render/worldEntityMotion";
-import { getServerTickPhaseNow } from "../../network/serverConnection/timing";
 import { RoofCutaway } from "../RoofCutaway";
 import { WebGPUMapSquare, type SceneryDrawContext } from "./WebGPUMapSquare";
 import { fogSettings, resolveFogRange, resolveTerrainCutoff, smoothBandingEnabled } from "../RenderDistancePolicy";
@@ -75,7 +74,6 @@ import { LocUpdates, type LocReloadGroup } from "./locUpdates";
 import { getClientCycle } from "../../network/ServerConnection";
 import { WebGPUUi } from "./ui/WebGPUUi";
 import { WebGPUHeldScene } from "./heldScene";
-import { SceneFrameHold } from "../SceneFrameHold";
 import type { UiRenderMetrics } from "./ui/WebGPUUi";
 
 interface QueuedMap {
@@ -149,7 +147,6 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     private playerMask?: PlayerMaskTarget;
     /** The last world drawn, presented while the player's square builds (SceneFrameHold). */
     private heldScene?: WebGPUHeldScene;
-    private readonly sceneFrameHold = new SceneFrameHold();
 
     private dataLoader = new SdMapDataLoader();
 
@@ -232,8 +229,6 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     nextWorldEntityLoadToken: number = 1;
     readonly worldEntityLoadTokens = new Map<number, number>();
     readonly worldEntityReloadAfterMs = new Map<number, number>();
-    /** 0..1 within the active client simulation tick; decks interpolate between tiles with it. */
-    clientTickPhase: number = 0;
 
     constructor(osrsClient: OsrsClient) {
         super(osrsClient);
@@ -673,26 +668,6 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         return { entityIndex, overlay, transform };
     }
 
-    /** Server tick phase mapped onto the local client tick, for deck interpolation. */
-    private updateClientTickPhase(timeSec: number): void {
-        let phaseFromServer = Number.NaN;
-        try {
-            const { phase, tickMs } = getServerTickPhaseNow();
-            const tickLengthMs = Math.max(1, tickMs | 0);
-            const clampedPhase = Math.max(0, Math.min(1, phase));
-            const msIntoServerTick = clampedPhase * tickLengthMs;
-            const clientTickMs = 20;
-            phaseFromServer = (msIntoServerTick % clientTickMs) / clientTickMs;
-        } catch {
-            phaseFromServer = Number.NaN;
-        }
-        if (!Number.isFinite(phaseFromServer)) {
-            const ticksF = timeSec / 0.02;
-            phaseFromServer = ticksF - Math.floor(ticksF);
-        }
-        this.clientTickPhase = Math.max(0, Math.min(1, phaseFromServer));
-    }
-
     /** Builds a scene in the map worker (instances build theirs through here). */
     async loadSceneData(
         input: Omit<SdMapLoaderInput, "loadedTextureIds">,
@@ -1053,9 +1028,8 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
             // Deck interpolation runs before the camera: it projects the deck coordinates the
             // player stands in to their world position (camera.ts) and places each deck.
             const cycle = getClientCycle() | 0;
-            this.updateClientTickPhase(timeSec);
             this.worldEntityAnimator?.tick(cycle);
-            this.osrsClient.worldViewManager.interpolateEntities(cycle, this.clientTickPhase);
+            this.osrsClient.worldViewManager.interpolateEntities(this.osrsClient.getFrameCycle());
             updateWorldEntityMotion(this);
             ensureWorldEntityOverlaysLoaded(this, performance.now());
             this.osrsClient.camera.applySmoothing(deltaTime);

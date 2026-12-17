@@ -18,17 +18,17 @@ const roam = {
   progress: () => true,
   onStart(ctx) {
     const S = ctx.sdk;
-    const at = S.location(S.self());
+    const at = S.read.location(S.read.self());
     const home = ctx.params.area ? { x: ctx.params.area.x, y: ctx.params.area.y, z: ctx.params.area.z ?? at.z } : at;
     ctx.roam = { home, nextAt: (ctx.nowMs ?? Date.now()) + Math.random() * 3000 };
   },
   tick(ctx) {
     const S = ctx.sdk;
-    const bot = S.self();
+    const bot = S.read.self();
     const nowMs = ctx.nowMs ?? Date.now();
     const roaming = ctx.roam;
-    if (nowMs < roaming.nextAt || S.busy(bot) || S.walkQueueSize(bot) > 0) return undefined;
-    const at = S.location(bot);
+    if (nowMs < roaming.nextAt || S.read.busy(bot) || S.read.moving(bot)) return undefined;
+    const at = S.read.location(bot);
     const { home } = roaming;
     const radius = Math.max(0, Math.floor(ctx.params.radius));
     roaming.nextAt = nowMs + 1500 + Math.random() * ctx.params.pause * 1000;
@@ -38,7 +38,7 @@ const roam = {
     const x = far ? home.x : home.x + Math.round((Math.random() * 2 - 1) * radius);
     const y = far ? home.y : home.y + Math.round((Math.random() * 2 - 1) * radius);
     if (x === at.x && y === at.y) return undefined;
-    ctx.sdk.sendWalk(x, y, false);
+    ctx.sdk.write.walk(x, y, false);
     return undefined;
   },
 };

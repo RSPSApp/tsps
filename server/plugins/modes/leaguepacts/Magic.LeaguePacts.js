@@ -52,8 +52,10 @@
  * - talent_earth_reduce_defence (onCombatHitResolved): a landed earth spell lowers the target's
  *   Defence and Magic (an NPC's magic defence level) by 2.
  *
- * PvP: the Wiki names none of these; they all act on players too (ours), the max-hit and speed
- * ones as its stat boosts and attack speed. Ours as well: the water spells' +20% grows linearly
+ * PvP (Wiki: stat boosts and attack speed apply; effects like Thorns, Echoes and Blindbag do not),
+ * read as its rule: the max-hit, damage and speed pacts and the Regenerate procs' own boosts apply
+ * against players; the air spell's forced max hit, the water heal, the fire burn and bounce and the
+ * earth drain do not. Ours as well: the water spells' +20% grows linearly
  * with the hitpoints fraction; the air rune prayer is one roll a proc.
  */
 const Common = require("./Common.LeaguePacts");
@@ -244,7 +246,8 @@ function maxHit(request) {
 
 /** talent_air_spell_max_hit_prayer_bonus: a landed air roll may become the max hit. */
 function rolled(event) {
-  if (event.combatType !== core.CombatType.MAGIC || !isPlayer(event.attacker)) return;
+  // PvP: a forced max hit is an effect, not a stat boost (Wiki).
+  if (event.combatType !== core.CombatType.MAGIC || !isPlayer(event.attacker) || isPlayer(event.target)) return;
   const perPrayer = Common.effect(event.attacker, "talent_air_spell_max_hit_prayer_bonus");
   const spell = selectedSpell(event.attacker);
   if (!perPrayer || elementOf(event.attacker, spell) !== "air") return;
@@ -370,7 +373,8 @@ function drain(target, skill) {
 
 /** A landed water, fire or earth spell: the heal, the burn and its bounce, the drain. */
 function hitResolved({ attacker, target, hit }) {
-  if (!isPlayer(attacker) || hit.getCombatType() !== core.CombatType.MAGIC || !hit.isAccurate()) return;
+  // PvP: the heal, the burn and the drain are effects, off against players (Wiki).
+  if (!isPlayer(attacker) || isPlayer(target) || hit.getCombatType() !== core.CombatType.MAGIC || !hit.isAccurate()) return;
   const element = elementOf(attacker, hit.getSpell?.());
   if (!element) return;
   if (element === "water" && Common.effect(attacker, "talent_water_spell_bouce_heal")) {

@@ -18,14 +18,17 @@ const { actionExperience } = require("../SkillActions");
  * game message "You partially succeed to bind the temple's power into mud runes." and the plain craft's animation 791,
  * graphic 186 and sound (synth 2710). It shows the six essence going, but NOT the talisman or the runes spent (the
  * earth count before is not in it, the talisman is not shown going): those rest on the Wiki alone. The all-bound and
- * none-bound lines, the refusals, the necklace's last-charge line and its charge count kept per player are ours: no
- * capture has them. Preset items (Item.isPresetItem) are not counted or spent, so a loadout's copies never become
+ * none-bound lines and the refusals are ours: no capture has them. Preset items (Item.isPresetItem) are not counted or spent, so a loadout's copies never become
  * real runes; the stacks are taken slot by slot.
  *
  * Twisted extracts (Extracts.Runecrafting): "extracts will only be consumed for successfully created runes".
  *
- * Not done: guardian essence recipes; the Binding necklace's Check line (no capture or Wiki sentence for the uses
- * left); the Aether rune.
+ * Not done: guardian essence recipes; the Aether rune.
+ * The Binding necklace's uses are kept per player (Wiki), so Check (Wiki: options "Wear, Check, Destroy", worn
+ * "Check") gives the same count on any necklace, in the inventory or worn. No capture or Wiki sentence quotes its
+ * lines: they are the ones RuneLite's item charges plugin matched in chat until it read the necklace's varp instead
+ * (runelite 9729eaa495, May 2025): Check "You have ([0-9]+|one) charges? left before your Binding necklace
+ * disintegrates." and the last use "Your Binding necklace has disintegrated.".
  * Destroy uses the Wiki item page: "This will destroy your necklace along with any charges on it. Are you sure?"
  * Yes removes that necklace and restores the next one, including one already worn, to 16 uses. Dropping, selling or
  * alching does not.
@@ -129,7 +132,14 @@ function useNecklace(player) {
   equipment.setItem(core.Equipment.AMULET_SLOT, new core.Item(-1, 0));
   equipment.refreshItems();
   player.getUpdateFlag().flag(core.Flag.APPEARANCE);
-  player.sendMessage("Your Binding necklace disintegrates.");
+  player.sendMessage("Your Binding necklace has disintegrated.");
+}
+
+/** Inventory and worn Check: the uses left, shared by every necklace (one is "one charge"). */
+function checkNecklace({ player }) {
+  const left = player.getAttribute(NECKLACE_ATTRIBUTE) ?? NECKLACE_USES;
+  const charges = left === 1 ? "one charge" : `${left} charges`;
+  player.sendMessage(`You have ${charges} left before your Binding necklace disintegrates.`);
 }
 
 /** FreeToPlay's line for a members item. */
@@ -235,6 +245,7 @@ function attach(pluginApi, essence) {
   api.onItemOnObject(combine, { noted: false });
   api.onCustomEvent("destroy-item:prompt", destroyPrompt);
   api.onCustomEvent("destroy-item:destroyed", necklaceDestroyed);
+  api.onItemAction("Binding necklace", { Check: checkNecklace });
 }
 
 module.exports = { attach, NECKLACE_USES };

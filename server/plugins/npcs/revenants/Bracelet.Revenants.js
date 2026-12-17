@@ -172,11 +172,12 @@ module.exports = function attachBracelet(api) {
   api.persistAttribute(ABSORB_ATTRIBUTE);
   api.onItemOnItem("Revenant ether", "Bracelet of ethereum", chargeWithEther);
   api.onItemOnItem("Revenant ether", "Bracelet of ethereum (uncharged)", chargeWithEther);
+  // Worn, both bracelets offer "Check" and "Toggle absorption" (no hyphen, unlike the inventory's).
   api.onItemAction("Bracelet of ethereum", {
-    Check: check, "Toggle-absorption": toggleAbsorption, Uncharge: uncharge,
+    Check: check, "Toggle-absorption": toggleAbsorption, "Toggle absorption": toggleAbsorption, Uncharge: uncharge,
   });
   api.onItemAction("Bracelet of ethereum (uncharged)", {
-    "Toggle-absorption": toggleAbsorption, Dismantle: dismantle,
+    Check: check, "Toggle-absorption": toggleAbsorption, "Toggle absorption": toggleAbsorption, Dismantle: dismantle,
   });
   api.onShouldKeepItemOnDeath(neverKept);
   api.onPlayerDeathItemDrop(braceletDeathDrop);

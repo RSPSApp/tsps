@@ -21,39 +21,49 @@ const gather = {
   tasks: [
     {
       name: "make room",
-      when: ({ sdk }) => sdk.getInventory().length >= 28,
+      when: ({ sdk }) => sdk.read.getInventory().length >= 28,
       async run(ctx) {
-        const { sdk, actions, params, log } = ctx;
+        const { sdk, params, log } = ctx;
         ctx.state.gatherTrips = (ctx.state.gatherTrips ?? 0) + 1;
         if (params.trips && ctx.state.gatherTrips >= params.trips) return "stop";
         const kept = (name) => params.keep.some((word) => name.toLowerCase().includes(word.toLowerCase()));
         if (params.whenFull === "stop") return "stop";
         if (params.whenFull === "drop") {
-          for (const name of new Set(sdk.getInventory().map((item) => item.name))) {
-            if (!kept(name)) await actions.dropItem(name);
+          for (const name of new Set(sdk.read.getInventory().map((item) => item.name))) {
+            if (!kept(name)) await sdk.actions.dropItem(name);
           }
           return undefined;
         }
-        await ctx.runScript("bank_items", { ...(params.bank ? { bank: params.bank } : {}), keep: sdk.getInventory().map((i) => i.name).filter(kept) });
+        // Walk to the bank tile (when given), open a bank as a player does, deposit all but the kept items.
+        if (params.bank) {
+          const walked = await sdk.actions.walkTo(params.bank.x, params.bank.y, 2);
+          if (!walked.success) throw new Error(`Could not reach the bank: ${walked.message}`);
+        }
+        const opened = await sdk.actions.openBank();
+        if (!opened.success) throw new Error(`Could not open a bank: ${opened.message}`);
+        for (const name of new Set(sdk.read.getInventory().map((item) => item.name))) {
+          if (!kept(name)) await sdk.actions.depositItem(name, -1);
+        }
+        await sdk.actions.closeBank();
         log(`Banked trip ${ctx.state.gatherTrips}`);
         return undefined;
       },
     },
     {
       name: "go to the area",
-      when: ({ sdk, params }) => params.area && Math.max(Math.abs(sdk.getPlayer().x - params.area.x), Math.abs(sdk.getPlayer().y - params.area.y)) > params.radius,
-      async run({ actions, params }) {
-        const walked = await actions.walkTo(params.area.x, params.area.y, 3);
+      when: ({ sdk, params }) => params.area && Math.max(Math.abs(sdk.read.getPlayer().x - params.area.x), Math.abs(sdk.read.getPlayer().y - params.area.y)) > params.radius,
+      async run({ sdk, params }) {
+        const walked = await sdk.actions.walkTo(params.area.x, params.area.y, 3);
         if (!walked.success) throw new Error(`Could not reach the area: ${walked.message}`);
       },
     },
     {
       name: "gather",
-      async run({ sdk, actions, params, log }) {
-        const result = await actions.gather(params.target, params.option, { npc: params.kind === "npc" });
+      async run({ sdk, params, log }) {
+        const result = await sdk.actions.gather(params.target, params.option, { npc: params.kind === "npc" });
         if (!result.success) {
           log(result.message);
-          await sdk.waitForTicks(3);
+          await sdk.actions.waitForTicks(3);
         }
       },
     },

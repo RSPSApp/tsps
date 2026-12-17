@@ -124,7 +124,7 @@ export function isLowDetail(
     const tileModel = tile?.tileModel;
     // no tile model, or tile model has invis faces
     const hasTileModel =
-        tileModel && tileModel.faceColorsA.findIndex((c) => c === INVALID_HSL_COLOR) === -1;
+        tileModel && !tileModel.hasInvalidFaceColor;
 
     if (
         locModelType === LocModelType.FLOOR_DECORATION &&

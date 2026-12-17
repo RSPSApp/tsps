@@ -6,7 +6,7 @@
 // inside the bot's turn and its clicks act at once: it reads the result in the same tick (a prayer
 // switched on, a brew drunk) as the brain always has.
 //
-// Deploy it like any script (::bots, the panel, run_plan). A bot deployed on
+// Deploy it like any script (::bots, the panel, bot_plan op run). A bot deployed on
 // it starts as a PvP bot: a profile, a kit and a hotspot are drawn for it, and the parameters
 // below pin any of them. On a bot that was not a PvP bot it fights with what it has, unless a
 // kit is named.
@@ -79,6 +79,11 @@ const pvpFighter = {
     if (area) {
       state.roaming = state.roaming ?? {};
       state.roaming.roamBounds = { id: state.pvp.hotspotId, minX: area.minX, maxX: area.maxX, minY: area.minY, maxY: area.maxY, z: area.z ?? 0 };
+    } else if (state.home) {
+      // The plan maintains a roaming population per 64-tile map square.
+      const { x, y, z } = state.home;
+      const minX = x & ~63, minY = y & ~63;
+      state.roaming.roamBounds = { minX, maxX: minX + 63, minY, maxY: minY + 63, z: z ?? 0 };
     }
   },
   // Once it is in the world, before its first turn: it puts its kit on, so it does not start its
@@ -89,7 +94,7 @@ const pvpFighter = {
   onStart(ctx) {
     Briefing.keep(ctx);
     const S = ctx.sdk;
-    const player = S.self();
+    const player = S.read.self();
     // A bot the host logged in has its PvP state; any other player (yours) gets one for this run.
     const { state, adopted } = pvpStateFor(S, player);
     // A bot defending itself (until "fight over", the pvp_engage overlay) fights the target its
@@ -110,7 +115,7 @@ const pvpFighter = {
   },
   onStop(ctx) {
     if (ctx?.pvp) PvpEffects.unbindSdk(ctx.pvp.player, ctx.sdk);
-    if (ctx?.pvp?.adopted) releasePvpState(ctx.sdk.name(ctx.pvp.player), ctx.pvp.state);
+    if (ctx?.pvp?.adopted) releasePvpState(ctx.sdk.read.name(ctx.pvp.player), ctx.pvp.state);
   },
 };
 

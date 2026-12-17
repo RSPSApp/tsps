@@ -26,7 +26,7 @@ function item(id, amount = 1) {
 function setup(pluginPath) {
   const hooks = {
     custom: new Map(), variants: [], conditions: [], namedNpcs: [], npcs: [], objects: [],
-    itemActions: [], itemOnItem: [], itemOnNpc: [], itemOnObject: [], npcDeaths: [], npcHits: [], login: [], logout: [], npcRoutes: [],
+    itemActions: [], namedItems: [], itemOnItem: [], itemOnNpc: [], itemOnObject: [], npcDeaths: [], npcHits: [], login: [], logout: [], npcRoutes: [],
   };
   const ground = new Map();
   const groundManager = {
@@ -74,7 +74,10 @@ function setup(pluginPath) {
       if (typeof target === 'function') hooks.objects.push(target);
       else hooks.namedNpcs.push({ name: target, actions });
     },
-    onItemAction(fn) { hooks.itemActions.push(fn); },
+    onItemAction(target, actions) {
+      if (typeof target === 'function') hooks.itemActions.push(target);
+      else hooks.namedItems.push({ name: target, actions });
+    },
     onItemOnItem(fn) { hooks.itemOnItem.push(fn); },
     onItemOnNpc(fn) { hooks.itemOnNpc.push(fn); },
     onItemOnObject(fn) { hooks.itemOnObject.push(fn); },
@@ -701,6 +704,75 @@ test("Shades of Mort'ton serums change the NPC for a while; Razmire's Trade opti
     h.core.ShopManager.open = open;
   }
   assert.deepEqual(opened, [1294, 1293]);
+});
+
+test("Flamtaer bracelet: capture 1846's build lines, then Check and Break (issue 8081)", () => {
+  const h = setup('../plugins/quests/quests/ShadesOfMortton.Quest');
+  const I = h.core.ItemIdentifiers, O = h.core.ObjectIdentifiers;
+  const CHARGES = 'shades-of-mortton:flamtaer-bracelet-charges';
+  h.quest.setStage(h.player, 55);
+  h.give(I.HAMMER, 1);
+  // One material set is five builds.
+  h.give(I.LIMESTONE_BRICK, 1);
+  h.give(I.PLANK, 1);
+  h.give(I.SWAMP_PASTE, 5);
+  h.equipment.hands = I.FLAMTAER_BRACELET;
+  h.attrs.set(CHARGES, 3);
+  const spam = [];
+  const sender = h.player.getPacketSender();
+  h.player.getPacketSender = () => new Proxy(sender, {
+    get: (target, key) => key === 'sendTypedMessage' ? (type, text) => { spam.push([type, text]); return target; } : target[key],
+  });
+  const random = Math.random;
+  Math.random = () => 0;
+  try {
+    h.object(O.BROKEN_WALL);
+    h.runTasks();
+  } finally {
+    Math.random = random;
+  }
+  const prefix = 'Your Flamtaer bracelet helps you build the temple quicker.';
+  assert.deepEqual(spam.map(([type, text]) => [type, text]), [
+    [h.core.ChatType.SPAM, `${prefix} It has 2 charges left.`],
+    [h.core.ChatType.SPAM, `${prefix} It has 79 charges left.`],
+    [h.core.ChatType.SPAM, `${prefix} It has 78 charges left.`],
+  ], 'spam down to 2 left; a new bracelet starts at 80');
+  assert.deepEqual(h.messages.filter((m) => m.startsWith(prefix)), [
+    `${prefix} <col=ff0000>It has 1 charge left.</col>`,
+    `${prefix} <col=ff0000>It then crumbles to dust.</col>`,
+  ]);
+  assert.equal(h.attrs.get(CHARGES), 78);
+
+  const { actions } = h.hooks.namedItems.find((entry) => entry.name === 'Flamtaer bracelet');
+  const bracelet = new h.core.Item(I.FLAMTAER_BRACELET, 1);
+  actions.Check({ player: h.player, item: bracelet });
+  assert.equal(h.messages.at(-1), 'Your flamtaer bracelet has 78 charges left.', "capture 1846's Check line");
+
+  const inventory = new Inventory(h.player);
+  h.player.getInventory = () => inventory;
+  inventory.setItem(4, bracelet);
+  const chains = [];
+  h.player.getDialogueManager = () => ({ startDialogues: (chain) => chains.push(chain) });
+  const entries = (chain) => [...chain.getDialogues().values()];
+  assert.equal(actions.Break({ player: h.player, item: bracelet, slot: 4, interfaceId: h.core.Equipment.INVENTORY_INTERFACE_ID }), false,
+    'the worn bracelet has no Break');
+  assert.equal(chains.length, 0);
+  actions.Break({ player: h.player, item: bracelet, slot: 4, interfaceId: 149 });
+  const [question] = entries(chains[0]);
+  assert.equal(question.getTitle(), 'Status: 78 charges left.');
+  assert.deepEqual(question.getOptions(), ['Break the bracelet.', 'Cancel.']);
+  question.execute(2);
+  assert.equal(inventory.forSlot(4), bracelet, 'Cancel keeps the bracelet');
+  question.execute(1);
+  assert.equal(inventory.forSlot(4).getId(), -1, 'Break destroys the bracelet');
+  assert.equal(h.attrs.get(CHARGES), 80, 'the next bracelet starts with all 80');
+  assert.equal(entries(chains[1])[0].getText(),
+    'The bracelet shatters. Your next flamtaer bracelet will start afresh from 80 charges.');
+  const fresh = new h.core.Item(I.FLAMTAER_BRACELET, 1);
+  inventory.setItem(4, fresh);
+  actions.Break({ player: h.player, item: fresh, slot: 4, interfaceId: 149 });
+  assert.equal(entries(chains[2])[0].getText(), 'The bracelet is fully charged. There would be no point in breaking it.');
+  assert.equal(inventory.forSlot(4), fresh, 'a full bracelet is kept');
 });
 
 test('Shades of Mort\'ton reading the diary opens the captured book spread', () => {

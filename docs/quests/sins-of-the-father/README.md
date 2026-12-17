@@ -127,7 +127,7 @@ All three play the same four events in the same order from the same templates.
   and says so in the two-item box with a hammer and a bronze axe (102 tick 2187);
   Cross on 13837.
 - **Juvinates:** 9614 and 9615; each ends with "The vampyre transforms into a vaporous cloud and
-  escapes."
+  escapes." The Retainer special attack holds them as 9616 and 9617 (docs/vampyre-juveniles.md).
 - **Arrival:** 3485,3241 in Burgh de Rott with Ivan at 3486,3241; varbit 7255 goes 36 to 38 on
   arrival and 38 to 40 after "Ivan departs towards the boathouse."
 - **Ours:** leaving the trek (a path's Escape and its wording, a teleport, a logout, a death)

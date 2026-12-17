@@ -23712,7 +23712,8 @@
             "Remaining: follower inventory interfaces, campsite/bog and several juvinate mechanics; some encounter/reward presentation uses documented estimates.",
             "Main 3b61a15a8 (6 November 2026): #2695 Fix rev 241 client actions the server dropped or misrouted (Accept Aid, teleport warnings, furnace, nexus, clans, fairy log, close buttons). Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3380 Enforce vampyre damage tiers (juvinates, Vyrewatch) and Efaritay's aid. #3911 XP rewards: diary, quest and minigame lamps, tomes and rewards take the world and account rates.",
-            "2026-12-16, main 6cebc4bb8f: correction to the remaining list. The campsite and the bog are not gaps. The bog event was removed from OSRS on 4 September 2024, and the bridge encounter with the undead lumberjacks was weighted up instead. The campsite event can't currently be met in OSRS because of a bug (https://oldschool.runescape.wiki/w/Temple_Trekking?oldid=15432235). docs/temple-trekking.md already leaves both rooms unused for those reasons. Task 4's first step, which names the bog, gains a corrected step; task 2's second step names it too, but task 2 is done. Event mechanics and cleanup stays in-progress. The follower inventory interfaces (517/518) aren't built; a shared backpack stands in. Curing juvinates, which the Wiki says gives a cured juvinate's items, isn't built, nor are the held and angry juvinates. Several messages and rates are estimates. Both acceptance lines read as met in code for the ten events modelled, and leaving, a teleport, a death or a logout ends the trek and destroys its room. No test plays an event through or the cleanup, though: temple-trekking.test.cjs (6/6) covers reward maths, the map, animations, room sizes and follower sides, and npc-loot-paths-lifetime.test.cjs (13/13) checks two trek monsters' drops. Since the last note, trek monsters' drops get the normal drop lifetime (https://github.com/RSPSApp/tsps/pull/5984), and a tome is kept when its XP can't land (https://github.com/RSPSApp/tsps/pull/7955). Task statuses are unchanged."
+            "2026-12-16, main 6cebc4bb8f: correction to the remaining list. The campsite and the bog are not gaps. The bog event was removed from OSRS on 4 September 2024, and the bridge encounter with the undead lumberjacks was weighted up instead. The campsite event can't currently be met in OSRS because of a bug (https://oldschool.runescape.wiki/w/Temple_Trekking?oldid=15432235). docs/temple-trekking.md already leaves both rooms unused for those reasons. Task 4's first step, which names the bog, gains a corrected step; task 2's second step names it too, but task 2 is done. Event mechanics and cleanup stays in-progress. The follower inventory interfaces (517/518) aren't built; a shared backpack stands in. Curing juvinates, which the Wiki says gives a cured juvinate's items, isn't built, nor are the held and angry juvinates. Several messages and rates are estimates. Both acceptance lines read as met in code for the ten events modelled, and leaving, a teleport, a death or a logout ends the trek and destroys its room. No test plays an event through or the cleanup, though: temple-trekking.test.cjs (6/6) covers reward maths, the map, animations, room sizes and follower sides, and npc-loot-paths-lifetime.test.cjs (13/13) checks two trek monsters' drops. Since the last note, trek monsters' drops get the normal drop lifetime (https://github.com/RSPSApp/tsps/pull/5984), and a tome is kept when its XP can't land (https://github.com/RSPSApp/tsps/pull/7955). Task statuses are unchanged.",
+            "2026-12-17: a juvinate held by the Retainer special attack (the Rod of Ivandis and the Ivandis, blisterwood and hallowed flails) turns into its held form, stands still and is left out of the room's attack order until the hold ends (server/plugins/minigames/templetrekking/Combat.TempleTrekking.js, server/plugins/npcs/VampyreJuveniles.plugin.js, docs/temple-trekking.md, docs/vampyre-juveniles.md). Verified by server/tests/retainer-special.test.cjs. Curing juvinates and the angry juvinates are still not built. Task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -39656,13 +39657,16 @@
             "server/plugins/combat/effects/Vampyrebane.EquipmentEffects.js",
             "server/plugins/minigames/Barrows.plugin.js",
             "server/plugins/quests/quests/TasteOfHope.Quest.js",
-            "server/plugins/quests/quests/SinsOfTheFather.Quest.js"
+            "server/plugins/quests/quests/SinsOfTheFather.Quest.js",
+            "server/plugins/combat/specials/Retainer.SpecialAttack.js",
+            "server/plugins/npcs/VampyreJuveniles.plugin.js"
           ],
           "devNotes": [
             "Core/data-owned: Verac's flail (70 Attack, two-handed), the Ivandis (40) and Blisterwood (50) flails, the Hallowed flail and the Crimson kisten all have item-gameplay definitions, weapon interfaces and animations.",
             "The vampyrebane bonus for Ivandis/Blisterwood/Hallowed is applied by Vampyrebane.EquipmentEffects.js; Verac's degradation/set effect is owned by the Barrows set, not a separate flail charge counter.",
             "Main 3b61a15a8 (6 November 2026): #2478 Credit supported Morytania Diary gameplay tasks; #2607 Quests: align Royal Trouble, Sins and Defender capture state; #2659 Close quest fade overlays after fading back in; #2668 Let Veliaf sell a lost Blisterwood flail. Existing completion credit and documented limitations are retained unless explicitly updated below.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3380 Enforce vampyre damage tiers (juvinates, Vyrewatch) and Efaritay's aid. #3911 XP rewards: diary, quest and minigame lamps, tomes and rewards take the world and account rates. #3724 XP tomes: a chapter is spent only when its XP lands. 6 merged PRs changed recorded implementation files for this entry."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3380 Enforce vampyre damage tiers (juvinates, Vyrewatch) and Efaritay's aid. #3911 XP rewards: diary, quest and minigame lamps, tomes and rewards take the world and account rates. #3724 XP tomes: a chapter is spent only when its XP lands. 6 merged PRs changed recorded implementation files for this entry.",
+            "2026-12-17: the special task was marked done, but the Ivandis, blisterwood and hallowed flails' special attack, Retainer, was missing; the task gains a step for it. Retainer costs 10% energy and holds a vampyre juvenile or juvinate at half its hitpoints or less for 50 ticks, with the recorded cast, hold and refusals (server/plugins/combat/specials/Retainer.SpecialAttack.js, server/plugins/npcs/VampyreJuveniles.plugin.js, docs/vampyre-juveniles.md; rsprox 391, 399, 2503, 1637 and 4288). Verified by server/tests/retainer-special.test.cjs. All tasks stay done."
           ],
           "taskDetails": [
             {
@@ -39714,6 +39718,7 @@
               "name": "Implement special and unique effects",
               "steps": [
                 "Apply the vampyrebane bonus for the Ivandis, Blisterwood and Hallowed flails through Vampyrebane.EquipmentEffects.js.",
+                "Implement Retainer, the Ivandis, Blisterwood and Hallowed flails' special attack: for 10% energy it holds a vampyre juvenile or juvinate at half its hitpoints or less (server/plugins/combat/specials/Retainer.SpecialAttack.js).",
                 "Keep Verac's set effect (Barrows) and the Crimson kisten's two-handed spiked behaviour on their existing paths."
               ],
               "acceptanceCriteria": [
@@ -39747,14 +39752,17 @@
             "server/src/main/typescript/elvarg/game/content/combat/WeaponInterfaces.ts",
             "server/data/definitions/item-gameplay.json",
             "server/plugins/items/BryophytasStaff.plugin.js",
-            "server/plugins/items/HarmonisedNightmareStaff.plugin.js"
+            "server/plugins/items/HarmonisedNightmareStaff.plugin.js",
+            "server/plugins/combat/specials/Retainer.SpecialAttack.js",
+            "server/plugins/npcs/VampyreJuveniles.plugin.js"
           ],
           "devNotes": [
             "ElementalStaves.plugin.js already supplies the matching rune via the onSpellRuneBypass custom hook for every staff group.",
             "Autocast spells and the staff combat styles live in CombatSpells.ts / WeaponInterfaces.STAFF.",
             "Missing: staff of the dead/light 'Light' special and Slayer's staff magic-dart handling.",
             "PR #797 (4b572c780): finished the remaining Weapons & equipment tasks, so every task is now done.",
-            "2026-11-24, main 74609edfe: Bryophyta's staff takes nature rune charges with Check and its 1/15 save, and the bank Configure-Charges tops it up (https://github.com/RSPSApp/tsps/pull/5459, https://github.com/RSPSApp/tsps/pull/5616, docs/bryophytas-staff.md); the Harmonised nightmare staff's standard autocasts take 4 ticks and Dismantle returns the staff and orb (https://github.com/RSPSApp/tsps/pull/5126, https://github.com/RSPSApp/tsps/pull/5595), with Nightmare staff combinations (https://github.com/RSPSApp/tsps/pull/5696); Zuriel's staff (bh) is limited to the permitted PvP areas (https://github.com/RSPSApp/tsps/pull/5617). All tasks remain done."
+            "2026-11-24, main 74609edfe: Bryophyta's staff takes nature rune charges with Check and its 1/15 save, and the bank Configure-Charges tops it up (https://github.com/RSPSApp/tsps/pull/5459, https://github.com/RSPSApp/tsps/pull/5616, docs/bryophytas-staff.md); the Harmonised nightmare staff's standard autocasts take 4 ticks and Dismantle returns the staff and orb (https://github.com/RSPSApp/tsps/pull/5126, https://github.com/RSPSApp/tsps/pull/5595), with Nightmare staff combinations (https://github.com/RSPSApp/tsps/pull/5696); Zuriel's staff (bh) is limited to the permitted PvP areas (https://github.com/RSPSApp/tsps/pull/5617). All tasks remain done.",
+            "2026-12-17: the special task was marked done, but the Rod of Ivandis's special attack, Retainer, was missing; the task gains a step for it. Retainer costs 10% energy and holds a vampyre juvenile or juvinate at half its hitpoints or less for 50 ticks; each hold spends a rod charge, and the last one leaves rod dust in the weapon slot (server/plugins/combat/specials/Retainer.SpecialAttack.js, server/plugins/npcs/VampyreJuveniles.plugin.js, docs/vampyre-juveniles.md; the Wiki's Rod of Ivandis page, revision 15397984, and rsprox 391, 399, 2503, 1637 and 4288 for the flails' cast, hold and refusals). Verified by server/tests/retainer-special.test.cjs. All tasks stay done."
           ],
           "taskDetails": [
             {
@@ -39811,6 +39819,7 @@
               "name": "Implement special and unique effects",
               "steps": [
                 "Implement special attacks in server/src/main/typescript/elvarg/game/content/combat/CombatSpecial.ts (drain amount plus strength/accuracy multipliers) with a CombatMethod under server/src/main/typescript/elvarg/game/content/combat/method/impl/specials/ - Staff of the dead 'Light' (50% energy, halves enemy melee and can disable their prayers).",
+                "Implement Retainer, the Rod of Ivandis's special attack: for 10% energy and a rod charge it holds a vampyre juvenile or juvinate at half its hitpoints or less; the last charge leaves rod dust (server/plugins/combat/specials/Retainer.SpecialAttack.js).",
                 "Wire passives and on-hit effects through server/plugins/combat/EquipmentEffects.plugin.js and the PluginManager hooks (onCombatHitRoll / onCombatHitResolved / onPlayerDealtDamage); never add a feature method to PluginManager.",
                 "Apply special-energy drain, cooldown and target-immunity checks before mutating state, and hide the special bar when the weapon has none."
               ],

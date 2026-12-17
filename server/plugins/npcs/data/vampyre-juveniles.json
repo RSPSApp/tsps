@@ -1,0 +1,53 @@
+{
+  "meta": {
+    "about": "Vampyre juveniles and juvinates a Retainer special attack can hold (docs/vampyre-juveniles.md), by family: each member's base form and the held form it turns into (cache names). holdSeq is the held form's first animation.",
+    "sources": "Held forms: the cache's *_held NPCs, recorded for burgh_vampire_juvenile_1-3 (rsprox 391), burgh_vampire_juve_1 (rsprox 2503) and sang_myq3_male_juvinate (rsprox 399). Hold animations: burgh_human_holding_capture_start (391, 2503) and myq3_juvinate_juvenile_holding_capture_start (399); the other members take the one their held form's ready animation belongs to."
+  },
+  "families": {
+    "burgh": {
+      "holdSeq": "burgh_human_holding_capture_start",
+      "members": [
+        { "npc": "burgh_vampire_juvenile_1", "held": "burgh_vampire_juvenile_held" },
+        { "npc": "burgh_vampire_juvenile_2", "held": "burgh_vampire_juvenile_held" },
+        { "npc": "burgh_vampire_juvenile_3", "held": "burgh_vampire_juvenile_held" },
+        { "npc": "burgh_vampire_juve_1", "held": "burgh_vampire_juve_held" },
+        { "npc": "burgh_vampire_juve_2", "held": "burgh_vampire_juve_held" },
+        { "npc": "burgh_vampire_juve_3", "held": "burgh_vampire_juve_held" },
+        { "npc": "burgh_vampire_juve_4", "held": "burgh_vampire_juve_held" }
+      ]
+    },
+    "meiyerditch": {
+      "holdSeq": "myq3_juvinate_juvenile_holding_capture_start",
+      "members": [
+        { "npc": "sang_myq3_male_juvenile", "held": "sang_myq3_male_juvenile_held" },
+        { "npc": "sang_myq3_female_juvenile", "held": "sang_myq3_female_juvenile_held" },
+        { "npc": "sang_myq3_male_juvinate", "held": "sang_myq3_male_juvinate_held" },
+        { "npc": "sang_myq3_female_juvinate", "held": "sang_myq3_female_juvinate_held" }
+      ]
+    },
+    "darkmeyer": {
+      "holdSeq": "myq3_juvinate_juvenile_holding_capture_start",
+      "members": [
+        { "npc": "darkm_juvinate_01", "held": "darkm_juvinate_01_held" },
+        { "npc": "darkm_juvinate_02", "held": "darkm_juvinate_02_held" },
+        { "npc": "darkm_juvenile_01", "held": "darkm_juvenile_01_held" },
+        { "npc": "darkm_juvenile_02", "held": "darkm_juvenile_02_held" }
+      ]
+    },
+    "templeTrekking": {
+      "holdSeq": "burgh_human_holding_capture_start",
+      "members": [
+        { "npc": "templetrek_vampire_1", "held": "trek_vampire_juve_held_1" },
+        { "npc": "templetrek_vampire_2", "held": "trek_vampire_juve_held_2" },
+        { "npc": "templetrek_vampire_3", "held": "trek_vampire_juve_held_3" }
+      ]
+    },
+    "sinsOfTheFather": {
+      "holdSeq": "burgh_human_holding_capture_start",
+      "members": [
+        { "npc": "myq5_trek_juvinate_1", "held": "myq5_trek_juvinate_1_held" },
+        { "npc": "myq5_trek_juvinate_2", "held": "myq5_trek_juvinate_2_held" }
+      ]
+    }
+  }
+}

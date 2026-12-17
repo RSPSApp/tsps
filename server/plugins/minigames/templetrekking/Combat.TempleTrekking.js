@@ -171,10 +171,17 @@ function tickHiddenGhast(trek, npc) {
   ghastSwing(trek, npc, target);
 }
 
+/** A juvinate the Retainer special attack holds stands still and attacks nobody (VampyreJuveniles). */
+function held(npc) {
+  const request = { npc, held: false };
+  Common.api.emitCustomEvent("vampyres:held", request);
+  return request.held;
+}
+
 function tickCombat(trek, room) {
   for (const npc of room.monsters) {
     if (!npc.isRegistered?.() || npc.getHitpoints() <= 0 || npc.isDyingFunction?.()) continue;
-    if (trek.tickCount < npc.__trekReadyAt) continue;
+    if (trek.tickCount < npc.__trekReadyAt || held(npc)) continue;
     if (hiddenGhast(trek, npc)) {
       tickHiddenGhast(trek, npc);
       continue;
@@ -357,4 +364,4 @@ function attachCombat(api) {
   api.onNpcInteraction("Swamp snake", { Skin: skinSnake });
 }
 
-module.exports = { attachCombat, eventRoom, monsterDied, pickTarget, spawnTiles };
+module.exports = { attachCombat, eventRoom, monsterDied, pickTarget, spawnTiles, tickCombat };

@@ -120,6 +120,7 @@
       "count": "$perBand",
       "params": {
         "band": "121-126",
+        "index": -1,
         "style": "any",
         "profile": "any"
       },

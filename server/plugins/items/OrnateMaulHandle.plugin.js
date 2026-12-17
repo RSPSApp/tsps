@@ -115,6 +115,23 @@ function revertHandle(event) {
   return true;
 }
 
+function lostToPvpKiller(query) {
+  if (reverts.has(query.item.getId())) query.lost = true;
+}
+
+// https://oldschool.runescape.wiki/w/Granite_maul_(ornate_handle) — the cosmetic clamp adds no value.
+function onPvpDeath(event) {
+  const { item, player, killer } = event;
+  if (!reverts.has(item.getId()) || event.kept || !event.shouldDropItems || !killer || killer === player) return;
+  if (item.isPresetItem() || item.isUntradeable()) return;
+  const { Item, ItemDefinition, ItemIdentifiers, PlayerDeathTask } = pluginApi.core;
+  event.handled = true;
+  if (!PlayerDeathTask.allowsLoot(player, killer, ItemIdentifiers.COINS)) return;
+  const price = id => ItemDefinition.forId(id).getGrandExchangeValue();
+  const coins = Math.floor((price(ItemIdentifiers.GRANITE_MAUL) + price(handleId)) * 0.9);
+  if (coins > 0) event.extraDrops.push(new Item(ItemIdentifiers.COINS, coins));
+}
+
 module.exports = {
   name: "OrnateMaulHandle",
   description: "Lets the ornate maul handle be attached to a granite maul, with a warning, for the cheaper Quick Smash special, and removed again.",
@@ -124,6 +141,8 @@ module.exports = {
     pluginApi = api;
     useForms(loadHandleForms());
     api.persistAttribute(SKIP_WARNING_ATTRIBUTE);
+    api.onPlayerDeathItemDrop(onPvpDeath);
+    api.onCustomEvent("items:lost-to-pvp-killer", lostToPvpKiller);
     api.onItemOnItem(attachHandle, { noted: false });
     // Every granite maul form shares the cache name, so only the two with a handle are claimed.
     api.onItemAction("Granite maul", { Revert: revertHandle });

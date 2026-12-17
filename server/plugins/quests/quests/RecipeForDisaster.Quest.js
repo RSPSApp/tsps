@@ -21,6 +21,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const GOBLIN_SLOP_RECEIVED = 4;
   const DWARF_STATE_ATTRIBUTE = "recipe-for-disaster:dwarf-state";
   const DWARF_STAGE_ATTRIBUTE = "recipe-for-disaster:dwarf-stage";
+  /** A rescue's Aris line, held until its completion scroll closes. */
+  const RESCUE_SCROLL_PENDING = new WeakMap();
+  // Players whose completion scroll is open: the tally (1852) counts the new rescue once it is closed (tick 1309).
+  const RESCUE_TALLY_HELD = new WeakSet();
   const GUIDE_STATE_ATTRIBUTE = "recipe-for-disaster:guide-state";
   const GUIDE_STAGE_ATTRIBUTE = "recipe-for-disaster:guide-stage";
   const DAVE_STATE_ATTRIBUTE = "recipe-for-disaster:evil-dave-state";
@@ -326,6 +330,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const main = mainQuestValue(stage(player), player);
     const completedRescues = [...RESCUE_QUEST_VARBITS.values()]
       .filter(([varbitId, completedValue]) => (sender.getVarbit?.(varbitId) ?? 0) >= completedValue).length;
+    // hundred_subquest_tally: the freed council members alone (RFD-MountainDwarf: 1 with Evil Dave, 2 after the dwarf).
+    sender.sendVarbit(1852, Math.max(0, completedRescues - (RESCUE_TALLY_HELD.has(player) ? 1 : 0)));
     // Native RFD children include Another Cook's Quest (state 2) and the final battle (5).
     sender.sendVarbit(SUBQUESTS_COMPLETED_VARBIT, completedRescues + (main >= 2 ? 1 : 0) + (main >= STAGE_COMPLETE ? 1 : 0));
   }
@@ -1800,6 +1806,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       return;
     }
     player.getInventory().deleteNumber(rescue.item, 1);
+    if (rescue.scroll) RESCUE_TALLY_HELD.add(player);
     completed(player, rescue.flag);
     if (rescue.flag === 4) {
       const skills = player.getSkillManager();
@@ -1817,8 +1824,42 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       for (const [skill, amount] of rewards) player.getSkillManager().addExperiences(skill, amount);
     }
     const { startTranscript } = require("../QuestRuntime");
-    startTranscript(api, player, npcId, rescue.page, rescue.finish);
+    // Aris's "[number] council members left" (capture tick 1309: 6 left after the second rescue).
+    const left = RESCUES.filter((entry) => !hasFlag(player, entry.flag)).length;
+    const finish = () => startTranscript(api, player, npcId, rescue.page, rescue.finish,
+      (steps) => JSON.parse(JSON.stringify(steps).replaceAll("[number]", String(left))));
+    if (rescue.scroll) {
+      openRescueScroll(player, rescue.scroll);
+      RESCUE_SCROLL_PENDING.set(player, finish);
+      return;
+    }
+    finish();
     player.sendMessage(`You have freed ${rescue.name}.`);
+  }
+
+  /** A subquest's completion scroll, as live sends it (RFD-MountainDwarf tick 1301). */
+  function openRescueScroll(player, scroll) {
+    const sender = player.getPacketSender();
+    const uid = (child) => (153 << 16) | child;
+    sender.sendJingle(152, 0); // quest complete 1
+    sender.sendInterfaceRemoval();
+    sender.sendInterfaceScript(2524, [-1, -1]);
+    sender.sendInterface(153);
+    sender.sendInterfaceFlagsRange(uid(16), -1, -1, 1 << 1);
+    sender.sendString(scroll.title, uid(4));
+    sender.sendItemOnInterfaces(uid(5), scroll.model, 1);
+    sender.sendInterfacePosition?.(uid(5), scroll.position[0], scroll.position[1]);
+    for (let i = 0; i < 7; i++) sender.sendString(scroll.lines[i] ?? "", uid(9 + i));
+  }
+
+  function rescueScrollClosed({ player, interfaceId }) {
+    if (interfaceId !== undefined && interfaceId !== 153) return;
+    const finish = RESCUE_SCROLL_PENDING.get(player);
+    if (!finish) return;
+    RESCUE_SCROLL_PENDING.delete(player);
+    RESCUE_TALLY_HELD.delete(player);
+    syncRescueQuestVarbits(player);
+    finish();
   }
 
   function councilObjectRescue(event) {
@@ -4224,6 +4265,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onNpcInteraction("Old dwarf", { "Talk-to": handleDwarfNpc });
   api.onNpcInteraction(handleDwarfNpc);
   api.onNpcInteraction("Rohak", { "Talk-to": handleDwarfNpc });
+  api.onCustomEvent("quest:completed-scroll-closed", rescueScrollClosed);
+  api.onCustomEvent("interface:closed", rescueScrollClosed);
   api.onNpcInteraction("Emily", { "Talk-to": handleDwarfNpc });
   api.onNpcInteraction("Kaylee", { "Talk-to": handleDwarfNpc });
   api.onNpcInteraction("Tina", { "Talk-to": handleDwarfNpc });

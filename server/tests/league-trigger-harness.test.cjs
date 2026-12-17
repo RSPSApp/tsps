@@ -185,17 +185,25 @@ Object.assign(DRIVERS, {
   eat: {
     eligible: (trigger) => plain(trigger, ["items"]),
     names: (trigger) => trigger.items,
-    drive: (f, trigger, i) => PM.emitCustomEvent("food:eaten", { player: f.player, itemId: itemNamed(trigger.items[i]), restores: 1 }),
+    // The real click, as equip does: the task completes only if the item's own Eat handler reports it.
+    click: true,
+    drive: (f, trigger, i) => clickItem(f, itemNamed(trigger.items[i]), "Eat", 1),
   },
   drink: {
     eligible: (trigger) => plain(trigger, ["items"]),
     names: (trigger) => trigger.items,
-    drive: (f, trigger, i) => PM.emitCustomEvent("potions:drunk", { player: f.player, name: trigger.items[i] }),
+    click: true,
+    drive: (f, trigger, i) => clickItem(f, itemNamed(trigger.items[i]), "Drink", 1),
   },
   cast: {
     eligible: (trigger) => plain(trigger, ["spells", "outside"]) && trigger.spells.every((name) => spellNamed(name) !== null),
+    // A cast task the harness cannot drive (a spell with no registry object: counted elsewhere, `magic:lunar-cast`).
+    explain: (trigger) => plain(trigger, ["spells", "outside"]) && !trigger.spells.every((name) => spellNamed(name) !== null) ? `no spell object for ${JSON.stringify(trigger.spells)}` : null,
     names: (trigger) => trigger.spells,
-    drive: (f, trigger, i) => PM.emitCustomEvent("magic:cast-committed", { player: f.player, spell: spellNamed(trigger.spells[i]) }),
+    drive: (f, trigger, i) => {
+      const spell = spellNamed(trigger.spells[i]);
+      PM.emitCustomEvent("magic:cast-committed", { player: f.player, spell, context: { spell, tick: 0, data: new Map() }, runesSaved: 0 });
+    },
   },
   experience: {
     preset: false,
@@ -272,7 +280,7 @@ for (const kind of ["level", "any-level", "base-level", "total-level", "combat-l
         const skill = allSkills().find((each) => !(trigger.excluding ?? []).some((name) => Skill[name] === each));
         setLevels(f, [skill], trigger.level); levelled(f, skill, trigger.level); return;
       }
-      if (kind === "base-level") setLevels(f, allSkills(), trigger.level);
+      if (kind === "base-level") { setLevels(f, allSkills(), trigger.level); levelled(f, Skill.ATTACK, trigger.level); return; }
       else if (kind === "total-level") setLevels(f, allSkills(), 99);
       else setLevels(f, [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.HITPOINTS, Skill.PRAYER, Skill.RANGED, Skill.MAGIC], 99);
       levelled(f, Skill.ATTACK, 99);
@@ -290,6 +298,7 @@ function logItems(category) {
 DRIVERS["collection-log"] = {
   preset: false,
   eligible: (trigger) => plain(trigger, ["category"]) && Number(trigger.count) <= logItems(trigger.category ?? null).length,
+  explain: (trigger) => plain(trigger, ["category"]) && Number(trigger.count) > logItems(trigger.category ?? null).length ? `wants ${trigger.count} slots, the category holds ${logItems(trigger.category ?? null).length}` : null,
   drive: (f, trigger) => {
     for (const itemId of logItems(trigger.category ?? null).slice(0, Number(trigger.count))) {
       PM.emitCustomEvent("collection-log:obtain", { player: f.player, itemId, amount: 1, silent: true });
@@ -297,14 +306,42 @@ DRIVERS["collection-log"] = {
   },
 };
 
+/** `league type/task id`: tasks of a driven kind the harness cannot drive, with why. Any other undrivable one fails. */
+const UNDRIVABLE = new Map([
+  // Counted through `magic:lunar-cast`, for which the harness has no driver.
+  ...[4, 5, 6].map((type) => [`${type}/cast-spellbook-swap`, "no spell object: counted through magic:lunar-cast"]),
+  // The catalog gives "Gain N unique items" the distinct-slot trigger of "Fill N slots"; the Beginner category holds 16 items.
+  ...[4, 5].map((type) => [`${type}/gain-35-unique-items-from-beginner-clues`, "wants 35 slots, the Beginner Treasure Trails category holds 16 (the trigger belongs in generate-league-tasks.ts)"]),
+]);
+/**
+ * `league type/task id:item name` for the eat and drink tasks the real click does not complete: no handler reports
+ * the deed (content gaps on main). Any other failing click fails the test, and a listed one that now completes fails.
+ */
+const CLICK_GAPS = new Set([
+  // Nothing handles Drink on a Poison chalice (no message, the item stays).
+  ...[4, 5, 6].map((type) => `${type}/drink-a-poison-chalice:Poison chalice`),
+  // drinkGrog (Giants' Foundry rewards) sends its message but emits neither potions:drunk nor food:eaten.
+  "6/drink-kovac-s-grog:Kovac's grog",
+]);
+
 for (const league of LEAGUES) for (const [kind, driver] of Object.entries(DRIVERS)) {
-  test(`harness: every plain ${kind} task of ${league.name} completes on its own deed`, (t) => {
+  test(`harness: every plain ${kind} task of ${league.name} completes on its own deed`, async (t) => {
     const tasks = tasksOf(league.type);
     const failures = [];
+    const gapped = new Set();
+    const undrivable = new Set();
     let driven = 0;
     for (const task of tasks) {
       const trigger = task.trigger;
-      if (trigger?.kind !== kind || !driver.eligible(trigger)) continue;
+      if (trigger?.kind !== kind) continue;
+      if (!driver.eligible(trigger)) {
+        const why = driver.explain?.(trigger);
+        if (why) {
+          const key = `${league.type}/${task.id}`;
+          if (UNDRIVABLE.has(key)) undrivable.add(key); else failures.push(`${task.id}: not driven (${why}); list it in UNDRIVABLE with the reason`);
+        }
+        continue;
+      }
       const need = Number(trigger.count) || 1;
       const names = driver.names ?? (() => [0]);
       for (let i = 0; i < names(trigger).length; i++) {
@@ -313,16 +350,21 @@ for (const league of LEAGUES) for (const [kind, driver] of Object.entries(DRIVER
           if (driver.preset !== false) f.player.setAttribute(kind === "kill" ? KILLS : PROGRESS, need > 1 ? { [task.id]: need - 1 } : {});
           if (completed(f).includes(task.id)) { failures.push(`${task.id}[${i}]: done before its deed`); continue; }
           standFor(f, trigger);
-          driver.drive(f, trigger, i);
+          await driver.drive(f, trigger, i);
           driven++;
           const at = f.player.getLocation();
-          if (!completed(f).includes(task.id)) failures.push(`${task.id}[${i}]: ${trigger.kind} ${JSON.stringify(trigger.items ?? trigger.npcs ?? trigger.prayers ?? trigger.place ?? trigger.skills ?? trigger.spells)} x${need} did not complete, player at ${at.getX()},${at.getY()},${at.getZ()}`);
+          const done = completed(f).includes(task.id);
+          const gap = `${league.type}/${task.id}:${trigger.items?.[i]}`;
+          if (CLICK_GAPS.has(gap)) { gapped.add(gap); if (done) failures.push(`${gap}: in CLICK_GAPS but the click now completes it`); continue; }
+          if (!done) failures.push(`${task.id}[${i}]: ${trigger.kind} ${JSON.stringify(trigger.items ?? trigger.npcs ?? trigger.prayers ?? trigger.place ?? trigger.skills ?? trigger.spells)} x${need} did not complete, player at ${at.getX()},${at.getY()},${at.getZ()}${driver.click ? ` (add ${JSON.stringify(gap)} to CLICK_GAPS if the item's handler does not report it)` : ""}`);
         } catch (error) {
           failures.push(`${task.id}[${i}]: ${error.message}`);
         }
       }
     }
     t.diagnostic(`${league.name} ${kind}: ${driven} names driven over ${tasks.filter((task) => task.trigger?.kind === kind).length} tasks of the kind`);
+    for (const key of UNDRIVABLE.keys()) if (key.startsWith(`${league.type}/`) && !undrivable.has(key) && tasks.some((task) => `${league.type}/${task.id}` === key && task.trigger?.kind === kind)) failures.push(`${key}: in UNDRIVABLE but now drivable`);
+    for (const key of CLICK_GAPS) if (kind in { eat: 1, drink: 1 } && key.startsWith(`${league.type}/`) && tasks.some((task) => key.startsWith(`${league.type}/${task.id}:`) && task.trigger?.kind === kind) && !gapped.has(key)) failures.push(`${key}: in CLICK_GAPS but no longer driven`);
     assert.ok(driven > 0, `no ${kind} task driven`);
     assert.deepEqual(failures, [], `${driven} ${kind} tasks driven`);
   });
@@ -334,6 +376,14 @@ async function ticks(f, count = 10) {
     f.player.getMovementQueue().process();
     core.TaskManager.process();
   }
+}
+
+/** The real inventory click on `id` with `option` (a Wear, Eat or Drink), then the packets and a few ticks. */
+async function clickItem(f, id, option, optionIndex) {
+  f.player.getInventory().add(new core.Item(id, 1), true);
+  await f.connection.dispatch([{ type: "inventory_action", slot: f.player.getInventory().getSlotForItemId(id), itemId: id, widgetId: 149 << 16, option, optionIndex }]);
+  f.connection.processTurnPackets();
+  await ticks(f, 4);
 }
 
 async function wearByClick(f, id) {

@@ -40,55 +40,49 @@
  * VarbitID.MM_* reads; the 1444->1445 and 1453->1454 transform flips sit at 4 and
  * 3 respectively). Post-quest Daero training is "365 9->10" per Quest Helper.
  *
- * Sources: OSRS Wiki "Monkey Madness I", its Quick guide and Transcript page;
- * the cache for every id, placement and varbit (dump:loc, varbit lookup, CS2
- * disassembly); Quest Helper's MonkeyMadnessI helper for the mm_gnomes thresholds,
- * the jail/valley/dungeon zones and the "several hours later" training values.
- * No other private-server source was used.
+ * Units (../monkeymadnessi): Scenes (trips, gliders, cutscenes), Progress (the mm_gnomes varbits and
+ * what a line changes), Jail (the cell, its door and the guards' patrol), Guards (the ninjas who answer
+ * a spotted human), Village (the aunt, the warehouse, the banana trees, the backpack monkey), Dungeon
+ * (falling rocks and traps) and Battle (the sigil, the squad and the Jungle Demon). Zooknock's
+ * talisman exchanges are Greegrees.MonkeyMadnessI.js, the hangar panel Puzzle.MonkeyMadnessI.js.
  *
- * Gaps / approximations (documented in the runthrough):
- *  - Waydar's sliding puzzle is Puzzle.MonkeyMadnessI.js: once Daero has briefed
- *    the player in the hangar (mm_daero 5), operating the Reinitialisation Panel
- *    opens it (or Glough takes 200,000 coins). Its scramble is not recorded.
- *  - "Monkey form" is the Karamjan monkey greegree equipped in the weapon slot
- *    (item 4031), checked live; the transformation itself is the Greegrees item
- *    plugin's. Monkey NPCs are not made aggressive here.
- *  - Jail: while the quest is in progress, a human who walks up the west valley
- *    or opens the Bamboo Gate is knocked out and jailed, every time (the wiki's
- *    guide: "continue north-west until you are placed in the jail cell again").
- *    Each catch is counted for Lumo's 10/15/20/50/100-times lines and the
- *    one-time stuffed monkey. Only monkey form passes the gate; a human leaves
- *    Marim by the south-east bamboo ladder and the end of the bridge, or by
- *    teleport. There is no guard patrol: the cell door opens by picking its lock.
- *  - The Monkey's Aunt catching the player and the "item on the monkey child"
- *    variant are not simulated; the child's "enough time has passed" waits are a
- *    30 second timer instead of an aunt round trip.
- *  - Teleports use fixed tiles; the chapter 4 arena is the cache's jungle-demon
- *    room on plane 1. The Jungle Demon, Garkor and Zooknock are spawned for the
- *    fight (the wiki has the whole squad summoned, and Zooknock is the way
- *    out); the squad does not fight, and there are no cutscenes.
- *  - The start requires The Grand Tree and Tree Gnome Village (the wiki's
- *    requirement list); the quest has no skill requirement, so none is
- *    enforced.
+ * Sources: rsprox capture local 1003132 (rev 243), one run from the King to the reward: scenes,
+ * timing, sounds, landing tiles, wording and variable order. OSRS Wiki "Monkey Madness I", its Quick
+ * guide and Transcript page for the branches the capture did not take; the cache for every id and
+ * placement (CS2 disassembly, dump:loc, varbit lookup); Quest Helper's MonkeyMadnessI helper for the
+ * zones and the training values.
+ *
+ * Ours (no source gives the value): the strength of the arrows' and spikes' poison, the squad's hit
+ * chance, the guards' strolls off duty and the words for a second training claim; each is marked at
+ * its constant.
+ *
+ * Notes:
+ *  - "Monkey form" is the Karamjan monkey greegree equipped in the weapon slot (item 4031), checked
+ *    live; the transformation itself is the Greegrees item plugin's.
+ *  - A human in Marim is caught: the archers' arrows and the patrolling guards knock the player out
+ *    into the cell, every time, and each catch is counted for Lumo's lines and the one-time stuffed
+ *    monkey. The posted archers shoot from their posts (Jail). The cell door opens by picking its lock.
+ *  - The start requires The Grand Tree and Tree Gnome Village (the Wiki's requirement list); the quest
+ *    has no skill requirement, so none is enforced.
  *  - The zoo monkey cannot be newly deposited in a bank (Wiki, Monkey, rev 15381016). Legacy banked
  *    copies may still be withdrawn; this does not migrate or delete saved bank history.
  *  - A landed teleport ("teleport:landed") removes the zoo monkey (Wiki, Monkey); quest travel (Daero,
  *    Waydar, Lumdo) is not a teleport. Plugin-owned moves that never emit it (a portal nexus, escape
  *    crystals) keep the monkey.
- *  - Daero (npc 2020) is an existing Grand Tree first-floor spawn; this plugin
- *    only re-sends its mm_daero transform varbit, it does not spawn a duplicate.
- *  - The quest owns six climbs (the temple trapdoor, the two underground
- *    ropes, the watchtower's top ladder and both ends of the south-east bridge
- *    ladder, which skips plane 1). Each claim is scoped to the
- *    object's own placement in the cache and to the direction the clicked
- *    option names; the climb itself is handed to the Ladders plugin with an
- *    explicit destination, so it animates and walks the collision map.
- *  - The 10,000 coins and the three diamonds go through the engine's reward
- *    overflow path (the pattern Waterfall Quest uses), so a full bag drops
- *    them at the player's feet instead of losing them.
- *  - The throne object (4771) stays with this plugin; after Monkey Madness II
- *    it plays MM2's canonical "after-completing-monkey-madness-ii" page, since
- *    MM2 releases its own Awowogei when it completes.
+ *  - Daero (npc 2020) is an existing Grand Tree first-floor spawn; this plugin only re-sends its
+ *    mm_daero transform varbit, it does not spawn a duplicate.
+ *  - The quest owns its climbs (the temple trapdoor, the two underground ropes, the watchtower's top
+ *    ladder and both ends of the south-east bridge ladder, which skips plane 1). Each claim is scoped
+ *    to the object's placement and the direction its option names; the climb itself is handed to the
+ *    Ladders plugin with an explicit destination, which sends the recorded climb messages.
+ *  - The 10,000 coins and the three diamonds go through the engine's reward overflow path, so a full
+ *    bag drops them at the player's feet instead of losing them.
+ *  - The throne object (4771) stays with this plugin; after Monkey Madness II it plays MM2's canonical
+ *    "after-completing-monkey-madness-ii" page, since MM2 releases its own Awowogei when it completes.
+ *
+ * Not covered: the plank over the dungeon's rock trap and Tutab selling talismans after the first
+ * greegree (Wiki; not recorded), the 1/256 banana clue, and the King's words for a lost seal (the
+ * Wiki's section is missing: he hands the seal over with the start page's box).
  */
 module.exports = function registerMonkeyMadnessIQuest(api) {
   const {

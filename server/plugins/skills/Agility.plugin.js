@@ -733,15 +733,24 @@ function usable(player, obstacle, level) {
 function attemptObstacle(player, context, entry) {
   const objectId = context.obj.id;
   const level = resolve(entry.level, context);
+  if (entry.refuseFirst) {
+    const blocked = entry.precondition?.(context);
+    if (blocked) {
+      player.sendMessage(blocked);
+      return;
+    }
+  }
   const { obstacle, refusal } = usable(player, entry, level);
   if (refusal) {
     ObstacleRunner.sendMessage(player, refusal);
     return;
   }
-  const blocked = obstacle.precondition?.(context);
-  if (blocked) {
-    player.sendMessage(blocked);
-    return;
+  if (!entry.refuseFirst) {
+    const blocked = obstacle.precondition?.(context);
+    if (blocked) {
+      player.sendMessage(blocked);
+      return;
+    }
   }
   if (obstacle.confirm && !context.confirmed) {
     confirmObstacle(player, context, entry, obstacle.confirm);
@@ -843,7 +852,8 @@ function routeToObstacle(event) {
   if (!obstacle || interactionClickType(obstacle, event.definition ?? event.object.getDefinition?.()) !== event.clickType) return;
   if (obstacle.refusalTiming === "click" && !ObstacleRunner.isBusy(event.player)) {
     const context = objectContext(event.player, event.object);
-    if (usable(event.player, obstacle, resolve(obstacle.level, context)).refusal) {
+    const preconditionRefusal = obstacle.refuseFirst ? obstacle.precondition?.(context) : null;
+    if (!preconditionRefusal && usable(event.player, obstacle, resolve(obstacle.level, context)).refusal) {
       clickRefusals.set(event.player, obstacle);
       // Already in reach: answered where the player stands (rsprox_transcripts/227/910392.txt tick 14761, the Shilo
       // stepping stone from 5 tiles, idle); otherwise on the step that brings them in reach (227/910356.txt

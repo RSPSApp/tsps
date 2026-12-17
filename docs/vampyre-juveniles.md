@@ -4,7 +4,7 @@ The Retainer special attack and the hold it puts on a vampyre juvenile or juvina
 `server/plugins/combat/specials/Retainer.SpecialAttack.js` (the special) and
 `server/plugins/npcs/VampyreJuveniles.plugin.js` with its units in `server/plugins/npcs/vampyrejuveniles/`
 (the hold). The families and their held forms are in `server/plugins/npcs/data/vampyre-juveniles.json`.
-Test: `server/tests/retainer-special.test.cjs`.
+Tests: `server/tests/retainer-special.test.cjs`, `server/tests/vampyre-juvenile-respawn.test.cjs`.
 
 ## Sources
 
@@ -64,6 +64,22 @@ Test: `server/tests/retainer-special.test.cjs`.
 - Temple Trekking leaves a held juvinate out of its fight until the hold ends.
 - In Aid of the Myreque's own juvinates (4442, 4443, 4486, 4487) have no held form, so Retainer refuses them.
 
+## Respawn
+
+`respawn` in `server/data/definitions/npc-combat-defs.json`, the ticks from removal to the re-add at the spawn tile:
+
+| Family | Ticks | Recorded |
+| --- | --- | --- |
+| Burgh and Slepe juveniles (4436-4438) | 50 | 391: +50 after each of 9 mists and 18 cures |
+| Burgh juvinates (4427-4430) | 50 | none |
+| Darkmeyer juvinates (9727, 9728) | 50 | 3051: +50 after each of 3 mists |
+| Darkmeyer juveniles (9731, 9732) | 50 | none |
+| Meiyerditch (3692-3695) | 25 | 396 and 399: +25 after each of 4 mists and 3 cures |
+
+The Wiki's Vampyre Juvenile and Vampyre Juvinate infoboxes give 51 and, for Meiyerditch, 26. Those are a potion
+death's gap from "The vampyre dies instantly." to the re-add (391 t8823 to t8874; 399 t190 to t216 and t220 to t246).
+A mist or a cure, which leaves on its message's tick, comes back 50 and 25 ticks later.
+
 ## Choices ("Ours")
 
 - The hold ends with no animation and no message, because no recording shows one end (the longest recorded hold, 38
@@ -82,6 +98,9 @@ Test: `server/tests/retainer-special.test.cjs`.
 - After a refusal the player keeps attacking without a new click, because no recording separates the two (in 391, 1637
   and 4288 the player clicks again) and the fight goes on as the player started it.
 - No recording shows Retainer without the energy for it; core's "You don't have enough power left." applies.
+- The Burgh juvinates and the Darkmeyer juveniles respawn after 50 ticks, as the recorded juveniles (4436-4438, in
+  Slepe) and Darkmeyer juvinates do, because no recording shows either come back. The Wiki gives no value for the Burgh
+  juvinates and 51 for the Darkmeyer juveniles, the same as for their recorded neighbours.
 
 ## Not covered
 

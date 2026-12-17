@@ -416,6 +416,18 @@ wrong:
 
 That is a separate fix; this change leaves beginner untouched.
 
+### Steps on a league
+
+A league character is only given steps inside the areas they have unlocked (Wiki: Demonic Pacts
+League/Relics, "Players will only receive clue steps they can access within an unlocked region"),
+through `league:area-at` (`trails/LeagueAreas.TreasureTrails.js`). A square no area names reads as open, so
+every step tile must sit on a square `league-areas.json` names, or be open on the Wiki (Zanaris,
+Puro-Puro, the Abyss in Demonic Pacts). `node scripts/audit-league-clue-areas.cjs <league>` (from
+`server/`, after `yarn build`) lists the step tiles that are not; `tests/treasure-trails-league-areas.test.cjs`
+runs it for leagues 4, 5 and 6. Steps only Sailing reaches (`league-clue-areas.json` `sailing`) are never
+given to a league character, since no league has Sailing. An elite "kill a ..." step has no tile: it is open
+where one of its NPCs' world spawns is.
+
 ## STASH units
 
 `Stash.TreasureTrails.js` handles the STASH units. Each emote step's `hidey_hole_loc` is a multiloc

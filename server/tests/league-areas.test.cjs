@@ -186,11 +186,23 @@ test("Trailblazer Reloaded completes each area's diary tasks with it (Wiki, Area
   assert.ok(done.includes("karamja:eat-an-oomlie-wrap"), "Karamja's");
   assert.equal(done.some((key) => key.startsWith("falador:")), false, "no area not yet unlocked");
   const { BY_KEY, TIERS } = require("../plugins/achievements/diaries/Data.AchievementDiaries");
-  for (const type of ["4"]) {
-    for (const [diary, tier, task] of Object.values(require("../plugins/modes/data/league-areas.json").leagues[type].diaryTasks).flat()) {
-      assert.ok(TIERS.includes(tier) && BY_KEY.get(diary).tiers[tier].tasks.some((row) => row.key === task), `${diary} ${tier} ${task}`);
-    }
+  for (const [diary, tier, task] of Object.values(require("../plugins/modes/data/league-areas.json").leagues["4"].diaryTasks).flat()) {
+    assert.ok(TIERS.includes(tier) && BY_KEY.get(diary).tiers[tier].tasks.some((row) => row.key === task), `${diary} ${tier} ${task}`);
   }
+});
+
+test("a Trailblazer Reloaded character whose area content predates the diary tasks gets them at its next login, once", () => {
+  const old = character("olddiaries", "league", { login: false });
+  old.setAttribute("league:area-content", [MISTHALIN, KARAMJA]);
+  old.setAttribute("league:areas", [MISTHALIN, KARAMJA]);
+  const tasks = () => emitted.filter(([name, payload]) => name === "diary:task" && payload.player === old).map(([, payload]) => `${payload.diary}:${payload.task}`);
+  hooks.onPlayerLogin({ player: old, username: "olddiaries", isNewAccount: false, profile: "league" });
+  const first = tasks();
+  assert.ok(first.includes("lumbridge:grapple-across-the-river-lum"), "Misthalin's");
+  assert.ok(first.includes("karamja:eat-an-oomlie-wrap"), "Karamja's");
+  assert.equal(emitted.some(([name, payload]) => name === "league:complete-quests" && payload.player === old), false, "the quests were already given");
+  hooks.onPlayerLogin({ player: old, username: "olddiaries", isNewAccount: false, profile: "league" });
+  assert.equal(tasks().length, first.length, "not again");
 });
 
 test("Raging Echoes completes its starting area's quests with the area (Wiki, Areas)", () => {

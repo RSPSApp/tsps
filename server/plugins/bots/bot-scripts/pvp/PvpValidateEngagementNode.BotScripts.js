@@ -33,6 +33,16 @@ class PvpValidateEngagementNode {
       pvp.targetUsername = S.read.name(attacker);
       pvp.endsAt = Math.max(pvp.endsAt ?? 0, nowMs + 30_000);
       if (S.read.target(player) !== attacker) PvpEffects.attack(player, attacker);
+      return;
+    }
+    // A monster hitting it (the Wilderness has plenty): a player fights back as a client would, with
+    // an Attack click, unless it is busy with a live player opponent.
+    if (attacker && !S.read.isPlayer(attacker) && S.read.healthRatio(attacker) > 0 &&
+        S.read.target(player) !== attacker) {
+      const foe = pvp.targetPlayer;
+      const fightingPlayer = !!foe && S.read.isPlayer(foe) && S.read.online(foe) && S.read.healthRatio(foe) > 0 &&
+        S.read.target(player) === foe;
+      if (!fightingPlayer) PvpEffects.attack(player, attacker);
     }
   }
 

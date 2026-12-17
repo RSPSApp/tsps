@@ -173,7 +173,7 @@ test("gem room 7 carved rocks require exact cut gems and spawn Book of Binding a
   await f.c.dispatch([{ type: "inventory_use_on", slot: diamondSlot, itemId: I.DIAMOND, target: { kind: "loc", id: 2928, x: 2781, y: 9291 } }]);
   tick(f, 3);
   assert.equal(f.p.getInventory().getAmount(I.DIAMOND), 1, "wrong gem not consumed");
-  assert.ok(f.messages.some((m) => m.includes("does not seem to fit this rock")));
+  assert.ok(f.messages.some((m) => m.includes("You carefully move the gem closer to the rock. But nothing happens.")));
 
   // Place all 7 gems in their exact rocks
   for (const [rx, ry, gem, px, py] of rocks) {
@@ -279,6 +279,11 @@ test("underground boulder (3967) spawns Echned before stage 22 and reveals pool 
   const pool = core.ObjectManager.objectsAt(boulderLoc).find((o) => o.getId() === 2941);
   assert.ok(pool, "underground sacred water pool (2941) spawned");
 
+  await f2.c.dispatch([{ type: "object_option", id: 2941, x: 2386, y: 4689, clickType: 1 }]);
+  tick(f2, 2);
+  assert.ok(f2.messages.some((m) => m.includes("sparkling effervescent water")));
+  assert.equal(quest.getStage(f2.p), 22, "Look never scoops water");
+  assert.equal(f2.p.getInventory().getAmount(I.BLESSED_GOLD_BOWL), 1);
   const bowlSlot = f2.p.getInventory().getSlotForItemId(I.BLESSED_GOLD_BOWL);
   await f2.c.dispatch([{ type: "inventory_use_on", slot: bowlSlot, itemId: I.BLESSED_GOLD_BOWL, target: { kind: "loc", id: 2941, x: 2386, y: 4689 } }]);
   tick(f2, 3);
@@ -308,12 +313,16 @@ test("Yommi tree grows in 4 ticks, rots after 50 ticks, dead sapling chops with 
   tick(f, 51);
   assert.ok(core.ObjectManager.objectsAt(soilLoc).some((o) => o.getId() === 2947), "dead sapling (2947) after 50 ticks");
 
-  // Chop dead sapling with Dragon axe -> damaged earth (2957) + logs
+  // Magic, plain, stop. A miss forfeits any remaining rolls.
+  const rolls = [0, 3, 8];
+  const random = t.mock.method(core.Misc, "random", () => rolls.shift() ?? 8);
   const axeSlot = f.p.getInventory().getSlotForItemId(I.DRAGON_AXE);
   await f.c.dispatch([{ type: "inventory_use_on", slot: axeSlot, itemId: I.DRAGON_AXE, target: { kind: "loc", id: 2947, x: 2778, y: 2916 } }]);
   tick(f, 3);
   assert.ok(core.ObjectManager.objectsAt(soilLoc).some((o) => o.getId() === 2957), "damaged earth (2957)");
-  assert.equal(f.p.getInventory().getAmount(I.LOGS), 2);
+  random.mock.restore();
+  assert.equal(f.p.getInventory().getAmount(I.MAGIC_LOGS), 1);
+  assert.equal(f.p.getInventory().getAmount(I.LOGS), 1);
 
   // Damaged earth refuses seeds
   const seedSlot2 = f.p.getInventory().getSlotForItemId(I.YOMMI_TREE_SEEDS_2);
@@ -368,12 +377,15 @@ test("Yommi tree full growth-to-totem happy path and 9-tick fertile soil recover
   assert.ok(core.ObjectManager.objectsAt(soilLoc).some((o) => o.getId() === 2948));
 
   const axeSlot = f.p.getInventory().getSlotForItemId(I.RUNE_AXE);
+  const random = t.mock.method(core.Misc, "random", () => 0);
   for (const [fromId, toId] of [[2948, 2950], [2950, 2952], [2952, 2954]]) {
     await f.c.dispatch([{ type: "inventory_use_on", slot: axeSlot, itemId: I.RUNE_AXE, target: { kind: "loc", id: fromId, x: 2778, y: 2916 } }]);
     tick(f, 3);
     assert.ok(core.ObjectManager.objectsAt(soilLoc).some((o) => o.getId() === toId), `${fromId} -> ${toId}`);
   }
 
+  random.mock.restore();
+  assert.equal(f.p.getInventory().getAmount(I.MAGIC_LOGS), 3, "adult chop rolls at most three times, trimming gives none");
   await f.c.dispatch([{ type: "object_option", id: 2954, x: 2778, y: 2916, clickType: 1 }]);
   tick(f, 3);
   assert.equal(f.p.getInventory().getAmount(I.YOMMI_TOTEM), 1);
@@ -401,25 +413,69 @@ test("outer trial gate awards 10 Thieving XP and mining boulder awards 35 Mining
   assert.equal(f.p.getSkillManager().getExperience(core.Skill.MINING) - mineBefore, 35);
 });
 
-test("Kharazi Jungle border trees (2890) and bushes (2892) hack across with axe/machete and award 100 Woodcutting XP", async (t) => {
+const borderTree = { type: "object_option", id: 2890, x: 2798, y: 2942, clickType: 1 };
+
+for (const stage of [0, 1]) {
+  test(`Kharazi border refuses stage ${stage} without notes before a hack starts`, async (t) => {
+    const f = createActor(t, 2798, 2943, stage);
+    f.p.getInventory().adds(core.ItemIdentifiers.RUNE_AXE, 1);
+    await f.c.dispatch([borderTree]);
+    tick(f, 14);
+    assert.ok(f.p.getDialogueManager().isActive());
+    assert.equal(f.p.getLocation().getY(), 2943);
+    assert.ok(!f.messages.some(m => m.includes("swing your axe")));
+  });
+}
+
+test("both dense border obstacles require a usable axe and machete", async (t) => {
   const I = core.ItemIdentifiers;
   const f = createActor(t, 2798, 2943, 1);
+  f.p.getInventory().adds(I.RADIMUS_NOTES, 1);
   f.p.getInventory().adds(I.RUNE_AXE, 1);
-  f.p.getInventory().adds(I.MACHETE, 1);
+  await f.c.dispatch([borderTree]);
+  tick(f, 2);
+  assert.ok(f.messages.some(m => m.includes("need a machete")));
+  const g = createActor(t, 2798, 2941, 1);
+  g.p.getInventory().adds(I.RADIMUS_NOTES, 1);
+  g.p.getInventory().adds(I.MACHETE, 1);
+  await g.c.dispatch([{ type: "object_option", id: 2892, x: 2798, y: 2940, clickType: 1 }]);
+  tick(g, 2);
+  assert.ok(g.messages.some(m => m.includes("need an axe")));
+});
+
+test("teleporting mid-hack cancels the border crossing and leaves the tree intact", async (t) => {
+  const f = createActor(t, 2798, 2943, 1);
+  f.p.getInventory().adds(core.ItemIdentifiers.RADIMUS_NOTES_2, 1);
+  f.p.getInventory().adds(core.ItemIdentifiers.MACHETE, 1);
+  f.p.getInventory().adds(core.ItemIdentifiers.RUNE_AXE, 1);
+  const xp = f.p.getSkillManager().getExperience(core.Skill.WOODCUTTING);
+  await f.c.dispatch([borderTree]);
+  tick(f);
+  assert.ok(f.messages.some(m => m.includes("swing your axe")));
+  f.p.moveTo(new core.Location(3222, 3218, 0));
+  tick(f, 20);
+  assert.ok(f.p.getLocation().equals(new core.Location(3222, 3218, 0)));
+  assert.equal(f.p.getSkillManager().getExperience(core.Skill.WOODCUTTING), xp);
+  assert.ok(core.MapObjects.get(2890, new core.Location(2798, 2942, 0), null));
+});
+
+test("Kharazi tree and bush require notes and give no automatic XP or logs", async (t) => {
+  const I = core.ItemIdentifiers;
+  const f = createActor(t, 2798, 2943, 1);
+  for (const id of [I.RADIMUS_NOTES, I.RUNE_AXE, I.MACHETE]) f.p.getInventory().adds(id, 1);
   const wcBefore = f.p.getSkillManager().getExperience(core.Skill.WOODCUTTING);
-
-  // Chop adjacent Jungle tree (2890) at (2798, 2942)
-  await f.c.dispatch([{ type: "object_option", id: 2890, x: 2798, y: 2942, clickType: 1 }]);
-  tick(f, 5);
-  assert.equal(f.p.getSkillManager().getExperience(core.Skill.WOODCUTTING) - wcBefore, 100);
-  assert.equal(f.p.getLocation().getX(), 2798);
-  assert.equal(f.p.getLocation().getY(), 2941, "walks 2 tiles south across tree");
-
-  // Slash adjacent Jungle bush (2892) at (2798, 2940)
+  await f.c.dispatch([borderTree]);
+  tick(f, 8);
+  assert.equal(f.p.getLocation().getY(), 2943, "tree still being chopped");
+  tick(f, 6);
+  assert.ok(core.MapObjects.get(1353, new core.Location(2798, 2942, 0), null));
+  assert.equal(f.p.getLocation().getY(), 2941);
   await f.c.dispatch([{ type: "object_option", id: 2892, x: 2798, y: 2940, clickType: 1 }]);
   tick(f, 5);
-  assert.equal(f.p.getSkillManager().getExperience(core.Skill.WOODCUTTING) - wcBefore, 200);
-  assert.equal(f.p.getLocation().getY(), 2939, "walks 2 tiles south across bush");
+  assert.equal(f.p.getLocation().getY(), 2939);
+  assert.equal(f.p.getSkillManager().getExperience(core.Skill.WOODCUTTING), wcBefore);
+  assert.equal(f.p.getInventory().getAmount(I.LOGS), 0);
+  assert.ok(core.MapObjects.get(2890, new core.Location(2798, 2942, 0), null));
 });
 
 test("Fire Wall Investigate (clickType 2 on 2908) talks to Ungadulu and advances stage 6 -> 7", async (t) => {
@@ -464,28 +520,6 @@ test("Shimmering Field (2971) crosses bidirectionally between y=4691 (north) and
   await f.c.dispatch([{ type: "object_option", id: 2971, x: 2420, y: 4690, clickType: 1 }]);
   tick(f, 3);
   assert.equal(f.p.getLocation().getY(), 4691, "south -> north exits cavern to y=4691");
-});
-
-test("Nezikchened death drops Ashes (592) via registerLocation and advances quest stage cleanly", async (t) => {
-  const I = core.ItemIdentifiers;
-  const f = createActor(t, 2851, 2917, 32);
-  const nez = [...core.World.getNpcs()].find((n) => n && n.getId() === core.NpcIdentifiers.NEZIKCHENED);
-  // Emit NPC death through the plugin bus just as NpcDeathTask does
-  const deathLoc = new core.Location(2851, 2918, 0);
-  const fakeNpc = nez ?? { getId: () => core.NpcIdentifiers.NEZIKCHENED, getLocation: () => deathLoc };
-  PM.emitNpcDeath({
-    npc: fakeNpc,
-    npcId: core.NpcIdentifiers.NEZIKCHENED,
-    killer: f.p,
-    player: f.p,
-  });
-  tick(f, 2);
-  assert.equal(quest.getStage(f.p), 35, "Nezikchened #3 death advances stage 32 -> 35");
-  const ashes = [...core.World.getItems()].filter((g) =>
-    !g.isPendingRemoval?.() && g.getOwner?.() === f.p.getUsername() && g.getItem?.()?.getId?.() === I.ASHES
-  );
-  assert.ok(ashes.length >= 1, "Ashes (592) dropped on the floor");
-  for (const a of ashes) core.ItemOnGroundManager.deregister(a);
 });
 
 test("Radimus Erkle training strips leading and trailing asterisks (* Attack *) and completes quest", async (t) => {

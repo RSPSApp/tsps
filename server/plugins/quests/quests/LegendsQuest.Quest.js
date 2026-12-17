@@ -32,8 +32,8 @@
  * LegendsQuest.kt (pinned) for legacy transcript/helper structure.
  *
  * Remaining simplifications (documented gaps):
- *  - The heroes' crystal pieces are granted on their death (they are present in
- *    data/definitions/npc-spawns.json); the crystal is fused in the furnace.
+ *  - Hero crystals use the NPC drop table. Its quest and ownership conditions
+ *    are not enforced yet.
  *  - Nezikchened, Echned Zekin, Viyeldi and Gujuo are spawned owner-only when
  *    the quest reaches them (they are not cache map spawns in this server).
  *  - Radimus Erkle's world spawn ids (10712/10713) are not in the dialogue
@@ -163,7 +163,6 @@ module.exports = function registerLegendsQuest(api) {
   const ROPE = ItemIdentifiers.ROPE; // 954
   const VIAL = ItemIdentifiers.VIAL; // 229
   const VIAL_OF_WATER = ItemIdentifiers.VIAL_OF_WATER; // 227
-  const ASHES = ItemIdentifiers.ASHES; // 592
   const SNAKE_WEED = ItemIdentifiers.SNAKE_WEED; // 1526
   const ARDRIGAL = ItemIdentifiers.ARDRIGAL; // 1528
   const GOLD_BAR = ItemIdentifiers.GOLD_BAR; // 2357
@@ -281,6 +280,7 @@ module.exports = function registerLegendsQuest(api) {
   const UNDERGROUND_WATER_POOL = ObjectIdentifiers.SACRED_WATER; // 2941 (lgwaterpool, revealed under Boulder)
   const KHARAZI_TREES = new Set([ObjectIdentifiers.JUNGLE_TREE_2, ObjectIdentifiers.JUNGLE_TREE_3]); // 2889, 2890
   const KHARAZI_BUSHES = new Set([ObjectIdentifiers.JUNGLE_BUSH, ObjectIdentifiers.JUNGLE_BUSH_2]); // 2892, 2893
+  const KHARAZI_JUNGLE_STUMP = ObjectIdentifiers.TREE_STUMP_21; // 2891
   const KHARAZI_STUMP = ObjectIdentifiers.TREE_STUMP_13; // 1353
   const KHARAZI_SLASHED_BUSH = ObjectIdentifiers.SLASHED_BUSH; // 2894
   const SACRED_POOL = ObjectIdentifiers.WATER_POOL; // 2942 (LostCity sacred_water)
@@ -498,13 +498,10 @@ module.exports = function registerLegendsQuest(api) {
     return false;
   }
 
-  /**
-   * Live OSRS rev 243.1 ticks 3057-3147 & 6061-6079: hacking through Kharazi
-   * Jungle trees (2889/2890) with an axe and jungle bushes (2892/2893) with a
-   * machete clears the loc for 7 ticks (1353 / 2894), grants 100 Woodcutting XP
-   * and steps the player through to the far side.
-   */
-  const hackingKharazi = new WeakSet();
+  // RSProx 2951, 2952 and local 1002695: repeated swings for trees. No guaranteed
+  // wood or XP. The occasional bonus roll is deferred until its chance is known.
+  const { findBestUsableAxe } = require("../../skills/Woodcutting.plugin.js");
+  const hackingKharazi = new WeakMap();
 
   function kharaziLandingTile(x, y, z) {
     if (standableTile(x, y, z)) return true;
@@ -513,17 +510,29 @@ module.exports = function registerLegendsQuest(api) {
     const objs = api.core.MapObjects?.getObjectsAt?.(new Location(x, y, z), null) ?? [];
     return objs.some((o) => {
       const id = o.getId?.();
-      return KHARAZI_TREES.has(id) || KHARAZI_BUSHES.has(id) || id === KHARAZI_STUMP || id === KHARAZI_SLASHED_BUSH;
+      return KHARAZI_TREES.has(id) || KHARAZI_BUSHES.has(id) || id === KHARAZI_JUNGLE_STUMP || id === KHARAZI_STUMP || id === KHARAZI_SLASHED_BUSH;
     });
   }
 
+  function canNavigateJungle(player) {
+    return quest.isComplete(player) || (questStage(player) >= STAGE_STARTED && hasAny(player, [RADIMUS_NOTES, RADIMUS_NOTES_2]));
+  }
+
   function hackKharaziObstacle(player, object, isTree) {
-    if (!object || hackingKharazi.has(player)) return;
-    if (isTree && !hasAnyTool(player, ALL_AXES)) {
-      player.sendMessage("You need an axe to chop through this jungle tree.");
+    if (!object || hackingKharazi.get(player)?.isRunning()) return;
+    if (!canNavigateJungle(player)) {
+      player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder()
+        .add(new api.core.StatementDialogue(0, "You'll get lost in this jungle without a map. You decide not to go any further."))
+        .add(new api.core.EndDialogue(1)));
       return;
     }
-    if (!isTree && !hasAnyTool(player, MACHETES)) {
+    // Both dense jungle obstacles require the full tool kit, including a usable axe.
+    const axe = findBestUsableAxe(player);
+    if (!axe) {
+      player.sendMessage("You need an axe you can use to cut through the jungle.");
+      return;
+    }
+    if (!hasAnyTool(player, MACHETES)) {
       player.sendMessage("You need a machete to hack through this jungle bush.");
       return;
     }
@@ -534,28 +543,31 @@ module.exports = function registerLegendsQuest(api) {
     const oz = loc.getZ();
     const px = player.getLocation().getX();
     const py = player.getLocation().getY();
-    if (Math.abs(ox - px) > 1 || Math.abs(oy - py) > 1) {
+    if (player.getLocation().getZ() !== oz || Math.abs(ox - px) > 1 || Math.abs(oy - py) > 1) {
       player.sendMessage("I can't reach that!");
       return;
     }
     const dx = Math.sign(ox - px);
     const dy = Math.sign(oy - py);
     player.sendMessage(isTree ? "You swing your axe at the tree." : "You swing your machete at the jungle plant.");
-    if (api.core.Animation) player.performAnimation(new api.core.Animation(isTree ? 867 : 910));
-    hackingKharazi.add(player);
+    const start = player.getLocation().clone();
+    const stillHacking = () => player.isRegistered() && player.getLocation().equals(start) &&
+      object.getId() === origId && api.core.MapObjects.exists(object) && canNavigateJungle(player) &&
+      hasAnyTool(player, MACHETES) && findBestUsableAxe(player)?.id === axe.id;
+    const swing = () => player.performAnimation(new api.core.Animation(isTree ? axe.animationId : 910));
+    swing();
 
     const finish = () => {
       hackingKharazi.delete(player);
-      if (player.isRegistered?.() === false) return;
-      const cleared = replaceObject(object, isTree ? KHARAZI_STUMP : KHARAZI_SLASHED_BUSH);
+      if (!stillHacking()) return;
+      const stump = origId === ObjectIdentifiers.JUNGLE_TREE_2 ? KHARAZI_JUNGLE_STUMP : KHARAZI_STUMP;
+      const cleared = replaceObject(object, isTree ? stump : KHARAZI_SLASHED_BUSH);
       if (cleared && TaskManager && CountdownTask) {
         TaskManager.submit(new CountdownTask(cleared, 7, () => {
-          replaceObject(cleared, origId);
+          if (api.core.MapObjects.exists(cleared)) replaceObject(cleared, origId);
         }));
       }
-      player.getSkillManager().addExperiences(Skill.WOODCUTTING, 100);
       player.getPacketSender?.()?.sendSound?.(2736, 1, 0);
-      player.sendMessage("You get some wood.");
       player.sendMessage(isTree ? "You hack your way through the tree." : "You hack your way through the jungle bush.");
       const farX = ox + dx;
       const farY = oy + dy;
@@ -571,11 +583,19 @@ module.exports = function registerLegendsQuest(api) {
       }
     };
 
-    if (TaskManager && CountdownTask) {
-      TaskManager.submit(new CountdownTask(player, 2, finish));
-    } else {
-      finish();
-    }
+    const task = new CountdownTask(player, isTree ? 10 : 2, finish);
+    task.onTick = () => {
+      if (!task.isRunning()) return;
+      if (!stillHacking()) {
+        task.stop();
+        hackingKharazi.delete(player);
+        return;
+      }
+      const left = task.getRemainingTicks();
+      if (isTree && (left === 6 || left === 2)) swing();
+    };
+    hackingKharazi.set(player, task);
+    TaskManager.submit(task);
   }
 
   function spawnBookOfBinding(player) {
@@ -1143,6 +1163,18 @@ module.exports = function registerLegendsQuest(api) {
     });
   }
 
+  // Yommi tree main drops: a miss ends all remaining rolls.
+  function rollYommiLogs(player) {
+    let received = false;
+    for (let i = 0; i < 3 && freeSlots(player) > 0; i++) {
+      const roll = api.core.Misc.random(0, 9);
+      if (roll >= 5) break;
+      give(player, roll === 0 ? ItemIdentifiers.MAGIC_LOGS : LOGS, 1);
+      received = true;
+    }
+    if (received) player.sendMessage("You get some logs.");
+  }
+
   function chopYommiTree(player, object, expectedId, nextId, rottenId, preMessage, message) {
     if (expectedId !== undefined && object?.getId?.() !== expectedId) return false;
     if (!hasYommiAxe(player)) {
@@ -1152,7 +1184,10 @@ module.exports = function registerLegendsQuest(api) {
     if (api.core.Animation) player.performAnimation(new api.core.Animation(867));
     if (preMessage) player.sendMessage(preMessage);
     scheduleYommiTransition(object, 2, nextId, (nextObj) => {
-      if (player.isRegistered?.() !== false) player.sendMessage(message);
+      if (player.isRegistered?.() !== false) {
+        player.sendMessage(message);
+        if (nextObj && expectedId === YOMMI_ADULT) rollYommiLogs(player);
+      }
       if (nextObj && rottenId) scheduleYommiTransition(nextObj, YOMMI_ROT_TICKS, rottenId);
     });
     return true;
@@ -1166,13 +1201,7 @@ module.exports = function registerLegendsQuest(api) {
     if (api.core.Animation) player.performAnimation(new api.core.Animation(867));
     const label = object?.getId?.() === YOMMI_SAPLING_DEAD ? "dead sapling Yommi tree" : "rotten Yommi tree";
     player.sendMessage(`You use your axe on the ${label}.`);
-    if (freeSlots(player) >= 2) {
-      give(player, LOGS, 2);
-      player.sendMessage("You get some logs.");
-    } else if (freeSlots(player) === 1) {
-      give(player, LOGS, 1);
-      player.sendMessage("You get some logs.");
-    }
+    rollYommiLogs(player);
     const damaged = replaceObject(object, DAMAGED_EARTH);
     // Live rev 243.1 ticks 7820->7869 (~50 ticks): damaged earth heals back to fertile soil.
     if (damaged) scheduleYommiTransition(damaged, YOMMI_HEAL_DEAD_TICKS, FERTILE_SOIL);
@@ -2268,7 +2297,7 @@ module.exports = function registerLegendsQuest(api) {
         return;
       }
       if (itemId !== rock.itemId) {
-        player.sendMessage(`The ${CUT_GEM_NAMES.get(itemId)} does not seem to fit this rock.`);
+        player.sendMessage(`You carefully move the gem closer to the rock. But nothing happens.`);
         return;
       }
       take(player, itemId, 1);
@@ -2550,10 +2579,7 @@ module.exports = function registerLegendsQuest(api) {
     }
     if (UNDERGROUND_WATER_POOL === objectId) {
       event.handled = true;
-      if (held(player, BLESSED_GOLD_BOWL)) scoopUndergroundPool(player, event.object, BLESSED_GOLD_BOWL);
-      else if (held(player, ENCHANTED_VIAL)) scoopUndergroundPool(player, event.object, ENCHANTED_VIAL);
-      else if (held(player, GOLD_BOWL)) scoopUndergroundPool(player, event.object, GOLD_BOWL);
-      else player.sendMessage("A pretty babbling spring. The water bubbles with a strange effervescence.");
+      player.sendMessage("You see some sparkling effervescent water, it looks somehow similar to the water above ground.");
       return;
     }
     if (WINCH_NO_ROPE === objectId || WINCH_ROPE === objectId) {
@@ -2710,14 +2736,6 @@ module.exports = function registerLegendsQuest(api) {
     const npcId = event.npcId;
     const stage = questStage(player);
     if (npcId === NEZIKCHENED_ID) {
-      const deathLoc = event.npc?.getLocation?.() ?? player.getLocation();
-      if (ItemOnGroundManager?.registerLocation && deathLoc) {
-        ItemOnGroundManager.registerLocation(
-          player,
-          new Item(ASHES, 1),
-          deathLoc.clone?.() ?? new Location(deathLoc.getX(), deathLoc.getY(), deathLoc.getZ())
-        );
-      }
       if (stage >= STAGE_SUMMONED_FIRE && stage < STAGE_DEFEATED_FIRE) {
         quest.setStage(player, STAGE_DEFEATED_FIRE);
         player.sendMessage("The demon vanishes, leaving nothing but a pile of ashes where he stood.");
@@ -2780,6 +2798,7 @@ module.exports = function registerLegendsQuest(api) {
   function handleLogout({ player }) {
     if (player) {
       crossingGuild.delete(player);
+      hackingKharazi.get(player)?.stop();
       hackingKharazi.delete(player);
       clearSpawns(player);
     }

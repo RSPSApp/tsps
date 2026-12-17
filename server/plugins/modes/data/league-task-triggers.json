@@ -288,6 +288,8 @@
     "check-a-grown-magic-tree-in-lumbridge": {"kind": "check-health", "crops": ["MAGIC"], "place": "lumbridge-tree-patch", "count": 1}
   },
   "4": {
+    "equip-every-dagannoth-king-ring": {"kind": "equip-each", "items": ["Archers ring", "Berserker ring", "Seers ring", "Warrior ring"]},
+    "equip-every-draconic-shield": {"kind": "equip-each", "items": ["Dragonfire ward", "Dragonfire shield", "Ancient wyvern shield"]},
     "get-a-chair-to-follow-you": {"kind": "deed", "event": "chair:followed", "count": 1},
     "fully-deplete-a-blood-essence": {"kind": "deed", "event": "runecrafting:blood-essence-depleted", "count": 1},
     "read-a-prayer-book-near-a-lectern": {"kind": "deed", "event": "prayer-book:read", "where": {"nearLectern": true}, "count": 1},
@@ -655,6 +657,7 @@
     "complete-a-task-for-the-wise-old-man": {"kind": "deed", "event": "wise-old-man:task-completed", "count": 1}
   },
   "5": {
+    "equip-every-dagannoth-king-ring": {"kind": "equip-each", "items": ["Archers ring", "Berserker ring", "Seers ring", "Warrior ring"]},
     "obtain-a-cake-from-a-nest": {"kind": "deed", "event": "aldarin-nest:retrieved", "where": {"itemId": 1891, "swapped": true}, "count": 1},
     "pick-a-cabbage-in-varrock": {"kind": "deed", "event": "world:picked", "where": {"plant": "Cabbage", "region": 12852}, "count": 1},
     "use-the-northern-staircase-in-lumbridge": {"kind": "object-op", "objectIds": [56230], "place": "lumbridge-castle-north-stairs", "count": 1},
@@ -1054,6 +1057,7 @@
     "chop-a-log-from-a-potato-tree": {"kind": "deed", "event": "woodcutting:success", "place": "potato-trees", "count": 1}
   },
   "6": {
+    "equip-every-dagannoth-king-ring": {"kind": "equip-each", "items": ["Archers ring", "Berserker ring", "Seers ring", "Warrior ring"]},
     "defeat-a-jaguar-without-taking-any-damage-from-it": {"kind":"kill","npcs":["Jaguar","Jaguar warrior"],"noDamage":true,"count":1},
     "obtain-the-temple-key": {"kind": "deed", "event": "forthos:temple-key-taken", "count": 1},
     "enter-the-fishing-guild": {"kind": "deed", "event": "fishing-guild:entered", "count": 1},

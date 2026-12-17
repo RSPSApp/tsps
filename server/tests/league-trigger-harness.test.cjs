@@ -38,7 +38,7 @@ function item(name) {
     for (let id = 0; id < count; id++) {
       const definition = core.CacheDefinitions.getItem(id);
       const key = definition?.name?.toLowerCase();
-      if (key && key !== "null" && !itemIds.has(key) && !(definition.notedTemplate >= 0 || definition.certtemplate >= 0)) itemIds.set(key, id);
+      if (key && key !== "null" && !itemIds.has(key) && !(definition.noteTemplate >= 0 || definition.placeholderTemplate >= 0)) itemIds.set(key, id);
     }
   }
   const id = itemIds.get(name.toLowerCase());
@@ -322,7 +322,7 @@ for (const league of LEAGUES) for (const [kind, driver] of Object.entries(DRIVER
         }
       }
     }
-    t.diagnostic(`${league.name} ${kind}: ${driven} driven of ${tasks.filter((task) => task.trigger?.kind === kind).length}`);
+    t.diagnostic(`${league.name} ${kind}: ${driven} names driven over ${tasks.filter((task) => task.trigger?.kind === kind).length} tasks of the kind`);
     assert.ok(driven > 0, `no ${kind} task driven`);
     assert.deepEqual(failures, [], `${driven} ${kind} tasks driven`);
   });

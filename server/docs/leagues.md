@@ -2274,8 +2274,11 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   Knight" (Fremennik) in Varlamore or Kourend completed with Fremennik locked before this. The enum
   numbers areas as the region table does except Kourend & Kebos (enum 10, region 20). General tasks,
   areas the league lacks, Grid Master and a world nobody answers `league:areas` on are open. The
-  deed is not remembered: an event task (a catch, a kill) refused while its area was locked must be
-  done again after the unlock. A state task (a quest, diary task, Combat Achievement, level,
+  refused deed is not lost: a count task ("Make 20 Stamina Potions") keeps counting while its area
+  is locked, capped at its count, and the first counted deed after the unlock completes it (its
+  progress is dropped only once the task completes; the Wiki says nothing on progress made while
+  locked, this is our reading). A single-deed event task (a catch, a kill of 1) refused while its
+  area was locked must be done again after the unlock. A state task (a quest, diary task, Combat Achievement, level,
   experience, worn item or collection log slot) completes at the unlock itself: `league:area-unlocked`
   runs the login sweeps again (Triggers' and Actions' `areaUnlocked`), so Trailblazer Reloaded's
   Death to the Dorgeshuun, which "Can be done without Asgarnia unlocked", pays its task when Asgarnia is. The tasks the Wiki has "Automatically completed on <area> region unlock" complete with

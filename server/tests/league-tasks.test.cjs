@@ -1114,6 +1114,31 @@ test("a quest task refused while its area was locked completes when the area is 
   }
 });
 
+test("a count task reaching its count while its area is locked keeps its progress: one deed after the unlock completes it", () => {
+  const league = character("locked-count");
+  let unlocked = [1, 2];
+  const saved = custom["league:areas"];
+  custom["league:areas"] = [(query) => { query.league = 4; query.areas = [1, 2, 3, 4, 5, 6, 7, 8, 11, 20]; query.unlocked = unlocked; }];
+  const make = (amount) => { for (const handler of custom["skills:produced"]) handler({ player: league, itemId: 12625, amount }); };
+  const progress = () => (league.getAttribute("league:task-progress") ?? {})["make-20-stamina-potions"];
+  try {
+    make(19);
+    assert.equal(progress(), 19);
+    make(1);
+    assert.ok(!completed(league).includes("make-20-stamina-potions"), "Asgarnia locked");
+    assert.equal(progress(), 20, "the refused 20th keeps the count");
+    make(5);
+    assert.equal(progress(), 20, "capped at the count");
+    unlocked = [1, 2, 3];
+    for (const handler of custom["league:area-unlocked"]) handler({ player: league, league: 4, area: 3, slot: 2 });
+    make(1);
+    assert.ok(completed(league).includes("make-20-stamina-potions"), "one potion after the unlock");
+    assert.equal(progress(), undefined, "the completed task's progress is dropped");
+  } finally {
+    if (saved) custom["league:areas"] = saved; else delete custom["league:areas"];
+  }
+});
+
 test("league:complete-task and ::leaguetask complete a catalog task once; a main character sees nothing", () => {
   const league = character("completer");
   const complete = (id) => { const request = { player: league, id }; for (const handler of custom["league:complete-task"]) handler(request); return request; };

@@ -416,12 +416,23 @@ function creditConditional(player, type, name, npcId, at, event) {
       if (ticks.length >= (Number(task.trigger.window.count) || Number(task.trigger.count) || 1)) { deleteWindow(player, task.id); reached.push(task); }
       continue;
     }
+    const need = Number(task.trigger.count) || 1;
     const total = (Number(progress[task.id]) || 0) + 1;
-    if (total >= (Number(task.trigger.count) || 1)) { delete progress[task.id]; reached.push(task); }
-    else progress[task.id] = total;
+    progress[task.id] = Math.min(total, need);
+    if (total >= need) reached.push(task);
   }
   player.setAttribute(Common.KILLS_ATTRIBUTE, progress);
-  for (const task of reached) Complete.complete(player, task.id, type);
+  completeAndClear(player, type, reached);
+}
+
+/** Completes each task, then drops its kills: one its locked area refuses (Complete) keeps them, at its count. */
+function completeAndClear(player, type, tasks) {
+  for (const task of tasks) {
+    if (!Complete.complete(player, task.id, type)) continue;
+    const kept = { ...killsOf(player) };
+    delete kept[task.id];
+    player.setAttribute(Common.KILLS_ATTRIBUTE, kept);
+  }
 }
 
 function windowOf(player, taskId, ticks) {
@@ -449,12 +460,13 @@ function creditAnyWith(player, type, npc, at) {
     if (task.trigger.without && wearsAny(player, task.trigger.without)) continue;
     if (task.trigger.items && !task.trigger.items.map(Number).includes(blow.weapon)) continue;
     if (task.trigger.spells && !task.trigger.spells.includes(blow.spell)) continue;
+    const need = Number(task.trigger.count) || 1;
     const total = (Number(progress[task.id]) || 0) + 1;
-    if (total >= (Number(task.trigger.count) || 1)) { delete progress[task.id]; reached.push(task); }
-    else progress[task.id] = total;
+    progress[task.id] = Math.min(total, need);
+    if (total >= need) reached.push(task);
   }
   player.setAttribute(Common.KILLS_ATTRIBUTE, progress);
-  for (const task of reached) Complete.complete(player, task.id, type);
+  completeAndClear(player, type, reached);
 }
 
 /** `kill-any-one { npcs, count }`: one of the group reaching the count (its own kills, not the total). */

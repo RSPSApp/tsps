@@ -1165,11 +1165,11 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
         event.handled = true;
         takeOne(player, SPARE_CONTROLS_ITEM);
         return;
-      case "zVVEXd":
+      case "DMgNZX": // the mould crate gives one on Continue
         event.handled = true;
         takeOne(player, MAMULET_MOULD_ITEM);
         return;
-      case "7s1ZAu":
+      case "dxsVym": // the denture crate gives one on Continue
         event.handled = true;
         takeOne(player, MONKEY_DENTURES_ITEM);
         return;

@@ -461,7 +461,7 @@ test('Monkey Madness I: stage 0 route reaches completion and grants the reward o
   h.object(p, O.CRATE_43, 'Search');
   ticks(3);
   p.manager.reset();
-  h.action(p, N.ZOOKNOCK, '7s1ZAu');
+  h.action(p, N.ZOOKNOCK, 'dxsVym');
   assert.equal(p.inventory.getAmount(I.MONKEY_DENTURES), 1);
   h.object(p, O.CRATE_42, 'Search');
   ticks(3);
@@ -479,7 +479,7 @@ test('Monkey Madness I: stage 0 route reaches completion and grants the reward o
   h.object(p, O.CRATE_52, 'Search');
   ticks(3);
   p.manager.reset();
-  h.action(p, N.ZOOKNOCK, 'zVVEXd');
+  h.action(p, N.ZOOKNOCK, 'DMgNZX');
   assert.equal(p.inventory.getAmount(I.MAMULET_MOULD), 1);
 
   // Zooknock: first talk, then the three amulet parts in either order.

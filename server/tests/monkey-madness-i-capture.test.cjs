@@ -494,3 +494,16 @@ test("a guard's punch that kills does not jail the player after the respawn", as
   assert.ok(!f.said.slice(said).some(({ text }) => /newcomer/.test(text)), "no jail welcome after the death");
   assert.notEqual(p.getAttribute(ATTRIBUTE("jail-count")), 1);
 });
+
+test("the denture and mould crates give their item on Continue, with no Yes/No menu", async (t) => {
+  for (const [crate, tileOf, stand, item] of [
+    [4715, [2767, 2769], [2767, 2770, 0], ITEM.dentures], // ticks 2126-2130
+    [4724, [2782, 9172], [2782, 9171, 0], ITEM.mould], // ticks 2177-2182
+  ]) {
+    const f = await onAtoll(t, stand, { stage: 5 });
+    const lines = await play(f, () => h.clickObject(f, crate, tileOf));
+    assert.ok(lines.some((line) => line.includes("Do you wish to take one?")), lines.join("\n"));
+    assert.ok(!lines.some((line) => line.startsWith("menu")), `no menu: ${lines.join(" | ")}`);
+    assert.equal(has(f, item), 1, lines.join("\n"));
+  }
+});

@@ -837220,25 +837220,10 @@
           "id": "kRBNSq"
         },
         {
-          "type": "choice",
-          "prompt": "Do you wish to take one?",
-          "options": [
-            {
-              "text": "Yes",
-              "steps": [
-                {
-                  "type": "action",
-                  "action": "receive",
-                  "text": "M'amulet mould",
-                  "id": "zVVEXd"
-                }
-              ]
-            },
-            {
-              "text": "No",
-              "steps": []
-            }
-          ]
+          "type": "action",
+          "action": "receive",
+          "text": "M'amulet mould",
+          "id": "DMgNZX"
         }
       ],
       "chapter-2-monkey-amulet-using-the-monkey-amulet-mould-on-zooknock": [
@@ -837277,25 +837262,10 @@
           "id": "qzNzbK"
         },
         {
-          "type": "choice",
-          "prompt": "Do you wish to take one?",
-          "options": [
-            {
-              "text": "Yes",
-              "steps": [
-                {
-                  "type": "action",
-                  "action": "receive",
-                  "text": "Monkey dentures",
-                  "id": "7s1ZAu"
-                }
-              ]
-            },
-            {
-              "text": "No",
-              "steps": []
-            }
-          ]
+          "type": "action",
+          "action": "receive",
+          "text": "Monkey dentures",
+          "id": "dxsVym"
         }
       ],
       "chapter-2-monkey-amulet-using-the-monkey-dentures-on-zooknock": [

@@ -602,8 +602,8 @@ test("Woodsman: every harvest and moth catch finds one seed, by the counted weig
   for (const key of ["GUAM_SEED", "TORSTOL_SEED", "HUASCA_SEED", "ACORN", "MAHOGANY_SEED", "APPLE_TREE_SEED", "CALQUAT_TREE_SEED", "DRAGONFRUIT_TREE_SEED"]) {
     assert.ok(keys.includes(key), `${key}: seen in the counted streams`);
   }
-  assert.ok(!keys.includes("GOUT_TUBER"), "the Gout tuber is not a seed");
-  const ours = ["MAGIC_SEED", "TEAK_SEED", "REDWOOD_TREE_SEED", "PINEAPPLE_SEED", "PALM_TREE_SEED", "CELASTRUS_SEED"];
+  for (const key of ["GOUT_TUBER", "REDWOOD_TREE_SEED", "CELASTRUS_SEED", "SPIRIT_SEED", "HESPORI_SEED"]) assert.ok(!keys.includes(key), `${key}: left out`);
+  const ours = ["MAGIC_SEED", "TEAK_SEED", "PINEAPPLE_SEED", "PALM_TREE_SEED"];
   for (const key of ours) assert.deepEqual(table.find(([seed]) => seed === key), [key, 1], `${key}: never seen, weight 1 (ours)`);
   assert.equal(table.filter(([key]) => !ours.includes(key)).reduce((sum, [, weight]) => sum + weight, 0), 911, "the counted seeds' weights are the 911 counted");
   const ids = keys.map((key) => core.ItemIdentifiers[key]);

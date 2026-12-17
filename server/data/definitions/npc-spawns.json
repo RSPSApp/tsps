@@ -1139,7 +1139,7 @@
   {"level":0,"name":"Monkey","x":2812,"y":3182,"id":2848},
   {"level":0,"name":"Scout","x":3072,"y":3336,"id":6132},
   {"level":0,"name":"Giant spider","x":3075,"y":3366,"id":3017},
-  {"level":0,"name":"Tool Leprechaun","x":3087,"y":3352,"id":0,"wanderRadius":0},
+  {"level":0,"name":"Tool Leprechaun","x":3087,"y":3352,"id":12109,"wanderRadius":0},
   {"level":0,"name":"Ava","x":3093,"y":3357,"id":4408},
   {"level":0,"name":"Rat","x":3099,"y":3366,"id":2854,"wanderRadius":8},
   {"level":0,"name":"Witch","x":3099,"y":3370,"id":4410,"wanderRadius":3},

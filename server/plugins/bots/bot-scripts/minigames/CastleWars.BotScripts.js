@@ -49,8 +49,8 @@ const FREE_SLOTS_FOR_FLAG = 2;
 
 const inBoxZ = (tile, [x0, y0, x1, y1, z]) => M.inBox(tile, [x0, y0, x1, y1], z);
 
-function worn(sdk, slot, handle = sdk.self()) {
-  return sdk.equipment(handle)?.[sdk.data.slots[slot]]?.id ?? -1;
+function worn(sdk, slot, handle = sdk.read.self()) {
+  return sdk.read.equipment(handle)?.[sdk.data.slots[slot]]?.id ?? -1;
 }
 
 /** A player's team (its own by default), from the cloak the game gave it (any player's worn items show). */
@@ -62,7 +62,7 @@ function teamOf(sdk, handle) {
 /** Its teammates in view (other players in its team's cloak). */
 function teammates(ctx, team) {
   const S = ctx.sdk;
-  return M.playersAround(S, S.self()).filter((other) => teamOf(ctx.sdk, other) === team);
+  return M.playersAround(S, S.read.self()).filter((other) => teamOf(ctx.sdk, other) === team);
 }
 
 /**
@@ -78,10 +78,10 @@ function doorman(ctx, here, nowMs) {
   const outside = here.z === pz && [0, Math.sign(py - doorway[0][1])].includes(Math.sign(here.y - doorway[0][1]));
   if (!outside) return followRoute(ctx, "doormanOut", ROUTES[memo.team].doormanOut, here, nowMs) ?? { do: "walk", x: px, y: py };
   const enemy = enemyNear(ctx, here, ENGAGE.doorman);
-  if (enemy && M.tileDistance(ctx.sdk.location(enemy), { x: px, y: py }) <= DOORMAN_LEASH) return { do: "fight", target: enemy, holdMs: HOLD_MS };
+  if (enemy && M.tileDistance(ctx.sdk.read.location(enemy), { x: px, y: py }) <= DOORMAN_LEASH) return { do: "fight", target: enemy, holdMs: HOLD_MS };
   const open = doorway.map(([x, y]) => locOn(sdk, [x, y, pz], { option: /^Close$/i, reach: 1 })).find(Boolean);
   const inTheWay = teammates(ctx, memo.team).some((other) => {
-    const at = ctx.sdk.location(other);
+    const at = ctx.sdk.read.location(other);
     return at.z === pz && doorway.some(([x, y]) => M.tileDistance(at, { x, y }) <= DOORWAY_CLEAR);
   });
   if (open && !inTheWay) return click(memo, nowMs, { do: "object", id: open.id, x: open.x, y: open.y, z: pz, option: "Close" });
@@ -90,7 +90,7 @@ function doorman(ctx, here, nowMs) {
 
 /** A loc the client shows on a tile, by id (or any, with `option` among its options). */
 function locOn(sdk, [x, y, z], { id, option, reach = 0 } = {}) {
-  return sdk.getNearbyLocs({ radius: 16 })
+  return sdk.read.getNearbyLocs({ radius: 16 })
     .filter((loc) => (loc.z ?? 0) === z && Math.max(Math.abs(loc.x - x), Math.abs(loc.y - y)) <= reach)
     .filter((loc) => (id == null || loc.id === id) && (option == null || (loc.options ?? []).some((name) => option.test(name))))
     .sort((a, b) => Math.max(Math.abs(a.x - x), Math.abs(a.y - y)) - Math.max(Math.abs(b.x - x), Math.abs(b.y - y)))[0] ?? null;
@@ -221,10 +221,10 @@ function followRoute(ctx, name, steps, here, nowMs) {
 /** An enemy close by: a player the game lets it attack. */
 function enemyNear(ctx, here, range) {
   const S = ctx.sdk;
-  const self = S.self();
+  const self = S.read.self();
   return M.playersAround(S, self)
-    .filter((other) => M.tileDistance(here, S.location(other)) <= range && S.canAttack(self, other))
-    .sort((a, b) => M.tileDistance(here, S.location(a)) - M.tileDistance(here, S.location(b)))[0] ?? null;
+    .filter((other) => M.tileDistance(here, S.read.location(other)) <= range && M.otherTeam(S, self, other))
+    .sort((a, b) => M.tileDistance(here, S.read.location(a)) - M.tileDistance(here, S.read.location(b)))[0] ?? null;
 }
 
 /** At the enemy stand: take the standard if it stands there (hands free: room in the pack). */
@@ -234,9 +234,9 @@ function takeStandard(ctx, here, nowMs) {
   const enemy = TEAMS[ENEMY[memo.team]];
   const standard = locOn(sdk, [enemy.stand.x, enemy.stand.y, enemy.stand.z], { id: enemy.standard, reach: 1 });
   if (!standard) return null;
-  const free = 28 - sdk.getInventory().length;
+  const free = 28 - sdk.read.getInventory().length;
   if (free < FREE_SLOTS_FOR_FLAG) {
-    const spare = sdk.getInventory().find((item) => !(sdk.data.item(item.id)?.actions ?? []).some((action) => /^(Wield|Wear|Eat|Drink)$/i.test(action ?? "")));
+    const spare = sdk.read.getInventory().find((item) => !(sdk.data.item(item.id)?.actions ?? []).some((action) => /^(Wield|Wear|Eat|Drink)$/i.test(action ?? "")));
     if (spare) return { do: "item", item: spare.id, option: "Drop" };
   }
   return click(memo, nowMs, { do: "object", id: standard.id, x: standard.x, y: standard.y, z: enemy.stand.z, option: 1 });
@@ -249,7 +249,7 @@ function carrying(sdk, team) {
 function game(ctx, here, nowMs) {
   const { sdk } = ctx;
   const S = sdk;
-  const self = S.self();
+  const self = S.read.self();
   const memo = ctx.minigame.memo;
   const team = memo.team;
   const own = TEAMS[team];
@@ -266,7 +266,7 @@ function game(ctx, here, nowMs) {
   }
   const role = ROLES.includes(ctx.params.role) ? ctx.params.role : "attacker";
   const foe = M.fightingWith(S, self);
-  if (foe && S.isPlayer(foe)) return { do: "fight", target: foe, holdMs: HOLD_MS };
+  if (foe && S.read.isPlayer(foe)) return { do: "fight", target: foe, holdMs: HOLD_MS };
   if (role === "doorman") return doorman(ctx, here, nowMs);
   const enemy = enemyNear(ctx, here, ENGAGE[role] ?? 4);
   if (enemy) return { do: "fight", target: enemy, holdMs: HOLD_MS };
@@ -300,7 +300,7 @@ function lobby(ctx, here, nowMs) {
   if (Object.values(TEAMS).some((team) => M.inBox(here, team.waiting, 0))) return { do: "wait" };
   if (M.answerDialog(sdk, ["Yes", /^Guthix/i])) return { do: "wait" };
   if (!M.inBox(here, LOBBY, 0)) return { do: "travel", ...LOBBY_TILE, tolerance: 3 };
-  const portal = sdk.findNearbyLoc(PORTALS[ctx.params.team] ?? PORTALS.guthix, { radius: 12 });
+  const portal = sdk.read.findNearbyLoc(PORTALS[ctx.params.team] ?? PORTALS.guthix, { radius: 12 });
   if (!portal) return { do: "wait" };
   return click(memo, nowMs, { do: "object", id: portal.id, x: portal.x, y: portal.y, z: 0, option: 1 });
 }
@@ -312,10 +312,10 @@ function inGame(here) {
 function play(ctx, nowMs) {
   const { sdk } = ctx;
   const S = sdk;
-  const self = S.self();
+  const self = S.read.self();
   const memo = ctx.minigame.memo;
-  if (S.healthRatio(self) <= 0 || S.dying(self)) return { do: "wait" };
-  const here = S.location(self);
+  if (S.read.healthRatio(self) <= 0 || S.read.dying(self)) return { do: "wait" };
+  const here = S.read.location(self);
   const team = teamOf(sdk);
   if (team && inGame(here)) {
     if (!memo.played) Object.assign(memo, { played: true, team, route: null, raiding: false, stones: null, attack: M.randomInt(0, 99) });
@@ -327,7 +327,7 @@ function play(ctx, nowMs) {
     memo.played = false;
   }
   // A full team: it tries no more.
-  if (sdk.getNewChat({ types: ["game"] }).some((entry) => /team is full/i.test(entry.text ?? ""))) return "stop";
+  if (sdk.read.getNewChat({ types: ["game"] }).some((entry) => /team is full/i.test(entry.text ?? ""))) return "stop";
   return lobby(ctx, here, nowMs);
 }
 

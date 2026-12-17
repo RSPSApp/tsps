@@ -22,13 +22,15 @@ before(async()=>{
  locs.register(PluginManager.createApi('TravelMultilocNative'));
 });
 function setup(open=0, control={}, start=[3078,3493,0]){
- const p=new Player(new PlayerSession({kind:'test',isOpen:()=>true,send:()=>true,close(){},onData(){},onError(){},onClose(){}}));
+ const session=new PlayerSession({kind:'test',isOpen:()=>true,send:()=>true,close(){},onData(){},onError(){},onClose(){}});
+ const p=new Player(session);session.setPlayer(p); // bound as a login binds it, so its frames reach the SDK's scene
  p.setUsername(`multiloc${nextIndex}`).setIndex(nextIndex++);p.setRegistered(true);p.setLocation(new core.Location(...start)); // where live stands to use it (rsprox 3212, 3216, 3219): the trapdoor opens from its east side only (12266 mask 27, face 3)
  p.getPacketSender().sendVarbit(1888,open);
  const sent=[];let handler;
  const ctx=createContext(core,{registerTool(){}});
  ctx.find=()=>p;ctx.tool=(_n,_d,_s,h)=>handler=h;
- ctx.sleepTicks=async(count)=>{for(let i=0;i<count;i++){core.World.processCycle++;core.TaskManager.process();p.getMovementQueue().process();core.TaskManager.processRemainingWalkTo();p.resetUpdating();control.afterTick?.(p);}};
+ // A tick sends the client its update frames (the SDK's scene reads the player's tile from them), as the world's tick does.
+ ctx.sleepTicks=async(count)=>{for(let i=0;i<count;i++){core.World.processCycle++;core.TaskManager.process();p.getMovementQueue().process();core.TaskManager.processRemainingWalkTo();p.getSession().flush(core.World.processCycle);p.resetUpdating();control.afterTick?.(p);}};
  // The context's own settle finds players through World; this one ticks the test's player (walk legs only).
  ctx.settle=async(_name,maxTicks,target)=>{for(let ticks=1;ticks<=maxTicks;ticks++){await ctx.sleepTicks(1);const l=p.getLocation();
    if(target&&l.getX()===target.x&&l.getY()===target.y)return{result:'arrived',ticks,messages:[]};}return{result:target?'stuck':'idle',ticks:maxTicks,messages:[]};};
@@ -94,7 +96,8 @@ test('the player SDK\'s walkTo takes the trapdoor from its one open side in one 
    return {success:true,sent:packet};
  };
  const previous=PlayerSDK.nextTick;
- PlayerSDK.nextTick=async()=>{core.World.processCycle++;core.TaskManager.process();h.p.getMovementQueue().process();core.TaskManager.processRemainingWalkTo();h.p.resetUpdating();};
+ // A tick sends the client its update frames (what the SDK's scene reads the player's tile from), then resets the flags.
+ PlayerSDK.nextTick=async()=>{core.World.processCycle++;core.TaskManager.process();h.p.getMovementQueue().process();core.TaskManager.processRemainingWalkTo();h.p.getSession().flush(core.World.processCycle);h.p.resetUpdating();};
  try{
   const r=await new PlayerActions(sdk).walkTo(3077,9893,3);
   assert.equal(h.p.getLocation().getY(),9893,JSON.stringify(r));

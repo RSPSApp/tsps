@@ -5,8 +5,8 @@
  * party shelters behind; then the arena catches fire and corpses walk in to feed it.
  *
  * Captured as a spectator in four fights (docs/fractured-archive.md):
- * - Xarth (16684, 3x3) at 4190,5534, facing west; 2,600/3,770/4,860/5,950 hitpoints for two to
- *   five. Three rubble heaps (2x2) at 4193,5530, 4196,5536 and 4193,5540. Music 896.
+ * - Xarth (16684, 3x3) at 4190,5534, facing west. Three rubble heaps (2x2) at 4193,5530,
+ *   4196,5536 and 4193,5540. Music 896.
  * - Phase one is three cycles of 31 ticks:
  *   - five magic attacks four ticks apart (fireball 4034 at a player);
  *   - an AoE (aoe_01, sounds 9221, 9335, 9215): projanim 4378 at each player's tile, with a
@@ -49,8 +49,8 @@ const LAYOUT = {
   /** The corpse piles round the edge (the map's tfa_xarth01_corpse_pile01-08). */
   piles: [[4191, 5545], [4201, 5535], [4191, 5524], [4181, 5535], [4180, 5544], [4200, 5544], [4200, 5524], [4180, 5524]],
 };
-/** Wiki (Strategies): 2,700 / 3,770 / 4,860 / 5,950 / 7,050 / 8,140 / 9,230 for two to eight. */
-const HITPOINTS = { 2: 2700, 3: 3770, 4: 4860, 5: 5950, 6: 7050, 7: 8140, 8: 9230 };
+/** By party size (Wiki, Xarth 15435121), from the cache's 2,450 for two. */
+const HITPOINTS = { 2: 2450, 3: 3550, 4: 4580, 5: 5610, 6: 6640, 7: 7670, 8: 8700 };
 
 const TIME = {
   CYCLE_ONE: 31,

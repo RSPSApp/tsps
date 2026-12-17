@@ -219,7 +219,16 @@ class World(
                     send(SynthSound(id, loops, delay))
                 }
             }
-            TspsServerPacket.PLAY_JINGLE -> send(MidiJingle(reader.u16()))
+            TspsServerPacket.PLAY_JINGLE -> {
+                // The server's 24-bit length field is written high, low, middle (ClientProtocol's
+                // encodePlayJingle); dropping it left every jingle without live's length (the
+                // Colosseum's victory jingle is 4,671ms).
+                val id = reader.u16()
+                val high = reader.u8()
+                val low = reader.u8()
+                val middle = reader.u8()
+                send(MidiJingle(id, (high shl 16) or (middle shl 8) or low))
+            }
             TspsServerPacket.PLAY_SONG -> send(MidiSongV2(reader.u16(), reader.u16(), reader.u16(), reader.u16(), reader.u16()))
             TspsServerPacket.HINT_ARROW -> {
                 val type = reader.u8()

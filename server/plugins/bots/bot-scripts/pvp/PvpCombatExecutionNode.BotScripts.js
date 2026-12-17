@@ -5,6 +5,7 @@ const PvpEffects = require("./PvpEffects.BotScripts");
 const { usesSmiteOnlyPrayers } = require("./WildernessHotspotRegistry.BotScripts");
 const { randomInRange, server, data, lazy } = require("./Game.BotScripts");
 const {
+  classifyWeaponInterface,
   getPvpCombatSnapshot,
   getWeaponId,
   resolveCurrentCombatType,
@@ -48,7 +49,7 @@ const VALUABLE_GEAR_VALUE = 3_000_000;
 /** Grand Exchange wealth of what the target is wearing (issue #441: Smite only high risk). */
 function equipmentGrandExchangeValue(player) {
   let total = 0;
-  for (const item of player ? server().equipment(player) : []) {
+  for (const item of player ? server().read.equipment(player) : []) {
     const id = item?.id;
     if (!Number.isInteger(id) || id <= 0) continue;
     total += (data().item(id)?.value ?? 0) * (item.amount ?? 1);
@@ -57,46 +58,44 @@ function equipmentGrandExchangeValue(player) {
 }
 
 function deactivatePrayerSet(player, prayerIds, exceptPrayerId = null) {
-  if (!player || !Array.isArray(prayerIds)) {
+  if (!player) {
     return;
   }
   for (const prayerId of prayerIds) {
     if (prayerId === exceptPrayerId) {
       continue;
     }
-    if (server().prayerActive(player, prayerId)) {
+    if (server().read.prayerActive(player, prayerId)) {
       PvpEffects.prayerOff(player, prayerId);
     }
   }
 }
 
-function activateFirstAvailablePrayer(player, prayerIds) {
-  if (!player || !Array.isArray(prayerIds)) {
-    return null;
-  }
+function activateFirstAvailablePrayer(player, prayerIds, group) {
+  if (!player) return null;
   const S = server();
   for (const prayerId of prayerIds) {
-    if (S.prayerActive(player, prayerId)) {
-      return prayerId;
-    }
-    if (!S.canPray(player, prayerId)) continue;
-    PvpEffects.prayerOn(player, prayerId);
-    if (S.prayerActive(player, prayerId)) {
-      return prayerId;
-    }
+    const active = S.read.prayerActive(player, prayerId);
+    if (!active && !S.queries.canPray(player, prayerId)) continue;
+    // Clicks queue. Turn old prayers off first so the new prayer doesn't disable them
+    // automatically and turn a queued off-click into an on-click.
+    if (group) deactivatePrayerSet(player, group, prayerId);
+    if (!active) PvpEffects.prayerOn(player, prayerId);
+    return prayerId;
   }
+  if (group) deactivatePrayerSet(player, group);
   return null;
 }
 
 function isPrayerActive(player, prayerId) {
-  return !!player && server().prayerActive(player, prayerId);
+  return !!player && server().read.prayerActive(player, prayerId);
 }
 
 function hasOtherActivePrayer(player, prayerIds, exceptPrayerId = null) {
-  if (!player || !Array.isArray(prayerIds)) {
+  if (!player) {
     return false;
   }
-  const activePrayers = server().prayersOn(player);
+  const activePrayers = server().read.prayersOn(player);
   for (const prayerId of prayerIds) {
     if (prayerId === exceptPrayerId) {
       continue;
@@ -112,24 +111,13 @@ function normalizeCombatType(combatType) {
   return STYLES.has(combatType) ? combatType : null;
 }
 
-function readTargetCombatSignature(target) {
-  const S = server();
-  return {
-    weaponId: getWeaponId(target),
-    weaponInterface: S.weaponInterface(target),
-    castSpellId: S.castingSpell(target),
-    autocastSpellId: null, // an opponent's autocast setting is not on screen; its casts are (castSpellId)
-    specialActive: S.specialActive(target),
-  };
-}
-
 function clearApproachForTarget(player, target) {
   if (!player || !target) {
     return;
   }
   const S = server();
   // Following or facing a target that cannot be attacked ends the way it does for a player: stand still.
-  if (S.following(player) === target || S.interacting(player) === target) PvpEffects.stand(player);
+  if (S.read.target(player) === target || S.read.interacting(player) === target) PvpEffects.stand(player);
 }
 
 class PvpCombatExecutionNode {
@@ -148,39 +136,13 @@ class PvpCombatExecutionNode {
 
   resolveObservedTargetCombatType(state, target, nowMs, profile = null) {
     const pvp = state?.pvp;
-    const targetUsername = target ? server().name(target) : null;
+    const targetUsername = target ? server().read.name(target) : null;
     if (!pvp || !target || !targetUsername) {
       return null;
     }
 
-    const targetSignature = readTargetCombatSignature(target);
-    let actualTargetCombatType = null;
-    if (
-      pvp.cachedPrayerTargetUsername === targetUsername &&
-      pvp.cachedActualPrayerTargetWeaponId === targetSignature.weaponId &&
-      pvp.cachedActualPrayerTargetWeaponInterface === targetSignature.weaponInterface &&
-      pvp.cachedActualPrayerTargetCastSpellId === targetSignature.castSpellId &&
-      pvp.cachedActualPrayerTargetAutocastSpellId === targetSignature.autocastSpellId &&
-      pvp.cachedActualPrayerTargetSpecialActive === targetSignature.specialActive
-    ) {
-      actualTargetCombatType = normalizeCombatType(
-        pvp.cachedActualPrayerTargetCombatType
-      );
-    } else {
-      actualTargetCombatType = normalizeCombatType(
-        resolveCurrentCombatType(
-          target,
-          targetSignature.weaponInterface,
-          targetSignature.weaponId
-        )
-      );
-      pvp.cachedActualPrayerTargetCombatType = actualTargetCombatType;
-      pvp.cachedActualPrayerTargetWeaponId = targetSignature.weaponId;
-      pvp.cachedActualPrayerTargetWeaponInterface = targetSignature.weaponInterface;
-      pvp.cachedActualPrayerTargetCastSpellId = targetSignature.castSpellId;
-      pvp.cachedActualPrayerTargetAutocastSpellId = targetSignature.autocastSpellId;
-      pvp.cachedActualPrayerTargetSpecialActive = targetSignature.specialActive;
-    }
+    // Only the worn weapon is visible. Reading another player's casting state halts the entire turn.
+    const actualTargetCombatType = classifyWeaponInterface(server().read.weaponInterface(target));
     const reactionTicks = profile?.targetStyleReactionTicks ?? null;
     const reactionMinMs = Math.max(
       0,
@@ -192,12 +154,6 @@ class PvpCombatExecutionNode {
     );
 
     if (pvp.cachedPrayerTargetUsername !== targetUsername) {
-      pvp.cachedActualPrayerTargetCombatType = actualTargetCombatType;
-      pvp.cachedActualPrayerTargetWeaponId = targetSignature.weaponId;
-      pvp.cachedActualPrayerTargetWeaponInterface = targetSignature.weaponInterface;
-      pvp.cachedActualPrayerTargetCastSpellId = targetSignature.castSpellId;
-      pvp.cachedActualPrayerTargetAutocastSpellId = targetSignature.autocastSpellId;
-      pvp.cachedActualPrayerTargetSpecialActive = targetSignature.specialActive;
       pvp.observedPrayerTargetCombatType = actualTargetCombatType;
       pvp.pendingPrayerTargetCombatType = null;
       pvp.pendingPrayerTargetCombatTypeAt = 0;
@@ -289,8 +245,8 @@ class PvpCombatExecutionNode {
     const combatSnapshot = getPvpCombatSnapshot(player, state, nowMs);
     const playerCombatType =
       combatSnapshot?.currentCombatType ??
-      resolveCurrentCombatType(player, server().weaponInterface(player), getWeaponId(player));
-    const targetUsername = server().name(target);
+      resolveCurrentCombatType(player, server().read.weaponInterface(player), getWeaponId(player));
+    const targetUsername = server().read.name(target);
     const targetCombatType = this.resolveObservedTargetCombatType(
       state,
       target,
@@ -298,7 +254,7 @@ class PvpCombatExecutionNode {
       resolvedProfile
     );
     const smiting = (smiteOnly || this.shouldSmite(state, target, resolvedProfile, targetUsername)) &&
-      server().canPray(player, PRAYERS.SMITE);
+      server().queries.canPray(player, PRAYERS.SMITE);
     const desiredProtectionPrayer = smiting ? PRAYERS.SMITE : smiteOnly ? null : this.resolveProtectionPrayer(
       player,
       target,
@@ -317,8 +273,7 @@ class PvpCombatExecutionNode {
     const shouldRefreshProtectionPrayers = !protectionStable;
     if (desiredProtectionPrayer != null) {
       if (shouldRefreshProtectionPrayers) {
-        activateFirstAvailablePrayer(player, [desiredProtectionPrayer]);
-        deactivatePrayerSet(player, OVERHEAD_PRAYERS, desiredProtectionPrayer);
+        activateFirstAvailablePrayer(player, [desiredProtectionPrayer], OVERHEAD_PRAYERS);
       }
     } else {
       if (shouldRefreshProtectionPrayers) {
@@ -327,7 +282,7 @@ class PvpCombatExecutionNode {
     }
 
     const offensivePrayerIds =
-      confidenceTier < 2 || (flickPrayers && !server().attackReadyIn(player, 1))
+      confidenceTier < 2 || (flickPrayers && !server().queries.attackReadyIn(player, 1))
         ? []
         : this.resolveOffensivePrayerPriority(state, playerCombatType);
     const preferredOffensivePrayer = offensivePrayerIds[0] ?? null;
@@ -341,12 +296,7 @@ class PvpCombatExecutionNode {
     const shouldRefreshOffensivePrayers = !offensiveStable;
     let activatedOffensivePrayer = pvp.cachedOffensivePrayerId ?? null;
     if (shouldRefreshOffensivePrayers) {
-      activatedOffensivePrayer = activateFirstAvailablePrayer(player, offensivePrayerIds);
-      if (activatedOffensivePrayer != null) {
-        deactivatePrayerSet(player, MANAGED_OFFENSIVE_PRAYERS, activatedOffensivePrayer);
-      } else {
-        deactivatePrayerSet(player, MANAGED_OFFENSIVE_PRAYERS);
-      }
+      activatedOffensivePrayer = activateFirstAvailablePrayer(player, offensivePrayerIds, MANAGED_OFFENSIVE_PRAYERS);
     }
     pvp.cachedProtectionPrayerId = desiredProtectionPrayer;
     pvp.cachedOffensivePrayerId = activatedOffensivePrayer ?? null;
@@ -366,9 +316,9 @@ class PvpCombatExecutionNode {
   reviewItemProtection(player, state, target) {
     const pvp = state.pvp;
     const S = server();
-    const targetUsername = S.name(target);
+    const targetUsername = S.read.name(target);
     if (pvp.protectItemTargetUsername !== targetUsername || pvp.protectItemWanted === undefined) {
-      const carriedItems = [...S.equipment(player), ...S.inventory(player)];
+      const carriedItems = [...S.read.equipment(player), ...S.read.inventory(player)];
       const valuableItem = carriedItems.some((item) =>
         (data().item(item?.id ?? -1)?.value ?? 0) >= VALUABLE_GEAR_VALUE);
       pvp.protectItemWanted = Math.random() < (valuableItem ? 0.5 : 0.4);
@@ -381,20 +331,13 @@ class PvpCombatExecutionNode {
     }
   }
 
-  /**
-   * Smite is worth the overhead only while the opponent is protecting an item and is
-   * risking enough for the drain to matter (issue #441). The choice sticks for that
-   * target until they stop protecting the item or stop risking.
-   */
+  // Protect Item has no overhead icon. Estimate risk from visible gear and roll once per target.
   shouldSmite(state, target, profile, targetUsername) {
     const pvp = state?.pvp;
     if (!pvp || !target || !targetUsername || Number(profile?.confidenceTier ?? 0) < 2) {
       return false;
     }
-    const protectsItem = server().prayerActive(target, PRAYERS.PROTECT_ITEM);
-    const smiteWanted =
-      protectsItem && equipmentGrandExchangeValue(target) >= VALUABLE_GEAR_VALUE;
-    if (!smiteWanted) {
+    if (equipmentGrandExchangeValue(target) < VALUABLE_GEAR_VALUE) {
       pvp.smiteTargetUsername = null;
       pvp.smiteActive = false;
       return false;
@@ -413,10 +356,10 @@ class PvpCombatExecutionNode {
 
     const S = server();
     const targetIsThreatening =
-      S.target(target) === player ||
-      S.attacker(target) === player ||
-      S.target(player) === target ||
-      S.attacker(player) === target;
+      S.read.target(target) === player ||
+      S.read.attacker(target) === player ||
+      S.read.target(player) === target ||
+      S.read.attacker(player) === target;
     if (!targetIsThreatening && confidenceTier < 4) {
       return null;
     }
@@ -477,16 +420,15 @@ class PvpCombatExecutionNode {
 
   drinkPrayerPotion(player, profile) {
     const S = server();
-    const maxPrayer = S.maxLevel(player, "prayer");
+    const maxPrayer = S.read.maxLevel(player, "prayer");
     if (maxPrayer <= 1 ||
-        S.level(player, "prayer") > Math.floor(maxPrayer * Number(profile?.restoreAtPrayerRatio ?? 0.15)) ||
-        S.timerActive(player, "potion")) return false;
-    const slot = S.inventory(player).findIndex((item) =>
+        S.read.level(player, "prayer") > Math.floor(maxPrayer * Number(profile?.restoreAtPrayerRatio ?? 0.15)) ||
+        S.read.onCooldown(player, "potion")) return false;
+    const slot = S.read.inventory(player).findIndex((item) =>
       ["Super restore", "Prayer potion", "Sanfew serum"].includes(data().potionName(item?.id)));
     if (slot < 0) return false;
-    const itemId = S.inventory(player)[slot].id;
-    PvpEffects.itemAction(player, itemId, slot);
-    return S.inventory(player)[slot]?.id !== itemId;
+    const itemId = S.read.inventory(player)[slot].id;
+    return PvpEffects.itemAction(player, itemId, slot);
   }
 
   drinkStartCombatPotion(player, state) {
@@ -497,7 +439,7 @@ class PvpCombatExecutionNode {
 
     const S = server();
     const usedPotionNames = pvp.startCombatPotionNames ?? [];
-    const potion = S.inventory(player)
+    const potion = S.read.inventory(player)
       .map((item, slot) => ({ item, slot, name: data().potionName(item?.id) }))
       .find(({ name }) => START_COMBAT_POTION_NAMES.has(name) && !usedPotionNames.includes(name));
 
@@ -505,14 +447,13 @@ class PvpCombatExecutionNode {
       pvp.startCombatPotionsReady = true;
       return false;
     }
-    if (S.timerActive(player, "potion")) {
+    if (S.read.onCooldown(player, "potion")) {
       return true;
     }
 
     const itemId = potion.item.id;
-    const handled = PvpEffects.itemAction(player, itemId, potion.slot);
-    const replaced = S.inventory(player)[potion.slot]?.id !== itemId;
-    if (handled && replaced) {
+    // Clicked is drunk: the dose shows gone in the next update, as a client sees it (the potion cooldown stops a second click).
+    if (PvpEffects.itemAction(player, itemId, potion.slot)) {
       pvp.startCombatPotionNames = [...usedPotionNames, potion.name];
       return true;
     }
@@ -527,10 +468,9 @@ class PvpCombatExecutionNode {
     }
     const S = server();
     const committedToTarget =
-      S.target(player) === target ||
-      S.attacker(player) === target ||
-      S.combatFollowing(player) === target;
-    const shouldApproachTarget = committedToTarget || S.canAttack(player, target);
+      S.read.target(player) === target ||
+      S.read.attacker(player) === target;
+    const shouldApproachTarget = committedToTarget || S.queries.canAttack(player, target);
     if (!shouldApproachTarget) {
       clearApproachForTarget(player, target);
       pvp.nextActionAt = Math.max(Number(pvp.nextActionAt ?? 0), nowMs + 600);
@@ -546,11 +486,11 @@ class PvpCombatExecutionNode {
       return "running";
     }
     if (Number(profile?.confidenceTier ?? 0) >= 3) {
-      server().measure("bot.pvp.combat_execution.prayer_flick", () =>
+      server().queries.measure("bot.pvp.combat_execution.prayer_flick", () =>
         this.reviewPrayers(player, state, target, nowMs, profile)
       );
     }
-    server().measure("bot.pvp.combat_execution.spec", () =>
+    const specHandled = server().queries.measure("bot.pvp.combat_execution.spec", () =>
       this.maybeUseSpecialAttack?.({
         player,
         state,
@@ -560,7 +500,11 @@ class PvpCombatExecutionNode {
         scheduleSpecReview: this.scheduleSpecReview,
       })
     );
-    const pressureResult = server().measure(
+    if (specHandled) {
+      this.setPhase?.(state, this.pvpPhase?.COMBAT ?? "combat");
+      return "running";
+    }
+    const pressureResult = server().queries.measure(
       "bot.pvp.combat_execution.pressure_script",
       () =>
         this.maybeRunPressureCombatScript?.({
@@ -583,7 +527,7 @@ class PvpCombatExecutionNode {
           pressureResult?.forcedCombatType ?? null
         )
       ) {
-        server().measure("bot.pvp.combat_execution.prayer_review", () =>
+        server().queries.measure("bot.pvp.combat_execution.prayer_review", () =>
           this.forcePrayerSync(player, state, target, nowMs, profile)
         );
       }
@@ -593,8 +537,8 @@ class PvpCombatExecutionNode {
       }
       return "running";
     }
-    server().measure("bot.pvp.combat_execution.combat_sync_or_reissue", () =>
-      server().measure("bot.pvp.combat_sync.switchback", () =>
+    server().queries.measure("bot.pvp.combat_execution.combat_sync_or_reissue", () =>
+      server().queries.measure("bot.pvp.combat_sync.switchback", () =>
         this.maybeSwitchBackToPrimaryWeapon?.({
           player,
           state,
@@ -603,7 +547,7 @@ class PvpCombatExecutionNode {
       )
     );
     if (nowMs >= Number(pvp.nextPrayerReviewAt ?? 0)) {
-      server().measure("bot.pvp.combat_execution.prayer_review", () =>
+      server().queries.measure("bot.pvp.combat_execution.prayer_review", () =>
         this.reviewPrayers(player, state, target, nowMs, profile)
       );
     }
@@ -613,14 +557,14 @@ class PvpCombatExecutionNode {
       return "running";
     }
 
-    server().measure("bot.pvp.combat_execution.combat_sync_or_reissue", () =>
-      server().measure("bot.pvp.combat_sync.attack_reissue", () => {
-        if (!S.canAttack(player, target)) {
+    server().queries.measure("bot.pvp.combat_execution.combat_sync_or_reissue", () =>
+      server().queries.measure("bot.pvp.combat_sync.attack_reissue", () => {
+        if (!S.queries.canAttack(player, target)) {
           clearApproachForTarget(player, target);
           return;
         }
 
-        if (S.target(player) !== target) {
+        if (S.read.target(player) !== target) {
           PvpEffects.attack(player, target);
         }
       })

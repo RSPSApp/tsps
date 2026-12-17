@@ -56,6 +56,7 @@
     "lastStandNoFood": { "text": "You cannot eat while making your last stand.", "source": "ours" },
     "lastStandSaved": { "text": "<col=20c2fe>Your Last Stand Relic saves your life. The Relic has lost power for {minutes} minutes.", "source": "rsprox Grid Master worlds, rev 234 (3281, 3299)" },
     "lastStandReady": { "text": "<col=20c2fe>Your Last Stand Relic's cooldown has ended and you may now benefit from its effect.", "source": "rsprox Grid Master worlds, rev 234 (3281, 3299)" },
+    "harvestBanked": { "text": "You bank the {item} you would have gained, giving you a total of {total}.", "source": "rsprox Grid Master world, rev 234 (3285: one spam line a banked gather, the processed item's name: Steel bar, Tuna); Demonic Pacts video (user-checked): the same line for Endless Harvest, Hotfoot's product included, none for Woodsman's burnt logs" },
     "infernalToggle": { "text": "Your Trailblazer tools will now {mode}.", "source": "ours" },
     "infernalNoToggle": { "text": "Nothing interesting happens.", "source": "ours" },
     "echoToggle": { "text": "Your {tool} will now {mode}.", "source": "ours" },
@@ -101,17 +102,17 @@
     "clueCompassTitle": { "text": "Where would you like to go?", "source": "ours" },
     "stashTitle": { "text": "Which STASH unit?", "source": "ours" },
     "stashUnit": { "text": "{tier} STASH {number} ({x}, {y})", "source": "ours" },
-    "noClueStep": { "text": "You haven't read a clue you still carry.", "source": "ours" },
+    "noClueStep": { "text": "<col=ff0000>Read a Clue Scroll to allow the compass to find its location.", "source": "rsprox Raging Echoes, 69 lines in 14 recordings (126 tick 53, 1763 tick 5215, 1768 tick 539)" },
     "clueStepKill": { "text": "The compass can't lead you to something you must kill.", "source": "ours" },
     "clueStepHidden": { "text": "The compass can't find where this clue's treasure lies.", "source": "ours" },
     "memoriesNothing": { "text": "The crystal has no memory of a teleport to take you back to.", "source": "ours" },
     "memoriesCooling": { "text": "The crystal is still recharging: {minutes} {unit} left.", "source": "ours" },
     "memoriesRub": { "text": "You rub the Crystal of memories and it takes you back to where you last teleported from.", "source": "ours" },
-    "recallSaved": { "text": "The crystal remembers this moment.", "source": "ours" },
-    "recallCannotSave": { "text": "The crystal can't remember this place.", "source": "ours" },
+    "recallSaved": { "text": "Your Crystal of echoes stores a memory of your saved memory from <col=ff0000>{area}</col>.", "source": "rsprox Raging Echoes, 659 lines in 55+ recordings (1756 tick 288, 1839 tick 4001)" },
+    "recallCannotSave": { "text": "You are unable to store this location.", "source": "rsprox Raging Echoes (21 op4 windows in the index)" },
     "recallNothing": { "text": "The crystal remembers nothing yet.", "source": "ours" },
     "recallRub": { "text": "You rub the Crystal of echoes and it brings you back to a place you remember.", "source": "rsprox Grid Master worlds, rev 234 (3277)" },
-    "recallMemory": { "text": "The crystal remembers {x}, {y} (plane {z}): {hitpoints} Hitpoints, {prayer} Prayer and {special}% special attack.", "source": "ours" },
+    "recallMemory": { "text": "You have a memory of teleporting from {area} stored in your Crystal of echoes.", "source": "rsprox 1836 tick 3502, 1000310 tick 6925, 1000324 tick 10104, 1000283 tick 12994 (if_button3 = Check-memories); no colour tag" },
     "bankersNoteNoted": { "text": "You note {amount} x {item}.", "source": "ours" },
     "bankersNoteUnnoted": { "text": "You unnote {amount} x {item}.", "source": "ours" },
     "bankersNoteNothing": { "text": "You have none of that to note.", "source": "ours" },
@@ -167,7 +168,7 @@
     "endlessHarvest": {
       "league": [2, 4, 6], "key": "endless-harvest", "skills": ["MINING", "WOODCUTTING", "FISHING"], "multiplier": 2,
       "_demonicPacts": "Demonic Pacts' (Wiki, cache text): banking is the relic's toggle (cache row league_relic_endless_harvest_toggle_bank, on by default), and rocks and trees no longer deplete while the relic's owner gathers from them (ours: they stay standing for everyone, as Power Miner's rocks do).",
-      "bankToggle": { "6": "league_relic_endless_harvest_toggle_bank" }, "endlessLeagues": [6]
+      "bankToggle": { "6": "league_relic_endless_harvest_toggle_bank" }, "endlessLeagues": [6], "bankMessageLeagues": [6]
     },
     "infernalGathering": {
       "league": [2, 4], "key": "infernal-gathering", "axe": 50003, "pickaxe": 50004, "harpoon": 50005,
@@ -175,7 +176,7 @@
       "ticksFaster": { "4": { "woodcutting": 1, "fishing": 2 }, "5": { "woodcutting": 1, "fishing": 2 } },
       "_ticksFaster": "Wiki (Trailblazer Reloaded League/Relics, Infernal Gathering): one tick quicker than normal tools for the axe and pickaxe (the pickaxe's 2-tick roll is in Mining's table), two for the harpoon; 2023 only. The Wiki gives no baseline, so the axe's is the 4-tick chop and the harpoon's the spot's roll. Trailblazer League (2020)'s relic text gives no speed: its tools are crystal-tool variants with no requirements (the Wiki says no more), so league 2 has no faster chop or roll, and its pickaxe is Mining's crystal pace (`crystalMining`: 3 ticks, 1 in 4 a tick less on a members world).",
       "crystalMining": { "leagues": [2] },
-      "toggleLeagues": [4, 5],
+      "toggleLeagues": [4, 5], "destroyOnDeath": [2], "_destroyOnDeath": "Wiki (Trailblazer pickaxe, Past appearances): in Trailblazer League (2020) the tools were destroyed on death; unknown for Reloaded, so only league 2.",
       "_toggleLeagues": "Wiki (Trailblazer axe, pickaxe, harpoon, Past appearances): the 2020 tools had no Toggle option, the passive effect always active; the option was added on 23 November 2023 (4: Trailblazer Reloaded; 5: a Grid Master character, as before). The op stays on the item (the definitions are shared); in league 2 it refuses and changes nothing.",
       "burnLogs": "burn the logs you chop", "smeltOre": "smelt the ore you mine", "cookFish": "cook the fish you catch",
       "_comment": "plugins/modes/leaguerelics/InfernalGathering.LeagueRelics.js: the tools' Toggle option switches all three effects together (Wiki); the toggle's lines are ours. Smelting follows Power Miner's smeltBars (no coal needed, Wiki). The tools are custom items 50003-50005 over the Echo tools (the cache renamed Trailblazer's 25110, 25112 and 25114)."
@@ -189,16 +190,16 @@
         "MITHRIL_ORE": "MITHRIL_BAR", "ADAMANTITE_ORE": "ADAMANTITE_BAR", "RUNITE_ORE": "RUNITE_BAR",
         "PERFECT_GOLD_ORE": "PERFECT_GOLD_BAR", "BUCKET_OF_SAND": "MOLTEN_GLASS"
       },
-      "modes": ["smelt and cut", "smelt", "cut", "off"], "modeText": { "smelt and cut": "smelt the ore and cut the gems you mine", "smelt": "smelt the ore you mine", "cut": "cut the gems you mine", "off": "leave what you mine as it is" }
+      "toggleLines": {"smelt and cut": "Your Echo pickaxe will smelt ores into bars and cut gems automatically when mined.", "off": "Your Echo pickaxe will no longer smelt ores into bars and cut gems automatically when mined."}, "_toggleLines": "rsprox Raging Echoes 543 ticks 394 and 403 (harpoon), Grid Master 3275 ticks 2452 and 2456 and 3278 tick 1030 (pickaxe, axe); every mode has a recorded or Wiki line (the pickaxe and axe lines are Grid Master recordings of the same tools, Raging Echoes has none)", "modes": ["smelt and cut", "off"]
     },
     "lumberjack": {
       "league": 5, "key": "lumberjack", "tool": "ECHO_AXE", "toolName": "Echo axe", "secondChance": 0.5,
-      "modes": ["burn", "fletch", "off"], "modeText": { "burn": "burn the logs you chop", "fletch": "fletch the logs you chop into arrow shafts", "off": "leave the logs as they are" }
+      "toggleLines": {"burn": "Your Echo axe will now burn logs when woodcutting.", "fletch": "Your Echo axe will now fletch logs into arrowshafts when woodcutting.", "off": "Your Echo axe will no longer burn or fletch logs when woodcutting."}, "_toggleLines": "the axe's fletch line is the Wiki's Transcript:Echo axe (\"Make arrow shafts.\"), whose other two lines match the recordings; rsprox Raging Echoes 543 ticks 394 and 403 (harpoon), Grid Master 3275 ticks 2452 and 2456 and 3278 tick 1030 (pickaxe, axe); every mode has a recorded or Wiki line (the pickaxe and axe lines are Grid Master recordings of the same tools, Raging Echoes has none)", "modes": ["burn", "fletch", "off"], "modeText": { "burn": "burn the logs you chop", "fletch": "fletch the logs you chop into arrow shafts", "off": "leave the logs as they are" }
     },
     "animalWrangler": {
       "league": 5, "key": "animal-wrangler", "tool": "ECHO_HARPOON", "toolName": "Echo harpoon", "harpoonBonus": 135, "secondChance": 0.5, "cookChance": 0.5, "ticksFaster": 1,
       "unbanked": ["RAW_KARAMBWANJI"], "uncooked": ["BIG_SHARK", "BIG_SWORDFISH", "BIG_BASS"], "boxTrapMultiplier": 2, "boxTrapLureTicks": 2,
-      "modes": ["cook", "off"], "modeText": { "cook": "cook half of what you catch", "off": "leave your catch raw" }
+      "toggleLines": {"cook": "Your Echo harpoon will cook fish automatically.", "off": "Your Echo harpoon will no longer cook fish automatically."}, "_toggleLines": "rsprox Raging Echoes 543 ticks 394 and 403 (harpoon), Grid Master 3275 ticks 2452 and 2456 and 3278 tick 1030 (pickaxe, axe); every mode has a recorded or Wiki line (the pickaxe and axe lines are Grid Master recordings of the same tools, Raging Echoes has none)", "modes": ["cook", "off"], "modeText": { "cook": "cook half of what you catch", "off": "leave your catch raw" }
     },
     "cornerCutter": { "league": 5, "key": "corner-cutter", "lapCount": 2, "lapXpMultiplier": 1.25, "markCoins": 10000, "doubled": 2, "courseItems": { "prifddinas": "CRYSTAL_SHARD", "agility-pyramid": "PYRAMID_TOP" }, "minigames": ["hallowed-sepulchre", "brimhaven-vouchers"], "greaves": 50002, "runXpBase": 10, "_runXpBase": "Grid Master (Wiki, Sage's greaves): 10 + floor(level * 2/3).", "runXp": { "4": [2, 3], "5": [66, 100] }, "_runXp": "Per league, as a fraction of the Agility level: Wiki 'Trickster' (2/3rds) and 'Sage's greaves' (Floor(level*0.66) in Raging Echoes). Remaining: Trailblazer Reloaded has no Sage here, so its greaves cannot be reclaimed once lost.", "runXpTicks": 10, "runStepTiles": 2 },
     "dodgyDeals": { "league": 5, "key": "dodgy-deals", "pouchLimitMultiplier": 3, "radius": 5 },
@@ -308,7 +309,7 @@
       "_comment": "Wiki 'Crystal of Echoes' (past appearances: Trailblazer Reloaded) and 'Trailblazer Reloaded League/Relics' tier 3: handed out with the tier 3 relic, whichever is chosen, it teleports back to where the player last teleported from (not from an instance), with a 6 minute cooldown less 1 minute for every 300 total levels (none at 1,800). Custom item 50006 over the Crystal of Echoes; the lines and Teleport-back as its only option are ours."
     },
     "totalRecall": { "league": 5, "key": "total-recall", "toolName": "Crystal of Echoes" },
-    "grimoire": { "league": [5, 6], "key": "grimoire", "_prayersLeagues": "Demonic Pacts' Grimoire also unlocks every prayer (Wiki, cache text): `prayer:unlocks-bypass`.", "prayersLeagues": [6], "_arceuusLeagues": "Demonic Pacts' Grimoire (struct 1132) also opens the Arceuus book without Tyss: the cache proc arceuus_spellbook_unlocked checks league_relic_active for it.", "arceuusLeagues": [6] },
+    "grimoire": { "league": [5, 6], "key": "grimoire", "_prayersLeagues": "Demonic Pacts' and Raging Echoes' Grimoire also unlock every prayer (Wiki, Grimoire (Raging Echoes League): 'access to all Prayers and spells regardless of area, quest, or diary requirements'; the prayer level still counts): `prayer:unlocks-bypass`.", "prayersLeagues": [5, 6], "_arceuusLeagues": "Demonic Pacts' Grimoire (struct 1132) also opens the Arceuus book without Tyss: the cache proc arceuus_spellbook_unlocked checks league_relic_active for it.", "arceuusLeagues": [5, 6], "spellbookLeagues": [5], "_spellbookLeagues": "Raging Echoes' Grimoire opens the Arceuus, Ancient and Lunar books without Tyss, Desert Treasure I or Lunar Diplomacy (Wiki Grimoire (Raging Echoes League): access to all spells regardless of quest; rsprox 1764 tick 413 shows the grimoire swapping a fresh Raging Echoes character to Arceuus; Ancient and Lunar are the Wiki's text only). Demonic Pacts keeps the cache proc for Arceuus only." },
     "bankHeist": { "league": [5, 6], "key": "bank-heist", "toolName": "Banker's briefcase", "lastVarp": "league_bank_heist_last_destination" },
     "reloaded": { "league": [5, 6], "key": "reloaded", "tiers": [0, 1, 2], "_leagueTiers": "Demonic Pacts' Reloaded is tier 7: any relic of tiers 1-6 (cache, Wiki).", "leagueTiers": { "6": [0, 1, 2, 3, 4, 5] } },
     "_demonicPactsComment": "Demonic Pacts (league 6) relics (docs/leagues.md): the catalog is the cache's (struct 6436), so each relic's key is its cache name slugged; its item is the relic struct's param 2049 and is handed out in a bank or near the Leagues Tutor (237/01102). Numbers are the Wiki's and the cache's relic text unless marked ours.",
@@ -361,6 +362,8 @@
       "trapMultiplier": 2, "lureTicks": 2, "_lureTicks": "ours, as Trickster: every trap looks for prey every 2 ticks.",
       "burnToggle": "league_relic_woodsman_toggle_burn", "bankToggle": "league_relic_woodsman_toggle_bank",
       "rumourXpMultiplier": 2, "sackRollMultiplier": 2, "implingLootMultiplier": 2,
+      "trapSeeds": ["ACORN", "WILLOW_SEED", "MAPLE_SEED", "YEW_SEED", "MAGIC_SEED", "GUAM_SEED", "MARRENTILL_SEED", "TARROMIN_SEED", "HARRALANDER_SEED", "RANARR_SEED", "TOADFLAX_SEED", "IRIT_SEED", "AVANTOE_SEED", "KWUARM_SEED", "SNAPDRAGON_SEED", "CADANTINE_SEED", "LANTADYME_SEED", "DWARF_WEED_SEED", "TORSTOL_SEED", "HUASCA_SEED"],
+      "_trapSeeds": "Wiki: traps \"always drop a random herb seed or tree seed when harvested\", linked to the Herb patch and Tree patch seed lists (15 herb seeds, 5 tree seeds, by ItemIdentifiers key). The herb seeds table also lists the Gout tuber, left out on purpose: the relic says \"herb seed\" and a tuber is not one (ours). The Wiki gives no weights: ours, one seed, every kind equally likely.",
       "_implings": "A jar's loot doubled and noted (Wiki); its clue rolls are not loot, and an item that neither stacks nor notes stays single (as the other noted-loot relics: ours). The sack's doubled rolls are its loot rolls, not its blueprint, kit and outfit rolls."
     },
     "connivingClues": {
@@ -448,7 +451,7 @@
         "Alchemic Convergence": { "step": -1, "alchemy": "Low Level Alchemy", "animation": "transmutation_cast_downgrade", "graphic": "league_6_transmutation_downgrade" }
       },
       "perCast": 10, "xpPerItem": 10, "castTicks": 5,
-      "_cast": "Wiki: up to 10 a cast, 10 Magic XP an item, no level, 5 ticks, and no runes (Alchemic Divergence: cost None; 6 May 2026: 'correctly display as costing no runes'; the spell objs carry no rune params). 237/01102, 01106: a stack (noted or stackable) gives 10 and is cast on again every 5 ticks while its slot holds it, with the graphic alone; loose items convert up to 10 held, in place: holding 10 or fewer needs no free slot (237/01102: 10 uncut rubies, diamonds, opals and jade with none free, each converted in its own slots), holding more needs a free slot for each of the 10 (237/01102: the red no-room line at 11 held with 5 free, 15 with 1, 16 and 23 with none); a click during a cast waits for it.",
+      "_cast": "Wiki: up to 10 a cast, 10 Magic XP an item, no level, 5 ticks, and no runes (Alchemic Divergence: cost None; 6 May 2026: 'correctly display as costing no runes'; the spell objs carry no rune params). 237/01102, 01106: a stack (noted or stackable) gives 10 and is cast on again every 5 ticks while its slot holds it, with the graphic alone; loose items convert up to 10 held, in place, the first 10 by slot, so they never need a free slot (237/01102: 10 uncut rubies, diamonds, opals and jade with none free, each converted in its own slots; 237/01106 tick 1690: 13 mithril ore with 6 free, the first 10 by slot). Launch day (237/01102, 15 April 2026) refused more than 10 held with the red no-room line (23 held with 0 free, 16 with 0, 15 with 1, 11 with 5); Jagex fixed it on 16 April (r/2007scape thread of that name, JagexHusky), and no later recording shows the line. A click during a cast waits for it.",
       "alchemyToggle": "league_relic_transmutation_alchemy_toggle", "bankToggle": "league_relic_transmutation_bank_toggle",
       "currentColour": "ff3045", "_currentColour": "The ledger's scroll marks the item's own tier in this red with ' (Current)' (Wiki: Transmutation_ledger_interface.png; the toggles' off colour).",
       "messages": {
@@ -496,6 +499,11 @@
   "leagues": {
     "2": {
       "_comment": "Trailblazer League (2020) (Wiki, Trailblazer_League_(2020)/Relics): six tiers at 0/500/2000/4000/7500/15000 points. The icons are Trailblazer Reloaded's closest relic sprites (the cache has none of this league's). Relics marked `_note` are listed but have no effect yet; the ones sharing a key with a later league's relic (endless-harvest, production-master, fairys-flight) use its effect.",
+      "sage": {
+        "_comment": "Trailblazer League (2020)'s tutor, the Leagues Tutor (Wiki 'Leagues Tutor (Trailblazer League)': Lumbridge Castle courtyard, map pin 3225,3212; options Talk-to, Check-pets, Collect-items; the Trailblazer tools' Past appearances: 'If lost, it was reclaimable from the Leagues Tutor'). The cache has the Lumbridge tutor already: multinpc 317 `league_tutor` at 3226,3215 (data/definitions/npc-spawns.json) transforms on varbit 10031 `league_account` to [316, -1], and tsps never sets that varbit, so it shows as 316 `league_tutor_normal` (Talk-to, Trade, Claim-trophies) to everyone. The Wiki's league-world version is 315 `league_tutor_league` (Talk-to, Check-pets, Collect-items), not used here. So nothing is spawned (no `spawn`): a league 2 character talking to the NPC within `nearDistance` of `near` gets this menu. There is no Leagues Tutor at the Grand Exchange. Lines are ours.",
+        "npc": 316, "name": "Leagues Tutor", "near": [3226, 3215, 0], "nearDistance": 10,
+        "messages": {"ask": "Do I have any League items to collect?", "received": "You receive some League items from the Leagues Tutor.", "nothing": "You have no League items to collect.", "full": "You don't have enough inventory space for the rest of your League items."}
+      },
       "iconSprite": "league_4_relics",
       "tiers": [
         {
@@ -546,7 +554,7 @@
               "description": "- Grants a ring of dueling, ring of returning, ring of wealth, games necklace, skills necklace and necklace of passage; they and several other teleport items no longer use charges.",
               "grants": [2552, 21129, 11980, 3853, 11968, 21146],
               "requiresBank": true,
-              "_note": "The master scroll book's charges are not done (it is not a Jewellery piece here)."
+              "_note": "The master scroll book is free too (EternalJeweller.LeagueRelics.js asks `jewellery:use-charge` for it)."
             },
             {
               "key": "last-recall",
@@ -599,7 +607,7 @@
               "icon": 9,
               "description": "- NPCs that drop clues have a 1 in 20 chance to drop one; clue geodes, nests and bottles are 10x as common.<br><br>- Unstarted clues are stackable scroll boxes with the fewest steps.",
               "grants": [],
-              "_note": "Clue perks only (1 in 20, vessels x10, fewest steps, most casket rolls); the stackable scroll boxes are not done."
+              "_note": "1 in 20, vessels x10, fewest steps and every un-started clue a stackable scroll box (TreasureSeeker2020.LeagueRelics.js answers `treasure-trails:scroll-boxes`); no maximum casket rolls (Reloaded's)."
             },
             {
               "key": "unnatural-selection",

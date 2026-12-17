@@ -150,6 +150,21 @@ test("Eblis' list of what he still needs shows the amounts", () => {
   assert.ok(!seen.some((text) => text?.includes("[X]")));
 });
 
+test("the Ancient Pyramid's south tunnel refuses until Desert Treasure I is complete", () => {
+  core.RegionManager.loadMapFiles(3233, 2888);
+  const player = actor(14, 3233, 2889, 0);
+  const refused = click(player, 6481, 3233, 2888, 0, "Enter");
+  assert.equal(refused.handled, true);
+  tick(player, 4);
+  assert.ok(player.log.messages.includes("This passage doesn't seem to lead anywhere..."));
+  assert.deepEqual(at(player), [3233, 2889, 0]);
+  quest.setStage(player, 15);
+  const entered = click(player, 6481, 3233, 2888, 0, "Enter");
+  assert.equal(entered.handled, true);
+  tick(player, 4);
+  assert.deepEqual(at(player), [3233, 9312, 0]);
+});
+
 test("Azzanadra's altar does nothing until he is freed, then switches the spellbook", () => {
   const player = actor(14, 3232, 9312, 0);
   click(player, 6552, 3232, 9311, 0, "Pray-at");

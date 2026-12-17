@@ -8,6 +8,18 @@ import org.junit.jupiter.api.Test
 
 class ChatTest {
     @Test
+    fun `an npc's line goes out with its name in the text`() {
+        val say = TspsChatMessage("Let me know when you want to begin.", TspsChatMessage.NPC_SAY, "Minimus", "", -1)
+        assertNull(say.wireName)
+        assertEquals("Minimus|Let me know when you want to begin.", say.wireText)
+        // Any other game message keeps its own name field and text.
+        val game = TspsChatMessage("Wave: 1", 0, "", "", -1)
+        assertNull(game.wireName)
+        assertEquals("Wave: 1", game.wireText)
+        assertEquals("Name", TspsChatMessage("x", 0, "Name", "", -1).wireName)
+    }
+
+    @Test
     fun `the mod icon comes from the name's img tag`() {
         assertEquals(2, TspsChatMessage("hi", 2, "<img=1>Admin", "", 1).modIcon)
         assertEquals(0, TspsChatMessage("hi", 2, "Player", "", 1).modIcon)

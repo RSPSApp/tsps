@@ -1,6 +1,8 @@
 "use strict";
 
-const { server } = require("./Game.BotScripts");
+const { server, data } = require("./Game.BotScripts");
+const { getWeaponId, resolveOffensiveSpell } = require("./PvpCombatRuntimeCache.BotScripts");
+const PvpEffects = require("./PvpEffects.BotScripts");
 const { speakTurn, handleEvent } = require("./PvpChatter.BotScripts");
 const FightObserver = require("./FightObserver.BotScripts");
 const { runOwnTurn } = require("../BotState.BotScripts");
@@ -25,8 +27,13 @@ function pvpTurn({ player, state, controller, nowMs, exitWhenIdle = false }) {
   speakTurn();
   // What the world's events gave it to do (a kill it saw), now on its own turn.
   runOwnTurn(state, nowMs);
-  if (S.healthRatio(player) <= 0 || S.dying(player)) {
+  if (S.read.healthRatio(player) <= 0 || S.read.dying(player)) {
     return "running";
+  }
+  // Wilderness switches clear autocast. Restore it before any attack, including retaliation.
+  if (getWeaponId(player) === data().items.ANCIENT_STAFF) {
+    const spell = resolveOffensiveSpell(player);
+    if (spell && S.read.autocastSpell(player) !== spell) PvpEffects.autocast(player, spell);
   }
   // Its own upkeep first (boosts, a retreat, eating when hit): the turn goes to that when it acts.
   if (controller.tickSupport?.({ player, state, nowMs })?.skip === true) {
@@ -38,8 +45,8 @@ function pvpTurn({ player, state, controller, nowMs, exitWhenIdle = false }) {
   if (state.pvp.retreat) {
     return "running";
   }
-  const targetAlive = [S.attacker(player), S.target(player), state.pvp.targetPlayer].some((target) =>
-    !!target && S.online(target) && S.healthRatio(target) > 0);
+  const targetAlive = [S.read.attacker(player), S.read.target(player), state.pvp.targetPlayer].some((target) =>
+    !!target && S.read.online(target) && S.read.healthRatio(target) > 0);
   if (targetAlive) {
     controller.tick({ player, state, nowMs });
     return "running";
@@ -47,7 +54,8 @@ function pvpTurn({ player, state, controller, nowMs, exitWhenIdle = false }) {
   if (exitWhenIdle) {
     return "success";
   }
-  if (nowMs >= Number(state.pvp.nextActionAt ?? 0)) {
+  // Stay available for a PJ while the host waits to restock. Incoming fights still run above.
+  if (state.pvp.restockAt == null && nowMs >= Number(state.pvp.nextActionAt ?? 0)) {
     controller.seek({ player, state, nowMs });
   }
   if (!state.pvp.targetUsername) {

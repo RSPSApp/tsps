@@ -16,7 +16,7 @@ const MAX_PIN = 9999;
 const EXIT_ANSWER = 12345;
 const FORGOTTEN_ANSWER = 54321;
 
-/** Players with the keypad open -> what it is for: { onPin, onForgotten }. */
+/** Players with the keypad open -> what it is for: { onPin, onForgotten, onCancel }. */
 const open = new WeakMap();
 
 function lockedSeconds(player) {
@@ -26,9 +26,10 @@ function lockedSeconds(player) {
 
 /**
  * Opens the keypad titled `title`. `onPin(pin)` gets the four digits as a string; `onForgotten`,
- * when given, is offered as "I don't know it.". Refused while locked out.
+ * when given, is offered as "I don't know it.". `onCancel` runs if the player exits or closes the
+ * keypad without an answer (or sends a value that is not a PIN). Refused while locked out.
  */
-function show(player, title, onPin, { onForgotten = null, instruction = Common.data.keypad.instruction } = {}) {
+function show(player, title, onPin, { onForgotten = null, instruction = Common.data.keypad.instruction, onCancel = null } = {}) {
   const seconds = lockedSeconds(player);
   if (seconds > 0) {
     player.sendMessage(Common.fill(Common.data.messages.lockedOut, { seconds }));
@@ -41,7 +42,7 @@ function show(player, title, onPin, { onForgotten = null, instruction = Common.d
   sender.sendString(title, uids.keypad.title);
   sender.sendString(instruction, uids.keypad.instruction);
   sender.sendInterfaceDisplayState(uids.keypad.forgotten, !onForgotten);
-  open.set(player, { onPin, onForgotten });
+  open.set(player, { onPin, onForgotten, onCancel });
   player.setEnteredAmountAction({
     acceptsZero: true,
     execute: (amount) => {
@@ -49,8 +50,14 @@ function show(player, title, onPin, { onForgotten = null, instruction = Common.d
       if (!pending) return;
       open.delete(player);
       player.getPacketSender().sendInterfaceRemoval();
-      if (amount === FORGOTTEN_ANSWER) return pending.onForgotten?.();
-      if (amount === EXIT_ANSWER || !Number.isInteger(amount) || amount < 0 || amount > MAX_PIN) return;
+      if (amount === FORGOTTEN_ANSWER) {
+        if (pending.onForgotten) return pending.onForgotten();
+        return pending.onCancel?.();
+      }
+      if (amount === EXIT_ANSWER || !Number.isInteger(amount) || amount < 0 || amount > MAX_PIN) {
+        pending.onCancel?.();
+        return;
+      }
       pending.onPin(String(amount).padStart(4, "0"));
     },
   });
@@ -79,7 +86,11 @@ function check(player, pin) {
 }
 
 function closed({ player, interfaceId }) {
-  if (interfaceId === Common.ids.groups.keypad) open.delete(player);
+  if (interfaceId !== Common.ids.groups.keypad) return;
+  const pending = open.get(player);
+  if (!pending) return;
+  open.delete(player);
+  pending.onCancel?.();
 }
 
 function attach(api) {

@@ -29,7 +29,6 @@ export class ScreenLayer {
     private uniformBuffer!: GPUBuffer;
     private uniformBindGroup!: GPUBindGroup;
     private textureLayout!: GPUBindGroupLayout;
-    private sampler!: GPUSampler;
 
     private vertexBuffer?: GPUBuffer;
     private vertexCapacityBytes = 0;
@@ -68,11 +67,6 @@ export class ScreenLayer {
                     visibility: SHADER_STAGES,
                     texture: { sampleType: "float", viewDimension: "2d" },
                 },
-                {
-                    binding: 1,
-                    visibility: SHADER_STAGES,
-                    sampler: { type: "filtering" },
-                },
             ],
         });
 
@@ -84,13 +78,6 @@ export class ScreenLayer {
         this.uniformBindGroup = device.createBindGroup({
             layout: uniformLayout,
             entries: [{ binding: 0, resource: { buffer: this.uniformBuffer, offset: 0, size: SCREEN_UNIFORM_BYTES } }],
-        });
-
-        this.sampler = device.createSampler({
-            addressModeU: "clamp-to-edge",
-            addressModeV: "clamp-to-edge",
-            magFilter: "nearest",
-            minFilter: "nearest",
         });
 
         this.pipeline = device.createRenderPipeline({
@@ -207,10 +194,7 @@ export class ScreenLayer {
             height,
             bindGroup: this.device.createBindGroup({
                 layout: this.textureLayout,
-                entries: [
-                    { binding: 0, resource: texture.createView() },
-                    { binding: 1, resource: this.sampler },
-                ],
+                entries: [{ binding: 0, resource: texture.createView() }],
             }),
         };
     }
@@ -242,8 +226,11 @@ export class ScreenLayer {
         }
         const data = this.vertexData;
         let i = this.vertexFloats;
-        const x1 = x + width;
-        const y1 = y + height;
+        // Corners on whole pixels, as the WebGL overlays' shaders do and TEXEL_AA_WGSL needs.
+        const x0 = Math.round(x);
+        const y0 = Math.round(y);
+        const x1 = Math.round(x + width);
+        const y1 = Math.round(y + height);
         // Two triangles, matching the cached quad vertex order used by the WebGL overlays.
         const push = (px: number, py: number, u: number, v: number): void => {
             data[i++] = px;
@@ -255,12 +242,12 @@ export class ScreenLayer {
             data[i++] = b;
             data[i++] = a;
         };
-        push(x, y, u0, v0);
-        push(x, y1, u0, v1);
+        push(x0, y0, u0, v0);
+        push(x0, y1, u0, v1);
         push(x1, y1, u1, v1);
-        push(x, y, u0, v0);
+        push(x0, y0, u0, v0);
         push(x1, y1, u1, v1);
-        push(x1, y, u1, v0);
+        push(x1, y0, u1, v0);
         this.vertexFloats = i;
         this.batches.push({ entry, first, clip });
     }

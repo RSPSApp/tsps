@@ -95,10 +95,34 @@ A collection log boss's **Combat Achievements** button (621:21) closes the log a
 
 Ghommal plays the transcript's "combat-achievement-rewards" variant while a tier waits. Its conditions are answered here: the lowest waiting tier, and whether the inventory has room.
 
+## Ghommal's hilts
+
+`plugins/items/GhommalsHilts.plugin.js` (#7976) handles Ghommal's hilts 1–6 and Ghommal's avernic defenders 5 and 6, plain and locked.
+
+- **Teleports.** Every hilt has Trollheim, and hilts 4–6 Mor Ul Rek too, in the inventory and worn (cache params 451 and 452). A defender has both worn, and behind Destinations: "Where would you like to go?" with "Trollheim." and "Mor Ul Rek." (rsprox 3284 and 819).
+- **Per day** (Wiki): Trollheim 3 on hilt 1, 5 on hilt 2, unlimited from hilt 3; Mor Ul Rek 3 on hilt 4, 5 on hilt 5, unlimited on hilt 6. The hilts share one count per destination, sent in `ca_teleport_count_trollheim` and `ca_teleport_count_morulrek` (three bits each, so they stop at 7). Unlimited teleports count too (rsprox 3284: 0 → 1 on landing). The count clears at 00:00 UTC; the agent's `advance_time` moves it with the clock.
+- **Lower tiers.** A hilt above the tier the points reach now teleports with that tier's allowance, and not at all where that tier has none (Wiki: Combat Achievements, "Higher-tiered versions of Ghommal's hilt can still be activated to teleport").
+- **Mor Ul Rek** lands at 2554,5130 in the inner city (RuneLite Shortest Path; the Wiki says south-east of the bank). `MorUiRek.plugin.js` decides who may go there; without access the hilt says "You need to have shown a fire cape to Tzhaar-Ket to use this teleport." (Wiki).
+- **The cast** (rsprox 3284 and 819): the tier's `combat_achievements_teleport_*` seq and spotanim with area sound 200 (delay 65, radius 10) on the click's tick; landing four ticks later with the reappear seq and spotanim; the animation reset the tick after. No busy varbit and no message. Female characters use the `woman_` seqs (rsprox 2606), defenders the `_avernic` ones. The seqs put the hilt or defender in hand themselves.
+- **Wielding** needs the item's tier: its rewards claimed and the points still reaching it, as the other tier perks check. "You need to have completed the Master tier of Combat Achievement rewards to use this item." (Wiki: hilt and defender 5).
+- **Combining.** Hilt 5 or 6 on an Avernic defender, or the locked one, makes the matching Ghommal's avernic defender under the same condition: "You need to have completed the Master tier of Combat Achievements to combine a Ghommal's hilt 5." (Wiki). Dismantle gives both back. The boxes' lines are the defender transcript's. Preset copies do neither.
+- **Barrows.** A worn hilt 2–6, or a defender, stops the Prayer drain while the Medium tier is held (Wiki: Medium's reward; see [barrows-prayer.md](barrows-prayer.md)).
+
+Ours, with no capture or Wiki line to go by:
+
+- The limited teleports' lines, "You have used 1 of your 3 Trollheim teleports for today." and "You have already used all 3 of your Trollheim teleports for today.", follow the diary teleports' (Ardougne cloak 2's is captured). The unlimited one sends none (captured).
+- Mor Ul Rek uses the `_red` spotanims. Trollheim's are the plain ones (rsprox 3284), and rsprox.net has the red ones only at tiers 4 and 6, tiers with Mor Ul Rek. No capture shows a Mor Ul Rek landing.
+- Trollheim lands on a free tile of 2898–2899, 3709–3710: the smallest square holding both captured landings (2898,3710 and 2898,3709) and Shortest Path's 2899,3710.
+- Hilt 6 and its defenders say "Grandmaster" where hilt 5 says "Master".
+- Hilts 1–4 need their tiers to wield too, by the Wiki's "rewards for the appropriate tiers are disabled and become unequippable until the new point requirement is met".
+- A teleport the current tier doesn't allow at all says the wield line of the first tier that has it.
+
+Not modelled: taking off or dropping a held hilt or defender once its tier is lost (Wiki: defender 6), and the defender breaking on a PvP death.
+
 ## Not modelled
 
 - **Tasks for content this server doesn't have,** and the per-boss mechanics no plugin reports yet (see above).
-- **The tier perks** (better clue chances, Slayer, GWD, cannon and Pest Control boosts, the hilts' teleports and the slayer helmet recolours). They belong to their own plugins.
+- **The other tier perks** (better clue chances, Slayer, GWD, cannon and Pest Control boosts and the slayer helmet recolours). They belong to their own plugins. The hilts are above.
 - **Replacing lost rewards** at Ghommal, and handing in an older hilt.
 - **The Combat Achievements settings** (`ca_failure_notifications_enabled` and the rest) and failure messages.
 

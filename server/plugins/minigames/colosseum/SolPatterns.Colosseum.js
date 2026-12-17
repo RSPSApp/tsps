@@ -4,13 +4,21 @@
  * The tiles Sol Heredit's attacks cover, inside the gladiators' barricade.
  *
  * Wiki ("Fortis Colosseum/Strategies", Sol Heredit):
- * - Spear 1: 5x6 (under him and the row in front) with two 4x1 lines towards the player.
- * - Spear 2: 5x5 under him with three 4x1 lines towards the player.
- * - Shield 1: 15x15 around him with a safe ring at 9x9; Shield 2's safe ring is at 11x11.
+ * - Spear 1: 5x6 (under him and the row in front) with two lines towards the player.
+ * - Spear 2: 5x5 under him with three lines towards the player.
+ * - Shield 1: a safe ring at 9x9; Shield 2's safe ring is at 11x11.
  * - The barricade keeps the fight inside the four pillars.
  * Offline_Scape: where each line starts for each direction, the 7x7 under him for Spear 2 at a
- * diagonal, and the barricade's corners (1817, 3099)-(1832, 3114). Its lines are 8 tiles; the
- * Wiki's 4 is used.
+ * diagonal, and the barricade's corners (1817, 3099)-(1832, 3114).
+ *
+ * Capture (R1, 23 shields and 30 spears of the 445-tick fight): the Wiki's 4-tile spear lines
+ * are wrong - each line runs 8 tiles, from the block to the barricade (the spear at t4930 has a
+ * 5x6 block and two 8-tile lines, 44 tiles). The shield covers the WHOLE arena, every row, not a
+ * 15x15 around him: 152-169 tiles per slam, and the only tiles never covered across all 23 are
+ * the arena's four corners (particle scatter). Its safe tiles are the ring at Chebyshev distance 4
+ * (shield 1) or 5 (shield 2) from his centre - the 9x9 and 11x11 rings the Wiki names - which the
+ * capture's missing tiles match exactly (t4950: the 32-tile ring at distance 4 around (1825,3109);
+ * t5275/t5353: the 40-tile ring at distance 5).
  */
 
 /** Where the fight happens: inside the barricade. */
@@ -18,8 +26,9 @@ const ARENA = { minX: 1818, maxX: 1831, minY: 3100, maxY: 3113 };
 /** The barricade's corners; its locs run along the edges between the pillars. */
 const BARRICADE = { minX: 1817, maxX: 1832, minY: 3099, maxY: 3114 };
 const SIZE = 5;
-const LINE = 4;
-const SHIELD_REACH = 7;
+const LINE = 8;
+/** Wide enough to cover the arena from any tile he can stand on (it is 14 wide). */
+const SHIELD_REACH = 14;
 const SHIELD_SAFE_RING = [4, 5];
 
 const DIRECTIONS = {
@@ -58,7 +67,10 @@ function directionTo(sol, player) {
   return Object.keys(DIRECTIONS).find((key) => DIRECTIONS[key][0] === dx && DIRECTIONS[key][1] === dy) ?? "NW";
 }
 
-/** Tiles by ring around a centre, as { x, y, ring }: the ring sets when its smoke shows. */
+/**
+ * Every tile of a filled square by ring around a centre, as { x, y, ring }: the ring sets when its
+ * smoke shows. (Hazards' `squareRing` is the perimeter walker, for the Solarflare orbs.)
+ */
 function square(centreX, centreY, radius, skipRing = -1) {
   const tiles = [];
   for (let dx = -radius; dx <= radius; dx++) {
@@ -101,7 +113,7 @@ function spear(sol, player, second) {
   return tiles;
 }
 
-/** Shield 1 or 2: everything within 7 tiles but the safe ring. */
+/** Shield 1 or 2: the whole arena but the safe ring (capture: ring 4 is 9x9, ring 5 is 11x11). */
 function shield(sol, second) {
   return square(sol.x + 2, sol.y + 2, SHIELD_REACH, SHIELD_SAFE_RING[second ? 1 : 0]);
 }

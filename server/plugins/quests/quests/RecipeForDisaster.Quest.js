@@ -37,6 +37,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   /** Rohak bakes for 21 ticks after the hand-over box is continued (ticks 1108-1129, 1555-1576). */
   const DWARF_BAKE_TICKS = 21;
   const DWARF_JUGGLE_TICKS = 11;
+  // Hot cakes being taken: a second click in the tick before one is removed does nothing.
+  const DWARF_CAKES_TAKEN = new WeakSet();
   const DWARF_SOBER_TIMERS = new WeakMap();
   /** A rescue's Aris line, held until its completion scroll closes. */
   const RESCUE_SCROLL_PENDING = new WeakMap();
@@ -2553,47 +2555,61 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   }
 
   /**
-   * Taking Rohak's hot cake (Wiki: Dwarven rock cake). Ice gloves or Smiths gloves (i) cool it as it is
-   * picked up (RFD-MountainDwarf ticks 1152-1153). Other gloves take it hot with a sizzle, and bare hands juggle it and
-   * drop it at the player's feet, burnt for 2 above 3 Hitpoints (rsprox 3250 ticks 6483-6484 and 7266-7278).
+   * Taking Rohak's hot cake (Wiki: Dwarven rock cake). On the pickup tick the player reaches down (human_pickupfloor,
+   * sound 1014). The cake is taken a tick later (rsprox 3250 ticks 6483-6484, 7266-7267, 7285-7286; RFD-MountainDwarf
+   * 1152-1153). Ice gloves or Smiths gloves (i) cool it, and other gloves take it hot with a sizzle. Bare hands juggle it
+   * for 11 ticks, held where they stand (a walk click at 7277 is ignored). Then they are burnt for 2 above 3 Hitpoints
+   * and drop it on that tile (7278).
    */
   function takeDwarfCake(event) {
     const { player, groundItem } = event;
     // The table or wherever a juggled cake was dropped (rsprox 3250 tick 7285 takes it from the floor).
     if (event.groundItemId !== ItemIdentifiers.DWARVEN_ROCK_CAKE) return;
-    const { Equipment } = api.core;
-    const hands = equipmentId(player, Equipment.HANDS_SLOT);
-    const sender = player.getPacketSender();
-    if (hands != null && hands >= 0) {
-      if (!hasSpace(player)) return;
-      event.handled = true;
-      const cools = hands === ItemIdentifiers.ICE_GLOVES || hands === ItemIdentifiers.SMITHS_GLOVES_I_;
-      api.core.ItemOnGroundManager.deregister(groundItem);
-      player.getInventory().adds(cools ? ItemIdentifiers.DWARVEN_ROCK_CAKE_2 : ItemIdentifiers.DWARVEN_ROCK_CAKE, 1);
-      sender.sendSound(1014, 1, 0); // 100_drop_rockcake
-      player.sendMessage(cools ? "Your ice gloves cool the hot rock cake as you pick it up."
-        : "Your gloves sizzle with the heat from the hot rock cake.");
-      sender.sendSound(1019, 1, 0); // 100_sizzle_gloves
-      return;
-    }
+    const hands = equipmentId(player, api.core.Equipment.HANDS_SLOT);
+    const gloved = hands != null && hands >= 0;
+    if (gloved && !hasSpace(player)) return;
     event.handled = true;
-    api.core.ItemOnGroundManager.deregister(groundItem);
-    sender.sendSound(1014, 1, 0);
-    const juggle = api.core.CacheDefinitions.getSeqId("hot_cake_juggle");
-    player.performAnimation(new api.core.Animation(juggle != null && juggle >= 0 ? juggle : 3399));
-    sender.sendSound(1016, 1, 0);
-    // 11 ticks of juggling (7267-7278), then the burn and the drop.
-    api.core.TaskManager.submit(new api.core.CountdownTask(player, DWARF_JUGGLE_TICKS, () => {
-      if (player.isRegistered?.() === false) return;
-      if ((player.getHitpointsAfterPendingDamage?.() ?? player.getHitpoints?.() ?? 0) > 3) {
-        player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(2, api.core.HitMask.RED)]);
+    if (DWARF_CAKES_TAKEN.has(groundItem)) return;
+    DWARF_CAKES_TAKEN.add(groundItem);
+    const sender = player.getPacketSender();
+    const reach = api.core.CacheDefinitions.getSeqId("human_pickupfloor");
+    player.performAnimation(new api.core.Animation(reach != null && reach >= 0 ? reach : 827));
+    sender.sendSound(1014, 1, 0); // 100_drop_rockcake
+    const juggleTile = player.getLocation();
+    const dropAt = new api.core.Location(juggleTile.getX(), juggleTile.getY(), juggleTile.getZ());
+    if (!gloved) {
+      // Held for the reach and the juggle: clicks are dropped and the player stays on the tile the cake falls to.
+      player.getCombat().holdFullStall(true);
+      player.delayFor(1 + DWARF_JUGGLE_TICKS);
+    }
+    api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => {
+      if (player.isRegistered?.() === false || groundItem.isPendingRemoval?.()) {
+        if (!gloved) player.getCombat().releaseFullStall();
+        return;
       }
-      player.sendMessage("Ow! Ow! That's hot!<br>You burn your hands on the hot rock cake then drop it.");
-      player.getPacketSender().sendSound(521, 1, 20); // human_hit
-      const at = player.getLocation();
-      api.core.ItemOnGroundManager.registerLocation(player, new api.core.Item(ItemIdentifiers.DWARVEN_ROCK_CAKE, 1),
-        new api.core.Location(at.getX(), at.getY(), at.getZ()), player.getPrivateArea(),
-        { goesGlobal: false, despawnDelay: DWARF_CAKE_DESPAWN });
+      api.core.ItemOnGroundManager.deregister(groundItem);
+      if (gloved) {
+        const cools = hands === ItemIdentifiers.ICE_GLOVES || hands === ItemIdentifiers.SMITHS_GLOVES_I_;
+        player.getInventory().adds(cools ? ItemIdentifiers.DWARVEN_ROCK_CAKE_2 : ItemIdentifiers.DWARVEN_ROCK_CAKE, 1);
+        player.sendMessage(cools ? "Your ice gloves cool the hot rock cake as you pick it up."
+          : "Your gloves sizzle with the heat from the hot rock cake.");
+        sender.sendSound(1019, 1, 0); // 100_sizzle_gloves
+        return;
+      }
+      const juggle = api.core.CacheDefinitions.getSeqId("hot_cake_juggle");
+      player.performAnimation(new api.core.Animation(juggle != null && juggle >= 0 ? juggle : 3399));
+      sender.sendSound(1016, 1, 0);
+      api.core.TaskManager.submit(new api.core.CountdownTask(player, DWARF_JUGGLE_TICKS, () => {
+        player.getCombat().releaseFullStall();
+        if (player.isRegistered?.() === false) return;
+        if ((player.getHitpointsAfterPendingDamage?.() ?? player.getHitpoints?.() ?? 0) > 3) {
+          player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(2, api.core.HitMask.RED)]);
+        }
+        player.sendMessage("Ow! Ow! That's hot!<br>You burn your hands on the hot rock cake then drop it.");
+        player.getPacketSender().sendSound(521, 1, 20); // human_hit
+        api.core.ItemOnGroundManager.registerLocation(player, new api.core.Item(ItemIdentifiers.DWARVEN_ROCK_CAKE, 1),
+          dropAt, player.getPrivateArea(), { goesGlobal: false, despawnDelay: DWARF_CAKE_DESPAWN });
+      }));
     }));
   }
 

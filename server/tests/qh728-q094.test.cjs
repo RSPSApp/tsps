@@ -527,24 +527,40 @@ test('Mountain Dwarf items follow RFD-MountainDwarf: golden ale, the ales, the t
     beers.after();
     assertLatestVarbit(p, 1890, 2, 'drunk Rohak at his table (tick 1015)');
 
-    // rsprox 3250 ticks 7266-7278: bare hands juggle the cake, then burn for 2 above 3 Hitpoints and drop it at the
-    // player's feet.
+    // rsprox 3250 ticks 7266-7278: the reach (827, sound 1014) on the pickup tick, the cake taken a tick later. Bare
+    // hands then juggle it for 11 ticks, held in place, and are burnt for 2 above 3 Hitpoints; it drops on the tile
+    // they juggled on.
     const take = h.groundPickup.find(handler => handler.name === 'takeDwarfCake');
     const tableCake = () => h.core.ItemOnGroundManager.registerLocation(p, new core.Item(core.ItemIdentifiers.DWARVEN_ROCK_CAKE, 1),
       new core.Location(2867, 9875, 0), null, { goesGlobal: false, despawnDelay: 50 });
     const pickup = (groundItem) => ({ player: p, groundItem, groundItemId: core.ItemIdentifiers.DWARVEN_ROCK_CAKE,
       location: { x: 2867, y: 9875, z: 0 }, handled: false });
-    const hits = [];
-    p.getCombat = () => ({ getHitQueue: () => ({ addPendingDamage: (list) => hits.push(...list) }) });
+    const hits = [], stalls = [], delays = [], anims = [];
+    p.getCombat = () => ({
+      getHitQueue: () => ({ addPendingDamage: (list) => hits.push(...list) }),
+      holdFullStall: (holds) => stalls.push(['hold', holds]),
+      releaseFullStall: () => stalls.push(['release']),
+    });
+    p.delayFor = (ticks) => delays.push(ticks);
+    p.performAnimation = (animation) => anims.push(animation.getId?.() ?? animation.id ?? animation);
     p.getHitpointsAfterPendingDamage = () => 10;
     p.setLocation(2866, 9875);
     const juggled = tableCake();
     const bare = pickup(juggled);
     take(bare);
     assert.equal(bare.handled, true);
-    assert.equal(juggled.isPendingRemoval(), true, 'off the table while juggled');
+    assert.deepEqual(anims, [827], 'human_pickupfloor on the pickup tick');
+    assert.ok(p.log.some(([method, id]) => method === 'sendSound' && id === 1014));
+    assert.equal(juggled.isPendingRemoval(), false, 'still on the table on the pickup tick');
+    assert.deepEqual([stalls, delays], [[['hold', true]], [12]], 'held for the reach and the juggle');
+    take(pickup(juggled));
+    assert.deepEqual(anims, [827], 'a second click while it is taken does nothing');
+    core.TaskManager.process();
+    assert.equal(juggled.isPendingRemoval(), true, 'off the table a tick later');
+    assert.deepEqual(anims, [827, 3399]);
     assert.ok(p.log.some(([method, id]) => method === 'sendSound' && id === 1016));
     assert.ok(!p.messages.some(text => text.startsWith('Ow! Ow!')));
+    p.setLocation(2858, 9870); // wherever the player is put, the cake falls where it was juggled
     const manager = h.core.ItemOnGroundManager, register = manager.registerLocation;
     const drops = [];
     manager.registerLocation = (...args) => { const made = register.apply(manager, args); drops.push([args, made]); return made; };
@@ -556,27 +572,34 @@ test('Mountain Dwarf items follow RFD-MountainDwarf: golden ale, the ales, the t
     assert.equal(drops.length, 1);
     const [[, dropItem, dropAt, , dropOptions], dropped] = drops[0];
     assert.deepEqual([dropItem.getId(), dropAt.getX(), dropAt.getY(), dropOptions.despawnDelay],
-      [core.ItemIdentifiers.DWARVEN_ROCK_CAKE, 2866, 9875, 50], 'dropped at the player\'s feet');
+      [core.ItemIdentifiers.DWARVEN_ROCK_CAKE, 2866, 9875, 50], 'dropped on the juggling tile');
     manager.deregister(dropped);
+    assert.deepEqual(stalls.at(-1), ['release']);
     assert.ok(p.messages.includes("Ow! Ow! That's hot!<br>You burn your hands on the hot rock cake then drop it."));
     assert.equal(hits.length, 1);
     assert.ok(p.log.some(([method, id, , delay]) => method === 'sendSound' && id === 521 && delay === 20));
     assert.equal(p.items.get(core.ItemIdentifiers.DWARVEN_ROCK_CAKE) ?? 0, 0);
 
-    // rsprox 3250 ticks 7285-7286: other gloves take the dropped cake from the floor, hot, with a sizzle.
+    // rsprox 3250 ticks 7285-7286: other gloves take the dropped cake from the floor a tick after the reach, hot,
+    // with a sizzle and no hold.
     p.equipment.set(core.Equipment.HANDS_SLOT, core.ItemIdentifiers.LEATHER_GLOVES);
+    stalls.length = 0;
     const sizzled = { ...pickup(tableCake()), location: { x: 2866, y: 9875, z: 0 } };
     take(sizzled);
     assert.equal(sizzled.handled, true);
+    assert.equal(p.items.get(core.ItemIdentifiers.DWARVEN_ROCK_CAKE) ?? 0, 0);
+    core.TaskManager.process();
     assert.equal(p.items.get(core.ItemIdentifiers.DWARVEN_ROCK_CAKE), 1);
     assert.ok(p.messages.includes('Your gloves sizzle with the heat from the hot rock cake.'));
+    assert.deepEqual(stalls, []);
     p.items.delete(core.ItemIdentifiers.DWARVEN_ROCK_CAKE);
 
-    // Tick 1152: ice gloves cool the table cake as it is taken.
+    // Ticks 1152-1153: ice gloves cool the table cake as it is taken.
     const floor = tableCake();
     p.equipment.set(core.Equipment.HANDS_SLOT, core.ItemIdentifiers.ICE_GLOVES);
     const gloved = pickup(floor);
     take(gloved);
+    core.TaskManager.process();
     assert.equal(gloved.handled, true);
     assert.equal(p.items.get(core.ItemIdentifiers.DWARVEN_ROCK_CAKE_2), 1);
     assert.ok(p.messages.includes('Your ice gloves cool the hot rock cake as you pick it up.'));

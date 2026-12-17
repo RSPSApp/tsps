@@ -155,6 +155,18 @@ async function finishTentDialogue(f) {
   }
   tickTent(f,5);
 }
+async function chooseForge(f, yes) {
+  for (let i=0;i<8;i++) {
+    if(core.MultiChatboxPrompt.getPending(f.p)){
+      await packet(f,{type:'dialogue_continue',widgetId:core.OptionDialogue.OPTIONS_WIDGET_ID,childIndex:yes?1:2});
+      await finishTentDialogue(f);
+      return;
+    }
+    const group=f.p.getPacketSender().getChatboxGroupId();
+    await packet(f,{type:'dialogue_continue',widgetId:(group<<16)|(group===229?4:[217,231].includes(group)?5:0),childIndex:-1});
+  }
+  assert.fail('anvil did not offer the crafting choice');
+}
 function watchVariants(t) {
   const seen=[];
   const emit=PM.emitCustomEvent;
@@ -192,7 +204,7 @@ test('permission rechecks supplies on continue and ignores other NPCs and quest 
   supplies(f);quest().setStage(f.p,30);e.after();assert.notEqual(f.p.getAttribute(PERMISSION),true);
   const unrelated={player:f.p,npcId:GUARD,text:PERMISSION_LINE,step:{npc:PERMISSION_LINE}};PM.emitCustomEvent('npc-dialogue:line',unrelated);assert.equal(unrelated.after,undefined);
 });
-test('the cache tent door walks both ways, the guard accepts plans, and the real anvil makes a tip',async t=>{
+test('the cache tent door walks both ways, the guard responds without taking the plans, and the real anvil makes a tip',async t=>{
   const seen=watchVariants(t), f=tentActor(t);supplies(f);await permissionConversation(f);assert.equal(f.p.getAttribute(PERMISSION),true);
   f.p.setLocation(new core.Location(3169,3045,0));const guard=tentNpc(f,GUARD,3170,3045);
   await packet(f,{type:'item_on_npc',targetIndex:guard.getIndex(),itemId:core.ItemIdentifiers.TECHNICAL_PLANS,slot:f.p.getInventory().getSlotForItemId(core.ItemIdentifiers.TECHNICAL_PLANS),widgetId:149<<16},2);
@@ -200,7 +212,7 @@ test('the cache tent door walks both ways, the guard accepts plans, and the real
   await packet(f,doorPacket(),5);assert.deepEqual(pos(f),[3169,3045]);await finishTentDialogue(f);assert.deepEqual(pos(f),[3169,3046]);assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);
   t.mock.method(Math,'random',()=>0);f.p.getSkillManager().setMaxLevels(core.Skill.SMITHING,99,false);f.p.getSkillManager().setCurrentLevels(core.Skill.SMITHING,99,false);
   await packet(f,{type:'item_on_object',objectId:2672,x:3171,y:3048,itemId:core.ItemIdentifiers.BRONZE_BAR,slot:f.p.getInventory().getSlotForItemId(core.ItemIdentifiers.BRONZE_BAR),widgetId:149<<16},20);
-  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.PROTOTYPE_DART_TIP),1);assert.equal(quest().getStage(f.p),13);
+  await chooseForge(f,true);assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.PROTOTYPE_DART_TIP),1);assert.equal(quest().getStage(f.p),13);
   f.p.setLocation(new core.Location(3169,3046,0));f.p.setAttribute(PERMISSION,false);quest().setStage(f.p,30);
   await packet(f,doorPacket(),5);assert.deepEqual(pos(f),[3169,3045],'exit always remains available');
 });
@@ -214,6 +226,23 @@ test('permission does not permit entry without plans or after completion; legacy
   await packet(f,doorPacket(),4);assert.deepEqual(pos(f),[3169,3045]);
   await finishTentDialogue(f);supplies(f);quest().setStage(f.p,30);await packet(f,doorPacket(),4);assert.deepEqual(pos(f),[3169,3045]);
   await finishTentDialogue(f);quest().setStage(f.p,13);f.p.setAttribute(PERMISSION,false);await packet(f,doorPacket(),5);assert.deepEqual(pos(f),[3169,3045]);await finishTentDialogue(f);assert.deepEqual(pos(f),[3169,3046]);
+});
+test('the curtain opens while crossing, closes again and allows a direct diagonal exit',async t=>{
+  const f=tentActor(t,12,3170,3046), changes=[], sounds=[];
+  const swap=core.ObjectManager.replaceInPlace;
+  t.mock.method(core.ObjectManager,'replaceInPlace',function(old,next){
+    if(old.getLocation().getX()===3169 && old.getLocation().getY()===3046) changes.push([old.getId(),next.getId()]);
+    return swap.call(this,old,next);
+  });
+  t.mock.method(f.p.getPacketSender(),'sendSoundEffect',id=>sounds.push(id));
+  const openId=core.CacheDefinitions.getLocId('bedabin_tentdoor_open');
+  await f.c.dispatch([doorPacket()]);
+  const visited=[];
+  for(let i=0;i<5;i++){tickTent(f);visited.push(pos(f));}
+  assert.deepEqual(changes,[[2700,openId],[openId,2700]], JSON.stringify({sounds,visited}));
+  assert.deepEqual(sounds,[59]);
+  assert.equal(visited.some(([x,y])=>x===3169&&y===3046),false);
+  assert.deepEqual(pos(f),[3169,3045]);
 });
 test('guard Talk-to uses shipped dialogue for active and completed quests',async t=>{
   const seen=watchVariants(t), f=tentActor(t,12,3170,3044),guard=tentNpc(f,GUARD,3170,3045);
@@ -240,11 +269,17 @@ test('remote, wrong-plane and movement-blocked tent uses never force a crossing'
   f.p.setLocation(new core.Location(3169,3045,0));f.p.getMovementQueue().setBlockMovement(true);PM.emitObjectInteraction(event());tickTent(f,5);assert.deepEqual(pos(f),[3169,3045]);assert.equal(f.p.getMovementQueue().isMovementBlocked(),true);
 });
 
-test('the anvil Use option also works with permission, but cannot make tips after completion',async t=>{
-  const f=tentActor(t,12,3171,3047);supplies(f);f.p.setAttribute(PERMISSION,true);t.mock.method(Math,'random',()=>0);
-  f.p.getSkillManager().setMaxLevels(core.Skill.SMITHING,99,false);f.p.getSkillManager().setCurrentLevels(core.Skill.SMITHING,99,false);
-  await packet(f,{type:'object_option',id:2672,x:3171,y:3048,clickType:1},3);assert.equal(quest().getStage(f.p),13);
-  supplies(f);quest().setStage(f.p,30);await packet(f,{type:'object_option',id:2672,x:3171,y:3048,clickType:1},3);assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.PROTOTYPE_DART_TIP),0);assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.BRONZE_BAR),1);
+test('anvil Use is informational and the plans open a cancellable crafting choice',async t=>{
+  const seen=watchVariants(t), f=tentActor(t,12,3171,3047), I=core.ItemIdentifiers;
+  supplies(f);f.p.setAttribute(PERMISSION,true);f.p.getSkillManager().setMaxLevels(core.Skill.SMITHING,99,false);f.p.getSkillManager().setCurrentLevels(core.Skill.SMITHING,99,false);
+  await packet(f,{type:'object_option',id:2672,x:3171,y:3048,clickType:1},3);
+  assert.ok(seen.includes('the-quest-for-tenti-s-using-the-experimental-anvil'));
+  assert.equal(f.p.getInventory().getAmount(I.PROTOTYPE_DART_TIP),0);
+  await finishTentDialogue(f);
+  await packet(f,{type:'item_on_object',objectId:2672,x:3171,y:3048,itemId:I.TECHNICAL_PLANS,slot:f.p.getInventory().getSlotForItemId(I.TECHNICAL_PLANS),widgetId:149<<16},3);
+  await chooseForge(f,false);
+  assert.equal(f.p.getInventory().getAmount(I.BRONZE_BAR),1);
+  assert.equal(f.p.getInventory().getAmount(I.PROTOTYPE_DART_TIP),0);
 });
 
 test('the male slave introduces himself even when the new player already has desert clothes',async t=>{

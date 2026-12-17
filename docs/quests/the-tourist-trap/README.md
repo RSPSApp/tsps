@@ -33,10 +33,11 @@ No native playthrough recorded; natural completion pending.
 
 - **fixed, automated checks only** Al Shabim's seven missing-material branches now distinguish
   all combinations of bronze bar, ten feathers and hammer. Finishing the plans conversation
-  records tent permission, with a fresh inventory check on continue. The Bedabin guard
-  accepts the plans, and the cache's Tent door at (3169,3046,0) walks across the tent wall
-  in both directions. Exit remains available without permission; anvil use requires permission during
-  the active quest. Bronze-bar-on-anvil and the anvil's Use option both make the tip.
+  records tent permission, with a fresh inventory check on continue. Showing the plans to the guard leaves them in the inventory and plays his usual response.
+  The tent curtain opens briefly for a crossing and then closes. A player standing diagonally inside
+  can leave in a single step. Exit remains available without permission; anvil use requires permission during
+  the active quest. Use gives instructions. Using the bronze bar or the plans on the anvil opens the crafting choice. Cancelling spends nothing.
+  The forge keeps the existing success roll and retains the bar on failure; the rate of a more costly failure is unknown.
   Source: [OSRS Wiki walkthrough](https://oldschool.runescape.wiki/w/The_Tourist_Trap),
   the imported transcript and active cache placements. Guard interactions and the tent door use the existing dialogue renderer.
   Entry rechecks the plans, permission and position at the final dialogue step.

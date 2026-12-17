@@ -173,8 +173,12 @@ module.exports = function registerTouristTrapQuest(api) {
   const BOOKCASE_OBJECT_ID = 2678;
   const CHEST_OBJECT_ID = 2677;
   const ANVIL_OBJECT_ID = 2672;
+  const ANVIL_USE = "the-quest-for-tenti-s-using-the-experimental-anvil";
+  const ANVIL_FORGE = "the-quest-for-tenti-s-using-bronze-bars-on-the-experimental-anvil";
+  const forgeResults = new WeakMap();
   const TENT_ENTER_VARIANT = "the-quest-for-tenti-s-walk-through-tent-door-after-getting-permission";
   const TENT_EXIT_VARIANT = "the-quest-for-tenti-s-walk-through-tent-door-to-leave-the-tent";
+  const CURTAIN_OPEN_SOUND = 59; // The cloth-door sound used by Doors.plugin.js.
   const TENT_DOOR_OBJECT_ID = ObjectIdentifiers.TENT_DOOR;
   // Active cache placement: south wall of the experimental-anvil tent.
   const TENT_DOOR_TILE = { x: 3169, y: 3046, z: 0 };
@@ -506,7 +510,12 @@ module.exports = function registerTouristTrapQuest(api) {
   }
 
   /** Answer the page's prose conditions. */
-  function answerCondition({ player, npcId, text, stepId }) {
+  function answerCondition({ player, npcId, text, stepId, playing }) {
+    if (playing?.variant === ANVIL_FORGE) {
+      if (stepId === "AEY0vt") return forgeResults.get(player) === true;
+      if (stepId === "OCIShc") return forgeResults.get(player) === false;
+      if (stepId === "Yi5pU7") return false;
+    }
     const known = IRENA_NPC_IDS.has(npcId) || ANA_NPC_IDS.has(npcId) || MALE_SLAVE_NPC_IDS.has(npcId)
       || ESCAPING_SLAVE_NPC_IDS.has(npcId)
       || MINE_GUARD_NPC_IDS.has(npcId)
@@ -562,6 +571,22 @@ module.exports = function registerTouristTrapQuest(api) {
 
   function handleAction(event) {
     const { player, npcId, stepId } = event;
+    if (event.playing?.variant === ANVIL_FORGE && event.kind === "message") {
+      if (stepId === "4C6v3n") {
+        if (!canForge(player)) {
+          forgeResults.delete(player);
+          event.handled = true;
+          event.end = true;
+          return;
+        }
+        forgeResults.set(player, succeeds(DART_TIP_CHANCE, skillLevel(player, Skill.SMITHING)));
+      } else if (stepId === "Zb3uu7") {
+        const success = forgeResults.get(player);
+        forgeResults.delete(player);
+        if (!success || !canForge(player) || !makeDartTip(player)) event.handled = true;
+      }
+      return;
+    }
     if (npcId === BEDABIN_GUARD_NPC_ID && event.kind === "message" && event.playing?.page === "The Tourist Trap"
       && ((event.playing.variant === TENT_ENTER_VARIANT && stepId === "kmKlpr")
         || (event.playing.variant === TENT_EXIT_VARIANT && stepId === "g5FDvo"))) {
@@ -882,6 +907,15 @@ module.exports = function registerTouristTrapQuest(api) {
       && !player.getMovementQueue().isMovementBlocked() && !ObstacleRunner.isBusy(player);
   }
 
+  function approachTentDoor(event) {
+    if (event.objectId !== TENT_DOOR_OBJECT_ID || event.clickType !== 1 || !atTentDoor(event.player)) return;
+    const loc = event.object.getLocation();
+    if (loc.getX() !== TENT_DOOR_TILE.x || loc.getY() !== TENT_DOOR_TILE.y || loc.getZ() !== TENT_DOOR_TILE.z) return;
+    const here = event.player.getLocation();
+    if (here.getY() === TENT_DOOR_TILE.y)
+      event.destination = { x: here.getX(), y: here.getY(), z: here.getZ() };
+  }
+
   function crossTentDoor(event, leaving) {
     const { player } = event;
     if (!atTentDoor(player) || (player.getLocation().getY() >= TENT_DOOR_TILE.y) !== leaving
@@ -889,9 +923,18 @@ module.exports = function registerTouristTrapQuest(api) {
       event.handled = true;
       return;
     }
-    const fromY = TENT_DOOR_TILE.y - (leaving ? 0 : 1);
     const toY = TENT_DOOR_TILE.y - (leaving ? 1 : 0);
-    ObstacleRunner.run({ player }, [{ walk: [[TENT_DOOR_TILE.x, fromY], [TENT_DOOR_TILE.x, toY]] }]);
+    const { CacheDefinitions, GameObject, MapObjects, ObjectManager, TaskManager, TimedObjectReplacementTask } = api.core;
+    const tile = new Location(TENT_DOOR_TILE.x, TENT_DOOR_TILE.y, TENT_DOOR_TILE.z);
+    const area = player.getPrivateArea?.() ?? null;
+    const openId = CacheDefinitions.getLocId("bedabin_tentdoor_open");
+    const closed = MapObjects.get(TENT_DOOR_OBJECT_ID, tile, area);
+    if (closed && Number.isInteger(openId)
+      && !ObjectManager.objectsAt(tile).some(obj => obj.getId() === openId && obj.getPrivateArea() === area)) {
+      const open = new GameObject(openId, tile, closed.getType(), closed.getFace(), area);
+      TaskManager.submit(new TimedObjectReplacementTask(closed, open, 2, true));
+    }
+    ObstacleRunner.run({ player }, [{ sound: CURTAIN_OPEN_SOUND }, { walk: [[TENT_DOOR_TILE.x, toY]] }]);
   }
 
   function walkThroughTent(event) {
@@ -909,39 +952,41 @@ module.exports = function registerTouristTrapQuest(api) {
   }
 
   function useAnvil(event) {
-    const { player, objectId } = event;
-    if (objectId !== ANVIL_OBJECT_ID) return false;
+    if (event.objectId !== ANVIL_OBJECT_ID) return false;
     event.handled = true;
-    if (stageOf(player) < STAGE_HAS_PLANS || stageOf(player) >= STAGE_COMPLETE) return;
+    startTranscript(api, event.player, AL_SHABIM_NPC_ID, "The Tourist Trap", ANVIL_USE);
+  }
+
+  function canForge(player) {
+    if (stageOf(player) < STAGE_HAS_PLANS || stageOf(player) >= STAGE_COMPLETE) return false;
     if (!hasTentPermission(player)) {
       player.sendMessage("You need Al Shabim's permission to use the experimental anvil.");
-      return;
+      return false;
     }
     if (held(player, PROTOTYPE_DART_ITEM_ID) || held(player, PROTOTYPE_DART_TIP_ITEM_ID)) {
       player.sendMessage("You have already made the prototype dart.");
-      return;
+      return false;
     }
     if (!held(player, TECHNICAL_PLANS_ITEM_ID) || !held(player, HAMMER_ITEM_ID)
       || !held(player, BRONZE_BAR_ITEM_ID, BRONZE_BARS_REQUIRED)) {
       player.sendMessage("You need the technical plans, a hammer and a bronze bar.");
-      return;
+      return false;
     }
     if (skillLevel(player, Skill.SMITHING) < 20) {
       player.sendMessage("You need a Smithing level of 20 to make the prototype dart tip.");
-      return;
+      return false;
     }
-    if (!succeeds(DART_TIP_CHANCE, skillLevel(player, Skill.SMITHING))) {
-      // Not recorded. The Wiki says the bar may be destroyed on a failure but gives no rate, so it is kept here.
-      player.sendMessage("You fail to forge the prototype dart tip.");
-      return;
-    }
+    return true;
+  }
+
+  function makeDartTip(player) {
     player.getInventory().deleteNumber(BRONZE_BAR_ITEM_ID, BRONZE_BARS_REQUIRED);
     if (!giveItem(player, PROTOTYPE_DART_TIP_ITEM_ID)) {
       player.getInventory().adds(BRONZE_BAR_ITEM_ID, BRONZE_BARS_REQUIRED);
-      return;
+      return false;
     }
-    player.sendMessage("You follow the plans carefully and forge a prototype dart tip.");
     advance(player, STAGE_DART_TIP);
+    return true;
   }
 
   function lookBarrel(event) {
@@ -1092,9 +1137,10 @@ module.exports = function registerTouristTrapQuest(api) {
 
   function handleItemOnObject(event) {
     const { player, objectId, itemId } = event;
-    if (objectId === ANVIL_OBJECT_ID && itemId === BRONZE_BAR_ITEM_ID) {
+    if (objectId === ANVIL_OBJECT_ID && (itemId === BRONZE_BAR_ITEM_ID || itemId === TECHNICAL_PLANS_ITEM_ID)) {
       event.handled = true;
-      useAnvil(event);
+      forgeResults.delete(player);
+      if (canForge(player)) startTranscript(api, player, AL_SHABIM_NPC_ID, "The Tourist Trap", ANVIL_FORGE);
       return;
     }
     if (itemId === ANA_IN_A_BARREL_ITEM_ID && CAMP_CART_OBJECT_IDS.has(objectId)
@@ -1215,6 +1261,7 @@ module.exports = function registerTouristTrapQuest(api) {
   api.onItemAction("Technical plans", { Read: readTechnicalPlans });
   api.onItemAction("Ana in a barrel", { Look: lookAtAna });
   api.onNpcInteraction("Bedabin Nomad Guard", { "Talk-to": showGuardDialogue });
+  api.onObjectRoute(approachTentDoor);
   api.onObjectInteraction("Tent door", { "Walk-through": walkThroughTent });
   api.onCustomEvent("npc-dialogue:line", handleShabimPermission);
   api.onNpcDialogueVariant(selectVariant);

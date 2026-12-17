@@ -175,6 +175,19 @@ function hook(h, event) {
   return event;
 }
 
+function confirmedForge(h,p) {
+  const before=h.transcripts.length;
+  const event={player:p,objectId:2672,itemId:core.ItemIdentifiers.BRONZE_BAR,handled:false};
+  h.itemOnObject.forEach(handler=>handler(event));
+  if(h.transcripts.length!==before){
+    const playing=h.transcripts.at(-1);
+    const msg={player:p,kind:'message',playing};
+    action(h,{...msg,stepId:'4C6v3n'});
+    action(h,{...msg,stepId:'Zb3uu7'});
+  }
+  return event;
+}
+
 function choice(h, event) {
   h.events['npc-dialogue:choice'].forEach(handler => handler(event));
   return event;
@@ -556,7 +569,7 @@ test('Al Shabim, Siad, the chest, the anvil and the feathers build the prototype
   p.items.set(K.BRONZE_BAR, 2);
   p.items.set(K.FEATHER, 10);
   authorizeAnvil(h, p);
-  const anvil = object(h, 'An experimental anvil', 'Use', { player: p, objectId: 2672, handled: false });
+  const anvil = confirmedForge(h,p);
   assert.equal(anvil.handled, true);
   assert.equal(p.items.get(K.BRONZE_BAR), 1, 'one bronze bar is spent (Wiki)');
   assert.equal(p.items.get(K.PROTOTYPE_DART_TIP), 1);
@@ -980,12 +993,12 @@ test('the dart tip and the dart can fail, and the dart gives 10 Fletching XP', (
   authorizeAnvil(h, p);
   let roll = 0.999;
   t.mock.method(Math, 'random', () => roll);
-  object(h, 'An experimental anvil', 'Use', { player: p, objectId: 2672, handled: false });
+  confirmedForge(h,p);
   assert.equal(p.items.get(K.PROTOTYPE_DART_TIP) ?? 0, 0, 'a failed smith makes no tip');
   assert.equal(p.items.get(K.BRONZE_BAR), 1, 'and keeps the bar');
   assert.equal(stage(h, p), 12);
   roll = 0;
-  object(h, 'An experimental anvil', 'Use', { player: p, objectId: 2672, handled: false });
+  confirmedForge(h,p);
   assert.equal(p.items.get(K.PROTOTYPE_DART_TIP), 1);
   assert.equal(p.items.get(K.BRONZE_BAR), 0);
 
@@ -1025,7 +1038,7 @@ test('the prototype dart hand-in keeps the technical plans the anvil needs', () 
     'the-quest-for-tenti-s-talking-to-al-shabim-while-holding-the-technical-plans',
     'the plans are still held, so the canonical plans dialogue stays reachable');
 
-  const anvil = object(h, 'An experimental anvil', 'Use', { player: p, objectId: 2672, handled: false });
+  const anvil = confirmedForge(h,p);
   assert.equal(anvil.handled, true);
   assert.equal(p.items.get(K.PROTOTYPE_DART_TIP), 1, 'the dart tip can be forged again');
 });
@@ -1042,12 +1055,12 @@ test('dart crafting enforces the actual Smithing and Fletching requirements with
   p.items.set(K.FEATHER, 10);
   authorizeAnvil(h, p);
   p.setSkillLevel(core.Skill.SMITHING, 19);
-  h.objectActions.get('An experimental anvil').Use({ player: p, objectId: 2672, handled: false });
+  confirmedForge(h,p);
   assert.equal(p.items.get(K.BRONZE_BAR), 3, 'low Smithing leaves the bars intact');
   assert.equal(stage(h, p), 12);
 
   p.setSkillLevel(core.Skill.SMITHING, 20);
-  h.objectActions.get('An experimental anvil').Use({ player: p, objectId: 2672, handled: false });
+  confirmedForge(h,p);
   assert.equal(p.items.get(K.PROTOTYPE_DART_TIP), 1);
   assert.equal(p.items.get(K.BRONZE_BAR), 2, 'one bar is used (Wiki)');
   p.items.set(K.FEATHER, 10);

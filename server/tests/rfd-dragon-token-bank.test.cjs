@@ -390,3 +390,65 @@ test("a locked diver cannot use another player's open pen state, and a full bag 
   assert.equal(full.p.getAttribute("recipe-for-disaster:pirate-rocks"),1, "the pocket is not the pack");
   assert.equal(full.p.getInventory().getFreeSlots(),0);
 });
+
+// Review of #8169, finding 4: every one of RFD-PiratePete's ten del/add pairs is 7 ticks apart (769->776 ... 1566->1573).
+test("a taken sea-bed rock comes back 7 ticks after it goes, as recorded", async t => {
+  const f = diver(t, [2949, 9509, 1]);
+  const sent = [];
+  let tick = 0;
+  const sender = f.p.getPacketSender();
+  const del = sender.deleteGroundItem, add = sender.createGroundItem;
+  const at = (item) => [item.getPosition().getX(), item.getPosition().getY()].join(",");
+  t.mock.method(sender, "deleteGroundItem", function (item) { sent.push(["del", at(item), tick]); return del.apply(this, arguments); });
+  t.mock.method(sender, "createGroundItem", function (item) { sent.push(["add", at(item), tick]); return add.apply(this, arguments); });
+  await f.c.dispatch([{ type: "ground_item_action", itemId: core.ItemIdentifiers.ROCK_7, x: 2948, y: 9508, option: "Take", optionIndex: 3 }]);
+  for (tick = 1; tick <= 16; tick++) core.World.process();
+  const gone = sent.find(([kind, tile]) => kind === "del" && tile === "2948,9508");
+  const back = sent.find(([kind, tile, when]) => kind === "add" && tile === "2948,9508" && when > (gone?.[2] ?? 0));
+  assert.ok(gone && back, JSON.stringify(sent));
+  assert.equal(back[2] - gone[2], 7, JSON.stringify(sent));
+});
+
+// Review of #8169, finding 1: the Wiki's "Remember to give them to Nung before surfacing, as they will disappear!"
+test("climbing the anchor with mudskipper hides loses them on the way up", async t => {
+  const f = diver(t, [2963, 9478, 1]);
+  f.p.setAttribute("recipe-for-disaster:pirate-stage", 50);
+  f.p.getInventory().add(new core.Item(core.ItemIdentifiers.MUDSKIPPER_HIDE, 3));
+  await councilSend(f, { type: "object_option", id: 12475, x: 2963, y: 9477, clickType: 1 }, 45);
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY(), f.p.getLocation().getZ()], [2669, 3162, 0]);
+  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.MUDSKIPPER_HIDE), 0);
+  assert.ok(f.messages.includes("The mudskipper hides slip away in the water. Nung wanted them before you surfaced."), JSON.stringify(f.messages));
+  assert.ok(f.messages.includes("You return to port."));
+});
+
+// Review of #8169, finding 2: out and straight back in through the pen door; the exit's kick-off must not run inside.
+test("a quick out-and-in at the pen door keeps the weapon and sends no kick-off", async t => {
+  const f = diver(t, [2975, 9513, 1]);
+  f.p.setAttribute("recipe-for-disaster:pirate-state", 2 | 8 | 32);
+  f.p.setAttribute("recipe-for-disaster:pirate-stage", 80);
+  f.p.setAttribute("recipe-for-disaster:pirate-rocks", 5);
+  f.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.BRONZE_SWORD, 1));
+  const door = { type: "object_option", id: 12468, x: 2975, y: 9514, clickType: 1 };
+  await councilSend(f, door);
+  assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-on-floor"), true);
+  await councilSend(f, door, 1);
+  await councilSend(f, door, 8);
+  assert.equal(f.p.getLocation().getY(), 9515);
+  assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-on-floor"), true);
+  assert.equal(f.p.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), core.ItemIdentifiers.BRONZE_SWORD);
+  assert.ok(!f.messages.includes("You kick off from the sea bed and begin swimming again."), JSON.stringify(f.messages));
+});
+
+// Review of #8169, finding 3 (inferred: no recording dies underwater): a death leaves the sea as a teleport does.
+test("dying in the crab pen loses the pocket rocks and the sea-bed flag", async t => {
+  const f = diver(t, [2975, 9516, 1]);
+  f.p.setAttribute("recipe-for-disaster:pirate-rocks", 5);
+  f.p.setAttribute("recipe-for-disaster:pirate-on-floor", true);
+  f.p.setHitpoints(0);
+  f.p.appendDeath();
+  for (let i = 0; i < 15; i++) core.World.process();
+  assert.equal(f.p.getLocation().getZ(), 0, "respawned");
+  assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-rocks"), 0);
+  assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-on-floor"), false);
+  assert.ok(f.messages.includes("You have lost all of the rocks you had collected."));
+});

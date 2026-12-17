@@ -281,10 +281,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     ["Well, Murphy used to bring in Giant Crabs occasionally. He hasn't had any of them in for a while though.", 128 | 256],
     ["That's easy, all you do is use a knife to slice the bread up into tiny, tiny chunks.", 512],
   ];
-  /** The sea bed's rocks: ground items taken into the pocket, back 7 ticks after each is taken (ticks 769-776). */
+  /**
+   * The sea bed's rocks: ground items taken into the pocket, back 7 ticks after each is taken (all ten of
+   * RFD-PiratePete's del/add pairs: 769-776, 786-793, ..., 1566-1573).
+   */
   const PIRATE_ROCK_TILES = [[2948, 9508], [2948, 9510], [2949, 9513], [2950, 9508], [2952, 9508], [2952, 9514],
     [2953, 9510], [2953, 9512], [2974, 9522], [2980, 9507], [2983, 9513], [2985, 9519], [2986, 9520]];
-  const PIRATE_ROCK_RESPAWN_TICKS = 6;
+  const PIRATE_ROCK_RESPAWN_TICKS = 7;
   const PIRATE_SWIM_PICKUP_ANIMATION = 3420; // human_real_swimming_pickup_floor
   const PIRATE_UNDERWATER_PICK_SOUND = 1006;
   const PIRATE_SWIM_TO_FLOOR_ANIMATION = 3416;
@@ -1377,7 +1380,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     player.setAttribute(PIRATE_ROCKS_ATTRIBUTE, count);
     syncPirateQuestVarbits(player);
   }
+  /** Each landing or kick-off; a delayed step from an earlier one does nothing (a quick out-and-in). */
+  const PIRATE_FLOOR_MOVES = new WeakMap();
   function setPirateFloor(player, onFloor) {
+    PIRATE_FLOOR_MOVES.set(player, (PIRATE_FLOOR_MOVES.get(player) ?? 0) + 1);
     player.setAttribute(PIRATE_FLOOR_ATTRIBUTE, onFloor);
     syncPirateQuestVarbits(player);
   }
@@ -1391,9 +1397,15 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       if (equipmentId(player, slot) > 0) EquipPacketListener.unequip(player, slot);
     }
   }
+  /** Whether the floor change `move` is still the player's latest one, and they are still under the sea. */
+  function pirateFloorMoveCurrent(player, move) {
+    return PIRATE_FLOOR_MOVES.get(player) === move && inZone(player, UNDERWATER_ZONE);
+  }
   function kickOff(player, message) {
     setPirateFloor(player, false);
+    const move = PIRATE_FLOOR_MOVES.get(player);
     PirateBoat.later(player, 3, () => {
+      if (!pirateFloorMoveCurrent(player, move)) return;
       player.sendMessage(message);
       player.performAnimation(new api.core.Animation(PIRATE_FLOOR_TO_SWIM_ANIMATION));
       swimUnequip(player);
@@ -1401,7 +1413,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   }
   function landOnFloor(player, ticks, messages) {
     setPirateFloor(player, true);
+    const move = PIRATE_FLOOR_MOVES.get(player);
     PirateBoat.later(player, ticks, () => {
+      if (!pirateFloorMoveCurrent(player, move)) return;
       for (const line of messages) player.sendMessage(line);
       player.performAnimation(new api.core.Animation(PIRATE_SWIM_TO_FLOOR_ANIMATION));
     });
@@ -1548,9 +1562,23 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         "Yes, I'm hungry!", () => request.eat(),
         "I think I'll leave it.", () => player.sendMessage("You leave the fishcake for now.")) })));
   }
-  /** Leaving the sea any other way (a teleport, tick 1590) loses the rocks. */
+  /**
+   * Hides only come from the sea bed, and the Wiki says they "will disappear" on surfacing (no recording
+   * surfaces with any). Main's line is kept for the message.
+   */
+  function loseSurfacedHides(player) {
+    const carried = player.getInventory().getAmount(ItemIdentifiers.MUDSKIPPER_HIDE);
+    if (carried <= 0) return;
+    player.getInventory().deleteNumber(ItemIdentifiers.MUDSKIPPER_HIDE, carried);
+    player.sendMessage("The mudskipper hides slip away in the water. Nung wanted them before you surfaced.");
+  }
+  /**
+   * Leaving the sea any other way (a teleport, tick 1590) loses the rocks. A death does too, and the hides go
+   * as they do on surfacing; no recording dies underwater, so that part is inferred.
+   */
   function checkLeftSea(player) {
     if (inZone(player, UNDERWATER_ZONE) || PirateBoat.get(player)) return;
+    loseSurfacedHides(player);
     if (pirateRocks(player) > 0) player.sendMessage("You have lost all of the rocks you had collected.");
     if (pirateRocks(player) > 0 || pirateOnFloor(player)) {
       player.setAttribute(PIRATE_ROCKS_ATTRIBUTE, 0);
@@ -1564,6 +1592,12 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   }
   function handlePirateTeleported({ player }) {
     if (player) PirateBoat.later(player, 1, () => checkLeftSea(player));
+  }
+  /** player:died comes before the respawn move, so the check waits a tick. */
+  function handlePirateDied({ player }) {
+    if (player && (inZone(player, UNDERWATER_ZONE) || pirateRocks(player) > 0 || pirateOnFloor(player))) {
+      PirateBoat.later(player, 1, () => checkLeftSea(player));
+    }
   }
 
   /**
@@ -1667,6 +1701,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       player.sendMessage("You have to drop all of your rocks to surface.");
       player.setAttribute(PIRATE_ROCKS_ATTRIBUTE, 0);
     }
+    loseSurfacedHides(player);
     setPirateFloor(player, false);
     PirateBoat.controls(player, true);
     player.performAnimation(new api.core.Animation(PIRATE_CLIMB_ANCHOR_ANIMATION));
@@ -5250,6 +5285,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onNpcDeath(handlePirateCrabDeath);
   api.onCustomEvent("food:confirm", confirmFishcakeEat);
+  api.onCustomEvent("player:died", handlePirateDied);
   api.onNpcDeath(handleJubblyDeath);
   api.onNpcDeath(handleAmikCombatDrop);
   api.onNpcDeath(handleBigSnakeDeath);

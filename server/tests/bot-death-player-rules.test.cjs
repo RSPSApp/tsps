@@ -60,7 +60,7 @@ function die(t, victim, killer, { skulled = false, protectItem = false } = {}) {
   const floor = [];
   const register = core.ItemOnGroundManager.registerLocation;
   const registerMock = t.mock.method(core.ItemOnGroundManager, "registerLocation", (owner, item, location, ...rest) => {
-    floor.push({ id: item.getId(), owner: owner === killer ? "killer" : owner === victim ? "victim" : owner ? "other" : "none" });
+    floor.push({ id: item.getId(), amount: item.getAmount(), owner: owner === killer ? "killer" : owner === victim ? "victim" : owner ? "other" : "none" });
     return register.call(core.ItemOnGroundManager, owner, item, location, ...rest);
   });
   const lost = [];
@@ -104,4 +104,27 @@ test("a bot killed in the Wilderness pays no blood money of its own", (t) => {
   const killer = actor(t);
   die(t, victim, killer, { skulled: true });
   assert.equal(killer.getInventory().getAmount(I.BLOOD_MONEY), 0);
+});
+
+test("an unprotected ornate maul pays 90% of the maul and handle only on eligible PvP deaths", (t) => {
+  const value = id => core.ItemDefinition.forId(id).getGrandExchangeValue();
+  const amount = Math.floor((value(I.GRANITE_MAUL) + value(I.ORNATE_MAUL_HANDLE)) * 0.9);
+  assert.ok(amount > 0);
+  for (const id of [I.GRANITE_MAUL_5, I.GRANITE_MAUL_7]) {
+    const outcome = (bot, killer, protectItem = false) => {
+      const victim = actor(t, { bot });
+      victim.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(id, 1));
+      return die(t, victim, killer, { skulled: true, protectItem });
+    };
+    for (const bot of [true, false]) {
+      const lost = outcome(bot, actor(t));
+      assert.deepEqual(lost.kept, []);
+      assert.deepEqual(lost.floor, [{ id: I.COINS, amount, owner: "killer" }]);
+    }
+    const protectedMaul = outcome(true, actor(t), true);
+    assert.deepEqual(protectedMaul.kept, [id]);
+    assert.deepEqual(protectedMaul.floor, []);
+    assert.deepEqual(outcome(true, actor(t, { bot: true })).floor, []);
+    assert.ok(!outcome(true, null).floor.some(drop => drop.id === I.COINS));
+  }
 });

@@ -17,7 +17,7 @@ Only the Mountain Dwarf rescue was played naturally with its reward; the goblin 
 
 ## Findings
 
-- **fixed** Sir Amik Varze's Wise Old Man briefing is accepted only after the canonical Strange beasts → The Evil Chicken lair warning. The unrelated generic-jobs option does not grant this quest milestone; cancellation leaves it available. Verified through imported transcript tests; no new whole-quest completion claim. [Wiki transcript](https://oldschool.runescape.wiki/w/Transcript:Recipe_for_Disaster/Freeing_Sir_Amik_Varze?oldid=15320992).
+- **fixed** Freeing Sir Amik Varze follows the live recording RFD-SirAmikVarze, played start to finish on `5ef4393f23` (see [the run below](#freeing-sir-amik-varze-parity--16-december-2026)). The Wise Old Man's lair warning (1919 = 1) used to need a flag that the chat box cleared before the first choice, so it never fired in play; the transcript page alone gates it now. [Wiki transcript](https://oldschool.runescape.wiki/w/Transcript:Recipe_for_Disaster/Freeing_Sir_Amik_Varze?oldid=15320992).
 
 - **fixed** The Pirate Pete subquest claimed every Murphy, so the copies on the Fishing Trawler at sea (5608-5610) lost their own dialogue and the crew could not bail out. Only the Port Khazard Murphy (5607) is claimed now; the at-sea Murphy plays his standard at-sea dialogue and his wreck action ends the voyage as sunk. [Transcript:Murphy](https://oldschool.runescape.wiki/w/Transcript:Murphy). Fixed in #3796.
 - **fixed** The opening feast and the dining dimension ([#3839](https://github.com/RSPSApp/tsps/issues/3839)): the Lumbridge kitchen door (`hundred_lumbridge_door`) now enters the same dimension as the large doors and the dimension's kitchen door (`elfdoor`) leads back to the kitchen; the feast camera frames each Wiki stage direction instead of staying on the hidden player; the frozen room shows the cache's time-bubble walls, doorway barriers (Pass-through leads out) and the rings on the Culinaromancer. No recording covers this cutscene, so the camera framing is ours.
@@ -73,6 +73,36 @@ Differences left as they are:
 - Journal lines for stages the recording does not show are authored (marked `// ours`).
 
 Tests: `qh728-q094`, `quest-helper-rfd`, `rock-cake`, `dialogue-handouts`, `dialogue-handouts-talk`, `barcrawl-drinks`.
+
+## Freeing Sir Amik Varze parity — 16 December 2026
+
+Played start to finish on `5ef4393f23` (agent, claude-opus-5-5, slot 9, headless MCP). The account had the Legends' Quest requirements, the opening feast seen and the other six rescues done. Checked against the live recording RFD-SirAmikVarze and the [Wiki transcript](https://oldschool.runescape.wiki/w/Transcript:Recipe_for_Disaster/Freeing_Sir_Amik_Varze?oldid=15320992).
+
+| Step | Varbits after (1910 / 1911 / 1912 / 1913 / 1919) | Matches the recording |
+| --- | --- | --- |
+| Inspect Sir Amik: Aris's briefing | 5 / 0 / 0 / 0 / 0 | yes, 1910 moves as "To protect this noble knight…" shows |
+| Inspect again | unchanged | yes, "Could you give me that recipe again, please?" / "Certainly, forgetful hero." and the full briefing |
+| Cook's recap | 10 | not reached in play (see below); unit test only |
+| Wise Old Man: Strange beasts, The Evil Chicken | 10 / 0 / 0 / 0 / 1 | yes, 1919 is 1 as "I would start in the lands of the fairies…" shows (tick 771) |
+| Raw chicken on the shrine | … / 2 | yes, into the lair (tick 1121) |
+| Kill the Evil Chicken: bones, raw chicken, feathers and the egg on the ground; take the egg | 10 / 0 / 0 / 1 / 2 | yes, 1913 on pickup (tick 1354) |
+| Kill a black dragon: bones, hide and the token on the ground; take the token | 10 / 0 / 1 / 1 / 2 | yes, 1912 on pickup (tick 1499) |
+| Milk + cream, cornflour (bucket back), vanilla, egg, ground dramen, cinnamon | 1911 1 → 5 | yes, messages and sounds as recorded |
+| Rub the token in the castle cellar | unchanged | yes, "doesn't seem to work here" |
+| Rub in the kitchen: fade, scene, K'klik's entrance, horse / xp / keep the token | unchanged | yes, rebuild 3 ticks in, first line 8 ticks in, back on the rub tile with the token |
+| Rub again: "Please flambe this creme brulee for me." | 1911 6 | yes, token gone and brulee supreme 7 ticks after the continue, home 6 ticks after the message |
+| Hand-in: subquest scroll, QP +1, Cooking and Hitpoints +4,000 | 20 / 0 / 1 / 1 / 2 | yes; 1852 and Aris's "one council member" line come after the scroll closes |
+| Relog | 20, Sir Amik gone | yes |
+
+Differences left as they are:
+- The Cook's recap can't be reached on main: the "talking to the cook for the first time" branch plays every time. The opening PR (#8155) answers that condition; until it lands, the run set 1910 = 10 by hand.
+- The Cook goes straight into "Can we talk about what happened in the dining room?"; the recording opens with his "Hello there…" menu first (opening scope).
+- K'klik's flambe sends no 0 hitsplats, and cinnamon's 1-tick delay is not copied.
+- The "again" briefing's two missing lines come from the generated transcript, which is not edited by hand (owed in osrsreboxed-db); the player hears them because the full briefing is replayed.
+- The lair portal (12260) and rope (12255) did not take the player out in play; the recording also left by teleport.
+- The no-gloves flambe branch is from the Wiki; the recording has gloves.
+
+Tests: `qh728-q094`, `quest-plugins`, `quest-helper-rfd`, `recipe-for-disaster-dragon-token`, `rfd-dragon-token-bank`, `npc-drops-dragon-token-gate`.
 
 ## Pirate Pete diving route — 10 December 2026
 

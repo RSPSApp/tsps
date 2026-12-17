@@ -51,7 +51,7 @@
     {"name": "Cooked chicken", "heal": 3},
     {"name": "Cooked chompy", "heal": 10, "message": "You eat the cooked chompy; it tastes kind of slimy.", "healMessage": null},
     {"name": "Cooked dashing kebbit", "heal": 13, "then": {"ticks": 7, "heal": 10, "runEnergy": 10}},
-    {"name": "Cooked fishcake", "heal": 11},
+    {"name": "Cooked fishcake", "heal": 11, "message": "You eat the fishcake."},
     {"name": "Cooked giant crab meat", "bites": 5, "heal": 2, "eatDelay": [2, 2, 2, 2, 2]},
     {"name": "Cooked graahk", "heal": 8, "then": {"ticks": 7, "heal": 6}},
     {"name": "Cooked jubbly", "heal": 15},

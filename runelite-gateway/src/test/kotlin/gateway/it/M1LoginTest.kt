@@ -2,7 +2,7 @@ package gateway.it
 
 import gateway.cache.DiskStore
 import gateway.headless.TestCache
-import net.rsprox.protocol.game.outgoing.model.info.playerinfo.PlayerInfo
+import net.rsprox.protocol.game.outgoing.model.info.playerinfo.PlayerInfoV2
 import net.rsprox.protocol.game.outgoing.model.interfaces.IfOpenTop
 import net.rsprox.protocol.game.outgoing.model.map.RebuildLoginV2
 import net.rsprox.protocol.game.outgoing.model.misc.client.ServerTickEnd
@@ -70,7 +70,7 @@ class M1LoginTest {
             assertEquals(tile.x ushr 3, rebuild.zoneX)
             assertEquals(tile.z ushr 3, rebuild.zoneZ)
             game.expect<IfOpenTop>()
-            game.expect<PlayerInfo>()
+            game.expect<PlayerInfoV2>()
             game.expect<ServerTickEnd>()
             // Ticks keep coming: tsps drives the gateway's clock.
             game.expect<ServerTickEnd>()

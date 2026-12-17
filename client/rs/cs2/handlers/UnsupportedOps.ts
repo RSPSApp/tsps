@@ -17,6 +17,8 @@ const SIGNATURES: Signature[] = [
     [1132, "cc_crmview_setservertargets", ["string", "int"], []],
     [1151, "cc_crmview_init_v2", ["string", "string", "string"], []],
     [1152, "cc_crmview_dismiss", [], ["boolean"]],
+    [1153, "cc_settexttruncate", ["boolean"], []],
+    [1154, "cc_gettexttruncated", [], ["boolean"]],
     [1434, "cc_crmview_setonupdated", ["clientscript", "argument_list"], []],
     [1610, "cc_getblendtrans", [], ["int"]],
     [1615, "cc_getarcstart", [], ["int"]],
@@ -27,6 +29,8 @@ const SIGNATURES: Signature[] = [
     [1708, "cc_crmview_getint", ["string"], ["int"]],
     [2124, "if_setblendtrans", ["int", "component"], []],
     [2125, "if_setblendmode", ["blendmode", "component"], []],
+    [2153, "if_settexttruncate", ["boolean", "component"], []],
+    [2154, "if_gettexttruncated", ["component"], ["boolean"]],
     [2624, "if_input_getfocus", ["component"], ["boolean"]],
     [3137, "setkeyinputmode_interface", ["boolean"], []],
     [3170, "notifications_sendlocal", ["string", "string", "int", "int"], ["int"]],
@@ -110,6 +114,9 @@ const SIGNATURES: Signature[] = [
     [7820, "hiscore_getmembercontributedxp_byname", ["string"], ["int"]],
     [7823, "hiscore_getmembername", ["int"], ["string"]],
     [7824, "hiscore_getmemberhiscores", ["int"], []],
+    [7472, "minimenu_swaps_add", ["string"], []],
+    [7473, "minimenu_swaps_del", ["string"], []],
+    [7474, "minimenu_swaps_clear", [], []],
 ];
 
 const ZERO_TYPES = new Set(["int", "boolean", "count"]);

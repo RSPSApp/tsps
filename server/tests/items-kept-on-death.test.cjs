@@ -45,7 +45,6 @@ const names = (items) => items.map((item) => item.getDefinition().getName());
 test('Bounty Hunter bots use normal death drops, including Protect Item', (t) => {
   const { PluginManager } = require('../dist/plugins/PluginManager');
   const { ItemOnGroundManager } = require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
-  const botLoot = require('../plugins/bots/runtime/DeathLoot.PlayerBots');
   const at = new Location(3446, 4005);
   const whip = new Item(I.ABYSSAL_WHIP, 1);
   const sword = new Item(I.RUNE_SCIMITAR, 1);
@@ -69,14 +68,8 @@ test('Bounty Hunter bots use normal death drops, including Protect Item', (t) =>
     PluginManager.emitPlayerDeathItemDrop = emitItemDrop;
     ItemOnGroundManager.registerLocation = register;
   });
-  botLoot.initBotDeathLootCoreAccess({
-    getWorld: () => ({}),
-    getItemOnGroundManager: () => ({ registerNonGlobals: () => assert.fail('BH must use core drops') }),
-  });
-  PluginManager.emitPlayerDeathItemDrop = (event) => {
-    botLoot.handleBotDeathItemDrop(event);
-    return event.handled;
-  };
+  // No bot handler: a bot's drop takes the player route (nothing marks it handled).
+  PluginManager.emitPlayerDeathItemDrop = (event) => event.handled;
   ItemOnGroundManager.registerLocation = (owner, item, position) => {
     assert.equal(owner, killer);
     assert.equal(position, at);
@@ -319,9 +312,9 @@ test('the death preview does not protect unkept untradeables that a PvM grave ta
     ...fakePlayer({ items }),
     setInterfaceId() {}, getInterfaceId: () => 4, getPacketSender: () => sender,
   };
-  for (const exception of ['ultimate', 'bot', 'config-disabled', 'plugin-disabled']) {
+  // A bot makes a grave like any player, so it is no exception.
+  for (const exception of ['ultimate', 'config-disabled', 'plugin-disabled']) {
     player.ironmanMode = exception === 'ultimate' ? 'ultimate' : null;
-    player.isPlayerBot = () => exception === 'bot';
     gravesEnabled = exception !== 'config-disabled';
     if (exception === 'plugin-disabled') custom.delete('gravestones:makes-grave');
     handlers.get((387 << 16) | 5)({ player });
@@ -488,7 +481,7 @@ test('the Volatile and Eldritch specials show their cache graphics', () => {
 test('kept items retain their per-item charges and infusion after death',()=>{
  const {PluginManager}=require('../dist/plugins/PluginManager'),{ItemOnGroundManager}=require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
  const sword=new Item(I.ARCLIGHT_INACTIVE_,1).setMetaValue('arclight',{charges:0,infusion:7200}),kept=[];
- let carried=[sword];const inventory={getItems:()=>carried,getValidItems:()=>carried,resetItems(){carried=[];return this;},refreshItems(){return this;},addItem:i=>{kept.push(i);return inventory;},adds:(id,n)=>{kept.push(new Item(id,n));return inventory;}};
+ let carried=[sword];const inventory={getItems:()=>carried,getValidItems:()=>carried,resetItems(){carried=[];return this;},refreshItems(){return this;},canTake:()=>true,addItem:i=>{kept.push(i);return inventory;},adds:(id,n)=>{kept.push(new Item(id,n));return inventory;}};
  const equipment={getItems:()=>[],getValidItems:()=>[],resetItems(){return this;},refreshItems(){return this;}};
  const player={...fakePlayer({items:carried}),getInventory:()=>inventory,getEquipment:()=>equipment,getCombat:()=>({getRecentDamagerEntries:()=>[],getKiller:()=>null}),resetAttributes(){},isPlayerBot:()=>false,
   getArea:()=>null,getAttribute:()=>undefined,setAttribute(){},sendMessage(){},getPacketSender:()=>({sendJingle(){return this;}})};

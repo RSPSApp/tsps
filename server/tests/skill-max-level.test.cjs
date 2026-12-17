@@ -78,7 +78,7 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
   });
   require("../plugins/skills/Hunter.plugin").register(api);
   for (const startup of startups) startup();
-  assert.equal(H.data.creatures.length, 27);
+  assert.equal(H.data.creatures.length, 29); // + The Birds and the Wasps' honey buzzards
   assert.equal(H.data.implings.length, 12);
   assert.equal(Houses.bases.size, 4);
   assert.ok(hooks.some(hook => hook[0] === "onNpcRoute"));
@@ -179,9 +179,10 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
       isVisible: () => visible, setVisible(v) { visible = v; }, isDyingFunction: () => false, getHitpoints: () => 1,
       getLocation: () => npcLocation, moveTo(p) { npcLocation = p; }, getSpawnPosition: () => trap.location.clone(),
       getMovementQueue: () => ({ reset() {}, isMovementBlocked: () => blocked, setBlockMovement(v) { blocked = v; } }),
-      getCombat: () => ({ getTarget: () => null, getAttacker: () => null, reset() {} }),
+      getCombat: () => ({ getTarget: () => null, getAttacker: () => null, reset() {} }), performAnimation() {},
     };
     p.moveTo(trap.location.clone().add(1, 0)); npcs = [npc]; advance(6);
+    assert.equal(trap.state, "luring", "the bird lands first"); advance(1);
     assert.equal(trap.state, "closing", "the trapping loc shows for two ticks");
     advance(2);
     assert.equal(trap.state, "caught"); assert.equal(visible, false);
@@ -348,7 +349,7 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
     assert.equal(Crabs.bases.size,20);assert.equal(Drift.bases.size,2);
 
     // Moths use their published distinct net/barehand curves; a net throw resolves on the click's tick.
-    q.levels.set(Skill.HUNTER,75);q.equipment.set(core.Equipment.WEAPON_SLOT,I.MAGIC_BUTTERFLY_NET);
+    q.levels.set(Skill.HUNTER,75);q.equipment.set(core.Equipment.WEAPON_SLOT,I.MAGIC_INSECT_NET);
     q.counts.set(I.BUTTERFLY_JAR,1);
     const moth=prey(core.NpcIdentifiers.MOONLIGHT_MOTH,q.getLocation());
     Math.random=()=>0.85;
@@ -367,7 +368,7 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
     iq.sendMessage=m=>said.push(m);iq.getPacketSender=()=>({...packets,sendSound:id=>sounds.push(id),sendTypedMessage:(type,m)=>said.push(type===core.ChatType.SPAM?`spam:${m}`:m)});
     iq.performAnimation=a=>grabs.push(a.getId());
     const puroTile=new core.Location(2567,4320,0),outsideTile=new core.Location(3000,3000,0);
-    iq.moveTo(puroTile);iq.equipment.set(core.Equipment.WEAPON_SLOT,I.BUTTERFLY_NET);iq.counts.set(I.IMPLING_JAR,2);
+    iq.moveTo(puroTile);iq.equipment.set(core.Equipment.WEAPON_SLOT,I.INSECT_NET);iq.counts.set(I.IMPLING_JAR,2);
     Math.random=()=>0;
     const baby=prey(N.BABY_IMPLING_2,puroTile.clone());
     Catching.catchNpc({player:iq,npc:baby,npcId:baby.getId()});
@@ -392,7 +393,7 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
     iq.equipment.clear();iq.counts.set(I.IMPLING_JAR,1);iq.levels.set(Skill.HUNTER,45);said.length=0;
     Catching.catchNpc({player:iq,npc:earth,npcId:earth.getId()});
     assert.deepEqual(said,["You need a Hunter level of at least 46 to catch this impling barehanded."]);
-    iq.equipment.set(core.Equipment.WEAPON_SLOT,I.BUTTERFLY_NET);iq.levels.set(Skill.HUNTER,35);said.length=0;
+    iq.equipment.set(core.Equipment.WEAPON_SLOT,I.INSECT_NET);iq.levels.set(Skill.HUNTER,35);said.length=0;
     Catching.catchNpc({player:iq,npc:earth,npcId:earth.getId()});
     assert.deepEqual(said,["You need a Hunter level of at least 36 to catch this impling."]);
     assert.equal(iq.counts.get(I.IMPLING_JAR),1,"a refused catch keeps the jar");
@@ -488,7 +489,7 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
     advance(15);q.moveTo(new core.Location(3100,3100));advance(1);
     assert.equal(Crabs.states(q)[crabId].value,1,"leaving resets caught traps as well as baited traps");
 
-    q.counts.clear();q.equipment.set(core.Equipment.WEAPON_SLOT,I.BUTTERFLY_NET);
+    q.counts.clear();q.equipment.set(core.Equipment.WEAPON_SLOT,I.INSECT_NET);
     const bat=prey(core.NpcIdentifiers.PSYKK_BAT,q.getLocation());
     Dungeon.catchBat({player:q,npc:bat,npcId:bat.getId()});q.levels.set(Skill.HUNTER,89);advance(2);
     assert.equal(q.counts.has(I.RAW_PSYKK_BAT_6_),false);

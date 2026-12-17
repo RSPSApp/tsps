@@ -1,8 +1,24 @@
 {
-  "$comment": "Leagues whose clue steps are limited to some areas, whatever the player has unlocked (keyed by league type). The areas are the league-areas.json keys that league:area-at answers with base: true.",
+  "$comment": "Leagues whose clue steps are limited to some areas, whatever the player has unlocked (keyed by league type). The areas are the league-areas.json keys that league:area-at answers with base: true. `sailing` lists the map squares no league character is given a step in.",
   "1": {
     "name": "Twisted League",
     "areas": ["kourend"],
     "source": "Wiki Twisted_League: 'All Treasure Trails clues obtained only have steps that can be completed within Kourend and Kebos'"
+  },
+  "sailing": {
+    "_comment": "Map squares whose clue steps are reached only by Sailing: no league has Sailing (leagues.json _sailingBlocked; Wiki Demonic_Pacts_League/Areas: 'Sailing is disabled in the Demonic Pacts League'), so a league character is never given them. They are open sea and islands the Wiki gives leagueRegion = No (raw pages retrieved 2026-12-16). Found by scripts/audit-league-clue-areas.cjs.",
+    "squares": [
+      [47, 46, "the Pandemonium (easy emote)"],
+      [49, 37, "Elder Torgan, The Great Conch (medium anagram)"],
+      [49, 38, "The Great Conch (medium coordinate)"],
+      [18, 43, "open sea (hard coordinate)"],
+      [36, 43, "Tear of the Soul (hard cryptic 'I sit on the beach...')"],
+      [32, 40, "Wintumber Island (elite emote)"],
+      [32, 49, "open sea (elite coordinate)"],
+      [30, 63, "Brittle Isle (master emote)"],
+      [32, 57, "Buccaneers' Haven (master hot/cold)"],
+      [33, 55, "Drumstick Isle (master hot/cold)"],
+      [50, 36, "The Great Conch (master hot/cold)"]
+    ]
   }
 }

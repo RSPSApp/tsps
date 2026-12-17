@@ -30,7 +30,14 @@ disintegrates." as spam (local 1000495 ticks 2216, 2325, 4476), not a game messa
 
 Moonlight mead sends "You drink the foul smelling brew." and "It tastes like something just died
 in your mouth." (spam, rsprox.net rec 365, rev 231) and leaves a beer glass. The mature mead's
-lines are not recorded, so it sends none.
+lines are not recorded; ours: it sends the young mead's, as the other mature brews keep their young
+brew's lines.
+
+Axeman's folly, Slayer's respite, their mature brews and Bandit's brew have no lines on the Wiki or
+in the rsprox.net index. Ours: they send the ale line Asgarnian ale and Chef's delight send, "You
+drink the ale. You feel slightly reinvigorated..." and "...and slightly dizzy too.", so none of them
+ends in "You have finished your potion.". Brewing's calquat kegs drink as their glass, with its lines
+on every pint ([Brewing](brewing.md#calquat-kegs)).
 
 ## Guthix rest
 

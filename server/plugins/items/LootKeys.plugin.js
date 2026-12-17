@@ -29,7 +29,13 @@ const serialiseItem = (item) => validItem({ id: item?.getId?.(), amount: item?.g
 const keyItems = (key) => (key?.getMetaValue?.(KEY_DATA)?.items ?? []).filter(validItem);
 const createKey = (items, index = 0) => new Item(KEY_IDS[Math.max(0, Math.min(MAX_KEYS - 1, index))], 1, { [KEY_DATA]: { items: items.map(serialiseItem).filter(Boolean) } });
 const reindexKey = (key, index) => new Item(KEY_IDS[Math.max(0, Math.min(MAX_KEYS - 1, index))], 1, key?.getMeta?.());
-const hasEnabledLootKeys = (player) => player?.getAttribute?.(ENABLED_ATTRIBUTE) === true;
+/** "loot-keys:disabled" { player, disabled }: a world mode may turn loot keys off (Raging Echoes and Demonic Pacts). */
+const lootKeysDisabled = (player) => {
+  const request = { player, disabled: false };
+  pluginApi?.emitCustomEvent("loot-keys:disabled", request);
+  return request.disabled === true;
+};
+const hasEnabledLootKeys = (player) => player?.getAttribute?.(ENABLED_ATTRIBUTE) === true && !lootKeysDisabled(player);
 // Legacy saves only wrote this boolean after buying keys (including disabling them).
 const hasUnlockedLootKeys = (player) => player?.getAttribute?.(UNLOCK_ATTRIBUTE) === true ||
   typeof player?.getAttribute?.(ENABLED_ATTRIBUTE) === "boolean";
@@ -74,7 +80,7 @@ function isEligibleKill(killer, victim) {
  * enabled"; past five, "some loot keys will be deleted".
  */
 function isPvpKill(killer, victim) {
-  if (!(killer && victim && killer !== victim && killer.isPlayer?.() && victim.isPlayer?.() && !killer.isPlayerBot?.())) return false;
+  if (!(killer && victim && killer !== victim && killer.isPlayer?.() && victim.isPlayer?.())) return false;
   if (Wilderness.isIn(killer) && Wilderness.isIn(victim)) return true;
   const request = { killer, victim, allowed: false };
   pluginApi?.emitCustomEvent("loot-keys:eligible-kill", request);

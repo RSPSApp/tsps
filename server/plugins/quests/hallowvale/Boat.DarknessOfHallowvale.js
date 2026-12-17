@@ -304,6 +304,8 @@ module.exports = function attachBoat(context) {
 
   /** Veliaf's lines: chathead 8277 and the chatneu anim by line count; the player's chatneu1/chatquiz1; the start. */
   function shapeLine(request) {
+    // `pages` lists every page that reaches Veliaf, his own of Myreque's Rest (15879) too.
+    if (request?.playing && request.playing.page !== PAGE) return;
     const variant = ownVariant(request?.pages);
     if (!variant || !request.player) return;
     const { step, player } = request;

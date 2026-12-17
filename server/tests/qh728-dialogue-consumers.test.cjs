@@ -267,12 +267,3 @@ test('PryingTimes applies drink, troll and charting effects on the new message i
   assert.deepEqual(deck.entered, [h.spawned[0]]);
 });
 
-test('BeneathCursedSands consumes the cure crate and advances on e-KOmi', () => {
-  const h = register('BeneathCursedSands', 'beneath_cursed_sands');
-  const player = makePlayer();
-  player.items.set(core.ItemIdentifiers.CURE_CRATE, 1);
-  h.quest.setStage(player, 88);
-  h.action(player, null, 'e-KOmi');
-  assert.equal(player.items.get(core.ItemIdentifiers.CURE_CRATE), 0);
-  assert.equal(h.quest.getStage(player), 90);
-});

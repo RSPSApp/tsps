@@ -144,12 +144,12 @@ test('the message of the week scroll takes the world config text', async () => {
   assert.deepEqual(h.packets.find(row => row[0] === 'text'), ['text', (378 << 16) | 6, 'Double XP this weekend!']);
 });
 
-test('new, mobile, bot and Wilderness logins keep the immediate gameframe, and players get the login line', async () => {
-  for (const options of [{ newAccount:true }, { mobile:true }, { bot:true }, { wilderness:true }]) {
+test('new, mobile and Wilderness logins keep the immediate gameframe, and players get the login line', async () => {
+  for (const options of [{ newAccount:true }, { mobile:true }, { wilderness:true }]) {
     const h = welcomeHarness(options);
     await Promise.resolve();
     assert.deepEqual(h.packets, []);
-    assert.deepEqual(h.messages, options.bot ? [] : ['Welcome to Old School RuneScape.'], JSON.stringify(options));
+    assert.deepEqual(h.messages, ['Welcome to Old School RuneScape.'], JSON.stringify(options));
   }
 });
 

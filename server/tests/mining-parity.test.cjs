@@ -204,6 +204,7 @@ function createPlayer({ pickaxe = ItemIds.RUNE_PICKAXE, level = 99, full = false
       adds: (id, amount) => added.push([id, amount]),
       getAddableAmount: (item) => item.getAmount(),
       add: (item) => added.push([item.getId(), item.getAmount()]),
+      addItem: (item) => added.push([item.getId(), item.getAmount()]),
       getItems: () => [],
     }),
     getEquipment: () => {
@@ -368,6 +369,28 @@ test("the first rock variant is mined out as rocks1", () => {
   } finally {
     restore();
     Math.random = originalRandom;
+  }
+});
+
+test("a yield modifier can preserve a rock once without duplicating experience", (t) => {
+  const h = harness({ emit(name, event) {
+    if (name === "mining:rock-preservation") event.preserve = true;
+    if (name === "skills:bonus-item") event.chance = 0.08;
+    if (name === "skills:action-experience") event.multiplier *= 1.1;
+  } });
+  const player = createPlayer();
+  t.mock.method(Math, "random", () => 0);
+  const { restore } = mineRock(h, player, "Iron rocks", loc("ironrock2"));
+  try {
+    h.tick(2);
+    assert.deepEqual(player.added, [[ItemIds.IRON_ORE, 1], [ItemIds.IRON_ORE, 1]]);
+    assert.equal(h.registered.length, 0);
+    assert.deepEqual(player.xp, [[core.Skill.MINING, 35 * 1.10]]);
+    h.tick(3);
+    assert.equal(h.registered.length, 1);
+    assert.equal(player.xp.length, 2);
+  } finally {
+    restore();
   }
 });
 
@@ -821,7 +844,7 @@ test("each rock rolls the Wiki skilling success chart", () => {
   };
   // Wiki pages without the pre-roll template: gem rocks, sunstone, Daeyalt, and the Weiss salt mine's rocks (no gem
   // in rsprox recording 1634's 29 rolls either).
-  const noGems = new Set(["Gem rocks", "Sunstone rocks", "Daeyalt rocks",
+  const noGems = new Set(["Gem rocks", "Sunstone rocks", "Sunstone monolith", "Daeyalt rocks",
     "Te salt rocks", "Efh salt rocks", "Urt salt rocks", "Basalt rocks"]);
   for (const rock of Mining.ROCKS.filter((entry) => !entry.cascade)) {
     if (charts[rock.objectName]) assert.deepEqual(rock.chance, charts[rock.objectName], rock.objectName);
@@ -843,6 +866,87 @@ test("each rock rolls the Wiki skilling success chart", () => {
       restore();
     }
   }
+});
+
+test("sunstone monolith: 53 Mining, 15 XP, pickaxe-speed rolls with an estimated chart, never depletes, no momentum, enhancers apply", () => {
+  const rock = Mining.ROCKS.find((entry) => entry.objectName === "Sunstone monolith");
+  assert.deepEqual([rock.level, rock.xp, rock.oreId, rock.petBase, rock.chance, rock.infinite, rock.momentum, rock.enhancers],
+    [53, 15, core.ItemIdentifiers.SUNSTONE, 741600, [20, 70], true, false, true]);
+  assert.equal(rock.fixedRollTicks, undefined, "the pickaxe sets the roll interval");
+  assert.equal(rock.swingMessage, "You swing your pick at the monolith.");
+  assert.deepEqual(rock.objectIds, [core.ObjectIdentifiers.SUNSTONE_MONOLITH]);
+
+  const successes = [];
+  const h = harness({ emit: (key, event) => { if (key === "mining:success") successes.push(event); } });
+  const player = createPlayer({ pickaxe: ItemIds.RUNE_PICKAXE, level: 86 });
+  // Recording 1002257: one success in four rolls at level 86 (25% here), at the rune pickaxe's 3-tick interval.
+  withRandom([face(200), face(200), face(200), face(0)], () => {
+    const { restore } = mineRock(h, player, "Sunstone monolith", core.ObjectIdentifiers.SUNSTONE_MONOLITH);
+    try {
+      h.tick(1);
+      assert.deepEqual(player.spam, ["You swing your pick at the monolith."], "the recorded monolith swing line");
+      h.tick(9);
+      assert.deepEqual(player.added, [], "the first three rolls miss");
+      h.tick(1);
+      assert.deepEqual(player.added, [[core.ItemIdentifiers.SUNSTONE, 1]], "the fourth roll, eleven ticks in, succeeds");
+      assert.deepEqual(player.xp.at(-1), [core.Skill.MINING, 15]);
+      assert.equal(player.messages.at(-1), "You manage to mine some sunstone.");
+      assert.ok(player.packets.sounds.includes(MINING_SUCCESS_SOUND));
+      assert.deepEqual(h.registered, [], "the monolith never depletes");
+      assert.equal(successes.at(-1).momentum, false, "the monolith does not start momentum");
+      h.tick(2);
+      assert.equal(player.added.length, 1, "the next roll waits the rune pickaxe's interval");
+      h.tick(1);
+      assert.deepEqual(player.added, [[core.ItemIdentifiers.SUNSTONE, 1], [core.ItemIdentifiers.SUNSTONE, 1]],
+        "the next roll is three ticks later");
+      assert.equal(Mining.isMiningActive(player), true);
+    } finally {
+      restore();
+    }
+  });
+
+  // Better pickaxes roll sooner: at level 53 with every roll hitting, bronze rolls at ticks 2 and 10,
+  // rune at 2, 5, 8 and 11.
+  const countBy = (pickaxe) => {
+    const hh = harness();
+    const miner = createPlayer({ pickaxe, level: 53 });
+    return withRandom(0, () => {
+      const { restore } = mineRock(hh, miner, "Sunstone monolith", core.ObjectIdentifiers.SUNSTONE_MONOLITH);
+      try {
+        hh.tick(11);
+        return miner.added.reduce((sum, [, amount]) => sum + amount, 0);
+      } finally {
+        restore();
+      }
+    });
+  };
+  assert.deepEqual([countBy(ItemIds.BRONZE_PICKAXE), countBy(ItemIds.RUNE_PICKAXE)], [2, 4]);
+
+  const enhanced = harness({ emit: (key, request) => { if (key === "mining:extra-ore") request.bonuses.push({ message: "extra" }); } });
+  const miner = createPlayer({ level: 53 });
+  withRandom(0, () => {
+    const { restore } = mineRock(enhanced, miner, "Sunstone monolith", core.ObjectIdentifiers.SUNSTONE_MONOLITH);
+    try {
+      enhanced.tick(2);
+      assert.equal(miner.added.reduce((sum, [, amount]) => sum + amount, 0), 2, "an enhancer adds a sunstone");
+      assert.deepEqual(miner.xp.map(([, amount]) => amount), [15, 15]);
+    } finally {
+      restore();
+    }
+  });
+
+  const low = harness();
+  const tooLow = createPlayer({ level: 52 });
+  withRandom(0, () => {
+    const { restore } = mineRock(low, tooLow, "Sunstone monolith", core.ObjectIdentifiers.SUNSTONE_MONOLITH);
+    try {
+      low.tick(11);
+      assert.deepEqual(tooLow.added, []);
+      assert.ok(tooLow.dialogues.some((chain) => String(chain.getDialogues().get(0)?.getText?.()).includes("Mining level of 53")));
+    } finally {
+      restore();
+    }
+  });
 });
 
 test("the pickaxe sets only how often the game rolls: a bronze pickaxe at 99 mines iron on the first roll", () => {
@@ -1859,17 +1963,17 @@ test("Cam Torum's water still finds a rock that is mined out when the mine is fi
 test("every loc named for mining in the cache has a handler (this plugin, or the content that owns it)", () => {
   // Rocks other plugins mine, by name: quests, minigames, bosses, stars, Motherlode.
   const elsewhere = new Set([
-    "Ascension rocks", "Blockage", "Blocked Crevice", "Boulder", "Cave entrance", "Cave exit", "Corrupt Deposit",
+    "Amalgamation", "Ascension rocks", "Blockage", "Blocked Crevice", "Boulder", "Cave entrance", "Cave exit", "Corrupt Deposit",
     "Crashed Star", "Crystal Deposit", "Guardian parts", "Guardian remains", "Huge guardian remains",
     "Large guardian remains", "Magical rocks", "Ore vein", "Rock Formation (Glowing)", "Rock Formation", "Rock",
     "Rockfall", "Rocks", "Rockslide", "Rubble", "Salt Deposit", "Stalagmite", "Stalagmites", "Wall",
     // Quest locs handled by id.
-    "Structural pillar", "Rock of Dalgroth", "Rock slide", "Sunstone monolith",
+    "Structural pillar", "Rock of Dalgroth", "Rock slide",
   ]);
   // Not mineable yet (docs/mining.md, Not done): each needs its own area or mechanic.
   const notYet = new Set([
     "Limestone rock", "Pile of rock", "Pile of Rock", "Rubium deposit", "Infernal shale deposit",
-    "Daeyalt Essence", "Gem Rock", "Easter egg rock", "Amalgamation", "Ancient essence crystals",
+    "Daeyalt Essence", "Gem Rock", "Easter egg rock", "Ancient essence crystals",
     "Adamant ore vein", "Clay ore vein", "Coal ore vein", "Copper ore vein", "Iron ore vein", "Mithril ore vein",
     "Tin ore vein", "Depleted vein", "Gold vein", "Giant Boulder", "Large Boulder",
     "Medium Boulder", "Small Boulder", "Blocked volcanic chamber", "Volcanic sulphur", "Fallen guardian",

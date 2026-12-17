@@ -20,12 +20,14 @@ export class Direction {
     public y: number;
     public opposite: number;
     public diagonal: boolean;
+    public readonly clientAngle: number;
 
     constructor(id: number, x: number, y: number, opposite: number) {
         this.id = id;
         this.x = x;
         this.y = y;
         this.opposite = opposite;
+        this.clientAngle = Direction.angleFromDeltas(x, y);
         const key = Object.keys(Direction)[id];
         this.diagonal = key ? key.includes('_') : false;
     }
@@ -66,6 +68,11 @@ export class Direction {
 
     public static random(): Direction {
         return this.valueOf(Misc.randomInclusive(0, 7));
+    }
+
+    /** OSRS actor rotation for a vector pointing from the actor toward its destination. */
+    public static angleFromDeltas(dx: number, dy: number): number {
+        return dx === 0 && dy === 0 ? 0 : (Math.atan2(-dx, -dy) * (1024 / Math.PI)) & 2047;
     }
 
     public static fromDeltas(dx: number, dy: number): Direction {

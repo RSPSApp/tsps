@@ -8,10 +8,8 @@
  * interface's only text is soul_wars_stats:scroll_text, which no cache script fills, so the
  * server writes it. The reader's lines are the game's own lifetime counters (Stats.SoulWars.js:
  * soul_wars_total_games / _wins / _kills / _deaths; a game counts for the player on entry).
- * The world's are counted per game and added when it ends, saved once then: a game counts when
- * each side started with a real (non-bot) player, with its enemy players killed
- * (Death.SoulWars.js; a bot killing a bot is not counted) and its Avatars killed
- * (Avatars.SoulWars.js). They are kept in data/saves/soul-wars-scoreboard.json.
+ * The world's are counted per game and added when it ends, saved once then: every game, with
+ * its enemy players killed (Death.SoulWars.js) and its Avatars killed (Avatars.SoulWars.js). They are kept in data/saves/soul-wars-scoreboard.json.
  */
 
 const fs = require("node:fs");
@@ -54,18 +52,16 @@ function save() {
 /** Per game: the kills and Avatar kills it has seen, and whether it counts for the world. */
 const tallies = new WeakMap();
 
-const real = (player) => player?.isPlayerBot?.() !== true;
-
-/** A game began: it counts for the world when each side starts with a real (non-bot) player. */
+/** A game began: it counts for the world when each side starts with a player. */
 function gameStarted(game) {
-  const realOn = (team) => [...(game.members?.[team] ?? [])].some(real);
-  tallies.set(game, { counts: realOn("blue") && realOn("red"), playersKilled: 0, avatarsKilled: 0 });
+  const on = (team) => [...(game.members?.[team] ?? [])].length > 0;
+  tallies.set(game, { counts: on("blue") && on("red"), playersKilled: 0, avatarsKilled: 0 });
 }
 
-/** `killer` killed `victim`, an enemy, in `game` (Death.SoulWars.js). Bots killing bots don't count. */
+/** `killer` killed `victim`, an enemy, in `game` (Death.SoulWars.js). */
 function playerKilled(game, killer, victim) {
   const tally = tallies.get(game);
-  if (tally && (real(killer) || real(victim))) tally.playersKilled++;
+  if (tally) tally.playersKilled++;
 }
 
 /** An Avatar killed in `game` (Avatars.SoulWars.js). */

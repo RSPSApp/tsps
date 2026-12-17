@@ -63,7 +63,6 @@ All entrances are one-way. The trapdoors (31557) have no options.
   - the crevice warning's "Don't ask me this again" toggle (720:20), which toggles varbit 6506.
 - **Spam filter:** the enter and exit messages are spam-filter messages in OSRS. The server has no filtered message type yet, so they go out as game messages.
 - **Follow-ups:**
-  - singles-plus combat (the caves act as singles);
   - revenant combat and drops, the Revenant maledictus, and the Bracelet of ethereum (captured: melee when adjacent, Magic projectile 1415, the self-heal graphic 1221, the Maledictus' area attacks);
   - the 2-tick teleport delay in combat;
   - the Wilderness Slayer Cave, which isn't PvP yet either.

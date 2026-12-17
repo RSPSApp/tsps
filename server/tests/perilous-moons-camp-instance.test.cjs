@@ -29,7 +29,7 @@ const SUPPLIES = 28968; // pmoon_camp_supplies (item)
 const RAW_BREAM = 29216; // bream_fish_raw: a Neypotzli resource that fizzles outside it
 const CAMPS_ATTRIBUTE = "perilous-moons:camps";
 const O = { TELEBOX: 51375, TELEBOX_3X3: 51377, DIAGONAL: 51376, CAMP_SPOT: 50858, RANGE_NOT_BUILT: 53007, RANGE: 51362, STOOL: 42092, CRATE: 51371, BARREL: 52425, BARRIER: 51364 };
-const ITEMS = { KNIFE: 946, ROPE: 954, BIG_NET: 305, BUTTERFLY_NET: 10010, PESTLE: 233, VIAL: 227, GRUB: 29078, INFUSED_WATER: 28966, INFUSED_EARTH: 28967, ESSENCE: 29087 };
+const ITEMS = { KNIFE: 946, ROPE: 954, BIG_NET: 305, INSECT_NET: 10010, PESTLE: 233, VIAL: 227, GRUB: 29078, INFUSED_WATER: 28966, INFUSED_EARTH: 28967, ESSENCE: 29087 };
 const SAPLING = 51365;
 const TEA = "You drink some tea from the newly built camp and find yourself feeling energised!";
 let core;
@@ -466,7 +466,7 @@ test("the Fishing and Hunting crates give what rec 1693 took (knife and big net;
   await click(f, O.CRATE, CRATE_AT, CRATE_STAND, 6, 2);
   assert.deepEqual([amount(f, ITEMS.KNIFE), amount(f, ITEMS.BIG_NET)], [1, 1]);
   await click(f, O.CRATE, CRATE_AT, CRATE_STAND, 6, 3);
-  assert.deepEqual([amount(f, ITEMS.ROPE), amount(f, ITEMS.BUTTERFLY_NET)], [1, 1]);
+  assert.deepEqual([amount(f, ITEMS.ROPE), amount(f, ITEMS.INSECT_NET)], [1, 1]);
   assert.equal(amount(f, ITEMS.KNIFE), 1, "the hunting kit has no knife");
 });
 

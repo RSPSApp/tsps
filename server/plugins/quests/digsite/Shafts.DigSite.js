@@ -121,7 +121,6 @@ function finishQuest(player) {
   // (varp 135 after the quest, RSProx 232/03231).
   for (const attribute of [S.WEST_ROPE_ATTRIBUTE, S.EAST_ROPE_ATTRIBUTE]) player.setAttribute(attribute, false);
   S.shared.quest.complete(player);
-  S.syncVarbits(player);
 }
 
 /** The blast: the player runs for the entrance, and comes round in the opened temple. */

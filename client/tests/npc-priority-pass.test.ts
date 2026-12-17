@@ -46,7 +46,7 @@ test("translucent graphics of several priorities are painted lowest priority fir
     const buffer = new SceneBuffer(textureLoader, new Map(), model.verticesCount + 16, true);
     buffer.addModel(model, faces, undefined, true, new Uint16Array(model.verticesCount));
     const vertices = new Uint8Array(buffer.vertexBuf.byteArray());
-    const indices = new Int32Array(buffer.indices);
+    const indices = buffer.indices.slice();
     const facePriorities = Uint8Array.from(faces, (face) => face.renderLayer ?? face.priority);
     // Looking straight down -Z, so a more negative Z is farther.
     const view = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];

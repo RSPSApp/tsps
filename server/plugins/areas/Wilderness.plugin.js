@@ -29,7 +29,13 @@ function tileFactsOf(player) {
   if (cached && location && cached.x === location.x && cached.y === location.y && cached.z === location.z) {
     return cached;
   }
-  const tile = Location.readTile(location);
+  const facts = factsOfTile(Location.readTile(location));
+  if (facts) tileFacts.set(player, facts);
+  return facts;
+}
+
+/** The Wilderness facts of a tile, from the map alone (what a client works out from the minimap and the map). */
+function factsOfTile(tile) {
   if (!tile) {
     return null;
   }
@@ -49,8 +55,13 @@ function tileFactsOf(player) {
     pvpOverlay: needsPvpOverlay(tile),
     level: Wilderness.levelAt(tile.x, tile.y),
   };
-  tileFacts.set(player, facts);
   return facts;
+}
+
+/** The Wilderness level at a tile as the attack rule counts it: 0 on safe ground and outside the Wilderness. */
+function wildernessLevelOfTile(location) {
+  const facts = factsOfTile(Location.readTile(location));
+  return !facts || facts.safe ? 0 : facts.inWilderness ? facts.level : 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -153,8 +164,11 @@ function wildernessLevelOf(player) {
  * levelled tile keeps its +15 bonus and each unlevelled tile uses the configured range.
  */
 function wildernessAttackRange(attacker, target) {
-  const attackerLevel = wildernessLevelOf(attacker);
-  const targetLevel = wildernessLevelOf(target);
+  return attackRangeFor(wildernessLevelOf(attacker), wildernessLevelOf(target));
+}
+
+/** The range rule on plain numbers (each side's Wilderness level), so a client can apply it to what it sees. */
+function attackRangeFor(attackerLevel, targetLevel) {
   if (hasGlobalWorldTag("pvp")) {
     const attackerRange = attackerLevel > 0 ? attackerLevel + PVP_WORLD_ATTACK_RANGE : unlevelledPvpRange;
     const targetRange = targetLevel > 0 ? targetLevel + PVP_WORLD_ATTACK_RANGE : unlevelledPvpRange;
@@ -169,15 +183,20 @@ function wildernessAttackRange(attacker, target) {
  * unattackable candidates before spending a tick pathing towards them.
  */
 function canAttackByWildernessLevel(attacker, target) {
-  const range = wildernessAttackRange(attacker, target);
+  return levelRangeAllows(wildernessLevelOf(attacker), wildernessLevelOf(target), combatLevelOf(attacker), combatLevelOf(target));
+}
+
+/** The level-range rule on plain numbers: Wilderness levels and combat levels of both sides. */
+function levelRangeAllows(attackerLevel, targetLevel, attackerCombat, targetCombat) {
+  const range = attackRangeFor(attackerLevel, targetLevel);
   if (range === 0 && !hasGlobalWorldTag("pvp")) {
     return true;
   }
-  return Math.abs(combatLevelOf(attacker) - combatLevelOf(target)) <= range;
+  return Math.abs(attackerCombat - targetCombat) <= range;
 }
 
 function sendThrottled(player, messages) {
-  if (!player || player?.isPlayerBot?.() === true) {
+  if (!player) {
     return;
   }
   const now = World.getProcessCycle();
@@ -189,17 +208,6 @@ function sendThrottled(player, messages) {
   for (const message of messages) {
     sender?.sendMessage?.(message);
   }
-}
-
-const CLAN_CHAT_ATTRIBUTE = "clan-chat:channel";
-
-function shareClanChat(attacker, target) {
-  if (!attacker || !target || attacker === target) {
-    return false;
-  }
-  const attackerClan = attacker.getAttribute?.(CLAN_CHAT_ATTRIBUTE);
-  const targetClan = target.getAttribute?.(CLAN_CHAT_ATTRIBUTE);
-  return attackerClan != null && attackerClan === targetClan;
 }
 
 // ---------------------------------------------------------------------------
@@ -228,7 +236,7 @@ const lastSafeBadgeVisible = new WeakMap();
 const lastLevelRowVisible = new WeakMap();
 
 function mountPvpIcons(player) {
-  if (!player || player?.isPlayerBot?.() === true) {
+  if (!player) {
     return;
   }
   const sender = player.getPacketSender();
@@ -272,7 +280,7 @@ function syncPvpIcons(player, visible) {
 // follows PvP ground, the crossed skull follows safe ground, and the level row only exists
 // where a level does.
 function syncOverlay(player, facts) {
-  if (!player || player?.isPlayerBot?.() === true) {
+  if (!player) {
     return;
   }
   syncPvpIcons(player, facts?.pvpOverlay === true);
@@ -292,7 +300,7 @@ function syncLevelRow(player, levelled) {
 }
 
 function syncSafeBadge(player, inSafeZone) {
-  if (!player || player?.isPlayerBot?.() === true || lastSafeBadgeVisible.get(player) === inSafeZone) {
+  if (!player || lastSafeBadgeVisible.get(player) === inSafeZone) {
     return;
   }
   lastSafeBadgeVisible.set(player, inSafeZone);
@@ -327,7 +335,7 @@ function syncPvpLayout(player, facts, force = false) {
 }
 
 function refreshWildernessUi(player, facts, inWilderness) {
-  if (!player || player?.isPlayerBot?.() === true || !facts) {
+  if (!player || !facts) {
     return;
   }
 
@@ -360,12 +368,10 @@ function refreshWildernessUi(player, facts, inWilderness) {
 // Hook handlers
 // ---------------------------------------------------------------------------
 
-function isRealPlayer(mobile) {
-  return mobile?.isPlayer?.() === true && mobile.isPlayerBot?.() !== true;
+function isPlayer(mobile) {
+  return mobile?.isPlayer?.() === true;
 }
 
-// Only real players in the area get here - bots never reach any of it, which is why the
-// combat rules derive a level from the tile instead of trusting the stored one.
 function processPlayer(state, player, api) {
   const facts = tileFactsOf(player);
   if (!facts) {
@@ -453,9 +459,6 @@ function remountIfOnline(player) {
 }
 
 function onPlayerLogin(state, api, player) {
-  if (player?.isPlayerBot?.() === true) {
-    return;
-  }
   // The mount is sent twice: now, and again once the client has had time to build its
   // gameframe - a login inside the wilderness otherwise shows no overlay at all.
   api.getTaskManager().submit(new api.core.CountdownTask({}, MOUNT_RETRY_TICKS, () => remountIfOnline(player)));
@@ -499,9 +502,6 @@ function canAttack(attacker, target, method) {
     return attackerInWild || targetInWild ? false : null;
   }
 
-  // Only bots: OSRS has no rule against attacking someone in your chat-channel.
-  if (attacker.isPlayerBot?.() && shareClanChat(attacker, target)) return false;
-
   if (!canAttackByWildernessLevel(attacker, target)) {
     sendThrottled(attacker, LEVEL_DIFFERENCE_MESSAGES);
     return false;
@@ -517,8 +517,7 @@ function canTeleport(player, wildernessLevelLimit) {
   const levelLimit = wildernessLevelLimit ?? TELEPORT_BLOCK_LEVEL;
   if (
     wildernessLevelOf(player) > levelLimit &&
-    player.getRights() !== PlayerRights.DEVELOPER &&
-    !(player.isPlayerBot?.() && hasGlobalWorldTag("pvp"))
+    player.getRights() !== PlayerRights.DEVELOPER
   ) {
     player.sendMessage("Teleport spells are blocked in this level of Wilderness.");
     player.sendMessage(
@@ -541,13 +540,13 @@ function npcAggressionTolerance(player) {
 function wildernessRules(api, state) {
   return {
     process(mobile) {
-      if (isRealPlayer(mobile)) processPlayer(state, mobile, api);
+      if (isPlayer(mobile)) processPlayer(state, mobile, api);
     },
     postEnter(mobile) {
-      if (isRealPlayer(mobile)) processPlayer(state, mobile, api);
+      if (isPlayer(mobile)) processPlayer(state, mobile, api);
     },
     postLeave(mobile, logout) {
-      if (isRealPlayer(mobile)) playerLeft(api, state, mobile, logout);
+      if (isPlayer(mobile)) playerLeft(api, state, mobile, logout);
     },
     canAttack,
     canTeleport,
@@ -783,5 +782,7 @@ module.exports = {
   },
   // Shared with bot target selection so the rule has one home.
   canAttackByWildernessLevel,
+  levelRangeAllows,
+  wildernessLevelOfTile,
   wildernessAttackRange,
 };

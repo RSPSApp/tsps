@@ -170,7 +170,6 @@ import { InteractType } from "./InteractType";
 import { profiler } from "./PerformanceProfiler";
 import { PlayerChatheadFactory } from "./PlayerChatheadFactory";
 import { resolveFogRange } from "./RenderDistancePolicy";
-import { SceneFrameHold } from "./SceneFrameHold";
 import { Frustum } from "../game/Frustum";
 import { WebGLMapSquare } from "./WebGLMapSquare";
 import { RoofCutaway, type RoofPlaneMask } from "./RoofCutaway";
@@ -427,8 +426,6 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     textureColorTarget?: Texture;
     textureDepthTarget?: Renderbuffer;
     textureFramebuffer?: Framebuffer;
-    /** Presents the last scene while the player's square builds (SceneFrameHold). */
-    sceneFrameHold = new SceneFrameHold();
     readonly weatherMapRefresh = new WeatherMapRefresh();
     /** The frame texture holding the last scene drawn over a ready square, and its size. */
     heldSceneFramebuffer?: Framebuffer;
@@ -860,7 +857,6 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     public mobileLoginViewportBaselineWidth: number = 0;
     public mobileLoginViewportBaselineHeight: number = 0;
     public allowMobileLoginInputBlur: boolean = false;
-    public preserveMobileLoginInputModeOnBlur: boolean = false;
     public readonly LOGIN_FIELD_BASE_Y = 201 + 15 + 15 + 10;
 
     // Player interaction state moved to PlayerInteractionSystem
@@ -886,6 +882,14 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
                 ecsId,
                 serverId,
                 // Cache type for picking; the synthetic render type stays visual only.
+                npcTypeId: baseNpcTypeId(this.osrsClient.npcEcs.getNpcTypeId(ecsId)),
+                plane: 0,
+            });
+        this.sceneRaycaster.npcPickTrianglesProvider = (ecsId, serverId) =>
+            render.buildNpcPickTriangles(this, {
+                kind: "npc",
+                ecsId,
+                serverId,
                 npcTypeId: baseNpcTypeId(this.osrsClient.npcEcs.getNpcTypeId(ecsId)),
                 plane: 0,
             });

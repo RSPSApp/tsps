@@ -1,0 +1,91 @@
+{
+  "source": "user capture 'BeneathCursedSands' (rev 243): stoneplaque t1735, woodplaque t2549-t2580",
+  "tablet": {
+    "model": 44172,
+    "lines": [
+      "Akhem,",
+      "",
+      "The Zamorakians are coming. We have no quarrel with them, but they",
+      "won't care. We are already preparing our defences, but should Ullek",
+      "fall, we can't let them defile Scabaras' precious artefacts. I've locked",
+      "what I can in a chest and buried it to the south. If I don't make it",
+      "through the coming storm, you'll find the chest under the",
+      "southernmost ritual pillar. Your name hides the code to unlock it.",
+      "",
+      "With love,",
+      "Sethos"
+    ]
+  },
+  "godPlaques": {
+    "43978": [
+      "In one of his four great dreams, Tumeken travelled to the emptiest",
+      "part of his lands. There, he came upon a lone cave which delved deep",
+      "below the sand. Inside, Tumeken sat and reflected. However, as he did,",
+      "he noticed a small scarab burrowing in and out of the chamber.",
+      "Tumeken watched it for hours, until he finally snatched it up before it",
+      "could flee. He looked at the small scarab in his hand and said: 'You",
+      "are, indeed, the most isolated of beings. I shall give unto you a piece",
+      "of myself, so that you may help me rule these lands. You will be an",
+      "example to remind our people of the importance of tranquillity, but",
+      "also the dangers of solitude.' And so, Scabaras, the god of isolation,",
+      "was born."
+    ],
+    "43977": [
+      "In one of his four great dreams, Tumeken travelled to a large",
+      "settlement by the River Elid. Upon his arrival, the citizens prepared a",
+      "great feast of excess in his honour. Horrified by the waste, Tumeken",
+      "left the city. However, as he did, he saw a crocodile in the river,",
+      "stalking its prey. The crocodile was slow and patient, but in the end,",
+      "the meal was hers. Tumeken caught the eye of the crocodile and said:",
+      "'You are, indeed, the most resourceful of creatures. I shall give unto",
+      "you a piece of myself, so that you may help me rule these lands. You",
+      "will be an example to remind our people to never overindulge in",
+      "physical pleasures.' And so, Crondis, the goddess of",
+      "resourcefulness, was born."
+    ],
+    "43976": [
+      "In one of his four great dreams, Tumeken travelled to a part of his",
+      "lands where two rival tribes were in opposition. He saw both sides",
+      "engage in heated argument, but as he looked on, he also saw a troop",
+      "of baboons. They were playing and learning together, sharing food",
+      "and chittering excitedly. Tumeken called out to them, and one",
+      "scampered towards him. Tumeken stroked the baboon and said: 'You",
+      "are, indeed, the most sociable of creatures. I shall give unto you a",
+      "piece of myself, so that you may help me rule these lands. You will be",
+      "an example to remind our people to take pleasure in the joys of",
+      "friendship.' And so, Apmeken, the goddess of companionship, was",
+      "born."
+    ],
+    "43975": [
+      "In one of his four great dreams, Tumeken travelled to the border of",
+      "his lands. On his journey, he saw many weak men and women",
+      "struggling to cope with the heat. He helped them as best he could, but",
+      "knew there was only so much he could do. After many days of travel,",
+      "he encountered a great man who towered over all. He stood in the",
+      "middle of a mountain pass, ensuring all could safely travel through.",
+      "Tumeken approached the man and said: 'You are, indeed, the",
+      "strongest of men. I shall give unto you a piece of myself, so that you",
+      "may help me rule these lands. You will be an example to remind our",
+      "people to take care of their wellbeing, both physical and mental.' And",
+      "so, Het, the god of health, was born."
+    ]
+  },
+  "message": {
+    "interface": 291,
+    "firstLine": 5,
+    "lines": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "Head east from Sophanem and you'll find a camp by the",
+      "cliffs. Meet me there as soon as you can.",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ]
+  }
+}

@@ -213,9 +213,7 @@ function present(player, stage) {
       resetInitialOverlap(player, initial);
       return;
     }
-    if (!(player.isUnwatchedBot?.() ?? player.isPlayerBot?.())) {
-      mountInitial(player, initial, uid(screens.mainModal), screens.main, 0);
-    }
+    mountInitial(player, initial, uid(screens.mainModal), screens.main, 0);
   } else sender.sendInterface(screens.main);
 }
 

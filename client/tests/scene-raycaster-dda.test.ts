@@ -116,8 +116,9 @@ for (const [span, bridge, deck, plane, locPlaneLimit] of [
     const options = { maxDistance: 24, basePlane: plane, locPlaneLimit };
     const hits = picker.raycast(pickRay, options);
     assert.ok(crossed.length > 5, "the normal or transformed ray actually crosses the scene");
-    const expected = new Set<string>();
-    for (const [x, y] of crossed) {
+    const neighbourhoods = () => {
+      const expected = new Set<string>();
+      for (const [x, y] of crossed) {
         const levels = locPlaneLimit !== undefined ? [0, 1, 2]
             : plane === undefined ? [0, 1, 2, 3] : [bridgeAt(x) ? 1 : plane];
         for (const level of levels) for (let dx = -6; dx <= 6; dx++) for (let dy = -6; dy <= 6; dy++) {
@@ -125,7 +126,10 @@ for (const [span, bridge, deck, plane, locPlaneLimit] of [
                 expected.add(`${level}:${x + dx}:${y + dy}`);
             }
         }
-    }
+      }
+      return expected;
+    };
+    const expected = neighbourhoods();
     assert.deepEqual(anchors, expected, `all neighbourhood anchors: span=${span}, bridge=${bridge}, deck=${deck}`);
     assert.equal(hits.length, expected.size, "every unique synthetic loc remains selectable");
     for (const hit of hits) {
@@ -137,6 +141,13 @@ for (const [span, bridge, deck, plane, locPlaneLimit] of [
     anchors.clear(); crossed.length = 0;
     assert.deepEqual(picker.raycast(pickRay, options), hits,
         "each new ray starts with fresh visited anchors");
+
+    // After a step only the uncovered row or column is searched, whichever way the ray goes.
+    for (const direction of [[-1, 0, -0.3], [0.2, 0, -1], [-0.4, 0, 1]]) {
+        anchors.clear(); crossed.length = 0;
+        picker.raycast(new Ray(origin, direction), options);
+        assert.deepEqual(anchors, neighbourhoods(), `all neighbourhood anchors towards ${direction}`);
+    }
 
     if (span === 64 && !bridge && !deck && plane === 0) {
         const { loadFromPayload, clearWorldOverlays } = require("../common/gamemode/GamemodeContentStore");

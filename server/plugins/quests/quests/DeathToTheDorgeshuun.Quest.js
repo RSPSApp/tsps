@@ -244,7 +244,7 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
   // ==========================================================================
 
   function tick({ player }) {
-    if (player?.isPlayerBot?.() === true || stage(player) <= 0) return;
+    if (stage(player) <= 0) return;
     const now = stage(player);
     if (now >= STAGE.COMPLETE) {
       follower.sync(player);

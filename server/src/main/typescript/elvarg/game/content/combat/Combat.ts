@@ -429,7 +429,11 @@ export class Combat {
         if (this.character.isNpc() && this.character.getAsNpc().isDyingFunction()) {
             state.skipPost = true;
             if (!CombatRange.canReach(this.character, method, target)) {
-                this.character.getMovementQueue().setPursuitCheckpoint(PathFinder.naiveEntityDestination(this.character, target));
+                if (this.character.hasFlag?.(Combat.SMART_PATHING_FLAG) === true) {
+                    PathFinder.calculateSmartPursuit(this.character, target);
+                } else {
+                    this.character.getMovementQueue().setPursuitCheckpoint(PathFinder.naiveEntityDestination(this.character, target));
+                }
             } else {
                 const closeIn = Combat.closeInDistance(this.character);
                 if (closeIn === null || CombatRange.within(this.character, target, closeIn)) {
@@ -492,9 +496,7 @@ export class Combat {
                 return;
             }
             if (movement.size() > 0) return;
-            if (this.character.isPlayer() && this.character.getAsPlayer().isPlayerBot?.() !== true) {
-                this.character.getAsPlayer().sendMessage("I can't reach that!");
-            }
+            if (this.character.isPlayer()) this.character.getAsPlayer().sendMessage("I can't reach that!");
             this.cancelIfCurrent(target, generation);
             return;
         }
@@ -532,9 +534,7 @@ export class Combat {
             // A frozen player's attack on a target out of reach ends there, as live answers it,
             // still turned to the target for that tick (rsprox 2238 OpPlayer, 3391 OpNpc).
             if (this.character.isPlayer() && this.character.getTimers().has(TimerKey.FREEZE)) {
-                if (this.character.getAsPlayer().isPlayerBot?.() !== true) {
-                    this.character.getAsPlayer().sendMessage("I can't reach that!");
-                }
+                this.character.getAsPlayer().sendMessage("I can't reach that!");
                 const current = this.target === target && this.generation === state.generation;
                 this.cancelIfCurrent(target, state.generation);
                 if (current) this.character.faceMobileBriefly(target);
@@ -543,7 +543,15 @@ export class Combat {
         }
 
         if (this.character.isNpc()) {
-            movement.setPursuitCheckpoint(PathFinder.naiveEntityDestination(this.character, target));
+            if (this.character.hasFlag?.(Combat.SMART_PATHING_FLAG) === true) {
+                // A smart-pathing NPC chases through the route finder, rebuilt every tick: it walks
+                // around obstacles the naive one-checkpoint chase sticks on, and stops wherever the
+                // finder's reach check says the two footprints are adjacent.
+                ServerPerf.measurePhase("combat.route", () =>
+                    PathFinder.calculateSmartPursuit(this.character, target));
+            } else {
+                movement.setPursuitCheckpoint(PathFinder.naiveEntityDestination(this.character, target));
+            }
             state.routeRequested = true;
         } else if (this.shouldRouteToward(movement, location, target)) {
             this.trace("route", target);
@@ -636,9 +644,7 @@ export class Combat {
             if (this.character.isNpc()) return;
             if (movement.size() > 0) return;
             if (this.character.isPlayer() && (state.routeRequested || movement.wasRouteEvaluated())) {
-                if (this.character.getAsPlayer().isPlayerBot?.() !== true) {
-                    this.character.getAsPlayer().sendMessage("I can't reach that!");
-                }
+                this.character.getAsPlayer().sendMessage("I can't reach that!");
                 this.cancelIfCurrent(target, generation);
             }
             return;
@@ -944,7 +950,7 @@ export class Combat {
     }
     private clearAttacker(): void {
         // PJ expiry releases the attacker; it is not another hit or an explicit
-        // combat reset, so NPC regeneration keeps its original timestamp.
+        // combat reset, so the attack and damage timers are left alone.
         this.applyAttacker(null, false);
     }
 
@@ -1062,6 +1068,8 @@ export class Combat {
         return false;
     }
 
+    /** An NPC that chases through the route finder instead of the naive one-checkpoint pursuit. */
+    public static readonly SMART_PATHING_FLAG = "combat:smart-pathing";
     /** Attribute naming how close (footprint to footprint) an NPC walks in while attacking from range. */
     public static readonly CLOSE_IN_DISTANCE_ATTRIBUTE = "combat:close-in-distance";
 
@@ -1149,9 +1157,7 @@ export class Combat {
             return false;
         }
         this.trace("bail=unreachableDeadline", target);
-        if (this.character.isPlayer() && this.character.getAsPlayer().isPlayerBot?.() !== true) {
-            this.character.getAsPlayer().sendMessage("I can't reach that!");
-        }
+        if (this.character.isPlayer()) this.character.getAsPlayer().sendMessage("I can't reach that!");
         this.resetUnreachableTracking();
         this.cancelIfCurrent(target, generation);
         return true;
@@ -1198,6 +1204,7 @@ export class Combat {
         // The first real swing at an own superior in single-way combat (the cycle already accepted the permission and
         // the attack delay has elapsed): the monster attacking this player stops. Idempotent; nothing for any other target.
         if (this.character.isPlayer()) CombatFactory.releaseStandardAttackers(this.character, target);
+        CombatFactory.interruptMonsterFight(this.character, target);
         if (!bypass && !timing.keepDelay) {
             const speed = PluginManager.emitAttackSpeed(this.character, target, method.type(),
                 specialTraits?.attackSpeedTicks ?? method.attackSpeed(this.character));

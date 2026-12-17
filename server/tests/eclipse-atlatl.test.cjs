@@ -174,6 +174,24 @@ test("Ava's assembler recovers darts with Eclipse armour, while the 20% break ch
   assert.equal(p.items[E.AMMUNITION_SLOT].getAmount(), 9);
   assert.deepEqual(drops, []);
 });
+
+test("ammo-saving sees the ordinary attack target and omits it for a marked special", t => {
+  const target = npc();
+  const seen = [];
+  const emitCustom = PluginManager.emitCustomEvent;
+  t.mock.method(PluginManager, "emitCustomEvent", (name, event) => {
+    if (name === "ranged:ammo-saving") seen.push(event.target);
+    return emitCustom.call(PluginManager, name, event);
+  });
+  for (const special of [false, true]) {
+    const p = player();
+    const method = normalMethod(p);
+    p.activated = special;
+    method.start(p, target);
+    method.finished(p, target);
+  }
+  assert.deepEqual(seen, [target, undefined]);
+});
 function targetLocation() { return new core.Location(3001, 3000); }
 
 test("shots given back on top of a kept shot (ranged:ammo-saving extra) go back on the worn darts", t => {

@@ -34,6 +34,10 @@ const RELEASE_SOUND = 7870;
 const RELEASE_DELAY = 45;
 const RELEASE_HEIGHT = 190;
 const RELEASED_TICKS = 1;
+// A caught butterfly is back 7 ticks after it is gone (rsprox captures, rev 240-243: ruby, sapphire and snowy, 7,391
+// of 7,397). No recording shows a moth come back: the previous 10 is kept.
+const BUTTERFLY_RESPAWN_TICKS = 7;
+const MOTH_RESPAWN_TICKS = 10;
 // A missed net throw at a butterfly or moth plays flapping_1 on the throw tick, says nothing and is
 // followed by another try 4 ticks later (rsprox captures 1001961, 1001959, rev 242, as reported in
 // review). No capture has a barehanded miss: ours does the same.
@@ -232,7 +236,7 @@ function catchNpc({ player, npc, npcId }) {
   if (!available(npc) || !nearby(player, npc)) return true;
   const I = H.core.ItemIdentifiers;
   const weapon = player.getEquipment().get(H.core.Equipment.WEAPON_SLOT).getId();
-  const net = [I.BUTTERFLY_NET, I.MAGIC_BUTTERFLY_NET].includes(weapon);
+  const net = [I.INSECT_NET, I.MAGIC_INSECT_NET].includes(weapon);
   const def = butterfly;
   const name = creatureName(def);
   const required = net ? def.level : def.hands;
@@ -260,7 +264,7 @@ function catchNetted(player, npc, npcId, def, weapon) {
   if (!exchange(player, inputs, outputs, false)) { player.getInventory().full(); return; }
   C.cancel(player);
   player.getSkillManager().stopSkillable();
-  const improved = weapon === I.MAGIC_BUTTERFLY_NET;
+  const improved = weapon === I.MAGIC_INSECT_NET;
   player.performAnimation(new H.core.Animation(improved ? ANIM.NET : ANIM.OLD_NET));
   player.getPacketSender().sendSound(NET_THROW_SOUND, 1, 0);
   lastNetThrow.set(player, H.tick);
@@ -277,7 +281,7 @@ function catchNetted(player, npc, npcId, def, weapon) {
     releaseCatch(player, npc, def);
     player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, releaseMessage(creatureName(def)));
   } else {
-    hide(npc, RELEASED_TICKS + 10, RELEASED_TICKS);
+    hideCaught(npc, def);
     player.sendMessage(creatureName(def).endsWith(" moth") ? JARRED_MOTH_MESSAGE : JARRED_BUTTERFLY_MESSAGE);
   }
 }
@@ -318,7 +322,12 @@ function releaseCatch(player, npc, def) {
   const graphic = H.core.CacheDefinitions.getSpotanimId(def.release);
   if (graphic != null) player.performGraphic(new H.core.Graphic(graphic, RELEASE_DELAY, RELEASE_HEIGHT));
   player.getPacketSender().sendSound(RELEASE_SOUND, 1, RELEASE_DELAY);
-  hide(npc, RELEASED_TICKS + 10, RELEASED_TICKS);
+  hideCaught(npc, def);
+}
+
+function hideCaught(npc, def) {
+  const respawn = creatureName(def).endsWith(" moth") ? MOTH_RESPAWN_TICKS : BUTTERFLY_RESPAWN_TICKS;
+  hide(npc, RELEASED_TICKS + respawn, RELEASED_TICKS);
 }
 
 function catchBarehanded(player, npc, npcId, def, name) {
@@ -360,7 +369,7 @@ function catchImpling(player, npc, npcId, def) {
   if (!attempt.allow) return;
   const I = H.core.ItemIdentifiers;
   const weapon = player.getEquipment().get(H.core.Equipment.WEAPON_SLOT).getId();
-  const net = [I.BUTTERFLY_NET, I.MAGIC_BUTTERFLY_NET].includes(weapon);
+  const net = [I.INSECT_NET, I.MAGIC_INSECT_NET].includes(weapon);
   const jarred = player.getInventory().contains(I.IMPLING_JAR);
   const puro = inPuroPuro(player);
   if (!jarred && (net || puro)) { player.sendMessage(NO_JAR_MESSAGE); return; }
@@ -380,8 +389,8 @@ function catchImpling(player, npc, npcId, def) {
   }
   C.cancel(player);
   player.getSkillManager().stopSkillable();
-  player.performAnimation(new H.core.Animation(net ? weapon === I.MAGIC_BUTTERFLY_NET ? ANIM.NET : ANIM.OLD_NET : ANIM.IMPLING_HANDS));
-  const improved = !net || weapon === I.MAGIC_BUTTERFLY_NET;
+  player.performAnimation(new H.core.Animation(net ? weapon === I.MAGIC_INSECT_NET ? ANIM.NET : ANIM.OLD_NET : ANIM.IMPLING_HANDS));
+  const improved = !net || weapon === I.MAGIC_INSECT_NET;
   if (!chance(player, def, improved ? 20 / 256 : 0, required)) {
     player.sendMessage("The creature slips away."); return;
   }

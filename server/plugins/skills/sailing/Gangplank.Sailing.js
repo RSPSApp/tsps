@@ -6,6 +6,8 @@
 // Board-friend (and the boat list's "Board friend's boat") puts a player on somebody else's boat
 // as a guest: "Enter name:", then aboard, or one of the captured refusals (rsprox 697 and 698).
 //
+// Board-previous boards the boat last used, without asking which (rsprox 242, local 1002482 3613).
+//
 // Every refusal is a message box on the click's tick, before any fade: no boat here, the boat
 // docked at another port or lost at sea, the boat too far from the dock to disembark, or the
 // port's Sailing level (lost at sea: beside the shipwright icon). A port's gangplank answers a
@@ -19,7 +21,7 @@ const { CacheDefinitions } = require("../../../src/main/typescript/elvarg/game/c
 const { DialogueChainBuilder } = require("../../../src/main/typescript/elvarg/game/model/dialogues/builders/DialogueChainBuilder");
 const { StatementDialogue } = require("../../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/StatementDialogue");
 const { ItemStatementDialogue } = require("../../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/ItemStatementDialogue");
-const { content, boatType, dockAtGangplank, dockAtBuoy, fade, playSound, spam } = require("./SailingContent.Sailing");
+const { content, boatType, suppliedBoatAboard, dockAtGangplank, dockAtBuoy, fade, playSound, spam } = require("./SailingContent.Sailing");
 const { sendBoatVarbits } = require("./BoatVarbits.Sailing");
 const { MODE, openBoatSelection } = require("./BoatSelection.Sailing");
 const holdWarning = require("./porttasks/HoldWarning.PortTasks");
@@ -75,6 +77,19 @@ function boardBoat({ player, location }) {
   } else {
     boardSlot(this, player, dock, undefined);
   }
+}
+
+/** The last boat used, or as Board for a player who hasn't one. */
+function boardPrevious(event) {
+  const { player, location } = event;
+  const last = Sailing.activeBoat(player);
+  if (!last) return boardBoat.call(this, event);
+  const dock = dockAtGangplank(location);
+  if (!dock) return false;
+  if (!boardingAllowed(this, player, dock)) return true;
+  const refusal = Sailing.previousBoatRefusal(player, dock.id);
+  if (refusal) boardingRefused(player, refusal);
+  else boardSlot(this, player, dock, last.slot);
 }
 
 /** Boards the boat in `slot`, or with none given the one moored here. */
@@ -264,7 +279,11 @@ function dockAtBuoyOp({ player, location }) {
 function disembarkBoat({ player, location }) {
   const dock = dockAtGangplank(location);
   if (dock && Sailing.guestBoat(player)) return disembarkAsGuest(player, dock);
-  if (!dock || !Sailing.instanceAboard(player)) return false;
+  if (!dock) return false;
+  if (!Sailing.instanceAboard(player)) {
+    const supplied = suppliedBoatAboard(player);
+    return supplied ? disembarkSupplied(this, player, supplied, dock) : false;
+  }
   if (!Sailing.boatNearDock(player, dock.id)) {
     messageBox(player, TOO_FAR);
     return;
@@ -285,6 +304,16 @@ function disembarkBoat({ player, location }) {
   leaveBoat(player, dock, docked);
 }
 
+/**
+ * A quest's ship isn't docked anywhere: the quest takes the player ashore at a port it knows
+ * ("sailing:disembark-supplied"); elsewhere, or too far off, the boat isn't close enough.
+ */
+function disembarkSupplied(api, player, boat, dock) {
+  const event = { player, boat, dock, accepted: false };
+  if (Sailing.boatNearDock(player, dock.id, boat)) api.emitCustomEvent("sailing:disembark-supplied", event);
+  if (!event.accepted) messageBox(player, TOO_FAR);
+}
+
 function leaveBoat(player, dock, docked) {
   fade(player, true);
   later(player, 1, () => {
@@ -303,8 +332,14 @@ module.exports = {
   portGangplankIds,
   register(api) {
     content();
-    api.onObjectInteraction("Gangplank", { Board: boardBoat.bind(api), "Board-friend": boardFriendsBoat.bind(api), Disembark: disembarkBoat });
-    api.onObjectInteraction("Mooring point", { Board: boardBoat.bind(api), "Board-friend": boardFriendsBoat.bind(api), Disembark: disembarkBoat });
+    const options = {
+      Board: boardBoat.bind(api),
+      "Board-previous": boardPrevious.bind(api),
+      "Board-friend": boardFriendsBoat.bind(api),
+      Disembark: disembarkBoat.bind(api),
+    };
+    api.onObjectInteraction("Gangplank", options);
+    api.onObjectInteraction("Mooring point", options);
     api.onObjectInteraction("Buoy", { Dock: dockAtBuoyOp });
     api.setUsableFromDeck?.(["Gangplank", "Mooring point", "Buoy"]);
     api.onServerStartup?.(() => api.setDeckReach?.(portGangplankIds(), GANGPLANK_DECK_REACH));

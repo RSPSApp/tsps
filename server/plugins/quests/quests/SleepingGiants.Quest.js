@@ -585,7 +585,7 @@ module.exports = function registerSleepingGiantsQuest(api) {
    * goes with the cutscene (issue 4270).
    */
   function syncSurfaceKovac(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const stage = quest.getStage(player);
     const waiting = stage === 0 || (stage === STAGE_STARTED && intro(player) === INTRO_ACCEPTED);
     const npc = surfaceKovacs.get(player);

@@ -711,6 +711,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
             host.lastInteractionRaycastHitCount = 0;
             host.lastInteractionMenuOptionCount = 0;
         }
+        host.osrsClient.refreshMouseoverAfterPick();
         profiler.endPhase();
 
         profiler.startPhase("actorData");

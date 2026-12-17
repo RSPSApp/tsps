@@ -890,6 +890,11 @@ void main(){
         this.solidBatchFloatCount = 0;
     }
 
+    /** Whether textures are drawn through texelAaUv, which a quad's edge needs to fall between pixels. */
+    get blendsTexelSteps(): boolean {
+        return this.uiScalingMode === "HYBRID";
+    }
+
     setUiScalingMode(mode: WidgetUiScalingMode): boolean {
         if (this.uiScalingMode === mode) return false;
         this.flushTextureBatch();

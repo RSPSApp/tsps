@@ -39,6 +39,8 @@ const SCRIPT_QJ_RESET = 5240;
 const SCRIPT_QJ_SCROLL = 2523;
 // Journal text is navy, names and places dark red; the line widgets default to black.
 const JOURNAL_TEXT_COLOUR = "<col=000080>";
+/** The dark red of a journal's key words (the client's @qj_highlight@). */
+const JOURNAL_HIGHLIGHT_COLOUR = "<col=800000>";
 /** latest_quest_journal: the quest table row of the journal or overview last opened. */
 const LATEST_QUEST_JOURNAL_VARP = 3679;
 
@@ -61,6 +63,8 @@ const SCRIPT_QJ_OVERVIEW_SETUP = 6821;
 /** "I can start this quest by " is written by the setup script; the file holds the rest. */
 const START_TEXT = require("./data/quest-start-text.json");
 const START_SENTENCE = /^I can start this (?:mini)?quest by (.+)$/;
+/** A colour tag a journal line opens on, before "I can start this quest by". */
+const LEADING_COLOUR = /^\s*<col=[0-9a-f]{6}>/i;
 
 // "Show on Map": the world map, marking the quest's start (script3331 on worldmap:map_noclick).
 const WORLD_MAP_NOCLICK = (595 << 16) | 3;
@@ -318,18 +322,32 @@ function journalWidgets(quest, player) {
 /**
  * How the overview says the quest starts, after "I can start this quest by": from the data file
  * (Wiki journal transcripts and live captures), else from the quest's own not-started journal
- * line, which may wrap over several lines. Null when neither has one.
+ * line, which may wrap over several lines. That line may open on its own colour tag (navy, as live
+ * writes journal lines); the setup script colours the sentence itself. Null when neither has one.
  */
 function startSentence(row, lines) {
   const known = START_TEXT[row.displayname?.[0]];
   if (known) return known;
   const plain = (line) => String(line ?? "").replace(/<[^>]*>/g, "");
-  const first = lines.findIndex((line) => START_SENTENCE.test(String(line ?? "")));
+  const coloured = (line) => String(line ?? "").replace(/@qj_normal@/g, JOURNAL_TEXT_COLOUR)
+    .replace(/@qj_highlight@/g, JOURNAL_HIGHLIGHT_COLOUR);
+  const bare = (line) => coloured(line).replace(LEADING_COLOUR, "");
+  const first = lines.findIndex((line) => START_SENTENCE.test(bare(line)));
   if (first < 0) return null;
   let last = first;
   while (last < lines.length - 1 && !/[.!?]\s*$/.test(plain(lines[last])) && plain(lines[last + 1])) last++;
-  const sentence = lines.slice(first, last + 1).join(" ").replace(/\s+/g, " ").trim();
-  return START_SENTENCE.exec(sentence.replace(/<\/col>/g, JOURNAL_TEXT_COLOUR))[1];
+  const sentence = bare(lines.slice(first, last + 1).map(coloured).join(" ").replace(/\s+/g, " ").trim())
+    .replace(/<\/col>/g, JOURNAL_TEXT_COLOUR)
+    // A tag followed by another (a wrapped line opening on its own colour) is never seen.
+    .replace(/<col=[0-9a-f]{6}>(\s*)(<col=[0-9a-f]{6}>)/gi, "$2$1");
+  // Nor one repeating the colour already in effect (navy where a wrapped line reopens on it).
+  let current = JOURNAL_TEXT_COLOUR;
+  const tidy = sentence.replace(/<col=[0-9a-f]{6}>/gi, (tag) => {
+    if (tag.toLowerCase() === current) return "";
+    current = tag.toLowerCase();
+    return tag;
+  });
+  return START_SENTENCE.exec(tidy)[1];
 }
 
 /** Players' open quest overview: player -> the quest's cache row, for "Show on Map". */
@@ -667,7 +685,7 @@ function closeBook(player) {
   const book = openBooks.get(player);
   if (!book) return;
   openBooks.delete(player);
-  if (!book.indexed) {
+  if (!book.indexed || book.reading) {
     player.getPacketSender().sendVarbit?.(BUSY_VARBIT, 0);
     // The reset stops the reading pose, not an animation the closing action has just started.
     const current = player.getAnimation?.();
@@ -722,11 +740,20 @@ function showBookPage(player) {
 /**
  * The cache's indexed book (680), as live sends it for Atlax's Diary: `spreads` are [left, right]
  * line lists; a `{ index }` line is a contents entry that opens `spreadOf(index)` when clicked.
- * The index-jump button (shown past the first spread) returns to the contents.
+ * The index-jump button (shown past the first spread) returns to the contents. `reading` sets busy and the
+ * reading pose while it is open, as the Cocktail guide does (cleared on close); the diaries do neither.
  */
-function openIndexedBook(player, { title, spreads, spreadOf }, onClose) {
+function openIndexedBook(player, { title, spreads, spreadOf, reading }, onClose) {
   if (!spreads.length) return;
-  openBooks.set(player, { indexed: true, title, spreads, spreadOf, page: 0, onClose });
+  closeOtherModal(player, INDEXED_BOOK_GROUP);
+  // Another indexed book shares interface 680, so opening over the guide closes nothing and no
+  // interface:closed fires; the replacing book inherits the duty to clear busy and the pose.
+  const wasReading = openBooks.get(player)?.reading === true;
+  openBooks.set(player, { indexed: true, reading: reading === true || wasReading, title, spreads, spreadOf, page: 0, onClose });
+  if (reading) {
+    player.getPacketSender().sendVarbit?.(BUSY_VARBIT, 1);
+    readingAnimation(player, BOOK_READ_ANIMATION);
+  }
   showIndexedBookPage(player);
 }
 
@@ -1057,7 +1084,9 @@ function startTranscript(api, player, npcId, page, variant, select, npc = null, 
   const context = { player, npc, npcId, definition, pages: [{ page, variants: [variant] }], speakerIdByName: transcriptSpeakers,
     pageOptions: options.byText, pageOptionList: options.list, pageLines: collectPageLines(record),
     pageMenuBefore: collectMenuBefore(record, variant),
-    pageInitialMenu: collectMenuBefore(record, variant, { initial: true, callerName: definition.getName() }) };
+    pageInitialMenu: collectMenuBefore(record, variant, { initial: true, callerName: definition.getName() }),
+    // The transcript being played, as NpcDialogues' own resolution names it for hooks (npc-dialogue:choice/line).
+    playing: Object.freeze({ page, variant }) };
   playDialogue(api, event, steps, record.branches, context);
   return true;
 }

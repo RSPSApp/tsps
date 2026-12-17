@@ -8,7 +8,7 @@ const { Location } = require("../../../src/main/typescript/elvarg/game/model/Loc
 const { content, boatName, randomBoatName } = require("./SailingContent.Sailing");
 const { sendBoatVarbits } = require("./BoatVarbits.Sailing");
 const { TOOLS_UNLOCKED_ATTRIBUTE, sendToolUnlocks } = require("./Cargo.Sailing");
-const { PARTS, partOptions, requirementsOf } = require("./BoatParts.Sailing");
+const { PARTS, cosmeticOptions, partOptions, requirementsOf } = require("./BoatParts.Sailing");
 const { facilityNamed, facilityRequirements, hotspotsOf, setFacility, FACILITY } = require("./BoatFacilities.Sailing");
 const { CacheDefinitions } = require("../../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
 const { visitedBoat, refreshShownBoat } = require("./Shipyard.Sailing");
@@ -160,8 +160,9 @@ function maxBoat({ player, parts }) {
     player.sendMessage("Step off the boat first; it's rebuilt the next time you board.");
     return;
   }
-  // The best tiered parts; a painted trim, flag or brazier stays.
+  // The best tiered parts; a painted trim or flag stays.
   boat.parts = { ...boat.parts, ...Object.fromEntries(PARTS.map((part) => [part, Math.max(0, partOptions(boat.type, part).length - 1)])) };
+  if (cosmeticOptions(boat.type, "brazier").length) boat.parts.brazier = 1;
   for (const [hotspot, row] of loadoutFacilities(boat.type, loadout)) setFacility(boat, hotspot, row);
   sendBoatVarbits(player);
   refreshShownBoat(player);

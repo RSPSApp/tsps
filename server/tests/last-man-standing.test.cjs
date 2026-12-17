@@ -319,6 +319,25 @@ test('the game\'s potions drink as the real ones, down their own doses to the ga
   assert.equal(Potions._test.findPotionEntry(id('br_sanfew_salve_4_dose')).potion.name, 'Sanfew serum');
 });
 
+test('a game potion divides into the game\'s own empty vial, which drinking leaves, and not into a normal one', (t) => {
+  const Potions = require('../plugins/items/Potions.plugin');
+  const { Item } = core;
+  for (const [name, chain] of Items.potionChains()) Potions._test.registerCopy({ name, chain, emptyItemId: id('br_vial_empty') });
+  // Potions registered against a stand-in API that keeps only its item-on-item handler (the pouring).
+  const pours = [];
+  Potions.register(new Proxy({ core, onItemOnItem: (handler) => pours.push(handler) }, { get: (api, key) => (key in api ? api[key] : () => {}) }));
+  const divide = (empty) => {
+    const p = realPlayer(t);
+    p.getInventory().setItem(0, new Item(id('br_4dose2restore'), 1));
+    p.getInventory().setItem(1, new Item(id(empty), 1));
+    const event = { player: p, usedItemId: id('br_4dose2restore'), usedWithItemId: id(empty), usedItemSlot: 0, usedWithItemSlot: 1, handled: false };
+    for (const pour of pours) pour(event);
+    return [event.handled, p.getInventory().getItems().slice(0, 2).map((item) => item.getId())];
+  };
+  assert.deepEqual(divide('br_vial_empty'), [true, [id('br_2dose2restore'), id('br_2dose2restore')]]);
+  assert.deepEqual(divide('vial_empty'), [false, [id('br_4dose2restore'), id('vial_empty')]], 'a normal vial is not the game\'s');
+});
+
 test('the waiting rooms run right up to their barriers (the row beside it is inside)', (t) => {
   const { Location } = require('../dist/game/model/Location');
   const p = realPlayer(t);

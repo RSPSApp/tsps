@@ -50,7 +50,7 @@ class OpenPresetsAfterDeath extends Task {
 }
 
 function openPresetsAfterDeath({ victim }) {
-  if (!victim || victim.isPlayerBot?.() || !Presets.shouldOpenOnDeath(victim) || !Presets.canUsePresets(victim, true)) return;
+  if (!victim || !Presets.shouldOpenOnDeath(victim) || !Presets.canUsePresets(victim, true)) return;
   TaskManager.submit(new OpenPresetsAfterDeath(victim));
 }
 

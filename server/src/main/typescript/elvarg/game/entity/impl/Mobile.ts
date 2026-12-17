@@ -91,6 +91,7 @@ export abstract class Mobile extends Entity {
      * movement supplies one; no Player spawn direction is established by the server.
      */
     private facingDirection: Direction = Direction.NONE;
+    private facingAngle = 0;
     private lastCombat = new Stopwatch();
     public updateFlag = new UpdateFlag();
     public positionToFace: Location;
@@ -177,11 +178,13 @@ export abstract class Mobile extends Entity {
     }
 
     /**
-     * What movement and route finding look clipping up in: the private area, with the clip overlay over it when there is
-     * one. RegionManager.getClipping reads only hasClip/getClip from it.
+     * What movement and route finding look clipping up in: the private area, with a player's own objects over it (those
+     * hidden from or shown to them alone, RegionManager.playerObjectLayer), and the clip overlay over that when there is one.
+     * RegionManager.getClipping reads only hasClip/getClip from it.
      */
     public getWalkClipArea(): any {
-        const area = this.getPrivateArea();
+        const privateArea = this.getPrivateArea();
+        const area = getRegionManager().playerObjectLayer(this, privateArea) ?? privateArea;
         const overlay = this.clipOverlay;
         if (!overlay) return area;
         return {
@@ -404,16 +407,10 @@ export abstract class Mobile extends Entity {
     }
 
     setMobileInteraction(mobile: Mobile | null): Mobile {
-        const previousDirection = this.targetFacingDirection(this.interactingMobile);
-        if (previousDirection !== Direction.NONE) {
-            this.facingDirection = previousDirection;
-        }
+        this.updateFacingDirection(this.interactingMobile?.getLocation());
         this.interactingMobile = mobile;
         this.interactionGeneration++;
-        const nextDirection = this.targetFacingDirection(mobile);
-        if (nextDirection !== Direction.NONE) {
-            this.facingDirection = nextDirection;
-        }
+        this.updateFacingDirection(mobile?.getLocation());
         this.getUpdateFlag().flag(Flag.ENTITY_INTERACTION);
         return this;
     }
@@ -678,6 +675,18 @@ export abstract class Mobile extends Entity {
         return interactionDirection !== Direction.NONE ? interactionDirection : this.facingDirection;
     }
 
+    /** Current client rotation for an observer who did not see the original turn or step. */
+    getFacingAngle(): number {
+        const target = this.interactingMobile?.getLocation();
+        if (target) {
+            const from = this.getLocation();
+            const dx = target.getX() - from.getX();
+            const dy = target.getY() - from.getY();
+            if (dx !== 0 || dy !== 0) return Direction.angleFromDeltas(dx, dy);
+        }
+        return this.facingAngle;
+    }
+
     private directionTo(x: number, y: number): Direction {
         return Direction.fromDeltas(x - this.getLocation().getX(), y - this.getLocation().getY());
     }
@@ -689,14 +698,14 @@ export abstract class Mobile extends Entity {
             : this.directionTo(targetLocation.getX(), targetLocation.getY());
     }
 
-    private updateFacingDirection(target: Location | null): void {
-        if (target == null) {
-            return;
-        }
-        const direction = this.directionTo(target.getX(), target.getY());
-        if (direction !== Direction.NONE) {
-            this.facingDirection = direction;
-        }
+    private updateFacingDirection(target: Location | null | undefined): void {
+        if (target == null) return;
+        const from = this.getLocation();
+        const dx = target.getX() - from.getX();
+        const dy = target.getY() - from.getY();
+        if (dx === 0 && dy === 0) return;
+        this.facingDirection = Direction.fromDeltas(dx, dy);
+        this.facingAngle = Direction.angleFromDeltas(dx, dy);
     }
 
     setPositionToFace(positionToFace: Location): Mobile {
@@ -842,11 +851,9 @@ export abstract class Mobile extends Entity {
         // Reflections land separately from the attack, sometimes after their source died.
         if (hit.isReflected() && source && source !== this && hit.getHealthLost() > 0) {
             if (this.isNpc()) {
-                // Such a hit pauses regeneration, but it never takes a single-way NPC from
-                // the player fighting it, and a dead or logged-out source tags nobody. While
-                // another attacker is held its PJ clock is left alone: restarting it would
-                // keep an absent fighter's tag alive. The independent damage clock above
-                // delays regeneration even when this reflection cannot renew that tag.
+                // Such a hit never takes a single-way NPC from the player fighting it, and a
+                // dead or logged-out source tags nobody. While another attacker is held its
+                // PJ clock is left alone: restarting it would keep an absent fighter's tag alive.
                 const combat = this.getCombat();
                 const attacker = combat.getAttacker();
                 const sourceLive = source.isRegistered() && source.getHitpoints() > 0;
@@ -890,6 +897,7 @@ export abstract class Mobile extends Entity {
         this.walkingDirection = walkDirection;
         if (walkDirection != null && walkDirection.getId() >= 0) {
             this.facingDirection = walkDirection;
+            this.facingAngle = walkDirection.clientAngle;
         }
     }
 
@@ -901,6 +909,7 @@ export abstract class Mobile extends Entity {
         this.runningDirection = runDirection;
         if (runDirection != null && runDirection.getId() >= 0) {
             this.facingDirection = runDirection;
+            this.facingAngle = runDirection.clientAngle;
         }
     }
     isResetMovementQueue(): boolean {

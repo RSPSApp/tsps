@@ -1544,7 +1544,9 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     if (objectId === CORKSCREW && option === "turn") return take(), turnCorkscrew(player, object);
     if ((objectId === VALVE_1 || objectId === VALVE_2) && option === "turn") return take(), turnValve(player, objectId === VALVE_1);
     if (objectId === FAN_LEVER && option === "pull") return take(), pullFanLever(player, object);
-    if (COG_LOCS.has(objectId) && option === "take") return take(), takeCog(player, COG_LOCS.get(objectId));
+    // The client sends the pin multiloc's own id (18722/3429/18721) for its Cog child's Take.
+    const cogPin = COG_LOCS.get(objectId) ?? PINS.get(objectId);
+    if (cogPin && option === "take") return take(), takeCog(player, cogPin);
     if ((objectId === MIND_DOOR || objectId === MIND_DOOR_L) && option === "open") return take(), openMindDoors(player);
     if (objectId === EXTRACTOR_HAT && option === "operate") return take(), operateHat(player);
     if (EXTRACTOR_GUN_IDS.has(objectId) && option === "take-from") return take(), takeFromGun(player);

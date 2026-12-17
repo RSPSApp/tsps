@@ -20,21 +20,22 @@ import net.rsprot.protocol.game.outgoing.misc.client.HideObjOps
 import net.rsprot.protocol.game.outgoing.misc.client.HintArrow
 import net.rsprot.protocol.game.outgoing.misc.client.UrlOpen
 import net.rsprot.protocol.game.outgoing.codec.misc.client.UrlOpenEncoder
+import net.rsprot.protocol.game.outgoing.sound.MidiJingle
 import net.rsprot.protocol.game.outgoing.sound.SynthSound
-import net.rsprot.protocol.game.outgoing.specific.ProjAnimSpecificV4
+import net.rsprot.protocol.game.outgoing.specific.ProjAnimSpecificV5
 import net.rsprot.protocol.game.outgoing.misc.client.SetInteractionMode
 import net.rsprot.protocol.game.outgoing.specific.LocAnimSpecific
 import net.rsprot.protocol.game.outgoing.specific.ObjAddSpecific
 import net.rsprot.protocol.game.outgoing.specific.ObjCountSpecific
 import net.rsprot.protocol.game.outgoing.specific.ObjDelSpecific
 import net.rsprot.protocol.game.outgoing.specific.ObjEnabledOpsSpecific
-import net.rsprot.protocol.game.outgoing.zone.header.UpdateZoneFullFollows
-import net.rsprot.protocol.game.outgoing.zone.header.UpdateZonePartialEnclosed
+import net.rsprot.protocol.game.outgoing.zone.header.UpdateZoneFullFollowsV2
+import net.rsprot.protocol.game.outgoing.zone.header.UpdateZonePartialEnclosedV2
 import net.rsprot.protocol.message.OutgoingGameMessage
 import net.rsprox.cache.api.CacheProvider
 import net.rsprox.protocol.session.AttributeMap
 import net.rsprox.protocol.session.Session
-import net.rsprox.protocol.v242.ServerPacketDecoderServiceV242
+import net.rsprox.protocol.v243.ServerPacketDecoderServiceV243
 import net.rsprox.protocol.game.outgoing.model.specific.ObjEnabledOpsSpecific as DecodedObjEnabledOpsSpecific
 import net.rsprox.protocol.game.outgoing.model.misc.client.UrlOpen as DecodedUrlOpen
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -54,7 +55,7 @@ class WorldTest {
         // Zone updates wait for the end of the tick, then go one enclosed packet per zone.
         assertTrue(sent.isEmpty())
         world.flushZones()
-        val zone = sent.single() as UpdateZonePartialEnclosed
+        val zone = sent.single() as UpdateZonePartialEnclosedV2
         val sceneX = (LUMBRIDGE_ZONE_X - 6) shl 3
         val sceneZ = (LUMBRIDGE_ZONE_Z - 6) shl 3
         assertEquals((x - sceneX) and 7.inv(), zone.zoneX)
@@ -75,7 +76,7 @@ class WorldTest {
         world.rebuild(LUMBRIDGE_ZONE_X, LUMBRIDGE_ZONE_Z, replayed = true)
         val sceneX = (LUMBRIDGE_ZONE_X - 6) shl 3
         val sceneZ = (LUMBRIDGE_ZONE_Z - 6) shl 3
-        val resets = sent.map { it as UpdateZoneFullFollows }.map { Triple(it.zoneX, it.zoneZ, it.level) }.toSet()
+        val resets = sent.map { it as UpdateZoneFullFollowsV2 }.map { Triple(it.zoneX, it.zoneZ, it.level) }.toSet()
         assertEquals(
             setOf(
                 Triple((x - sceneX) and 7.inv(), (z - sceneZ) and 7.inv(), 1),
@@ -122,7 +123,7 @@ class WorldTest {
         boats.flushZones()
         assertTrue(sent.isEmpty(), "not in the main world's zones")
         boats.flushDeck(WORLD)
-        val zone = sent.single() as UpdateZonePartialEnclosed
+        val zone = sent.single() as UpdateZonePartialEnclosedV2
         assertEquals(Triple(0, 0, 1), Triple(zone.zoneX, zone.zoneZ, zone.level))
     }
 
@@ -135,7 +136,7 @@ class WorldTest {
         boats.flushZones()
         assertTrue(sent.isEmpty(), "not in the main world")
         boats.flushDeck(WORLD)
-        val zone = sent.removeAt(0) as UpdateZonePartialEnclosed
+        val zone = sent.removeAt(0) as UpdateZonePartialEnclosedV2
         assertEquals(Triple(0, 0, 1), Triple(zone.zoneX, zone.zoneZ, zone.level))
         assertTrue(zone.payload.readableBytes() > 0)
 
@@ -175,7 +176,7 @@ class WorldTest {
         val wire = Unpooled.buffer().toJagByteBuf()
         try {
             encoder.encode(NopStreamCipher, wire, message)
-            val decoder = ServerPacketDecoderServiceV242(HuffmanCodec.create(Unpooled.wrappedBuffer(TestCache.huffman)), CacheProvider { HeadlessClient.NoCache })
+            val decoder = ServerPacketDecoderServiceV243(HuffmanCodec.create(Unpooled.wrappedBuffer(TestCache.huffman)), CacheProvider { HeadlessClient.NoCache })
             val decoded = decoder.decode(encoder.prot.opcode, wire, Session(0, AttributeMap())) as DecodedUrlOpen
             assertEquals("https://rsps.app", decoded.url)
         } finally {
@@ -190,7 +191,7 @@ class WorldTest {
         assertEquals(SOUND, (sent.single() as SynthSound).id)
         // Revisions 241 and 242 only take SOUND_AREA inside an enclosed zone update.
         world.flushZones()
-        assertTrue(sent.last() is UpdateZonePartialEnclosed)
+        assertTrue(sent.last() is UpdateZonePartialEnclosedV2)
     }
 
     @Test
@@ -228,7 +229,7 @@ class WorldTest {
             TspsWriter().u16(1).u16(PROJECTILE).u16(3222).u16(3218).u8(0).u16(172).u16(3225).u16(3218).u8(0).u16(124)
                 .u8(16).u16(64).u16(51).u16(75).u8(1).u16(PLAYER_INDEX).u8(2).u16(NPC_INDEX)
         world.handle(packet(TspsServerPacket.PROJECTILES, projectile))
-        val sent = sent.single() as ProjAnimSpecificV4
+        val sent = sent.single() as ProjAnimSpecificV5
         assertEquals(PROJECTILE, sent.id)
         assertEquals(-(PLAYER_INDEX + 1), sent.sourceIndex)
         assertEquals(NPC_INDEX + 1, sent.targetIndex)
@@ -298,11 +299,11 @@ class WorldTest {
         assertEquals(listOf(ObjCountSpecific::class, ObjEnabledOpsSpecific::class), sent.map { it::class })
         assertEquals(0b01010.toByte(), (sent.last() as ObjEnabledOpsSpecific).opFlags)
         val encoder = ObjEnabledOpsSpecificEncoder()
-        assertEquals(42, encoder.prot.opcode, "revision 242 obj_enabled_ops_specific")
+        assertEquals(117, encoder.prot.opcode, "revision 243 obj_enabled_ops_specific")
         val wire = Unpooled.buffer().toJagByteBuf()
         try {
             encoder.encode(NopStreamCipher, wire, sent.last() as ObjEnabledOpsSpecific)
-            val decoder = ServerPacketDecoderServiceV242(HuffmanCodec.create(Unpooled.wrappedBuffer(TestCache.huffman)), CacheProvider { HeadlessClient.NoCache })
+            val decoder = ServerPacketDecoderServiceV243(HuffmanCodec.create(Unpooled.wrappedBuffer(TestCache.huffman)), CacheProvider { HeadlessClient.NoCache })
             val decoded = decoder.decode(encoder.prot.opcode, wire, Session(0, AttributeMap())) as DecodedObjEnabledOpsSpecific
             assertEquals(0b01010, decoded.opFlags.value)
             assertEquals(PLANK, decoded.id)
@@ -379,6 +380,16 @@ class WorldTest {
     }
 
     /** A tsps packet with [payload]'s bytes, as TspsCodec.split would hand it over. */
+    @Test
+    fun `a jingle keeps its length`() {
+        // ClientProtocol encodePlayJingle: id, then the 24-bit length written high, low, middle.
+        // The Colosseum's victory jingle: 305 at 4,671 ms (0x00123F).
+        world.handle(packet(TspsServerPacket.PLAY_JINGLE, TspsWriter().u16(305).u8(0x00).u8(0x3F).u8(0x12)))
+        val jingle = sent.single() as MidiJingle
+        assertEquals(305, jingle.id)
+        assertEquals(4671, jingle.lengthInMillis)
+    }
+
     private fun packet(opcode: Int, payload: TspsWriter) = TspsPacket(opcode, payload.body())
 
     private companion object {

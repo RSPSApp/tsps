@@ -27,6 +27,8 @@ function actor(x, y, z = 0, privateArea = null) {
   player.setNeedsPlacement(false);
   player.getSession = () => ({ sendClientPacket: () => true, write() {} });
   player.getPrivateArea = () => privateArea;
+  player.messages = [];
+  player.sendMessage = (message) => player.messages.push(String(message));
   return player;
 }
 
@@ -190,8 +192,12 @@ test("kills: waterfall fire giant, shadow dungeon hound, mithril dragon, all fou
     assert.equal(done(elementalKiller, "defeat-one-of-each-elemental-in-the-workshop"), false,
       `not yet with only ${name}`);
   }
+  assert.deepEqual(elementalKiller.messages, [1, 2, 3].map(
+    (stage) => `<col=0040ff>Achievement Diary Stage Task - Current stage: ${stage}.</col>`,
+  ));
   Kandarin._test.npcDeath({ killer: elementalKiller, npc: fakeNpc("Fire elemental", 2715, 9877) });
   assert.equal(done(elementalKiller, "defeat-one-of-each-elemental-in-the-workshop"), true);
+  assert.equal(elementalKiller.messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 3);
 });
 
 test("the Seers' church organ and Sherlock only credit their own actions", async () => {
@@ -217,8 +223,12 @@ test("five Seers' flax picks and entering the Ranging Guild", async () => {
     Kandarin._test.picked({ player: picker, itemId: Items.FLAX, plant: "Flax" });
     assert.equal(done(picker, "collect-five-flax-from-the-seers-flax-fields"), false, `pick ${i + 1} is not five`);
   }
+  assert.deepEqual(picker.messages, [1, 2, 3, 4].map(
+    (stage) => `<col=0040ff>Achievement Diary Stage Task - Current stage: ${stage}.</col>`,
+  ));
   Kandarin._test.picked({ player: picker, itemId: Items.FLAX, plant: "Flax" });
   assert.equal(done(picker, "collect-five-flax-from-the-seers-flax-fields"), true);
+  assert.equal(picker.messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 4);
 
   const elsewhere = actor(2690, 3460);
   for (let i = 0; i < 5; i++) Kandarin._test.picked({ player: elsewhere, itemId: Items.FLAX, plant: "Flax" });

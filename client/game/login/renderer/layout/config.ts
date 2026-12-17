@@ -59,16 +59,34 @@ export function getRenderScale(host: LoginRendererHost) {
     
 }
 
+const assetIds = new WeakMap<object, number>();
+let nextAssetId = 1;
+
+/** A number for each loaded asset, so one asset replacing another changes the hash. 0 when absent. */
+function assetId(asset: object | null | undefined): number {
+    if (!asset) return 0;
+    let id = assetIds.get(asset);
+    if (id === undefined) assetIds.set(asset, (id = nextAssetId++));
+    return id;
+}
+
+/**
+ * The loaded title assets. They can arrive after a screen is first drawn (a world's own art once
+ * its server answers, the cache art after boot), and most login screens have no caret to redraw
+ * them, so each one changes the hash when it arrives or is replaced.
+ */
 export function getTitleAssetStateHash(host: LoginRendererHost) {
 
-        return `${host.logoImageLoaded ? 1 : 0}|${host.logoSprite ? 1 : 0}|${
-            host.titleBackgroundImage ? 1 : 0
-        }|${host.titleboxSprite ? 1 : 0}|${host.titlebuttonSprite ? 1 : 0}|${
+        return `${host.logoImageLoaded ? 1 : 0}|${assetId(host.logoSprite)}|${
+            assetId(host.titleBackgroundImage)
+        }|${host.titleBackgroundFromCache ? 1 : 0}|${assetId(host.customTitleBackgroundImage)}|${
+            assetId(host.titleboxSprite)
+        }|${assetId(host.titlebuttonSprite)}|${
             host.titleMuteSprites?.length ?? 0
-        }|${host.fontBold12 ? 1 : 0}|${host.fontPlain11 ? 1 : 0}|${host.fontPlain12 ? 1 : 0}|${
-            host.loginScreenRunesAnimation ? 1 : 0
+        }|${assetId(host.fontBold12)}|${assetId(host.fontPlain11)}|${assetId(host.fontPlain12)}|${
+            assetId(host.loginScreenRunesAnimation)
         }`;
-    
+
 }
 
 export function syncMobileViewportState(host: LoginRendererHost, state: LoginState, keyboardFocused = false) {

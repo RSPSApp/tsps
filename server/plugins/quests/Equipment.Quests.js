@@ -10,9 +10,7 @@
  * world.json pluginConfig `"quests:equipment-requirements": false` disables the check;
  * it defaults to true when the Quests plugin is active, independently of PvP mode.
  *
- * Not gated:
- *  - player bots, which gear up from loadouts rather than quests;
- *  - disabled or missing quests, so the item never becomes unwearable.
+ * Not gated: disabled or missing quests, so the item never becomes unwearable.
  */
 const DATA = require("./data/quest-equipment.json");
 const EQUIPMENT_REQUIREMENTS_CONFIG = "quests:equipment-requirements";
@@ -60,7 +58,7 @@ function checkEquipment(event) {
   const { player, item } = event;
   const itemId = item?.getId?.();
   const entry = requirements().get(itemId);
-  if (!entry || player.isPlayerBot?.()) return;
+  if (!entry) return;
   if (questComplete(player, entry.quest)) return;
   event.allow = false;
   event.messages = refusalMessages(itemId, entry);

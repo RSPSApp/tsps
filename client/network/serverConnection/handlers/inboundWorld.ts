@@ -422,21 +422,13 @@ export function handleInboundWorld(msg: any): boolean {
                 // Apply attack option varps to ClientState for menu building
                 if (varpId === VARP_OPTION_ATTACK_PRIORITY_PLAYER) {
                     ClientState.playerAttackOption = Math.max(0, Math.min(4, value | 0));
-                    console.log(
-                        `[varp] Player attack option set to ${ClientState.playerAttackOption}`,
-                    );
                 } else if (varpId === VARP_OPTION_ATTACK_PRIORITY_NPC) {
                     ClientState.npcAttackOption = Math.max(0, Math.min(3, value | 0));
-                    console.log(`[varp] NPC attack option set to ${ClientState.npcAttackOption}`);
                 } else if (varpId === VARP_FOLLOWER_INDEX) {
                     const followerIndex = value & 0xffff;
                     ClientState.followerIndex = followerIndex === 65535 ? -1 : followerIndex;
-                    console.log(`[varp] Follower index set to ${ClientState.followerIndex}`);
                 } else if (varpId === VARP_COMBAT_TARGET_PLAYER_INDEX) {
                     ClientState.combatTargetPlayerIndex = value === -1 ? -1 : value & 0x7ff;
-                    console.log(
-                        `[varp] Combat target player index set to ${ClientState.combatTargetPlayerIndex}`,
-                    );
                 }
             }
         } catch (err) {

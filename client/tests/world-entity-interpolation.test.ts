@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 const { WorldEntity } = require("../game/worldview/WorldEntity");
+const { WorldViewManager } = require("../game/worldview/WorldViewManager");
 
 // A boat's position arrives once a server tick (30 client cycles). OSRS ends each move 33
 // cycles after its step arrived (LinearWorldEntityInterpolator), so a move starts about 3
@@ -71,6 +72,42 @@ for (const frameRate of [60, 144]) {
     assert.ok(boat.position.x < 330, "not there before cycle 133");
     boat.interpolatePath(133, 0);
     assert.equal(boat.position.x, 330);
+}
+
+// With positions arriving on time the boat covers the same distance every frame, whatever part of
+// a cycle the server's tick falls on. Taking the cycle from one clock and its fraction from another
+// moved it backwards in up to a third of the frames; whole units and a move that ended mid-frame
+// made its pace uneven.
+for (const frameRate of [60, 144, 240]) {
+    for (const tickOffsetMs of [0, 7, 13]) {
+        const manager = new WorldViewManager();
+        const boat = new WorldEntity(3);
+        (manager as any).worldEntities.set(3, boat);
+        boat.setPosition({ x: 0, y: 0, z: 0, orientation: 0 });
+        const pace = (STEP * 1000) / 600 / frameRate;
+        let tick = 0;
+        let lastX = 0;
+        for (let frame = 1; frame <= 10 * frameRate; frame++) {
+            const ms = (frame * 1000) / frameRate;
+            while (ms >= (tick + 1) * 600 + tickOffsetMs) {
+                tick++;
+                // The packet is read when it arrives, not on the frame.
+                boat.queuePosition(
+                    { x: tick * STEP, y: 0, z: 0, orientation: 0 },
+                    Math.floor((tick * 600 + tickOffsetMs) / CYCLE_MS),
+                );
+            }
+            manager.interpolateEntities(ms / CYCLE_MS);
+            if (ms > 3000) {
+                const moved = boat.position.x - lastX;
+                assert.ok(
+                    Math.abs(moved - pace) < pace * 0.05,
+                    `${frameRate} fps, ${tickOffsetMs} ms: moved ${moved} on frame ${frame}, the pace is ${pace}`,
+                );
+            }
+            lastX = boat.position.x;
+        }
+    }
 }
 
 console.log("world entity interpolation check passed");

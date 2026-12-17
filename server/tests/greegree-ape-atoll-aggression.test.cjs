@@ -186,6 +186,8 @@ test("Monkey Madness II gate, archer row: the Marim tower and gate archers hunt 
     ["Marim tower archer 5274", MARIM_ARCHER, at(2770, 2774), at(2771, 2774)],
     ["Marim tower archer 5272", MARIM_ARCHER_2, at(2774, 2768), at(2775, 2768)],
     ["gate archer 5273", GATE_ARCHER, at(2713, 2753), at(2714, 2753)],
+    // Padulah (cl149, aggressive in the data), spawn 2757,2788.
+    ["Padulah 5263", core.NpcIdentifiers.PADULAH, at(2757, 2788), at(2758, 2788)],
   ];
   for (const [label, id, spawn, stand] of rows) {
     mm2Complete = false;

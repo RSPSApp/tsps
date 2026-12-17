@@ -102,11 +102,12 @@ const HUMAN_AGGRESSIVE_NATIVES = new Set([5238, 5242, 5243, 5244, 5275, 5276]);
  * Ape Atoll natives that stop hunting a human once Monkey Madness II is complete. Wiki Monkey Madness II, Rewards: "All NPCs
  * on the surface of Ape Atoll will be non-aggressive without requiring the use of Monkey greegrees"; Ape Atoll and Marim:
  * the inhabitants "become tolerant towards the player" (only monkey zombies and skeletal apes stay aggressive). The flipped
- * natives above, plus the Monkey Archers, which are aggressive in the data itself, so the MM2 gate on the flip alone left
- * them hunting: Marim towers 5272/5274, Ape Atoll gate 5273 (Wiki Monkey Archer, cl86; its infobox only names the
- * greegree). The other gate archer, 6813, is neither attackable nor aggressive in the cache.
+ * natives above, plus the surface natives that are aggressive in the data itself, so the MM2 gate on the flip alone left
+ * them hunting: Padulah 5263 (cl149, Marim) and the Monkey Archers on the Marim towers 5272/5274 and at the Ape Atoll gate
+ * 5273 (Wiki Monkey Archer, cl86; its infobox only names the greegree). The other gate archer, 6813, is neither attackable
+ * nor aggressive in the cache. Monkey zombies and the dungeon skeletons are not listed: they stay aggressive.
  */
-const CALM_AFTER_MM2_NATIVES = new Set([...HUMAN_AGGRESSIVE_NATIVES, 5272, 5273, 5274]);
+const CALM_AFTER_MM2_NATIVES = new Set([...HUMAN_AGGRESSIVE_NATIVES, 5263, 5272, 5273, 5274]);
 /** Players whose login has finished; equipment changes before it are the login's own. */
 const bootstrapped = new WeakSet();
 

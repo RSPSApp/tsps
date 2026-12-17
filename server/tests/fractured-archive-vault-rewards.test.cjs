@@ -179,3 +179,27 @@ test("the collection log's Fractured Archive count is its overall completion rec
   Records.collectionLogCount(other);
   assert.equal(other.count, null);
 });
+
+test("opening the chest adds one loot tracker entry named by loc 63298, once", async (t) => {
+  const { player } = actor(t);
+  const room = vaultRoom(player);
+  const scripts = [];
+  t.mock.method(player.getPacketSender(), "sendClientScript", (id, ...args) => { scripts.push([id, ...args]); return player.getPacketSender(); });
+  const loot = {
+    unique: null,
+    entries: [{ id: core.ItemIdentifiers.RONDACHE, amount: 1 }, { id: core.ItemIdentifiers.COINS, amount: 5000 }],
+    pet: null,
+    logged: false,
+  };
+  room.openChest(player, loot);
+  const source = scripts.filter(([id]) => id === 7193);
+  assert.equal(source.length, 1);
+  assert.equal(source[0][1], 63298, "named after tfa_loottracker_source");
+  assert.equal(core.CacheDefinitions.getObject(63298).name, "The Fractured Archive");
+  assert.equal(source[0][3], 3, "a raid chest's category");
+  const key = source[0][2];
+  assert.deepEqual(scripts.filter(([id]) => id === 7194).map(([, loc, k, item, amount]) => [loc, k, item, amount]),
+    [[63298, key, core.ItemIdentifiers.RONDACHE, 1], [63298, key, core.ItemIdentifiers.COINS, 5000]]);
+  room.openChest(player, loot);
+  assert.equal(scripts.filter(([id]) => id === 7193).length, 1, "reopening adds no second entry");
+});

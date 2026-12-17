@@ -340,11 +340,23 @@ function logItem(player, itemId, amount) {
 }
 
 /** Each chest entry reaches the log once, and the pet once through its own award path. */
+/**
+ * The loot tracker's entry for the chest: loc 63298 (tfa_loottracker_source, "The Fractured Archive"), a loc
+ * the map never places, so script 7193 names the entry after it. Not captured: that live sends this loc is
+ * inferred from its name, and category 3 is what the other raids' chests use here (CoX, ToB, ToA).
+ */
+const LOOT_TRACKER_LOC = 63298;
+const LOOT_TRACKER_CATEGORY = 3;
+
 function logLoot(player, loot) {
   awardPet(player, loot);
   if (loot.logged) return;
   loot.logged = true;
   for (const { id, amount } of loot.entries) Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: id, amount });
+  const tracked = loot.entries.filter(({ amount }) => amount > 0).map(({ id, amount }) => [id, amount]);
+  if (tracked.length > 0) {
+    Shared.api().emitCustomEvent("loot-tracker:add-loc", { player, locId: LOOT_TRACKER_LOC, category: LOOT_TRACKER_CATEGORY, items: tracked });
+  }
 }
 
 /** Unclaimed loot neither the bank nor the inventory could take, kept for the next login rather than deleted. */

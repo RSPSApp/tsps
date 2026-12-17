@@ -1158,7 +1158,7 @@ test("Mourning's End Part I: rotten apples go into the orchard press while it sh
   const from = tileOf(f);
   useOn(f, I.ROTTEN_APPLES, full, tile);
   // #8064: the same crush as the mush, on the press and down again, with the transcript's two boxes.
-  assert.deepEqual([count(f, I.ROTTEN_APPLES), count(f, I.APPLE_BARREL)], [0, 0], "the quest's press answers its full loc too");
+  assert.deepEqual([count(f, I.ROTTEN_APPLES), count(f, I.APPLE_BARREL)], [1, 0], "the quest's press answers its full loc too; a save mid-crush keeps the apples");
   assert.equal(current(f)?.text, "You use the apple press to crush your rotten apples.");
   assert.deepEqual(tileOf(f), tile, "on the press");
   assert.deepEqual(seen(f).filter((line) => line.startsWith("anim")), ["anim human_applecrush"]);

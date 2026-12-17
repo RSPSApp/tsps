@@ -1140,7 +1140,9 @@ module.exports = function registerMourningsEndPartIQuest(api) {
    * press: the same crush as Brewing's apple mush (Press.Brewing.climb: on the press, human_applecrush and
    * the press's spotanim, down again). Transcript:Mourning's End Part I gives the two lines as boxes, the
    * second with the apple barrel. Ours (not captured): the first as the crush starts, the barrel and the
-   * second as the player steps down. A world without Brewing swaps them at once.
+   * second as the player steps down, the apples swapped for it only then (a save mid-crush keeps the
+   * apples; the climb holds the player, so they can't be dropped meanwhile). A world without Brewing
+   * swaps them at once.
    */
   function applesOnPress(player, event) {
     const { objectId } = event;
@@ -1148,10 +1150,11 @@ module.exports = function registerMourningsEndPartIQuest(api) {
     const stage = quest.getStage(player);
     if (stage < STAGE_ELENA || stage >= STAGE_STORES) return false;
     if (!held(player, ROTTEN_APPLES)) return false;
-    take(player, ROTTEN_APPLES, 1);
     const box = (dialogue) => player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(dialogue));
     box(new StatementDialogue(0, "You use the apple press to crush your rotten apples."));
     const done = () => {
+      if (!held(player, ROTTEN_APPLES)) return;
+      take(player, ROTTEN_APPLES, 1);
       give(player, APPLE_BARREL, 1);
       box(new ItemStatementDialogue(0, APPLE_BARREL, "You get a barrel full of crushed rotten apples."));
     };

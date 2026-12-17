@@ -156,6 +156,11 @@ function respawnTree(event) {
   if (!event.handled) event.respawnTicks = faster(event.respawnTicks);
 }
 
+/** `tormented-synapse:instant` { player, instant }: Raging Echoes' Inspect converts a synapse to emberlight, a scorching bow or a purging staff. */
+function synapseInstant(request) {
+  if (passive(request.player, "synapseInstant")) request.instant = true;
+}
+
 /** `zulrah:damage-cap` { player, uncapped }: Raging Echoes and Demonic Pacts have no cap on a hit on Zulrah. */
 function zulrahDamageCap(request) {
   if (passive(request.player, "zulrahUncapped")) request.uncapped = true;
@@ -184,6 +189,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("npc:respawn-ticks", respawnNpc);
   api.onCustomEvent("mining:respawn-ticks", respawnRock);
   api.onCustomEvent("woodcutting:deplete-tree", respawnTree);
+  api.onCustomEvent("tormented-synapse:instant", synapseInstant);
   api.onCustomEvent("zulrah:damage-cap", zulrahDamageCap);
   api.onCustomEvent("wilderness-boss:gate", wildernessBossGate);
 };

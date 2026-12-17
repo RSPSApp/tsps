@@ -229,6 +229,7 @@
       "passives": {
         "dropRate": { "fromTier": { "1": 2, "4": 5 } },
         "respawnDivisor": 3,
+        "synapseInstant": { "fromTier": 0 },
         "zulrahUncapped": { "fromTier": 0 },
         "runEnergy": { "fromTier": 1 },
         "scrollBoxes": { "fromTier": 1 },

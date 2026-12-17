@@ -112,10 +112,12 @@ function assembledUnstrung(event = {}) {
   const { player, itemId, amount } = event;
   if (!player || itemId !== api.core.ItemIdentifiers.RUNITE_CROSSBOW_U_ || !(amount > 0)) return;
   const flags = stage(player);
-  clearStage(player);
   if (!active(player) || !hasInput(event, api.core.ItemIdentifiers.YEW_STOCK)
     || !hasInput(event, api.core.ItemIdentifiers.RUNITE_LIMBS)
-    || !flags.has(FLAGS.STOCK) || !flags.has(FLAGS.LIMBS)) return;
+    || !flags.has(FLAGS.STOCK) || !flags.has(FLAGS.LIMBS)) {
+    clearStage(player);
+    return;
+  }
   saveStage(player, new Set([FLAGS.UNSTRUNG, ...(flags.has(FLAGS.STRING) ? [FLAGS.STRING] : [])]));
 }
 

@@ -144,17 +144,25 @@ function announceTierComplete(player, diary, tier, generation) {
   ));
 }
 
-/** Emits progress only for a valid, unfinished task after its owner changes task state. */
-function notifyTaskProgress(player, diary, taskKey) {
+/**
+ * Emits progress only for a valid, unfinished task after its owner changes task state. When `stage`
+ * is given it is the 1-based stage just reached, and OSRS prints its stage chat line on that tick
+ * (rsprox 102, 1710, 1788: e.g. `<col=0040ff>Achievement Diary Stage Task - Current stage: 1.</col>`).
+ */
+function notifyTaskProgress(player, diary, taskKey, stage) {
   if (!api || typeof player?.getAttribute !== "function" || player.isRegistered?.() !== true
     || !tierOfTask(diary, taskKey) || doneTasks(player, diary).has(taskKey)) return false;
+  if (Number.isInteger(stage) && stage > 0) {
+    player.sendMessage(`<col=0040ff>Achievement Diary Stage Task - Current stage: ${stage}.</col>`);
+  }
   api.emitCustomEvent("diary:task-progressed", { player, diary: diary.key, task: taskKey });
   return true;
 }
 
 /**
- * A counted task that moved but is not done: `notifyTaskProgress`, plus the chat line OSRS prints
- * on each step (rsprox 73, 1102, 1710: every banana pick and seaweed pickup before the fifth).
+ * A counted task that moved but is not done: `notifyTaskProgress` without a stage, plus the older
+ * task-updated line OSRS prints on each step (rsprox 73, 1102, 1710: every Karamja banana pick and
+ * seaweed pickup before the fifth).
  */
 function notifyTaskUpdated(player, diary, taskKey) {
   if (!notifyTaskProgress(player, diary, taskKey)) return false;

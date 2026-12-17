@@ -190,6 +190,8 @@
       "unlockSpotanim": 2603,
       "shopStock": {
         "_additions": "The Wiki's league trivia (Lumbridge General Store, Horvik's Armour Shop, Slayer Equipment, Trader Stan's Trading Post) and the league page's Accommodations due to region locking. Amounts no capture or table gives are ours: the amount a shop that sells the item on any world has (fishing bait: Gerrant's 1500; black platelegs: Louie's 1; hunters' crossbow: Leon's 2), the Fortis General Store's recorded 10 pestles and 5 box traps, and the Slayer shop's recorded 50 elemental shields.",
+        "_keep": "Wiki Trailblazer_Reloaded_League: 'shops will restock after every transaction', so a league character's buy or sale leaves the stock as it was.",
+        "keep": true,
         "generalStores": { "BOX_TRAP": 5 },
         "additions": {
           "Lumbridge General Store": { "PESTLE_AND_MORTAR": 10 },

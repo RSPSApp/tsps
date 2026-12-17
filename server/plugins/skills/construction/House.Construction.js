@@ -1234,7 +1234,7 @@ function spiritTreeHouse(request) {
   request.built = hasSpiritTree(save);
 }
 
-/** The tile beside the house's spirit tree: east of its footprint, on its south row. */
+/** The tile beside the house's spirit tree: east of its footprint, on its south row. A spade turn does not move the footprint. */
 function spiritTreeLanding(house) {
   const entry = house.furnitureEntries().find(({ furniture, room }) => isSpiritTree(furniture) && house.furnitureObjectId(room, furniture) >= 0);
   if (!entry) return null;

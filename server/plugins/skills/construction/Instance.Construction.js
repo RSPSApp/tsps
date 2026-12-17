@@ -55,6 +55,11 @@ function createTestHouseSave() {
 /** Home Sweet Home, the music of every player-owned house. */
 const HOME_SWEET_HOME_TRACK = 454;
 
+/** A placed piece's loc face: the hotspot's face, a spirit tree's spade `turn`, then the room. */
+function furnitureFacing(furniture, roomRotation) {
+  return (furniture.face + (furniture.turn || 0) + roomRotation) & 3;
+}
+
 class PlayerHouseInstance extends PrivateArea {
   owner = null;
   buildingMode = false;
@@ -104,6 +109,8 @@ class PlayerHouseInstance extends PrivateArea {
           const furnitureByLocation = {};
           for (const saved of Object.values(room.furnitureByLocation ?? {})) {
             const template = this.getTemplateHotspot(room.roomKey, saved.sourceObjectId, saved.localX, saved.localY);
+            // `turn` is a spirit tree's spade rotation, kept off `face`: face stays the hotspot's,
+            // which is what removal matches the click against.
             const furniture = template ? { ...saved, sourceObjectId: template.id, type: template.type, face: template.face } : saved;
             furnitureByLocation[this.furnitureKey(furniture.localX, furniture.localY, furniture.type)] = furniture;
           }
@@ -774,7 +781,7 @@ class PlayerHouseInstance extends PrivateArea {
               objectId,
               new Location(this.allocation.baseX + (gridOffset + x) * 8 + local.x, this.allocation.baseY + (gridOffset + y) * 8 + local.y, plane),
               furniture.type,
-              (furniture.face + room.rotation) & 3,
+              furnitureFacing(furniture, room.rotation),
               this,
             );
             this.furnitureObjects.push(object);
@@ -821,7 +828,7 @@ class PlayerHouseInstance extends PrivateArea {
         const local = this.rotatedFootprint(furniture.localX, furniture.localY, furniture.sourceObjectId, furniture.face, room.rotation);
         entries.push({ furniture, room, position: { x, y, plane },
           location: new Location(this.allocation.baseX + (gridOffset + x) * 8 + local.x, this.allocation.baseY + (gridOffset + y) * 8 + local.y, plane),
-          face: (furniture.face + room.rotation) & 3 });
+          face: furnitureFacing(furniture, room.rotation) });
       }
     }
     return entries;

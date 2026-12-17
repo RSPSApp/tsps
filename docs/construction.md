@@ -17,7 +17,7 @@ covers something, this page says so.
 | `Data`, `Estate` | Tables from `data/*.json`; house locations and styles |
 | `Stairs` | Climbing between floors, building a room through a staircase |
 | `Portals`, `Altars`, `Storage`, `Servants`, `EstateAgent` | Portal chamber and nexus, altars and burners, costume storage, servants, Estate agents |
-| `JewelleryBox`, `Mounted`, `SuperiorGarden`, `Lectern` | Teleport furniture and teleport tablets |
+| `JewelleryBox`, `Mounted`, `SuperiorGarden`, `Lectern` | Teleport furniture, the spirit tree's spade rotation, and teleport tablets |
 | `Workshop`, `Workbench`, `Kitchen`, `Tea`, `Study`, `CombatRoom` | Tool stores, clockmaker's bench, repair stand, flatpacks, larders, shelves, barrels, kettles and tea, telescope, crystal ball, clock, adventure log, combat dummies |
 | `Bookcase`, `TipJar`, `Scrying`, `CapeHanger`, `Trophies` | Bookcases, tip jars, the scrying pool, the cape hanger, skill hall trophy displays |
 | `CombatRings` | Boxing, fencing and combat rings, ranging pedestals, racks, the balance beam |
@@ -119,7 +119,14 @@ and restores input itself.
   middle of the captured landing spots (tsps has no Xeric's talisman item yet).
 - **Superior garden spirit tree, fairy ring, spiritual fairy tree:** hand the player to the
   networks (`spirit-trees:open`, `spirit-trees:last-destination`, `fairy-rings:configure`,
-  `fairy-rings:zanaris`, `fairy-rings:last-destination`), whose rules apply.
+  `fairy-rings:zanaris`, `fairy-rings:last-destination`), whose rules apply. A spade on a spirit
+  tree or a spirit tree & fairy ring, in building mode, asks which way to turn it
+  ("Which direction would you like to rotate the tree?": Clockwise / Anti-clockwise / 180 degrees)
+  and plays the dig dialogue (rsprox.net [2884](https://rsprox.net/download/2884), rev 230). The
+  first time is the long objection; `poh_spirit_tree_uprooted` then makes later turns the short
+  one. Outside building mode: "You must be in building mode to try rotating the tree." The turn
+  is kept off the hotspot's face, so Remove still finds the tree, and the 2×2 footprint (and the
+  house landing beside it) stays where it is.
 - **Lecterns:** Study opens `teletabs_craft_if` (403) after setting varp 4074 to the lectern's
   tablet enum (4108, 4178, 4179, 5267-5271 by lectern) and varp 2224 (quantity). Tabs set varbit
   10600; confirm makes one tablet every 4 ticks (`poh_create_magic_tablet`, synth 228), each

@@ -362,8 +362,8 @@
       "trapMultiplier": 2, "lureTicks": 2, "_lureTicks": "ours, as Trickster: every trap looks for prey every 2 ticks.",
       "burnToggle": "league_relic_woodsman_toggle_burn", "bankToggle": "league_relic_woodsman_toggle_bank",
       "rumourXpMultiplier": 2, "sackRollMultiplier": 2, "implingLootMultiplier": 2,
-      "trapSeeds": ["Acorn", "Willow seed", "Maple seed", "Yew seed", "Magic seed", "Guam seed", "Marrentill seed", "Tarromin seed", "Harralander seed", "Ranarr seed", "Toadflax seed", "Irit seed", "Avantoe seed", "Kwuarm seed", "Snapdragon seed", "Cadantine seed", "Lantadyme seed", "Dwarf weed seed", "Torstol seed", "Huasca seed"],
-      "_trapSeeds": "Wiki: traps \"always drop a random herb seed or tree seed when harvested\", linked to the Herb patch and Tree patch seed lists (15 herb seeds, 5 tree seeds). The Wiki gives no weights: ours, one seed, every kind equally likely.",
+      "trapSeeds": ["ACORN", "WILLOW_SEED", "MAPLE_SEED", "YEW_SEED", "MAGIC_SEED", "GUAM_SEED", "MARRENTILL_SEED", "TARROMIN_SEED", "HARRALANDER_SEED", "RANARR_SEED", "TOADFLAX_SEED", "IRIT_SEED", "AVANTOE_SEED", "KWUARM_SEED", "SNAPDRAGON_SEED", "CADANTINE_SEED", "LANTADYME_SEED", "DWARF_WEED_SEED", "TORSTOL_SEED", "HUASCA_SEED"],
+      "_trapSeeds": "Wiki: traps \"always drop a random herb seed or tree seed when harvested\", linked to the Herb patch and Tree patch seed lists (15 herb seeds, 5 tree seeds, by ItemIdentifiers key). The herb seeds table also lists the Gout tuber, left out on purpose: the relic says \"herb seed\" and a tuber is not one (ours). The Wiki gives no weights: ours, one seed, every kind equally likely.",
       "_implings": "A jar's loot doubled and noted (Wiki); its clue rolls are not loot, and an item that neither stacks nor notes stays single (as the other noted-loot relics: ours). The sack's doubled rolls are its loot rolls, not its blueprint, kit and outfit rolls."
     },
     "connivingClues": {

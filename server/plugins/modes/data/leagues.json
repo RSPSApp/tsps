@@ -281,6 +281,7 @@
       "passives": {
         "dropRate": { "fromTier": { "1": 2, "4": 5 } },
         "zulrahUncapped": { "fromTier": 0 },
+        "wildernessBossesOpen": { "fromTier": 0 },
         "runEnergy": { "fromTier": 1 },
         "scrollBoxes": { "fromTier": 1 },
         "farmingTicks": { "fromTier": 1, "multiplier": 5 },

@@ -49,3 +49,43 @@ Murphy's existing dive receipt now lands at the revision 242 cache's actual anch
 The existing equipment, weight, free-slot, pet, five-rock and Nung-unlock checks remain. Focused checks use the real cache map, World turns and decoded client object actions for rock collection and both pen directions, alongside the existing council/hand-in controls. The ordinary Murphy dialogue was also reproduced on the original source: it earned the gear, landed inside the cliff and could not walk out.
 
 This is a reachable-route correction, not a new boat cutscene or a complete Recipe for Disaster parity claim. The missing departure cutscene in the follow-up report remains unverified. Refs #7599.
+
+## Freeing Pirate Pete parity — 16 December 2026
+
+Played start to finish on `e9f0cd8411` (agent, claude-opus-5-5, slot 7, headless MCP). The account had the opening feast seen, Goblin Diplomacy done and Cooking 40. It entered the dining room by the large doors. After the start, travel was by `travel_to` and the Lumbridge Home Teleport only; Cook's Assistant was added as declared setup when the castle range refused. Checked against the live recording RFD-PiratePete and [Freeing Pirate Pete](https://oldschool.runescape.wiki/w/Recipe_for_Disaster/Freeing_Pirate_Pete).
+
+| Step | 1895 after | Matches the recording |
+| --- | --- | --- |
+| Inspect Pirate Pete (Aris) | 10 | yes |
+| Cook: recipe, then cod, kelp and breadcrumbs answers (1877, 1873, 1874, 1876 set), "Thanks!" | 20 | yes |
+| Murphy's crab talk | 30 | yes |
+| Fishbowl to Murphy: gear item box | 40 | yes (item box checked after a restart) |
+| Dive: fade, boat copy at +3, two timed lines, slide at +18, sea bed at +24, weapon and shield unequipped, 1872 = 1 | 40 | yes |
+| Kelp: pick animation, "You take some Kelp." two ticks later | 40 | yes |
+| Rocks: five ground items into the pocket (1869 1 to 5), sixth refused, rocks respawn | 40 | yes |
+| Cave before Nung: "You have no idea what is in there..." | 40 | yes |
+| Nung: camera on the cave mouth for four ticks, then the talk goes on | 50 | yes |
+| Cave: in with five rocks (1871 = 1), five mudskippers, out with the kick-off three ticks later | 50 | yes |
+| Nung: hides handed over (1875 = 5), needle talk, needle and wire | 60, 70, 80 | yes |
+| Pen: the guards' three lines once (1870 = 1), then on the sea bed with both messages; a giant crab killed | 90 | yes |
+| Pen exit, kick-off, weapon and shield unequipped | 90 | yes |
+| Anchor: "You have to drop all of your rocks to surface.", boat at +4, three timed lines, dock at +26, "You return to port." at +31 | 90 | yes |
+| Grinding; combining before the Cook explains: "You do not yet know how to make fishcakes." | 90 | yes |
+| Cook with all four ingredients | 100 | yes |
+| Combine, cook on the range ("You manage to cook a fishcake.") | 100 | yes |
+| Eat a fishcake: item box, then "I think I'll leave it." keeps it; "Yes, I'm hungry!" eats ("You eat the fishcake.") | 100 | yes |
+| Inspect with a fishcake: "Stop messing about and use the fishcakes on him!" | 100 | yes |
+| Fishcake on Pete: QP +1, Cooking, Fishing, Smithing and Crafting +1,000, scroll; Aris's line and tally 1852 once it closes | 110 | yes |
+| Relog | 110 | yes |
+| A second dive, one rock, then a home teleport: "You have lost all of the rocks you had collected." | 40 | yes |
+
+Found in play and fixed: once Aris had been asked, the Cook always played the "I have all the ingredients" branch, which set the stage to 100 with no ingredients.
+
+This replaces the authored rock piles and the instant dive in "Pirate Pete diving route" above: the recording's rocks are ground items on the sea bed, and the player lands at `(2964, 9478, 1)` after the boat scene.
+
+Differences left as they are:
+- The boat copy plays the Fishing Trawler's music area, so a new account unlocks Trawler there; the recording does not show it.
+- The recording dives with a weapon only; a shield is unequipped too, as the recording does at the pen exit.
+- The journal lines for stages 30 and 40 are authored.
+
+Tests: `qh728-q094`, `quest-plugins`, `rfd-dragon-token-bank`, `quest-helper-rfd`, `quests-login-death-hooks`, `npc-dialogue-event-entrypoints`, `cooking`, `food-effects`.

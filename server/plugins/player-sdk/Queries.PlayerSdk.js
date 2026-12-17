@@ -381,7 +381,7 @@ class ClientQueries {
   /** A player's username. */
   name(handle) {
     // Scripts start before the first scene update. The client already knows its own login.
-    if (handle && this.actor === "self" && handle === this.self()) return this.username;
+    if (handle && this.actor === "self" && ClientQueries.playerOf(handle) === ClientQueries.playerOf(this.self())) return this.username;
     const shown = this.#shown(handle);
     if (shown !== undefined) return shown?.kind === "player" ? shown.name : null;
     return ClientQueries.playerOf(handle)?.getUsername?.() ?? null;

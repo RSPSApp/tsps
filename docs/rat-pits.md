@@ -111,6 +111,10 @@ These are isolated in code and marked in comments; none has an authoritative rec
   paid to the winner). Transcript:Kitten marks only the victory overhead as overhead and
   writes the victory/loss line and cat meow as chathead dialogue, which is how they are
   implemented.
+- Player exit outcomes: leaving the pit, logging out, disconnecting or dying mid-fight
+  forfeits the leaver's stake to the opponent, while server shutdown refunds open sessions.
+  The Wiki only states that a cat running away or dying loses the bet; treating an
+  unrecorded player exit as a forfeit and refunding on shutdown are implementation choices.
 - Tactic option text discrepancy: `Transcript:Kitten` says `Just take care of yourself
   cat.` while the Rat Pits rules table paraphrases it as `Just be careful in there cat.`;
   the transcript wording is implemented. Rat Pits entrance landing tiles come from the

@@ -344,11 +344,11 @@ test("repeated confirm/start clicks never debit twice and settled matches cannot
   Combat.setRandomSource(null);
 });
 
-test("cancelAll (shutdown cleanup) refunds open fights and closes the HUD silently", async (t) => {
+test("server shutdown hook refunds open fights and closes the HUD silently", async (t) => {
   const a = actor(t, "ratpits-shutdown-a");
   const b = actor(t, "ratpits-shutdown-b");
   const session = await startFight(t, a, b);
-  assert.equal(MatchModule.cancelAll(false), true);
+  PM.emitServerShutdown({});
   assert.equal(session.phase, "ended");
   assert.equal(a.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000);
   assert.equal(b.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000);
@@ -357,6 +357,81 @@ test("cancelAll (shutdown cleanup) refunds open fights and closes the HUD silent
   assert.equal(a.packets.walkables.at(-1)[0], -1);
   assert.equal(b.packets.walkables.at(-1)[0], -1);
   assert.equal(MatchModule.sessionOf(a.p), null);
+  // A second shutdown hook must not pay anything again.
+  PM.emitServerShutdown({});
+  assert.equal(session.phase, "ended");
+  assert.equal(a.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000);
+  assert.equal(b.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000);
+  assert.equal(b.messages.filter((line) => line === Common.MESSAGES.challengeCancelled).length, 0);
+});
+
+test("player death mid-fight forfeits to the opponent and settles the pot once", async (t) => {
+  const a = actor(t, "ratpits-deathfight-a");
+  const b = actor(t, "ratpits-deathfight-b");
+  const session = await startFight(t, a, b);
+  assert.equal(a.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 900);
+  assert.equal(b.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 900);
+
+  PM.emitPlayerDeath({ player: a.p, killer: null, itemsLost: false, handled: false });
+  assert.equal(session.phase, "ended");
+  assert.equal(session.settled, true);
+  assert.equal(session.escrow.size, 0);
+  assert.equal(a.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 900, "the dead player forfeits the stake");
+  assert.equal(b.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1100, "the opponent takes the pot");
+  assert.equal(session.settlement.payouts.get(a.p), 0);
+  assert.equal(session.settlement.payouts.get(b.p), 200);
+  assert.equal(session.fight.result.winner, 1);
+  assert.equal(session.fight.result.reason, "player left");
+  assert.deepEqual(b.packets.jingles.map(([id]) => id), [Common.JINGLE_WIN]);
+  assert.equal(currentDialogue(b)?.getText?.(), Common.MESSAGES.victory(200));
+  assert.equal(b.messages.includes(Common.MESSAGES.challengeCancelled), false);
+  assert.equal(Rewards._test.boards.has(a.p), false);
+  assert.equal(Rewards._test.boards.has(b.p), true, "the opponent sees the result HUD");
+  assert.equal(MatchModule.sessionOf(a.p), null);
+  assert.equal(MatchModule.sessionOf(b.p), null);
+
+  PM.emitPlayerDeath({ player: a.p, killer: null, itemsLost: false, handled: false });
+  assert.equal(a.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 900);
+  assert.equal(b.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1100);
+});
+
+test("player death during betting cancels without taking coins and tells the opponent once", async (t) => {
+  const a = actor(t, "ratpits-deathbet-a");
+  const b = actor(t, "ratpits-deathbet-b");
+  const session = await startBetting(t, a, b);
+
+  PM.emitPlayerDeath({ player: a.p, killer: null, itemsLost: false, handled: false });
+  assert.equal(session.phase, "ended");
+  assert.equal(session.escrowed, false);
+  assert.equal(a.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000);
+  assert.equal(b.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000);
+  assert.equal(a.p.getInterfaceId(), -1);
+  assert.equal(b.p.getInterfaceId(), -1);
+  assert.equal(b.messages.filter((line) => line === Common.MESSAGES.challengeCancelled).length, 1);
+  assert.equal(a.messages.includes(Common.MESSAGES.challengeCancelled), false);
+  assert.equal(MatchModule.sessionOf(a.p), null);
+  assert.equal(MatchModule.sessionOf(b.p), null);
+});
+
+test("logout during betting notifies the opponent even without an interface close first", async (t) => {
+  const a = actor(t, "ratpits-logoutnotify-a");
+  const b = actor(t, "ratpits-logoutnotify-b");
+  const session = await startBetting(t, a, b);
+  assert.notEqual(a.p.getInterfaceId(), -1);
+
+  PM.emitPlayerLogout({ player: a.p, username: a.p.getUsername() });
+  assert.equal(session.phase, "ended");
+  assert.equal(a.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000);
+  assert.equal(b.p.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000);
+  assert.equal(a.p.getInterfaceId(), -1);
+  assert.equal(b.p.getInterfaceId(), -1);
+  assert.equal(b.messages.filter((line) => line === Common.MESSAGES.challengeCancelled).length, 1);
+  assert.equal(a.messages.includes(Common.MESSAGES.challengeCancelled), false);
+  assert.equal(MatchModule.sessionOf(a.p), null);
+  assert.equal(MatchModule.sessionOf(b.p), null);
+
+  PM.emitPlayerLogout({ player: a.p, username: a.p.getUsername() });
+  assert.equal(b.messages.filter((line) => line === Common.MESSAGES.challengeCancelled).length, 1);
 });
 
 

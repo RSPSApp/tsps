@@ -218,8 +218,9 @@ existing action first and test the result a player can observe.
 The clicks cover most skills; a bot still lacks what a player learns from the map and the wiki. Planned, in order, each from
 TSPS's own definitions (static) or the packets the client is sent:
 
-1. **Skill catalogue and `npcSites`.** Every skill's methods (trees, rocks, spots, recipes: level, XP, tool, inputs, outputs,
-   sites) from the skill plugins' data; `npcSites` finds any NPC by name or option, as `objectSites` finds locs.
+1. **Done:** `sdk.read.skillMethods({ skill, level })`, every method of all 24 skills from the skill plugins' own tables
+   (SkillMethods.PlayerSdk.js); `npcClusters("options", ["bank"])` finds NPCs by what they offer; `sdk.queries.unmetRequirements`
+   checks skills, items, quests and varbits as `planTravel` checks a transport.
 2. **Teleports in `planTravel`.** Home, spellbook, jewellery and tablet teleports, fairy rings and spirit trees the player can use.
 3. **Quest state, diaries and the shop catalogue.** Each quest's state from its varps; diary tasks and their completion from the
    diary definitions and varbits; which shop sells what.

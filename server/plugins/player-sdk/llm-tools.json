@@ -594,6 +594,11 @@
     "description": "The player's strength bonus for a style (melee strength, ranged strength, magic damage %), from its gear.",
     "section": "queries"
   },
+  "queries_unmetRequirements": {
+    "signature": "sdk.queries.unmetRequirements(requirement = {})",
+    "description": "The requirements this player does not meet, as readable reasons (`[]`: it meets them all), checked as planTravel checks a transport's: from what the client was sent (its skill levels, what it carries and wears, the quest list's and the diary tab's variables). `requirement`: `{ skills, items, quests, varbits, varps }`, each in the transports' own format (`skills: \"40 Agility; 30 Thieving\"`, `items: \"1925=1|ROPE=1\"`, `quests: \"Dragon Slayer I\"`, `varbits: \"4560>2\"`), or friendlier: `skills: { agility: 40 }`, `quests: [\"Dragon Slayer I\"]`, `items: [{ id: 954, count: 1 }]` (all of them).",
+    "section": "queries"
+  },
   "queries_wildernessLevel": {
     "signature": "sdk.queries.wildernessLevel(handle)",
     "description": "The Wilderness level the player stands in (0 outside it).",
@@ -1191,7 +1196,7 @@
   },
   "read_npcClusters": {
     "signature": "sdk.read.npcClusters(kind, keys, from)",
-    "description": "The nearest clusters of an NPC kind's spawns: \"fishingSpots\" (keyed by the fishing tool they take), \"generalStoreKeepers\" (key \"keeper\") or \"combatLevels\" (attackable NPCs, keyed by combat level) or \"attackableNames\" (the same, keyed by lower-case name), or \"names\" (any NPC, by lower-case name). `{ key, x, y, z, count, distance }` each, nearest first.",
+    "description": "The nearest clusters of an NPC kind's spawns: \"fishingSpots\" (keyed by the fishing tool they take), \"generalStoreKeepers\" (key \"keeper\") or \"combatLevels\" (attackable NPCs, keyed by combat level) or \"attackableNames\" (the same, keyed by lower-case name), or \"names\" (any NPC, by lower-case name) or \"options\" (any NPC, by what it offers: \"bank\", \"trade\", \"pickpocket\"). `{ key, x, y, z, count, distance }` each, nearest first.",
     "section": "read"
   },
   "read_npcId": {
@@ -1327,6 +1332,11 @@
   "read_setAttribute": {
     "signature": "sdk.read.setAttribute(handle, key, value)",
     "description": "A plugin's state on the player itself: saves `value` (plain data) under `key` (\"plugin:name\") as a persisted attribute, so a script keeps what it knows about its own account with the account. Only the script's own player; never items, levels or anything else of the account (that is the plan's setup).",
+    "section": "read"
+  },
+  "read_skillMethods": {
+    "signature": "sdk.read.skillMethods(query = {})",
+    "description": "The skill catalogue: every way to train a skill TSPS's skill content defines (trees, rocks, fish, logs, food, bars and anvil products, herbs and potions, bones, pickpockets, Agility courses), with level, XP, tools, inputs, outputs and what to click (SkillMethods.PlayerSdk.js). `{ skill, level }` keeps one skill and what that level allows.",
     "section": "read"
   },
   "read_slayerTaskMonsters": {

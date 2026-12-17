@@ -246,6 +246,11 @@ const NPC_CLUSTER_KINDS = {
   },
   // Any NPC by its lower-case name (people to pickpocket, a contractor, a creature to hunt).
   names: (definition) => String(definition?.getName?.() ?? "").toLowerCase() || null,
+  // Any NPC by what it offers, lower case ("bank" finds every banker, whatever its name; "trade", "pickpocket").
+  options: (definition) => {
+    const options = (definition?.getActions?.() ?? []).filter(Boolean).map((option) => String(option).toLowerCase());
+    return options.length ? [...new Set(options)] : null;
+  },
   combatLevels: (definition) => {
     const level = definition?.getCombatLevel?.() ?? 0;
     return definition?.isAttackable?.() === true && level > 0 && !UNFIGHTABLE.has(String(definition.getName?.()).toLowerCase()) ? String(level) : null;
@@ -1620,7 +1625,7 @@ class ClientQueries {
 
   /**
    * The nearest clusters of an NPC kind's spawns: "fishingSpots" (keyed by the fishing tool they
-   * take), "generalStoreKeepers" (key "keeper") or "combatLevels" (attackable NPCs, keyed by combat level) or "attackableNames" (the same, keyed by lower-case name), or "names" (any NPC, by lower-case name). `{ key, x, y, z, count, distance }` each, nearest first.
+   * take), "generalStoreKeepers" (key "keeper") or "combatLevels" (attackable NPCs, keyed by combat level) or "attackableNames" (the same, keyed by lower-case name), or "names" (any NPC, by lower-case name) or "options" (any NPC, by what it offers: "bank", "trade", "pickpocket"). `{ key, x, y, z, count, distance }` each, nearest first.
    */
   npcClusters(kind, keys, from) {
     const clusters = require("./NpcClusters.PlayerSdk");
@@ -1785,6 +1790,15 @@ class ClientQueries {
     )).some((object) => object.x === tile.x && object.y === tile.y && object.z === tile.z && object.type >= 9 && object.type <= 21);
     return !RegionManager.blocked(at, area) && !occupied &&
       require("../skills/Firemaking.plugin").isFireTileBlocked?.(at, area) !== true;
+  }
+
+  /**
+   * The skill catalogue: every way to train a skill TSPS's skill content defines (trees, rocks, fish, logs, food, bars and anvil
+   * products, herbs and potions, bones, pickpockets, Agility courses), with level, XP, tools, inputs, outputs and what to click
+   * (SkillMethods.PlayerSdk.js). `{ skill, level }` keeps one skill and what that level allows.
+   */
+  skillMethods(query = {}) {
+    return require("./SkillMethods.PlayerSdk").skillMethods(this.core, query);
   }
 
   /** A smelting recipe by bar name ("bronze_bar", "Iron bar") or bar id: `{ barId, name, ingredients: [[itemId, amount]] }`, or null. */

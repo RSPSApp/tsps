@@ -802,6 +802,26 @@ class PlayerSDK {
   }
 
   /**
+   * The requirements this player does not meet, as readable reasons (`[]`: it meets them all), checked as planTravel checks a
+   * transport's: from what the client was sent (its skill levels, what it carries and wears, the quest list's and the diary
+   * tab's variables). `requirement`: `{ skills, items, quests, varbits, varps }`, each in the transports' own format (`skills:
+   * "40 Agility; 30 Thieving"`, `items: "1925=1|ROPE=1"`, `quests: "Dragon Slayer I"`, `varbits: "4560>2"`), or friendlier:
+   * `skills: { agility: 40 }`, `quests: ["Dragon Slayer I"]`, `items: [{ id: 954, count: 1 }]` (all of them).
+   */
+  unmetRequirements(requirement = {}) {
+    const list = (value, map) => (Array.isArray(value) ? value.map(map) : value && typeof value === "object" ? Object.entries(value).map(map) : [String(value ?? "")]).join(";");
+    const req = {
+      skills: typeof requirement.skills === "string" ? requirement.skills : list(requirement.skills, ([name, level]) => `${level} ${name}`),
+      quests: typeof requirement.quests === "string" ? requirement.quests : list(requirement.quests, (name) => name),
+      items: typeof requirement.items === "string" ? requirement.items
+        : (requirement.items ?? []).map((item) => `${item.id}=${item.count ?? 1}`).join("&"),
+      varbits: [requirement.varbits ?? []].flat().join(";"),
+      varps: [requirement.varps ?? []].flat().join(";"),
+    };
+    return travelFor(this.core).unmet(this.player(), req, Travel.itemGroupsOf());
+  }
+
+  /**
    * A route to (x, y, z) the way a player goes anywhere on the main map: walking on every floor,
    * joined by the live game's doors, stairs, ladders, shortcuts, boats and other transports
    * (plugins/player-sdk/Travel.PlayerSdk.js), using only those whose requirements (skills, items, quests,

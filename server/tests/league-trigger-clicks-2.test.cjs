@@ -289,8 +289,8 @@ function objectsNamed(name) {
 
 const skill99 = (f) => { const m = f.player.getSkillManager(); for (const s of allSkills()) { m.setMaxLevel(s, 99); m.setCurrentLevel(s, 99); } };
 const options = (id) => (core.CacheDefinitions.getObject(id)?.actions ?? []).map((a) => String(a ?? "").toLowerCase());
-async function clickObject(f, object, id, option) {
-  const wanted = option ? options(id).indexOf(String(option).toLowerCase()) : options(id).findIndex((a) => a);
+async function clickObject(f, object, id, option, optionsOf = id) {
+  const wanted = option ? options(optionsOf).indexOf(String(option).toLowerCase()) : options(optionsOf).findIndex((a) => a);
   assert.ok(wanted >= 0, `object ${id} has no ${option ?? "option"}`);
   const at = object.getLocation();
   await f.connection.dispatch([{ type: "object_option", id, x: at.getX(), y: at.getY(), clickType: wanted + 1 }]);
@@ -385,16 +385,18 @@ perTask("open-chest", "object_option on the key chest", async (f, tr, task) => {
   const chests = [...(all.chests ?? all)].filter((chest) => tr.chests.includes(chest.name));
   if (!chests.length) return "unreached";
   const chest = chests[0];
+  // The Grubby Chest is placed as a multiloc (34901, its varbit picks the closed 34838): the click names the placed one.
+  const locId = chest.name === "Grubby Chest" ? 34901 : chest.locId;
   // A tile of its own per attempt (the last chest's open loc may still stand on the previous one), the next one along when the click
   // could not reach this one (a wall or a tree beside the start tile).
   for (let dx = 1 + (chestTile++ % 3); dx <= 10 && !completed(f).includes(task.id); dx++) {
-    const object = spawnObject(f, chest.locId, dx);
+    const object = spawnObject(f, locId, dx);
     try {
       f.player.setAttribute("key-chests:opening", false); // a chest still opening from the last attempt would refuse this click
       f.player.getInventory().resetItems();
       f.player.getInventory().add(new core.Item(chest.keyId, 5));
       f.player.getPacketSender().sendInterfaceRemoval();
-      await clickObject(f, object, chest.locId);
+      await clickObject(f, object, locId, undefined, chest.locId);
       await ticks(f, 6);
     } finally {
       core.MapObjects.remove(object);

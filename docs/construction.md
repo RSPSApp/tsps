@@ -182,7 +182,14 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
 
 ### Workshop and kitchen
 
-- **Tool stores:** each rack's tools ("Select a tool"; tiers from the Wiki's Tool space).
+- **Tool stores:** each rack lists its tools ("Select a tool", and tool store 4 "Select a mould"); a
+  store with more than four shows three at a time with "More..." and loops back (rsprox 2603 and
+  2600, rev 229; tiers and contents from the Wiki's Tool space). A pick gives the tool with a spam
+  "You take ..." line, or the game-message refusal "You already have one on you." when it is
+  carried and "You don't have any free inventory space." with a full inventory. Tool store 5 gives
+  an empty watering can (5331). Every pick, including a refusal, plays `human_use_toolrack` (3697).
+  The saw and hammer take lines follow the captured pattern; 2603 records only their already-carried
+  refusal.
 - **Clockmaker's bench:** menus by table tier, then "Select a toy" / "Select a horsey colour"
   (captures); 15 Crafting experience per product, levels from the Wiki. The watch's
   missing-materials message is inferred from the captured ones.

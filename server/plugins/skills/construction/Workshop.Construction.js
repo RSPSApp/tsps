@@ -1,13 +1,17 @@
 "use strict";
 
-const { api, Animation, CountdownTask, Skill, ItemIdentifiers, ItemDefinition, DialogueChainBuilder, ItemStatementDialogue, StatementDialogue, TaskManager } = require("./Core.Construction");
+const { api, Animation, ChatType, CountdownTask, Skill, ItemIdentifiers, ItemDefinition, DialogueChainBuilder, ItemStatementDialogue, StatementDialogue, TaskManager } = require("./Core.Construction");
 const House = require("./House.Construction");
 const Ids = require("./Ids.Construction");
 const Menu = require("./Menu.Construction");
 const WORKSHOP = require("./data/workshop.json");
 
-const TOOL_STORES = new Map(Object.entries(WORKSHOP.toolStores)
-  .map(([loc, tools]) => [Number(loc), tools.map(name => ({ id: ItemIdentifiers[name], name }))]));
+const TOOL_STORES = new Map(Object.entries(WORKSHOP.toolStores).map(([loc, store]) => [Number(loc), {
+  title: store.title,
+  tools: store.tools.map(tool => ({ id: ItemIdentifiers[tool.item], label: tool.label, take: tool.take })),
+}]));
+const TOOL_MENU_SIZE = 4;
+const TOOLRACK_SEQ = Ids.seq("human_use_toolrack");
 const CLOCKMAKER = WORKSHOP.clockmaker;
 const FURS = CLOCKMAKER.furs;
 
@@ -20,17 +24,38 @@ function choose(player, title, labels, pick) {
   api.sendMultiChatboxPrompt(player, title, ...labels.flatMap(label => [label, () => pick(label)]));
 }
 
-// Tool stores: "Select a tool" lists the rack's tools; any number can be taken.
-function searchTools(event) {
-  const tools = House.houseFor(event.player) && TOOL_STORES.get(event.objectId);
-  if (!tools) return false;
-  const player = event.player;
-  choose(player, "Select a tool", tools.map(tool => ItemDefinition.forId(tool.id).getName()), label => {
-    const tool = tools.find(entry => ItemDefinition.forId(entry.id).getName() === label);
-    if (!tool) return;
-    if (player.getInventory().getFreeSlots() === 0) return player.sendMessage("You don't have enough inventory space.");
-    player.getInventory().adds(tool.id, 1);
+// Tool stores: rsprox 2603/2600 (rev 229). Up to four tools in one menu; a longer store shows
+// three and "More...", whose pages loop. Every pick, including a refusal, plays human_use_toolrack
+// (2603: all 25 picks). A pick gives the tool unless it (still) is carried or there is no free slot.
+function openToolPage(player, store, page) {
+  const pageSize = store.tools.length <= TOOL_MENU_SIZE ? store.tools.length : TOOL_MENU_SIZE - 1;
+  const pages = Math.ceil(store.tools.length / pageSize);
+  const start = page * pageSize;
+  const entries = store.tools.slice(start, start + pageSize);
+  const labels = entries.map(tool => tool.label);
+  if (pages > 1) labels.push("More...");
+  choose(player, store.title, labels, label => {
+    if (label === "More...") return openToolPage(player, store, (page + 1) % pages);
+    const tool = entries.find(entry => entry.label === label);
+    if (tool) takeTool(player, tool);
   });
+}
+
+function takeTool(player, tool) {
+  if (!House.houseFor(player)) return;
+  player.performAnimation(new Animation(TOOLRACK_SEQ));
+  const inventory = player.getInventory();
+  const sender = player.getPacketSender();
+  if (inventory.contains(tool.id)) return sender.sendTypedMessage(ChatType.GAME, "You already have one on you.");
+  if (inventory.getFreeSlots() === 0) return sender.sendTypedMessage(ChatType.GAME, "You don't have any free inventory space.");
+  inventory.adds(tool.id, 1);
+  sender.sendTypedMessage(ChatType.SPAM, tool.take);
+}
+
+function searchTools(event) {
+  const store = House.houseFor(event.player) && TOOL_STORES.get(event.objectId);
+  if (!store) return false;
+  openToolPage(event.player, store, 0);
   return true;
 }
 

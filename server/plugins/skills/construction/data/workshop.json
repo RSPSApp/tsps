@@ -1,11 +1,54 @@
 {
-  "$comment": "Workshop furniture. Tool stores: each rack loc gives unlimited tools of its tier (OSRS Wiki, Tool space; tier 1's menu order from rsprox captures). Clockmaker's bench: menus and messages from rsprox captures, levels from the Wiki; every product is 15 Crafting experience.",
+  "$comment": "Workshop furniture. Tool stores: each rack loc gives unlimited tools of its tier; menu titles, orders, labels and captured take lines are from rsprox captures 2603 and 2600 (rev 229; 2603 records only the saw and hammer already-carried refusals, so those two take lines follow the captured pattern), tiers and contents from the OSRS Wiki Tool space. Clockmaker's bench: menus and messages from rsprox captures, levels from the Wiki; every product is 15 Crafting experience.",
   "toolStores": {
-    "6786": ["SAW", "HAMMER", "CHISEL", "SHEARS"],
-    "6787": ["BUCKET", "KNIFE", "SPADE", "TINDERBOX"],
-    "6788": ["BROWN_APRON", "GLASSBLOWING_PIPE", "NEEDLE"],
-    "6789": ["AMULET_MOULD", "NECKLACE_MOULD", "RING_MOULD", "HOLY_MOULD", "BRACELET_MOULD", "TIARA_MOULD"],
-    "6790": ["RAKE", "SPADE", "GARDENING_TROWEL", "SEED_DIBBER", "WATERING_CAN_8_", "SECATEURS"]
+    "6786": {
+      "title": "Select a tool",
+      "tools": [
+        { "item": "SAW", "label": "Saw", "take": "You take a saw." },
+        { "item": "HAMMER", "label": "Hammer", "take": "You take a hammer." },
+        { "item": "CHISEL", "label": "Chisel", "take": "You take a chisel." },
+        { "item": "SHEARS", "label": "Shears", "take": "You take a pair of shears." }
+      ]
+    },
+    "6787": {
+      "title": "Select a tool",
+      "tools": [
+        { "item": "BUCKET", "label": "Bucket", "take": "You take a bucket." },
+        { "item": "SPADE", "label": "Spade", "take": "You take a spade." },
+        { "item": "TINDERBOX", "label": "Tinderbox", "take": "You take a tinderbox." },
+        { "item": "KNIFE", "label": "Knife", "take": "You take a knife." }
+      ]
+    },
+    "6788": {
+      "title": "Select a tool",
+      "tools": [
+        { "item": "BROWN_APRON", "label": "Apron", "take": "You take an apron." },
+        { "item": "GLASSBLOWING_PIPE", "label": "Glassblowing pipe", "take": "You take a glassblowing pipe." },
+        { "item": "NEEDLE", "label": "Needle", "take": "You take a needle." }
+      ]
+    },
+    "6789": {
+      "title": "Select a mould",
+      "tools": [
+        { "item": "AMULET_MOULD", "label": "Amulet", "take": "You take an amulet mould." },
+        { "item": "NECKLACE_MOULD", "label": "Necklace", "take": "You take a necklace mould." },
+        { "item": "RING_MOULD", "label": "Ring", "take": "You take a ring mould." },
+        { "item": "HOLY_MOULD", "label": "Holy symbol", "take": "You take a holy symbol mould." },
+        { "item": "TIARA_MOULD", "label": "Tiara", "take": "You take a tiara mould." },
+        { "item": "BRACELET_MOULD", "label": "Bracelet", "take": "You take a bracelet mould." }
+      ]
+    },
+    "6790": {
+      "title": "Select a tool",
+      "tools": [
+        { "item": "RAKE", "label": "Rake", "take": "You take a rake." },
+        { "item": "SPADE", "label": "Spade", "take": "You take a spade." },
+        { "item": "GARDENING_TROWEL", "label": "Trowel", "take": "You take a trowel." },
+        { "item": "SEED_DIBBER", "label": "Seed dibber", "take": "You take a seed dibber." },
+        { "item": "WATERING_CAN", "label": "Watering can", "take": "You take a watering can." },
+        { "item": "SECATEURS", "label": "Secateurs", "take": "You take a pair of secateurs." }
+      ]
+    }
   },
   "clockmaker": {
     "experience": 15,

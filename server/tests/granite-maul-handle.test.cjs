@@ -65,6 +65,8 @@ function registerPlugin() {
   const persisted = [];
   const hooks = {};
   Handle.register({
+    onPlayerDeathItemDrop() {},
+    onCustomEvent() {},
     persistAttribute: (key) => persisted.push(key),
     onItemOnItem: (handler) => {
       hooks.attach = handler;

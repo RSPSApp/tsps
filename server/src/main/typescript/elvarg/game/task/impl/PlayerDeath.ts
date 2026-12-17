@@ -180,6 +180,14 @@ export class PlayerDeathTask extends Task {
      */
     public static dropItems(player: Player, killer: Player | null | undefined, position: Location,
         dropArea?: PrivateArea | null): Item[] {
+        // `player-death:treat-as-pvm` { player, killer, pvm }: a world mode may have a player's death count as a PvM one
+        // (a league's Wilderness), so every item rule below (kept items, components, Ironman loot, broken items, the
+        // grave) takes the PvM branch.
+        if (killer && killer !== player) {
+            const query = { player, killer, pvm: false };
+            PluginManager.emitCustomEvent("player-death:treat-as-pvm", query);
+            if (query.pvm) killer = null;
+        }
         const kept = PlayerDeathTask.getItemsToKeep(player, PlayerDeathTask.getAmountToKeep(player),
             PlayerDeathTask.protectsCosmetics(player, killer));
         const itemsToKeep: Item[] = Array.isArray(kept) ? kept : [];

@@ -317,6 +317,12 @@ function activateSpecial(context, special) {
   }
   // Equipping clears the previous attack. The special and Attack clicks queue in order.
   PvpEffects.attack(player, target);
+  // Quick Smash can follow on the next tick, but only after the first swing really spent 50%.
+  const weaponId = getWeaponId(player);
+  if (weaponId === COMBAT_ITEM_IDS.ornateMaul && S.read.specialEnergy(player) === 100 &&
+      Math.random() < (context.profile?.specUseChance ?? 0.3)) {
+    state.pvp.pendingSpec = { weaponId, target, until: nowMs + data().tickMs, secondSmash: true };
+  }
   markSpecUsed(state.pvp, nowMs);
   scheduleSpecReview?.(state, nowMs);
   return true;
@@ -351,14 +357,12 @@ function maybeUseOneTickAttack(context, profile) {
     0.98,
     oneTickBaseChance + Number(profile?.oneTickGmaulChance ?? 0)
   );
-  const gmaulCandidate =
-    getWeaponId(player) === COMBAT_ITEM_IDS.oneTickWeapon
-      ? {
-          weaponId: COMBAT_ITEM_IDS.oneTickWeapon,
-          slot: -1,
-          special: getSpecialForWeaponId(COMBAT_ITEM_IDS.oneTickWeapon),
-        }
-      : resolveInventoryWeapon(player, COMBAT_ITEM_IDS.oneTickWeapon, combatSnapshot);
+  const { oneTickWeapon, ornateMaul } = COMBAT_ITEM_IDS;
+  const weaponId = getWeaponId(player);
+  const gmaulCandidate = weaponId === ornateMaul || weaponId === oneTickWeapon
+    ? { weaponId, slot: -1, special: getSpecialForWeaponId(weaponId) }
+    : resolveInventoryWeapon(player, ornateMaul, combatSnapshot) ??
+      resolveInventoryWeapon(player, oneTickWeapon, combatSnapshot);
 
   if (
     gmaulCandidate &&
@@ -374,7 +378,7 @@ function maybeUseOneTickAttack(context, profile) {
   }
 
   const inventorySpec = resolveInventorySpecWeapon(player, state, combatSnapshot);
-  if (!inventorySpec || inventorySpec.weaponId === COMBAT_ITEM_IDS.oneTickWeapon) {
+  if (!inventorySpec || inventorySpec.weaponId === oneTickWeapon || inventorySpec.weaponId === ornateMaul) {
     return false;
   }
   if (!shouldUseSpecNow(player, target, state, profile, inventorySpec.special, inventorySpec.weaponId)) return false;
@@ -409,6 +413,7 @@ function maybeUseSpecialAttack(context) {
     pvp.pendingSpec = null;
     if (pending.target === target && nowMs <= pending.until &&
         getWeaponId(player) === pending.weaponId &&
+        (!pending.secondSmash || (S.read.specialEnergy(player) === 50 && isWithinMeleeRange(player, target))) &&
         (!(pending.ammoId > 0) || getAmmoId(player) === pending.ammoId) &&
         activateSpecial(context, S.read.special(player))) return true;
   }

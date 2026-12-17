@@ -48,7 +48,10 @@ const CAULDRON_TILE = [2980, 9910, 0];
 
 module.exports = function createGoblinCook(api, { exploded, onCharcoal, onExplosion }) {
   const { Animation, Graphic, Location } = api.core;
-  const Scenes = createQuestScenes(api, { onEnd: sceneEnded, recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
+  // The scene's exit is saved while it plays and restored by the quest's own login handler (`recover`),
+  // so the quest keeps one login hook.
+  const Scenes = createQuestScenes(api, { onEnd: sceneEnded });
+  api.persistAttribute(SCENE_EXIT_ATTRIBUTE, null);
   const playing = new WeakSet();
 
   function at(scene, [x, y, z = 0]) { return Scenes.tileFor(scene, [x, y, z]); }
@@ -83,6 +86,7 @@ module.exports = function createGoblinCook(api, { exploded, onCharcoal, onExplos
     const scene = Scenes.open(player, "Recipe for Disaster: Mudknuckles's explosion", KITCHEN_BOUNDS,
       { canTeleport: () => false, npcAggression: () => false },
       { instance: KITCHEN, at: start, exit: BURNT_LANDING });
+    player.setAttribute(SCENE_EXIT_ATTRIBUTE, BURNT_LANDING);
     const cook = Scenes.actor(scene, COOK, [2982, 9908, 0]);
     const later = (ticks, run) => Scenes.later(scene, ticks, () => { if (Scenes.get(player) === scene) run(); });
 
@@ -211,6 +215,7 @@ module.exports = function createGoblinCook(api, { exploded, onCharcoal, onExplos
 
   function sceneEnded(player, scene, logout) {
     playing.delete(player);
+    player.setAttribute(SCENE_EXIT_ATTRIBUTE, null);
     if (logout) return;
     stopShakes(player);
     Scenes.closeFade(player);
@@ -236,5 +241,20 @@ module.exports = function createGoblinCook(api, { exploded, onCharcoal, onExplos
     return true;
   }
 
-  return { play, ladder, playing: (player) => playing.has(player) };
+  /** A player saved inside the scene's copy (the server stopped there) comes back at the burnt kitchen. */
+  function recover(player) {
+    const exit = player.getAttribute?.(SCENE_EXIT_ATTRIBUTE);
+    if (!Array.isArray(exit) || Scenes.get(player)) return;
+    player.setAttribute(SCENE_EXIT_ATTRIBUTE, null);
+    player.moveTo(new Location(...exit));
+  }
+
+  // A death in the copy leaves its grave at the exit, not in a copy that is about to go.
+  api.onCustomEvent("gravestones:grave-location", (request) => {
+    if (!playing.has(request?.player)) return;
+    const [x, y, z = 0] = BURNT_LANDING;
+    request.tile = { x, y, z };
+  });
+
+  return { play, ladder, recover, playing: (player) => playing.has(player) };
 };

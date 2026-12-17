@@ -65,6 +65,34 @@ function firstDifference(expected = [], actual = []) {
 for (const name of names) {
   test(`golden: ${name}`, { timeout: 600_000 }, async () => {
     const trace = await results.get(name);
+    // Check outcomes even when recording so a broken fight cannot become the new baseline.
+    if (name === "ancient_staff") {
+      assert.ok(trace.effects.some(e => e.includes('"effect":"autocast","spellId":12891')), "selected Ice Barrage");
+      assert.ok(trace.lines.DevBot1.some(line => line.includes("555x90,565x30,560x60")), "spent Barrage runes");
+    }
+    if (name === "step_away" || name === "frozen_click") {
+      const human = trace.lines.Human1;
+      const frozen = name === "frozen_click";
+      assert.ok(human.some(line => line.startsWith("2 ") && line.includes("target DevBot1")), "player initiated combat");
+      assert.ok(human.some(line => line.startsWith(frozen ? "4 3100,3799," : "4 3100,3798,") &&
+        line.includes("target -") && line.includes(frozen ? "frozen y" : "frozen n")), "walk click broke player attack");
+      const hp = line => Number(/hp (\d+)/.exec(line)[1]);
+      assert.ok(human.some((line, i) => parseInt(line) >= 10 && line.includes("target -") &&
+        hp(line) < hp(human[i - 1])), "bot landed a later hit without another player attack");
+    }
+    if (name === "halberd_to_ags") {
+      const lines = trace.lines.DevBot1;
+      const wield = lines.findIndex(line => /spec 100 .*eq (?:[^,]*,){3}11802,/.test(line));
+      assert.ok(wield >= 0, "equipped the AGS with full energy");
+      assert.match(lines[wield + 1], /target Human1 .*spec 50 .*eq (?:[^,]*,){3}11802,/, "spent 50% on the AGS attack");
+    }
+    if (name === "outmatched_eats_and_runs") {
+      const lines = trace.lines.DevBot1;
+      const hp = line => Number(/hp (\d+)/.exec(line)[1]);
+      assert.ok(lines.some((line, i) => i > 0 && line.includes("target Human1") &&
+        hp(lines[i - 1]) > 0 && hp(line) - hp(lines[i - 1]) >= 10 &&
+        line.split(",385").length < lines[i - 1].split(",385").length), "ate a shark and healed in combat");
+    }
     if (RECORD) {
       recorded[name] = trace;
       return;

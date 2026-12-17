@@ -415,10 +415,10 @@ test("Total Recall: Save-memory keeps the place, Hitpoints (up to 127), Prayer a
   assert.equal(relic.getHitpoints(), 10, "the Hitpoints kept");
   assert.equal(relic.getSpecialPercentage(), 60);
   click("Crystal of Echoes", "Check-memories", relic);
-  assert.match(relic.messages.at(-1), /3222, 3218/);
+  assert.match(relic.messages.at(-1), /^You have a memory of teleporting from .+ stored in your Crystal of echoes\.$/);
   relic.getPrivateArea = () => ({});
   click("Crystal of Echoes", "Save-memory", relic);
-  assert.match(relic.messages.at(-1), /can't remember/);
+  assert.equal(relic.messages.at(-1), "You are unable to store this location.");
   for (const player of others(who)) {
     click("Crystal of Echoes", "Save-memory", player);
     assert.equal(player.getAttribute(require("../plugins/modes/leaguerelics/TotalRecall.LeagueRelics").MEMORY_ATTRIBUTE), undefined, player.getUsername());

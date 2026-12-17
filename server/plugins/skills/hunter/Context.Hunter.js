@@ -254,11 +254,18 @@ function processActions() {
       action.step = null;
       run();
     } else if (H.tick >= action.due) {
-      H.actions.delete(player);
-      if (action.reset !== false) player.performAnimation(H.core.Animation.DEFAULT_RESET_ANIMATION);
-      action.finish();
+      finish(player);
     }
   }
+}
+
+/** Ends the player's running action now and runs what it was for. */
+function finish(player) {
+  const action = H.actions.get(player);
+  if (!action) return;
+  H.actions.delete(player);
+  if (action.reset !== false) player.performAnimation(H.core.Animation.DEFAULT_RESET_ANIMATION);
+  action.finish();
 }
 
 function hide(npc, ticks = 10, animationTicks = 0) {
@@ -321,4 +328,4 @@ function questStage(player, key) {
 }
 
 module.exports = { H, ANIM, level, requireLevel, hasTool, distance, nearby, active, available, roll, dropMultiplier, rewardItems,
-  footprintDistance, exchange, catchExchange, catchRefusal, drop, xp, probability, outfit, addOutfitSetText, outfitCatchBonus, chance, choose, cancel, begin, processActions, hide, reveal, processHidden, removeObject, questComplete, questStage, ownsClue };
+  footprintDistance, exchange, catchExchange, catchRefusal, drop, xp, probability, outfit, addOutfitSetText, outfitCatchBonus, chance, choose, cancel, begin, finish, processActions, hide, reveal, processHidden, removeObject, questComplete, questStage, ownsClue };

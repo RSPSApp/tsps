@@ -360,6 +360,9 @@ test("Clue Compass: STASH units and Falo, the last-read clue's step; it is the i
   choose("Falo the Bard");
   assert.deepEqual(at(teleports.at(-1)), [2689, 3550, 0]);
 
+  click("Clue compass", "Current-step", who.relic);
+  assert.equal(who.relic.messages.at(-1), "<col=ff0000>Read a Clue Scroll to allow the compass to find its location.", "no clue read yet (rsprox 126 tick 53)");
+
   // A clue read, through the trail's own state; the compass goes where it leads.
   who.relic.getInventory().add(new Item(I.CLUE_SCROLL_EASY_, 1), false);
   const slot = who.relic.getInventory().getSlotForItemId(I.CLUE_SCROLL_EASY_);
@@ -412,10 +415,10 @@ test("Total Recall: Save-memory keeps the place, Hitpoints (up to 127), Prayer a
   assert.equal(relic.getHitpoints(), 10, "the Hitpoints kept");
   assert.equal(relic.getSpecialPercentage(), 60);
   click("Crystal of Echoes", "Check-memories", relic);
-  assert.match(relic.messages.at(-1), /3222, 3218/);
+  assert.match(relic.messages.at(-1), /^You have a memory of teleporting from .+ stored in your Crystal of echoes\.$/);
   relic.getPrivateArea = () => ({});
   click("Crystal of Echoes", "Save-memory", relic);
-  assert.match(relic.messages.at(-1), /can't remember/);
+  assert.equal(relic.messages.at(-1), "You are unable to store this location.");
   for (const player of others(who)) {
     click("Crystal of Echoes", "Save-memory", player);
     assert.equal(player.getAttribute(require("../plugins/modes/leaguerelics/TotalRecall.LeagueRelics").MEMORY_ATTRIBUTE), undefined, player.getUsername());
@@ -444,9 +447,9 @@ test("Grimoire (Demonic Pacts): choosing it re-sends the prayer book's unlock fl
     for (const handler of custom["league:relic-unlocked"]) handler({ player: pacts, relic: "grimoire" });
     for (const handler of custom["league:relic-unlocked"]) handler({ player: pacts, relic: "abundance" });
     for (const handler of custom["league:relic-unlocked"]) handler({ player: echoes, relic: "grimoire" });
-    assert.deepEqual(synced, ["pacts"], "only Demonic Pacts' Grimoire hands out the prayers");
+    assert.deepEqual(synced, ["pacts", "echoes"], "Demonic Pacts' and Raging Echoes' Grimoire hand out the prayers (#8035)");
     for (const handler of custom["league:relics-reset"]) handler({ player: pacts });
-    assert.deepEqual(synced, ["pacts", "pacts"], "a relic reset takes them back");
+    assert.deepEqual(synced, ["pacts", "echoes", "pacts"], "a relic reset takes them back");
   } finally {
     custom["prayer:sync-unlocks"] = custom["prayer:sync-unlocks"].filter((handler) => handler !== record);
   }

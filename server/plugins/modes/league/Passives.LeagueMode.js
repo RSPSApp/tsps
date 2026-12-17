@@ -142,6 +142,16 @@ function minigameXpReward(request) {
   if (passive(request.player, "minigameXpOff")?.minigames.includes(request.minigame)) request.allow = false;
 }
 
+/** `zulrah:damage-cap` { player, uncapped }: Raging Echoes and Demonic Pacts have no cap on a hit on Zulrah. */
+function zulrahDamageCap(request) {
+  if (passive(request.player, "zulrahUncapped")) request.uncapped = true;
+}
+
+/** `wilderness-boss:gate` { player, open }: Demonic Pacts' Wilderness bosses need no medium Wilderness Diary. */
+function wildernessBossGate(request) {
+  if (passive(request.player, "wildernessBossesOpen")) request.open = true;
+}
+
 module.exports = function attach(api) {
   api.persistAttribute(REFUNDED_ATTRIBUTE, false);
   // Login runs before Slayer restores its saved unlocks, so ask a tick later; the relic unlock is immediate.
@@ -158,6 +168,8 @@ module.exports = function attach(api) {
   api.onCustomEvent("slayer:superior-spawn", superiorSpawn);
   api.onCustomEvent("treasure-trails:scroll-boxes", scrollBoxes);
   api.onCustomEvent("minigame:xp-reward", minigameXpReward);
+  api.onCustomEvent("zulrah:damage-cap", zulrahDamageCap);
+  api.onCustomEvent("wilderness-boss:gate", wildernessBossGate);
 };
 
 module.exports.passive = passive;

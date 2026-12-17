@@ -305,6 +305,7 @@ const INTERACTION_CLICKS = new Set<string>([
 
 const WORLD_INTERACTIONS = new Set([
   "move",
+  "pathfind",
   "teleport",
   "world_map_click",
   "npc_option",

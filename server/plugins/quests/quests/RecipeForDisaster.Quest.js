@@ -2522,8 +2522,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
 
   /**
    * The generals and their village's goblins while the goblin generals are cursed (RFD-GoblinGenerals ticks
-   * 549-622 and 694-715). The transcript's "So how is life for the goblins?" is marked non-quest dialogue
-   * with nothing under it: it plays the general's standard dialogue, as live does (tick 583).
+   * 549-622 and 694-715). "So how is life for the goblins?" is on the first menu, as live (osrsreboxed-db#212), and
+   * the transcript has nothing under it: it plays the general's standard dialogue, as live does (tick 583).
    */
   const GENERAL_PAGES = new Map([[NpcIdentifiers.GENERAL_WARTFACE, "General Wartface"], [NpcIdentifiers.GENERAL_BENTNOZE, "General Bentnoze"]]);
   const VILLAGE_GOBLINS = { minId: 655, maxId: 668, minX: 2940, maxX: 2975, minY: 3485, maxY: 3525 };

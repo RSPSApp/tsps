@@ -10,8 +10,8 @@
  *   100goblin (1867) becomes 15. The rest is a scene with overhead lines, not chat boxes: the cauldron shakes and blows up,
  *   a white fade shows the goblins on the surface as it flies through the roof (100goblin_explosion, 1868, becomes 2), and
  *   a second fade shows the burnt kitchen with Mudknuckles peeling off the wall. The words are Transcript:Recipe for
- *   Disaster/Freeing the Goblin generals; "Ah. That'd be Mudknuckles again then." is Goblin 1's there, which the capture
- *   gives the second goblin.
+ *   Disaster/Freeing the Goblin generals; the speakers are the capture's (the green goblin says "Ah. That'd be
+ *   Mudknuckles again then.", tick 921).
  */
 const { createQuestScenes } = require("../QuestScenes");
 const CameraShake = require("../../interface/CameraShake.plugin");
@@ -29,6 +29,8 @@ const KITCHEN = { sourceChunk: [2968 >> 3, 9904 >> 3], size: [3, 2] };
 const SURFACE = { sourceChunk: [2936 >> 3, 3488 >> 3], size: [5, 5] };
 const BURNT = { sourceChunk: [2968 >> 3, 9864 >> 3], size: [3, 2] };
 const KITCHEN_BOUNDS = [[2968, 2991, 9904, 9919, 0]];
+/** Where the player stands as the conversation ends (RFD-GoblinGenerals tick 864). */
+const SCENE_START = [2981, 9908, 0];
 const SURFACE_BOUNDS = [[2936, 2975, 3488, 3527, 0]];
 const BURNT_BOUNDS = [[2968, 2991, 9864, 9879, 0]];
 /** cam_moveto_v3 / cam_lookat_v3 rate 0, rate2 100, as captured. */
@@ -76,13 +78,20 @@ module.exports = function createGoblinCook(api, { exploded, onCharcoal, onExplos
     ObstacleRunner.run({ player }, [{ walk: path, tilesPerTick }], {});
   }
 
+  function inBounds(tile, bounds) {
+    return bounds.some(([minX, maxX, minY, maxY, z]) => tile.getX() >= minX && tile.getX() <= maxX
+      && tile.getY() >= minY && tile.getY() <= maxY && tile.getZ() === z);
+  }
+
   /** The scene's timeline, keyed by ticks after the last continue (capture tick 864 = 0). */
   function play(player) {
     if (playing.has(player)) return;
     playing.add(player);
     onCharcoal(player);
+    // From where the player stands in the intact kitchen. An old save can hand the charcoal to the charred cook in the
+    // burnt kitchen (main's ladder always led there); the scene then starts on the capture's tile (tick 864).
     const here = Scenes.toSource(player);
-    const start = [here.getX(), here.getY(), 0];
+    const start = inBounds(here, KITCHEN_BOUNDS) ? [here.getX(), here.getY(), 0] : SCENE_START;
     const scene = Scenes.open(player, "Recipe for Disaster: Mudknuckles's explosion", KITCHEN_BOUNDS,
       { canTeleport: () => false, npcAggression: () => false },
       { instance: KITCHEN, at: start, exit: BURNT_LANDING });
@@ -174,7 +183,7 @@ module.exports = function createGoblinCook(api, { exploded, onCharcoal, onExplos
       shake(player, 3, 5);
     });
     later(26, () => shake(player, 3, 1));
-    later(27, () => say(red, "Ah. That'd be Mudknuckles again then."));
+    later(27, () => say(green, "Ah. That'd be Mudknuckles again then.")); // goblin_green_soldier_3, tick 921
     later(33, () => Scenes.fade(player, true, 35, 255, WHITE));
     later(35, () => burnt(player, scene));
   }

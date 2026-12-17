@@ -690,6 +690,31 @@ test('Mountain Dwarf items follow RFD-MountainDwarf: golden ale, the ales, the t
   }
 });
 
+test("the generals' asking-around menus follow the RFD-GoblinGenerals capture", () => {
+  const h = harness();
+  const p = dialoguePlayer();
+  h.quest.setStage(p, 4);
+  completeQuest(h, p, 'goblin_diplomacy');
+  p.setAttribute('recipe-for-disaster:goblin-stage', 5);
+  const talk = h.npcInteraction.find(([name, actions]) => name === 'General Wartface'
+    && actions?.['Talk-to']?.name === 'handleGoblinVillageTalk')?.[1]?.['Talk-to'];
+  assert.ok(talk);
+  const menus = [];
+  const pick = wanted => options => (menus.push(options), options.find(option => wanted.includes(option)));
+  runRegisteredTranscript(h, p, core.NpcIdentifiers.GENERAL_WARTFACE, talk,
+    pick(['Can I ask about what food you like?', 'Market research.']));
+  // Ticks 549 and 583: both questions on the first menu; tick 555: three answers after "What? Why?".
+  assert.deepEqual(menus[0], ['Can I ask about what food you like?', 'So how is life for the goblins?']);
+  assert.deepEqual(menus[1], ["I need to save you from the Culinaromancer's spell.", 'Market research.', 'Erm... no particular reason.']);
+
+  menus.length = 0;
+  const texts = runRegisteredTranscript(h, p, core.NpcIdentifiers.GENERAL_WARTFACE, talk, pick(['So how is life for the goblins?']));
+  assert.equal(menus.length >= 1, true);
+  assert.ok(texts.includes('So how is life for the goblins?'), 'the question is asked from the first menu');
+  assert.ok(h.transcriptCalls.some(([, , , page, variant]) => page === 'General Wartface'
+    && variant === 'standard-dialogue-talking-to-general-bentnoze-or-general-wartface'), "it plays the general's standard dialogue (tick 583)");
+});
+
 test('Goblin rescue QH milestones follow canonical dialogue and action boundaries', () => {
   // The explosion scene builds a copy of the kitchen and walks real mobiles; a recorder stands in for it here.
   const cookFile = require.resolve('../plugins/quests/quests/GoblinCook.RecipeForDisaster');

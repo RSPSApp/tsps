@@ -513,7 +513,7 @@ function login(t, f) {
   g.player.getSkillManager().setMaxLevels(core.Skill.HITPOINTS, 99, false).setCurrentLevel(core.Skill.HITPOINTS, 99, false);
   for (const item of old.getInventory().getValidItems()) g.player.getInventory().add(item, false);
   g.player.setAttribute(Raid.ATTR_LOGOUT, old.getAttribute(Raid.ATTR_LOGOUT));
-  Object.assign(f, { player: g.player, connection: g.connection, messages: g.messages });
+  Object.assign(f, { player: g.player, connection: g.connection, messages: g.messages, calls: g.calls });
   h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
 }
 const names = (players) => players.map((player) => player.getUsername());
@@ -905,4 +905,82 @@ test("a room stands for a spectator on the way in when its last member leaves", 
   ticks([second, watcher], 12);
   assert.equal(watcher.player.getArea(), raid.area);
   assert.equal(nexus.hubArea.isDestroyed(), true);
+});
+
+// ------------------------------------------------------------------ issue 8085: a member logged out when the party reaches the vault
+
+/** The guardian won and the party past Ocellus, with the first member gone on to the vault. */
+function toVault(all, first, raid) {
+  const guardian = raid.rooms.get("GUARDIAN");
+  guardian.start();
+  guardian.complete();
+  ticks(all, 10);
+  raid.section = 3;
+  raid.moveTo(first.player, "VAULT");
+  ticks(all, 8);
+  return raid.rooms.get("VAULT");
+}
+const ownChest = (f) => f.calls.filter(({ name, args }) => name === "sendVarbit" && args[0] === Shared.named("varbit", "tfa_vault_own_chest")).map(({ args }) => args[1]);
+
+test("a member logged out as the party reaches the vault has their own loot and chest when they come back", (t) => {
+  const { all, first, second, raid } = pair(t);
+  logout(second);
+  const vault = toVault([first], first, raid);
+  assert.equal(vault.loot.has(second.player.getUsername()), false, "nothing rolled while away");
+  assert.ok(vault.chests.has(1), "their chest stands");
+
+  login(t, second);
+  ticks([first, second], 4);
+  assert.equal(roomKey(second, raid), "VAULT");
+  assert.ok(vault.loot.has(second.player.getUsername()), "rolled on their return");
+  assert.equal(vault.loot.get(second.player.getUsername()).unique, null, "the unique was the others'");
+  assert.deepEqual(ownChest(second), [2], "slot 2's chest shows as theirs");
+  vault.open(second.player, vault.chests.get(1).npc);
+  assert.equal(vault.chests.get(1).open, true, "and opens for them");
+});
+
+test("a member who logs out in the vault is not rolled again when they come back", (t) => {
+  const { all, first, second, raid } = pair(t);
+  const vault = toVault(all, first, raid);
+  raid.moveTo(second.player, "VAULT");
+  ticks(all, 8);
+  const prize = core.ItemIdentifiers.RONDACHE;
+  Object.assign(vault.loot.get(second.player.getUsername()), { entries: [{ id: prize, amount: 1 }], pet: null });
+  logout(second);
+  assert.equal(banked(second, prize), 1, "banked as they left");
+  login(t, second);
+  ticks([first, second], 4);
+  assert.equal(roomKey(second, raid), "VAULT");
+  assert.equal(vault.loot.has(second.player.getUsername()), false, "no second roll");
+});
+
+test("a member still logged out when the raid ends is owed the loot, banked at their next login", (t) => {
+  const { all, first, second, raid } = pair(t);
+  const Vault = require(`${TFA}/Vault.FracturedArchive`);
+  const saves = new Map();
+  const persistence = core.GameConstants.PLAYER_PERSISTENCE;
+  t.mock.method(persistence, "updateOffline", async (name, update) => {
+    const save = saves.get(name) ?? { attributes: {} };
+    update(save);
+    saves.set(name, save);
+    return true;
+  });
+  logout(second);
+  toVault([first], first, raid);
+  raid.leaveFinished(first.player);
+  ticks([first], 6);
+  assert.equal(raid.over, true);
+  return new Promise((resolve) => setImmediate(resolve)).then(() => {
+    assert.equal(saves.get(second.player.getUsername())?.attributes[Vault.OWED_ATTRIBUTE], true, "owed in their save");
+    assert.equal(saves.has(first.player.getUsername()), false, "nothing owed to who was there");
+
+    const old = second.player;
+    const g = h.actor(t, { at: at(second), done: [] });
+    g.player.setUsername(old.getUsername());
+    g.player.setAttribute(Vault.OWED_ATTRIBUTE, true);
+    h.PM.emitPlayerLogin({ player: g.player, username: g.player.getUsername() });
+    assert.equal(g.player.getAttribute(Vault.OWED_ATTRIBUTE), null, "once only");
+    assert.ok(g.messages.some(({ text }) => text === "Your unclaimed rewards from the Archive have been sent to your bank."), "their loot was banked");
+    assert.ok(g.player.getBanks().some((bank) => bank?.getValidItems?.().length > 0), "and is there");
+  });
 });

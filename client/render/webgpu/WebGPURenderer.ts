@@ -74,7 +74,6 @@ import { LocUpdates, type LocReloadGroup } from "./locUpdates";
 import { getClientCycle } from "../../network/ServerConnection";
 import { WebGPUUi } from "./ui/WebGPUUi";
 import { WebGPUHeldScene } from "./heldScene";
-import { SceneFrameHold } from "../SceneFrameHold";
 import type { UiRenderMetrics } from "./ui/WebGPUUi";
 
 interface QueuedMap {
@@ -148,7 +147,6 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
     private playerMask?: PlayerMaskTarget;
     /** The last world drawn, presented while the player's square builds (SceneFrameHold). */
     private heldScene?: WebGPUHeldScene;
-    private readonly sceneFrameHold = new SceneFrameHold();
 
     private dataLoader = new SdMapDataLoader();
 

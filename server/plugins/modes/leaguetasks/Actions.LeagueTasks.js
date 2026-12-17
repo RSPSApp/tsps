@@ -1034,6 +1034,13 @@ function login({ player, league }) {
   checkCollectionLog(player, league);
 }
 
+/** An area unlocked: what is worn and logged is checked again for the tasks its lock refused (Complete). */
+function areaUnlocked({ player, league }) {
+  if (!player || !Common.catalog(league)) return;
+  checkWorn(player);
+  checkCollectionLog(player, league);
+}
+
 module.exports = function attach(api) {
   api.persistAttribute(PROGRESS_ATTRIBUTE, {});
   api.persistAttribute(WORN_ATTRIBUTE, {});
@@ -1119,6 +1126,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("potions:drunk", drank);
   api.onCustomEvent("league:login", login);
   api.onCustomEvent("tasks:login", login);
+  api.onCustomEvent("league:area-unlocked", areaUnlocked);
   // Obtain: each source event, told apart so a deed is only ever credited from the right one.
   api.onCustomEvent("collection-log:obtain", (event) => obtained("logged", event));
   api.onCustomEvent("npc-drops:roll", (event) => rolled("drop", event));

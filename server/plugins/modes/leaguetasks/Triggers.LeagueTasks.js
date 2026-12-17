@@ -677,6 +677,20 @@ function login({ player, league }) {
   checkKillEachLeft(player);
 }
 
+/**
+ * An area unlocked: the state sweeps again, so a quest, diary, Combat Achievement or level task its
+ * area refused (Complete's locked-area rule) completes now, not at the next login. The area list is
+ * saved before `league:area-unlocked`. Kill-each progress is left alone: the player has not moved.
+ */
+function areaUnlocked({ player, league }) {
+  if (!player || !Common.catalog(league)) return;
+  checkLevels(player);
+  checkExperience(player);
+  checkDiaries(player);
+  checkAchievements(player);
+  checkQuests(player, league);
+}
+
 module.exports = function attach(api) {
   api.persistAttribute(Common.KILLS_ATTRIBUTE, {});
   api.onNpcDeath(npcDeath);
@@ -693,6 +707,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("quest:completed", questCompleted);
   api.onCustomEvent("league:login", login);
   api.onCustomEvent("tasks:login", login);
+  api.onCustomEvent("league:area-unlocked", areaUnlocked);
 };
 // The pure decision the kill conditions make, for tests (a task's trigger, a recorded blow, the death).
 module.exports._test = { blowSatisfies, conditionalKill };

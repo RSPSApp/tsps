@@ -1095,6 +1095,25 @@ test("a task of an area the character has not unlocked does not complete, wherev
   }
 });
 
+test("a quest task refused while its area was locked completes when the area is unlocked, without a relog", () => {
+  // Trailblazer Reloaded's Death to the Dorgeshuun "Can be done without Asgarnia unlocked"; its task needs Asgarnia.
+  const league = character("unlock-sweep");
+  let unlocked = [1, 2];
+  const saved = custom["league:areas"];
+  custom["league:areas"] = [(query) => { query.league = 4; query.areas = [1, 2, 3, 4, 5, 6, 7, 8, 11, 20]; query.unlocked = unlocked; }];
+  try {
+    completedQuests.add("Death to the Dorgeshuun");
+    for (const handler of custom["quest:completed"]) handler({ player: league, key: "death-to-the-dorgeshuun", quest: { name: "Death to the Dorgeshuun" } });
+    assert.ok(!completed(league).includes("complete-death-to-the-dorgeshuun"), "Asgarnia locked");
+    unlocked = [1, 2, 3];
+    for (const handler of custom["league:area-unlocked"]) handler({ player: league, league: 4, area: 3, slot: 2 });
+    assert.ok(completed(league).includes("complete-death-to-the-dorgeshuun"), "the unlock completes it");
+  } finally {
+    completedQuests.delete("Death to the Dorgeshuun");
+    if (saved) custom["league:areas"] = saved; else delete custom["league:areas"];
+  }
+});
+
 test("league:complete-task and ::leaguetask complete a catalog task once; a main character sees nothing", () => {
   const league = character("completer");
   const complete = (id) => { const request = { player: league, id }; for (const handler of custom["league:complete-task"]) handler(request); return request; };

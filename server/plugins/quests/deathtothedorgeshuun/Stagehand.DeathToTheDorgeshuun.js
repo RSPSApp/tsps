@@ -170,6 +170,17 @@ function createStagehand(api, script) {
     at(player, state, 1, watch);
   }
 
+  /**
+   * A line shown with no "Click here to continue", until the scene puts up the next (live's server-timed lines): an NPC
+   * line with `npcId`'s head and the chathead animation `expression`, or a message box when `npcId` is null.
+   */
+  function heldLine(player, npcId, text, expression) {
+    const { ActionDialogue, DialogueChainBuilder, NpcDialogue, StatementDialogue } = api.core;
+    const show = () => (npcId == null ? StatementDialogue.send(player, text, false)
+      : new NpcDialogue(0, npcId, text, undefined, expression).sendHeld(player));
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ActionDialogue(0, { execute: show }, true)));
+  }
+
   /** Ends the scene with the player on `tile` of the real map, the screen and controls as the scene left them. */
   function leave(player, state, tile) {
     if (playing.get(player) !== state) return false;
@@ -222,7 +233,7 @@ function createStagehand(api, script) {
 
   return {
     Scenes, cinematic, sound, jingle, song, unlockMusic, mapAnim, areaSound, anim, locAnim, projectile, closeChat,
-    begin, open, at, blackout, actor, solid, remove, speak, leave, free, loggedOut, protect,
+    begin, open, at, blackout, actor, solid, remove, speak, heldLine, leave, free, loggedOut, protect,
     get: (player) => playing.get(player) ?? null,
     isPlaying: (player) => playing.has(player),
     /** `listener(player)` runs as a scene starts and as it ends. */

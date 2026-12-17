@@ -1,4 +1,3 @@
-const { Anim } = require("../Constants.Agility");
 const { ShortcutAnim, between } = require("./Builders.Agility");
 const { hideSideTabs, restoreSideTabs } = require("../../../quests/QuestScenes");
 
@@ -13,6 +12,10 @@ const { hideSideTabs, restoreSideTabs } = require("../../../quests/QuestScenes")
  * `grapple: false` is the Jump-to crossing at 48 Agility without the grapple (Wiki, the 12 August 2026 update).
  * Ours: nothing captures it, so it is the grapple's two swims without the shots, ropes or messages.
  */
+/** The Dorgesh-Kaan mine tunnel's rocks dug (lost_tribe_hole_2_dug), and the squeeze through it (human_pipesqueeze, human_pipeunsqueeze). */
+const HOLE_DUG_VARBIT = 538;
+const SQUEEZE_IN = 746;
+const SQUEEZE_OUT = 748;
 const RAFT_WEST = [3252, 3180];
 const RAFT_EAST = [3253, 3179];
 const BANKS = {
@@ -227,11 +230,23 @@ module.exports = {
     };
   },
 
-  /** Lumbridge castle basement: crawl through the hole, away from the player's side. */
+  /**
+   * The Dorgesh-Kaan mine's blocked tunnel south of Kazgar: shut by rocks until it is dug with a pickaxe (varbit 538, set
+   * by The Lost Tribe's handler), then squeezed through. Captured (recording 1002637, ticks 2614-2629): the rocks' message
+   * box; the message at the click, the squeeze a tick later and the player out the other side the tick after.
+   */
   lumbridgeBasementHole: () => ({
+    precondition: ({ player }) => (player.getPacketSender().getVarbit(HOLE_DUG_VARBIT) === 1 ? null : { mesbox: "The tunnel is blocked with rocks." }),
     steps: ({ pos, obj }) => {
       const north = pos.y <= obj.y;
-      return [{ move: [obj.x, north ? obj.y + 3 : obj.y - 1], anim: Anim.SQUEEZE_PIPE, speed: [0, 90], ticks: 2 }];
+      return [
+        { msg: "You squeeze through the hole." },
+        { wait: 1 },
+        { anim: SQUEEZE_IN },
+        { wait: 1 },
+        { tele: [obj.x, north ? obj.y + 3 : obj.y - 1] },
+        { anim: SQUEEZE_OUT },
+      ];
     },
   }),
 

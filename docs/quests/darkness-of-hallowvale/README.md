@@ -219,7 +219,7 @@ page holds are literals in the units.
   - Scroll 153: "You have completed Darkness of Hallowvale!", model 9661 `myq3_quest_complete_icon` (zoom 400), lines "2 Quest Points", "7,000 Agility XP", "6,000 Thieving XP", "2,000 Construction XP", "A Tome of Experience".
   - +7,000 Agility, +6,000 Thieving, +2,000 Construction.
 - After: Veliaf's post-quest talk (t7767), the hideout's Radigad/Polmafi lines (t7780-7785).
-- The tome (Wiki): three chapters of 2,000 XP in a skill of level 30 or more, not bankable; Veliaf replaces a lost one at its charge.
+- The tome (Wiki): three chapters of 2,000 XP in a skill of level 30 or more, not bankable; Veliaf replaces a lost one at its charge. After The Blood Moon Rises he does so in Myreque's Rest (15879) before his talk there (ours: no source shows the order).
 
 ## Recorded differences (Wiki vs capture)
 

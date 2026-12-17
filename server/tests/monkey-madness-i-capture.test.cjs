@@ -7,6 +7,7 @@
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
 
 h.key = "monkey_madness_i";
 const VARBITS = { 121: "narnode", 122: "caranock", 123: "daero", 124: "waydar", 125: "lumdo", 126: "garkor", 127: "zooknock" };
@@ -495,15 +496,33 @@ test("a guard's punch that kills does not jail the player after the respawn", as
   assert.notEqual(p.getAttribute(ATTRIBUTE("jail-count")), 1);
 });
 
-test("the denture and mould crates give their item on Continue, with no Yes/No menu", async (t) => {
+test("the denture and mould crates ask with the box's own No and Yes buttons", async (t) => {
   for (const [crate, tileOf, stand, item] of [
     [4715, [2767, 2769], [2767, 2770, 0], ITEM.dentures], // ticks 2126-2130
     [4724, [2782, 9172], [2782, 9171, 0], ITEM.mould], // ticks 2177-2182
   ]) {
     const f = await onAtoll(t, stand, { stage: 5 });
-    const lines = await play(f, () => h.clickObject(f, crate, tileOf));
-    assert.ok(lines.some((line) => line.includes("Do you wish to take one?")), lines.join("\n"));
-    assert.ok(!lines.some((line) => line.startsWith("menu")), `no menu: ${lines.join(" | ")}`);
-    assert.equal(has(f, item), 1, lines.join("\n"));
+    const sender = f.player.getPacketSender();
+    const scripts = [];
+    const sendClientScript = sender.sendClientScript.bind(sender);
+    sender.sendClientScript = (id, ...args) => {
+      scripts.push([id, ...args]);
+      return sendClientScript(id, ...args);
+    };
+    const box = async (press) => {
+      await h.clickObject(f, crate, tileOf);
+      for (let i = 0; i < 10 && h.shown(f)?.who !== "ItemStatementDialogue"; i++) h.tick(f);
+      const line = h.shown(f);
+      assert.ok(line?.text.includes("Do you wish to take one?"), JSON.stringify(line));
+      assert.equal(MultiChatboxPrompt.getPending(f.player), null, "no chatbox menu repeats the question");
+      assert.deepEqual(scripts.filter(([id]) => id === 2868).at(-1), [2868, "No|Yes"]);
+      await f.connection.dispatch([{ type: "dialogue_continue", widgetId: 193 << 16, childIndex: press }]);
+      h.ticks(f, 2);
+    };
+    await box(0); // No
+    assert.equal(has(f, item), 0, "No takes nothing");
+    assert.equal(h.shown(f), null, "No closes the box");
+    await box(1); // Yes (sub=1, ticks 2129 and 2181)
+    assert.equal(has(f, item), 1, "Yes takes one");
   }
 });

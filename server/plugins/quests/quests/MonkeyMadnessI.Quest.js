@@ -1155,21 +1155,22 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
       case "Jo0stw": // the crates
         event.box = { items: [SPARE_CONTROLS_ITEM] };
         return;
+      // The crates ask "Do you wish to take one?" with the box's own No and Yes buttons (ticks 2126 and 2177).
       case "qzNzbK":
-        event.box = { items: [MONKEY_DENTURES_ITEM] };
+        event.box = { items: [MONKEY_DENTURES_ITEM], buttons: true };
         return;
       case "kRBNSq":
-        event.box = { items: [MAMULET_MOULD_ITEM] };
+        event.box = { items: [MAMULET_MOULD_ITEM], buttons: true };
         return;
       case "wkgbIS":
         event.handled = true;
         takeOne(player, SPARE_CONTROLS_ITEM);
         return;
-      case "DMgNZX": // the mould crate gives one on Continue
+      case "K1x01y": // Yes on the mould crate
         event.handled = true;
         takeOne(player, MAMULET_MOULD_ITEM);
         return;
-      case "dxsVym": // the denture crate gives one on Continue
+      case "7qrIPj": // Yes on the denture crate
         event.handled = true;
         takeOne(player, MONKEY_DENTURES_ITEM);
         return;

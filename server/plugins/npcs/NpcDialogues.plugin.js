@@ -1072,7 +1072,11 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
    * option left after its conditions takes it without asking. `pageSize` and `moreLabel` shape a menu of more
    * than five options: the options on its first page and the words of its "More..." entry.
    */
-  function presentMenu(menu, offset = 0, tail = [], via = null, leaveOut = null) {
+  /**
+   * `draw(pairs)` (optional): draws the offered options (label, pick, label, pick, ...) in place of the chatbox menu,
+   * as an item box does with its own buttons.
+   */
+  function presentMenu(menu, offset = 0, tail = [], via = null, leaveOut = null, draw = null) {
     // A menu breaks the line-then-call link the called-branch jump rule relies on.
     context.lastSpoken = undefined;
     if (cancelled) return;
@@ -1172,6 +1176,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     if (!pairs.length) return run(rest, record);
     playedAny = true;
     manager.reset();
+    if (draw) return draw(pairs);
     if (!presentOwned(() => api.sendMultiChatboxPrompt(player, formatPlayerText(notice.prompt, player), ...pairs))) {
       unavailable();
     }
@@ -1506,6 +1511,18 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
             // A box keeps the Wiki's colour (`styled`) unless a handler rewrote its words.
             const words = message.text === step.text && typeof step.styled === "string" ? step.styled : message.text;
             const text = formatPlayerText(String(words ?? ""), player);
+            // `box.buttons`: a one-item box whose next step is a menu with no prompt of its own answers it with the box's
+            // own buttons, as live's crates ask "Do you wish to take one?" with "No|Yes" in the box (objbox_setbuttons).
+            const answers = rest[0];
+            if (message.box?.buttons === true && first !== undefined && second === undefined && message.box.statement !== true
+              && answers?.type === "choice" && !answers.prompt && answers.options?.length) {
+              return presentMenu({ step: answers, rest: rest.slice(1), record: currentRecord, parent: askedFrom(answers) }, 0, [], null, null,
+                (pairs) => {
+                  const labels = pairs.filter((_, i) => i % 2 === 0);
+                  const picks = pairs.filter((_, i) => i % 2 === 1);
+                  startChain(new DialogueChainBuilder().add(new ItemStatementDialogue(0, first, text, labels, (slot) => picks[slot]())));
+                });
+            }
             const box = new DialogueChainBuilder();
             // `box.holdTicks` (statement and one-item boxes): the box first shows that many ticks
             // without "Click here to continue" while a scene plays out, as live sends it; then it

@@ -126,15 +126,24 @@ All three play the same four events in the same order from the same templates.
   asking "Attempt to fix the bridge?"; needs an axe wielded or a hammer (seq 3741, synth 1800),
   and says so in the two-item box with a hammer and a bronze axe (102 tick 2187);
   Cross on 13837.
-- **Juvinates:** 9614 and 9615; each ends with "The vampyre transforms into a vaporous cloud and
-  escapes." The Retainer special attack holds them as 9616 and 9617 (docs/vampyre-juveniles.md).
+- **Juvinates:** 9614 and 9615. A tick after a hit leaves one at 25% of its hitpoints or less, 0
+  included (1637 t2934 to t2935, t2979 to t2980): "The vampyre transforms into a vaporous cloud and
+  escapes.", its "Ha, ha, ha, time to disappear and rejuvenate!" in its own chat head (chathap1),
+  and mist 4435 (two tiles south and west of it in both recordings), which faces the player, walks a
+  step a tick to 2388,5000 from the next tick on over what blocks walkers (t2936 to t2944, t2981 to
+  t2989), plays mist_disappear (1262) 9 ticks after it came and leaves a tick after that. Each
+  escape counts as one of the event's foes and as a Slayer kill. The Retainer special attack holds
+  them as 9616 and 9617 (docs/vampyre-juveniles.md).
 - **Arrival:** 3485,3241 in Burgh de Rott with Ivan at 3486,3241; varbit 7255 goes 36 to 38 on
   arrival and 38 to 40 after "Ivan departs towards the boathouse."
 - **Ours:** leaving the trek (a path's Escape and its wording, a teleport, a logout, a death)
   abandons it and Ivan starts it again from Paterdomus; a path refuses while nail beasts or
-  juvinates stand; the zombie hands over a bronze axe; no pet can be dropped on the trek; the logs-missing message and the "hammer"
-  variant of the repair message. Not added: the mist (4435) the juvinates leave, Ivan taking part
-  in the fights or needing food, and Temple Trekking's random events.
+  juvinates stand; the zombie hands over a bronze axe; no pet can be dropped on the trek; the
+  logs-missing message and the "hammer" variant of the repair message; the juvinates' mist lands one
+  or two tiles south and west at random, the offsets the roaming vampyres' mist was recorded at, as
+  two escapes are too few to rule the others out; the mist's walk keeps its south-west tile out of
+  x < 2392 while y > 5001, the smallest rule that gives both recorded walks. Not added: Ivan taking
+  part in the fights or needing food, and Temple Trekking's random events.
 
 ## Carl's cutscenes
 

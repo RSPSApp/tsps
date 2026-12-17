@@ -71,6 +71,26 @@ async function readOut(f) {
   }
 }
 
+/** The source tile a mist stands on. */
+function mistAt(f, mist) {
+  const at = f.player.getArea().toSource(mist.getLocation());
+  return [at.getX(), at.getY()];
+}
+
+/**
+ * Nine ticks of a mist's walk, its tile after each. The harness gives NPCs no turn of their own: the mist takes its turn
+ * after each tick's tasks, as World.process gives it.
+ */
+function mistWalk(f, mist) {
+  const path = [];
+  for (let tick = 1; tick <= 9; tick++) {
+    h.tick(f);
+    mist.process();
+    path.push(mistAt(f, mist));
+  }
+  return path;
+}
+
 function kill(f, npc) {
   npc.getCombat().addDamage(f.player, 10);
   npc.setHitpoints(0);
@@ -220,11 +240,83 @@ test("the trek plays the four captured events in their own copies and ends in Bu
   await readOut(f);
   const juvinates = [...owned(f, 9614), ...owned(f, 9615)];
   assert.equal(juvinates.length, 2);
-  for (const juvinate of juvinates) {
-    kill(f, juvinate);
-    await readOut(f);
-  }
+  const credits = [];
+  const emit = h.PM.emitCustomEvent;
+  h.PM.emitCustomEvent = function (name, payload) {
+    if (name === "slayer:credit-kill") credits.push(payload);
+    return emit.call(this, name, payload);
+  };
+  t.after(() => { h.PM.emitCustomEvent = emit; });
+  const [first, second] = juvinates;
+  // A hit leaving it just above a quarter (38 of 150): it stays.
+  first.getCombat().addDamage(f.player, 10);
+  first.decrementHealth(new core.HitDamage(first.getHitpoints() - 38, core.HitMask.RED));
+  h.ticks(f, 3);
+  assert.equal(first.isRegistered(), true, "38 of 150: still there 3 ticks later");
+  assert.equal(f.messages.some((entry) => entry.text.includes("vaporous cloud")), false);
+  // A hit to a quarter of its hitpoints (37 of 150): the juvinate turns to mist a tick later, not at 0 (1637 t2934 to
+  // t2935 and t2979 to t2980, at health bars of 6 and 5 of 30).
+  const tile = first.getLocation().clone();
+  first.getCombat().addDamage(f.player, 10);
+  first.decrementHealth(new core.HitDamage(first.getHitpoints() - Math.floor(first.getDefinition().getHitpoints() / 4), core.HitMask.RED));
+  assert.equal(first.getHitpoints(), 37);
+  assert.equal(first.isRegistered(), true, "still there on the hit's tick");
+  const random = Math.random;
+  Math.random = () => 0.99; // the mist two tiles south and west, as both recorded escapes
+  h.tick(f);
+  Math.random = random;
+  assert.equal(first.isRegistered(), false, "gone a tick after the hit");
+  assert.ok(f.messages.some((entry) => entry.tick === f.tick && entry.text === "The vampyre transforms into a vaporous cloud and escapes."));
+  assert.equal(h.shown(f).text, "Ha, ha, ha, time to disappear and rejuvenate!");
+  assert.equal(h.shown(f).npcId, first.getId());
+  assert.equal(f.player.getDialogueManager().getCurrent().expression, 567, "chathap1");
+  const [mist] = owned(f, 4435);
+  assert.ok(mist, "mist where it stood");
+  assert.deepEqual([mist.getLocation().getX() - tile.getX(), mist.getLocation().getY() - tile.getY()], [-2, -2]);
+  assert.ok(mist.getInteractingMobile() === f.player, "it faces the player");
+  const misted = f.tick;
+  const fades = [];
+  const animate = mist.performAnimation;
+  mist.performAnimation = function (animation) {
+    fades.push([f.tick - misted, animation.getId()]);
+    return animate.call(this, animation);
+  };
+  // It walks a step a tick to 2388,5000 from the next tick on, over what blocks walkers. From this start, 2396,5007,
+  // the recorded one goes south-west four times, south, south-west twice and west twice (1637 t2981 to t2989).
+  assert.deepEqual(mistAt(f, mist), [2396, 5007]);
+  const path = mistWalk(f, mist);
+  assert.deepEqual(path, [[2395, 5006], [2394, 5005], [2393, 5004], [2392, 5003], [2392, 5002], [2391, 5001], [2390, 5000],
+    [2389, 5000], [2388, 5000]], "a step a tick, as recorded");
+  assert.deepEqual(fades, [[9, 1262]], "mist_disappear 9 ticks after it came");
+  assert.equal(mist.isRegistered(), true, "the mist is still there 9 ticks on");
+  h.tick(f);
+  assert.equal(mist.isRegistered(), false, "and gone 10 ticks after it came");
+  await readOut(f);
+  // A hit to 0: no death, the same escape. A held one's hold ends with it. From 2399,5008 its mist starts where the
+  // first recorded one did, 2397,5006, and goes south-west six times and west three times (1637 t2936 to t2944).
+  second.moveTo(new core.Location(...real(f, [2399, 5008]), 0));
+  h.tick(f);
+  h.PM.emitCustomEvent("vampyres:hold", { player: f.player, npc: second, held: false });
+  assert.equal(second.getId(), 9617, "held");
+  second.getCombat().addDamage(f.player, 10);
+  second.setHitpoints(0);
+  second.appendDeath();
+  Math.random = () => 0.99;
+  h.tick(f);
+  Math.random = random;
+  assert.equal(second.isRegistered(), false);
+  const [other] = owned(f, 4435);
+  assert.deepEqual(mistAt(f, other), [2397, 5006]);
+  assert.deepEqual(mistWalk(f, other), [[2396, 5005], [2395, 5004], [2394, 5003], [2393, 5002], [2392, 5001], [2391, 5000],
+    [2390, 5000], [2389, 5000], [2388, 5000]], "the first recorded walk");
+  h.ticks(f, 2);
+  await readOut(f);
   assert.equal(f.messages.filter((entry) => entry.text.includes("vaporous cloud")).length, 2);
+  const probe = { npc: second, held: false };
+  h.PM.emitCustomEvent("vampyres:held", probe);
+  assert.equal(probe.held, false, "no longer held");
+  assert.deepEqual(credits.map((credit) => [credit.player === f.player, credit.npcId]),
+    [[true, first.getRealId()], [true, second.getRealId()]], "each escape is the trek's Slayer kill");
   await takePath(f, 38011, [2397, 5023]);
   until(f, () => !inScene(f) && f.player.getLocation().getX() === 3485, 40, "Burgh de Rott");
   assert.equal(f.player.getLocation().getY(), 3241);

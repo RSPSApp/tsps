@@ -1,10 +1,12 @@
 # Vampyre juveniles and juvinates
 
-The Retainer special attack and the hold it puts on a vampyre juvenile or juvinate. Implemented in
-`server/plugins/combat/specials/Retainer.SpecialAttack.js` (the special) and
+The Retainer special attack and the hold it puts on a vampyre juvenile or juvinate, their escape as mist and their
+respawn times. Implemented in `server/plugins/combat/specials/Retainer.SpecialAttack.js` (the special) and
 `server/plugins/npcs/VampyreJuveniles.plugin.js` with its units in `server/plugins/npcs/vampyrejuveniles/`
-(the hold). The families and their held forms are in `server/plugins/npcs/data/vampyre-juveniles.json`.
-Tests: `server/tests/retainer-special.test.cjs`, `server/tests/vampyre-juvenile-respawn.test.cjs`.
+(the hold and the mist). The families and their held forms are in `server/plugins/npcs/data/vampyre-juveniles.json`.
+The Sins of the Father trek's juvinates escape through the trek's own code (`Trek.SinsOfTheFather.js`).
+Tests: `server/tests/retainer-special.test.cjs`, `server/tests/vampyre-juvenile-respawn.test.cjs`,
+`server/tests/vampyre-juvenile-mist.test.cjs`, `server/tests/sins-ivan-trek.test.cjs`.
 
 ## Sources
 
@@ -13,10 +15,12 @@ Tests: `server/tests/retainer-special.test.cjs`, `server/tests/vampyre-juvenile-
   [Blisterwood flail](https://oldschool.runescape.wiki/w/Blisterwood_flail) (15403674),
   [Hallowed flail](https://oldschool.runescape.wiki/w/Hallowed_flail) (15387551),
   [Special attacks](https://oldschool.runescape.wiki/w/Special_attacks) (15421099),
-  [Vampyre Juvenile](https://oldschool.runescape.wiki/w/Vampyre_Juvenile) (15305880) and
-  [Vampyre Juvinate](https://oldschool.runescape.wiki/w/Vampyre_Juvinate) (15392016).
-- rsprox recordings, all on normal worlds: 391 (revision 231, Slepe juveniles, blisterwood flail), 399 (revision 231,
-  Meiyerditch), 2503 (revision 229, a Burgh juvinate), 1637 (revision 226) and 4288 (revision 239, hallowed flail).
+  [Vampyre Juvenile](https://oldschool.runescape.wiki/w/Vampyre_Juvenile) (15305880),
+  [Vampyre Juvinate](https://oldschool.runescape.wiki/w/Vampyre_Juvinate) (15392016) and
+  [Slayer task/Vampyres](https://oldschool.runescape.wiki/w/Slayer_task/Vampyres) (15434817).
+- rsprox recordings, all on normal worlds: 391 (revision 231, Slepe juveniles, blisterwood flail), 396 and 399
+  (revision 231, Meiyerditch), 2503 (revision 229, a Burgh juvinate), 3051 (revision 231, Darkmeyer juvinates), 1637
+  (revision 226, the Sins of the Father trek) and 4288 (revision 239, hallowed flail).
 - The cache: enum 906 (cost 100 for every Retainer weapon, which is 10%) and enum 1739 ("Retainer: Traps a vampyre
   juvenile or juvinate provided they have 50% or less hitpoints remaining.").
 
@@ -64,6 +68,35 @@ Tests: `server/tests/retainer-special.test.cjs`, `server/tests/vampyre-juvenile-
 - Temple Trekking leaves a held juvinate out of its fight until the hold ends.
 - In Aid of the Myreque's own juvinates (4442, 4443, 4486, 4487) have no held form, so Retainer refuses them.
 
+## The mist escape
+
+The juveniles and juvinates of Burgh de Rott, Slepe, Meiyerditch and Darkmeyer, held or not, never die of damage:
+19 escapes recorded in 391, 396, 399, 2503, 3051 and 1637.
+
+- A hit that leaves one at 25% of its hitpoints or less, 0 included, makes it escape on the next tick (18 of 19:
+  391 t5241 to t5242, 396 t1926 to t1927, 399 t95 to t96 among them; a hit to 0 in 3051 t638 to t639). The recordings
+  fit the Wiki's "25% or lower" (the most health left without an escape is 16 of 60, 396 t2871; the most left at an
+  escape is about 20 of 85, 3051 t515 to t516); none tells "25% or lower" from "below 25%".
+- On that tick the player is told "The vampyre transforms into a vaporous cloud and escapes.", and the vampyre says
+  "Ha, ha, ha, time to disappear and rejuvenate!" in a chat head of the form it escapes in (held or not), with
+  `chathap1`. It leaves the world with no drop and no XP. Mist (`burgh_juvinate_vampyre_misty`, 3x3) appears with its
+  south-west tile one or two tiles south and west of the vampyre's, facing the player as they move (391 t5242). The
+  mist plays `mist_disappear` 9 ticks later and leaves a tick after that.
+- It gives no Slayer credit: the Wiki's Slayer task/Vampyres page says a juvenile does not "count for task progression
+  unless the dose of Guthix balance kills it instantly or the feral vampyre is slain as well". No recording shows it.
+- The Wiki (Vampyre Juvenile, Vampyre Juvinate) says they "become mist and retreat at 25% or lower health unless they
+  are held". The recordings show held ones escape too (391 t6143, 2503 t260), so a held vampyre escapes and its hold
+  ends.
+- One recorded escape came on the hit's own tick, from a bow (396 t2875, no hitsplat sent); the others, melee and
+  ranged, came a tick after.
+- The Sins of the Father trek's juvinates (9614, 9615) escape the same way, recorded in 1637 (t2934 to t2935, t2979
+  to t2980; their mist two tiles south and west both times, walking a step a tick to 2388,5000 from the next tick on
+  over what blocks walkers: t2936 to t2944 south-west 6 times, then west 3; t2981 to t2989 south-west 4 times, south,
+  south-west twice, then west twice). The trek still counts each as one of its foes and gives the Slayer credit the
+  death used to give (the Wiki's Slayer task/Vampyres page: the quest's juvinates "also count").
+- Temple Trekking's juvinates still die: the Wiki says they must be killed, and no recording shows one die or escape.
+  In Aid of the Myreque's own juvinates keep that quest's escape at 0 hitpoints.
+
 ## Respawn
 
 `respawn` in `server/data/definitions/npc-combat-defs.json`, the ticks from removal to the re-add at the spawn tile:
@@ -98,6 +131,18 @@ A mist or a cure, which leaves on its message's tick, comes back 50 and 25 ticks
 - After a refusal the player keeps attacking without a new click, because no recording separates the two (in 391, 1637
   and 4288 the player clicks again) and the fight goes on as the player started it.
 - No recording shows Retainer without the energy for it; core's "You don't have enough power left." applies.
+- The mist lands one or two tiles south and west at random, because those four offsets are the only ones recorded
+  ((-1, -1) 8 times, (-2, -1) 5, (-1, -2) 2 and (-2, -2) 4 of 19).
+- The trek's mist walks diagonally first, then straight, and keeps its south-west tile out of x < 2392 while y > 5001,
+  stepping straight south there instead, because that is the smallest rule that gives both recorded walks (the second
+  goes round there at t2985).
+- The escape threshold counts the unheld form's hitpoints, also for a held vampyre, because the escape is only
+  recorded where the held and unheld forms have the same hitpoints (4439 and 4432); the held Meiyerditch and Darkmeyer
+  juveniles have 85 against their unheld forms' 60 in the cache, so a held one escapes at 15 or less. The server's
+  monster data (`monsters-complete.json`) gives those held forms 60 as well, so today both rules agree.
+- The message and the chat head go to the player who last damaged the vampyre, the only case recorded.
+- The Darkmeyer juveniles and the Burgh juvinates escape like the recorded families, because no recording shows
+  either reach a quarter of its hitpoints and the Wiki gives them the same mechanic.
 - The Burgh juvinates and the Darkmeyer juveniles respawn after 50 ticks, as the recorded juveniles (4436-4438, in
   Slepe) and Darkmeyer juvinates do, because no recording shows either come back. The Wiki gives no value for the Burgh
   juvinates and 51 for the Darkmeyer juveniles, the same as for their recorded neighbours.
@@ -106,3 +151,5 @@ A mist or a cure, which leaves on its message's tick, comes back 50 and 25 ticks
 
 - The vampyre can still claw and hit the player on the hold tick (391 t6126, 399 t51), its attack animation replacing
   the hold animation; here the hold comes first and it does not attack.
+- The roaming vampyres' mist stands still. The recordings show it step away with no pattern: one step in 391 and 396,
+  four in 3051 (t1107 to t1110).

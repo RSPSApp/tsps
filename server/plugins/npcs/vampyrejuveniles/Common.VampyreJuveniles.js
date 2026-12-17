@@ -9,6 +9,8 @@ const DATA = require("../data/vampyre-juveniles.json");
 let api = null;
 /** Base NPC id -> { family, base, held }. */
 let members = null;
+/** Vampyres on their way out of the world (their removal is queued): nothing else acts on them. */
+const leaving = new WeakSet();
 
 function init(pluginApi) {
   api = pluginApi;
@@ -44,4 +46,14 @@ function isHeld(npc) {
   return member != null && npc.getId() === member.held;
 }
 
-module.exports = { init, core, memberOf, isHeld };
+/** Marks `npc` as leaving the world. */
+function leave(npc) {
+  leaving.add(npc);
+}
+
+/** Whether `npc` is leaving the world. */
+function isLeaving(npc) {
+  return leaving.has(npc);
+}
+
+module.exports = { init, core, memberOf, isHeld, leave, isLeaving };

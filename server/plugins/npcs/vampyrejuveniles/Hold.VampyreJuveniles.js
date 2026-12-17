@@ -39,7 +39,8 @@ function release(npc) {
 
 /** Whether `npc` can be held: a vampyre of the data in its own form (not held, not transformed otherwise), alive. */
 function holdable(npc, member) {
-  return member != null && npc.getId() === member.base && npc.isRegistered() && !npc.isDyingFunction();
+  return member != null && npc.getId() === member.base && npc.isRegistered() && !npc.isDyingFunction()
+    && !Common.isLeaving(npc);
 }
 
 /**

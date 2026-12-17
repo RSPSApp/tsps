@@ -17,7 +17,15 @@ const { createQuestScenes } = require("../QuestScenes");
  *   branch and swing across.
  * - Three nail beasts.
  * - The broken bridge: logs from the dead trees (or carried), an axe wielded or a hammer.
- * - Two vampyre juvinates.
+ * - Two vampyre juvinates. Each turns into mist and escapes a tick after a hit leaves it at 25% of
+ *   its hitpoints or less, 0 included (1637 t2934 to t2935 and t2979 to t2980): "The vampyre
+ *   transforms into a vaporous cloud and escapes.", its "Ha, ha, ha, time to disappear and
+ *   rejuvenate!" in a chat head of the form it escapes in (chathap1) and mist 4435 (two tiles south
+ *   and west of it in both recordings), facing the player, that walks a step a tick to 2388,5000
+ *   over what blocks walkers (t2936 to t2944: south-west 6 times, then west 3; t2981 to t2989:
+ *   south-west 4 times, south, south-west twice, then west twice), plays mist_disappear 9 ticks
+ *   after it came and leaves a tick after that. Each escape counts as one of the event's foes and
+ *   as a Slayer kill, as the death it replaces did.
  * - The last path leads to Burgh de Rott at 3485,3241, where quest varbit 36 becomes 38.
  *
  * Multiway combat is on for the whole trek (varbit 4605).
@@ -25,7 +33,11 @@ const { createQuestScenes } = require("../QuestScenes");
  * Ours, where no recording shows it: leaving the trek (a path's Escape, a teleport, a logout, a
  * death) abandons it and Ivan starts it again from Paterdomus; the paths refuse to go on while
  * nail beasts or juvinates still stand; the zombie hands over its bronze axe; no pet can be
- * dropped on the trek, and one picked up as it starts waits outside.
+ * dropped on the trek, and one picked up as it starts waits outside. The juvinates' mist lands one
+ * or two tiles south and west at random, the offsets the roaming vampyres' mist was recorded at
+ * (VampyreJuveniles' Mist unit), as two escapes are too few to rule the others out. The mist's walk
+ * keeps its south-west tile out of x < 2392 while y > 5001, stepping straight south there instead,
+ * as the smallest rule that gives both recorded walks (the second goes round there at t2985).
  */
 module.exports = function createIvanTrek(api, { stageIs, advance, play, give, held, hasKnife, STAGE_ESCORT, STAGE_ESCORT_DONE }) {
   const {
@@ -66,6 +78,19 @@ module.exports = function createIvanTrek(api, { stageIs, advance, play, give, he
   const NO_BRIDGE_TOOL = "You'll either need an axe equipped or a hammer in your inventory to fix the bridge.";
   const JUVINATE_ESCAPE = "The vampyre transforms into a vaporous cloud and escapes.";
   const JUVINATE_PARTING = "Ha, ha, ha, time to disappear and rejuvenate!";
+  /** chathap1. */
+  const JUVINATE_PARTING_EXPRESSION = 567;
+  const MIST_ID = 4435;
+  const MIST_FADE = 1262;
+  const MIST_FADE_TICKS = 9;
+  const MIST_TICKS = 10;
+  const MIST_OFFSETS = [-1, -2];
+  /** Where the mist walks to (source tile). */
+  const MIST_DESTINATION = [2388, 5000];
+  /** The mist's walk goes round the tiles west of this x while north of MIST_ROUND_Y (ours, see above). */
+  const MIST_ROUND_X = 2392;
+  const MIST_ROUND_Y = 5001;
+  const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
 
   const VINE_CUT_ANIMATION = 3747;
   const VINE_CUT_SOUND = 2503;
@@ -587,17 +612,91 @@ module.exports = function createIvanTrek(api, { stageIs, advance, play, give, he
       const request = { player: killer, axe: null };
       api.emitCustomEvent("woodcutting:axe", request);
       if (!request.axe && give(killer, ItemIdentifiers.BRONZE_AXE, 1)) killer.sendMessage("The zombie drops an axe.");
-    } else if (JUVINATE_IDS.includes(npcId)) {
-      killer.sendMessage(JUVINATE_ESCAPE);
-      const chain = new DialogueChainBuilder();
-      chain.add(new NpcDialogue(0, npcId, JUVINATE_PARTING));
-      killer.getDialogueManager().startDialogues(chain);
     }
     return true;
   }
 
+  // ---------------------------------------------------------------------------
+  // The juvinates' escape
+  // ---------------------------------------------------------------------------
+
+  /** Juvinates with an escape check waiting for the next tick. */
+  const escapeChecks = new WeakSet();
+
+  /** The trek scene `npc` is a juvinate of, or null. */
+  function juvinateScene(npc) {
+    const scene = sceneFor(npc?.__questSceneOwner);
+    const known = JUVINATE_IDS.includes(npc?.getRealId?.());
+    return known && scene?.event?.key === "juvinates" && scene.actors.includes(npc) ? scene : null;
+  }
+
+  /** Checks the juvinate a tick from now, after every hit of this tick has landed. */
+  function checkEscape(scene, npc) {
+    if (escapeChecks.has(npc)) return;
+    escapeChecks.add(npc);
+    Scenes.later(scene, 1, () => {
+      escapeChecks.delete(npc);
+      if (scene.actors.includes(npc) && npc.getHitpoints() * 4 <= npc.getDefinition().getHitpoints()) juvinateEscape(scene, npc);
+    });
+  }
+
+  /** The mist's tiles from `[x, y]` to MIST_DESTINATION, a step each: diagonal first, then straight. */
+  function mistSteps([x, y]) {
+    const [toX, toY] = MIST_DESTINATION;
+    const steps = [];
+    while (x !== toX || y !== toY) {
+      let dx = Math.sign(toX - x);
+      const dy = Math.sign(toY - y);
+      if (x + dx < MIST_ROUND_X && y + dy > MIST_ROUND_Y) dx = 0;
+      x += dx;
+      y += dy;
+      steps.push([x, y]);
+    }
+    return steps;
+  }
+
+  function juvinateEscape(scene, npc) {
+    const player = scene.owner;
+    const head = npc.getId();
+    const tile = Scenes.toSource(npc);
+    const offset = () => MIST_OFFSETS[Math.floor(Math.random() * MIST_OFFSETS.length)];
+    api.emitCustomEvent("vampyres:leaving", { npc });
+    Scenes.removeActor(scene, npc);
+    scene.event.foesLeft--;
+    api.emitCustomEvent("slayer:credit-kill", { player, npc, npcId: npc.getRealId() });
+    const start = [tile.getX() + offset(), tile.getY() + offset()];
+    const mist = Scenes.actor(scene, MIST_ID, [...start, tile.getZ()]);
+    if (mist) {
+      mist.setMobileInteraction(player);
+      mist.setFlag(IGNORE_CLIPPING_FLAG, true);
+      Scenes.later(scene, 1, () => {
+        for (const [x, y] of mistSteps(start)) Scenes.walk(mist, [x, y, tile.getZ()]);
+      });
+      Scenes.later(scene, MIST_FADE_TICKS, () => mist.isRegistered() && mist.performAnimation(new Animation(MIST_FADE)));
+      Scenes.later(scene, MIST_TICKS, () => Scenes.removeActor(scene, mist));
+    }
+    player.sendMessage(JUVINATE_ESCAPE);
+    const chain = new DialogueChainBuilder();
+    chain.add(new NpcDialogue(0, head, JUVINATE_PARTING, undefined, JUVINATE_PARTING_EXPRESSION));
+    player.getDialogueManager().startDialogues(chain);
+  }
+
+  /** "combat:damage-apply" { target, hit }: any damage to a juvinate, before it lands. */
+  function handleDamage({ target }) {
+    const scene = juvinateScene(target);
+    if (scene) checkEscape(scene, target);
+  }
+
+  /** At 0 a juvinate does not die: it escapes a tick after the hit like any other. */
+  function handleBeforeDeath(event) {
+    const scene = juvinateScene(event.npc);
+    if (!scene) return;
+    event.preventDeath = true;
+    checkEscape(scene, event.npc);
+  }
+
   return {
-    depart, trekking, handleObject, handleItemOnObject, handleItemOnItem, handleNpcDeath,
+    depart, trekking, handleObject, handleItemOnObject, handleItemOnItem, handleNpcDeath, handleDamage, handleBeforeDeath,
     foeIds: [...NAIL_BEAST_IDS, ...JUVINATE_IDS, ZOMBIE_ID],
   };
 };

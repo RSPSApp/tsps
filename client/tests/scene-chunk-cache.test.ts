@@ -89,7 +89,7 @@ function canonical(buffer: SceneBuffer): Record<string, string[]> {
             const first = command.offset / 4;
             for (let i = first; i < first + command.elements; i += 3) {
                 triangles.push([0, 1, 2].map((corner) => {
-                    const at = buffer.indices[i + corner] * buffer.vertexBuf.stride;
+                    const at = buffer.indices.get(i + corner) * buffer.vertexBuf.stride;
                     return [0, 4, 8].map((word) => buffer.vertexBuf.view.getInt32(at + word, true)).join(",");
                 }).join("|"));
             }
@@ -117,22 +117,22 @@ function byChunk(cache: SceneChunkCache, sceneModels: SceneModel[], square = 1, 
 /** Counts what the packing does: model groups packed, and chunks packed (a reused chunk is neither). */
 function countPacking<T>(run: () => T): { result: T; packed: number; chunks: number } {
     const addModelGroup = SceneBuffer.prototype.addModelGroup;
-    const toFragment = SceneBuffer.prototype.toFragment;
+    const buildChunk = SceneBuffer.prototype.buildChunk;
     let packed = 0;
     let chunks = 0;
     SceneBuffer.prototype.addModelGroup = function (group) {
         packed += group.models.length;
         return addModelGroup.call(this, group);
     };
-    SceneBuffer.prototype.toFragment = function () {
+    SceneBuffer.prototype.buildChunk = function (build) {
         chunks++;
-        return toFragment.call(this);
+        return buildChunk.call(this, build);
     };
     try {
         return { result: run(), packed, chunks };
     } finally {
         SceneBuffer.prototype.addModelGroup = addModelGroup;
-        SceneBuffer.prototype.toFragment = toFragment;
+        SceneBuffer.prototype.buildChunk = buildChunk;
     }
 }
 
@@ -163,7 +163,7 @@ for (const hdMaterials of [false, true]) test(`a stored square restores ${hdMate
     assert.ok(prefixVertices > 0 && prefixIndices > 0);
     finishBuild(addSceneModelsByChunk(hashBuf, textureLoader, full, scene, false, cache, 1));
     const expected = byChunk(new SceneChunkCache(), scene, 1, false, hdMaterials);
-    const data = { vertices: full.vertexBuf.byteArray().slice(), indices: Int32Array.from(full.indices) };
+    const data = { vertices: full.vertexBuf.byteArray().slice(), indices: full.indices.slice() };
     const chunks = cache.geometryView(1, data.vertices, data.indices)!;
     assert.ok(chunks.size > 10);
     const stored = structuredClone({ data, chunks });
@@ -255,6 +255,25 @@ test("a changed model repacks only its own chunk", () => {
     const again = countPacking(() => byChunk(cache, replaced));
     assert.deepEqual(canonical(again.result), canonical(direct(replaced)));
     assert.equal(again.chunks, 1, "the stump changes the one chunk it stands in");
+});
+
+test("a reused chunk never points at a vertex another chunk packed", () => {
+    // Instanced models pack model-local vertices (30 copies of the 120-face model draw instanced),
+    // so the same model drawn instanced in two chunks packs identical vertices. Each chunk must
+    // keep its own copies, or reusing the second after the first changes would leave its
+    // indices in the first chunk's old geometry.
+    const twins = (chunkX: number) => Array.from({ length: 30 }, (_, i) => sceneModel(models[4], chunkX * 1024 + 100 + (i % 6) * 128, 100 + Math.floor(i / 6) * 128, {
+        sceneHeight: 0, level: 0, priority: 0, lowDetail: false, forceMerge: false, interactId: 40001,
+    }));
+    const scene = [sceneModel(models[1], 900, 900, { level: 0, forceMerge: true }), ...twins(0), ...twins(1)];
+    const cache = new SceneChunkCache();
+    const cold = countPacking(() => byChunk(cache, scene));
+    assert.deepEqual(canonical(cold.result), canonical(direct(scene)), "cold chunked pack differs");
+
+    const changed = scene.slice(1);
+    const rebuilt = countPacking(() => byChunk(cache, changed));
+    assert.equal(rebuilt.chunks, 1, "only the first chunk changed");
+    assert.deepEqual(canonical(rebuilt.result), canonical(direct(changed)), "the reused twin chunk differs");
 });
 
 test("a model that changes colour at the same place is not mistaken for the old one", () => {

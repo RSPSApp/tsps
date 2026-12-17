@@ -101,7 +101,7 @@ test("a setup sets boosts, noted items, energy, run, auto-retaliate, skull and p
   ]) assert.throws(() => planSetup(setup, core), error);
 });
 
-test("account setup (run_plan run with setup, sdk.plan.setup) works on any online player, not only bots", async (t) => {
+test("account setup (bot_plan op run run with setup, sdk.plan.setup) works on any online player, not only bots", async (t) => {
   const s = await scenario(t, { at: [3222, 3218] });
   const { core, player } = s;
   const event = { action: "setup", username: player.getUsername(), setup: { location: [3210, 3424, 0], inventory: ["Bronze axe"] } };
@@ -168,10 +168,10 @@ test("sdk.admin and the account actions change an account the same way a setup d
   const s = await scenario(t, {});
   const { core, player } = s;
   const Actions = require("../plugins/accounts/setup/Actions.AccountSetup");
-  const { BotServer } = require("../plugins/player-sdk/Server.PlayerSdk");
-  const server = new BotServer(core, player.getUsername(), player, { actor: "any" });
+  const { ClientQueries } = require("../plugins/player-sdk/Queries.PlayerSdk");
+  const server = new ClientQueries(core, player.getUsername(), player, { actor: "any" });
   // A script plays as a player does: account setup is the plan's and the agent MCP's, never a script's.
-  const own = new BotServer(core, player.getUsername(), player);
+  const own = new ClientQueries(core, player.getUsername(), player);
   assert.throws(() => own.setup(player, { inventory: [["Coins", 1]] }), /plays as a player does/);
 
   const done = server.setup(player, { skills: { fishing: 40 }, inventory: [["Coins", 10]] });
@@ -256,7 +256,7 @@ test("an account setup changes the character's looks: gender, kits and colours",
 test("an NPC's hitpoints can be set for testing a phase: sdk.admin (MCP code only) and ::sethp", async (t) => {
   const s = await scenario(t, { at: [3222, 3218] });
   const { core, player } = s;
-  const { BotServer } = require("../plugins/player-sdk/Server.PlayerSdk");
+  const { ClientQueries } = require("../plugins/player-sdk/Queries.PlayerSdk");
   const loc = player.getLocation();
   const npc = new core.NPC(3029, loc.transform(2, 0));
   core.World.getNpcs().add(npc, true);
@@ -264,7 +264,7 @@ test("an NPC's hitpoints can be set for testing a phase: sdk.admin (MCP code onl
   const max = npc.getMaxHitpoints();
   assert.ok(max > 3);
 
-  const any = new BotServer(core, player.getUsername(), player, { actor: "any" });
+  const any = new ClientQueries(core, player.getUsername(), player, { actor: "any" });
   const set = any.setNpcHitpoints(npc.getIndex(), 3);
   assert.deepEqual([set.ok, set.hitpoints, set.max], [true, 3, max]);
   assert.equal(npc.getHitpoints(), 3);
@@ -274,7 +274,7 @@ test("an NPC's hitpoints can be set for testing a phase: sdk.admin (MCP code onl
   assert.equal(npc.getHitpoints(), 3);
 
   // A script plays as a player does: it may not change an NPC.
-  const own = new BotServer(core, player.getUsername(), player);
+  const own = new ClientQueries(core, player.getUsername(), player);
   assert.throws(() => own.setNpcHitpoints(npc.getIndex(), 2), /a script plays the game as a player does/);
 
   // The command: your target, an index, or the nearest by name.
@@ -330,9 +330,9 @@ test("every shipped default plan's setup resolves in a real core, and `tools` gi
 });
 
 test("a script may set its own persisted attribute but never its account's setup", async (t) => {
-  const { BotServer } = require("../plugins/player-sdk/Server.PlayerSdk");
+  const { ClientQueries } = require("../plugins/player-sdk/Queries.PlayerSdk");
   const s = await scenario(t, { at: [3222, 3218] });
-  const own = new BotServer(s.core, s.player.getUsername(), s.player);
+  const own = new ClientQueries(s.core, s.player.getUsername(), s.player);
   assert.throws(() => own.setup(s.player, { inventory: ["Coins"] }), /plays as a player does/);
   own.setAttribute(s.player, "example:profile", { a: 1 });
   assert.deepEqual(s.player.getAttribute("example:profile"), { a: 1 });

@@ -19,7 +19,7 @@
  *   as the player before if they
  *   left the same lair within 10 seconds. Logging out in a multi lair does the same.
  * - Each lair is an Area on PvP ground: it runs the Wilderness's own rules first
- *   ("wilderness:rules"), shows the singles-plus icon in the singles lairs, and blocks
+ *   ("wilderness:rules"), makes the singles lairs singles-plus combat, and blocks
  *   teleports for 3 ticks after entering unless the hard Wilderness diary is done.
  */
 const Common = require("./Common.WildernessBosses");
@@ -384,7 +384,7 @@ function playerDied({ player, killer }) {
   player.setAttribute(Common.FEE_AMOUNT_ATTRIBUTE, 0);
   player.setAttribute(Common.VISITED_ATTRIBUTE, false);
   sendFeeState(player);
-  if (amount > 0) {
+  if (amount > 0 && core.PlayerDeathTask.allowsLoot(player, killer, Common.COINS)) {
     // An Ironman killer takes no other player's loot: the fee drops for the victim (PlayerDeathTask.lootOwner).
     const owner = core.PlayerDeathTask.lootOwner(player, killer.getAsPlayer());
     core.ItemOnGroundManager.registerLocation(owner, new core.Item(Common.COINS, amount), player.getLocation().clone());
@@ -478,13 +478,14 @@ function createLairArea(lair) {
     postEnter(mobile) {
       Common.rules()?.postEnter(mobile);
       if (mobile.isNpc()) {
-        if (lair.bossIds.includes(mobile.getId())) Common.FIGHTS.get(lair.key)?.spawned?.(mobile.getAsNpc(), lair);
+        if (!lair.bossIds.includes(mobile.getId())) return;
+        if (!lair.multi) mobile.setFlag(core.CombatFactory.UNINTERRUPTED_FLAG);
+        Common.FIGHTS.get(lair.key)?.spawned?.(mobile.getAsNpc(), lair);
         return;
       }
       const player = mobile.getAsPlayer();
       player.setAttribute(Common.VISITED_ATTRIBUTE, true);
       player.setAttribute(ENTERED_AT_ATTRIBUTE, core.World.getProcessCycle());
-      if (!lair.multi) player.getPacketSender().sendVarbit(Common.VARBIT.SINGLES_PLUS, 1);
       Hud.entered(player);
     }
 
@@ -493,7 +494,6 @@ function createLairArea(lair) {
       if (!mobile.isPlayer()) return;
       const player = mobile.getAsPlayer();
       player.setAttribute(ENTERED_AT_ATTRIBUTE, null);
-      if (!lair.multi) player.getPacketSender().sendVarbit(Common.VARBIT.SINGLES_PLUS, 0);
       Hud.left(player);
     }
 
@@ -515,6 +515,10 @@ function createLairArea(lair) {
 
     isMulti() {
       return lair.multi;
+    }
+
+    isSinglesPlus() {
+      return !lair.multi;
     }
   }
   return new WildernessBossLair();
@@ -553,5 +557,5 @@ module.exports = {
   addDiscount,
   playersIn,
   feeCost,
-  _test: { feeThen, checkFee, ENTRANCES, EXITS, ESCAPE_ENTRANCES, ESCAPE_EXITS, ENTERED_AT_ATTRIBUTE, escapeArrival, exitDestination, randomOpenTile, payFee, meetsGate, teleportLocked, playerDied, lastExits, areas },
+  _test: { createLairArea, feeThen, checkFee, ENTRANCES, EXITS, ESCAPE_ENTRANCES, ESCAPE_EXITS, ENTERED_AT_ATTRIBUTE, escapeArrival, exitDestination, randomOpenTile, payFee, meetsGate, teleportLocked, playerDied, lastExits, areas },
 };

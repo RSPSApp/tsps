@@ -166,6 +166,8 @@ yarn sync:npc-spawns --box 1024,2752,1919,3455 --write
 
 - **Left out by the decisions:** Tempoross and its props (ammunition crates, spirit pools), the Soul Wars Avatar of Creation, the Wiki's Void Knight and squire on Pest Control's island (the plugin spawns its own), and The Node, the Group Ironman starting island.
 - **Left for later:** Lucien's camp (its skeletons and undead mages look quest-related) and the "Meaty Aura Logist" rows.
+- **Lantern fishing spots (#7936):** the Wiki's Fishing spot (lantern) page places all 18 with a LocLine, which carries no version, so the sync gave every island 15074. The cache names each id by its map square (`0_46_35_lanternfish` and so on), so each island now has its own: 15074 the Onyx Crest, 15078 Wintumber Island, 15081 Laguna Aurorae, 15085 Buccaneers' Haven. A rerun adds nothing (it matches by name).
+- **Boat fishing spots (#7936):** 16338 (Bay of Sarim), 16339 (Rimmington Strait), 16340 (Catherby Bay) and 16341 (Mudskipper Sound) lie in map squares that already had spawns, where the second run added only sea creatures. They were added by hand at their Wiki pages' map pins, as the sync placed 16342 and 16343. No recording has them, and a pin may mark the 5×5 spot's centre rather than its south-west tile.
 
 ## Varlamore's underground
 

@@ -10,9 +10,10 @@ const SKILLS = ["attack", "strength", "defence", "ranged", "prayer", "magic", "r
 
 test("skillMethods: all 24 skills have methods, each named, with what to use and make", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
-  // The scenario world spawns no NPCs: a man to fight, so the combat skills have a monster (the world's own spawns otherwise).
-  const man = bot.core.PluginManager.spawnNpc({ id: 3106, x: 3224, y: 3218, z: 0, wanderRadius: 0 }, "SkillMethodsTest");
-  t.after(() => man?.isRegistered?.() && bot.core.PluginManager.removeNpc(man));
+  // The scenario world has no spawn table: one man in it, so the combat skills have a monster (the world's own spawns otherwise).
+  const { NpcSpawnDefinition } = bot.core, spawnsOf = NpcSpawnDefinition.all;
+  NpcSpawnDefinition.all = () => [...spawnsOf.call(NpcSpawnDefinition), { getId: () => 3106 }];
+  t.after(() => { NpcSpawnDefinition.all = spawnsOf; });
   const { result } = await bot.run(async (sdk) => ({ all: sdk.read.skillMethods(), attack: sdk.read.skillMethods({ skill: "attack" }) }), { maxTicks: 10 });
   const all = result.all;
   assert.equal(SKILLS.length, 24);

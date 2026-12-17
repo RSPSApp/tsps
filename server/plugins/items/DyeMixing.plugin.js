@@ -93,7 +93,8 @@ module.exports = {
   register(api) {
     core = api.core;
     pluginApi = api;
-    for (const to of CAPE_COLOURS) {
+    // Black dye (black mushroom ink) is ShadowOfTheStorm's, which also gives the vial back (#8201).
+    for (const to of CAPE_COLOURS.filter((colour) => colour !== "black")) {
       for (const from of CAPE_COLOURS) {
         if (from === to) continue;
         const named = (colour, thing) => `${colour[0].toUpperCase()}${colour.slice(1)} ${thing}`;

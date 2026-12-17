@@ -63,6 +63,33 @@ for (const [name, [itemId, locksAttack]] of Object.entries(DIVINES)) {
   });
 }
 
+// Wiki Bastion potion: Ranged floor(level x 10%) + 4 and Defence floor(level x 15%) + 5. Wiki Battlemage potion: Magic
+// a flat 4 and Defence floor(level x 15%) + 5. The divine versions give the same boosts. At 99: Ranged 112, Magic 103,
+// Defence 118; at 75: 86, 79 and 91.
+test("bastion and battlemage potions boost Ranged by 4 + 10% and Magic by a flat 4, divine ones too", (t) => {
+  t.mock.method(c.Misc, "getRandom", () => 2);
+  const { Skill } = c;
+  const expected = { [Skill.RANGED.getIndex()]: { 99: 112, 75: 86 }, [Skill.MAGIC.getIndex()]: { 99: 103, 75: 79 } };
+  for (const [itemId, skill] of [
+    [I.BASTION_POTION_4_, Skill.RANGED],
+    [I.DIVINE_BASTION_POTION_4_, Skill.RANGED],
+    [I.BATTLEMAGE_POTION_4_, Skill.MAGIC],
+    [I.DIVINE_BATTLEMAGE_POTION_4_, Skill.MAGIC],
+  ]) {
+    for (const [level, defence] of [[99, 118], [75, 91]]) {
+      const { p } = drinker(t);
+      for (const stat of [skill, Skill.DEFENCE]) {
+        p.getSkillManager().setMaxLevel(stat, level);
+        p.getSkillManager().setCurrentLevels(stat, level);
+      }
+      const potion = Potions._test.findPotionEntry(itemId).potion;
+      potion.effect(p);
+      assert.equal(p.getSkillManager().getCurrentLevel(skill), expected[skill.getIndex()][level], `${potion.name} at ${level}`);
+      assert.equal(p.getSkillManager().getCurrentLevel(Skill.DEFENCE), defence, `${potion.name} Defence at ${level}`);
+    }
+  }
+});
+
 test("a body type B drinker hears type B's voice", (t) => {
   t.mock.method(c.Misc, "getRandom", () => 0);
   const { p, frames } = drinker(t);

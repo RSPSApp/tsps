@@ -563,3 +563,18 @@ animation, sound or fade.
 The way out isn't captured: none of the recordings in the dungeon leaves through the Tunnel. The Tunnel lands on
 2796,3615, the tile the agent `transports.json` gives and the one captured players stood on to enter,
 and it takes the entrance's one-tick move with nothing played (ours).
+
+## Jatizso's wall towers
+
+Jatizso's five wall towers each have a ladder (`frisd_izso_ladder_bottom`, 21395, Climb-up) on
+planes 0 and 1 and its top (`frisd_izso_ladder_top`, 21396, Climb-down) on plane 2. Only the tower at
+2373,3800 is captured: its ladder goes from plane 0 to plane 2 and back, past the middle floor, with
+`human_reachforladder` (828) both ways. The other four (2388,3793; 2388,3804; 2410,3823; 2421,3823)
+were left to Ladders. Going up, it found no top on plane 1 and its fallback took the player to plane 1;
+going down, it landed them on plane 1 beside a ladder that only climbs up, so they had to teleport out.
+
+They now have entries of their own, added by hand with a `source` on each. Each copies the captured
+tower's animation and ticks, and lands on the tile in front of the ladder (west of the first two,
+north of the other two), as the captured tower does and as the agent `transports.json` gives both
+ways. rsprox's LOC search finds 21395 and 21396 only in recordings 3027 and 1858, and the sync took
+no entry for these four from either, so none of them is captured.

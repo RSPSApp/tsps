@@ -167,6 +167,7 @@ const ITZLA_MAX_HIT = 8;
 
 const PRAYERS_MESSAGE = "<col=a53fff>Your prayers have been disabled!";
 
+const CameraShake = require("../../interface/CameraShake.plugin");
 const Burn = require("./Burn.TheFinalDawn");
 
 let api = null;
@@ -826,7 +827,7 @@ function enrage(fight) {
     animate(boss, SEQ.cast);
     spot(boss, SPOT.cast);
     synth(fight, SOUND.enrage);
-    for (const axis of [0, 1, 2]) player.getPacketSender().sendCameraShake(axis, 5, 0, 0);
+    for (const axis of [0, 1, 2]) CameraShake.send(player.getPacketSender(), "combat", axis, 5, 0, 0);
   });
   later(fight, 2, () => raiseWalls(fight));
   later(fight, 3, () => throwAlly(fight));

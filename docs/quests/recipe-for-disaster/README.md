@@ -2,20 +2,27 @@
 quest: Recipe for Disaster
 key: recipe_for_disaster
 status: in-progress
-tested:
+tested: 2026-12-17
 tester: agent
-model:
-commit:
+model: claude-opus-5-5
+commit: 1edbbd6c25
 cache: osrs-241_2026-10-20
-start: checkpoint
-travel:
+start: fresh
+travel: travel_to
 ---
 
 # Recipe for Disaster
 
-Only the Mountain Dwarf rescue was played naturally with its reward; the goblin generals route was started but not reached.
+The opening (Another Cook's Quest, the feast and the frozen room) was played on a fresh account and matched to the RFD-Start capture. The rescues and the finale were not replayed in this run; the Mountain Dwarf rescue was played earlier.
 
 ## Findings
+
+- **fixed** Freeing the Goblin generals now follows a full live recording (RFD-GoblinGenerals, 1,669 ticks). Mudknuckles's explosion plays as a scene in copies of the kitchen, the village and the burnt kitchen instead of chat boxes; `100goblin_explosion` (1868) is 2, 55 ticks in, when the cauldron goes up; the village ladder reaches the intact kitchen until then. The generals and village goblins speak their RFD lines; 1867 is 10 on the charcoal line; the slop comes in an item box (35); the ingredients keep their slots and live messages (spice kept, jug or bucket of water); knife on an orange opens the cut menu. The generals' first menu has "So how is life for the goblins?" and "What? Why?" has three answers, as recorded (ticks 549, 555, 583; osrsreboxed-db#212), and the green goblin says "Ah. That'd be Mudknuckles again then." (tick 921). Code commit c44a88d1a3.
+- **fixed** The opening against the RFD-Start capture (a full live run): the feast is now live's timed cutscene, tick for tick (camera, chat boxes, history, overheads, walks, the kick), and Continue no longer skips it. The player lands on live's tile. Aris's Talk-to is her own conversation, with no invented rescue menu. Inspect milestones are set on live's lines (Pirate Pete 1895=10 added). The Cook's time-bubble talk sets 1854 once. The quest-start message and the "Honestly, you must go…" message come where live sends them.
+- **open** Transcript (osrsreboxed-db) differences from the capture: the Cook's "Angry! It makes me angry!" answer ends the chat (its `continue` jump has no body); the ingredient line loses its line breaks; the Cook's greeting and the end of his first-time time-bubble talk differ; Aris's "Who are you?" is missing live's extra lines.
+- **fixed** The frozen-room Aris is live's multinpc 4847, showing Aris 11890 on varbit 1850 (it was the plain 11891).
+- **open** The frozen room keeps its 24-tile offset from live's.
+- **fixed** After a Pirate Pete inspect, the Cook's first talk after the feast skipped his first-time time-bubble lines and went straight to the recap menu (his talk came from the pirate page's copy, which has none). Live plays them (RFD-Start ticks 1006, 1242, 1256); the pirate page's copy now serves only later talks.
 
 - **fixed** Sir Amik Varze's Wise Old Man briefing is accepted only after the canonical Strange beasts → The Evil Chicken lair warning. The unrelated generic-jobs option does not grant this quest milestone; cancellation leaves it available. Verified through imported transcript tests; no new whole-quest completion claim. [Wiki transcript](https://oldschool.runescape.wiki/w/Transcript:Recipe_for_Disaster/Freeing_Sir_Amik_Varze?oldid=15320992).
 
@@ -24,6 +31,30 @@ Only the Mountain Dwarf rescue was played naturally with its reward; the goblin 
 - **open** Parked for a rescue-wire source correction; later loaded hash differs from the reviewed one.
 
 ## Runs
+
+### 2026-12-17 · agent · claude-opus-5-5
+
+- **Start:** after merging main (dd89a34705). Fresh accounts: one with stage 1 and the four ingredients, placed at the Cook; others at stage 4 with the feast seen, for the Cook's talk.
+- **Route:** hand-in, the feast, frozen Aris Talk-to, Inspect Pirate Pete (Cooking 40 as setup), the Cook twice.
+- **Result:** the feast ran 344 ticks with Continue ignored and landed on 1866,5348; frozen Aris is 4847 showing 11890; the Pirate Pete inspect played. Before the fix, the Cook's first talk after that inspect skipped his first-time lines; after it (1edbbd6c25) they play and set the time-bubble flag, and the next talk opens the recap menu.
+- **Not checked:** the dwarf inspect (no Fishing Contest on these accounts); rescues and finale.
+
+### 2026-12-16 · agent · claude-opus-5-5
+
+- **Start:** fresh account with Cook's Assistant complete and Cooking 10, placed at the Lumbridge Cook with `::tele`. The four ingredients were supplied as setup, and Fishing Contest was completed as setup for the dwarf inspect.
+- **Route:** Cook start conversation (live's choices), hand-in, kitchen door into the feast, frozen room (Aris Talk-to, Inspect the dwarf), out through the barrier, the Cook's time-bubble talk, relog.
+- **Result:** 1850 1 → 2 → 3; quest-start message on the 100-coins line; opening point awarded once. The feast ran 340 ticks with Continue ignored, Osman as spymaster, the kick slide on the captured ticks, and the landing on 1866,5348. 1892 = 10 after the dwarf inspect, 1854 = 1 after the Cook's talk. All of it held after the relog. Rechecked after switching the frozen Aris to multinpc 4847: she spawns as 4847, resolves to Aris 11890 for the player, and Talk-to and the dwarf inspect both play.
+- **Not checked:** rescues and finale; the Selim spymaster in game (covered by tests); a real client's view of the cutscene camera.
+
+### 2026-12-16 · agent · claude-opus-5-5 (Goblin generals)
+
+- **Start:** checkpoint: a stage-4 account with the opening done, placed beside the generals at goblin stage 5 (1867=5) with an account setup.
+- **Route:** generals (both branches) and a village goblin; village ladder to the intact kitchen; cook without charcoal (1867=10), then with it: the scene (15, then 1868=2 at +55 ticks, ending at 2987,9871); burnt cook recipe talk (30); bread and bucket, spice and bait, knife and orange (cut menu), dye on slices; slop hand-in (item box, 35); dropped slop re-given; ladders both ways; `travel_to` Lumbridge, large doors into the dining room, slop on General Wartface.
+- **Result:** 1867=40, 1868=2, both generals gone; relog keeps them. A logout mid-scene comes back at the burnt kitchen (2981,9875) with 15/2 and movement free. Code commit c44a88d1a3.
+- **Hand-in (shared rescue scroll):** with two rescues done, the slop on General Bentnoze opens "You have freed the Goblin Generals!" (slop at zoom 400, the six captured reward lines); QP +1 and 1,000 Cooking, Crafting and Farming XP; 1867=40 and 1859=0 at once; 1852 stays 2 until the scroll closes, then 3, and Aris says "...You only have 5 council members left to protect!", as live (ticks 1429-1439). Relog keeps them.
+- **After merging main (#8155, #8157, #8158, #8167):** the goblin row uses main's shared scroll code and main's guest-visible varbits (1859 now comes from `syncRescueQuestVarbits`); the explosion scene's exit is restored by the quest's own login handler. The hand-in was replayed: same scroll, QP +1, XP, 1867=40 and 1859=0 at once, 1852 2 → 3 on close, Aris's "5 council members" line; relog keeps them.
+- **Review 1 (tsps#8159):** the generals' menus follow the recording through osrsreboxed-db#212 (imported, this record only); the green goblin says the Mudknuckles line; charcoal given to the charred cook in the burnt kitchen (old saves) starts the scene on the kitchen's tile; `rfd-goblin-cook-scene.test.cjs` runs the real scene (1868 at t55, end tile, movement, area, exit attribute, recover). In game: an account at goblin stage 10 standing in the burnt kitchen talked to the charred cook; the scene played in the copied kitchen (on the cauldron tile after the walk), 1868 went to 2, and it ended on 2987,9871 with movement free and the exit cleared. With the #212 record imported, General Wartface's first menu was "Can I ask about what food you like? / So how is life for the goblins?", and the second option played his standard dialogue.
+- **Not checked:** journal text not compared.
 
 ### date not recorded · agent · model not recorded
 
@@ -102,3 +133,46 @@ Not covered: the recorded cat messages ("The rat manages to get away!", the play
 - **Route:** Aris briefing, Edgeville by travel_to, Doris, trapdoor, Dave's full first conversation, Doris's spices, hell-rats caught with the cat, wrong and right stews tasted, Doris after the tasting, then Lumbridge, Inspect and the scroll.
 - **Result:** QP 3 -> 4, Cooking +7,000, varbit 1878 = 5, Dave gone from the frozen room after a relog. The completion was replayed once after resetting the rescue flag, to check the scroll's text. After review, it was replayed again, walking off after Dave's second line: the scroll opened with 1852 held, then Aris's line and 1852 rising on close.
 - **Not checked:** the scroll's look in a rendered client (no WebGPU on the test machine; its packets were read from the client model). Hellcat colour revert at Doris.
+
+## Freeing the Lumbridge Guide parity — 16 December 2026
+
+Played start to finish on `6a338f9698` (agent, claude-opus-5-5, slot 8, headless MCP), from Traiborn's first ask at guide stage 1 to the hand-in. The account was placed by Traiborn at RFD stage 4. The kitchen range and the dining room were reached by teleport. Checked against the live recording RFD-LumbridgeGuide (2,407 ticks) and [Freeing the Lumbridge Guide](https://oldschool.runescape.wiki/w/Recipe_for_Disaster/Freeing_the_Lumbridge_Guide).
+
+| Step | Varbits after (1896 / 1894 egg / 1898 milk / 1897 flour / 1899 given) | Matches the recording |
+| --- | --- | --- |
+| Traiborn's first ask ("Ask about helping the Lumbridge Guide.") | 2 / 0 / 0 / 0 / 0, at "An eggy peggy..." | yes, ticks 553-578 |
+| Egg: rules, quiz track 577, vision room (chunk copy) with the person, spotanim, projectile and overlay 0; back in the room, "Name that person!" and five names | 2 / 0 / 0 / 0 / 0 (1900-1903 keep the count and picks) | yes, ticks 625-665 |
+| Wrong name: "Nope, that's not right...", "Try again?", the rules again | count back to 0 | yes, ticks 665-675 |
+| Three names in a row: win sting, "Congratulations!", the magic words; Traiborn keeps the egg | 2 / 1 / 0 / 0 / 0 | yes, ticks 787-1462 |
+| Milk: "--- Question N ---", overlay 3, a wrong answer; the retry plays the rules again with track 577, then question 1; three right | 2 / 1 / 1 / 0 / 0 | yes, ticks 1529-1625 (retries 1536-1539, 1577-1580) |
+| Flour: item sets on interface 264 (the continue button leads to the question), overlay 1, three right; all three enchanted items handed out | 3 / 1 / 1 / 1 / 1 | yes, ticks 1648-1858 |
+| Relog mid-way (egg and milk done) | kept | yes |
+| Enchanted milk lost: "I lost the milk!", another milk, "Thank you." | unchanged | yes, ticks 1874-1883 |
+| Enchanted milk on the cake tin: pot, raw cake and bucket in place, tin gone, "You made an uncooked Cake of Guidance mix!" | unchanged | yes, tick 1945 |
+| Cook on the Lumbridge Castle range: raw cake out, then cake and tin into the first free slots, 60 Cooking XP, "You successfully bake a Cake of Guidance." | 4 | yes, tick 1995 |
+| Inspect after baking: "I have made the cake!" | 4 | yes |
+| Cake on the Guide: scroll "You have freed the Lumbridge Guide!" (cake at zoom 400, the five captured lines), quiz varbits and 1861 to 0; Aris's "[number] left" after the scroll closes | 5 / 0 / 0 / 0 / 0 | yes, ticks 2403-2407 |
+
+Differences left as they are:
+- Milk questions 7 and 9-14 and their options, and Hetty's and Gronigen's egg answers, are the Wiki's: the recording asked only the others.
+- Not recorded, ours: a partial mix says "Nothing interesting happens."; a replacement with a full inventory; the journal's stage 1 and 5 lines and the not-yet-enchanted ingredient lines.
+- Not implemented: the empty chair (12318) left where the Guide sat. The capture places it for every rescue, so it belongs to the shared council code.
+- The Cook's and Traiborn's transcript gaps are left to the generated data.
+
+Tests: `qh728-q094`, `quest-helper-rfd`, `quest-plugins` (RFD), `quests-login-death-hooks`.
+
+Rechecked on 17 December 2026 after merging main (#8155, #8157, #8158): Inspect is now spoken by main's frozen Aris and still gives the baked-cake line; the hand-in sends the cake at zoom 400 once, clears 1861 (now from main's guest-visible varbits), holds 1852 until the scroll closes, then Aris says "7 council members left".
+
+Review 1 fixes, 17 December 2026 (agent, claude-opus-5-5, slot 8, headless MCP):
+
+| Check | Result | Recording |
+| --- | --- | --- |
+| Escape on the flour item set | 264 closes, 6719 to 0, no question, the pot kept; Traiborn has to be asked again | ticks 1711, 1726 |
+| The 264:24 button | the question follows | tick 1700 |
+| Mix with the tin between egg and flour (egg 7, tin 8, flour 9, milk 10) | pot 7, raw cake 8, bucket 9, 10 empty | tick 2161 |
+| Bake with the pot dropped from 7 and the raw cake in 8 | cake 7, tin 8, 1896 = 4, 10648 up one | ticks 1995, 2201 |
+| Bake with a full pack | refused, "You don't have enough inventory space." (ours), nothing lost | not recorded |
+
+Unit-tested only: a wrong flour answer brings back the area track (tick 1705); a quiz won after its raw ingredient was dropped enchants nothing; a new quiz starts its count from 0.
+
+Review 2 fixes, 17 December 2026: a milk retry plays Traiborn's rules again before question 1 (ticks 1537-1539, 1578-1580), checked in game. Escape on the flour item set also resets the running count, as the Wiki says ("will reset that portion of the test"); no recording closes it with a count running (unit-tested).

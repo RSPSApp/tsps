@@ -66,6 +66,14 @@ function makePlayer() {
     },
     getFreeSlots: () => (full ? 0 : 28 - [...items.values()].filter(amount => amount > 0).length),
     isFull: () => full || inventory.getFreeSlots() <= 0,
+    // Slots stand for item ids here: a slot swap moves one of the old id to the new one.
+    getSlotForItemId: id => ((items.get(id) ?? 0) > 0 ? id : -1),
+    setItem: (slot, item) => {
+      if (slot >= 0) items.set(slot, Math.max(0, (items.get(slot) ?? 0) - 1));
+      if (item.getId() >= 0) items.set(item.getId(), (items.get(item.getId()) ?? 0) + 1);
+      return inventory;
+    },
+    refreshItems: () => inventory,
     getItems: () => [...items.entries()].filter(([, amount]) => amount > 0)
       .map(([id, amount]) => ({ getId: () => id, getAmount: () => amount, getDefinition: () => ({ getWeight: () => 0 }) })),
   };
@@ -112,7 +120,7 @@ function makePlayer() {
 function harness() {
   const events = {}, variants = [], conditions = [], npcInteraction = [];
   const itemOnItem = [], itemOnNpc = [], itemOnObject = [];
-  const objectInteraction = [], npcDeath = [], custom = {};
+  const objectInteraction = [], npcDeath = [], custom = {}, buttons = [], beforeObject = [];
   const spawned = [], ground = [], transcripts = [], transcriptCalls = [];
   const groundPickup = [], itemActions = [];
   const coreApi = Object.create(core);
@@ -146,6 +154,8 @@ function harness() {
     onObjectInteraction: (...args) => objectInteraction.push(args),
     onNpcInteraction: (...args) => npcInteraction.push(args),
     onNpcDeath: handler => npcDeath.push(handler),
+    onInterfaceActionClick: handler => buttons.push(handler),
+    onBeforeObjectInteraction: handler => beforeObject.push(handler),
     onGroundItemPickup: handler => groundPickup.push(handler),
     onItemAction: (name, actions) => itemActions.push([name, actions]),
     onPlayerLogin: noop,
@@ -187,7 +197,7 @@ function harness() {
   }
   const quest = runtime.getRegisteredQuests().findLast(entry => entry.key === 'recipe_for_disaster');
   return { api, core: coreApi, quest, events, variants, conditions, npcInteraction,
-    itemOnItem, itemOnNpc, itemOnObject, objectInteraction, npcDeath, custom, spawned, ground,
+    itemOnItem, itemOnNpc, itemOnObject, objectInteraction, npcDeath, custom, spawned, ground, buttons, beforeObject,
     groundPickup, itemActions, transcripts, transcriptCalls, realStartTranscript: originalStartTranscript,
     restoreTranscripts: () => {
       runtime.startTranscript = originalStartTranscript;
@@ -297,6 +307,15 @@ function withHarnessConditions(h, fn) {
   }
 }
 
+/** Inspecting a frozen guest: Aris's rescue conversation for that guest. */
+function arisInspect(h, page, variant) {
+  return (event) => {
+    runtime.startTranscript(h.api, event.player, event.npcId, page, variant);
+    event.handled = true;
+    return true;
+  };
+}
+
 function runRegisteredTranscript(h, player, npcId, handler, choice = 'Ask about helping the Lumbridge Guide.') {
   const choices = Array.isArray(choice) ? choice : [choice];
   const texts = [];
@@ -312,7 +331,8 @@ function runRegisteredTranscript(h, player, npcId, handler, choice = 'Ask about 
     for (let step = 0; step < 300 && (player.manager.getCurrent() || player.prompt); step++) {
       if (player.prompt) {
         const prompt = player.prompt;
-        const wanted = choices.find(option => prompt.options.includes(option));
+        const wanted = typeof choice === 'function' ? choice(prompt.options, texts)
+          : choices.find(option => prompt.options.includes(option));
         assert.ok(wanted, `missing choice ${choices.join(' / ')} in ${JSON.stringify(prompt.options)} after ${JSON.stringify(texts)}`);
         const index = prompt.options.indexOf(wanted);
         player.prompt = null;
@@ -349,7 +369,15 @@ test('fresh stage 0 starts, makes the dirty blast and opens the banquet', () => 
 
     custom(h, 'npc-dialogue:hook').forEach(handler => handler({ player: p, npcId: core.NpcIdentifiers.COOK,
       hook: 'quest:recipe-for-disaster:start' }));
+    assert.equal(h.quest.getStage(p), 0, '"Yes." alone does not start it yet');
+    const coinsLine = { player: p, npcId: core.NpcIdentifiers.COOK,
+      text: 'I have given you 100 coins to cover any expenses you may incur, feel free to keep the change.' };
+    custom(h, 'npc-dialogue:line').forEach(handler => handler(coinsLine));
+    assert.equal(h.quest.getStage(p), 0, 'nothing until the 100-coins line shows');
+    coinsLine.before();
     assert.equal(h.quest.getStage(p), 1);
+    assert.match(p.messages.at(-1) ?? '', /^You've started a new quest: <col=[0-9a-f]+>Recipe for Disaster<\/col>$/,
+      'the start message (RFD-Start capture tick 218)');
     assert.equal(p.items.get(core.ItemIdentifiers.COINS), 100);
 
     p.items.set(core.ItemIdentifiers.FRUIT_BLAST, 1);
@@ -398,10 +426,8 @@ test('Mountain Dwarf QH milestones follow canonical accepted dialogue and replay
     sync({ player: p });
     assertLatestVarbit(p, 1892, 0);
 
-    const aris = h.npcInteraction.find(([target]) => typeof target === 'function'
-      && target.name === 'handleArisInteraction')?.[0];
-    assert.ok(aris);
-    const arisLines = runRegisteredTranscript(h, p, core.NpcIdentifiers.ARIS_3, aris, 'Free the Mountain Dwarf');
+    const aris = arisInspect(h, 'Recipe for Disaster/Freeing the Mountain Dwarf', 'starting-out-inspecting-the-dwarf');
+    const arisLines = runRegisteredTranscript(h, p, core.NpcIdentifiers.ARIS_3, aris, 'none');
     assert.ok(arisLines.some(text => text.includes('His fondness for rock cakes could prove key in')),
       JSON.stringify(arisLines));
     assertLatestVarbit(p, 1892, 10);
@@ -664,20 +690,59 @@ test('Mountain Dwarf items follow RFD-MountainDwarf: golden ale, the ales, the t
   }
 });
 
-test('Goblin rescue QH milestones follow canonical dialogue and action boundaries', () => {
+test("the generals' asking-around menus follow the RFD-GoblinGenerals capture", () => {
   const h = harness();
+  const p = dialoguePlayer();
+  h.quest.setStage(p, 4);
+  completeQuest(h, p, 'goblin_diplomacy');
+  p.setAttribute('recipe-for-disaster:goblin-stage', 5);
+  const talk = h.npcInteraction.find(([name, actions]) => name === 'General Wartface'
+    && actions?.['Talk-to']?.name === 'handleGoblinVillageTalk')?.[1]?.['Talk-to'];
+  assert.ok(talk);
+  const menus = [];
+  const pick = wanted => options => (menus.push(options), options.find(option => wanted.includes(option)));
+  runRegisteredTranscript(h, p, core.NpcIdentifiers.GENERAL_WARTFACE, talk,
+    pick(['Can I ask about what food you like?', 'Market research.']));
+  // Recording 1003228 ticks 549 and 583: both questions on the first menu; tick 555: three answers after "What? Why?".
+  assert.deepEqual(menus[0], ['Can I ask about what food you like?', 'So how is life for the goblins?']);
+  assert.deepEqual(menus[1], ["I need to save you from the Culinaromancer's spell.", 'Market research.', 'Erm... no particular reason.']);
+
+  menus.length = 0;
+  const texts = runRegisteredTranscript(h, p, core.NpcIdentifiers.GENERAL_WARTFACE, talk, pick(['So how is life for the goblins?']));
+  assert.equal(menus.length, 1, 'asked from the first menu');
+  assert.ok(texts.includes('So how is life for the goblins?'));
+  assert.ok(h.transcriptCalls.some(([, , , page, variant]) => page === 'General Wartface'
+    && variant === 'standard-dialogue-talking-to-general-bentnoze-or-general-wartface'), "it plays the general's standard dialogue (tick 583)");
+});
+
+test('Goblin rescue QH milestones follow canonical dialogue and action boundaries', () => {
+  // The explosion scene builds a copy of the kitchen and walks real mobiles; a recorder stands in for it here.
+  const cookFile = require.resolve('../plugins/quests/quests/GoblinCook.RecipeForDisaster');
+  const savedCook = require.cache[cookFile];
+  const played = new Set();
+  let explode = null;
+  require.cache[cookFile] = { id: cookFile, filename: cookFile, loaded: true,
+    exports: (_, { onCharcoal, onExplosion }) => (explode = onExplosion, {
+      play: player => { played.add(player); onCharcoal(player); },
+      playing: player => played.has(player),
+      ladder: () => false,
+      recover: () => {},
+    }) };
+  const h = harness();
+  if (savedCook) require.cache[cookFile] = savedCook; else delete require.cache[cookFile];
   try {
     const p = dialoguePlayer();
     h.quest.setStage(p, 4);
+    // Past the opening feast, so the frozen council (100*visible) is up.
+    p.setAttribute('recipe-for-disaster:feast-seen', true);
     completeQuest(h, p, 'goblin_diplomacy');
     const sync = custom(h, 'player:bootstrap-complete').find(handler => handler.name === 'syncQuestState'
       && handler.toString().includes('syncRescueQuestVarbits'));
     sync({ player: p });
     assertLatestVarbit(p, 1867, 0);
 
-    const aris = h.npcInteraction.find(([target]) => typeof target === 'function'
-      && target.name === 'handleArisInteraction')?.[0];
-    runRegisteredTranscript(h, p, core.NpcIdentifiers.ARIS_3, aris, 'Free the goblin generals');
+    const aris = arisInspect(h, 'Recipe for Disaster/Freeing the Goblin generals', 'starting-out-inspecting-the-goblin-generals');
+    runRegisteredTranscript(h, p, core.NpcIdentifiers.ARIS_3, aris, 'none');
     assertLatestVarbit(p, 1867, 5);
 
     const goblinCook = h.npcInteraction.find(([name, actions]) => name === 'Goblin Cook'
@@ -689,25 +754,52 @@ test('Goblin rescue QH milestones follow canonical dialogue and action boundarie
 
     p.items.set(core.ItemIdentifiers.CHARCOAL, 1);
     const action = custom(h, 'npc-dialogue:action').find(handler => handler.name === 'handleAction');
-    action({ player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK, stepId: 'aDep1a', handled: false });
+    const gather = { player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK, stepId: 'fASNA-', handled: false };
+    action(gather);
+    assert.equal(gather.end, true, 'the conversation ends where live plays the explosion scene');
     assertLatestVarbit(p, 1867, 15);
-    assertLatestVarbit(p, 1868, 1);
+    assertLatestVarbit(p, 1868, 0, 'the explosion varbit waits for the cauldron to go up');
+    assert.equal(p.items.get(core.ItemIdentifiers.CHARCOAL) ?? 0, 0);
+    assert.ok(played.has(p), 'the explosion scene starts');
+    explode(p);
+    assertLatestVarbit(p, 1868, 2, 'the cauldron goes up 55 ticks into the scene (tick 919)');
+    played.delete(p);
+    sync({ player: p });
+    assertLatestVarbit(p, 1868, 2, 'a relog after the scene has started comes back after the explosion');
 
     runRegisteredTranscript(h, p, core.NpcIdentifiers.GOBLIN_COOK_3, goblinCook, 'I need your help...');
     assertLatestVarbit(p, 1867, 30);
     sync({ player: p });
     assertLatestVarbit(p, 1867, 30, 'the accepted recipe milestone replays after bootstrap');
+    assertLatestVarbit(p, 1859, 1, 'the generals stay frozen at the table until the hand-in');
 
     p.items.set(core.ItemIdentifiers.DYED_ORANGE, 1);
     p.items.set(core.ItemIdentifiers.SOGGY_BREAD, 1);
     p.items.set(core.ItemIdentifiers.SPICY_MAGGOTS, 1);
-    action({ player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK_3, stepId: 'n9iLpk', handled: false });
+    const box = { player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK_3, stepId: 'PfpaeX', kind: 'message', handled: false };
+    action(box);
     assertLatestVarbit(p, 1867, 35);
+    assert.deepEqual(box.box?.items, [core.ItemIdentifiers.SLOP_OF_COMPROMISE], 'the slop is shown in an item box');
     p.items.set(core.ItemIdentifiers.SLOP_OF_COMPROMISE, 1);
+    const finishes = [];
+    runtime.startTranscript = (...args) => { finishes.push(args[4]); return true; };
     const handIn = h.itemOnNpc.find(handler => handler.name === 'rescueByItem');
     handIn({ player: p, npcId: core.NpcIdentifiers.GENERAL_WARTFACE_5,
       itemId: core.ItemIdentifiers.SLOP_OF_COMPROMISE, handled: false });
     assertLatestVarbit(p, 1867, 40);
+    assertLatestVarbit(p, 1859, 0, 'the frozen generals go with the hand-in');
+    // RFD-GoblinGenerals ticks 1431-1439: the scroll first; the tally and Aris's count once it is closed.
+    const scroll = (153 << 16);
+    assert.ok(p.log.some(([method, id]) => method === 'sendInterface' && id === 153), 'the completion scroll opens');
+    assert.ok(p.log.some(([method, text, uid]) => method === 'sendString' && text === 'You have freed the Goblin Generals!' && uid === (scroll | 4)));
+    assert.ok(p.log.some(([method, uid, item, zoom]) => method === 'sendItemOnInterfaces' && uid === (scroll | 5)
+      && item === core.ItemIdentifiers.SLOP_OF_COMPROMISE && zoom === 400), 'the slop at its recorded zoom');
+    assert.deepEqual(finishes, [], 'Aris waits for the scroll');
+    sync({ player: p });
+    assertLatestVarbit(p, 1852, 0, 'the tally holds the new rescue while the scroll is open');
+    custom(h, 'interface:closed').forEach(handler => handler({ player: p, interfaceId: 153 }));
+    assertLatestVarbit(p, 1852, 1, 'the tally counts the generals once the scroll is closed');
+    assert.deepEqual(finishes, ['finishing-up-freeing-the-goblin-generals']);
     sync({ player: p });
     assertLatestVarbit(p, 1867, 40);
   } finally {
@@ -727,9 +819,8 @@ test('Evil Dave QH milestones follow his canonical conversation and stew result'
     sync({ player: p });
     assertLatestVarbit(p, 1878, 0);
 
-    const aris = h.npcInteraction.find(([target]) => typeof target === 'function'
-      && target.name === 'handleArisInteraction')?.[0];
-    runRegisteredTranscript(h, p, core.NpcIdentifiers.ARIS_3, aris, 'Free Evil Dave');
+    const aris = arisInspect(h, 'Recipe for Disaster/Freeing Evil Dave', 'starting-out-inspecting-evil-dave');
+    runRegisteredTranscript(h, p, core.NpcIdentifiers.ARIS_3, aris, 'none');
     assertLatestVarbit(p, 1878, 1);
 
     const daveTalk = h.npcInteraction.find(([target]) => typeof target === 'function'
@@ -778,15 +869,18 @@ test('Evil Dave QH milestones follow his canonical conversation and stew result'
   }
 });
 
-test('Lumbridge Guide QH progress replays the accepted help, enchantment and cake states', () => {
+test('Lumbridge Guide progress follows Aris, Traiborn, the enchantments, the cake and the hand-in (RFD-LumbridgeGuide)', () => {
   const h = harness();
   try {
     const p = dialoguePlayer();
     h.quest.setStage(p, 4);
+    // Past the opening feast, so the frozen council (100*visible) is up.
+    p.setAttribute('recipe-for-disaster:feast-seen', true);
     const sync = custom(h, 'player:bootstrap-complete').find(handler => handler.name === 'syncQuestState'
       && handler.toString().includes('syncRescueQuestVarbits'));
     sync({ player: p });
     assertLatestVarbit(p, 1896, 0);
+    assertLatestVarbit(p, 1861, 1, 'the frozen Guide shows once the opening is done');
 
     const aris = (event) => {
       runtime.startTranscript(h.api, event.player, event.npcId,
@@ -808,7 +902,9 @@ test('Lumbridge Guide QH progress replays the accepted help, enchantment and cak
     assert.ok(traiborn);
     const traibornLines = runRegisteredTranscript(h, p, core.NpcIdentifiers.WIZARD_TRAIBORN,
       traiborn, 'Ask about helping the Lumbridge Guide.');
-    assert.ok(traibornLines.some(text => text.toLowerCase().replace(/\s+/g, ' ').includes('bring me the basic ingredients')));
+    assert.equal(traibornLines[0], 'Ello young thingummywut.');
+    assert.ok(traibornLines.includes('An eggy peggy, some floury woury and some milky wilky.'), JSON.stringify(traibornLines));
+    assert.equal(traibornLines.at(-1), '...Thanks.');
     assertLatestVarbit(p, 1896, 2);
 
     // These legacy saved flags prove all three canonical enchantments were earned.
@@ -819,21 +915,38 @@ test('Lumbridge Guide QH progress replays the accepted help, enchantment and cak
     assertLatestVarbit(p, 1897, 1);
     assertLatestVarbit(p, 1898, 1);
 
+    // Tick 1995: the castle range bakes it at once, in its slot; the tin comes back with 60 Cooking XP.
     p.items.set(core.ItemIdentifiers.RAW_GUIDE_CAKE, 1);
-    const bake = h.itemOnObject.find(handler => handler.name === 'handleGuideRange');
+    const bake = h.itemOnObject.find(handler => handler.name === 'handleRangeItem');
     assert.ok(bake);
-    bake({ player: p, itemId: core.ItemIdentifiers.RAW_GUIDE_CAKE,
-      objectId: core.ObjectIdentifiers.COOKING_RANGE, handled: false });
+    const elsewhere = { player: p, itemId: core.ItemIdentifiers.RAW_GUIDE_CAKE, objectId: core.ObjectIdentifiers.RANGE, handled: false };
+    bake(elsewhere);
+    assert.equal(elsewhere.handled, false, 'only the Lumbridge Castle range bakes the Cake of Guidance');
+    const cook = h.beforeObject.find(handler => handler.name === 'handleRangeOp');
+    const op = { player: p, objectId: 114, clickType: 1, object: { getLocation: () => p.getLocation() },
+      definition: { getActions: () => ['Cook'] }, handled: false };
+    cook(op);
+    assert.equal(op.handled, true);
     assertLatestVarbit(p, 1896, 4);
     assert.equal(p.items.get(core.ItemIdentifiers.CAKE_OF_GUIDANCE), 1);
+    assert.equal(p.items.get(core.ItemIdentifiers.RAW_GUIDE_CAKE), 0);
+    assert.equal(p.items.get(core.ItemIdentifiers.CAKE_TIN), 1);
+    assert.equal(p.xp.get(`xp:${core.Skill.COOKING}`), 60);
+    assert.ok(p.log.some(([method, type, text]) => method === 'sendTypedMessage' && type === 105
+      && text === 'You successfully bake a Cake of Guidance.'));
 
     for (const key of ['big_chompy_bird_hunting', 'biohazard', 'demon_slayer', 'murder_mystery',
       'nature_spirit', 'witchs_house']) completeQuest(h, p, key);
-    p.items.set(core.ItemIdentifiers.CAKE_OF_GUIDANCE, 1);
     const handIn = h.itemOnNpc.find(handler => handler.name === 'rescueByItem');
     handIn({ player: p, npcId: core.NpcIdentifiers.LUMBRIDGE_GUIDE_4,
       itemId: core.ItemIdentifiers.CAKE_OF_GUIDANCE, handled: false });
     assertLatestVarbit(p, 1896, 5);
+    // Tick 2403: the quiz varbits clear with the rescue, and the scroll opens.
+    for (const id of [1861, 1894, 1897, 1898, 1899, 1903]) assertLatestVarbit(p, id, 0);
+    assert.ok(p.log.some(([method, text]) => method === 'sendString' && text === 'You have freed the Lumbridge Guide!'));
+    // The cake model at zoom 400, sent once.
+    assert.deepEqual(p.log.filter(([method, uid]) => method === 'sendItemOnInterfaces' && uid === ((153 << 16) | 5)),
+      [['sendItemOnInterfaces', (153 << 16) | 5, core.ItemIdentifiers.CAKE_OF_GUIDANCE, 400]]);
     sync({ player: p });
     assertLatestVarbit(p, 1896, 5);
   } finally {
@@ -1462,9 +1575,10 @@ test('goblin slop can be recovered after the first one is lost', () => {
       'an empty inventory naturally selects the lost-slop branch');
     assert.deepEqual(h.variants.find(handler => handler.name === 'selectVariant')({ player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK,
       pages }), { page, variant });
-    const receive = { player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK, stepId: 'jKFpD-', handled: false };
+    const receive = { player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK, stepId: 'oV__ZZ', kind: 'message', handled: false };
     custom(h, 'npc-dialogue:action').forEach(handler => handler(receive));
     assert.equal(receive.handled, true);
+    assert.deepEqual(receive.box?.items, [core.ItemIdentifiers.SLOP_OF_COMPROMISE], 'the new slop is shown in an item box');
     assert.equal(p.items.get(core.ItemIdentifiers.SLOP_OF_COMPROMISE), 1);
     assert.equal(Number(p.attrs.get('recipe-for-disaster:goblin-state')) & 4, 4);
     assert.equal(answer({ player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK, text: still, pages }), true);
@@ -1507,41 +1621,416 @@ test('the Awowogei snake pit entrance moves the player and the rope exit climbs 
   }
 });
 
-test('imported Traiborn lost-milk and lost-flour branches select independently', () => {
+/** Plays on from an open line or menu, as runRegisteredTranscript does once its handler has run. */
+function continueTalk(player, choices, texts = []) {
+  for (let step = 0; step < 300 && (player.manager.getCurrent() || player.prompt); step++) {
+    if (player.prompt) {
+      const prompt = player.prompt;
+      const wanted = typeof choices === 'function' ? choices(prompt.options, texts)
+        : choices.find(option => prompt.options.includes(option));
+      assert.ok(wanted, `missing choice in ${JSON.stringify(prompt.options)} after ${JSON.stringify(texts)}`);
+      player.prompt = null;
+      prompt.pairs[prompt.options.indexOf(wanted) * 2 + 1]();
+      continue;
+    }
+    const text = player.manager.getCurrent()?.getText?.();
+    if (text) texts.push(text);
+    player.manager.advance();
+  }
+  return texts;
+}
+
+function guideTraiborn(h) {
+  const traiborn = h.npcInteraction.find(([name]) => name === 'Wizard Traiborn')?.[1]?.['Talk-to'];
+  assert.ok(traiborn);
+  return traiborn;
+}
+
+function guidePlayer(h, { state = 0, stage = 2, items = [] } = {}) {
+  const p = dialoguePlayer();
+  h.quest.setStage(p, 4);
+  p.attrs.set('recipe-for-disaster:guide-state', state);
+  p.attrs.set('recipe-for-disaster:guide-stage', stage);
+  for (const id of items) p.items.set(id, 1);
+  return p;
+}
+
+const GUIDE_ASK = 'Ask about helping the Lumbridge Guide.';
+
+test('Traiborn replaces lost enchanted ingredients one exchange at a time (RFD-LumbridgeGuide ticks 1874-1914, 2147-2158)', () => {
   const h = harness();
   try {
-    const traiborn = h.npcInteraction.find(([name]) => name === 'Wizard Traiborn')?.[1]?.['Talk-to'];
-    assert.ok(traiborn);
-    const page = 'Recipe for Disaster/Freeing the Lumbridge Guide';
-    const variant = 'finishing-up-talking-to-wizard-traiborn-again';
-    assert.equal(importedConditionText(h, page, variant, 'OjKquk'), 'If the player lost the enchanted milk');
-    assert.equal(importedConditionText(h, page, variant, 'FJEB5g'), 'If the player lost the enchanted flour');
+    const traiborn = guideTraiborn(h);
+    const ids = core.ItemIdentifiers;
+    const given = 7 | 8;
 
-    // Milk only: guide-state bit 2, no milk, and no raw milk to restart the quiz.
-    const milk = dialoguePlayer();
-    h.quest.setStage(milk, 4);
-    milk.attrs.set('recipe-for-disaster:guide-state', 2);
-    const milkTexts = runRegisteredTranscript(h, milk, core.NpcIdentifiers.WIZARD_TRAIBORN, traiborn);
-    assert.deepEqual(h.transcriptCalls.at(-1).slice(3, 5), [page, variant],
-      'milk-only loss selects the imported finishing-up variant');
+    const milk = guidePlayer(h, { state: given, stage: 3, items: [ids.ENCHANTED_EGG, ids.ENCHANTED_FLOUR] });
+    const milkTexts = runRegisteredTranscript(h, milk, core.NpcIdentifiers.WIZARD_TRAIBORN, traiborn, GUIDE_ASK);
+    assert.deepEqual(milkTexts.slice(1, 5), ['What should I be doing now?', 'Sleeping?', 'No I mean in regards to making the cake.', 'Ah, bake it!']);
     assert.ok(milkTexts.includes('I lost the milk!'), JSON.stringify(milkTexts));
-    assert.ok(!milkTexts.includes('I lost the flour!'), 'milk-only loss must not take the flour branch');
-    assert.equal(milk.items.get(core.ItemIdentifiers.ENCHANTED_MILK), 1);
-    assert.equal(milk.items.get(core.ItemIdentifiers.ENCHANTED_FLOUR) ?? 0, 0);
-    assert.equal(milk.attrs.get('recipe-for-disaster:guide-state'), 2);
+    assert.ok(!milkTexts.includes('I lost the flour!'), 'only the lost ingredient is replaced');
+    assert.equal(milkTexts.at(-1), 'Thank you.', 'one replacement is thanked for');
+    assert.equal(milk.items.get(ids.ENCHANTED_MILK), 1);
 
-    // Flour only: guide-state bit 4, no flour. Milk is also absent but was never
-    // enchanted, so the milk condition must stay false.
-    const flour = dialoguePlayer();
-    h.quest.setStage(flour, 4);
-    flour.attrs.set('recipe-for-disaster:guide-state', 4);
-    const flourTexts = runRegisteredTranscript(h, flour, core.NpcIdentifiers.WIZARD_TRAIBORN, traiborn);
-    assert.deepEqual(h.transcriptCalls.at(-1).slice(3, 5), [page, variant]);
-    assert.ok(flourTexts.includes('I lost the flour!'), JSON.stringify(flourTexts));
-    assert.ok(!flourTexts.includes('I lost the milk!'), 'flour-only loss must not take the milk branch');
-    assert.equal(flour.items.get(core.ItemIdentifiers.ENCHANTED_FLOUR), 1);
-    assert.equal(flour.items.get(core.ItemIdentifiers.ENCHANTED_MILK) ?? 0, 0);
-    assert.equal(flour.attrs.get('recipe-for-disaster:guide-state'), 4);
+    const kept = guidePlayer(h, { state: given, stage: 3, items: [ids.ENCHANTED_EGG, ids.ENCHANTED_FLOUR, ids.ENCHANTED_MILK] });
+    const keptTexts = runRegisteredTranscript(h, kept, core.NpcIdentifiers.WIZARD_TRAIBORN, traiborn, GUIDE_ASK);
+    assert.ok(!keptTexts.some(text => text.startsWith('I lost')));
+    assert.equal(keptTexts.at(-1), 'Thank you.');
+
+    // The raw mix holds all three: nothing is lost.
+    const mixed = guidePlayer(h, { state: given, stage: 3, items: [ids.RAW_GUIDE_CAKE] });
+    assert.ok(!runRegisteredTranscript(h, mixed, core.NpcIdentifiers.WIZARD_TRAIBORN, traiborn, GUIDE_ASK)
+      .some(text => text.startsWith('I lost')));
+
+    // Tick 2147: the cake lost after baking brings all three back, with no thanks at the end.
+    const cake = guidePlayer(h, { state: given, stage: 4 });
+    const cakeTexts = runRegisteredTranscript(h, cake, core.NpcIdentifiers.WIZARD_TRAIBORN, traiborn, GUIDE_ASK);
+    assert.deepEqual(cakeTexts.slice(1, 3), ['I made the cake... but I lost it.', "Oopsy daisy! You'll have to make another one!"]);
+    assert.deepEqual(cakeTexts.filter(text => text.startsWith('I lost')), ['I lost the egg!', 'I lost the flour!', 'I lost the milk!']);
+    assert.ok(!cakeTexts.includes('Thank you.'));
+    for (const id of [ids.ENCHANTED_EGG, ids.ENCHANTED_FLOUR, ids.ENCHANTED_MILK]) assert.equal(cake.items.get(id), 1);
+
+    const baked = guidePlayer(h, { state: given, stage: 4, items: [ids.CAKE_OF_GUIDANCE] });
+    assert.equal(runRegisteredTranscript(h, baked, core.NpcIdentifiers.WIZARD_TRAIBORN, traiborn, GUIDE_ASK).at(-1), 'Who knows!?');
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
+test('Traiborn offers the egg first, and Maybe later leaves it (RFD-LumbridgeGuide ticks 674-681)', () => {
+  const h = harness();
+  try {
+    const ids = core.ItemIdentifiers;
+    const p = guidePlayer(h, { items: [ids.EGG, ids.BUCKET_OF_MILK, ids.POT_OF_FLOUR] });
+    const texts = runRegisteredTranscript(h, p, core.NpcIdentifiers.WIZARD_TRAIBORN, guideTraiborn(h), [GUIDE_ASK, 'Maybe later.']);
+    assert.deepEqual(texts.slice(1, 4), ['Hi!', 'Brought any ingredients?', 'Yes, an egg!']);
+    assert.deepEqual(texts.slice(-3), ['Maybe later.', 'Okie dokey, watch out for evil cows.', 'Erm, okay.']);
+    assert.equal(p.items.get(ids.EGG), 1);
+
+    const empty = guidePlayer(h, { state: 1 });
+    const missing = runRegisteredTranscript(h, empty, core.NpcIdentifiers.WIZARD_TRAIBORN, guideTraiborn(h), GUIDE_ASK);
+    assert.ok(missing.includes('A pot of flour.') && missing.includes('A bucket of milk.'));
+    assert.ok(!missing.includes('An egg.'), 'Traiborn lists only what is still to be enchanted');
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
+test('Traiborn milk quiz: three right answers in a row, a wrong one starts again (RFD-LumbridgeGuide ticks 1529-1625)', () => {
+  const h = harness();
+  try {
+    const ids = core.ItemIdentifiers;
+    const { QUESTIONS } = require('../plugins/quests/quests/LumbridgeGuide.RecipeForDisaster');
+    // Each question by its text: the first answer given is wrong, then No thanks.
+    const asked = (texts) => QUESTIONS.find(q => q.text === texts.at(-1));
+    const pickWith = (right) => (options, texts) => {
+      for (const fixed of [GUIDE_ASK, 'No thanks.', "Okay. I'm ready!"]) if (options.includes(fixed)) return fixed;
+      const q = asked(texts);
+      assert.ok(q, `a known question before ${JSON.stringify(options)}`);
+      return q.options[right ? q.answer : (q.answer + 1) % q.options.length];
+    };
+    const miss = guidePlayer(h, { items: [ids.BUCKET_OF_MILK] });
+    const missTexts = runRegisteredTranscript(h, miss, core.NpcIdentifiers.WIZARD_TRAIBORN, guideTraiborn(h), pickWith(false));
+    assert.ok(missTexts.includes("That's not right. You'll have to start again."));
+    assert.equal(miss.items.get(ids.BUCKET_OF_MILK), 1);
+    assert.equal(miss.attrs.get('recipe-for-disaster:guide-quiz').tot, 0);
+
+    // Ticks 1536-1539: a retry plays the player's line, then the rules with track 577, then question 1.
+    const retry = guidePlayer(h, { items: [ids.BUCKET_OF_MILK] });
+    let missed = false;
+    const retryTexts = runRegisteredTranscript(h, retry, core.NpcIdentifiers.WIZARD_TRAIBORN, guideTraiborn(h), (options, texts) => {
+      for (const fixed of [GUIDE_ASK, "Okay. I'm ready!"]) if (options.includes(fixed)) return fixed;
+      const q = asked(texts);
+      assert.ok(q);
+      const right = missed;
+      missed = true;
+      return q.options[right ? q.answer : (q.answer + 1) % q.options.length];
+    });
+    const wrongAt = retryTexts.indexOf("That's not right. You'll have to start again.");
+    assert.ok(wrongAt > 0);
+    assert.equal(retryTexts[wrongAt + 1], "Okay. I'm ready!");
+    assert.ok(retryTexts[wrongAt + 2].startsWith('Okay. You must answer 3 general questions'), JSON.stringify(retryTexts.slice(wrongAt, wrongAt + 4)));
+    assert.equal(retryTexts[wrongAt + 3], '--- Question 1 ---');
+    assert.equal(retry.attrs.get('recipe-for-disaster:guide-state') & 2, 2, 'three right after the retry enchant the milk');
+
+    const p = guidePlayer(h, { items: [ids.BUCKET_OF_MILK] });
+    const texts = runRegisteredTranscript(h, p, core.NpcIdentifiers.WIZARD_TRAIBORN, guideTraiborn(h), pickWith(true));
+    for (const line of ['Correct! Good job! Two more to go.', 'Correct! Well done. One more to go.',
+      "Correct! Well done. That's all three answered!", "That's correct.", '....Close enough. The milk has now been enchanted!']) {
+      assert.ok(texts.includes(line), `${line} in ${JSON.stringify(texts)}`);
+    }
+    assert.equal(texts.at(-1), 'How dare you! Now get me the next ingredient! I will hold onto the Enchanted Milk for you until you need it.');
+    assert.equal(p.items.get(ids.BUCKET_OF_MILK), 0);
+    assert.equal(p.items.get(ids.ENCHANTED_MILK) ?? 0, 0, 'Traiborn keeps it until all three are enchanted');
+    assert.equal(p.attrs.get('recipe-for-disaster:guide-state') & 2, 2);
+    assertLatestVarbit(p, 1898, 1);
+    assertLatestVarbit(p, 1902, 0);
+    assertLatestVarbit(p, 1903, 2);
+    assert.ok(p.log.some(([method, id]) => method === 'sendSong' && id === 577), 'the quiz track plays');
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
+test('Traiborn flour quiz shows each item set and the last enchantment hands out all three (RFD-LumbridgeGuide ticks 1648-1858)', () => {
+  const h = harness();
+  try {
+    const ids = core.ItemIdentifiers;
+    const { SETS } = require('../plugins/quests/quests/LumbridgeGuide.RecipeForDisaster');
+    const answer = (options, texts) => {
+      const set = SETS.find(entry => entry.text === texts.at(-1));
+      assert.ok(set, `a known set question before ${JSON.stringify(options)}`);
+      return set.options[set.answer];
+    };
+    const p = guidePlayer(h, { state: 1 | 2, items: [ids.POT_OF_FLOUR] });
+    const texts = runRegisteredTranscript(h, p, core.NpcIdentifiers.WIZARD_TRAIBORN, guideTraiborn(h), [GUIDE_ASK, 'Quiz me!']);
+    assert.ok(texts.at(-1).startsWith('For enchanting this item you will be shown a selection of items'));
+    for (let round = 0; round < 3; round++) {
+      assert.ok(p.log.some(([method, id]) => method === 'sendInterface' && id === 264), 'the item set is shown');
+      const button = { player: p, buttonId: (264 << 16) | 24, groupId: 264, childId: 24, handled: false };
+      for (const handler of h.buttons) handler(button);
+      assert.equal(button.handled, true);
+      continueTalk(p, answer, texts);
+    }
+    for (const line of ["That's correct - onto the second set!", 'Correct - and now the third and final set:',
+      'We shall make a wizard of you yet. I will hold onto the enchanted flour for you until you need it.',
+      "So I've enchanted all three ingredients now?"]) {
+      assert.ok(texts.includes(line), `${line} in ${JSON.stringify(texts)}`);
+    }
+    assert.equal(texts.at(-1), 'Thank you.');
+    assert.equal(p.items.get(ids.POT_OF_FLOUR), 0);
+    for (const id of [ids.ENCHANTED_EGG, ids.ENCHANTED_FLOUR, ids.ENCHANTED_MILK]) assert.equal(p.items.get(id), 1);
+    assertLatestVarbit(p, 1896, 3);
+    assertLatestVarbit(p, 1897, 1);
+    assertLatestVarbit(p, 1899, 1);
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
+test('an enchanted ingredient on the cake tin makes the raw mix (RFD-LumbridgeGuide tick 1945)', () => {
+  const h = harness();
+  try {
+    const ids = core.ItemIdentifiers;
+    const p = makePlayer();
+    h.quest.setStage(p, 4);
+    for (const id of [ids.ENCHANTED_EGG, ids.ENCHANTED_FLOUR, ids.ENCHANTED_MILK, ids.CAKE_TIN]) p.items.set(id, 1);
+    const mix = h.itemOnItem.find(handler => handler.name === 'handleMix');
+    const event = { player: p, usedItemId: ids.ENCHANTED_MILK, usedWithItemId: ids.CAKE_TIN, handled: false };
+    mix(event);
+    assert.equal(event.handled, true);
+    for (const [id, amount] of [[ids.POT, 1], [ids.RAW_GUIDE_CAKE, 1], [ids.BUCKET, 1], [ids.CAKE_TIN, 0],
+      [ids.ENCHANTED_EGG, 0], [ids.ENCHANTED_FLOUR, 0], [ids.ENCHANTED_MILK, 0]]) assert.equal(p.items.get(id) ?? 0, amount, `item ${id}`);
+    assert.deepEqual(p.messages, ['You made an uncooked Cake of Guidance mix!']);
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
+/** A pack with real slots (28), for the slot order the recording shows. */
+function slotPack(p, layout) {
+  const slots = Array(28).fill(-1);
+  for (const [slot, id] of Object.entries(layout)) slots[Number(slot)] = id;
+  const pack = {
+    slots,
+    getAmount: id => slots.filter(slot => slot === id).length,
+    contains: id => slots.includes(id),
+    getFreeSlots: () => slots.filter(slot => slot === -1).length,
+    isFull: () => !slots.includes(-1),
+    getSlotForItemId: id => slots.indexOf(id),
+    adds: (id) => {
+      const free = slots.indexOf(-1);
+      if (free < 0) { p.messages.push('Not enough space in your inventory.'); return pack; }
+      slots[free] = id;
+      return pack;
+    },
+    deleteNumber: (id) => {
+      const at = slots.indexOf(id);
+      if (at >= 0) slots[at] = -1;
+      return pack;
+    },
+    refreshItems: () => pack,
+    getItems: () => slots.filter(id => id >= 0).map(id => ({ getId: () => id, getAmount: () => 1, getDefinition: () => ({ getWeight: () => 0 }) })),
+  };
+  p.getInventory = () => pack;
+  return pack;
+}
+
+/** The flour quiz up to its first item set. */
+function flourToDisplay(h, p) {
+  const texts = runRegisteredTranscript(h, p, core.NpcIdentifiers.WIZARD_TRAIBORN, guideTraiborn(h), [GUIDE_ASK, 'Quiz me!']);
+  assert.ok(texts.at(-1).startsWith('For enchanting this item you will be shown a selection of items'));
+  return texts;
+}
+
+function pressSetButton(h, p) {
+  const button = { player: p, buttonId: (264 << 16) | 24, groupId: 264, childId: 24, handled: false };
+  for (const handler of h.buttons) handler(button);
+  return button.handled;
+}
+
+test('closing the flour item set without its button ends the quiz (RFD-LumbridgeGuide ticks 1711, 1726)', () => {
+  const h = harness();
+  try {
+    const ids = core.ItemIdentifiers;
+    const p = guidePlayer(h, { state: 1 | 2, items: [ids.POT_OF_FLOUR] });
+    p.getSession = () => ({ getCurrentMusicTrack: () => 85 });
+    // One set already right: the Wiki's Escape "will reset that portion of the test".
+    p.attrs.set('recipe-for-disaster:guide-quiz', { tot: 1, q1: 3, q2: 0, last: 3 });
+    flourToDisplay(h, p);
+    assertLatestVarbit(p, 6719, 2);
+    const from = p.log.length;
+    for (const handler of h.custom['interface:closed']) handler({ player: p, interfaceId: 264 });
+    assertLatestVarbit(p, 6719, 0);
+    assert.ok(!p.manager.getCurrent(), 'no question follows');
+    assert.equal(p.prompt ?? null, null);
+    assert.ok(p.log.slice(from).some(([method, id]) => method === 'sendSong' && id === 85), 'the area track comes back');
+    assert.equal(pressSetButton(h, p), false, 'the quiz is over: Traiborn must be asked again');
+    assert.equal(p.attrs.get('recipe-for-disaster:guide-quiz').tot, 0, 'the count starts again');
+    assertLatestVarbit(p, 1902, 0);
+    assert.equal(p.items.get(ids.POT_OF_FLOUR), 1);
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
+test('a wrong flour answer goes back to the area track, and the retry repeats the rules (RFD-LumbridgeGuide ticks 1705-1710)', () => {
+  const h = harness();
+  try {
+    const ids = core.ItemIdentifiers;
+    const { SETS } = require('../plugins/quests/quests/LumbridgeGuide.RecipeForDisaster');
+    const p = guidePlayer(h, { state: 1 | 2, items: [ids.POT_OF_FLOUR] });
+    p.getSession = () => ({ getCurrentMusicTrack: () => 85 });
+    const texts = flourToDisplay(h, p);
+    assert.equal(pressSetButton(h, p), true);
+    const wrongPick = (options, seen) => {
+      const set = SETS.find(entry => entry.text === seen.at(-1));
+      return set ? set.options[(set.answer + 1) % set.options.length] : 'Quiz me!';
+    };
+    let afterWrong = -1;
+    const pickOnce = (options, seen) => {
+      if (afterWrong < 0 && options.includes('Quiz me!')) afterWrong = p.log.length;
+      return wrongPick(options, seen);
+    };
+    continueTalk(p, pickOnce, texts);
+    assert.ok(texts.includes("Sorry, that's not right. You'll have to start again."));
+    const wrongAt = p.log.findLastIndex(([method, id]) => method === 'sendSound' && id === 1031);
+    assert.ok(wrongAt >= 0);
+    assert.ok(p.log.slice(wrongAt).some(([method, id]) => method === 'sendSong' && id === 85), 'the area track');
+    assert.ok(texts.at(-1).startsWith('For enchanting this item you will be shown a selection of items'), 'the rules again');
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
+test('a quiz won without its raw ingredient enchants nothing (review of #8167, finding 3)', () => {
+  const h = harness();
+  try {
+    const ids = core.ItemIdentifiers;
+    const { SETS, QUESTIONS } = require('../plugins/quests/quests/LumbridgeGuide.RecipeForDisaster');
+
+    // Flour: the pot goes during the last item set.
+    const p = guidePlayer(h, { state: 1 | 2, items: [ids.POT_OF_FLOUR] });
+    const texts = flourToDisplay(h, p);
+    const right = (options, seen) => {
+      const set = SETS.find(entry => entry.text === seen.at(-1));
+      assert.ok(set);
+      return set.options[set.answer];
+    };
+    for (let round = 0; round < 3; round++) {
+      if (round === 2) p.items.set(ids.POT_OF_FLOUR, 0);
+      assert.equal(pressSetButton(h, p), true);
+      continueTalk(p, right, texts);
+    }
+    assert.ok(!texts.includes("That's correct."), JSON.stringify(texts.slice(-3)));
+    assert.equal(p.attrs.get('recipe-for-disaster:guide-state'), 1 | 2);
+    for (const id of [ids.ENCHANTED_EGG, ids.ENCHANTED_FLOUR, ids.ENCHANTED_MILK]) assert.equal(p.items.get(id) ?? 0, 0);
+    assert.equal(pressSetButton(h, p), false, 'the quiz is over');
+
+    // Milk: the bucket goes before the third answer; no win sting.
+    const m = guidePlayer(h, { items: [ids.BUCKET_OF_MILK] });
+    let answered = 0;
+    const milkTexts = runRegisteredTranscript(h, m, core.NpcIdentifiers.WIZARD_TRAIBORN, guideTraiborn(h), (options, seen) => {
+      for (const fixed of [GUIDE_ASK, "Okay. I'm ready!"]) if (options.includes(fixed)) return fixed;
+      const q = QUESTIONS.find(entry => entry.text === seen.at(-1));
+      assert.ok(q);
+      if (++answered === 3) m.items.set(ids.BUCKET_OF_MILK, 0);
+      return q.options[q.answer];
+    });
+    assert.ok(milkTexts.includes("Correct! Well done. That's all three answered!"));
+    assert.ok(!milkTexts.includes("That's correct."));
+    assert.equal(m.attrs.get('recipe-for-disaster:guide-state') & 2, 0);
+    assert.ok(!m.log.some(([method, id]) => method === 'sendJingle' && id === 113), 'no win sting');
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
+test('another quiz starts its count from nothing (review of #8167, finding 4)', () => {
+  const h = harness();
+  try {
+    const ids = core.ItemIdentifiers;
+    const { QUESTIONS } = require('../plugins/quests/quests/LumbridgeGuide.RecipeForDisaster');
+    const p = guidePlayer(h, { items: [ids.BUCKET_OF_MILK] });
+    p.attrs.set('recipe-for-disaster:guide-quiz', { tot: 2, q1: 8, q2: 10, last: 1 });
+    const texts = runRegisteredTranscript(h, p, core.NpcIdentifiers.WIZARD_TRAIBORN, guideTraiborn(h), (options, seen) => {
+      for (const fixed of [GUIDE_ASK, "Okay. I'm ready!"]) if (options.includes(fixed)) return fixed;
+      const q = QUESTIONS.find(entry => entry.text === seen.at(-1));
+      assert.ok(q);
+      return q.options[q.answer];
+    });
+    assert.deepEqual(texts.filter(text => text.startsWith('--- Question')),
+      ['--- Question 1 ---', '--- Question 2 ---', '--- Question 3 ---']);
+    assert.ok(texts.includes('Correct! Good job! Two more to go.'));
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
+test('the mix and the bake take the recorded slots, and a full pack keeps the tin (RFD-LumbridgeGuide ticks 1945, 2161, 1995, 2201)', () => {
+  const h = harness();
+  try {
+    const ids = core.ItemIdentifiers;
+    const mix = h.itemOnItem.find(handler => handler.name === 'handleMix');
+    // Tick 1945: egg 7, flour 8, milk 9, tin 10. Tick 2161: egg 7, tin 8, flour 9, milk 10.
+    for (const layout of [{ 7: ids.ENCHANTED_EGG, 8: ids.ENCHANTED_FLOUR, 9: ids.ENCHANTED_MILK, 10: ids.CAKE_TIN },
+      { 7: ids.ENCHANTED_EGG, 8: ids.CAKE_TIN, 9: ids.ENCHANTED_FLOUR, 10: ids.ENCHANTED_MILK }]) {
+      const p = makePlayer();
+      h.quest.setStage(p, 4);
+      const filler = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map(slot => [slot, ids.COINS]));
+      const pack = slotPack(p, { ...filler, ...layout });
+      const event = { player: p, usedItemId: ids.ENCHANTED_MILK, usedWithItemId: ids.CAKE_TIN, handled: false };
+      mix(event);
+      assert.equal(event.handled, true);
+      assert.deepEqual(pack.slots.slice(7, 11), [ids.POT, ids.RAW_GUIDE_CAKE, ids.BUCKET, -1]);
+    }
+
+    // Ticks 1995/2201: the pot dropped from slot 7, the raw cake in 8: cake 7, tin 8.
+    const cook = h.itemOnObject.find(handler => handler.name === 'handleRangeItem');
+    const counts = [];
+    h.api.onCustomEvent('cooking:count', event => counts.push(event));
+    const p = makePlayer();
+    h.quest.setStage(p, 4);
+    const filler = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map(slot => [slot, ids.COINS]));
+    const pack = slotPack(p, { ...filler, 8: ids.RAW_GUIDE_CAKE, 9: ids.BUCKET });
+    const bake = { player: p, itemId: ids.RAW_GUIDE_CAKE, objectId: 114, handled: false };
+    cook(bake);
+    assert.equal(bake.handled, true);
+    assert.deepEqual(pack.slots.slice(7, 10), [ids.CAKE_OF_GUIDANCE, ids.CAKE_TIN, ids.BUCKET]);
+    assert.equal(counts.length, 1, 'cooking_success_count goes up');
+    assert.equal(counts[0].burnt, false);
+
+    // A full pack: refused before the animation, nothing lost.
+    const full = makePlayer();
+    h.quest.setStage(full, 4);
+    const fullPack = slotPack(full, Object.fromEntries(Array.from({ length: 28 }, (_, slot) => [slot, slot === 3 ? ids.RAW_GUIDE_CAKE : ids.COINS])));
+    const refused = { player: full, itemId: ids.RAW_GUIDE_CAKE, objectId: 114, handled: false };
+    cook(refused);
+    assert.equal(refused.handled, true);
+    assert.equal(fullPack.slots[3], ids.RAW_GUIDE_CAKE);
+    assert.ok(!full.log.some(([method]) => method === 'performAnimation'));
+    assert.deepEqual(full.messages, ["You don't have enough inventory space."]);
+    assert.equal(counts.length, 1);
   } finally {
     h.restoreTranscripts();
   }
@@ -1618,6 +2107,96 @@ test('Rantz ownership: OSF stages win, including after Skrach starts, and RFD re
       ['Recipe for Disaster/Freeing Skrach Uglogwee', 'ranting-with-rantz-talking-to-rantz']);
   } finally {
     hooks.cleanup();
+    h.restoreTranscripts();
+  }
+});
+
+test('Inspecting Pirate Pete and King Awowogei sets their first stage as the live inspect does', () => {
+  const h = harness();
+  const p = dialoguePlayer();
+  try {
+    h.quest.setStage(p, 4);
+    const sync = custom(h, 'player:bootstrap-complete').find(handler => handler.name === 'syncQuestState'
+      && handler.toString().includes('syncRescueQuestVarbits'));
+    sync({ player: p });
+    assertLatestVarbit(p, 1895, 0);
+    assertLatestVarbit(p, 1914, 0);
+    // RFD-Start capture: 1895 0 -> 10 and 1914 0 -> 5 as each inspect conversation ends.
+    runImportedVariant(h, p, core.NpcIdentifiers.ARIS_3,
+      'Recipe for Disaster/Freeing Pirate Pete', 'starting-out-inspecting-pirate-pete');
+    assertLatestVarbit(p, 1895, 10);
+    runImportedVariant(h, p, core.NpcIdentifiers.ARIS_3,
+      'Recipe for Disaster/Freeing King Awowogei', 'starting-out-inspecting-king-awowogei');
+    assertLatestVarbit(p, 1914, 5);
+    sync({ player: p });
+    assertLatestVarbit(p, 1895, 10, 'the inspect stages persist across login replay');
+    assertLatestVarbit(p, 1914, 5);
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
+test('the Cook\'s time-bubble talk plays once and sets hundred_timebubble_exposition', () => {
+  const h = harness();
+  const p = dialoguePlayer();
+  try {
+    h.quest.setStage(p, 4);
+    p.setAttribute('recipe-for-disaster:feast-seen', true);
+    const sync = custom(h, 'player:bootstrap-complete').find(handler => handler.name === 'syncQuestState'
+      && handler.toString().includes('syncRescueQuestVarbits'));
+    sync({ player: p });
+    assertLatestVarbit(p, 1854, 0);
+    const page = "Recipe for Disaster/Another Cook's Quest";
+    const first = runImportedVariant(h, p, core.NpcIdentifiers.COOK, page, 'recipe-for-success', ['Defeating the Culinaromancer', 'More...']);
+    assert.ok(first.some(text => text.includes("time-bubble thing")), JSON.stringify(first.slice(0, 12)));
+    assertLatestVarbit(p, 1854, 1, 'set on "So... I don\'t suppose you can remember..." (capture tick 1248)');
+    const again = runImportedVariant(h, p, core.NpcIdentifiers.COOK, page, 'recipe-for-success', ['Defeating the Culinaromancer', 'More...']);
+    assert.ok(!again.some(text => text.includes('time-bubble thing')), 'the first-time talk does not repeat');
+    sync({ player: p });
+    assertLatestVarbit(p, 1854, 1);
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
+test('with Pirate Pete inspected, the first talk after the feast is still the Cook\'s time-bubble talk', () => {
+  // RFD-Start: Pirate Pete inspected at tick 1006, then the Cook's first-time lines at 1242 and the pirate's recap
+  // from the menu at 1256. The pirate page's own copy of the talk has no first-time lines.
+  const h = harness();
+  const p = dialoguePlayer();
+  try {
+    h.quest.setStage(p, 4);
+    p.setAttribute('recipe-for-disaster:feast-seen', true);
+    p.setAttribute('recipe-for-disaster:pirate-state', 16);
+    const select = h.variants.find(handler => handler.name === 'selectVariant');
+    const pages = [{ page: "Recipe for Disaster/Another Cook's Quest" }, { page: 'Recipe for Disaster/Freeing Pirate Pete' }];
+    assert.deepEqual(select({ player: p, npcId: core.NpcIdentifiers.COOK, pages }),
+      { page: "Recipe for Disaster/Another Cook's Quest", variant: 'recipe-for-success' });
+    const first = runImportedVariant(h, p, core.NpcIdentifiers.COOK, "Recipe for Disaster/Another Cook's Quest", 'recipe-for-success',
+      ['Protecting the Pirate', 'More...']);
+    assert.ok(first.includes('With the foods, and that big portal thingy, and everything!'), JSON.stringify(first.slice(0, 8)));
+    assert.equal(p.getAttribute('recipe-for-disaster:timebubble-exposition'), true);
+    assert.deepEqual(select({ player: p, npcId: core.NpcIdentifiers.COOK, pages }),
+      { page: 'Recipe for Disaster/Freeing Pirate Pete', variant: 'finishing-up-talking-to-the-cook' },
+      'later talks keep the pirate page\'s recap');
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
+test('the Cook\'s "go and see the feast" line brings live\'s game message as it shows', () => {
+  const h = harness();
+  try {
+    const p = dialoguePlayer();
+    h.quest.setStage(p, 4);
+    const event = { player: p, npcId: core.NpcIdentifiers.COOK,
+      text: 'You absolutely MUST go through into the dining room just there and see the feast I have prepared.' };
+    custom(h, 'npc-dialogue:line').forEach(handler => handler(event));
+    assert.ok(!p.messages.some(m => m.startsWith('Honestly')), 'nothing until the line is shown');
+    event.before();
+    assert.equal(p.messages.at(-1), "Honestly, you must go and look at the amazing feast that's been prepared!",
+      'RFD-Start capture tick 364');
+  } finally {
     h.restoreTranscripts();
   }
 });

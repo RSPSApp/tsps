@@ -272,6 +272,12 @@ function buildConfiguredInventory(definition, magicPackage) {
   // Switches are worn mid-fight, so a pool only offers gear the build can wear, as equipment does.
   const wearable = (id) => (data().item(id)?.equipSlot ?? -1) < 0 || data().canWearWithStats(definition.stats, id);
   const inventory = [];
+  // The staff supplies its element. Allow 32 casts, including air for non-wind spells.
+  if (definition.magic?.type === "f2p") {
+    const I = data().items;
+    inventory.push(item(definition.magic.tier === "bolt" ? I.CHAOS_RUNE : I.DEATH_RUNE, 32));
+    if (magicPackage.style !== "air") inventory.push(item(I.AIR_RUNE, 128));
+  }
   // Reserve three slots before filling with food, enough for four casts of Vengeance.
   if (definition.spellbook === "LUNAR" && definition.stats[6] >= 94 && definition.stats[1] >= 40) {
     for (const [key, amount] of Object.entries(VENGEANCE_RUNES)) {
@@ -443,6 +449,7 @@ function recordKit(state, generated = null) {
   const { equipment, inventory } = generated.kit;
   const slotOf = (entry) => data().item(entry?.id)?.equipSlot ?? -1;
   state.pvp.kitRecorded = generated.kitId;
+  state.pvp.f2pAutocast = getKit(generated.kitId)?.magic?.type === "f2p" ? generated.kit.autocast : null;
   state.pvp.preferredCombatStyle = generated.style;
   state.pvp.generatedPrimaryWeaponId = equipment.find((entry) => slotOf(entry) === slots.weapon)?.id ?? null;
   state.pvp.generatedPrimaryAmmoId = equipment.find((entry) => slotOf(entry) === slots.ammunition)?.id ?? null;

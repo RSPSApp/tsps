@@ -4,6 +4,7 @@
  * typeless damage from the arena, burn, poison, roots, and the map animations and projectiles
  * the attacks show.
  */
+const CameraShake = require("../../interface/CameraShake.plugin");
 const Common = require("./Common.Yama");
 
 const BURN_VARBIT = 10964;
@@ -246,7 +247,7 @@ function sound(player, spec) {
 /** The cavern shaking: the camera on its three axes, reset `resetTicks` on (captured). */
 function shake(fight, { random = [5, 8], resetTicks }) {
   const sender = fight.player.getPacketSender();
-  for (let axis = 0; axis < 3; axis++) sender.sendCameraShake(axis, randomInt(...random), 0, 0);
+  for (let axis = 0; axis < 3; axis++) CameraShake.send(sender, "combat", axis, randomInt(...random), 0, 0);
   fight.at(resetTicks, () => sender.sendCameraReset());
 }
 

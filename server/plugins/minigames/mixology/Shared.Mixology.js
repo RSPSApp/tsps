@@ -336,7 +336,7 @@ function herbloreLevel(player) {
   return player.getSkillManager().getCurrentLevel(core().Skill.HERBLORE);
 }
 
-/** Orders only ask for potions the player's base level can make (script 7063 reads stat_base). */
+/** The base Herblore level: the lab's entry stairs and the digweed threshold use it. */
 function herbloreBase(player) {
   return player.getSkillManager().getMaxLevel(core().Skill.HERBLORE);
 }

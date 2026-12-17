@@ -8,9 +8,30 @@ import org.junit.jupiter.api.Test
 
 class ChatTest {
     @Test
+    fun `an npc's line goes out with its name in the text`() {
+        val say = TspsChatMessage("Let me know when you want to begin.", TspsChatMessage.NPC_SAY, "Minimus", "", -1)
+        assertNull(say.wireName)
+        assertEquals("Minimus|Let me know when you want to begin.", say.wireText)
+        // Any other game message keeps its own name field and text.
+        val game = TspsChatMessage("Wave: 1", 0, "", "", -1)
+        assertNull(game.wireName)
+        assertEquals("Wave: 1", game.wireText)
+        assertEquals("Name", TspsChatMessage("x", 0, "Name", "", -1).wireName)
+    }
+
+    @Test
     fun `the mod icon comes from the name's img tag`() {
         assertEquals(2, TspsChatMessage("hi", 2, "<img=1>Admin", "", 1).modIcon)
         assertEquals(0, TspsChatMessage("hi", 2, "Player", "", 1).modIcon)
+    }
+
+    @Test
+    fun `public chat goes to PLAYER_INFO with the brackets typed`() {
+        // tsps escapes them for its own client; the OSRS client escapes PLAYER_INFO chat itself.
+        assertEquals("A <3 b>", TspsChatMessage("A <lt>3 b<gt>", 2, "Player", "", 1).plainText)
+        // A typed "<lt>" arrives as "<lt>lt<gt>" and goes back to "<lt>", not "<".
+        assertEquals("<lt>", TspsChatMessage("<lt>lt<gt>", 2, "Player", "", 1).plainText)
+        assertEquals("No tags", TspsChatMessage("No tags", 2, "Player", "", 1).plainText)
     }
 
     @Test

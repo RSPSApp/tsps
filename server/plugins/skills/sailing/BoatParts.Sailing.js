@@ -316,6 +316,7 @@ function constructionXp(type, part, tier) {
 }
 
 module.exports = {
+  cosmeticOptions,
   PARTS,
   PART_COLUMNS,
   COSMETIC_PARTS,

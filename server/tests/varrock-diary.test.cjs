@@ -60,7 +60,8 @@ function fixture(t, { at = [3200, 3400, 0], privateArea = null } = {}) {
   player.setLocation(new core.Location(...at));
   player.getSession = () => ({ sendClientPacket: () => true, write() {} });
   player.getPrivateArea = () => privateArea;
-  player.sendMessage = () => {};
+  const messages = [];
+  player.sendMessage = (message) => messages.push(String(message));
   const varbits = new Map();
   const sender = new Proxy({}, { get: (_target, key) => key === "sendVarbit"
     ? (id, value) => { varbits.set(id, value); return sender; }
@@ -72,7 +73,7 @@ function fixture(t, { at = [3200, 3400, 0], privateArea = null } = {}) {
     core.TaskManager.cancelTasks(player.getIndex());
     player.setRegistered(false);
   });
-  return { player, varbits };
+  return { player, varbits, messages };
 }
 
 const completed = (player, task) => Progress.doneTasks(player, DIARY).has(task);
@@ -201,13 +202,19 @@ test("spirit tree, balloon and digsite pendant events credit their tasks", (t) =
 });
 
 test("the four Stronghold emotes need all four distinct slots", (t) => {
-  const { player } = fixture(t);
+  const { player, messages } = fixture(t);
+  const stageMessage = (stage) => `<col=0040ff>Achievement Diary Stage Task - Current stage: ${stage}.</col>`;
   for (const slot of [28, 29, 30]) dispatch("player:emote", { player, slot, sequence: 0 });
   assert.equal(completed(player, TASK.emotes), false);
+  // rsprox 1723: the first three distinct emotes print stages 1, 2 and 3.
+  assert.deepEqual(messages, [1, 2, 3].map(stageMessage));
   dispatch("player:emote", { player, slot: 30, sequence: 0 });
   assert.equal(completed(player, TASK.emotes), false, "a repeated emote does not count");
+  assert.deepEqual(messages, [1, 2, 3].map(stageMessage), "a repeated emote prints no stage");
   dispatch("player:emote", { player, slot: 31, sequence: 0 });
   assert.equal(completed(player, TASK.emotes), true);
+  assert.equal(messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 3,
+    "the fourth emote completes the task without a stage 4 line");
 });
 
 test("Thessalia's shop and Benny's newspaper credit their easy tasks", (t) => {

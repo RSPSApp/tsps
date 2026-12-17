@@ -4,11 +4,13 @@
 // panic, dropping their jobs, and take no orders until the boat is out. The side panel shows it
 // (position 1, every crew slot), those at a salvaging hook say why, and a while in some wave or
 // cry. As the boat picks up speed outside they are idle again: their orders are gone.
+// In icy seas and the eternal cold they freeze instead, at once and without a word (1029, 951).
 // Ours: when each starts waving or crying (2 to 9 ticks in, as the two or three recorded did) and which.
 const common = require("../crew/Common.Crew");
 const lines = require("../crew/Lines.Crew");
 const assign = require("../crew/Assign.Crew");
 const salvageCrew = require("../crew/Salvage.Crew");
+const { SPOTANIM_FROZEN } = require("./Kinds.Hazards");
 
 const { POSITION, VARBIT } = common;
 /** The first faster tick out of the waters, the second safe one, finds them calm (rsprox 940, 3467). */
@@ -35,8 +37,15 @@ function atHook(owned, member) {
     && assign.jobAt(owned, member.position)?.kind === salvageCrew.CREW_FACILITY_HOOK;
 }
 
-/** The boat is in hazardous waters this tick: anyone still at work panics. */
-function panic(player, owned, boat) {
+/** Frozen where they stand. */
+function freeze(member) {
+  const { Animation, Graphic } = common.core();
+  member.npc.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+  member.npc.performGraphic(new Graphic(SPOTANIM_FROZEN));
+}
+
+/** The boat is in hazardous waters this tick: anyone still at work panics, or freezes where it's that cold. */
+function panic(player, owned, boat, frozen = false) {
   const calm = common.crewAboard(boat).filter((member) => member.position !== POSITION.PANIC);
   let state = panics.get(boat);
   if (!state || calm.length) {
@@ -47,6 +56,10 @@ function panic(player, owned, boat) {
       const hook = atHook(owned, member);
       assign.stopJob(player, boat, member);
       member.position = POSITION.PANIC;
+      if (frozen) {
+        freeze(member);
+        continue;
+      }
       if (hook) lines.sayUnsafe(member.npc, member.crew);
       const [low, high] = EMOTE_TICKS;
       state.emotes.set(member, started + low + Math.floor(Math.random() * (high - low + 1)));

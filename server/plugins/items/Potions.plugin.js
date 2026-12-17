@@ -1516,16 +1516,18 @@ registerPotion({
 registerPotion({
   name: "Bastion potion",
   chains: [doseChain("BASTION_POTION_4_", "BASTION_POTION_3_", "BASTION_POTION_2_", "BASTION_POTION_1_")],
+  // Wiki Bastion potion: Ranged as a Ranging potion (4 + 10%), Defence as a super defence potion (5 + 15%).
   effect: (player) => {
-    boostSkill(player, Skill.RANGED, 5, 0.15);
+    boostSkill(player, Skill.RANGED, 4, 0.1);
     boostSkill(player, Skill.DEFENCE, 5, 0.15);
   },
 });
 registerPotion({
   name: "Battlemage potion",
   chains: [doseChain("BATTLEMAGE_POTION_4_", "BATTLEMAGE_POTION_3_", "BATTLEMAGE_POTION_2_", "BATTLEMAGE_POTION_1_")],
+  // Wiki Battlemage potion: Magic as a Magic potion (a flat 4), Defence as a super defence potion (5 + 15%).
   effect: (player) => {
-    boostSkill(player, Skill.MAGIC, 4, 0.15);
+    boostSkill(player, Skill.MAGIC, 4, 0);
     boostSkill(player, Skill.DEFENCE, 5, 0.15);
   },
 });
@@ -1907,7 +1909,7 @@ registerDivinePotion({
     applyDivine(
       player,
       (p) => {
-        boostSkill(p, Skill.RANGED, 5, 0.15);
+        boostSkill(p, Skill.RANGED, 4, 0.1);
         boostSkill(p, Skill.DEFENCE, 5, 0.15);
       },
       [Skill.RANGED, Skill.DEFENCE]
@@ -1920,7 +1922,7 @@ registerDivinePotion({
     applyDivine(
       player,
       (p) => {
-        boostSkill(p, Skill.MAGIC, 4, 0.15);
+        boostSkill(p, Skill.MAGIC, 4, 0);
         boostSkill(p, Skill.DEFENCE, 5, 0.15);
       },
       [Skill.MAGIC, Skill.DEFENCE]

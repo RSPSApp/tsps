@@ -39,10 +39,10 @@ function inGame(S, self, here) {
 function arena(ctx, here, nowMs) {
   const { sdk } = ctx;
   const S = sdk;
-  const self = S.self();
+  const self = S.read.self();
   const memo = ctx.minigame.memo;
   const killCount = sdk.data.cache.component("br_overlay:kill_count");
-  if (killCount != null && sdk.getWidgetText(killCount) === "Safe") return { do: "wait" };
+  if (killCount != null && sdk.read.getWidgetText(killCount) === "Safe") return { do: "wait" };
   const [wear] = M.findsToWear(sdk);
   if (wear) return { do: "wear", item: wear };
   const foe = M.fightingWith(S, self);
@@ -55,36 +55,36 @@ function arena(ctx, here, nowMs) {
 
 function varbit(sdk, name) {
   const id = sdk.data.cache.varbit(name);
-  return id == null ? 0 : Number(sdk.getVarbit(id)) || 0;
+  return id == null ? 0 : Number(sdk.read.getVarbit(id)) || 0;
 }
 
 function decideInArena(ctx, here) {
   const { sdk } = ctx;
   const S = sdk;
-  const self = S.self();
+  const self = S.read.self();
   // The fog: back towards the safe zone's centre once outside its radius.
   const radius = varbit(sdk, "br_saferadius");
   const centre = { x: varbit(sdk, "br_safecoord_x"), y: varbit(sdk, "br_safecoord_z") };
   if (radius > 0 && centre.x > 0 && M.tileDistance(here, centre) > radius) return M.stepToward(here, centre, CHASE_STEP);
   const quarry = M.playersAround(S, self)
-    .filter((other) => !M.engagedElsewhere(S, other, self) && S.canAttack(self, other))
-    .sort((a, b) => M.tileDistance(here, S.location(a)) - M.tileDistance(here, S.location(b)))[0];
-  const near = quarry && M.tileDistance(here, S.location(quarry)) <= ENGAGE_DISTANCE;
+    .filter((other) => !M.engagedElsewhere(S, other, self))
+    .sort((a, b) => M.tileDistance(here, S.read.location(a)) - M.tileDistance(here, S.read.location(b)))[0];
+  const near = quarry && M.tileDistance(here, S.read.location(quarry)) <= ENGAGE_DISTANCE;
   // A key won from a kill opens a loot chest, when no one is close.
   if (!near) {
     const chest = keyChest(sdk, here);
     if (chest) return { do: "object", id: chest.id, x: chest.x, y: chest.y, z: chest.z ?? here.z, option: 1 };
   }
-  if (quarry) return near ? { do: "fight", target: quarry, holdMs: HOLD_MS } : M.stepToward(here, S.location(quarry), CHASE_STEP);
-  if (S.walkQueueSize(self) > 0) return { do: "wait" };
+  if (quarry) return near ? { do: "fight", target: quarry, holdMs: HOLD_MS } : M.stepToward(here, S.read.location(quarry), CHASE_STEP);
+  if (S.read.moving(self)) return { do: "wait" };
   return M.stepToward(here, { x: here.x + M.randomInt(-WANDER_RADIUS, WANDER_RADIUS), y: here.y + M.randomInt(-WANDER_RADIUS, WANDER_RADIUS) }, WANDER_RADIUS);
 }
 
 function keyChest(sdk, here) {
   const keys = ["br_bloody_key", "br_bloodier_key"].map((name) => sdk.data.cache.obj(name)).filter((id) => id != null);
-  if (!sdk.getInventory().some((item) => keys.includes(item.id))) return null;
+  if (!sdk.read.getInventory().some((item) => keys.includes(item.id))) return null;
   const chests = new Set(["br_loot_chest_closed", "br_loot_chest_looted_open"].map((name) => sdk.data.cache.loc(name)).filter((id) => id != null));
-  return sdk.getNearbyLocs({ radius: CHEST_RADIUS })
+  return sdk.read.getNearbyLocs({ radius: CHEST_RADIUS })
     .filter((loc) => chests.has(loc.id))
     .sort((a, b) => M.tileDistance(here, a) - M.tileDistance(here, b))[0] ?? null;
 }
@@ -98,19 +98,19 @@ function lobby(ctx, here, nowMs) {
   if (M.answerDialog(sdk, LISA_ANSWERS(params.mode in MODES ? params.mode : "competitive"))) return { do: "wait" };
   if (!M.inBox(here, LOBBY) || here.z !== 0) return { do: "travel", ...LISA_STAND, tolerance: 2 };
   if (nowMs < (memo.talkAt ?? 0)) return { do: "wait" };
-  const lisa = sdk.findNearbyNpc(/^Lisa$/i, { radius: 20 });
+  const lisa = sdk.read.findNearbyNpc(/^Lisa$/i, { radius: 20 });
   if (!lisa) return { do: "travel", ...LISA_STAND, tolerance: 1 };
   memo.talkAt = nowMs + TALK_EVERY_MS;
-  sdk.sendInteractNpc(lisa.index, "Talk-to");
+  sdk.write.interactNpc(lisa.index, "Talk-to");
   return { do: "wait" };
 }
 
 function play(ctx, nowMs) {
   const S = ctx.sdk;
-  const self = S.self();
+  const self = S.read.self();
   const memo = ctx.minigame.memo;
-  if (S.healthRatio(self) <= 0 || S.dying(self)) return { do: "wait" };
-  const here = S.location(self);
+  if (S.read.healthRatio(self) <= 0 || S.read.dying(self)) return { do: "wait" };
+  const here = S.read.location(self);
   if (inGame(S, self, here)) {
     memo.played = true;
     return arena(ctx, here, nowMs);
@@ -141,7 +141,7 @@ const lastManStanding = M.defineMinigameScript({
   // In the arena there is no way out but the end: the engine never retreats or teleports.
   defensive(ctx, request) {
     const S = ctx.sdk;
-    return inGame(S, request.player, S.location(request.player)) ? { handled: false, status: "running" } : null;
+    return inGame(S, request.player, S.read.location(request.player)) ? { handled: false, status: "running" } : null;
   },
 });
 

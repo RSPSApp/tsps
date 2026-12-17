@@ -120,7 +120,7 @@ varbits and interface packets. In short:
   carried and banked pieces; a bank placeholder isn't owned.
 
 - Level, Regicide and skiff refusals, and the boat-part requirements: Tempor needs storm resistance
-  (sails) and an oak helm's rapid resistance, Jubbly a mahogany helm's, Gwenith the keel's
+  (sails) and an oak helm's rapid resistance, Jubbly a mahogany helm's and an inoculation station (Wiki), Gwenith the keel's
   crystal-flecked resistance. Ralph and Ros name the parts in their tips; the refusal texts are ours.
 - A locked rank's message in the selection.
 - Out of bounds: the captured warning, then the run ends after 17 ticks (10 seconds) outside.

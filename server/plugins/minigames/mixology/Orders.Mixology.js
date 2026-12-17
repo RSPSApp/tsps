@@ -4,9 +4,15 @@
  * Orders and the conveyor belt.
  *
  * - Three orders are always up (varbits 11315-11320: a potion index from enum 5542 and a
- *   modifier, 1 Homogenous, 2 Concentrated, 3 Crystalised). Each is drawn by the potion's
- *   weight among those the player's base level can make (Wiki); the HUD (script 7063) reads
- *   stat_base too.
+ *   modifier, 1 Homogenous, 2 Concentrated, 3 Crystalised). Each order is drawn on its own,
+ *   by the potion's Wiki weight among the potions the player's current (boosted) Herblore
+ *   level allows (enum 5548), so two or three orders can ask for the same potion. rsprox
+ *   captures (14 recordings, 181 draws): 58 draws repeat a potion, against 53.7 expected from
+ *   independent draws; in 1107 (base 62-72, shown 72-82 with the Leagues +10) 32 draws ask for
+ *   a potion above the base level and none above the shown level, and Anti-leech lotion (78)
+ *   and Mixalot (81) first appear at shown 79 and 81. The HUD (script 7063) compares stat_base
+ *   with each order's level and adds "You need level N Herblore for this order", which only
+ *   happens because an order can be above the base level.
  * - Fulfil-order deposits up to three finished potions: each fills the first open order it
  *   matches, potion and modifier both. With none matching, the first finished potion goes in
  *   unordered for a third of the XP and 10 of its best resin (lye over aga over mox). Digweed
@@ -63,17 +69,15 @@ function weightedPick(entries) {
   return entries[entries.length - 1];
 }
 
-/** Three new orders: different potions where the player's level allows. */
+/** Three new orders, each drawn on its own: the same potion can come up more than once. */
 function drawOrders(player) {
-  const level = Shared.herbloreBase(player);
+  const level = Shared.herbloreLevel(player);
   const eligible = [...Shared.potions().values()].filter((entry) => entry.level <= level);
   const pool = eligible.length ? eligible : [Shared.potion(1)];
-  const chosen = [];
-  for (let order = 0; order < ORDER_COUNT; order++) {
-    const remaining = pool.filter((entry) => !chosen.includes(entry));
-    chosen.push(weightedPick(remaining.length ? remaining : pool));
-  }
-  return chosen.map((entry) => ({ type: entry.index, modifier: MODIFIERS[Math.floor(Math.random() * MODIFIERS.length)] }));
+  return Array.from({ length: ORDER_COUNT }, () => ({
+    type: weightedPick(pool).index,
+    modifier: MODIFIERS[Math.floor(Math.random() * MODIFIERS.length)],
+  }));
 }
 
 function refreshOrders(player) {
@@ -223,4 +227,4 @@ module.exports = function attachOrders(api) {
   api.onCustomEvent("collection-log:category-count", collectionLogCount);
 };
 
-Object.assign(module.exports, { ensureOrders, refreshOrders, orders, choose, rewardOf, chatterText, collectionLogCount });
+Object.assign(module.exports, { ensureOrders, refreshOrders, drawOrders, orders, choose, rewardOf, chatterText, collectionLogCount });

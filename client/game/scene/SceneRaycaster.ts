@@ -34,8 +34,17 @@ const MODEL_WORLD_SCALE = 1.0 / 128.0;
 // Fog boundary corner rounding in tiles; must match FOG_CORNER_ROUNDING in the shaders.
 const FOG_CORNER_ROUNDING = 0.0;
 
-/** `count` points as x, y, z runs in `points`, which may be longer. */
-export type FlatPoints = { points: Float32Array; count: number };
+/**
+ * `count` points as x, y, z runs in `points`, which may be longer. A posed model also gives
+ * `originX`, `originY` and `originZ`, the world point its model origin was placed at.
+ */
+export type FlatPoints = {
+    points: Float32Array;
+    count: number;
+    originX?: number;
+    originY?: number;
+    originZ?: number;
+};
 
 /** How far from its anchor tile a loc's footprint or model is looked for. */
 const LOC_SEARCH_RANGE = 6;
@@ -671,7 +680,22 @@ export class SceneRaycaster {
         const fromDy = stepped && movedY > 0 ? LOC_SEARCH_RANGE : -LOC_SEARCH_RANGE;
         const toDy = stepped && movedY < 0 ? -LOC_SEARCH_RANGE : LOC_SEARCH_RANGE;
 
+        // A map square's locs are packed per level: ids (and type/rotations) for tile i at
+        // offsets[i]..offsets[i + 1]. A raycast visits ~800 anchors, most with locs that cannot
+        // be interacted with, so it reads the packed arrays rather than having the getters copy
+        // each anchor's ids and type/rotations into an array. A map that replaces the getters
+        // (or holds no packed arrays) is read through them.
+        const packedOffsets = !Object.prototype.hasOwnProperty.call(map, "getLocIdsAtLocal")
+            ? map.tileLocOffsetsByLevel
+            : undefined;
+        const packedIds = packedOffsets ? map.tileLocIdsByLevel : undefined;
+        const packedTypeRots = packedOffsets ? map.tileLocTypeRotByLevel : undefined;
+
         for (let level = startPlane; level < endPlane; level++) {
+            const offsets = packedIds && level < packedOffsets!.length ? packedOffsets![level] : undefined;
+            const ids = offsets ? packedIds![level] : undefined;
+            const levelTypeRots = offsets ? packedTypeRots?.[level] : undefined;
+            const usePacked = !!offsets && !!ids;
             for (let anchorDx = fromDx; anchorDx <= toDx; anchorDx++) {
                 for (let anchorDy = fromDy; anchorDy <= toDy; anchorDy++) {
                     const anchorLocalX = localX + anchorDx;
@@ -691,28 +715,45 @@ export class SceneRaycaster {
                         visitedAnchors[key] = 1;
                     }
 
-                    const locIds = map.getLocIdsAtLocal(level, anchorLocalX, anchorLocalY);
-                    if (!locIds || locIds.length === 0) continue;
-                    const locTypeRots = map.getLocTypeRotsAtLocal(
-                        level,
-                        anchorLocalX,
-                        anchorLocalY,
-                    );
+                    // The anchor's locs: packed[start..end), or the getters' arrays from 0.
+                    let start = 0;
+                    let end = 0;
+                    let locIds: ArrayLike<number> | undefined;
+                    let locTypeRots: ArrayLike<number> | undefined;
+                    if (usePacked) {
+                        const idx = anchorLocalY * mapTileSpan + anchorLocalX;
+                        start = offsets![idx] | 0;
+                        end = offsets![idx + 1] | 0;
+                        if (end <= start) continue;
+                        locIds = ids;
+                        // As getLocTypeRotsAtLocal: misaligned type/rotations read as none.
+                        locTypeRots = levelTypeRots && ids!.length >= end && levelTypeRots.length >= end
+                            ? levelTypeRots
+                            : undefined;
+                    } else {
+                        locIds = map.getLocIdsAtLocal(level, anchorLocalX, anchorLocalY);
+                        if (!locIds || locIds.length === 0) continue;
+                        end = locIds.length;
+                    }
 
                     const anchorWorldX = baseX + anchorLocalX;
                     const anchorWorldY = baseY + anchorLocalY;
 
-                    for (let locIndex = 0; locIndex < locIds.length; locIndex++) {
-                        const locId = locIds[locIndex] | 0;
+                    for (let slot = start; slot < end; slot++) {
+                        const locId = locIds![slot] | 0;
                         // Loc id 0 is a real loc (Dwarf Cannon's remains multiloc).
                         if (!(locId >= 0)) continue;
                         const locType = this.getResolvedLocType(locId, resolvedLocTypes);
                         if (!locType || (!roofHover && !this.isLocTypeInteractive(locType) &&
                             !getMapWarpActions(locId, anchorWorldX, anchorWorldY, level))) continue;
 
+                        // Type/rotations are fetched only for an anchor with a loc worth testing.
+                        if (!usePacked && locTypeRots === undefined) {
+                            locTypeRots = map.getLocTypeRotsAtLocal(level, anchorLocalX, anchorLocalY);
+                        }
                         const packedTypeRot =
-                            locIndex < locTypeRots.length
-                                ? locTypeRots[locIndex] | 0
+                            locTypeRots && slot < (usePacked ? end : locTypeRots.length)
+                                ? locTypeRots[slot] | 0
                                 : LocModelType.NORMAL;
                         const { modelType, rawRotation, modelRotation } =
                             this.decodeLocModelTypeRotation(packedTypeRot);
@@ -749,9 +790,11 @@ export class SceneRaycaster {
                         if (rawType === LocModelType.WALL_DECORATION_OUTSIDE || diagonalOffset) {
                             // Match SceneBuilder's wall decoration placement.
                             let displacement = 16;
-                            const wallIndex = locTypeRots.findIndex((packed) => (packed & 0x3f) <= LocModelType.WALL_RECT_CORNER);
-                            if (wallIndex >= 0) {
-                                displacement = this.osrsClient.locTypeLoader.load(locIds[wallIndex]).decorDisplacement;
+                            for (let wall = start; locTypeRots && wall < (usePacked ? end : locTypeRots.length); wall++) {
+                                if ((locTypeRots[wall] & 0x3f) <= LocModelType.WALL_RECT_CORNER) {
+                                    displacement = this.osrsClient.locTypeLoader.load(locIds![wall]).decorDisplacement;
+                                    break;
+                                }
                             }
                             if (diagonalOffset) displacement = (displacement / 2) | 0;
                             entityX += displacement * (diagonalOffset ? [1, -1, -1, 1] : [1, 0, -1, 0])[rawRotation];
@@ -893,7 +936,7 @@ export class SceneRaycaster {
                     ? this.npcPickTrianglesProvider(ecsId, serverId)
                     : this.flattenPoints(this.npcTrianglesProvider?.(ecsId, serverId));
                 if (triangles && triangles.count >= 3) {
-                    tHit = this.intersectNpcModel(ray, maxDistance, triangles, size === 1);
+                    tHit = this.intersectNpcModel(ray, maxDistance, triangles, size === 1, worldX, groundY, worldZ);
                 } else {
                     // Model still streaming: its footprint up to its height.
                     const half = Math.max(0.32, size * 0.42);
@@ -1434,8 +1477,11 @@ export class SceneRaycaster {
     private intersectNpcModel(
         ray: Ray,
         maxDistance: number,
-        { points, count }: FlatPoints,
+        { points, count, originX, originY, originZ }: FlatPoints,
         boxOnly: boolean,
+        worldX: number,
+        groundY: number,
+        worldZ: number,
     ): number | undefined {
         let minX = Infinity, minY = Infinity, minZ = Infinity;
         let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
@@ -1450,6 +1496,19 @@ export class SceneRaycaster {
             if (z < minZ) minZ = z;
             if (z > maxZ) maxZ = z;
         }
+        // The client's pick box (Model.calculateExtremeInternal) starts all six extents at 0,
+        // so it always holds the model's origin: a model drawn above it (a butterfly, Snowy
+        // knight 5554) is clickable down to the ground, and one drawn to the side of it back
+        // to its tile centre.
+        const ox = originX ?? worldX;
+        const oy = originY ?? groundY;
+        const oz = originZ ?? worldZ;
+        if (ox < minX) minX = ox;
+        if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy;
+        if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz;
+        if (oz > maxZ) maxZ = oz;
         const pad = boxOnly ? 8 * MODEL_WORLD_SCALE : 0;
         const halfX = Math.max((maxX - minX) / 2, 32 * MODEL_WORLD_SCALE) + pad;
         const halfZ = Math.max((maxZ - minZ) / 2, 32 * MODEL_WORLD_SCALE) + pad;

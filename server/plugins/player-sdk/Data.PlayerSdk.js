@@ -31,12 +31,12 @@ function spellbookName(core, book) {
 }
 
 /** A special attack as data: its style, energy drain and damage multipliers. */
-function specialRecord(core, special) {
+function specialRecord(core, special, weaponId) {
   if (!special) return null;
   const finisher = Number(special.getMetadata?.()?.finisherDamageMultiplier ?? 1);
   return Object.freeze({
     style: styleName(core, special.getCombatMethod?.()?.type?.()),
-    drain: special.getDrainAmount(),
+    drain: special.getDrainAmountForWeaponId(weaponId),
     strengthMultiplier: special.getStrengthMultiplier(),
     finisherDamageMultiplier: Number.isFinite(finisher) && finisher > 0 ? finisher : 1,
   });
@@ -179,7 +179,7 @@ function build(core) {
      * finisherDamageMultiplier }` (drain: special energy it takes, in percent); null if none.
      */
     special(weaponId) {
-      return Number.isInteger(weaponId) && weaponId > 0 ? specialRecord(core, core.CombatSpecial.getForWeaponId(weaponId)) : null;
+      return Number.isInteger(weaponId) && weaponId > 0 ? specialRecord(core, core.CombatSpecial.getForWeaponId(weaponId), weaponId) : null;
     },
     /** A combat spell's name by its id, or null. */
     combatSpellName(spellId) {
@@ -219,7 +219,7 @@ function weaponInterfaceName(weaponInterface) {
 /** The definitions, built on first use from the game's own tables. */
 function gameData() {
   if (!built) {
-    const core = require("./Server.PlayerSdk").coreApi();
+    const core = require("./Queries.PlayerSdk").coreApi();
     tables = combatSpellTables(core);
     interfaceNames = weaponInterfaceNames(core);
     built = build(core);

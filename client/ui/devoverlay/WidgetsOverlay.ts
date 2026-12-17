@@ -7,9 +7,8 @@ import { ClientState } from "../../game/ClientState";
 import { getCanvasCssSize, isTouchDevice } from "../../common/utils/DeviceUtil";
 import { getPerformancePolicy } from "../../game/performance/PerformancePolicy";
 import { mobileHudScale } from "../../game/widgets/MobileHudLayout";
-import { getUiScale } from "../UiScale";
 import { FONT_BOLD_12, FONT_VERDANA_13 } from "../fonts";
-import { getChooseOptionMenuRect } from "../../widgets/gl/choose-option";
+import { getChooseOptionMenuRect, getMenuRenderScale } from "../../widgets/gl/choose-option";
 import { clickCrossOverlay } from "../ClickCross";
 import { MINIMAP_DOTS_MS, MINIMAP_REFRESH_MS, minimapDotsSignature, minimapSignature } from "../../widgets/gl/minimapSignature";
 
@@ -801,9 +800,6 @@ export class WidgetsOverlay implements Overlay {
         const fontLoader = this.ctx.getFontLoader?.() || (() => undefined);
         const hostW = this.glRenderer?.width || this.app.width;
         const hostH = this.glRenderer?.height || this.app.height;
-        const hostCanvas = this.app?.gl?.canvas as HTMLCanvasElement | undefined;
-        const cssW = hostCanvas?.clientWidth || hostCanvas?.offsetWidth || 0;
-        const cssH = hostCanvas?.clientHeight || hostCanvas?.offsetHeight || 0;
         const anchor = this.getMenuAnchorPoint(menu);
         const rect = getChooseOptionMenuRect(
             fontLoader,
@@ -814,7 +810,8 @@ export class WidgetsOverlay implements Overlay {
             },
             hostW,
             hostH,
-            getUiScale(cssW, cssH),
+            // Only this rect is redrawn and shown while the menu is open: it has to be the drawn one.
+            getMenuRenderScale(this.glRenderer?.canvas),
         );
         const mx = (sharedUi?.mouseX ?? 0) | 0;
         const my = (sharedUi?.mouseY ?? 0) | 0;

@@ -102,6 +102,11 @@ export interface AmbientSoundInstance {
     deferSwap?: boolean;
     exactPosition?: boolean;
     resetOnLoop?: boolean;
+    /**
+     * The emitter key last built for this object and the fields it came from. The collector reuses
+     * its instances, so the key is rebuilt only when one of them changes.
+     */
+    keyCache?: { locId: number; x: number; y: number; z: number; key: string };
 }
 
 type ActiveAmbientSound = {
@@ -125,6 +130,12 @@ type ActiveAmbientSound = {
     swapPending?: boolean;
     fadeInDurationSec: number;
     fadeOutDurationSec: number;
+    /**
+     * The gain the param's timeline is heading for (or holds), and the fade override it was
+     * scheduled with. A frame asking for the same target leaves the timeline alone.
+     */
+    gainTarget?: number;
+    gainOverride?: string;
     /** The sound fields soundKeyFor last keyed, and the key it built from them. */
     keyedSoundId?: number;
     keyedSoundIds?: AmbientSoundInstance["soundIds"];
@@ -873,7 +884,28 @@ export class SoundEffectSystem {
     }
 
     private ambientKey(instance: AmbientSoundInstance): string {
-        return `${instance.locId}_${quantAmbient(instance.x)}_${quantAmbient(instance.y)}_${quantAmbient(instance.z)}`;
+        // Runs for every emitter every frame; the fields rarely change between frames.
+        const cache = instance.keyCache;
+        if (
+            cache &&
+            cache.locId === instance.locId &&
+            cache.x === instance.x &&
+            cache.y === instance.y &&
+            cache.z === instance.z
+        ) {
+            return cache.key;
+        }
+        const key = `${instance.locId}_${quantAmbient(instance.x)}_${quantAmbient(instance.y)}_${quantAmbient(instance.z)}`;
+        if (cache) {
+            cache.locId = instance.locId;
+            cache.x = instance.x;
+            cache.y = instance.y;
+            cache.z = instance.z;
+            cache.key = key;
+        } else {
+            instance.keyCache = { locId: instance.locId, x: instance.x, y: instance.y, z: instance.z, key };
+        }
+        return key;
     }
 
     /**
@@ -1119,6 +1151,20 @@ export class SoundEffectSystem {
         overrideDurationSec?: number,
         overrideCurve?: number,
     ): void {
+        // Called every frame for every emitter. Rescheduling cancels the timeline, reads the live
+        // value and queues a ramp of several steps, and it would restart a fade still in progress,
+        // so a target already scheduled with the same fade is left to play out.
+        const override =
+            overrideDurationSec === undefined ? "" : `${overrideDurationSec}:${overrideCurve ?? ""}`;
+        if (
+            active.gainTarget !== undefined &&
+            Math.abs(active.gainTarget - targetGain) < 0.001 &&
+            active.gainOverride === override
+        ) {
+            return;
+        }
+        active.gainTarget = targetGain;
+        active.gainOverride = override;
         const gain = active.gainNode.gain;
         gain.cancelScheduledValues(now);
         const current = gain.value;
@@ -1168,6 +1214,8 @@ export class SoundEffectSystem {
         // matching the reference's hardcoded 150ms linear fallback.
         const duration = 0.15;
         const gain = active.gainNode.gain;
+        active.gainTarget = 0;
+        active.gainOverride = "fade-out";
         gain.cancelScheduledValues(now);
         const current = gain.value;
         gain.setValueAtTime(current, now);

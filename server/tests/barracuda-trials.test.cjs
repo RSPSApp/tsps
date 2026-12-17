@@ -409,6 +409,18 @@ function withStats(stats, action) {
   }
 }
 
+test("the Jubbly Jive, in fetid waters, needs an inoculation station (Wiki; every recorded boat had one)", () => {
+  const { refusal } = require("../plugins/skills/sailing/barracudatrials/Master.BarracudaTrials");
+  const player = captain();
+  atTheHelm(player);
+  try {
+    const trial = common.trialByKey("jubbly_jive");
+    const answer = (stats) => withStats(stats, () => refusal(player, trial));
+    assert.equal(answer({ rapidResistance: 2, fetidWaterResistance: 0 }), "Your boat needs an inoculation station for the fetid waters here.");
+    assert.equal(answer({ rapidResistance: 2, fetidWaterResistance: 1 }), undefined);
+  } finally { leave(player); }
+});
+
 function sailOnto(boat, loc) {
   BoatManager.teleport(boat, { fineX: (loc.x + 2) * 128 + 64, fineY: (loc.y + 2) * 128 + 64 });
 }

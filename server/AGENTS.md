@@ -23,7 +23,8 @@ against live OSRS, never against another private server.
    Handlers never check rights themselves.
 9. **Ids come from the cache** (`yarn dump:widget`, `dump:cs2`, `dump:enum` ...), never from
    guesswork or old RSPS constants.
-10. **Behaviour comes from the OSRS Wiki**; the cache wins on ids. Never cite another RSPS as
+10. **Behaviour comes from live recordings, then the OSRS Wiki** (see
+    [sources.md](docs/agents/sources.md)); the cache wins on ids. Never cite another RSPS as
     justification - if RSPS code is your only source, say so in the PR.
 11. **No new smoke scripts.** Extend an existing one, or say in the PR how you verified.
 12. **Follow the pattern already in the module you touch.** When a large plugin splits into

@@ -68,12 +68,13 @@ function itemIdByName(core, name) {
   return itemIndex.get(String(name).toLowerCase()) ?? null;
 }
 
-/** The option's 1-based click type on an NPC, from its current definition for this player. */
-function npcOption(core, p, npc, option) {
-  const actions = npc.getCurrentDefinition(p)?.getActions() ?? [];
+/** The option's 1-based click type on an NPC, from its current definition for this player (`definition`: the form the client draws). */
+function npcOption(core, npc, option, definition = core.NpcDefinition.forId(npc.typeId ?? npc.id)) {
+  // The option list is the NPC type's (the cache), in the form the client draws for the type id it was shown.
+  const actions = definition?.getActions?.() ?? [];
   const clickType = actions.findIndex((action) => lower(action) === lower(option)) + 1;
   if (!clickType) throw new Error(`NPC has no "${option}" option; options: ${actions.filter(Boolean).join(", ")}`);
-  return { type: "npc_option", index: npc.getIndex(), clickType };
+  return { type: "npc_option", index: npc.index, clickType };
 }
 
 /** A map object's option, sent by label so the server resolves it against the object's definition. */
@@ -96,9 +97,17 @@ function playerOption(index, option) {
   return { type: "player_option", index, option: slot };
 }
 
+// The clicks read what the client was sent (the ClientView mirror), never the server's containers.
+const clientView = () => require("./ClientView.PlayerSdk");
+const world = () => require("./Core.PlayerSdk").core().World;
+const sentItem = (slots, slot) => {
+  const item = slots[slot];
+  return item && item.id >= 0 && item.amount > 0 ? { id: item.id, amount: item.amount, getId: () => item.id, getAmount: () => item.amount } : null;
+};
+
 function inventoryItem(p, slot) {
-  const item = p.getInventory().getItems()[slot];
-  if (!item || item.getId() < 0 || item.getAmount() <= 0) throw new Error(`Inventory slot ${slot} is empty`);
+  const item = sentItem(clientView().clientInventory(p, world()), slot);
+  if (!item) throw new Error(`Inventory slot ${slot} is empty`);
   return item;
 }
 
@@ -134,7 +143,7 @@ function useItemOn(p, slot, target) {
     const other = inventoryItem(p, target.slot);
     return { type: "inventory_use_on", slot, itemId: item.getId(), target: { kind: "inventory", slot: target.slot, itemId: other.getId() } };
   }
-  const level = p.getLocation().getZ();
+  const level = require("./ClientScene.PlayerSdk").clientScene(require("./Core.PlayerSdk").core(), p).self.z ?? 0; // the plane the client is on
   return {
     type: "inventory_use_on", slot, itemId: item.getId(),
     target: target.kind === "npc" || target.kind === "player"
@@ -151,8 +160,8 @@ function dropItem(p, slot) {
 function unequip(p, equipmentSlot) {
   const position = EQUIPMENT_SLOTS.indexOf(equipmentSlot);
   if (position < 0) throw new Error(`No worn-equipment button for slot ${equipmentSlot}`);
-  const item = p.getEquipment().getItems()[equipmentSlot];
-  if (!item || item.getId() < 0) throw new Error(`Nothing is worn in equipment slot ${equipmentSlot}`);
+  const item = sentItem(clientView().clientEquipment(p, world()), equipmentSlot);
+  if (!item) throw new Error(`Nothing is worn in equipment slot ${equipmentSlot}`);
   return { type: "widget_action", ...widget(EQUIPMENT_GROUP_ID, EQUIPMENT_FIRST_CHILD + position), buttonNum: 1, itemId: item.getId() };
 }
 
@@ -167,7 +176,9 @@ function prayerId(core, prayer) {
 
 function togglePrayer(core, p, prayer) {
   const id = prayerId(core, prayer);
-  const child = core.PrayerHandler.childForPrayer(id, p);
+  // Which book the tab shows is what the client was sent: the prayer-book varbit (1 = the Ruinous powers book).
+  const book = (clientView().track(p, world()).widgets.vars.varbits[core.PrayerHandler.PRAYERBOOK_VARBIT] ?? 0) === 1;
+  const child = core.PrayerHandler.childForPrayer(id, { getAttribute: (key) => key === core.PrayerHandler.RUINOUS_BOOK_ATTRIBUTE && book });
   if (child == null) throw new Error(`"${prayer}" is not in this player's prayer book`);
   return { type: "widget_action", ...widget(PRAYER_GROUP_ID, child), buttonNum: 1 };
 }
@@ -244,6 +255,11 @@ function walk(x, y, run) {
   return { type: "move", worldX: x, worldY: y, modifierFlags: 0, ...(run === undefined ? {} : { run: run === true }) };
 }
 
+/** Whether the server runs this chat line as a command: ChatPacketListener.handleText strips < and >, trims, and runs "::...". */
+function typesCommand(text) {
+  return String(text ?? "").replace(/[<>]/g, "").trim().startsWith("::");
+}
+
 function say(text) {
   return { type: "chat", text: String(text), messageType: "public" };
 }
@@ -256,9 +272,15 @@ function closeModal() {
   return { type: "interface_close" };
 }
 
+/** The interface group the client shows in its chatbox (what it was sent to mount there), or 0. */
+function chatboxGroup(p) {
+  for (const [groupId, mount] of clientView().track(p, world()).widgets.mounts) if (mount.targetUid >>> 16 === 162) return groupId;
+  return 0;
+}
+
 /** "Click here to continue" on the chatbox dialogue shown now. */
 function continueDialogue(p) {
-  return { type: "dialogue_continue", widgetId: p.getPacketSender().getChatboxGroupId() << 16, childIndex: -1 };
+  return { type: "dialogue_continue", widgetId: chatboxGroup(p) << 16, childIndex: -1 };
 }
 
 // The skillmulti production list (group 270): item i is child 15 + i, and a click sends the chosen
@@ -278,9 +300,8 @@ function creationMenuPick(index, amount) {
 /** Pick option `index` (0-based) of the open options dialogue, the way its widget expects. */
 function chooseDialogueOption(core, p, index) {
   const { MultiChatboxPrompt, OptionDialogue } = core;
-  const prompt = MultiChatboxPrompt.getPending(p);
-  const groupId = p.getPacketSender().getChatboxGroupId();
-  return (prompt || groupId === (OptionDialogue.OPTIONS_WIDGET_ID >>> 16))
+  const groupId = chatboxGroup(p);
+  return (groupId === (MultiChatboxPrompt.OPTIONS_WIDGET_ID >>> 16) || groupId === (OptionDialogue.OPTIONS_WIDGET_ID >>> 16))
     ? { type: "dialogue_continue", widgetId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: index + 1 }
     : { type: "widget_action", widgetId: groupId << 16, groupId, childId: 0, buttonNum: index + 1 };
 }
@@ -310,6 +331,12 @@ function bankDeposit(core, slot, itemId, label) {
   return {
     type: "widget_action", ...widget(Bank.SIDE_INTERFACE_ID, Bank.SIDE_ITEMS_CHILD), slot, itemId, buttonNum: 1, option: `Deposit-${label}`,
   };
+}
+
+/** Wear or Wield on the bank's side panel ("Show worn items"): gear goes on without closing the bank. `slot` is the inventory slot. */
+function bankWear(core, slot, itemId, option) {
+  const { Bank } = core;
+  return { type: "widget_action", ...widget(Bank.SIDE_INTERFACE_ID, Bank.SIDE_WORN_CHILD), slot, itemId, buttonNum: 1, option };
 }
 
 function bankDepositInventory(core) {
@@ -354,12 +381,81 @@ function emote(index, loop = false) {
   return { type: "emote", index, loop };
 }
 
+function movementInput(seq, dx, dy, rotation, duration, active, running) {
+  return { type: "movement_input", seq, dx, dy, rotation, duration, active, running };
+}
+
+function inventoryMove(from, to, widgetId) {
+  return { type: "inventory_move", from, to, ...(widgetId === undefined ? {} : { widgetId }) };
+}
+
+function bankMove(from, to, mode = "swap", tab) {
+  if (mode !== "swap" && mode !== "insert") throw new Error(`A bank move is "swap" or "insert", not ${mode}`);
+  return { type: "bank_move", from, to, mode, ...(tab === undefined ? {} : { tab }) };
+}
+
+function bankDepositEquipment() {
+  return { type: "bank_deposit_equipment" };
+}
+
+function chatFilter(publicMode, privateMode, tradeMode) {
+  return { type: "chat_filter", publicMode, privateMode, tradeMode };
+}
+
+function clanChat(text, clanType = 0) {
+  return { type: "clan_chat", clanType, text };
+}
+
+function clanChannelAction(action, name, value = 0) {
+  if (!["kick", "ban", "mute"].includes(action)) throw new Error(`A clan channel action is kick, ban or mute, not ${action}`);
+  return { type: "clan_channel_action", action, name, value };
+}
+
+function friendsChatAction(action) {
+  return { type: "friends_chat_action", action };
+}
+
+function reportAbuse(name, ruleId, mute = false) {
+  return { type: "report_abuse", name, ruleId, mute };
+}
+
+function widgetOpenClose(action, groupId, modal) {
+  return { type: "widget", action, groupId, ...(modal === undefined ? {} : { modal }) };
+}
+
+function widgetDrag(sourceWidgetId, sourceSlot, sourceItemId, targetWidgetId, targetSlot, targetItemId) {
+  return { type: "widget_drag", sourceWidgetId, sourceSlot, sourceItemId, targetWidgetId, targetSlot, targetItemId };
+}
+
+function examineNpc(id) {
+  return { type: "examine_npc", id };
+}
+
+function examineObject(id) {
+  return { type: "examine_object", id };
+}
+
+function interactionStop() {
+  return { type: "interaction_stop" };
+}
+
+function face({ rotation, x, y } = {}) {
+  return { type: "face", ...(rotation === undefined ? {} : { rotation }), ...(x === undefined ? {} : { x, y }) };
+}
+
+function localTrigger(widgetId, childIndex, itemId = -1, opcodeParam = 1, argsData = Buffer.alloc(0)) {
+  return { type: "local_trigger", widgetId, childIndex, itemId, opcodeParam, argsData };
+}
+
 module.exports = {
+  typesCommand,
+  movementInput, inventoryMove, bankMove, bankDepositEquipment, chatFilter, clanChat, clanChannelAction, friendsChatAction,
+  reportAbuse, widgetOpenClose, widgetDrag, examineNpc, examineObject, interactionStop, face, localTrigger,
   INVENTORY_GROUP_ID, INVENTORY_ACTION_WIDGET_ID, PRAYER_GROUP_ID, COMBAT_GROUP_ID, EQUIPMENT_GROUP_ID,
   EQUIPMENT_SLOTS, VARP_COMBAT_STYLE, VARP_AUTO_RETALIATE, VARP_RUN, PLAYER_OPTIONS, SHOP_AMOUNTS,
   itemName, itemIdByName, npcOption, objectOption, groundItemOption, playerOption, inventoryItem, inventoryOption,
   inventorySubOption, useItemOn, dropItem, unequip, prayerId, togglePrayer, specialAttack, combatStyle,
   setRun, setAutoRetaliate, spell, castSpell, autocast, autocastOff, walk, say, privateMessage, closeModal, continueDialogue,
-  chooseDialogueOption, creationMenuPick, CREATION_MENU_MAX_QUANTITY, enterAmount, enterText, clickComponent, bankWithdraw, bankDeposit,
+  chooseDialogueOption, creationMenuPick, CREATION_MENU_MAX_QUANTITY, enterAmount, enterText, clickComponent, bankWithdraw, bankDeposit, bankWear,
   bankDepositInventory, shopBuy, shopSell, splitClicks, tradeAction, worldEntityOption, setHeading, emote,
 };

@@ -25,6 +25,7 @@ import { MinimapRenderer, getMinimapMaps } from "../MinimapRenderer";
 import { createMinimapGeometry } from "../../../game/scene/minimapProjection";
 import { drawChooseOptionMenu } from "../choose-option";
 import { isChatMessageAreaWidget } from "../../../game/widgets/interaction/chatboxClickThrough";
+import { getWorldClickBlockingWidgetAtPoint } from "../../../game/widgets/interaction/widgetClickProbe";
 import { heldWidgetTranslucentUid } from "../../../game/widgets/interaction/widgetDragHelpers";
 import { getWorldMapRetainedSquares } from "../../../game/worldMap/WorldMapImageCache";
 import { GLRenderer } from "../renderer";
@@ -619,10 +620,15 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             // right-click always opens a menu with at least "Cancel". The world
             // pass skips picks over UI entirely, so without this the click would
             // produce no menu at all.
+            // The world pass asks the same probe as a left-click: where it finds UI (the side
+            // panel's background under a trade or shop inventory, which the modal cut out of
+            // these hits), this menu must open, or the right-click opens nothing.
             const blockingWidget = UI_findBlockingWidgetInHits(hits.filter((hit: any) => !passesThrough(hit)), {
                 getWidgetFlags,
                 getWidgetByUid: getByUid,
-            });
+            }) ?? (osrsClientRef?.widgetManager
+                ? getWorldClickBlockingWidgetAtPoint(osrsClientRef.widgetManager, null, x | 0, y | 0, chatThrough)
+                : null);
             if (blockingWidget) {
                 ui.mouseX = x | 0;
                 ui.mouseY = y | 0;

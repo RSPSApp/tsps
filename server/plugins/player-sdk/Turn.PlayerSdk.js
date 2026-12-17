@@ -1,5 +1,5 @@
-// Whose turn is running. One script = one player's brain: shared modules (the PvP engine,
-// skilling steps) ask turnServer() for the server of the script whose turn this is, kept across
+// Whose turn is running. One script = one player's brain: shared modules (the PvP engine)
+// ask turnServer() for the server of the script whose turn this is, kept across
 // awaits. No game imports here, so any SDK module can require it.
 const { AsyncLocalStorage } = require("node:async_hooks");
 

@@ -708,8 +708,11 @@ test('the four bosses are no longer world spawns; the troll child and Azzanadra 
     'crying (697) at varbit 382 = 0, calm (696) at 1-5');
   assert.equal(spawns.find(row => row.name === 'Azzanadra' && row.x === 3233 && row.y === 9317).id, 1973,
     'shown at quest stages 13-14 only');
+  assert.equal(spawns.filter(row => row.id === N.AZZANADRA).length, 0, 'no ghostly 730 world spawn');
+  assert.equal(spawns.filter(row => row.name === 'Azzanadra' && row.x === 3233 && row.y === 2889).length, 0,
+    'not floating outside the southern entrance');
   const skips = require('../data/definitions/npc-spawn-sync.json').ids;
-  for (const id of [N.KAMIL, N.DAMIS, N.DESSOUS, N.FAREED]) assert.equal(skips[String(id)]?.skip, true, `sync skips ${id}`);
+  for (const id of [N.KAMIL, N.DAMIS, N.DESSOUS, N.FAREED, N.AZZANADRA]) assert.equal(skips[String(id)]?.skip, true, `sync skips ${id}`);
 });
 
 test("Fareed: the gate lets the player out from inside; the key lets them in and raises their own Fareed", () => {

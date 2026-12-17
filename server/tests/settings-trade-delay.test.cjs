@@ -196,7 +196,7 @@ test("with the delay off for both, Accept works straight after a change", (t) =>
   assert.equal(state(alice), TradeState.CONFIRM_SCREEN);
 });
 
-test("an AI bot never waits, so its offer-then-accept in one tick still counts", (t) => {
+test("a bot with the delay on waits as a player does: its own setting, no exception", (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
   const bot = createPlayer("bot", 1, 1, true);
   const alice = createPlayer("alice", 2, 1);
@@ -205,10 +205,10 @@ test("an AI bot never waits, so its offer-then-accept in one tick still counts",
   alice.getTrading().requestTrade(bot);
   offer(bot, LOBSTER, 1);
   bot.getTrading().acceptTrade();
-  assert.equal(state(bot), TradeState.ACCEPTED_TRADE_SCREEN, "the bot's accept is kept");
+  assert.equal(state(bot), TradeState.TRADE_SCREEN, "the bot's accept straight after its own change waits out the delay");
   alice.getTrading().getButtonDelay().stop();
   alice.getTrading().acceptTrade();
-  assert.equal(state(alice), TradeState.TRADE_SCREEN, "the player still waits out the delay");
+  assert.equal(state(alice), TradeState.TRADE_SCREEN, "and so does the player's");
 });
 
 test("the request and the finished trade send live's trade-type lines (rsprox 227/00548.txt:3891, :4488)", (t) => {

@@ -675,7 +675,7 @@ test('Monkey Madness I: stage 0 route reaches completion and grants the reward o
   assert.deepEqual(stays, [N.GARKOR, N.ZOOKNOCK], 'only Garkor and Zooknock stay once it is dead');
   assert.equal(h.variant(p, N.ZOOKNOCK).variant, 'chapter-4-talking-to-zooknock');
   act(h, p, N.ZOOKNOCK, '44E_SM');
-  assert.deepEqual(here(p), [2805, 2786, 0], 'Zooknock teleports the player out of the arena');
+  assert.deepEqual(here(p), [2712, 2777, 0], 'Zooknock teleports the player out of the arena');
   assert.ok(squad.every(npc => npc.removed), 'the arena NPCs are removed with the player gone');
   assert.equal(h.variant(p, N.KING_NARNODE_SHAREEN).variant, 'chapter-4-returning-to-king-narnode');
   h.action(p, N.KING_NARNODE_SHAREEN, 'iKXnuQ');

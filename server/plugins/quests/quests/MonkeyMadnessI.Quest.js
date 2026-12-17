@@ -374,7 +374,11 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   const DENTURE_HOUSE_LANDING = new Location(2770, 2767, 0);
   const TEMPLE_DUNGEON_LANDING = new Location(2807, 9201, 0);
   const TEMPLE_SURFACE_LANDING = new Location(2807, 2784, 0);
-  const ATOLL_SURFACE_LANDING = new Location(2805, 2786, 0);
+  /**
+   * Zooknock's and Bonzara's teleport out of the plantation: the Wiki (Bonzara) puts it in the north-west of the atoll,
+   * in the jungle near snakes and spiders. Ours: no recording has it, so the tile is one amid that jungle's spawns.
+   */
+  const ATOLL_SURFACE_LANDING = new Location(2712, 2777, 0);
   const ZOO_PEN = new Location(2604, 3281, 0);
   const ZOO_OUTSIDE = new Location(2612, 3284, 0);
   /** The watchtower's two ladders at y 2766 climb past the middle plane. */

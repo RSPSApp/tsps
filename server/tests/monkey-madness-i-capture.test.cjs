@@ -223,7 +223,7 @@ test("the quest from the King to the reward", async (t) => {
   lines = await talk(f, 1434);
   assert.ok(lines.some((line) => line.includes("Speak to Zooknock")), lines.join("\n"));
   lines = await talk(f, 1442);
-  assert.deepEqual(tile(f), [2805, 2786, 0], `Zooknock sends the player out: ${lines.join(" | ")}`);
+  assert.deepEqual(tile(f), [2712, 2777, 0], `Zooknock sends the player out: ${lines.join(" | ")}`);
   p.getInventory().deleteNumber(ITEM.seal, 1);
   lines = await talk(f, 8019, [2465, 3494, 0]);
   assert.deepEqual(variables(f).slice(-3), ["main 7", "main 8", "main 9"], lines.join("\n"));

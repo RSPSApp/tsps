@@ -93,6 +93,10 @@ Newest first. Nothing is filed as an issue yet; the fixes are in this branch's P
   Zooknock teleports the player out. Only the demon was spawned, so after the kill the player was
   stuck. Garkor (1434) and Zooknock (1442), the final-battle NPCs, are now summoned with it and play
   the battle and after-battle talks. A login back in the arena summons them again.
+- **fixed** Zooknock's and Bonzara's teleport out of the plantation landed at 2805,2786, on the
+  atoll's east side. The Wiki (Bonzara) puts it in the north-western jungle, near snakes and
+  spiders; it now lands at 2712,2777 among those spawns. No recording has this teleport, so the
+  exact tile is ours.
 - **fixed** The first sigil teleport played "the final battle begins... again!". The shake message
   set the used flag before the transcript's first-time check.
 - **fixed** A player caged in the Ardougne Zoo monkey pen could not leave. The minders walk outside

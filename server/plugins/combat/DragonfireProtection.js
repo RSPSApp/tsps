@@ -21,8 +21,8 @@ const EXPIRY_WARNING_MS = Object.freeze({
 const EXPIRY_MESSAGE_COLOUR = "7f007f";
 
 // Wiki Dragonfire, damage reduction table (chromatic and metallic dragons): a shield or
-// Protect from Magic sets the damage range before the roll, a won Magic accuracy roll caps it
-// at 30, and an antifire potion subtracts 15 from the rolled damage.
+// Protect from Magic sets the damage range before the roll, a Magic accuracy roll the player wins
+// (the dragon's roll misses) caps it at 30, and an antifire potion subtracts 15 from the rolled damage.
 const SHIELD_MAX_HIT = 5;
 const PRAYER_MAX_HIT = 10;
 const RESISTED_MAX_HIT = 30;
@@ -223,9 +223,11 @@ function resolveChromaticDragonfireDamage(attacker, player, options = {}) {
     max = PRAYER_MAX_HIT;
     messages.push(spam(PRAYER_MESSAGE));
   } else {
+    // `accurate` is the dragon's roll: true when its Magic attack roll beats the player's Magic
+    // defence roll. The player resists only when the dragon misses (as Vorkath's breath does).
     accurate = AccuracyFormulasDpsCalc.rollAccuracy(attacker, player, CombatType.MAGIC);
-    max = accurate ? Math.min(RESISTED_MAX_HIT, maxHit) : maxHit;
-    messages.push(game(accurate ? RESIST_MESSAGE : FULL_BURN_MESSAGE));
+    max = accurate ? maxHit : Math.min(RESISTED_MAX_HIT, maxHit);
+    messages.push(game(accurate ? FULL_BURN_MESSAGE : RESIST_MESSAGE));
   }
 
   let damage = Misc.randomInclusive(0, max);

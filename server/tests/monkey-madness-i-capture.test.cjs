@@ -122,6 +122,7 @@ test("the quest from the King to the reward", async (t) => {
   assert.equal(has(f, ITEM.seal), 1);
   assert.deepEqual(plaques(f), ["Monkey Madness: Chapter 1"]);
   assert.deepEqual(variables(f), ["narnode 1", "narnode 2", "main 1", "narnode 3"]);
+  assert.ok(f.messages.some(({ text }) => /^You've started a new quest: .*Monkey Madness I/.test(text)), "the start message with mm_main 1");
 
   p.moveTo(new h.core.Location(2944, 3041, 0));
   h.ticks(f, 2);
@@ -328,4 +329,59 @@ test("Narnode's orders wait for room in the pack", async (t) => {
   f.player.getInventory().deleteNumber(1963, 1);
   await talk(f, 8019);
   assert.deepEqual([h.stage(f), has(f, ITEM.orders)], [3, 1]);
+});
+
+test("the shipyard gate lets the player in and out", async (t) => {
+  const f = h.actor(t, { at: [2943, 3041, 0], stage: 2, done: ["grand_tree", "tree_gnome_village"], attributes: { "monkey-madness-i:shipyard-entered": true } });
+  h.ticks(f, 2);
+  await h.clickObject(f, 2438, [2945, 3041]);
+  h.ticks(f, 8);
+  assert.deepEqual(tile(f), [2945, 3041, 0], "in");
+  for (const from of [2947, 2945]) { // from the yard, and from beside the gate
+    f.player.moveTo(new h.core.Location(from, 3041, 0));
+    h.ticks(f, 2);
+    await h.clickObject(f, 2438, [2945, 3041]);
+    h.ticks(f, 8);
+    assert.deepEqual(tile(f), [2944, 3041, 0], `out from ${from}`);
+  }
+});
+
+test("the minder introduces himself once, then answers from his menu", async (t) => {
+  const f = await onAtoll(t, [2604, 3281, 0], { stage: 8 });
+  let lines = await talk(f, 5235);
+  assert.ok(lines.some((line) => line.includes("Yes, you wouldn't have.")), lines.join("\n"));
+  lines = await talk(f, 5235, null, ["Why have the monkeys been multiplying?"]);
+  assert.ok(!lines.some((line) => line.includes("Hello, sir.")), "no second introduction");
+  assert.ok(lines.some((line) => line.includes("We just don't know.")), `the usual answer in the quest-time menu: ${lines.join(" | ")}`);
+});
+
+test("Muruwoi praises the visitor only after the delivery, and the squad is busy on the atoll", async (t) => {
+  let f = await onAtoll(t, [2802, 2762, 0], { monkey: true, stage: 8 });
+  assert.ok((await talk(f, 5266)).some((line) => line.includes("Good day, visitor.")));
+  f = await onAtoll(t, [2802, 2762, 0], { monkey: true, stage: 8, attributes: { [ATTRIBUTE("monkey-delivered")]: true } });
+  assert.ok((await talk(f, 5266)).some((line) => line.includes("Well done on retrieving the captive")));
+  for (const id of [7166, 7168]) { // in the tunnel; 1440 and 1441 are the final battle's
+    const lines = await talk(f, id);
+    assert.ok(lines.some((line) => /Can't you see I'm busy\?|Can't talk now\.|I'm too busy to talk, sorry\./.test(line)), `${id}: ${lines.join(" | ")} ${f.messages.slice(-2).map(({ text }) => text)}`);
+  }
+});
+
+test("the bamboo ladders say which way the player climbs", async (t) => {
+  const f = await onAtoll(t, [2794, 2772, 0], { monkey: true, stage: 8 });
+  await h.clickObject(f, 4772, [2794, 2773]);
+  h.ticks(f, 6);
+  assert.ok(f.messages.some(({ text }) => text === "You climb up the ladder."), f.messages.map(({ text }) => text).join(" | "));
+});
+
+test("a posted Monkey Archer shoots from its post and never follows", async (t) => {
+  const f = await onAtoll(t, [2757, 2783, 0], { stage: 8 });
+  const archer = h.spawn(f, 5274, [2752, 2782, 0]);
+  h.ticks(f, 12);
+  archer.getCombat().attack(f.player);
+  const seen = new Set();
+  for (let i = 0; i < 30; i++) {
+    h.tick(f);
+    seen.add(`${archer.getLocation().getX()},${archer.getLocation().getY()}`);
+  }
+  assert.deepEqual([...seen], ["2752,2782"]);
 });

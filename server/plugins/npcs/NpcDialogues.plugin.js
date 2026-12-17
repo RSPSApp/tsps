@@ -6,7 +6,8 @@
  * override the choice (onNpcDialogueVariant) and answer the wiki prose conditions
  * (onNpcDialogueCondition). Choice/condition steps emit custom events
  * ("npc-dialogue:choice" / "npc-dialogue:condition") so quests can run their own
- * game logic (set stage, hand in items) without re-authoring the words, and each
+ * game logic (set stage, hand in items) without re-authoring the words (a choice handler may set `steps` to play for
+ * an option the transcript leaves empty), and each
  * speech line emits "npc-dialogue:line" with a mutable `skip` so a quest can drop
  * lines that no longer apply (e.g. handing over an item the player does not have), a
  * mutable `text` to fill in blanks, optional bound scene `actors` for overhead lines, and
@@ -1148,7 +1149,10 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         context.currentMenu = own;
         context.lastChoice = option.text;
         context.branch = { menu: own, option };
-        run([...(option.steps || []), ...(own === menu ? rest : own.rest || []), ...tail], recordOption(option));
+        // `choice.steps`: a handler fills an option the Wiki leaves without lines because another of the page's
+        // variants already has them (the Monkey minder's quest-time menu repeats his two usual questions).
+        const optionSteps = Array.isArray(choice.steps) ? choice.steps : option.steps || [];
+        run([...optionSteps, ...(own === menu ? rest : own.rest || []), ...tail], recordOption(option));
       }];
     });
     // `notice.select`: one of the offered options plays at once, as if chosen, and no menu is drawn (live skips a menu

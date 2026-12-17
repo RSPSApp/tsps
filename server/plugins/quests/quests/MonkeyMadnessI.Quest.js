@@ -109,7 +109,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     Skill,
     TaskManager,
   } = api.core;
-  const { registerQuest, startTranscript } = require("../QuestRuntime");
+  const { loadTranscripts, registerQuest, questStartMessage, startTranscript } = require("../QuestRuntime");
 
   // ==========================================================================
   // Ids and constants
@@ -199,6 +199,12 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     NpcIdentifiers.WAYMOTTIN_2, // 7168
     NpcIdentifiers.WAYMOTTIN_3, // 7169
   ]);
+  const BUNKWICKET_IDS = new Set([
+    NpcIdentifiers.BUNKWICKET, // 1440
+    NpcIdentifiers.BUNKWICKET_2, // 7166
+    NpcIdentifiers.BUNKWICKET_3, // 7167
+  ]);
+  const MURUWOI_IDS = new Set([NpcIdentifiers.MURUWOI]); // 5266
   const GLOUGH_IDS = new Set([
     NpcIdentifiers.GLOUGH, // 1425
     NpcIdentifiers.GLOUGH_2, // 2061
@@ -231,7 +237,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     ...DAERO_IDS, ...WAYDAR_IDS, ...LUMDO_IDS, ...GARKOR_IDS, ...LUMO_IDS,
     ...ZOOKNOCK_IDS, ...KARAM_IDS, ...KRUK_IDS, ...ELDER_GUARD_IDS,
     ...MONKEY_CHILD_IDS, ...MONKEY_MINDER_IDS, ...ZOO_MONKEY_IDS,
-    ...WAYMOTTIN_IDS, ...GLOUGH_IDS, ...BONZARA_IDS,
+    ...WAYMOTTIN_IDS, ...BUNKWICKET_IDS, ...MURUWOI_IDS, ...GLOUGH_IDS, ...BONZARA_IDS,
     CRATE_CHATHEAD_ID, DUNGEON_CHATHEAD_ID, AWOWOGEI_CHATHEAD_ID,
   ]);
 
@@ -457,7 +463,11 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   const MONKEY_CAPTURED_ATTRIBUTE = "quest.monkey_madness_i.monkey-captured";
   // Where the player stood when the Minder's capture started, until the cage is placed after his last line.
   const MINDER_CAGE_FROM_ATTRIBUTE = "quest.monkey_madness_i.minder-cage-from";
+  const MINDER_TALKED_ATTRIBUTE = "quest.monkey_madness_i.minder-talked";
   // The transcript's last Minder line, the cage threat ends with it: the pen placement follows it (no action step exists).
+  const MINDER_PAGE = "Monkey minder";
+  /** The minder's answer in his introduction, which makes the next talk open on the menu. */
+  const MINDER_INTRODUCED_LINE = "Yes, you wouldn't have.";
   const MINDER_LAST_LINE = "I must be imagining things ... monkeys can't talk.";
   const AWOWOGEI_MET_ATTRIBUTE = "quest.monkey_madness_i.awowogei-met";
   const MONKEY_DELIVERED_ATTRIBUTE = "quest.monkey_madness_i.monkey-delivered";
@@ -494,7 +504,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     CHILD_TALKS_ATTRIBUTE, CHILD_UNCLE_ATTRIBUTE, CHILD_WANTED_ATTRIBUTE,
     CHILD_BANANAS_AT_ATTRIBUTE, CHILD_TOY_GIVEN_ATTRIBUTE, CHILD_TOY_LOST_AT_ATTRIBUTE,
     LUMO_TALKS_ATTRIBUTE, MONKEY_CAPTURED_ATTRIBUTE, AWOWOGEI_MET_ATTRIBUTE,
-    MONKEY_DELIVERED_ATTRIBUTE, TRAINING_CLAIMED_ATTRIBUTE,
+    MONKEY_DELIVERED_ATTRIBUTE, TRAINING_CLAIMED_ATTRIBUTE, MINDER_TALKED_ATTRIBUTE,
   ];
 
   /** Players whose first chapter plaque is due: Narnode's last line shows it. */
@@ -910,13 +920,43 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
       && (current.getX() !== from?.getX() || current.getY() !== from?.getY() || current.getZ() !== from?.getZ());
   }
 
-  function selectWaymottinVariant({ npcId, player }) {
-    if (!WAYMOTTIN_IDS.has(npcId)) return null;
-    if (stageOf(player) < STAGE_CHAPTERS) return null;
-    if (flag(player, SIGIL_GIVEN_ATTRIBUTE) && !hasItem(player, SQUAD_SIGIL_ITEM)) {
+  /**
+   * Bunkwicket and Waymottin while the squad is on the atoll: the Wiki's chapter 2 lines ("Can't you see I'm busy?"),
+   * not their pages' post-quest ones. Not in the recording, which never spoke to them.
+   */
+  function selectSquadVariant({ npcId, player }) {
+    const waymottin = WAYMOTTIN_IDS.has(npcId);
+    if (!waymottin && !BUNKWICKET_IDS.has(npcId)) return null;
+    const stage = stageOf(player);
+    if (stage < STAGE_ATOLL || stage >= STAGE_COMPLETE) return null;
+    if (waymottin && stage >= STAGE_CHAPTERS && flag(player, SIGIL_GIVEN_ATTRIBUTE) && !hasItem(player, SQUAD_SIGIL_ITEM)) {
       return "chapter-4-talking-to-waymottin-without-a-sigil";
     }
-    return null;
+    return "chapter-2-talking-to-bunkwicket-or-waymottin";
+  }
+
+  /** Muruwoi praises the visitor only once the captive monkey is delivered (the Wiki's two chapter 3 talks). */
+  /**
+   * A human at the zoo: the Monkey minder page's introduction the first time, its menu after that, and during the
+   * quest the menu with the Wiki's two extra options (chapter 3, "Talking to the monkey minder"). Greegree and cage
+   * talks are the quest's own (talkTo).
+   */
+  function selectMinderVariant({ npcId, player }) {
+    if (!MONKEY_MINDER_IDS.has(npcId) || monkeyForm(player) || flag(player, MONKEY_CAPTURED_ATTRIBUTE)) return null;
+    if (!flag(player, MINDER_TALKED_ATTRIBUTE)) {
+      return { page: MINDER_PAGE, variant: "standard-dialogue-if-the-player-has-not-talked-to-a-monkey-minder-before" };
+    }
+    const stage = stageOf(player);
+    if (stage >= STAGE_CHAPTERS && stage < STAGE_COMPLETE) return { page: MINDER_PAGE, variant: "during-monkey-madness-i" };
+    return { page: MINDER_PAGE, variant: "standard-dialogue-if-the-player-has-talked-with-a-monkey-minder-before" };
+  }
+
+  function selectMuruwoiVariant({ npcId, player }) {
+    if (!MURUWOI_IDS.has(npcId)) return null;
+    if (stageOf(player) !== STAGE_CHAPTERS) return null;
+    return flag(player, MONKEY_DELIVERED_ATTRIBUTE)
+      ? "chapter-3-talking-to-muruwoi-after-bringing-awowogei-a-monkey"
+      : "chapter-3-talking-to-muruwoi";
   }
 
   function selectGloughVariant({ npcId, player }) {
@@ -950,7 +990,9 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
       ?? selectElderGuardVariant(event)
       ?? selectMonkeyChildVariant(event)
       ?? selectZooMonkeyVariant(event)
-      ?? selectWaymottinVariant(event)
+      ?? selectSquadVariant(event)
+      ?? selectMuruwoiVariant(event)
+      ?? selectMinderVariant(event)
       ?? selectGloughVariant(event)
       ?? selectBonzaraVariant(event)
       ?? null
@@ -1367,6 +1409,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   function grantTraining(player, stepId) {
     if (stageOf(player) < STAGE_COMPLETE) return;
     if (flag(player, TRAINING_CLAIMED_ATTRIBUTE)) {
+      // Ours: the Wiki keeps the option on Daero's menu and gives no words for a second claim.
       player.sendMessage("Daero has already trained you.");
       return;
     }
@@ -1397,10 +1440,24 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   // Choice / line handlers
   // ==========================================================================
 
+  /** The steps of the Monkey minder's usual menu option `text`, or null. */
+  function minderAnswer(text) {
+    const menu = loadTranscripts(api)?.[MINDER_PAGE]?.variants?.["standard-dialogue-if-the-player-has-talked-with-a-monkey-minder-before"];
+    const options = menu?.find((step) => step?.type === "choice")?.options ?? [];
+    const steps = options.find((option) => option.text === text)?.steps;
+    return Array.isArray(steps) && steps.length ? steps : null;
+  }
+
   function handleChoice(event) {
     exchanges.choice(event);
     const { player, npcId, option } = event;
     if (!DIALOGUE_NPC_IDS.has(npcId) && npcId !== AWOWOGEI_CHATHEAD_ID) return;
+    if (MONKEY_MINDER_IDS.has(npcId)) {
+      // The quest-time menu repeats his two usual questions without their answers: they are the minder page's own.
+      const usual = minderAnswer(option);
+      if (usual) event.steps = usual;
+      return;
+    }
     if (NARNODE_IDS.has(npcId) && option === "No.") {
       player.setAttribute(DECLINED_ATTRIBUTE, true);
       return;
@@ -1513,6 +1570,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   function handleMinderLine(event) {
     const { player, text } = event;
     const from = player.getAttribute(MINDER_CAGE_FROM_ATTRIBUTE);
+    if (text.startsWith(MINDER_INTRODUCED_LINE)) player.setAttribute(MINDER_TALKED_ATTRIBUTE, true);
     if (text === MINDER_LAST_LINE && from) progress.afterLine(event, () => placeInCage(player, from));
     if (!text.startsWith("Well, don't worry. We'll have you out of there") || !flag(player, MONKEY_CAPTURED_ATTRIBUTE)) return;
     event.pauseTicks = ZOO_RELEASE_TICKS;
@@ -1532,6 +1590,8 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
       return;
     }
     quest.setStage(player, STAGE_STARTED);
+    // With mm_main 0 -> 1 (capture local 1003132, tick 319).
+    player.sendMessage(questStartMessage(player, PAGE));
     starting.add(player);
   }
 

@@ -42,18 +42,29 @@ module.exports = function createCommon(api, { stageOf, atollStage, questComplete
       && player.isRegistered?.() !== false && player.getHitpoints() > 0;
   }
 
-  /** Walks a held player over `tiles` one tick at a time, through the leaf in the way, then `done`. */
+  /**
+   * Walks a held player over `tiles` one tick at a time, through the leaf in the way, then `done`.
+   * Each tile waits for the step to be taken: a click is handled after the tick's movement, so its
+   * first step is only taken on the next tick, and the leaf must stay passable until then.
+   */
   function walkHeld(player, tiles, done) {
     const queue = player.getMovementQueue();
     queue.reset().setBlockMovement(true);
     const clipping = player.hasFlag?.(IGNORE_CLIPPING_FLAG) === true;
     player.setFlag(IGNORE_CLIPPING_FLAG, true);
     let index = 0;
+    let waited = 0;
+    const on = (tile) => tile && player.getLocation().getX() === tile[0] && player.getLocation().getY() === tile[1];
     const step = () => {
+      if (index > 0 && !on(tiles[index - 1]) && waited++ < 2 && player.isRegistered?.() !== false) {
+        TaskManager.submit(new CountdownTask(player, 1, step));
+        return;
+      }
+      waited = 0;
       const tile = tiles[index++];
       const at = player.getLocation();
       if (tile && player.isRegistered?.() !== false) {
-        queue.stepWhileHeld(Math.sign(tile[0] - at.getX()), Math.sign(tile[1] - at.getY()));
+        if (!on(tile)) queue.stepWhileHeld(Math.sign(tile[0] - at.getX()), Math.sign(tile[1] - at.getY()));
         TaskManager.submit(new CountdownTask(player, 1, step));
         return;
       }

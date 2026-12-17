@@ -44,6 +44,13 @@ const LOCK = Object.freeze({ ticks: 3, sound: 2402, failChance: 0.2 });
 const CELL = Object.freeze({ minX: 2770, maxX: 2777, minY: 2792, maxY: 2795 });
 const CELL_TILES = [[2772, 2794], [2776, 2793], [2776, 2794]];
 
+/**
+ * The Monkey Archers on their posts about Marim shoot from where they stand: in the recording they never take a step
+ * (0 walk updates in their 362 updates), so they never follow a human into the houses.
+ */
+const POSTED_ARCHER = 5274;
+const MARIM = Object.freeze({ minX: 2688, maxX: 2815, minY: 2688, maxY: 2815 });
+
 const ARROW_ITEM = 885; // iron_arrow_p
 const KNOCKED_OUT_TEXT = "You have been hit by poisoned arrows and knocked out!";
 const COLLAPSE_ANIMATION = 836;
@@ -188,6 +195,20 @@ module.exports = function createJail(api, common, { scenes, woken }) {
     return true;
   }
   common.everyTick(patrol);
+
+  /** Holds every posted archer on its post; a respawned one is held at the next sweep. */
+  let sweep = 0;
+  common.everyTick(() => {
+    if (sweep++ % 10 !== 0 || common.visitors.size === 0) return true;
+    for (const npc of api.core.World.getNpcs()) {
+      if (npc?.getId?.() !== POSTED_ARCHER || npc.getOwner?.()) continue;
+      const home = npc.getSpawnPosition?.() ?? npc.getLocation();
+      if (home.getZ() !== 0 || home.getX() < MARIM.minX || home.getX() > MARIM.maxX || home.getY() < MARIM.minY || home.getY() > MARIM.maxY) continue;
+      const queue = npc.getMovementQueue();
+      if (!queue.isMovementBlocked?.()) queue.reset().setBlockMovement(true);
+    }
+    return true;
+  });
 
   // ==========================================================================
   // The door

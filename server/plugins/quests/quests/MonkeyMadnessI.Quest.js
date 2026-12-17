@@ -1312,8 +1312,8 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     const { player } = event;
     cutscene(event, "waydar", () => {
       landed();
-      progress.raise(player, "zooknock", 6);
       if (stageOf(player) < STAGE_CHAPTERS) setStage(player, STAGE_CHAPTERS);
+      progress.raise(player, "zooknock", 6);
     });
   }
 

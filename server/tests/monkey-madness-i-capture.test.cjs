@@ -1,0 +1,233 @@
+// Run after `yarn build`: node --test tests/monkey-madness-i-capture.test.cjs
+// Monkey Madness I from the King to the reward against rsprox capture local 1003132: the conversations played
+// with real packets, and what the client is sent for them: the quest's variables in the recorded order, the
+// recorded item boxes, plaques and landing tiles. The player is supplied next to each NPC (walking, combat,
+// the traps and the patrols are not exercised here).
+"use strict";
+const assert = require("node:assert/strict");
+const { after, before, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+
+h.key = "monkey_madness_i";
+const VARBITS = { 121: "narnode", 122: "caranock", 123: "daero", 124: "waydar", 125: "lumdo", 126: "garkor", 127: "zooknock" };
+const VARP_MAIN = 365;
+const PLAQUE_COLOURS = /^Monkey Madness: Chapter/;
+const ITEM = { seal: 4004, orders: 4005, dentures: 4006, bar: 2357, enchanted: 4007, mould: 4020, unstrung: 4022, amulet: 4021,
+  talisman: 4023, greegree: 4031, monkey: 4033, sigil: 4035, corpse: 3183 };
+
+before(() => h.setup([[2465, 3494], [2393, 9892], [2649, 4516], [2893, 2727], [2802, 2707], [2802, 2762], [2802, 9145], [2604, 3281], [2945, 3041], [2955, 3024], [2482, 3485]]));
+after(() => h.teardown());
+
+/** Plays a conversation to its end, waiting through fades and cutscenes. Returns the lines shown. */
+async function play(f, start, picks = [], quiet = 14) {
+  const from = f.said.length;
+  const queue = [...picks];
+  await start();
+  for (let idle = 0, i = 0; i < 700 && idle < quiet; i++) {
+    const line = h.shown(f);
+    if (!line) { idle++; h.tick(f); continue; }
+    idle = 0;
+    if (line.who !== "menu") { await h.continueLine(f); continue; }
+    if (!queue.length) break;
+    await h.choose(f, queue.shift());
+  }
+  return f.said.slice(from).map(({ who, text }) => `${who}: ${text}`);
+}
+
+function beside(f, id, at) {
+  const { Location } = h.core;
+  if (at) f.player.moveTo(new Location(...at));
+  h.ticks(f, 2);
+  const here = f.player.getLocation();
+  return h.spawn(f, id, [here.getX(), here.getY() + 1, here.getZ()]);
+}
+
+/** Talks to the NPC; it is gone afterwards, so the next one has the tile. */
+async function talk(f, id, at, picks, quiet) {
+  const npc = beside(f, id, at);
+  const lines = await play(f, () => h.talk(f, npc), picks, quiet);
+  h.core.World.getNpcs().remove(npc);
+  return lines;
+}
+
+/** The quest's variables as the client was sent them, only where one changed. */
+function variables(f) {
+  const last = {};
+  const changes = [];
+  for (const { name, args: [id, value] } of f.calls) {
+    const key = name === "sendVarbit" ? VARBITS[id] : name === "sendConfig" && id === VARP_MAIN ? "main" : null;
+    if (!key || (last[key] ?? 0) === value) continue;
+    last[key] = value;
+    changes.push(`${key} ${value}`);
+  }
+  return changes;
+}
+
+const tile = (f) => [f.player.getLocation().getX(), f.player.getLocation().getY(), f.player.getLocation().getZ()];
+const has = (f, id) => f.player.getInventory().getAmount(id);
+const give = (f, ...ids) => ids.forEach((id) => f.player.getInventory().adds(id, 1));
+const plaques = (f) => f.calls.filter(({ name, args }) => name === "sendString" && PLAQUE_COLOURS.test(args[0])).map(({ args }) => args[0]);
+
+/** Uses the item on the NPC beside the player. */
+async function useOn(f, itemId, id) {
+  const npc = beside(f, id);
+  const inventory = f.player.getInventory();
+  const lines = await play(f, async () => {
+    await h.dispatch(f, { type: "item_on_npc", targetIndex: npc.getIndex(), itemId, slot: inventory.getSlotForItemId(itemId), widgetId: 149 << 16 });
+    h.ticks(f, 3);
+  });
+  h.core.World.getNpcs().remove(npc);
+  return lines;
+}
+
+async function wear(f, itemId, option) {
+  await h.dispatch(f, { type: "inventory_action", widgetId: 3214, itemId, slot: f.player.getInventory().getSlotForItemId(itemId), option, optionIndex: 2 });
+  h.ticks(f, 3);
+}
+
+/** Awowogei is scenery: his throne is what is talked to. */
+async function awowogei(f) {
+  return play(f, () => h.clickObject(f, 4771, [2802, 2765]));
+}
+
+/** Operates the hangar's panel and slides the pieces back the way they were scrambled. */
+async function solvePanel(f) {
+  const { neighbours, slide, solvedBoard } = require("../plugins/treasuretrails/trails/Puzzle.TreasureTrails");
+  const random = Math.random;
+  Math.random = () => 0;
+  try {
+    h.PM.emitObjectInteraction({ player: f.player, objectId: 4871, clickType: 1, handled: false, location: { x: 2397, y: 9887, z: 0 },
+      object: { getId: () => 4871 }, definition: h.core.ObjectDefinition.forId(4871) });
+  } finally {
+    Math.random = random;
+  }
+  const walk = solvedBoard();
+  const visited = [walk.indexOf(-1)];
+  for (let i = 0; i < 101; i++) {
+    const [at] = neighbours(walk.indexOf(-1));
+    slide(walk, at);
+    visited.push(at);
+  }
+  const buttonId = h.core.CacheDefinitions.getComponentId("trail_slidepuzzle:pieces");
+  for (const slot of visited.slice(0, -1).reverse()) h.PM.emitInterfaceActionClick({ player: f.player, buttonId, action: 0, opId: 1, slot, handled: false });
+  h.ticks(f, 45);
+}
+
+test("the quest from the King to the reward", async (t) => {
+  const f = h.actor(t, { at: [2465, 3494, 0], done: ["grand_tree", "tree_gnome_village"] });
+  const p = f.player;
+
+  let lines = await talk(f, 8019, null, ["Yes."]);
+  assert.ok(lines.some((line) => line.includes("Narnode hands you a copy of the Royal Seal.")), lines.join("\n"));
+  assert.equal(has(f, ITEM.seal), 1);
+  assert.deepEqual(plaques(f), ["Monkey Madness: Chapter 1"]);
+  assert.deepEqual(variables(f), ["narnode 1", "narnode 2", "main 1", "narnode 3"]);
+
+  p.moveTo(new h.core.Location(2944, 3041, 0));
+  h.ticks(f, 2);
+  await play(f, () => h.clickObject(f, 2438, [2945, 3041]));
+  assert.equal(tile(f)[0], 2945, "the worker lets the player into the shipyard");
+  await talk(f, 1460, [2955, 3024, 0]);
+  await talk(f, 8019, [2465, 3494, 0]);
+  assert.equal(has(f, ITEM.orders), 1);
+  assert.deepEqual(variables(f).slice(4), ["main 2", "caranock 1", "caranock 2", "caranock 3", "narnode 4", "narnode 5", "narnode 6", "narnode 7"]);
+
+  lines = await talk(f, 1444, [2482, 3485, 1], ["Leave...", "Who is it?"]);
+  assert.deepEqual(tile(f), [2393, 9892, 0], `blindfolded into the hangar: ${lines.slice(-4).join(" | ")}`);
+  assert.equal(has(f, ITEM.orders), 0);
+  await talk(f, 1444);
+  assert.equal(variables(f).at(-1), "daero 5");
+
+  await solvePanel(f);
+  assert.equal(variables(f).at(-1), "daero 6", "the gliders unfold once the puzzle is solved");
+  assert.deepEqual(tile(f), [2649, 4507, 0]);
+  await talk(f, 1444);
+  assert.equal(variables(f).at(-1), "daero 7");
+  await talk(f, 1446, null, ["Yes"]);
+  assert.deepEqual(tile(f), [2893, 2727, 0], "Waydar crashes on Crash Island");
+  await talk(f, 1453);
+  await talk(f, 1446);
+  lines = await talk(f, 1446, null, ["I cannot convince Lumdo to take us to the island..."]);
+  assert.deepEqual(variables(f).slice(-5), ["lumdo 1", "lumdo 2", "waydar 1", "main 3", "lumdo 3"], lines.join("\n"));
+  assert.deepEqual(plaques(f).at(-1), "Monkey Madness: Chapter 2");
+  await talk(f, 1454);
+  assert.deepEqual(tile(f), [2802, 2707, 0], "Lumdo rows to the atoll");
+
+  p.moveTo(new h.core.Location(2807, 2785, 0));
+  await talk(f, 1434, [2807, 2762, 0], []);
+  assert.deepEqual(variables(f).slice(-2), ["garkor 1", "garkor 2"]);
+  lines = await talk(f, 7170, [2805, 9143, 0], []);
+  assert.deepEqual(variables(f).slice(-5), ["zooknock 1", "zooknock 2", "zooknock 3", "zooknock 4", "zooknock 5"], lines.join("\n"));
+
+  // The amulet's three parts, the gold bar first (#6614).
+  for (const id of [ITEM.bar, ITEM.mould, ITEM.dentures]) {
+    give(f, id);
+    lines = await useOn(f, id, 7170);
+    if (id !== ITEM.mould) assert.equal(has(f, id), 0, `${id} handed over: ${lines.join(" | ")}`);
+  }
+  assert.ok(lines.some((line) => line.includes("the magical monkey dentures")), lines.join("\n"));
+  assert.deepEqual([has(f, ITEM.bar), has(f, ITEM.enchanted), has(f, ITEM.mould)], [0, 1, 1]);
+
+  // The greegree opens chapter 3.
+  give(f, ITEM.talisman, ITEM.corpse);
+  await useOn(f, ITEM.talisman, 7170);
+  lines = await useOn(f, ITEM.corpse, 7170);
+  assert.equal(p.getInventory().getAmount(ITEM.greegree) + p.getInventory().getAmount(4029), 1, lines.join("\n"));
+  assert.deepEqual(variables(f).slice(-2), ["main 4", "zooknock 6"], lines.join("\n"));
+  assert.deepEqual(plaques(f).at(-1), "Monkey Madness: Chapter 3");
+
+  const greegree = [ITEM.greegree, 4029].find((id) => has(f, id));
+  p.moveTo(new h.core.Location(2807, 2762, 0));
+  h.ticks(f, 2);
+  if (greegree !== ITEM.greegree) p.getInventory().deleteNumber(greegree, 1), give(f, ITEM.greegree);
+  give(f, ITEM.amulet);
+  await wear(f, ITEM.greegree, "Hold");
+  await wear(f, ITEM.amulet, "Wear");
+  assert.equal(p.getEquipment().get(h.core.Equipment.WEAPON_SLOT).getId(), ITEM.greegree);
+  lines = await talk(f, 1434, [2807, 2762, 0]);
+  assert.equal(variables(f).at(-1), "garkor 4", lines.join("\n"));
+  lines = await talk(f, 5257, [2720, 2763, 2]);
+  assert.deepEqual(tile(f), [2802, 2762, 0], `Kruk escorts the envoy: ${lines.join(" | ")}`);
+  lines = await awowogei(f);
+  assert.ok(lines.length > 10, `an audience with Awowogei: ${lines.join(" | ")} ${f.messages.slice(-3).map(m=>m.text)}`);
+  lines = await talk(f, 5235, [2606, 3278, 0]);
+  assert.deepEqual(tile(f), [2604, 3281, 0], `the Minder cages the monkey: ${lines.join(" | ")}`);
+  await talk(f, 5279);
+  assert.equal(has(f, ITEM.monkey), 1, "a monkey climbs into the backpack");
+  h.core.EquipPacketListener.unequip(p, h.core.Equipment.WEAPON_SLOT);
+  h.ticks(f, 3);
+  lines = await talk(f, 5235);
+  assert.deepEqual(tile(f), [2612, 3284, 0], `the Minder lets the human out: ${lines.join(" | ")}`);
+  p.setLocation(new h.core.Location(2802, 2762, 0)); // a teleport would scare the monkey away
+  h.ticks(f, 2);
+  await wear(f, ITEM.greegree, "Hold");
+  lines = await awowogei(f);
+  assert.equal(has(f, ITEM.monkey), 0, lines.join("\n"));
+  lines = await talk(f, 1434, [2807, 2762, 0]);
+  assert.deepEqual(variables(f).slice(-2), ["main 5", "garkor 5"], lines.join("\n"));
+  assert.deepEqual(plaques(f).at(-1), "Monkey Madness: Chapter 4");
+  h.core.EquipPacketListener.unequip(p, h.core.Equipment.WEAPON_SLOT);
+  lines = await talk(f, 1434);
+  assert.equal(variables(f).at(-1), "garkor 6", lines.join("\n"));
+  assert.equal(has(f, ITEM.sigil), 1);
+
+  f.said.length = 0;
+  lines = await play(f, () => wear(f, ITEM.sigil, "Wear"), ["Yes"], 70);
+  const demon = [...h.core.World.getNpcs()].find((npc) => npc?.getId?.() === 1443 && npc.getOwner?.() === p);
+  assert.ok(demon, "the Jungle Demon is unleashed");
+  demon.getCombat().addDamage(p, 170);
+  demon.appendDeath();
+  h.ticks(f, 12);
+  assert.equal(variables(f).at(-1), "main 6");
+  lines = await talk(f, 1434);
+  assert.ok(lines.some((line) => line.includes("Speak to Zooknock")), lines.join("\n"));
+  lines = await talk(f, 1442);
+  assert.deepEqual(tile(f), [2805, 2786, 0], `Zooknock sends the player out: ${lines.join(" | ")}`);
+  p.getInventory().deleteNumber(ITEM.seal, 1);
+  lines = await talk(f, 8019, [2465, 3494, 0]);
+  assert.deepEqual(variables(f).slice(-3), ["main 7", "main 8", "main 9"], lines.join("\n"));
+  assert.deepEqual([has(f, 995), has(f, 1601)], [10000, 3]);
+  assert.equal(h.stage(f), 9);
+  lines = await talk(f, 8019);
+  assert.deepEqual([has(f, 995), has(f, 1601)], [10000, 3], `the reward is paid once: ${lines.join(" | ")}`);
+});

@@ -31,8 +31,18 @@ function directEffects(overrides = {}, trace = null) {
   return {
     prayerOn(p, id) { record(p, "prayer-on", { prayerId: id }); h().PrayerHandler.activatePrayerPrayerId(p, id); },
     prayerOff(p, id) { record(p, "prayer-off", { prayerId: id }); h().PrayerHandler.deactivatePrayer(p, id); },
-    itemAction(p, itemId, slot) { record(p, "item", { itemId, slot }); return h().ItemActionPacketListener.handleAction(p, h().Inventory.INTERFACE_ID, itemId, slot, 1); },
-    equip(p, itemId, slot) { record(p, "equip", { itemId, slot }); return h().EquipPacketListener.equip(p, itemId, slot, h().Inventory.INTERFACE_ID); },
+    itemAction(p, itemId, slot) {
+      record(p, "item", { itemId, slot });
+      if (p.getInventory().get(slot)?.getId?.() !== itemId) return false;
+      h().ItemActionPacketListener.handleAction(p, h().Inventory.INTERFACE_ID, itemId, slot, 1);
+      return true; // clicked, as the clicks answer
+    },
+    equip(p, itemId, slot) {
+      record(p, "equip", { itemId, slot });
+      if (p.getInventory().get(slot)?.getId?.() !== itemId) return false;
+      h().EquipPacketListener.equip(p, itemId, slot, h().Inventory.INTERFACE_ID);
+      return true; // clicked, as the clicks answer
+    },
     attack(p, target) { record(p, "attack", { target: effects().describeTarget(target) }); return p.getCombat().attack(target); },
     castOn(p, target, spell) {
       const object = spellObject(spell);
@@ -41,7 +51,7 @@ function directEffects(overrides = {}, trace = null) {
     },
     setAutoRetaliate(p, on) { record(p, "auto-retaliate", { on }); return p.setAutoRetaliate(on); },
     setRunning(p, on) { record(p, "run", { on }); return p.setRunning(on); },
-    specialAttack(p) { record(p, "special", {}); h().CombatSpecial.activate(p); return p.isSpecialActivated?.() === true; },
+    specialAttack(p) { record(p, "special", {}); h().CombatSpecial.activate(p); return true; },
     autocast(p, spell) {
       const object = spell == null ? null : spellObject(spell);
       record(p, "autocast", { spellId: object?.spellId?.() ?? null });

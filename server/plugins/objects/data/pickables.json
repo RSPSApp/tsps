@@ -1,5 +1,5 @@
 {
-  "$comment": "Pickable scenery, by object name: what one pick gives and how the plant depletes. 'deplete' is the chance a pick removes it (or turns it into its 'empty' object), 'respawnTicks' how long until it is back, counted from the tick the pick starts (a number, or [min, max]). 'pickTicks' is how many ticks the item comes after the animation (default 1), 'startSound' plays the pick sound with the animation too. Sources per entry: 'capture' (rsprox), 'wiki', or 'estimated'.",
+  "$comment": "Pickable scenery, by object name: what one pick gives and how the plant depletes. 'deplete' is the chance a pick removes it (or turns it into its 'empty' object), 'respawnTicks' how long until it is back, counted from the tick the pick starts (a number, or [min, max]). 'pickTicks' is how many ticks the item comes after the animation (default 1), 'startSound' plays the pick sound with the animation too. 'seed' replaces the crop with one seed on members worlds at numerator/denominator, never for the ids in 'exclude', and sends its own 'message'. Sources per entry: 'capture' (rsprox), 'wiki', or 'estimated'.",
   "pickables": [
     {
       "name": "Wheat",
@@ -12,30 +12,34 @@
       "name": "Potato",
       "item": 1942, "itemName": "Potato",
       "message": "You pick a potato.",
+      "seed": { "item": 5318, "itemName": "Potato seed", "numerator": 3, "denominator": 103, "message": "You pick a potato seed." },
       "deplete": 1, "respawnTicks": 50,
-      "source": "capture (Lumbridge: back 50 ticks after the pick started); wiki: Potato (scenery), 50 ticks"
+      "source": "capture (Lumbridge: back 50 ticks after the pick started); wiki: Potato (scenery), 50 ticks; drop table 3/103 Potato seed in place of a potato on members worlds (Drop Rate Project estimate); seed line inferred from the recorded cabbage seed line"
     },
     {
       "name": "Onion",
       "item": 1957, "itemName": "Onion",
       "message": "You pick an onion.",
+      "seed": { "item": 5319, "itemName": "Onion seed", "numerator": 3, "denominator": 103, "message": "You pick an onion seed." },
       "deplete": 1, "respawnTicks": 50,
-      "source": "wiki: Onion (scenery), respawn after 50 ticks; message unverified"
+      "source": "wiki: Onion (scenery), respawn after 50 ticks, drop table 3/103 Onion seed in place of an onion on members worlds (Drop Rate Project estimate); message unverified; seed line inferred from the recorded cabbage seed line"
     },
     {
       "name": "Cabbage",
       "item": 1965, "itemName": "Cabbage",
       "message": "You pick a cabbage.",
+      "seed": { "item": 5324, "itemName": "Cabbage seed", "numerator": 3, "denominator": 103, "exclude": [11494], "message": "You pick a cabbage seed." },
       "deplete": 1, "respawnTicks": [40, 80],
-      "source": "wiki: Cabbage (scenery), respawn after 40 to 80 ticks depending on world population; message unverified"
+      "source": "wiki: Cabbage (scenery), respawn after 40 to 80 ticks depending on world population, drop table 3/103 Cabbage seed in place of a cabbage on members worlds (Drop Rate Project estimate); Draynor Manor's special Cabbage (11494) always gives its own cabbage, never a seed (Cabbage (Draynor Manor, scenery)); seed line recorded in rsprox local 1003006 (rev 243, members world 508, tick 982: \"You pick a cabbage seed.\"); crop message unverified"
     },
     {
       "name": "Sweetcorn",
       "item": 5986, "itemName": "Sweetcorn",
       "message": "You pick some sweetcorn.",
+      "seed": { "item": 5320, "itemName": "Sweetcorn seed", "numerator": 3, "denominator": 103, "message": "You pick a sweetcorn seed." },
       "deplete": 1, "respawnTicks": 20,
       "empty": { "51829": 51831, "51830": 51832 },
-      "source": "wiki: Sweetcorn (scenery), turns empty temporarily (its Empty 1/2 versions); respawn time estimated (as wheat); message unverified; the rare sweetcorn seed not modelled"
+      "source": "wiki: Sweetcorn (scenery), turns empty temporarily (its Empty 1/2 versions), drop table 3/103 Sweetcorn seed in place of a sweetcorn (Drop Rate Project estimate); respawn time estimated (as wheat); message unverified; seed line inferred from the recorded cabbage seed line"
     },
     {
       "name": "Flax",

@@ -119,6 +119,17 @@ export abstract class PrivateArea extends Area {
         return false;
     }
 
+    /**
+     * The map regions (`x << 8 | y`) the client draws from a REBUILD_REGION scene whose chunks map to
+     * themselves, or null for the ordinary cache-map scene. An area whose scene is the real map at its
+     * own coordinates can ask for one, so that clients and plugins testing `isInInstancedRegion()` see
+     * an instance. Collision and locs stay those of the real map: only the way the client is told to
+     * build the scene changes.
+     */
+    public identityInstanceRegions(): number[] | null {
+        return null;
+    }
+
     /** Template-map scenery at a tile; ordinary private areas use the regular map instead. */
     public getTemplateObjects(_location: Location): GameObject[] {
         return [];

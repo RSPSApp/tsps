@@ -167,6 +167,8 @@ class BarbarianAssaultMatch {
   beginWave() {
     this.spawnedWave = false;
     this.waveAwarded = false;
+    // The wave each player is on (the reward shop's gamble gates): the one being played.
+    if (!this.ended) for (const player of this.players.keys()) Points.setWave(player, this.wave);
     this.spawnWave();
     this.spawnedWave = true;
   }
@@ -1301,6 +1303,8 @@ class BarbarianAssaultMatch {
         Points.award(player, state.role, award.points);
         received = award.points;
       }
+      // On to the next wave; wave 10 puts the player back on wave 1 (Wiki: Honour points, oldid 15300924).
+      Points.setWave(player, this.wave >= 10 ? 1 : this.wave + 1);
       this.api.emitCustomEvent("barbarian-assault:wave-complete", { player, wave: this.wave, queen: this.wave >= 10 });
       player.sendMessage(`Wave ${this.wave} complete. You receive ${received} Honour Points in the ${data.ROLE_LABEL[state.role]} role.`);
       state.bag = { red: 0, green: 0, blue: 0 };

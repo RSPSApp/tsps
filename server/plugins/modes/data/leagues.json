@@ -190,6 +190,8 @@
       "unlockSpotanim": 2603,
       "shopStock": {
         "_additions": "The Wiki's league trivia (Lumbridge General Store, Horvik's Armour Shop, Slayer Equipment, Trader Stan's Trading Post) and the league page's Accommodations due to region locking. Amounts no capture or table gives are ours: the amount a shop that sells the item on any world has (fishing bait: Gerrant's 1500; black platelegs: Louie's 1; hunters' crossbow: Leon's 2), the Fortis General Store's recorded 10 pestles and 5 box traps, and the Slayer shop's recorded 50 elemental shields.",
+        "_keep": "Wiki Trailblazer_Reloaded_League: 'shops will restock after every transaction', so a league character's buy or sale leaves the stock as it was.",
+        "keep": true,
         "generalStores": { "BOX_TRAP": 5 },
         "additions": {
           "Lumbridge General Store": { "PESTLE_AND_MORTAR": 10 },
@@ -228,6 +230,11 @@
       "startingLevels": { "HERBLORE": 3, "RUNECRAFTING": 5 },
       "passives": {
         "dropRate": { "fromTier": { "1": 2, "4": 5 } },
+        "lootKeysOff": { "fromTier": 0 },
+        "respawn": { "divisor": 3, "rocks": { "Clay rocks": 2, "Copper rocks": 2, "Tin rocks": 2, "Iron rocks": 2, "Coal rocks": 11, "Silver rocks": 19, "Gold rocks": 19, "Mithril rocks": 19 }, "trees": { "normal tree": 19, "oak": 2, "willow": 2 } },
+        "minigameXpOff": { "fromTier": 0, "minigames": ["soul-wars", "pest-control"], "message": "Buying XP from Soul wars & Pest Control has been disabled this league." },
+        "synapseInstant": { "fromTier": 0 },
+        "zulrahUncapped": { "fromTier": 0 },
         "runEnergy": { "fromTier": 1 },
         "scrollBoxes": { "fromTier": 1 },
         "farmingTicks": { "fromTier": 1, "multiplier": 5 },
@@ -279,6 +286,10 @@
       "_passives": "The tier structs' passive text in the rev 241 cache (struct 6436's tier enum, param 1020), as the relic interface shows it: tier 1 boosted drops x2, farming ticks every minute, minigame points x4, no run energy drain, clue scrolls as scroll boxes with saved step progress; tier 3 combat skills (Hitpoints and Prayer included) x1.5, Bigger and Badder free, Slayer task points x5 from the first task, superiors 1/50; tier 4 drops x5, minigame points x8. docs/leagues.md (Tier passives) lists the two left out.",
       "passives": {
         "dropRate": { "fromTier": { "1": 2, "4": 5 } },
+        "lootKeysOff": { "fromTier": 0 },
+        "respawn": { "divisor": 3, "rocks": { "Clay rocks": 2, "Copper rocks": 2, "Tin rocks": 2, "Iron rocks": 2, "Coal rocks": 11, "Silver rocks": 19, "Gold rocks": 19, "Mithril rocks": 19 }, "trees": { "normal tree": 19, "oak": 2, "willow": 2 } },
+        "zulrahUncapped": { "fromTier": 0 },
+        "wildernessBossesOpen": { "fromTier": 0 },
         "runEnergy": { "fromTier": 1 },
         "scrollBoxes": { "fromTier": 1 },
         "farmingTicks": { "fromTier": 1, "multiplier": 5 },

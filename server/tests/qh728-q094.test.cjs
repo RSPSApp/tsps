@@ -114,6 +114,7 @@ function harness() {
   const itemOnItem = [], itemOnNpc = [], itemOnObject = [];
   const objectInteraction = [], npcDeath = [], custom = {};
   const spawned = [], ground = [], transcripts = [], transcriptCalls = [];
+  const groundPickup = [], itemActions = [];
   const coreApi = Object.create(core);
   Object.defineProperty(coreApi, 'Boundary', { value: class Boundary {
     constructor(...values) { this.values = values; }
@@ -145,6 +146,8 @@ function harness() {
     onObjectInteraction: (...args) => objectInteraction.push(args),
     onNpcInteraction: (...args) => npcInteraction.push(args),
     onNpcDeath: handler => npcDeath.push(handler),
+    onGroundItemPickup: handler => groundPickup.push(handler),
+    onItemAction: (name, actions) => itemActions.push([name, actions]),
     onPlayerLogin: noop,
     onPlayerLogout: noop,
     onCustomEvent: (key, handler) => (custom[key] ??= []).push(handler),
@@ -185,7 +188,7 @@ function harness() {
   const quest = runtime.getRegisteredQuests().findLast(entry => entry.key === 'recipe_for_disaster');
   return { api, core: coreApi, quest, events, variants, conditions, npcInteraction,
     itemOnItem, itemOnNpc, itemOnObject, objectInteraction, npcDeath, custom, spawned, ground,
-    transcripts, transcriptCalls, realStartTranscript: originalStartTranscript,
+    groundPickup, itemActions, transcripts, transcriptCalls, realStartTranscript: originalStartTranscript,
     restoreTranscripts: () => {
       runtime.startTranscript = originalStartTranscript;
       for (const [, , , floorItem] of ground) {
@@ -294,6 +297,15 @@ function withHarnessConditions(h, fn) {
   }
 }
 
+/** Inspecting a frozen guest: Aris's rescue conversation for that guest. */
+function arisInspect(h, page, variant) {
+  return (event) => {
+    runtime.startTranscript(h.api, event.player, event.npcId, page, variant);
+    event.handled = true;
+    return true;
+  };
+}
+
 function runRegisteredTranscript(h, player, npcId, handler, choice = 'Ask about helping the Lumbridge Guide.') {
   const choices = Array.isArray(choice) ? choice : [choice];
   const texts = [];
@@ -346,7 +358,15 @@ test('fresh stage 0 starts, makes the dirty blast and opens the banquet', () => 
 
     custom(h, 'npc-dialogue:hook').forEach(handler => handler({ player: p, npcId: core.NpcIdentifiers.COOK,
       hook: 'quest:recipe-for-disaster:start' }));
+    assert.equal(h.quest.getStage(p), 0, '"Yes." alone does not start it yet');
+    const coinsLine = { player: p, npcId: core.NpcIdentifiers.COOK,
+      text: 'I have given you 100 coins to cover any expenses you may incur, feel free to keep the change.' };
+    custom(h, 'npc-dialogue:line').forEach(handler => handler(coinsLine));
+    assert.equal(h.quest.getStage(p), 0, 'nothing until the 100-coins line shows');
+    coinsLine.before();
     assert.equal(h.quest.getStage(p), 1);
+    assert.match(p.messages.at(-1) ?? '', /^You've started a new quest: <col=[0-9a-f]+>Recipe for Disaster<\/col>$/,
+      'the start message (RFD-Start capture tick 218)');
     assert.equal(p.items.get(core.ItemIdentifiers.COINS), 100);
 
     p.items.set(core.ItemIdentifiers.FRUIT_BLAST, 1);
@@ -395,10 +415,8 @@ test('Mountain Dwarf QH milestones follow canonical accepted dialogue and replay
     sync({ player: p });
     assertLatestVarbit(p, 1892, 0);
 
-    const aris = h.npcInteraction.find(([target]) => typeof target === 'function'
-      && target.name === 'handleArisInteraction')?.[0];
-    assert.ok(aris);
-    const arisLines = runRegisteredTranscript(h, p, core.NpcIdentifiers.ARIS_3, aris, 'Free the Mountain Dwarf');
+    const aris = arisInspect(h, 'Recipe for Disaster/Freeing the Mountain Dwarf', 'starting-out-inspecting-the-dwarf');
+    const arisLines = runRegisteredTranscript(h, p, core.NpcIdentifiers.ARIS_3, aris, 'none');
     assert.ok(arisLines.some(text => text.includes('His fondness for rock cakes could prove key in')),
       JSON.stringify(arisLines));
     assertLatestVarbit(p, 1892, 10);
@@ -419,10 +437,17 @@ test('Mountain Dwarf QH milestones follow canonical accepted dialogue and replay
     assert.equal(p.items.get(core.ItemIdentifiers.COINS), 50);
     h.api.emitCustomEvent('npc-dialogue:line', { player: p, npcId: core.NpcIdentifiers.EMILY,
       text: 'Mmmmm... the secret is in the gold. Drop a gold coin into asgarnian ale and you\'ll get this weird golden ale that the dwarves seem to love, I think they\'re genetically attracted to gold.' });
-    assertLatestVarbit(p, 1892, 20);
+    // RFD-MountainDwarf tick 464: the barmaid's secret is hundred_dwarf_beer alone; the stage waits for Rohak.
+    assertLatestVarbit(p, 1892, 10);
     assertLatestVarbit(p, 1891, 1);
+    assertLatestVarbit(p, 1890, 0);
+    h.api.emitCustomEvent('npc-dialogue:line', { player: p, npcId: 6254,
+      text: 'You\'re delusional. Never would old Rohak give away his special recipe, not for all the golden nectar from the Rising Sun!' });
+    // Tick 839: stage 20 and Rohak's name (multi_dad 1) with his first refusal.
+    assertLatestVarbit(p, 1892, 20);
+    assertLatestVarbit(p, 1890, 1);
 
-    p.setAttribute('recipe-for-disaster:dwarf-state', 16 | 4);
+    p.setAttribute('recipe-for-disaster:dwarf-state', 16 | 0x100 | 4);
     const rohakEvent = { player: p, npcId: core.NpcIdentifiers.ROHAK, clickType: 1,
       definition: { getActions: () => ['Talk-to'] }, handled: false };
     // Selecting Rohak's conversation alone cannot advance the helper before its canonical price line.
@@ -439,16 +464,216 @@ test('Mountain Dwarf QH milestones follow canonical accepted dialogue and replay
     assertLatestVarbit(p, 1892, 40);
 
     const action = custom(h, 'npc-dialogue:action').find(handler => handler.name === 'handleAction');
-    action({ player: p, npcId: core.NpcIdentifiers.ROHAK, stepId: 'wpCexm', handled: false });
+    assertLatestVarbit(p, 1890, 2, 'the paid fee puts Rohak back at his table (tick 1089)');
+    const wpCexm = { player: p, npcId: core.NpcIdentifiers.ROHAK, stepId: 'wpCexm', handled: false,
+      pages: [{ page: 'Recipe for Disaster/Freeing the Mountain Dwarf' }] };
+    action(wpCexm);
     assertLatestVarbit(p, 1892, 50);
+    // Tick 1129: the hot cake is put on Rohak's table, with a game message and a statement box.
+    assert.ok(h.ground.some(([, item, position]) => item.getId() === core.ItemIdentifiers.DWARVEN_ROCK_CAKE
+      && position.getX() === 2867 && position.getY() === 9875), 'hot cake on the table');
+    assert.equal(p.items.get(core.ItemIdentifiers.DWARVEN_ROCK_CAKE) ?? 0, 0, 'not into the pack');
+    assert.ok(p.messages.includes('Rohak places the cake on the table.'));
+    assert.equal(wpCexm.box?.statement, true);
     p.items.set(core.ItemIdentifiers.DWARVEN_ROCK_CAKE_2, 1);
     const handIn = h.itemOnNpc.find(handler => handler.name === 'rescueByItem');
     handIn({ player: p, npcId: core.NpcIdentifiers.MOUNTAIN_DWARF,
       itemId: core.ItemIdentifiers.DWARVEN_ROCK_CAKE_2, handled: false });
     assertLatestVarbit(p, 1892, 60);
+    assertLatestVarbit(p, 1858, 0, '100dwarfvisible clears with the rescue');
+    assertLatestVarbit(p, 1852, 0, 'the tally waits for the scroll to close');
+    // Tick 1301: the subquest's own scroll, and Aris's line only once it closes, with the count filled in.
+    assert.ok(p.log.some(([method, text]) => method === 'sendString' && text === 'You have freed the Mountain Dwarf!'));
+    assert.ok(!p.messages.includes('You have freed the Mountain Dwarf.'));
+    const finishes = () => h.transcriptCalls.filter(args => args[4] === 'finishing-up-freeing-the-dwarf');
+    const before = finishes().length;
+    custom(h, 'interface:closed').forEach(handler => handler({ player: p, interfaceId: 153 }));
+    assert.equal(finishes().length, before + 1);
+    assertLatestVarbit(p, 1852, 1, 'tick 1309: the tally counts the dwarf');
+    const finish = finishes().at(-1);
+    assert.match(JSON.stringify(finish[5]?.([{ npc: 'You only have [number] council members left to protect!' }])), /You only have 7 council/);
     sync({ player: p });
     assertLatestVarbit(p, 1892, 60);
+    assertLatestVarbit(p, 1890, 2);
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
+test('Mountain Dwarf items follow RFD-MountainDwarf: golden ale, the ales, the table cake and Rohak after', () => {
+  const h = harness();
+  try {
+    const p = dialoguePlayer();
+    h.quest.setStage(p, 4);
+    // Ticks 530-537: a coin into Asgarnian ale, its message and sound.
+    p.items.set(core.ItemIdentifiers.COINS, 10);
+    p.items.set(core.ItemIdentifiers.ASGARNIAN_ALE, 1);
+    const coinOnAle = { player: p, usedItemId: core.ItemIdentifiers.COINS, usedItemSlot: 0,
+      usedWithItemId: core.ItemIdentifiers.ASGARNIAN_ALE, usedWithItemSlot: 1, handled: false };
+    h.itemOnItem.find(handler => handler.name === 'handleDwarfItems')(coinOnAle);
+    assert.equal(coinOnAle.handled, true);
+    assert.equal(p.items.get(core.ItemIdentifiers.COINS), 9);
+    assert.equal(p.items.get(core.ItemIdentifiers.ASGOLDIAN_ALE), 1);
+    assert.ok(p.messages.includes('You drop the coin into the ale and watch it dissolve.'));
+    assert.ok(p.log.some(([method, id]) => method === 'sendSound' && id === 1015));
+    // Tick 632: Drink refuses.
+    const drink = h.itemActions.find(([name]) => name === 'Asgoldian ale')?.[1]?.Drink;
+    drink({ player: p });
+    assert.ok(p.messages.includes("I don't think I'd like gold in beer thanks. Leave it for the dwarves."));
+
+    // Ticks 976-1018: an ale box for the first, a drunk message for the second and third.
+    p.setAttribute('recipe-for-disaster:dwarf-state', 0x100);
+    p.items.set(core.ItemIdentifiers.ASGOLDIAN_ALE, 4);
+    const action = custom(h, 'npc-dialogue:action').find(handler => handler.name === 'handleAction');
+    const pages = [{ page: 'Recipe for Disaster/Freeing the Mountain Dwarf' }];
+    const first = { player: p, npcId: 6254, stepId: 'dqFo5Y', kind: 'message', handled: false, pages };
+    action(first);
+    assert.deepEqual(first.box?.items, [core.ItemIdentifiers.ASGOLDIAN_ALE]);
+    assertLatestVarbit(p, 1893, 1);
+    const aleLine = custom(h, 'npc-dialogue:line').find(handler => handler.name === 'handleDwarfAleLine');
+    const playing = { page: 'Recipe for Disaster/Freeing the Mountain Dwarf' };
+    for (let n = 2; n <= 4; n++) aleLine({ player: p, npcId: 6254, text: "Don't mind if I do!", playing });
     assertLatestVarbit(p, 1893, 4);
+    assert.equal(p.items.get(core.ItemIdentifiers.ASGOLDIAN_ALE), 0);
+    assertLatestVarbit(p, 1890, 1, 'still sober Rohak until the beers box closes');
+    const beers = { player: p, npcId: 6254, stepId: 'mP-U6j', kind: 'message', handled: false, pages };
+    action(beers);
+    assert.equal(beers.box?.statement, true);
+    beers.after();
+    assertLatestVarbit(p, 1890, 2, 'drunk Rohak at his table (tick 1015)');
+
+    // rsprox 3250 ticks 7266-7278: the reach (827, sound 1014) on the pickup tick, the cake taken a tick later. Bare
+    // hands then juggle it for 11 ticks, held in place, and are burnt for 2 above 3 Hitpoints; it drops on the tile
+    // they juggled on.
+    const take = h.groundPickup.find(handler => handler.name === 'takeDwarfCake');
+    const tableCake = () => h.core.ItemOnGroundManager.registerLocation(p, new core.Item(core.ItemIdentifiers.DWARVEN_ROCK_CAKE, 1),
+      new core.Location(2867, 9875, 0), null, { goesGlobal: false, despawnDelay: 50 });
+    const pickup = (groundItem) => ({ player: p, groundItem, groundItemId: core.ItemIdentifiers.DWARVEN_ROCK_CAKE,
+      location: { x: 2867, y: 9875, z: 0 }, handled: false });
+    const hits = [], stalls = [], delays = [], anims = [];
+    p.getCombat = () => ({
+      getHitQueue: () => ({ addPendingDamage: (list) => hits.push(...list) }),
+      holdFullStall: (holds) => stalls.push(['hold', holds]),
+      releaseFullStall: () => stalls.push(['release']),
+    });
+    p.delayFor = (ticks) => delays.push(ticks);
+    p.performAnimation = (animation) => anims.push(animation.getId?.() ?? animation.id ?? animation);
+    p.getHitpointsAfterPendingDamage = () => 10;
+    p.setLocation(2866, 9875);
+    const juggled = tableCake();
+    const bare = pickup(juggled);
+    take(bare);
+    assert.equal(bare.handled, true);
+    assert.deepEqual(anims, [827], 'human_pickupfloor on the pickup tick');
+    assert.ok(p.log.some(([method, id]) => method === 'sendSound' && id === 1014));
+    assert.equal(juggled.isPendingRemoval(), false, 'still on the table on the pickup tick');
+    assert.deepEqual([stalls, delays], [[['hold', true]], [12]], 'held for the reach and the juggle');
+    take(pickup(juggled));
+    assert.deepEqual(anims, [827], 'a second click while it is taken does nothing');
+    core.TaskManager.process();
+    assert.equal(juggled.isPendingRemoval(), true, 'off the table a tick later');
+    assert.deepEqual(anims, [827, 3399]);
+    assert.ok(p.log.some(([method, id]) => method === 'sendSound' && id === 1016));
+    assert.ok(!p.messages.some(text => text.startsWith('Ow! Ow!')));
+    p.setLocation(2858, 9870); // wherever the player is put, the cake falls where it was juggled
+    const manager = h.core.ItemOnGroundManager, register = manager.registerLocation;
+    const drops = [];
+    manager.registerLocation = (...args) => { const made = register.apply(manager, args); drops.push([args, made]); return made; };
+    try {
+      for (let tick = 0; tick < 11; tick++) core.TaskManager.process();
+    } finally {
+      manager.registerLocation = register;
+    }
+    assert.equal(drops.length, 1);
+    const [[, dropItem, dropAt, , dropOptions], dropped] = drops[0];
+    assert.deepEqual([dropItem.getId(), dropAt.getX(), dropAt.getY(), dropOptions.despawnDelay],
+      [core.ItemIdentifiers.DWARVEN_ROCK_CAKE, 2866, 9875, 50], 'dropped on the juggling tile');
+    manager.deregister(dropped);
+    assert.deepEqual(stalls.at(-1), ['release']);
+    assert.ok(p.messages.includes("Ow! Ow! That's hot!<br>You burn your hands on the hot rock cake then drop it."));
+    assert.equal(hits.length, 1);
+    assert.ok(p.log.some(([method, id, , delay]) => method === 'sendSound' && id === 521 && delay === 20));
+    assert.equal(p.items.get(core.ItemIdentifiers.DWARVEN_ROCK_CAKE) ?? 0, 0);
+
+    // rsprox 3250 ticks 7285-7286: other gloves take the dropped cake from the floor a tick after the reach, hot,
+    // with a sizzle and no hold.
+    p.equipment.set(core.Equipment.HANDS_SLOT, core.ItemIdentifiers.LEATHER_GLOVES);
+    stalls.length = 0;
+    const sizzled = { ...pickup(tableCake()), location: { x: 2866, y: 9875, z: 0 } };
+    take(sizzled);
+    assert.equal(sizzled.handled, true);
+    assert.equal(p.items.get(core.ItemIdentifiers.DWARVEN_ROCK_CAKE) ?? 0, 0);
+    core.TaskManager.process();
+    assert.equal(p.items.get(core.ItemIdentifiers.DWARVEN_ROCK_CAKE), 1);
+    assert.ok(p.messages.includes('Your gloves sizzle with the heat from the hot rock cake.'));
+    assert.deepEqual(stalls, []);
+    p.items.delete(core.ItemIdentifiers.DWARVEN_ROCK_CAKE);
+
+    // Gloves and space are asked again when the cake is taken: a pack filled or gloves taken off in the pickup tick
+    // leave it on the table, to be taken again.
+    const floor = tableCake();
+    p.equipment.set(core.Equipment.HANDS_SLOT, core.ItemIdentifiers.ICE_GLOVES);
+    const messagesBefore = p.messages.length;
+    take(pickup(floor));
+    p.setFull(true);
+    core.TaskManager.process();
+    p.setFull(false);
+    take(pickup(floor));
+    p.equipment.delete(core.Equipment.HANDS_SLOT);
+    core.TaskManager.process();
+    assert.equal(floor.isPendingRemoval(), false, 'still on the table');
+    assert.equal(p.items.get(core.ItemIdentifiers.DWARVEN_ROCK_CAKE_2) ?? 0, 0);
+    assert.equal(p.messages.length, messagesBefore);
+
+    // Ticks 1152-1153: ice gloves cool the table cake as it is taken.
+    p.equipment.set(core.Equipment.HANDS_SLOT, core.ItemIdentifiers.ICE_GLOVES);
+    const gloved = pickup(floor);
+    take(gloved);
+    core.TaskManager.process();
+    assert.equal(gloved.handled, true);
+    assert.equal(p.items.get(core.ItemIdentifiers.DWARVEN_ROCK_CAKE_2), 1);
+    assert.ok(p.messages.includes('Your ice gloves cool the hot rock cake as you pick it up.'));
+    assert.equal(floor.isPendingRemoval(), true, 'taken off the table');
+
+    // Ticks 1531-1582: Rohak's own talk once the dwarf is freed, and a bought cake.
+    p.setAttribute('recipe-for-disaster:rescues', 1);
+    const rohak = h.npcInteraction.find(([target]) => typeof target === 'function'
+      && target.name === 'handleRohakAfterRescue')?.[0];
+    const before = h.transcriptCalls.length;
+    const talk = { player: p, npcId: 6255, clickType: 1, definition: { getActions: () => ['Talk-to'] }, handled: false };
+    assert.equal(rohak(talk), true);
+    assert.deepEqual(h.transcriptCalls.slice(before).map(args => args.slice(3, 5)),
+      [['Rohak', 'after-the-recipe-for-disaster-subquest']]);
+    p.items.set(core.ItemIdentifiers.COINS, 150);
+    const rohakPages = [{ page: 'Rohak' }];
+    action({ player: p, npcId: 6255, stepId: 'XpQQHh', handled: false, pages: rohakPages });
+    assert.equal(p.items.get(core.ItemIdentifiers.COINS), 50);
+    const box = { player: p, npcId: 6255, stepId: 'WKEEcw', kind: 'message', handled: false, pages: rohakPages };
+    action(box);
+    assert.deepEqual(box.box?.items, [core.ItemIdentifiers.DWARVEN_ROCK_CAKE, 1001]);
+
+    // Found in play: the barmaids' 3-coin ale menu, and Rohak's lost-cake check as the talk reports him (4812).
+    const answer = h.conditions.find(handler => handler.name === 'answerCondition');
+    p.items.set(core.ItemIdentifiers.COINS, 3);
+    assert.equal(answer({ player: p, npcId: core.NpcIdentifiers.KAYLEE, stepId: 'xXhGTs', text: 'If the player has 3 or more coins:', pages }), true);
+    assert.equal(answer({ player: p, npcId: core.NpcIdentifiers.KAYLEE, stepId: 'RQ9XtY', text: 'If the player does not have 3 or more coins:', pages }), false);
+    p.items.delete(core.ItemIdentifiers.DWARVEN_ROCK_CAKE);
+    p.items.delete(core.ItemIdentifiers.DWARVEN_ROCK_CAKE_2);
+    assert.equal(answer({ player: p, npcId: core.NpcIdentifiers.ROHAK_2, stepId: 'NYvt8V', text: 'If the player still has the rock cake', pages }), false);
+    assert.equal(answer({ player: p, npcId: core.NpcIdentifiers.ROHAK_2, stepId: 'Gznnkq', text: 'If the player has lost the rock cake', pages }), true);
+
+    // The remake's "same as above" (GHjqha) plays the first bake's end: the cake on the table and Rohak's line.
+    p.setAttribute('recipe-for-disaster:rescues', 0);
+    p.setAttribute('recipe-for-disaster:dwarf-state', 0x100 | 0x200 | 0x400 | 0x800);
+    const dwarfTalk = h.npcInteraction.find(([target, options]) => target === 'Rohak' && options?.['Talk-to']?.name === 'handleDwarfNpc')?.[1]['Talk-to'];
+    const remakeFrom = h.transcriptCalls.length;
+    dwarfTalk({ player: p, npcId: core.NpcIdentifiers.ROHAK_2, clickType: 1, definition: { getActions: () => ['Talk-to'], getName: () => 'Rohak' }, handled: false });
+    const [, , , , remakeVariant, remakeSelect] = h.transcriptCalls[remakeFrom];
+    assert.equal(remakeVariant, 'getting-the-recipe-talking-to-rohak-after-he-has-made-the-rock-cake');
+    const remakeSteps = remakeSelect(importedVariant(h, 'Recipe for Disaster/Freeing the Mountain Dwarf', remakeVariant));
+    const flat = JSON.stringify(remakeSteps);
+    assert.ok(!flat.includes('"GHjqha"'));
+    assert.ok(flat.indexOf('"ALTCu0"') < flat.indexOf('"wpCexm"'));
   } finally {
     h.restoreTranscripts();
   }
@@ -465,9 +690,8 @@ test('Goblin rescue QH milestones follow canonical dialogue and action boundarie
     sync({ player: p });
     assertLatestVarbit(p, 1867, 0);
 
-    const aris = h.npcInteraction.find(([target]) => typeof target === 'function'
-      && target.name === 'handleArisInteraction')?.[0];
-    runRegisteredTranscript(h, p, core.NpcIdentifiers.ARIS_3, aris, 'Free the goblin generals');
+    const aris = arisInspect(h, 'Recipe for Disaster/Freeing the Goblin generals', 'starting-out-inspecting-the-goblin-generals');
+    runRegisteredTranscript(h, p, core.NpcIdentifiers.ARIS_3, aris, 'none');
     assertLatestVarbit(p, 1867, 5);
 
     const goblinCook = h.npcInteraction.find(([name, actions]) => name === 'Goblin Cook'
@@ -517,20 +741,23 @@ test('Evil Dave QH milestones follow his canonical conversation and stew result'
     sync({ player: p });
     assertLatestVarbit(p, 1878, 0);
 
-    const aris = h.npcInteraction.find(([target]) => typeof target === 'function'
-      && target.name === 'handleArisInteraction')?.[0];
-    runRegisteredTranscript(h, p, core.NpcIdentifiers.ARIS_3, aris, 'Free Evil Dave');
+    const aris = arisInspect(h, 'Recipe for Disaster/Freeing Evil Dave', 'starting-out-inspecting-evil-dave');
+    runRegisteredTranscript(h, p, core.NpcIdentifiers.ARIS_3, aris, 'none');
     assertLatestVarbit(p, 1878, 1);
 
     const daveTalk = h.npcInteraction.find(([target]) => typeof target === 'function'
       && target.name === 'handleDaveTalk')?.[0];
     assert.ok(daveTalk);
-    runRegisteredTranscript(h, p, core.NpcIdentifiers.EVIL_DAVE_3, daveTalk, 'See you later.');
+    // Live's first menu has no See you later. (RFD-EvilDave capture tick 790); Nice basement! leads to it.
+    runRegisteredTranscript(h, p, core.NpcIdentifiers.EVIL_DAVE_3, daveTalk, ['See you later.', 'Nice basement!']);
     assertLatestVarbit(p, 1878, 1, 'closing the conversation before disclosure leaves the stage unchanged');
-    custom(h, 'npc-dialogue:line').find(handler => handler.name === 'handleDaveMilestoneLine')({
+    const disclosure = {
       player: p, npcId: core.NpcIdentifiers.EVIL_DAVE_3,
       text: 'Well it tasted like the stews my mum makes. She puts these spices in them. But it was like she\'d got the amounts totally right this time.',
-    });
+    };
+    custom(h, 'npc-dialogue:line').find(handler => handler.name === 'handleDaveMilestoneLine')(disclosure);
+    assertLatestVarbit(p, 1878, 1, 'the stage moves as the player continues past the line (capture tick 840), not as it shows');
+    disclosure.after();
     assertLatestVarbit(p, 1878, 2, 'only reaching the canonical recipe disclosure advances Dave');
     const recipe = p.getAttribute('recipe-for-disaster:evil-dave-recipe');
     assert.ok(recipe && ['red', 'yellow', 'brown', 'orange'].every(color => recipe[color] >= 1 && recipe[color] <= 3));
@@ -545,9 +772,14 @@ test('Evil Dave QH milestones follow his canonical conversation and stew result'
     p.items.set(core.ItemIdentifiers.SPICY_STEW, 1);
     const taste = h.itemOnNpc.find(handler => handler.name === 'handleDaveStewTaste');
     assert.ok(taste);
-    taste({ player: p, npcId: core.NpcIdentifiers.EVIL_DAVE_3,
-      itemId: core.ItemIdentifiers.SPICY_STEW, handled: false });
-    assertLatestVarbit(p, 1878, 4, 'a matching stew advances only after its imported taste dialogue starts');
+    const tasted = runRegisteredTranscript(h, p, core.NpcIdentifiers.EVIL_DAVE_3, event => {
+      taste({ player: p, npcId: core.NpcIdentifiers.EVIL_DAVE_3, itemId: core.ItemIdentifiers.SPICY_STEW, slot: 0, handled: false });
+      event.handled = true;
+      return true;
+    }, []);
+    assert.ok(tasted.includes('Now I just have to go back in time and give it to your earlier self!'));
+    assertLatestVarbit(p, 1878, 4, 'a matching stew advances past the player\'s time-travel line (capture tick 3246)');
+    assert.equal(p.items.get(core.ItemIdentifiers.SPICY_STEW), 1, 'Dave does not eat the right stew');
     for (const [color, current, target] of [['red',1879,1883],['yellow',1880,1884],['brown',1881,1885],['orange',1882,1886]]) {
       assertLatestVarbit(p, current, recipe[color]);
       assertLatestVarbit(p, target, recipe[color]);
@@ -1399,6 +1631,96 @@ test('Rantz ownership: OSF stages win, including after Skrach starts, and RFD re
       ['Recipe for Disaster/Freeing Skrach Uglogwee', 'ranting-with-rantz-talking-to-rantz']);
   } finally {
     hooks.cleanup();
+    h.restoreTranscripts();
+  }
+});
+
+test('Inspecting Pirate Pete and King Awowogei sets their first stage as the live inspect does', () => {
+  const h = harness();
+  const p = dialoguePlayer();
+  try {
+    h.quest.setStage(p, 4);
+    const sync = custom(h, 'player:bootstrap-complete').find(handler => handler.name === 'syncQuestState'
+      && handler.toString().includes('syncRescueQuestVarbits'));
+    sync({ player: p });
+    assertLatestVarbit(p, 1895, 0);
+    assertLatestVarbit(p, 1914, 0);
+    // RFD-Start capture: 1895 0 -> 10 and 1914 0 -> 5 as each inspect conversation ends.
+    runImportedVariant(h, p, core.NpcIdentifiers.ARIS_3,
+      'Recipe for Disaster/Freeing Pirate Pete', 'starting-out-inspecting-pirate-pete');
+    assertLatestVarbit(p, 1895, 10);
+    runImportedVariant(h, p, core.NpcIdentifiers.ARIS_3,
+      'Recipe for Disaster/Freeing King Awowogei', 'starting-out-inspecting-king-awowogei');
+    assertLatestVarbit(p, 1914, 5);
+    sync({ player: p });
+    assertLatestVarbit(p, 1895, 10, 'the inspect stages persist across login replay');
+    assertLatestVarbit(p, 1914, 5);
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
+test('the Cook\'s time-bubble talk plays once and sets hundred_timebubble_exposition', () => {
+  const h = harness();
+  const p = dialoguePlayer();
+  try {
+    h.quest.setStage(p, 4);
+    p.setAttribute('recipe-for-disaster:feast-seen', true);
+    const sync = custom(h, 'player:bootstrap-complete').find(handler => handler.name === 'syncQuestState'
+      && handler.toString().includes('syncRescueQuestVarbits'));
+    sync({ player: p });
+    assertLatestVarbit(p, 1854, 0);
+    const page = "Recipe for Disaster/Another Cook's Quest";
+    const first = runImportedVariant(h, p, core.NpcIdentifiers.COOK, page, 'recipe-for-success', ['Defeating the Culinaromancer', 'More...']);
+    assert.ok(first.some(text => text.includes("time-bubble thing")), JSON.stringify(first.slice(0, 12)));
+    assertLatestVarbit(p, 1854, 1, 'set on "So... I don\'t suppose you can remember..." (capture tick 1248)');
+    const again = runImportedVariant(h, p, core.NpcIdentifiers.COOK, page, 'recipe-for-success', ['Defeating the Culinaromancer', 'More...']);
+    assert.ok(!again.some(text => text.includes('time-bubble thing')), 'the first-time talk does not repeat');
+    sync({ player: p });
+    assertLatestVarbit(p, 1854, 1);
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
+test('with Pirate Pete inspected, the first talk after the feast is still the Cook\'s time-bubble talk', () => {
+  // RFD-Start: Pirate Pete inspected at tick 1006, then the Cook's first-time lines at 1242 and the pirate's recap
+  // from the menu at 1256. The pirate page's own copy of the talk has no first-time lines.
+  const h = harness();
+  const p = dialoguePlayer();
+  try {
+    h.quest.setStage(p, 4);
+    p.setAttribute('recipe-for-disaster:feast-seen', true);
+    p.setAttribute('recipe-for-disaster:pirate-state', 16);
+    const select = h.variants.find(handler => handler.name === 'selectVariant');
+    const pages = [{ page: "Recipe for Disaster/Another Cook's Quest" }, { page: 'Recipe for Disaster/Freeing Pirate Pete' }];
+    assert.deepEqual(select({ player: p, npcId: core.NpcIdentifiers.COOK, pages }),
+      { page: "Recipe for Disaster/Another Cook's Quest", variant: 'recipe-for-success' });
+    const first = runImportedVariant(h, p, core.NpcIdentifiers.COOK, "Recipe for Disaster/Another Cook's Quest", 'recipe-for-success',
+      ['Protecting the Pirate', 'More...']);
+    assert.ok(first.includes('With the foods, and that big portal thingy, and everything!'), JSON.stringify(first.slice(0, 8)));
+    assert.equal(p.getAttribute('recipe-for-disaster:timebubble-exposition'), true);
+    assert.deepEqual(select({ player: p, npcId: core.NpcIdentifiers.COOK, pages }),
+      { page: 'Recipe for Disaster/Freeing Pirate Pete', variant: 'finishing-up-talking-to-the-cook' },
+      'later talks keep the pirate page\'s recap');
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
+test('the Cook\'s "go and see the feast" line brings live\'s game message as it shows', () => {
+  const h = harness();
+  try {
+    const p = dialoguePlayer();
+    h.quest.setStage(p, 4);
+    const event = { player: p, npcId: core.NpcIdentifiers.COOK,
+      text: 'You absolutely MUST go through into the dining room just there and see the feast I have prepared.' };
+    custom(h, 'npc-dialogue:line').forEach(handler => handler(event));
+    assert.ok(!p.messages.some(m => m.startsWith('Honestly')), 'nothing until the line is shown');
+    event.before();
+    assert.equal(p.messages.at(-1), "Honestly, you must go and look at the amazing feast that's been prepared!",
+      'RFD-Start capture tick 364');
+  } finally {
     h.restoreTranscripts();
   }
 });

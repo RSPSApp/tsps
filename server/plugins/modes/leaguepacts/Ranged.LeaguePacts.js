@@ -432,8 +432,9 @@ function iceMaxHit(request) {
 }
 
 /** A landed ranged ice hit heals as a water spell's does, with both pacts. */
-function iceHitLanded({ attacker, hit }) {
-  if (!iceAsWater(attacker) || !effect(attacker, "talent_water_spell_bouce_heal") || !hit?.isAccurate?.()) return;
+function iceHitLanded({ attacker, target, hit }) {
+  // PvP: the water heal is an effect, off against players (Wiki; as Magic.LeaguePacts.js's own).
+  if (target?.isPlayer?.() || !iceAsWater(attacker) || !effect(attacker, "talent_water_spell_bouce_heal") || !hit?.isAccurate?.()) return;
   const amount = Math.floor(hit.getTotalDamage() * WATER_HEAL_FRACTION);
   if (amount > 0) api.emitCustomEvent("league:pact-heal", { player: attacker, amount });
 }

@@ -91,6 +91,17 @@ test("steps Demonic Pacts' changelog and relic footnote gate by area are given o
   }
 });
 
+test("steps Raging Echoes' changelog gates by area are given only with those areas", () => {
+  const MORYTANIA = 5, TIRANNWN = 7, FREMENNIK = 8;
+  const iban = step("master", "cluehelper_emote_master_7");
+  as(5, [VARLAMORE, KARAMJA, TIRANNWN], () => assert.equal(League.stepOpen(player, iban), false, "Iban's temple with Tirannwn alone"));
+  as(5, [VARLAMORE, TIRANNWN, KANDARIN], () => assert.equal(League.stepOpen(player, iban), false, "Iban's temple without Morytania"));
+  as(5, [VARLAMORE, TIRANNWN, KANDARIN, MORYTANIA], () => assert.equal(League.stepOpen(player, iban), true, "Iban's temple with all three"));
+  const flowers = step("elite", "cluehelper_emote_elite_11");
+  as(5, [VARLAMORE, KARAMJA, FREMENNIK], () => assert.equal(League.stepOpen(player, flowers), false, "flowers meet snow without Kandarin"));
+  as(5, [VARLAMORE, FREMENNIK, KANDARIN], () => assert.equal(League.stepOpen(player, flowers), true, "flowers meet snow with Kandarin"));
+});
+
 test("every clue step tile belongs to an area, is Sailing-only, or is open on the Wiki (audit script)", () => {
   for (const league of ["4", "5", "6"]) {
     execFileSync(process.execPath, [path.join(__dirname, "..", "scripts", "audit-league-clue-areas.cjs"), league], { stdio: "pipe" });

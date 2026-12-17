@@ -1,0 +1,122 @@
+// Run after `yarn build`: node --test tests/pvp-npc-retaliation.test.cjs
+// A deployed pvp_fighter bot, real ticks: a monster that attacks it is fought steadily (no Stand clicks
+// cancelling the fight), and an NPC that merely faces it, with no Attack option, is ignored without errors.
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { test, before, after } = require("node:test");
+process.env.DISABLE_PLAYER_BOTS = "1";
+require("../dist/Server").Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+const { RegionManager } = require("../dist/game/collision/RegionManager");
+const Effects = require("../plugins/bots/bot-scripts/pvp/PvpEffects.BotScripts");
+
+const AT = { x: 3100, y: 3800 };
+const MOLANISK = 1; // attackable, has an Attack option
+const BANKER = 766; // Talk-to, Bank, Collect
+
+let core;
+// The scripts run on the clock: every tick is 600 ms of it, as in tests/helpers/pvp-golden.cjs.
+const START_CLOCK = 1_800_000_000_000;
+let clock = START_CLOCK;
+Date.now = () => clock;
+performance.now = () => clock - START_CLOCK;
+const step = () => { clock += 600; core.World.process(); };
+let nextName = 1;
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  PM.pluginConfigCache = { "Bots:allowedActivities": ["developer"] };
+  PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  PM.emitServerStartup({});
+  RegionManager.init();
+  for (const dx of [-64, 0, 64]) for (const dy of [-64, 0, 64]) RegionManager.loadMapFiles(AT.x + dx, AT.y + dy);
+  core = PM.getCoreApi();
+  core.World.processCycle = 1000;
+  clock = START_CLOCK + 3_600_000;
+  step();
+  step();
+});
+after(() => PM.emitServerShutdown({}));
+
+function seeded(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function deployBot() {
+  Math.random = seeded(7); // the same bot behaviour every run
+  const event = {
+    action: "deploy", script: "pvp_fighter", count: 1, names: [`NpcBot${nextName++}`], source: "test",
+    params: { profile: "standard", kit: "main_whip", hotspot: "roaming", fightsPerHour: 0 },
+    location: { x: AT.x, y: AT.y, z: 0 },
+  };
+  PM.emitCustomEvent("bots:control", event);
+  if (event.error) throw new Error(event.error);
+  const username = event.result.spawned[0];
+  const online = () => [...core.World.getPlayers()].find((p) => p?.getUsername() === username && p.isRegistered?.());
+  for (let tick = 0; tick < 6 && !online(); tick++) step();
+  const bot = online();
+  assert.ok(bot, "the bot spawned");
+  for (let tick = 0; tick < 25; tick++) step(); // its script starts and its first frames arrive
+  return bot;
+}
+
+function spawnNpc(id, bot) { // next to wherever the bot has wandered to
+  const at = bot.getLocation();
+  const npc = core.NPC.create(id, new core.Location(at.getX() + 1, at.getY(), at.getZ()));
+  core.World.getNpcs().add(npc, true);
+  step();
+  return npc;
+}
+
+function stopBot(bot, npc) {
+  core.World.getNpcs().remove(npc);
+  const event = { action: "stop", names: [bot.getUsername()], source: "test" };
+  PM.emitCustomEvent("bots:control", event);
+}
+
+test("a PvP bot fights the monster that attacks it, without Stand clicks undoing the fight", () => {
+  const bot = deployBot();
+  const npc = spawnNpc(MOLANISK, bot);
+  try {
+    bot.setAutoRetaliate(false); // bots log in with it off (Spawn.Bots.js)
+    npc.getCombat().attack(bot);
+    const start = npc.getHitpoints();
+    Effects.startTrace();
+    let targeting = 0;
+    let ticks = 0;
+    for (; ticks < 30 && npc.getHitpoints() > 0; ticks++) { // until the monster dies
+      if (npc.getCombat().getTarget() !== bot) npc.getCombat().attack(bot); // a monster keeps coming at a bot that walks off
+      step();
+      if (bot.getCombat().getTarget() === npc) targeting++;
+    }
+    const raw = Effects.stopTrace();
+    const effects = raw.filter((e) => e.player === bot.getUsername()).map((e) => e.effect);
+    assert.ok(effects.includes("attack"), `the bot clicked Attack on the monster: ${effects}`);
+    assert.equal(effects.filter((e) => e === "stand").length, 0, `no Stand clicks while it fights the monster: ${effects}`);
+    assert.ok(ticks >= 6 && targeting >= ticks - 3, `it keeps the monster as its target (${targeting}/${ticks} ticks)`);
+    assert.ok(npc.getHitpoints() < start, "the monster took damage");
+  } finally {
+    stopBot(bot, npc);
+  }
+});
+
+test("an NPC with no Attack option that faces the bot is ignored: no click, no error", () => {
+  const bot = deployBot();
+  const npc = spawnNpc(BANKER, bot);
+  try {
+    npc.setMobileInteraction(bot);
+    Effects.startTrace();
+    for (let tick = 0; tick < 10; tick++) step();
+    const effects = Effects.stopTrace().filter((e) => e.player === bot.getUsername() && e.effect === "attack");
+    assert.deepEqual(effects, [], "no Attack click on a banker");
+  } finally {
+    stopBot(bot, npc);
+  }
+});

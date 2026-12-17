@@ -25,11 +25,13 @@ const SCRIPT_PRICELIST = 799;
 const BRUGSEN = "Brugsen Bursen";
 const SCRIPT_ITEM_SEARCH = 750; // meslayer_mode14
 const SEARCH_PROMPT = "Select an item to ask about its price:";
-const OBJECTBOX = 193 << 16; // objectbox:universe, whose sub is the button picked
+const OBJECTBOX_GROUP = 193;
+const OBJECTBOX = OBJECTBOX_GROUP << 16; // objectbox:universe, whose sub is the button picked
+const PRICE_CHECKER = "Brugsen's price checker"; // his transcript's open_interface target
 const SCRIPT_OBJBOX_BUTTONS = 2868; // objbox_setbuttons
 const CHATHAP1 = 567;
-// Players looking at one of Brugsen's prices.
-const quoted = new WeakSet();
+// The quote box each player is looking at.
+const quotes = new WeakMap();
 // The list open per player: its NPC's entry in LISTS.
 const open = new WeakMap();
 let api;
@@ -54,33 +56,54 @@ function openPrices(event) {
 
 function askBrugsen({ player }) {
   player.getMovementQueue().reset();
-  player.getPacketSender().sendInterfaceRemoval();
   search(player);
   return true;
 }
 
+/** Talk-to's "Can you tell me the price of an item?": his transcript opens the same search; Done gives its "Thank you.". */
+function priceChecker(event) {
+  if (event.action !== "open_interface" || event.target !== PRICE_CHECKER) return;
+  event.handled = true;
+  event.end = true;
+  search(event.player);
+}
+
 function search(player) {
+  player.getDialogueManager().reset();
+  player.getPacketSender().sendInterfaceRemoval();
   player.setEnteredSyntaxAction({ execute: (input) => quote(player, Number(input)) });
   player.getPacketSender().sendInterfaceScript(SCRIPT_ITEM_SEARCH, [SEARCH_PROMPT, 1, -1, 0]);
 }
 
+/** The quote is a dialogue of its own (as Puppies' questions are), so closing or replacing the chat ends it. */
 function quote(player, id) {
+  const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
   const definition = api.core.ItemDefinition.forId(id);
   if (!Number.isInteger(id) || id < 0 || !definition?.getName?.()) return;
-  api.core.ItemStatementDialogue.send(player, id, `${definition.getName()}:<br><br>${price(id).toLocaleString("en-US")} coins`);
-  player.getPacketSender().sendInterfaceScript(SCRIPT_OBJBOX_BUTTONS, ["Done|Another"]);
-  quoted.add(player);
+  const box = new class extends ItemStatementDialogue {
+    send(target) {
+      super.send(target);
+      target.getPacketSender().sendInterfaceScript(SCRIPT_OBJBOX_BUTTONS, ["Done|Another"]);
+    }
+  }(0, id, `${definition.getName()}:<br><br>${price(id).toLocaleString("en-US")} coins`);
+  quotes.set(player, box);
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(box));
 }
 
-function answerQuote({ player, action }) {
-  if (!quoted.delete(player)) return false;
-  // Another box from a talk opened since (the dialogue manager's) is not ours.
-  if (player.getDialogueManager().getCurrent?.()) return false;
+function answerQuote(event) {
+  const { player, action } = event;
+  const box = quotes.get(player);
+  if (!box || player.getDialogueManager().getCurrent() !== box
+      || !player.getPacketSender().isChatboxInterface(OBJECTBOX_GROUP)) return false;
+  if (action !== 0 && action !== 1) return false;
+  event.handled = true;
+  quotes.delete(player);
   if (action === 1) {
     search(player);
     return true;
   }
   const { DialogueChainBuilder, PlayerDialogue } = api.core;
+  player.getDialogueManager().reset();
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0, "Thank you.", CHATHAP1)));
   return true;
 }
@@ -110,8 +133,9 @@ module.exports = function attach(pluginApi, guidePrice) {
   api.onNpcsInteraction(Object.keys(LISTS), { Prices: openPrices });
   api.onNpcInteraction(BRUGSEN, { Prices: askBrugsen });
   api.onInterfaceActionButton(OBJECTBOX, answerQuote);
+  api.onCustomEvent("npc-dialogue:action", priceChecker);
   api.onInterfaceActionButton(LIST, examine);
   api.onInterfaceActionButton(DISPLAY_MODE, toggleDisplay);
 };
 module.exports.LISTS = LISTS;
-module.exports._test = { askBrugsen, quote, answerQuote };
+module.exports._test = { askBrugsen, priceChecker, quote, answerQuote };

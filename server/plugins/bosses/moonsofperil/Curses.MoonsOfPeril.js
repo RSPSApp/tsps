@@ -41,9 +41,13 @@ function clear(fight) {
   if (fight.condition !== 0) set(fight, 0);
 }
 
-/** 2 every 5 ticks (Wiki), as the captures' condition shows it falling. */
+/**
+ * Blinding: 2 every 5 ticks (Wiki), as the captures' condition shows it falling. The Blue Moon's
+ * cold stays put: rsprox 1693, 3276 and 1104 hold it for 69, 68 and 76 ticks with no change while
+ * the Eclipse Moon's blinding in the same recordings falls by 2 every 5.
+ */
 function decay(fight) {
-  if (fight.condition <= 0) {
+  if (fight.condition <= 0 || !Common.data.curses[curseOf(fight)]?.decays) {
     fight.decayTicks = 0;
     return;
   }

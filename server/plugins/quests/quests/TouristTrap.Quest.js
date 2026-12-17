@@ -167,9 +167,8 @@ module.exports = function registerTouristTrapQuest(api) {
   const FEATHERS_REQUIRED = 10;
 
   const MINE_DOOR_IDS = new Set([2675, 2676, 2690, 2691]);
-  const MINE_CAVE_ENTRANCE = 2698;
-  const MINE_CAVE_EXIT = 2699;
-  const MINE_CAVE_IDS = new Set([MINE_CAVE_ENTRANCE, MINE_CAVE_EXIT]);
+  const MINE_CAVE_IDS = new Set([ObjectIdentifiers.MINE_CAVE, ObjectIdentifiers.MINE_CAVE_2]);
+  const MINE_CAVE_DIVIDER_X = 3282;
   const MINE_CART_OBJECT_IDS = new Set([2684]);
   const BOOKCASE_OBJECT_ID = 2678;
   const CHEST_OBJECT_ID = 2677;
@@ -217,7 +216,9 @@ module.exports = function registerTouristTrapQuest(api) {
    * to the guards and the cave. No capture or source gives the landing tile.
    */
   const MINE1_TILE = { x: 3279, y: 9427, z: 0 };
-  const DEEP_MINE_TILE = { x: 3284, y: 9414, z: 0 };
+  // Both cave IDs appear on both sides of the divider. The landings are from capture 1003211.
+  const WEST_CAVE_LANDING = { x: 3278, y: 9415, z: 0 };
+  const EAST_CAVE_LANDING = { x: 3286, y: 9415, z: 0 };
   const EAST_MINE_TILE = { x: 3318, y: 9430, z: 0 };
   const WEST_MINE_CART_TILE = { x: 3303, y: 9417, z: 0 };
   const CAMP_WINCH_TILE = { x: 3279, y: 3018, z: 0 };
@@ -754,14 +755,13 @@ module.exports = function registerTouristTrapQuest(api) {
     if (!MINE_CAVE_IDS.has(objectId)) return false;
     if (stageOf(player) < STAGE_GUARD_DISTRACTED) return;
     event.handled = true;
-    if (objectId === MINE_CAVE_EXIT) {
-      player.sendMessage("You walk back through the mine cave.");
-      moveTo(player, MINE1_TILE);
+    player.sendMessage("You walk into the darkness of the cavern...");
+    if (player.getLocation().getX() > MINE_CAVE_DIVIDER_X) {
+      moveTo(player, WEST_CAVE_LANDING);
       return;
     }
-    player.sendMessage("You walk into the darkness of the cavern...");
     advance(player, STAGE_IN_DEEP_MINE);
-    moveTo(player, DEEP_MINE_TILE);
+    moveTo(player, EAST_CAVE_LANDING);
   }
 
   function searchBookcase(event) {

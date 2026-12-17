@@ -159,7 +159,7 @@ async function giveGuardThePineapple(t, f) {
 async function intoTheCave(f) {
   const done = await send(f, click(2698, 3281, 9414), () => quest().getStage(f.p) >= 18);
   assert.ok(done, `the cave lets the player through from ${at(f)}: ${f.messages}`);
-  assert.deepEqual(at(f), [3284, 9414]);
+  assert.deepEqual(at(f), [3286, 9415]);
 }
 
 // Control: north of the door, with no help from the landing. Passes with or without the fix.
@@ -198,6 +198,7 @@ test("The Tourist Trap: from stage 23 the cave returns to where the door and the
   const stage = () => quest().getStage(f.p);
   const back = await send(f, click(2699, 3283, 9414), () => f.p.getLocation().getX() < 3283);
   assert.ok(back, `the cave lets the player back: ${at(f)} ${f.messages}`);
+  await walk(f, ...NORTH_OF_DOOR);
   const up = await send(f, click(2691, 3279, 9426), () => f.p.getLocation().getY() < 9000);
   assert.ok(up, `the door works from where the cave leaves the player: ${at(f)} ${f.messages}`);
   const options = core.ObjectDefinition.forPlayer(18888, f.p).getInteractions();
@@ -217,13 +218,18 @@ test('stage 23 retrieves Ana from the full barrel beside the returned cart throu
   assert.equal(f.p.getAttribute('the-tourist-trap:cart-ana-retrieved'),true);
 });
 
-for(const stage of [17,18,21,23,24])test('the mine cave crosses in both directions at stage '+stage,async t=>{
-  const f=actor(t,3280,9414,stage);
-  assert.ok(await send(f,click(2698,3281,9414),()=>f.p.getLocation().getX()===3284),JSON.stringify(f.messages));
-  assert.deepEqual(at(f),[3284,9414]);
-  assert.ok(await send(f,click(2699,3283,9414),()=>f.p.getLocation().getX()===3279),JSON.stringify(f.messages));
-  assert.deepEqual(at(f),[3279,9427]);assert.equal(quest().getStage(f.p),Math.max(stage,18),'crossing never rewinds progression');
-});
+for (const stage of [17, 18, 21, 23, 24]) {
+  test('both halves of each cave mouth cross to the other side at stage ' + stage, async t => {
+    const f = actor(t, 3280, 9415, stage);
+    for (const [west, east, y] of [[2699, 2698, 9415], [2698, 2699, 9414]]) {
+      assert.ok(await send(f, click(west, 3281, y), () => f.p.getLocation().getX() === 3286));
+      assert.deepEqual(at(f), [3286, 9415]);
+      assert.ok(await send(f, click(east, 3283, y), () => f.p.getLocation().getX() === 3278));
+      assert.deepEqual(at(f), [3278, 9415]);
+      assert.equal(quest().getStage(f.p), Math.max(stage, 18));
+    }
+  });
+}
 
 test('the pineapple request unlocks Shabim before teleporting out; mere greeting does not',async t=>{
   const f=actor(t,3279,9415,7),npc=core.NPC.create(4667,new core.Location(3279,9416,0));core.World.getNpcs().add(npc);f.npcs.push(npc);

@@ -693,6 +693,7 @@ test('the guard distraction, barrel route and escape reach the Shantay Pass with
   assert.equal(p.items.get(K.TENTI_PINEAPPLE), 0);
   assert.equal(stage(h, p), 17);
 
+  p.setLocation(3280, 9414);
   object(h, 'Mine cave', 'Walk through', { player: p, objectId: 2698, handled: false });
   assert.equal(stage(h, p), 18);
 

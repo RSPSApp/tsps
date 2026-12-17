@@ -305,17 +305,22 @@ module.exports = function createBattle(api, common, { scenes, beaten, dead }) {
     if (garkor) player.getPacketSender().sendEntityHint(garkor);
   }
 
-  /** The demon is this player's alone, so its death counts whoever struck last (a kill as the player falls too). */
+  /**
+   * The demon is this player's alone, so its death counts whoever struck last, also when the player fell, left the
+   * room or teleported while it was dying (Wiki, Jungle Demon: a kill as the demon kills you counts): the battle may
+   * already be cleared, so the credit follows the demon, not the battle.
+   */
   function died({ npc }) {
     const player = ownerOf.get(npc);
+    if (!player) return;
+    ownerOf.delete(npc);
+    if (player.isRegistered?.() !== false) beaten(player);
     const battle = battles.get(player);
     if (!battle || battle.demon !== npc) return;
-    ownerOf.delete(npc);
     battle.demon = null;
     const sender = player.getPacketSender();
     sender.sendEntityHintRemoval();
     sender.sendSong(MUSIC.silence).sendJingle(MUSIC.victory);
-    beaten(player);
     dismissFighters(player, battle);
   }
   api.onNpcDeath(died);

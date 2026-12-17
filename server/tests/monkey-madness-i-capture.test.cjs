@@ -409,3 +409,18 @@ test("a lost seal is handed out again without the King asking for help a second 
   assert.ok(!lines.some((line) => line.startsWith("menu")), `no start question: ${lines.join(" | ")}`);
   assert.equal(h.stage(f), 1);
 });
+
+test("the Jungle Demon's kill counts when the player falls as it dies", async (t) => {
+  const f = await onAtoll(t, [2807, 2762, 0], { stage: 8, items: [ITEM.sigil],
+    attributes: { [ATTRIBUTE("sigil-given")]: true, [ATTRIBUTE("chapter4-seen")]: true, [ATTRIBUTE("garkor-asked")]: true } });
+  const p = f.player;
+  await play(f, () => wear(f, ITEM.sigil, "Wear"), ["Yes"], 70);
+  const demon = [...h.core.World.getNpcs()].find((npc) => npc?.getId?.() === 1443 && npc.getOwner?.() === p);
+  assert.ok(demon, "the Jungle Demon is unleashed");
+  demon.getCombat().addDamage(p, 170);
+  demon.appendDeath();
+  h.tick(f);
+  p.setHitpoints(0); // the demon's last hit lands as it dies
+  h.ticks(f, 12);
+  assert.equal(p.getAttribute(ATTRIBUTE("demon-killed")), true);
+});

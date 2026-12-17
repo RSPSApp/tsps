@@ -125,16 +125,25 @@ module.exports = function greegreeExchanges(api, { stageOf, garkorAsked,
     play(event, AFTER_BOTH, steps => [...handed, ...(offer.initial ? steps : steps.slice(0, 3))]);
     return true;
   }
+  /** The handed-over items an offer still holds: they left the pack, so a new request keeps them. */
+  function credits(offer) {
+    if (!offer) return null;
+    const kept = {};
+    if (offer.talismanCredit) Object.assign(kept, { talisman: true, talismanCredit: true });
+    if (offer.remainsCredit) Object.assign(kept, { remains: offer.remains, remainsCredit: true });
+    return Object.keys(kept).length ? kept : null;
+  }
   function choice(event) {
     if (!owns(event)) return;
     if (event.option === "Can you make another monkey talisman?" || event.option === "No") {
-      if (!state(event.player)?.committed) save(event.player, null);
+      const offer = state(event.player);
+      if (!offer?.committed) save(event.player, offer && credits(offer) ? { ...credits(offer), initial: offer.initial } : null);
     }
   }
   function line(event) {
     if (!owns(event) || stageOf(event.player) < CHAPTERS_STAGE) return;
     if (event.text === "Very well. Bring me the required materials again and I will prepare for you another one.") {
-      event.after = () => { if (owns(event)) save(event.player, { initial: false }); };
+      event.after = () => { if (owns(event)) save(event.player, { ...(credits(state(event.player)) ?? {}), initial: false }); };
     }
   }
   function action(event) {

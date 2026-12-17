@@ -35,8 +35,7 @@ route, no stage setting or teleports), with relog and offline save checks. What 
 - Gliders and Karamja: the recorded cutscenes, the gliders unfolding after the puzzle.
 - Ape Atoll: the jail guards patrol on the recorded path and catch a human; the posted Monkey
   Archers shoot from their posts and never follow (0 walk updates for them in the recording);
-  the bamboo ladders send "You climb up/down the ladder." (ticks 2586-8048); the Elder Guard's
-  doorway; the monkey child's crying and the amulet's string are game messages, not boxes.
+  the bamboo ladders send "You climb up/down the ladder." (ticks 2586-8048);
 - Zooknock takes each amulet part and each talisman or remains as it is handed over (ticks 6525 and
   6541), and the second item has its own hand-over box before his praise.
 - The Monkey minder introduces himself once and then opens his menu (with the quest's two extra

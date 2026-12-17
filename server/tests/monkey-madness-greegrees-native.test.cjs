@@ -353,3 +353,16 @@ for (const greegree of [4029,4030]) test(`RFD hot-coal crack retains zombie ${gr
   assert.equal(f.p.getEquipment().getItems()[core.Equipment.WEAPON_SLOT].getId(),-1,'off-island exit still wrenches weapon off');
   assert.equal(amount(f,greegree),1);assert.equal(f.p.getAttribute('greegrees:form'),null);
 });
+
+test('handed-over remains survive asking for another talisman and are spent by the spell',async t=>{
+  const f=actor(t);add(f,3179);add(f,4023);await request(f);await use(f,3179);await drain(f);assert.equal(amount(f,3179),0);
+  await request(f);await use(f,4023);await drain(f);
+  assert.equal(amount(f,4024),1,'the credited remains still make the greegree');assert.equal(amount(f,4023),0);
+});
+test('answering No in a later talk keeps the handed-over remains',async t=>{
+  const f=actor(t);add(f,3179);add(f,4023);await request(f);await use(f,3179);await drain(f);
+  await talk(f);const lost=options(f).find(o=>/lost the monkey amulet/.test(o));assert.ok(lost,JSON.stringify(options(f)));await choose(f,lost);
+  for(let i=0;i<8&&!options(f).length;i++)await advance(f);assert.ok(options(f).includes('No'),JSON.stringify(options(f)));await choose(f,'No');await drain(f);
+  assert.equal(amount(f,3179),0);
+  await use(f,4023);await drain(f);assert.equal(amount(f,4024),1);
+});

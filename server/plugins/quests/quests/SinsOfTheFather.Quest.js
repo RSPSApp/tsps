@@ -2408,6 +2408,7 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   });
   api.onCustomEvent("combat:damage-apply", trek.handleDamage);
   api.onNpcBeforeDeath(trek.handleBeforeDeath);
+  api.onCustomEvent("vampyres:guthix-balance", trek.handleGuthixBalance);
   api.onPlayerDisconnect(handleLogout);
   api.onRegionLoaded(handleRegionLoaded);
 };

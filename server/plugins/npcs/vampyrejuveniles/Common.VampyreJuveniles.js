@@ -7,8 +7,8 @@
 const DATA = require("../data/vampyre-juveniles.json");
 
 let api = null;
-/** Base NPC id -> { family, base, held }. */
-let members = null;
+/** Base NPC id -> { family, base, held, feral, humans }. */
+let byBase = null;
 /** Vampyres on their way out of the world (their removal is queued): nothing else acts on them. */
 const leaving = new WeakSet();
 
@@ -21,23 +21,34 @@ function core() {
 }
 
 function resolve() {
-  if (members) return members;
+  if (byBase) return byBase;
   const { CacheDefinitions } = core();
-  members = new Map();
+  byBase = new Map();
   for (const [key, family] of Object.entries(DATA.families)) {
-    const resolved = { ...family, key, holdSeq: CacheDefinitions.getSeqId(family.holdSeq) };
+    const resolved = { ...family, key, holdSeq: CacheDefinitions.getSeqId(family.holdSeq), dustSeq: CacheDefinitions.getSeqId(family.dustSeq) };
     for (const member of family.members) {
       const base = CacheDefinitions.getNpcId(member.npc);
-      members.set(base, { family: resolved, base, held: CacheDefinitions.getNpcId(member.held) });
+      byBase.set(base, {
+        family: resolved,
+        base,
+        held: CacheDefinitions.getNpcId(member.held),
+        feral: member.feral ? CacheDefinitions.getNpcId(member.feral) : null,
+        humans: (member.humans ?? []).map((name) => CacheDefinitions.getNpcId(name)),
+      });
     }
   }
-  return members;
+  return byBase;
 }
 
 /** The entry for a vampyre of the data, held or not; null for any other NPC. */
 function memberOf(npc) {
   if (!npc?.isNpc?.()) return null;
   return resolve().get(npc.getRealId()) ?? null;
+}
+
+/** Every member of the data. */
+function members() {
+  return [...resolve().values()];
 }
 
 /** Whether `npc` is in its held form. */
@@ -56,4 +67,4 @@ function isLeaving(npc) {
   return leaving.has(npc);
 }
 
-module.exports = { init, core, memberOf, isHeld, leave, isLeaving };
+module.exports = { init, core, members, memberOf, isHeld, leave, isLeaving };

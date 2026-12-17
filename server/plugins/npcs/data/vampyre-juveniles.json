@@ -1,35 +1,39 @@
 {
   "meta": {
-    "about": "Vampyre juveniles and juvinates a Retainer special attack can hold (docs/vampyre-juveniles.md), by family: each member's base form and the held form it turns into (cache names). holdSeq is the held form's first animation. mist: whether the family turns to mist and escapes at 25% of its hitpoints or less (the Temple Trekking juvinates die; the Sins of the Father trek runs its own).",
-    "sources": "Held forms: the cache's *_held NPCs, recorded for burgh_vampire_juvenile_1-3 (rsprox 391), burgh_vampire_juve_1 (rsprox 2503) and sang_myq3_male_juvinate (rsprox 399). Hold animations: burgh_human_holding_capture_start (391, 2503) and myq3_juvinate_juvenile_holding_capture_start (399); the other members take the one their held form's ready animation belongs to."
+    "about": "Vampyre juveniles and juvinates a Retainer special attack can hold (docs/vampyre-juveniles.md), by family: each member's base form and the held form it turns into (cache names). holdSeq is the held form's first animation. mist: whether the family turns to mist and escapes at 25% of its hitpoints or less (the Temple Trekking juvinates die; the Sins of the Father trek runs its own). Guthix balance on a held one: dustSeq is the held form's animation when it dies; alwaysDies families never turn human or feral; otherwise a member turns into its feral form or one of its humans at random.",
+    "sources": "Held forms: the cache's *_held NPCs, recorded for burgh_vampire_juvenile_1-3 (rsprox 391), burgh_vampire_juve_1 (rsprox 2503) and sang_myq3_male_juvinate (rsprox 399). Hold animations: burgh_human_holding_capture_start (391, 2503) and myq3_juvinate_juvenile_holding_capture_start (399); the other members take the one their held form's ready animation belongs to. Dust animations: burgh_dust_human_start (391) and myq3_juvinate_juvenile_dust_start (396, 399), by the same family rule. Ferals: burgh_vampire_juve_angry (391) and myq3_angry_juvinate (399); the others by cache name. Humans: all four Burgh ones (391), myq3_human_juvinate_male_1 and _2 (399) and myq3_human_juvinate_female_2 (396); the others by cache name. Always dies: Darkmeyer (Wiki: Vampyre Juvenile, Vampyre Juvinate); the Sins of the Father trek (ours: it has no feral or human form)."
   },
   "families": {
     "burgh": {
       "holdSeq": "burgh_human_holding_capture_start",
+      "dustSeq": "burgh_dust_human_start",
       "mist": true,
       "members": [
-        { "npc": "burgh_vampire_juvenile_1", "held": "burgh_vampire_juvenile_held" },
-        { "npc": "burgh_vampire_juvenile_2", "held": "burgh_vampire_juvenile_held" },
-        { "npc": "burgh_vampire_juvenile_3", "held": "burgh_vampire_juvenile_held" },
-        { "npc": "burgh_vampire_juve_1", "held": "burgh_vampire_juve_held" },
-        { "npc": "burgh_vampire_juve_2", "held": "burgh_vampire_juve_held" },
-        { "npc": "burgh_vampire_juve_3", "held": "burgh_vampire_juve_held" },
-        { "npc": "burgh_vampire_juve_4", "held": "burgh_vampire_juve_held" }
+        { "npc": "burgh_vampire_juvenile_1", "held": "burgh_vampire_juvenile_held", "feral": "burgh_vampire_juve_angry", "humans": ["burgh_turned_vampyre_male_ben", "burgh_turned_vampyre_male_liam", "burgh_turned_vampyre_male_miala", "burgh_turned_vampyre_male_verak"] },
+        { "npc": "burgh_vampire_juvenile_2", "held": "burgh_vampire_juvenile_held", "feral": "burgh_vampire_juve_angry", "humans": ["burgh_turned_vampyre_male_ben", "burgh_turned_vampyre_male_liam", "burgh_turned_vampyre_male_miala", "burgh_turned_vampyre_male_verak"] },
+        { "npc": "burgh_vampire_juvenile_3", "held": "burgh_vampire_juvenile_held", "feral": "burgh_vampire_juve_angry", "humans": ["burgh_turned_vampyre_male_ben", "burgh_turned_vampyre_male_liam", "burgh_turned_vampyre_male_miala", "burgh_turned_vampyre_male_verak"] },
+        { "npc": "burgh_vampire_juve_1", "held": "burgh_vampire_juve_held", "feral": "burgh_vampire_juve_angry", "humans": ["burgh_turned_vampyre_male_ben", "burgh_turned_vampyre_male_liam", "burgh_turned_vampyre_male_miala", "burgh_turned_vampyre_male_verak"] },
+        { "npc": "burgh_vampire_juve_2", "held": "burgh_vampire_juve_held", "feral": "burgh_vampire_juve_angry", "humans": ["burgh_turned_vampyre_male_ben", "burgh_turned_vampyre_male_liam", "burgh_turned_vampyre_male_miala", "burgh_turned_vampyre_male_verak"] },
+        { "npc": "burgh_vampire_juve_3", "held": "burgh_vampire_juve_held", "feral": "burgh_vampire_juve_angry", "humans": ["burgh_turned_vampyre_male_ben", "burgh_turned_vampyre_male_liam", "burgh_turned_vampyre_male_miala", "burgh_turned_vampyre_male_verak"] },
+        { "npc": "burgh_vampire_juve_4", "held": "burgh_vampire_juve_held", "feral": "burgh_vampire_juve_angry", "humans": ["burgh_turned_vampyre_male_ben", "burgh_turned_vampyre_male_liam", "burgh_turned_vampyre_male_miala", "burgh_turned_vampyre_male_verak"] }
       ]
     },
     "meiyerditch": {
       "holdSeq": "myq3_juvinate_juvenile_holding_capture_start",
+      "dustSeq": "myq3_juvinate_juvenile_dust_start",
       "mist": true,
       "members": [
-        { "npc": "sang_myq3_male_juvenile", "held": "sang_myq3_male_juvenile_held" },
-        { "npc": "sang_myq3_female_juvenile", "held": "sang_myq3_female_juvenile_held" },
-        { "npc": "sang_myq3_male_juvinate", "held": "sang_myq3_male_juvinate_held" },
-        { "npc": "sang_myq3_female_juvinate", "held": "sang_myq3_female_juvinate_held" }
+        { "npc": "sang_myq3_male_juvenile", "held": "sang_myq3_male_juvenile_held", "feral": "myq3_angry_juvenile", "humans": ["myq3_human_juvenile_male_1"] },
+        { "npc": "sang_myq3_female_juvenile", "held": "sang_myq3_female_juvenile_held", "feral": "myq3_angry_juvenile", "humans": ["myq3_human_juvenile_female_1"] },
+        { "npc": "sang_myq3_male_juvinate", "held": "sang_myq3_male_juvinate_held", "feral": "myq3_angry_juvinate", "humans": ["myq3_human_juvinate_male_1", "myq3_human_juvinate_male_2"] },
+        { "npc": "sang_myq3_female_juvinate", "held": "sang_myq3_female_juvinate_held", "feral": "myq3_angry_juvinate", "humans": ["myq3_human_juvinate_female_1", "myq3_human_juvinate_female_2"] }
       ]
     },
     "darkmeyer": {
       "holdSeq": "myq3_juvinate_juvenile_holding_capture_start",
+      "dustSeq": "myq3_juvinate_juvenile_dust_start",
       "mist": true,
+      "alwaysDies": true,
       "members": [
         { "npc": "darkm_juvinate_01", "held": "darkm_juvinate_01_held" },
         { "npc": "darkm_juvinate_02", "held": "darkm_juvinate_02_held" },
@@ -39,14 +43,17 @@
     },
     "templeTrekking": {
       "holdSeq": "burgh_human_holding_capture_start",
+      "dustSeq": "burgh_dust_human_start",
       "members": [
-        { "npc": "templetrek_vampire_1", "held": "trek_vampire_juve_held_1" },
-        { "npc": "templetrek_vampire_2", "held": "trek_vampire_juve_held_2" },
-        { "npc": "templetrek_vampire_3", "held": "trek_vampire_juve_held_3" }
+        { "npc": "templetrek_vampire_1", "held": "trek_vampire_juve_held_1", "feral": "trek_vampire_juve_angry_1", "humans": ["trek_turned_vampyre_male_ben", "trek_turned_vampyre_male_liam", "trek_turned_vampyre_male_miala", "trek_turned_vampyre_male_verak"] },
+        { "npc": "templetrek_vampire_2", "held": "trek_vampire_juve_held_2", "feral": "trek_vampire_juve_angry_2", "humans": ["trek_turned_vampyre_male_ben", "trek_turned_vampyre_male_liam", "trek_turned_vampyre_male_miala", "trek_turned_vampyre_male_verak"] },
+        { "npc": "templetrek_vampire_3", "held": "trek_vampire_juve_held_3", "feral": "trek_vampire_juve_angry_3", "humans": ["trek_turned_vampyre_male_ben", "trek_turned_vampyre_male_liam", "trek_turned_vampyre_male_miala", "trek_turned_vampyre_male_verak"] }
       ]
     },
     "sinsOfTheFather": {
       "holdSeq": "burgh_human_holding_capture_start",
+      "dustSeq": "burgh_dust_human_start",
+      "alwaysDies": true,
       "members": [
         { "npc": "myq5_trek_juvinate_1", "held": "myq5_trek_juvinate_1_held" },
         { "npc": "myq5_trek_juvinate_2", "held": "myq5_trek_juvinate_2_held" }

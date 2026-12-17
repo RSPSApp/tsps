@@ -44,8 +44,10 @@ let api = null;
 /** Vampyres with an escape check waiting for the next tick. */
 const pending = new WeakSet();
 
+/** A misting family's vampyre in its own or its held form (a feral one dies). */
 function mists(npc) {
-  return Common.memberOf(npc)?.family.mist === true;
+  const member = Common.memberOf(npc);
+  return member?.family.mist === true && (npc.getId() === member.base || npc.getId() === member.held);
 }
 
 /** At 25% of its hitpoints or less, counted against its own (unheld) form (ours). */

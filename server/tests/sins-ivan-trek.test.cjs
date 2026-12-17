@@ -335,6 +335,85 @@ test("the trek plays the four captured events in their own copies and ends in Bu
   }
 });
 
+/**
+ * Sets off and goes through the first three events to the juvinates: the player is moved over the bog and the bridge
+ * (the trek test above plays them), and the nail beasts are killed.
+ */
+async function toJuvinates(f) {
+  await setOff(f);
+  travelTo(f, [2090, 5005]);
+  await readOut(f);
+  f.player.moveTo(new core.Location(...real(f, [2093, 5017]), 0));
+  await takePath(f, 38008, [2091, 5024]);
+  travelTo(f, [2334, 5005]);
+  await readOut(f);
+  for (const beast of [...owned(f, 9612), ...owned(f, 9613)]) kill(f, beast);
+  await takePath(f, 38009, [2333, 5021]);
+  travelTo(f, [2082, 5041]);
+  await readOut(f);
+  f.player.moveTo(new core.Location(...real(f, [2091, 5039]), 0));
+  await takePath(f, 38010, [2103, 5038]);
+  travelTo(f, [2398, 5006]);
+  await readOut(f);
+}
+
+test("Guthix balance kills a held trek juvinate, which counts as one of the event's foes and a Slayer kill", async (t) => {
+  const f = h.actor(t, { stage: 34, at: PATERDOMUS, done: PREREQUISITES });
+  await toJuvinates(f);
+  const [first, second] = [...owned(f, 9614), ...owned(f, 9615)];
+  const credits = [];
+  const emit = h.PM.emitCustomEvent;
+  h.PM.emitCustomEvent = function (name, payload) {
+    if (name === "slayer:credit-kill") credits.push(payload);
+    return emit.call(this, name, payload);
+  };
+  t.after(() => { h.PM.emitCustomEvent = emit; });
+  first.setHitpoints(Math.floor(first.getDefinition().getHitpoints() / 2));
+  h.PM.emitCustomEvent("vampyres:hold", { player: f.player, npc: first, held: false });
+  assert.equal(first.getId(), 9616, "held");
+  f.player.getInventory().add(new core.Item(core.ItemIdentifiers.GUTHIX_BALANCE_4_, 1), false);
+  const dose = f.player.getInventory().getItems().findIndex((item) => item?.getId() === core.ItemIdentifiers.GUTHIX_BALANCE_4_);
+  await h.dispatch(f, { type: "inventory_use_on", slot: dose, itemId: core.ItemIdentifiers.GUTHIX_BALANCE_4_, target: { kind: "npc", id: first.getIndex() } });
+  until(f, () => f.messages.some((entry) => entry.text === "The vampyre dies instantly."), 6, "the potion's outcome");
+  until(f, () => !first.isRegistered(), 4, "the dead juvinate leaving");
+  assert.equal(f.messages.some((entry) => entry.text.includes("vaporous cloud")), false, "it dies, it does not escape");
+  kill(f, second);
+  await readOut(f);
+  assert.deepEqual(credits.map((credit) => [credit.player === f.player, credit.npcId]),
+    [[true, 9616], [true, second.getRealId()]], "each juvinate is the trek's Slayer kill, the dead one as its held form");
+  await takePath(f, 38011, [2397, 5023]);
+  until(f, () => !inScene(f) && f.player.getLocation().getX() === 3485, 40, "Burgh de Rott: both foes are gone");
+});
+
+test("a hit to a quarter on the outcome tick of a trek juvinate the potion killed: it dies, it does not escape", async (t) => {
+  const f = h.actor(t, { stage: 34, at: PATERDOMUS, done: PREREQUISITES });
+  await toJuvinates(f);
+  const [first, second] = [...owned(f, 9614), ...owned(f, 9615)];
+  const credits = [];
+  const emit = h.PM.emitCustomEvent;
+  h.PM.emitCustomEvent = function (name, payload) {
+    if (name === "slayer:credit-kill") credits.push(payload);
+    return emit.call(this, name, payload);
+  };
+  t.after(() => { h.PM.emitCustomEvent = emit; });
+  first.setHitpoints(Math.floor(first.getDefinition().getHitpoints() / 2));
+  h.PM.emitCustomEvent("vampyres:hold", { player: f.player, npc: first, held: false });
+  f.player.getInventory().add(new core.Item(core.ItemIdentifiers.GUTHIX_BALANCE_4_, 1), false);
+  const dose = f.player.getInventory().getItems().findIndex((item) => item?.getId() === core.ItemIdentifiers.GUTHIX_BALANCE_4_);
+  await h.dispatch(f, { type: "inventory_use_on", slot: dose, itemId: core.ItemIdentifiers.GUTHIX_BALANCE_4_, target: { kind: "npc", id: first.getIndex() } });
+  until(f, () => f.messages.some((entry) => entry.text === "The vampyre dies instantly."), 6, "the potion's outcome");
+  first.getCombat().addDamage(f.player, 40);
+  first.decrementHealth(new core.HitDamage(40, core.HitMask.RED)); // 75 to 35 of 150: a quarter or less
+  until(f, () => !first.isRegistered(), 4, "the dead juvinate leaving");
+  h.ticks(f, 2);
+  assert.equal(f.messages.some((entry) => entry.text.includes("vaporous cloud")), false, "it dies, it does not escape");
+  assert.deepEqual(credits.map((credit) => credit.npcId), [9616], "one Slayer kill, as the held form");
+  kill(f, second);
+  await readOut(f);
+  await takePath(f, 38011, [2397, 5023]);
+  until(f, () => !inScene(f) && f.player.getLocation().getX() === 3485, 40, "Burgh de Rott: both foes are gone");
+});
+
 async function dropPet(f) {
   const id = core.ItemIdentifiers.OLMLET;
   f.player.getInventory().add(new core.Item(id, 1), false);

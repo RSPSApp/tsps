@@ -636,7 +636,7 @@ module.exports = function createIvanTrek(api, { stageIs, advance, play, give, he
     escapeChecks.add(npc);
     Scenes.later(scene, 1, () => {
       escapeChecks.delete(npc);
-      if (scene.actors.includes(npc) && npc.getHitpoints() * 4 <= npc.getDefinition().getHitpoints()) juvinateEscape(scene, npc);
+      if (scene.actors.includes(npc) && !npc.isDyingFunction() && npc.getHitpoints() * 4 <= npc.getDefinition().getHitpoints()) juvinateEscape(scene, npc);
     });
   }
 
@@ -687,6 +687,18 @@ module.exports = function createIvanTrek(api, { stageIs, advance, play, give, he
     if (scene) checkEscape(scene, target);
   }
 
+  /**
+   * Guthix balance on a held juvinate ("vampyres:guthix-balance" from VampyreJuveniles): it always
+   * dies, and leaves the event as one of its foes. Ours: no feral or human form exists for them.
+   */
+  function handleGuthixBalance(event) {
+    const scene = juvinateScene(event.npc);
+    if (!scene) return;
+    event.handled = true;
+    Scenes.removeActor(scene, event.npc);
+    scene.event.foesLeft--;
+  }
+
   /** At 0 a juvinate does not die: it escapes a tick after the hit like any other. */
   function handleBeforeDeath(event) {
     const scene = juvinateScene(event.npc);
@@ -696,7 +708,7 @@ module.exports = function createIvanTrek(api, { stageIs, advance, play, give, he
   }
 
   return {
-    depart, trekking, handleObject, handleItemOnObject, handleItemOnItem, handleNpcDeath, handleDamage, handleBeforeDeath,
+    depart, trekking, handleObject, handleItemOnObject, handleItemOnItem, handleNpcDeath, handleDamage, handleBeforeDeath, handleGuthixBalance,
     foeIds: [...NAIL_BEAST_IDS, ...JUVINATE_IDS, ZOMBIE_ID],
   };
 };

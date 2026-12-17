@@ -27,12 +27,18 @@ const holds = new WeakMap();
 /** NPC -> the last tick a Retainer cast on it keeps it for its own hold, which lands the tick after the cast. */
 const reserved = new WeakMap();
 
-/** Ends a hold: back to the base form, free to move. Nothing happens to an NPC no longer held. */
-function release(npc) {
+/** Stops a hold's timer and leaves the NPC as it is (Guthix balance takes it from here); false when it was not held. */
+function cancel(npc) {
   const token = holds.get(npc);
-  if (!token) return;
+  if (!token) return false;
   holds.delete(npc);
   Common.core().TaskManager.cancelTasks(token);
+  return true;
+}
+
+/** Ends a hold: back to the base form, free to move. Nothing happens to an NPC no longer held. */
+function release(npc) {
+  if (!cancel(npc)) return;
   npc.getMovementQueue().setBlockMovement(false);
   if (Common.isHeld(npc)) npc.setNpcTransformationId(-1);
 }
@@ -100,4 +106,4 @@ function attachHold(api) {
   api.onCanAttack(heldCannotAttack);
 }
 
-module.exports = { attachHold, release };
+module.exports = { attachHold, cancel, release };

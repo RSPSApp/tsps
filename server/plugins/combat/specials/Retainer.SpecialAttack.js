@@ -15,10 +15,10 @@
 // burgh_human_holding_cast and the hallowed flail with burgh_human_holding_cast_hallowed_flail, each with spotanim 604,
 // because no recording shows either weapon's cast and the cache names those animations for them; 604 rather than the
 // cache's burgh_holding_cast_player_spot_red (3807), because no recording shows when the red one plays. Every target
-// with no held form (a player, any other NPC, a vampyre held already or taken by another cast that tick) gets the
-// juvenile message, because it is the only line that names a wrong target. After a refusal the player keeps attacking
-// without a new click, because no recording separates the two (in 391, 1637 and 4288 the player clicks again) and the
-// fight goes on as the player started it.
+// with no held form (a player, any other NPC, a vampyre held already, turned feral by Guthix balance or taken by
+// another cast that tick) gets the juvenile message, because it is the only line that names a wrong target. After a
+// refusal the player keeps attacking without a new click, because no recording separates the two (in 391, 1637 and 4288
+// the player clicks again) and the fight goes on as the player started it.
 const DRAIN = 10;
 const WRONG_TARGET_MESSAGE = "This spell can only be used on vampyre juveniles or vampyre juvinates.";
 const TOO_HEALTHY_MESSAGE = "This spell only works against vampyres with less than half of their health remaining.";

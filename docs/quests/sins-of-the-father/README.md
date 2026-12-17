@@ -133,7 +133,8 @@ All three play the same four events in the same order from the same templates.
   step a tick to 2388,5000 from the next tick on over what blocks walkers (t2936 to t2944, t2981 to
   t2989), plays mist_disappear (1262) 9 ticks after it came and leaves a tick after that. Each
   escape counts as one of the event's foes and as a Slayer kill. The Retainer special attack holds
-  them as 9616 and 9617 (docs/vampyre-juveniles.md).
+  them as 9616 and 9617, and Guthix balance used on a held one always kills it; that too counts as
+  one of the event's foes (docs/vampyre-juveniles.md).
 - **Arrival:** 3485,3241 in Burgh de Rott with Ivan at 3486,3241; varbit 7255 goes 36 to 38 on
   arrival and 38 to 40 after "Ivan departs towards the boathouse."
 - **Ours:** leaving the trek (a path's Escape and its wording, a teleport, a logout, a death)
@@ -142,8 +143,9 @@ All three play the same four events in the same order from the same templates.
   logs-missing message and the "hammer" variant of the repair message; the juvinates' mist lands one
   or two tiles south and west at random, the offsets the roaming vampyres' mist was recorded at, as
   two escapes are too few to rule the others out; the mist's walk keeps its south-west tile out of
-  x < 2392 while y > 5001, the smallest rule that gives both recorded walks. Not added: Ivan taking
-  part in the fights or needing food, and Temple Trekking's random events.
+  x < 2392 while y > 5001, the smallest rule that gives both recorded walks; Guthix balance always
+  kills a held one, as they have no feral or human form. Not added: Ivan taking part in the fights
+  or needing food, and Temple Trekking's random events.
 
 ## Carl's cutscenes
 

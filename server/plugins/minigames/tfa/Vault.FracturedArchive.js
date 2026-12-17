@@ -22,6 +22,8 @@
  *   Estimate: here every player has the same chance, as the raid counts no contribution.
  *   Ours: a party that changed size rolls for the smallest it had in a challenge (smallestSize),
  *   so nobody who was logged out for the fights raises the chance. No source covers that.
+ * - Ours: a member logged out as the party arrives has their loot rolled when they come back
+ *   (no unique), or at their next login, into the bank, if the raid has ended by then.
  * Estimates: the unique chest's tile, a player
  * opening only their own chest, the chest's item options (as the Tombs of Amascut's), and
  * leftovers going to the bank when a player leaves (the Wiki says the lobby's Loot Wheelbarrow
@@ -67,16 +69,30 @@ class VaultRoom extends Raid.Room {
       const chest = this.spawn(named("npc", `tfa_rewards_chest_vault_${slot + 1}_closed`), { x, y, z: 2 }, { scripted: true });
       if (chest) this.chests.set(slot, { npc: chest, open: false });
     });
+    /** Who has had their loot rolled, by username: each member of the party once, whether they claim it or not. */
+    this.rolled = new Set();
     const chance = 1 / this.scaled(LOOT.uniqueOneIn, this.raid.smallestSize ?? this.size);
     const lucky = Math.random() < chance ? Shared.randomOf(this.raid.players) : null;
-    for (const player of this.raid.players) this.loot.set(player.getUsername(), toEntries(rollLoot(player, player === lucky)));
+    for (const player of this.raid.players) this.rollFor(player, player === lucky);
     if ([...this.loot.values()].some((loot) => loot.unique)) {
       this.uniqueChest = this.spawn(named("npc", "tfa_unique_chest_vault_closed"), LAYOUT.unique, { scripted: true });
     }
     this.later(RIFT_AFTER, () => this.spawn(named("npc", "tfa_vault_exit_small"), LAYOUT.rift, { scripted: true, fadeIn: 90 }));
   }
 
+  /**
+   * A member's loot, rolled once. A member who was logged out when the party got here has theirs
+   * rolled as they come back (the unique was decided among those present, as before).
+   */
+  rollFor(player, getsUnique = false) {
+    const name = player.getUsername();
+    if (this.rolled.has(name) || this.raid.slotOf(player) < 0) return;
+    this.rolled.add(name);
+    this.loot.set(name, toEntries(rollLoot(player, getsUnique)));
+  }
+
   onArrive(player) {
+    this.rollFor(player);
     const slot = this.raid.slotOf(player);
     player.getPacketSender().sendVarbit(named("varbit", "tfa_vault_own_chest"), slot + 1);
     sendClaimable(player, this.loot.has(player.getUsername()));
@@ -178,6 +194,20 @@ class VaultRoom extends Raid.Room {
   /** A member who logs out, drops or abandons, in the vault or in a room behind it, has their unclaimed loot banked. */
   onPlayerGone(player) {
     this.bankUnclaimed(player);
+  }
+
+  /**
+   * The raid ends with the vault reached: a member still logged out has their loot owed, rolled and
+   * banked when they next log in (OWED_ATTRIBUTE), as nobody is left for them to come back to.
+   */
+  destroy() {
+    if (!this.destroyed && this.rolled) {
+      for (const name of this.raid.away?.keys() ?? []) {
+        const member = this.raid.roster.find((other) => other.getUsername() === name);
+        if (member && !this.rolled.has(name)) owe(member);
+      }
+    }
+    super.destroy();
   }
 
   bankUnclaimed(player) {
@@ -361,8 +391,31 @@ function sendClaimable(player, inChest = false) {
   player.getPacketSender().sendVarbit(named("varbit", "tfa_has_claimable_loot"), inChest || held(player).length > 0 ? 1 : 0);
 }
 
-/** Each login tries the held rewards again. */
+/** Saved on a member logged out when the raid ended past Ocellus: their loot, still to be rolled. */
+const OWED_ATTRIBUTE = "tfa:unclaimed-owed";
+
+/** Marks an offline member's save as owed loot. */
+function owe(member) {
+  const persistence = Shared.core().GameConstants?.PLAYER_PERSISTENCE;
+  if (!persistence) return;
+  const name = member.getUsername();
+  const update = (save) => {
+    save.attributes = { ...(save.attributes ?? {}), [OWED_ATTRIBUTE]: true };
+  };
+  Promise.resolve()
+    .then(() => persistence.updateOffline(name, update, "tfa-owed-loot", member.getProfile()))
+    .catch((error) => console.warn(`[fractured-archive] could not keep ${name}'s vault loot`, error));
+}
+
+/** Each login rolls loot owed from a vault the member missed, then tries the held rewards again. */
 function deliverHeld({ player }) {
+  if (player.getAttribute(OWED_ATTRIBUTE)) {
+    player.setAttribute(OWED_ATTRIBUTE, null);
+    const loot = toEntries(rollLoot(player));
+    logLoot(player, loot);
+    player.sendMessage(deliveredMessage(deliver(player, [...held(player), ...loot.entries])));
+    return;
+  }
   if (held(player).length === 0) return;
   const result = deliver(player, held(player));
   player.sendMessage(result.kept.length > 0
@@ -473,7 +526,8 @@ module.exports = function registerVault(api) {
   api.onObjectInteraction("Merit scroll", { Read: readMerits });
   api.onInterfaceActionClick(chestClick);
   api.persistAttribute(HELD_ATTRIBUTE, null);
+  api.persistAttribute(OWED_ATTRIBUTE, null);
   api.onPlayerLogin(deliverHeld);
 };
 
-Object.assign(module.exports, { VaultRoom, LAYOUT, rollLoot, toEntries, awardPet, logLoot, HELD_ATTRIBUTE, deliverHeld });
+Object.assign(module.exports, { VaultRoom, LAYOUT, rollLoot, toEntries, awardPet, logLoot, HELD_ATTRIBUTE, OWED_ATTRIBUTE, deliverHeld });

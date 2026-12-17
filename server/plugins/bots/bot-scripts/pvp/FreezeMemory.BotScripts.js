@@ -17,9 +17,9 @@ const seen = new Map();
 /** Looks at the opponent now and remembers it; returns its record. */
 function observe(target, nowMs = Date.now()) {
   const S = server();
-  const key = String(S.name(target)).toLowerCase();
+  const key = String(S.read.name(target)).toLowerCase();
   const record = seen.get(key) ?? { frozenAt: null, thawedAt: null };
-  if (S.frozen(target)) {
+  if (S.read.frozen(target)) {
     record.frozenAt ??= nowMs;
     record.thawedAt = null;
   } else if (record.frozenAt != null) {

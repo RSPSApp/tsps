@@ -174,6 +174,8 @@ module.exports = function registerTouristTrapQuest(api) {
   const BOOKCASE_OBJECT_ID = 2678;
   const CHEST_OBJECT_ID = 2677;
   const ANVIL_OBJECT_ID = 2672;
+  const TENT_ENTER_VARIANT = "the-quest-for-tenti-s-walk-through-tent-door-after-getting-permission";
+  const TENT_EXIT_VARIANT = "the-quest-for-tenti-s-walk-through-tent-door-to-leave-the-tent";
   const TENT_DOOR_OBJECT_ID = ObjectIdentifiers.TENT_DOOR;
   // Active cache placement: south wall of the experimental-anvil tent.
   const TENT_DOOR_TILE = { x: 3169, y: 3046, z: 0 };
@@ -559,6 +561,12 @@ module.exports = function registerTouristTrapQuest(api) {
 
   function handleAction(event) {
     const { player, npcId, stepId } = event;
+    if (npcId === BEDABIN_GUARD_NPC_ID && event.kind === "message" && event.playing?.page === "The Tourist Trap"
+      && ((event.playing.variant === TENT_ENTER_VARIANT && stepId === "kmKlpr")
+        || (event.playing.variant === TENT_EXIT_VARIANT && stepId === "g5FDvo"))) {
+      crossTentDoor(event, event.playing.variant === TENT_EXIT_VARIANT);
+      return;
+    }
     if (stepId === CAPTAIN_ATTACK_ACTION_ID) {
       if (npcId !== MERCENARY_CAPTAIN_NPC_ID || stageOf(player) < STAGE_STARTED
         || !event.npc?.isRegistered?.()) return;
@@ -855,13 +863,35 @@ module.exports = function registerTouristTrapQuest(api) {
     };
   }
 
-  function showPlansToGuard(event) {
+  function showGuardDialogue(event) {
     const { player } = event;
-    event.handled = true;
-    // No recording of the allowed guard reply: this is explanatory server text, not a retail quote.
-    player.sendMessage(hasTentPermission(player) && held(player, TECHNICAL_PLANS_ITEM_ID)
-      ? "The guard checks your plans and permits you to use the experimental anvil."
-      : "You need Al Shabim's permission and the technical plans to use this tent.");
+    const complete = quest.isComplete(player);
+    event.handled = complete || stageOf(player) === 0 || hasTentPermission(player)
+      ? startTranscript(api, player, BEDABIN_GUARD_NPC_ID, "Bedabin Nomad Guard", complete
+        ? "standard-dialogue-if-the-player-has-completed-the-tourist-trap"
+        : "standard-dialogue-if-the-player-has-not-completed-the-tourist-trap", undefined, event.npc)
+      : startTranscript(api, player, BEDABIN_GUARD_NPC_ID, "The Tourist Trap",
+        "the-quest-for-tenti-s-talking-to-bedabin-nomad-guard-without-permission-to-enter-tent", undefined, event.npc);
+    return event.handled;
+  }
+
+  function atTentDoor(player) {
+    const at = player.getLocation();
+    return at.getZ() === TENT_DOOR_TILE.z && Math.max(Math.abs(at.getX() - TENT_DOOR_TILE.x),
+      Math.abs(at.getY() - TENT_DOOR_TILE.y)) <= 1 && player.getHitpoints() > 0
+      && !player.getMovementQueue().isMovementBlocked() && !ObstacleRunner.isBusy(player);
+  }
+
+  function crossTentDoor(event, leaving) {
+    const { player } = event;
+    if (!atTentDoor(player) || (player.getLocation().getY() >= TENT_DOOR_TILE.y) !== leaving
+      || (!leaving && (!hasTentPermission(player) || !held(player, TECHNICAL_PLANS_ITEM_ID)))) {
+      event.handled = true;
+      return;
+    }
+    const fromY = TENT_DOOR_TILE.y - (leaving ? 0 : 1);
+    const toY = TENT_DOOR_TILE.y - (leaving ? 1 : 0);
+    ObstacleRunner.run({ player }, [{ walk: [[TENT_DOOR_TILE.x, fromY], [TENT_DOOR_TILE.x, toY]] }]);
   }
 
   function walkThroughTent(event) {
@@ -869,19 +899,13 @@ module.exports = function registerTouristTrapQuest(api) {
     if (objectId !== TENT_DOOR_OBJECT_ID || location?.x !== TENT_DOOR_TILE.x
       || location?.y !== TENT_DOOR_TILE.y || (location?.z ?? 0) !== TENT_DOOR_TILE.z) return false;
     event.handled = true;
-    const at = player.getLocation();
-    if (at.getZ() !== TENT_DOOR_TILE.z || Math.max(Math.abs(at.getX() - TENT_DOOR_TILE.x),
-      Math.abs(at.getY() - TENT_DOOR_TILE.y)) > 1 || player.getHitpoints() <= 0
-      || player.getMovementQueue().isMovementBlocked() || ObstacleRunner.isBusy(player)) return;
-    const leaving = at.getY() >= TENT_DOOR_TILE.y;
-    if (!leaving && (!hasTentPermission(player) || !held(player, TECHNICAL_PLANS_ITEM_ID))) {
-      showPlansToGuard(event);
-      return;
-    }
-    const fromY = TENT_DOOR_TILE.y - (leaving ? 0 : 1);
-    const toY = TENT_DOOR_TILE.y - (leaving ? 1 : 0);
-    // Walk over the cache's south boundary. Align on the same side first, never diagonally through a wall.
-    ObstacleRunner.run({ player }, [{ walk: [[TENT_DOOR_TILE.x, fromY], [TENT_DOOR_TILE.x, toY]] }]);
+    if (!atTentDoor(player)) return;
+    const leaving = player.getLocation().getY() >= TENT_DOOR_TILE.y;
+    if (!leaving && quest.isComplete(player)) return showGuardDialogue(event);
+    const variant = leaving ? TENT_EXIT_VARIANT
+      : hasTentPermission(player) && held(player, TECHNICAL_PLANS_ITEM_ID) ? TENT_ENTER_VARIANT
+      : "the-quest-for-tenti-s-walk-through-tent-door-without-permission";
+    startTranscript(api, player, BEDABIN_GUARD_NPC_ID, "The Tourist Trap", variant);
   }
 
   function useAnvil(event) {
@@ -1046,7 +1070,7 @@ module.exports = function registerTouristTrapQuest(api) {
   function handleItemOnNpc(event) {
     const { player, npcId, itemId } = event;
     if (npcId === BEDABIN_GUARD_NPC_ID && itemId === TECHNICAL_PLANS_ITEM_ID) {
-      showPlansToGuard(event);
+      showGuardDialogue(event);
       return;
     }
     if (itemId === BARREL_ITEM_ID && ANA_NPC_IDS.has(npcId) && stageOf(player) >= STAGE_EAST_MINE) {
@@ -1190,7 +1214,7 @@ module.exports = function registerTouristTrapQuest(api) {
   api.onCustomEvent("npc-dialogue:line", rememberSlaveOffer);
   api.onItemAction("Technical plans", { Read: readTechnicalPlans });
   api.onItemAction("Ana in a barrel", { Look: lookAtAna });
-  api.onNpcInteraction("Bedabin Nomad Guard", { "Talk-to": showPlansToGuard });
+  api.onNpcInteraction("Bedabin Nomad Guard", { "Talk-to": showGuardDialogue });
   api.onObjectInteraction("Tent door", { "Walk-through": walkThroughTent });
   api.onCustomEvent("npc-dialogue:line", handleShabimPermission);
   api.onNpcDialogueVariant(selectVariant);

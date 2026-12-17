@@ -148,6 +148,22 @@ async function permissionConversation(f) {
     else break;
   }
 }
+async function finishTentDialogue(f) {
+  for (let i=0;i<6 && f.p.getDialogueManager().getCurrent();i++) {
+    const group=f.p.getPacketSender().getChatboxGroupId();
+    await packet(f,{type:'dialogue_continue',widgetId:(group<<16)|([217,231].includes(group)?5:group===229?4:0),childIndex:-1});
+  }
+  tickTent(f,5);
+}
+function watchVariants(t) {
+  const seen=[];
+  const emit=PM.emitCustomEvent;
+  t.mock.method(PM,'emitCustomEvent',function(name,event) {
+    if ((name==='npc-dialogue:line' || name==='npc-dialogue:action') && event.playing) seen.push(event.playing.variant);
+    return emit.call(PM,name,event);
+  });
+  return seen;
+}
 const doorPacket=()=>({type:'object_option',id:2700,x:3169,y:3046,clickType:1});
 const pos=f=>[f.p.getLocation().getX(),f.p.getLocation().getY()];
 
@@ -177,11 +193,11 @@ test('permission rechecks supplies on continue and ignores other NPCs and quest 
   const unrelated={player:f.p,npcId:GUARD,text:PERMISSION_LINE,step:{npc:PERMISSION_LINE}};PM.emitCustomEvent('npc-dialogue:line',unrelated);assert.equal(unrelated.after,undefined);
 });
 test('the cache tent door walks both ways, the guard accepts plans, and the real anvil makes a tip',async t=>{
-  const f=tentActor(t);supplies(f);await permissionConversation(f);assert.equal(f.p.getAttribute(PERMISSION),true);
+  const seen=watchVariants(t), f=tentActor(t);supplies(f);await permissionConversation(f);assert.equal(f.p.getAttribute(PERMISSION),true);
   f.p.setLocation(new core.Location(3169,3045,0));const guard=tentNpc(f,GUARD,3170,3045);
   await packet(f,{type:'item_on_npc',targetIndex:guard.getIndex(),itemId:core.ItemIdentifiers.TECHNICAL_PLANS,slot:f.p.getInventory().getSlotForItemId(core.ItemIdentifiers.TECHNICAL_PLANS),widgetId:149<<16},2);
-  assert.ok(f.messages.some(m=>m.includes('permits you')));assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.TECHNICAL_PLANS),1);
-  await packet(f,doorPacket(),5);assert.deepEqual(pos(f),[3169,3046]);assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);
+  assert.ok(seen.includes('standard-dialogue-if-the-player-has-not-completed-the-tourist-trap'));await finishTentDialogue(f);assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.TECHNICAL_PLANS),1);
+  await packet(f,doorPacket(),5);assert.deepEqual(pos(f),[3169,3045]);await finishTentDialogue(f);assert.deepEqual(pos(f),[3169,3046]);assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);
   t.mock.method(Math,'random',()=>0);f.p.getSkillManager().setMaxLevels(core.Skill.SMITHING,99,false);f.p.getSkillManager().setCurrentLevels(core.Skill.SMITHING,99,false);
   await packet(f,{type:'item_on_object',objectId:2672,x:3171,y:3048,itemId:core.ItemIdentifiers.BRONZE_BAR,slot:f.p.getInventory().getSlotForItemId(core.ItemIdentifiers.BRONZE_BAR),widgetId:149<<16},20);
   assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.PROTOTYPE_DART_TIP),1);assert.equal(quest().getStage(f.p),13);
@@ -189,15 +205,32 @@ test('the cache tent door walks both ways, the guard accepts plans, and the real
   await packet(f,doorPacket(),5);assert.deepEqual(pos(f),[3169,3045],'exit always remains available');
 });
 test('tent and anvil reject a player holding plans without permission',async t=>{
-  const f=tentActor(t,12,3169,3045);supplies(f);await packet(f,doorPacket(),5);assert.deepEqual(pos(f),[3169,3045]);assert.ok(f.messages.some(m=>m.includes('permission')));
+  const seen=watchVariants(t), f=tentActor(t,12,3169,3045);supplies(f);await packet(f,doorPacket(),5);assert.deepEqual(pos(f),[3169,3045]);assert.ok(seen.includes('the-quest-for-tenti-s-walk-through-tent-door-without-permission'));await finishTentDialogue(f);
   f.p.setLocation(new core.Location(3171,3047,0));await packet(f,{type:'object_option',id:2672,x:3171,y:3048,clickType:1},3);
   assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.PROTOTYPE_DART_TIP),0);assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.BRONZE_BAR),1);
 });
 test('permission does not permit entry without plans or after completion; legacy tip-stage saves can re-enter',async t=>{
   const f=tentActor(t,12,3169,3045);supplies(f);f.p.setAttribute(PERMISSION,true);f.p.getInventory().deleteNumber(core.ItemIdentifiers.TECHNICAL_PLANS,1);
   await packet(f,doorPacket(),4);assert.deepEqual(pos(f),[3169,3045]);
-  supplies(f);quest().setStage(f.p,30);await packet(f,doorPacket(),4);assert.deepEqual(pos(f),[3169,3045]);
-  quest().setStage(f.p,13);f.p.setAttribute(PERMISSION,false);await packet(f,doorPacket(),5);assert.deepEqual(pos(f),[3169,3046]);
+  await finishTentDialogue(f);supplies(f);quest().setStage(f.p,30);await packet(f,doorPacket(),4);assert.deepEqual(pos(f),[3169,3045]);
+  await finishTentDialogue(f);quest().setStage(f.p,13);f.p.setAttribute(PERMISSION,false);await packet(f,doorPacket(),5);assert.deepEqual(pos(f),[3169,3045]);await finishTentDialogue(f);assert.deepEqual(pos(f),[3169,3046]);
+});
+test('guard Talk-to uses shipped dialogue for active and completed quests',async t=>{
+  const seen=watchVariants(t), f=tentActor(t,12,3170,3044),guard=tentNpc(f,GUARD,3170,3045);
+  const talk=()=>packet(f,{type:'npc_option',index:guard.getIndex(),clickType:1},2);
+  await talk();
+  assert.ok(seen.includes('the-quest-for-tenti-s-talking-to-bedabin-nomad-guard-without-permission-to-enter-tent'));
+  await finishTentDialogue(f);
+  quest().setStage(f.p,30);
+  await talk();
+  assert.ok(seen.includes('standard-dialogue-if-the-player-has-completed-the-tourist-trap'));
+});
+test('permission is checked again before the final tent-door movement',async t=>{
+  const f=tentActor(t,12,3169,3045);supplies(f);f.p.setAttribute(PERMISSION,true);
+  await packet(f,doorPacket(),3);
+  f.p.getInventory().deleteNumber(core.ItemIdentifiers.TECHNICAL_PLANS,1);
+  await finishTentDialogue(f);
+  assert.deepEqual(pos(f),[3169,3045]);
 });
 test('remote, wrong-plane and movement-blocked tent uses never force a crossing',t=>{
   const f=tentActor(t);supplies(f);f.p.setAttribute(PERMISSION,true);

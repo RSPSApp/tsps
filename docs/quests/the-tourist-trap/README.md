@@ -38,9 +38,9 @@ No native playthrough recorded; natural completion pending.
   in both directions. Exit remains available without permission; anvil use requires permission during
   the active quest. Bronze-bar-on-anvil and the anvil's Use option both make the tip.
   Source: [OSRS Wiki walkthrough](https://oldschool.runescape.wiki/w/The_Tourist_Trap),
-  the imported transcript and active cache placements. Guard acceptance/refusal helper
-  messages are explanatory server text, not captured retail wording; no new visual or
-  sound IDs are invented. Covered by `server/tests/tourist-trap-dart.test.cjs`, including
+  the imported transcript and active cache placements. Guard interactions and the tent door use the existing dialogue renderer.
+  Entry rechecks the plans, permission and position at the final dialogue step.
+  Reading the plans uses a project-authored description. Covered by `server/tests/tourist-trap-dart.test.cjs`, including
   actual dialogue/door/item packets and negative inventory/permission cases. Full natural
   quest completion and real-client visual acceptance remain unverified.
 

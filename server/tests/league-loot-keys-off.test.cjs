@@ -62,17 +62,21 @@ function death(t, profile, leagueType) {
   t.mock.method(core.ItemOnGroundManager, "registerLocation", (owner, item) => (floor.push(item.getId()), { getItem: () => item }));
   require("../dist/game/task/impl/PlayerDeath").PlayerDeathTask.dropItems(victim, killer, victim.location);
   const grave = require("../plugins/world/gravestones/Storage.Gravestones").grave(victim);
-  return { floor, grave: (grave?.items ?? []).map((entry) => entry.id), tile: grave && { x: grave.x, y: grave.y } };
+  return { victim, floor, grave: (grave?.items ?? []).map((entry) => entry.id), tile: grave && { x: grave.x, y: grave.y } };
 }
 
 test("a league Wilderness PvP death is a real PvM death: the items go to a grave at the respawn point", (t) => {
   for (const type of [5, 6]) {
-    const { floor, grave, tile } = death(t, "league", type);
+    const { victim, floor, grave, tile } = death(t, "league", type);
     assert.ok(grave.includes(4151) && grave.includes(1127), `type ${type}: tradeables in the grave`);
     assert.ok(grave.includes(6570), `type ${type}: the fire cape unbroken in the grave`);
     assert.deepEqual(floor, [], `type ${type}: nothing on the floor, no broken-item coins`);
-    const respawn = core.GameConstants.DEFAULT_LOCATION;
-    assert.deepEqual(tile, { x: respawn.getX(), y: respawn.getY() }, `type ${type}: at the respawn point, not the death tile`);
+    // Where the player really lands: the league's own respawn rule (a locked Lumbridge sends Demonic Pacts to the hub).
+    const event = { player: victim, killer: null, handled: false };
+    PM.emitCustomEvent("player:respawn", event);
+    const landed = event.handled ? victim.getLocation() : core.GameConstants.DEFAULT_LOCATION;
+    assert.deepEqual(tile, { x: landed.getX(), y: landed.getY() }, `type ${type}: the grave is where the player respawns, not the death tile`);
+    if (type === 6) assert.notDeepEqual(tile, { x: core.GameConstants.DEFAULT_LOCATION.getX(), y: core.GameConstants.DEFAULT_LOCATION.getY() }, "Demonic Pacts: the hub, not locked Lumbridge");
   }
 });
 

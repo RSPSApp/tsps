@@ -158,7 +158,10 @@ function pvpGraveLocation(request) {
   if (!death || Date.now() - death.time > 5000 || request.tile) return;
   const point = { player: request.player, location: null };
   Common.api.emitCustomEvent("respawn-point:location", point);
-  const respawn = point.location ?? Common.core.GameConstants.DEFAULT_LOCATION;
+  // The league's own landing: a respawn point in a locked area lands at the league home (`league:respawn-tile`).
+  const landing = { player: request.player, tile: point.location ?? Common.core.GameConstants.DEFAULT_LOCATION };
+  Common.api.emitCustomEvent("league:respawn-tile", landing);
+  const respawn = landing.tile;
   request.tile = { x: respawn.getX(), y: respawn.getY(), z: respawn.getZ() };
 }
 

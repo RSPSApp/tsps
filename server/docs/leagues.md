@@ -1413,8 +1413,8 @@ Tier 1 counts once the character chose its first relic.
   rest is ours). Hooks `mining:respawn-ticks`, `woodcutting:deplete-tree` (`respawnTicks`) and `npc:respawn-ticks`.
   Ground items are not covered.
 - **Tormented synapse** (Raging Echoes, always): Inspect offers the emberlight, scorching bow and purging staff and
-  converts at once, with no notes, levels or materials (Wiki: the Leagues V FAQ, "Tormented Synapse has had its
-  inspect option adjusted"; what it waives is ours): `tormented-synapse:instant`.
+  converts at once, with no notes, levels or materials ([Wiki](https://oldschool.runescape.wiki/w/Raging_Echoes_League#Combo_boss_drops): it "could be instantly converted to an emberlight,
+  scorching bow, or purging staff"; what it waives is ours): `tormented-synapse:instant`.
 - **Zulrah** (Raging Echoes and Demonic Pacts, always): no damage cap, so hits are not reduced to 45-50
   ([Wiki](https://oldschool.runescape.wiki/w/Demonic_Pacts_League#Boss_and_drop_changes),
   [Raging Echoes](https://oldschool.runescape.wiki/w/Raging_Echoes_League)): `zulrah:damage-cap`.

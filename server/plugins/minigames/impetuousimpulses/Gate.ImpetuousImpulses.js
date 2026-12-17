@@ -72,7 +72,9 @@ function fieldAt(now = Date.now()) {
   return FIELDS[Math.floor(now / ROTATION_MS) % FIELDS.length];
 }
 
-function lay([x, y]) {
+/** `field` is the FIELDS entry itself: move() tells the same field by reference. */
+function lay(field) {
+  const [x, y] = field;
   const { GameObject, Location, MapObjects, ObjectManager, RegionManager } = core;
   RegionManager.loadMapFiles(x, y);
   const pieces = LAYOUT.map(([dx, dy, id, rotation]) => {
@@ -83,7 +85,7 @@ function lay([x, y]) {
     else ObjectManager.register(placed, true);
     return { placed, original };
   });
-  return { field: [x, y], pieces };
+  return { field, pieces };
 }
 
 function lift(gate) {
@@ -190,7 +192,10 @@ function show(player) {
   }
   Scenes.later(player, 22, () => Scenes.fade(player, true));
   // A player moved meanwhile (a death's respawn) stays where they are.
-  Scenes.later(player, 24, () => { if (player.getLocation().equals(tile)) player.moveTo(back); });
+  Scenes.later(player, 24, () => {
+    if (player.getLocation().equals(tile)) player.moveTo(back);
+    else player.setAttribute(RETURN_ATTRIBUTE, null);
+  });
   Scenes.later(player, 26, () => {
     setCutsceneInterface(player, false);
     sender.sendCameraReset();
@@ -247,7 +252,8 @@ function logout({ player }) {
   Scenes.cancel(player);
   player.setUntargetable(false);
   player.setAttribute(RETURN_ATTRIBUTE, null);
-  player.setLocation(glimpse.back);
+  // Only from the glimpse tile, as at +24: a player moved meanwhile (a death) is saved where they are.
+  if (player.getLocation().equals(glimpse.tile)) player.setLocation(glimpse.back);
 }
 
 /** A player saved mid-glimpse (an online save, then a crash) logs in where they clicked from. */

@@ -81,14 +81,27 @@ test('the glimpse stands the player where the capture does, or on an open tile a
   assert.deepEqual(Gate.viewTile([3212, 3345]), [3203, 3341]);
 });
 
-test('a wheat that respawns on a gate tile is laid over again', () => {
+test('the gate stays laid between checks, and a wheat that respawns on one of its tiles is laid over again', () => {
   Gate.shutdown();
   Gate.move(at(DRAYNOR));
+  const others = Gate.current().pieces.filter(({ placed }) => placed.getId() !== 24988).map(({ placed }) => placed);
   const centre = new Location(3115, 3273, 0);
   ObjectManager.register(new GameObject(15506, centre.clone(), 10, 0, null), true);
   assert.equal(idAt(3115, 3273), 15506);
   Gate.move(at(DRAYNOR) + 1);
   assert.equal(idAt(3115, 3273), 24988);
+  const after = Gate.current().pieces.filter(({ placed }) => placed.getId() !== 24988).map(({ placed }) => placed);
+  assert.ok(after.length === 8 && after.every((placed, i) => placed === others[i]),
+    'the other eight pieces are the same locs: the gate is repaired, not laid again');
+});
+
+test('a check while the gate is up sends nothing', (t) => {
+  Gate.shutdown();
+  Gate.move(at(DRAYNOR));
+  const calls = [];
+  for (const name of ['replaceInPlace', 'register', 'deregister']) t.mock.method(ObjectManager, name, () => calls.push(name));
+  for (let n = 1; n <= 20; n++) Gate.move(at(DRAYNOR) + n * 3000);
+  assert.deepEqual(calls, []);
 });
 
 test('Check-gates on the impling plays the capture\'s glimpse of the gate and brings the player back', (t) => {
@@ -139,6 +152,19 @@ test('a player moved during the glimpse (a death\'s respawn) is not pulled back'
   ticks(20);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3222, 3218]);
   assert.equal(p.isUntargetable(), false);
+  assert.equal(p.getAttribute(Gate.RETURN_ATTRIBUTE), null);
+});
+
+test('a player moved during the glimpse who logs out is saved where they are', (t) => {
+  Gate.move(at(DRAYNOR));
+  const p = player(t);
+  Gate.checkGates({ player: p, npc: impling() });
+  ticks(10);
+  p.moveTo(new Location(3222, 3218, 0));
+  Gate.logout({ player: p });
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3222, 3218]);
+  assert.equal(p.getAttribute(Gate.RETURN_ATTRIBUTE), null);
+  ticks(20);
 });
 
 test('on a league world a gate in a locked area is refused with the captured message', (t) => {

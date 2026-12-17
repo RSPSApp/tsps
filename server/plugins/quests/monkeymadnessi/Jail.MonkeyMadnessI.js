@@ -104,6 +104,9 @@ module.exports = function createJail(api, common, { scenes, woken }) {
     });
     at(timing.fadeIn, () => scenes.fade(player, false));
     at(timing.wake, () => {
+      // The player gets up: live ends the collapse or flyback pose with an empty sequence as the fade closes
+      // (capture local 1003132, ticks 1754, 1775 and 1813); without it the client holds the last frame.
+      player.performAnimation(new Animation(-1));
       release(player);
       woken(player, message);
     });

@@ -289,6 +289,9 @@ test("the Bamboo Gate opens for a monkey and the archers knock a human out", asy
   const [x, y] = tile(human);
   assert.ok(x >= 2764 && x <= 2777 && y >= 2793 && y <= 2804, `in the jail: ${x},${y}`);
   assert.equal(human.player.getAttribute(ATTRIBUTE("jail-count")), 1);
+  // The collapse (836) is ended with an empty sequence as the player wakes, so the client stands them up.
+  const poses = human.animations.map(({ id }) => id);
+  assert.ok(poses.includes(836) && poses.lastIndexOf(-1) > poses.lastIndexOf(836), `the player gets up: ${poses}`);
 });
 
 test("the temple's trapdoor opens before it is climbed", async (t) => {
@@ -423,4 +426,20 @@ test("the Jungle Demon's kill counts when the player falls as it dies", async (t
   p.setHitpoints(0); // the demon's last hit lands as it dies
   h.ticks(f, 12);
   assert.equal(p.getAttribute(ATTRIBUTE("demon-killed")), true);
+});
+
+test("a gorilla guard's punch puts the player in the cell standing again", async (t) => {
+  const f = await onAtoll(t, [2768, 2800, 0], { stage: 7 });
+  const guard = h.spawn(f, 5247, [2768, 2799, 0]);
+  for (let i = 0; i < 40 && !f.animations.some(({ id }) => id === 1379); i++) {
+    const at = guard.getLocation();
+    f.player.moveTo(new h.core.Location(at.getX(), at.getY() + 1, 0));
+    h.tick(f);
+  }
+  assert.ok(f.animations.some(({ id }) => id === 1379), "the guard's blow throws the player back");
+  h.ticks(f, 14);
+  const poses = f.animations.map(({ id }) => id);
+  assert.ok(poses.lastIndexOf(-1) > poses.lastIndexOf(1379), `the player gets up: ${poses}`);
+  const [x, y] = tile(f);
+  assert.ok(x >= 2770 && x <= 2777 && y >= 2792 && y <= 2795, `in the cell: ${x},${y}`);
 });

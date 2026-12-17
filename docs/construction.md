@@ -17,13 +17,14 @@ covers something, this page says so.
 | `Data`, `Estate` | Tables from `data/*.json`; house locations and styles |
 | `Stairs` | Climbing between floors, building a room through a staircase |
 | `Portals`, `Altars`, `Storage`, `Servants`, `EstateAgent` | Portal chamber and nexus, altars and burners, costume storage, servants, Estate agents |
-| `JewelleryBox`, `Mounted`, `SuperiorGarden`, `Lectern` | Teleport furniture and teleport tablets |
+| `JewelleryBox`, `Mounted`, `SuperiorGarden`, `Lectern` | Teleport furniture, the spirit tree's spade rotation, and teleport tablets |
 | `Workshop`, `Workbench`, `Kitchen`, `Tea`, `Study`, `CombatRoom` | Tool stores, clockmaker's bench, repair stand, flatpacks, larders, shelves, barrels, kettles and tea, telescope, crystal ball, clock, adventure log, combat dummies |
 | `Bookcase`, `TipJar`, `Scrying`, `CapeHanger`, `Trophies` | Bookcases, tip jars, the scrying pool, the cape hanger, skill hall trophy displays |
 | `CombatRings` | Boxing, fencing and combat rings, ranging pedestals, racks, the balance beam |
 | `GamesRoom` with `Prizes`, `RangingGames`, `Hangman`, `ElementalBalance`, `AttackStone`, `Jester`, `TreasureHunt` | The games room |
 | `Menagerie` | Pet houses, the pet list, roaming pets, the desert habitat's cactus |
 | `Dungeon`, `ThroneRoom` | Guards, traps, doors, treasure, oubliette; the throne room lever, trapdoors and cages, challenge mode |
+| `GoblinDecorations` | Christmas goblin kit on curtains, limestone/marble fireplaces, pools and spirit trees (rsprox 260/261; pools/trees by the same pattern) |
 | `MahoganyHomes` | Contractors, contracts, the clients' homes, the reward shop |
 | `Menu`, `Commands` | The generic option menu (script 217); `::hotspots` |
 | `Ids` | Ids by the cache's gameval names (`Ids.loc("poh_exit_portal")`); a name the cache lacks stops the plugin loading |
@@ -118,7 +119,15 @@ and restores input itself.
   middle of the captured landing spots (tsps has no Xeric's talisman item yet).
 - **Superior garden spirit tree, fairy ring, spiritual fairy tree:** hand the player to the
   networks (`spirit-trees:open`, `spirit-trees:last-destination`, `fairy-rings:configure`,
-  `fairy-rings:zanaris`, `fairy-rings:last-destination`), whose rules apply.
+  `fairy-rings:zanaris`, `fairy-rings:last-destination`), whose rules apply. A spade on a spirit
+  tree or a spirit tree & fairy ring, in building mode, asks which way to turn it
+  ("Which direction would you like to rotate the tree?": Clockwise / Anti-clockwise / 180 degrees)
+  and plays the dig dialogue (rsprox.net [2884](https://rsprox.net/download/2884), rev 230). The
+  first time is the long objection; the house save remembers that (`spiritTreeUprooted`, resent as
+  `poh_spirit_tree_uprooted` on login and on entering the house), so later turns, including after
+  a relog, are the short one. Outside building mode: "You must be in building mode to try rotating the tree." The turn
+  is kept off the hotspot's face, so Remove still finds the tree, and the 2×2 footprint (and the
+  house landing beside it) stays where it is.
 - **Lecterns:** Study opens `teletabs_craft_if` (403) after setting varp 4074 to the lectern's
   tablet enum (4108, 4178, 4179, 5267-5271 by lectern) and varp 2224 (quantity). Tabs set varbit
   10600; confirm makes one tablet every 4 ticks (`poh_create_magic_tablet`, synth 228), each
@@ -657,6 +666,26 @@ as it stands. The treasure chest reopens on the tier last picked, in any chest, 
 keeps its search and scroll when the same storage reopens, upgraded or not (rsprox captures 229/2803,
 229/2808, 229/2812, 229/271). Ours: the open state isn't saved, an upgrade builds the piece closed,
 and the remembered tier lasts until logout.
+
+Goblin decorations (`GoblinDecorations`, item `xmas20_decor`): in building mode, use on POH
+curtains, a limestone/marble fireplace, a pool, or a spirit tree / spirit tree & fairy ring draws
+the Christmas locs (`xmas20_poh_curtains_*`, `xmas20_poh_fireplace_2` / `_3`, `xmas20_poh_pool_*`,
+`xmas20_poh_spirit_tree` / `xmas20_poh_spirit_ring`) and leaves the item in the inventory, with
+"You decorate the Curtains/Limestone fireplace/... using your goblin decorations." Outside
+building mode: "You must be in building mode to try installing furniture." A clay
+fireplace answers "Only ordinary logs can be used to light the fireplace." Remove-decorations
+needs building mode ("You can only remove this kit in building mode."), then "Remove
+decorations?" (Yes - remove it. / No - leave it.) and clears the look with
+"You carefully remove the decorations from the Christmas curtains/Decorated limestone
+fireplace/..." Evidence: rsprox.net
+[260](https://rsprox.net/download/260) (curtains) and [261](https://rsprox.net/download/261)
+(limestone fireplace), rev 229; marble, pools and spirit trees match that pattern (no separate
+public capture; user). The item is not consumed (user). One use or remove updates every
+compatible piece of that category in the house (all curtains, all stone/marble fireplaces, all
+pools, all spirit trees). Varbits `xmas20_curtain` / `xmas20_fireplace` / `xmas20_pool` /
+`xmas20_tree` follow whether that category is decorated. Decorating and removing then reload the
+house behind `poh_loading` with that style's loading jingle. Frozen pools keep Drink;
+Christmas-Spirit Tree keeps Travel. Not done: the decorate animation, lighting a decorated fireplace.
 
 Pools of restoration to ornate rejuvenation (RejuvenationPool plugin) play `poh_pool_drink`
 when drunk from, with no message or sound (captures).

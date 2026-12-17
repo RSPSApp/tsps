@@ -30,6 +30,7 @@ const DUTY = Object.freeze([
 /** Off duty a guard strolls about the corner by the stairs; how often he takes a step is ours. */
 const REST = Object.freeze({ minX: 2764, maxX: 2768, minY: 2800, maxY: 2803, chance: 0.35 });
 
+/** The blow's 10-20 is uniform: ours. The Wiki says around 10, up to 20; the recording's two hits were 14 and 11. */
 const PUNCH = Object.freeze({ animation: 1402, sound: 1673, range: 1, min: 10, max: 20 });
 const FLYBACK = Object.freeze({ animation: 1379, delay: 20, sound: 521 });
 
@@ -95,9 +96,20 @@ module.exports = function createJail(api, common, { scenes, woken }) {
     player.setUntargetable(true);
     player.getMovementQueue().reset().setBlockMovement(true);
     const at = (ticks, step) => TaskManager.submit(new CountdownTask(player, ticks, () => {
-      if (caught.get(player) === token) step();
+      if (caught.get(player) !== token) return;
+      // A punch that kills ends it here: the player dies where they stood and wakes at their respawn, not in the cell.
+      if (player.getHitpoints() <= 0) {
+        if (faded) scenes.fade(player, false);
+        release(player);
+        return;
+      }
+      step();
     }));
-    at(timing.fade, () => scenes.fade(player, true));
+    let faded = false;
+    at(timing.fade, () => {
+      faded = true;
+      scenes.fade(player, true);
+    });
     at(timing.cell, () => {
       const [x, y] = CELL_TILES[Math.floor(Math.random() * CELL_TILES.length)];
       player.moveTo(new Location(x, y, 0));

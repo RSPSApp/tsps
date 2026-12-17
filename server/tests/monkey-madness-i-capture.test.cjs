@@ -364,6 +364,8 @@ test("Muruwoi praises the visitor only after the delivery, and the squad is busy
   f = await onAtoll(t, [2802, 2762, 0], { monkey: true, stage: 8, attributes: { [ATTRIBUTE("monkey-delivered")]: true } });
   assert.ok((await talk(f, 5266)).some((line) => line.includes("Well done on retrieving the captive")));
   for (const id of [7166, 7168]) { // in the tunnel; 1440 and 1441 are the final battle's
+    // Each on its own player: the busy line is random, and the log drops a line that repeats the one before it.
+    f = await onAtoll(t, [2802, 2762, 0], { monkey: true, stage: 8, attributes: { [ATTRIBUTE("monkey-delivered")]: true } });
     const lines = await talk(f, id);
     assert.ok(lines.some((line) => /Can't you see I'm busy\?|Can't talk now\.|I'm too busy to talk, sorry\./.test(line)), `${id}: ${lines.join(" | ")} ${f.messages.slice(-2).map(({ text }) => text)}`);
   }
@@ -442,4 +444,53 @@ test("a gorilla guard's punch puts the player in the cell standing again", async
   assert.ok(poses.lastIndexOf(-1) > poses.lastIndexOf(1379), `the player gets up: ${poses}`);
   const [x, y] = tile(f);
   assert.ok(x >= 2770 && x <= 2777 && y >= 2792 && y <= 2795, `in the cell: ${x},${y}`);
+});
+
+test("two squad blows landing on one tick never finish the Jungle Demon", async (t) => {
+  const f = await onAtoll(t, [2807, 2762, 0], { stage: 8, items: [ITEM.sigil],
+    attributes: { [ATTRIBUTE("sigil-given")]: true, [ATTRIBUTE("chapter4-seen")]: true, [ATTRIBUTE("garkor-asked")]: true } });
+  const p = f.player;
+  await play(f, () => wear(f, ITEM.sigil, "Wear"), ["Yes"], 70);
+  const demon = [...h.core.World.getNpcs()].find((npc) => npc?.getId?.() === 1443 && npc.getOwner?.() === p);
+  assert.ok(demon, "the Jungle Demon is unleashed");
+  const squad = [...h.core.World.getNpcs()].filter((npc) => npc && npc !== demon && npc.getOwner?.() === p);
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  Math.random = () => 0; // every gnome's blow lands
+  let revived = 0;
+  for (let i = 0; i < 150 && demon.getHitpoints() > 0; i++) {
+    if (demon.getHitpoints() > 2) demon.setHitpoints(2);
+    p.setHitpoints(99);
+    h.tick(f);
+    for (const npc of squad) npc.getMovementQueue().process();
+    demon.getCombat().getHitQueue().process(h.core.World.processCycle);
+    if (demon.getHitpoints() > 2) revived++;
+  }
+  Math.random = random;
+  assert.ok(demon.getHitpoints() > 0, "the squad cannot kill the demon");
+  assert.ok(revived > 0, "the squad's last blow heals it");
+  h.ticks(f, 5);
+  assert.notEqual(p.getAttribute(ATTRIBUTE("demon-killed")), true);
+});
+
+test("a guard's punch that kills does not jail the player after the respawn", async (t) => {
+  const f = await onAtoll(t, [2768, 2800, 0], { stage: 7 });
+  const p = f.player;
+  const guard = h.spawn(f, 5247, [2768, 2799, 0]);
+  p.setHitpoints(5);
+  for (let i = 0; i < 40 && !f.animations.some(({ id }) => id === 1379); i++) {
+    const at = guard.getLocation();
+    p.moveTo(new h.core.Location(at.getX(), at.getY() + 1, 0));
+    h.tick(f);
+  }
+  assert.ok(f.animations.some(({ id }) => id === 1379), "the guard's blow throws the player back");
+  const said = f.said.length;
+  for (let i = 0; i < 24; i++) {
+    h.tick(f);
+    p.getCombat().getHitQueue().process(h.core.World.processCycle);
+  }
+  const [x, y] = tile(f);
+  assert.ok(!(x >= 2770 && x <= 2777 && y >= 2792 && y <= 2795), `not carried into the cell: ${x},${y}`);
+  assert.ok(!f.said.slice(said).some(({ text }) => /newcomer/.test(text)), "no jail welcome after the death");
+  assert.notEqual(p.getAttribute(ATTRIBUTE("jail-count")), 1);
 });

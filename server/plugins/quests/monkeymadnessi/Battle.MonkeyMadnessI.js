@@ -232,15 +232,36 @@ module.exports = function createBattle(api, common, { scenes, beaten, dead }) {
     TaskManager.submit(new CountdownTask(npc, ticks, () => wound(demon, damage)));
   }
 
+  /** The squad's blows still on their way to the demon. */
+  const squadBlows = new WeakSet();
+
+  function revive(demon) {
+    const share = REVIVE.min + Math.random() * (REVIVE.max - REVIVE.min);
+    demon.heal(Math.round(demon.getDefinition().getHitpoints() * share));
+  }
+
   /** The squad wears the demon down but can't kill it: the last blow only heals it. */
   function wound(demon, damage) {
     if (!standing(demon)) return;
     if (damage >= demon.getHitpoints()) {
-      const share = REVIVE.min + Math.random() * (REVIVE.max - REVIVE.min);
-      demon.heal(Math.round(demon.getDefinition().getHitpoints() * share));
+      revive(demon);
       return;
     }
-    demon.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE)]);
+    const blow = new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE);
+    squadBlows.add(blow);
+    demon.getCombat().getHitQueue().addPendingDamage([blow]);
+  }
+
+  /**
+   * Several gnomes can queue a blow on one tick, each having seen the same hitpoints: the check is made again as each
+   * lands, so a blow that would finish the demon heals it instead.
+   */
+  function squadBlowLands({ target, hit }) {
+    if (!squadBlows.has(hit)) return;
+    squadBlows.delete(hit);
+    if (!standing(target) || hit.getDamage() < target.getHitpoints()) return;
+    hit.setDamage(0);
+    revive(target);
   }
 
   // ==========================================================================
@@ -324,6 +345,7 @@ module.exports = function createBattle(api, common, { scenes, beaten, dead }) {
     dismissFighters(player, battle);
   }
   api.onNpcDeath(died);
+  api.onCustomEvent("combat:damage-apply", squadBlowLands);
 
   function clear(player, { logout = false } = {}) {
     const battle = battles.get(player);

@@ -78,6 +78,12 @@ Rechecked on 17 December 2026 on `3a7a54ad90`, after merging main (#8155, #8157,
 
 Known difference until the combined osrsreboxed-db PR: the Wiki's transcript names the speaker of the Inspect-again line "Skrach needs Jubbly chompy in order to be unfrozen, ..." as "Fortuneteller". The recording shows Aris (ticks 88 and 1856, head 4847), so tsps renames her when the line plays. Dumper fixes for the RFD quest line will come together in one osrsreboxed-db PR after the whole quest line is merged.
 
+Review fixes on `0e11b15c25` (17 December 2026):
+- **Old saves at 80:** main's `skrach-stage` 80, and its state bit 16, read as 100, because on main the boat had already come by then. A cooked chompy on the beach also replays the boat from 90, so a save made during the boat's lead-in is no longer stuck.
+- **Holds:** the axe's box and Bugs's last line still hold the player until they are gone, as live does (ticks 692-698). Any close now releases them. Checked in game: with "You trim the roots of the tree back." up, dropping a bucket closed the box and freed the player (12393 back to 0). The next axe use hollowed the boat (70).
+- **Brutal arrows:** brutal arrows with the comp ogre bow can now shoot the jubbly, as the Wiki's Items required says.
+- **Revision:** the recording is revision 243.1.
+
 ## Runs
 
 ### 2026-12-17 · agent · claude-opus-5-5

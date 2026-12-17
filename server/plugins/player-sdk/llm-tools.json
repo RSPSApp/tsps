@@ -71,7 +71,7 @@
   },
   "actions_closeBank": {
     "signature": "sdk.actions.closeBank()",
-    "description": "Close the bank.",
+    "description": "Close the bank, or a deposit box that is open in its place.",
     "section": "Banks and shops"
   },
   "actions_closeInterface": {
@@ -127,6 +127,11 @@
   "actions_depositItem": {
     "signature": "sdk.actions.depositItem(target, amount = -1)",
     "description": "Deposit matching items; amount -1 (or \"all\") deposits every one.",
+    "section": "Banks and shops"
+  },
+  "actions_depositToGroupStorage": {
+    "signature": "sdk.actions.depositToGroupStorage(target, amount = -1)",
+    "description": "Deposit `amount` (1, 5, 10, any other number by X, -1 all) of an item from the backpack into the open group storage.",
     "section": "Banks and shops"
   },
   "actions_dismissBlockingUI": {
@@ -210,8 +215,13 @@
     "section": "Trading with players"
   },
   "actions_openBank": {
-    "signature": "sdk.actions.openBank({ timeoutTicks = 30 } = {})",
-    "description": "Open the nearest bank (a booth, chest or banker), walking to it.",
+    "signature": "sdk.actions.openBank({ timeoutTicks = 30, depositBox = false, tries = 3 } = {})",
+    "description": "Open the nearest bank, walking to it, as a player picks what offers it: any loc in view with a *Bank* option (a booth, a bank chest) or a bank chest's *Use* (Ferox Enclave, Castle Wars), or any NPC with a *Bank* option, whatever its name (a banker, Emerald Benedict, Jade, Fadli...): the nearest first, the next when one answers \"I can't reach that!\". With `depositBox`, a bank deposit box is the last one tried (`kind: \"deposit_box\"`: depositItem and depositAll work there, nothing can be withdrawn).",
+    "section": "Banks and shops"
+  },
+  "actions_openDepositBox": {
+    "signature": "sdk.actions.openDepositBox({ timeoutTicks = 30 } = {})",
+    "description": "Open the nearest bank deposit box (its Deposit option), walking to it. With it open, depositItem and depositAll deposit into it as they do into the bank; nothing can be withdrawn.",
     "section": "Banks and shops"
   },
   "actions_openDoor": {
@@ -223,6 +233,11 @@
     "signature": "sdk.actions.openGE({ timeoutTicks = 30 } = {})",
     "description": "Open the Grand Exchange at its clerks or a booth, walking there.",
     "section": "The Grand Exchange"
+  },
+  "actions_openGroupStorage": {
+    "signature": "sdk.actions.openGroupStorage({ timeoutTicks = 10 } = {})",
+    "description": "Open the Group Ironman group storage from the open bank (its Group Storage button), as a member of a group.",
+    "section": "Banks and shops"
   },
   "actions_openShop": {
     "signature": "sdk.actions.openShop(target = /shop|store|general/i, { timeoutTicks = 30 } = {})",
@@ -248,6 +263,11 @@
     "signature": "sdk.actions.sailTo(x, y, tolerance = 3, { timeoutTicks = 2000, stop = true } = {})",
     "description": "Sail the boat this player is aboard to within `tolerance` tiles of (x, y): the route over open water that keeps the whole hull off the land (sdk.planSail), steered by the helm's 16 headings, planned again when the boat is blown off, blocked or runs aground. The player must be at the helm (`interactLoc(/^Helm$/, \"Navigate\")`); the first heading starts the boat as the game's own setting says. On arrival it lowers the sails (`stop`, default true). Succeeds with `{ x, y }`, the sea tile reached; fails `not_aboard`, `cant_reach`, `aground` or `timeout`.",
     "section": "Getting about"
+  },
+  "actions_saveGroupStorage": {
+    "signature": "sdk.actions.saveGroupStorage()",
+    "description": "Save the group storage: what was moved while it was open is kept (closing it saves too).",
+    "section": "Banks and shops"
   },
   "actions_searchGE": {
     "signature": "sdk.actions.searchGE(query)",
@@ -275,8 +295,8 @@
     "section": "Getting about"
   },
   "actions_smithAtAnvil": {
-    "signature": "sdk.actions.smithAtAnvil(product, bar = /bar$/i)",
-    "description": "Use a bar on a nearby anvil, then pick `product` from its menu.",
+    "signature": "sdk.actions.smithAtAnvil(product, bar = /bar$/i, { timeoutTicks = 120 } = {})",
+    "description": "Use a bar on a nearby anvil and smith `product` (a name or pattern: \"Bronze dagger\", /med helm/i) from the smithing grid, All of them; a bar that opens a make-X menu picks from that.",
     "section": "Skilling"
   },
   "actions_stringAmulet": {
@@ -389,10 +409,20 @@
     "description": "Walk to a tile, as a player would: on this floor it plans the route, walks it leg by leg, opens closed doors and gates on the way and replans when blocked. On another floor (`z`), or when no walk gets there, it travels: the route joins the walking by the live game's stairs, ladders, shortcuts, boats and other transports this player meets the requirements of (sdk.planTravel), and clicks each. Arrives within `tolerance` tiles, on floor `z` (default: this one).",
     "section": "Getting about"
   },
+  "actions_withdrawFromGroupStorage": {
+    "signature": "sdk.actions.withdrawFromGroupStorage(target, amount = 1)",
+    "description": "Withdraw `amount` (1, 5, 10, any other number by X, -1 all) of an item from the open group storage into the backpack.",
+    "section": "Banks and shops"
+  },
   "actions_withdrawItem": {
     "signature": "sdk.actions.withdrawItem(target, amount = 1, { asNote = false } = {})",
     "description": "Withdraw an item from the open bank: an amount, or as notes.",
     "section": "Banks and shops"
+  },
+  "queries_accountMode": {
+    "signature": "sdk.queries.accountMode()",
+    "description": "The account type the client shows (the ironman varbit): \"none\", \"ironman\", \"ultimate\", \"hardcore\", \"group\", \"group-hardcore\" or \"group-unranked\"; null when the cache does not name the varbit.",
+    "section": "queries"
   },
   "queries_attackDelay": {
     "signature": "sdk.queries.attackDelay(handle)",
@@ -477,6 +507,16 @@
   "queries_fishingOption": {
     "signature": "sdk.queries.fishingOption(npc, tool)",
     "description": "The click option (1-based) that fishes a spot with this tool (a Fishing TOOLS name), or 0.",
+    "section": "queries"
+  },
+  "queries_getGroup": {
+    "signature": "sdk.queries.getGroup()",
+    "description": "The Group Ironman group as its tab draws it (clan type 1): `{ name, leader, size, prestige, lives, members: [{ name, leader, online, world, prestige }] }`, or null outside a group. online/world from the clan channel; a member's prestige star is extra-info bit 28; size, group prestige and Hardcore lives are clan settings 37, 39 and 41 (gim_sidepanel's scripts).",
+    "section": "queries"
+  },
+  "queries_getGroupStorage": {
+    "signature": "sdk.queries.getGroupStorage()",
+    "description": "The Group Ironman group storage while it is open (interface shared_bank): its items as the client draws them, from inventory inv_group_temp, `[{ slot, id, name, count }]`; null when it is not open.",
     "section": "queries"
   },
   "queries_inLevelRange": {
@@ -777,6 +817,11 @@
   "read_getChatFrom": {
     "signature": "sdk.read.getChatFrom(name, limit = 100)",
     "description": "Recent chat from one player.",
+    "section": "read"
+  },
+  "read_getClan": {
+    "signature": "sdk.read.getClan(clanType = 0)",
+    "description": "A clan of one type as the clan packets told the client (CLANSETTINGS and CLANCHANNEL, full and delta): 0 your clan, 1 your Group Ironman group (affined), 2 a guest clan. `{ name, owner, members: [{ name, rank, muted, extraInfo }], vars: { id: value }, channel: { name, users: [{ name, rank, world }] } | null }`, or null when the client has none of that type.",
     "section": "read"
   },
   "read_getClientEvents": {

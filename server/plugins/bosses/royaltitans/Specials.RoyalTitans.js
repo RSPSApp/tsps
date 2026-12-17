@@ -208,7 +208,7 @@ function startRow(npc, target) {
       if (standing) {
         for (const player of standing) {
           const damage = 1 + core.Misc.getRandom(Shared.WALL_MAX - 1);
-          player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
+          Shared.hitPlayer(npc, player, damage);
           CombatAchievements.avoidableDamage(player, damage, "row");
         }
         continue;
@@ -334,6 +334,11 @@ function expireRows(session) {
   }
 }
 
+/** The titan whose element it is: fire Branda's, ice Eldric's (whose walls, blast tiles and elementals they are). */
+function titanOfElement(session, kind) {
+  return kind === "fire" ? session.branda : session.eldric;
+}
+
 /** Standing on a live row tile deals the wall hit (Wiki max 12). */
 function tickRows(session) {
   // Contact damage pulses about every 3 ticks (rate estimated [EST]): every tick felt
@@ -342,9 +347,10 @@ function tickRows(session) {
     for (const player of session.players) {
       if (!alive(player)) continue;
       const pos = tileOf(player);
-      if (rowsAt(session, pos.x, pos.y).length === 0) continue;
+      const rows = rowsAt(session, pos.x, pos.y);
+      if (rows.length === 0) continue;
       const damage = 1 + core.Misc.getRandom(Shared.WALL_MAX - 1);
-      player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
+      Shared.hitPlayer(titanOfElement(session, rows[0].getAttribute(Shared.ROW_ATTRIBUTE).kind), player, damage);
       CombatAchievements.avoidableDamage(player, damage, "row");
     }
   }
@@ -435,7 +441,7 @@ const LANDING_DAMAGE_MAX = 30;
  * the warning; its outer columns are safe. It is a jump attack: avoidable damage for Perfect Royal
  * Titans.
  */
-function knockBackFromLanding(session, tile) {
+function knockBackFromLanding(session, tile, npc = null) {
   const landing = new Set();
   for (let x = tile[0]; x <= tile[0] + 2; x++) {
     for (let y = tile[1]; y <= tile[1] + 2; y++) {
@@ -452,14 +458,14 @@ function knockBackFromLanding(session, tile) {
     player.getCombat().reset();
     player.moveTo(new core.Location(centre.x, centre.y, player.getLocation().getZ()));
     const damage = LANDING_DAMAGE_MIN + core.Misc.getRandom(LANDING_DAMAGE_MAX - LANDING_DAMAGE_MIN);
-    player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
+    Shared.hitPlayer(npc, player, damage);
     CombatAchievements.avoidableDamage(player, damage, "jump");
   }
 }
 
 function landTitan(session, npc, tile, spawnAnim, spawnGfx, floors) {
   if (!fighting(npc) || session.area.isDestroyed()) return;
-  knockBackFromLanding(session, tile);
+  knockBackFromLanding(session, tile, npc);
   const staticTile = Shared.instanceTile(session.area, tile[0], tile[1], tile[2]);
   npc.moveTo(new core.Location(staticTile.x, staticTile.y, staticTile.z));
   // Static for the rest of the fight: nothing moves it again, not even a player beneath it.
@@ -657,7 +663,8 @@ function blastPulse(session, id, ids) {
     if (pos.x === safeAt.x && pos.y === safeAt.y) continue;
     const damage = core.Misc.getRandom(Shared.BLAST_MAX);
     if (damage <= 0) continue;
-    player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
+    // The titan whose element the player's tile pulsed.
+    Shared.hitPlayer(titanOfElement(session, grid.get(Shared.tileKey(pos.x, pos.y))), player, damage);
     CombatAchievements.avoidableDamage(player, damage, "blast");
   }
   // The other element's grid destroys an elemental outright; its own element's leaves it be (Wiki).

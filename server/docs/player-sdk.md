@@ -127,14 +127,22 @@ open.
 Movement and interaction: `walkTo`, `openDoor`, `talkTo`, `interactNpc`, `interactLoc`,
 `pickpocketNpc`, `pickupItem`, `dropItem`, `useItemOnLoc`, `useItemOnNpc`.
 UI: `dismissBlockingUI`, `navigateDialog`, `waitForDialogClose`, `closeInterface`.
-Bank and shop: `openBank` (a booth, a bank chest's *Use* or a banker), `closeBank`, `depositItem`, `withdrawItem`, `openShop`,
-`closeShop`, `buyFromShop`, `sellToShop`. With the bank open, `equipItem` wears from the bank's side panel
+Bank and shop: `openBank` (the nearest loc or NPC in view offering *Bank*, whatever its name, or a bank chest's *Use*; the next
+one when the first cannot be reached; `depositBox: true` takes a deposit box last), `closeBank`, `depositItem`, `withdrawItem`, `openShop`,
+`closeShop`, `buyFromShop`, `sellToShop`. `openDepositBox` opens a bank deposit box; with it open `depositItem` and `depositAll` deposit
+into it. A Group Ironman opens the group storage from the open bank (`openGroupStorage`), then `depositToGroupStorage`,
+`withdrawFromGroupStorage` and `saveGroupStorage` (moves are kept only by Save, as in game); `sdk.queries.getGroupStorage()` lists it.
+A click the game answers with "I can't reach that!" fails with `reason: "cant_reach"` that tick (`waitForSettle` returns
+`result: "cant_reach"`), rather than waiting out the server's walk-to-interact. With the bank open, `equipItem` wears from the bank's side panel
 (`sdk.write.bankWear`) and the bank stays open, so a trip's gear goes on in one visit.
 Combat and equipment: `attack`, `attackPlayer`, `castSpell`, `castSpellOnPlayer`,
 `equipItem`, `unequipItem`, `getEquipment`, `findEquippedItem`, `eatFood`,
 `activatePrayer`, `deactivatePrayer`, `deactivateAllPrayers`.
-Skills: `chopTree`, `mineRock`, `burnLogs`, `fletchLogs`, `craftLeather`, `smithAtAnvil`,
-`craftJewelry`, `enchantItem`, `stringAmulet`.
+Skills: `chopTree`, `mineRock`, `burnLogs`, `fletchLogs`, `craftLeather`, `smithAtAnvil` (the anvil's smithing grid: the product's
+component from the cache's layout, All of them), `craftJewelry`, `enchantItem`, `stringAmulet`.
+Groups: `sdk.read.getClan(clanType)` (the clan packets: 0 your clan, 1 your Group Ironman group, 2 a guest clan),
+`sdk.queries.getGroup()` (the group as its tab draws it: leader, who is online, prestige, Hardcore lives) and
+`sdk.queries.accountMode()` (the ironman varbit). Group chat arrives in `getChat` as type `clan` with the group's `channel`.
 Trade: `tradeWith`, `offerTradeItems`, `acceptTrade`, `declineTrade`, `trade` (a whole
 trade in one call: request, offer, check what the other side offers, accept both screens),
 `serveTrades` (keep accepting trades that match a rule, for a bot that buys or sells).
@@ -204,6 +212,17 @@ existing action first and test the result a player can observe.
   map; a way only through something else needs the script to click it itself.
 - **Timing.** A tick-perfect action is possible only with the `tick` style, not with async
   `bot` calls that wait between steps.
+
+### Next: what a player knows that the SDK cannot read yet
+
+The clicks cover most skills; a bot still lacks what a player learns from the map and the wiki. Planned, in order, each from
+TSPS's own definitions (static) or the packets the client is sent:
+
+1. **Skill catalogue and `npcSites`.** Every skill's methods (trees, rocks, spots, recipes: level, XP, tool, inputs, outputs,
+   sites) from the skill plugins' data; `npcSites` finds any NPC by name or option, as `objectSites` finds locs.
+2. **Teleports in `planTravel`.** Home, spellbook, jewellery and tablet teleports, fairy rings and spirit trees the player can use.
+3. **Quest state, diaries and the shop catalogue.** Each quest's state from its varps; diary tasks and their completion from the
+   diary definitions and varbits; which shop sells what.
 
 ## How actions reach the game
 
@@ -776,7 +795,8 @@ a ceiling only goes down, and the files a script's reads go through hold none of
 * **Hints, graphics and projectiles are recorded at the `PacketSender` method**, not decoded from bytes: content that sends one as a raw frame
   past the sender is not seen. Chat is complete: a line a recorded method sends is kept from the call, and every other chat frame (the
   friends chat, clans, Group Ironman, private messages, which content sends raw) is decoded from the frame (`Frames.decodeChat`), as types
-  `channel`, `clan`, `private`, `private_out`, `game` or `typed`.
+  `channel`, `clan`, `private`, `private_out`, `game` or `typed`. The clan frames (`CLAN_SETTINGS_FULL` / `_DELTA`,
+  `CLAN_CHANNEL_FULL` / `_DELTA`) are decoded into the mirror's clans (`Frames.applyClan`).
 * **A watched bot is flushed only once it has a world slot.** A plan's script starts as the bot is spawned, before the world adds it; a
   sync encoded then was for index 0, and the bot never decoded another (it never saw its foe). `PlayerSession.flushClient` now waits for
   the slot (`tests/player-sdk-sync.test.cjs`). A tap that still loses its place resyncs, at most once in 10 ticks, and logs it once.

@@ -230,6 +230,11 @@ export type NpcView = Tile & ActorUpdateView & {
    * combat level. Each field is optional; an object with none resets them all.
    */
   typeCustomisation?: NpcTypeCustomisationView;
+  /**
+   * Which of the type's five menu options are enabled (live's npc `enabled_ops`): bit i set means
+   * option i+1 is clickable, 0x1f all of them. Absent: the type's own (all on).
+   */
+  enabledOps?: number;
   /** A fade of its model (OSRS npc transparency): `from` (-1 its current look) to `to`, 0 opaque to 255 invisible. */
   transparency?: { startCycles: number; endCycles: number; from: number; to: number };
   /** OSRS tinting, as for players: an HSL tint over client cycles. */
@@ -252,6 +257,7 @@ export type NpcSyncState = {
   headIcons: Map<number, number>;
   interactionIndices: Map<number, number>;
   worldViews: Map<number, number>;
+  enabledOps: Map<number, number>;
 };
 
 export type ProjectileView = {
@@ -3081,7 +3087,7 @@ export function createPlayerSyncState(
 export function createNpcSyncState(): NpcSyncState {
   return {
     indices: [], lastTiles: new Map(), typeIds: new Map(), headIcons: new Map(),
-    interactionIndices: new Map(), worldViews: new Map(),
+    interactionIndices: new Map(), worldViews: new Map(), enabledOps: new Map(),
   };
 }
 
@@ -3190,6 +3196,7 @@ const NPC_MASK = {
   MODEL_CUSTOMISATION: 0x1000,
   BASE_ANIMATIONS: 0x2000,
   TRANSPARENCY: 0x8000,
+  ENABLED_OPS: 0x2,
   SPOT_ANIM: 0x20000,
   TINT: 0x100,
   TYPE_CUSTOMISATION: 0x40000,
@@ -3317,8 +3324,9 @@ function playerUpdateMask(
     (view.graphics?.length ? PLAYER_MASK.SPOT_ANIM : 0);
 }
 
-function npcUpdateMask(view: NpcView, writeInteraction: boolean, writeHeadIcon = false): number {
+function npcUpdateMask(view: NpcView, writeInteraction: boolean, writeHeadIcon = false, writeEnabledOps = false): number {
   return (writeInteraction ? NPC_MASK.FACE_ENTITY : 0) |
+    (writeEnabledOps ? NPC_MASK.ENABLED_OPS : 0) |
     (writeHeadIcon ? NPC_MASK.HEAD_ICONS : 0) |
     (view.animation ? NPC_MASK.ANIMATION : 0) |
     (view.hits || view.health || view.bars?.length ? NPC_MASK.HIT : 0) |
@@ -3415,10 +3423,13 @@ function writePlayerUpdateBlock(
   return Buffer.from(bytes);
 }
 
-function writeNpcUpdateBlock(view: NpcView, writeInteraction: boolean, writeHeadIcon = false): Buffer {
+function writeNpcUpdateBlock(view: NpcView, writeInteraction: boolean, writeHeadIcon = false, writeEnabledOps = false): Buffer {
   const bytes: number[] = [];
-  const mask = npcUpdateMask(view, writeInteraction, writeHeadIcon);
+  const mask = npcUpdateMask(view, writeInteraction, writeHeadIcon, writeEnabledOps);
   writeMask(bytes, mask);
+  // Our own mask bit (0x2), the byte straight after the mask, plus 128. The gateway re-encodes it
+  // into the real protocol's OPS block (mask 0x8000, the same byte); the web client only decodes it.
+  if (writeEnabledOps) byteA(bytes, view.enabledOps! & 0x1f);
   if (writeInteraction) {
     const target = (view.interactionIndex ?? -1) < 0 ? 0xffffff : view.interactionIndex! & 0xffffff;
     shortLEA(bytes, target);
@@ -3774,7 +3785,8 @@ export function encodeNpcSync(
     }
     const writeInteraction = state.interactionIndices.get(index) !== (view.interactionIndex ?? -1);
     const writeHeadIcon = (state.headIcons.get(index) ?? -1) !== (view.headIcon ?? -1);
-    const block = npcUpdateMask(view, writeInteraction, writeHeadIcon) !== 0;
+    const writeEnabledOps = view.enabledOps !== undefined && (state.enabledOps.get(index) ?? -1) !== view.enabledOps;
+    const block = npcUpdateMask(view, writeInteraction, writeHeadIcon, writeEnabledOps) !== 0;
     if (view.runDirection >= 0 && view.walkDirection >= 0) {
       writer.writeBits(1, 1);
       writer.writeBits(2, 2);
@@ -3811,7 +3823,7 @@ export function encodeNpcSync(
       readd.add(index);
     }
     if (block && nextIndices[nextIndices.length - 1] === index) {
-      updateBlocks.push(writeNpcUpdateBlock(view, writeInteraction, writeHeadIcon));
+      updateBlocks.push(writeNpcUpdateBlock(view, writeInteraction, writeHeadIcon, writeEnabledOps));
     }
   }
 
@@ -3844,7 +3856,8 @@ export function encodeNpcSync(
     const writeInteraction = interaction >= 0
       || (readd.has(view.index) && (state.interactionIndices.get(view.index) ?? -1) >= 0);
     const writeHeadIcon = (view.headIcon ?? -1) >= 0;
-    const block = npcUpdateMask(view, writeInteraction, writeHeadIcon) !== 0;
+    const writeEnabledOps = view.enabledOps !== undefined;
+    const block = npcUpdateMask(view, writeInteraction, writeHeadIcon, writeEnabledOps) !== 0;
     writer.writeBits(1, block ? 1 : 0);
     const worldView = view.worldView;
     writer.writeBits(1, worldView != null ? 1 : 0);
@@ -3857,7 +3870,7 @@ export function encodeNpcSync(
     if (crossFloor) writer.writeBits(2, view.level & 3);
     nextIndices.push(view.index);
     nextSet.add(view.index);
-    if (block) updateBlocks.push(writeNpcUpdateBlock(view, writeInteraction, writeHeadIcon));
+    if (block) updateBlocks.push(writeNpcUpdateBlock(view, writeInteraction, writeHeadIcon, writeEnabledOps));
   }
   writer.writeBits(16, 0xffff);
 
@@ -3867,6 +3880,7 @@ export function encodeNpcSync(
   state.headIcons.clear();
   state.interactionIndices.clear();
   state.worldViews.clear();
+  state.enabledOps.clear();
   for (const index of nextIndices) {
     const view = desired.get(index);
     if (view) {
@@ -3875,6 +3889,7 @@ export function encodeNpcSync(
       state.headIcons.set(index, view.headIcon ?? -1);
       state.interactionIndices.set(index, view.interactionIndex ?? -1);
       state.worldViews.set(index, view.worldView ?? -1);
+      if (view.enabledOps !== undefined) state.enabledOps.set(index, view.enabledOps);
     }
   }
   const sync = Buffer.concat([writer.toBuffer(), ...updateBlocks]);

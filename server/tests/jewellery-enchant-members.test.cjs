@@ -85,3 +85,119 @@ test('members world accepts sapphire ring',async t=>{
   assert.equal(f.inv.getAmount(ids.COSMIC_RUNE),0);assert.equal(f.inv.getAmount(ids.WATER_RUNE),0);
   assert.deepEqual(gains,[17.5]);
 });
+test('members world refuses ruby necklace until the museum teaches the enchantment',async t=>{
+  const f=actor(t),ids=core.ItemIdentifiers,s=f.p.getSkillManager();
+  assert.equal(core.WorldDefinition.isMembersWorld(),true);
+  assert.ok(PM.loadedPlugins.includes('Museum'),'Museum registered');
+  const digSite=require('../plugins/quests/QuestRuntime').getRegisteredQuests().find(quest=>quest.key==='the_dig_site');
+  assert.ok(digSite,'Dig Site quest registered');digSite.setStage(f.p,9);
+  s.setExperience(core.Skill.MAGIC,core.SkillManager.getExperienceForLevel(49));
+  s.setMaxLevel(core.Skill.MAGIC,49);s.setCurrentLevel(core.Skill.MAGIC,49,false);
+  f.inv.add(new core.Item(ids.RUBY_NECKLACE),false);
+  f.inv.add(new core.Item(ids.COSMIC_RUNE,2),false);f.inv.add(new core.Item(ids.FIRE_RUNE,10),false);
+  const messages=[],send=f.p.sendMessage.bind(f.p);
+  t.mock.method(f.p,'sendMessage',message=>{messages.push(message);return send(message)});
+  const gains=[],add=s.addExperiences.bind(s);
+  t.mock.method(s,'addExperiences',(skill,xp)=>{if(skill===core.Skill.MAGIC)gains.push(xp);return add(skill,xp)});
+  const animations=[],graphics=[],scripts=[],sounds=[];
+  const animate=f.p.performAnimation.bind(f.p);
+  t.mock.method(f.p,'performAnimation',animation=>{animations.push(animation.getId());return animate(animation)});
+  const graphic=f.p.performGraphic.bind(f.p);
+  t.mock.method(f.p,'performGraphic',gfx=>{graphics.push(gfx.getId());return graphic(gfx)});
+  const sender=f.p.getPacketSender();
+  const script=sender.sendClientScript.bind(sender);
+  t.mock.method(sender,'sendClientScript',(id,...args)=>{scripts.push([id,...args]);return script(id,...args)});
+  const sound=sender.sendSound.bind(sender);
+  t.mock.method(sender,'sendSound',(id,...args)=>{sounds.push(id);return sound(id,...args)});
+  const click=async(spell='Lvl-3 Enchant',itemId=ids.RUBY_NECKLACE)=>{
+    const w=core.CacheDefinitions.getSpellByName(spell);assert.ok(w);
+    const slot=f.inv.getSlotForItemId(itemId);assert.ok(slot>=0);
+    await f.c.dispatch([{type:'widget_target',sourceWidgetId:w.widgetId,sourceItemId:w.itemId,sourceSlot:-1,
+      targetWidgetId:149<<16,targetSlot:slot,targetItemId:itemId}]);f.c.processTurnPackets();
+  };
+  messages.length=0;await click();
+  assert.deepEqual(messages,['You have not yet discovered the secret to enchanting ruby necklaces.']);
+  assert.deepEqual(animations,[]);assert.deepEqual(graphics,[]);assert.deepEqual(scripts,[]);assert.deepEqual(sounds,[]);
+  for(let i=0;i<8;i++)turn(f);
+  assert.equal(f.inv.getAmount(ids.RUBY_NECKLACE),1,'the refused necklace stays');
+  assert.equal(f.inv.getAmount(ids.DIGSITE_PENDANT_5_),0);
+  assert.equal(f.inv.getAmount(ids.COSMIC_RUNE),2);assert.equal(f.inv.getAmount(ids.FIRE_RUNE),10);
+  assert.deepEqual(gains,[]);
+  messages.length=0;await click('Lvl-1 Enchant');
+  assert.deepEqual(messages,['This spell cannot be cast on that item.'],'other enchant spells keep the generic refusal');
+  assert.equal(f.inv.getAmount(ids.RUBY_NECKLACE),1);assert.equal(f.inv.getAmount(ids.COSMIC_RUNE),2);
+  f.inv.add(new core.Item(ids.RUBY_AMULET),false);
+  messages.length=0;await click('Lvl-3 Enchant',ids.RUBY_AMULET);
+  assert.deepEqual(messages,[]);
+  for(let i=0;i<8;i++)turn(f);
+  assert.equal(f.inv.getAmount(ids.AMULET_OF_STRENGTH),1,'other Lvl-3 recipes are unaffected');
+  assert.equal(f.inv.getAmount(ids.RUBY_AMULET),0);assert.equal(f.inv.getAmount(ids.RUBY_NECKLACE),1);
+  assert.equal(f.inv.getAmount(ids.COSMIC_RUNE),1);assert.equal(f.inv.getAmount(ids.FIRE_RUNE),5);
+  assert.deepEqual(gains,[59]);
+  f.inv.add(new core.Item(ids.CLEAN_NECKLACE),false);
+  const npc=core.NPC.create(1903,new core.Location(3223,3218,0));
+  core.World.getNpcs().add(npc);
+  t.after(()=>core.World.getNpcs().remove(npc));
+  const cleanSlot=f.inv.getSlotForItemId(ids.CLEAN_NECKLACE);assert.ok(cleanSlot>=0);
+  await f.c.dispatch([{type:'item_on_npc',targetIndex:npc.getIndex(),itemId:ids.CLEAN_NECKLACE,
+    slot:cleanSlot,widgetId:149<<16}]);f.c.processTurnPackets();
+  assert.equal(f.p.getDialogueManager().isActive(),true,'the clean necklace starts the archaeologist assessment');
+  const continueChild={217:5,231:5,193:0,229:2};
+  for(let step=0;step<20 && f.p.getDialogueManager().isActive();step++){
+    const group=f.p.getPacketSender().getChatboxGroupId();
+    assert.ok(group in continueChild,`the assessment shows a continue box, not group ${group}`);
+    await f.c.dispatch([{type:'dialogue_continue',widgetId:(group<<16)|continueChild[group],childIndex:-1}]);
+    f.c.processTurnPackets();
+  }
+  assert.equal(f.p.getDialogueManager().isActive(),false);
+  assert.equal(f.inv.getAmount(ids.CLEAN_NECKLACE),0,'the hand-in consumes the clean necklace');
+  messages.length=0;await click();
+  assert.deepEqual(messages,[]);
+  for(let i=0;i<8;i++)turn(f);
+  assert.equal(f.inv.getAmount(ids.DIGSITE_PENDANT_5_),1);assert.equal(f.inv.getAmount(ids.RUBY_NECKLACE),0);
+  assert.equal(f.inv.getAmount(ids.COSMIC_RUNE),0);assert.equal(f.inv.getAmount(ids.FIRE_RUNE),0);
+  assert.deepEqual(gains,[59,59]);
+});
+test('a saved museum lesson unlocks ruby necklace enchanting after reload',async t=>{
+  const ids=core.ItemIdentifiers,digSite=require('../plugins/quests/QuestRuntime').getRegisteredQuests().find(quest=>quest.key==='the_dig_site');
+  const oldSave=actor(t),reloaded=actor(t);
+  for(const f of [oldSave,reloaded]){
+    digSite.setStage(f.p,9);
+    const s=f.p.getSkillManager();
+    s.setExperience(core.Skill.MAGIC,core.SkillManager.getExperienceForLevel(49));
+    s.setMaxLevel(core.Skill.MAGIC,49);s.setCurrentLevel(core.Skill.MAGIC,49,false);
+    f.inv.add(new core.Item(ids.RUBY_NECKLACE),false);
+    f.inv.add(new core.Item(ids.COSMIC_RUNE,1),false);f.inv.add(new core.Item(ids.FIRE_RUNE,5),false);
+  }
+  reloaded.p.setAttribute('museum:state',{dig:{shown:[ids.CLEAN_NECKLACE]}});
+  const messages=[],send=oldSave.p.sendMessage.bind(oldSave.p);
+  t.mock.method(oldSave.p,'sendMessage',message=>{messages.push(message);return send(message)});
+  const click=async f=>{
+    const w=core.CacheDefinitions.getSpellByName('Lvl-3 Enchant');assert.ok(w);
+    const slot=f.inv.getSlotForItemId(ids.RUBY_NECKLACE);assert.ok(slot>=0);
+    await f.c.dispatch([{type:'widget_target',sourceWidgetId:w.widgetId,sourceItemId:w.itemId,sourceSlot:-1,
+      targetWidgetId:149<<16,targetSlot:slot,targetItemId:ids.RUBY_NECKLACE}]);f.c.processTurnPackets();
+  };
+  await click(oldSave);
+  assert.deepEqual(messages,['You have not yet discovered the secret to enchanting ruby necklaces.'],
+    'an old save without museum:state keeps the refusal');
+  assert.equal(oldSave.inv.getAmount(ids.RUBY_NECKLACE),1);
+  await click(reloaded);
+  for(let i=0;i<8;i++)turn(reloaded);
+  assert.equal(reloaded.inv.getAmount(ids.DIGSITE_PENDANT_5_),1,'the saved lesson unlocks it after reload');
+  assert.equal(reloaded.inv.getAmount(ids.RUBY_NECKLACE),0);
+  assert.equal(reloaded.inv.getAmount(ids.COSMIC_RUNE),0);assert.equal(reloaded.inv.getAmount(ids.FIRE_RUNE),0);
+});
+test('the undiscovered ruby necklace refusal precedes Magic level and rune checks',async t=>{
+  const f=actor(t),ids=core.ItemIdentifiers,s=f.p.getSkillManager();
+  s.setExperience(core.Skill.MAGIC,0);s.setMaxLevel(core.Skill.MAGIC,1);s.setCurrentLevel(core.Skill.MAGIC,1,false);
+  f.inv.add(new core.Item(ids.RUBY_NECKLACE),false);
+  const messages=[],send=f.p.sendMessage.bind(f.p);
+  t.mock.method(f.p,'sendMessage',message=>{messages.push(message);return send(message)});
+  const w=core.CacheDefinitions.getSpellByName('Lvl-3 Enchant');assert.ok(w);
+  const slot=f.inv.getSlotForItemId(ids.RUBY_NECKLACE);assert.ok(slot>=0);
+  await f.c.dispatch([{type:'widget_target',sourceWidgetId:w.widgetId,sourceItemId:w.itemId,sourceSlot:-1,
+    targetWidgetId:149<<16,targetSlot:slot,targetItemId:ids.RUBY_NECKLACE}]);f.c.processTurnPackets();
+  assert.deepEqual(messages,['You have not yet discovered the secret to enchanting ruby necklaces.']);
+  assert.equal(f.inv.getAmount(ids.RUBY_NECKLACE),1);
+});

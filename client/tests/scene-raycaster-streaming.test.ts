@@ -99,8 +99,8 @@ assert.equal(pickSol(0, -1), 1, "a size-1 NPC is clicked anywhere in its model's
 assert.equal(pickSol(-2.1, -1), 0, "outside the box plus 8 units");
 console.log("Scene raycaster large NPC bounds regression passed");
 
-// Snowy knight (5554) flies: its posed model sits above its origin. The client's bounds start
-// height and bottomY at 0 (Model.calculateBoundsCylinder), so the clickbox reaches the ground.
+// Snowy knight (5554) flies: its posed model sits above its origin. The client's pick box starts
+// all six extents at 0 (Model.calculateExtremeInternal), so the clickbox reaches the ground.
 {
     const wing = [[3089.9, -1.5, 3494], [3090.1, -1.5, 3494], [3090, -1.0, 3494]] as const;
     raycaster.npcPickTrianglesProvider = undefined;
@@ -115,6 +115,19 @@ console.log("Scene raycaster large NPC bounds regression passed");
     });
     assert.equal(pickSol(0, -0.6), 1, "clickable down to the posed origin");
     assert.equal(pickSol(0, -0.3), 0, "not below the posed origin");
+    // A frame drawn to one side of the tile centre: the box reaches back to the origin column.
+    const side = [[3090.5, -1.5, 3494], [3090.7, -1.5, 3494], [3090.6, -1.0, 3494]] as const;
+    raycaster.npcPickTrianglesProvider = undefined;
+    raycaster.npcTrianglesProvider = () => [...side];
+    assert.equal(pickSol(0.6, -1.2), 1, "a sideways frame is clicked on its wings");
+    assert.equal(pickSol(0, -1.2), 1, "and beside them, back to its origin column");
+    assert.equal(pickSol(0, -0.4), 1, "and below, down to the ground at its origin");
+    assert.equal(pickSol(-0.4, -1.2), 0, "but not past its origin on the other side");
+    // The posed origin's X wins over the NPC's tile position too.
+    raycaster.npcPickTrianglesProvider = () => ({
+        points: new Float32Array(side.flat()), count: 3, originX: 3090.6, originY: 0, originZ: 3494,
+    });
+    assert.equal(pickSol(0, -1.2), 0, "a posed origin under the wings keeps the box there");
     raycaster.npcPickTrianglesProvider = undefined;
     // A large NPC still needs a face under the mouse; only its box reaches the ground.
     raycaster.osrsClient.npcEcs.getSize = () => 3;

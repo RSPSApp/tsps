@@ -639,6 +639,12 @@ test('the guardian refuses attacks before the quest and every spell', () => {
   assert.equal(area.canAttack(attacker, guardian), false);
   assert.equal(messages.at(-1), 'Your spells do not seem to affect it.');
   assert.equal(area.canAttack(attacker, { getId: () => N.MONK_OF_ZAMORAK_17 }), null);
+  h.player.getCombat = () => ({ getSelectedSpell: () => null });
+  assert.equal(area.canAttack(attacker, guardian, { type: () => core.CombatType.MAGIC }), false,
+    'a Magic combat method is refused even without a selected spell');
+  assert.equal(messages.at(-1), 'Your spells do not seem to affect it.');
+  assert.equal(area.canAttack(attacker, guardian, { type: () => core.CombatType.RANGED }), null,
+    'a non-Magic method is allowed without a selected spell');
 });
 
 test('the temple doors are left to Doors once the King is told, and for anyone inside', () => {

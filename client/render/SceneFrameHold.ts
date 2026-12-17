@@ -12,12 +12,23 @@ export class SceneFrameHold {
     static readonly MAX_HOLD_MS = 10_000;
 
     private holdingSinceMs = -1;
+    private held = false;
+
+    /** Whether the last frame presented the held scene. */
+    get isHolding(): boolean {
+        return this.held;
+    }
 
     /**
      * Whether this frame presents the held scene instead of drawing one. `heldFrameValid` is
      * whether the renderer still has a scene from a frame whose square was ready, at this size.
      */
     update(heldFrameValid: boolean, squareReady: boolean, nowMs: number): boolean {
+        this.held = this.shouldHold(heldFrameValid, squareReady, nowMs);
+        return this.held;
+    }
+
+    private shouldHold(heldFrameValid: boolean, squareReady: boolean, nowMs: number): boolean {
         if (squareReady) {
             this.holdingSinceMs = -1;
             return false;
@@ -29,5 +40,6 @@ export class SceneFrameHold {
 
     reset(): void {
         this.holdingSinceMs = -1;
+        this.held = false;
     }
 }

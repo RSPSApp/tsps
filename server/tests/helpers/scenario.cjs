@@ -5,7 +5,7 @@
 //   test("gather chops trees and drops the logs", async (t) => {
 //     const s = await scenario(t, { at: [3165, 3415], skills: { woodcutting: 15 }, equipment: ["Bronze axe"] });
 //     const run = await s.runScript("gather", { target: "Tree", whenFull: "drop" },
-//       { until: (sdk) => sdk.getSkill("woodcutting").experience >= 75, maxTicks: 400 });
+//       { until: (sdk) => sdk.read.getSkill("woodcutting").experience >= 75, maxTicks: 400 });
 //     assert.equal(run.reached, true, run.why);
 //   });
 //
@@ -161,6 +161,8 @@ async function scenario(t, setup = {}) {
     core, player, sdk, actions, username,
     /** Run SDK code (a function body string, or async (sdk, actions, log, params, state) => ...). */
     run(code, options = {}) {
+      // Stepped ticks from the start: the run reaches its first wait inside Runner.start, before drive.
+      PlayerSDK.nextTick = nextTick;
       const execution = Runner.start({
         username, createSdk, params: options.params ?? {}, name: options.name ?? "scenario", kind: "code",
         ...(typeof code === "function" ? { run: code } : { code, sandbox: options.sandboxed === true }),
@@ -169,6 +171,7 @@ async function scenario(t, setup = {}) {
     },
     /** Run a registered bot script with parameters. */
     runScript(id, params = {}, options = {}) {
+      PlayerSDK.nextTick = nextTick;
       const event = { username, id, params };
       PM.emitCustomEvent("sdk:run-script", event);
       if (event.error) throw new Error(event.error);

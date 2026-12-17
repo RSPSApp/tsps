@@ -66,7 +66,10 @@ const SKILLCAPE_EMOTE_SLOT = 43;
 const FALADOR_PARK = { minX: 2970, maxX: 3000, minY: 3350, maxY: 3395, levels: [0] };
 const MUDSKIPPER_POINT = { minX: 2930, maxX: 3015, minY: 3060, maxY: 3130, levels: [0] };
 const ICE_DUNGEON = { minX: 3015, maxX: 3090, minY: 9530, maxY: 9600, levels: [0] };
-const HEROES_DUNGEON = { minX: 2880, maxX: 2965, minY: 9760, maxY: 9840, levels: [0] };
+// Wiki (Heroes' Guild): the guild's basement holds the caged blue dragon (spawn 2908,9905) and
+// the mine; its walkable cave spans 2886-2942, 9883-9917. Taverley Dungeon's blue dragons
+// (around 2900,9780) are a separate cave to the south.
+const HEROES_GUILD_BASEMENT = { minX: 2880, maxX: 2945, minY: 9880, maxY: 9920, levels: [0] };
 const MOLE_LAIR = { minX: 1720, maxX: 1795, minY: 5140, maxY: 5250, levels: [0] };
 const CRAFTING_GUILD = { minX: 2915, maxX: 2950, minY: 3265, maxY: 3305, levels: [0] };
 const FALADOR_CITY = { minX: 2935, maxX: 3065, minY: 3320, maxY: 3405, levels: [0] };
@@ -137,7 +140,7 @@ function onNpcDeath({ killer, npc }) {
   if (name === "Duck" && inZone(at, FALADOR_PARK)) award(killer, TASK.duck);
   else if (name === "Mogre" && inZone(at, MUDSKIPPER_POINT)) award(killer, TASK.mogre);
   else if (name === "Skeletal Wyvern" && inZone(at, ICE_DUNGEON)) award(killer, TASK.skeletalWyvern);
-  else if (name === "Blue dragon" && inZone(at, HEROES_DUNGEON)) award(killer, TASK.blueDragon);
+  else if (name === "Blue dragon" && inZone(at, HEROES_GUILD_BASEMENT)) award(killer, TASK.blueDragon);
   else if (name === "Giant Mole" && inZone(at, MOLE_LAIR)) award(killer, TASK.giantMole);
 }
 

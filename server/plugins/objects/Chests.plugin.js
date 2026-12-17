@@ -14,12 +14,14 @@
  *   NEXT tick, with BUSY cleared. No chat line.
  * - Shut: human_closechest (535) and synth 51, the closed loc back on the next tick.
  * - Search on the open chest: "You search the chest but find nothing." on the handler tick.
+ * - Open and Shut each change the chest for 299 ticks, then the map's chest is back (LocRevert).
  * The Varrock pair does the same: rsprox 3220 ticks 1134-1139 and 3219 ticks 2090-2102 (revision 232).
  * So does the Burgh de Rott pair, but for its Search: rsprox 3056 ticks 2952-2971 and 365 ticks
  * 15178-15185 (revision 231).
  */
 const { afterArrival, ignoreInputWhenDue } = require("./ArriveDelay");
 const { isHeldOpen } = require("./HeldOpen");
+const LocRevert = require("./LocRevert");
 
 const GENERIC_CLOSED = /^chestclosed(?:_|$)/;
 /** Closed and open locs of household chests outside the chestclosed family (cache gamevals). */
@@ -75,6 +77,7 @@ function replace(object, id) {
   const next = new core.GameObject(id, object.getLocation().clone(), object.getType(), object.getFace(),
     object.getPrivateArea?.() ?? null);
   core.ObjectManager.replaceInPlace(object, next);
+  LocRevert.swapped(core, object, next);
 }
 
 /** The animation and sound now, the loc swap a tick later (captures). */

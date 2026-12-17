@@ -143,6 +143,11 @@ export abstract class Area {
         return false;
     }
 
+    /** Whether this area is singles-plus combat (docs/single-combat.md). Multi-combat wins where both apply. */
+    public isSinglesPlus(): boolean {
+        return false;
+    }
+
     public getBoundaries(): Boundary[] {
         return this.boundaries;
     }

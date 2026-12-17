@@ -214,7 +214,11 @@ function spawnNpc(f, name, dx = 1) {
   assert.ok(id !== undefined && id !== null, `no NPC ${name}`);
   const at = f.player.getLocation();
   const npc = new NPC(id, new core.Location(at.getX() + dx, at.getY(), at.getZ()));
-  core.World.getNpcs().add(npc, true);
+  // The NPC list keeps a removed NPC's slot until the world cycle ends ("holdFreedSlots"), and this file never runs that cycle: left alone the
+  // 65,534 slots run out part way through the file, `add` then fails and the NPC has no index (a click on it is dropped, "npc slot empty").
+  core.World.getNpcs().releaseHeldSlots();
+  const added = core.World.getNpcs().add(npc, true);
+  assert.ok(added && npc.getIndex() > 0, `no NPC slot for ${id}`);
   npc.setNeedsPlacement(false);
   return npc;
 }

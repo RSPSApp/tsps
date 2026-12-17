@@ -21,6 +21,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const GOBLIN_SLOP_RECEIVED = 4;
   const DWARF_STATE_ATTRIBUTE = "recipe-for-disaster:dwarf-state";
   const DWARF_STAGE_ATTRIBUTE = "recipe-for-disaster:dwarf-stage";
+  /** A rescue's Aris line, held until its completion scroll closes. */
+  const RESCUE_SCROLL_PENDING = new WeakMap();
+  // Players whose completion scroll is open: the tally (1852) counts the new rescue once it is closed (tick 1309).
+  const RESCUE_TALLY_HELD = new WeakSet();
   const GUIDE_STATE_ATTRIBUTE = "recipe-for-disaster:guide-state";
   const GUIDE_STAGE_ATTRIBUTE = "recipe-for-disaster:guide-stage";
   const DAVE_STATE_ATTRIBUTE = "recipe-for-disaster:evil-dave-state";
@@ -83,7 +87,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const RESCUES = [
     { name: "the Mountain Dwarf", page: "Recipe for Disaster/Freeing the Mountain Dwarf", ids: [NpcIdentifiers.MOUNTAIN_DWARF], item: ItemIdentifiers.DWARVEN_ROCK_CAKE_2, flag: 1, variant: "starting-out-inspecting-the-dwarf", finish: "finishing-up-freeing-the-dwarf" },
     { name: "the goblin generals", page: "Recipe for Disaster/Freeing the Goblin generals", ids: [NpcIdentifiers.GENERAL_WARTFACE_5, NpcIdentifiers.GENERAL_BENTNOZE_5], item: ItemIdentifiers.SLOP_OF_COMPROMISE, flag: 2, variant: "starting-out-inspecting-the-goblin-generals", finish: "finishing-up-freeing-the-goblin-generals" },
-    { name: "Pirate Pete", page: "Recipe for Disaster/Freeing Pirate Pete", ids: [NpcIdentifiers.PIRATE_PETE_3], item: ItemIdentifiers.COOKED_FISHCAKE, flag: 4, variant: "starting-out-inspecting-pirate-pete", finish: "finishing-up-using-the-fishcake-on-pirate-pete" },
+    { name: "Pirate Pete", page: "Recipe for Disaster/Freeing Pirate Pete", ids: [NpcIdentifiers.PIRATE_PETE_3], item: ItemIdentifiers.COOKED_FISHCAKE, flag: 4, variant: "starting-out-inspecting-pirate-pete", finish: "finishing-up-using-the-fishcake-on-pirate-pete",
+      // RFD-PiratePete tick 1843: the diving backpack at 78,128; Aris speaks at 1850, once it closes.
+      scroll: { title: "You have freed Pirate Pete!", model: ItemIdentifiers.DIVING_APPARATUS, position: [78, 128],
+        lines: ["1 Quest Point", "1,000 Cooking XP", "1,000 Fishing XP", "1,000 Smithing XP", "1,000 Crafting XP", "Increased Culinaromancer's", "Chest Access"] } },
     { name: "the Lumbridge Guide", page: "Recipe for Disaster/Freeing the Lumbridge Guide", ids: [NpcIdentifiers.LUMBRIDGE_GUIDE, NpcIdentifiers.LUMBRIDGE_GUIDE_4], item: ItemIdentifiers.CAKE_OF_GUIDANCE, flag: 8, variant: "starting-out-inspecting-the-lumbridge-guide", finish: "finishing-up-freeing-the-lumbridge-guide" },
     { name: "Evil Dave", page: "Recipe for Disaster/Freeing Evil Dave", ids: [NpcIdentifiers.EVIL_DAVE_3], item: ItemIdentifiers.SPICY_STEW, flag: 16, variant: "starting-out-inspecting-evil-dave", finish: "saving-dave-giving-dave-the-right-stew" },
     { name: "Skrach Uglogwee", page: "Recipe for Disaster/Freeing Skrach Uglogwee", ids: [NpcIdentifiers.SKRACH_UGLOGWEE], item: ItemIdentifiers.COOKED_JUBBLY, flag: 32, variant: "starting-off-inspecting-skrach-uglogwee", finish: "jubbly-hunt-freeing-skrach-uglogwee" },
@@ -224,6 +231,44 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   }
   const ENTRY_PORTAL_TILE = { x: 3209, y: 3218, z: 0 };
   const PIRATE_PAGE = "Recipe for Disaster/Freeing Pirate Pete";
+  /** Rocks in the player's pocket underwater (varbit 1869), and whether they stand on the sea bed (1871). */
+  const PIRATE_ROCKS_ATTRIBUTE = "recipe-for-disaster:pirate-rocks";
+  const PIRATE_FLOOR_ATTRIBUTE = "recipe-for-disaster:pirate-on-floor";
+  /** Restores a player saved inside a boat scene at Murphy's dock. */
+  // Pirate state bits beside 1/2/8 (crab talk over, gear made, needle and wire given) and 16 (Aris asked):
+  // the pen guards have let the player in, and the Cook's four answers already given.
+  const PIRATE_GUARDS_SPOKEN = 32;
+  const PIRATE_INTRO_VARBITS = [[64, 1877], [128, 1873], [256, 1874], [512, 1876]]; // cod, meat, kelp, crumbs
+  const PIRATE_INTRO_MASK = 64 | 128 | 256 | 512;
+  const PIRATE_COOK_INTROS = [
+    ["Well, if you use a pestle and mortar on a raw cod that will grind it up nicely.", 64],
+    // Capture tick 140: the kelp answer sets the meat intro as well; the meat answer repeats both.
+    ["There are apparently some kelp patches off the coast near Rimmington. Murphy knows more about that.", 128 | 256],
+    ["Well, Murphy used to bring in Giant Crabs occasionally. He hasn't had any of them in for a while though.", 128 | 256],
+    ["That's easy, all you do is use a knife to slice the bread up into tiny, tiny chunks.", 512],
+  ];
+  /** The sea bed's rocks: ground items taken into the pocket, back 7 ticks after each is taken (ticks 769-776). */
+  const PIRATE_ROCK_TILES = [[2948, 9508], [2948, 9510], [2949, 9513], [2950, 9508], [2952, 9508], [2952, 9514],
+    [2953, 9510], [2953, 9512], [2974, 9522], [2980, 9507], [2983, 9513], [2985, 9519], [2986, 9520]];
+  const PIRATE_ROCK_RESPAWN_TICKS = 6;
+  const PIRATE_SWIM_PICKUP_ANIMATION = 3420; // human_real_swimming_pickup_floor
+  const PIRATE_UNDERWATER_PICK_SOUND = 1006;
+  const PIRATE_SWIM_TO_FLOOR_ANIMATION = 3416;
+  const PIRATE_FLOOR_TO_SWIM_ANIMATION = 3417;
+  const PIRATE_UNDERWATER_OVERLAY = 169; // underwater_shallow
+  const GIANT_CRAB_IDS = new Set([NpcIdentifiers.CRAB_3, NpcIdentifiers.CRAB_4]);
+  // RFD-PiratePete boat scenes (ticks 556-591 out, 1341-1372 back).
+  const PIRATE_BOAT_TILE = [1887, 4827, 1];
+  const PIRATE_DOCK_TILE = [2669, 3162, 0];
+  const PIRATE_SEA_ARRIVAL = [2964, 9478, 1];
+  const PIRATE_DIVE_ANIMATION = 3423;
+  const PIRATE_DIVE_SOUND = 1002;
+  const PIRATE_SWIM_DIVE_ANIMATION = 3422;
+  const PIRATE_CLIMB_ANCHOR_ANIMATION = 3421;
+  const PIRATE_SEA_FADE_COLOUR = 5929862;
+  const PIRATE_BOAT_JINGLE = 1;
+  // A logout on the boat saves at its exit (the dock); no recovery attribute, so the quest keeps one login hook.
+  const PirateBoat = createQuestScenes(api, { onEnd: pirateBoatEnded });
   const GOBLIN_PAGE = "Recipe for Disaster/Freeing the Goblin generals";
   const DWARF_PAGE = "Recipe for Disaster/Freeing the Mountain Dwarf";
   const MURPHY_IDS = new Set([NpcIdentifiers.MURPHY, NpcIdentifiers.MURPHY_2, NpcIdentifiers.MURPHY_3, NpcIdentifiers.MURPHY_4]);
@@ -326,6 +371,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const main = mainQuestValue(stage(player), player);
     const completedRescues = [...RESCUE_QUEST_VARBITS.values()]
       .filter(([varbitId, completedValue]) => (sender.getVarbit?.(varbitId) ?? 0) >= completedValue).length;
+    // hundred_subquest_tally: the freed council members alone (RFD-MountainDwarf: 1 with Evil Dave, 2 after the dwarf).
+    sender.sendVarbit(1852, Math.max(0, completedRescues - (RESCUE_TALLY_HELD.has(player) ? 1 : 0)));
     // Native RFD children include Another Cook's Quest (state 2) and the final battle (5).
     sender.sendVarbit(SUBQUESTS_COMPLETED_VARBIT, completedRescues + (main >= 2 ? 1 : 0) + (main >= STAGE_COMPLETE ? 1 : 0));
   }
@@ -335,29 +382,96 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const legacy = state & 8 ? 70 : state & 4 ? 40 : state & 2 ? 30 : state & 1 ? 10 : 0;
     return Math.max(Number(player.getAttribute(PIRATE_STAGE_ATTRIBUTE)) || 0, legacy);
   }
+  function pirateRocks(player) { return Number(player.getAttribute(PIRATE_ROCKS_ATTRIBUTE)) || 0; }
+  function pirateOnFloor(player) { return !!player.getAttribute(PIRATE_FLOOR_ATTRIBUTE); }
   function syncPirateQuestVarbits(player) {
-    player.getPacketSender().sendVarbit(1895, pirateQuestStage(player));
-    player.getPacketSender().sendVarbit(1869, Math.min(5, player.getInventory().getAmount(ItemIdentifiers.ROCK_7)));
-    player.getPacketSender().sendVarbit(1871, inZone(player, UNDERWATER_ZONE) ? 1 : 0);
-    player.getPacketSender().sendVarbit(1872, player.getAttribute(PIRATE_FIRST_DIVE_ATTRIBUTE) ? 1 : 0);
-    player.getPacketSender().sendVarbit(1875, Math.min(5, Number(player.getAttribute(PIRATE_HIDES_ATTRIBUTE)) || 0));
+    const sender = player.getPacketSender();
+    const state = pirateState(player);
+    sender.sendVarbit(1895, pirateQuestStage(player));
+    // RFD-PiratePete: the rocks are a count in a pocket (hundred_pirate_rocks), not inventory items.
+    sender.sendVarbit(1869, Math.min(5, pirateRocks(player)));
+    sender.sendVarbit(1870, state & PIRATE_GUARDS_SPOKEN ? 1 : 0);
+    sender.sendVarbit(1871, pirateOnFloor(player) ? 1 : 0);
+    sender.sendVarbit(1872, player.getAttribute(PIRATE_FIRST_DIVE_ATTRIBUTE) ? 1 : 0);
+    sender.sendVarbit(1875, Math.min(5, Number(player.getAttribute(PIRATE_HIDES_ATTRIBUTE)) || 0));
+    // The Cook's answers already given (hundred_pirate_cod/meat/kelp/crumb_intro, capture ticks 132-160).
+    for (const [bit, varbit] of PIRATE_INTRO_VARBITS) sender.sendVarbit(varbit, state & bit ? 1 : 0);
   }
   function setPirateStage(player, value) {
     const next = Math.max(Number(player.getAttribute(PIRATE_STAGE_ATTRIBUTE)) || 0, value);
     player.setAttribute(PIRATE_STAGE_ATTRIBUTE, next);
     syncPirateQuestVarbits(player);
   }
-  function handlePirateMilestoneLine({ player, npcId, text }) {
-    if (!MURPHY_IDS.has(npcId) || hasFlag(player, 4) || stage(player) < STAGE_OPENING_COMPLETE) return;
-    if (text?.includes("In the meantime I'll wait, and if you want me to take you diving I'll be ready.")) {
-      setPirateStage(player, 20);
+  function setPirateBits(player, bits) {
+    setPirateState(player, pirateState(player) | bits);
+    syncPirateQuestVarbits(player);
+  }
+  /**
+   * The stage changes on the Cook's and Murphy's lines, at the tick the capture's varbit 1895 moves:
+   * 20 with the Cook's recipe (tick 129), 30 when Murphy's crab talk is continued past its last line (502).
+   */
+  function handlePirateMilestoneLine(event) {
+    const { player, npcId, text } = event;
+    if (hasFlag(player, 4) || stage(player) < STAGE_OPENING_COMPLETE) return;
+    if (COOK_IDS.has(npcId)) {
+      if (text === "Apparently you need Ground Cod, Ground Kelp, Ground Giant Crab Meat and Breadcrumbs.") {
+        event.after = chainAfter(event.after, () => setPirateStage(player, 20));
+      }
+      const intro = PIRATE_COOK_INTROS.find(([line]) => text === line);
+      if (intro) event.after = chainAfter(event.after, () => setPirateBits(player, intro[1]));
+      if (text === "It's pretty simple actually. All you have to do is use the ingredients on each other and then cook the fishcakes on a range.") {
+        event.after = chainAfter(event.after, () => setPirateStage(player, 100));
+      }
+      return;
+    }
+    if (npcId !== PORT_MURPHY_ID) return;
+    if (text === "Well, I guess some people will do anything for a bit of fresh seafood.") {
+      event.after = chainAfter(event.after, () => {
+        setPirateState(player, pirateState(player) | 1);
+        setPirateStage(player, 30);
+      });
     }
   }
-  function handlePirateNungMilestoneLine({ player, npcId, text }) {
+  function chainAfter(previous, next) {
+    return typeof previous === "function" ? () => { previous(); next(); } : next;
+  }
+  /**
+   * Nung's milestones (RFD-PiratePete): 50 once his first talk ends (tick 736); the hides change hands on his
+   * "Gimme!" (1102, stage 60); 70 when the needle talk ends (1143); the needle and wire on his second "Gimme!" (1153, 80).
+   */
+  function handlePirateNungMilestoneLine(event) {
+    const { player, npcId, text } = event;
     if (!NUNG_IDS.has(npcId) || hasFlag(player, 4) || stage(player) < STAGE_OPENING_COMPLETE) return;
-    if (text?.includes("You's gotta go up to da topsies, and your gotta get a needly-thing and some wirey stuff.")) {
-      setPirateStage(player, 70);
+    if (text === "You do dis, den maybe Nung let you swaps da big crunchy claws.") {
+      event.after = chainAfter(event.after, () => setPirateStage(player, 50));
+    } else if (text === "Silly round head fishy done good!  Gimme!") {
+      event.after = chainAfter(event.after, () => handOverHides(player));
+    } else if (text === "Nung thinks this is a useful fishy he finds. Gimme!") {
+      event.after = chainAfter(event.after, () => handOverNeedleAndWire(player));
     }
+  }
+  function handlePirateSpokenMilestone(event) {
+    const { player, npcId, text } = event;
+    if (!NUNG_IDS.has(npcId) || hasFlag(player, 4) || stage(player) < STAGE_OPENING_COMPLETE) return;
+    if (text === "Yeah, sounds it.") event.after = chainAfter(event.after, () => setPirateStage(player, 70));
+  }
+  /** "You hand over all the mudskipper hides." (tick 1102): every hide carried goes at once. */
+  function handOverHides(player) {
+    const carried = player.getInventory().getAmount(ItemIdentifiers.MUDSKIPPER_HIDE);
+    if (carried <= 0) return;
+    player.getInventory().deleteNumber(ItemIdentifiers.MUDSKIPPER_HIDE, carried);
+    const given = Math.min(5, (Number(player.getAttribute(PIRATE_HIDES_ATTRIBUTE)) || 0) + carried);
+    player.setAttribute(PIRATE_HIDES_ATTRIBUTE, given);
+    player.sendMessage("You hand over all the mudskipper hides.");
+    if (given >= 5) setPirateStage(player, 60);
+    else syncPirateQuestVarbits(player);
+  }
+  function handOverNeedleAndWire(player) {
+    if (!has(player, ItemIdentifiers.NEEDLE) || !has(player, ItemIdentifiers.BRONZE_WIRE, 3)) return;
+    player.getInventory().deleteNumber(ItemIdentifiers.NEEDLE, 1);
+    player.getInventory().deleteNumber(ItemIdentifiers.BRONZE_WIRE, 3);
+    setPirateState(player, pirateState(player) | 8);
+    setPirateStage(player, 80);
   }
   function handleAmikMilestoneLine({ player, npcId, text }) {
     if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 64)) return;
@@ -749,22 +863,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function moveTo(player, x, y, z) {
     player.moveTo(new api.core.Location(x, y, z));
   }
-  function installPirateRockPiles() {
-    if (pirateRockPilesInstalled) return;
-    pirateRockPilesInstalled = true;
-    const { GameObject, Location, ObjectManager, ObjectIdentifiers } = api.core;
-    const ids = [ObjectIdentifiers.PILE_OF_ROCK_5, ObjectIdentifiers.PILE_OF_ROCK_6,
-      ObjectIdentifiers.PILE_OF_ROCK_7, ObjectIdentifiers.PILE_OF_ROCK_8];
-    // The underwater entrance is in cache, but its quest rock piles are absent
-    // from the loaded region data. The cache cliff occupies x2946/2947; place the
-    // piles on its accessible east edge, beside the cave entrance.
-    const tiles = [{ x: 2948, y: 9514 }, { x: 2948, y: 9513 },
-      { x: 2948, y: 9512 }, { x: 2948, y: 9511 }];
-    for (let index = 0; index < tiles.length; index++) {
-      const tile = tiles[index];
-      ObjectManager.register(new GameObject(ids[index], new Location(tile.x, tile.y, 1), 10, 0, null), true);
-    }
-  }
   function addItem(player, itemId, amount = 1) {
     if (hasSpace(player)) player.getInventory().adds(itemId, amount);
     else player.sendMessage("You need some inventory space first.");
@@ -823,7 +921,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       if (recoverOpeningFeast(player)) syncRescueQuestVarbits(player);
       if (pirateState(player) & 16) {
         const pirateVariant = pages.find((entry) => entry.page === PIRATE_PAGE);
-        if (pirateVariant) return { page: PIRATE_PAGE, variant: "finishing-up-talking-to-the-cook" };
+        // RFD-PiratePete ticks 129 and 1776: the recipe talk until all four ingredients are carried, then
+        // "I have all the ingredients for fishcakes!".
+        const ingredients = [ItemIdentifiers.GROUND_COD, ItemIdentifiers.GROUND_KELP,
+          ItemIdentifiers.GROUND_GIANT_CRAB_MEAT, ItemIdentifiers.BREADCRUMBS].every((id) => has(player, id));
+        if (pirateVariant) {
+          return { page: PIRATE_PAGE, variant: ingredients ? "finishing-up-talking-to-the-cook" : "starting-out-talking-to-the-cook" };
+        }
       }
       if (stage(player) === 0 && hasCookAssistant(player)) return { page: PAGE, variant: "starting-out" };
       if (stage(player) === STAGE_STARTED) {
@@ -884,10 +988,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       return { page: GOBLIN_PAGE, variant: selectGoblinCookVariant(player) };
     }
     if (NUNG_IDS.has(npcId) && pages.some((entry) => entry.page === PIRATE_PAGE)) {
-      const hides = Number(player.getAttribute(PIRATE_HIDES_ATTRIBUTE)) || 0;
-      if (hides >= 5 && has(player, ItemIdentifiers.NEEDLE) && has(player, ItemIdentifiers.BRONZE_WIRE, 3)) return { page: PIRATE_PAGE, variant: "underwater-talking-to-nung-with-the-wire-and-needle" };
-      if (has(player, ItemIdentifiers.MUDSKIPPER_HIDE)) return { page: PIRATE_PAGE, variant: "underwater-bringing-nung-the-mudskipper-hides" };
-      return { page: PIRATE_PAGE, variant: hides >= 5 ? "underwater-talking-to-nung-again-2" : "underwater-talking-to-nung" };
+      return { page: PIRATE_PAGE, variant: nungVariant(player) };
     }
     if (COUNCIL_IDS.has(npcId) && inZone(player, DINING_DIMENSION)
       && stage(player) >= STAGE_OPENING_COMPLETE) {
@@ -1016,13 +1117,14 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       if (value.includes("doesn't have enough money")) return !has(player, ItemIdentifiers.COINS, 100);
       if (value.includes("has enough money")) return has(player, ItemIdentifiers.COINS, 100);
     }
-    if (stepId === "WmehZl") return player.getInventory().getAmount(ItemIdentifiers.ROCK_7) < 5;
-    if (stepId === "-Rkyte") return player.getInventory().getAmount(ItemIdentifiers.ROCK_7) >= 5;
+    if (stepId === "WmehZl") return pirateRocks(player) < 5;
+    if (stepId === "-Rkyte") return pirateRocks(player) >= 5;
     if (stepId === "C6CK1v") return (Number(player.getAttribute(PIRATE_HIDES_ATTRIBUTE)) || 0) < 5;
     if (stepId === "UGb69y") return (Number(player.getAttribute(PIRATE_HIDES_ATTRIBUTE)) || 0) >= 5;
-    if (stepId === "WVCcz4") return player.getInventory().getAmount(ItemIdentifiers.ROCK_7) < 5;
-    if (stepId === "DiCCHX") return player.getInventory().getAmount(ItemIdentifiers.ROCK_7) >= 5;
-    if (stepId === "EqX7Md") return !(pirateState(player) & 8) || player.getInventory().getAmount(ItemIdentifiers.ROCK_7) < 5;
+    if (stepId === "WVCcz4") return pirateRocks(player) < 5;
+    if (stepId === "DiCCHX") return pirateRocks(player) >= 5;
+    if (stepId === "EqX7Md") return !(pirateState(player) & 8) || pirateRocks(player) < 5;
+    if (stepId === "vcTNGD") return (pirateState(player) & PIRATE_INTRO_MASK) !== 0;
     if (DWARF_NPCS.has(npcId)) {
       if (value.includes("does not have a chocolate bar or a plain pizza")) {
         return !has(player, ItemIdentifiers.CHOCOLATE_BAR) && !has(player, ItemIdentifiers.PLAIN_PIZZA);
@@ -1076,116 +1178,364 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return true;
   }
 
-  function handlePirateChoice({ player, npcId, option }) {
-    if (!MURPHY_IDS.has(npcId) || option !== "Talk about Recipe for Disaster.") return;
-    setPirateState(player, pirateState(player) | 1);
-    setPirateStage(player, 10);
+  /** Nung's talk by progress (RFD-PiratePete ticks 668, 738, 1092, 1151, 1160). */
+  function nungVariant(player) {
+    const hides = Number(player.getAttribute(PIRATE_HIDES_ATTRIBUTE)) || 0;
+    if (hides >= 5) {
+      if (pirateState(player) & 8) return "underwater-talking-to-nung-again-2";
+      return has(player, ItemIdentifiers.NEEDLE) && has(player, ItemIdentifiers.BRONZE_WIRE, 3)
+        ? "underwater-talking-to-nung-with-the-wire-and-needle" : "underwater-talking-to-nung-without-the-wire-and-needle";
+    }
+    if (has(player, ItemIdentifiers.MUDSKIPPER_HIDE) && pirateQuestStage(player) >= 50) return "underwater-bringing-nung-the-mudskipper-hides";
+    return pirateQuestStage(player) >= 50 ? "underwater-talking-to-nung-again" : "underwater-talking-to-nung";
   }
 
+  /** A hide, the needle or the wire used on Nung starts the same talk as Talk-to. */
   function handleNungItem(event) {
     const { player, npcId, itemId } = event;
-    if (!NUNG_IDS.has(npcId) || !inZone(player, UNDERWATER_ZONE)) return;
-    if (itemId === ItemIdentifiers.MUDSKIPPER_HIDE && !hasFlag(player, 4)) {
-      event.handled = true;
-      player.getInventory().deleteNumber(itemId, 1);
-      const given = (Number(player.getAttribute(PIRATE_HIDES_ATTRIBUTE)) || 0) + 1;
-      player.setAttribute(PIRATE_HIDES_ATTRIBUTE, given);
-      syncPirateQuestVarbits(player);
-      setPirateStage(player, given >= 5 ? 60 : 50);
-      const { startTranscript } = require("../QuestRuntime");
-      startTranscript(api, player, npcId, PIRATE_PAGE, "underwater-bringing-nung-the-mudskipper-hides");
+    if (!NUNG_IDS.has(npcId) || !inZone(player, UNDERWATER_ZONE) || hasFlag(player, 4)) return;
+    if (![ItemIdentifiers.MUDSKIPPER_HIDE, ItemIdentifiers.NEEDLE, ItemIdentifiers.BRONZE_WIRE].includes(itemId)) return;
+    event.handled = true;
+    require("../QuestRuntime").startTranscript(api, player, npcId, PIRATE_PAGE, nungVariant(player), null, event.npc ?? null);
+  }
+
+  function setPirateRocks(player, count) {
+    player.setAttribute(PIRATE_ROCKS_ATTRIBUTE, count);
+    syncPirateQuestVarbits(player);
+  }
+  function setPirateFloor(player, onFloor) {
+    player.setAttribute(PIRATE_FLOOR_ATTRIBUTE, onFloor);
+    syncPirateQuestVarbits(player);
+  }
+  /**
+   * Swimming leaves no hand free: arriving underwater (tick 588) and kicking off the sea bed (1048, 1300) put the
+   * weapon and shield in the pack.
+   */
+  function swimUnequip(player) {
+    const { EquipPacketListener, Equipment } = api.core;
+    for (const slot of [Equipment.WEAPON_SLOT, Equipment.SHIELD_SLOT]) {
+      if (equipmentId(player, slot) > 0) EquipPacketListener.unequip(player, slot);
+    }
+  }
+  function kickOff(player, message) {
+    setPirateFloor(player, false);
+    PirateBoat.later(player, 3, () => {
+      player.sendMessage(message);
+      player.performAnimation(new api.core.Animation(PIRATE_FLOOR_TO_SWIM_ANIMATION));
+      swimUnequip(player);
+    });
+  }
+  function landOnFloor(player, ticks, messages) {
+    setPirateFloor(player, true);
+    PirateBoat.later(player, ticks, () => {
+      for (const line of messages) player.sendMessage(line);
+      player.performAnimation(new api.core.Animation(PIRATE_SWIM_TO_FLOOR_ANIMATION));
+    });
+  }
+  function showUnderwaterOverlay(player) {
+    player.getPacketSender().mountSubInterface((161 << 16) | 1, PIRATE_UNDERWATER_OVERLAY, 1);
+  }
+
+  /** The sea bed's rocks are world ground items; Take puts one in the pocket count (ticks 767-769). */
+  function installPirateRocks() {
+    if (pirateRockPilesInstalled) return;
+    pirateRockPilesInstalled = true;
+    const { GroundItemState, Item, ItemOnGround, ItemOnGroundManager, Location } = api.core;
+    for (const [x, y] of PIRATE_ROCK_TILES) {
+      ItemOnGroundManager.register(new ItemOnGround(GroundItemState.SEEN_BY_EVERYONE, undefined, new Location(x, y, 1),
+        new Item(ItemIdentifiers.ROCK_7, 1), false, PIRATE_ROCK_RESPAWN_TICKS, null, true));
+    }
+  }
+  function takePirateRock(event) {
+    const { player, groundItem, groundItemId } = event;
+    if (groundItemId !== ItemIdentifiers.ROCK_7 || !inZone(player, UNDERWATER_ZONE)) return;
+    event.handled = true;
+    if (pirateRocks(player) >= 5) {
+      player.sendMessage("You have enough rocks to stand on the sea bed if you need to.");
       return;
     }
-    if (itemId === ItemIdentifiers.NEEDLE && (Number(player.getAttribute(PIRATE_HIDES_ATTRIBUTE)) || 0) >= 5
-      && has(player, ItemIdentifiers.BRONZE_WIRE, 3)) {
-      event.handled = true;
-      player.getInventory().deleteNumber(ItemIdentifiers.NEEDLE, 1);
-      player.getInventory().deleteNumber(ItemIdentifiers.BRONZE_WIRE, 3);
-      setPirateState(player, pirateState(player) | 8);
-      setPirateStage(player, 80);
-      const { startTranscript } = require("../QuestRuntime");
-      startTranscript(api, player, npcId, PIRATE_PAGE, "underwater-talking-to-nung-with-the-wire-and-needle");
-    }
+    player.performAnimation(new api.core.Animation(PIRATE_SWIM_PICKUP_ANIMATION));
+    player.getPacketSender().sendSound(PIRATE_UNDERWATER_PICK_SOUND, 1, 0);
+    PirateBoat.later(player, 2, () => {
+      const { ItemOnGroundManager, World } = api.core;
+      if (!World.getItems().includes(groundItem) || groundItem.isPendingRemoval?.() || pirateRocks(player) >= 5) return;
+      ItemOnGroundManager.deregister(groundItem);
+      player.sendMessage("You pick up a rock and put it in your pocket.");
+      setPirateRocks(player, pirateRocks(player) + 1);
+    });
   }
 
   function handlePirateObjects(event) {
     const { player, objectId } = event;
-    const option = event.definition?.getActions?.()?.[event.clickType - 1];
     const { ObjectIdentifiers } = api.core;
-    if (!inZone(player, UNDERWATER_ZONE)) return;
-    if ([ObjectIdentifiers.KELP, ObjectIdentifiers.KELP_2].includes(objectId) && ["Pick", "Pick Kelp", "Take"].includes(option)) {
+    if (!inZone(player, UNDERWATER_ZONE) || event.clickType !== 1) return;
+    if ([ObjectIdentifiers.KELP, ObjectIdentifiers.KELP_2].includes(objectId)) {
+      // Ticks 620-622: the pick animation and sound, then the kelp and its spam line two ticks on.
       event.handled = true;
-      addItem(player, ItemIdentifiers.KELP);
+      player.performAnimation(new api.core.Animation(PIRATE_SWIM_PICKUP_ANIMATION));
+      player.getPacketSender().sendSound(PIRATE_UNDERWATER_PICK_SOUND, 1, 0);
+      PirateBoat.later(player, 2, () => {
+        if (!hasSpace(player)) return player.sendMessage("You need some inventory space first.");
+        player.getInventory().adds(ItemIdentifiers.KELP, 1);
+        player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You take some Kelp.");
+      });
       return;
     }
-    const rockPiles = [ObjectIdentifiers.PILE_OF_ROCK_5, ObjectIdentifiers.PILE_OF_ROCK_6,
-      ObjectIdentifiers.PILE_OF_ROCK_7, ObjectIdentifiers.PILE_OF_ROCK_8];
-    if (rockPiles.includes(objectId) && ["Take", "Search", "Pick-up", "Mine"].includes(option)) {
+    const caveEntrances = [ObjectIdentifiers.UNDERWATER_CAVERN_ENTRANCE, ObjectIdentifiers.UNDERWATER_CAVERN_ENTRANCE_2];
+    const caveExits = [ObjectIdentifiers.UNDERWATER_CAVERN_ENTRANCE_3, ObjectIdentifiers.UNDERWATER_CAVERN_ENTRANCE_4];
+    if (caveExits.includes(objectId) || (caveEntrances.includes(objectId) && inZone(player, MUDSKIPPER_CAVE))) {
+      // Tick 1045: out through the mouth (five tiles south), then the kick-off three ticks later.
       event.handled = true;
-      if (player.getInventory().getAmount(ItemIdentifiers.ROCK_7) >= 5) {
-        player.sendMessage("You have enough rocks to cross the current safely.");
+      const at = player.getLocation();
+      player.sendMessage("You exit the cave.");
+      moveTo(player, at.getX(), 9515, 1);
+      kickOff(player, "You kick off the sea bed and begin swimming again.");
+      return;
+    }
+    if (caveEntrances.includes(objectId)) {
+      event.handled = true;
+      if (pirateQuestStage(player) < 50) {
+        player.sendMessage("You have no idea what is in there, best leave it for the time being.");
         return;
       }
-      const before = player.getInventory().getAmount(ItemIdentifiers.ROCK_7);
-      addItem(player, ItemIdentifiers.ROCK_7);
-      if (player.getInventory().getAmount(ItemIdentifiers.ROCK_7) <= before) return;
-      syncPirateQuestVarbits(player);
-      setPirateStage(player, 50);
-      return;
-    }
-    const caveIds = [ObjectIdentifiers.UNDERWATER_CAVERN_ENTRANCE, ObjectIdentifiers.UNDERWATER_CAVERN_ENTRANCE_2,
-      ObjectIdentifiers.UNDERWATER_CAVERN_ENTRANCE_3, ObjectIdentifiers.UNDERWATER_CAVERN_ENTRANCE_4];
-    if (caveIds.includes(objectId) && option === "Exit" && inZone(player, MUDSKIPPER_CAVE)) {
-      event.handled = true;
-      moveTo(player, 2948, 9512, 1);
-      return;
-    }
-    if (caveIds.includes(objectId) && ["Enter", "Climb-down", "Open"].includes(option)) {
-      event.handled = true;
-      if (player.getInventory().getAmount(ItemIdentifiers.ROCK_7) < 5) {
-        const { startTranscript } = require("../QuestRuntime");
-        startTranscript(api, player, NpcIdentifiers.MOGRE_GUARD, PIRATE_PAGE, "underwater-entering-the-underwater-cavern-entrance");
+      if (pirateRocks(player) < 5) {
+        // Tick 1471: both lines, the second the pen's own.
+        player.sendMessage("You cannot fight in there while swimming.");
+        player.sendMessage("You need to collect 5 rocks to get into the pen.");
         return;
       }
-      moveTo(player, 2948, 9524, 1);
-      player.setAttribute(PIRATE_FIRST_DIVE_ATTRIBUTE, true);
-      syncPirateQuestVarbits(player);
-      setPirateStage(player, 40);
+      // Tick 916: five tiles north into the cave, on the sea bed.
+      player.sendMessage("You enter the cave...");
+      moveTo(player, player.getLocation().getX(), 9520, 1);
+      landOnFloor(player, 1, []);
       return;
     }
-    if ([ObjectIdentifiers.PEN_DOOR, ObjectIdentifiers.PEN_DOOR_2].includes(objectId)
-      && ["Open", "Enter", "Pass-through"].includes(option)) {
+    if ([ObjectIdentifiers.PEN_DOOR, ObjectIdentifiers.PEN_DOOR_2].includes(objectId)) {
       event.handled = true;
-      if (!(pirateState(player) & 8)) {
-        const { startTranscript } = require("../QuestRuntime");
+      const doorX = objectId === ObjectIdentifiers.PEN_DOOR ? 2974 : 2975;
+      if (player.getLocation().getY() >= 9515) {
+        // Tick 1298: a step out of the pen, then the kick-off.
+        moveTo(player, doorX, 9514, 1);
+        kickOff(player, "You kick off from the sea bed and begin swimming again.");
+        return;
+      }
+      const { startTranscript } = require("../QuestRuntime");
+      if (pirateQuestStage(player) < 80) {
         startTranscript(api, player, NpcIdentifiers.MOGRE_GUARD, PIRATE_PAGE, "underwater-trying-to-open-the-pen-door-early");
         return;
       }
-      if (player.getInventory().getAmount(ItemIdentifiers.ROCK_7) < 5) {
-        player.sendMessage("The current is too strong; you need five rocks to stand on the sea bed.");
+      if (!(pirateState(player) & PIRATE_GUARDS_SPOKEN)) {
+        // Ticks 1166-1172: the guard's three lines, then the pen as below.
+        startTranscript(api, player, NpcIdentifiers.MOGRE_GUARD, PIRATE_PAGE, "underwater-trying-to-enter-the-crab-pen",
+          (steps) => steps.filter((step) => step.type === "line" || typeof step.player === "string"));
         return;
       }
-      if (inZone(player, CRAB_PEN)) moveTo(player, 2975, 9512, 1);
-      else moveTo(player, 2975, 9518, 1);
+      enterCrabPen(player, doorX);
+    }
+  }
+  function enterCrabPen(player, doorX) {
+    if (pirateRocks(player) < 5) {
+      player.sendMessage("You try to enter the pen, but the current is too strong.");
+      player.sendMessage("You need to collect 5 rocks to get into the pen.");
       return;
     }
-    const anchors = [ObjectIdentifiers.ANCHOR_4, ObjectIdentifiers.ANCHOR_5,
-      ObjectIdentifiers.ANCHOR_6, ObjectIdentifiers.ANCHOR_7];
-    if (anchors.includes(objectId) && ["Climb", "Climb-up", "Use"].includes(option)) {
-      event.handled = true;
-      if (player.getInventory().getAmount(ItemIdentifiers.ROCK_7) > 0) {
-        player.sendMessage("You have to drop all your rocks before you can surface.");
-        return;
-      }
-      if (has(player, ItemIdentifiers.MUDSKIPPER_HIDE)) {
-        player.getInventory().deleteNumber(ItemIdentifiers.MUDSKIPPER_HIDE,
-          player.getInventory().getAmount(ItemIdentifiers.MUDSKIPPER_HIDE));
-        player.sendMessage("The mudskipper hides slip away in the water. Nung wanted them before you surfaced.");
-      }
-      setPirateState(player, pirateState(player) & ~4);
-      moveTo(player, 2668, 3162, 0);
-      syncPirateQuestVarbits(player);
+    // Ticks 1172-1174: a step in, on the sea bed, and the two lines two ticks later.
+    moveTo(player, doorX, 9515, 1);
+    landOnFloor(player, 2, ["With the rocks in your pocket you can quite easily land on the sea bed.",
+      "It is a little slippery, but you should be able to fight normally."]);
+  }
+  function handlePenGuardLine(event) {
+    const { player, npcId, text } = event;
+    if (npcId !== NpcIdentifiers.MOGRE_GUARD || text !== "Well...if Nung say it ok, den go ahead.") return;
+    event.after = chainAfter(event.after, () => {
+      setPirateBits(player, PIRATE_GUARDS_SPOKEN);
+      PirateBoat.later(player, 1, () => enterCrabPen(player, player.getLocation().getX() >= 2975 ? 2975 : 2974));
+    });
+  }
+  /** Giant crab meat from the pen's crabs moves the stage to 90 (tick 1195, the first kill). */
+  function handlePirateCrabDeath(event) {
+    const player = event?.killer?.isPlayer?.() ? event.killer : null;
+    if (!player || !GIANT_CRAB_IDS.has(event.npcId) || hasFlag(player, 4) || pirateQuestStage(player) < 80) return;
+    setPirateStage(player, 90);
+  }
+  /**
+   * RFD-PiratePete ticks 1832-1838: eating a cooked fishcake before Pete is freed asks first (an item box, then
+   * a menu); "I think I'll leave it." keeps it.
+   */
+  function confirmFishcakeEat(request) {
+    const { player, itemId } = request;
+    if (itemId !== ItemIdentifiers.COOKED_FISHCAKE || hasFlag(player, 4) || stage(player) < STAGE_OPENING_COMPLETE) return;
+    request.held = true;
+    const { ActionDialogue, DialogueChainBuilder, ItemStatementDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new ItemStatementDialogue(0, ItemIdentifiers.COOKED_FISHCAKE,
+        "Tasty as that looks, are you sure you want to eat it and not save it for Pirate Pete?"))
+      .add(new ActionDialogue(1, { execute: () => api.sendMultiChatboxPrompt(player, "Select an option",
+        "Yes, I'm hungry!", () => request.eat(),
+        "I think I'll leave it.", () => player.sendMessage("You leave the fishcake for now.")) })));
+  }
+  /** Leaving the sea any other way (a teleport, tick 1590) loses the rocks. */
+  function checkLeftSea(player) {
+    if (inZone(player, UNDERWATER_ZONE) || PirateBoat.get(player)) return;
+    if (pirateRocks(player) > 0) player.sendMessage("You have lost all of the rocks you had collected.");
+    if (pirateRocks(player) > 0 || pirateOnFloor(player)) {
+      player.setAttribute(PIRATE_ROCKS_ATTRIBUTE, 0);
+      setPirateFloor(player, false);
+      player.getPacketSender().closeSubInterface((161 << 16) | 1);
     }
+  }
+  function handlePirateLogin({ player }) {
+    if (inZone(player, UNDERWATER_ZONE)) showUnderwaterOverlay(player);
+    else checkLeftSea(player);
+  }
+  function handlePirateTeleported({ player }) {
+    if (player) PirateBoat.later(player, 1, () => checkLeftSea(player));
+  }
+
+  /**
+   * A boat-scene line: live shows it with no Continue and moves on by itself, and logs it to the chat history
+   * (RFD-PiratePete ticks 565, 568, 1348-1354).
+   */
+  function pirateChat(player, speaker, text, anim) {
+    const { ActionDialogue, DialogueChainBuilder, NpcDialogue } = api.core;
+    const isPlayer = speaker === "player";
+    const name = isPlayer ? player.getDisplayName() : "Murphy";
+    const group = isPlayer ? 217 : 231;
+    const uid = (component) => (group << 16) | component;
+    const show = () => {
+      NpcDialogue.sendDialogueChatLine(player, name, text);
+      const sender = player.getPacketSender();
+      sender.sendChatboxInterface(group);
+      if (isPlayer) sender.sendPlayerHeadOnInterface(uid(2));
+      else sender.sendNpcHeadOnInterface(PORT_MURPHY_ID, uid(2));
+      sender.sendInterfaceAnimation(uid(2), anim);
+      sender.sendString(name, uid(4)).sendString(text, uid(6))
+        .sendClientScript(600, 1, 1, NpcDialogue.chatLineHeight(text), uid(6))
+        .sendString("", uid(5)).sendInterfaceFlagsRange(uid(5), -1, -1, 0);
+    };
+    const line = new ActionDialogue(0, { execute: show }, true);
+    line.getText = () => text;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(line));
+  }
+  function closePirateChat(player) {
+    player.getDialogueManager().reset?.();
+    player.getPacketSender().sendInterfaceRemoval();
+  }
+  /** Murphy's trawler at anchor: an instance of 1872-1903, 4816-4839 (both trips, ticks 559 and 1345). */
+  function openPirateBoat(player) {
+    const scene = PirateBoat.open(player, "pirate-boat", [[1872, 1903, 4816, 4839, 1]], {},
+      { instance: { sourceChunk: [234, 602], size: [4, 3] }, at: PIRATE_BOAT_TILE, exit: PIRATE_DOCK_TILE });
+    PirateBoat.controls(player, true, true);
+    PirateBoat.hideTabs(player);
+    return scene;
+  }
+  function boatShot(player) {
+    const sender = player.getPacketSender();
+    PirateBoat.camera(player, [1886, 4821, 900], [1886, 4827, 100], { rate: 232, rate2: 232 });
+    sender.sendCameraShake(1, 0, 5, 5);
+    PirateBoat.fade(player, false);
+    sender.sendJingle(PIRATE_BOAT_JINGLE);
+  }
+  /**
+   * Out to the dive (ticks 556-591, keyed from the Continue on "Ok, let's be off then."): fade, the boat at
+   * +3, Murphy and the rocking camera at +6, two timed lines, the dive at +18 and the sea at +24. The controls
+   * and the underwater overlay come back at +32 and +35; the screen stays dark between.
+   */
+  function startPirateDive(player) {
+    PirateBoat.fade(player, true);
+    PirateBoat.later(player, 3, () => {
+      const scene = openPirateBoat(player);
+      const at = (ticks, run) => PirateBoat.later(scene, ticks, run);
+      at(3, () => {
+        PirateBoat.actor(scene, PORT_MURPHY_ID, [1885, 4827, 1], [1887, 4827]);
+        PirateBoat.face(player, [1885, 4827]);
+        boatShot(player);
+      });
+      at(6, () => pirateChat(player, "player", "Ok, see you soon Murphy!", 588));
+      at(9, () => pirateChat(player, "murphy", "Good luck, I'll weigh anchor. Climb up the chain to get<br>aboard.", 589));
+      at(12, () => { PirateBoat.face(player, [1887, 4828]); player.getPacketSender().sendCameraShake(1, 0, 5, 5); });
+      at(14, () => { closePirateChat(player); PirateBoat.fade(player, true); });
+      at(15, () => {
+        // The dive: a slide off the deck north-west (exactmove 28-50 cycles, facing north) with the bomb-dive.
+        const { ForceMovement, ForceMovementTask, Location, TaskManager } = api.core;
+        const from = PirateBoat.tileFor(player, [1887, 4827, 1]);
+        TaskManager.submit(new ForceMovementTask(player, 2,
+          new ForceMovement(from, new Location(-1, 1, 0), 28, 50, 0, PIRATE_DIVE_ANIMATION)));
+        player.getPacketSender().sendSound(PIRATE_DIVE_SOUND, 1, 0);
+      });
+      at(19, () => player.getPacketSender().sendCameraReset());
+      at(21, () => {
+        PirateBoat.end(player, false, { release: false });
+        moveTo(player, ...PIRATE_SEA_ARRIVAL);
+        PirateBoat.later(player, 8, () => arriveUnderwater(player));
+      });
+    });
+  }
+  function arriveUnderwater(player) {
+    player.setAttribute(PIRATE_FIRST_DIVE_ATTRIBUTE, true);
+    swimUnequip(player);
+    PirateBoat.controls(player, false);
+    PirateBoat.restoreTabs(player);
+    player.performAnimation(new api.core.Animation(PIRATE_SWIM_DIVE_ANIMATION));
+    PirateBoat.camera(player, [2963, 9487, 1000], [2963, 9477, 200], { rate: 100, rate2: 100 });
+    syncPirateQuestVarbits(player);
+    PirateBoat.later(player, 3, () => {
+      player.getPacketSender().sendCameraReset();
+      showUnderwaterOverlay(player);
+    });
+  }
+  /**
+   * Back up the anchor chain (ticks 1341-1372): the rocks go, the climb and a blue dim, the boat at +4 with
+   * Murphy's three timed lines, the dock at +26 and "You return to port." at +31.
+   */
+  function climbPirateAnchor(player) {
+    if (pirateRocks(player) > 0) {
+      player.sendMessage("You have to drop all of your rocks to surface.");
+      player.setAttribute(PIRATE_ROCKS_ATTRIBUTE, 0);
+    }
+    setPirateFloor(player, false);
+    PirateBoat.controls(player, true);
+    player.performAnimation(new api.core.Animation(PIRATE_CLIMB_ANCHOR_ANIMATION));
+    PirateBoat.camera(player, [2963, 9487, 1000], [2963, 9477, 200], { rate: 100, rate2: 100 });
+    // Tick 1342: a blue dim, sent as captured ([5929862, 140, 0, 0, 50]).
+    PirateBoat.later(player, 1, () => player.getPacketSender().mountSubInterface((161 << 16) | 1, 174, 1, {
+      postScripts: [{ scriptId: 948, args: [PIRATE_SEA_FADE_COLOUR, 140, 0, 0, 50] }] }));
+    PirateBoat.later(player, 4, () => {
+      const scene = openPirateBoat(player);
+      PirateBoat.face(player, [1887, 4826]);
+      const at = (ticks, run) => PirateBoat.later(scene, ticks, run);
+      at(1, () => { PirateBoat.actor(scene, PORT_MURPHY_ID, [1885, 4827, 1], [1887, 4827]); boatShot(player); });
+      at(3, () => pirateChat(player, "murphy", "How did it go?", 554));
+      at(6, () => pirateChat(player, "player", "Not too bad.", 588));
+      at(9, () => pirateChat(player, "murphy", "Great, I'll take us back in.", 588));
+      at(15, () => closePirateChat(player));
+      at(18, () => PirateBoat.fade(player, true));
+      at(22, () => {
+        PirateBoat.end(player, false);
+        moveTo(player, ...PIRATE_DOCK_TILE);
+        PirateBoat.controls(player, true);
+        PirateBoat.later(player, 2, () => PirateBoat.fade(player, false));
+        PirateBoat.later(player, 5, () => {
+          PirateBoat.controls(player, false);
+          player.sendMessage("You return to port.");
+        });
+      });
+    });
+  }
+  function pirateBoatEnded(player, scene, logout) {
+    if (!logout) return;
+    // A logout on the boat or mid-dive saves at the dock; nothing about the dive is kept.
+    player.setAttribute(PIRATE_ROCKS_ATTRIBUTE, 0);
+    player.setAttribute(PIRATE_FLOOR_ATTRIBUTE, false);
+  }
+  function handlePirateAnchor(event) {
+    const { player, objectId } = event;
+    const { ObjectIdentifiers } = api.core;
+    if (event.clickType !== 1 || !inZone(player, UNDERWATER_ZONE)
+      || ![ObjectIdentifiers.ANCHOR_4, ObjectIdentifiers.ANCHOR_5, ObjectIdentifiers.ANCHOR_6, ObjectIdentifiers.ANCHOR_7].includes(objectId)) return;
+    event.handled = true;
+    if (PirateBoat.get(player)) return;
+    climbPirateAnchor(player);
   }
 
   function isItemPair(event, first, second) {
@@ -1225,34 +1575,19 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       ItemIdentifiers.GROUND_GIANT_CRAB_MEAT, ItemIdentifiers.BREADCRUMBS];
     if (pieces.includes(event.usedItemId) && pieces.includes(event.usedWithItemId)) {
       event.handled = true;
+      if (pirateQuestStage(player) < 100) {
+        require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.COOK, PIRATE_PAGE, "finishing-up-trying-to-combine-the-ingredients-early");
+        return;
+      }
       if (!pieces.every((id) => has(player, id))) {
         player.sendMessage("The recipe calls for ground cod, ground kelp, ground giant crab meat and breadcrumbs.");
         return;
       }
       for (const id of pieces) player.getInventory().deleteNumber(id, 1);
       player.getInventory().adds(ItemIdentifiers.RAW_FISHCAKE, 1);
-      setPirateStage(player, 90);
       const { startTranscript } = require("../QuestRuntime");
       startTranscript(api, player, NpcIdentifiers.COOK, PIRATE_PAGE, "finishing-up-combining-the-ingredients");
     }
-  }
-
-  function handlePirateRange(event) {
-    const { player, itemId, objectId } = event;
-    const { ObjectIdentifiers } = api.core;
-    if (itemId !== ItemIdentifiers.RAW_FISHCAKE || ![
-      ObjectIdentifiers.COOKING_RANGE, ObjectIdentifiers.RANGE, ObjectIdentifiers.COOKING_RANGE_2,
-      ObjectIdentifiers.RANGE_2, ObjectIdentifiers.RANGE_3,
-    ].includes(objectId) || !(pirateState(player) & 16)) return;
-    event.handled = true;
-    player.getInventory().deleteNumber(ItemIdentifiers.RAW_FISHCAKE, 1);
-    const cooking = level(player, Skill.COOKING);
-    const burnChance = Math.max(0, Math.min(0.75, (31 - cooking) * 0.015));
-    const result = Math.random() < burnChance ? ItemIdentifiers.BURNT_FISHCAKE : ItemIdentifiers.COOKED_FISHCAKE;
-    addItem(player, result);
-    setPirateStage(player, result === ItemIdentifiers.COOKED_FISHCAKE ? 100 : 90);
-    const { startTranscript } = require("../QuestRuntime");
-    startTranscript(api, player, NpcIdentifiers.COOK, PIRATE_PAGE, "finishing-up-cooking-a-fishcake");
   }
 
   function handleAction(event) {
@@ -1381,7 +1716,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       player.getInventory().adds(ItemIdentifiers.DIVING_APPARATUS, 1);
       player.getInventory().adds(ItemIdentifiers.FISHBOWL_HELMET, 1);
       setPirateState(player, pirateState(player) | 2);
-      setPirateStage(player, 30);
+      // RFD-PiratePete tick 511: the gear box (the helmet beside the line) moves the quest to 40.
+      setPirateStage(player, 40);
+      event.box = { items: [ItemIdentifiers.FISHBOWL_HELMET] };
       return;
     }
     if (stepId === "azBBMr") {
@@ -1396,9 +1733,20 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         return;
       }
       setPirateState(player, pirateState(player) | 4);
-      player.setAttribute(PIRATE_FIRST_DIVE_ATTRIBUTE, true);
-      moveTo(player, 2963, 9477, 1);
-      setPirateStage(player, 40);
+      event.handled = true;
+      event.end = true;
+      startPirateDive(player);
+      return;
+    }
+    if (stepId === "9cK8iY" && NUNG_IDS.has(event.npcId)) {
+      // RFD-PiratePete ticks 731-735: the camera shows the cave mouth for four ticks, then the talk goes on.
+      event.wait = (resume) => {
+        PirateBoat.camera(player, [2952, 9509, 500], [2950, 9515, 200], { rate: 232, rate2: 232 });
+        PirateBoat.later(player, 4, () => {
+          player.getPacketSender().sendCameraReset();
+          resume();
+        });
+      };
       return;
     }
     if (stepId === "5j7eiW" && stage(player) === STAGE_STARTED) {
@@ -1602,6 +1950,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       return;
     }
     player.getInventory().deleteNumber(rescue.item, 1);
+    if (rescue.scroll) RESCUE_TALLY_HELD.add(player);
     completed(player, rescue.flag);
     if (rescue.flag === 4) {
       const skills = player.getSkillManager();
@@ -1619,8 +1968,42 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       for (const [skill, amount] of rewards) player.getSkillManager().addExperiences(skill, amount);
     }
     const { startTranscript } = require("../QuestRuntime");
-    startTranscript(api, player, npcId, rescue.page, rescue.finish);
+    // Aris's "[number] council members left" (capture tick 1309: 6 left after the second rescue).
+    const left = RESCUES.filter((entry) => !hasFlag(player, entry.flag)).length;
+    const finish = () => startTranscript(api, player, npcId, rescue.page, rescue.finish,
+      (steps) => JSON.parse(JSON.stringify(steps).replaceAll("[number]", String(left))));
+    if (rescue.scroll) {
+      openRescueScroll(player, rescue.scroll);
+      RESCUE_SCROLL_PENDING.set(player, finish);
+      return;
+    }
+    finish();
     player.sendMessage(`You have freed ${rescue.name}.`);
+  }
+
+  /** A subquest's completion scroll, as live sends it (RFD-MountainDwarf tick 1301). */
+  function openRescueScroll(player, scroll) {
+    const sender = player.getPacketSender();
+    const uid = (child) => (153 << 16) | child;
+    sender.sendJingle(152, 0); // quest complete 1
+    sender.sendInterfaceRemoval();
+    sender.sendInterfaceScript(2524, [-1, -1]);
+    sender.sendInterface(153);
+    sender.sendInterfaceFlagsRange(uid(16), -1, -1, 1 << 1);
+    sender.sendString(scroll.title, uid(4));
+    sender.sendItemOnInterfaces(uid(5), scroll.model, 1);
+    sender.sendInterfacePosition?.(uid(5), scroll.position[0], scroll.position[1]);
+    for (let i = 0; i < 7; i++) sender.sendString(scroll.lines[i] ?? "", uid(9 + i));
+  }
+
+  function rescueScrollClosed({ player, interfaceId }) {
+    if (interfaceId !== undefined && interfaceId !== 153) return;
+    const finish = RESCUE_SCROLL_PENDING.get(player);
+    if (!finish) return;
+    RESCUE_SCROLL_PENDING.delete(player);
+    RESCUE_TALLY_HELD.delete(player);
+    syncRescueQuestVarbits(player);
+    finish();
   }
 
   function councilObjectRescue(event) {
@@ -1655,7 +2038,15 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   }
 
   function startRescue(player, rescue) {
-    if (rescue.flag === 4) setPirateState(player, pirateState(player) | 16);
+    if (rescue.flag === 4) {
+      // RFD-PiratePete: Aris's talk sets the quest to 10; later talks have their own variants.
+      const variant = has(player, ItemIdentifiers.COOKED_FISHCAKE) ? "finishing-up-inspecting-pirate-pete-while-holding-fishcakes"
+        : pirateQuestStage(player) >= 10 ? "starting-out-inspecting-pirate-pete-again" : rescue.variant;
+      setPirateState(player, pirateState(player) | 16);
+      if (pirateQuestStage(player) < 10) setPirateStage(player, 10);
+      require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_3, rescue.page, variant);
+      return;
+    }
     if (rescue.flag === 64 && !Number(player.getAttribute(AMIK_STATE_ATTRIBUTE))) player.setAttribute(AMIK_STATE_ATTRIBUTE, 1);
     require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_3, rescue.page, rescue.variant);
   }
@@ -3808,6 +4199,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       moveTo(player, DINING_EXIT.x, DINING_EXIT.y, DINING_EXIT.z);
     }
     ensureOgreBoatTalkActions();
+    handlePirateLogin({ player });
     syncRescueQuestVarbits(player);
     player.getPacketSender().sendVarbit(VARBIT_OGRE_BOAT,
       (skrachState(player) & 1) || hasFlag(player, 32) ? 1 : 0);
@@ -3827,6 +4219,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.persistAttribute(PIRATE_HIDES_ATTRIBUTE);
   api.persistAttribute(PIRATE_STAGE_ATTRIBUTE, 0);
   api.persistAttribute(PIRATE_FIRST_DIVE_ATTRIBUTE, false);
+  api.persistAttribute(PIRATE_ROCKS_ATTRIBUTE, 0);
+  api.persistAttribute(PIRATE_FLOOR_ATTRIBUTE, false);
   api.persistAttribute(GOBLIN_STATE_ATTRIBUTE);
   api.persistAttribute(GOBLIN_STAGE_ATTRIBUTE, 0);
   api.persistAttribute(DWARF_STATE_ATTRIBUTE);
@@ -3873,7 +4267,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("recipe-for-disaster:breadcrumbs", handleBreadcrumbsQuery);
   api.onCustomEvent("recipe-for-disaster:complete-rescue", handleCompleteRescue);
   api.onCustomEvent("npc-drops:quest-item", handleAmikQuestItemDrop);
-  api.onCustomEvent("npc-dialogue:choice", handlePirateChoice);
   api.onCustomEvent("npc-dialogue:choice", handleSkrachChoice);
   api.onCustomEvent("npc-dialogue:choice", handleDwarfBarChoice);
   api.onCustomEvent("npc-dialogue:choice", handleAmikWiseOldManChoice);
@@ -3891,6 +4284,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleMurphyGearReceipt);
   api.onCustomEvent("npc-dialogue:line", handlePirateMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handlePirateNungMilestoneLine);
+  api.onCustomEvent("npc-dialogue:line", handlePirateSpokenMilestone);
+  api.onCustomEvent("npc-dialogue:line", handlePenGuardLine);
   api.onCustomEvent("npc-dialogue:line", handleSkrachMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleAmikMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleAwowogeiMilestoneLine);
@@ -3917,11 +4312,12 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onItemOnObject(handleAwowogeiObjects, { noted: false });
   api.onItemOnItem(handlePirateFoodItems, { noted: false });
   api.onItemOnItem(handleSkrachItems, { noted: false });
-  api.onItemOnObject(handlePirateRange, { noted: false });
   api.onItemOnObject(handleGuideRange, { noted: false });
   api.onItemAction("Antique lamp", { Rub: handleLampRub });
   api.onItemAction("Dragon token", { Rub: handleDragonToken });
   api.onNpcDeath(handleNpcDeath);
+  api.onNpcDeath(handlePirateCrabDeath);
+  api.onCustomEvent("food:confirm", confirmFishcakeEat);
   api.onNpcDeath(handleJubblyDeath);
   api.onNpcDeath(handleAmikCombatDrop);
   api.onNpcDeath(handleBigSnakeDeath);
@@ -3938,6 +4334,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onNpcInteraction("Old dwarf", { "Talk-to": handleDwarfNpc });
   api.onNpcInteraction(handleDwarfNpc);
   api.onNpcInteraction("Rohak", { "Talk-to": handleDwarfNpc });
+  api.onCustomEvent("quest:completed-scroll-closed", rescueScrollClosed);
+  api.onCustomEvent("interface:closed", rescueScrollClosed);
   api.onNpcInteraction("Emily", { "Talk-to": handleDwarfNpc });
   api.onNpcInteraction("Kaylee", { "Talk-to": handleDwarfNpc });
   api.onNpcInteraction("Tina", { "Talk-to": handleDwarfNpc });
@@ -3953,6 +4351,11 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onNpcInteraction("Kikazaru", { "Talk-to": handleWiseMonkey });
   api.onNpcInteraction("Iwazaru", { "Talk-to": handleWiseMonkey });
   api.onObjectInteraction(handlePirateObjects);
+  api.onObjectInteraction(handlePirateAnchor);
+  api.onGroundItemPickup(takePirateRock);
+  api.onServerStartup(installPirateRocks);
+  api.onCustomEvent("teleport:landed", handlePirateTeleported);
+  api.onCustomEvent("spell:teleport-arrival", handlePirateTeleported);
   api.onObjectInteraction(handleSkrachObjectInteraction);
   api.onObjectInteraction(handleAmikObjects);
   api.onObjectInteraction(handleTchikiCourse);
@@ -3980,6 +4383,5 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onPlayerLogout(handleLogout);
   api.onCustomEvent("player:bootstrap-complete", syncQuestState);
   api.onObjectInteraction(inspectCouncil);
-  installPirateRockPiles();
   ensureOgreBoatTalkActions();
 };

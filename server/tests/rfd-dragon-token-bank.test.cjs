@@ -309,15 +309,17 @@ function diveReceipt(f) {
   for (let i = 0; i < 2; i++) core.World.process();
 }
 
-test("Murphy's canonical dive receipt lands at the cache anchor and permits an ordinary walk", async t => {
+test("Murphy's dive plays the boat scene, lands beside the cache anchor and permits an ordinary walk", async t => {
   const f = diver(t, [2668, 3161, 0]);
   diveReceipt(f);
-  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY(), f.p.getLocation().getZ()], [2963, 9477, 1]);
+  // RFD-PiratePete ticks 556-591: the boat copy at +3, the sea bed at +24, the controls back at +32.
+  for (let i = 0; i < 40; i++) core.World.process();
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY(), f.p.getLocation().getZ()], [2964, 9478, 1]);
   const anchor = core.MapObjects.getPrivateArea(f.p, 12475, new core.Location(2963, 9477, 1));
   assert.ok(anchor, "the actual cache anchor, not an invented landing or cleared collision");
-  await councilSend(f, { type: "move", worldX: 2963, worldY: 9478, modifierFlags: 0, run: false });
-  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2963, 9478]);
-  assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-stage"), 40);
+  assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-first-dive"), true);
+  await councilSend(f, { type: "move", worldX: 2964, worldY: 9480, modifierFlags: 0, run: false });
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2964, 9480]);
 });
 
 test("diving still refuses missing gear, insufficient bag space and a registered pet", t => {
@@ -336,51 +338,53 @@ test("diving still refuses missing gear, insufficient bag space and a registered
   }
 });
 
-test("the four authored rock piles are on the reachable cliff edge and actual Mine packets supply five rocks only", async t => {
-  const f = diver(t, [2949,9512,1]);
-  const rockIds = [12564,12565,12566,12567];
-  for (const [index,id] of rockIds.entries()) {
-    const at = [2948,9514-index,1];
-    const loc = core.MapObjects.getPrivateArea(f.p, id, new core.Location(...at));
-    assert.ok(loc, `authored pile ${id} is beside the cache cliff`);
-    await councilSend(f, { type: "object_option", id, x: at[0], y: at[1], clickType: 1 }, 10);
-    assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.ROCK_7), index+1, JSON.stringify(f.messages));
+test("the sea bed's rocks are ground items: Take puts five in the pocket, never the pack, and they come back", async t => {
+  const f = diver(t, [2949, 9509, 1]);
+  const pocket = () => f.p.getAttribute("recipe-for-disaster:pirate-rocks") ?? 0;
+  // RFD-PiratePete ticks 767-1010: the 13 captured spawns, five taken.
+  for (const [index, [x, y]] of [[2948, 9508], [2950, 9508], [2948, 9510], [2952, 9508], [2953, 9510]].entries()) {
+    await councilSend(f, { type: "ground_item_action", itemId: core.ItemIdentifiers.ROCK_7, x, y, option: "Take", optionIndex: 3 }, 10);
+    assert.equal(pocket(), index + 1, JSON.stringify(f.messages));
   }
-  await councilSend(f, { type: "object_option", id:12566, x:2948, y:9512, clickType:1 }, 10);
-  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.ROCK_7), 5);
-  await councilSend(f, { type: "object_option", id:12566, x:2948, y:9512, clickType:1 }, 10);
-  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.ROCK_7), 5, "existing five-rock cap");
+  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.ROCK_7), 0, "the rocks are a count, not items");
+  assert.equal(f.messages.filter(s => s === "You pick up a rock and put it in your pocket.").length, 5);
+  await councilSend(f, { type: "ground_item_action", itemId: core.ItemIdentifiers.ROCK_7, x: 2949, y: 9513, option: "Take", optionIndex: 3 }, 10);
+  assert.equal(pocket(), 5, "five-rock cap");
+  assert.ok(f.messages.includes("You have enough rocks to stand on the sea bed if you need to."));
 });
 
-test("the real pen door enters from the south approach and exits from the north, retaining its guards", async t => {
-  const f = diver(t, [2975,9513,1]);
-  f.p.setAttribute("recipe-for-disaster:pirate-state", 8);
-  f.p.getInventory().adds(core.ItemIdentifiers.ROCK_7,5);
-  const door = { type:"object_option", id:12468, x:2975, y:9514, clickType:1 };
-  assert.ok(core.MapObjects.getPrivateArea(f.p, door.id, new core.Location(door.x,door.y,1)));
+test("the real pen door: the guards' leave and five rocks step the diver in and out", async t => {
+  const f = diver(t, [2975, 9513, 1]);
+  f.p.setAttribute("recipe-for-disaster:pirate-state", 2 | 8 | 32);
+  f.p.setAttribute("recipe-for-disaster:pirate-stage", 80);
+  f.p.setAttribute("recipe-for-disaster:pirate-rocks", 5);
+  const door = { type: "object_option", id: 12468, x: 2975, y: 9514, clickType: 1 };
+  assert.ok(core.MapObjects.getPrivateArea(f.p, door.id, new core.Location(door.x, door.y, 1)));
   await councilSend(f, door);
-  assert.deepEqual([f.p.getLocation().getX(),f.p.getLocation().getY()], [2975,9518], "south9513 is outside, despite being adjacent to the wall");
+  // RFD-PiratePete tick 1172: one step in; on the sea bed.
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2975, 9515]);
+  assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-on-floor"), true);
+  assert.ok(f.messages.includes("With the rocks in your pocket you can quite easily land on the sea bed."));
   await councilSend(f, door);
-  assert.deepEqual([f.p.getLocation().getX(),f.p.getLocation().getY()], [2975,9512]);
-  f.p.getInventory().deleteNumber(core.ItemIdentifiers.ROCK_7,5);
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2975, 9514]);
+  assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-on-floor"), false);
+  f.p.setAttribute("recipe-for-disaster:pirate-rocks", 0);
   await councilSend(f, door);
-  assert.ok(f.p.getLocation().getY()<9515, "missing rocks cannot enter");
-  assert.ok(f.messages.some(s => s.includes("five rocks")));
+  assert.ok(f.p.getLocation().getY() < 9515, "missing rocks cannot enter");
+  assert.ok(f.messages.includes("You try to enter the pen, but the current is too strong."));
 });
 
 
-test("a locked diver cannot use another player's open pen state, and a full bag preserves the rock cap state", async t => {
+test("a locked diver cannot use another player's open pen state, and a full bag still takes pocket rocks", async t => {
   const locked = diver(t, [2975,9513,1]);
   locked.p.setAttribute("recipe-for-disaster:pirate-state",0);
-  locked.p.getInventory().adds(core.ItemIdentifiers.ROCK_7,5);
+  locked.p.setAttribute("recipe-for-disaster:pirate-rocks",5);
   await councilSend(locked, { type:"object_option", id:12468, x:2975, y:9514, clickType:1 });
   assert.ok(locked.p.getLocation().getY()<9515);
-  assert.equal(locked.p.getInventory().getAmount(core.ItemIdentifiers.ROCK_7),5);
-  const full = diver(t, [2949,9512,1]);
+  assert.equal(locked.p.getAttribute("recipe-for-disaster:pirate-rocks"),5);
+  const full = diver(t, [2949,9509,1]);
   for(let slot=0;slot<28;slot++) full.p.getInventory().setItem(slot,new core.Item(core.ItemIdentifiers.LOBSTER,1));
-  const stage = full.p.getAttribute("recipe-for-disaster:pirate-stage");
-  await councilSend(full, { type:"object_option", id:12566, x:2948, y:9512, clickType:1 },10);
-  assert.equal(full.p.getInventory().getAmount(core.ItemIdentifiers.ROCK_7),0);
-  assert.equal(full.p.getAttribute("recipe-for-disaster:pirate-stage"),stage);
+  await councilSend(full, { type:"ground_item_action", itemId:core.ItemIdentifiers.ROCK_7, x:2948, y:9508, option:"Take", optionIndex:3 },10);
+  assert.equal(full.p.getAttribute("recipe-for-disaster:pirate-rocks"),1, "the pocket is not the pack");
   assert.equal(full.p.getInventory().getFreeSlots(),0);
 });

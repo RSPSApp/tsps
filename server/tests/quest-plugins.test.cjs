@@ -20199,6 +20199,8 @@ test('RFD fishcake recipe preserves incomplete ingredients and consumes all four
     sendMessage() {},
   };
   quest.setStage(player, 4);
+  // RFD-PiratePete tick 1782: the Cook's explanation (stage 100) comes before the ingredients combine.
+  attributes.set('recipe-for-disaster:pirate-stage', 100);
 
   recipe({ player, usedItemId: items.BREAD, usedWithItemId: items.KNIFE, handled: false });
   assert.equal(inventory.get(items.BREAD), 0);
@@ -21175,7 +21177,7 @@ test('RFD Murphy distinguishes a cat follower from other pets', () => {
 });
 
 
-test('RFD dive and finale actions move players with Location objects', () => {
+test('RFD dive action plays Murphy\'s boat scene instead of an instant move', () => {
   const { api, handlers } = mockApi();
   delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
   require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
@@ -21198,12 +21200,48 @@ test('RFD dive and finale actions move players with Location objects', () => {
     moveTo: (location) => { destination = location; },
   };
   attributes.set('quest.recipe_for_disaster.stage', 4);
-  action({ player, stepId: 'azBBMr' });
-  assert.deepEqual([destination.getX(), destination.getY(), destination.getZ()], [2963, 9477, 1]);
+  const event = { player, stepId: 'azBBMr' };
+  action(event);
+  // RFD-PiratePete ticks 556-580: a fade, the boat three ticks later, the sea bed at +24.
+  assert.equal(event.handled, true);
+  assert.equal(event.end, true);
+  assert.equal(destination, undefined);
 });
 
 
-test('RFD lets divers leave the mudskipper cave without surfacing', () => {
+test('RFD asks before a cooked fishcake is eaten while Pirate Pete is frozen', () => {
+  const { api, handlers } = mockApi();
+  delete require.cache[require.resolve('../plugins/quests/quests/RecipeForDisaster.Quest')];
+  require('../plugins/quests/quests/RecipeForDisaster.Quest')(api);
+  const confirm = handlers.custom.get('food:confirm').find((handler) => handler.name === 'confirmFishcakeEat');
+  assert.ok(confirm);
+  const attributes = new Map([['quest.recipe_for_disaster.stage', 4]]);
+  let chain = null;
+  const player = {
+    getAttribute: (key) => attributes.get(key),
+    setAttribute: (key, value) => attributes.set(key, value),
+    getPacketSender: () => noopPacketSender,
+    getDialogueManager: () => ({ startDialogues: (started) => { chain = started; } }),
+    sendMessage() {},
+  };
+  const fishcake = api.core.ItemIdentifiers.COOKED_FISHCAKE;
+  // RFD-PiratePete tick 1832: the item box first; the bite waits for "Yes, I'm hungry!".
+  const ask = { player, itemId: fishcake, held: false, eat() {} };
+  confirm(ask);
+  assert.equal(ask.held, true);
+  assert.ok(chain);
+  const other = { player, itemId: api.core.ItemIdentifiers.SHARK, held: false, eat() {} };
+  confirm(other);
+  assert.equal(other.held, false);
+  // Freed (tick 37418): a fishcake is ordinary food again.
+  attributes.set('recipe-for-disaster:rescues', 4);
+  const freed = { player, itemId: fishcake, held: false, eat() {} };
+  confirm(freed);
+  assert.equal(freed.held, false);
+});
+
+
+test('RFD cave and crab pen moves follow the capture tiles', () => {
   const { api: base } = mockApi();
   const objectHandlers = [];
   const api = new Proxy(base, {
@@ -21217,31 +21255,36 @@ test('RFD lets divers leave the mudskipper cave without surfacing', () => {
   const handler = objectHandlers.find((entry) => entry.toString().includes('MUDSKIPPER_CAVE'));
   assert.ok(handler);
   let destination;
-  const player = {
-    getLocation: () => new api.core.Location(2948, 9524, 1),
+  const messages = [];
+  const attributes = new Map();
+  const diver = (x, y) => ({
+    getAttribute: (key) => attributes.get(key),
+    setAttribute: (key, value) => attributes.set(key, value),
+    getPacketSender: () => noopPacketSender,
+    sendMessage: (text) => messages.push(text),
+    getLocation: () => new api.core.Location(x, y, 1),
     moveTo: (location) => { destination = location; },
-  };
-  const event = { player, objectId: api.core.ObjectIdentifiers.UNDERWATER_CAVERN_ENTRANCE_4,
-    clickType: 1, definition: { getActions: () => ['Exit'] } };
+  });
+  // RFD-PiratePete tick 1045: out of the cave mouth, five tiles south.
+  const event = { player: diver(2950, 9519), objectId: api.core.ObjectIdentifiers.UNDERWATER_CAVERN_ENTRANCE_3, clickType: 1 };
   handler(event);
   assert.equal(event.handled, true);
-  assert.deepEqual([destination.getX(), destination.getY(), destination.getZ()], [2948, 9512, 1]);
+  assert.deepEqual([destination.getX(), destination.getY(), destination.getZ()], [2950, 9515, 1]);
+  assert.deepEqual(messages, ['You exit the cave.']);
 
-  const attributes = new Map([['recipe-for-disaster:pirate-state', 8]]);
-  const outside = {
-    getAttribute: (key) => attributes.get(key),
-    getLocation: () => new api.core.Location(2975, 9512, 1),
-    getInventory: () => ({ getAmount: (id) => id === api.core.ItemIdentifiers.ROCK_7 ? 5 : 0 }),
-    moveTo: (location) => { destination = location; },
-  };
-  const door = { player: outside, objectId: api.core.ObjectIdentifiers.PEN_DOOR,
-    clickType: 1, definition: { getActions: () => ['Open'] } };
+  // Tick 1172: Nung's leave given and the guards spoken to, five rocks carry the diver one step into the pen.
+  attributes.set('recipe-for-disaster:pirate-state', 8 | 32);
+  attributes.set('recipe-for-disaster:pirate-stage', 80);
+  attributes.set('recipe-for-disaster:pirate-rocks', 5);
+  const door = { player: diver(2975, 9514), objectId: api.core.ObjectIdentifiers.PEN_DOOR_2, clickType: 1 };
   handler(door);
   assert.equal(door.handled, true);
-  assert.deepEqual([destination.getX(), destination.getY(), destination.getZ()], [2975, 9518, 1]);
-  outside.getLocation = () => new api.core.Location(2975, 9518, 1);
-  handler(door);
-  assert.deepEqual([destination.getX(), destination.getY(), destination.getZ()], [2975, 9512, 1]);
+  assert.deepEqual([destination.getX(), destination.getY(), destination.getZ()], [2975, 9515, 1]);
+  assert.equal(attributes.get('recipe-for-disaster:pirate-on-floor'), true);
+  // Tick 1298: one step back out.
+  handler({ player: diver(2975, 9515), objectId: api.core.ObjectIdentifiers.PEN_DOOR_2, clickType: 1 });
+  assert.deepEqual([destination.getX(), destination.getY(), destination.getZ()], [2975, 9514, 1]);
+  assert.equal(attributes.get('recipe-for-disaster:pirate-on-floor'), false);
 });
 
 
@@ -24125,8 +24168,11 @@ test('RFD native subquest completion restores authoritative legacy parent comple
   assert.deepEqual(f.player.getInventory().getItems(), before);
   f.replay(); assert.equal(f.sender.getVarbit(13987), 10, 'relog/bootstrap cannot double count');
   // A normal child update after restoration must not undo a completed legacy parent.
-  const pirateChoice = f.handlers.custom.get('npc-dialogue:choice').find(handler => handler.name === 'handlePirateChoice');
-  pirateChoice({ player: f.player, npcId: f.api.core.NpcIdentifiers.MURPHY, option: 'Talk about Recipe for Disaster.' });
+  const pirateLine = f.handlers.custom.get('npc-dialogue:line').find(handler => handler.name === 'handlePirateMilestoneLine');
+  const murphyLine = { player: f.player, npcId: f.api.core.NpcIdentifiers.MURPHY,
+    text: 'Well, I guess some people will do anything for a bit of fresh seafood.' };
+  pirateLine(murphyLine);
+  murphyLine.after?.();
   assert.equal(f.sender.getVarbit(1895), 110, 'Murphy cannot reopen a child of a completed parent');
   assert.equal(f.sender.getVarbit(13987), 10);
   assert.equal(f.player.getAttribute('recipe-for-disaster:rescues'), undefined);
@@ -24624,7 +24670,7 @@ function rfdJournalFixture({ stage = 4, flags = 0, attributes = {}, inventory = 
 const rfdJournalCases = [
   ['Mountain Dwarf', 'dwarf', 1, 60, [[10, /Rohak/], [20, /Asgoldian ale/], [30, /price/], [40, /bowl of water/], [50, /cool the dwarven rock cake/]]],
   ['Wartface & Bentnoze', 'goblin', 2, 40, [[5, /Goblin Village/], [10, /charcoal/], [15, /talk to the Goblin Cook/], [30, /spicy maggots/], [35, /use the slop/]]],
-  ['Pirate Pete', 'pirate', 4, 110, [[10, /Cook how/], [20, /ground kelp/], [30, /wear it/], [40, /talk to Nung/], [50, /five mudskipper hides/], [60, /talk to him again/], [70, /three bronze wires/], [80, /giant crab meat/], [90, /cook the fishcake/], [100, /use a cooked fishcake/]]],
+  ['Pirate Pete', 'pirate', 4, 110, [[10, /Cook how/], [20, /ground kelp/], [30, /empty fishbowl/], [40, /wear it/], [50, /five mudskipper hides/], [60, /talk to him again/], [70, /three bronze wires/], [80, /giant crab meat/], [90, /cook the fishcake/], [100, /use a cooked fishcake/]]],
   ['Lumbridge Guide', 'guide', 8, 5, [[1, /Wizard Traiborn/], [2, /answer his questions/], [3, /bake the cake/], [4, /use the cake/]]],
   ['Evil Dave', 'evil-dave', 16, 5, [[1, /Doris's basement/], [2, /ask Doris/], [3, /cat can catch hell-rats/], [4, /that mixture of spices/]]],
   ['Skrach Uglogwee', 'skrach', 32, 170, [[10, /Rantz in the Feldip Hills/], [20, /meet him by the coast/], [30, /follow him to the coast/], [40, /axe on the tree/], [50, /hollow out/], [60, /talk to Rantz again/], [70, /firing an arrow/], [80, /take the ogre boat back/], [90, /ogre boat/], [100, /balloon toad/], [110, /bellows contain/], [120, /inflated a toad/], [130, /collected a rock/], [140, /place a balloon toad/], [150, /hunt the jubbly/], [160, /use cooked jubbly/]]],

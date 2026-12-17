@@ -170,10 +170,12 @@ for(const movement of ["stay","under","outside"])test(`third blood siphon with m
     if(tick===3)player.setLocation(glyph);
     core.TaskManager.process();player.getCombat().getHitQueue().process(cycle);
   }
-  assert.equal(heals.some(amount=>amount>=30),movement!=="under","only the step under suppresses the third heal");
-  assert.equal(rolls.filter(c=>c===2003).length,movement==="under"?0:1,"step-under skips the third damage/accuracy roll");
-  assert.equal(stacks.filter(s=>s.cycle===2003).length,movement==="under"?0:1,"avoided third attack adds no curse stack; earlier off-glyph burn remains separate");
-  assert.ok(player.getHitpoints()<99,"earlier hits and off-glyph burn remain active");
+  // Under the Moon (Wiki) or off the glyph (a local recording, rev 243: the hits pass a fighter
+  // off the glyph by) the third hit and its heal never come; the off-glyph burn is Attacks.burn's.
+  assert.equal(heals.some(amount=>amount>=30),movement==="stay","only a fighter who stays takes the third heal");
+  assert.equal(rolls.filter(c=>c===2003).length,movement==="stay"?1:0,"stepping under or off skips the third damage/accuracy roll");
+  assert.equal(stacks.filter(s=>s.cycle===2003).length,movement==="stay"?1:0,"an avoided third attack adds no curse stack");
+  assert.ok(player.getHitpoints()<99,"the earlier hits still land");
 });
 
 test("first fighter sees the current normal-attack circle without waiting for a focus change", t => {

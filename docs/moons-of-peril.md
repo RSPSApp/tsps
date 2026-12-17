@@ -150,8 +150,23 @@ south:
 | 6 | (+5, +3) | capture |
 | 7 | (+5, 0) | capture |
 
-Standing off the glyph during a standard attack does 1 damage, then doubling each tick up to 16,
-and adds a curse stack (Wiki). The captures don't separate these hits from the attack's own.
+Standing off the glyph burns. A local recording (rev 243) stands off it for 12-24 ticks at a time
+in both the Blood and Blue Moons' arenas. From that recording:
+
+- A burn every 2 ticks, whether or not the Moon is attacking: 1, 1, 2, 2, 4, 4, 8, 8, then 16
+  each time. Each Blue Moon burn adds +2 cold. The Wiki gives "1 damage per tick" doubling to 16,
+  and a curse stack.
+- The glyph is the one of the fighter's last attack (`pmoon_boss_last_focus`). A fighter who has
+  just walked in, or come out of a special, has none until 3 ticks before a glyph's first attack.
+  Then it is set (ticks 185 and 396 after walking in, 482 after Frost Storm), and the burn starts
+  the tick after. Nothing burns during a special.
+- Meanwhile the Moon's three hits pass the fighter by (no hitsplats), and the Moon loses none of
+  its own health.
+- Stepping back off after a few ticks on the glyph burns at once (on at 505-507, off at 508,
+  burnt at 509).
+- The count is the fight's. It went on at 16 after a whole Frost Storm, and after 3 ticks back on
+  the glyph. Every recorded fight's first burn is 1. When, if ever, it starts again within a fight
+  is not recorded; ours keeps it for the fight.
 
 ### Standard attack
 
@@ -259,14 +274,14 @@ Stacks fall by 2 every 5 ticks (Wiki), and relighting both braziers clears them.
 | 5-8 | The stand-in fades (2787). The Moon disappears (11012) and is removed. | capture |
 | 8, then every 8 | Ice floor waves: map animations `vfx_djinn_ice_floor_spawn_01`, then `_idle_01` (delay 30) and `_attack_01` (delay 90), on 27-132 tiles in crosses around the blocks. Area sounds 8925 and 8909 (delay 70) at each block. A shard hit does light damage, on wave+3, judged after wave+2's movement: captured players step off on wave+2 unharmed, and the one captured hit lands on wave+3. | capture; Wiki |
 | - | The block's bar is headbar 22, 160 wide, empty after the last punch; the cracked block stays. | capture |
-| - | Punching the target block (unarmed, animation 422) does 8 per hit (9 at rev 226, hitsplat 43) off `ad_hp` (sound 8919). At 0: `icicle_state` set to that block, `wearprevent` 0, "You retrieve your weapon from within the cracked ice.", the weapon category comes back, the block cracks (11032), sounds 8921 and 3284. Clicking again: "You've already retrieved your weapon!" | capture |
+| - | Punching the target block (unarmed, animation 422) does 9 per hit (rev 226 and 243; 8 at rev 234-237, hitsplat 43) off `ad_hp` (sound 8919). At 0: `icicle_state` set to that block, `wearprevent` 0, "You retrieve your weapon from within the cracked ice.", the weapon category comes back, the block cracks (11032), sounds 8921 and 3284. Clicking again: "You've already retrieved your weapon!" | capture |
 | - | A player who walks in partway through gets a smaller block: rsprox 1104 enters at tick 21 (the weapon freezes at 22) and gets `ad_hp` 48, six punches. Ours scales the 72 to the time left between the freeze (4) and the burst (51), rounded up to whole punches; one capture, so the exact formula is a fit. In after the burst, nothing freezes. | capture 1104; Wiki (specials scale to the time left on entry) |
 | 9-51 | The Moon loses about 7-8 hitpoints every 8 ticks while away. | capture |
 | 51 | All blocks explode (11035, sound 8924) and are removed a tick later. The circle returns at glyph 5. | capture |
 | 55 | The Moon comes back (`jump=true`, 11011). Focus 4, then 5. | capture |
 
-Not breaking the block in time does up to 28 damage. With no weapon equipped, the player takes 3-15
-damage and still has to break the block. Logging out leaves the weapon with Eyatlalli (Wiki).
+Not breaking the block in time does up to 28 damage. With no weapon equipped, the player gets "With no weapon in hand, your hands
+begin to freeze over!" and takes 3-15 damage (9 in the rev 243 recording), and still has to break the block. Logging out leaves the weapon with Eyatlalli (Wiki).
 
 ### Frost Storm (New Moon)
 

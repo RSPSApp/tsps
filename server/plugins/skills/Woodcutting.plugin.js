@@ -1335,7 +1335,7 @@ function rollRespawnTicks(tree) {
  */
 function depleteTree(player, treeObject, tree) {
   const respawnTicks = rollRespawnTicks(tree);
-  const event = { player, object: treeObject, respawnTicks, handled: false, felled: false };
+  const event = { player, object: treeObject, tree, respawnTicks, handled: false, felled: false };
   pluginApi.emitCustomEvent("woodcutting:deplete-tree", event);
   if (event.handled) return event.felled === true;
   // Content may shorten the wait ("woodcutting:deplete-tree" `respawnTicks`): the stump's timer and its return follow.
@@ -1825,5 +1825,5 @@ module.exports = {
   calculateCutChance,
   /** Stops the player's chopping (a Forestry event spawning beside them). */
   stopWoodcutting: (player) => activeSessionsRef && stopWoodcutting(activeSessionsRef, player),
-  _test: { addLumberjackSetText, maybeDropBirdNest, searchBirdNest, WYSON_NEST_SEEDS, groupBonus, answerGroupBonus, sessions: () => activeSessionsRef, setApi: (api) => { pluginApi = api; ItemOnGroundManager = api.getItemOnGroundManager(); } },
+  _test: { depleteTree, TREES, addLumberjackSetText, maybeDropBirdNest, searchBirdNest, WYSON_NEST_SEEDS, groupBonus, answerGroupBonus, sessions: () => activeSessionsRef, setApi: (api) => { pluginApi = api; ItemOnGroundManager = api.getItemOnGroundManager(); } },
 };

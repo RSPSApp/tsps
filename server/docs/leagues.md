@@ -1423,9 +1423,12 @@ Tier 1 counts once the character chose its first relic.
 - **Combat XP** (Raging Echoes tier 3 x2; Demonic Pacts tier 3 x1.5): Attack, Strength, Defence,
   Ranged, Magic, Hitpoints and Prayer gains multiplied on top of the league rate (multiplicative, as the Wiki says; Slayer is not
   listed and not included).
-- **Respawns** (Raging Echoes and Demonic Pacts, always): rocks, trees and NPCs come back in a third of the time
-  (`respawnDivisor` 3, at least a tick; Wiki "3x in most cases", "much higher" for some, such as runite rocks: the
-  rest is ours). Hooks `mining:respawn-ticks`, `woodcutting:deplete-tree` (`respawnTicks`) and `npc:respawn-ticks`.
+- **Respawns** (Raging Echoes and Demonic Pacts, always): the rocks and trees measured in league recordings come back in their
+  recorded time (`respawn.rocks`, `respawn.trees`, in ticks; depleted to full loc, Leagues V 1858 and 1723, Leagues VI 1098,
+  1102 and 4046): copper, tin, iron and clay rocks 2, coal 11, silver, gold and mithril 19, normal trees 19 (14-19, never
+  above), oak and willow 2. Every other rock, tree and NPC takes a third of its time (`divisor` 3, at least a tick; Wiki
+  "3x in most cases", "much higher" for some, such as runite rocks: the rest is ours, no recording of NPC respawns).
+  Hooks `mining:respawn-ticks`, `woodcutting:deplete-tree` (`tree`, `respawnTicks`) and `npc:respawn-ticks`.
   Ground items are not covered.
 - **Minigame experience** (Raging Echoes, always): Soul Wars and Pest Control sell none
   ([Wiki](https://oldschool.runescape.wiki/w/Raging_Echoes_League)): `minigame:xp-reward`. The refusal line is the recorded one

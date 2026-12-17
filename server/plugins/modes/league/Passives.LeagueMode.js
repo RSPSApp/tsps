@@ -137,11 +137,20 @@ function refundBiggerAndBadderLater({ player }) {
   Common.later(player, 1, () => refundBiggerAndBadder({ player }));
 }
 
-/** The league world's faster respawns (Raging Echoes and Demonic Pacts: 3x, Wiki "in most cases"): ticks divided, at least 1. */
-function faster(ticks) {
+/**
+ * The league world's respawn rule (Raging Echoes and Demonic Pacts): the recorded ticks for the rocks and trees measured in
+ * league recordings (`respawn.rocks` / `respawn.trees`, by name), else the Wiki's "3x in most cases" (`divisor`), at least a tick.
+ */
+function respawnRule() {
   const type = Common.worldLeague();
-  const divisor = type === null ? null : Common.passives(type).respawnDivisor;
-  return divisor > 1 && Number.isFinite(ticks) ? Math.max(1, Math.floor(ticks / divisor)) : ticks;
+  return type === null ? null : Common.passives(type).respawn ?? null;
+}
+
+function faster(ticks, recorded) {
+  const rule = respawnRule();
+  if (!rule || !Number.isFinite(ticks)) return ticks;
+  if (Number.isFinite(recorded)) return Math.max(1, recorded);
+  return rule.divisor > 1 ? Math.max(1, Math.floor(ticks / rule.divisor)) : ticks;
 }
 
 function respawnNpc(request) {
@@ -149,11 +158,11 @@ function respawnNpc(request) {
 }
 
 function respawnRock(request) {
-  request.ticks = faster(request.ticks);
+  request.ticks = faster(request.ticks, respawnRule()?.rocks?.[request.rock]);
 }
 
 function respawnTree(event) {
-  if (!event.handled) event.respawnTicks = faster(event.respawnTicks);
+  if (!event.handled) event.respawnTicks = faster(event.respawnTicks, respawnRule()?.trees?.[event.tree?.name]);
 }
 
 /** `minigame:xp-reward` { player, minigame, allow, message }: Raging Echoes sells no Soul Wars or Pest Control experience. */

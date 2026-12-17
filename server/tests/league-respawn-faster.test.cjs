@@ -1,4 +1,5 @@
-// Raging Echoes and Demonic Pacts: rocks, trees and NPCs respawn 3x as fast (Wiki, Raging_Echoes_League).
+// Raging Echoes and Demonic Pacts: the rocks and trees recorded in league recordings respawn in their recorded ticks, everything else 3x as fast
+// (Wiki, Raging_Echoes_League). The trees are really chopped and the NPC really dies.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -8,6 +9,8 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { GameConstants } = require("../dist/game/GameConstants");
+const { NPC } = require("../dist/game/entity/impl/npc/NPC");
+const { NPCDeathTask } = require("../dist/game/task/impl/NPCDeathTask");
 
 let core;
 let next = 2400;
@@ -18,6 +21,7 @@ before(async () => {
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
   core.RegionManager.init();
+  core.RegionManager.loadMapFiles(3222, 3218);
   PM.emitServerStartup({});
 });
 
@@ -44,25 +48,81 @@ function character(t, profile) {
 }
 after(() => PM.emitServerShutdown({}));
 
-test("respawn waits shrink to a third on league 5 and 6 worlds only", (t) => {
+
+function worldLeague(t, type) {
   const getConfig = PM.getPluginConfig.bind(PM);
-  let leagueType = 5;
-  t.mock.method(PM, "getPluginConfig", (key, fallback) => key === "league:type" ? leagueType : getConfig(key, fallback));
-  const waits = () => {
-    const object = { getId: () => 1, getLocation: () => new core.Location(3200, 3200, 0) };
-    const npc = { ticks: 30 }, rock = { object, rock: "Copper rocks", ticks: 50 }, tree = { object, respawnTicks: 59, handled: false }, done = { object, respawnTicks: 59, handled: true }, one = { ticks: 2 };
-    PM.emitCustomEvent("npc:respawn-ticks", npc);
-    PM.emitCustomEvent("mining:respawn-ticks", rock);
-    PM.emitCustomEvent("woodcutting:deplete-tree", tree);
-    PM.emitCustomEvent("woodcutting:deplete-tree", done);
-    PM.emitCustomEvent("npc:respawn-ticks", one);
-    return [npc.ticks, rock.ticks, tree.respawnTicks, done.respawnTicks, one.ticks];
+  t.mock.method(PM, "getPluginConfig", (key, fallback) => key === "league:type" ? type : getConfig(key, fallback));
+}
+
+/** A real tree felled by the Woodcutting plugin's own `depleteTree`; the delay of the TreeRespawnTask it queued. */
+function stumpWait(t, treeName, at) {
+  const Woodcutting = require("../plugins/skills/Woodcutting.plugin");
+  const row = Woodcutting._test.TREES.find((tree) => tree.name === treeName);
+  const player = character(t, "main");
+  const object = new core.GameObject(row.objectIds[0], new core.Location(at.x + 1, at.y, 0), 10, 0, null);
+  core.ObjectManager.register(object, true);
+  t.after(() => core.ObjectManager.deregister(object, true));
+  const submit = core.TaskManager.submit.bind(core.TaskManager);
+  let wait = null;
+  t.mock.method(core.TaskManager, "submit", (task) => {
+    if (task.constructor.name === "TreeRespawnTask") wait = task.delay;
+    return submit(task);
+  });
+  assert.equal(Woodcutting._test.depleteTree(player, object, row), true, "the tree fell");
+  return wait;
+}
+
+/** The NPC really dies (`NPCDeathTask.remove`); the delay of the NPCRespawnTask it queued. */
+function npcWait(t, id) {
+  const npc = new NPC(id, new core.Location(3200, 3203, 0));
+  const submit = core.TaskManager.submit.bind(core.TaskManager);
+  let wait = null;
+  t.mock.method(core.TaskManager, "submit", (task) => {
+    if (task.constructor.name === "NPCRespawnTask") wait = task.getDelay?.() ?? task.delay ?? task.getTicks?.();
+    return submit(task);
+  });
+  new NPCDeathTask(npc).remove();
+  return [wait, npc.getDefinition().getRespawn()];
+}
+
+test("a chopped oak and normal tree return in their recorded ticks on league 5 and 6 worlds only; others keep the main game's", (t) => {
+  const AT = { x: 3222, y: 3218 };
+  worldLeague(t, 5);
+  const recorded = [stumpWait(t, "oak", AT), stumpWait(t, "normal tree", AT)];
+  assert.deepEqual(recorded, [2, 19], "league 5: oak 2, normal tree 19");
+});
+
+test("trees keep their own times on Trailblazer Reloaded and the ordinary world", (t) => {
+  const { TREES } = require("../plugins/skills/Woodcutting.plugin")._test;
+  const normal = TREES.find((tree) => tree.name === "normal tree");
+  for (const type of [4, 0]) {
+    worldLeague(t, type);
+    assert.equal(stumpWait(t, "oak", { x: 3222, y: 3218 }), 14, `type ${type}: oak`);
+    const wait = stumpWait(t, "normal tree", { x: 3222, y: 3218 });
+    assert.ok(wait >= normal.respawnTicks && wait <= (normal.respawnTicksMax ?? normal.respawnTicks), `type ${type}: normal tree ${wait}`);
+  }
+});
+
+test("a real NPC death returns in a third of its respawn on league 5 and 6, its own on others", (t) => {
+  worldLeague(t, 5);
+  const [fast, base] = npcWait(t, 2098);
+  assert.ok(base > 3, "a respawning NPC");
+  assert.equal(fast, Math.max(1, Math.floor(base / 3)));
+});
+
+test("the NPC keeps its respawn on Trailblazer Reloaded", (t) => {
+  worldLeague(t, 4);
+  const [wait, base] = npcWait(t, 2098);
+  assert.equal(wait, base);
+});
+
+test("the recorded rock times, and a third for rocks with no recording", (t) => {
+  const rock = (name, ticks) => {
+    const request = { object: { getId: () => 1, getLocation: () => new core.Location(3200, 3200, 0) }, rock: name, ticks };
+    PM.emitCustomEvent("mining:respawn-ticks", request);
+    return request.ticks;
   };
-  assert.deepEqual(waits(), [10, 16, 19, 59, 1]);
-  leagueType = 6;
-  assert.deepEqual(waits(), [10, 16, 19, 59, 1]);
-  leagueType = 4;
-  assert.deepEqual(waits(), [30, 50, 59, 59, 2]);
-  leagueType = 0;
-  assert.deepEqual(waits(), [30, 50, 59, 59, 2]);
+  worldLeague(t, 6);
+  assert.deepEqual(["Copper rocks", "Iron rocks", "Clay rocks", "Coal rocks", "Gold rocks", "Mithril rocks"].map((name) => rock(name, 200)), [2, 2, 2, 11, 19, 19]);
+  assert.equal(rock("Adamantite rocks", 300), 100);
 });

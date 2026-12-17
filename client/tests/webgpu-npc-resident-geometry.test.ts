@@ -83,6 +83,27 @@ function fixture(alpha = true, capacity = 8) {
         builds: () => builds, uploads: () => uploads };
 }
 
+test("both renderers read NPC snow visibility from the fade byte beside the footprint", () => {
+    const f = fixture();
+    const { WebGLOsrsRenderer } = require("../render/WebGLOsrsRenderer");
+    const contact = { bottom: 0, height: 100, width: 20, length: 20 };
+    for (const fade of [0, 254, 255]) {
+        f.client.npcEcs.getTransparency = () => fade;
+        const state = f.pack();
+        const row = state.npcByEcsId.get(5);
+        const data = f.actors.writer.data;
+        assert.equal(data[row * 8 + 6], (25 << 8) | fade);
+        const visible = fade < 255;
+        for (const entry of [...state.opaque, ...state.alpha]) {
+            assert.equal(entry.npcEcsId, visible ? 5 : undefined);
+        }
+        const npcs = new Map();
+        WebGLOsrsRenderer.prototype.submitSnowNpc.call(
+            { actorRenderData: data, frameSnowActors: { npcs }, getNpcModelYOffset: () => 0 }, 5, row, contact);
+        assert.equal(npcs.has(5), visible);
+    }
+});
+
 test("changing model processing cancels a pending worker pose and draws synchronously in the same frame", async () => {
     const f = fixture();
     const calls: AbortSignal[] = [];

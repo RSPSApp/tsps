@@ -1053,7 +1053,7 @@ export class WebGPUActors {
             }
         }
         const timeLoaded = map.timeLoaded;
-        const npcEcsId = this.writer.data[dataIndex * 8 + 6] < 255 ? ecsId : undefined;
+        const npcEcsId = (this.writer.data[dataIndex * 8 + 6] & 0xff) < 255 ? ecsId : undefined;
         const npcLift = modelYOffset + ((this.writer.data[dataIndex * 8 + 7] << 16) >> 16);
         let entry: number | undefined;
         if (opaque && this.pipelines.get("npc")?.[0]) {

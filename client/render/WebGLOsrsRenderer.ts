@@ -724,7 +724,8 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         const submitted = this.frameSnowActors?.npcs;
         const offset = actorDataIndex * 8;
         // Cosmetic models have no ECS actor index, and a full fade has no visible model.
-        if (!submitted || id < 0 || submitted.has(id) || !(this.actorRenderData[offset + 6] < 255)) return;
+        const packed = this.actorRenderData[offset + 6];
+        if (!submitted || id < 0 || submitted.has(id) || packed === undefined || (packed & 0xff) === 255) return;
         const elevation = (this.actorRenderData[offset + 7] << 16) >> 16;
         recordNpcSnowContact(submitted, id, contact, this.getNpcModelYOffset() + elevation);
     }

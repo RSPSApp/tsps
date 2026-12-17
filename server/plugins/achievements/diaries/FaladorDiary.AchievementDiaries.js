@@ -202,7 +202,7 @@ function onWoodcuttingSuccess({ player, logId }) {
   const choppedAt = Date.now();
   const previous = Number(player.getAttribute(WILLOW_CHOP_ATTRIBUTE) ?? 0);
   player.setAttribute(WILLOW_CHOP_ATTRIBUTE, choppedAt);
-  if (!previous) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.willow);
+  if (!previous) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.willow, 1);
 }
 
 function onFiremakingSuccess({ player, itemId }) {

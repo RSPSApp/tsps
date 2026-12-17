@@ -112,6 +112,12 @@ function state(player) {
   return value;
 }
 
+/** Five catches plus five gauntlet cooks; replacement catches beyond five do not advance the stage. */
+function sharkStage(s) {
+  const caught = (s.sharks ?? 0) + (s.sharkCooks ?? 0);
+  return Math.min(caught, SHARKS_REQUIRED) + (s.sharkCooks ?? 0);
+}
+
 function active(player) {
   return player?.isRegistered?.() === true && player.getHitpoints?.() > 0 && !player.isDyingReturn?.();
 }
@@ -312,10 +318,12 @@ function fishingSuccess({ player, itemId }) {
   const s = state(player);
   if (itemId === RAW_BASS && !s.bass) {
     s.bass = true;
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.bass);
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.bass, 1);
   } else if (itemId === RAW_SHARK && (s.sharks ?? 0) < SHARKS_REQUIRED) {
+    const previousStage = sharkStage(s);
     s.sharks = (s.sharks ?? 0) + 1;
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.sharks);
+    const stage = sharkStage(s);
+    if (stage > previousStage) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.sharks, stage);
   }
 }
 
@@ -334,7 +342,7 @@ function cookingSuccess({ player, itemId }) {
       delete s.sharks;
       delete s.sharkCooks;
       credit(player, TASK.sharks);
-    } else DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.sharks);
+    } else DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.sharks, sharkStage(s));
   }
 }
 
@@ -343,16 +351,16 @@ function woodcuttingSuccess({ player, logId }) {
   const s = state(player);
   if (!s.yewLogs) {
     s.yewLogs = true;
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.yewLongbow);
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.yewLongbow, 1);
   }
 }
 
 function fletchingMade({ player, itemId }) {
   if (!active(player) || !inBox(player.getLocation(), SEERS_VILLAGE)) return;
   const s = state(player);
-  if (itemId === YEW_LONGBOW_U && s.yewLogs) {
+  if (itemId === YEW_LONGBOW_U && s.yewLogs && !s.yewUnstrung) {
     s.yewUnstrung = true;
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.yewLongbow);
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.yewLongbow, 2);
   } else if (itemId === YEW_LONGBOW && s.yewUnstrung) {
     delete s.yewLogs;
     delete s.yewUnstrung;
@@ -369,7 +377,7 @@ function herbloreMade({ player, itemId }) {
   if (itemId === IRIT_POTION_UNF) {
     if (!s.iritUnfinished) {
       s.iritUnfinished = true;
-      DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.superAntipoison);
+      DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.superAntipoison, 1);
     }
   } else if (itemId === SUPERANTIPOISON_3 && s.iritUnfinished) {
     delete s.iritUnfinished;
@@ -453,7 +461,7 @@ function graniteBodyBought({ player }) {
   const s = state(player);
   if (!s.graniteBought) {
     s.graniteBought = true;
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.graniteBody);
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.graniteBody, 1);
   }
 }
 

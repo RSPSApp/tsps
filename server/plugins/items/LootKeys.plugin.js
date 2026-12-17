@@ -74,7 +74,7 @@ function isEligibleKill(killer, victim) {
  * enabled"; past five, "some loot keys will be deleted".
  */
 function isPvpKill(killer, victim) {
-  if (!(killer && victim && killer !== victim && killer.isPlayer?.() && victim.isPlayer?.() && !killer.isPlayerBot?.())) return false;
+  if (!(killer && victim && killer !== victim && killer.isPlayer?.() && victim.isPlayer?.())) return false;
   if (Wilderness.isIn(killer) && Wilderness.isIn(victim)) return true;
   const request = { killer, victim, allowed: false };
   pluginApi?.emitCustomEvent("loot-keys:eligible-kill", request);

@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/area-attacks-target-zone.test.cjs
 // Wiki (Multicombat area): whether an area attack reaches more than its target depends on the zone the target stands
 // in, not the attacker's: a player on a single-way tile still hits several opponents standing in multi. Real engine:
-// every plugin loaded, a real Player and real NPCs on the real single/multi border west of Al Kharid, 3263/3264,3151.
+// every plugin loaded, a real Player and real NPCs on the real single/multi border at 3278/3279,3156.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -25,10 +25,10 @@ before(async () => {
 });
 after(() => PM.emitServerShutdown({}));
 
-const SINGLE = [3260, 3151];
-const MULTI = [3264, 3151];
-const MULTI_BESIDE = [3265, 3151];
-const SINGLE_BESIDE = [3262, 3151];
+const SINGLE = [3275, 3156];
+const MULTI = [3279, 3156];
+const MULTI_BESIDE = [3280, 3156];
+const SINGLE_BESIDE = [3277, 3156];
 
 let next = 9610;
 function scene(t, weapon, amount, at, targetAt, bystanderAt, forceAccurate = true, targetId = core.NpcIdentifiers.GIANT_BAT) {

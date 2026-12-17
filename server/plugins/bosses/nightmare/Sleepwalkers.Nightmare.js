@@ -53,7 +53,6 @@ function summon(fight, done) {
     // Should one never reach her nor die, she takes them all in at the latest captured blast.
     fight.at(sleepwalkers.latestBlastTicks, () => {
       if (fight.sleepwalkState !== state || state.blasted) return;
-      state.dying = [];
       for (const npc of fight.walkers.filter((walker) => !walker.__nightmareWalker?.desperate)) absorb(fight, npc);
     });
   });
@@ -64,7 +63,6 @@ function blastWhenClear(fight) {
   const state = fight.sleepwalkState;
   if (!state || !state.risen || state.blasted || fight.stopped) return;
   if (fight.walkers.some((npc) => !npc.__nightmareWalker?.desperate) || fight.tick < state.readyAt) return;
-  if (!animated(fight, state)) return;
   state.blasted = true;
   blast(fight, state);
   const { sleepwalkers, fight: messages } = Common.data;
@@ -75,43 +73,6 @@ function blastWhenClear(fight) {
     if (!last) for (const player of fight.players()) player.sendMessage(messages.messages.restores);
     state.done();
   });
-}
-
-/**
- * Waits for the last one's death animation: live blasts a tick after it (rsprox 1757 4268-4269,
- * 3346 20 of 20 waves), and the engine starts it later than the killing hit - a walker has to
- * stand still first, so it is two or three ticks after (NPCDeathTask). The animation's own
- * server tick is what counts, hence the process cycle rather than the fight's tick.
- */
-function animated(fight, state) {
-  const cycle = Common.core.World.getProcessCycle();
-  if (state.dying?.length) {
-    const waiting = [];
-    for (const npc of state.dying) {
-      if (npc.isRegistered()) waiting.push(npc);
-      else state.animationCycle = cycle; // gone without an animation: the removal is the anchor
-    }
-    state.dying = waiting;
-    if (waiting.length > 0) return false;
-  }
-  return state.animationCycle == null || cycle > state.animationCycle;
-}
-
-/** Killed, before the engine's death animation has started: her blast waits for it (animated). */
-function died(fight, npc) {
-  fight.walkers = fight.walkers.filter((other) => other !== npc);
-  const state = fight.sleepwalkState;
-  if (!state || npc.__nightmareWalker?.desperate) return;
-  (state.dying ??= []).push(npc);
-}
-
-/** Her death animation has started: the tick the client is shown it, the blast one after. */
-function deathAnimated({ npc }) {
-  const fight = npc?.__nightmareFight;
-  const state = fight?.sleepwalkState;
-  if (!state?.dying?.includes(npc)) return;
-  state.dying = state.dying.filter((other) => other !== npc);
-  state.animationCycle = Common.core.World.getProcessCycle();
 }
 
 /** One left the walk: the blast waits a tick after a death animation, three after an absorb. */
@@ -173,7 +134,7 @@ function process(fight) {
   for (const npc of [...fight.walkers]) {
     const walker = npc.__nightmareWalker;
     if (!npc.isRegistered() || npc.getHitpoints() <= 0) {
-      died(fight, npc);
+      gone(fight, npc, 1);
       continue;
     }
     if (fight.tick < walker.walkAt) continue;
@@ -234,7 +195,6 @@ function attachSleepwalkers(api) {
   api.onCombatHitRoll(rollOnWalker);
   api.onNpcHitModify(modifyWalkerHit);
   api.onNpcDeath(walkerDied);
-  api.onNpcDeathAnimation(deathAnimated);
 }
 
 module.exports = { summon, process, desperation, clear, attachSleepwalkers, blastDamage, howMany };

@@ -21,7 +21,9 @@ const ALLOWED = {
   "persistence/SqlitePlayerPersistence.plugin.js": "no save history rows for bots (storage)",
   // PvP fairness: what killing a server-run account is worth (world-configurable), left as is.
   "combat/PvpStatistics.plugin.js": "bot kills and deaths counted apart",
+  "combat/KillStreaks.plugin.js": "bot kill streaks",
   "areas/wilderness/Statistics.Wilderness.js": "Wilderness statistics count people",
+  "items/LootKeys.plugin.js": "a bot's kill gives no loot key",
   "achievements/diaries/ArdougneIceBarrageDiary.AchievementDiaries.js": "the diary task needs a real opponent",
   // Random events would stop every bot script that doesn't answer them.
   "npcs/random-events/Common.RandomEvents.js": "bots get no random events",

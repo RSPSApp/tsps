@@ -115,13 +115,6 @@ roll and its replacement message remain part of the same charging pass.
 The Fountain of Heroes charges carried and worn unnoted glories to four. The Legends'
 Guild totem charges skills necklaces and combat bracelets to four, leaving pieces with
 five or six charges alone. The unrelated Kharazi Jungle totems do not charge jewellery.
-
-The Fountain of Uhld below the Myths' Guild combines both: with Dragon Slayer II done, whatever the
-jewellery's own quest, it charges glories (trimmed ones too, as Heroes does), skills necklaces and
-combat bracelets to four, the last two also as banknotes. Rings of wealth only charge at Rune. No
-source shows how Uhld answers, so it sends the other fountains' lines with no animation or sound
-(ours).
-
 The charging handler resolves player-visible cache transforms: the map uses parent
 objects 26782 (Rune), 2939 (Heroes) and 2638 (Legends), rather than their display-child IDs.
 
@@ -131,18 +124,12 @@ Evidence checked for these charging rules:
   requirements, bulk inventory/equipment charging, banknotes, charges and success messages.
 - [Fountain of Heroes](https://oldschool.runescape.wiki/w/Fountain_of_Heroes): four-charge
   bulk charging of unnoted carried and worn glories.
-- [Skills necklace](https://oldschool.runescape.wiki/w/Skills_necklace) and
+- [Skills necklace](https://oldschool.runescape.wiki/w/Skills_neckalace) and
   [Jewellery](https://oldschool.runescape.wiki/w/Jewellery): the guild totem's four charges
   and the skills-necklace/combat-bracelet charging location.
-- [Fountain of Uhld](https://oldschool.runescape.wiki/w/Fountain_of_Uhld) (revision 15166123): what
-  it charges and which pieces may be noted.
-- [Amulet of glory](https://oldschool.runescape.wiki/w/Amulet_of_glory) (revision 15386867): Uhld's
-  four charges and Dragon Slayer II.
 - Cache revision 241: morph parents and children, separate Kharazi totems, ring variants
-  and item note links.
-- RSProx 20261121T080414 (ticks 250-254, 373-377 and 402): the guild totem's lines, animation, item
-  box and sound. No charging recording was available for the three fountains, so their exact
-  animation and tick timing are not asserted here.
+  and item note links. No charging recording was available for these
+  sites, so exact animation and tick timing are not asserted here.
 
 Regression checks exercise the registered charging handler with real cache definitions,
 including mixed families, worn pieces, imbued rings, full-piece inputs, unmet quests,

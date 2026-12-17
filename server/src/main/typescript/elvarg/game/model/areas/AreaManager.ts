@@ -3,10 +3,6 @@ import { Mobile } from "../../entity/impl/Mobile";
 import { Area } from "./Area";
 import { Wilderness } from "../../content/wilderness/Wilderness";
 import { PluginManager } from "../../../plugins/PluginManager";
-import { WORLD_ZONE_BOUNDARIES } from "../../definition/WorldDefinition";
-
-/** singleway_plus_indicator: the singles-plus icon. */
-const SINGLES_PLUS_VARBIT = 5961;
 
 export class AreaManager {
     public static areas: Area[] = [];
@@ -14,8 +10,6 @@ export class AreaManager {
     private static readonly MAX_INDEXED_BUCKETS = 1024;
     private static readonly areaHints = new WeakMap<Mobile, AreaHint>();
     private static areaSearchIndex: AreaSearchIndexState | null = null;
-    /** The players whose client shows the singles-plus icon. */
-    private static readonly singlesPlusShown = new WeakSet<Mobile>();
     /**
      * Processes areas for the given character.
      *
@@ -77,7 +71,7 @@ export class AreaManager {
             c.setArea(area);
             const processedArea = area;
             // Before process too: the Wilderness PvP layout (script 386) reads the icon's varbit.
-            AreaManager.syncCombatIcons(c);
+            AreaManager.syncMultiIcon(c);
             PluginManager.callArea(area, "process", c);
             if (c.getArea() !== processedArea) {
                 area = c.getArea();
@@ -91,10 +85,11 @@ export class AreaManager {
             }
         }
 
+        // Again after process, which may have moved the actor.
+        AreaManager.syncMultiIcon(c);
+
         // Update area..
         c.setArea(area);
-        // Again after process, which may have moved the actor, and with the area left behind: the icons go off this tick.
-        AreaManager.syncCombatIcons(c);
         // A process() teleport within the same area still needs a priority lookup next tick.
         AreaManager.areaHints.set(c, {
             area,
@@ -106,17 +101,10 @@ export class AreaManager {
 
     }
 
-    /** The only place the multi-combat (varbit 4605) and singles-plus icons are set; each is sent only on a change. */
-    private static syncCombatIcons(c: Mobile): void {
+    /** The only place the multi-combat icon (varbit 4605) is set; it is sent only on a change. */
+    private static syncMultiIcon(c: Mobile): void {
         if (!c.isPlayer()) return;
         const player = c.getAsPlayer();
-        // Singles-plus first, as live sends them (rsprox 452, onto the Wilderness Agility Course).
-        const singlesPlus = AreaManager.inSinglesPlus(c);
-        if (singlesPlus !== AreaManager.singlesPlusShown.has(c)) {
-            if (singlesPlus) AreaManager.singlesPlusShown.add(c);
-            else AreaManager.singlesPlusShown.delete(c);
-            player.getPacketSender().sendVarbit(SINGLES_PLUS_VARBIT, singlesPlus ? 1 : 0);
-        }
         const multiIcon = AreaManager.inMulti(c) ? 1 : 0;
         if (player.getMultiIcon() != multiIcon) {
             player.setMultiIcon(multiIcon);
@@ -129,15 +117,6 @@ export class AreaManager {
         }
         const location = c.getLocation();
         return Wilderness.isMulti(location.getX(), location.getY(), location.getZ());
-    }
-
-    /** Singles-plus combat: the actor's area says so, or a world.json "singles-plus" zone covers it. Never in multi. */
-    public static inSinglesPlus(c: Mobile): boolean {
-        if (c.getArea()?.isSinglesPlus?.() !== true) {
-            const location = c.getLocation();
-            if (!WORLD_ZONE_BOUNDARIES["singles-plus"].some((boundary) => boundary.inside(location))) return false;
-        }
-        return !AreaManager.inMulti(c);
     }
 
     /**

@@ -96,3 +96,14 @@ test("pending input gives a staggered bot its turn on the next tick", async () =
   }
 });
 
+test("dispatchClientMessagesNow acts inside the caller's tick, without waiting for the turn", () => {
+  const p = bot();
+  try {
+    core.attachBotInput(p);
+    assert.equal(core.dispatchClientMessagesNow(p, [walk(AT.x + 3, AT.y + 3)]), true);
+    assert.equal(p.getSession().hasPendingTurnInput(), false, "nothing is left for the turn");
+    assert.equal(p.getMovementQueue().hasPendingWork?.(), true, "the path is set now");
+  } finally {
+    cleanup(p);
+  }
+});

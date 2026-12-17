@@ -25,13 +25,15 @@ class AvengeOpponentPolicy {
       return;
     }
     const S = server();
-    const currentTarget = S.read.target(bot);
-    const currentAttacker = S.read.attacker(bot);
+    const currentTarget = S.target(bot);
+    const currentAttacker = S.attacker(bot);
+    const following = S.combatFollowing(bot);
     const pvpTargetUsername = state?.pvp?.targetUsername;
-    const victimUsername = S.read.name(victim);
+    const victimUsername = S.name(victim);
     const targetingVictim =
       currentTarget === victim ||
       currentAttacker === victim ||
+      following === victim ||
       state?.pvp?.targetPlayer === victim ||
       (victimUsername && pvpTargetUsername === victimUsername);
     if (!targetingVictim) {
@@ -51,11 +53,11 @@ class AvengeOpponentPolicy {
       return false;
     }
     const S = server();
-    if (Briefing.of(S).owner === S.read.name(candidate).toLowerCase()) {
+    if (Briefing.of(S).owner === S.name(candidate).toLowerCase()) {
       return true;
     }
-    // Another of the plan's bots is a friend (its roster is the briefing's; a client cannot see a player's clan).
-    return Briefing.isBot(S, candidate);
+    const botClan = S.clanChannel(bot);
+    return botClan != null && S.clanChannel(candidate) === botClan;
   }
 
   resolveRealPlayerTarget(bot, realDamagerEntries, distanceTiles) {
@@ -63,7 +65,7 @@ class AvengeOpponentPolicy {
       return null;
     }
     const S = server();
-    const botLoc = S.read.location(bot);
+    const botLoc = S.location(bot);
     const botInstance = Briefing.instance(S, bot);
     let bestTarget = null;
     let bestDamage = -1;
@@ -77,13 +79,13 @@ class AvengeOpponentPolicy {
       if (this.isFriendlyTarget(bot, candidate)) {
         continue;
       }
-      if (!S.read.online(candidate) || S.read.healthRatio(candidate) <= 0) {
+      if (!S.online(candidate) || S.healthRatio(candidate) <= 0) {
         continue;
       }
       if (Briefing.instance(S, candidate) !== botInstance) {
         continue;
       }
-      const candidateLoc = S.read.location(candidate);
+      const candidateLoc = S.location(candidate);
       if (!botLoc || !candidateLoc || botLoc.z !== candidateLoc.z || tileDistance(botLoc, candidateLoc) > distanceTiles) {
         continue;
       }
@@ -103,15 +105,15 @@ class AvengeOpponentPolicy {
       return false;
     }
     const S = server();
-    const isMultiEngagement = S.queries.inMulti(bot) && S.queries.inMulti(target);
+    const isMultiEngagement = S.inMulti(bot) && S.inMulti(target);
     if (!isMultiEngagement) {
       // Someone else alive and in the world holds the target (attacking, attacked by or following it).
-      const occupies = (other) => !!other && other !== bot && S.read.online(other) && S.read.healthRatio(other) > 0;
-      if (occupies(S.read.target(target)) || occupies(S.read.attacker(target))) {
+      const occupies = (other) => !!other && other !== bot && S.online(other) && S.healthRatio(other) > 0;
+      if (occupies(S.target(target)) || occupies(S.attacker(target)) || occupies(S.combatFollowing(target))) {
         return false;
       }
     }
-    if (!S.queries.canAttack(bot, target)) {
+    if (!S.canAttack(bot, target)) {
       return false;
     }
     const durationMs = Math.max(
@@ -149,7 +151,7 @@ class AvengeOpponentPolicy {
       return;
     }
     const S = server();
-    if (!S.queries.inWilderness(victim) || (killer && !S.queries.inWilderness(killer))) {
+    if (!S.inWilderness(victim) || (killer && !S.inWilderness(killer))) {
       return;
     }
 
@@ -173,10 +175,10 @@ class AvengeOpponentPolicy {
 
     for (const entry of botDamagerEntries) {
       const bot = entry?.player;
-      if (!bot || !S.read.online(bot) || S.read.healthRatio(bot) <= 0) {
+      if (!bot || !S.online(bot) || S.healthRatio(bot) <= 0) {
         continue;
       }
-      const state = this.botStatesByName.get(S.read.name(bot));
+      const state = this.botStatesByName.get(S.name(bot));
       if (!this.isPersistentPvpState(state)) {
         continue;
       }
@@ -189,7 +191,7 @@ class AvengeOpponentPolicy {
   react(bot, state, victim, realDamagerEntries, killer, nowMs) {
     const S = server();
     {
-      if (!S.read.online(bot) || S.read.healthRatio(bot) <= 0) return;
+      if (!S.online(bot) || S.healthRatio(bot) <= 0) return;
       this.clearDeadVictimCombatState(bot, state, victim);
       const target = this.resolveRealPlayerTarget(
         bot,
@@ -198,7 +200,7 @@ class AvengeOpponentPolicy {
       );
       if (target) {
         if (this.engageImmediately(bot, state, target, nowMs) && target === killer) {
-          S.read.forceChat(bot, "You stole my kill!");
+          S.forceChat(bot, "You stole my kill!");
         }
       }
     }

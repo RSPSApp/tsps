@@ -2,8 +2,7 @@
  * Tackle box (https://oldschool.runescape.wiki/w/Tackle_box; docs/storage-items.md): up to 35
  * kinds of Fishing gear, bait and potions. View opens its interface (683 with side panel 684)
  * over inventory 651; Fill and Empty move everything it takes. Fishing uses bait straight from
- * it. On death its contents stay in the box wherever it goes, unless its "Always empty" setting or
- * a PvP death empties it.
+ * it. On death its contents go where the box goes.
  *
  * Captured (rsprox, rev 227): View sends inv 651, runs script 917 (-1, -1), opens 683 and 684
  * as modals and sets OP1-5, OP10, DEPTH1 and DRAGTARGET on both grids. Fill moves the items
@@ -73,13 +72,6 @@ const family = {
   names: [NAME],
   pairs: [],
   followsOnDeath: true,
-  /**
-   * Unless its setting empties it, a PvM death leaves its contents in its storage also when it drops it (an
-   * Ultimate Ironman's death pile, a deathbank): a box that is lost leaves them for the next one (Wiki, Ultimate
-   * Ironman Guide/Item Management, revision 15426949: ghost storage works for it, and Zulrah's retrieval leaves them
-   * "in their container if the setting is disabled").
-   */
-  keepsContentsWhenDropped: true,
   /** A PvP death empties it even when the death keeps it. */
   emptiedOnPvpDeath: true,
   emptyOnDeathVarbit: "emptyondeath_tacklebox",

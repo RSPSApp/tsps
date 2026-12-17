@@ -23,7 +23,7 @@ test('a player:defeated event runs the kill reactions and marks a bot killer to 
   const Briefing = require('../plugins/bots/bot-scripts/Briefing.BotScripts');
   // The plan says which players are bots; the kill arrives as an event the bot's turn takes.
   Briefing.set('killer', { bots: ['killer', 'victim'] });
-  const S = require('./helpers/grouped.cjs')({ name: (p) => p.name, self: () => ({ name: 'killer' }) });
+  const S = { name: (p) => p.name, self: () => ({ name: 'killer' }) };
   handleDefeated({ killer: { name: 'killer' }, victim: { name: 'victim' } }, S);
   assert.deepEqual(calls, [['avenge', 'killer', 'victim'], ['jump', 'killer', 'victim']]);
   assert.equal(killerState.pvp.replenishAfterKillPending, true);
@@ -55,11 +55,4 @@ test('a hotspot bot starts fights at its hotspot fightsPerHour, or its own rate 
   assert.equal(decide(bot('varrock_ditch'), 0.49), true, '120 an hour is a 1-in-2 chance');
   assert.equal(decide(bot('varrock_ditch', 0), 0.0001), false, 'its own rate wins: 0 never starts one');
   assert.equal(decide(bot('edge_mid', 3600), 0.99), true, 'its own rate wins: 3600 always starts one');
-});
-
-test('a roaming PvP fighter wanders within its assigned map square', () => {
-  const { script } = require('../plugins/bots/bot-scripts/PvpFighterScript.plugin');
-  const state = { pvp: {}, home: { x: 3095, y: 3497, z: 0 }, roaming: {} };
-  script.prepare({ state, params: { hotspot: 'roaming', kit: 'zerker_venge_ags' } });
-  assert.deepEqual(state.roaming.roamBounds, { minX: 3072, maxX: 3135, minY: 3456, maxY: 3519, z: 0 });
 });

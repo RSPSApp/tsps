@@ -259,8 +259,6 @@ test("Unload refuses before the prompt when the darts need a slot", () => {
   assert.equal(player.scripts.length, 0);
 });
 
-const ZULRAH_UNIQUES = ["Tanzanite fang", "Magic fang", "Serpentine visage", "Serpentine helm (uncharged)"];
-
 test("only the pipe's cache options are hooked, so right-click Wield cannot unload it", () => {
   const hooks = registeredHooks();
   assert.equal(hooks.itemName, "Toxic blowpipe");
@@ -269,20 +267,14 @@ test("only the pipe's cache options are hooked, so right-click Wield cannot unlo
     "Blazing blowpipe",
     "Blazing blowpipe (empty)",
     "Drygore blowpipe",
-    "Magic fang",
-    "Serpentine helm (uncharged)",
-    "Serpentine visage",
-    "Tanzanite fang",
     "Toxic blowpipe",
     "Toxic blowpipe (empty)",
   ]);
   for (const [name, actions] of hooks.actionsByItem) {
     // The empty toxic pipe's cache options are Dismantle and Drop; the Blazing one's Dismantle is the kit's.
     // The Drygore blowpipe holds no scales: its cache options are Check and Unload.
-    // The Zulrah uniques' cache options are Dismantle and Drop (issue 8073).
     const expected = name === "Toxic blowpipe (empty)" ? ["Check", "Dismantle", "Uncharge", "Unload"]
-      : name === "Drygore blowpipe" ? ["Check", "Unload"]
-      : ZULRAH_UNIQUES.includes(name) ? ["Dismantle"] : ["Check", "Uncharge", "Unload"];
+      : name === "Drygore blowpipe" ? ["Check", "Unload"] : ["Check", "Uncharge", "Unload"];
     assert.deepEqual(Object.keys(actions).sort(), expected);
   }
   assert.equal(hooks.buttonId, 584 << 16);

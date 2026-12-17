@@ -58,11 +58,6 @@ function createPlayer(name, index) {
         return () => { status = PlayerStatus.NONE; interfaceId = -1; return sender; };
       }
       if (key === "sendString") return (text, uid) => { texts.set(uid, text); return sender; };
-      // The request line goes out through the sender, as the real one encodes it (the client mirror records it there).
-      if (key === "sendRequestMessage") return (chatType, message, from, fromIndex) => {
-        packets.push(require("../dist/net/protocol/ClientProtocol").encodeChatMessage("trade", message, from, "", fromIndex, chatType));
-        return sender;
-      };
       return () => sender;
     },
   });

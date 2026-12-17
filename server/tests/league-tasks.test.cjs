@@ -1662,8 +1662,3 @@ test("Raging Echoes maps the deeds it shares with the other leagues (Puro-Puro c
     assert.deepEqual(overlay["5"][id], overlay["4"][id], `the same trigger as Trailblazer Reloaded's`);
   }
 });
-
-test("Obtain a Cake from a Nest is a Raging Echoes deed on a swapped cake from the Aldarin nest", () => {
-  const row = require("../plugins/modes/data/league-task-triggers.json")["5"]["obtain-a-cake-from-a-nest"];
-  assert.deepEqual(row, { kind: "deed", event: "aldarin-nest:retrieved", where: { itemId: 1891, swapped: true }, count: 1 });
-});

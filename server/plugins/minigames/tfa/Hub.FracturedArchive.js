@@ -19,9 +19,6 @@
  *   spectator never saw how a party chooses.
  * - "Enter" asks first, while "Quick-enter" doesn't.
  * - Moia's and the Dagon'hai's doors stay shut until their fights are captured.
- * - A member who stays behind while the others beat the next boss can still catch up: from the
- *   Guardian's room through the door the party took, which then leads to the Nexus, and from the
- *   Nexus through the doors that are open by then. The captures show no such member.
  */
 
 const path = require("path");
@@ -123,13 +120,13 @@ function nexusAreaClass() {
       return false;
     }
 
-    /** A logout here is saved on a real tile. The instance goes with its room, not with its last player. */
+    /** A logout here is saved on a real tile: the instance goes when the raid does. */
     postLeave(mobile, logout) {
       if (mobile.isPlayer?.()) {
         if (logout) mobile.setLocation(Shared.loc(Shared.TILE.LEAVE));
         this.raid.onAreaLeave(mobile.getAsPlayer(), logout);
       }
-      this.remove(mobile);
+      super.postLeave(mobile, logout);
     }
 
     process() {
@@ -190,22 +187,6 @@ class HubRoom extends Raid.Room {
   }
 
   onBuild() {
-    this.furnish();
-    this.repeat(DATA.linesEvery, () => {
-      if (this.hubArea.getPlayers().length === 0) return true;
-      for (const { npc, lines } of this.staff) if (lines.length) npc.forceChat(Shared.randomOf(lines));
-      return true;
-    });
-  }
-
-  /** Another boss has fallen while somebody stood here: the next visit's doors and staff. */
-  refurnish() {
-    for (const npc of [...this.npcs]) this.despawn(npc);
-    for (const object of [...this.objects]) this.removeObject(object);
-    this.furnish();
-  }
-
-  furnish() {
     const raid = this.raid;
     const visit = String(raid.section);
     this.doors = {};
@@ -221,6 +202,10 @@ class HubRoom extends Raid.Room {
     }
     const barrow = DATA.wheelbarrow;
     if (barrow.visit === visit) this.placeObject(locId(barrow.loc), { x: barrow.tile[0], y: barrow.tile[1], z: barrow.tile[2] }, 10, barrow.face);
+    this.repeat(DATA.linesEvery, () => {
+      for (const { npc, lines } of this.staff) if (lines.length) npc.forceChat(Shared.randomOf(lines));
+      return true;
+    });
   }
 }
 
@@ -257,11 +242,6 @@ function takeDoor(event, quick) {
   const door = raid && doorAt(raid, object);
   if (!door) return false;
   const bossKey = SECTIONS[door.section][door.side];
-  // The boss behind it has fallen while this member stayed in the Guardian's room.
-  if (door.section <= raid.section && raid.path[door.section] === door.side) {
-    raid.moveTo(player, "HUB", returnTile(door.section, door.side));
-    return true;
-  }
   if (!bossKey || door.section !== raid.section + 1) {
     player.sendMessage(NOT_OPEN);
     return true;
@@ -271,16 +251,16 @@ function takeDoor(event, quick) {
     player.sendMessage(OTHER_SIDE);
     return true;
   }
-  if (!quick) {
-    // The answer asks everything again: the boss may have fallen while the question stood.
-    Shared.options(player, "Enter this chamber?", "Yes.", () => takeDoor(event, true), "No.", () => {});
-    return true;
-  }
-  if (!taken) {
-    raid.path[door.section] = door.side;
-    closeOtherSide(raid, door);
-  }
-  raid.moveTo(player, bossKey);
+  const go = () => {
+    if (raid.over) return;
+    if (!raid.path[door.section]) {
+      raid.path[door.section] = door.side;
+      closeOtherSide(raid, door);
+    }
+    raid.moveTo(player, bossKey);
+  };
+  if (quick) go();
+  else Shared.options(player, "Enter this chamber?", "Yes.", go, "No.", () => {});
   return true;
 }
 
@@ -312,8 +292,7 @@ function enterOcellus(event) {
     player.sendMessage(NOT_OPEN);
     return true;
   }
-  // Ocellus has fallen and his room is gone once everyone in it has travelled on.
-  raid.moveTo(player, raid.finishedTicks >= 0 && !raid.rooms.has("OCELLUS") ? "VAULT" : "OCELLUS");
+  raid.moveTo(player, "OCELLUS");
   return true;
 }
 
@@ -321,7 +300,7 @@ function enterOcellus(event) {
 function followNavigator(event) {
   const { player } = event;
   const raid = raidHere(player);
-  const room = raid && Raid.roomOf(player);
+  const room = raid?.room;
   const section = room?.def.section;
   if (!section || !room.isCompleted()) return false;
   raid.moveTo(player, "HUB", returnTile(section, raid.path[section] ?? "east"));

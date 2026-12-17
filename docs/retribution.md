@@ -16,12 +16,6 @@ The overhead prayer (46 Prayer). Plugin: `server/plugins/combat/Retribution.plug
   table: 11 at levels 46-48 up to 24 at 96-99), so 0 is possible and drained points do not matter.
 - Everything on the eight tiles around the wearer that they could attack is hit: attackable NPCs,
   and other players in areas where the wearer may attack players. Duelling players are left alone.
-- "Could attack" is the wearer's own attack check, their settings included, with its messages
-  dropped. With PK Skull Prevention on, a player the wearer would be skulled for attacking is
-  skipped, as the setting does for attacks that hit several targets
-  ([OSRS Wiki: Skull (status)](https://oldschool.runescape.wiki/w/Skull_(status))). Until
-  2026-12-16 the check answered every read of the wearer's settings with junk, so the setting
-  looked on for everyone and those players were always skipped.
 
 ## What live OSRS showed
 
@@ -44,8 +38,6 @@ Achievement Diary kill credit).
   tiles. The Wiki says the projectiles were made faster "to make it harder to avoid", which reads as
   dodgeable.
 - Multi-combat is not required; the Wiki does not mention it.
-- No capture shows whether PK Skull Prevention spares players from the fire; it is treated like an
-  attack that hits several targets.
 - The Chaos Fanatic exception the Wiki lists is not implemented.
 
 Before this, the prayer only hit a player killer within three tiles, played just the graphic, and did

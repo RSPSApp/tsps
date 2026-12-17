@@ -165,10 +165,8 @@ module.exports = function registerPandemoniumQuest(api) {
   const STAGE_VERSION = 3;
   const PAGE = "Pandemonium";
   const CARGO_GIFTS_ATTRIBUTE = "pandemonium:cargo-hold-gifts";
-  /** Where Will and Anne's ship is ({ fineX, fineY, angle }), from the helm being taken; null before. */
-  const TUTORIAL_POSITION_ATTRIBUTE = "pandemonium:tutorial-position";
-  /** Off the ship during the voyage (by Will or Anne, the gangplank, a teleport or a death): a login stays ashore. */
-  const TUTORIAL_ASHORE_ATTRIBUTE = "pandemonium:tutorial-ashore";
+  const TUTORIAL_HELM_ATTRIBUTE = "pandemonium:tutorial-helm";
+  const TUTORIAL_SAILS_ATTRIBUTE = "pandemonium:tutorial-sails";
   const HINT_ARROW_VARBIT = 14192;
   // The intro HUD and its step text (overlay_hud, interface 345 sailing_intro_hud; clientscript 627
   // sailing_intro_hint picks the text, 0 or less hides it). Steps as rsprox 242 sends them.
@@ -295,10 +293,7 @@ module.exports = function registerPandemoniumQuest(api) {
   const TUTORIAL_SHIP_ID = "pandemonium_tutorial_ship";
   const TUTORIAL_WILL_TILE = { x: 4, y: 3 };
   const TUTORIAL_ANNE_TILE = { x: 3, y: 2 };
-  /** On the dock beside Will (3024,3208) and Anne (3025,3209), where live's players talk to them (rsprox 242). */
-  const PORT_SARIM_TILE = { x: 3025, y: 3208, z: 0 };
-  const PORT_SARIM_DOCK_ID = "port_sarim";
-  const SOUND_BOARD_SHIP = 10754;
+  const PORT_SARIM_TILE = { x: 3025, y: 3209, z: 0 };
   const PANDEMONIUM_LANDING_TILE = { x: 3069, y: 2987, z: 0 };
   const PANDEMONIUM_PUB_TILE = { x: 3050, y: 2967, z: 0 };
   const SHIPYARD_TILE = { x: 2084, y: 2730, z: 0 };
@@ -455,33 +450,14 @@ module.exports = function registerPandemoniumQuest(api) {
     });
   }
 
-  const TRAVEL_FADE_CYCLES = 15;
-  const MINIMAP_STATE_VARBIT = 6719;
-  const MINIMAP_OFF = 2;
   const tutorialScenes = new Map();
   const salvageScenes = new Map();
-  // Live's two sets after Deploy (rsprox 242, 1002482 ticks 3322 and 3408): 13x13 chunks of the sea round the
-  // Pandemonium, with the 8x8 ship map laid over the middle of the first.
-  const SET_CHUNKS = 13;
-  const SHIP_CHUNKS = 8;
-  const SHIP_OFFSET = 3;
-  const SEA_MAP = { x: 2984, y: 2984 };
+  // RSProx381 uses these fixed cache scenes after Deploy, separate from the sailing entity.
   const SALVAGE_MAP = { x: 1472, y: 4480 };
-  const SHORE_MAP = { x: 2984, y: 2944 };
+  const SHORE_MAP = { x: 3008, y: 2944 };
   const SHORE_EXIT = { x: 3049, y: 2970, z: 0 };
   const WILL_CUTSCENE_ID = api.core.CacheDefinitions.getNpcId("sailing_intro_will_cutscene");
   const ANNE_CUTSCENE_ID = api.core.CacheDefinitions.getNpcId("sailing_intro_anne_cutscene");
-  // The player walks these as the beach fades out (rsprox 242, 1002482 ticks 3417-3420).
-  const SHORE_WALK = [[1, -1], [1, -1], [0, -1], [0, -1]];
-  const SHORE_FADE_CYCLES = 80;
-  const FOV_CLAMP_VARBIT = 4606;
-  const SALVAGE_FOV_CLAMP = 3;
-  const JIM_FOV_CLAMP = 4;
-  const DRAW_DISTANCE_OVERRIDE_VARBIT = 18141;
-  const HIDE_ROOFTOPS_OVERRIDE_VARBIT = 17775;
-  const AREA_SOUNDS_OVERRIDE_VARP = 5588;
-  const AREA_SOUNDS_VOLUME_VARP = 5589;
-  const SCRIPT_SET_DRAW_DISTANCE = 6021;
   const MEDALLION_ITEM_ID = api.core.CacheDefinitions.getObjId("sailing_intro_medallion");
   const SCENE_SEQUENCES = Object.fromEntries(Object.entries({
     lower: "sailing_human_salvage_hook_kandarin_2x5_drop01",
@@ -494,23 +470,18 @@ module.exports = function registerPandemoniumQuest(api) {
 
   class SalvageSceneArea extends api.core.TemplatedInstanceArea {
     constructor(scene) {
-      super(SET_CHUNKS, SET_CHUNKS);
+      super(8, 8);
       this.scene = scene;
-      this.copyMap(SEA_MAP, SET_CHUNKS, 0);
-      this.copyMap(SALVAGE_MAP, SHIP_CHUNKS, SHIP_OFFSET);
-      this.source = { x: SALVAGE_MAP.x - SHIP_OFFSET * 8, y: SALVAGE_MAP.y - SHIP_OFFSET * 8 };
+      this.setSource(SALVAGE_MAP);
     }
     getName() { return "Pandemonium"; }
     sourceTile(x, y, z) { return this.tile(x - this.source.x, y - this.source.y, z); }
-    /** Copies `size` x `size` chunks of every plane to `offset` chunks in from the set's south-west corner. */
-    copyMap(source, size, offset) {
-      for (let z = 0; z < 4; z++) this.copySquare(size, source.x / 8, source.y / 8, z, offset, offset, z, 0);
+    setSource(source) {
+      this.source = source;
+      for (let z = 0; z < 4; z++) for (let x = 0; x < 8; x++) for (let y = 0; y < 8; y++) {
+        this.setChunk(z, x, y, { sourceChunkX: source.x / 8 + x, sourceChunkY: source.y / 8 + y, sourcePlane: z, rotation: 0 });
+      }
     }
-    showShore() {
-      this.copyMap(SHORE_MAP, SET_CHUNKS, 0);
-      this.source = SHORE_MAP;
-    }
-    getMusicTrack() { return this.scene.silent ? api.core.Music.SILENCE_TRACK : null; }
     canTeleport() { return false; }
     canAttack() { return false; }
     npcAggression() { return false; }
@@ -519,7 +490,7 @@ module.exports = function registerPandemoniumQuest(api) {
     }
     postLeave(mobile, logout) {
       if (mobile === this.scene.player && salvageScenes.get(mobile) === this.scene) {
-        endSalvageScene(mobile, { logout, restore: false, relocate: logout });
+        endSalvageScene(mobile, logout, false, logout);
       }
       super.postLeave(mobile, logout);
     }
@@ -528,9 +499,7 @@ module.exports = function registerPandemoniumQuest(api) {
   function canContinueSalvage(scene) {
     const player = scene.player;
     if (salvageScenes.get(player) !== scene || !player.isRegistered() || player.getHitpoints() <= 0 || player.isDying
-      || quest.getStage(player) !== STAGE_SALVAGE_READY) return false;
-    // The screen goes dark aboard the ship; the set follows two ticks later.
-    if (scene.area ? player.getPrivateArea() !== scene.area : !StaticShips.isAboard(player, tutorialScene(player)?.staticShip)) return false;
+      || quest.getStage(player) !== STAGE_SALVAGE_READY || player.getPrivateArea() !== scene.area) return false;
     const manager = player.getDialogueManager();
     return scene.phase === "dialogue"
       ? manager.isActive() && manager.getOwner() === scene.dialogueOwner
@@ -583,54 +552,33 @@ module.exports = function registerPandemoniumQuest(api) {
     if (!scene.playback.handled || !scene.player.getDialogueManager().isActive()) endSalvageScene(scene.player);
   }
 
-  /** Live's view of a cutscene beside cutscene_status: field of view, draw distance, roofs and area sounds. */
-  function salvageView(player, on) {
-    player.getPacketSender().sendVarbit(FOV_CLAMP_VARBIT, on ? SALVAGE_FOV_CLAMP : 0)
-      .sendVarbit(DRAW_DISTANCE_OVERRIDE_VARBIT, on ? 1 : 0).sendVarbit(HIDE_ROOFTOPS_OVERRIDE_VARBIT, on ? 1 : 0)
-      .sendConfig(AREA_SOUNDS_VOLUME_VARP, on ? 25 : 0).sendConfig(AREA_SOUNDS_OVERRIDE_VARP, on ? 1 : 0)
-      .sendInterfaceScript(SCRIPT_SET_DRAW_DISTANCE);
-  }
-
-  /**
-   * rsprox 242, ticks from the hook: 0 the screen fades out aboard the ship, 2 the player is in the set, 3 the
-   * camera, 4 the fade in, 6 "Right then" (1001910, 1001955, 1002185 and 1002482 alike).
-   */
   function beginSalvageScene(player) {
     if (salvageScenes.has(player)) return;
-    const ship = tutorialScene(player);
-    const scene = { player, actors: [], phase: "opening", plane: 1, area: null };
+    endTutorialShip(player);
+    const scene = { player, actors: [], phase: "opening", plane: 1 };
+    scene.area = new SalvageSceneArea(scene);
     salvageScenes.set(player, scene);
-    player.getMovementQueue().reset().setBlockMovement(true);
-    ship?.will?.setPositionToFace?.(player.getLocation());
-    closeIntroHud(player);
-    clearArrow(player);
+    scene.area.enter(player);
+    player.moveTo(scene.area.sourceTile(1498, 4512, 1));
+    player.setPositionToFace(scene.area.sourceTile(1497, 4512, 1));
+    Scenes.controls(player, true, true);
     Scenes.fade(player, true);
     if (!holdSalvage(scene, "opening")) return;
-    salvageLater(scene, 2, () => enterSalvageSet(scene));
-    // The owner and actors must receive their new native map/NPC context before the camera.
-    salvageLater(scene, 3, () => salvageCamera(scene, [1490, 4513], [1510, 4508]));
-    salvageLater(scene, 4, () => Scenes.fade(player, false));
-    salvageLater(scene, 6, () => playSalvage(scene));
-  }
-
-  function enterSalvageSet(scene) {
-    const { player } = scene;
-    endTutorialShip(player, undefined, true);
-    scene.area = new SalvageSceneArea(scene);
-    scene.area.enter(player);
-    player.moveTo(scene.area.sourceTile(1498, 4510, 1));
-    player.setPositionToFace(scene.area.sourceTile(1493, 4510, 1));
-    Scenes.controls(player, true, true);
-    salvageView(player, true);
-    for (const [key, id, x, y] of [["will", WILL_CUTSCENE_ID, 1498, 4512], ["anne", ANNE_CUTSCENE_ID, 1499, 4511]]) {
+    for (const [key, id, x, y] of [["will", WILL_CUTSCENE_ID, 1498, 4510], ["anne", ANNE_CUTSCENE_ID, 1499, 4511]]) {
       const at = scene.area.sourceTile(x, y, 1);
       const npc = api.spawnNpc({ id, x: at.getX(), y: at.getY(), z: 1, owner: player, ownerOnly: true, wanderRadius: 0 });
       scene.area.add(npc);
       scene.actors.push(npc);
       scene[key] = npc;
-      npc.setPositionToFace(scene.area.sourceTile(1498, 4510, 1));
+      npc.setPositionToFace(scene.area.sourceTile(1498, 4512, 1));
     }
-    player.getPacketSender().sendCameraTarget({ player: player.getIndex() });
+    // The owner and actors must receive their new native map/NPC context first.
+    salvageLater(scene, 2, () => {
+      player.getPacketSender().sendCameraTarget({ player: player.getIndex() });
+      salvageCamera(scene, [1490, 4509], [1510, 4514]);
+      Scenes.fade(player, false);
+      playSalvage(scene);
+    });
   }
 
   function lowerSalvageHook(scene) {
@@ -645,79 +593,51 @@ module.exports = function registerPandemoniumQuest(api) {
     });
   }
 
-  /** A step towards Will before "What do you make of these?"; live shows an empty box for that one tick. */
   function approachSalvageCrew(scene) {
-    scene.player.getMovementQueue().stepWhileHeld(0, 1);
-    salvageLater(scene, 1, () => {
-      scene.player.setPositionToFace(scene.will.getLocation());
-      scene.anne.setPositionToFace(scene.area.sourceTile(1498, 4511, 1));
-    });
+    const queue = scene.player.getMovementQueue();
+    queue.reset().setBlockMovement(false);
+    queue.walkStep(0, -1);
+    scene.anne.setPositionToFace(scene.area.sourceTile(1498, 4511, 1));
+    salvageLater(scene, 2, () => queue.reset().setBlockMovement(true));
   }
 
-  /** rsprox 242, ticks from Anne's last line: 0 the push, 1 the fade out, 7 the shore, 11 the fade in, 14 "Eugh...". */
   function pushFromSalvageShip(scene) {
     if (!holdSalvage(scene, "overboard")) return;
-    const { player } = scene;
-    salvagePose(scene, player, SCENE_SEQUENCES.overboard);
-    salvagePose(scene, scene.anne, SCENE_SEQUENCES.push);
+    Scenes.fade(scene.player, true);
     salvageLater(scene, 1, () => {
-      scene.silent = true;
-      Scenes.fade(player, true);
-    });
-    salvageLater(scene, 7, () => {
-      for (const npc of scene.actors.splice(0)) api.removeNpc(npc);
-      scene.area.showShore();
-      scene.plane = 0;
-      player.moveTo(scene.area.sourceTile(3034, 2995, 0));
-      player.setPositionToFace(scene.area.sourceTile(3039, 2995, 0));
+      salvagePose(scene, scene.player, SCENE_SEQUENCES.overboard);
+      salvagePose(scene, scene.anne, SCENE_SEQUENCES.push);
     });
     salvageLater(scene, 8, () => {
-      salvagePose(scene, player, SCENE_SEQUENCES.floor);
-      salvageCamera(scene, [3026, 3000], [3036, 2993]);
+      for (const npc of scene.actors.splice(0)) api.removeNpc(npc);
+      scene.area.setSource(SHORE_MAP);
+      scene.plane = 0;
+      scene.player.moveTo(scene.area.sourceTile(3034, 2995, 0));
     });
-    salvageLater(scene, 11, () => Scenes.fade(player, false, SHORE_FADE_CYCLES));
-    salvageLater(scene, 12, () => salvagePose(scene, player, SCENE_SEQUENCES.getUp));
-    salvageLater(scene, 14, () => playSalvage(scene, WILL_SWIM_VARIANT));
+    salvageLater(scene, 9, () => {
+      salvagePose(scene, scene.player, SCENE_SEQUENCES.floor);
+      salvageCamera(scene, [3026, 3000], [3036, 2993]);
+      Scenes.fade(scene.player, false);
+    });
+    salvageLater(scene, 13, () => salvagePose(scene, scene.player, SCENE_SEQUENCES.getUp));
+    salvageLater(scene, 15, () => playSalvage(scene, WILL_SWIM_VARIANT));
   }
 
-  /** rsprox 242, ticks from "Where am I?": the player walks up the beach, 2 the fade out, 4 the pub's door. */
   function finishSalvageScene(scene) {
     if (!holdSalvage(scene, "finishing")) return;
-    const { player } = scene;
-    const step = ([dx, dy]) => player.getMovementQueue().stepWhileHeld(dx, dy);
-    step(SHORE_WALK[0]);
-    SHORE_WALK.slice(1).forEach((delta, index) => salvageLater(scene, index + 1, () => step(delta)));
-    salvageLater(scene, 2, () => Scenes.fade(player, true));
-    salvageLater(scene, 4, () => {
+    Scenes.fade(scene.player, true);
+    salvageLater(scene, 6, () => {
       scene.finished = true;
+      const player = scene.player;
       // Commit with the normal-world landing; a saved16 can never refer to this temporary map.
       quest.setStage(player, STAGE_SALVAGED);
-      endSalvageScene(player, { restore: false, relocate: false, keepFade: true });
+      endSalvageScene(player, false, false, false);
       player.moveTo(new Location(SHORE_EXIT.x, SHORE_EXIT.y, SHORE_EXIT.z));
       ensureSteve(player);
-      walkIntoPub(player);
-    });
-  }
-
-  /** Still dark: two steps in, the fade in on the second, and Steve greets the player unprompted 2 ticks on. */
-  function walkIntoPub(player) {
-    const sender = player.getPacketSender(), manager = player.getDialogueManager(), movement = player.getMovementQueue();
-    const owner = Object.freeze({});
-    sender.withChatboxOwner(owner, () => Scenes.hold(player));
-    const held = manager.getCurrent();
-    movement.setBlockMovement(true);
-    Scenes.later(player, 1, () => movement.stepWhileHeld(1, -1));
-    Scenes.later(player, 2, () => {
-      movement.stepWhileHeld(0, -1);
-      Scenes.fade(player, false);
-    });
-    Scenes.later(player, 4, () => {
-      movement.setBlockMovement(false);
-      if (manager.getCurrent() === held) {
-        sender.closeChatboxFor(owner);
-        if (manager.getCurrent() === held) manager.reset();
-      }
-      greetWashedUpPlayer(player);
+      // rsprox 242: the screen fades back in and Steve greets the player unprompted, 4 ticks on.
+      Scenes.fade(player, true);
+      Scenes.later(player, 2, () => Scenes.fade(player, false));
+      Scenes.later(player, 4, () => greetWashedUpPlayer(player));
     });
   }
 
@@ -741,11 +661,7 @@ module.exports = function registerPandemoniumQuest(api) {
     return null;
   }
 
-  /**
-   * `restore` puts the player back on the ship to try again and `relocate` moves them out of the set; a scene
-   * that has only gone dark is still aboard, so it just gives the ship back. `keepFade` leaves the screen dark.
-   */
-  function endSalvageScene(player, { logout = false, restore = true, relocate = true, keepFade = false } = {}) {
+  function endSalvageScene(player, logout = false, restore = true, relocate = true) {
     const scene = salvageScenes.get(player);
     if (!scene) return;
     salvageScenes.delete(player);
@@ -757,15 +673,11 @@ module.exports = function registerPandemoniumQuest(api) {
       if (manager.getCurrent() === scene.holdDialogue) manager.reset();
     }
     for (const npc of scene.actors.splice(0)) api.removeNpc(npc);
-    const { area } = scene;
-    if (area) {
-      if (player.getPrivateArea() === area) area.leave(player, logout);
-      area.destroy();
-      salvageView(player, false);
-    }
+    if (player.getPrivateArea() === scene.area) scene.area.leave(player, logout);
+    scene.area.destroy();
     const dead = player.getHitpoints() <= 0 || player.isDying;
     const blocked = player.getMovementQueue().isMovementBlocked(), untargetable = player.isUntargetable();
-    if (!keepFade) Scenes.closeFade(player);
+    Scenes.closeFade(player);
     Scenes.controls(player, false);
     if (dead) {
       player.getMovementQueue().setBlockMovement(blocked);
@@ -774,23 +686,15 @@ module.exports = function registerPandemoniumQuest(api) {
       player.performAnimation(api.core.Animation.DEFAULT_RESET_ANIMATION);
     }
     player.getPacketSender().sendCameraReset();
-    if (!area) {
-      const ship = tutorialScene(player);
-      if (ship && !logout && !dead) showHookStep(player, ship);
-      return;
-    }
     if (relocate) {
       player.moveTo(new Location(PORT_SARIM_TILE.x, PORT_SARIM_TILE.y, PORT_SARIM_TILE.z));
       if (restore && !logout && !dead && player.isRegistered() && quest.getStage(player) === STAGE_SALVAGE_READY) {
-        startTutorialShip(player);
+        startTutorialShip(player, { atWreck: true });
       }
     }
   }
 
-  function handleSalvageDeath({ player }) {
-    if (salvageScenes.has(player)) player.setAttribute(TUTORIAL_ASHORE_ATTRIBUTE, true);
-    endSalvageScene(player, { restore: false });
-  }
+  function handleSalvageDeath({ player }) { endSalvageScene(player, false, false); }
 
   function ownsSalvageSource(event, scene) {
     return scene && scene.phase === "dialogue" && scene.player.isRegistered()
@@ -806,20 +710,17 @@ module.exports = function registerPandemoniumQuest(api) {
     if (event.step?.speaker === "Anne") event.speakerId = ANNE_CUTSCENE_ID;
     if (scene.variant === WILL_DEPLOY_VARIANT) {
       if (event.text === "Right then, let's give this a go.") event.after = () => lowerSalvageHook(scene);
-      if (event.text === "Well?") {
-        event.before = () => scene.player.setPositionToFace(scene.will.getLocation());
-        event.after = () => approachSalvageCrew(scene);
-      }
+      if (event.text === "Well?") event.before = () => scene.player.setPositionToFace(scene.will.getLocation());
+      if (event.text === "What do you make of these?") event.after = () => approachSalvageCrew(scene);
       if (event.text === "That's right! And now that we've found it, I'm afraid we don't really need you anymore.") {
         event.before = () => scene.player.setPositionToFace(scene.anne.getLocation());
       }
     }
     return true;
   }
-  // rsprox 242: every recording's ship starts at 3054.5,3193.5. One of their stops at the wreck (they
-  // are 5 to 10 tiles from it) stands in for a save with no position of its own.
-  const TUTORIAL_START_FINE = { fineX: 3054 * 128 + 64, fineY: 3193 * 128 + 64 };
-  const WORLD_WRECK_FINE = { fineX: 3032 * 128, fineY: 3039 * 128 + 96 };
+  // Owned tutorial entity16 in rsprox381: the 2x5 ship's observed start and stopped wreck root.
+  const TUTORIAL_START_FINE = { fineX: 3056 * 128 + 64, fineY: 3190 * 128 + 64 };
+  const WORLD_WRECK_FINE = { fineX: 3035 * 128 + 32, fineY: 3048 * 128 + 96 };
   /**
    * The wreck (loc 58208 at 3031,3035). The crew call the stop on the first tick the boat's tile
    * is within 14 tiles of it, square, from any side; live switches the HUD back once it is 15 out
@@ -877,28 +778,13 @@ module.exports = function registerPandemoniumQuest(api) {
     else clearArrow(player);
   }
 
-  /** Where the ship was left, if a usable position was saved. */
-  function savedPosition(player) {
-    const { fineX, fineY, angle } = player.getAttribute(TUTORIAL_POSITION_ATTRIBUTE) ?? {};
-    return [fineX, fineY, angle].every(Number.isFinite) ? { fineX, fineY, angle } : null;
-  }
-
-  /** Records where the ship is, as Sailing does for a player's own boats, so a login finds it there. */
-  function recordPosition(player, { fineX, fineY, angle }) {
-    const saved = savedPosition(player);
-    if (saved?.fineX === fineX && saved.fineY === fineY && saved.angle === angle) return;
-    player.setAttribute(TUTORIAL_POSITION_ATTRIBUTE, { fineX, fineY, angle });
-  }
-
-  /** `boarding`: the screen is already dark (boardShip), so it only fades back in. */
-  function startTutorialShip(player, { boarding = false } = {}) {
+  function startTutorialShip(player, { atWreck = false } = {}) {
     endTutorialShip(player);
     const stage = quest.getStage(player);
-    const atWreck = stage >= STAGE_ARRIVED;
     const ship = StaticShips.spawn(TUTORIAL_SHIP_ID, {
       owner: player,
       ownerOnly: true,
-      ...(savedPosition(player) ?? { ...(atWreck ? WORLD_WRECK_FINE : TUTORIAL_START_FINE), angle: 0 }),
+      ...(atWreck ? { ...WORLD_WRECK_FINE, angle: 0 } : { ...TUTORIAL_START_FINE, angle: 0 }),
     });
     if (!ship) return false;
     const deck = BoatManager.getDeck(ship.boat);
@@ -907,26 +793,19 @@ module.exports = function registerPandemoniumQuest(api) {
     StaticShips.board(player, ship);
     // A rebuilt ship never starts with the player at the helm, as an owned boat's login doesn't:
     // the helm taken from a login hook comes before the client's bootstrap and its boat, so the
-    // client never steers, and Navigate then finds the helm already taken. Navigate takes it again.
-    const scene = { boat: ship.boat, deck, will, anne, staticShip: ship, atHelm: false, voyageStarted: false,
+    // client never steers, and Navigate then finds the helm already taken. Navigate takes it again
+    // and puts the sails back up if they were raised (handleTutorialHelm).
+    const sailsRaised = atWreck || (stage >= STAGE_SAIL_ACCEPTED && player.getAttribute(TUTORIAL_SAILS_ATTRIBUTE) === true);
+    const scene = { boat: ship.boat, deck, will, anne, staticShip: ship, helmTaken: atWreck, sailsRaised, voyageStarted: false,
       arrived: atWreck, ticks: 0, headingSaidAt: undefined, lullAt: undefined, wind: "calm", toldToStop: false };
     tutorialScenes.set(player, scene);
-    player.setAttribute(TUTORIAL_ASHORE_ATTRIBUTE, false);
     api.emitCustomEvent("sailing:board-supplied-panel", { player, boat: scene.boat, stopped: atWreck, accepted: false });
     scene.boat.moveMode = sailingContent.MOVE_MODE.STOPPED;
-    tutorialFadeIn(player, scene, boarding);
-    if (stage === STAGE_SALVAGE_READY) {
-      showHookStep(player, scene);
-      return true;
-    }
+    if (!atWreck) tutorialFadeIn(player, scene);
     openIntroHud(player);
     if (stage === STAGE_SAILING || stage === STAGE_SAIL_ACCEPTED) introHint(player, HINT.HELM, deckArrow(scene.boat, ARROW_HELM));
+    else if (stage === STAGE_SALVAGE_READY) introHint(player, HINT.HOOK, deckArrow(scene.boat, ARROW_HOOK));
     return true;
-  }
-
-  function showHookStep(player, scene) {
-    openIntroHud(player);
-    introHint(player, HINT.HOOK, deckArrow(scene.boat, ARROW_HOOK));
   }
 
   /** A crewmate's overhead line, also in the chatbox as theirs (rsprox 242: npc_say). */
@@ -1040,44 +919,22 @@ module.exports = function registerPandemoniumQuest(api) {
     return Math.max(Math.abs(boat.tileX - WRECK_TILE.x), Math.abs(boat.tileY - WRECK_TILE.y)) <= WRECK_ARRIVAL_RANGE;
   }
 
-  /** The camera stays on the player: live puts it on the ship only when the helm is taken (rsprox 242). */
-  function tutorialFadeIn(player, scene, boarding) {
-    if (!boarding) Scenes.fade(player, true);
-    Scenes.later(player, boarding ? 1 : 2, () => {
-      if (tutorialScene(player) !== scene) return;
-      if (boarding) travelFade(player, false);
-      else Scenes.fade(player, false);
+  function tutorialFadeIn(player, scene) {
+    Scenes.fade(player, true);
+    Scenes.later(player, 1, () => {
+      if (tutorialScene(player) !== scene || !StaticShips.isAboard(player, scene.staticShip)) return;
+      player.getPacketSender().sendCameraTarget({ worldEntity: scene.boat.entityIndex });
+      Scenes.later(player, 1, () => Scenes.fade(player, false));
     });
   }
 
-  /** Live's quick fade for boarding and the shipyard trip: 15 cycles, the minimap going with it. */
-  function travelFade(player, out) {
-    Scenes.fade(player, out, TRAVEL_FADE_CYCLES);
-    player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, out ? MINIMAP_OFF : 0);
-  }
-
-  /**
-   * What the crew have to say once the player is back on deck: the briefing, or at the wreck the
-   * explanation that was cut short. A ship left beside the wreck with the voyage unfinished has arrived.
-   */
-  function startDeckDialogue(player, scene) {
+  function startBoardingDialogue(player, scene) {
     if (tutorialScene(player) !== scene || !StaticShips.isAboard(player, scene.staticShip)
-      || !player.isRegistered() || player.getHitpoints() <= 0 || player.isDying) return;
-    const stage = quest.getStage(player);
-    // The next tick's watch sees it stopped in range.
-    if (stage === STAGE_SAIL_ACCEPTED && nearWreck(scene.boat)) scene.voyageStarted = true;
-    if (player.getDialogueManager().isActive() || player.getPacketSender().hasInterruptibleInterface()) return;
-    if (stage === STAGE_BOARDED) {
-      scene.will.setMobileInteraction(player);
-      startTranscript(api, player, WILL_NPC_ID, PAGE, WILL_ABOARD_VARIANT, undefined, scene.will);
-    } else if (stage === STAGE_ARRIVED) {
-      explainSalvaging(player);
-    }
-  }
-
-  /** Live replays the explanation until its "*sigh*" sets 14 (rsprox 242, 1002482 ticks 3306-3316). */
-  function explainSalvaging(player) {
-    startTranscript(api, player, WILL_NPC_ID, PAGE, WILL_ARRIVAL_VARIANT);
+      || !player.isRegistered() || player.getHitpoints() <= 0 || player.isDying
+      || quest.getStage(player) !== STAGE_BOARDED || player.getDialogueManager().isActive()
+      || player.getPacketSender().hasInterruptibleInterface()) return;
+    scene.will.setMobileInteraction(player);
+    startTranscript(api, player, WILL_NPC_ID, PAGE, WILL_ABOARD_VARIANT, undefined, scene.will);
   }
 
   function handleTutorialDialogueLine(event) {
@@ -1105,41 +962,7 @@ module.exports = function registerPandemoniumQuest(api) {
     };
   }
 
-  /** The player has left the ship: a login no longer puts them aboard, and short of the wreck the voyage starts over. */
-  function leftShip(player) {
-    player.setAttribute(TUTORIAL_ASHORE_ATTRIBUTE, true);
-    if (quest.getStage(player) < STAGE_ARRIVED) player.setAttribute(TUTORIAL_POSITION_ATTRIBUTE, null);
-  }
-
-  /**
-   * Back to Port Sarim, by Will or Anne or over the gangplank, with the fade of leaving a boat. Ours:
-   * no recording goes back, but nothing on the Wiki or live says it is a teleport.
-   */
-  function goAshore(player, message) {
-    const scene = tutorialScene(player);
-    if (!scene || scene.goingAshore) return;
-    scene.goingAshore = true;
-    Scenes.fade(player, true);
-    Scenes.later(player, 1, () => {
-      if (tutorialScene(player) !== scene || !StaticShips.isAboard(player, scene.staticShip)) return;
-      endTutorialShip(player);
-      leftShip(player);
-      player.moveTo(new Location(PORT_SARIM_TILE.x, PORT_SARIM_TILE.y, PORT_SARIM_TILE.z));
-      sailingContent.playSound(player, SOUND_BOARD_SHIP);
-      if (message) sailingContent.spam(player, message);
-      Scenes.fade(player, false);
-    });
-  }
-
-  /** Disembark on Port Sarim's gangplank does what asking Will or Anne does. */
-  function handleSuppliedDisembark(event) {
-    const { player, boat, dock } = event;
-    if (dock.id !== PORT_SARIM_DOCK_ID || tutorialScene(player)?.boat !== boat) return;
-    event.accepted = true;
-    goAshore(player, `You disembark at ${dock.theName}.`);
-  }
-
-  function endTutorialShip(player, reason, keepFade = false) {
+  function endTutorialShip(player, reason) {
     const scene = tutorialScenes.get(player);
     if (!scene) return;
     tutorialScenes.delete(player);
@@ -1148,7 +971,7 @@ module.exports = function registerPandemoniumQuest(api) {
     api.emitCustomEvent("sailing:leave-helm", { player, boat: scene.boat });
     api.emitCustomEvent("sailing:leave-supplied-panel", { player, boat: scene.boat, reason });
     Scenes.cancel(player);
-    if (!keepFade) Scenes.closeFade(player);
+    Scenes.closeFade(player);
     if (scene.will) api.removeNpc(scene.will);
     if (scene.anne) api.removeNpc(scene.anne);
     if (StaticShips.isAboard(player, scene.staticShip)) StaticShips.leave(player);
@@ -1354,7 +1177,8 @@ module.exports = function registerPandemoniumQuest(api) {
       return true;
     }
     if (stage === STAGE_ARRIVED) {
-      explainSalvaging(player);
+      // Live replays the explanation; its "*sigh*" sets 14 (rsprox 242, ticks 3306-3316).
+      startTranscript(api, player, npcId, PAGE, WILL_ARRIVAL_VARIANT);
       return true;
     }
     if (stage === STAGE_SALVAGE_READY) {
@@ -1401,7 +1225,7 @@ module.exports = function registerPandemoniumQuest(api) {
       event.after = () => {
         previous?.();
         const scene = tutorialScene(player);
-        if (scene && quest.getStage(player) === STAGE_SAILING && !scene.atHelm) {
+        if (scene && quest.getStage(player) === STAGE_SAILING && !scene.helmTaken) {
           introHint(player, HINT.HELM, deckArrow(scene.boat, ARROW_HELM));
         }
       };
@@ -1459,26 +1283,15 @@ module.exports = function registerPandemoniumQuest(api) {
     inventory.setItem(slot, new api.core.Item(SAILING_LOG_ITEM_ID, 1)).refreshItems();
   }
 
-  /** rsprox 242, 1002482: the fade out (3171), aboard (3172), the fade in (3173), then Will speaks (3174). */
   function boardShip(player) {
     player.setAttribute(STAGE_VERSION_ATTRIBUTE, STAGE_VERSION);
-    travelFade(player, true);
-    Scenes.later(player, 1, () => {
-      if (player.getHitpoints() <= 0 || player.isDying || quest.getStage(player) > STAGE_SALVAGE_READY
-        || !startTutorialShip(player, { boarding: true })) {
-        travelFade(player, false);
-        return;
-      }
-      if (quest.getStage(player) < STAGE_BOARDED) quest.setStage(player, STAGE_BOARDED);
-      sailingContent.playSound(player, SOUND_BOARD_SHIP);
-      sailingContent.spam(player, "You board the boat.");
-      scheduleDeckDialogue(player);
-    });
-  }
-
-  function scheduleDeckDialogue(player) {
-    const scene = tutorialScene(player);
-    Scenes.later(player, 2, () => startDeckDialogue(player, scene));
+    const stage = quest.getStage(player);
+    if (!startTutorialShip(player, { atWreck: stage >= STAGE_ARRIVED && stage <= STAGE_SALVAGE_READY })) return;
+    if (quest.getStage(player) < STAGE_BOARDED) quest.setStage(player, STAGE_BOARDED);
+    if (stage <= STAGE_BOARDED) {
+      const scene = tutorialScene(player);
+      Scenes.later(player, 2, () => startBoardingDialogue(player, scene));
+    }
   }
 
   /** Drops a trailing wiki "the conversation continues below" jump (the cutscene tail). */
@@ -1539,39 +1352,18 @@ module.exports = function registerPandemoniumQuest(api) {
     event.box = { items: [box.item] };
     if (box.camera) {
       const [[mx, my, mh], [lx, ly, lh]] = box.camera;
-      shotView(player, true);
       sender.sendCameraMoveTo(mx, my, mh, { rate: 232, rate2: 100, heightRelative: false })
         .sendCameraLookAt(lx, ly, lh, { rate: 232, rate2: 100, heightRelative: false });
     }
     if (box.arrow) pointAt(player, { ...box.arrow, z: 0 });
     if (box.arrow || box.camera) {
       const previous = event.after;
-      let over = false;
-      const release = () => {
-        if (over) return;
-        over = true;
-        if (box.arrow) clearArrow(player);
-        if (!box.camera) return;
-        shotView(player, false);
-        sender.sendCameraReset();
-      };
       event.after = () => {
         previous?.();
-        release();
+        if (box.arrow) clearArrow(player);
+        if (box.camera) sender.sendCameraReset();
       };
-      // Walking away closes the box without its continue: the camera and menus still come back.
-      if (box.camera) Scenes.later(player, 1, () => whileShown(player, player.getDialogueManager().getCurrent(), release));
     }
-  }
-
-  function whileShown(player, box, release) {
-    if (!box || player.getDialogueManager().getCurrent() !== box) return release();
-    Scenes.later(player, 1, () => whileShown(player, box, release));
-  }
-
-  /** Live narrows the view and hides every menu while Jim's camera shots play (rsprox 242, ticks 3973-3996). */
-  function shotView(player, on) {
-    player.getPacketSender().sendVarbit(FOV_CLAMP_VARBIT, on ? JIM_FOV_CLAMP : 0).sendHideNpcOps(on).sendHideObjOps(on);
   }
 
   function handleAction(event) {
@@ -1585,8 +1377,8 @@ module.exports = function registerPandemoniumQuest(api) {
         return;
       case GO_BACK_TO_PORT_ACTION_ID:
         event.handled = true;
-        event.end = true;
-        goAshore(player);
+        endTutorialShip(player);
+        teleport(player, PORT_SARIM_TILE);
         return;
       case GO_BACK_TO_SHIP_ACTION_ID:
         event.handled = true;
@@ -1612,7 +1404,10 @@ module.exports = function registerPandemoniumQuest(api) {
         const raft = questRaft(player);
         const dock = sailingContent.content().docks.find((entry) => entry.id === PANDEMONIUM_DOCK_ID);
         if (raft && dock) {
-          event.wait = (resume) => travelToShipyard(player, dock, raft, resume);
+          Shipyard.beginVisit(player, dock, raft.slot, undefined, { questVisit: true });
+          // Live fades through the move (rsprox 242, ticks 3544-3546).
+          Scenes.fade(player, false);
+          beginShipyardTutorial(player);
         } else teleportAfterDialogue(player, SHIPYARD_TILE);
         return;
       }
@@ -1696,15 +1491,8 @@ module.exports = function registerPandemoniumQuest(api) {
       case OLD_GROG_DEPARTS_MESSAGE_ID:
         // rsprox 242: a blank-continue message box for four ticks, then its continue.
         event.box = { statement: true, holdTicks: 4 };
-        // He goes while the screen is dark, and it fades back in with the box's continue (ticks 4114-4118).
-        player.getMovementQueue().reset().setBlockMovement(true);
-        Scenes.fade(player, true);
-        Scenes.later(player, 1, () => Scenes.controls(player, true));
+        // Live removes him during the hold, between the box and its continue.
         Scenes.later(player, 3, () => removeOldGrog(player));
-        Scenes.later(player, 4, () => {
-          Scenes.controls(player, false);
-          Scenes.fade(player, false);
-        });
         event.after = () => removeOldGrog(player);
         if (quest.getStage(player) < STAGE_GROG_DONE) quest.setStage(player, STAGE_GROG_DONE);
         return;
@@ -1727,8 +1515,6 @@ module.exports = function registerPandemoniumQuest(api) {
     const stage = quest.getStage(player);
     if (stage === STAGE_SALVAGE_READY) {
       beginSalvageScene(player);
-    } else if (stage === STAGE_ARRIVED) {
-      explainSalvaging(player);
     } else if (stage >= STAGE_BOARDED && stage < STAGE_SALVAGE_READY) {
       startTranscript(api, player, WILL_NPC_ID, PAGE, WILL_DEPLOY_EARLY_VARIANT);
     }
@@ -1767,24 +1553,6 @@ module.exports = function registerPandemoniumQuest(api) {
     const raft = questRaft(player);
     return quest.getStage(player) === STAGE_CUP_GIVEN && hotspot === 0 && facility === RAFT_CARGO_HOLD_FACILITY
       && !!raft && raft.slot === boat?.slot;
-  }
-
-  /** rsprox 242, 1002482: the fade out (3544), the shipyard (3545), the fade in (3546), then Jim carries on (3547). */
-  function travelToShipyard(player, dock, raft, resume) {
-    const visiting = () => Shipyard.visitedBoat(player) !== undefined;
-    travelFade(player, true);
-    Scenes.later(player, 1, () => {
-      if (player.getHitpoints() > 0 && !player.isDying) {
-        Shipyard.beginVisit(player, dock, raft.slot, undefined, { questVisit: true });
-        ensureShipyardJim(player);
-      }
-      Scenes.later(player, 1, () => travelFade(player, false));
-      Scenes.later(player, 2, () => {
-        if (!visiting()) return;
-        beginShipyardTutorial(player);
-        resume();
-      });
-    });
   }
 
   function beginShipyardTutorial(player) {
@@ -1873,56 +1641,59 @@ module.exports = function registerPandemoniumQuest(api) {
     );
   }
 
-  /** The option clicked on the ship's helm or sails, or null for anything else. */
-  function tutorialControl(event, scene) {
-    const name = event.definition?.getName?.();
-    const option = event.definition?.getInteractions?.()?.[event.clickType - 1];
-    const helm = name === "Helm" || tutorialPartIds(scene, "helm").has(event.objectId);
-    const sails = name === "Sails" || tutorialPartIds(scene, "sails").has(event.objectId);
-    return helm || sails ? { helm, option } : null;
-  }
-
-  /**
-   * The ship's helm and sails. Navigate takes the helm for the voyage; before the briefing is over
-   * or once at the wreck, the crew talk instead. The rest (the sails, Stop-navigating) is Sailing's.
-   */
-  function handleTutorialControls(event) {
+  /** The tutorial voyage requires taking the helm, raising the sails, then sailing south. */
+  function handleTutorialHelm(event) {
     const { player } = event;
+    const stage = quest.getStage(player);
+    if (stage !== STAGE_SAILING && stage !== STAGE_SAIL_ACCEPTED) return false;
     const scene = tutorialScene(player);
     if (!scene || !StaticShips.isAboard(player, scene.staticShip)) return false;
-    const control = tutorialControl(event, scene);
-    if (!control) return false;
-    const stage = quest.getStage(player);
-    if (stage === STAGE_ARRIVED || stage === STAGE_SALVAGE_READY) {
-      event.handled = true;
-      if (stage === STAGE_ARRIVED) explainSalvaging(player);
-      else startTranscript(api, player, WILL_NPC_ID, PAGE, WILL_ARRIVAL_AGAIN_VARIANT);
-      return true;
-    }
-    if (!control.helm || control.option !== "Navigate") return false;
+    const name = event.definition?.getName?.();
+    const option = event.definition?.getInteractions?.()?.[event.clickType - 1];
+    if (!tutorialPartIds(scene, "helm").has(event.objectId) && !(name === "Helm" && option === "Navigate")) return false;
+    if (option !== undefined && option !== "Navigate") return false;
     event.handled = true;
-    if (stage === STAGE_BOARDED) startDeckDialogue(player, scene);
-    else takeTutorialHelm(player, scene, stage);
-    return true;
-  }
-
-  function takeTutorialHelm(player, scene, stage) {
-    if (scene.will?.getInteractingMobile?.() === player) scene.will.setMobileInteraction(null);
+    if (scene.will?.getInteractingMobile() === player) scene.will.setMobileInteraction(null);
     const request = { player, boat: scene.boat, accepted: false };
     api.emitCustomEvent("sailing:take-helm", request);
-    if (request.accepted !== true || scene.atHelm) return;
-    scene.atHelm = true;
+    if (request.accepted !== true) return true;
+    if (scene.helmTaken) return true;
+    scene.helmTaken = true;
+    player.setAttribute(TUTORIAL_HELM_ATTRIBUTE, true);
     if (stage === STAGE_SAILING) quest.setStage(player, STAGE_SAIL_ACCEPTED);
     Scenes.cancel(player);
     Scenes.closeFade(player);
     sayHeading(player, scene);
-    introHint(player, HINT.HEADING);
+    // Ours: back at the helm after a relog, sails raised before it go back up and the voyage resumes.
+    const resumed = stage === STAGE_SAIL_ACCEPTED && scene.sailsRaised;
+    if (resumed) api.emitCustomEvent("sailing:set-supplied-sails", { player, boat: scene.boat, mode: "full", accepted: false });
+    introHint(player, resumed ? HINT.STOP : HINT.HEADING);
+    return true;
+  }
+
+  function handleTutorialSails(event) {
+    const { player } = event;
+    if (quest.getStage(player) !== STAGE_SAIL_ACCEPTED) return false;
+    const scene = tutorialScene(player);
+    if (!scene) return false;
+    const name = event.definition?.getName?.();
+    const option = event.definition?.getInteractions?.()?.[event.clickType - 1];
+    const sails = new Set([...tutorialPartIds(scene, "sails"), ...tutorialPartIds(scene, "sailCloth")]);
+    if (!sails.has(event.objectId) && !(name === "Sails" && option === "Set")) return false;
+    if (option !== undefined && option !== "Set") return false;
+    event.handled = true;
+    if (!scene.helmTaken) {
+      player.sendMessage("You need to take the helm before raising the sails.");
+      return true;
+    }
+    api.emitCustomEvent("sailing:set-supplied-sails", { player, boat: scene.boat, mode: "full", accepted: false });
+    return true;
   }
 
   /** Observe an accepted canonical mode change; repeated inputs never restart a voyage. */
   function handleTutorialSailModeChanged({ player, boat, mode }) {
     const scene = tutorialScene(player);
-    if (scene && scene.boat === boat && !scene.arrived && scene.atHelm
+    if (scene && scene.boat === boat && !scene.arrived && scene.helmTaken
       && quest.getStage(player) === STAGE_SAIL_ACCEPTED) {
       // Live arrives when the player stops the boat at the wreck (rsprox 242, tick 3300).
       if (mode === "stop") {
@@ -1937,12 +1708,14 @@ module.exports = function registerPandemoniumQuest(api) {
       : mode === "reverse" ? sailingContent.MOVE_MODE.REVERSE : undefined;
     if (!scene || scene.boat !== boat || scene.arrived || scene.voyageStarted || moveMode === undefined
       || !player.isRegistered() || player.getHitpoints() <= 0 || player.isDying
-      || quest.getStage(player) !== STAGE_SAIL_ACCEPTED || !scene.atHelm
+      || quest.getStage(player) !== STAGE_SAIL_ACCEPTED || !scene.helmTaken
       || !boat.ownerOnly || boat.ownerPlayerId !== player.getIndex()
       || boat.helmPlayerId !== player.getIndex() || boat.moveMode !== moveMode
       || sailingContent.getVarbit(player, sailingContent.VARBIT.SIDEPANEL_BOAT_MOVE_MODE) !== moveMode
       || !StaticShips.isAboard(player, scene.staticShip)) return;
+    scene.sailsRaised = true;
     scene.voyageStarted = true;
+    if (player.getAttribute(TUTORIAL_SAILS_ATTRIBUTE) !== true) player.setAttribute(TUTORIAL_SAILS_ATTRIBUTE, true);
   }
 
   /**
@@ -1963,31 +1736,15 @@ module.exports = function registerPandemoniumQuest(api) {
   function watchTutorialVoyages() {
     for (const [player, scene] of tutorialScenes) {
       if (!StaticShips.isAboard(player, scene.staticShip)) {
-        // A teleport or a death took them off; a logout has its own handler.
-        const left = player.isRegistered?.() !== false;
         endTutorialShip(player);
-        if (left) leftShip(player);
         continue;
       }
       scene.ticks++;
+      if (!scene.helmTaken || scene.arrived) continue;
       if (player.isRegistered?.() === false) continue;
-      const stage = quest.getStage(player);
       const boat = scene.boat;
-      if (stage >= STAGE_SAIL_ACCEPTED) recordPosition(player, boat);
-      if (stage !== STAGE_SAIL_ACCEPTED || scene.arrived) continue;
-      if (scene.voyageStarted && boat.moveMode === sailingContent.MOVE_MODE.STOPPED && nearWreck(boat)) {
-        // Stopped by letting go of the helm, or before a logout; the sails' own stop arrives at once.
-        arriveAtWreck(player, scene);
-        continue;
-      }
-      if (boat.helmPlayerId !== player.getIndex()) {
-        // Away from the helm the gust passes with no lull event (Trim.Helm), so don't wait on one.
-        scene.wind = "calm";
-        if (scene.atHelm) {
-          scene.atHelm = false;
-          introHint(player, HINT.HELM, deckArrow(boat, ARROW_HELM));
-        }
-      }
+      // Away from the helm the gust passes with no lull event (Trim.Helm), so don't wait on one.
+      if (boat.helmPlayerId !== player.getIndex()) scene.wind = "calm";
       if (scene.voyageStarted) {
         const near = nearWreck(boat);
         if (near && !scene.toldToStop && boat.moveMode !== sailingContent.MOVE_MODE.STOPPED) {
@@ -2013,12 +1770,14 @@ module.exports = function registerPandemoniumQuest(api) {
     quest.setStage(player, STAGE_ARRIVED);
     player.getPacketSender().sendVarbit(VARBIT_REACHED_WRECK, 1);
     introHint(player, HINT.HIDDEN);
-    explainSalvaging(player);
+    startTranscript(api, player, WILL_NPC_ID, PAGE, WILL_ARRIVAL_VARIANT);
   }
 
   function handleObjectInteraction(event) {
-    // The sails' Set is option 2, so these come before the clickType-1 guard of the rest.
-    if (handleTutorialControls(event)) return;
+    // The tutorial's Sails Set is option 2; handle the ordered helm/sails actions before the
+    // general clickType-1 guard used by the remaining interactions.
+    if (handleTutorialHelm(event)) return;
+    if (handleTutorialSails(event)) return;
     if (event.clickType !== 1) return;
     switch (ledgerActionId(event)) {
       case SALVAGING_HOOK_BASE_OBJECT_ID:
@@ -2100,15 +1859,19 @@ module.exports = function registerPandemoniumQuest(api) {
     ensureRibs(player);
     scheduleEnsureSteve(player);
     const stage = quest.getStage(player);
-    if (stage >= STAGE_BOARDED && stage <= STAGE_SALVAGE_READY && player.getAttribute(TUTORIAL_ASHORE_ATTRIBUTE) !== true
-      && startTutorialShip(player)) scheduleDeckDialogue(player);
+    if (stage >= STAGE_BOARDED && stage <= STAGE_SALVAGE_READY) {
+      if (startTutorialShip(player, { atWreck: stage >= STAGE_ARRIVED }) && stage === STAGE_BOARDED) {
+        const scene = tutorialScene(player);
+        Scenes.later(player, 2, () => startBoardingDialogue(player, scene));
+      }
+    }
     if (stage >= STAGE_CARGO_DELIVERED && stage < STAGE_GROG_DONE) ensureOldGrog(player);
     sendIntroVarbits(player);
   }
 
   function handleLogout({ player }) {
     if (!player) return;
-    endSalvageScene(player, { logout: true, restore: false });
+    endSalvageScene(player, true, false);
     endTutorialShip(player, "logout");
     removeTracked(player, shipyardJimByPlayer);
     removeOldGrog(player);
@@ -2273,18 +2036,14 @@ module.exports = function registerPandemoniumQuest(api) {
     otherRewards: ["Access to the Sailing skill", "Access to The Pandemonium", "A raft"],
     buildJournal,
     onReward: grantReward,
-    onReset(player) {
-      resetCargo(player);
-      player.setAttribute(TUTORIAL_POSITION_ATTRIBUTE, null);
-      player.setAttribute(TUTORIAL_ASHORE_ATTRIBUTE, false);
-    },
+    onReset: resetCargo,
   });
 
   StaticShips.attach(api);
   api.persistAttribute(STAGE_VERSION_ATTRIBUTE, 0);
   api.persistAttribute(CARGO_GIFTS_ATTRIBUTE, false);
-  api.persistAttribute(TUTORIAL_POSITION_ATTRIBUTE, null);
-  api.persistAttribute(TUTORIAL_ASHORE_ATTRIBUTE, false);
+  api.persistAttribute(TUTORIAL_HELM_ATTRIBUTE, false);
+  api.persistAttribute(TUTORIAL_SAILS_ATTRIBUTE, false);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onNpcInteraction("Will", { "Talk-to": willAnneTalkTo });
@@ -2305,7 +2064,6 @@ module.exports = function registerPandemoniumQuest(api) {
   api.onCustomEvent("sailing:trimmed", handleTrimmed);
   api.onCustomEvent("sailing:lull", handleTutorialLull);
   api.onCustomEvent("sailing:sail-mode-changed", handleTutorialSailModeChanged);
-  api.onCustomEvent("sailing:disembark-supplied", handleSuppliedDisembark);
   api.onCustomEvent("sailing:boarded", handleBoarded);
   api.onCustomEvent("sailing:left", handleLeft);
   api.onPlayerLogin(migrateStage);

@@ -21,7 +21,6 @@
 module.exports = function registerVampyreSlayerQuest(api) {
   const { Skill, Animation, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, ObjectManager, GameObject } = api.core;
   const { registerQuest, questStartMessage } = require("../QuestRuntime");
-  const LocRevert = require("../../objects/LocRevert");
 
   // Rev 241 moved Morgan's and Harlow's names into NPC transforms: the world spawns the
   // nameless parents 3479/3480, and interactions resolve to these variants. Content is
@@ -197,14 +196,6 @@ module.exports = function registerVampyreSlayerQuest(api) {
     player.getSkillManager().addExperiences(Skill.ATTACK, 4825);
   }
 
-  /** His own page: after The Blood Moon Rises he has moved to Myreque's Rest in Burgh de Rott and says why. */
-  function harlowStandard(player) {
-    const request = { player, key: "the_blood_moon_rises", complete: null };
-    api.emitCustomEvent("quest:is-complete", request);
-    const moved = request.complete === true;
-    return { page: "Dr Harlow", variant: moved ? "standard-dialogue-after-the-blood-moon-rises" : "standard-dialogue" };
-  }
-
   function selectVariant({ npcId, player }) {
     const stage = quest.getStage(player);
 
@@ -229,7 +220,10 @@ module.exports = function registerVampyreSlayerQuest(api) {
     }
 
     if (HARLOW_NPC_IDS.has(npcId)) {
-      if (stage >= STAGE_COMPLETE) return harlowStandard(player);
+      if (stage >= STAGE_COMPLETE) {
+        // No post-quest Harlow transcript exists; fall back to his generic page.
+        return { page: "Dr Harlow", variant: "standard-dialogue" };
+      }
       if (stage >= STAGE_HARLOW) {
         if (ownsStake(player)) remember(player, STAKE_RECEIVED_ATTRIBUTE);
         let variant = beerGiven(player, stage) ? AFTER_BEER_VARIANT : "dr-harlow-talking-to-him-again";
@@ -244,7 +238,7 @@ module.exports = function registerVampyreSlayerQuest(api) {
           variant: "dr-harlow",
         };
       }
-      return harlowStandard(player);
+      return { page: "Dr Harlow", variant: "standard-dialogue" };
     }
 
     return null;
@@ -333,12 +327,9 @@ module.exports = function registerVampyreSlayerQuest(api) {
       new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text)).add(new EndDialogue(1)));
   }
 
-  /** Open and Close each last 299 ticks, then the map's cupboard is back (rsprox 3202 t15159-15458). */
   function swapCupboard(object, id) {
-    const next = new GameObject(id, object.getLocation().clone(), object.getType(), object.getFace(), object.getPrivateArea());
     ObjectManager.deregister(object, true);
-    ObjectManager.register(next, true);
-    LocRevert.swapped(api.core, object, next);
+    ObjectManager.register(new GameObject(id, object.getLocation().clone(), object.getType(), object.getFace(), object.getPrivateArea()), true);
   }
 
   function openCupboard(player, object) {

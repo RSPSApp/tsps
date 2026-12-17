@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Writes plugins/player-sdk/API.md (and llm-tools.json, the same methods as a model's tool list), the player SDK's method reference, from the source of its two
-// layers (PlayerActions.PlayerSdk.js, Sdk.PlayerSdk.js) and the bot-only sdk.admin (Queries.PlayerSdk.js): every public method, its signature and
+// Writes plugins/player-sdk/API.md, the player SDK's method reference, from the source of its two
+// layers (PlayerActions.PlayerSdk.js, Sdk.PlayerSdk.js) and the bot-only sdk.admin (Server.PlayerSdk.js): every public method, its signature and
 // the comment above it, grouped by the sections the source marks. rs-sdk keeps its API.md the same
 // way. `--check` fails when the file is out of date (tests/player-sdk-api.test.cjs runs it).
 //
@@ -13,20 +13,21 @@ const path = require("node:path");
 
 const SDK = path.join(__dirname, "..", "plugins", "player-sdk");
 const OUT = path.join(SDK, "API.md");
-const TOOLS_OUT = path.join(SDK, "llm-tools.json");
 const LAYERS = [
   { file: "PlayerActions.PlayerSdk.js", title: "actions: PlayerActions (whole actions)", className: "PlayerActions" },
   { file: "Sdk.PlayerSdk.js", title: "sdk: PlayerSDK (reads, single clicks, waits)", className: "PlayerSDK" },
   {
-    file: "Queries.PlayerSdk.js", title: "sdk.admin: server facts and actions (bot-only)", className: "ClientQueries",
+    file: "Server.PlayerSdk.js", title: "sdk.admin: server facts and actions (bot-only)", className: "BotServer",
     intro: [
-      "Only the code the agent MCP runs (`execute_code`, `bot_plan op run`) has `sdk.admin`, on any player. A bot script, a `define_script` draft, a",
-      "player's client and the MCP's player tools get a throw. Reads take any player or NPC and answer from the server; actions that change",
-      "the game are an account setup (a kit, a spawn) or a hack a player could not do. Everything a bot does in the game goes through `sdk.write.*` clicks.",
+      "A bot script's SDK has `sdk.admin` (the bot-script runtime grants it, on its own player only). Code the agent MCP runs",
+      "(`execute_code`, `interject`, drafts) has it on any player. The MCP's player tools, sdk:create and sandboxed code get a",
+      "client's SDK, where reading `sdk.admin` throws.",
+      "Reads take any player or NPC; actions that change the game are a bot's own account setup",
+      "(a kit, a spawn). Everything a bot does in the game still goes through `sdk.send*` clicks.",
     ],
   },
 ];
-const METHOD = /^ {2}(static )?(async )?([a-zA-Z]\w*)\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\) \{$/;
+const METHOD = /^ {2}(static )?(async )?([a-zA-Z]\w*)\(([^)]*)\) \{$/;
 const BANNER = /^ {2}\/\/ -{10,}$/;
 
 /** The comment right above line `index`: a JSDoc block or // lines, as one paragraph. */
@@ -74,152 +75,7 @@ function methodsOf({ file, className }) {
   return sections;
 }
 
-const { REASONS } = require("../plugins/player-sdk/Reasons.PlayerSdk");
-/** The recorded reason a method is allowed in its namespace (a test fails on a missing one). */
-const why = (key) => cell(REASONS[key] ?? "**MISSING REASON**");
 const cell = (text) => text.replace(/\|/g, "\\|");
-
-const { CLIENT_READS, READ_SOURCES } = require("../plugins/player-sdk/Reads.PlayerSdk");
-
-// The framework every `sdk` method fits into (docs/player-sdk.md): a method is a raw read of what the client was sent or knows,
-// a rule (a read derived from reads and the game's rules), a click (a raw write: one client message) or a routine (a derived
-// write: clicks and waits composed). A test requires "Unclassified" to be empty.
-const KINDS = [
-  ["read", "Reads", "Raw reads: what the server sent the client (packets), what the cache and map say (static), or the script's own. Each carries its source."],
-  ["rule", "Rules", "Derived reads: what a player works out from reads and the game's rules (can I attack, what is the best tool, a route)."],
-  ["click", "Clicks", "Raw writes: one message a client sends (`sdk.send*`). The return value means sent, not done."],
-  ["routine", "Routines", "Derived writes: clicks and waits composed (`actions.*`, `sdk.wait*`). They return what happened, checked in the game."],
-];
-const Groups = require("../plugins/player-sdk/Groups.PlayerSdk");
-// The kind of a method is its group: read, write (click), queries (rule) or actions (routine); the name is `sdk.<group>.<as>`.
-const GROUP_OF_KIND = { read: "read", click: "write", rule: "queries", routine: "actions" };
-const KIND_OF_GROUP = { read: "read", write: "click", queries: "rule", actions: "routine" };
-
-// Who may call each namespace (docs/player-sdk.md "the namespaces"): derived from the group, never written per method.
-// A saved bot script, a saved plan (JSON: it calls no sdk), a define_script draft (runs through the script runtime, which
-// hides admin and plan: drafts follow the saved-file rules) and the agent MCP (execute_code, bot_plan op run).
-const CLIENT_WHO = "script + draft + MCP";
-const WHO = {
-  read: CLIENT_WHO, queries: CLIENT_WHO, write: CLIENT_WHO, actions: CLIENT_WHO,
-  admin: "MCP only", plan: "MCP only", llm: "saved scripts on a bot the plan granted",
-};
-const BANNERS = {
-  client: "**Who: scripts, drafts and the agent MCP.**",
-  admin: "**Who: agent MCP only. Never in a saved script or plan.** A prototype that needs admin goes in `execute_code`. When it becomes a script, the admin part moves to a plan setup or parameter, or a game channel.",
-  llm: "**Who: a saved script, on a bot its plan granted a model (`sdk.plan.brain`).** Absent in a `define_script` draft and in `execute_code`; on a bot with no grant every call answers `refused`. The one group of `sdk` that is not a client's: the model acts only through the bot's own four client groups.",
-  plan: "**Who: plan machinery. Never in a script.** `execute_code` (agent MCP) may call it to prototype; a saved plan, a `define_script` draft and a sandboxed run never do.",
-};
-const ACCESS = [
-  ["read, queries, write, actions", "yes", "no (plans are JSON and call no sdk)", "yes", "yes"],
-  ["admin", "no (it throws; `tests/bot-scripts-no-admin.test.cjs` guards the files)", "no", "no (drafts follow the saved-file rules)", "yes, prototyping only"],
-  ["plan", "no (it throws)", "the engine runs plans; plans do not call it", "no (it throws)", "yes"],
-];
-// What a script does instead of each admin-only method: the client click or read, else the plan's or a game channel.
-const INSTEAD = {
-  queueRoute: "`sdk.actions.walkTo(...)` (a walk click)", requestMove: "`sdk.actions.walkTo(...)`", dispatchMove: "`sdk.actions.walkTo(...)`",
-  clearMove: "`sdk.actions.walkTo(...)` again, or stand still with a click", pendingMove: "`sdk.read.moving(h)`", stopWalking: "a click on the ground where it stands",
-  resetMovement: "a click on the ground where it stands", holdMovement: "do not move: send no walk click",
-  setFollowing: "`sdk.write.interactPlayer(...)` (the Follow option)", setCombatFollowing: "`sdk.write.attackPlayer(...)` or `sdk.write.attackNpc(...)`",
-  setInteraction: "`sdk.write.interactNpc(...)` or `sdk.write.interactPlayer(...)`", faceNobody: "walk away", clearInteraction: "walk away",
-  resetCombat: "walk away or `sdk.actions.stopFighting()` where it exists", clearUnderAttack: "walk away", clearDamageMap: "script-side memory of what it saw",
-  clearSpells: "`sdk.write.autocastOff()` or a click on the spell", cancelSpecial: "`sdk.write.specialAttack()` toggles the bar",
-  approachObject: "`sdk.actions.walkTo(...)` then `sdk.write.interactLoc(...)`", approachBlockedObject: "`sdk.actions.walkTo(...)` then `sdk.write.interactLoc(...)`",
-  setNpcHitpoints: "nothing: a player cannot set an NPC's health (a plan's setup can)", setup: "the plan: a row's `setup` or `plans/default/default-<script>.json`",
-  isBot: "a plan parameter (the roster), or chat", owner: "a plan parameter", realPlayers: "`sdk.read.nearbyPlayers()` (who is in view)",
-  realPlayersInWilderness: "`sdk.read.nearbyPlayers()` (who is in view)", allPlayers: "`sdk.read.nearbyPlayers()` (who is in view)",
-  resolve: "`sdk.read.playerNamed(name)` (in view only)", mayAct: "nothing: a script acts only on its own player",
-  hitpointsAfterPendingDamage: "`sdk.read.hitpoints(h)` and script-side hitsplat memory", recentDamagers: "script-side memory of hitsplats it saw",
-  damagedBy: "script-side memory of hitsplats it saw", ask: "chat, or a plan parameter", every: "the script's own tick loop",
-  client: "`sdk` itself (a script already has it)",
-};
-const INSTEAD_DEFAULT = "a plan parameter or a game channel (chat, a trade): a fact only the server knows is handed in, never read through `sdk`";
-
-function sourceOf(name) {
-  for (const [source, names] of Object.entries(READ_SOURCES)) if (names.includes(name)) return source;
-  return null;
-}
-
-/** The kind (and a read's source) of a method of the client layer (PlayerSDK), from where Groups puts it. */
-function sdkKind(name) {
-  const where = Groups.classify(name);
-  if (!where) return { kind: "read", source: "own" };
-  const kind = KIND_OF_GROUP[where.group];
-  if (kind !== "read") return { kind };
-  return { kind, source: sourceOf(name) === "rule" ? null : sourceOf(name) ?? (/^take/.test(name) ? "own" : "packets") };
-}
-
-function classified() {
-  const items = [];
-  const nameOf = (method) => method.signature.replace(/\(.*/, "").replace(/^(static |async )+/, "");
-  const add = (layer, section, method, kind, source) => {
-    const flat = nameOf(method);
-    const where = layer === "actions" ? { group: "actions", as: flat } : Groups.classify(flat) ?? { group: "read", as: flat };
-    items.push({ layer, section, ...method, kind, source, group: where.group, as: where.as });
-  };
-  for (const section of methodsOf(LAYERS[0])) for (const method of section.methods) add("actions", section.title, method, "routine");
-  for (const section of methodsOf(LAYERS[1])) {
-    for (const method of section.methods) {
-      const { kind, source } = sdkKind(nameOf(method));
-      add("sdk", section.title, method, kind, source);
-    }
-  }
-  const admin = [];
-  for (const section of methodsOf(LAYERS[2])) {
-    for (const method of section.methods) {
-      const name = nameOf(method);
-      if (!CLIENT_READS.includes(name)) { admin.push({ section: section.title, ...method }); continue; }
-      const source = sourceOf(name);
-      add("sdk", section.title, method, source === "rule" ? "rule" : "read", source === "rule" ? null : source);
-    }
-  }
-  // Two flat names can share one grouped name (sendSay and say are both sdk.write.say): list it once.
-  const seen = new Set();
-  const unique = items.filter((item) => {
-    const key = `${item.group}.${item.as}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-  return { items: unique, admin };
-}
-
-/** `async walkTo(...)` shown as `async sdk.actions.walkTo(...)`: the group and the name inside it. */
-const shown = (item) => item.signature.replace(/^((?:static |async )*)\w+/, `$1sdk.${item.group}.${item.as}`);
-
-const GROUPS = [
-  ["read", "sdk.read.*: reads", "Raw reads: what the server sent the client (packets), what the cache and map say (static), or the script's own notes. Each carries its source. Calls no write."],
-  ["queries", "sdk.queries.*: queries", "Derived reads: what a player works out from reads and the game's rules (can I attack, what is the best tool, a route). Calls only reads and other queries."],
-  ["write", "sdk.write.*: writes", "Raw writes: one message a client sends. The return value means sent, not done."],
-  ["actions", "sdk.actions.*: actions", "Derived writes: writes and waits composed, using queries and reads. They return what happened, checked in the game."],
-];
-
-/** The plan machinery's public functions (plugins/player-sdk/plan/Plan.PlayerSdk.js exports), with the comment above each. */
-function planMethods() {
-  const file = path.join(SDK, "plan", "Plan.PlayerSdk.js");
-  const lines = fs.readFileSync(file, "utf8").split("\n");
-  const exported = new Set();
-  const block = lines.slice(lines.findIndex((line) => line.startsWith("module.exports")));
-  for (const line of block) for (const name of line.replace(/[A-Z_]+:[^,]*,?/g, "").match(/\b[a-z]\w*\b(?=[,:\s}]|$)/g) ?? []) exported.add(name);
-  const out = [];
-  lines.forEach((line, index) => {
-    const match = /^(async )?function (\w+)\(([^)]*)\) \{$/.exec(line);
-    if (!match) return;
-    // sdk.plan.brain.<name>: the functions named brain<Name> are the `brain` facade's methods.
-    const facade = exported.has("brain") && /^brain[A-Z]/.exec(match[2]);
-    if (!facade && !exported.has(match[2])) return;
-    const name = facade ? `brain.${match[2][5].toLowerCase()}${match[2].slice(6)}` : match[2];
-    out.push({ signature: `${match[1] ?? ""}${name}(${match[3].trim()})`, description: commentAbove(lines, index) || "Plan machinery: see docs/agents/bot-deployment.md." });
-  });
-  return out;
-}
-
-/** sdk.llm's methods, from the signature lines at the top of ScriptLlm.PlayerSdk.js. */
-function llmMethods() {
-  const text = fs.readFileSync(path.join(SDK, "ScriptLlm.PlayerSdk.js"), "utf8");
-  return [...text.matchAll(/^\/\/ {3}sdk\.llm\.(\w+)\(([^)]*)\)\s+-> (.+)$/gm)].map((match) => ({
-    name: match[1], signature: `${match[1]}(${match[2].trim()})`, description: `Answers \`${match[3].trim()}\`.`,
-  }));
-}
 
 function render() {
   const out = [
@@ -228,116 +84,41 @@ function render() {
     "> Generated from the source by `node scripts/player-sdk-api.cjs`. Do not edit by hand;",
     "> `--check` (run by tests/player-sdk-api.test.cjs) fails when it is out of date.",
     "> **`sdk` is only what a client can see and control; anything a player could not know or do is the plan's (`sdk.plan`).**",
-    "> How the SDK works, and what each group is for: [docs/player-sdk.md](../../docs/player-sdk.md).",
-    "> How to extend each namespace, and why every method records a reason (the **Why here** column; a method without one fails the build): [How to extend each namespace](../../docs/player-sdk.md#how-to-extend-each-namespace).",
-    "> What each namespace may and must never do, the decision table and what is still read from the server: [the hard rules](../../docs/player-sdk.md#the-namespaces-what-is-and-is-not-allowed).",
+    "> How the SDK works, and what each layer is for: [docs/player-sdk.md](../../docs/player-sdk.md).",
     "",
-    "## Who may call what",
-    "",
-    "<a id=\"access\"></a>",
-    "",
-    "| Namespace | Saved bot script | Saved plan | `define_script` draft | `execute_code` / `bot_plan` run (agent MCP) |",
-    "|---|---|---|---|---|",
-    ...ACCESS.map((row) => `| \`${row[0].split(", ").map((n) => `sdk.${n}`).join("`, `")}\` | ${row.slice(1).join(" | ")} |`),
-    "",
-    "A `define_script` draft runs through the script runtime, which hides `sdk.admin` and `sdk.plan`: drafts follow the saved-file rules, and `execute_code` is the route for prototyping with admin. Each method below carries a **Who** label derived from its group: `script + draft + MCP` (the four client groups) or `MCP only` (admin, plan).",
-    "",
-    "Every method lives in one of four groups on `sdk`:",
-    "",
-    "| | Reads (what is) | Writes (what is done) |",
-    "|---|---|---|",
-    "| **Raw** (what the client has or does) | **`sdk.read.*`**: the packets the server sent, the cache and map, the script's own notes | **`sdk.write.*`**: one client message each |",
-    "| **Derived** (composed) | **`sdk.queries.*`**: reads plus the game's rules | **`sdk.actions.*`**: writes and waits composed |",
-    "",
-    "Dependencies point one way: actions use queries, reads and writes; queries use only reads; a write sends exactly one client message.",
-    "A read's **source** is where its data comes from: `packets` (what the server sent this client), `static` (cache, map, wiki",
-    "knowledge) or `own` (the script's own notes and client). There is no `server` source. `async` methods must be awaited.",
+    "- `actions.*` are whole actions. They return `{ success, message, reason? }` with what happened,",
+    "  checked in the game (the item is in the inventory, the door is open).",
+    "- `sdk.send*` are single client clicks. They go through the same handlers as a player's",
+    "  input, at the start of the player's next turn (or at once, for an immediate SDK); their",
+    "  return value means sent, not done. Read the state, or wait, to see the effect.",
+    "- `async` methods must be awaited.",
     "",
   ];
-  const { items, admin } = classified();
-  for (const [group, title, blurb] of GROUPS) {
-    const of = items.filter((item) => item.group === group);
-    out.push(`## ${title}`, "", BANNERS.client, "", blurb, "");
-    if (group === "read") {
-      for (const source of ["packets", "static", "own"]) {
-        const rows = of.filter((item) => item.source === source);
-        if (!rows.length) continue;
-        out.push(`### Source: ${source}`, "", "| Signature | Who | Why here | Description |", "|---|---|---|---|");
-        for (const item of rows) out.push(`| \`${cell(shown(item))}\` | ${WHO[group]} | ${why(`${item.group}.${item.as}`)} | ${cell(item.description)} |`);
-        out.push("");
-      }
-      continue;
-    }
-    // The actions keep their own sections (getting about, banks...); the other groups' sections are mixed, so one table.
-    const sectionOf = (item) => (item.layer === "sdk" ? "Waits and composed clicks (the SDK's own)" : item.section);
-    const titles = group === "actions" ? [...new Set(of.map(sectionOf))] : [null];
-    for (const sectionTitle of titles) {
-      out.push(`### sdk.${group}.*${sectionTitle ? ` ${sectionTitle}` : ""}`, "", "| Signature | Who | Why here | Description |", "|---|---|---|---|");
-      for (const item of of.filter((each) => sectionTitle === null || sectionOf(each) === sectionTitle)) {
-        out.push(`| \`${cell(shown(item))}\` | ${WHO[group]} | ${why(`${item.group}.${item.as}`)} | ${cell(item.description)} |`);
-      }
+  for (const layer of LAYERS) {
+    out.push(`## ${layer.title}`, "");
+    if (layer.intro) out.push(...layer.intro, "");
+    for (const section of methodsOf(layer)) {
+      out.push(`### ${section.title}`, "", "| Signature | Description |", "|---|---|");
+      for (const method of section.methods) out.push(`| \`${cell(method.signature)}\` | ${cell(method.description)} |`);
       out.push("");
     }
   }
-  const unclassified = items.filter((item) => !item.kind || !item.group);
-  out.push("## Unclassified", "", unclassified.length ? unclassified.map((item) => `- \`${item.signature}\``).join("\n") : "_Nothing: every method fits a group._", "");
-  const layer = LAYERS[2];
-  out.push("## sdk.admin: server facts and actions (agent MCP only; a script never has it)", "", BANNERS.admin, "", ...(layer.intro ?? []), "");
-  out.push("Each entry says what a script does instead. The client reads below also exist on `sdk.admin` with the **server's** answer for any player (`sdk.admin.hitpoints(other)` is exact; `sdk.read.hitpoints(other)` is what the client shows): " +
-    `${CLIENT_READS.map((name) => `\`${name}\``).join(", ")}.`, "");
-  for (const sectionTitle of [...new Set(admin.map((item) => item.section))]) {
-    out.push(`### ${sectionTitle}`, "", "| Signature | Who | Why here | Description | In a script, use instead |", "|---|---|---|---|---|");
-    for (const item of admin.filter((each) => each.section === sectionTitle)) {
-      const name = item.signature.replace(/\(.*/, "").replace(/^(static |async )+/, "");
-      out.push(`| \`${cell(item.signature)}\` | ${WHO.admin} | ${why(`admin.${name}`)} | ${cell(item.description)} | ${cell(INSTEAD[name] ?? INSTEAD_DEFAULT)} |`);
-    }
-    out.push("");
-  }
-  out.push("## sdk.plan: plan machinery (never in a script)", "", BANNERS.plan, "",
-    "Who runs what, where and when: deploying, arming, triggers, the waiting-player prompt, setting players up. Plans are JSON in `plugins/bots/plans`; this machinery (`plugins/player-sdk/plan/`) carries them out, and the agent MCP drives it through the `bot_plan` tool, and its `execute_code` calls it as `sdk.plan.<function>` to prototype orchestration (a new trigger, say). Extending it: [docs/agents/bot-deployment.md](../../docs/agents/bot-deployment.md#extending-sdkplan-adding-a-trigger-or-an-orchestration-function). Full guide: [docs/agents/bot-deployment.md](../../docs/agents/bot-deployment.md).", "",
-    "| Function | Who | Why here | Description |", "|---|---|---|---|");
-  for (const item of planMethods()) out.push(`| \`${cell(item.signature)}\` | ${WHO.plan} | ${why(`plan.${item.signature.replace(/\(.*/, "").replace(/^async /, "")}`)} | ${cell(item.description)} |`);
-  out.push("");
-  out.push("## sdk.llm: a model for a saved script (the plan grants it)", "", BANNERS.llm, "",
-    "Statuses: `ok`, `refused`, `rejected`, `max_steps`, `rate_limited`, `over_budget`, `timeout`, `error`. The model's tools are `<group>_<method>` of `read`, `queries`, `write` and `actions` (described in `llm-tools.json`); the plan's policy picks them, a script can only narrow them. Guide: [docs/agents/bot-deployment.md](../../docs/agents/bot-deployment.md#giving-a-bot-an-llm-brain-sdkllm-and-sdkplanbrain).", "",
-    "| Signature | Who | Why here | Description |", "|---|---|---|---|");
-  for (const item of llmMethods()) out.push(`| \`sdk.llm.${cell(item.signature)}\` | ${WHO.llm} | ${why(`llm.${item.name}`)} | ${cell(item.description)} |`);
-  out.push("");
   return out.join("\n");
 }
 
-/**
- * llm-tools.json: what a model is told about each tool sdk.llm may give it (LlmTools.PlayerSdk.js): `<group>_<method>` ->
- * { signature, description, section }. The section (the actions' own: "Getting about", "Banks and shops"...) picks the default set.
- */
-function renderTools() {
-  const tools = {};
-  const sectionOf = (item) => (item.group !== "actions" ? item.group : item.layer === "sdk" ? "Waits and composed clicks (the SDK's own)" : item.section);
-  for (const item of classified().items) {
-    if (!["read", "queries", "write", "actions"].includes(item.group)) continue;
-    tools[`${item.group}_${item.as}`] = { signature: shown(item).replace(/^(static |async )+/, ""), description: item.description, section: sectionOf(item) };
-  }
-  const sorted = Object.fromEntries(Object.keys(tools).sort().map((name) => [name, tools[name]]));
-  return `${JSON.stringify(sorted, null, 2)}\n`;
-}
-
 if (require.main === module) {
-  const files = [[OUT, render()], [TOOLS_OUT, renderTools()]];
+  const text = render();
   if (process.argv.includes("--check")) {
-    for (const [file, text] of files) {
-      const current = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
-      if (current !== text) {
-        console.error(`${path.relative(process.cwd(), file)} is out of date: run node scripts/player-sdk-api.cjs`);
-        process.exit(1);
-      }
+    const current = fs.existsSync(OUT) ? fs.readFileSync(OUT, "utf8") : "";
+    if (current !== text) {
+      console.error(`${path.relative(process.cwd(), OUT)} is out of date: run node scripts/player-sdk-api.cjs`);
+      process.exit(1);
     }
-    console.log("API.md and llm-tools.json are up to date");
+    console.log("API.md is up to date");
   } else {
-    for (const [file, text] of files) {
-      fs.writeFileSync(file, text);
-      console.log(`Wrote ${path.relative(process.cwd(), file)}`);
-    }
+    fs.writeFileSync(OUT, text);
+    console.log(`Wrote ${path.relative(process.cwd(), OUT)}`);
   }
 }
 
-module.exports = { REASONS, WHO, BANNERS, ACCESS, planMethods, llmMethods, render, renderTools, methodsOf, classified, LAYERS, OUT, TOOLS_OUT };
+module.exports = { render, methodsOf, LAYERS, OUT };

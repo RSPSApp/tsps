@@ -23,8 +23,8 @@ const {
   setSailClothOps,
   isHelm,
   boatAnim,
-  modelType,
-  suppliedBoatAboard,
+  boatType,
+  suppliedBoatProfile,
 } = require("./SailingContent.Sailing");
 const { windFor, canTrim, trimSails, isTrimmed, helmOperator } = require("./Trim.Helm");
 const { Task } = require("../../../src/main/typescript/elvarg/game/task/Task");
@@ -58,7 +58,6 @@ const SOUND_SPEED_RAISE = 10836;
 const SOUND_SPEED_LOWER = 10834;
 const SOUND_SAILS_UNSET_HALF = 10835;
 const SOUND_SAILS_UNSET_FULL = 10833;
-const NOBODY_NAVIGATING = "You or a crewmate must be navigating at the helm to adjust the sails.";
 /** All Settings 461 "Stop the boat when leaving the helm": ticked while 0. */
 const VARBIT_STOP_WHEN_LEAVING_HELM_DISABLED = 18135;
 /** All Settings 462 `sailing_start_boat_when_setting_heading`: First time only, Always, Never. */
@@ -258,11 +257,6 @@ function takeSuppliedHelm(event) {
   event.accepted = takeHelm(player, boat, { boat });
 }
 
-/** The boat whose helm and sails the player can use: their own, or the supplied ship they're aboard. */
-function boatUsedBy(player) {
-  return Sailing.instanceAboard(player) ?? suppliedBoatAboard(player);
-}
-
 function suppliedHelmAboard(player) {
   if (!player?.isRegistered() || player.getHitpoints() <= 0 || player.isDying) return undefined;
   const control = suppliedHelms.get(player);
@@ -313,7 +307,8 @@ function stopNavigating(player, boat) {
   boat.moveMode = BoatMoveMode.Stopped;
   boat.heading = boat.angle;
   walkByClicks(player, boat);
-  const inactive = boatAnim(boat, "helm")?.inactive;
+  const inactive = boatAnim(boat, "helm")?.inactive
+    ?? (suppliedBoatProfile(boat) ? Animation.DEFAULT_RESET_ANIMATION.getId() : undefined);
   if (inactive !== undefined) animateDeckLocs(player, boat, isHelm, inactive);
   setSailClothOps(player, boat, false);
   animateSails(player, boat, sailState(moveMode), "down");
@@ -357,14 +352,15 @@ function crewTakesHelm(player, boat, npc) {
 function routeToHelm(event) {
   const option = event.definition?.getInteractions()?.[event.clickType - 1];
   if (event.definition?.getName() !== "Helm" || option !== "Navigate") return;
-  const boat = boatUsedBy(event.player);
+  const boat = Sailing.instanceAboard(event.player);
   if (!boat) return;
-  const stand = modelType(boat)?.helmStand;
+  const type = boatType(BoatManager.getSpec(boat)?.type);
+  const stand = type?.helmStand;
   if (!stand) return;
   const helm = event.object.getLocation();
   const x = helm.getX() + stand.x;
   const y = helm.getY() + stand.y;
-  const walkable = BoatManager.getSpec(boat).walkableDeck.some((tile) => boat.deckBaseX + tile.x === x && boat.deckBaseY + tile.y === y);
+  const walkable = type.walkableDeck.some((tile) => boat.deckBaseX + tile.x === x && boat.deckBaseY + tile.y === y);
   if (!walkable) return;
   event.destination = { x, y, z: helm.getZ() };
 }
@@ -377,14 +373,14 @@ function routeToHelm(event) {
 function routeToSails(event) {
   const option = event.definition?.getInteractions()?.[event.clickType - 1];
   if (event.definition?.getName() !== "Sails" || !["Trim", "Set", "Un-set"].includes(option)) return;
-  const boat = boatUsedBy(event.player);
+  const boat = Sailing.instanceAboard(event.player);
   if (!boat) return;
   const sails = event.object.getLocation();
   if (boat.helmPlayerId === event.player.getIndex()) {
     event.destination = { ...event.sourceLocation };
     return;
   }
-  const walkable = (BoatManager.getSpec(boat)?.walkableDeck ?? [])
+  const walkable = (boatType(BoatManager.getSpec(boat)?.type)?.walkableDeck ?? [])
     .map((tile) => ({ x: boat.deckBaseX + tile.x, y: boat.deckBaseY + tile.y }));
   const from = event.sourceLocation;
   const beside = walkable
@@ -406,7 +402,7 @@ function routeOnDeck(event) {
  */
 function leaveHelmForOtherLoc(event) {
   const { player } = event;
-  const boat = boatUsedBy(player);
+  const boat = Sailing.instanceAboard(player);
   if (!boat || boat.helmPlayerId !== player.getIndex()) return;
   const name = event.definition?.getName();
   if (name === "Helm" || name === "Sails") return;
@@ -457,7 +453,7 @@ function toggleHelm({ player, object }) {
         constructor() { super(1, player, false); }
         execute() {
           this.stop();
-          if (boatUsedBy(player) === boat && boat.helmPlayerId !== player.getIndex()) player.setPositionToFace(wheel);
+          if (Sailing.instanceAboard(player) === boat && boat.helmPlayerId !== player.getIndex()) player.setPositionToFace(wheel);
         }
       })());
     }
@@ -535,12 +531,12 @@ function clickSailButton(event) {
  */
 function adjustSails(mode) {
   return ({ player }) => {
-    const boat = boatUsedBy(player);
+    const boat = Sailing.instanceAboard(player) ?? suppliedHelmAboard(player);
     if (!boat) return;
     keepFacingBow(player, boat);
     const helmsman = boat.helmPlayerId === player.getIndex() ? player : helmOperator(boat)?.player;
-    if (!helmsman || boatUsedBy(helmsman) !== boat) {
-      player.sendMessage(NOBODY_NAVIGATING);
+    if (!helmsman || (Sailing.instanceAboard(helmsman) ?? suppliedHelmAboard(helmsman)) !== boat) {
+      player.sendMessage("You or a crewmate must be navigating at the helm to adjust the sails.");
       return;
     }
     const moveMode = getVarbit(helmsman, VARBIT.SIDEPANEL_BOAT_MOVE_MODE);
@@ -560,13 +556,13 @@ function keepFacingBow(player, boat) {
 
 /** The sail cloth's Trim: catches a gust for whoever is at the helm (Trim.Helm.js). */
 function trim({ player }) {
-  const boat = boatUsedBy(player);
+  const boat = Sailing.instanceAboard(player);
   if (!boat) return;
   if (!canUseHands(player)) return;
   keepFacingBow(player, boat);
   const operator = helmOperator(boat);
-  if (!operator || boatUsedBy(operator.player) !== boat) {
-    player.sendMessage(NOBODY_NAVIGATING);
+  if (!operator || Sailing.instanceAboard(operator.player) !== boat) {
+    player.sendMessage("You or a crewmate must be navigating at the helm to adjust the sails.");
     return;
   }
   // The helm's trim animation plays on whoever holds it, a crewmate too.

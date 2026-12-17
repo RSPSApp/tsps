@@ -193,7 +193,7 @@ for (const model of models) {
             const corners = [model.indices1[face.index], model.indices2[face.index], model.indices3[face.index]];
             corners.forEach((v, k) => {
                 const j = i * 3 + k;
-                assert.equal(sceneBuf.indices.get(j), j, `index ${j} is its own corner`);
+                assert.equal(sceneBuf.indices[j], j, `index ${j} is its own corner`);
                 const w = j * 5;
                 assert.equal(((words[w] >>> 17) & 0x7fff) - 0x4000, model.verticesX[v], `x of corner ${j}`);
                 assert.equal(-((words[w + 1] & 0x7fff) - 0x4000), model.verticesY[v], `y of corner ${j}`);

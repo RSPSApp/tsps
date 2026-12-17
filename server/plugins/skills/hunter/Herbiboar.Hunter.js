@@ -23,11 +23,6 @@ const WAKE_ANIMATION = 7689;
 const HARVEST_SOUND = 1641;
 // Saved by Hunter.plugin.js's persistAttribute("hunter.herbiboars").
 const COUNT_ATTRIBUTE = "hunter.herbiboars";
-// The trail starts' "Toggle warning": live keeps it in varbit 13031
-// (fossil_herbiboar_already_caught_ignore_warning), 0 = warn, the default (Update:Deadman Reborn: Beta and Feedback).
-const IGNORE_WARNING_ATTRIBUTE = "hunter:herbiboar-ignore-warning";
-// Ours: the confirmation's wording is not recorded; the update only says one appears.
-const NEW_TRAIL_CONFIRMATION = "Start a new trail? Your caught herbiboar will escape.";
 const near = (point, location, range = 0) => location.getZ() === 0 && Math.max(Math.abs(point[0] - location.getX()), Math.abs(point[1] - location.getY())) <= range;
 
 function clear({ player }) {
@@ -54,53 +49,16 @@ function next(player, hunt) {
   player.getPacketSender().sendVarbit(varbit, direction + 2);
 }
 
-const onFossilIsland = (loc) => loc.getX() >= 3650 && loc.getX() <= 3770 && loc.getY() >= 3780 && loc.getY() <= 3905 && loc.getZ() === 0;
-
-/** The trail start an object is (its index in data.starts), or -1. */
-function startAt(object) {
-  const loc = object.getLocation();
-  return onFossilIsland(loc) ? data.starts.findIndex(point => near(point, loc)) : -1;
-}
-
 function inspect({ player, object }) {
   const loc = object.getLocation();
-  if (!onFossilIsland(loc)) return false;
+  if (loc.getX() < 3650 || loc.getX() > 3770 || loc.getY() < 3780 || loc.getY() > 3905 || loc.getZ() !== 0) return false;
   const start = data.starts.findIndex(point => near(point, loc));
   const hunt = hunts.get(player);
   if (start < 0 && !hunt) return false;
   if (!C.nearby(player, object)) return true;
-  const newTrail = start >= 0 && (!hunt || hunt.end || !hunt.next || !near(hunt.next.slice(1), loc));
-  if (newTrail && (!C.requireLevel(player, 80) || !C.questComplete(player, "bone_voyage"))) return true;
-  const track = () => C.begin(player, SEARCH_TICKS, SEARCH_ANIMATION, () => search(player, object, start));
-  // A new trail loses a herbiboar that is caught but not yet harvested; the warning asks first.
-  if (newTrail && hunt?.npc && player.getAttribute(IGNORE_WARNING_ATTRIBUTE) !== true) {
-    H.api.sendMultiChatboxPrompt(player, NEW_TRAIL_CONFIRMATION,
-      "Yes", () => { player.getPacketSender().sendInterfaceRemoval(); if (hunts.get(player) === hunt) track(); },
-      "No", () => player.getPacketSender().sendInterfaceRemoval());
-    return true;
-  }
-  track();
-  return true;
-}
-
-/** A trail start's "Check count" (Transcript:Rock (herbiboar)): the herbiboar's item box with the harvest count. */
-function checkCount({ player, object }) {
-  if (startAt(object) < 0) return false;
-  const count = Number(player.getAttribute(COUNT_ATTRIBUTE) ?? 0);
-  const { DialogueChainBuilder, ItemStatementDialogue } = H.core;
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-    .add(new ItemStatementDialogue(0, H.core.ItemIdentifiers.HERBIBOAR, `You have harvested ${count} Herbiboars.`)));
-  return true;
-}
-
-/** A trail start's "Toggle warning" (Transcript:Rock (herbiboar)). */
-function toggleWarning({ player, object }) {
-  if (startAt(object) < 0) return false;
-  const ignore = player.getAttribute(IGNORE_WARNING_ATTRIBUTE) !== true;
-  player.setAttribute(IGNORE_WARNING_ATTRIBUTE, ignore);
-  player.sendMessage(ignore
-    ? "You will no longer be warned if you try to track a second herbiboar before harvesting a caught one."
-    : "You will now be warned if you try to track a second herbiboar before harvesting a caught one.");
+  if (start >= 0 && (!hunt || hunt.end || !hunt.next || !near(hunt.next.slice(1), loc))
+    && (!C.requireLevel(player, 80) || !C.questComplete(player, "bone_voyage"))) return true;
+  C.begin(player, SEARCH_TICKS, SEARCH_ANIMATION, () => search(player, object, start));
   return true;
 }
 
@@ -211,4 +169,4 @@ function process() {
     }
   }
 }
-module.exports = { inspect, checkCount, toggleWarning, attack, harvest, clear, process, experience, herb, data, trailFind, IGNORE_WARNING_ATTRIBUTE };
+module.exports = { inspect, attack, harvest, clear, process, experience, herb, data, trailFind };

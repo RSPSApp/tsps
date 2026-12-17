@@ -36,8 +36,7 @@ const objectsAt = () => {
 const trapdoorId = () => objectsAt().map((o) => o.getId()).find((id) => id === core.ObjectIdentifiers.TRAPDOOR_4 || id === core.ObjectIdentifiers.TRAPDOOR_6);
 
 function setup() {
-  const session = new PlayerSession({ kind: 'test', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} });
-  const p = new Player(session); session.setPlayer(p); // bound as a login binds it, so its frames reach the SDK's scene
+  const p = new Player(new PlayerSession({ kind: 'test', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} }));
   p.setUsername(`openfirst${nextIndex}`).setIndex(nextIndex++); p.setRegistered(true); p.setLocation(new core.Location(3096, 3468, 0));
   const sent = []; let handler;
   const ctx = createContext(core, { registerTool() {} });

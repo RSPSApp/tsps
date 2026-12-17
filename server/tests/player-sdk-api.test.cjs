@@ -10,7 +10,7 @@ const fs = require("node:fs");
 require("../dist/Server").Server.installProductionPathResolver();
 const { PlayerActions } = require("../plugins/player-sdk/PlayerActions.PlayerSdk");
 const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
-const { render, renderTools, OUT, TOOLS_OUT } = require("../scripts/player-sdk-api.cjs");
+const { render, OUT } = require("../scripts/player-sdk-api.cjs");
 
 const RS_SDK_BOT = [
   "openGE", "searchGE", "placeGEOffer", "cancelGEOffer", "collectGEOffer", "collectGE", "skipTutorial",
@@ -61,7 +61,6 @@ const has = (Class, name) => typeof Class.prototype[name] === "function";
 
 test("plugins/player-sdk/API.md is current (node scripts/player-sdk-api.cjs)", () => {
   assert.equal(fs.readFileSync(OUT, "utf8"), render(), "API.md is out of date: run node scripts/player-sdk-api.cjs");
-  assert.equal(fs.readFileSync(TOOLS_OUT, "utf8"), renderTools(), "llm-tools.json is out of date: run node scripts/player-sdk-api.cjs");
 });
 
 test("every rs-sdk bot method is here", () => {
@@ -75,23 +74,4 @@ test("every rs-sdk sdk method is here, but for the ones that have no meaning in-
 
 test("every public method is described in API.md", () => {
   assert.equal(render().includes("_No description._"), false, "a method has no comment above it");
-});
-
-test("every sdk method fits the framework: a read (with its source), a rule, a click or a routine", () => {
-  const { classified } = require("../scripts/player-sdk-api.cjs");
-  const { CLIENT_READS } = require("../plugins/player-sdk/Reads.PlayerSdk");
-  const { items, admin } = classified();
-  assert.deepEqual(items.filter((item) => !["read", "rule", "click", "routine"].includes(item.kind)), [], "Unclassified methods");
-  for (const item of items.filter((each) => each.kind === "read")) assert.ok(item.source, `${item.signature} is a read without a source`);
-  const listedGrouped = new Set(items.map((item) => `${item.group}.${item.as}`));
-  const Groups = require("../plugins/player-sdk/Groups.PlayerSdk");
-  const flat = Groups.flatNames(PlayerSDK, PlayerActions);
-  // A flat name is listed when its grouped name is (sendSay and say are both sdk.write.say).
-  const listed = new Set([...flat].filter(([, grouped]) => listedGrouped.has(grouped)).map(([name]) => name));
-  for (const item of items) listed.add(item.signature.replace(/\(.*/, "").replace(/^(static |async )+/, ""));
-  assert.deepEqual(CLIENT_READS.filter((name) => !listed.has(name)), [], "a client read is missing from the reference");
-  assert.deepEqual(admin.filter((item) => CLIENT_READS.includes(item.signature.replace(/\(.*/, ""))), [], "a client read listed as admin");
-  const sdkMethods = Object.getOwnPropertyNames(PlayerSDK.prototype).filter((name) => name !== "constructor" && !name.startsWith("#"));
-  const publicSdk = sdkMethods.filter((name) => typeof Object.getOwnPropertyDescriptor(PlayerSDK.prototype, name)?.value === "function");
-  assert.deepEqual(publicSdk.filter((name) => !listed.has(name)), [], "a PlayerSDK method is not in the reference");
 });

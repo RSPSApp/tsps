@@ -284,15 +284,11 @@ module.exports = function registerForgettableTaleQuest(api) {
   const LIBRARY_ATTRIBUTE = "quest.forgettable_tale.library";
   const PUZZLE_ATTRIBUTE = "quest.forgettable_tale.puzzle";
   const REQUEST_ATTRIBUTE = "quest.forgettable_tale.item-request";
-  const REQUEST_TIME_ATTRIBUTE = "quest.forgettable_tale.item-request-at";
   const STOUT_ATTRIBUTE = "quest.forgettable_tale.had-stout";
   const CONDUCTOR_ATTRIBUTE = "quest.forgettable_tale.conductor";
 
   const HOP_GROWTH_MS = 15 * 60 * 1000; // wiki: 15-20 minutes
   const BREW_TIME_MS = 15 * 60 * 1000; // wiki: 15-20 minutes
-
-  // Wiki (Forgettable Tale..., revid 15413443): "wait a few minutes and talk to him again for a different request".
-  const REQUEST_TIME_MS = 5 * 60 * 1000; // ours: the Wiki gives no number
 
   const PATCH_TILES = [];
   for (let x = 2853; x <= 2856; x++) {
@@ -491,32 +487,12 @@ module.exports = function registerForgettableTaleQuest(api) {
     return value > 0 ? value : null;
   }
 
-  function drawRequestedItem(player) {
-    const current = requestedItemId(player);
-    const items = REQUEST_ITEMS.filter((itemId) => itemId !== current);
-    player.setAttribute(REQUEST_ATTRIBUTE, items[Math.floor(Math.random() * items.length)]);
-    player.setAttribute(REQUEST_TIME_ATTRIBUTE, Date.now());
-    player.getPacketSender().sendVarbit(VARBIT_SEED2_TOLD, 1); // forget_seed2_told
-  }
-
   function ensureRequestedItem(player) {
-    if (requestedItemId(player) === null) drawRequestedItem(player);
-    return requestedItemId(player);
-  }
-
-  /** Whether the player carries the item, as a banknote too. */
-  function carries(player, itemId) {
-    const noteId = ItemDefinition.forId(itemId).getNoteId();
-    return held(player, itemId) || (noteId > 0 && held(player, noteId));
-  }
-
-  /**
-   * Draws another item once the request is old enough. Ours: a player who carries the item keeps the request, or he would
-   * refuse what he asked for. One in the bank does not count. A request saved without its time counts as old.
-   */
-  function renewRequestedItem(player) {
-    const itemId = ensureRequestedItem(player);
-    if (!carries(player, itemId) && Date.now() - timeAttribute(player, REQUEST_TIME_ATTRIBUTE) >= REQUEST_TIME_MS) drawRequestedItem(player);
+    if (requestedItemId(player) === null) {
+      const pick = REQUEST_ITEMS[Math.floor(Math.random() * REQUEST_ITEMS.length)];
+      player.setAttribute(REQUEST_ATTRIBUTE, pick | 0);
+      player.getPacketSender().sendVarbit(VARBIT_SEED2_TOLD, 1); // forget_seed2_told
+    }
     return requestedItemId(player);
   }
 
@@ -622,7 +598,6 @@ module.exports = function registerForgettableTaleQuest(api) {
       if (value > 0) player.setAttribute(key, Math.max(1, value - ms));
     };
     shift(PLANT_TIME_ATTRIBUTE);
-    shift(REQUEST_TIME_ATTRIBUTE);
     settleGrowth(player);
   }
 
@@ -887,9 +862,8 @@ module.exports = function registerForgettableTaleQuest(api) {
 
     // Only the quest's own request: the rowdy dwarf's Keldagrim tasks fill their own [item] (Tasks.Keldagrim.js).
     if (raw.includes("[item]") && event.playing?.page === PAGE) {
-      // Mid-sentence, as the transcript writes it ("Get me... [item]."). The line comes once per talk and before his
-      // question for the item, so the request only changes here.
-      event.text = raw.replace(/\[item\]/g, itemName(renewRequestedItem(player)).toLowerCase());
+      // Mid-sentence, as the transcript writes it ("Get me... [item].").
+      event.text = raw.replace(/\[item\]/g, itemName(ensureRequestedItem(player)).toLowerCase());
     } else if (raw.includes("[company name]")) {
       event.text = raw.replace(/\[company name\]/g, companyName(player));
     }
@@ -1688,7 +1662,6 @@ module.exports = function registerForgettableTaleQuest(api) {
   api.persistAttribute(LIBRARY_ATTRIBUTE);
   api.persistAttribute(PUZZLE_ATTRIBUTE);
   api.persistAttribute(REQUEST_ATTRIBUTE);
-  api.persistAttribute(REQUEST_TIME_ATTRIBUTE);
   api.persistAttribute(STOUT_ATTRIBUTE);
   api.persistAttribute(CONDUCTOR_ATTRIBUTE);
 

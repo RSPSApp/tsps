@@ -55,7 +55,7 @@ test("the render-only caps preserve hidden faces, corner heights, and linked bri
         assert.equal(gap.elements, (4 + hidden.length) * 3);
         assert.equal(buffer.drawCommands.includes(gap), !farOnly);
         assert.equal(structuredClone(buffer.createDrawRange(gap)).hdTerrainGap, true);
-        const packed = buffer.indices.toArray().slice(gap.offset / 4, gap.offset / 4 + gap.elements).map(index => {
+        const packed = buffer.indices.slice(gap.offset / 4, gap.offset / 4 + gap.elements).map(index => {
             const offset = index * buffer.vertexBuf.stride, view = buffer.vertexBuf.view;
             return [(view.getUint32(offset, true) >>> 17) - 16384,
                 16384 - (view.getUint32(offset + 4, true) & 32767),
@@ -94,7 +94,7 @@ test("HD fills only the missing dry faces of a shaped water tile with the adjace
         for (const donor of donors) donor.underlayId = id;
         const buffer = new SceneBuffer({} as any, new Map([[1, 0]]), 32, false, true);
         finishBuild(buffer.addTerrainSteps(scene, 1, 3, 4, 1, farOnly));
-        const read = (command: import("../render/buffer/SceneBuffer").DrawCommand) => buffer.indices.toArray().slice(
+        const read = (command: import("../render/buffer/SceneBuffer").DrawCommand) => buffer.indices.slice(
             command.offset / 4, command.offset / 4 + command.elements).map(index => {
             const v = buffer.vertexBuf.view, at = index * buffer.vertexBuf.stride;
             return { x: (v.getUint32(at, true) >>> 17) - 16384,
@@ -135,7 +135,7 @@ test("shoreline repair preserves isolated water openings and excludes other floo
     const [gap] = buffer.drawCommands.filter(command => command.hdTerrainGap);
     assert.equal(gap.elements, 3, "Model-water openings stay clear, while the remaining donorless void keeps its original cap");
     for (let i = gap.offset / 4; i < gap.offset / 4 + gap.elements; i++) {
-        const at = buffer.indices.get(i) * buffer.vertexBuf.stride;
+        const at = buffer.indices[i] * buffer.vertexBuf.stride;
         assert.equal((buffer.vertexBuf.view.getUint32(at + 4, true) >>> 15) & 65535, 0);
         assert.equal(buffer.vertexBuf.view.getUint32(at + 12, true), 0);
     }
@@ -158,7 +158,7 @@ test("a partially painted shoreline face inherits its proven neighboring bank ed
     const [gap] = buffer.drawCommandsLod.filter(command => command.hdTerrainGap);
     assert.equal(gap.elements, 6);
     for (let i = gap.offset / 4; i < gap.offset / 4 + gap.elements; i++) {
-        const at = buffer.indices.get(i) * buffer.vertexBuf.stride;
+        const at = buffer.indices[i] * buffer.vertexBuf.stride;
         assert.equal((buffer.vertexBuf.view.getUint32(at + 4, true) >>> 15) & 65535, donor.tileModel!.underlayHslSw);
         assert.equal((buffer.vertexBuf.view.getUint32(at + 12, true) >>> 16) & 31, HdGroundMaterial.GRASS);
     }
@@ -187,7 +187,7 @@ test("a level opening enclosed by the same water surface inherits the water text
             const [gap] = buffer.drawCommandsLod.filter(command => command.hdTerrainGap);
             assert.equal(gap.elements, 3);
             for (let i = gap.offset / 4; i < gap.offset / 4 + gap.elements; i++) {
-                const at = buffer.indices.get(i) * buffer.vertexBuf.stride;
+                const at = buffer.indices[i] * buffer.vertexBuf.stride;
                 const word = buffer.vertexBuf.view.getUint32(at + 4, true);
                 const shouldFill = !occupied && neighborTexture !== 91;
                 assert.equal(word >>> 31, Number(shouldFill), "Only an unobstructed, geometrically matched water opening gets a water face");
@@ -216,7 +216,7 @@ test("compatible water can meet a single authored bank edge without covering dry
         const [gap] = buffer.drawCommandsLod.filter(command => command.hdTerrainGap);
         assert.equal(gap.elements, 6);
         for (let i = gap.offset / 4; i < gap.offset / 4 + gap.elements; i++) {
-            const at = buffer.indices.get(i) * buffer.vertexBuf.stride;
+            const at = buffer.indices[i] * buffer.vertexBuf.stride;
             assert.equal(buffer.vertexBuf.view.getUint32(at + 4, true) >>> 31, Number(!extraBank),
                 "The missing water can touch one bank edge, but must not cover a corner of dry land");
         }

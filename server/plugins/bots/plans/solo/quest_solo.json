@@ -1,0 +1,18 @@
+{
+  "id": "quest_solo",
+  "name": "Quest solo",
+  "description": "One bot on Quest: it runs on a new bot, on you or on another player.",
+  "category": "quests",
+  "requires": {
+    "scripts": [
+      "quest"
+    ]
+  },
+  "rows": [
+    {
+      "script": "quest",
+      "count": 1,
+      "params": {}
+    }
+  ]
+}

@@ -24,7 +24,6 @@ const Items = require("../plugins/minigames/barbarianassault/Items.BarbarianAssa
 const Match = require("../plugins/minigames/barbarianassault/Match.BarbarianAssault");
 const Shop = require("../plugins/minigames/barbarianassault/Shop.BarbarianAssault");
 const Points = require("../plugins/minigames/barbarianassault/Points.BarbarianAssault");
-const Gambles = require("../plugins/minigames/barbarianassault/Gambles.BarbarianAssault");
 const BarbarianAssault = require("../plugins/minigames/BarbarianAssault.plugin");
 
 const { Ammunition } = require("../dist/game/content/combat/ranged/RangedData");
@@ -234,10 +233,10 @@ test("shop purchases cannot leave a second balance for high gambles", () => {
   player.setAttribute("barbarian-assault:honour", 2000); // A pre-fix save's duplicated total.
   assert.equal(Points.roleCurrency.remove(player, 375), true);
   assert.deepEqual(data.ROLES.map((role) => Points.points(player, role)), [125, 125, 125, 125]);
-  assert.equal(Gambles.gamble(player, "high", undefined, () => 0).reason, "points");
+  assert.equal(Points.highGamble(player, () => 0).reason, "points");
   assert.equal(Points.roleCurrency.remove(player, 125), true);
   assert.equal(Points.honourOf(player), 0);
-  assert.equal(Gambles.gamble(player, "high", undefined, () => 0).allowed, false);
+  assert.equal(Points.highGamble(player, () => 0).allowed, false);
 });
 
 test("upgrading a role tells the league the level and the lowest of the four", (t) => {
@@ -265,7 +264,7 @@ test("role upgrades and gambles spend the same role balance", () => {
   Points.award(player, data.ROLE.ATTACKER, 700);
   assert.equal(Points.upgradeRole(player, data.ROLE.ATTACKER), true);
   assert.equal(Points.honourOf(player), 500);
-  assert.equal(Gambles.gamble(player, "high", undefined, () => 1).allowed, true);
+  assert.equal(Points.highGamble(player, () => 1).allowed, true);
   assert.equal(Points.points(player, data.ROLE.ATTACKER), 0);
   assert.equal(Points.upgradeRole(player, data.ROLE.ATTACKER), false);
 });
@@ -274,9 +273,9 @@ test("gambling debits only the chosen role and cannot spend it twice", () => {
   const player = createPlayer("gambler");
   Points.setQueenKilled(player, true);
   for (const role of data.ROLES) Points.award(player, role, 500);
-  assert.equal(Gambles.gamble(player, "high", data.ROLE.HEALER, () => 1).allowed, true);
+  assert.equal(Points.highGamble(player, () => 1, data.ROLE.HEALER).allowed, true);
   assert.deepEqual(data.ROLES.map((role) => Points.points(player, role)), [500, 500, 500, 0]);
-  assert.equal(Gambles.gamble(player, "high", data.ROLE.HEALER, () => 0).reason, "points");
+  assert.equal(Points.highGamble(player, () => 0, data.ROLE.HEALER).reason, "points");
   assert.equal(player.getAttribute("barbarian-assault:high-gambles"), 1);
   assert.equal(Points.roleCurrency.remove(player, 100), false);
 });
@@ -285,12 +284,33 @@ test("a high gamble cannot combine points from different roles or use a legacy-o
   const player = createPlayer("split-points");
   Points.setQueenKilled(player, true);
   player.setAttribute("barbarian-assault:honour", 2000);
-  assert.equal(Gambles.gamble(player, "high", undefined, () => 0).allowed, false);
+  assert.equal(Points.highGamble(player, () => 0).allowed, false);
   Points.award(player, data.ROLE.ATTACKER, 300);
   Points.award(player, data.ROLE.HEALER, 300);
-  assert.equal(Gambles.gamble(player, "high", undefined, () => 0).reason, "points");
+  assert.equal(Points.highGamble(player, () => 0).reason, "points");
   assert.equal(Points.honourOf(player), 600);
   assert.equal(player.getAttribute("barbarian-assault:high-gambles"), undefined);
+});
+
+test("the high-gamble prompt lets the player choose the paying role", () => {
+  const player = createPlayer("role-choice");
+  Points.setQueenKilled(player, true);
+  Points.award(player, data.ROLE.HEALER, 500);
+  const previous = api.sendMultiChatboxPrompt;
+  let choices;
+  api.sendMultiChatboxPrompt = (_player, _title, ...options) => { choices = options; };
+  try {
+    Points.highGamblePrompt(player);
+    assert.equal(Points.honourOf(player), 500, "opening the prompt spends nothing");
+    assert.equal(choices.length, data.ROLES.length * 2);
+    const healer = choices.indexOf("Healer (500)");
+    assert.ok(healer >= 0);
+    choices[healer + 1]();
+    assert.equal(Points.points(player, data.ROLE.HEALER), 0);
+    assert.equal(player.getAttribute("barbarian-assault:high-gambles"), 1);
+  } finally {
+    api.sendMultiChatboxPrompt = previous;
+  }
 });
 
 test("legacy honour events credit one capped role balance, not a second wallet", () => {
@@ -744,31 +764,6 @@ test("the wave's closing line names the boosted Honour Points", () => {
   } finally {
     Points.attach(api);
   }
-});
-
-test("the saved wave: the one being played, one more after a win, wave 1 after wave 10, unchanged by a loss", () => {
-  // Wiki (Gambles oldid 15338353, Honour points oldid 15300924): low and medium gambles need wave 3
-  // and 6 reached "without resetting or completing Wave 10"; completing wave 10 resets to wave 1.
-  for (const [wave, next] of [[1, 2], [2, 3], [5, 6], [9, 10], [10, 1]]) {
-    const { match, players: [player] } = createMatch([data.ROLE.HEALER]);
-    match.wave = wave;
-    match.scoreWave = () => new Map([[player, 0]]);
-    try {
-      match.completeWave(true);
-      assert.equal(Points.wave(player), next, `after winning wave ${wave}`);
-    } finally {
-      match.finish(false);
-    }
-  }
-  const { match, players: [player, partner] } = createMatch([data.ROLE.HEALER, data.ROLE.DEFENDER]);
-  Points.setWave(player, 9);
-  match.spawnWave = () => {};
-  match.wave = 4;
-  match.beginWave();
-  assert.deepEqual([Points.wave(player), Points.wave(partner)], [4, 4], "every player is on the wave being played");
-  match.completeWave(false);
-  assert.deepEqual([Points.wave(player), Points.wave(partner)], [4, 4], "a lost wave keeps it");
-  assert.equal(Points.wave(createPlayer("fresh")), 1, "a player who never played is on wave 1");
 });
 
 test("the arena is multi-combat: a player under attack can still hit a second Penance", (t) => {

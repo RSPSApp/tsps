@@ -241,7 +241,7 @@ export function tickPass(host: WebGLOsrsRendererHost,
         host.addUnbatchedNpcRenderData();
 
         host.worldEntityAnimator?.tick(clientCycle);
-        host.osrsClient.worldViewManager.interpolateEntities(host.osrsClient.getFrameCycle());
+        host.osrsClient.worldViewManager.interpolateEntities(clientCycle, host.clientTickPhase);
         updateWorldEntityMotion(host);
 
         // Propagate listener position for positional audio and advance ambient loops.

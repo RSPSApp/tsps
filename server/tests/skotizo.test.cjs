@@ -75,72 +75,12 @@ const skotizoTable = () => __internals.tablesByNpc.get(7286)[0];
 
 test("Skotizo always drops one roll of ancient shards on top of his main table", () => {
   const table = skotizoTable();
-  assert.equal(table.main_max_roll, 1000);
+  assert.equal(table.main_max_roll, 100);
   for (const [roll, shards] of [[0, 1], [0.8, 2], [0.92, 3], [0.97, 4], [0.995, 5]]) {
     const drops = withRandom(roll, () => __internals.rollTable(table, player(), null));
     const shardDrops = drops.filter((drop) => drop.itemId === SHARD);
     assert.equal(shardDrops.length, 1, `roll ${roll}`);
     assert.equal(shardDrops[0].amount, shards, `roll ${roll}`);
-  }
-});
-
-const UNCUT_DRAGONSTONE = 1631;
-const UNCUT_ONYX = 6571;
-const SHIELD_LEFT_HALF = 2366;
-
-// Wiki (Skotizo, 15404238), quoting Mod Ash (3 January 2021): "The onyx and dragonstone are both on a
-// sub-table of their own. The main table has a 1/100 chance of calling this sub-table." So a gem takes
-// the main roll's place: every slot of the roll gives exactly one main-table item, gems included.
-test("his gems are the main roll's 1/100: 9 dragonstone slots and 1 onyx slot in 1,000, never beside a main item", () => {
-  const table = skotizoTable();
-  const main = (table.entries || []).filter((entry) => !entry.always && !entry.separate_roll && !entry.pre_roll);
-  assert.equal(main.reduce((sum, entry) => sum + entry.weight, 0), table.main_max_roll, "no empty part in the main roll");
-  const mainIds = new Set(main.map((entry) => entry.item_id));
-  assert.ok(mainIds.has(UNCUT_DRAGONSTONE) && mainIds.has(UNCUT_ONYX), "the gems are rows of the main roll");
-  const counts = new Map();
-  for (let slot = 0; slot < 1000; slot++) {
-    const drops = withRandom((slot + 0.5) / 1000, () => __internals.rollTable(table, player(), null));
-    const fromMain = drops.filter((drop) => mainIds.has(drop.itemId));
-    assert.equal(fromMain.length, 1, `slot ${slot}: one main-table item`);
-    const [drop] = fromMain;
-    counts.set(drop.itemId, (counts.get(drop.itemId) ?? 0) + 1);
-    if (drop.itemId === UNCUT_DRAGONSTONE) assert.deepEqual([drop.amount, drop.noted], [10, true], "ten noted dragonstones");
-    if (drop.itemId === UNCUT_ONYX) assert.deepEqual([drop.amount, drop.noted], [1, false], "one onyx");
-  }
-  assert.equal(counts.get(UNCUT_ONYX), 1, "onyx 1/1000");
-  assert.equal(counts.get(UNCUT_DRAGONSTONE), 9, "dragonstones 9/1000");
-  assert.equal(counts.get(SHIELD_LEFT_HALF), 10, "shield left half 1/100");
-  for (const entry of main) {
-    if ([UNCUT_ONYX, UNCUT_DRAGONSTONE, SHIELD_LEFT_HALF].includes(entry.item_id)) continue;
-    assert.equal(counts.get(entry.item_id), 70, `${entry.name} 7/100`);
-  }
-});
-
-test("his always drops, tertiaries, totem table and brimstone key are the Wiki's", () => {
-  const table = skotizoTable();
-  const always = (table.entries || []).filter((entry) => entry.always).map((entry) => entry.name).sort();
-  assert.deepEqual(always, ["Clue scroll (hard)", "Infernal ashes"]);
-  const tertiary = Object.fromEntries((table.tertiary || []).map((entry) => [entry.name, `${entry.weight}/${entry.out_of}`]));
-  assert.deepEqual(tertiary, {
-    "Clue scroll (elite)": "1/5",
-    "Ensouled demon head": "1/10",
-    "Dark claw": "1/25",
-    Skotos: "1/65",
-    "Jar of Darkness": "1/200",
-  });
-  // 4/128 for the totem sub-table, then 1 in 4 a whole totem (Wiki, Mod Ash: 1/128 whole, 3/128 a piece).
-  assert.deepEqual(Common.DATA.drops.totemTable, { weight: 4, outOf: 128, fullTotemChance: 4 });
-  // On a Konar task only, from Keys.Slayer.js: {{Brimstone rarity|321}} is 1/56.
-  assert.equal(require("../plugins/skills/slayer/Keys.Slayer").brimstoneDenominator(321), 56);
-});
-
-test("the reanimated demon spawns, the dark ankou and the altars have no drop table", () => {
-  const { npcs } = Common.DATA;
-  const altars = Object.values(Common.DATA.altars).filter((altar) => typeof altar === "object")
-    .flatMap((altar) => [altar.closed, altar.open]);
-  assert.equal(altars.length, 8);
-  for (const id of [npcs.minion, npcs.ankou, ...altars]) {
-    assert.equal(__internals.tablesByNpc.get(id), undefined, `NPC ${id} rolls nothing`);
   }
 });
 

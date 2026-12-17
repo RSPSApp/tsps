@@ -115,15 +115,9 @@ export class WorldViewManager {
         if (view) view.playerIds.delete(playerEcsId);
     }
 
-    /**
-     * Moves every world entity to where it is at client cycle `cycle`, with its fraction
-     * (OsrsClient.getFrameCycle). Both parts have to come from that one clock: with the fraction of
-     * another, a boat jumps back and forth along its course by up to a cycle's distance.
-     */
-    interpolateEntities(cycle: number): void {
-        const wholeCycle = Math.floor(cycle);
+    interpolateEntities(cycle: number, cycleFraction: number): void {
         for (const entity of this.worldEntities.values()) {
-            entity.interpolatePath(wholeCycle, cycle - wholeCycle);
+            entity.interpolatePath(cycle, cycleFraction);
         }
     }
 

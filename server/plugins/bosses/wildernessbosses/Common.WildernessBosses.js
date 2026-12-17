@@ -12,6 +12,7 @@ const VARBIT = Object.freeze({
   FEE_PAID: 14693, // wbr_entrance_fee_paid
   DISCOUNT: 14694, // wbr_entrance_discount
   FEE_WARNING: 14695, // wbr_entrance_fee_warning
+  SINGLES_PLUS: 5961, // singleway_plus_indicator
 });
 
 const COINS = 995;

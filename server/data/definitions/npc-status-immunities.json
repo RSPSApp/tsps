@@ -23577,8 +23577,8 @@
     },
     "16652": {
       "name": "Ezekiel",
-      "immune_poison": true,
-      "immune_venom": true,
+      "immune_poison": false,
+      "immune_venom": false,
       "freeze_resistance": 0
     },
     "16659": {
@@ -23614,19 +23614,19 @@
     "16670": {
       "name": "Undead binder",
       "immune_poison": false,
-      "immune_venom": false,
+      "immune_venom": true,
       "freeze_resistance": 100
     },
     "16674": {
       "name": "Ocellus",
       "immune_poison": true,
-      "immune_venom": true,
+      "immune_venom": false,
       "freeze_resistance": 0
     },
     "16677": {
       "name": "Ocellus",
       "immune_poison": true,
-      "immune_venom": true,
+      "immune_venom": false,
       "freeze_resistance": 0
     },
     "16678": {
@@ -23650,7 +23650,7 @@
     "16684": {
       "name": "Xarth",
       "immune_poison": true,
-      "immune_venom": true,
+      "immune_venom": false,
       "freeze_resistance": 0
     },
     "16687": {

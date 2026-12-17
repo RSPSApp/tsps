@@ -39,6 +39,5 @@ export function addHdTerrainGapTile(buffer: SceneBuffer, scene: Scene, x: number
     const se = vertex(right, heights[x + 1][z], bottom);
     const ne = vertex(right, heights[x + 1][z + 1], top);
     const nw = vertex(left, heights[x][z + 1], top);
-    buffer.indices.push3(ne, nw, se);
-    buffer.indices.push3(sw, se, nw);
+    buffer.indices.push(ne, nw, se, sw, se, nw);
 }

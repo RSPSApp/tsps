@@ -23,8 +23,6 @@ const Match = require("./barbarianassault/Match.BarbarianAssault");
 const Lobby = require("./barbarianassault/Lobby.BarbarianAssault");
 const Shop = require("./barbarianassault/Shop.BarbarianAssault");
 const Tutorial = require("./barbarianassault/Tutorial.BarbarianAssault");
-const Gambles = require("./barbarianassault/Gambles.BarbarianAssault");
-const Rewards = require("./barbarianassault/Rewards.BarbarianAssault");
 
 const HORN_ROLE = new Map();
 for (const role of data.ROLES) for (const itemId of data.HORN_ITEMS[role]) HORN_ROLE.set(itemId, role);
@@ -218,9 +216,6 @@ function attach(pluginApi) {
   Lobby.attach(pluginApi);
   Shop.attach(pluginApi);
   Tutorial.attach(pluginApi);
-  Gambles.attach(pluginApi);
-  // After Tutorial: its Get-rewards refusal answers first while the newcomer gate is shut.
-  Rewards.attach(pluginApi);
   pluginApi.onBeforeObjectInteraction?.(handleObjectInteraction);
   pluginApi.onItemAction?.(handleItemAction);
   pluginApi.onItemOnNpc?.(handleItemOnNpc);
@@ -261,12 +256,12 @@ module.exports = {
     attach(pluginApi);
   },
   _test: {
-    data, Points, Items, Lobby, Shop, Match, Tutorial, Gambles, Rewards,
+    data, Points, Items, Lobby, Shop, Match, Tutorial,
     inArena, HORN_ROLE,
     ...Points._test,
-    PENANCE_PET_ITEM_ID: Gambles.PENANCE_PET_ITEM_ID,
+    PENANCE_PET_ITEM_ID: Points.PENANCE_PET_ITEM_ID,
     QUEEN_KILL_HONOUR: Points.QUEEN_KILL_HONOUR,
-    highGamble: (player, random, role) => Gambles.gamble(player, "high", role, random),
+    highGamble: Points.highGamble,
     recordQueenKill: Points.recordQueenKill,
     queenKilled: Points.queenKilled,
     honourOf: Points.honourOf,

@@ -2,7 +2,6 @@ import { getModelGearTextures, updateGearVisuals } from "../../custom/items/Gear
 import { packFadeAndFootprint, playerFootprint } from "../../game/scene/ActorFootprint";
 import { isGearTextureId } from "../../custom/items/GearVisualRegistry";
 import { VertexBuffer as PackedVertexBuffer } from "../buffer/VertexBuffer";
-import type { IndexBuffer } from "../buffer/IndexBuffer";
 import { playerInterpolation } from "./PlayerInterpolation";
 import { applyInterpolatedFrames, interpolationFrame, interpolationKey, type ActorInterpolation } from "../../rs/model/seq/FrameInterpolation";
 import { vec2 } from "gl-matrix";
@@ -716,7 +715,7 @@ export class PlayerRenderer {
             }
             return {
                 verts: sceneBuf.vertexBuf.byteArray() as Uint8Array,
-                inds: sceneBuf.indices.slice(),
+                inds: Int32Array.from(sceneBuf.indices as number[]),
                 labels,
             };
         };
@@ -1113,7 +1112,7 @@ export class PlayerRenderer {
         if (faces.length > 0) sceneBuf.addModel(model, faces);
         const geometry = {
             vertices: sceneBuf.vertexBuf.byteArray(),
-            indices: sceneBuf.indices.slice(),
+            indices: new Int32Array(sceneBuf.indices),
         };
         prepareTriangleCorners(geometry);
         return geometry;
@@ -1715,7 +1714,7 @@ export class PlayerRenderer {
             } catch {}
         };
 
-        const fillScratch = (src: IndexBuffer, alpha: boolean): Int32Array => {
+        const fillScratch = (src: number[], alpha: boolean): Int32Array => {
             const len = src.length | 0;
             if (len <= 0) return this.emptyIndexScratch;
             let scratch = alpha ? this.localIndexScratchAlpha : this.localIndexScratch;
@@ -1725,7 +1724,7 @@ export class PlayerRenderer {
                 if (alpha) this.localIndexScratchAlpha = scratch;
                 else this.localIndexScratch = scratch;
             }
-            scratch.set(src.view());
+            for (let i = 0; i < len; i++) scratch[i] = src[i] | 0;
             return scratch.subarray(0, len);
         };
 
@@ -1750,7 +1749,7 @@ export class PlayerRenderer {
             );
             if (facesOpaque.length > 0) sceneBuf.addModel(model, facesOpaque, undefined, true, actorNormals);
             vertices = sceneBuf.vertexBuf.byteArray();
-            indices = sceneBuf.indices.slice();
+            indices = new Int32Array(sceneBuf.indices);
         }
 
         if (HD_WIREFRAME) ({ vertices, indices } = packTriangleCorners(vertices, indices, ACTOR_VERTEX_STRIDE));
@@ -1811,7 +1810,7 @@ export class PlayerRenderer {
                 );
                 sceneBufA.addModel(model, facesAlpha, undefined, true, actorNormals);
                 verticesAlpha = sceneBufA.vertexBuf.byteArray();
-                indicesAlpha = sceneBufA.indices.slice();
+                indicesAlpha = new Int32Array(sceneBufA.indices);
             }
             if (HD_WIREFRAME) {
                 ({ vertices: verticesAlpha, indices: indicesAlpha } =

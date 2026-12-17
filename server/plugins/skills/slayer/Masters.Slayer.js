@@ -19,13 +19,6 @@
  * relic), each assignment path (Assignment, the transcript's assignment step, Turael's
  * replacement, a remote assignment) ends the talk and shows that choice.
  *
- * A TzHaar task taken alone with Hot Stuff (Chaeldar, Nieve/Steve and Duradel/Kuradal give it) is not
- * said as a task line: the master offers TzTok-Jad, and TzKal-Zuk once the player has killed him, in its
- * place (rsprox 75, Mazchna in Leagues V; 198, Duradel). Keeping it says the task line; a swap says "Good
- * luck!" and the new task's line. Both go on to the menu below. With the Master or Grandmaster Combat
- * Achievement rewards a swap first asks how many (ours: no recording shows more than 1, so the count is
- * the amount prompt Offer.Slayer.js asks, between the talk's two halves).
- *
  * A new task is followed by the same menu at every master but Mortimer: "Got any tips for me?",
  * "Can I cancel that task? (30 Points)" (only while the player can pay for it) and "Okay,
  * great!" (Konar adds "Where is that area?" and closes with her own line). Talk-to's "I need another assignment." with no task plays that assignment for every
@@ -64,21 +57,6 @@ const TASK_CANCELLED = "Your task has been cancelled.";
 const WILDERNESS_TIP = "You've got to do the task in the Wilderness.";
 /** The menu's cancel option, played by action() (not a transcript action). */
 const CANCEL_ACTION = "slayer_cancel_task";
-/** Hot Stuff's offer in place of a TzHaar task's line (rsprox 75, 198), "TzTok-Jad" or "TzTok-Jad or TzKal-Zuk". */
-const TZHAAR_OFFER = "Ah... Tzhaar... as you are undertaking this task alone, for an extra reward you could choose to slay {bosses} instead of the TzHaar.";
-const KEEP_TZHAAR = "Keep current Tzhaar task.";
-/** After a swap, before the new task's line (rsprox 75, 198). */
-const SWAPPED = "Good luck!";
-/** A swap option's action, played by action(); its target is the task's name. */
-const SWAP_ACTION = "slayer_tzhaar_swap";
-/**
- * The tips for the two tasks: TzKal-Zuk's is recorded (rsprox 198); no recording asks for TzTok-Jad's, so
- * his is ours, on the same lines.
- */
-const BOSS_TIPS = new Map([
-  [Tasks.TZKAL_ZUK_TASK_ID, "You must complete the entire Inferno, including TzKal-Zuk. Beware, only those skilled in combat should attempt this and death will cancel your task."],
-  [Tasks.TZTOK_JAD_TASK_ID, "You must complete the entire Fight Cave, including TzTok-Jad. Beware, only those skilled in combat should attempt this and death will cancel your task."],
-]);
 const { MORTIMER, MODIFIER } = Data;
 /** Konar's master id (slayer-masters.json). */
 const KONAR = 8;
@@ -200,75 +178,7 @@ function assignmentSteps(player, master, praise) {
   if (offersChoice(player, master)) return null;
   const result = Tasks.assign(player, master);
   if (!result.line) return [{ npc: result.refused }, end];
-  const offer = tzhaarOfferSteps(player, master, result.line);
-  if (offer) return offer;
   return [{ npc: praise ? `${PRAISE} ${result.line}` : result.line }, afterTaskMenu(player, master)];
-}
-
-/**
- * Hot Stuff's offer for the TzHaar task just set (Tasks.tzhaarOffer), in place of its `line`: the master's
- * line and the menu (rsprox 198: "Switch task to TzKal-Zuk.", "Switch task to TzTok-Jad.", "Keep current
- * Tzhaar task."). The task is already TzHaar's, so leaving the talk keeps it. Null when there is no offer.
- * Ours: Talk-to's praise is left out, as the recordings' Assignment says the line alone.
- */
-function tzhaarOfferSteps(player, master, line) {
-  const offered = Tasks.tzhaarOffer(player);
-  if (offered.length === 0) return null;
-  const names = offered.map((taskId) => Data.get().taskById.get(taskId)?.displayName ?? "");
-  const options = names.map((name) => ({
-    text: `Switch task to ${name}.`,
-    steps: [{ type: "action", action: SWAP_ACTION, target: name }],
-  }));
-  options.push({ text: KEEP_TZHAAR, steps: [{ npc: line }, afterTaskMenu(player, master)] });
-  return [{ npc: TZHAAR_OFFER.replace("{bosses}", [...names].reverse().join(" or ")) }, { type: "choice", options }];
-}
-
-/**
- * A swap option: with one kill the most a task may be, the swap and the rest of the talk; with more, the
- * talk ends for the amount prompt and the rest plays once the player has typed a count (swapCount).
- */
-function swapAction(request, master) {
-  const { player } = request;
-  const taskId = Tasks.tzhaarOffer(player).find((id) => Data.get().taskById.get(id)?.displayName === request.target);
-  request.handled = true;
-  if (taskId == null) {
-    request.steps = [{ type: "end" }];
-    return;
-  }
-  const max = Tasks.tzhaarBossMax(player);
-  if (max <= 1) {
-    request.steps = swappedSteps(player, master, Tasks.takeTzhaarOffer(player, taskId, 1));
-    return;
-  }
-  request.end = true;
-  const npcId = request.npcId ?? request.definition.getId();
-  queueMicrotask(() => {
-    // acceptsZero/acceptsNegative: 0 or less is out of range and says so, as Offer.Slayer.js's count does.
-    player.setEnteredAmountAction({ acceptsZero: true, acceptsNegative: true, execute: (count) => swapCount(player, master, taskId, npcId, count) });
-    player.getPacketSender().sendEnterAmountPrompt(`How many would you like to slay? (1-${max})`);
-  });
-}
-
-/** The count typed for a swap: out of range says so and keeps the TzHaar task; else the swap and the talk's rest. */
-function swapCount(player, master, taskId, npcId, count) {
-  const max = Tasks.tzhaarBossMax(player);
-  const amount = Math.floor(Number(count));
-  if (!Number.isInteger(amount) || amount < 1 || amount > max) {
-    player.sendMessage(`You must choose an amount between 1 and ${max}.`);
-    return;
-  }
-  const line = Tasks.takeTzhaarOffer(player, taskId, amount);
-  if (!line) return;
-  if (playSteps(player, master, null, npcId, () => swappedSteps(player, master, line))) return;
-  const definition = core.NpcDefinition.forId(npcId);
-  if (definition) say(player, definition, line);
-  else player.sendMessage(line);
-}
-
-/** "Good luck!", the new task's line and the menu; just the end when the swap did not happen. */
-function swappedSteps(player, master, line) {
-  if (!line) return [{ type: "end" }];
-  return [{ npc: SWAPPED }, { npc: line }, afterTaskMenu(player, master)];
 }
 
 /** Whether this master's Talk-to assignment starts with the praise (Konar and Krystilia word theirs apart). */
@@ -379,10 +289,6 @@ function taskTipEvent(request) {
   if (!task) return;
   if (task.area?.hint) {
     request.line = task.area.hint;
-    return;
-  }
-  if (BOSS_TIPS.has(task.taskId)) {
-    request.line = BOSS_TIPS.get(task.taskId);
     return;
   }
   const area = task.task ? firstAreaHint(task.taskId) : null;
@@ -517,10 +423,6 @@ function action(request) {
       request.end = true;
       offerLater(player, master, request.npcId ?? request.definition.getId());
     }
-    return;
-  }
-  if (request.action === SWAP_ACTION) {
-    swapAction(request, master);
     return;
   }
   if (request.action === CANCEL_ACTION) {

@@ -4,7 +4,6 @@ import path from "node:path";
 import ts from "typescript";
 
 import { loadFromPayload, setCustomInterface } from "../common/gamemode/GamemodeContentStore";
-import { WidgetTransmitProcessor } from "../game/widgets/WidgetTransmitProcessor";
 import { STANDARD_GAMEFRAME_ROOT, loadGameframePaneRedirect } from "../game/widgets/gameframePanes";
 import { decodeServerPacket } from "../network/packet/ServerBinaryDecoder";
 import { CustomInterfaceRuntime } from "../widgets/custom/CustomInterfaceRuntime";
@@ -29,7 +28,7 @@ console.log = () => {}; // OsrsClient and the content store log every step
 const source = ts.createSourceFile("OsrsClient.ts",
     fs.readFileSync(path.resolve(__dirname, "../game/OsrsClient.ts"), "utf8"), ts.ScriptTarget.Latest, true);
 const METHODS = new Set(["mountSubInterface", "mapGameframeTargetUid", "getGameframePaneRedirect",
-    "holdForUnloadedGroup", "cancelPendingInterfaceOpen", "closeServerSubInterface"]);
+    "holdForUnloadedGroup", "cancelPendingInterfaceOpen"]);
 const methods: string[] = [];
 let handlerSource = "";
 let heldActionsSource = "";
@@ -105,10 +104,6 @@ const client: any = Object.assign(Object.create(Methods.prototype), {
         getVarbit: (id: number) => varbits.get(id),
     },
     widgetInputController: { invalidateHoverCache() {} },
-    widgetTransmitProcessor: new WidgetTransmitProcessor({
-        getWidgetManager: () => wm, getTransmitCycles: () => ({}) as any, getCs2Vm: () => undefined,
-        queueScriptEvent() {}, executeScriptListener() {},
-    }),
     triggerInitialVarTransmitForGroup() {}, runWidgetScopedClientScript() {},
     isCloseOnOutsideClickTarget: () => true,
 });

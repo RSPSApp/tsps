@@ -51,23 +51,12 @@ function setsOff(player) {
 /**
  * The area policy as the dying player would meet it, without telling them. Areas answer a refused
  * attack with a message to the attacker (the Wilderness level range, quest rules); the fire is not
- * an attack the player chose, so what their packet sender would send is dropped for the check.
- * Reads still go to their real sender: PK Skull Prevention reads its varbit there, and a stand-in
- * that answered every read with itself made the setting look on for every player, so the fire
- * skipped anyone the dying player would be skulled for attacking. With the setting off, attacks that
- * hit several targets do hit players who have not attacked yet (Wiki: Skull (status) 15409474).
+ * an attack the player chose, so their packet sender is muted for the check.
  */
 function allowedQuietly(dying, target) {
   const hadOwn = Object.prototype.hasOwnProperty.call(dying, "getPacketSender");
   const own = dying.getPacketSender;
-  const sender = own.call(dying) ?? {};
-  const mute = new Proxy(sender, {
-    get(real, key) {
-      if (typeof key === "string" && key.startsWith("send")) return () => mute;
-      const value = Reflect.get(real, key);
-      return typeof value === "function" ? value.bind(real) : value;
-    },
-  });
+  const mute = new Proxy({}, { get: () => () => mute });
   dying.getPacketSender = () => mute;
   try {
     return core.CombatFactory.canAttackByPolicy(dying, target) === core.CanAttackResponse.CAN_ATTACK;

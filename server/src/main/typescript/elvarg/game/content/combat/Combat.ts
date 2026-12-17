@@ -496,7 +496,9 @@ export class Combat {
                 return;
             }
             if (movement.size() > 0) return;
-            if (this.character.isPlayer()) this.character.getAsPlayer().sendMessage("I can't reach that!");
+            if (this.character.isPlayer() && this.character.getAsPlayer().isPlayerBot?.() !== true) {
+                this.character.getAsPlayer().sendMessage("I can't reach that!");
+            }
             this.cancelIfCurrent(target, generation);
             return;
         }
@@ -534,7 +536,9 @@ export class Combat {
             // A frozen player's attack on a target out of reach ends there, as live answers it,
             // still turned to the target for that tick (rsprox 2238 OpPlayer, 3391 OpNpc).
             if (this.character.isPlayer() && this.character.getTimers().has(TimerKey.FREEZE)) {
-                this.character.getAsPlayer().sendMessage("I can't reach that!");
+                if (this.character.getAsPlayer().isPlayerBot?.() !== true) {
+                    this.character.getAsPlayer().sendMessage("I can't reach that!");
+                }
                 const current = this.target === target && this.generation === state.generation;
                 this.cancelIfCurrent(target, state.generation);
                 if (current) this.character.faceMobileBriefly(target);
@@ -644,7 +648,9 @@ export class Combat {
             if (this.character.isNpc()) return;
             if (movement.size() > 0) return;
             if (this.character.isPlayer() && (state.routeRequested || movement.wasRouteEvaluated())) {
-                this.character.getAsPlayer().sendMessage("I can't reach that!");
+                if (this.character.getAsPlayer().isPlayerBot?.() !== true) {
+                    this.character.getAsPlayer().sendMessage("I can't reach that!");
+                }
                 this.cancelIfCurrent(target, generation);
             }
             return;
@@ -1157,7 +1163,9 @@ export class Combat {
             return false;
         }
         this.trace("bail=unreachableDeadline", target);
-        if (this.character.isPlayer()) this.character.getAsPlayer().sendMessage("I can't reach that!");
+        if (this.character.isPlayer() && this.character.getAsPlayer().isPlayerBot?.() !== true) {
+            this.character.getAsPlayer().sendMessage("I can't reach that!");
+        }
         this.resetUnreachableTracking();
         this.cancelIfCurrent(target, generation);
         return true;
@@ -1204,7 +1212,6 @@ export class Combat {
         // The first real swing at an own superior in single-way combat (the cycle already accepted the permission and
         // the attack delay has elapsed): the monster attacking this player stops. Idempotent; nothing for any other target.
         if (this.character.isPlayer()) CombatFactory.releaseStandardAttackers(this.character, target);
-        CombatFactory.interruptMonsterFight(this.character, target);
         if (!bypass && !timing.keepDelay) {
             const speed = PluginManager.emitAttackSpeed(this.character, target, method.type(),
                 specialTraits?.attackSpeedTicks ?? method.attackSpeed(this.character));

@@ -53,12 +53,12 @@ function createPvpRuntime({ statesByName, entrySource, behaviorMode, config = {}
  */
 function pvpStateFor(S, player) {
   const runtime = pvpRuntime();
-  const name = S.read.name(player);
+  const name = S.name(player);
   const known = runtime.statesByName.get(name);
   if (known) return { state: known, adopted: false };
   const { createInitialState } = require("../BotState.BotScripts");
   const mode = runtime.controller.behaviorMode;
-  const state = createInitialState(S.read.location(player), mode);
+  const state = createInitialState(S.location(player), mode);
   state.mode = mode.PVP;
   state.autonomy.allowedAutonomousModes = [mode.PVP];
   state.pvp.phase = "seeking";
@@ -76,7 +76,7 @@ function releasePvpState(name, state) {
 /** A bot killed another bot: it restocks before its next fight. */
 function markReplenish({ killer, victim }, S) {
   if (!killer || !victim || !Briefing.isBot(S, killer) || !Briefing.isBot(S, victim)) return;
-  const state = pvpRuntime().statesByName.get(S.read.name(killer));
+  const state = pvpRuntime().statesByName.get(S.name(killer));
   if (state?.pvp) state.pvp.replenishAfterKillPending = true;
 }
 

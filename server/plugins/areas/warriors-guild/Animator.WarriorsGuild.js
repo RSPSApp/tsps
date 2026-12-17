@@ -2,44 +2,16 @@
  * Warriors' Guild: Shanomi's animation room. A plain full helm, platebody and platelegs of one
  * metal placed on a magical animator come alive as animated armour, which drops tokens and
  * (most of) the armour when killed. Armour left alive for five minutes, or that outlives its
- * owner, is kept by Shanomi until claimed. Behaviour is the Wiki's. The summoning follows live,
- * from rsprox recording 3276 (rev 234), whose recorder animated mithril armour four times (ticks
- * 1765, 1804, 1895 and 1938); the armour fought each time until it died, never retreating. The
- * step back's distance and the animator's own animation were checked against 247 summons in rev
- * 242/243 recordings in the review of RSPSApp/tsps#8120.
+ * owner, is kept by Shanomi until claimed. Behaviour is the Wiki's; the timings and animations
+ * follow Near-Reality's port.
  */
 const Guild = require("./Common.WarriorsGuild");
 
-const PLACE_ANIMATION = 827; // human_pickupfloor
-const STEP_BACK_ANIMATION = 820; // human_walk_b
-const RISE_ANIMATION = 4166; // warguild_animate
-const ANIMATOR_ANIMATION = 4161; // warguild_arm_anim, played by the animator loc
-const PLACE_SOUND = 2234; // equip_body, 10 client cycles in
-const HUM_SOUND = 1909; // warguild_animate
-const ALIVE_SOUND = 1904; // warguild_animate_alive
-const PLACED_TEXT = "You place your armour on the platform where it disappears...";
-const HUM_TEXT = "The animator hums; something appears to be working...";
-/**
- * Ticks from the click. 1: the box's second line, a hum, and the player steps back. 2: another
- * sound, and the animator animates. 3: the armour rises on the animator. 4: it steps off ("I'm
- * ALIVE!") and the box closes.
- * 5: it attacks. Live holds the player until then: in summon 4 food clicked from tick 2 was eaten
- * on tick 5.
- */
-const HUM_TICK = 1;
-const ALIVE_SOUND_TICK = 2;
-const SPAWN_TICK = 3;
-const ALIVE_TICK = 4;
-const ATTACK_TICK = 5;
-/**
- * The player slides back 1, 2 or 3 tiles at random over two ticks, still facing the animator
- * (south), walking backwards; the slide ends on the landing tile. The review's 247 summons landed
- * 1, 2 and 3 tiles back 82, 84 and 81 times; 3276's four landed 2, 2, 1 and 1 tiles back.
- */
-const STEP_BACK_MIN_TILES = 1;
-const STEP_BACK_MAX_TILES = 3;
-const STEP_BACK_CYCLES = 60;
-const FACING_SOUTH = 2;
+const PLACE_ANIMATION = 827;
+const RISE_ANIMATION = 4166;
+const PLACE_TICKS = 3;
+const SPAWN_TICKS = 6;
+const ATTACK_TICKS = 8;
 /** "It will despawn if not defeated within five minutes." */
 const LIFETIME_TICKS = 500;
 const LOST_ARMOUR_ATTRIBUTE = "warriors-guild:lost-armour";
@@ -84,7 +56,7 @@ function onlyPresetSet(player, set) {
   return !hasSet(player, set) && set.slice(0, 3).every((itemId) => player.getInventory().contains(itemId));
 }
 
-function animate(player, set, animator, animatorObject) {
+function animate(player, set, animator) {
   if (animated.has(player)) {
     player.sendMessage("You've already summoned an animated armour.");
     return;
@@ -95,66 +67,27 @@ function animate(player, set, animator, animatorObject) {
   for (const slot of slots) inventory.deleteAtSlot(slot, 1);
   const state = { npc: null, set, ticks: 0 };
   animated.set(player, state);
-  const current = () => animated.get(player) === state;
-  const sender = player.getPacketSender();
   player.getMovementQueue().reset();
-  player.delayFor(ATTACK_TICK);
-  player.getCombat().setAnimationStall(ATTACK_TICK);
   player.performAnimation(new Guild.core.Animation(PLACE_ANIMATION));
-  sender.sendSound(PLACE_SOUND, 255, 10);
-  // Live's first box has an empty second line: its chat line ends in two spaces.
-  messageBox(player, `${PLACED_TEXT}<br> `);
+  Guild.talk(player, [{ statement: "You place your armour on the platform where it disappears... The animator hums; something appears to be working..." }]);
   const { x, y, z } = animator;
-  Guild.later(player, HUM_TICK, () => {
-    if (!current()) return;
-    messageBox(player, `${PLACED_TEXT}<br>${HUM_TEXT}`);
-    sender.sendSound(HUM_SOUND, 255, 0);
-    stepBack(player);
-  });
-  Guild.later(player, ALIVE_SOUND_TICK, () => {
-    if (!current()) return;
-    sender.sendSound(ALIVE_SOUND, 255, 0);
-    // Seen by everyone nearby, as live sends it to the zone.
-    animatorObject?.performAnimation(new Guild.core.Animation(ANIMATOR_ANIMATION));
-  });
-  Guild.later(player, SPAWN_TICK, () => {
-    if (!current()) return;
+  Guild.later(player, PLACE_TICKS, () => player.getMovementQueue().walkStep(0, 2));
+  Guild.later(player, SPAWN_TICKS, () => {
+    if (animated.get(player) !== state) return;
     const npc = Guild.spawnFor(player, set[3], Guild.tile(x, y, z));
     state.npc = npc;
     npc.performAnimation(new Guild.core.Animation(RISE_ANIMATION));
-    sender.sendEntityHint(npc);
+    npc.forceChat("I'm ALIVE!");
+    player.getPacketSender().sendInterfaceRemoval();
+    player.getPacketSender().sendEntityHint(npc);
+    Guild.later(player, ATTACK_TICKS - SPAWN_TICKS - 1, () => npc.getMovementQueue().walkStep(0, 1));
   });
-  Guild.later(player, ALIVE_TICK, () => {
-    if (!current() || !state.npc) return;
-    state.npc.moveTo(Guild.tile(x, y + 1, z));
-    state.npc.forceChat("I'm ALIVE!");
-    sender.sendInterfaceRemoval();
-  });
-  Guild.later(player, ATTACK_TICK, () => {
-    if (current() && state.npc?.isRegistered()) state.npc.getCombat().attack(player);
+  Guild.later(player, ATTACK_TICKS, () => {
+    if (animated.get(player) === state && state.npc?.isRegistered()) state.npc.getCombat().attack(player);
   });
 }
 
-/** A message box without "Click here to continue", as both of the animator's are. */
-function messageBox(player, text) {
-  player.getDialogueManager().reset();
-  Guild.core.StatementDialogue.send(player, text, false);
-}
-
-/** Back 1-3 tiles, walking backwards while facing the animator: on the end tile at once, drawn sliding there. */
-function stepBack(player) {
-  const { ForceMovement, Location } = Guild.core;
-  const from = player.getLocation().clone();
-  const tiles = Guild.random(STEP_BACK_MIN_TILES, STEP_BACK_MAX_TILES);
-  player.moveTo(Guild.tile(from.getX(), from.getY() + tiles, from.getZ()));
-  const slide = new ForceMovement(from, new Location(0, tiles), 0, STEP_BACK_CYCLES, FACING_SOUTH, STEP_BACK_ANIMATION);
-  player.setForceMovement(slide);
-  Guild.later(player, STEP_BACK_CYCLES / 30, () => {
-    if (player.getForceMovement() === slide) player.setForceMovement(null);
-  });
-}
-
-function useAnimator({ player, location, object }) {
+function useAnimator({ player, location }) {
   const set = SETS.find((candidate) => hasSet(player, candidate));
   if (!set && SETS.some((candidate) => onlyPresetSet(player, candidate))) {
     player.sendMessage(PRESET_TEXT);
@@ -164,7 +97,7 @@ function useAnimator({ player, location, object }) {
     Guild.talk(player, [{ statement: "You need a suitable platebody, legs and full helm of the same type to activate the armour animator." }]);
     return;
   }
-  animate(player, set, location, object);
+  animate(player, set, location);
 }
 
 function useItemOnAnimator(event) {
@@ -183,7 +116,7 @@ function useItemOnAnimator(event) {
     Guild.talk(event.player, [{ statement: "You need a suitable platebody, legs and full helm of the same type to activate the armour animator." }]);
     return;
   }
-  animate(event.player, set, event.location, event.object);
+  animate(event.player, set, event.location);
 }
 
 // --- Shanomi keeps armour that was never killed.
@@ -299,4 +232,3 @@ module.exports = function attachAnimator(pluginApi) {
 
 /** Animated armour, like the guild's cyclopes, can only be hurt in melee. */
 module.exports.ANIMATED_ARMOUR_IDS = () => SETS.map((set) => set[3]);
-module.exports._test = { useAnimator, animated };

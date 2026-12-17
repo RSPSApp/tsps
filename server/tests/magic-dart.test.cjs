@@ -28,7 +28,6 @@ function fixture(t, { onTask = true } = {}) {
     core,
     onSpellDisabled(handler) { handlers.disabled.push(handler); },
     onItemOnItem(a, b, handler) { handlers.itemOnItem.push({ a, b, handler }); },
-    onItemAction() {},
     onCustomEvent(name, handler) { handlers.custom.set(name, [...(handlers.custom.get(name) ?? []), handler]); },
     emitCustomEvent(name, event) {
       if (name === 'slayer:on-task') event.onTask = onTask;

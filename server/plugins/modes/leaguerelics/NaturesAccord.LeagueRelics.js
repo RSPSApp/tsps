@@ -6,10 +6,8 @@
  * Flight's (FairysFlight.LeagueRelics.js, alias `nature-s-accord`). Patches and plants need no
  * Farming level (`farming:level-rules`): planting a seed or sapling, making a seedling, making and
  * placing a scarecrow; harvesting asks none here.
- * The Tithe Farm too (Wiki, Nature's Accord, Notes): seeds saved 20% of the time, any seed planted (and taken
- * from the seed table) at level 1, plants that cannot die, so none need watering, and the tenfold yield (a
- * harvest gives ten fruit and ten times the harvest XP).
- * Not here: the spirit tree count, which Farming's level sets rather than gates. Tree Gnome Village completes on unlock (FairysFlight, its `completes`).
+ * Not here: the spirit tree count, which Farming's level sets rather than gates; the Tithe Farm's
+ * seeds, a minigame's. Tree Gnome Village completes on unlock (FairysFlight, its `completes`).
  */
 const Common = require("./Common.LeagueRelics");
 
@@ -37,19 +35,6 @@ function picked(pick) {
   if (Number.isFinite(pick.experience)) pick.experience *= effect.yieldMultiplier;
 }
 
-/** The Tithe Farm (Wiki, Notes): seeds saved 20% of the time, any seed planted at level 1, plants that cannot die, the tenfold yield. */
-function tithePlanting(rules) {
-  if (!active(rules.player)) return;
-  rules.undying = true;
-  if (!rules.keepSeed && Math.random() < effect.seedSaveChance) rules.keepSeed = true;
-}
-
-function tithePick(pick) {
-  if (!active(pick.player)) return;
-  pick.amount *= effect.yieldMultiplier;
-  pick.experience *= effect.yieldMultiplier;
-}
-
 function levelRules(rules) {
   if (active(rules.player)) rules.waived = true;
 }
@@ -60,6 +45,4 @@ module.exports = function attach(api) {
   api.onCustomEvent("farming:plant-rules", planting);
   api.onCustomEvent("farming:pick", picked);
   api.onCustomEvent("farming:level-rules", levelRules);
-  api.onCustomEvent("tithe-farm:plant-rules", tithePlanting);
-  api.onCustomEvent("tithe-farm:pick", tithePick);
 };

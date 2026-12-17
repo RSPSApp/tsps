@@ -136,8 +136,8 @@ export function updateFollowCamera(
     if (worldViewId >= 0) {
         const projected = projectDeckToWorld(renderer, worldViewId, px, py);
         if (!projected) return; // not placed yet: keep the camera where it is
-        px = projected.x;
-        py = projected.y;
+        px = Math.round(projected.x);
+        py = Math.round(projected.y);
     }
     // A camera target (a spectator's) stands in for the player.
     const cameraTarget = osrsClient.getCameraTargetPosition();
@@ -164,9 +164,7 @@ export function updateFollowCamera(
     // Scripted camera moves (and free cameras) turn following off, as in WebGL's frame loop.
     if (!osrsClient.followPlayerCamera) return;
 
-    // A boat is drawn by the frame clock, so its camera eases by it too.
-    const followClock = worldViewId >= 0 ? osrsClient.getFrameCycle() : getClientCycleFloat();
-    const smoothingCycles = easeFollowFocal(renderer, px, py, followClock);
+    const smoothingCycles = easeFollowFocal(renderer, px, py, getClientCycleFloat());
 
     updateTerrainPitchPressure(renderer, basePlane, worldViewId >= 0, smoothingCycles);
 
@@ -302,11 +300,8 @@ export function updateFollowCamera(
     renderer.followCamDistance = dist;
     let desiredPosX = targetX - forward[0] * dist;
     let desiredPosZ = targetZ - forward[2] * dist;
-    // Not at sea, where the rounding shakes the boat on screen by up to a unit every frame.
-    if (worldViewId < 0) {
-        desiredPosX = Math.round(desiredPosX * 128) / 128;
-        desiredPosZ = Math.round(desiredPosZ * 128) / 128;
-    }
+    desiredPosX = Math.round(desiredPosX * 128) / 128;
+    desiredPosZ = Math.round(desiredPosZ * 128) / 128;
     camera.snapToPosition(desiredPosX, undefined, desiredPosZ);
 
     if (!playerHeightSample.valid) {

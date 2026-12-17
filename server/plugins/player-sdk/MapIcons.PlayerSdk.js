@@ -18,7 +18,7 @@ function startMapIcons(api) {
 
 function ensure() {
   if (indexed || !started) return indexed;
-  const { CacheDefinitions } = require("../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
+  const { CacheDefinitions } = require("../../dist/game/cache/CacheDefinitions");
   const markersByElement = new Map();
   for (const { id, element } of CacheDefinitions.getMapIconObjects()) {
     const list = markersByElement.get(element) ?? [];

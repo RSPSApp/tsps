@@ -1057,7 +1057,6 @@ module.exports = {
   openPresetInterface,
   shouldOpenOnDeath,
   isPresetInterfaceOpen,
-  groupId: () => GROUP_ID,
   loadButtonUid: () => uid(COMPONENT.LOAD_BUTTON),
   canUsePresets,
   accountMayUsePresets,

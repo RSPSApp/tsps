@@ -877,6 +877,9 @@ test('Lumbridge Guide progress follows Aris, Traiborn, the enchantments, the cak
     // Tick 2403: the quiz varbits clear with the rescue, and the scroll opens.
     for (const id of [1861, 1894, 1897, 1898, 1899, 1903]) assertLatestVarbit(p, id, 0);
     assert.ok(p.log.some(([method, text]) => method === 'sendString' && text === 'You have freed the Lumbridge Guide!'));
+    // The cake model at zoom 400, sent once.
+    assert.deepEqual(p.log.filter(([method, uid]) => method === 'sendItemOnInterfaces' && uid === ((153 << 16) | 5)),
+      [['sendItemOnInterfaces', (153 << 16) | 5, core.ItemIdentifiers.CAKE_OF_GUIDANCE, 400]]);
     sync({ player: p });
     assertLatestVarbit(p, 1896, 5);
   } finally {

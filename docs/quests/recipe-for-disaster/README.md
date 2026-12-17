@@ -149,3 +149,5 @@ Differences left as they are:
 - The Cook's and Traiborn's transcript gaps are left to the generated data.
 
 Tests: `qh728-q094`, `quest-helper-rfd`, `quest-plugins` (RFD), `quests-login-death-hooks`.
+
+Rechecked on 17 December 2026 after merging main (#8155, #8157, #8158): Inspect is now spoken by main's frozen Aris and still gives the baked-cake line; the hand-in sends the cake at zoom 400 once, clears 1861 (now from main's guest-visible varbits), holds 1852 until the scroll closes, then Aris says "7 council members left".

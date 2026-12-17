@@ -10,6 +10,7 @@ import { SkullType } from "../../model/SkullType";
 import { PrayerData, PrayerHandler } from "../../content/PrayerHandler";
 import { Skill } from "../../model/Skill";
 import { Location } from "../../model/Location";
+import type { PrivateArea } from "../../model/areas/impl/PrivateArea";
 import { Animation } from "../../model/Animation";
 import { PluginManager } from "../../../plugins/PluginManager";
 import { ItemIdentifiers } from "../../../util/ItemIdentifiers";
@@ -43,22 +44,6 @@ export class PlayerDeathTask extends Task {
         this.killer = player.getCombat().getKiller(true);
     }
 
-    private resolveBotRespawnLocation(): Location | null {
-        if (!this.player?.isPlayerBot?.()) {
-            return null;
-        }
-        const resolver = (this.player as any).__botResolveRespawnLocation;
-        if (typeof resolver === "function") {
-            try {
-                const resolved = resolver();
-                return Location.readTile(resolved);
-            } catch (err) {
-                console.error("[PlayerDeathTask] bot respawn resolver failed", err);
-            }
-        }
-        return null;
-    }
-
     public execute() {
         if (!this.player) {
             this.stop();
@@ -75,13 +60,11 @@ export class PlayerDeathTask extends Task {
                         this.player.getPacketSender().sendJingle(90);
                     }
 
-                    if (this.player.isPlayerBot && this.player.isPlayerBot()) {
-                        (this.player as any).getCombatInteraction?.().handleDeath?.(this.killer);
-                    }
                     const pluginShouldDropItems =
                         PluginManager.emitShouldDropItemsOnDeath(this.player, this.killer ?? null);
                     this.loseItems = pluginShouldDropItems ?? true;
                     const deathPosition = this.player.getLocation();
+                    // `player:death-bones` may move where the death's drops fall (`location`): a deck goes with its boat.
                     // A death hook that takes the respawn also takes the player out of their area.
                     const deathArea = this.player.getArea() ?? null;
                     const bones = { player: this.player, killer: this.killer ?? null, location: deathPosition, allow: true };
@@ -94,7 +77,9 @@ export class PlayerDeathTask extends Task {
                         );
                     }
                     if (this.loseItems) {
-                        this.itemsToKeep = PlayerDeathTask.dropItems(this.player, this.killer, deathPosition);
+                        // Moved drops lie in the open world, not in the area the player died in.
+                        const moved = bones.location !== deathPosition;
+                        this.itemsToKeep = PlayerDeathTask.dropItems(this.player, this.killer, bones.location, moved ? null : undefined);
                     }
                     // Restore the player's default attributes (such as stats)..
                     this.player.resetAttributes();
@@ -144,8 +129,7 @@ export class PlayerDeathTask extends Task {
                         const respawn = { player: this.player, killer: this.killer ?? null, handled: false };
                         PluginManager.emitCustomEvent("player:respawn", respawn);
                         if (!respawn.handled) {
-                            const botRespawn = this.resolveBotRespawnLocation();
-                            this.player.moveTo(botRespawn ?? GameConstants.DEFAULT_LOCATION);
+                            this.player.moveTo(GameConstants.DEFAULT_LOCATION);
                         }
                     }
                     GameConstants.PLAYER_PERSISTENCE.requestSave(this.player, "respawn");
@@ -156,10 +140,6 @@ export class PlayerDeathTask extends Task {
                 }
 
                 case 4: {
-                    if (this.player.isPlayerBot && this.player.isPlayerBot()) {
-                        (this.player as any).getCombatInteraction?.().handleDying?.(this.killer);
-                    }
-
                     // Reset combat..
                     this.player.getCombat().reset();
                     this.player.getCombat().setUnderAttack(null);
@@ -189,7 +169,7 @@ export class PlayerDeathTask extends Task {
             super.stop();
             console.error(e);
             this.player.resetAttributes();
-            this.player.moveTo(this.resolveBotRespawnLocation() ?? GameConstants.DEFAULT_LOCATION);
+            this.player.moveTo(GameConstants.DEFAULT_LOCATION);
         }
     }
 
@@ -198,7 +178,8 @@ export class PlayerDeathTask extends Task {
      * rest go to the death-drops hooks (a grave) or the floor, and the inventory and equipment
      * are emptied. `returnKeptItems` gives the kept ones back.
      */
-    public static dropItems(player: Player, killer: Player | null | undefined, position: Location): Item[] {
+    public static dropItems(player: Player, killer: Player | null | undefined, position: Location,
+        dropArea?: PrivateArea | null): Item[] {
         const kept = PlayerDeathTask.getItemsToKeep(player, PlayerDeathTask.getAmountToKeep(player),
             PlayerDeathTask.protectsCosmetics(player, killer));
         const itemsToKeep: Item[] = Array.isArray(kept) ? kept : [];
@@ -291,7 +272,7 @@ export class PlayerDeathTask extends Task {
             // deathpile); the options are generic so the mode plugin owns the policy.
             const options: { despawnDelay?: number } = {};
             PluginManager.emitCustomEvent("player-death:drop-options", { player, item, options });
-            const groundItem = ItemOnGroundManager.registerLocation(owner, item, position, undefined, {
+            const groundItem = ItemOnGroundManager.registerLocation(owner, item, position, dropArea, {
                 despawnDelay: options.despawnDelay,
             });
             PluginManager.emitCustomEvent("player-death:dropped", { player, item, groundItem });
@@ -321,6 +302,13 @@ export class PlayerDeathTask extends Task {
             if (item.getId() > 0 && !kept.includes(item)) equipment.setItem(slot, new Item(-1, 0));
         });
         equipment.refreshItems();
+    }
+
+    /** Ask before an item pays out separate loot, even when it bypasses the normal floor drops. */
+    public static allowsLoot(player: Player, killer: Player | null | undefined, itemId: number): boolean {
+        const query = { player, killer, itemId, allow: true };
+        PluginManager.emitCustomEvent("player-death:allow-loot", query);
+        return query.allow;
     }
 
     /**

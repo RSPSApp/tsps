@@ -28,7 +28,8 @@ function fixture(t, type = 'COMPOST', count = 3, tier = 4) {
   p.setAttribute('bot-skip-persistence',true);
   p.getSkillManager().setMaxLevels(core.Skill.FARMING,99,false).setCurrentLevels(core.Skill.FARMING,99,false);
   const patch = Data.CACHE.patches.find(p => p.type === type && (type === 'BIG_COMPOST' || p.x === 3056));
-  p.setLocation(new core.Location(patch.x - 1,patch.y,patch.z));
+  // The side each bin's access mask leaves open (#7942): Falador's 7836 (face 0) the south, the guild's 34631 (face 1) the west.
+  p.setLocation(patch.type === 'BIG_COMPOST' ? new core.Location(patch.x - 1,patch.y,patch.z) : new core.Location(patch.x,patch.y - 1,patch.z));
   const state = Patches.stateFor(p,patch);
   state.bin = { count,super:0,tomatoes:tier === 4 ? count : 0,tier,closedAt:1,open:true };
   Patches.syncPatch(p,patch);

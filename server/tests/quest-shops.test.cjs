@@ -105,9 +105,9 @@ test("a started-only gate opens once the quest is started", () => {
   assert.equal(trade(who, "Dal's General Ogre Supplies"), null);
 });
 
-test("player bots are never gated", () => {
+test("player bots are gated like any player", () => {
   const bot = { ...player(), isPlayerBot: () => true };
-  assert.equal(trade(bot, "Oziach (shop)"), null);
+  assert.equal(trade(bot, "Oziach (shop)"), trade(player(), "Oziach (shop)"));
 });
 
 test("gated stock is hidden until its quest is done", () => {

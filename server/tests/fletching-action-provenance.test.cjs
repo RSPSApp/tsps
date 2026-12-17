@@ -14,6 +14,7 @@ const core = PluginManager.getCoreApi();
 const tasks = [];
 const made = [];
 const produced = [];
+let saveBowstringFor;
 let shared;
 let taskManager = { submit: (task) => tasks.push(task) };
 
@@ -23,6 +24,7 @@ const api = new Proxy({
   emitCustomEvent(name, event) {
     if (name === "fletching:made") made.push(event);
     if (name === "skills:produced") produced.push(event);
+    if (name === "fletching:bowstring-consumption" && event.player === saveBowstringFor) event.consume = false;
   },
 }, { get: (target, key) => target[key] ?? (() => {}) });
 
@@ -141,6 +143,22 @@ function liveFletchingPlayer(index) {
   }));
   return player;
 }
+
+test("preserving a bow string reports only the item consumed", () => {
+  const player = liveFletchingPlayer(61003);
+  saveBowstringFor = player;
+  const inventory = player.getInventory();
+  inventory.setItems(Array.from({ length: 28 }, (_, slot) => new core.Item(
+    slot === 0 ? I.OAK_SHORTBOW_U_ : slot === 1 ? I.BOW_STRING : I.BRONZE_BAR, 1,
+  )));
+
+  assert.equal(shared.handlePair(player, I.OAK_SHORTBOW_U_, I.BOW_STRING), true);
+  tasks.at(-1).execute();
+  assert.equal(inventory.getAmount(I.OAK_SHORTBOW), 1);
+  assert.equal(inventory.getAmount(I.OAK_SHORTBOW_U_), 0);
+  assert.equal(inventory.getAmount(I.BOW_STRING), 1);
+  assert.deepEqual(made.find((event) => event.player === player).inputs, [{ itemId: I.OAK_SHORTBOW_U_, amount: 1 }]);
+});
 
 test("the real scheduler uses production location after teleport and cancels queued walking", () => {
   const oldTaskManager = taskManager;

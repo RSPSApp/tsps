@@ -340,6 +340,11 @@ export class PacketSender {
     return this;
   }
 
+  /** Every varp the client has been sent, by id (what a reconnecting client is replayed): the packets' own state. */
+  public sentVarps(): ReadonlyMap<number, number> {
+    return this.varps;
+  }
+
   public replayVarps(): void {
     for (const [id, value] of this.varps) this.player.getSession().sendClientPacket(encodeVarp(id, value));
   }
@@ -1061,12 +1066,7 @@ export class PacketSender {
     const closed = this.closeTrackedInterfaces();
     this.endBankSearch(interfaceId);
     this.emitInterfaceClosed(interfaceId);
-    if (closed) {
-      if (interfaceId === 300 || interfaceId === 334 || interfaceId === 335) {
-        this.sendSubInterface((161 << 16) | 79, MAIN_INVENTORY_GROUP_ID, 1);
-      }
-      return this;
-    }
+    if (closed) return this;
     if (interfaceId >= 0) {
       this.player.getSession().sendClientPacket(encodeWidgetClose(interfaceId));
     }
@@ -1666,6 +1666,11 @@ export class PacketSender {
 
   isWorldMapOpen(): boolean {
     return this.subInterfaceTargets.has(WORLD_MAP_GROUP_ID);
+  }
+
+  /** Every group mounted as a sub-interface right now, with where and how (read-only copies). */
+  getOpenSubInterfaces(): SubInterfaceMount[] {
+    return [...this.subInterfaceTargets.values()];
   }
 
   /** Whether `groupId` is mounted as a sub-interface (modal or overlay) right now. */

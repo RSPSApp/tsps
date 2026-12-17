@@ -27,7 +27,7 @@
       "name": "Jubbly Jive",
       "dbrow": 7244,
       "level": 55,
-      "requires": {"rapidResistance": 2},
+      "requires": {"rapidResistance": 2, "fetidWaterResistance": 1},
       "master": { "npc": 15098, "name": "Gurtob", "page": "Gurtob", "ship": "bt_gurtob", "tile": [3, 3] },
       "assistant": { "npc": 15102, "name": "Ros", "tiles": [[3, 2], [3, 3]] },
       "ships": [

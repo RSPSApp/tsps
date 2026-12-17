@@ -51,6 +51,7 @@ import {
   PlayerAppearance,
   resolveGameframeRoot,
   encodePluginMessage,
+  encodeTriggerOnDialogAbort,
   ChatType,
 } from "./protocol/ClientProtocol";
 import {
@@ -140,6 +141,18 @@ export function dispatchClientMessages(player: Player, messages: ClientMessages)
   const connection = CONNECTIONS.get(player);
   if (!connection) return false;
   connection.inject(messages);
+  return true;
+}
+
+/**
+ * Gives a server bot (BotPlayerSession) the same input pipeline a client has, so the player SDK
+ * can drive it with client messages: they queue, wait out animation stalls and run at the start
+ * of its turn like a player's clicks. Nothing is sent back; the bot keeps its own session.
+ */
+export function attachBotInput(player: Player): boolean {
+  if (CONNECTIONS.has(player)) return true;
+  if (!player.isPlayerBot?.()) return false;
+  new ClientConnection(new HeadlessBinaryChannel()).bindBotPlayer(player);
   return true;
 }
 
@@ -499,6 +512,8 @@ export class ClientConnection {
         !(target.getSession() instanceof BotPlayerSession || target.getSession().getChannel() instanceof HeadlessBinaryChannel) ||
         World.getRemovePlayerQueue().includes(target) || World.getRemovePlayerQueue().includes(owner) ||
         owner.busy() || target.busy()) return false;
+    // A watched bot goes on playing: its clicks keep their own connection (inject), made now if it had none.
+    if (options.readOnly) attachBotInput(target);
     this.control = { owner, target, targetSession: target.getSession(), targetConnection: CONNECTIONS.get(target), released, readOnly: options.readOnly === true };
     if (this.control.readOnly) {
       this.turnPackets = [];
@@ -558,13 +573,28 @@ export class ClientConnection {
     return true;
   }
 
+  /** Input only: the bot's own session stays, and runs this connection's turn queue. */
+  /** Bound to a server bot (bindBotPlayer): its input is the player SDK's clicks, not a socket. */
+  private botInput = false;
+
+  public bindBotPlayer(player: Player): void {
+    this.player = player;
+    this.botInput = true;
+    player.getSession().setTurnPacketProcessor(() => this.processTurnPackets(), () => this.hasTurnInput());
+    CONNECTIONS.set(player, this);
+  }
+
   private bindControlledPlayer(player: Player): void {
     this.turnPackets = [];
     this.stalledInput = null;
     this.player = player;
     const session = new PlayerSession(this.channel);
     session.setPlayer(player);
-    session.setTurnPacketProcessor(() => this.processTurnPackets());
+    const watched = this.control?.readOnly ? this.control.targetConnection : undefined;
+    session.setTurnPacketProcessor(
+      () => { this.processTurnPackets(); watched?.processTurnPackets(); },
+      () => this.hasTurnInput() || watched?.hasTurnInput() === true,
+    );
     player.setSession(session);
     CONNECTIONS.set(player, this);
     player.setNeedsPlacement(true);
@@ -678,9 +708,29 @@ export class ClientConnection {
   }
 
   public inject(messages: ClientMessages): void {
+    // Watching is read-only for the viewer alone: what the watched player's own script clicks goes by its own connection.
+    if (this.control?.readOnly && this.control.targetConnection) return this.control.targetConnection.inject(messages);
+    // A server bot's clicks have no network to decode in order: they reach its turn queue now, as a client's packets that arrived
+    // before the tick do, so a click its brain makes is acted on at its turn in the same tick (the brain runs before the turns).
+    if (this.botInput) {
+      this.dispatch(messages).catch((error) => console.warn("[network] injected client packet rejected", error));
+      return;
+    }
     this.input = this.input.then(() => this.dispatch(messages)).catch((error) => {
       console.warn("[network] injected client packet rejected", error);
     });
+  }
+
+  /**
+   * A bot answers a prompt without a screen of its own; whoever watches it (the panel's Watch) drew the box, and a client
+   * closes its box only when its own player presses Enter. So once the answer is acted on, the box is closed there without
+   * answering (trigger_ondialogabort runs meslayer_ondialogabort), unless the answer opened another prompt (a PIN keypad).
+   * Sent after the answer, not when it arrives: the click that opens a prompt (Withdraw-X) comes in the same tick, before it.
+   */
+  private closeAnsweredPrompt(): void {
+    if (this.botInput && this.player && !this.player.getPacketSender().hasInputPrompt()) {
+      this.player.getSession().sendClientPacket(encodeTriggerOnDialogAbort());
+    }
   }
 
   public idle(): Promise<void> {
@@ -700,6 +750,11 @@ export class ClientConnection {
    * They run even after a disconnect: input that arrived still counts while the player is held
    * in the world.
    */
+  /** Clicks are waiting for this player's next turn. */
+  public hasTurnInput(): boolean {
+    return this.turnPackets.length > 0 || this.stalledInput != null;
+  }
+
   public processTurnPackets(): void {
     if (this.turnPackets.length === 0 && this.stalledInput == null) return;
     const packets: ClientMessages = [];
@@ -827,7 +882,9 @@ export class ClientConnection {
         }
         case "movement_input":
           if (this.player && this.player.getStatus() !== PlayerStatus.TRADING) {
-            PluginManager.emitCustomEvent("player:movement-input", { player: this.player, packet });
+            const input = { player: this.player, packet, handled: false };
+            PluginManager.emitCustomEvent("player:before-movement-input", input);
+            if (!input.handled) PluginManager.emitCustomEvent("player:movement-input", input);
           }
           continue;
         case "move":
@@ -1064,6 +1121,7 @@ export class ClientConnection {
           if (this.player?.getEnteredAmountAction() === action) {
             this.player?.setEnteredAmountAction(null);
           }
+          this.closeAnsweredPrompt();
           continue;
         }
         case "dialogue_input": {
@@ -1074,6 +1132,7 @@ export class ClientConnection {
           if (this.player?.getEnteredSyntaxAction() === action) {
             this.player?.setEnteredSyntaxAction(null);
           }
+          this.closeAnsweredPrompt();
           continue;
         }
         case "widget_action":
@@ -1764,7 +1823,11 @@ export class ClientConnection {
       const altSaved = String(characterSave?.getDisplayName?.() ?? "");
       if (altSaved && Accounts.key(altSaved) === Accounts.key(username)) username = altSaved;
     }
-    const pending: PendingLogin = { username, credentialName: primaryName, profile, passwordHash, save: characterSave, loginTokens, reconnect: (flags & LOGIN_FLAG_RECONNECT) !== 0 };
+    const pending: PendingLogin = {
+      username, credentialName: primaryName, isNewLoginAccount: credentials == null,
+      profile, passwordHash, save: characterSave, loginTokens,
+      reconnect: (flags & LOGIN_FLAG_RECONNECT) !== 0,
+    };
     const savedName = String((save ?? credentials)?.getDisplayName?.() ?? "");
     let responseName = savedName && Accounts.key(savedName) === Accounts.key(primaryName) ? savedName : primaryName;
     if (Accounts.key(pending.username) === Accounts.key(primaryName)) pending.username = responseName;
@@ -1815,7 +1878,7 @@ export class ClientConnection {
       return;
     }
     const session = new PlayerSession(this.channel);
-    session.setTurnPacketProcessor(() => this.processTurnPackets());
+    session.setTurnPacketProcessor(() => this.processTurnPackets(), () => this.hasTurnInput());
     const player = new Player(session, GameConstants.DEFAULT_LOCATION.clone());
     session.setPlayer(player);
     player.setUsername(pending.username);
@@ -1861,6 +1924,8 @@ export class ClientConnection {
       player,
       username: player.getUsername(),
       isNewAccount: pending.save == null,
+      accountName: pending.credentialName,
+      isNewLoginAccount: pending.isNewLoginAccount,
       profile: pending.profile,
       reconnect: pending.reconnect === true,
     });

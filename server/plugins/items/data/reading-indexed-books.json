@@ -1,0 +1,340 @@
+{
+  "_source": "Spreads, lines, item pictures and page flow as live sends the Cocktail guide in the indexed book (680): rsprox recording of opening it and turning every page. 'index' maps a contents entry to the spread it opens.",
+  "Cocktail guide": {
+    "title": "The Blurberry Cocktail Guide",
+    "index": {
+      "Blurberry Special": 1,
+      "Chocolate Saturday": 2,
+      "Drunk Dragon": 3,
+      "Fruit Blast": 4,
+      "Pineapple Punch": 5,
+      "Short Green Guy": 6,
+      "Wizard Blizzard": 7
+    },
+    "spreads": [
+      [
+        [
+          " ",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "<col=000080>Cocktail Recipes",
+          " ",
+          " ",
+          {
+            "index": "Blurberry Special"
+          },
+          {
+            "index": "Chocolate Saturday"
+          },
+          {
+            "index": "Drunk Dragon"
+          },
+          {
+            "index": "Fruit Blast"
+          },
+          {
+            "index": "Pineapple Punch"
+          },
+          {
+            "index": "Short Green Guy"
+          },
+          {
+            "index": "Wizard Blizzard"
+          },
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<col=000080>Blurberry Special",
+          "",
+          "",
+          "",
+          {
+            "model": 2064,
+            "zoom": 300
+          },
+          "",
+          "",
+          "Ingredients:",
+          "",
+          "1 shot vodka",
+          "1 shot gin",
+          "1 shot brandy",
+          "Juice 2 lemons",
+          "Juice 1 orange",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "Mix the ingredients together",
+          "in the cocktail shaker. Shake",
+          "well and pour into a glass.",
+          "Add diced orange followed by",
+          "chunks of lemon. Top the",
+          "glass with a slice of lime and",
+          "finish with some equa leaves.",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<col=000080>Chocolate Saturday",
+          "",
+          "",
+          "",
+          {
+            "model": 2074,
+            "zoom": 300
+          },
+          "",
+          "",
+          "Ingredients:",
+          "",
+          "1 shot whisky",
+          "1 sprig of equa leaves",
+          "Dash of milk",
+          "1 bar of chocolate",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "Mix the ingredients together",
+          "in the cocktail shaker along",
+          "with a crumbled chocolate",
+          "bar. Shake well and pour into",
+          "a glass. Warm it in an oven,",
+          "then add fresh cream. Finally",
+          "sprinkle with chocolate dust.",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<col=000080>Drunk Dragon",
+          "",
+          "",
+          "",
+          {
+            "model": 2092,
+            "zoom": 300
+          },
+          "",
+          "",
+          "Ingredients:",
+          "",
+          "1 shot vodka",
+          "1 shot gin",
+          "Dwellberry juice",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "Mix the ingredients together",
+          "in the cocktail shaker. Shake",
+          "well and pour into a glass.",
+          "Add diced pineapple then top",
+          "with fresh cream.",
+          "Heat the drink briefly in a",
+          "warm oven before serving.",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<col=000080>Fruit Blast",
+          "",
+          "",
+          "",
+          {
+            "model": 2084,
+            "zoom": 300
+          },
+          "",
+          "",
+          "Ingredients:",
+          "",
+          "Juice 1 pineapple",
+          "Juice 1 orange",
+          "Juice 1 lemon",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "Mix the ingredients together",
+          "in the cocktail shaker. Shake",
+          "well and pour into a glass.",
+          "Simply top with slices of fresh",
+          "lemon to finish this light and",
+          "refreshing mix.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<col=000080>Pineapple Punch",
+          "",
+          "",
+          "",
+          {
+            "model": 2048,
+            "zoom": 300
+          },
+          "",
+          "",
+          "Ingredients:",
+          "",
+          "Juice 1 lemon",
+          "Juice 1 orange",
+          "Juice 2 pineapples",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "Mix the ingredients together",
+          "in the cocktail shaker. Shake",
+          "well and pour into a glass.",
+          "Add chunks of pineapple",
+          "followed by diced lime.",
+          "Finish the drink by placing a",
+          "single slice of orange on top.",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<col=000080>Short Green Guy (SGG)",
+          "",
+          "",
+          "",
+          {
+            "model": 2080,
+            "zoom": 300
+          },
+          "",
+          "",
+          "Ingredients:",
+          "",
+          "1 shot vodka",
+          "Juice 3 limes",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "Mix the ingredients together",
+          "in the cocktail shaker. Shake",
+          "well and pour into a glass.",
+          "Add a sprinkling of equa",
+          "leaves followed by a single",
+          "lime slice to finish this gnome",
+          "classic.",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "<col=000080>Wizard Blizzard",
+          "",
+          "",
+          "",
+          {
+            "model": 2054,
+            "zoom": 300
+          },
+          "",
+          "",
+          "Ingredients:",
+          "",
+          "2 shots vodka",
+          "1 shot gin",
+          "Juice 1 orange",
+          "Juice 1 lime",
+          "Juice 1 lemon",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "Mix the ingredients together",
+          "in the cocktail shaker. Shake",
+          "well and pour into a glass.",
+          "Add pineapple chunks to the",
+          "drink.",
+          "Finally finish this magical",
+          "concoction with slices of lime.",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ]
+    ]
+  }
+}

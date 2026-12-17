@@ -106,8 +106,8 @@ Newest first. One line each, linked to its issue or PR when there is one.
   Junior Jim's step (`grantRaft`) does. `quest pandemonium complete` therefore skips the raft.
 - **open** The Boat Emporium (Junior Jim's Buy-boat) runs through the Omnishop, which the MCP
   `shop` / `shop_buy` tools can't see.
-- **open** `PlayerBots.plugin.js` fails to load: `standardwebhooks` is used but not declared in
-  `server/package.json`. Not part of this quest.
+- **gone** `PlayerBots.plugin.js` failed to load (`standardwebhooks` undeclared); the plugin has
+  since been removed. Not part of this quest.
 - **fixed** Private floor items (the large hat, the journal and the warning note) despawned after
   the default 300 ticks and were re-created only on login or zone entry, so the hat vanished
   mid-quest. They now use a 6000-tick despawn (`QUEST_FLOOR_DESPAWN_TICKS`). No regression test

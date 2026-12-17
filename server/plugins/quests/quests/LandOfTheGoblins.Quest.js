@@ -192,12 +192,11 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   // NPCs (cache names in NpcIdentifiers.ts).
   const GRUBFOOT_NPC_ID = NpcIdentifiers.GRUBFOOT_8; // 11255, mine entrance / lab
   const GRUBFOOT_POST_NPC_ID = NpcIdentifiers.GRUBFOOT_9; // 11259, Goblin Village after the quest
-  const OLDAK_LAB_NPC_ID = NpcIdentifiers.OLDAK; // 11265, lab id (no spawn; ASOH spawns 11384 there)
-  const OLDAK_ALT_NPC_ID = NpcIdentifiers.OLDAK_2; // 11266, alternate lab id
-  const OLDAK_RING_NPC_ID = NpcIdentifiers.OLDAK_3; // 11384, the lab Oldak ASOH spawns, and the fungus-ring one
-  const OLDAK_YUBIUSK_NPC_ID = NpcIdentifiers.OLDAK_4; // 11385, Yu'biusk portal
-  /** Every lab Oldak id (11384 is another quest's spawn, and its own ring variant). */
-  const OLDAK_LAB_NPC_IDS = new Set([OLDAK_LAB_NPC_ID, OLDAK_ALT_NPC_ID]);
+  const OLDAK_LAB_NPC_ID = NpcIdentifiers.OLDAK_3; // 11384 dorgesh_oldak_there, the world spawn 11398's form
+  const OLDAK_CUTSCENE_NPC_ID = NpcIdentifiers.OLDAK; // 11265 lotg_oldak_cutscene (no spawn)
+  const OLDAK_RING_NPC_ID = NpcIdentifiers.OLDAK_4; // 11385 dorgesh_oldak_there_1op, without Buy-sphere
+  const OLDAK_YUBIUSK_NPC_ID = NpcIdentifiers.OLDAK_2; // 11266 lotg_oldak_yubiusk
+  const OLDAK_LAB_NPC_IDS = new Set([OLDAK_LAB_NPC_ID, OLDAK_CUTSCENE_NPC_ID]);
   const ZANIK_LAB_NPC_ID = NpcIdentifiers.ZANIK_17; // 11260
   const ZANIK_CAVE_NPC_ID = NpcIdentifiers.ZANIK_18; // 11261
   const ZANIK_PRISON_NPC_ID = NpcIdentifiers.ZANIK_21; // 11264
@@ -481,11 +480,14 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     { from: { x: 3736, y: 4312 }, to: { x: 3734, y: 4310 } }, // purple
   ];
   const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
-  const RING_OLDAK_TILE = { x: 2743, y: 5221 };
-  const RING_ZANIK_TILE = { x: 2733, y: 5222 };
-  const YUBIUSK_OLDAK_TILE = { x: 3540, y: 4384 };
+  // rsprox 1694 (revision 226): at the fungus ring Oldak faces south and Zanik east (ticks 2465 and 2467). In
+  // Yu'biusk, once the arrival is over (tick 2568), Oldak stands by the portal facing north-west (from tick 2559)
+  // and the player two tiles north of him.
+  const RING_OLDAK_TILE = { x: 2741, y: 5220 };
+  const RING_ZANIK_TILE = { x: 2737, y: 5220 };
+  const YUBIUSK_OLDAK_TILE = { x: 3572, y: 4371 };
   const YUBIUSK_ZANIK_TILE = { x: 3538, y: 4380 };
-  const YUBIUSK_TELEPORT_TILE = { x: 3540, y: 4386 };
+  const YUBIUSK_TELEPORT_TILE = { x: 3572, y: 4373 };
   const LAB_RETURN_TILE = { x: 2703, y: 5367 };
 
   const BLACK_MUSHROOM_ZONE = { minX: 2560, maxX: 2630, minY: 9780, maxY: 9870, levels: [0] };
@@ -896,7 +898,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
 
   /** Spawns exactly the NPCs the player's current stage/state calls for. */
   function syncQuestNpcs(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const stage = quest.getStage(player);
     const complete = quest.isComplete(player);
 
@@ -952,15 +954,15 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     }
 
     if (questActive(player) && stage === STAGE_MACHINE) {
-      moveTracked(player, "oldak-ring", OLDAK_RING_NPC_ID, RING_OLDAK_TILE);
-      moveTracked(player, "zanik-ring", ZANIK_RING_NPC_ID, RING_ZANIK_TILE);
+      moveTracked(player, "oldak-ring", OLDAK_RING_NPC_ID, RING_OLDAK_TILE, 0, api.core.Direction.SOUTH.getId());
+      moveTracked(player, "zanik-ring", ZANIK_RING_NPC_ID, RING_ZANIK_TILE, 0, api.core.Direction.EAST.getId());
     } else {
       removeTracked(player, "oldak-ring");
       removeTracked(player, "zanik-ring");
     }
 
     if (questActive(player) && stage >= STAGE_YUBIUSK && stage < STAGE_BOX) {
-      moveTracked(player, "oldak-yubiusk", OLDAK_YUBIUSK_NPC_ID, YUBIUSK_OLDAK_TILE);
+      moveTracked(player, "oldak-yubiusk", OLDAK_YUBIUSK_NPC_ID, YUBIUSK_OLDAK_TILE, 0, api.core.Direction.NORTH_WEST.getId());
       moveTracked(player, "zanik-yubiusk", ZANIK_YUBIUSK_NPC_ID, YUBIUSK_ZANIK_TILE);
     } else {
       removeTracked(player, "oldak-yubiusk");
@@ -1071,11 +1073,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       return "the-temple-of-tribes-talking-to-zanik-again";
     }
     if (npcId === OLDAK_RING_NPC_ID) {
-      // 11384 is both the ring Oldak and the lab one Another Slice of H.A.M.
-      // spawns; only the machine stage wants the ring conversation.
-      return stage === STAGE_MACHINE
-        ? "path-to-yu-biusk-talking-to-oldak"
-        : selectOldakLabVariant(player, stage);
+      return stage === STAGE_MACHINE ? "path-to-yu-biusk-talking-to-oldak" : null;
     }
     if (npcId === ZANIK_RING_NPC_ID) {
       return stage === STAGE_MACHINE ? "path-to-yu-biusk-talking-to-zanik" : null;
@@ -1424,7 +1422,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       // "You go into temple now, <name>." follows; its continue starts the descent (handleDialogueLine).
       return;
     }
-    if (OLDAK_LAB_NPC_IDS.has(npcId) || npcId === OLDAK_RING_NPC_ID) {
+    if (OLDAK_LAB_NPC_IDS.has(npcId)) {
       if (text === "Can I buy a teleport sphere please?") {
         event.end = true;
         offerSpheres(player, npcId, true);
@@ -1465,13 +1463,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     Scenes.controls(player, true, true);
     Scenes.fade(player, true);
     Scenes.camera(player, [3568, 4366, 450], [3576, 4374, 250], { rate: 232, rate2: 232 });
-    Scenes.later(player, 3, () => {
-      Scenes.fade(player, false);
-      Scenes.camera(player, [3546, 4389, 580], [3537, 4389, 380], { rate: 232, rate2: 232 });
-    });
-    Scenes.later(player, 8, () => {
-      Scenes.camera(player, [3534, 4396, 650], [3537, 4390, 350]);
-    });
+    Scenes.later(player, 3, () => Scenes.fade(player, false));
     Scenes.later(player, 10, () => {
       setFairyRingAnimating(player, 0);
       finishCutscene(player);
@@ -1605,7 +1597,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       return;
     }
     if (
-      (OLDAK_LAB_NPC_IDS.has(npcId) || npcId === OLDAK_RING_NPC_ID) &&
+      npcId === OLDAK_RING_NPC_ID &&
       quest.getStage(player) === STAGE_MACHINE &&
       value.includes("The inner circle has a radius of one zurg")
     ) {
@@ -1652,7 +1644,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       return;
     }
     if (
-      (OLDAK_LAB_NPC_IDS.has(npcId) || npcId === OLDAK_RING_NPC_ID || npcId === ZANIK_LAB_NPC_ID) &&
+      (OLDAK_LAB_NPC_IDS.has(npcId) || npcId === ZANIK_LAB_NPC_ID) &&
       value.includes("meet us by the fungus ring") &&
       quest.getStage(player) === STAGE_YUBIUSK_KNOWN
     ) {
@@ -1756,7 +1748,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       startTranscript(api, player, npcId, PAGE, variant, withoutWikiMarkers);
       return;
     }
-    if (option === "Buy-sphere" && npcId === OLDAK_RING_NPC_ID) {
+    if (option === "Buy-sphere" && npcId === OLDAK_LAB_NPC_ID) {
       event.handled = true;
       offerSpheres(player, npcId, false);
       return;
@@ -2216,7 +2208,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
 
   function handleQuestZoneEnter(event) {
     const { player } = event;
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     if (quest.getStage(player) === STAGE_TEMPLE && inZone(player, TEMPLE_ZONE)) {
       setStage(player, STAGE_SPHERE);
     }
@@ -2316,7 +2308,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
         "<str>The machine worked and opened a portal to Yu'biusk.</str>",
         "",
         "We arrived in <col=800000>Yu'biusk</col>. I should look around",
-        "and find the <col=800000>strange box</col> to the north.",
+        "and find the <col=800000>strange box</col> to the north-west.",
       ];
     }
     if (stage >= STAGE_MACHINE) {

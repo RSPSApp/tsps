@@ -70,6 +70,15 @@ function raidOf(player) {
   return raid && raids.get(raid.id) === raid ? raid : null;
 }
 
+/**
+ * The room a player is in. `raid.room` is the one the party has reached, which the first member to
+ * travel on changes: whatever takes someone out of a room asks for this one.
+ */
+function roomOf(player) {
+  const raid = raidOf(player);
+  return raid?.rooms.get(raid.member(player).roomKey) ?? null;
+}
+
 function areaClass() {
   if (AreaClass) return AreaClass;
   const { PrivateArea, Boundary } = Shared.core();
@@ -92,9 +101,10 @@ function areaClass() {
       return false;
     }
 
+    /** Not the engine's: that ends an instance with its last player, but this one lasts as long as the raid. */
     postLeave(mobile, logout) {
       if (mobile.isPlayer?.()) this.raid.onAreaLeave(mobile.getAsPlayer(), logout);
-      super.postLeave(mobile, logout);
+      this.remove(mobile);
     }
 
     process() {
@@ -137,6 +147,8 @@ class Member {
     this.counted = false;
     /** Between two rooms (the fade): the HUD shows the slot as away. */
     this.moving = false;
+    /** The key of the room they are on their way to. */
+    this.goingTo = null;
   }
 }
 
@@ -170,12 +182,22 @@ class Room {
     return Shared.loc(tile);
   }
 
+  /** Where someone who comes in, comes back or gets up stands. */
+  arrivalTile() {
+    return this.def.arrival;
+  }
+
   isStarted() {
     return this.stage === STAGE.STARTED;
   }
 
   isCompleted() {
     return this.stage === STAGE.COMPLETED;
+  }
+
+  /** Whether someone who arrives now, or comes back, takes part in the fight. */
+  takesFighters() {
+    return this.isStarted();
   }
 
   /** Called once when the party reaches the room. */
@@ -300,6 +322,7 @@ class Room {
     this.stage = STAGE.STARTED;
     this.startCycle = Shared.cycle();
     this.size = this.raid.partySize();
+    this.raid.smallestSize = Math.min(this.raid.smallestSize ?? this.size, this.size);
     for (const player of this.roomPlayers()) {
       this.raid.member(player).fighting = true;
       if (this.def.announce) player.sendMessage(`Challenge started: ${this.def.name}.`);
@@ -446,7 +469,7 @@ class Raid {
     this.controller = 0x3000000 + this.id;
     this.players = [];
     this.members = new Map();
-    /** Members who logged out, by username: { fight }. */
+    /** Members who logged out, by username: { fight, room }, whether they fell by it and in which room. */
     this.away = new Map();
     /** The party when the leader went in: the HUD keeps their slots. */
     this.roster = [...party.members];
@@ -457,6 +480,11 @@ class Raid {
     /** The raid's clock (10036): from the first challenge, never reset, stopped after Ocellus. */
     this.raidStart = -1;
     this.finishedTicks = -1;
+    /**
+     * The smallest party that any challenge of the raid was scaled for, taken as each one starts. A
+     * wipe ends the raid, so every challenge it holds was won once the vault asks.
+     */
+    this.smallestSize = null;
     /** Bosses beaten past the Guardian (0-3), and the side taken through each section. */
     this.section = 0;
     this.path = {};
@@ -464,6 +492,8 @@ class Raid {
     this.watchers = new Map();
     this.lastCycle = -1;
     this.over = false;
+    /** Wiped, with everyone moved out in a moment: nobody who logs in comes back to it. */
+    this.failing = false;
     // Only the leader is in; the others join as they go through the door themselves.
     this.add(leader);
     raids.set(this.id, this);
@@ -514,25 +544,42 @@ class Raid {
     this.member(player);
   }
 
-  /** The room for a key, built the first time the party reaches it; it becomes the current one. */
+  /** How far into the raid a room is: a boss, the Nexus after it, the next boss. */
+  progressOf(key) {
+    if (key === "GUARDIAN") return 0;
+    if (key === "HUB") return 2 * this.section + 1;
+    if (key === "OCELLUS") return 8;
+    return key === "VAULT" ? 9 : 2 * ROOMS[key].section;
+  }
+
+  /**
+   * The room for a key, built the first time the party reaches it. It becomes the current one, unless
+   * the party is further on: a member who follows later must not take the raid back from its fight.
+   */
   buildRoom(key) {
     let room = this.rooms.get(key);
     if (!room) {
       const RoomClass = roomTypes.get(key) ?? Room;
       room = new RoomClass(this, ROOMS[key]);
       this.rooms.set(key, room);
-      this.room = room;
       room.build();
     }
-    this.room = room;
+    if (!this.room || this.progressOf(key) >= this.progressOf(this.room.key)) this.room = room;
     return room;
   }
 
-  /** Rooms nobody is in any more (and that the party has left behind) are taken down. */
+  /**
+   * A room stands from the first click that leads to it until nobody needs it: its NPCs, locs and
+   * tasks, and the Nexus' instance with it. This takes down the ones that the party has left behind
+   * and that nobody is in, on the way to or watching. The party's own room stays, also while it is
+   * empty, and `dispose` takes the rest.
+   */
   pruneRooms() {
+    const needed = new Set([this.room?.key]);
+    for (const player of this.players) needed.add(this.member(player).roomKey).add(this.member(player).goingTo);
+    for (const watcher of this.watchers.values()) needed.add(watcher.parkedIn).add(watcher.roomKey);
     for (const [key, room] of [...this.rooms]) {
-      if (room === this.room) continue;
-      if (this.players.some((player) => this.member(player).roomKey === key)) continue;
+      if (needed.has(key)) continue;
       room.destroy();
       this.rooms.delete(key);
     }
@@ -547,15 +594,17 @@ class Raid {
     const room = this.buildRoom(key);
     const member = this.member(player);
     member.moving = true;
+    member.goingTo = key;
     Shared.fade(player, true);
     player.getMovementQueue().reset().setBlockMovement(true);
     Shared.later(player, ROOM_MOVE_DELAY, () => {
       if (!this.players.includes(player) || this.over) return;
       member.moving = false;
+      member.goingTo = null;
       member.roomKey = room.key;
-      member.fighting = room.isStarted();
+      member.fighting = room.takesFighters();
       player.getMovementQueue().setBlockMovement(false);
-      this.placeIn(player, room, tile ?? room.def.arrival);
+      this.placeIn(player, room, tile ?? room.arrivalTile());
       Shared.fade(player, false);
       if (!room.isStarted()) player.getPacketSender().sendSong(MUSIC.IN_RAID);
       Shared.later(player, ROOM_HUD_DELAY, () => {
@@ -563,7 +612,7 @@ class Raid {
       });
       room.onArrive?.(player);
       this.pruneRooms();
-      this.followWithWatchers(room);
+      this.followWithWatchers(this.room);
     });
   }
 
@@ -632,6 +681,7 @@ class Raid {
     Shared.later(player, ROOM_MOVE_DELAY, () => {
       if (this.watchers.get(player) !== watcher) return;
       this.park(player, room);
+      watcher.parkedIn = room.key;
       watchView(player, room);
       watcher.moving = false;
       const sender = player.getPacketSender();
@@ -671,6 +721,8 @@ class Raid {
       Shared.later(player, ROOM_MOVE_DELAY, () => {
         if (this.watchers.get(player) !== watcher) return;
         this.park(player, room);
+        watcher.parkedIn = room.key;
+        this.pruneRooms();
         watchView(player, room);
         watcher.moving = false;
         Shared.fade(player, false);
@@ -690,6 +742,7 @@ class Raid {
     this.watchers.delete(player);
     this.closeHud(player);
     this.leaveArea(player);
+    this.pruneRooms();
     Shared.fade(player, true);
     Shared.later(player, ROOM_MOVE_DELAY, () => {
       player.getMovementQueue().setBlockMovement(false);
@@ -709,7 +762,10 @@ class Raid {
 
   /** A room's challenge was won: the Nexus' next section opens (Hub.*), the raid ends after Ocellus. */
   roomCompleted(room) {
-    if (room.def.section) this.section = Math.max(this.section, room.def.section);
+    if (!room.def.section) return;
+    this.section = Math.max(this.section, room.def.section);
+    // Someone who stayed behind in the Nexus keeps it standing with the last visit's doors.
+    this.rooms.get("HUB")?.refurnish();
   }
 
   /** "The Fractured Archive: Total completion time: .." (captured), and the clock stops. */
@@ -890,17 +946,17 @@ class Raid {
    */
   onPlayerDied(player) {
     const member = this.member(player);
-    const room = this.room;
+    const room = roomOf(player);
     const deaths = (Number(player.getAttribute(ATTR_DEATHS)) || 0) + 1;
     player.setAttribute(ATTR_DEATHS, deaths);
     record(player, "overall", "deaths");
-    if (room && member.roomKey === room.key) record(player, room.key, "deaths");
+    if (room) record(player, room.key, "deaths");
     player.sendMessage(`You have died. Total deaths: <col=ff0000>${deaths}</col>.`);
     for (const other of this.players) {
       if (other !== player) other.sendMessage(`<col=ff0000>${Shared.displayName(player)}</col> has died. Total deaths: <col=ff0000>${deaths}</col>.`);
     }
-    if (!room || member.roomKey !== room.key || !room.isStarted() || !member.fighting) {
-      player.moveTo(Shared.loc(room?.def.arrival ?? TILE.RAID_ARRIVAL));
+    if (!room?.isStarted() || !member.fighting) {
+      player.moveTo(room ? room.worldLoc(room.arrivalTile()) : Shared.loc(TILE.RAID_ARRIVAL));
       return;
     }
     member.dead = true;
@@ -973,7 +1029,7 @@ class Raid {
     player.getMovementQueue().setBlockMovement(false);
     player.setUntargetable(false);
     player.getPacketSender().sendVarbit(Shared.id("varbit", "SPECTATE_MODE"), 0).sendVarbit(Shared.id("varbit", "SPECTATE_SLOT"), 0);
-    player.moveTo(Shared.loc(room.def.arrival));
+    player.moveTo(room.worldLoc(room.arrivalTile()));
   }
 
   /** The raid fails once nobody in the challenge is standing. */
@@ -989,6 +1045,7 @@ class Raid {
   /** Everyone back in the lobby, their items lost as a death would take them (captured). */
   fail() {
     if (this.over) return;
+    this.failing = true;
     this.room?.fail();
     const players = [...this.players];
     for (const player of players) {
@@ -1003,8 +1060,8 @@ class Raid {
         const fought = this.member(player).fighting;
         record(player, "overall", "wipes");
         record(player, "overall", "failures");
-        this.remove(player);
         this.leaveArea(player);
+        this.remove(player);
         player.moveTo(Shared.loc(TILE.WIPE_RETURN));
         if (fought) Shared.core().PlayerDeathTask.loseItemsAsDeath(player, Shared.loc(TILE.WIPE_RETURN));
         Shared.fade(player, false);
@@ -1025,8 +1082,8 @@ class Raid {
     Shared.later(player, LEAVE_MOVE_DELAY, () => {
       player.getMovementQueue().setBlockMovement(false);
       if (!this.players.includes(player)) return;
-      this.remove(player);
       this.leaveArea(player);
+      this.remove(player);
       player.moveTo(Shared.loc(TILE.LEAVE));
       Shared.fade(player, false);
       player.getPacketSender().sendSong(MUSIC.INTO_THE_ARCHIVE);
@@ -1041,8 +1098,8 @@ class Raid {
     Shared.later(player, LEAVE_MOVE_DELAY, () => {
       player.getMovementQueue().setBlockMovement(false);
       if (!this.players.includes(player)) return;
-      this.remove(player);
       this.leaveArea(player);
+      this.remove(player);
       player.moveTo(Shared.loc(TILE.LEAVE));
       Shared.fade(player, false);
       player.getPacketSender().sendSong(MUSIC.INTO_THE_ARCHIVE);
@@ -1051,7 +1108,11 @@ class Raid {
 
   /** Takes a player out of the raid and their party. */
   remove(player) {
+    // The room settles what the player is owed (the vault's loot), wherever in the raid they are.
+    this.room?.onPlayerGone?.(player);
     const member = this.members.get(player);
+    // The fade into another room ends here. Someone who is just dying stays held by their death, which lets go itself.
+    if (member?.moving && player.getHitpoints() > 0) player.getMovementQueue().setBlockMovement(false);
     if (member?.dead) {
       player.getMovementQueue().setBlockMovement(false);
       player.setUntargetable(false);
@@ -1067,26 +1128,33 @@ class Raid {
     Shared.api().emitCustomEvent("boss-hud:hide", { player, fade: false, afterTicks: 0 });
     this.party.remove(player);
     // Nobody left inside: the raid ends; anyone logged out finds no party when they return.
-    if (this.players.length === 0) this.dispose();
-    else this.checkWipe();
+    if (this.players.length === 0) {
+      this.dispose();
+      return;
+    }
+    this.pruneRooms();
+    this.checkWipe();
   }
 
   onAreaLeave(player, logout) {
     if (logout && this.watchers.delete(player)) {
+      this.pruneRooms();
       this.sendWatcherCount();
       return;
     }
     if (!this.players.includes(player)) return;
     if (logout) this.onLogout(player);
+    // Into another of the raid's areas, or out of it some way it did not see: with nobody left inside, no tick asks.
+    else Shared.later(this, 1, () => this.dropStrays());
   }
 
   /** A logout in a challenge counts as a death (estimate, as the Theatre of Blood); else it's safe. */
   onLogout(player) {
-    // Before the save that follows: the room settles what the player is owed (the vault's loot).
-    this.room?.onPlayerLogout?.(player);
+    // Before the save that follows, as in `remove`.
+    this.room?.onPlayerGone?.(player);
     const member = this.member(player);
     const fight = !!this.room?.isStarted() && member.fighting && !member.dead;
-    this.away.set(player.getUsername(), { fight: fight || member.dead });
+    this.away.set(player.getUsername(), { fight: fight || member.dead, room: member.roomKey });
     player.setAttribute(ATTR_LOGOUT, { raid: this.id, fight: fight || member.dead });
     this.players = this.players.filter((other) => other !== player);
     this.members.delete(player);
@@ -1095,13 +1163,14 @@ class Raid {
       this.dispose();
       return;
     }
+    this.pruneRooms();
     this.checkWipe();
   }
 
-  /** Back from a logout: into the party's room, watching if they fell. */
+  /** Back from a logout: into the party's room, and into its fight if one is on (ours), or watching it if they fell. */
   rejoin(player) {
     const away = this.away.get(player.getUsername());
-    if (!away || this.over) return false;
+    if (!away || this.over || this.failing) return false;
     this.away.delete(player.getUsername());
     player.setAttribute(ATTR_LOGOUT, null);
     this.add(player);
@@ -1110,22 +1179,28 @@ class Raid {
     const room = this.room;
     const member = this.member(player);
     member.roomKey = room.key;
-    this.placeIn(player, room, room.def.arrival);
-    if (away.fight && room?.isStarted()) {
-      member.fighting = true;
+    this.placeIn(player, room, room.arrivalTile());
+    // Who fell in an earlier fight is up again: the others have won it since.
+    const fell = away.fight && away.room === room.key;
+    member.fighting = fell ? room.isStarted() : room.takesFighters();
+    if (fell && member.fighting) {
       member.dead = true;
       this.spectate(player, room);
     }
     this.openHud(player);
+    // As for any arrival: the vault rolls the loot of a member who was away and shows them their chest.
+    room.onArrive?.(player);
     return true;
   }
 
+  /** The raid's end, however it came: nothing that it built stays. */
   dispose() {
     if (this.over) return;
     for (const player of [...this.watchers.keys()]) this.removeWatcher(player);
     this.over = true;
     Shared.cancel(this);
-    this.room?.destroy();
+    for (const room of this.rooms.values()) room.destroy();
+    this.rooms.clear();
     this.room = null;
     if (!this.area.isDestroyed()) this.area.destroy();
     raids.delete(this.id);
@@ -1313,5 +1388,5 @@ function styleMethod(style) {
 }
 
 module.exports = {
-  formatTime, STAGE, ATTR_RAID, ATTR_LOGOUT, ATTR_DEATHS, ROOMS, Room, Raid, registerRoom, raidOf, begin, byId, watchedBy, raids, styleMethod,
+  formatTime, STAGE, ATTR_RAID, ATTR_LOGOUT, ATTR_DEATHS, ROOMS, Room, Raid, registerRoom, raidOf, roomOf, begin, byId, watchedBy, raids, styleMethod,
 };

@@ -1049,7 +1049,6 @@ module.exports = function registerTheGolemQuest(api) {
   }
 
   function handleRuinsZoneEnter({ player }) {
-    if (player?.isPlayerBot?.() === true) return;
     markSeenUnderground(player);
   }
 

@@ -178,7 +178,7 @@ function uncharge({ player, item }) {
 }
 
 function processPlayer({ player }) {
-  if (!player?.isPlayerBot?.()) processUpkeep(player);
+  processUpkeep(player);
 }
 
 function attach(api) {

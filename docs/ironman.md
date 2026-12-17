@@ -56,7 +56,7 @@ Each rule comes from the rsprox capture database (https://rsprox.net/database) o
 | No trading with players, either way | all | "You are an Ironman. You stand alone." (captured); to someone asking an Ironman: "*name* is an Ironman. He/She stands alone." (captured) |
 | No picking up items other players own (their drops and kills, also once public; unowned spawns are fine). Stacks from different owners never merge, so a public stack cannot absorb someone else's drop | all | "You're an Ironman, so you can't take items that other players have dropped." (captured) |
 | No items from the Falador Party Room balloons (Wiki: Party chest, Party balloon): a pop takes nothing from the chest, and a drop another player popped is theirs (owned), so the pickup rule above applies. Ironmen cannot donate to the chest either (ours) | all | "As an Ironman, you stand alone." (donating, ours) |
-| No drop from a kill another player damaged in the last 60 seconds (the same damage record that decides the killer; 0-damage hits aren't recorded). Eligible personal Nex rewards are an exception (Wiki: Nex) | all | "As an Ironman, you don't get loot if other players helped you kill the monster." (captured) |
+| No drop from a kill another player damaged in the last 60 seconds (the same damage record that decides the killer; 0-damage hits aren't recorded). Group-boss rewards are exempt (Wiki: Ironman Mode): Tempoross, Wintertodt and Zalcano; Callisto, Venenatis and Vet'ion (their singles variants follow the same code path here *(ours; the Wiki names only the multicombat bosses)*); Chambers of Xeric, Theatre of Blood and Tombs of Amascut; The Hueycoatl; Moons of Peril; Nex; The Nightmare; the Forinthry Surge from Revenant maledictus (only the top damager is eligible; its helper blighted drops are still ours, see Not done yet); Royal Titans; and Yama (solo-only here; a duo will need its own `ironman:shared-kill-keeps` answer). Each content plugin emits each player's share as their own roll or grants it directly; Zalcano, Nex, The Nightmare, The Hueycoatl and Royal Titans answer `ironman:shared-kill-keeps` to keep individual rolls through the shared-kill filter. Scurrius is not an exception: his handler keeps only the MVP's medium clue (Wiki: Scurrius). | all | "As an Ironman, you don't get loot if other players helped you kill the monster." (captured) |
 | A warning when attacking an npc another player damaged (once per npc) | all | "As an Ironman, you might not receive kill-credit for this monster." (captured) |
 | Loot from a player an Ironman kills is the fallen player's (Wiki: Ironmen can't take PvP loot) | all | none |
 | No combat experience from fighting players (Wiki); a Group Ironman gets an eighth of it (Wiki, Group Ironman Mode: Combat) | all | none |
@@ -91,7 +91,7 @@ Existing hooks:
 - `player:died` (a custom event: every death)
 
 Generic additions for these rules:
-- **The npc death event** carries `damagers`: every player who damaged the npc, recorded before the killer is chosen. NpcDrops passes them into `npc-drops:roll`.
+- **The npc death event** carries `damagers`: every player who damaged the npc, recorded before the killer is chosen. NpcDrops passes them into `npc-drops:roll`. A shared roll asks `ironman:shared-kill-keeps` `{ player, npc, npcId, drops, keep }` so content can keep the Ironman's own share; Tempoross, Wintertodt, the raids, Moons of Peril, the Wilderness bosses and Revenant maledictus grant each player's share outside the shared filter instead.
 - **The player death events** carry `itemsLost`: whether the death was dangerous. `player:died` also carries `area`, the area died in.
 - **Presets** ask `presets:account-barred` `{ player, barred, message }` (the account may never use
   presets: an Ironman answers here), then `presets:can-use` `{ player, allow, message }` (not where
@@ -109,5 +109,6 @@ Generic additions for these rules:
 - **Bonds:** Ironmen can buy a single bond per offer through the existing Grand Exchange screen; the OSRS Ironman-specific presentation is not yet implemented.
 - **Other limits:**
   - Nightmare Zone group dreams;
-  - other group-boss loot exceptions (raids, Wintertodt…);
+  - Yama's group (duo) case: Yama is solo-only here, so a duo will need its own `ironman:shared-kill-keeps` answer;
+  - Revenant maledictus's helper blighted drops for Ironmen who are not the top damager (the top damager and Forinthry Surge already follow the Wiki rule);
   - other Ultimate storage limits (looting bag on PvP worlds, the POH costume room…).

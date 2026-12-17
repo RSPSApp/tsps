@@ -23,6 +23,7 @@ const FellingAxe = require("./woodcutting/FellingAxe.Woodcutting");
 const SecateursAttachment = require("./woodcutting/SecateursAttachment.Woodcutting");
 const NatureOfferings = require("./woodcutting/NatureOfferings.Woodcutting");
 const TwitchersGloves = require("./woodcutting/TwitchersGloves.Woodcutting");
+const EntSeeds = require("./woodcutting/EntSeeds.Woodcutting");
 const FarmedRedwood = require("./farming/Redwood.Farming");
 const { pauseForLevelUp, modalPause, actionInterval, actionExperience, giveBonusItem } = require("./SkillActions");
 const SkillingTimer = require("./SkillingTimer");
@@ -1565,8 +1566,10 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
     }
 
     // A nest falls instead of that roll's log: no log, line or XP (rsprox capture 293, five nests).
-    // Trees without bird nests (birdNests: false) still roll clue nests below.
-    if (state.tree.logId >= 0 && !(state.tree.birdNests !== false && maybeDropBirdNest(player))) {
+    // Trees without bird nests (birdNests: false) still roll clue nests below. So does a Varlamore
+    // tree's ent seed, which also takes the log's place (rsprox 1108 tick 12064).
+    if (state.tree.logId >= 0 && !(state.tree.birdNests !== false && maybeDropBirdNest(player))
+      && !EntSeeds.maybeGiveEntSeed(player, state.tree, state.location)) {
       const felling = fellingChop(player, state.axe);
       rollForesterRationEnergy(player, state.axe, felling.bonus);
       const baseXp = treeBaseXp(player, state.tree, state.location) * lumberjackXpMultiplier(player);
@@ -1741,7 +1744,7 @@ function endWoodcuttingSession({ player }) {
 module.exports = {
   name: "Woodcutting",
   AXES_BEST_FIRST,
-  description: "Woodcutting: chopping trees with the Forestry despawn timer, stump respawns, the logs-chopped tracker, and bird's nest and ring drops.",
+  description: "Woodcutting: chopping trees with the Forestry despawn timer, stump respawns, the logs-chopped tracker, bird's nest and ring drops, and Varlamore's ent seeds.",
   register(api) {
     pluginApi = api;
     api.onCustomEvent("woodcutting:chop", requestedChop);
@@ -1765,6 +1768,7 @@ module.exports = {
     SecateursAttachment.attach(api);
     NatureOfferings.attach(api);
     TwitchersGloves.attach(api);
+    EntSeeds.attach(api);
     Shrine.attach(api);
     SplitLogs.attach(api, { findBestUsableAxe, lumberjackXpMultiplier });
     Sulliuscep.attach(api, {

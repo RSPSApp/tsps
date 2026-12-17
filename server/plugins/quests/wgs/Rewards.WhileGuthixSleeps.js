@@ -34,7 +34,16 @@ module.exports=function registerRewards({api,stage,held,give,val,play,ATTRIBUTES
   const chain=new DialogueChainBuilder().add(items.length>1?new DoubleItemStatementDialogue(0,items[0],items[1],text):new ItemStatementDialogue(0,items[0],text));
   chain.add(new EndDialogue(1));p.getDialogueManager().startDialogues(chain);
  }
- function inspect({player:p}){
+ function inspect({player:p,item}){
+  // "tormented-synapse:instant" { player, instant }: content may let Inspect convert the synapse at once (Raging Echoes).
+  const request={player:p,instant:false};api.emitCustomEvent('tormented-synapse:instant',request);
+  if(request.instant&&item?.getId()===SYNAPSE){
+   api.sendMultiChatboxPrompt(p,'Convert the tormented synapse into:',...recipes.flatMap(r=>[r.name,()=>{
+    if(item.getId()!==SYNAPSE||!p.getInventory().getItems().includes(item))return;
+    item.setId(r.output);p.getInventory().refreshItems();
+   }]));
+   return;
+  }
   const {DialogueChainBuilder,PlayerDialogue,EndDialogue}=api.core,read=!!val(p,READ);
   p.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0,read?INSPECT_READ:INSPECT_UNREAD,read?CHATQUIZ2:CHATQUIZ3)).add(new EndDialogue(1)));
  }

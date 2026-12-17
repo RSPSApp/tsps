@@ -1,0 +1,76 @@
+// A curtain stays saved but is not drawn once the window behind it has become a wall.
+process.env.DISABLE_PLAYER_BOTS = "1";
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { before, after, test } = require("node:test");
+require("../dist/Server").Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSession } = require("../dist/net/PlayerSession");
+
+let core, House, Instance, Data;
+
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  core = PM.getCoreApi();
+  core.ObjectDefinition.init();
+  PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  core.RegionManager.init();
+  PM.emitServerStartup({});
+  House = require("../plugins/skills/construction/House.Construction");
+  Instance = require("../plugins/skills/construction/Instance.Construction");
+  Data = require("../plugins/skills/construction/Data.Construction");
+});
+after(() => PM.emitServerShutdown({}));
+
+function owner(t) {
+  const channel = {
+    kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
+    close() {}, onData() {}, onError() {}, onClose() {},
+  };
+  const player = new Player(new PlayerSession(channel));
+  player.getSession().setPlayer?.(player);
+  player.setUsername("curtainwall");
+  player.setAttribute("bot-skip-persistence", true);
+  assert.equal(core.World.getPlayers().add(player), true);
+  t.after(() => {
+    try { House.releaseHouse(player, true); } finally {
+      core.TaskManager.cancelTasks(player);
+      core.World.getPlayers().remove(player);
+    }
+  });
+  const save = Instance.createDefaultHouseSave();
+  // Parlour east of the garden, with a kitchen against its east wall.
+  save.rooms[1][4][5] = { roomKey: "PARLOUR", rotation: 0, furniture: {} };
+  save.rooms[1][5][5] = { roomKey: "KITCHEN", rotation: 0, furniture: {} };
+  player.setAttribute("construction:house", save);
+  player.moveTo(new core.Location(2954, 3224, 0));
+  player.setNeedsPlacement(false);
+  assert.equal(House.enterHouse(player, false), true);
+  return { player, house: House.houseFor(player) };
+}
+
+test("curtains on a walled window are kept and not drawn", (t) => {
+  const { house } = owner(t);
+  const position = { plane: 1, x: 4, y: 5 };
+  const tiles = house.hotspotTiles(position).filter(object => Data.hotspotIn("PARLOUR", object.id)?.key === "CURTAINS");
+  assert.equal(tiles.length, 8);
+  const tile = tiles[0];
+  const target = house.getFurnitureTarget({ x: tile.x, y: tile.y, z: tile.plane }, tile.id);
+  house.setFurniture(target, Data.BUILDABLE_BY_KEY.get("CURTAINS"));
+  house.redrawFurniture();
+
+  const curtainId = Data.BUILDABLE_BY_KEY.get("CURTAINS").objectIds[0];
+  const corner = house.roomCorner(position);
+  const drawn = house.furnitureObjects.filter(object => object.getId() === curtainId);
+  assert.equal(drawn.length, 6);
+  assert.equal(drawn.some(object => object.getLocation().getX() === corner.getX() + 7), false);
+  assert.equal(Object.values(house.getRoom(position).furnitureByLocation).filter(furniture => furniture.hotspotKey === "CURTAINS").length, 8);
+
+  house.save.rooms[1][5][5] = null;
+  house.redrawFurniture();
+  const restored = house.furnitureObjects.filter(object => object.getId() === curtainId);
+  assert.equal(restored.length, 8);
+  assert.equal(restored.some(object => object.getLocation().getX() === corner.getX() + 7), true);
+});

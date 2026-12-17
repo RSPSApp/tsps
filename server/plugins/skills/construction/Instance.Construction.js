@@ -23,6 +23,8 @@ const PREVIEW_WALL = Ids.loc("poh_preview_wall");
 const BLOCKED_TILE = 0x200000;
 const HOUSE_BUILDING_MODE_VARBIT = Ids.varbit("poh_building_mode");
 const HOUSE_DYNAMIC_WINDOW = Ids.loc("poh_dynamic_window");
+/** Curtain spaces sit on the dynamic windows. A walled window keeps the save and hides the curtain. */
+const CURTAIN_HOTSPOTS = new Set(["CURTAINS", "DINING_ROOM_CURTAINS", "BEDROOM_CURTAINS", "NEXUS_CURTAINS"]);
 const allocatedHouses = new Array(HOUSE_ALLOCATION_COUNT).fill(false);
 function allocateHouse() {
   const index = allocatedHouses.findIndex((used) => !used);
@@ -67,6 +69,8 @@ class PlayerHouseInstance extends PrivateArea {
   litBurners = new Map();
   static templateObjects = new Map();
   roomDoors = [];
+  /** Doorways closed because the indoor room across them has a wall there. */
+  closedWalls = [];
   visibleDoors = [];
   furnitureObjects = [];
   doorTargets = new Map();
@@ -600,6 +604,10 @@ class PlayerHouseInstance extends PrivateArea {
     for (const door of this.roomDoors.splice(0)) {
       this.detach(door);
     }
+    for (const wall of this.closedWalls.splice(0)) {
+      RegionManager.removeObjectClipping(wall);
+      this.detach(wall);
+    }
     this.doorTargets.clear();
 
     const gridOffset = Math.floor((Palette.HOUSE_SCENE_CHUNKS - this.gridSize) / 2);
@@ -616,13 +624,28 @@ class PlayerHouseInstance extends PrivateArea {
             const worldY = this.allocation.baseY + (gridOffset + y) * 8 + local.y;
             if (hotspot.id === HOUSE_DYNAMIC_WINDOW) {
               // Dynamic windows are layout markers, not furniture/building-mode ghosts.
-              const adjacent = this.getDoorTargetFromEdge(x, y, plane, local.x, local.y);
-              const neighbour = adjacent && this.getRoom(adjacent);
-              const indoors = neighbour && !Data.ROOM_BY_KEY.get(neighbour.roomKey)?.outdoors;
               player.getSession().sendClientPacket(encodeLocAddChange(
-                indoors ? Estate.HOUSE_STYLES[Estate.houseStyleIndex(this.save)].wall : Estate.HOUSE_STYLES[Estate.houseStyleIndex(this.save)].window,
+                this.windowWalled(x, y, plane, local.x, local.y)
+                  ? Estate.HOUSE_STYLES[Estate.houseStyleIndex(this.save)].wall
+                  : Estate.HOUSE_STYLES[Estate.houseStyleIndex(this.save)].window,
                 worldX, worldY, plane, hotspot.type, (hotspot.face + room.rotation) & 3,
               ));
+              continue;
+            }
+            // A curtain on a window that became a wall is not drawn, in building mode either.
+            if (CURTAIN_HOTSPOTS.has(Data.hotspotIn(room.roomKey, hotspot.id)?.key)
+              && this.windowWalled(x, y, plane, local.x, local.y)) {
+              player.getSession().sendClientPacket(encodeLocDel(worldX, worldY, plane, hotspot.type, (hotspot.face + room.rotation) & 3));
+              continue;
+            }
+            // A doorway against an indoor wall is that wall. Deleting the hotspot would leave the opening.
+            if (this.isDoorHotspot(hotspot.id) && this.doorwayWalled(x, y, plane, local.x, local.y)) {
+              const face = (hotspot.face + room.rotation) & 3;
+              const wallId = Estate.HOUSE_STYLES[Estate.houseStyleIndex(this.save)].wall;
+              player.getSession().sendClientPacket(encodeLocAddChange(wallId, worldX, worldY, plane, hotspot.type, face));
+              const wall = new GameObject(wallId, new Location(worldX, worldY, plane), hotspot.type, face, this);
+              RegionManager.addObjectClipping(wall);
+              this.closedWalls.push(wall);
               continue;
             }
             if (!buildingMode || this.furnishedWithoutLoc(room, hotspot)) {
@@ -633,8 +656,7 @@ class PlayerHouseInstance extends PrivateArea {
               player.getSession().sendClientPacket(encodeLocDel(worldX, worldY, plane, hotspot.type, (hotspot.face + room.rotation) & 3));
               continue;
             }
-            if (!Data.ROOM_DOOR_HOTSPOT_IDS.has(hotspot.id)
-              && !Estate.HOUSE_STYLES[Estate.houseStyleIndex(this.save)].doorHotspots.includes(hotspot.id)) continue;
+            if (!this.isDoorHotspot(hotspot.id)) continue;
             const target = this.getDoorTargetFromEdge(x, y, plane, local.x, local.y);
             if (!target) continue;
             const location = new Location(
@@ -715,6 +737,7 @@ class PlayerHouseInstance extends PrivateArea {
       for (const hotspot of PlayerHouseInstance.getTemplateObjects(Estate.houseStyleIndex(this.save))) {
         if (!Estate.HOUSE_STYLES[Estate.houseStyleIndex(this.save)].doorHotspots.includes(hotspot.id) || hotspot.sourceChunkX !== template.sourceChunkX || hotspot.sourceChunkY !== template.sourceChunkY) continue;
         const local = Palette.rotateHotspot(hotspot.localX, hotspot.localY, room.rotation);
+        if (this.doorwayWalled(x, y, plane, local.x, local.y)) continue;
         const neighbor = this.getDoorTargetFromEdge(x, y, plane, local.x, local.y);
         const other = neighbor && this.getRoom(neighbor);
         // Two adjacent room templates describe the same doorway. Keep one pair.
@@ -777,6 +800,9 @@ class PlayerHouseInstance extends PrivateArea {
               : this.furnitureObjectId(room, furniture, buildable);
             if (objectId < 0) continue;
             const local = this.rotatedFootprint(furniture.localX, furniture.localY, furniture.sourceObjectId, furniture.face, room.rotation);
+            // The save keeps every curtain. One whose window is now a wall is not drawn, and
+            // comes back when that neighbouring room is removed.
+            if (CURTAIN_HOTSPOTS.has(furniture.hotspotKey) && this.windowWalled(x, y, plane, local.x, local.y)) continue;
             const object = new GameObject(
               objectId,
               new Location(this.allocation.baseX + (gridOffset + x) * 8 + local.x, this.allocation.baseY + (gridOffset + y) * 8 + local.y, plane),
@@ -918,6 +944,29 @@ class PlayerHouseInstance extends PrivateArea {
 
   getExitPortalCount() {
     return this.save.rooms.flat(2).filter((room) => room != null).filter((room) => this.hasExitPortal(room)).length;
+  }
+
+  isDoorHotspot(id) {
+    return Data.ROOM_DOOR_HOTSPOT_IDS.has(id) || Estate.HOUSE_STYLES[Estate.houseStyleIndex(this.save)].doorHotspots.includes(id);
+  }
+
+  /** The window on this room edge is a solid wall: the room across it is indoors. */
+  windowWalled(x, y, plane, localX, localY) {
+    const adjacent = this.getDoorTargetFromEdge(x, y, plane, localX, localY);
+    const neighbour = adjacent && this.getRoom(adjacent);
+    return !!(neighbour && !Data.ROOM_BY_KEY.get(neighbour.roomKey)?.outdoors);
+  }
+
+  /**
+   * This doorway meets an indoor room that has a wall on the shared edge, so it is drawn as a wall.
+   * An empty plot or a garden keeps the doorway.
+   */
+  doorwayWalled(x, y, plane, localX, localY) {
+    const adjacent = this.getDoorTargetFromEdge(x, y, plane, localX, localY);
+    const neighbour = adjacent && this.getRoom(adjacent);
+    if (!neighbour || Data.ROOM_BY_KEY.get(neighbour.roomKey)?.outdoors) return false;
+    const edge = localX === 0 ? 3 : localY === 7 ? 0 : localX === 7 ? 1 : 2;
+    return (this.getAdjacentDoorMask({ x, y, plane }) & (1 << edge)) === 0;
   }
 
   getDoorTargetFromEdge(x, y, plane, localX, localY) {

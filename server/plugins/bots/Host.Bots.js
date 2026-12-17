@@ -291,6 +291,7 @@ function assign(username, scriptId, params = {}) {
   const { resolveParams } = require("../player-sdk/Script.PlayerSdk");
   entry.action?.stop?.({ player: entry.player });
   if (entry.script !== script) leaveHook(entry);
+  if (entry.state.pvp) entry.state.pvp.restockAt = null;
   entry.script = script;
   entry.player.setAttribute(PARAMS_ATTRIBUTE, resolveParams(script, params));
   entry.action = script.style === "director" ? null : scriptAction(script, createSdk);
@@ -298,6 +299,7 @@ function assign(username, scriptId, params = {}) {
   clearAllBehaviorStates(entry.state);
   setMode(entry.state, script);
   script.prepare?.({ state: entry.state, params: entry.player.getAttribute(PARAMS_ATTRIBUTE) });
+  if (entry.ready) rememberLoadout(entry);
   return entry;
 }
 
@@ -342,6 +344,47 @@ function turn(entry, nowMs) {
   return asTurn(entry.server, () => turnHere(entry, nowMs));
 }
 
+// Only the host restores accounts. A fighter script running on a human never gets a refill.
+const RESTOCK_TICKS = 50; // 30 seconds at 600 ms per game tick.
+
+function rememberLoadout(entry) {
+  entry.restock = entry.script.id === "pvp_fighter" ? {
+    inventory: entry.player.getInventory().getCopiedItems(),
+    equipment: entry.player.getEquipment().getCopiedItems(),
+  } : null;
+}
+
+function onDefeated({ killer, victim }) {
+  const dead = host.entries.get(victim?.getUsername?.());
+  if (dead?.restock) dead.state.pvp.restockAt = null;
+  const entry = host.entries.get(killer?.getUsername?.());
+  if (entry?.restock && entry.player === killer && killer !== victim && victim?.isPlayer?.()) {
+    entry.state.pvp.restockAt = host.api.core.World.getProcessCycle() + RESTOCK_TICKS;
+  }
+}
+
+function onIncomingAttack({ target }) {
+  if (!target?.isPlayerBot?.()) return;
+  const pvp = host.entries.get(target.getUsername())?.state.pvp;
+  if (pvp?.restockAt != null) pvp.restockAt = host.api.core.World.getProcessCycle() + RESTOCK_TICKS;
+}
+
+function restockAfterKill(entry) {
+  const { player, restock } = entry;
+  const core = host.api.core;
+  if (core.World.getProcessCycle() < entry.state.pvp.restockAt || player.isDyingReturn() || player.getHitpoints() <= 0) return;
+  const combat = player.getCombat();
+  if (combat.getTarget() || combat.getAttacker() || combat.ticksSinceAttacked() < RESTOCK_TICKS ||
+      combat.getHitQueue().hasIncomingPlayerHit()) return;
+  entry.state.pvp.restockAt = null;
+  player.setSpecialActivated(false);
+  applySetup(player, { heal: true }, core);
+  player.getInventory().setItems(restock.inventory.map(item => item.clone())).refreshItems();
+  player.getEquipment().setItems(restock.equipment.map(item => item.clone())).refreshItems();
+  require("../accounts/setup/Actions.AccountSetup").refreshLook(player);
+  entry.state.pvp.runtimeCombatSnapshot = null;
+}
+
 function turnHere(entry, nowMs) {
   const player = entry.player;
   if (!player.isRegistered?.()) {
@@ -358,9 +401,11 @@ function turnHere(entry, nowMs) {
     host.api.emitCustomEvent?.("account:skip-onboarding", { player });
     for (const plan of entry.setup ?? []) applySetup(player, plan, host.api.core);
     entry.script.enter?.({ player: ClientQueries.handleOf(player), state: entry.state });
+    rememberLoadout(entry);
   }
   if (entry.held) return;
   try {
+    if (entry.state.pvp?.restockAt != null) restockAfterKill(entry);
     if (entry.script.style === "director") {
       entry.script.turn?.({ username: entry.username, nowMs });
       const done = entry.lastResult === "success" || entry.lastResult === "failed";
@@ -423,7 +468,7 @@ function onLogout({ player }) {
 }
 
 module.exports = {
-  setupPlans,
+  setupPlans, onDefeated, onIncomingAttack,
   host, startHost, startWorld, noteRun, deploy, assign, remove, entryOf, entryList, scriptById, scripts, refreshScripts, onLogout, tickAll, turn, directNext,
   BEHAVIOR_MODE,
 };

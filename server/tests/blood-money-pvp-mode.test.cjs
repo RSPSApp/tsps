@@ -90,3 +90,20 @@ test("a PvP world (PvpMode on) still pays its blood money rewards", (t) => {
   assert.equal(money(killer.p), 300, "a bot's kill pays what a player's does");
   assert.ok(killer.messages.includes("You've received 150 blood money for that kill!"), killer.messages.join("|"));
 });
+
+test("bot kills pay no blood money and suppress carried currency even outside the Wilderness", (t) => {
+  require("./helpers/sdk-core.cjs");
+  require("../plugins/bots/Bots.plugin").register(PluginManager.createApi("Bots"));
+  const killer = actor(t, { bot: true }).p;
+  const victim = actor(t, { bot: true }).p;
+  t.mock.method(Presets, "isEnabled", () => true);
+  killBot(t, killer);
+  defeated({ killer, victim });
+  assert.equal(money(killer), 0);
+  victim.setLocation(new core.Location(3446, 4005, 0));
+  for (const id of [core.ItemIdentifiers.COINS, core.ItemIdentifiers.BLOOD_MONEY, core.ItemIdentifiers.SHARK]) {
+    const event = { player: victim, killer, item: new core.Item(id, 1), dropEligible: true, handled: false };
+    PluginManager.emitPlayerDeathItemDrop(event);
+    assert.equal(event.handled, id !== core.ItemIdentifiers.SHARK);
+  }
+});

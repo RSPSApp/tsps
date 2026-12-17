@@ -5,11 +5,6 @@
 // option, Attack on a player, a spell on a player, the spec bar, the autocast selector, the run and
 // auto-retaliate settings), run through the same handlers as a player's input.
 //
-// The brain reads the result in the same tick (drink, then look at the slot; pray, then check the
-// prayer is on), so the clicks act at once rather than wait for the bot's next turn. They still
-// meet every rule a click meets: an animation stall holds them, the trade lock drops them, an
-// inventory click closes open interfaces.
-//
 // A bot running the pvp_fighter script clicks through its script's SDK (bindSdk); its clicks queue
 // for its turn, as a client's do. Any other bot the brain's support turn acts for (eating when hit, on any routine) clicks
 // through the core dispatcher the same way. Movement is clicks too: a step is a walk click (which, as for any
@@ -74,14 +69,30 @@ function describeTarget(target) {
   return S.read.isPlayer(target) ? `player:${S.read.name(target)}` : `npc:${S.read.npcId(target)}`;
 }
 
+// The client mirror only sees a queued toggle after packet processing.
+const pendingPrayers = new WeakMap();
+function setPrayer(player, prayerId, active) {
+  const visible = server().read.prayerActive(player, prayerId);
+  const sdk = sdkFor(player);
+  const tick = sdk.read.tick();
+  let pending = pendingPrayers.get(sdk);
+  if (pending?.tick !== tick) {
+    pending = { tick, states: new Map() };
+    pendingPrayers.set(sdk, pending);
+  }
+  if ((pending.states.get(prayerId) ?? !!visible) === active) return;
+  sdk.write.togglePrayer(prayerId);
+  pending.states.set(prayerId, active);
+}
+
 function prayerOn(player, prayerId) {
   record(player, "prayer-on", { prayerId });
-  if (!server().read.prayerActive(player, prayerId)) sdkFor(player).write.togglePrayer(prayerId);
+  setPrayer(player, prayerId, true);
 }
 
 function prayerOff(player, prayerId) {
   record(player, "prayer-off", { prayerId });
-  if (server().read.prayerActive(player, prayerId)) sdkFor(player).write.togglePrayer(prayerId);
+  setPrayer(player, prayerId, false);
 }
 
 /**

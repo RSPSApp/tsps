@@ -3,7 +3,7 @@
 const { server, data } = require("./Game.BotScripts");
 const Briefing = require("../Briefing.BotScripts");
 const { getPvpProfile, drawKit } = require("./PvpAssignment.BotScripts");
-const { KIT_DEFINITIONS, getKit, kitStats, kitStyle } = require("./PvpKits.BotScripts");
+const { KIT_DEFINITIONS, VENGEANCE_RUNES, getKit, kitStats, kitStyle } = require("./PvpKits.BotScripts");
 const { SPEC_WEAPON_IDS } = require("./PvpCombatRuntimeCache.BotScripts");
 
 const BOT_LOADOUT_DEFINITIONS = KIT_DEFINITIONS;
@@ -235,18 +235,49 @@ function applyCosmeticSwaps(items, canWear = () => true, rng = Math.random) {
   });
 }
 
+const OUTFITS = once(() => new Map(BOT_LOADOUT_DEFINITIONS.outfits.flatMap(({ kits, sets }) =>
+  kits.map(id => [id, sets.map(set => itemIds(set, "outfit"))]))));
+
+function dressKit(definition, equipment, canWear, rng = Math.random) {
+  const sets = OUTFITS().get(definition.id);
+  if (!sets || rng() >= 0.3) return equipment;
+  const D = data();
+  const worn = new Map(equipment.map(entry => [D.item(entry.id).equipSlot, entry]));
+  const choices = choose(sets, rng);
+  if (!choices.every(canWear)) return equipment;
+  // A team cape can pay for a coordinated outfit without adding value to the roll.
+  const replacements = [...choices];
+  if (worn.get(D.slots.cape)?.id === D.items.OBSIDIAN_CAPE || rng() < 0.25) {
+    replacements.push(itemId("TEAM_" + (1 + Math.floor(rng() * 50)) + "_CAPE", "team cape"));
+  }
+  let balance = 0;
+  for (const id of replacements) {
+    const { equipSlot, value } = D.item(id);
+    const old = worn.get(equipSlot);
+    balance += (old ? D.item(old.id).value : 0) - value;
+    worn.set(equipSlot, item(id));
+  }
+  return balance >= 0 ? [...worn.values()] : equipment;
+}
+
 function buildConfiguredEquipment(definition, magicPackage) {
   const canWear = (id) => data().canWearWithStats(definition.stats, id);
   const equipment = Object.values(definition.equipment ?? {})
     .map((spec) => resolveConfiguredItem(spec, magicPackage, canWear))
     .filter((entry) => entry != null);
-  return applyCosmeticSwaps(equipment, canWear);
+  return applyCosmeticSwaps(dressKit(definition, equipment, canWear), canWear);
 }
 
 function buildConfiguredInventory(definition, magicPackage) {
   // Switches are worn mid-fight, so a pool only offers gear the build can wear, as equipment does.
   const wearable = (id) => (data().item(id)?.equipSlot ?? -1) < 0 || data().canWearWithStats(definition.stats, id);
   const inventory = [];
+  // Reserve three slots before filling with food, enough for four casts of Vengeance.
+  if (definition.spellbook === "LUNAR" && definition.stats[6] >= 94 && definition.stats[1] >= 40) {
+    for (const [key, amount] of Object.entries(VENGEANCE_RUNES)) {
+      inventory.push(item(itemId(key, "Vengeance"), amount * 4));
+    }
+  }
   for (const spec of definition.inventory ?? []) {
     const repeat = typeof spec === "object" && !Array.isArray(spec)
       ? Number(spec?.repeat ?? 1)
@@ -378,6 +409,7 @@ function stateKitSetup(state, adjustKit) {
   adjustKit?.({ data: data(), home: state.home }, generated.kit);
   emptySlots(generated.kit, state.pvp.emptySlots);
   state.pvp.kitId = generated.kitId;
+  recordKit(state, generated);
   // Login supplies this kit. Loading a preset on the first turn would overwrite it.
   state.pvp.loadoutPending = false;
   const names = ["attack", "defence", "strength", "hitpoints", "ranged", "prayer", "magic"];
@@ -392,9 +424,10 @@ function stateKitSetup(state, adjustKit) {
 }
 
 /** What the script reads of its kit (its style, its main and special weapons and their ammunition), from the assignment. */
-function recordKit(state) {
-  if (!state?.pvp?.kitId || state.pvp.kitRecorded === state.pvp.kitId) return;
-  const generated = buildGeneratedKit(null, state);
+function recordKit(state, generated = null) {
+  if (!state?.pvp?.kitId || (!generated && state.pvp.kitRecorded === state.pvp.kitId)) return;
+  // Login already rolled the gear. Rolling again can select a switch the bot never received.
+  generated ??= buildGeneratedKit(null, state);
   if (!generated?.kit) return;
   const slots = data().slots;
   const { equipment, inventory } = generated.kit;
@@ -447,5 +480,5 @@ module.exports = {
   stateKitSetup,
   recordKit,
   needsLoadoutRestore,
-  __testing: { applyCosmeticSwaps, buildGeneratedKit, emptySlots },
+  __testing: { dressKit, applyCosmeticSwaps, buildGeneratedKit, emptySlots },
 };

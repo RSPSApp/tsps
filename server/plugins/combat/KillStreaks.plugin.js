@@ -1,3 +1,4 @@
+const { PlayerDeathTask } = require("../../src/main/typescript/elvarg/game/task/impl/PlayerDeath");
 const { Flag } = require("../../src/main/typescript/elvarg/game/model/Flag");
 const { Wilderness } = require("../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
 const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
@@ -410,6 +411,7 @@ function awardKillstreakScaledReward(killer, victim, streak, options = {}) {
     return;
   }
 
+  if (!PlayerDeathTask.allowsLoot(victim, killer, ItemIdentifiers.BLOOD_MONEY)) return;
   awardBloodMoney(killer, victim, totalReward);
   const sender = killer.getPacketSender?.();
   if (!sender) {

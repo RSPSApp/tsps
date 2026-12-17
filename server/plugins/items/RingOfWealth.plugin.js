@@ -252,6 +252,7 @@ function removeImbueOnDeath(event, itemOnGroundManager) {
   // the normal ring's player-tradeability, while respecting kept/preset/safe deaths.
   event.dropEligible = event.shouldDropItems === true && event.kept !== true
     && event.item.isPlayerTradeable() && !event.item.isLostOnDeath();
+  if (!PlayerDeathTask.allowsLoot(event.player, event.killer, COINS)) return;
   const coins = new Item(COINS, IMBUE_COST);
   const killer = event.killer;
   if (killer && killer !== event.player && killer.isPlayer?.() === true && killer.getInventory) {

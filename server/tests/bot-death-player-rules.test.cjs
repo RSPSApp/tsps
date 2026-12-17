@@ -90,7 +90,10 @@ for (const [label, options] of [
         const killer = killerIsBot === null ? null : actor(t, { bot: killerIsBot });
         return die(t, victim, killer, options);
       };
-      assert.deepEqual(outcome(true), outcome(false));
+      const expected = outcome(false);
+      // A fire cape still breaks, but a bot killing another bot gets no repair coins.
+      if (killerIsBot) expected.floor = expected.floor.filter(({ id }) => id !== I.COINS);
+      assert.deepEqual(outcome(true), expected);
     });
   }
 }

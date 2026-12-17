@@ -57,7 +57,7 @@ function equipmentGrandExchangeValue(player) {
 }
 
 function deactivatePrayerSet(player, prayerIds, exceptPrayerId = null) {
-  if (!player || !Array.isArray(prayerIds)) {
+  if (!player) {
     return;
   }
   for (const prayerId of prayerIds) {
@@ -70,21 +70,19 @@ function deactivatePrayerSet(player, prayerIds, exceptPrayerId = null) {
   }
 }
 
-function activateFirstAvailablePrayer(player, prayerIds) {
-  if (!player || !Array.isArray(prayerIds)) {
-    return null;
-  }
+function activateFirstAvailablePrayer(player, prayerIds, group) {
+  if (!player) return null;
   const S = server();
   for (const prayerId of prayerIds) {
-    if (S.read.prayerActive(player, prayerId)) {
-      return prayerId;
-    }
-    if (!S.queries.canPray(player, prayerId)) continue;
-    PvpEffects.prayerOn(player, prayerId);
-    if (S.read.prayerActive(player, prayerId)) {
-      return prayerId;
-    }
+    const active = S.read.prayerActive(player, prayerId);
+    if (!active && !S.queries.canPray(player, prayerId)) continue;
+    // Clicks queue. Turn old prayers off first so the new prayer doesn't disable them
+    // automatically and turn a queued off-click into an on-click.
+    if (group) deactivatePrayerSet(player, group, prayerId);
+    if (!active) PvpEffects.prayerOn(player, prayerId);
+    return prayerId;
   }
+  if (group) deactivatePrayerSet(player, group);
   return null;
 }
 
@@ -93,7 +91,7 @@ function isPrayerActive(player, prayerId) {
 }
 
 function hasOtherActivePrayer(player, prayerIds, exceptPrayerId = null) {
-  if (!player || !Array.isArray(prayerIds)) {
+  if (!player) {
     return false;
   }
   const activePrayers = server().read.prayersOn(player);
@@ -317,8 +315,7 @@ class PvpCombatExecutionNode {
     const shouldRefreshProtectionPrayers = !protectionStable;
     if (desiredProtectionPrayer != null) {
       if (shouldRefreshProtectionPrayers) {
-        activateFirstAvailablePrayer(player, [desiredProtectionPrayer]);
-        deactivatePrayerSet(player, OVERHEAD_PRAYERS, desiredProtectionPrayer);
+        activateFirstAvailablePrayer(player, [desiredProtectionPrayer], OVERHEAD_PRAYERS);
       }
     } else {
       if (shouldRefreshProtectionPrayers) {
@@ -341,12 +338,7 @@ class PvpCombatExecutionNode {
     const shouldRefreshOffensivePrayers = !offensiveStable;
     let activatedOffensivePrayer = pvp.cachedOffensivePrayerId ?? null;
     if (shouldRefreshOffensivePrayers) {
-      activatedOffensivePrayer = activateFirstAvailablePrayer(player, offensivePrayerIds);
-      if (activatedOffensivePrayer != null) {
-        deactivatePrayerSet(player, MANAGED_OFFENSIVE_PRAYERS, activatedOffensivePrayer);
-      } else {
-        deactivatePrayerSet(player, MANAGED_OFFENSIVE_PRAYERS);
-      }
+      activatedOffensivePrayer = activateFirstAvailablePrayer(player, offensivePrayerIds, MANAGED_OFFENSIVE_PRAYERS);
     }
     pvp.cachedProtectionPrayerId = desiredProtectionPrayer;
     pvp.cachedOffensivePrayerId = activatedOffensivePrayer ?? null;
@@ -381,20 +373,13 @@ class PvpCombatExecutionNode {
     }
   }
 
-  /**
-   * Smite is worth the overhead only while the opponent is protecting an item and is
-   * risking enough for the drain to matter (issue #441). The choice sticks for that
-   * target until they stop protecting the item or stop risking.
-   */
+  // Protect Item has no overhead icon. Estimate risk from visible gear and roll once per target.
   shouldSmite(state, target, profile, targetUsername) {
     const pvp = state?.pvp;
     if (!pvp || !target || !targetUsername || Number(profile?.confidenceTier ?? 0) < 2) {
       return false;
     }
-    const protectsItem = server().read.prayerActive(target, PRAYERS.PROTECT_ITEM);
-    const smiteWanted =
-      protectsItem && equipmentGrandExchangeValue(target) >= VALUABLE_GEAR_VALUE;
-    if (!smiteWanted) {
+    if (equipmentGrandExchangeValue(target) < VALUABLE_GEAR_VALUE) {
       pvp.smiteTargetUsername = null;
       pvp.smiteActive = false;
       return false;

@@ -283,6 +283,8 @@ Object.assign(DRIVERS, {
       for (const [field, value] of Object.entries(trigger.where ?? {})) event[field] = Array.isArray(value) ? value[0] : value;
       for (const [field, value] of Object.entries({ ...trigger.atLeast, ...trigger.atMost })) event[field] = value;
       if (trigger.sum) event[trigger.sum] = 1;
+      // The producer's shape: a spoken line carries its `step` (listeners read `event.step.player`).
+      if (trigger.event === "npc-dialogue:line") Object.assign(event, { step: { npc: event.text }, skip: false });
       PM.emitCustomEvent(trigger.event, event);
       // A spoken line counts when the player continues past it (`after`).
       event.after?.();

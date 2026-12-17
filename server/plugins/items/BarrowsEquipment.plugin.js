@@ -12,10 +12,10 @@ const { HitMask } = require("../../src/main/typescript/elvarg/game/content/comba
 const { Graphic } = require("../../src/main/typescript/elvarg/game/model/Graphic");
 const { WeaponInterfaceManager } = require("../../src/main/typescript/elvarg/game/content/combat/WeaponInterfaceManager");
 const ValueWarning = require("../interface/ValueWarning");
+const { attachCombatWear } = require("./CombatWear");
 
 const META_KEY = "barrows";
 const MAX_DURABILITY = 1000;
-const TICKS_PER_DEGRADE = 90;
 const WORN_OPTION_PARAM = 451;
 const FIRST_WORN_OPTION_CLICK = 2;
 const REPAIR_COSTS = [60, 100, 90, 80]; // helm, weapon, body, legs
@@ -182,85 +182,6 @@ function degradeEquipment(player) {
   }
   if (changed) refresh(player, weaponChanged);
   return changed;
-}
-
-/**
- * Each player's current fight: `cycle`, when its first swing (theirs or one at them) started, and `seen`, once the
- * player was in combat after it. `outgoing` preserves a genuine first use when manual spell teardown clears the
- * target before the next task. Cleared when a seen fight ends.
- */
-const engagedCycles = new WeakMap();
-/**
- * How long a swing at a player keeps its record before the player is in combat. The defender only gets an attacker
- * when the hit lands (CombatFactory sets under-attack on impact), a turn or more after the swing, and their task can
- * run in between; ranged and magic hits land up to several ticks later. Ours: 10 ticks covers the longest of those.
- */
-const PENDING_SWING_TICKS = 10;
-
-function processCycle() {
-  return Number(pluginApi?.core?.World?.getProcessCycle?.()) || 0;
-}
-
-/**
- * "combat:attack-started": a swing, the player's own or one at them, is what puts them in combat for their gear. A
- * target picked with Attack and still being run at is not (issue 6061): rsprox 2600 attacks an NPC (OpNpc) on tick
- * 2669, walks, swings (seq 2068) on 2671 and the pristine Torag's hammers turn 100 on 2672, the tick after the swing.
- */
-function swingStarted({ attacker, target }) {
-  for (const entity of [attacker, target]) {
-    if (!entity?.isPlayer?.()) continue;
-    let engaged = engagedCycles.get(entity);
-    if (!engaged) {
-      engaged = { cycle: processCycle(), seen: false, outgoing: false };
-      engagedCycles.set(entity, engaged);
-    }
-    if (entity === attacker && !engaged.seen && !engaged.outgoing) {
-      engaged.outgoing = true;
-      engaged.cycle = processCycle();
-    }
-  }
-}
-
-function startDegradation(player, TaskManager, CombatFactory, tasks) {
-  if (tasks.has(player)) return;
-  let inCombat = false;
-  let ticks = 0;
-  const task = new (class extends Task {
-    constructor() { super(1, player); }
-    execute() {
-      if (player.isRegistered?.() === false) {
-        tasks.delete(player);
-        this.stop();
-        return;
-      }
-      const engaged = engagedCycles.get(player);
-      // A hand-cast's real swing is already a use, even though MagicCombatMethod.finished resets its target.
-      // Incoming-only records still wait for impact; this does not extend the existing combat-exit policy.
-      const outgoingFirstUse = engaged?.outgoing && !engaged.seen && processCycle() > engaged.cycle;
-      if (!CombatFactory.inCombat(player) && !outgoingFirstUse) {
-        // A swing at the player whose hit has not landed yet keeps its record (PR 6072 review): only a fight they
-        // were in, or a swing that never connected, ends here.
-        if (engaged?.seen || (engaged && processCycle() - engaged.cycle > PENDING_SWING_TICKS)) engagedCycles.delete(player);
-        inCombat = false;
-        ticks = 0;
-        return;
-      }
-      if (engaged === undefined || processCycle() <= engaged.cycle) return;
-      engaged.seen = true;
-      if (!inCombat) {
-        inCombat = true;
-        ticks = TICKS_PER_DEGRADE;
-        degradeEquipment(player);
-        return;
-      }
-      if (--ticks <= 0) {
-        ticks = TICKS_PER_DEGRADE;
-        degradeEquipment(player);
-      }
-    }
-  })();
-  tasks.set(player, task);
-  TaskManager.submit(task);
 }
 
 /** This warning's name in "item:drop-warning"'s `answered`. */
@@ -484,15 +405,14 @@ module.exports = {
   name: "BarrowsEquipment",
   description: "Barrows armour and weapons: durability that degrades over time, repairs, and the Dharok, Guthan, Verac, Torag and Karil set-effect combat modifiers.",
   members: true,
-  _test: { addSetTexts, durability, setDurability, stageFor, degradeEquipment, repairAll, refresh, placeholderIdentity, dropWarning, breakOnDrop, swingStarted, pieceName, DROP_WARNING_TEXT,
+  _test: { addSetTexts, durability, setDurability, stageFor, degradeEquipment, repairAll, refresh, placeholderIdentity, dropWarning, breakOnDrop, pieceName, DROP_WARNING_TEXT,
     blacksmithCost, blacksmithCondition, blacksmithLine, blacksmithMenu, blacksmithChoice, civitasRepair, checkDamnedAmulet },
   register(api) {
     pluginApi = api;
     BonusManager = api.getBonusManager();
-    const tasks = new WeakMap();
-    const TaskManager = api.getTaskManager();
     const CombatFactory = api.getCombatFactory();
 
+    attachCombatWear(api, degradeEquipment, Task);
     api.registerBonusProvider({
       apply({ player, bonuses }) {
         if (Barrows.hasDamnedSet(player, "veracs")) bonuses[13] += 7 * Barrows.damnedMultiplier(player);
@@ -556,8 +476,6 @@ module.exports = {
       }
     });
 
-    api.onPlayerLogin(({ player }) => startDegradation(player, TaskManager, CombatFactory, tasks));
-    api.onPlayerLogout(({ player }) => tasks.delete(player));
     api.onCanEquip((event) => {
       if (Barrows.isBroken(event.item?.getId?.())) {
         event.allow = false;
@@ -583,7 +501,6 @@ module.exports = {
     });
     api.onCustomEvent("item:drop-warning", dropWarning);
     api.onCustomEvent("item:dropping", breakOnDrop);
-    api.onCustomEvent("combat:attack-started", swingStarted);
     api.onItemAction(checkDurability);
     api.onItemAction("Amulet of the Damned", { Check: checkDamnedAmulet });
     api.onNpcInteraction("Bob", { Repair: repairEquipment });

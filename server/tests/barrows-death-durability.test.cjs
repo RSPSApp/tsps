@@ -174,6 +174,73 @@ test('continuous combat and repeated manual spells keep one entry point and the 
   assert.equal(wear(caster), 998, 'next point exactly 90 task ticks after entry');
 });
 
+test('an incoming hit spends the defender first-use point on the tick it lands (rsprox 3926 tick 624)', t => {
+  const caster = combatant(t, 3100), target = combatant(t, 3107);
+  core.World.processCycle = 1200;
+  handCast(caster, target);
+  let landed;
+  for (let i = 0; i < 10 && landed === undefined; i++) {
+    combatTicks([caster, target]);
+    if (!target.getCombat().getHitQueue().hasPendingWork()) landed = core.World.getProcessCycle();
+    else assert.equal(wear(target), 1000, 'nothing before the hit lands');
+  }
+  assert.ok(landed, 'the Wind Strike lands');
+  assert.equal(wear(target), 999, 'the point on the impact tick, not the tick after');
+  combatTicks([caster, target]);
+  assert.equal(wear(target), 999, 'and only once');
+  // A second hit in the same fight spends nothing more.
+  handCast(caster, target);
+  for (let i = 0; i < 10 && target.getCombat().getHitQueue().hasPendingWork(); i++) combatTicks([caster, target]);
+  assert.equal(target.getCombat().getHitQueue().hasPendingWork(), false, 'the second Wind Strike lands');
+  assert.equal(wear(target), 999, 'one entry point per fight');
+});
+
+function npcAt(id, x, y, bystander = false) {
+  const npc = core.NPC.create(id, new core.Location(x, y, 0));
+  npc.isRegistered = () => true;
+  npc.setNeedsPlacement(false);
+  npc.setMultiCombat(true);
+  if (bystander) npc.setFlag(core.CombatFactory.BYSTANDER_FLAG);
+  return npc;
+}
+
+test('a bystander (a Nechryael death spawn) hitting a player out of combat spends nothing', t => {
+  const p = combatant(t, 3120);
+  const spawn = npcAt(core.NpcIdentifiers.DEATH_SPAWN, 3121, 3600, true);
+  core.World.processCycle = 1400;
+  for (let i = 0; i < 48; i++) {
+    core.World.processCycle++;
+    core.TaskManager.process();
+    if (i % 4 === 0) {
+      spawn.getCombat().attack(p);
+      assert.equal(spawn.getCombat().performNewAttack(true), true, 'the spawn swings');
+    }
+    p.getCombat().getHitQueue().process(core.World.getProcessCycle());
+    assert.equal(core.CombatFactory.inCombat(p), false, 'its hits never put the player in combat');
+  }
+  assert.equal(wear(p), 1000);
+});
+
+test('a bystander swing leaves no record: picking a distant target afterwards spends nothing', t => {
+  const p = combatant(t, 3130);
+  const spawn = npcAt(core.NpcIdentifiers.DEATH_SPAWN, 3131, 3600, true);
+  const far = npcAt(core.NpcIdentifiers.NECHRYAEL, 3130, 3615);
+  core.World.processCycle = 1600;
+  for (let i = 0; i < 3; i++) {
+    core.World.processCycle++;
+    core.TaskManager.process();
+    if (i === 0) {
+      spawn.getCombat().attack(p);
+      assert.equal(spawn.getCombat().performNewAttack(true), true, 'the spawn swings');
+    }
+    p.getCombat().getHitQueue().process(core.World.getProcessCycle());
+  }
+  p.getCombat().attack(far); // picked, still running at it: no swing
+  combatTicks([p], 3);
+  assert.ok(p.getCombat().getTarget(), 'the player has a target');
+  assert.equal(wear(p), 1000, 'merely selecting a target spends nothing');
+});
+
 for (const cancellation of ['clearIncoming', 'attacker logout', 'target logout']) {
   test(`cancelled delayed defender hit (${cancellation}) does not consume an incoming first-use point`, t => {
     const caster = combatant(t, 3100), target = combatant(t, 3107);

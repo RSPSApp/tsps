@@ -42,8 +42,13 @@ chance of a second hit for half the damage, Ahrim's 25% chance of 30% more spell
 A genuine outgoing swing spends the first durability point on the following task tick,
 including a manually cast spell whose target is cleared when casting finishes. Merely
 selecting a target and approaching it does not spend durability. An incoming-only swing
-still waits until its impact puts the defender in combat; a cancelled projectile does not
-spend the defender's point. Continuous combat retains the existing 90-tick wear interval.
+spends the defender's point on the tick its hit lands (rsprox 3926 tick 624, Moon pieces on
+the same clock): the wear task runs before the tick's hits, so the clock takes it from the hit.
+A bystander's swing or hit (a death spawn) is no entry, as it does not put the player in
+combat. A cancelled projectile does not spend the defender's point. Continuous combat retains
+the existing 90-tick wear interval, counted from the entry point.
+The clock is `server/plugins/items/CombatWear.js`, which Moon equipment shares; each family
+runs its own copy of it, so either plugin can be turned off alone.
 
 The [Barrows equipment Wiki page](https://oldschool.runescape.wiki/w/Barrows_equipment)
 supplies the entry point and 90-tick interval. Retail recording 229/02600 shows target

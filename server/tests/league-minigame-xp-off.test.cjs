@@ -51,10 +51,11 @@ test("a Raging Echoes character is refused Soul Wars and Pest Control experience
   const allowed = (profile, minigame) => {
     const claim = { player: character(t, profile), minigame, allow: true };
     PM.emitCustomEvent("minigame:xp-reward", claim);
-    return claim.allow;
+    return claim.allow ? true : claim.message;
   };
-  assert.equal(allowed("league", "soul-wars"), false);
-  assert.equal(allowed("league", "pest-control"), false);
+  const LINE = "Buying XP from Soul wars & Pest Control has been disabled this league.";
+  assert.equal(allowed("league", "soul-wars"), LINE);
+  assert.equal(allowed("league", "pest-control"), LINE);
   assert.equal(allowed("main", "soul-wars"), true);
   leagueType = 6;
   assert.equal(allowed("league", "soul-wars"), true);

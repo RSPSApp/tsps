@@ -137,9 +137,12 @@ function refundBiggerAndBadderLater({ player }) {
   Common.later(player, 1, () => refundBiggerAndBadder({ player }));
 }
 
-/** `minigame:xp-reward` { player, minigame, allow }: Raging Echoes sells no Soul Wars or Pest Control experience. */
+/** `minigame:xp-reward` { player, minigame, allow, message }: Raging Echoes sells no Soul Wars or Pest Control experience. */
 function minigameXpReward(request) {
-  if (passive(request.player, "minigameXpOff")?.minigames.includes(request.minigame)) request.allow = false;
+  const entry = passive(request.player, "minigameXpOff");
+  if (!entry?.minigames.includes(request.minigame)) return;
+  request.allow = false;
+  request.message = entry.message;
 }
 
 /** `tormented-synapse:instant` { player, instant }: Raging Echoes' Inspect converts a synapse to emberlight, a scorching bow or a purging staff. */

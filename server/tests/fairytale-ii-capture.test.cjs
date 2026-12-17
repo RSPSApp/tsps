@@ -614,3 +614,17 @@ test("walking off while the contract scroll is open ends the Godfather's talk (4
   assert.equal(h.shown(f), null);
   assert.equal(h.stage(f), 30);
 });
+
+
+test("exported GWD claws respect quest progress while the Plane retains its captured producer", t => {
+  const f = actor(t, { stage: 0, at: [3020, 5330, 0] });
+  const allowed = npcId => {
+    const request = { player: f.player, npcId, itemId: I.GORAK_CLAWS, allowed: undefined };
+    h.PM.emitCustomEvent("npc-drops:quest-item", request);
+    return request.allowed;
+  };
+  assert.equal(allowed(3141), false);
+  h.quest().setStage(f.player, 65);
+  assert.equal(allowed(3141), true, "GWD uses its exported quest-conditional roll");
+  assert.equal(allowed(N.GORAK), false, "the Plane death handler owns its guaranteed claw");
+});

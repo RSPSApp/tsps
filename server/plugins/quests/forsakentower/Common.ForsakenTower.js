@@ -47,6 +47,7 @@ module.exports = function createCommon(api, state) {
     /** Unknown fluids 1-5 (lovaquest_cleansing_fluid_1 22769 .. _5 22773), by table position. */
     FLUIDS: [null, I.UNKNOWN_FLUID_1, I.UNKNOWN_FLUID_2, I.UNKNOWN_FLUID_3, I.UNKNOWN_FLUID_4, I.UNKNOWN_FLUID_5],
     NOTES: I.OLD_NOTES_30, // lovaquest_fluid_note 22774
+    LETTER: I.ANCIENT_LETTER, // lovaquest_hidden_note 22775
     TINDERBOX: I.TINDERBOX,
     COINS: I.COINS,
     MEMOIR_PAGE: CacheDefinitions.getObjId("veos_memoirs_lova_page"), // 21768
@@ -65,6 +66,8 @@ module.exports = function createCommon(api, state) {
     SHELVES_JUGS: loc("lovaquest_tower_shelves_jugs"), // 33514
     SHELVES_TINDERBOX: loc("lovaquest_tower_shelves_tinderbox"), // 33515
     SHELVES_NOTES: loc("lovaquest_tower_shelves_notes"), // 33522
+    SHELVES: loc("lovaquest_tower_shelves"), // 33513, the plain cupboards
+    CRATE_LETTER: loc("lovaquest_tower_crate_note"), // 33565, the south-west crate
     COOLANT: loc("lovaquest_tower_coolant"), // 34593 (by furnace)
     COOLANT_FURNACE: loc("lovaquest_tower_coolant_furnace"), // 34594 (by furnace)
     FURNACE: loc("lovaquest_tower_furnace"), // 34591 (by furnace)

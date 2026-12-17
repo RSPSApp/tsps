@@ -14,7 +14,7 @@ const Superheat = require("../plugins/skills/smithing/Superheat.Smithing");
 
 const buttons = new Map(), objects = new Map(), itemActions = new Map(), events = new Map(), tasks = [], players = [];
 const successEvents = [];
-let disconnect, itemOnObject, CacheDefinitions;
+let disconnect, itemOnObject, CacheDefinitions, joinByHandHandler;
 const extraItemOnObject = [], startups = [], beforeObject = [];
 let denyAnvil = false;
 function registerSmithing() {
@@ -34,7 +34,7 @@ function registerSmithing() {
     onServerStartup: handler => startups.push(handler),
     onItemAction: (name, actions) => itemActions.set(name, actions),
     onItemOnObject: (handler) => { if (!itemOnObject) itemOnObject = handler; else extraItemOnObject.push(handler); },
-    onItemOnItem() {}, onSpellOnItem() {}, log() {},
+    onItemOnItem: (handler) => { if (handler.name === "joinByHand") joinByHandHandler = handler; }, onSpellOnItem() {}, log() {},
     onObjectInteraction: (name, actions) => objects.set(name, actions),
     onBeforeObjectInteraction: handler => beforeObject.push(handler),
     onInterfaceActionButton: (ids, handler) => { for (const id of ids) buttons.set(id, handler); },
@@ -64,7 +64,7 @@ function playerWith(barId = I.BRONZE_BAR, bars = 27) {
       deleteNumber: (id, n) => items.set(id, items.get(id) - n),
       addItem: item => items.set(item.getId(), (items.get(item.getId()) ?? 0) + item.getAmount()),
       // Plain stand-ins, one per held id, for the dragon shields' preset check (it reads slots).
-      getItems: () => [...items].filter(([, n]) => n > 0).map(([id, n]) => ({ getId: () => id, getAmount: () => n })),
+      getItems: () => [...items].filter(([, n]) => n > 0).map(([id, n]) => ({ getId: () => id, getAmount: () => n, isPresetItem: () => player.presetIds?.has(id) === true })),
       deleteAtSlot(slot, amount = 1) {
         const id = [...items].filter(([, n]) => n > 0)[slot]?.[0];
         if (id !== undefined) items.set(id, items.get(id) - amount);
@@ -275,6 +275,20 @@ test("anvil timing, messages and the last-made varbits follow the captures", () 
   assert.equal(player.items.get(I.STEEL_DART_TIP), 20);
 });
 
+test("each item but the last replays the hammering (#7457)", () => {
+  const player = playerWith(I.STEEL_BAR, 2);
+  player.quests = new Set(["the_tourist_trap"]);
+  const animations = [];
+  player.performAnimation = (animation) => animations.push(animation.getId());
+  open(player);
+  click(player, 5);
+  click(player, 29);
+  ticks(20);
+  assert.equal(player.items.get(I.STEEL_DART_TIP), 20);
+  // The click's swing and the second item's: nothing after the last.
+  assert.deepEqual(animations, Array(2).fill(CacheDefinitions.getSeqId("human_smithing")));
+});
+
 test("anvil smithing succeeds without station provenance when the interaction has no object", () => {
   const player = playerWith(I.BRONZE_BAR, 1);
   const before = successEvents.length;
@@ -299,6 +313,49 @@ test("a product above the player's level is refused in a message box", () => {
   const text = player.statements.at(-1).getDialogues().get(0).getText();
   assert.equal(text, "You need a Smithing level of 7 to make a Bronze Full Helm.");
   assert.equal(player.messages.length, 0);
+});
+
+// Captured (rsprox, recs 100 t15227, 100725 t22507): IF_CLOSESUB on the main modal, then script 6123.
+test("the smithing interface gives typing back once, by whichever route it closes", () => {
+  const restores = player => sent(player, "sendClientScript").filter(([id]) => id === 6123).length;
+  const emit = (name, event) => { for (const handler of events.get(name)) handler(event); };
+  const mainModal = CacheDefinitions.getComponentId("toplevel_osrs_stretch:mainmodal");
+
+  const product = playerWith();
+  open(product);
+  emit("interface:opened", { player: product, groupId: 312, targetUid: mainModal, type: 0 });
+  assert.equal(restores(product), 0, "not while it is open");
+  click(product, 9);
+  assert.equal(restores(product), 1);
+  const order = product.sent.map(([name]) => name);
+  assert.ok(order.indexOf("closeSubInterface") < order.indexOf("sendClientScript"), "after the close");
+  ticks();
+  assert.equal(restores(product), 1);
+
+  const walked = playerWith();
+  open(walked);
+  walked.moving = true;
+  ticks(1);
+  assert.equal(restores(walked), 1);
+
+  // The X and Esc: PacketSender closes it and reports it.
+  const closed = playerWith();
+  open(closed);
+  closed.interfaceId = -1;
+  emit("interface:closed", { player: closed, interfaceId: 312 });
+  assert.equal(restores(closed), 1);
+  emit("interface:closed", { player: closed, interfaceId: 12 });
+  closed.moving = true;
+  ticks(1);
+  assert.equal(restores(closed), 1);
+
+  const replaced = playerWith();
+  open(replaced);
+  emit("interface:opened", { player: replaced, groupId: 149, targetUid: mainModal + 1, type: 1 });
+  assert.equal(restores(replaced), 0, "a side panel leaves it open");
+  emit("interface:opened", { player: replaced, groupId: 12, targetUid: mainModal, type: 0 });
+  emit("interface:opened", { player: replaced, groupId: 12, targetUid: mainModal, type: 0 });
+  assert.equal(restores(replaced), 1);
 });
 
 test("Smith with no bar opens a message box instead of the interface", () => {
@@ -337,6 +394,39 @@ function furnaceWith(entries) {
   for (const [id, amount] of entries) player.items.set(id, amount);
   return player;
 }
+
+test("a smelt modifier can rescue a failed iron roll and award XP for one bar", (t) => {
+  t.mock.method(Math, "random", () => 0.9);
+  const player = furnaceWith([[I.IRON_ORE, 1]]);
+  events.set("smithing:smelt-failure", [(event) => { if (event.player === player) event.success = true; }]);
+  events.set("skills:action-experience", [(event) => { if (event.player === player) event.multiplier *= 1.12; }]);
+  t.after(() => { events.delete("smithing:smelt-failure"); events.delete("skills:action-experience"); });
+  objects.get("Furnace").Smelt({ player });
+  lastMenu(player).execute(I.IRON_BAR, 1);
+  ticks(6);
+  assert.equal(player.items.get(I.IRON_ORE), 0);
+  assert.equal(player.items.get(I.IRON_BAR), 1);
+  assert.ok(Math.abs(player.xp - 14) < 1e-8);
+});
+
+test("a coal modifier saves one only on a fully supplied smelt without a catalyst", (t) => {
+  events.set("smithing:coal-consumption", [(event) => { event.saved = true; }]);
+  t.after(() => events.delete("smithing:coal-consumption"));
+  for (const { coal, catalysts, remaining, bars } of [
+    { coal: 2, catalysts: 0, remaining: 1, bars: 1 },
+    { coal: 1, catalysts: 0, remaining: 1, bars: 0 },
+    { coal: 2, catalysts: 1, remaining: 1, bars: 1 },
+  ]) {
+    const player = furnaceWith([[I.IRON_ORE, 1], [I.COAL, coal], [I.SMITHING_CATALYST, catalysts]]);
+    objects.get("Furnace").Smelt({ player });
+    lastMenu(player).execute(I.STEEL_BAR, 1);
+    ticks(6);
+    assert.equal(player.items.get(I.COAL), remaining);
+    assert.equal(player.items.get(I.STEEL_BAR) ?? 0, bars);
+    assert.equal(player.items.get(I.SMITHING_CATALYST) ?? 0, 0);
+    assert.equal(player.items.get(I.IRON_ORE), 1 - bars);
+  }
+});
 const furnace = { getDefinition: () => ({ getName: () => "Furnace" }) };
 
 test("Smelt lists every bar, and smelts on the captured timing", () => {
@@ -788,6 +878,22 @@ test("two godsword shards forge into a pair, then the blade, 100 XP each", () =>
   assert.match(dialogueTexts(one).join(), /at least two different Godsword blade pieces/);
 });
 
+test("preset godsword pieces and blades are not forged or joined into plain products", () => {
+  const player = playerWith(I.GODSWORD_SHARD_1, 1);
+  player.items.set(I.GODSWORD_SHARD_2, 1);
+  player.presetIds = new Set([I.GODSWORD_SHARD_1]);
+  itemOnObject({ player, itemId: I.GODSWORD_SHARD_2, object: anvil });
+  ticks(8);
+  assert.equal(player.items.get(I.GODSWORD_SHARDS_1_2) ?? 0, 0, "no pair is forged from a preset shard");
+  assert.equal(player.items.get(I.GODSWORD_SHARD_1), 1, "the preset shard stays");
+  assert.equal(player.xp, 0);
+  player.items.set(I.GODSWORD_BLADE, 1);
+  player.items.set(I.ARMADYL_HILT, 1);
+  player.presetIds = new Set([I.GODSWORD_BLADE]);
+  joinByHandHandler({ player, usedItemId: I.ARMADYL_HILT, usedWithItemId: I.GODSWORD_BLADE, handled: false });
+  assert.equal(player.items.get(I.ARMADYL_GODSWORD) ?? 0, 0, "a preset blade does not become a plain godsword");
+});
+
 test("dragon sq shield halves are repaired at an anvil after the message boxes", () => {
   const player = playerWith(I.SHIELD_LEFT_HALF, 1);
   itemOnObject({ player, itemId: I.SHIELD_LEFT_HALF, object: anvil });
@@ -985,6 +1091,98 @@ test("Varrock armour's second bar takes the full coal once the catalysts are gon
   assert.equal(player.xp, 60 + 30);
 });
 
+// Exercise equipment repairs with real inventory instances: a replacement/preset must never be consumed.
+function repairPlayer(t, { level = 70, hammer = true, full = false } = {}) {
+  const c = PluginManager.getCoreApi();
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const p = new Player(new PlayerSession({ kind: 'test', isOpen: () => true, send: () => true }));
+  p.setUsername('axerepair' + players.length).setIndex(16000 + players.length);
+  p.setRegistered(true); p.setNeedsPlacement(false); p.setLocation(new c.Location(3078, 3403, 0));
+  p.getSkillManager().setExperience(Skill.SMITHING, 737627);
+  p.getSkillManager().setCurrentLevels(Skill.SMITHING, level).setMaxLevel(Skill.SMITHING, level);
+  p.getInventory().adds(I.BROKEN_ZOMBIE_AXE, 1);
+  if (hammer) p.getInventory().adds(I.HAMMER, 1);
+  if (full) p.getInventory().adds(I.BRONZE_AXE, p.getInventory().getFreeSlots());
+  p.statements = [];
+  t.mock.method(p.getDialogueManager(), 'startDialogues', chain => p.statements.push(chain));
+  players.push(p);
+  t.after(() => p.setRegistered(false));
+  const object = new c.GameObject(c.ObjectIdentifiers.ANVIL_2, new c.Location(3078, 3404, 0), 10, 0);
+  assert.equal(object.getDefinition().getName(), 'Anvil');
+  const input = p.getInventory().get(0);
+  const use = () => itemOnObject({ player: p, object, objectId: object.getId(),
+    item: p.getInventory().get(0), slot: 0, itemId: I.BROKEN_ZOMBIE_AXE, handled: false });
+  return { p, c, object, input, use, xp: () => p.getSkillManager().getExperience(Skill.SMITHING) };
+}
+
+function repairPrompt(p) { return p.statements.at(-1).getDialogues().get(0); }
+function answerRepair(p, answer = 1) {
+  const prompt = repairPrompt(p);
+  assert.equal(prompt.getTitle(), 'Repair your zombie axe?');
+  assert.deepEqual(prompt.getOptions(), ['Yes.', 'No.']);
+  prompt.execute(answer);
+}
+
+test('zombie axe: active cache confirms normal broken/repaired IDs and Inspect operation', t => {
+  const { c } = repairPlayer(t);
+  assert.equal(I.BROKEN_ZOMBIE_AXE, 28813); assert.equal(I.ZOMBIE_AXE, 28810);
+  assert.ok(c.CacheDefinitions.getItem(I.BROKEN_ZOMBIE_AXE).inventoryActions.includes('Inspect'));
+});
+for (const level of [69, 70]) test(`zombie axe Inspect reports repair ability at current Smithing ${level}`, t => {
+  const { p, input } = repairPlayer(t, { level });
+  itemActions.get('Broken zombie axe').Inspect({ player: p, item: input, itemId: I.BROKEN_ZOMBIE_AXE });
+  assert.match(statementText(p), level < 70 ? /you'll need 70 Smithing/ : /hammer and an anvil/);
+  assert.equal(repairPrompt(p).getItemId(), I.BROKEN_ZOMBIE_AXE);
+  assert.equal(p.getInventory().getAmount(I.BROKEN_ZOMBIE_AXE), 1);
+});
+for (const full of [false, true]) test(`zombie axe repairs exactly once after eight ticks, full pack=${full}`, t => {
+  const { p, input, use, xp } = repairPlayer(t, { full });
+  const before = xp(); use(); answerRepair(p); ticks(1); // animation begins on admission's processing tick
+  ticks(7);
+  assert.equal(p.getInventory().get(0), input, 'no early conversion'); assert.equal(xp(), before);
+  ticks(1);
+  assert.equal(p.getInventory().getAmount(I.BROKEN_ZOMBIE_AXE), 0);
+  assert.equal(p.getInventory().getAmount(I.ZOMBIE_AXE), 1);
+  assert.equal(p.getInventory().getAmount(I.HAMMER), 1);
+  assert.equal(xp() - before, 500);
+  assert.equal(repairPrompt(p).getItemId(), I.ZOMBIE_AXE);
+  assert.equal(statementText(p), 'You successfully repair your zombie axe.');
+  assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+  ticks(20); assert.equal(xp() - before, 500); assert.equal(p.getInventory().getAmount(I.ZOMBIE_AXE), 1);
+});
+for (const reason of ['level', 'hammer', 'preset', 'access', 'f2p']) test(`zombie axe refuses ${reason} without consuming anything`, t => {
+  const f = repairPlayer(t, { level: reason === 'level' ? 69 : 70, hammer: reason !== 'hammer' });
+  if (reason === 'preset') f.input.setMetaValue(f.c.Item.PRESET_META, true);
+  if (reason === 'access') { denyAnvil = true; t.after(() => { denyAnvil = false; }); }
+  if (reason === 'f2p') t.mock.method(f.c.WorldDefinition, 'isMembersWorld', () => false);
+  const xp = f.xp(); f.use(); ticks(12);
+  assert.equal(f.p.getInventory().get(0), f.input); assert.equal(f.xp(), xp);
+  assert.equal(f.p.getInventory().getAmount(I.ZOMBIE_AXE), 0);
+});
+for (const change of ['teleport', 'logout', 'death', 'input', 'replacement', 'hammer', 'level', 'access'])
+  test(`zombie axe pending repair cancels on ${change}`, t => {
+    const f = repairPlayer(t), before = f.xp(); f.use(); answerRepair(f.p); ticks(1);
+    if (change === 'teleport') f.p.moveTo(f.p.getLocation().clone());
+    if (change === 'logout') disconnect({ player: f.p });
+    if (change === 'death') f.p.setHitpoints(0);
+    if (change === 'input') f.p.getInventory().deleteNumber(I.BROKEN_ZOMBIE_AXE, 1);
+    if (change === 'replacement') f.p.getInventory().setItem(0, new f.c.Item(I.BROKEN_ZOMBIE_AXE));
+    if (change === 'hammer') f.p.getInventory().deleteNumber(I.HAMMER, 1);
+    if (change === 'level') f.p.getSkillManager().setCurrentLevels(Skill.SMITHING, 69);
+    if (change === 'access') { denyAnvil = true; t.after(() => { denyAnvil = false; }); }
+    ticks(12);
+    assert.equal(f.p.getInventory().getAmount(I.ZOMBIE_AXE), 0); assert.equal(f.xp(), before);
+    if (change !== 'input') assert.equal(f.p.getInventory().getAmount(I.BROKEN_ZOMBIE_AXE), 1);
+  });
+test('zombie axe accepts a temporary Smithing boost and equipped Imcando hammer', t => {
+  const f = repairPlayer(t, { level: 65, hammer: false });
+  f.p.getSkillManager().setCurrentLevels(Skill.SMITHING, 70);
+  f.p.getEquipment().setItem(f.c.Equipment.WEAPON_SLOT, new f.c.Item(I.IMCANDO_HAMMER));
+  const before = f.xp(); f.use(); answerRepair(f.p); ticks(9);
+  assert.equal(f.p.getInventory().getAmount(I.ZOMBIE_AXE), 1); assert.equal(f.xp() - before, 500);
+});
+
 // Private append to the existing smithing.test.cjs; selected native phases, not full World.step.
 test("native furnace smelting admission and one-step cancellation", async t => {
   process.env.DISABLE_PLAYER_BOTS = "1"; // excludes bot startup and dependent bot coverage
@@ -1136,4 +1334,70 @@ test("native furnace smelting admission and one-step cancellation", async t => {
     assert.equal(total(I.BRONZE_BAR),cancelled?0:1,"bronze conservation");
     assert.equal(Sessions.typeOf(p),null);
   });
+});
+
+test('zombie axe native plugin dispatch handles the cached Inspect op and item-on-anvil conversion', t => {
+  // The preceding native admission test loaded the real plugin registry.
+  const f = repairPlayer(t), definition = CacheDefinitions.getItem(I.BROKEN_ZOMBIE_AXE);
+  const inspectOp = definition.inventoryActions.indexOf('Inspect') + 1;
+  assert.ok(inspectOp > 0);
+  assert.equal(PluginManager.emitItemAction({ player: f.p, interfaceId: f.c.Inventory.INTERFACE_ID,
+    item: f.input, itemId: I.BROKEN_ZOMBIE_AXE, slot: 0, clickType: inspectOp, handled: false }), true);
+  assert.match(statementText(f.p), /hammer and an anvil/);
+  f.p.getDialogueManager().reset();
+  const before = f.xp();
+  assert.equal(PluginManager.emitItemOnObject({ player: f.p, object: f.object, objectId: f.object.getId(),
+    item: f.input, itemId: I.BROKEN_ZOMBIE_AXE, slot: 0, handled: false }), true);
+  answerRepair(f.p); ticks(9);
+  assert.equal(f.p.getInventory().getAmount(I.BROKEN_ZOMBIE_AXE), 0);
+  assert.equal(f.p.getInventory().getAmount(I.ZOMBIE_AXE), 1);
+  assert.equal(f.xp() - before, 500);
+});
+
+for (const answer of [null, 2]) test(`zombie axe awaits confirmation and No leaves it unchanged (${answer})`, t => {
+ const f=repairPlayer(t),before=f.xp();f.use();
+ assert.equal(repairPrompt(f.p).getTitle(),'Repair your zombie axe?');
+ if(answer!==null) answerRepair(f.p,answer);
+ ticks(12);assert.equal(f.p.getInventory().get(0),f.input);assert.equal(f.xp(),before);
+ assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);
+});
+test('zombie axe Yes rechecks materials and cannot be replayed', t=>{
+ const f=repairPlayer(t),before=f.xp();f.use();const prompt=repairPrompt(f.p);
+ f.p.getInventory().deleteNumber(I.HAMMER,1);answerRepair(f.p);ticks(12);
+ assert.equal(f.xp(),before);assert.equal(f.p.getInventory().get(0),f.input);
+ f.p.getInventory().adds(I.HAMMER,1);prompt.execute(1);ticks(12);
+ assert.equal(f.xp(),before);assert.equal(f.p.getInventory().get(0),f.input);
+});
+test('zombie axe Smith option offers the same confirmation and recorded hammer refusal', t=>{
+ const f=repairPlayer(t);objects.get('Anvil').Smith({player:f.p,object:f.object});
+ assert.equal(repairPrompt(f.p).getTitle(),'Repair your zombie axe?');answerRepair(f.p);ticks(9);
+ assert.equal(f.p.getInventory().getAmount(I.ZOMBIE_AXE),1);
+ const g=repairPlayer(t,{hammer:false});objects.get('Anvil').Smith({player:g.p,object:g.object});
+ assert.equal(statementText(g.p),"You'll need a hammer if you wish to repair your zombie axe.");
+});
+test('zombie axe repair sounds play at +6 on the anvil and not before', t=>{
+ const f=repairPlayer(t),sounds=[];
+ t.mock.method(f.c.Sounds,'playAreaSound',sound=>sounds.push(sound));
+ f.use();answerRepair(f.p);ticks(6);assert.deepEqual(sounds,[]);ticks(1);
+ assert.deepEqual(sounds,[2396,2384].map(soundId=>({soundId,delay:25,x:3078,y:3404,level:0,radius:1})));
+ ticks(2);assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);
+});
+test('zombie axe cancellation releases its hold but never a newer movement hold', t=>{
+ const f=repairPlayer(t);f.use();answerRepair(f.p);ticks(1);
+ disconnect({player:f.p});assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);
+ const g=repairPlayer(t);g.use();answerRepair(g.p);ticks(1);
+ g.p.getMovementQueue().setBlockMovement(true);disconnect({player:g.p});
+ assert.equal(g.p.getMovementQueue().isMovementBlocked(),true);g.p.getMovementQueue().setBlockMovement(false);
+});
+test('zombie axe repair ignores a real native walk click and still completes', async t=>{
+ const f=repairPlayer(t),before=f.xp();f.p.setNeedsPlacement(false);
+ const {ClientConnection}=require('../dist/net/NetworkBuilder');
+ const channel={kind:'test',remoteAddress:'127.0.0.1',isOpen:()=>true,send:()=>true,close(){},onData(){},onError(){},onClose(){}};
+ const client=new ClientConnection(channel);client.player=f.p;
+ f.use();answerRepair(f.p);ticks(3);
+ await client.dispatch([{type:'move',worldX:3079,worldY:3403,modifierFlags:0,run:false}]);
+ assert.equal(f.p.getMovementQueue().size(),0,'walk must not be queued');
+ assert.equal(f.p.getLocation().getX(),3078);ticks(6);
+ assert.equal(f.p.getInventory().getAmount(I.ZOMBIE_AXE),1);assert.equal(f.xp()-before,500);
+ assert.equal(f.p.getMovementQueue().isMovementBlocked(),false);
 });

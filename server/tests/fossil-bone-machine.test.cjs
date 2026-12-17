@@ -13,12 +13,14 @@ const path = require('node:path');
 
 let core;
 const hooks = new Map();
+const fed = [];
 before(() => {
   CachePipeline.initialize();
   core = PluginManager.getCoreApi();
   const plugin = path.join(__dirname, '../plugins/areas/FossilBoneMachine.plugin.js');
   if (fs.existsSync(plugin)) require(plugin).register({
     core, onItemOnObject: (item, loc, handler) => hooks.set(item, handler),
+    emitCustomEvent: (name, event) => { if (name === 'strange-machine:fed') fed.push(event); },
   });
 });
 
@@ -70,6 +72,8 @@ test('the batch feeds only the clicked size, one cycle per two ticks, with Wiki 
   assert.deepEqual(p.xp.map(x => x[1]), [500]);
   for (let i = 0; i < 8; i++) TaskManager.process();
   assert.deepEqual(p.xp.map(x => x[1]), [500, 500, 500]);
+  // One league event per bone fed, with the player (rsprox 1862 tick 9263).
+  assert.deepEqual(fed.map(e => [e.player, e.itemId]), Array(3).fill([p, id('small')]));
   assert.equal(p.messages.length, 3);
   assert.equal(p.getInventory().getAmount(id('small')), 0);
   assert.equal(p.getInventory().getAmount(id('medium')), 2);

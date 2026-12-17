@@ -129,7 +129,7 @@ function setVarbits(player, values) {
 }
 
 function restore({ player }) {
-  if (!player || player.isPlayerBot?.() === true) return;
+  if (!player) return;
   const snapshot = player.getAttribute(VARPS_ATTRIBUTE);
   if (!snapshot || typeof snapshot !== "object") return;
   const sender = player.getPacketSender();

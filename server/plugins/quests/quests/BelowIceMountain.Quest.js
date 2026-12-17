@@ -35,6 +35,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript, QUEST_POINTS_ATTRIBUTE, questStartMessage } = require("../QuestRuntime");
 
   const PAGE = "Below Ice Mountain";
+  const ATLAS_PAGE = "Atlas";
   const SCENES = require("../data/below-ice-mountain-scenes.json");
   const CAPTURE_TEMPLATES = require("../data/below-ice-mountain-templates.json").rebuilds;
   const MAIN_VARBIT = 12063;
@@ -191,6 +192,8 @@ module.exports = function registerBelowIceMountainQuest(api) {
   const CONDITION_STRENGTH_NOT_99 = "YEdgkU";
   const CONDITION_ATLAS_HAS_COINS = "-zuNtr";
   const CONDITION_ATLAS_NO_COINS = "Z_TXng";
+  const CONDITION_ATLAS_POST_HAS_COINS = "tZJWhS";
+  const CONDITION_ATLAS_POST_NO_COINS = "oZ-Dub";
   const CONDITION_NOT_LAST_RECRUIT = "p3MZVl";
   const CONDITION_LAST_RECRUIT = "RPjNZ9";
   const CONDITION_BURNTOF_NO_DRINK = "EX9T0U";
@@ -212,6 +215,8 @@ module.exports = function registerBelowIceMountainQuest(api) {
   const ACTION_ATLAS_PAY_PROMPT = "YGoPl5";
   const ACTION_ATLAS_PAY_PROMPT_2 = "isCXxq";
   const ACTION_ATLAS_REPLAY_TRAINING = "zwa0Ry";
+  const ACTION_ATLAS_POST_REPLAY_TRAINING = "U56LV2";
+  const ATLAS_POST_PAYMENT_PROMPTS = new Set(["ljmUv4", "vnhTCu", "_Mpl1T"]);
   const ACTION_CHECKAL_FLEX = "pPaqOe";
   const ACTION_CHECKAL_FLEX_AGAIN = "7_PDqd";
   const ACTION_BURNTOF_DRINK = "vaTm6G";
@@ -247,6 +252,8 @@ module.exports = function registerBelowIceMountainQuest(api) {
     ACTION_ATLAS_PAY_PROMPT,
     ACTION_ATLAS_PAY_PROMPT_2,
     ACTION_ATLAS_REPLAY_TRAINING,
+    ACTION_ATLAS_POST_REPLAY_TRAINING,
+    ...ATLAS_POST_PAYMENT_PROMPTS,
     ACTION_CHECKAL_FLEX,
     ACTION_CHECKAL_FLEX_AGAIN,
     ACTION_BURNTOF_DRINK,
@@ -588,8 +595,10 @@ module.exports = function registerBelowIceMountainQuest(api) {
       case CONDITION_STRENGTH_NOT_99:
         return strengthLevel(player) < 99;
       case CONDITION_ATLAS_HAS_COINS:
+      case CONDITION_ATLAS_POST_HAS_COINS:
         return coins(player) >= 25000;
       case CONDITION_ATLAS_NO_COINS:
+      case CONDITION_ATLAS_POST_NO_COINS:
         return coins(player) < 25000;
       case CONDITION_NOT_LAST_RECRUIT:
       case CONDITION_BURNTOF_NOT_LAST:
@@ -673,7 +682,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
     const variant = selectAtlasVariant(player);
     if (!variant) return false;
     event.handled = true;
-    return startTranscript(api, player, ATLAS_NPC_ID, PAGE, variant);
+    return startTranscript(api, player, ATLAS_NPC_ID, quest.isComplete(player) ? ATLAS_PAGE : PAGE, variant);
   }
 
   function handleStageChanged({ player, key }) {
@@ -1426,14 +1435,16 @@ module.exports = function registerBelowIceMountainQuest(api) {
       event.handled = true;
       return;
     }
-    if (stepId === ACTION_ATLAS_PAY_PROMPT || stepId === ACTION_ATLAS_PAY_PROMPT_2) {
+    if (stepId === ACTION_ATLAS_PAY_PROMPT || stepId === ACTION_ATLAS_PAY_PROMPT_2 || ATLAS_POST_PAYMENT_PROMPTS.has(stepId)) {
       event.handled = true; // The following Yes/No menu is the real prompt.
       return;
     }
-    if (stepId === ACTION_ATLAS_REPLAY_TRAINING) {
+    if (stepId === ACTION_ATLAS_REPLAY_TRAINING || stepId === ACTION_ATLAS_POST_REPLAY_TRAINING) {
       event.handled = true;
-      if (!held(player, COINS_ITEM_ID, 25000)) return;
+      if (training.has(player) || !held(player, COINS_ITEM_ID, 25000)) return;
       player.getInventory().deleteNumber(COINS_ITEM_ID, 25000);
+      // Leagues IV's "Pay Atlas to re-train you".
+      api.emitCustomEvent("league:complete-task", { player, id: "pay-atlas-to-re-train-you" });
       startTraining(player);
       return;
     }

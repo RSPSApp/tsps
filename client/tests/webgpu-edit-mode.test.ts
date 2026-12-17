@@ -4,6 +4,7 @@ import { JSDOM } from "jsdom";
 import { Ray } from "../game/math/Raycast";
 import { Camera } from "../game/Camera";
 import { TileHighlightManager } from "../game/highlights/TileHighlightManager";
+import { RoofCutaway } from "../render/RoofCutaway";
 import { ClientPluginManager } from "../game/plugins/ClientPluginManager";
 
 require.extensions[".glsl"] = (module, file) => { module.exports = fs.readFileSync(file, "utf8"); };
@@ -40,6 +41,7 @@ async function main() {
         osrsClient: client, canvas, stats: { frameCount: 0 },
         mapManager: { getMapForWorldTile: () => undefined, visibleMaps: [], visibleMapCount: 0 },
         worldEntityOverlays: new Map(),
+        roofCutaway: new RoofCutaway(),
         terrainOverrides: new Map(), mapRegionReplacements: new Map(),
         locUpdates: { getMapIdForWorldTile: () => 12342, scheduleReload: (x: number, y: number, group: string) => { assert.equal(group, "full"); reloaded = [x, y]; } },
         getMinimapIcons: () => [],

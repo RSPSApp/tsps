@@ -1,28 +1,42 @@
 ---
 quest: Getting Ahead
 key: getting_ahead
-status: passed-with-issues
-tested: 2026-10-23
+status: passed
+tested: 2026-12-05
 tester: agent
-model:
-commit:
-cache: osrs-241_2026-10-20
-start: checkpoint
-travel:
+model: claude-opus-5-5
+commit: 0a6ed29c6
+cache: osrs-242_2026-11-03
+start: fresh
+travel: walk_to
 ---
 
 # Getting Ahead
 
-The run reached completion with rewards paid once and kept after relog, but it is not counted. Workbench nails and a post-relog varbit difference are still open.
+A fresh run on 2026-12-05 completed the quest with the captured prompts, item boxes, rewards and relog state. It compared against live captures 1692, 105565 and 106056.
 
 ## Findings
 
+- **fixed** Mounted Head Space built with no "Mount the bloody head?" prompt; the captures ask first and log each nail on the spam channel.
+- **fixed** Shelves 40362 gave red dye with no menu; the captures offer red dye, yellow dye or nothing and show an item box. Workbench 40364 now asks before giving its iron nails, as captured.
+- **fixed** Workbench, shelves and stuck-pickaxe hand-outs were chat lines; the captures show item boxes.
+- **fixed** "It really doesn't, but you let Gordon continue." was skipped (the transcript marks it an action); the captures show it as a fur head item box.
+- **fixed** Red and yellow dye ground spawns on the shelves' tile (1240,3688) do not exist in any capture; removed.
+- **fixed** Workbench 40364 "You can't reach that!": the shed door was shut. With door 1561 (1246,3697) open, as in capture 1692, the search works.
+- **fixed** Varbit 694 now reads 1 after relog (varp 2851 = 1634, capture 1692's final value).
 - **fixed** Farmhouse door 24369 did not open until the generic reverse-ID door catalog fix.
-- **open** Workbench 40364 Search returns "You can't reach that!", so its nails were supplied by a kit.
-- **open** Varbit 694 read 1 after completion but 0 after relog.
-- **open** Saw and needle ground pickups stayed "walking to interact".
+- **fixed** Saw and needle ground pickups stayed "walking to interact": the saw (1239,3696) is in the shed and the needle and thread (1244,3685/3684, upper floor) are behind door 24369 (1243,3682). With those doors open, as in capture 1692, all three are taken (checked 2026-12-05). A pickup behind a shut door waits silently rather than saying "I can't reach that!"; that is the shared ground-item route, not this quest.
 
 ## Runs
+
+### 2026-12-05 · agent · claude-opus-5-5
+
+- **Start:** fresh account with `::master`, placed by Gordon with `::tele` (the only teleport). Supplied pot of flour, soft clay, bear fur, needle, thread, knife, hammer, saw, two planks and a whip; dye and nails came from the shelves and workbench.
+- **Route:** walked between the farm and the lair with `walk_to`; opened the farmhouse and shed doors by hand.
+- **Result:** varbit 693 = 34, varbit 694 = 1, varp 2851 = 1634 after relog. Coins +3,000, Crafting +4,000 XP, Construction +3,200 XP. Repeat talk to Gordon gives his post-quest line.
+- **Also:** after review, took the saw, needle and thread from their spawns with the shed and upstairs doors opened by hand.
+- **Not checked:** Gordon's inspection cutscene visuals, bent nails at low Construction, the full-inventory coin hold (covered by unit tests only).
+- **PRs:** this branch, `fix/getting-ahead-parity`.
 
 ### 2026-10-23 · agent · model not recorded
 

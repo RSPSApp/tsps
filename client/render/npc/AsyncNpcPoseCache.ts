@@ -1,6 +1,6 @@
 import type { RenderDataWorkerPool } from "../../game/worker/RenderDataWorkerPool";
 import type { NpcPoseInput } from "../../game/worker/NpcPoseJob";
-import { DynamicNpcAnimLoader, type DynamicNpcFrameGeometry, type NpcFrameRequest } from "./DynamicNpcAnimLoader";
+import { DynamicNpcAnimLoader, npcBaseFrameRequest, type DynamicNpcFrameGeometry, type NpcFrameRequest } from "./DynamicNpcAnimLoader";
 
 type PoseRequest = ReturnType<DynamicNpcAnimLoader["getAsyncPoseRequest"]>;
 type Job = { input: NpcPoseInput; priority: number; touched: number; created: number; order: number; owners: Set<number> };
@@ -33,6 +33,13 @@ export class AsyncNpcPoseCache {
     readonly stats = { completed: 0, fallbacks: 0, absent: 0, maxWorkerLatencyMs: 0,
         firstUsableLatencyMs: 0, requestedFrame: -1, displayedFrame: -1, poseAgeMs: 0, maxPoseAgeMs: 0 };
     private firstRequestAt?: number;
+    /**
+     * Short ids for appearance keys, which are long JSON: every pose key and fallback identity
+     * holds one, and each NPC builds several of them every frame. An id is never reused, so a
+     * trimmed table only costs a cache miss, never two appearances sharing a key.
+     */
+    private readonly appearanceIds = new Map<string, number>();
+    private nextAppearanceId = 0;
 
     constructor(private readonly loader: DynamicNpcAnimLoader,
         private readonly pool: Pick<RenderDataWorkerPool, "loadNpcPose" | "npcPoseGeneration" | "npcPoseConcurrency">,
@@ -58,7 +65,7 @@ export class AsyncNpcPoseCache {
         catch {
             // Missing animation configuration must not hide an otherwise ready base model.
             if (request[1] >= 0) {
-                try { return this.loader.getAsyncPoseRequest(request[0], -1, 0); }
+                try { return this.loader.getAsyncPoseRequest(...npcBaseFrameRequest(request[0], request[6])); }
                 catch {}
             }
             return undefined;
@@ -91,9 +98,9 @@ export class AsyncNpcPoseCache {
         if (previous && (!this.gpuResident || this.gpuResident(previous))) return previous;
         const shown = this.recentlyShown(pose, actorIdentity);
         if (shown && (!this.gpuResident || this.gpuResident(shown))) return shown;
-        const ownedBase = this.previous.get(`${actorIdentity ?? "shared"}:${pose.appearance}:base`);
+        const ownedBase = this.previous.get(`${actorIdentity ?? "shared"}:${this.aid(pose.appearance)}:base`);
         if (ownedBase && (!this.gpuResident || this.gpuResident(ownedBase))) return ownedBase;
-        const base = this.resolve([pose.request[0], -1, 0]);
+        const base = this.resolve(npcBaseFrameRequest(pose.request[0], pose.request[6]));
         return base ? this.key(base.key, base.appearance) : undefined;
     }
 
@@ -124,7 +131,7 @@ export class AsyncNpcPoseCache {
         // (a new sequence's first frame, while the one before it just ended), else its base model.
         // Falling straight back to the base model flashed it between two sequences sent back to back.
         const candidates = [this.previous.get(fallbackIdentity), this.recentlyShown(pose, actorIdentity),
-            this.previous.get(`${actorIdentity ?? "shared"}:${pose.appearance}:base`)].filter((candidate): candidate is string => !!candidate);
+            this.previous.get(`${actorIdentity ?? "shared"}:${this.aid(pose.appearance)}:base`)].filter((candidate): candidate is string => !!candidate);
         const previous = candidates[0];
         let fallback: DynamicNpcFrameGeometry | undefined;
         // A candidate whose CPU copy was evicted may still be on the GPU: return nothing then, so
@@ -164,10 +171,19 @@ export class AsyncNpcPoseCache {
         }
     }
 
-    private key(key: string, appearance: string): string { return `async-npc:${this.context}:${this.generation}:${key}:${appearance}`; }
+    private key(key: string, appearance: string): string { return `async-npc:${this.context}:${this.generation}:${key}:a${this.aid(appearance)}`; }
+
+    private aid(appearance: string): number {
+        let id = this.appearanceIds.get(appearance);
+        if (id === undefined) {
+            if (this.appearanceIds.size >= 4096) this.appearanceIds.clear();
+            this.appearanceIds.set(appearance, (id = ++this.nextAppearanceId));
+        }
+        return id;
+    }
 
     private retainBase(pose: NonNullable<PoseRequest>): PoseRequest {
-        const base = pose.request[1] < 0 ? pose : this.resolve([pose.request[0], -1, 0]);
+        const base = pose.request[1] < 0 ? pose : this.resolve(npcBaseFrameRequest(pose.request[0], pose.request[6]));
         if (base) {
             const key = this.key(base.key, base.appearance);
             // Active actors need this neutral fallback across animation-family changes.
@@ -179,12 +195,12 @@ export class AsyncNpcPoseCache {
     }
 
     private fallbackIdentity(pose: NonNullable<PoseRequest>, actor?: number): string {
-        return `${actor ?? "shared"}:${pose.appearance}:${pose.request[1]}:${pose.request[3] ?? -1}`;
+        return `${actor ?? "shared"}:${this.aid(pose.appearance)}:${pose.request[1]}:${pose.request[3] ?? -1}`;
     }
 
     /** The last pose an actor was drawn with, whatever its sequence. */
     private shownIdentity(pose: NonNullable<PoseRequest>, actor?: number): string {
-        return `${actor ?? "shared"}:${pose.appearance}:shown`;
+        return `${actor ?? "shared"}:${this.aid(pose.appearance)}:shown`;
     }
 
     private rememberShown(pose: NonNullable<PoseRequest>, actor: number | undefined, key: string): void {
@@ -212,7 +228,9 @@ export class AsyncNpcPoseCache {
     private prefetch(pose: NonNullable<PoseRequest>): void {
         // Without an overlay/interpolated timeline the next in-range frame is known exactly.
         if (pose.request[1] < 0 || (pose.request[3] ?? -1) >= 0 || pose.request[5] || pose.request[2] + 1 >= pose.frameCount) return;
-        const next = this.resolve([pose.request[0], pose.request[1], pose.request[2] + 1]);
+        const request: NpcFrameRequest = [...pose.request];
+        request[2]++;
+        const next = this.resolve(request);
         if (next) this.enqueue(next, 1);
     }
 
@@ -226,7 +244,8 @@ export class AsyncNpcPoseCache {
         if (queued) { queued.priority = Math.min(queued.priority, priority); queued.touched = now;
             if (owner !== undefined) queued.owners.add(owner); return; }
         this.queued.set(key, { input: { context: this.context, key, appearance: pose.appearance,
-            request: pose.request, textures: this.textures }, priority, touched: now, created: now, order: ++this.requestOrder,
+            request: pose.request, textures: this.textures, removeVertexSnapping: this.loader.removeVertexSnapping,
+            preserveVanillaNormals: this.loader.preserveVanillaNormals }, priority, touched: now, created: now, order: ++this.requestOrder,
             owners: new Set(owner === undefined ? [] : [owner]) });
         if (this.queued.size > 24) {
             const newest = [...this.queued].reverse().sort((a, b) => b[1].priority - a[1].priority || b[1].created - a[1].created)[0];
@@ -275,15 +294,15 @@ export class AsyncNpcPoseCache {
                         if (!current || current.appearance !== job.input.appearance ||
                             (job.input.request[1] >= 0 && (current.sequence !== job.input.request[1] || current.overlay !== (job.input.request[3] ?? -1)))) continue;
                         if (current.key !== key && job.order <= current.lastPublishedOrder) continue;
-                        const identity = `${owner}:${current.appearance}:${current.sequence}:${current.overlay}`;
-                        if (job.input.request[1] < 0) this.remember(`${owner}:${current.appearance}:base`, result.key);
+                        const identity = `${owner}:${this.aid(current.appearance)}:${current.sequence}:${current.overlay}`;
+                        if (job.input.request[1] < 0) this.remember(`${owner}:${this.aid(current.appearance)}:base`, result.key);
                         if (job.input.request[1] >= 0 || !this.previous.has(identity)) this.remember(identity, result.key);
                         current.lastPublishedOrder = current.key === key ? ++this.requestOrder : job.order;
                         if (job.input.request[1] >= 0) current.waitingSince = performance.now();
                     }
                     if (!job.owners.size) {
-                        this.remember(`shared:${job.input.appearance}:${job.input.request[1]}:${job.input.request[3] ?? -1}`, result.key);
-                        if (job.input.request[1] < 0) this.remember(`shared:${job.input.appearance}:base`, result.key);
+                        this.remember(`shared:${this.aid(job.input.appearance)}:${job.input.request[1]}:${job.input.request[3] ?? -1}`, result.key);
+                        if (job.input.request[1] < 0) this.remember(`shared:${this.aid(job.input.appearance)}:base`, result.key);
                     }
                 }
             } else this.retryAt.set(key, performance.now() + 250);

@@ -98,7 +98,7 @@ test('Reldo dispatches both half-of-shield transcript branches', () => {
   const blackArm = player(); blackArm.attributes.set('shield-of-arrav.gang', 2); q.quest.setStage(blackArm, 4); blackArm.items.set(765, 1);
   assert.equal(variantFor(q, blackArm, reldo).variant, 'black-arm-gang-talking-to-reldo-with-half-of-the-shield');
   q.quest.setStage(blackArm, 7);
-  assert.equal(variantFor(q, blackArm, reldo), null);
+  assert.equal(variantFor(q, blackArm, reldo).variant, 'shared-starting-talking-to-reldo-after-joining-a-gang');
 });
 
 test('Charlie first-ask and payment conditions do not leak the location after five coins', () => {
@@ -111,19 +111,19 @@ test('Charlie first-ask and payment conditions do not leak the location after fi
   assert.equal(condition(q, p, charlie, 'If asking for the first time:'), true);
   assert.equal(lastVarbit(p, 11510) ?? 0, 0, 'rsprox 1705: opening the talk does not set the met bit');
   const met = { player: p, npcId: charlie, text: "You never know. You'll find a lady down there called Katrine. Speak to her. But whatever you do, don't upset her." };
-  q.emit('npc-dialogue:line', met); met.after();
+  q.emit('npc-dialogue:line', met); met.before();
   assert.equal(lastVarbit(p, 11510), 1);
   variantFor(q, p, charlie);
   assert.equal(condition(q, p, charlie, 'If asking for the first time:'), false);
   assert.equal(condition(q, p, charlie, 'Otherwise:'), true);
 
   const paid = player(); q.quest.setStage(paid, 3); paid.attributes.set('shield-of-arrav:black-arm-task', true); paid.items.set(995, 10);
-  q.emit('npc-dialogue:action', { player: paid, npcId: charlie, stepId: '24Nlqb' });
+  q.emit('npc-dialogue:action', { player: paid, npcId: charlie, stepId: '4B02GK', text: 'You give five coins to Charlie.' });
   assert.equal(paid.items.get(995), 5);
   assert.equal(condition(q, paid, charlie, "If you haven't yet paid Charlie for the information:"), true);
   assert.equal(condition(q, paid, charlie, 'Asking again after already paying Charlie for the information:'), false);
   assert.equal(lastVarbit(paid, 11511), 0);
-  q.emit('npc-dialogue:action', { player: paid, npcId: charlie, stepId: 'Fo_zeD' });
+  q.emit('npc-dialogue:action', { player: paid, npcId: charlie, stepId: '-8uDmL', text: 'You give five coins to Charlie.' });
   assert.equal(paid.items.get(995), 0);
   assert.equal(condition(q, paid, charlie, "If you haven't yet paid Charlie for the information:"), false);
   assert.equal(condition(q, paid, charlie, 'Asking again after already paying Charlie for the information:'), true);
@@ -132,19 +132,20 @@ test('Charlie first-ask and payment conditions do not leak the location after fi
 
 test("Charlie's 'Okay, here you go.' gift follows carried coins and takes exactly one", () => {
   const q = register(), charlie = core.NpcIdentifiers.CHARLIE_THE_TRAMP;
-  const ask = (p, stepId) => q.hooks.get('onNpcDialogueCondition')[0]({ player: p, npcId: charlie, stepId, text: '', pages: [{ page: 'Shield of Arrav' }] });
+  const texts = { has: 'If the player has coins in their inventory:', none: 'If the player does not have coins in their inventory:' };
+  const ask = (p, which) => q.hooks.get('onNpcDialogueCondition')[0]({ player: p, npcId: charlie, text: texts[which], pages: [{ page: 'Shield of Arrav' }] });
   const broke = player(); q.quest.setStage(broke, 2); broke.attributes.set('shield-of-arrav:reldo-directions', true);
-  assert.equal(ask(broke, 'Vd68yh'), false, 'no coins: not the "Hey, thanks a lot!" branch');
-  assert.equal(ask(broke, 'jyd1Up'), true, "no coins: 'Oh wait. I haven't got any, sorry.'");
-  const stale = { player: broke, npcId: charlie, stepId: 'SPAjYU' };
+  assert.equal(ask(broke, 'has'), false, 'no coins: not the "Hey, thanks a lot!" branch');
+  assert.equal(ask(broke, 'none'), true, "no coins: 'Oh wait. I haven't got any, sorry.'");
+  const stale = { player: broke, npcId: charlie, stepId: '8EMgG4', text: 'You give a coin to Charlie.' };
   q.emit('npc-dialogue:action', stale);
   assert.equal(stale.end, true, 'coins gone by the time the gift runs: the talk stops');
 
   const p = player(); q.quest.setStage(p, 2); p.attributes.set('shield-of-arrav:reldo-directions', true); p.items.set(995, 5);
-  assert.equal(ask(p, 'Vd68yh'), true); assert.equal(ask(p, 'jyd1Up'), false);
-  const gift = { player: p, npcId: charlie, stepId: 'SPAjYU' };
+  assert.equal(ask(p, 'has'), true); assert.equal(ask(p, 'none'), false);
+  const gift = { player: p, npcId: charlie, stepId: '8EMgG4', text: 'You give a coin to Charlie.' };
   q.emit('npc-dialogue:action', gift);
-  assert.equal(gift.handled, true); assert.notEqual(gift.end, true);
+  assert.deepEqual(gift.box, { items: [30327] }); assert.notEqual(gift.end, true);
   assert.equal(p.items.get(995), 4, 'the gift takes one coin');
   assert.equal(p.attributes.get('shield-of-arrav.charlie-paid') ?? 0, 0, 'a gift is not the information payment');
 });
@@ -162,47 +163,6 @@ test('quest start and completion mirror the current-cache quest-state varbit', (
   q.emit('npc-dialogue:action', { player: p, npcId: core.NpcIdentifiers.KING_ROALD_3, stepId: '25_j1f' });
   assert.equal(q.quest.getStage(p), 7); assert.equal(lastVarbit(p, 13716), 2);
   assert.equal(p.items.get(995), 600);
-});
-
-test('gang doors use the transcript lock messages', () => {
-  const q = register(), p = player();
-  q.emit('door:toggle', { player: p, objectId: core.ObjectIdentifiers.DOOR_71, object: null, handled: false });
-  assert.ok(p.messages.includes('This door seems to be locked from the inside.'));
-  p.attributes.set('shield-of-arrav.gang', 1); q.quest.setStage(p, 4);
-  q.emit('door:toggle', { player: p, objectId: core.ObjectIdentifiers.DOOR_71, object: null, handled: false });
-  assert.ok(p.messages.includes('The door is securely locked.'));
-  q.emit('door:toggle', { player: p, objectId: core.ObjectIdentifiers.DOOR_69, object: null, handled: false });
-  assert.ok(p.messages.includes('The door is securely locked.'));
-});
-
-test('shield caches use the chest or cupboard transcript messages', () => {
-  const q = register();
-  const phoenix = player(); phoenix.attributes.set('shield-of-arrav.gang', 1); q.quest.setStage(phoenix, 4);
-  interact(q, phoenix, core.ObjectIdentifiers.CHEST_11);
-  assert.ok(phoenix.messages.includes('You search the chest.'));
-  assert.ok(phoenix.messages.includes('You open the chest and find half of a shield inside.'));
-  assert.equal(phoenix.items.get(763), 1);
-  interact(q, phoenix, core.ObjectIdentifiers.CHEST_12);
-  assert.ok(phoenix.messages.includes("You open the chest, but don't find anything of interest inside."));
-
-  // rsprox 1710: the Black Arm cupboard animates, opens a tick later and plays its transcript.
-  const blackArm = player(); blackArm.attributes.set('shield-of-arrav.gang', 2); q.quest.setStage(blackArm, 4);
-  const animations = []; blackArm.performAnimation = (animation) => animations.push(animation.getId());
-  const cupboard = new core.GameObject(core.ObjectIdentifiers.CUPBOARD_12, new core.Location(3189, 3385, 1), 10, 0, null);
-  q.call('onObjectInteraction', { player: blackArm, objectId: cupboard.getId(), object: cupboard, clickType: 1,
-    definition: { getInteractions: () => ['Open'] } });
-  assert.deepEqual(animations, [536]);
-  assert.ok(blackArm.packets.some(([method, id]) => method === 'sendSound' && id === 58));
-  assert.equal(blackArm.items.get(765) ?? 0, 0, 'the half comes with the transcript, not the click');
-  const cupboardCondition = (stepId) => q.hooks.get('onNpcDialogueCondition')[0]({ player: blackArm, stepId, text: '', pages: [{ page: 'Shield of Arrav' }] });
-  assert.equal(cupboardCondition('T17vKO'), true); assert.equal(cupboardCondition('ZP1-L8'), false);
-  const found = { player: blackArm, npcId: core.NpcIdentifiers.KATRINE, stepId: 'OVz4IP' };
-  q.emit('npc-dialogue:action', found);
-  assert.equal(blackArm.items.get(765), 1); assert.deepEqual(found.box, { items: [765] });
-  assert.equal(cupboardCondition('T17vKO'), false); assert.equal(cupboardCondition('ZP1-L8'), true);
-  const empty = { player: blackArm, npcId: core.NpcIdentifiers.KATRINE, stepId: 'fxdAOt' };
-  q.emit('npc-dialogue:action', empty);
-  assert.deepEqual(empty.box, { statement: true });
 });
 
 test('crossbow pickup protection uses the weaponsmaster transcript lines', () => {
@@ -391,7 +351,7 @@ test('shared gang NPCs keep Shield introductions before the book and preserve ac
         assert.match(text, /I've heard you're the Black Arm Gang\./);
       } else {
         assert.match(text, /What's through that door\?/);
-        assert.match(text, /I know who you are!/);
+        assert.doesNotMatch(text, /I know who you are!/, "that option needs Baraek's directions");
       }
       assert.equal(h.player.attributes.get('quest.shield_of_arrav.stage'), stage,
         `${name} must not silently advance the Shield stage`);

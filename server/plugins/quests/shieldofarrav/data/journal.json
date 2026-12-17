@@ -1,0 +1,175 @@
+{
+  "$comment": "Shield of Arrav's journal in parts. 'recorded' parts are live's lines: revision 243 captures ShieldOfArrav-BlackArmGang (ticks 289, 458, 644, 1109) and ShieldOfArrav-PhoenixGang (ticks 961, 1201, 1379), and rsprox local 1001350 tick 74 for the finished Phoenix route. 'ours' parts are our wording for states no recording opened the journal in.",
+  "recorded": {
+    "book": [
+      "<str>I spoke to Reldo in the Varrock Palace Library. At his",
+      "<str>suggestion, I read a book called The Shield of Arrav. The book",
+      "<str>detailed the theft of the legendary Shield of Arrav and the",
+      "<str>reward on offer to anyone able to recover it."
+    ],
+    "directions": [
+      "<col=000080>I spoke to <col=800000>Reldo<col=000080> about the missing <col=800000>Shield of Arrav<col=000080>. He gave",
+      "<col=800000><col=000080>me details on how I can find the <col=800000>Phoenix Gang<col=000080> and the <col=800000>Black",
+      "<col=000080><col=800000>Arm Gang<col=000080>, the two groups suspected of being in possession",
+      "<col=800000><col=000080>of the <col=800000>Shield<col=000080>. Apparently, <col=800000>Baraek<col=000080> in <col=800000>Varrock Square<col=000080> can give",
+      "<col=800000><col=000080>me details on the <col=800000>Phoenix Gang<col=000080> and <col=800000>Charlie the Tramp<col=000080> near",
+      "<col=800000><col=000080>the <col=800000>Varrock South Gate<col=000080> can do the same for the <col=800000>Black Arm",
+      "<col=000080><col=800000>Gang<col=000080>."
+    ],
+    "directionsDone": [
+      "<str>I spoke to Reldo about the missing Shield of Arrav. He gave",
+      "<str>me details on the Phoenix Gang and the Black Arm Gang, the",
+      "<str>two groups suspected of being in possession of the Shield."
+    ],
+    "charlie": [
+      "<col=000080>Following advice from <col=800000>Reldo<col=000080>, I spoke to <col=800000>Charlie the Tramp<col=000080> near",
+      "<col=800000><col=000080>the <col=800000>Varrock South Gate<col=000080> about the <col=800000>Black Arm Gang<col=000080>. He directed",
+      "<col=800000><col=000080>me to speak to <col=800000>Katrine<col=000080> in the <col=800000>Gang Headquarters<col=000080> to the west",
+      "<col=800000><col=000080>of the <col=800000>Varrock South Gate<col=000080>."
+    ],
+    "charlieDone": [
+      "<str>Following advice from Reldo, I spoke to Charlie the Tramp near",
+      "<str>the Varrock South Gate about the Black Arm Gang. He directed",
+      "<str>me to speak to Katrine in the Gang Headquarters to the west",
+      "<str>of the Varrock South Gate."
+    ],
+    "askBaraek": [
+      "<col=000080>According to <col=800000>Reldo<col=000080>, <col=800000>Baraek<col=000080> in <col=800000>Varrock Square<col=000080> can give me",
+      "<col=800000><col=000080>details on the <col=800000>Phoenix Gang<col=000080>."
+    ],
+    "baraek": [
+      "<col=000080>Following advice from <col=800000>Reldo<col=000080>, I spoke to <col=800000>Baraek<col=000080> in <col=800000>Varrock",
+      "<col=000080><col=800000>Square<col=000080> about the <col=800000>Phoenix Gang<col=000080>. He told me I'd find the <col=800000>Gang",
+      "<col=000080><col=800000>Headquarters<col=000080> in the <col=800000>VTAM Building<col=000080> south east of the <col=800000>Blue",
+      "<col=000080><col=800000>Moon Inn<col=000080>."
+    ],
+    "baraekDone": [
+      "<str>Following advice from Reldo, I spoke to Baraek in Varrock",
+      "<str>Square about the Phoenix Gang. He told me I'd find the Gang",
+      "<str>Headquarters in the VTAM Building south east of the Blue",
+      "<str>Moon Inn."
+    ],
+    "askCharlie": [
+      "<col=000080>According to <col=800000>Reldo<col=000080>, <col=800000>Charlie the Tramp<col=000080> near the <col=800000>Varrock South",
+      "<col=000080><col=800000>Gate<col=000080> can give me details on the <col=800000>Black Arm Gang<col=000080>."
+    ],
+    "katrine": [
+      "<col=000080>I spoke to <col=800000>Katrine<col=000080> in the <col=800000>Black Arm Gang Headquarters<col=000080> to the",
+      "<col=800000><col=000080>west of the <col=800000>Varrock South Gate<col=000080>. She offered to let me join",
+      "<col=800000><col=000080>the <col=800000>Gang<col=000080> in return for stealing two <col=800000>Phoenix Crossbows<col=000080> from",
+      "<col=800000><col=000080>the <col=800000>Phoenix Gang<col=000080>. She suggested I speak to <col=800000>Charlie the Tramp<col=000080>",
+      "<col=800000><col=000080>about where to find these <col=800000>Crossbows<col=000080>."
+    ],
+    "katrineCrossbows": [
+      "<col=000080>I spoke to <col=800000>Katrine<col=000080> in the <col=800000>Black Arm Gang Headquarters<col=000080> to the",
+      "<col=800000><col=000080>west of the <col=800000>Varrock South Gate<col=000080>. She offered to let me join",
+      "<col=800000><col=000080>the Gang in return for stealing two <col=800000>Phoenix Crossbows<col=000080> from",
+      "<col=800000><col=000080>the <col=800000>Phoenix Gang<col=000080>. With the help of a <col=800000>Fellow Adventurer<col=000080>, I was",
+      "<col=800000><col=000080>able to obtain these <col=800000>Crossbows<col=000080>. I should now return them to",
+      "<col=000080><col=800000><col=800000>Katrine<col=000080>."
+    ],
+    "straven": [
+      "<col=000080>I spoke to <col=800000>Straven<col=000080> in the <col=800000>Phoenix Gang Headquarters<col=000080> south",
+      "<col=800000><col=000080>east of the <col=800000>Blue Moon Inn<col=000080>. He offered to let me join the <col=800000>Gang<col=000080>",
+      "<col=800000><col=000080>in return for killing <col=800000>Jonny the Beard<col=000080> and recovering an",
+      "<col=000080><col=800000><col=800000>Intelligence Report<col=000080> from him. I can find <col=800000>Jonny<col=000080> in the <col=800000>Blue Moon",
+      "<col=000080><col=800000>Inn<col=000080>."
+    ],
+    "stravenDone": [
+      "<str>I spoke to Straven in the Phoenix Gang Headquarters south",
+      "<str>east of the Blue Moon Inn. He offered to let me join the Gang",
+      "<str>in return for killing Jonny the Beard and recovering an",
+      "<str>Intelligence Report from him.",
+      "<str>I confronted and killed Jonny the Beard in the Blue Moon Inn",
+      "<str>and took an Intelligence Report from him. I gave this Report to",
+      "<str>Straven and he allowed me to join the Phoenix Gang."
+    ],
+    "phoenixShield": [
+      "<col=000080>I searched the <col=800000>Phoenix Gang Headquarters<col=000080> and found what",
+      "<col=800000><col=000080>seems to be half of the <col=800000>Shield of Arrav<col=000080>. I should take this",
+      "<col=000080><col=800000><col=800000>Shield Half<col=000080> to the <col=800000>Varrock Museum<col=000080> to see if it's genuine."
+    ],
+    "phoenixComplete": [
+      "<str>I searched the Phoenix Gang Headquarters and found half of",
+      "<str>the Shield of Arrav. I took this Shield Half to the Varrock",
+      "<str>Museum and Curator Haig Halen confirmed it to be genuine. He",
+      "<str>then gave me two Half-Certificates. Meanwhile, a Fellow",
+      "<str>Adventurer was able to recover the other Shield Half and",
+      "<str>obtain two Half-Certificates for themselves. We swapped",
+      "<str>these Half-Certificates, allowing us to make a Full Certificate",
+      "<str>each.",
+      "<str>I took my Certificate to King Roald in Varrock Palace and he",
+      "<str>rewarded me for helping to return the Shield of Arrav.",
+      "<col=ff0000>QUEST COMPLETE!"
+    ]
+  },
+  "ours": {
+    "start": [
+      "I can start this quest by speaking to <col=800000>Reldo</col> in the",
+      "<col=800000>Varrock Palace Library</col>."
+    ],
+    "findBook": [
+      "<col=000080>I spoke to <col=800000>Reldo<col=000080> in the <col=800000>Varrock Palace Library<col=000080>. He suggested",
+      "<col=000080>I look for a book called <col=800000>The Shield of Arrav<col=000080>, which should be",
+      "<col=000080>somewhere in the <col=800000>Library<col=000080>."
+    ],
+    "readBook": [
+      "<col=000080>I should speak to <col=800000>Reldo<col=000080> about the <col=800000>Phoenix Gang<col=000080> and the <col=800000>Black",
+      "<col=000080><col=800000>Arm Gang<col=000080>."
+    ],
+    "katrineDone": [
+      "<str>I spoke to Katrine in the Black Arm Gang Headquarters to the",
+      "<str>west of the Varrock South Gate. She offered to let me join",
+      "<str>the Gang in return for stealing two Phoenix Crossbows from",
+      "<str>the Phoenix Gang. With the help of a Fellow Adventurer, I",
+      "<str>obtained these Crossbows. I gave them to Katrine and she",
+      "<str>allowed me to join the Black Arm Gang."
+    ],
+    "phoenixSearch": [
+      "<col=000080>I should search the <col=800000>Phoenix Gang Headquarters<col=000080> for the <col=800000>Shield",
+      "<col=000080><col=800000>of Arrav<col=000080>."
+    ],
+    "blackArmSearch": [
+      "<col=000080>I should search the <col=800000>Black Arm Gang Headquarters<col=000080> for the",
+      "<col=000080><col=800000>Shield of Arrav<col=000080>."
+    ],
+    "blackArmShield": [
+      "<col=000080>I searched the <col=800000>Black Arm Gang Headquarters<col=000080> and found what",
+      "<col=000080>seems to be half of the <col=800000>Shield of Arrav<col=000080>. I should take this",
+      "<col=000080><col=800000>Shield Half<col=000080> to the <col=800000>Varrock Museum<col=000080> to see if it's genuine."
+    ],
+    "phoenixMuseumDone": [
+      "<str>I searched the Phoenix Gang Headquarters and found half of",
+      "<str>the Shield of Arrav. I took this Shield Half to the Varrock",
+      "<str>Museum and Curator Haig Halen confirmed it to be genuine. He",
+      "<str>then gave me two Half-Certificates."
+    ],
+    "swap": [
+      "<col=000080>I should swap one of my <col=800000>Half-Certificates<col=000080> with a member of",
+      "<col=000080>the other gang, then join the two halves together."
+    ],
+    "king": [
+      "<col=000080>I have a full <col=800000>Certificate<col=000080>. I should take it to <col=800000>King Roald<col=000080> in",
+      "<col=000080><col=800000>Varrock Palace<col=000080>."
+    ],
+    "blackArmMuseumDone": [
+      "<str>I searched the Black Arm Headquarters and found half of",
+      "<str>the Shield of Arrav. I took this Shield Half to the Varrock",
+      "<str>Museum and Curator Haig Halen confirmed it to be genuine. He",
+      "<str>then gave me two Half-Certificates."
+    ],
+    "blackArmComplete": [
+      "<str>I searched the Black Arm Headquarters and found half of",
+      "<str>the Shield of Arrav. I took this Shield Half to the Varrock",
+      "<str>Museum and Curator Haig Halen confirmed it to be genuine. He",
+      "<str>then gave me two Half-Certificates. Meanwhile, a Fellow",
+      "<str>Adventurer was able to recover the other Shield Half and",
+      "<str>obtain two Half-Certificates for themselves. We swapped",
+      "<str>these Half-Certificates, allowing us to make a Full Certificate",
+      "<str>each.",
+      "<str>I took my Certificate to King Roald in Varrock Palace and he",
+      "<str>rewarded me for helping to return the Shield of Arrav.",
+      "<col=ff0000>QUEST COMPLETE!"
+    ]
+  }
+}

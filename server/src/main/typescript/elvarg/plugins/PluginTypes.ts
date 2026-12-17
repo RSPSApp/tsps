@@ -12,10 +12,13 @@ import type { PlayerRights } from "../game/model/rights/PlayerRights";
 export interface PluginLoginPending {
   username: string;
   credentialName: string;
+  isNewLoginAccount: boolean;
   profile: import("../game/entity/impl/player/persistence/PlayerProfile").PlayerProfile;
   passwordHash: string;
   save: any | null;
   loginTokens: import("../net/login/LoginTokens").LoginTokenEntry[] | null;
+  /** The client logged back in by itself after its connection dropped. */
+  reconnect?: boolean;
 }
 
 export interface PluginLoginConnection {
@@ -57,10 +60,16 @@ export interface PluginPlayerLocationChangeEvent {
 export interface PluginPlayerLoginEvent {
   player: any;
   username: string;
-  /** True only when login created a player because no saved account exists (or no save for this profile). */
+  /** True when the selected character has no playable save for this profile. */
   isNewAccount?: boolean;
-  /** "main", or the world's own character chosen at login: "league" or "hardcore" (persistence/PlayerProfile). */
+  /** Primary credential name, even when the selected character is an alternate. */
+  accountName?: string;
+  /** No existing profile for the primary supplied credentials. */
+  isNewLoginAccount?: boolean;
+  /** "main", or the world's own character chosen at login, such as "league" or "hardcore" (persistence/PlayerProfile). */
   profile?: string;
+  /** True when the client resumed a dropped connection by itself rather than from the login screen. */
+  reconnect?: boolean;
 }
 
 export interface PluginPlayerDisconnectEvent {
@@ -85,6 +94,7 @@ export type PluginSocialPacketEvent = {
     | { type: "chat_filter"; publicMode: number; privateMode: number; tradeMode: number }
     | { type: "report_abuse"; name: string; ruleId: number; mute: boolean }
     | { type: "chat"; text: string; messageType: "friends_chat" }
+    // As typed (cut to 80): "<" and ">" are not escaped, so escape them before showing the text.
     | { type: "public_chat"; text: string; autoChat: boolean };
 };
 
@@ -166,6 +176,8 @@ export interface PluginObjectRouteEvent {
   clickType: number;
   sourceLocation: { x: number; y: number; z: number };
   destination: { x: number; y: number; z: number } | null;
+  /** The inventory item used on the loc, when the walk is for an item use. */
+  itemId?: number;
   /** Additional blocked approach sides, in the object's unrotated local frame. */
   blockAccessFlags?: number;
   /**
@@ -295,6 +307,22 @@ export interface PluginNpcDeathEvent {
 export interface PluginNpcBeforeDeathEvent {
   npc: any;
   preventDeath: boolean;
+  /**
+   * Set by a plugin that plays the death itself from here: the death task then animates on its first run, the
+   * tick after, even if the NPC was walking (NPCDeathTask otherwise waits for it to stand still).
+   */
+  animateAtOnce?: boolean;
+}
+
+/**
+ * Fired when an NPC's death animation starts: the tick the client is shown it, which can be
+ * later than the killing hit (a moving NPC waits to stand still, see NPCDeathTask). The NPC is
+ * still in the world; `onNpcDeath` follows when it is removed.
+ */
+export interface PluginNpcDeathAnimationEvent {
+  npc: any;
+  npcId: number;
+  location: { x: number; y: number; z: number };
 }
 
 /**
@@ -395,6 +423,8 @@ export interface PluginCanGainExperienceEvent {
   skill: any;
   experience: number;
   allow: boolean | null;
+  /** Only asked (SkillManager.canGainExperience): no gain follows, so a hook shows nothing for it. */
+  preview?: boolean;
   /**
    * Multiplies the gain after the world's rate (1 leaves it alone); a hook that sets a rate
    * multiplies what it finds, so several stack. A league profile's rate lives here.
@@ -907,6 +937,8 @@ export interface PluginItemActionEvent {
   slot: number;
   clickType: number;
   option?: string;
+  /** A consumable action selected inside an open bank or deposit box. */
+  preserveInterface?: boolean;
   /** The submenu entry's index, 1-based (the wire index plus one). */
   subOpId?: number;
   /** The submenu entry's cache label ("Xeric's Glade" under Rub), set by emitItemAction. */
@@ -1048,7 +1080,7 @@ export interface PluginRangedAmmoResolver {
 export interface PluginRangedAmmoHandler {
   checkAmmo(player: any, amountRequired: number, silent?: boolean): boolean | null;
   /** `delayTicks`: the shot's flight time; floor drops and the count apply as it lands. */
-  decrementAmmo(player: any, pos: any, amount: number, delayTicks?: number): boolean;
+  decrementAmmo(player: any, pos: any, amount: number, delayTicks?: number, target?: any): boolean;
 }
 
 /** A container that can supply runes the inventory cannot, e.g. a rune pouch. */
@@ -1179,6 +1211,7 @@ export interface PluginApi {
     definition: PluginNpcInteractionDefinition
   ): void;
   onNpcDeath(handler: (event: PluginNpcDeathEvent) => void): void;
+  onNpcDeathAnimation(handler: (event: PluginNpcDeathAnimationEvent) => void): void;
   onNpcBeforeDeath(handler: (event: PluginNpcBeforeDeathEvent) => void): void;
   /**
    * Last-second changes to a hit landing on an NPC. `stage: "base"` handlers (target stats such
@@ -1640,6 +1673,8 @@ export interface PluginApi {
  * Typed as `any` on purpose: this is a deliberately thin, evolving surface.
  */
 export interface PluginCoreApi {
+  Player: typeof import("../game/entity/impl/player/Player").Player;
+  PlayerSession: typeof import("../net/PlayerSession").PlayerSession;
   CrossFloor: typeof import("../game/CrossFloor").CrossFloor;
   WorldConfigCatalog: typeof import("./WorldConfigCatalog").WorldConfigCatalog;
   WorldConfigStore: typeof import("../game/definition/WorldConfigStore").WorldConfigStore;
@@ -1697,18 +1732,23 @@ export interface PluginCoreApi {
   Item: any;
   Flag: any;
   Appearance: any;
+  BotPlayerSession: any;
+  PlayerSave: any;
   Direction: any;
   Equipment: any;
   Bank: any;
   Inventory: any;
   PlayerStatus: any;
   Task: any;
+  /** `TaskType.WALK_TO` tasks tick after movement (TaskManager.processWalkTo). */
+  TaskType: any;
   CountdownTask: any;
   ForceMovement: any;
   ForceMovementTask: any;
   TimedObjectReplacementTask: any;
   TaskManager: any;
   NPCRespawnTask: any;
+  NPCDeathTask: any;
   ItemIdentifiers: any;
   ItemIds: any;
   NpcIdentifiers: any;
@@ -1741,16 +1781,21 @@ export interface PluginCoreApi {
   encodeClanSettingsDelta: typeof import("../net/protocol/ClientProtocol").encodeClanSettingsDelta;
   encodeClanVar: typeof import("../net/protocol/ClientProtocol").encodeClanVar;
   MOBILE_CLIENT_ATTRIBUTE: typeof import("../net/protocol/ClientProtocol").MOBILE_CLIENT_ATTRIBUTE;
+  NATIVE_CLIENT_ATTRIBUTE: typeof import("../net/protocol/ClientProtocol").NATIVE_CLIENT_ATTRIBUTE;
   XPDROPS_ENABLED_ATTRIBUTE: typeof import("../net/protocol/ClientProtocol").XPDROPS_ENABLED_ATTRIBUTE;
   encodeGameframeBootstrap: typeof import("../net/protocol/ClientProtocol").encodeGameframeBootstrap;
   resolveGameframeRoot: typeof import("../net/protocol/ClientProtocol").resolveGameframeRoot;
   orbsGroupFor: typeof import("../net/protocol/ClientProtocol").orbsGroupFor;
   dataOrbsHidden: typeof import("../net/protocol/ClientProtocol").dataOrbsHidden;
   encodeFinePosition: typeof import("../net/protocol/ClientProtocol").encodeFinePosition;
+  /** A bare jingle (no track re-send), for plugins that time music themselves. */
+  encodePlayJingle: typeof import("../net/protocol/ClientProtocol").encodePlayJingle;
   Boundary: any;
   PolygonalBoundary: any;
   Area: any;
   ServerPerf: any;
+  /** The world's areas (multi-combat, Wilderness...): what areaManager().inMulti and the rest read. */
+  AreaManager: any;
   /** The ::pluginperf data: per-plugin hook and area timings, collected only while enabled. */
   PluginPerf: {
     snapshot(limit?: number): any[];
@@ -1821,6 +1866,7 @@ export interface PluginCoreApi {
   EndDialogue: any;
   CreationMenu: any;
   PlayerRights: any;
+  PlayerRanks: any;
   Server: any;
   PluginManager: any;
   CustomInterfaceRegistry: any;
@@ -1835,6 +1881,8 @@ export interface PluginCoreApi {
   /** The parked owner left the world: release the controlled player and close the owner's connection. */
   endPlayerControl: (controlled: any) => boolean;
   dispatchClientMessages: (player: any, messages: any[]) => boolean;
+  /** Gives a server bot a client input queue, so client messages can drive it (the player SDK). */
+  attachBotInput: (player: any) => boolean;
   connectHeadlessClient: (username: string, password: string) => Promise<{ player?: any; error?: string }>;
   CachePipeline: typeof import("../game/cache/CachePipeline").CachePipeline;
   CacheIndexDat2: typeof import("../game/cache/codec/rs/cache/CacheIndex").CacheIndexDat2;
@@ -1866,6 +1914,11 @@ export interface PluginModule {
   dependsOn?: string[];
   /** Members content: skipped when the FreeToPlay plugin is enabled. */
   members?: boolean;
+  /**
+   * Names of plugins, members ones too, that a free-to-play world still loads: a world mode that
+   * runs on free worlds names what it is built on. Asked before any plugin registers.
+   */
+  freeWorldPlugins?(getPluginConfig: <T>(key: string, defaultValue?: T) => T | undefined): string[];
   /** False keeps the plugin off unless world.json `plugins` turns it on. */
   enabled?: boolean;
   register(api: PluginApi): void;

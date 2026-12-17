@@ -33,6 +33,7 @@ export interface MinimapIcon {
  * the map-square terrain mesh.
  */
 export type LocGeometryData = {
+    vertexStride?: number;
     vertices: Uint8Array;
     indices: Int32Array;
 
@@ -112,6 +113,7 @@ export type SdMapData = {
     minimapIcons: MinimapIcon[][];
     worldMapIcons: MinimapIcon[][];
 
+    vertexStride?: number;
     vertices: Uint8Array;
     indices: Int32Array;
     /** Static and animated non-door locs, kept separate from terrain. */
@@ -212,6 +214,8 @@ export type SdMapData = {
     // - typeRots[level]: Uint8Array parallel to ids, packed as:
     //   bits 0..5 = LocModelType, bits 6..7 = rotation (0..3)
     tilePresenceByLevel?: Uint8Array[];
+    /** Native roof surface (low nibble) and attachment (high nibble) plane bitsets. */
+    roofLocPlanes?: Uint8Array;
     tileLocOffsetsByLevel: Uint32Array[];
     tileLocIdsByLevel: Int32Array[];
     tileLocTypeRotByLevel: Uint8Array[];

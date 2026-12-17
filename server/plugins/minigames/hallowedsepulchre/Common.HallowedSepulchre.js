@@ -63,8 +63,39 @@ function animate(player, name, delay = 0) {
   player.performAnimation(new core.Animation(id, delay));
 }
 
+/** Ends the player's sequence (live sends seq -1 as an obstacle's animation finishes). */
+function resetAnimation(player) {
+  player.performAnimation(new core.Animation(-1));
+}
+
 function graphic(player, name, height = 0, delay = 0) {
   player.performGraphic(new core.Graphic(data.spotanims[name], delay, height));
+}
+
+/** Clears the player's spotanim (live sends spotanim -1). */
+function clearGraphic(player) {
+  player.performGraphic(new core.Graphic(-1, 0, 0));
+}
+
+/** A recorded sound from `data.sounds`, `delay` client cycles on. */
+function sound(player, name, delay = 0) {
+  player.getPacketSender().sendSound(data.sounds[name], 1, delay);
+}
+
+/** Turns the player the named way (`data.facing`): the tile one step that way is faced. */
+function face(player, name) {
+  const step = data.facing[name];
+  if (!step) return;
+  const here = player.getLocation();
+  player.forcePositionToFace(new core.Location(here.getX() + step[0], here.getY() + step[1], here.getZ()));
+}
+
+/** The name of the way from template tile `from` to `to` (the longer axis), for `face`. */
+function facingName(from, to) {
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  if (Math.abs(dx) >= Math.abs(dy) && dx !== 0) return dx > 0 ? "east" : "west";
+  return dy > 0 ? "north" : "south";
 }
 
 /** Fade to black (`out`) or back in, as live: fade_overlay with script 948. */
@@ -196,7 +227,12 @@ module.exports = {
   varbit,
   seq,
   animate,
+  resetAnimation,
   graphic,
+  clearGraphic,
+  sound,
+  face,
+  facingName,
   fade,
   legacyFade,
   closeFade,

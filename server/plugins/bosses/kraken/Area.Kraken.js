@@ -32,10 +32,15 @@ function areaClass() {
       return true;
     }
 
+    /** `slayer:task-only` (Tasks.Slayer.js): what canAttack refuses for want of a task, asked without a word to the player. */
+    refusesOffTask(player, npc) {
+      return !Shared.onTask(player, npc);
+    }
+
     /** Only a player whose task covers the cove's monsters may attack them (Wiki). */
     canAttack(attacker, target) {
       if (!attacker?.isPlayer?.() || !target?.isNpc?.()) return null;
-      return Shared.onTask(attacker.getAsPlayer(), target) ? null : false;
+      return this.refusesOffTask(attacker.getAsPlayer(), target) ? false : null;
     }
   };
 }

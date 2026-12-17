@@ -105,11 +105,12 @@ async function main(): Promise<void> {
     const itemStatsConfig = new ConfigManager(itemStatsBus, itemStatsStorage);
     const itemStatsManager = new PluginManager(itemStatsBus, itemStatsConfig);
     itemStatsManager.loadCorePlugins([TestItemStatsPlugin]);
-    assert.equal(itemStatsManager.isEnabled(TestItemStatsPlugin), false, "Item Stats is disabled for new profiles");
-    await itemStatsManager.setPluginEnabled(TestItemStatsPlugin, true);
-    assert.equal(itemStatsManager.isEnabled(TestItemStatsPlugin), true, "Item Stats can be enabled");
+    assert.equal(itemStatsManager.isEnabled(TestItemStatsPlugin), true, "Item Stats is enabled for new profiles");
     await itemStatsManager.setPluginEnabled(TestItemStatsPlugin, false);
-    assert.equal(itemStatsManager.isEnabled(TestItemStatsPlugin), false, "Item Stats can be disabled again");
+    assert.equal(itemStatsManager.isEnabled(TestItemStatsPlugin), false, "Item Stats can be disabled");
+    await itemStatsManager.setPluginEnabled(TestItemStatsPlugin, true);
+    assert.equal(itemStatsManager.isEnabled(TestItemStatsPlugin), true, "Item Stats can be enabled again");
+    await itemStatsManager.setPluginEnabled(TestItemStatsPlugin, false);
 
     const optedInStorage = new MemoryStorage();
     const optedInBus = new EventBus();

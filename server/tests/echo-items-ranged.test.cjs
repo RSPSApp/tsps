@@ -542,6 +542,19 @@ test("King's barrage: with the ice-as-water pact the ice bolt takes the water we
   assert.equal(pacts.getSkillManager().getCurrentLevel(Skill.HITPOINTS), 50 + Math.floor(ice.getTotalDamage() * 0.6), "the water heal");
 });
 
+// Wiki (Demonic Pacts): only stat boosts, attack speed and melee range apply against players.
+test("King's barrage against a player: the ice-as-water pact's water heal does not apply", () => {
+  const pacts = withPacts("barrage-water-pvp", ["talent_ice_counts_as_water", "talent_water_spell_bouce_heal"]);
+  const victim = character("barrage-water-victim");
+  maxRolls();
+  wield(pacts, core.ItemIdentifiers.KINGS_BARRAGE, "CROSSBOW", "CROSSBOW_RAPID", DRAGON_BOLTS);
+  const [, ice] = methodFor(pacts).hits(pacts, victim);
+  assert.ok(ice.getTotalDamage() > 0, "the ice bolt lands");
+  pacts.getSkillManager().setCurrentLevel(Skill.HITPOINTS, 50, false);
+  methodFor(pacts).handleAfterHitEffects(ice);
+  assert.equal(pacts.getSkillManager().getCurrentLevel(Skill.HITPOINTS), 50, "no water heal against a player");
+});
+
 test("the Corporeal Beast takes King's barrage's hits in full, any other ranged weapon's halved", () => {
   const Beast = require("../plugins/bosses/corporealbeast/Beast.CorporealBeast");
   require("../plugins/bosses/corporealbeast/Shared.CorporealBeast").bind({ core, emitCustomEvent: (name, payload) => PluginManager.emitCustomEvent(name, payload) });
@@ -584,6 +597,27 @@ test("Drygore blowpipe: forces a hit at the second roll's extra chance, for its 
   assert.equal(roll(player), false, "the core's own roll decides");
   randoms([0]);
   assert.equal(roll(character("drygore-roll-other")), false, "not without the pipe");
+});
+
+test("Drygore blowpipe: Raging Echoes' wielder has the double roll but no burn; another league has neither", () => {
+  const { hitChance, doubleAccuracy } = Drygore._test;
+  stub(core.AccuracyFormulasDpsCalc, "specialRolls", () => ({ attack: 100, defence: 100 }));
+  const single = hitChance(100, 100, 1);
+  const extra = (hitChance(100, 100, 2) - single) / (1 - single);
+  for (const [league, doubles, burns] of [[5, true, false], [4, false, false], [6, true, true]]) {
+    const player = character(`drygore-league-${league}`);
+    player.setAttribute("league:type", league);
+    const { pipe } = loadDrygore(player, DRAGON_DART);
+    player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, pipe);
+    const event = { attacker: player, target: npc(), combatType: RANGED(), forceAccurate: false, forceMaxHit: false };
+    randoms([extra - 0.001]);
+    doubleAccuracy(event);
+    assert.equal(event.forceAccurate, doubles, `league ${league}: second roll`);
+    const before = emitted.filter(([name]) => name === "combat:burn").length;
+    randoms([0.2]);
+    hooks.onCombatHitResolved({ attacker: player, target: npc(), hit: fakeHit({}, core.ItemIdentifiers.DRYGORE_BLOWPIPE) });
+    assert.equal(emitted.filter(([name]) => name === "combat:burn").length - before, burns ? 1 : 0, `league ${league}: burn`);
+  }
 });
 
 test("Drygore blowpipe: a 25% burn on a landed hit, not on a miss nor from a pact echo", () => {

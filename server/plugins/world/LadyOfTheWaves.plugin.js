@@ -32,14 +32,15 @@ function shiloComplete(player) {
   return request.complete === true;
 }
 
-/** One Small Favour gives Captain Shanks his own transcript while it runs; leave that alone. */
-function osfInProgress(player) {
-  const complete = { player, key: "one_small_favour", complete: false };
-  api.emitCustomEvent("quest:is-complete", complete);
-  if (complete.complete === true) return false;
-  const started = { player, key: "one_small_favour", started: false };
-  api.emitCustomEvent("quest:is-started", started);
-  return started.started === true;
+/**
+ * One Small Favour gives Captain Shanks his own lines at its stages 10 (the blunt axe held) and 15 (asked once); leave
+ * those alone. At every other stage he is the ship's captain.
+ */
+const OSF_SHANKS_STAGES = new Set([10, 15]);
+function osfClaims(player) {
+  const request = { player, key: "one_small_favour", stage: 0 };
+  api.emitCustomEvent("quest:get-stage", request);
+  return OSF_SHANKS_STAGES.has(request.stage | 0);
 }
 
 function priceFor(player) {
@@ -55,8 +56,15 @@ function hasTicket(player) {
   return player.getInventory().getAmount(SHIP_TICKET) > 0;
 }
 
+/** One Small Favour hands an empty option ("Hmm, I'm interested in a boat trip.") back to the NPC's own talk. */
+function osfHandingOver(player) {
+  const request = { player, passing: false };
+  api.emitCustomEvent("one-small-favour:handing-over", request);
+  return request.passing === true;
+}
+
 function selectVariant({ player, definition }) {
-  if (!isShanks(definition) || osfInProgress(player)) return null;
+  if (!isShanks(definition) || (osfClaims(player) && !osfHandingOver(player))) return null;
   prices.delete(player);
   if (!shiloComplete(player)) return "before-completion-of-shilo-village";
   priceFor(player);

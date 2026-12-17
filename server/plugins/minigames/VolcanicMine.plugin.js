@@ -25,5 +25,6 @@ module.exports = {
     require("./volcanicmine/Boulder.VolcanicMine").attachBoulder(api);
     require("./volcanicmine/Hazards.VolcanicMine").attachHazards(api);
     require("./volcanicmine/Retrieval.VolcanicMine").attachRetrieval(api);
+    require("./volcanicmine/OrePack.VolcanicMine").attachOrePack(api);
   },
 };

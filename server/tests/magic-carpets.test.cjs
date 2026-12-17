@@ -211,6 +211,8 @@ test("a ride flies the captured path, lands on the walk-off tile and counts the 
   assert.ok(player.log.includes("unlock"));
   const diary = events.find((event) => event.name === "diary:task");
   assert.equal(diary?.payload.task, "travel-from-the-shantay-pass-to-pollnivneach-by");
+  const arrived = events.find((event) => event.name === "magic-carpets:arrived");
+  assert.deepEqual([arrived?.payload.from, arrived?.payload.to], ["shantay-pass", "pollnivneach-north"]);
 });
 
 test("the travel answer starts a ride once the line is continued, and logging out lands the rider", () => {

@@ -229,6 +229,13 @@ test("combat XP blocked in the arena still sends fake XP drops", async () => {
   assert.deepEqual(sent, [], "Fake drops: Off sends nothing");
   fakeDropsOff.value = 0;
 
+  // Issue 7941 review: a question (SkillManager.canGainExperience) is refused but shows no drop.
+  const asked = { ...strengthEvent, allow: null, preview: true };
+  Area._test.noPvpCombatExperience(asked);
+  await Promise.resolve();
+  assert.equal(asked.allow, false);
+  assert.deepEqual(sent, [], "a preview sends nothing");
+
   attributes.delete("xp-drops:enabled");
   Area._test.noPvpCombatExperience({ ...strengthEvent, allow: null });
   await Promise.resolve();
@@ -269,6 +276,7 @@ test("real Bounty Hunter deaths return humans to the lobby and honour Skully's l
   require('../plugins/items/Food.plugin').register(api);
   const keys = require('../plugins/items/LootKeys.plugin');
   keys.register(api);
+  keys.registerDeferred(api); // the death-drop hook, as the loader attaches it after every register
   const ironman = require('../plugins/modes/ironman/Common.Ironman');
   ironman.init(api);
   require('../plugins/modes/ironman/Hardcore.Ironman')(api);
@@ -331,11 +339,9 @@ test("real Bounty Hunter deaths return humans to the lobby and honour Skully's l
     const saved = saves.findLast((s) => s.player === victim && s.reason === 'respawn');
     assert.deepEqual([saved.location.getX(), saved.location.getY(), saved.location.getZ()], arrival);
   });
-  await t.test('bot deaths keep the runtime sigil respawn; deaths elsewhere keep their normal respawn', (t) => {
-    const bot = fighter(t, true), outside = fighter(t, false, new core.Location(3200, 3200));
-    bot.__botResolveRespawnLocation = () => new core.Location(3363, 4037);
-    kill(bot, null); kill(outside, null);
-    assert.deepEqual(at(bot), [3363, 4037, 0]);
+  await t.test('deaths outside the crater keep their normal respawn', (t) => {
+    const outside = fighter(t, false, new core.Location(3200, 3200));
+    kill(outside, null);
     assert.deepEqual(at(outside), [GameConstants.DEFAULT_LOCATION.getX(), GameConstants.DEFAULT_LOCATION.getY(), 0]);
   });
   await t.test('an existing handled death keeps its destination without entering the fallback respawn phase', (t) => {
@@ -479,7 +485,7 @@ test("real Bounty Hunter deaths return humans to the lobby and honour Skully's l
     { name: 'enabled keys collect a human victim', enabled: true },
     { name: 'enabled keys collect a BH bot victim', enabled: true, victimBot: true },
     { name: 'disabled keys leave ordinary ground loot', enabled: false },
-    { name: 'bot killers leave ordinary ground loot', enabled: true, killerBot: true },
+    { name: 'a bot killer with keys on gets the key, as a player does', enabled: true, killerBot: true },
     { name: 'five keys leave ordinary ground loot', enabled: true, limit: true },
     { name: 'full inventory drops the key at the victim tile', enabled: true, full: true },
     { name: 'supply and floor-value settings still filter the key', enabled: true, settings: true },
@@ -501,7 +507,7 @@ test("real Bounty Hunter deaths return humans to the lobby and honour Skully's l
     }
     kill(victim, killer);
     const received = killer.getInventory().getValidItems().filter(keys.isLootKey), droppedKeys = floor.filter((x) => keys.isLootKey(x.item));
-    if (scenario.enabled && !scenario.killerBot && !scenario.limit) {
+    if (scenario.enabled && !scenario.limit) {
       const key = scenario.full ? droppedKeys[0]?.item : received[0];
       assert.ok(key && keys.isLootKey(key));
       assert.deepEqual(keys.keyItems(key), scenario.settings ? [{ id: core.ItemIdentifiers.COINS, amount: 10, meta: null }]
@@ -514,4 +520,63 @@ test("real Bounty Hunter deaths return humans to the lobby and honour Skully's l
       assert.ok(floor.some((x) => x.item.getId() === core.ItemIdentifiers.RUNE_SCIMITAR));
     }
   });
+});
+
+test("countBotKills counts bot fights in the crater and the Wilderness, but not bot games elsewhere, also on a PvP world", async (t) => {
+  const { Server } = require('../dist/Server');
+  Server.installProductionPathResolver();
+  const { CachePipeline } = require('../dist/game/cache/CachePipeline');
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { AreaManager } = require('../dist/game/model/areas/AreaManager');
+  const core = PluginManager.getCoreApi();
+  await CachePipeline.initialize(require('node:path').resolve(__dirname, '..'));
+  const bh = require('../plugins/minigames/bountyhunter/State.BountyHunter');
+  const state = { ...bh, lobby: new Set(), arena: new Set(), targets: new Map(), skipped: new WeakMap(),
+    noTargetUntil: new WeakMap(), immuneUntil: new WeakMap(), lobbyTicks: new WeakMap() };
+  const oldAreas = AreaManager.areas;
+  AreaManager.areas = [];
+  t.after(() => { AreaManager.areas = oldAreas; });
+  const api = PluginManager.createApi('BountyHunterBotKillSettingRegression');
+  let enabled = true;
+  api.getPluginConfig = (key, fallback) => (key === 'PvpStatistics:countBotKills' ? enabled : fallback);
+  require('../plugins/minigames/bountyhunter/Area.BountyHunter')(api, state);
+  require('../plugins/combat/PvpStatistics.plugin').register(api);
+  let index = 0;
+  function fighter(x, y, bot = false) {
+    const p = new Player(null, new core.Location(x, y));
+    p.setUsername(`bh_botkill_${++index}`); p.setIndex(index); p.setPlayerBot(bot);
+    return p;
+  }
+  const playerKills = (p) => Number(p.getAttribute('pvp:player-kills') ?? 0);
+  const deaths = (p) => Number(p.getAttribute('pvp:deaths') ?? 0);
+  const dying = (victim, killer) => api.emitCustomEvent('player:dying', { player: victim, killer });
+  function checkAreas(world) {
+    for (const [where, x, y, counts] of [
+      ['crater arena', 3446, 4005, true],
+      ['Wilderness', 3070, 3550, true],
+      ['outside both (a minigame bot lobby)', 3222, 3218, false],
+    ]) {
+      const human = fighter(x, y), bot = fighter(x + 1, y, true);
+      dying(bot, human);
+      assert.equal(playerKills(human), counts ? 1 : 0, `kill on a bot, ${where}, ${world}`);
+      assert.equal(Number(human.getAttribute('pvp:bot-kills') ?? 0), 1, `bot kills are always kept, ${where}, ${world}`);
+      dying(human, bot);
+      assert.equal(deaths(human), counts ? 1 : 0, `death to a bot, ${where}, ${world}`);
+      assert.equal(Number(human.getAttribute('pvp:elo') ?? 1000), 1000, `Elo never moves, ${where}, ${world}`);
+    }
+  }
+  checkAreas('normal world');
+  // A PvP world's `pvp` zone has no bounds: one boundary over the whole map on every plane.
+  const { WORLD_ZONE_BOUNDARIES } = require('../dist/game/definition/WorldDefinition');
+  const { Boundary } = require('../dist/game/model/Boundary');
+  const globalPvp = [0, 1, 2, 3].map((z) => new Boundary(0, 0x3fff, 0, 0x3fff, z));
+  WORLD_ZONE_BOUNDARIES.pvp.push(...globalPvp);
+  t.after(() => { WORLD_ZONE_BOUNDARIES.pvp.splice(-globalPvp.length, globalPvp.length); });
+  assert.equal(core.Wilderness.isIn(fighter(3222, 3218)), true, 'on a PvP world the minigame tile is attackable');
+  checkAreas('PvP world');
+  enabled = false;
+  const human = fighter(3446, 4005), bot = fighter(3447, 4005, true);
+  dying(bot, human);
+  assert.equal(playerKills(human), 0, 'with the setting off, crater bot kills do not count');
 });

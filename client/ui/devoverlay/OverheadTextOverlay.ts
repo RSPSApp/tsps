@@ -12,6 +12,7 @@ import { colourIdToHex } from "../../common/chat/chatFormatting";
 import { getCustomModIconCanvas, getCustomModIconsRevision } from "../../common/gamemode/GamemodeContentStore";
 import { CacheIndex } from "../../rs/cache/CacheIndex";
 import type { CacheSystem } from "../../rs/cache/CacheSystem";
+import { splitEscapedBracketsOsrs } from "../../rs/chat/ChatText";
 import { IndexType } from "../../rs/cache/IndexType";
 import { BitmapFont } from "../../rs/font/BitmapFont";
 import { IndexedSprite } from "../../rs/sprite/IndexedSprite";
@@ -25,6 +26,7 @@ import {
     OverlayUpdateArgs,
     RenderPhase,
 } from "./Overlay";
+import { TEXEL_AA_GLSL } from "./texelAa";
 
 interface OverheadTextContext {
     getCacheSystem: () => CacheSystem;
@@ -38,7 +40,8 @@ layout(location=1) in vec2 a_texCoord;
 uniform vec2 u_resolution;
 out vec2 v_uv;
 void main(){
-    vec2 zeroToOne = a_position / u_resolution;
+    // Corners on whole pixels, as TEXEL_AA_GLSL needs.
+    vec2 zeroToOne = floor(a_position + 0.5) / u_resolution;
     vec2 zeroToTwo = zeroToOne * 2.0;
     vec2 clip = zeroToTwo - 1.0;
     gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
@@ -46,12 +49,13 @@ void main(){
 }`;
 const SCREEN_FRAG_SRC = `#version 300 es
 precision mediump float;
-in vec2 v_uv;
+in highp vec2 v_uv;
 uniform sampler2D u_sprite;
 uniform vec4 u_tint;
 out vec4 fragColor;
+${TEXEL_AA_GLSL}
 void main(){
-    vec4 texel = texture(u_sprite, v_uv);
+    vec4 texel = texelAa(u_sprite, v_uv);
     fragColor = vec4(texel.rgb * u_tint.rgb, texel.a * u_tint.a);
 }`;
 
@@ -452,7 +456,8 @@ export class OverheadTextOverlay implements Overlay {
                 style.yOffsets !== undefined;
 
             if (!hasPerChar) {
-                font.draw(ctx, text, penX, baseline, baseColorHex);
+                // Overhead text carries the native black shadow in every effect.
+                font.drawWithShadow(ctx, text, penX, baseline, baseColorHex);
                 penX += font.measure(text);
                 charIndex += text.length;
                 continue;
@@ -467,7 +472,7 @@ export class OverheadTextOverlay implements Overlay {
                         ? (style.perCharColours[charIndex] ?? style.colour)
                         : style.colour;
                 const hex = `#${(colour >>> 0).toString(16).padStart(6, "0")}`;
-                font.draw(ctx, ch, penX + xOff, baseline + yOff, hex);
+                font.drawWithShadow(ctx, ch, penX + xOff, baseline + yOff, hex);
                 penX += font.measure(ch);
                 charIndex++;
             }
@@ -528,7 +533,8 @@ export class OverheadTextOverlay implements Overlay {
             if (match.index > lastIndex) {
                 const slice = text.substring(lastIndex, match.index);
                 const cleaned = this.stripFormatting(slice);
-                if (cleaned.length > 0) segments.push({ type: "text", text: cleaned });
+                // A typed < or > comes as <lt> or <gt>, read once the tags are: it draws as itself.
+                for (const piece of splitEscapedBracketsOsrs(cleaned)) segments.push({ type: "text", text: piece });
             }
             const iconIdx = parseInt(match[1], 10);
             segments.push({ type: "icon", iconIndex: iconIdx });
@@ -536,8 +542,7 @@ export class OverheadTextOverlay implements Overlay {
         }
         if (lastIndex < text.length || segments.length === 0) {
             const tail = this.stripFormatting(text.substring(lastIndex));
-            if (tail.length > 0 || segments.length === 0)
-                segments.push({ type: "text", text: tail });
+            for (const piece of splitEscapedBracketsOsrs(tail)) segments.push({ type: "text", text: piece });
         }
         // PERF: Filter in-place instead of creating new array
         let writeIdx = 0;

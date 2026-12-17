@@ -119,7 +119,6 @@ function onNode(player) {
 }
 
 function showApply(player, shown) {
-  if (player.isPlayerBot?.() === true) return;
   player.getPacketSender().sendPlayerOption(APPLY_OPTION_SLOT, shown ? APPLY : "", false);
 }
 

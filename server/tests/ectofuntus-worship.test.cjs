@@ -145,6 +145,20 @@ test("robe saving cannot bypass missing ingredients, Prayer requirements or the 
   assert.equal(rolls, 0, "requirements fail before the saving roll");
 });
 
+test("superior dragon bonemeal below 70 Prayer is refused, and a usable pot is still worshipped", () => {
+  const blocked = player({ meal: "pot_bonemeal_dragon_superior", prayer: 69 });
+  worship({ player: blocked.p });
+  assert.deepEqual(blocked.statements, ["You need a Prayer level of 70 to use these bones."]);
+  assert.equal(blocked.xp(), 0);
+  assert.equal(blocked.p.getInventory().getAmount(obj("pot_bonemeal_dragon_superior")), 1);
+
+  const mixed = player({ meal: "pot_bonemeal_bat", prayer: 69 });
+  mixed.p.getInventory().adds(obj("pot_bonemeal_dragon_superior"), 1);
+  worship({ player: mixed.p });
+  assert.equal(Math.round(mixed.xp() * 10), 212);
+  assert.equal(mixed.p.getInventory().getAmount(obj("pot_bonemeal_dragon_superior")), 1);
+});
+
 test("a saved offering at 995 tokens reaches the cap, then cannot award more", t => {
   t.mock.method(Math, "random", () => 0);
   const h = player({ tokens: 995, worn: ROBES });
@@ -154,4 +168,65 @@ test("a saved offering at 995 tokens reaches the cap, then cannot award more", t
   assert.equal(Math.round(h.xp() * 10), 212);
   assert.equal(h.p.getInventory().getAmount(obj("pot_bonemeal_bat")), 1);
   assert.equal(h.statements.at(-1), "There isn't room to put any more in.");
+});
+
+test("ghost disciple pays tokens even while a Giant Dwarf company task is active", async t => {
+  const PM = PluginManager;
+  PM.loadFromDirectory(require("node:path").resolve(__dirname, "../plugins"));
+  t.after(() => PM.emitServerShutdown({}));
+  PM.emitServerStartup({});
+
+  const { PlayerSession } = require("../dist/net/PlayerSession");
+  const channel = {
+    kind: "test",
+    remoteAddress: "127.0.0.1",
+    isOpen: () => true,
+    send: () => true,
+    close() {},
+    onData() {},
+    onError() {},
+    onClose() {},
+  };
+  const p = new Player(new PlayerSession(channel));
+  p.needsPlacement = false;
+  p.setAttribute("tutorial-island:progress", 1000);
+  const connection = new (require("../dist/net/NetworkBuilder").ClientConnection)(channel);
+  connection.player = p;
+  p.setIndex(9501);
+  p.setUsername("EctoClaim");
+  p.setRegistered(true);
+  p.setAttribute("bot-skip-persistence", true);
+  t.after(() => {
+    p.closeInterruptibleInterfaces();
+    p.setRegistered(false);
+  });
+
+  p.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(core.ItemIdentifiers.GHOSTSPEAK_AMULET));
+  p.setAttribute("quest.giant_dwarf.task-kind", "bar");
+  p.setAttribute("quest.giant_dwarf.task-item", core.ItemIdentifiers.GOLD_BAR);
+  p.setAttribute("quest.giant_dwarf.task-amount", 4);
+  p.setAttribute("quest.giant_dwarf.task-active", true);
+  Common.setTokens(p, 20);
+
+  const npc = core.NPC.create(core.NpcIdentifiers.GHOST_DISCIPLE, new core.Location(3658, 3520, 0));
+  const event = { player: p, npc, npcId: npc.getId(), action: "Talk-to", clickType: 1, handled: false };
+  PM.emitNpcInteraction(event);
+  const lines = [];
+  const manager = p.getDialogueManager();
+  for (let i = 0; i < 15 && manager.getCurrent(); i++) {
+    lines.push(manager.getCurrent().getText?.());
+    const group = p.getPacketSender().getChatboxGroupId();
+    await connection.dispatch([{
+      type: "dialogue_continue",
+      widgetId: (group << 16) | 5,
+      childIndex: -1,
+    }]);
+    connection.processTurnPackets();
+  }
+
+  assert.ok(lines.includes("Certainly, mortal. Here's 20 ectotokens."));
+  assert.equal(p.getAttribute("quest.giant_dwarf.task-amount"), 4);
+  assert.equal(p.getAttribute("quest.giant_dwarf.task-active"), true);
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.ECTO_TOKEN), 20);
+  assert.equal(Common.tokens(p), 0);
 });

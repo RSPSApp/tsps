@@ -116,3 +116,37 @@ document doesn't replace. The cache editor rejects saves that claim an id owned 
 If a saved row conflicts at startup, the editor logs the conflict, skips that row, and keeps it on disk.
 The client receives editor definitions first, then one packet per plugin source. Registration refuses
 a source whose compressed definitions exceed the packet limit, leaving the previously registered rows intact.
+
+## Ranks and custom crown sprites
+
+`server/data/definitions/ranks.json` defines rank identity, display name, a numeric permission
+level, and an optional crown. Restart the server after changing ranks or uploaded sprites.
+Keep built-in ranks 0–4; their permission levels remain 0 (player), 1 (moderator),
+2 (administrator), 3 (owner), and 4 (developer), with the existing command and gameplay rules.
+Other rank IDs are independent of permissions and display order. For example, append:
+
+```json
+{ "id": 50, "name": "Supporter", "permissionLevel": 0,
+  "crown": { "kind": "sprite", "id": 2000000 } }
+```
+
+The rank ID `50` grants ordinary player access. Missing `permissionLevel` means 0;
+values outside integer 0–4 are rejected. Removing a custom rank makes affected saves resolve
+to Player rather than retaining their previously saved privileges. Existing staff saves without
+a rank ID keep their matching built-in rank. Rank definitions are server-controlled configuration;
+clients cannot grant themselves ranks or permissions.
+
+To create a crown, enable local cache authoring with `CACHE_EDITOR_ENABLED=1`, open the cache
+editor, choose **Sprites**, and upload a PNG. Use the returned sprite ID in the rank's crown.
+PNG files are stored once by content hash under `server/data/assets/sprite/`, with metadata in
+the existing cache overlay document. Replacement keeps the sprite ID and name. Sprites can be
+up to 512×512 pixels and 1 MiB; crowns must be at most 32×32 pixels. A crown can also reference
+an existing chat icon using `{ "kind": "mod-icon", "id": 0 }` (silver) or ID 1 (gold).
+
+The local `/host` Players tab lists these ranks, shows each permission level and crown, and
+assigns the chosen rank to online or offline characters. The browser game client uses the same
+PNG for custom widget sprites through `/api/sprites/<id>` and receives crown pixels at login.
+Chat crown frames 128–255 are reserved for up to 128 distinct custom crown assets. The combined
+compressed crown dataset must fit one content packet (65,535 bytes); invalid/missing crowns
+are reported at plugin registration. A rank crown takes precedence over an Ironman icon.
+The hosted rsps.app website has separate UI source; this change updates the local `/host` panel.

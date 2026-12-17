@@ -75,7 +75,7 @@ test("a graphic's ground faces that OSRS culls from above are left out of every 
     for (let frame = 0; frame < frames; frame++) {
         const removedAreas: number[] = [];
         for (const transparent of [false, true]) {
-            const every = triangles(gfx.ensureFrameGeometry(SPLASH, frame, transparent, 0, true));
+            const every = triangles(gfx.ensureFrameGeometry(SPLASH, frame, transparent, 0, "projectile"));
             const drawn = triangles(gfx.ensureFrameGeometry(SPLASH, frame, transparent));
             // Exactly those faces go; every other face stays, in order.
             assert.deepEqual(drawn, every.filter((t) => !groundBack(t)), `frame ${frame}`);
@@ -94,7 +94,7 @@ test("ground faces that face up, and graphics without downward ground faces, are
     const upwards = (list: Triangle[]) => list.filter((t) => inGroundPlane(t) && seenFromAbove(t) > 0);
     let kept = 0;
     for (const transparent of [false, true]) {
-        const every = triangles(gfx.ensureFrameGeometry(FISHING_CAPE_POOL, 12, transparent, 0, true));
+        const every = triangles(gfx.ensureFrameGeometry(FISHING_CAPE_POOL, 12, transparent, 0, "projectile"));
         const drawn = triangles(gfx.ensureFrameGeometry(FISHING_CAPE_POOL, 12, transparent));
         assert.deepEqual(upwards(drawn), upwards(every));
         kept += upwards(drawn).length;
@@ -104,9 +104,11 @@ test("ground faces that face up, and graphics without downward ground faces, are
     for (const spot of UNAFFECTED) {
         for (let frame = 0; frame < gfx.getFrameCount(spot); frame++) {
             for (const transparent of [false, true]) {
-                const every = gfx.ensureFrameGeometry(spot, frame, transparent, 0, true);
+                const every = gfx.ensureFrameGeometry(spot, frame, transparent, 0, "projectile");
                 const drawn = gfx.ensureFrameGeometry(spot, frame, transparent);
-                assert.deepEqual(drawn, every, `spot ${spot} frame ${frame}`);
+                const { key: _graphicKey, ...graphicGeometry } = drawn!;
+                const { key: _projectileKey, ...projectileGeometry } = every!;
+                assert.deepEqual(graphicGeometry, projectileGeometry, `spot ${spot} frame ${frame}`);
             }
         }
     }
@@ -115,7 +117,7 @@ test("ground faces that face up, and graphics without downward ground faces, are
 /** Whether the splash's pass holding the square differs between the two uses. */
 function splashPass(gfx: GfxCache): { transparent: boolean; every: number; drawn: number } {
     for (const transparent of [false, true]) {
-        const every = gfx.ensureFrameGeometry(SPLASH, 0, transparent, 0, true)!.indices.length;
+        const every = gfx.ensureFrameGeometry(SPLASH, 0, transparent, 0, "projectile")!.indices.length;
         const drawn = gfx.ensureFrameGeometry(SPLASH, 0, transparent)!.indices.length;
         if (every !== drawn) return { transparent, every, drawn };
     }
@@ -138,7 +140,7 @@ test("WebGL: the same spot used as a graphic and a projectile keeps two GPU mesh
     const gpu = new SpotAnimGpuCache({ app } as any, gfx);
     for (let round = 0; round < 2; round++) {
         assert.equal(gpu.getOrCreate(SPLASH, 0, transparent, "npc", {})!.indexCount, drawn);
-        assert.equal(gpu.getOrCreate(SPLASH, 0, transparent, "projectile", {}, 0, true)!.indexCount, every);
+        assert.equal(gpu.getOrCreate(SPLASH, 0, transparent, "projectile", {}, 0, "projectile")!.indexCount, every);
     }
 });
 

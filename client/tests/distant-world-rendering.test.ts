@@ -1,3 +1,7 @@
+import path from "node:path";
+import { readFileSync } from "node:fs";
+import { fogSettings, resolveFogRange, resolveTerrainCutoff } from "../render/RenderDistancePolicy";
+import type { SceneryFog } from "../game/plugins/ScenePresentation";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./register-render-assets";
@@ -54,7 +58,7 @@ test("distant sheep hover resolves its cosmetic identity rather than falling bac
     assert.equal(resolveNpcHighlightTargetFromEntry(host, entry), undefined, 'direct native-NPC resolution must also reject cosmetic keys');
 });
 
-test("GPU and 117 HD own scenery settings while cosmetic NPCs remain available", () => {
+test("Distant World scenery works with 117 HD and defers to the standalone GPU plugin", () => {
     const plugins = new ClientPluginManager();
     let gpu: any, hd = false;
     plugins.add({ scenerySettings: () => ({ drawDistance: 384, detailDistance: 40 }),
@@ -64,24 +68,24 @@ test("GPU and 117 HD own scenery settings while cosmetic NPCs remain available",
     assert.equal(plugins.scenerySettings(), undefined);
     assert.deepEqual(plugins.cosmeticNpcs(), [actor]);
     gpu = undefined; hd = true;
-    assert.equal(plugins.scenerySettings(), undefined);
+    assert.equal(plugins.scenerySettings()?.drawDistance, 384);
     assert.deepEqual(plugins.cosmeticNpcs(), [actor]);
     hd = false;
-    assert.equal(plugins.scenerySettings().drawDistance, 384, 'disabling graphics plugins restores the standalone scenery setting');
+    assert.equal(plugins.scenerySettings().drawDistance, 384, 'the same scenery setting applies with HD off');
     const host: any = { osrsClient: { clientPlugins: plugins, renderDistance: 120, lodDistance: 35 },
         syncBrowserQualityProfile: () => ({ renderDistanceCap: 160, lodThresholdCap: 160 }) };
     let frame = 0;
     host.getFrameRenderDistanceTiles = () => resolveEffectiveRenderDistanceTiles(host, ++frame);
     for (const settings of [{ gpu: { drawDistance: 60, overrideDeviceCaps: true }, hd: false, distance: 60, lod: 58 },
-        { gpu: undefined, hd: true, distance: 120, lod: 35 },
-        { gpu: { drawDistance: 140, overrideDeviceCaps: true }, hd: true, distance: 140, lod: 48 }]) {
+        { gpu: undefined, hd: true, distance: 384, lod: 40 },
+        { gpu: { drawDistance: 140, overrideDeviceCaps: true }, hd: true, distance: 384, lod: 40 }]) {
         gpu = settings.gpu; hd = settings.hd;
         assert.equal(resolveEffectiveRenderDistanceTiles(host, ++frame), settings.distance);
         assert.equal(resolveWebGPURenderDistance(host), settings.distance);
         assert.equal(resolveEffectiveLodThresholdTiles(host, ++frame), settings.lod);
         assert.equal(resolveWebGPULodDistance(host), settings.lod);
-        assert.equal(sceneryBuildOptions({ ...clientAt(3200, 3200), clientPlugins: plugins }, 54, 50).farOnly, false,
-            'Distant World must not compact scenery managed by a graphics plugin');
+        assert.equal(sceneryBuildOptions({ ...clientAt(3200, 3200), clientPlugins: plugins }, 54, 50).farOnly, settings.hd,
+            'only the provider of the current draw distance controls far scenery');
     }
 });
 
@@ -217,9 +221,11 @@ test("streamed far squares keep a playable margin and upgrade ahead of optional 
     ClientState.inInstance = true;
     assert.equal(sceneryBuildOptions(client, 54, 50).farOnly, false);
     ClientState.inInstance = false;
-    const loaded = new Map([[1, { mapX: 60, mapY: 50, farOnly: false }], [2, { mapX: 50, mapY: 50, farOnly: true }]]);
+    const loaded = new Map([[3, { mapX: 51, mapY: 50, farOnly: true }],
+        [1, { mapX: 60, mapY: 50, farOnly: false }], [2, { mapX: 50, mapY: 50, farOnly: true }]]);
     const loads: number[][] = [];
-    const renderer: any = { osrsClient: client, mapManager: { mapSquares: loaded, worldEntityMapIds: new Set(), loadingMapIds: new Set(), loadMap: (...args: number[]) => loads.push(args) } };
+    const renderer: any = { osrsClient: client, mapManager: { mapSquares: loaded, worldEntityMapIds: new Set(), loadingMapIds: new Set(),
+        isMapInTargetGrid: (mapX: number) => mapX !== 51, loadMap: (...args: number[]) => loads.push(args) } };
     syncSceneryDetail(renderer);
     assert.deepEqual(loads, [[50, 50, true]], 'the near map upgrade precedes a distant downgrade');
 });
@@ -244,4 +250,59 @@ test("a teleport into a far square waits for full geometry and expanded bounds r
     assert.equal(manager.isSquareReadyAt(3200, 3200, 2), true);
     const bounds = manager.getGridTileBounds()!;
     assert.ok(bounds.maxX - bounds.minX > 2000);
+});
+
+
+test("Distant World fog respects active distance and supports clear scenery", () => {
+    const ranges = { renderDistance: 154, autoFogDepth: true, autoFogDepthFactor: 0.8, manualFogDepth: 0 };
+    assert.deepEqual(resolveFogRange({ ...ranges, sceneryFog: { mode: "custom", start: 190, end: 384 } }),
+        { fogEnd: 154, fogDepth: 153 });
+    assert.deepEqual(resolveFogRange({ ...ranges, sceneryFog: { mode: "relative", endFraction: 1, fadeFraction: 0.5 } }),
+        { fogEnd: 154, fogDepth: 77 });
+    assert.deepEqual(resolveFogRange({ ...ranges, sceneryFog: { mode: "off" } }),
+        { fogEnd: -1, fogDepth: 0 });
+});
+
+test("finite fog preserves terrain beyond the fog ring while unlimited fog permits culling", () => {
+    let fog: SceneryFog = { mode: "relative", endFraction: 0.8, fadeFraction: 0.5 };
+    const osrsClient = {
+        editorRenderDistance: undefined as number | undefined,
+        clientPlugins: { gpuSettings: () => undefined, scenerySettings: () => ({ fog, fogHeight: 16 }) },
+    };
+    const host = { osrsClient, autoFogDepth: true, autoFogDepthFactor: 0.85, fogDepth: 0 };
+    const options = fogSettings(host);
+    assert.equal(options.fogHeight, 16);
+    assert.deepEqual(options.sceneryFog, fog);
+    const { fogEnd } = resolveFogRange({ renderDistance: 150, ...options });
+    assert.equal(resolveTerrainCutoff(150, fogEnd, options.fogHeight), 150);
+    assert.equal(resolveTerrainCutoff(150, fogEnd), 120);
+    assert.equal(resolveTerrainCutoff(150, -1), 150);
+
+    fog = { mode: "off" };
+    assert.equal(fogSettings(host).fogHeight, 0);
+    assert.equal(fogSettings(host).fogEnabled, false, "no GPU plugin and no 117 HD: nothing asked for fog");
+    osrsClient.editorRenderDistance = 90;
+    assert.equal(fogSettings(host).sceneryFog, undefined);
+    assert.equal(fogSettings(host).fogHeight, 0);
+});
+
+test("the plain client draws no fog, as the native client", () => {
+    const plugins = { gpuSettings: (): any => undefined, hdEnabled: () => false };
+    const host = { osrsClient: { clientPlugins: plugins }, autoFogDepth: true, autoFogDepthFactor: 0.85, fogDepth: 24 };
+    const off = resolveFogRange({ renderDistance: 25, ...fogSettings(host) });
+    assert.deepEqual(off, { fogEnd: -1, fogDepth: 0 }, "the shaders read a negative end as no fog");
+    assert.equal(resolveTerrainCutoff(25, off.fogEnd), 25, "geometry still stops at the draw distance");
+    // Both backends cull scenery by this cutoff, never by the raw (negative) fog end.
+    for (const file of ["render/webgpu/WebGPURenderer.ts", "render/render/draw2.ts"]) {
+        const source = readFileSync(path.join(__dirname, "..", file), "utf8");
+        assert.match(source, /distance[:=\s]+(?:const )?resolveTerrainCutoff\(/, file);
+        assert.doesNotMatch(source, /distance: world\.sceneData\[60\],/, file);
+    }
+
+    plugins.gpuSettings = () => ({ autoFogDepth: true, autoFogDepthFactor: 0.85, fogDepth: 24 });
+    assert.deepEqual(resolveFogRange({ renderDistance: 100, ...fogSettings(host) }), { fogEnd: 100, fogDepth: 85 },
+        "the GPU plugin keeps its fog");
+    plugins.gpuSettings = () => undefined;
+    plugins.hdEnabled = () => true;
+    assert.ok(resolveFogRange({ renderDistance: 100, ...fogSettings(host), hd: true }).fogEnd > 0, "117 HD keeps its fog");
 });

@@ -88,6 +88,13 @@ function leprechaunList() {
     const place = nearest?.ring.name.split(":").pop().trim() || `${spawn.x}, ${spawn.y}`;
     return { label: Common.message("leprechaunNear", { place }), location };
   }).sort((a, b) => a.label.localeCompare(b.label));
+  // Several share a nearest ring: number the repeats so no two entries read alike.
+  const seen = new Map();
+  for (const leprechaun of leprechauns) {
+    const n = (seen.get(leprechaun.label) ?? 0) + 1;
+    seen.set(leprechaun.label, n);
+    if (n > 1) leprechaun.label += ` (${n})`;
+  }
   return leprechauns;
 }
 
@@ -117,10 +124,11 @@ function only(fn) {
   };
 }
 
-/** `league:relic-unlocked`: Fairy's Flight (or Nature's Accord) completes its quest (data `completes`). */
+/** `league:relic-unlocked`: Fairy's Flight (or Nature's Accord) completes its quest (data `completes`, by league). */
 function unlocked({ player, relic }) {
-  if (!player || ![effect.key, ...(effect.aliases ?? [])].includes(relic) || !effect.completes?.length) return;
-  Common.api.emitCustomEvent("league:complete-quests", { player, quests: effect.completes });
+  if (!player || ![effect.key, ...(effect.aliases ?? [])].includes(relic)) return;
+  const quests = effect.completes?.[Common.effectLeague(player)];
+  if (quests?.length) Common.api.emitCustomEvent("league:complete-quests", { player, quests });
 }
 
 module.exports = function attach(api) {

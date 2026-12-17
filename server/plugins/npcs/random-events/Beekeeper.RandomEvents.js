@@ -5,7 +5,7 @@
 // The cache draws the interface entirely from varbits 10601-10608 (scripts 3056, 3060, 3061)
 // and swaps them on the client when a part is dropped (script 3062), the server keeps the same
 // state from the IF_BUTTOND it receives. See SOURCES.md.
-// Flow and packets: rsprox 1875 (only recording, a first-try pass). The wrong-build and fail
+// Flow and packets: rsprox 1875, 101150, 101492, 105431 (r241), all first-try passes. The wrong-build and fail
 // lines are Transcript:Bee_keeper. Rewards: https://oldschool.runescape.wiki/w/Beekeeper_(random_event)
 const Flow = require("./DialogueFlow.RandomEvents");
 const Teleports = require("./Teleports.RandomEvents");

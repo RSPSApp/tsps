@@ -10,7 +10,7 @@ Specials retain teleport preparation and actor materialization at+6 seeds/+5 col
 
 Binding uses the melee transformation, cast sequence10254 and cast/impact graphics177/2466. Captured Chebyshev distances3/4/5-or-more select200/180/170cycles; the corresponding impact occurs at+7/+6/+6. A real freeze counter cancels the impact and releases the player. After the third special, below100HP cancels pursuit and restores autos two ticks later while preserving the launched bind's original deadline. Crossing the next special threshold replaces the post-special bind. No optional-bind skip probability is invented.
 
-Every owned boss, figure, tentacle, column and soul has `combat:no-regen` before area ownership through removal. Final death freezes kill time, restores sanity and grades actual avoidable damage; protected melee chip preserves perfection. Death/exit/logout removes actors and resets realm/HUD state. Counts, PBs, first-five-kill grave discounts, native personal/world statistics and normal combat achievements persist. Slayer assignments exclude speed awards. Awakened entry and achievements remain unavailable.
+Every owned boss, figure, tentacle, column and soul has `combat:no-regen` before area ownership through removal. Final death freezes kill time, restores sanity and grades actual avoidable damage; protected melee chip preserves perfection. Death/exit/logout removes actors and resets realm/HUD state. Counts, PBs, first-five-kill grave discounts, native personal/world statistics and normal combat achievements persist. Slayer assignments exclude speed awards. An Awakener's orb offers an awakened kill: its own count (varp 3972), 250 HP enrage with awakened stats, 3/64 uniques, no Slayer bonuses. Open: the ancient blood ornament kit.
 
 ## Primary sources and capture boundaries
 
@@ -40,7 +40,7 @@ Ordinary footage supplies independent normal-world bounds:
 
 ## Remaining source limits
 
-This is functional normal content, not complete1:1 parity. The28–42 melee distribution, floored two-thirds protected share, zero-sanity damage ramp, column-health distribution beyond published guarantees, bind selection, exact freeze expiry and distances below3 remain provisional. General east/west/diagonal wake behavior is unmeasured. Wiki30tick respawn remains despite shorter historical/event observations. Soul-result branches beyond no/some/all completed sets remain unverified. Awakened mechanics are not offered.
+This is functional normal content, not complete1:1 parity. The28–42 melee distribution, floored two-thirds protected share, zero-sanity damage ramp, column-health distribution beyond published guarantees, bind selection, exact freeze expiry and distances below3 remain provisional. General east/west/diagonal wake behavior is unmeasured. Wiki30tick respawn remains despite shorter historical/event observations. Soul-result branches beyond no/some/all completed sets remain unverified. Awakened numbers the Wiki does not give stay provisional.
 
 ## Integration and validation
 
@@ -190,3 +190,5 @@ Not changed: loc 32545 placed on destroyed column tiles, the exit delay after a 
 disturb in the Shadow Realm (no recording; it exits at once), headbar fills within one of the recorded value, the Awakened-only
 "takes advantage of the souls you left behind" line (3285, 23359), and the open numerical
 questions above.
+
+With the normal column layout at most three of the five awakened screeches can be hidden from: awakened column count and health are unrecorded, so this is ours, not parity.

@@ -1,6 +1,6 @@
 # Postquest Duke Sucellus
 
-The members-only plugin implements the repeatable normal encounter after Desert Treasure II. Completed players can skip Ghorrock Prison through the heavy door and enter an owner-only asylum. Leaving, disconnecting or dying clears temporary supplies; login recovery returns abandoned instance characters outside the gate. Awakened entry is unavailable and cannot consume an orb.
+The members-only plugin implements the repeatable normal encounter after Desert Treasure II. Completed players can skip Ghorrock Prison through the heavy door and enter an owner-only asylum. Leaving, disconnecting or dying clears temporary supplies; login recovery returns abandoned instance characters outside the gate. An Awakener's orb offers one awakened kill: 1,697 hitpoints, bile pools (olm_acid_pool, poison), the Orb of Darkness (y 6451, every 12 ticks; rsprox 1000277), 1/30 uniques, its own kill count and best time (varp 3974), no Slayer task credit.
 
 ## Current behavior
 
@@ -44,7 +44,7 @@ Ordinary footage and primary descriptions constrain the remaining geometry and g
 - [Extremity](https://oldschool.runescape.wiki/w/Extremity), the [quest walkthrough](https://oldschool.runescape.wiki/w/Desert_Treasure_II_-_The_Fallen_Empire?oldid=15374592#Duking_it_Out) and [running-past clip](https://oldschool.runescape.wiki/images/Duke_Sucellus_-_running_past_extremities.mp4?c9b16): the rotated3×2 wall object leaves cone rows1/3/5, with safe mushroom tiles.
 - Ordinary [Extile](https://www.youtube.com/watch?v=1QjdtcregEQ), [Theoatrix](https://www.youtube.com/watch?v=M0GroGCHNlI), [TheEdB0ys](https://www.youtube.com/watch?v=HozIDuwMShw) and [10Boot](https://www.youtube.com/watch?v=O1V5U4E20pY) footage supplied the original follow-up's gathering, coverage and timing bounds; narration is not an exact server-tick measurement.
 
-Still provisional: normal poison amount per dose, protected magic24/covered gas4 maxima, exact icefall RNG, combat gas lifetime distribution, extremity check timing and unmeasured gathering tiers/tick manipulation. A seven-tile visual does not establish a seven-tile damaging slam. Quest/event damage samples do not replace current normal maxima. Awakened hazards and achievements remain unavailable.
+Still provisional: normal poison amount per dose, protected magic24/covered gas4 maxima, exact icefall RNG, combat gas lifetime distribution, extremity check timing and unmeasured gathering tiers/tick manipulation. A seven-tile visual does not establish a seven-tile damaging slam. Quest/event damage samples do not replace current normal maxima. Awakened vent and orb numbers stay provisional.
 
 ## Validation
 

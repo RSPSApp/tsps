@@ -20,7 +20,7 @@ let Common, Game, Boulder, Mine, hooks;
 before(() => {
   CachePipeline.initialize();
   RegionManager.init();
-  hooks = { objects: new Map(), npcs: new Map(), items: {}, login: [], prompts: [], spawned: [] };
+  hooks = { tasks: [], objects: new Map(), npcs: new Map(), items: {}, login: [], prompts: [], spawned: [] };
   const key = (ids, click) => (Array.isArray(ids) ? ids : [ids]).map((id) => `${id}:${click}`);
   const core = PluginManager.getCoreApi();
   const api = {
@@ -39,6 +39,7 @@ before(() => {
     onPlayerDeathDrops: (handler) => { (hooks.deathDrops ??= []).push(handler); },
     sendMultiChatboxPrompt: (player, title, ...args) => hooks.prompts.push({ player, title, args }),
     emitCustomEvent: (name, request) => {
+      if (name === 'league:complete-task') hooks.tasks.push(request.id);
       if (name === 'mining:best-pickaxe' && !request.player?.pickaxeGone) request.pickaxe = { id: 11920, attemptIntervalTicks: 3, animation: new core.Animation(7139) };
       // The prospector outfit's answer (ProspectorOutfit.Mining.js): 1.025 for the full kit.
       if (name === 'mining:xp-multiplier' && request.player?.fullProspectorKit) request.multiplier *= 1.025;
@@ -474,6 +475,30 @@ test('the exit ladder: the HUD reset, Pete\'s line, out at (3816,3808), Mining X
   assert.deepEqual(lines(p.boxes.at(-1)), ["I'll give you a bit of minin' trainin' and I'll remember the contribution you've made."]);
   assert.equal(varbit(p, 'points'), 0);
   assert.equal(p.inventory.getAmount(21539), 0, 'the vessel stays behind');
+  assert.deepEqual(hooks.tasks, ['complete-a-volcanic-mine-game'], 'rsprox 1858 t1047: the Leagues task lands with Pete\'s reward');
+});
+
+test('leaving from the lobby is no game: no Leagues task', () => {
+  const p = enter();
+  hooks.tasks.length = 0;
+  click(p, Common.data.locs.exit, 1);
+  ticks(1);
+  assert.equal(Game.gameOf(p), null);
+  assert.deepEqual(hooks.tasks, []);
+});
+
+test('a runite fragment completes the Leagues task, an iron one does not (rsprox 1858 t2451)', () => {
+  const p = enter();
+  const game = Game.gameOf(p);
+  ticks(51);
+  hooks.tasks.length = 0;
+  const chipWith = (...rolls) => { Math.random = () => (rolls.length > 1 ? rolls.shift() : rolls[0]); Boulder.chip(game, p); Math.random = random; };
+  chipWith(0, 0);
+  assert.ok(p.spam.some((m) => /Iron ore fragment/.test(m)), 'a low roll is iron');
+  assert.deepEqual(hooks.tasks, []);
+  chipWith(0, 0.9999);
+  assert.ok(p.spam.some((m) => /Runite ore fragment/.test(m)), 'a top roll is runite');
+  assert.deepEqual(hooks.tasks, ['mine-a-runite-ore-fragment']);
 });
 
 test('with the full prospector kit the Mining XP is 2.5% more (Wiki: 3.895 a point with the kit, not 3.8)', () => {

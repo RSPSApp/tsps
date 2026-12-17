@@ -126,9 +126,23 @@ function suppliedBoatProfile(boat) {
   return ship && ship.boat === boat ? ship.definition.sailing : undefined;
 }
 
+/**
+ * The boats.json type a boat's animations and helm stand tile come from: its own, or the one a
+ * supplied ship is built as (static-ships.json `sailing.boatType`).
+ */
+function modelType(boat) {
+  return boatType(BoatManager.getSpec(boat)?.type) ?? boatType(suppliedBoatProfile(boat)?.boatType);
+}
+
 /** A boat's animations by name from boats.json `anims` (helm, sail, trim), if known. */
 function boatAnim(boat, name) {
-  return (boatType(BoatManager.getSpec(boat)?.type) ?? suppliedBoatProfile(boat))?.anims?.[name];
+  return modelType(boat)?.anims?.[name];
+}
+
+/** The supplied ship (a quest's, not a boat of their own) the player is aboard as its owner, or undefined. */
+function suppliedBoatAboard(player) {
+  const boat = BoatManager.getBoatAboard(player);
+  return boat?.static && boat.ownerPlayerId === player.getIndex() && suppliedBoatProfile(boat) ? boat : undefined;
 }
 
 /**
@@ -224,16 +238,21 @@ function spam(player, text) {
   player.getPacketSender().sendTypedMessage(ChatType.SPAM, text);
 }
 
-/** Plays a loc animation on the boat's deck for the player and everyone who sees them. */
+/**
+ * Plays a loc animation on the boat's deck for the player and everyone who sees them. The locs
+ * are the boat's own (its spec, built from its parts), not its type's tier-0 ones: an upgraded
+ * mast, sail cloth or helm has its own loc id (rsprox local 1002399, rev 241: a rosewood raft
+ * mast 59536 animates with the wooden mast's seqs), and the web client finds a deck loc's
+ * animation by that id.
+ */
 function animateDeckLocs(player, boat, isLoc, animId) {
   const spec = BoatManager.getSpec(boat);
-  const locs = boatType(spec?.type)?.locs ?? (suppliedBoatProfile(boat) ? spec?.locs : undefined);
+  const locs = boatType(spec?.type) || suppliedBoatProfile(boat) ? spec?.locs : undefined;
   for (const loc of locs ?? []) {
     if (isLoc(loc)) animateDeckLoc(player, boat, loc, animId);
   }
 }
 
-/** Plays a loc animation on one deck loc, for the player and everyone who sees them. */
 /** Runs `action` once, `ticks` ticks from now, as a task of the player's. */
 function later(player, ticks, action) {
   TaskManager.submit(new (class extends Task {
@@ -245,6 +264,7 @@ function later(player, ticks, action) {
   })());
 }
 
+/** Plays a loc animation on one deck loc, for the player and everyone who sees them. */
 function animateDeckLoc(player, boat, loc, animId) {
   const viewers = [player, ...player.getLocalPlayers().filter((other) => other.getLocalPlayers().includes(player))];
   const drawn = {
@@ -364,6 +384,8 @@ module.exports = {
   content,
   boatType,
   suppliedBoatProfile,
+  suppliedBoatAboard,
+  modelType,
   boatAnim,
   dockById,
   tileBeside,

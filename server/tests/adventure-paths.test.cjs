@@ -463,7 +463,7 @@ test("the Grand Exchange Clerk's unpaid-voucher branch never plays: Talk-to pays
 test("Lumbridge tutor conditions use actual Adventure Path participation", (t) => {
     const f = actor(t);
     login(f.p);
-    const npcId = core.NpcIdentifiers.MAGIC_COMBAT_TUTOR;
+    const npcId = 3218 /* the retired Magic combat tutor */;
     assert.equal(
         PluginManager.emitNpcDialogueCondition({
             player: f.p,

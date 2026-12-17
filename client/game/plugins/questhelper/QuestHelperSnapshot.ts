@@ -120,6 +120,8 @@ export function collectHelperNpc(client: OsrsClient, index: number): HelperNpc {
     return { index: ecs.isLinked(index) ? ecs.getServerId(index) : -index - 1, ecsIndex:index, id, transformedId: type?.id ?? -1, name: type?.name ?? "", x: server?.tileX ?? Math.floor(ecs.getWorldX(index) / 128), y: server?.tileY ?? Math.floor(ecs.getWorldY(index) / 128), plane: server?.plane ?? ecs.getLevel(index), animation: ecs.getSeqId(index), orientation: ecs.getRotation(index), combatLevel: type?.combatLevel, interactingIndex:ecs.getInteractionIndex(index) };
 }
 /** Runs synchronously at the game-tick boundary; never changes cache, actors, vars or widgets. */
+/** Game state that only lags (just after login): the panel shows a wait, not an error to reconnect from. */
+export class QuestHelperWait extends Error {}
 export function collectQuestHelperSnapshot(client: OsrsClient, tick: number, scene: {
     baseX: number;
     baseY: number;
@@ -134,7 +136,7 @@ export function collectQuestHelperSnapshot(client: OsrsClient, tick: number, sce
     const tile = client.getControlledPlayerMovementTile();
     const playerIndex = client.playerEcs.getIndexForServerId(client.controlledPlayerServerId);
     if (!tile || playerIndex === undefined)
-        throw new Error("Local player state is unavailable.");
+        throw new QuestHelperWait("Local player state is unavailable.");
     const varps: Record<string, number> = {};
     client.varManager.values.forEach((value, id) => { if (value !== 0)
         varps[id] = value; });
@@ -164,9 +166,20 @@ export function collectQuestHelperSnapshot(client: OsrsClient, tick: number, sce
     const npcs: HelperNpc[] = [];
     client.npcEcs.forEachActive(index => { if (npcs.length >= 4096)
         throw new Error("NPC snapshot exceeds the safety bound."); npcs.push(collectHelperNpc(client, index)); });
+    const players: NonNullable<ReadonlyClientSnapshot["players"]>[number][] = [];
+    for (const index of client.playerEcs.getAllActiveIndices()) {
+        const serverId = client.playerEcs.getServerIdForIndex(index);
+        if (serverId === undefined || serverId === client.controlledPlayerServerId) continue;
+        if (players.length >= 2048) throw new Error("Player snapshot exceeds the safety bound.");
+        players.push({ index: serverId, name: client.playerEcs.getName(index) ?? "",
+            x: client.playerEcs.getX(index) >> 7, y: client.playerEcs.getY(index) >> 7,
+            plane: client.playerEcs.getLevel(index), gender: client.playerEcs.getAppearance(index)?.gender,
+            animation: client.playerEcs.getAnimActionSeqId(index), poseAnimation: client.playerEcs.getAnimMovementSeqId(index),
+            orientation: client.playerEcs.getRotation(index), interactingIndex: client.playerEcs.getInteractionIndex(index) });
+    }
     const objects = collectHelperSceneObjects(client, scene);
     const itemSlots = (inventory: OsrsClient["inventory"]) => inventory.getSlots().filter(slot => slot.itemId >= 0 && slot.quantity > 0).map(slot => ({ id: slot.itemId, quantity: slot.quantity, slot: slot.slot }));
     const widgets = collectHelperWidgets(client.widgetManager);
     const gender=client.playerEcs.getAppearance?.(playerIndex)?.gender;
-    return { hintArrowNpcIndex:hintArrow.type===1?hintArrow.npcId:-1, varps, varbits, varbitDefinitions, gender, inventory: itemSlots(client.inventory), equipment: itemSlots(client.equipment), bank: itemSlots(client.lastKnownBank), localPlayer: { index:client.controlledPlayerServerId, name: client.localPlayerName, gender, x: tile.tileX, y: tile.tileY, plane: client.playerEcs.getLevel(playerIndex), animation: client.playerEcs.getAnimActionSeqId(playerIndex), poseAnimation: client.playerEcs.getAnimMovementSeqId(playerIndex), orientation: client.playerEcs.getRotation(playerIndex), interactingIndex: client.playerEcs.getInteractionIndex(playerIndex) }, skills, npcs, objects, groundItems: client.groundItems.getAllStacks().map(item => ({ id: item.itemId, quantity: item.quantity, x: item.tile.x, y: item.tile.y, plane: item.tile.level })), widgets, baseX: scene.baseX, baseY: scene.baseY, plane: scene.plane, tick, instanceTemplateChunks: scene.instanceTemplateChunks ? scene.instanceTemplateChunks.map(plane => plane.map(row => [...row])) : undefined };
+    return { hintArrowNpcIndex:hintArrow.type===1?hintArrow.npcId:-1, varps, varbits, varbitDefinitions, gender, inventory: itemSlots(client.inventory), equipment: itemSlots(client.equipment), bank: itemSlots(client.lastKnownBank), localPlayer: { index:client.controlledPlayerServerId, name: client.localPlayerName, gender, x: tile.tileX, y: tile.tileY, plane: client.playerEcs.getLevel(playerIndex), animation: client.playerEcs.getAnimActionSeqId(playerIndex), poseAnimation: client.playerEcs.getAnimMovementSeqId(playerIndex), orientation: client.playerEcs.getRotation(playerIndex), interactingIndex: client.playerEcs.getInteractionIndex(playerIndex) }, skills, npcs, players, objects, groundItems: client.groundItems.getAllStacks().map(item => ({ id: item.itemId, quantity: item.quantity, x: item.tile.x, y: item.tile.y, plane: item.tile.level })), widgets, baseX: scene.baseX, baseY: scene.baseY, plane: scene.plane, tick, instanceTemplateChunks: scene.instanceTemplateChunks ? scene.instanceTemplateChunks.map(plane => plane.map(row => [...row])) : undefined };
 }

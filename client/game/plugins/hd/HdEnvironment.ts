@@ -1,4 +1,7 @@
-// Non-water environment values ported from elvarg-web-client/draw/hdEnvironmentData.ts.
+import type { HdResolvedSkyArea } from "./HdSkyAreas";
+import type { HdWindProfile } from "./HdWindProfiles";
+
+// Non-water fallback environment values ported from elvarg-web-client/draw/hdEnvironmentData.ts.
 // 117HD attribution and license: public/images/water/LICENSE-117HD.txt.
 export interface HdEnvironment {
     name: string;
@@ -9,11 +12,22 @@ export interface HdEnvironment {
     lightPitch: number;
     lightYaw: number;
     fogColor: number[];
+    hasFogColorOverride?: boolean;
+    allowSkyOverride?: boolean;
+    allowRoofShadows?: boolean;
+    voidShader?: boolean;
+    isUnderwater?: boolean;
     fogDepth: number;
     fogScale: number;
     groundFogStart: number;
     groundFogEnd: number;
     groundFogOpacity: number;
+    waterColor?: number[];
+    waterCausticsColor?: number[];
+    waterCausticsStrength?: number;
+    underglowColor?: number[];
+    underglowStrength?: number;
+    wind?: HdWindProfile;
 }
 
 export const DEFAULT_ENVIRONMENT: HdEnvironment = {
@@ -150,13 +164,19 @@ for (const [environment, ids] of regions) {
     for (const id of ids) environments.set(id, environment);
 }
 /**
- * Rooms and dungeons sit at y 4160 and up, off the surface map. There is nothing around them, so
- * the void shows through their open edges: black in the real client, not the surface's sky (the
+ * Legacy region-based atmosphere fallback for the stock/GPU renderer. Many rooms sit at y 4160
+ * and up, off the surface map. The void shows through their open edges: black in the real client (the
  * Mime's theatre, region 8010, has no back wall and fades its stage into it; 117HD listed that
  * region for the Fishing Trawler, whose boats are in the region north of it).
  */
 const FIRST_INTERIOR_REGION_Y = 65;
 const INTERIOR_ENVIRONMENT: HdEnvironment = { ...DEFAULT_ENVIRONMENT, name: "interior", fogColor: [0, 0, 0] };
+// Match RLHD Environment.DEFAULT when no authored 117 HD environment takes precedence.
+const HD_INTERIOR_ENVIRONMENT: HdEnvironment = {
+    ...INTERIOR_ENVIRONMENT, ambient: 1, ambientColor: [1, 1, 1],
+    lightStrength: 0.25, directionalColor: [1, 1, 1], lightPitch: -52, lightYaw: 235,
+    fogColor: [0, 0, 0], fogDepth: 25,
+};
 
 export function resolveHdEnvironmentForRegion(regionId: number): HdEnvironment {
     return environments.get(regionId)
@@ -165,4 +185,25 @@ export function resolveHdEnvironmentForRegion(regionId: number): HdEnvironment {
 
 export function resolveHdEnvironment(worldX: number, worldZ: number): HdEnvironment {
     return resolveHdEnvironmentForRegion(((Math.floor(worldX) >> 6) << 8) | (Math.floor(worldZ) >> 6));
+}
+
+const authoredEnvironments = new WeakMap<HdResolvedSkyArea, HdEnvironment>();
+const environmentsByName = new Map(regions.map(([environment]) => [environment.name, environment]));
+
+/** Resolve 117 HD's exact authored areas. Unmatched rooms use RLHD's default environment. */
+export function resolveHdEnvironmentForArea(area: HdResolvedSkyArea): HdEnvironment {
+    if (!area.name || !area.environment) return area.hasSky ? DEFAULT_ENVIRONMENT : HD_INTERIOR_ENVIRONMENT;
+    const existing = authoredEnvironments.get(area);
+    if (existing) return existing;
+    const overworld = area.isOverworld ?? area.hasSky;
+    // A coarse legacy region can cover unrelated rooms. RLHD normalizes omitted indoor
+    // fields against Environment.DEFAULT, including rooms with an authored artificial sky.
+    const local = overworld ? environmentsByName.get(area.name) ?? DEFAULT_ENVIRONMENT : HD_INTERIOR_ENVIRONMENT;
+    const environment: HdEnvironment = {
+        ...local, ...area.environment, name: area.name,
+        hasFogColorOverride: area.environment.fogColor !== undefined || !overworld,
+        allowSkyOverride: area.allowSkyOverride,
+    };
+    authoredEnvironments.set(area, environment);
+    return environment;
 }

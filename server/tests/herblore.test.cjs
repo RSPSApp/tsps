@@ -14,7 +14,7 @@ const AmuletOfChemistry = require("../plugins/items/AmuletOfChemistry.plugin");
 
 let core;
 const hooks = { firstAction: [], itemOnItem: [], itemActions: new Map(), customEvents: new Map() };
-const world = { quests: new Map(), cape: false, diaries: new Set(), unlocks: new Map() };
+const world = { quests: new Map(), cape: false, diaries: new Set(), unlocks: new Map(), pouch: new Map() };
 
 const api = new Proxy({
   onItemFirstAction(handler) { hooks.firstAction.push(handler); },
@@ -29,6 +29,13 @@ const api = new Proxy({
     if (name === "skillcape:has-perk") request.result = world.cape;
     if (name === "diary:is-complete") request.complete = world.diaries.has(`${request.diary}:${request.tier}`);
     if (name === "herblore:unlocked" && world.unlocks.has(request.unlock)) request.allowed = world.unlocks.get(request.unlock);
+    if (name === "reagent-pouch:supply") request.amount = world.pouch.get(request.id) ?? 0;
+    if (name === "reagent-pouch:take") {
+      const held = world.pouch.get(request.id) ?? 0;
+      const taken = Math.min(held, Math.max(0, request.count | 0));
+      world.pouch.set(request.id, held - taken);
+      request.taken = taken;
+    }
   },
 }, { get: (target, key) => (key === "core" ? core : key in target ? target[key] : () => {}) });
 
@@ -49,6 +56,7 @@ beforeEach(() => {
   world.cape = false;
   world.diaries.clear();
   world.unlocks.clear();
+  world.pouch.clear();
 });
 
 const obj = (name) => core.CacheDefinitions.getObjId(name);
@@ -78,6 +86,11 @@ function inventory(contents) {
       if (existing) existing.setAmount(Math.min(2 ** 31 - 1, existing.getAmount() + item.getAmount()));
       else if (stack && slots.includes(null)) slots[slots.indexOf(null)] = new core.Item(item.getId(), Math.min(item.getAmount(), 2 ** 31 - 1));
       else for (let n = 0; n < item.getAmount() && slots.includes(null); n++) slots[slots.indexOf(null)] = new core.Item(item.getId(), 1);
+      return self;
+    },
+    deleteAtSlot(slot, amount = 1) {
+      const item = slots[slot];
+      if (item) { if (item.getAmount() <= amount) slots[slot] = null; else item.setAmount(item.getAmount() - amount); }
       return self;
     },
     deleteNumber(id, amount) {
@@ -332,6 +345,18 @@ test("unfinished potions come a tick after the menu closes, then one a tick", ()
   assert.equal(who.sent.sounds.length, 15);
 });
 
+test("an open pouch is used before the last inventory secondary", () => {
+  const grass = obj("snape_grass");
+  world.pouch.set(grass, 26);
+  const who = player([["snape_grass", 1], ["ranarrvial", 25]], 38);
+  use(who, "snape_grass", "ranarrvial");
+  choose(who, 25);
+  ticks(49);
+  assert.equal(who.inv.count("3doseprayerrestore"), 25);
+  assert.equal(who.inv.count("snape_grass"), 1);
+  assert.equal(world.pouch.get(grass), 1);
+});
+
 test("finished potions come every two ticks, and stop at the amount chosen", () => {
   const who = player([...Array(5).fill(["ranarrvial"]), ...Array(5).fill(["snape_grass"])]);
   use(who, "snape_grass", "ranarrvial");
@@ -401,14 +426,29 @@ test("super combat takes the three super potions and torstol, leaving two vials"
   assert.match(missing.sent.dialogue, /You don't have the right ingredients: 1 x Super attack\(4\) 1 x Super defence\(4\) 1 x Super strength\(4\) 1 x Torstol/);
 });
 
-test("super antifire needs Dragon Slayer II", () => {
-  world.quests.set("dragon_slayer_ii", false);
+// Wiki (Super antifire potion 15364835, Extended super antifire 15434122): Dragon Slayer II and Primula's lesson.
+test("super antifire and its extended form need Dragon Slayer II and Primula's lesson", () => {
+  const recipes = [["4dose1antidragon", "crushed_dragon_bones", "4dose3antidragon"], ["4dose2antidragon", "crushed_dragon_bones", "4dose4antidragon"],
+    ...[1, 2, 3, 4].map((dose) => [`${dose}dose3antidragon`, "lava_shard", `${dose}dose4antidragon`])];
+  for (const [potion, secondary, product] of recipes) {
+    for (const [quest, taught] of [[false, false], [false, true], [true, false]]) {
+      world.quests.set("dragon_slayer_ii", quest);
+      world.unlocks.set("super_antifire", taught);
+      const who = player([[potion], [secondary, secondary === "lava_shard" ? 4 : 1]], 98);
+      use(who, secondary, potion);
+      assert.deepEqual(who.sent.messages, ["You don't know how to make super antifire potions yet. Maybe someone can teach you."], `${product}: quest ${quest}, taught ${taught}`);
+      assert.equal(who.inv.count(product), 0);
+      assert.equal(who.inv.count(potion), 1);
+    }
+    world.quests.set("dragon_slayer_ii", true);
+    world.unlocks.set("super_antifire", true);
+    const who = player([[potion], [secondary, secondary === "lava_shard" ? 4 : 1]], 98);
+    use(who, secondary, potion);
+    assert.equal(who.inv.count(product), 1, product);
+  }
+  world.unlocks.set("super_antifire", true);
   const who = player([["4dose1antidragon"], ["crushed_dragon_bones"]], 92);
   use(who, "crushed_dragon_bones", "4dose1antidragon");
-  assert.deepEqual(who.sent.messages, ["You don't know how to make super antifire potions yet. Maybe someone can teach you."]);
-  world.quests.set("dragon_slayer_ii", true);
-  use(who, "crushed_dragon_bones", "4dose1antidragon");
-  assert.equal(who.inv.count("4dose3antidragon"), 1);
   assert.deepEqual(who.sent.spam, ["You mix the crushed superior dragon bones into your antifire potion."]);
 });
 
@@ -823,6 +863,30 @@ test("Zahur cleans every grimy herb for 200 coins each, with no XP", () => {
   assert.match(nothing.sent.dialogue, /I didn't find anything that I could clean\./);
 });
 
+test("Zahur does not clean a preset grimy herb into a plain one", () => {
+  const who = player([["unidentified_ranarr"], ["unidentified_ranarr"], ["unidentified_ranarr"], ["coins", 1000]], 1);
+  const grimy = obj("unidentified_ranarr");
+  who.inv.getItems().slice(0, 2).forEach((item) => item.setMetaValue(core.Item.PRESET_META, true));
+  Zahur._test.cleanAll(who, 4753);
+  assert.equal(who.inv.count("ranarr_weed"), 1, "only the plain copy is cleaned");
+  assert.equal(who.inv.getItems().filter((item) => item?.getId() === grimy && item.isPresetItem()).length, 2, "both preset copies stay grimy");
+  assert.equal(who.inv.count("coins"), 800, "and are not charged for");
+});
+
+test("Zahur's unfinished potions tell the league how many he made (Have Zahur make 1,000 Unfinished Potions)", () => {
+  world.diaries.add("desert:hard");
+  const made = [];
+  hooks.customEvents.set("zahur:unfinished-made", [(event) => made.push(event.amount)]);
+  const who = player([["ranarr_weed"], ["ranarr_weed"], ["ranarr_weed"], ["vial_water"], ["vial_water"], ["vial_water"], ["vial_water"], ["coins", 1000]], 1);
+  Zahur._test.makeUnfinished({ player: who, npcId: 4753 });
+  assert.equal(who.inv.count("ranarrvial"), 3);
+  assert.deepEqual(made, [3]);
+  made.length = 0;
+  Zahur._test.makeUnfinished({ player: player([["coins", 1000]], 1), npcId: 4753 });
+  assert.deepEqual(made, [], "nothing made, nothing said");
+  hooks.customEvents.delete("zahur:unfinished-made");
+});
+
 // Amulet of chemistry (recordings 4211 and 4213, rev 238; Wiki Amulet_of_chemistry).
 const CHARGES = AmuletOfChemistry._test.CHARGES_ATTRIBUTE;
 const STOP = AmuletOfChemistry._test.STOP_ON_BREAK_ATTRIBUTE;
@@ -860,6 +924,45 @@ test("a worn amulet of chemistry sometimes gives a potion one dose more and spen
     use(bare, "snape_grass", "ranarrvial");
     assert.equal(bare.inv.count("3doseprayerrestore"), 1, "only a worn amulet works");
   });
+});
+
+test("an output modifier can add a dose after chemistry without adding or charging twice", (t) => {
+  const output = "herblore:adjust-output";
+  const experience = "skills:action-experience";
+  api.onCustomEvent(output, (mix) => {
+    if (mix.productId === obj("3doseantipoison")) mix.productId = obj("4doseantipoison");
+  });
+  api.onCustomEvent(experience, (award) => { award.multiplier *= 1.1; });
+  t.after(() => { hooks.customEvents.delete(output); hooks.customEvents.delete(experience); });
+  const random = t.mock.method(Math, "random", () => 0.055);
+  const mix = () => {
+    const who = player([["marrentillvial"], ["unicorn_horn_dust"]], 99, {
+      amulet: "amulet_of_chemistry",
+    });
+    use(who, "unicorn_horn_dust", "marrentillvial");
+    assert.equal(who.inv.count("4doseantipoison"), 1);
+    assert.equal(who.inv.count("3doseantipoison"), 0);
+    assert.equal(who.inv.count("unicorn_horn_dust"), 0);
+    assert.equal(who.sent.xp, 37.5 * 1.10);
+    return who;
+  };
+  assert.equal(mix().getAttribute(CHARGES), undefined);
+  random.mock.mockImplementation(() => 0);
+  assert.equal(mix().getAttribute(CHARGES), 4);
+});
+
+test("an ingredient modifier can retain a secondary when finishing a potion", (t) => {
+  const consumption = "herblore:adjust-consumption";
+  const experience = "skills:action-experience";
+  api.onCustomEvent(consumption, ({ consume }) => { consume[1].count = 0; });
+  api.onCustomEvent(experience, (award) => { award.multiplier *= 1.12; });
+  t.after(() => { hooks.customEvents.delete(consumption); hooks.customEvents.delete(experience); });
+  const who = player([["ranarrvial"], ["snape_grass"]], 38);
+  use(who, "snape_grass", "ranarrvial");
+  assert.equal(who.inv.count("ranarrvial"), 0);
+  assert.equal(who.inv.count("snape_grass"), 1);
+  assert.equal(who.inv.count("3doseprayerrestore"), 1);
+  assert.ok(Math.abs(who.sent.xp - 98) < 1e-8);
 });
 
 test("the amulet leaves unfinished potions and 4-dose potions alone, and extends variable-dose upgrades", () => {
@@ -966,4 +1069,35 @@ test("Break shatters the amulet and the next one starts afresh from 5 charges", 
   assert.equal(who.getAttribute(CHARGES), 5);
   assert.match(who.sent.dialogue, new RegExp(`"itemId":${obj("amulet_of_chemistry")}\\b`), "the object box shows the amulet");
   assert.match(who.sent.dialogue, /The amulet shatters\. Your next amulet of chemistry will<br>start afresh from 5 charges\./);
+});
+
+test("15 swamp tar and a herb make 15 herb tar after 3 ticks, and set the skilling timer 3 ticks for 3-tick mining", () => {
+  const ids = core.ItemIdentifiers;
+  const delays = [];
+  hooks.customEvents.set("skills:delay", [...(hooks.customEvents.get("skills:delay") ?? []), (event) => delays.push(event.ticks)]);
+  const swampTar = (extra) => [["swamp_tar", 15], ...extra];
+  const make = (who, herb) => {
+    assert.equal(use(who, "swamp_tar", herb), true);
+    ticks(2);
+    assert.equal(who.inv.getAmount(ids.GUAM_TAR) + who.inv.getAmount(ids.HARRALANDER_TAR), 0, "not before the third tick");
+    ticks(2);
+  };
+  const guam = player(swampTar([["guam_leaf"], ["pestle_and_mortar"]]));
+  make(guam, "guam_leaf");
+  assert.equal(guam.inv.getAmount(ids.GUAM_TAR), 15);
+  assert.deepEqual([guam.inv.count("swamp_tar"), guam.inv.count("guam_leaf"), guam.sent.xp], [0, 0, 30]);
+  assert.deepEqual(delays, [3]);
+  const low = player(swampTar([["harralander"], ["pestle_and_mortar"]]), 43);
+  use(low, "swamp_tar", "harralander");
+  ticks(4);
+  assert.equal(low.inv.getAmount(ids.HARRALANDER_TAR), 0);
+  const noPestle = player(swampTar([["harralander"]]));
+  use(noPestle, "swamp_tar", "harralander");
+  ticks(4);
+  assert.equal(noPestle.inv.getAmount(ids.HARRALANDER_TAR), 0, "no pestle and mortar, rsprox 2348 tick 93");
+  const few = player([["swamp_tar", 14], ["guam_leaf"], ["pestle_and_mortar"]]);
+  use(few, "swamp_tar", "guam_leaf");
+  ticks(4);
+  assert.equal(few.inv.getAmount(ids.GUAM_TAR), 0);
+  assert.deepEqual(delays, [3], "a refused make does not touch the timer");
 });

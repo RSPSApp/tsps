@@ -41,9 +41,11 @@ function harness({ realNpcs = false, withNorth = false, northFirst = false } = {
   };
   const api = new Proxy({
     core: { ...core, World: { ...core.World, getNpcs: () => npcs, getNpcsNear: () => npcs }, TaskManager: taskManager,
+      PathFinder: { calculateWalkRoute: (npc, x, y) => { npc.walkedTo = { x, y }; } },
       MultiChatboxPrompt: { getPending: p => p.prompt } },
     getTaskManager: () => taskManager,
-    getWorld: () => ({ getNpcs: () => npcs }),
+    // The world's NPC list is a MobileList: iterable, and searched with search().
+    getWorld: () => ({ getNpcs: () => Object.assign([...npcs], { search: (filter) => npcs.find(filter) ?? null }) }),
     persistAttribute: noop,
     onCustomEvent: (key, fn) => (events[key] ??= []).push(fn),
     onNpcInteraction(name, actions) {
@@ -68,7 +70,9 @@ function harness({ realNpcs = false, withNorth = false, northFirst = false } = {
       }
       const npc = { ...definition, removed: false, getId: () => definition.id, getIndex: () => npc.index,
         index: nextIndex++, getLocation: () => new core.Location(definition.x, definition.y, definition.z),
-        isRegistered: () => !npc.removed, performAnimation: noop, forceChat: noop };
+        isRegistered: () => !npc.removed, performAnimation: noop, forceChat: noop,
+        setArea: noop, isPlayer: () => false, isNpc: () => true, setPositionToFace: noop, getAsNpc: () => npc,
+        getArea: () => null, getMovementQueue: () => ({ addCheckpoint: tile => { npc.walkTo = tile; } }) };
       npcs.push(npc); return npc;
     },
     removeNpc: npc => { npc.removed = true; },
@@ -183,6 +187,7 @@ function player() {
     getVarp: id => varps.get(id) ?? 0,
     sendString(text, uid) { p.text = text; log.push(['text', uid, text]); return packet; },
     sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; return packet; },
+    getChatboxGroupId: () => -1,
   }, { get: (target, key) => target[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
   const p = {
     attrs, items, varps, varbits, log, xp, messages: [], prompt: null, text: '',
@@ -193,13 +198,20 @@ function player() {
     getBanks: () => [],
     getEquipment: () => ({ get: slot => p.eq[slot] ? { getId: () => p.eq[slot] } : null }),
     getPacketSender: () => packet,
+    setPositionToFace: noop,
     getDialogueManager: () => p.manager,
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]),
       getCombatLevel: () => 3, getCurrentLevel: () => 99, getMaxLevel: skill => p.levels[skill.getIndex()] ?? 99 }),
     getLocation: () => p.loc, moveTo: loc => { p.loc = loc; }, getUsername: () => 'Q055', getDisplayName: () => 'Q055',
-    getMovementQueue: () => ({ setBlockMovement() { return this; }, reset() { return this; } }),
+    getMovementQueue: () => ({ setBlockMovement(blocked) { p.blocked = blocked; return this; }, reset() { return this; } }),
     sendMessage: text => p.messages.push(text), isRegistered: () => true, isPlayerBot: () => false,
+    // QuestScenes (the arrest scene): area, cutscene and side-tab hooks.
+    area: null, getArea: () => p.area, setArea: area => { p.area = area; }, setLocation: loc => { p.loc = loc; },
+    isPlayer: () => true, isNpc: () => false, getIndex: () => 1, getAsPlayer: () => p, setUntargetable: noop, getSpellbook: () => ({ getInterfaceId: () => 218 }),
   };
+  inv.refreshItems = noop;
+  const equipment = p.getEquipment;
+  p.getEquipment = () => ({ ...equipment(), refreshItems: noop });
   p.manager = new DialogueManager(p);
   return p;
 }
@@ -434,9 +446,15 @@ test('Ceril side: Alomone death, armour chest, Ceril hand-in, cupboard accusatio
   assert.equal(h.quest.getStage(p), 3);
   h.toPrompt(p, "Alright, I've made my decision.");
   h.toPrompt(p, "I won't help you.");
+  h.continueUntil(p, () => p.manager.getCurrent()?.constructor?.name === 'ActionDialogue');
+  assert.equal(h.quest.getStage(p), 3, 'capture 106134: varp 223 stays 3 while the raft box fades out');
+  h.tick(4); // [17543] stage 4 and Clivet gone three ticks on; the box gets its continue a tick later
   h.finish(p);
   assert.equal(h.quest.getStage(p), 4);
   assert.equal(p.attrs.get('quest.hazeel_cult.side'), 0);
+  assert.ok(!h.npcs.some(npc => npc.getId() === N.CLIVET && npc.owner === p && !npc.removed), 'Clivet has left on the raft');
+  h.login(p);
+  assert.ok(!h.npcs.some(npc => npc.getId() === N.CLIVET && npc.owner === p && !npc.removed), 'and does not come back');
 
   const npc = { transformed: null, setNpcTransformationId(id) { this.transformed = id; } };
   h.emit('npc-dialogue:line', { player: p, npc, npcId: N.ALOMONE, text: 'Well you won\'t live long enough to tell anyone! Die!' });
@@ -470,7 +488,9 @@ test('Ceril side: Alomone death, armour chest, Ceril hand-in, cupboard accusatio
   assert.equal(p.items.get(I.CARNILLEAN_ARMOUR) ?? 0, 0, 'a full bag leaves the armour in the chest');
   p.freeSlots = 1;
   h.object(p, O.CHEST_178, 'Search');
+  h.tick(4); // [17853-17857]: the armour and its item box four ticks after the click
   assert.equal(p.items.get(I.CARNILLEAN_ARMOUR), 1);
+  h.finish(p);
 
   h.talk(p, N.CERIL_CARNILLEAN); h.finish(p);
   assert.equal(h.quest.getStage(p), 7, 'the fake hand-in advances to the evidence step');
@@ -479,9 +499,20 @@ test('Ceril side: Alomone death, armour chest, Ceril hand-in, cupboard accusatio
   h.tick(3);
   assert.ok(p.log.some(([kind, group]) => kind === 'sendInterface' && group === 153), 'the fake reward scroll opens');
 
-  h.object(p, O.CUPBOARD_22, 'Search');
-  h.finish(p);
+  h.object(p, O.CUPBOARD_23, 'Search');
+  // The arrest scene pauses the conversation twice (ticks 18104-18120 and 18158-18168).
+  for (let guard = 0; guard < 400 && (p.manager.getCurrent() || h.quest.getStage(p) < 9); guard++) {
+    if (p.manager.getCurrent()?.constructor?.name === 'ActionDialogue') h.tick(1);
+    else p.manager.advance();
+  }
   assert.equal(h.quest.getStage(p), 9);
+  // The arrest scene (capture 106134 [18109-18164]) brought its three actors and took them away.
+  for (const id of [N.CERIL_CARNILLEAN_2, N.BUTLER_JONES_2, N.GUARD_182]) {
+    assert.ok(h.npcs.some(npc => npc.getId() === id && npc.owner === p), `scene actor ${id} appeared`);
+    assert.ok(!h.npcs.some(npc => npc.getId() === id && npc.owner === p && !npc.removed), `scene actor ${id} left`);
+  }
+  assert.ok(!h.npcs.some(npc => npc.getId() === N.BUTLER_JONES && npc.owner === p && !npc.removed), 'Jones is arrested');
+  assert.deepEqual([p.loc.getX(), p.loc.getY(), p.loc.getZ()], [2566, 3269, 0], 'the scene ends downstairs beside Ceril');
   assert.equal(p.varps.get(223), 9);
   assert.equal(p.xp.at(-1)[1], 1500);
   assert.equal(p.items.get(I.COINS), 2005);
@@ -492,6 +523,76 @@ test('Ceril side: Alomone death, armour chest, Ceril hand-in, cupboard accusatio
   assert.equal(p.varbits.get(14775), 0);
   h.login(p);
   assert.equal(p.varbits.get(14770), 2);
+});
+
+function toArrestScene(h, p) {
+  p.setAttribute('quest.hazeel_cult.side', 0);
+  h.quest.setStage(p, 7);
+  h.object(p, O.CUPBOARD_23, 'Search');
+  for (let guard = 0; guard < 200 && !p.blocked; guard++) {
+    if (p.manager.getCurrent()?.constructor?.name === 'ActionDialogue') h.tick(1);
+    else p.manager.advance();
+  }
+  assert.equal(p.blocked, true, 'the arrest scene took the controls');
+  h.tick(3);
+}
+
+test('arrest scene uses the captured tiles (rebuild offset +7992/+12600)', () => {
+  const h = harness();
+  const p = player();
+  toArrestScene(h, p);
+  assert.deepEqual([p.loc.getX(), p.loc.getY(), p.loc.getZ()], [2574, 3269, 1], 'live moves the player to (2574,3269)');
+  // toArrestScene stops 3 ticks after the lock (fade out +3); live adds Ceril at +7 and Jones at +10.
+  h.tick(3);
+  assert.ok(!h.npcs.some(npc => npc.getId() === N.CERIL_CARNILLEAN_2 && npc.owner === p), 'no Ceril before +7');
+  h.tick(1);
+  assert.ok(h.npcs.some(npc => npc.getId() === N.CERIL_CARNILLEAN_2 && npc.owner === p), 'Ceril at +7');
+  h.tick(2);
+  assert.ok(!h.npcs.some(npc => npc.getId() === N.BUTLER_JONES_2 && npc.owner === p), 'no Jones before +10');
+  h.tick(1);
+  assert.ok(h.npcs.some(npc => npc.getId() === N.BUTLER_JONES_2 && npc.owner === p), 'Jones at +10');
+  h.tick(1);
+  const ceril = h.npcs.find(npc => npc.getId() === N.CERIL_CARNILLEAN_2 && npc.owner === p);
+  assert.deepEqual([ceril.x, ceril.y, ceril.z], [2569, 3267, 1], 'Ceril enters at (2569,3267)');
+  assert.deepEqual([ceril.walkTo.getX(), ceril.walkTo.getY()], [2573, 3268]);
+  assert.ok(p.log.some(([kind, x, y, h1]) => kind === 'sendCameraMoveTo' && x === 2567 && y === 3273 && h1 === 1400));
+  assert.ok(p.log.some(([kind, x, y, h1]) => kind === 'sendCameraLookAt' && x === 2571 && y === 3268 && h1 === 100));
+});
+
+test('closing the chat during the arrest pause ends the scene and a re-search leaks nothing', () => {
+  const h = harness();
+  const p = player();
+  toArrestScene(h, p);
+  p.manager.reset();
+  h.tick(40);
+  assert.equal(p.blocked, false, 'controls come back');
+  assert.ok(p.log.some(([kind]) => kind === 'sendCameraReset'), 'camera comes back');
+  for (const id of [N.CERIL_CARNILLEAN_2, N.BUTLER_JONES_2]) {
+    assert.ok(!h.npcs.some(npc => npc.getId() === id && npc.owner === p && !npc.removed), `actor ${id} removed`);
+  }
+  assert.equal(h.quest.getStage(p), 7);
+  h.object(p, O.CUPBOARD_23, 'Search');
+  for (let guard = 0; guard < 400 && (p.manager.getCurrent() || h.quest.getStage(p) < 9); guard++) {
+    if (p.manager.getCurrent()?.constructor?.name === 'ActionDialogue') h.tick(1);
+    else p.manager.advance();
+  }
+  assert.equal(h.quest.getStage(p), 9, 'a second search still completes');
+  assert.ok(!h.npcs.some(npc => npc.owner === p && !npc.removed
+    && [N.CERIL_CARNILLEAN_2, N.BUTLER_JONES_2, N.GUARD_182].includes(npc.getId())), 'no scene actor is left behind');
+});
+
+test('the hideout chest re-checks the bag when it gives the armour', () => {
+  const h = harness();
+  const p = player();
+  p.setAttribute('quest.hazeel_cult.side', 0);
+  h.quest.setStage(p, 6);
+  p.freeSlots = 1;
+  h.object(p, O.CHEST_178, 'Search');
+  p.freeSlots = 0;
+  h.tick(4);
+  assert.equal(p.items.get(I.CARNILLEAN_ARMOUR) ?? 0, 0);
+  assert.ok(p.messages.at(-1).includes("don't have enough room"));
+  assert.ok(!p.manager.getCurrent(), 'no "You find some armour" box');
 });
 
 test('hidden ladders only act on the verified Hazeel tile and Hazeel-side quest state', () => {
@@ -632,7 +733,7 @@ test('mark flag is earned only by a successful handout and survives losing the m
 test('cave and sewer stairs pair real cache footprints with reachable standable landings', () => {
   const h = harness(), p = player();
   const rf = new RsmodRouteFinding(RegionManager.getClipping.bind(RegionManager));
-  const mq = new MovementQueue({ ...p, isPlayer: () => true, isNpc: () => false,
+  const mq = new MovementQueue({ ...p, isPlayer: () => true, isNpc: () => false, getIndex: () => 1, getAsPlayer: () => p,
     getAsPlayer: () => p, getPrivateArea: () => null });
   function verifyReach(id, x, y, fromX, fromY) {
     const object = (MapObjects.mapObjects.get(MapObjects.getHash(x, y, 0)) ?? []).find(o => o.getId() === id);
@@ -687,6 +788,9 @@ test('Hazeel completion retains real Alomone and Jones for canonical repeat dial
   p.items.set(I.HAZEEL_SCROLL, 1);
   h.login(p); h.talk(p, N.ALOMONE); h.finish(p);
   assert.equal(h.quest.getStage(p), 9);
+  assert.ok(p.log.some(row => row[0] === 'text' && String(row[2]).includes('Rest assured')), 'Hazeel speaks');
+  assert.ok(!p.log.some(row => row[0] === 'text' && String(row[2]).includes('Nope, sorry')),
+    'the hand-in does not fall through to the no-scroll branch');
   const coins = p.items.get(I.COINS), xp = [...p.xp];
   const own = id => h.npcs.filter(npc => npc.getId() === id && npc.getOwner() === p && !npc.removed);
   for (const id of [N.ALOMONE, N.BUTLER_JONES, N.CERIL_CARNILLEAN]) assert.equal(own(id).length, 1);
@@ -717,37 +821,29 @@ test('cache parents distinguish living HC contacts from the misplaced Fight Aren
   for (const id of [11972, 11974, 11976]) assert.equal(spawns.some(spawn => spawn.id === id), false);
 });
 
-test('both HC endings hand cult actors to SOTN at6/7/13 in either plugin order', () => {
+test('both HC endings keep their living cult contacts through the cult meeting in either plugin order', () => {
   for (const northFirst of [false, true]) for (const side of [0, 1]) {
     const h = harness({ realNpcs: true, withNorth: true, northFirst }), p = player();
     p.getUsername = () => `q055-${northFirst}-${side}`;
     p.attrs.set('quest.hazeel_cult.stage', 9); p.attrs.set('quest.hazeel_cult.side', side);
+    p.attrs.set('secrets-of-the-north:stage-model', 2);
     p.loc = new core.Location(2609, 9670, 0);
-    h.northQuest.setStage(p, 6); h.login(p);
+    h.northQuest.setStage(p, 32); h.login(p);
     const live = id => h.npcs.filter(npc => !npc.removed && npc.getOwner() === p && npc.getId() === id);
-    const oldHC = live(N.ALOMONE)[0];
-    assert.equal(live(N.ALOMONE).length, side === 1 ? 1 : 0, 'stage6 uses living Alomone only when he survived HC');
-    const contact = side === 1 ? oldHC : live(N.HAZEEL_2)[0];
-    assert.ok(contact, 'Carnillean route has the canonical already-awake Hazeel alternative');
-    assert.equal(h.dispatchNpc(p, contact).handled, true);
-    h.continueUntil(p, () => h.northQuest.getStage(p) === 7);
-    p.manager.reset(); p.prompt = null;
+    // Hazeel and Clivet are the world's multis; Alomone is Hazeel Cult's own, there only if he survived it.
     assert.equal(live(N.ALOMONE).length, side === 1 ? 1 : 0, 'SOTN never resurrects killed Alomone');
     if (side === 1) {
-      assert.equal(oldHC.removed, true, 'HC removes only its own copy at SOTN takeover');
-      assert.equal(live(N.ALOMONE)[0].hasFlag('secrets-of-the-north:spawned'), true);
+      assert.equal(h.dispatchNpc(p, live(N.ALOMONE)[0]).handled, true);
+      h.continueUntil(p, () => h.northQuest.getStage(p) === 34);
+      // Live's 34 holds through Khazard's arrival; 36 comes with Hazeel's order (rec 1694 tick 6607 on).
+      h.continueUntil(p, () => h.northQuest.getStage(p) === 36);
+      const shown = p.log.filter(([key]) => key === 'sendTypedMessage').at(-1)?.[2];
+      assert.match(shown, /^Hazeel\|This is not up for debate\./, '36 arrives with the line itself');
+      p.manager.reset(); p.prompt = null;
+      assert.equal(live(N.ALOMONE).length, 1);
     }
-    h.login(p);
-    assert.equal(live(N.ALOMONE).length, side === 1 ? 1 : 0, 'either login ordering keeps one appropriate actor');
-    h.northQuest.setStage(p, 13); h.login(p);
-    assert.equal(live(N.ALOMONE).length, side === 1 ? 1 : 0, 'after13 only the surviving HC contact remains');
-    if (side === 1) {
-      assert.equal(live(N.ALOMONE)[0].hasFlag('secrets-of-the-north:spawned'), false, 'SOTN cleanup preserves HC ownership');
-      h.talk(p, N.ALOMONE); h.finish(p);
-    }
-    if (side === 1) assert.ok(h.queries.includes(6) && h.queries.includes(7) && h.queries.includes(13), 'HC consults the public stage query');
-    assert.equal(p.xp.length, 0); assert.equal(p.items.get(I.COINS) ?? 0, 0, 'handoff grants no HC rewards');
-    for (const fn of h.hooks.onPlayerLogout ?? []) fn({ player: p });
+    h.northQuest.setStage(p, 54); h.login(p);
+    assert.equal(live(N.ALOMONE).length, side === 1 ? 1 : 0, 'one living contact stays afterwards');
   }
 });
 

@@ -17,8 +17,15 @@ Listed in the PR index only; no native playthrough recorded.
 
 ## Findings
 
-None recorded.
+- The live quest recording `RSProx 1694` contains the full stage-0-to-completion route and
+  confirms the stage varbit, dialogue, scene order and Hazelmere's post-rescue reward.
+- The OSRS Wiki says unused lamps can be collected from Hazelmere after completion and that
+  destroyed lamps can be reclaimed. The plugin now distinguishes unspent lamps from lamps
+  already rubbed for XP, so missing rewards can be recovered without repeating XP.
+- No new native playthrough was run for this change. The documented optional gap remains:
+  warped tortoises and ambient creatures in the other Poison Waste chambers are not populated;
+  the mandatory route, five ladders, gate and three quest terrorbirds are implemented.
 
 ## Runs
 
-No run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) other; PRs: [#1150](https://github.com/RSPSApp/tsps/pull/1150).
+No native run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) other; PRs: [#1150](https://github.com/RSPSApp/tsps/pull/1150).

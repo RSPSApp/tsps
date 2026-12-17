@@ -5,6 +5,8 @@ import { World } from "../../../World";
 
 export class NPCMovementCoordinator {
     private static readonly RETREAT_REPATH_COOLDOWN_TICKS = 1;
+    /** Chance per server tick that a wanderer picks a new destination. */
+    public static readonly WANDER_CHANCE = 1 / 8;
     private npc: NPC;
     private coordinateState: CoordinateState;
     private radius: number;
@@ -43,14 +45,18 @@ export class NPCMovementCoordinator {
                     return;
                 }
                 const queue = this.npc.getMovementQueue();
-                // A blocked step keeps its checkpoint forever; drop it so the NPC can roll a new wander.
-                if (queue.isStepBlocked()) {
+                const active = World.isLocationActive(this.npc.getLocation());
+                // A blocked wanderer stands still and keeps its destination until the next roll replaces
+                // it (docs/npc-spawns.md, "Wander route"). Ours: one nobody can see drops it, so it can
+                // go back to sleep.
+                if (!active && queue.isStepBlocked()) {
                     queue.reset();
                 }
-                // Ref: https://osrs-docs.com/docs/mechanics/random-walk/ - HD clients roll 10/1000 per
-                // client tick (30 per server tick), ~26% per server tick, and NPCs re-roll mid-walk.
+                // 1/8 per server tick, re-rolled mid-walk (docs/npc-spawns.md, "Wander rate"): in rev 242
+                // rsprox captures an idle wanderer starts a walk on 10-13% of ticks, consistent with 1/8
+                // less the rolls for a blocked tile or its own.
                 // Only in active regions, so NPCs nobody can see finish their walk and go back to sleep.
-                if (World.isLocationActive(this.npc.getLocation()) && Math.random() < 0.26) {
+                if (active && Math.random() < NPCMovementCoordinator.WANDER_CHANCE) {
                     this.wander();
                 }
                 break;
@@ -140,8 +146,10 @@ export class NPCMovementCoordinator {
         const dy = Math.round(Math.random() * this.radius * 2 - this.radius);
         const dest = spawn.clone().add(dx, dy);
         if (!dest.equals(this.npc.getLocation())) {
+            // The destination itself, not the tiles of a line to it: each step is aimed at it afresh
+            // (diagonal, then east/west, then north/south), so a wanderer slides along a wall.
             this.npc.getMovementQueue().reset();
-            this.npc.getMovementQueue().addSteps(dest);
+            this.npc.getMovementQueue().addCheckpoint(dest);
         }
     }
 

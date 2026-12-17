@@ -1,3 +1,5 @@
+import { setPaletteBrightness } from "../rs/util/ColorUtil";
+
 /**
  * The Settings "Screen brightness" slider: OSRS keeps it as device option 6, on the client (no
  * varp, and no cache script reads the old `option_brightness` varp 166 any more).
@@ -9,8 +11,8 @@
  */
 export const DEVICE_OPTION_SCREEN_BRIGHTNESS = 6;
 export const SCREEN_BRIGHTNESS_MAX = 100;
-/** Start the Settings slider at its midpoint (gamma 0.75). */
-export const DEFAULT_SCREEN_BRIGHTNESS = 50;
+/** The native client starts at gamma 0.8 (its preferences default), which this slider reads as 40. */
+export const DEFAULT_SCREEN_BRIGHTNESS = 40;
 
 const DARKEST_GAMMA = 1.0;
 const BRIGHTEST_GAMMA = 0.5;
@@ -41,5 +43,54 @@ export function saveScreenBrightness(value: number): void {
         if (typeof localStorage !== "undefined") localStorage.setItem(STORAGE_KEY, String(normalizeScreenBrightness(value)));
     } catch {
         // Private mode or blocked storage: the setting lasts for this session only.
+    }
+}
+
+/**
+ * Native updateBrightness rebuilds the palette and clears what was drawn from it. Item icons and
+ * interface models are drawn from the palette here as well, so it follows the setting and the
+ * renderer drops those once per change.
+ */
+export function applyPaletteBrightness(gamma: number, renderer?: { invalidatePaletteCaches(): void }): void {
+    if (setPaletteBrightness(gamma)) renderer?.invalidatePaletteCaches();
+}
+
+/**
+ * The minimap and the world map are drawn in the map workers, each with its own copy of the
+ * palette. Natively both are redrawn from the current palette (the world map cache is cleared on
+ * a brightness change), so the workers get the new brightness and what they drew is dropped.
+ * A slider drag sends many values; only the one it settles on is sent.
+ */
+export class WorkerPaletteSync {
+    private timer?: ReturnType<typeof setTimeout>;
+    private sent?: number;
+
+    constructor(
+        private readonly send: (gamma: number) => Promise<void>,
+        private readonly redraw: () => void,
+        private readonly delayMs = 250,
+    ) {}
+
+    request(gamma: number): void {
+        if (this.timer !== undefined) clearTimeout(this.timer);
+        this.timer = undefined;
+        if (gamma === this.sent) return;
+        this.timer = setTimeout(() => {
+            this.timer = undefined;
+            this.sent = gamma;
+            void this.send(gamma).then(() => {
+                if (this.sent === gamma) this.redraw();
+            }, () => {});
+        }, this.delayMs);
+    }
+
+    /** The brightness new workers start with, without redrawing anything. */
+    seed(gamma: number): void {
+        this.sent = gamma;
+    }
+
+    dispose(): void {
+        if (this.timer !== undefined) clearTimeout(this.timer);
+        this.timer = undefined;
     }
 }

@@ -51,7 +51,6 @@ import { Model } from "../../rs/model/Model";
 import { ModelData } from "../../rs/model/ModelData";
 import { Scene } from "../../rs/scene/Scene";
 import { getUiScale } from "../../ui/UiScale";
-import { ClickCrossOverlay } from "../../ui/devoverlay/ClickCrossOverlay";
 import { GroundItemOverlay } from "../../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../../ui/devoverlay/HealthBarOverlay";
 import { HitsplatOverlay } from "../../ui/devoverlay/HitsplatOverlay";
@@ -191,18 +190,34 @@ import { RENDER_CONSTANTS } from "./constants";
 
 export function _ecsUpdateNpcClient(host: WebGLOsrsRendererHost, map: WebGLMapSquare, clientTicksElapsed: number): void {
 
-        const ids: number[] = map.npcEntityIds || ([] as any);
-        if (ids.length === 0 || clientTicksElapsed <= 0) return;
+        if (clientTicksElapsed <= 0) return;
         const ecs = host.osrsClient.npcEcs;
         const pe = host.osrsClient.playerEcs;
+        const batch = map.npcEntityIds;
+        const batchCount = batch?.length ?? 0;
+        let unbatched: number[] | undefined;
+        // The dynamic draw path can display live NPCs before a map's worker-built
+        // batch catches up. Advance their facing and pose during that gap.
+        for (const id of ecs.queryByMap(map.mapX, map.mapY)) {
+            if (!ecs.isLinked(id) || ecs.getWorldViewId(id) >= 0 || batch?.includes(id)) continue;
+            // A neighbouring square can still own the old batch during a crossing.
+            const hasVisibleBatch = host.mapManager.visibleMaps.some(other =>
+                other !== map && other.npcEntityIds?.includes(id) && host.shouldRenderNpcOwnershipFromMap(other, id),
+            );
+            if (!hasVisibleBatch) (unbatched ??= []).push(id);
+        }
+        const npcCount = batchCount + (unbatched?.length ?? 0);
+        if (npcCount === 0) return;
+
         // The client cycle each step of this batch stands for, so a sequence that arrived partway
         // through it only steps from its own start (NpcEcs.hasSeqStartedBy).
         const batchEndCycle = getClientCycle() | 0;
 
         for (let t = 0; t < clientTicksElapsed; t++) {
             const stepCycle = batchEndCycle - (clientTicksElapsed - 1 - t);
-            for (let j = 0; j < ids.length; j++) {
-                const id = ids[j] | 0;
+            for (let j = 0; j < npcCount; j++) {
+                const batchIndex = j < batchCount ? j : -1;
+                const id = (batchIndex >= 0 ? batch![batchIndex] : unbatched![j - batchCount]) | 0;
                 if (!ecs.isActive(id) || !ecs.isLinked(id)) continue;
                 if (!host.shouldRenderNpcOwnershipFromMap(map, id)) continue;
 
@@ -269,25 +284,25 @@ export function _ecsUpdateNpcClient(host: WebGLOsrsRendererHost, map: WebGLMapSq
 
                 const seqId = ecs.getSeqId(id) | 0;
                 const seqDelay = ecs.getSeqDelay?.(id) | 0;
-                const extraAnimMap = map.npcExtraAnims?.[j];
-                const extraLenMap = map.npcExtraFrameLengths?.[j];
+                const extraAnimMap = map.npcExtraAnims?.[batchIndex];
+                const extraLenMap = map.npcExtraFrameLengths?.[batchIndex];
                 const { movementSeqId, idleSeqId, walkSeqId } = host.resolveNpcMovementSequenceIds(
                     ecs,
                     id,
                 );
                 const movementAnim =
                     (movementSeqId | 0) === (idleSeqId | 0)
-                        ? (map.npcIdleFrames[j] as AnimationFrames | undefined)
+                        ? (map.npcIdleFrames[batchIndex] as AnimationFrames | undefined)
                         : (movementSeqId | 0) === (walkSeqId | 0)
-                            ? (((map.npcWalkFrames[j] ?? map.npcIdleFrames[j]) as AnimationFrames) ??
+                            ? (((map.npcWalkFrames[batchIndex] ?? map.npcIdleFrames[batchIndex]) as AnimationFrames) ??
                                 undefined)
                             : undefined;
                 let movementLengths =
                     (movementSeqId | 0) === (idleSeqId | 0)
-                        ? (map.npcIdleFrameLengths[j] as number[] | undefined)
+                        ? (map.npcIdleFrameLengths[batchIndex] as number[] | undefined)
                         : (movementSeqId | 0) === (walkSeqId | 0)
-                            ? (((map.npcWalkFrameLengths[j] ??
-                                map.npcIdleFrameLengths[j]) as number[]) ?? undefined)
+                            ? (((map.npcWalkFrameLengths[batchIndex] ??
+                                map.npcIdleFrameLengths[batchIndex]) as number[]) ?? undefined)
                             : undefined;
                 const currentMovementSeqId = ecs.getMovementSeqId?.(id) | 0;
 

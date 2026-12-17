@@ -116,23 +116,6 @@ class FriendsChatManager {
         const owner = accountName(player.getUsername());
         return owner && !this.systemProfiles.has(owner.key) ? this.channels.get(owner.key) : undefined;
     }
-    static recruitBot(owner, bot) {
-        if (!bot.isPlayerBot() || owner.isPlayerBot())
-            return false;
-        if (!owner.getRelations().getFriendsChatChannelName()) {
-            this.gameMessage(owner, "Set up a chat-channel first to recruit bots.");
-            return false;
-        }
-        if (!this.join(owner, owner.getUsername(), true))
-            return false;
-        const relations = owner.getRelations();
-        relations.addFriend(bot.getLongUsername());
-        relations.setFriendRank(bot.getLongUsername(), Math.max(FriendsChatRank.Recruit, relations.getFriendsChatEntryRank(), relations.getFriendRank(bot.getLongUsername())));
-        this.persist(owner);
-        this.refreshOwnedChannel(owner);
-        this.sendSnapshot(owner);
-        return this.join(bot, owner.getUsername(), true);
-    }
     static channels = new Map();
     static membershipByPlayer = new Map();
     static temporaryBans = new Map();
@@ -267,7 +250,9 @@ class FriendsChatManager {
      * still apply; whether the sender may message them (friends list) is the caller's check.
      */
     static deliverPrivateMessage(sender, recipient, rawText) {
-        const text = this.cleanMessage(rawText, 160);
+        // The OSRS client sentence-cases private and friends chat messages as it decodes them
+        // (clan and group messages are shown as typed).
+        const text = Misc.sentenceCase(this.cleanMessage(rawText, 160));
         if (!text || !recipient?.getRelations?.().canReceivePrivateMessageFrom(sender))
             return false;
         recipient.getSession().sendClientPacket(encodeChatMessage("private_in", text, sender.getDisplayName(), "", sender.getIndex(), 3));
@@ -288,9 +273,10 @@ class FriendsChatManager {
             this.notification(player, "You are not currently in a chat-channel.");
             return;
         }
-        const text = this.cleanMessage(rawText, 160);
-        if (!text || !this.allowChat(player, text))
+        const typed = this.cleanMessage(rawText, 160);
+        if (!typed || !this.allowChat(player, typed))
             return;
+        const text = Misc.sentenceCase(typed);
         const rank = this.memberRank(channel.profile, player);
         if (rank !== FriendsChatRank.JagexModerator && rank < channel.profile.talkRank) {
             this.notification(player, "You are not a high enough rank to talk in this chat-channel.");

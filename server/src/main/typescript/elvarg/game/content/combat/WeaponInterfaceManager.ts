@@ -32,7 +32,10 @@ export class WeaponInterfaceManager {
         const fightType = Object.values(player.getWeapon()?.getFightType?.() ?? {})
             .find((type): type is FightType => type instanceof FightType && type.getChildId() === slot);
         if (!fightType) return false;
-        Autocasting.clearForStyle(player);
+        // Only the staff that is autocasting stops autocasting: a style picked with another weapon in hand
+        // leaves the spell alone (Wiki, Autocast: the setting survives every weapon that isn't a staff that
+        // can't cast it).
+        if (Autocasting.isActive(player)) Autocasting.clearForStyle(player);
         player.setFightType(fightType);
         WeaponInterfaceManager.rememberStyle(player, fightType);
         player.getPacketSender().sendConfig(fightType.getParentId(), fightType.getChildId());
@@ -83,14 +86,24 @@ export class WeaponInterfaceManager {
             (type): type is FightType => type instanceof FightType
         );
 
+        // A staff that is autocasting casts with the autocast's own style, Focus for the shield button and
+        // Pound otherwise, not the category's melee style: that style is what pays Defence XP, so an
+        // equipment change must not turn defensive casting into normal casting.
+        const autocasting = Autocasting.isActive(player);
         const rememberedSlot = player.getAttribute(COMBAT_STYLE_BY_CATEGORY_ATTRIBUTE)?.[weapon.getCategory()];
         const currentFightType = FightType.resolve(player.getFightType());
-        const fightType = availableFightTypes.find(type => type.getChildId() === rememberedSlot)
+        const meleeFightType = availableFightTypes.find(type => type.getChildId() === rememberedSlot)
             ?? availableFightTypes.find(type => rememberedSlot === undefined && type === currentFightType)
             ?? availableFightTypes.reduce((first, type) => type.getChildId() < first.getChildId() ? type : first);
+        const fightType = autocasting ? Autocasting.castingFightType(player) : meleeFightType;
         player.setFightType(fightType);
-        WeaponInterfaceManager.rememberStyle(player, fightType);
-        player.getPacketSender().sendConfig(fightType.getParentId(), fightType.getChildId());
+        // The selector's own style is not the category's: the category keeps the pre-autocast slot.
+        if (!autocasting) WeaponInterfaceManager.rememberStyle(player, fightType);
+        // While the wielder autocasts, com_mode is 4 (Autocasting's COM_MODE_VARP) and refreshIndicators sends
+        // it; the category's melee style here would tell the client the staff is on Pound first.
+        if (!autocasting) {
+            player.getPacketSender().sendConfig(fightType.getParentId(), fightType.getChildId());
+        }
         // Covers unequip, bank equipment deposits, login and depleted thrown weapons.
         Autocasting.refreshIndicators(player);
     }

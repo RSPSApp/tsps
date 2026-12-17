@@ -443,8 +443,11 @@ test("login sends what is set; ::clog obtains, counts and resets", () => {
   assert.equal(Progress.obtained(player, ZULRAH_SCALES), 5);
   run("clog count Zulrah 12");
   assert.equal(Progress.categoryCount(player, named(0, "Zulrah")), 12);
+  player.log.length = 0;
   run("clog reset");
   assert.equal(Progress.obtained(player, ZULRAH_SCALES), 0);
+  assert.ok(player.log.includes("varbit 12021=0"), "the reset resends the Motherlode page flag");
+  assert.ok(player.log.includes("varbit 11997=0"), "and the Easy Treasure Trails page flag");
   run("clog bronze bar");
   assert.equal(player.log.at(-1), '"bronze bar" is not in the collection log.');
 });
@@ -549,6 +552,27 @@ test("an optional category only records that category's items, and unscoped even
   assert.equal(Progress.obtained(player, ZULRAH_SCALES), 0, "unknown category");
   emit("collection-log:obtain", { player, itemId: ZULRAH_SCALES, amount: 2 });
   assert.equal(Progress.obtained(player, ZULRAH_SCALES), 2, "unscoped existing callers unchanged");
+});
+
+test("alias ids are canonicalized by the obtain, obtained and is-item events", () => {
+  const player = createPlayer();
+  const obtain = { player, itemId: 764, amount: 1, category: "Motherlode Mine", added: undefined };
+  emit("collection-log:obtain", obtain);
+  assert.equal(obtain.added, true);
+  assert.equal(Progress.obtained(player, 12019), 1);
+
+  const wrongCategory = { player, itemId: 766, amount: 1, category: "Zulrah", added: undefined };
+  emit("collection-log:obtain", wrongCategory);
+  assert.equal(wrongCategory.added, undefined, "the alias is scoped by its canonical slot's categories");
+  assert.equal(Progress.obtained(player, 12020), 0);
+
+  const obtained = { player, itemId: 764 };
+  emit("collection-log:obtained", obtained);
+  assert.equal(obtained.count, 1, "an alias query reads the canonical slot");
+
+  const isItem = { itemId: 766 };
+  emit("collection-log:is-item", isItem);
+  assert.equal(isItem.logged, true);
 });
 
 test("reward-shop purchases log quantities, but unrelated shops and resold stock do not", () => {

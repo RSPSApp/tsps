@@ -276,6 +276,151 @@ test('Elysian is evaluated at impact and still cuts the landing hit', withMaxHit
   assert.equal(hit.getTotalDamage(), 15, 'the 70% Elysian proc cuts 25% when the hit lands');
 }));
 
+/** A player-against-player hit whose roll is `roll`, on a target praying Protect from Melee with `hitpoints` left. */
+function prayedPvpHit(roll, hitpoints, { shield = -1 } = {}) {
+  const target = player({ hitpoints, shield });
+  target.getPrayerActive()[PrayerHandler.PROTECT_FROM_MELEE] = true;
+  const attacker = Object.assign(player(), { getFightType: () => ({ getBonusType: () => 0 }) });
+  return new PendingHit(attacker, target, method, {
+    damage: roll, rollAccuracy: false, experience: false, handleAfterHitEffects: false,
+  });
+}
+
+test('a protection prayer between players takes 40% of the roll, not of the roll capped to the health left', () => {
+  // Wiki (Protection prayers): "Protection Prayers only provide a 40% damage reduction in PVP."
+  for (const [roll, hitpoints, capped, dealt] of [
+    [20, 1, 1, 1],   // floor(20 * 0.6) = 12, capped to the 1 health left: the hit kills
+    [20, 2, 2, 2],
+    [20, 10, 10, 10],
+    [20, 15, 15, 12],
+    [5, 10, 5, 3],   // nothing was capped: 40% off the roll, rounded down
+    [1, 1, 1, 0],    // a roll of 1 is still rounded down to nothing
+  ]) {
+    const hit = prayedPvpHit(roll, hitpoints);
+    assert.equal(hit.getTotalDamage(), capped, `a ${roll} is capped to ${hitpoints} health when rolled`);
+    CombatFactory.applyProtectionPrayer(hit);
+    assert.equal(hit.getTotalDamage(), dealt, `a ${roll} through the prayer on ${hitpoints} health deals ${dealt}`);
+    CombatFactory.applyProtectionPrayer(hit);
+    assert.equal(hit.getTotalDamage(), dealt, 'the prayer is applied once');
+  }
+});
+
+test('a praying player on 1 health dies to another player\'s hit through the hit queue', t => {
+  const { p } = impactFixture(t);
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const { Location } = require('../dist/game/model/Location');
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true,
+    send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const attacker = new Player(new PlayerSession(channel), new Location(3223, 3218));
+  attacker.setIndex(nextImpactIndex++); attacker.setUsername('prayerkiller'); attacker.setRegistered(true);
+  attacker.setNeedsPlacement(false);
+  t.after(() => attacker.setRegistered(false));
+  p.setHitpoints(1);
+  p.getPrayerActive()[PrayerHandler.PROTECT_FROM_MELEE] = true;
+  t.after(() => { p.getPrayerActive()[PrayerHandler.PROTECT_FROM_MELEE] = false; });
+
+  const hit = new PendingHit(attacker, p, method, {
+    damage: 20, rollAccuracy: false, experience: false, handleAfterHitEffects: false,
+  });
+  CombatFactory.addPendingHit(hit);
+  assert.equal(hit.getTotalDamage(), 1, 'the prayer leaves the hit its 1 health');
+  p.getCombat().getHitQueue().process(require('../dist/game/World').World.getProcessCycle() + 1);
+  assert.equal(p.getHitpoints(), 0, 'the hit kills');
+});
+
+test('the splats of one hit share the health the prayer leaves', () => {
+  // Two rolls of 10 on 10 health: unprotected the first takes all 10. Through the prayer each is a 6,
+  // and the second is capped to the 4 the first leaves.
+  const target = player({ hitpoints: 10 });
+  target.getPrayerActive()[PrayerHandler.PROTECT_FROM_MELEE] = true;
+  const splats = [new HitDamage(10, HitMask.RED), new HitDamage(10, HitMask.RED)];
+  let left = 10;
+  for (const splat of splats) { splat.capTo(left); left -= splat.getDamage(); }
+  assert.deepEqual(splats.map(splat => splat.getDamage()), [10, 0]);
+  const hit = {
+    getHits: () => splats, getAttacker: () => player(), getTarget: () => target,
+    getCombatType: () => CombatType.MELEE,
+  };
+  CombatFactory.applyProtectionPrayer(hit);
+  assert.deepEqual(splats.map(splat => splat.getDamage()), [6, 4]);
+  assert.equal(splats[1].getHitmask(), HitMask.RED, 'the second splat is a hit again');
+});
+
+test('a two-splat hit rolled on a praying player shares the health left', () => {
+  const target = player({ hitpoints: 10 });
+  target.getPrayerActive()[PrayerHandler.PROTECT_FROM_MELEE] = true;
+  const attacker = Object.assign(player(), { isSpecialActivated: () => false, getAttribute: () => undefined });
+  const original = CombatFactory.getHitDamage;
+  CombatFactory.getHitDamage = () => new HitDamage(10, HitMask.RED);
+  try {
+    const hit = new PendingHit(attacker, target, method, {
+      hitAmount: 2, rollAccuracy: false, experience: false, handleAfterHitEffects: false,
+    });
+    assert.deepEqual(hit.getHits().map(splat => splat.getDamage()), [10, 0]);
+    CombatFactory.applyProtectionPrayer(hit);
+    assert.deepEqual(hit.getHits().map(splat => splat.getDamage()), [6, 4]);
+    assert.equal(hit.getTotalDamage(), 10);
+  } finally {
+    CombatFactory.getHitDamage = original;
+  }
+});
+
+test('a protection prayer still blocks an NPC\'s capped hit outright', () => withMaxHit(20, () => {
+  const target = player({ hitpoints: 1 });
+  target.getPrayerActive()[PrayerHandler.PROTECT_FROM_MELEE] = true;
+  const hit = new PendingHit(npc(), target, method, { damage: 20, rollAccuracy: false, experience: false });
+  CombatFactory.applyHitTimeDefences(hit);
+  assert.equal(hit.getTotalDamage(), 0);
+}));
+
+test('the Elysian spirit shield cuts the roll, so a hit capped to 1 health still lands', () => withMaxHit(20, () => {
+  const originalRandom = Math.random;
+  Math.random = () => 0.5;
+  try {
+    const lone = new PendingHit(npc(), player({ hitpoints: 1, shield: ItemIdentifiers.ELYSIAN_SPIRIT_SHIELD }), method,
+      { damage: 20, rollAccuracy: false, experience: false });
+    CombatFactory.applyHitTimeDefences(lone);
+    assert.equal(lone.getTotalDamage(), 1, 'floor(20 * 0.75) = 15, capped to 1');
+
+    // Prayer, then the shield, each rounding down: 20 -> 12 -> 9, capped to the 10 health at the roll.
+    const both = prayedPvpHit(20, 10, { shield: ItemIdentifiers.ELYSIAN_SPIRIT_SHIELD });
+    CombatFactory.applyHitTimeDefences(both);
+    assert.equal(both.getTotalDamage(), 9);
+  } finally {
+    Math.random = originalRandom;
+  }
+}));
+
+test('a capped splat keeps its roll only until something else sets its damage', () => {
+  const cut = new HitDamage(20, HitMask.RED);
+  cut.capTo(5);
+  cut.multiplyDamage(0.5);
+  assert.equal(cut.getDamage(), 5, 'half of the 20 rolled, capped to 5 again');
+  cut.multiplyDamage(0.5);
+  assert.equal(cut.getDamage(), 5, 'the roll is scaled each time: 20 -> 10 -> 5');
+  cut.multiplyDamage(0.5);
+  assert.equal(cut.getDamage(), 2, 'below the cap the splat is an ordinary one');
+  cut.multiplyDamage(4);
+  assert.equal(cut.getDamage(), 8, 'and nothing holds it to the old cap');
+
+  const replaced = new HitDamage(20, HitMask.RED);
+  replaced.capTo(5);
+  replaced.setDamage(4);
+  replaced.multiplyDamage(0.5);
+  assert.equal(replaced.getDamage(), 2, 'a set damage forgets the roll');
+
+  const raised = new HitDamage(20, HitMask.RED);
+  raised.capTo(5);
+  raised.multiplyDamage(2);
+  assert.equal(raised.getDamage(), 5, 'a capped splat cannot be scaled past its cap');
+
+  const unlimited = new HitDamage(20, HitMask.RED);
+  unlimited.capTo(Infinity);
+  unlimited.capTo(NaN);
+  assert.equal(unlimited.getDamage(), 20, 'a limit that is no number caps nothing');
+});
+
 test('dying clears the actor cache; a later roll starts from fresh effective levels', () => {
   const cache = AccuracyFormulasDpsCalc.rollCache;
   const entity = {};
@@ -444,3 +589,18 @@ test('both player and NPC death clear their roll cache before the death task run
     TaskManager.submit = originalSubmit;
   }
 });
+
+
+test('Dampen weakness preserves lethal capped rolls before Elysian reduction', () => withMaxHit(30, () => {
+  const originalRandom = Math.random;
+  Math.random = () => 0.5;
+  try {
+    for (const hp of [1, 2, 3, 10]) {
+      const target = player({ hitpoints: hp, shield: ItemIdentifiers.ELYSIAN_SPIRIT_SHIELD });
+      target.getPrayerActive()[PrayerHandler.DAMPEN_MAGIC] = true;
+      const hit = new PendingHit(npc(), target, method, { damage: 30, rollAccuracy: false, experience: false });
+      CombatFactory.applyHitTimeDefences(hit);
+      assert.equal(hit.getTotalDamage(), hp, `lethal roll stays lethal at ${hp} HP`);
+    }
+  } finally { Math.random = originalRandom; }
+}));

@@ -7,6 +7,9 @@ const { Wilderness } = require("../dist/game/content/wilderness/Wilderness");
 const { Location } = require("../dist/game/model/Location");
 
 const plugin = require("../plugins/achievements/diaries/FremennikDiary.AchievementDiaries");
+const DiaryProgress = require("../plugins/achievements/diaries/Progress.AchievementDiaries");
+
+DiaryProgress({ core: {}, persistAttribute() {}, onPlayerLogin() {}, emitCustomEvent() {} });
 
 const handlers = new Map();
 const zones = [];
@@ -81,6 +84,8 @@ function player(x = 2600, y = 3700, z = 0, smithing = 99) {
     isDyingReturn: () => false,
     getPrivateArea: () => null,
     getSkillManager: () => ({ getMaxLevel: () => smithing }),
+    messages: [],
+    sendMessage: (message) => p.messages.push(message),
     teleport: (nx, ny, nz = 0) => { p.location = loc(nx, ny, nz); },
   };
   return p;
@@ -116,10 +121,17 @@ test("easy producers credit their own task only after success", () => {
   assert.equal(fired("browse-the-stonemasons-shop"), 1);
 
   const grass = player(2500, 3730);
-  for (let i = 0; i < 4; i++) fire("ground-items:taken", { player: grass, itemId: Item.SNAPE_GRASS, amount: 1, groundItem: { getPosition: () => loc(2500, 3730) } });
+  // rsprox 1710: each of the first four pickups prints the stage line, the fifth completes.
+  const stageMessage = (stage) => `<col=0040ff>Achievement Diary Stage Task - Current stage: ${stage}.</col>`;
+  for (let i = 0; i < 4; i++) {
+    fire("ground-items:taken", { player: grass, itemId: Item.SNAPE_GRASS, amount: 1, groundItem: { getPosition: () => loc(2500, 3730) } });
+    assert.deepEqual(grass.messages, Array.from({ length: i + 1 }, (_, index) => stageMessage(index + 1)), `pickup ${i + 1} shows its stage`);
+  }
   assert.equal(fired("collect-5-snape-grass-on-waterbirth-island"), 0);
   fire("ground-items:taken", { player: grass, itemId: Item.SNAPE_GRASS, amount: 1, groundItem: { getPosition: () => loc(2501, 3731) } });
   assert.equal(fired("collect-5-snape-grass-on-waterbirth-island"), 1);
+  assert.deepEqual(grass.messages.filter((message) => message.includes("Achievement Diary Stage Task")),
+    [1, 2, 3, 4].map(stageMessage), "the fifth pickup completes the task without another stage line");
 
   fire("thieving:success", { player: started(player(2890, 10210), "giant_dwarf"), method: "stall", stall: "Crafting stall", location: loc(2890, 10210) });
   assert.equal(fired("steal-from-the-keldagrim-crafting-or-baker-s-sta"), 1);
@@ -137,12 +149,15 @@ test("easy producers credit their own task only after success", () => {
 test("the Rellekka tiara needs mine, bar and furnace in order, and resets on another task", () => {
   reset();
   const p = granted(player(2616, 3666), "fremennik_trials");
+  const stageMessage = (stage) => `<col=0040ff>Achievement Diary Stage Task - Current stage: ${stage}.</col>`;
   p.teleport(2660, 3700);
   fire("mining:success", { player: p, itemId: Item.SILVER_ORE });
   assert.equal(p.getAttribute("fremennik-diary:tiara-stage"), 1);
+  assert.deepEqual(p.messages, [stageMessage(1)], "rsprox 102: mining silver is stage 1");
   p.teleport(2616, 3666);
   fire("smelting:success", { player: p, itemId: Item.SILVER_BAR });
   assert.equal(p.getAttribute("fremennik-diary:tiara-stage"), 2);
+  assert.deepEqual(p.messages, [stageMessage(1), stageMessage(2)], "rsprox 102: smelting the bar is stage 2");
   fire("crafting:made", { player: p, itemId: Item.TIARA });
   assert.equal(fired("craft-a-tiara-from-scratch-in-rellekka"), 1);
   assert.equal(p.getAttribute("fremennik-diary:tiara-stage"), 0);
@@ -263,6 +278,10 @@ test("hard producers, including quest gates and the 56-astral guard", () => {
   started(jatizso, "the_fremennik_isles");
   for (let i = 0; i < 4; i++) fire("mining:success", { player: jatizso, itemId: Item.ADAMANTITE_ORE });
   assert.equal(fired("mine-5-adamantite-ores-on-jatizso"), 0);
+  // rsprox 1851: the first four ores print stages 1 to 4, the fifth completes.
+  assert.deepEqual(jatizso.messages, [1, 2, 3, 4].map(
+    (stage) => `<col=0040ff>Achievement Diary Stage Task - Current stage: ${stage}.</col>`,
+  ));
   fire("mining:success", { player: jatizso, itemId: Item.ADAMANTITE_ORE });
   assert.equal(fired("mine-5-adamantite-ores-on-jatizso"), 1);
   fire("mining:success", { player: player(2400, 10200), itemId: Item.ADAMANTITE_ORE });
@@ -297,10 +316,12 @@ test("hard producers, including quest gates and the 56-astral guard", () => {
 
 test("elite sets: Dagannoth Kings reset, GWD generals and the spiritual mage", () => {
   reset();
+  const stageMessage = (stage) => `<col=0040ff>Achievement Diary Stage Task - Current stage: ${stage}.</col>`;
   const kingKiller = player();
   fire("npc:death", { killer: kingKiller, npc: npc(2265, "Dagannoth Supreme") });
   fire("npc:death", { killer: kingKiller, npc: npc(2266, "Dagannoth Prime") });
   assert.equal(fired("kill-each-of-the-dagannoth-kings"), 0);
+  assert.deepEqual(kingKiller.messages, [stageMessage(1), stageMessage(2)], "rsprox 86: each distinct king advances the stage");
   fire("npc:death", { killer: kingKiller, npc: npc(2267, "Dagannoth Rex") });
   assert.equal(fired("kill-each-of-the-dagannoth-kings"), 1);
 
@@ -316,6 +337,8 @@ test("elite sets: Dagannoth Kings reset, GWD generals and the spiritual mage", (
     fire("godwars:kill", { player: generalKiller, faction, npcId: id });
   }
   assert.equal(fired("kill-the-generals-of-armadyl-bandos-saradomin-an"), 1);
+  assert.deepEqual(generalKiller.messages.filter((message) => message.includes("Achievement Diary Stage Task")), [],
+    "Wiki: the God Wars generals task gives no stage update message");
   fire("godwars:kill", { player: generalKiller, faction: "bandos", npcId: 2216 });
   assert.equal(fired("kill-the-generals-of-armadyl-bandos-saradomin-an"), 1);
 

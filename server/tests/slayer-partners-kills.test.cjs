@@ -146,6 +146,41 @@ test("a kill counts for both partners; only the killer gets the XP and the own-k
   assert.equal(slayerXp(b), xpB, "Slayer XP is the killer's alone (Wiki)");
 });
 
+test("a saved phase-2 task preserves each player's personal progress on the first shared kill", () => {
+  const a = player("pkolder1");
+  const b = player("pkolder2");
+  pair(a, b);
+  sharedTask(a, b, 10);
+  for (const p of [a, b]) {
+    p.setAttribute(Tasks.OWN_KILLS_ATTRIBUTE, null);
+    State.update(p, { slayer_modifier_id: Data.MODIFIER.QUANTITY, slayer_modifier_value: 2 },
+      { slayer_count: 7 });
+  }
+  kill(a);
+  assert.equal(Tasks.ownKills(a), 6);
+  assert.equal(Tasks.ownKills(b), 5);
+  kill(a, 6);
+  assert.equal(points(a), 15);
+  assert.equal(points(b), 6);
+});
+
+test("early credit and extra decrements count once for the killer and once per NPC for the partner", () => {
+  const a = player("pkearly1");
+  const b = player("pkearly2");
+  pair(a, b);
+  sharedTask(a, b, 10);
+  const npc = elf(a);
+  PM.createApi("pkearly").onCustomEvent("slayer:kill-credit", (event) => {
+    if (event.npc === npc) event.extra = 2;
+  });
+  PM.emitCustomEvent("slayer:credit-kill", { player: a, npc });
+  Tasks.npcKilled({ killer: a, npc });
+  assert.equal(count(a), 7);
+  assert.equal(Tasks.ownKills(a), 3);
+  assert.equal(count(b), 9);
+  assert.equal(Tasks.ownKills(b), 0);
+});
+
 test("30 tiles shares, 31 doesn't and tells the killer; another plane is too far too", () => {
   const a = player("pkfar1");
   const b = player("pkfar2", 3230, 3170);
@@ -263,7 +298,9 @@ test("under a fifth killed themself: no points, no streak, no completed task; th
   // B: 1 of 10 is 10%: nothing.
   assert.equal(points(b), 0);
   assert.equal(streak(b), 20, "the streak stays");
-  assert.ok(b.messages.includes(Tasks.NOT_ENOUGH_SHARE));
+  assert.ok(!b.messages.includes(Tasks.NOT_ENOUGH_SHARE));
+  core.TaskManager.process();
+  assert.equal(b.messages.at(-1), Tasks.NOT_ENOUGH_SHARE);
   assert.ok(!completed.includes(b));
   // A: 9 of 10 of 15 is 13.5, rounded up to 14.
   assert.equal(points(a), 14);

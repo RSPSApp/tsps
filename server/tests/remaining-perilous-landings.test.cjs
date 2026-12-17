@@ -32,7 +32,7 @@ function harness() {
     persistAttribute() {}, onCustomEvent(k, fn) { (events[k] ??= []).push(fn); },
     emitCustomEvent(k, e) { for (const fn of events[k] ?? []) fn(e); },
     onObjectInteraction(fn) { if (typeof fn === 'function') (hooks.object ??= []).push(fn); },
-    spawnNpc(def) { let loc = new core.Location(def.x, def.y, def.z); const npc = { ...def, getLocation: () => loc, moveTo: to => { loc = to; }, remove: () => {}, isRegistered: () => true, isNpc: () => true, getAsNpc: () => npc, getIndex: () => next++, setOwner() {}, setMobileInteraction() {}, setPositionToFace() {}, getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; } }) }; npcs.push(npc); return npc; },
+    spawnNpc(def) { let loc = new core.Location(def.x, def.y, def.z); const npc = { ...def, getLocation: () => loc, moveTo: to => { loc = to; }, remove: () => {}, isRegistered: () => true, isNpc: () => true, getAsNpc: () => npc, getIndex: () => next++, setOwner() {}, setMobileInteraction() {}, setPositionToFace() {}, getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; }, addCheckpoint() {} }) }; npcs.push(npc); return npc; },
     removeNpc(npc) { npc.removed = true; removed.push(npc); },
   }, { get: (t, k) => t[k] ?? ((...args) => (hooks[k] ??= []).push(args.find(x => typeof x === 'function'))) });
   require('../plugins/quests/quests/PerilousMoons.Quest')(api);
@@ -51,9 +51,17 @@ function player() {
   p.manager = new DialogueManager(p);
   return p;
 }
+/** Runs the queued scene ticks (the fade, the move a tick or more later, the fade back). */
+function settle(h) {
+  for (let guard = 0; guard < 200 && h.tasks.length; guard++) {
+    const task = h.tasks.shift();
+    if (task.isRunning?.() !== false) task.execute();
+  }
+}
 function gate(h, p, id, x, y, z = 0) {
   const event = { player: p, objectId: id, location: new core.Location(x, y, z), clickType: 1, definition: { getInteractions: () => ['Pass-through'] } };
   for (const fn of h.hooks.object ?? []) fn(event);
+  settle(h);
   return event;
 }
 const pos = p => [p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()];

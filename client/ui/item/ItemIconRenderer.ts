@@ -14,7 +14,7 @@ import type { Model } from "../../rs/model/Model";
 import type { ModelLoader } from "../../rs/model/ModelLoader";
 import { SpritePixels } from "../../rs/sprite/SpritePixels";
 import type { TextureLoader } from "../../rs/texture/TextureLoader";
-import { HSL_RGB_MAP } from "../../rs/util/ColorUtil";
+import { HSL_RGB_MAP, getPaletteBrightness, getPaletteRevision } from "../../rs/util/ColorUtil";
 import { FONT_PLAIN_11 } from "../fonts";
 
 type FaceVisibilityPredicate = (model: Model, faceIndex: number) => boolean;
@@ -253,10 +253,11 @@ export class ItemIconRenderer {
         const standardSize = sw === ItemIconRenderer.OSRS_SPRITE_W && sh === ItemIconRenderer.OSRS_SPRITE_H;
         // Widgets and the plugin createSprite API share this boundary. The
         // private model loader also holds same-id models across content swaps.
-        const contentKey = `${CustomItemRegistry.revision}:${CustomModelRegistry.revision}:${getDefinitionArchiveKey()}`;
+        const contentKey = `${CustomItemRegistry.revision}:${CustomModelRegistry.revision}:${getDefinitionArchiveKey()}:${getPaletteRevision()}`;
         if (contentKey !== this.contentKey) {
             this.itemSpriteCache.clear();
             this.objModel.clearCache();
+            this.texCache.clear();
             this.contentKey = contentKey;
         }
         const key = this.getItemSpriteKey(itemId, quantity, outline, shadow, quantityMode);
@@ -368,7 +369,8 @@ export class ItemIconRenderer {
         if (cached) return cached;
         const size = 128;
         try {
-            const pixels = this.textureLoader.getPixelsArgb(id, size, true, 1.0);
+            // Native textures carry the same gamma as the palette.
+            const pixels = this.textureLoader.getPixelsArgb(id, size, true, getPaletteBrightness());
             const res = { size, pixels } as const;
             this.texCache.set(id, res);
             return res;

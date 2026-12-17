@@ -24,6 +24,7 @@ let worldProfile = null;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   Grid.sync = () => {}; // sends the grid to the client
+  Grid.beginTutorial = () => {}; // gridmaster-play covers the complete tutorial with real inventories
   const api = {
     core: { CacheDefinitions, Item, Location, Skill },
     getSkillManager: () => SkillManager,
@@ -31,6 +32,7 @@ before(async () => {
     setWorldProfile: (profile) => { worldProfile = profile; },
     onPlayerLogin: (handler) => { hooks.login = handler; },
     onCanGainExperience: (handler) => { hooks.xp = handler; },
+    registerRunEnergyDrainModifier: (handler) => { hooks.drain = handler; },
     onCustomEvent: (name, handler) => { hooks[name] = handler; },
     emitCustomEvent: (name, payload) => hooks.events.push({ name, payload }),
   };
@@ -48,6 +50,7 @@ function makePlayer(profile = "gridmaster") {
       setMaxLevels: (skill, level) => levels.set(skill, { ...levels.get(skill), level }),
       setCurrentLevels() {},
     }),
+    isPlayer: () => true,
     getProfile: () => profile,
     getAttribute: () => undefined,
     getInventory: () => ({ add: (item) => items.push([item.getId(), item.getAmount()]) }),
@@ -61,7 +64,7 @@ test("the world runs on the Grid Master profile", () => {
   assert.equal(worldProfile, "gridmaster");
 });
 
-test("a new character starts in Lumbridge with the kit, the quests and Ironman", () => {
+test("a new character starts in Lumbridge with the quests and Ironman; the tutorial owns the kit", () => {
   hooks.events.length = 0;
   const player = makePlayer();
   hooks.login({ player, isNewAccount: true });
@@ -69,8 +72,7 @@ test("a new character starts in Lumbridge with the kit, the quests and Ironman",
   assert.deepEqual([player.location.getX(), player.location.getY()], [3221, 3219]);
   assert.deepEqual([...player.levels].map(([skill, now]) => [skill.getName(), now.level, now.experience]), [["Herblore", 3, 174]]);
   assert.deepEqual(player.messages, ["We've Auto-completed 30 quests for you! Check your quest log for details"]);
-  assert.deepEqual(player.items.length, 19);
-  assert.ok(player.items.some(([id]) => id === CacheDefinitions.getObjId("dramen_staff")));
+  assert.deepEqual(player.items.length, 0);
   assert.equal(emitted("league:complete-quests").items, false);
   assert.equal(emitted("league:complete-quests").announce, false, "quietly, as rsprox 3275 shows");
   assert.ok(emitted("league:complete-quests").quests.includes("Priest in Peril"));
@@ -92,4 +94,8 @@ test("5x experience, and the Ironman mode cannot be changed", () => {
   const change = { player: makePlayer(), allowed: true };
   hooks["ironman:change-mode"](change);
   assert.equal(change.allowed, false);
+});
+
+test("running never drains a Grid Master character's energy; a main character's drains", () => {
+  assert.deepEqual([hooks.drain(makePlayer(), 2), hooks.drain(makePlayer("main"), 2)], [0, 2]);
 });

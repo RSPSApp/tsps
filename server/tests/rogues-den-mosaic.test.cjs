@@ -85,7 +85,7 @@ function account(t, tiles) {
   // A maze run, as the doorway starts one; the door only resolves for a player still in it.
   Run.start(player);
   t.after(() => {
-    if (Run.runOf(player)) Run.finish(player, { reason: 'left', silent: true });
+    if (Run.runOf(player)) Run.finish(player);
     player.setRegistered(false);
     core.TaskManager.cancelTasks(player.getIndex());
   });
@@ -216,7 +216,7 @@ test('a player ejected from the maze after the match is not put back through the
   tick();
   assert.equal(player.getInventory().contains(TILES[0]), false, 'the match placed the tile');
   const lobby = new Location(3061, 4985, 1);
-  Run.finish(player, { reason: 'left', silent: true });
+  Run.finish(player);
   player.moveTo(lobby);
   for (let i = 0; i < 3; i++) tick();
   assert.ok(player.getLocation().equals(lobby), 'the player stays where the eject put them');
@@ -252,7 +252,7 @@ test('an eject on the tick before the step leaves the player where the eject put
   tick();
   tick();
   const lobby = new Location(3061, 4985, 1);
-  Run.finish(player, { reason: 'left', silent: true });
+  Run.finish(player);
   player.moveTo(lobby);
   for (let i = 0; i < 3; i++) tick();
   assert.ok(player.getLocation().equals(lobby), 'not put back through the door');

@@ -51,7 +51,6 @@ import { Model } from "../../../rs/model/Model";
 import { ModelData } from "../../../rs/model/ModelData";
 import { Scene } from "../../../rs/scene/Scene";
 import { getUiScale } from "../../../ui/UiScale";
-import { ClickCrossOverlay } from "../../../ui/devoverlay/ClickCrossOverlay";
 import { GroundItemOverlay } from "../../../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../../../ui/devoverlay/HealthBarOverlay";
 import { HitsplatOverlay } from "../../../ui/devoverlay/HitsplatOverlay";
@@ -186,6 +185,7 @@ import {
 } from "../../shaders/Shaders";
 import { KNOWN_WATER_TEXTURE_IDS } from "../../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "../hostInterface";
+import { selectRoofCutaway } from "./roofCutaway";
 import { RENDER_CONSTANTS } from "../constants";
 
 export function getControlledPlayerEcsIndex(host: WebGLOsrsRendererHost, ): number | undefined {
@@ -315,12 +315,17 @@ export function getCameraPitchRs(host: WebGLOsrsRendererHost, ): number {
 
 export function computeFrameRoofPlaneLimit(host: WebGLOsrsRendererHost, ): number {
 
+        const cutaway = selectRoofCutaway(host);
+        host.roofCutaway.update(host.mapManager, cutaway);
+        if (cutaway !== undefined) return host.maxLevel;
+
         const cameraTile = host.getCameraTileXY();
         let playerTile = host.getPlayerTileXY();
 
         // Deck actors stand on level 0 of a boat scene while the deck and its facilities are
         // on the boat's base plane, so measure roofs from the deck plane when aboard.
-        let playerPlane = host.getPlayerBasePlane() | 0;
+        // Roof ranges use logical scene planes; height promotion is not invertible at plane 3.
+        let playerPlane = (host.osrsClient.getCameraTargetPosition()?.level ?? host.getPlayerRawPlane()) | 0;
         const worldViewId = host.getControlledPlayerWorldViewId();
         if (worldViewId >= 0) {
             // Roofs are the world's, where the deck is drawn: the deck tile itself is thousands

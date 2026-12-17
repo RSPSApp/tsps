@@ -40,6 +40,11 @@ export function processWidgetHoldInput(
             return;
         }
 
+        // Natively these run once per 20 ms client cycle. A frame inside the same cycle runs
+        // nothing; a slow frame makes up the cycles it spans. Run per frame, a held scrollbar
+        // arrow scrolled faster the higher the frame rate.
+        const cycles = frame.cyclesDue ?? 1;
+        for (let cycle = 0; cycle < cycles && widgetInteraction.clickedWidget === widget; cycle++) {
         // onClickRepeat requires isClicked (set by onClick on the previous frame).
         // On the first frame of a click, onClick fires and sets isClicked — onClickRepeat
         // only starts firing from the next frame onward. Using !isNewClick as the guard
@@ -60,6 +65,7 @@ export function processWidgetHoldInput(
             deps.getCs2Vm().invokeEventHandler(widgetInteraction.clickedWidget, "onHold", holdCtx);
         } else if (widgetInteraction.clickedWidget.onHold) {
             deps.executeScriptListener(widgetInteraction.clickedWidget, widgetInteraction.clickedWidget.onHold, holdCtx);
+        }
         }
     }
 }

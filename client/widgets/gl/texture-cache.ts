@@ -5,6 +5,7 @@ import { SpritePixels } from "../../rs/sprite/SpritePixels";
 import type { GLRenderer } from "./renderer";
 import { getSpriteOverride, hasSpriteOverride } from "./spriteOverrides";
 import { getDefinitionArchiveKey } from "../../custom/archives/ArchivedDefinitionStore";
+import { getPaletteRevision } from "../../rs/util/ColorUtil";
 import { CustomItemRegistry } from "../../custom/items/CustomItemRegistry";
 import { CustomModelRegistry } from "../../custom/items/CustomModelRegistry";
 import { requestServerSprite } from "../../custom/sprites/ServerSprites";
@@ -434,7 +435,7 @@ export class TextureCache {
         height: number = 32,
     ) {
         // key matches UserComparator7.getItemSprite var6 packing.
-        const contentKey = `${CustomItemRegistry.revision}:${CustomModelRegistry.revision}:${getDefinitionArchiveKey()}`;
+        const contentKey = `${CustomItemRegistry.revision}:${CustomModelRegistry.revision}:${getDefinitionArchiveKey()}:${getPaletteRevision()}`;
         if (contentKey !== this.itemContentKey) {
             for (const key of this.itemIconKeys) this.glr.deleteTexture(key);
             this.itemIconKeys.clear();

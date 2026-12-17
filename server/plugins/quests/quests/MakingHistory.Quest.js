@@ -144,6 +144,9 @@ module.exports = function registerMakingHistoryQuest(api) {
 
   // Persisted progress.
   const TRADER_ATTRIBUTE = "quest.making_history.trader";
+  const ERIN_STALL_ATTRIBUTE = "quest.making_history.erin-stall";
+  /** The East Ardougne silver merchant. His stall is the one beside him. */
+  const ERIN_STALL = { x: 2658, y: 3316, reach: 8 };
   const GHOST_ATTRIBUTE = "quest.making_history.ghost";
   const WARR_ATTRIBUTE = "quest.making_history.warr";
   const BITS_ATTRIBUTE = "quest.making_history.bits";
@@ -630,7 +633,7 @@ module.exports = function registerMakingHistoryQuest(api) {
   function answerErinCondition(player, stepId) {
     switch (stepId) {
       case "ZWK7Se":
-        return false; // stall theft is not tracked
+        return player.getAttribute(ERIN_STALL_ATTRIBUTE) === true;
       case "hkJriY":
         return true;
       case "m0t7Hg":
@@ -1495,7 +1498,17 @@ module.exports = function registerMakingHistoryQuest(api) {
     pausedTails.delete(player);
   }
 
+  function noteErinStall({ player, method, stall, location }) {
+    if (!player || method !== "stall" || stall !== "Silver stall" || !location) return;
+    const x = location.getX?.() ?? location.x;
+    const y = location.getY?.() ?? location.y;
+    if (Math.abs(x - ERIN_STALL.x) > ERIN_STALL.reach || Math.abs(y - ERIN_STALL.y) > ERIN_STALL.reach) return;
+    player.setAttribute(ERIN_STALL_ATTRIBUTE, true);
+  }
+
   api.persistAttribute(TRADER_ATTRIBUTE);
+  api.persistAttribute(ERIN_STALL_ATTRIBUTE, false);
+  api.onCustomEvent("thieving:success", noteErinStall);
   api.persistAttribute(GHOST_ATTRIBUTE);
   api.persistAttribute(WARR_ATTRIBUTE);
   api.persistAttribute(BITS_ATTRIBUTE);

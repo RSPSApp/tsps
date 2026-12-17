@@ -130,7 +130,7 @@ test('a moving home teleport click never starts the cast and never clears the wa
         'the cast only starts while standing still'
     );
     run(ticks, nextTick, 3);
-    assert.deepEqual(ticks.flat(), ['varbit 12393=0'], 'busy is cleared but no cast begins');
+    assert.deepEqual(ticks.flat(), ["You can't use that teleport at the moment.", 'varbit 12393=0'], 'the refusal explains why no cast begins');
     assert.equal(resets(), 0, "the player's walk is left alone");
 });
 

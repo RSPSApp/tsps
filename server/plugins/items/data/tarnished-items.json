@@ -1,0 +1,14 @@
+{
+  "_source": "OSRS Wiki, each tarnished item's page (Tarnished longsword, spear, 2h sword, battleaxe, halberd, ring, bracelet, necklace, amulet): Polish needs 64 Crafting, gives 200-250 Crafting XP and one random item from the page's table, weights out of 10.",
+  "items": [
+    {"name": "Tarnished longsword", "outcomes": [{"item": "RUNE_LONGSWORD", "weight": 5}, {"item": "ADAMANT_LONGSWORD", "weight": 4}, {"item": "DRAGON_LONGSWORD", "weight": 1}]},
+    {"name": "Tarnished spear", "outcomes": [{"item": "RUNE_SPEAR", "weight": 7}, {"item": "ADAMANT_SPEAR", "weight": 2}, {"item": "MITHRIL_SPEAR", "weight": 1}]},
+    {"name": "Tarnished 2h sword", "outcomes": [{"item": "RUNE_2H_SWORD", "weight": 5}, {"item": "ADAMANT_2H_SWORD", "weight": 4}, {"item": "MITHRIL_2H_SWORD", "weight": 1}]},
+    {"name": "Tarnished battleaxe", "outcomes": [{"item": "RUNE_BATTLEAXE", "weight": 5}, {"item": "ADAMANT_BATTLEAXE", "weight": 4}, {"item": "DRAGON_BATTLEAXE", "weight": 1}]},
+    {"name": "Tarnished halberd", "outcomes": [{"item": "RUNE_HALBERD", "weight": 5}, {"item": "ADAMANT_HALBERD", "weight": 4}, {"item": "DRAGON_HALBERD", "weight": 1}]},
+    {"name": "Tarnished ring", "outcomes": [{"item": "RUBY_RING", "weight": 7}, {"item": "TOPAZ_RING", "weight": 2}, {"item": "SAPPHIRE_RING", "weight": 1}]},
+    {"name": "Tarnished bracelet", "outcomes": [{"item": "RUBY_BRACELET", "weight": 5}, {"item": "DIAMOND_BRACELET", "weight": 4}, {"item": "TOPAZ_BRACELET", "weight": 1}]},
+    {"name": "Tarnished necklace", "outcomes": [{"item": "RUBY_NECKLACE", "weight": 5}, {"item": "DIAMOND_NECKLACE", "weight": 4}, {"item": "JADE_NECKLACE", "weight": 1}]},
+    {"name": "Tarnished amulet", "outcomes": [{"item": "RUBY_AMULET_U_", "weight": 6}, {"item": "SAPPHIRE_AMULET_U_", "weight": 3}, {"item": "DIAMOND_AMULET_U_", "weight": 1}]}
+  ]
+}

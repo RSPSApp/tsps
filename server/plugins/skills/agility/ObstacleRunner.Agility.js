@@ -23,7 +23,9 @@
  *                                     `ticks: 0` starts the move and leaves landing to a `tele`;
  *                                     `from` starts it on another tile than the player's
  *                                     (the Varrock broken fence's move starts on the fence line)
- *   { tele: [x, y, z?] }              place the player on a tile (plane changes)
+ *   { tele: [x, y, z?], preserveForceMovement?: true }
+ *                                     place the player on a tile (plane changes); retain an exact
+ *                                     move that started on this tick when the capture teleports on landing
  *   { wait: ticks }                   continue after this many ticks
  *   { face: [x, y] } | { faceDir: "north" | ... }
  *   { hit: n | [min, max] | { percent, plus, max? } }
@@ -40,6 +42,9 @@
  *                                     stays open until the run ends, which closes it
  *   { merge: { start, end, minX, minZ, maxX, maxZ } }
  *                                     send the legacy merge contract in client cycles
+ *   { xp: n }                         Agility XP part-way through, on top of the obstacle's own at the
+ *                                     end (the Champions' Guild south stones pay on a stone and the shore);
+ *                                     shortcuts only: it skips a course helper's XP drop
  *   { complete: true }                the obstacle counts as done here (XP, messages, the lap);
  *                                     the steps after it still play (a step off the landing)
  *   { run: (ctx) => void }            escape hatch for one-off behaviour
@@ -91,12 +96,13 @@ let Flag;
 let ForceMovement;
 let HitDamage;
 let HitMask;
+let Skill;
 /** The obstacle task class, made in `init` once `api.core` gives it `Task` to extend. */
 let ObstacleTask = null;
 
 function init(api) {
   TaskManager = api.getTaskManager();
-  ({ Location, Animation, Graphic, Direction, Flag, ForceMovement, HitDamage, HitMask } = api.core);
+  ({ Location, Animation, Graphic, Direction, Flag, ForceMovement, HitDamage, HitMask, Skill } = api.core);
   ({ ChatType, Sounds, StatementDialogue, ItemStatementDialogue, NpcDialogue, ActionDialogue, DialogueChainBuilder } = api.core);
   ObstacleTask = createObstacleTask(api.core.Task);
 }
@@ -234,6 +240,8 @@ function createObstacleTask(Task) {
       // Ticks run, and the tick this obstacle last started an animation on.
       this.ticksRun = 0;
       this.animatedTick = -1;
+      // The player's teleport serial after this run's own last tick; null until its first tick.
+      this.teleportSerial = null;
     }
 
     execute() {
@@ -246,6 +254,23 @@ function createObstacleTask(Task) {
         this.finish(false);
         return;
       }
+      // Something else moved the player since this run's last tick (an admin teleport, the end of a
+      // Castle Wars match): the run ends where they are, without pulling them back (#7939).
+      if (this.movedElsewhere()) {
+        this.finish(false);
+        return;
+      }
+      this.advance();
+      // The run's own moves (`tele`, `land`, a `run` step's or a `complete` step's) are not an interruption.
+      this.teleportSerial = this.player.getTeleportSerial?.();
+    }
+
+    /** Whether the player was teleported since this run's last tick by anything but the run itself. */
+    movedElsewhere() {
+      return this.teleportSerial != null && this.player.getTeleportSerial?.() !== this.teleportSerial;
+    }
+
+    advance() {
       if (this.walkPath) {
         this.advanceWalk();
         if (this.walkPath) return;
@@ -317,7 +342,7 @@ function createObstacleTask(Task) {
         player.setForceMovement(null);
         player.moveTo(toLocation(player, step.land));
       } else if (step.tele) {
-        player.setForceMovement(null);
+        if (!step.preserveForceMovement) player.setForceMovement(null);
         player.moveTo(toLocation(player, step.tele));
       } else if (step.face) {
         player.setPositionToFace(toLocation(player, step.face));
@@ -338,6 +363,8 @@ function createObstacleTask(Task) {
       } else if (step.areaSound != null) {
         const [x, y, z] = step.at;
         Sounds.playAreaSound({ soundId: step.areaSound, x, y, level: z, radius: step.radius ?? 0 });
+      } else if (step.xp != null) {
+        player.getSkillManager().addExperiences(Skill.AGILITY, step.xp);
       } else if (step.complete) {
         this.complete();
       } else if (step.gfx != null) {
@@ -386,6 +413,11 @@ function createObstacleTask(Task) {
     /** Applies every remaining tile change at once, for logouts mid-obstacle. */
     fastForward() {
       if (this.finished) return;
+      // Already moved by something else: they stay there, uncrossed (#7939).
+      if (this.movedElsewhere()) {
+        this.finish(false);
+        return;
+      }
       if (this.walkPath && this.walkPath.length > 0) {
         const last = this.walkPath[this.walkPath.length - 1];
         this.player.setLocation(toLocation(this.player, last));
@@ -393,6 +425,8 @@ function createObstacleTask(Task) {
       this.walkPath = null;
       while (this.index < this.steps.length) {
         const step = this.steps[this.index++];
+        // XP still to come is paid, as it would be had the crossing played out.
+        if (step.xp != null) this.player.getSkillManager().addExperiences(Skill.AGILITY, step.xp);
         const tile = step.land ?? step.tele ?? (step.walk ? step.walk[step.walk.length - 1] : null);
         if (tile) {
           this.player.setForceMovement(null);
@@ -455,7 +489,10 @@ function lock(player, task) {
   if (player.getAttribute(BUSY_ATTRIBUTE)?.agility && !task.agility) player.getCombat().releaseFullStall();
   player.setAttribute(BUSY_ATTRIBUTE, task);
   player.getMovementQueue().reset();
-  player.getMovementQueue().setBlockMovement(true);
+  // The hold is the run's own while nothing else sets one: `release` leaves a newer hold alone.
+  const movement = player.getMovementQueue();
+  movement.setBlockMovement(true);
+  task.holdGeneration = movement.getBlockMovementGeneration?.();
   if (task.busyVarbit) player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
   // Wiki: Animation stall. An agility obstacle is a full stall: the player can't act (attack,
   // eat, walk or click anything else; those clicks are dropped, rsprox 241/1001438) and the hits
@@ -467,7 +504,10 @@ function release(player, keepAnimation = false) {
   const task = player.getAttribute(BUSY_ATTRIBUTE);
   if (task == null) return;
   player.setAttribute(BUSY_ATTRIBUTE, null);
-  player.getMovementQueue().setBlockMovement(false);
+  const movement = player.getMovementQueue();
+  if (task.holdGeneration === undefined || movement.getBlockMovementGeneration?.() === task.holdGeneration) {
+    movement.setBlockMovement(false);
+  }
   if (task.busyVarbit) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
   if (task.agility) player.getCombat().releaseFullStall();
   // A fade step's overlay closes as the run ends, cut short or not (rsprox 4001: with BUSY's clear).
@@ -498,6 +538,9 @@ function run(context, steps, { render = null, onFinish = null, busyVarbit = fals
   if (render != null) {
     setRender(context.player, render);
   }
+  // The first tick runs inside `submit` and records the run's baseline, so a move by anything else
+  // from here on (the end of a Castle Wars match on the next cycle) ends the run. Content that places
+  // the player does it before `run()` or in a `tele` step.
   TaskManager.submit(task);
   return task;
 }
@@ -523,10 +566,8 @@ function isCrossingAgilityObstacle(player, cycle) {
 
 /** Finishes an in-progress obstacle instantly (logout), landing on its end tile. */
 function completeNow(player) {
-  const task = player.getAttribute(BUSY_ATTRIBUTE);
-  if (task instanceof ObstacleTask) {
-    task.fastForward();
-  }
+  // Not by class: each init, also one during play, makes a new one.
+  player.getAttribute(BUSY_ATTRIBUTE)?.fastForward?.();
 }
 
 module.exports = {

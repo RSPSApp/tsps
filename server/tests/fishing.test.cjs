@@ -88,7 +88,8 @@ test("fishing spots, catch chances and the catch cascade follow OSRS", async () 
       getEquipment: () => ({ contains: (id) => equipment.includes(id) }),
       getLocation: () => at,
       sendMessage: (message) => messages.push(message),
-      getPacketSender: () => ({ sendTypedMessage: (type, message) => messages.push(message), sendSoundEffect() {} }),
+      getAttribute(key) { return (this.attributes ??= new Map()).get(key); }, setAttribute(key, value) { (this.attributes ??= new Map()).set(key, value); },
+      getPacketSender: () => ({ sendConfig() {}, sendTypedMessage: (type, message) => messages.push(message), sendSoundEffect() {} }),
     };
   }
 
@@ -128,6 +129,17 @@ test("fishing spots, catch chances and the catch cascade follow OSRS", async () 
   assert.deepEqual(rollCatch(player({ fishing: 50 }), TOOLS.HARPOON, () => 0.99), []);
   const rolls = [0.99, 0];
   assert.deepEqual(rollCatch(player({ fishing: 50 }), TOOLS.HARPOON, () => rolls.shift()), [FISH.TUNA]);
+  // A miss a relic turns into a catch (Barbarian Gathering's second chance) lands one of the fish the player can
+  // land, evenly (Wiki: Module:Echo skill success xp chart, standard + echo / count), never always the top one.
+  const { rescuedCatch } = Fishing;
+  assert.deepEqual(rescuedCatch(player({ fishing: 77 }), TOOLS.HARPOON, () => 0), [FISH.SWORDFISH]);
+  assert.deepEqual(rescuedCatch(player({ fishing: 77 }), TOOLS.HARPOON, () => 0.99), [FISH.TUNA]);
+  assert.deepEqual(rescuedCatch(player({ fishing: 40 }), TOOLS.HARPOON, () => 0), [FISH.TUNA], "swordfish need 50");
+  let seed = 7;
+  const lcg = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  let rescuedTuna = 0;
+  for (let i = 0; i < 20000; i++) if (rescuedCatch(player({ fishing: 77 }), TOOLS.HARPOON, lcg)[0] === FISH.TUNA) rescuedTuna++;
+  assert.ok(Math.abs(rescuedTuna / 20000 - 0.5) < 0.02, `rescued tuna share ${rescuedTuna / 20000}`);
 
   // Big net: every roll stands alone, so one cast can land the junk, two mackerel, cod and bass.
   const junk = [FISH.LEATHER_BOOTS, FISH.SEAWEED, FISH.LEATHER_GLOVES, FISH.OYSTER, FISH.CASKET];
@@ -214,7 +226,8 @@ test("the infernal harpoon cooks a third of its catch, runs on 5,000 charges and
       }),
       getLocation: () => null,
       sendMessage: (message) => messages.push(message),
-      getPacketSender: () => ({ sendTypedMessage: (type, message) => messages.push(message), sendSoundEffect() {} }),
+      getAttribute(key) { return (this.attributes ??= new Map()).get(key); }, setAttribute(key, value) { (this.attributes ??= new Map()).set(key, value); },
+      getPacketSender: () => ({ sendConfig() {}, sendTypedMessage: (type, message) => messages.push(message), sendSoundEffect() {} }),
     };
   }
 
@@ -383,6 +396,7 @@ test("the infernal harpoon cooks a third of its catch, runs on 5,000 charges and
       getForceMovement: () => null,
       setForceMovement() {},
       getCombat: () => ({ reset() {} }),
+      getDialogueManager: () => ({ startDialogues: (chain) => { for (const entry of chain.getDialogues().values()) log.messages.push(entry.getText()); } }),
       getMovementQueue: () => ({ reset() {}, setBlockMovement() {} }),
       getPacketSender: () => ({ sendObjectRemoval: () => log.removed++, sendObject() {}, sendTypedMessage: (type, message) => log.messages.push(message) }),
       moveTo: (to) => { log.moved = to; },
@@ -397,7 +411,7 @@ test("the infernal harpoon cooks a third of its catch, runs on 5,000 charges and
   assert.equal(core.ObjectIdentifiers.DOOR_422, 20925);
   const tooLow = visitor(67, Guild.OUTSIDE);
   assert.equal(knock(tooLow).handled, true);
-  assert.equal(tooLow.messages[0], "You need a Fishing level of 68 to enter the Fishing Guild.");
+  assert.deepEqual(tooLow.messages, ["Hello, only the top fishers are allowed in here. You need a fishing level of 68 to enter."]);
   assert.equal(tooLow.removed, 0);
   const boosted = visitor(68, Guild.OUTSIDE);
   knock(boosted);
@@ -554,7 +568,8 @@ test("minnow fishing: Wiki catch rates, rotating spots, flying fish and Kylie's 
       }),
       getEquipment: () => ({ getItems: () => new Array(14).fill(null), contains: () => false }),
       getLocation: () => new Location(...Platform.PLATFORM_LANDING),
-      getPacketSender: () => ({ sendInterfaceRemoval() {}, sendEnterAmountPrompt: (text) => { p.promptText = text; }, sendTypedMessage: (type, message) => p.messages.push(message), sendSoundEffect() {} }),
+      getAttribute(key) { return (this.attributes ??= new Map()).get(key); }, setAttribute(key, value) { (this.attributes ??= new Map()).set(key, value); },
+      getPacketSender: () => ({ sendConfig() {}, sendInterfaceRemoval() {}, sendEnterAmountPrompt: (text) => { p.promptText = text; }, sendTypedMessage: (type, message) => p.messages.push(message), sendSoundEffect() {} }),
       setEnteredAmountAction: (action) => { p.prompt = action; },
       sendMessage: (message) => p.messages.push(message),
     };
@@ -630,11 +645,14 @@ async function fishingLoop({ emitCustomEvent = TAUGHT_BAREHAND } = {}) {
   const npcs = new Map();
   const tasks = [];
   const handlers = new Map();
+  // Only fire() calls these: the fishing loop's own emits still go to `emitCustomEvent`.
+  const listeners = new Map();
   const api = new Proxy({
     core,
     getTaskManager: () => ({ submit: (task) => tasks.push(task) }),
     getWorld: () => ({ getNpcs: () => npcs }),
     onNpcInteraction: (name, actions) => handlers.set(name, actions),
+    onCustomEvent: (name, handler) => listeners.set(name, [...(listeners.get(name) ?? []), handler]),
     emitCustomEvent,
   }, { get: (target, name) => target[name] ?? (() => {}) });
   Fishing.register(api);
@@ -655,7 +673,8 @@ async function fishingLoop({ emitCustomEvent = TAUGHT_BAREHAND } = {}) {
       getLocation: () => p.at,
       performAnimation: (animation) => p.animations.push(animation.getId()),
       sendMessage: (message) => p.messages.push(message),
-      getPacketSender: () => ({ sendTypedMessage: (type, message) => p.messages.push(message), sendSoundEffect() {} }),
+      getAttribute(key) { return (this.attributes ??= new Map()).get(key); }, setAttribute(key, value) { (this.attributes ??= new Map()).set(key, value); },
+      getPacketSender: () => ({ sendConfig() {}, sendTypedMessage: (type, message) => p.messages.push(message), sendSoundEffect() {} }),
       getDialogueManager: () => ({ startDialogues: (chain) => p.statements.push(chain) }),
       getEquipment: () => ({ contains: () => false, getItems: () => new Array(14).fill(null) }),
       getSkillManager: () => ({
@@ -667,6 +686,14 @@ async function fishingLoop({ emitCustomEvent = TAUGHT_BAREHAND } = {}) {
         contains: (id) => slots.some((item) => item?.getId() === id && item.getAmount() > 0),
         getAmount: (id) => slots.filter((item) => item?.getId() === id).reduce((sum, item) => sum + item.getAmount(), 0),
         getFreeSlots: () => slots.filter((item) => !item).length,
+        getAddableAmount(item) {
+          const id = item.getId();
+          const amount = item.getAmount();
+          const held = stackable(id) && slots.find((entry) => entry?.getId() === id);
+          const free = slots.filter((entry) => !entry).length;
+          if (held) return Math.min(amount, 0x7fffffff - held.getAmount());
+          return stackable(id) ? (free > 0 ? amount : 0) : Math.min(amount, free);
+        },
         isFull: () => slots.every(Boolean),
         full() {},
         refreshItems() {},
@@ -702,8 +729,9 @@ async function fishingLoop({ emitCustomEvent = TAUGHT_BAREHAND } = {}) {
     return handlers.get("Fishing spot")[option]?.(event);
   }
   const ticks = (count) => { for (let i = 0; i < count; i++) task.execute(); };
+  const fire = (name, event) => { for (const handler of listeners.get(name) ?? []) handler(event); };
   ticks(1);
-  return { core, Fishing, fisher, amount, spot, start, ticks };
+  return { core, Fishing, fisher, amount, spot, start, ticks, fire };
 }
 
 /** Runs `body` with Math.random fixed, restoring it after. */
@@ -716,6 +744,46 @@ async function withRandom(value, body) {
     Math.random = random;
   }
 }
+
+test("a reward modifier can add one fish without duplicating a trophy or the catch event", async () => {
+  let catches = 0;
+  const { core, Fishing, fisher, amount } = await fishingLoop({ emitCustomEvent(name, request) {
+    if (name === "skills:action-experience") request.multiplier *= 1.1;
+    if (name === "skills:bonus-item") request.chance = 0.08;
+    if (name === "fishing:success") catches++;
+  } });
+  const { ItemIdentifiers: I, NpcIdentifiers: N } = core;
+  const { FISH, TOOLS, landCatch } = Fishing;
+  const ordinary = fisher(), trophy = fisher();
+  const landShark = (player) => landCatch(player, TOOLS.SHARK_HARPOON, {}, [FISH.SHARK], N.FISHING_SPOT_20);
+  await withRandom(0.02, () => landShark(ordinary));
+  assert.equal(amount(ordinary, I.RAW_SHARK), 2);
+  assert.equal(ordinary.xp, FISH.SHARK.experience * 1.1);
+  await withRandom(0.0001, () => landShark(trophy));
+  assert.equal(amount(trophy, I.BIG_SHARK), 1);
+  assert.equal(amount(trophy, I.RAW_SHARK), 0);
+  assert.equal(catches, 2);
+});
+
+test("fishing publishes a substitute tool's cast and loop sequences", async () => {
+  const { core, fisher, spot, start, ticks } = await fishingLoop({
+    emitCustomEvent(name, request) {
+      if (name !== "fishing:tool") return;
+      request.variant = { ...request.variants[0], baitless: true, animationId: 6703, loopAnimationId: 6704 };
+    },
+  });
+  const { ItemIdentifiers: I, NpcIdentifiers: N } = core;
+  const pool = spot(N.ROD_FISHING_SPOT_10, 7);
+  const barehanded = fisher();
+  const withRod = fisher({ items: [[I.FLY_FISHING_ROD], [I.FEATHER, 10]] });
+  await withRandom(0.02, async () => {
+    start(barehanded, pool, "Lure");
+    start(withRod, pool, "Lure");
+    ticks(4);
+    assert.deepEqual(barehanded.animations, [6703, 6704]);
+    assert.deepEqual(withRod.animations, [622, 623]);
+  });
+});
 
 test("fishing spots roll on the Wiki's tick lengths after the captured first roll", async () => {
   const { core, Fishing, fisher, amount, spot, start, ticks } = await fishingLoop();
@@ -780,6 +848,97 @@ test("fishing spots roll on the Wiki's tick lengths after the captured first rol
   }
   assert.equal(Fishing.pikeInterval(() => 0.1), 6, "pike: 6 ticks one time in 5");
   assert.equal(Fishing.pikeInterval(() => 0.5), 5);
+});
+
+test("the skilling timer carries over a re-click: the next catch keeps the rod's 5-tick beat (rsprox 105518)", async () => {
+  const { core, fisher, amount, spot, start, ticks, fire } = await fishingLoop();
+  const { ItemIdentifiers: I, NpcIdentifiers: N } = core;
+  await withRandom(0.02, async () => {
+    const p = fisher({ items: [[I.FLY_FISHING_ROD], [I.FEATHER, 100]] });
+    const caught = () => amount(p, I.RAW_TROUT) + amount(p, I.RAW_SALMON);
+    const pool = spot(N.ROD_FISHING_SPOT_10, 30);
+    start(p, pool, "Lure");
+    ticks(4);
+    assert.equal(caught(), 1, "timer clear: the captured first roll, 4 after the start line");
+
+    // Clicked again 4 ticks after the catch (recording 105518 t9367): the catch comes the tick after the click, 5
+    // after the last, not the clear timer's 4 after the click.
+    ticks(4);
+    start(p, pool, "Lure");
+    assert.equal(caught(), 1);
+    ticks(1);
+    assert.equal(caught(), 2, "on the old beat");
+
+    // Clicking on every tick never rolls sooner.
+    for (let tick = 0; tick < 10; tick++) {
+      start(p, pool, "Lure");
+      ticks(1);
+      assert.equal(caught(), 2 + Math.floor((tick + 1) / 5), `tick ${tick + 1} after the catch`);
+    }
+
+    // A session that stopped, clicked again on the old timer's last tick, catches the tick after: a spot must be
+    // interacted with for two consecutive ticks to roll (Wiki Tick_manipulation, 2-tick fishing). Another spot keeps
+    // the timer too.
+    fire("player:interaction-cleared", { player: p });
+    ticks(5);
+    assert.equal(caught(), 4, "no session, no roll");
+    start(p, spot(N.ROD_FISHING_SPOT_10, 31), "Lure");
+    assert.equal(caught(), 4, "never on the click's own tick");
+    ticks(1);
+    assert.equal(caught(), 5, "the tick after the click, not the clear timer's 4");
+    const castLine = p.messages.lastIndexOf("You cast out your line...<br>You attempt to catch a fish.");
+    assert.ok(castLine >= 0 && castLine < p.messages.findLastIndex((m) => /^You catch /.test(m)), "the start line, then the catch");
+
+    // Once the timer has run out a click is a fresh start.
+    fire("player:interaction-cleared", { player: p });
+    ticks(6);
+    start(p, pool, "Lure");
+    ticks(3);
+    assert.equal(caught(), 5);
+    ticks(1);
+    assert.equal(caught(), 6, "the clear timer's 4");
+  });
+});
+
+test("tick manipulation: a skilling delay on the tick of a catch makes 3-tick fishing (Wiki Tick manipulation)", async () => {
+  const { core, fisher, amount, spot, start, ticks, fire } = await fishingLoop();
+  const { ItemIdentifiers: I, NpcIdentifiers: N } = core;
+  await withRandom(0.02, async () => {
+    const p = fisher({ items: [[I.FLY_FISHING_ROD], [I.FEATHER, 100]] });
+    const caught = () => amount(p, I.RAW_TROUT) + amount(p, I.RAW_SALMON);
+    const pool = spot(N.ROD_FISHING_SPOT_10, 32);
+    const delay = () => fire("skills:delay", { player: p, ticks: 3 });
+    start(p, pool, "Lure");
+    ticks(4);
+    assert.equal(caught(), 1);
+    // Herb and tar (or a knife on teak logs) on the catch's tick, then the spot again.
+    for (let catches = 2; catches <= 4; catches++) {
+      delay();
+      start(p, pool, "Lure");
+      ticks(2);
+      assert.equal(caught(), catches - 1, "the delay has not run out");
+      ticks(1);
+      assert.equal(caught(), catches, "a catch every 3 ticks, not the rod's 5");
+    }
+    // A delay already running is not extended.
+    delay();
+    ticks(1);
+    delay();
+    start(p, pool, "Lure");
+    ticks(1);
+    assert.equal(caught(), 4);
+    ticks(1);
+    assert.equal(caught(), 5, "the first delay's 3 ticks");
+    // Used partway through the rod's interval a delay does nothing: the timer is still positive (Wiki: it is set "if
+    // the timer is not positive"), so a mistimed one costs no ticks.
+    ticks(3);
+    delay();
+    start(p, pool, "Lure");
+    ticks(1);
+    assert.equal(caught(), 5);
+    ticks(1);
+    assert.equal(caught(), 6, "the rod's 5-tick beat, not 3 after the delay");
+  });
 });
 
 test("a one-step walk stops fishing even after the route has drained", async () => {
@@ -947,6 +1106,23 @@ test("karambwan vessels fish every 4 ticks and every attempt uses the karambwanj
   assert.equal(Fishing.rollInterval(Fishing.TOOLS.KARAMBWAN_VESSEL), 4);
   assert.equal(Fishing.catchChance(99, FISH.KARAMBWAN), 161 / 256);
   assert.equal(Fishing.catchChance(65, FISH.KARAMBWAN), 107 / 256);
+});
+
+test("a miss a relic rescues lands any fish the player can land, not always the top one", async () => {
+  // Barbarian Gathering's second chance ("fishing:attempt"): every miss rescued. With every roll at 0.99 each
+  // attempt misses both charts, and the even pick lands the second fish, tuna; the old best-fish rescue gave swordfish.
+  const { core, fisher, amount, spot, start, ticks } = await fishingLoop({ emitCustomEvent(name, request) {
+    TAUGHT_BAREHAND(name, request);
+    if (name === "fishing:attempt") request.success = true;
+  } });
+  const { ItemIdentifiers: I, NpcIdentifiers: N } = core;
+  await withRandom(0.99, async () => {
+    const p = fisher({ level: 77, items: [[I.HARPOON]] });
+    start(p, spot(N.FISHING_SPOT_10, 61), "Harpoon");
+    ticks(20);
+    assert.ok(amount(p, I.RAW_TUNA) > 0, "rescued misses land tuna");
+    assert.equal(amount(p, I.RAW_SWORDFISH), 0, "not the top fish every time");
+  });
 });
 
 test("barehand shark plays the cache start, ready and shark-finish sequences", async () => {
@@ -1175,6 +1351,30 @@ test("Civitas illa Fortis's park pond: Cast with a big net lands its table, 7.5 
   }
   assert.deepEqual(rollTable(TOOLS.PARK_NET.table, rolls(0.5, 0.5, 0.95, 0.0001)), [FISH.PARK_HOUSE_KEYS, FISH.PARK_LOOP_HALF]);
   assert.equal(FISH.PARK_LOOP_HALF.experience, 0, "a tertiary gives no experience of its own");
+});
+
+test("The Stranglewood's dock: Cast with a rod and bait lands its table, 7.5 XP a catch, and an old boot is a junk catch", async () => {
+  const { core, Fishing, fisher, amount, spot, start, ticks } = await fishingLoop();
+  const { ItemIdentifiers: I, NpcIdentifiers: N, NpcDefinition } = core;
+  const { TOOLS, FISH, rollTable, getSpotTool } = Fishing;
+  const dock = NpcDefinition.forId(N.FISHING_SPOT_96);
+  assert.equal(getSpotTool(N.FISHING_SPOT_96, dock, dock.getActions().indexOf("Cast") + 1), TOOLS.STRANGLEWOOD_ROD);
+  await withRandom(0.02, async () => {
+    const caster = fisher({ level: 1, items: [[I.FISHING_ROD], [I.FISHING_BAIT, 50]] });
+    assert.equal(start(caster, spot(N.FISHING_SPOT_96, 9), "Cast"), true, "the fishing loop takes the dock");
+    ticks(12);
+    assert.ok(amount(caster, I.NEWSPAPER) >= 1, "the first weighted item");
+    assert.equal(caster.xp % 7.5, 0, "7.5 XP a catch");
+  });
+  const rolls = (...values) => () => values.shift() ?? 0.5;
+  assert.deepEqual(rollTable(TOOLS.STRANGLEWOOD_ROD.table, rolls(0.001)), [FISH.STRANGLE_ACORN], "acorn, 1/500");
+  assert.deepEqual(rollTable(TOOLS.STRANGLEWOOD_ROD.table, rolls(0.5, 0.0001)), [FISH.STRANGLE_RED_TOPAZ], "red topaz, 1/5000");
+  assert.deepEqual(rollTable(TOOLS.STRANGLEWOOD_ROD.table, rolls(0.5, 0.5, 0.0000001)), [FISH.STRANGLE_CHROMIUM_INGOT], "chromium ingot, 1/500000");
+  for (const [pick, fish] of [[0.29, FISH.STRANGLE_NEWSPAPER], [0.4, FISH.STRANGLE_PIKE], [0.6, FISH.STRANGLE_LOBSTER_POT], [0.75, FISH.STRANGLE_OLD_BOOT], [0.95, FISH.STRANGLE_CASKET]]) {
+    assert.deepEqual(rollTable(TOOLS.STRANGLEWOOD_ROD.table, rolls(0.5, 0.5, 0.5, pick, 0.5)), [fish], `${pick}`);
+  }
+  assert.equal(FISH.STRANGLE_OLD_BOOT.junk, true);
+  assert.equal(FISH.STRANGLE_PIKE.junk, false, "a pike is a fish");
 });
 
 test("Gita Prymes upgrades angler kit to spirit kit for 1,200 flakes, then both ways free", async () => {
@@ -1448,7 +1648,9 @@ test("native ordinary trout catch can award an eligible beginner clue bottle", a
     assert.ok(option > 0, `cache exposes ${action}`);
     assert.equal(PM.emitNpcInteraction({player, npc, npcId: npc.getId(), definition: npcDefinition,
       clickType: option, handled: false}), true);
-    for (let i = 0; i < ticks; i++) World.process();
+    // `ticks` is the first roll with the timer clear; a click straight after the last catch waits out the timer
+    // that catch left (docs/fishing.md), so run to the one roll.
+    for (let i = 0; i < ticks + 6 && catchCount === 0; i++) World.process();
     return {catchCount, clueCount, radaCount, xp: skills.getExperience(Skill.FISHING) - beforeXp,
       feathers: beforeBait - inventory.getAmount(baitId),
       fish: inventory.getAmount(fishId) - beforeFish};
@@ -1920,6 +2122,8 @@ test("native ordinary trout catch can award an eligible beginner clue bottle", a
       {skill: Skill.WOODCUTTING, tool: I.BRONZE_AXE, id: core.ObjectIdentifiers.TREE,
         action: "Chop down", resource: I.LOGS, clueFunction: "rollClueNests"},
     ]) {
+      // The skilling timer is shared: the fishing before and the mining before the chopping would otherwise make it wait.
+      require("../plugins/skills/SkillingTimer").clear(player);
       player.setLocation(new Location(3222, 3218, 0));
       player.needsPlacement = false;
       inventory.resetItems();
@@ -1951,6 +2155,52 @@ test("native ordinary trout catch can award an eligible beginner clue bottle", a
         World.process();
       }
     }
+  }
+  // A roll in one gathering skill delays the first roll in another, through the plugins: mine a rock, click a
+  // tree at once, and the first log comes later than with the timer clear (the tree is ours, so no rock respawn replaces it).
+  async function checkSharedTimer() {
+    const Timer = require("../plugins/skills/SkillingTimer");
+    const tree = core.ObjectIdentifiers.TREE;
+    const rock = core.CacheDefinitions.getLocId("copperrock1");
+    for (const skill of [Skill.MINING, Skill.WOODCUTTING]) {
+      skills.setExperience(skill, SkillManager.getExperienceForLevel(30));
+      skills.setMaxLevel(skill, 30);
+      skills.setCurrentLevel(skill, 30, true);
+    }
+    const firstLog = async (afterMining) => {
+      Timer.clear(player);
+      player.setLocation(new Location(3222, 3218, 0));
+      player.needsPlacement = false;
+      inventory.resetItems();
+      inventory.add(new Item(I.BRONZE_PICKAXE), true);
+      inventory.add(new Item(I.BRONZE_AXE), true);
+      const objects = [new core.GameObject(rock, new Location(3223, 3218, 0), 10, 0, null), new core.GameObject(tree, new Location(3221, 3218, 0), 10, 0, null)];
+      for (const object of objects) core.ObjectManager.register(object, true);
+      const prior = Math.random;
+      Math.random = () => 0.02;
+      try {
+        if (afterMining) {
+          await packet({type: "object_option", id: rock, x: 3223, y: 3218, action: "Mine"});
+          for (let i = 0; i < 20 && inventory.getAmount(I.COPPER_ORE) === 0; i++) World.process();
+          assert.ok(inventory.getAmount(I.COPPER_ORE) >= 1);
+        }
+        await packet({type: "object_option", id: tree, x: 3221, y: 3218, action: "Chop down"});
+        let ticks = 0;
+        while (ticks < 30 && inventory.getAmount(I.LOGS) === 0) { World.process(); ticks++; }
+        assert.ok(inventory.getAmount(I.LOGS) >= 1);
+        return ticks;
+      } finally {
+        Math.random = prior;
+        skills.stopSkillable();
+        for (const object of objects) core.ObjectManager.deregister(object, true);
+        player.setLocation(new Location(3218, 3218, 0));
+        player.needsPlacement = false;
+        World.process();
+      }
+    };
+    const alone = await firstLog(false);
+    const afterMine = await firstLog(true);
+    assert.ok(afterMine > alone, `chopping right after a mining roll waits for the shared timer (${afterMine} ticks vs ${alone})`);
   }
   async function checkBirdhouse(enabled) {
     // Use a real cache-defined birdhouse base, placement, seeds, time-advance
@@ -2060,10 +2310,11 @@ test("native ordinary trout catch can award an eligible beginner clue bottle", a
       Date.now = originalNow;
       assert.equal(net.count, 10, "the real task fills the net with passive catches");
       inventory.resetItems();
-      let randomCalls = 0, policyQueries = 0;
+      let randomCalls = 0, policyQueries = 0, caughtPufferfish = 0;
       const emit = PM.emitCustomEvent;
       PM.emitCustomEvent = function (name, payload) {
         if (name === "treasure-trails:vessel-chance" && payload.player === player && payload.vessel === "bottle") policyQueries++;
+        if (name === "drift-net:caught" && payload.player === player && payload.itemId === I.PUFFERFISH) caughtPufferfish += payload.amount;
         return emit.apply(this, arguments);
       };
       const draws = Array.from({length: 10}, () => [0.5, 0]).flat();
@@ -2089,6 +2340,7 @@ test("native ordinary trout catch can award an eligible beginner clue bottle", a
       assert.equal(inventory.getAmount(I.SCROLL_BOX_MEDIUM_), enabled ? 1 : 0);
       assert.equal(inventory.getAmount(I.OYSTER), enabled ? 0 : 10, "the opted-out clue branch falls back to fish");
       assert.equal(inventory.getAmount(I.PUFFERFISH), enabled ? 9 : 0, "repeated clue wins become pufferfish");
+      assert.equal(caughtPufferfish, enabled ? 9 : 0, "each collected pufferfish tells Leagues (drift-net:caught)");
       assert.equal(DriftNets.state(player).nets[anchorId], undefined, "the real take action completes");
     } finally {
       Date.now = originalNow;
@@ -2136,6 +2388,7 @@ test("native ordinary trout catch can award an eligible beginner clue bottle", a
   assert.notEqual(vesselPolicy(), false);
   await checkAerialPolicy(true);
   await checkMiningAndWoodcutting(true);
+  await checkSharedTimer();
   await checkBirdhouse(true);
   await checkDriftNet(true);
   player.setLocation(new Location(3104, 3424, 0));
@@ -2279,4 +2532,191 @@ test("native ordinary trout catch can award an eligible beginner clue bottle", a
   assert.equal(tutorialClueRolls, 0);
   assert.equal(tutorialPlayer.getInventory().getAmount(I.CLUE_BOTTLE_BEGINNER_), 0);
 
+});
+
+test("stripy feathers lure rainbow fish: 38 Fishing, 80 XP, members, before plain feathers from 38", async () => {
+  const World = require("../dist/game/definition/WorldDefinition");
+  const ClueBottles = require("../plugins/skills/fishing/ClueBottles.Fishing");
+  const events = [];
+  let boxStripy = 0, boxPlain = 0, bareHands = false;
+  const emit = (name, request) => {
+    TAUGHT_BAREHAND(name, request);
+    events.push([name, request]);
+    // A tackle box holding stripy feathers ("storage:amount", "storage:take").
+    if (name === "storage:amount" && request.itemId === 10087) request.amount = boxStripy;
+    if (name === "storage:take" && request.itemId === 10087) { boxStripy -= request.amount; request.taken = request.amount; }
+    if (name === "storage:amount" && request.itemId === 314) request.amount = boxPlain;
+    // A league relic's bare hands (Barbarian Gathering): any fishing tool, no bait.
+    if (name === "fishing:tool" && bareHands && !request.variant) request.variant = { ...request.variants[0], level: 1, baitless: true };
+  };
+  const { core, Fishing, fisher, amount, spot, start, ticks } = await fishingLoop({ emitCustomEvent: emit });
+  const { ItemIdentifiers: I, NpcIdentifiers: N, NpcDefinition } = core;
+  const { TOOLS, FISH, catchChance, rollCatch, getSpotTool } = Fishing;
+  assert.equal(I.STRIPY_FEATHER, 10087);
+  const definition = NpcDefinition.forId(N.ROD_FISHING_SPOT_10);
+  const lure = (p) => getSpotTool(N.ROD_FISHING_SPOT_10, definition, definition.getActions().indexOf("Lure") + 1, p);
+  const members = World.isMembersWorld;
+  const freeWorld = (body) => {
+    World.isMembersWorld = () => false;
+    try { return body(); } finally { World.isMembersWorld = members; }
+  };
+
+  // Wiki (Raw rainbow fish): 38 Fishing, 80 XP, chart 8/64: 11.7% at 38, 25.4% at 99. Wiki (Fishing): rainbow fish only.
+  assert.equal(FISH.RAINBOW_FISH.id, I.RAW_RAINBOW_FISH);
+  assert.equal(FISH.RAINBOW_FISH.level, 38);
+  assert.equal(FISH.RAINBOW_FISH.experience, 80);
+  assert.equal(catchChance(38, FISH.RAINBOW_FISH), 30 / 256);
+  assert.equal(catchChance(99, FISH.RAINBOW_FISH), 65 / 256);
+  assert.deepEqual(TOOLS.RAINBOW_FLY_ROD.fish, [FISH.RAINBOW_FISH]);
+  assert.deepEqual(TOOLS.RAINBOW_FLY_ROD.bait, [I.STRIPY_FEATHER]);
+  assert.equal(Fishing.rollInterval(TOOLS.RAINBOW_FLY_ROD), 5);
+  assert.deepEqual(TOOLS.FLY_FISHING_ROD.fish, [FISH.SALMON, FISH.TROUT], "plain feathers never catch rainbow fish");
+  assert.deepEqual(TOOLS.FLY_FISHING_ROD.bait, [I.FEATHER]);
+
+  // Which Lure the click gets.
+  assert.equal(lure(fisher({ level: 38, items: [[I.FLY_FISHING_ROD], [I.STRIPY_FEATHER, 5]] })), TOOLS.RAINBOW_FLY_ROD);
+  assert.equal(lure(fisher({ level: 38, items: [[I.FLY_FISHING_ROD], [I.FEATHER, 5], [I.STRIPY_FEATHER, 5]] })), TOOLS.RAINBOW_FLY_ROD, "stripy first from 38");
+  assert.equal(lure(fisher({ level: 37, items: [[I.FLY_FISHING_ROD], [I.FEATHER, 5], [I.STRIPY_FEATHER, 5]] })), TOOLS.FLY_FISHING_ROD, "plain feathers below 38");
+  assert.equal(lure(fisher({ level: 37, items: [[I.FLY_FISHING_ROD], [I.STRIPY_FEATHER, 5]] })), TOOLS.RAINBOW_FLY_ROD, "stripy alone refuses below 38");
+  assert.equal(lure(fisher({ items: [[I.FLY_FISHING_ROD], [I.FEATHER, 5]] })), TOOLS.FLY_FISHING_ROD);
+  assert.equal(lure(null), TOOLS.FLY_FISHING_ROD, "no player (bots' spot index)");
+  assert.equal(getSpotTool(N.ROD_FISHING_SPOT_10, definition, definition.getActions().indexOf("Bait") + 1,
+    fisher({ items: [[I.FISHING_ROD], [I.FISHING_BAIT, 5], [I.STRIPY_FEATHER, 5]] })), TOOLS.PIKE_ROD);
+  boxStripy = 3;
+  assert.equal(lure(fisher({ items: [[I.FLY_FISHING_ROD]] })), TOOLS.RAINBOW_FLY_ROD, "stripy feathers in the tackle box");
+  freeWorld(() => {
+    assert.equal(lure(fisher({ items: [[I.FLY_FISHING_ROD]] })), TOOLS.FLY_FISHING_ROD, "nor from the tackle box on a free world");
+    boxStripy = 0;
+    assert.equal(lure(fisher({ items: [[I.FLY_FISHING_ROD], [I.STRIPY_FEATHER, 5]] })), TOOLS.FLY_FISHING_ROD, "members item on a free world");
+  });
+  boxPlain = 5;
+  assert.equal(lure(fisher({ level: 37, items: [[I.FLY_FISHING_ROD], [I.STRIPY_FEATHER, 5]] })), TOOLS.FLY_FISHING_ROD, "plain feathers in the tackle box below 38");
+  boxPlain = 0;
+  // A boost counts, as for every fishing level: boosted from 36 to 38, stripy feathers come first and the rod takes them.
+  const boosted = fisher({ level: 38, items: [[I.FLY_FISHING_ROD], [I.FEATHER, 5], [I.STRIPY_FEATHER, 5]] });
+  const skills = boosted.getSkillManager();
+  boosted.getSkillManager = () => ({ ...skills, getMaxLevel: () => 36 });
+  assert.equal(lure(boosted), TOOLS.RAINBOW_FLY_ROD, "boosted to 38");
+  assert.ok(Fishing.hasToolRequirements(boosted, TOOLS.RAINBOW_FLY_ROD), "the rod accepts the boosted level");
+  // Bare hands need no feathers: below 38 stripy feathers leave them on trout and salmon; from 38 they lure rainbow fish.
+  bareHands = true;
+  const hands = fisher({ level: 30, items: [[I.STRIPY_FEATHER, 5]] });
+  assert.equal(lure(hands), TOOLS.FLY_FISHING_ROD, "bare hands below 38");
+  assert.ok(Fishing.hasToolRequirements(hands, TOOLS.FLY_FISHING_ROD), "bare hands fish trout and salmon without feathers");
+  assert.equal(lure(fisher({ level: 38, items: [[I.STRIPY_FEATHER, 5]] })), TOOLS.RAINBOW_FLY_ROD, "bare hands from 38");
+  bareHands = false;
+  assert.deepEqual(rollCatch(fisher({ items: [] }), TOOLS.RAINBOW_FLY_ROD, () => 0), [FISH.RAINBOW_FISH]);
+  assert.deepEqual(rollCatch(fisher({ level: 37, items: [] }), TOOLS.RAINBOW_FLY_ROD, () => 0), []);
+
+  const clueBases = [];
+  const rollClueBottles = ClueBottles.rollClueBottles;
+  ClueBottles.rollClueBottles = (player, base) => clueBases.push(base);
+  try {
+    await withRandom(0.02, async () => {
+      // One stripy feather per catch, the plain ones kept; the fly rod's start line and animations.
+      const p = fisher({ items: [[I.FLY_FISHING_ROD], [I.FEATHER, 10], [I.STRIPY_FEATHER, 10]] });
+      start(p, spot(N.ROD_FISHING_SPOT_10, 40), "Lure");
+      assert.deepEqual(p.messages, ["You cast out your line...<br>You attempt to catch a fish."]);
+      ticks(3);
+      assert.equal(amount(p, I.RAW_RAINBOW_FISH), 0);
+      ticks(1);
+      assert.equal(amount(p, I.RAW_RAINBOW_FISH), 1);
+      assert.equal(p.messages.at(-1), "You catch a rainbow fish.");
+      assert.equal(p.xp, 80);
+      assert.equal(amount(p, I.STRIPY_FEATHER), 9);
+      assert.equal(amount(p, I.FEATHER), 10);
+      assert.equal(amount(p, I.RAW_TROUT) + amount(p, I.RAW_SALMON), 0);
+      assert.deepEqual(p.animations, [622, 623]);
+      assert.deepEqual(clueBases, [137739], "Wiki (Clue bottle): rainbow fish's base 137,739");
+      const success = events.filter(([name]) => name === "fishing:success").map(([, event]) => event);
+      assert.deepEqual(success.map((event) => [event.itemId, event.petBase]), [[I.RAW_RAINBOW_FISH, 137739]], "Wiki (Heron)");
+      ticks(5);
+      assert.equal(amount(p, I.RAW_RAINBOW_FISH), 2);
+
+      // The last stripy feather ends the run with the fly rod's box; a new click fishes the plain feathers.
+      const last = fisher({ items: [[I.FLY_FISHING_ROD], [I.FEATHER, 5], [I.STRIPY_FEATHER, 1]] });
+      const pool = spot(N.ROD_FISHING_SPOT_10, 41);
+      start(last, pool, "Lure");
+      ticks(4);
+      assert.equal(amount(last, I.RAW_RAINBOW_FISH), 1);
+      assert.equal(amount(last, I.STRIPY_FEATHER), 0);
+      ticks(5);
+      assert.equal(last.statements[0].getDialogues().get(0).getText(), "You don't have any feathers left.");
+      assert.equal(amount(last, I.RAW_RAINBOW_FISH) + amount(last, I.RAW_TROUT) + amount(last, I.RAW_SALMON), 1);
+      assert.equal(amount(last, I.FEATHER), 5);
+      start(last, pool, "Lure");
+      ticks(10);
+      assert.ok(amount(last, I.RAW_TROUT) + amount(last, I.RAW_SALMON) > 0, "plain feathers on the next click");
+      assert.equal(amount(last, I.RAW_RAINBOW_FISH), 1);
+
+      // Below 38: plain feathers fish trout and salmon; stripy feathers alone get the level line.
+      const low = fisher({ level: 37, items: [[I.FLY_FISHING_ROD], [I.FEATHER, 5], [I.STRIPY_FEATHER, 5]] });
+      start(low, spot(N.ROD_FISHING_SPOT_10, 42), "Lure");
+      ticks(4);
+      assert.equal(amount(low, I.RAW_TROUT) + amount(low, I.RAW_SALMON), 1);
+      assert.equal(amount(low, I.STRIPY_FEATHER), 5);
+      const lowStripy = fisher({ level: 37, items: [[I.FLY_FISHING_ROD], [I.STRIPY_FEATHER, 5]] });
+      start(lowStripy, spot(N.ROD_FISHING_SPOT_10, 43), "Lure");
+      ticks(4);
+      assert.deepEqual(lowStripy.messages, ["You need a Fishing level of at least 38 to do this."]);
+      assert.equal(amount(lowStripy, I.RAW_RAINBOW_FISH), 0);
+
+      // A pearl fly fishing rod and stripy feathers in the tackle box.
+      boxStripy = 1;
+      const boxed = fisher({ items: [[I.PEARL_FLY_FISHING_ROD]] });
+      start(boxed, spot(N.ROD_FISHING_SPOT_10, 44), "Lure");
+      ticks(4);
+      assert.equal(amount(boxed, I.RAW_RAINBOW_FISH), 1);
+      assert.equal(boxStripy, 0);
+      boxStripy = 0;
+
+      // Free worlds: stripy feathers are unusable, so the plain fly rod's refusal or its trout and salmon.
+      freeWorld(() => {
+        const free = fisher({ items: [[I.FLY_FISHING_ROD], [I.STRIPY_FEATHER, 5]] });
+        start(free, spot(N.ROD_FISHING_SPOT_10, 45), "Lure");
+        assert.equal(free.statements[0].getDialogues().get(0).getText(), "You don't have any feathers left.");
+        const both = fisher({ items: [[I.FLY_FISHING_ROD], [I.FEATHER, 5], [I.STRIPY_FEATHER, 5]] });
+        start(both, spot(N.ROD_FISHING_SPOT_10, 46), "Lure");
+        ticks(4);
+        assert.equal(amount(both, I.RAW_TROUT) + amount(both, I.RAW_SALMON), 1);
+        assert.equal(amount(both, I.STRIPY_FEATHER), 5);
+      });
+    });
+  } finally {
+    ClueBottles.rollClueBottles = rollClueBottles;
+  }
+});
+
+
+test("Stranglewood Cast doubles non-fish with Rada's blessing and rolls clue bottles at 99000", async t => {
+  const { core, Fishing, fisher, amount, spot, start, ticks } = await fishingLoop();
+  const I = core.ItemIdentifiers, N = core.NpcIdentifiers;
+  const Clues = require('../plugins/skills/fishing/ClueBottles.Fishing');
+  const bases = [];
+  t.mock.method(Clues, 'rollClueBottles', (_player, base) => bases.push(base));
+  for (const [id, tableRolls, message] of [
+    [I.CASKET, [0.5, 0.5, 0.5, 0.95, 0.5], 'You find a casket.'],
+    [I.RAW_PIKE, [0.5, 0.5, 0.5, 0.4, 0.5], 'You catch a pike.'],
+    [I.ACORN, [0.001], 'You find an acorn. How noteworthy.'],
+  ]) await t.test(`item ${id}`, async t => {
+    const p = fisher({ items: [[I.FISHING_ROD], [I.FISHING_BAIT, 20]] });
+    p.getEquipment = () => ({ contains: id => id === I.RADAS_BLESSING_4, getItems: () => [] });
+    let table = [...tableRolls];
+    await withRandom(() => {
+      const stack = new Error().stack;
+      if (stack.includes('rollTable')) return table.shift() ?? 0.5;
+      if (stack.includes('rollExtraFish')) return 0;
+      return 0.02; // successful catch
+    }, async () => {
+      start(p, spot(N.FISHING_SPOT_96, id), 'Cast');
+      ticks(4); // first rod attempt
+    });
+    // Stop the preceding fisher before advancing the next one, including on an assertion failure.
+    p.at = new core.Location(3200, 3200, 0);
+    await t.test('blessing double', () => assert.equal(amount(p, id), 2));
+    await t.test('catch line', () => assert.ok(p.messages.includes(message), p.messages.join(' | ')));
+    await t.test('clue base', () => assert.equal(bases.at(-1), 99000));
+    assert.equal(p.xp, 7.5, 'the extra catch gives no XP');
+  });
+  assert.equal(bases.length, 3, 'one bottle roll per natural catch, including junk');
 });

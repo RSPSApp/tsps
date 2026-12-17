@@ -29,7 +29,7 @@ const SUPPLIES = 28968; // pmoon_camp_supplies (item)
 const RAW_BREAM = 29216; // bream_fish_raw: a Neypotzli resource that fizzles outside it
 const CAMPS_ATTRIBUTE = "perilous-moons:camps";
 const O = { TELEBOX: 51375, TELEBOX_3X3: 51377, DIAGONAL: 51376, CAMP_SPOT: 50858, RANGE_NOT_BUILT: 53007, RANGE: 51362, STOOL: 42092, CRATE: 51371, BARREL: 52425, BARRIER: 51364 };
-const ITEMS = { KNIFE: 946, ROPE: 954, BIG_NET: 305, BUTTERFLY_NET: 10010, PESTLE: 233, VIAL: 227, GRUB: 29078, INFUSED_WATER: 28966, INFUSED_EARTH: 28967, ESSENCE: 29087 };
+const ITEMS = { KNIFE: 946, ROPE: 954, BIG_NET: 305, INSECT_NET: 10010, PESTLE: 233, VIAL: 227, GRUB: 29078, INFUSED_WATER: 28966, INFUSED_EARTH: 28967, ESSENCE: 29087 };
 const SAPLING = 51365;
 const TEA = "You drink some tea from the newly built camp and find yourself feeling energised!";
 let core;
@@ -315,6 +315,142 @@ const CRATE_AT = [1511, 9695, 0];
 const CRATE_STAND = [1511, 9693, 0];
 const amount = (f, id) => f.player.getInventory().getAmount(id);
 
+test("a stove re-click after the scheduled cook cannot cook again in the same cycle (#7050)", async (t) => {
+  const f = gatherer(t, 23, [1349, 9579, 0]);
+  f.player.getSkillManager().setMaxLevels(core.Skill.COOKING, 99, false);
+  f.player.getSkillManager().setCurrentLevels(core.Skill.COOKING, 99, false);
+  t.mock.method(Math, "random", () => 0.99); // One bream per action, not the optional second.
+  f.player.getInventory().adds(RAW_BREAM, 10);
+  const stove = { type: "object_option", id: O.RANGE, x: 1349, y: 9580, clickType: 1 };
+  await f.connection.dispatch([stove]);
+  tick(f);
+  assert.equal(amount(f, RAW_BREAM), 9, "the first real stove click cooks immediately");
+  await f.connection.dispatch([stove]);
+  tick(f); // TaskManager cooks first; the queued re-click resolves in the actor turn.
+  assert.equal(amount(f, RAW_BREAM), 8, "one cook in this cycle, despite the re-click");
+  tick(f);
+  assert.equal(amount(f, RAW_BREAM), 7, "the re-click retains automatic cooking next cycle");
+});
+
+test("queued stove clicks still perform one action, with the existing bream and lizard extras (#7050)", async (t) => {
+  for (const [raw, cooked, perAction, xp] of [
+    [core.ItemIdentifiers.RAW_BREAM, core.ItemIdentifiers.COOKED_BREAM, 2, 90],
+    [core.ItemIdentifiers.RAW_MOSS_LIZARD, core.ItemIdentifiers.COOKED_MOSS_LIZARD, 3, 60],
+  ]) {
+    const f = gatherer(t, 23, [1349, 9579, 0]);
+    f.player.getSkillManager().setMaxLevels(core.Skill.COOKING, 99, false);
+    f.player.getSkillManager().setCurrentLevels(core.Skill.COOKING, 99, false);
+    t.mock.method(Math, "random", () => 0); // Successful extra-food rolls; odds remain unchanged.
+    f.player.getInventory().adds(raw, 8);
+    const before = f.player.getSkillManager().getExperience(core.Skill.COOKING);
+    const stove = { type: "object_option", id: O.RANGE, x: 1349, y: 9580, clickType: 1 };
+    await f.connection.dispatch([stove, stove, stove]);
+    tick(f);
+    assert.equal(amount(f, cooked), perAction, "queued clicks produce one action's chance-dependent quantity");
+    assert.equal(f.player.getSkillManager().getExperience(core.Skill.COOKING) - before, xp);
+    await f.connection.dispatch([{
+      type: "item_on_object", widgetId: 149 << 16, objectId: O.RANGE,
+      x: 1349, y: 9580, itemId: raw, slot: f.player.getInventory().getSlotForItemId(raw),
+    }]);
+    tick(f);
+    assert.equal(amount(f, cooked), perAction * 2, "scheduled cook plus item-on-stove re-click still commits once");
+    assert.equal(f.player.getSkillManager().getExperience(core.Skill.COOKING) - before, xp * 2);
+    tick(f);
+    assert.equal(amount(f, cooked), perAction * 3, "automatic cooking survives that re-click");
+  }
+});
+
+test("one use of paste on a vial mixes a potion every 2 ticks until either runs out (#7050, Wiki)", async (t) => {
+  const f = gatherer(t, 23, [1349, 9579, 0]);
+  f.player.getSkillManager().setMaxLevels(core.Skill.HERBLORE, 99, false);
+  f.player.getSkillManager().setCurrentLevels(core.Skill.HERBLORE, 99, false);
+  t.mock.method(Math, "random", () => 0.99); // Two doses each.
+  const inventory = f.player.getInventory();
+  const paste = core.ItemIdentifiers.MOONLIGHT_GRUB_PASTE;
+  for (let i = 0; i < 2; i++) inventory.add(new core.Item(paste, 1), true);
+  for (let i = 0; i < 3; i++) inventory.add(new core.Item(ITEMS.VIAL, 1), true);
+  const potions = () => amount(f, core.ItemIdentifiers.MOONLIGHT_POTION_2_);
+  const last = (id) => inventory.getItems().findLastIndex((item) => item.getId() === id);
+  await f.connection.dispatch([{ type: "inventory_use_on", slot: last(paste), itemId: paste,
+    target: { kind: "inventory", slot: last(ITEMS.VIAL), itemId: ITEMS.VIAL } }]);
+  tick(f);
+  assert.equal(potions(), 1, "the use mixes at once");
+  tick(f);
+  assert.equal(potions(), 1, "nothing on the odd tick");
+  tick(f);
+  assert.equal(potions(), 2, "the next potion 2 ticks on, without a click");
+  ticks(f, 4);
+  assert.equal(potions(), 2, "the paste is gone");
+  assert.equal(amount(f, ITEMS.VIAL), 1, "the spare vial is kept");
+});
+
+test("a re-use of the paste on the tick the batch mixes makes one potion, not two (#7050)", async (t) => {
+  const f = gatherer(t, 23, [1349, 9579, 0]);
+  f.player.getSkillManager().setMaxLevels(core.Skill.HERBLORE, 99, false);
+  f.player.getSkillManager().setCurrentLevels(core.Skill.HERBLORE, 99, false);
+  t.mock.method(Math, "random", () => 0.99);
+  const inventory = f.player.getInventory();
+  const paste = core.ItemIdentifiers.MOONLIGHT_GRUB_PASTE;
+  for (let i = 0; i < 4; i++) inventory.add(new core.Item(paste, 1), true);
+  for (let i = 0; i < 5; i++) inventory.add(new core.Item(ITEMS.VIAL, 1), true);
+  const potions = () => amount(f, core.ItemIdentifiers.MOONLIGHT_POTION_2_);
+  const last = (id) => inventory.getItems().findLastIndex((item) => item.getId() === id);
+  const use = () => ({ type: "inventory_use_on", slot: last(paste), itemId: paste,
+    target: { kind: "inventory", slot: last(ITEMS.VIAL), itemId: ITEMS.VIAL } });
+  await f.connection.dispatch([use()]);
+  tick(f);
+  assert.equal(potions(), 1, "the use mixes at once");
+  tick(f);
+  await f.connection.dispatch([use()]);
+  tick(f); // The batch mixes on this tick; the queued re-use resolves in the same cycle.
+  assert.equal(potions(), 2, "one potion in this cycle, despite the re-use");
+});
+
+test("cooking without a re-click continues each cycle until the raw food is gone (#7050)", async (t) => {
+  const f = gatherer(t, 23, [1349, 9579, 0]);
+  f.player.getSkillManager().setMaxLevels(core.Skill.COOKING, 99, false);
+  f.player.getSkillManager().setCurrentLevels(core.Skill.COOKING, 99, false);
+  t.mock.method(Math, "random", () => 0.99);
+  f.player.getInventory().adds(RAW_BREAM, 3);
+  await f.connection.dispatch([{ type: "object_option", id: O.RANGE, x: 1349, y: 9580, clickType: 1 }]);
+  for (let cooked = 1; cooked <= 3; cooked++) {
+    tick(f);
+    assert.equal(amount(f, core.ItemIdentifiers.COOKED_BREAM), cooked);
+  }
+  ticks(f, 2);
+  assert.equal(amount(f, core.ItemIdentifiers.COOKED_BREAM), 3);
+});
+
+test("only successful cooks use the cycle allowance, and players have separate allowances (#7050)", async (t) => {
+  const f = gatherer(t, 23, [1349, 9579, 0]);
+  const other = gatherer(t, 23, [1349, 9579, 0]);
+  const stove = { type: "object_option", id: O.RANGE, x: 1349, y: 9580, clickType: 1 };
+  t.mock.method(Math, "random", () => 0.99);
+  const statements = t.mock.method(core.StatementDialogue, "send");
+  const flush = async (fixture) => {
+    await fixture.connection.dispatch([stove]);
+    fixture.connection.processTurnPackets();
+    core.TaskManager.processWalkTo(fixture.player.getIndex());
+  };
+  // Receiver-boundary control: execute ordinary packet turns without advancing the world clock.
+  await flush(f);
+  assert.ok(statements.mock.calls.some(({ arguments: args }) => args[0] === f.player && args[1] === "You haven't got anything to cook."));
+  f.player.getInventory().adds(RAW_BREAM, 3);
+  await flush(f);
+  assert.equal(amount(f, RAW_BREAM), 3, "a low Cooking level still refuses");
+  for (const fixture of [f, other]) {
+    fixture.player.getSkillManager().setMaxLevels(core.Skill.COOKING, 99, false);
+    fixture.player.getSkillManager().setCurrentLevels(core.Skill.COOKING, 99, false);
+  }
+  await flush(f);
+  assert.equal(amount(f, RAW_BREAM), 2, "neither empty nor low-level attempts consumed the cycle allowance");
+  other.player.getInventory().adds(RAW_BREAM, 3);
+  await flush(other);
+  assert.equal(amount(other, RAW_BREAM), 2, "the other player can cook on the same World cycle");
+  await flush(f);
+  assert.equal(amount(f, RAW_BREAM), 2, "a second successful-player request cannot cook again this cycle");
+});
+
 test("the Herblore crate gives a pestle and mortar and two vials of water, every time (rec 1693 tick 2050)", async (t) => {
   const f = gatherer(t, 23, CRATE_STAND);
   await click(f, O.CRATE, CRATE_AT, CRATE_STAND, 6, 4);
@@ -330,7 +466,7 @@ test("the Fishing and Hunting crates give what rec 1693 took (knife and big net;
   await click(f, O.CRATE, CRATE_AT, CRATE_STAND, 6, 2);
   assert.deepEqual([amount(f, ITEMS.KNIFE), amount(f, ITEMS.BIG_NET)], [1, 1]);
   await click(f, O.CRATE, CRATE_AT, CRATE_STAND, 6, 3);
-  assert.deepEqual([amount(f, ITEMS.ROPE), amount(f, ITEMS.BUTTERFLY_NET)], [1, 1]);
+  assert.deepEqual([amount(f, ITEMS.ROPE), amount(f, ITEMS.INSECT_NET)], [1, 1]);
   assert.equal(amount(f, ITEMS.KNIFE), 1, "the hunting kit has no knife");
 });
 
@@ -409,15 +545,57 @@ test("Locate pulls toward the target along the talisman's axis, and starts Eyatl
   assert.equal(quest().getStage(f.player), 18, "1484,9694 found Eyatlalli in the capture");
 });
 
-test("one click on the sapling is one collection (#6902, rec 1104 ticks 25275-25282)", async (t) => {
+test("one click auto-collects from the sapling until the action is interrupted (#7030)", async (t) => {
   const f = gatherer(t, 23, [1517, 9689, 0]);
   await click(f, SAPLING, [1517, 9690, 0], [1517, 9689, 0], 4);
   const first = amount(f, ITEMS.GRUB);
-  assert.ok(first === 1 || first === 2, `one collection, got ${first}`);
-  for (const wait of [2, 2, 20]) {
-    ticks(f, wait);
-    assert.equal(amount(f, ITEMS.GRUB), first, "nothing more without another click");
-  }
+  assert.ok(first >= 1, `the first collection arrives after the two-tick delay, got ${first}`);
+  ticks(f, 4);
+  assert.ok(amount(f, ITEMS.GRUB) > first, "the same click continues collecting every two ticks");
+  f.player.moveTo(new core.Location(1518, 9689, 0));
+  const moved = amount(f, ITEMS.GRUB);
+  ticks(f, 4);
+  assert.equal(amount(f, ITEMS.GRUB), moved, "movement stops the collection");
+});
+
+test("an inventory item action interrupts auto-collecting grubs (#7030)", async (t) => {
+  const f = gatherer(t, 23, [1517, 9689, 0]);
+  await click(f, SAPLING, [1517, 9690, 0], [1517, 9689, 0], 4);
+  assert.ok(amount(f, ITEMS.GRUB) >= 1, "the first collection arrives");
+
+  const bream = core.ItemIdentifiers.COOKED_BREAM;
+  const inventory = f.player.getInventory();
+  inventory.add(new core.Item(bream, 1), true);
+  const cleared = [];
+  const emitCustomEvent = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", function (eventName, payload) {
+    if (eventName === "player:interaction-cleared") cleared.push(payload.reason);
+    return emitCustomEvent(eventName, payload);
+  });
+  await f.connection.dispatch([{
+    type: "inventory_action",
+    widgetId: 149 << 16,
+    slot: inventory.getSlotForItemId(bream),
+    itemId: bream,
+    option: "Eat",
+    optionIndex: 1,
+  }]);
+  ticks(f, 1);
+  assert.equal(amount(f, bream), 0, "the cooked bream's Eat action ran");
+  assert.ok(cleared.includes("item"), `an inventory click clears the interaction (${cleared.join(",")})`);
+  const afterEat = amount(f, ITEMS.GRUB);
+  ticks(f, 6);
+  assert.equal(amount(f, ITEMS.GRUB), afterEat, "the inventory action stops further collections");
+});
+
+test("a full stop interrupts auto-collecting grubs (#7030)", async (t) => {
+  const f = gatherer(t, 23, [1517, 9689, 0]);
+  await click(f, SAPLING, [1517, 9690, 0], [1517, 9689, 0], 4);
+  assert.ok(amount(f, ITEMS.GRUB) >= 1, "the first collection arrives");
+  f.player.stopAction();
+  const afterStop = amount(f, ITEMS.GRUB);
+  ticks(f, 6);
+  assert.equal(amount(f, ITEMS.GRUB), afterStop, "the full stop cancels further collections");
 });
 
 /** Continues every chatbox, ticking through the scene's held moments, until `done`. */
@@ -510,4 +688,27 @@ test("Esc and ground clicks during the Eclipse meeting neither end it nor stop i
   const after = { player: f.player, packet: { type: "move" }, handled: false };
   PM.emitCustomEvent("player:world-input", after);
   assert.equal(after.handled, false, "input is the player's again afterwards");
+});
+
+test('current-cache Zuma routes ordinary Talk-to to the quest ending and records completion', async t => {
+  const f = actor(t, [1446, 9633, 1]);
+  quest().setStage(f.player, 30);
+  f.player.setAttribute('perilous-moons:stage-schema', 2);
+  f.player.setAttribute('perilous-moons:trio-talked', 2);
+  f.player.setAttribute('perilous-moons:moons', 7);
+  const npc = core.NPC.create(13365, new core.Location(1447, 9632, 1));
+  assert.equal(npc.getContentId(f.player), 12860);
+  PM.emitNpcInteraction({ player: f.player, npc, npcId: npc.getContentId(f.player), action: 'Talk-to', clickType: 1, handled: false });
+  const manager = f.player.getDialogueManager();
+  assert.equal(manager.getCurrent()?.getText(), 'I am a fool...');
+  const lines = [];
+  for (let turn = 0; turn < 20 && manager.getCurrent(); turn++) {
+    lines.push(manager.getCurrent().getText());
+    const group = f.player.getPacketSender().getChatboxGroupId();
+    await f.connection.dispatch([{ type: 'dialogue_continue', widgetId: (group << 16) | 5, childIndex: -1 }]);
+    f.connection.processTurnPackets();
+  }
+  assert.ok(lines.includes('Interesting. Maybe there was some sort of connection between Ranul and this place after all.'));
+  assert.equal(f.player.getAttribute('perilous-moons:trio-talked') & 6, 6);
+  assert.equal(quest().getStage(f.player), 31);
 });

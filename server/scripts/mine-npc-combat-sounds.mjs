@@ -65,6 +65,13 @@ const MIN_SPECIFIC = 0.3;
 // A variant no capture shows fighting sounds as the same monster that one does (variant -> that id): the
 // Wilderness Slayer Cave's abyssal demon (11239) and jelly (11241), only ever recorded walking past or not at all.
 const SOUNDS_AS = new Map([[11239, 415], [11241, 437]]);
+/**
+ * A variant the captures miss some of the kinds of, taken from the monster it is a form of (variant -> that
+ * id); what it already has of its own is kept. The Inferno's summoned Jal-Xil, Jal-Zek and JalTok-Jad
+ * (7702-7704) are only ever met inside TzKal-Zuk's fight, which no public capture reaches, so none of the
+ * three is seen dying - live plays the death sound the same monster plays in the waves.
+ */
+const SOUNDS_LIKE = new Map([[7702, 7698], [7703, 7699], [7704, 7700]]);
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -151,7 +158,11 @@ const known = knownSounds();
  */
 const SCOPED_SOUNDS = new Map([
     [4020, [13671]], // the Araxxor Mirrorback's hit (bosses/araxxor); Nylocas and other araxytes keep it
-    [3403, [8059, 8061]], // Vorkath's ranged shot landing (bosses/vorkath); Jal-Ak keeps its attack
+    // Vorkath's ranged shot landing (bosses/vorkath), then the Inferno's four, whose plugin sends the
+    // rock, magic and arrow sounds itself, the arrow 50 cycles late (plugins/minigames/inferno).
+    [3403, [8059, 8061, 7693, 7694, 7695]], // the rock landing: Vorkath, Jal-Ak, Jal-AkRek-Mej, Jal-AkRek-Xil
+    [595, [7693, 7694, 7695]], // the blob's magic: Jal-Ak, Jal-AkRek-Mej, Jal-AkRek-Xil; Jal-AkRek-Ket keeps it
+    [598, [7698]], // Jal-Xil's shot; Jal-Zek and every other shooter keep it
     [795, []], [796, []], // Zulrah's toxic cloud fading (bosses/zulrah)
 ]);
 const isKnown = (sound, npc) => known.has(sound) && (SCOPED_SOUNDS.get(sound)?.includes(npc) ?? true);
@@ -389,6 +400,11 @@ for (const [sound, list] of candidates) {
 }
 for (const npc of Object.values(npcs)) for (const list of Object.values(npc)) list.sort((a, b) => a[0] - b[0]);
 for (const [variant, id] of SOUNDS_AS) if (!npcs[variant] && npcs[id]) npcs[variant] = npcs[id];
+for (const [variant, id] of SOUNDS_LIKE) {
+    if (!npcs[id]) continue;
+    const npc = (npcs[variant] ??= {});
+    for (const [kind, list] of Object.entries(npcs[id])) npc[kind] ??= [...list];
+}
 
 // Fixed key order, so a rerun on the same captures gives the same bytes whatever order rg read the files in.
 const ordered = (npc) => Object.fromEntries(["hit", "attack", "death"].filter((kind) => npc[kind]).map((kind) => [kind, npc[kind]]));

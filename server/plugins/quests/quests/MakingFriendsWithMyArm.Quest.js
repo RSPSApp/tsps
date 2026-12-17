@@ -491,7 +491,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   }
 
   function syncPrisonNpcs(player) {
-    if (!player || typeof player.isPlayerBot === "function" && player.isPlayerBot()) return;
+    if (!player) return;
     const stage = quest.getStage(player);
     const inPrison = stage >= STAGE_PRISON && stage < STAGE_MOTHER_DEAD;
     if (inPrison) {
@@ -594,9 +594,9 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   function talkToMyArm(event) {
     const { player, npcId } = event;
     if (!MY_ARM_NPC_IDS.has(npcId)) return false;
-    // Secrets of the North stages 12-14 own My Arm for its Weiss information scene.
+    // Secrets of the North (varbit sotn 52-60) owns My Arm for its Weiss information scene.
     const sotnStage = Number(player.getAttribute("quest.secrets_of_the_north.stage")) || 0;
-    if (sotnStage >= 12 && sotnStage <= 14) return false;
+    if (sotnStage >= 52 && sotnStage <= 60) return false;
     const stage = quest.getStage(player);
     if (npcId === MY_ARM_PRISON_NPC_ID) {
       // 8411 is My Arm's Big Adventure's spawn id too: only own it in the prison cell.

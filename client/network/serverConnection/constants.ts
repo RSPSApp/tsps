@@ -25,6 +25,10 @@ export const LOGIN_FLAG_REMEMBER = 1;
 export const LOGIN_FLAG_TOKEN = 2;
 /** LOGIN packet flags: send the character list after login instead of entering the game. */
 export const LOGIN_FLAG_CHARACTER_SELECT = 4;
+/** LOGIN packet flags: ask for a token that only resumes this session; with LOGIN_FLAG_TOKEN, the password field holds it. */
+export const LOGIN_FLAG_SESSION = 8;
+/** LOGIN packet flags: logging back in by itself after the connection dropped. */
+export const LOGIN_FLAG_RECONNECT = 16;
 /**
  * A dropped connection is retried this many times, waiting RECONNECT_DELAY_INITIAL_MS, then
  * double that, up to RECONNECT_DELAY_MAX_MS, before the player is sent to the login screen.

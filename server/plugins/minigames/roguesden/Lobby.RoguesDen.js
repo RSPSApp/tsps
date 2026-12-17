@@ -7,6 +7,9 @@
  */
 const Common = require("./Common.RoguesDen");
 const Run = require("./Run.RoguesDen");
+const Maze = require("./Obstacles.RoguesDen");
+const Guards = require("./Guards.RoguesDen");
+const Obstacles = require("../../skills/agility/ObstacleRunner.Agility");
 
 const PET_ATTRIBUTE = "pets:current";
 
@@ -31,35 +34,43 @@ function inventoryAllowed(player) {
   return !hasDisallowedItems(player);
 }
 
+function mayEnter(player) {
+  return player.getAttribute(Run.ACCESS_ATTRIBUTE) === true && inventoryAllowed(player) && !hasFollower(player);
+}
+
 function enterMaze(event) {
-  const { player } = event;
+  const { player, object } = event;
   if (String(event.option).toLowerCase() !== "open") return false;
   if (Run.runOf(player)) return false;
+  event.handled = true;
+  if (Obstacles.isBusy(player)) return true;
   if (Common.maxLevel(player, "THIEVING") < 50 || Common.maxLevel(player, "AGILITY") < 50) {
     player.sendMessage(Common.message("needLevels"));
-    event.handled = true;
     return true;
   }
-  const access = player.getAttribute(Run.ACCESS_ATTRIBUTE) === true;
-  const allowed = inventoryAllowed(player);
-  const pet = hasFollower(player);
-  if (!access || !allowed || pet) {
+  if (!mayEnter(player)) {
     Run.startBrian(player, "entering-the-maze");
-    event.handled = true;
     return true;
   }
-  Run.startBrian(player, "entering-the-maze");
-  event.handled = true;
+  // Recorded (2026-12-07 recording ticks 46-49): from the doorway's tile, one step in as it shuts.
+  const [x, y] = Common.DATA.lobby.firstTile;
+  Obstacles.run({ player, object }, [
+    ...Maze.settleStep(player),
+    { run: () => {
+      startEntry(player);
+      Maze.shutBehind(player, object);
+    } },
+    { walk: [[x, y]], arrive: true },
+    { wait: 1 },
+    { face: Common.DATA.lobby.doorTile },
+  ]);
   return true;
 }
 
 function startEntry(player) {
-  const run = Run.runOf(player) ?? Run.start(player);
+  Run.start(player);
   if (!Common.hasItem(player, Common.itemIds.mysticJewel)) Common.give(player, Common.itemIds.mysticJewel, 1);
-  // The doorway at 3056,4991 sits in the wall row y=4992; y=4993 is the first walkable tile.
-  const [x, y, z] = [3056, 4993, 1];
-  player.moveTo(location(x, y, z));
-  run.prev = player.getLocation().clone();
+  Common.spam(player, Common.message("enterMaze"));
 }
 
 function brianVariant({ player, npcId }) {
@@ -70,8 +81,9 @@ function brianVariant({ player, npcId }) {
   return null;
 }
 
-function usedSlots(player) {
-  return 28 - player.getInventory().getFreeSlots();
+/** What the player held as the maze ended; Brian has taken his things back by the time he speaks. */
+function heldAtExit(player) {
+  return Run.exitItems.get(player) ?? 28 - player.getInventory().getFreeSlots();
 }
 
 function condition(event) {
@@ -81,7 +93,6 @@ function condition(event) {
   const access = player.getAttribute(Run.ACCESS_ATTRIBUTE) === true;
   const allowed = inventoryAllowed(player);
   const pet = hasFollower(player);
-  const run = Run.runOf(player);
 
   if (text.includes("under level 50 Thieving")) return Common.maxLevel(player, "THIEVING") < 50;
   if (text.includes("over level 50 Thieving but under level 50 Agility")) {
@@ -98,12 +109,8 @@ function condition(event) {
   if (text.includes("has an empty inventory, but has a follower")) return access && allowed && pet;
   if (text.includes("has an empty inventory, and no follower")) return access && allowed && !pet;
 
-  if (text.includes("three or less items in their inventory")) return usedSlots(player) <= 3;
-  if (text.includes("four or more items in their inventory")) return usedSlots(player) >= 4;
-
-  if (text.includes("not past the first pendulum")) return !run || !run.pastFirstPendulum;
-  if (text.includes("past the first pendulum")) return Boolean(run?.pastFirstPendulum) && !Common.inSafeRoom(player.getLocation());
-  if (text.includes("in the wall safe room")) return Common.inSafeRoom(player.getLocation());
+  if (text.includes("three or less items in their inventory")) return heldAtExit(player) <= 3;
+  if (text.includes("four or more items in their inventory")) return heldAtExit(player) >= 4;
   return null;
 }
 
@@ -112,13 +119,10 @@ function choice(event) {
   if (event.option === "Ok that sounds good!") event.player.setAttribute(Run.ACCESS_ATTRIBUTE, true);
 }
 
-function fillXp(player, text) {
-  const numbers = Run.lastXp(player);
-  return String(text)
-    .replace("[number]", String(numbers.thieving ?? 0))
-    .replace("[number]", String(numbers.agility ?? 0))
-    .replace("%THIEVING%", String(numbers.thieving ?? 0))
-    .replace("%AGILITY%", String(numbers.agility ?? 0));
+/** The recorded box: "You gained:", then each skill on its own line. */
+function xpText(player) {
+  const { thieving = 0, agility = 0 } = Run.lastXp(player);
+  return `You gained:<br>${thieving} Thieving Experience.<br>${agility} Agility Experience.`;
 }
 
 function dialogueAction(event) {
@@ -126,44 +130,26 @@ function dialogueAction(event) {
   const { player } = event;
   const text = String(event.text ?? "");
 
-  if (event.kind === "message" && text.includes("gives you a jewel as you enter the maze")) {
-    startEntry(player);
-    return;
-  }
   if (event.kind === "message" && text.includes("You gained:")) {
-    player.sendMessage(fillXp(player, text));
-    event.handled = true;
+    event.text = xpText(player);
+    event.box = { statement: true };
     Run.clearXp(player);
     return;
   }
-  if (event.action === "receive" && text.toLowerCase().includes("mystic jewel")) {
-    if (!Common.hasItem(player, Common.itemIds.mysticJewel)) Common.give(player, Common.itemIds.mysticJewel, 1);
+  if (text === "The player exits the maze") {
+    // The way out ends with Brian's own line, so the rest of this branch is not played.
     event.handled = true;
-    return;
-  }
-  if (event.action === "The player exits the maze") {
-    // The jewel's own menu does the leaving; a transcript action only closes the chat.
-    event.handled = true;
+    event.end = true;
+    if (!Obstacles.isBusy(player)) Run.leave(player, { hold: 0, emptyHanded: true });
   }
 }
 
-function activateJewel(event) {
-  const { player } = event;
-  const run = Run.runOf(player);
-  if (!run) {
+function activateJewel({ player }) {
+  if (!Run.runOf(player)) {
     player.sendMessage(Common.message("jewelOutside"));
     return true;
   }
-  const api = Common.api();
-  api.sendMultiChatboxPrompt(
-    player,
-    "Want to come out then? Giving up are you? You know there's no time limit here.",
-    "Yes I'd like to leave!", () => {
-      const zone = run.zone();
-      Run.finish(player, { reason: zone === 0 ? "firstPendulum" : zone === 2 ? "safe" : "caught", reward: zone === 2 });
-    },
-    "No I'm fine thanks.", () => player.getPacketSender().sendInterfaceRemoval(),
-  );
+  if (!Obstacles.isBusy(player)) Run.startBrian(player, Run.VARIANTS.jewel);
   return true;
 }
 
@@ -201,7 +187,8 @@ function attach(api) {
       event.handled = activateJewel(event) === true;
     }
   });
-  api.onItemOnNpc(require("./Traps.RoguesDen").useFlashPowder, { noted: false });
+  api.onNpcRoute(Guards.throwRoute);
+  api.onItemOnNpc(Guards.useFlashPowder, { noted: false });
 }
 
 module.exports = {

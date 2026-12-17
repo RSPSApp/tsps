@@ -2,20 +2,30 @@ import { useEffect, useState } from "react";
 import type { ConfigGroupDescriptor } from "@runelite/client/config/ConfigItem";
 import type { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { ConfigPanel } from "../config/ConfigPanel";
+import { PluginToggleButton } from "./PluginToggleButton";
 
 /**
  * One plugin's settings, opened from the hub as its own view (RuneLite's ConfigPanel):
- * a back arrow to the list, the name, and "Reset" to put every setting back to its default.
+ * a back arrow to the list, the name and the plugin's on/off switch on top; below every
+ * setting, "Reset" to put them back to their defaults and "Back". The two buttons scroll with
+ * the settings.
  * A group may word these itself (`viewLabels`), as a translation plugin does for its language.
  */
 export function PluginConfigView({
     name,
+    description,
+    enabled,
+    onToggle,
     descriptor,
     configManager,
     onBack,
     onReset,
 }: {
     name: string;
+    description?: string;
+    /** Absent for views without a switch (the client's own settings, plugins that can't be turned off). */
+    enabled?: boolean;
+    onToggle?: (enabled: boolean) => void;
     descriptor: ConfigGroupDescriptor;
     configManager: ConfigManager;
     onBack: () => void;
@@ -51,13 +61,26 @@ export function PluginConfigView({
                         <path d="M8.4 3.1 3.9 10l4.5 6.9" />
                     </svg>
                 </button>
-                <span className="rl-plugin-config-title">{name}</span>
-                <button type="button" className="rl-sidebar-text-button" onClick={reset}>
-                    {labels.reset ?? "Reset"}
-                </button>
+                <span className="rl-plugin-config-title" title={description ? `${name}:\n${description}` : name}>
+                    {name}
+                </span>
+                {onToggle ? <PluginToggleButton name={name} enabled={enabled !== false} onToggle={onToggle} /> : null}
             </div>
             <div className="rl-sidebar-scrollable rl-plugin-config-body">
-                <ConfigPanel descriptor={descriptor} configManager={configManager} />
+                <ConfigPanel
+                    descriptor={descriptor}
+                    configManager={configManager}
+                    footer={
+                        <div className="rl-plugin-config-buttons">
+                            <button type="button" className="rl-sidebar-text-button" onClick={reset}>
+                                {labels.reset ?? "Reset"}
+                            </button>
+                            <button type="button" className="rl-sidebar-text-button" onClick={onBack}>
+                                {labels.back ?? "Back"}
+                            </button>
+                        </div>
+                    }
+                />
             </div>
         </div>
     );

@@ -50,4 +50,48 @@ const block = frame.updateBlocks.get(1);
 assert.ok(block?.forcedMovement, "the forced move along the roof still plays");
 assert.deepEqual([block.forcedMovement.endTileX, block.forcedMovement.endTileY], [3219, 3414]);
 
+// Yama's stepping stones: the server moves the player onto the stone and, in the same update,
+// sends the jump from the tile they left. Nothing may draw them on the stone before the jump
+// carries them there from where they stand.
+const stoneFrom = { x: 3220, y: 3414, level: 0 };
+const stoneState = createPlayerSyncState(1, stoneFrom);
+const stoneCtx = new PlayerSyncContext();
+stoneCtx.setBase(BASE.x, BASE.y);
+stoneCtx.setLocalIndex(1);
+stoneCtx.activate(1, stoneFrom);
+for (const empty of stoneCtx.emptyIndices) stoneCtx.flags[empty] = 1;
+const stoneView: any = { index: 1, ...stoneFrom, appearance: Buffer.alloc(0) };
+const decodeStone = (tick: number) => {
+    const data = encodePlayerSync(1, BASE.x, BASE.y, tick, [stoneView], stoneState).subarray(3);
+    const length = data.readUInt16BE(10);
+    return new PlayerUpdateDecoder().decode(data.subarray(12, 12 + length), stoneCtx, {
+        packetSize: length,
+        loopCycle: tick,
+    });
+};
+decodeStone(1);
+Object.assign(stoneView, {
+    x: 3223,
+    y: 3416,
+    resetPath: true,
+    forcedMovement: {
+        startDeltaX: -3,
+        startDeltaY: -2,
+        endDeltaX: 0,
+        endDeltaY: 0,
+        startCycleOffset: 0,
+        endCycleOffset: 27,
+        direction: 1024,
+    },
+});
+const jump = decodeStone(2);
+assert.equal(
+    jump.movements.filter((event) => event.index === 1).length,
+    0,
+    "no teleport onto the stone before the jump",
+);
+const jumpMove = jump.updateBlocks.get(1)?.forcedMovement;
+assert.deepEqual([jumpMove?.startTileX, jumpMove?.startTileY], [3220, 3414], "the jump starts from the tile left");
+assert.deepEqual([jumpMove?.endTileX, jumpMove?.endTileY], [3223, 3416], "and ends on the stone");
+
 console.log("player-sync-teleport-force-move: ok");

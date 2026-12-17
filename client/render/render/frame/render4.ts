@@ -50,8 +50,8 @@ import { getMapIndexFromTile, getMapPlaneId, getMapSquareId } from "../../../rs/
 import { Model } from "../../../rs/model/Model";
 import { ModelData } from "../../../rs/model/ModelData";
 import { Scene } from "../../../rs/scene/Scene";
+import { resolveLiveNpcFaceProfile, resolveNpcFaceProfile } from "../../npc/NpcFaceScope";
 import { getUiScale } from "../../../ui/UiScale";
-import { ClickCrossOverlay } from "../../../ui/devoverlay/ClickCrossOverlay";
 import { GroundItemOverlay } from "../../../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../../../ui/devoverlay/HealthBarOverlay";
 import { HitsplatOverlay } from "../../../ui/devoverlay/HitsplatOverlay";
@@ -191,6 +191,21 @@ import type { WebGLOsrsRendererHost } from "../hostInterface";
 import { RENDER_CONSTANTS } from "../constants";
 import { shouldDrawNpcUnbatched } from "../draw";
 
+/**
+ * NPC draws of the opaque actor pass blend: a fading NPC's opaque faces carry its fade as alpha
+ * (main.frag.glsl, ACTOR_FADE), and every other NPC writes alpha 1.
+ */
+const GL_BLEND = 0x0be2;
+
+function drawNpcBlended(host: WebGLOsrsRendererHost, drawCall: any, drawRanges: any): void {
+    host.app.enable(GL_BLEND);
+    try {
+        host.draw(drawCall, drawRanges);
+    } finally {
+        host.app.disable(GL_BLEND);
+    }
+}
+
 export function renderOpaqueActorPass(host: WebGLOsrsRendererHost, 
         actorDataTextureIndex: number,
         actorDataTexture: Texture | undefined,
@@ -305,14 +320,18 @@ export function renderOpaqueActorPass(host: WebGLOsrsRendererHost,
                                 )
                                 : undefined;
 
-                        if (dynamicMeta) {
-                            const geometry = host.dynamicNpcAnimLoader?.getFrameGeometry(
+                        const loader = host.dynamicNpcAnimLoader;
+                        const faceProfile = resolveLiveNpcFaceProfile(loader, host, map, id);
+                        if (dynamicMeta || faceProfile !== undefined) {
+                            const geometry = loader?.getFrameGeometry(
                                 npcTypeId,
                                 renderSeqId | 0,
                                 frameId,
                                 overlaySeqId | 0,
                                 overlayFrameId | 0,
-                            );
+                                undefined,
+                                faceProfile,
+                            ) ?? (faceProfile !== undefined ? loader?.getBaseGeometry(npcTypeId, faceProfile) : undefined);
                             const hasDynamicGraphics =
                                 !!geometry &&
                                 ((geometry.opaqueVertices.length > 0 &&
@@ -356,7 +375,7 @@ export function renderOpaqueActorPass(host: WebGLOsrsRendererHost,
                         (drawCall as any).numElements[j] = frame[1];
                         drawRanges[j] = frame;
                     }
-                    host.draw(drawCall, drawRanges);
+                    drawNpcBlended(host, drawCall, drawRanges);
 
                     // Second pass: draw world-entity NPCs with deck height + bobbing transform
                     if (weNpcIndices.length > 0) {
@@ -391,7 +410,7 @@ export function renderOpaqueActorPass(host: WebGLOsrsRendererHost,
                             (drawCall as any).numElements[wj] = frame[1];
                             drawRanges[wj] = frame;
                         }
-                        host.draw(drawCall, drawRanges);
+                        drawNpcBlended(host, drawCall, drawRanges);
                     }
                 }
             }
@@ -447,9 +466,12 @@ export function renderOpaqueActorPass(host: WebGLOsrsRendererHost,
             ) {
                 continue;
             }
-            const geometry = entry.cosmetic
-                ? host.dynamicNpcAnimLoader?.getFrameGeometry(entry.cosmetic.typeId, entry.cosmetic.seqId, entry.cosmetic.frameId)
-                : host.resolveUnbatchedNpcGeometry(entry.ecsId);
+            const { cosmetic, map } = entry;
+            const loader = host.dynamicNpcAnimLoader;
+            const geometry = cosmetic
+                ? loader?.getFrameGeometry(cosmetic.typeId, cosmetic.seqId, cosmetic.frameId, -1, -1, undefined,
+                    resolveNpcFaceProfile(loader, host, map, cosmetic.typeId, Math.floor(cosmetic.x), Math.floor(cosmetic.y), cosmetic.plane))
+                : host.resolveUnbatchedNpcGeometry(entry.ecsId, map);
             if (!geometry) continue;
             dynamicNpcs.push({
                 map: entry.map,
@@ -536,10 +558,10 @@ export function renderOpaqueActorPass(host: WebGLOsrsRendererHost,
                     if (priorityPass) {
                         // Let the model's face order determine color against the scene's existing depth.
                         host.app.depthMask(false);
-                        host.draw(dynDrawCall, host.dynamicNpcSingleDrawRanges);
+                        drawNpcBlended(host, dynDrawCall, host.dynamicNpcSingleDrawRanges);
                         host.app.depthMask(true).colorMask(false, false, false, false);
                     }
-                    host.draw(dynDrawCall, host.dynamicNpcSingleDrawRanges);
+                    drawNpcBlended(host, dynDrawCall, host.dynamicNpcSingleDrawRanges);
                 } finally {
                     if (priorityPass) host.app.depthMask(true).colorMask(true, true, true, true);
                     host.dynamicNpcSingleDrawRange[2] = 1;

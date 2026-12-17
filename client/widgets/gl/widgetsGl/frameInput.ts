@@ -1,7 +1,11 @@
+import { ClientState } from "../../../game/ClientState";
 import type { InputManager } from "../../../game/InputManager";
+import type { WidgetNode } from "../../WidgetNode";
+import { hasWidgetInteraction } from "../../hasWidgetInteraction";
 import { GLRenderer } from "../renderer";
 import { ensureInput } from "../ui-input";
 import type { CachedClickTarget, WidgetClickMeta } from "./clickTypes";
+import { CANCEL_SELECTION_HANDLER } from "./constants";
 export function beginWidgetUiFrame(glr: GLRenderer): void {
     try {
         const input = ensureInput(glr, () => {}, undefined);
@@ -95,4 +99,32 @@ export function cleanupWidgetClickTarget(canvas: HTMLCanvasElement, uid: number)
         (canvasAny.__inputBridge as any)?.getClicks?.() ||
         canvasAny.__clicks;
     clicks?.unregister?.(targetId);
+}
+
+/**
+ * While a spell or item is selected, a drawn widget without options has a click target that
+ * cancels the selection. An identical rebuild isn't redrawn, so its new widget takes over the
+ * target of the one it replaced.
+ */
+export function keepCancelSelectionTarget(canvas: HTMLCanvasElement, before: WidgetNode, after: WidgetNode): void {
+    if (!ClientState.isSpellSelected && ClientState.isItemSelected !== 1) return;
+    // Only where one was drawn: a widget scrolled out of view has a position but no target.
+    if (!(before as any).__clickTargetId || hasWidgetInteraction(after)) return;
+    const canvasAny = canvas as any;
+    const target: CachedClickTarget = {
+        id: `widget:${after.uid}`,
+        rect: { x: after._absX ?? 0, y: after._absY ?? 0, w: after._absWidth ?? 0, h: after._absHeight ?? 0 },
+        priority: 50,
+        onClick: CANCEL_SELECTION_HANDLER,
+        requiresPress: true,
+        persist: true,
+        widgetUid: after.uid,
+    };
+    (canvasAny.__clickTargetCache as Map<number, CachedClickTarget> | undefined)?.set(after.uid, target);
+    (after as any).__clickTargetId = target.id;
+    const clicks =
+        (canvasAny.__input as any)?.getClicks?.() ||
+        (canvasAny.__inputBridge as any)?.getClicks?.() ||
+        canvasAny.__clicks;
+    clicks?.register?.(target);
 }

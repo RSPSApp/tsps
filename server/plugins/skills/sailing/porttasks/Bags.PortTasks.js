@@ -8,6 +8,7 @@ const PENDING_ATTRIBUTE = "port-tasks:pending-bag-rewards";
 const COINS = [[800, 1200], [1600, 2400], [2400, 3600], [3600, 5400], [6400, 9600]];
 const SIZES = ["Tiny", "Small", "Medium", "Large", "Huge"];
 const PENDING_COIN_ATTRIBUTE = "port-tasks:pending-coin-bags";
+const FULL_TEXT = "You need at least two free inventory spaces to open<br>this sack.";
 
 function openCoinBag({ player, itemId, item, slot, interfaceId }) {
   const size = common.DATA.coinBags.indexOf(itemId);
@@ -16,6 +17,13 @@ function openCoinBag({ player, itemId, item, slot, interfaceId }) {
   const inventory = player.getInventory();
   if (interfaceId !== Inventory.INTERFACE_ID && interfaceId !== CacheDefinitions.getComponentId("inventory:items")) return false;
   if (inventory.getItems()[slot] !== item || item.getId() !== itemId || item.getAmount() < 1 || player.busy()) return true;
+  if (inventory.getFreeSlots() === 0) {
+    // Live refuses with the bag in an objectbox at 0 free slots and opens it at 1, despite the
+    // text (rsprox local 1002482 t8550/t9721 refused, t8987 opened).
+    const { DialogueChainBuilder, ItemStatementDialogue } = common.core();
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, FULL_TEXT)));
+    return true;
+  }
   const [min, max] = COINS[size];
   const pending = { ...(player.getAttribute(PENDING_COIN_ATTRIBUTE) ?? {}) };
   const stored = pending[itemId];
@@ -37,7 +45,7 @@ function openCoinBag({ player, itemId, item, slot, interfaceId }) {
   inventory.refreshItems();
   delete pending[itemId];
   player.setAttribute(PENDING_COIN_ATTRIBUTE, pending);
-  player.sendMessage(`You open the bag and find ${coins.toLocaleString("en-GB")} coins.`);
+  // Live sends no chat line: only the inventory update (rsprox local 1002444 t45/46, 1002482 t4847/5062/5261).
   return true;
 }
 
@@ -72,7 +80,7 @@ function openRewardBag({ player, itemId, item, slot, interfaceId }) {
   inventory.refreshItems();
   delete pending[itemId];
   player.setAttribute(PENDING_ATTRIBUTE, pending);
-  player.sendMessage(`You open the bag and find ${reward.amount.toLocaleString("en-GB")} x ${CacheDefinitions.getItem(rewardId).name}.`);
+  // Silent like the coin bag: the drop just appears (rsprox local 1002444 t45, 1002482 t4847).
   return true;
 }
 

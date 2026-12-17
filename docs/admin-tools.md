@@ -21,7 +21,7 @@ your own player. Bots and other world profiles are excluded.
 | Player editor | Skills, Quests, Staff, Inventory, Equipment, Bank, Character |
 | Cheats | Resources/combat, temporary modes, self-only bank |
 | Spawn | NPCs and Items searches with native previews, Spawn 1 under me, Spawn X, Clear my NPCs |
-| Bots | Built-in spawn behaviors, routines, activity launchers, self-bot toggle and active bot management |
+| Bots | Bot and activity spawning, routine presets, saved setups, bot plans, self-bot toggle and active bot management |
 
 Teleport to map location opens the world map above the panel. Use the map's dungeon
 and submap navigation, pan or zoom, then click a tile to teleport the selected
@@ -32,21 +32,8 @@ also cancel it, and the click rechecks permissions and the target's live session
 The Character section contains all four spellbooks and the Preserve, Rigour and
 Augury unlocks. These actions affect and save the selected player.
 
-The Bots tab uses the same routine catalogue and deployment limits as the standalone
-browser. `::bots` opens the tab. Use `::bots browser` to open the standalone browser
-and access saved setups and deployment plans. Bare `::bots` also opens that browser
-when AdminPanel is disabled.
-
-Under Spawn bots, select a routine or activity and click Configure. Set the quantity
-with the minus/plus controls or click the number to enter it. Some routines allow
-you to change the spawn location or copy your base skill levels. Click Spawn to
-deploy. The result appears above the Spawn and Back controls.
-
-Under Active bots, select a bot and click Manage bot to see its behavior, stats,
-equipment, rename, inspection and manual-control actions. Each action checks its
-original command permission and the bot's live registration. Use `::botback` to
-return to your character after manual control. My character has a separate
-Start/Stop control for your own bot controller.
+Bots are not part of this panel. `::bots` opens the BotScripts window (Bots, Scripts, Plans, Me)
+and `::bot` is its text command; see `server/docs/agents/bot-scripts.md`.
 
 Teleports has no details panel or second action button. Folder clicks only
 expand/collapse. Search reveals matching descendants; clearing it restores prior
@@ -176,11 +163,10 @@ Container grants also require `::item` for your character or `::give` for anothe
 player. Other container edits use `::copybank` permission. Staff rank changes
 have their own Owner minimum and can only modify lower ranks.
 
-## Enable, disable and remove
+## Availability and configuration
 
-Install AdminPanel from the Hub and restart the world to register `::admin`. The
-repository's `server/plugins/tools/AdminPanel.entry.js` is the source entry for
-the optional package.
+AdminPanel ships with TSPS and registers `::admin` during normal server startup.
+No Plugin Hub installation or manual enable step is required.
 
 To disable the in-game panel, merge this into the existing
 `server/data/definitions/world.local.json` and apply at a planned restart:
@@ -189,7 +175,9 @@ To disable the in-game panel, merge this into the existing
 { "plugins": { "AdminPanel": false } }
 ```
 
-Remove AdminPanel through the Hub to unregister the panel at the next restart.
+Remove that override or set `AdminPanel` to `true` to restore the panel at the next
+restart. If you previously imported the standalone AdminPanel ZIP, remove that
+imported copy through the Hub before restarting with the bundled panel.
 
 ## Validation
 

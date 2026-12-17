@@ -11,6 +11,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const Entrances = require("../plugins/areas/deathsoffice/Entrances.DeathsOffice");
+const { SCRIPT_BOT_ATTRIBUTE } = require("../plugins/bots/Spawn.Bots");
 
 let core;
 let exitOverride = null;
@@ -62,4 +63,24 @@ test("with no respawn point set the tutorial's portal leads to Lumbridge, and ou
   tutorial.delete(player);
   player.setAttribute("respawn-point:point", "edgeville");
   assert.equal(exitOverride(player), null);
+});
+
+test("stepping into the office tells the league (Visit Death's Domain, rsprox 1718 tick 581)", (t) => {
+  const player = actor(t);
+  const seen = [];
+  PM.createApi("DeathsOfficeEnteredTest").onCustomEvent("deaths-office:entered", (event) => seen.push(event.player));
+  const request = { player };
+  PM.emitCustomEvent("deaths-office:enter", request);
+  assert.equal(request.entered, true);
+  assert.deepEqual(seen, [player]);
+});
+
+test("a scripted bot's first grave skips Death's tutorial (the bots plugin answers deaths-office:skip-tutorial); a player's goes to it", (t) => {
+  const api = PM.createApi("DeathsOfficeTutorialBotTest");
+  const firstGrave = (player) => { const ask = { player, accepted: false }; api.emitCustomEvent("gravestones:first-grave", ask); return ask.accepted; };
+  assert.equal(firstGrave(actor(t)), true);
+  const bot = actor(t);
+  bot.setPlayerBot(true);
+  bot.setAttribute(SCRIPT_BOT_ATTRIBUTE, true);
+  assert.equal(firstGrave(bot), false);
 });

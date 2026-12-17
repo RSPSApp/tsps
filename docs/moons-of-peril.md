@@ -51,6 +51,14 @@ so that part is a choice, not a capture. When a special takes the Moon away, it 
 The Moons' own NPC ids have no name in the cache, so the stat loader skips them; they take
 their visible forms' stats (13011-13013).
 
+### Lobby observation
+
+Players near a Moon's statue see its special-attack NPCs and scenery, including when the arena
+is empty. The preview has no gameplay rewards or effects on spectators. It forwards visual
+packets only: neither personal synth sounds nor area sounds are forwarded to lobby viewers
+(recordings 1104/1135).
+
+
 ## Sources
 
 | Recording | Revision | World | What it has |
@@ -180,6 +188,21 @@ special's tile:
 
 ## Blood Moon
 
+### Blood Moon step-under
+
+Stepping under Blood Moon during its normal three-hit combo avoids the third attack as well as
+its healing: no third accuracy/damage roll, curse stack or siphon. Earlier attacks and the separate
+off-glyph burn still apply (OSRS Wiki, Moons of Peril/Strategies).
+
+
+
+### Blood special damage timing
+
+Rain pools hurt only on their explosion cue, not while forming or fading. Jaguar cleaves resolve
+on the strike tick after player movement, and no seventh cleave fires after retreat. Entering an
+otherwise empty arena immediately shows its current normal-attack circle.
+
+
 ### Blood Jaguar (New Moon)
 
 | Tick | What happens | Source |
@@ -190,7 +213,7 @@ special's tile:
 | 3 | "<col=e00a19>You suddenly feel drained. A blood jaguar is shaping from your blood!</col>". The player takes up to 15 damage, which heals the Moon. Moon animation 11000 (`npc_djinn_01_magic`, delay 30) every 6 ticks from here. Projectile 2227 from the Moon to the jaguar by the safe glyph. | capture; Wiki |
 | 7, then every 6 | 24 `pmoon_boss_blood_pool` locs (51046, shape 10) on the ring next to the Moon (every tile at x=-1 or +5, y=-1..+5, and at y=-1 or +5, x=-1..+5). Sounds 8783, 8729. Despawn animation after 3 ticks, removed after 5. Seven waves. | capture |
 | 10, then every 6 | Jaguars attack (animation 10959, sounds 8819 and 7878). Each cleaves the two tiles in front for up to 9, and pools hit for up to 6. Jaguar damage heals the Moon 3x and pool damage 2x. A hit shows loc animation `vfx_djinn_blood_pool_attack_01` on the pool tile and projectile 2227 to the Moon. | capture; Wiki |
-| - | Hitting the jaguar by the safe glyph gives back the sapped hitpoints: a heal hitsplat equal to the damage dealt, capped by `pmoon_boss_ad_hp`, which counts down to 0. At 0: "This jaguar doesn't possess any of your blood!" | capture; Wiki (up to 25) |
+| - | Hitting the jaguar by the safe glyph gives back the sapped hitpoints: a heal hitsplat of `floor(damage / 5)`, capped by remaining `pmoon_boss_ad_hp` and missing player HP (recording 1693: 32→6, 10→2, 36→3 capped). `pmoon_boss_ad_hp` counts down to 0. At 0: "This jaguar doesn't possess any of your blood!" | capture; Wiki (up to 25) |
 | ~43 | The floor locs despawn (animation 10980). Jaguars play 10960 and lose their ops. | capture |
 | ~45 | Moon attackable again. The next circle spawns at glyph 1, and the focus becomes 1 eight ticks later. Jaguars are removed two ticks later. | capture |
 
@@ -237,6 +260,7 @@ Stacks fall by 2 every 5 ticks (Wiki), and relighting both braziers clears them.
 | 8, then every 8 | Ice floor waves: map animations `vfx_djinn_ice_floor_spawn_01`, then `_idle_01` (delay 30) and `_attack_01` (delay 90), on 27-132 tiles in crosses around the blocks. Area sounds 8925 and 8909 (delay 70) at each block. A shard hit does light damage, on wave+3, judged after wave+2's movement: captured players step off on wave+2 unharmed, and the one captured hit lands on wave+3. | capture; Wiki |
 | - | The block's bar is headbar 22, 160 wide, empty after the last punch; the cracked block stays. | capture |
 | - | Punching the target block (unarmed, animation 422) does 8 per hit (9 at rev 226, hitsplat 43) off `ad_hp` (sound 8919). At 0: `icicle_state` set to that block, `wearprevent` 0, "You retrieve your weapon from within the cracked ice.", the weapon category comes back, the block cracks (11032), sounds 8921 and 3284. Clicking again: "You've already retrieved your weapon!" | capture |
+| - | A player who walks in partway through gets a smaller block: rsprox 1104 enters at tick 21 (the weapon freezes at 22) and gets `ad_hp` 48, six punches. Ours scales the 72 to the time left between the freeze (4) and the burst (51), rounded up to whole punches; one capture, so the exact formula is a fit. In after the burst, nothing freezes. | capture 1104; Wiki (specials scale to the time left on entry) |
 | 9-51 | The Moon loses about 7-8 hitpoints every 8 ticks while away. | capture |
 | 51 | All blocks explode (11035, sound 8924) and are removed a tick later. The circle returns at glyph 5. | capture |
 | 55 | The Moon comes back (`jump=true`, 11011). Focus 4, then 5. | capture |
@@ -274,7 +298,7 @@ Clones), with a chance that reaches 100% at 100 stacks (Wiki).
 | 2 | The player is knocked to the centre (+2, +2) and bound there. | capture; Wiki |
 | 4-6 | The Moon disappears (11021) and is removed. | capture |
 | 10 | Clones (`pmoon_boss_eclipse_clone`, 13019, 5x5, no ops) start: five waves of three, a clone every 2 ticks, waves 9 ticks apart (10, 12, 14, 19, 21, 23, ...). Each spawns 3 tiles from the Moon's tile in one of eight directions ((±3, 0), (0, ±3), (±3, ±3)), facing the centre, with animation 11019. | capture |
-| +3 after each spawn | The clone attacks (11022). Facing it parries: the player's attack lands on the Moon (sound 8681) with 100% accuracy, and the player takes 0. The clone leaves (11021) and is removed. | capture; Wiki |
+| +3 after each spawn | The clone attacks (11022). Facing it parries: the player's attack lands on the Moon (sound 8681) with 100% accuracy, and the player takes 0. The clone leaves (11021) at +5 and is removed at +7, even when this crosses the phase boundary. | capture; Wiki |
 | ~55 | The circle returns at glyph 5. The Moon comes back (`jump=true`, 11020) facing it. | capture |
 
 Only melee damages the Moon during Clones. Combat Achievement "The Clone Zone" fails with "You have
@@ -284,7 +308,7 @@ failed <col=06600c>The Clone Zone</col>: You attacked the main Eclipse Moon."
 
 | Tick | What happens | Source |
 | ---: | --- | --- |
-| 0 | Focus 0. Moon not attackable, facing the shield, animation 11017. `pmoon_boss_eclipse_moon_shield` (13020, 2x2) spawns at (+5, -2) with animation 10973 and area sound 8678. | capture (5 phases) |
+| 0 | Focus 0. Moon not attackable, animation 11017. Retail faces the shield from this tick; our shared Moon starts coordinate-facing on ray ticks from 10 (each fighter has a personal shield). `pmoon_boss_eclipse_moon_shield` (13020, 2x2) spawns at (+5, -2) with animation 10973 and area sound 8678. | capture (5 phases) |
 | 2 | The player is knocked to (+5, -3), behind the shield. `pmoon_boss_eclipse_pathing_blocker` (51049) at (-2, -2). | capture |
 | 10 | The shield walks the ring around the Moon, one tile a tick, counter-clockwise: west along y=-2 to (-2, -2), north to (-2, +5), east to (+5, +5), south to (+5, -2). It pauses about 3 ticks at each corner and turns to face the next leg. | capture |
 | every 3 from 10 | A ray: Moon animation 11018 with spotanim 2784 (delay 5), sound 8645. A tick later, projectile 2781 (20-50, heights 152 to 50) hits the shield if the player is behind it. Otherwise it hits the player (20-60, heights 152 to 17, sound 8638) for minor damage and about +9 blinding. | capture; Wiki |
@@ -355,13 +379,19 @@ and the moss lizard traps (below) are the Hunter plugin's.
 | Cooking stove (`pmoon_range`, 51362) Cook, or raw bream / moss lizard used on it | One action a tick until none are left: `human_cooking_walkmerge_norestart`, sound 2577. 30 Cooking; bream 45 xp and never burns, "Your cooking knowledge allows you to cook two fish at once!" for a second; a lizard 60 xp and up to two extra cuts ("Your cooking knowledge allows you to cut extra meat from the lizard!": estimate). "You haven't got anything to cook." | capture (90 attempts); Wiki |
 | Cooking stove, Make-cuppa | `human_eat` (829), sound 2401, "You drink the tea and find yourself feeling energised!" (spam), full run energy. | capture (10 attempts) |
 | Supply crates (`pmoon_supply_crate`, 51371) | The Fishing, Hunting and Herblore kits hand over the tools the player lacks, and two vials of water every time, in an object box: "You take a knife and a big net from the crates.", "You take some rope and a butterfly net from the crates.", "You take a pestle and mortar and some vials of water from the crates."; `human_pickuptable_walkmerge`, sound 2582. Take-from asks which kit (estimate: no response was captured). | capture |
-| Grubby sapling (`pmoon_grub_sapling`, 51365) Collect-from | Two ticks after arriving: `hunting_searching_bushes_norestart` (13149), sound 7925, a moonlight grub; sometimes two (a sound each), "Your hunting knowledge allows you to find an extra grub."; 0.05 Hunter xp per level for each grub; any number of grubs may be held. "Your inventory is too full to hold any more grubs." | capture 1693 tick 2062; capture 1104 (rev 237) for the animation (rec 1693, rev 226, sent 10792, a thrall walk in the rev 242 cache); Wiki (xp) |
+| Grubby sapling (`pmoon_grub_sapling`, 51365) Collect-from | One click keeps collecting every two ticks after the first two-tick delay, until movement, logout, an inventory or attack action, a full stop, another Moons action, or a full inventory; each yield plays `hunting_searching_bushes_norestart` (13149) and sound 7925, and gives a moonlight grub (sometimes two, with "Your hunting knowledge allows you to find an extra grub.") and 0.05 Hunter xp per level for each grub. Any number of grubs may be held. "Your inventory is too full to hold any more grubs." | Official OSRS videos [4:15](https://www.youtube.com/watch?v=LNKOF0IkXJ4&t=255s) and [1:44](https://www.youtube.com/watch?v=cR9LPjTR_xM&t=104s) show repeated yields; issue #7030 video. Rec 1693 tick 2062 shows the first yield. Rec 1104 (rev 237, Leagues VI) ticks 25280-25282 and 26605-26607 shows no second yield despite free slots; this conflicts with the videos. Their world, date and revision are unknown. Wiki (xp) |
 | Pestle and mortar on a grub | `human_herbing_grind_restart`, sound 2608 (delay 25), paste; sometimes two grubs at once, "Your herblore knowledge allows you to crush an extra grub." | capture |
-| Paste on a vial of water | 38 Herblore: `human_herbing_vial` (363), sound 2608, a Moonlight potion of 2 doses, or 3 / 4 with "Your potion making knowledge allows you to squeeze out an extra dose!" / "...two extra doses!" (no xp, Wiki). | capture (11 makes) |
+| Paste on a vial of water | 38 Herblore: `human_herbing_vial` (363), sound 2608, a Moonlight potion of 2 doses, or 3 / 4 with "Your potion making knowledge allows you to squeeze out an extra dose!" / "...two extra doses!" (no xp, Wiki). One use keeps mixing, a potion every 2 ticks (Wiki recipe) until the paste or vials run out; movement or another action stops it. | capture (11 makes); Wiki. Rec 1104 shows potions a tick apart, but that player held the Friendly Forager relic ("All items are processed at once") |
 | River fishing (`river_fishing_spot` 62193 at (1501, 9698) and (1521, 9689)) | 20 Fishing and a big fishing net. Fish sets `river_fishing_is_fishing` (15454), `river_fishing_dir` (15453) to the middle lane and plays `human_largenet_looping`; the spot and the stream's click zones (`river_fishing_clickzone` 62191) turn into "Stream" tiles to Align-net in, which sets the lane without walking. Fish (`pmoon_fish`, spotanim 2799) set off every 2 ticks in two legs (90 and 80 cycles), the second 3 ticks after the first, starting, turning and ending each in a column picked on its own (capture 1693; the southern spot's river bends, so its first leg starts 4 columns east of the lanes); the end column is the fish's lane, and one reaching the net's lane is a raw bream (3 xp), a second on a skilling roll (7-35 xp by level, Wiki) with "You manage to catch an additional fish!". Walking, a full inventory or 30 seconds without a click stop it. | capture (rev 237's click zones; 1693's fish); Wiki; the rev 241 locs and varbits; the catch tick and the roll's odds: estimates |
 | Food | `food.json`: cooked bream heals the lower of Cooking/3 and Fishing/3, to the nearest ("You eat the bream.", capture); cooked moss lizard the lower of Cooking/3 and Hunter/2, rounded down. | Wiki; capture |
 | Moonlight potion (`Potions.plugin.js`) | Prayer: the greater of 7 + 25% Prayer and 7 + 30% Herblore (none below 38 Herblore). Attack, Strength, Defence: 3 + 10% from 33 Herblore, 5 + 15% from 45 / 55 / 66; Defence 7 + 20% from 70, held like a divine potion's for five minutes without its damage. | Wiki |
 | Leaving Neypotzli | Bream, moss lizards, grubs, paste and sulphurous essence go and moonlight potions turn into vials of water: "The resources from Neypotzli fizzle to dust as they are severed from its magic." Checked on every map square crossed and at login; a copy of Neypotzli counts as Neypotzli. Neypotzli is the caverns (x 1344-1535, y 9536-9727, plane 0) and the antechamber (x 1408-1471, y 9600-9663, plane 1). | capture (essence: local 1001301 tick 2048, rev 237); Wiki |
+
+Cooking commits at most one action per player per world tick, including a stove re-click after
+the automatic cook on that tick. Re-clicking keeps automatic cooking going. The existing
+Cooking-level chances still determine a second bream or extra lizard meat; two fish are not
+guaranteed. This addressed #7050 item 1; potion batching (item 2) is described in the camps table. River timing/lanes remain open.
+The packet/repeater regression is in `server/tests/perilous-moons-camp-instance.test.cjs`.
 
 ## Moss lizard traps
 
@@ -392,7 +422,7 @@ and 3088); that is not implemented.
 
 | Tick | What happens |
 | ---: | --- |
-| 1 | Every `<moon>_dead` varbit back to 0. "Your Lunar Chest count is: <col=ff0000>N</col>." through Combat Achievements' "Moons of Peril" kill count (varp `total_pmoon_chests`, 4186). The loc shows `chest_sun01_open01` (51347) to the player. `pmoon_rewardinv` (847) is filled and `pmoon_reward` (868) opens as a modal, with sound 2655 and `interface_inv_init` on `reward_inv` (868:5, "Withdraw-1" / "Withdraw-all", ops 1, 2, 10). |
+| 1 | Every `<moon>_dead` varbit back to 0. "Your Lunar Chest count is: <col=ff0000>N</col>." through Combat Achievements' "Moons of Peril" kill count (varp `total_pmoon_chests`, 4186). The loc shows `chest_sun01_open01` (51347) to the player for 4 ticks, then `chest_sun01_default01` again, whether or not the reward window is still open (1693 tick 3604-3608; 1104 ticks 24762-24766, 26839-26843, 27157-27161; 3276 ticks 30822-30826). `pmoon_rewardinv` (847) is filled and `pmoon_reward` (868) opens as a modal, with sound 2655 and `interface_inv_init` on `reward_inv` (868:5, "Withdraw-1" / "Withdraw-all", ops 1, 2, 10). |
 | - | Withdraw-1 / Withdraw-all ("You take the items from the chest." once it is empty). `bank_all` (868:20): "You deposit your items into the bank." Uniques and loot go to the collection log as they are rolled. Loot left in the chest waits for the next Claim. |
 
 With nothing subdued: "You need to subdue at least one of the Moons before you can claim a
@@ -445,6 +475,18 @@ Where neither a capture nor the Wiki gives the value, the data marks it `estimat
   only client-side; the server lets the player walk through them.
 - Blinding's glance takes 12 (8 in Clones) off the hit's damage rather than its max hit.
 
+### Late entry during Blood Jaguars
+
+An entrant joining at special offsets 3–41 schedules their initial drain for entry +3 ticks,
+with the message and projectile, once only. The raise sound plays at entry +1.
+Entries at offsets 42–44 have no drain because it could not land before retreat. Leaving or stopping the special cancels
+it. This implementation retains the existing 1–15 damage roll and matching Moon heal.
+**Parity limit:** recording 1104's offset-39 entry shows the delayed effect but a zero hitsplat;
+the retained late-entry damage roll is not established by that recording. Scaling across late
+entry offsets remains unresolved.
+
+
+
 ## Status
 
 Built and checked with the agent MCP:
@@ -456,7 +498,7 @@ Built and checked with the agent MCP:
 - **The reward room:** claiming, the loot, withdrawing and banking, the kill count, Eyatlalli's
   sacrifice and essence.
 
-Bloodrager: the dual macuahuitl rolls two splats with the maximum divided between them; a missed first ordinary splat makes the second miss. Each accurate splat with the full Blood Moon set (including broken armour) has a 33% chance to bring the next attack one tick earlier, capped at one tick per attack. Blood Infusion rolls each splat independently with 25% more accuracy and maximum hit and guarantees that effect if either is accurate. The engine uses one tick between splats for both NPC and player targets; player-target spacing follows the general equipment description and is not capture-verified. The effect is evaluated when the attack is launched; exact retail proc timing has not been captured here.
+Bloodrager: the dual macuahuitl rolls two splats with the maximum divided between them; a missed first ordinary splat makes the second miss. Each accurate splat with the full Blood Moon set (including broken armour) has a 33% chance to bring the next attack one tick earlier, capped at one tick per attack. Blood Infusion rolls each splat independently with 25% more accuracy and maximum hit and guarantees that effect if either is accurate. The engine uses one tick between splats for both NPC and player targets; player-target spacing follows the general equipment description and is not capture-verified. The effect is evaluated when the attack is launched. rsprox captures 3929 and 3932 match that: a proc shows `special_dual_macuahuitl_spotanim` (2792) in slot 1 on the swing that procs, before its hits land, and the next swing comes 3 ticks later (see weapon-data.md, "Dual macuahuitl").
 
 Frostweaver (Blue Moon set effect) is documented in `blue-moon-spear.md`.
 
@@ -490,6 +532,42 @@ the player is put in the arena. `Arena.MoonsOfPeril.js` offers the way in as
 not taken while it plays (no capture closes it). Leaving mid-scene (a logout) keeps
 stage 28, so it plays again.
 
+## Perilous Moons: the story scenes (#5161)
+
+From capture 1693 and the Wiki, in `PerilousMoons.Quest.js`:
+
+- **The gate:** a builder (12871, Talk-to) stands at (1435, 3121) facing north, and the two gate
+  guards (13054) face south. Builder lines use the heads 12872 and 12873 and the guard's lines 13054. During
+  Attala's "No! We've more than enough humans" a messenger guard (12880) comes out of the gate to
+  (1435, 3125), and goes back and is removed after "Get back to your post!". Zuma leaving is a fade
+  (out, controls off, stage 5 on the third tick, back in on the fourth).
+- **Passing the gate and Cam Torum:** a 50-cycle fade, the player moved on the third tick. The first
+  arrival sets stage 6. A plank carrier (12874) walks the main street, and each new street zone
+  (`9826`, one bit per zone; count in `9827`, up to 4) has the nearest citizen or guard jeer at the
+  player three ticks later. Ours uses the Wiki-sourced street NPCs, not the capture's.
+- **Neypotzli:** the entrance fades (stage 8 on the second tick); tunnels and cavern doors use a
+  15-cycle fade with "You follow a long and winding tunnel before emerging on the other side." Builders (12876 at the gate, 12877 in
+  Neypotzli) answer Talk-to by stage. At the murals Attala walks to Zuma at (1446, 9631) over
+  13 ticks, and varbit 9823 counts the murals (1, then 2).
+- **The forge:** the blacksmith scene plays in the player's own copy of the forge with NPC 12882
+  (forge animation 899 and sound 2725, anvil animation 8894, sparks 199), then puts the player back
+  at (1448, 9582, 1).
+- **The ritual:** each item placed is animation 827 with sound 2739 and an item box; the paste starts
+  the ritual (stage 27): the monolith (51379) animates 11052 then 11053, with a camera shake and
+  sound 1678.
+- **The Moons:** a kill plays no conversation; two ticks later "Eyatlalli's voice echoes through the
+  surrounding earth." as a game message and Eyatlalli's overhead line for that Moon (another once
+  all three are dead). The words are the Wiki transcript's; rec 1693 ends the message "..."
+  instead. The stage stays 29 after the last kill, and the journal moves on to the trio then. The first of the trio's last lines after the kills sets 30; once Jessamine's and Zuma's have both
+  been heard it is 31.
+  Completion fades out and in before the scroll.
+
+- **Zuma:** the quest's Zumas (13363 at the gate, 13364 in the city, 13365 in Neypotzli) show as
+  12860, which the generated dialogue index does not list, so by name they got his own page (his
+  post-quest talk). His Talk-to now plays the quest's variant for the stage.
+
+Not done: the Neypotzli HUD (interface 869) and the glyph action.
+
 ## Open questions
 
 - The Locate target: whether it is fixed or per player, and its exact row (see Locate above).
@@ -499,3 +577,4 @@ stage 28, so it plays again.
 - How a special's pieces look to a second player in the same arena (no recording has one).
 - River fishing in rev 241: how often fish come and how lanes are chosen (the captures are rev 237's click zones).
 - Weapon-freeze punch damage: 9 at rev 226, 8 at 234-237.
+- Late-drain scaling for Blood Jaguar entry offsets 3–44.

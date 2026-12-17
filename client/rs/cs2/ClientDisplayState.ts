@@ -19,6 +19,8 @@ export const clientDisplayState = {
     freeCamSpeed: 12,
     freeCamSlowSpeed: 6,
     platformType: PLATFORM_DESKTOP,
+    /** setantidrag: extra client cycles an item waits before it drags. 0 adds nothing. */
+    antiDrag: 0,
 };
 
 export function resetClientDisplayState(): void {
@@ -26,4 +28,5 @@ export function resetClientDisplayState(): void {
     clientDisplayState.freeCamSpeed = 12;
     clientDisplayState.freeCamSlowSpeed = 6;
     clientDisplayState.platformType = PLATFORM_DESKTOP;
+    clientDisplayState.antiDrag = 0;
 }

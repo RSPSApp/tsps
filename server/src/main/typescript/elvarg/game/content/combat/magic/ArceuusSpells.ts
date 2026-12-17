@@ -69,6 +69,9 @@ const DEATH_CHARGE_UPGRADED_END_GRAPHIC = 3289;
 /** Wiki (Death Charge): the upgrade restores energy "from two targets per cast". */
 const DEATH_CHARGE_UPGRADED_KILLS = 2;
 
+/** Resurrection spells need one of these: the Book of the Dead, or the Arcane grimoire, which acts as one (Wiki). */
+const BOOKS_OF_THE_DEAD = [25818, 26551];
+
 /** The cache's self-cast Arceuus animation (human_cast_selfimbue). */
 const SELF_IMBUE = 8970;
 
@@ -173,9 +176,27 @@ const THRALL_COOLDOWN = { attribute: "arceuus:thrall-until", duration: 10_000, m
  * since revision 237 (no capture has a zombie rising since then).
  */
 const RESURRECT = 8973;
-const GHOST = { cast: 1873, impact: 1903, rise: 13683, kind: "ghostly" };
-const SKELETON = { cast: 1874, impact: 1904, rise: 13684, kind: "skeletal" };
-const ZOMBIE = { cast: 1875, impact: 1905, rise: 13685, kind: "zombified" };
+/**
+ * Each kind's casting and combat set, the same pair for every tier: the rise
+ * animation and impact graphic ride the add, the attack animation is the tendrils (ghost) /
+ * champion (skeleton) / normal (zombie) thrall one - not the NPC definition's own - and the
+ * ghost's magic and the skeleton's ranged attacks launch their travel projectile; the melee
+ * zombie sends none. The travel starts are client cycles after the attack tick, the heights
+ * the projectile's own.
+ */
+const GHOST = {
+    cast: 1873, impact: 1903, rise: 13683, kind: "ghostly", attack: 11101,
+    travel: { id: 1907, start: 15, startHeight: 110 },
+};
+const SKELETON = {
+    cast: 1874, impact: 1904, rise: 13684, kind: "skeletal", attack: 13672,
+    travel: { id: 1906, start: 57, startHeight: 100 },
+};
+const ZOMBIE = { cast: 1875, impact: 1905, rise: 13685, kind: "zombified", attack: 13681 };
+/** Live's per-spell cast sound, in the cast tick (the *_cast_and_fire sounds). */
+const GHOST_CAST_SOUND: Record<string, number> = { lesser: 5061, superior: 5028, greater: 5063 };
+const SKELETON_CAST_SOUND: Record<string, number> = { lesser: 5025, superior: 5039, greater: 5048 };
+const ZOMBIE_CAST_SOUND: Record<string, number> = { lesser: 5040, superior: 5057, greater: 5058 };
 
 /** Self-cast Arceuus spells. Targeted spells remain in their respective packet handlers. */
 export class ArceuusSpells {
@@ -272,15 +293,15 @@ export class ArceuusSpells {
                 player.getPacketSender().sendRunEnergy();
             },
         })],
-        ["resurrect lesser ghost", new ArceuusSelfSpell({ id: 25511, level: 38, experience: 55, runes: [rune(558, 5), rune(556, 10), rune(564)], cooldown: THRALL_COOLDOWN, castDelay: true, blocked: (p) => ArceuusThralls.refusal(p), animation: RESURRECT, graphic: GHOST.cast, effect: (p) => ArceuusThralls.summon(p, 10878, 2, 1, 6, GHOST) })],
-        ["resurrect superior ghost", new ArceuusSelfSpell({ id: 25506, level: 57, experience: 70, runes: [rune(560, 5), rune(557, 10), rune(564)], cooldown: THRALL_COOLDOWN, castDelay: true, blocked: (p) => ArceuusThralls.refusal(p), animation: RESURRECT, graphic: GHOST.cast, effect: (p) => ArceuusThralls.summon(p, 10879, 4, 2, 6, GHOST) })],
-        ["resurrect greater ghost", new ArceuusSelfSpell({ id: 25507, level: 76, experience: 88, runes: [rune(565, 5), rune(554, 10), rune(564)], cooldown: THRALL_COOLDOWN, castDelay: true, blocked: (p) => ArceuusThralls.refusal(p), animation: RESURRECT, graphic: GHOST.cast, effect: (p) => ArceuusThralls.summon(p, 10880, 6, 3, 6, GHOST) })],
-        ["resurrect lesser skeleton", new ArceuusSelfSpell({ id: 25509, level: 38, experience: 55, runes: [rune(558, 5), rune(556, 10), rune(564)], cooldown: THRALL_COOLDOWN, castDelay: true, blocked: (p) => ArceuusThralls.refusal(p), animation: RESURRECT, graphic: SKELETON.cast, effect: (p) => ArceuusThralls.summon(p, 10881, 2, 1, 6, SKELETON) })],
-        ["resurrect superior skeleton", new ArceuusSelfSpell({ id: 25512, level: 57, experience: 70, runes: [rune(560, 5), rune(557, 10), rune(564)], cooldown: THRALL_COOLDOWN, castDelay: true, blocked: (p) => ArceuusThralls.refusal(p), animation: RESURRECT, graphic: SKELETON.cast, effect: (p) => ArceuusThralls.summon(p, 10882, 4, 2, 6, SKELETON) })],
-        ["resurrect greater skeleton", new ArceuusSelfSpell({ id: 25510, level: 76, experience: 88, runes: [rune(565, 5), rune(554, 10), rune(564)], cooldown: THRALL_COOLDOWN, castDelay: true, blocked: (p) => ArceuusThralls.refusal(p), animation: RESURRECT, graphic: SKELETON.cast, effect: (p) => ArceuusThralls.summon(p, 10883, 6, 3, 6, SKELETON) })],
-        ["resurrect lesser zombie", new ArceuusSelfSpell({ id: 25508, level: 38, experience: 55, runes: [rune(558, 5), rune(556, 10), rune(564)], cooldown: THRALL_COOLDOWN, castDelay: true, blocked: (p) => ArceuusThralls.refusal(p), animation: RESURRECT, graphic: ZOMBIE.cast, effect: (p) => ArceuusThralls.summon(p, 10884, 2, 1, 1, ZOMBIE) })],
-        ["resurrect superior zombie", new ArceuusSelfSpell({ id: 25513, level: 57, experience: 70, runes: [rune(560, 5), rune(557, 10), rune(564)], cooldown: THRALL_COOLDOWN, castDelay: true, blocked: (p) => ArceuusThralls.refusal(p), animation: RESURRECT, graphic: ZOMBIE.cast, effect: (p) => ArceuusThralls.summon(p, 10885, 4, 2, 1, ZOMBIE) })],
-        ["resurrect greater zombie", new ArceuusSelfSpell({ id: 25514, level: 76, experience: 88, runes: [rune(565, 5), rune(554, 10), rune(564)], cooldown: THRALL_COOLDOWN, castDelay: true, blocked: (p) => ArceuusThralls.refusal(p), animation: RESURRECT, graphic: ZOMBIE.cast, effect: (p) => ArceuusThralls.summon(p, 10886, 6, 3, 1, ZOMBIE) })],
+        ["resurrect lesser ghost", new ArceuusSelfSpell({ id: 25511, level: 38, experience: 55, runes: [rune(558, 5), rune(556, 10), rune(564)], cooldown: THRALL_COOLDOWN, castDelay: true, blocked: (p) => ArceuusThralls.refusal(p), animation: RESURRECT, graphic: GHOST.cast, effect: (p) => ArceuusThralls.summon(p, 10878, 2, 1, 6, GHOST, GHOST_CAST_SOUND.lesser) })],
+        ["resurrect superior ghost", new ArceuusSelfSpell({ id: 25506, level: 57, experience: 70, runes: [rune(560, 5), rune(557, 10), rune(564)], cooldown: THRALL_COOLDOWN, castDelay: true, blocked: (p) => ArceuusThralls.refusal(p), animation: RESURRECT, graphic: GHOST.cast, effect: (p) => ArceuusThralls.summon(p, 10879, 4, 2, 6, GHOST, GHOST_CAST_SOUND.superior) })],
+        ["resurrect greater ghost", new ArceuusSelfSpell({ id: 25507, level: 76, experience: 88, runes: [rune(565, 5), rune(554, 10), rune(564)], cooldown: THRALL_COOLDOWN, castDelay: true, blocked: (p) => ArceuusThralls.refusal(p), animation: RESURRECT, graphic: GHOST.cast, effect: (p) => ArceuusThralls.summon(p, 10880, 6, 3, 6, GHOST, GHOST_CAST_SOUND.greater) })],
+        ["resurrect lesser skeleton", new ArceuusSelfSpell({ id: 25509, level: 38, experience: 55, runes: [rune(558, 5), rune(556, 10), rune(564)], cooldown: THRALL_COOLDOWN, castDelay: true, blocked: (p) => ArceuusThralls.refusal(p), animation: RESURRECT, graphic: SKELETON.cast, effect: (p) => ArceuusThralls.summon(p, 10881, 2, 1, 6, SKELETON, SKELETON_CAST_SOUND.lesser) })],
+        ["resurrect superior skeleton", new ArceuusSelfSpell({ id: 25512, level: 57, experience: 70, runes: [rune(560, 5), rune(557, 10), rune(564)], cooldown: THRALL_COOLDOWN, castDelay: true, blocked: (p) => ArceuusThralls.refusal(p), animation: RESURRECT, graphic: SKELETON.cast, effect: (p) => ArceuusThralls.summon(p, 10882, 4, 2, 6, SKELETON, SKELETON_CAST_SOUND.superior) })],
+        ["resurrect greater skeleton", new ArceuusSelfSpell({ id: 25510, level: 76, experience: 88, runes: [rune(565, 5), rune(554, 10), rune(564)], cooldown: THRALL_COOLDOWN, castDelay: true, blocked: (p) => ArceuusThralls.refusal(p), animation: RESURRECT, graphic: SKELETON.cast, effect: (p) => ArceuusThralls.summon(p, 10883, 6, 3, 6, SKELETON, SKELETON_CAST_SOUND.greater) })],
+        ["resurrect lesser zombie", new ArceuusSelfSpell({ id: 25508, level: 38, experience: 55, runes: [rune(558, 5), rune(556, 10), rune(564)], cooldown: THRALL_COOLDOWN, castDelay: true, blocked: (p) => ArceuusThralls.refusal(p), animation: RESURRECT, graphic: ZOMBIE.cast, effect: (p) => ArceuusThralls.summon(p, 10884, 2, 1, 1, ZOMBIE, ZOMBIE_CAST_SOUND.lesser) })],
+        ["resurrect superior zombie", new ArceuusSelfSpell({ id: 25513, level: 57, experience: 70, runes: [rune(560, 5), rune(557, 10), rune(564)], cooldown: THRALL_COOLDOWN, castDelay: true, blocked: (p) => ArceuusThralls.refusal(p), animation: RESURRECT, graphic: ZOMBIE.cast, effect: (p) => ArceuusThralls.summon(p, 10885, 4, 2, 1, ZOMBIE, ZOMBIE_CAST_SOUND.superior) })],
+        ["resurrect greater zombie", new ArceuusSelfSpell({ id: 25514, level: 76, experience: 88, runes: [rune(565, 5), rune(554, 10), rune(564)], cooldown: THRALL_COOLDOWN, castDelay: true, blocked: (p) => ArceuusThralls.refusal(p), animation: RESURRECT, graphic: ZOMBIE.cast, effect: (p) => ArceuusThralls.summon(p, 10886, 6, 3, 1, ZOMBIE, ZOMBIE_CAST_SOUND.greater) })],
     ]);
     private static readonly TELEPORTS = new Map<string, ArceuusTeleportSpell>([
         // Wiki (Arceuus Library Teleport): 9.5 base experience (as its tablet, lectern.json).
@@ -334,7 +355,7 @@ export class ArceuusSpells {
             return true;
         }
         // Wiki (Book of the Dead, Resurrection spells): the book counts equipped or in the inventory.
-        const hasBookOfTheDead = player.getEquipment().contains(25818) || player.getInventory().contains(25818);
+        const hasBookOfTheDead = BOOKS_OF_THE_DEAD.some(id => player.getEquipment().contains(id) || player.getInventory().contains(id));
         if (thrallPrayerCost > 0 && key.startsWith("resurrect ") &&
             (!hasBookOfTheDead || player.getSkillManager().getCurrentLevel(Skill.PRAYER) < thrallPrayerCost)) {
             player.sendMessage("You need the Book of the dead and enough Prayer points to summon that Thrall.");

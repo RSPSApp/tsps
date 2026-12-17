@@ -1,7 +1,6 @@
 # Clue Scroll
 
-A port of RuneLite 1.13.6's Clue Scroll plugin. It is off by default (RuneLite has it on); turn it
-on under Plugins.
+A port of RuneLite 1.13.6's Clue Scroll plugin. It is on by default, as in RuneLite.
 
 When you read a clue scroll (or pick one up, per **Identify**), the plugin works out which clue it
 is and shows the solution:
@@ -35,7 +34,6 @@ If inactive / On pickup).
 
 ## Differences from RuneLite
 
-- Off by default here; RuneLite enables it.
 - The `::clue <text>` developer command works only in development builds (RuneLite: developer
   mode).
 - RuneLite reads world objects as the scene spawns them; here named objects (impostor lookups

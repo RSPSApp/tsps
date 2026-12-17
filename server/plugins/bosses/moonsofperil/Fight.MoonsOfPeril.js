@@ -6,6 +6,7 @@
  */
 const Common = require("./Common.MoonsOfPeril");
 const Curses = require("./Curses.MoonsOfPeril");
+const Pieces = require("./Pieces.MoonsOfPeril");
 
 class Fight {
   constructor(arena, player) {
@@ -27,6 +28,9 @@ class Fight {
   begin() {
     const { player, arena } = this;
     const { hud } = Common.data;
+    // Empty arenas remember the focus without spawning a circle. Materialize it
+    // for the first fighter even when its focus has not changed.
+    arena.moveCircle(arena.circleNow());
     Common.varbit(player, "multiway", 1);
     Common.varbit(player, "hp", this.hp);
     Common.varbit(player, "inCombat", 1);
@@ -71,17 +75,17 @@ class Fight {
     special.tick(this, offset);
   }
 
-  stopSpecial() {
+  stopSpecial(completed = false) {
     const special = this.special;
     this.special = null;
-    if (special) special.stop(this);
+    if (special) special.stop(this, completed);
     this.state = {};
   }
 
   /** Every tick: a special that has ended is cleaned up, curses wear off. */
   process(where) {
     if (this.ended) return;
-    if (this.special && !where.segment.special) this.stopSpecial();
+    if (this.special && !where.segment.special) this.stopSpecial(true);
     Curses.decay(this);
   }
 
@@ -157,6 +161,7 @@ class Fight {
     if (this.ended) return;
     this.ended = true;
     this.stopSpecial();
+    Pieces.clear(this);
     this.arena.fights.delete(this.player);
     const { player } = this;
     if (!player.isRegistered?.() && !quiet) return;

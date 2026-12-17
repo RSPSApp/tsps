@@ -180,6 +180,7 @@ function site(t) {
   t.mock.method(Math, 'random', () => 0);
   h.p.setLocation(h.Common.location(h.Common.data.site.campReturn));
   Site.travel({ player: h.p, objectId: 49212 });
+  h.step(h.Common.data.site.rowOut.closeTicks);
   const session = Site.sessionOf(h.p);
   t.after(() => session.end());
   const locAt = tile => {
@@ -195,6 +196,7 @@ test('the island rowboat is the Escape boat until a kill turns it into the Trave
   const boat = h.Common.data.site.islandBoat;
   assert.equal(locAt(boat), 49215);
   Site.climb({ player: h.p, objectId: 47593 });
+  h.step(h.Common.data.site.climb.spawnTicks);
   const fight = session.fight;
   fight.boss.getCombat().addDamage(h.p, 1); fight.boss.setHitpoints(0);
   for (let tick = 0; tick < 8 && !fight.rewarded; tick++) {
@@ -214,6 +216,7 @@ test('the handholds become a wall once climbed and cannot be climbed back out', 
   const handholds = h.Common.data.site.handholds;
   assert.notEqual(locAt(handholds), 49224);
   Site.climb({ player: h.p, objectId: 47593 });
+  h.step(h.Common.data.site.climb.spawnTicks);
   assert.equal(locAt(handholds), 49224);
   const fight = session.fight;
   assert.equal(Site.climb({ player: h.p, objectId: 47593 }), true);
@@ -233,6 +236,7 @@ test('the rowboat is used from the arena floor, where the sealed handholds leave
   Site.boatFromArena(island);
   assert.equal(island.destination, null);
   Site.climb({ player: h.p, objectId: 47593 });
+  h.step(h.Common.data.site.climb.spawnTicks);
   const fight = session.fight;
   fight.boss.getCombat().addDamage(h.p, 1); fight.boss.setHitpoints(0);
   for (let tick = 0; tick < 8 && !fight.rewarded; tick++) h.step();
@@ -248,6 +252,7 @@ test('the rowboat is used from the arena floor, where the sealed handholds leave
 test('the pre-kill Escape boat (49215) keeps its normal route from the arena floor', t => {
   const { h, Site } = site(t);
   Site.climb({ player: h.p, objectId: 47593 });
+  h.step(h.Common.data.site.climb.spawnTicks);
   const pre = { player: h.p, objectId: 49215, destination: null };
   Site.boatFromArena(pre);
   assert.equal(pre.destination, null);

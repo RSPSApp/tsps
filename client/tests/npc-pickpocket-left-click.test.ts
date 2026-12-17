@@ -21,7 +21,7 @@ const knight = { ...vm.context.npcTypeLoader.load(385), id: KNIGHT, name: "Knigh
 Object.setPrototypeOf(knight, Object.getPrototypeOf(vm.context.npcTypeLoader.load(385)));
 const types = { load: (id: number) => (id === KNIGHT ? knight : vm.context.npcTypeLoader.load(id)) };
 
-function menu(npcAttackOption: number, localPlayerCombatLevel: number) {
+function worldMenu(npcAttackOption: number, localPlayerCombatLevel: number, typeId = KNIGHT, visibility = 0, debugId = false) {
     const tileX = 2427, tileY = 3078, mapId = ((tileX >> 6) << 8) | (tileY >> 6);
     const localX = ((tileX & 63) << 7) + 64, localY = ((tileY & 63) << 7) + 64;
     const input = { getInteractionMouseX: () => 100, getInteractionMouseY: () => 100,
@@ -31,10 +31,10 @@ function menu(npcAttackOption: number, localPlayerCombatLevel: number) {
         camera: { viewMatrix: new Float32Array(16), projectionMatrix: new Float32Array(16), containsScreenPoint: () => true },
         menuOpenedFrame: -100, menuOpen: false, tooltips: true, isPointOverWidget: () => false,
         clientPlugins: { shouldKeepWorldMenuOpen: () => false }, closeMenu() {},
-        hoveredTile: { tileX, tileY, plane: 0 }, npcTypeLoader: types, varManager: vm.context.varManager,
+        hoveredTile: { tileX, tileY, plane: 0 }, npcTypeLoader: types, varManager: Object.assign(Object.create(vm.context.varManager), { getVarbit: (id: number) => id === 16668 ? visibility : vm.context.varManager.getVarbit(id) }), debugId,
         controlledPlayerServerId: 1, menuState: new MenuState(), settings: {}, menuActiveSimpleEntries: [],
         npcEcs: { isActive: () => true, isLinked: () => true, getSize: () => 1, getMapId: () => mapId,
-            getX: () => localX, getY: () => localY, getNpcTypeId: () => KNIGHT, getServerId: () => 5,
+            getX: () => localX, getY: () => localY, getNpcTypeId: () => typeId, getServerId: () => 5,
             getLevel: () => 0, queryByTile: () => [1] },
         playerEcs: { getAllActiveIndices: () => [], getServerIdForIndex: () => undefined, getIndexForServerId: () => 0,
             getCombatLevel: () => localPlayerCombatLevel, getTeam: () => 0, getX: () => 0, getY: () => 0, getLevel: () => 0, getName: () => "" },
@@ -47,7 +47,7 @@ function menu(npcAttackOption: number, localPlayerCombatLevel: number) {
         computeTileAt: () => ({ tileX, tileY, plane: 0 }), isMouseInUIRegion: () => false,
         screenToRay: () => ({}), getPlayerRawPlane: () => 0, getEffectiveNpcType: (id: number) => types.load(id),
         updateInteractHighlightHoverTarget() {}, performWorldEntryAction() {},
-        sceneRaycaster: { raycast: () => [{ interactType: InteractType.NPC, interactId: KNIGHT, npcServerId: 5, npcEcsId: 1, tileX, tileY, mapId }] },
+        sceneRaycaster: { raycast: () => [{ interactType: InteractType.NPC, interactId: typeId, npcServerId: 5, npcEcsId: 1, tileX, tileY, mapId }] },
         buildSimpleMenuEntries: (entries: any, options: any) => buildSimpleMenuEntries(host, entries, options),
     };
     const previous = { npcAttackOption: ClientState.npcAttackOption, localPlayerCombatLevel: ClientState.localPlayerCombatLevel,
@@ -56,14 +56,31 @@ function menu(npcAttackOption: number, localPlayerCombatLevel: number) {
     try {
         checkInteractions(host);
         const entries = client.menuActiveSimpleEntries as any[];
-        return {
-            leftClick: chooseDefaultMenuEntry(entries, {})?.option,
-            lowered: entries.filter((entry) => entry.deprioritized).map((entry) => entry.option).sort(),
-        };
+        return entries;
     } finally {
         Object.assign(ClientState, previous);
     }
 }
+
+function menu(npcAttackOption: number, localPlayerCombatLevel: number) {
+    const entries = worldMenu(npcAttackOption, localPlayerCombatLevel);
+    return { leftClick: chooseDefaultMenuEntry(entries, {})?.option,
+        lowered: entries.filter(entry => entry.deprioritized).map(entry => entry.option).sort() };
+}
+
+test("a varbit-hidden NPC contributes no options even when debug IDs are enabled", () => {
+    const base = types.load(14054);
+    assert.equal(base.transformVarbit, 16668);
+    assert.deepEqual(base.transforms, [-1, 13694, -1]);
+    for (const value of [0, 2]) for (const debug of [false, true]) {
+        const entries = worldMenu(2, 50, 14054, value, debug);
+        assert.equal(entries.some(entry => entry.npcServerId === 5), false,
+            `hidden Servius form ${value} with debug=${debug}`);
+    }
+    const visible = worldMenu(2, 50, 14054, 1, true);
+    assert.ok(visible.some(entry => entry.npcServerId === 5 && entry.option === "Examine"));
+    assert.ok(visible.some(entry => String(entry.target ?? entry.targetName).includes("Servius")));
+});
 
 test("a higher-level NPC keeps Pickpocket as the left click under \"Depends on combat levels\"", () => {
     assert.deepEqual(menu(0, 3), { leftClick: "Pickpocket", lowered: ["Attack"] });

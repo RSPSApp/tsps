@@ -54,7 +54,7 @@ Status:
 
 Each unit has an `init` (ids, recipes, the spool as a bow string source) and an `attach` (hooks only), run in that order as the Slayer plugin does.
 
-A recipe in `fletching.json` takes its group's defaults (tool, ticks, menu, animation, sound, message) and overrides what differs. It starts from one item pair: its tool on its first material, or its first material on its second. Every recipe one pair starts shares a menu, so a knife on teak logs offers the teak stock and the hunter's spear together.
+A recipe in `fletching.json` takes its group's defaults (tool, ticks, menu, animation, sound, message) and overrides what differs. It starts from one item pair: its tool on its first material, or its first material on its second. Every recipe one pair starts shares a menu, so a knife on teak logs offers the teak stock and the hunter's spear together. A recipe with `skillDelay` (the teak and mahogany stocks, 3) sets the shared skilling timer when it starts (`SkillActions.delaySkilling`; Wiki Tick manipulation), so a rock, tree or fishing spot clicked next rolls when it runs out (docs/mining.md, docs/woodcutting.md, docs/fishing.md).
 
 ## Behaviour
 
@@ -89,7 +89,7 @@ From the Wiki recipes:
 - **Darts and bolts in Make-X:** 2 ticks.
 - **Ogre arrow shafts and wolfbone tips:** 2 to 6 per log or bone.
 
-No capture covers javelin timing, the spool or the Varlamore and Sailing recipes, nor messages for the other knife products, crossbows, ogre arrows or kebbit and antler bolts. Their timing follows the Wiki, and the spool's messages are our own. Where no animation is recorded, the generic `human_fletching` plays; a recipe recorded with none (the grapple's rope) sets `"animation": false`. Two grapple tips (or two grapples and two ropes) at once open the generic make menu: no capture shows more than one held. The rope's tick follows recording 801 (+1); Leagues recording 4308 attached it on the click's own tick, and neither is a main-game world.
+No capture covers javelin timing or the Varlamore and Sailing recipes, nor messages for the other knife products, crossbows, ogre arrows or kebbit and antler bolts. Their timing follows the Wiki. The bow string spool's chat is Transcript:Bow string spool. Where no animation is recorded, the generic `human_fletching` plays; a recipe recorded with none (the grapple's rope) sets `"animation": false`. Two grapple tips (or two grapples and two ropes) at once open the generic make menu: no capture shows more than one held. The rope's tick follows recording 801 (+1); Leagues recording 4308 attached it on the click's own tick, and neither is a main-game world.
 
 ## Testing
 

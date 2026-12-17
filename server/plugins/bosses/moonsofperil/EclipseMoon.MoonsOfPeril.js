@@ -58,7 +58,8 @@ function clonesTick(fight, offset) {
   }
   if (cloneTimes().includes(offset)) raiseClone(fight);
   for (const clone of [...fight.state.clones]) {
-    clone.age++;
+    // Age zero is the spawn tick: attackAfter means full ticks since appearance.
+    // Incrementing before the check struck a tick early, ahead of queued reactions.
     // Turned to the player again once it is in view (the add tick's own facing is lost).
     if (clone.age === 1 && clone.npc?.isRegistered?.()) clone.npc.setMobileInteraction(fight.player);
     if (clone.age === s.attackAfter) cloneStrike(fight, clone);
@@ -67,6 +68,7 @@ function clonesTick(fight, offset) {
       Pieces.removeNpc(fight, clone.npc);
       fight.state.clones.splice(fight.state.clones.indexOf(clone), 1);
     }
+    clone.age++;
   }
   if (offset === s.circleGoneAt) Pieces.removeLoc(fight, fight.state.circle);
 }
@@ -98,7 +100,14 @@ function bindWalk(event) {
 
 function raiseClone(fight) {
   const s = clonesSpec();
-  const direction = Common.pick(s.directions);
+  // Personal visuals can occupy overlapping footprints, but a new clone must not
+  // rise at the same origin as another clone that has not started disappearing.
+  const available = s.directions.filter(offset => {
+    const tile = Common.tileAt(fight.moon, offset);
+    return !fight.state.clones.some(clone => clone.age < s.leaveAfter && clone.npc?.isRegistered?.() && clone.npc.getLocation().equals(tile));
+  });
+  if (!available.length) return;
+  const direction = Common.pick(available);
   const npc = Pieces.spawnNpc(fight, s.npc, direction, { anim: s.spawnAnim });
   if (!npc) return;
   npc.setMobileInteraction(fight.player);
@@ -126,20 +135,73 @@ function cloneStrike(fight, clone) {
   fight.hurt(Common.randomInt(0, s.unparriedMax));
 }
 
-/** The parry: the player's own attack goes straight back, past their attack timer. */
+/** Counterattack without retaining the temporary target installed by a walk-facing parry.
+ * Preserve a prior explicit selection or a different target installed by a combat hook.
+ * Identity checks do not distinguish a synchronous hook re-selecting this same NPC.
+ */
 function parry(fight, npc) {
   const combat = fight.player.getCombat();
-  if (combat.getTarget?.() !== npc) combat.attack(npc);
+  const priorTarget = combat.getTarget?.();
+  const priorInteracting = fight.player.getInteractingMobile?.();
+  const parryInstalledTarget = priorTarget !== npc;
+  const parryInstalledInteracting = priorInteracting !== npc;
+  if (parryInstalledTarget) combat.attack(npc);
   fight.state.parrying = npc;
   try {
     combat.performNewAttack(true);
   } finally {
     fight.state.parrying = null;
+    if (parryInstalledTarget
+        && parryInstalledInteracting
+        && combat.getTarget?.() === npc
+        && fight.player.getInteractingMobile?.() === npc) {
+      combat.clearInteraction(false);
+    }
   }
 }
 
-function clonesStop(fight) {
-  Pieces.clear(fight);
+/** Finish cosmetic tails after the phase; no strikes or parries survive the boundary. */
+function finishClones(fight, clones) {
+  const s = clonesSpec();
+  const pending = new Set(clones);
+  for (const clone of pending) {
+    fight.state.npcs?.delete(clone.npc);
+    (fight.finishingNpcs ??= new Set()).add(clone.npc);
+  }
+  const advance = () => {
+    for (const clone of pending) {
+      if (fight.ended || fight.killed || !Common.alive(fight.player) || !clone.npc?.isRegistered?.()
+          || !fight.finishingNpcs?.has(clone.npc) || clone.age >= s.removeAfter) {
+        Pieces.removeNpc(fight, clone.npc);
+        pending.delete(clone);
+        continue;
+      }
+      if (clone.age === s.leaveAfter) Common.animate(clone.npc, s.leaveAnim);
+      clone.age++;
+    }
+  };
+  // This is the first tick of the next phase (last spawn + 5 for the final clone).
+  advance();
+  if (!pending.size) return;
+  const { Task, TaskManager, World } = Common.core;
+  let processedCycle = World.getProcessCycle();
+  TaskManager.submit(new (class extends Task {
+    constructor() { super(1, null, false); }
+    execute() {
+      const cycle = World.getProcessCycle();
+      if (cycle === processedCycle) return;
+      processedCycle = cycle;
+      advance();
+      if (!pending.size) this.stop();
+    }
+  })());
+}
+
+function clonesStop(fight, completed = false) {
+  if (completed && !fight.ended && !fight.killed && Common.alive(fight.player)) {
+    finishClones(fight, fight.state.clones ?? []);
+    Pieces.clear(fight, { finishing: false });
+  } else Pieces.clear(fight);
   fight.state.clones = [];
   fight.state.bound = false;
   if (!fight.player.isRegistered()) return;
@@ -195,10 +257,7 @@ function raysStart(fight, offset) {
 function catchUpShield(fight, offset) {
   const s = raysSpec();
   const shield = fight.state.shield;
-  for (let tick = s.legsFrom; tick < offset; tick++) {
-    const step = shieldStep(tick);
-    if (step) shield.at = [shield.at[0] + step[0], shield.at[1] + step[1]];
-  }
+  shield.at = sharedShieldPositionAt(offset);
   if (shield.npc) {
     Pieces.removeNpc(fight, shield.npc);
     shield.npc = Pieces.spawnNpc(fight, s.shield, shield.at);
@@ -303,10 +362,22 @@ function raysStop(fight) {
   fight.state.rays = [];
 }
 
+/** Shared shield position before this tick's movement, also used by late joins. */
+function sharedShieldPositionAt(offset) {
+  const s = raysSpec();
+  const at = [...s.start];
+  for (let tick = s.legsFrom; tick < offset; tick++) {
+    const step = shieldStep(tick);
+    if (step) { at[0] += step[0]; at[1] += step[1]; }
+  }
+  return at;
+}
+
 function raysShared(arena, offset) {
   const s = raysSpec();
   if (offset === 0) Common.animate(arena.npc, s.castAnim);
   if (offset >= s.rayFirst && offset <= s.rayUntil && (offset - s.rayFirst) % s.rayEvery === 0) {
+    arena.npc.forcePositionToFace(Common.tileAt(arena.moon, sharedShieldPositionAt(offset)));
     Common.animate(arena.npc, s.rayAnim);
     arena.npc.performGraphic(Common.graphic(s.raySpot.id, { delay: s.raySpot.delay }));
   }
@@ -355,4 +426,8 @@ module.exports = function attachEclipseMoon(api) {
   api.onAttackTiming(cloneTiming);
   api.onCombatHitRoll(cloneAccuracy);
   api.onWalkRoute(bindWalk);
+};
+module.exports._test = {
+  clones: { name: "clones", start: clonesStart, tick: clonesTick, stop: clonesStop, shared: clonesShared, landing: clonesLanding },
+  rays: { name: "rays", start: raysStart, tick: raysTick, stop: raysStop, shared: raysShared, landing: raysLanding },
 };

@@ -144,6 +144,18 @@ test("every look in the data is in the cache", () => {
   for (const [style, ready] of [["melee", 808], ["magic", 813], ["ranged", 9161]]) assert.equal(CacheDefinitions.getNpc(npcId(style)).idleSeqId, ready, style);
 });
 
+test("on a free-to-play world the horn's options do nothing, but the automatic summon still works", (t) => {
+  t.mock.method(core.WorldDefinition, "isMembersWorld", () => false);
+  const player = fakePlayer(), typed = [], sender = player.getPacketSender();
+  player.getPacketSender = () => ({ ...sender, sendTypedMessage: (type, text) => typed.push([type, text]) });
+  for (const option of ["Summon", "Toggle-modes", "Change-outfit", "Dismiss"]) assert.equal(itemActions[option]({ player }), true);
+  assert.equal(spawned.length, 0);
+  assert.equal(prompts.length, 0);
+  assert.deepEqual(typed, Array(4).fill([4, "To use this item please login to a members' server."]));
+  Guardian.autoSummon({ player, target: fakeNpc(1, 3200, 3200), hit: {} });
+  assert.equal(spawned.length, 1);
+});
+
 test("Summon calls one guardian with live's line; again too soon is refused, later replaces it", () => {
   const player = fakePlayer();
   const event = { player, handled: false };

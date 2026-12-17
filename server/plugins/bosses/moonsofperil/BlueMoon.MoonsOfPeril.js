@@ -13,7 +13,8 @@
  *   strikes 3 ticks later, after that tick's movement (light damage; Wiki).
  * - Punching the marked block (8 a punch, 72 to break) gives the weapon back: "You retrieve your
  *   weapon from within the cracked ice.", and that block turns to cracked ice
- *   (pmoon_boss_icicle_state); "You've already retrieved your weapon!" after.
+ *   (pmoon_boss_icicle_state); "You've already retrieved your weapon!" after. Walking in partway
+ *   through gives a smaller block, scaled to the time left (iceLeft).
  * - 51: the blocks burst; a weapon still inside costs up to 28 (Wiki) and comes back. 55: the Moon
  *   returns. A player who logs out with their weapon frozen gets it back when they log in.
  * Frost Storm (New Moon):
@@ -109,13 +110,32 @@ function retrieve(fight) {
 // ------------------------------------------------------------------ Weapon Freeze
 
 function freezeStart(fight, offset) {
-  fight.state.target = Common.randomInt(0, freeze().blocks.length - 1);
-  fight.state.sapped = freeze().blockHp;
+  const s = freeze();
+  fight.state.target = Common.randomInt(0, s.blocks.length - 1);
+  fight.state.sapped = iceLeft(offset);
   fight.state.blocks = [];
+  // In after the burst: the blocks are gone and nothing is frozen.
+  if (offset >= s.explodeAt) {
+    fight.state.retrieved = true;
+    return;
+  }
   Common.varbit(fight.player, "wearPrevent", 1);
   Common.varbit(fight.player, "sapped", fight.state.sapped);
-  if (offset > freeze().blocksAt) raiseBlocks(fight);
-  if (offset > freeze().freezeAt) freezeWeapon(fight);
+  if (offset > s.blocksAt) raiseBlocks(fight);
+  if (offset > s.freezeAt) freezeWeapon(fight);
+}
+
+/**
+ * The ice a fighter has to punch through. One who walks in partway through gets less, as the
+ * time left from the freeze to the burst allows, in whole punches rounded up (Wiki: a special
+ * scales to the time left on entry; rsprox 1104 tick 26923 walks in 21 ticks into the special
+ * and the block holds 48 of 72).
+ */
+function iceLeft(offset) {
+  const s = freeze();
+  if (offset <= s.freezeAt) return s.blockHp;
+  const left = Math.max(0, s.explodeAt - offset) / (s.explodeAt - s.freezeAt);
+  return Math.max(1, Math.ceil((s.blockHp / s.punch) * left)) * s.punch;
 }
 
 function freezeTick(fight, offset) {

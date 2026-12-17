@@ -6,13 +6,13 @@
  * - Recurrent damage (45 s): every hit the player lands brings another of 3/4 of it, with no
  *   experience;
  * - Zapper (60 s): every 2 ticks, up to 8 damage to the monsters near the player (not the
- *   Dagannoth mother, Tanglefoot or the Everlasting);
+ *   Dagannoth mother, Gelatinnoth Mother, Tanglefoot or the Everlasting);
  * - Ultimate force: every monster in the arena dies at once, for no points.
  * Not recorded: how often they appear (my guess: 50-100 ticks after the last one went) and where.
  */
 const Common = require("./Common.NightmareZone");
 
-const ZAPPER_IMMUNE = ["horror_dagganoth", "fairy_tanglefoot", "dream_everlasting"];
+const ZAPPER_IMMUNE = ["horror_dagganoth", "hundred_minion5", "fairy_tanglefoot", "dream_everlasting"];
 
 const sender = (player) => player.getPacketSender();
 const powerUps = () => Common.data.powerUps;

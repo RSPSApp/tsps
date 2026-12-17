@@ -120,6 +120,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
   // moves Tomas Lawry to the castle for the investigation, 12145
   // "piscquest_queen_vis" unmaskes the Queen of Thieves as Lady Shauna.
   const VARBIT_TOMAS_LOCATION = 12144;
+  const QUEEN_OF_THIEVES_COMPLETE_STAGE = 11; // that quest's saved completion stage
   const VARBIT_QUEEN_VISIBLE = 12145;
   const VARBIT_ORSON_LOOKOUT = 12311;
   const VARBIT_PISCARILIUS_HELPED = 12318; // bits 8-11
@@ -127,7 +128,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const VARBIT_LOVAKENGJ_HELPED = 12320; // bits 16-20
   const VARBIT_HOSIDIUS_HELPED = 12321; // bits 21-24
   const VARBIT_SHAYZIEN_HELPED = 12322; // bits 25-28
-  const VARBIT_FUNERAL = 12310; // akd funeral/sealing flag, mirrored locally
   const VARBIT_ARCEUUS_SPELLBOOK_UNLOCKED = 9631; // varp 2071 bit 17
 
   const STAGE_STARTED = 1;
@@ -538,7 +538,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
     for (const [house, varbit] of HELPED_VARBITS) {
       sender.sendVarbit(varbit, helpedValue(player, house));
     }
-    sender.sendVarbit(VARBIT_FUNERAL, countAttribute(player, FUNERAL_ATTRIBUTE) ? 1 : 0);
     syncStageVarbits(player);
   }
 
@@ -1503,7 +1502,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
         return;
       case "WVk15p": // funeral cutscene begins
         player.setAttribute(FUNERAL_ATTRIBUTE, 1);
-        player.getPacketSender().sendVarbit(VARBIT_FUNERAL, 1);
         quest.setStage(player, STAGE_HOUSES);
         player.sendMessage("You and Fullore bury Rose. Gather the five House leaders and send them to Xeric's Lookout.");
         return;
@@ -1677,7 +1675,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
   ];
 
   function syncStoryNpcs(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const stage = stageOf(player);
     for (const spawn of STORY_SPAWNS) {
       const inStage = stage >= spawn.from && stage < spawn.to;
@@ -1719,11 +1717,14 @@ module.exports = function registerAKingdomDividedQuest(api) {
   function syncStageVarbits(player) {
     const stage = stageOf(player);
     const sender = player.getPacketSender();
-    sender.sendVarbit(VARBIT_TOMAS_LOCATION, stage === STAGE_HOUSE ? 2 : 0);
     // Queen of Thieves earns Shauna's sewer form before AKD starts; never remask her.
     const queen = { player, key: "the_queen_of_thieves", stage: null };
     api.emitCustomEvent("quest:get-stage", queen);
     const queenStage = queen.stage ?? Number(player.getAttribute("quest.the_queen_of_thieves.stage") ?? 0);
+    // The Queen of Thieves leaves Tomas at the castle (1) when it completes (RSProx capture
+    // 106155 tick 4759); this quest only takes him from there to the house and back.
+    const tomasAfterQueen = queenStage >= QUEEN_OF_THIEVES_COMPLETE_STAGE ? 1 : 0;
+    sender.sendVarbit(VARBIT_TOMAS_LOCATION, stage === STAGE_HOUSE ? 2 : tomasAfterQueen);
     const appearance = stage >= STAGE_HOUSES || queenStage >= 8 ? 1 : 0;
     sender.sendVarbit(VARBIT_QUEEN_VISIBLE, Math.max(sender.getVarbit(VARBIT_QUEEN_VISIBLE), appearance));
     sender.sendVarbit(VARBIT_ORSON_LOOKOUT, stage >= STAGE_MEETING && stage < STAGE_ACCORD ? 1 : 0);
@@ -2372,7 +2373,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
 
   function handlePlayerDeath(event) {
     const { player, itemsLost } = event;
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     if (itemsLost === false) return;
     if (respawnPoint(player) !== RESPAWN_KOUREND) return;
     event.handled = true;

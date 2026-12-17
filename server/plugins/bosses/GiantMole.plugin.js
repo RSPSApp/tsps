@@ -58,8 +58,12 @@
  * and Fight-privately sends no "dropped down" line (only the mole hill's choice was recorded). Her
  * next life comes 16 ticks after a kill, while the instance has a player.
  *
+ * A Falador shield 3 or 4 worn or carried points the hint arrow at her while the player is in this
+ * lair, including a private one (Wiki, Falador shield 3). It follows her burrow because it tracks
+ * the same NPC, and it is sent again when she respawns.
+ *
  * Skipped: the public lair's baby moles in instances, her dirt putting out open light sources when she burrows
- * (the Wiki gives no chance for it), Falador shield tracking.
+ * (the Wiki gives no chance for it).
  */
 
 const Darkness = require("../world/Darkness.plugin");
@@ -362,6 +366,7 @@ function rentInstance(api, player) {
   instance.enter(player);
   player.setAttribute(INSTANCE_ATTRIBUTE, true);
   spawnInstanceMole(api, instance);
+  pointLocator(core, player);
   return true;
 }
 
@@ -489,6 +494,112 @@ function pickBurrowLocation({ Misc, Location }, current) {
   return new Location(x, y, current.getZ());
 }
 
+const LOCATOR_ATTRIBUTE = "giant-mole:locator";
+const HINT_ARROW_NPC = 9;
+const LOCATOR_SHIELDS = ["falador_shield_hard", "falador_shield_elite"];
+let locatorItemIds = null;
+
+function locatorIds(core) {
+  if (!locatorItemIds) {
+    locatorItemIds = LOCATOR_SHIELDS
+      .map((name) => core.CacheDefinitions.getObjId(name))
+      .filter((id) => Number.isInteger(id));
+  }
+  return locatorItemIds;
+}
+
+function carriesLocator(core, player) {
+  const inventory = player.getInventory();
+  const equipment = player.getEquipment();
+  return locatorIds(core).some((id) => inventory.contains(id) || equipment.contains(id));
+}
+
+function clearLocator(core, player) {
+  if (player.getAttribute(LOCATOR_ATTRIBUTE) == null) return;
+  player.setAttribute(LOCATOR_ATTRIBUTE, null);
+  const varbit = core.CacheDefinitions.getVarbitId("current_hint_arrow");
+  if (varbit != null) player.getPacketSender().sendVarbit(varbit, 0);
+  player.getPacketSender().clearHintArrow();
+}
+
+function moleFor(core, player) {
+  const area = player.getPrivateArea?.() ?? null;
+  let found = null;
+  core.World.getNpcs().forEach((npc) => {
+    if (found || !isGiantMole(core, npc)) return;
+    if ((npc.getPrivateArea?.() ?? null) !== area) return;
+    if (npc.isRegistered?.() === false || npc.getHitpoints() <= 0) return;
+    if (!inMoleLair(npc.getLocation())) return;
+    found = npc;
+  });
+  return found;
+}
+
+/** Shield 3 or 4, worn or carried, points at her while the player is in her lair. */
+function pointLocator(core, player) {
+  if (!player) return;
+  if (player.isRegistered?.() === false || !inMoleLair(player.getLocation()) || !carriesLocator(core, player)) {
+    clearLocator(core, player);
+    return;
+  }
+  const mole = moleFor(core, player);
+  if (!mole) {
+    clearLocator(core, player);
+    return;
+  }
+  const index = mole.getIndex();
+  if (player.getAttribute(LOCATOR_ATTRIBUTE) === index) return;
+  player.setAttribute(LOCATOR_ATTRIBUTE, index);
+  const sender = player.getPacketSender();
+  const varbit = core.CacheDefinitions.getVarbitId("current_hint_arrow");
+  if (varbit != null) sender.sendVarbit(varbit, 0);
+  sender.clearHintArrow();
+  if (varbit != null) sender.sendVarbit(varbit, HINT_ARROW_NPC);
+  sender.sendEntityHint(mole);
+}
+
+function refreshLocators(core, area) {
+  const visit = (player) => {
+    if (!player || !inMoleLair(player.getLocation())) return;
+    if ((player.getPrivateArea?.() ?? null) !== area) return;
+    pointLocator(core, player);
+  };
+  if (area?.getPlayers) {
+    for (const player of area.getPlayers()) visit(player);
+    return;
+  }
+  core.World.getPlayers().forEach((player) => {
+    if ((player?.getPrivateArea?.() ?? null) == null) visit(player);
+  });
+}
+
+function locatorOnMove(core, { player }) {
+  pointLocator(core, player);
+}
+
+function locatorIfInside(core, { player }) {
+  if (player && inMoleLair(player.getLocation())) pointLocator(core, player);
+}
+
+/** Login hooks clear the arrow after it is sent. Send it again once they have finished. */
+function locatorAfterBootstrap(core, { player }) {
+  if (!player || !inMoleLair(player.getLocation())) return;
+  player.setAttribute(LOCATOR_ATTRIBUTE, null);
+  pointLocator(core, player);
+}
+
+function locatorAfterDeath(api, { npc }) {
+  if (!isGiantMole(api.core, npc)) return;
+  const area = npc.getPrivateArea?.() ?? null;
+  refreshLocators(api.core, area);
+  const task = new api.core.Task(RESPAWN_TICKS + 1, npc, false);
+  task.execute = () => {
+    task.stop();
+    refreshLocators(api.core, area);
+  };
+  api.core.TaskManager.submit(task);
+}
+
 function revealBuriedMole(core, { npc }) {
   if (!isGiantMole(core, npc)) return;
   npc.setAttribute(DIED_TICK_ATTRIBUTE, core.World.getProcessCycle());
@@ -522,6 +633,12 @@ module.exports = {
     api.onCustomEvent("gravestones:grave-location", graveOutsideInstance);
     api.onCustomEvent("combat:damage-apply", watchBurrow.bind(null, api.core));
     api.onNpcBeforeDeath(revealBuriedMole.bind(null, api.core));
+    api.onNpcDeath(locatorAfterDeath.bind(null, api));
+    api.onPlayerLocationChange(locatorOnMove.bind(null, api.core));
+    api.onPlayerLogin(locatorIfInside.bind(null, api.core));
+    api.onCustomEvent("player:bootstrap-complete", locatorAfterBootstrap.bind(null, api.core));
+    api.onCustomEvent("equipment:changed", locatorIfInside.bind(null, api.core));
+    api.onCustomEvent("inventory:acquired", locatorIfInside.bind(null, api.core));
     api.onServerStartup(setRespawn.bind(null, api.core));
   },
   BURROWS_ATTRIBUTE,

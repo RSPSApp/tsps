@@ -30,6 +30,8 @@ function owed(player, type) {
   const supplies = Common.cacheLeague(type)?.tutor?.starterSupplies ?? [];
   const ids = supplies.map((name) => Common.core.CacheDefinitions.getObjId(name)).filter(Number.isInteger);
   ids.push(...heldRelics(player, type).flatMap((relic) => Unlock.grantedItems(relic)));
+  // A league's Sage hands out more than the relics' items (Trailblazer Reloaded's crystal of memories).
+  ids.push(...Unlock.grantedItems({ grants: Common.data.leagues[String(type)]?.sage?.items }));
   return [...new Set(ids)].filter((id) => !owns(player, id));
 }
 

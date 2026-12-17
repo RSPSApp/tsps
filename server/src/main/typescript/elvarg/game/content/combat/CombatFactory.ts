@@ -56,6 +56,7 @@ import { PoisonType } from "../../task/impl/CombatPoisonEffect";
 import { CombatConstants } from "./CombatConstants";
 import { Wilderness } from "../wilderness/Wilderness";
 import { PluginManager } from "../../../plugins/PluginManager";
+import { resolveChatHighlights } from "../../../net/protocol/ClientProtocol";
 import type { PluginCanAttackDecision } from "../../../plugins/PluginTypes";
 import { applyIncomingDamageModifiers } from "./EquipmentEffects";
 import { ServerPerf } from "../../../util/ServerPerf";
@@ -273,9 +274,11 @@ export class CombatFactory {
         if (applyProtectionPrayer && !bypassProtectionPrayer) {
 
             // Check if victim is is using correct protection prayer
-            if (PrayerHandler.isActivated(victim, PrayerHandler.getProtectingPrayer(prayerType))) {
+            if (PrayerHandler.isProtecting(victim, prayerType)) {
 
                 hitDamage.multiplyDamage(CombatFactory.protectionPrayerFactor(entity, victim));
+            } else if (PrayerHandler.dampenWeakness(victim, prayerType)) {
+                hitDamage.multiplyDamage(1.1);
             }
         }
         return hitDamage;
@@ -337,10 +340,19 @@ export class CombatFactory {
             ? hit.getProtectionType()
             : hit.getCombatType();
         if (!bypassProtection && protectionType !== undefined) {
-            const prayer = PrayerHandler.getProtectingPrayer(protectionType);
-            if (PrayerHandler.isActivated(victim, prayer)) {
-                const reduction = CombatFactory.protectionPrayerFactor(attacker, victim);
-                for (const damage of hits) damage.multiplyDamage(reduction);
+            if (PrayerHandler.isProtecting(victim, protectionType)) {
+                const share = typeof hit.getProtectionShare === "function" ? hit.getProtectionShare() : undefined;
+                const reduction = share ?? CombatFactory.protectionPrayerFactor(attacker, victim);
+                // The prayer takes its share of each roll before the cap to the victim's health: the
+                // splats share what the unprotected hit would have dealt, so a later splat can use
+                // the health an earlier, now smaller, one leaves.
+                let left = hits.reduce((sum, damage) => sum + damage.getDamage(), 0);
+                for (const damage of hits) {
+                    damage.multiplyDamage(reduction, left);
+                    left -= damage.getDamage();
+                }
+            } else if (PrayerHandler.dampenWeakness(victim, protectionType)) {
+                for (const damage of hits) damage.multiplyDamage(1.1);
             }
         }
         if (typeof hit.markImpactProtectionApplied === "function") {
@@ -468,7 +480,8 @@ export class CombatFactory {
             true,
             false
         );
-        hit.getHits()[0].setDamage(Math.max(0, Math.min(rolled.getDamage(), target.getHitpoints())));
+        hit.getHits()[0].setDamage(Math.max(0, rolled.getDamage()));
+        hit.getHits()[0].capTo(target.getHitpoints());
         hit.updateTotalDamage();
     }
 
@@ -559,13 +572,22 @@ export class CombatFactory {
         }
     }
 
+    /**
+     * A target teleported this tick, out of reach until it is placed. Not an NPC moved in view without the jump
+     * flag (NPC.teleportInView): clients walk it over the tick, and live lets it be fought on the way (the Abyssal
+     * Sire's walks: attacked and hit mid-walk in the rev 243 recording; Wiki, Poll 84: hits on it then are halved).
+     */
+    static beingPlaced(target: Mobile): boolean {
+        return target.isNeedsPlacement() && !(target.isNpc() && target.getAsNpc().isTeleportingWithoutJump?.() === true);
+    }
+
     static validTarget(attacker: Mobile, target: Mobile) {
         if (attacker == null || target == null || attacker === target) {
             return false;
         }
         if (!target.isRegistered() || !attacker.isRegistered() || attacker.getHitpoints() <= 0
             || target.getHitpoints() <= 0 || attacker.isUntargetable() || target.isUntargetable()
-            || attacker.isNeedsPlacement() || target.isNeedsPlacement()
+            || attacker.isNeedsPlacement() || CombatFactory.beingPlaced(target)
             || attacker.isTeleportingReturn() || target.isTeleportingReturn()
             || (attacker.isPlayer() && attacker.getAsPlayer().isDyingReturn())
             || (target.isPlayer() && target.getAsPlayer().isDyingReturn())
@@ -737,6 +759,50 @@ export class CombatFactory {
         attacker.getCombat().setUnderAttack(null);
     }
 
+    /**
+     * Singles-plus combat (docs/single-combat.md): a player attacking another goes before the monsters either is
+     * fighting. The target's tile decides, as for area attacks (areaAttackSpreads).
+     */
+    private static isSinglesPlusPvp(attacker: Mobile, target: Mobile): boolean {
+        return attacker.isPlayer() && target.isPlayer() && AreaManager.inSinglesPlus(target);
+    }
+
+    /** A monster on `player`: an NPC nobody owns, or their own (a superior). Another player's thrall is that player's attack. */
+    private static isMonsterOn(npc: Mobile | null, player: Mobile): boolean {
+        if (npc == null || !npc.isNpc()) return false;
+        const owner = npc.getAsNpc().getOwner();
+        return owner == null || owner === player;
+    }
+
+    /** Set on a monster that keeps attacking a player another interrupts (Artio, Calvar'ion, Spindel). */
+    public static readonly UNINTERRUPTED_FLAG = "combat:singles-plus-uninterrupted";
+    /** Wiki (PJ timer): an interrupted monster can't be attacked for 12 seconds. */
+    private static readonly INTERRUPTED_TICKS = 20;
+
+    /**
+     * The first real swing at a player in singles-plus combat. Wiki (PJ timer): the monster they are fighting
+     * "will immediately stop attacking and cannot be attacked by any players for 12 seconds". Hits it already has in
+     * flight still land. One that isn't interrupted (UNINTERRUPTED_FLAG, always-multi) is left alone.
+     */
+    public static interruptMonsterFight(attacker: Mobile, target: Mobile): void {
+        const combat = target.getCombat();
+        const monsters = [...new Set([combat.getAttacker(), combat.getTarget?.()])]
+            .filter((npc) => CombatFactory.isMonsterOn(npc, target));
+        if (monsters.length === 0 || !CombatFactory.isSinglesPlusPvp(attacker, target)) return;
+        for (const monster of monsters) {
+            if (monster.getAsNpc().isMultiCombat() || monster.hasFlag?.(CombatFactory.UNINTERRUPTED_FLAG) === true) continue;
+            // Only a fight between the two: one that has since turned to somebody else is theirs.
+            const fighting = monster.getCombat().getTarget();
+            if (fighting != null && fighting !== target) continue;
+            monster.getCombat().reset();
+            monster.getTimers().registers(TimerKey.ATTACK_IMMUNITY, CombatFactory.INTERRUPTED_TICKS);
+            monster.getTimers().registers(TimerKey.SINGLES_PLUS_INTERRUPTED, CombatFactory.INTERRUPTED_TICKS);
+            combat.clearAttackerIf(monster);
+            // Let go of it too, or the refused attack would stand in the way of hitting the player back.
+            if (combat.getTarget() === monster) combat.clearInteraction(false);
+        }
+    }
+
     /** Target/area ownership checks safe to run before pursuit; no ammo or runes are consumed. */
     public static canAttackPermission(
         attacker: Mobile,
@@ -792,6 +858,13 @@ export class CombatFactory {
             // single-way combat (Wiki: Superior slayer monster). Only the busy-with-another-attacker clause is
             // lifted; the hit queue and the target checks below still apply.
             const ownSuperior = CombatFactory.isOwnSuperiorInSingleWay(attacker, target);
+            // Interrupted in singles-plus combat: it sits the 12 seconds out.
+            if (attacker.isNpc() && attacker.getTimers?.()?.has(TimerKey.SINGLES_PLUS_INTERRUPTED)) {
+                return CanAttackResponse.CANT_ATTACK_IN_AREA;
+            }
+            const singlesPlusPvp = CombatFactory.isSinglesPlusPvp(attacker, target);
+            // Wiki (PJ timer): in singles-plus "a player currently in combat with a NPC can immediately attack another player".
+            const monsterAside = (by: Mobile) => CombatFactory.isMonsterOn(by, attacker);
             if (
                 ServerPerf.measurePhase("combat.process.can_attack.attacker_busy", () =>
                     (
@@ -799,8 +872,11 @@ export class CombatFactory {
                         CombatFactory.isBeingAttacked(attacker) &&
                         attacker.getCombat().getAttacker() != target &&
                         attacker.getCombat().getAttacker().getHitpoints() > 0 &&
-                        lockedBy(attacker)
-                    ) || !(ownSuperior
+                        lockedBy(attacker) &&
+                        !(singlesPlusPvp && monsterAside(attacker.getCombat().getAttacker()))
+                    ) || !(singlesPlusPvp
+                        ? attacker.getCombat().getHitQueue().isEmptyBut(target, monsterAside)
+                        : ownSuperior
                         // Hits already in flight from unowned monsters (the standard monster) do not hold the own
                         // superior's attack; hits from players and owned monsters still do.
                         ? attacker.getCombat().getHitQueue().isEmptyButFreeNpcs(target)
@@ -818,12 +894,18 @@ export class CombatFactory {
                 return by != null && by.isNpc() && by.getAsNpc().getOwner() == null && by.getCombat().getTarget() !== mobile;
             };
             const superiorOfTarget = attacker.isNpc() && target.isPlayer() && CombatFactory.isOwnSuperiorInSingleWay(target, attacker);
+            // Wiki (PJ timer): Artio, Calvar'ion and Spindel keep attacking a player another has interrupted.
+            const uninterrupted = attacker.isNpc() && target.isPlayer() &&
+                attacker.hasFlag?.(CombatFactory.UNINTERRUPTED_FLAG) === true && AreaManager.inSinglesPlus(target);
             // Here we check if we are already in combat with another entity.
             if (
-                ServerPerf.measurePhase("combat.process.can_attack.target_busy", () =>
+                !uninterrupted && ServerPerf.measurePhase("combat.process.can_attack.target_busy", () =>
                     (CombatFactory.isBeingAttacked(target) && target.getCombat().getAttacker() != attacker && lockedBy(target) &&
-                        !(superiorOfTarget && releasedStandardTag(target))) ||
-                    !hitQueueFree(target, attacker)
+                        !(superiorOfTarget && releasedStandardTag(target)) &&
+                        !(singlesPlusPvp && CombatFactory.isMonsterOn(target.getCombat().getAttacker(), target))) ||
+                    !(singlesPlusPvp
+                        ? target.getCombat().getHitQueue().isEmptyBut(attacker, (by) => CombatFactory.isMonsterOn(by, target))
+                        : hitQueueFree(target, attacker))
                 )
             ) {
                 return CanAttackResponse.TARGET_IN_COMBAT;
@@ -962,7 +1044,9 @@ export class CombatFactory {
         primaryTarget: Mobile,
         candidate: Mobile,
         /** Max distance from the primary target; omit when the caller already shaped the area. */
-        spellRadius?: number
+        spellRadius?: number,
+        /** Area attacks that hit in single-way land too (Sol Slam). */
+        anywhere: boolean = false
     ): boolean {
         if (!candidate || candidate === attacker || candidate === primaryTarget) {
             return false;
@@ -983,8 +1067,16 @@ export class CombatFactory {
         if (spellRadius !== undefined && !CombatFactory.footprintWithin(primaryTarget.getLocation(), candidate, spellRadius)) {
             return false;
         }
-        if (!AreaManager.inMulti(candidate)) {
+        if (!anywhere && !AreaManager.inMulti(candidate)) {
             return false;
+        }
+        // Single-way land: an "anywhere" area attack still leaves a candidate another player is fighting alone
+        // (canAttack's TARGET_IN_COMBAT rule), or it would steal the kill and the drops.
+        if (anywhere && !AreaManager.inMulti(candidate)) {
+            const holder = candidate.getCombat().getAttacker();
+            if (holder && holder !== attacker && holder.isPlayer() && holder.getHitpoints() > 0) {
+                return false;
+            }
         }
         if (candidate.isNpc() && !candidate.getAsNpc().getCurrentDefinition().isAttackable()) {
             return false;
@@ -1017,7 +1109,7 @@ export class CombatFactory {
             return;
         }
 
-        if (target.isUntargetable() || target.isNeedsPlacement()) {
+        if (target.isUntargetable() || CombatFactory.beingPlaced(target)) {
             // If target is teleporting or needs placement, don't register the hit.
             return;
         }
@@ -1096,7 +1188,7 @@ export class CombatFactory {
         }
 
         // If target is teleporting or needs placement, don't continue to add the hit.
-        if (target.isUntargetable() || target.isNeedsPlacement()) {
+        if (target.isUntargetable() || CombatFactory.beingPlaced(target)) {
             return;
         }
 
@@ -1134,6 +1226,8 @@ export class CombatFactory {
             combatType !== CombatType.MELEE &&
             target.getBlockAnim() >= 0 &&
             method?.playsBlockAnimation?.() !== false &&
+            // An Ancient spell queued its victims' blocks at the cast (MagicCombatMethod.queueAncientImpact).
+            resolvedHit.getQueuedImpact?.().block !== true &&
             target.getHitpoints() >
                 target.getCombat().getHitQueue().getQueuedDamage() + damage
         ) {
@@ -1211,11 +1305,17 @@ export class CombatFactory {
                     const poisonSeverity = rangedPoison
                         ? CombatPoisonData.getRangedSeverity(poisonType)
                         : CombatPoisonData.getMeleeSeverity(poisonType);
-                    CombatFactory.poisonEntity(
+                    const poisoned = CombatFactory.poisonEntity(
                         target,
                         poisonSeverity,
-                        poisonType === PoisonType.VENOM ? 2 : 1
+                        poisonType === PoisonType.VENOM ? 2 : 1,
                     );
+                    // Fumus' Vow (Ruinous Powers): the poison's first hit lands at once, a fifth of its severity, when
+                    // the poison took (Wiki: also on a re-poison over a lower severity).
+                    if (poisoned && poisonType !== PoisonType.VENOM && PrayerHandler.isActivated(playerAttacker, PrayerHandler.FUMUS_VOW)) {
+                        const instant = Math.floor(poisonSeverity / 5);
+                        if (instant > 0) target.getCombat().getHitQueue().addPendingDamage([new HitDamage(instant, HitMask.GREEN).setSource(playerAttacker)]);
+                    }
                 }
             }
 
@@ -1255,15 +1355,18 @@ export class CombatFactory {
         // incorrectly applying skulls to the defender.
         // A bystander (an always-multi minion such as a nechryael's death spawn) hurts without
         // engaging: no auto-retaliate against it and no logout hold (Wiki: Death spawn).
-        if (attacker.hasFlag?.(CombatFactory.BYSTANDER_FLAG) !== true) {
+        const holder = target.getCombat().getAttacker();
+        const bystander = attacker.hasFlag?.(CombatFactory.BYSTANDER_FLAG) === true;
+        if (!bystander && attacker.isNpc() && target.isPlayer() && holder?.isPlayer() === true && holder.getHitpoints() > 0 &&
+            AreaManager.inSinglesPlus(target)) {
+            // Singles-plus: a monster's hit (one in flight when it was interrupted, or a boss that keeps attacking)
+            // doesn't take the player from the player fighting them, or a third could join in.
+            target.getCombat().markHeldHit(attacker);
+        } else if (!bystander) {
             target.getCombat().setUnderAttack(attacker);
             CombatFactory.handleRetaliation(attacker, target);
         }
         target.getCombat().addDamage(attacker, damage);
-
-        if (target.isPlayerBot()) {
-            (target as any).getCombatInteraction?.()?.takenDamage?.(damage, attacker);
-        }
     }
 
     public static rewardExp(player: Player, hit: PendingHit) {
@@ -1294,7 +1397,7 @@ export class CombatFactory {
             // must read castSpell or it would award no Magic XP at all.
             if ((player.getCombat().getCastSpell() ?? player.getCombat().getPreviousCast()) != null) {
                 if (hit.isAccurate() && !defensiveMagicSplit) {
-                    player.getSkillManager().addExperience(Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 2, true);
+                    CombatFactory.awardCombatExperience(player, target, Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 2);
                 }
             }
         }
@@ -1305,7 +1408,7 @@ export class CombatFactory {
         }
 
         // Add hp xp (1.33/damage)
-        player.getSkillManager().addExperience(Skill.HITPOINTS, (hitDamage * OSRS_DAMAGE_XP) / 3, true);
+        CombatFactory.awardCombatExperience(player, target, Skill.HITPOINTS, (hitDamage * OSRS_DAMAGE_XP) / 3);
 
         // Magic xp was already added
         if (hit.getCombatType() === CombatType.MAGIC) {
@@ -1313,8 +1416,8 @@ export class CombatFactory {
                 return;
             }
             // Defensive casting is not an even split: 1.33 magic / 1.0 defence.
-            player.getSkillManager().addExperience(Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 3, true);
-            player.getSkillManager().addExperience(Skill.DEFENCE, hitDamage, true);
+            CombatFactory.awardCombatExperience(player, target, Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 3);
+            CombatFactory.awardCombatExperience(player, target, Skill.DEFENCE, hitDamage);
             return;
         }
 
@@ -1325,8 +1428,15 @@ export class CombatFactory {
             if (!skill) {
                 continue;
             }
-            player.getSkillManager().addExperience(skill, (hitDamage * OSRS_DAMAGE_XP) / exp.length, true);
+            CombatFactory.awardCombatExperience(player, target, skill, (hitDamage * OSRS_DAMAGE_XP) / exp.length);
         }
+    }
+
+    public static awardCombatExperience(player: Player, target: Mobile, skill: Skill, experience: number): void {
+        const award = { player, target, skill, experience, multiplier: 1 };
+        PluginManager.emitCustomEvent("combat:experience", award);
+        const multiplier = Number.isFinite(award.multiplier) && award.multiplier >= 0 ? award.multiplier : 1;
+        player.getSkillManager().addExperience(skill, experience * multiplier, true);
     }
 
     public static isAttacking(character: Mobile): boolean {
@@ -1358,15 +1468,16 @@ export class CombatFactory {
             other != null && other.getHitpoints() > 0 && registered(other));
     }
 
-    public static poisonEntity(entity: Mobile, poisonSeverity: number, poisonOrbType: number = 1) {
+    /** Whether the poison took: started, or raised over a weaker one (venom always replaces). False for every refusal and for a poison no stronger than the current. */
+    public static poisonEntity(entity: Mobile, poisonSeverity: number, poisonOrbType: number = 1): boolean {
         if (poisonSeverity <= 0) {
-            return;
+            return false;
         }
 
         // Venom can't be re-applied, restacked, or downgraded back to regular
         // poison once active - it only ends via a cure. Matches OSRS.
         if (entity.isVenomed()) {
-            return;
+            return false;
         }
 
         let isVenom = poisonOrbType === 2;
@@ -1379,7 +1490,7 @@ export class CombatFactory {
                 poisonSeverity *= 5;
             }
             if (!isVenom && definition.isPoisonImmune()) {
-                return;
+                return false;
             }
         }
 
@@ -1391,14 +1502,14 @@ export class CombatFactory {
             let player = (entity as Player);
             const protection = player.getCombat().getPoisonClock();
             if (isVenom ? protection.isVenomImmune() : !protection.finished()) {
-                return;
+                return false;
             }
             // Content may make the player immune outright (a league relic): the same question
             // for every status the server applies.
             const status = { target: player, kind: isVenom ? "venom" : "poison", allow: true };
             PluginManager.emitCustomEvent("combat:status-apply", status);
             if (status.allow === false) {
-                return;
+                return false;
             }
             // An accepted venom replaces the ordinary negative poison counter.
             if (isVenom) protection.clearCounter();
@@ -1409,6 +1520,7 @@ export class CombatFactory {
             }
         }
 
+        const raised = isVenom || !alreadyPoisoned || poisonSeverity > entity.getPoisonDamage();
         entity.setVenomed(isVenom);
         // Venom overrides any existing (weaker) poison outright and starts its
         // own escalating curve; regular poison keeps the OSRS re-poison rule of
@@ -1417,6 +1529,7 @@ export class CombatFactory {
         if (!alreadyPoisoned) {
             TaskManager.submit(new CombatPoisonEffect(entity));
         }
+        return raised;
     }
 
     public static disableProtectionPrayers(player: Player, durationSeconds = 5) {
@@ -1456,6 +1569,13 @@ export class CombatFactory {
         return check.allow !== false;
     }
 
+    /** Rebuke (Ruinous Powers, Trailblazer Reloaded): recoil effects deal half as much again, rounded down (Wiki: before the 21 January 2026 Deadman change to 10%). */
+    public static rebuked(player: Mobile, damage: number): number {
+        return player.isPlayer?.() && typeof (player as any).getPrayerActive === "function" && PrayerHandler.isActivated(player.getAsPlayer(), PrayerHandler.REBUKE)
+            ? damage + Math.floor(damage / 2)
+            : damage;
+    }
+
     /**
      * Rebounds ring of recoil damage to the attacker. The ring's 40 charges are
      * tracked per player and its last recoil deals only what is left.
@@ -1471,7 +1591,7 @@ export class CombatFactory {
         if (returnDmg <= 0) {
             return;
         }
-        attacker.getCombat().getHitQueue().addPendingDamage([new HitDamage(returnDmg, HitMask.RED).markReflected().setOrigin("recoil").setSource(player)]);
+        attacker.getCombat().getHitQueue().addPendingDamage([new HitDamage(CombatFactory.rebuked(player, returnDmg), HitMask.RED).markReflected().setOrigin("recoil").setSource(player)]);
 
         if (used + returnDmg >= CombatFactory.RECOIL_RING_CHARGES) {
             player.getEquipment().set(Equipment.RING_SLOT, new Item(-1));
@@ -1496,7 +1616,7 @@ export class CombatFactory {
             return;
         }
         if (CombatFactory.canReceiveRecoil(attacker)) {
-            const returnDmg = Math.max(1, Math.floor(damage * 0.75));
+            const returnDmg = CombatFactory.rebuked(character, Math.max(1, Math.floor(damage * 0.75)));
             attacker.getCombat().getHitQueue().addPendingDamage([new HitDamage(returnDmg, HitMask.RED).markReflected().setOrigin("vengeance").setSource(character)]);
         }
         character.forceChat("Taste vengeance!");
@@ -1609,6 +1729,7 @@ export class CombatFactory {
             player.sendMessage(
                 "@bla@You have received a @red@red skull@bla@! You can no longer use the Protect item prayer!");
             PrayerHandler.deactivatePrayer(player, PrayerHandler.PROTECT_ITEM);
+            PrayerHandler.deactivatePrayer(player, PrayerHandler.RUINOUS_PROTECT_ITEM);
         } else if (type == SkullType.WHITE_SKULL) {
             player.sendMessage("You've been skulled!");
         }
@@ -1653,8 +1774,12 @@ export class CombatFactory {
         }
     }
 
-    /** Ticks an NPC's own attack must have been due before a second player's hit turns it (single-way combat). */
-    private static readonly SINGLE_WAY_RETARGET_TICKS = 8;
+    /**
+     * Ticks an NPC's own attack must have been due before it counts as out of combat again: a hit then
+     * flinches it afresh, and in single-way combat a second player's hit turns it. Wiki (Flinching): "an
+     * 8-tick in-combat timer" from when its retaliation delay ends, or from when it can attack again if it did.
+     */
+    private static readonly NPC_COMBAT_TIMER_TICKS = 8;
 
     static handleRetaliation(attacker: Mobile, target: Mobile) {
         // Auto-retaliation must obey the same viewer-resolved NPC options as a direct Attack.
@@ -1696,12 +1821,15 @@ export class CombatFactory {
         // 229/02787 t765 -> 769, 773 -> 777; 227/01718 t7873 -> 7880 -> 7885. docs/single-combat.md.
         // Ours: the recordings are all 4-tick NPCs (a turn at +12), read as attack speed + 8; and one that
         // never attacked (a safespotted one) has only its flinch to wait out, 8 ticks past it.
-        const npcTurnsInSingle =
+        // The same 8 ticks put an NPC out of combat for the flinch below, whoever hits it.
+        const npcOutOfCombat =
             target.isNpc() &&
+            target.getCombat().ticksSinceAttackReady() >= CombatFactory.NPC_COMBAT_TIMER_TICKS;
+        const npcTurnsInSingle =
+            npcOutOfCombat &&
             attacker.isPlayer() &&
             currentTarget != null &&
-            currentTarget.isPlayer() &&
-            target.getCombat().ticksSinceAttackReady() >= CombatFactory.SINGLE_WAY_RETARGET_TICKS;
+            currentTarget.isPlayer();
 
         if (!hasActiveDifferentTarget || npcCanRetargetInMulti || npcLeavesNpcFight || npcTurnsInSingle) {
             let auto_ret = false;
@@ -1721,7 +1849,9 @@ export class CombatFactory {
                 return;
             }
 
-            if (target.isNpc()) {
+            // Not on a killing hit, whose damage is queued by now: the NPC still takes this tick's step and its
+            // death animation waits for it (NPCDeathTask).
+            if (target.isNpc() && target.getHitpoints() > target.getCombat().getHitQueue().getQueuedDamage()) {
                 target.getMovementQueue().reset();
             }
             // OSRS flinch: whoever was not already mid-fight waits half an attack
@@ -1731,17 +1861,28 @@ export class CombatFactory {
             // on the very next tick regardless of weapon speed.
             // An NPC turning from one player to another in single-way combat flinches too (the captures above:
             // the turn at t182 and the attack at 184, 7885 and 7887).
+            // So does an NPC that still has its target but is out of combat: one that could not get at a
+            // player on a safespot, or has not reached them yet, flinches on each hit that lands once its
+            // attack has been due for 8 ticks, which is what lets a player hit and hide over and over.
+            // Wiki (Flinching): the flinch lasts floor(attack speed / 2) + 8 ticks from the hit, or
+            // attack speed + 8 from an attack the monster did make. docs/single-combat.md.
             if (
                 currentTarget == null ||
                 currentTarget.getHitpoints() <= 0 ||
                 !currentTarget.isRegistered() ||
-                (npcTurnsInSingle && hasActiveDifferentTarget && !npcCanRetargetInMulti)
+                npcOutOfCombat
             ) {
                 const attackSpeed = Math.max(
                     1,
                     CombatFactory.getMethod(target).attackSpeed(target) | 0,
                 );
                 target.getCombat().extendAttackDelay(Math.floor(attackSpeed / 2));
+                // Wiki (Tick manipulation): a player flinching, auto-retaliating while out of combat, delays the
+                // skilling timer by that same retaliation delay: 2-tick fishing and woodcutting with a 2- or
+                // 3-tick weapon (1 tick every other tick).
+                if (target.isPlayer()) {
+                    PluginManager.emitCustomEvent("skills:delay", { player: target, ticks: Math.floor(attackSpeed / 2) });
+                }
             }
             TaskManager.submit(new CombatFactoryTask(1, target, false, () => {
                 if (!attackable()) return;
@@ -1793,6 +1934,15 @@ export class CombatFactory {
             return;
         }
 
+        // A named freeze (an icy breath) may be refused outright, as poison is: content answers the same question.
+        if (kind) {
+            const status = { target: character, kind, allow: true };
+            PluginManager.emitCustomEvent("combat:status-apply", status);
+            if (status.allow === false) {
+                return;
+            }
+        }
+
         // The target area owns movement restrictions here. A veto precedes all new freeze
         // side effects; a neutral/absent policy keeps the existing duration and aftermath path.
         const area = character.getArea();
@@ -1834,7 +1984,8 @@ export class CombatFactory {
         }
         const player = victim.getAsPlayer();
         const hitpoints = player.getHitpoints();
-        if (hitpoints <= 0 || !PrayerHandler.isActivated(player, PrayerHandler.REDEMPTION)) {
+        // Wiki: Vindication is identical to Redemption apart from the name.
+        if (hitpoints <= 0 || !(PrayerHandler.isActivated(player, PrayerHandler.REDEMPTION) || PrayerHandler.isActivated(player, PrayerHandler.VINDICATION))) {
             return;
         }
         const skills = player.getSkillManager();
@@ -1847,17 +1998,32 @@ export class CombatFactory {
         Sounds.sendSound(player, Sound.PRAYER_REDEMPTION_HEAL);
         skills.setCurrentLevels(Skill.PRAYER, 0);
         skills.setCurrentLevels(Skill.HITPOINTS, hitpoints + Math.floor(skills.getMaxLevel(Skill.PRAYER) / 4));
-        player.sendMessage("You have run out of Prayer points!");
-        // One switch-off sound, as before with Redemption alone, and not one more on the
-        // same tick for every other prayer that was on.
-        PrayerHandler.deactivatePrayers(player, false);
-        Sounds.sendSound(player, Sound.PRAYER_TURN_OFF);
+        // Live: only Redemption goes off with the heal, without a message or switch-off sound. The
+        // other prayers stay on until processDrain's counter next fills (docs/prayer-drain.md).
+        player.setPrayerRunOutDeferred(true);
+        PrayerHandler.deactivatePrayer(player, PrayerHandler.REDEMPTION, false);
+        PrayerHandler.deactivatePrayer(player, PrayerHandler.VINDICATION, false);
     }
 
-    /** Smite drains a quarter of the damage dealt from the target's Prayer, rounded down (Wiki: Smite). */
+    /** Per smited player: the process cycle of their last Smite drain, and how much Smite took on it. */
+    private static readonly smitedOnCycle = new WeakMap<Player, { cycle: number; drained: number }>();
+
+    /**
+     * Smite drains a quarter of the damage dealt from the target's Prayer, rounded down (Wiki: Smite). Since
+     * 16 August 2018 a player can only be smited, in a single tick, for up to their current Hitpoints (Wiki:
+     * Smite 15365443, Changes; Update:Duel Arena Changes and iOS Beta News): every Smite that lands on them
+     * in one tick shares that amount. The Ancient mace's special attack drains on its own, outside it.
+     */
     public static handleSmite(attacker: Mobile, victim: Player, damage: number) {
-        const drain = Math.floor(damage / 4);
+        const cycle = World.getProcessCycle();
+        let smited = CombatFactory.smitedOnCycle.get(victim);
+        if (smited?.cycle !== cycle) {
+            smited = { cycle, drained: 0 };
+            CombatFactory.smitedOnCycle.set(victim, smited);
+        }
+        const drain = Math.min(Math.floor(damage / 4), Math.max(0, victim.getHitpoints() - smited.drained));
         if (drain > 0) {
+            smited.drained += drain;
             victim.getSkillManager().decreaseCurrentLevel(Skill.PRAYER, drain, 0);
         }
     }
@@ -1893,8 +2059,11 @@ export class CombatFactory {
             return true;
         }
 
-        // rsprox_transcripts/229/02760.txt:7555 (and 227/00096:101707): a bow with nothing in the ammo slot.
+        // A crossbow, ballista or thrown weapon with nothing to fire (rsprox 229/02760 and 227/00096).
         const NO_AMMO = "There is no ammo left in your quiver.";
+        // A bow with an empty ammo slot (live rev 243, 2026-12-07): the next attack after the last arrows leave.
+        const BOW_NEEDS_ARROWS = resolveChatHighlights("@mes_hl_red@You'll need to equip some suitable arrows to use the bow you're holding.</col>");
+        const emptyAmmo = () => reject(CombatFactory.firesArrows(rangedWeapon) ? BOW_NEEDS_ARROWS : NO_AMMO);
         // rsprox 230/00356.txt:8615 "You can't use that ammo with your crossbow.", 227/00550.txt:395792 "...your bow.".
         const wrongAmmo = () => {
             const weaponName = String(player.getEquipment().getItems()[Equipment.WEAPON_SLOT].getDefinition().getName() ?? "");
@@ -1907,12 +2076,13 @@ export class CombatFactory {
             if (!CombatFactory.usesWeaponSlotAmmo(rangedWeapon) && slotItem != null && slotItem.getId() !== -1 && slotItem.getAmount() > 0) {
                 return wrongAmmo();
             }
-            return reject(NO_AMMO);
+            return emptyAmmo();
         }
 
         if (CombatFactory.usesWeaponSlotAmmo(rangedWeapon)) {
             const weaponSlotItem = player.getEquipment().getItems()[Equipment.WEAPON_SLOT];
             if (weaponSlotItem.getId() == -1 || weaponSlotItem.getAmount() < amountRequired) {
+                // Accepted until a capture replaces it.
                 return reject("You don't have the required amount of ammunition to fire that.");
             }
             return true;
@@ -1920,9 +2090,9 @@ export class CombatFactory {
 
         let ammoSlotItem = player.getEquipment().getItems()[Equipment.AMMUNITION_SLOT];
         if (ammoSlotItem.getId() == -1 || ammoSlotItem.getAmount() <= 0) {
-            return reject(NO_AMMO);
+            return emptyAmmo();
         }
-        // Some, but fewer than the weapon fires at once (a dark bow's two): no recording, our wording.
+        // A dark bow special needs two arrows. One arrow is refused with this line until a capture replaces it.
         if (ammoSlotItem.getAmount() < amountRequired) {
             return reject("You don't have the required amount of ammunition to fire that.");
         }
@@ -1958,7 +2128,7 @@ export class CombatFactory {
      * @param delayTicks the shot's flight time in ticks. The shot is rolled and paid now, as the
      *   worn count drops on the firing tick; only the floor drop waits until the projectile lands.
      */
-    public static decrementAmmo(player: Player, pos: Location, amount: number, delayTicks = 0) {
+    public static decrementAmmo(player: Player, pos: Location, amount: number, delayTicks = 0, target?: Mobile) {
         // Get the ranged weapon data
         const rangedWeapon = player.getCombat().getRangedWeapon();
 
@@ -1971,7 +2141,7 @@ export class CombatFactory {
         }
 
         // Plugin-owned ammunition (toxic blowpipe scales, the Gauntlet's bows) consumes itself.
-        if (PluginManager.decrementRangedAmmo(player, pos, amount, delayTicks)) {
+        if (PluginManager.decrementRangedAmmo(player, pos, amount, delayTicks, target)) {
             return;
         }
 
@@ -2053,8 +2223,9 @@ export class CombatFactory {
         // the rest is recovered by a plugin (Ava's devices).
         // Content may keep some shots out of the roll altogether (a league relic): `saved` of
         // `amount` are neither broken nor dropped. The device's recovery applies to the rest.
-        // `extra`: shots the content gives back on top (Demonic Pacts' Regenerate above 100%), added to the same stack.
-        const saving = { player, itemId: ammoItem.getId(), amount, saved: 0, extra: 0 };
+        // `extra`: shots the content gives back on top (Demonic Pacts' Regenerate), added to the same stack;
+        // the shot itself still breaks, drops or is recovered.
+        const saving = { player, target, itemId: ammoItem.getId(), amount, saved: 0, extra: 0 };
         PluginManager.emitCustomEvent("ranged:ammo-saving", saving);
         const rolled = amount - Math.min(amount, Math.max(0, saving.saved | 0));
         const extra = Math.max(0, saving.extra | 0);
@@ -2090,8 +2261,8 @@ export class CombatFactory {
         // If we are at 0 ammo remove the item from the equipment completely.
         if (ammoItem.getAmount() <= 0) {
             // The last arrow or bolt goes without a line (rsprox_transcripts/227/00096.txt:101682: the slot
-            // clears, and only the next attempt says "There is no ammo left in your quiver."). Thrown weapons
-            // keep theirs: no recording shows the last one go.
+            // clears). The next attempt is the empty-slot line. The last thrown weapon says this until a
+            // capture replaces it.
             if (slot == Equipment.WEAPON_SLOT) player.sendMessage("You have run out of ammunition!");
             player.getEquipment().set(slot, new Item(-1));
 
@@ -2129,6 +2300,12 @@ export class CombatFactory {
         } else {
             apply();
         }
+    }
+
+    /** A bow whose ammunition is arrows. The empty-slot line names the bow and the arrows. */
+    private static firesArrows(rangedWeapon: RangedWeapon): boolean {
+        const ammo = rangedWeapon?.getAmmunitionData?.() ?? [];
+        return ammo.includes(Ammunition.BRONZE_ARROW) || ammo.includes(Ammunition.RUNE_ARROW);
     }
 
     private static usesWeaponSlotAmmo(rangedWeapon: RangedWeapon): boolean {

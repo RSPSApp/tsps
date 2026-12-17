@@ -40,7 +40,7 @@ function init(apiCore) {
 }
 
 function clanFor(player) {
-  return player.isPlayerBot?.() === true ? undefined : Core.clanOf(player);
+  return Core.clanOf(player);
 }
 
 function tell(clan, setting, text) {

@@ -115,7 +115,7 @@ const client: any = {
 };
 const prices = new ItemPricesPlugin(client);
 const stats = new ItemStatsPlugin(client);
-assert.equal(ItemStatsPlugin.descriptor.enabledByDefault, false, "Item Stats stays disabled for new profiles");
+assert.equal(ItemStatsPlugin.descriptor.enabledByDefault, true, "Item Stats is on for new profiles, as RuneLite");
 const spellSelection = new SpellSelectionController({
     getWidgetManager: () => client.widgetManager,
     getObjTypeLoader: () => client.objTypeLoader,

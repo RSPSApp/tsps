@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * The kingdom interface (misc_both_manage, an IF1 interface): its cs1 scripts draw each job's
+ * The kingdom interface (misc_both_manage): its client scripts draw each job's
  * bar from the misc_points_* varbits, the idle bar from varp 261, the fish, hardwood and herb
  * choices from misc_cooked / misc_rarewood_type / misc_herbs_or_flax and the help text from
  * varp 262; the server writes the coffer amount into its text and shows the Etceterian jobs
@@ -17,29 +17,63 @@
 
 const Common = require("./Common.ManagingMiscellania");
 
-const GROUP = 391; // misc_both_manage
-const uid = (child) => (GROUP << 16) | child;
+/**
+ * Components by the cache's gameval names: revision 243 rebuilt the interface (IF3, drawn by
+ * client scripts) and moved every one of them. Resolved once the cache is loaded.
+ */
+const NAMES = {
+  coffer: "miscb_if_coffers_money",
+  deposit: "miscb_if_coffers_deposit",
+  withdraw: "miscb_if_coffers_withdraw",
+  help: "help_button", // the Help option is on the button, not on its question mark
+  hardwoodPanel: "miscb_if_rarewood",
+  farmPanel: "miscb_if_farm",
+};
+/** [add, remove] per job. */
+const BUTTON_NAMES = {
+  mine: ["miscb_if_mining_up", "miscb_if_mining_down"],
+  herbs: ["miscb_if_herbs_up", "miscb_if_herbs_down"],
+  wood: ["miscb_if_wood_up", "miscb_if_wood_down"],
+  fish: ["miscb_if_fishing_up", "miscb_if_fishing_down"],
+  hardwood: ["miscb_if_rarewood_up", "miscb_if_rarewood_down"],
+  farm: ["miscb_if_farm_up", "miscb_if_farm_down"],
+};
+const COOKED_NAMES = ["miscb_if_fishing_cookedtext", "miscb_if_fishing_cooked"];
+/** misc_rarewood_type per button and its label. */
+const HARDWOOD_NAMES = {
+  miscb_if_rarewood_choosemahogany: 0, miscb_if_rarewood_choosemahoganytext: 0,
+  miscb_if_rarewood_chooseteak: 1, miscb_if_rarewood_chooseteaktext: 1,
+  miscb_if_rarewood_chooseboth: 2, miscb_if_rarewood_choosebothtext: 2,
+};
+/** Flax (true) or herbs per button and its label. */
+const FLAX_NAMES = {
+  miscb_if_herbs_chooseherb: false, miscb_if_herbs_chooseherbtext: false,
+  miscb_if_herbs_chooseflax: true, miscb_if_herbs_chooseflaxtext: true,
+};
 
-const COMPONENT = {
-  coffer: 92,
-  deposit: 93,
-  withdraw: 94,
-  help: 99,
-  hardwoodPanel: 139,
-  farmPanel: 141,
-};
-/** [add, remove] per job, as the interface places them. */
-const BUTTONS = {
-  mine: [11, 12],
-  herbs: [27, 28],
-  wood: [45, 46],
-  fish: [61, 62],
-  hardwood: [116, 117],
-  farm: [143, 144],
-};
-const COOKED_TOGGLE = [111, 112];
-const HARDWOOD_TYPE = { 128: 0, 131: 0, 129: 1, 132: 1, 130: 2, 133: 2 };
-const HERBS_OR_FLAX = { 155: false, 156: false, 157: true, 158: true };
+let GROUP = -1;
+const uid = (child) => (GROUP << 16) | child;
+const COMPONENT = {};
+const BUTTONS = {};
+let COOKED_TOGGLE = [];
+let HARDWOOD_TYPE = {};
+let HERBS_OR_FLAX = {};
+
+function resolveComponents(cache) {
+  GROUP = cache.getInterfaceId("misc_both_manage");
+  if (GROUP === null || GROUP === undefined) throw new Error("[ManagingMiscellania] the cache has no interface misc_both_manage");
+  const child = (name) => {
+    const id = cache.getComponentId(`misc_both_manage:${name}`);
+    if (id === null || id === undefined) throw new Error(`[ManagingMiscellania] the cache has no component misc_both_manage:${name}`);
+    return id & 0xffff;
+  };
+  for (const [key, name] of Object.entries(NAMES)) COMPONENT[key] = child(name);
+  for (const [job, names] of Object.entries(BUTTON_NAMES)) BUTTONS[job] = names.map(child);
+  COOKED_TOGGLE = COOKED_NAMES.map(child);
+  HARDWOOD_TYPE = Object.fromEntries(Object.entries(HARDWOOD_NAMES).map(([name, type]) => [child(name), type]));
+  HERBS_OR_FLAX = Object.fromEntries(Object.entries(FLAX_NAMES).map(([name, flax]) => [child(name), flax]));
+}
+
 const VARP_IDLE = 261;
 const VARP_HELP = 262;
 const ETCETERIAN_JOBS = new Set(["hardwood", "farm"]);
@@ -204,14 +238,13 @@ function onButton(event) {
   return false;
 }
 
-const ALL_BUTTONS = [
-  ...Object.values(BUTTONS).flat(), ...COOKED_TOGGLE, ...Object.keys(HARDWOOD_TYPE).map(Number),
-  ...Object.keys(HERBS_OR_FLAX).map(Number), COMPONENT.deposit, COMPONENT.withdraw, COMPONENT.help,
-].map(uid);
-
 module.exports = function registerInterface(api) {
   Common.bind(api);
-  api.onInterfaceActionButton(ALL_BUTTONS, onButton);
+  resolveComponents(api.core.CacheDefinitions);
+  api.onInterfaceActionButton([
+    ...Object.values(BUTTONS).flat(), ...COOKED_TOGGLE, ...Object.keys(HARDWOOD_TYPE).map(Number),
+    ...Object.keys(HERBS_OR_FLAX).map(Number), COMPONENT.deposit, COMPONENT.withdraw, COMPONENT.help,
+  ].map(uid), onButton);
   api.onCustomEvent("miscellania:open", onOpenRequest);
 };
 
@@ -219,6 +252,6 @@ module.exports.open = open;
 module.exports.refresh = refresh;
 module.exports.isOpen = isOpen;
 module.exports._test = {
-  GROUP, COMPONENT, BUTTONS, VARP_IDLE, uid, refresh, open, move, deposit, depositAmount, withdraw,
+  get GROUP() { return GROUP; }, COMPONENT, BUTTONS, VARP_IDLE, uid, refresh, open, move, deposit, depositAmount, withdraw,
   withdrawAmount, onButton, formatCoins,
 };

@@ -58,8 +58,6 @@ let pluginApi = null;
  * teleport restriction, refuse re-gearing, or keep the teleport fallback. Other guards still apply.
  */
 function presetBusyRefusal(player) {
-  // Bots re-gear from presets wherever they fight, by design (as bankRefusal exempts them).
-  if (player.isPlayerBot?.()) return null;
   const duel = player.getDueling?.()?.getState?.();
   if (duel !== undefined && duel !== DuelState.NONE) return "You can't load a preset during a duel.";
   if (pluginApi?.core?.CombatFactory?.inCombat?.(player)) return "You can't load a preset during combat.";
@@ -234,10 +232,6 @@ function pickRandomGlobalPresetFromPool(options = {}) {
   return pool[index] ?? null;
 }
 
-function isPlayerBot(player) {
-  return Boolean(player?.isPlayerBot?.());
-}
-
 function isPresetInterfaceOpen(player) {
   return player?.getInterfaceId?.() === GROUP_ID;
 }
@@ -271,9 +265,29 @@ function cloneItem(item) {
     : new Item(item.getId(), item.getAmount());
 }
 
-function spawnPresetItem(item, preset, player) {
+/** A preset's free copy stays out of the bank, on a world that has since turned PvP mode off too. */
+function refusePresetItemBanking(event) {
+  if (!event.item?.isUnbankable?.()) return;
+  event.player.sendMessage("Preset items cannot be banked.");
+  event.allow = false;
+}
+
+/**
+ * What players keep from PvP mode whether or not it is on (PresetItems.plugin.js): their saved
+ * presets and choices, which a save only carries for registered keys, and the bank refusal for
+ * the preset copies they still hold. Registering twice is harmless: the keys are a set, and the
+ * first bank refusal ends the check.
+ */
+function registerPlayerData(api) {
+  api.persistAttribute(CUSTOM_PRESETS_ATTRIBUTE);
+  api.persistAttribute(OPEN_ON_DEATH_ATTRIBUTE, true);
+  api.persistAttribute(CUSTOM_PRESET_SLOT_ATTRIBUTE, -1);
+  api.onCanBankItem(refusePresetItemBanking);
+}
+
+function spawnPresetItem(item, preset, player, server = false) {
   const next = cloneItem(item);
-  if (next && !isPlayerBot(player) && presetsEnabled && (PLAYER_PRESETS.list.includes(preset) || (!preset.getIsGlobal?.() && isSpawnable(next.getId())))) {
+  if (next && !server && presetsEnabled && (PLAYER_PRESETS.list.includes(preset) || (!preset.getIsGlobal?.() && isSpawnable(next.getId())))) {
     next.setMetaValue(Item.UNTRADEABLE_META, true);
     next.setMetaValue(Item.UNBANKABLE_META, true);
     next.setMetaValue(Item.PRESET_META, true);
@@ -310,8 +324,6 @@ function carriedToBank(player) {
  * no room. A full bank's `add` drops the item, and the inventory and equipment are reset straight after.
  */
 function bankRefusal(player) {
-  // A bot's carried items are its own generated kit, never a player's to lose.
-  if (isPlayerBot(player)) return null;
   const carried = carriedToBank(player);
   for (const item of carried) {
     // Silenced as the teleport checks are: the refusal below is the only line (a loot key's own hook says it too).
@@ -488,6 +500,22 @@ function canEquipPresetItem(preset, item) {
   return equipmentSlotOf(item.getId()) >= 0 && EquipmentRequirements.meets(presetWearer(preset), item.getDefinition());
 }
 
+/** Whether a wearer with these seven combat levels (a kit's stats) can wear an item. */
+function canWearAtStats(stats, itemId) {
+  return canEquipPresetItem({ getStats: () => stats }, new Item(itemId, 1));
+}
+
+/**
+ * A preset from a kit, plain data: `{ name, inventory, equipment: [{ id, amount }], stats,
+ * spellbook: "normal"|"ancient"|"lunar", autocastSpellId }`.
+ */
+function presetFromKit(kit) {
+  const items = (entries) => entries.map((entry) => new Item(entry.id, entry.amount ?? 1));
+  const spellbook = SPELLBOOKS[String(kit.spellbook ?? "normal").toUpperCase()] ?? MagicSpellbook.NORMAL;
+  return new Presetable(kit.name, items(kit.inventory), items(kit.equipment), [...kit.stats], spellbook, true,
+    Number.isInteger(kit.autocastSpellId) ? kit.autocastSpellId : -1);
+}
+
 function resolvePresetAutocastSpellId(preset) {
   const value =
     preset?.getAutocastSpellId?.() ??
@@ -504,6 +532,9 @@ function applyPresetAutocastIfDefined(player, preset) {
   try {
     const spell = CombatSpells.getCombatSpell(autocastSpellId);
     if (spell && spell.getSpellbook?.() === player.getSpellbook?.()) {
+      // A preset names a spell, not a casting style: the variant (Combat.autoCastDefensive, the shield
+      // button's defensive casting) stays whatever the player last chose, and a preset without a spell
+      // clears it with the autocast.
       Autocasting.setAutocast(player, spell);
     } else {
       Autocasting.setAutocast(player, null);
@@ -533,7 +564,7 @@ function getSpellbookDisplayName(spellbook) {
 }
 
 function isPresetBlockedInWilderness(player) {
-  return Wilderness.isIn(player) && !isFeroxSafeLocation(player?.getLocation?.()) && !isPlayerBot(player);
+  return Wilderness.isIn(player) && !isFeroxSafeLocation(player?.getLocation?.());
 }
 
 /** The combat level a preset's stat line would give (same formula as SkillManager). */
@@ -675,7 +706,12 @@ function openPresetInterface(player, preset = null) {
   return true;
 }
 
-function applyPreset(player, preset) {
+/**
+ * `server`: a kit the server hands out (the player SDK's `sdk.admin.applyKit`, which bot scripts
+ * use to gear up), not one the player loads: it skips the Wilderness, busy, bank and wear checks,
+ * and its items are plain ones rather than preset copies. The player's choice, not who they are.
+ */
+function applyPreset(player, preset, { server = false } = {}) {
   if (!player || !preset) {
     return false;
   }
@@ -689,18 +725,18 @@ function applyPreset(player, preset) {
     player.setInterfaceId(-1);
     sender.closeSubInterface(MAIN_MODAL_UID);
   }
-  if (isPresetBlockedInWilderness(player)) {
+  if (!server && isPresetBlockedInWilderness(player)) {
     sender.sendMessage("You can't load a preset in the wilderness!");
     return false;
   }
-  const busyText = presetBusyRefusal(player);
+  const busyText = server ? null : presetBusyRefusal(player);
   if (busyText) {
     sender.sendMessage(busyText);
     return false;
   }
   // The gear goes straight into the slots below: each piece must pass what wearing it would (duel rules, minigame
   // and quest gear, members items). Checked before anything is banked or cleared.
-  for (const item of player.isPlayerBot?.() ? [] : preset.getEquipment() ?? []) {
+  for (const item of server ? [] : preset.getEquipment() ?? []) {
     if (!isValidItem(item)) continue;
     const slot = equipmentSlotOf(item.getId());
     if (slot >= 0 && PluginManager.emitCanEquip(player, slot, item) === false) {
@@ -709,7 +745,7 @@ function applyPreset(player, preset) {
     }
   }
   // Inventory weapons must follow the same rules when the player switches gear later.
-  for (const item of [...(preset.getEquipment() ?? []), ...(preset.getInventory() ?? [])]) {
+  for (const item of server ? [] : [...(preset.getEquipment() ?? []), ...(preset.getInventory() ?? [])]) {
     if (!isValidItem(item) || equipmentSlotOf(item.getId()) < 0) continue;
     const request = { player, item, allow: true, messages: [] };
     pluginApi?.emitCustomEvent?.("quest:can-equip", request);
@@ -746,7 +782,7 @@ function applyPreset(player, preset) {
     }
   }
 
-  const refused = bankRefusal(player);
+  const refused = server ? null : bankRefusal(player);
   if (refused) {
     sender.sendMessage(refused);
     return false;
@@ -790,7 +826,7 @@ function applyPreset(player, preset) {
   // back to the bank when it has no room.
   const extraParts = [];
   const spawnTaken = (item) => {
-    const next = spawnPresetItem(item, preset, player);
+    const next = spawnPresetItem(item, preset, player, server);
     const parts = takenParts.get(item);
     if (!next || !parts) return next;
     if (parts.length === 0) return null;
@@ -930,7 +966,7 @@ function firstFreePresetSlot(player) {
 }
 
 function requireOpenInterface(player) {
-  if (isPresetInterfaceOpen(player) || isPlayerBot(player)) {
+  if (isPresetInterfaceOpen(player)) {
     return true;
   }
   return false;
@@ -1008,8 +1044,11 @@ function handlePresetActionButton(player, buttonId) {
 
 module.exports = {
   name: "Presets",
+  CURRENT_PRESET_ATTRIBUTE,
   applyPreset,
   canEquipPresetItem,
+  canWearAtStats,
+  presetFromKit,
   applyRandomGlobalPreset,
   getGlobalPresetByName,
   getGlobalPresetByKey,
@@ -1017,22 +1056,19 @@ module.exports = {
   isEnabled: () => presetsEnabled,
   openPresetInterface,
   shouldOpenOnDeath,
+  isPresetInterfaceOpen,
+  groupId: () => GROUP_ID,
+  loadButtonUid: () => uid(COMPONENT.LOAD_BUTTON),
   canUsePresets,
   accountMayUsePresets,
   _test: { spawnPresetItem, bankCarriedItems, bankRefusal, presetCombatLevel },
+  registerPlayerData,
   register(api) {
     pluginApi = api;
     presetsEnabled = true;
     setPresetShopPricesEnabled(true);
-    api.persistAttribute(CUSTOM_PRESETS_ATTRIBUTE);
-    api.persistAttribute(OPEN_ON_DEATH_ATTRIBUTE, true);
-    api.persistAttribute(CUSTOM_PRESET_SLOT_ATTRIBUTE, -1);
+    registerPlayerData(api);
     api.registerCustomInterface(INTERFACE_DEFINITION);
-    api.onCanBankItem((event) => {
-      if (!event.item?.isUnbankable?.()) return;
-      event.player.sendMessage("Preset items cannot be banked.");
-      event.allow = false;
-    });
 
     api.onInterfaceActionButton(PRESET_BUTTON_UIDS, ({ player, buttonId }) =>
       handlePresetActionButton(player, buttonId)

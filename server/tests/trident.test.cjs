@@ -16,6 +16,7 @@ Trident.register({
   core: PluginManager.getCoreApi(),
   onItemAction: (name, itemActions) => actions.set(name, itemActions),
   onItemOnItem() {},
+  onItemOnNpc() {},
   registerCombatMethodResolver() {},
   onCustomEvent() {},
   emitCustomEvent() {},

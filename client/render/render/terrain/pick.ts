@@ -51,7 +51,6 @@ import { Model } from "../../../rs/model/Model";
 import { ModelData } from "../../../rs/model/ModelData";
 import { Scene } from "../../../rs/scene/Scene";
 import { getUiScale } from "../../../ui/UiScale";
-import { ClickCrossOverlay } from "../../../ui/devoverlay/ClickCrossOverlay";
 import { GroundItemOverlay } from "../../../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../../../ui/devoverlay/HealthBarOverlay";
 import { HitsplatOverlay } from "../../../ui/devoverlay/HitsplatOverlay";
@@ -288,14 +287,12 @@ export function intersectTerrainPickTriangle(host: WebGLOsrsRendererHost,
     
 }
 
-export function computeTerrainTileAt(host: WebGLOsrsRendererHost, 
-        mouseX: number,
-        mouseY: number,
-    ): { tileX: number; tileY: number; plane: number } | undefined {
-
-        const ray = host.screenToRay(mouseX, mouseY);
-        if (!ray) return undefined;
-
+/** Pick uncut terrain for roof hover, or the reachable terrain for world interactions. */
+export function pickSceneTerrain(
+    host: WebGLOsrsRendererHost,
+    ray: Ray,
+    uncut = false,
+): { tileX: number; tileY: number; plane: number; t: number } | undefined {
         let bestT = Number.POSITIVE_INFINITY;
         let bestTileX = -1;
         let bestTileY = -1;
@@ -305,13 +302,14 @@ export function computeTerrainTileAt(host: WebGLOsrsRendererHost,
         // A tile is a valid pick target only while it is drawn (draw plane within the
         // roof plane limit) and not above the player's plane; among the candidates the
         // nearest hit along the ray wins.
-        const selectLimit = Math.min(host.getPlayerRawPlane() | 0, host.getRoofPlaneLimit() | 0);
+        const selectLimit = uncut ? Scene.MAX_LEVELS - 1 :
+            Math.min(host.getPlayerRawPlane() | 0, host.getRoofPlaneLimit() | 0);
 
         const visibleCount = host.mapManager.visibleMapCount | 0;
         const visibleMaps = host.mapManager.visibleMaps;
         for (let i = 0; i < visibleCount; i++) {
             const map = visibleMaps[i] as WebGLMapSquare | undefined;
-            if (!map) continue;
+            if (!map || (uncut && (map.farOnly || map.interactionPlane >= 0))) continue;
 
             const offsets = map.terrainPickTileOffsets;
             const vertices = map.terrainPickVertices;
@@ -422,7 +420,7 @@ export function computeTerrainTileAt(host: WebGLOsrsRendererHost,
         // Far clicks are pulled toward the player so the target lands at most
         // 70 tiles away; the pulled tile reports the height plane at the
         // player's plane instead of the picked triangle's plane.
-        if (!bestFromOverride) {
+        if (!uncut && !bestFromOverride) {
             const playerTile = host.getPlayerTileXY();
             const overDistance =
                 Math.floor(Math.hypot(playerTile.x - bestTileX, playerTile.y - bestTileY)) - 70;
@@ -441,8 +439,18 @@ export function computeTerrainTileAt(host: WebGLOsrsRendererHost,
             }
         }
 
-        return { tileX: bestTileX, tileY: bestTileY, plane: bestPlane };
+        return { tileX: bestTileX, tileY: bestTileY, plane: bestPlane, t: bestT };
     
+}
+
+export function computeTerrainTileAt(
+    host: WebGLOsrsRendererHost,
+    mouseX: number,
+    mouseY: number,
+): { tileX: number; tileY: number; plane: number } | undefined {
+    const ray = host.screenToRay(mouseX, mouseY);
+    const hit = ray && pickSceneTerrain(host, ray);
+    return hit ? { tileX: hit.tileX, tileY: hit.tileY, plane: hit.plane } : undefined;
 }
 
 export function computeTileAt(host: WebGLOsrsRendererHost, 
@@ -461,7 +469,7 @@ export function worldToScreen(host: WebGLOsrsRendererHost, x: number, y: number,
         const out = vec4.create();
         vec4.transformMat4(out, p, camera.viewMatrix);
         vec4.transformMat4(out, out, camera.projectionMatrix);
-        // Behind the camera (or nearer than its near plane, 0.1) w is not positive: dividing would
+        // Behind the camera (or within 0.1 of it) w is not positive: dividing would
         // mirror the point onto the screen, putting head icons and hitsplats in the sky.
         if (!(out[3] > 0.1)) return undefined;
         const ndcX = out[0] / out[3];

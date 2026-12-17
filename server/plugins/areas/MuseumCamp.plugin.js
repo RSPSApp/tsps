@@ -85,6 +85,7 @@ function finishBuild(player, build) {
   player.setAttribute(BUILT_ATTRIBUTE, [...builtKeys(player), build.key]);
   sendBuilt(player, build);
   player.sendMessage(build.built);
+  api.emitCustomEvent("museum-camp:built", { player, key: build.key });
   player.getSkillManager().addExperiences(core().Skill.CONSTRUCTION, build.xp);
 }
 
@@ -130,6 +131,7 @@ function petDog({ player, npc }) {
   const { Animation, CountdownTask, TaskManager } = core();
   player.performAnimation(new Animation(cache().getSeqId(DATA.dog.animation)));
   player.sendMessage(DATA.dog.pet);
+  api.emitCustomEvent("museum-camp:dog-petted", { player });
   TaskManager.submit(new CountdownTask(player, DATA.dog.replyTicks, () => {
     if (player.isRegistered?.() !== false) player.sendMessage(DATA.dog.reply);
   }));

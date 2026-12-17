@@ -4,7 +4,8 @@ import { processWidgetDragInput } from "../game/widgets/input/widgetDragInput";
 
 /**
  * A drag starts after the widget's dead time in 20 ms client cycles, not in rendered frames
- * (OSRS: the inventory's items take 6 cycles and 5 pixels). Counting frames made quick clicks
+ * (OSRS: the inventory's items take 6 cycles and 5 pixels). The native timer ticks before it is
+ * tested, in the cycle of the press too, so that cycle counts as the first. Counting frames made quick clicks
  * on a high refresh rate screen turn into drags.
  */
 function harness(renderScale = 1) {
@@ -42,15 +43,16 @@ function harness(renderScale = 1) {
         frameTick();
     }
     assert.equal(interaction.isDraggingWidget, false, "a quick click held for a few cycles stays a click");
-    assert.equal(interaction.widgetDragDuration, 2);
+    assert.equal(interaction.widgetDragDuration, 3, "the press cycle and two more");
 }
 
-// Past the dead time (more than 6 cycles) and the dead zone, it drags.
+// Past the dead time (the timer above 6) and the dead zone, it drags: the sixth cycle after the
+// press, 120 ms, not the seventh.
 {
     const { transmit, interaction, frameTick } = harness();
-    transmit.cycleCntr += 6;
+    transmit.cycleCntr += 5;
     frameTick();
-    assert.equal(interaction.isDraggingWidget, false, "6 cycles is not yet more than the dead time");
+    assert.equal(interaction.isDraggingWidget, false, "the timer is 6: not yet more than the dead time");
     transmit.cycleCntr += 1;
     frameTick();
     assert.equal(interaction.isDraggingWidget, true);

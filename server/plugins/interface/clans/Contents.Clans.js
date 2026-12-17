@@ -33,6 +33,8 @@ const BALLOON_AREA = { minX: 1752, maxX: 1772, minY: 5456, maxY: 5476 }; // ours
 const PIANO_GROUP = 698;
 const PIANO_CLOSE = 45; // clan_piano:close_button, a static transmit op1 "Close" (rev 241)
 const PIANO_INIT_SCRIPT = 4321; // clan_hall_piano
+/** Clears varc 989, which 4321 sets: it keeps typing from chat and the searches while a main modal is open. */
+const RESTORE_TYPING_SCRIPT = 6123;
 const PIANO_KEYS_ENUM = 3799;
 const PARAM_KEY_COMPONENT = 1236;
 const PARAM_NOTE_SOUND = 1239;
@@ -133,13 +135,18 @@ function checkPermissions({ player, objectId }) {
 /** The screens are main interfaces, so this hears them close by any route. */
 function interfaceClosed(event) {
   chestScreen.interfaceClosed(event);
-  if (event.interfaceId === PIANO_GROUP) pianists.delete(event.player);
+  if (event.interfaceId === PIANO_GROUP) pianoClosed(event.player);
 }
 
 /** A plugin can mount over the main modal without closing it. */
 function interfaceOpened(event) {
   chestScreen.interfaceOpened(event);
-  if (event.targetUid === MAIN_MODAL && event.groupId !== PIANO_GROUP) pianists.delete(event.player);
+  if (event.targetUid === MAIN_MODAL && event.groupId !== PIANO_GROUP && pianists.has(event.player)) pianoClosed(event.player);
+}
+
+function pianoClosed(player) {
+  pianists.delete(player);
+  player.getPacketSender().sendClientScript(RESTORE_TYPING_SCRIPT);
 }
 
 function playerGone(player) {

@@ -27,6 +27,8 @@ export interface PlayerSyncState {
         movedTwoTiles: boolean;
         /** A teleport (possibly onto another plane), not a walk or run step. */
         teleport?: boolean;
+        /** The plane the player was on before this teleport. */
+        fromLevel?: number;
     };
 
     /**

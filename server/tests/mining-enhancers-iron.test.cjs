@@ -116,12 +116,13 @@ for (const config of [
     } finally {Math.random=saved;}
   });
   const gains=[],payloads=[],addXp=skills.addExperiences.bind(skills),emit=PM.emitCustomEvent.bind(PM);
-  let successes=0;
+  let successes=0; const streaks=[];
   t.mock.method(skills,'addExperiences',(skill,amount)=>{if(skill===core.Skill.MINING)gains.push(amount);return addXp(skill,amount);});
   t.mock.method(PM,'emitCustomEvent',(name,request)=>{
     const result=emit(name,request);
     if(request?.player===p) {
       if(name==='mining:success')successes++;
+      if(name==='mining:streak')streaks.push(request.streak);
       if(name==='storage:gather'&&request.itemId===oreId)payloads.push(request.xp);
     }
     return result;
@@ -130,6 +131,7 @@ for (const config of [
   await f.c.dispatch([{type:'object_option',id:rockId,x:x+1,y,action:'Mine'}]);
   for(let i=0;i<90&&successes===0;i++) miningCancellationTurn(f);
   assert.equal(successes,1,'one actual base gather, without recursive relic gathers');
+  assert.deepEqual(streaks,[1],'the first landed roll starts a streak (a league\'s rocks in a row)');
   const logical=config.armour?2:1, duplicate=config.slots===1?0:logical;
   const each=baseXp*config.multiplier;
   assert.deepEqual(gains,Array(logical+duplicate).fill(each),'only delivered duplicates earn their matching outfit XP');

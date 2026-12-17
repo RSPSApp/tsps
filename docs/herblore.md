@@ -88,10 +88,13 @@ The Wiki's recipes, one row per dose where the dose count matters:
   ingredients: 1 x Anti-venom+(4) 4 x Araxyte venom sac" (recording 1438, one sac on an
   anti-venom+(4); live's rev 224 still called it "sack"). The same goes for super combat
   without all three potions.
-- **Quests (Wiki):** super antifire and extended super antifire need Dragon Slayer II, with the
-  captured "You don't know how to make super antifire potions yet. Maybe someone can teach you.";
-  the divine potions need Song of the Elves; the sanfew steps need Zogre Flesh Eaters started, the
-  last one finished. Those other refusals have no capture and say "Nothing interesting happens."
+- **Quests (Wiki):** super antifire and extended super antifire need Dragon Slayer II and the lesson
+  of Primula in the Myths' Guild ("What kind of potions?", saved as
+  `myths-guild:super-antifire-taught`). Without either the answer is the captured "You don't know how
+  to make super antifire potions yet. Maybe someone can teach you." (rsprox 3279, a Grid Master
+  world, tick 5403: the quest done, the lesson not taken). The divine potions need Song of the Elves; the sanfew steps need
+  Zogre Flesh Eaters started, the last one finished. Those other refusals have no capture and say
+  "Nothing interesting happens."
 
 ### Sanfew serum manual production
 
@@ -295,3 +298,11 @@ unchecked against live captures.
 
 tsps stores XP in tenths; the skill display reports whole XP. Fractional step XP is retained
 when subsequent Sanfew ingredients are added, so a complete three-dose serum awards 160 XP.
+
+## Herb tar
+
+`herblore/Tar.Herblore.js`: 15 swamp tar used on a guam leaf (or ground guam), marrentill, tarromin, harralander or
+irit leaf, with a pestle and mortar carried, makes 15 of its tar after 3 ticks (Herblore 19, 31, 39, 44, 55; XP 30,
+42.5, 55, 72.5, 85; Wiki). Starting it sends `skills:delay` 3, the 3-tick action of 3-tick mining (docs/mining.md).
+rsprox 2348 tick 93 records only the refusal without a pestle and mortar; the success feedback and the level message
+are ours.

@@ -52,7 +52,6 @@ class MultiDrawBackend implements DrawBackend {
     readonly supportsMultiDraw: boolean = true;
 
     private app?: PicoApp;
-    private gl?: WebGL2RenderingContext;
     private drawIdRemapData?: Int32Array;
     private drawIdRemapTexture?: Texture;
     private multiDrawOffsets?: Int32Array;
@@ -60,11 +59,10 @@ class MultiDrawBackend implements DrawBackend {
     private multiDrawInstances?: Int32Array;
     private drawIdRemapCapacity: number = 0;
 
-    init(app: PicoApp, gl: WebGL2RenderingContext): void {
+    init(app: PicoApp): void {
         this.dispose();
 
         this.app = app;
-        this.gl = gl;
 
         const initialCapacity = 256;
         this.drawIdRemapCapacity = initialCapacity;
@@ -88,18 +86,9 @@ class MultiDrawBackend implements DrawBackend {
             this.drawIdRemapData[i] = i;
         }
 
-        gl.bindTexture(gl.TEXTURE_2D, (this.drawIdRemapTexture as any).texture);
-        gl.texSubImage2D(
-            gl.TEXTURE_2D,
-            0,
-            0,
-            0,
-            texWidth,
-            texHeight,
-            gl.RED_INTEGER,
-            gl.INT,
-            this.drawIdRemapData,
-        );
+        // PicoGL tracks the active unit and each bound texture. A direct GL bind would leave that
+        // cache pointing at the texture this integer upload displaced (such as the HD light grid).
+        this.drawIdRemapTexture.data(this.drawIdRemapData);
     }
 
     configureDrawCall(drawCall: DrawCall): DrawCall {
@@ -150,13 +139,11 @@ class MultiDrawBackend implements DrawBackend {
         this.multiDrawInstances = undefined;
         this.drawIdRemapCapacity = 0;
         this.app = undefined;
-        this.gl = undefined;
     }
 
     private ensureDrawIdRemap(filteredIndices: number[], drawRanges: DrawRange[]): void {
         const app = this.app;
-        const gl = this.gl;
-        if (!app || !gl) {
+        if (!app) {
             return;
         }
 
@@ -167,11 +154,12 @@ class MultiDrawBackend implements DrawBackend {
             !this.multiDrawCounts ||
             !this.multiDrawInstances
         ) {
-            this.init(app, gl);
+            this.init(app);
         }
 
         if (
             !this.drawIdRemapData ||
+            !this.drawIdRemapTexture ||
             !this.multiDrawOffsets ||
             !this.multiDrawCounts ||
             !this.multiDrawInstances
@@ -191,18 +179,10 @@ class MultiDrawBackend implements DrawBackend {
             this.multiDrawCounts = new Int32Array(newCapacity);
             this.multiDrawInstances = new Int32Array(newCapacity);
 
-            this.drawIdRemapTexture?.delete();
-
             const texWidth = 16;
             const texHeight = Math.ceil(newCapacity / texWidth);
-            this.drawIdRemapTexture = app.createTexture2D(texWidth, texHeight, {
-                internalFormat: PicoGL.R32I,
-                type: PicoGL.INT,
-                minFilter: PicoGL.NEAREST,
-                magFilter: PicoGL.NEAREST,
-                wrapS: PicoGL.CLAMP_TO_EDGE,
-                wrapT: PicoGL.CLAMP_TO_EDGE,
-            });
+            // Keep the wrapper already referenced by prepared draw calls.
+            this.drawIdRemapTexture.resize(texWidth, texHeight);
         }
 
         for (let i = 0; i < filteredIndices.length; i++) {
@@ -215,22 +195,7 @@ class MultiDrawBackend implements DrawBackend {
             this.multiDrawInstances![i] = range?.[2] ?? 1;
         }
 
-        if (this.drawIdRemapTexture) {
-            const texWidth = 16;
-            const texHeight = Math.ceil(this.drawIdRemapCapacity / texWidth);
-            gl.bindTexture(gl.TEXTURE_2D, (this.drawIdRemapTexture as any).texture);
-            gl.texSubImage2D(
-                gl.TEXTURE_2D,
-                0,
-                0,
-                0,
-                texWidth,
-                texHeight,
-                gl.RED_INTEGER,
-                gl.INT,
-                this.drawIdRemapData,
-            );
-        }
+        this.drawIdRemapTexture.data(this.drawIdRemapData);
     }
 }
 

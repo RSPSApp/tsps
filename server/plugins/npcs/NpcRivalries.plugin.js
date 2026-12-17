@@ -115,7 +115,7 @@ function hunt(npc, hostile) {
   const definition = npc.getCurrentDefinition();
   if (!definition) return;
   const method = CombatFactory.getMethod(npc);
-  const range = Math.max(definition.getHuntRange(), method.attackDistance(npc));
+  const range = definition.getHuntRangeFor(method.attackDistance(npc));
   const at = npc.getLocation();
   let best = null;
   let bestDistance = Infinity;

@@ -21,11 +21,12 @@
  * A kill may also carry conditions, kept in a separate list and read off the killing blow when the
  * NPC dies (`onCombatHitResolved` records the last hit each player landed, keyed by the NPC, and
  * `onNpcDeath` reads it): `weapon`/`weapons` (the final blow from one of those items), `spell`/`spells`
- * (from one of those spells), `style` ("melee", "ranged", "magic"), `worn` (that equipment on at the
+ * (from one of those spells), `style` ("melee", "ranged", "magic"), `fightType` (a FightType registry key), `worn` (that equipment on at the
  * death), `oneHit` (one blow of at least the target's hitpoints), `noDamage` (the target never hurt a
  * player), `solo` (no other player damaged it) and `window { count, ticks }` (the count of its kills
  * within that many ticks). A creature killed with a named weapon whatever it is ("5 creatures with a
- * mace as the final hit") is `kill-any-with { items, count }`, counted on any attackable NPC's death;
+ * mace as the final hit") is `kill-any-with { items?, spells?, excluding?, count }`, counted on any attackable NPC's death
+ * (`excluding` lists names that do not count);
  * "any one of a group N times" (the God Wars bosses) is `kill-any-one { npcs, count }`, one of them
  * reaching N, not their total; and a `kill-each` may add `noLeave` (every one of its NPCs without
  * leaving, one after the other, reset when the player does).
@@ -34,7 +35,7 @@ const Common = require("./Common.LeagueTasks");
 const Complete = require("./Complete.LeagueTasks");
 
 const LEVEL_KINDS = new Set(["level", "any-level", "total-level", "base-level", "combat-level"]);
-const CA_KINDS = new Set(["ca-tier", "ca-count", "ca-bosses", "ca-boss"]);
+const CA_KINDS = new Set(["ca-tier", "ca-count", "ca-points", "ca-bosses", "ca-boss"]);
 /** League type -> { kills: Map(lower-cased npc name -> tasks), levels: tasks, quests: Map(plain quest name -> tasks) }. */
 const index = new Map();
 /** Player -> task id -> this tick's kill credit { tick, deaths, events, credited }. */
@@ -191,9 +192,10 @@ function checkAchievements(player) {
   const tasks = entry.achievements;
   if (!tasks.length) return;
   const done = new Set(Common.completedIds(player));
-  const summary = { player, completed: 0, speed: 0, monsters: [] };
+  const summary = { player, completed: 0, speed: 0, points: 0, monsters: [], bosses: [] };
   Common.api.emitCustomEvent("combat-achievements:summary", summary);
   const finished = new Set((summary.monsters ?? []).map(monsterKey));
+  const bosses = new Set((summary.bosses ?? []).map(monsterKey));
   for (const task of tasks) {
     if (done.has(task.id)) continue;
     const trigger = task.trigger;
@@ -204,8 +206,10 @@ function checkAchievements(player) {
       reached = query.unlocked === true;
     } else if (trigger.kind === "ca-count") {
       reached = (trigger.type === "speed" ? summary.speed : summary.completed) >= trigger.count;
+    } else if (trigger.kind === "ca-points") {
+      reached = (summary.points ?? 0) >= trigger.points;
     } else if (trigger.kind === "ca-bosses") {
-      reached = finished.size >= trigger.count;
+      reached = bosses.size >= trigger.count;
     } else if (trigger.kind === "ca-boss") {
       // `monsters`: a group the Wiki's task names, every one of them finished ("all three Dagannoth Kings").
       reached = (trigger.monsters ?? [trigger.monster]).every((monster) => finished.has(monsterKey(monster)));
@@ -293,7 +297,7 @@ function articleSwapped(key) {
  */
 function conditionalKill(trigger) {
   return trigger.weapon !== undefined || trigger.weapons !== undefined || trigger.spell !== undefined || trigger.spells !== undefined
-    || trigger.style !== undefined || trigger.worn !== undefined || trigger.oneHit === true || trigger.noDamage === true
+    || trigger.style !== undefined || trigger.fightType !== undefined || trigger.worn !== undefined || trigger.oneHit === true || trigger.noDamage === true
     || (trigger.solo === true && trigger.credited !== true) || trigger.window !== undefined;
 }
 
@@ -315,6 +319,12 @@ function wornIds(player) {
   const ids = new Set();
   for (const item of player.getEquipment?.()?.getItems?.() ?? []) if (item && Number(item.getId?.()) >= 0) ids.add(Number(item.getId()));
   return ids;
+}
+
+/** Whether the player wears any of the items, by name. */
+function wearsAny(player, names) {
+  const wanted = new Set(names.map((name) => String(name).toLowerCase()));
+  return [...wornIds(player)].some((id) => wanted.has(String(Common.core.ItemDefinition.forId(id)?.getName?.() ?? "").toLowerCase()));
 }
 
 /** The server's combat spell by name (CombatSpells' key: EARTH_BLAST is "earth blast"). */
@@ -343,6 +353,7 @@ function blowOf(player, hit, target) {
     weapon: equippedWeaponId(player),
     spell: spellNameOf(hit?.getSpell?.()),
     style: styleName(hit?.getCombatType?.()),
+    fightType: player.getFightType?.(),
     damage: Number(hit?.getTotalDamage?.() ?? 0),
     worn: wornIds(player),
     hitpoints: Number(target?.getMaxHitpoints?.() ?? 0),
@@ -361,7 +372,7 @@ function combatHitResolved({ attacker, target, hit }) {
     let byPlayer = lastHits.get(target);
     if (!byPlayer) lastHits.set(target, (byPlayer = new Map()));
     byPlayer.set(player, blowOf(player, hit, target));
-  } else if (attacker.isNpc?.() && target.isPlayer?.()) {
+  } else if (attacker.isNpc?.() && target.isPlayer?.() && Number(hit?.getTotalDamage?.() ?? 0) > 0) {
     hurtPlayers.add(attacker);
   }
 }
@@ -369,12 +380,16 @@ function combatHitResolved({ attacker, target, hit }) {
 /** Whether a blow satisfies a conditional kill's conditions (and the death event, for solo). */
 function blowSatisfies(task, blow, event, player) {
   const trigger = task.trigger;
-  if (!blow) return trigger.noDamage === true && trigger.worn === undefined && trigger.oneHit !== true && trigger.solo !== true;
+  if (!blow) return trigger.noDamage === true && !hurtPlayers.has(event.npc) && trigger.fightType === undefined && trigger.worn === undefined && trigger.oneHit !== true && trigger.solo !== true;
   const weapons = trigger.weapons ?? trigger.weapon;
   if (weapons !== undefined && !weapons.map(Number).includes(blow.weapon)) return false;
   const spells = trigger.spells ?? trigger.spell;
   if (spells !== undefined && !spells.includes(blow.spell)) return false;
   if (trigger.style !== undefined && trigger.style !== blow.style) return false;
+  if (trigger.fightType !== undefined) {
+    const wanted = Common.core.FightType[trigger.fightType];
+    if (!wanted || wanted !== blow.fightType) return false;
+  }
   if (trigger.worn !== undefined && !(trigger.worn.map(Number).some((id) => blow.worn.has(id)))) return false;
   if (trigger.oneHit === true && !(blow.hitpoints > 0 && blow.damage >= blow.hitpoints)) return false;
   if (trigger.noDamage === true && hurtPlayers.has(event.npc)) return false;
@@ -401,12 +416,23 @@ function creditConditional(player, type, name, npcId, at, event) {
       if (ticks.length >= (Number(task.trigger.window.count) || Number(task.trigger.count) || 1)) { deleteWindow(player, task.id); reached.push(task); }
       continue;
     }
+    const need = Number(task.trigger.count) || 1;
     const total = (Number(progress[task.id]) || 0) + 1;
-    if (total >= (Number(task.trigger.count) || 1)) { delete progress[task.id]; reached.push(task); }
-    else progress[task.id] = total;
+    progress[task.id] = Math.min(total, need);
+    if (total >= need) reached.push(task);
   }
   player.setAttribute(Common.KILLS_ATTRIBUTE, progress);
-  for (const task of reached) Complete.complete(player, task.id, type);
+  completeAndClear(player, type, reached);
+}
+
+/** Completes each task, then drops its kills: one its locked area refuses (Complete) keeps them, at its count. */
+function completeAndClear(player, type, tasks) {
+  for (const task of tasks) {
+    if (!Complete.complete(player, task.id, type)) continue;
+    const kept = { ...killsOf(player) };
+    delete kept[task.id];
+    player.setAttribute(Common.KILLS_ATTRIBUTE, kept);
+  }
 }
 
 function windowOf(player, taskId, ticks) {
@@ -418,7 +444,7 @@ function windowOf(player, taskId, ticks) {
 }
 function deleteWindow(player, taskId) { killWindows.get(player)?.delete(taskId); }
 
-/** `kill-any-with { items, count }`: any NPC killed with one of the items as the final blow. */
+/** `kill-any-with { items?, spells?, excluding?, without?, count }`: any NPC killed with one of the items, or spells, as the final blow; `excluding` names NPCs that do not count (the Wiki's "Imps do not count"); `without` names items the player must not be wearing ("without wearing boots for protection"). */
 function creditAnyWith(player, type, npc, at) {
   const tasks = indexOf(type).anyWith;
   if (!tasks.length) return;
@@ -427,15 +453,20 @@ function creditAnyWith(player, type, npc, at) {
   const done = new Set(Common.completedIds(player));
   const progress = { ...killsOf(player) };
   const reached = [];
+  const name = String(npcName(npc) ?? "").toLowerCase();
   for (const task of tasks) {
     if (done.has(task.id) || !inArea(task, type, at ?? tileOf(player))) continue;
-    if (!task.trigger.items.map(Number).includes(blow.weapon)) continue;
+    if (task.trigger.excluding?.some((other) => String(other).toLowerCase() === name)) continue;
+    if (task.trigger.without && wearsAny(player, task.trigger.without)) continue;
+    if (task.trigger.items && !task.trigger.items.map(Number).includes(blow.weapon)) continue;
+    if (task.trigger.spells && !task.trigger.spells.includes(blow.spell)) continue;
+    const need = Number(task.trigger.count) || 1;
     const total = (Number(progress[task.id]) || 0) + 1;
-    if (total >= (Number(task.trigger.count) || 1)) { delete progress[task.id]; reached.push(task); }
-    else progress[task.id] = total;
+    progress[task.id] = Math.min(total, need);
+    if (total >= need) reached.push(task);
   }
   player.setAttribute(Common.KILLS_ATTRIBUTE, progress);
-  for (const task of reached) Complete.complete(player, task.id, type);
+  completeAndClear(player, type, reached);
 }
 
 /** `kill-any-one { npcs, count }`: one of the group reaching the count (its own kills, not the total). */
@@ -658,6 +689,20 @@ function login({ player, league }) {
   checkKillEachLeft(player);
 }
 
+/**
+ * An area unlocked: the state sweeps again, so a quest, diary, Combat Achievement or level task its
+ * area refused (Complete's locked-area rule) completes now, not at the next login. The area list is
+ * saved before `league:area-unlocked`. Kill-each progress is left alone: the player has not moved.
+ */
+function areaUnlocked({ player, league }) {
+  if (!player || !Common.catalog(league)) return;
+  checkLevels(player);
+  checkExperience(player);
+  checkDiaries(player);
+  checkAchievements(player);
+  checkQuests(player, league);
+}
+
 module.exports = function attach(api) {
   api.persistAttribute(Common.KILLS_ATTRIBUTE, {});
   api.onNpcDeath(npcDeath);
@@ -674,6 +719,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("quest:completed", questCompleted);
   api.onCustomEvent("league:login", login);
   api.onCustomEvent("tasks:login", login);
+  api.onCustomEvent("league:area-unlocked", areaUnlocked);
 };
 // The pure decision the kill conditions make, for tests (a task's trigger, a recorded blow, the death).
 module.exports._test = { blowSatisfies, conditionalKill };

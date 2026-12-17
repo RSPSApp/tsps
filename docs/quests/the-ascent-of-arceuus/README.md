@@ -38,3 +38,21 @@ quest run. No capture audit was possible, so the quest was skipped.
 - **Checked:** repeat (no duplicate reward), page use/replay persisted, save history, logout/offline.
 - **Not checked:** Full-bag, ambient Mori recovery and overlay unchecked; Post-quest dialogue and lost-page recovery unverified; Later plugin edits and uncovered recovery need rechecks.
 - **PRs:** [#1093](https://github.com/RSPSApp/tsps/pull/1093).
+
+
+## Tower of Magic stairs — issue #5158 item 4
+
+The four revision-242 `arcquest_stairs_lower/upper_right/left` objects have a single
+`Climb` option. Lower stairs 33574/33575 on plane 0 now choose the existing upward
+route; upper stairs 33576/33577 on plane 1 choose the downward route, without asking
+which direction. Both use the normal ladder handler and `ClimbLinks` map-derived,
+reachable landing, preserving its movement hold, cancellation and staircase timing.
+No destination coordinates, animations or generated data were added.
+
+`server/tests/climb-links.test.cjs` checks all four actual cache objects through
+queued `ClientConnection` inputs and `World.process`, including duplicate clicks,
+an existing movement hold and an unrelated ambiguous ladder's unchanged prompt.
+The original native prompt's Up and Down choices were also checked to reach the
+existing landings. This is **Refs [#5158](https://github.com/RSPSApp/tsps/issues/5158),
+item 4 only**; it does not certify the other reported doors, souls, chathead,
+shortcut-facing or full quest parity, nor a rendered retail comparison.

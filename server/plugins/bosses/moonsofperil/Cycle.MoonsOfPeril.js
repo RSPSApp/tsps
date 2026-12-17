@@ -186,7 +186,9 @@ class MoonArena {
     const phase = this.phase();
     if (phase === this.lastPhase) return;
     this.lastPhase = phase;
-    if (this.fights.size === 0) {
+    const spectators = require("./Spectators.MoonsOfPeril");
+    const watching = spectators.prepare(this);
+    if (this.fights.size === 0 && !watching) {
       if (this.circle || this.oldCircle) this.clearCircle();
       // Nobody is left to see a special bring the Moon back (Blood Rain's backAt).
       if (this.hidden) this.setHidden(false);
@@ -223,6 +225,7 @@ class MoonArena {
       }
     }
     for (const fight of [...this.fights.values()]) fight.process(where);
+    spectators.process(this, special, where.offset);
   }
 
   /** A fighter's personal special, started part-way when they join during one. */

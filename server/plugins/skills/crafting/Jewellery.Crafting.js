@@ -13,14 +13,21 @@
  * the main modal. Choosing an item closes it, plays human_furnace and sound 2725, and makes the
  * first item 2 ticks later, then one every 3 ticks with the animation and sound replayed; no
  * message. The gold menu (446) works the same way; both read the make-quantity from varp 2224
- * (cache scripts 429, 2928 and 3599). The click also stores the button in
+ * (cache scripts 429, 2928 and 3599): All sends its 28 cap, not 0 (which selects X and shows
+ * its "?" — script 2929), and each menu remembers the last quantity chosen, or opens on All
+ * when none has been chosen (Update: Halloween 2017 & Make-All; honor the per-menu choice
+ * until disconnect). The click also stores the button in
  * `crafting_gold_item_lasttype` (gold) or `crafting_silver_item_lasttype` (silver) as its value in
  * enum 4318 or 4319, which the menus' own scripts (crafting_gold_checkgem,
  * silver_crafting_*_draw) read to highlight the last item and give it the space key
  * (recordings 1851, 1102 and more).
  *
  * A ball of wool on an unstrung amulet strings it on the tick after the click, with "You put some
- * string on your amulet." (spam) and no animation (recordings 91, 1105, 1135, 1843, 1854, 1858). Silver products, levels and moulds are cache script
+ * string on your amulet." (spam) and no animation (recordings 91, 1105, 1135, 1843, 1854, 1858).
+ * With more than one pair held the skillmulti menu asks "How many would you like to string?" up
+ * to the number of pairs (recording 4211: jade amulets; rev 243 Haunted Mine run, ticks 2388 and
+ * 2418: salve amulets); the first is strung on the tick after the choice and one every 2 ticks
+ * after it (ticks 2390-2397). Silver products, levels and moulds are cache script
  * 1596's; XP is the Wiki's (Crafting#Silver jewellery, Crafting#Silver, Silvthrill rod,
  * Demonic sigil, Conductor, Silver bolts (unf)). Recipes are in data/crafting.json.
  */
@@ -32,11 +39,17 @@ const FURNACE_NAMES = new Set(require("../data/furnaces.json").names);
 const FURNACE_ANIMATION_ID = 899;
 const FURNACE_SOUND = 2725;
 
+const STRING_MENU_TITLE = "How many would you like to string?";
+const STRING_INTERVAL_TICKS = 2;
 const GOLD_CRAFTING_INTERFACE = 446;
 const SILVER_CRAFTING_INTERFACE = 6;
 const MAIN_MODAL_TARGET_UID = (161 << 16) | 16;
 const MAKE_QUANTITY_VARP = 2224;
+/** The highest quantity the menu offers; its All button writes this cap to varp 2224 (script 2930). */
+const ALL_QUANTITY = 28;
 const JEWELLERY_MENU_ATTRIBUTE = "crafting:jewellery-menu";
+/** player -> Map(menu group -> chosen quantity); remembered until disconnect, like the anvil's. */
+const SELECTED_QUANTITY = new Map();
 /** Each menu's button -> last-item value enum and varbit (cache scripts 429 and silver_crafting_*_draw). */
 const LAST_ITEM = {
   [GOLD_CRAFTING_INTERFACE]: { enumId: 4318, varbit: "crafting_gold_item_lasttype" },
@@ -81,8 +94,9 @@ function data() {
     perfect: perfect.recipes.map((recipe) => ({
       ...recipe, itemId: Shared.itemId(recipe.item), mouldId: Shared.itemId(recipe.mould),
     })),
-    strung: new Map(strungAmulets.pairs.map(([unstrung, strung, noun = "amulet", material = "BALL_OF_WOOL", xp = strungAmulets.xp]) =>
-      [`${Shared.itemId(material)}:${Shared.itemId(unstrung)}`, { itemId: Shared.itemId(strung), noun, xp }])),
+    strung: new Map(strungAmulets.pairs.map(([unstrung, strung, noun = "amulet", material = "BALL_OF_WOOL", xp = strungAmulets.xp, message = null]) =>
+      [`${Shared.itemId(material)}:${Shared.itemId(unstrung)}`,
+        { itemId: Shared.itemId(strung), noun, xp, message: message ?? `You put some string on your ${noun}.` }])),
     stringXp: strungAmulets.xp,
     animation: new Animation(FURNACE_ANIMATION_ID),
     sound: new Sound(FURNACE_SOUND, 1, 0, 0),
@@ -218,6 +232,20 @@ function silverProduct(component) {
   return { ...product, bar: Shared.getCore().ItemIds.SILVER_BAR };
 }
 
+function selectedQuantity(player, group) {
+  return SELECTED_QUANTITY.get(player)?.get(group) ?? ALL_QUANTITY;
+}
+
+function rememberQuantity(player, group, amount) {
+  let byGroup = SELECTED_QUANTITY.get(player);
+  if (!byGroup) SELECTED_QUANTITY.set(player, byGroup = new Map());
+  byGroup.set(group, amount);
+}
+
+function disconnect({ player }) {
+  SELECTED_QUANTITY.delete(player);
+}
+
 /** A quantity or product click on the open gold or silver menu. */
 function handleJewelleryButton(event) {
   const { player, buttonId } = event;
@@ -229,15 +257,21 @@ function handleJewelleryButton(event) {
   const amount = (group === GOLD_CRAFTING_INTERFACE ? data().goldQuantities : data().silverQuantities).get(component);
   event.handled = true;
   if (amount === "x") {
+    // An entered X amount is varp 2224 = min(value, 28): script 2928 shows a custom value below
+    // the bar cap in its extra quantity button, while 0 selects the X button as "?" (script 2929).
     player.setEnteredAmountAction({ execute: (value) => {
-      if (!Number.isInteger(value) || value <= 0 || player.getAttribute(JEWELLERY_MENU_ATTRIBUTE) !== menu) return;
-      menu.amount = Math.min(value, 28);
-      player.getPacketSender().sendConfig(MAKE_QUANTITY_VARP, menu.amount);
+      if (!Number.isInteger(value) || value <= 0 || player.getAttribute(JEWELLERY_MENU_ATTRIBUTE) !== menu
+          || player.getInterfaceId() !== group) return;
+      const next = Math.min(value, ALL_QUANTITY);
+      menu.amount = next;
+      rememberQuantity(player, group, next);
+      player.getPacketSender().sendConfig(MAKE_QUANTITY_VARP, next);
     } });
     player.getPacketSender().sendEnterAmountPrompt("How many would you like to make?");
   } else if (amount !== undefined) {
     menu.amount = amount;
-    player.getPacketSender().sendConfig(MAKE_QUANTITY_VARP, amount === 28 ? 0 : amount);
+    rememberQuantity(player, group, amount);
+    player.getPacketSender().sendConfig(MAKE_QUANTITY_VARP, amount);
   } else {
     const product = group === GOLD_CRAFTING_INTERFACE ? goldProduct(player, component, menu) : silverProduct(component);
     if (product) startFurnaceProduct(player, menu, product, buttonId);
@@ -247,9 +281,19 @@ function handleJewelleryButton(event) {
 /** `bar`: the bar used on the furnace to open it, if any. */
 function openFurnaceMenu(player, group, bar = null) {
   Shared.stopCrafting(player);
-  player.setAttribute(JEWELLERY_MENU_ATTRIBUTE, { amount: 1, location: player.getLocation().clone(), bar });
+  const amount = selectedQuantity(player, group);
+  // All is stored as its 28 cap; opening shows min(28, bars carried), as live does (recs 1001757,
+  // 1002732, 1001630) and the anvil does. The client highlights All when that equals its bar cap.
+  // A 'perfect' gold bar has no plain gold bar count: live opens on 1 and makes one per click
+  // (recs 1002252 t1561, 1002185 t9330), so never send its 0 to the client (0 selects X).
+  const { ItemIds } = Shared.getCore();
+  const bars = player.getInventory().getAmount(
+    group === GOLD_CRAFTING_INTERFACE ? ItemIds.GOLD_BAR : ItemIds.SILVER_BAR);
+  const shown = amount === ALL_QUANTITY ? Math.max(1, Math.min(ALL_QUANTITY, bars)) : amount;
+  const menuAmount = amount === ALL_QUANTITY && bars === 0 ? 1 : amount;
+  player.setAttribute(JEWELLERY_MENU_ATTRIBUTE, { amount: menuAmount, location: player.getLocation().clone(), bar });
   player.setInterfaceId(group);
-  player.getPacketSender().sendConfig(MAKE_QUANTITY_VARP, 1).sendSubInterface(MAIN_MODAL_TARGET_UID, group, 0);
+  player.getPacketSender().sendConfig(MAKE_QUANTITY_VARP, shown).sendSubInterface(MAIN_MODAL_TARGET_UID, group, 0);
 }
 
 /** The jewellery menu a furnace opens for what the player carries: gold first, else silver, else none. */
@@ -308,15 +352,30 @@ function stringAmulet(event) {
   if (!strung) return;
 
   event.handled = true;
-  Shared.nextTick(player, () => {
-    const inventory = player.getInventory();
-    if (!inventory.contains(materialId) || !inventory.contains(unstrungId)) return;
+  const inventory = player.getInventory();
+  const has = () => inventory.contains(materialId) && inventory.contains(unstrungId);
+  const make = () => {
+    if (!has()) return false;
     inventory.deleteNumber(materialId, 1);
     inventory.deleteNumber(unstrungId, 1);
     inventory.addItem(new Item(strung.itemId, 1));
     Shared.addCraftingXp(player, strung.xp);
-    Shared.spam(player, `You put some string on your ${strung.noun}.`);
+    Shared.spam(player, strung.message);
     Shared.produced(player, strung.itemId, 1, strung.xp, "string", [[unstrungId, 1], [materialId, 1]]);
+    return true;
+  };
+  const pairs = Math.min(inventory.getAmount(materialId), inventory.getAmount(unstrungId));
+  if (pairs <= 1) {
+    Shared.nextTick(player, make);
+    return;
+  }
+  Shared.openMakeMenu(player, {
+    title: STRING_MENU_TITLE,
+    items: [{ itemId: strung.itemId }],
+    maxAmount: pairs,
+    choose: (_item, amount) => Shared.startMaking(player, {
+      amount, firstTick: 1, interval: STRING_INTERVAL_TICKS, has, make, kind: "string",
+    }),
   });
 }
 
@@ -325,4 +384,5 @@ module.exports = function attach(api) {
   api.onItemOnObject(handleBarOnFurnace, { noted: false });
   api.onInterfaceActionClick(handleJewelleryButton);
   api.onItemOnItem(stringAmulet, { noted: false });
+  api.onPlayerDisconnect(disconnect);
 };

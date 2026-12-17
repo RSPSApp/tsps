@@ -1,8 +1,6 @@
 import PicoGL, { App as PicoApp, DrawCall, Program, VertexArray, VertexBuffer } from "picogl";
 
-import type { ModelLoader } from "../rs/model/ModelLoader";
-import type { TextureLoader } from "../rs/texture/TextureLoader";
-import { buildSkyboxGeometry } from "./SkyboxGeometry";
+import { loadSkyboxGeometry, type SkyboxLoaders } from "./SkyboxGeometry";
 import { type SkyboxStateApp, withSkyboxState } from "./SkyboxState";
 
 /** Model units per tile: the scene draws `vertex / 128` tiles from its origin. */
@@ -45,7 +43,7 @@ export class SkyboxRenderer {
 
     constructor(
         private readonly app: PicoApp,
-        private readonly loaders: () => { modelLoader?: ModelLoader; textureLoader?: TextureLoader },
+        private readonly loaders: () => SkyboxLoaders,
     ) {}
 
     setModel(modelId: number): void {
@@ -77,12 +75,8 @@ export class SkyboxRenderer {
     /** Builds the model once per id; a model still streaming in is retried next frame. */
     private ensureGeometry(): boolean {
         if (this.builtModelId === this.modelId) return true;
-        const { modelLoader, textureLoader } = this.loaders();
-        if (!modelLoader || !textureLoader) return false;
-        const data = modelLoader.getModel(this.modelId);
-        if (!data) return false;
-        const lit = data.light(textureLoader, 64, 768, -50, -10, -50);
-        const geometry = buildSkyboxGeometry(lit as any);
+        const geometry = loadSkyboxGeometry(this.modelId, this.loaders());
+        if (!geometry) return false;
         this.releaseGeometry();
         this.program ??= this.app.createProgram(VERT_SRC, FRAG_SRC);
         this.positions = this.app.createVertexBuffer(PicoGL.FLOAT, 3, geometry.positions);

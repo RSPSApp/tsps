@@ -16,11 +16,14 @@ const Common = require("./Common.PhantomMuspah");
 const Corruption = require("./Corruption.PhantomMuspah");
 const Hits = require("./Hits.PhantomMuspah");
 
+/** The fight's own data: the Muspah's, or the Strange Creature's (StrangeCreature unit). */
+const dataOf = (fight) => fight?.data ?? Common.data;
+
 const MESSAGE_GAP_TICKS = 8;
 
 /** The shockwave, from the teleport to the shield going up (or being skipped). */
 function shockwave(fight) {
-  const { shockwave: wave, clouds, specials, overlay } = Common.data;
+  const { shockwave: wave, clouds, specials, overlay } = dataOf(fight);
   const { muspah, player } = fight;
   fight.shockwaveStarted = true;
   fight.hold(true);
@@ -49,7 +52,7 @@ function shockwave(fight) {
 
 /** The shockwave goes: every unsheltered tile, and the player if they stand on one. */
 function release(fight) {
-  const { shockwave: wave, boss } = Common.data;
+  const { shockwave: wave, boss } = dataOf(fight);
   const { player, spikes } = fight;
   fight.muspah.performGraphic(Common.graphic(wave.releaseSpot));
   Common.sound(player, wave.releaseSound);
@@ -68,12 +71,12 @@ function release(fight) {
   if (!Common.onArena(at) || spikes.shelters(boss.centre, at) || !Common.alive(player)) return;
   // The hit and the corruption land on the release tick itself (captured: 90 of 95 hits).
   Hits.damage(player, Common.randomInt(0, wave.maxHit));
-  Corruption.corrupt(player, Common.data.corruption.shockwaveBase);
+  Corruption.corrupt(player, dataOf(fight).corruption.shockwaveBase, dataOf(fight));
 }
 
 /** The shielded form: the shield on the HUD and head bar, homing spikes hardened. */
 function raise(fight) {
-  const { shield, overlay } = Common.data;
+  const { shield, overlay } = dataOf(fight);
   fight.shield = shield.points;
   fight.spikes.hardenAll();
   fight.setForm("shielded");
@@ -90,17 +93,17 @@ function skip(fight) {
   fight.pendingSkip = null;
   fight.muspah.setHitpoints(1);
   fight.shieldDone = true;
-  Common.overlayFade(fight.player, Common.data.overlay.clear);
+  Common.overlayFade(fight.player, dataOf(fight).overlay.clear);
   fight.spikes.hardenAll();
   fight.setForm("final");
-  Common.sound(fight.player, Common.data.shield.breakSound);
+  Common.sound(fight.player, dataOf(fight).shield.breakSound);
   fight.spikes.growthWave();
   fight.hold(false);
 }
 
 /** A player's hit on the shield: nothing gets through; Smite drains a quarter of it. */
 function hitShield(fight, hit) {
-  const { shield } = Common.data;
+  const { shield } = dataOf(fight);
   const attacker = hit.getAttacker?.();
   const player = attacker?.isPlayer?.() ? attacker.getAsPlayer() : null;
   const total = hit.getTotalDamage();
@@ -121,7 +124,7 @@ function hitShield(fight, hit) {
 /** Drains the shield (its own attacks, Smite or Clear Mind), breaking it at 0. */
 function drain(fight, amount) {
   if (fight.form !== "shielded" || fight.shield <= 0 || amount <= 0) return;
-  const { shield } = Common.data;
+  const { shield } = dataOf(fight);
   const drained = Math.min(fight.shield, amount);
   fight.shield -= drained;
   fight.muspah.showHitsplat(drained, { mine: shield.drainSplat, others: shield.drainSplat });
@@ -133,9 +136,9 @@ function drain(fight, amount) {
 function breakShield(fight) {
   if (fight.form !== "shielded" || fight.stopped) return;
   fight.shieldDone = true;
-  fight.muspah.setHealthBar(Common.data.boss.healthBar);
+  fight.muspah.setHealthBar(dataOf(fight).boss.healthBar);
   fight.setForm("final");
-  Common.sound(fight.player, Common.data.shield.breakSound);
+  Common.sound(fight.player, dataOf(fight).shield.breakSound);
   fight.showHitpoints();
   fight.attacksSinceGrowth = 0;
   fight.spikes.growthWave();
@@ -144,7 +147,7 @@ function breakShield(fight) {
 /** Soul Split: the shielded Muspah heals half of what its hit deals. */
 function soulSplit(fight, dealt) {
   if (fight.form !== "shielded") return;
-  Hits.heal(fight.muspah, Math.floor(dealt * Common.data.shield.soulSplitHeal));
+  Hits.heal(fight.muspah, Math.floor(dealt * dataOf(fight).shield.soulSplitHeal), dataOf(fight));
 }
 
 module.exports = { shockwave, hitShield, drain, soulSplit };

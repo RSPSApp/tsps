@@ -9,7 +9,35 @@ module.exports = function registerANightAtTheTheatre(api) {
   const { Location, Equipment, Skill, NpcIdentifiers: N, ItemIdentifiers: I,
     PrivateArea, Boundary, ObjectManager, GameObject } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
+  const { createQuestScenes } = require("../QuestScenes");
+  const Scenes = createQuestScenes(api, {});
   const PAGE = "A Night at the Theatre";
+  // RSProx 1695 (rev 226.1) and 101 (rev 227): the native stage steps this plugin now also holds.
+  const STAGE_GATE_UNLOCKED = 12, STAGE_NOTE_FOUND = 24, STAGE_NOTE_READ = 26, STAGE_ACID_GIVEN = 28, STAGE_BARK_CHOPPED = 46;
+  const GATE_SOUNDS = [2419, 69];
+  const HEAD_SOUNDS = [[2285, 0], [2285, 20], [2285, 30], [2285, 50], [3308, 70]];
+  const NOTE_SOUND = 2582;
+  const STONE_SOUND = 2461;
+  const STONE_SEQ = 741;
+  const BARK_SOUND = 2414;
+  const EGG_SAC_SOUNDS = [[2401, 0], [4524, 20]]; // 1695 tick 10224
+  const NOTE_INTERFACE = 291;
+  const NOTE_FIRST_LINE = 5;
+  // Interface 291 lines as captured (1695 tick 9950, 101 tick 24037).
+  const NOTE_LINES = [
+    "Daer Krand has got me running another errand. He", "heard about this spider nest near the Sisterhood",
+    "Sanctuary. He thinks the Sisterhood might have used", "venom from these spiders to make their elixir. I'm not",
+    "about to go extracting venom from one of these things,", "but I have found some eggs I can bring back. Problem",
+    "is, the damn egg sac is too strong. I've tried all sorts of", "things, but nothing will cut through it. Some sulphuric",
+    "acid should do the trick, but I didn't think to bring", "anything like that with me. I guess I'll have to head back",
+    "to Daer at the Sanctuary.", "",
+  ];
+  const SKIP_STATEMENT = "You guide the Mysterious Stranger through the Theatre of Blood<br>and successfully defeat Verzik. As you do, the Mysterious Stranger<br>extracts some of her memories.";
+  const MESSAGE_BOX_ITEMS = {
+    "uDIzPe": api.core.CacheDefinitions.getObjId("tobquest_eggs"), "T6VA-h": I.RANIS_HEAD, "IU5Rz7": I.SULPHURIC_ACID,
+    "DqxBs2": I.STRANGE_SPIDER_EGGS, "iMEbae": I.HESPORI_BARK,
+  };
+  const FINAL_MEMORY_VARIANT = "the-final-memory-talking-to-the-mysterious-stranger-after-completing-the-theatre-of-blood";
   const STRANGER_PAGE = "Mysterious Stranger";
   // The wiki's separate "So about that memory..." conversation, played after the
   // head hand-in; it carries the line that ends the first-memory leg.
@@ -31,6 +59,7 @@ module.exports = function registerANightAtTheTheatre(api) {
   const VARBIT_TOB_DONE = 12972;
   const VARBIT_GIVEN_ACID = 12974;
   const CRYPT_ENTRANCE = 42523;
+  const SPIDER_CAVE_ENTRANCE = 42594;
   const CRYPT_EXIT = 42524;
   const CRYPT_GATE = 42529;
   const COFFIN = 30243;
@@ -59,6 +88,20 @@ module.exports = function registerANightAtTheTheatre(api) {
     return true;
   }
   function play(player, npcId, variant) { return startTranscript(api, player, npcId, PAGE, variant); }
+  /** A chain of chatbox entries, each a factory of its index. */
+  function chat(player, ...entries) {
+    const builder = new api.core.DialogueChainBuilder();
+    entries.forEach((entry, index) => builder.add(entry(index)));
+    player.getDialogueManager().startDialogues(builder);
+  }
+  const says = text => index => new api.core.PlayerDialogue(index, text);
+  const statement = text => index => new api.core.StatementDialogue(index, text);
+  const itemBox = (itemId, text) => index => new api.core.ItemStatementDialogue(index, itemId, text);
+  const then = action => index => new api.core.ActionDialogue(index, { execute: action }, true);
+  function later(player, ticks, action) {
+    api.core.TaskManager.submit(new api.core.CountdownTask(player, ticks, () => { if (player.isRegistered?.() !== false) action(); }));
+  }
+  function sounds(player, list) { list.forEach(([id, delay]) => player.getPacketSender().sendSound(id, 1, delay)); }
   function requirement(player) {
     const request = { player, key: "taste_of_hope", complete: false };
     api.emitCustomEvent("quest:is-complete", request);
@@ -155,7 +198,7 @@ module.exports = function registerANightAtTheTheatre(api) {
   }
   function talkDaer({ player, npcId }) {
     if (stage(player) < 22 || stage(player) >= 30) return false;
-    if (!value(player, NOTE_ATTRIBUTE)) { player.sendMessage("Daer Krand is busy. Perhaps you should read the sticky note from the nest first."); return true; }
+    if (!value(player, NOTE_ATTRIBUTE) && stage(player) < STAGE_NOTE_READ) { player.sendMessage("Daer Krand is busy. Perhaps you should read the sticky note from the nest first."); return true; }
     play(player, npcId, value(player, ACID_ATTRIBUTE) ? "the-strange-spider-eggs-talking-to-daer-krand-talking-to-daer-krand-again-after-getting-the-sulphuric-acid" : "the-strange-spider-eggs-talking-to-daer-krand");
     return true;
   }
@@ -187,6 +230,8 @@ module.exports = function registerANightAtTheTheatre(api) {
     const name = api.core.NpcDefinition.forId(npcId)?.getName?.();
     if (name !== "Mysterious Stranger" && name !== "Daer Krand") return;
     const s = stage(player);
+    // 1695 ticks 9630, 9791, 10168, 10262 and 10798: these hand-outs and hand-overs are item boxes.
+    if (event.kind === "message" && MESSAGE_BOX_ITEMS[stepId]) event.box = { items: [MESSAGE_BOX_ITEMS[stepId]] };
     if (stepId === "T6VA-h" && s < 14 && held(player, I.RANIS_HEAD)) { player.getInventory().deleteNumber(I.RANIS_HEAD, 1); advance(player, 14); }
     if (stepId === "evA_XO" && s === 14) advance(player, 20);
     if (stepId === "7jQW6q") {
@@ -203,6 +248,8 @@ module.exports = function registerANightAtTheTheatre(api) {
     if (stepId === "Jb3C2v" && s === 32) advance(player, 33);
     if (["IU5Rz7", "Qs0rAF", "5e1Ac5"].includes(stepId) && s >= 22 && s < 30 && give(player, I.SULPHURIC_ACID)) {
       player.setAttribute(ACID_ATTRIBUTE, 1); player.getPacketSender().sendVarbit(VARBIT_GIVEN_ACID, 1);
+      // 1695 tick 10168: the acid hand-over is native stage 28.
+      advance(player, STAGE_ACID_GIVEN);
     }
     if (stepId === "iMEbae" && s >= 44 && s < 48 && held(player, I.HESPORI_BARK)) { player.getInventory().deleteNumber(I.HESPORI_BARK, 1); advance(player, 48); }
     if (stepId === "MyJYx0" && s === 48) advance(player, 50);
@@ -236,31 +283,86 @@ module.exports = function registerANightAtTheTheatre(api) {
     if (objectId !== CRYPT_GATE) return false;
     if (!value(player, GATE_ATTRIBUTE)) {
       if (!held(player, I.CRYPT_KEY)) { player.sendMessage("The gate is locked."); return true; }
+      // 1695 tick 9733: the key goes, "You unlock the gate.", sounds 2419 and 69, native stage 12.
       player.getInventory().deleteNumber(I.CRYPT_KEY, 1); player.setAttribute(GATE_ATTRIBUTE, 1);
+      player.sendMessage("You unlock the gate.");
+      sounds(player, GATE_SOUNDS.map(id => [id, 0]));
+      advance(player, STAGE_GATE_UNLOCKED);
     }
     player.moveTo(new Location(3680, player.getLocation().getY() > 9635 ? 9634 : 9636, 0));
     return true;
   }
   function coffin({ player, objectId }) {
     if (![COFFIN, EMPTY_COFFIN].includes(objectId)) return false;
-    if (stage(player) < 10 || stage(player) >= 14) return true;
-    if (!value(player, HEAD_ATTRIBUTE) && !Saws.holdsSaw(api.core, player)) { player.sendMessage("You need a saw to remove Ranis' head."); return true; }
-    if (give(player, I.RANIS_HEAD)) { player.setAttribute(HEAD_ATTRIBUTE, 1); player.sendMessage("You recover the head of Ranis Drakan."); }
+    if (stage(player) < 10 || stage(player) >= 14 || removingHead.has(player)) return true;
+    // Transcript variants "entering-ranis-crypt-*"; the first removal as captured (1695 ticks 9742-9755).
+    if (held(player, I.RANIS_HEAD)) { chat(player, statement("You search the coffin and find the headless body of Ranis Drakan. Lovely.")); return true; }
+    if (!player.getInventory().getFreeSlots()) { chat(player, statement("You search the coffin and find the head of Ranis Drakan, but you don't have enough room to take it.")); return true; }
+    if (value(player, HEAD_ATTRIBUTE)) {
+      player.getInventory().adds(I.RANIS_HEAD, 1);
+      chat(player, itemBox(I.RANIS_HEAD, "You search the coffin and find the head of Ranis Drakan."));
+      return true;
+    }
+    if (!Saws.holdsSaw(api.core, player)) { player.sendMessage("You need a saw to remove Ranis' head."); return true; }
+    chat(player, says("Well this is probably one of the more disgusting things I've ever done. Here goes nothing..."), then(() => removeHead(player)));
     return true;
+  }
+  /** Players whose head removal is playing: a repeat Search in those six ticks does nothing. */
+  const removingHead = new WeakSet();
+  function removeHead(player) {
+    if (removingHead.has(player)) return;
+    removingHead.add(player);
+    api.core.StatementDialogue.send(player, "You get to work on removing Ranis' head.", false);
+    Scenes.fade(player, true);
+    const queue = player.getMovementQueue?.();
+    queue?.reset().setBlockMovement(true);
+    // Release only this hold: a death or teleport may take its own in between.
+    const hold = queue?.getBlockMovementGeneration?.();
+    later(player, 2, () => sounds(player, HEAD_SOUNDS));
+    later(player, 5, () => {
+      if (!held(player, I.RANIS_HEAD)) player.getInventory().adds(I.RANIS_HEAD, 1);
+      // Native stage 14 here; this plugin's durable 14 already means "handed over", so saves keep it.
+      player.setAttribute(HEAD_ATTRIBUTE, 1);
+    });
+    later(player, 6, () => {
+      removingHead.delete(player);
+      Scenes.fade(player, false);
+      if (queue && queue.getBlockMovementGeneration?.() === hold) queue.setBlockMovement(false);
+      chat(player, itemBox(I.RANIS_HEAD, "You successfully remove the head of Ranis Drakan."),
+        says("Hey there Ranis. Didn't expect to see you again. How are you doing?"),
+        statement("Ranis doesn't reply."),
+        says("Well I think I might be at my lowest point in life right now. I really need to find a hobby or something."));
+    });
   }
   function skeleton({ player, objectId }) {
     if (![SKELETON, SEARCHABLE_SKELETON].includes(objectId)) return false;
-    if (stage(player) >= 22 && stage(player) < 30 && give(player, I.STICKY_NOTE)) player.sendMessage("You find a sticky note. Read it to learn how to open the egg sac.");
+    if (stage(player) < 22 || stage(player) >= 30 || held(player, I.STICKY_NOTE)) return true;
+    // Transcript "the-strange-spider-eggs-searching-the-skeleton"; 1695 tick 9947: sound 2582, the item box, stage 24.
+    if (!player.getInventory().getFreeSlots()) { chat(player, statement("You search the skeleton and find a sticky note, but you don't have enough room to take it.")); return true; }
+    player.getInventory().adds(I.STICKY_NOTE, 1);
+    player.getPacketSender().sendSound(NOTE_SOUND, 1, 0);
+    advance(player, STAGE_NOTE_FOUND);
+    chat(player, itemBox(I.STICKY_NOTE, "You search the skeleton and find a sticky note."));
     return true;
   }
   function eggSac({ player, objectId }) {
     if (![EGG_SAC, ACID_EGG_SAC, OPEN_EGG_SAC].includes(objectId)) return false;
     if (stage(player) < 22 || stage(player) > 30) return true;
     if (held(player, I.STRANGE_SPIDER_EGGS)) { player.sendMessage("You already have some strange spider eggs."); return true; }
-    if (!held(player, I.SULPHURIC_ACID) && !value(player, EGGS_OPENED_ATTRIBUTE)) { player.sendMessage("You try to rip open the egg sac, but it's too strong."); return true; }
-    if (!player.getInventory().getFreeSlots() && !held(player, I.SULPHURIC_ACID)) { player.sendMessage("You need a free inventory space."); return true; }
-    if (held(player, I.SULPHURIC_ACID)) player.getInventory().deleteNumber(I.SULPHURIC_ACID, 1);
-    if (give(player, I.STRANGE_SPIDER_EGGS)) { player.setAttribute(EGGS_OPENED_ATTRIBUTE, 1); advance(player, 30); player.sendMessage("You take some strange spider eggs from the opened egg sac."); }
+    if (value(player, EGGS_OPENED_ATTRIBUTE)) {
+      // Transcript "the-strange-spider-eggs-taking-the-egg-sac-again-after-losing-the-eggs".
+      if (!player.getInventory().getFreeSlots()) { chat(player, statement("You search the egg sac and find some strange spider eggs, but you don't have enough room to take them.")); return true; }
+      player.getInventory().adds(I.STRANGE_SPIDER_EGGS, 1);
+      chat(player, statement("You search the egg sac and find some strange spider eggs."));
+      return true;
+    }
+    if (!held(player, I.SULPHURIC_ACID)) { player.sendMessage("You try to rip open the egg sac, but it's too strong."); return true; }
+    // 1695 tick 10224: the acid becomes the eggs in its slot, one game message, stage 30.
+    player.getInventory().deleteNumber(I.SULPHURIC_ACID, 1);
+    player.getInventory().adds(I.STRANGE_SPIDER_EGGS, 1);
+    player.setAttribute(EGGS_OPENED_ATTRIBUTE, 1); advance(player, 30);
+    player.sendMessage("You use the acid to melt through the egg sac.<br>You take some strange spider eggs from within the egg sac.");
+    sounds(player, EGG_SAC_SOUNDS);
     return true;
   }
   function acidOnSac(event) {
@@ -291,19 +393,44 @@ module.exports = function registerANightAtTheTheatre(api) {
     if (objectId === ESCAPE_STONE || player.getLocation().getX() > 3499) {
       player.getArea()?.leave(player, false); player.moveTo(new Location(3497, 3355, 0));
     } else {
+      // 1695 ticks 10588-10592: the message, two 2-tile hops two ticks apart (seq 741, sound 2461), then the landing line.
       const area = new QuestHesporiArea();
-      area.enter(player); player.moveTo(new Location(3501, 3355, 0));
+      area.enter(player);
       ObjectManager.register(new GameObject(ESCAPE_STONE, new Location(3499, 3355, 0), 22, 0, area), true);
+      player.sendMessage("You attempt to cross using the stepping stone...");
+      hop(player, 3499);
+      later(player, 2, () => hop(player, 3501));
+      later(player, 4, () => {
+        // The hops cross the swamp's area, which takes the player back: they land in the hespori's.
+        if (player.getArea() !== area) area.enter(player);
+        player.sendMessage("You successfully make it to the other side.");
+      });
     }
     return true;
+  }
+  function hop(player, x) {
+    const { ForceMovementTask, ForceMovement, TaskManager } = api.core;
+    const start = player.getLocation().clone();
+    TaskManager.submit(new ForceMovementTask(player, 2, new ForceMovement(start, new Location(x - start.getX(), 0, 0), 15, 45, 1, STONE_SEQ)));
+    player.getPacketSender().sendSound(STONE_SOUND, 1, 15);
   }
   function chop({ player, objectId }) {
     if (![HESPORI, WILD_HESPORI, DEAD_HESPORI].includes(objectId)) return false;
     if (stage(player) < 40 || stage(player) >= 48) return true;
     const request = { player, axe: null }; api.emitCustomEvent("woodcutting:axe", request);
-    if (!request.axe) { player.sendMessage("You'll need an axe that you have the Woodcutting level to use."); return true; }
-    if (stage(player) >= 44) { if (give(player, I.HESPORI_BARK)) player.sendMessage("You chop some bark from the hespori."); return true; }
+    // Transcript "the-hespori-bark-chopping-the-hespori"; 1695 ticks 10599 and 10768.
+    if (!request.axe) { player.sendMessage("To chop the hespori, you'll need an axe that you have the Woodcutting level to use."); return true; }
+    if (stage(player) >= 44) {
+      if (held(player, I.HESPORI_BARK)) { player.sendMessage("You already have some hespori bark."); return true; }
+      if (!player.getInventory().getFreeSlots()) { player.sendMessage("Your inventory is too full to do that."); return true; }
+      player.getInventory().adds(I.HESPORI_BARK, 1);
+      player.getPacketSender().sendSound(BARK_SOUND, 1, 0);
+      advance(player, STAGE_BARK_CHOPPED);
+      chat(player, itemBox(I.HESPORI_BARK, "You chop some bark from the hespori."));
+      return true;
+    }
     if (!(player.getArea() instanceof QuestHesporiArea)) { player.sendMessage("Cross the stepping stone to reach the hespori."); return true; }
+    if (stage(player) < 41) player.sendMessage("The hespori doesn't take kindly to your attempt to harvest it.");
     advance(player, 41);
     api.emitCustomEvent("hespori:quest-challenge", { player, area: player.getArea(), location: { x: 3506, y: 3356 } });
     return true;
@@ -311,24 +438,42 @@ module.exports = function registerANightAtTheTheatre(api) {
   function hesporiDefeated({ player }) { if (stage(player) === 41) advance(player, 44); }
   function npcDeath({ killer: player, npcId, location }) {
     if (!player || stage(player) < 10 || stage(player) >= 14 || location.x < 3660 || location.x > 3700 || location.y < 9600 || location.y > 9660) return;
-    if (CRYPT_VYRES.includes(npcId)) give(player, I.CRYPT_KEY);
+    // 1695 tick 9718: the key is an untradeable drop on the vyrewatch's tile, picked up at 9720.
+    if (!CRYPT_VYRES.includes(npcId) || held(player, I.CRYPT_KEY) || value(player, GATE_ATTRIBUTE)) return;
+    api.core.ItemOnGroundManager.registerLocation(player, new api.core.Item(I.CRYPT_KEY, 1), new Location(location.x, location.y, location.z ?? 0));
   }
   function itemAction(event) {
     const { player, itemId, option } = event;
     if (itemId === I.STICKY_NOTE && String(option).toLowerCase() === "read") {
       event.handled = true; player.setAttribute(NOTE_ATTRIBUTE, 1);
-      player.sendMessage("The sticky note mentions sulphuric acid. Daer Krand at the Sisterhood Sanctuary may have some.");
+      // 1695 tick 9950: Read opens interface 291 with the assistant's note and sets native stage 26.
+      const sender = player.getPacketSender();
+      NOTE_LINES.forEach((text, index) => sender.sendString(text, (NOTE_INTERFACE << 16) | (NOTE_FIRST_LINE + index)));
+      sender.sendInterface(NOTE_INTERFACE);
+      if (stage(player) >= STAGE_NOTE_FOUND) advance(player, STAGE_NOTE_READ);
     }
     if (itemId !== LAMP || String(option).toLowerCase() !== "rub" || !quest.isComplete(player)) return;
     event.handled = true;
-    api.emitCustomEvent("xpreward:open", { player, minLevel: 50, skills: combatSkills, onConfirm(skill, name) {
-      if (!held(player, LAMP) || value(player, LAMPS_ATTRIBUTE) >= 4 || !combatSkills.includes(skill)) return null;
-      const manager = player.getSkillManager(), before = manager.getExperience(skill);
-      manager.addExperience(skill, 20000, true);
-      if (manager.getExperience(skill) === before) return null;
-      player.getInventory().deleteNumber(LAMP, 1); player.setAttribute(LAMPS_ATTRIBUTE, value(player, LAMPS_ATTRIBUTE) + 1);
-      return `You have been awarded 20,000 ${name} XP!`;
-    } });
+    lampMenu(player, 0);
+  }
+  // 1695 ticks 11121-11128: Rub opens a two-page chat menu, then a mesbox with the award.
+  const LAMP_PAGES = [[["Attack.", Skill.ATTACK, "Attack"], ["Strength.", Skill.STRENGTH, "Strength"], ["Defence.", Skill.DEFENCE, "Defence"]],
+    [["Ranged.", Skill.RANGED, "Ranged"], ["Magic.", Skill.MAGIC, "Magic"], ["Hitpoints.", Skill.HITPOINTS, "Hitpoints"]]];
+  function lampMenu(player, page) {
+    const pairs = LAMP_PAGES[page].flatMap(([label, skill, name]) => [label, () => rubLamp(player, skill, name)]);
+    pairs.push(page ? "Previous options..." : "More options...", () => lampMenu(player, page ? 0 : 1));
+    api.sendMultiChatboxPrompt(player, "Choose the skill you wish to gain XP in.", ...pairs);
+  }
+  function rubLamp(player, skill, name) {
+    if (!held(player, LAMP) || value(player, LAMPS_ATTRIBUTE) >= 4 || !combatSkills.includes(skill)) return;
+    const manager = player.getSkillManager();
+    // Wiki: the lamps need level 50 in the chosen skill. The refusal's wording is not captured.
+    if ((manager.getMaxLevel?.(skill) ?? 99) < 50) { chat(player, statement(`You need at least level 50 ${name} to gain experience from this lamp.`)); return; }
+    const before = manager.getExperience(skill);
+    manager.addExperience(skill, 20000, true);
+    if (manager.getExperience(skill) === before) return;
+    player.getInventory().deleteNumber(LAMP, 1); player.setAttribute(LAMPS_ATTRIBUTE, value(player, LAMPS_ATTRIBUTE) + 1);
+    chat(player, statement(`<col=0000ff>Your wish has been granted!</col><br>You have been awarded 20,000 ${name} experience!`));
   }
   function reclaimLamps(event) {
     if (!quest.isComplete(event.player)) return;
@@ -338,9 +483,19 @@ module.exports = function registerANightAtTheTheatre(api) {
     if (stage(player) >= 52 && stage(player) < 78) advance(player, 78);
     player.getPacketSender().sendVarbit(VARBIT_TOB_DONE, 1);
   }
-  function raidSkip({ player, option, npcId }) {
+  function raidSkip(event) {
+    const { player, option, npcId } = event;
     if (api.core.NpcDefinition.forId(npcId)?.getName?.() !== "Mysterious Stranger") return;
-    if (stage(player) >= 52 && stage(player) < 56 && option === "Yes." && hasRaidCompletion(player)) advance(player, 78);
+    if (!(stage(player) >= 52 && stage(player) < 56 && option === "Yes." && hasRaidCompletion(player))) return;
+    // 1695 ticks 10954-10961: the skip goes straight on, the "You guide..." box then the final
+    // conversation from "Did you manage to get any useful memories from Verzik?".
+    event.end = true;
+    advance(player, 78);
+    chat(player, statement(SKIP_STATEMENT), then(() => startTranscript(api, player, npcId, PAGE, FINAL_MEMORY_VARIANT, finalMemorySteps)));
+  }
+  function finalMemorySteps(raw) {
+    const choice = raw.find(step => step?.type === "choice");
+    return choice?.options?.[0]?.steps ?? raw;
   }
   function sendAuxVarbits(player) {
     const sender = player.getPacketSender();
@@ -348,6 +503,11 @@ module.exports = function registerANightAtTheTheatre(api) {
     sender.sendVarbit(VARBIT_TOB_DONE, hasRaidCompletion(player) ? 1 : 0);
   }
   function handleBootstrap({ player }) { sendAuxVarbits(player); }
+  // 101 tick 24002 and 1695 tick 9914: entering the spider cave after the first memory is native stage 22,
+  // so the nest leg opens without the optional "So about that memory..." conversation.
+  function caveEntered({ player, objectId }) {
+    if (objectId === SPIDER_CAVE_ENTRANCE && stage(player) >= 20 && stage(player) < 22) advance(player, 22);
+  }
   function login({ player }) {
     if (player.getLocation().getX() >= 3500 && player.getLocation().getX() <= 3520 && player.getLocation().getY() >= 3345 && player.getLocation().getY() <= 3370) player.moveTo(new Location(3497, 3355, 0));
   }
@@ -376,5 +536,6 @@ module.exports = function registerANightAtTheTheatre(api) {
   api.onCustomEvent("tob:completed", raidCompleted);
   api.onCustomEvent("night-at-the-theatre:claim-lamps", reclaimLamps);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
+  api.onCustomEvent("loc-teleports:arrived", caveEntered);
   api.onPlayerLogin(login);
 };

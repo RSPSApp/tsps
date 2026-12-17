@@ -1,6 +1,6 @@
 # RuneLite gateway
 
-Lets the official OSRS client (revision 242, launched through [RSProx](https://github.com/blurite/rsprox))
+Lets the official OSRS client (revision 243, launched through [RSProx](https://github.com/blurite/rsprox))
 play on tsps. The gateway speaks the OSRS protocol to the client with
 [rsprot](https://github.com/blurite/rsprot) and opens one tsps WebSocket session per player, the
 same way the browser client does, translating both ways.
@@ -40,15 +40,21 @@ the league's task list, relic catalog, area unlock thresholds, and for older lea
 thresholds and tutorial pages ([`ContentPatches`](src/main/kotlin/gateway/cache/ContentPatches.kt)).
 It reads them from tsps's `/api/league-content` when a client starts loading the cache, so a tsps
 restart into another league needs no gateway restart; overrides that match the cache (Demonic
-Pacts) change nothing. The startup log and each change print a `JS5:` line with what was patched.
+Pacts) change nothing. It also serves the definitions a seasonal event installs from an older
+cache (the Christmas Dinner's Blue Moon Inn scenery and guests), read from tsps's
+`/api/definition-archives` the same way ([`ArchivedDefinitions`](src/main/kotlin/gateway/cache/ArchivedDefinitions.kt),
+[server/docs/definition-archives.md](../server/docs/definition-archives.md)). The startup log and
+each change print a `JS5:` line with what was patched.
 
 The login key is generated on first start into `runelite-gateway/keys/rsa.txt` (not committed). Startup
 prints its modulus for the RSProx target.
 Existing `gateway/keys/rsa.txt` keys are still used when the new path has no key. Move the key
 to `runelite-gateway/keys/rsa.txt` to finish migrating without changing the modulus.
 
+Use a revision-243 client (verified with RuneLite 1.13.10 and RSProx 1.0.6). Update the gateway, target cache and seasonal archives together; a revision-242 client cannot connect after this upgrade.
+
 Gradle runs on any JDK 11+ and builds with a JDK 17 toolchain. The test client builds RSProx's
-revision-242 protocol module from a pinned commit into `runelite-gateway/build/rsprox` on first run.
+revision-243 protocol module from a pinned commit into `runelite-gateway/build/rsprox` on first run.
 
 ## Playing with RuneLite
 
@@ -64,7 +70,7 @@ serves the jav_config and world list RSProx needs on its own port.
    config:
      - name: tsps
        jav_config_url: http://127.0.0.1:<WEBSOCKET_PORT>/gateway/jav_config.ws
-       revision: 242.1
+       revision: 243.1
        game_server_port: <GATEWAY_PORT>
        modulus: <printed by yarn gateway>
    ```
@@ -83,7 +89,7 @@ serves the jav_config and world list RSProx needs on its own port.
 3. In RSProx, pick the target and RuneLite as the client, and launch it. Log in with a tsps
    account; unknown names are created, as in the browser. After Existing User the client shows
    "The move is almost here" about Jagex Accounts; click Login (or press Enter) for the
-   username and password box. The notice is part of the revision-242 client and shows for every
+   username and password box. The notice is part of the revision-243 client and shows for every
    username/password login, so the server can't turn it off.
 
 Restart `yarn gateway` after pulling gateway changes. tsps restarts itself on server changes,
@@ -99,6 +105,17 @@ which logs everyone out.
   their base item)
 - camera target tracking and glides, which have no revision-241 or -242 form
 - two players on one boat
+
+### Boat scene re-entry
+
+A boat that rsprot temporarily removes from a client's visible worlds can remain known to tsps.
+When it re-enters view, the gateway rebuilds its deck and replays the current object overrides,
+including facility changes and removals. Animations and other temporary effects are not replayed.
+A tsps removal or replacement clears that boat's retained state.
+
+This repairs the deck-object replay path related to [#5202](https://github.com/RSPSApp/tsps/issues/5202).
+The original report of a fast boat losing its fittings on a RuneLite chunk load remains open;
+this change does not establish its renderer or map-loading trigger.
 
 ### Reporting a problem
 
@@ -117,8 +134,8 @@ What helped most in fixing the gateway, roughly in order:
 | --- | --- |
 | `config` | `.env` and `server/target.txt` |
 | `crypto` | the login RSA key |
-| `cache` | dat2/idx reader, containers, reference tables, the JS5 master index; `ClientCache` is the cache as JS5 serves it, with `ClientCachePatches` and tsps's own sprites (`CustomSprites`, from `server/data/sprites/<id>-<name>.png`), and `ServedCache` adds tsps's league content (`ContentPatches`) |
-| `net` | rsprot's network service: JS5 from the cache, login, the 242 codecs |
+| `cache` | dat2/idx reader, containers, reference tables, the JS5 master index; `ClientCache` is the cache as JS5 serves it, with `ClientCachePatches` and tsps's own sprites (`CustomSprites`, from `server/data/sprites/<id>-<name>.png`), and `ServedCache` adds tsps's league content (`ContentPatches`) and its seasonal events' archived definitions (`ArchivedDefinitions`) |
+| `net` | rsprot's network service: JS5 from the cache, login, the 243 codecs |
 | `tsps` | the tsps WebSocket and its wire format |
 | `session` | per-player state; `GatewaySession` bridges one client to tsps; `EntityWorld` is its rsprot player/NPC/world-entity world |
 | `down` | tsps → client translation, one file per domain (interfaces, items, world, social, trade, sync) |
@@ -127,7 +144,7 @@ What helped most in fixing the gateway, roughly in order:
 
 ## How it maps tsps to OSRS
 
-[COVERAGE.md](COVERAGE.md) lists every tsps message and client opcode, the revision-242 packet it
+[COVERAGE.md](COVERAGE.md) lists every tsps message and client opcode, the revision-243 packet it
 becomes, and whether it is mapped, dropped (with a reason) or still to do.
 
 Each official client gets its own rsprot entity world. tsps decides who a player sees, so the

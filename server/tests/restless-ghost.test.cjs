@@ -26,6 +26,7 @@ function registerRestlessGhost() {
   const spawned = [];
   const removed = [];
   const objectClicks = new Map();
+  const objectSecondClicks = new Map();
   let itemOnObject;
   let logoutHandler;
   const tasks = [];
@@ -38,7 +39,7 @@ function registerRestlessGhost() {
     onNpcDialogueCondition: noop,
     onCustomEvent: (name, handler) => { (customEvents[name] ??= []).push(handler); },
     onObjectFirstClick: (ids, handler) => { for (const id of [].concat(ids)) objectClicks.set(id, handler); },
-    onObjectSecondClick: noop,
+    onObjectSecondClick: (ids, handler) => { for (const id of [].concat(ids)) objectSecondClicks.set(id, handler); },
     onItemOnObject: (handler) => { itemOnObject = handler; },
     onItemOnNpc: noop,
     onItemAction: noop,
@@ -52,18 +53,19 @@ function registerRestlessGhost() {
   };
   require('../plugins/quests/quests/RestlessGhost.Quest')(api);
   const quest = getRegisteredQuests().find((q) => q.key === 'the_restless_ghost');
-  return { quest, customEvents, spawned, removed, objectClicks, itemOnObject, logoutHandler,
+  return { quest, customEvents, spawned, removed, objectClicks, objectSecondClicks, itemOnObject, logoutHandler,
     tick(count) { while (count-- > 0) [...tasks].forEach(task => task.tick()); } };
 }
 
 function player() {
   const attributes = new Map();
   const inventory = new Map();
-  const packet = new Proxy({}, { get: () => () => packet });
+  const sounds = [], messages = [], boxes = [], blocks = [];
+  const packet = new Proxy({}, { get: (_, name) => (...args) => { if (name === 'sendSoundEffect') sounds.push(args[0]); return packet; } });
   return {
-    inventory,
+    inventory, sounds, messages, boxes, blocks,
     isRegistered: () => true,
-    getMovementQueue: () => ({ setBlockMovement() { return this; } }),
+    getMovementQueue: () => ({ setBlockMovement(on) { blocks.push(on); return this; } }),
     performAnimation: noop,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
@@ -75,9 +77,9 @@ function player() {
     }),
     getEquipment: () => ({ get: () => undefined }),
     getPacketSender: () => packet,
-    getDialogueManager: () => ({ startDialogues: noop }),
+    getDialogueManager: () => ({ startDialogues: builder => boxes.push(builder) }),
     getSkillManager: () => ({ addExperiences: noop }),
-    sendMessage: noop,
+    sendMessage: text => messages.push(text),
   };
 }
 
@@ -97,6 +99,7 @@ test('opening or searching the coffin raises one owner-only ghost', () => {
   assert.equal(spawned[0].definition.id, RESTLESS_GHOST);
   assert.equal(spawned[0].definition.owner, p);
   assert.equal(spawned[0].definition.ownerOnly, true);
+  assert.equal(spawned[0].definition.wanderRadius, 0, 'the ghost stays on its tile (105338, 105419, 105336)');
 
   objectClicks.get(COFFIN_OPEN)({ player: p, object: coffinObject(COFFIN_OPEN) });
   assert.equal(spawned.length, 1, 'searching the open coffin must not spawn a second ghost');
@@ -130,10 +133,11 @@ test('returning the skull removes the ghost and saves the pending river scene', 
   const { quest, objectClicks, itemOnObject, spawned, removed } = registerRestlessGhost();
 
   const p = player();
-  quest.setStage(p, 4);
-  p.inventory.set(GHOSTS_SKULL, 1);
+  quest.setStage(p, 3);
   objectClicks.get(COFFIN_OPEN)({ player: p, object: coffinObject(COFFIN_OPEN) });
   assert.equal(spawned.length, 1);
+  quest.setStage(p, 4);
+  p.inventory.set(GHOSTS_SKULL, 1);
 
   itemOnObject({
     player: p,
@@ -147,4 +151,101 @@ test('returning the skull removes the ghost and saves the pending river scene', 
   assert.equal(p.getAttribute('restless-ghost:release-pending'), 1);
   assert.equal(p.inventory.get(GHOSTS_SKULL), 0);
   assert.deepEqual(removed, [spawned[0]], 'the field ghost is removed before the private scene');
+});
+
+test('searching the open coffin with the skull places it (105338 tick 1570, 105419 tick 2632)', () => {
+  const { quest, objectClicks, spawned } = registerRestlessGhost();
+  const p = player();
+  quest.setStage(p, 4);
+  p.inventory.set(GHOSTS_SKULL, 1);
+  objectClicks.get(COFFIN_OPEN)({ player: p, object: coffinObject(COFFIN_OPEN) });
+  assert.deepEqual(p.messages, ['You put the skull in the coffin.']);
+  assert.deepEqual(p.sounds, [1744]);
+  assert.equal(p.inventory.get(GHOSTS_SKULL), 0);
+  assert.equal(p.getAttribute('restless-ghost:release-pending'), 1);
+  assert.equal(quest.getStage(p), 4, 'rewards wait for the river scene');
+  assert.equal(spawned.length, 0, 'no field ghost rises for the release');
+  objectClicks.get(COFFIN_OPEN)({ player: p, object: coffinObject(COFFIN_OPEN) });
+  assert.equal(p.messages.length, 1, 'a second search during the release does nothing more');
+});
+
+test('searching the open coffin answers by stage, and closing it plays its sound', () => {
+  const { quest, objectClicks } = registerRestlessGhost();
+  const search = p => objectClicks.get(COFFIN_OPEN)({ player: p, object: coffinObject(COFFIN_OPEN) });
+  for (const stage of [0, 1, 2]) {
+    const p = player(); quest.setStage(p, stage); search(p);
+    assert.deepEqual(p.messages, ['You search the coffin and find some human remains.'], 'stage ' + stage);
+    assert.equal(p.boxes.length, 0);
+  }
+  for (const stage of [3, 4, 5]) {
+    const p = player(); quest.setStage(p, stage); search(p);
+    assert.deepEqual(p.messages, [], 'stage ' + stage);
+    assert.equal(p.boxes.length, 1, 'a message box at stage ' + stage);
+  }
+});
+
+test('coffin sounds: closing plays 53, and a finished quest opens without the rising ghost (3171 tick 389)', () => {
+  const { quest, objectClicks, objectSecondClicks, tick } = registerRestlessGhost();
+  const p = player();
+  objectSecondClicks.get(COFFIN_OPEN)({ player: p, object: coffinObject(COFFIN_OPEN) });
+  assert.deepEqual(p.messages, ['You close the coffin.']);
+  assert.deepEqual(p.sounds, [53]);
+
+  const fresh = player();
+  objectClicks.get(COFFIN_CLOSED)({ player: fresh, object: coffinObject(COFFIN_CLOSED) });
+  tick(4);
+  assert.deepEqual(fresh.sounds.slice(0, 2), [54, 1743], 'the ghost is about to rise');
+
+  const done = player(); quest.setStage(done, 5);
+  objectClicks.get(COFFIN_CLOSED)({ player: done, object: coffinObject(COFFIN_CLOSED) });
+  tick(4);
+  assert.deepEqual(done.sounds, [54]);
+});
+
+test('coffin clicks do nothing while it is opening (105419 tick 2477)', () => {
+  const { quest, objectClicks, objectSecondClicks, itemOnObject, spawned, tick } = registerRestlessGhost();
+  const p = player(); quest.setStage(p, 4); p.inventory.set(GHOSTS_SKULL, 1);
+  objectClicks.get(COFFIN_CLOSED)({ player: p, object: coffinObject(COFFIN_CLOSED) });
+  tick(2);
+  objectClicks.get(COFFIN_OPEN)({ player: p, object: coffinObject(COFFIN_OPEN) });
+  objectSecondClicks.get(COFFIN_OPEN)({ player: p, object: coffinObject(COFFIN_OPEN) });
+  const use = { player: p, itemId: GHOSTS_SKULL, objectId: COFFIN_OPEN, object: coffinObject(COFFIN_OPEN), handled: false };
+  itemOnObject(use);
+  assert.equal(use.handled, true);
+  assert.deepEqual(p.messages, ['You open the coffin.']);
+  assert.equal(p.inventory.get(GHOSTS_SKULL), 1, 'the skull is not placed');
+  assert.equal(p.getAttribute('restless-ghost:release-pending'), undefined);
+  assert.deepEqual(p.blocks, [true], 'movement stays blocked until the opening ends');
+  assert.equal(spawned.length, 0);
+  tick(2);
+  assert.deepEqual(p.blocks, [true, false]);
+  assert.equal(spawned.length, 1, 'the ghost rises from the open alone');
+  objectClicks.get(COFFIN_OPEN)({ player: p, object: coffinObject(COFFIN_OPEN) });
+  assert.equal(p.getAttribute('restless-ghost:release-pending'), 1, 'Search works once the coffin is open');
+});
+
+test('the journal is the captured text at every stage', () => {
+  const { quest } = registerRestlessGhost();
+  const lines = stage => { const p = player(); quest.setStage(p, stage); return quest.buildJournal(p, quest); };
+  assert.equal(quest.journalAsSent, true);
+  assert.deepEqual(lines(0), ['I can start this quest by talking to <col=800000>Father Aereck</col> in the chapel in <col=800000>Lumbridge</col>.']);
+  assert.deepEqual(lines(1), [
+    '<str>Father Aereck asked me to help him deal with the Ghost <str>in the',
+    '<str>graveyard next to the church.',
+    '<col=000080>I should find <col=800000>Father Urhney<col=000080> who is an expert on <col=800000>ghosts<col=000080>.',
+    '<col=000080>He lives in a <col=800000>shack<col=000080> in the far west of <col=800000>Lumbridge Swamp<col=000080>.',
+  ]);
+  assert.equal(lines(2).length, 8);
+  assert.equal(lines(2)[7], '<col=800000>crypt.');
+  assert.equal(lines(3)[1], '<str>graveyard next to the church in Lumbridge.');
+  assert.equal(lines(3)[8], "<col=800000>Lumbridge<col=000080> for the <col=800000>Ghost's Skull.");
+  assert.equal(lines(4)[9], '<col=000080>I should take the <col=800000>Skull<col=000080> back to the <col=800000>Ghost<col=000080> coffin so it can rest.');
+  assert.deepEqual(lines(5).slice(-4), [
+    "<str>I placed the Skull in the Ghost's coffin, and allowed it <str>to rest",
+    '<str>in peace once more, with gratitude for my help.',
+    '',
+    '<col=ff0000>QUEST COMPLETE!',
+  ]);
+  assert.equal(lines(5).length, 12);
+  assert.deepEqual(quest.otherRewards, ['A Ghostspeak Amulet']);
 });

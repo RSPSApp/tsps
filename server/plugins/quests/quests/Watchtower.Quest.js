@@ -188,16 +188,18 @@ module.exports = function registerWatchtowerQuest(api) {
   // ------------------------------------------------------------------ the spell
 
   const hasReadSpellScroll = (player) => stage(player) >= STAGES.READ_SCROLL;
+  const mayCastWatchtower = (player) => api.getPluginConfig?.("quests:equipment-requirements", true) === false
+    || hasReadSpellScroll(player);
 
   function canCastWatchtowerTeleport(event) {
-    if (event.spellName?.trim().toLowerCase() !== "watchtower teleport" || hasReadSpellScroll(event.player)) return;
+    if (event.spellName?.trim().toLowerCase() !== "watchtower teleport" || mayCastWatchtower(event.player)) return;
     event.allow = false;
     event.player?.sendMessage?.("You need to read the Watchtower spell scroll before casting this spell.");
   }
 
   /** "magic:teleport-quest-lock": the house portals ask what casting needs (Wiki, Portal chamber). */
   function watchtowerPortalLock(event) {
-    if (event?.name?.trim().toLowerCase() !== "watchtower teleport" || hasReadSpellScroll(event.player)) return;
+    if (event?.name?.trim().toLowerCase() !== "watchtower teleport" || mayCastWatchtower(event.player)) return;
     event.refusal ??= `You need to read the Watchtower spell scroll to ${event.action ?? "cast this spell"}.`;
   }
 
@@ -1462,6 +1464,12 @@ module.exports = function registerWatchtowerQuest(api) {
     return true;
   }
 
+  /** Doors.plugin owns the enclave gate's Open; it asks here first (door:toggle). */
+  function guardEnclaveGate(request) {
+    if (request.handled || !request.player || request.objectId !== LOCS.ENCLAVE_GATE) return;
+    request.handled = enclaveGate(request);
+  }
+
   /** The magic ogre potion on a shaman: poured (seq 5361), the shaman gone eight ticks later (t5709-5852). */
   function potionOnShaman(player, npcId) {
     const shaman = W.SHAMANS.find((entry) => entry.ids.includes(npcId));
@@ -1781,7 +1789,6 @@ module.exports = function registerWatchtowerQuest(api) {
     }
     if (objectId === LOCS.ENCLAVE_ENTRANCE) return done(enterEnclave(event));
     if (objectId === LOCS.ENCLAVE_EXIT) return done(leaveEnclave(event));
-    if (objectId === LOCS.ENCLAVE_GATE) return done(enclaveGate(event));
     if (W.CAVES.has(objectId)) return done(enterSkavidCave(event));
     if (W.CAVE_EXITS.has(objectId)) return done(leaveSkavidCave(event));
   }
@@ -1915,6 +1922,7 @@ module.exports = function registerWatchtowerQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("ladders:climb", claimLadder);
   api.onCustomEvent("door:toggle", cityGate);
+  api.onCustomEvent("door:toggle", guardEnclaveGate);
   api.onNpcInteraction("Watchtower Wizard", { "Talk-to": talkWizard });
   api.onNpcInteraction("Skavid", { "Talk-to": talkSkavid });
   api.onNpcInteraction("Ogre guard", { "Talk-to": talkOgreGuard });

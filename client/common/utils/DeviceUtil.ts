@@ -103,17 +103,16 @@ export function isMobileChatKeyboardFocused(): boolean {
 /**
  * Decide whether a new viewport measurement should be ignored because it only reflects
  * the on-screen keyboard shrinking the visual viewport (iOS/Android). Resizing the app
- * to the keyboard-shrunk viewport collapses the whole layout (the login panel becomes
- * unreadably small and forced-landscape mode can even un-rotate), so viewport-derived
- * CSS variables are frozen at their pre-keyboard values while an editable element is
- * focused. Rotations/real resizes change the width and are applied normally.
+ * to the keyboard-shrunk viewport collapses the whole layout (the login panel and the
+ * game become unreadably small and forced-landscape mode can even un-rotate), so
+ * viewport-derived CSS variables are frozen at their pre-keyboard values while an
+ * editable element is focused. Rotations/real resizes change the width and are applied
+ * normally.
  */
 export function shouldFreezeViewportForVirtualKeyboard(
     prev: { width: number; height: number } | undefined,
     next: { width: number; height: number },
-    allowChatResize: boolean = false,
 ): boolean {
-    if (allowChatResize && isMobileChatKeyboardFocused()) return false;
     if (!prev || prev.width <= 0 || prev.height <= 0) return false;
     if (!isEditableElementFocused()) return false;
     const widthUnchanged = Math.abs(next.width - prev.width) <= 40;
@@ -250,6 +249,23 @@ export function getSafeAreaInsets(): SafeAreaInsets {
     };
     safeAreaInsetsCacheKey = cacheKey;
     return safeAreaInsetsCache;
+}
+
+/**
+ * The insets as the app sees them. A portrait iPhone draws the app turned a quarter clockwise
+ * (ios-safari-force-landscape-rotated), so the app's left edge is the top of the phone: the
+ * status bar and notch are on its left, the home indicator on its right.
+ */
+export function orientSafeAreaInsets(insets: SafeAreaInsets, rotated: boolean): SafeAreaInsets {
+    if (!rotated) return insets;
+    return { left: insets.top, top: insets.right, right: insets.bottom, bottom: insets.left };
+}
+
+/** Safe-area insets in the app's own orientation, in CSS pixels. */
+export function getAppSafeAreaInsets(): SafeAreaInsets {
+    if (typeof document === "undefined") return ZERO_SAFE_AREA_INSETS;
+    const rotated = !!document.querySelector?.(".ios-safari-force-landscape-rotated");
+    return orientSafeAreaInsets(getSafeAreaInsets(), rotated);
 }
 
 function clamp(value: number, min: number, max: number): number {

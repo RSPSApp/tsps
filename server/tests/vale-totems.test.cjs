@@ -27,6 +27,7 @@ function fakeApi() {
     onPlayerLogin() {},
     onPlayerLogout() {},
     onPlayerMapSquareChange() {},
+    onItemOnNpc() {},
     onServerStartup() {},
     onCustomEvent: (name, handler) => hooks.custom.set(name, [...(hooks.custom.get(name) ?? []), handler]),
     registerCommand() {},

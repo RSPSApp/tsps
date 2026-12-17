@@ -107,6 +107,8 @@ test('Ribbiting follows recorded stages22→24→26→28→30→32; chest needs 
   p.manager.advance(); h.tick(2);
   h.clicks.get(52979)({ player: p }); assert.equal(h.quest.getStage(p), 24); h.tick(1);
   assert.equal(h.quest.getStage(p), 26); assert.equal(p.items.get(I.PLUSHY), 0);
+  assert.equal(h.npcs.find(npc => npc.id === N.CUTHBERT_LORD_OF_DREAD), undefined, 'he appears when the plushy box is continued');
+  p.manager.advance();
   const cuthbert = h.npcs.find(npc => npc.id === N.CUTHBERT_LORD_OF_DREAD); assert.ok(cuthbert);
   h.hooks.onNpcDeath[0]({ npcId: N.CUTHBERT_LORD_OF_DREAD, npc: cuthbert, killer: p }); assert.equal(h.quest.getStage(p), 28);
   h.talk(p, N.MARCELLUS); assert.equal(h.quest.getStage(p), 28);
@@ -118,6 +120,20 @@ test('Ribbiting follows recorded stages22→24→26→28→30→32; chest needs 
   p.manager.advance(); assert.equal(h.quest.getStage(p), 32); assert.equal(p.attrs.get('quest.points'), 1);
   assert.deepEqual(p.xp, [[core.Skill.WOODCUTTING.getIndex(), 2000]]); assert.equal(p.varbits.get(9845), 1);
   h.talk(p, N.MARCELLUS); assert.equal(p.varbits.get(9845), 1);
+});
+
+test('Ribbiting plushy box closed without Continue still brings Cuthbert, once', () => {
+  const h = harness('RibbitingTale'), p = player(); p.moveTo(new core.Location(1693, 2976, 0)); h.quest.setStage(p, 24);
+  p.items.set(I.PLUSHY, 1);
+  h.clicks.get(52979)({ player: p }); h.tick(1);
+  assert.equal(h.quest.getStage(p), 26); assert.ok(p.manager.getCurrent(), 'the plushy box is open');
+  assert.equal(h.npcs.filter(npc => npc.id === N.CUTHBERT_LORD_OF_DREAD).length, 0, 'he waits for the box');
+  h.tick(3); assert.equal(h.npcs.filter(npc => npc.id === N.CUTHBERT_LORD_OF_DREAD).length, 0, 'still waiting while it is open');
+  p.getPacketSender().sendInterfaceRemoval(); // Escape or a walk click: the box's Continue never runs
+  h.tick(1);
+  const cuthbert = h.npcs.filter(npc => npc.id === N.CUTHBERT_LORD_OF_DREAD && !npc.removed);
+  assert.equal(cuthbert.length, 1); assert.deepEqual([cuthbert[0].x, cuthbert[0].y], [1689, 2979]); assert.equal(cuthbert[0].target, p);
+  h.tick(5); assert.equal(h.npcs.filter(npc => npc.id === N.CUTHBERT_LORD_OF_DREAD).length, 1, 'no second spawn');
 });
 
 test('Ribbiting starts the private hop-off after the invitation, replays exact camera and hops, returns to peace talks automatically', () => {
@@ -147,6 +163,8 @@ test('Ribbiting logout during the camera scene cancels pending choreography and 
 
 test('Ribbiting tree and stone actions keep captured delays, reject duplicate actions, and cancel on logout', () => {
   const h = harness('RibbitingTale'), p = player(); p.items.set(I.BRONZE_AXE, 1); h.quest.setStage(p, 10);
+  // The woodcutting plugin's answer for a bronze axe the player can use.
+  (h.events['woodcutting:axe'] ??= []).push(request => { if (p.items.get(I.BRONZE_AXE)) request.axe = { animationId: 879 }; });
   const chop = () => h.clicks.get(52977)({ player: p }); chop(); chop();
   assert.equal(h.quest.getStage(p), 10); assert.deepEqual(p.animations, [879]); h.tick(3); assert.equal(h.quest.getStage(p), 10);
   h.tick(1); assert.equal(h.quest.getStage(p), 12); assert.match(p.text, /Oranges/);
@@ -187,7 +205,7 @@ function driveRuff(h, p) {
   for (let count = 0; count < 100 && !p.blocked; count++) {
     const dog = h.npcs.findLast(npc => !npc.removed && [16504,16505].includes(npc.id));
     assert.ok(dog); if (dog.walkingTo) { dog.moveTo(dog.walkingTo); p.moveTo(dog.walkingTo); }
-    h.areas[0].process(p);
+    h.tick(1);
     if (h.quest.getStage(p) === 25) return;
   }
 }
@@ -312,10 +330,9 @@ test('Ruff desktop recovery waits for the real Welcome Play root swap before mou
 });
 
 test('Ruff skip-Welcome accounts resume after bootstrap, while logout cancels queued recovery', async () => {
-  for(const kind of ['mobile','new','bot','wilderness']) {
+  for(const kind of ['mobile','new','wilderness']) {
     const h=harness('ARuffSituation'), p=player(); require('../plugins/interface/WelcomeScreen.plugin').register(h.api);
     if(kind==='mobile')p.attrs.set('mobile-client',true);
-    if(kind==='bot')p.isPlayerBot=()=>true;
     if(kind==='wilderness')p.moveTo(new core.Location(3200,3600,0));
     p.attrs.set('a-ruff-situation:stage-version',1); h.quest.setStage(p,85);
     h.hooks.onPlayerLogin.forEach(fn=>fn({player:p,isNewAccount:kind==='new'}));

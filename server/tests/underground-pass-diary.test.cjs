@@ -1,7 +1,7 @@
 // From server/: node --test tests/underground-pass-diary.test.cjs (after yarn build).
 // Underground Pass: Koftik at the bridge offers "What does it say?" about the remains of a book; the
-// transcript's open_interface "Diary of Randas" used to do nothing. It now opens the book widget with the
-// wiki's Diary of Randas text (Transcript:The Diary of Randas).
+// transcript's open_interface "Diary of Randas" opens the book widget with the Diary of Randas as the rev 243
+// capture shows it (t518): the Wiki's text (Transcript:The Diary of Randas) in live's own line breaks.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { before, test } = require('node:test');
@@ -48,7 +48,7 @@ test("the transcript's Diary of Randas action is the step this fix answers", () 
   assert.match(JSON.stringify(variant), /"action":"open_interface"[^}]*"target":"Diary of Randas"/);
 });
 
-test('the diary text is the wiki transcript, wrapped to one book spread', () => {
+test('the diary text is the wiki transcript, in the capture\'s lines over one spread', () => {
   assert.equal(DIARY.title, 'The Diary of Randas');
   const text = Object.values(DIARY.pages[0]).filter(Boolean).join(' ');
   assert.equal(text, [
@@ -60,21 +60,29 @@ test('the diary text is the wiki transcript, wrapped to one book spread', () => 
   ].join(' '));
 });
 
-test('the Diary of Randas action opens the book with that text', () => {
+test('the Diary of Randas action opens the book with that text', async () => {
   const { player, strings, interfaces } = reader();
   const event = diaryAction(player);
   for (const hook of actionHooks) hook(event);
   assert.equal(event.handled, true);
+  assert.equal(event.end, true);
+  // It opens after the conversation's own close, which takes open interfaces with it.
+  await Promise.resolve();
   assert.deepEqual(interfaces, [BOOK_GROUP]);
   assert.equal(strings.get((BOOK_GROUP << 16) | 6), 'The Diary of Randas');
-  assert.equal(strings.get((BOOK_GROUP << 16) | 44), 'It began as a whisper in my ears.');
-  assert.match(strings.get((BOOK_GROUP << 16) | 45), /^Dismissing the sounds as the/);
+  // t518: book:page_left_text_1/2 and page_right_text_1.
+  assert.equal(strings.get((BOOK_GROUP << 16) | 44), 'It began as a whisper in my');
+  assert.equal(strings.get((BOOK_GROUP << 16) | 45), 'ears. Dismissing the sounds');
+  assert.equal(strings.get((BOOK_GROUP << 16) | 56), 'beautiful siren.');
+  assert.equal(strings.get((BOOK_GROUP << 16) | 60), 'Join us!');
+  assert.equal(strings.get((BOOK_GROUP << 16) | 64), 'unlock your potential...');
 });
 
-test('another interface target is left alone', () => {
+test('another interface target is left alone', async () => {
   const { player, interfaces } = reader();
   const event = { ...diaryAction(player), target: 'Bank' };
   for (const hook of actionHooks) hook(event);
+  await Promise.resolve();
   assert.equal(event.handled, false);
   assert.deepEqual(interfaces, []);
 });

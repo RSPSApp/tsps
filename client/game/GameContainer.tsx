@@ -22,6 +22,7 @@ import {
     isPortraitModeEnabled, subscribePortraitModeEnabled,
     isPortraitLeftHanded, subscribePortraitHandedness, PORTRAIT_COMPONENTS,
 } from "./plugins/portraitmode/PortraitLayout";
+import { isDisplayFpsOn } from "./performance/DisplayFps";
 import { FirstPersonPlugin } from "./plugins/firstperson/FirstPersonPlugin";
 import { ProtocolNoticeBanner } from "./ProtocolNoticeBanner";
 import type { ProtocolNotice } from "../network/serverConnection/protocolCompatibility";
@@ -152,7 +153,10 @@ export function GameContainer({ osrsClient, protocolNotice }: OsrsContainerProps
                 fpsUiLastMs.current = now;
                 const fpsCounter = fpsCounterRef.current;
                 if (fpsCounter) {
-                    const fps = String(Math.round(renderer.stats.frameTimeFps));
+                    // Off until asked for, as natively (::displayfps, or Display FPS in the settings).
+                    const shown = isDisplayFpsOn(osrsClient.runeLite.configManager);
+                    if (fpsCounter.hidden === shown) fpsCounter.hidden = !shown;
+                    const fps = shown ? String(Math.round(renderer.stats.frameTimeFps)) : "";
                     if (fpsCounter.textContent !== fps) fpsCounter.textContent = fps;
                 }
                 setCloseCameraActive(osrsClient.runeLite.pluginManager.getPlugin(FirstPersonPlugin)?.isActive() ?? false);
@@ -414,7 +418,7 @@ export function GameContainer({ osrsClient, protocolNotice }: OsrsContainerProps
                         )}
 
                         <div className="hud right-top">
-                            <div ref={fpsCounterRef} className="fps-counter content-text" />
+                            <div ref={fpsCounterRef} className="fps-counter content-text" hidden />
 
                             {!hideUi && (
                                 <>

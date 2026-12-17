@@ -20,15 +20,18 @@ export enum RendererChoice {
 
 export const MIN_DRAW_DISTANCE = 25;
 export const MAX_DRAW_DISTANCE = 160;
+/** RuneLite's GPU plugin defaults: 50 tiles, MSAA x2, no fog. */
+export const DEFAULT_DRAW_DISTANCE = 50;
+export const MAX_FOG_DEPTH = 100;
 
 export const GpuConfig = ConfigGroup("gpu", {
     antiAliasingMode: ConfigItem({
         name: "Anti-aliasing",
         description:
-            "Smooths jagged edges in the 3D scene. MSAA is capped at what the graphics card supports; " +
-            "the WebGPU renderer only has x4, which every MSAA level uses there. " +
+            "Smooths jagged edges in the 3D scene. MSAA is capped at what the graphics card supports. " +
             "Replaces 117 HD's own anti-aliasing while this plugin is on. Until changed here, " +
-            "the Performance preset supplies the default.",
+            "low-end and mobile Performance presets keep it off.",
+        warning: "The WebGPU renderer draws every MSAA level as x4.",
         position: 1,
         enum: {
             Disabled: AntiAliasingMode.DISABLED,
@@ -38,7 +41,7 @@ export const GpuConfig = ConfigGroup("gpu", {
             "MSAA x8": AntiAliasingMode.MSAA_8,
             "MSAA x16": AntiAliasingMode.MSAA_16,
         },
-        default: AntiAliasingMode.MSAA_4,
+        default: AntiAliasingMode.MSAA_2,
     }),
     drawDistance: ConfigItem({
         name: "Draw distance",
@@ -46,11 +49,14 @@ export const GpuConfig = ConfigGroup("gpu", {
         position: 2,
         units: " tiles",
         range: { min: MIN_DRAW_DISTANCE, max: MAX_DRAW_DISTANCE },
-        default: MIN_DRAW_DISTANCE,
+        default: DEFAULT_DRAW_DISTANCE,
     }),
     fpsLimit: ConfigItem({
         name: "FPS limit",
-        description: "Caps the frame rate. 0 removes the GPU cap; the game's FPS setting and the hidden-tab cap still apply.",
+        description:
+            "Caps the frame rate. The browser draws in step with the display (vsync is always on), " +
+            "so the rate is never above the display's refresh rate; 0 removes this cap. " +
+            "The game's FPS setting and the hidden-tab cap of 30 still apply.",
         position: 3,
         units: " fps",
         range: { min: 0, max: 1000 },
@@ -63,6 +69,12 @@ export const GpuConfig = ConfigGroup("gpu", {
         units: "%",
         range: { min: 0, max: 100 },
         default: 0,
+    }),
+    smoothBanding: ConfigItem({
+        name: "Smooth banding",
+        description: "Blends colours smoothly across each face. Off keeps the game's own lightness bands.",
+        position: 4,
+        default: false,
     }),
     renderer: ConfigItem({
         name: "Renderer",
@@ -78,24 +90,33 @@ export const GpuConfig = ConfigGroup("gpu", {
         range: { min: 0, max: SCREEN_BRIGHTNESS_MAX },
         default: loadScreenBrightness(),
     }),
+    fogDepth: ConfigItem({
+        name: "Fog depth",
+        description:
+            "Distance from the edge of the drawn scene the fog starts, in tiles. 0 is no fog. Until this " +
+            "is set, an older fog choice or the Performance preset's fog applies.",
+        position: 7,
+        units: " tiles",
+        range: { min: 0, max: MAX_FOG_DEPTH },
+        default: 0,
+    }),
+    // The fog settings before "Fog depth". No longer shown; a saved choice still applies until
+    // Fog depth is set.
     autoFog: ConfigItem({
         name: "Dynamic fog",
-        description: "Fog starts at a share of the draw distance. Off uses the manual fog start.",
-        position: 7,
+        hidden: true,
         default: true,
     }),
     fogStart: ConfigItem({
         name: "Fog start",
-        description: "Where dynamic fog begins, as a share of the draw distance.",
-        position: 8,
+        hidden: true,
         units: "%",
         range: { min: 0, max: 100 },
         default: 85,
     }),
     manualFogStart: ConfigItem({
         name: "Manual fog start",
-        description: "Where fog begins when dynamic fog is off.",
-        position: 9,
+        hidden: true,
         units: " tiles",
         range: { min: 0, max: 400 },
         default: 24,

@@ -185,6 +185,10 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     ObjectIdentifiers.DOOR_576, // 33572
   ]);
 
+  // Cache arcquest_stairs_lower/upper_right/left: each pair has only one destination floor.
+  const TOWER_STAIRS_UP = new Set([ObjectIdentifiers.STAIRS_174, ObjectIdentifiers.STAIRS_175]);
+  const TOWER_STAIRS_DOWN = new Set([ObjectIdentifiers.STAIRS_176, ObjectIdentifiers.STAIRS_177]);
+
   // Quest multi-locs (cache parents, not named by ObjectIdentifiers; the click
   // carries the parent id while event.definition is the varbit-resolved child).
   const GRAVE_MULTILOC = 34602; // -> 33579 closed / 33578 Inspect (stage 8-11)
@@ -380,7 +384,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
 
   /** Keeps the owner-only quest NPCs in step with the stage. */
   function syncNpcs(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const stage = quest.getStage(player);
     // The placed 7375 parent becomes canonical post-quest Mori 8502 at stage 14.
     if (stage >= STAGE_DEVICE_DESTROYED) {
@@ -663,6 +667,17 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     player.sendMessage("The Tower of Magic is off limits.");
   }
 
+  function climbTowerStairs(request) {
+    if (request.handled || request.clickType !== 1) return;
+    const up = TOWER_STAIRS_UP.has(request.objectId);
+    if (!up && !TOWER_STAIRS_DOWN.has(request.objectId)) return;
+    api.emitCustomEvent(up ? "ladders:climbUp" : "ladders:climbDown", {
+      player: request.player, object: request.object, objectId: request.objectId,
+      clickType: request.clickType, location: request.object.getLocation(),
+    });
+    request.handled = true;
+  }
+
   function handleObjectInteraction(event) {
     if (event.clickType !== 1) return;
     const objectId = event.objectId;
@@ -848,6 +863,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
+  api.onCustomEvent("ladders:climb", climbTowerStairs);
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnItem(usePageOnMemoirs);
   api.onNpcDeath(handleNpcDeath);

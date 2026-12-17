@@ -8,34 +8,28 @@
  * never pops and no transparency sorting is needed. World Y points down.
  */
 
-import { hdMistWgsl } from "./hd-lighting.wgsl";
+import { HD_ATMOSPHERIC_FOG_WGSL, hdMistWgsl } from "./hd-lighting.wgsl";
+import { SCENE_UNIFORMS_WGSL } from "../../../../render/webgpu/shaders/sceneUniforms.wgsl";
+import { SCENE_FOG_WGSL } from "../../../../render/webgpu/shaders/sceneFog.wgsl";
 
 export const HD_CLUTTER_WGSL = `
-struct SceneUniforms {
-    u_viewProjMatrix: mat4x4<f32>,
-    u_viewMatrix: mat4x4<f32>,
-    u_projectionMatrix: mat4x4<f32>,
-    u_skyColor: vec4<f32>,
-    u_sceneHslOverride: vec4<f32>,
-    u_cameraPos: vec2<f32>,
-    u_playerPos: vec2<f32>,
-    u_renderDistance: f32,
-    u_fogDepth: f32,
-    u_currentTime: f32,
-};
+${SCENE_UNIFORMS_WGSL}
+const FOG_CORNER_ROUNDING: f32 = 0.0;
+${SCENE_FOG_WGSL}
 
 struct ClutterLight {
-    ambient: vec4<f32>,
+    ambient: vec4<f32>, // linear color and winter theme flag
     directional: vec4<f32>,
     lightDirection: vec4<f32>,
     fogColor: vec4<f32>,
-    fog: vec4<f32>, // start, end (tiles), curve exponent
+    fog: vec4<f32>, // start, end (tiles), atmospheric density, camera height
     mist: vec4<f32>, // HdMist.ts u_hdMist
+    fogBounds: vec4<f32>,
 };
 
-@group(0) @binding(0) var<uniform> scene: SceneUniforms;
 @group(1) @binding(0) var<uniform> light: ClutterLight;
 ${hdMistWgsl("light.mist")}
+${HD_ATMOSPHERIC_FOG_WGSL}
 // Density is full up to DENSE_DISTANCE and falls to FAR_DENSITY by THIN_DISTANCE; blades then
 // shrink away between SHRINK_START and SHRINK_END. Mirrored in hd-clutter.ts.
 const DENSE_DISTANCE: f32 = 10.0;
@@ -48,6 +42,7 @@ const SWAY: f32 = 0.025;
 struct ClutterOut {
     @builtin(position) position: vec4<f32>,
     @location(0) v_color: vec3<f32>,
+    @location(1) v_edgeFog: f32,
 };
 
 @vertex
@@ -77,9 +72,26 @@ fn vs_clutter(
     // Lit like the ground under it (normal straight up), plus a little light through the blade.
     let up = vec3<f32>(0.0, -1.0, 0.0);
     let sun = max(dot(up, light.lightDirection.xyz), 0.0);
-    var color = a_color * (light.ambient.rgb + light.directional.rgb * (sun * 0.85 + 0.15 * tip));
+    let winter = light.ambient.w > 0.5 && a_root.x >= 960.0 && a_root.x < 4032.0 && a_root.z >= 2048.0 && a_root.z < 4224.0;
+    let underlaySnow = vec3<f32>(min(70.0 / 127.0, max(a_color.r, max(a_color.g, a_color.b)) + 40.0 / 127.0));
+    let blade = select(a_color, underlaySnow, winter);
+    var color = blade * (light.ambient.rgb + light.directional.rgb * (sun * 0.85 + 0.15 * tip));
     let squareDist = max(delta.x, delta.y);
-    let fog = pow(smoothstep(light.fog.x, light.fog.y, squareDist), light.fog.z);
+    var fog: f32;
+    var edgeFog = 0.0;
+    if (scene.u_fogHeight > 0.0) {
+        let offset = world.xz - scene.u_playerPos;
+        let heightFactor = sceneFogHeight(world.y);
+        if (light.fog.z > 0.0) {
+            edgeFog = hdSceneEdgeFog(world.xz, light.fogBounds.xy, light.fogBounds.zw) * heightFactor;
+        }
+        let ring = hdAtmosphericFog(vec3<f32>(offset.x, 0.0, offset.y), light.fog.y, light.fog.z) * heightFactor;
+        fog = max(smoothstep(0.0, 1.0, sceneFogFactor(world)), max(ring, edgeFog));
+    } else {
+        let rangeFog = select(0.0, smoothstep(light.fog.x, max(light.fog.x + 0.001, light.fog.y), squareDist), light.fog.y > 0.0);
+        let camera = vec3<f32>(scene.u_cameraPos.x, light.fog.w, scene.u_cameraPos.y);
+        fog = max(rangeFog, hdAtmosphericFog(world - camera, light.fog.y, light.fog.z));
+    }
     // The blades stand in the same low-lying mist as the ground, then the distance fog.
     color = mix(color, light.fogColor.rgb, hdMistAmount(world));
     color = mix(color, light.fogColor.rgb, fog);
@@ -88,11 +100,13 @@ fn vs_clutter(
     // gl-matrix clip coords are GL-style (z in [-w, w]); WebGPU wants [0, w].
     out.position = vec4<f32>(clip.x, clip.y, (clip.z + clip.w) * 0.5, clip.w);
     out.v_color = color;
+    out.v_edgeFog = edgeFog;
     return out;
 }
 
 @fragment
 fn fs_clutter(in: ClutterOut) -> @location(0) vec4<f32> {
+    if (in.v_edgeFog >= 1.0) { discard; }
     return vec4<f32>(in.v_color, 1.0);
 }
 `;

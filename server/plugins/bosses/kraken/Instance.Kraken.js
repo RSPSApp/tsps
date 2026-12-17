@@ -30,9 +30,11 @@ function instanceClass() {
     isMulti() { return true; }
     // OSRS update, 17 August 2017: floor items last 30 minutes in the instance.
     groundItemDespawnDelay() { return 3000; }
+    /** `slayer:task-only` (Tasks.Slayer.js): what canAttack refuses for want of a task, asked without a word to the player. */
+    refusesOffTask(player, npc) { return !Shared.onTask(player, npc); }
     canAttack(attacker, target) {
       if (!attacker?.isPlayer?.() || !target?.isNpc?.()) return null;
-      return Shared.onTask(attacker.getAsPlayer(), target) ? null : false;
+      return this.refusesOffTask(attacker.getAsPlayer(), target) ? false : null;
     }
 
     postLeave(mobile, logout) {

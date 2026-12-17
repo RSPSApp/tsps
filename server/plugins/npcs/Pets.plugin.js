@@ -784,6 +784,17 @@ function answerCurrentPet(request) {
   if (pet?.isRegistered?.()) request.pet = pet;
 }
 
+/** "pets:rat-pits-cat" { player, cat }: the following cat's stage and follower, if any. */
+function answerRatPitsCat(request) {
+  const player = request?.player;
+  if (!player) return;
+  const npc = player.getAttribute?.(CURRENT_PET_ATTRIBUTE);
+  if (!npc?.isRegistered?.() || npc.getOwner?.() !== player) return;
+  const info = catInfoOf(getPetByNpcId(npc.getId()));
+  if (!info) return;
+  request.cat = { npc, stage: info.stage, colour: info.colour };
+}
+
 /**
  * "pets:owns" { player, itemId, owns }: whether the player owns the pet that item is (or one of
  * its family), as the Font of Consumption asks before it rolls an unsired.
@@ -1021,6 +1032,17 @@ const CAT_ATTENTION_WARN_MS = 7 * 60 * 1000;
 const CAT_WOOL_MS = 51 * 60 * 1000;
 const CAT_STROKE_MS = 18 * 60 * 1000;
 const CAT_STROKE_SATIATED_MS = 25 * 60 * 1000;
+/** Wiki (Transcript:Kitten): the item-on-kitten lines and the purr they carry. */
+const CAT_PURR = "Purr!";
+const CAT_MILK_PURR = "Purpurr";
+const CAT_PURR_SOUND = 340; // purr, the same sound the Stroke interaction uses
+const CAT_GOBBLE = "The kitten gobbles up the fish.";
+const CAT_LAP = "The kitten laps up the milk.";
+const CAT_WOOL_LINE = "That kitten loves to play with that ball of wool. I think it is its favourite.";
+/** The recorded item-on-kitten sequence: the player reaches down, the kitten rolls over, the line uses chathap2. */
+const CAT_PICKUP_SEQ = "human_pickupfloor";
+const CAT_ROLL_SEQ = "cat_rollingover";
+const CAT_ITEM_LINE_HEAD = 568;
 // Wiki "Wily cat" / "Lazy cat": a 50% and about 33% base success rate. Their extra
 // activity-level roll is not modelled. Wiki "Overgrown cat": it "will lose its ability to
 // catch vermin", so its chase never succeeds.
@@ -1432,6 +1454,53 @@ function runAwayCat(player) {
   player.sendMessage("Your kitten runs away.");
 }
 
+/** A combat death permanently removes the following cat (Wiki "Cat"). */
+function killRatPitsCat(request) {
+  const player = request?.player;
+  if (!player) return;
+  const npc = player.getAttribute?.(CURRENT_PET_ATTRIBUTE);
+  if (!npc?.isRegistered?.() || npc.getOwner?.() !== player) return;
+  const info = catInfoOf(getPetByNpcId(npc.getId()));
+  if (!info) return;
+  despawnPetNpc(npc);
+  player.setAttribute?.(CURRENT_PET_ATTRIBUTE, null);
+  player.setAttribute?.(LAST_PET_ATTRIBUTE, null);
+  player.setAttribute?.(ACTIVE_PET_ATTRIBUTE, null);
+  clearCatState(player);
+  stopCatTask(player);
+  syncFollowerIndex(player, null);
+  request.killed = true;
+}
+
+/**
+ * "pets:rat-pits-advance-growth" { player, minutes, advanced }: advance the following
+ * kitten/cat by the Wiki's 90-second growth unit (15 min -> 10 units, half -> 5 units).
+ */
+function advanceRatPitsGrowth(request) {
+  const player = request?.player;
+  const minutes = Number(request?.minutes) || 0;
+  if (!player || minutes <= 0) return;
+  const npc = player.getAttribute?.(CURRENT_PET_ATTRIBUTE);
+  if (!npc?.isRegistered?.() || npc.getOwner?.() !== player) return;
+  const pet = getPetByNpcId(npc.getId());
+  const info = catInfoOf(pet);
+  if (!info || !CAT_NEXT_STAGE[info.stage]) return;
+  let state = getCatState(player);
+  if (!state || state.stage !== info.stage) {
+    trackCatFollower(player, npc, pet);
+    state = getCatState(player);
+  }
+  if (!state || state.stage !== info.stage) return;
+  const growth = Math.max(1, Math.round(minutes * 60 / 90));
+  state.growth = (Number(state.growth) || 0) + growth;
+  const threshold = info.stage === "kitten" || info.stage === "hellkitten"
+    ? CAT_KITTEN_GROWTH
+    : CAT_ADULT_GROWTH;
+  if (state.growth >= threshold) advanceCatStage(player, npc, info, state);
+  else setCatState(player, state);
+  request.advanced = true;
+}
+
 function shooCat(player, npc) {
   despawnPetNpc(npc);
   player.setAttribute?.(CURRENT_PET_ATTRIBUTE, null);
@@ -1453,6 +1522,31 @@ function catNoun(info) {
   return info.stage === "hellkitten" ? "hell-kitten" : info.stage === "kitten" ? "kitten" : "cat";
 }
 
+/** The kitten's overhead purr and sound, shared by feeding and the ball of wool (Transcript:Kitten). */
+function kittenPurr(player, npc, line) {
+  npc.forceChat(line);
+  player.getPacketSender().sendSoundEffect(CAT_PURR_SOUND, 1, 0);
+}
+
+function catSeq(name) {
+  return pluginApi.core.CacheDefinitions.getSeqId(name);
+}
+
+function startWoolLine(player) {
+  const { DialogueChainBuilder, PlayerDialogue } = pluginApi.core;
+  player.getDialogueManager().startDialogues(
+    new DialogueChainBuilder().add(new PlayerDialogue(0, CAT_WOOL_LINE, CAT_ITEM_LINE_HEAD)));
+}
+
+/** Commit the colour and follower together with milk consumption. */
+function revertHellKitten(player, npc, state) {
+  const baseStage = CAT_BASE_OF[state.stage];
+  const { npcId, itemId: baseItemId } = stagePetIds(baseStage, state.colour);
+  state.stage = baseStage;
+  setCatState(player, state);
+  replaceFollowerNpc(player, npc, npcId, baseItemId);
+}
+
 function handleItemOnCat(event) {
   const { player, target: npc, itemId } = event;
   const pet = getPetByNpcId(npc?.getId?.());
@@ -1461,7 +1555,42 @@ function handleItemOnCat(event) {
   const state = getCatState(player);
   if (!state || state.stage !== info.stage) return;
 
+  // Wiki (Transcript:Kitten, Ball of wool): the kitten purrs and the player comments; the wool
+  // stays in the inventory and the attention timer is put back 51 minutes. Captures 3213/3216/
+  // 3219: the reach and face at once, the roll a tick later, the purr a tick after that and the
+  // player's line (chathap2) six ticks after the click.
+  if (itemId === ItemIdentifiers.BALL_OF_WOOL) {
+    if (state.stage !== "kitten" && state.stage !== "hellkitten") return;
+    event.handled = true;
+    state.attentionAt = Date.now() + CAT_WOOL_MS;
+    state.attentionStage = 0;
+    setCatState(player, state);
+    CatInteract.playItemResponse(player, npc, [
+      { at: 1, run: () => npc.performAnimation(new Animation(catSeq(CAT_ROLL_SEQ))) },
+      { at: 2, run: () => kittenPurr(player, npc, CAT_PURR) },
+      { at: 6, run: () => startWoolLine(player) },
+    ]);
+    return;
+  }
+
   if (itemId === ItemIdentifiers.BUCKET_OF_MILK) {
+    if (state.stage === "hellkitten") {
+      event.handled = true;
+      player.getInventory().deleteNumber(itemId, 1);
+      player.getInventory().adds(ItemIdentifiers.BUCKET, 1);
+      revertHellKitten(player, npc, state);
+      const reverted = player.getAttribute(CURRENT_PET_ATTRIBUTE);
+      CatInteract.playItemResponse(player, reverted, [{
+        at: 1,
+        run: () => {
+          player.sendMessage(CAT_LAP);
+          kittenPurr(player, reverted, CAT_MILK_PURR);
+          player.sendMessage("Your cat returns to its original colour.");
+        },
+      }]);
+      return;
+    }
+    // An adult hell-cat only transforms (Transcript:Hellcat: no lap line and no overhead).
     if (CAT_HELL_STAGES.has(state.stage)) {
       event.handled = true;
       player.getInventory().deleteNumber(itemId, 1);
@@ -1481,7 +1610,10 @@ function handleItemOnCat(event) {
       state.hungerAt = Date.now() + CAT_FEED_MS;
       state.hungerStage = 0;
       setCatState(player, state);
-      player.sendMessage("Your kitten drinks the milk.");
+      // Captures 3219: the reach and swap at once, the lap and purr a tick later.
+      CatInteract.playItemResponse(player, npc, [
+        { at: 1, run: () => { player.sendMessage(CAT_LAP); kittenPurr(player, npc, CAT_MILK_PURR); } },
+      ]);
     }
     return;
   }
@@ -1492,8 +1624,10 @@ function handleItemOnCat(event) {
   state.hungerAt = Date.now() + CAT_FEED_MS;
   state.hungerStage = 0;
   setCatState(player, state);
-  const name = ItemDefinitionClass?.forId?.(itemId)?.getName?.() ?? "fish";
-  player.sendMessage(`Your kitten eats the ${name.toLowerCase()}.`);
+  // Captures 3213/3216/3219: the reach and item removal at once, the gobble and purr a tick later.
+  CatInteract.playItemResponse(player, npc, [
+    { at: 1, run: () => { player.sendMessage(CAT_GOBBLE); kittenPurr(player, npc, CAT_PURR); } },
+  ]);
 }
 
 /** Feeding Gull raw or cooked fish counts toward the 50 needed for Gulliver (Wiki). */
@@ -1752,6 +1886,14 @@ function drop(player, itemId, reward, { silent = false } = {}) {
       stalePetId: existingPet.getId?.() ?? null,
     });
     player.setAttribute?.(CURRENT_PET_ATTRIBUTE, null);
+  }
+
+  // "pets:can-drop": another follower (a quest's companion) can refuse the pet its place, with `message`.
+  const request = { player, itemId, reward, message: null };
+  if (!reward) pluginApi?.emitCustomEvent?.("pets:can-drop", request);
+  if (request.message) {
+    player.sendMessage(request.message);
+    return true;
   }
 
   if (!player.getAttribute(CURRENT_PET_ATTRIBUTE)) {
@@ -2121,34 +2263,7 @@ function restoreFollowerOnLogin(player) {
     }
     break;
   }
-  return summonOwnedPetOnBotLogin(player);
-}
-
-function summonOwnedPetOnBotLogin(player) {
-  if (!player?.isPlayerBot?.() || !player.isPlayerBot()) {
-    return false;
-  }
-  if (player.getAttribute?.(CURRENT_PET_ATTRIBUTE)) {
-    return false;
-  }
-
-  const ownedPet = findOwnedPetItemSource(player);
-  if (!ownedPet) {
-    return false;
-  }
-
-  // Use reward summon path to avoid interaction-side effects while auto-restoring bots.
-  const summoned = drop(player, ownedPet.itemId, true, { silent: true });
-  if (!summoned) {
-    return false;
-  }
-
-  if (ownedPet.source === "inventory") {
-    player.getInventory().deleteNumber(ownedPet.itemId, 1);
-  } else {
-    player.getBank(ownedPet.bankTab).deleteNumber(ownedPet.itemId, 1);
-  }
-  return true;
+  return false;
 }
 
 /** rune id -> rift guardian colour, chinchompa npc id -> baby chinchompa colour; filled at register. */
@@ -2358,6 +2473,9 @@ module.exports = {
     api.onCustomEvent("pets:skilling-roll", rollSkillingPet);
     api.onCustomEvent("npc-dialogue:action", reclaimPets);
     api.onCustomEvent("pets:current", answerCurrentPet);
+    api.onCustomEvent("pets:rat-pits-cat", answerRatPitsCat);
+    api.onCustomEvent("pets:rat-pits-advance-growth", advanceRatPitsGrowth);
+    api.onCustomEvent("pets:rat-pits-cat-died", killRatPitsCat);
     api.onCustomEvent("pets:owns", answerOwnsPet);
     api.onCustomEvent("pets:definitions", answerPetDefinitions);
     api.onCustomEvent("pets:eligible", answerPetEligibility);

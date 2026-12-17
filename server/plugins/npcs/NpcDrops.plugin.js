@@ -47,8 +47,6 @@ const LOOT_TRACKER_SCRIPT = 7192;
  * dueling below (8) trade but are not on the Exchange, and burnt meat drops at despawn=200 too (224/01463.txt tick 2092).
  */
 const TRADEABLE_DROP_DESPAWN_TICKS = 200;
-/** Each kill's loot key (script 7192), counting up as live's do. */
-let lootKey = 1;
 const RING_OF_WEALTH_TABLES = new Set(["rareDrop", "gem", "megaRare"]);
 /** Brimstone key, Larran's key. */
 const SLAYER_KEYS = new Set([23083, 23490]);
@@ -70,6 +68,8 @@ const LOOTING_BAG_EXCLUDED = new Set(["Aviansie", "Abyssal demon", "Black chinch
  * answers `npc-drops:quest-item` for it by item id and hands the token out itself).
  */
 const QUEST_REQUIREMENT_BY_ITEM = new Map([
+  // Gorak claws: Fairytale II owns its guaranteed quest-specific death drop.
+  [9016, { key: "fairytale_ii_cure_a_queen", mode: "RequiresDuring" }],
   [7478, { key: "quest_recipefordisasterfreeingsiramikvarze", mode: "RequiresDuring" }],
   // Frozen key pieces: "only dropped during The Frozen Door miniquest" (its plugin answers the verdict).
   ...[26358, 26360, 26362, 26364].map((id) => [id, { key: "the_frozen_door", mode: "RequiresDuring" }]),
@@ -432,20 +432,36 @@ function correctMadAngel(table) {
 }
 
 const SKOTIZO_TOTEMS = new Set([19679, 19681, 19683, 19685]);
+/** Skotizo's main roll, ten times the Wiki's 100 so that his gem sub-table's rows stay whole numbers. */
+const SKOTIZO_MAIN_ROLL = 1000;
 
 /**
  * Skotizo (Wiki, Drops): one guaranteed roll of the ancient shard table (75/15/5/4/1 in 100) on
  * top of a main table out of 100 - the export folded the shards into the main roll out of 199.
+ * The main table's own 1/100 calls his gem sub-table: 9/10 ten noted uncut dragonstones, 1/10 an
+ * uncut onyx (Mod Ash, 3 January 2021, quoted on the Wiki page). The export rolls the two gems
+ * beside the main roll, so a kill could drop a gem with a main item and 1 main roll in 100 dropped
+ * nothing. Out of 1,000 the gems go back into the main roll: each 7/100 row 70, the shield left
+ * half 10, the dragonstones 9 and the onyx 1.
  * His totem table (4/128: a whole totem or the piece the player lacks) is the Skotizo plugin's,
  * so the four flat totem tertiaries go.
  */
 function correctSkotizo(table) {
-  if (!table) return;
+  // Already corrected: scaling the weights again would make each row ten times likelier.
+  if (!table || table.main_max_roll === SKOTIZO_MAIN_ROLL) return;
+  const scale = SKOTIZO_MAIN_ROLL / 100;
   for (const entry of table.entries || []) {
-    if (entry.section === "Ancient shards") Object.assign(entry, { separate_roll: true, roll_group: "skotizo_shards", out_of: 100 });
-    else if (Number.isInteger(entry.out_of) && entry.out_of === table.main_max_roll) entry.out_of = 100;
+    if (entry.section === "Ancient shards") {
+      Object.assign(entry, { separate_roll: true, roll_group: "skotizo_shards", out_of: 100 });
+    } else if (entry.section === "Gemstones") {
+      // The export's 9/1000 and 1/1000 are the sub-table's effective rates: rows of the main roll.
+      delete entry.separate_roll;
+      entry.out_of = SKOTIZO_MAIN_ROLL;
+    } else if (Number.isInteger(entry.out_of) && entry.out_of === table.main_max_roll) {
+      Object.assign(entry, { weight: entry.weight * scale, out_of: SKOTIZO_MAIN_ROLL });
+    }
   }
-  table.main_max_roll = 100;
+  table.main_max_roll = SKOTIZO_MAIN_ROLL;
   table.tertiary = (table.tertiary || []).filter((entry) => !SKOTIZO_TOTEMS.has(entry.item_id));
 }
 
@@ -928,6 +944,9 @@ function resolveEntry(entry, player, context = null) {
     for (let roll = RollCounts.pick(entry.roll_count_weights, randomInt); roll > 0; roll--) {
       drops.push(...rollSharedTable(entry.shared_table, player, 0, { combatLevel: context?.combatLevel ?? null, sourceEntity: context?.sourceEntity ?? null }));
     }
+    pluginApi?.emitCustomEvent("npc-drops:shared-rolled", {
+      player, npc: context?.sourceEntity ?? null, table: entry.shared_table, drops,
+    });
     return drops;
   }
   if (!Number.isInteger(entry.item_id)) {
@@ -1277,8 +1296,11 @@ function dropFor(player, npc, npcId, location, damagers = []) {
   // and `public` gives it to everyone at once (the Chambers of Xeric).
   const where = { player, npc, npcId, location, public: false };
   pluginApi.emitCustomEvent("npc-drops:location", where);
-  placeDrops(player, drops, where.location, where.public === true ? { public: true } : {});
+  const items = placeDrops(player, drops, where.location, where.public === true ? { public: true } : {});
   reportLoot(player, npcId, drops);
+  // After every `npc-drops:generated` listener ran and the loot lies on the ground: `items` are the placed piles,
+  // for a plugin that takes them through the ground pickup path (the League minion's auto-loot).
+  pluginApi.emitCustomEvent("npc-drops:placed", { player, npc, npcId, drops, items });
   return drops.length;
 }
 
@@ -1298,7 +1320,12 @@ function validDrop(drop) {
 function reportLoot(player, npcId, drops) {
   const sender = player.getPacketSender?.();
   if (!sender) return;
-  const key = lootKey++;
+  // The player's one loot tracker count, shared with pickpockets, stalls, laps and Forestry as live's is
+  // (241/1001683.txt: 7192 key 8531, then 7197 key 8536, then 7192 key 8594).
+  const request = { player, key: undefined };
+  pluginApi?.emitCustomEvent("loot-tracker:next-key", request);
+  if (!Number.isInteger(request.key)) return;
+  const key = request.key;
   for (const drop of drops) {
     if (!validDrop(drop)) continue;
     sender.sendClientScript(LOOT_TRACKER_SCRIPT, npcId, key, droppedItemId(drop), drop.amount);
@@ -1315,9 +1342,10 @@ function droppedItemId(drop) {
  * Puts rolled drops on the ground for `player` (noted where the table says), or currency in the
  * pack when a worn ring of wealth has Coin collection on. A drop may carry its own `ground`
  * ({ goesGlobal, despawnDelay }, as ItemOnGroundManager.registerLocation takes them) for a stack
- * that lies longer or stays the killer's; every other drop keeps the placement's options.
+ * that lies longer or stays the killer's; every other drop keeps the placement's options. Returns the placed piles.
  */
 function placeDrops(player, drops, location, placement = {}) {
+  const placed = [];
   for (const drop of drops) {
     if (!validDrop(drop)) {
       continue;
@@ -1339,13 +1367,16 @@ function placeDrops(player, drops, location, placement = {}) {
       ? item.getDefinition().isStackable()
       : false;
     if (stackable) {
-      itemOnGroundManager.registerLocation(player, item, location, undefined, lifetime);
+      // A stackable drop merges into the player's own stack on that tile: only a pile the kill made is reported.
+      const pile = itemOnGroundManager.registerLocation(player, item, location, undefined, lifetime);
+      if (pile?.getItem?.() === item) placed.push(pile);
     } else {
       for (let i = 0; i < amount; i++) {
-        itemOnGroundManager.registerLocation(player, new Item(itemId, 1), location, undefined, lifetime);
+        placed.push(itemOnGroundManager.registerLocation(player, new Item(itemId, 1), location, undefined, lifetime));
       }
     }
   }
+  return placed;
 }
 
 /**
@@ -1426,7 +1457,7 @@ module.exports = {
     api.onCustomEvent("npc-drops:roll-table", (request) => {
       ensureDrops();
       const npcId = Number.isInteger(request.npcId) ? request.npcId : request.npc?.getId?.() ?? null;
-      let table = request.table ?? tableForNpc(npcId, request.player, request.npc);
+      let table = request.table ?? (request.tableId ? tablesByNpc.get(npcId)?.find(candidate => candidate.table_id === request.tableId) : tableForNpc(npcId, request.player, request.npc));
       if (table && typeof request.entryFilter === "function") {
         table = {
           ...table,

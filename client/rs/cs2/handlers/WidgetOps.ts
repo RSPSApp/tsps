@@ -3048,6 +3048,7 @@ export function registerWidgetOps(handlers: HandlerMap): void {
                 // Check if any key bindings remain
                 w.hasKeyBindings = w.opKeys.some((k) => k !== null && k !== undefined);
             }
+            ctx.widgetManager.updateShortcutWidget(w);
         }
     });
 
@@ -3072,6 +3073,7 @@ export function registerWidgetOps(handlers: HandlerMap): void {
                 w.opKeys[opIndex] = null;
                 w.hasKeyBindings = w.opKeys.some((k) => k !== null && k !== undefined);
             }
+            ctx.widgetManager.updateShortcutWidget(w);
         }
     });
 
@@ -3095,6 +3097,7 @@ export function registerWidgetOps(handlers: HandlerMap): void {
                 w.opKeys[opIndex] = null;
                 w.hasKeyBindings = w.opKeys.some((k) => k !== null && k !== undefined);
             }
+            ctx.widgetManager.updateShortcutWidget(w);
         }
     });
 
@@ -3119,6 +3122,7 @@ export function registerWidgetOps(handlers: HandlerMap): void {
                 w.opKeys[opIndex] = null;
                 w.hasKeyBindings = w.opKeys.some((k) => k !== null && k !== undefined);
             }
+            ctx.widgetManager.updateShortcutWidget(w);
         }
     });
 

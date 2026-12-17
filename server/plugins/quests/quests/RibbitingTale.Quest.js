@@ -35,7 +35,7 @@
 module.exports = function registerRibbitingTaleQuest(api) {
   const {
     Animation, Boundary, CountdownTask, DialogueChainBuilder, ActionDialogue,
-    GameObject, Graphic, Location, ObjectManager, PrivateArea,
+    ChatType, GameObject, Graphic, Location, ObjectManager, PrivateArea,
     StatementDialogue, TaskManager,
     Equipment,
     ItemIdentifiers,
@@ -134,10 +134,22 @@ module.exports = function registerRibbitingTaleQuest(api) {
   const CHEST_OBJECT_ID = ObjectIdentifiers.CHEST_246; // 50895
   const LOGS_OBJECT_ID = ObjectIdentifiers.LOGS; // 5581
 
-  const CUTHBERT_SPAWN_TILE = { x: 1688, y: 2977, z: 0 };
+  // Captures 1102, 1695, 105696 and 106075 all spawn him here, then he walks to the player.
+  const CUTHBERT_SPAWN_TILE = { x: 1689, y: 2979, z: 0 };
+  const CUTHBERT_SHOUT = "You! Prepare to face the Lord of Dread!";
+  const CUTHBERT_NAME = "Cuthbert, Lord of Dread";
+  const LILY_PAD_APPROACH_RANGE = 2;
+  const CHOP_MESSAGE = "You swing your axe at the tree.";
+  // Live's two lines (recordings 1467 tick 31, 1509 ticks 52-56).
+  const NO_AXE = "You need an axe to chop down this tree.<br>You do not have an axe which you have the woodcutting level to use.";
+  const CUTHBERT_MUSIC_TRACK = 29; // "Attack 6": unlocked and played when he appears.
   const LOCUS_LOGS_TILE = { x: 1683, y: 2975, z: 0 };
 
   const PATCH_UNLOCKED_ATTRIBUTE = "ribbiting-tale:patch-unlocked";
+  const MARCELLUS_GREETED_ATTRIBUTE = "ribbiting-tale:marcellus-greeted";
+  const MARCELLUS_PAGE = "Marcellus";
+  const MARCELLUS_ONCE_VARIANT = "standard-dialogue-once-after-completing-the-ribbiting-tale-of-a-lily-pad-labour-dispute";
+  const MARCELLUS_ONCE_CONTINUES_STEP = "Gp6bkr"; // "Continues as below": into his farmer's menu
   const HARDWOOD_PATCH_ID = 50692;
   const LEGACY_CHEST_ATTRIBUTE = "quest.ribbiting-tale.chest-unlocked";
   const STAGE_VERSION_ATTRIBUTE = "ribbiting-tale:stage-version";
@@ -300,9 +312,6 @@ module.exports = function registerRibbitingTaleQuest(api) {
     return Boolean(weapon && AXE_ITEM_IDS.includes(weapon.getId?.()));
   }
 
-  function hasAxe(player) {
-    return AXE_ITEM_IDS.some((id) => held(player, id)) || wearingAxe(player);
-  }
 
 
   function meetsRequirements(player) {
@@ -324,7 +333,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
   // Cuthbert, Lord of Dread
   // ==========================================================================
 
-  function spawnCuthbert(player) {
+  function spawnCuthbert(player, announce = true) {
     if (cuthbertByPlayer.has(player)) return;
     const npc = api.spawnNpc({
       id: CUTHBERT_COMBAT_NPC_ID,
@@ -337,15 +346,42 @@ module.exports = function registerRibbitingTaleQuest(api) {
     });
     if (npc) {
       cuthbertByPlayer.set(player, npc);
-      npc.forceChat("You! Prepare to face the Lord of Dread!");
+      npc.forceChat(CUTHBERT_SHOUT);
+      const sender = player.getPacketSender();
+      // Recorded on the planting tick: the hint arrow, the chatbox line and the battle music.
+      sender.sendEntityHint(npc);
+      if (announce) {
+        sender.sendTypedMessage(ChatType.NPC_SAY, `${CUTHBERT_NAME}|${CUTHBERT_SHOUT}`);
+        api.emitCustomEvent("music:unlock-track", { player, trackId: CUTHBERT_MUSIC_TRACK });
+        sender.sendSong(CUTHBERT_MUSIC_TRACK);
+      }
       npc.getCombat().attack(player);
     }
+  }
+
+  /**
+   * Continue on the plushy box spawns Cuthbert (its `after`). A box closed any other way (a walk
+   * click, Escape, a dialogue that replaces it) drops that callback, so until he is out, check each
+   * tick and bring him in once the box is gone; stage 26 is saved already and nothing else would.
+   */
+  function watchPlantedBox(player) {
+    later(player, 1, () => {
+      if (quest.getStage(player) !== STAGE_PLANTED || cuthbertByPlayer.has(player)) return;
+      if (player.getDialogueManager().getCurrent?.()) {
+        watchPlantedBox(player);
+        return;
+      }
+      spawnCuthbert(player);
+    });
   }
 
   function removeCuthbert(player) {
     const npc = cuthbertByPlayer.get(player);
     cuthbertByPlayer.delete(player);
-    if (npc) api.removeNpc(npc);
+    if (npc) {
+      api.removeNpc(npc);
+      player.getPacketSender().clearHintArrow?.();
+    }
   }
 
   /** Respawning on login covers a logout (or death) mid-fight while the fight is pending. */
@@ -356,7 +392,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
       return;
     }
     removeCuthbert(player);
-    spawnCuthbert(player);
+    spawnCuthbert(player, false); // a relog mid-fight only brings him back, with his arrow
   }
 
   function handleNpcDeath(event) {
@@ -403,11 +439,12 @@ module.exports = function registerRibbitingTaleQuest(api) {
     }
     if (stage <= STAGE_STARTED) return "crazy-frogs-talking-to-marcellus-talking-to-marcellus-again";
     if (stage <= STAGE_FROGS) return "crazy-frogs-talking-to-marcellus-after-talking-to-gary-and-sue";
-    if (stage <= STAGE_HOP_OFF) {
+    // 16 is Sue's terms still unheard; the terms reach Marcellus at 18 (capture 106075 tick 998).
+    if (stage <= STAGE_TERMS) {
       return "crazy-frogs-talking-to-marcellus-after-talking-to-gary-and-sue-talking-to-marcellus-again";
     }
-    if (stage <= STAGE_TERMS) return "peace-talks-talking-to-marcellus-after-talking-to-gary-and-sue";
-    if (stage <= STAGE_STEAL) {
+    if (stage <= STAGE_PROOF) return "peace-talks-talking-to-marcellus-after-talking-to-gary-and-sue";
+    if (stage <= STAGE_CHEST) {
       return "peace-talks-talking-to-marcellus-after-talking-to-gary-and-sue-talking-to-marcellus-again";
     }
     if (stage < STAGE_CUTHBERT_DEAD) {
@@ -499,7 +536,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
     }
   }
 
-  function handleMessage(player, stepId) {
+  function handleMessage(player, stepId, event) {
     switch (stepId) {
       case "vEJVh9": // searched the bed and found a love letter
         if (!held(player, LOVE_LETTER_ITEM_ID)) {
@@ -511,6 +548,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
         if (!held(player, PLUSHY_ITEM_ID)) {
           player.getInventory().adds(PLUSHY_ITEM_ID, 1);
         }
+        event.box = { items: [PLUSHY_ITEM_ID] }; // captures 1695, 105696, 106075: a plushy item box
         return;
       case "dYtaJi": // sabotaged the lily pad
         return;
@@ -519,7 +557,11 @@ module.exports = function registerRibbitingTaleQuest(api) {
           player.getInventory().deleteNumber(PLUSHY_ITEM_ID, 1);
         }
         advance(player, STAGE_PLANTED);
-        spawnCuthbert(player);
+        event.box = { items: [PLUSHY_ITEM_ID] };
+        // Captures 1102, 1695, 105696 and 106075: the stage lands with the box, and Cuthbert
+        // (shout, hint arrow, battle music) appears the tick the player continues past it.
+        event.after = () => spawnCuthbert(player);
+        watchPlantedBox(player);
         return;
       default:
         return;
@@ -530,13 +572,20 @@ module.exports = function registerRibbitingTaleQuest(api) {
     const { player, npcId, stepId, kind } = event;
     if (!player || !stepId || !OWNED_NPC_IDS.has(npcId)) return;
     if (kind === "message") {
-      handleMessage(player, stepId);
+      handleMessage(player, stepId, event);
       return;
     }
     switch (stepId) {
       case "En6MC0":
         event.handled = true;
         return;
+      case MARCELLUS_ONCE_CONTINUES_STEP: { // the greeting runs on into the farmer's menu
+        event.handled = true;
+        const npc = event.npc ?? player.getInteractingEntity?.();
+        if (npc) api.emitNpcInteraction({ player, npc, npcId: npc.getId(), npcIndex: npc.getIndex(), clickType: 1,
+          location: npc.getLocation(), handled: false });
+        return;
+      }
       case "l-aVfO":
       case "cmWjC-":
         event.handled = true;
@@ -592,7 +641,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
       return;
     }
     if (MARCELLUS_NPC_IDS.has(npcId) || npcId === CUTSCENE_MARCELLUS_NPC_ID) {
-      if (stage === 0 && text.startsWith("Okay then... Well provided")) {
+      if (stage === 0 && /^Okay then\.\.\. Well,? provided/.test(text)) {
         event.before = () => {
           if (!acceptedStarts.has(player) || !meetsRequirements(player)) return;
           acceptedStarts.delete(player);
@@ -611,6 +660,35 @@ module.exports = function registerRibbitingTaleQuest(api) {
     if (YELLOW_FROG_NPC_IDS.has(npcId)) {
       if (stage === STAGE_ELECTION && text === "Hmm...") event.before = () => advance(player, STAGE_TREE);
     }
+  }
+
+  /**
+   * Gary and Sue are the unnamed "Frog" (12938, 12946; parents 13402, 13404) until they introduce
+   * themselves. The id index has no entry for that form, so Talk-to would fall to the name
+   * fallback and play Kiss the Frog's "Hurrah for the frog prince!". Capture 106075 tick 433 has
+   * Sue's "Oh, hello there." from it.
+   */
+  function handleUnnamedFrog(event) {
+    const { player, npc, definition } = event;
+    if (definition?.getName?.() !== "Frog" || quest.getStage(player) <= 0) return false;
+    event.handled = true;
+    const variant = blueFrogVariant(player);
+    startTranscript(api, player, definition.getId?.() ?? npc.getId(), PAGE, variant, null, npc);
+    return true;
+  }
+
+  /**
+   * Marcellus is also the hardwood patch's farmer, and the farming plugin answers his Talk-to with
+   * the farmer's menu. The first talk after the quest is the Wiki's one-off greeting
+   * ("Hello again. You helped forge my alliance ...") that then continues into that menu.
+   */
+  function handleMarcellusTalk(event) {
+    const { player, npc, definition } = event;
+    if (!quest.isComplete(player) || player.getAttribute(MARCELLUS_GREETED_ATTRIBUTE) === true) return false;
+    player.setAttribute(MARCELLUS_GREETED_ATTRIBUTE, true);
+    event.handled = true;
+    startTranscript(api, player, definition?.getId?.() ?? npc.getId(), MARCELLUS_PAGE, MARCELLUS_ONCE_VARIANT, null, npc);
+    return true;
   }
 
   function handleStartHook({ player, npcId, hook }) {
@@ -661,18 +739,31 @@ module.exports = function registerRibbitingTaleQuest(api) {
     });
   }
 
+  /**
+   * The pad sits off the shore with water on the tiles beside it, so nothing is adjacent to
+   * reach. Captures 1102, 105696 and 106075 click it from two tiles away on (1694, 2983).
+   */
+  function approachLilyPad(event) {
+    if (event.objectId !== LILY_PAD_MULTILOC_ID && event.objectId !== ObjectIdentifiers.LILY_PAD_2) return;
+    event.approachRange = LILY_PAD_APPROACH_RANGE;
+  }
+
   function handleOrangeTree(event) {
     const { player } = event;
     if (quest.getStage(player) !== STAGE_TREE) return;
     event.handled = true;
-    if (!hasAxe(player)) {
-      player.sendMessage("You need an axe to chop this tree.");
+    // The woodcutting plugin names the best axe the player can use (level, worn or carried).
+    const request = { player, axe: null };
+    api.emitCustomEvent("woodcutting:axe", request);
+    if (!request.axe) { // none held or worn, or only ones above the player's level
+      player.sendMessage(NO_AXE);
       return;
     }
     if (actions.has(player)) return;
     actions.add(player);
     controls(player, true);
-    player.performAnimation(new Animation(879));
+    player.performAnimation(new Animation(request.axe.animationId));
+    player.sendMessage(CHOP_MESSAGE); // the recorded spam-filtered line on the swing
     later(player, 4, () => {
       actions.delete(player);
       player.performAnimation(new Animation(-1));
@@ -936,6 +1027,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
   api.persistAttribute(LEGACY_CHEST_ATTRIBUTE, false); // Read once when migrating existing saves.
   api.persistAttribute(PATCH_UNLOCKED_ATTRIBUTE, false);
   api.persistAttribute(STAGE_VERSION_ATTRIBUTE, 0);
+  api.persistAttribute(MARCELLUS_GREETED_ATTRIBUTE, false);
 
   quest = registerQuest(api, {
     combatNpcIds: () => [CUTHBERT_COMBAT_NPC_ID],
@@ -960,12 +1052,15 @@ module.exports = function registerRibbitingTaleQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onItemAction(handleItemAction);
+  api.onObjectRoute(approachLilyPad);
   api.onObjectClick([LILY_PAD_MULTILOC_ID, ObjectIdentifiers.LILY_PAD_2], 1, handleLilyPad);
   api.onObjectClick([ORANGE_TREE_MULTILOC_ID, ObjectIdentifiers.ORANGE_TREE_16], 1, handleOrangeTree);
   api.onObjectClick([BED_MULTILOC_ID, ObjectIdentifiers.BED_219], 1, handleBed);
   api.onObjectClick([DUNG_MULTILOC_ID, ObjectIdentifiers.CAPYBARA_DUNG_2], 1, handleDung);
   api.onObjectClick(CHEST_OBJECT_ID, 1, handleChest);
   api.onObjectClick(LOGS_OBJECT_ID, 1, handleLogs);
+  api.onNpcClick([...MARCELLUS_NPC_IDS, CUTSCENE_MARCELLUS_NPC_ID], 1, handleMarcellusTalk);
+  api.onNpcClick([NpcIdentifiers.FROG_12, NpcIdentifiers.FROG_16, 13402, 13404], 1, handleUnnamedFrog);
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);

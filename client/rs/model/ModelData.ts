@@ -7,6 +7,7 @@ import { FaceNormal } from "./FaceNormal";
 import { Model } from "./Model";
 import { LegacyModelLoader, LegacyModelMetadata } from "./ModelLoader";
 import { computeTextureCoords } from "./TextureMapper";
+import { Int32IndexMap } from "../../common/utils/Int32IndexMap";
 import { VertexNormal } from "./VertexNormal";
 
 export class ModelData extends Entity {
@@ -14,9 +15,9 @@ export class ModelData extends Entity {
 
     private static mergedNormalsModel0Cache: Int32Array = new Int32Array(10000);
     private static mergedNormalsModel1Cache: Int32Array = new Int32Array(10000);
-    private static readonly MERGE_NORMAL_Y_TOLERANCE = 2;
 
     version: number;
+    hdUvOrientation = 0;
 
     verticesCount: number;
     usedVertexCount: number;
@@ -91,9 +92,14 @@ export class ModelData extends Entity {
     minZ!: number;
     maxZ!: number;
 
-    static merge(models: ModelData[], count: number): ModelData {
+    /**
+     * Merges `models`, keeping their face order. Vertices at the same position are shared, and the
+     * first model to add one decides its animation label. `vertexOrder` (default: `models`) lists
+     * the same models in the order they claim vertices.
+     */
+    static merge(models: ModelData[], count: number, vertexOrder?: ModelData[]): ModelData {
         const model = new ModelData();
-        model.merge(models, count);
+        model.merge(models, count, vertexOrder);
         return model;
     }
 
@@ -165,32 +171,29 @@ export class ModelData extends Entity {
             model0.minX - offsetX > model1.maxX ||
             model0.maxZ - offsetZ < model1.minZ ||
             model0.minZ - offsetZ > model1.maxZ ||
-            model0.minY - offsetY > model1.minHeight + ModelData.MERGE_NORMAL_Y_TOLERANCE
+            model0.minY - offsetY > model1.minHeight
         ) {
             return;
         }
 
         // Spatial hash of model1's vertices (O(n+m) instead of O(n*m)), built when the first
-        // vertex of model0 gets that far.
-        let vertexMap: Map<number, number[]> | undefined;
-        const buildVertexMap = (): Map<number, number[]> => {
-            const map = new Map<number, number[]>();
-            for (let v1 = 0; v1 < model1.usedVertexCount; v1++) {
+        // vertex of model0 gets that far. Buckets are chains in typed arrays under an int32 hash
+        // of X/Z, in ascending vertex order: a Map keyed on x * 2^31 + z boxed every key and made
+        // an array per bucket, a large share of the garbage a map square's build made.
+        let heads: Int32IndexMap | undefined;
+        let next: Int32Array | undefined;
+        const bucket = (x: number, z: number) => Math.imul(x, 0x01000193) ^ z;
+        const buildVertexMap = (): void => {
+            heads = new Int32IndexMap(model1.usedVertexCount);
+            next = new Int32Array(model1.usedVertexCount);
+            for (let v1 = model1.usedVertexCount - 1; v1 >= 0; v1--) {
                 if (model1.normals![v1].magnitude === 0) {
                     continue;
                 }
-                // Cache-authored wall models can differ vertically by one or two units while
-                // still sharing the same geometric boundary. Hash X/Z exactly, then apply
-                // a narrow Y tolerance when comparing candidates.
-                const key = model1.verticesX[v1] * 0x80000000 + model1.verticesZ[v1];
-                let indices = map.get(key);
-                if (!indices) {
-                    indices = [];
-                    map.set(key, indices);
-                }
-                indices.push(v1);
+                const key = bucket(model1.verticesX[v1], model1.verticesZ[v1]);
+                next[v1] = heads.get(key) ?? -1;
+                heads.set(key, v1);
             }
-            return map;
         };
 
         for (let v0 = 0; v0 < model0.usedVertexCount; v0++) {
@@ -199,7 +202,7 @@ export class ModelData extends Entity {
                 continue;
             }
             const y = verticesY0[v0] - offsetY;
-            if (y > model1.minHeight + ModelData.MERGE_NORMAL_Y_TOLERANCE) {
+            if (y > model1.minHeight) {
                 continue;
             }
             const x = model0.verticesX[v0] - offsetX;
@@ -211,16 +214,10 @@ export class ModelData extends Entity {
                 continue;
             }
 
-            // OPTIMIZATION: Hash lookup instead of nested loop. Y is checked separately
-            // so tiny cache-authored vertical offsets do not break seam merging.
-            vertexMap ??= buildVertexMap();
-            const matchingIndices = vertexMap.get(x * 0x80000000 + z);
-            if (!matchingIndices) {
-                continue;
-            }
-
-            for (const v1 of matchingIndices) {
-                if (Math.abs(y - verticesY1[v1]) > ModelData.MERGE_NORMAL_Y_TOLERANCE) {
+            if (!heads) buildVertexMap();
+            // All three must match exactly, as the native client compares them.
+            for (let v1 = heads!.get(bucket(x, z)) ?? -1; v1 >= 0; v1 = next![v1]) {
+                if (y !== verticesY1[v1] || x !== model1.verticesX[v1] || z !== model1.verticesZ[v1]) {
                     continue;
                 }
 
@@ -321,7 +318,7 @@ export class ModelData extends Entity {
         ModelData.mergeNormals(this, entity, offsetX, offsetY, offsetZ, hideOccluded);
     }
 
-    merge(models: ModelData[], count: number): void {
+    merge(models: ModelData[], count: number, vertexOrder?: ModelData[]): void {
         this.version = 12;
         this.verticesCount = 0;
         this.faceCount = 0;
@@ -419,6 +416,8 @@ export class ModelData extends Entity {
         this.faceCount = 0;
         this.textureFaceCount = 0;
 
+        for (const model of vertexOrder ?? []) this.claimVertices(model);
+
         for (let i = 0; i < count; i++) {
             const model = models[i];
             if (!model) {
@@ -512,6 +511,27 @@ export class ModelData extends Entity {
         }
         // TODO: this is different in rs2
         this.usedVertexCount = this.verticesCount;
+    }
+
+    /** Adds the vertices `model`'s faces use, ahead of the faces themselves. */
+    private claimVertices(model: ModelData): void {
+        const claimed = new Uint8Array(model.verticesCount);
+        const claim = (index: number) => {
+            if (claimed[index]) return;
+            claimed[index] = 1;
+            this.copyVertex(model, index);
+        };
+        for (let f = 0; f < model.faceCount; f++) {
+            claim(model.indices1[f]);
+            claim(model.indices2[f]);
+            claim(model.indices3[f]);
+        }
+        for (let f = 0; f < model.textureFaceCount; f++) {
+            if (model.textureRenderTypes[f] !== 0) continue;
+            claim(model.textureMappingP[f]);
+            claim(model.textureMappingM[f]);
+            claim(model.textureMappingN[f]);
+        }
     }
 
     copyVertex(model: ModelData, index: number): number {
@@ -2177,6 +2197,7 @@ export class ModelData extends Entity {
     ): void {
         this.verticesCount = model.verticesCount;
         this.usedVertexCount = model.usedVertexCount;
+        this.hdUvOrientation = model.hdUvOrientation;
         this.faceCount = model.faceCount;
         this.textureFaceCount = model.textureFaceCount;
 
@@ -2274,6 +2295,7 @@ export class ModelData extends Entity {
 
         model.verticesCount = this.verticesCount;
         model.usedVertexCount = this.usedVertexCount;
+        model.hdUvOrientation = this.hdUvOrientation;
         model.faceCount = this.faceCount;
         model.textureFaceCount = this.textureFaceCount;
         model.verticesX = this.verticesX;
@@ -2366,6 +2388,7 @@ export class ModelData extends Entity {
         const model = new ModelData();
         model.verticesCount = this.verticesCount;
         model.usedVertexCount = this.usedVertexCount;
+        model.hdUvOrientation = this.hdUvOrientation;
         model.faceCount = this.faceCount;
         model.textureFaceCount = this.textureFaceCount;
         model.verticesX = this.verticesX;
@@ -2989,8 +3012,7 @@ export class ModelData extends Entity {
                     }
                     let var14 =
                         (ambient +
-                            (lightY * normal.y + lightZ * normal.z + lightX * normal.x) /
-                                (lightIntensity * normal.magnitude)) <<
+                            (((lightY * normal.y + lightZ * normal.z + lightX * normal.x) / (lightIntensity * normal.magnitude)) | 0)) <<
                         17;
                     model.faceColors1[i] = var14 | ModelData.adjustLightness(color, var14 >> 17);
 
@@ -3001,8 +3023,7 @@ export class ModelData extends Entity {
                     }
                     var14 =
                         (ambient +
-                            (lightY * normal.y + lightZ * normal.z + lightX * normal.x) /
-                                (lightIntensity * normal.magnitude)) <<
+                            (((lightY * normal.y + lightZ * normal.z + lightX * normal.x) / (lightIntensity * normal.magnitude)) | 0)) <<
                         17;
                     model.faceColors2[i] = var14 | ModelData.adjustLightness(color, var14 >> 17);
 
@@ -3013,16 +3034,14 @@ export class ModelData extends Entity {
                     }
                     var14 =
                         (ambient +
-                            (lightY * normal.y + lightZ * normal.z + lightX * normal.x) /
-                                (lightIntensity * normal.magnitude)) <<
+                            (((lightY * normal.y + lightZ * normal.z + lightX * normal.x) / (lightIntensity * normal.magnitude)) | 0)) <<
                         17;
                     model.faceColors3[i] = var14 | ModelData.adjustLightness(color, var14 >> 17);
                 } else if (type === 1 && this.faceNormals) {
                     const normal = this.faceNormals[i];
                     const var14 =
                         (ambient +
-                            (lightY * normal.y + lightZ * normal.z + lightX * normal.x) /
-                                ((lightIntensity >> 1) + lightIntensity)) <<
+                            (((lightY * normal.y + lightZ * normal.z + lightX * normal.x) / ((lightIntensity >> 1) + lightIntensity)) | 0)) <<
                         17;
                     model.faceColors1[i] =
                         var14 | ModelData.adjustLightness(this.faceColors[i] & 0xffff, var14 >> 17);
@@ -3043,8 +3062,7 @@ export class ModelData extends Entity {
 
                 let var14 =
                     ambient +
-                    (lightY * normal.y + lightZ * normal.z + lightX * normal.x) /
-                        (lightIntensity * normal.magnitude);
+                    (((lightY * normal.y + lightZ * normal.z + lightX * normal.x) / (lightIntensity * normal.magnitude)) | 0);
                 model.faceColors1[i] = ModelData.clampLightness(var14);
                 if (this.mergedNormals && this.mergedNormals[this.indices2[i]]) {
                     normal = this.mergedNormals[this.indices2[i]];
@@ -3054,8 +3072,7 @@ export class ModelData extends Entity {
 
                 var14 =
                     ambient +
-                    (lightY * normal.y + lightZ * normal.z + lightX * normal.x) /
-                        (lightIntensity * normal.magnitude);
+                    (((lightY * normal.y + lightZ * normal.z + lightX * normal.x) / (lightIntensity * normal.magnitude)) | 0);
                 model.faceColors2[i] = ModelData.clampLightness(var14);
                 if (this.mergedNormals && this.mergedNormals[this.indices3[i]]) {
                     normal = this.mergedNormals[this.indices3[i]];
@@ -3065,15 +3082,13 @@ export class ModelData extends Entity {
 
                 var14 =
                     ambient +
-                    (lightY * normal.y + lightZ * normal.z + lightX * normal.x) /
-                        (lightIntensity * normal.magnitude);
+                    (((lightY * normal.y + lightZ * normal.z + lightX * normal.x) / (lightIntensity * normal.magnitude)) | 0);
                 model.faceColors3[i] = ModelData.clampLightness(var14);
             } else if (type === 1 && this.faceNormals) {
                 const normal = this.faceNormals[i];
                 const var14 =
                     ambient +
-                    (lightY * normal.y + lightZ * normal.z + lightX * normal.x) /
-                        ((lightIntensity >> 1) + lightIntensity);
+                    (((lightY * normal.y + lightZ * normal.z + lightX * normal.x) / ((lightIntensity >> 1) + lightIntensity)) | 0);
                 model.faceColors1[i] = ModelData.clampLightness(var14);
                 model.faceColors3[i] = -1;
             } else {
@@ -3084,6 +3099,7 @@ export class ModelData extends Entity {
         this.computeAnimationTables();
         model.verticesCount = this.verticesCount;
         model.usedVertexCount = this.usedVertexCount;
+        model.hdUvOrientation = this.hdUvOrientation;
         model.verticesX = this.verticesX;
         model.verticesY = this.verticesY;
         model.verticesZ = this.verticesZ;
@@ -3092,6 +3108,7 @@ export class ModelData extends Entity {
         model.indices1 = this.indices1;
         model.indices2 = this.indices2;
         model.indices3 = this.indices3;
+        model.faceRenderTypes = this.faceRenderTypes;
         model.faceRenderPriorities = this.faceRenderPriorities;
         model.faceAlphas = this.faceAlphas;
         model.priority = this.priority;

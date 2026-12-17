@@ -8,13 +8,14 @@
  *   energised!" (spam).
  * - Supply crates: each kit hands over the tools the player lacks (and two vials of water every
  *   time), named in an object box.
- * - Grubby sapling: a moonlight grub two ticks after arriving, sometimes two ("Your hunting
- *   knowledge allows you to find an extra grub."), with the collecting animation and 0.05 Hunter
- *   xp per level for each grub (Wiki). As many as there are free slots: nothing stops a player who
- *   already holds grubs or paste.
+ * - Grubby sapling: one Collect-from click keeps gathering every two ticks, sometimes two grubs
+ *   ("Your hunting knowledge allows you to find an extra grub."), with the collecting animation
+ *   and 0.05 Hunter xp per level for each grub (Wiki). It stops on movement, another Moons action,
+ *   or a full inventory. Nothing stops a player who already holds grubs or paste.
  * - Pestle and mortar on a grub: paste, sometimes from two grubs ("Your herblore knowledge allows
  *   you to crush an extra grub."). Paste on a vial of water: a moonlight potion of 2-4 doses by
- *   Herblore (38 needed), with the captured lines for the extra doses.
+ *   Herblore (38 needed), with the captured lines for the extra doses. One use keeps mixing, a
+ *   potion every 2 ticks (Wiki; recording 1104 shows one a tick but is a Friendly Forager relic's batching).
  * - Leaving Neypotzli: its foods, grubs, paste and sulphurous essence fizzle away and its
  *   potions turn back into vials of water - "The resources from Neypotzli fizzle to dust as they
  *   are severed from its magic."
@@ -25,6 +26,9 @@ const Common = require("./Common.MoonsOfPeril");
 
 const supplies = () => Common.data.supplies;
 const itemId = (name) => Common.core.ItemIdentifiers[name];
+/** Replacing an immediate task must not cook, or mix, twice in one world cycle. */
+const cookedCycles = new WeakMap();
+const potionCycles = new WeakMap();
 
 /** The quest is past its gathering (from the ritual on, Moons done included), or done. */
 function afterGathering(player) {
@@ -50,15 +54,15 @@ function xp(player, skill, amount) {
   player.getSkillManager().addExperience(skill, amount, true);
 }
 
-/** A repeating action, one step a tick, that stops when the player moves or starts another. */
-function repeat(player, step) {
+/** A repeating action that stops when the player moves or starts another. */
+function repeat(player, step, delay = 1, immediate = true) {
   const token = {};
   player.__moonsAction = token;
   const start = player.getLocation().clone();
   const { Task, TaskManager } = Common.core;
   TaskManager.submit(new (class extends Task {
     constructor() {
-      super(1, null, true);
+      super(delay, player.getIndex(), immediate);
     }
     execute() {
       if (player.__moonsAction !== token || !player.isRegistered() || !player.getLocation().equals(start) || !step()) {
@@ -69,11 +73,20 @@ function repeat(player, step) {
   })());
 }
 
+function stopRepeat(player) {
+  player.__moonsAction = null;
+}
+
+function onInteractionCleared({ player }) {
+  stopRepeat(player);
+}
+
 // ------------------------------------------------------------------ the cooking stove
 
 function cook({ player, objectId }) {
   const s = supplies();
   if (objectId !== s.stove || !afterGathering(player)) return false;
+  stopRepeat(player);
   const { cook: spec } = s;
   const { Skill } = Common.core;
   const food = () => spec.foods.find((entry) => player.getInventory().contains(itemId(entry.raw)));
@@ -88,7 +101,10 @@ function cook({ player, objectId }) {
   repeat(player, () => {
     const entry = food();
     if (!entry) return false;
+    const cycle = Common.core.World.getProcessCycle();
+    if (cookedCycles.get(player) === cycle) return true;
     cookOne(player, entry, spec);
+    cookedCycles.set(player, cycle);
     return true;
   });
   return true;
@@ -123,6 +139,7 @@ function cookOne(player, entry, spec) {
 function cuppa({ player, objectId }) {
   const s = supplies();
   if (objectId !== s.stove) return false;
+  stopRepeat(player);
   const { cuppa: spec } = s;
   Common.animate(player, spec.anim);
   Common.sound(player, spec.sound);
@@ -168,6 +185,7 @@ function takeKit(player, kit) {
 function crateKit(name) {
   return ({ player, objectId }) => {
     if (objectId !== supplies().crates || !afterGathering(player)) return false;
+    stopRepeat(player);
     takeKit(player, supplies().kits[name]);
     return true;
   };
@@ -177,6 +195,7 @@ function crateKit(name) {
 function crateChoice({ player, objectId }) {
   const s = supplies();
   if (objectId !== s.crates || !afterGathering(player)) return false;
+  stopRepeat(player);
   const { OptionDialogue, DialogueChainBuilder } = Common.core;
   const kits = ["fishing", "hunting", "herblore"];
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
@@ -198,12 +217,11 @@ function collectGrub({ player, objectId }) {
   if (objectId !== s.sapling || !afterGathering(player)) return false;
   const { grub } = s;
   const { Skill, Item } = Common.core;
-  Common.later(grub.delay, () => {
-    if (!player.isRegistered()) return;
+  repeat(player, () => {
     const inventory = player.getInventory();
     if (inventory.getFreeSlots() < 1) {
       player.sendMessage(grub.fullMessage);
-      return;
+      return false;
     }
     Common.animate(player, grub.anim);
     const hunter = level(player, Skill.HUNTER);
@@ -212,12 +230,14 @@ function collectGrub({ player, objectId }) {
     inventory.add(new Item(itemId("MOONLIGHT_GRUB"), two ? 2 : 1), true);
     xp(player, Skill.HUNTER, grub.xpPerLevel * hunter * (two ? 2 : 1));
     if (two) player.sendMessage(grub.extraMessage);
-  });
+    return true;
+  }, grub.delay, false);
   return true;
 }
 
 function crushGrub(event) {
   const { player } = event;
+  stopRepeat(player);
   const { crush } = supplies();
   const { Skill } = Common.core;
   const inventory = player.getInventory();
@@ -232,18 +252,32 @@ function crushGrub(event) {
   return true;
 }
 
+/** One use of paste on a vial, then a potion every 2 ticks until either runs out (Wiki recipe: 2 ticks). */
 function makePotion(event) {
   const { player } = event;
+  stopRepeat(player);
   const { potion } = supplies();
-  const { Skill, Item } = Common.core;
-  if (level(player, Skill.HERBLORE) < potion.level) {
+  if (level(player, Common.core.Skill.HERBLORE) < potion.level) {
     player.sendMessage(potion.lowLevel);
     return true;
   }
   const inventory = player.getInventory();
   const paste = itemId("MOONLIGHT_GRUB_PASTE");
   const vial = itemId("VIAL_OF_WATER");
-  if (!inventory.contains(paste) || !inventory.contains(vial)) return true;
+  repeat(player, () => {
+    if (!inventory.contains(paste) || !inventory.contains(vial)) return false;
+    const cycle = Common.core.World.getProcessCycle();
+    if (potionCycles.get(player) === cycle) return true;
+    mixOne(player, potion, paste, vial);
+    potionCycles.set(player, cycle);
+    return true;
+  }, 2);
+  return true;
+}
+
+function mixOne(player, potion, paste, vial) {
+  const { Skill, Item } = Common.core;
+  const inventory = player.getInventory();
   Common.animate(player, potion.anim);
   Common.sound(player, potion.sound);
   const odds = chance(level(player, Skill.HERBLORE), potion.level, potion.extra);
@@ -255,7 +289,6 @@ function makePotion(event) {
   inventory.add(new Item(itemId(doses[extra]), 1), true);
   const message = potion.doses[doses[extra]];
   if (message) player.sendMessage(message);
-  return true;
 }
 
 // ------------------------------------------------------------------ leaving Neypotzli
@@ -325,6 +358,7 @@ module.exports = function attachCamps(api) {
   api.onObjectInteraction("Grubby sapling", { "Collect-from": collectGrub });
   api.onItemOnItem("Pestle and mortar", "Moonlight grub", crushGrub);
   api.onItemOnItem("Moonlight grub paste", "Vial of water", makePotion);
+  api.onCustomEvent("player:interaction-cleared", onInteractionCleared);
   // Not an Area: the Moon arenas are Areas inside Neypotzli and an actor holds one Area at a
   // time. Leaving is checked per map square crossed (areas.md), not per tick.
   api.onPlayerMapSquareChange(onMapSquare);

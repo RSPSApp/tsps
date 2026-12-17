@@ -2,8 +2,6 @@
 
 #include "./includes/multi-draw.glsl";
 
-#define TEXTURE_ANIM_UNIT (1.0f / 128.0f)
-
 #define PI  3.141592653589793238462643383279
 #define TAU 6.283185307179586476925286766559
 // TAU / 2048.0
@@ -34,6 +32,9 @@ layout(location = 0) in uvec3 a_vertex;
 layout(location = 3) in uint a_positionFraction;
 
 out vec4 v_color;
+// (hsl, 1) * w: dividing the two in the fragment shader gives the HSL interpolated in screen
+// space, as the native rasteriser does (GLSL ES 3.00 has no noperspective).
+centroid out vec2 v_hslScreen;
 out vec2 v_texCoord;
 out vec2 v_worldUv;
 out vec3 v_worldPos;
@@ -122,11 +123,7 @@ void main() {
     Material material = getMaterial(vertex.textureId);
     vec2 textureAnimation = vec2(material.animU, material.animV);
 
-    if (u_isNewTextureAnim > 0.5) {
-        v_texCoord = vertex.texCoord + mod(mod(u_currentTime, 128.0) * textureAnimation / 64.0, 1.0);
-    } else {
-        v_texCoord = vertex.texCoord + (u_currentTime / 0.02) * textureAnimation * TEXTURE_ANIM_UNIT;
-    }
+    v_texCoord = vertex.texCoord + textureScroll(textureAnimation);
     v_texId = vertex.textureId;
     v_alphaCutOff = material.alphaCutOff;
 
@@ -160,9 +157,7 @@ void main() {
     float loadAlpha = smoothstep(0.0, 1.0, min((u_currentTime - u_timeLoaded), 1.0));
     float isLoading = when_neq(loadAlpha, 1.0);
 
-    vec2 playerOffset = vec2(localPos.x - u_playerPos.x, localPos.z - u_playerPos.y);
-
-    v_fogAmount = fogFactorOSRS(playerOffset);
+    v_fogAmount = sceneFogFactor(localPos.xyz);
     v_fogAmount = isLoading * max(1.0 - loadAlpha, v_fogAmount) +
         (1.0 - isLoading) * v_fogAmount;
 
@@ -171,5 +166,6 @@ void main() {
     applyPriorityDepthBias(viewPos, vertex.priority);
 
     gl_Position = u_projectionMatrix * viewPos;
+    v_hslScreen = vec2(vertex.hsl, 1.0) * gl_Position.w;
     v_plane = float(projInfo.plane);
 }

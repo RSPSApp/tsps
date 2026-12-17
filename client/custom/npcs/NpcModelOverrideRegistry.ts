@@ -17,6 +17,8 @@ export type NpcTypeCustomisation = {
     recolours?: Array<{ from: number; to: number }>;
     name?: string;
     combatLevel?: number;
+    /** The NPC offers no options (live's enabled ops 0); Examine stays. */
+    noOps?: boolean;
 };
 
 export type NpcOverride = { baseId: number; models: NpcModelOverride[]; type?: NpcTypeCustomisation };

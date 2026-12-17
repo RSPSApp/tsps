@@ -71,7 +71,8 @@ function pickOne(session, type) {
   const { resources: r, items, objects } = Common.data;
   if (session.fight.active || session.fight.over || !near(session, r[type]))
     return false;
-  if (session.picks[type] >= r.picks) {
+  // A session may lift the cap: the quest's asylum patches never run out (rsprox 91 and 1703).
+  if (session.picks[type] >= (session.pickLimit ?? r.picks)) {
     session.player.sendMessage('These mushrooms have been picked clean.');
     return false;
   }
@@ -85,7 +86,7 @@ function pickOne(session, type) {
     animate(session.player, 'picking_low');
     sound(session.player, 2581);
     spam(session.player, "You pick a mushroom.");
-    if (session.picks[type] === r.picks)
+    if (session.picks[type] === (session.pickLimit ?? r.picks))
       session.place(objects[`${type}Depleted`], r[type]);
     return true;
   }
@@ -378,7 +379,7 @@ function feed(event) {
   const cycle = Common.core.World.getProcessCycle();
   if (item !== items.poison && session.lastPowderCycle === cycle)
     return true;
-  const result = Model.feed(session.meter, item === Common.data.items.poison ? Common.data.normal.poison : 5, Common.data.normal.meter);
+  const result = Model.feed(session.meter, item === Common.data.items.poison ? Common.data.normal.poison : 5, session.stats.meter);
   if (!result.consumed)
     return true;
   inventory.deleteNumber(item, 1);
@@ -389,7 +390,7 @@ function feed(event) {
   const splat = new Common.core.HitDamage(damage, Common.core.HitMask.GREEN).setSplatTypes(Common.data.meters.poisonSplat, Common.data.meters.poisonSplat);
   splat.setSource(event.player);
   session.boss.addTickHit(splat);
-  session.boss.setDisplayedHealth({ current: session.meter, max: Common.data.normal.meter, bar: Common.data.meters.poison });
+  session.boss.setDisplayedHealth({ current: session.meter, max: session.stats.meter, bar: Common.data.meters.poison });
   Common.api.emitCustomEvent('boss-hud:update', { player: event.player, current: session.meter });
   if (item !== items.poison)
     session.lastPowderCycle = cycle;
@@ -406,4 +407,4 @@ function attach(api) {
   api.onItemOnNpc(feed);
   api.onNpcInteraction('Duke Sucellus', { Feed: feed });
 }
-module.exports = { refresh, pick, mine, grind, fill, collect, empty, check, object, process, feed, attach };
+module.exports = { refresh, pick, mine, grind, grindOne, fill, collect, empty, check, object, process, feed, attach };

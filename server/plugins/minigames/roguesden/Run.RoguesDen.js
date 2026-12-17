@@ -4,11 +4,11 @@
  * A Rogues' Den run: the doorway in, the prayer/level reset, the drained-level account the
  * wall-safe experience uses, the way out (safe, jewel, trap, logout), and the lobby restore.
  *
- * Experience follows the Wiki: 12 per level drained in each skill when the safe is cracked; a
- * failed/abandoned run pays a fraction by how far in the player was. The Wiki does not print the
- * fraction, so the three transcript cases are used: before the first pendulum nothing, past it
- * half, and in the safe room the full amount. A capture with the exact numbers would replace this.
+ * Experience follows the Wiki: 12 per level drained in each skill when the safe is cracked, less
+ * the earlier the player leaves (Common.experienceTenths has the recorded rates). Before the first
+ * pendulum nothing is paid and Brian says so.
  */
+const Obstacles = require("../../skills/agility/ObstacleRunner.Agility");
 const Common = require("./Common.RoguesDen");
 
 const IN_MAZE_ATTRIBUTE = "rogues-den:in-maze";
@@ -16,7 +16,13 @@ const RETURN_ATTRIBUTE = "rogues-den:return";
 const ACCESS_ATTRIBUTE = "rogues-den:access";
 const LAST_XP_ATTRIBUTE = "rogues-den:last-xp";
 
+/** Ticks from the fade to the lobby (every recorded exit), and from there to Brian's line (half take 1, half 2). */
+const FADE_TICKS = 2;
+const ARRIVE_TICKS = 1;
+
 const runs = new Map();
+/** Player -> items held as the maze ended, before Brian takes his back: it picks his line. */
+const exitItems = new WeakMap();
 
 const BRIAN = Common.npcIds.brian;
 const VARIANTS = {
@@ -29,18 +35,21 @@ const VARIANTS = {
 class Run {
   constructor(player) {
     this.player = player;
-    this.startedTick = 0;
     this.drained = { THIEVING: 0, AGILITY: 0 };
     this.pastFirstPendulum = false;
-    this.finishing = false;
     this.ended = false;
-    this.teleporting = false;
-    this.safeUsed = false;
-    this.maxDistance = 0;
+    /** Set once a trap, guard, safe or the jewel has begun the way out; nothing else can end it. */
+    this.exit = null;
     this.ignoreTrapUntil = 0;
-    this.moves = [];
-    this.prev = player.getLocation().clone();
-    this.lastMove = [0, 1];
+    this.ticks = 0;
+    /** The tile stood on last tick, and the tile whose trap the player has disarmed. */
+    this.lastTile = null;
+    this.lastLocation = null;
+    /** A dive that starts a tick later than usual (Traps). */
+    this.lateDive = false;
+    this.safeTile = null;
+    /** The obstacle being crossed, so running out of Agility half-way can cut it short. */
+    this.crossing = null;
   }
 
   /** Records a drain; false when the player does not have enough left and must leave. */
@@ -57,24 +66,12 @@ class Run {
     return this.pastFirstPendulum ? 1 : 0;
   }
 
-  fraction() {
-    return this.zone() === 2 ? 1 : this.zone() === 1 ? Common.DATA.xp.failFraction.afterFirstPendulum : 0;
-  }
-
+  /** The experience for the levels drained so far, leaving from here. */
   xp() {
-    const per = Common.DATA.xp.perLevel;
+    const tenths = this.zone() === 0 ? 0 : Common.experienceTenths(this.player.getLocation());
     return {
-      thieving: Math.floor((this.drained.THIEVING ?? 0) * per),
-      agility: Math.floor((this.drained.AGILITY ?? 0) * per),
-    };
-  }
-
-  partialXp() {
-    const fraction = this.fraction();
-    const all = this.xp();
-    return {
-      thieving: Math.floor(all.thieving * fraction),
-      agility: Math.floor(all.agility * fraction),
+      thieving: Math.floor((this.drained.THIEVING * tenths) / 10),
+      agility: Math.floor((this.drained.AGILITY * tenths) / 10),
     };
   }
 }
@@ -102,8 +99,12 @@ function restore(player) {
   }
 }
 
-function removeJewel(player) {
-  if (Common.hasItem(player, Common.itemIds.mysticJewel)) Common.take(player, Common.itemIds.mysticJewel, 1);
+/** Nothing from the maze leaves it: the jewel, flash powder and tiles go (recorded on each exit). */
+function removeMazeItems(player) {
+  for (const id of [Common.itemIds.mysticJewel, Common.itemIds.flashPowder, ...Common.itemIds.tiles]) {
+    const amount = player.getInventory().getAmount(id);
+    if (amount > 0) Common.take(player, id, amount);
+  }
 }
 
 function startBrian(player, variant) {
@@ -129,118 +130,99 @@ function clearXp(player) {
 }
 
 function teleportLobby(player) {
-  const [x, y, z] = Common.DATA.lobby.entryTile;
-  const core = Common.core();
-  player.moveTo(new core.Location(x, y, z));
+  player.moveTo(new (Common.core().Location)(...Common.DATA.lobby.exitTile));
+}
+
+/** What a run is worth and what Brian says, fixed where and when it ended. */
+function outcome(run) {
+  const variant = run.zone() === 0 ? VARIANTS.firstPendulum : run.zone() === 2 ? VARIANTS.safe : VARIANTS.caught;
+  return { numbers: run.xp(), variant, held: null };
+}
+
+/** Pays the run, restores the levels and takes the maze's items back, once. */
+function settle(run, exit) {
+  if (run.ended) return false;
+  run.ended = true;
+  const { player } = run;
+  const { Skill } = Common.core();
+  const { numbers } = exit;
+  runs.delete(player);
+  if (numbers.thieving > 0) player.getSkillManager().addExperience(Skill.THIEVING, numbers.thieving);
+  if (numbers.agility > 0) player.getSkillManager().addExperience(Skill.AGILITY, numbers.agility);
+  restore(player);
+  exitItems.set(player, exit.held ?? 28 - player.getInventory().getFreeSlots());
+  removeMazeItems(player);
+  player.setAttribute(IN_MAZE_ATTRIBUTE, false);
+  player.setAttribute(RETURN_ATTRIBUTE, false);
+  rememberXp(player, numbers);
+  return true;
 }
 
 /**
- * Ends the run. `reason` chooses the transcript Brian speaks: safe, caught, firstPendulum,
- * jewel, left or logout. Loot, when any, has already been put in the inventory.
+ * Ends the run at once, with no scene: logging out, or being moved out by something else. A logout
+ * also puts the player in the lobby, as it runs before the save.
  */
-function finish(player, { reason = "left", logout = false, reward = false, silent = false } = {}) {
+function finish(player, { logout = false } = {}) {
   const run = runOf(player);
-  if (!run || run.ended) return;
-  run.ended = true;
-  run.finishing = true;
-  runs.delete(player);
-
-  const numbers = reward ? run.xp() : run.partialXp();
-  if (numbers.thieving > 0) player.getSkillManager().addExperience(Common.core().Skill.THIEVING, numbers.thieving);
-  if (numbers.agility > 0) player.getSkillManager().addExperience(Common.core().Skill.AGILITY, numbers.agility);
-
-  restore(player);
-  removeJewel(player);
-  Common.resetTrapFor(player);
-  player.setAttribute(IN_MAZE_ATTRIBUTE, false);
-  player.setAttribute(RETURN_ATTRIBUTE, false);
-  player.getMovementQueue?.().setBlockMovement?.(false);
-
-  if (logout) {
-    // This runs from the area's postLeave, before Player.onLogout saves: the player has to stand
-    // in the lobby already, or the save stores maze tiles after recovery was cleared and logging
-    // back in resumes a fresh run where the old one ended.
-    teleportLobby(player);
-    return;
-  }
-
-  const leave = !silent;
-  if (leave) {
-    player.getMovementQueue?.().reset?.();
-    player.getMovementQueue?.().setBlockMovement?.(true);
-    run.teleporting = true;
-    teleportLobby(player);
-    run.teleporting = false;
-    const core = Common.core();
-    core.TaskManager.submit(new (class extends core.Task {
-      constructor() { super(1, player, false); }
-      execute() {
-        this.stop();
-        player.getMovementQueue?.().setBlockMovement?.(false);
-      }
-    })());
-  }
-
-  rememberXp(player, numbers);
-  if (silent) return;
-  const variant = reason === "safe" ? VARIANTS.safe
-    : reason === "firstPendulum" ? VARIANTS.firstPendulum
-      : reason === "jewel" ? VARIANTS.jewel
-        : VARIANTS.caught;
-  const core = Common.core();
-  Common.api().getTaskManager().submit(new (class extends core.Task {
-    constructor() { super(1); }
-    execute() {
-      this.stop();
-      if (!player.isRegistered?.()) return;
-      startBrian(player, variant);
-    }
-  })());
+  if (!run || !settle(run, run.exit ?? outcome(run))) return;
+  if (!logout) return;
+  // Agility's own logout hook runs later and would land an unfinished obstacle back in the maze.
+  Obstacles.completeNow(player);
+  teleportLobby(player);
 }
 
-/** A trap, blade or guard caught the player: no loot, partial experience, Brian's line. */
-function caught(player, message = null) {
+/**
+ * The recorded way out: the `lead` steps (what caught the player), `hold` ticks later the screen
+ * fades, two more and they are in the lobby, one more and Brian has his say. Held throughout.
+ * `emptyHanded`: Brian never speaks of a prize (giving up with the jewel).
+ */
+function leave(player, { lead = [], hold = 2, emptyHanded = false } = {}) {
   const run = runOf(player);
-  if (!run) return;
-  if (message) player.sendMessage(message);
-  finish(player, { reason: run.pastFirstPendulum ? "caught" : "firstPendulum" });
+  if (!run || run.ended || run.exit) return;
+  run.exit = outcome(run);
+  if (emptyHanded) run.exit.held = 0;
+  run.crossing?.finish(false);
+  let moved = false;
+  Obstacles.run({ player }, [
+    ...lead,
+    { wait: hold },
+    { fade: "out" },
+    { wait: FADE_TICKS },
+    // Something else (a staff teleport) took the player away: leave them there.
+    { run: () => {
+      moved = !Common.inMaze(player.getLocation());
+      if (!moved) teleportLobby(player);
+    } },
+    { anim: -1 },
+    { wait: ARRIVE_TICKS },
+  ], { busyVarbit: true, agility: true, onFinish: (completed) => arrive(run, completed && !moved) });
 }
 
-function safe(player) {
-  const run = runOf(player);
-  if (!run) return;
-  run.safeUsed = true;
-  finish(player, { reason: "safe", reward: true });
+function arrive(run, completed) {
+  const { player, exit } = run;
+  if (!settle(run, exit)) return;
+  // Cut short: a logout saves them in the lobby; a death or another teleport decides for itself.
+  if (Common.inMaze(player.getLocation()) && player.getHitpoints() > 0) teleportLobby(player);
+  if (completed && player.isRegistered?.() && !player.isLoggingOut?.()) startBrian(player, exit.variant);
 }
 
-/** The tick bookkeeping the area uses: distance/progress, then the trap unit. */
+/** The far side of the first pendulum, or north out of the first rooms. */
+const FIRST_PENDULUM = { x: 3040, y: 5005 };
+
+/** Each tick in the maze: how far the player has got, then the traps. */
 function tick(player) {
   const run = runOf(player);
-  if (!run || run.ended) return;
+  if (!run || run.ended || run.exit) return;
   const location = player.getLocation();
-  const here = Common.keyOf(location);
-  const prev = Common.keyOf(run.prev);
-  const dx = location.getX() - run.prev.getX();
-  const dy = location.getY() - run.prev.getY();
-  const teleported = location.getZ() !== run.prev.getZ() || Math.max(Math.abs(dx), Math.abs(dy)) > 2;
-  if (!teleported && (dx !== 0 || dy !== 0)) {
-    run.moves.push([dx, dy]);
-    if (run.moves.length > 4) run.moves.shift();
-    const [sx, sy] = run.moves.reduce(([ax, ay], [mx, my]) => [ax + mx, ay + my], [0, 0]);
-    run.lastMove = Math.abs(sx) >= Math.abs(sy) ? [Math.sign(sx) || 1, 0] : [0, Math.sign(sy) || 1];
-    if (!run.pastFirstPendulum && (location.getY() > 5000 || location.getX() < 3035)) run.pastFirstPendulum = true;
-  }
-  if (teleported) run.moves = [];
-  run.prev = location.clone();
-  run.here = here;
-  Common.rearmLeftTraps(player);
-  require("./Traps.RoguesDen").tick(run, { prev, here, dx, dy, teleported });
+  if (location.getX() <= FIRST_PENDULUM.x || location.getY() > FIRST_PENDULUM.y) run.pastFirstPendulum = true;
+  require("./Traps.RoguesDen").tick(run, Common.keyOf(location));
 }
 
 function left(player, logout) {
   const run = runOf(player);
-  if (!run || run.ended || run.teleporting || run.finishing) return;
-  finish(player, { reason: "left", logout });
+  // The way out moves the player to the lobby itself; only a logout may cut it short.
+  if (!run || (run.exit && !logout)) return;
+  finish(player, { logout });
 }
 
 /** A saved mid-run player comes back in the lobby; a fresh login is not in the maze. */
@@ -250,10 +232,8 @@ function recoverOnLogin({ player }) {
     player.setAttribute(RETURN_ATTRIBUTE, false);
     player.setAttribute(IN_MAZE_ATTRIBUTE, false);
     restore(player);
-    removeJewel(player);
-    const [x, y, z] = Common.DATA.lobby.entryTile;
-    const core = Common.core();
-    player.moveTo(new core.Location(x, y, z));
+    removeMazeItems(player);
+    teleportLobby(player);
   }
 }
 
@@ -262,7 +242,7 @@ function endOnLogout({ player }) {
   // mid-run whose area was not tracked. finish moves to the lobby in its logout path.
   const run = runOf(player);
   if (!run) return;
-  finish(player, { reason: "logout", logout: true });
+  finish(player, { logout: true });
 }
 
 function attach(api) {
@@ -276,12 +256,13 @@ function attach(api) {
     if (runOf(request.player)) request.allowed = false;
   });
   api.onCustomEvent("stats:boost-decay", (request) => {
-    if (runOf(request.player)) request.allowed = false;
+    // Hitpoints still drain in the maze (Wiki: all skills except Hitpoints do not restore, boosted or not).
+    if (request.skill !== "HITPOINTS" && runOf(request.player)) request.allowed = false;
   });
 }
 
 module.exports = {
-  attach, runOf, start, finish, caught, safe, tick, left, restore,
-  startBrian, rememberXp, lastXp, clearXp, teleportLobby,
+  attach, runOf, start, finish, leave, tick, left, restore, outcome,
+  startBrian, exitItems, rememberXp, lastXp, clearXp, teleportLobby,
   IN_MAZE_ATTRIBUTE, RETURN_ATTRIBUTE, ACCESS_ATTRIBUTE, LAST_XP_ATTRIBUTE, VARIANTS,
 };

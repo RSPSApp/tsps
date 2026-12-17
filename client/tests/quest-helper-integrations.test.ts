@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { EventBus } from "@runelite/client/eventbus/EventBus";
 import { ConfigManager } from "@runelite/client/config/ConfigManager";
+import { WorldMapPointManager } from "@runelite/client/ui/overlay/worldmap/WorldMapPointManager";
 import { PluginManager } from "@runelite/client/plugins/PluginManager";
 import { CLIENT_TOKEN } from "@runelite/client/plugins/PluginInjector";
 import { GameStateChanged, GameTick, PluginChanged, PluginMessage } from "@runelite/api/events";
@@ -27,7 +28,7 @@ async function main() {
     network.lastSkillsState = { combatLevel: 3, totalLevel: 1, byId: new Map([[0, { id: 0, baseLevel: 1, currentLevel: 1, xp: 0, boost: 0, virtualLevel: 1 }]]) } as any;
     const bus = new EventBus(), config = new ConfigManager(bus), manager = new PluginManager(bus, config);
     let bankOpen = false;
-    const player: any = { getIndexForServerId: () => 0, getLevel: () => 0, getAnimActionSeqId: () => -1, getAnimMovementSeqId: () => -1, getRotation: () => 0, getInteractionIndex: () => -1 };
+    const player: any = { getAllActiveIndices: () => [], getIndexForServerId: () => 0, getLevel: () => 0, getAnimActionSeqId: () => -1, getAnimMovementSeqId: () => -1, getRotation: () => 0, getInteractionIndex: () => -1 };
     const bankStore = new Inventory(1410);
     const client: any = {
         stateMachine: { getState: () => 30 }, localPlayerName: "A", getControlledPlayerMovementTile: () => ({ tileX: 3200, tileY: 3200 }), controlledPlayerServerId: 1,
@@ -42,7 +43,7 @@ async function main() {
             isEffectivelyHidden: () => false,
         },
     };
-    manager.getInjector().provide(CLIENT_TOKEN, client);
+    manager.getInjector().provide(CLIENT_TOKEN, client);manager.getInjector().provide(WorldMapPointManager,new WorldMapPointManager());
     manager.loadCorePlugins([QuestHelperPlugin]);
     const plugin = manager.getPlugin(QuestHelperPlugin)!;
     await manager.setPluginEnabled(QuestHelperPlugin, true);

@@ -119,3 +119,44 @@ test('hand-over lines are skipped for ingredients the player is not carrying', (
   handler(otherNpc);
   assert.equal(otherNpc.skip, false);
 });
+
+test('a return visit with an ingredient opens on the hand-over lines, as rsprox 100656/105335/105381', () => {
+  const { customEvents } = registerCooksAssistant();
+  const handler = customEvents['npc-dialogue:line'][0];
+  const GREETING = 'How are you getting on with finding the ingredients?';
+  const line = (player, text, variant = 'talking-to-the-cook-again') => {
+    const event = { npcId: 4626, player, text, skip: false, playing: { page: "Cook's Assistant", variant } };
+    handler(event);
+    return event;
+  };
+
+  // Empty-handed: the Cook asks how it is going (Wiki "has not obtained anything yet").
+  assert.equal(line(playerWith(), GREETING).skip, false);
+  // Carrying any ingredient: live goes straight to "Here's a ...".
+  assert.equal(line(playerWith(EGG), GREETING).skip, true);
+  assert.equal(line(playerWith(MILK, FLOUR, EGG), GREETING).skip, true);
+  // Only that variant's question; another page sharing the line text is left alone.
+  assert.equal(line(playerWith(EGG), GREETING, 'other-variant').skip, false);
+
+  // Each carried ingredient leaves as its line opens (before), not on continue (after).
+  const milk = line(playerWith(MILK), "Here's a bucket of milk.");
+  assert.equal(typeof milk.before, 'function');
+  assert.equal(milk.after, undefined);
+});
+
+test('the in-progress journal reads as rsprox 105381 tick 1492 with all three ingredients carried', () => {
+  registerCooksAssistant();
+  const runtime = require('../plugins/quests/QuestRuntime');
+  const quest = runtime.getRegisteredQuests().filter(q => q.key === 'cooks_assistant').pop();
+  const player = playerWith(MILK, FLOUR, EGG);
+  player.setAttribute('quest.cooks_assistant.stage', 1);
+  const [, layer] = runtime.journalWidgets(quest, player);
+  assert.deepEqual(layer.staticChildren.map(child => [child.id & 0xffff, child.text]), [
+    [11, "<col=000080>It's the <col=800000>Duke of Lumbridge's<col=000080> birthday and I have to help his"],
+    [12, '<col=000080><col=800000>Cook<col=000080> make him a <col=800000>birthday cake<col=000080>. To do this I need to bring him'],
+    [13, '<col=000080>the following ingredients:'],
+    [14, '<col=000080>I have found a <col=800000>bucket of milk<col=000080> to give to the cook.'],
+    [15, '<col=000080>I have found a <col=800000>pot of flour<col=000080> to give to the cook.'],
+    [16, '<col=000080>I have found an <col=800000>egg<col=000080> to give to the cook.'],
+  ]);
+});

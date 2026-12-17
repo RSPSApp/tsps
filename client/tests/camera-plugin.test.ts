@@ -141,7 +141,9 @@ const plugin = new CameraPlugin(client);
 
 async function main(): Promise<void> {
     await plugin.start();
-    set("easing", false); // on by default; the options before the easing checks are tested alone
+    // Off by default: turns already ramp and glide as natively, the easing is extra smoothing.
+    assert.equal(config.getConfig(CameraConfig).easing(), false);
+    set("easing", false);
 
     // camera_set_zoom_limits(128, 896, 128, 896) ran: the defaults are kept, then widened.
     for (const id of [CAMERA_ZOOM_SMALL_MIN, CAMERA_ZOOM_BIG_MIN]) varcs.set(id, 128);
@@ -186,15 +188,15 @@ async function main(): Promise<void> {
     const rotation = (fields: Partial<CameraRotation>): CameraRotation => ({
         camera: camera as any, deltaTime: 16, keyYaw: 0, keyPitch: 0, dragYaw: 0, dragPitch: 0, ...fields,
     });
+    // They go into the turn itself (NativeCameraTurn), not onto the finished rotation.
     set("cameraSpeed", 2);
     set("invertYaw", true);
+    assert.deepEqual(plugin.cameraTurnSettings(), { speed: 2, invertYaw: true, invertPitch: false });
     let r = rotation({ keyYaw: 10, keyPitch: 5, dragYaw: 3, dragPitch: 4 });
     plugin.transformCameraRotation(r);
-    assert.deepEqual([r.keyYaw, r.keyPitch, r.dragYaw, r.dragPitch], [20, 10, -6, 8], "keys aren't inverted");
+    assert.deepEqual([r.keyYaw, r.keyPitch, r.dragYaw, r.dragPitch], [10, 5, 3, 4], "the rotation is left as turned");
     set("cameraSpeed", 0.5);
-    r = rotation({ keyYaw: 10 });
-    plugin.transformCameraRotation(r);
-    assert.equal(r.keyYaw, 5, "a fractional speed survives the config store");
+    assert.equal(plugin.cameraTurnSettings()?.speed, 0.5, "a fractional speed survives the config store");
     set("cameraSpeed", 1);
     set("invertYaw", false);
 

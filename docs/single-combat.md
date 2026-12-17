@@ -21,6 +21,34 @@ An aggressive NPC that has taken a player but not hit them yet holds them in sin
 recording shows the walk-in window (the druids' Bind lands on its cast tick); this reads the Wiki's single-way
 rule, one monster at a time, as holding from when the monster takes the player.
 
+## Singles-plus combat
+
+Single-way combat in which a player attacking another goes before a monster that player is fighting. It applies in
+the Wilderness Agility Course and the dungeon under it (world.json zones tagged `singles-plus`), the Revenant
+Caves, and Artio's, Calvar'ion's and Spindel's lairs (`Area.isSinglesPlus`). `AreaManager.inSinglesPlus` answers it
+and `AreaManager` sends the icon (varbit 5961, `singleway_plus_indicator`). Multi-combat wins where both apply.
+
+From the Wiki ([Singles-plus combat](https://oldschool.runescape.wiki/w/Singles-plus_combat),
+[PJ timer](https://oldschool.runescape.wiki/w/PJ_timer)); no recording shows a player interrupting a monster fight:
+
+- A player may attack one a monster is fighting. On the first swing the monster stops, and no player may attack it
+  for 12 seconds (20 ticks) (`CombatFactory.interruptMonsterFight`).
+- A player a monster is fighting may attack another player at once.
+- Artio, Calvar'ion and Spindel (`CombatFactory.UNINTERRUPTED_FLAG`) and the Revenant maledictus (always multi) keep
+  attacking. Their hits don't free the player for a third one to attack.
+- Two players fighting each other can't be joined by a third, as in single-way combat.
+
+Ours, where the Wiki says nothing:
+
+- The monster on a player who starts the fight keeps attacking them until the other player hits back, which interrupts
+  it like any other.
+- The interrupted monster attacks nobody during its 12 seconds.
+- The tile of the player being attacked decides whether the rule applies.
+- Another player's thrall counts as that player's attack, not as a monster.
+
+The places and the course's edges are captured (the icon is on over the whole course in rsprox 449-461 and in the
+dungeon in 458 and 459). The dungeon isn't a `pvp` zone here, so only the icon shows there.
+
 ## An NPC set on one player, hit by another
 
 A second player may attack an NPC once 8 ticks have passed since the first player's last hit on it, whether
@@ -63,6 +91,55 @@ that had been hit but never attacked: that case applies the same rule to the fli
 delay such an NPC has. In an unpublished rsprox capture (rev 227, Leagues V, Lumbridge cows) a cow another
 player had hit, and which never attacked them, refused the recorded player 3 ticks after that hit and
 turned on their first hit 15 ticks after the other player's last.
+
+## Flinching
+
+An NPC hit while it is out of combat waits half its attack speed, rounded down, before it attacks
+(`CombatFactory.handleRetaliation`). It is out of combat when it has no target, and also when it still has
+one but its own attack has been due for 8 ticks: an NPC a player hits and then hides from keeps them as its
+target for as long as they stand in its aggression range, so the target alone cannot decide it.
+
+| The NPC | Flinches again on a hit from |
+|---|---|
+| Was hit and could not attack (the player hid) | floor(attack speed / 2) + 8 ticks after that hit |
+| Did attack | attack speed + 8 ticks after its last attack |
+| Has taken a player and not attacked yet (walking in, or held off by a safespot) | any hit, once it has gone 8 ticks without an attack being held back |
+
+A hit that lands sooner leaves its attack as it was, so it attacks as soon as it can reach the player. A
+4-tick NPC that a player hits from beside it and hides from can be hit again 10 ticks after the last hit
+without ever attacking; at 9 ticks it attacks them on the tick their hit lands.
+
+Wiki ([Flinching](https://oldschool.runescape.wiki/w/Flinching)): the delay "is half of its attack speed
+(rounded down)"; if the player is out of range when it ends an 8-tick in-combat timer starts, for
+floor(attack speed / 2) + 8 ticks in all; if the monster attacks, the timer restarts from when it can attack
+again, attack speed + 8.
+
+rsprox captures, 4-tick melee NPCs hit again after some ticks without an attack of their own (the player out of
+reach, or in the Spider's case the NPC held in place; the hits are melee, spells and a cannon). "Due" is the
+NPC's last attack + 4 where it had attacked, marked (a), and otherwise an earlier hit + 2, read as a flinch;
+the hit is the tick its hitsplat shows:
+
+| Recording | NPC | Attack due | Next hit | Due for | NPC's next attack |
+|---|---|---|---|---|---|
+| local 1001571 (rev 241) | Greater demon | t4193 (a) | t4201 | 8 | t4203: flinched |
+| local 1001571 (rev 241) | Greater demon | t4179 | t4187 | 8 | t4189: flinched |
+| 226/01702 | Spider | t9517 | t9525 | 8 | t9527: flinched |
+| local 1001970 (rev 242) | Blue dragon | t5103 (a) | t5113 | 10 | t5115: flinched |
+| local 1001569 (rev 241) | Kalphite Worker | t9301 | t9308 | 7 | t9308: the hit's own tick |
+| local 1001972 (rev 242) | Blue dragon | t7042 (a) | t7049 | 7 | t7049: the hit's own tick |
+| local 1001594 (rev 241) | Blue dragon | t12239 (a) | t12246 | 7 | t12246: the hit's own tick |
+
+So the eighth tick is included, and the 8 ticks run from the attack being due, not from the last hit (the
+Kalphite Worker's two hits were 9 ticks apart). Both sides of the boundary have a row measured from a real
+attack. A hit that does not
+flinch leaves the timer alone: a Kalphite Worker in local 1001569 hit at t9271 (flinch, due t9273), t9279 and
+t9287 attacked at t9289, flinched by the third hit 14 ticks after it was due.
+
+Ours: the rule applies to every NPC and every attacker, and reads the Wiki's "out of range when the delay
+ends" as the NPC's attack having been due for 8 ticks, the same measure the turn on a second player uses
+above. The recordings are all 4-tick melee NPCs; other speeds follow the Wiki's formula unrecorded. In
+multi-combat an out-of-combat NPC that turns on a second player's hit flinches as well. Not modelled: a
+splashing spell starting the delay a tick after the cast, which the Wiki describes.
 
 ## Sources
 

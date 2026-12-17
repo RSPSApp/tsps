@@ -5,7 +5,6 @@ const fs = require("node:fs");
 const { fork } = require("node:child_process");
 const { resolveAccess, originAllowed } = require("../plugins/tools/worldadmin/Access.WorldAdmin");
 const { createRequestHandler, HttpError, send } = require("../plugins/tools/worldadmin/Http.WorldAdmin");
-const { planFiles } = require("../plugins/tools/worldadmin/PlanFiles.WorldAdmin");
 const { playerRoutes } = require("../plugins/tools/worldadmin/Players.WorldAdmin");
 const { readPluginZip, downloadPluginRelease, savePluginZip, deletePluginZip } = require("../plugins/tools/worldadmin/PluginZip.WorldAdmin");
 const { createPageServer, watchCertificate } = require("../plugins/tools/worldadmin/Tls.WorldAdmin");
@@ -140,6 +139,13 @@ if (process.argv[2] === "--runner") {
     });
   }
 
+  function offlinePlayers() {
+    require("ts-node/register/transpile-only");
+    const { PlayerRanks } = require("../src/main/typescript/elvarg/game/model/rights/PlayerRanks");
+    const ranks = PlayerRanks.validate(JSON.parse(fs.readFileSync(path.join(definitions, "ranks.json"), "utf8")));
+    return { ...lastCatalogue, ranks };
+  }
+
   async function catalogue() {
     try {
       const response = await backend("/api/catalog");
@@ -174,20 +180,6 @@ if (process.argv[2] === "--runner") {
   }
 
   async function dispatch(request, response, url) {
-    if (url.pathname === "/api/bots/plans" && request.method === "GET") {
-      // The running plugin registry can add code routines and presets. The
-      // offline panel never loads or executes gameplay plugins just to list plans.
-      try {
-        const live = await backend(url.pathname);
-        if (live.statusCode === 200) {
-          response.writeHead(live.statusCode, live.headers);
-          live.pipe(response);
-          return true;
-        }
-        live.resume();
-      } catch { /* Use saved plans while the game is unavailable. */ }
-    }
-    if (await planFiles(request, response, url)) return true;
     if (url.pathname === "/api/catalog") return false;
     if (offline() && offlineRoutes.has(url.pathname)) return false;
     if (!url.pathname.startsWith("/api/")) return false;
@@ -225,7 +217,7 @@ if (process.argv[2] === "--runner") {
       response.writeHead(upstream.statusCode, upstream.headers);
       upstream.pipe(response);
     } catch {
-      if (request.method === "GET" && phase === "stopped" && await playerRoutes(request, response, url, undefined, lastCatalogue)) return true;
+      if (request.method === "GET" && phase === "stopped" && await playerRoutes(request, response, url, undefined, offlinePlayers())) return true;
       send(response, 503, { error: "The game server is unavailable." });
     }
     return true;

@@ -35,7 +35,7 @@
     { "items": ["xmas16_snowglobe"], "option": "Shake", "seq": "xmas16_snowglobe_shake", "source": "cache seq (it holds the globe in the right hand); no recording or wiki detail, so no sound" }
   ],
   "mapanims": [
-    { "items": ["xmas16_snowglobe"], "option": "Snow", "spotanim": "druidicspirit_bloom_spotanim", "height": 150, "delays": [30, 15], "source": "recorded (rev 223 recording 1375, 4 of 4 clicks): on the player's tile, delay 30 on the click tick and delay 15 on the next; no sequence or message" }
+    { "items": ["xmas16_snowglobe"], "option": "Snow", "spotanim": "druidicspirit_bloom_spotanim", "height": 150, "delays": [30, 15], "snow": true, "source": "recorded (rev 223 recording 1375, 4 of 4 clicks): on the player's tile, delay 30 on the click tick and delay 15 on the next; no sequence or message" }
   ],
   "chases": [
     { "item": "osb7_reward_cat_ears", "option": "Chase", "npc": "hundred_dave_hellrat", "distance": 15, "to": "osb7_reward_hellcat_ears", "revert": "Revert", "source": "wiki (Cat ears, Hell cat ears): Chase while near Hell-Rats gives Hell cat ears; the 15-tile radius (NPC view distance), the silent refusal and Revert giving the cat ears back are inferences" }

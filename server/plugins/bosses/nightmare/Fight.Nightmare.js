@@ -462,6 +462,8 @@ class Fight {
       player.sendMessage(duration + kill.personalBest.replace("[time]", time(best)));
     }
     const monster = this.phosani ? "Phosani's Nightmare" : "The Nightmare";
+    // A league's timed kill ("in 3:00 or less with 5 players or less"): the duration in ticks and the team size.
+    Common.api.emitCustomEvent("nightmare:killed", { player, phosani: this.phosani === true, ticks, team });
     Common.api.emitCustomEvent("combat-achievements:kill", { player, monster, count: kills });
     CombatAchievements.judge(this, player);
     Common.api.emitCustomEvent("collection-log:count", { player, category: "The Nightmare" });

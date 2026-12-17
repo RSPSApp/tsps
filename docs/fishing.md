@@ -41,6 +41,40 @@ their own rows by id.
   bonus scales both ends. Several fish on one spot roll highest first, and the first success is
   the catch (a big net rolls each on its own).
 
+## Rainbow fish
+
+Stripy feathers on a river "Lure/Bait" spot fish rainbow fish, for members
+([Raw rainbow fish (15183823)](https://oldschool.runescape.wiki/w/Raw_rainbow_fish?oldid=15183823): 38
+Fishing, 80 XP, a fly fishing rod and stripy feathers, chart 8/64;
+[Fishing (15416710)](https://oldschool.runescape.wiki/w/Fishing?oldid=15416710): stripy feathers "work
+the same as normal feathers, but players will only be able to fish rainbow fish, rather than the usual
+trout and salmon"). A click on Lure with stripy feathers in the inventory or a tackle box fishes with
+`TOOLS.RAINBOW_FLY_ROD`: rainbow fish only, one stripy feather a catch, and the fly rod's start line,
+animations, and 5-tick rolls. Without them, Lure fishes trout and salmon with plain feathers. Every
+Lure/Bait spot offers it
+([Rod Fishing spot (lure, bait) (15413605)](https://oldschool.runescape.wiki/w/Rod_Fishing_spot_(lure,_bait)?oldid=15413605)
+excludes none). The heron and clue bottle base is 137,739
+([Heron (15388226)](https://oldschool.runescape.wiki/w/Heron?oldid=15388226),
+[Clue bottle (15207082)](https://oldschool.runescape.wiki/w/Clue_bottle?oldid=15207082)).
+
+- **Both kinds of feather carried:** from 38 Fishing the stripy feathers are used; below 38 the plain
+  ones are. No OSRS source covers it; only RSPS code does: OpenRune-Server tries rainbow fish first,
+  and only from 38
+  ([FishingCatchLogic.kt](https://github.com/OpenRune/OpenRune-Server/blob/7114a55cb92a480581706ff04ede2d8497482bd5/content/skills/fishing/src/main/kotlin/org/rsmod/content/skills/fishing/FishingCatchLogic.kt#L12),
+  [Fishing.kt](https://github.com/OpenRune/OpenRune-Server/blob/7114a55cb92a480581706ff04ede2d8497482bd5/content/skills/fishing/src/main/kotlin/org/rsmod/content/skills/fishing/scripts/Fishing.kt#L215)).
+  With stripy feathers alone below 38, Lure says the module's "You need a Fishing level of at least
+  38 to do this.", unless the plain rod needs no bait (a league relic's bare hands), which keeps
+  fishing trout and salmon.
+- **Catch line:** "You catch a rainbow fish." No recording or Wiki page quotes it; only RSPS code
+  sends it (OpenRune-Server,
+  [Fishing.kt](https://github.com/OpenRune/OpenRune-Server/blob/7114a55cb92a480581706ff04ede2d8497482bd5/content/skills/fishing/src/main/kotlin/org/rsmod/content/skills/fishing/scripts/Fishing.kt#L304)).
+- **Running out:** the session keeps its rod, so the last stripy feather ends it with "You don't have
+  any feathers left."; so does a boost wearing off below 38, with the level line. The next click
+  fishes the plain feathers, if any.
+- **Free worlds:** stripy feathers are a members item, unusable there
+  ([Members (15415708)](https://oldschool.runescape.wiki/w/Members?oldid=15415708)), so Lure fishes with
+  plain feathers or says "You don't have any feathers left."
+
 ## Barbarian rod instruction
 
 The [Barbarian Training](https://oldschool.runescape.wiki/w/Barbarian_Training) rod instruction
@@ -104,8 +138,21 @@ roll at the Wiki's tick lengths, so their timing is used; the others are used fo
   "You cast out your line...". Spots of the same kind without captures (frog spawn, monkfish,
   minnows, the other eels, anglerfish) use the same line as their kind; dark crabs keep
   "You begin to fish..".
-- **First roll:** 3 ticks after the start line for nets and cages, 4 for harpoons and rods, then
-  every roll interval. The tool's animation restarts on every roll, caught or not (minnows'
+- **First roll:** with the skilling timer clear, 3 ticks after the start line for nets and cages, 4
+  for harpoons and rods, then every roll interval.
+- **The timer carries over:** every roll sets the player's skilling timer to the next roll's tick. A
+  click on this spot or another while it runs rolls when it runs out, so clicking again never rolls
+  sooner (rsprox 105518 t9367: a fly rod clicked again 4 ticks after a catch caught the tick after,
+  not 4 after the click). Never on the click's own tick: a spot must be interacted with for two
+  consecutive ticks to roll (Wiki Tick manipulation, 2-tick fishing), so a timer that runs out on the
+  click rolls the tick after. Once it has run out the first roll is the tool's own, above.
+- **Tick manipulation** (Wiki [Tick manipulation](https://oldschool.runescape.wiki/w/Tick_manipulation),
+  3-tick fishing): an action that delays the skilling timer (`skills:delay`, `SkillActions.delaySkilling`;
+  a knife on teak or mahogany logs, 3 ticks) on the tick of a catch replaces the interval that catch
+  left with its own, so the spot clicked again rolls 3 ticks later whatever the tool. While the timer
+  is still running a delay does nothing (Wiki: it is set "if the timer is not positive"), so a delay
+  used partway through the tool's interval doesn't push the roll back and one already running is not
+  extended. The tool's animation restarts on every roll, caught or not (minnows'
   2-tick rolls keep a 5-tick animation timer). Rods cast once (`human_fishing_casting`), then
   play `human_fish_onspot` on each roll; barbarian rods use `human_fishing_casting_brut` and
   `human_fishing_onspot_brut`. The infernal eel recording only repeats the cast animation.
@@ -143,7 +190,8 @@ roll at the Wiki's tick lengths, so their timing is used; the others are used fo
   holds its tile for its own spot id, else the best-recorded site on that tile, since our spawn
   ids don't always match live's and several spot kinds share tiles.
 - **The jump:** a teleport (`telejump` in the captures, never a walk) to a random tile of the site
-  that is neither its own nor held by any fishing spot. At Lumbridge Swamp, 5 spots share 8
+  that is neither its own nor held by any fishing spot, except the recorded Land's End
+  cross-type sharing below. At Lumbridge Swamp, 5 spots share 8
   tiles, and in 268 of 268 jumps no spot landed on a held tile or its own (recordings 1434, 3173,
   local 1001517, 1001439, 1001502 and others). The spot moves by `NPC.telejump`, so it snaps
   there in view. Sound 2601 (range 5) plays at the tile left. Live sends that sound twice on the
@@ -153,6 +201,11 @@ roll at the Wiki's tick lengths, so their timing is used; the others are used fo
   destination is chosen, independently of the slower discovery scan that enrolls movement timers.
   Late public registrations reserve their tiles immediately; private-area copies do not reserve
   public tiles, and a tracked spot that becomes private or unregisters stops relocating here.
+- **Land's End:** public recording 1434 has five concurrent actors (three 7459, one 7460,
+  one 7461). At cycles 22849, 23131 and 23457, Cage/Harpoon 7460 jumps onto tiles still held
+  by a different one of these types. These three sites therefore allow that cross-type sharing;
+  own tiles and same-type occupants remain excluded. Other sites retain their existing occupancy
+  rule. No spawn count, destination coordinate or timer changes are needed.
 - **The fisher:** a session on a spot that moves ends with no message, no animation reset and no
   facing change (about 25 captured cases, e.g. local 1001517 ticks 9180-15037). Endless Harvest
   follows the spot as before. The minnow platform's own rotation isn't captured, so its sessions
@@ -160,7 +213,7 @@ roll at the Wiki's tick lengths, so their timing is used; the others are used fo
 - **Not captured:** a spot on no captured site doesn't move. It keeps the old 1-in-91 chance per
   catch of ending the session instead. In our spawns, 229 of the 520 spots (61 spot ids, 74 sites)
   move. Some of our spawn tiles hold more spots than live shows at once, and a few sites are full
-  with our spawns (0_23_53, 0_24_43, 0_18_43, 0_29_53, 0_32_49, 0_38_42, 0_49_37), so those spots
+  with our spawns (0_24_43, 0_18_43, 0_29_53, 0_32_49, 0_38_42, 0_49_37), so those spots
   stay put until the spawns are corrected.
 - **Camdozaal:** its spots move too. The Wiki doesn't list them among the spots that never move,
   and recording 1444 shows one moving 7 times, 350-499 ticks apart. Our spawn at (2922, 5788) is
@@ -205,6 +258,27 @@ retain their prior behavior: their bottle rules are unverified here, not asserte
 ineligible. Exact drop feedback has not been captured. Spirit-flake extra fish are covered
 separately below; their interaction with clue bottle rolls has not been captured.
 
+## Fish caught tracker
+
+`tracking_fish_caught` (varp 4527) counts every item a catch lands, by its amount, and is sent
+at login like the logs and ore trackers (rsprox captures, revisions 227-243):
+
+- one per fish: shrimps, trout, sharks, sacred and infernal eels, anglerfish, the Gauntlet's
+  paddlefish (local 1000628);
+- karambwanji by the stack a catch lands: +12 to +18 (227/00075, 227/1000407);
+- big net junk too: boots and a mackerel in one catch are two updates, +1 each (227/01718
+  t4253); "You catch some seaweed." is +1;
+- a harpoonfish +1, and the jumping extra another +1 right after its chat line (241/1001563, 242/1001799);
+- a catch a Leagues relic cooks on landing still counts (227/01710 t849);
+- clue bottles and scroll boxes never move it (227/00101, 234/00789).
+
+Fishing is the only writer: Tempoross and the Gauntlet add theirs through `fishing:count-fish`
+`{ player, amount }`, and `fishing:fish-caught` answers the running total. Ours: a catch the
+infernal harpoon cooks away counts as well, and the Rada's blessing / spirit flake extra
+counts as the harpoonfish extra does, and minnows count by the stack landed as karambwanji
+do; none is captured with the varp (the minnow recordings predate it). Aerial fishing and the
+Fishing Trawler's reward net don't count yet: no capture shows them with it.
+
 ## Extra fish: Rada's blessing and spirit flakes
 
 Wiki ([Spirit flakes](https://oldschool.runescape.wiki/w/Spirit_flakes),
@@ -232,6 +306,21 @@ of Xeric and Leechfin are excluded; those do not run through this loop.
 - What live OSRS says when the karambwanji run out mid-session is not recorded; the loop stops
   with the generic "You do not have the required bait." So do sandworms and dark fishing bait.
 - The missing-tool line ("You don't have the right tool to fish there.") is not recorded.
+- No recording shows rainbow fish being caught. Bots do not fish rainbow fish: their fly fishing
+  activity carries only plain feathers. The moon key's loop half (1/918 from rainbow fish in
+  Varlamore,
+  [Rod Fishing spot (lure, bait) (15413605)](https://oldschool.runescape.wiki/w/Rod_Fishing_spot_(lure,_bait)?oldid=15413605))
+  drops only at the park pond here.
+- When the feathers run out during a session, rsprox 1710 (revision 227) and five main-game
+  recordings at revisions 241 and 242 (1001527, 1001787, 1001814, 1001941, and 1002090, as
+  reported) show "You don't have any suitable feathers left."; the loop keeps "You don't have any
+  feathers left.", which is the line at the click in 1710, 1718, and 1757.
+- Only one main-game recording shows a re-click with the timer running (105518, a fly rod; 1108
+  t16426 agrees but is a Leagues VI world); nets, cages and harpoons follow it unrecorded, and
+  Woodcutting's captures (docs/woodcutting.md). No recording shows 3-tick fishing, and
+  of the Wiki's delays the knife on teak or mahogany logs and herb tar send `skills:delay`; swamp
+  tar, food and kebbit claws don't yet. The timer is shared with Mining and Woodcutting
+  (`plugins/skills/SkillingTimer.js`).
 
 ## Crystal harpoon signets
 

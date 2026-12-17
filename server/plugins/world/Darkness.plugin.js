@@ -13,6 +13,9 @@ const DARKNESS_SWARM_MESSAGE = "Tiny biting insects swarm all over you!";
 // the inventory (or equipped); worn lamps only work while equipped. The Firemaking cape (and
 // the max capes that keep its perk) works from either, asked of the Skillcapes plugin.
 const CARRIED_LIGHT_SOURCE_IDS = new Set([
+  ItemIds.BRUMA_TORCH,
+  ItemIds.BRUMA_TORCH_2,
+  ItemIds.BRUMA_TORCH_OFF_HAND_,
   ItemIds.LIT_TORCH,
   ItemIds.LIT_CANDLE,
   ItemIds.LIT_BLACK_CANDLE,
@@ -31,8 +34,6 @@ const EQUIPPED_LIGHT_SOURCE_IDS = new Set([
   ItemIds.KANDARIN_HEADGEAR_2,
   ItemIds.KANDARIN_HEADGEAR_3,
   ItemIds.KANDARIN_HEADGEAR_4,
-  ItemIds.BRUMA_TORCH,
-  ItemIds.BRUMA_TORCH_2,
   // Charged abyssal lanterns (every log colour/type; unlit 26822 has no light).
   ItemIds.ABYSSAL_LANTERN_NORMAL_LOGS_,
   ItemIds.ABYSSAL_LANTERN_NORMAL_LOGS__2,
@@ -69,6 +70,12 @@ const LUMBRIDGE_SWAMP_CAVES_BOUNDS = [new Boundary(3136, 3264, 9536, 9600, 0)];
 // light source is not required after the player has built a Fire of Eternal Light there,
 // my2arm_fire_mole). The bounds are GiantMole's Look-inside lair.
 const MOLE_HOLE_BOUNDS = [new Boundary(1720, 1795, 5120, 5250, 0)];
+// Cache world-map area 15 (mosleharmless_cave): region (58,146) and
+// regions (58..59,147), plane 0. The south-east map square is not this cave.
+const MOS_LE_HARMLESS_CAVE_BOUNDS = [
+  new Boundary(3712, 3775, 9344, 9407, 0),
+  new Boundary(3712, 3839, 9408, 9471, 0),
+];
 
 /**
  * Each dark area, with the varbit of a Fire of Eternal Light that lights it for good, if any (Wiki: Fire of
@@ -77,6 +84,7 @@ const MOLE_HOLE_BOUNDS = [new Boundary(1720, 1795, 5120, 5250, 0)];
 const DARK_AREAS = [
   { name: "Lumbridge Swamp Caves", bounds: LUMBRIDGE_SWAMP_CAVES_BOUNDS, fireVarbit: "my2arm_fire_lumb" },
   { name: "Mole Hole", bounds: MOLE_HOLE_BOUNDS, fireVarbit: "my2arm_fire_mole" },
+  { name: "Mos Le'Harmless Cave", bounds: MOS_LE_HARMLESS_CAVE_BOUNDS, fireVarbit: "my2arm_fire_horrors" },
 ];
 
 let pluginApi;
@@ -259,7 +267,7 @@ function createDarkArea(api, dark) {
 
 module.exports = {
   name: "Darkness",
-  description: "Makes Lumbridge Swamp Caves and the Mole Hole dark: without a lit light source you are warned, then bitten by insects every tick, and cannot attack; your last light cannot be dropped there.",
+  description: "Makes Lumbridge Swamp Caves, the Mole Hole and Mos Le'Harmless Cave dark: without a lit light source you are warned, then bitten by insects every tick, and cannot attack; your last light cannot be dropped there.",
   hasLightSource,
   darkAreaAt,
   canSee,

@@ -1,31 +1,8 @@
 // Reading and answering chatbox dialogues.
 
 // Options come either from a DialogueManager OptionDialogue or a plugin's sendMultiChatboxPrompt.
-function readDialogue(core, p) {
-  const {
-    MultiChatboxPrompt, NpcDefinition, ItemDefinition,
-    NpcDialogue, PlayerDialogue, OptionDialogue, StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue,
-  } = core;
-  const prompt = MultiChatboxPrompt.getPending(p);
-  if (prompt) return { kind: "options", title: prompt.title, options: prompt.options };
-  const entry = p.getDialogueManager().getCurrent();
-  if (!entry) return null;
-  if (entry instanceof NpcDialogue) {
-    const speaker = NpcDefinition.forId(entry.getNpcId())?.getName()?.replace(/_/g, " ");
-    return { kind: "npc", speaker, text: entry.getText() };
-  }
-  if (entry instanceof PlayerDialogue) return { kind: "player", speaker: p.getUsername(), text: entry.getText() };
-  if (entry instanceof OptionDialogue) return { kind: "options", title: entry.getTitle() || undefined, options: entry.getOptions() };
-  if (entry instanceof ItemStatementDialogue) {
-    return { kind: "item", item: ItemDefinition.forId(entry.getItemId()).getName(), text: entry.getText() };
-  }
-  if (entry instanceof DoubleItemStatementDialogue) {
-    const [first, second] = entry.getItemIds().map((id) => ItemDefinition.forId(id).getName());
-    return { kind: "item", item: `${first} and ${second}`, text: entry.getText() };
-  }
-  if (entry instanceof StatementDialogue) return { kind: "statement", text: entry.getText() };
-  return { kind: "other" };
-}
+// The open dialogue as the player SDK reads it (sdk.getDialog).
+const { readDialogue } = require("../../player-sdk/Sdk.PlayerSdk");
 
 module.exports = function registerDialogueTools(ctx) {
   const { core, tool, z, player, find, send, status, sleepTicks } = ctx;

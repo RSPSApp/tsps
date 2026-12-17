@@ -10,7 +10,8 @@
  * Captures (rsprox): each boat's menu and its "You row ..." message, the fade, the dive landing at
  * 3732,10281 on plane 1 with fossil_underwater_oxygen at 1000 and the fossil_underwater overlay
  * (underwater_shallow in its water_overlay), the "Dive without diving gear?" warning after the
- * player's line, the rope's bubbles and 3769,3898. The barge routes are left out: the barge isn't
+ * player's line, and the rope's bubbles and 3764,3899 (rec 3299; rev 227–231's rec 715 landed on
+ * 3769,3898 under the old islet layout). The barge routes are left out: the barge isn't
  * in this map (see BoneVoyage.Quest.js). Underwater Agility and Thieving's chests, clams and
  * pufferfish are fossilislandunderwater/Tears, Mairin's Training fossilislandunderwater/Training,
  * the merfolk trident's pufferfish charges and Channel fossilislandunderwater/MerfolkTrident.

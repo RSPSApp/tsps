@@ -3,6 +3,7 @@
  * plugins/bosses/data/phantom-muspah.json, as captured: its lair past Secrets of the North (an
  * instance of the player's own), its five forms, spikes, Homing spikes, Lightning clouds, the
  * shockwave and prayer shield, corruption, and the loot. Each part lives in ./phantommuspah/.
+ * Secrets of the North's Strange Creature is the same fight (StrangeCreature.PhantomMuspah).
  * See docs/phantom-muspah.md.
  */
 const Common = require("./phantommuspah/Common.PhantomMuspah");
@@ -10,6 +11,7 @@ const Lair = require("./phantommuspah/Lair.PhantomMuspah");
 const Fight = require("./phantommuspah/Fight.PhantomMuspah");
 const Loot = require("./phantommuspah/Loot.PhantomMuspah");
 const Scoreboard = require("./phantommuspah/Scoreboard.PhantomMuspah");
+const StrangeCreature = require("./phantommuspah/StrangeCreature.PhantomMuspah");
 
 function describeEncounters({ npcIds }) {
   const { ranged, melee, shielded, final } = Common.data.npcs;
@@ -27,6 +29,7 @@ module.exports = {
     Fight.attachFight(api);
     Loot.attachLoot(api);
     Scoreboard.attachScoreboard(api);
+    StrangeCreature.attachStrangeCreature(api);
     require("./phantommuspah/Commands.PhantomMuspah")(api);
   },
 };

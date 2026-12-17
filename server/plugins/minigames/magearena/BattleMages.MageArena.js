@@ -79,6 +79,8 @@ function battleMageCombatMethod(spell) {
     start(npc, target) {
       npc.getCombat().setCastSpell(spell);
       super.start(npc, target);
+      // The spell's own cast is a human's; the Guthix mage is a gnome and chants (rsprox 3344, 4155).
+      npc.performAnimation(new core.Animation(npc.getAttackAnim()));
     }
 
     attackSpeed() {

@@ -55,6 +55,7 @@ function fakeApi() {
     onPlayerLogin: (handler) => hooks.login.push(handler),
     onPlayerLogout() {},
     onPlayerMapSquareChange() {},
+    onItemOnNpc() {},
     onServerStartup() {},
     onInterfaceActionButton() {},
     onCustomEvent: (name, handler) => {

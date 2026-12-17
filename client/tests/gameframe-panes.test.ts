@@ -128,7 +128,8 @@ run([[Opcodes.ICONST, 55], [Opcodes.INVOKE, 3962]]);
 assert.equal(vm.intStack[0], 42, "Other settings still use the cache getter with 317 enabled");
 
 // Render calls and tab hits share the widget transform, without needing WebGL.
-(GameFrame317Plugin.prototype as any).loadAssets = async () => {};
+let assetLoads = 0;
+(GameFrame317Plugin.prototype as any).loadAssets = async () => { assetLoads++; };
 const fixedWidgets = new Map([
     [17, { rawX: 547 }], [9, { rawX: 516 }], [11, { rawWidth: 519 }], [57, { rawY: 0 }],
 ]);
@@ -145,6 +146,19 @@ const plugin = new GameFrame317Plugin({
     handleWidgetAction: (action: any) => actions.push(action),
 });
 const internals = plugin as any;
+// The sprites load the first time the frame is wanted, once, and the stock chrome and its
+// coordinates stay until they are in.
+assert.equal(assetLoads, 0, "Constructing the plugin loads no sprites");
+vars.setVarp(VARP_GAMEFRAME_317, 0);
+assert.equal(plugin.gameFrame.isGameFrameActive(), false);
+plugin.updateWidgetLayout();
+assert.equal(assetLoads, 0, "The frame off loads no sprites");
+vars.setVarp(VARP_GAMEFRAME_317, 1);
+for (let i = 0; i < 3; i++) assert.equal(plugin.gameFrame.isGameFrameActive(), false, "Inactive until the sprites are in");
+plugin.updateWidgetLayout();
+assert.equal(assetLoads, 1, "One load however often the frame is asked for");
+assert.deepEqual([...fixedWidgets.values()], [{ rawX: 547 }, { rawX: 516 }, { rawWidth: 519 }, { rawY: 0 }],
+    "The stock chrome keeps its stock coordinates while the sprites load");
 internals.ready = true;
 for (const name of ["backtop1", "invback", "mapback", "chat_section", "chat_selected", "chat_hover", "chat_selected_hover", "redstone3", "osrs_clan", "osrs_account", "osrs_friends"]) {
     internals.textures.set(name, { name, tex: {}, w: 30, h: 30 });

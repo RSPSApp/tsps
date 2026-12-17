@@ -5,6 +5,8 @@
  * Vorkath sleeps as 8059 until poked. As rsprox captures show it: the player pokes (827,
  * sound 2581); a tick later she turns into the no-op 8058 and rises (7950, sounds 1522 and
  * 1518), turns awake (8061) 7 ticks into the rise and attacks 6 ticks after that. No message.
+ * A player who attacks her on the tick after she turns awake, her first turn, is answered on that
+ * tick (live, three kills; see Shared.FIRST_SPECIAL_HEAD_START).
  * Kills respawn her asleep (her NPC is removed 6 ticks after the death animation, as
  * captured). Attacks on the sleeper are denied with a poke-first message (ours).
  *
@@ -78,6 +80,8 @@ function pokeVorkath({ player, npc }) {
       npc.setNpcTransformationId(awakeId);
       npc.setMaxHitpoints?.(Shared.maxHitpointsForId(awakeId));
       npc.setHitpoints?.(Shared.maxHitpointsForId(awakeId));
+      npc.setHealthBar?.(Shared.HEALTH_BAR);
+      npc.setAttribute(Shared.ATTR_FIRST_TURN_AT, cycle + Shared.FIRST_TURN_TICKS);
       if (alive(player)) Hud.show(npc, player);
     });
     later(Shared.FIRST_ATTACK_TICKS, () => {
@@ -86,6 +90,25 @@ function pokeVorkath({ player, npc }) {
     });
   });
   return true;
+}
+
+/**
+ * A player's attack on her first turn (the tick after she turns awake): she answers on that tick
+ * and the answer is the first of the 6 standard attacks before her first special. Runs once the
+ * player's own swing is done, so her attack animation is the one left showing.
+ */
+function answerOnFirstTurn({ attacker, target }) {
+  if (!attacker?.isPlayer?.() || !target?.isNpc?.() || !Shared.isAwakeNpc(target) || !alive(target)) return;
+  const turn = target.getAttribute?.(Shared.ATTR_FIRST_TURN_AT);
+  if (turn == null || core.World.getProcessCycle() !== turn) return;
+  target.setAttribute(Shared.ATTR_FIRST_TURN_AT, null);
+  target.setAttribute(Shared.ATTR_ATTACKS, 0);
+  target.setAttribute(Shared.ATTR_FIRST_ATTACK_AT, turn);
+  const combat = target.getCombat?.();
+  if (!combat) return;
+  combat.attack?.(attacker);
+  // An instant attack skips the attack timer, so her next one is set here: a cycle on.
+  if (combat.performNewAttack?.(true)) combat.setAttackDelay?.(Shared.ATTACK_SPEED_TICKS);
 }
 
 function denySleepingAttack(event) {
@@ -102,6 +125,24 @@ function denyWakeAttack(event) {
   if (core.World.getProcessCycle() < until) {
     event.allow = false;
   }
+}
+
+/**
+ * Her Slayer credit comes as her death animation starts (live, three kills on a Blue Dragons task: the task's count
+ * and her Slayer XP on that tick, 6 ticks before her kill count line), not with her death event. The killer is
+ * read on the killing tick, before the death task clears the damage record; "slayer:credit-kill" credits them
+ * then and keeps the death event from crediting again.
+ */
+function vorkathFalling({ npc }) {
+  if (!npc || !Shared.isAwakeNpc(npc)) return;
+  const killer = npc.getCombat?.().getKiller?.(false) ?? null;
+  if (!killer) return;
+  later(1, () => {
+    const credit = () => api.emitCustomEvent("slayer:credit-kill", { player: killer, npc });
+    const wait = core.NPCDeathTask.ticksUntilAnimation(npc);
+    if (wait > 0) later(wait, credit);
+    else credit();
+  });
 }
 
 function vorkathDied({ npc, killer }) {
@@ -144,8 +185,10 @@ function attach(pluginApi) {
   pluginApi.onNpcInteraction("Vorkath", { Poke: pokeVorkath });
   pluginApi.onCanAttack(denySleepingAttack);
   pluginApi.onCanAttack(denyWakeAttack);
+  pluginApi.onCustomEvent("combat:attack-finished", answerOnFirstTurn);
+  pluginApi.onNpcBeforeDeath(vorkathFalling);
   pluginApi.onNpcDeath(vorkathDied);
   pluginApi.onCustomEvent("npc-drops:location", placeLoot);
 }
 
-module.exports = { attach, pokeVorkath, denySleepingAttack, denyWakeAttack, vorkathDied, lootTile, placeLoot };
+module.exports = { attach, pokeVorkath, answerOnFirstTurn, vorkathFalling, denySleepingAttack, denyWakeAttack, vorkathDied, lootTile, placeLoot };

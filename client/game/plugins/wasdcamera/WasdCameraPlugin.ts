@@ -43,6 +43,8 @@ export class WasdCameraPlugin extends Plugin implements ClientPlugin, WasdCamera
     readonly toggle: AllSettingsToggle;
     /** This world's server offered it since the last login. */
     private available = false;
+    /** Key Remapping is on: it has the keys, and this does nothing until it is off. */
+    private overridden = false;
     private readonly listeners = new Set<() => void>();
     private stopFollowing?: () => void;
 
@@ -62,9 +64,9 @@ export class WasdCameraPlugin extends Plugin implements ClientPlugin, WasdCamera
         this.toggle = new AllSettingsToggle(client, this.preference);
     }
 
-    /** Offered by the server and turned on by the player. */
+    /** Offered by the server, turned on by the player, and not replaced by Key Remapping. */
     isEnabled(): boolean {
-        return this.available && this.preference.isEnabled();
+        return this.available && !this.overridden && this.preference.isEnabled();
     }
 
     subscribe(listener: () => void): () => void {
@@ -72,6 +74,12 @@ export class WasdCameraPlugin extends Plugin implements ClientPlugin, WasdCamera
         return () => {
             this.listeners.delete(listener);
         };
+    }
+
+    setOverridden(overridden: boolean): void {
+        if (this.overridden === overridden) return;
+        this.overridden = overridden;
+        this.changed();
     }
 
     isAvailable(): boolean {

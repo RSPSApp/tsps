@@ -133,9 +133,9 @@ function uncharge({ player, item }) {
 function dismantle({ player, slot }) {
   const inventory = player.getInventory();
   if (inventory.getItems()[slot]?.getId?.() !== ITEMS.BRACELET_UNCHARGED) return;
-  inventory.deleteAtSlot(slot, 1);
-  inventory.adds(ITEMS.ETHER, DISMANTLE_ETHER);
-  player.sendMessage(`You dismantle the bracelet into ${DISMANTLE_ETHER} revenant ether.`);
+  const amount = DISMANTLE_ETHER;
+  if (!Revenants.exchangeForStack(player, [{ slot, id: ITEMS.BRACELET_UNCHARGED, amount: 1 }], ITEMS.ETHER, amount)) return;
+  player.sendMessage(`You dismantle the bracelet into ${amount.toLocaleString("en-US")} revenant ether.`);
 }
 
 /** Always lost on death; its ether drops beside it (Wiki). */
@@ -172,11 +172,12 @@ module.exports = function attachBracelet(api) {
   api.persistAttribute(ABSORB_ATTRIBUTE);
   api.onItemOnItem("Revenant ether", "Bracelet of ethereum", chargeWithEther);
   api.onItemOnItem("Revenant ether", "Bracelet of ethereum (uncharged)", chargeWithEther);
+  // Worn, both bracelets offer "Check" and "Toggle absorption" (no hyphen, unlike the inventory's).
   api.onItemAction("Bracelet of ethereum", {
-    Check: check, "Toggle-absorption": toggleAbsorption, Uncharge: uncharge,
+    Check: check, "Toggle-absorption": toggleAbsorption, "Toggle absorption": toggleAbsorption, Uncharge: uncharge,
   });
   api.onItemAction("Bracelet of ethereum (uncharged)", {
-    "Toggle-absorption": toggleAbsorption, Dismantle: dismantle,
+    Check: check, "Toggle-absorption": toggleAbsorption, "Toggle absorption": toggleAbsorption, Dismantle: dismantle,
   });
   api.onShouldKeepItemOnDeath(neverKept);
   api.onPlayerDeathItemDrop(braceletDeathDrop);

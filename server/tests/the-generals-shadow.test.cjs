@@ -117,6 +117,7 @@ test("the whole miniquest, as the capture plays it", async (t) => {
   assert.ok(said(again, "You already have one. Get on with you!"), again.join("\n"));
   assert.ok(again.some((line) => line.startsWith("MENU") && line.includes("I lost the note.|Yes, I should get to that.")),
     again.join("\n"));
+  assert.ok(again.some((line) => !line.startsWith("MENU") && line.includes("I lost the note.")), again.join("\n"));
   f.player.getInventory().deleteNumber(I.SIN_SEERS_NOTE, 1);
   await talk(f, SEER, ["I lost the note."]);
   assert.equal(count(f, I.SIN_SEERS_NOTE), 1);

@@ -39,7 +39,12 @@ async function probe(cases, codes) {
             const info = await module.getCompilationInfo();
             if (info.messages.some(m => m.type === 'error'))
                 throw Error(info.messages.map(m => m.message).join(';'));
-            const pipeline = device.createRenderPipeline({ layout: 'auto', vertex: { module, entryPoint: entry, buffers: [{ arrayStride: 20, attributes: [{ shaderLocation: 0, offset: 0, format: 'uint32x4' }, { shaderLocation: 3, offset: 16, format: 'uint32' }] }, { arrayStride: 4, attributes: [{ shaderLocation: 1, offset: 0, format: 'uint32' }] }] }, fragment: { module, entryPoint: 'fs_probe', targets: [{ format: 'rgba32float' }] }, primitive: { topology: 'point-list' } });
+            const attributes = [
+                { shaderLocation: 0, offset: 0, format: 'uint32x4' },
+                { shaderLocation: 3, offset: 16, format: 'uint32' },
+            ];
+            if (signature.includes('a_hdMaterial')) attributes.push({ shaderLocation: 4, offset: test.authoredOffset, format: 'uint32' });
+            const pipeline = device.createRenderPipeline({ layout: 'auto', vertex: { module, entryPoint: entry, buffers: [{ arrayStride: test.stride, attributes }, { arrayStride: 4, attributes: [{ shaderLocation: 1, offset: 0, format: 'uint32' }] }] }, fragment: { module, entryPoint: 'fs_probe', targets: [{ format: 'rgba32float' }] }, primitive: { topology: 'point-list' } });
             const scene = buffer(new Uint8Array(272), GPUBufferUsage.UNIFORM), rows = buffer(new Uint8Array(128), GPUBufferUsage.STORAGE), vbo = buffer(vertices, GPUBufferUsage.VERTEX), lbo = buffer(labels, GPUBufferUsage.VERTEX);
             const actor = device.createTexture({ size: [16, 1], format: 'rgba16uint', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
             device.queue.writeTexture({ texture: actor }, new Uint8Array(128), { bytesPerRow: 128 }, [16, 1]);

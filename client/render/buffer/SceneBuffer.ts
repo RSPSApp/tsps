@@ -4,20 +4,36 @@ import { vec3 } from "gl-matrix";
 import { Model, computeTextureCoords } from "../../rs/model/Model";
 import { Scene } from "../../rs/scene/Scene";
 import { SceneTile } from "../../rs/scene/SceneTile";
+import type { SceneTileModel } from "../../rs/scene/SceneTileModel";
 import { TextureLoader } from "../../rs/texture/TextureLoader";
 import { HSL_RGB_MAP, INVALID_HSL_COLOR, packHsl } from "../../rs/util/ColorUtil";
 import { clamp } from "../../common/utils/MathUtil";
-import { addTerrainCell, addFarTerrainChunk, SCENERY_CHUNK_SIZE } from "../loader/FarScene";
-import type { AnimationFrames } from "../AnimationFrames";
-import { DrawRange, newDrawRange } from "../DrawRange";
+import { addTerrainCell, addFarTerrainChunk, getForcedGroundTerrainTile, getRenderableTerrainTile, SCENERY_CHUNK_SIZE } from "../loader/FarScene";
+import { addHdTerrainGapTile } from "../loader/HdTerrainGaps";
+import type { AnimationDrawRange, AnimationFrames } from "../AnimationFrames";
+import { DrawRange, HD_BACKFACES_ROUTE, NULL_DRAW_RANGE, hdBlendSlotForRoute, newDrawRange } from "../DrawRange";
 import { InteractType } from "../InteractType";
 import { LocAnimatedData } from "../loc/LocAnimatedData";
 import { LocAnimatedGroup } from "../loc/LocAnimatedGroup";
 import { SceneLocEntity } from "../loc/SceneLocEntity";
 import { VertexBuffer } from "./VertexBuffer";
-import { hdGroundMaterial } from "../../game/plugins/hd/HdGroundMaterials";
+import { IndexBuffer } from "./IndexBuffer";
+import { Int32IndexMap } from "../../common/utils/Int32IndexMap";
+import { hdGroundFaceMatches, type HdGroundObjectColor } from "../../game/plugins/hd/HdGroundObjectColors";
+import type { HdGroundMaterial } from "../../game/plugins/hd/HdGroundMaterials";
+import { HdGroundBlend, hdGroundFaceRecipe } from "../../game/plugins/hd/HdGroundBlend";
+import { getBridgeLinkedBelow } from "../../game/scene/BridgeTiles";
 import { isHdLightSourceFace } from "../../game/plugins/hd/HdLights";
-import { ACTOR_VERTEX_STRIDE, buildActorNormals } from "./ActorNormals";
+import { ACTOR_FACE_NORMAL, ACTOR_VERTEX_STRIDE, buildActorNormals, type ActorNormalData } from "./ActorNormals";
+import { hdWindFlags } from "../../game/plugins/hd/HdWindProfiles";
+import { hdFaceShadeCorrection, packHdActorFaceFlags, packHdModelColor } from "../../game/plugins/hd/HdModelShading";
+import { HD_VOID_LOC_FLAG, HD_VOID_TEXTURE, hdVoidDenseLoc, hdVoidNpcProfile, hdVoidUntexturedFace } from "../../game/plugins/hd/HdVoidMaterial";
+import { hdTzHaarFaceVariant, hdTzHaarProfileIndex, packHdTzHaarColor } from "../../game/plugins/hd/HdTzHaarReskin";
+import { HD_FACE_BAKED_SHADOW, HD_FACE_DOUBLE_SIDED, HD_FACE_FLAT_NORMALS, HD_FACE_PRESERVE_SHADING,
+    hdAuthoredFaceProfileIndex, hdFaceFlagsForProfile, hdFaceProfileCanBeDoubleSided, hdLocVisibilityFlags,
+    hdAuthoredMaterialDoubleSided, hdAuthoredMaterialProfile, hdAuthoredMaterialTransparent, hdAuthoredStockTextures,
+    hdStockTextureDoubleSided, type HdModelKind } from "../../game/plugins/hd/HdFaceOverrides";
+import { fillHdFaceUvs, fitHdFaceUvsForPacking, packHdAuthoredVertex, selectHdMaterialFromProfile } from "../../game/plugins/hd/HdAuthoredMaterials";
 
 export enum ContourGroundType {
     CENTER_TILE = 0,
@@ -27,6 +43,8 @@ export enum ContourGroundType {
 }
 
 export type ModelInfo = {
+    hdGroundColor?: HdGroundObjectColor;
+    hdFaceProfile?: number;
     // Roof undersides must occlude the sky when viewed below the eaves.
     doubleSided?: boolean;
     sceneX: number;
@@ -34,22 +52,35 @@ export type ModelInfo = {
     heightOffset: number;
     level: number;
     planeCullLevel?: number; // Original physical level before bridge demotion, for roof/plane culling
+    roofTile?: [number, number]; // Source tile, independent of the model centre or decoration offset.
     contourGround: ContourGroundType;
     priority: number;
     interactType: InteractType;
     interactId: number;
 };
 
+export function modelRoofTile(model: ModelInfo): [number, number] {
+    return model.roofTile ?? [model.sceneX >> 7, model.sceneZ >> 7];
+}
+
 export type DrawCommand = {
     offset: number;
     elements: number;
     instances: ModelInfo[];
     chunk?: [number, number];
+    roofTile?: [number, number];
     bounds?: number[]; // Union of every baked animation frame, in model units.
+    wind?: { flags: number; modelHeight: number };
+    hdTerrainGap?: true;
+    hdVoidDense?: boolean;
+    hdLocVisibility?: number;
+    hdBlendSlot?: number;
+    hdBackfaces?: true;
 };
 
 export type SceneModel = {
     model: Model;
+    hdGroundTile?: [number, number];
     // ModelData can bake contouring directly into verticesY before lighting,
     // leaving contourVerticesY unset. Keep that classification for far meshes.
     groundConforming?: boolean;
@@ -65,6 +96,8 @@ export type ModelMergeGroup = {
     priority: number;
     planeCullLevel: number;
     models: SceneModel[];
+    hdVoidDense?: boolean;
+    hdLocVisibility?: number;
 };
 
 /** Every draw command list of a SceneBuffer, in the order a SceneFragment stores them. */
@@ -83,15 +116,46 @@ export type SceneFragment = {
     vertexBytes: Uint8Array;
     vertexCount: number;
     indices: Int32Array;
+    /** Stored chunks can view the whole square's already-rebased index buffer. */
+    indexBase?: number;
     usedTextureIds: number[];
     /** One list per SCENE_COMMAND_LISTS entry. */
     commands: DrawCommand[][];
     byteLength: number;
 };
 
+/**
+ * A chunk that buildChunk or appendFragment put in a SceneBuffer: where its geometry lies in that
+ * buffer, and what a stored fragment of it keeps besides the geometry.
+ */
+export type SceneChunk = {
+    vertexOffset: number;
+    vertexCount: number;
+    /** In index elements, not bytes. */
+    indexOffset: number;
+    indexCount: number;
+    usedTextureIds: number[];
+    /** One list per SCENE_COMMAND_LISTS entry: offsets relative to the chunk, placement metadata only, with bounds. */
+    commands: DrawCommand[][];
+};
+
+type GeometrySpan = { offset: number; elements: number };
+
+function hdRouteCommand(command: DrawCommand, route: number, span?: GeometrySpan): DrawCommand {
+    return {
+        ...command, ...span,
+        hdBlendSlot: hdBlendSlotForRoute(route) || undefined,
+        hdBackfaces: (route & HD_BACKFACES_ROUTE) !== 0 ? true : undefined,
+    };
+}
+
 export class SceneBuffer {
     vertexBuf: VertexBuffer;
-    indices: number[] = [];
+    indices: IndexBuffer;
+    /** Faces with a conditional HD alpha pass or an authored reverse face, in index-buffer order. */
+    private hdRoutedFaces: { index: number; blendSlot: number; backface: boolean }[] = [];
+    /** Vertex dedup table of the chunk buildChunk is building, kept for the next chunk. */
+    private chunkVertexIndices?: Int32IndexMap;
 
     drawCommands: DrawCommand[] = [];
     drawCommandsAlpha: DrawCommand[] = [];
@@ -109,7 +173,7 @@ export class SceneBuffer {
 
     /**
      * Full-heightmap [level][x][y] HD ground recipe grid (0 = none), border included.
-     * Populated by addTerrain; the HD terrain shader blends neighbours across tile borders.
+     * Populated by addTerrain for HD ground objects and grass.
      */
     groundMaterials?: Uint8Array[][];
 
@@ -121,8 +185,16 @@ export class SceneBuffer {
         readonly textureIdIndexMap: Map<number, number>,
         initVertexCount: number,
         readonly smoothActor: boolean = false,
+        readonly hdMaterials: boolean = smoothActor,
+        readonly roofCutawayGeometry: boolean = false,
     ) {
-        this.vertexBuf = new VertexBuffer(initVertexCount, smoothActor ? ACTOR_VERTEX_STRIDE : VertexBuffer.STRIDE);
+        const worldStride = hdMaterials ? VertexBuffer.HD_STRIDE : VertexBuffer.STRIDE;
+        this.vertexBuf = new VertexBuffer(initVertexCount, smoothActor ? ACTOR_VERTEX_STRIDE : worldStride);
+        this.indices = new IndexBuffer(initVertexCount);
+    }
+
+    createModelInfoTextureData(commands: DrawCommand[]): Uint16Array {
+        return createModelInfoTextureData(commands, this.hdMaterials);
     }
 
     vertexCount(): number {
@@ -182,42 +254,57 @@ export class SceneBuffer {
         return (finalHue << 10) + (finalSat << 7) + finalLum;
     }
 
-    addTerrainTile(tile: SceneTile, offsetX: number, offsetY: number): void {
+    addTerrainTile(tile: SceneTile, offsetX: number, offsetY: number, blend?: HdGroundBlend, renderLevel = tile.level): void {
         const tileModel = tile.tileModel;
         if (!tileModel) {
             return;
         }
         for (const face of tileModel.faces) {
-            const groundMaterial = hdGroundMaterial(
-                face.isOverlay ? tileModel.overlayId : tileModel.underlayId,
-                face.isOverlay,
-                face.isOverlay ? tileModel.overlayHsl : tileModel.blendUnderlayHslSw,
-            );
-            for (const vertex of face.vertices) {
-                const textureIndex = this.textureIdIndexMap.get(vertex.textureId) ?? -1;
-
-                if (textureIndex !== -1) {
-                    this.usedTextureIds.add(vertex.textureId);
-                }
-
-                const index = this.vertexBuf.addVertex(
-                    vertex.x + offsetX,
-                    vertex.y,
-                    vertex.z + offsetY,
-                    vertex.hsl,
-                    0xff,
-                    // Untextured terrain never samples its cache UVs. Negative
-                    // U encodes the HD recipe without changing HSL or priorities.
-                    vertex.textureId === -1 ? -groundMaterial / 64 : vertex.u,
-                    vertex.v,
-                    textureIndex,
-                );
-
-                this.indices.push(index);
-            }
+            const recipe = this.hdMaterials ? hdGroundFaceRecipe(tileModel, face.isOverlay) : 0;
+            this.addTerrainFace(tile, face.vertices, recipe, offsetX, offsetY, blend, renderLevel);
         }
     }
 
+    addTerrainFace(tile: SceneTile, vertices: SceneTileModel["faces"][number]["vertices"], recipe: HdGroundMaterial,
+        offsetX: number, offsetY: number, blend: HdGroundBlend | undefined, renderLevel: number): void {
+        const split = blend?.edgeSplit(tile, renderLevel, vertices, recipe);
+        if (!split) {
+            this.addTerrainTriangle(tile, vertices, recipe, offsetX, offsetY, blend, renderLevel);
+            return;
+        }
+        const { edge, midpoint } = split;
+        const a = vertices[edge], b = vertices[(edge + 1) % 3], c = vertices[(edge + 2) % 3];
+        // Keep the winding and allow a second side of the original face to be split too.
+        this.addTerrainFace(tile, [a, midpoint, c], recipe, offsetX, offsetY, blend, renderLevel);
+        this.addTerrainFace(tile, [midpoint, b, c], recipe, offsetX, offsetY, blend, renderLevel);
+    }
+
+    private readonly groundBlendWords = new Uint32Array(3);
+
+    addTerrainTriangle(tile: SceneTile, vertices: SceneTileModel["faces"][number]["vertices"], recipe: HdGroundMaterial,
+        offsetX: number, offsetY: number, blend: HdGroundBlend | undefined, renderLevel: number): void {
+        const words = this.groundBlendWords;
+        const mixedRecipes = blend?.writeFace(words, tile, renderLevel, vertices, recipe) ?? false;
+        for (let corner = 0; corner < 3; corner++) {
+            const vertex = vertices[corner];
+            const textureIndex = this.textureIdIndexMap.get(vertex.textureId) ?? -1;
+            if (textureIndex !== -1) {
+                this.usedTextureIds.add(vertex.textureId);
+            }
+            const blendWord = blend ? words[corner] : 0;
+            // Stock terrain keeps its palette and base HD recipe. Only blendable untextured
+            // triangles use the spare V and scenery metadata word for 117 HD interpolation.
+            const index = this.vertexBuf.addVertex(vertex.x + offsetX, vertex.y, vertex.z + offsetY, vertex.hsl, 0xff,
+                this.hdMaterials && vertex.textureId === -1 ? -recipe / 64 : vertex.u, blendWord ? (mixedRecipes ? corner : 0) : vertex.v,
+                textureIndex, true, 0, false, 0, undefined, 0, false, false, false, blendWord);
+            this.indices.push(index);
+        }
+    }
+
+    private readonly authoredUvs = new Float32Array(6);
+    private readonly faceScratch = new ModelFaceScratch();
+    /** addModelGroup's per-model offset (addModel only reads it). */
+    private readonly modelOffset: vec3 = [0, 0, 0];
     private heightBounds: number[][] = [];
     private rangeCache = new WeakMap<DrawCommand, DrawRange>();
     private animationBounds = new WeakMap<AnimationFrames, number[] | null>();
@@ -236,6 +323,16 @@ export class SceneBuffer {
         const cached = this.rangeCache.get(command);
         if (cached) return cached;
         const range = newDrawRange(command.offset, command.elements, command.instances.length);
+        // Upper-floor scenery batches share a placement tile. Merged batches and
+        // terrain record it explicitly, while instanced and animated locs retain it.
+        const instance = command.instances[0];
+        if (this.roofCutawayGeometry && (instance.planeCullLevel ?? instance.level) > 0) {
+            range.roofTile = command.roofTile ??
+                (instance.contourGround !== ContourGroundType.TERRAIN ? modelRoofTile(instance) : undefined);
+        }
+        if (command.hdTerrainGap) range.hdTerrainGap = true;
+        if (command.hdBlendSlot) range.hdBlendSlot = command.hdBlendSlot;
+        if (command.hdBackfaces) range.hdBackfaces = true;
         // Terrain ranges share identical instance data within each plane, so
         // contiguous visible chunks may be coalesced on the single-draw backend.
         if (command.instances.length === 1 && command.instances[0].contourGround === ContourGroundType.TERRAIN)
@@ -245,13 +342,14 @@ export class SceneBuffer {
             const base = command.bounds ?? this.geometryBounds(command.offset, command.elements);
             if (!base) return range;
             const bounds = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+            const margin = command.wind ? 2.05 : 0.05;
             for (const instance of command.instances) {
                 const heights = instance.contourGround < ContourGroundType.NONE ? this.heightBounds[instance.level] ?? [-16384, 16384] : [0, 0];
                 const height = Math.round(instance.heightOffset / 8) * 8;
                 const shift = [instance.sceneX, -height, instance.sceneZ];
                 for (let axis = 0; axis < 3; axis++) {
-                    bounds[axis] = Math.min(bounds[axis], (base[axis] + shift[axis] + (axis === 1 ? heights[0] : 0)) / 128 - 0.05);
-                    bounds[axis + 3] = Math.max(bounds[axis + 3], (base[axis + 3] + shift[axis] + (axis === 1 ? heights[1] : 0)) / 128 + 0.05);
+                    bounds[axis] = Math.min(bounds[axis], (base[axis] + shift[axis] + (axis === 1 ? heights[0] : 0)) / 128 - margin);
+                    bounds[axis + 3] = Math.max(bounds[axis + 3], (base[axis + 3] + shift[axis] + (axis === 1 ? heights[1] : 0)) / 128 + margin);
                 }
             }
             if (bounds.every(Number.isFinite)) range.bounds = bounds;
@@ -265,7 +363,7 @@ export class SceneBuffer {
         const first = offset / 4;
         if (!Number.isInteger(first) || first < 0 || first + elements > this.indices.length) return undefined;
         for (let i = first; i < first + elements; i++) {
-            const vertex = this.indices[i] * this.vertexBuf.stride;
+            const vertex = this.indices.get(i) * this.vertexBuf.stride;
             const x = (this.vertexBuf.view.getUint32(vertex, true) >>> 17) - 16384;
             const y = 16384 - (this.vertexBuf.view.getUint32(vertex + 4, true) & 32767);
             const z = (this.vertexBuf.view.getUint32(vertex + 8, true) >>> 17) - 16384;
@@ -276,41 +374,105 @@ export class SceneBuffer {
     }
 
     /**
-     * A finished buffer kept apart from the one it was built in: its packed vertices, indices and
-     * draw commands (offsets relative to the fragment), ready for appendFragment to rebase.
-     * Draw commands carry their bounds, so a re-used fragment skips the geometry scan.
+     * Runs `build` (geometry for this buffer) as if into a fresh SceneBuffer, but writes straight after
+     * what this buffer holds: the chunk gets its own draw command lists, HD routed faces, texture set
+     * and vertex dedup, so its output is what a fresh buffer appended with appendFragment would give,
+     * without building, copying and copying again. Its commands then join this buffer's lists.
      */
-    toFragment(): SceneFragment {
-        const vertexBytes = this.vertexBuf.byteArray().slice();
-        const indices = Int32Array.from(this.indices);
-        const bounded = new Map<DrawCommand, DrawCommand>();
-        const commands = SCENE_COMMAND_LISTS.map((list) => this[list].map((command) => {
-            let copy = bounded.get(command);
-            if (!copy) {
-                copy = { ...command, bounds: command.bounds ?? (command.elements > 0
-                    ? this.geometryBounds(command.offset, command.elements) : undefined) };
-                bounded.set(command, copy);
-            }
-            return copy;
-        }));
+    *buildChunk(build: Generator<void>): Generator<void, SceneChunk> {
+        const outerLists = SCENE_COMMAND_LISTS.map((list) => this[list]);
+        const outerRouted = this.hdRoutedFaces, outerTextures = this.usedTextureIds;
+        const outerVertexIndices = this.vertexBuf.vertexIndices;
+        const vertexOffset = this.vertexCount(), indexOffset = this.indices.length;
+        const vertexIndices = this.chunkVertexIndices ??= new Int32IndexMap();
+        vertexIndices.clear();
+        for (const list of SCENE_COMMAND_LISTS) this[list] = [];
+        this.hdRoutedFaces = [];
+        this.usedTextureIds = new Set();
+        this.vertexBuf.vertexIndices = vertexIndices;
+        let lists: DrawCommand[][] = [], textures = this.usedTextureIds;
+        try {
+            yield* build;
+        } finally {
+            lists = SCENE_COMMAND_LISTS.map((list) => this[list]);
+            textures = this.usedTextureIds;
+            SCENE_COMMAND_LISTS.forEach((list, i) => { this[list] = outerLists[i]; });
+            this.hdRoutedFaces = outerRouted;
+            this.usedTextureIds = outerTextures;
+            this.vertexBuf.vertexIndices = outerVertexIndices;
+        }
+        SCENE_COMMAND_LISTS.forEach((list, i) => {
+            const target = this[list];
+            for (const command of lists[i]) target.push(command);
+        });
+        for (const texture of textures) this.usedTextureIds.add(texture);
         return {
-            vertexBytes,
-            vertexCount: this.vertexCount(),
-            indices,
-            usedTextureIds: Array.from(this.usedTextureIds),
-            commands,
-            byteLength: vertexBytes.byteLength + indices.byteLength,
+            vertexOffset, vertexCount: this.vertexCount() - vertexOffset,
+            indexOffset, indexCount: this.indices.length - indexOffset,
+            usedTextureIds: Array.from(textures),
+            commands: this.placementCommands(lists, indexOffset * 4),
         };
     }
 
+    /**
+     * Copies of draw commands for a stored fragment, offsets made relative to `byteBase`. They carry
+     * their bounds, so a re-used fragment skips the geometry scan, and placement metadata only.
+     */
+    private placementCommands(lists: DrawCommand[][], byteBase: number): DrawCommand[][] {
+        const copies = new Map<DrawCommand, DrawCommand>();
+        return lists.map((list) => list.map((command) => {
+            let copy = copies.get(command);
+            if (!copy) {
+                // Packing needs placement metadata, never the SceneModel's decoded model mesh.
+                const instances = command.instances.map((instance): ModelInfo => ({
+                    sceneX: instance.sceneX, sceneZ: instance.sceneZ, heightOffset: instance.heightOffset,
+                    level: instance.level, planeCullLevel: instance.planeCullLevel, roofTile: instance.roofTile,
+                    contourGround: instance.contourGround, priority: instance.priority,
+                    interactType: instance.interactType, interactId: instance.interactId,
+                    hdGroundColor: instance.hdGroundColor, hdFaceProfile: instance.hdFaceProfile,
+                    doubleSided: instance.doubleSided,
+                }));
+                copy = { ...command, offset: command.offset - byteBase, instances, bounds: command.bounds ?? (command.elements > 0
+                    ? this.geometryBounds(command.offset, command.elements) : undefined) };
+                copies.set(command, copy);
+            }
+            return copy;
+        }));
+    }
+
+    /**
+     * Fragments of consecutive chunks of this buffer, to keep after the buffer itself is handed off:
+     * one compact copy of their geometry, which every fragment views (indices stay as this buffer
+     * numbers them, with indexBase).
+     */
+    chunkFragments(chunks: readonly SceneChunk[]): SceneFragment[] {
+        if (chunks.length === 0) return [];
+        const stride = this.vertexBuf.stride, first = chunks[0], last = chunks[chunks.length - 1];
+        const vertexBytes = this.vertexBuf.bytes.slice(first.vertexOffset * stride, (last.vertexOffset + last.vertexCount) * stride);
+        const indices = new Int32Array(last.indexOffset + last.indexCount - first.indexOffset);
+        const base = first.indexOffset;
+        indices.set(this.indices.view(base, base + indices.length));
+        return chunks.map((chunk) => {
+            const vertexStart = (chunk.vertexOffset - first.vertexOffset) * stride, indexStart = chunk.indexOffset - base;
+            const fragmentVertices = vertexBytes.subarray(vertexStart, vertexStart + chunk.vertexCount * stride);
+            const fragmentIndices = indices.subarray(indexStart, indexStart + chunk.indexCount);
+            return {
+                vertexBytes: fragmentVertices, vertexCount: chunk.vertexCount,
+                indices: fragmentIndices, indexBase: chunk.vertexOffset,
+                usedTextureIds: chunk.usedTextureIds, commands: chunk.commands,
+                byteLength: fragmentVertices.byteLength + fragmentIndices.byteLength,
+            };
+        });
+    }
+
     /** Adds a fragment after what this buffer holds, rebasing its indices and draw commands. */
-    appendFragment(fragment: SceneFragment): void {
+    appendFragment(fragment: SceneFragment): SceneChunk {
         const vertexOffset = this.vertexCount(), indexOffset = this.indexByteOffset();
         this.vertexBuf.ensureSize(fragment.vertexCount);
         this.vertexBuf.bytes.set(fragment.vertexBytes, this.vertexBuf.byteOffset());
         this.vertexBuf.offset += fragment.vertexCount;
-        const indices = this.indices, source = fragment.indices;
-        for (let i = 0; i < source.length; i++) indices.push(source[i] + vertexOffset);
+        const source = fragment.indices;
+        this.indices.appendRebased(source, vertexOffset - (fragment.indexBase ?? 0));
         for (const texture of fragment.usedTextureIds) this.usedTextureIds.add(texture);
         // A command shared by two lists (merged and interact) stays one object, as when built.
         const rebased = new Map<DrawCommand, DrawCommand>();
@@ -324,6 +486,11 @@ export class SceneBuffer {
                 this[list].push(copy);
             }
         });
+        return {
+            vertexOffset, vertexCount: fragment.vertexCount,
+            indexOffset: indexOffset / 4, indexCount: source.length,
+            usedTextureIds: fragment.usedTextureIds, commands: fragment.commands,
+        };
     }
 
     appendFarScenery(far: SceneBuffer): void {
@@ -331,7 +498,7 @@ export class SceneBuffer {
         this.vertexBuf.ensureSize(far.vertexCount());
         this.vertexBuf.bytes.set(far.vertexBuf.byteArray(), this.vertexBuf.byteOffset());
         this.vertexBuf.offset += far.vertexCount();
-        for (const index of far.indices) this.indices.push(index + vertexOffset);
+        this.indices.appendRebased(far.indices.view(), vertexOffset);
         for (const texture of far.usedTextureIds) this.usedTextureIds.add(texture);
         const commands = (items: DrawCommand[]) => items.map(command => ({ ...command, offset: command.offset + indexOffset }));
         this.drawCommandsLod = commands(far.drawCommands);
@@ -342,12 +509,41 @@ export class SceneBuffer {
         return finishBuild(this.addTerrainSteps(scene, borderSize, maxLevel, coreSize, worldTileOffset));
     }
 
+    private groundBlend?: HdGroundBlend;
+
     *addTerrainSteps(scene: Scene, borderSize: number, maxLevel: number, coreSize: number = Scene.MAP_SQUARE_SIZE, worldTileOffset: number = borderSize, farOnly = false): Generator<void, number> {
         this.setHeightBounds(scene);
-        // The grid covers the whole scene (border included), not just the meshed core, so
-        // fragments at the edge of the visible core can still sample their border neighbours.
-        this.groundMaterials = buildGroundMaterialGrid(scene);
-        this.groundColors = buildGroundColorGrid(scene);
+        // Use the same set of surfaces as the actual mesh, including the neighbours outside
+        // the drawn core. The donor pass yields by column for the streaming worker.
+        const blend = this.hdMaterials ? new HdGroundBlend(scene.sizeY * 128 + 1) : undefined;
+        this.groundBlend = undefined;
+        if (blend) {
+            for (let x = 0; x < scene.sizeX; x++) {
+                yield;
+                for (let level = 0; level < scene.levels; level++) for (let y = 0; y < scene.sizeY; y++) {
+                    const forced = getForcedGroundTerrainTile(scene, level, x, y);
+                    if (forced) blend.addTile(forced, level);
+                    const tile = getRenderableTerrainTile(scene, level, x, y, maxLevel);
+                    if (!tile) continue;
+                    blend.addTile(tile, level);
+                    const linked = level === 0 ? getBridgeLinkedBelow(tile) : undefined;
+                    if (linked) blend.addTile(linked, level);
+                }
+            }
+            const hasShoreline = yield* blend.repairShorelines((x, y, originalLevel) => {
+                if (x < 0 || x >= scene.sizeX || y < 0 || y >= scene.sizeY) return;
+                const forced = getForcedGroundTerrainTile(scene, 0, x, y);
+                if (forced?.originalLevel === originalLevel) return forced;
+                const tile = getRenderableTerrainTile(scene, 0, x, y, maxLevel);
+                if (tile?.originalLevel === originalLevel) return tile;
+                const linked = getBridgeLinkedBelow(tile);
+                return linked?.originalLevel === originalLevel ? linked : undefined;
+            });
+            this.groundBlend = hasShoreline ? blend : undefined;
+            // Keep the bordered tile grids for grass and other consumers of the authored tile data.
+            this.groundMaterials = buildGroundMaterialGrid(scene);
+            this.groundColors = buildGroundColorGrid(scene);
+        }
         const before = this.vertexCount(), offset = -worldTileOffset * 128;
         const endX = borderSize + coreSize, endY = borderSize + coreSize;
         for (let level = 0; level < scene.levels; level++) for (let detail = farOnly ? 1 : 0; detail < 2; detail++) {
@@ -357,39 +553,168 @@ export class SceneBuffer {
                 const instance: ModelInfo = { sceneX: 0, sceneZ: 0, heightOffset: 0, level,
                     contourGround: ContourGroundType.TERRAIN, priority: 0, interactType: InteractType.NONE, interactId: 0xffff };
                 const chunk: [number, number] = [cx - worldTileOffset, cy - worldTileOffset];
-                const start = this.indexByteOffset();
-                if (detail === 0) {
-                    for (let x = cx; x < ex; x++) for (let y = cy; y < ey; y++) addTerrainCell(this, scene, level, x, y, maxLevel, offset);
+                const emit = (start: number, roofTile?: [number, number]) => {
+                    const elements = (this.indexByteOffset() - start) / 4;
+                    if (elements === 0) return;
+                    const command: DrawCommand = { offset: start, elements, instances: [instance], chunk, roofTile };
+                    if (detail === 0) {
+                        this.drawCommands.push(command); this.drawCommandsInteract.push(command);
+                    } else {
+                        this.drawCommandsLod.push(command); this.drawCommandsInteractLod.push(command);
+                    }
+                };
+                if (this.roofCutawayGeometry && level > 0 && !farOnly) {
+                    for (let x = cx; x < ex; x++) for (let y = cy; y < ey; y++) {
+                        const start = this.indexByteOffset();
+                        addTerrainCell(this, scene, level, x, y, maxLevel, offset, blend);
+                        emit(start, [x - worldTileOffset, y - worldTileOffset]);
+                    }
                 } else {
-                    addFarTerrainChunk(this, scene, level, cx, cy, ex, ey, maxLevel, offset);
-                }
-                const command: DrawCommand = { offset: start, elements: (this.indexByteOffset() - start) / 4, instances: [instance], chunk };
-                if (command.elements === 0) continue;
-                if (detail === 0) {
-                    this.drawCommands.push(command); this.drawCommandsInteract.push(command);
-                } else {
-                    this.drawCommandsLod.push(command); this.drawCommandsInteractLod.push(command);
+                    const start = this.indexByteOffset();
+                    if (detail === 0) {
+                        for (let x = cx; x < ex; x++) for (let y = cy; y < ey; y++) addTerrainCell(this, scene, level, x, y, maxLevel, offset, blend);
+                    } else {
+                        addFarTerrainChunk(this, scene, level, cx, cy, ex, ey, maxLevel, offset, blend);
+                    }
+                    emit(start);
                 }
             }
         }
         return this.vertexCount() - before;
     }
 
+    *addTerrainGapSteps(
+        scene: Scene, border: number, size: number, farOnly: boolean,
+        insideArea: (x: number, z: number) => boolean, locDraws: readonly DrawCommand[],
+    ): Generator<void> {
+        const occupied = new Set<string>();
+        const terrain = farOnly ? this.drawCommandsLod : this.drawCommands;
+        for (const commands of [terrain, locDraws]) for (const command of commands) {
+            if (!command.elements) continue;
+            const instance = command.instances[0];
+            const [x, z] = command.chunk ?? [
+                Math.floor(instance.sceneX / 1024) * 8,
+                Math.floor(instance.sceneZ / 1024) * 8,
+            ];
+            occupied.add(`${x},${z}`);
+        }
+        const origin: ModelInfo = { sceneX: 0, sceneZ: 0, heightOffset: 0, level: 0,
+            contourGround: ContourGroundType.TERRAIN, priority: 0, interactType: InteractType.NONE, interactId: 0xffff };
+        const end = border + size, offset = -border * 128;
+        for (let cx = border; cx < end; cx += SCENERY_CHUNK_SIZE) for (let cz = border; cz < end; cz += SCENERY_CHUNK_SIZE) {
+            const chunk: [number, number] = [cx - border, cz - border];
+            if (!occupied.has(`${chunk[0]},${chunk[1]}`)) continue;
+            yield;
+            const start = this.indexByteOffset();
+            const endX = Math.min(end, cx + SCENERY_CHUNK_SIZE), endZ = Math.min(end, cz + SCENERY_CHUNK_SIZE);
+            for (let x = cx; x < endX; x++) for (let z = cz; z < endZ; z++) {
+                if (insideArea(x, z)) addHdTerrainGapTile(this, scene, x, z, offset, this.groundBlend);
+            }
+            const elements = (this.indexByteOffset() - start) / 4;
+            if (!elements) continue;
+            const command: DrawCommand = { offset: start, elements, instances: [origin], chunk, hdTerrainGap: true };
+            // Share the same caps at both detail levels. Keep all pick data on the original terrain.
+            if (!farOnly) this.drawCommands.push(command);
+            this.drawCommandsLod.push(command);
+        }
+        this.groundBlend = undefined;
+    }
+
+    private splitHdScenerySpan(offset: number, elements: number, stockAlpha: boolean): Map<number, GeometrySpan> | undefined {
+        const first = offset / 4, end = first + elements;
+        const candidates = this.hdRoutedFaces;
+        let lower = 0, upper = candidates.length;
+        while (lower < upper) {
+            const middle = (lower + upper) >>> 1;
+            if (candidates[middle].index < first) lower = middle + 1;
+            else upper = middle;
+        }
+        if (candidates[lower] === undefined || candidates[lower].index >= end) return undefined;
+
+        const faces = new Map<number, { first: number; contiguous: boolean; indices: number[] }>();
+        const append = (route: number, index: number, reverse: boolean) => {
+            let group = faces.get(route);
+            if (!group) {
+                group = { first: index, contiguous: true, indices: [] };
+                faces.set(route, group);
+            }
+            group.contiguous &&= !reverse && index === group.first + group.indices.length;
+            const indices = this.indices;
+            group.indices.push(indices.get(index + (reverse ? 2 : 0)), indices.get(index + 1), indices.get(index + (reverse ? 0 : 2)));
+        };
+        for (let index = first; index < end; index += 3) {
+            const face = candidates[lower]?.index === index ? candidates[lower++] : undefined;
+            const route = stockAlpha ? 0 : face?.blendSlot ?? 0;
+            append(route, index, false);
+            if (face?.backface) append(route | HD_BACKFACES_ROUTE, index, true);
+        }
+        if (faces.size === 1 && faces.has(0)) return undefined;
+
+        const split = new Map<number, GeometrySpan>();
+        for (const [route, group] of faces) {
+            const span = { offset: group.contiguous ? group.first * 4 : this.indexByteOffset(), elements: group.indices.length };
+            if (!group.contiguous) for (const index of group.indices) this.indices.push(index);
+            split.set(route, span);
+        }
+        return split;
+    }
+
+    /** Share the flagged index spans between the two render passes, leaving the pick commands intact. */
+    splitHdSceneryDrawCommands(): void {
+        if (this.hdRoutedFaces.length === 0) return;
+        const spans = new Map<string, Map<number, GeometrySpan> | undefined>();
+        const splitCommands = (commands: DrawCommand[], stockAlpha: boolean, promoted?: DrawCommand[]) => {
+            const result: DrawCommand[] = [];
+            for (const command of commands) {
+                const key = `${command.offset}:${command.elements}:${stockAlpha}`;
+                if (!spans.has(key)) spans.set(key, this.splitHdScenerySpan(command.offset, command.elements, stockAlpha));
+                const split = spans.get(key);
+                if (!split) {
+                    result.push(command);
+                    continue;
+                }
+                for (const [route, span] of split) {
+                    const subset = hdRouteCommand(command, route, span);
+                    result.push(subset);
+                    if (subset.hdBlendSlot) promoted?.push(subset);
+                }
+            }
+            return result;
+        };
+        this.drawCommandsAlpha = splitCommands(this.drawCommandsAlpha, true);
+        this.drawCommandsLodAlpha = splitCommands(this.drawCommandsLodAlpha, true);
+        this.drawCommands = splitCommands(this.drawCommands, false, this.drawCommandsAlpha);
+        this.drawCommandsLod = splitCommands(this.drawCommandsLod, false, this.drawCommandsLodAlpha);
+    }
+
     addModelAnimFrame(
         model: Model,
         transparent: boolean,
-        actorNormals?: Uint16Array,
+        actorNormals?: Uint16Array | ActorNormalData,
         doubleSided: boolean = false,
-        locId: number = -1,
-    ): DrawRange {
+        modelId: number = -1,
+        kind: HdModelKind = "loc",
+        hdGroundColor?: HdGroundObjectColor,
+        faceProfile?: number,
+    ): AnimationDrawRange {
         // Optimized: filter transparency in single pass instead of getModelFaces() + filter()
-        const faces = getModelFacesFiltered(model, this.textureLoader, transparent);
+        const faces = getModelFacesFiltered(model, this.textureLoader, transparent, this.faceScratch);
 
         const offset = this.indexByteOffset();
-        this.addModel(model, faces, undefined, true, actorNormals, doubleSided, locId);
+        this.addModel(model, faces, undefined, true, actorNormals, doubleSided, modelId, kind, hdGroundColor, faceProfile);
         const elements = (this.indexByteOffset() - offset) / 4;
 
-        return newDrawRange(offset, elements, 1);
+        const range: AnimationDrawRange = newDrawRange(offset, elements, 1);
+        const split = !this.smoothActor ? this.splitHdScenerySpan(offset, elements, transparent) : undefined;
+        if (split) {
+            const base = split.get(0);
+            const byRoute: Record<number, DrawRange> = {};
+            for (const [route, span] of split) {
+                if (route) byRoute[route] = newDrawRange(span.offset, span.elements);
+            }
+            range.hdParts = { base: base ? newDrawRange(base.offset, base.elements) : NULL_DRAW_RANGE, byRoute };
+        }
+        return range;
     }
 
     addLocAnimatedGroups(groups: Iterable<LocAnimatedGroup>): LocAnimatedData[] {
@@ -418,41 +743,21 @@ export class SceneBuffer {
             this.animationBounds.set(anim, cachedBounds);
         }
         const bounds = cachedBounds ?? undefined;
+        const flags = this.hdMaterials ? hdWindFlags(loc.interactId) : 0;
+        const wind = flags && bounds ? { flags, modelHeight: Math.max(1, Math.abs(bounds[1]), Math.abs(bounds[4])) } : undefined;
 
-        // Normal (merged)
-        const drawRangeIndex = this.drawCommands.length;
-        this.drawCommands.push({
-            offset: 0,
-            elements: 0,
-            instances: [loc], bounds,
-        });
-        const drawRangeAlphaIndex = this.drawCommandsAlpha.length;
-        if (anim.framesAlpha) {
-            this.drawCommandsAlpha.push({
-                offset: 0,
-                elements: 0,
-                instances: [loc], bounds,
-            });
-        }
-        // Lod (merged)
-        let drawRangeLodIndex = -1;
-        let drawRangeLodAlphaIndex = -1;
-        if (!loc.lowDetail) {
-            drawRangeLodIndex = this.drawCommandsLod.length;
-            this.drawCommandsLod.push({
-                offset: 0,
-                elements: 0,
-                instances: [loc], bounds,
-            });
-            if (anim.framesAlpha) {
-                drawRangeLodAlphaIndex = this.drawCommandsLodAlpha.length;
-                this.drawCommandsLodAlpha.push({
-                    offset: 0,
-                    elements: 0,
-                    instances: [loc], bounds,
-                });
-            }
-        }
+        const visibleCommands = (opaque: DrawCommand[], alpha: DrawCommand[]) => {
+            const indices = [opaque.length, alpha.length] as const;
+            const placeholder = { offset: 0, elements: 0, instances: [loc], bounds, wind };
+            opaque.push(placeholder);
+            if (anim.framesAlpha || anim.hdRoutes?.alpha.length) alpha.push({ ...placeholder });
+            for (const route of anim.hdRoutes?.opaque ?? []) opaque.push(hdRouteCommand(placeholder, route));
+            for (const route of anim.hdRoutes?.alpha ?? []) alpha.push(hdRouteCommand(placeholder, route));
+            return indices;
+        };
+        const [drawRangeIndex, drawRangeAlphaIndex] = visibleCommands(this.drawCommands, this.drawCommandsAlpha);
+        const [drawRangeLodIndex, drawRangeLodAlphaIndex] = loc.lowDetail ? [-1, -1]
+            : visibleCommands(this.drawCommandsLod, this.drawCommandsLodAlpha);
 
         // Interact (non merged)
         const drawRangeInteractIndex = this.drawCommandsInteract.length;
@@ -523,24 +828,24 @@ export class SceneBuffer {
             const model = sceneModel.model;
 
             // Optimized: filter transparency in single pass instead of getModelFaces() + filter()
-            const faces = getModelFacesFiltered(model, this.textureLoader, group.transparent);
+            const faces = getModelFacesFiltered(model, this.textureLoader, group.transparent, this.faceScratch);
 
-            const vertexOffset: vec3 = [
-                sceneModel.sceneX,
-                sceneModel.sceneHeight,
-                sceneModel.sceneZ,
-            ];
-            if (sceneModel.heightOffset !== 0) {
-                vertexOffset[1] = -sceneModel.heightOffset;
-            }
+            const vertexOffset = this.modelOffset;
+            vertexOffset[0] = sceneModel.sceneX;
+            vertexOffset[1] = sceneModel.heightOffset !== 0 ? -sceneModel.heightOffset : sceneModel.sceneHeight;
+            vertexOffset[2] = sceneModel.sceneZ;
             const offset = this.indexByteOffset();
-            this.addModel(model, faces, vertexOffset, true, undefined, sceneModel.doubleSided, sceneModel.interactId);
+            this.addModel(model, faces, vertexOffset, true, undefined, sceneModel.doubleSided,
+                sceneModel.interactType === InteractType.LOC ? sceneModel.interactId : -1, "loc", sceneModel.hdGroundColor,
+                sceneModel.hdFaceProfile);
             const elements = (this.indexByteOffset() - offset) / 4;
 
             const drawCommand: DrawCommand = {
                 offset: offset,
                 elements: elements,
+                hdLocVisibility: group.hdLocVisibility,
                 chunk: [Math.floor(sceneModel.sceneX / 1024) * 8, Math.floor(sceneModel.sceneZ / 1024) * 8],
+                roofTile: this.roofCutawayGeometry && group.planeCullLevel > 0 ? modelRoofTile(sceneModel) : undefined,
                 instances: [
                     {
                         sceneX: 0,
@@ -552,6 +857,7 @@ export class SceneBuffer {
                         priority: group.priority,
                         interactType: sceneModel.interactType,
                         interactId: sceneModel.interactId,
+                        hdGroundColor: sceneModel.hdGroundColor,
                     },
                 ],
             };
@@ -574,7 +880,10 @@ export class SceneBuffer {
             const drawCommand: DrawCommand = {
                 offset: groupOffset,
                 elements: groupElements,
+                hdVoidDense: group.hdVoidDense,
+                hdLocVisibility: group.hdLocVisibility,
                 chunk: [Math.floor(group.models[0].sceneX / 1024) * 8, Math.floor(group.models[0].sceneZ / 1024) * 8],
+                roofTile: this.roofCutawayGeometry && group.planeCullLevel > 0 ? modelRoofTile(group.models[0]) : undefined,
                 instances: [
                     {
                         sceneX: 0,
@@ -586,6 +895,7 @@ export class SceneBuffer {
                         priority: group.priority,
                         interactType: InteractType.NONE,
                         interactId: 0xffff,
+                        hdGroundColor: group.models[0].hdGroundColor,
                     },
                 ],
             };
@@ -609,9 +919,12 @@ export class SceneBuffer {
         faces: ModelFace[],
         offset?: vec3,
         reuseVertices: boolean = true,
-        actorNormals?: Uint16Array,
+        actorNormals?: Uint16Array | ActorNormalData,
         doubleSided: boolean = false,
-        locId: number = -1,
+        modelId: number = -1,
+        kind: HdModelKind = "loc",
+        hdGroundColor?: HdGroundObjectColor,
+        faceProfile = this.hdMaterials ? hdAuthoredFaceProfileIndex(kind, modelId) : -1,
     ): void {
         if (faces.length === 0) {
             return;
@@ -620,7 +933,11 @@ export class SceneBuffer {
         const verticesX = model.verticesX;
         let verticesY = model.verticesY;
         const verticesZ = model.verticesZ;
-        const normals = this.smoothActor ? actorNormals ?? buildActorNormals(model) : undefined;
+        const normalData: ActorNormalData | undefined = actorNormals instanceof Uint16Array ? { smooth: actorNormals } : actorNormals;
+        const normals = this.smoothActor ? normalData?.smooth ?? buildActorNormals(model) : undefined;
+        const characterMesh = !!normals && (kind === "npc" || kind === "loc");
+        const voidNpc = this.hdMaterials && kind === "npc" ? hdVoidNpcProfile(modelId) : 0;
+        const tzHaarProfile = this.hdMaterials && kind === "loc" && !this.smoothActor ? hdTzHaarProfileIndex(modelId) : -1;
 
         let sceneX = 0;
         let sceneZ = 0;
@@ -640,6 +957,9 @@ export class SceneBuffer {
 
         // const modelTexCoords = computeTextureCoords(model);
         const modelTexCoords = model.uvs;
+        const materialProfile = this.hdMaterials ? hdAuthoredMaterialProfile(faceProfile) : undefined;
+        const authoredSidedness = this.hdMaterials && !this.smoothActor && !doubleSided && hdFaceProfileCanBeDoubleSided(faceProfile);
+        const authoredUvs = this.authoredUvs;
 
         if (model.faceTextures && !modelTexCoords) {
             throw new Error("Model has face textures but no texture coordinates");
@@ -656,8 +976,9 @@ export class SceneBuffer {
             let hslA = model.faceColors1[index];
             let hslB = model.faceColors2[index];
             let hslC = model.faceColors3[index];
+            const flatShadedFace = hslC === -1;
 
-            if (hslC === -1) {
+            if (flatShadedFace) {
                 hslC = hslB = hslA;
             }
 
@@ -676,7 +997,7 @@ export class SceneBuffer {
             let u2: number = 0;
             let v2: number = 0;
 
-            if (modelTexCoords) {
+            if (modelTexCoords && textureIndex >= 0) {
                 const texCoordIdx = index * 6;
                 u0 = modelTexCoords[texCoordIdx];
                 v0 = modelTexCoords[texCoordIdx + 1];
@@ -692,16 +1013,53 @@ export class SceneBuffer {
             }
 
             // Untextured faces have no UV use in vanilla; V=-1 marks HD light-source faces.
-            if (textureIndex === -1 && isHdLightSourceFace(locId, model, index)) v0 = v1 = v2 = -1;
+            const emitter = this.hdMaterials && kind === "loc" && textureIndex === -1 && isHdLightSourceFace(modelId, model, index);
+            if (emitter) v0 = v1 = v2 = -1;
 
             const fa = facesA[index];
             const fb = facesB[index];
             const fc = facesC[index];
+            const sourceHsl = model.faceColors?.[index] ?? (model.faceColors1[index] & 0xffff);
+            const sourceOpacity = 255 - ((model.faceAlphas?.[index] ?? 0) & 255);
+            const material = materialProfile && selectHdMaterialFromProfile(
+                materialProfile, textureIndex, textureId, sourceHsl, sourceOpacity, index, model.faceCount,
+            );
+            if (material) {
+                fillHdFaceUvs(authoredUvs, material, model, index, model.hdUvOrientation);
+                fitHdFaceUvsForPacking(authoredUvs);
+                const stockTextures = hdAuthoredStockTextures(material.slot);
+                if (stockTextures) for (const stock of stockTextures) {
+                    if (this.textureIdIndexMap.has(stock)) this.usedTextureIds.add(stock);
+                }
+            }
+            const materialSlot = material?.slot ?? 0;
+
             // Keep vanilla shaded colours in the original words. HD actors use
             // the unshaded colour in the fourth word, with live tint overrides.
             let baseHsl = model.faceColors?.[index] ?? (hslA & 0xffff);
             if (model.overrideAmount !== 0) baseHsl = this.applyColorOverride(baseHsl, model);
             baseHsl &= 0xffff;
+            const faceFlags = this.hdMaterials && faceProfile >= 0
+                ? hdFaceFlagsForProfile(faceProfile, model, index, model.faceColors1[index], sourceOpacity) & ~HD_FACE_DOUBLE_SIDED : 0;
+            const voidColor = textureId === -1 && hdVoidUntexturedFace(voidNpc, model.faceColors1[index]);
+            const faceNormals = !characterMesh ? normals
+                : (faceFlags & HD_FACE_FLAT_NORMALS) !== 0 ? undefined
+                : flatShadedFace ? normalData?.vanillaFlat : normals;
+            const fallbackNormal = characterMesh ? ACTOR_FACE_NORMAL : 0;
+            const normalA = faceNormals?.[fa] || fallbackNormal;
+            const normalB = faceNormals?.[fb] || fallbackNormal;
+            const normalC = faceNormals?.[fc] || fallbackNormal;
+            const geometricNormal = normalA === ACTOR_FACE_NORMAL || normalB === ACTOR_FACE_NORMAL || normalC === ACTOR_FACE_NORMAL;
+            const compactColor = this.hdMaterials && textureId === -1 &&
+                (!this.smoothActor || geometricNormal || voidColor || (faceFlags & (HD_FACE_BAKED_SHADOW | HD_FACE_PRESERVE_SHADING)) !== 0);
+            const matchGroundColor = compactColor && !!hdGroundColor && hdGroundFaceMatches(hdGroundColor, model.faceColors1[index], alpha);
+            const correction = compactColor && (!this.smoothActor || geometricNormal)
+                ? hdFaceShadeCorrection(normalData?.bakedModel ?? model, fa, fb, fc) : 0;
+            const tzHaarVariant = tzHaarProfile >= 0 && compactColor && !matchGroundColor && !emitter && !faceFlags
+                ? hdTzHaarFaceVariant(tzHaarProfile, model, index, hslA, hslB, hslC) : 0;
+            const actorFlags = this.smoothActor ? packHdActorFaceFlags(faceFlags) : 0;
+            // Textured actor faces do not use the lower HSL word, leaving room for their override.
+            const actorMaterial = textureIndex >= 0 && textureId === HD_VOID_TEXTURE ? Number((voidNpc & 1) !== 0) : baseHsl;
 
             const vxa = sceneX + verticesX[fa];
             const vxb = sceneX + verticesX[fb];
@@ -731,7 +1089,13 @@ export class SceneBuffer {
                 reuseVertices,
                 renderLayer ?? priority,
                 renderLayer !== undefined,
-                normals ? (normals[fa] << 16) | baseHsl : 0,
+                normals ? (normalA << 16) | actorMaterial : 0,
+                compactColor ? packFaceColor(hslA, geometricNormal, baseHsl, correction, emitter, faceFlags, tzHaarVariant) : undefined,
+                actorFlags,
+                matchGroundColor,
+                voidColor,
+                tzHaarVariant !== 0,
+                materialSlot ? packHdAuthoredVertex(materialSlot, authoredUvs[0], authoredUvs[1]) : 0,
             );
             const index1 = this.vertexBuf.addVertex(
                 vxb,
@@ -745,7 +1109,13 @@ export class SceneBuffer {
                 reuseVertices,
                 renderLayer ?? priority,
                 renderLayer !== undefined,
-                normals ? (normals[fb] << 16) | baseHsl : 0,
+                normals ? (normalB << 16) | actorMaterial : 0,
+                compactColor ? packFaceColor(hslB, geometricNormal, baseHsl, correction, emitter, faceFlags, tzHaarVariant) : undefined,
+                actorFlags,
+                matchGroundColor,
+                voidColor,
+                tzHaarVariant !== 0,
+                materialSlot ? packHdAuthoredVertex(materialSlot, authoredUvs[2], authoredUvs[3]) : 0,
             );
             const index2 = this.vertexBuf.addVertex(
                 vxc,
@@ -759,13 +1129,29 @@ export class SceneBuffer {
                 reuseVertices,
                 renderLayer ?? priority,
                 renderLayer !== undefined,
-                normals ? (normals[fc] << 16) | baseHsl : 0,
+                normals ? (normalC << 16) | actorMaterial : 0,
+                compactColor ? packFaceColor(hslC, geometricNormal, baseHsl, correction, emitter, faceFlags, tzHaarVariant) : undefined,
+                actorFlags,
+                matchGroundColor,
+                voidColor,
+                tzHaarVariant !== 0,
+                materialSlot ? packHdAuthoredVertex(materialSlot, authoredUvs[4], authoredUvs[5]) : 0,
             );
 
-            this.indices.push(index0, index1, index2);
+            if (this.hdMaterials && !this.smoothActor) {
+                const index = this.indices.length;
+                const blendSlot = materialSlot && hdAuthoredMaterialTransparent(materialSlot) ? materialSlot : 0;
+                const twoSidedOverride = authoredSidedness &&
+                    (hdFaceFlagsForProfile(faceProfile, model, face.index, sourceHsl, sourceOpacity) & HD_FACE_DOUBLE_SIDED) !== 0;
+                const backface = !doubleSided && (twoSidedOverride || (materialSlot
+                    ? hdAuthoredMaterialDoubleSided(materialSlot) : textureId >= 0 && hdStockTextureDoubleSided(textureId)));
+                if (blendSlot || backface) this.hdRoutedFaces.push({ index, blendSlot, backface });
+                if (doubleSided && blendSlot) this.hdRoutedFaces.push({ index: index + 3, blendSlot, backface: false });
+            }
+            this.indices.push3(index0, index1, index2);
             // Only roofs need an underside. Reuse their packed vertices/UVs;
             // global culling still keeps actors and other scenery single-sided.
-            if (doubleSided) this.indices.push(index2, index1, index0);
+            if (doubleSided) this.indices.push3(index2, index1, index0);
         }
     }
 }
@@ -778,11 +1164,7 @@ function tileGroundMaterial(tile: SceneTile | undefined): number {
     }
     let underlayMaterial = 0;
     for (const face of tileModel.faces) {
-        const material = hdGroundMaterial(
-            face.isOverlay ? tileModel.overlayId : tileModel.underlayId,
-            face.isOverlay,
-            face.isOverlay ? tileModel.overlayHsl : tileModel.blendUnderlayHslSw,
-        );
+        const material = hdGroundFaceRecipe(tileModel, face.isOverlay);
         if (face.isOverlay) {
             if (material > 0) return material;
         } else if (material > 0) {
@@ -855,16 +1237,56 @@ export type ModelFace = {
     textureId: number;
 };
 
+/**
+ * ModelFace objects reused from one model to the next. addModel keeps none of the faces it is
+ * given, and a list of fresh objects per packed model was a large share of a square's garbage.
+ */
+export class ModelFaceScratch {
+    private readonly pool: ModelFace[] = [];
+    readonly list: ModelFace[] = [];
+
+    face(n: number): ModelFace {
+        return this.pool[n] ??= { index: 0, alpha: 0, priority: 0, renderLayer: undefined, textureId: -1 };
+    }
+}
+
 export function isModelFaceTransparent(textureLoader: TextureLoader, face: ModelFace): boolean {
     return (
         face.alpha < 0xff || (face.textureId !== -1 && textureLoader.isTransparent(face.textureId))
     );
 }
 
+/** A compact HD face colour (a module function: a closure per face was a large share of build garbage). */
+function packFaceColor(hsl: number, geometricNormal: boolean, baseHsl: number, correction: number, emitter: boolean,
+    faceFlags: number, tzHaarVariant: number): number {
+    const color = packHdModelColor(hsl, geometricNormal ? hsl : baseHsl, correction, emitter, faceFlags);
+    return tzHaarVariant ? packHdTzHaarColor(color, tzHaarVariant) : color;
+}
+
 function faceTransparencyToAlpha(transparency: number): number {
     const value = transparency === -1 ? 253 : transparency & 0xff;
     return clamp(256 - value, 0, 0xff);
 }
+
+/**
+ * How many faces getModelFaces gives, split as isModelFaceTransparent splits them: [opaque,
+ * transparent], in a scratch array valid until the next call. Counting makes no face objects.
+ */
+export function countModelFaces(model: Model, textureLoader: TextureLoader): Int32Array {
+    const counts = FACE_COUNTS;
+    counts[0] = counts[1] = 0;
+    const faceTransparencies = model.faceAlphas;
+    for (let index = 0; index < model.faceCount; index++) {
+        if (model.faceColors3[index] === -2) continue;
+        const textureId = model.faceTextures ? model.faceTextures[index] : -1;
+        const alpha = faceTransparencies ? faceTransparencyToAlpha(faceTransparencies[index]) : 0xff;
+        if (alpha === 0) continue;
+        const transparent = alpha < 0xff || (textureId !== -1 && textureLoader.isTransparent(textureId));
+        counts[transparent ? 1 : 0]++;
+    }
+    return counts;
+}
+const FACE_COUNTS = new Int32Array(2);
 
 export function getModelFaces(model: Model): ModelFace[] {
     const faces: ModelFace[] = [];
@@ -921,8 +1343,11 @@ export function getModelFacesFiltered(
     model: Model,
     textureLoader: TextureLoader,
     transparent: boolean,
+    scratch?: ModelFaceScratch,
 ): ModelFace[] {
-    const faces: ModelFace[] = [];
+    // With scratch, the faces are its reused objects, valid until its next use.
+    const faces: ModelFace[] = scratch ? scratch.list : [];
+    let count = 0;
 
     const faceTransparencies = model.faceAlphas;
     const priorities = model.faceRenderPriorities;
@@ -962,14 +1387,26 @@ export function getModelFacesFiltered(
             priority = priorities[index];
         }
 
-        faces.push({
-            index,
-            alpha,
-            priority,
-            renderLayer: renderLayers?.[index],
-            textureId,
-        });
+        if (scratch) {
+            const face = scratch.face(count);
+            face.index = index;
+            face.alpha = alpha;
+            face.priority = priority;
+            face.renderLayer = renderLayers?.[index];
+            face.textureId = textureId;
+            faces[count] = face;
+        } else {
+            faces.push({
+                index,
+                alpha,
+                priority,
+                renderLayer: renderLayers?.[index],
+                textureId,
+            });
+        }
+        count++;
     }
+    faces.length = count;
 
     // Translucent faces write depth, so their buffer order is their draw order. The OSRS
     // client paints a model's faces lowest priority first: the Aberrant spectre's body
@@ -982,7 +1419,7 @@ export function getModelFacesFiltered(
     return faces;
 }
 
-export function createModelInfoTextureData(drawCommands: DrawCommand[]): Uint16Array {
+export function createModelInfoTextureData(drawCommands: DrawCommand[], hdMaterials = true): Uint16Array {
     const instances: ModelInfo[] = [];
     for (const cmd of drawCommands) {
         instances.push(...cmd.instances);
@@ -994,8 +1431,24 @@ export function createModelInfoTextureData(drawCommands: DrawCommand[]): Uint16A
     let dataOffset = 0;
     drawCommands.forEach((cmd, index) => {
         textureData[index * 4] = drawCommands.length + dataOffset;
-
         dataOffset += cmd.instances.length;
+        if (!hdMaterials) return;
+        if (cmd.wind) {
+            textureData[index * 4 + 1] = cmd.wind.flags;
+            textureData[index * 4 + 2] = clamp(Math.round(cmd.wind.modelHeight), 1, 65535);
+        }
+
+        const ground = cmd.instances[0]?.hdGroundColor;
+        if (ground !== undefined) {
+            textureData[index * 4 + 1] |= ground.winterOnly ? 0xc000 : 0x8000;
+            textureData[index * 4 + 3] = ground.hsl;
+        }
+        const first = cmd.instances[0];
+        textureData[index * 4 + 1] |= cmd.hdLocVisibility ??
+            (first?.interactType === InteractType.LOC ? hdLocVisibilityFlags(first.interactId, first.hdFaceProfile) : 0);
+        if (cmd.hdVoidDense || (first?.interactType === InteractType.LOC && hdVoidDenseLoc(first.interactId))) {
+            textureData[index * 4 + 1] |= HD_VOID_LOC_FLAG;
+        }
     });
 
     instances.forEach((data, index) => {

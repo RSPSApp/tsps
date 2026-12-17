@@ -9,9 +9,10 @@ not already fallen below its base level; another drain is possible after
 full restoration.
 
 Source: [OSRS Wiki: Seercull](https://oldschool.runescape.wiki/w/Seercull),
-checked 27 October 2026. No Seercull weapon actions were available in the
-rsprox capture index. Exact special animation, graphic, sound, packet order
-and flight timing remain unverified against live OSRS recordings.
+checked 27 October 2026. A live rev 243 recording on 7 December 2026 fires
+Soulshot as projectile 473 (`DAGANNOTH_ARROW_SPOTANIM_TRAVEL`) on the same
+flight as the arrow it replaces, with synth 2546. The attack animation was
+not a separate packet.
 
 Previously Soulshot inherited the ordinary ranged damage calculation, so
 stance, offensive prayers and equipment changed both damage and the resulting

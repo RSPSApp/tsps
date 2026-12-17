@@ -11,26 +11,33 @@
  * ../sceneExtension.ts. `depth` appends vs_main_depth for the extension's depth pipelines.
  */
 import type { WebGPUSceneShaders } from "../sceneExtension";
+import { SCENE_UNIFORMS_WGSL } from "./sceneUniforms.wgsl";
+import { SCENE_FOG_WGSL } from "./sceneFog.wgsl";
 
 /**
  * Depth-pass vertex entry (scene extensions with a `depth` shader). The view-space position is
  * assembled exactly like vs_main (world-entity transform, plane/priority depth biases) and handed
  * to the extension's sceneDepthPosition. Only the varyings a cutout test needs are emitted.
  */
-const DEPTH_VERTEX_WGSL = `
+const depthVertexWgsl = (ext?: WebGPUSceneShaders, compact = false) => `
 struct DepthVertexOutput {
     @builtin(position) position: vec4<f32>,
     @location(0) v_color: vec4<f32>,
     @location(1) v_texCoord: vec2<f32>,
     @location(2) @interpolate(flat) v_texId: u32,
+    @location(3) @interpolate(flat) v_terrain: u32,
+${ext?.world.depthVaryings ?? ""}
 };
 
 @vertex
 fn vs_main_depth(
     @location(0) a_vertex: vec3<u32>,
+    ${ext?.world.materialAttribute && !compact ? '@location(1) a_hdMaterial: u32,' : ''}
     @builtin(instance_index) instance_index: u32,
 ) -> DepthVertexOutput {
-    let offset = i32(textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0).r);
+    ${ext?.world.materialAttribute && compact ? 'let a_hdMaterial = 0u;' : ''}
+    let drawInfo = textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0);
+    let offset = i32(drawInfo.r);
 
     let vertex = decodeVertex(
         a_vertex.x,
@@ -45,17 +52,12 @@ fn vs_main_depth(
 
     let material = getMaterial(vertex.textureId);
     let textureAnimation = vec2<f32>(f32(material.animU), f32(material.animV));
-    if (scene.u_isNewTextureAnim > 0.5) {
-        out.v_texCoord = vertex.texCoord
-            + glslModVec2(glslMod(scene.u_currentTime, 128.0) * textureAnimation / 64.0, vec2<f32>(1.0));
-    } else {
-        out.v_texCoord = vertex.texCoord
-            + (scene.u_currentTime / 0.02) * textureAnimation * TEXTURE_ANIM_UNIT;
-    }
+    out.v_texCoord = vertex.texCoord + textureScroll(textureAnimation);
     out.v_texId = vertex.textureId;
 
     let modelInfo = decodeModelInfo(offset, instance_index);
-    if (f32(modelInfo.planeCullLevel) > mapU.u_roofPlaneLimit + 0.5) {
+    out.v_terrain = select(0u, 1u, modelInfo.contourGround == 3.0);
+    if (f32(modelInfo.planeCullLevel) > (${ext?.shadowRoofLimit ?? "mapU.u_roofPlaneLimit"}) + 0.5) {
         out.position = vec4<f32>(0.0, 0.0, 0.0, 0.0);
         return out;
     }
@@ -76,6 +78,7 @@ fn vs_main_depth(
 
     localPos /= 128.0;
     localPos += vec3<f32>(mapU.u_mapPos.x, 0.0, mapU.u_mapPos.y) * 64.0;
+${ext?.world.deformPosition ?? ""}
 
     var viewPos = mapU.u_worldEntityTransform * (scene.u_viewMatrix * vec4<f32>(localPos, 1.0));
     viewPos.z += f32(modelInfo.plane) * PLANE_LAYER_EPSILON;
@@ -90,31 +93,16 @@ fn vs_main_depth(
     }
 
     out.position = sceneDepthPosition(viewPos);
+${ext?.world.depthVertex ?? ""}
     return out;
 }
 `;
 
-export function createMainVertexWgsl(ext?: WebGPUSceneShaders, depth: boolean = false): string {
+export function createMainVertexWgsl(ext?: WebGPUSceneShaders, depth: boolean = false, compact = false): string {
     return (ext?.world.declarations ?? "") + `
 // ── Bind groups (frozen layout, see client/render/webgpu/bindings.ts) ─────────────────────────
 
-struct SceneUniforms {
-    u_viewProjMatrix: mat4x4<f32>,
-    u_viewMatrix: mat4x4<f32>,
-    u_projectionMatrix: mat4x4<f32>,
-    u_skyColor: vec4<f32>,
-    u_sceneHslOverride: vec4<f32>,
-    u_cameraPos: vec2<f32>,
-    u_playerPos: vec2<f32>,
-    u_renderDistance: f32,
-    u_fogDepth: f32,
-    u_currentTime: f32,
-    u_brightness: f32,
-    u_colorBanding: f32,
-    u_isNewTextureAnim: f32,
-};
-
-@group(0) @binding(0) var<uniform> scene: SceneUniforms;
+${SCENE_UNIFORMS_WGSL}
 
 @group(1) @binding(0) var u_textures: texture_2d_array<f32>;
 @group(1) @binding(1) var u_textureMaterials: texture_2d<u32>;
@@ -135,11 +123,10 @@ struct MapUniforms {
 @group(2) @binding(0) var<uniform> mapU: MapUniforms;
 
 @group(3) @binding(0) var u_modelInfoTexture: texture_2d<u32>;
-// The main pass reads the map square's own height map / water mask / HD ground recipes
+// The main pass reads the map square's own height map and water mask
 // (group 3), matching WebGLMapSquare's per-map .texture("u_heightMap"/"u_waterMask") bindings.
 @group(3) @binding(1) var u_mapHeightMap: texture_2d_array<i32>;
 @group(3) @binding(2) var u_mapWaterMask: texture_2d_array<f32>;
-@group(3) @binding(3) var u_mapGroundMaterial: texture_2d_array<u32>;
 
 // ── Constants (main.vert.glsl, height-map.glsl, material.glsl) ────────────────────────────────
 
@@ -150,6 +137,7 @@ const GROUND_SNAP_RANGE: f32 = 4.0;
 const GROUND_SNAP_LIFT: f32 = 1.0;
 const CONTOUR_GROUND_VERTEX: f32 = 1.0;
 const CONTOUR_GROUND_NONE: f32 = 2.0;
+const CONTOUR_GROUND_TERRAIN: f32 = 3.0;
 const FOG_CORNER_ROUNDING: f32 = 0.0;
 
 const MATERIAL_FLAG_WATER: i32 = 1;
@@ -172,6 +160,14 @@ fn glslMod(x: f32, y: f32) -> f32 {
 
 fn glslModVec2(x: vec2<f32>, y: vec2<f32>) -> vec2<f32> {
     return x - y * floor(x / y);
+}
+
+// How far a scrolling texture has moved, in texture widths (animU, animV from its material).
+fn textureScroll(animation: vec2<f32>) -> vec2<f32> {
+    if (scene.u_isNewTextureAnim > 0.5) {
+        return glslModVec2(glslMod(scene.u_currentTime, 128.0) * animation / 64.0, vec2<f32>(1.0));
+    }
+    return (scene.u_currentTime / 0.02) * animation * TEXTURE_ANIM_UNIT;
 }
 
 fn when_eq(x: f32, y: f32) -> f32 {
@@ -388,35 +384,22 @@ fn getHeightInterp(pos: vec2<f32>, plane: u32) -> f32 {
     return f32(max(h0, h1));
 }
 
-// fog.glsl
-fn sdRoundedBox(p: vec2<f32>, b: vec2<f32>, r: f32) -> f32 {
-    let q = abs(p) - b + r;
-    return min(max(q.x, q.y), 0.0) + length(max(q, vec2<f32>(0.0))) - r;
-}
-
-fn fogFactorOSRS(playerOffset: vec2<f32>) -> f32 {
-    let fogStart = min(scene.u_fogDepth, scene.u_renderDistance);
-    let fogEnd = max(scene.u_renderDistance, fogStart + 0.0001);
-    let rounding = min(FOG_CORNER_ROUNDING, fogEnd);
-    let d = sdRoundedBox(playerOffset, vec2<f32>(fogEnd), rounding);
-    return clamp(d / (fogEnd - fogStart) + 1.0, 0.0, 1.0);
-}
-
-fn fogFactorLinear(dist: f32, start: f32, end: f32) -> f32 {
-    return 1.0 - clamp((dist - start) / (end - start), 0.0, 1.0);
-}
+${SCENE_FOG_WGSL}
 
 // vertex.glsl
 struct Vertex {
     pos: vec3<f32>,
     color: vec4<f32>,
+    // The packed HSL after overrides, for the per-pixel palette lookup.
+    hsl: f32,
     texCoord: vec2<f32>,
     textureId: u32,
     priority: u32,
 };
 
 fn applyHslOverride(hsl: i32, hslOverride: vec4<f32>) -> i32 {
-    if (hslOverride.w <= 0.0) {
+    // Native: a signed byte amount, and -1 components (127 once packed in 7 bits) are left alone.
+    if (hslOverride.w <= 0.0 || hslOverride.w > 127.0) {
         return hsl;
     }
 
@@ -425,13 +408,13 @@ fn applyHslOverride(hsl: i32, hslOverride: vec4<f32>) -> i32 {
     var lum = hsl & 127;
     let iAmount = i32(hslOverride.w);
 
-    if (hslOverride.x >= 0.0) {
+    if (hslOverride.x >= 0.0 && hslOverride.x < 127.0) {
         hue += (iAmount * (i32(hslOverride.x) - hue)) >> 7;
     }
-    if (hslOverride.y >= 0.0) {
+    if (hslOverride.y >= 0.0 && hslOverride.y < 127.0) {
         sat += (iAmount * (i32(hslOverride.y) - sat)) >> 7;
     }
-    if (hslOverride.z >= 0.0) {
+    if (hslOverride.z >= 0.0 && hslOverride.z < 127.0) {
         lum += (iAmount * (i32(hslOverride.z) - lum)) >> 7;
     }
 
@@ -450,17 +433,24 @@ fn decodeVertex(v0: u32, v1: u32, v2: u32, brightness: f32, actorHslOverride: ve
     let textureId = f32((hsl >> 7) | i32(((v2 >> 5u) & 0x1u) << 9u)) * isTextured;
 
     // Actor override first, then scene override, then hslToRgb (OSRS order).
-    hsl = applyHslOverride(hsl, actorHslOverride);
-    hsl = applyHslOverride(hsl, scene.u_sceneHslOverride);
+    // Textured faces are never overridden natively, and one override applies, not both.
+    let texturedLight = hsl & 0x7F;
+    // A negative actor amount marks terrain, which the native client draws without any override.
+    let sceneOverride = actorHslOverride.w >= 0.0 && scene.u_sceneHslOverride.w > 0.0 && scene.u_sceneHslOverride.w <= 127.0;
+    if (sceneOverride) {
+        hsl = applyHslOverride(hsl, scene.u_sceneHslOverride);
+    } else {
+        hsl = applyHslOverride(hsl, actorHslOverride);
+    }
 
     let z = f32(i32((v2 >> 17u) & 0x7FFFu) - 0x4000);
     let alpha = f32((v2 >> 9u) & 0xFFu) / 255.0;
     let priority = (v2 >> 6u) & 0x7u;
 
     let color = vec4<f32>(when_eq(textureId, 0.0)) * vec4<f32>(hslToRgb(hsl, brightness), alpha)
-        + vec4<f32>(when_neq(textureId, 0.0)) * vec4<f32>(vec3<f32>(f32(hsl & 0x7F) / 127.0), alpha);
+        + vec4<f32>(when_neq(textureId, 0.0)) * vec4<f32>(vec3<f32>(f32(texturedLight) / 128.0), alpha);
 
-    return Vertex(vec3<f32>(x, y, z), color, vec2<f32>(u, v), u32(textureId), priority);
+    return Vertex(vec3<f32>(x, y, z), color, f32(hsl), vec2<f32>(u, v), u32(textureId), priority);
 }
 
 // multi-draw.glsl: the WebGPU backend draws one range at a time and bakes the former
@@ -505,54 +495,57 @@ struct VertexOutput {
     @builtin(position) position: vec4<f32>,
     @location(0) v_color: vec4<f32>,
     @location(1) v_texCoord: vec2<f32>,
-    @location(2) v_worldUv: vec2<f32>,
     @location(3) v_worldPos: vec3<f32>,
     @location(4) @interpolate(flat) v_texId: u32,
     @location(5) @interpolate(flat) v_alphaCutOff: f32,
     @location(6) v_fogAmount: f32,
-    @location(7) @interpolate(flat) v_plane: f32,${ext?.world.varyings ?? ""}
+    @location(7) @interpolate(flat) v_plane: f32,
+    // Screen-space (noperspective) like the native rasteriser. An extension (117 HD) lights
+    // vertices itself and always takes the RGB path, so it gets no HSL varying: its own use
+    // locations up to 14 and the fragment stage has 16 inputs at most.
+    ${ext ? "" : "@location(12) @interpolate(linear, centroid) v_hsl: f32,"}${ext?.world.varyings ?? ""}
 };
 
 @vertex
 fn vs_main(
     @location(0) a_vertex: vec3<u32>,
+    ${ext?.world.materialAttribute && !compact ? '@location(1) a_hdMaterial: u32,' : ''}
     @builtin(instance_index) instance_index: u32,
+    ${ext?.world.vertexIndex ? '@builtin(vertex_index) vertex_index: u32,' : ''}
 ) -> VertexOutput {
-    let offset = i32(textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0).r);
+    ${ext?.world.materialAttribute && compact ? 'let a_hdMaterial = 0u;' : ''}
+    let drawInfo = textureLoad(u_modelInfoTexture, getDataTexCoordFromIndex(getDrawId()), 0);
+    let offset = i32(drawInfo.r);
 
+    let modelInfo = decodeModelInfo(offset, instance_index);
+
+    // Terrain takes no colour override (the negative amount tells decodeVertex so).
+    let overrideAmount = select(0.0, -1.0, modelInfo.contourGround == CONTOUR_GROUND_TERRAIN);
     let vertex = decodeVertex(
         a_vertex.x,
         a_vertex.y,
         a_vertex.z,
         scene.u_brightness,
-        vec4<f32>(-1.0, -1.0, -1.0, 0.0),
+        vec4<f32>(-1.0, -1.0, -1.0, overrideAmount),
     );
 
     var out: VertexOutput;
 
     out.v_color = vertex.color;
+    ${ext ? "" : "out.v_hsl = vertex.hsl;"}
 
     let material = getMaterial(vertex.textureId);
     let textureAnimation = vec2<f32>(f32(material.animU), f32(material.animV));
 
-    if (scene.u_isNewTextureAnim > 0.5) {
-        out.v_texCoord = vertex.texCoord
-            + glslModVec2(glslMod(scene.u_currentTime, 128.0) * textureAnimation / 64.0, vec2<f32>(1.0));
-    } else {
-        out.v_texCoord = vertex.texCoord
-            + (scene.u_currentTime / 0.02) * textureAnimation * TEXTURE_ANIM_UNIT;
-    }
+    out.v_texCoord = vertex.texCoord + textureScroll(textureAnimation);
     out.v_texId = vertex.textureId;
     out.v_alphaCutOff = material.alphaCutOff;
-
-    let modelInfo = decodeModelInfo(offset, instance_index);
 
     // Roof culling: use planeCullLevel for culling decision, not plane
     // planeCullLevel accounts for force-level-0 flags and bridge adjustments
     if (f32(modelInfo.planeCullLevel) > mapU.u_roofPlaneLimit + 0.5) {
         out.v_color = vec4<f32>(0.0);
         out.v_texCoord = vec2<f32>(0.0);
-        out.v_worldUv = vec2<f32>(0.0);
         out.v_worldPos = vec3<f32>(0.0);
         out.v_texId = 0u;
         out.v_alphaCutOff = 1.0;
@@ -580,19 +573,16 @@ fn vs_main(
     localPos /= 128.0;
 
     localPos += vec3<f32>(mapU.u_mapPos.x, 0.0, mapU.u_mapPos.y) * 64.0;
-    out.v_worldUv = localPos.xz;
+${ext?.world.deformPosition ?? ""}
     out.v_worldPos = localPos;
 
     let loadAlpha = smoothstep(0.0, 1.0, min(scene.u_currentTime - mapU.u_timeLoaded, 1.0));
     let isLoading = when_neq(loadAlpha, 1.0);
 
-    // OSRS-style fog: rounded-square boundary around the player
-    let playerOffset = vec2<f32>(localPos.x - scene.u_playerPos.x, localPos.z - scene.u_playerPos.y);
-
     // Boat decks are drawn from their own deck coordinates, so their distance to the player
     // can't be measured here; decks are always around the player, so leave them unfogged.
     let isWorldEntityDraw = mapU.u_isWorldEntity != 0u;
-    var fogAmount = select(fogFactorOSRS(playerOffset), 0.0, isWorldEntityDraw);
+    var fogAmount = select(sceneFogFactor(localPos), 0.0, isWorldEntityDraw);
     fogAmount = isLoading * max(1.0 - loadAlpha, fogAmount)
         + (1.0 - isLoading) * fogAmount;
     out.v_fogAmount = fogAmount;
@@ -622,5 +612,5 @@ fn vs_main(
 ${ext?.world.vertex ?? ""}
     return out;
 }
-` + (depth ? DEPTH_VERTEX_WGSL : "");
+` + (depth ? depthVertexWgsl(ext, compact) : "");
 }

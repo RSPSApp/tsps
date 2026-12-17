@@ -8,11 +8,12 @@ const { Player } = require('../dist/game/entity/impl/player/Player');
 const { PlayerSave } = require('../dist/game/entity/impl/player/persistence/PlayerSave');
 const { CombatPoisonEffect } = require('../dist/game/task/impl/CombatPoisonEffect');
 const Potions = require('../plugins/items/Potions.plugin');
-let core, actions, codec;
+let core, actions, codec, reads;
 const READ = 'quest.great_brain_robbery.book-read';
 before(async () => {
   await CachePipeline.initialize(process.cwd());
   core = PluginManager.getCoreApi();
+  core.ObjectDefinition.init();
   const api = PluginManager.createApi('PrayerBookCuresTest');
   require('../plugins/quests/quests/GreatBrainRobbery.Quest')({ ...api,
     onItemAction(name, handlers) {
@@ -20,6 +21,8 @@ before(async () => {
       api.onItemAction(name, handlers);
     },
   });
+  reads = [];
+  api.onCustomEvent('prayer-book:read', event => reads.push(event));
   Potions.register(PluginManager.createApi('PrayerBookPotionTest'));
   require('../plugins/persistence/JsonPlayerPersistence.plugin').register({
     getSkillManager: () => require('../dist/game/content/skill/SkillManager').SkillManager,
@@ -148,4 +151,23 @@ test('potions still take precedence over the book, preserving prayer points', t 
   Potions._test.cureFromHealthOrb({ player: f.p });
   assert.equal(f.p.getInventory().getItems()[1].getId(), core.ItemIdentifiers.VIAL);
   assert.equal(f.p.getSkillManager().getCurrentLevel(core.Skill.PRAYER), 99);
+});
+
+test('reading the prayer book reports whether a lectern is near, for the Leagues task', t => {
+  const f = fixture(t);
+  f.p.setLocation(new core.Location(3200, 3200, 0));
+  reads.length = 0;
+  actions.Read({ player: f.p, itemId: core.ItemIdentifiers.PRAYER_BOOK_2, slot: 0 });
+  assert.equal(reads.at(-1).nearLectern, false, 'none about');
+  const lectern = new core.GameObject(core.ObjectIdentifiers.LECTERN, new core.Location(3203, 3202, 0), 10, 0, null);
+  core.MapObjects.add(lectern);
+  try {
+    actions.Read({ player: f.p, itemId: core.ItemIdentifiers.PRAYER_BOOK_2, slot: 0 });
+    assert.equal(reads.at(-1).nearLectern, true, 'three tiles from a lectern');
+    f.p.setLocation(new core.Location(3210, 3200, 0));
+    actions.Read({ player: f.p, itemId: core.ItemIdentifiers.PRAYER_BOOK_2, slot: 0 });
+    assert.equal(reads.at(-1).nearLectern, false, 'seven tiles away');
+  } finally {
+    core.MapObjects.remove(lectern);
+  }
 });

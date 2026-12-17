@@ -22,7 +22,7 @@ const core = PluginManager.getCoreApi();
 
 const FERRY_RIMMINGTON = 1064, FERRY_COVE = 7980, CROSSROADS = 7959;
 const TOCK_1OP = 7956, TOCK_2OPS = 7958, INVISIBLE = 716;
-const RIMMINGTON_LANDING = [2911, 3226, 0], COVE_LANDING = [2578, 2837, 1];
+const RIMMINGTON_LANDING = [2909, 3230, 1], COVE_LANDING = [2578, 2837, 1];
 let quest, rimmington, cove, crossroads, nextIndex = 1900;
 
 before(async () => {
@@ -184,4 +184,76 @@ test("at wire 5 Tock at the crossroads still leads to wire 10, the only way on",
   // Parent 7959 transforms to -1 (no NPC) past wire 5, so it keeps its own id but offers nothing to click.
   assert.deepEqual(h.actions(crossroads), [], "and the crossroads is empty: nothing left to talk to");
   assert.equal(rimmington.getContentId(h.player), TOCK_1OP, "the captain now waits at Rimmington to be asked");
+});
+
+test("Tock's 'Please take me back to Rimmington.' sails as live does: the box, then his deck three ticks later", async (t) => {
+  const h = harness(t, [2577, 2837, 1]);
+  h.setWire(15);
+  await h.option(cove, "Talk-to");
+  await h.chooseWhenOffered("Please take me back to Rimmington.");
+  // The player's line, then the held box (capture ticks 7436-7445).
+  let boxAt = -1;
+  for (let i = 0; i < 12 && boxAt < 0; i++) {
+    if (h.player.getPacketSender().getChatboxGroupId() === 229) boxAt = i;
+    else if (h.manager.isActive()) await h.nextLine();
+    else h.tick();
+  }
+  assert.ok(boxAt >= 0, "the sailing box opened");
+  assert.ok(h.where()[0] < 2600 && h.where()[2] === 1, "still aboard at the cove while the box shows");
+  for (let i = 0; i < 3; i++) h.tick();
+  assert.deepEqual(h.where(), RIMMINGTON_LANDING, "on the Rimmington ship's deck three ticks after the box");
+});
+
+test("a second Travel during the sailing box starts no second voyage", async (t) => {
+  const h = harness(t, [2911, 3226, 0]);
+  h.setWire(15);
+  const moves = [], jingles = [];
+  const moveTo = h.player.moveTo.bind(h.player);
+  h.player.moveTo = (location) => { moves.push([location.getX(), location.getY(), location.getZ()]); return moveTo(location); };
+  const sender = h.player.getPacketSender();
+  const sendJingle = sender.sendJingle.bind(sender);
+  sender.sendJingle = (id, ...rest) => { jingles.push(id); return sendJingle(id, ...rest); };
+  const travel = [...rimmington.getCurrentDefinition(h.player).getActions()].indexOf("Travel") + 1;
+  await h.send({ type: "npc_option", index: rimmington.getIndex(), clickType: travel });
+  await h.send({ type: "npc_option", index: rimmington.getIndex(), clickType: travel });
+  for (let i = 0; i < 12; i++) h.tick();
+  assert.deepEqual(moves, [COVE_LANDING], "one move, to the cove ship");
+  assert.deepEqual(jingles, [171], "one sailing jingle");
+  assert.equal(h.player.getMovementQueue().isMovementBlocked(), false, "free to walk once landed");
+});
+
+test("walking during the sailing box keeps the player on the ship until it lands", async (t) => {
+  const h = harness(t, [2911, 3226, 0]);
+  h.setWire(15);
+  const travel = [...rimmington.getCurrentDefinition(h.player).getActions()].indexOf("Travel") + 1;
+  await h.send({ type: "npc_option", index: rimmington.getIndex(), clickType: travel });
+  const start = h.where();
+  await h.send({ type: "move", worldX: 2918, worldY: 3226, modifierFlags: 0, run: false });
+  h.tick();
+  assert.deepEqual(h.where(), start, "no step along the dock while the ship sails");
+  for (let i = 0; i < 8; i++) h.tick();
+  assert.deepEqual(h.where(), COVE_LANDING, "lands on the cove ship");
+});
+
+test("a death during the sailing box keeps its own movement hold past the landing", async (t) => {
+  const h = harness(t, [2911, 3226, 0]);
+  h.setWire(15);
+  const travel = [...rimmington.getCurrentDefinition(h.player).getActions()].indexOf("Travel") + 1;
+  await h.send({ type: "npc_option", index: rimmington.getIndex(), clickType: travel });
+  h.tick();
+  h.player.appendDeath();
+  for (let i = 0; i < 3; i++) h.tick();
+  assert.equal(h.player.isDyingReturn(), true, "still dying past the voyage's release");
+  assert.equal(h.player.getMovementQueue().isMovementBlocked(), true, "still held by the death");
+});
+
+test("another system's cancelTasks(player) mid-voyage doesn't strand the hold", async (t) => {
+  const h = harness(t, [2911, 3226, 0]);
+  h.setWire(15);
+  const travel = [...rimmington.getCurrentDefinition(h.player).getActions()].indexOf("Travel") + 1;
+  await h.send({ type: "npc_option", index: rimmington.getIndex(), clickType: travel });
+  core.TaskManager.cancelTasks(h.player);
+  for (let i = 0; i < 10; i++) h.tick();
+  assert.deepEqual(h.where(), COVE_LANDING, "the voyage still lands");
+  assert.equal(h.player.getMovementQueue().isMovementBlocked(), false, "and lets go of the player");
 });

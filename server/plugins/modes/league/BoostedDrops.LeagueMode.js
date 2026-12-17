@@ -37,7 +37,7 @@ function load() {
     items: source.items.map(matcher),
     leagues: source.leagues ? new Set(source.leagues.map(Number)) : null,
   }));
-  rollers = Object.fromEntries(Object.entries(data.rollers ?? {}).map(([key, roller]) => [key, roller.items.map(matcher)]));
+  rollers = Object.fromEntries(Object.entries(data.rollers ?? {}).map(([key, roller]) => [key, { items: roller.items.map(matcher), leagues: roller.leagues ? new Set(roller.leagues.map(Number)) : null }]));
 }
 
 /** The item patterns boosted for `source` (an NPC's name, a source's name or a roller's key) in league `type`. */
@@ -49,7 +49,7 @@ function patternsFor(type, source) {
     if (entry.leagues && !entry.leagues.has(type)) continue;
     if (entry.name.test(name) || entry.npcs.some((npc) => npc.test(name))) patterns.push(...entry.items);
   }
-  if (Object.hasOwn(rollers, name)) patterns.push(...rollers[name]);
+  if (Object.hasOwn(rollers, name) && (!rollers[name].leagues || rollers[name].leagues.has(type))) patterns.push(...rollers[name].items);
   return patterns;
 }
 

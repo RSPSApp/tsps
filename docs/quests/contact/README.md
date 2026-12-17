@@ -1,14 +1,14 @@
 ---
 quest: Contact!
 key: contact
-status: in-progress
-tested: 2026-11-03
+status: passed-with-issues
+tested: 2026-12-09
 tester: agent
-model: DeepSeek V4.1 Flash
-commit: eaeda7f9f
-cache: osrs-241_2026-10-20
+model: claude-opus-5-5
+commit: 1698afd539
+cache: osrs-242_2026-11-03
 start: fresh
-travel: not run
+travel: travel_to (walks skipped from Lumbridge; ::tele for two legs, see the 2026-12-09 run)
 ---
 
 # Contact!
@@ -18,7 +18,60 @@ its own start and completion messages. A full native route was not replayed in t
 login mirrors for the city/dungeon visibility bits were fixed and checked against a completion
 fixture.
 
+The 2026-12-09 pass rebuilt the three cut-scenes and the Giant Scarab fight from archive
+recording **106029** (revision 242.1, a full main-game run) and played the quest from a fresh
+start to completion through the agent MCP.
+
 ## Findings
+
+- **fixed (2026-12-09)** Cut-scene 1, the bridge (capture ticks 942-986), now plays in a private
+  copy of the bridge (chunk 402,342): Coenus, the High Priest, two priests and six archers, the
+  barricade, the camera, the four volleys (gfx 22, anim 426, projectile 13, synth 1461) after
+  "Fire!", the silence track and jingle 88. Contact 20 lands on the fade-out after the last volley,
+  as captured. Before, it was a camera pan over the live map with no actors.
+- **fixed** Cut-scene 2, Osman and Jex (ticks 2089-2131), now plays in a copy of the temple
+  (chunk 408,344): Jex walks over, "Psst!" / "Huh?", Osman knocks him out (anims 401/838, gfx
+  245, synth 1842) and carries him off. Contact 90 at the fade-out, then the player is back at
+  3288,2818 facing south, yawns (2111) and says "Osman's been gone for hours...".
+- **fixed** Cut-scene 3, the cave-in (ticks 2393-2421), now plays in a copy of the cavern
+  (chunk 280,536): Osman and Maisa, the shakes and synths on "Hang on..." and "Get out of here
+  quick!", Maisa leaving, the cracks, the three swarms gathering, the dummy boss (798) rising
+  (5452, gfx 988), Osman's slash and fall, and the player running in. Contact 100 when the
+  fight begins on "Uh oh...".
+- **fixed** The Giant Scarab (797) has its captured attacks: melee stab (5457, synth 741) when
+  the player is square beside it, otherwise the ranged spit (projectile 2081). It summons a
+  scarab mage (799, varbit 3281), a locust bowman (801, 3283) and a locust lancer (800) on a 30-tick
+  cycle. The mage casts projectile 986 (gfx 984/985, synths 178/1460). On death the minions die
+  with it (836/5449, gfx 990-992), the swarms scatter, contact 110 a tick later and Osman fades in
+  (12216) four ticks after that. "Osman leaves the cavern." sets contact 120 three ticks in.
+- **fixed** Only one Keris drops. The `giant_scarab` drop table already has an "Always" Keris and
+  the quest added another one; the quest now moves the table's Keris to the scarab's centre tile
+  (2270,4317, capture tick 2537) instead of adding a second.
+- **fixed** Stage timing: contact 30 is set on the High Priest's "In fact, now that I think about
+  it..." line (tick 1106), not on the menu option; 40 on Jex's "Oh, it's also very dark down
+  there." (tick 1194, before his menu); 50 on reading the parchment (tick 1478). Searching the body
+  only sets found_kaleef and shows the parchment in an item box. The progress varbits
+  discussed_menaphos, met_maisa, osman_told, osman_met and told_priest (13866-13871) are set on the
+  lines that set them live.
+- **fixed** The temple ladder, the cellar trapdoor and the chasm ladder play the climb (827) a tick
+  before the move (ticks 1162, 2402). The bank guard gives the full warning on the first trip
+  and only "Be careful down there!" after that.
+- **fixed** The opening "Yes." set the "menu seen" bit, so after the bridge the High Priest
+  skipped "starting-out-talking-to-high-priest-after-the-cutscene" and opened with "Hello again".
+  Only the after-the-cut-scene menu sets it now (found in the playthrough;
+  `remaining-desert-parity` covers it).
+- **ours** The lancer's spawn tile (2277,4314) and continuing the summon cycle after the third
+  summon are not in the capture (the recorded kill ended first). Climbing down at contact 100
+  goes straight into a fight copy at the landing; at 110 the real-map Osman is used.
+- **fixed** The cavern's Climb-up ladder (20286) did nothing inside the fight copy: LocTeleports
+  keys it by its real tile, so a player at contact 100-120 could only leave by teleport or death.
+  The quest now ends the copy and climbs to 2116,4364,2 (`contact-cavern-ladder` covers it;
+  found in review). No recording climbs out of the copy; the landing is the real ladder's.
+  Leaving the copy (ladder or teleport) while "Osman leaves the cavern." holds the screen dimmed
+  closes the dim: its fade in went with the scene's tasks (found in review 2).
+- **not done** The Wiki's mystical poison when out of melee range, the darkness overlay, `bcs_excavation_status`
+  (13843), the `cws_warning_2` counter and `finished_cutscene` (3285). The dummy 798 becomes 797
+  by a remove and spawn, not a transform packet.
 
 - **fixed** `contact_people_vis` (3275) was only sent after completion, but capture 101 sets it
   when Osman sends the player back at stage 120, before the quest completes. Login now sends it
@@ -71,6 +124,38 @@ fixture.
     three recorded ones.
 
 ## Runs
+
+### 2026-12-09 — full playthrough after the cut-scene and fight rebuild
+
+- **Capture:** RSProx 106029, revision 242.1, `rsprox-106029.bin` size 7,021,779, SHA-256
+  `0BB2A6AF3DB1BFF77FC51A26F20FF65F9AD9186B7E4A46D1DC934E8DD8C1D1A2`. Start at tick 938
+  (line 13136), completion message at tick 2946 (line 37136). Stages captured:
+  `10, 20, 30, 40, 50, 60, 70, 90, 100, 110, 120, 130`.
+- **Setup:** fresh account, `::master`, Prince Ali Rescue and Icthlarin's Little Helper set
+  complete with `::quest`, a lit torch, tinderbox, sharks and `::infhp`. `::tele` to the High
+  Priest; baseline contact 0, quest points 5.
+- **Route:** High Priest, bridge cut-scene, High Priest (30), Jex (40), temple ladder, trapdoor
+  (full guard warning), maze (`travel_to`, four traps set off), chasm ladder, Kaleef's body
+  (found_kaleef 1, still 40), parchment (50), Maisa's quiz (60), home teleport, Osman in Al
+  Kharid (70 on "It could drive a wedge..."), Osman outside Sophanem, spy cut-scene (90), temple
+  ladder and trapdoor again (short warning), chasm ladder, cave-in cut-scene (100), fight (mage,
+  bowman and lancer all summoned and attacking; abyssal whip, `::infhp`), boss death (110),
+  Osman's talk and exit (120), High Priest (130).
+- **Travel:** `travel_to` with walks skipped. Two legs used `::tele`: Al Kharid to Osman outside
+  Sophanem, because `travel_to` kept stopping at 3193,2842 with a Shantay interface open (not a
+  Contact! problem), and out of the finished cavern, because home teleport was on cooldown.
+- **End checks:** quest points 5 → 6, 7,000 Thieving XP, one Combat lamp whose two wishes gave
+  7,000 Attack and 7,000 Strength XP and set varbit 3287 = 2, then the lamp was gone. A repeat talk
+  gave the post-quest "How are things going here?" chat. After a relog: contact 130,
+  people_vis, bankers_vis, been_downstairs, maisa_invis 1, osman_vis 0, 13866-13871 = 1,
+  13872 = 0, the same as the capture at completion.
+- **Keris:** the first run (before the fix) dropped two. After the fix, a second account set to
+  contact 100 re-entered by the chasm ladder (the fight copy at the landing), killed the scarab
+  and got one Keris on 2270,4317 with "Untradeable drop: Keris", and took it.
+- **Tests:** `contact-scenes` 5/5, `remaining-desert-parity` 59/59, `remaining-contact-range`
+  13/13, `contact-traps` 15/15.
+- **Not checked:** visuals and audio in a real client (headless only), full-bag lamp/Keris
+  recovery, death in the fight, logout during a cut-scene in game (covered by tests only).
 
 ### 2026-11-03 — capture/source audit
 

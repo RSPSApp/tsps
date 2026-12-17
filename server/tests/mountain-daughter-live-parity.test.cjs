@@ -1,0 +1,164 @@
+// Mountain Daughter against the live rev 242 playthrough in rsprox 105827 (2026-11-06):
+// varp 423's sibling varbits, the burial multiloc, the cave passage trees and the lake crossing.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { before, after, test } = require('node:test');
+require('../dist/Server').Server.installProductionPathResolver();
+const { CachePipeline } = require('../dist/game/cache/CachePipeline');
+const { PluginManager } = require('../dist/plugins/PluginManager');
+const { Player } = require('../dist/game/entity/impl/player/Player');
+const { PlayerSession } = require('../dist/net/PlayerSession');
+const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcDefinitionLoader');
+
+let core, quest, started = false, serial = 0;
+const players = [];
+const previousBots = process.env.DISABLE_PLAYER_BOTS;
+
+before(async () => {
+  process.env.DISABLE_PLAYER_BOTS = '1';
+  await CachePipeline.initialize(path.resolve(__dirname, '..'));
+  PluginManager.loadFromDirectory(path.resolve(__dirname, '../plugins'));
+  core = PluginManager.getCoreApi();
+  core.RegionManager.init(); core.RegionManager.loadMapFiles(2768, 3712); core.RegionManager.loadMapFiles(2760, 3660);
+  core.ObjectDefinition.init(); new NpcDefinitionLoader().load();
+  started = true; PluginManager.emitServerStartup({});
+  quest = require('../plugins/quests/QuestRuntime').getRegisteredQuests().filter(q => q.key === 'mountain_daughter').at(-1);
+  assert.ok(quest, 'Mountain Daughter is registered');
+});
+
+after(() => {
+  for (const p of players) {
+    try { core.TaskManager.cancelTasks(p); } catch {}
+    try { if (p.isRegistered()) core.World.getPlayers().remove(p); } catch {}
+  }
+  if (started) PluginManager.emitServerShutdown({});
+  if (previousBots === undefined) delete process.env.DISABLE_PLAYER_BOTS;
+  else process.env.DISABLE_PLAYER_BOTS = previousBots;
+});
+
+function actor(t, x, y) {
+  const channel = { kind: 'test', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const session = new PlayerSession(channel), p = new Player(session, new core.Location(x, y, 0)); session.setPlayer(p);
+  p.setUsername(`mdparity${++serial}`); p.setLongUsername(core.Misc.stringToLongBigInt(p.getUsername()));
+  t.mock.method(p, 'onAdd', () => {}); t.mock.method(p, 'onRemove', () => {});
+  assert.equal(core.World.getPlayers().add(p), true); players.push(p);
+  p.setAttribute('bot-skip-persistence', true);
+  const varbits = new Map(), messages = [];
+  const sender = p.getPacketSender();
+  const sendVarbit = sender.sendVarbit.bind(sender), sendMessage = sender.sendMessage.bind(sender);
+  t.mock.method(sender, 'sendVarbit', (id, value) => { varbits.set(id, value); return sendVarbit(id, value); });
+  t.mock.method(sender, 'sendMessage', (...args) => { messages.push(String(args[0])); return sendMessage(...args); });
+  t.after(() => {
+    try { p.getDialogueManager().reset(); } catch {}
+    try { core.TaskManager.cancelTasks(p); } catch {}
+    try { if (p.isRegistered()) core.World.getPlayers().remove(p); } catch {}
+  });
+  return { p, varbits, messages };
+}
+
+/** Varp 423 packed from the varbits sent, by the cache's bit ranges (260-274). */
+function packed(varbits) {
+  const ranges = { 260: [0, 7], 261: [8, 8], 262: [9, 14], 263: [15, 19], 264: [20, 20], 265: [21, 21], 266: [22, 22],
+    267: [23, 23], 268: [24, 24], 269: [25, 25], 270: [26, 26], 271: [27, 27], 272: [28, 28], 273: [29, 30], 274: [31, 31] };
+  let value = 0;
+  for (const [id, [start]] of Object.entries(ranges)) value |= (varbits.get(Number(id)) ?? 0) << start;
+  return value >>> 0;
+}
+
+function objectEvent(p, objectId, x, y, option = 1) {
+  const definition = core.ObjectDefinition.forId(objectId);
+  return { player: p, object: { getId: () => objectId, getLocation: () => new core.Location(x, y, 0) }, objectId, definition,
+    clickType: option, location: { x, y, z: 0 }, handled: false };
+}
+
+test('completion sends varp 423 as live does (0xcfda7946)', t => {
+  const f = actor(t, 2780, 3690);
+  quest.setStage(f.p, 70);
+  assert.equal(packed(f.varbits), 0xcfda7946);
+  assert.equal(f.varbits.get(273), 2, 'the client draws the burial cairn from varbit 273');
+});
+
+test('diplomacy and food progress reach the client in varbits 262 and 263', t => {
+  const f = actor(t, 2780, 3690);
+  f.p.setAttribute('mountain-daughter:relations', 40);
+  f.p.setAttribute('mountain-daughter:food', 10);
+  quest.setStage(f.p, 20); // a stage change resends them, as login does
+  assert.equal(f.varbits.get(262), 40);
+  assert.equal(f.varbits.get(263), 10);
+  assert.equal(f.varbits.get(273), 0, 'no burial site before the burial');
+});
+
+test('the dead tree by the cave is a passage: no logs, two tiles past the stump', t => {
+  const f = actor(t, 2801, 3703);
+  f.p.getInventory().add(new core.Item(core.ItemIdentifiers.BRONZE_AXE, 1), false);
+  const logsBefore = f.p.getInventory().getAmount(core.ItemIdentifiers.LOGS);
+  const xpBefore = f.p.getSkillManager().getExperience(core.Skill.WOODCUTTING);
+  const event = objectEvent(f.p, core.ObjectIdentifiers.DEAD_TREE_20, 2802, 3703);
+  assert.equal(PluginManager.emitObjectInteraction(event), true);
+  assert.ok(f.messages.includes('You swing your axe at the tree.'));
+  core.World.process(); core.World.process(); core.World.process();
+  assert.ok(f.messages.includes('The dead wood splinters into useless pieces.'));
+  assert.ok(f.messages.includes('You step over the tree stump.'));
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2803, 3703]);
+  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.LOGS), logsBefore);
+  assert.equal(f.p.getSkillManager().getExperience(core.Skill.WOODCUTTING), xpBefore);
+  const at = new core.Location(2802, 3703, 0);
+  assert.ok(core.MapObjects.get(core.ObjectIdentifiers.TREE_STUMP_28, at), 'live shows the stump (t23482)');
+  assert.ok(!core.MapObjects.get(core.ObjectIdentifiers.DEAD_TREE_20, at));
+  for (let i = 0; i < 11; i++) core.World.process();
+  assert.ok(core.MapObjects.get(core.ObjectIdentifiers.DEAD_TREE_20, at), 'the tree is back 11 ticks later (t23493)');
+  assert.ok(!core.MapObjects.get(core.ObjectIdentifiers.TREE_STUMP_28, at));
+});
+
+test('the stump steps a second player directly across while the tree is down', t => {
+  const a = actor(t, 2801, 3703), b = actor(t, 2803, 3703);
+  a.p.getInventory().add(new core.Item(core.ItemIdentifiers.BRONZE_AXE, 1), false);
+  PluginManager.emitObjectInteraction(objectEvent(a.p, core.ObjectIdentifiers.DEAD_TREE_20, 2802, 3703));
+  for (let i = 0; i < 3; i++) core.World.process();
+  assert.equal(PluginManager.emitObjectInteraction(objectEvent(b.p, core.ObjectIdentifiers.TREE_STUMP_28, 2802, 3703)), true);
+  assert.ok(b.messages.includes('You step over the tree stump.'));
+  assert.deepEqual([b.p.getLocation().getX(), b.p.getLocation().getY()], [2801, 3703]);
+  for (let i = 0; i < 11; i++) core.World.process(); // let the tree come back for the next test
+});
+
+test('a teleport during the chop is not undone by the step over the stump', t => {
+  const f = actor(t, 2801, 3703);
+  f.p.getInventory().add(new core.Item(core.ItemIdentifiers.BRONZE_AXE, 1), false);
+  PluginManager.emitObjectInteraction(objectEvent(f.p, core.ObjectIdentifiers.DEAD_TREE_20, 2802, 3703));
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), true, 'live drops walk clicks while busy');
+  f.p.moveTo(new core.Location(3222, 3218, 0));
+  for (let i = 0; i < 4; i++) core.World.process();
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [3222, 3218]);
+  assert.ok(!f.messages.includes('The dead wood splinters into useless pieces.'));
+});
+
+test('a teleport during the rope tie is not undone by the drop', t => {
+  const f = actor(t, 2767, 3667);
+  f.p.getSkillManager().setCurrentLevel(core.Skill.AGILITY, 20);
+  quest.setStage(f.p, 10);
+  const boulder = [...core.MapObjects.mapObjects.values()].flat()
+    .find(o => o.getId() === core.ObjectIdentifiers.BOULDER_7 && o.getLocation().getZ() === 0
+      && Math.abs(o.getLocation().getX() - 2760) < 35 && Math.abs(o.getLocation().getY() - 3660) < 35);
+  assert.ok(boulder, 'the cache rope boulder');
+  const at = boulder.getLocation();
+  const rope = new core.Item(core.ItemIdentifiers.ROPE, 1);
+  f.p.getInventory().add(rope, false);
+  const slot = f.p.getInventory().getSlotForItemId(core.ItemIdentifiers.ROPE);
+  // Shaped as UseItemPacketListener sends it, so the other item-on-object hooks see a real event.
+  assert.equal(PluginManager.emitItemOnObject({ player: f.p, item: rope, itemId: rope.getId(), slot, itemSlot: slot,
+    object: boulder, objectId: boulder.getId(), definition: core.ObjectDefinition.forPlayer(boulder.getId(), f.p),
+    location: { x: at.getX(), y: at.getY(), z: 0 }, handled: false }), true);
+  f.p.moveTo(new core.Location(3222, 3218, 0));
+  for (let i = 0; i < 6; i++) core.World.process();
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [3222, 3218]);
+  assert.ok(!f.messages.includes('You pull on the rope and miraculously, it comes loose.'));
+});
+
+test('jumping the flat stone without a plank falls in and lands on the north shore', t => {
+  const f = actor(t, 2777, 3691);
+  quest.setStage(f.p, 30);
+  assert.equal(PluginManager.emitObjectInteraction(objectEvent(f.p, core.ObjectIdentifiers.FLAT_STONE_2, 2777, 3691)), true);
+  for (let i = 0; i < 4; i++) core.World.process();
+  assert.ok(f.messages.includes('You slip and fall into the water!'));
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2776, 3699]);
+});

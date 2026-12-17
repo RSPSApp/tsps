@@ -14,7 +14,7 @@ before(async () => {
 function setup(pluginPath, questKey, options = {}) {
   const waterbirth = options.waterbirth === true;
   const realDoors = options.realDoors === true;
-  const hooks = { custom: new Map(), variants: [], conditions: [], namedNpcs: new Map(), npcs: [], beforeObjects: [], objects: [], itemOnObject: [], itemOnItem: [], itemActions: new Map(), deaths: [], hits: [], logins: [], logouts: [], teleports: [], interfaceButtons: new Map(), interfaceClicks: [], npcRoutes: [] };
+  const hooks = { areas: [], custom: new Map(), variants: [], conditions: [], namedNpcs: new Map(), npcs: [], beforeObjects: [], objects: [], itemOnObject: [], itemOnItem: [], itemActions: new Map(), deaths: [], hits: [], logins: [], logouts: [], teleports: [], interfaceButtons: new Map(), interfaceClicks: [], npcRoutes: [] };
   const tasks = [], spawned = [], removed = [], messages = [], xp = [], menus = [];
   const objects = [], registrations = [], groundItems = new Map();
   let npcsNear = [], players = [], weaponId = -1, special = 100;
@@ -68,6 +68,7 @@ function setup(pluginPath, questKey, options = {}) {
   const api = new Proxy({
     core,
     persistAttribute() {},
+    registerArea(area) { hooks.areas.push(area); },
     onNpcDialogueVariant(fn) { hooks.variants.push(fn); },
     onNpcDialogueCondition(fn) { hooks.conditions.push(fn); },
     onNpcInteraction(target, actions) { if (typeof target === 'string') hooks.namedNpcs.set(target, actions); else hooks.npcs.push(target); },
@@ -103,8 +104,8 @@ function setup(pluginPath, questKey, options = {}) {
       const npc = { def, getId: () => def.id, getContentId: () => def.id, getOwner: () => def.owner,
         getHitpoints: () => 40, isRegistered: () => true, isNpc: () => true, isPlayer: () => false,
         getLocation: () => tile, moveTo(value) { tile = value; }, setArea() {}, getArea: () => null,
-        getMovementQueue: () => ({ addFirstStep() {} }), performAnimation(animation) { npc.animation = animation?.id; },
-        forceChat(text) { npc.chat = text; }, setPositionToFace() {} };
+        getMovementQueue: () => ({ addFirstStep() {}, addCheckpoint() {}, reset() {}, setBlockMovement() {} }), performAnimation(animation) { npc.animation = animation?.id; },
+        forceChat(text) { npc.chat = text; }, setPositionToFace() {}, setFlag() {}, getCombat: () => ({ clearInteraction() {}, attack() {} }) };
       spawned.push(npc); return npc;
     },
     removeNpc(npc) { removed.push(npc); },
@@ -137,7 +138,7 @@ function setup(pluginPath, questKey, options = {}) {
     sendMessage(message) { messages.push(message); },
     performAnimation() {},
     getInventory: () => ({
-      getAmount: (id) => inventory.get(id) ?? 0,
+      getAmount: (id) => inventory.get(id) ?? 0, contains: (id) => (inventory.get(id) ?? 0) > 0,
       getValidItems: () => [...inventory].filter(([, amount]) => amount > 0).map(([id, amount]) => new core.Item(id, amount)),
       add(id, count = 1) { inventory.set(id, (inventory.get(id) ?? 0) + count); },
       adds(id, count = 1) { inventory.set(id, (inventory.get(id) ?? 0) + count); },
@@ -166,7 +167,7 @@ function setup(pluginPath, questKey, options = {}) {
     setPositionToFace(tile) { player.facing = tile; },
     setEnteredSyntaxAction(action) { player.syntaxAction = action; },
     getDialogueManager: () => ({ startDialogues(chain) { current = chain; }, getCurrent: () => current, reset() { current = null; }, isActive: () => Boolean(current), advance() {} }),
-    isPlayer: () => true, isNpc: () => false, isRegistered: () => true, isPlayerBot: () => false,
+    isPlayer: () => true, getAsPlayer() { return this; }, isNpc: () => false, isRegistered: () => true, isPlayerBot: () => false,
   };
   const event = (name, payload) => ({ player, handled: false, ...payload });
   return {
@@ -235,20 +236,13 @@ test('Haunted Mine captured stage route reaches the shard once through real inte
   h.inventory.set(I.GLOWING_FUNGUS, 1);
   h.itemOnObject(I.GLOWING_FUNGUS, O.MINE_CART_6, { object: { getLocation: () => new h.core.Location(2778, 4506, 0) } });
   assert.equal(h.inventory.get(I.GLOWING_FUNGUS), 0);
-  h.object(O.LEVER_28);
-  assert.equal(h.player.getAttribute(HM_BITS) & 2, 0, 'an unsolved junction leaves the cart put');
-  h.object(O.POINTS_SETTINGS);
-  assert.ok(h.subInterfaces.has(144), 'the captured points-settings interface opens');
-  assert.equal(h.subInterfaces.get(144).target,
-    h.core.CacheDefinitions.getComponentId('toplevel_osrs_stretch:mainmodal'),
-    'points settings open in the mounted modern main modal');
-  assert.equal(h.subInterfaces.get(144).type, 0, 'points settings open as a main modal, not an overlay');
-  h.interfaceButton((144 << 16) | 155);
-  h.tick(9);
-  assert.ok(h.cameras.moves.length >= 2 && h.cameras.looks.length >= 2, 'captured cart camera tracks play');
-  assert.equal(h.spawned.filter((npc) => npc.getId() === 3610).length, 2, 'both captured cart actors appear');
-  assert.equal(h.cameras.resets, 1, 'camera resets after the cart tutorial');
-  assert.equal(h.quest.getStage(h.player), 3, 'cart puzzle must not invent a stage');
+  // The first pull scrambles the levers (captured); pin the scramble to all-off, so the lever it
+  // pulls ends on and the pulls below are known.
+  const random = Math.random;
+  Math.random = () => 0.99;
+  try { h.object(O.LEVER_28); } finally { Math.random = random; }
+  assert.equal(h.varbits.get(2384), 1, 'the first lever pull starts the points puzzle');
+  assert.equal(h.player.getAttribute(HM_BITS) & 2, 0, 'pulling levers never moves the cart by itself');
   h.object(O.LEVER_28);
   h.object(O.LEVER_26);
   assert.equal(h.varbits.get(2385), 1, 'physical lever A drives cache varbit HAUNTEDMINE_LEVER_B');
@@ -259,15 +253,30 @@ test('Haunted Mine captured stage route reaches the shard once through real inte
   assert.equal(h.player.getAttribute('haunted-mine:levers') & 3, 3, 'A and B keep their own internal rail bits');
   h.object(O.LEVER_30);
   h.object(O.LEVER_31);
-  assert.equal(h.player.getAttribute(HM_BITS) & 2, 2, 'the solved junction sends the fungus cart across');
+  assert.equal(h.player.getAttribute(HM_BITS) & 2, 0, 'the Wiki levers alone leave the cart put');
+  h.object(O.POINTS_SETTINGS);
+  assert.ok(h.subInterfaces.has(144), 'the captured points-settings interface opens');
+  assert.equal(h.subInterfaces.get(144).target,
+    h.core.CacheDefinitions.getComponentId('toplevel_osrs_stretch:mainmodal'),
+    'points settings open in the mounted modern main modal');
+  assert.equal(h.subInterfaces.get(144).type, 0, 'points settings open as a main modal, not an overlay');
+  h.interfaceButton((144 << 16) | 155);
+  h.tick(12);
+  assert.ok(h.cameras.moves.length >= 2 && h.cameras.looks.length >= 2, 'captured cart camera tracks play');
+  assert.equal(h.spawned.filter((npc) => npc.getId() === 3610).length, 2, 'both captured cart actors appear');
+  assert.equal(h.cameras.resets, 1, 'camera resets after the cart run');
+  assert.equal(h.quest.getStage(h.player), 3, 'cart puzzle must not invent a stage');
+  assert.equal(h.player.getAttribute(HM_BITS) & 2, 2, 'Start on the solved track sends the fungus cart across');
   h.object(O.MINE_CART_6, { object: { getLocation: () => new h.core.Location(2774, 4537, 0) } });
   h.action(N.ZEALOT, 'Rx786B');
   assert.equal(h.inventory.get(I.GLOWING_FUNGUS), 1);
 
   h.itemOnObject(I.ZEALOTS_KEY, O.WATER_VALVE);
-  assert.equal(h.inventory.get(I.ZEALOTS_KEY), 0);
+  assert.equal(h.inventory.get(I.ZEALOTS_KEY), 1, 'the valve keeps the key (captured)');
   h.action(N.ZEALOT, 'TbCdkn', 'You open the valve.', 'message');
   h.tick(20);
+  assert.equal(h.spawned.filter((npc) => npc.getId() === 3627).length, 0, 'the ghost waits for the corridor');
+  h.hooks.areas.find((area) => area.constructor.name === 'GhostCorridor').postEnter(h.player);
   const ghost = h.spawned.find((npc) => npc.getId() === 3627);
   assert.ok(ghost, 'the captured ghost actor appears');
   assert.deepEqual([ghost.getLocation().getX(), ghost.getLocation().getY()], [2802, 4516]);
@@ -286,6 +295,7 @@ test('Haunted Mine captured stage route reaches the shard once through real inte
   assert.equal(h.quest.getStage(h.player), 7, 're-entering the stairs is stable');
 
   h.player.getDialogueManager().reset();
+  h.setLocation(new h.core.Location(2788, 4454, 0)); // the stairs' landing, as LocTeleports places it
   h.hooks.namedNpcs.get('Innocent-looking key').Take({ player: h.player, npcId: N.INNOCENT_LOOKING_KEY });
   h.action(N.INNOCENT_LOOKING_KEY, 'jQG-HE', 'Treus Dayth appears.');
   assert.equal(h.quest.getStage(h.player), 8);
@@ -299,7 +309,11 @@ test('Haunted Mine captured stage route reaches the shard once through real inte
 
   h.hooks.namedNpcs.get('Innocent-looking key').Take({ player: h.player, npcId: N.INNOCENT_LOOKING_KEY });
   assert.equal(h.inventory.get(I.CRYSTAL_MINE_KEY), 1);
-  assert.equal(h.quest.getStage(h.player), 10);
+  assert.equal(h.quest.getStage(h.player), 9, 'taking the key leaves stage 9 (captured)');
+  const door = { player: h.player, objectId: 4964, object: { getLocation: () => new h.core.Location(2772, 4450, 0) }, handled: false };
+  h.api.emitCustomEvent('door:toggle', door);
+  assert.equal(h.quest.getStage(h.player), 10, 'unlocking the crystal door with the key sets stage 10 (captured)');
+  assert.equal(door.handled, false, 'the door itself is left to Doors');
 
   h.inventory.set(I.CHISEL, 1);
   h.object(O.CRYSTAL_OUTCROP);
@@ -308,8 +322,7 @@ test('Haunted Mine captured stage route reaches the shard once through real inte
   assert.equal(h.inventory.get(I.SALVE_SHARD), 1);
   const points = h.player.getAttribute('quest.points');
   h.object(O.CRYSTAL_OUTCROP);
-  h.action(N.ZEALOT, 'mFurEC');
-  assert.equal(h.inventory.get(I.SALVE_SHARD), 2, 'the outcrop remains cuttable after the quest');
+  assert.equal(h.inventory.get(I.SALVE_SHARD), 2, 'the outcrop remains cuttable after the quest, silently (captured)');
   assert.equal(h.quest.getStage(h.player), 11);
   assert.equal(h.player.getAttribute('quest.points'), points, 'repeat shards never pay points again');
   assert.equal(h.xp.filter((entry) => entry.skill === h.core.Skill.STRENGTH).length, 1, 'repeat shards never pay XP again');
@@ -334,6 +347,9 @@ test('Haunted Mine physical A/B levers bind to the crossed cache varbits Quest H
 
   const h = setup('../plugins/quests/quests/HauntedMine.Quest', 'haunted_mine');
   h.quest.setStage(h.player, 1);
+  // The first pull starts the puzzle with scrambled levers (captured); bind from a started puzzle.
+  h.player.setAttribute('quest.haunted_mine.bits', 1 << 7);
+  h.player.setAttribute('haunted-mine:levers', 0);
   h.object(4950);
   assert.equal(h.varbits.get(2385), 1, 'A drives varbit B');
   assert.equal(h.varbits.get(2386), undefined, 'A never drives varbit A');

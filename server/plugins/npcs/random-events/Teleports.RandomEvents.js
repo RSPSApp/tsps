@@ -67,11 +67,20 @@ function destinationBounds(kind) {
   return DESTINATIONS.find(entry => entry.kind === kind);
 }
 
+function within(bounds, location) {
+  return location.getZ() === (bounds.z ?? 0) &&
+    location.getX() >= bounds.minX && location.getX() <= bounds.maxX &&
+    location.getY() >= bounds.minY && location.getY() <= bounds.maxY;
+}
+
 /** Any random-event destination tile, for crash recovery on login. */
 function insideAnyDestination(location) {
-  return DESTINATIONS.some(bounds => location.getZ() === (bounds.z ?? 0) &&
-    location.getX() >= bounds.minX && location.getX() <= bounds.maxX &&
-    location.getY() >= bounds.minY && location.getY() <= bounds.maxY);
+  return DESTINATIONS.some(bounds => within(bounds, location));
+}
+
+/** Whether the tile is in one of `kind`'s areas (the pillory has three). */
+function insideDestination(kind, location) {
+  return DESTINATIONS.some(bounds => bounds.kind === kind && within(bounds, location));
 }
 
 /** Starts a stay in `spec.kind`'s area, remembers the return tile and runs `spec.onStart`. */
@@ -99,6 +108,12 @@ function begin(active, spec) {
   // The invitation lifecycle ends here: the follower NPC is removed without rewarding.
   Hook?.finish?.(active);
   player.moveTo(new Location(spec.arrive.x, spec.arrive.y, spec.arrive.z ?? 0));
+  // Something sent the player straight back out (a league's locked area does): no stay, so
+  // nothing to hide or spawn, and no session left holding a player who is not there.
+  if (!insideDestination(spec.kind, player.getLocation())) {
+    finish(session, { back: false });
+    return session;
+  }
   if (spec.hideTabs) {
     hideTabs(player);
     onEnd(session, () => { if (player.isRegistered()) restoreTabs(player); });
@@ -326,4 +341,5 @@ function createAreas() {
 module.exports = {
   initialize, sessionOf, sessionsOfKind, hasSession, begin, spawnNpc, spawnObject, onEnd, replaceObject, later,
   owns, grant, hideTabs, restoreTabs, finish, departed, process, recover, shutdown, createAreas, returnToStart,
+  DESTINATIONS,
 };

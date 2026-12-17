@@ -80,7 +80,7 @@ assertCastleWallSeams(castleScene, castleBaseX, castleBaseY);
 const castleLoc = getSceneLocs(locTypeLoader, castleScene, 0, 3, 104, 0).locs.find(loc =>
     loc.interactId === 4908 && loc.level === 1 && loc.sceneX === 3008 && loc.sceneZ === 9024);
 assert.ok(castleLoc, "the original-plane Castle Wars loc is present");
-assert.equal(castleLoc.model.faceColors1[0], 54, "adjacent equal-height locs keep native shading");
+assert.equal(castleLoc.model.faceColors1[0], 55, "adjacent equal-height locs keep native shading");
 const heightScene = new Scene(4, 2, 2);
 heightScene.tileHeights[1].forEach(column => column.fill(-240));
 heightScene.tileHeights[2].forEach(column => column.fill(-480));

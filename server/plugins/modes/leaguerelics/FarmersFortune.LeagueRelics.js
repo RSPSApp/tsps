@@ -25,6 +25,11 @@ function planting(rules) {
   }
 }
 
+/** Its crops never die, so Resurrect Crops may be cast on any patch (the Wiki: "you can still cast this spell on any patch"). */
+function resurrect(rules) {
+  if (active(rules.player)) rules.anyPatch = true;
+}
+
 function faster(request) {
   if (active(request.player)) request.harvests = Math.max(request.harvests, effect.harvestsPerAction);
 }
@@ -39,6 +44,7 @@ module.exports = function attach(api) {
   core = api.core;
   effect = Common.data.effects.farmersFortune;
   api.onCustomEvent("farming:plant-rules", planting);
+  api.onCustomEvent("farming:resurrect-rules", resurrect);
   api.onCustomEvent("farming:harvests-per-action", faster);
   api.onCustomEvent("farming:pick", picked);
 };

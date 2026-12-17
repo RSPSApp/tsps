@@ -50,8 +50,8 @@
  *   tortoises and the full multi-chamber sewer are not populated beyond those ladders.
  * - the crystal chime is required in the inventory to damage the terrorbirds (Wiki).
  *   Recorded camera/fade tracks play for the diary vision, Dumpling reveal, spirit tree
- *   and final cutscene, and the final action teleports to Hazelmere's house. Destroyed
- *   magic lamps cannot be reclaimed from Hazelmere.
+ *   and final cutscene, and the final action teleports to Hazelmere's house. Unused or
+ *   lost lamps can be reclaimed from Hazelmere; lamps already rubbed for XP are not.
  */
 module.exports = function registerPathOfGlouphrieQuest(api) {
   const {
@@ -239,6 +239,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   const BITS_ATTRIBUTE = "quest.the_path_of_glouphrie.bits";
   const LAMPS_ATTRIBUTE = "quest.the_path_of_glouphrie.lamps";
+  const REDEEMED_LAMPS_ATTRIBUTE = "quest.the_path_of_glouphrie.redeemed_lamps";
   const BIRD_ATTRIBUTE = "the-path-of-glouphrie:terrorbird";
   const MONOLITH_ATTRIBUTE = "the-path-of-glouphrie:monoliths";
   const LAMP_VARBITS = [15305, 15306, 15307, 15308]; // pog_strength/slayer/thieving/magic_lamp
@@ -391,12 +392,27 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     return Number(player.getAttribute(LAMPS_ATTRIBUTE)) || 0;
   }
 
+  function redeemedLampBits(player) {
+    return Number(player.getAttribute(REDEEMED_LAMPS_ATTRIBUTE)) || 0;
+  }
+
   function setLampCount(player, count) {
     player.setAttribute(LAMPS_ATTRIBUTE, count | 0);
   }
 
   function lampsRemaining(player) {
-    return Math.max(0, LAMP_ITEM_IDS.length - lampCount(player));
+    let remaining = 0;
+    for (let index = 0; index < LAMP_ITEM_IDS.length; index++) {
+      if (index >= lampCount(player)) {
+        remaining += 1;
+      } else if (
+        (redeemedLampBits(player) & (1 << index)) === 0 &&
+        !ownsAnywhere(player, LAMP_ITEM_IDS[index])
+      ) {
+        remaining += 1;
+      }
+    }
+    return remaining;
   }
 
   function sendVarbit(player, varbitId, value) {
@@ -581,16 +597,17 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   function grantLamps(player) {
     const inventory = player.getInventory();
-    let granted = lampCount(player);
-    while (granted < LAMP_ITEM_IDS.length) {
+    for (let index = 0; index < LAMP_ITEM_IDS.length; index++) {
+      const previouslyGranted = index < lampCount(player);
+      const alreadyRedeemed = (redeemedLampBits(player) & (1 << index)) !== 0;
+      if (alreadyRedeemed || (previouslyGranted && ownsAnywhere(player, LAMP_ITEM_IDS[index]))) continue;
       if (inventory.getFreeSlots() < 1) {
         player.sendMessage("You have no room for all the magic lamps; speak to Hazelmere to claim the rest.");
         break;
       }
-      inventory.adds(LAMP_ITEM_IDS[granted], 1);
-      sendVarbit(player, LAMP_VARBITS[granted], 1);
-      granted += 1;
-      setLampCount(player, granted);
+      inventory.adds(LAMP_ITEM_IDS[index], 1);
+      if (!previouslyGranted) setLampCount(player, index + 1);
+      sendVarbit(player, LAMP_VARBITS[index], 1);
     }
   }
 
@@ -599,6 +616,11 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     const reward = LAMP_XP.get(itemId);
     if (!reward) return false;
     event.handled = true;
+    const lampIndex = LAMP_ITEM_IDS.indexOf(itemId);
+    if (lampIndex !== -1 && (redeemedLampBits(player) & (1 << lampIndex)) !== 0) {
+      player.sendMessage("You have already claimed this experience.");
+      return true;
+    }
     const manager = player.getSkillManager();
     const before = manager.getExperience(reward.skill);
     manager.addExperiences(reward.skill, reward.amount);
@@ -607,6 +629,9 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       return true;
     }
     player.getInventory().deleteAtSlot(slot, 1);
+    if (lampIndex !== -1) {
+      player.setAttribute(REDEEMED_LAMPS_ATTRIBUTE, redeemedLampBits(player) | (1 << lampIndex));
+    }
     player.sendMessage(`You rub the lamp and gain ${reward.amount.toLocaleString("en-US")} ${reward.label} experience.`);
     return true;
   }
@@ -799,6 +824,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       setBit(player, BIT_LONGRAMBLE_TRADED);
       if (quest.getStage(player) < STAGE_LONGRAMBLE_TRADED) quest.setStage(player, STAGE_LONGRAMBLE_TRADED);
       sendVarbit(player, VARBIT_LONGRAMBLE_DELIVERY, 1);
+      api.emitCustomEvent("npc-errand:done", { player, errand: "longramble-fed" });
       return;
     }
     if (stepId === CAKE_RECEIVE_STEP_ID) {
@@ -1950,8 +1976,23 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     player.setAttribute(MACHINE_MIGRATION_ATTRIBUTE, MACHINE_MIGRATION_VERSION);
   }
 
+  /**
+   * Before redeemed-lamp tracking existed, missing lamps could not be reclaimed. Treat
+   * previously granted lamps that are no longer held as spent on existing saves, so this
+   * update cannot award duplicate XP. Held lamps stay available to use normally.
+   */
+  function migrateRedeemedLamps(player) {
+    if (player.getAttribute(REDEEMED_LAMPS_ATTRIBUTE) != null) return;
+    let redeemed = 0;
+    for (let index = 0; index < Math.min(lampCount(player), LAMP_ITEM_IDS.length); index++) {
+      if (!ownsAnywhere(player, LAMP_ITEM_IDS[index])) redeemed |= 1 << index;
+    }
+    player.setAttribute(REDEEMED_LAMPS_ATTRIBUTE, redeemed);
+  }
+
   function handleLogin({ player }) {
     migrateSave(player);
+    migrateRedeemedLamps(player);
     const stage = quest.getStage(player);
     if (hasBit(player, BIT_GATE)) removeStrongroomGate();
     if (stage >= STAGE_TREE_CHIMED) treeHealed = true;
@@ -2005,6 +2046,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   api.persistAttribute(BITS_ATTRIBUTE);
   api.persistAttribute(LAMPS_ATTRIBUTE);
+  api.persistAttribute(REDEEMED_LAMPS_ATTRIBUTE, null);
   api.persistAttribute(MONOLITH_ATTRIBUTE, null);
   api.persistAttribute(MACHINE_MIGRATION_ATTRIBUTE, 0);
 

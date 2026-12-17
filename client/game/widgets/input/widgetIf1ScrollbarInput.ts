@@ -1,4 +1,4 @@
-import { ClickMode, wheelNotches } from "../../InputManager";
+import { ClickMode, inputWheelNotches } from "../../InputManager";
 import type { WidgetInputControllerDeps, WidgetInputFrame, WidgetInputState } from "./widgetInputTypes";
 import type { WidgetInteractionController } from "../WidgetInteractionController";
 import type { WidgetManager } from "../../../widgets/WidgetManager";
@@ -11,14 +11,18 @@ export function processWidgetIf1ScrollbarInput(
     widgetInteraction: WidgetInteractionController,
 ): void {
     const { input, mx, my, allRoots, getStaticChildren } = frame;
-    if (!widgetInteraction.isDraggingWidget) {
+    {
         state.if1AlternativeScrollbarWidth = state.if1ScrollbarDragging ? 32 : 0;
         state.if1ScrollbarDragging = false;
 
-        const isLeftHeld = input.clickMode2 === ClickMode.LEFT;
+        // A dragged widget keeps the arrows and the handle from the press; the wheel still
+        // scrolls the list under it, as natively.
+        const isLeftHeld = !widgetInteraction.isDraggingWidget && input.clickMode2 === ClickMode.LEFT;
         // OSRS moves an IF1 list 45 pixels per wheel notch.
-        const if1WheelDelta = wheelNotches(input.wheelDeltaY);
+        const if1WheelDelta = inputWheelNotches(input);
         if (isLeftHeld || if1WheelDelta !== 0) {
+            // The arrows move a list 4 pixels per 20 ms client cycle, not per frame.
+            const arrowStep = 4 * (frame.cyclesDue ?? 1);
             const SCROLLBAR_WIDTH = 16;
             const ARROW_HEIGHT = 16;
             let handledWheel = false;
@@ -56,7 +60,7 @@ export function processWidgetIf1ScrollbarInput(
                             my >= absY &&
                             my < absY + ARROW_HEIGHT
                         ) {
-                            widget.scrollY = clampScrollY((widget.scrollY ?? 0) - 4);
+                            widget.scrollY = clampScrollY((widget.scrollY ?? 0) - arrowStep);
                             widgetManager.invalidateScroll(widget);
                             return true;
                         }
@@ -66,7 +70,7 @@ export function processWidgetIf1ScrollbarInput(
                             my >= absY + widgetHeight - ARROW_HEIGHT &&
                             my < absY + widgetHeight
                         ) {
-                            widget.scrollY = clampScrollY((widget.scrollY ?? 0) + 4);
+                            widget.scrollY = clampScrollY((widget.scrollY ?? 0) + arrowStep);
                             widgetManager.invalidateScroll(widget);
                             return true;
                         }

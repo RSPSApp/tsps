@@ -2,6 +2,20 @@
   "$comment": "Endpoints verified from cache osrs-241_2026-10-20 placements and climb actions; the Lady Lumbridge landing is from a revision 242 capture. The Wizards' Tower surface and basement are 6414 tiles apart, beyond the generic 6400-tile underground search. Each pair's up object offers Climb-up; down offers Climb-down.",
   "pairs": [
     {
+      "name": "Daeyalt essence mine staircase, Darkmeyer (rsprox 1862 tick 18025: down from 3631,3339,0 lands on 3696,9764,2)",
+      "up": { "id": 39093, "x": 3696, "y": 9765, "z": 2 },
+      "down": { "id": 39092, "x": 3631, "y": 3339, "z": 0 },
+      "landing": { "x": 3633, "y": 3340, "z": 0 },
+      "downLanding": { "x": 3696, "y": 9764, "z": 2 }
+    },
+    {
+      "name": "Temple of Ikov ladder, Hemenster (the user's rev 243 capture TempleOfIkov ticks 538-549 and 1602-1608: down from 2677,3404 lands on 2677,9804, up from 2676,9805 on 2676,3405)",
+      "up": { "id": 17385, "x": 2677, "y": 9805, "z": 0 },
+      "down": { "id": 17384, "x": 2677, "y": 3405, "z": 0 },
+      "landing": { "x": 2676, "y": 3405, "z": 0 },
+      "downLanding": { "x": 2677, "y": 9804, "z": 0 }
+    },
+    {
       "name": "Lady Lumbridge's hold ladder, Port Sarim (Dragon Slayer I capture 20261106T101002 tick 2917: down from 3049,3208,1 lands on 3048,9640,1 in the hold, 6432 tiles north)",
       "up": { "id": 2592, "x": 3049, "y": 9640, "z": 1 },
       "down": { "id": 2590, "x": 3049, "y": 3208, "z": 1 },
@@ -97,6 +111,34 @@
       "down": { "id": 54525, "x": 1693, "y": 3230, "z": 0 },
       "landing": { "x": 1692, "y": 3230, "z": 0 },
       "downLanding": { "x": 1693, "y": 9633, "z": 2 }
+    },
+    {
+      "name": "Tutorial Island rat-pen ladder between the combat cave and the bank (cache osrs-242_2026-11-03 places the Climb-up ladder 9727 at 3111,9531 and the Climb-down one 9728 at 3111,3126, so the generic 6400-tile underground offset points at 3111,3131, five tiles past the surface ladder. Landings: up on 3111,3125, south of the ladder, as teleported to in rev 242 recording 1002546 and rev 241 recordings 1001416/1002400; down on 3111,9530, the cave tile beside the ladder where the climber stands (unrecorded). Both verified walkable in game)",
+      "up": { "id": 9727, "x": 3111, "y": 9531, "z": 0 },
+      "down": { "id": 9728, "x": 3111, "y": 3126, "z": 0 },
+      "landing": { "x": 3111, "y": 3125, "z": 0 },
+      "downLanding": { "x": 3111, "y": 9530, "z": 0 }
+    },
+    {
+      "name": "Ardougne Rat Pits ladder (cache map: the surface Climb-down ladder 10322 at 2561,3320,0 and the pit Climb-up ladder 10309 at 2661,9641,0 are 100 tiles apart horizontally, beyond the generic same-column search. Landings from the cache map's walkable, reachable side: surface 2562,3320,0 and pit 2662,9641,0 inside the Ardougne pit room)",
+      "up": { "id": 10309, "x": 2661, "y": 9641, "z": 0 },
+      "down": { "id": 10322, "x": 2561, "y": 3320, "z": 0 },
+      "landing": { "x": 2562, "y": 3320, "z": 0 },
+      "downLanding": { "x": 2662, "y": 9641, "z": 0 }
+    },
+    {
+      "name": "Varrock Rat Pits manhole (cache map: the surface Climb-down manhole 10321 at 3267,3400,0 and the pit Climb-up ladder 10309 at 2895,5097,0 are 181 tiles apart horizontally, beyond the generic same-column search. Landings from the cache map's walkable, reachable side: surface 3268,3400,0 and pit 2894,5097,0 beside the ladder)",
+      "up": { "id": 10309, "x": 2895, "y": 5097, "z": 0 },
+      "down": { "id": 10321, "x": 3267, "y": 3400, "z": 0 },
+      "landing": { "x": 3268, "y": 3400, "z": 0 },
+      "downLanding": { "x": 2894, "y": 5097, "z": 0 }
+    },
+    {
+      "name": "Keldagrim Rat Pits stairs (agent transports rows 5188/5189: down from 2914,10187,0 via stairs 10288 at 2914,10188,0 lands on the plane-1 landing 1943,4705,1, and up via stairs 10287 at 1943,4703,1 returns to 2914,10187,0; the landing then leads down the internal stairs 6086 to the plane-0 pit room)",
+      "up": { "id": 10287, "x": 1943, "y": 4703, "z": 1 },
+      "down": { "id": 10288, "x": 2914, "y": 10188, "z": 0 },
+      "landing": { "x": 2914, "y": 10187, "z": 0 },
+      "downLanding": { "x": 1943, "y": 4705, "z": 1 }
     }
   ],
   "messages": {

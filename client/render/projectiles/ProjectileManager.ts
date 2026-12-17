@@ -477,6 +477,8 @@ export class ProjectileManager implements IProjectileManager {
 
     public getProjectiles(): readonly Projectile[] { return [...this.projectiles.values()]; }
 
+    public activeProjectiles(): Iterable<readonly [number, Projectile]> { return this.projectiles.entries(); }
+
     public remove(id: number): void {
         this.removeProjectile(id);
     }

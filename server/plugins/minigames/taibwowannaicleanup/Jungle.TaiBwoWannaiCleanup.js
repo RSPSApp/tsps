@@ -92,6 +92,7 @@ function result(player, session, current) {
   Common.advance(player, Common.data.progress.hacked);
   Favour.earn(player, jungle.points, Common.data.hack.favourDelay);
   if (found.stage + 1 >= 4) {
+    Common.api.emitCustomEvent("tai-bwo-wannai-cleanup:jungle-cleared", { player, jungle: jungle.type });
     stop(player);
     Common.later(player, Common.data.hack.pause, () => player.sendMessage(Common.message("cutBack")));
   } else if (player.getInventory().getFreeSlots() <= 0) {

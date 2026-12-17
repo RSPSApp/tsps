@@ -10,7 +10,7 @@ import { buildLocGeometryData } from "../../loader/SdMapDataLoader";
 import { InteractType } from "../../InteractType";
 import { LocModelType } from "../../../rs/config/loctype/LocModelType";
 import { GPU_BUFFER_USAGE, GPU_MAP_MODE, GPU_SHADER_STAGE, GPU_TEXTURE_USAGE, SCENE_DEPTH_FORMAT } from "../bindings";
-import { createScenePipeline, withSampleCount } from "../multisample";
+import { createScenePipeline, withSampleCount, type ScenePipeline } from "../multisample";
 import { WebGPUMapSquare, type SceneryDrawContext } from "../WebGPUMapSquare";
 import type { WebGPURenderer } from "../WebGPURenderer";
 import { getWorldResources } from "./rendererAccess";
@@ -36,7 +36,8 @@ struct VertexOut {
     out.color = color; out.uv = uv;
     let delta = abs(position.xz - scene.player);
     let start = min(scene.fogDepth, scene.renderDistance);
-    out.fog = clamp((max(delta.x, delta.y) - start) / max(scene.renderDistance - start, 0.0001), 0.0, 1.0);
+    out.fog = select(clamp((max(delta.x, delta.y) - start) / max(scene.renderDistance - start, 0.0001), 0.0, 1.0),
+        0.0, scene.renderDistance < 0.0);
     return out;
 }
 @fragment fn fs_world(in: VertexOut) -> @location(0) vec4<f32> {
@@ -54,7 +55,7 @@ class EditorGroundLayer {
     private key = "";
     private buffer?: GPUBuffer;
     private capacity = 0;
-    private pipeline?: GPURenderPipeline;
+    private pipeline?: ScenePipeline;
     private format?: GPUTextureFormat;
     private textureLayout?: GPUBindGroupLayout;
     private sampler?: GPUSampler;

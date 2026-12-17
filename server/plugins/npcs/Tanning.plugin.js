@@ -142,7 +142,7 @@ function tan(player, index, requested, context) {
   if (hide.hide) player.sendMessage(count === 1 ? `The tanner tans your ${hide.hide}.` : `The tanner tans ${count} ${hide.hide}s for you.`);
   opened.delete(player);
   player.getPacketSender().sendInterfaceRemoval();
-  api?.emitCustomEvent('tanning:done', { player, tanner: context.npc?.getCurrentDefinition?.()?.getName?.() ?? context.npc?.getDefinition?.()?.getName?.(), count });
+  api?.emitCustomEvent('tanning:done', { player, itemId: hide.raw, tanner: context.npc?.getCurrentDefinition?.()?.getName?.() ?? context.npc?.getDefinition?.()?.getName?.(), count });
   return count;
 }
 

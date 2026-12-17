@@ -98,7 +98,8 @@ async function testPluginToggle(): Promise<void> {
     const plugin = manager.getPlugin(MonsterExaminePlugin)!;
     assert.equal(manager.getDescriptor(plugin).name, 'Monster Examine');
     assert.equal(manager.getDescriptor(plugin).hidden, undefined, 'visible in the plugin list');
-    assert.equal(manager.isEnabled(plugin), true, 'enabled for new profiles');
+    assert.equal(manager.isEnabled(plugin), false, 'off for new profiles');
+    await manager.setPluginEnabled(plugin, true);
     const hooks = new ClientPluginManager();
     hooks.add(plugin);
     const menuClick = (action: Parameters<typeof hooks.onMenuOptionClicked>[0]) => hooks.onMenuOptionClicked(action);

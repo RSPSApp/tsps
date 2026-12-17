@@ -346,8 +346,13 @@ function readBook({ player }) {
   const spend = (skill, perLevel) => () => {
     const inventory = player.getInventory();
     if (!inventory.contains(BOOK_OF_ARCANE_KNOWLEDGE)) return;
+    const xp = perLevel * player.getSkillManager().getMaxLevel(skill);
+    if (!player.getSkillManager().canGainExperience(skill, xp)) {
+      player.sendMessage("You cannot gain experience in that skill right now.");
+      return;
+    }
     inventory.deleteNumber(BOOK_OF_ARCANE_KNOWLEDGE, 1);
-    player.getSkillManager().addExperiences(skill, perLevel * player.getSkillManager().getMaxLevel(skill));
+    player.getSkillManager().addExperiences(skill, xp);
   };
   api.sendMultiChatboxPrompt(
     player,

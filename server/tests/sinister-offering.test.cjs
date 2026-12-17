@@ -87,3 +87,14 @@ test("Demonic Offering pays its ashes too: three infernal ashes give 990 and six
   assert.equal(prayerXp(p), 990, "300% of 110 each");
   assert.equal(p.getSkillManager().getCurrentLevel(core.Skill.PRAYER), 7);
 });
+
+test("each cast tells the league the spell and how many it offered (Cast Full Sinister Offering)", () => {
+  const I = core.ItemIdentifiers;
+  const seen = [];
+  const listener = PluginManager.createApi("SinisterOfferingTest");
+  listener.onCustomEvent("arceuus:offering-cast", (event) => seen.push([event.spell, event.offered]));
+  ArceuusOfferings.sinister(caster(99, [I.BONES, I.BONES, I.BONES]));
+  ArceuusOfferings.sinister(caster(99, [I.BONES, I.BONES]));
+  ArceuusOfferings.demonic(caster(99, [I.INFERNAL_ASHES]));
+  assert.deepEqual(seen, [["sinister", 3], ["sinister", 2], ["demonic", 1]]);
+});

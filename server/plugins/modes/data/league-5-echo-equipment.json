@@ -1,0 +1,12 @@
+{
+  "$comment": "Raging Echoes (Leagues V) Echo equipment by boss, as the Wiki's table lists it (Raging Echoes League/Echo bosses and echo equipment, read 2026-12-07): `out_of` is the item's 1 in N rate per completed Echo, guaranteed at twice that many completions (Demonic Pacts' rule, whose page says the same). `item` is an ItemIdentifiers name. Only items whose effects are implemented are listed (docs/echo-bosses.md says which are missing); the rest are added to this file with their effects. Demonic Pacts' own equipment is the generated npc-encounter-variants.json's.",
+  "bosses": {
+    "cerberus": [{ "item": "THE_DOGSWORD", "out_of": 25 }],
+    "king-black-dragon": [{ "item": "THUNDER_KHOPESH", "out_of": 25 }, { "item": "THOUSAND_DRAGON_WARD", "out_of": 25 }],
+    "kalphite-queen": [{ "item": "DRYGORE_BLOWPIPE_EMPTY_", "out_of": 20 }],
+    "grotesque-guardians": [{ "item": "GLOVES_OF_THE_DAMNED", "out_of": 25 }],
+    "corrupted-hunllef": [{ "item": "CRYSTAL_BLESSING", "out_of": 15 }],
+    "thermonuclear-smoke-devil": [{ "item": "DEVILS_ELEMENT", "out_of": 25 }],
+    "dagannoth-kings": [{ "item": "AMULET_OF_THE_MONARCHS", "out_of": 25 }, { "item": "EMPEROR_RING", "out_of": 25 }]
+  }
+}

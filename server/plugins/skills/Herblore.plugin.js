@@ -14,6 +14,7 @@ module.exports = {
     require("./herblore/Mixing.Herblore")(api);
     require("./herblore/Grinding.Herblore")(api);
     require("./herblore/Coconut.Herblore")(api);
+    require("./herblore/Tar.Herblore")(api);
     require("./herblore/GuthixBalance.Herblore")(api);
   },
 };

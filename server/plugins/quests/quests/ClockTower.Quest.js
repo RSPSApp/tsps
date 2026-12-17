@@ -157,6 +157,9 @@ module.exports = function registerClockTowerQuest(api) {
   const POUR_WATER_MESSAGE_ID = "mqrwyA";
   const UNHINGED_MESSAGE_ID = "MW9aBv";
   const BOX_MESSAGE_IDS = new Set([RED_HOT_MESSAGE_ID, POUR_WATER_MESSAGE_ID, UNHINGED_MESSAGE_ID]);
+  // "Brother Kojo has given you a watch." (capture 2597, tick 2744): an item box (193) showing the
+  // watch, which is in the pack the tick the box opens.
+  const WATCH_GIVEN_MESSAGE_ID = "TTCGJG";
   // Action step ids.
   const BLACK_COG_RECEIVE_ACTION_ID = "PVgrzA";
   const WATCH_RECEIVE_ACTION_ID = "-2P78v";
@@ -358,6 +361,25 @@ module.exports = function registerClockTowerQuest(api) {
     }
   }
 
+  /**
+   * The watch goes into the pack as its item box opens, the box showing it (capture 2597, tick
+   * 2744). Ours, unrecorded: a full pack gets the usual message and no box.
+   */
+  function giveWatch(event) {
+    const { player } = event;
+    const inventory = player.getInventory();
+    if (!held(player, WATCH_ITEM_ID)) {
+      if (inventory.getFreeSlots() <= 0) {
+        event.handled = true;
+        event.end = true;
+        inventory.full();
+        return;
+      }
+      inventory.adds(WATCH_ITEM_ID, 1);
+    }
+    event.box = { items: [WATCH_ITEM_ID] };
+  }
+
   function handleAction(event) {
     const { player, stepId } = event;
     if (event.npcId === KOJO_NPC_ID && event.kind === "message" && BOX_MESSAGE_IDS.has(stepId)) {
@@ -370,17 +392,18 @@ module.exports = function registerClockTowerQuest(api) {
       }
       return;
     }
+    if (event.npcId === KOJO_NPC_ID && event.kind === "message" && stepId === WATCH_GIVEN_MESSAGE_ID) {
+      giveWatch(event);
+      return;
+    }
     if (stepId === BLACK_COG_RECEIVE_ACTION_ID) {
       event.handled = true;
       receiveBlackCog(player);
       return;
     }
     if (stepId === WATCH_RECEIVE_ACTION_ID) {
+      // The watch was handed over as its box opened (giveWatch).
       event.handled = true;
-      if (held(player, WATCH_ITEM_ID)) return;
-      const inventory = player.getInventory();
-      if (inventory.getFreeSlots() <= 0) inventory.full();
-      else inventory.adds(WATCH_ITEM_ID, 1);
       return;
     }
     if (stepId === COMPLETE_ACTION_ID) {

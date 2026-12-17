@@ -33,6 +33,22 @@ function bankOp(event) {
   event.handled = true;
 }
 
+function emptyContainers({ player }) {
+  if (!Storage.core.Bank.isOpen(player)) return;
+  const { CacheDefinitions } = Storage.core;
+  for (const family of Storage.FAMILIES.values()) {
+    if (!family.bankBulk) continue;
+    const containers = Storage.carried(player, family).filter((item) => {
+      const id = item.getId();
+      const definition = CacheDefinitions.getItem(id);
+      return !Storage.membersOnly(id) && definition.noteTemplate < 0 && definition.placeholderTemplate < 0;
+    });
+    if (!containers.length) continue;
+    if (typeof family.bankBulk === "function") family.bankBulk(player, containers);
+    else Storage.emptyToBank(player, family, { bulk: true });
+  }
+}
+
 /**
  * Containers other plugins hold (rune pouch, essence pouches, herb sack, seed box) answer this
  * with `containers.push({ holds(item), empty(player, item) -> [{ id, amount }], varbit?,
@@ -56,8 +72,10 @@ function familyContainer(family) {
     },
     varbit: family.emptyOnDeathVarbit,
     keptInPvp: !family.emptiedOnPvpDeath,
-    // A family's contents follow the last one carried when it heads for the floor (or a grave).
-    follows: (event) => event.items.some(isOurs) && !event.untradeables.some(isOurs),
+    // A family's contents follow the last one carried when it heads for the floor (or a grave), unless they stay
+    // in its storage wherever it goes (the tackle box).
+    follows: (event) =>
+      !family.keepsContentsWhenDropped && event.items.some(isOurs) && !event.untradeables.some(isOurs),
   };
 }
 
@@ -94,8 +112,8 @@ function intoBank(player, { id, amount }) {
  *   a fish barrel the death keeps, or gives back as an untradeable, keeps them;
  * - otherwise the contents stay in the container, kept or lost (a lost one goes to the grave
  *   with them), unless its "Always empty" setting is on: then they go to the grave as they are,
- *   even when the container is kept. A fish barrel or tackle box heading for the floor takes them
- *   along.
+ *   even when the container is kept. A fish barrel heading for the floor takes them along; a tackle
+ *   box keeps them in its storage there too.
  */
 function deathDrops(event) {
   if (handledDeaths.has(event)) return;
@@ -136,10 +154,13 @@ module.exports = (api) => {
   api.onCustomEvent(Storage.BANK_EMPTY_EVENT, Storage.answerBankEmpty);
   api.onCustomEvent(Storage.OWNED_EVENT, Storage.answerOwned);
   api.onCustomEvent(Storage.core.Bank.INVENTORY_OP_EVENT, bankOp);
+  api.onCustomEvent("bank:empty-containers", emptyContainers);
   api.onCustomEvent(Storage.core.Bank.REFRESHED_EVENT, bankRefreshed);
   api.onCustomEvent("destroy-item:destroyed", Storage.destroyed);
-  api.onPlayerDeathDrops(deathDrops);
 };
+
+/** Death's handling of the containers' contents: members worlds only (StorageItemsMembers.plugin.js). */
+module.exports.attachDeaths = (api) => api.onPlayerDeathDrops(deathDrops);
 
 /** For a death-drops hook that takes the lost items before this one runs (a boss's deathbank). */
 module.exports.deathDrops = deathDrops;

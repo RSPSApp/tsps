@@ -65,6 +65,7 @@
       6453
     ]
   },
+  "awakened": {"$comment": "Wiki Duke Sucellus and /Strategies 'Awakened mode': hitpoints, stats, the 370 meter, the 440 enrage and the max hits. Ours: chip and protected hits scaled from normal's ratios; vent damage 'about 26 or 27'; how long the drip lasts. rsprox 1000277: the orb crosses y 6451 from x 3034 to 3044 every 12 ticks; pools are olm_acid_pool (30032) and last 9 ticks.", "hitpoints": 1697, "stats": [435, 500, 316, 0, 465], "meter": 370, "enrageHp": 440, "chip": 16, "protectedChip": 7, "slam": 81, "protectedSlam": 61, "magic": 71, "protectedMagic": 36, "gaze": 121, "gas": 27, "orbNpc": 11708, "orbHit": 27, "orbDrain": 8, "orbEveryTicks": 12, "orbRow": 6451, "orbColumns": [3034, 3044], "poolLoc": 30032, "poisonSeverity": 10, "bileTicks": 15, "poolTicks": 9},
   "normal": {
     "hitpoints": 485,
     "stats": [
@@ -429,6 +430,7 @@
     "eyeDeadSwap": 2
   },
   "killCountVarp": 3967,
+  "awakenedKillCountVarp": 3974,
   "meters": {
     "poison": {
       "id": 62,

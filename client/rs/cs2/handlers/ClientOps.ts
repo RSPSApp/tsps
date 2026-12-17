@@ -45,6 +45,7 @@ const FIXED_GAMEFRAME_ROOT = 548;
 const BACKPACK_INVENTORY = 93;
 const EQUIPMENT_INVENTORY = 94;
 const BOOK_OF_THE_DEAD = 25818;
+const ARCANE_GRIMOIRE = 26551;
 const SPELL_REQUIREMENT_SCRIPT = 19;
 
 function isMobileUiZoom(ctx: any): boolean {
@@ -175,10 +176,11 @@ export function registerClientOps(handlers: HandlerMap): void {
             total = inv.count(itemId);
         }
 
-        // The cache spell-requirement script counts generic items in the backpack,
-        // but Book of the dead is equipped in the shield slot.
+        // Match the server thrall requirement: either book counts carried or equipped.
         if (ctx.currentScriptId === SPELL_REQUIREMENT_SCRIPT && invId === BACKPACK_INVENTORY && itemId === BOOK_OF_THE_DEAD) {
-            total = ctx.getInventory(EQUIPMENT_INVENTORY)?.count(itemId) ?? 0;
+            total += inv?.count(ARCANE_GRIMOIRE) ?? 0;
+            const equipment = ctx.getInventory(EQUIPMENT_INVENTORY);
+            total += (equipment?.count(BOOK_OF_THE_DEAD) ?? 0) + (equipment?.count(ARCANE_GRIMOIRE) ?? 0);
         }
         ctx.pushInt(total);
     });
@@ -526,6 +528,9 @@ export function registerClientOps(handlers: HandlerMap): void {
         const osrsClient = (ctx.widgetManager as any).osrsClient;
         const camera = osrsClient?.camera;
         if (!camera) return;
+        // A scripted shot (cam_moveto, cam_lookat, ...) locks the camera: the script's angle is
+        // ignored until cam_reset, as natively.
+        if (camera.isScripted?.()) return;
         const clampedCamAngleX = Math.max(128, Math.min(383, camAngleX));
         if (clampedCamAngleX !== scriptPitchAngle(camera.pitch)) {
             const pitch = Math.max(0, Math.min(512, Math.ceil(((clampedCamAngleX - 128) * 512) / 255)));
@@ -616,10 +621,11 @@ export function registerClientOps(handlers: HandlerMap): void {
         ctx.hideMobileKeyboard?.();
     });
 
-    // MOBILE_KEYBOARDSHOW (6522) - Shows the mobile keyboard for chat input
-    // Stack: pops 1 string (hint text), 1 int (keyboard type)
+    // MOBILE_KEYBOARDSHOW (6522, mobile_keyboardshowstring) - Shows the mobile keyboard for chat input
+    // Stack: pops 1 string (hint text) and 2 ints (keyboard type, then one revision 243 added)
     handlers.set(Opcodes.MOBILE_KEYBOARDSHOW, (ctx) => {
         const hint = String(ctx.stringStack[--ctx.stringStackSize] ?? "");
+        ctx.intStackSize--;
         const keyboardType = ctx.intStack[--ctx.intStackSize] | 0;
         ctx.showMobileKeyboard?.(hint, keyboardType);
     });
@@ -786,6 +792,15 @@ export function registerClientOps(handlers: HandlerMap): void {
         ctx.intStackSize -= 2;
         clientDisplayState.freeCamSpeed = ctx.intStack[ctx.intStackSize] | 0;
         clientDisplayState.freeCamSlowSpeed = ctx.intStack[ctx.intStackSize + 1] | 0;
+    });
+
+    // setantidrag / getantidrag (3183 / 3184). The inventory scripts set the extra hold; item
+    // drags also read the Anti Drag varbits, so a script that only stores it still takes effect.
+    handlers.set(3183, (ctx) => {
+        clientDisplayState.antiDrag = ctx.intStack[--ctx.intStackSize] | 0;
+    });
+    handlers.set(3184, (ctx) => {
+        ctx.pushInt(clientDisplayState.antiDrag | 0);
     });
 
     // platformtype (6527): 0 on desktop.

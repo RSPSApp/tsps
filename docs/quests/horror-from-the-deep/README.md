@@ -1,25 +1,92 @@
 ---
 quest: Horror from the Deep
 key: horror_from_the_deep
-status: in-progress
-tested:
+status: passed-with-issues
+tested: 2026-12-08
 tester: agent
-model:
-commit:
-cache: osrs-241_2026-10-20
-start:
-travel:
+model: claude-opus-5-5
+commit: dcf372c10c
+cache: osrs-242_2026-11-03
+start: fresh
+travel: travel_to
 ---
 
 # Horror from the Deep
 
-Bounded checkpoint of the gates, bridge and lighthouse entry only; the account is preserved at stage 1.
+A fresh account played the whole quest headless, from Larrissa to the mother's death, with the stage,
+rewards, repeat talks and a relog checked. The behaviour follows a local RSProx recording of a full run and
+the [Wiki](https://oldschool.runescape.wiki/w/Horror_from_the_Deep). Where they differ, the Wiki is kept.
+Two parts are not from the recording: the Rellekka bridge's fail chance, and the fall from the north
+basalt pair.
 
 ## Findings
 
+- **open** The broken bridge's fail chance before the repair (50% at level 1, none at 100) is ours.
+  Neither the recording nor the Wiki gives it.
+- **open** The north basalt pair (4552/4553) slips and washes the player back as the south pair (4556/4557)
+  does. The recording only shows the south pair failing.
+- **open** The stage 5 journal lines are written by us; the recording never opens the journal at stage 5.
+- **fixed** The lighthouse and cave are played in their cache copies, as the recording does. The doorway
+  crosses between the real lighthouse (2509,3636) and its copy (2445,4596). Larrissa inside sets stages 2
+  and 3. The torch repair puts the player back on the real top floor (stage 4). The mother's death leaves
+  the player in the real basement (2515,10001).
+- **fixed** The strange wall's far doors open one way, south to north for 4545 and north to south for
+  4546, with the open and close sounds 1626/1625. "This door cannot be opened from this side." otherwise.
+- **fixed** The wall's item prompt places the item only on "Yes". Study opens the metal-door close-up
+  (interface 142).
+- **fixed** The dagannoth (976, 977, 978, then 979) and the mother arrive with the recorded camera moves,
+  sounds and hint arrows. The dagannoth lands on a free tile 2-4 tiles from the player. The mother is
+  marked and chitters (1618) as her scene starts, and sound 1617 plays on every colour change. Her
+  colours change 28 ticks after she appears, then every 30. The quest dagannoths keep their target
+  across the cave: before, the mother stood at her spawn and never attacked.
+- **fixed** Both arrival scenes hold the player (varbit busy, no walking, teleports or ladders) until the
+  boss arrives. A death, a teleport or a logout during a scene ends it with its boss, and talking to
+  Jossik again replaces it without a stale camera reset.
+- **fixed** Up the cave ladder (4413) the mother keeps her health and colours, as the Wiki's "up the
+  ladder" safespot needs. The first dagannoth still goes with the climb (tick 976).
+- **fixed** The reward is the Wiki's 4,662.5 XP in each skill.
+- **fixed** The basalt rocks are five pairs with their own XP (2 on the rock jumps, none to the beach or
+  shore), the jump sound 2461, and the slip, tide and hit on failure.
+- **fixed** The Rellekka broken bridge dives (anim 1115) before the repair and may fail for 1-5 damage.
+  After the repair it is a walk with the balance sound 2451.
+- **fixed** The journal rows, the reward scroll title, and the XP order (Strength, Ranged, Magic) follow
+  the recording. The Lighthouse key is kept after unlocking the door, as recorded.
 - **fixed** Lighthouse entry fix merged after a bounded native checkpoint. [#1242](https://github.com/RSPSApp/tsps/pull/1242)
 
 ## Runs
+
+### 2026-12-08 · agent · claude-opus-5-5
+
+- **Start:** fresh account with all skills 99 and Alfred Grimhand's Barcrawl set complete. It was placed
+  beside Larrissa with `::tele` (the only teleport).
+- **Route:**
+  - Larrissa started the quest (stage 1).
+  - `travel_to` went over the basalt rocks (all five pairs) to Gunnjorn, who gave the key.
+  - The player used planks with nails and a hammer on both bridge ends. It crossed the half-built bridge
+    with the dive and walked back once the bridge was repaired.
+  - Back at Larrissa, the key line set stage 2. The doorway led into the copy, where Larrissa set stage 3.
+  - The player used swamp tar, molten glass and a tinderbox on the lighting mechanism (stage 4, now on the
+    real top floor).
+  - The player took the stairs down into the copy and the iron ladder into the cave. It placed the four
+    elemental runes, an arrow and a sword in the wall, went through 4545, took ladder 4485 and talked to
+    Jossik.
+  - The dagannoth was killed (stage 5). The player relogged, Jossik's talk summoned the mother, and she was
+    killed with each matching style. Spells of the wrong element and melee did no damage.
+- **Result:**
+  - Stage 10 (varbit 34).
+  - Rewards: 4,662 XP each in Strength, Ranged and Magic (the code passed 4662 then; it now grants the
+    Wiki's 4,662.5); the Rusty casket; the reward scroll (interface 153).
+  - Repeat talks: Jossik's post-quest casket menu, and Larrissa's thanks outside.
+  - After a relog the quest stays finished.
+  - The far wall doors open one way, and the doorway is a plain pass-through after the quest.
+- **Also checked:**
+  - At Agility 35, the north basalt pair slipped: the player was hit for 5 and washed back to the beach.
+  - The unrepaired bridge failed 3 times in 8, for 3-5 damage each time.
+  - Larrissa's stage 4 talk inside the copy plays.
+- **Not checked:** death or logout during the mother fight with the scene running; ranged on the green form
+  (no bow was carried); the 30-tick timing against the client. The review fixes after this run (the
+  scene hold and cancels, the dagannoth's forms and landing, the mother's sounds, the ladder) are covered
+  by tests only, not played in game.
 
 ### date not recorded · agent · model not recorded
 
@@ -28,3 +95,58 @@ Bounded checkpoint of the gates, bridge and lighthouse entry only; the account i
 - **Checked:** key/bridge gates, lighthouse entry/exit and repeat access after relog (bounded).
 - **Not checked:** Full natural completion pending.
 - **PRs:** [#1132](https://github.com/RSPSApp/tsps/pull/1132), [#1242](https://github.com/RSPSApp/tsps/pull/1242).
+
+## Jossik prayerbooks — issue #7140, item 3
+
+The post-quest prayerbook dialogue and Rewards option open the cache's `horror_prayerbooks` interface (302). Its own scripts draw the six books using generic `if1`–`if6` values: not owned, missing, incomplete and complete. Public RSProx recording 4255 (revision 239), tick 66, sends those values and opens 302 after Jossik's Rewards option. Active revision 242 widget/script dumps confirm the same interface and book order.
+
+[Jossik's Wiki page](https://oldschool.runescape.wiki/w/Jossik#Salvaged_prayer_books) documents a one-off 5,000-coin unlock for other gods, one copy of an incomplete book, and free multiple copies of a completed book. The service checks inventory, equipment and all bank tabs and remembers unlocks and completed books. The quest's initial free book records its identity for later recovery. Refusal messages are server-authored; paid unlock/reclaim timing was not established from a live capture.
+
+The focused native-input regression covers the actual transcript choice and continuation, widget purchases, full inventory, the last coin stack freeing its slot, bank-held duplicates, missing books, first-reward persistence, and stale/logout hand-offs. It does not play the full quest.
+
+The duplicate empty Guthix entry in the initial casket menu is removed by the canonical whole-export import from [osrsreboxed-db #197](https://github.com/RSPSApp/osrsreboxed-db/pull/197), merged as `1bb8de43790db1513a5e92b02d36bc79ca2f5336`. The source parser removes only an original final bare empty repeated choice whose earlier matching choice has content; it preserves nontrailing, conditional, shared and effect-only alternatives. Two complete canonical offline generations match byte for byte; only Jossik changes, with the NPC index and all three book-grant IDs unchanged. The native-input regression opens the initial three-choice menu and follows each god through confirmation to its actual quest book grant.
+
+Injured dungeon Jossik (4424) now has idle wander disabled on his existing authored world spawn. The active cache gives his idle and all four walk directions sequence 1147 (`wounded_sitting`), and [the original quest transcript](https://oldschool.runescape.wiki/w/Transcript:Horror_from_the_Deep) says he thinks his leg is broken. This is a stationary injured-state inference from cache and dialogue, not a captured retail numeric wander radius; recordings 4254/4255 show only upstairs Jossik (4423). The production-spawn loader/coordinator regression checks that the injured form never queues idle wandering, a scripted queue can still move him on the real map, and upstairs Jossik retains normal wandering. No shared NPC AI, cache definition or quest movement script changes.
+
+The three reported behaviors in issue #7140 are addressed: prayerbook UI, duplicate Guthix option and injured idle sliding. Broader quest parity remains outside this bounded repair. An old save whose first book was already lost records only that a reward was claimed, not which god; this service infers ownership only from books actually present and does not invent the missing identity. God-book page assembly is outside this repair.
+
+## Active encounter exit cleanup (Refs #7645, case 5)
+
+The boss's arrival task ends once the fight starts. An ordinary teleport out of the cave now
+clears that player's tracked boss and mother phase task through the existing location-change
+notification, including after arrival. A later Jossik conversation starts a fresh encounter.
+The mother's inner-ladder refuge stays inside the cave copy, so her current health and phase
+are preserved; the existing outer-ladder exit still clears the encounter. Cleanup does not
+poll the boss's hitpoints or remove it before its normal death and quest-stage callbacks.
+
+The focused engine regression uses the real quest spawn action, World NPC registry, teleport
+task, movement notification and NPC-death callbacks. It checks global removal, another
+owner's encounter, a fresh return, the actual inner ladder, and both normal boss defeats.
+The initial spawn action is supplied in this fixture. Separately, the original prepared-stage-4
+native check reached the junior through Jossik's ordinary Talk-to/Continues, then cast Varrock
+Teleport and found the same actor on return. Stage, skills and placement were supplied; this
+is not a whole-quest playthrough or a repair of the issue's other five visual reports.
+
+## Issue #7645, cases 1-4 and 6
+
+- **Basalt slip (1):** the tide now carries the player swimming (`human_swim`, 772) from the splash to
+  the shore tile, where the walk render returns. Before, they walked over the water. The capture
+  (HorrorFromTheDeep tick 88, 4552/4553) sends appearance updates on the splash tick and the shore tile
+  but no ids, so the swim render is ours, as the Fremennik log balance's. The reporter slipped on 4556/4557,
+  which no recording shows slipping (rsprox.net index: local 1001536, 1002632 jump it cleanly).
+- **Strange wall Study (2):** live sets all six slot models of `horror_metaldoor` before each open (capture
+  ticks 763, 796, 827): empty until that offering is in. The cache's own models are the filled ones, so
+  every slot showed lit. Fire 142:2 4513/4514, air 142:3 4509/4510, earth 142:4 4511/4512, water 142:5
+  4520/4521, ranging (arrow) 142:6 4518/4519, melee (sword) 142:7 4516/4517.
+- **Jossik (3):** the capture adds the injured Jossik (4424) with spawnangle north, facing the water
+  (ticks 732, 919, 1500). The cache's spawn direction is south, toward the wall; his spawn now says north.
+- **The dagannoth's arrival (4):** not reproduced. The server sends what the capture shows (jr1-jr4 every 2
+  ticks, a look-at-only camera, the landing as a teleport at tick 930, as live does). The RuneLite gateway's
+  re-add of each form carries the new id. Still open for a RuneLite re-test.
+- **The mother's arrival (6):** she climbs out of the water in front of the camera in her emerge forms
+  `horror_dagganoth_aira`/`airb`/`airc` (980-982, `horror_dagannoth_emerge_a-c`), as the dagannoth does,
+  then lands at 2517,4653 as 983 eight ticks in. Before, she was hidden until she landed, a tick before
+  the camera came back. The capture never saw this part: its player stood at 2528,4649, out of NPC view
+  of the water, though the hint arrow targeted her from tick 1584. Ours: her spawn tile 2506,4642 (where
+  her scene's chittering sounds from) and the 2-tick form steps, taken from the dagannoth's (ticks
+  922-928). The reporter's reference video (5:14-5:18) shows her rising there.

@@ -6,6 +6,7 @@
 | --- | --- |
 | `Shared.Crafting.js` | The skillmulti menu and common make-many loop |
 | `Leather.Crafting.js` | Needle on leather, hard leather, dragon leather, snakeskin, Xerician fabric and Hueycoatl hide; studs, kebbit claws, hide shields |
+| `PheasantCostume.Crafting.js` | Needle on pheasant tail feathers: the pheasant costume's hat, legs, boots and cape |
 | `Gems.Crafting.js` | Cutting gems (with crushing) and amethyst |
 | `Jewellery.Crafting.js` | Gold (446) and silver (6) jewellery at a furnace, 'perfect' jewellery, stringing amulets |
 | `Glassblowing.Crafting.js` | Glassblowing pipe on molten glass |
@@ -74,7 +75,14 @@ Recording ids refer to the capture database at https://rsprox.net/database.
   A `spinningwheel` loc animation two tiles away in 2 windows is a nearby wheel, not the loom. Building the Fossil Island loom (recording 73: oak plank, "You build the loom.",
   varbit fossil_loom 0→1) is not implemented.
 - **Gold jewellery** (recordings 1102, 1104, 1105): human_furnace and 2725 play on the click, and the item
-  comes 2 ticks later. The click also sets varbit crafting_gold_item_lasttype (recording 1851) to
+  comes 2 ticks later. Both gold and silver menus read the make quantity from varp 2224
+  (scripts 3599, 2928); an All click writes its 28 cap (script 2930), while 0 selects X and shows its "?"
+  (script 2929). Opening on All writes min(28, carried bars), as live does (rsprox 1001757,
+  1002732, 1001630), while a 'perfect' gold bar with no plain gold bar opens on 1 (rsprox 1002252
+  t1561, 1002185 t9330). A menu opens on its last chosen quantity, or on All when none has been chosen,
+  and remembers that choice for the session ([Update: Halloween 2017 & Make-All](https://oldschool.runescape.wiki/w/Update:Halloween_2017_%26_Make-All);
+  the per-menu memory until disconnect follows Smithing's anvil). The click also sets varbit
+  crafting_gold_item_lasttype (recording 1851) to
   the button's value in enum 4318, which the menu's script (`crafting_gold_checkgem`) reads to
   highlight the last item.
 - **Silver jewellery** (recording 102): a silver bar on a furnace opens silver_crafting in the main modal.
@@ -133,6 +141,21 @@ Recording ids refer to the capture database at https://rsprox.net/database.
   The costume needle needs no thread (Wiki: Costume needle, 2 October 2024 changelog). Ours:
   the menu's maximum (the fewer of bark and cloth), the animation, the "You make ..." line and a
   reel lasting five pieces follow leather; no recording shows splitbark being crafted.
+- **Pheasant costume** ([issue #7609](https://github.com/RSPSApp/tsps/issues/7609); Wiki:
+  [Pheasant costume](https://oldschool.runescape.wiki/w/Pheasant_costume),
+  [Pheasant tail feathers](https://oldschool.runescape.wiki/w/Pheasant_tail_feathers) and each
+  piece's Creation table): a needle with thread, or a costume needle with none, on pheasant tail
+  feathers opens one menu with the four pieces. Every piece takes 15 feathers, Crafting 2 and 15
+  XP, every 3 ticks. The menu order (Hat, Legs, Boots, Cape) is the issue's expected behaviour;
+  no Wiki page gives a make-x order. No recording shows the craft, so not captured for the
+  pheasant and following leather are the menu title, mode and maximum, the animation
+  (`human_leather_crafting`), the "You make ..." lines ("a pheasant hat", "a pair of pheasant
+  legs"), the five-piece thread reel, leather's 4-tick skilling delay, and the refusals for no
+  thread, fewer than 15 feathers, no inventory space and a members world (the anvil's line).
+  `pheasant` is its own make-x kind, so Production Prodigy does not batch costumes; its 25%
+  banked extra still applies to each produced piece. Each piece is a Forestry collection-log
+  item and is recorded as obtained when crafted. The Wiki's clip (`Crafting pheasant costume
+  pieces.mp4`) shows only the sewing pose.
 - The Lunar spells:
   - Spin Flax: up to 5 flax per cast, 15 Crafting XP each.
   - Tan Leather: up to 5 hides per cast, now including cowhide and snake hide.

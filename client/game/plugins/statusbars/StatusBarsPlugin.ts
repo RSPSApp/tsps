@@ -93,6 +93,9 @@ export class StatusBarsPlugin extends Plugin implements ClientPlugin {
         description: "Draws status bars next to the inventory showing current HP & prayer and more.",
         tags: ["hitpoints", "hp", "prayer", "overlay", "combat"],
         configKey: "statusbarsplugin",
+        // Off until the player turns it on, as in RuneLite: the bars beside the inventory are
+        // not part of the native look.
+        enabledByDefault: false,
     };
 
     static config = StatusBarsConfig;

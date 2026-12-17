@@ -23,10 +23,13 @@ import { getMapSquareId } from "../map/MapFileIndex";
 import { MapFileLoader } from "../map/MapFileLoader";
 import { Model } from "../model/Model";
 import { ModelData } from "../model/ModelData";
+
+import { findModelBasinFaces, modelWaterOverlapsFloorHole } from "../model/ModelWater";
 import { HSL_RGB_MAP, adjustOverlayLight, adjustUnderlayLight, packHsl } from "../util/ColorUtil";
 import { generateHeight } from "../util/HeightCalc";
 import { CollisionMap } from "./CollisionMap";
 import { Scene } from "./Scene";
+import type { SceneTile } from "./SceneTile";
 import { SceneTileModel } from "./SceneTileModel";
 import { Entity } from "./entity/Entity";
 import { EntityType, calculateEntityTag, getIdFromTag } from "./entity/EntityTag";
@@ -1536,7 +1539,7 @@ export class SceneBuilder {
                     runningNumber -= num[ySouth];
                 }
 
-                if (yi < 0 || yi >= scene.sizeX) {
+                if (yi < 0 || yi >= scene.sizeY) {
                     continue;
                 }
 
@@ -1561,6 +1564,7 @@ export class SceneBuilder {
         const overlayIds = scene.tileOverlays;
         const tileShapes = scene.tileShapes;
         const tileRotations = scene.tileRotations;
+        const basinFacesByModel = new WeakMap<Model, ReadonlySet<number>>();
 
         for (let level = 0; level < scene.levels; level++) {
             const blendedColors = this.blendUnderlays(scene, level);
@@ -1573,6 +1577,8 @@ export class SceneBuilder {
                     // Overlay id can have the high bit set with extra flags; mask to 15 bits like RuneLite
                     const overlayId = (overlayIds[level][x][y] & 0x7fff) - 1;
 
+                    const tile = scene.tiles[level][x][y];
+                    if (tile?.waterFillsFloorHole) tile.waterFillsFloorHole = false;
                     const overlay = overlayId === -1 ? undefined : this.overlayTypeLoader.load(overlayId);
                     // A full, untextured magenta overlay cuts out the floor even when an underlay exists.
                     const cutout = tileShapes[level][x][y] === 0 &&
@@ -1586,6 +1592,16 @@ export class SceneBuilder {
                     const heightSe = heights[level][x + 1][y];
                     const heightNe = heights[level][x + 1][y + 1];
                     const heightNw = heights[level][x][y + 1];
+                    const rimY = Math.min(heightSw, heightSe, heightNe, heightNw);
+                    const bottomY = Math.max(heightSw, heightSe, heightNe, heightNw) + FLOOR_HOLE_DEPTH;
+                    if (floorHole) {
+                        if (tile && this.hasWaterInFloorHole(tile, basinFacesByModel, rimY, bottomY)) {
+                            tile.waterFillsFloorHole = true;
+                            tile.tileModel = undefined;
+                            continue;
+                        }
+                        if (!this.isEnclosedFloorHole(scene, level, x, y)) continue;
+                    }
 
                     const lightSw = lights[x][y];
                     const lightSe = lights[x + 1][y];
@@ -1722,6 +1738,15 @@ export class SceneBuilder {
                         );
                     }
 
+                    if (tile && tileModel.hiddenFaces.length) {
+                        for (const face of tileModel.hiddenFaces) {
+                            const ys = face.vertices.map(vertex => vertex.y);
+                            if (!this.hasWaterInFloorHole(tile, basinFacesByModel,
+                                Math.min(...ys), Math.max(...ys) + FLOOR_HOLE_DEPTH, face.vertices)) continue;
+                            face.waterFillsGap = true;
+                            if (!tileModel.faces.length && tileModel.shape <= 1) tile.waterFillsFloorHole = true;
+                        }
+                    }
                     // Pit faces stay untextured in HD too, independent of the cutout's ground materials.
                     if (!floorHole) {
                         tileModel.underlayId = underlayIds[level][x][y];
@@ -1731,6 +1756,29 @@ export class SceneBuilder {
                 }
             }
         }
+    }
+
+    private hasWaterInFloorHole(
+        tile: SceneTile, basinFacesByModel: WeakMap<Model, ReadonlySet<number>>, rimY: number, bottomY: number,
+        opening?: readonly Readonly<{ x: number; z: number }>[],
+    ): boolean {
+        const fixtures = tile.floorDecoration ? [...tile.locs, tile.floorDecoration] : tile.locs;
+        for (const fixture of fixtures) {
+            const model = fixture.entity instanceof Model ? fixture.entity : this.locModelLoader.getModelAnimated(
+                this.locTypeLoader.load(getIdFromTag(fixture.tag)), fixture.flags & 31, (fixture.flags >> 6) & 3, -1, -1,
+            );
+            if (!model) continue;
+            let basinFaces = basinFacesByModel.get(model);
+            if (!basinFaces) {
+                basinFaces = findModelBasinFaces(model);
+                basinFacesByModel.set(model, basinFaces);
+            }
+            if (modelWaterOverlapsFloorHole(model, basinFaces,
+                tile.x * 128 + 64 - fixture.x, tile.y * 128 + 64 - fixture.y,
+                rimY - fixture.height, bottomY - fixture.height,
+                opening?.map(point => ({ x: point.x - fixture.x, z: point.z - fixture.y })))) return true;
+        }
+        return false;
     }
 
     /**
@@ -1885,6 +1933,7 @@ export class SceneBuilder {
             model.faces.push({ isOverlay: false, vertices: [a, d, c] });
         };
         // The constructor's flat quad at floor level would cover the pit.
+        model.isFloorHole = true;
         model.faces.length = 0;
         addQuad(bsw, bse, bne, bnw); // pit bottom
         addQuad(sw, se, bse, bsw); // south wall

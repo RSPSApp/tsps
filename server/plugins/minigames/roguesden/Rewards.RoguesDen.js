@@ -10,11 +10,11 @@ const Common = require("./Common.RoguesDen");
 const PIECES_ATTRIBUTE = "rogues-den:pieces";
 const COLLECTION_VARBIT = 12012;
 const PIECES = [
-  { label: "Mask", id: 5554, bit: 1, line: "Opening the crate, you find a Rogue mask." },
-  { label: "Top", id: 5553, bit: 2, line: "Opening the crate, you find a Rogue top... how convenient." },
-  { label: "Trousers", id: 5555, bit: 4, line: "Opening the crate, you find a pair of Rogue trousers." },
-  { label: "Boots", id: 5557, bit: 8, line: "Opening the crate, you find a pair of Rogue boots." },
-  { label: "Gloves", id: 5556, bit: 16, line: "Opening the crate, you find a pair of Rogue gloves." },
+  { label: "Mask.", id: 5554, bit: 1, line: "Opening the crate, you find a Rogue mask." },
+  { label: "Top.", id: 5553, bit: 2, line: "Opening the crate, you find a Rogue top... how convenient." },
+  { label: "Trousers.", id: 5555, bit: 4, line: "Opening the crate, you find a pair of Rogue trousers." },
+  { label: "Boots.", id: 5557, bit: 8, line: "Opening the crate, you find a pair of Rogue boots." },
+  { label: "Gloves.", id: 5556, bit: 16, line: "Opening the crate, you find a pair of Rogue gloves." },
 ];
 const KITS = [
   { label: "Spade", id: 952 },

@@ -79,7 +79,7 @@
     { "tier": 6, "struct": 1158, "name": "Prayer Penetration", "text": "Attacks with all styles now have 60% Prayer penetration.", "effect": { "penetration": 0.6 } }
   ],
   "challenges": {
-    "_comment": "The ten Combat Mastery points (Wiki: Unlocking; cache structs 1177-1186, varbits league_combat_mastery_point_unlock_1..10 in the same order). A `kill` rule matches the NPC's name (`names`), its combat level (`minCombatLevel`) or its Slayer level requirement (`minSlayerLevel`); `solo` wants the killer as the only damager; `count` is kills of matching monsters, `unique` distinct names, both kept in league:mastery-progress under `track` (the challenge key unless given). `combatLevel` is the character's. Giants are the Wiki's Giant page (the giant race). No Echo boss is in this cache (no NPC is named so), so the three echo challenges can only be awarded with ::mastery point; the names are the Wiki's pages.",
+    "_comment": "The ten Combat Mastery points (Wiki: Unlocking; cache structs 1177-1186, varbits league_combat_mastery_point_unlock_1..10 in the same order). A `kill` rule matches the NPC's name (`names`), its combat level (`minCombatLevel`) or its Slayer level requirement (`minSlayerLevel`); `solo` wants the killer as the only damager; `count` is kills of matching monsters, `unique` distinct names, both kept in league:mastery-progress under `track` (the challenge key unless given). `combatLevel` is the character's. Giants are the Wiki's Giant page (the giant race). The Echo encounters are Demonic Pacts only (plugins/modes/EchoBosses, league 6), so a Raging Echoes character cannot fight one and the three echo challenges can only be awarded with ::mastery point; the names are the Wiki's pages.",
     "_giants": "The Wiki's giant race by NPC name as this cache spells it (both Moss giant and Moss Giant exist); Cloud Titan is the Wiki's but not in this cache.",
     "giants": ["Hill Giant", "Obor", "Cyclops", "Giant Champion", "Black Knight Titan", "Reanimated giant", "Fire giant", "Branda the Fire Queen", "Ice giant", "Eldric the Ice King", "Moss giant", "Moss Giant", "Bryophyta", "Moss Guardian", "Glod", "Cloud Titan"],
     "echoBosses": ["Kalphite Queen (Echo)", "Cerberus (Echo)", "King Black Dragon (Echo)", "Grotesque Guardians (Echo)", "Dagannoth Kings (Echo)", "Thermonuclear smoke devil (Echo)", "Corrupted Hunllef (Echo)", "Hespori (Echo)", "Sol Heredit (Echo)"],
@@ -90,9 +90,9 @@
       { "key": "slayer-55", "struct": 1180, "text": "Defeat a monster with a Slayer requirement of 55 or more.", "rule": { "kill": { "minSlayerLevel": 55 } } },
       { "key": "jad", "struct": 1181, "text": "Defeat TzTok-Jad in the Fight Caves.", "rule": { "kill": { "names": ["TzTok-Jad"] } } },
       { "key": "combat-100", "struct": 1182, "text": "Reach a combat level of 100.", "rule": { "combatLevel": 100 } },
-      { "key": "echo-boss", "struct": 1183, "text": "Defeat an Echo Boss.", "rule": { "kill": { "names": "echoBosses" }, "unique": 1, "track": "echo-bosses" }, "_missing": "no Echo boss in this cache" },
-      { "key": "echo-bosses-2", "struct": 1184, "text": "Defeat two unique Echo Bosses.", "rule": { "kill": { "names": "echoBosses" }, "unique": 2, "track": "echo-bosses" }, "_missing": "no Echo boss in this cache" },
-      { "key": "echo-bosses-3", "struct": 1185, "text": "Defeat three unique Echo Bosses.", "rule": { "kill": { "names": "echoBosses" }, "unique": 3, "track": "echo-bosses" }, "_missing": "no Echo boss in this cache" },
+      { "key": "echo-boss", "struct": 1183, "text": "Defeat an Echo Boss.", "rule": { "kill": { "names": "echoBosses" }, "unique": 1, "track": "echo-bosses" } },
+      { "key": "echo-bosses-2", "struct": 1184, "text": "Defeat two unique Echo Bosses.", "rule": { "kill": { "names": "echoBosses" }, "unique": 2, "track": "echo-bosses" } },
+      { "key": "echo-bosses-3", "struct": 1185, "text": "Defeat three unique Echo Bosses.", "rule": { "kill": { "names": "echoBosses" }, "unique": 3, "track": "echo-bosses" } },
       { "key": "zuk", "struct": 1186, "text": "Defeat TzKal-Zuk.", "rule": { "kill": { "names": ["TzKal-Zuk"] } } }
     ]
   },

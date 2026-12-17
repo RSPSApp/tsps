@@ -10,7 +10,9 @@
  * refusal, and too few points. So the confirmation, the points sum, the diary check and the success line
  * are the transcript's and the Wiki's; the result keeps the used item's slot (the item is changed in
  * place); and the shortfall message reuses the Void Knights' reward interface's own wording. The void
- * orb for Guthixian paint swap (a separate part of the transcript) is not implemented.
+ * orb for Guthixian paint swap is the transcript's own step: the orb becomes one bucket, and later
+ * talks can ask for more. The first matching diary condition wins, so the plain "after the diary"
+ * branch is only while the orb has not been exchanged.
  *
  * The item upgraded is the one that was used: it is refused when it is a preset, untradeable or
  * unbankable copy, checked again when the player confirms (it must still be that item in that slot, and
@@ -25,8 +27,13 @@ const TIER = "hard";
 const CONDITION_BEFORE = "Before finishing the Hard Western Provinces Diary:";
 const CONDITION_AFTER = "After finishing the Hard Western Provinces Diary:";
 const CONDITION_AFTER_PAINT = "After finishing the Hard Western Provinces Diary and exchanging void orb for guthixian paint:";
-const TALK_VARIANT = "standard-dialogue";
+const PAINT_ATTRIBUTE = "elite-void:guthixian-paint";
 const ITEM_VARIANT = "using-items-on-the-elite-void-knight-using-";
+const ORB_VARIANT = `${ITEM_VARIANT}void-orb`;
+const ORB_SWAP_STEP = "7bSFhn";
+const PAINT_QUANTITY_STEP = "9DuzIZ";
+const DIARY_REFUSAL_STEP = "DmH4rh";
+const TALK_VARIANT = "standard-dialogue";
 const VARIANT_ORNAMENTED = `${ITEM_VARIANT}ornamented-void-items-elite-void-top-or-elite-void-bottom`;
 const VARIANT_OTHER = `${ITEM_VARIANT}any-other-item`;
 const PRESET_TEXT = "Preset items cannot be used for this.";
@@ -60,9 +67,13 @@ function restricted(item) {
 function condition({ player, npcId, text }) {
   if (npcId !== core.NpcIdentifiers.ELITE_VOID_KNIGHT) return null;
   if (text === CONDITION_BEFORE) return !diaryDone(player);
-  if (text === CONDITION_AFTER) return diaryDone(player);
-  if (text === CONDITION_AFTER_PAINT) return false;
+  if (text === CONDITION_AFTER) return diaryDone(player) && !paintExchanged(player);
+  if (text === CONDITION_AFTER_PAINT) return diaryDone(player) && paintExchanged(player);
   return null;
+}
+
+function paintExchanged(player) {
+  return player.getAttribute(PAINT_ATTRIBUTE) === true;
 }
 
 function play(player, event, variant) {
@@ -80,6 +91,10 @@ function slotOf(player, item, slot) {
 function useOnKnight(event) {
   const { player, item, itemId } = event;
   if (event.npcId !== core.NpcIdentifiers.ELITE_VOID_KNIGHT) return;
+  if (itemId === core.ItemIdentifiers.VOID_ORB) {
+    event.handled = play(player, event, ORB_VARIANT);
+    return;
+  }
   const upgrade = upgrades.get(itemId);
   if (!upgrade) {
     event.handled = play(player, event, notUpgradable.has(itemId) ? VARIANT_ORNAMENTED : VARIANT_OTHER);
@@ -131,6 +146,77 @@ function upgradeOnConfirm(action) {
   player.sendMessage(String(action.text).replace(NUMBER_PLACEHOLDER, String(PestRewards.getPoints(player))));
 }
 
+function givePaint(player, amount) {
+  const count = Math.floor(Number(amount) || 0);
+  if (count <= 0) return 0;
+  const inventory = player.getInventory();
+  const paint = core.ItemIdentifiers.GUTHIXIAN_PAINT;
+  const room = inventory.getAddableAmount(new core.Item(paint, count));
+  if (room <= 0) {
+    player.sendMessage("You don't have enough inventory space.");
+    return 0;
+  }
+  inventory.adds(paint, Math.min(count, room));
+  return Math.min(count, room);
+}
+
+/** The transcript's orb swap, and "Do you have any more paint?" */
+function paintOnTalk(action) {
+  if (action.npcId !== core.NpcIdentifiers.ELITE_VOID_KNIGHT) return;
+  const { player } = action;
+  if (action.kind === "message" && action.stepId === ORB_SWAP_STEP) {
+    const inventory = player.getInventory();
+    const orb = core.ItemIdentifiers.VOID_ORB;
+    if (!inventory.contains(orb)) {
+      action.end = true;
+      return;
+    }
+    inventory.deleteNumber(orb, 1);
+    if (givePaint(player, 1) <= 0) {
+      inventory.adds(orb, 1);
+      action.end = true;
+      return;
+    }
+    player.setAttribute(PAINT_ATTRIBUTE, true);
+    action.handled = true;
+    player.sendMessage(String(action.text));
+    return;
+  }
+  if (action.kind === "message" && action.stepId === DIARY_REFUSAL_STEP && !diaryDone(player) && paintExchanged(player)) {
+    // Wiki, 11 March 2026: more paint does not need the diary. The transcript has no page for
+    // that case, so the paint option from the diary branch is offered after the refusal.
+    action.steps = [
+      { type: "message", text: action.text, id: "elite-void:diary-note" },
+      {
+        type: "choice",
+        options: [{
+          text: "Do you have any more paint?",
+          steps: [
+            { player: "Do you have any more paint?" },
+            { npc: "Certainly. How much do you want?" },
+            { type: "action", action: "open_interface", text: "Opens quantity selection screen.", id: PAINT_QUANTITY_STEP },
+            { type: "message", text: "The Elite Void Knight hands you over some paint.", id: "fNLILH" },
+          ],
+        }],
+      },
+    ];
+    return;
+  }
+  if (action.action === "open_interface" && action.stepId === PAINT_QUANTITY_STEP && paintExchanged(player)) {
+    // The transcript continues into its close, and that close drops an amount prompt opened
+    // here. Hold the close until the paint has been given.
+    action.wait = (resume) => {
+      player.setEnteredAmountAction({
+        execute(amount) {
+          if (givePaint(player, amount) > 0) resume();
+          else player.getPacketSender().sendInterfaceRemoval();
+        },
+      });
+      player.getPacketSender().sendEnterAmountPrompt("How much do you want?");
+    };
+  }
+}
+
 function logout({ player }) {
   pending.delete(player);
 }
@@ -158,9 +244,11 @@ module.exports = {
     api = pluginApi;
     core = api.core;
     definePieces();
+    api.persistAttribute(PAINT_ATTRIBUTE, false);
     api.onNpcDialogueCondition(condition);
     api.onItemOnNpc(useOnKnight, { noted: false });
     api.onCustomEvent("npc-dialogue:action", upgradeOnConfirm);
+    api.onCustomEvent("npc-dialogue:action", paintOnTalk);
     api.onPlayerLogout(logout);
   },
 };

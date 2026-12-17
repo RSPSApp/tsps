@@ -29,9 +29,10 @@ test('each category keeps its own denominator (1008 / 1000 / 1100), never one me
     assert.ok(names(seed.categories[5]).includes('Mushroom spore'));
 });
 
-test('44 rows still reference the shared seed table', () => {
+test('45 rows still reference the shared seed table', () => {
+    // 44, plus the Hill Giant's own copy on its Giants' Plateau table (a row's own dropversion).
     const rows = Object.values(dump.tables).flatMap(t => t.entries).filter(e => e.shared_table === 'seed');
-    assert.equal(rows.length, 44);
+    assert.equal(rows.length, 45);
 });
 
 // roll -> the value `randomInt(bound)` returns; records the bound it was asked for.

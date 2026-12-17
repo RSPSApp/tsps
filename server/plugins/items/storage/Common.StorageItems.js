@@ -10,8 +10,25 @@
 
 /** `storage:room` `{ player, itemId, room }`: whether an open container would take one more. */
 const ROOM_EVENT = "storage:room";
-/** `storage:gather` `{ player, itemId, amount, stored }`: open containers take what fits; the gatherer adds the rest. */
+/**
+ * `storage:gather` `{ player, itemId, amount, stored, after? }`: open containers take what fits; the gatherer adds the rest.
+ * `after`: a gatherer whose own lines come after the event (Mining, Woodcutting, Fishing: "You get some logs.") gives
+ * an empty list and calls `sendAfter` once its success event is out; a listener's line about the gather ("You bank
+ * the Logs you would have gained...", 234/03285: after the skill's line and the Forager's Pouch's) goes in with
+ * `lineAfter`, or out at once where the gatherer gives no list.
+ */
 const GATHER_EVENT = "storage:gather";
+
+/** A `storage:gather` listener's line: after the gatherer's own lines when it takes them (`after`), else now. */
+function lineAfter(request, send) {
+  if (Array.isArray(request?.after)) request.after.push(send);
+  else send();
+}
+
+/** The gatherer, its own lines sent: the listeners' lines, in order, once each. */
+function sendAfter(list) {
+  for (const send of list?.splice(0) ?? []) send();
+}
 /** `storage:amount` `{ player, itemId, amount }`: adds what a carried container lets the player use. */
 const AMOUNT_EVENT = "storage:amount";
 /** `storage:take` `{ player, itemId, amount, taken }`: takes up to `amount` from carried containers. */
@@ -81,8 +98,10 @@ function isNoted(id) {
  * `room(player, id, contents)` (how many more of `id` fit), `announced(player, id)` (its line for a
  * gather that asks with `announce`, room or not), `usable(id)` (whether consumers may
  * take `id` from it while it is carried), `followsOnDeath` (contents go where the item goes on death),
- * `emptiedOnPvpDeath` (a PvP death empties it even when it is kept) and `emptyOnDeathVarbit` (its
- * "Always empty ... on death" setting).
+ * `keepsContentsWhenDropped` (with `followsOnDeath`: the contents stay in its storage when it drops, rather than
+ * dropping beside it), `emptiedOnPvpDeath` (a PvP death empties it even when it is kept) and `emptyOnDeathVarbit` (its
+ * "Always empty ... on death" setting). `bankBulk` opts a family into the bank's Empty containers
+ * button; it can also supply a handler for a container with more than one store.
  */
 function register(family) {
   FAMILIES.set(family.key, { usable: () => false, followsOnDeath: false, openNames: [], worn: false, ...family });
@@ -91,6 +110,21 @@ function register(family) {
 
 function attributeOf(family) {
   return `storage-items:${family.key}`;
+}
+
+/** Whether `id` is a members item on a free-to-play world. */
+function membersOnly(id) {
+  return !core.WorldDefinition.isMembersWorld() && core.CacheDefinitions.getItem(id)?.isMembers === true;
+}
+
+/**
+ * Whether `item` is one of the family's, or holds the family's container (`holders`: a forestry basket holds a kit).
+ * `inUse`: only a holder the player may use on this world.
+ */
+function ofFamily(family, item, inUse = false) {
+  const name = nameOf(item);
+  if (family.names.includes(name)) return true;
+  return family.holders?.includes(name) === true && !(inUse && membersOnly(item.getId()));
 }
 
 function familyOf(item) {
@@ -105,8 +139,8 @@ function isOpen(family, item) {
 
 /** The family's items the player carries: inventory, then (for wearable ones) the worn slot. */
 function carried(player, family) {
-  const items = player.getInventory().getValidItems().filter((item) => family.names.includes(nameOf(item)));
-  if (family.worn) items.push(...player.getEquipment().getValidItems().filter((item) => family.names.includes(nameOf(item))));
+  const items = player.getInventory().getValidItems().filter((item) => ofFamily(family, item, true));
+  if (family.worn) items.push(...player.getEquipment().getValidItems().filter((item) => ofFamily(family, item, true)));
   return items;
 }
 
@@ -120,11 +154,11 @@ function hasOpen(player, family) {
  */
 function owns(player, family) {
   if (carried(player, family).length) return true;
-  if (player.getEquipment().getValidItems().some((item) => family.names.includes(nameOf(item)))) return true;
+  if (player.getEquipment().getValidItems().some((item) => ofFamily(family, item))) return true;
   const { Bank } = core;
   for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) {
     if (tab === Bank.BANK_SEARCH_TAB_INDEX) continue;
-    if (player.getBank(tab).getValidItems().some((item) => item.getAmount() > 0 && family.names.includes(nameOf(item)))) return true;
+    if (player.getBank(tab).getValidItems().some((item) => item.getAmount() > 0 && ofFamily(family, item))) return true;
   }
   return false;
 }
@@ -231,12 +265,15 @@ function emptyToInventory(player, family) {
 }
 
 /** Moves the contents into the bank; returns the amount moved. */
-function emptyToBank(player, family) {
+function emptyToBank(player, family, { filter, bulk = false } = {}) {
   const { Bank } = core;
   let moved = 0;
   for (const entry of contents(player, family)) {
-    const tab = player.getBank(Bank.getTabForItem(player, entry.id));
+    if (filter && !filter(entry.id)) continue;
+    if (bulk && entry.id >= core.CacheDefinitions.getCounts().items) continue;
     const item = new core.Item(entry.id, entry.amount);
+    if (bulk && api.emitCanBankItem(player, item, { quiet: true }) === false) continue;
+    const tab = player.getBank(Bank.getTabForItem(player, entry.id));
     const accepted = tab.getAddableAmount(item);
     if (accepted <= 0) continue;
     const taken = take(player, family, entry.id, accepted);
@@ -244,7 +281,7 @@ function emptyToBank(player, family) {
     tab.add(item.setAmount(taken), false);
     moved += taken;
   }
-  refreshBank(player);
+  if (!bulk || moved > 0) refreshBank(player);
   return moved;
 }
 
@@ -398,6 +435,8 @@ function answerContents(event) {
 module.exports = {
   ROOM_EVENT,
   GATHER_EVENT,
+  lineAfter,
+  sendAfter,
   AMOUNT_EVENT,
   TAKE_EVENT,
   BANK_EMPTY_EVENT,
@@ -416,6 +455,8 @@ module.exports = {
   nameOf,
   isStackable,
   isNoted,
+  membersOnly,
+  ofFamily,
   register,
   attributeOf,
   familyOf,

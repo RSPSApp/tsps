@@ -21,7 +21,12 @@ class Fight {
     this.perfect = true;
     this.events = [];
     this.pending = new Set();
-    this.clock = new Model.AttackClock();
+    this.stats = session.stats;
+    this.clock = new Model.AttackClock(this.stats);
+    this.bileUntil = 0;
+    this.pools = new Map();
+    this.nextOrb = 0;
+    this.orb = null;
     this.nextAttack = Infinity;
     this.started = 0;
     this.respawnAt = Infinity;
@@ -53,9 +58,10 @@ class Fight {
     this.at(1, () => this.placeEyes(Common.data.objects.eyeAwakeOffset));
     Preparation.refresh(this.session);
     this.boss.setNpcTransformationId(Common.data.npcs.awake);
-    this.boss.setCombatOverride({ stats: Common.data.normal.stats });
-    this.boss.setMaxHitpoints(Common.data.normal.hitpoints);
-    this.boss.setHitpoints(Common.data.normal.hitpoints);
+    this.boss.setCombatOverride({ stats: this.stats.stats });
+    this.boss.setStatDrainImmune(!!this.stats.awakened);
+    this.boss.setMaxHitpoints(this.stats.hitpoints);
+    this.boss.setHitpoints(this.stats.hitpoints);
     this.boss.setDisplayedHealth(null);
     this.boss.removeHeadbar(Common.data.meters.poison.id);
     this.boss.performAnimation(new Common.core.Animation(Common.data.animations.wake));
@@ -63,7 +69,7 @@ class Fight {
     this.observeSlayerTask();
     this.nextAttack = this.session.tick + Common.data.timing.wake;
     this.session.setExit(true);
-    Common.api.emitCustomEvent('boss-hud:show', { player: this.player, npcId: Common.data.npcs.awake, current: Common.data.normal.hitpoints, maximum: Common.data.normal.hitpoints });
+    Common.api.emitCustomEvent('boss-hud:show', { player: this.player, npcId: Common.data.npcs.awake, current: this.stats.hitpoints, maximum: this.stats.hitpoints });
   }
   process() {
     if (this.over) {
@@ -97,22 +103,25 @@ class Fight {
     }
     this.observeSlayerTask();
     Common.api.emitCustomEvent('boss-hud:update', { player: this.player, current: this.boss.getHitpoints() });
-    if (this.session.tick < this.nextAttack)
+    if (this.stats.awakened)
+      Hazards.awakened(this);
+    if (!this.valid() || this.session.tick < this.nextAttack)
       return;
     const action = this.clock.next(this.boss.getHitpoints());
-    const attackTicks = Model.attackTicks(this.boss.getHitpoints());
+    const attackTicks = Model.attackTicks(this.boss.getHitpoints(), this.stats);
     if (action === 'gaze')
       this.gaze();
     else if (action === 'gas')
       this.gas();
     else
       this.auto();
-    const delay = action === 'gaze' ? Common.data.timing.gaze : action === 'gas' ? (Model.gasCount(this.boss.getHitpoints()) - 1) * Common.data.timing.gasSpitInterval + attackTicks - 1 : attackTicks;
+    const delay = action === 'gaze' ? Common.data.timing.gaze : action === 'gas' ? (Model.gasCount(this.boss.getHitpoints(), this.stats) - 1) * Common.data.timing.gasSpitInterval + attackTicks - 1 : attackTicks;
     this.nextAttack = this.session.tick + delay;
   }
   auto() {
     this.lastAttackCycle = Common.core.World.getProcessCycle();
-    const { normal, timing, graphics, animations, magic } = Common.data;
+    const { timing, graphics, animations, magic } = Common.data;
+    const normal = this.stats;
     const target = Common.source(this.session, this.player.getLocation());
     this.boss.setPositionToFace(this.player.getLocation());
     if (Model.melee(target)) {
@@ -190,7 +199,7 @@ class Fight {
         this.at(1, () => {
           this.player.getTimers().registers(Common.core.TimerKey.FREEZE, timing.gazeFreeze);
           this.player.sendMessage(messages.gazeFrozen);
-          Common.hurt(this, Common.data.normal.gaze);
+          Common.hurt(this, this.stats.gaze);
         });
       }
     });
@@ -207,7 +216,10 @@ class Fight {
     Hazards.gas(this, tile, false);
   }
   gas() {
-    const amount = Model.gasCount(this.boss.getHitpoints());
+    const amount = Model.gasCount(this.boss.getHitpoints(), this.stats);
+    // Awakened, below 65%: bile after the flares, not every time (Wiki strategy).
+    if (this.stats.awakened && this.boss.getHitpoints() < this.stats.hitpoints * 0.65 && Common.random(1) === 0)
+      this.at(amount * Common.data.timing.gasSpitInterval, () => Hazards.bile(this));
     const spit = () => {
       this.lastAttackCycle = Common.core.World.getProcessCycle();
       this.boss.performAnimation(new Common.core.Animation(Common.data.animations.gas));
@@ -261,6 +273,7 @@ class Fight {
   fell() {
     if (this.over || this.stopped || !this.active)
       return;
+    Hazards.clearAwakened(this);
     // Slayer's death handler may complete the assignment before won() runs.
     this.observeSlayerTask();
     this.over = true;
@@ -289,17 +302,21 @@ class Fight {
     // The timer runs from waking to the kill count message (3285: ticks 20197 to 20267 show 0:42;
     // since 25 June 2025 it no longer includes preparation).
     this.finishedTicks = Math.max(1, Common.core.World.getProcessCycle() - this.started);
-    const count = Math.max(this.baselineKills + 1, Common.count(this.player, Common.KILLS) + 1, Common.kills(this.player)), ticks = this.finishedTicks;
+    if (this.stats.awakened)
+      return this.wonAwakened();
+    const ticks = this.finishedTicks;
+    // Counted by event, not by the NPC's death: an awakened kill is not one of these.
+    const own = Math.max(this.baselineKills, Common.kills(this.player)) + 1;
+    let announced = false;
+    const announce = kills => { announced = true; sendBossKillCount(this.player, `Your Duke Sucellus kill count is: ${kills}.`); };
+    const request = { player: this.player, monster: "Duke Sucellus", count: own, announce };
+    Common.api.emitCustomEvent('combat-achievements:kill', request);
+    const count = Number.isInteger(request.total) ? request.total : own;
+    if (!announced) announce(count);
     this.player.setAttribute(Common.KILLS, count);
     this.player.getPacketSender().sendConfig(Common.data.killCountVarp, count);
-    sendBossKillCount(this.player, `Your Duke Sucellus kill count is: ${count}.`);
-    const previous = Common.count(this.player, Common.BEST);
-    if (!previous || ticks < previous)
-      this.player.setAttribute(Common.BEST, ticks);
+    this.duration(Common.BEST, ticks);
     Records.kill(ticks);
-    this.player.sendMessage(!previous || ticks < previous
-      ? `Fight duration: <col=ff0000>${Common.formatTicks(ticks)}</col> (new personal best)`
-      : `Fight duration: <col=ff0000>${Common.formatTicks(ticks)}</col>. Personal best: ${Common.formatTicks(previous)}`);
     // Spotanim 85 on the loot tile and Prison Break with the kill count (91, 1751, 1827, 3285).
     const loot = Common.data.graphics.loot;
     Common.graphic(this.session, loot.id, Common.data.site.loot, 0, loot.height);
@@ -320,7 +337,30 @@ class Fight {
     this.boss.setNpcTransformationId(Common.data.npcs.dead);
     Common.api.emitCustomEvent('boss-hud:hide', { player: this.player, fade: false, afterTicks: 0 });
   }
+  duration(key, ticks) {
+    const previous = Common.count(this.player, key);
+    if (!previous || ticks < previous)
+      this.player.setAttribute(key, ticks);
+    this.player.sendMessage(!previous || ticks < previous
+      ? `Fight duration: <col=ff0000>${Common.formatTicks(ticks)}</col> (new personal best)`
+      : `Fight duration: <col=ff0000>${Common.formatTicks(ticks)}</col>. Personal best: ${Common.formatTicks(previous)}`);
+  }
+  /** Its own kill count, best time and Combat Achievement; the normal count and records stay put (rsprox 1751, 1000277). */
+  wonAwakened() {
+    const count = Common.count(this.player, Common.AWAKENED_KILLS) + 1;
+    this.player.setAttribute(Common.AWAKENED_KILLS, count);
+    sendBossKillCount(this.player, `Your Duke Sucellus (Awakened) kill count is: <col=ff0000>${count}</col>.`);
+    this.player.getPacketSender().sendConfig(Common.data.awakenedKillCountVarp, count);
+    this.duration(Common.AWAKENED_BEST, this.finishedTicks);
+    Common.api.emitCustomEvent('combat-achievements:complete', { player: this.player, task: 'Duke Sucellus Sleeper' });
+    const loot = Common.data.graphics.loot;
+    Common.graphic(this.session, loot.id, Common.data.site.loot, 0, loot.height);
+    this.player.getPacketSender().sendSong(Common.data.music.kill);
+    this.boss.setNpcTransformationId(Common.data.npcs.dead);
+    Common.api.emitCustomEvent('boss-hud:hide', { player: this.player, fade: false, afterTicks: 0 });
+  }
   stop() {
+    Hazards.clearAwakened(this);
     for (const npc of [...this.session.passive])
       if (npc.getId() !== Common.data.npcs.vatTimer)
         this.session.removePassive(npc);
@@ -372,7 +412,18 @@ function noDefaultCombat() {
     }
   };
 }
+/** Wiki, Duke Sucellus: the awakened kill rolls the tradeable unique table at 1/30, not 1/90. */
+function dropChance({ npc, rules }) {
+  if (!fightOf(npc)?.stats.awakened || !Array.isArray(rules)) return;
+  rules.push({ pattern: /^tradeable_uniques$/, multiplier: 3 });
+}
+/** Wiki: Slayer tasks (and so the helmet's boost) no longer apply to the awakened version. */
+function slayerEligible(request) {
+  if (fightOf(request?.npc)?.stats.awakened) request.eligible = false;
+}
 function attach(api) {
+  api.onCustomEvent('npc-drops:chance', dropChance);
+  api.onCustomEvent('slayer:target-eligible', slayerEligible);
   api.registerNpcCombatMethodProvider(Common.data.npcs.awake, noDefaultCombat());
   api.onNpcBeforeDeath(beforeDeath);
   api.onNpcDeath(death);

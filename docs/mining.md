@@ -70,6 +70,7 @@ OSRS Wiki rock pages (https://oldschool.runescape.wiki/w/Soft_clay_rocks, `/w/Le
 | Nickel | 74 | 80.5 | 2 min (200 ticks) | 2-16 ores |
 | Rubium | 48 | 30 | 35.4 s (59 ticks) | at least 2 successes, then a 1/6 chance each |
 | Sunstone | 53 | 23 | 5.4 s (9 ticks) | 1 |
+| Sunstone monolith | 53 | 15 | never depletes | 1 per roll at the pickaxe's interval (estimated chance) |
 | Infernal shale | 78 | 13.2-100 (one of ten values) | 9 ticks | 1 |
 | Gem rocks | 40 | 65 | 99 ticks | 1 |
 | Amethyst | 92 | 240 | 75 s (125 ticks) | 2-3 |
@@ -206,6 +207,12 @@ The pickaxe decides how often the game rolls, the Mining level decides the chanc
   (Wiki Pickaxe changes, 4 May 2022).
 - **The timer carries over:** a roll on the next rock waits for the previous roll's interval to run out
   (Wiki https://oldschool.runescape.wiki/w/Tick_manipulation, skilling timer).
+- **Tick manipulation:** an action that delays the skilling timer (`skills:delay`, `SkillActions.delaySkilling`; a
+  knife on teak or mahogany logs, 3 ticks) clears the interval the last roll left and sets the timer to its own
+  delay, so a rock clicked meanwhile rolls when it runs out, whatever the pickaxe (Wiki Tick manipulation: an adamant
+  pickaxe's 4 ticks become 3). While the timer is still running a delay does nothing (Wiki: it is set "if the
+  timer is not positive"), so a delay used partway through an interval doesn't push the roll back and one already
+  running is not extended; a roll's own tick counts as run out. Ash piles keep their own fresh timer.
 - **Chance per roll** (Wiki https://oldschool.runescape.wiki/w/Skilling_success_rate):
   `(1 + floor(low × (99 − L) / 98 + high × (L − 1) / 98 + 0.5)) / 256`, capped to 0-1. The visible level counts
   up to 99; invisible boosts (the celestial ring's +4) add on top and count past 99 (Wiki Skilling success rate,
@@ -307,11 +314,11 @@ count belongs to the player (`bracelet-of-clay:charges`) and the bracelet is gon
 cape or celestial ring extra from a clay rock is soft clay as well (the armour asks by the rock's own ore, clay
 tier 1 per [Mining enhancers](https://oldschool.runescape.wiki/w/Mining_enhancers)).
 
-No recording in the index has a bracelet of clay worn, so nothing here is from a capture. Not verified: the crumble
-line (ours), whether the second soft clay of a soft clay rock and an enhancer's extra use a charge (here the
+No recording in the index has a bracelet of clay worn, so nothing here is from a capture. Not verified:
+whether the second soft clay of a soft clay rock and an enhancer's extra use a charge (here the
 bracelet's own soft clay each cost one, extras cost none), and the Wiki's soft clay armour tier (its table says 2,
-its prose 3), so soft clay rocks are not yet in the Varrock armour table. The Wiki's worn Check option is not in
-the rev 241 cache (the item has no worn option params), so there is none.
+its prose 3), so soft clay rocks are not yet in the Varrock armour table. The worn Check and crumble lines are the
+ones RuneLite's Item Charges plugin matches.
 
 ## Prospector outfit
 
@@ -342,7 +349,8 @@ sapphire (32), emerald (16), ruby (8) or diamond (2), never the ore, no XP, and 
 Recording 403 (rev 231): the roll after `You swing your pick at the rock.` gave `You just found a Sapphire!`
 and `+uncut_sapphire`, with no mining sound or experience and the mining animation carrying on. Recording 90 (a
 Leagues world) has `You just found a Sapphire!` while mining coal rocks, and the Leagues recordings have
-`You just found an Emerald!`, `a Ruby!` and `a Diamond!` too.
+`You just found an Emerald!`, `a Ruby!` and `a Diamond!` too. That find line is the only message. When neither
+the inventory nor an open gem bag has room, the gem is dropped.
 
 ## Mining Guild members' area
 
@@ -363,14 +371,22 @@ the members' area. Its rules are `plugins/areas/MiningGuild.plugin.js`; Mining a
 The area is the tiles reachable from the cave with the inner doors shut, in the active cache: x 2999-3058 and y
 9696-9728, x 3017-3021 and y 9729-9732, and x 3042-3044 at y 9729.
 
+The amalgamations of the Scar essence mine are in [scar-essence-mine.md](scar-essence-mine.md).
+
 ## Not done
 
 - Runite rocks in the Wilderness also take 6 minutes instead of 12 (Wiki Runite rocks); only the Mining Guild's
   members' area shortens a respawn so far.
 - The live respawn timers read one tick less than the Wiki times for the long rocks (mithril 199, recording 3285);
   ours send the Wiki's tick count.
-- The skilling timer is Mining's own: other skills' actions (herb tar, food) don't delay it, so tick
-  manipulation is not modelled.
+- One skilling timer for Mining, Woodcutting and Fishing (`plugins/skills/SkillingTimer.js`, as the Wiki's Tick
+  manipulation describes it): a roll in any of them, or a delay from `SkillActions.delaySkilling`, sets when the next
+  gathering roll is allowed, so a roll while fishing makes a rock clicked next wait, as in the game. Delays sent
+  (Wiki Tick manipulation): a herb on swamp tar, teak or mahogany logs on a knife, eating (3; a cooked karambwan 2),
+  kebbit claws on vambraces (3), a moonlight antler on a chisel (3), raw hunter meat on a jarred butterfly (3, which
+  also makes the mix), celastrus bark on a knife (4), a needle on leather (4), collecting snow at the Christmas
+  dinner or from a pile a reindeer hat's Prance or a snow globe's Snow makes (3; `holidaytoys/Snow.HolidayToys.js`), and a player flinching (the retaliation delay, half the weapon's speed). A laid Hunter trap waits out the
+  timer and sets it for 4.
 - The first roll after the swing: main-game captures with dragon and infernal pickaxes have it the tick after the
   swing, but slower pickaxes were recorded later (bronze on gold, recording 468: seven ticks after the swing; steel
   and iron on Leagues worlds: interval minus one). Not enough to model; every pickaxe rolls the tick after, except on
@@ -380,7 +396,12 @@ The area is the tiles reachable from the cave with the inner doors shut, in the 
 - No recordings of a successful Mine on lead, nickel, rubium, soft clay, lovakite, sunstone or infernal shale: the
   messages follow the recorded pattern (`You manage to mine some lead.`, `... soft clay.`, `... rubium splinters.`,
   `... infernal shale.`) and are unverified.
-- Sunstone momentum (better odds, 28 XP and a 20% extra chunk for 5 ticks after a success) is not modelled.
+- Sunstone momentum (28 XP and a 20% extra chunk for 5 ticks after a success) is modelled in
+  `Mining.plugin.js`; the only published success curve is the Wiki's momentum rate (75% at 53, 100%
+  at 80, marked unconfirmed), used for every rock roll, so the separate non-momentum chance is not
+  established. The Sunstone monolith never uses momentum and rolls at the pickaxe's interval; its
+  success chart is unpublished, so the `[20, 70]` curve is an estimate fitted to the one recorded
+  success in four rolls at level 86 (recording 1002257).
 - Infernal shale's Wiki lists ten XP values at 1/11 each; one value must be twice as likely, so all ten are
   equally weighted for now.
 - Varrock armour is supported only on the ordinary ores listed above; other rocks and the armour 4 gem-table

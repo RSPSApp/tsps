@@ -128,7 +128,7 @@ function createPlayer({ at = new Location(3046, 3236, 0), items = [], worn = [],
   if (coins) inventory[27] = new Item(ItemIdentifiers.COINS, coins);
   const equipment = Array.from({ length: 14 }, () => new Item(-1, 0));
   for (const id of worn) equipment[ItemDefinition.forId(id).getEquipmentType().getSlot()] = new Item(id, 1);
-  const sent = { messages: [], spam: [], boxes: [], interfaces: [], scripts: [], anims: [], subs: [], closed: [], songs: [], jingles: [], shown: [], varbits: new Map(), configs: new Map(), sounds: [], removals: 0 };
+  const sent = { messages: [], spam: [], boxes: [], interfaces: [], scripts: [], anims: [], subs: [], closed: [], songs: [], jingles: [], shown: [], varbits: new Map(), configs: new Map(), sounds: [], removals: 0, tabs: [] };
   let location = at;
   let blocked = false;
   let registered = true;
@@ -162,12 +162,14 @@ function createPlayer({ at = new Location(3046, 3236, 0), items = [], worn = [],
       return sender;
     },
     sendInterfaceRemoval: () => { sent.removals++; return sender; },
-    sendTabInterface: () => sender,
+    sendTabInterface: (tab, group) => { sent.tabs.push(["mount", tab, group]); return sender; },
+    sendGameframeTabSetup: (group) => { sent.tabs.push(["setup", null, group]); return sender; },
     sendVarbit: (id, value) => { sent.varbits.set(id, value); return sender; },
   };
   const container = (slots) => ({
     get: (slot) => slots[slot],
     getItems: () => slots,
+    getValidItems: () => slots.filter((item) => item && item.getId() > 0 && item.getAmount() > 0),
     getAmount: (id) => slots.reduce((sum, item) => sum + (item.getId() === id ? item.getAmount() : 0), 0),
     deleteNumber: (id, amount) => { const item = slots.find((slot) => slot.getId() === id); item.setAmount(item.getAmount() - amount); },
     refreshItems: () => {},
@@ -221,6 +223,12 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   ObjectDefinition.init();
   Ferries.register(api);
+  // The monks' item rule is the Entrana plugin's ("entrana:check-items"); only that hook is wired here.
+  require("../plugins/npcs/Entrana.plugin").register(new Proxy({
+    ...api,
+    onNpcDialogueVariant() {}, onNpcDialogueCondition() {}, onPlayerLogin() {}, onPlayerLogout() {},
+    onCustomEvent: (name, handler) => { if (name === "entrana:check-items") api.onCustomEvent(name, handler); },
+  }, { get: (target, key) => target[key] ?? (() => {}) }));
   BarnabyFerry.register({ ...api, onNpcInteraction() {}, onNpcDialogueVariant() {}, onNpcDialogueCondition() {}, onCustomEvent() {} });
 });
 
@@ -253,6 +261,31 @@ test("Take-boat to Entrana: the captured search line, ship_journey route 1, the 
   assert.deepEqual(player.sent.scripts, [...journey, [2524, -1, -1]], "landing clears the background for the next modal");
   assert.equal(player.blocked, false);
   assert.equal(player.area, null);
+});
+
+test("landing re-mounts each side tab on its slot, re-sends its setup and announces it", (t) => {
+  const mounted = [];
+  const previous = hooks.events.get("gameframe:tab-mounted");
+  hooks.events.set("gameframe:tab-mounted", [(event) => {
+    mounted.push(event.group);
+    event.player.sent.tabs.push(["mounted", null, event.group]);
+  }]);
+  t.after(() => previous
+    ? hooks.events.set("gameframe:tab-mounted", previous)
+    : hooks.events.delete("gameframe:tab-mounted"));
+  const player = createPlayer();
+  click(player, "Monk of Entrana", "Take-boat", { gameval: "shipmonk" });
+  tick(14);
+  for (const [slot, group] of [[79, 149], [80, 387], [77, 320], [78, 629], [86, 182], [87, 116], [88, 216], [89, 239]]) {
+    const mountAt = player.sent.tabs.findIndex(([kind, tab, mountedGroup]) => kind === "mount" && tab === slot && mountedGroup === group);
+    const setupAt = player.sent.tabs.findIndex(([kind, , setupGroup]) => kind === "setup" && setupGroup === group);
+    const mountedAt = player.sent.tabs.findIndex(([kind, , mountedGroup]) => kind === "mounted" && mountedGroup === group);
+    assert.ok(mountAt >= 0, `group ${group} is mounted again on slot ${slot}`);
+    assert.ok(setupAt > mountAt, `group ${group} gets its login setup after the mount`);
+    assert.equal(mountedAt, setupAt + 1, `group ${group} is announced straight after its setup`);
+  }
+  assert.deepEqual(mounted, [320, 629, 149, 387, 182, 116, 216, 239],
+    "one tab-mounted event per re-mounted content tab");
 });
 
 test("a back-to-back trip keeps its own fade when the previous trip's delayed close fires", () => {
@@ -292,6 +325,64 @@ test("the monks turn back weapons or armour, worn or carried, with the transcrip
   assert.equal(answer(clean, "If the player has not taken the boat to entrana during their current login session:"), true);
   const worn = createPlayer({ worn: [ItemIdentifiers.BRONZE_FULL_HELM] });
   assert.equal(answer(worn, "If the player has a forbidden item:"), true);
+});
+
+test("ice gloves, worn or carried, board for Entrana (Wiki, Heroes' Quest: \"keep the gloves\")", () => {
+  for (const setup of [{ worn: [ItemIdentifiers.ICE_GLOVES] }, { items: [ItemIdentifiers.ICE_GLOVES] }]) {
+    const player = createPlayer(setup);
+    click(player, "Monk of Entrana", "Take-boat", { gameval: "shipmonk1_b" });
+    assert.ok(player.sent.interfaces.length > 0, `the boat for ${JSON.stringify(setup)}`);
+  }
+});
+
+test("a Saradomin weapon is turned back too, and answers the transcript's Saradomin condition", () => {
+  const player = createPlayer({ items: [ItemIdentifiers.SARADOMIN_SWORD] });
+  click(player, "Monk of Entrana", "Take-boat", { gameval: "shipmonk1_b" });
+  assert.equal(player.sent.interfaces.length, 0, "no boat");
+  const answer = (text) => hooks.conditions.map((handler) => handler({ player, definition: { getName: () => "Monk of Entrana" }, text })).find((value) => value != null);
+  assert.equal(answer("If the player has a forbidden item dedicated to Saradomin:"), true);
+});
+
+test("a thrown dart, an impling jar, and supply crates are turned back, each answering its own condition", () => {
+  const named = (name) => [...CacheDefinitions.getObjNames()].find(([id]) => CacheDefinitions.getItem(id).name?.toLowerCase() === name.toLowerCase() && CacheDefinitions.getItem(id).noteTemplate < 0)?.[0];
+  for (const [name, condition] of [
+    ["Rune dart", "If the player has a forbidden item:"],
+    ["Dragon impling jar", "If the player has an impling jar which may contain something dangerous:"],
+    ["Extra supply crate", "If the player has a supply crate:"],
+    ["Supply crate", "If the player has a supply crate:"],
+  ]) {
+    const player = createPlayer({ items: [named(name)] });
+    click(player, "Monk of Entrana", "Take-boat", { gameval: "shipmonk1_b" });
+    assert.equal(player.sent.interfaces.length, 0, `no boat with a ${name}`);
+    const answer = (text) => hooks.conditions.map((handler) => handler({ player, definition: { getName: () => "Monk of Entrana" }, text })).find((value) => value != null);
+    assert.equal(answer(condition), true, `${name}: ${condition}`);
+    if (name !== "Rune dart") assert.equal(answer("If the player has a forbidden item:"), false, `${name} is no weapon`);
+  }
+});
+
+test("an item rule that refuses without naming a reason still refuses", () => {
+  const refuse = (request) => { request.handled = true; request.allowed = false; request.reason = null; };
+  const rule = hooks.events.get("entrana:check-items");
+  hooks.events.set("entrana:check-items", [refuse]);
+  try {
+    const player = createPlayer({ items: [ItemIdentifiers.LOBSTER] });
+    click(player, "Monk of Entrana", "Take-boat", { gameval: "shipmonk1_b" });
+    assert.equal(player.sent.interfaces.length, 0, "no boat");
+  } finally {
+    hooks.events.set("entrana:check-items", rule);
+  }
+});
+
+test("with no Entrana item rule answering, the monks refuse everyone, as the balloon does", () => {
+  const rule = hooks.events.get("entrana:check-items");
+  hooks.events.delete("entrana:check-items");
+  try {
+    const player = createPlayer({ items: [ItemIdentifiers.LOBSTER] });
+    click(player, "Monk of Entrana", "Take-boat", { gameval: "shipmonk1_b" });
+    assert.equal(player.sent.interfaces.length, 0, "no boat");
+  } finally {
+    hooks.events.set("entrana:check-items", rule);
+  }
 });
 
 test("the transcript's travel steps sail; Jarvald's paid trip takes 1,000 coins first", () => {

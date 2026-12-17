@@ -107,3 +107,21 @@ test("the Desert Treasure II bosses: the chromium ingot is Trailblazer Reloaded'
     assert.deepEqual([4, 5, 6].map((league) => boosted(league, "Virtus mask")), [true, true, true], `${boss}: the virtus robes on every page`);
   }
 });
+
+test("Trailblazer 2020 boosts only the sources its nine Areas/<region>/Notable drops pages list (Obor, Vorkath, Zulrah), not the later leagues' raids and bosses", () => {
+  const boosted = (type, source, item) => BoostedDrops.patternsFor(type, source).some((pattern) => pattern.test(item));
+  assert.ok(boosted(2, "Obor", "Hill giant club"), "Misthalin's page");
+  assert.ok(boosted(2, "Vorkath", "Draconic visage"), "The Fremennik Province's page");
+  assert.ok(boosted(2, "Zulrah", "Magic fang"), "Tirannwn's page");
+  assert.ok(boosted(2, "Barrows", "Ahrim's hood"), "Morytania's Barrows armour pieces");
+  assert.ok(boosted(2, "Elven Crystal Chest", "Dragonstone full helm"), "Tirannwn's Enhanced crystal chest");
+  assert.ok(boosted(2, "Revenant knight", "Craw's bow (u)") && boosted(2, "Revenant knight", "Ancient crystal") && boosted(2, "Revenant imp", "Dragon platelegs"), "Wilderness: every revenant unique");
+  for (const dragon of ["Steel dragon", "Iron dragon", "Rune dragon", "Adamant dragon"]) assert.ok(boosted(2, dragon, "Dragon platelegs") && boosted(2, dragon, "Dragon plateskirt"), dragon);
+  assert.ok(!boosted(2, "Revenant knight", "Yew seed"), "Raging Echoes' extras are not 2020's");
+  assert.ok(!boosted(2, "Chambers of Xeric", "Dexterous prayer scroll"), "no page lists it");
+  assert.ok(!boosted(2, "Nex", "Zaryte vambraces"));
+  assert.ok(!boosted(2, "Alchemical Hydra", "Hydra's claw"));
+  assert.equal(BoostedDrops.patternsFor(2, "treasure-trails-casket").length, 0, "the later leagues' casket global is not 2020's");
+  assert.ok(boosted(4, "Vorkath", "Draconic visage") && boosted(5, "Obor", "Hill giant club"), "the later leagues keep theirs");
+  assert.ok(BoostedDrops.patternsFor(1001, "Nex").length > 0, "Grid Master's rows keep applying");
+});

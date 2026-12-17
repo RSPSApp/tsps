@@ -22,9 +22,13 @@ const RUINS_DATA = require("./data/runecrafting-ruins.json");
 const OURANIA_DATA = require("./data/ourania-altar.json");
 const Pouches = require("./runecrafting/Pouches.Runecrafting");
 const Combination = require("./runecrafting/Combination.Runecrafting");
+const ElementalAmulets = require("./runecrafting/ElementalAmulets.Runecrafting");
 const Raiments = require("./runecrafting/Raiments.Runecrafting");
+const BloodEssence = require("./runecrafting/BloodEssence.Runecrafting");
+const Extracts = require("./runecrafting/Extracts.Runecrafting");
 const DarkEssence = require("./runecrafting/DarkEssence.Runecrafting");
 const BarkArmour = require("./runecrafting/BarkArmour.Runecrafting");
+const { actionExperience } = require("./SkillActions");
 let RUINS;
 /** The exit portal's sound (synth 200). */
 const EXIT_PORTAL_SOUND = 200;
@@ -53,6 +57,12 @@ const SINS_OF_THE_FATHER_KEY = "sins_of_the_father";
 const BLOOD_RIFT_LOCKED_MESSAGE = "You need to complete Sins of the Father before you can use this rift.";
 /** rsprox 1636, Exit-through (Kourend) by a player who hasn't unlocked it. */
 const BLOOD_RIFT_KOUREND_TEXT = "The rift cannot find the true Blood Altar. However, if you bring a<br>sample of the Dark Altar's power to the rift, the Dark Altar can<br>redirect the rift to the place in Arceuus where it focuses the Blood<br>Altar's energy.";
+/** Wiki (Blood Altar (Kourend)): the chatbox line when a dark essence block or fragments redirects the rift. The item is not used up. */
+const BLOOD_RIFT_UNLOCK_TEXT = "The power of the Dark Altar redirects the rift to the place in Arceuus where the energy of the true Blood Altar is focused.";
+/** Set once blood runes have been bound at Kourend's Blood Altar. The essence use does nothing until then; no refusal line is captured. */
+const KOUREND_BLOOD_CRAFTED_ATTRIBUTE = "runecrafting:kourend-blood-crafted";
+/** Set once dark essence has redirected the blood rift. Exit-through (Kourend) then uses the blood talisman's altar tile. */
+const BLOOD_RIFT_UNLOCK_ATTRIBUTE = "runecrafting:blood-rift-kourend";
 const ABYSS_SKULL_SECONDS = 10 * 60;
 /**
  * The Mage of Zamorak's cast (rsprox capture 1636, both teleports): his overhead line, animation
@@ -207,7 +217,8 @@ function initialize(api) {
     [ObjectIdentifiers.ALTAR_37, { runeId: ItemIdentifiers.FIRE_RUNE, level: 14, xp: 7, essence: ANY_ESSENCE, multiplier: [[35, 2], [70, 3]] }],
     [ObjectIdentifiers.ALTAR_38, { runeId: ItemIdentifiers.BODY_RUNE, level: 20, xp: 7.5, essence: ANY_ESSENCE, multiplier: [[46, 2], [92, 3]] }],
     [ObjectIdentifiers.ALTAR_39, { runeId: ItemIdentifiers.COSMIC_RUNE, level: 27, xp: 8, essence: PURE_ESSENCE_ONLY, multiplier: [[59, 2]] }],
-    [ObjectIdentifiers.ALTAR_55, { runeId: ItemIdentifiers.CHAOS_RUNE, level: 35, xp: 8.5, essence: PURE_ESSENCE_ONLY, multiplier: [[74, 2]] }],
+    // Wiki (Chaos core): a core binds like eleven essence into chaos runes only, for 85 experience; not capture-checked.
+    [ObjectIdentifiers.ALTAR_55, { runeId: ItemIdentifiers.CHAOS_RUNE, level: 35, xp: 8.5, essence: PURE_ESSENCE_ONLY, multiplier: [[74, 2]], core: { itemId: ItemIdentifiers.CHAOS_CORE, essence: 11, xp: 85 } }],
     [ObjectIdentifiers.ALTAR_57, { runeId: ItemIdentifiers.ASTRAL_RUNE, level: 40, xp: 8.7, essence: PURE_ESSENCE_ONLY, multiplier: [[82, 2]] }],
     [ObjectIdentifiers.ALTAR_46, { runeId: ItemIdentifiers.NATURE_RUNE, level: 44, xp: 9, essence: PURE_ESSENCE_ONLY, multiplier: [[91, 2]] }],
     [ObjectIdentifiers.ALTAR_40, { runeId: ItemIdentifiers.LAW_RUNE, level: 54, xp: 9.5, essence: PURE_ESSENCE_ONLY, multiplier: [[95, 2]] }],
@@ -241,6 +252,8 @@ function initialize(api) {
     // The ruins say "Blood Talisman" when it's held to them (rsprox captures 1636, 1840, 1850); the
     // altar's exit portal leads to (3559, 9780), beside the ruins under Mort'ton (rsprox capture 1636).
     [ItemIdentifiers.BLOOD_TALISMAN, { name: "Blood talisman", holdName: "Blood Talisman", runeId: ItemIdentifiers.BLOOD_RUNE, x: 1722, y: 3826, ruinX: 3559, ruinY: 9780, locateMessage: "The talisman doesn't seem to work. Maybe the ruins are deep underground." }],
+    // Wiki (Mysterious ruins, Wrath): the ruins are at (2445, 2824), south of the Myths' Guild.
+    [ItemIdentifiers.WRATH_TALISMAN, { name: "Wrath talisman", runeId: ItemIdentifiers.WRATH_RUNE, x: 2335, y: 4826, ruinX: 2445, ruinY: 2824 }],
   ]);
 
   // Ruins are unnamed base locs; the cache supplies their named variants and tiara varbits.
@@ -480,7 +493,7 @@ function craftOurania(player) {
   Sounds.sendSound(player, Sound.CRAFT_RUNES);
   spam(player, OURANIA_CRAFT_MESSAGE);
   if (diary) spam(player, OURANIA_DIARY_MESSAGE);
-  player.getSkillManager().addExperiences(Skill.RUNECRAFTING, xp);
+  player.getSkillManager().addExperiences(Skill.RUNECRAFTING, actionExperience(pluginApi, player, "RUNECRAFTING", null, xp));
   // The rift guardian rolls per essence at the altar's own base; each rune is reported for its colour.
   for (const [rune, { essence, runeAmount, essenceIds, bonus }] of crafted) {
     pluginApi.emitCustomEvent("runecrafting:success", {
@@ -564,6 +577,8 @@ function handleCraftRunes(event) {
     return true;
   }
 
+  const coresBound = bindCores(player, event, runeData, level);
+  if (coresBound === "full") return true;
   const { essence } = runeData;
   let essenceIds = bindable(player, essence);
   // Wiki (Daeyalt essence): every altar that binds pure essence binds daeyalt essence too, for 50%
@@ -574,6 +589,7 @@ function handleCraftRunes(event) {
     essenceIds = [ItemIdentifiers.DAEYALT_ESSENCE];
   }
   if (!essenceIds.some((essenceId) => player.getInventory().contains(essenceId))) {
+    if (coresBound) { event.handled = true; return true; }
     // The true Blood Altar's and Kourend's refusals are message boxes (rsprox captures 1636, 1673).
     if (essence.mesbox) {
       const { DialogueChainBuilder, StatementDialogue } = pluginApi.core;
@@ -591,9 +607,15 @@ function handleCraftRunes(event) {
   const preview = new pluginApi.core.Inventory(player).setItems(inventory.getCopiedItems());
   const plan = [];
   // The raiments' bonus runes (no XP) come with the first stack, rolled once for the whole craft.
-  let bonus = Raiments.bonusRunes(
-    player, essenceIds.reduce((sum, essenceId) => sum + essenceCount(preview, essenceId), 0) * amountPerEssence);
+  const essences = essenceIds.reduce((sum, essenceId) => sum + essenceCount(preview, essenceId), 0);
+  // The active blood essence's extra blood runes, charged once the craft goes through.
+  const blood = BloodEssence.roll(player, runeData.runeId, essences);
+  // Runic extracts, one an essence; they go before the runes are added, so a last one frees its slot.
+  const extracts = Extracts.plan(player, runeData.runeId, essences);
+  Extracts.take(preview, extracts);
+  let bonus = Raiments.bonusRunes(player, essences * amountPerEssence) + blood.amount;
   const bonusRunes = bonus;
+  bonus += extracts.runes;
   for (const essenceId of essenceIds) {
     // Simulate each complete input stack in order: its freed slot can hold the runes.
     const count = essenceCount(preview, essenceId);
@@ -611,23 +633,26 @@ function handleCraftRunes(event) {
   }
 
   let craftedEssence = 0;
+  let ordinaryEssence = 0;
   const craftedEssenceIds = [];
+  if (plan.length > 0) Extracts.take(inventory, extracts, true);
   for (const { essenceId, count, output } of plan) {
     takeEssence(inventory, essenceId, count, true);
     inventory.addItem(output);
     craftedEssence += count;
+    if (essenceId === ItemIdentifiers.RUNE_ESSENCE || essenceId === ItemIdentifiers.PURE_ESSENCE) ordinaryEssence += count;
     craftedXp += count * (runeData.essenceXp?.[essenceId]
       ?? (essenceId === ItemIdentifiers.DAEYALT_ESSENCE ? runeData.xp * DAEYALT_XP_SCALE : runeData.xp));
     craftedEssenceIds.push(essenceId);
   }
 
   if (craftedEssence > 0) {
+    BloodEssence.spend(player, blood);
     player.performGraphic(CRAFT_RUNES_GRAPHIC);
     player.performAnimation(CRAFT_RUNES_ANIMATION);
     Sounds.sendSound(player, Sound.CRAFT_RUNES);
-    player
-      .getSkillManager()
-      .addExperiences(Skill.RUNECRAFTING, craftedXp);
+    const xp = actionExperience(pluginApi, player, "RUNECRAFTING", runeData.runeId, craftedXp);
+    player.getSkillManager().addExperiences(Skill.RUNECRAFTING, xp);
     // The rift guardian rolls per essence (Wiki).
     pluginApi.emitCustomEvent("runecrafting:success", {
       player,
@@ -636,18 +661,51 @@ function handleCraftRunes(event) {
       rolls: craftedEssence,
       runeId: runeData.runeId,
       amountPerEssence,
-      runeAmount: craftedEssence * amountPerEssence + bonusRunes,
+      runeAmount: craftedEssence * amountPerEssence + bonusRunes + extracts.runes,
       bonusRunes,
+      ordinaryEssence: player.__gotrTrip ? 0 : ordinaryEssence,
+      extractRunes: extracts.runes,
       source: "altar",
       altarId: event.objectId,
       objectId: event.objectId,
       essenceIds: craftedEssenceIds,
-      altarId: event.objectId,
     });
     reportDaeyalt(player, craftedEssenceIds);
+    if (event.objectId === ObjectIdentifiers.BLOOD_ALTAR) player.setAttribute(KOUREND_BLOOD_CRAFTED_ATTRIBUTE, 1);
   }
 
   event.handled = true;
+  return true;
+}
+
+/**
+ * Golem cores an altar binds (`core`: the chaos core, eleven essence and 85 experience each, Wiki: Chaos core). Every core
+ * held is bound at the click, with the runes of eleven essence each; false when none, "full" when the runes will not fit.
+ * "runecrafting:cores-bound" { player, itemId, cores, runeAmount }.
+ */
+function bindCores(player, event, runeData, level) {
+  // Wiki (Chaos core): cores "cannot be taken through the altar portals at Guardians of the Rift", so a
+  // trip's altar leaves them in the pack (the portal's own refusal line is not recorded).
+  if (player.__gotrTrip) return false;
+  const core = runeData.core;
+  const inventory = player.getInventory();
+  const cores = core ? inventory.getAmount(core.itemId) : 0;
+  if (cores <= 0) return false;
+  const runeAmount = cores * core.essence * runeMultiplier(level, runeData);
+  const preview = new pluginApi.core.Inventory(player).setItems(inventory.getCopiedItems());
+  preview.deleted(core.itemId, cores, false);
+  if (preview.getAddableAmount(new Item(runeData.runeId, runeAmount)) < runeAmount) {
+    inventory.full();
+    event.handled = true;
+    return "full";
+  }
+  inventory.deleteNumber(core.itemId, cores);
+  inventory.addItem(new Item(runeData.runeId, runeAmount));
+  player.performGraphic(CRAFT_RUNES_GRAPHIC);
+  player.performAnimation(CRAFT_RUNES_ANIMATION);
+  Sounds.sendSound(player, Sound.CRAFT_RUNES);
+  player.getSkillManager().addExperiences(Skill.RUNECRAFTING, cores * core.xp);
+  pluginApi.emitCustomEvent("runecrafting:cores-bound", { player, itemId: core.itemId, cores, runeAmount });
   return true;
 }
 
@@ -677,24 +735,60 @@ function locateDirection(player, ruinX, ruinY) {
   return [northSouth, eastWest].filter(Boolean).join("-");
 }
 
+/**
+ * Wiki (Elemental talisman, "Locate function"): it pulls towards whichever of the four elemental
+ * altars' ruins is nearest, and when more than one is nearest it cannot tell which. The Wiki does
+ * not say how distance is measured; this uses tile distance (the larger of the x and y gaps).
+ */
+function nearestElementalRuins(player) {
+  const here = player.getLocation();
+  let nearest = [];
+  let best = Infinity;
+  for (const ruins of RUINS) {
+    if (!ruins.elemental) continue;
+    const talisman = TALISMANS.get(ruins.talismanId);
+    const distance = Math.max(Math.abs(talisman.ruinX - here.getX()), Math.abs(talisman.ruinY - here.getY()));
+    if (distance < best) {
+      best = distance;
+      nearest = [talisman];
+    } else if (distance === best) {
+      nearest.push(talisman);
+    }
+  }
+  return nearest.length === 1 ? nearest[0] : null;
+}
+
 function handleTalismanLocate(event) {
-  const talisman = TALISMANS.get(event.itemId);
+  const player = event.player;
+  if (event.itemId === ItemIdentifiers.CATALYTIC_TALISMAN) {
+    // Wiki (Catalytic talisman); rsprox capture 1840, tick 10533.
+    player.sendMessage("Nothing interesting happens.");
+    return true;
+  }
+
+  const elemental = event.itemId === ItemIdentifiers.ELEMENTAL_TALISMAN;
+  const talisman = elemental ? nearestElementalRuins(player) : TALISMANS.get(event.itemId);
+  if (elemental && !talisman) {
+    player.sendMessage("You cannot tell which direction the Talisman is pulling...");
+    return true;
+  }
   if (!talisman) {
     return false;
   }
 
-  const player = event.player;
   if (talisman.locateMessage) {
     player.sendMessage(talisman.locateMessage);
     return true;
   }
 
   const direction = locateDirection(player, talisman.ruinX, talisman.ruinY);
+  // Live words: "The talisman pulls towards the south-west." (rsprox 83, tick 269, which also awards Leagues' locate task).
   player.sendMessage(
     direction
-      ? `The talisman pulls to the ${direction}.`
+      ? `The talisman pulls towards the ${direction.toLowerCase()}.`
       : "The talisman is having trouble pin-pointing the location."
   );
+  if (direction) pluginApi.emitCustomEvent("runecrafting:located", { player, itemId: event.itemId });
   return true;
 }
 
@@ -997,6 +1091,12 @@ function abyssalBraceletProtects(player) {
   return true;
 }
 
+/** Worn Check: the charges in the item's name. Our wording: no recording or Wiki line. */
+function checkAbyssalBracelet({ player, itemId }) {
+  const charges = ABYSSAL_BRACELETS.length - ABYSSAL_BRACELETS.indexOf(itemId);
+  player.sendMessage(`Your abyssal bracelet has ${charges} ${charges === 1 ? "charge" : "charges"} left.`);
+}
+
 function teleportToAbyss(player, mage) {
   if (player.getAttribute(TRAVEL_ATTRIBUTE)) return;
   if (!hasCompletedEnterTheAbyss(player)) {
@@ -1118,13 +1218,16 @@ function handleExitPortal(event) {
 }
 
 /**
- * rsprox 1636: Exit-through lands at 3226,4831; Exit-through (Kourend) gives a message box. Varbit 13783
- * swaps which slot each is in, so this goes by the label. The Wiki's unlock for the Kourend side, dark
- * essence used on the rift, isn't implemented, so that side always refuses.
+ * rsprox 1636: Exit-through lands at 3226,4831; Exit-through (Kourend) gives a message box until the rift is
+ * redirected. Varbit 13783 swaps which slot each is in, so this goes by the label. Wiki (Blood Altar
+ * (Kourend)): after blood runes have been bound at that altar, one dark essence block or stack of
+ * fragments used on the rift redirects it. The essence is not consumed. The Kourend landing is the
+ * blood talisman's altar tile, 1722, 3826.
  */
 function handleBloodRift(event) {
   const { player } = event;
-  if (String(event.option ?? "").toLowerCase().includes("kourend")) {
+  const kourend = String(event.option ?? "").toLowerCase().includes("kourend");
+  if (kourend && player.getAttribute(BLOOD_RIFT_UNLOCK_ATTRIBUTE) !== 1) {
     const { DialogueChainBuilder, StatementDialogue } = pluginApi.core;
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, BLOOD_RIFT_KOUREND_TEXT)));
     return true;
@@ -1135,8 +1238,24 @@ function handleBloodRift(event) {
     player.sendMessage(BLOOD_RIFT_LOCKED_MESSAGE);
     return true;
   }
-  requestTeleport(player, new Location(3226, 4831, 0));
+  const landing = kourend ? TALISMANS.get(ItemIdentifiers.BLOOD_TALISMAN) : null;
+  requestTeleport(player, landing ? new Location(landing.x, landing.y, 0) : new Location(3226, 4831, 0));
   return true;
+}
+
+/** A dark essence block or fragments used on the blood rift, after Kourend blood runes have been bound. */
+function useDarkEssenceOnBloodRift(event) {
+  const objectId = event.definition?.id ?? event.objectId;
+  const bloodRift = RIFT_RUNES.get(objectId) === ItemIdentifiers.BLOOD_RUNE
+    || RIFT_RUNES.get(event.objectId) === ItemIdentifiers.BLOOD_RUNE;
+  if (!bloodRift) return;
+  if (event.itemId !== ItemIdentifiers.DARK_ESSENCE_BLOCK && event.itemId !== ItemIdentifiers.DARK_ESSENCE_FRAGMENTS) return;
+  event.handled = true;
+  const { player } = event;
+  if (player.getAttribute(BLOOD_RIFT_UNLOCK_ATTRIBUTE) === 1) return;
+  if (player.getAttribute(KOUREND_BLOOD_CRAFTED_ATTRIBUTE) !== 1) return;
+  player.setAttribute(BLOOD_RIFT_UNLOCK_ATTRIBUTE, 1);
+  player.sendMessage(BLOOD_RIFT_UNLOCK_TEXT);
 }
 
 function handleEnterRift(event) {
@@ -1200,14 +1319,20 @@ module.exports = {
     initialize(api);
     api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
     api.persistAttribute(ESSENCE_MINE_RETURN_ATTRIBUTE);
+    api.persistAttribute(KOUREND_BLOOD_CRAFTED_ATTRIBUTE);
+    api.persistAttribute(BLOOD_RIFT_UNLOCK_ATTRIBUTE);
 
     api.onPlayerLogin(syncTiaraOptions);
     api.onPlayerDeath(cancelTravelOnDeath);
     api.onCustomEvent("equipment:changed", syncTiaraOptions);
     api.onCustomEvent("runecrafting:dark-altar-venerate", venerateDarkAltar);
+    for (const [index] of ABYSSAL_BRACELETS.entries()) {
+      api.onItemAction(`Abyssal bracelet(${ABYSSAL_BRACELETS.length - index})`, { Check: checkAbyssalBracelet });
+    }
     api.onItemOnObject(handleTalismanOnRuins, { noted: false });
     api.onItemOnObject(handleBindTiara, { noted: false });
     api.onItemOnObject(useDenseOnDarkAltar, { noted: false });
+    api.onItemOnObject(useDarkEssenceOnBloodRift, { noted: false });
     api.onObjectInteraction("Mysterious ruins", { Enter: handleEnterRuins });
     api.onObjectInteraction("Altar", { "Craft-rune": handleCraftRunes });
     api.onObjectInteraction("Blood Altar", { Bind: handleCraftRunes });
@@ -1216,7 +1341,10 @@ module.exports = {
 
     Pouches.attach(api);
     Combination.attach(api, { standIns });
+    ElementalAmulets.attach(api);
     Raiments.attach(api);
+    BloodEssence.attach(api);
+    Extracts.attach(api);
     DarkEssence.attach(api);
     BarkArmour.attach(api);
     api.onCustomEvent("runecrafting:altar-rune", answerAltarRune);
@@ -1224,6 +1352,8 @@ module.exports = {
     for (const talisman of TALISMANS.values()) {
       api.onItemAction(talisman.name, { Locate: handleTalismanLocate });
     }
+    api.onItemAction("Elemental talisman", { Locate: handleTalismanLocate });
+    api.onItemAction("Catalytic talisman", { Locate: handleTalismanLocate });
 
     for (const npcName of RUNE_ESSENCE_TELEPORT_NPCS) {
       api.onNpcInteraction(npcName, { Teleport: handleRuneEssenceTeleport });

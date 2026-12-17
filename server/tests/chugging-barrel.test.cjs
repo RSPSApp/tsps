@@ -20,7 +20,7 @@ let rules;
 let persistedAttributes;
 let drunkEvents;
 let confirm;
-let interfaceClick;
+let interfaceClicks;
 let widgetDrag;
 let onLogout;
 
@@ -30,7 +30,7 @@ function pluginApi() {
     persistAttribute(key, initialValue) { persistedAttributes.set(key, initialValue); },
     onItemAction(name, handlers) { actions.set(name, handlers); },
     onItemOnItem(handler) { onItemOnItem = handler; },
-    onInterfaceActionClick(handler) { interfaceClick = handler; },
+    onInterfaceActionClick(handler) { interfaceClicks.push(handler); },
     onCustomEvent(name, handler) { if (name === "player:widget-action") widgetDrag = handler; },
     onPlayerLogout(handler) { onLogout = handler; },
     emitCanDrink() { return rules.canDrink; },
@@ -58,6 +58,7 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   core = PluginManager.getCoreApi();
   actions = new Map();
+  interfaceClicks = [];
   persistedAttributes = new Map();
   drunkEvents = [];
   rules = { nearBank: true, canDrink: true, canEat: true, insideCox: false, validateDrink: true };
@@ -497,7 +498,10 @@ const INVENTORY_WIDGET = (886 << 16) | 12;
 
 function ui(f, widget, slot, itemId, action) {
   const event = { player: f.player, buttonId: widget, slot, itemId, action, handled: false };
-  interfaceClick(event);
+  for (const handler of interfaceClicks) {
+    handler(event);
+    if (event.handled) break;
+  }
   assert.equal(event.handled, true);
 }
 
@@ -878,4 +882,29 @@ test("with five kinds stored, Store names the clicked vial and Fill the 1-dose f
     assert.deepEqual(f.messages, [`Your chugging barrel doesn't have space to store any more ${line}.`], `op${action}`);
     assert.equal(f.inventory.getItems()[15].getId(), I.EXTREME_ENERGY_POTION_4_);
   }
+});
+
+test("Load takes a stack of unnoted banked potions and keeps the rest", (t) => {
+  const f = actor(t);
+  const I = core.ItemIdentifiers;
+  const bank = f.player.getBank(0);
+  bank.add(new core.Item(I.PRAYER_POTION_4_, 500), false);
+  f.player.setStatus(core.PlayerStatus.BANKING);
+  f.player.setInterfaceId(core.Bank.MAIN_INTERFACE_ID);
+  const sender = f.player.getPacketSender();
+  const view = core.Bank.VIEW_CONTAINER_VARBIT;
+  t.mock.method(sender, "getVarbit", (id) => (id === view ? 5 : id === AUTO_SMASH_VIALS ? smashVials : 1));
+  f.player.setAttribute("chugging-barrel:loadouts", [[{ itemId: I.PRAYER_POTION_4_, doses: 10 }]]);
+  const loadUid = core.CacheDefinitions.getComponentId("bankside:prepot_device_loadout_0_load");
+  const event = {
+    player: f.player,
+    groupId: loadUid >>> 16,
+    childId: loadUid & 0xffff,
+    handled: false,
+  };
+  for (const handler of interfaceClicks) handler(event);
+  assert.equal(event.handled, true);
+  assert.equal(storedDoses(f, "Prayer potion"), 10);
+  assert.equal(bank.getAmount(I.PRAYER_POTION_4_), 497);
+  assert.equal(bank.getAmount(I.PRAYER_POTION_2_), 1);
 });

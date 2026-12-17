@@ -736,13 +736,6 @@ test('Recruit leaves the duel\'s Forfeit alone: slot 6 is neither taken nor writ
   assert.deepEqual(owner.option, [5, 'Recruit'], 'the only option clans ever sends');
 });
 
-test('Recruit leaves bots to the bots plugin', () => {
-  const owner = player('Owner');
-  const event = { player: owner, target: { isPlayerBot: () => true }, option: 5 };
-  hooks.playerOption(event);
-  assert.equal(event.handled, undefined);
-});
-
 test('the Clerk gives a member a cloak and vexillum once', () => {
   const owner = player('Owner');
   const added = [];
@@ -2576,6 +2569,25 @@ test('Entertain lets the hall hear the piano, and Play-quietly doesn\'t', () => 
   assert.deepEqual(member.sounds, [2000]);
   piano['Background-music']({ player: owner });
   assert.deepEqual(hooks.emitted.at(-1)[1].trackId, 692);
+});
+
+test('the piano gives typing back when it closes or another main interface takes its place', () => {
+  const { owner } = clanOfThree();
+  inHall(owner);
+  const piano = hooks.objects.Piano;
+  const restores = () => owner.scripts.filter(([id]) => id === 6123).length;
+  const opened = (groupId, targetUid = (161 << 16) | 16) => hooks.custom.get('interface:opened')({ player: owner, targetUid, groupId });
+  piano.Entertain({ player: owner });
+  opened(698);
+  opened(149, (161 << 16) | 79);
+  assert.equal(restores(), 0, 'not while it is open');
+  hooks.custom.get('interface:closed')({ player: owner, interfaceId: 698 });
+  assert.equal(restores(), 1);
+  opened(12);
+  assert.equal(restores(), 1, 'the bank opened after it closed');
+  piano['Play-quietly']({ player: owner });
+  opened(12);
+  assert.equal(restores(), 2);
 });
 
 test('hall furniture answers only in a hall', () => {

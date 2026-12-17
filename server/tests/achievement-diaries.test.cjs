@@ -114,6 +114,20 @@ function createPlayer({ freeSlots = 28, levels = {} } = {}) {
 const ARDOUGNE = Data.BY_KEY.get("ardougne");
 const runTasks = () => { for (const task of tasks.filter((t) => t.isRunning())) task.tick(); };
 
+test("complete-all: every diary task silently (no chat line, no pop-up each), with one save", () => {
+  const player = createPlayer();
+  tasks.length = 0;
+  saveEvents.length = 0;
+  Progress.completeAll(player, [ARDOUGNE]);
+  const tasksOf = ARDOUGNE.tiers.easy.tasks.length + ARDOUGNE.tiers.medium.tasks.length + ARDOUGNE.tiers.hard.tasks.length + ARDOUGNE.tiers.elite.tasks.length;
+  assert.equal(player.log.filter((line) => /Well done/.test(line)).length, 0, "no chat line per task");
+  assert.equal(player.log.filter((line) => /^mesbox/.test(line)).length, 0, "no tier pop-up");
+  assert.equal(tasks.length, 0, "no tier pop-up is queued");
+  assert.equal(saveEvents.filter((event) => event.reason === "diary-complete-all").length, 1, "one save");
+  assert.ok(player.log.some((line) => line.startsWith("varbit")), "the counts still reach the client");
+  assert.equal(tasksOf > 0, true);
+});
+
 test("the data: every diary and tier, its varbits in the cache, its tasks, rewards and NPC", async () => {
   const { CachePipeline } = require("../dist/game/cache/CachePipeline");
   const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
@@ -199,6 +213,23 @@ test("tier notices keep their delay and varbit without replacing dialogue or sur
   assert.equal(claimed.log.some((line) => line === "varbit 4458=1"), true, "the delayed completion varbit still arrives");
   assert.equal(claimed.log.some((line) => line.startsWith("mesbox")), false, "a claimed tier has no stale notice");
   activeDialogue = false;
+});
+
+test("accepted stage progress prints the OSRS stage line only when a stage is given", () => {
+  const player = createPlayer();
+  const task = ARDOUGNE.tiers.easy.tasks[0].key;
+  assert.equal(Progress.notifyTaskProgress(player, ARDOUGNE, task, 2), true);
+  assert.deepEqual(player.log, ["<col=0040ff>Achievement Diary Stage Task - Current stage: 2.</col>"]);
+  player.log.length = 0;
+  assert.equal(Progress.notifyTaskProgress(player, ARDOUGNE, task), true, "a stage-less progress update stays chat-silent");
+  assert.deepEqual(player.log, []);
+  assert.equal(Progress.notifyTaskProgress(player, ARDOUGNE, "not-a-diary-task", 1), false);
+  assert.equal(Progress.notifyTaskProgress(player, ARDOUGNE, task, 0), true, "a non-positive stage is not printed");
+  assert.deepEqual(player.log, []);
+  assert.equal(Progress.completeTask(player, ARDOUGNE, task), true);
+  player.log.length = 0;
+  assert.equal(Progress.notifyTaskProgress(player, ARDOUGNE, task, 3), false, "completed tasks print nothing");
+  assert.deepEqual(player.log, []);
 });
 
 test("accepted task events report new progress once and preserve player and diary identity", async () => {
@@ -564,6 +595,116 @@ test('diary tasks follow successful native gameplay actions', async t => {
     for (let tick = 0; tick < count; tick++) for (const task of [...pending]) if (task.isRunning()) task.tick();
   }
   const completed = (player, diary, task) => Progress.doneTasks(player, Data.BY_KEY.get(diary)).has(task);
+
+  await t.test('claiming a higher diary tier upgrades owned gear and removes banked lower-tier copies', () => {
+    const diary = Data.BY_KEY.get('varrock');
+    const easyId = diary.tiers.easy.rewardItems[0];
+    const mediumId = diary.tiers.medium.rewardItems[0];
+    const hardId = diary.tiers.hard.rewardItems[0];
+    const player = actor(3200, 3200);
+    const inventory = player.getInventory();
+    const equipment = player.getEquipment();
+    const bank0 = player.getBank(0), bank1 = player.getBank(1), bank2 = player.getBank(2);
+    const slot = core.Equipment.BODY_SLOT;
+
+    for (const task of diary.tiers.easy.tasks) Progress.completeTask(player, diary, task.key);
+    Progress.claimTier(player, diary, 'easy');
+    for (const task of diary.tiers.medium.tasks) Progress.completeTask(player, diary, task.key);
+    inventory.setItem(0, new core.Item(easyId, 1, { 'diary-test': 'preserved' }));
+    inventory.setItem(1, new core.Item(mediumId, 1));
+    equipment.setItem(slot, new core.Item(easyId, 1));
+    bank0.setItem(0, new core.Item(easyId, 1));
+    bank0.setItem(1, new core.Item(mediumId, 0));
+
+    core.BonusManager.update(player);
+    const easyDefence = player.getBonusManager().getDefenceBonus().slice();
+    const expectedMedium = actor(3201, 3200);
+    expectedMedium.getEquipment().setItem(slot, new core.Item(mediumId, 1));
+    core.BonusManager.update(expectedMedium);
+    const mediumDefence = expectedMedium.getBonusManager().getDefenceBonus().slice();
+
+    player.getUpdateFlag().reset();
+    assert.equal(Rewards.talkTo({ player, definition: { getName: () => diary.npc, getId: () => 0 } }), true);
+    assert.equal(inventory.getAmount(easyId), 0);
+    assert.equal(inventory.getAmount(mediumId), 2, 'the upgraded easy copy and the existing medium copy remain, with no extra copy added');
+    assert.deepEqual(inventory.getItems().find((item) => item.getId() === mediumId && item.getMeta()?.['diary-test'])?.getMeta(), { 'diary-test': 'preserved' });
+    assert.equal(equipment.getItems()[slot].getId(), mediumId);
+    assert.notDeepEqual(easyDefence, mediumDefence);
+    assert.deepEqual(player.getBonusManager().getDefenceBonus(), mediumDefence);
+    assert.equal(player.getUpdateFlag().flagged(core.Flag.APPEARANCE), true);
+    assert.equal(bank0.getAmount(easyId), 0);
+    assert.equal(bank0.getAmount(mediumId), 0, 'the banked copy is removed, not upgraded in the bank; the placeholder stays empty');
+
+    for (const task of diary.tiers.hard.tasks) Progress.completeTask(player, diary, task.key);
+    bank0.resetItems();
+    bank1.resetItems();
+    bank2.resetItems();
+    bank0.setItem(0, new core.Item(easyId, 1));
+    bank1.setItem(0, new core.Item(mediumId, 2));
+    bank2.setItem(0, new core.Item(hardId, 1));
+    const expectedHard = actor(3202, 3200);
+    expectedHard.getEquipment().setItem(slot, new core.Item(hardId, 1));
+    core.BonusManager.update(expectedHard);
+    player.getUpdateFlag().reset();
+
+    assert.equal(Rewards.talkTo({ player, definition: { getName: () => diary.npc, getId: () => 0 } }), true);
+    assert.equal(inventory.getAmount(easyId), 0);
+    assert.equal(inventory.getAmount(mediumId), 0);
+    assert.equal(inventory.getAmount(hardId), 2, 'every owned prior copy is upgraded and no extra copy is added');
+    assert.equal(equipment.getItems()[slot].getId(), hardId);
+    assert.deepEqual(player.getBonusManager().getDefenceBonus(), expectedHard.getBonusManager().getDefenceBonus());
+    assert.equal(player.getUpdateFlag().flagged(core.Flag.APPEARANCE), true);
+    assert.equal(bank0.getAmount(easyId) + bank1.getAmount(mediumId), 0);
+    assert.equal(bank2.getAmount(hardId), 1, 'the banked hard-tier item is left alone');
+    assert.equal(core.Bank.usedSlots(player), 1);
+  });
+
+  await t.test('claiming a higher diary tier hands out one reward item, upgrading an owned copy instead of adding another (#7938)', () => {
+    const diary = Data.BY_KEY.get('wilderness');
+    const easyId = diary.tiers.easy.rewardItems[0];
+    const mediumId = diary.tiers.medium.rewardItems[0];
+    const claim = (player) => assert.equal(Rewards.talkTo({ player, definition: { getName: () => diary.npc, getId: () => 0 } }), true);
+    const readyForMedium = (player) => {
+      for (const task of diary.tiers.easy.tasks) Progress.completeTask(player, diary, task.key);
+      Progress.claimTier(player, diary, 'easy');
+      for (const task of diary.tiers.medium.tasks) Progress.completeTask(player, diary, task.key);
+    };
+
+    const carrying = actor(3210, 3200);
+    readyForMedium(carrying);
+    carrying.getInventory().setItem(0, new core.Item(easyId, 1));
+    claim(carrying);
+    assert.equal(carrying.getInventory().getAmount(mediumId), 1, 'the carried sword is upgraded, with no second copy');
+    assert.equal(carrying.getInventory().getAmount(easyId), 0);
+
+    const lost = actor(3211, 3200);
+    readyForMedium(lost);
+    claim(lost);
+    assert.equal(lost.getInventory().getAmount(mediumId), 1, 'a lost sword is replaced by the claim');
+
+    const placeholder = actor(3212, 3200);
+    readyForMedium(placeholder);
+    placeholder.getBank(0).setItem(0, new core.Item(easyId, 0));
+    claim(placeholder);
+    assert.equal(placeholder.getInventory().getAmount(mediumId), 1, 'an empty bank placeholder is not an owned sword');
+
+    const banked = actor(3213, 3200);
+    readyForMedium(banked);
+    banked.getBank(0).setItem(0, new core.Item(easyId, 1));
+    claim(banked);
+    assert.equal(banked.getInventory().getAmount(mediumId), 1, 'a banked sword is removed from the bank and the new one goes in the inventory (rsprox 102, 1843, 1850, 1857)');
+    assert.equal(banked.getBank(0).getAmount(easyId), 0);
+    assert.equal(banked.getBank(0).getAmount(mediumId), 0);
+
+    const both = actor(3214, 3200);
+    readyForMedium(both);
+    both.getInventory().setItem(0, new core.Item(easyId, 1));
+    both.getBank(0).setItem(0, new core.Item(easyId, 1));
+    claim(both);
+    assert.equal(both.getInventory().getAmount(mediumId), 1, 'a carried and a banked copy end as one new sword');
+    assert.equal(both.getBank(0).getAmount(easyId), 0);
+  });
+
   const TEA = 'steal-from-the-tea-stall-in-varrock';
   const PICKPOCKET = 'pickpocket-a-man-or-woman-in-lumbridge';
   const ZOMBIE = 'kill-a-zombie-in-draynor-sewers';

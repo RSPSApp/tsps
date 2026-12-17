@@ -27,6 +27,20 @@ function allowedEquipment(item) {
     || ["team cape i", "team cape x", "team cape zero"].includes(name);
 }
 
+/**
+ * Attack or defence bonuses (Wiki: "armour with attack or defence bonuses"): the cache's stat params 0-9, or, for
+ * a wearable id whose cache entry has none (such as the legacy crystal bows, shields, and halberds and the older
+ * Pharaoh's sceptres), the server's item bonuses at the same indices.
+ */
+function hasCombatBonus(api, id, definition) {
+  if (Array.from({ length: 10 }, (_, index) => definition.params?.get(index) ?? 0).some(bonus => bonus !== 0)) return true;
+  // The rule is about armour, so an item that cannot be worn is not judged by its bonuses (inference; Wiki: Entrana,
+  // "Most non-equipable items that deal damage ... are allowed").
+  if (definition.wearPos < 0) return false;
+  const bonuses = api.core.ItemDefinition?.forId?.(id)?.getBonuses?.() ?? [];
+  return bonuses.slice(0, 10).some(bonus => Number(bonus) !== 0);
+}
+
 /** One carried item, including content-sensitive containers via their owning plugins. */
 function restriction(api, player, item) {
   const definition = api.core.CacheDefinitions.getItem(item.getId());
@@ -49,10 +63,10 @@ function restriction(api, player, item) {
   if (/^(?:(?:baby|young|gourmet|earth|essence|eclectic|nature|magpie|ninja|dragon|lucky|crystal) )?impling jar$/.test(name)) return "jar";
   if (SUPPLIES.has(name)) return "supply";
   if (FORBIDDEN.has(name)) return name.includes("saradomin") ? "saradomin" : "gear";
+  // "Ammunition (except darts)" (Wiki: Entrana): thrown darts, worn as weapons; atlatl darts are ammunition.
+  if (definition.wearPos === 3 && /\bdart\b/.test(name)) return "gear";
   if (allowedEquipment(definition)) return null;
-  if (Array.from({ length: 10 }, (_, index) => definition.params?.get(index) ?? 0).some(bonus => bonus !== 0)) {
-    return name.includes("saradomin") ? "saradomin" : "gear";
-  }
+  if (hasCombatBonus(api, item.getId(), definition)) return name.includes("saradomin") ? "saradomin" : "gear";
   return null;
 }
 
@@ -104,6 +118,10 @@ function dialogueAction(api, event) {
   }
 }
 
+function markBoarded({ player }) {
+  BOARDED.add(player);
+}
+
 function resetSession({ player }) {
   BOARDED.delete(player);
 }
@@ -117,6 +135,8 @@ module.exports = {
     api.onNpcDialogueCondition(answerCondition.bind(null, api));
     api.onCustomEvent("entrana:check-items", checkItems.bind(null, api));
     api.onCustomEvent("npc-dialogue:action", dialogueAction.bind(null, api));
+    // Take-boat sails through the ferries plugin; its trip counts as this login's first search too.
+    api.onCustomEvent("entrana:boarded", markBoarded);
     api.onPlayerLogin(resetSession);
     api.onPlayerLogout(resetSession);
   },

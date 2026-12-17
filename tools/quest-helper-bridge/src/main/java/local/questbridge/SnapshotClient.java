@@ -19,6 +19,8 @@ public final class SnapshotClient {
   private final WorldView world;
   private final Scene scene;
   private final Player player;
+  private final Map<Integer, Player> playerIdentities = new LinkedHashMap<>();
+  private final Map<Integer, JsonObject> playerData = new HashMap<>();
   private final Map<Integer, NPC> npcIdentities = new HashMap<>();
   private final Map<Integer, JsonObject> npcData = new HashMap<>();
   private final Map<Integer, NPC> previousNpcs = new HashMap<>();
@@ -120,7 +122,12 @@ public final class SnapshotClient {
                 case "getBoostedSkillLevel" -> skill(a[0], "boosted");
                 case "getSkillExperience" -> skill(a[0], "xp");
                 case "getNpcs" -> new ArrayList<>(npcIdentities.values());
-                case "getPlayers" -> List.of(player);
+                case "getPlayers" -> {
+                  var players = new ArrayList<Player>();
+                  players.add(player);
+                  players.addAll(playerIdentities.values());
+                  yield players;
+                }
                 case "getWidget" ->
                     widgets.get(
                         a.length == 1
@@ -217,6 +224,17 @@ public final class SnapshotClient {
     previousStableObjects = stableObjects;
     stableObjects = new HashMap<>();
     groundItems.clear();
+    Set<Integer> presentPlayers = new HashSet<>();
+    var local = required("localPlayer").getAsJsonObject();
+    for (JsonElement e : state.has("players") ? array("players") : new JsonArray()) {
+      JsonObject p = e.getAsJsonObject();
+      int index = p.get("index").getAsInt();
+      if (local.has("index") && local.get("index").getAsInt() == index) continue;
+      presentPlayers.add(index);
+      playerData.put(index, p);
+      playerIdentities.computeIfAbsent(index, k -> strict(Player.class, i -> actorValue(i, playerData.get(k))));
+    }
+    playerIdentities.keySet().retainAll(presentPlayers);
     Set<JsonObject> indexedWidgets = Collections.newSetFromMap(new IdentityHashMap<>());
     for (JsonElement e : array("widgets")) indexWidgetTree(e.getAsJsonObject(), indexedWidgets);
     Set<Integer> present = new HashSet<>();
@@ -629,6 +647,8 @@ public final class SnapshotClient {
     int index = encoded - 65536;
     JsonObject local = required("localPlayer").getAsJsonObject();
     if (local.has("index") && local.get("index").getAsInt() == index) return player;
+    Player target = playerIdentities.get(index);
+    if (target != null) return target;
     throw new BridgeFailure(
         "MISSING_STATE",
         "interactingIndex",

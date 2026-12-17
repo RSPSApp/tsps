@@ -13,6 +13,7 @@ const Smelting = require("./smithing/Smelting.Smithing");
 const Anvil = require("./smithing/Anvil.Smithing");
 const Cannonballs = require("./smithing/Cannonballs.Smithing");
 const Gear = require("./smithing/Gear.Smithing");
+const Repairs = require("./smithing/Repairs.Smithing");
 const Godswords = require("./smithing/Godswords.Smithing");
 const DragonShields = require("./smithing/DragonShields.Smithing");
 const Spears = require("./smithing/Spears.Smithing");
@@ -27,7 +28,7 @@ function useItemOnObject(event) {
   if (FURNACE_NAMES.has(name)) Cannonballs.useOnFurnace(event) || Smelting.useOnFurnace(event);
   else if (name === "Rusted anvil") Anvil.useOnAnvil(event);
   else if (Anvil.ANVIL_NAMES.includes(name)) {
-    CalcifiedDeposit.useOnAnvil(event) || Godswords.useOnAnvil(event) || DragonShields.useOnAnvil(event) || Anvil.useOnAnvil(event);
+    Repairs.useOnAnvil(event) || CalcifiedDeposit.useOnAnvil(event) || Godswords.useOnAnvil(event) || DragonShields.useOnAnvil(event) || Anvil.useOnAnvil(event);
   }
   else if (event.objectId === Core.CacheDefinitions.getLocId(DragonShields.SHIELD_MACHINE)) DragonShields.useOnShieldMachine(event);
 }
@@ -40,10 +41,6 @@ function disconnect({ player }) {
 /** An inventory action or an attack (auto-retaliate too) replaces the smelting or smithing. */
 function interrupt({ player }) {
   Sessions.stop(player);
-}
-
-function startBotSmelting(player, recipe, amount) {
-  return Smelting.startSmelting(player, recipe, amount);
 }
 
 module.exports = {
@@ -60,7 +57,6 @@ module.exports = {
   resolveCatalyst: Smelting.resolveCatalyst,
   /** Fills SMELTING_RECIPES for a plugin that needs them before Smithing registers. */
   loadData: Data.load,
-  startBotSmelting,
   isSmeltingActive: Smelting.isSmeltingActive,
   register(api) {
     Core.init(api);
@@ -74,6 +70,7 @@ module.exports = {
     Anvil(api);
     Cannonballs(api);
     Gear(api);
+    Repairs(api);
     Godswords(api);
     DragonShields(api);
     Spears(api);

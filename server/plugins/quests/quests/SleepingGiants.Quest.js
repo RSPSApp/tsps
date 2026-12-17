@@ -230,6 +230,8 @@ module.exports = function registerSleepingGiantsQuest(api) {
   const VARBIT_PREFORM_QUALITY = 13939;
   const VARBIT_COMPLETION = 13949;
   const VARBIT_MOULD_STATE = 13914; // 2 poured, 3 cooled (Giants' Foundry)
+  const VARBIT_COMMISSION_WORD_1 = 13907;
+  const VARBIT_COMMISSION_WORD_2 = 13908;
   const MOULD_COOLED = 3;
   const MAX_COMPLETION = 1000;
 
@@ -583,7 +585,7 @@ module.exports = function registerSleepingGiantsQuest(api) {
    * goes with the cutscene (issue 4270).
    */
   function syncSurfaceKovac(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const stage = quest.getStage(player);
     const waiting = stage === 0 || (stage === STAGE_STARTED && intro(player) === INTRO_ACCEPTED);
     const npc = surfaceKovacs.get(player);
@@ -766,6 +768,10 @@ module.exports = function registerSleepingGiantsQuest(api) {
     if (text === "Kovac agree. Ready to make sword?") event.before = () => { setBit(player, BIT_BRIEFED); quest.setStage(player, STAGE_TOOLS_REPAIRED); };
     if (text === "then we can start.") event.before = () => leaveForCommission(player);
     if (text === "Kovac need a Flat Broad sword.") event.before = () => startTutorialSword(player);
+    if (["Remember, we need a Flat Broad sword.", "Look for ones that match Flat and Broad."].includes(text)
+      && event.pages?.some(({ page }) => page === PAGE)) {
+      event.before = () => recoverTutorialCommission(player);
+    }
     if (text === "Load metals into crucible until it looks full.") event.before = () => setTutorial(player, TUTORIAL.COMMISSION);
     if (text === "a forte, a blade and a tip.") event.before = () => { setBit(player, BIT_MOULD_BRIEFED); setTutorial(player, TUTORIAL.MOULD_BRIEFED); };
     if (text === "Well done little one. We are ready.") event.before = () => { setBit(player, BIT_MOULD_CHECKED); setTutorial(player, TUTORIAL.MOULD_CHECKED); };
@@ -848,6 +854,18 @@ module.exports = function registerSleepingGiantsQuest(api) {
     quest.setStage(player, Math.max(STAGE_COMMISSION, quest.getStage(player)));
     setTutorial(player, 5);
     api.emitCustomEvent("giants-foundry:start-commission", { player, words: TUTORIAL_COMMISSION, tutorial: true });
+  }
+
+  /** The crate can be taken before the separate commission talk. Kovac's reminder repairs that missed handoff. */
+  function recoverTutorialCommission(player) {
+    const stage = quest.getStage(player);
+    if (stage < STAGE_COMMISSION || stage > STAGE_CRUCIBLE_FULL || wornPreform(player)
+      || foundryVarbit(player, VARBIT_MOULD_STATE) >= 2) return;
+    if (foundryVarbit(player, VARBIT_COMMISSION_WORD_1) !== 0
+      || foundryVarbit(player, VARBIT_COMMISSION_WORD_2) !== 0) return;
+    // The existing commission listener only seeds the words/timer; it does not clear metal, moulds or work.
+    // startTutorialSword keeps the stage and tutorial counters monotonic.
+    startTutorialSword(player);
   }
 
   /** The foundry lets the player work once Kovac has given the Flat Broad commission. */

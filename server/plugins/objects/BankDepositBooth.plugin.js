@@ -8,7 +8,7 @@ let pluginApi;
 const DEPOSIT_BOX_SOURCE = "deposit-box";
 
 // RuneLite/OpenRune: interface.bank_depositbox and its cache-native components.
-const IFACE = 192;
+const IFACE = Bank.DEPOSIT_BOX_INTERFACE_ID;
 const MAIN_MODAL = (161 << 16) | 16;
 const uid = (child) => (IFACE << 16) | child;
 const CONTAINER = uid(24);
@@ -28,7 +28,7 @@ const QUANTITY_ATTRIBUTE = "bank-deposit-box:quantity";
 /** bank_depositbox_oplocu_askquantity: All Settings "Bank Deposit Box item quantity check" off. */
 const DEPOSIT_ALL_ON_USE_VARBIT = 15958;
 const DEPOSIT_ANIMATION = new Animation(834); // seq.human_leverdown
-const CONTAINER_FLAGS = 0x2047e; // Op1-6, Op10, Depth1
+const CONTAINER_FLAGS = 0x2047e | (1 << Bank.SIDE_ITEM_OP); // Op1-6, Op9-10, Depth1
 
 function refresh(player) {
   const sender = player?.getPacketSender?.();
@@ -57,6 +57,7 @@ function open(player) {
   const sender = player?.getPacketSender?.();
   if (!sender) return;
   player.setInterfaceId(IFACE);
+  Bank.sendSideOps(player);
   sender.sendSubInterface(MAIN_MODAL, IFACE, 0);
   sender.sendInterfaceFlagsRange(CONTAINER, 0, 27, CONTAINER_FLAGS);
   setQuantity(player, getQuantity(player));
@@ -64,7 +65,7 @@ function open(player) {
   Sounds.sendSound(player, Sound.CONTAINER_OPEN);
 }
 
-function deposit(player, slot, itemId, amount) {
+function deposit(player, slot, itemId, amount, source = sources.get(player)) {
   // Single choke point: even an amount entered after the prompt was opened
   // must re-check the bank veto before anything moves.
   if (pluginApi.emitCanBank(player, DEPOSIT_BOX_SOURCE) === false) return false;
@@ -76,11 +77,22 @@ function deposit(player, slot, itemId, amount) {
   const finalAmount = Math.max(0, Math.min(amount, before));
   if (finalAmount <= 0) return false;
 
-  Bank.deposit(player, itemId, slot, finalAmount, true);
+  // "bank:deposit-box-item" { player, slot, itemId, amount, handled }: potion storage takes a
+  // storable potion when its deposit setting is on. The box's Deposit inventory button is a bulk
+  // deposit and goes through the bank's own item check instead.
+  const request = { player, slot, itemId, amount: finalAmount, handled: false };
+  pluginApi.emitCustomEvent("bank:deposit-box-item", request);
+  if (!request.handled) Bank.deposit(player, itemId, slot, finalAmount, true);
   if (inv.getAmount(itemId) >= before) return false;
   player.performAnimation?.(DEPOSIT_ANIMATION);
   refresh(player);
+  emitDeposited(player, source);
   return true;
+}
+
+/** "bank:deposit-box-deposited" { player, source }: source is whoever asked for the box, if they said. */
+function emitDeposited(player, source) {
+  pluginApi.emitCustomEvent("bank:deposit-box-deposited", { player, source: source ?? "box" });
 }
 
 function promptAmount(player, callback) {
@@ -93,6 +105,11 @@ function promptAmount(player, callback) {
 
 function handleDepositContainerAction(player, interfaceId, itemId, slot, clickType) {
   if (interfaceId !== CONTAINER || player.getInterfaceId?.() !== IFACE) return false;
+  if (clickType === Bank.SIDE_ITEM_OP) {
+    const item = player.getInventory().forSlot(slot);
+    if (item && item.getId() === itemId) Bank.consumeFromSide(player, itemId, slot);
+    return true;
+  }
   if (pluginApi.emitCanBank(player, DEPOSIT_BOX_SOURCE) === false) return true;
 
   // cache script bank_depositbox_drawslot: op1 is selected quantity,
@@ -138,7 +155,10 @@ function handleDepositButton(player, button) {
     const from = button === BTN_DEPOSIT_WORN ? player.getEquipment() : player.getInventory();
     const itemCount = from.getValidItems().length;
     Bank.depositItems(player, from, true);
-    if (from.getValidItems().length < itemCount) player.performAnimation?.(DEPOSIT_ANIMATION);
+    if (from.getValidItems().length < itemCount) {
+      player.performAnimation?.(DEPOSIT_ANIMATION);
+      emitDeposited(player, sources.get(player));
+    }
     refresh(player);
     return true;
   }
@@ -155,12 +175,12 @@ function promptItemOnBooth(event) {
   const count = player.getInventory().getAmount(itemId);
   if (count <= 0) return;
   if (count === 1 || player.getPacketSender().getVarbit(DEPOSIT_ALL_ON_USE_VARBIT) === 1) {
-    deposit(player, itemSlot, itemId, count);
+    deposit(player, itemSlot, itemId, count, "box");
     return;
   }
 
-  const choose = (amount) => () => deposit(player, itemSlot, itemId, amount);
-  const x = () => promptAmount(player, (amount) => deposit(player, itemSlot, itemId, amount));
+  const choose = (amount) => () => deposit(player, itemSlot, itemId, amount, "box");
+  const x = () => promptAmount(player, (amount) => deposit(player, itemSlot, itemId, amount, "box"));
   const options = count > 10
     ? ["1", choose(1), "5", choose(5), "10", choose(10), "X", x, "All", choose(Number.MAX_SAFE_INTEGER)]
     : count > 5
@@ -169,8 +189,13 @@ function promptItemOnBooth(event) {
   pluginApi.sendMultiChatboxPrompt(player, "How many would you like to deposit?", ...options);
 }
 
-function openDepositBox({ player }) {
-  if (pluginApi.emitCanBank(player, DEPOSIT_BOX_SOURCE) !== false) open(player);
+/** Who asked for each open box ("bank:open-deposit-box" { source }). */
+const sources = new WeakMap();
+
+function openDepositBox({ player, source }) {
+  if (pluginApi.emitCanBank(player, DEPOSIT_BOX_SOURCE) === false) return;
+  sources.set(player, source);
+  open(player);
 }
 
 module.exports = {

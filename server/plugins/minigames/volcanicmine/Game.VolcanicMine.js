@@ -187,6 +187,7 @@ class Game {
         return;
       }
       const points = this.points.get(player) ?? 0;
+      const started = this.phase === "running"; // read before remove: the last player out ends the game
       this.remove(player);
       this.moving = true;
       player.moveTo(Common.toLocation(data.tiles.out));
@@ -199,6 +200,8 @@ class Game {
       Common.api.emitCustomEvent("minigame:points", award);
       player.setAttribute(attribute, Math.min(data.points.balanceCap, (Number(player.getAttribute(attribute)) || 0) + award.points));
       Common.chat(player, [["npc", Common.message("reward")]]);
+      // Recorded (1858 t1047): the task lands with Pete's reward line.
+      if (started) Common.api.emitCustomEvent("league:complete-task", { player, id: "complete-a-volcanic-mine-game" });
       this.leaving.delete(player);
     });
   }

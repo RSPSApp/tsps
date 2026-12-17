@@ -110,8 +110,8 @@
  *    owning Talk-to here.
  *  - Kruk's remains are a player-owned object 28675 at his lair while stage 66
  *    is active, so a destroyed paw can be recovered by Take-remains.
- *  - The player's own pet is never detected, so Nieve's pet condition is answered
- *    "no pet". Le Smith is pinned to position 1 (mm2_le_smith_pos = 1).
+ *  - A summoned pet (pets:current) makes Nieve refuse to come. Le Smith is pinned
+ *    to position 1 (mm2_le_smith_pos = 1).
  */
 module.exports = function registerMonkeyMadnessIIQuest(api) {
   const {
@@ -1267,12 +1267,6 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       }
       return;
     }
-    if (NIEVE_IDS.has(npcId) && option === "Yes." && stageOf(player) < STAGE_NIEVE_RECRUITED) {
-      advance(player, STAGE_NIEVE_RECRUITED);
-      spawnStrongholdGorillas(player);
-      player.sendMessage("Nieve checks her equipment and nods. Let's defend the Stronghold!");
-      return;
-    }
     if ((npcId === GLOUGH_CAVERN_ID || ZOOKNOCK_IDS.has(npcId))
       && option === "Yes." && stageOf(player) >= STAGE_ZOOKNOCK_SAVED) {
       player.moveTo(GRAND_TREE_KING);
@@ -1290,9 +1284,17 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
         advance(player, STAGE_KING_TOLD_2);
       }
     }
-    if (NIEVE_IDS.has(npcId) && text === "You should pick up your pet first. It would only get in the way.") {
-      event.skip = true;
+    if (NIEVE_IDS.has(npcId) && text === "Wait, look! Some of those things have broken into the Stronghold! We have to stop them, let's go!"
+      && stageOf(player) < STAGE_NIEVE_RECRUITED) {
+      advance(player, STAGE_NIEVE_RECRUITED);
+      spawnStrongholdGorillas(player);
     }
+  }
+
+  function petFollowing(player) {
+    const request = { player, pet: null };
+    api.emitCustomEvent("pets:current", request);
+    return request.pet?.isRegistered?.() === true;
   }
 
   function answerCondition(event) {
@@ -1315,9 +1317,9 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       case "rftZUo": // disguised as Kruk
         return equippedKrukGreegree(player);
       case "JqE_qU": // a pet is following
-        return false;
+        return petFollowing(player);
       case "E5gZen": // no pet following
-        return true;
+        return !petFollowing(player);
       case "VEjijh": // Nieve is not following the player
         return stageOf(player) < STAGE_NIEVE_RECRUITED;
       default:
@@ -1414,11 +1416,10 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     }
     if (objectId === CANDLES_ID && option === "Investigate") {
       event.handled = true;
-      if (hasItem(player, MYSTERIOUS_NOTE_LEMON_ITEM)) {
-        heatLemonNote(player);
-      } else {
-        player.sendMessage("A candle burns on the table.");
-      }
+      // Wiki (Candles): Investigate burns, whatever is carried; the note must be used on them.
+      player.forceChat("Ow!");
+      player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(2, api.core.HitMask.RED)]);
+      player.sendMessage("You deduce that the candles are hot.");
       return;
     }
     if ((objectId === JUNGLE_GRASS_ID || objectId === JUNGLE_GRASS_MULTI_ID) && option === "Investigate") {
@@ -1725,7 +1726,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   function heatLemonNote(player) {
     player.getInventory().deleteNumber(MYSTERIOUS_NOTE_LEMON_ITEM, 1);
     addItem(player, MYSTERIOUS_NOTE_HEATED_ITEM);
-    player.sendMessage("You hold the note over the candle; hidden writing starts to brown.");
+    player.sendMessage("You carefully heat the paper over the heat from a candle.");
   }
 
   function handleItemOnNpc(event) {

@@ -7,8 +7,11 @@ Server.installProductionPathResolver();
 
 const { Location } = require("../dist/game/model/Location");
 const { Skill } = require("../dist/game/model/Skill");
+const { AreaManager } = require("../dist/game/model/areas/AreaManager");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { NPC } = require("../dist/game/entity/impl/npc/NPC");
 const { CombatType } = require("../dist/game/content/combat/CombatType");
-const { CombatFactory } = require("../dist/game/content/combat/CombatFactory");
+const { CombatFactory, CanAttackResponse } = require("../dist/game/content/combat/CombatFactory");
 const { HitDamage } = require("../dist/game/content/combat/hit/HitDamage");
 const { HitMask } = require("../dist/game/content/combat/hit/HitMask");
 const { Mobile } = require("../dist/game/entity/impl/Mobile");
@@ -112,6 +115,45 @@ beforeEach(() => {
   if (state.shell) state.shell.expiresAt = state.tick;
   if (state.shell) tick();
   Object.assign(state, { tick: 0, spot: -1, nextSpot: -1, crab: null, shell: null, burrow: null, damage: new Map() });
+});
+
+// Multi-combat at the mines, from where the live multiway indicator (varp 1021 bit 5) turns on in recordings
+// 1098, 1102, 1156 and 3275 (see the _description of each zone in world.json).
+function realPlayer(name, x, y) {
+  const real = new Player(null);
+  real.setUsername(name);
+  const sender = new Proxy({ getVarbit: () => 0, getVarp: () => 0 }, { get: (object, key) => object[key] ?? (() => sender) });
+  real.getPacketSender = () => sender;
+  real.getSession = () => ({ sendClientPacket: () => true, processPackets: () => {} });
+  real.setLocation(new Location(x, y, 0));
+  real.setRegistered(true);
+  real.setNeedsPlacement(false);
+  AreaManager.process(real);
+  return real;
+}
+
+test("the multi icon is on inside each Gemstone Crab mine and off just south of the north mine", () => {
+  const mines = { north: [1267, 3162], east: [1352, 3115], south: [1242, 3042] };
+  for (const [mine, [x, y]] of Object.entries(mines)) {
+    assert.equal(AreaManager.inMulti(realPlayer(mine, x, y)), true, mine + " mine");
+  }
+  // The north mine's south edge: on at y 3162, off at y 3161 (rsprox 1098 ticks 8013 and 26837).
+  assert.equal(AreaManager.inMulti(realPlayer("edge", 1274, 3161)), false);
+  assert.equal(AreaManager.inMulti(realPlayer("edge", 1274, 3162)), true);
+});
+
+test("a second player can attack the crab at each mine while the first is fighting it", () => {
+  const mines = { north: [1271, 3171], east: [1351, 3110], south: [1238, 3041] };
+  for (const [mine, [x, y]] of Object.entries(mines)) {
+    const crab = NPC.create(CRAB, new Location(x, y, 0));
+    crab.isRegistered = () => true;
+    crab.setNeedsPlacement(false);
+    AreaManager.process(crab);
+    const first = realPlayer("first-" + mine, x + 1, y + 1);
+    const second = realPlayer("second-" + mine, x - 1, y + 1);
+    crab.getCombat().setUnderAttack(first);
+    assert.equal(CombatFactory.canAttackPermission(second, crab, true), CanAttackResponse.CAN_ATTACK, mine);
+  }
 });
 
 test("the crab rises with its time as its hitpoints, burrows, leaves its shell and rises elsewhere", () => {

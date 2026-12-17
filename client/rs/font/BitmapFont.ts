@@ -645,6 +645,18 @@ export class BitmapFont {
         return canvas;
     }
 
+    /** Text with the native one-pixel black shadow, down and to the right. */
+    drawWithShadow(
+        ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+        text: string,
+        x: number,
+        y: number,
+        color: string,
+    ) {
+        this.draw(ctx, text, x + 1, y + 1, "#000");
+        this.draw(ctx, text, x, y, color);
+    }
+
     drawCenteredWithShadow(
         ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
         text: string,

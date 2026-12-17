@@ -1,0 +1,7 @@
+[
+  { "id": 0, "name": "Player", "permissionLevel": 0 },
+  { "id": 1, "name": "Moderator", "permissionLevel": 1, "crown": { "kind": "mod-icon", "id": 0 } },
+  { "id": 2, "name": "Administrator", "permissionLevel": 2, "crown": { "kind": "mod-icon", "id": 1 } },
+  { "id": 3, "name": "Owner", "permissionLevel": 3, "crown": { "kind": "mod-icon", "id": 1 } },
+  { "id": 4, "name": "Developer", "permissionLevel": 4, "crown": { "kind": "mod-icon", "id": 1 } }
+]

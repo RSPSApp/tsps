@@ -37,9 +37,9 @@ export class Inventory extends ItemContainer {
     // although the refusal kept it (issue 4684).
     const own = this.getPlayer().getInventory?.();
     if (own && own !== this) return this;
-    // The bank inventory's Wield/Wear labels follow the slots (lazy: Bank imports Inventory).
+    // The bank and deposit box menu labels follow the slots (lazy: Bank imports Inventory).
     const Bank = getBank();
-    if (this.getPlayer().getInterfaceId?.() === Bank.MAIN_INTERFACE_ID) Bank.sendSideOps(this.getPlayer());
+    Bank.sendSideOps(this.getPlayer());
     this.getPlayer()
       .getPacketSender()
       .sendItemContainer(this, Inventory.INTERFACE_ID);

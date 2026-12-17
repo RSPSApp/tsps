@@ -653,29 +653,31 @@ test('6551 native: RFD dialogue keeps its existing hats topic and Skrach progres
   const f = actor(t, { stage: 65, items: [[I.OGRE_BOW, 1]], attributes: { 'big-chompy-bird-hunting:chompy-kills': 30 } });
   const rfd = h.quest('recipe_for_disaster'); rfd.setStage(f.player, 4);
   const npc = h.spawn(f, RANTZ_PARENT, RANTZ_AT);
+  // Before Aris's briefing Rantz has no Skrach topic: Talk-to opens his own hats menu.
   await nativeRantzOp(f, npc, 'Talk-to'); await hatMenu(f);
-  await h.choose(f, 'Hey, I wanted to ask about hats...'); await hatMenu(f);
   await h.choose(f, 'Can I have a hat please?'); await finishHatLines(f);
   assert.equal(amount(f, OGRE_BOWMAN_HAT), 1);
   assert.equal(rfd.getStage(f.player), 4);
   assert.equal(f.player.getAttribute('recipe-for-disaster:skrach-state') ?? 0, 0, 'hat talk does not start Skrach');
   f.player.closeInterruptibleInterfaces();
+  // Aris's briefing (progress 10) opens Rantz's Skrach topic (RFD-SkrachUglogwee).
+  f.player.setAttribute('recipe-for-disaster:skrach-progress', 10);
   await nativeRantzOp(f, npc, 'Talk-to'); await hatMenu(f);
   await h.choose(f, "I'm trying to free Skrach, can you help?"); await hatMenu(f);
   await h.choose(f, "Ok, I'll do it."); await finishHatLines(f);
   assert.equal(f.player.getAttribute('recipe-for-disaster:skrach-state') & 1, 1, 'the existing Skrach agreement still advances');
-  assert.equal(f.player.getAttribute('recipe-for-disaster:skrach-stage'), 20);
+  assert.equal(f.player.getAttribute('recipe-for-disaster:skrach-progress'), 30);
   f.player.closeInterruptibleInterfaces();
   await nativeRantzOp(f, npc, 'Claim-hats'); await finishHatLines(f);
   assert.equal(amount(f, OGRE_BOWMAN_HAT), 1, 'claiming again does not duplicate the first hat');
-  assert.equal(f.player.getAttribute('recipe-for-disaster:skrach-stage'), 20, 'hat claims preserve active RFD progression');
-  for (const [state, topic] of [[1, 'Hey, I wanted to ask about hats...'], [3, 'Ask about hats...'], [7, 'Ask about hats...'], [15, 'Ask about hats...']]) {
+  assert.equal(f.player.getAttribute('recipe-for-disaster:skrach-progress'), 30, 'hat claims preserve active RFD progression');
+  for (const [state, topic] of [[1, 'Hey, I wanted to ask about hats...'], [3, 'Hey, I wanted to ask about hats...'], [7, 'Hey, I wanted to ask about hats...'], [15, 'Hey, I wanted to ask about hats...']]) {
     f.player.closeInterruptibleInterfaces(); f.player.setAttribute('recipe-for-disaster:skrach-state', state);
     await nativeRantzOp(f, npc, 'Talk-to'); await hatMenu(f);
     await h.choose(f, topic); await hatMenu(f);
     assert.ok(h.shown(f).text.includes('Can I have a hat please?'), `hat menu during Skrach state ${state}`);
     assert.equal(f.player.getAttribute('recipe-for-disaster:skrach-state'), state);
-    assert.equal(f.player.getAttribute('recipe-for-disaster:skrach-stage'), 20);
+    assert.equal(f.player.getAttribute('recipe-for-disaster:skrach-progress'), 30);
   }
 });
 

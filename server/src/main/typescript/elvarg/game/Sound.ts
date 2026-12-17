@@ -240,7 +240,6 @@ export class Sound {
     public static PRAYER_RAPID_HEAL = new Sound(2678, 1, 0, 0)
     public static PRAYER_PROTECT_RANGE = new Sound(2677, 1, 0, 0)
     public static PRAYER_THICK_SKIN = new Sound(2690, 1, 0, 0)
-    public static PRAYER_INSUFFICIENT = new Sound(447, 1, 0, 0)
     public static PRAYER_IMPROVED_REFLEXES = new Sound(2662, 1, 0, 0)
     public static PRAYER_BURST_OF_STRENGTH = new Sound(2688, 1, 0, 0)
     public static PRAYER_ULTIMATE_STRENGTH = new Sound(2691, 1, 0, 0)

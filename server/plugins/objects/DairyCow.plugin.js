@@ -68,6 +68,8 @@ function milkCow(event) {
     player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
     // rsprox: a spam line (10 recordings).
     player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, "You milk the cow.");
+    // `dairy-cow:milked` { player }: a bucket filled (a league's "Milk a Cow").
+    pluginApi.emitCustomEvent("dairy-cow:milked", { player });
   }));
 }
 

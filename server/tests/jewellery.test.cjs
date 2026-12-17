@@ -38,7 +38,7 @@ let loginHandler;
 const itemOnObject = (event) => { for (const handler of itemOnObjectHandlers) handler(event); };
 const completeQuests = new Set();
 require("../plugins/quests/QuestRuntime").getRegisteredQuests = () =>
-  ["Heroes' Quest", "Legends' Quest"].map((name) => ({ name, isComplete: () => completeQuests.has(name) }));
+  ["Heroes' Quest", "Legends' Quest", "Dragon Slayer II"].map((name) => ({ name, isComplete: () => completeQuests.has(name) }));
 const { ObjectIdentifiers } = require("../dist/util/ObjectIdentifiers");
 const { ItemIdentifiers } = require("../dist/util/ItemIdentifiers");
 const { ItemDefinition } = require("../dist/game/definition/ItemDefinition");
@@ -48,6 +48,8 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const customEvents = [];
 /** Players the Colosseum plugin would say have the Hero title. */
 const colosseumHeroes = new Set();
+/** Pieces a league relic (Eternal Jeweller) makes free of charges. */
+const freePieces = new Set();
 /** Quest keys "quest:is-complete" answers done. */
 const doneQuestKeys = new Set();
 class DialogueChainBuilder {
@@ -75,6 +77,7 @@ Jewellery.register({
     customEvents.push([name, payload]);
     if (name === "colosseum:has-rank" && payload.rank === "Hero") payload.reached = colosseumHeroes.has(payload.player);
     if (name === "quest:is-complete") payload.complete = doneQuestKeys.has(payload.key);
+    if (name === "jewellery:use-charge") payload.free = freePieces.has(payload.key);
     if (name === "respawn-point:location" && respawnPoints.has(payload.player)) payload.location = respawnPoints.get(payload.player);
   },
   sendMultiChatboxPrompt: (player, title, ...pairs) => {
@@ -227,6 +230,22 @@ test("an uncharged piece never teleports from a direct worn option", () => {
   assert.equal(player.messages.at(-1), "Your amulet hasn't got any charges left.");
 });
 
+test("the worn Rub on an uncharged piece says it has no charges, as the inventory Rub does", () => {
+  for (const itemId of [ItemIds.AMULET_OF_GLORY, ItemIds.AMULET_OF_GLORY_T_, ItemIds.SKILLS_NECKLACE, ItemIds.COMBAT_BRACELET]) {
+    const player = createPlayer();
+    const piece = new Item(itemId, 1);
+    player.inventory.setItem(0, piece);
+    inventoryClick(player, piece, "Rub");
+    const inventoryLine = player.messages.pop();
+    player.inventory.setItem(0, new Item(-1, 0));
+    player.equipment.setItem(Equipment.AMULET_SLOT, piece);
+    // No option name on the event: the handler reads the worn option from the cache, as a real click does.
+    assert.equal(equippedClick(player, piece, 2).handled, true, `item ${itemId}`);
+    assert.equal(player.messages.at(-1), inventoryLine);
+    assert.equal(teleports.length, 0);
+  }
+});
+
 test("a games necklace crumbles after its last charge", () => {
   const player = createPlayer();
   const necklace = new Item(ItemIds.GAMES_NECKLACE_1_, 1);
@@ -322,6 +341,26 @@ test("eternal jewellery never loses a charge", () => {
   assert.equal(glory.getId(), ItemIds.AMULET_OF_ETERNAL_GLORY);
 });
 
+test("a relic that makes a piece free keeps its charges, and only that piece's (Eternal Jeweller)", () => {
+  freePieces.add("glory");
+  try {
+    const player = createPlayer();
+    const glory = new Item(ItemIds.AMULET_OF_GLORY_4_, 1);
+    const games = new Item(ItemIds.GAMES_NECKLACE_8_, 1);
+    player.inventory.setItem(0, glory);
+    player.inventory.setItem(1, games);
+    inventoryClick(player, glory, "Rub");
+    pick("Karamja");
+    assert.equal(glory.getId(), ItemIds.AMULET_OF_GLORY_4_);
+    assert.ok(player.messages.includes("<col=7f007f>No charges were used since it holds unlimited charges.</col>"));
+    inventoryClick(player, games, "Rub");
+    pick(prompts.at(-1).options[0].text);
+    assert.equal(games.getId(), ItemIds.GAMES_NECKLACE_7_, "a piece the relic does not cover still spends one");
+  } finally {
+    freePieces.clear();
+  }
+});
+
 test("the ring of returning rubs straight to the respawn point", () => {
   const player = createPlayer();
   const ring = new Item(ItemIds.RING_OF_RETURNING_5_, 1);
@@ -333,6 +372,16 @@ test("the ring of returning rubs straight to the respawn point", () => {
   const { GameConstants } = require("../dist/game/GameConstants");
   const spawn = GameConstants.DEFAULT_LOCATION;
   assert.deepEqual(teleports[0].target, [spawn.getX(), spawn.getY(), spawn.getZ()], "no respawn point: the world's spawn");
+});
+
+test("the worn ring of returning's Rub teleports to the respawn point", () => {
+  const player = createPlayer();
+  const ring = new Item(ItemIds.RING_OF_RETURNING_5_, 1);
+  player.equipment.setItem(Equipment.RING_SLOT, ring);
+  PluginManager.emitItemAction({ player, item: ring, itemId: ring.getId(), slot: Equipment.RING_SLOT,
+    interfaceId: Equipment.INVENTORY_INTERFACE_ID, clickType: 2, handled: false });
+  assert.equal(teleports.length, 1);
+  assert.equal(ring.getId(), ItemIds.RING_OF_RETURNING_4_);
 });
 
 test("the ring of returning goes to the player's own respawn point", () => {
@@ -909,6 +958,55 @@ test("the map's Legends totem charges to four and keeps existing five/six charge
   const items = ids.map((id, slot) => { const item = new Item(id, 1); player.inventory.setItem(slot, item); return item; });
   assert.equal(useOnObject(player, items[0], LEGENDS_TOTEM_MORPH_PARENT).handled, true);
   assert.deepEqual(items.map(item => item.getId()), [ItemIds.SKILLS_NECKLACE_4_, ItemIds.COMBAT_BRACELET_4_, ...ids.slice(2)]);
+});
+
+// Wiki (Fountain of Uhld 15166123, Amulet of glory 15386867): the Fountain of Heroes and the guild totem in one place,
+// for Dragon Slayer II alone.
+test("the Fountain of Uhld charges glories, skills necklaces and combat bracelets to four", () => {
+  completeQuests.clear();
+  completeQuests.add("Dragon Slayer II");
+  const player = createPlayer();
+  const ids = [ItemIds.AMULET_OF_GLORY, ItemIds.AMULET_OF_GLORY_T1_, ItemIds.SKILLS_NECKLACE, ItemIds.COMBAT_BRACELET_2_,
+    ItemIds.AMULET_OF_GLORY_6_, ItemIds.SKILLS_NECKLACE_5_, ItemIdentifiers.RING_OF_WEALTH];
+  const items = ids.map((id, slot) => { const item = new Item(id, 1); player.inventory.setItem(slot, item); return item; });
+  const worn = new Item(ItemIds.COMBAT_BRACELET, 1);
+  player.equipment.setItem(Equipment.HANDS_SLOT, worn);
+  assert.equal(useOnObject(player, items[0], ObjectIdentifiers.FOUNTAIN_OF_UHLD).handled, true);
+  assert.deepEqual(items.map((item) => item.getId()), [ItemIds.AMULET_OF_GLORY_4_, ItemIds.AMULET_OF_GLORY_T4_, ItemIds.SKILLS_NECKLACE_4_,
+    ItemIds.COMBAT_BRACELET_4_, ...ids.slice(4)], "fuller pieces and the ring of wealth stay");
+  assert.equal(worn.getId(), ItemIds.COMBAT_BRACELET_4_);
+  assert.deepEqual(player.messages, ["You feel a power emanating from the fountain as it recharges your jewellery."]);
+  useOnObject(player, items.at(-1), ObjectIdentifiers.FOUNTAIN_OF_UHLD);
+  assert.equal(player.messages.at(-1), "Nothing interesting happens.", "a ring of wealth");
+});
+
+test("the Fountain of Uhld charges noted necklaces and bracelets, but no noted glory", () => {
+  completeQuests.clear();
+  completeQuests.add("Dragon Slayer II");
+  const player = createPlayer();
+  const note = (id) => ItemDefinition.forId(id).getNoteId();
+  const skills = new Item(note(ItemIds.SKILLS_NECKLACE), 150);
+  const combat = new Item(note(ItemIds.COMBAT_BRACELET_1_), 75);
+  const glory = new Item(note(ItemIds.AMULET_OF_GLORY), 30);
+  [skills, combat, glory].forEach((item, slot) => player.inventory.setItem(slot, item));
+  assert.equal(useOnObject(player, skills, ObjectIdentifiers.FOUNTAIN_OF_UHLD).handled, true);
+  assert.deepEqual([skills.getId(), skills.getAmount()], [note(ItemIds.SKILLS_NECKLACE_4_), 150]);
+  assert.deepEqual([combat.getId(), combat.getAmount()], [note(ItemIds.COMBAT_BRACELET_4_), 75]);
+  assert.equal(glory.getId(), note(ItemIds.AMULET_OF_GLORY));
+  assert.equal(useOnObject(player, glory, ObjectIdentifiers.FOUNTAIN_OF_UHLD).handled, false);
+});
+
+test("the Fountain of Uhld needs Dragon Slayer II, whatever the jewellery's own quest", () => {
+  completeQuests.clear();
+  completeQuests.add("Heroes' Quest").add("Legends' Quest");
+  for (const id of [ItemIds.AMULET_OF_GLORY, ItemIds.SKILLS_NECKLACE, ItemIds.COMBAT_BRACELET]) {
+    const player = createPlayer();
+    const item = new Item(id, 1);
+    player.inventory.setItem(0, item);
+    assert.equal(useOnObject(player, item, ObjectIdentifiers.FOUNTAIN_OF_UHLD).handled, true);
+    assert.equal(item.getId(), id);
+    assert.deepEqual(player.messages, ["Nothing interesting happens."]);
+  }
 });
 
 test("unrelated Kharazi Jungle totems do not recharge jewellery", () => {

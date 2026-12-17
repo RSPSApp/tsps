@@ -3,7 +3,8 @@
  * Leprechaun's vault opens the seed vault anywhere, crops never die (a diseased one waits for a
  * cure), and planting has a 75% chance to keep the seed, with live's message. The relic's other
  * perks need only the relic, not the vault carried (Wiki).
- * Farming owns the bounded automatic herb cycle; this unit answers whether the relic is active.
+ * Farming owns the automatic harvest cycle and its leprechaun off switch; this unit answers whether
+ * the relic is active.
  */
 const Common = require("./Common.LeagueRelics");
 

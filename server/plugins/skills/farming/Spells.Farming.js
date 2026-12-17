@@ -62,16 +62,27 @@ function farmingSpell(event, patch) {
     if (key === "fertile soil" && (state.weeds || state.compost || state.status === "dead" || ["GRAPES", "CORAL"].includes(patch.type))) {
         player.sendMessage("This patch cannot be treated now."); return;
     }
-    if (key === "resurrect crops" && (state.status !== "dead" || state.resurrected || ["REDWOOD", "HESPORI"].includes(patch.type))) { player.sendMessage("You cannot resurrect this crop."); return; }
+    // "farming:resurrect-rules" { player, anyPatch }: content may let the spell be cast on any patch (Farmer's Fortune,
+    // whose crops never die), where it is paid for and counted but changes nothing.
+    const rules = { player, anyPatch: false };
+    if (key === "resurrect crops") core.PluginManager.emitCustomEvent("farming:resurrect-rules", rules);
+    const resurrectable = state.status === "dead" && !state.resurrected && !["REDWOOD", "HESPORI"].includes(patch.type);
+    if (key === "resurrect crops" && !resurrectable && !rules.anyPatch) { player.sendMessage("You cannot resurrect this crop."); return; }
     if (!new FarmingSpell(key, event.spellId).cast(player)) return;
+    // `farming:spell-cast` { player, spell, success }: a Farming spell paid for and cast, after its outcome (the
+    // league's "Cast Resurrect Crops" needs the crop really restored, or the relic's any-patch cast).
+    const cast = (success) => core.PluginManager.emitCustomEvent("farming:spell-cast", { player, spell: key, success });
+    if (key === "resurrect crops" && !resurrectable) { cast(true); return; }
     if (key === "cure plant") {
         if (Patches.cure(player, patch, false)) Patches.award(player, 91.5, patch);
+        cast(true);
     }
     else if (key === "fertile soil") {
         const ultra = (Patches.farmFor(player).ultraFertile || player.getPacketSender().getVarbit(5960) > 0) && player.getInventory().getAmount(Data.itemId("Volcanic ash")) >= 2;
         if (ultra) player.getInventory().deleteNumber(Data.itemId("Volcanic ash"), 2);
         Patches.fertilize(player, patch, ultra ? 3 : 2, false, 18);
         core.PluginManager.emitCustomEvent("farming:spell-fertilized", { player, patch, spell: key });
+        cast(true);
     }
     else {
         const level = Math.min(99, player.getSkillManager().getCurrentLevel(core.Skill.MAGIC));
@@ -82,7 +93,8 @@ function farmingSpell(event, patch) {
             state.status = "growing";
             state.nextAt = Model.nextGrowth(Date.now(), Data.stageMinutes(Data.CROPS.get(state.crop), state.stage), Patches.farmFor(player).offset);
             player.sendMessage("You restore the crop to life.");
-        } else { Patches.clearPatch(player, patch); player.sendMessage("The spell fails and clears the dead crop."); }
+            cast(true);
+        } else { Patches.clearPatch(player, patch); player.sendMessage("The spell fails and clears the dead crop."); cast(false); }
     }
     Patches.syncPatch(player, patch);
 }

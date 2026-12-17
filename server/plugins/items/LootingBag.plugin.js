@@ -545,15 +545,20 @@ function bankSlot(player, bag, slot, amount) {
 
 function emptyContainers({ player }) {
   if (!core.Bank.isOpen(player)) return;
-  for (const bag of player.getInventory().getValidItems().filter(isBag)) bankAll(player, bag);
+  for (const bag of player.getInventory().getValidItems().filter(isBag)) {
+    if (core.PluginManager.emitCanUseItem(player, bag.getId(), "action", "Empty") === false) continue;
+    bankAll(player, bag, true);
+  }
   refreshBank(player);
   const bag = bagFor(player);
   if (bag && bankViewing(player)) sendContents(player, bag);
 }
 
-function bankAll(player, bag) {
-  while (bagItems(bag).length) {
-    if (!bankSlot(player, bag, 0, bagItems(bag)[0].amount)) break;
+function bankAll(player, bag, skipBlocked = false) {
+  for (let slot = 0; slot < bagItems(bag).length;) {
+    if (bankSlot(player, bag, slot, bagItems(bag)[slot].amount)) continue;
+    if (!skipBlocked) break;
+    slot++;
   }
 }
 
@@ -616,7 +621,8 @@ function giveToKiller({ killer, victim }) {
   // An Ironman killer takes none of it: it drops for the victim (PlayerDeathTask.lootOwner).
   const owner = PlayerDeathTask.lootOwner(victim, killer);
   for (const item of pending.items) {
-    if (!isSupply(item.id)) ItemOnGroundManager.registerLocation(owner, new Item(item.id, item.amount, item.meta), pending.location);
+    if (isSupply(item.id) || !PlayerDeathTask.allowsLoot(victim, killer, item.id)) continue;
+    ItemOnGroundManager.registerLocation(owner, new Item(item.id, item.amount, item.meta), pending.location);
   }
 }
 

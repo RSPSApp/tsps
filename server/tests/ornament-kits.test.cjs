@@ -33,6 +33,7 @@ OrnamentKits.register({
   emitCustomEvent: (name, payload) => kitEvents.push([name, payload]),
   onItemAction: (handler) => { itemAction = handler; },
   onCustomEvent() {},
+  onPlayerDeathItemDrop() {},
   log() {},
 });
 

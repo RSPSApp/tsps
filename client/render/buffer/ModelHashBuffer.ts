@@ -2,28 +2,36 @@ import { Model } from "../../rs/model/Model";
 import { Hasher } from "../../common/utils/Hasher";
 import { DataBuffer } from "../../game/buffer/DataBuffer";
 
-export function getModelHash(modelHashBuf: ModelHashBuffer, model: Model): number {
-    const textureIds =
-        (model.faceTextures && new Int32Array(model.faceTextures)) || new Int32Array(0);
-
+export function getModelHash(modelHashBuf: ModelHashBuffer, model: Model, authoredUvs = false): number {
     const datas = [
         model.faceColors1,
         model.faceColors2,
         model.faceColors3,
+        // HD can render the unlit color and use opacity in authored face rules.
+        model.faceColors,
+        model.faceAlphas,
         model.verticesX,
         model.verticesY,
         model.verticesZ,
-        textureIds,
+        model.faceTextures,
     ];
-    let dataLength = 0;
+    if (authoredUvs) {
+        const uvs = model.uvs;
+        // Retain fractional UV coordinates when adding them to the integer key.
+        const uvBits = uvs && new Int32Array(uvs.buffer, uvs.byteOffset, uvs.length);
+        datas.push(model.indices1, model.indices2, model.indices3, model.textureCoords, uvBits);
+    }
+    let dataLength = authoredUvs ? 1 : 0;
     for (const data of datas) {
-        dataLength += data.length;
+        dataLength += data?.length ?? 0;
     }
 
     modelHashBuf.ensureSize(dataLength);
 
-    let modelDataOffset = 0;
+    let modelDataOffset = authoredUvs ? 1 : 0;
+    if (authoredUvs) modelHashBuf.ints[0] = model.hdUvOrientation;
     for (const data of datas) {
+        if (!data) continue;
         modelHashBuf.ints.set(data, modelDataOffset);
         modelDataOffset += data.length;
     }

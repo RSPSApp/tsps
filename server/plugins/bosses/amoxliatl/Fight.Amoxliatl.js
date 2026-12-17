@@ -198,13 +198,18 @@ class Fight {
     return new PendingHit(this.boss, this.player, magicStyle(), 0);
   }
 
-  /** Spikes on the floor around the player, thinning out with distance (as captured): their tiles. */
+  /**
+   * Spikes on the floor around the player, by ring (as captured): always the player's own tile,
+   * most of the 8 around it, a third or less further out. Never on a pool or a standing ice block
+   * (R1140: 0 of 12,775). Their tiles.
+   */
   spikes(px, py) {
     const { spotanim, reach, chance } = Common.data.spikes;
+    const blocked = new Set([...this.blocks].map((block) => key(...this.session.worldTile(block.getLocation()))));
     const spiked = new Set();
     for (const [x, y] of floorTiles()) {
       const distance = Math.max(Math.abs(x - px), Math.abs(y - py));
-      if (distance > reach) continue;
+      if (distance > reach || this.pools.has(key(x, y)) || blocked.has(key(x, y))) continue;
       if (Math.random() < chance[Math.min(distance, chance.length - 1)]) {
         Common.tileGraphic(this.player, this.session.tile([x, y, 0]), spotanim);
         spiked.add(key(x, y));

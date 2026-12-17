@@ -8,7 +8,12 @@ const { test } = require("node:test");
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
 const { GameConstants } = require("../dist/game/GameConstants");
-const { appearanceSkillLevel, SKILL_TOTAL_WORLD_FLAG } = require("../dist/net/PlayerSession");
+const { appearanceSkillLevel, PlayerSession, SKILL_TOTAL_WORLD_FLAG } = require("../dist/net/PlayerSession");
+const { createPlayerSyncState } = require("../dist/net/protocol/ClientProtocol");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { Animation } = require("../dist/game/model/Animation");
+const { Direction } = require("../dist/game/model/Direction");
+const { Location } = require("../dist/game/model/Location");
 
 const player = { getSkillManager: () => ({ getTotalLevel: () => 1750, getCombatLevel: () => 126 }) };
 
@@ -26,4 +31,40 @@ test("a skill total world sends the total level", (t) => {
   t.after(() => { GameConstants.WORLD_TYPE = type; });
   GameConstants.setWorldType({ flags: SKILL_TOTAL_WORLD_FLAG });
   assert.equal(appearanceSkillLevel(player), 1750);
+});
+
+test("a newly visible player sends their retained angle without repeating it on later ticks", () => {
+  const observerSession = new PlayerSession(null);
+  const watcher = new Player(observerSession, new Location(3200, 3200, 0));
+  watcher.setIndex(1);
+  observerSession.setPlayer(watcher);
+  const sync = createPlayerSyncState(1, { x: 3200, y: 3200, level: 0 });
+  observerSession.playerSyncState = sync;
+  const actor = new Player(null, new Location(3201, 3200, 0));
+  actor.setIndex(2);
+  actor.setUsername("visibleactor");
+
+  actor.setPositionToFace(new Location(3202, 3202, 0));
+  const turned = observerSession.createPlayerView(actor).faceDirection;
+  assert.equal(turned, 1176, "a precise non-compass angle");
+  actor.resetUpdating();
+  actor.performAnimation(new Animation(624));
+  const first = observerSession.createPlayerView(actor);
+  assert.equal(first.faceDirection, turned);
+  assert.equal(first.animation.id, 624);
+
+  sync.lastTiles.set(2, { x: 3201, y: 3200, level: 0 });
+  assert.equal(observerSession.createPlayerView(actor).faceDirection, undefined);
+  actor.setPositionToFace(new Location(3201, 3201, 0));
+  assert.equal(observerSession.createPlayerView(actor).faceDirection, 1024, "known players still turn normally");
+  actor.resetUpdating();
+  sync.lastTiles.delete(2);
+  assert.equal(observerSession.createPlayerView(actor).faceDirection, 1024, "a returning player gets a fresh heading");
+
+  actor.setWalkingDirection(Direction.WEST);
+  actor.resetUpdating();
+  assert.equal(observerSession.createPlayerView(actor).faceDirection, 512, "the last step beats an older face target");
+  actor.setMobileInteraction(watcher);
+  watcher.setLocation(new Location(3202, 3200, 0));
+  assert.equal(observerSession.createPlayerView(actor).faceDirection, 1536, "a moving interaction target takes precedence");
 });

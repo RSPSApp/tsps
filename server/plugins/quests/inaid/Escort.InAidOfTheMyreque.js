@@ -4,7 +4,7 @@
  * Veliaf's start and every talk in the Canifis hideout (stages 0-20 and 280-315), Ivan's supplies,
  * the route map (interface 53 burgh_map), the swamp ambush instance, the arrival outside Paterdomus,
  * Drezel (315-350 and his key replacement), the library keyhole and the temple trapdoor (360).
- * Capture ticks are the user's recording "In Aid of the Myreque" (revision 242); the facts are in
+ * Capture ticks are Bandit-HaxUnit's local rsprox recording "In Aid of the Myreque" (revision 242); the facts are in
  * docs/quests/in-aid-of-the-myreque/README.md.
  *
  * - The hideout's Myreque are the world multinpcs 9620/9626/9628/9630, which show Veliaf 5048, Radigad

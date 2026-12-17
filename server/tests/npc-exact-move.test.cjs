@@ -193,7 +193,7 @@ test('players walk through NPCs, while NPCs still block each other', () => {
 
     const otherNpc = {
       isNpc: () => true, isPlayer: () => false, getSize: () => 1,
-      getPrivateArea: () => null, canWalkThroughNPCs: () => false,
+      getPrivateArea: () => null, canWalkThroughNPCs: () => false, canWalkThroughPlayers: () => false,
     };
     const npcBlocked = (x, y) => MovementQueue.prototype.isDynamicallyOccupied.call(
       { character: otherNpc }, new Location(x, y, 0));
@@ -217,7 +217,7 @@ test('the NPC flag is a bit a tile: a player crossing it, or an NPC stepping off
   assert.ok(World.getNpcs().add(a, true), 'registered');
   assert.ok(World.getNpcs().add(b, true), 'registered');
   const mover = {
-    isNpc: () => true, isPlayer: () => false, getSize: () => 1, getPrivateArea: () => null, canWalkThroughNPCs: () => false,
+    isNpc: () => true, isPlayer: () => false, getSize: () => 1, getPrivateArea: () => null, canWalkThroughNPCs: () => false, canWalkThroughPlayers: () => false,
   };
   const blocked = (x, y) => MovementQueue.prototype.isDynamicallyOccupied.call({ character: mover }, at(x, y));
   const player = { getPrivateArea: () => null, claimTileOccupancy() {}, getNpcViewDistance: () => 15, getTeleportSerial: () => 0, isRegistered: () => false };
@@ -254,7 +254,7 @@ test('only an NPC holding the flag lowers it, and the full flag keeps blocking N
   for (const npc of [hidden, visible, barricade]) assert.ok(World.getNpcs().add(npc, true), 'registered');
   hidden.setVisible(false);
   const mover = {
-    isNpc: () => true, isPlayer: () => false, getSize: () => 1, getPrivateArea: () => null, canWalkThroughNPCs: () => false,
+    isNpc: () => true, isPlayer: () => false, getSize: () => 1, getPrivateArea: () => null, canWalkThroughNPCs: () => false, canWalkThroughPlayers: () => false,
   };
   const blocked = (x, y) => MovementQueue.prototype.isDynamicallyOccupied.call({ character: mover }, at(x, y));
   const player = { getPrivateArea: () => null, claimTileOccupancy() {}, getNpcViewDistance: () => 15, getTeleportSerial: () => 0, isRegistered: () => false };

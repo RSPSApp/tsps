@@ -2,11 +2,11 @@
 quest: Cook's Assistant
 key: cooks_assistant
 status: passed
-tested: 2026-11-01
+tested: 2026-12-09
 tester: agent
 model: claude-opus-5-5
-commit: b7fb0e92d
-cache: osrs-241_2026-10-20
+commit: 754d792d68
+cache: osrs-242_2026-11-03
 start: fresh
 travel: travel_to
 ---
@@ -14,10 +14,25 @@ travel: travel_to
 # Cook's Assistant
 
 A fresh account completed the quest by the normal route, travelling only with `travel_to`
-after being placed in the kitchen, and the conversation matches rsprox capture 1718 box for box.
-Repeat talk and relog hold. The "Where do I find..." branches have no capture and weren't played.
+after being placed in the kitchen, and the conversation matches rsprox captures 1718, 100656,
+105335 and 105381. Repeat talk and relog hold. Only the "Actually, I know where to find this stuff."
+answer of the "Where do I find..." menu has a capture (105335); the other answers weren't played.
 
 ## Findings
+
+- **fixed** A return visit carrying any ingredient opened on the Cook's "How are you getting on with
+  finding the ingredients?". Live skips it and opens on the first "Here's a ..." line (rsprox 100656
+  tick 2495, 105335 tick 2452, 105381 tick 1506). The Wiki transcript puts the question before both
+  conditions; the captures are followed here.
+- **fixed** On a return visit each ingredient left the inventory when the player continued past its
+  "Here's a ..." line. Live removes it on the tick the line opens (105335 ticks 2452/2454/2455,
+  100656 ticks 2495-2497).
+- **fixed** The in-progress journal's wording and order. Live (105381 tick 1492) opens "It's the Duke
+  of Lumbridge's birthday and I have to help his Cook make him a birthday cake. ..." and lists
+  carried ingredients as "I have found a bucket of milk to give to the cook." in milk, flour, egg
+  order.
+- **open** No capture or Wiki page shows the journal line for an ingredient that is neither carried
+  nor handed in, or one already handed in. Those keep a plain label and a struck-through label.
 
 - **open** Chat text wraps at a fixed character count rather than where live breaks its lines
   (shared `Misc.wrapText`). Not re-checked against the captures; the chat boxes now lay text out with
@@ -36,6 +51,12 @@ Repeat talk and relog hold. The "Where do I find..." branches have no capture an
 
 ## Capture audit
 
+Rsprox 100656, 105335 and 105381 (local imports, all live OSRS) carry the start
+again, the empty-handed "Actually, I know where to find this stuff." exit (105335) and three return
+hand-ins with all ingredients. On every return the first packet after the Talk-to is the player's
+"Here's a bucket of milk." line, and each "Here's a ..." line removes its item in the same tick.
+105381 also carries the in-progress journal with all three ingredients carried.
+
 Rsprox 1718, ticks 7072-7095, carries the start and the all-ingredients hand-in in one conversation.
 The live run on this server matches it box for box: speakers, text, options, item box objects 1933
 and 1927, varp 29 going 0 → 1 on continuing past "Yes, I'll help you.", 1 → 2 on continuing past the
@@ -45,6 +66,27 @@ No capture has the in-progress journal, the not-started journal, or the "Talking
 and "Where do I find..." branches, so those rest on the Wiki transcript alone.
 
 ## Runs
+
+### 2026-12-09 · agent · claude-opus-5-5 · return hand-ins and journal
+
+- **Start:** fresh account placed in the kitchen with `::tele` before the baseline (varp 29 = 0,
+  varp 101 = 0, Cooking 1 with 0 XP, empty inventory).
+- **Route:** Cook > "What's wrong?" > "Yes." > "Actually, I know where to find this stuff." (varp 29:
+  0 → 1). Talked again empty-handed: the Cook's question, "I haven't got any of them yet", the "You
+  still need to get" box listing all three, "I'll get right on it.". Egg from the coop at 3185,3297
+  by `travel_to` (one gate leg, no blocked leg or note), back to the kitchen. Talked: opened on
+  "Here's a fresh egg." with the egg already gone, then "Thanks for the ingredients you have got so
+  far...". Milk and flour supplied with `::item` (their route was played on 2026-11-01 and is
+  unchanged). Journal: the capture's opening, "I have found a bucket of milk/pot of flour to give to
+  the cook.", the egg struck through. Talked: milk line (milk gone), flour line (flour gone), then
+  the completion lines.
+- **Result:** varp 29: 1 → 2, varp 101: 0 → 1, Cooking 300 XP (level 4), completed-quest message.
+- **Repeat:** "How is the adventuring going, my friend?" with no second reward. **Relog:** stage,
+  quest points and XP persisted.
+- **Second account:** started the same way, then returned with all three (`::item`): milk, flour,
+  egg lines, each item leaving on its own line, then completion, as 105335 ticks 2452-2462.
+- **Not checked:** the start-conversation hand-in box (code unchanged since the 2026-11-01 run), the
+  flour/milk/egg directions answers.
 
 ### 2026-11-01 · agent · claude-opus-5-5 · natural route
 

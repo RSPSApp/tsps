@@ -14,11 +14,28 @@
  * pick the berries from the bush." instead.
  *
  * The farming-patch bushes share these names but not these ids, so their picks fall through.
+ *
+ * Romeo & Juliet's tailored cadava bush (fai_varrock_cadavabush_tailored 33183, 3264,3366) is one
+ * bush per player: a multiloc on varbit cadavabush (6530), 0 two berries, 1 one, 2 none. A pick
+ * plays like a wild bush's and steps the varbit (the user's capture Romeo&Juliet.bin ticks 922-927);
+ * an empty one says "There are no berries on this bush. Maybe you should try another bush."
+ * (rsprox.net recording 1001334). The quest fills it again ("berry-bushes:fill-tailored") as
+ * the Apothecary asks for berries (Romeo&Juliet.bin tick 1074).
+ * It doesn't grow back by itself: 826 rsprox.net recordings log in with the varbit at 2 and it stays
+ * there (203 of them run 400 ticks or more), and its only refills are the Apothecary's (the tick
+ * above and 1001334 tick 2710).
+ * Recorded difference from the Wiki: Cadava bush (wild) says this bush is always empty, and Cadava
+ * berries says each of the four bushes regrows in 2 minutes (docs/quests/romeo-and-juliet/README.md).
  */
 const PICK_ANIMATION_NAME = "picking_low";
 const REGROW_TICKS = 200;
 const EMPTY_MESSAGE = "There are no berries on this bush at the moment.";
 const FULL_INVENTORY_MESSAGE = "Your inventory is too full to pick the berries from the bush.";
+const TAILORED_BUSH_ID = 33183;
+const TAILORED_VARBIT = 6530;
+const TAILORED_EMPTY_MESSAGE = "There are no berries on this bush. Maybe you should try another bush.";
+/** Berries picked from the player's tailored bush (0-2). */
+const TAILORED_PICKED = "berry-bushes:tailored-cadava-picked";
 
 let core;
 let TaskManager;
@@ -43,8 +60,6 @@ function bushesByName() {
     }],
     ["Cadava bush", {
       stages: [ObjectIdentifiers.CADAVA_BUSH, ObjectIdentifiers.CADAVA_BUSH_2, ObjectIdentifiers.CADAVA_BUSH_3],
-      // The map's fai_varrock_cadavabush_tailored at 3264,3366, showing the full bush.
-      fullMultilocs: [33183],
       item: ItemIdentifiers.CADAVA_BERRIES,
     }],
   ]);
@@ -61,7 +76,7 @@ function later(ticks, action) {
 
 function stageOf(bush, object) {
   const id = object?.getId?.();
-  return bush.fullMultilocs?.includes(id) ? 0 : bush.stages.indexOf(id);
+  return bush.stages.indexOf(id);
 }
 
 function bushFor(event) {
@@ -117,7 +132,56 @@ function finishPick(player, object, bush) {
   scheduleRegrow(key, state, bush);
 }
 
+function tailoredPicked(player) {
+  return Math.min(2, Math.max(0, Number(player.getAttribute(TAILORED_PICKED) ?? 0) || 0));
+}
+
+function setTailored(player, picked) {
+  player.setAttribute(TAILORED_PICKED, picked);
+  player.getPacketSender().sendVarbit(TAILORED_VARBIT, picked);
+}
+
+function restoreTailored({ player }) {
+  setTailored(player, tailoredPicked(player));
+}
+
+function fillTailored({ player }) {
+  setTailored(player, 0);
+}
+
+function pickTailored(player, object) {
+  const picked = tailoredPicked(player);
+  if (picked >= 2) {
+    player.sendMessage(TAILORED_EMPTY_MESSAGE);
+    return true;
+  }
+  if (player.getInventory().getFreeSlots() <= 0) {
+    player.sendMessage(FULL_INVENTORY_MESSAGE);
+    return true;
+  }
+  if (player.__tailoredPicking) return true;
+  player.__tailoredPicking = true;
+  pickAnimation ??= new core.Animation(core.CacheDefinitions.getSeqId(PICK_ANIMATION_NAME) ?? -1);
+  player.setPositionToFace(object.getLocation());
+  player.performAnimation(pickAnimation);
+  later(1, () => {
+    player.__tailoredPicking = false;
+    if (!player.isRegistered()) return;
+    const now = tailoredPicked(player);
+    if (now >= 2) return;
+    if (player.getInventory().getFreeSlots() <= 0) {
+      player.sendMessage(FULL_INVENTORY_MESSAGE);
+      return;
+    }
+    player.getInventory().adds(core.ItemIdentifiers.CADAVA_BERRIES, 1);
+    core.Sounds.sendSound(player, core.Sound.PICK);
+    setTailored(player, now + 1);
+  });
+  return true;
+}
+
 function pickFromBush(event) {
+  if (event.object?.getId?.() === TAILORED_BUSH_ID) return pickTailored(event.player, event.object);
   const found = bushFor(event);
   if (!found) return false;
   const { player, object } = event;
@@ -148,7 +212,10 @@ module.exports = {
     TaskManager = api.getTaskManager();
     api.onObjectInteraction("Redberry bush", { "Pick-from": pickFromBush });
     api.onObjectInteraction("Cadava bush", { "Pick-from": pickFromBush });
+    api.persistAttribute(TAILORED_PICKED, 0);
+    api.onPlayerLogin(restoreTailored);
+    api.onCustomEvent("berry-bushes:fill-tailored", fillTailored);
   },
 };
 
-module.exports._test = { pickFromBush, finishPick, bushStates, picking, REGROW_TICKS };
+module.exports._test = { pickFromBush, finishPick, bushStates, picking, REGROW_TICKS, TAILORED_PICKED, TAILORED_VARBIT };

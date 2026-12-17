@@ -109,7 +109,7 @@ export function buildGroundItemGeometry(
         return undefined;
     }
 
-    const sceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, filtered.length * 64);
+    const sceneBuf = new SceneBuffer(textureLoader, textureIdIndexMap, filtered.length * 64, false, true);
     let gearTexturesByOffset: Map<number, readonly number[]> | undefined;
     // Relative to where the map is drawn (an instance scene's base), matching u_mapPos.
     const mapBaseX = map.getRenderBaseTileX?.() ?? map.mapX * Scene.MAP_SQUARE_SIZE;
@@ -219,7 +219,7 @@ export function buildGroundItemGeometry(
 
     return {
         vertices: sceneBuf.vertexBuf.byteArray(),
-        indices: new Int32Array(sceneBuf.indices),
+        indices: sceneBuf.indices.slice(),
         drawRanges,
         drawRangesAlpha,
         drawRangesLod,

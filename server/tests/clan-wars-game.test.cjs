@@ -5430,7 +5430,7 @@ test('standard-bow loaded quiver resolver cannot bypass actual equipped-ammuniti
 for(const ammo of[null,'RUNE_ARROW'])test(`standard-bow missing or incompatible ${ammo} ammunition refuses without expenditure`,async()=>{
   const{a,b,game}=await bowGame();await bowEquip(a,'SHORTBOW',ammo);bowPlace(a,b,game);const messages=messagesOf(a);
   await bowRefused(a,b);assert.equal(bowFloor(game,bowItem('IRON_ARROW')).length,0);
-  assert.ok(messages.some(m=>/no ammo|can't use that ammo/i.test(m)),'canonical quiver compatibility refusal');
+  assert.ok(messages.some(m=>/suitable arrows|no ammo|can't use that ammo/i.test(m)),'canonical quiver compatibility refusal');
 });
 
 test('standard-bow ranged special button and injected prearmed swing both refuse without energy or arrows',async()=>{
@@ -5452,7 +5452,7 @@ test('standard-bow inherited Disabled option melee and magic controls retain neg
 test('standard-bow last arrow is paid once and next actual Attack reports empty quiver',async t=>{
   const{a,b,game}=await bowGame();await bowEquip(a,'SHORTBOW','IRON_ARROW',1);bowPlace(a,b,game);
   const shot=await bowFire(t,a,b);assert.equal(shot.after,0);bowImpacts(shot.delay+2);assert.equal(bowFloor(game,bowItem('IRON_ARROW')).length,1);
-  const messages=messagesOf(a);await bowRefused(a,b);assert.ok(messages.some(m=>m.includes('There is no ammo left in your quiver')));
+  const messages=messagesOf(a);await bowRefused(a,b);assert.ok(messages.some(m=>m.includes("suitable arrows to use the bow you're holding")));
   assert.equal(bowFloor(game,bowItem('IRON_ARROW')).length,1,'next failed attempt cannot create another floor arrow');
 });
 
@@ -5641,7 +5641,7 @@ function mInstall(){
   require('../plugins/items/ItemDefinitionLoader.plugin').register(api);
   tInstall();
   for(const name of['combat/ElementalSpells.plugin','items/ElementalStaves.plugin','items/ElementalTomes.plugin',
-    'items/RunePouch.plugin','items/SlayersStaff.plugin','items/StorageItems.plugin','items/SpellRuneSaving.plugin','items/ToxicStaffOfTheDead.plugin','items/Trident.plugin']){
+    'items/RunePouch.plugin','items/SlayersStaff.plugin','items/StorageItems.plugin','items/StorageItemsMembers.plugin','items/SpellRuneSaving.plugin','items/ToxicStaffOfTheDead.plugin','items/Trident.plugin']){
     require('../plugins/'+name).register(api);
   }
   // Capture and invoke only Iban's actual registered startup lifecycle; unrelated

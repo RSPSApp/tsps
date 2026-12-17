@@ -88,6 +88,10 @@ export function registerStringOps(handlers: HandlerMap): void {
         ctx.pushInt(ok ? 1 : 0);
     });
 
+    handlers.set(Opcodes.STRING_ISEMPTY, (ctx) => {
+        ctx.pushInt(String(ctx.stringStack[--ctx.stringStackSize] ?? "").length === 0 ? 1 : 0);
+    });
+
     handlers.set(Opcodes.COMPARE, (ctx) => {
         const str2 = ctx.stringStack[--ctx.stringStackSize] ?? "";
         const str1 = ctx.stringStack[--ctx.stringStackSize] ?? "";

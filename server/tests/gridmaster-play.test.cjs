@@ -11,6 +11,7 @@ Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { Item } = require("../dist/game/model/Item");
+const { Inventory } = require("../dist/game/model/container/impl/Inventory");
 const { Location } = require("../dist/game/model/Location");
 const { Graphic } = require("../dist/game/model/Graphic");
 const { Animation } = require("../dist/game/model/Animation");
@@ -40,13 +41,16 @@ const runTasks = () => tasks.splice(0).map((task) => (task.execute(), task.ticks
 
 function makeApi(config) {
   return {
-    core: { CacheDefinitions, Item, Location, PlayerRights, Graphic, ItemIdentifiers: {}, MeleeCombatMethod: class {}, Bank: { getTabForItem: () => 0 }, Skill: require("../dist/game/model/Skill").Skill, Animation, StatementDialogue, OptionDialogue, DialogueChainBuilder, Task, TaskManager: { submit: (task) => tasks.push(task) } },
+    core: { CacheDefinitions, Item, Inventory, World: require("../dist/game/World").World, Location, PlayerRights, Graphic, ItemIdentifiers: {}, MeleeCombatMethod: class {}, Bank: { getTabForItem: () => 0 }, Skill: require("../dist/game/model/Skill").Skill, Animation, StatementDialogue, OptionDialogue, DialogueChainBuilder, Task, TaskManager: { submit: (task) => tasks.push(task) } },
     getPluginConfig: (key, fallback) => (key in config ? config[key] : fallback),
     getSkillManager: () => require("../dist/game/content/skill/SkillManager").SkillManager,
     setWorldProfile: (profile) => { worldProfile = profile; },
     persistAttribute: (key) => hooks.persisted.push(key),
     onPlayerLogin: (handler) => hooks.login.push(handler),
     onCanGainExperience: (handler) => hooks.xp.push(handler),
+    registerRunEnergyDrainModifier() {},
+    onNpcBeforeDeath() {},
+    onNpcDeath() {},
     onInterfaceActionClick: (handler) => hooks.clicks.push(handler),
     onItemAction: (name, actions) => hooks.commands.set(`item:${name}`, actions),
     onServerStartup: () => {},
@@ -73,6 +77,7 @@ function makePlayer(profile = "gridmaster") {
     closeSubInterface: (uid) => (sent.closed.push(uid), sender),
     sendSoundEffect: (id, loops, delay) => (sent.sounds.push([id, delay]), sender),
     sendInterfaceRemoval: () => sender,
+    sendInterfaceDisplayState: (...args) => ((sent.hidden ??= []).push(args), sender),
     sendInterfaceFlagsRange: (...args) => (sent.flags ??= []).push(args) && sender,
     isSubInterfaceOpen: (group) => sent.subs.some((args) => args[1] === group) && !sent.shut?.includes(group),
     closeInterface: (group) => ((sent.shut ??= []).push(group), sender),
@@ -161,12 +166,12 @@ test("every start quest and starter item name resolves", () => {
   assert.equal(new Set(Common.DATA.startQuests).size, Common.DATA.startQuests.length);
 });
 
-test("a new character starts in Lumbridge with the kit, the quests and the client's feature flag", () => {
+test("a new character starts without the kit, with quests and the client's feature flag", () => {
   const player = makePlayer();
   hooks.emitted.length = 0;
   hooks.login[0]({ player, isNewAccount: true });
   assert.deepEqual([player.location.getX(), player.location.getY()], [3221, 3219]);
-  assert.ok(player.items.some(([id]) => id === CacheDefinitions.getObjId("dramen_staff")));
+  assert.equal(player.items.length, 0);
   const quests = hooks.emitted.find((entry) => entry.name === "league:complete-quests").payload;
   assert.equal(quests.items, false);
   assert.equal(varp(player, "feature_flags_cached") & 8, 8);
@@ -329,18 +334,31 @@ test("::grid opens the client's grid interface for a Grid Master character only"
 test("Complete Tutorial completes the centre tile, and the tutorial stops being drawn", () => {
   const player = makePlayer();
   Grid.sync(player);
-  assert.equal(varbit(player, "bingo_tutorial"), 0);
+  assert.equal(varbit(player, "bingo_tutorial"), 3, "legacy accounts already received their kit");
+  click(player, [], { buttonId: Grid.TUTORIAL_COMPONENT });
+  assert.equal(clientComplete(player, 24), false, "completion must come from the mounted grid");
+  hooks.commands.get("grid")({ player });
+  assert.ok(player.sent.flags.some(([uid, first, last, flags]) => uid === Grid.TUTORIAL_COMPONENT && first === -1 && last === -1 && flags === (1 << 23)), "real cache tutorial trigger is enabled");
   click(player, [], { buttonId: Grid.TUTORIAL_COMPONENT });
   assert.equal(clientComplete(player, 24), true);
   assert.equal(varbit(player, "bingo_tutorial"), 4);
 });
 
+const Rewards = require("../plugins/modes/gridmaster/Rewards.GridMaster");
 const claimTile = (player, id, choice = 0) => {
   finish(player, id);
   click(player, [0, grid.tiles[id].slot, choice]);
 };
 const tileRewarding = (pattern) => grid.tiles.find((tile) => grid.slots[tile.slot].some((reward) => pattern.test(reward.name))).id;
 const emittedFor = (player, name) => hooks.emitted.filter((entry) => entry.name === name && entry.payload.player === player);
+
+test("the diary and combat achievement rewards ask for every one", () => {
+  const player = makePlayer();
+  claimTile(player, tileRewarding(/All Achievement Diaries/));
+  claimTile(player, tileRewarding(/All Combat Achievements/));
+  assert.equal(emittedFor(player, "diary:complete-all").length, 1);
+  assert.equal(emittedFor(player, "combat-achievements:complete-all").length, 1);
+});
 
 test("every quest reward names a quest this server has", () => {
   const fs = require("fs");
@@ -349,6 +367,56 @@ test("every quest reward names a quest this server has", () => {
   const names = grid.slots.flat().filter((reward) => reward.quests.length).map((reward) => Common.DATA.questNames[reward.name] ?? reward.name);
   assert.equal(names.length, 7);
   for (const name of names) assert.ok(source.includes(`"${name}"`) || source.includes(`'${name}'`), name);
+});
+
+test("Event lamps: each claimed lamp pays once, the largest first", () => {
+  const player = makePlayer();
+  assert.equal(Rewards.nextAmount(player), null);
+  claimTile(player, tileRewarding(/100k XP Lamp/));
+  claimTile(player, tileRewarding(/25k XP Lamp/));
+  assert.equal(Rewards.nextAmount(player), 100000);
+  const lamp = {};
+  let xp = 0;
+  let held = lamp;
+  player.getInventory = () => ({ get: () => held, deleteAtSlot: () => { held = null; } });
+  player.getSkillManager = () => ({ getExperience: () => xp, addExperience: (_skill, amount) => { xp += amount; } });
+  hooks.emitted.length = 0;
+  assert.equal(Rewards.rub({ player, item: lamp, slot: 0 }), true);
+  const { onConfirm } = hooks.emitted.find((entry) => entry.name === "xpreward:open").payload;
+  assert.match(onConfirm({}, "Agility"), /100,000 Agility/);
+  assert.equal(onConfirm({}, "Agility"), null, "a second confirm pays nothing");
+  assert.equal(xp, 100000);
+  assert.equal(Rewards.nextAmount(player), 25000);
+});
+
+test("each mastery reward raises all three styles a tier, six in the grid, with the cache's graphic", () => {
+  const player = makePlayer();
+  const slots = grid.slots.map((rewards, slot) => ({ slot, rewards })).filter(({ rewards }) => rewards.some((reward) => reward.masteries.length));
+  assert.equal(slots.length, 6);
+  hooks.emitted.length = 0;
+  for (let id = 0; id < 49; id++) finish(player, id);
+  for (const { slot } of slots) click(player, [0, slot, 0]);
+  const tiers = emittedFor(player, "league:set-masteries").map((entry) => entry.payload.tier);
+  assert.deepEqual(tiers, [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual([...new Set(player.graphics)], [3457]);
+});
+
+test("the masteries' effects apply to a Grid Master character at the tier set", () => {
+  const Masteries = require("../plugins/modes/leaguemasteries/Common.LeagueCombatMasteries");
+  const attach = require("../plugins/modes/leaguemasteries/Unlock.LeagueCombatMasteries");
+  const api = makeApi({ "GridMaster:enabled": true });
+  api.registerCommand = () => {};
+  Masteries.init(api);
+  attach(api);
+  const player = Object.assign(makePlayer(), { isPlayer: () => true });
+  assert.equal(Masteries.has(player, "melee", 1), false);
+  api.emitCustomEvent("league:set-masteries", { player, tier: 2 });
+  assert.deepEqual(Masteries.masteries(player), { melee: 2, ranged: 2, magic: 2 });
+  assert.equal(Masteries.has(player, "magic", 2), true);
+  assert.equal(Masteries.has(player, "magic", 3), false);
+  assert.ok(Masteries.passiveEffect(player, 1));
+  assert.equal(varbit(player, "league_melee_progress") ?? player.sent.varbits.get(11580), 2);
+  assert.equal(Masteries.isEchoes(player), false, "no points or tree");
 });
 
 test("the grid's X (the client's IF_CLOSE) closes the open grid, and does nothing when it is not open", () => {
@@ -370,7 +438,7 @@ test("opening the grid enables its X (926:3, child 11), and a click on it closes
   const player = makePlayer();
   Grid.sync(player);
   hooks.commands.get('grid')({ player, parts: ['grid'] });
-  assert.deepEqual(player.sent.flags.at(-1), [(926 << 16) | 3, 11, 11, 1]);
+  assert.deepEqual(player.sent.flags.find(([uid]) => uid === ((926 << 16) | 3)), [(926 << 16) | 3, 11, 11, 1]);
   const event = { player, buttonId: (926 << 16) | 3, scriptTrigger: false, handled: false };
   Grid.gridTrigger(event);
   assert.equal(event.handled, true);
@@ -438,4 +506,183 @@ test("every quest reward claims its quest's prerequisites too, the renamed Deser
     if (reward.name === "Desert Treasure II") assert.ok(quests.includes("Desert Treasure I"), `${quests}`);
   }));
   assert.ok(claimed.length > 5, JSON.stringify(claimed));
+});
+
+test("welcome Exit queues the normal guarded logout and rejects stale or other-profile buttons", () => {
+  const { World } = require("../dist/game/World");
+  const player = makePlayer();
+  player.setAttribute(Grid.TUTORIAL_ATTRIBUTE, { stage: 0, kitDelivered: false });
+  Grid.welcome(player);
+  Grid.gridTrigger({ player, buttonId: (925 << 16) | 14 });
+  assert.equal(World.logoutRequests.has(player), true);
+  World.logoutRequests.delete(player);
+  player.getPacketSender().closeInterface(925);
+  Grid.gridTrigger({ player, buttonId: (925 << 16) | 14 });
+  assert.equal(World.logoutRequests.has(player), false);
+  const main = makePlayer("main");
+  Grid.gridTrigger({ player: main, buttonId: (925 << 16) | 14 });
+  assert.equal(World.logoutRequests.has(main), false);
+});
+
+test("the second welcome flashes the orb, including relog sync, without replacing tile flash", () => {
+  const player = makePlayer();
+  player.setAttribute(Grid.TUTORIAL_ATTRIBUTE, { stage: 1, kitDelivered: false });
+  for (const fn of hooks.events.get("appearance:confirmed")) fn({ player });
+  assert.equal(varbit(player, "bingo_icon_flash"), 1);
+  Grid.sync(player);
+  assert.equal(varbit(player, "bingo_icon_flash"), 1);
+  player.setAttribute(Grid.TUTORIAL_ATTRIBUTE, { stage: 3, kitDelivered: true });
+  Grid.sync(player);
+  assert.equal(varbit(player, "bingo_icon_flash"), 0);
+  finish(player, 24);
+  assert.equal(varbit(player, "bingo_icon_flash"), 1, "ordinary tile announcements retain their own cue");
+});
+
+test("an orb after the second welcome closes restores the welcome without giving items", () => {
+  const player = makePlayer();
+  player.setAttribute(Grid.TUTORIAL_ATTRIBUTE, { stage: 2, kitDelivered: false });
+  click(player, [], { buttonId: (160 << 16) | 1 });
+  assert.ok(player.getPacketSender().isSubInterfaceOpen(925));
+  assert.deepEqual(player.items, []);
+  assert.equal(Grid.tutorial(player).stage, 2);
+});
+
+// The real registered hooks, network dispatcher, Player/Inventory and PlayerSave own this flow.
+test("native tutorial producers defer the whole kit until the orb and preserve it once across saves", async (t) => {
+  const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const { ClientConnection } = require("../dist/net/NetworkBuilder");
+  const api = PM.createApi("GridMasterTutorialTest");
+  const config = api.getPluginConfig;
+  api.getPluginConfig = (key, fallback) => key === "GridMaster:enabled" ? true : config(key, fallback);
+  Common.init(api);
+  Grid(api);
+  require("../plugins/modes/gridmaster/Account.GridMaster")(api);
+  require("../plugins/npcs/MakeOverMage.plugin").register(api);
+  t.after(() => Common.init(makeApi({ "GridMaster:enabled": true })));
+  let next = 900;
+  function actor(profile = "gridmaster", save) {
+    const player = new Player(null);
+    player.setUsername(`gridtutorial${next}`).setIndex(next++);
+    player.setProfile(profile); player.setRegistered(true);
+    t.mock.method(player, "getSession", () => ({ sendClientPacket: () => true }));
+    if (save) save.applyToPlayer(player);
+    const connection = new ClientConnection({ send: () => true, isOpen: () => true, close() {}, onData() {}, onClose() {}, onError() {} });
+    connection.player = player;
+    const send = async (packet) => { await connection.dispatch([packet]); connection.processTurnPackets(); };
+    const button = (group, child) => send({ type: "widget_action", widgetId: (group << 16) | child, groupId: group, childId: child, slot: -1, buttonNum: 1 });
+    const trigger = (group, child) => send({ type: "local_trigger", widgetId: (group << 16) | child, childIndex: -1, itemId: -1, argsData: Buffer.alloc(0), opcodeParam: 0 });
+    const login = async (isNewAccount) => { PM.emitPlayerLogin({ player, username: player.getUsername(), isNewAccount }); await Promise.resolve(); };
+    const appearance = () => {
+      const look = player.getAppearance().getLook();
+      return send({ type: "appearance", gender: look[0], kits: [1, 7, 2, 3, 4, 5, 6].map(i => look[i]), colors: [8, 9, 10, 11, 12].map(i => look[i]) });
+    };
+    return { player, button, trigger, login, appearance };
+  }
+  const stage = p => p.getPacketSender().getVarbit(CacheDefinitions.getVarbitId("bingo_tutorial"));
+  const inventory = p => p.getInventory().getValidItems().map(i => [i.getId(), i.getAmount()]);
+  const p = actor();
+  await p.login(true);
+  assert.equal(stage(p.player), 0);
+  assert.equal(p.player.getPacketSender().isSubInterfaceOpen(925), true, "welcome precedes the ordinary initial designer");
+  assert.deepEqual(inventory(p.player), [], "no kit on login or microtask");
+  await p.trigger(926, 21); await p.trigger(160, 1);
+  assert.equal(Grid.state(p.player).progress[24], undefined, "forged tutorial completion cannot earn the centre");
+  assert.equal(stage(p.player), 0);
+  await p.button(925, 13);
+  assert.equal(stage(p.player), 1);
+  assert.equal(p.player.getInterfaceId(), 679);
+  p.player.getPacketSender().sendInterfaceRemoval();
+  assert.equal(stage(p.player), 1, "generic designer close is not confirmation");
+  await p.appearance();
+  assert.equal(stage(p.player), 1, "appearance packet after close cannot advance");
+  const resumed = actor("gridmaster", PlayerSave.fromPlayer(p.player));
+  await resumed.login(false);
+  assert.equal(resumed.player.getInterfaceId(), 679, "saved designer phase resumes");
+  await resumed.appearance();
+  assert.equal(stage(resumed.player), 2);
+  assert.equal(resumed.player.getPacketSender().getVarbit(18035), 1, "the second welcome flashes the cache orb");
+  assert.equal(resumed.player.getPacketSender().isSubInterfaceOpen(925), true);
+  assert.deepEqual(inventory(resumed.player), []);
+  await resumed.trigger(926, 21);
+  assert.equal(Grid.state(resumed.player).progress[24], undefined);
+  resumed.player.getPacketSender().sendInterfaceRemoval();
+  await resumed.trigger(160, 1);
+  assert.equal(stage(resumed.player), 2, "an orb after closing page two restores its welcome");
+  assert.equal(resumed.player.getPacketSender().isSubInterfaceOpen(925), true);
+  assert.deepEqual(inventory(resumed.player), [], "recovery never grants before the mounted retry");
+  // One slot short: the preview must leave both the existing contents and all kit items untouched.
+  for (let slot = 0; slot < 10; slot++) resumed.player.getInventory().setItem(slot, new Item(CacheDefinitions.getObjId("logs"), 1));
+  const full = inventory(resumed.player);
+  await resumed.trigger(160, 1);
+  assert.deepEqual(inventory(resumed.player), full);
+  assert.equal(stage(resumed.player), 2);
+  const retry = actor("gridmaster", PlayerSave.fromPlayer(resumed.player));
+  await retry.login(false);
+  assert.deepEqual(inventory(retry.player), full, "refused kit leaves no partial items in the save");
+  retry.player.getInventory().resetItems();
+  await retry.trigger(160, 1);
+  const kit = Common.DATA.starterKit.map(([name, amount]) => [CacheDefinitions.getObjId(name), amount]);
+  assert.deepEqual(inventory(retry.player), kit);
+  assert.equal(stage(retry.player), 3);
+  assert.equal(retry.player.getPacketSender().getVarbit(18035), 0, "successful grid opening clears the tutorial cue");
+  assert.equal(retry.player.getPacketSender().isSubInterfaceOpen(926), true);
+  assert.equal(retry.player.getPacketSender().getVarbit(18036), 1, "the tutorial writes preserve the initial-setup bit");
+  await retry.trigger(160, 1); await retry.button(925, 13); await retry.appearance();
+  assert.deepEqual(inventory(retry.player), kit, "stale welcome/designer and repeated orb cannot duplicate the kit");
+  const loaded = actor("gridmaster", PlayerSave.fromPlayer(retry.player));
+  await loaded.login(false);
+  await loaded.trigger(926, 21);
+  assert.equal(Grid.state(loaded.player).progress[24], undefined, "relogin completion needs a fresh mounted grid");
+  await loaded.trigger(160, 1); await loaded.trigger(926, 21); await loaded.trigger(926, 21);
+  assert.equal(Grid.state(loaded.player).progress[24], 1);
+  assert.equal(stage(loaded.player), 4);
+  assert.deepEqual(inventory(loaded.player), kit);
+  const complete = actor("gridmaster", PlayerSave.fromPlayer(loaded.player));
+  await complete.login(false); await complete.trigger(160, 1); await complete.trigger(926, 21);
+  assert.equal(stage(complete.player), 4); assert.deepEqual(inventory(complete.player), kit);
+  const legacy = actor(); await legacy.login(false); await legacy.trigger(160, 1);
+  assert.equal(stage(legacy.player), 3); assert.deepEqual(inventory(legacy.player), [], "legacy characters already received their original kit");
+  const overflow = actor(); await overflow.login(true);
+  await overflow.button(925, 13); await overflow.button(679, 74);
+  overflow.player.getInventory().add(new Item(CacheDefinitions.getObjId("bronze_arrow"), 2147483647));
+  const overflowBefore = inventory(overflow.player);
+  await overflow.trigger(160, 1);
+  assert.deepEqual(inventory(overflow.player), overflowBefore, "stack overflow also refuses the whole kit");
+  assert.equal(stage(overflow.player), 2);
+  const closed = actor(); await closed.login(true);
+  closed.player.getPacketSender().sendInterfaceRemoval();
+  await closed.button(925, 13);
+  assert.equal(stage(closed.player), 0, "a stale Get started without its mounted welcome is refused");
+  await closed.trigger(160, 1);
+  assert.deepEqual(inventory(closed.player), [], "an early orb only restores the welcome");
+  const { World } = require("../dist/game/World");
+  const exiting = actor(); await exiting.login(true);
+  const replies = [];
+  t.mock.method(exiting.player, "getSession", () => ({
+    getChannel: () => ({ readyState: 1 }), sendClientPacket: () => true,
+    refuseLogout: reason => replies.push(["refused", reason]), logout: () => replies.push(["logout"]),
+  }));
+  t.mock.method(exiting.player, "logoutRefusal", () => "You cannot log out during combat.");
+  await exiting.button(925, 14);
+  assert.ok(World.logoutRequests.has(exiting.player), "welcome Exit uses the ordinary queued request");
+  assert.deepEqual(replies, [], "the button does not force-disconnect or bypass the tick guard");
+  World.answerLogoutRequest(exiting.player); World.logoutRequests.delete(exiting.player);
+  assert.deepEqual(replies, [["refused", "You cannot log out during combat."]]);
+  assert.equal(World.getRemovePlayerQueue().includes(exiting.player), false);
+  assert.deepEqual(inventory(exiting.player), []); assert.equal(stage(exiting.player), 0);
+  t.mock.method(exiting.player, "logoutRefusal", () => null);
+  await exiting.button(925, 14);
+  World.answerLogoutRequest(exiting.player); World.logoutRequests.delete(exiting.player);
+  assert.deepEqual(replies.at(-1), ["logout"]);
+  assert.ok(World.getRemovePlayerQueue().includes(exiting.player));
+  World.getRemovePlayerQueue().splice(World.getRemovePlayerQueue().indexOf(exiting.player), 1);
+  const exitLoaded = actor("gridmaster", PlayerSave.fromPlayer(exiting.player)); await exitLoaded.login(false);
+  assert.equal(stage(exitLoaded.player), 0); assert.deepEqual(inventory(exitLoaded.player), []);
+  exitLoaded.player.getPacketSender().sendInterfaceRemoval();
+  await exitLoaded.button(925, 14);
+  assert.equal(World.logoutRequests.has(exitLoaded.player), false, "stale Exit without welcome cannot log out");
+  const main = actor("main"); await main.login(true); await main.trigger(160, 1); await main.trigger(926, 21);
+  assert.equal(main.player.getAttribute(Grid.TUTORIAL_ATTRIBUTE), undefined); assert.deepEqual(inventory(main.player), []);
 });

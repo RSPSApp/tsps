@@ -3,6 +3,7 @@ const path = require("node:path");
 const { HttpError, readJson, send } = require("./Http.WorldAdmin");
 const { originAllowed } = require("./Access.WorldAdmin");
 const { playerTools, toolRoutes, toolAction } = require("./PlayerTools.WorldAdmin");
+const { spriteRoutes } = require("./Sprites.WorldAdmin");
 
 const USERNAME = /^[a-z0-9][a-z0-9 _-]{0,19}$/i;
 const key = name => name.toLowerCase().replace(/_/g, " ");
@@ -50,6 +51,7 @@ function parseSave(json) {
 }
 
 async function playerRoutes(request, response, url, api, offlineCatalogue) {
+  if (spriteRoutes(request, response, url, api)) return true;
   if (toolRoutes(request, response, url, api)) return true;
   if (!["/api/players", "/api/players/save", "/api/players/action"].includes(url.pathname)) return false;
   const core = api?.core;
@@ -64,7 +66,7 @@ async function playerRoutes(request, response, url, api, offlineCatalogue) {
     if (!core || !persistence || core.Server.isShuttingDown?.()) throw new HttpError(409, "Start the server before managing players.");
     if (!USERNAME.test(name)) throw new HttpError(400, "Invalid player name.");
     const body = await readJson(request);
-    const { action, rights, enabled } = body;
+    const { action, rights, rankId, enabled } = body;
     const candidate = core.World.getPlayerByName(name);
     const target = candidate?.isPlayerBot?.() ? undefined : candidate;
     if (!target && !persistence.exists(name, profile)) throw new HttpError(404, "Player not found.");
@@ -73,7 +75,17 @@ async function playerRoutes(request, response, url, api, offlineCatalogue) {
       send(response, 200, result);
       return true;
     }
-    if (action === "rights") {
+    if (action === "rank") {
+      if (!Number.isSafeInteger(rankId) || !core.PlayerRanks.find(rankId)) throw new HttpError(400, "Invalid player rank.");
+      if (target) {
+        target.setRankId(rankId);
+        api.emitCustomEvent("account:refresh-chat-icons", { player: target });
+        persistence.save(target, "world-admin-rank");
+        await persistence.flush();
+      } else if (!await persistence.updateOffline(name, save => save.setRankId(rankId), "world-admin-rank", profile)) {
+        throw new HttpError(404, "Player save not found.");
+      }
+    } else if (action === "rights") {
       if (!Number.isInteger(rights) || rights < 0 || rights > 4) throw new HttpError(400, "Invalid player rights.");
       const rank = core.PlayerRights.fromId(rights);
       if (target) {
@@ -100,6 +112,11 @@ async function playerRoutes(request, response, url, api, offlineCatalogue) {
   const jsonBackend = persistence ? persistence.constructor.name === "JsonPlayerPersistence" : offlineCatalogue?.jsonPlayerSaves;
   const saves = new Map(savedPlayers(profile, jsonBackend)
     .map(([username, json]) => [key(username), parseSave(json)]));
+  const ranks = core?.PlayerRanks?.all() ?? offlineCatalogue?.ranks ?? [];
+  const savedRank = save => {
+    const id = save?.rankId ?? save?.rights?.id ?? 0;
+    return ranks.find(rank => rank.id === id) ?? ranks.find(rank => rank.id === 0);
+  };
   const row = (username, save) => {
     const player = live.get(username);
     const punishment = api?.getPlayerPunishment?.();
@@ -107,7 +124,8 @@ async function playerRoutes(request, response, url, api, offlineCatalogue) {
       username: player?.getUsername() ?? (typeof save?.username === "string" ? save.username : username),
       id: username,
       online: Boolean(player),
-      rights: player?.getRights().getId() ?? save?.rights?.id ?? 0,
+      rights: player?.getRights().getId() ?? savedRank(save)?.permissionLevel ?? save?.rights?.id ?? 0,
+      rankId: player?.getRankId?.() ?? savedRank(save)?.id ?? save?.rankId ?? save?.rights?.id ?? 0,
       banned: punishment?.banned(username) ?? false,
       muted: punishment?.muted(username) ?? false,
       ...(player ? { combat: player.getSkillManager().getCombatLevel(), total: player.getSkillManager().getTotalLevel() } : levels(save ?? {})),
@@ -115,7 +133,7 @@ async function playerRoutes(request, response, url, api, offlineCatalogue) {
   };
   if (url.pathname === "/api/players") {
     const ids = new Set([...saves.keys(), ...live.keys()]);
-    send(response, 200, { players: [...ids].map(username => row(username, saves.get(username))) });
+    send(response, 200, { players: [...ids].map(username => row(username, saves.get(username))), ranks });
   } else {
     if (!USERNAME.test(name)) throw new HttpError(400, "Invalid player name.");
     const username = key(name);

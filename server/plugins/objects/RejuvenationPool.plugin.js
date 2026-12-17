@@ -3,7 +3,6 @@ const { Animation } = require("../../src/main/typescript/elvarg/game/model/Anima
 const { Skill } = require("../../src/main/typescript/elvarg/game/model/Skill");
 const { World } = require("../../src/main/typescript/elvarg/game/World");
 
-const ATTR_BLEED_TASK_KEY = "combat:bleed:task-key";
 const POOL_USE_DELAY_TICKS = 2;
 const POOL_DRINK = 7305; // poh_pool_drink
 const nextPoolUseAt = new WeakMap();
@@ -80,12 +79,14 @@ function clearPoisonAndVenom(player) {
   player.setVenomed?.(false);
 }
 
-function clearBleed(player) {
-  const bleedTaskKey = player.getAttribute?.(ATTR_BLEED_TASK_KEY);
-  if (bleedTaskKey) {
-    TaskManager.cancelTasks(bleedTaskKey);
-    player.setAttribute?.(ATTR_BLEED_TASK_KEY, null);
-  }
+/**
+ * Wiki (Ornate rejuvenation pool): "the player will not be cured of bleed if they are standing adjacent to the
+ * pool. The player must move at least one tile before interacting with the pool." A drink counts as one after a
+ * step when the player stepped this world cycle or the one before (the walk that reached the pool).
+ */
+function steppedToPool(player) {
+  const last = player.getMovementQueue?.()?.getLastMoveCycle?.() ?? -2;
+  return last >= World.getProcessCycle() - 1;
 }
 
 function restoreFromPool(player, tier) {
@@ -97,11 +98,10 @@ function restoreFromPool(player, tier) {
   if (tier >= 4) {
     restoreHitpoints(player);
     clearPoisonAndVenom(player);
-    clearBleed(player);
+    if (steppedToPool(player)) pluginApi?.emitCustomEvent("combat:clear-bleed", { target: player });
   }
 }
 
-let TaskManager;
 let pluginApi;
 
 function drinkFromPool(event, tier = 4) {
@@ -133,7 +133,6 @@ module.exports = {
   name: "RejuvenationPool",
   description: "The player-owned house restoration, revitalisation, rejuvenation, fancy and ornate pools (and their frozen and fiery variants), which restore stats when drunk from.",
   register(api) {
-    TaskManager = api.getTaskManager();
     pluginApi = api;
     api.onObjectInteraction("Pool of Restoration", { Drink: restoration });
     api.onObjectInteraction("Pool of Revitalisation", { Drink: revitalisation });

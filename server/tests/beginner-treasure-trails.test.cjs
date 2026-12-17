@@ -449,3 +449,102 @@ test("Uri's refusal is read from his Wiki transcript",()=>{
   assert.deepEqual(asked,[[Runtime.data().uri,"speaking-with-another-player-s-uri-or-with-incorrect-attire",true]]);
   assert.deepEqual(f.said(),["A line from the transcript."]);
 });
+
+test("beginner clue steps are only given inside the areas a league player has unlocked", () => {
+  const f = fixture();
+  const LOCKED_AREA = 7, OPEN_AREA = 1;
+  // Stand-in regions: squares west of x 3200 are in a locked area, the rest in an unlocked one.
+  f.api.onCustomEvent("league:area-at", query => { query.area = query.x < 3200 ? LOCKED_AREA : OPEN_AREA; });
+  f.api.onCustomEvent("league:areas", query => { query.unlocked = [OPEN_AREA]; });
+  const steps = Runtime.data().steps;
+  assert.ok(steps.some(step => step.location.x < 3200) && steps.some(step => step.location.x >= 3200));
+  for (let i = 0; i < 300; i++) {
+    const item = new core.Item(23182, 1);
+    const state = Runtime.stateOf(item, f.player);
+    assert.ok(Runtime.data().byRow.get(state.row).location.x >= 3200, `step ${state.row} is in a locked area`);
+  }
+});
+
+test("a beginner step in an area that is later locked is rolled again, keeping its progress", () => {
+  const f = fixture();
+  const OPEN_AREA = 1, LOCKED_AREA = 7;
+  f.api.onCustomEvent("league:area-at", query => { query.area = query.x < 3200 ? LOCKED_AREA : OPEN_AREA; });
+  f.api.onCustomEvent("league:areas", query => { query.unlocked = [OPEN_AREA]; });
+  const west = Runtime.data().steps.find(step => step.location.x < 3200);
+  const item = new core.Item(23182, 1);
+  item.setMetaValue(Runtime.TRAIL_META, { ...Runtime.stateOf(item), row: west.row, length: 3, completed: 1, task: null, hotcold: Runtime.data().hotcold[0].row });
+  const before = item.getMetaValue(Runtime.TRAIL_META);
+  const after = Runtime.stateOf(item, f.player);
+  assert.equal(after.completed, 1);
+  assert.equal(after.length, 3);
+  assert.equal(after.token, before.token);
+  assert.ok(Runtime.data().byRow.get(after.row).location.x >= 3200);
+});
+
+test("Twisted League clues only give steps inside Kourend (the league's clue area rule, not its unlocks)", () => {
+  const f = fixture();
+  // Stand-ins: squares west of x 3000 are Kourend (the rule's area key); the rest are not.
+  f.api.onCustomEvent("league:profile", query => { query.league = 1; });
+  f.api.onCustomEvent("league:area-at", query => { query.key = query.x < 3000 ? "kourend" : "misthalin"; query.area = null; });
+  const steps = Runtime.data().steps;
+  assert.ok(steps.some(step => step.location.x < 3000) && steps.some(step => step.location.x >= 3000));
+  for (let i = 0; i < 300; i++) {
+    const item = new core.Item(23182, 1);
+    const state = Runtime.stateOf(item, f.player);
+    assert.ok(Runtime.data().byRow.get(state.row).location.x < 3000, `step ${state.row} is outside Kourend`);
+  }
+});
+
+// A league character with no open area: no beginner step is open, so the scroll box is refused and kept (rec 1107, tick 1712).
+function lockedEverywhere(f) {
+  f.api.onCustomEvent("league:profile", query => { query.league = 5; /* not Twisted: its clue rule (Kourend only) would ignore the unlocks */ });
+  f.api.onCustomEvent("league:area-at", query => { query.area = 7; query.key = "karamja"; });
+  f.api.onCustomEvent("league:areas", query => { query.unlocked = []; });
+}
+
+test("a league character with no open beginner step is refused the scroll box and keeps it", () => {
+  const f = fixture();
+  lockedEverywhere(f);
+  const check = { player: f.player, tier: "beginner", allowed: true };
+  f.api.emitCustomEvent("treasure-trails:box-check", check);
+  assert.equal(check.allowed, false);
+  assert.equal(Runtime.NO_OPEN_STEPS, "You need to unlock more regions to do any Beginner clue steps.");
+  const main = { player: f.player, tier: "beginner", allowed: true };
+  const unlocked = fixture();
+  unlocked.api.emitCustomEvent("treasure-trails:box-check", main);
+  assert.equal(main.allowed, true, "a main character is never refused");
+  const easy = { player: f.player, tier: "easy", allowed: true };
+  f.api.emitCustomEvent("treasure-trails:box-check", easy);
+  assert.equal(easy.allowed, true, "other tiers are not this rule");
+});
+
+test("beginner advance gives the next step inside an unlocked area and counts the finished one", () => {
+  const f = fixture();
+  f.api.onCustomEvent("league:profile", query => { query.league = 5; /* not Twisted: its clue rule (Kourend only) would ignore the unlocks */ });
+  f.api.onCustomEvent("league:area-at", query => { query.area = query.x < 3200 ? 7 : 1; query.key = query.area === 1 ? "misthalin" : "kandarin"; });
+  f.api.onCustomEvent("league:areas", query => { query.unlocked = [1]; });
+  const open = Runtime.data().steps.find(step => step.location.x >= 3200);
+  assert.ok(Runtime.data().steps.some(step => step.location.x < 3200), "locked steps exist to be wrongly rolled");
+  // One roll hits a locked step about half the time without the filter, so roll many (as the master nextItem test does).
+  for (let i = 0; i < 100; i++) {
+    const trail = f.place(open, 2);
+    assert.equal(Runtime.advance(f.player, trail), true);
+    const after = f.items[0].getMetaValue(Runtime.TRAIL_META);
+    if (i === 0) assert.equal(after.completed, 1);
+    assert.ok(Runtime.data().byRow.get(after.row).location.x >= 3200, `step ${after.row} is in a locked area (roll ${i})`);
+  }
+});
+
+test("beginner Hot/Cold targets are only in unlocked areas for a league character", () => {
+  const f = fixture();
+  f.api.onCustomEvent("league:profile", query => { query.league = 5; /* not Twisted: its clue rule (Kourend only) would ignore the unlocks */ });
+  f.api.onCustomEvent("league:area-at", query => { query.area = query.x < 3200 ? 7 : 1; query.key = query.area === 1 ? "misthalin" : "kandarin"; });
+  f.api.onCustomEvent("league:areas", query => { query.unlocked = [1]; });
+  const hot = Runtime.data().hotcold;
+  assert.ok(hot.some(target => target.location.x < 3200) && hot.some(target => target.location.x >= 3200));
+  for (let i = 0; i < 300; i++) {
+    const state = Runtime.stateOf(new core.Item(23182, 1), f.player);
+    const target = hot.find(entry => entry.row === state.hotcold);
+    if (target) assert.ok(target.location.x >= 3200, `hot/cold target ${state.hotcold} is in a locked area`);
+  }
+});

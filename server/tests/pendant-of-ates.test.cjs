@@ -7,7 +7,7 @@
 // options 451-457); only the teleport itself is stubbed.
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { before, test } = require("node:test");
+const { before, after, test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
@@ -37,7 +37,10 @@ before(async () => {
   I = core.ItemIdentifiers;
   core.ObjectDefinition.init();
   PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  PluginManager.emitServerStartup({});
 });
+
+after(() => PluginManager.emitServerShutdown({}));
 
 function actor(t) {
   const channel = {
@@ -114,10 +117,14 @@ function wornClick(player, item, clickType) {
 
 function activate(player, parentId) {
   const definition = core.ObjectDefinition.forPlayer(parentId, player);
-  const object = { getDefinition: () => definition };
-  return PluginManager.emitObjectInteraction({
-    player, object, definition, objectId: parentId, clickType: 1, location: { x: 0, y: 0, z: 0 }, handled: false,
+  const tile = Pendant.DESTINATIONS[ATES_STATUE_PARENT_IDS.indexOf(parentId)].tile;
+  const location = new core.Location(...tile);
+  const object = { getDefinition: () => definition, getId: () => parentId, getLocation: () => location };
+  const handled = PluginManager.emitObjectInteraction({
+    player, object, definition, objectId: parentId, clickType: 1, location, x: location.getX(), y: location.getY(), z: location.getZ(), handled: false,
   });
+  core.TaskManager.process(); core.TaskManager.process();
+  return handled;
 }
 
 test("the destinations follow the cache's Rub submenu and worn option order", () => {
@@ -197,6 +204,20 @@ test("Dismantle turns an inert pendant into 100 frozen tears", (t) => {
   assert.equal(tearCount(player), 103);
 });
 
+test("statue activation commits after the touch animation, with graphic and lock released", (t) => {
+  const { player } = actor(t), animations = [], graphics = [];
+  t.mock.method(player, "performAnimation", animation => animations.push(animation.getId()));
+  t.mock.method(player, "performGraphic", graphic => graphics.push(graphic.getId()));
+  const statue = Pendant.DESTINATIONS[DARKFROST];
+  Pendant._test.activateStatue({ player, definition: { id: statue.statue } });
+  assert.deepEqual(animations, [543]);
+  assert.equal(player.getAttribute("pendant-of-ates:statues") ?? 0, 0);
+  assert.equal(player.getPacketSender().getVarbit(statue.varbit), 0);
+  core.TaskManager.process(); core.TaskManager.process();
+  assert.equal(player.getPacketSender().getVarbit(statue.varbit), 1);
+  assert.deepEqual(graphics, [2754]);
+});
+
 test("a statue activates once, sends its varbit and is remembered across a relog", (t) => {
   const { player } = actor(t);
   const darkfrost = Pendant.DESTINATIONS[DARKFROST];
@@ -232,7 +253,7 @@ test("a statue that is not activated refuses, and costs nothing", (t) => {
   const { player, messages, teleports } = actor(t);
   const [item] = give(player, pendant(2));
   inventoryOption(player, item, "Rub", TWILIGHT + 1);
-  assert.equal(messages.at(-1), "You have not activated the statue at Twilight Temple yet.");
+  assert.equal(player.getDialogueManager().getCurrent().getText?.()?.replace(/\s+/g, " "), "You must activate the Statue of Ates at that location to teleport there.");
   assert.deepEqual(teleports, []);
   assert.equal(Pendant._test.charges(item), 2);
 });

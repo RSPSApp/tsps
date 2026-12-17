@@ -88,6 +88,7 @@ for (let ch = 32; ch < 127; ch++) {
 }
 let quads: number[][] = [];
 const renderer: any = {
+    blendsTexelSteps: true,
     createTextureFromCanvas: (_key: string, canvas: any) => ({ tex: {}, w: canvas.width, h: canvas.height }),
     deleteTexture() {},
     drawTextureQuads(_texture: unknown, data: Float32Array, count: number) {
@@ -100,12 +101,14 @@ const holds = (r: { x: number; y: number; w: number; h: number }, points: number
     }
     return true;
 };
-for (const size of [8, 16, 24, 32, 48, 64]) for (const outline of [false, true]) {
+// The same at every interface scale (Stretched Mode, a high-DPI screen), where the outline is wider too.
+for (const size of [8, 16, 24, 32, 48, 64]) for (const outline of [false, true]) for (const ui of [1, 1.5, 2, 3]) {
     const overlay: any = new GroundItemsOverlay({} as any);
     overlay.frame = {
         tiles: [], backgrounds: [], boxes: [], pies: [], signature: "label",
         texts: [{ text: "Abyssal whip (GE: 751K gp) gjpqy", x: 100, y: 200, color: 0xffffffff, outline }],
         font: resolveFontType(FontType.SMALL.withSize(size)),
+        scale: { x: ui, y: ui },
     };
     quads = [];
     const [drawn] = overlay.draw({ renderer, fontLoader: () => font });
@@ -113,8 +116,8 @@ for (const size of [8, 16, 24, 32, 48, 64]) for (const outline of [false, true])
     const bottom = Math.max(...quads.flatMap((q) => q.filter((_, i) => i % 2 === 1)));
     assert.ok(bottom > 200, `${size}pt: the descenders reach below the baseline`);
     for (const q of quads) {
-        assert.ok(holds(drawn, q), `${size}pt ${outline ? "outline" : "shadow"}: draw() holds every quad`);
-        assert.ok(holds(covered, q), `${size}pt ${outline ? "outline" : "shadow"}: coverage() holds every quad`);
+        assert.ok(holds(drawn, q), `${size}pt x${ui} ${outline ? "outline" : "shadow"}: draw() holds every quad`);
+        assert.ok(holds(covered, q), `${size}pt x${ui} ${outline ? "outline" : "shadow"}: coverage() holds every quad`);
     }
 }
 

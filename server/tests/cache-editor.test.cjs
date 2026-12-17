@@ -568,7 +568,7 @@ test("an upload that is not a cache model is refused, with the reason", () => {
   huge[huge.length - 1] = 0xfd;
   assert.throws(() => Assets.addAsset(root, { kind: "model", name: "x", data: huge.toString("base64") }), /cap is/);
   // Non-model uploads have no runtime consumer and must not appear to succeed.
-  assert.throws(() => Assets.addAsset(root, { kind: "sprite", name: "icon", data: "AAAA" }), /Only model, animation and graphic uploads/);
+  assert.throws(() => Assets.addAsset(root, { kind: "sprite", name: "icon", data: "AAAA" }), /valid PNG sprite/);
 });
 
 
@@ -836,4 +836,64 @@ test("optional tool endpoint combines plugins and returns an empty list without 
   providers.push(event => event.tools.push({ id: "alpha", label: "Alpha", url: "http://localhost:3890" }));
   providers.push(event => event.tools.push({ id: "beta", label: "Beta", url: "http://localhost:3891" }));
   assert.deepEqual(endpoint({}).tools.map(tool => tool.id), ["alpha", "beta"]);
+});
+
+test("PNG sprites round-trip, deduplicate, replace and map to bounded crown slots", () => {
+  const { PNG } = require("pngjs");
+  const root = scratchRoot(), png = new PNG({ width: 2, height: 1 });
+  png.data.set([255, 0, 0, 255, 0, 255, 0, 128]);
+  const bytes = PNG.sync.write(png);
+  const first = Assets.addAsset(root, { kind: "sprite", name: "Supporter crown", data: bytes.toString("base64") });
+  assert.equal(first.asset.id, 2000000);
+  assert.equal(first.asset.width, 2);
+  assert.ok(first.asset.file.endsWith(".png"));
+  assert.equal(Assets.addAsset(root, { kind: "sprite", data: bytes.toString("base64") }).reused, true);
+  const image = Assets.sprite(root, first.asset.id);
+  assert.equal(image.png, bytes.toString("base64"));
+  assert.deepEqual(Buffer.from(image.rgba, "base64"), png.data);
+  const ranks = [{ crown: { kind: "sprite", id: first.asset.id } }];
+  assert.equal(Assets.crownFrame(ranks, first.asset.id), 128);
+  assert.deepEqual(Assets.customModIcons(root, ranks), [{ frame: 128, width: 2, height: 1, rgba: png.data.toString("base64") }]);
+  png.data[0] = 50;
+  const replacement = Assets.addAsset(root, { kind: "sprite", replace: first.asset.id, data: PNG.sync.write(png).toString("base64") });
+  assert.equal(replacement.asset.id, first.asset.id);
+  assert.equal(replacement.asset.name, first.asset.name);
+  assert.notEqual(replacement.asset.hash, first.asset.hash);
+  assert.equal(Assets.assetsOf(root).length, 1);
+  assert.throws(() => Assets.customModIcons(root, [{ crown: { kind: "sprite", id: 2000001 } }]), /does not exist/);
+  const large = PNG.sync.write(new PNG({ width: 33, height: 1 }));
+  const big = Assets.addAsset(root, { kind: "sprite", data: large.toString("base64") });
+  assert.throws(() => Assets.customModIcons(root, [{ crown: { kind: "sprite", id: big.asset.id } }]), /32 by 32/);
+  const corrupt = Buffer.from(bytes); corrupt[corrupt.length - 1] ^= 1;
+  assert.throws(() => Assets.decodeSprite(corrupt), /could not be decoded/);
+  const oversized = Buffer.from(bytes); oversized.writeUInt32BE(513, 16);
+  assert.throws(() => Assets.decodeSprite(oversized), /512 pixels/);
+});
+
+test("PNG sprites reject repeated headers, bad chunk boundaries and oversized inflation", () => {
+  const { PNG } = require("pngjs");
+  const { deflateSync } = require("node:zlib");
+  const { crc32 } = require("pngjs/lib/crc");
+  const small = PNG.sync.write(new PNG({ width: 1, height: 1 }));
+  const large = PNG.sync.write(new PNG({ width: 513, height: 1 }));
+  const repeated = Buffer.concat([small.subarray(0, 33), large.subarray(8)]);
+  assert.throws(() => Assets.decodeSprite(repeated), /could not be decoded/);
+  const truncated = Buffer.from(small); truncated.writeUInt32BE(0xffffffff, 33);
+  assert.throws(() => Assets.decodeSprite(truncated), /could not be decoded/);
+  assert.throws(() => Assets.decodeSprite(Buffer.concat([small, Buffer.from([0])])), /could not be decoded/);
+  const badHeaderLength = Buffer.from(small); badHeaderLength.writeUInt32BE(14, 8);
+  assert.throws(() => Assets.decodeSprite(badHeaderLength), /could not be decoded/);
+  const chunk = (type, data) => {
+    const output = Buffer.alloc(data.length + 12);
+    output.writeUInt32BE(data.length); output.write(type, 4);
+    data.copy(output, 8); output.writeInt32BE(crc32(output.subarray(4, output.length - 4)), output.length - 4);
+    return output;
+  };
+  const header = Buffer.from(small.subarray(16, 29)); header[12] = 1; // Adam7 path formerly inflated without a cap.
+  const interlaced = Buffer.from(small); interlaced[28] = 1;
+  interlaced.writeInt32BE(crc32(interlaced.subarray(12, 29)), 29);
+  assert.equal(Assets.decodeSprite(interlaced).width, 1, "bounded decoding still accepts Adam7 PNGs");
+  const bomb = Buffer.concat([small.subarray(0, 8), chunk("IHDR", header),
+    chunk("IDAT", deflateSync(Buffer.alloc(1024 * 1024))), chunk("IEND", Buffer.alloc(0))]);
+  assert.throws(() => Assets.decodeSprite(bomb), /could not be decoded/);
 });

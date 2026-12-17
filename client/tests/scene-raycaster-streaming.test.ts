@@ -99,6 +99,44 @@ assert.equal(pickSol(0, -1), 1, "a size-1 NPC is clicked anywhere in its model's
 assert.equal(pickSol(-2.1, -1), 0, "outside the box plus 8 units");
 console.log("Scene raycaster large NPC bounds regression passed");
 
+// Snowy knight (5554) flies: its posed model sits above its origin. The client's pick box starts
+// all six extents at 0 (Model.calculateExtremeInternal), so the clickbox reaches the ground.
+{
+    const wing = [[3089.9, -1.5, 3494], [3090.1, -1.5, 3494], [3090, -1.0, 3494]] as const;
+    raycaster.npcPickTrianglesProvider = undefined;
+    raycaster.npcTrianglesProvider = () => [...wing];
+    assert.equal(pickSol(0, -1.2), 1, "a butterfly is clicked on its wings");
+    assert.equal(pickSol(0, -0.4), 1, "a butterfly is clicked below its model, down to its origin");
+    assert.equal(pickSol(0, -1.8), 0, "but not above its model");
+    assert.equal(pickSol(0.6, -0.4), 0, "nor beside its box");
+    // The posed model's own origin wins over the sampled ground (an origin 0.5 tiles up).
+    raycaster.npcPickTrianglesProvider = () => ({
+        points: new Float32Array(wing.flat()), count: 3, originY: -0.5,
+    });
+    assert.equal(pickSol(0, -0.6), 1, "clickable down to the posed origin");
+    assert.equal(pickSol(0, -0.3), 0, "not below the posed origin");
+    // A frame drawn to one side of the tile centre: the box reaches back to the origin column.
+    const side = [[3090.5, -1.5, 3494], [3090.7, -1.5, 3494], [3090.6, -1.0, 3494]] as const;
+    raycaster.npcPickTrianglesProvider = undefined;
+    raycaster.npcTrianglesProvider = () => [...side];
+    assert.equal(pickSol(0.6, -1.2), 1, "a sideways frame is clicked on its wings");
+    assert.equal(pickSol(0, -1.2), 1, "and beside them, back to its origin column");
+    assert.equal(pickSol(0, -0.4), 1, "and below, down to the ground at its origin");
+    assert.equal(pickSol(-0.4, -1.2), 0, "but not past its origin on the other side");
+    // The posed origin's X wins over the NPC's tile position too.
+    raycaster.npcPickTrianglesProvider = () => ({
+        points: new Float32Array(side.flat()), count: 3, originX: 3090.6, originY: 0, originZ: 3494,
+    });
+    assert.equal(pickSol(0, -1.2), 0, "a posed origin under the wings keeps the box there");
+    raycaster.npcPickTrianglesProvider = undefined;
+    // A large NPC still needs a face under the mouse; only its box reaches the ground.
+    raycaster.osrsClient.npcEcs.getSize = () => 3;
+    raycaster.npcTrianglesProvider = () => [...wing];
+    assert.equal(pickSol(0, -0.4), 0, "a large NPC below its faces is not hit");
+    raycaster.osrsClient.npcEcs.getSize = () => 1;
+    console.log("Scene raycaster flying NPC bounds regression passed");
+}
+
 // A house is a single 104-tile scene with an origin that need not align to 64 tiles.
 const { MapManager } = require("../game/MapManager");
 const { WebGLMapSquare } = require("../render/WebGLMapSquare");
@@ -139,14 +177,15 @@ for (const x of [0, 16, 55, 63, 64, 79, 90, 103]) {
 // Distinct outer-room heights catch clamping or wrapping local coordinates at 63.
 house.heightMapData[104 * 104 + 80 * 104 + 85] = 320;
 assert.equal(sampleBridgeHeightForWorldTile(maps, 6493, 6504, 1).height, -20);
-// Actors use the native bilinear floor; scenery keeps its rendered terrain surface.
+// This map carries no surface layers, so actors get the smooth blend (a plain tile's own
+// triangles are covered by actor-ground-surface); scenery keeps its rendered terrain surface.
 const slopeBase = 104 * 104 + 40 * 104 + 40;
 house.heightMapData[slopeBase] = 0;
 house.heightMapData[slopeBase + 1] = 0;
 house.heightMapData[slopeBase + 104] = 0;
 house.heightMapData[slopeBase + 105] = 16;
 assert.equal(sampleActorHeightForWorldTile(maps, 6448.5, 6464.5, 1).height, -0.25,
-    "follow height matches the actor shader's bilinear surface");
+    "follow height matches the actor shader's surface");
 assert.equal(houseRaycaster.sampleHeightAt(6448.5, 6464.5, 1, true), -0.25,
     "actor picking samples the actor shader surface too");
 assert.equal(sampleBridgeHeightForWorldTile(maps, 6448.5, 6464.5, 1).height, -0.5,
@@ -340,7 +379,7 @@ const { interpolateActorHeight } = require("../game/scene/BridgeHeightSampler");
 for (let i = 0; i <= 128; i++) {
     const x = i / 128;
     assert.equal(interpolateActorHeight(640, 616, 840, 856, x, 0.5), 740 - 4 * x,
-        `rope grounding follows the bilinear height at fine x=${i}`);
+        `rope grounding follows the blended height at fine x=${i}`);
 }
 assert.equal(interpolateActorHeight(1008, 1080, 1040, 880, 0.5, 0.5), 1002,
     "diagonal Falador rope does not acquire a 58-unit terrain-diagonal lift");

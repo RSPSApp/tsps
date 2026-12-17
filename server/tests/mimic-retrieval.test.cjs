@@ -131,6 +131,7 @@ for (const focus of ['entry', 'payment', 'coffer', 'rollback', 'short-debit', 's
   // Same registered callbacks as the plugins; adapter supplies sorted dispatch and no live World.
   require('../plugins/bosses/Mimic.plugin').register(api);
   require('../plugins/items/StorageItems.plugin').register(api);
+  require('../plugins/items/StorageItemsMembers.plugin').register(api);
   const iron = require('../plugins/modes/ironman/Common.Ironman');
   iron.init(api);
   require('../plugins/modes/ironman/Setup.Ironman')(api);

@@ -358,7 +358,7 @@ test("a golem wanders, and its rock stays where it died", async (t) => {
   core.World.isLocationActive = () => true;
   t.after(() => { core.World.isLocationActive = isLocationActive; });
   const walk = (npc) => {
-    // Under the wander roll of 0.26, for these npc.process() calls alone: no task runs in them.
+    // Under the wander roll of 1/8, for these npc.process() calls alone: no task runs in them.
     const real = Math.random;
     Math.random = () => 0.1;
     const from = npc.getLocation().clone();
@@ -427,8 +427,13 @@ test("the whole chain by real packets credits the elite task, and not before the
   await smeltTwo(f, furnace);
   assert.equal(progress(f).bars, 2, "two bars count");
   assert.equal(done(f), false, "not before the scimitar");
+  assert.deepEqual(f.messages.filter((message) => message.includes("Achievement Diary Stage Task")),
+    [1, 2, 3, 4].map((stage) => `<col=0040ff>Achievement Diary Stage Task - Current stage: ${stage}.</col>`),
+    "two golems and two bars print stages 1 to 4");
   await smithScimitar(f);
   assert.equal(done(f), true, "credited");
+  assert.equal(f.messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 4,
+    "smithing completes without stage 5");
   assert.deepEqual(progress(f).golems, [], "and the progress is spent");
 });
 

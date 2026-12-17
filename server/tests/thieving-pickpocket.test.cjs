@@ -35,6 +35,8 @@ const WIKI_CHART = {
     builder: [180, 240],
     // Student: the female student's chart (labelled "Katarina pickpocket chance").
     student: [100, 240],
+    // Wiki (Movario 15360514).
+    movario: [88, 240],
 };
 /** The Wiki has no chart for these: each uses the one its `estimatedFrom` names. */
 const ESTIMATED_CHART = {
@@ -43,6 +45,9 @@ const ESTIMATED_CHART = {
     // The Desert Phoenix page is in Category:Needs skilling success chart; level 25 like the warrior.
     desert_phoenix: 'warrior',
     pollnivnian_bearded_bandit: 'menaphite_thug', pollnivnian_bandit: 'menaphite_thug',
+    // The H.A.M. storeroom guard's page is in Category:Needs skilling success chart; its table holds the H.A.M.
+    // member's items, with keys added.
+    ham_storeroom_guard: 'ham',
 };
 
 const log = [];
@@ -132,7 +137,7 @@ function failThreeTrapdoorPicks(t, setup = () => {}) {
     const task = submitted[at];
     assert.ok(task, 'the pick runs as a task');
     const perTick = [];
-    for (let tick = 0; tick < 3 * 9; tick++) {
+    for (let tick = 0; tick < 3 * 7; tick++) {
         const sent = updates.length;
         task.execute();
         perTick.push(updates.length - sent);
@@ -143,6 +148,42 @@ function failThreeTrapdoorPicks(t, setup = () => {}) {
     assert.equal(perTick.filter((count) => count === 1).length, 3, 'one for each failure');
     return { gained: skills.getExperience(core.Skill.THIEVING) - before };
 }
+
+test('a H.A.M. trapdoor roll: the attempt line first, human_openchest each roll; a pick sends 2402, then 52 and the XP a tick later (rsprox 1723, 3199, 3275), every seven ticks (rsprox 1723)', (t) => {
+    const core = PluginManager.getCoreApi();
+    const { Player } = require('../dist/game/entity/impl/player/Player');
+    const player = new Player(null);
+    t.mock.method(player, 'getSession', () => ({ sendClientPacket: () => true, write: () => true }));
+    t.mock.method(player, 'isRegistered', () => true);
+    const sender = player.getPacketSender();
+    t.mock.method(sender, 'getVarbit', () => 0);
+    let clock = 0;
+    const log = [];
+    t.mock.method(sender, 'sendTypedMessage', (_type, text) => { log.push(`${clock} ${text}`); return sender; });
+    t.mock.method(sender, 'sendSound', (id) => { log.push(`${clock} sound ${id}`); return sender; });
+    t.mock.method(sender, 'sendVarbit', (id, value) => { log.push(`${clock} varbit ${id}=${value}`); return sender; });
+    t.mock.method(player, 'performAnimation', (animation) => { log.push(`${clock} anim ${animation.getId()}`); });
+    const skills = player.getSkillManager();
+    skills.setCurrentLevels(core.Skill.THIEVING, 16, false);
+    t.mock.method(skills, 'addExperiences', (_skill, xp) => { log.push(`${clock} xp ${xp}`); return skills; });
+    // The first roll fails, the second picks the lock.
+    const rolls = [0.999999, 0];
+    t.mock.method(Math, 'random', () => rolls.shift() ?? 0);
+    const at = submitted.length;
+    HamTrapdoor._test.pickLock(player);
+    for (clock = 1; clock <= 22; clock++) {
+        for (const task of submitted.slice(at)) if (task.isRunning()) task.execute();
+    }
+    const attempt = 'You attempt to pick the lock on the trap door.';
+    assert.deepEqual(log.filter((line) => !/ xp 0\.5$/.test(line)), [
+        `0 ${attempt}`, '0 sound 2402',
+        '1 anim 537', '1 sound 2402',
+        `7 ${attempt}`, '7 anim 536', '7 sound 2581', `7 ${HamTrapdoor._test.NUMB_MESSAGE}`,
+        '8 anim 537', '8 sound 2402',
+        `14 ${attempt}`, '14 anim 536', '14 You pick the lock on the trapdoor.', '14 varbit 235=1', '14 sound 2402',
+        '15 sound 52', '15 xp 3.8',
+    ]);
+});
 
 test('a failed H.A.M. trapdoor pick sends the Thieving stat once a failed tick, drain and XP together (rsprox 227/01723.txt tick 8605)', (t) => {
     const { gained } = failThreeTrapdoorPicks(t);
@@ -285,16 +326,18 @@ function attempt(t, { name = 'Man', npcId = 0, random = 0, who = player({ level:
 // base is the table's own: the player's level comes off once, in Pets.
 test("Rocky: each target's petBase is the Wiki's base, with no NPC level taken off it", () => {
     const special = { watchman: 134625, paladin: 127056, gnome: 108718, hero: 99175, vyre: 99175, elf_lletya: 99175, elf_prifddinas: 99175, tzhaar_hur: 176743 };
-    for (const t of DATA.targets) assert.equal(t.petBase, special[t.key] ?? 257211, t.key);
+    // Wiki (Rocky 15352783): Movario isn't on his list.
+    const none = new Set(['movario']);
+    for (const t of DATA.targets) assert.equal(t.petBase, none.has(t.key) ? undefined : special[t.key] ?? 257211, t.key);
 });
 
 test('the data file: every target is complete, its rates add up, and no NPC is claimed twice', () => {
     const { rateOf } = Pickpocket._test;
     const claimed = new Set();
     for (const t of DATA.targets) {
-        // Wiki (Student): the female student gives no xp; rsprox 3228 sends no Thieving stat.
-        assert.ok(t.level >= 1 && (t.xp > 0 || (t.key === 'student' && t.xp === 0)) && t.low <= t.high && t.high <= 256, t.key);
-        assert.ok(t.petBase > 0, `${t.key} pet rate`);
+        // Wiki (Student, Movario): the female student and Movario give no xp; rsprox 3228 and 1843 send no Thieving stat.
+        assert.ok(t.level >= 1 && (t.xp > 0 || (['student', 'movario'].includes(t.key) && t.xp === 0)) && t.low <= t.high && t.high <= 256, t.key);
+        assert.ok(t.petBase > 0 || t.key === 'movario', `${t.key} pet rate`);
         for (const farming of [1, 99]) {
             const rate = (e) => (e.farmingRate ? e.farmingRate.base + e.farmingRate.perLevel * Math.min(85, farming) : rateOf(e.rate));
             const sum = (t.table ?? []).reduce((total, e) => total + rate(e), 0);
@@ -577,6 +620,35 @@ test('the dodgy necklace prevents a stun and uses a charge; the tenth crumbles i
     assert.equal(log.at(-1), 'Your dodgy necklace protects you. It then crumbles to dust.');
 });
 
+test('the dodgy necklace breaks from the inventory only, after asking, and the next one starts with 10 charges (issue 8081)', () => {
+    const { breakDodgyNecklace } = Pickpocket._test;
+    const necklace = { getId: () => I.DODGY_NECKLACE };
+    const items = new Array(28).fill(null);
+    items[5] = necklace;
+    const chains = [];
+    const who = player({ attributes: { 'thieving.dodgy-necklace-charges': 3 } });
+    who.getInventory = () => ({ getItems: () => items, deleteAtSlot: (slot) => { items[slot] = null; } });
+    who.getDialogueManager = () => ({ startDialogues: (chain) => chains.push(chain) });
+    who.getPacketSender = () => ({ sendInterfaceRemoval() {} });
+    const entries = (chain) => [...chain.getDialogues().values()];
+    assert.equal(breakDodgyNecklace({ player: who, item: necklace, interfaceId: Equipment.INVENTORY_INTERFACE_ID }), false, 'worn: no Break');
+    assert.equal(chains.length, 0);
+    breakDodgyNecklace({ player: who, item: necklace, interfaceId: 149 });
+    const [question] = entries(chains[0]);
+    assert.equal(question.getTitle(), 'Status: 3 charges left.');
+    assert.deepEqual(question.getOptions(), ['Break the necklace.', 'Cancel.']);
+    question.execute(2);
+    assert.equal(items[5], necklace, 'Cancel keeps it');
+    question.execute(1);
+    assert.equal(items[5], null);
+    assert.equal(who.attrs.get('thieving.dodgy-necklace-charges'), 10);
+    assert.equal(entries(chains[1])[0].getText(), 'The necklace shatters. Your next dodgy necklace will start afresh from 10 charges.');
+    items[5] = necklace;
+    breakDodgyNecklace({ player: who, item: necklace, interfaceId: 149 });
+    assert.equal(entries(chains[2])[0].getText(), 'The necklace is fully charged. There would be no point in breaking it.');
+    assert.equal(items[5], necklace, 'a full necklace is kept');
+});
+
 test('gloves of silence wear out after 62 failed pickpockets', () => {
     const { wearOutGloves } = Pickpocket._test;
     const who = player({ worn: { [Equipment.HANDS_SLOT]: I.GLOVES_OF_SILENCE } });
@@ -777,6 +849,9 @@ test('loot lines: seeds are counted, H.A.M. items named, a clue announced; the w
     assert.equal(line('ham', I.BRONZE_ARROW, 7), 'You steal some bronze arrows.');
     assert.equal(line('ham', I.COWHIDE, 1), 'You steal a piece of cow hide.');
     assert.equal(line('ham', I.COINS, 1), 'You steal a coin pouch.');
+    // The H.A.M. storeroom guard's recorded coal line, the same item (YouTube, 2021, 10:21).
+    assert.equal(line('ham', I.COAL, 1), 'You steal some coal.');
+    assert.equal(line('ham_storeroom_guard', I.COAL, 1), 'You steal some coal.');
     assert.equal(line('man', I.COINS, 1) ?? null, null, "a man's coin pouch has no line");
     assert.equal(lootLine(farmer, { id: I.CLUE_SCROLL_EASY_, amount: 1, clue: true }), 'You steal a clue scroll.');
     assert.equal(line('digsite_workman', I.SPECIMEN_BRUSH, 1), 'You find a specimen brush.');

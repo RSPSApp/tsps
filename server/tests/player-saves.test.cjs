@@ -655,3 +655,22 @@ test("JSON delete forgets a write that fails while it waits", async () => {
   await jsonPersistence.flush();
   assert.ok(!fs.existsSync(file));
 });
+
+test("custom rank identity survives SQLite saves and deleted ranks lose access", async t => {
+  const { PlayerRanks } = require("../dist/game/model/rights/PlayerRanks");
+  const { PlayerRights } = require("../dist/game/model/rights/PlayerRights");
+  const original = PlayerRanks.all();
+  t.after(() => { PlayerRanks.ranks = original; });
+  PlayerRanks.ranks = PlayerRanks.validate([...original, { id: 42, name: "Custom moderator", permissionLevel: 1 }]);
+  const p = player("Ranked");
+  p.setRankId(42);
+  persistence.save(p, "rank-test");
+  await persistence.flush();
+  const saved = persistence.load("Ranked");
+  assert.equal(saved.getRankId(), 42);
+  assert.equal(saved.getRights(), PlayerRights.MODERATOR);
+  PlayerRanks.ranks = original;
+  const orphaned = persistence.load("Ranked");
+  assert.equal(orphaned.getRankId(), 0);
+  assert.equal(orphaned.getRights(), PlayerRights.NONE, "the saved rights object cannot restore removed rank privileges");
+});

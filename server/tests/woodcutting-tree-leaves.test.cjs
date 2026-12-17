@@ -28,8 +28,8 @@ after(() => {
 
 const line = (name) => `Some ${name} leaves fall to the ground and you place them into your Forestry kit.`;
 
-/** A members chopper whose log roll wins; `leaves` decides the leaves roll, every other roll misses. */
-function chopper(t, { leaves = true, kit = 'carried' } = {}) {
+/** A chopper (on a members world unless `members` is false) whose log roll wins; `leaves` decides the leaves roll, every other roll misses. */
+function chopper(t, { leaves = true, kit = 'carried', members = true, axe = core.ItemIdentifiers.DRAGON_AXE, attachment = false, offering = false, random = null } = {}) {
   const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const p = new Player(new PlayerSession(channel));
   p.setIndex(next++); p.setUsername('treeleaves' + next); p.setRegistered(true); p.setLocation(new core.Location(3222, 3218, 0)); p.needsPlacement = false;
@@ -37,14 +37,16 @@ function chopper(t, { leaves = true, kit = 'carried' } = {}) {
   t.after(() => { p.setRegistered(false); core.TaskManager.cancelTasks(p.getIndex()); });
   const skills = p.getSkillManager();
   skills.setMaxLevel(core.Skill.WOODCUTTING, 99); skills.setCurrentLevel(core.Skill.WOODCUTTING, 99);
-  p.getInventory().add(new core.Item(core.ItemIdentifiers.DRAGON_AXE), true);
+  p.getInventory().add(new core.Item(axe), true);
   const kitItem = new core.Item(kit === 'basket' ? core.ItemIdentifiers.FORESTRY_BASKET : core.ItemIdentifiers.FORESTRY_KIT);
   if (kit === 'basket') p.getInventory().add(kitItem, true);
   if (kit === 'carried') p.getInventory().add(kitItem, true);
   if (kit === 'worn') p.getEquipment().setItem(core.Equipment.CAPE_SLOT, kitItem);
-  t.mock.method(core.WorldDefinition, 'isMembersWorld', () => true);
+  if (attachment) p.getInventory().add(new core.Item(core.ItemIdentifiers.SECATEURS_ATTACHMENT, 1), true);
+  if (offering) p.getInventory().add(new core.Item(core.ItemIdentifiers.NATURE_OFFERINGS, 1), true);
+  t.mock.method(core.WorldDefinition, 'isMembersWorld', () => members);
   const wins = leaves ? /rollLog|rollTreeLeaves/ : /rollLog/;
-  t.mock.method(Math, 'random', () => wins.test(new Error().stack) ? 0 : 0.999);
+  t.mock.method(Math, 'random', random ?? (() => wins.test(new Error().stack) ? 0 : 0.999));
   t.mock.method(core.ItemOnGroundManager, 'registers', () => {});
   const spam = [];
   const sender = p.getPacketSender();
@@ -118,6 +120,17 @@ test('without a Forestry kit no leaves drop and no line is sent', async (t) => {
   assert.ok(!f.spam.some((m) => /leaves fall/.test(m)));
 });
 
+// Wiki (Forestry): the kit's contents "are only available to members (except for the reward currency"; leaves are
+// members items in the cache.
+test('on a free-to-play world a carried kit takes no leaves, and no line is sent', async (t) => {
+  const f = chopper(t, { members: false, axe: core.ItemIdentifiers.RUNE_AXE });
+  await chopOnce(t, f, core.ObjectIdentifiers.OAK_TREE_10);
+  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.OAK_LOGS), 1, 'the log still lands');
+  assert.equal(kitAmount(f, core.ItemIdentifiers.OAK_LEAVES), 0);
+  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.OAK_LEAVES), 0);
+  assert.ok(!f.spam.some((m) => /leaves fall/.test(m)));
+});
+
 test('a losing leaves roll gives the log alone', async (t) => {
   const f = chopper(t, { leaves: false });
   await chopOnce(t, f, core.ObjectIdentifiers.WILLOW_TREE_11);
@@ -132,3 +145,69 @@ test('regular trees have no leaves', async (t) => {
   assert.equal(kitAmount(f, core.ItemIdentifiers.LEAVES), 0);
   assert.ok(!f.spam.some((m) => /leaves fall/.test(m)));
 });
+
+test('a secateurs attachment adds a second leaf to the kit and is spent', async (t) => {
+  const f = chopper(t, { attachment: true });
+  await chopOnce(t, f, core.ObjectIdentifiers.WILLOW_TREE_11);
+  const ids = core.ItemIdentifiers;
+  assert.equal(kitAmount(f, ids.WILLOW_LEAVES), 2, 'the first leaf and the attachment leaf');
+  assert.equal(f.p.getInventory().getAmount(ids.SECATEURS_ATTACHMENT), 0);
+});
+
+test('the Woodcutting plugin registers the secateurs blade on an iron bar', async (t) => {
+  const f = chopper(t);
+  const ids = core.ItemIdentifiers;
+  f.p.getInventory().add(new core.Item(ids.SECATEURS_BLADE, 1), true);
+  f.p.getInventory().add(new core.Item(ids.IRON_BAR, 1), true);
+  f.p.getSkillManager().setCurrentLevel(core.Skill.SMITHING, 35);
+  PM.emitItemOnItem({
+    player: f.p,
+    usedItem: new core.Item(ids.SECATEURS_BLADE, 1), usedItemId: ids.SECATEURS_BLADE, usedItemSlot: 25,
+    usedWithItem: new core.Item(ids.IRON_BAR, 1), usedWithItemId: ids.IRON_BAR, usedWithItemSlot: 26,
+    handled: false,
+  });
+  for (let i = 0; i < 3; i++) core.TaskManager.process();
+  assert.equal(f.p.getInventory().getAmount(ids.SECATEURS_ATTACHMENT), 50);
+});
+
+test('the Woodcutting plugin registers ritual mulch on an avantoe', async (t) => {
+  const f = chopper(t);
+  const ids = core.ItemIdentifiers;
+  f.p.getInventory().add(new core.Item(ids.RITUAL_MULCH, 1), true);
+  f.p.getInventory().add(new core.Item(ids.AVANTOE, 1), true);
+  f.p.getSkillManager().setCurrentLevel(core.Skill.FARMING, 50);
+  PM.emitItemOnItem({
+    player: f.p,
+    usedItem: new core.Item(ids.RITUAL_MULCH, 1), usedItemId: ids.RITUAL_MULCH, usedItemSlot: 25,
+    usedWithItem: new core.Item(ids.AVANTOE, 1), usedWithItemId: ids.AVANTOE, usedWithItemSlot: 26,
+    handled: false,
+  });
+  for (let i = 0; i < 3; i++) core.TaskManager.process();
+  assert.equal(f.p.getInventory().getAmount(ids.NATURE_OFFERINGS), 40);
+});
+
+test('two free slots before the chop fit the base and the offering log', async (t) => {
+  const f = chopper(t, {
+    leaves: false,
+    offering: true,
+    random: () => (/rollLog|rollTreeLeaves|extraLog/.test(new Error().stack) ? 0 : 0.999),
+  });
+  for (let i = 0; i < 4; i++) f.p.getInventory().add(new core.Item(core.ItemIdentifiers.NATURE_OFFERINGS, 1), true);
+  while (f.p.getInventory().getFreeSlots() > 2) f.p.getInventory().add(new core.Item(core.ItemIdentifiers.BRONZE_BAR, 1), true);
+  assert.equal(f.p.getInventory().getFreeSlots(), 2, 'SETUP: two free slots');
+  await chopOnce(t, f, core.ObjectIdentifiers.WILLOW_TREE_11);
+  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.WILLOW_LOGS), 2);
+});
+
+test('a nature offering gives a second log and is spent', async (t) => {
+  const f = chopper(t, {
+    leaves: false,
+    offering: true,
+    random: () => (/rollLog|extraLog/.test(new Error().stack) ? 0 : 0.999),
+  });
+  await chopOnce(t, f, core.ObjectIdentifiers.WILLOW_TREE_11);
+  const ids = core.ItemIdentifiers;
+  assert.equal(f.p.getInventory().getAmount(ids.WILLOW_LOGS), 2, 'the base log and the offering log');
+  assert.equal(f.p.getInventory().getAmount(ids.NATURE_OFFERINGS), 0);
+});
+

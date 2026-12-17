@@ -116,10 +116,15 @@ function createCave(pluginApi) {
       return true;
     }
 
+    /** `slayer:task-only` (Tasks.Slayer.js): what canAttack refuses for want of a task, asked without a word to the player. */
+    refusesOffTask(player, npc) {
+      return !onTask(player, npc);
+    }
+
     canAttack(attacker, target) {
       if (!attacker?.isPlayer?.() || !target?.isNpc?.()) return null;
       const player = attacker.getAsPlayer?.() ?? attacker;
-      if (onTask(player, target)) return null;
+      if (!this.refusesOffTask(player, target)) return null;
       // Only the player's own pending attack is refused aloud: canAttack is also a permission probe
       // (minions, target scans, the dwarf cannon, the agent MCP) and a probe must stay silent, and
       // a kalphite attacking a player Buggie stopped must not repeat his line on every hit.

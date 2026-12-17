@@ -82,6 +82,24 @@ function checkDurability(event) {
   event.handled = true;
 }
 
+/** The used amulet's durability: an amulet with no saved count has all of it (the full amulet's first use). */
+function damnedAmuletRemaining(item) {
+  return Math.max(0, Math.min(MAX_DURABILITY, Math.floor(Number(item?.getMetaValue?.(META_KEY)?.remaining) || MAX_DURABILITY)));
+}
+
+/**
+ * Check on the used Amulet of the Damned, in the inventory and worn (Wiki infobox: options "Wear, Check, Destroy",
+ * worn option "Check"). It "will degrade at the same rate as any other barrows armour, but once it fully degrades,
+ * it will turn to dust", so it has one stage: the percentage is of its whole durability. Ours: the wording, after
+ * the Barrows pieces' "<name>: N% remaining ..." line; no recording Checks the amulet.
+ */
+function checkDamnedAmulet({ player, item }) {
+  if (item?.getId?.() !== Barrows.AMULET_OF_THE_DAMNED) return false;
+  const percent = Math.ceil(damnedAmuletRemaining(item) * 100 / MAX_DURABILITY);
+  player.sendMessage(`Amulet of the Damned: ${percent}% remaining until it crumbles to dust.`);
+  return true;
+}
+
 /**
  * "<Brother>'s <part> has degraded slightly." in red, each time the item moves to its next stage, the first use's
  * pristine -> 100 included (rsprox_transcripts/227/00086.txt:294617-294622, 227/00551.txt:48949-48952): helmet (Ahrim's
@@ -152,7 +170,7 @@ function degradeEquipment(player) {
 
   const amulet = player.getEquipment().get(Equipment.AMULET_SLOT);
   if (amulet?.getId?.() === Barrows.AMULET_OF_THE_DAMNED_FULL || amulet?.getId?.() === Barrows.AMULET_OF_THE_DAMNED) {
-    const remaining = Math.max(0, Math.min(MAX_DURABILITY, Math.floor(Number(amulet.getMetaValue?.(META_KEY)?.remaining) || MAX_DURABILITY))) - 1;
+    const remaining = damnedAmuletRemaining(amulet) - 1;
     if (remaining <= 0) {
       player.getEquipment().set(Equipment.AMULET_SLOT, new Item(-1));
       player.sendMessage("Your amulet of the damned crumbles to dust.");
@@ -309,17 +327,18 @@ function toragDefence(entity, effectiveDefence) {
   if (!entity?.isPlayer?.() || !Barrows.hasDamnedSet(entity.getAsPlayer(), "torags")) return effectiveDefence;
   const skills = entity.getAsPlayer().getSkillManager();
   const missingHitpoints = Math.max(0, skills.getMaxLevel(Skill.HITPOINTS) - skills.getCurrentLevel(Skill.HITPOINTS));
-  return Math.floor(effectiveDefence * (100 + missingHitpoints) / 100);
+  return Math.floor(effectiveDefence * (100 + missingHitpoints * Barrows.damnedMultiplier(entity.getAsPlayer())) / 100);
 }
 
 function chance(probability = 0.25) {
   return Math.random() < probability;
 }
 
+/** Scales each splat's roll from before the hitpoints cap, so a rule cutting from that roll (the Slagilith) still has it. */
 function applyAhrimDamage(hit, target) {
   let remaining = target.getHitpoints();
   for (const damage of hit.getHits()) {
-    damage.setDamage(Math.min(remaining, Math.floor(damage.getDamage() * 1.3)));
+    damage.multiplyDamage(1.3, remaining);
     remaining -= damage.getDamage();
   }
   hit.updateTotalDamage();
@@ -338,7 +357,7 @@ const defilerHits = new WeakSet();
  */
 function defilerRoll(event) {
   defilerHits.delete(event.attacker);
-  if (event.combatType !== CombatType.MELEE || !pluginApi.getCombatFactory().fullVeracs(event.attacker) || !chance()) return;
+  if (event.combatType !== CombatType.MELEE || !pluginApi.getCombatFactory().fullVeracs(event.attacker) || !chance(0.25 * Barrows.damnedMultiplier(event.attacker))) return;
   event.forceAccurate = true;
   event.bypassProtectionPrayer = true;
   defilerHits.add(event.attacker);
@@ -466,7 +485,7 @@ module.exports = {
   description: "Barrows armour and weapons: durability that degrades over time, repairs, and the Dharok, Guthan, Verac, Torag and Karil set-effect combat modifiers.",
   members: true,
   _test: { addSetTexts, durability, setDurability, stageFor, degradeEquipment, repairAll, refresh, placeholderIdentity, dropWarning, breakOnDrop, swingStarted, pieceName, DROP_WARNING_TEXT,
-    blacksmithCost, blacksmithCondition, blacksmithLine, blacksmithMenu, blacksmithChoice, civitasRepair },
+    blacksmithCost, blacksmithCondition, blacksmithLine, blacksmithMenu, blacksmithChoice, civitasRepair, checkDamnedAmulet },
   register(api) {
     pluginApi = api;
     BonusManager = api.getBonusManager();
@@ -476,7 +495,7 @@ module.exports = {
 
     api.registerBonusProvider({
       apply({ player, bonuses }) {
-        if (Barrows.hasDamnedSet(player, "veracs")) bonuses[13] += 7;
+        if (Barrows.hasDamnedSet(player, "veracs")) bonuses[13] += 7 * Barrows.damnedMultiplier(player);
       },
     });
     api.registerMeleeDefenseModifier(toragDefence);
@@ -492,11 +511,13 @@ module.exports = {
     api.onCombatHitRoll(defilerRoll);
     api.onCombatHitDamage(defilerDamage);
     api.onPlayerDealtDamage(({ player, target, hit }) => {
-      if (!hit.getHandleAfterHitEffects() || !hit.isAccurate()) return;
-      if (hit.getCombatType() === CombatType.MAGIC && Barrows.hasDamnedSet(player, "ahrims") && chance()) {
+      // A burst or barrage's caught victims (isPrimaryTarget false) carry no set effect: only the hit on the
+      // target the spell was cast on.
+      if (!hit.getHandleAfterHitEffects() || !hit.isPrimaryTarget() || !hit.isAccurate()) return;
+      if (hit.getCombatType() === CombatType.MAGIC && Barrows.hasDamnedSet(player, "ahrims") && chance(0.25 * Barrows.damnedMultiplier(player))) {
         applyAhrimDamage(hit, target);
       }
-      if (hit.getCombatType() === CombatType.RANGED && Barrows.hasDamnedSet(player, "karils") && chance()) {
+      if (hit.getCombatType() === CombatType.RANGED && Barrows.hasDamnedSet(player, "karils") && chance(0.25 * Barrows.damnedMultiplier(player))) {
         const secondHit = new PendingHit(player, target, hit.getCombatMethod(), {
           delay: hit.getDelay() + 1,
           damage: Math.floor(hit.getTotalDamage() / 2),
@@ -508,12 +529,14 @@ module.exports = {
       }
     });
     api.onCombatHitResolved(({ attacker, target, hit }) => {
-      if (!hit.getHandleAfterHitEffects() || !hit.isAccurate()) return;
+      // A burst or barrage's caught victims (isPrimaryTarget false) carry no set effect: only the hit on the
+      // target the spell was cast on.
+      if (!hit.getHandleAfterHitEffects() || !hit.isPrimaryTarget() || !hit.isAccurate()) return;
       const damage = hit.getTotalDamage();
-      if (target.isPlayer?.() && damage > 0 && Barrows.hasDamnedSet(target.getAsPlayer(), "dharoks") && chance()) {
-        attacker.getCombat().getHitQueue().addPendingDamage([new HitDamage(Math.floor(damage * 0.15), HitMask.RED).setSource(target)]);
+      if (target.isPlayer?.() && damage > 0 && Barrows.hasDamnedSet(target.getAsPlayer(), "dharoks") && chance(0.25 * Barrows.damnedMultiplier(target.getAsPlayer()))) {
+        attacker.getCombat().getHitQueue().addPendingDamage([new HitDamage(Math.floor(damage * 0.15), HitMask.RED).markReflected().setSource(target)]);
       }
-      if (!chance(attacker.isNpc() && CombatFactory.fullAhrims(attacker) ? 0.2 : 0.25)) return;
+      if (!chance((attacker.isNpc() && CombatFactory.fullAhrims(attacker) ? 0.2 : 0.25) * Barrows.damnedMultiplier(attacker))) return;
       const player = attacker.isPlayer() ? attacker.getAsPlayer() : null;
       if (CombatFactory.fullGuthans(attacker) && damage > 0) {
         target.performGraphic(new Graphic(398));
@@ -562,6 +585,7 @@ module.exports = {
     api.onCustomEvent("item:dropping", breakOnDrop);
     api.onCustomEvent("combat:attack-started", swingStarted);
     api.onItemAction(checkDurability);
+    api.onItemAction("Amulet of the Damned", { Check: checkDamnedAmulet });
     api.onNpcInteraction("Bob", { Repair: repairEquipment });
     api.onNpcInteraction("Aneirin", { Repair: repairEquipment });
     api.onNpcInteraction("Dunstan", { "Talk-to": repairEquipment });

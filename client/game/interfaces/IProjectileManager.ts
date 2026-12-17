@@ -1,4 +1,5 @@
 import type { ProjectileLaunch } from "../../common/projectiles/ProjectileLaunch";
+import type { Projectile } from "../../render/projectiles/Projectile";
 
 export interface IProjectileManager {
     launch(launch: ProjectileLaunch): number;
@@ -6,4 +7,5 @@ export interface IProjectileManager {
     clear(): void;
     getCount(): number;
     update(deltaTimeMs?: number): void;
+    activeProjectiles?(): Iterable<readonly [number, Projectile]>;
 }

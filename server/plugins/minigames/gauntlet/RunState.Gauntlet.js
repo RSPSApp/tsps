@@ -348,6 +348,8 @@ GauntletRun.prototype.completionMessages = function completionMessages(now, { ec
   const prep = Math.max(0, (this.bossCycle || now) - this.startCycle);
   const kill = Math.max(0, now - (this.bossCycle || now));
   if (!echo) recordStat(player, "completions", this.mode);
+  // A finished run and its time (a league's "Corrupted Gauntlet in 4:30"; Echo runs count too: Wiki, rsprox 1158).
+  Shared.api()?.emitCustomEvent?.("gauntlet:timed", { player, corrupted: this.corrupted, echo, ticks: total });
   const best = recordBest(player, this.mode, total);
   if (!echo) Scoreboard.recordGlobal(this.mode, "completion", total);
   const stats = statsOf(player);

@@ -50,7 +50,8 @@ function player({ at = new Location(3123, 3629, 0), teleblocked = false } = {}) 
   let location = at;
   let dialogue = null;
   const levels = new Map();
-  const sender = {
+  // Packets the test doesn't record (the Wilderness overlay, now sent to bots too) are accepted silently.
+  const sender = new Proxy({
     sendVarbit: (id, value) => (varbits.set(id, value), log(`varbit ${id}=${value}`), sender),
     sendConfig: (id, value) => (log(`varp ${id}=${value}`), sender),
     sendSoundEffect: (id, loops, delay) => (log(`sound ${id} x${loops} delay ${delay}`), sender),
@@ -58,7 +59,7 @@ function player({ at = new Location(3123, 3629, 0), teleblocked = false } = {}) 
     sendRunEnergy: () => sender,
     sendSubInterface: (uid, id) => (log(`overlay ${id}`), sender),
     closeSubInterface: () => (log("overlay closed"), sender),
-  };
+  }, { get: (target, key) => target[key] ?? (() => sender) });
   const p = {
     ticks, varbits,
     getPacketSender: () => sender,
@@ -240,12 +241,15 @@ function enclaveWorld(t) {
   let index = 0;
   function actor(at, teleblocked = false) {
     const p = player({ at, teleblocked });
-    let area = null, multi = 0;
+    let area = null, multi = 0, wildernessLevel = 0;
     const id = ++index;
     Object.assign(p, {
       isPlayerBot: () => true, isNpc: () => false, getAsPlayer: () => p, getIndex: () => id,
       getArea: () => area, setArea: (value) => { area = value; }, getPrivateArea: () => null,
       getMultiIcon: () => multi, setMultiIcon: (value) => { multi = value; },
+      getWildernessLevel: () => wildernessLevel, setWildernessLevel: (value) => { wildernessLevel = value; },
+      getSkillManager: () => ({ getMaxLevel: () => 99, getCurrentLevel: () => 99, getCombatLevel: () => 126, setCurrentLevels() {} }),
+      getRights: () => null, getUsername: () => `ferox${id}`, getUpdateFlag: () => ({ flag() {} }),
     });
     AreaManager.process(p);
     return p;

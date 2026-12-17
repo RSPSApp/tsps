@@ -3,7 +3,7 @@
 * See docs/p2p-kourend-parity.md for coverage and remaining unrecorded branches.
 */
 module.exports = function registerGardenOfDeathQuest(api) {
-  const { Animation, Area, Boundary, CountdownTask, TaskManager, DialogueChainBuilder, ActionDialogue, StatementDialogue, ItemStatementDialogue, GameObject, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, ObjectManager, Skill, Equipment } = api.core;
+  const { Animation, Area, Boundary, CountdownTask, TaskManager, DialogueChainBuilder, ActionDialogue, StatementDialogue, ItemStatementDialogue, ForceMovement, ForceMovementTask, GameObject, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, ObjectManager, Skill, Equipment } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, openBook } = require("../QuestRuntime");
   const reading = require("../data/garden-of-death.json");
   const PAGE = "The Garden of Death", TRANSCRIPT_NPC_ID = NpcIdentifiers.KASONDE;
@@ -48,7 +48,8 @@ module.exports = function registerGardenOfDeathQuest(api) {
     ["Xita", "Arrive/Here"], ["Chua", "Create/Build/Make"], ["Uitt", "South"], ["Takam", "East"], ["Ami", "No/Failure/Wrong/Incorrect"], ["Rani", "Dark/Moon"], ["Antil", "Home"], ["Tepat", "Fire/Destroy/Break"], ["Ehke", "Air/Wind"], ["Ayak", "Animal/Creature"], ["Ralo", "Light/Sun"],
   ];
   const INITIAL_WORDS = ["below", "under", "garden", "structure", "building", "method", "process", "need", "require"];
-  const REQUIRED = [["Ikam", "Ates", "Miki", "Toka", "Makt"], ["Silam", "Achi", "Olkat", "Kualt", "Xali"], ["Chua", "Kemo", "Ami", "Lini", "Xita", "Takam", "Uitt"], ["Amok", "Siua", "Ralo", "Rani", "Tal", "Miki", "Yoka", "Antil", "Ehke", "Tepat"]];
+  // Five full runs (1692, 101563, 105417, 105966, 106172) solve tablet 3 without Xita and tablet 4 without Ralo/Ehke.
+  const REQUIRED = [["Ikam", "Ates", "Miki", "Toka", "Makt"], ["Silam", "Achi", "Olkat", "Kualt", "Xali"], ["Chua", "Kemo", "Ami", "Lini", "Takam", "Uitt"], ["Amok", "Siua", "Rani", "Tal", "Miki", "Yoka", "Antil", "Tepat"]];
   const CONTEXT_WORDS = [
     ["Little", "time", "Soul", "vessel", "success", "Send", "vessel", "north", "Life", "garden", "below", "water", "island"],
     ["Many", "body", "needed", "Body", "need", "life", "Feed", "body", "soul", "vessel", "Need", "knowledge", "garden", "transfer", "method", "West", "below", "poison", "water", "land"],
@@ -281,10 +282,15 @@ module.exports = function registerGardenOfDeathQuest(api) {
         player.sendMessage("You have no reason to go down there.");
         return;
       }
+      if (pending.has(player)) {
+        return;
+      }
+      // Capture 106172 sends both later-ruin stages (e.g. 18 and 20) on the climb animation tick, before the teleport.
       if (dungeon > 0 && stage < ENTERED_STAGES[dungeon]) {
         advance(player, ENTERED_STAGES[dungeon] - 2);
       }
-      travel(player, DUNGEONS[dungeon].inside, 827, () => advance(player, ENTERED_STAGES[dungeon]));
+      advance(player, ENTERED_STAGES[dungeon]);
+      travel(player, DUNGEONS[dungeon].inside, 827);
       return;
     }
     if (VINES.has(objectId) && location?.x === 1375 && location?.y === 10024) {
@@ -307,9 +313,7 @@ module.exports = function registerGardenOfDeathQuest(api) {
         cutVines(player);
         return;
       }
-      player.sendMessage("You squeeze through the vines.");
-      const to = player.getLocation().getY() > 10024 ? [1375, 10023] : [1375, 10025];
-      travel(player, to, 839);
+      squeezeVines(player);
       return;
     }
     const table = TABLES.indexOf(objectId);
@@ -372,6 +376,22 @@ module.exports = function registerGardenOfDeathQuest(api) {
       advance(player, 24);
       statement(player, "You cut through the vines.");
     });
+  }
+
+  // Capture 106172: the vines are a wall between y10024 and y10025. Squeezing crosses one tile at once
+  // with exact-move 0..76 cycles, seq 1237 and sound 2489, from either side.
+  function squeezeVines(player) {
+    if (pending.has(player) || player.getForceMovement?.()) {
+      return;
+    }
+    const goingSouth = player.getLocation().getY() >= 10025;
+    const from = new Location(1375, goingSouth ? 10025 : 10024, 0);
+    player.sendMessage("You squeeze through the vines.");
+    player.getPacketSender().sendSoundEffect(2489, 1, 0);
+    if (!player.getLocation().equals(from)) {
+      player.moveTo(from.clone());
+    }
+    TaskManager.submit(new ForceMovementTask(player, 1, new ForceMovement(from.clone(), new Location(0, goingSouth ? -1 : 1), 0, 76, goingSouth ? 2 : 0, 1237)));
   }
 
   function handleItemOnObject(event) {

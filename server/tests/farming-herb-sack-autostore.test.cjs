@@ -267,8 +267,12 @@ test("an open sack takes the herbs harvested from a herbiboar", async (t) => {
 
 test("a closed sack leaves the herbiboar's herbs in the pack", async (t) => {
   const f = actor(t, "Herb sack");
+  const emitted = [], emit = PM.emitCustomEvent;
+  PM.emitCustomEvent = (name, event, ...rest) => { if (name === "hunter:herbiboar-herb") emitted.push(event.itemId); return emit.call(PM, name, event, ...rest); };
+  t.after(() => { PM.emitCustomEvent = emit; });
   const gained = await harvest(t, f);
   assert.ok(gained >= 1, "control: herbs were harvested");
+  assert.equal(emitted.length, gained, "one hunter:herbiboar-herb a herb (a league\x27s torstol task)");
   assert.equal(grimyInPack(f), gained, "all in the pack");
   assert.equal(storedTotal(f), 0, "nothing stored");
 });

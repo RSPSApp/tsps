@@ -124,7 +124,6 @@ function statement(p) {
   return p.sent.texts.get(uid);
 }
 
-const bot = (p) => { p.setAttribute(game.BOT_KEY, true); return p; };
 
 test('View on a fresh world: the castlewars_score interface with both teams at 0', (t) => {
   const p = realPlayer(t);
@@ -185,41 +184,6 @@ test('clicking twice shows the board twice and counts nothing', (t) => {
   assert.equal(statement(p), "You've played 0 games of Castle Wars.<br>Won: 0 Lost: 0");
   assert.deepEqual(p.sent.interfaces, [INTERFACE, INTERFACE]);
   assert.equal(total(p, 'saradomin'), 'Saradomin: 0');
-});
-
-test('bots get no record, and a game with no real player on the leading side is no team win', (t) => {
-  const human = realPlayer(t);
-  const botA = bot(realPlayer(t));
-  const botB = bot(realPlayer(t));
-  playGame(new Map([[botA, TEAM.SARADOMIN], [botB, TEAM.ZAMORAK]]), 3, 0); // bots only
-  playGame(new Map([[human, TEAM.ZAMORAK], [botA, TEAM.SARADOMIN]]), 2, 0); // only a bot on the winning side
-  click(human, 'View');
-  assert.equal(total(human, 'saradomin'), 'Saradomin: 0');
-  assert.equal(total(human, 'zamorak'), 'Zamorak: 0');
-  assert.equal(botA.getAttribute(Scoreboard.GAMES_ATTRIBUTE), undefined, 'no results for bots');
-  assert.equal(statement(human), "You've played 1 games of Castle Wars.<br>Won: 0 Lost: 1");
-  playGame(new Map([[human, TEAM.ZAMORAK], [botA, TEAM.SARADOMIN]]), 0, 2); // the human's side wins
-  click(human, 'View');
-  assert.equal(total(human, 'zamorak'), 'Zamorak: 1');
-});
-
-test('the last real player leaving a bot game ends it through releaseSeededBots with no team win', (t) => {
-  const botA = bot(realPlayer(t));
-  const botB = bot(realPlayer(t));
-  game.waitingAreas[TEAM.SARADOMIN].players.push(botA);
-  game.waitingAreas[TEAM.ZAMORAK].players.push(botB);
-  game.beginStartCountdown();
-  for (const area of Object.values(game.waitingAreas)) area.players.length = 0;
-  game.setTeamId(botA, TEAM.SARADOMIN);
-  game.setTeamId(botB, TEAM.ZAMORAK);
-  game.gameArea.players.splice(0, game.gameArea.players.length, botA, botB);
-  game.score[TEAM.SARADOMIN] = 2;
-  game.score[TEAM.ZAMORAK] = 0;
-  game.endGame(); // what releaseSeededBots calls once no real player is left, mid-game
-  game.gameArea.players.length = 0;
-  const reader = realPlayer(t);
-  click(reader, 'View');
-  assert.equal(total(reader, 'saradomin'), 'Saradomin: 0');
 });
 
 test('a leading side that left before the end is not credited with the win', (t) => {

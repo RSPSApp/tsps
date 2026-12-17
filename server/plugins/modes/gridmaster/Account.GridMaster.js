@@ -11,12 +11,7 @@ const { DATA } = Common;
 const TASKS_TYPE = 1001;
 
 function start(player) {
-  const { CacheDefinitions, Item, Location } = Common.core;
-  for (const [name, amount] of DATA.starterKit) {
-    const id = CacheDefinitions.getObjId(name);
-    if (id === null) Common.api.log?.("Grid Master starter kit: no obj", { name });
-    else player.getInventory().add(new Item(id, amount));
-  }
+  const { Location } = Common.core;
   player.moveTo(new Location(DATA.start.x, DATA.start.y, DATA.start.z));
   startingLevels(player);
   player.sendMessage(DATA.questsCompletedLine);
@@ -44,7 +39,10 @@ function ironman(player) {
 
 function login({ player, isNewAccount }) {
   if (!Common.isPlaying(player)) return;
-  if (isNewAccount) start(player);
+  if (isNewAccount) {
+    start(player);
+  }
+  Grid.beginTutorial(player, isNewAccount);
   ironman(player);
   Common.api.emitCustomEvent("league:complete-quests", { player, quests: DATA.startQuests, items: false, announce: false });
   Grid.sync(player);
@@ -64,7 +62,13 @@ function experienceRate(event) {
   event.multiplier *= Grid.xpMultiplier(event.player);
 }
 
+/** Run energy is never drained (the Wiki; the leagues' first relic tier does the same). */
+function runEnergyDrain(entity, amount) {
+  return entity?.isPlayer?.() && Common.isPlaying(entity) ? 0 : amount;
+}
+
 module.exports = function attach(api) {
+  api.registerRunEnergyDrainModifier(runEnergyDrain);
   api.onPlayerLogin(login);
   api.onCustomEvent("ironman:change-mode", refuseModeChange);
   api.onCanGainExperience(experienceRate);

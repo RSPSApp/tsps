@@ -413,6 +413,7 @@ module.exports = function registerFishingContestQuest(api) {
     if (hasRodInInventory(player) || player.getInventory().isFull()) return;
     player.getInventory().deleteNumber(COINS_ITEM_ID, FISHING_ROD_PRICE);
     player.getInventory().addItem(new Item(FISHING_ROD_ITEM_ID, 1));
+    api.emitCustomEvent("fishing-contest:rod-bought", { player });
   }
 
   /** Red vine worms: checking the vine or using a spade on it digs one up. */

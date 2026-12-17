@@ -32,7 +32,7 @@
     --rl-font-size: 16px;
 
     /* ClientUI: tabs are 5 + 16 + 5 wide and 26 high. PluginPanel: 225 wide plus the 17 the
-       scroll pane keeps for its bar. useSidebarMode.ts repeats both widths. */
+       scroll pane keeps for its bar. SidebarLayout.ts repeats both widths. */
     --sidebar-rail-width: 26px;
     --sidebar-tab-height: 26px;
     --sidebar-panel-width: 242px;
@@ -64,13 +64,11 @@
     --sidebar-panel-width: min(242px, calc(100vw - 52px));
 }
 
-/* RuneLite's 16x16 icons are tiny on a retina screen, so the icon strip is drawn half as big
-   again there: each icon pixel is then 3 device pixels, not 2. Panels keep RuneLite's size.
-   useSidebarMode.ts repeats the query and the scale. */
-@media (min-resolution: 2dppx) and (pointer: fine) {
-    .rl-sidebar:not(.mobile) {
-        --sidebar-rail-zoom: 1.5;
-    }
+/* "Large sidebar icons" (RSPS.app settings): the icon strip half as big again, for screens
+   where RuneLite's 16x16 icons are small. Panels keep RuneLite's size. Off, the strip and the
+   panels have RuneLite's proportions at any pixel density. SidebarLayout.ts repeats the scale. */
+.rl-sidebar.large-icons {
+    --sidebar-rail-zoom: 1.5;
 }
 
 /* Icon strip */
@@ -161,6 +159,13 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
+    /* No coloured fringes on the text. On Windows Chromium smooths text per colour channel
+       (ClearType), which tints the edges of these pixel fonts red, blue and green; RuneLite
+       draws them without. It only does so on an opaque layer, so the panel's contents get a
+       layer of their own with no background (the panel behind paints it). Opacity is used, and
+       not a transform, because that would re-anchor the fixed menus panels open at the mouse. */
+    will-change: opacity;
+    background: none;
 }
 
 /* The open/close arrow RuneLite draws at the game's top-right edge without custom chrome
@@ -265,4 +270,20 @@
     .portrait-mode > .rl-sidebar.mobile.overlay .rl-sidebar-panel {
         animation: none;
     }
+}
+
+/* Tooltips (SidebarTooltip): FlatLaf's, on RuneLite's menu background (the panel's, 4% lighter). */
+.rl-tooltip {
+    position: fixed;
+    z-index: 40;
+    max-width: 320px;
+    padding: 4px 6px;
+    box-sizing: border-box;
+    border: 1px solid var(--rl-medium-gray);
+    background: #323232;
+    color: var(--rl-text);
+    white-space: pre-line;
+    pointer-events: none;
+    /* As the panel: no per-channel smoothing. It has its own background, so by the hint. */
+    will-change: transform;
 }

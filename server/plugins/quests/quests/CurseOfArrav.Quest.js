@@ -146,7 +146,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   const FORT_DOOR_OBJECT_ID = ObjectIdentifiers.DOOR_702; // 50514 Open, into the tapestry room
   const TAPESTRY_OBJECT_ID = ObjectIdentifiers.TAPESTRY_3; // 50516 Search
   const BASE_GATE_OBJECT_ID = ObjectIdentifiers.GATE_293; // 50537 Open, needs the base key
-  const BASE_INNER_DOOR_OBJECT_ID = ObjectIdentifiers.DOOR_704; // 50529 Open, needs the base key
+  const BASE_INNER_DOOR_OBJECT_ID = ObjectIdentifiers.DOOR_704; // 50529 Open, securely locked
   const KITCHEN_PIPE_OBJECT_ID = ObjectIdentifiers.PIPE_27; // 50523 Squeeze-through
   const STORAGE_TABLE_IDS = new Set([
     ObjectIdentifiers.TABLE_405, // 50532
@@ -898,7 +898,16 @@ module.exports = function registerCurseOfArravQuest(api) {
 
   /** Doors.plugin.js opens 50514 by name before our object hook runs; mirror us through. */
   function handleDoorToggle(request) {
-    if (request.objectId !== FORT_DOOR_OBJECT_ID || !request.player) return;
+    if (request.handled || !request.player) return;
+    // The base's inner door is a "Door" too, so its answer has to come here, before Doors opens it.
+    // The Wiki's transcript for the base's south and west doors is only "The door is securely
+    // locked."; nothing says the base key opens it, so it neither takes the key nor lets anyone by.
+    if (request.objectId === BASE_INNER_DOOR_OBJECT_ID) {
+      request.handled = true;
+      startPageTranscript(request.player, "fort-invasion-attempting-to-open-the-south-or-west-doors-in-the-base");
+      return;
+    }
+    if (request.objectId !== FORT_DOOR_OBJECT_ID) return;
     if (!questActive(request.player)) return;
     const tile = request.location;
     if (tile) stepThrough(request.player, tile);
@@ -1041,7 +1050,7 @@ module.exports = function registerCurseOfArravQuest(api) {
     if (MURAL_OBJECT_IDS.has(objectId)) return handleMural(event);
     if (objectId === FORT_DOOR_OBJECT_ID) return handleFortDoor(event);
     if (objectId === TAPESTRY_OBJECT_ID) return handleTapestry(event);
-    if (objectId === BASE_GATE_OBJECT_ID || objectId === BASE_INNER_DOOR_OBJECT_ID) return handleBaseGate(event);
+    if (objectId === BASE_GATE_OBJECT_ID) return handleBaseGate(event);
     if (objectId === KITCHEN_PIPE_OBJECT_ID) return handleKitchenPipe(event);
     if (STORAGE_TABLE_IDS.has(objectId)) return handleStorageTable(event);
     if (objectId === STORAGE_CHEST_OBJECT_ID) return handleStorageChest(event);

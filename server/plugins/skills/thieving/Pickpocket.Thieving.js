@@ -19,6 +19,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { actionExperience } = require("../SkillActions");
 
 const THIEVING_ANIMATION = 881;
 const PICKPOCKET_COOLDOWN_MS = 1200;
@@ -78,6 +79,8 @@ const caughtAt = new WeakMap();
 // The newest admitted attempt owns interaction cleanup and any requested repeat.
 const latestAttempt = new WeakMap();
 const CAUGHT_HOLD_TICKS = 3;
+/** The `catcher` NPCs walking towards a player, each to its approach task: one catch at a time. */
+const approaching = new WeakMap();
 /** The hits a failed attempt dealt: dying to one doesn't set Retribution off (Wiki: Retribution). */
 const stunHits = new WeakSet();
 
@@ -147,9 +150,9 @@ function nameByGameval(target, npcId) {
   return key ? target.messageNamesByGameval[key] : null;
 }
 
-/** A line in the target's channel: spam, or the game channel for a target with `channel: "game"`. */
-function say(player, target, text) {
-  if (target.channel === "game") player.sendMessage(text);
+/** A line in the target's channel (or `channel`'s): spam, or the game channel for `channel: "game"`. */
+function say(player, target, text, channel = target.channel) {
+  if (channel === "game") player.sendMessage(text);
   else player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, text);
 }
 
@@ -165,7 +168,7 @@ function lootLine(target, given) {
 /** The loot entry's fields its line needs, carried with the rolled item. */
 function rolled(entry, amount) {
   const item = { id: entry.id, amount };
-  for (const key of ["name", "steal", "stealName"]) if (entry[key] !== undefined) item[key] = entry[key];
+  for (const key of ["name", "steal", "stealName", "channel"]) if (entry[key] !== undefined) item[key] = entry[key];
   return item;
 }
 
@@ -290,7 +293,7 @@ function storedGems(player, id, amount) {
  * What the inventory has no room for (a doubled pouch's coins, a doubled item) falls to the floor.
  * Returns the loot as given (amounts doubled), for its lines.
  */
-function giveLoot(player, target, loot, random = Math.random, multiplier = 1) {
+function giveLoot(player, target, loot, random = Math.random, multiplier = 1, extraPouchCoins = false) {
   // `single` loot is never doubled.
   const times = target.single ? 1 : (random() < rogueDoubleChance(player) ? 2 : 1) * Math.max(1, multiplier | 0);
   const inventory = player.getInventory();
@@ -305,6 +308,14 @@ function giveLoot(player, target, loot, random = Math.random, multiplier = 1) {
       let coins = 0;
       for (let extra = 1; extra < times; extra++) coins += roll(target.coinPouch.coins, random);
       if (coins > 0) inventory.forceAdd(player, new core.Item(core.ItemIdentifiers.COINS, coins));
+      if (extraPouchCoins) {
+        extraPouchCoins = false;
+        const bonus = new core.Item(core.ItemIdentifiers.COINS, roll(target.coinPouch.coins, random));
+        if (inventory.getAddableAmount(bonus) >= bonus.getAmount()) {
+          inventory.addItem(bonus);
+          coins += bonus.getAmount();
+        }
+      }
       const tracked = [[target.coinPouch.id, 1]];
       if (coins > 0) tracked.push([core.ItemIdentifiers.COINS, coins]);
       given.push({ ...item, amount: 1, tracked });
@@ -357,6 +368,45 @@ function checkDodgyNecklace({ player }) {
   player.sendMessage(`Your dodgy necklace has ${charges} charge${charges === 1 ? "" : "s"} left.`);
 }
 
+function showNecklaceStatement(player, text) {
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+    new core.ItemStatementDialogue(0, core.ItemIdentifiers.DODGY_NECKLACE, text),
+  ));
+}
+
+/** Confirmed Break: the necklace is looked up again, since the menu may have stayed open. */
+function shatterDodgyNecklace(player, necklace) {
+  const inventory = player.getInventory();
+  const slot = inventory.getItems().indexOf(necklace);
+  if (slot < 0 || inventory.getItems()[slot]?.getId?.() !== core.ItemIdentifiers.DODGY_NECKLACE) return;
+  inventory.deleteAtSlot(slot, 1);
+  player.setAttribute(DODGY_NECKLACE_ATTRIBUTE, DODGY_NECKLACE_CHARGES);
+  showNecklaceStatement(player,
+    `The necklace shatters. Your next dodgy necklace will start afresh from ${DODGY_NECKLACE_CHARGES} charges.`);
+}
+
+/**
+ * Inventory Break (Wiki options; its update history adds it): a full necklace is refused; a used one
+ * asks, then shatters. No recording has it: the flow is the recorded ring of recoil's (1001536) and
+ * amulet of chemistry's (4211).
+ */
+function breakDodgyNecklace({ player, item, interfaceId }) {
+  if (item?.getId?.() !== core.ItemIdentifiers.DODGY_NECKLACE || interfaceId === core.Equipment.INVENTORY_INTERFACE_ID) return false;
+  const left = dodgyNecklaceCharges(player);
+  if (left >= DODGY_NECKLACE_CHARGES) {
+    showNecklaceStatement(player, "The necklace is fully charged. There would be no point in breaking it.");
+    return;
+  }
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+    new core.OptionDialogue(0, {
+      executeOption(option) {
+        player.getPacketSender().sendInterfaceRemoval();
+        if (Number(option) === 1) shatterDodgyNecklace(player, item);
+      },
+    }, "Break the necklace.", "Cancel.").setTitle(`Status: ${left} charge${left === 1 ? "" : "s"} left.`),
+  ));
+}
+
 function wearOutGloves(player) {
   if (wornName(player, core.Equipment.HANDS_SLOT) !== "gloves of silence") return;
   const failures = (Number(player.getAttribute(GLOVES_OF_SILENCE_ATTRIBUTE)) || 0) + 1;
@@ -392,52 +442,155 @@ function succeed(player, npc, target, name, npcId) {
   player.performAnimation(new core.Animation(target.pickpocketAnimation ?? THIEVING_ANIMATION));
   // Content may change the loot before it is handed over ("thieving:loot", a league relic's doubled or noted loot),
   // or multiply it as the rogue outfit does (`multiplier`, a league fragment's double loot).
-  const loot = { player, npc, target: target.name, loot: rollLoot(player, target), multiplier: 1 };
+  const coinOnly = onlyPouchLoot(target);
+  const loot = { player, npc, target: target.name, loot: rollLoot(player, target), multiplier: 1,
+    coinOnly, extraPouchCoins: false };
   pluginApi.emitCustomEvent("thieving:loot", loot);
   // RuneLite snapshots the inventory when it sees the success message.
   say(player, target, target.successLine ?? `You pick ${name}'s pocket.`);
-  const given = giveLoot(player, target, loot.loot, Math.random, loot.multiplier);
+  const given = giveLoot(player, target, loot.loot, Math.random, loot.multiplier, coinOnly && loot.extraPouchCoins === true);
   // `thieving:looted` { player, npc, target, loot }: the loot as handed over, after every "thieving:loot" listener
   // has changed it (a wealthy citizen's dry-streak key, a relic's doubling).
   pluginApi.emitCustomEvent("thieving:looted", { player, npc, target: target.name, loot: given.map((item) => ({ id: item.id, amount: item.amount })) });
   for (const item of given) {
     const line = lootLine(target, item);
-    if (line) say(player, target, line);
+    if (line) say(player, target, line, item.channel ?? target.channel);
   }
   core.Sounds.sendSound(player, core.Sound.THIEVING_PICKPOCKET);
   // The client's loot tracker gets the loot as it landed, one entry per success.
   if (target.lootTracker !== false) pluginApi.emitCustomEvent("loot-tracker:add-npc", { player, npcId, items: given.flatMap((item) => item.tracked ?? [[item.id, item.amount]]) });
-  player.getSkillManager().addExperiences(core.Skill.THIEVING, target.xp);
-  pluginApi.emitCustomEvent("thieving:success", { player, skill: core.Skill.THIEVING, petBase: target.petBase, method: "pickpocket", target: target.name });
+  player.getSkillManager().addExperiences(core.Skill.THIEVING, actionExperience(pluginApi, player, "THIEVING", null, target.xp));
+  pluginApi.emitCustomEvent("thieving:success", { player, skill: core.Skill.THIEVING, petBase: target.petBase, method: "pickpocket", target: target.name, npcId });
 }
 
 /** Caught: the message and the NPC's line now (no pickpocket animation); the stun follows. */
 function fail(player, npc, target, name, npcId) {
-  // `thieving:failure` { player, method, target, npcId }: a pick that failed, noticed or not (a league's
-  // "10 times in a row without failing" starts again).
-  pluginApi.emitCustomEvent("thieving:failure", { player, method: "pickpocket", target: target.name, npcId });
+  // `thieving:failure` { player, method, target, npcId, npc }: a pick that failed, noticed or not (a league's
+  // "10 times in a row without failing" starts again; a H.A.M. storeroom guard stops attacking).
+  pluginApi.emitCustomEvent("thieving:failure", { player, method: "pickpocket", target: target.name, npcId, npc });
   if (core.ArceuusSpells.hasShadowVeil(player) && Math.random() < SHADOW_VEIL_CHANCE) {
     player.sendMessage("Your shadow veil prevents you from being noticed.");
     return;
   }
   say(player, target, target.failLine ?? `You fail to pick ${name}'s pocket.`);
   if (target.catchSound) core.Sounds.sendSound(player, new core.Sound(target.catchSound, 1, 0, 0));
-  npc.forceChat(target.catchLines?.[npcId] ?? target.catchLine ?? DEFAULT_CATCH_LINE);
   wearOutGloves(player);
+  const catcher = catcherOf(player, npc, target);
+  // With no `catcher` in reach, nobody catches the player, as at a stall no guard watches.
+  if (target.catcher && !catcher) return;
+  const striker = catcher ?? npc;
+  const line = target.catchLines?.[npcId] ?? target.catchLine ?? DEFAULT_CATCH_LINE;
+  // `catchLine` false: nobody says anything (Movario: no source gives a line).
+  if (line !== false) striker.forceChat(line);
   caughtAt.set(player, core.World.getProcessCycle());
-  core.TaskManager.submit(caughtTask(player, npc, target));
+  core.TaskManager.submit(catcher ? approachTask(player, catcher, target) : caughtTask(player, striker, target));
 }
+
+/**
+ * `catcher` { ids, radius }: an NPC that catches the player instead of the target, by the id the player sees (Movario's
+ * bodyguard Darve, Wiki: Darve), as a stall guard does: when it is within `radius` tiles of the player and can see them
+ * (rsprox 1554, 1098; Wiki: Thieving, stalls), and is not already walking up to someone it can still step towards.
+ */
+function catcherOf(player, npc, target) {
+  if (!target.catcher) return null;
+  return core.World.getNpcsNear(player.getLocation(), target.catcher.radius, player.getPrivateArea())
+    .find((other) => other !== npc && other.isRegistered() && (!approaching.has(other) || approaching.get(other).held)
+      && target.catcher.ids.includes(other.getContentId(player)) && watches(other, player, target)) ?? null;
+}
+
+/** Whether `npc` is within `catcher.radius` tiles of `player` and can see them. */
+function watches(npc, player, target) {
+  const at = npc.getLocation();
+  const there = player.getLocation();
+  return at.getZ() === there.getZ() && (npc.getPrivateArea() ?? null) === (player.getPrivateArea() ?? null)
+    && Math.max(Math.abs(at.getX() - there.getX()), Math.abs(at.getY() - there.getY())) <= target.catcher.radius
+    && core.RegionManager.canProjectileAttackBounds(at, there, npc.getSize(), npc.getSize(), 1, 1, player.getPrivateArea());
+}
+
+/**
+ * One step of `npc` towards where it can strike `player`, as the engine's NPC pursuit steps: to
+ * `PathFinder.naiveEntityDestination`, diagonally, else along x, else along y, onto a tile it can walk to (as
+ * `MovementQueue.validatedStep`). Returns true when the step reaches that tile, false when it doesn't, and null when every
+ * step is blocked.
+ */
+function stepToward(npc, player) {
+  const at = npc.getLocation();
+  const goal = core.PathFinder.naiveEntityDestination(npc, player);
+  if (at.equals(goal)) return true;
+  const dx = Math.sign(goal.getX() - at.getX());
+  const dy = Math.sign(goal.getY() - at.getY());
+  const queue = npc.getMovementQueue();
+  const steps = [];
+  if (dx !== 0 && dy !== 0) steps.push([dx, dy]);
+  if (dx !== 0) steps.push([dx, 0]);
+  if (dy !== 0) steps.push([0, dy]);
+  for (const [x, y] of steps) {
+    const next = new core.Location(at.getX() + x, at.getY() + y, at.getZ());
+    if (!queue.canWalkTo(next)) continue;
+    queue.reset();
+    queue.walkStep(x, y);
+    return next.equals(goal);
+  }
+  return null;
+}
+
+/**
+ * A `catcher` walks up as a stall guard does (rsprox 1554 tick 1128, 1098 tick 14190): from the tick after the failure a
+ * tile a tick, striking on the tick it arrives, and with no wandering meanwhile. A step that is blocked waits, as a
+ * blocked guard does (rsprox 1104 tick 10620, 1102 tick 17789); once the player is out of its reach or sight it gives
+ * up and nobody strikes. The player is free meanwhile, as the stall thief is. A new failure takes over a catcher whose
+ * every step is blocked.
+ */
+function approachTask(player, npc, target) { return new (class extends core.Task {
+  constructor() {
+    super(1);
+    this.scripted = approaching.get(npc)?.scripted ?? npc.isScriptedMovement();
+    approaching.set(npc, this);
+    npc.setScriptedMovement(true);
+  }
+
+  release() {
+    if (approaching.get(npc) === this) {
+      approaching.delete(npc);
+      npc.setScriptedMovement(this.scripted);
+    }
+    this.stop();
+  }
+
+  execute() {
+    if (this.struck || !player.isRegistered() || player.getHitpoints() <= 0 || !npc.isRegistered() || approaching.get(npc) !== this) {
+      this.release();
+      return;
+    }
+    if (!core.PathFinder.naiveEntityDestination(npc, player).equals(npc.getLocation())) {
+      // Ours: he holds while the player stays in the reach and sight a catch starts from (1104: a blocked guard held
+      // about 95 ticks).
+      if (!watches(npc, player, target)) {
+        this.release();
+        return;
+      }
+      const stepped = stepToward(npc, player);
+      this.held = stepped === null;
+      if (this.held) npc.getMovementQueue().reset();
+      if (stepped !== true) return;
+    } else npc.getMovementQueue().reset();
+    this.held = false;
+    // Released on the next tick, so no wander walk replaces the last step in this tick's movement.
+    this.struck = true;
+    core.TaskManager.submit(caughtTask(player, npc, target, true));
+  }
+})(); }
 
 /**
  * Capture (a hero, 2026-10-05): a tick after the failure the NPC turns and strikes, and the
  * player blocks under the stun graphic as the 9-tick stun starts; "You've been stunned!" and the
  * damage come a tick after that.
  */
-function caughtTask(player, npc, target) { return new (class extends core.Task {
+function caughtTask(player, npc, target, now = false) { return new (class extends core.Task {
   constructor(player, npc, target) {
     // Not keyed to the player: a new click cancels the player's keyed tasks, but OSRS still
-    // resolves an attempt (and its stun) while the player clicks on.
-    super(1);
+    // resolves an attempt (and its stun) while the player clicks on. `now`: a `catcher` strikes as it arrives.
+    super(1, now);
     this.player = player;
     this.npc = npc;
     this.target = target;
@@ -471,6 +624,12 @@ function caughtTask(player, npc, target) { return new (class extends core.Task {
       this.stop();
       return;
     }
+    const outcome = { player, npc, prevented: false };
+    pluginApi.emitCustomEvent("thieving:stun-outcome", outcome);
+    if (outcome.prevented === true) {
+      this.stop();
+      return;
+    }
     // `thieving:struck` { player, npc, target }: the NPC's blow lands (the H.A.M. Hideout's concussions).
     pluginApi.emitCustomEvent("thieving:struck", { player, npc, target });
     player.performAnimation(new core.Animation(player.getBlockAnim()));
@@ -495,6 +654,15 @@ function pickpocketTask(player, npc, target, name, event) { return new (class ex
     this.event = event;
   }
 
+  /** Ends the attempt with `show`'s refusal, and the player stops tracking the NPC. */
+  refuse(show) {
+    const { player, npc } = this;
+    this.stop();
+    if (latestAttempt.get(player) === this) latestAttempt.delete(player);
+    show();
+    if (player.getInteractingMobile?.() === npc) player.setMobileInteraction(null);
+  }
+
   execute() {
     const { player, npc, target, name, event } = this;
     if (!player.isRegistered() || !npc.isRegistered() || player.getHitpoints() <= 0) {
@@ -505,15 +673,22 @@ function pickpocketTask(player, npc, target, name, event) { return new (class ex
     // `owned.box` (the Digsite student, rsprox 3228 tick 3024): a tick after the player arrives, a message box refuses,
     // with no roll, animation or sound, and the player stops tracking the NPC.
     if (this.succeeded === undefined && target.owned?.box && ownsAny(player, target.owned.ids)) {
-      this.stop();
-      if (latestAttempt.get(player) === this) latestAttempt.delete(player);
-      refusalBox(player, target.owned.line);
-      if (player.getInteractingMobile?.() === npc) player.setMobileInteraction(null);
+      this.refuse(() => refusalBox(player, target.owned.line));
       return;
     }
     // The workman capture establishes a delayed success, but does not establish failure timing.
     if (this.succeeded === undefined) this.succeeded = Math.random() < successChance(player, target);
     if (this.succeeded && (this.ticks = (this.ticks ?? 0) + 1) < (target.successTicks ?? 1)) return;
+    // `owned.later` (Movario: "The dark wizard's pockets are empty." after the attempt line, as the player crouches, in a
+    // 2020 video): a success refuses in a chat line with the pickpocket animation, and a failure fails (Wiki: Movario,
+    // oldid 1365943: "you can still successfully check the contents of his pockets").
+    if (this.succeeded && target.owned?.later && ownsAny(player, target.owned.ids)) {
+      this.refuse(() => {
+        player.performAnimation(new core.Animation(target.pickpocketAnimation ?? THIEVING_ANIMATION));
+        say(player, target, target.owned.line);
+      });
+      return;
+    }
     this.stop();
     const succeeded = this.succeeded;
     if (succeeded) succeed(player, npc, target, name, event.npcId);
@@ -548,6 +723,11 @@ function pickpocketAgain(event) {
   event.player.getMovementQueue().walkToEntity(event.npc, () => pickpocket({ ...event, repeat: true }));
 }
 
+/** Whether an owned item refuses on the outcome tick (`owned.box`, `owned.later`) rather than on the click. */
+function refusesLater(target) {
+  return Boolean(target.owned?.box || target.owned?.later);
+}
+
 /** A refusal in a message box, with its text as a mesbox line in the chat history: too low a level, or `owned.box`. */
 function refusalBox(player, text) {
   player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, text)));
@@ -565,7 +745,7 @@ function pickpocket(event) {
 
   if (!event.repeat && !player.getClickDelay().elapsedTime(PICKPOCKET_COOLDOWN_MS)) return;
   const name = messageName(target, npcName, event.npcId);
-  if (target.owned && !target.owned.box && ownsAny(player, target.owned.ids)) {
+  if (target.owned && !refusesLater(target) && ownsAny(player, target.owned.ids)) {
     player.sendMessage(target.owned.line);
     return;
   }
@@ -593,8 +773,8 @@ function pickpocket(event) {
     player.sendMessage("You need to empty your coin pouches before you can continue pickpocketing.");
     return;
   }
-  // An `owned.box` target refuses with its box on the outcome tick, full inventory or not.
-  const refusedLater = Boolean(target.owned?.box) && ownsAny(player, target.owned.ids);
+  // An `owned.box` or `owned.later` target decides on the outcome tick, full inventory or not.
+  const refusedLater = refusesLater(target) && ownsAny(player, target.owned.ids);
   if (player.getInventory().isFull() && !refusedLater && !(pouches > 0 && onlyPouchLoot(target)) && !(request.unconscious && player.getInventory().getAmount(core.ItemIdentifiers.COINS) > 0)) {
     player.getInventory().full();
     return;
@@ -646,7 +826,7 @@ function register(api) {
   for (const target of TARGETS.filter((t) => t.option)) {
     for (const name of target.npcs) api.onNpcInteraction(name, { [target.option]: pickpocket });
   }
-  api.onItemAction("Dodgy necklace", { Check: checkDodgyNecklace });
+  api.onItemAction("Dodgy necklace", { Check: checkDodgyNecklace, Break: breakDodgyNecklace });
   api.onItemAction("Gloves of silence", { Check: checkGloves });
 }
 
@@ -656,5 +836,5 @@ module.exports = {
   POUCH_COINS,
   TARGETS,
   targetFor,
-  _test: { addRogueSetText, stunHits, stunDeathSkipsRetribution, pickpocket, successChance, rollLoot, dropBoost, giveLoot, lootLine, targetFor, messageName, dodgyNecklaceProtects, wearOutGloves, checkGloves, checkDodgyNecklace, rateOf },
+  _test: { addRogueSetText, stunHits, stunDeathSkipsRetribution, pickpocket, successChance, rollLoot, dropBoost, giveLoot, lootLine, targetFor, messageName, dodgyNecklaceProtects, wearOutGloves, checkGloves, checkDodgyNecklace, breakDodgyNecklace, rateOf },
 };

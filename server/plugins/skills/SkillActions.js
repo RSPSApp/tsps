@@ -55,4 +55,33 @@ function actionInterval(emitter, player, skill, kind, ticks, saving = 0) {
   return Math.max(1, (request.ticks | 0) - saving);
 }
 
-module.exports = { pauseForLevelUp, modalPause, actionInterval };
+/**
+ * An action that delays the shared skilling timer (Wiki Tick_manipulation, "The skilling timer": a knife on teak or
+ * mahogany logs, 3 ticks): asks each gathering skill ("skills:delay" { player, ticks }) to set it to `ticks` from now.
+ * Starting it clears the timer a different action left running; one the delay set itself is not extended (the Wiki:
+ * set to three "if it is not already positive"). A gathering action started meanwhile rolls when it runs out.
+ */
+function delaySkilling(emitter, player, ticks) {
+  emitter?.emitCustomEvent("skills:delay", { player, ticks });
+}
+
+/** Experience for a completed action, before the skill manager applies world rates. */
+function actionExperience(api, player, skill, itemId, xp) {
+  const request = { player, skill, itemId, xp, multiplier: 1 };
+  api?.emitCustomEvent?.("skills:action-experience", request);
+  return Number.isFinite(request.multiplier) && request.multiplier >= 0 ? xp * request.multiplier : xp;
+}
+
+/** Rolls for one extra backpack item after the normal output has been awarded. */
+function giveBonusItem(api, player, skill, itemId) {
+  const request = { player, skill, itemId, chance: 0 };
+  api?.emitCustomEvent?.("skills:bonus-item", request);
+  if (!Number.isFinite(request.chance) || request.chance <= 0) return false;
+  const inventory = player.getInventory();
+  const item = new api.core.Item(itemId, 1);
+  if (inventory.getAddableAmount(item) < 1 || Math.random() >= request.chance) return false;
+  inventory.addItem(item);
+  return true;
+}
+
+module.exports = { pauseForLevelUp, modalPause, actionInterval, delaySkilling, actionExperience, giveBonusItem };

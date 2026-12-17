@@ -167,6 +167,8 @@ class BarbarianAssaultMatch {
   beginWave() {
     this.spawnedWave = false;
     this.waveAwarded = false;
+    // The wave each player is on (the reward shop's gamble gates): the one being played.
+    if (!this.ended) for (const player of this.players.keys()) Points.setWave(player, this.wave);
     this.spawnWave();
     this.spawnedWave = true;
   }
@@ -277,7 +279,7 @@ class BarbarianAssaultMatch {
     npc.__baPoison = null;
     npc.__baStunUntil = 0;
     npc.__baLastAttacker = null;
-    npc.canWalkThroughNPCs = () => true;
+    npc.setFlag("movement:walk-through-entities");
     npc.getMovementCoordinator?.().setRadius?.(0);
     if (type === "runner") {
       npc.setFlag?.("combat:no-retaliate");
@@ -368,6 +370,19 @@ class BarbarianAssaultMatch {
     return ground;
   }
 
+  /**
+   * A stack that belongs to the whole team. ItemOnGroundManager.canSee shows a non-owner a revealed stack only if it is
+   * ownerless, static, or tradeable and droppable, and eggs are none of those (they have "Destroy"), so an egg owned by
+   * one player stays invisible to the rest. An ownerless stack in this area is seen and taken by every player in it.
+   */
+  addTeamGroundItem(itemId, at) {
+    const core = this.core;
+    const ground = core.ItemOnGroundManager.register(new core.ItemOnGround(
+      core.GroundItemState.SEEN_BY_EVERYONE, undefined, at.clone(), new core.Item(itemId, 1), false, -1, this.area));
+    if (ground) this.groundItems.add(ground);
+    return ground;
+  }
+
   /** The north wall's hammer and two logs, shared by the team and picked up as arena items. */
   spawnRepairSupplies() {
     const owner = [...this.players.keys()][0];
@@ -402,7 +417,7 @@ class BarbarianAssaultMatch {
 
   dropEgg(npc) {
     const call = randomOf([data.CALL.RED, data.CALL.GREEN, data.CALL.BLUE]);
-    this.addGroundItem([...this.players.keys()][0], data.EGG_ITEM[call], npc.getLocation());
+    this.addTeamGroundItem(data.EGG_ITEM[call], npc.getLocation());
   }
 
   processOnce() {
@@ -569,7 +584,7 @@ class BarbarianAssaultMatch {
     if (!this.queen || this.queen.getHitpoints() <= 0) return;
     if (this.elapsedTicks >= this.queenNextEgg) {
       this.queenNextEgg = this.elapsedTicks + data.QUEEN_EGG_TICKS;
-      this.addGroundItem([...this.players.keys()][0], data.ITEM.YELLOW_EGG, location(this.arena.trapdoor ?? this.queen.getLocation()));
+      this.addTeamGroundItem(data.ITEM.YELLOW_EGG, location(this.arena.trapdoor ?? this.queen.getLocation()));
     }
     if (this.queenSpawned && this.elapsedTicks >= this.queenNextSpawn) {
       this.queenNextSpawn = this.elapsedTicks + 25;
@@ -827,24 +842,29 @@ class BarbarianAssaultMatch {
     }
     const call = data.EGG_CALL[event.groundItemId];
     const wanted = this.calls[data.ROLE.COLLECTOR]?.heard;
-    try { this.core.ItemOnGroundManager.deregister(event.groundItem); } catch { /* gone */ }
-    this.groundItems.delete(event.groundItem);
+    const removeEgg = () => {
+      try { this.core.ItemOnGroundManager.deregister(event.groundItem); } catch { /* gone */ }
+      this.groundItems.delete(event.groundItem);
+    };
     if (call !== wanted) {
+      removeEgg();
       state.stats.eggsExploded++;
       event.player.getCombat().getHitQueue().addPendingDamage([new this.core.HitDamage(5, this.core.HitMask.RED)]);
       event.player.sendMessage("The egg explodes in your hands! You were told to collect a different colour.");
       event.handled = true;
       return true;
     }
-    state.stats.eggsCollected++;
     const bag = state.bag;
     const bagTotal = bag.red + bag.green + bag.blue;
     if (bagTotal < Items.collectorCapacity(event.player)) bag[call]++;
     else if (!Items.give(event.player, event.groundItemId, 1)) {
+      // No room: the egg stays on the ground.
       event.player.sendMessage("You have no room for that egg.");
       event.handled = true;
       return true;
     }
+    removeEgg();
+    state.stats.eggsCollected++;
     event.player.sendMessage(`You collect a ${call} egg.`);
     event.handled = true;
     return true;
@@ -1283,6 +1303,8 @@ class BarbarianAssaultMatch {
         Points.award(player, state.role, award.points);
         received = award.points;
       }
+      // On to the next wave; wave 10 puts the player back on wave 1 (Wiki: Honour points, oldid 15300924).
+      Points.setWave(player, this.wave >= 10 ? 1 : this.wave + 1);
       this.api.emitCustomEvent("barbarian-assault:wave-complete", { player, wave: this.wave, queen: this.wave >= 10 });
       player.sendMessage(`Wave ${this.wave} complete. You receive ${received} Honour Points in the ${data.ROLE_LABEL[state.role]} role.`);
       state.bag = { red: 0, green: 0, blue: 0 };
@@ -1425,6 +1447,8 @@ class MatchArea extends (require("../../../src/main/typescript/elvarg/game/model
     this.match = match;
   }
 
+  /** The arena is multi-combat: without this, Area.isMulti() is false and a Penance fighting one player cannot be hit by anyone else. */
+  isMulti() { return true; }
   getName() { return this.match?.arena?.name ?? "Barbarian Assault"; }
   allowSummonPet() { return false; }
   /** No follower comes in either (Wiki: Barbarian Assault): a following pet waits outside. */

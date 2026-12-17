@@ -4,7 +4,7 @@
  * Keeps the world map's player marker on the player while the map is open. Opening the map sends
  * worldmap_transmitdata (1749) with the player's position (PacketSender.toggleWorldMap); after
  * that, as in OSRS captures (docs/world-map.md), the server sends it again every 3 ticks, but
- * only when it changed since the last send:
+ * only when it (or the player's grave, sent along with it) changed since the last send:
  * - on land, the player's position from the start of that tick;
  * - aboard a boat, the boat's own tile after it moved that tick.
  */
@@ -23,7 +23,9 @@ const boatUpdates = new Set();
 function send(player, location) {
   const packetSender = player.getPacketSender();
   const packed = packWorldMapCoord(location.getX(), location.getY(), location.getZ());
-  if (packed !== packetSender.getWorldMapPosition()) packetSender.sendWorldMapPosition(location);
+  // UNVERIFIED: no capture has the grave appear or go while the map is open and the player stands still.
+  const graveChanged = packetSender.worldMapGrave() !== packetSender.getSentWorldMapGrave();
+  if (packed !== packetSender.getWorldMapPosition() || graveChanged) packetSender.sendWorldMapPosition(location);
 }
 
 function updateWorldMapPosition({ player }) {

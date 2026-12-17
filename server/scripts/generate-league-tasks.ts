@@ -17,8 +17,11 @@
 // joins the two; the cache's name wins where the Wiki spells a task differently.
 //
 // `--save <dir>` keeps the fetched wikitext as <dir>/<league key>.wikitext; `--from <dir>` reads those
-// instead of fetching, so a run can be repeated offline; `--check` regenerates and fails when the
-// committed file differs. The output is deterministic: the same inputs give an identical file.
+// instead of fetching, so a run can be repeated offline; combining --from and --save fills
+// missing snapshot pages from the Wiki while retaining already captured inputs; `--check` regenerates and fails when the
+// committed file differs. --preserve-offline-from <file> --baseline-sha256 <hash> preserves
+// offline leagues unchanged when their mirror input is unavailable; their baseline is an explicit
+// hashed generation input, not a claim to regenerate them. The output is deterministic: the same inputs give an identical file.
 //
 // A past league with an era cache (`era`: Trailblazer Reloaded, Raging Echoes) takes each task's
 // name, description, category and area from the cache Jagex served during that league, fetched from
@@ -48,8 +51,10 @@
 // in the report) and can be mapped later in plugins/modes/data/league-task-triggers.json.
 import fs = require("fs");
 import path = require("path");
+import { createHash } from "crypto";
 import { CachePipeline } from "../src/main/typescript/elvarg/game/cache/CachePipeline";
 import { CacheDefinitions } from "../src/main/typescript/elvarg/game/cache/CacheDefinitions";
+import { ObjectIdentifiers } from "../src/main/typescript/elvarg/util/ObjectIdentifiers";
 import { EraCache, EraLeague, EraTask, eraLeague } from "./league-era-cache";
 
 const OUTPUT = path.resolve(__dirname, "../plugins/modes/data/league-tasks.json");
@@ -117,8 +122,10 @@ const POINTS_ENUM = 2671;
  *   identical.
  * The tier is param 1852 in Trailblazer Reloaded's task structs, 2044 in Raging Echoes' (876 before).
  */
-interface League { type: number; key: string; name: string; page: string; template: string; points: Record<number, number>; fromCache?: boolean; era?: EraCache }
+interface League { type: number; key: string; name: string; page: string; template: string; points: Record<number, number>; fromCache?: boolean; era?: EraCache; offline?: boolean }
 const LEAGUES: League[] = [
+  // Trailblazer League (2020) is read from the offline Wiki mirror: `node scripts/generate-league2-tasks.mjs <wiki.db> <out.json> <dir>/trailblazer-league.wikitext`, then `--from <dir>` (docs/plans/leagues-ii.md).
+  { type: 2, key: "trailblazer-league", name: "Trailblazer League", page: "Trailblazer_League_(2020)/Tasks", template: "LeagueTaskRow", points: { 1: 10, 2: 50, 3: 100, 4: 250, 5: 500 }, offline: true },
   { type: 4, key: "trailblazer-reloaded", name: "Trailblazer Reloaded", page: "Trailblazer_Reloaded_League/Tasks", template: "TRLTaskRow", points: { 1: 10, 2: 40, 3: 80, 4: 200, 5: 400 }, era: { openrs2: 1642, date: "2023-12-12", tierParam: 1852 } },
   { type: 5, key: "raging-echoes", name: "Raging Echoes", page: "Raging_Echoes_League/Tasks", template: "RELTaskRow", points: { 1: 10, 2: 30, 3: 80, 4: 200, 5: 400 }, era: { openrs2: 2023, date: "2025-01-15", tierParam: 2044 } },
   { type: 6, key: "demonic-pacts", name: "Demonic Pacts", page: "Demonic_Pacts_League/Tasks", template: "DPLTaskRow", points: {}, fromCache: true },
@@ -234,7 +241,7 @@ function skillsOf(requirements: string): Array<{ skill: string; level: number }>
 interface CacheTask { category: number; area: number }
 
 /** A row of the cache's own list, by position: what the client shows for it. */
-interface CacheListRow { position: number; name: string; description: string; tier: number; area: number; category: number; inLeague: boolean }
+interface CacheListRow { position: number; rowId: number; name: string; description: string; tier: number; area: number; category: number; inLeague: boolean }
 
 /** The cache's own task list in position order (enum 5950 -> table 118 rows). */
 function cacheList(): CacheListRow[] {
@@ -245,7 +252,7 @@ function cacheList(): CacheListRow[] {
     if (!row || row.tableId !== TASK_TABLE) throw new Error(`Enum ${TASK_ENUM} position ${position} is not a row of table ${TASK_TABLE}`);
     const column = (id: number) => row.columns.get(id)?.[0];
     list.push({
-      position, name: String(column(COLUMNS.name) ?? ""), description: String(column(COLUMNS.description) ?? ""),
+      position, rowId: rowId as number, name: String(column(COLUMNS.name) ?? ""), description: String(column(COLUMNS.description) ?? ""),
       tier: Number(column(COLUMNS.difficulty) ?? TABLE_DEFAULT), area: Number(column(COLUMNS.area) ?? TABLE_DEFAULT),
       category: Number(column(COLUMNS.category) ?? TABLE_DEFAULT), inLeague: Number(column(COLUMNS.inCurrentLeague) ?? 0) === 1,
     });
@@ -326,6 +333,11 @@ function questNames(): Map<string, string> {
     if (!file.endsWith(".js")) continue;
     const source = fs.readFileSync(path.join(QUESTS_DIR, file), "utf8");
     for (const match of source.matchAll(/^\s+name: "([^"]+)",?\s*$/gm)) names.set(plainName(match[1]), match[1]);
+    // A quest may name itself through a constant of its file (`const PAGE = "..."` ... `name: PAGE`).
+    for (const [, constant] of source.matchAll(/^\s+name: ([A-Z_]+),?\s*$/gm)) {
+      const name = new RegExp(`const ${constant} = "([^"]+)"`).exec(source)?.[1];
+      if (name) names.set(plainName(name), name);
+    }
   }
   return names;
 }
@@ -499,7 +511,7 @@ const MINIGAME_COMPLETIONS: Array<[RegExp, string[]]> = [
   [/^Complete Tombs of Amascut on normal or Expert(?: \d+ times)?$/i, ["Tombs of Amascut", "XM: Tombs of Amascut"]],
   [/^Defeat the Moons of Peril(?: \d+ times)?$/i, ["Moons of Peril"]],
   [/^Defeat the Royal Titans(?: \d+ times)?$/i, ["Royal Titans"]],
-  [/^Help the pyromancers defeat the Wintertodt(?: \d+ times)?$/i, ["Wintertodt"]],
+  [/^Help the pyromancers (?:defeat|subdue) the Wintertodt(?: \d+ times)?$/i, ["Wintertodt"]],
   [/^Defeat the Doom of Mokhaiotl at any delve level$/i, ["Doom of Mokhaiotl"]],
   [/^Loot a Chest \(Barrows\) once$/i, ["Barrows"]],
 ];
@@ -716,8 +728,10 @@ type Rect = [number, number, number, number];
  */
 interface PlaceDef {
   key: string; names: string[]; page: string;
-  wikiPolygon?: true; slayerArea?: string; server?: { rects?: Rect[]; polygon?: Array<[number, number]>; from: string }; flood?: { from?: [number, number, number]; centre?: true; cap: number; bbox?: true };
+  wikiPolygon?: true; slayerArea?: string; server?: { rects?: Rect[]; polygon?: Array<[number, number]>; except?: Rect[]; from: string }; flood?: { from?: [number, number, number]; centre?: true; cap: number; bbox?: true };
   spawns?: string[];
+  /** The page pins only the surface way in to an underground place, so its points can't check the bounds. */
+  unpinned?: true;
   locLines?: { pages: string[]; location: string; pad?: number; square?: true };
 }
 interface Place { name: string; page: string; source: string; rects: Rect[] }
@@ -725,6 +739,17 @@ interface Place { name: string; page: string; source: string; rects: Rect[] }
 const MAX_PLACE_RECTS = 192;
 
 const PLACE_DEFS: PlaceDef[] = [
+  // Both Pottery Ovens in the east Civitas workshop share a cache ID with other stations.
+  { key: "civitas-pottery-ovens", names: ["Civitas pottery ovens"], page: "Civitas_illa_Fortis", unpinned: true,
+    server: { rects: [[1764, 3094, 1764, 3094], [1767, 3094, 1767, 3094]], from: "rev 242 cache placement of the east Civitas workshop ovens" } },
+  // Demonic Pacts places only the overlay names. Auburn Valley is the Wiki's outline; the dungeons and
+  // Ungael are their map squares; Hosidius and the castle (its south-west tower anvil too) are boxes of ours.
+  { key: "auburn-valley", names: ["Auburn Valley"], page: "Auburn_Valley", server: { polygon: [[1384, 3169], [1379, 3174], [1379, 3175], [1378, 3175], [1378, 3177], [1375, 3180], [1353, 3180], [1348, 3185], [1348, 3196], [1344, 3200], [1344, 3297], [1333, 3312], [1333, 3322], [1325, 3330], [1325, 3333], [1330, 3338], [1330, 3348], [1340, 3348], [1348, 3356], [1348, 3380], [1380, 3412], [1400, 3412], [1418, 3394], [1480, 3364], [1513, 3364], [1529, 3348], [1529, 3326], [1525, 3326], [1511, 3319], [1504, 3312], [1484, 3312], [1468, 3304], [1460, 3296], [1460, 3292], [1448, 3286], [1421, 3286], [1421, 3286], [1421, 3275], [1411, 3270], [1402, 3270], [1402, 3268], [1401, 3267], [1401, 3266], [1400, 3266], [1400, 3263], [1399, 3262], [1399, 3259], [1411, 3253], [1411, 3250], [1402, 3241], [1402, 3226], [1413, 3215], [1413, 3198]], except: [[1336, 3330, 1452, 3400]], from: "the Wiki's highlighted area, less Auburnvale (a box round its location pins)" } },
+  { key: "deep-wilderness-dungeon", unpinned: true, names: ["Deep Wilderness Dungeon"], page: "Deep_Wilderness_Dungeon", server: { rects: [[3008, 10304, 3071, 10367]], from: "the dungeon's map square" } },
+  { key: "wilderness-god-wars-dungeon", unpinned: true, names: ["Wilderness God Wars Dungeon"], page: "Wilderness_God_Wars_Dungeon", server: { rects: [[3008, 10112, 3071, 10175]], from: "the dungeon's map square" } },
+  { key: "ungael", names: ["Ungael"], page: "Ungael", server: { rects: [[2240, 4032, 2303, 4095]], from: "the island's map square" } },
+  { key: "hosidius", names: ["Hosidius"], page: "Hosidius", server: { rects: [[1664, 3456, 1855, 3647]], from: "a box round the town and its altars" } },
+  { key: "kourend-castle", names: ["Kourend Castle"], page: "Kourend_Castle", server: { rects: [[1590, 3645, 1660, 3700]], from: "a box round the castle and its south-west anvil" } },
   // The Wiki's own outlines.
   // The Resource Area's pins are its fence's corners.
   { key: "resource-area", names: ["Wilderness Resource Area", "Resource Area"], page: "Resource_Area", flood: { centre: true, cap: 600 } },
@@ -749,6 +774,10 @@ const PLACE_DEFS: PlaceDef[] = [
   // The cache's walls around the Wiki's point.
   { key: "crafting-guild", names: ["Crafting Guild"], page: "Crafting_Guild", flood: { cap: 400 } },
   { key: "farming-guild", names: ["Farming Guild"], page: "Farming_Guild", flood: { cap: 1500 } },
+  { key: "cooks-guild", names: ["Cooks' Guild"], page: "Cooks'_Guild", wikiPolygon: true },
+  { key: "lumbridge-castle", names: ["Lumbridge Castle"], page: "Lumbridge_Castle", wikiPolygon: true },
+  // "Use the Northern Staircase in Lumbridge Castle": the ground floor round the staircase at 3204,3229 (the other is at 3204,3207).
+  { key: "lumbridge-castle-north-stairs", names: ["Lumbridge Castle north staircase"], page: "Lumbridge_Castle", server: { rects: [[3201, 3224, 3210, 3234]], from: "the ground round the north staircase in the cache's map" } },
   { key: "myths-guild", names: ["Myths' Guild"], page: "Myths'_Guild", flood: { from: [2457, 2848, 0], cap: 800 } },
   { key: "tree-gnome-stronghold", names: ["Tree Gnome Stronghold"], page: "Tree_Gnome_Stronghold", flood: { cap: 12000 } },
   { key: "tree-gnome-village", names: ["Tree Gnome Village"], page: "Tree_Gnome_Village_(location)", flood: { cap: 3000 } },
@@ -788,6 +817,29 @@ const PLACE_DEFS: PlaceDef[] = [
   // The Mage Arena bank cave (deep Wilderness, reached by the lever): the page's pin is the surface
   // building; the room itself is the cave, where Gundai the banker stands among the crates.
   { key: "mage-arena-bank", names: ["Mage Arena bank", "Mage Arena"], page: "Mage_Arena_bank", server: { rects: [[2526, 4705, 2546, 4730]], from: "the Mage Arena bank cave's room" }, spawns: ["Gundai#1600"] },
+  // The Port Sarim jail's cells (its prisoners), and the ground round the Colossal Wyrm's remains in the
+  // Avium Savannah (the Wiki's pin at 1640,2921; the box's size is ours).
+  { key: "port-sarim-jail", names: ["Port Sarim Jail"], page: "Wormbrain", server: { rects: [[3009, 3178, 3020, 3197]], from: "the jail's cells, round their spawns" } },
+  { key: "colossal-wyrm-remains", names: ["Colossal Wyrm Remains"], page: "Colossal_Wyrm_Remains", server: { rects: [[1625, 2906, 1655, 2936]], from: "fifteen tiles round the page's pin" } },
+  // "Pray at the Southern / Western Chaos Temple": the Wiki's Chaos Temple (Wilderness) (level 12; its page pins 3240,3608, so a
+  // box of ours round it) and Chaos Temple (church) (level 38, west of the Lava Maze; its outline).
+  { key: "southern-chaos-temple", names: ["Southern Chaos Temple"], page: "Chaos_Temple_(Wilderness)", server: { rects: [[3232, 3600, 3248, 3616]], from: "eight tiles round the page's pin" } },
+  { key: "western-chaos-temple", names: ["Western Chaos Temple"], page: "Chaos_Temple_(church)", wikiPolygon: true },
+  // "Get your revenge against a Dark Wizard, south of Varrock": the dark wizards at the Varrock stone circle (the Wiki's
+  // spawn table, 3223-3232 x 3363-3374), a few tiles round them; the other dark wizards are elsewhere.
+  { key: "varrock-stone-circle", names: ["Varrock stone circle"], page: "Dark_wizard", server: { rects: [[3217, 3357, 3238, 3380]], from: "a few tiles round the dark wizards' spawns at the stone circle" }, spawns: ["Dark wizard#5086"] },
+  // Leagues IV's "Enter Zanaris", "Enter the Kalphite Lair" and the Wizards' Tower's lesser demon: Zanaris is
+  // the map square block round the page's pin, the lair the server's Slayer area, the tower a box round it
+  // (its cage demon is on the top floor; no other lesser demon stands in the box).
+  { key: "zanaris", names: ["Zanaris"], page: "Zanaris", server: { rects: [[2368, 4352, 2495, 4479]], from: "the map squares round the page's pin" } },
+  { key: "kalphite-lair", unpinned: true, names: ["Kalphite Lair"], page: "Kalphite_Lair", slayerArea: "Kalphite Lair" },
+  { key: "wizards-tower", names: ["Wizards' Tower"], page: "Wizards'_Tower", server: { rects: [[3100, 3150, 3120, 3170]], from: "a box round the tower" } },
+  // Lumbridge's tree patch (Leagues IV's "Check a grown Magic Tree in Lumbridge"): the Wiki's Tree patch table pins it
+  // at 3193,3231 (a square of radius 2.5); the box is eight tiles round it.
+  { key: "lumbridge-tree-patch", names: ["Lumbridge tree patch"], page: "Tree_patch/Patches", server: { rects: [[3185, 3223, 3201, 3239]], from: "eight tiles round the Wiki's pin for the patch" } },
+  // "Chop a log from a potato tree": the two trees the Wiki's Raging Echoes guide pins in potato fields, the Lonely tree
+  // (3147,3273) and the Oak tree (3259,3300); three tiles round each, for the woodcutter beside it (ours).
+  { key: "potato-trees", names: ["Potato field trees"], page: "Guide:Raging_Echoes_League/Varlamore_First_Region", server: { rects: [[3144, 3270, 3150, 3276], [3256, 3297, 3262, 3303]], from: "three tiles round the two trees the Wiki's guide pins (3147,3273 and 3259,3300)" } },
   // The Citharede Abbey (the Giants' Plateau, east of Al Kharid): the abbey and its cabbage field
   // round the page's own pin (it has no polygon).
   { key: "citharede-abbey", names: ["Citharede Abbey"], page: "Citharede_Abbey", server: { rects: [[3402, 3171, 3423, 3188]], from: "the abbey and its cabbage field" } },
@@ -795,8 +847,15 @@ const PLACE_DEFS: PlaceDef[] = [
   // bank chest stand, three tiles round each pin, and Puro-Puro's map square. Three, not two: a pin is
   // its object's south-west tile, and a 3x3 one (Shayzien's yews) has its north and east sides three off;
   // the Sunset Coast pit's pin is a tile south of the pit (the cache's 1519,3001).
+  // "Mine 5 gem rocks in a row without failing in Shilo Village": the Gem rocks page's Shilo Village mine pins (surface and underground); the Wiki also lists gem rocks in Lunar Isle's mine and on The Onyx Crest.
+  { key: "shilo-village-gem-rocks", names: ["Shilo Village gem rocks"], page: "Gem_rocks", locLines: { pages: ["Gem_rocks"], location: "Shilo Village mine", pad: 3 } },
   { key: "stonecutter-outpost-rocks", names: ["Stonecutter Outpost rocks"], page: "Coal_rocks", locLines: { pages: ["Coal_rocks", "Mithril_rocks"], location: "Stonecutter Outpost", pad: 3 } },
-  { key: "tlati-rainforest-trees", names: ["Tlati Rainforest trees"], page: "Teak_tree", locLines: { pages: ["Teak_tree", "Mahogany_tree"], location: "Tlati Rainforest", pad: 3 } },
+  // Approximate the peninsula around the Wiki's rainforest, Tal Teklan and Kastori pins.
+  // Keep the cut across the channel north of Aldarin, east of the mainland's lowest trees.
+  { key: "tlati-rainforest-trees", names: ["Tlati Rainforest trees"], page: "Tlati_Rainforest",
+    server: { rects: [[1216, 3000, 1399, 3167], [1248, 2960, 1383, 2999], [1248, 3168, 1383, 3199]],
+      except: [[1308, 2960, 1399, 3007], [1344, 3180, 1383, 3199], [1375, 3168, 1383, 3179]],
+      from: "approximate surface peninsula around the Wiki map pins for Tlati Rainforest, Tal Teklan and Kastori, trimmed at the Aldarin channel and Auburn Valley" } },
   { key: "shayzien-yew-trees", names: ["Shayzien yew trees"], page: "Yew_tree", locLines: { pages: ["Yew_tree"], location: "Shayzien", pad: 3 } },
   { key: "forsaken-tower-magic-trees", names: ["Forsaken Tower magic trees"], page: "Magic_tree", locLines: { pages: ["Magic_tree"], location: "The Forsaken Tower (location)", pad: 3 } },
   { key: "rellekka-sand-pit", names: ["Rellekka sand pit"], page: "Sand_pit", locLines: { pages: ["Sand_pit"], location: "Rellekka", pad: 3 } },
@@ -1010,7 +1069,8 @@ function resolvePlaces() {
       const rects = others.reduce((kept: Rect[], other) => kept.flatMap((rect) => withoutRect(rect, other)), area.boxes.map(([minX, minY, maxX, maxY]) => [minX, minY, maxX, maxY] as Rect));
       Object.assign(place, { rects, source: `Slayer area ${def.slayerArea}` });
     } else if (def.server) {
-      Object.assign(place, { rects: def.server.rects ?? polygonRects(def.server.polygon!), source: def.server.from });
+      const rects = (def.server.except ?? []).reduce((kept: Rect[], other) => kept.flatMap((rect) => withoutRect(rect, other)), def.server.rects ?? polygonRects(def.server.polygon!));
+      Object.assign(place, { rects, source: def.server.from });
     } else if (def.locLines) {
       const pins = def.locLines.pages.flatMap((page) => locationPins(placePages.get(page) ?? "", def.locLines!.location));
       if (!pins.length) throw new Error(`place ${def.key}: no location line of ${def.locLines.location} on ${def.locLines.pages.join(", ")}`);
@@ -1033,7 +1093,7 @@ function resolvePlaces() {
         const out = tiles.find(([x, y]) => !placeHolds(place, x, y));
         if (out) throw new Error(`place ${def.key}: ${spec} spawns at ${out.join(",")}, outside it`);
       }
-    } else if (!def.locLines && !points.some(([x, y]) => placeHolds(place, x, y))) {
+    } else if (!def.locLines && !def.unpinned && !points.some(([x, y]) => placeHolds(place, x, y))) {
       // (A location-line place is built round its own pins, so it holds them by construction.)
       throw new Error(`place ${def.key}: none of ${def.page}'s map points (${points.map((p) => p.join(",")).join(" ") || "none"}) is inside it`);
     }
@@ -1296,10 +1356,11 @@ function combatTrigger(name: string, description: string, names: Names): Trigger
   return null;
 }
 
-function deriveTrigger(fullName: string, rawDescription: string, names: Names, wikiDescription = ""): { trigger?: Trigger; unmapped?: string } {
+function deriveTrigger(fullName: string, rawDescription: string, names: Names, wikiDescription = "", leagueType?: number): { trigger?: Trigger; unmapped?: string } {
   const { npcs, quests, items, homes } = names;
   // "Successfully Cut a Red Topaz" is cutting one.
-  const name = fullName.replace(/^Successfully ([a-z])/i, (_all, letter: string) => letter.toUpperCase());
+  // "10 Skotizo Kills", "1 Tempoross Kill" are the kill tasks "Kill 10 Skotizo" (the description names the place or the minigame verb).
+  const name = fullName.replace(/^Successfully ([a-z])/i, (_all, letter: string) => letter.toUpperCase()).replace(/^(\d+) (.+?) Kills?$/i, "Kill $1 $2");
   let description = withoutRestatement(name, rawDescription);
   let match: RegExpExecArray | null;
   if ((match = /^Reach Level (\d+) ([A-Za-z]+)$/.exec(name)) && SKILLS[match[2].toLowerCase()]) {
@@ -1345,7 +1406,7 @@ function deriveTrigger(fullName: string, rawDescription: string, names: Names, w
   }
   // "Help the Spirit Anglers defeat Tempoross": Tempoross subdued (the minigame's tempoross:subdued;
   // no NPC dies).
-  if ((match = /^Help the Spirit Anglers defeat Tempoross(?: (\d+) times)?\.?$/i.exec(description))) {
+  if ((match = /^Help the Spirit Anglers (?:defeat|subdue) (?:the )?Tempoross(?: (\d+) times)?\.?$/i.exec(description))) {
     return { trigger: { kind: "tempoross", count: match[1] ? Number(match[1]) : 1 } };
   }
   // A key chest opened ("Open 15 of either Larran's Small Chest or Larran's Big Chest").
@@ -1495,7 +1556,7 @@ function deriveTrigger(fullName: string, rawDescription: string, names: Names, w
     if (/^Use the pottery oven in Civitas illa Fortis to make something out of soft clay\.?$/i.test(description)) {
       // Credited by the oven's own success event ("pottery:fired"), not the click, so an empty oven or
       // a cracked piece is no deed.
-      return { trigger: { kind: "object-op", objectIds: [58655], option: "fire", event: "pottery:fired", count: 1 } };
+      return { trigger: { kind: "object-op", objectIds: [ObjectIdentifiers.POTTERY_OVEN_2], place: "civitas-pottery-ovens", option: "fire", event: "pottery:fired", count: 1 } };
     }
     // "Open 28 Coin Pouches at once": one Open-all covering that many ("Open-all" is the option).
     if ((match = /^Open (\d+) Coin Pouches at once\.?$/i.exec(description)) && /^Open \d+ Coin Pouches At Once$/i.test(name)) {
@@ -1615,7 +1676,8 @@ function deriveTrigger(fullName: string, rawDescription: string, names: Names, w
   // "Enter the Crafting Guild", "Visit Ferox Enclave": the player inside a place the server knows
   // the bounds of (where its guild, dungeon or island lies, "in the Kebos Lowlands", says nothing more).
   if ((match = /^(?:Enter|Visit) (.+)$/.exec(name))) {
-    const said = /^(?:Enter|Visit) (.+?)(?: in (?:the )?[A-Z][A-Za-z' ]+)?\.?$/.exec(description);
+    // A trailing " in <Place>" or a compass pointer ("west of Varrock") says where, not which place.
+    const said = /^(?:Enter|Visit) (.+?)(?: (?:in|(?:north|south|east|west) of) (?:the )?[A-Z][A-Za-z' ]+)?\.?$/.exec(description);
     const place = placeNamed(match[1]);
     return place && said && placeNamed(said[1]) === place ? { trigger: { kind: "enter", place } } : {};
   }
@@ -1740,7 +1802,8 @@ function deriveTrigger(fullName: string, rawDescription: string, names: Names, w
   // "Complete 5 Speed Tasks", "Complete all tasks for 3 bosses", "Kraken Combat Achievements"
   // (every task of that monster; the description names it as the plugin may: "for the Giant Mole").
   if ((match = /^Combat Achievements (Easy|Medium|Hard|Elite|Master|Grandmaster) Tier$/i.exec(name))) return { trigger: { kind: "ca-tier", tier: match[1] } };
-  if ((match = /^(\d+) Combat Achievements$/i.exec(name))) return { trigger: { kind: "ca-count", count: Number(match[1]) } };
+  if ((match = /^(\d+) Combat Achievements?$/i.exec(name))) return { trigger: { kind: "ca-count", count: Number(match[1]) } };
+  if ((match = /^(\d+) Combat Achievement Points$/i.exec(name))) return { trigger: { kind: "ca-points", points: Number(match[1]) } };
   if ((match = /^Complete (\d+) Speed Tasks?$/i.exec(name))) return { trigger: { kind: "ca-count", count: Number(match[1]), type: "speed" } };
   if ((match = /^Complete all tasks for (\d+) bosse?s?$/i.exec(name))) return { trigger: { kind: "ca-bosses", count: Number(match[1]) } };
   if (/ Combat Achievements$/i.test(name) && ((match = /^Complete all of the Combat Achievements for (?:the )?(.+?)\.?$/i.exec(description))
@@ -1803,8 +1866,14 @@ function deriveTrigger(fullName: string, rawDescription: string, names: Names, w
   // plugin's crop types) or of that crop, in the place that follows. A cactus is only grown in the
   // special patches and a redwood in the Farming Guild, so those places say nothing more.
   if (/^Check the health of /i.test(description)) {
+    // The three places with no bounds of their own are each the one league area holding that crop's
+    // patch there: Karamja for calquats (not Kastori or the Summer Shore), the Desert for Al Kharid's
+    // cactus patch (not the Farming Guild's), Misthalin for Fossil Island's hardwood patches (not the
+    // Locus Oasis or Anglers' Retreat). Any other unknown place leaves the row untriggered.
+    const areas: Record<string, string> = { "on karamja": "karamja", "in al kharid": "kharidian_desert", "on fossil island": "misthalin" };
     const spot = placeOf(description.replace(/\.$/, ""));
-    const said = spot.text.replace(/^Check the health of /i, "");
+    const where = / (on Karamja|in Al Kharid|on Fossil Island)$/i.exec(spot.text);
+    const said = (where ? spot.text.slice(0, where.index) : spot.text).replace(/^Check the health of /i, "");
     const count = Number(/^(\d+) /.exec(said)?.[1] ?? 1);
     const kind = said
       .replace(/^(?:any |an? |\d+ )/i, "").replace(/\.$/, "")
@@ -1816,11 +1885,13 @@ function deriveTrigger(fullName: string, rawDescription: string, names: Names, w
       "crystal tree": "CRYSTAL_TREE", "redwood tree": "REDWOOD",
     };
     // A cactus is the crop itself: a potato cactus, of the same kind of patch, is not one.
-    const crops: Record<string, string> = { "cactus": "CACTUS", "papaya tree": "PAPAYA", "dragonfruit tree": "DRAGONFRUIT", "mahogany tree": "MAHOGANY" };
+    const crops: Record<string, string> = { "cactus": "CACTUS", "potato cactus": "POTATO_CACTUS", "papaya tree": "PAPAYA", "dragonfruit tree": "DRAGONFRUIT", "mahogany tree": "MAHOGANY", "palm tree": "PALM", "magic tree": "MAGIC" };
     const trigger: Trigger | null = crops[kind] ? { kind: "check-health", crops: [crops[kind]], count } : types[kind] ? { kind: "check-health", types: [types[kind]], count } : null;
     if (trigger) {
       // A redwood is only grown in the Farming Guild, so that place says nothing more.
       if (spot.place && spot.place !== "farming-guild") trigger.place = spot.place;
+      // A plain cactus needs no area: the Wiki's note on it lets any patch count.
+      if (where && kind !== "cactus") trigger.area = AREA_IDS.get(areas[where[1].toLowerCase()])!;
       return { trigger };
     }
     return {};
@@ -2166,17 +2237,16 @@ function deriveTrigger(fullName: string, rawDescription: string, names: Names, w
     if (hat !== undefined) return { trigger: { kind: "equip", items: [hat] } };
   }
   // "Equip N unique Echo Item(s)": that many different ones of the echo items over time (they share
-  // slots - the three Virtus and the Ahrim's pieces, the weapons - so they are collected). The names
-  // are the cache's own "echo ..." items and Demonic Pacts' ten echo uniques. One echo item's charge
-  // states ("Echo ahrim's hood 100", ... "0", "(uncharged)") are one item, so they are one unit.
+  // slots, so they are collected). The items are the ones the league's echo bosses drop, as the Wiki
+  // lists them (Demonic Pacts League/Echo bosses and echo equipment). An item merely named "Echo ..."
+  // is not one: Echo boots are the Fortis Colosseum's, and the Echo axe, pickaxe and harpoon, Echo
+  // venator bow and Echo Virtus and Ahrim's robes are Raging Echoes items, never echo drops in
+  // Demonic Pacts.
   if ((match = /^Equip (one|two|three|four|\d+) unique Echo Items?$/i.exec(name))) {
     const words: Record<string, number> = { one: 1, two: 2, three: 3, four: 4 };
     const count = words[match[1].toLowerCase()] ?? Number(match[1]);
-    const uniques = ["Infernal tecpatl", "Fang of the hound", "Shadowflame quadrant", "Devil's element", "Nature's recurve", "V's helm", "King's barrage", "Lithic sceptre", "Drygore blowpipe", "Crystal blessing"];
-    const base = (item: string) => item.replace(/ \d+$/, "").replace(/ \(uncharged\)$/i, "").toLowerCase();
-    const grouped = new Map<string, string[]>();
-    for (const item of new Set([...items.values()].filter((item) => /^echo /i.test(item) && wornItemOf(item, items)))) grouped.set(base(item), (grouped.get(base(item)) ?? []).concat(item));
-    const worn: Array<string | string[]> = [...grouped.values()].map((forms) => (forms.length === 1 ? forms[0] : forms));
+    const uniques = leagueType === 5 ? ["Drygore blowpipe", "Amulet of the monarchs", "Emperor ring", "Devil's element", "Crystal blessing", "Gloves of the Damned", "The dogsword", "Thunder khopesh", "Thousand-dragon ward", "Nature's reprisal", "Sunlight spear", "Sunlit bracers"] : ["Infernal tecpatl", "Fang of the hound", "Shadowflame quadrant", "Devil's element", "Nature's recurve", "V's helm", "King's barrage", "Lithic sceptre", "Drygore blowpipe", "Crystal blessing"];
+    const worn: string[] = [];
     for (const unique of uniques) { const item = wornItemOf(unique, items); if (item) worn.push(item); }
     if (worn.length >= count) return { trigger: { kind: "equip-count", items: worn, count } };
   }
@@ -2460,13 +2530,16 @@ function eraTasksOf(league: League, era: EraLeague, wikiRows: WikiRow[]): EraTas
 /**
  * The tasks of the league the cache carries, in its list's order: the cache row gives the name,
  * description, tier, area and category; the Wiki row of the same id (= position) the requirements,
- * the pact flag and the fuller description the trigger is derived from. A row the cache marks as not in this league is left out; every task must have
- * its Wiki row, and every Wiki row its task.
+ * the pact flag and the fuller description the trigger is derived from. A row the cache marks as not in this league is left out, and so is a
+ * row the Wiki has no row for (reported); every Wiki row must have its task.
  */
 /** The cache league's tasks no rule maps, with the description the rules read (`--unmapped <file>`). */
 const unmappedRows: string[] = [];
 
-function cacheLeagueTasks(league: League, wikiRows: WikiRow[], names: Names, report: string[]): Task[] {
+/** A cache task row the league never had (no Wiki row): the client is sent it as not in this league. */
+interface HiddenRow { position: number; rowId: number; name: string }
+
+function cacheLeagueTasks(league: League, wikiRows: WikiRow[], names: Names, report: string[]): { tasks: Task[]; hidden: HiddenRow[] } {
   const wikiById = new Map<number, WikiRow>();
   for (const row of wikiRows) {
     if (wikiById.has(row.id)) throw new Error(`${league.key}: Wiki id ${row.id} is on two rows`);
@@ -2475,16 +2548,21 @@ function cacheLeagueTasks(league: League, wikiRows: WikiRow[], names: Names, rep
   const tasks: Task[] = [];
   const renamed: string[] = [];
   const skipped: string[] = [];
+  const hidden: HiddenRow[] = [];
   for (const row of cacheList()) {
     if (!row.inLeague) { skipped.push(`${row.position} "${row.name}"`); continue; }
     const wiki = wikiById.get(row.position);
-    if (!wiki) throw new Error(`${league.key}: no Wiki row has id ${row.position} ("${row.name}")`);
+    // A row the Wiki's list doesn't have is not one of the league's tasks as players had them: rev 243
+    // adds position 1593 "Reach Level 99 Sailing" to the list though the league had no Sailing (no
+    // Demonic Pacts task mentions it, and the league is over), the next league's. It is left out,
+    // reported, and listed as `hiddenRows` so the client's list hides it too (Catalog.LeagueTasks).
+    if (!wiki) { hidden.push({ position: row.position, rowId: row.rowId, name: row.name }); continue; }
     wikiById.delete(row.position);
     if (!TIER_NAMES[row.tier]) throw new Error(`${league.key}: position ${row.position} has tier ${row.tier}`);
     if (plain(wiki.name).toLowerCase() !== row.name.toLowerCase()) renamed.push(`${row.position}: Wiki "${plain(wiki.name)}", cache "${row.name}"`);
     // The trigger reads the Wiki's description, which keeps what the cache's short one drops
     // ("Reach level 10 in any skill (not including Agility and Hitpoints)"); the task shows the cache's.
-    const derived = deriveTrigger(row.name, plainTargets(wiki.description), names, wiki.description);
+    const derived = deriveTrigger(row.name, plainTargets(wiki.description), names, wiki.description, league.type);
     const task: Task = {
       id: slug(row.name), wikiId: wiki.id, name: row.name, description: row.description, tier: row.tier, points: league.points[row.tier],
       area: row.area, category: row.category, categorySource: "cache",
@@ -2501,7 +2579,8 @@ function cacheLeagueTasks(league: League, wikiRows: WikiRow[], names: Names, rep
   }
   if (renamed.length) report.push(`${league.key}: named as the cache has them: ${renamed.join("; ")}`);
   if (skipped.length) report.push(`${league.key}: cache rows not in this league: ${skipped.join("; ")}`);
-  return tasks;
+  if (hidden.length) report.push(`${league.key}: cache rows with no Wiki row, left out and hidden from the client's list: ${hidden.map((row) => `${row.position} "${row.name}"`).join("; ")}`);
+  return { tasks, hidden };
 }
 
 function summarise(league: League, tasks: Task[], duplicateWikiIds: string[], unmapped: string[], report: string[]) {
@@ -2518,7 +2597,8 @@ function summarise(league: League, tasks: Task[], duplicateWikiIds: string[], un
 // ---- main -----------------------------------------------------------------------------------------
 
 async function wikitextOf(league: League, options: { from?: string; save?: string }): Promise<string> {
-  if (options.from) return fs.readFileSync(path.join(options.from, `${league.key}.wikitext`), "utf8");
+  if (options.from && (!options.save || fs.existsSync(path.join(options.from, `${league.key}.wikitext`)))) return fs.readFileSync(path.join(options.from, `${league.key}.wikitext`), "utf8");
+  if (league.offline) throw new Error(`${league.key}: no live source; pass --from <dir> holding ${league.key}.wikitext (see the LEAGUES entry)`);
   const url = `https://oldschool.runescape.wiki/w/${league.page}?action=raw`;
   const text = await wikiText(url);
   if (options.save) {
@@ -2534,7 +2614,7 @@ async function wikitextOf(league: League, options: { from?: string; save?: strin
  */
 function homePagesOf(wikitext: string): string[] {
   const pages: string[] = [];
-  for (const [, description] of wikitext.matchAll(/\{\{(?:DPL|REL|TRL)TaskRow\|[^|]*\|([^\n]*?)\|s=/g)) {
+  for (const [, description] of wikitext.matchAll(/\{\{(?:DPL|REL|TRL|League)TaskRow\|[^|]*\|([^\n]*?)\|s=/g)) {
     const subject = /^(?:Defeat|Kill|Slay) (?:an? |the |some |\d+ )?\[\[([^\]|#]+)/.exec(description);
     if (subject && /\b(?:in|on|at|inside|within|beneath|underneath|under)\b (?:the )?(?:\[\[|[A-Z])/.test(description.slice(subject.index + subject[0].length))) pages.push(subject[1].trim());
   }
@@ -2544,7 +2624,7 @@ function homePagesOf(wikitext: string): string[] {
 /** The sets an equip task names by link ("a full set of [[Armadyl armour|...]]", "any piece of the [[Infinity robes]]"). */
 function setPagesOf(wikitext: string): string[] {
   const pages: string[] = [];
-  for (const [, name, description] of wikitext.matchAll(/\{\{(?:DPL|REL|TRL)TaskRow\|([^|]*)\|([^\n]*?)\|s=/g)) {
+  for (const [, name, description] of wikitext.matchAll(/\{\{(?:DPL|REL|TRL|League)TaskRow\|([^|]*)\|([^\n]*?)\|s=/g)) {
     if (!/^Equip /i.test(name)) continue;
     const link = /\b(?:full set of|full|piece of)\s+(?:the |any )?(?:[a-z0-9]+ ){0,3}\[\[([^\]|#]+)/i.exec(description);
     if (link) pages.push(link[1].trim());
@@ -2593,7 +2673,7 @@ function wikiSection(wikitext: string, title: string): string | null {
  */
 function sectionRefsOf(wikitext: string): Array<{ page: string; section: string }> {
   const refs: Array<{ page: string; section: string }> = [];
-  for (const [, description] of wikitext.matchAll(/\{\{(?:DPL|REL|TRL)TaskRow\|[^|]*\|([^\n]*?)\|s=/g)) {
+  for (const [, description] of wikitext.matchAll(/\{\{(?:DPL|REL|TRL|League)TaskRow\|[^|]*\|([^\n]*?)\|s=/g)) {
     if (!/^Equip /i.test(description)) continue;
     for (const link of description.matchAll(/\[\[([^\]|#]+)(?:#([^\]|]+))?\|([^\]]+)\]\]/g)) {
       const section = (link[2] ?? (/weapon$/i.test(link[3].trim()) ? "Weapons" : "")).trim();
@@ -2615,7 +2695,7 @@ function sectionRefsOf(wikitext: string): Array<{ page: string; section: string 
 const SUBJECT_LINK = /^(?:Equip|Make|Create|Craft|Mine|Catch|Chop|Fletch|Blow|Smith|Cook|Brew|Successfully \w+|Trap|Snare|Smelt|Cut)(?: (?:either|any|a|an|the|some|\d+|pair of|chunks of))* \[\[([^\]|#]+)/i;
 function subjectPagesOf(wikitext: string, names: Names): string[] {
   const pages: string[] = [];
-  for (const [, description] of wikitext.matchAll(/\{\{(?:DPL|REL|TRL)TaskRow\|[^|]*\|([^\n]*?)\|s=/g)) {
+  for (const [, description] of wikitext.matchAll(/\{\{(?:DPL|REL|TRL|League)TaskRow\|[^|]*\|([^\n]*?)\|s=/g)) {
     const title = SUBJECT_LINK.exec(description)?.[1].trim();
     if (title && !names.items.has(title.toLowerCase()) && !names.npcs.has(title.toLowerCase())) pages.push(title.replace(/^./, (first) => first.toUpperCase()));
   }
@@ -2633,7 +2713,7 @@ function infoboxNames(wikitext: string, templates: string[]): string[] {
 /** The NPC pages the talk and pet tasks link to ("Talk to a [[Gladiator (Fortis Colosseum)]]"), saved as `<dir>/npcs/<page>.wikitext`. */
 function operatedPagesOf(wikitext: string): string[] {
   const pages: string[] = [];
-  for (const [, description] of wikitext.matchAll(/\{\{(?:DPL|REL|TRL)TaskRow\|(?:Talk to|Pet) [^|]*\|([^\n]*?)\|s=/g)) {
+  for (const [, description] of wikitext.matchAll(/\{\{(?:DPL|REL|TRL|League)TaskRow\|(?:Talk to|Pet) [^|]*\|([^\n]*?)\|s=/g)) {
     const subject = /^(?:Talk to|Pet) (?:any |an? |the )?(?:\[\[[^\]]+\]\]'s )?\[\[([^\]|#]+)/i.exec(description);
     // A title's first letter is the Wiki's capital ("[[port master]]" is Port master).
     if (subject) pages.push(subject[1].trim().replace(/^./, (first) => first.toUpperCase()));
@@ -2683,8 +2763,8 @@ function homesOf(wikitext: string): string[] {
 
 /** A Wiki page by its title, following a redirect; saved as <dir>/<kind>/<title>.wikitext like the task pages. */
 async function wikiPageOf(kind: string, page: string, options: { from?: string; save?: string }): Promise<string> {
-  const file = `${page.replace(/ /g, "_").replace(/\//g, "_")}.wikitext`;
-  if (options.from) return fs.readFileSync(path.join(options.from, kind, file), "utf8");
+  const file = `${fileSafe(page.replace(/ /g, "_").replace(/\//g, "_"))}.wikitext`;
+  if (options.from && (!options.save || fs.existsSync(path.join(options.from, kind, file)))) return fs.readFileSync(path.join(options.from, kind, file), "utf8");
   let title = page;
   let text = "";
   for (let hop = 0; hop < 3; hop++) {
@@ -2706,8 +2786,8 @@ async function wikiPageOf(kind: string, page: string, options: { from?: string; 
  * equipment's Crystal armour heading) is that section, so the page's other tables are not the set.
  */
 async function setPageOf(page: string, options: { from?: string; save?: string }): Promise<string> {
-  const file = `${page.replace(/ /g, "_").replace(/\//g, "_")}.wikitext`;
-  if (options.from) return fs.readFileSync(path.join(options.from, "sets", file), "utf8");
+  const file = `${fileSafe(page.replace(/ /g, "_").replace(/\//g, "_"))}.wikitext`;
+  if (options.from && (!options.save || fs.existsSync(path.join(options.from, "sets", file)))) return fs.readFileSync(path.join(options.from, "sets", file), "utf8");
   let title = page;
   let section: string | null = null;
   let text = "";
@@ -2727,14 +2807,19 @@ async function setPageOf(page: string, options: { from?: string; save?: string }
   return text;
 }
 
+/** A page title as a saved file's name: the characters Windows refuses in one ("Guide:Raging_Echoes_League/..."). */
+function fileSafe(name: string): string {
+  return name.replace(/[:*?"<>|]/g, "_");
+}
+
 /** A place's Wiki page, saved as <dir>/places/<page>.wikitext like the task pages. */
 async function placePageOf(page: string, options: { from?: string; save?: string }): Promise<string> {
-  if (options.from) return fs.readFileSync(path.join(options.from, "places", `${page}.wikitext`), "utf8");
+  if (options.from && (!options.save || fs.existsSync(path.join(options.from, "places", `${fileSafe(page)}.wikitext`)))) return fs.readFileSync(path.join(options.from, "places", `${fileSafe(page)}.wikitext`), "utf8");
   const url = `https://oldschool.runescape.wiki/w/${encodeURIComponent(page).replace(/%2F/g, "/")}?action=raw`;
   const text = await wikiText(url);
   if (options.save) {
-    fs.mkdirSync(path.join(options.save, "places"), { recursive: true });
-    fs.writeFileSync(path.join(options.save, "places", `${page}.wikitext`), text);
+    fs.mkdirSync(path.dirname(path.join(options.save, "places", `${fileSafe(page)}.wikitext`)), { recursive: true });
+    fs.writeFileSync(path.join(options.save, "places", `${fileSafe(page)}.wikitext`), text);
   }
   return text;
 }
@@ -2761,6 +2846,19 @@ async function main() {
   const option = (flag: string) => { const index = argv.indexOf(flag); return index >= 0 ? argv[index + 1] : undefined; };
   const options = { from: option("--from"), save: option("--save"), check: argv.includes("--check"), unmapped: option("--unmapped") };
 
+  // Offline leagues have a separate Wiki-mirror producer. Preserve their complete section
+  // only when the caller explicitly identifies an immutable baseline by content hash.
+  const baselinePath = option("--preserve-offline-from");
+  const baselineHash = option("--baseline-sha256");
+  if (!!baselinePath !== !!baselineHash) throw new Error("pass both --preserve-offline-from and --baseline-sha256");
+  const baselineText = baselinePath ? fs.readFileSync(baselinePath, "utf8") : null;
+  if (baselineText && createHash("sha256").update(baselineText).digest("hex") !== baselineHash) throw new Error("offline baseline hash mismatch");
+  const baseline = baselineText ? JSON.parse(baselineText) : null;
+  const preserved = baseline ? LEAGUES.filter(league => league.offline) : [];
+  for (const league of preserved) {
+    if (baseline.leagues?.[league.type]?.key !== league.key || !Array.isArray(baseline.leagues[league.type].tasks)) throw new Error(`baseline lacks ${league.key}`);
+    LEAGUES.splice(LEAGUES.indexOf(league), 1);
+  }
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   const cache = cacheTasks();
   for (const league of LEAGUES) if (league.fromCache) league.points = cachePoints();
@@ -2847,7 +2945,7 @@ async function main() {
   resolvePlaces();
 
   const output: Record<string, unknown> = {
-    $comment: "Generated by server/scripts/generate-league-tasks.ts (yarn generate:league-tasks) from the OSRS Wiki's Trailblazer_Reloaded_League/Tasks, Raging_Echoes_League/Tasks and Demonic_Pacts_League/Tasks pages, the rev 241 cache and each past league's own cache from the OpenRS2 Archive (`eraCache`); never edit by hand (docs/leagues.md, Tasks). A task's position in its league's list is its completion bit for the client (script 9470): its `position` where the league is `fromCache` (Demonic Pacts, whose list is the cache's own, in the cache's order; `pactTask` marks the tasks that award a pact point), else its index; saves hold the string ids (the Wiki name's slug). A league with an `eraCache` shows its tasks' name, description, category and area as that cache has them (`categorySource: \"era\"`); otherwise `category` is the cache's where the current league's task table (118) has the task by name, else a rule in the generator (`categorySource`). `points` are the league's tier points; `areas` the client's area enum (3412) ids by the Wiki's region names. `trigger` is a derived, verified award trigger (docs/leagues.md lists the kinds); tasks without one await a mapping in league-task-triggers.json.",
+    $comment: "Generated by server/scripts/generate-league-tasks.ts (yarn generate:league-tasks) from the OSRS Wiki's Trailblazer_Reloaded_League/Tasks, Raging_Echoes_League/Tasks and Demonic_Pacts_League/Tasks pages, the rev 241 cache and each past league's own cache from the OpenRS2 Archive (`eraCache`); never edit by hand (docs/leagues.md, Tasks). A task's position in its league's list is its completion bit for the client (script 9470): its `position` where the league is `fromCache` (Demonic Pacts, whose list is the cache's own, in the cache's order; `pactTask` marks the tasks that award a pact point; `hiddenRows` are its cache rows with no Wiki row, left out and sent to the client as not in this league), else its index; saves hold the string ids (the Wiki name's slug). A league with an `eraCache` shows its tasks' name, description, category and area as that cache has them (`categorySource: \"era\"`); otherwise `category` is the cache's where the current league's task table (118) has the task by name, else a rule in the generator (`categorySource`). `points` are the league's tier points; `areas` the client's area enum (3412) ids by the Wiki's region names. `trigger` is a derived, verified award trigger (docs/leagues.md lists the kinds); tasks without one await a mapping in league-task-triggers.json.",
     points: Object.fromEntries(LEAGUES.map((league) => [league.type, league.points])),
     tiers: TIER_NAMES.slice(1),
     categories: CATEGORY_NAMES,
@@ -2856,12 +2954,22 @@ async function main() {
   };
 
   const report: string[] = [];
+  if (preserved.length) {
+    output.preservedOffline = { baselineSha256: baselineHash, leagues: preserved.map(league => league.type) };
+    for (const league of preserved) {
+      (output.leagues as Record<string, unknown>)[league.type] = baseline.leagues[league.type];
+      (output.points as Record<string, unknown>)[league.type] = baseline.points[league.type];
+      report.push(`${league.key}: preserved unchanged from baseline ${baselineHash}; not regenerated`);
+    }
+    for (const [key, place] of Object.entries(baseline.places ?? {})) if (!places.has(key)) places.set(key, place as Place);
+  }
   for (const league of LEAGUES) {
     const wikiRows = rows.get(league)!;
     if (league.fromCache) {
-      const tasks = cacheLeagueTasks(league, wikiRows, names, report);
+      const { tasks, hidden } = cacheLeagueTasks(league, wikiRows, names, report);
       (output.leagues as Record<string, unknown>)[league.type] = {
-        key: league.key, name: league.name, source: `https://oldschool.runescape.wiki/w/${league.page}`, fromCache: true, tasks,
+        key: league.key, name: league.name, source: `https://oldschool.runescape.wiki/w/${league.page}`, fromCache: true,
+        ...(hidden.length ? { hiddenRows: hidden } : {}), tasks,
       };
       summarise(league, tasks, [], [], report);
       continue;
@@ -2882,7 +2990,7 @@ async function main() {
       seenIds.set(row.id, plain(row.name));
       const name = plain(row.name);
       const description = plain(row.description);
-      const derived = deriveTrigger(name, plainTargets(row.description), names, row.description);
+      const derived = deriveTrigger(name, plainTargets(row.description), names, row.description, league.type);
       if (derived.unmapped) unmapped.push(derived.unmapped);
       const fromCache = cache.get(name.toLowerCase());
       const requirements = [plain(row.s), plain(row.other)].filter(Boolean).join("; ");

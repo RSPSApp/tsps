@@ -81,6 +81,9 @@ export class RenderDataWorkerPool {
             if (typeof (w as any).setPerformancePolicy === "function") {
                 (w as any).setPerformancePolicy(getWorkerPerformancePolicy());
             }
+            if (this.paletteBrightness !== undefined && typeof (w as any).setPaletteBrightness === "function") {
+                (w as any).setPaletteBrightness(this.paletteBrightness);
+            }
             w.initCache(cache, npcInstances, getDefinitionArchives());
             return w.setCustomContent({ gamemodeId: "custom-items", datasets: [
                 { key: "customItems", rows: Array.from(CustomItemRegistry.getAll(), item => item.definition) },
@@ -149,23 +152,24 @@ export class RenderDataWorkerPool {
             try { return await worker.load(loader, input, id) as D; }
             finally { signal?.removeEventListener("abort", cancel); }
         };
-        // A loc-only rebuild is a square already built, changed in a few places. One worker keeps
-        // the scenery it packed for the last one (SceneChunkCache), so they all go to that worker
-        // and not to whichever is free; a rebuild landing elsewhere would pack the whole square.
+        // Full builds and their first loc update must find the same worker's packed chunks.
+        // Spread squares across workers so initial map streaming remains parallel.
         const sd = input as Partial<SdMapLoaderInput>;
-        if (sd.locOnly && !sd.instance && !sd.overrideRenderPos && this.workers.length > 1) {
-            return Object.assign(this.runPinned(run), { cancel() {} }) as unknown as QueuedTask<RenderDataWorkerThread, D>;
+        if (loader.__type === "sdMapDataLoader" && Number.isInteger(sd.mapX) && Number.isInteger(sd.mapY) &&
+            !sd.instance && !sd.overrideRenderPos && !sd.doorOnly && !sd.minimapOnly &&
+            (!sd.farOnly || sd.locOnly) && this.workers.length > 1) {
+            const worker = this.workers[((sd.mapX! * 31 + sd.mapY!) >>> 0) % this.workers.length];
+            return Object.assign(this.runPinned(run, worker), { cancel() {} }) as unknown as QueuedTask<RenderDataWorkerThread, D>;
         }
         return this.pool.queue(run);
     }
 
     /**
-     * Runs a task on the first worker, as the pool would: alone. A reservation in its running
+     * Runs a task on its selected worker, as the pool would: alone. A reservation in its running
      * tasks keeps the pool from handing it another build, and the task starts once the builds
      * already there are done (a worker's scene builder holds one build's state at a time).
      */
-    private runPinned<T>(task: (worker: RenderDataWorkerThread) => Promise<T>): Promise<T> {
-        const worker = this.workers[0];
+    private runPinned<T>(task: (worker: RenderDataWorkerThread) => Promise<T>, worker: WorkerDescriptor<RenderDataWorkerThread>): Promise<T> {
         let finish!: () => void;
         const reservation = new Promise<void>((resolve) => { finish = resolve; });
         const ahead = (worker.runningTasks ?? []).slice();
@@ -278,6 +282,19 @@ export class RenderDataWorkerPool {
 
     async preloadWorldTextures(ids: number[], size: number): Promise<Map<number, Int32Array>> {
         return this.pool.queue((worker) => worker.preloadWorldTextures(ids, size));
+    }
+
+    private paletteBrightness?: number;
+
+    /**
+     * The brightness the workers draw minimap and world map tiles with. World map tiles they
+     * already drew are dropped; the caller drops the images it holds.
+     */
+    setPaletteBrightness(gamma: number): Promise<void> {
+        this.paletteBrightness = gamma;
+        this.cancelWorldMapTiles(true);
+        return this.runAll((w) => typeof (w as any).setPaletteBrightness === "function"
+            ? (w as any).setPaletteBrightness(gamma) : undefined);
     }
 
     setVars(vars: Int32Array): Promise<void> {

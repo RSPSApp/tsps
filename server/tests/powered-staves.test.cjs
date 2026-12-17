@@ -32,6 +32,7 @@ function register(plugin, pluginCore = core) {
     onCustomEvent: (name, handler) => hooks.events.set(name, [...(hooks.events.get(name) ?? []), handler]),
     emitCustomEvent: (name, payload) => (hooks.events.get(name) ?? []).forEach((handler) => handler(payload)),
     onItemAction: (name, actions) => hooks.actions.set(name, actions),
+    onItemOnNpc() {},
     onItemOnItem: (handler) => hooks.itemOnItem.push(handler),
     onPlayerLogin() {},
     onPlayerDeathItemDrop: (handler) => { hooks.death = handler; },

@@ -40,16 +40,22 @@ let CONDITIONS = new Map();
 /** Players whose current magic claim also handed out air runes. */
 const gaveAir = new WeakSet();
 
+/** The ids the Ranged, Magic and Prayer tutors had before revision 242 retired them. */
+const RETIRED_TUTOR = Object.freeze({ RANGED: 3217, MAGIC: 3218, PRAYER: 3223 });
+
 function init(api) {
   pluginApi = api;
   core = api.core;
   const { NpcIdentifiers: N, ItemIdentifiers: I, Skill } = core;
   // Rev 242 retired the tutor ids for named successors in the same places (data/retired-npcs.json).
   // Ranged, Magic, Cooking and Prayer have none; their retired ids are no longer spawned.
+  // Rev 243 reuses three of those ids for Farmer Bea (3217, 3218) and a swarm of killer wasps
+  // (3223), so NpcIdentifiers no longer names them, and the dialogue index lists Bea's transcripts at
+  // 3218 (the Wiki marks the tutors' old ids hist<id>); their Claim hooks still key on the old ids.
   NPC = {
-    MELEE: N.CAPTAIN_HARLAN, RANGED: N.RANGED_COMBAT_TUTOR, MAGIC: N.MAGIC_COMBAT_TUTOR,
+    MELEE: N.CAPTAIN_HARLAN, RANGED: RETIRED_TUTOR.RANGED, MAGIC: RETIRED_TUTOR.MAGIC,
     COOKING: N.COOKING_TUTOR, CRAFTING: N.CADMUS, FISHING: N.FINLAY,
-    MINING: N.MONLUM, PRAYER: N.PRAYER_TUTOR, SMITHING_APPRENTICE: N.FEORAS,
+    MINING: N.MONLUM, PRAYER: RETIRED_TUTOR.PRAYER, SMITHING_APPRENTICE: N.FEORAS,
     MASTER_SMITHING: N.SANI, WOODSMAN: N.WILFRED,
   };
   ITEM = I;
@@ -426,17 +432,27 @@ function migrateLegacyAmmoToggle({ player }) {
   });
 }
 
-/** With the toggle on, ground ammo matching the worn ammo slot stacks there, not in the bag. */
+/**
+ * With the toggle on, ground ammo matching a worn stack goes onto it, not into the bag: the
+ * ammo slot (arrows, bolts, javelins) or a stackable weapon (darts, knives, thrownaxes).
+ * Live captures don't show the weapon slot either way; the setting covers "all ranged ammo"
+ * (issue 7365).
+ */
 function autoEquipPickedUpAmmo(event) {
   const player = event.player;
   if (player?.getPacketSender?.().getVarbit?.(AMMO_PICKUP_VARBIT) !== 1) return;
   const equipment = player.getEquipment();
-  const worn = equipment.get(core.Equipment.AMMUNITION_SLOT);
-  if (!worn || worn.getId() !== event.groundItemId) return;
+  const slot = [core.Equipment.AMMUNITION_SLOT, core.Equipment.WEAPON_SLOT].find((candidate) => {
+    const item = equipment.get(candidate);
+    return item && item.getId() === event.groundItemId
+      && (candidate === core.Equipment.AMMUNITION_SLOT || core.ItemDefinition.forId(item.getId())?.isStackable?.() === true);
+  });
+  if (slot === undefined) return;
+  const worn = equipment.get(slot);
   // The worn stack's meta (preset ammo) must match, so a pickup never changes what it is.
   takeInto(pluginApi, event, {
     meta: worn.getMeta?.() ?? null,
-    room: () => (equipment.get(core.Equipment.AMMUNITION_SLOT) === worn ? MAX_STACK - worn.getAmount() : 0),
+    room: () => (equipment.get(slot) === worn ? MAX_STACK - worn.getAmount() : 0),
     store: (amount) => {
       worn.incrementAmountBy(amount);
       equipment.refreshItems();

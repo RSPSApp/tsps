@@ -14,6 +14,10 @@
  * destroying an item never restarts its guarantee.
  */
 const variants = require("../../../data/definitions/npc-encounter-variants.json");
+const League = require("../league/Common.LeagueMode");
+
+const RAGING_ECHOES = 5;
+const RAGING_ECHOES_EQUIPMENT = require("../data/league-5-echo-equipment.json").bosses;
 
 const LOOT_ATTRIBUTE = "echo-boss:loot";
 const BOSS_RARE_MULTIPLIER_CONFIG = "NpcDrops:bossRareMultiplier";
@@ -34,8 +38,12 @@ function stateOf(player) {
   return saved;
 }
 
-/** The boss's Echo equipment rows that can be rolled. */
-function uniquesOf(boss) {
+/** The boss's Echo equipment rows that can be rolled, in a league (Raging Echoes' own table, else Demonic Pacts'). */
+function uniquesOf(boss, league = 6) {
+  if (league === RAGING_ECHOES) {
+    return (RAGING_ECHOES_EQUIPMENT[boss] ?? []).map((entry) => ({ item_id: api.core.ItemIdentifiers[entry.item], out_of: entry.out_of }))
+      .filter((entry) => Number.isSafeInteger(entry.item_id) && entry.item_id >= 0);
+  }
   return (variants.bosses?.[boss]?.unique_table?.entries ?? []).filter((entry) =>
     Number.isSafeInteger(entry.item_id) && entry.item_id >= 0 && Number.isSafeInteger(entry.out_of) && entry.out_of > 0);
 }
@@ -53,10 +61,10 @@ function amountOf(entry, random) {
 }
 
 /** One Echo completion's equipment: each row rolled on its own, guaranteed on the listed kill. */
-function rollUniques(boss, killCount, received, random) {
+function rollUniques(boss, killCount, received, random, league = 6) {
   const drops = [];
   const boost = multiplier();
-  for (const entry of uniquesOf(boss)) {
+  for (const entry of uniquesOf(boss, league)) {
     const key = `${boss}:${entry.item_id}`;
     const guaranteed = received[key] !== true && killCount >= entry.out_of * 2;
     if (guaranteed || random() * entry.out_of < boost) drops.push({ itemId: entry.item_id, amount: amountOf(entry, random), key });
@@ -83,7 +91,7 @@ function complete(event, random = Math.random) {
   const state = stateOf(event.player);
   if (!state) return { success: false };
   const killCount = Math.min(MAX_COUNT, (state.kills[event.boss] ?? 0) + 1);
-  const drops = rollUniques(event.boss, killCount, state.received, random);
+  const drops = rollUniques(event.boss, killCount, state.received, random, League.leagueOf(event.player));
   const received = { ...state.received };
   for (const drop of drops) received[drop.key] = true;
   event.player.setAttribute(LOOT_ATTRIBUTE, { version: 1, kills: { ...state.kills, [event.boss]: killCount }, received });

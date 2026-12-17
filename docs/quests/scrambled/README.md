@@ -1,57 +1,83 @@
 ---
 quest: Scrambled!
 key: scrambled
-status: untested
-tested:
-tester:
-model:
-commit: 48e008a41
+status: passed-with-issues
+tested: 2026-12-01
+tester: agent
+model: claude-sonnet-5-5
+commit: bc324e9c6
 cache: osrs-241_2026-10-20
-start:
-travel:
+start: fresh
+travel: travel_to
 ---
 
 # Scrambled!
 
-Capture and source audit only; no native playthrough was recorded for this batch. Two complete
-captures agree on all seventeen stage values, the start NPC, the reward scroll and the egg
-jigsaw.
+A fresh account played the quest from Alan to the completion scroll, the post-quest talks, the
+pet egg and a relog. All three cutscenes and the egg jigsaw were recorded through the headless
+client. Four notes below are open.
 
 ## Findings
 
 Newest first.
 
+- **open** Asked directly (no citizen first), King lacks the recorded greeting, the "Nothing,
+  thanks." reply and her recorded wording. The words are generated data: the correction is in
+  the dialogue dumper and still has to be imported.
+- **open** The jaguar warning follows the Wiki transcript ("one of its eggs"); both recordings say
+  "one of the eggs". The Wiki wins until a maintainer accepts the recorded line.
+- **open** Not backed by a capture or the Wiki: what the pre-quest egg on the wall says, the
+  workbench after its nails are taken, a second search of an egg pile, how far a guardian
+  follows, and the "Empty" messages for damiana water and tea.
+- **open** The jigsaw was solved with the client's piece-placed trigger sent directly, not by
+  dragging pieces.
+- **fixed** The world spawned Alan and the three helpers as their silent cutscene forms, and the
+  plugin added owner-only copies on top. They are now the cache's varbit NPCs (14474, 14478-14486,
+  14497-14502).
+- **fixed** The egg-fall started late and ran on timers, and the judging and the ending played
+  on the open map with no cast or camera. All three now follow the transcript in a copy of the
+  temple, with the recorded cameras and actors.
+- **fixed** Stage 19 is the first egg set up, not the second; the helpers' varbits now pass through
+  their asked, agreed and done values, so the whetstone and cart offer "Repair" when live does.
+- **fixed** Repairs, damiana, hand-overs and egg guardians were instant or silent. They now take
+  the recorded ticks, animations, sounds, boxes and fades; guardians point themselves out.
+- **fixed** A hand-over (axe, tea, egg, cart planks) saved its state a few ticks after taking the item,
+  so a logout or death in the blink lost the item. It is now saved with the item, shown when the
+  screen is back (or at once on a death), and followed at login; the cart's nails go with its planks; Alan's bones are laid again at a relog after the ending.
+  Covered by tests only, not replayed in game, so the run below predates it.
+- **fixed** The egg now changes name, as live: per line (varbit 16771) and over its head.
+- **fixed** Alan's bones fall at 1247,3156, the pet egg is taken through its own talk, wields,
+  chats, and waits on the wall again when dropped.
+- **fixed** The quest's red dragon breathed a grown dragon's 50 damage; the Wiki's max hit is 10.
 - **fixed** Completion played the default jingle 238 and drew the real pet egg 30970 instead of
-  the scroll's display item. Capture 3072 plays jingle 154 and draws `SCRAMBLED_EGG_DUMMY`
-  30972; both are now set on the quest. The pet egg itself is still 30970. The scroll's egg line
-  now reads "Your very own egg", as captured.
-- **fixed** The completion chat line colour is now `<col=0ab0ff>`; the quest sets `completionMessageColor`.
-- **note** Scrambled already sent the captured start message and its own stage ladder; no change
-  was needed there.
-- **unchecked** A native run of the whetstone/cart repairs, the three guardians, the egg jigsaw
-  and the King's-men finale. The carousel below is capture/source only.
-- **unchecked** Recovery: a partly solved jigsaw across a relog, a full bag at the pet egg, and
-  an interrupted guardian fight.
+  the scroll's display item. Capture 3072 plays jingle 154 and draws 30972.
+- **fixed** The completion chat line colour is now `<col=0ab0ff>` on a transparent chatbox.
 
 ## Capture evidence
 
-- Primary archive **3072**, revision 231, `rsprox-3072.bin`, 529,441 bytes,
-  sha256 `17ebfbd965e9e06b0abf791ddc3cb0fdfdad7ef647acfe0a77e189ffb352b590`.
-  Packet lines 8987-40338, ticks 536-3203.
-- Cross-check archive **1106**, revision 237, `rsprox-1106.bin`, 2,768,924 bytes,
-  sha256 `8ffd73d988037b85023cb825e6653f2066975dbd1d7031d67c3199f17ddc8e49`.
-  Ticks 4587-5757 for Scrambled (it then completes Death on the Isle in the same recording).
-- Stage ladder (varbit 16758, varp 4748 bits 0-6): 2, 4, 6, 8, 10, 12, 14, 16, 18, 19, 20, 22,
-  24, 26, 28, 30. Varbits 16759/16764/16765 (the three men), 16766/16769/16770 (the eggs),
-  16994 (egg on the wall) and 16995 (nails) move with the steps.
-- Capture route: Alan → the king → Nezketi, Kauayotl and Acatzin → the three egg guardians →
-  the eggs handed in and judged → whetstone and cart repairs → the finale.
-- Completion: tick 3203, jingle 154, scroll item 30972 x400, "1 Quest Point",
-  "5,000 Construction XP", "5,000 Cooking XP", "5,000 Smithing XP", "Your very own egg";
-  `UpdateStatV2` Cooking, Smithing and Construction.
-- Cache contract: quest DB row 5191, endstate 30. `quest_helper` reports
-  `{varbit 16758, varp 4748, bits 0-6}` and `agrees: true`.
+- RSProx database recording **3072**, revision 231: ticks 536-3203, the whole quest with King
+  reached through a farmer.
+- Recording **1106**, revision 237: ticks 4587-5757, King asked directly; also the workbench
+  nails, bones burial and taking the pet egg.
+- Stage ladder (varbit 16758): 2, 4, 6, 8, 10, 12, 14, 16, 18, 19, 20, 22, 24, 26, 28, 30.
+- Cache contract: quest DB row 5191, endstate 30.
 
 ## Runs
 
-No native run yet.
+### 2026-12-01 · agent · claude-sonnet-5-5
+
+- **Start:** fresh account placed at the temple with `::tele`, Children of the Sun completed and
+  stats raised with test commands, invulnerable.
+- **Route:** every quest step through its normal interaction. Test commands supplied the bowl of
+  water, saw, planks and anti-dragon shield. The dragon and jaguar had their hitpoints lowered
+  once their fights had started. A server restart and several relogs happened along the way.
+  Two cutscene recordings were cut short and replayed by talking to a helper again.
+- **Result:** varbit 16758 reached 30; 2 quest points with Children of the Sun's; 5,000
+  Construction, Cooking and Smithing XP; Alan's bones buried; the pet egg taken, dropped and back
+  on the wall; post-quest talks with Acatzin, Kauayotl, King and the blacksmith; state kept over
+  a relog.
+- **Code run:** on main e6966ec8a, before the branch moved onto aa6b30332 (another quest). The egg's
+  chathead was limited to Alan's talk and an unused helper removed afterwards; both are covered by
+  tests only.
+- **Not checked:** the "I've got something else to do first" and refusal branches in game, a full
+  bag at the egg piles, dying to a guardian, and the cart without its tools.

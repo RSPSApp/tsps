@@ -1076,8 +1076,11 @@ module.exports = function registerTheBloodMoonRises(api) {
 
   function hasWyrdEarProtection(player) {
     const head = player.getEquipment?.()?.get?.(Equipment.HEAD_SLOT)?.getId?.();
-    return Object.entries(ItemIdentifiers).some(([name, id]) =>
-      id === head && (name.includes("EARMUFFS") || name.includes("SLAYER_HELMET")));
+    if (Object.entries(ItemIdentifiers).some(([name, id]) =>
+      id === head && (name.includes("EARMUFFS") || name.includes("SLAYER_HELMET")))) return true;
+    const helmet = { player, worn: null }; // a league relic's helmet, unworn
+    api.emitCustomEvent("slayer:helmet", helmet);
+    return helmet.worn !== null;
   }
 
   function stepPlayerBack(player, dx, dy) {
@@ -8036,7 +8039,7 @@ module.exports = function registerTheBloodMoonRises(api) {
 
   function syncHuntGroundItems(event) {
     const player = event?.player ?? event;
-    if (!player || player.isPlayerBot?.() === true ||
+    if (!player ||
       ![STAGE.ESCAPE, STAGE.BLOOD_HUNT].includes(stage(player))) return;
     const hunt = player.getAttribute(HUNT_ATTRIBUTE) ?? {};
     const manager = api.getItemOnGroundManager();
@@ -9003,6 +9006,7 @@ module.exports = function registerTheBloodMoonRises(api) {
   api.onNpcBeforeDeath(handleWyrdBeforeDeath);
   api.onNpcBeforeDeath(handleGatheringDrakanBeforeDeath);
   api.onPlayerBeforeDeath(handleWyrdPlayerBeforeDeath);
+  module.exports._test = { hasWyrdEarProtection };
   api.onCombatHitRoll(allowWyrdHitThroughPrayer);
   api.onCustomEvent("world:object-examine", inspectWyrdFence);
   api.onObjectInteraction("Fence", { Inspect: inspectWyrdFence });

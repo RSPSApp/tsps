@@ -694,6 +694,20 @@ test('all registered quests leave Ned’s 15-coin purchase to Prince Ali and the
     assert.equal(picks.length,0); assert.equal(p.items.get(995),0); assert.equal(p.items.get(954),1);
     assert.ok(said.includes('You hand Ned 15 coins. Ned gives you a coil of rope.'));
     assert.ok(!said.some(text=>String(text).includes('yaks')), 'Fremennik-only tail must not leak into the exchange');
+
+    const nedPage = require('../data/definitions/npc-dialogues.json').Ned;
+    const nedEvent = { player:p,npcId:4280,definition };
+    picks.push('Yes, I would like some rope.', 'Okay, please sell me some rope.');
+    p.items.set(995,30); p.items.set(954,0);
+    said.length = 0;
+    startDialogue(api,nedEvent,nedPage.variants['standard-dialogue-after-completion-of-dragon-slayer-i'],nedPage.branches,{...nedEvent,pages:[{page:'Ned'}]});
+    assert.equal(picks.length,0); assert.equal(p.items.get(995),15); assert.equal(p.items.get(954),1);
+    assert.ok(said.includes('You hand Ned 15 coins. Ned gives you a coil of rope.'));
+
+    picks.push('Yes, I would like some rope.', 'I have some balls of wool. Could you make me some rope?');
+    p.items.set(1759,8); p.items.set(954,0);
+    startDialogue(api,nedEvent,nedPage.variants['standard-dialogue-after-completion-of-dragon-slayer-i'],nedPage.branches,{...nedEvent,pages:[{page:'Ned'}]});
+    assert.equal(picks.length,0); assert.equal(p.items.get(1759),4); assert.equal(p.items.get(954),1);
   } finally { PluginManager.npcDialogueConditionHooks.splice(0, PluginManager.npcDialogueConditionHooks.length, ...previous); }
 });
 

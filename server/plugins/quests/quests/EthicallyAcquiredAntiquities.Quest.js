@@ -420,7 +420,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   }
 
   function meetsRequirements(player) {
-    if (player.getSkillManager().getCurrentLevel(Skill.THIEVING) < 25) return false;
+    // Wiki: the 25 Thieving cannot be boosted.
+    if (player.getSkillManager().getMaxLevel(Skill.THIEVING) < 25) return false;
     return isQuestComplete(player, "children_of_the_sun") && isQuestComplete(player, "shield_of_arrav");
   }
 
@@ -1424,7 +1425,7 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
 
   /** Mirrors the side flags. Older saves set the diadem early; it returns only on completion. */
   function syncSideVarbits({ player }) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const complete = quest.isComplete(player);
     if (hasFlag(player, BIT_DIADEM) !== complete) {
       player.setAttribute(FLAGS_ATTRIBUTE, complete ? flags(player) | BIT_DIADEM : flags(player) & ~BIT_DIADEM);

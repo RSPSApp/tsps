@@ -169,11 +169,10 @@ export class RegenMeterPlugin extends Plugin {
 
     /** The rings to draw: [orb, fraction, colour]. */
     private rings(): [OrbComponentId, number, Rgba][] {
-        if (!this.isStarted()) return [];
-        const rings: [OrbComponentId, number, Rgba][] = [];
-        if (this.config.showHitpoints() === true) rings.push([OrbComponent.ORB_HEALTH, this.hitpointsPercentage, HITPOINTS_COLOR]);
-        if (this.config.showSpecial() === true) rings.push([OrbComponent.ORB_SPECENERGY, this.specialPercentage, SPECIAL_COLOR]);
-        return rings;
+        // The orbs draw these rings themselves: script 4716 for hitpoints, script 4721 for
+        // special attack. Both hide the ring when "Data orbs - Regeneration indicators" is off.
+        // Drawing here as well stacks a second ring on each orb.
+        return [];
     }
 
     private overlaySignature(): string {

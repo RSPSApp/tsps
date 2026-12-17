@@ -12,7 +12,7 @@ before(async () => {
 const sharedButtons = new Map();
 let actorIndex = 1;
 function register(name, key) {
-  const hooks = new Map(), custom = new Map(), buttons = sharedButtons, namedNpc = new Map();
+  const hooks = new Map(), custom = new Map(), buttons = sharedButtons, namedNpc = new Map(), namedObject = new Map();
   const spawned = [], removed = [], ground = [], prompts = [], areas = [], tasks = [];
   const api = new Proxy({
     core: { ...core, TaskManager: {
@@ -25,6 +25,10 @@ function register(name, key) {
     onNpcInteraction: (nameOrFn, actions) => {
       if (typeof nameOrFn === 'function') hooks.set('onNpcInteraction', [nameOrFn]);
       else for (const [action, fn] of Object.entries(actions)) namedNpc.set(`${nameOrFn}:${action}`, fn);
+    },
+    onObjectInteraction: (nameOrFn, actions) => {
+      if (typeof nameOrFn === 'function') { if (!hooks.has('onObjectInteraction')) hooks.set('onObjectInteraction', []); hooks.get('onObjectInteraction').push(nameOrFn); }
+      else for (const [action, fn] of Object.entries(actions)) namedObject.set(`${nameOrFn}:${action}`, fn);
     },
     getItemOnGroundManager: () => ({
       registerLocation: (owner, item, location) => { ground.push({ owner, item, location }); }, getGroundItem: () => null,
@@ -56,7 +60,7 @@ function register(name, key) {
     };
   } });
   require(`../plugins/quests/quests/${name}.Quest`)(api);
-  return { api, hooks, buttons, namedNpc, spawned, removed, ground, prompts, areas,
+  return { api, hooks, buttons, namedNpc, namedObject, spawned, removed, ground, prompts, areas,
     quest: getRegisteredQuests().findLast((quest) => quest.key === key),
     emit: (event, payload) => api.emitCustomEvent(event, payload),
     call: (event, payload) => { for (const fn of hooks.get(event) || []) fn(payload); },
@@ -74,13 +78,15 @@ function player() {
     deleteNumber: (id, amount) => items.set(id, Math.max(0, (items.get(id) || 0) - amount)),
     getFreeSlots: () => 28 - [...items].reduce((sum, [id, amount]) => sum + (id === 995 ? Number(amount > 0) : amount), 0),
     isFull: () => inventory.getFreeSlots() <= 0,
+    refreshItems() {},
   };
   let packet;
-  packet = new Proxy({}, { get: (_, method) => (...args) => { packets.push([method, ...args]); return packet; } });
+  packet = new Proxy({}, { get: (_, method) => method === 'getChatboxGroupId' ? () => -1 : (...args) => { packets.push([method, ...args]); return packet; } });
   const p = { attributes, items, bank, equipment, packets, messages,
     getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory, getBanks: () => [{ getAmount: (id) => bank.get(id) || 0 }],
-    getEquipment: () => ({ getItems: () => equipment }), getLocation: () => location,
+    getEquipment: () => ({ getItems: () => equipment, refreshItems() {} }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }), getLocation: () => location,
     getPrivateArea: () => area instanceof core.PrivateArea ? area : null, getUsername: () => 'QuestTester', getDisplayName: () => 'QuestTester', getPacketSender: () => packet,
     getFrameUpdater: () => ({ clear() {} }),
     getDialogueManager: () => ({ reset() {}, startDialogues() {}, isActive: () => false }),
@@ -164,8 +170,127 @@ test('Delrith needs five word choices; failure resets him and the learned order 
   q.tick(16);
   assert.equal(q.quest.getStage(p), 29, 'completion waits for Continue on the second box');
   manager.advance();
+  // Capture 105929 (23264-23267): on Continue a quick fade out, the move to (3212,3373) and the quest varbit;
+  // the scurry away two ticks later, the completion line a tick after.
+  const fades = () => p.packets.filter(([method, uid]) => method === 'sendSubInterface' && uid === ((161 << 16) | 1))
+    .map(([, , , , options]) => options.postScripts[0].args.join(','));
+  const congratulated = () => p.messages.some((message) => message.startsWith("Congratulations, you've completed a quest"));
+  assert.equal(fades().at(-1), '0,255,0,0,15');
+  assert.equal(p.getLocation().getX(), 3212); assert.equal(p.getLocation().getY(), 3373);
   assert.equal(q.quest.getStage(p), 30); assert.equal(q.quest.varbitValue(30, p), 3); assert.equal(p.attributes.get('quest.points'), 3);
+  assert.equal(congratulated(), false);
+  q.tick(2);
+  assert.equal(p.messages.at(-1), 'You scurry away from the enraged dark wizards having defeated the demon.');
+  assert.equal(fades().at(-1), '0,0,0,255,15'); assert.equal(congratulated(), false);
+  q.tick(1);
+  assert.equal(congratulated(), true);
   assert.equal(q.hooks.has('onPlayerProcess'), false);
+});
+
+function banishDelrith(q, p) {
+  q.quest.setStage(p, 29);
+  p.attributes.set('demon-slayer:incantation', [0, 1, 2, 3, 4]); q.areas[0].process(p);
+  q.emit('npc-dialogue:action', { player: p, npcId: core.NpcIdentifiers.DENATH_4, stepId: 'xjQ9zZ' });
+  q.tick(6);
+  const endSummoning = { player: p, npcId: core.NpcIdentifiers.DENATH_4, text: "I've got to get out of here..." };
+  q.emit('npc-dialogue:line', endSummoning); endSummoning.after();
+  q.call('onNpcBeforeDeath', { npc: q.spawned.at(-1), preventDeath: false });
+  const { DialogueManager } = require('../dist/game/model/dialogues/DialogueManager');
+  const manager = new DialogueManager(p); p.getDialogueManager = () => manager;
+  q.namedNpc.get('Weakened Delrith:Banish')({ player: p, npc: q.spawned.at(-1) });
+  for (const word of ['Carlem', 'Aber', 'Camerinthum', 'Purchai', 'Gabindo']) { choose(q.prompts.at(-1), word); q.tick(4); }
+  return manager;
+}
+
+test('Demon Slayer completes when the player logs out after Delrith is banished (the vortex, the last box, the scurry)', () => {
+  // Player.onLogout leaves the area before it emits onPlayerLogout.
+  const logOut = (q, p) => { p.getArea()?.leave(p, true); q.call('onPlayerLogout', { player: p }); };
+  for (const when of ['vortex', 'last box', 'scurry']) {
+    const q = register('DemonSlayer', 'demon_slayer'), p = player();
+    const manager = banishDelrith(q, p);
+    assert.equal(q.quest.getStage(p), 29, when);
+    if (when !== 'vortex') q.tick(16);
+    if (when === 'scurry') { manager.advance(); q.tick(1); }
+    logOut(q, p);
+    assert.equal(q.quest.getStage(p), 30, when); assert.equal(p.attributes.get('quest.points'), 3, when);
+  }
+});
+
+test('Closing the last box some other way still finishes the banishment', () => {
+  const q = register('DemonSlayer', 'demon_slayer'), p = player();
+  banishDelrith(q, p); q.tick(16);
+  q.emit('interface:closed', { player: p, interfaceId: 229 });
+  q.tick(1);
+  assert.equal(q.quest.getStage(p), 30); assert.equal(p.getLocation().getX(), 3212);
+});
+
+test('The vision and the summoning close the side tabs and reopen them as they end (capture 105929)', () => {
+  const closedTabs = (p) => p.packets.filter(([method, uid]) => method === 'closeSubInterface' && uid >> 16 === 161 && (uid & 0xffff) >= 76).length;
+  const reopened = (p) => p.packets.filter(([method]) => method === 'sendTabInterface').length;
+  const q = register('DemonSlayer', 'demon_slayer'), p = player();
+  q.emit('npc-dialogue:action', { player: p, npcId: core.NpcIdentifiers.ARIS, stepId: 'OzuYrk' });
+  assert.equal(closedTabs(p), 9); assert.equal(reopened(p), 0);
+  q.tick(5);
+  q.emit('npc-dialogue:hook', { player: p, npcId: core.NpcIdentifiers.ARIS, hook: 'quest:demon-slayer:start' });
+  assert.equal(reopened(p), 9);
+  const fight = player(); q.quest.setStage(fight, 29); q.areas[0].process(fight);
+  assert.equal(closedTabs(fight), 9);
+  q.emit('npc-dialogue:action', { player: fight, npcId: core.NpcIdentifiers.DENATH_4, stepId: 'xjQ9zZ' });
+  q.tick(6);
+  const endSummoning = { player: fight, npcId: core.NpcIdentifiers.DENATH_4, text: "I've got to get out of here..." };
+  q.emit('npc-dialogue:line', endSummoning);
+  assert.equal(reopened(fight), 0);
+  endSummoning.after();
+  assert.equal(reopened(fight), 9);
+});
+
+test("Aris's and Captain Rovin's menus draw as the captures do", () => {
+  const q = register('DemonSlayer', 'demon_slayer'), p = player();
+  const pages = require('../data/definitions/npc-dialogues.json')['Demon Slayer'].variants;
+  const menuWith = (steps, text) => {
+    for (const step of steps ?? []) {
+      if (step.options?.some((option) => option.text === text)) return step;
+      for (const inner of [...(step.options ?? []), step]) {
+        const found = menuWith(inner.steps, text);
+        if (found) return found;
+      }
+    }
+    return null;
+  };
+  const shown = (npcId, step, chosen, history = []) => {
+    const notice = { player: p, npcId, prompt: step.prompt || 'Select an option', options: step.options, history, chosen };
+    q.emit('npc-dialogue:menu', notice);
+    return [notice.prompt, ...notice.options.map((option) => option.text)];
+  };
+  const ARIS = core.NpcIdentifiers.ARIS, ROVIN = core.NpcIdentifiers.CAPTAIN_ROVIN;
+  const before = menuWith(pages['starting-demon-slayer'], 'So how did Wally kill Delrith?');
+  const after = menuWith(pages['starting-demon-slayer'], 'Okay, thanks. I\'ll do my best to stop the demon.');
+  const how = 'How am I meant to fight a demon who can destroy cities?', where = "Okay, where is he? I'll kill him for you!";
+  const wally = "Wally doesn't sound like a very heroic name.", vision = 'So how did Wally kill Delrith?';
+  const incantation = 'What is the magical incantation?', silverlight = 'Where can I find Silverlight?';
+  const thanks = "Okay, thanks. I'll do my best to stop the demon.";
+  // 105929 21813 and 21832; 1723 for the later picks.
+  assert.deepEqual(shown(ARIS, before, 'Yes.'), ['What would you like to say?', how, where, wally]);
+  assert.deepEqual(shown(ARIS, before, where), ['What would you like to say?', how, wally, vision]);
+  assert.deepEqual(shown(ARIS, before, how), ['What would you like to say?', where, wally, vision]);
+  // 105929 21907 and 21930; 1723 after the incantation.
+  assert.deepEqual(shown(ARIS, after, vision), ['What would you like to say?', how, where, incantation, silverlight]);
+  assert.deepEqual(shown(ARIS, after, silverlight), ['What would you like to say?', how, where, wally, incantation, thanks]);
+  assert.deepEqual(shown(ARIS, after, incantation), ['What would you like to say?', how, where, wally, silverlight, thanks]);
+  // Her after-quest menu, capture 3219 (rev 232).
+  const done = require('../data/definitions/npc-dialogues.json').Aris.variants['after-demon-slayer'];
+  assert.deepEqual(shown(ARIS, menuWith(done, 'How do you know I killed it?'), null),
+    ['What would you like to say?', 'How do you know I killed it?', 'Thanks.', 'Stop calling me that!']);
+  // Captain Rovin, 105929 22139, 22151 and 22232.
+  const rovin = pages['getting-the-key-from-captain-rovin'];
+  const first = menuWith(rovin, 'I am one of the palace guards.');
+  assert.deepEqual(shown(ROVIN, first, null), ['Select an option', 'I am one of the palace guards.', 'What about the King?', 'Yes I know, but this is important.']);
+  const second = menuWith(rovin, "There's a demon who wants to invade this city.");
+  assert.deepEqual(shown(ROVIN, second, null, [{ step: first }]), ['Select an option', "There's a demon who wants to invade this city.", 'Erm I forgot.', 'The castle has just received its ale delivery.']);
+  const last = menuWith(rovin, 'Why did he give you one of the keys then?');
+  const reasons = menuWith(rovin, 'Fortune-teller Aris said I was destined to kill the demon.');
+  assert.deepEqual(shown(ROVIN, last, null, [{ step: first }, { step: reasons }]), ['Select an option', 'Why did he give you one of the keys then?',
+    'Fortune-teller Aris said I was destined to kill the demon.', 'Otherwise the demon will destroy the city!']);
 });
 
 test('Shield capture path pays Baraek then accepts Katrine without joining Phoenix', () => {
@@ -174,11 +299,9 @@ test('Shield capture path pays Baraek then accepts Katrine without joining Phoen
   q.emit('npc-dialogue:line', line); line.before();
   assert.equal(q.quest.varpValue(2, p), 3);
   assert.ok(p.packets.some(([method, id, value]) => method === 'sendConfig' && id === 146 && value === 1));
-  const pay = { player: p, npcId: core.NpcIdentifiers.BARAEK, stepId: '6ECylA' };
-  p.items.set(995, 20); q.emit('npc-dialogue:action', pay);
-  assert.equal(pay.steps[0].text, 'You give 20 coins to Baraek.', 'rsprox 1705: the payment shows an item box');
-  const box = { player: p, npcId: core.NpcIdentifiers.BARAEK, stepId: pay.steps[0].id, kind: 'message' };
-  q.emit('npc-dialogue:action', box); assert.deepEqual(box.box, { items: [995] });
+  p.items.set(995, 20);
+  const box = { player: p, npcId: core.NpcIdentifiers.BARAEK, stepId: 'c0yaZy', kind: 'message', text: 'You give 20 coins to Baraek.' };
+  q.emit('npc-dialogue:action', box); assert.deepEqual(box.box, { items: [999] }); assert.equal(p.items.get(995), 0);
   assert.equal(q.quest.varpValue(2, p), 4); assert.equal(p.attributes.get('shield-of-arrav.gang'), undefined);
   assert.equal(q.hooks.get('onNpcDialogueVariant')[0]({ player: p, npcId: core.NpcIdentifiers.KATRINE }).variant, 'black-arm-gang-talking-to-katrine');
   assert.equal(q.quest.getStage(p), 2);
@@ -195,7 +318,8 @@ test('Shield capture path pays Baraek then accepts Katrine without joining Phoen
 
 test('Shield report admission works in a full inventory and recognizes a banked report', () => {
   const q = register('ShieldOfArrav', 'shield_of_arrav'), p = player(); q.quest.setStage(p, 2);
-  q.emit('npc-dialogue:choice', { player: p, npcId: core.NpcIdentifiers.STRAVEN, option: "I'd like to offer you my services." });
+  const task = { player: p, npcId: core.NpcIdentifiers.STRAVEN, text: 'Now, obviously I know nothing about the Phoenix Gang.' };
+  q.emit('npc-dialogue:line', task); task.before();
   assert.equal(q.quest.varpValue(3, p), 8); p.bank.set(761, 1);
   const condition = q.hooks.get('onNpcDialogueCondition')[0];
   assert.equal(condition({ player: p, npcId: core.NpcIdentifiers.STRAVEN, text: 'If the player has the intel report.' }), true);
@@ -208,7 +332,7 @@ test('Shield report admission works in a full inventory and recognizes a banked 
 test('Shield curator grants certificates on the real message event and combining needs no spare slot', () => {
   const q = register('ShieldOfArrav', 'shield_of_arrav'), p = player();
   p.attributes.set('shield-of-arrav.gang', 1); q.quest.setStage(p, 4); p.items.set(763, 1); p.items.set(526, 26);
-  q.emit('npc-dialogue:action', { player: p, npcId: core.NpcIdentifiers.CURATOR_HAIG_HALEN, stepId: '2pltJk', kind: 'message' });
+  q.emit('npc-dialogue:action', { player: p, npcId: core.NpcIdentifiers.CURATOR_HAIG_HALEN, stepId: 'uVC1_f', kind: 'message' });
   assert.equal(q.quest.getStage(p), 6); assert.equal(p.items.get(763), 0); assert.equal(p.items.get(11173), 2);
   p.items.set(526, 25); p.items.set(11174, 1); assert.equal(p.getInventory().isFull(), true);
   q.call('onItemOnItem', { player: p, usedItemId: 11173, usedWithItemId: 11174 });
@@ -357,11 +481,14 @@ test('Demon Slayer drain wire state stays 0 through Prysin, becomes 1 on pouring
   q.call('onItemOnObject', { player: p, itemId: core.ItemIdentifiers.BUCKET_OF_WATER, objectId: 2843 });
   assert.equal(p.attributes.get('demon_slayer.drain'), 2); assert.equal(wireDrain(), 1);
   q.call('onPlayerLogin', { player: p }); assert.equal(wireDrain(), 1, 'saved legacy flushed state remains compatible');
-  q.call('onGroundItemPickup', { player: p, groundItem: {
-    getItem: () => new core.Item(core.ItemIdentifiers.SILVERLIGHT_KEY_3, 1),
-    getPosition: () => new core.Location(3227, 9898, 0),
-  } });
+  // Captures 1704, 105628 and 105929: the key is taken from the mud, loc 17431 at (3225,9897), with sound 2582.
+  const mud = { player: p, objectId: 17431, clickType: 1, location: { x: 3225, y: 9897, z: 0 }, handled: false };
+  q.namedObject.get('Rusty key:Take')(mud);
+  assert.equal(mud.handled, true); assert.equal(p.items.get(core.ItemIdentifiers.SILVERLIGHT_KEY_3), 1);
   assert.equal(p.attributes.get('demon_slayer.drain'), 3); assert.equal(wireDrain(), 2);
+  assert.ok(p.packets.some(([method, id]) => method === 'sendSound' && id === 2582));
+  q.namedObject.get('Rusty key:Take')({ ...mud, handled: false });
+  assert.equal(p.items.get(core.ItemIdentifiers.SILVERLIGHT_KEY_3), 1, 'the mud holds one key');
 });
 
 
@@ -483,31 +610,6 @@ test('Wally charge reaches its camera target while the teleport placement is sti
   q.tick(1); assert.equal(p.getLocation().getX(), 3227); assert.equal(p.getLocation().getY(), 3367);
   assert.equal(p.getForceMovement(), null);
   q.call('onPlayerLogout', { player: p });
-});
-
-test('Shield gang doors claim the shared door toggle and cross on the axis their wall faces', () => {
-  const q = register('ShieldOfArrav', 'shield_of_arrav'), p = player();
-  const toggle = (id, x, y, face) => {
-    const request = { player: p, objectId: id, object: new core.GameObject(id, new core.Location(x, y, 0), 0, face, null), handled: false };
-    q.emit('door:toggle', request); return request;
-  };
-  const at = (x, y) => { p.moveTo(new core.Location(x, y, 0)); };
-  const tile = () => [p.getLocation().getX(), p.getLocation().getY()];
-  at(3185, 3387);
-  assert.equal(toggle(core.ObjectIdentifiers.DOOR_71, 3185, 3388, 3).handled, true);
-  assert.deepEqual(tile(), [3185, 3387]); assert.equal(p.messages.at(-1), 'This door seems to be locked from the inside.');
-  p.attributes.set('shield-of-arrav.gang', 2); q.quest.setStage(p, 4);
-  toggle(core.ObjectIdentifiers.DOOR_71, 3185, 3388, 3); assert.deepEqual(tile(), [3185, 3388]);
-  toggle(core.ObjectIdentifiers.DOOR_71, 3185, 3388, 3); assert.deepEqual(tile(), [3185, 3387]);
-  at(3247, 9780);
-  toggle(core.ObjectIdentifiers.DOOR_69, 3247, 9779, 1); assert.deepEqual(tile(), [3247, 9780], 'Black Arm members stay out of the Phoenix hideout');
-  p.attributes.set('shield-of-arrav.gang', 1);
-  toggle(core.ObjectIdentifiers.DOOR_69, 3247, 9779, 1); assert.deepEqual(tile(), [3247, 9779]);
-  at(3251, 3386);
-  toggle(core.ObjectIdentifiers.DOOR_70, 3251, 3386, 3); assert.deepEqual(tile(), [3251, 3386]);
-  p.items.set(759, 1);
-  toggle(core.ObjectIdentifiers.DOOR_70, 3251, 3386, 3); assert.deepEqual(tile(), [3251, 3385]);
-  assert.equal(toggle(core.ObjectIdentifiers.DOOR_297, 3190, 3384, 0).handled, false, 'ordinary doors stay with Doors.plugin.js');
 });
 
 test("Champions' Guild door turns away entrants under 32 Quest Points through the Guildmaster's transcript", () => {

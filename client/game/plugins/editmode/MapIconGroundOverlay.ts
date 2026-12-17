@@ -49,7 +49,7 @@ void main() {
     );
     float fogStart = min(u_fogDepth, u_renderDistance);
     float fogWidth = max(u_renderDistance - fogStart, 0.0001);
-    v_fogAmount = clamp((distanceFromPlayer - fogStart) / fogWidth, 0.0, 1.0);
+    v_fogAmount = u_renderDistance < 0.0 ? 0.0 : clamp((distanceFromPlayer - fogStart) / fogWidth, 0.0, 1.0);
 }`;
 
 const FRAG_SRC = `#version 300 es

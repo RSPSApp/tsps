@@ -5,7 +5,9 @@
 - **Data:** `server/plugins/areas/data/tutorial-island.json`.
 - **Ironman tutor:** `server/plugins/modes/ironman/Setup.Ironman.js` (see [ironman.md](ironman.md)).
 
-The plugin is off in the shipped `world.json` (`"plugins": { "TutorialIsland": false }`). A world turns it on with `"plugins": { "TutorialIsland": true }` in its `world.local.json`.
+The plugin is on in the shipped `world.json`, as in OSRS: every new account starts on the island. A world turns it off with `"plugins": { "TutorialIsland": false }` in its `world.local.json`; its new accounts then start at the world's `spawn`.
+
+**Test accounts (ours):** the agent MCP's `login` (unless `onboarding: "show"`) and `load_spawn` send `account:skip-onboarding`. An account that hasn't got past the Gielinor Guide's first talk is then taken to the world's spawn with no tutorial progress, as on a world without the island: no starter kit, no welcome box, and Learning the Ropes not completed. Further on, it keeps its progress.
 
 ## Progress
 
@@ -99,7 +101,9 @@ The tutorial's doors and gates never stay open.
 ## Leaving (captured)
 
 1. **Wind Strike:** the first Wind Strike at a chicken (hit or splash) moves on to 670. On the next tick it moves to 671 with "Congratulations, you've completed a quest: Learning the Ropes".
-2. **The Magic Instructor:** "Yes." to "Do you want to go to the mainland?" moves on to 680 (cast Home Teleport).
+2. **The Magic Instructor:** after "Yes." to "Do you want to go to the mainland?", continuing past his last line ("Excellent, I think that covers everything…") moves on to 680 (cast Home Teleport), as captured (RSProx 105388 tick 1060).
+   - A brand-new player first gets the item box the Wiki marks missing: "When you get to Lumbridge, look out for Adventurer Jon, he can be found outside of the Sheared Ram pub." (item 24129, tick 1058).
+   - Live (rev 241) words this talk differently from the Wiki: his question adds "Or would you like to talk to the Ironman tutor first…", and the menu is "Yes, I'd like to go to the mainland" / "No, I'd like to stay a little longer." / "I'll talk to the Ironman tutor.". Those words come from the transcript dump, so they stay the Wiki's until the dumper takes them.
 3. **The Home Teleport:** teleports are blocked on the island until 680. Then the Home Teleport plays as usual.
 4. **Arrival:** arriving off the island clears the inventory and equipment and gives the starter kit:
    - bronze axe, pickaxe, tinderbox, small fishing net, shrimps;
@@ -112,6 +116,8 @@ The tutorial's doors and gates never stay open.
 6. **A Group Ironman** leaves by the rowboat south of the Magic Instructor's house after the Ironman tutor, without the magic lessons (Wiki: Tutorial Island). Group Ironman asks `tutorial-island:leave` { player, handled }, which ends the tutorial at once (steps 4 and 5, so they arrive on The Node).
 
 **Ours:** the Gielinor Guide's first talk offers to skip the island. `TutorialIsland:allowSkip` set to false in world.json `pluginConfig` turns this off.
+
+**Ours:** a world can replace the starter kit in step 4 with its own: `TutorialIsland:starterKit` in world.json `pluginConfig`, a list such as `[{ "id": 1351, "amount": 1 }, { "id": "COINS", "amount": 5000 }]`. An id is an item id or an `ItemIdentifiers` name; amount defaults to 1, up to 2147483647. What doesn't fit the inventory goes to the bank (un-noted), or to the floor where they arrive (as one noted stack where the item has a note) for an Ultimate Ironman, who can't bank; an empty list gives nothing, and the 25 bank coins are still given. Entries that name no item are skipped with a warning; a value that isn't a list keeps the OSRS kit.
 
 ## Not done yet
 

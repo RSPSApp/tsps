@@ -105,14 +105,19 @@ async function main(): Promise<void> {
     npcs.setServerMapping(chicken, 12);
     assert.ok(!plugin.highlightedNpcs.has(chicken), "not on the list");
 
-    // Overlay: hull by default, a minimap dot each; nothing for unlisted NPCs.
+    // Overlays: hull by default in the scene, a minimap dot each on the minimap; nothing for
+    // unlisted NPCs. The scene overlay draws under the widgets (ABOVE_SCENE, clipped to the
+    // scene viewport); the minimap one above them, so the minimap widget does not cover it.
     client.minimapGeometry.drawnAt = performance.now();
-    const sig = plugin.widgetOverlay.signature();
-    assert.notEqual(sig, "");
-    const frame = JSON.parse(sig);
-    assert.equal(frame[0].length, 1, "one hull");
-    assert.equal(frame[2].length, 1, "one minimap dot");
-    assert.equal(plugin.widgetOverlay.drawBelowWidgets, true, "under the widgets, as ABOVE_SCENE");
+    const [sceneOverlay, minimapOverlay] = plugin.overlays;
+    assert.deepEqual(plugin.widgetOverlays(), plugin.overlays, "both drawn while started");
+    assert.deepEqual(plugin.overlays.map((o) => o.drawBelowWidgets), [true, false]);
+    const sceneFrame = JSON.parse(sceneOverlay.signature());
+    assert.equal(sceneFrame[0].length, 1, "one hull");
+    assert.equal(sceneFrame[2].length, 0, "no minimap dots in the scene");
+    const minimapFrame = JSON.parse(minimapOverlay.signature());
+    assert.equal(minimapFrame[0].length, 0, "no hulls on the minimap");
+    assert.equal(minimapFrame[2].length, 1, "one minimap dot");
 
     // Shift + right-click Examine: Tag options above Examine.
     const menuFor = (index: number, name: string): SimpleMenuEntry[] => [
@@ -197,7 +202,7 @@ async function main(): Promise<void> {
 
     // Logged out: nothing drawn. Shutdown forgets tags (they are not saved).
     client.gameState = 10;
-    assert.equal(plugin.widgetOverlay.signature(), "");
+    assert.deepEqual(plugin.overlays.map((o) => o.signature()), ["", ""]);
     assert.deepEqual(plugin.npcOutlines(), []);
     client.gameState = 30;
     await plugin.stop();

@@ -1,0 +1,69 @@
+// node --test tests/makeover-mage.test.cjs
+// Talk-to stays the transcript. Agreeing opens the designer, and Confirm resumes the remark.
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const Makeover = require("../plugins/npcs/MakeOverMage.plugin");
+
+const talks = new Map();
+const dialogueActions = [];
+const clicks = [];
+Makeover.register({
+  core: {
+    Appearance: { PRONOUNS_ATTRIBUTE: "appearance:pronouns", SKIN_UNLOCKS: [] },
+  },
+  log() {},
+  persistAttribute() {},
+  onPlayerLogin() {},
+  onCustomEvent(name, handler) {
+    if (name === "npc-dialogue:action") dialogueActions.push(handler);
+  },
+  onInterfaceActionButton(uid, handler) { clicks.push([uid, handler]); },
+  onNpcInteraction(name, actions) { talks.set(name, actions); },
+  registerCommand() {},
+  getCombatFactory: () => ({ inCombat: () => false }),
+});
+
+function player() {
+  let interfaceId = -1;
+  const sent = [];
+  const appearance = {
+    pronouns: 0,
+    canChange: false,
+    getPronouns: () => appearance.pronouns,
+    setPronouns(value) { appearance.pronouns = value; },
+    setCanChangeAppearance(value) { appearance.canChange = value; },
+    getCanChangeAppearance: () => appearance.canChange,
+  };
+  return {
+    sent,
+    appearance,
+    getInterfaceId: () => interfaceId,
+    setInterfaceId(id) { interfaceId = id; },
+    getAppearance: () => appearance,
+    getPacketSender: () => ({
+      sendInterfaceRemoval() { interfaceId = -1; },
+      sendSubInterface() {},
+      sendInterfaceFlagsRange() {},
+      sendVarbit(...args) { sent.push(args); },
+    }),
+  };
+}
+
+test("Talk-to starts the transcript, the designer opens, and Confirm plays the remark", () => {
+  const talk = talks.get("Makeover Mage")["Talk-to"];
+  assert.equal(talk({}), false, "Talk-to lets the transcript play");
+  const mage = player();
+  let resumed = 0;
+  const event = { stepId: "lWVTBy", player: mage, handled: false };
+  for (const handler of dialogueActions) handler(event);
+  assert.equal(event.handled, true);
+  event.wait(() => { resumed++; });
+  assert.equal(mage.getInterfaceId(), 679);
+  assert.equal(mage.appearance.canChange, true);
+  const confirm = clicks.find(([uid]) => (uid & 0xffff) === 74 || (Array.isArray(uid) && uid.some((id) => (id & 0xffff) === 74)));
+  assert.ok(confirm, "Confirm is a designer button");
+  const handled = confirm[1]({ player: mage, buttonId: (679 << 16) | 74 });
+  assert.equal(handled, true);
+  assert.equal(mage.getInterfaceId(), -1);
+  assert.equal(resumed, 1, "Confirm continues into the transcript's remark");
+});

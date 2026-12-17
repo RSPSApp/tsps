@@ -2,7 +2,7 @@
 
 /**
  * Retribution (https://oldschool.runescape.wiki/w/Retribution; docs/retribution.md): when a
- * player with the prayer active dies, it hurts the enemies around them for up to a quarter of
+ * player with the prayer active dies (Ruinous Powers' Wrath does the same over a 5x5 area), it hurts the enemies around them for up to a quarter of
  * their base Prayer level, rounded down. It doesn't go off when the killing blow was reflected
  * damage (Vengeance, a recoil ring, another Retribution) or came from a failed pickpocket.
  *
@@ -19,10 +19,20 @@ const PROJECTILE = { ID: 438, START: 36, END: 48, ANGLE: 0, PROGRESS: 0, HEIGHT:
 const SOUND = { ID: 159, RADIUS: 5 };
 /** The widest NPC that can be found by its south-west tile and still cover a tile next to the wearer. */
 const MOST_NPC_SIZE = 9;
-const NEIGHBOURS = [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, -1], [-1, 1]];
+const ring = (radius) => {
+  const tiles = [];
+  for (let dx = -radius; dx <= radius; dx++) for (let dy = -radius; dy <= radius; dy++) if (Math.max(Math.abs(dx), Math.abs(dy)) === radius) tiles.push([dx, dy]);
+  return tiles;
+};
 
 let core;
 let api;
+
+/** Tiles around the dying player the fire reaches: Retribution 1 (3x3), Ruinous Powers' Wrath 2 (5x5), else 0. */
+function radiusOf(player) {
+  if (core.PrayerHandler.isActivated(player, core.PrayerHandler.WRATH)) return 2;
+  return core.PrayerHandler.isActivated(player, core.PrayerHandler.RETRIBUTION) ? 1 : 0;
+}
 
 function maxHit(player) {
   return Math.floor(player.getSkillManager().getMaxLevel(core.Skill.PRAYER) / PRAYER_LEVEL_DIVISOR);
@@ -30,7 +40,7 @@ function maxHit(player) {
 
 /** Content may say the death doesn't set Retribution off: `retribution:trigger` with `allow = false`. */
 function setsOff(player) {
-  if (!core.PrayerHandler.isActivated(player, core.PrayerHandler.RETRIBUTION)) return false;
+  if (radiusOf(player) === 0) return false;
   const blow = player.getCombat().getHitQueue().getLastAppliedHit();
   if (blow?.isReflected()) return false;
   const check = { player, hit: blow, allow: true };
@@ -39,14 +49,36 @@ function setsOff(player) {
 }
 
 /**
+ * Packet sender members that only read. PacketSender names its reads get*, has* and is*, apart
+ * from the world map's two lookups; its other methods write to the client. Symbols and Object's
+ * own members (toString, valueOf) read too, so the sender can still be printed.
+ */
+const READ_NAME = /^(?:get|has|is)[A-Z]|^worldMap(?:Grave|Location)$/;
+const readsOnly = (key) => typeof key !== "string" || key in Object.prototype || READ_NAME.test(key);
+
+/**
  * The area policy as the dying player would meet it, without telling them. Areas answer a refused
  * attack with a message to the attacker (the Wilderness level range, quest rules); the fire is not
- * an attack the player chose, so their packet sender is muted for the check.
+ * an attack the player chose, so for the check only reads reach their real packet sender. Every
+ * other call is dropped: messages, and writes named otherwise, such as closing an interface or
+ * updating the special attack orb. Reads must still be real: PK Skull Prevention reads its varbit
+ * there, and a stand-in that answered every read with itself made the setting look on for every
+ * player, so the fire skipped anyone the dying player would be skulled for attacking. With the
+ * setting off, attacks that hit several targets do hit players who have not attacked yet (Wiki:
+ * Skull (status) 15409474).
  */
 function allowedQuietly(dying, target) {
   const hadOwn = Object.prototype.hasOwnProperty.call(dying, "getPacketSender");
   const own = dying.getPacketSender;
-  const mute = new Proxy({}, { get: () => () => mute });
+  const sender = own.call(dying) ?? {};
+  const mute = new Proxy(sender, {
+    get(real, key) {
+      const value = Reflect.get(real, key);
+      // A send* the sender lacks is dropped too, so a player without a sender still gets a quiet check.
+      if (!readsOnly(key) && (typeof value === "function" || key.startsWith("send"))) return () => mute;
+      return typeof value === "function" ? value.bind(real) : value;
+    },
+  });
   dying.getPacketSender = () => mute;
   try {
     return core.CombatFactory.canAttackByPolicy(dying, target) === core.CanAttackResponse.CAN_ATTACK;
@@ -72,26 +104,27 @@ function reach(centre, mobile) {
   return Math.max(dx, dy);
 }
 
-/** Everything standing on, or covering, one of the eight tiles around `centre`. */
-function occupants(centre, area) {
-  const found = core.World.getNpcsNear(centre, 1 + MOST_NPC_SIZE, area).filter((npc) => reach(centre, npc) === 1);
+/** Everything standing on, or covering, a tile around `centre` within `radius` (not the centre itself). */
+function occupants(centre, area, radius = 1) {
+  const near = (mobile) => reach(centre, mobile) >= 1 && reach(centre, mobile) <= radius;
+  const found = core.World.getNpcsNear(centre, radius + MOST_NPC_SIZE, area).filter(near);
   for (const other of core.World.getPlayers()) {
-    if (other.getPrivateArea() === area && other.getLocation().getZ() === centre.getZ() && reach(centre, other) === 1) found.push(other);
+    if (other.getPrivateArea() === area && other.getLocation().getZ() === centre.getZ() && near(other)) found.push(other);
   }
   return found;
 }
 
-function fire(player, centre, area) {
+function fire(player, centre, area, radius) {
   player.performGraphic(core.Graphic.delayed(GRAPHIC, GRAPHIC_DELAY));
   core.Sounds.playAreaSound({ soundId: SOUND.ID, x: centre.getX(), y: centre.getY(), level: centre.getZ(), radius: SOUND.RADIUS, source: player });
-  for (const [dx, dy] of NEIGHBOURS) {
+  for (let r = 1; r <= radius; r++) for (const [dx, dy] of ring(r)) {
     new core.Projectile(centre, centre.transform(dx, dy), null, PROJECTILE.ID, PROJECTILE.START, PROJECTILE.END,
       PROJECTILE.HEIGHT, PROJECTILE.HEIGHT, area).withAngle(PROJECTILE.ANGLE).withProgress(PROJECTILE.PROGRESS).sendProjectile();
   }
 }
 
-function land(player, centre, area, most) {
-  for (const target of occupants(centre, area)) {
+function land(player, centre, area, most, radius = 1) {
+  for (const target of occupants(centre, area, radius)) {
     if (!isEnemy(player, target)) continue;
     target.getCombat().getHitQueue().addPendingDamage([
       new core.HitDamage(core.Misc.randomInclusive(0, most), core.HitMask.RED).markReflected().setSource(player),
@@ -104,8 +137,9 @@ function retribute({ player }) {
   const centre = player.getLocation().clone();
   const area = player.getPrivateArea();
   const most = maxHit(player);
-  fire(player, centre, area);
-  core.TaskManager.submit(new core.CountdownTask({}, core.Projectile.ticksToLand(PROJECTILE.END), () => land(player, centre, area, most)));
+  const radius = radiusOf(player);
+  fire(player, centre, area, radius);
+  core.TaskManager.submit(new core.CountdownTask({}, core.Projectile.ticksToLand(PROJECTILE.END), () => land(player, centre, area, most, radius)));
 }
 
 module.exports = {

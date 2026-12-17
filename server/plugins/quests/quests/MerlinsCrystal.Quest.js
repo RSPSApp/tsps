@@ -607,7 +607,9 @@ module.exports = function registerMerlinsCrystalQuest(api) {
     const text = String(event.text ?? "");
     if (event.kind === "message") {
       if (event.step?.type !== "message" || !isOwnPage(event)) return;
-      if (!GAME_MESSAGES.has(text)) event.box = { ...(event.box ?? {}), statement: true };
+      // Shared NPCs (Arhein) list this page while playing another quest's page: an item box
+      // that quest's handler already set stays an item box.
+      if (!GAME_MESSAGES.has(text) && !event.box?.items) event.box = { ...(event.box ?? {}), statement: true };
       return messageStep(event, text);
     }
     if (npcId === LADY_NPC_ID && event.action === "receive" && text === "Excalibur") {
@@ -1167,7 +1169,7 @@ module.exports = function registerMerlinsCrystalQuest(api) {
   }
 
   function ensureCrystal(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     if (stageOf(player) === STAGE_MERLIN_FREED) hideCrystal(player);
     else showCrystal(player);
   }

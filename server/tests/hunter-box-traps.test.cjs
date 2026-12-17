@@ -8,6 +8,7 @@ const { PluginManager } = require('../dist/plugins/PluginManager');
 const { Player } = require('../dist/game/entity/impl/player/Player');
 const { PlayerSession } = require('../dist/net/PlayerSession');
 const C = require('../plugins/skills/hunter/Context.Hunter');
+const SkillingTimer = require('../plugins/skills/SkillingTimer');
 const { H } = C;
 const Traps = require('../plugins/skills/hunter/Traps.Hunter');
 const Runtime = require('../plugins/skills/hunter/Runtime.Hunter');
@@ -51,7 +52,7 @@ function actor(t, level = 99) {
   return { p, messages, spam, sounds };
 }
 
-function tick() { H.tick++; C.processActions(); }
+function tick() { H.tick++; SkillingTimer.step('hunter'); C.processActions(); }
 
 /** Lays a trap from the inventory where the player stands, then steps off it; returns the trap and the tick it stood. */
 function layTrap(p, kind, item) {
@@ -126,6 +127,20 @@ function catchIn(trap) {
   Traps.setState(trap, 'caught', creature);
   return trap.objects.at(-1);
 }
+
+test("a doubled box-trap catch reaches hunter:success as catches: 2 (Animal Wrangler)", t => {
+  const emit = H.api.emitCustomEvent, caught = [];
+  t.mock.method(H.api, 'emitCustomEvent', (name, request) => {
+    if (name === 'hunter:rewards') request.catches *= 2;
+    if (name === 'hunter:success') caught.push(request);
+    emit(name, request);
+  });
+  const { p } = actor(t);
+  const object = catchIn(layTrap(p, 'box', core.ItemIdentifiers.BOX_TRAP));
+  assert.equal(Traps.check({ player: p, object }), true);
+  tick(); tick();
+  assert.equal(caught.at(-1)?.catches, 2);
+});
 
 test('checking a caught box trap plays the dismantle sound as an area sound at the trap', t => {
   const { p, sounds, spam } = actor(t);

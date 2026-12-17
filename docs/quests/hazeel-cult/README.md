@@ -2,25 +2,41 @@
 quest: Hazeel Cult
 key: hazeel_cult
 status: passed
-tested: 2026-10-23
+tested: 2026-12-05
 tester: agent
-model:
-commit:
+model: claude-opus-5-5
+commit: b0d71972c
 cache: osrs-241_2026-10-20
 start: fresh
-travel:
+travel: travel_to
 ---
 
 # Hazeel Cult
 
-Hazeel-side route from Ceril/Clivet through poisoning, valves, raft and the scroll hand-in completed naturally. Rewards paid once and persisted.
+Both endings completed on fresh accounts: the Carnillean side against live captures 106134 and 106251 (Jones's arrest scene, Clivet leaving on the raft, item boxes, Alomone's bones), and the Hazeel side from poison to Hazeel's return. Rewards paid once and persisted.
 
 ## Findings
+
+- **fixed** Jones's arrest played as plain dialogue with no scene; the cupboard could be searched without opening. Live fades to Ceril, Jones and a guard upstairs, then back down beside Ceril (captures 106134/106251).
+- **fixed** Clivet stayed in the cave after "I won't help you"; live fades out, sets varp 223 = 4 three ticks later and removes him.
+- **fixed** Armour hand-in, hideout chest and cupboard finds were chat lines, not item boxes; an invented "Alomone falls" line; Alomone dropped nothing (live: bones).
+- **fixed** Staircase landing (2570,3268,1) instead of live's (2568,3267,1); invented chat lines on the cave, sewer stairs and staircase.
+- **fixed** Hazeel ending fell through to "Nope, sorry." after the scroll hand-in.
+- **fixed** (review) The arrest scene now runs through QuestScenes: closing or replacing the chat, logging out or leaving the floor ends it and restores the camera, controls and side tabs. Its tiles follow the rebuild's zone table (+7992/+12600): player at (2574,3269,1), camera (2567,3273) looking at (2571,3268). It now sends cutscene_status, minimap_state and the side tabs; hidelocops has no packet here, so the cupboard refuses clicks during the scene instead.
+- **fixed** (review) Cupboard Open/Shut are `loc-swaps.json` rows (Open: anim and sound at tick 2, swap at tick 3, from 2 recordings; Shut: op 2 from the cache options, no recording). The hideout chest checks the bag again when it gives the armour.
 
 - **fixed** Post-quest Alomone and Jones were unavailable; fixed and natively verified.
 - **fixed** Upstairs door/wall and chest needed a shared-world ownership fix.
 
 ## Runs
+
+### 2026-12-05 · agent · claude-opus-5-5
+
+- **Start:** two fresh accounts, each placed beside Ceril with `::tele` (the only teleport); varp 223 = 0.
+- **Route (Carnillean):** Ceril, cave 2852, Clivet ("I won't help you"), valves right/right/left/right/right (one wrong first: the second-island stop), raft, Alomone talk and fight, chest 46713, raft back, Ceril hand-in, staircase, cupboard 2850 open and search, arrest scene.
+- **Route (Hazeel):** Ceril, Clivet ("I'll help you"), basement range with the poison, Clivet (mark), valves, raft, Alomone, basement crate key, knock-at wall, hidden ladder, chest 46903, back down the staircase, raft, Alomone hand-in.
+- **Result:** varp 223 2, 3, 4, 6, 7, 9 (Carnillean) as in the captures; 2, 4, 5, 6, 7, 9 (Hazeel). Each: Thieving +1,500 XP, 2,000 coins (Carnillean also the 5-coin fake scroll), quest complete. Relog and repeat talk to Ceril (Carnillean) correct; Jones stays gone.
+- **Not checked:** item-box visuals and the camera in a client (headless only); the Hazeel side has no live capture, so it follows the Wiki transcript.
 
 ### 2026-10-23 · agent · model not recorded
 

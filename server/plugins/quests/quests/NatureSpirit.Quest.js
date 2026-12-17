@@ -674,12 +674,16 @@ module.exports = function registerNatureSpiritQuest(api) {
    * 1-3 when there is none. Only a filled pouch reveals an attackable form. The Wiki gives the
    * roll but neither the interval nor the exact retreat, so one player sees an attempt every
    * 12-30 ticks. Once revealed, the visible form owns ordinary combat; its invisible source must
-   * not keep rotting food or applying a second attack alongside it.
+   * not keep rotting food or applying a second attack alongside it. The Fire of Dehumidification
+   * stops the attack before any of that (rsprox 226/01639). Temple Trekking ghasts use their own swing.
    */
   function ghastAttack(player, ghast) {
     const cycle = World.getProcessCycle();
     ghastNextAttack.set(player, cycle + GHAST_ATTACK_MIN_DELAY
       + Math.floor(Math.random() * (GHAST_ATTACK_MAX_DELAY - GHAST_ATTACK_MIN_DELAY + 1)));
+    const ward = { player, protected: false };
+    api.emitCustomEvent("fire-of-dehumidification:protect", ward);
+    if (ward.protected) return;
     if (ISLAND_BOUNDS.inside(player.getLocation())) {
       fillimanAura(player);
       return;

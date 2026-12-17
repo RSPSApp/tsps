@@ -51,7 +51,6 @@ import { Model } from "../../rs/model/Model";
 import { ModelData } from "../../rs/model/ModelData";
 import { Scene } from "../../rs/scene/Scene";
 import { getUiScale } from "../../ui/UiScale";
-import { ClickCrossOverlay } from "../../ui/devoverlay/ClickCrossOverlay";
 import { GroundItemOverlay } from "../../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../../ui/devoverlay/HealthBarOverlay";
 import { HitsplatOverlay } from "../../ui/devoverlay/HitsplatOverlay";
@@ -188,6 +187,7 @@ import {
 import { KNOWN_WATER_TEXTURE_IDS } from "../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "./hostInterface";
 import { RENDER_CONSTANTS } from "./constants";
+import { stepPitchPressure, terrainPitchPressureTarget } from "../CameraPitchFloor";
 
 export function updateCameraTerrainPitchPressure(host: WebGLOsrsRendererHost, 
         focalSubX: number,
@@ -210,50 +210,15 @@ export function updateCameraTerrainPitchPressure(host: WebGLOsrsRendererHost,
             return;
         }
 
-        const focalTileX = focalSubX >> 7;
-        const focalTileY = focalSubZ >> 7;
-        const focalHeightWorldUnits = Math.round(focalHeight.height * 128);
-        let maxDelta = 0;
-
-        for (let tileX = focalTileX - 4; tileX <= focalTileX + 4; tileX++) {
-            for (let tileY = focalTileY - 4; tileY <= focalTileY + 4; tileY++) {
-                let samplePlane = Math.max(0, Math.min(3, basePlane | 0));
-                if (
-                    samplePlane < 3 &&
-                    (lookupTileRenderFlagAt(host.mapManager, 1, tileX, tileY) &
-                        TILE_FLAG_BRIDGE) !==
-                    0
-                ) {
-                    samplePlane++;
-                }
-                const tileHeightWorldUnits = host.sampleTileVertexHeightWorldUnits(
-                    tileX,
-                    tileY,
-                    samplePlane,
-                );
-                if (tileHeightWorldUnits === undefined) continue;
-
-                const delta = focalHeightWorldUnits - tileHeightWorldUnits;
-                if (delta > maxDelta) {
-                    maxDelta = delta;
-                }
-            }
-        }
-
-        let target = maxDelta * 192;
-        if (target > 98048) target = 98048;
-        if (target < 32768) target = 32768;
-
-        for (let i = 0; i < cycles; i++) {
-            const current = host.cameraTerrainPitchPressure | 0;
-            if (target > current) {
-                host.cameraTerrainPitchPressure = current + (((target - current) / 24) | 0);
-            } else if (target < current) {
-                host.cameraTerrainPitchPressure = current + (((target - current) / 80) | 0);
-            } else {
-                break;
-            }
-        }
+        const target = terrainPitchPressureTarget(
+            Math.round(focalHeight.height * 128), focalSubX >> 7, focalSubZ >> 7, basePlane,
+            {
+                bridgeAbove: (tileX, tileY) =>
+                    (lookupTileRenderFlagAt(host.mapManager, 1, tileX, tileY) & TILE_FLAG_BRIDGE) !== 0,
+                tileHeight: (tileX, tileY, plane) => host.sampleTileVertexHeightWorldUnits(tileX, tileY, plane),
+            },
+        );
+        host.cameraTerrainPitchPressure = stepPitchPressure(host.cameraTerrainPitchPressure, target, cycles);
     
 }
 

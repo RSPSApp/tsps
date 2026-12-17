@@ -5,7 +5,9 @@ const { H, ANIM, level, requireLevel, hasTool, nearby, active, available, roll, 
 const tables = require("../data/impling-loot.json");
 const Matthias = require("./Matthias.Hunter");
 const { boostSkill } = require("../../items/ConsumableEffects");
+const SkillActions = require("../SkillActions");
 const falcons = new Map();
+const returning = new Map();
 const caught = new Map();
 // Players wearing a falconer's glove, so leaving the falconry grounds is checked for them only.
 const gloved = new Set();
@@ -32,6 +34,10 @@ const RELEASE_SOUND = 7870;
 const RELEASE_DELAY = 45;
 const RELEASE_HEIGHT = 190;
 const RELEASED_TICKS = 1;
+// A caught butterfly is back 7 ticks after it is gone (rsprox captures, rev 240-243: ruby, sapphire and snowy, 7,391
+// of 7,397). No recording shows a moth come back: the previous 10 is kept.
+const BUTTERFLY_RESPAWN_TICKS = 7;
+const MOTH_RESPAWN_TICKS = 10;
 // A missed net throw at a butterfly or moth plays flapping_1 on the throw tick, says nothing and is
 // followed by another try 4 ticks later (rsprox captures 1001961, 1001959, rev 242, as reported in
 // review). No capture has a barehanded miss: ours does the same.
@@ -62,6 +68,11 @@ const FALCON_START_HEIGHT = 150;
 const FALCON_END_HEIGHT = 5;
 const FALCON_ANGLE = 10;
 const FALCON_PROGRESS = 64;
+// A miss flies at the kebbit's tile and straight back to the glove (rsprox 1001530 and the
+// other falconry captures, rev 242/243): leg 1 150 -> 50 over 8 cycles a tile, leg 2 50 -> 100
+// back over 16 cycles a tile, both on the launch tick, angle 0.
+const FALCON_MISS_HEIGHT = 50;
+const FALCON_MISS_RETURN_HEIGHT = 100;
 
 function gloves(player, id) {
   if (id > 0) gloved.add(player);
@@ -121,7 +132,7 @@ function catchFalcon(player, npc, def) {
   if (!requireLevel(player, def.level) || !nearby(player, npc, 8) || !available(npc)) return;
   const reservation = { player };
   H.reserved.set(npc, reservation);
-  const cancel = () => { if (H.reserved.get(npc) === reservation) H.reserved.delete(npc); if (hasFalcon(player)) gloves(player, I.FALCONERS_GLOVE_2); };
+  const cancel = () => { if (H.reserved.get(npc) === reservation) H.reserved.delete(npc); if (hasFalcon(player) && !returning.has(player)) gloves(player, I.FALCONERS_GLOVE_2); };
   // The farther the kebbit, the longer the falcon flies (Wiki: running up to it shortens the travel). The catch
   // resolves on the last tick that starts before the projectile lands; the hit graphic covers the rest.
   const from = player.getLocation().clone(), to = npc.getLocation().clone();
@@ -129,10 +140,13 @@ function catchFalcon(player, npc, def) {
   const ticks = Math.max(1, Math.floor(arrival / 30));
   const hitDelay = Math.max(0, arrival - ticks * 30);
   const hitTicks = Math.ceil((hitDelay + FALCON_HIT_CYCLES) / 30);
+  // Live rolls the catch on the launch tick and sends the miss's out-and-back pair then (rsprox
+  // 1001530, rev 242), so the outcome is known before the bird is drawn on its way.
+  let hit = false;
   if (!begin(player, ticks, ANIM.FALCON, () => {
     H.reserved.delete(npc);
     if (!hasFalcon(player) || !available(npc) || !nearby(player, npc, 8) || !requireLevel(player, def.level)) { cancel(); return; }
-    if (!chance(player, def)) {
+    if (!hit) {
       cancel(); player.sendMessage("The kebbit evades your falcon."); return;
     }
     const falcon = H.api.spawnNpc({ id: def.falcon, x: npc.getLocation().getX(), y: npc.getLocation().getY(),
@@ -148,13 +162,31 @@ function catchFalcon(player, npc, def) {
     npc.performGraphic(H.core.Graphic.delayed(FALCON_HIT_GRAPHIC, hitDelay));
     hide(npc, 10, hitTicks);
     player.sendMessage("Your falcon catches the kebbit. Retrieve it to collect the catch.");
-  }, cancel)) cancel();
-  else {
-    gloves(player, I.FALCONERS_GLOVE);
-    player.performGraphic(H.core.Graphic.delayed(FALCON_LAUNCH_GRAPHIC, 0, FALCON_START_HEIGHT));
+  }, cancel)) { cancel(); return; }
+  hit = chance(player, def);
+  gloves(player, I.FALCONERS_GLOVE);
+  player.performGraphic(H.core.Graphic.delayed(FALCON_LAUNCH_GRAPHIC, 0, FALCON_START_HEIGHT));
+  if (hit) {
     new H.core.Projectile(from, to, npc, FALCON_TRAVEL_PROJECTILE, FALCON_LAUNCH_CYCLES, arrival,
       FALCON_START_HEIGHT, FALCON_END_HEIGHT, player.getPrivateArea()).withAngle(FALCON_ANGLE).withProgress(FALCON_PROGRESS).sendProjectile();
+  } else {
+    const returnCycles = missFlight(from, to, player, arrival);
+    returning.set(player, H.tick + Math.ceil(returnCycles / 30));
   }
+}
+
+/**
+ * The falcon's miss: leg 1 to the kebbit's tile and leg 2 back to the glove, both sent on the
+ * launch tick (rsprox 1001530, rev 242). The second leg locks on the player and is twice as slow.
+ */
+function missFlight(from, to, player, arrival) {
+  const area = player.getPrivateArea();
+  const returnCycles = arrival + (arrival - FALCON_LAUNCH_CYCLES) * 2;
+  new H.core.Projectile(from, to, null, FALCON_TRAVEL_PROJECTILE, FALCON_LAUNCH_CYCLES, arrival,
+    FALCON_START_HEIGHT, FALCON_MISS_HEIGHT, area).withAngle(0).withProgress(FALCON_PROGRESS).sendProjectile();
+  new H.core.Projectile(to, player.getLocation().clone(), player, FALCON_TRAVEL_PROJECTILE, arrival, returnCycles,
+    FALCON_MISS_HEIGHT, FALCON_MISS_RETURN_HEIGHT, area).withAngle(0).withProgress(0).sendProjectile();
+  return returnCycles;
 }
 
 /** Wiki (Falconry): bones and fur always, plus a raw dashing kebbit from the dashing kebbit. */
@@ -204,7 +236,7 @@ function catchNpc({ player, npc, npcId }) {
   if (!available(npc) || !nearby(player, npc)) return true;
   const I = H.core.ItemIdentifiers;
   const weapon = player.getEquipment().get(H.core.Equipment.WEAPON_SLOT).getId();
-  const net = [I.BUTTERFLY_NET, I.MAGIC_BUTTERFLY_NET].includes(weapon);
+  const net = [I.INSECT_NET, I.MAGIC_INSECT_NET].includes(weapon);
   const def = butterfly;
   const name = creatureName(def);
   const required = net ? def.level : def.hands;
@@ -232,7 +264,7 @@ function catchNetted(player, npc, npcId, def, weapon) {
   if (!exchange(player, inputs, outputs, false)) { player.getInventory().full(); return; }
   C.cancel(player);
   player.getSkillManager().stopSkillable();
-  const improved = weapon === I.MAGIC_BUTTERFLY_NET;
+  const improved = weapon === I.MAGIC_INSECT_NET;
   player.performAnimation(new H.core.Animation(improved ? ANIM.NET : ANIM.OLD_NET));
   player.getPacketSender().sendSound(NET_THROW_SOUND, 1, 0);
   lastNetThrow.set(player, H.tick);
@@ -249,7 +281,7 @@ function catchNetted(player, npc, npcId, def, weapon) {
     releaseCatch(player, npc, def);
     player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, releaseMessage(creatureName(def)));
   } else {
-    hide(npc, RELEASED_TICKS + 10, RELEASED_TICKS);
+    hideCaught(npc, def);
     player.sendMessage(creatureName(def).endsWith(" moth") ? JARRED_MOTH_MESSAGE : JARRED_BUTTERFLY_MESSAGE);
   }
 }
@@ -290,7 +322,12 @@ function releaseCatch(player, npc, def) {
   const graphic = H.core.CacheDefinitions.getSpotanimId(def.release);
   if (graphic != null) player.performGraphic(new H.core.Graphic(graphic, RELEASE_DELAY, RELEASE_HEIGHT));
   player.getPacketSender().sendSound(RELEASE_SOUND, 1, RELEASE_DELAY);
-  hide(npc, RELEASED_TICKS + 10, RELEASED_TICKS);
+  hideCaught(npc, def);
+}
+
+function hideCaught(npc, def) {
+  const respawn = creatureName(def).endsWith(" moth") ? MOTH_RESPAWN_TICKS : BUTTERFLY_RESPAWN_TICKS;
+  hide(npc, RELEASED_TICKS + respawn, RELEASED_TICKS);
 }
 
 function catchBarehanded(player, npc, npcId, def, name) {
@@ -332,7 +369,7 @@ function catchImpling(player, npc, npcId, def) {
   if (!attempt.allow) return;
   const I = H.core.ItemIdentifiers;
   const weapon = player.getEquipment().get(H.core.Equipment.WEAPON_SLOT).getId();
-  const net = [I.BUTTERFLY_NET, I.MAGIC_BUTTERFLY_NET].includes(weapon);
+  const net = [I.INSECT_NET, I.MAGIC_INSECT_NET].includes(weapon);
   const jarred = player.getInventory().contains(I.IMPLING_JAR);
   const puro = inPuroPuro(player);
   if (!jarred && (net || puro)) { player.sendMessage(NO_JAR_MESSAGE); return; }
@@ -352,19 +389,20 @@ function catchImpling(player, npc, npcId, def) {
   }
   C.cancel(player);
   player.getSkillManager().stopSkillable();
-  player.performAnimation(new H.core.Animation(net ? weapon === I.MAGIC_BUTTERFLY_NET ? ANIM.NET : ANIM.OLD_NET : ANIM.IMPLING_HANDS));
-  const improved = !net || weapon === I.MAGIC_BUTTERFLY_NET;
+  player.performAnimation(new H.core.Animation(net ? weapon === I.MAGIC_INSECT_NET ? ANIM.NET : ANIM.OLD_NET : ANIM.IMPLING_HANDS));
+  const improved = !net || weapon === I.MAGIC_INSECT_NET;
   if (!chance(player, def, improved ? 20 / 256 : 0, required)) {
     player.sendMessage("The creature slips away."); return;
   }
   if (!exchange(player, inputs, outputs)) return;
+  if (!jarred) receivedRewards(player, def, outputs);
   player.getPacketSender().sendSound(IMPLING_CATCH_SOUND, 1, 0);
   // Spam in every recording: the jar line 395 times, the loot line 7.
   player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, jarred ? JAR_MESSAGE : LOOT_MESSAGE);
   xp(player, puro ? def.puroXp : def.xp, "impling", npcId);
   npc.performAnimation(new H.core.Animation(ANIM.IMPLING_CAUGHT));
   // Roaming spawns (Puro-Puro's and the overworld's) manage their own removal and respawn.
-  const event = { player, npc, npcId, puro, handled: false };
+  const event = { player, npc, npcId, puro, key: def.key, barehanded: !net, handled: false };
   H.api.emitCustomEvent("hunter:impling-caught", event);
   if (!event.handled) hide(npc, CAUGHT_TICKS + (puro ? def.puroRespawn : OUTSIDE_RESPAWN_TICKS), CAUGHT_TICKS);
 }
@@ -436,6 +474,38 @@ const MIXES = [
   ["Moonlight moth mix", "MOONLIGHT_MOTH_MIX", "MOONLIGHT_MOTH_2"],
 ];
 
+// Wiki (Hunter's mix): the raw hunter meats; cooked meats and bird meat do not work.
+const MIX_MEATS = ["RAW_WILD_KEBBIT", "RAW_LARUPIA", "RAW_BARB_TAILED_KEBBIT", "RAW_GRAAHK", "RAW_KYATT", "RAW_PYRE_FOX",
+  "RAW_SUNLIGHT_ANTELOPE", "RAW_DASHING_KEBBIT", "RAW_MOONLIGHT_ANTELOPE"];
+const MIX_MESSAGE = "You mix the meat into the butterfly jar... Don't think too hard about it.";
+
+/**
+ * A jarred butterfly or moth used on raw hunter meat, with a pestle and mortar carried, makes its mix, two doses, no
+ * skill needed (Wiki: Hunter's mix). It is also a 3-tick skilling-timer delay (Wiki Tick_manipulation: "hunter meat on
+ * a jarred butterfly", no level requirement). The missing-pestle line is ours.
+ */
+function makeMix(event) {
+  const I = H.core.ItemIdentifiers;
+  const { player, usedItemId, usedWithItemId } = event;
+  const meat = MIX_MEATS.map(name => I[name]).find(id => id === usedItemId || id === usedWithItemId);
+  if (meat === undefined) return;
+  const jarId = meat === usedItemId ? usedWithItemId : usedItemId;
+  const mix = MIXES.find(([, , jar]) => I[jar] === jarId);
+  if (!mix) return;
+  event.handled = true;
+  const inventory = player.getInventory();
+  if (!inventory.contains(I.PESTLE_AND_MORTAR)) {
+    player.sendMessage("You need a pestle and mortar to mix that.");
+    return;
+  }
+  SkillActions.delaySkilling(H.api, player, 3);
+  inventory.deleteNumber(jarId, 1);
+  inventory.deleteNumber(meat, 1);
+  inventory.addItem(new H.core.Item(I[`${mix[1]}_2_`], 1));
+  inventory.refreshItems();
+  player.sendMessage(MIX_MESSAGE);
+}
+
 /** Drink on the hunter's mixes, through the potions plugin's doses and delay ("potions:register"). */
 function registerMixes() {
   const I = H.core.ItemIdentifiers;
@@ -492,6 +562,11 @@ function rewards(player, def) {
   return result;
 }
 
+/** Receipt events follow the successful exchange, including unjarred catches. */
+function receivedRewards(player, def, result) {
+  for (const [itemId] of result) H.api.emitCustomEvent("hunter:impling-reward", { player, impling: def.key, itemId });
+}
+
 function loot(event) {
   const def = H.data.implings.find(c => c.jar === event.itemId);
   if (!def) return false;
@@ -507,8 +582,11 @@ function loot(event) {
     if (jar.kept) result.push([H.core.ItemIdentifiers.IMPLING_JAR, 1]);
     pending.set(event.itemId, result);
   }
-  if (exchange(event.player, [[event.itemId, 1]], pending.get(event.itemId))) pending.delete(event.itemId);
-  else event.player.getInventory().full();
+  const result = pending.get(event.itemId);
+  if (exchange(event.player, [[event.itemId, 1]], result)) {
+    pending.delete(event.itemId);
+    receivedRewards(event.player, def, result);
+  } else event.player.getInventory().full();
   return true;
 }
 
@@ -524,6 +602,11 @@ function login({ player }) {
 }
 
 function process() {
+  for (const [player, due] of returning) {
+    if (H.tick < due) continue;
+    returning.delete(player);
+    if (hasFalcon(player)) gloves(player, H.core.ItemIdentifiers.FALCONERS_GLOVE_2);
+  }
   for (const state of caught.values()) {
     if (state.appearAt !== undefined && H.tick >= state.appearAt && state.falcon.isRegistered()) {
       state.falcon.setVisible(true);
@@ -541,9 +624,10 @@ function process() {
 }
 
 function cleanup({ player }) {
+  returning.delete(player);
   const state = falcons.get(player);
   if (state) removeFalcon(state);
   if (hasFalcon(player)) gloves(player, -1);
 }
 
-module.exports = { catchNpc, hire, dialogueLend, retrieve, release, boost, registerMixes, loot, rewards, equipment, login, process, cleanup };
+module.exports = { catchNpc, hire, dialogueLend, retrieve, release, boost, registerMixes, makeMix, loot, rewards, equipment, login, process, cleanup };

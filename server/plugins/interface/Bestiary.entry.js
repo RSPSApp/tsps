@@ -2,8 +2,7 @@ const Layout = require('./bestiary/Layout.Bestiary');
 const Navigation = require('./bestiary/MapNavigation.Bestiary');
 const { catalog, encounterIds, groupedEntries, normalizeQuery } = require('./bestiary/Catalog.Bestiary');
 const { knownSpawns } = require('./bestiary/Spawns.Bestiary');
-const { canOpen: allowedToOpen } = require('./monsterexamine/Access.MonsterExamine');
-const { GROUP_ID: EXAMINE_GROUP_ID } = require('./monsterexamine/Layout.MonsterExamine');
+const { canOpen: allowedToOpen, EXAMINE_GROUP_ID } = require('./monsterexamine/Access.MonsterExamine');
 const CHANNEL = 'bestiary';
 const CLOSE_ON_INTERFACE_CLOSE_ATTRIBUTE = 'interface:close-on-interface-close';
 const PIN_LIFETIME_MS = 10 * 60 * 1000;
@@ -65,7 +64,13 @@ function open(event) {
   event.handled = true;
   return true;
 }
-function command({ player, parts = [] }) { open({ player, query: parts.length > 1 ? parts.slice(1).join(' ') : undefined }); return true; }
+function command({ player, parts }) {
+  const query = parts.length > 1 ? parts.slice(1).join(' ') : undefined;
+  if (!open({ player, query })) {
+    player.getPacketSender().sendMessage('Please finish what you are doing before opening the Bestiary.');
+  }
+  return true;
+}
 function send(player, data) { player.getSession().sendClientPacket(api.core.encodePluginMessage(CHANNEL, data)); }
 function clear(player) {
   selections.delete(player);
@@ -196,6 +201,6 @@ function attach(pluginApi) {
   api.onServerShutdown(shutdown);
 }
 module.exports = { name: 'Bestiary', category: '@ Ghost Plugins @',
-  description: 'Browse native 3D creatures, examine their drops and find known spawn locations.',
+  description: 'Type ::bestiary to browse monsters in 3D, search by name or NPC ID, and find known spawn locations on the world map.',
   register(api) { attach(api); },
   _test: { Layout, Navigation, open, click, find, receive, selectionChanged, forget, shutdown, render, PIN_LIFETIME_MS } };

@@ -51,6 +51,17 @@ const api = new Proxy({
   },
 }, { get: (target, key) => target[key] ?? (() => {}) });
 
+/** A fixture which moves must register and leave through the real world collision lifecycle. */
+function registeredNpc(t, id, at) {
+  const npc = core.NPC.create(id, at);
+  assert.ok(core.World.getNpcs().add(npc, true));
+  t.after(() => {
+    TaskManager.cancelTasks(npc);
+    core.World.getNpcs().remove(npc);
+  });
+  return npc;
+}
+
 let gamevals = null;
 const runTicks = (n = 1) => { for (let i = 0; i < n; i++) TaskManager.process(); };
 
@@ -503,10 +514,9 @@ test("rat calls are at least 41 ticks apart, as captured", () => {
   assert.ok(seen({ phase: "enraged", ratWaves: 1, lastCallAt: 100 }, 141).has("summon"));
 });
 
-test("he eats in rounds of three to five heals, swipes three to five times, and goes back for more", () => {
+test("he eats in rounds of three to five heals, swipes three to five times, and goes back for more", (t) => {
   const { startFeeding, feedingTurn, FEED_HEALS, MELEE_BETWEEN_ROUNDS } = Fight._test;
-  const npc = core.NPC.create(Common.SOLO_ID, Common.location(Common.FEEDING_SPOTS[1].stand));
-  npc.isRegistered = () => true;
+  const npc = registeredNpc(t, Common.SOLO_ID, Common.location(Common.FEEDING_SPOTS[1].stand));
   npc.setHitpoints(300);
   const state = Fight.stateOf(npc);
   const spot = Common.FEEDING_SPOTS[1];
@@ -622,10 +632,9 @@ test("getting up, he walks two tiles off the pile, never towards it", () => {
   }
 });
 
-test("in the middle he turns only to stomp, at his target's tile, and casts from the way he faces", () => {
+test("in the middle he turns only to stomp, at his target's tile, and casts from the way he faces", (t) => {
   const { facingFor, handTile } = Fight._test;
-  const npc = core.NPC.create(Common.SOLO_ID, Common.location(Common.CENTRE_TILE));
-  npc.isRegistered = () => true;
+  const npc = registeredNpc(t, Common.SOLO_ID, Common.location(Common.CENTRE_TILE));
   npc.setHitpoints(100);
   const state = Fight.stateOf(npc);
   state.phase = "enraged";
@@ -686,8 +695,7 @@ test("his bolts and fur balls land four ticks after the cast, as the flight ends
 test("his bolts and fur balls are rolled as they land, after the player's prayer click that tick", (t) => {
   const { Player } = require("../dist/game/entity/impl/player/Player");
   const { PrayerHandler, CombatType, CombatFactory } = core;
-  const npc = core.NPC.create(Common.SOLO_ID, Common.location(Common.FEEDING_SPOTS[1].stand));
-  npc.isRegistered = () => true;
+  const npc = registeredNpc(t, Common.SOLO_ID, Common.location(Common.FEEDING_SPOTS[1].stand));
   npc.setHitpoints(500);
   const player = new Player(null);
   const sender = new Proxy({}, { get: () => () => sender });
@@ -740,8 +748,7 @@ test("his bolts and fur balls are thrown at every player in the room at once (#4
   // Captured (recording 84, public lair): each cast sends one projectile per player in the room,
   // all from the same tile, and each lands on its own player; a player outside gets none.
   const { Player } = require("../dist/game/entity/impl/player/Player");
-  const npc = core.NPC.create(Common.PUBLIC_ID, Common.location(Common.CENTRE_TILE));
-  npc.isRegistered = () => true;
+  const npc = registeredNpc(t, Common.PUBLIC_ID, Common.location(Common.CENTRE_TILE));
   npc.setHitpoints(300);
   const state = Fight.stateOf(npc);
   state.phase = "enraged";
@@ -794,8 +801,7 @@ function betweenRounds(t, target) {
   const { startFeeding, feedingTurn } = Fight._test;
   const clock = { now: 5000 };
   t.mock.method(core.World, "getProcessCycle", () => clock.now);
-  const npc = core.NPC.create(Common.SOLO_ID, Common.location(Common.FEEDING_SPOTS[1].stand));
-  npc.isRegistered = () => true;
+  const npc = registeredNpc(t, Common.SOLO_ID, Common.location(Common.FEEDING_SPOTS[1].stand));
   npc.setHitpoints(300);
   const state = Fight.stateOf(npc);
   startFeeding(npc, state, Common.FEEDING_SPOTS[1]);
@@ -1014,4 +1020,61 @@ test("the controller stays put and patrol rats take 48 steps, linger for three t
   }
   assert.equal(spawned.filter(npc => npc.id === 7225).length, 2);
   assert.deepEqual(spawned[0].getLocation(), new Location(3267, 9869, 0));
+});
+
+test("walking in, he steps over a rat standing in his way, as captured (local 20261210T011657 ticks 168-177)", (t) => {
+  // The capture's layout: off the south pile he walks north to a player at (3299, 9870); a rat
+  // stands at (3299, 9868) and he ends on (3299, 9867) over its whole 2x2 body.
+  const { NPC, World, PathFinder } = core;
+  const spawn = (id, x, y) => {
+    const npc = new NPC(id, new Location(x, y, 0));
+    assert.ok(World.getNpcs().add(npc, true));
+    t.after(() => World.getNpcs().remove(npc));
+    return npc;
+  };
+  const rat = spawn(Common.RAT_ID, 3299, 9868);
+  const xy = (npc) => `${npc.getLocation().getX()},${npc.getLocation().getY()}`;
+  const walkIn = (boss) => {
+    PathFinder.calculateWalkRoute(boss, 3299, 9867);
+    for (let i = 0; i < 8; i++) World.process();
+    return xy(boss);
+  };
+  // The revert check first: an ordinary NPC his size on the same walk is held off by the rat.
+  const ordinary = spawn(Common.SOLO_ID, 3300, 9862);
+  assert.notEqual(walkIn(ordinary), "3299,9867", "an ordinary NPC is held off by the rat");
+  World.getNpcs().remove(ordinary);
+
+  const boss = spawn(Common.SOLO_ID, 3300, 9862);
+  Fight.stateOf(boss);
+  assert.equal(walkIn(boss), "3299,9867", "over the rat");
+  assert.equal(xy(rat), "3299,9868", "the rat stood still");
+  assert.equal(World.isNpcOccupyingTile(new Location(3301, 9869, 0), rat, 1, null, true, null), true,
+    "he still holds his own tiles against the rats");
+});
+
+test("his rats are still held behind him where he stands, as recorded (1845 ticks 6486-6502)", (t) => {
+  // Recording 1845: eating at the east pile on (3304, 9866), he holds off a rat on (3303, 9864)
+  // whose only step towards the player is north, onto his tile (3304, 9866).
+  const { NPC, World, PathFinder } = core;
+  const spawn = (id, x, y) => {
+    const npc = new NPC(id, new Location(x, y, 0));
+    assert.ok(World.getNpcs().add(npc, true));
+    t.after(() => World.getNpcs().remove(npc));
+    return npc;
+  };
+  const boss = spawn(Common.SOLO_ID, 3304, 9866);
+  Fight.stateOf(boss);
+  const rat = spawn(Common.RAT_ID, 3303, 9864);
+  const xy = (npc) => `${npc.getLocation().getX()},${npc.getLocation().getY()}`;
+  for (let i = 0; i < 4; i++) {
+    PathFinder.calculateWalkRoute(rat, 3303, 9865);
+    World.process();
+  }
+  assert.equal(xy(rat), "3303,9864", "held off his tile");
+  assert.equal(xy(boss), "3304,9866");
+  // Once his walk off west clears the column (1845 tick 6502, him on (3299, 9866)), it steps north.
+  boss.setLocation(new Location(3299, 9866, 0));
+  PathFinder.calculateWalkRoute(rat, 3303, 9865);
+  World.process();
+  assert.equal(xy(rat), "3303,9865");
 });

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { NpcEcs } from "../game/ecs/NpcEcs";
+import { NpcType } from "../rs/config/npctype/NpcType";
 import { SeqType } from "../rs/config/seqtype/SeqType";
 import { updateDeckNpcClientAnimations, updateNpcClientAnimations } from "../render/webgpu/actors/actorPacking";
 
@@ -78,6 +79,60 @@ test("NPCs aboard a boat turn and animate like any other, once a client tick (We
     assert.equal(ecs.getRotation(crew), 0);
     updateDeckNpcClientAnimations(client, 4);
     assert.equal(ecs.getRotation(crew), 128, "turned 32 a client tick towards where they face");
+});
+
+test("a WebGL NPC turns and walks while rendered before its asynchronous map batch arrives", async () => {
+    const { _ecsUpdateNpcClient } = await import("../render/render/tick3");
+    const { addUnbatchedNpcRenderData } = await import("../render/render/draw");
+    const { stepNpcSequenceTrack } = await import("../render/render/anim/npc2");
+    const { resolveNpcMovementSequenceIds } = await import("../render/render/anim/npc");
+    const ecs = new NpcEcs();
+    const cache = { game: "oldschool", revision: 242 } as const;
+    const type = new NpcType(1, cache as any);
+    type.idleSeqId = 1;
+    type.walkSeqId = 2;
+    const seq = new SeqType(2, cache as any);
+    seq.frameIds = [1, 2, 3, 4, 5, 6];
+    seq.frameLengths = [1, 1, 1, 1, 1, 1];
+    const npc = ecs.createNpc(50, 53, type.id, 1, 320, 320, 0, 0, 2, 2, 32);
+    ecs.setServerMapping(npc, 4);
+    ecs.enqueueStep(npc, 448, 320, 4);
+    ecs.updateClient(5);
+    const map = {
+        mapX: 50, mapY: 53, npcEntityIds: [] as number[],
+        npcIdleFrames: [], npcWalkFrames: [], npcIdleFrameLengths: [], npcWalkFrameLengths: [],
+        getRenderBaseTileX: () => 3200, getRenderBaseTileY: () => 3392, getLocalTileSpan: () => 64,
+    };
+    const host = {
+        osrsClient: {
+            npcEcs: ecs, playerEcs: {}, npcTypeLoader: { load: () => type },
+            seqTypeLoader: { load: () => seq }, clientPlugins: {},
+        },
+        mapManager: { visibleMapCount: 1, visibleMaps: [map] },
+        getEffectiveNpcType: () => type,
+        shouldRenderNpcOwnershipFromMap: () => true,
+        shouldRenderNpcFromMap: () => true,
+        unifiedActorData: true, loadNpcs: true, unbatchedNpcRenderEntries: [],
+        actorRenderCount: 0, actorRenderData: new Uint16Array(8),
+    } as any;
+    host.resolveNpcMovementSequenceIds = resolveNpcMovementSequenceIds.bind(undefined, host);
+    host.stepNpcSequenceTrack = stepNpcSequenceTrack.bind(undefined, host);
+
+    _ecsUpdateNpcClient(host, map as any, 5);
+    addUnbatchedNpcRenderData(host);
+    assert.ok(ecs.getX(npc) > 320, "the authoritative movement already translates the model");
+    assert.equal(host.unbatchedNpcRenderEntries[0].ecsId, npc, "the fallback draw path already shows the model");
+    assert.equal(ecs.getMovementSeqId(npc), 2, "the drawn NPC must play its walk sequence before the batch arrives");
+    assert.ok(ecs.getMovementFrameIndex(npc) > 0, "its walk pose advances");
+    assert.equal(host.actorRenderData[2] >> 2, 2048 - 5 * 32, "the fallback packs the new facing");
+
+    const previousMap = { ...map, mapX: 49, npcEntityIds: [npc] };
+    host.mapManager.visibleMaps.push(previousMap);
+    host.mapManager.visibleMapCount++;
+    const before = ecs.getRotation(npc);
+    _ecsUpdateNpcClient(host, map as any, 1);
+    _ecsUpdateNpcClient(host, previousMap as any, 1);
+    assert.equal(ecs.getRotation(npc), before - 32, "the neighbouring batch advances the same actor only once");
 });
 
 test("a server sequence steps only through the client cycles after the one it arrived in", async () => {

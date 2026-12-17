@@ -3,14 +3,11 @@
  * renderer culls all geometry above the limit (draw-range filter + vertex
  * shader plane cull).
  */
-import { getMapIndexFromTile } from "../../rs/map/MapFileIndex";
 import { Scene } from "../../rs/scene/Scene";
 import type { MapManager, MapSquare } from "../MapManager";
 import {
     TILE_FLAG_UNDER_ROOF,
-    TileFlagMapSquare,
     getTileRenderFlagAt,
-    isBridgeSurfaceLocal,
 } from "../scene/TileRenderFlags";
 import { clampPlane } from "../utils/PlaneUtil";
 
@@ -19,13 +16,31 @@ export interface TilePoint {
     y: number;
 }
 
+export interface RoofTile extends TilePoint {
+    plane: number;
+}
+
+/** Plane bitsets for the native geometry in a world tile column. */
+export interface RoofColumnGeometry {
+    surfacePlanes: number;
+    attachmentPlanes: number;
+}
+
+export interface RoofCutawayContext {
+    playerTile?: RoofTile;
+    playerPlane: number;
+    hoverTile(): RoofTile | undefined;
+    tileFlags(x: number, y: number, plane: number): number;
+    columnGeometryAt(x: number, y: number): RoofColumnGeometry;
+}
+
 /** Camera pitch (RS units, 128-383) below which the camera/line-of-sight roof checks apply. */
 const LINE_OF_SIGHT_MAX_PITCH = 310;
 
 const TOP_PLANE = Scene.MAX_LEVELS - 1;
 
 export interface RoofComputationInput {
-    /** Player plane after bridge promotion. */
+    /** Native logical plane, matching the scene's bridge-linked draw ranges. */
     playerRawPlane: number;
     /** Camera pitch in RS units (128 = lowest, 383 = highest). */
     cameraPitch: number;
@@ -42,11 +57,7 @@ export function computeRoofPlaneLimit<T extends MapSquare>(
     maxLevel: number,
     input: RoofComputationInput,
 ): number {
-    const playerPlane = resolveRoofReferencePlane(
-        mapManager,
-        input.playerRawPlane,
-        input.playerTile,
-    );
+    const playerPlane = clampPlane(input.playerRawPlane);
     return Math.min(computeTopVisiblePlane(mapManager, playerPlane, input), clampPlane(maxLevel));
 }
 
@@ -141,37 +152,4 @@ function isTileUnderRoof<T extends MapSquare>(
     tileY: number,
 ): boolean {
     return (getTileRenderFlagAt(mapManager, plane, tileX, tileY) & TILE_FLAG_UNDER_ROOF) !== 0;
-}
-
-/**
- * Plane used for roof sampling. Bridge surfaces are demoted to ground level at
- * scene build time, so a bridge-promoted player plane is walked back down to
- * the surface tile's level.
- */
-function resolveRoofReferencePlane<T extends MapSquare>(
-    mapManager: MapManager<T>,
-    rawPlane: number,
-    tile: TilePoint | undefined,
-): number {
-    let plane = clampPlane(rawPlane);
-    if (!tile) {
-        return plane;
-    }
-
-    const map = mapManager.getMap(getMapIndexFromTile(tile.x), getMapIndexFromTile(tile.y)) as
-        | (T & TileFlagMapSquare)
-        | undefined;
-    if (!map) {
-        return plane;
-    }
-
-    const mask = Scene.MAP_SQUARE_SIZE - 1;
-    const localTileX = tile.x & mask;
-    const localTileY = tile.y & mask;
-
-    while (plane > 0 && isBridgeSurfaceLocal(map, plane - 1, localTileX, localTileY)) {
-        plane--;
-    }
-
-    return plane;
 }

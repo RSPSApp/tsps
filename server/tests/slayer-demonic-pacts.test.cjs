@@ -499,6 +499,7 @@ test("Blue Dragons: a completed task pays Slayer XP of the monster's hitpoints a
   assert.equal(varp(player, "slayer_count"), 1, "one kill counted");
   assert.equal(slayerXp(player) - before, definition.getHitpoints() * GameConstants.EXPERIENCE_MULTIPLIER);
   npcKilled({ killer: player, npc, npcId: npc.getId() });
+  core.TaskManager.process(); // the task's end is told a tick on
   assert.equal(varp(player, "slayer_count"), 0, "task complete");
   assert.equal(varbit(player, "slayer_tasks_completed"), streakBefore + 1);
   // complete() always leads with the "You have completed your task! You killed N <name>." message.

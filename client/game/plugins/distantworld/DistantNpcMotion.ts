@@ -63,7 +63,8 @@ export class DistantNpcMotion {
         allowed: (x: number, y: number) => boolean = () => true): Motion {
         let state = this.states.get(spawn.key);
         const radius = Math.max(0, Math.min(32, spawn.radius ?? 0));
-        if (!state || state.size !== size || Math.max(Math.abs(state.toX - spawn.x), Math.abs(state.toY - spawn.y)) > radius) {
+        if (!state || state.size !== size || !allowed(state.toX, state.toY)
+            || Math.max(Math.abs(state.toX - spawn.x), Math.abs(state.toY - spawn.y)) > radius) {
             const rotation = spawn.rotation ?? 0;
             const hash = seed(spawn.key);
             state = { x: spawn.x, y: spawn.y, fromX: spawn.x, fromY: spawn.y, toX: spawn.x, toY: spawn.y,

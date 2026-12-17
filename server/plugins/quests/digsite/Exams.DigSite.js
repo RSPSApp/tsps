@@ -302,8 +302,46 @@ function fromFirstQuestion(steps) {
 }
 
 /** Counts right answers, and starts a retake of the first exam (its "same as above" has no target). */
+const CURATOR_PAGE = "Curator Haig Halen";
+const CERTIFICATE_VARIANTS = new Map([
+  ["LEVEL_1_CERTIFICATE", "showing-digsite-certificates-level-1-certificate"],
+  ["LEVEL_2_CERTIFICATE", "showing-digsite-certificates-level-2-certificate"],
+  ["LEVEL_3_CERTIFICATE", "showing-digsite-certificates-level-3-certificate"],
+]);
+const CERTIFICATE_TAKES = new Map([
+  ["Well that's great, well done. I'll take that for safekeeping; come and tell me when you are the next level.", "LEVEL_1_CERTIFICATE"],
+  ["Excellent work! I'll take that for safekeeping. Remember to come and see me when you have graduated.", "LEVEL_2_CERTIFICATE"],
+]);
+
+function showCertificate(event) {
+  const I = items();
+  const key = [...CERTIFICATE_VARIANTS.keys()].find((name) => I[name] === event.itemId);
+  const targetId = event.npcId ?? event.target?.getId?.();
+  if (!key || targetId !== curatorId() || golemCuratorStep(event.player)) return false;
+  event.handled = true;
+  const { startTranscript } = require("../QuestRuntime");
+  startTranscript(S.shared.api, event.player, targetId, CURATOR_PAGE, CERTIFICATE_VARIANTS.get(key), null, event.npc ?? event.target);
+  return true;
+}
+
+function takeShownCertificate(event) {
+  if (event.npcId !== curatorId()) return;
+  const key = CERTIFICATE_TAKES.get(event.text);
+  if (key) S.takeOne(event.player, items()[key]);
+}
+
+function giveCertificateReward(event) {
+  const reward = event.option === "Something to eat please." ? "CHOCOLATE_CAKE"
+    : event.option === "Something to drink please." ? "FRUIT_BLAST" : null;
+  if (!reward || event.npcId !== curatorId()) return;
+  const I = items();
+  if (!S.takeOne(event.player, I.LEVEL_3_CERTIFICATE)) return;
+  S.give(event.player, I[reward]);
+}
+
 function handleChoice(event) {
   const { player, npcId, option, stepId } = event;
+  if (npcId === curatorId()) return giveCertificateReward(event);
   if (!EXAMINER_NPC_IDS.has(npcId)) return;
   if (RIGHT_ANSWERS.has(stepId)) scores.set(player, (scores.get(player) ?? 0) + 1);
   if (NEXT_EXAM_OPTIONS.has(option)) scores.set(player, 0);
@@ -357,6 +395,7 @@ function acceptTea(player, slot) {
 
 /** The letters used on the examiner and the curator, and tea on the panning guide. */
 function handleItemOnNpc(event) {
+  if (showCertificate(event)) return;
   const { player, itemId } = event;
   const targetId = event.npcId ?? event.target?.getId?.();
   const I = items();
@@ -425,7 +464,44 @@ function handleStartHook({ player, npcId, hook }) {
   giveLetter(player, items().UNSTAMPED_LETTER);
 }
 
+/** Look-at opens the cache's own certificate page, one interface a level. */
+const CERTIFICATE_PAGES = new Map([
+  ["LEVEL_1_CERTIFICATE", "qip_digsite_cert_lv1"],
+  ["LEVEL_2_CERTIFICATE", "qip_digsite_cert_lv2"],
+  ["LEVEL_3_CERTIFICATE", "qip_digsite_cert_lv3"],
+]);
+
+const CERTIFICATE_NAME_LINE = 5;
+
+function lookAtCertificate({ player, itemId }) {
+  const name = [...CERTIFICATE_PAGES.keys()].find((key) => items()[key] === itemId);
+  if (!name) return false;
+  const page = S.shared.core.CacheDefinitions.getInterfaceId(CERTIFICATE_PAGES.get(name));
+  // The page's own "<name>" line is the holder's.
+  player.getPacketSender().sendString(player.getDisplayName(), (page << 16) | CERTIFICATE_NAME_LINE).sendInterface(page);
+  return true;
+}
+
+/** Wiki (Signpost (Digsite)): each plot's post says which certificate it needs. */
+const SIGNPOSTS = new Map([
+  ["SIGNPOST_13", "This site is for training purposes only."],
+  ["SIGNPOST_14", "Level 1 digs only."],
+  ["SIGNPOST_15", "Level 2 digs only."],
+  ["SIGNPOST_16", "Level 3 digs only."],
+  ["SIGNPOST_17", "Private dig."],
+]);
+
+function readSignpost({ player, objectId }) {
+  const { ObjectIdentifiers } = S.shared.core;
+  const text = [...SIGNPOSTS].find(([name]) => ObjectIdentifiers[name] === objectId)?.[1];
+  if (!text) return false;
+  player.sendMessage(text);
+  return true;
+}
+
 function attach(api) {
+  for (const level of [1, 2, 3]) api.onItemAction(`Level ${level} certificate`, { "Look-at": lookAtCertificate });
+  api.onObjectInteraction("Signpost", { Read: readSignpost });
   for (const student of STUDENTS.values()) api.persistAttribute(student.attribute, 0);
   for (const attribute of Object.values(S.LEARNT_ATTRIBUTES)) api.persistAttribute(attribute, 0);
   api.persistAttribute(S.STAMPED_ATTRIBUTE, false);
@@ -437,6 +513,7 @@ function attach(api) {
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:condition", handleChosenCondition);
   api.onCustomEvent("npc-dialogue:line", handleGuideLine);
+  api.onCustomEvent("npc-dialogue:line", takeShownCertificate);
 }
 
 module.exports = { attach, selectVariant, answerCondition, helped, learnt, canPan, stamped, STUDENTS, PANNING_GUIDE_NPC_ID, PANNING_GUIDE_VARIANT };

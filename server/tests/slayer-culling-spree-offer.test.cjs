@@ -451,3 +451,32 @@ test("Konar sends the character only to an area it may enter", () => {
   assert.ok(tally([VARLAMORE, ASGARNIA]).has("in Taverley Dungeon"), "Taverley Dungeon with Asgarnia");
   assert.ok(tally([VARLAMORE, MORYTANIA]).has("in the Slayer Tower"), "the Slayer Tower with Morytania");
 });
+
+test("an offer of every task pages five at a time, and `amount: \"master\"` takes the master's own count without a prompt", () => {
+  const player = character("spree-pages", { picks: {} });
+  const every = (request) => { if (request.player === player) { request.choices = 100; request.amount = "master"; } };
+  custom["slayer:task-offer"] = (custom["slayer:task-offer"] ?? []).concat(every);
+  try {
+    assert.equal(assignment(player, "Turael").handled, true);
+    const first = menus.at(-1);
+    assert.equal(first.entries.length, 5, "at most five rows");
+    assert.equal(first.entries.at(-1)[0], "More...");
+    const seen = new Set(offered(first).slice(0, 4));
+    let menu = first;
+    while (menu.entries.at(-1)[0] === "More...") {
+      menu.entries.at(-1)[1]();
+      menu = menus.at(-1);
+      assert.ok(menu.entries.length <= 5);
+      for (const label of offered(menu)) if (label !== "More...") seen.add(label);
+    }
+    assert.ok(seen.size > 5, `every eligible task is reachable (${seen.size})`);
+    const [, choose] = menu.entries[0];
+    choose();
+    assert.ok(!player.getEnteredAmountAction(), "no count prompt");
+    const task = Tasks.current(player);
+    assert.ok(task, "assigned");
+    assert.ok(task.count >= 1 && task.count <= 250 && task.count === task.original);
+  } finally {
+    custom["slayer:task-offer"] = custom["slayer:task-offer"].filter((handler) => handler !== every);
+  }
+});

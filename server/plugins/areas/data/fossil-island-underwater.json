@@ -1,7 +1,7 @@
 {
   "underwater": { "box": [3712, 3839, 10240, 10367], "plane": 1 },
   "arrival": [3732, 10281, 1],
-  "surface": [3769, 3898, 0],
+  "surface": [3764, 3899, 0],
   "destinations": {
     "camp": { "to": [3724, 3808, 0], "message": "You row to the expedition camp..." },
     "north": { "to": [3733, 3893, 0], "message": "You row to the north of the island..." },

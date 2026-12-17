@@ -76,3 +76,12 @@ test("the client's variables have room: completion bits, progress varbits and re
     assert.ok(tile.count <= room, `${tile.name}: ${tile.count}`);
   }
 });
+
+test("a free-to-play Grid Master world keeps the mode and what it is built on, each a real plugin", () => {
+  const plugin = require("../plugins/modes/GridMaster.plugin");
+  const kept = plugin.freeWorldPlugins((key) => key === "GridMaster:enabled");
+  const real = ["modes/GridMaster", "modes/LeagueMode", "achievements/AchievementDiaries", "items/StorageItems"]
+    .map((file) => require(`../plugins/${file}.plugin`).name);
+  assert.deepEqual(kept, real);
+  assert.deepEqual(plugin.freeWorldPlugins(() => false), []);
+});

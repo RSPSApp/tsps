@@ -310,6 +310,10 @@ module.exports = function attach(api, Events) {
   });
 
   api.onNpcInteraction("Thessalia", { "Talk-to": thessalia });
+  // Her transcript's own token option: only a player holding one is offered it.
+  api.onNpcDialogueCondition(({ player, npcId, text }) =>
+    (npcId === N.THESSALIA || npcId === N.THESSALIA_2) && text === "If the player has a frog token:"
+      ? player.getInventory().containsNumber(I.FROG_TOKEN) : null);
   api.onItemOnNpc(tokenOnThessalia);
 
   function tokenOnThessalia(event) {

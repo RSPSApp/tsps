@@ -91,6 +91,7 @@ function raidEntered({ raid, player }) {
 function playerDied({ raid, player }) {
   const stats = statsOf(player, raid.mode);
   stats.deaths++;
+  raid.deaths = (raid.deaths || 0) + 1;
   saveStats(player, raid.mode, stats);
   world[raid.mode].deaths++;
 }
@@ -119,7 +120,7 @@ function raidWon({ raid, player, wave }) {
   worldBest.overall[size] = Math.min(worldBest.overall[size] ?? Infinity, raid.overallTicks);
   player.sendMessage(`${wave}<br>Theatre of Blood completion time: <col=ff0000>${Shared.formatTicks(raid.totalTicks)}</col>${challenge}`);
   player.sendMessage(`Theatre of Blood total completion time: <col=ff0000>${Shared.formatTicks(raid.overallTicks)}</col>${overall}`);
-  const count = countCompletion(player, mode);
+  const count = countCompletion(player, mode, raid);
   const target = Shared.MODES[mode].challengeTicks?.[size];
   if (target && raid.overallTicks <= target) {
     player.sendMessage(`<col=229628>Your party beat the overall target time of ${Math.floor((target * 0.6) / 60)}:00!</col>`);
@@ -128,11 +129,12 @@ function raidWon({ raid, player, wave }) {
 }
 
 /** The count goes up, is announced, and the quests waiting on a clear hear it. */
-function countCompletion(player, mode = "normal") {
+function countCompletion(player, mode = "normal", raid = null) {
   const count = completionsOf(player, mode) + 1;
   player.setAttribute(ATTR_COMPLETIONS[mode], count);
   player.sendMessage(`Your completed ${COUNT_NAME[mode]} count is: <col=ff0000>${count}</col>.`);
-  Shared.api().emitCustomEvent("tob:completed", { player, mode });
+  // `deaths`: the party's deaths in the raid (a league's "without any party member dying"); `ticks` the challenge time and `size` the party size (a league's timed raids).
+  Shared.api().emitCustomEvent("tob:completed", { player, mode, deaths: raid?.deaths ?? 0, ticks: raid?.totalTicks, size: raid?.size });
   return count;
 }
 

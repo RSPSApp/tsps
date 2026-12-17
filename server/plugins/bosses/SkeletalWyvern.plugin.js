@@ -3,40 +3,24 @@
  * a bite / tail swipe at melee distance (max 13, Protect from Melee), the iceball (ranged, max 13,
  * 6 tiles, Protect from Missiles) and the icy breath (5 tiles, max 50). The breath ignores
  * Protect from Melee, is cut to 20 by Protect from Magic and to 10 by an elemental, mind or dragonfire
- * shield (an anti-dragon shield and antifire do nothing), and freezes for 6.6 seconds unless the
- * player wears an ancient wyvern shield. Animations and graphics are the cache's WYVERN_SKELETON_*
+ * shield (an anti-dragon shield and antifire do nothing), and can freeze for 6.6 seconds, which stops
+ * the player attacking too (the shared rules in wyvern/IcyBreath.Wyvern.js). Animations and graphics are the cache's WYVERN_SKELETON_*
  * sequences and spotanims. The wiki gives no rule for choosing between attacks; see docs/skeletal-wyvern.md.
  */
-const ICE_BREATH_MAX = Object.freeze({ unprotected: 50, prayer: 20, shield: 10 });
+const IcyBreath = require("./wyvern/IcyBreath.Wyvern");
+
+const ICE_BREATH_UNPROTECTED_MAX = 50;
 const BASIC_MAX_HIT = 13;
-const FREEZE_TICKS = 11; // 6.6 seconds
-/** Wiki: with a shield or Protect from Magic the same 1 in 7 as the dragons' special breaths. */
-const FREEZE_DENOMINATOR_PROTECTED = 7;
 const ICEBALL_DISTANCE = 6;
 const BREATH_DISTANCE = 5;
 
 const Attack = { MELEE: 0, ICEBALL: 1, BREATH: 2 };
 
 const SEQ = { bite: 2985, tailSwipe: 2986, breath: 2988, iceball: 2989 };
-const SPOTANIM = { iceballLaunch: 499, iceballTravel: 500, breathTravel: 501, breathImpact: 502 };
+const SPOTANIM = { iceballLaunch: 499, iceballTravel: 500, breathTravel: 501 };
 
-/** Shields that cut the breath to 10 (wiki). The anti-dragon shield is not among them. */
-const BREATH_SHIELDS = new Set([
-  "Elemental shield", "Mind shield", "Dragonfire shield", "Dragonfire ward", "Ancient wyvern shield",
-]);
-const FREEZE_IMMUNE_SHIELD = "Ancient wyvern shield";
-const SHIELD_SLOT = 5;
-
-function iceBreathMax({ shield, prayer }) {
-  if (shield) return ICE_BREATH_MAX.shield;
-  if (prayer) return ICE_BREATH_MAX.prayer;
-  return ICE_BREATH_MAX.unprotected;
-}
-
-function shieldName(player) {
-  const item = player.getEquipment().get(SHIELD_SLOT);
-  const def = item && item.getId() > 0 ? item.getDefinition() : null;
-  return def && !def.isNoted() ? def.getName() : "";
+function iceBreathMax(protection) {
+  return IcyBreath.breathMax(ICE_BREATH_UNPROTECTED_MAX, protection);
 }
 
 /**
@@ -53,10 +37,9 @@ function chooseAttack(canMelee, distance, roll) {
 }
 
 function combatClass(api) {
-  const { Animation, Graphic, CombatMethod, CombatType, PendingHit, Projectile, Misc, CombatRange } = api.core;
+  const { Animation, Graphic, CombatMethod, CombatType, PendingHit, Projectile, CombatRange } = api.core;
   // The bite and tail swipe alternate per wyvern; a method is built fresh each cycle, so the count lives here.
   const swings = new WeakMap();
-  const PrayerHandler = api.getPrayerHandler();
   const CombatFactory = api.getCombatFactory();
 
   class SkeletalWyvernCombatMethod extends CombatMethod {
@@ -99,32 +82,11 @@ function combatClass(api) {
       const delay = Projectile.arrivalTicks(character, target);
       if (this.attack === Attack.ICEBALL) return [new PendingHit(character, target, this, delay)];
 
-      const hit = new PendingHit(character, target, this, { delay, rollAccuracy: false });
-      // The breath's own table replaces the generic magic roll and its prayer stage.
-      hit.markProtectionBypassed();
-      hit.wyvernBreath = true;
-      if (!target.isPlayer()) {
-        hit.setTotalDamage(Misc.randomInclusive(0, ICE_BREATH_MAX.unprotected));
-        return [hit];
-      }
-      const player = target.getAsPlayer();
-      const name = shieldName(player);
-      const shield = BREATH_SHIELDS.has(name);
-      const prayer = PrayerHandler.isActivated(player, PrayerHandler.PROTECT_FROM_MAGIC);
-      hit.setTotalDamage(Misc.randomInclusive(0, iceBreathMax({ shield, prayer })));
-      if (name !== FREEZE_IMMUNE_SHIELD) {
-        hit.wyvernFreeze = shield || prayer ? Misc.randomInclusive(0, FREEZE_DENOMINATOR_PROTECTED - 1) === 0 : true;
-      }
-      return [hit];
+      return [IcyBreath.breathHit(api, this, character, target, delay, ICE_BREATH_UNPROTECTED_MAX, { impactOnLanding: true })];
     }
 
-    /** The breath's impact graphic and freeze land with the hit, not when the breath launches. */
     handleAfterHitEffects(hit) {
-      if (!hit || !hit.wyvernBreath) return;
-      const target = hit.getTarget();
-      if (!target) return;
-      target.performGraphic(new Graphic(SPOTANIM.breathImpact));
-      if (hit.wyvernFreeze && target.isPlayer()) CombatFactory.freezeTicks(target.getAsPlayer(), FREEZE_TICKS);
+      IcyBreath.landBreath(api, hit);
     }
 
     // Choosing in start() leaves nothing to carry from one attack to the next.
@@ -140,11 +102,12 @@ module.exports = {
   members: true,
   register(api) {
     const { NpcIdentifiers } = api.core;
+    IcyBreath.register(api);
     api.registerNpcCombatMethodProvider(
       [NpcIdentifiers.SKELETAL_WYVERN, NpcIdentifiers.SKELETAL_WYVERN_2, NpcIdentifiers.SKELETAL_WYVERN_3, NpcIdentifiers.SKELETAL_WYVERN_4],
       combatClass(api),
       { singleton: false },
     );
   },
-  _test: { iceBreathMax, chooseAttack, Attack, BREATH_SHIELDS, BASIC_MAX_HIT },
+  _test: { iceBreathMax, chooseAttack, Attack, BREATH_SHIELDS: IcyBreath.BREATH_SHIELDS, BASIC_MAX_HIT },
 };

@@ -5,7 +5,6 @@ import type { WebGPUMapSquare } from "../WebGPUMapSquare";
 import type { WebGPURenderer } from "../WebGPURenderer";
 import { getMapSquareId } from "../../../rs/map/MapFileIndex";
 import { RENDER_CONSTANTS } from "../../render/constants";
-import { ClickCrossLayer } from "./ClickCrossLayer";
 import { GroundItemLabelLayer } from "./GroundItemLabelLayer";
 import { GroundItemMeshes } from "./GroundItemMeshes";
 import { HealthBarLayer } from "./HealthBarLayer";
@@ -39,7 +38,6 @@ export class WebGPUOverlays {
     private groundMeshes?: GroundItemMeshes;
     private tileMarker?: TileMarkerLayer;
     private interactHighlight?: InteractHighlightLayer;
-    private clickCross?: ClickCrossLayer;
     private groundItemLabels?: GroundItemLabelLayer;
     private hitsplats?: HitsplatLayer;
 
@@ -85,7 +83,6 @@ export class WebGPUOverlays {
             const hintArrow = new HintArrowLayer(host, screen);
             const groundItemLabels = new GroundItemLabelLayer(host, screen);
             const tileText = new TileTextLayer(host, screen);
-            const clickCross = new ClickCrossLayer(host, screen);
             const tileMarker = new TileMarkerLayer(
                 host,
                 device,
@@ -107,7 +104,6 @@ export class WebGPUOverlays {
             // host's overlay references.
             host.hitsplatOverlay = hitsplats;
             host.healthBarOverlay = healthBars;
-            host.clickCrossOverlay = clickCross;
 
             hitsplats.init();
             healthBars.init();
@@ -115,7 +111,6 @@ export class WebGPUOverlays {
             overheadPrayer.init();
             groundItemLabels.init();
             tileText.init();
-            clickCross.init();
             tileMarker.init();
             interactHighlight.init();
 
@@ -124,7 +119,6 @@ export class WebGPUOverlays {
             this.groundMeshes = groundMeshes;
             this.tileMarker = tileMarker;
             this.interactHighlight = interactHighlight;
-            this.clickCross = clickCross;
             this.groundItemLabels = groundItemLabels;
             this.hitsplats = hitsplats;
             this.healthBars = healthBars;
@@ -184,8 +178,6 @@ export class WebGPUOverlays {
             screen.setCanvasResolution(bufW, bufH);
             this.syncScale(this.renderer.getUiRenderMetrics(bufW, bufH).renderScaleX);
 
-            this.clickCross?.setTime(timeMs);
-            this.clickCross?.update(timeMs);
             this.groundMeshes?.update(host.osrsClient.getGroundItemMeshStacks());
             this.tileMarker?.update(this.resolveTileMarkerConfig());
             this.interactHighlight?.update();
@@ -196,7 +188,7 @@ export class WebGPUOverlays {
 
     /** The canvas is at device pixel ratio; size sprites/text like WebGL's overlay scale sync (frame/render.ts). */
     private syncScale(scale: number): void {
-        for (const layer of [this.overheadText, this.hitsplats, this.overheadPrayer, this.hintArrow, this.clickCross, this.groundItemLabels, this.tileText]) {
+        for (const layer of [this.overheadText, this.hitsplats, this.overheadPrayer, this.hintArrow, this.groundItemLabels, this.tileText]) {
             if (layer) layer.scale = scale;
         }
         if (this.healthBars) this.healthBars.scale = scale * RENDER_CONSTANTS.HEALTH_BAR_VISUAL_SCALE;
@@ -240,7 +232,6 @@ export class WebGPUOverlays {
             // ToFrameTexture group (the hint arrow is WebGL's TutorialHintOverlay).
             this.overheadText?.draw();
             this.hintArrow?.draw();
-            this.clickCross?.draw();
             screen.flush(pass, clip);
 
             // PostPresent group, in OverlayManager registration order: tile markers, tile
@@ -285,7 +276,6 @@ export class WebGPUOverlays {
         this.hintArrow?.dispose();
         this.groundItemLabels?.dispose();
         this.tileText?.dispose();
-        this.clickCross?.dispose();
         this.tileMarker?.dispose();
         this.interactHighlight?.dispose();
         this.groundMeshes?.dispose();
@@ -296,7 +286,6 @@ export class WebGPUOverlays {
         this.groundMeshes = undefined;
         this.tileMarker = undefined;
         this.interactHighlight = undefined;
-        this.clickCross = undefined;
         this.groundItemLabels = undefined;
         this.hitsplats = undefined;
         this.healthBars = undefined;

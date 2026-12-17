@@ -1,6 +1,7 @@
 import { Player } from "../../../entity/impl/player/Player";
 import { Skill } from "../../../model/Skill";
 import { ItemIds } from "../../../../util/IdEnums";
+import { PluginManager } from "../../../../plugins/PluginManager";
 
 /**
  * Sinister Offering's bones and their burying experience (Wiki: Sinister Offering's table, 300% a bone). Long and curved
@@ -51,14 +52,14 @@ export class ArceuusOfferings {
     public static sinister(player: Player): boolean {
         const lowPrayer = player.getSkillManager().getMaxLevel(Skill.PRAYER) < 70;
         const offered = (id: number) => (id === ItemIds.SUPERIOR_DRAGON_BONES && lowPrayer ? 0 : BONE_XP.get(id) ?? 0);
-        return this.offer(player, offered, 3, 3, (id) => TWO_POINT_BONES.has(id) ? 2 : 1);
+        return this.offer(player, offered, 3, 3, (id) => TWO_POINT_BONES.has(id) ? 2 : 1, "sinister");
     }
 
     public static demonic(player: Player): boolean {
-        return this.offer(player, (id) => ASH_XP.get(id) ?? 0, 3, 3, (id) => id === ItemIds.INFERNAL_ASHES ? 2 : 1);
+        return this.offer(player, (id) => ASH_XP.get(id) ?? 0, 3, 3, (id) => id === ItemIds.INFERNAL_ASHES ? 2 : 1, "demonic");
     }
 
-    private static offer(player: Player, experience: (id: number) => number, maxItems: number, multiplier: number, prayerRestore = (_id: number) => 1): boolean {
+    private static offer(player: Player, experience: (id: number) => number, maxItems: number, multiplier: number, prayerRestore = (_id: number) => 1, spell = ""): boolean {
         const items = player.getInventory().getValidItems().filter((item) => experience(item.getId()) > 0).slice(0, maxItems);
         if (items.length === 0) {
             player.sendMessage("You do not have any suitable remains in your inventory.");
@@ -75,6 +76,8 @@ export class ArceuusOfferings {
         }
         player.getSkillManager().addExperiences(Skill.PRAYER, prayerXp);
         player.getSkillManager().increaseCurrentLevel(Skill.PRAYER, prayerPoints, player.getSkillManager().getMaxLevel(Skill.PRAYER));
+        // Leagues' "Cast Full Sinister Offering": how many it took (ours: no recording has the task).
+        PluginManager.emitCustomEvent("arceuus:offering-cast", { player, spell, offered: items.length });
         return true;
     }
 }

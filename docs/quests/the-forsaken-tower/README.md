@@ -96,6 +96,10 @@ The Wiki or Quest Helper gives these; nothing records them:
 - The tinderbox cupboard (33515) gives a tinderbox (the Wiki); the message is ours.
 - Reset on a pylon puts the disks back on the west pylon (the Wiki, Energy Pylon).
 - The journal lines are ours; no capture opens the journal.
+- The Ancient letter: the crate (the Wiki's walkthrough and item page) and its text
+  (Transcript:Ancient letter), broken into lines as the Wiki's picture of the read letter shows them,
+  on the handwritten scroll that picture matches. The search lines are ours, and so is the plain
+  cupboards' "find nothing".
 
 - A wrong fluid hurts (up to 40) and poisons; lighting the furnace before the coolant takes 40% of total
   hitpoints (the Wiki's walkthrough; its quick guide says 25+ for the fluid and its Assembly tip up to
@@ -119,8 +123,9 @@ container's and furnace's Inspect (the Wiki's examine text), and Fill-jug/Fill w
 
 ## Findings
 
-- **open** Search on the plain cupboard 33513 and the crate 33565 (the ancient letter) answers nothing;
-  no source gives their text.
+- **fixed** Search on the south-west crate 33565 answered nothing; it now gives the optional Ancient
+  letter (22775), whose Read shows the Wiki transcript on the handwritten scroll (222). The plain
+  cupboards 33513 now say they hold nothing.
 
 - **fixed** The Kourend & Kebos diary's "smelt an adamantite bar in the Forsaken Tower" checked loc
   56366 (`cof_furnace`); the tower's furnace is 34591.

@@ -399,6 +399,8 @@ function createRideTask(Task) {
       const { player, route } = this;
       const task = DIARY_TASKS[`${route.from}>${route.to}`];
       if (task) pluginApi.emitCustomEvent("diary:task", { player, diary: DESERT_DIARY, task });
+      // `magic-carpets:arrived` { player, from, to }: a flown ride's step-off (station keys).
+      pluginApi.emitCustomEvent("magic-carpets:arrived", { player, from: route.from, to: route.to });
       this.finish();
     }
 

@@ -11,6 +11,8 @@ const MAGIC_TUTOR = 3218;
 const AMMO_PICKUP_ATTRIBUTE = 'ranged:equip-ammo-on-pickup';
 const AMMO_PICKUP_VARBIT = 5697;
 const AMMO_SLOT = 13;
+const WEAPON_SLOT = 3;
+const STACKABLE = new Set([806, 811, 884, 882]); // bronze dart, rune dart, iron and bronze arrows
 
 function item(id, amount, meta = null) {
   return {
@@ -22,14 +24,14 @@ function item(id, amount, meta = null) {
   };
 }
 
-function harness({ varbit = 0 } = {}) {
+function harness({ varbit = 0, weapon = item(-1, 0) } = {}) {
   const attributes = new Map();
   const varbits = new Map([[AMMO_PICKUP_VARBIT, varbit]]);
   const worn = item(884, 100);
   const deregistered = [];
   const grounds = [];
   const equipment = {
-    get: (slot) => slot === AMMO_SLOT ? worn : item(-1, 0),
+    get: (slot) => slot === AMMO_SLOT ? worn : slot === WEAPON_SLOT ? weapon : item(-1, 0),
     refreshItems() {},
   };
   const player = {
@@ -53,8 +55,8 @@ function harness({ varbit = 0 } = {}) {
     core: {
       NpcIdentifiers: { RANGED_COMBAT_TUTOR: RANGED_TUTOR, MAGIC_COMBAT_TUTOR: MAGIC_TUTOR },
       ItemIdentifiers: {},
-      Equipment: { AMMUNITION_SLOT: AMMO_SLOT },
-      ItemDefinition: { forId: () => ({ getName: () => 'Iron arrow' }) },
+      Equipment: { AMMUNITION_SLOT: AMMO_SLOT, WEAPON_SLOT },
+      ItemDefinition: { forId: (id) => ({ getName: () => 'Iron arrow', isStackable: () => STACKABLE.has(id) }) },
       ItemOnGroundManager: { deregister: (ground) => deregistered.push(ground), canSee: () => true },
       World: { getItems: () => grounds },
       Sounds: { sendSound() {} },
@@ -79,7 +81,7 @@ function harness({ varbit = 0 } = {}) {
   };
   plugin.register(api);
   return {
-    player, worn, varbits, attributes, deregistered, events, emitted,
+    player, worn, weapon, varbits, attributes, deregistered, events, emitted,
     choose(option, npcId = RANGED_TUTOR) { for (const handler of events['npc-dialogue:choice'] ?? []) handler({ player, npcId, option }); },
     login() { for (const handler of logins) handler({ player }); },
     pickup(groundItemId = 884, amount = 5, meta = null) {
@@ -218,6 +220,30 @@ test('ground ammo joins the worn stack only when their meta match', () => {
   assert.equal(h.worn.getAmount(), 105);
   assert.equal(h.pickup(884, 5).handled, false, 'plain ammo is not mixed into a preset stack');
   assert.equal(h.worn.getAmount(), 105);
+});
+
+test('ground darts matching the wielded darts join the weapon stack (issue 7365)', () => {
+  const h = harness({ varbit: 1, weapon: item(811, 200) });
+  const event = h.pickup(811, 7);
+  assert.equal(event.handled, true);
+  assert.equal(h.weapon.getAmount(), 207);
+  assert.equal(h.worn.getAmount(), 100, 'the ammo slot is untouched');
+  assert.equal(h.deregistered.length, 1);
+});
+
+test('wielded darts are left alone with the setting off or for other darts', () => {
+  const off = harness({ varbit: 0, weapon: item(811, 200) });
+  assert.equal(off.pickup(811, 7).handled, false);
+  assert.equal(off.weapon.getAmount(), 200);
+  const other = harness({ varbit: 1, weapon: item(811, 200) });
+  assert.equal(other.pickup(806, 7).handled, false);
+  assert.equal(other.weapon.getAmount(), 200);
+});
+
+test('a non-stackable wielded weapon never takes a matching ground copy', () => {
+  const h = harness({ varbit: 1, weapon: item(4151, 1) });
+  assert.equal(h.pickup(4151, 1).handled, false);
+  assert.equal(h.weapon.getAmount(), 1);
 });
 
 test('the All Settings catalog maps Ammo-picking behaviour to varbit 5697', () => {

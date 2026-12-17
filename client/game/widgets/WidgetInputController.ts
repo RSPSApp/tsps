@@ -11,12 +11,13 @@ import {
     type WidgetInputControllerDeps,
     type WidgetInputState,
     createWidgetInputState,
+    cyclesSince,
 } from "./input/widgetInputTypes";
 import { processConstructionKeyboardInput, processWidgetKeyboardInput } from "./input/widgetKeyboardInput";
 import { processWidgetMenuWheelInput } from "./input/widgetMenuWheelInput";
 import { processWidgetMinimapWheelInput } from "./input/widgetMinimapWheelInput";
 import { createPrimaryWidgetActionResolver } from "./input/widgetPrimaryAction";
-import { processWidgetReleaseInput } from "./input/widgetReleaseInput";
+import { processWidgetReleaseInput, storePickupAction } from "./input/widgetReleaseInput";
 import { processWidgetScrollWheelInput } from "./input/widgetScrollWheelInput";
 
 export type { WidgetInputControllerDeps } from "./input/widgetInputTypes";
@@ -103,6 +104,8 @@ export class WidgetInputController {
 
         const transmitCycles = this.deps.getTransmitCycles();
         const hoverCycle = transmitCycles.cycleCntr | 0;
+        frame.cyclesDue = cyclesSince(this.state.lastHeldInputCycle, hoverCycle);
+        this.state.lastHeldInputCycle = hoverCycle;
         if (this.state.lastHoverListenerCycle !== hoverCycle) {
             this.state.lastHoverListenerCycle = hoverCycle;
             processWidgetHoverInput(this.deps, this.state, frame, widgetManager, widgetInteraction);
@@ -166,6 +169,7 @@ export class WidgetInputController {
             getPrimaryWidgetAction,
             isNewClick,
         );
+        if (isNewClick) storePickupAction(widgetInteraction, getPrimaryWidgetAction);
         processWidgetDragInput(this.deps, frame, widgetManager, widgetInteraction, isHolding);
         processWidgetHoldInput(this.deps, frame, widgetInteraction, isHolding, isNewClick);
         processWidgetReleaseInput(

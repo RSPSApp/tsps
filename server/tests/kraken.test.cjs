@@ -380,12 +380,21 @@ test("the real Slayer task producer controls public and private attack guards", 
   boss.setNpcTransformationId(core.NpcIdentifiers.KRAKEN);
   assert.equal(publicArea.canAttack(actor.player, boss), false);
   assert.equal(room.canAttack(actor.player, boss), false);
+  const taskOnly = () => {
+    const request = { player: actor.player, npc: boss, refused: false };
+    PluginManager.emitCustomEvent("slayer:task-only", request);
+    return request.refused;
+  };
+  assert.equal(taskOnly(), true, "slayer:task-only answers from the areas");
+  assert.equal(publicArea.refusesOffTask(actor.player, boss), true);
   const taskId = Data.npcTaskId(core.NpcIdentifiers.KRAKEN);
   assert.ok(Number.isInteger(taskId) && taskId > 0, "active cache binds Kraken to a Slayer task");
   State.setVarp(actor.player, "slayer_target", taskId);
   State.setVarp(actor.player, "slayer_count", 10);
   assert.equal(publicArea.canAttack(actor.player, boss), null);
   assert.equal(room.canAttack(actor.player, boss), null);
+  assert.equal(taskOnly(), false);
+  assert.equal(publicArea.refusesOffTask(actor.player, boss), false);
 });
 
 test("bank rental debits exactly one fee while insufficient funds change nothing", async t => {

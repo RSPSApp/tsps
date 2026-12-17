@@ -9,7 +9,7 @@ import type { ModelLoader } from "../../rs/model/ModelLoader";
 import type { SeqFrameLoader } from "../../rs/model/seq/SeqFrameLoader";
 import type { SkeletalSeqLoader } from "../../rs/model/skeletal/SkeletalSeqLoader";
 import type { TextureLoader } from "../../rs/texture/TextureLoader";
-import { HSL_RGB_MAP } from "../../rs/util/ColorUtil";
+import { HSL_RGB_MAP, getPaletteBrightness, getPaletteRevision } from "../../rs/util/ColorUtil";
 
 export type Model2DParams = {
     /** Fixed projection centre for model previews with a fitted camera. */
@@ -458,12 +458,19 @@ export class Model2DRenderer {
         return { canvas: can, offsetX: fitted ? sw / 2 : dx, offsetY: fitted ? sh / 2 : dy };
     }
 
+    private texPaletteRevision = getPaletteRevision();
+
     private getTexture(id: number) {
+        if (this.texPaletteRevision !== getPaletteRevision()) {
+            this.texCache.clear();
+            this.texPaletteRevision = getPaletteRevision();
+        }
         const cached = this.texCache.get(id);
         if (cached) return cached;
         const size = 128;
         try {
-            const pixels = this.textureLoader.getPixelsArgb(id, size, true, 1.0);
+            // Native textures carry the same gamma as the palette.
+            const pixels = this.textureLoader.getPixelsArgb(id, size, true, getPaletteBrightness());
             const res = { size, pixels } as const;
             this.texCache.set(id, res);
             return res;

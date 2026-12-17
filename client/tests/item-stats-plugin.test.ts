@@ -22,7 +22,7 @@ import { buildCombatStatGroups, formatItemStatsRow, itemStatsRowText, shouldShow
 import { BANKMAIN, INVENTORY } from "../runelite/api/gameval/InterfaceID";
 
 async function main(): Promise<void> {
-assert.equal(ItemStatsPlugin.descriptor.enabledByDefault, false, "Item Stats stays off until enabled");
+assert.equal(ItemStatsPlugin.descriptor.enabledByDefault, true, "Item Stats is on for a fresh profile, as RuneLite");
 const scaledPosition = positionTooltip(800, 600, 1600, 1200, 360, 240,
     { x: 760, y: 700, w: 160, h: 40 }, 2);
 assert.ok(scaledPosition.x >= 4 && scaledPosition.y >= 4);

@@ -2,7 +2,7 @@
 // Run from server/: node --test tests/qh728-q026.test.cjs (after yarn build).
 //
 // The route starts at fresh stage 0 and dispatches the plugin's registered
-// handlers: Kaqemeex start hook, Sanfew variant/condition hand-in, the
+// handlers: Kaqemeex's start line, Sanfew's variant and hand-in line, the
 // Cauldron of Thunder item transform, and the Kaqemeex completion action.
 // Starting inventory is fixture state (ordinary raw meats); every stage and
 // item change is made by the production handlers, not by the test. These are
@@ -24,10 +24,10 @@ const SANFEW = core.NpcIdentifiers.SANFEW;
 const I = core.ItemIdentifiers;
 const VARP_DRUIDIC_RITUAL = 80;
 const CAULDRON_OF_THUNDER = core.ObjectIdentifiers.CAULDRON_OF_THUNDER;
-const START_HOOK = 'quest:druidic-ritual:start';
 const COMPLETE_ACTION = '0QWHJ-';
-const HAND_IN_CONDITION = 'zWTpyU';
-const ALL_MEATS_CONDITION = '5A-y0V';
+// Live (captures 105680-106163): the quest starts on this Kaqemeex line, and Sanfew takes the meats on his last one.
+const START_LINE = 'Excellent. Go to the village south of this place and speak to my fellow druid, Sanfew, who is working on the purification ritual. He knows what is required to complete it.';
+const HAND_IN_LINE = 'Now go and talk to Kaqemeex and he will introduce you to the wonderful world of herblore and potion making!';
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
@@ -92,10 +92,15 @@ function harness() {
     for (const fn of hooks.custom.get(name) ?? []) fn(payload);
     return payload;
   };
-  const startHook = (player, npcId = KAQEMEEX, hook = START_HOOK) =>
-    emit('npc-dialogue:hook', player, { npcId, hook });
-  const condition = (player, npcId, stepId) =>
-    emit('npc-dialogue:condition', player, { npcId, stepId, text: '' });
+  /** A line as the dialogue plays it: its event, then its before (as it shows) and after (continued past). */
+  const line = (player, npcId, text) => {
+    const payload = emit('npc-dialogue:line', player, { npcId, text });
+    payload.before?.();
+    payload.after?.();
+    return payload;
+  };
+  const startHook = (player) => line(player, KAQEMEEX, START_LINE);
+  const handIn = (player) => line(player, SANFEW, HAND_IN_LINE);
   const action = (player, npcId, stepId) =>
     emit('npc-dialogue:action', player, { npcId, stepId, text: '', kind: 'action' });
   const itemOnObject = (player, itemId, objectId) => {
@@ -126,7 +131,7 @@ function harness() {
     }
     assert.ok(player.prompt, 'dialogue did not reach a menu');
   };
-  return { quest, variants, answer, startHook, condition, action, itemOnObject, login, talk, choose, continueToPrompt };
+  return { quest, variants, answer, startHook, handIn, action, itemOnObject, login, talk, choose, continueToPrompt };
 }
 
 function makePlayer(attrs = new Map()) {
@@ -190,7 +195,7 @@ test('cache ids used by the route', () => {
   assert.equal(I.ENCHANTED_CHICKEN, 525);
 });
 
-test('Sanfew commits stage 2 only after the player accepts the dungeon task', () => {
+test('Sanfew commits stage 2 as his cauldron menu opens, as live does', () => {
   const h = harness();
   const p = makePlayer();
   h.startHook(p);
@@ -213,9 +218,10 @@ test('Sanfew commits stage 2 only after the player accepts the dungeon task', ()
   h.continueToPrompt(p);
   h.choose(p, "I've been sent to help purify the Varrock stone circle.");
   h.continueToPrompt(p);
-  assert.equal(h.quest.getStage(p), 1, 'agreeing to help is not enough until the task is accepted');
+  assert.equal(h.quest.getStage(p), 2, 'varp 80 = 2 arrives with the cauldron menu (capture tick 1718)');
+  assert.deepEqual(p.prompt.options, ['Where can I find this cauldron?', "Ok, I'll go do that then."], 'exported label (live drops "go")');
   h.choose(p, "Ok, I'll go do that then.");
-  assert.equal(h.quest.getStage(p), 2, 'the canonical acceptance choice advances the stage');
+  assert.equal(h.quest.getStage(p), 2);
 });
 
 test('fresh stage 0 -> Kaqemeex start -> Sanfew -> cauldron -> hand-in -> completion', () => {
@@ -225,9 +231,10 @@ test('fresh stage 0 -> Kaqemeex start -> Sanfew -> cauldron -> hand-in -> comple
   assert.equal(h.variants(p, KAQEMEEX), 'starting-the-quest');
   assert.equal(h.variants(p, SANFEW), null, 'Sanfew owns no stage-0 Druidic line');
 
-  // Kaqemeex "I'm in search of a quest." -> "Yes." carries the start hook.
+  // Kaqemeex "I'm in search of a quest." -> "Yes." -> his "Excellent..." line starts it.
   h.startHook(p);
   assert.equal(h.quest.getStage(p), 1);
+  assert.match(p.messages.at(-1), /^You've started a new quest: .*Druidic Ritual/);
   assert.equal(p.configs.get(VARP_DRUIDIC_RITUAL), 1, 'varp 80 starts at 1');
   assert.equal(h.variants(p, KAQEMEEX), 'starting-the-quest-talking-to-kaqemeex-again');
 
@@ -236,7 +243,7 @@ test('fresh stage 0 -> Kaqemeex start -> Sanfew -> cauldron -> hand-in -> comple
   h.continueToPrompt(p);
   h.choose(p, "I've been sent to help purify the Varrock stone circle.");
   h.continueToPrompt(p);
-  assert.equal(h.quest.getStage(p), 1, 'the gathering stage starts only after Sanfew accepts the offer');
+  assert.equal(h.quest.getStage(p), 2, 'the gathering stage arrives with the cauldron menu');
   h.choose(p, "Ok, I'll go do that then.");
   assert.equal(h.quest.getStage(p), 2);
   assert.equal(p.configs.get(VARP_DRUIDIC_RITUAL), 2);
@@ -260,8 +267,8 @@ test('fresh stage 0 -> Kaqemeex start -> Sanfew -> cauldron -> hand-in -> comple
   assert.equal(h.quest.getStage(p), 2, 'dipping does not advance the stage');
   assert.equal(h.answer(p, SANFEW, 'If the player does have all four meats:'), true);
 
-  // Sanfew's positive condition is the hand-in; it consumes all four.
-  h.condition(p, SANFEW, HAND_IN_CONDITION);
+  // Sanfew's last line is the hand-in; it consumes all four.
+  h.handIn(p);
   assert.equal(h.quest.getStage(p), 3, 'meats handed in');
   assert.equal(p.configs.get(VARP_DRUIDIC_RITUAL), 3);
   for (const id of [I.ENCHANTED_BEEF, I.ENCHANTED_RAT, I.ENCHANTED_BEAR, I.ENCHANTED_CHICKEN]) {
@@ -296,11 +303,11 @@ test('fresh stage 0 -> Kaqemeex start -> Sanfew -> cauldron -> hand-in -> comple
   assert.equal(p.configs.get(VARP_DRUIDIC_RITUAL), 4, 'login re-sends varp 80 = 4');
 });
 
-test('hand-in condition without all four meats does nothing', () => {
+test('the hand-in line without all four meats does nothing', () => {
   const p = makePlayer(new Map([['quest.druidic_ritual.stage', 2]]));
   p.getInventory().adds(I.ENCHANTED_BEEF, 1);
   assert.equal(h.answer(p, SANFEW, 'If the player does have all four meats:'), false);
-  h.condition(p, SANFEW, HAND_IN_CONDITION);
+  h.handIn(p);
   assert.equal(h.quest.getStage(p), 2);
   assert.equal(p.getInventory().getAmount(I.ENCHANTED_BEEF), 1, 'partial meats are not consumed');
 });
@@ -311,7 +318,7 @@ test('cauldron rejects early use and unrelated items without consuming them', ()
   assert.equal(h.itemOnObject(early, I.RAW_BEEF, CAULDRON_OF_THUNDER).handled, true);
   assert.equal(early.getInventory().getAmount(I.RAW_BEEF), 1, 'early dip does not consume');
   assert.equal(early.getInventory().getAmount(I.ENCHANTED_BEEF), 0);
-  assert.match(early.messages.at(-1), /no reason to dip/);
+  assert.equal(early.messages.at(-1), 'Nothing interesting happens.');
 
   const gathering = makePlayer(new Map([['quest.druidic_ritual.stage', 2]]));
   gathering.getInventory().adds(I.RAW_BEEF, 1);

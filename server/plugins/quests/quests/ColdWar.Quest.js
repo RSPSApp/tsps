@@ -1370,6 +1370,18 @@ module.exports = function registerColdWarQuest(api) {
     player.moveTo(PEN_DOOR_EXIT);
   }
 
+  /**
+   * A lap of the Penguin Agility Course: stepping stones, icicles, ice, then the snow jump, which
+   * ends it. "penguin-agility:lap" { player } only when the other three came first, in order.
+   */
+  const courseProgress = new WeakMap();
+  function courseStage(player, section) {
+    const done = courseProgress.get(player) ?? 0;
+    if (section === 3 && done === 3) api.emitCustomEvent("penguin-agility:lap", { player });
+    courseProgress.set(player, section === done ? section + 1 : section === 0 ? 1 : section < done ? done : 0);
+    if (section === 3) courseProgress.delete(player);
+  }
+
   function courseHop(player, objectId) {
     let destination;
     switch (objectId) {
@@ -1388,9 +1400,11 @@ module.exports = function registerColdWarQuest(api) {
       case ObjectIdentifiers.STEPPING_STONE_29:
       case ObjectIdentifiers.STEPPING_STONE_30:
         destination = new Location(2635, 4065, 1);
+        courseStage(player, 0);
         break;
       case ObjectIdentifiers.ICICLES:
         destination = new Location(2662, 4083, 1);
+        courseStage(player, 1);
         break;
       case ObjectIdentifiers.ICE:
       case ObjectIdentifiers.ICE_2:
@@ -1402,10 +1416,12 @@ module.exports = function registerColdWarQuest(api) {
       case ObjectIdentifiers.ICE_8:
       case ObjectIdentifiers.ICE_9:
         destination = new Location(2666, 4068, 1);
+        courseStage(player, 2);
         break;
       case ObjectIdentifiers.SNOW_JUMP:
       case ObjectIdentifiers.SNOW_JUMP_2:
         destination = new Location(2656, 4039, 1);
+        courseStage(player, 3);
         break;
       default:
         return;

@@ -18,6 +18,8 @@ const noop = () => {};
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   new NpcDefinitionLoader().load();
+  // The server's item bonuses (ItemDefinition), which the Entrana rule's fallback and these tests read.
+  require('../plugins/items/ItemDefinitionLoader.plugin').register({ log() {}, onPlayerLogin() {}, registerContentEndpoint() {} });
 });
 
 function harness(nameOrNames) {
@@ -160,7 +162,7 @@ test('documented wizard robe, jewellery, god book and noted weapons are allowed'
 });
 
 test('Saradomin armour, dangerous impling jars and reward crates use their canonical refusals', () => {
-  for (const [name, text] of [['Saradomin platebody','items dedicated'],['Dragon impling jar','strange impling jar'],['Extra supply crate','strange crate']]) {
+  for (const [name, text] of [['Saradomin platebody','items dedicated'],['Dragon impling jar','strange impling jar'],['Extra supply crate','strange crate'],['Supply crate','strange crate']]) {
     const { h, p } = ferry();
     const id = [...core.CacheDefinitions.getObjNames()].find(([id]) => core.CacheDefinitions.getItem(id).name?.toLowerCase() === name.toLowerCase() && core.CacheDefinitions.getItem(id).noteTemplate < 0)?.[0];
     assert.ok(id, name); p.items.set(id,1); talk(h,p);
@@ -220,4 +222,54 @@ test('Devious Minds orb and both illuminated pouches cannot bypass intended Abys
   }
   const {h,p}=ferry();p.items.set(I.LARGE_POUCH,1);talk(h,p);
   assert.deepEqual(arrived(p),[2834,3331,1],'ordinary unilluminated essence pouch remains allowed');
+});
+
+const itemNamed = (name) => [...core.CacheDefinitions.getObjNames()].find(([id]) => core.CacheDefinitions.getItem(id).name?.toLowerCase() === name.toLowerCase() && core.CacheDefinitions.getItem(id).noteTemplate < 0)?.[0];
+const admitted = (h, p, id) => { p.items.clear(); p.items.set(id, 1); const request = { player: p }; h.api.emitCustomEvent('entrana:check-items', request); return request.allowed; };
+
+test('thrown darts are refused (Wiki: "Ammunition (except darts)"); arrows, atlatl darts, and ice gloves board', () => {
+  const { h, p } = ferry();
+  for (const name of ['Rune dart', 'Rune dart(p++)', 'Dragon dart']) {
+    const id = itemNamed(name); assert.ok(id, name);
+    assert.equal(admitted(h, p, id), false, name);
+  }
+  for (const name of ['Rune arrow', 'Atlatl dart', 'Ice gloves']) {
+    const id = itemNamed(name); assert.ok(id, name);
+    assert.equal(admitted(h, p, id), true, name);
+  }
+});
+
+test('without attack or defence params in the cache, a wearable item is judged by its server attack and defence bonuses only; one that cannot be worn is not judged by them', () => {
+  const { h, p } = ferry();
+  const cacheBonuses = (id) => Array.from({ length: 10 }, (_, index) => core.CacheDefinitions.getItem(id).params?.get(index) ?? 0);
+  const serverBonuses = (id) => core.ItemDefinition.forId(id).getBonuses();
+  for (const id of [4212, 9044, 13080]) {
+    assert.ok(cacheBonuses(id).every((bonus) => bonus === 0), `${id} has no cache stat params`);
+    assert.equal(admitted(h, p, id), false, `${id} (${core.CacheDefinitions.getItem(id).name})`);
+  }
+  // Wooden shield: defence bonuses only, in the server's data.
+  assert.ok(cacheBonuses(7676).every((bonus) => bonus === 0), '7676 has no cache stat params');
+  assert.ok(serverBonuses(7676).slice(0, 5).every((bonus) => Number(bonus) === 0)
+    && serverBonuses(7676).slice(5, 10).some((bonus) => Number(bonus) !== 0), '7676 has defence bonuses only');
+  assert.equal(admitted(h, p, 7676), false, 'Wooden shield');
+  // Holy symbol (Icthlarin's Little Helper) and Blue flowers (Trouble Brewing): server attack or defence bonuses, not wearable.
+  for (const id of [4682, 8936]) {
+    assert.ok(core.CacheDefinitions.getItem(id).wearPos < 0, `${id} cannot be worn`);
+    assert.ok(serverBonuses(id).slice(0, 10).some((bonus) => Number(bonus) !== 0), `${id} has server attack or defence bonuses`);
+    assert.equal(admitted(h, p, id), true, `${id} (${core.CacheDefinitions.getItem(id).name})`);
+  }
+  // Oak blackjack (melee strength, index 10) and Monk's robe (prayer, index 13): no attack or defence bonus.
+  const strengthOnly = serverBonuses(4599), prayerOnly = serverBonuses(542);
+  assert.ok(strengthOnly.slice(0, 10).every((bonus) => Number(bonus) === 0) && Number(strengthOnly[10]) > 0, '4599 has melee strength and no attack or defence bonus');
+  assert.ok(prayerOnly.slice(0, 10).every((bonus) => Number(bonus) === 0) && Number(prayerOnly[13]) > 0, '542 has a prayer bonus and no attack or defence bonus');
+  assert.equal(admitted(h, p, 4599), true, 'Oak blackjack');
+  assert.equal(admitted(h, p, 542), true, "Monk's robe");
+});
+
+test('a Take-boat trip (entrana:boarded) counts as this login\'s search, so Talk-to does not search again', () => {
+  const { h, p } = ferry();
+  const firstTrip = () => (h.hooks.onNpcDialogueCondition ?? []).map((fn) => fn({ player: p, npcId: 1165, stepId: 'hmJbfY' })).find((answer) => answer != null);
+  assert.equal(firstTrip(), true);
+  h.api.emitCustomEvent('entrana:boarded', { player: p, route: 'entrana' });
+  assert.equal(firstTrip(), false);
 });

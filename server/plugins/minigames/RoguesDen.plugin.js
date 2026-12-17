@@ -12,6 +12,7 @@ module.exports = {
   members: true,
   register(api) {
     Common.init(api);
+    require("../skills/agility/ObstacleRunner.Agility").init(api);
     api.registerArea(require("./roguesden/Area.RoguesDen").createArea());
     require("./roguesden/Run.RoguesDen").attach(api);
     require("./roguesden/Lobby.RoguesDen").attach(api);

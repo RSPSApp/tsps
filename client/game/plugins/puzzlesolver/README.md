@@ -1,7 +1,7 @@
 # Puzzle Solver
 
 A port of RuneLite's Puzzle Solver plugin (`runelite-client/.../plugins/puzzlesolver`, master
-`8f2aca1`). Like every RuneLite port here it is off by default; turn it on under Plugins.
+`8f2aca1`). It is on by default, as in RuneLite.
 
 - **Puzzle boxes** (Treasure Trails, and Monkey Madness I's puzzle): while the sliding puzzle is open,
   the next moves are drawn on the slots to click, as dots that shrink and fade from the start colour

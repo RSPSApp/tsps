@@ -32,6 +32,12 @@ export class MapObjects {
         if (atTile.length === 0) objects.delete(hash);
     }
 
+    /** Every object owned by (shown only to) this player. */
+    public static ownerObjectsOf(player: Player): GameObject[] {
+        const objects = this.ownerObjects.get(player);
+        return objects ? [...objects.values()].flat() : [];
+    }
+
     public static ownerObjectsInScene(player: Player, baseX: number, baseY: number, size: number): GameObject[] {
         const objects = this.ownerObjects.get(player);
         if (!objects) return [];
@@ -57,9 +63,12 @@ export class MapObjects {
     /** {@link getPrivateArea} without the developer notice, for checks that run every tick. */
     private static find(player: Player, id: number, location: Location): GameObject {
         const hash = this.getHash(location.getX(), location.getY(), location.getZ());
-        const owned = this.ownerObjects.get(player)?.get(hash)?.find((entry) =>
-            entry.getLocation().equals(location) && ObjectDefinition.forPlayer(entry.getId(), player)?.id === id
-        ) ?? null;
+        const owned = this.ownerObjects.get(player)?.get(hash)?.find((entry) => {
+            if (!entry.getLocation().equals(location)) return false;
+            const definition = ObjectDefinition.forPlayer(entry.getId(), player);
+            // Clients click the placed parent; tools may name its current child. Hidden forms stay absent.
+            return definition != null && (entry.getId() === id || definition.id === id);
+        }) ?? null;
         if (owned) return owned;
         let object = this.get(id, location, player.getPrivateArea());
         if (!object) {

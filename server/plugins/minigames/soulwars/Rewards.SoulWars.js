@@ -141,12 +141,17 @@ function buyXp({ player, slot }) {
   const claim = { player, minigame: "soul-wars", allow: true };
   Common.api.emitCustomEvent("minigame:xp-reward", claim);
   if (!claim.allow) {
-    player.sendMessage("You can't claim experience rewards on this character.");
+    player.sendMessage(claim.message ?? "You can't claim experience rewards on this character.");
     return true;
   }
   const [skill] = rewards().xpRows[row];
-  Common.addVarp(player, "zeal_tokens", -cost);
   const xp = per * cost;
+  // The tokens stay when the experience can't land (::lockxp, a world mode, the cap).
+  if (!player.getSkillManager().canGainExperience(Common.core.Skill[skill], xp)) {
+    player.sendMessage("You cannot gain experience in that skill right now.");
+    return true;
+  }
+  Common.addVarp(player, "zeal_tokens", -cost);
   player.getSkillManager().addExperience(Common.core.Skill[skill], xp, true);
   const name = skill.charAt(0) + skill.slice(1).toLowerCase();
   player.sendMessage(message("xp", { xp: xp.toLocaleString("en-GB"), skill: name }));
@@ -267,7 +272,11 @@ function buyOther({ player, slot }) {
   else for (let i = 0; i < count; i++) inventory.add(new Common.core.Item(item, 1), false);
   inventory.refreshItems?.();
   const credited = Math.max(0, inventory.getAmount(item) - before);
-  if (credited > 0) Common.api.emitCustomEvent("collection-log:obtain", { player, itemId: item, amount: credited });
+  if (credited > 0) {
+    Common.api.emitCustomEvent("collection-log:obtain", { player, itemId: item, amount: credited });
+    // Not ShopManager's "shop:purchase": the log would take this shop's item a second time on that one.
+    Common.api.emitCustomEvent("soul-wars:bought", { player, itemId: item, amount: credited });
+  }
   player.sendMessage(message("bought", { name: lineName(name), cost }));
   synth(player, "bought");
   choiceOf(player).quantity = 1;

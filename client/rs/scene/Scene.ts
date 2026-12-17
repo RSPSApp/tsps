@@ -407,7 +407,8 @@ export class Scene {
                     normalizedTileNormalX * LIGHT_DIR_X +
                     normalizedTileNormalY * LIGHT_DIR_Y +
                     normalizedTileNormalZ * LIGHT_DIR_Z;
-                const sunLight = (dot / lightIntensity + LIGHT_INTENSITY_BASE) | 0;
+                // Integer division first, then the base, as the native client: -12.02 + 96 is 84, not 83.
+                const sunLight = ((dot / lightIntensity) | 0) + LIGHT_INTENSITY_BASE;
 
                 // Now that we have the computed light contribution, take light occlusion from other objects
                 // into account. These tile light occlusions are computed dinamically based on walls, roofs
@@ -1019,14 +1020,12 @@ export class Scene {
     }
 
     light(textureLoader: TextureLoader, lightX: number, lightY: number, lightZ: number): void {
-        // Keep every ModelData alive until all cross-tile normal merges are complete.
-        // Lighting a tile converts ModelData to Model, which otherwise prevents later
-        // tiles from merging normals against already-lit neighbors.
+        // One walk, as the native client: each tile merges its locs' normals with their
+        // neighbours and lights them straight away. Lighting turns a ModelData into a Model,
+        // which later tiles no longer merge with; a multi-tile loc lit from its first tile was
+        // already merged with those neighbours from its own side.
         this.forEachLightingTile((tile, level, tileX, tileY) => {
             this.mergeTileGeometryNormals(tile, level, tileX, tileY);
-        });
-
-        this.forEachLightingTile((tile) => {
             this.lightTileGeometry(tile, textureLoader, lightX, lightY, lightZ);
         });
     }

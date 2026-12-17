@@ -206,7 +206,6 @@ function levelTooLow(player) {
   return true;
 }
 
-/** Sacrifice: one offering now (unless one was made this tick), then the loop from here. */
 /** Starts `offer` now (at most once a tick) and every few ticks after. */
 function startSacrificing(player, offer) {
   const core = Common.core();

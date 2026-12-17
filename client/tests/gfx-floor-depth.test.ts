@@ -83,7 +83,8 @@ test("WebGPU: a spot animation's parts on or under the floor take the floor's de
         // The scene entries; the depth entries (shadow passes) are built from the same placement.
         for (const depth of [false]) {
             const gfx = entryBody(code, "gfx", depth);
-            assert.ok(gfx.includes("actorU.u_modelYOffset;\n    let groundedPos = localPos;"), "taken after the tile height and offset");
+            assert.match(gfx, /actorU\.u_modelYOffset;\s*localPos\.y -= info\.elevation;\s*let groundedPos = localPos;/,
+                "taken after the tile height, graphic offset and actor elevation");
             assert.ok(gfx.includes("actorFloorViewPos(viewPos, groundedPos, info.plane, gfxGroundOffset(actorU.u_modelYOffset),"));
             // Only depth is replaced, so the graphic keeps its place on the screen.
             assert.match(gfx, /let clip = scene\.u_projectionMatrix \* viewPos;\s*let floorClip = /);

@@ -1,58 +1,78 @@
 ---
 quest: A Soul's Bane
 key: a_souls_bane
-status: in-progress
-tested: 2026-11-03
+status: passed-with-issues
+tested: 2026-12-13
 tester: agent
-model: DeepSeek V4.1 Flash
-commit: e21c6b5f1
-cache: osrs-241_2026-10-20
+model: claude-opus-5-5
+commit: 9ace066641
+cache: osrs-242_2026-11-03
 start: fresh
-travel: not run
+travel: travel_to
 ---
 
 # A Soul's Bane
 
-Source/cache and Quest Helper audit, plus a fresh-account **start check**. **No usable capture
-exists in the RSProx archive**: no recording contains this quest's own start or completion
-message, and the archive index has no hit for its stage varbit or parent varp. The full route
-was not replayed.
+Rebuilt on a recording of the whole quest (revision 243, 13 December 2026, `ASoulsBane.bin`) and checked against the
+Wiki's [quest page](https://oldschool.runescape.wiki/w/A_Soul%27s_Bane) and
+[transcript](https://oldschool.runescape.wiki/w/Transcript:A_Soul%27s_Bane). The code is in
+`server/plugins/quests/soulsbane/`, wired by `quests/SoulsBane.Quest.js`.
+
+## Stages
+
+Varbit 2011 (`soulbane_prog`, varp 709): 1 accepted, 2 room of anger, 3 anger done, 4 room of fear, 5 fear done,
+6 room of confusion, 7 confusion done, 8 room of hopelessness, 9 bridge of hope, 10 Tolna, 11 Tolna is human,
+12 back at the surface, 13 complete. A room left unfinished starts again; a finished one leads on. A room's closing
+scene that was not watched to the end plays when its way out is used (varbit 2560).
 
 ## Findings
 
-- **checked** Stage ladder, wire and the cache contract agree. Durable stages 1-13 are sent
-  unchanged to varbit 2011 (`soulbane_prog`, varp 709 bits 0-4), and cache DB row 138
-  completes at **13**. The pinned helper's `loadSteps` uses the same values (0 = Launa,
-  1/2 = anger room, 3/4 = fear, 5/6 = confusion, 7/8 = hopelessness, 9/10 = Tolna room,
-  11 = talk to Tolna, 12 = talk to Tolna on the surface); the helper step at each value is
-  consistent with the plugin's meaning. The fixture lacked room/gear state, so the helper
-  showed its conditional default ("Use a rope on the rift") for the room stages.
-- **checked** The sibling varbits the helper reads are earned and replayed on login:
-  `soulbane_rifttrope_pres` (2032), `soulbane_anger_weaponmulti` (2029),
-  `soulbane_fear_enemydoor` (2012), `soulbane_fear_monspres` (2035),
-  `soulbane_fear_exitlit` (2030), the confusion doors (2014-2018, 2031), the hope bridge
-  (2020) and the Tolna/Launa presence bits (2025, 2026).
-- **accepted difference** The rage room grants combat XP; OSRS grants none there apart from
-  40 Attack on the room clear. The plugin mirrors the 8-kill bar to
-  `soulbane_angry_damagedealt` (2036) at 500 per kill rather than raw damage. Documented in
-  the plugin header; not changed.
-- **accepted difference** The rift is not instanced. Owner-only NPCs are spawned in the
-  shared cave and removed on logout; the final arena is built at 3078-3096, 5290-5308. This
-  is a construction difference, not a captured value.
-- **unchecked** Without a capture, the cutscene timing, room-restart behaviour on relog, the
-  post-quest Tolna's rift training spawns and the reward scroll/jingle are not verified against
-  live OSRS. The start dialogue itself was played live (see below).
+- **fixed** The rift was played in the shared cave. Each room is now the player's own copy of its real map.
+- **fixed** The room of anger paid combat XP and counted 500 per kill. It pays none but the 40 Attack XP at the end, and
+  the bar counts the damage dealt, to 1,500.
+- **fixed** The cut scenes, memories and their voices, cameras, sounds and jingles were missing or approximate.
+- **fixed** The 39 training beasts stood outside the rift's map. They now stand in the caves the rope leads to.
+- **fixed** A click during a cut scene could leave the player held for good. As the Wiki warns, it now puts them out at the rift,
+  and the scene plays again.
+- **checked** The rage bar (varbit 2036) counts a killing hit in full, beyond what the monster had left of its 200 hitpoints.
+  From the recording:
 
-## Capture-search note
+  | Tick | Monster | Bar, killing hit | Added by it before | Added in all |
+  | --- | --- | --- | --- | --- |
+  | 355 | bear | 178 to 206 | 178 | 206 |
+  | 399 | unicorn | 396 to 416 | 190 | 210 |
+  | 554 | rat | 199 to 235 | 199 | 235 |
+  | 635 | bear | 433 to 448 | 198 | 213 |
+  | 716 | goblin | 635 to 670 | 187 | 222 |
+  | 781 | goblin | 860 to 891 | 190 | 221 |
+  | 845 | unicorn | 1082 to 1126 | 191 | 235 |
+  | 894 | unicorn | 1306 to 1340 | 180 | 214 |
 
-The archive returned **0** for varbit 2011 (`soulbane_prog`), varp 709, every sibling varbit
-listed above (2012, 2014-2022), and NPC 1059 (Tolna's Voice), 1066 (Fear reaper) and 1067
-(Confusion beast), so no recording shows the quest. Submission **1757** (revision 227) has 16
-text hits for the name but no `started a new quest` or `completed a quest` line for it; the
-decoded file `rsprox-1757.bin` SHA-256
-`96C9383A6B6B99FCE9CFDA791C7C35BE20006C333FAED00A97CDEDE221628AA5` is not evidence of a run.
+  The player left after the first two, which reset the bar. It filled at 1,517 on the seventh monster of the second visit,
+  within the Wiki's 7-8 kills.
+- **open** Two of the six holes' reaper landing tiles are inferred: the recording's player never found one there.
+- **open** Wiki and recording differ on Tolna's ranged head: the recording's shots are 6 ticks apart, the Wiki says 5.
+  The Wiki's speeds are used for all three heads.
+- **open** The Wiki gives the heads 37 hitpoints in one table and 80 in another; they have the cache's 37.
+- **open** The Wiki's transcript has a stray "What's that?" after the room of fear's memory. The recording does not show it,
+  and it is left out.
+- **open** The journal's lines for the room of confusion's task, between two rooms and on completion were not in the
+  recording and are ours.
 
 ## Runs
+
+### 2026-12-13 — whole quest, fresh account
+
+- **Start:** fresh account, `::tele 3312 3452 0` to the rift, the only teleport. Combat levels 70, a rope, a rune
+  scimitar, armour and food were supplied by command. Invulnerability was on for the fights up to the bridge, and again
+  for Tolna.
+- **Route played:** Launa, the rope, all four rooms, the bridge, Tolna's three heads, the way up and back down at stage
+  11, Brana, Tolna, the surface hand-in. Stages 0 to 13 in order.
+- **Rewards:** 1 Quest point, 500 Defence XP, 500 Hitpoints XP, 500 coins.
+- **After:** Tolna's repeat talk, a relog, the warning sign, the rope down to the training caves and a fight there.
+- **Other paths:** relogging at stages 3 and 11, logging out in a scene, leaving the room of anger with a rack weapon,
+  and dying there. The weapon stayed below each time.
+- **Not checked:** the scenes in the real client.
 
 ### 2026-11-03 — fresh start check
 

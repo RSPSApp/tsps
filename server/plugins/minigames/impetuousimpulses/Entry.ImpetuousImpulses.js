@@ -75,6 +75,9 @@ function playEntry(player, centre) {
       } else if (tick === ARRIVE_TICK) {
         this.stop();
         player.moveTo(new core.Location(...DESTINATION));
+        // `impetuous-impulses:entered` { player, mainland }: arrived in Puro-Puro. `mainland` is a crop circle in
+        // Gielinor, not the Zanaris one ("Enter Puro-Puro from Gielinor" excludes Zanaris; only Zanaris's exists here).
+        core.PluginManager.emitCustomEvent("impetuous-impulses:entered", { player, mainland: !centre.equals(new core.Location(...DEFAULT_FIELD)) });
       }
     }
     stop() {

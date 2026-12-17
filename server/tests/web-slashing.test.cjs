@@ -51,10 +51,13 @@ function fakePlayer({ wielded = null, carried = [], feet = null } = {}) {
 function fakeApi() {
   const tasks = [];
   const swaps = [];
+  const events = [];
   return {
     tasks,
     swaps,
+    events,
     core,
+    emitCustomEvent: (name, payload) => events.push([name, payload]),
     getTaskManager: () => ({ submit: (task) => tasks.push(task) }),
     getObjectManager: () => ({
       register: (object) => swaps.push(`+${object.getId()}`),
@@ -99,6 +102,7 @@ test("a slash tells the player, swings, and turns the web two ticks later", () =
   assert.deepEqual(player.animations, [911]);
   assert.deepEqual(player.sounds, [2500]);
   assert.deepEqual(api.swaps, [], "the web is still there on the slash tick");
+  assert.deepEqual(api.events, [], "web:slashed (the league task) waits for the web to turn slashed (rsprox 227/1704 t659 -> t661)");
   assert.equal(api.tasks.length, 1);
   assert.equal(api.tasks[0].getDelay(), 2);
   // Clicking again while it is being cut does nothing.
@@ -107,6 +111,7 @@ test("a slash tells the player, swings, and turns the web two ticks later", () =
   assert.equal(player.messages.length, 1);
   api.tasks[0].execute();
   assert.deepEqual(api.swaps, [`-${WEB}`, `+${SLASHED_WEB}`]);
+  assert.deepEqual(api.events.map(([name]) => name), ["web:slashed"]);
   assert.equal(websBeingSlashed.size, 0);
 });
 

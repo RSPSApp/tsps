@@ -217,6 +217,8 @@ function landedInKeep(player) {
 function landed(player, destination) {
   if (destination.intoKeep) landedInKeep(player);
   for (const task of destination.diaryTasks ?? []) api.emitCustomEvent("diary:task", { player, ...task });
+  // "levers:landed" { player, objectId, option }: a pull that really teleported (Leagues' "Use a Lever to Teleport to Edgeville").
+  api.emitCustomEvent("levers:landed", { player, objectId: destination.objectId, option: destination.option });
 }
 
 function pull(player, object, lever, destination, onLanding = () => landed(player, destination), options = {}) {
@@ -226,9 +228,9 @@ function pull(player, object, lever, destination, onLanding = () => landed(playe
   const to = new core.Location(destination.to[0], destination.to[1], destination.to[2] ?? 0);
   if (!core.TeleportHandler.checkReqs(player, to, Infinity)) return;
   ObstacleRunner.run({ player, object }, pullSteps(lever, destination, onLanding, options), {
-    // A pull cut short (death, logout) never reaches the landing step's busy 0 and release.
+    // A pull cut short (death) or landed at once (logout, shutdown) never reaches the landing step's busy 0 and release.
     onFinish: (completed) => {
-      if (completed) return;
+      if (completed && !player.isTeleportingReturn?.()) return;
       player.getPacketSender().sendVarbit(ids.busy, 0);
       release(player);
     },
@@ -270,8 +272,10 @@ function warn(player, object, lever, destination) {
 function useLever(event) {
   resolve();
   const lever = leverIds.get(event.objectId);
-  const destination = lever?.[event.definition?.getInteractions()?.[event.clickType - 1]];
-  if (!destination) return false;
+  const option = event.definition?.getInteractions()?.[event.clickType - 1];
+  const found = lever?.[option];
+  if (!found) return false;
+  const destination = { ...found, objectId: event.objectId, option: String(option).toLowerCase() };
   const { player, object } = event;
   if (ObstacleRunner.isBusy(player)) return true;
   if (lever.warn && !skipsWarning(player)) warn(player, object, lever, destination);

@@ -43,6 +43,7 @@ function harness(name, page = null, options = {}) {
     persistAttribute: noop,
     registerArea: area => areas.push(area),
     onNpcInteraction: (target, actions) => namedNpcs.set(target, actions),
+    onNpcsInteraction: (names, actions) => names.forEach(name => namedNpcs.set(name, { ...namedNpcs.get(name), ...actions })),
     onItemAction: (target, actions) => {
       if (typeof target === 'function') (hooks.onItemAction ??= []).push(target);
       else namedItemActions.set(target, actions);
@@ -122,10 +123,18 @@ function harness(name, page = null, options = {}) {
       p.prompt = null;
       prompt.pairs[index * 2 + 1]();
     },
-    continueUntil(p, predicate, limit = 200) {
+    // `ticks`: scenes hold the chat (self-advancing entries) or close it for a moment; tick through them as the client waits.
+    continueUntil(p, predicate, limit = 200, { ticks = false } = {}) {
+      let idle = 0;
       while (!predicate()) {
         assert.ok(limit-- > 0, `dialogue stalled at ${p.text}`);
         const current = p.manager.getCurrent();
+        if (ticks && (!current || current.isSelfAdvancing?.())) {
+          assert.ok(current || idle++ < 20, `dialogue ended at ${p.text}`);
+          h.tick(1);
+          continue;
+        }
+        idle = 0;
         assert.ok(current, `dialogue ended at ${p.text}`);
         p.manager.advance();
       }
@@ -238,11 +247,11 @@ test('Children tail failure returns to Alina and restarts through the captured v
   const guard = h.npcs.find(npc => npc.getId() === N.GUARD_185);
   assert.ok(guard, 'the primary bag guard spawns when tailing starts');
   assert.ok(!h.npcs.some(npc => npc.getId() === N.GUARD_186), 'the visible sibling is not spawned');
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 8; i++) {
     p.moveTo(guard.getLocation());
     h.hooks.onPlayerProcess[0]({ player: p });
   }
-  assert.equal(h.quest.getStage(p), 2, 'being spotted aborts the tail');
+  assert.equal(h.quest.getStage(p), 2, 'being spotted aborts the tail once the opening fade is over');
   assert.equal(p.attrs.get('quest.children_of_the_sun.tail-fail'), 1);
   const choice = h.hooks.onNpcDialogueVariant.map(fn => fn({ player: p, npcId: N.ALINA })).find(Boolean);
   assert.equal(choice, 'investigation-talking-to-noah-or-alina-after-starting-to-tail-the-guard');
@@ -259,8 +268,97 @@ test('Children marking rejects a wrong guard and completes the set of four bandi
   assert.equal(p.varbits.get(9637), 2, 'the wrongly marked guard is visibly marked');
   h.namedNpcs.get('Guard').Unmark({ player: p, npcId: N.GUARD_200 });
   for (const id of [N.GUARD_187, N.GUARD_190, N.GUARD_193, N.GUARD_196]) mark(id);
-  assert.equal(h.quest.getStage(p), 14, 'four correct marks finish the marking stage');
-  assert.equal(p.varbits.get(9637), 0, 'unmarking clears the wrong guard varbit');
+  assert.equal(h.quest.getStage(p), 12, 'live keeps 12 through the marks (capture 1637 tick 8051)');
+  assert.equal(p.varbits.get(9637), 1, 'unmarking puts the guard back to Mark');
+  assert.equal(h.hooks.onNpcDialogueVariant.map(fn => fn({ player: p, npcId: N.SERGEANT_TOBYN })).find(Boolean),
+    'investigation-talking-to-sergeant-tobyn-after-marking-the-imposters');
+});
+
+const CHILDREN_GUARD_VARBITS = [9633, 9634, 9635, 9636, 9637, 9640, 9641, 9642, 9643, 9644];
+const childrenGuardValues = p => CHILDREN_GUARD_VARBITS.map(id => p.varbits.get(id) ?? 0);
+
+test('Children guard varbits follow capture 1637: plain at 10, Mark at 12, bandits gone at the arrest (14), none at 16', () => {
+  const h = harness('ChildrenOfTheSun', 'Children of the Sun'), p = player();
+  p.moveTo(new core.Location(3212, 3437, 0));
+  h.quest.setStage(p, 10);
+  h.login(p);
+  assert.deepEqual(childrenGuardValues(p), Array(10).fill(3), 'stage 10 shows ten plain guards');
+  h.quest.setStage(p, 12);
+  h.login(p);
+  assert.deepEqual(childrenGuardValues(p), Array(10).fill(1), 'the briefing makes every post markable');
+  const mark = id => h.namedNpcs.get('Guard').Mark({ player: p, npcId: id });
+  for (const id of [N.GUARD_187, N.GUARD_190, N.GUARD_193, N.GUARD_196]) mark(id);
+  assert.deepEqual(childrenGuardValues(p), [2, 2, 2, 2, 1, 1, 1, 1, 1, 1]);
+  assert.equal(h.quest.getStage(p), 12);
+  h.action(p, N.SERGEANT_TOBYN, '_7iCtM');
+  assert.equal(h.quest.getStage(p), 12, 'the arrest happens behind the fade, not on the hand-in line');
+  h.tick(3);
+  assert.equal(h.quest.getStage(p), 14, 'stage 14 is set as the bandits are taken (8076)');
+  assert.deepEqual(childrenGuardValues(p), [0, 0, 0, 0, 3, 3, 3, 3, 3, 3], 'the four bandits leave and the real six stay plain');
+  const marked = h.npcs.filter(npc => !npc.removed && [N.GUARD_187, N.GUARD_190, N.GUARD_193, N.GUARD_196].includes(npc.getId()));
+  assert.deepEqual(marked, [], 'no bandit is left at its post');
+  mark(N.GUARD_199);
+  assert.equal(p.varbits.get(9637), 3, 'marking is over once they are arrested');
+  h.quest.setStage(p, 16);
+  h.login(p);
+  assert.deepEqual(childrenGuardValues(p), Array(10).fill(0));
+});
+
+test('Children Alina and Noah leave the square once the tail is done', () => {
+  const h = harness('ChildrenOfTheSun', 'Children of the Sun'), p = player();
+  p.moveTo(new core.Location(3225, 3426, 0));
+  const live = id => h.npcs.some(npc => npc.getId() === id && !npc.removed);
+  h.quest.setStage(p, 6);
+  h.login(p);
+  assert.ok(live(N.ALINA) && live(N.NOAH), 'they wait in the square while the tail is on');
+  h.logout(p);
+  h.quest.setStage(p, 8);
+  h.login(p);
+  assert.ok(!live(N.ALINA) && !live(N.NOAH), 'no start prompt is left in the square after the tail');
+  assert.ok(live(N.SERGEANT_TOBYN));
+});
+
+test('Children scene tracks unlock where live plays them: 776 delegation, 774 tail, 775 cell', () => {
+  const h = harness('ChildrenOfTheSun', 'Children of the Sun'), p = player();
+  const unlocked = [];
+  h.api.onCustomEvent('music:unlock-track', event => unlocked.push(event.trackId));
+  h.quest.setStage(p, 2);
+  h.action(p, N.ALINA, 'wltzqo');
+  h.tick(2);
+  assert.deepEqual(unlocked, [776]);
+  h.action(p, N.ALINA, 'I40DOA');
+  h.tick(3);
+  assert.deepEqual(unlocked, [776, 774]);
+  h.quest.setStage(p, 16);
+  h.action(p, N.SERGEANT_TOBYN, 'D5boc3');
+  h.tick(2);
+  assert.deepEqual(unlocked, [776, 774, 775]);
+  assert.ok(p.log.some(row => row[0] === 'sendSong' && row[1] === 775), 'the cell plays The Burning Sun');
+});
+
+test('Children escort chains into the roof interrogation with no game message for the scene lines', () => {
+  const h = harness('ChildrenOfTheSun', 'Children of the Sun'), p = player();
+  p.moveTo(new core.Location(3212, 3437, 0));
+  h.quest.setStage(p, 14);
+  h.login(p);
+  h.talk(p, N.SERGEANT_TOBYN);
+  h.continueUntil(p, () => /Ah, nilsal, sergeant\./.test(p.text), 400, { ticks: true });
+  assert.equal(h.quest.getStage(p), 16);
+  assert.equal(p.getLocation().getZ(), 2, 'the talk resumes on the roof');
+  assert.deepEqual(p.messages, [], 'the fades carry the prose in the chatbox, not the game log');
+});
+
+test('Children described speakers get live names and chatheads', () => {
+  const h = harness('ChildrenOfTheSun', 'Children of the Sun'), p = player();
+  const line = speaker => {
+    const event = { player: p, npcId: N.SERGEANT_TOBYN, text: '...', step: { speaker }, pages: [{ page: 'Children of the Sun' }] };
+    h.emit('npc-dialogue:line', event);
+    return [event.speakerId, event.speakerName];
+  };
+  assert.deepEqual(line('Bandit (woman)'), [N.BANDIT_17, 'Bandit']);
+  assert.deepEqual(line('Bandit (bearded)'), [N.BANDIT_19, 'Bandit']);
+  assert.deepEqual(line('Guard'), [N.GUARD_186, 'Guard']);
+  assert.deepEqual(line('Sergeant Tobyn'), [undefined, undefined]);
 });
 
 // ---------------------------------------------------------------------------
@@ -690,6 +788,7 @@ test('Children cell scene places captured actors, walks Itzla and recovers on re
   h.quest.setStage(p, 16);
   h.action(p, N.SERGEANT_TOBYN, 'D5boc3');
   assert.equal(h.quest.getStage(p), 18);
+  h.tick(2); // the cell appears behind the fade (capture 1637 ticks 8100-8102)
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [3204, 3473, 2]);
   const bandit = h.npcs.find(npc => npc.getId() === N.BANDIT_20);
   assert.ok(bandit, 'the captured cell bandit is spawned');
@@ -708,6 +807,7 @@ test('Children cell scene places captured actors, walks Itzla and recovers on re
 
   h.action(p, N.SERGEANT_TOBYN, '4aa1xN');
   assert.equal(h.quest.getStage(p), 20);
+  h.tick(2);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [3203, 3474, 2]);
   h.tick(1);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [3203, 3474, 2]);
@@ -737,7 +837,7 @@ test('Children interrupted final dialogue resumes through an interactive roof NP
     p.moveTo(new core.Location(3203, 3474, 2));
     h.login(p);
     h.talk(p, N.SERGEANT_TOBYN);
-    h.continueUntil(p, () => h.quest.getStage(p) === checkpoint);
+    h.continueUntil(p, () => h.quest.getStage(p) === checkpoint, 400, { ticks: true });
     if (checkpoint !== 20) h.tick(2);
     p.closeInterruptibleInterfaces(); // The ordinary walk handler uses this native close path.
     assert.equal(p.manager.isActive(), false);
@@ -769,8 +869,17 @@ test('Children interrupted final dialogue resumes through an interactive roof NP
     assert.ok(tobyn, `a roof Tobyn survives interruption at ${checkpoint}`);
     assert.ok(tobyn.getCurrentDefinition(p).getActions().some(action => /^talk-to$/i.test(action ?? '')),
       `checkpoint ${checkpoint} Tobyn ${tobyn.getId()}/${tobyn.getContentId(p)} actions ${JSON.stringify(tobyn.getCurrentDefinition(p).getActions())}`);
-    h.talk(p, tobyn.getContentId(p));
-    h.continueUntil(p, () => h.quest.isComplete(p));
+    // Talk-to as the client sends it: the quest's own hook takes a relog at 20, the transcript the rest.
+    const talkTo = { player: p, npc: tobyn, npcId: tobyn.getContentId(p), clickType: 1, handled: false };
+    talkTo.definition = core.NpcDefinition.forId(talkTo.npcId);
+    talkTo.clickType = talkTo.definition.getActions().findIndex(action => /^talk-to$/i.test(action ?? '')) + 1;
+    // As registerNpcActions dispatches it: by name and action, handled unless the handler returns false.
+    const talkHandler = h.namedNpcs.get(talkTo.definition.getName())?.[talkTo.definition.getActions()[talkTo.clickType - 1]];
+    if (talkHandler && talkHandler(talkTo) !== false) talkTo.handled = true;
+    assert.equal(talkTo.handled, checkpoint === 20, 'only a relog at 20 needs the quest to pick up the interrogation itself');
+    if (!talkTo.handled) h.talk(p, tobyn.getContentId(p));
+    else assert.equal(p.manager.isActive(), true);
+    h.continueUntil(p, () => h.quest.isComplete(p), 400, { ticks: true });
     assert.equal(h.quest.getStage(p), 24, `checkpoint ${checkpoint} resumes to completion`);
     assert.equal(p.getAttribute('quest.points'), 1);
     assert.equal(p.getSession().flushPackets(), true);
@@ -809,6 +918,7 @@ test('Children captured cell cutaways are personal and restore base scenery on e
   const enter = () => {
     h.quest.setStage(p, 16);
     h.action(p, N.SERGEANT_TOBYN, 'D5boc3');
+    h.tick(2);
     assert.equal(owned().length, 7);
     assert.equal(MapObjects.getPrivateArea(p, 44066, wall).getId(), 44066);
     assert.equal(MapObjects.getPrivateArea(other, 44066, wall), null, 'another player cannot resolve the cutaway');
@@ -834,7 +944,7 @@ test('Children captured cell cutaways are personal and restore base scenery on e
     assert.ok(!replay.some(row => ['sendObjectRemoval', 'sendObject'].includes(row[0]) && row[1].getOwner() === p), 'later region loads do not hide or replay removed scene objects');
   };
   enter();
-  h.action(p, N.SERGEANT_TOBYN, '4aa1xN'); restored();
+  h.action(p, N.SERGEANT_TOBYN, '4aa1xN'); h.tick(2); restored();
   enter(); h.logout(p); restored();
   enter(); h.login(p); restored();
   assert.equal(h.quest.getStage(p), 18, 'interruption recovery preserves earned stage');
@@ -844,9 +954,12 @@ test('Children deferred interface-close recovery does not cancel a newer cell sc
   const h = harness('ChildrenOfTheSun'), p = player();
   h.quest.setStage(p, 16);
   h.action(p, N.SERGEANT_TOBYN, 'D5boc3');
+  h.tick(2);
   h.emit('interface:closed', { player: p, interfaceId: 231 });
   h.action(p, N.SERGEANT_TOBYN, 'D5boc3');
+  h.tick(2);
   const current = h.npcs.findLast(npc => npc.getId() === N.BANDIT_20 && !npc.removed);
+  assert.ok(current, 'the newer scene has its bandit');
   h.tick(1);
   assert.equal(current.removed, undefined, 'a stale close belongs to the old scenery generation');
   h.logout(p);
@@ -920,9 +1033,16 @@ test('Children replay sends the captured delegation, eavesdrop and cell cameras 
   h.action(p, N.ALINA, 'wltzqo');
   h.tick(3);
   assert.ok(moves().some(row => row[1] === 3213 && row[2] === 3433 && row[3] === 460), 'delegation camera');
+  h.action(p, N.ALINA, '-vBZ7r');
+  h.tick(1);
+  assert.ok(moves().some(row => row[1] === 3216 && row[2] === 3434 && row[3] === 390), 'the shot of the guard leaving the castle');
+  h.action(p, N.ALINA, 'P8ojsR');
+  h.tick(4);
+  assert.ok(moves().some(row => row[1] === 3223 && row[2] === 3434 && row[3] === 390), 'the shot of the guard passing');
   const delegationResets = resets();
-  h.tick(43);
-  assert.ok(resets() > delegationResets, 'delegation camera resets');
+  h.action(p, N.ALINA, 'I40DOA');
+  h.tick(2);
+  assert.ok(resets() > delegationResets, 'the tail\'s fade resets the delegation camera (7805)');
 
   h.quest.setStage(p, 8);
   h.action(p, N.GUARD_185, 'V-D092');
@@ -937,7 +1057,7 @@ test('Children replay sends the captured delegation, eavesdrop and cell cameras 
   h.tick(15);
   assert.ok(!moves().some(row => row[1] === 3207 && row[2] === 3471), 'escorting to the roof does not start the cell camera');
   h.action(p, N.SERGEANT_TOBYN, 'D5boc3');
-  h.tick(1);
+  h.tick(3);
   assert.ok(moves().some(row => row[1] === 3207 && row[2] === 3471 && row[3] === 311), 'cell camera');
   const cellResets = resets();
   h.tick(34);
@@ -1005,6 +1125,41 @@ test('Children tail follows the collision-valid captured route to the door and o
   const door = { player: p, objectId: 50048, location: { x: 3259, y: 3400 }, handled: false };
   h.emit('door:toggle', door);
   assert.equal(door.handled, true, 'the bandit door cutscene is claimed after the real tail');
+  assert.ok(!h.npcs.some(npc => npc.getId() === N.ALINA && !npc.removed), 'Alina has left the square');
+  h.tick(2);
+  assert.equal(guard(), undefined, 'the door guard goes in behind the fade');
+  h.tick(6);
+  assert.ok(p.manager.getCurrent(), 'the eavesdrop plays with no door click (1637 tick 7966)');
+  assert.ok(p.log.some(row => row[0] === 'sendSong' && row[1] === 774));
+});
+
+test('Children house door replays an automatic eavesdrop that was closed early', () => {
+  const h = harness('ChildrenOfTheSun', 'Children of the Sun'), p = player();
+  h.quest.setStage(p, 4);
+  h.action(p, N.ALINA, 'r2Pt3E');
+  const guard = () => h.npcs.find(npc => npc.getId() === N.GUARD_185 && !npc.removed);
+  for (let tick = 0; tick < 700 && h.quest.getStage(p) !== 8; tick++) {
+    const before = guard();
+    if (!before) break;
+    p.moveTo(new core.Location(before.getLocation().getX(), before.getLocation().getY() - 10, 0));
+    h.hooks.onPlayerProcess[0]({ player: p });
+  }
+  assert.equal(h.quest.getStage(p), 8);
+  h.tick(10);
+  assert.ok(p.manager.getCurrent(), 'the automatic eavesdrop is playing');
+  const bandits = () => h.npcs.filter(npc => !npc.removed && npc.getOwner?.() === p
+    && [N.BANDIT_16, N.BANDIT_17, N.BANDIT_18, N.BANDIT_19].includes(npc.getId())).length;
+  assert.ok(bandits() > 0, 'the eavesdrop bandits are in the house');
+  p.manager.reset();
+  h.emit('interface:closed', { player: p, interfaceId: 231 });
+  h.tick(5);
+  assert.equal(bandits(), 0, 'closing the eavesdrop early clears its actors');
+  const door = { player: p, objectId: 50048, location: { x: 3259, y: 3400 }, handled: false };
+  h.emit('door:toggle', door);
+  assert.equal(door.handled, true);
+  h.tick(12);
+  assert.ok(p.manager.getCurrent(), 'the house door plays the eavesdrop again');
+  assert.equal(h.quest.getStage(p), 8);
 });
 
 test('Children tail advances through native NPC movement without teleport recovery', t => {

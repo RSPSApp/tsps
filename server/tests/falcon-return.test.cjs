@@ -1,0 +1,151 @@
+// Run after `yarn build`: node --test tests/falcon-return.test.cjs
+//
+// Falconry (rsprox local 1001530 and the other captures, rev 242/243): retrieving a caught kebbit
+// only removes the falcon NPC; the only return flight live sends is on a miss, as an out-and-back
+// pair sent on the launch tick. These drive the real catchFalcon/retrieve paths.
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { test, before, after } = require("node:test");
+process.env.DISABLE_PLAYER_BOTS = "1";
+require("../dist/Server").Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSession } = require("../dist/net/PlayerSession");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const Data = require("../plugins/skills/hunter/Data.Hunter");
+const Context = require("../plugins/skills/hunter/Context.Hunter");
+const Catching = require("../plugins/skills/hunter/Catching.Hunter");
+
+let core, falconry, spotted, next = 9720;
+
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  core = PM.getCoreApi();
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(2376, 3606);
+  PM.emitServerStartup({});
+  falconry = Data.build(core).falconry;
+  spotted = falconry.find((entry) => entry.npc === core.NpcIdentifiers.SPOTTED_KEBBIT);
+});
+after(() => PM.emitServerShutdown({}));
+
+function harness(t) {
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const player = new Player(new PlayerSession(channel));
+  player.setIndex(next++); player.setUsername("falconer" + next); player.setRegistered(true);
+  player.setAttribute("bot-skip-persistence", true);
+  player.getSkillManager().setMaxLevel(core.Skill.HUNTER, 43).setCurrentLevel(core.Skill.HUNTER, 43);
+  player.setLocation(new core.Location(2376, 3606, 0)); player.needsPlacement = false;
+  player.getEquipment().set(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.FALCONERS_GLOVE_2, 1));
+  player.getEquipment().refreshItems();
+  const c = new ClientConnection(channel); c.player = player;
+  t.after(() => {
+    PM.emitPlayerLogout({ player, username: player.getUsername() });
+    player.setRegistered(false);
+    core.TaskManager.cancelTasks(player);
+    core.TaskManager.cancelTasks(player.getIndex());
+  });
+  const tick = () => {
+    core.TaskManager.processWalkTo(player.getIndex());
+    player.getMovementQueue().process();
+    core.TaskManager.process();
+    c.processTurnPackets();
+  };
+  return { player, tick };
+}
+
+/** Records projectiles instead of sending them, keeping Projectile.arrivalCycles. */
+function recordProjectiles() {
+  const sent = [];
+  const original = Context.H.core;
+  class RecordingProjectile extends original.Projectile {
+    constructor(from, to, lockon, projectileId, delay, speed, startHeight, endHeight, privateArea) {
+      super(from, to, lockon, projectileId, delay, speed, startHeight, endHeight, privateArea);
+      Object.assign(this, { from, to, lockon, projectileId, delay, speed, startHeight, endHeight, privateArea });
+    }
+    withAngle(angle) { this.angle = angle; return this; }
+    withProgress(progress) { this.progress = progress; return this; }
+    sendProjectile() { sent.push(this); return this; }
+  }
+  // The core API is frozen; Catching reads the whole object through Context.H.core.
+  Context.H.core = { ...original, Projectile: RecordingProjectile };
+  return { sent, restore: () => { Context.H.core = original; } };
+}
+
+function spawnKebbit() {
+  return PM.spawnNpc({ id: spotted.npc, x: 2380, y: 3606, z: 0, wanderRadius: 0 });
+}
+
+test("a miss sends the recorded out-and-back pair on the launch tick", (t) => {
+  const { player, tick } = harness(t);
+  const random = Math.random;
+  const recording = recordProjectiles();
+  Math.random = () => 0.999;
+  try {
+    const kebbit = spawnKebbit();
+    Catching.catchNpc({ player, npc: kebbit, npcId: spotted.npc });
+    assert.equal(recording.sent.length, 2, "both legs on the launch tick");
+    const [out, back] = recording.sent;
+    assert.equal(out.projectileId, 922);
+    assert.equal(out.lockon, null, "leg 1 aims at the kebbit's tile, no NPC lock");
+    assert.deepEqual([out.from.getX(), out.from.getY()], [2376, 3606], "leg 1 starts at the glove");
+    assert.deepEqual([out.to.getX(), out.to.getY()], [2380, 3606], "leg 1 ends on the kebbit's tile");
+    assert.deepEqual([out.delay, out.startHeight, out.endHeight], [24, 150, 50]);
+    assert.equal(out.speed, 24 + 8 * 4, "8 cycles per tile out");
+    assert.deepEqual([out.angle, out.progress], [0, 64]);
+
+    assert.equal(back.projectileId, 922);
+    assert.equal(back.lockon, player, "leg 2 locks on the player");
+    assert.deepEqual([back.from.getX(), back.from.getY()], [2380, 3606], "leg 2 starts on the kebbit's tile");
+    assert.deepEqual([back.delay, back.startHeight, back.endHeight], [out.speed, 50, 100]);
+    assert.equal(back.speed, out.speed + 16 * 4, "16 cycles per tile back");
+    assert.deepEqual([back.angle, back.progress], [0, 0]);
+
+    const returnTicks = Math.ceil(back.speed / 30);
+    for (let elapsed = 1; elapsed < returnTicks; elapsed++) {
+      tick();
+      assert.equal(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), core.ItemIdentifiers.FALCONERS_GLOVE,
+        "the glove stays empty while the return leg is flying");
+      Catching.catchNpc({ player, npc: kebbit, npcId: spotted.npc });
+      assert.equal(recording.sent.length, 2, "a second falcon cannot launch before the return lands");
+    }
+    tick();
+    assert.equal(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), core.ItemIdentifiers.FALCONERS_GLOVE_2);
+    Catching.catchNpc({ player, npc: kebbit, npcId: spotted.npc });
+    assert.equal(recording.sent.length, 4, "the next launch is available when the return lands");
+    PM.emitPlayerLogout({ player, username: player.getUsername() });
+    for (let i = 0; i < returnTicks; i++) tick();
+    assert.equal(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), -1,
+      "cleanup cancels a pending return instead of putting the glove back on");
+  } finally {
+    Math.random = random;
+    recording.restore();
+  }
+});
+
+test("retrieving a caught falcon sends no return flight", (t) => {
+  const { player, tick } = harness(t);
+  const random = Math.random;
+  const recording = recordProjectiles();
+  Math.random = () => 0;
+  try {
+    const kebbit = spawnKebbit();
+    Catching.catchNpc({ player, npc: kebbit, npcId: spotted.npc });
+    assert.equal(recording.sent.length, 1, "the catch projectile only");
+    for (let i = 0; i < 4; i++) tick();
+    const falcon = [...core.World.getNpcs()].find((npc) => npc?.getId() === spotted.falcon
+      && npc.getOwner?.() === player);
+    assert.ok(falcon, "the falcon settled on the prey");
+    assert.ok(falcon.isVisible(), "the falcon can be retrieved");
+
+    recording.sent.length = 0;
+    Catching.retrieve({ player, npc: falcon });
+    for (let i = 0; i < 2; i++) tick();
+    assert.deepEqual(recording.sent, [], "live sends no projectile back on retrieve");
+  } finally {
+    Math.random = random;
+    recording.restore();
+  }
+});

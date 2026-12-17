@@ -298,7 +298,7 @@ test("ordinary Catch refuses another player's freed impling and lets its owner j
     p.setIndex(index++); p.setUsername(username); p.setRegistered(true);
     p.setNeedsPlacement(false); p.setHitpoints(99); p.setAttribute("bot-skip-persistence", true);
     p.getSkillManager().setMaxLevel(Skill.HUNTER, 99).setCurrentLevels(Skill.HUNTER, 99);
-    p.getEquipment().setItem(real.Equipment.WEAPON_SLOT, new Item(I.BUTTERFLY_NET, 1));
+    p.getEquipment().setItem(real.Equipment.WEAPON_SLOT, new Item(I.INSECT_NET, 1));
     const sender = p.getPacketSender(), send = sender.sendMessage.bind(sender);
     p.messages = [];
     sender.sendMessage = (...args) => { p.messages.push(args[0]); return send(...args); };

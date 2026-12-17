@@ -17,7 +17,7 @@ function fits(inventory, item) {
  * Gives `rewards` (ids, or `{ id, amount }`) to `player`. `alwaysPrivate` keeps a dropped
  * tradeable item owner-only too, as the Strange Plant's fruit is.
  */
-function give(api, player, rewards, { alwaysPrivate = false } = {}) {
+function give(api, player, rewards, { alwaysPrivate = false, source = null } = {}) {
   const inventory = player.getInventory();
   for (const reward of rewards) {
     const item = new api.core.Item(typeof reward === "number" ? reward : reward.id,
@@ -26,8 +26,8 @@ function give(api, player, rewards, { alwaysPrivate = false } = {}) {
     const amount = `${HIGHLIGHT}${item.getAmount()}</col> x ${HIGHLIGHT}${definition.getName()}</col>`;
     api.emitCustomEvent("collection-log:obtain", { player, itemId: item.getId(), amount: item.getAmount() });
     // "random-events:reward" { player, itemId, amount }: the reward a random event just handed over,
-    // for a league's "Obtain a Kebab from a random event".
-    api.emitCustomEvent("random-events:reward", { player, itemId: item.getId(), amount: item.getAmount() });
+    // for a league's "Obtain a Kebab from a random event"; `source` names the event ("certer") when it matters.
+    api.emitCustomEvent("random-events:reward", { player, itemId: item.getId(), amount: item.getAmount(), source });
     if (fits(inventory, item)) {
       inventory.addItem(item);
       player.sendMessage(`Your reward is: ${amount}.`);

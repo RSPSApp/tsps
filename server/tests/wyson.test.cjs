@@ -10,22 +10,41 @@ const SEED_NEST = 22800, RING_NEST = 5074, EMPTY_NEST = 5075, NOTED_MOLE_CLAW = 
 class Item {
     constructor(id, amount = 1) { this.id = id; this.amount = amount; }
     getId() { return this.id; }
+    getAmount() { return this.amount; }
+    setMetaValue(key, value) { (this.meta ??= new Map()).set(key, value); return this; }
+    getMetaValue(key) { return this.meta?.get(key); }
 }
 let condition, variant;
 let membersWorld = true;
 const actions = [];
+const bankOps = [];
 const action = (event) => { for (const handler of actions) handler(event); };
+const traded = [];
 Wyson.register({
+    emitCustomEvent: (name, payload) => traded.push([name, payload.amount]),
     core: {
         Item,
         WorldDefinition: { isMembersWorld: () => membersWorld },
         NpcIdentifiers: { WYSON_THE_GARDENER: WYSON },
+        ItemDefinition: {
+            forId: (id) => id === NOTED_MOLE_CLAW
+                ? { isNoted: () => true, unNote: () => MOLE_CLAW }
+                : { isNoted: () => false, unNote: () => id },
+        },
         ItemIdentifiers: { COINS, WOAD_LEAF, MOLE_CLAW, MOLE_SKIN, IMMACULATE_MOLE_SKIN,
-            BIRD_NEST_12: SEED_NEST, BIRD_NEST_5: RING_NEST, BIRD_NEST_6: EMPTY_NEST },
+            BIRD_NEST_12: SEED_NEST, BIRD_NEST_5: RING_NEST, BIRD_NEST_6: EMPTY_NEST,
+            NEST_BOX_SEEDS__4: 23062, NEST_BOX_RING_: 12794, NEST_BOX_EMPTY_: 12792 },
+        Bank: { INVENTORY_OP_EVENT: 'bank:inventory-op' },
     },
+    onItemAction() {},
+    onInterfaceActionButton() {},
     onNpcDialogueVariant: (handler) => { variant = handler; },
     onNpcDialogueCondition: (handler) => { condition = handler; },
-    onCustomEvent: (name, handler) => { assert.equal(name, 'npc-dialogue:action'); actions.push(handler); },
+    onCustomEvent: (name, handler) => {
+        if (name === 'npc-dialogue:action') actions.push(handler);
+        else if (name === 'bank:inventory-op') bankOps.push(handler);
+        else assert.fail(name);
+    },
 });
 
 /** A 28-slot inventory, ids by slot (null: empty). */
@@ -112,7 +131,7 @@ test('mole parts in the inventory open with the trade; an immaculate skin with i
     assert.deepEqual(pick([COINS, MOLE_SKIN]), { page: 'Wyson the gardener', variant: MOLE_PARTS_VARIANT });
     assert.deepEqual(pick([MOLE_CLAW, IMMACULATE_MOLE_SKIN]), { page: 'Wyson the gardener', variant: IMMACULATE_VARIANT });
     assert.equal(pick([COINS]), null, 'no parts: his standard dialogue');
-    assert.equal(pick([NOTED_MOLE_CLAW]), null, 'noted parts (nest boxes) are not traded');
+    assert.deepEqual(pick([NOTED_MOLE_CLAW]), { page: 'Wyson the gardener', variant: MOLE_PARTS_VARIANT }, 'noted parts are traded');
     assert.equal(pick([MOLE_CLAW], 1), null, 'another NPC');
 });
 
@@ -134,20 +153,23 @@ test('the parts come out and the nests fill the first free slots, as live', () =
     assert.equal(ids.filter((id) => id === COINS).length, 16, 'nothing else moves');
     assert.equal(p.refreshed, 1);
     assert.deepEqual(p.messages, []);
+    assert.deepEqual(traded.at(-1), ['wyson:mole-claws-traded', 3], 'claws only, not the skins');
 });
 
-test('an immaculate skin gives five nests; without room for them it stays', () => {
+test('an immaculate skin gives five nests; leftovers become a nest box', (t) => {
+    t.mock.method(Math, 'random', () => 0);
     const p = slotted([IMMACULATE_MOLE_SKIN, MOLE_CLAW]);
     action({ npcId: WYSON, pages, stepId: 'XwNH58', player: p });
-    assert.equal(p.ids().filter((id) => NESTS.has(id)).length, 6);
+    assert.equal(p.ids().filter((id) => id === SEED_NEST).length, 6);
     assert.equal(p.getInventory().getAmount(IMMACULATE_MOLE_SKIN), 0);
 
-    const full = slotted([IMMACULATE_MOLE_SKIN, MOLE_CLAW, ...Array(23).fill(COINS)]); // 3 free slots
+    const full = slotted([IMMACULATE_MOLE_SKIN, MOLE_CLAW, ...Array(23).fill(COINS)]); // 3 free slots, 5 after the parts leave
     action({ npcId: WYSON, pages, stepId: 'XwNH58', player: full });
-    assert.equal(full.ids()[0], IMMACULATE_MOLE_SKIN);
-    assert.ok(NESTS.has(full.ids()[1]), 'the claw is still traded');
-    assert.equal(full.ids().filter((id) => NESTS.has(id)).length, 1);
-    assert.deepEqual(full.messages, ["You don't have enough inventory space."]);
+    assert.equal(full.ids().filter((id) => id === SEED_NEST).length, 4);
+    const box = full.items.find((item) => item?.getId() === 23062);
+    assert.equal(box.getMetaValue('nest-box-count'), 2);
+    assert.deepEqual(full.messages, []);
+    t.mock.restoreAll();
 });
 
 test('nests roll 72% seeds, 20% ring, 8% empty', (t) => {
@@ -205,4 +227,15 @@ test('free-world woad sales still exchange twenty coins for two leaves', (t) => 
     const p = player(20);
     action({ npcId: WYSON, pages, action: 'receive', stepId: 'F6m-S9', player: p });
     assert.deepEqual([p.items.get(COINS), p.items.get(WOAD_LEAF)], [0, 2]);
+});
+
+test('Extract on the bank side panel empties a nest box', () => {
+    const p = slotted([23062]);
+    p.items[0].setMetaValue('nest-box-count', 5);
+    p.getInterfaceId = () => 12;
+    const event = { player: p, item: p.items[0], slot: 0, op: 9, handled: false };
+    for (const handler of bankOps) handler(event);
+    assert.equal(event.handled, true);
+    assert.equal(p.ids().filter((id) => id === SEED_NEST).length, 5);
+    assert.equal(p.ids().includes(23062), false);
 });

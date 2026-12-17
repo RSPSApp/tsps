@@ -26,13 +26,24 @@ const WORDS = [
 ];
 
 /**
- * The journal for `stage` (null before the quest: the native overview). `facts` says what the
+ * Before the quest: the line the quest list's overview takes its start sentence from (Ours: the
+ * capture starts after the quest did and the Wiki has no journal transcript; the quest's own line
+ * from before the revision 242 rework).
+ */
+const NOT_STARTED = [
+  `${BLUE}I can start this quest by speaking to the`,
+  `${RED}Watchtower Wizard${BLUE} on the top floor of the`,
+  `${BLUE}Watchtower north of Yanille.`,
+];
+
+/**
+ * The journal for `stage` (before the quest, the start line the native overview reads). `facts` says what the
  * player carries and has done: { fingernails, gold, tooth, map, spokenOg, helpedOg, spokenGrew,
  * helpedGrew, helpedToban, eastGatePaid, learning, learnedIg, learnedAr, learnedCur, learnedNod,
  * shamansLeft }.
  */
 function journal(stage, facts = {}) {
-  if (stage <= 0) return null;
+  if (stage <= 0) return [...NOT_STARTED];
   const out = [""];
   const push = (...lines) => out.push(...lines);
 

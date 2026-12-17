@@ -190,6 +190,19 @@ test('the picker opens as live opens it: an overlay in the settings popup layer,
   assert.equal(varbits.get(12284), 0, 'or when All Settings closes under it');
 });
 
+test('a colour chosen as the picker closes is kept, and leaving All Settings drops it', () => {
+  const saved = allSettings();
+  const open = saved.click(87);
+  saved.closed(288);
+  open.amount.execute(0x112233);
+  assert.equal(saved.varps.get(readerVarps.get(87)), 0x112234, 'the reply after the picker closes is stored');
+  const left = allSettings();
+  const abandoned = left.click(89);
+  left.closed(134);
+  abandoned.amount.execute(0x112233);
+  assert.equal(left.varps.get(readerVarps.get(89)) ?? 0, 0, 'closing All Settings forgets the open picker');
+});
+
 test('chosen colours come back at login', () => {
   const first = allSettings();
   for (const id of colourRows) first.click(id).amount.execute(0x123456);

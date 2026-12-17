@@ -74,17 +74,74 @@ test('an autochat line reaches listeners as type 90, or 91 from a player with a 
     const hides = listener('Carol', 9, [], (from, autoChat) => !autoChat);
     speaker.player.getLocalPlayers = () => [hears.player, hides.player];
     ChatPacketListener.handleText(speaker.player, 'buying gf', true);
-    assert.deepEqual(speaker.frames, [['overhead', 'buying gf'], [ChatType.AUTOTYPER, 'Bob', 'buying gf']]);
-    assert.deepEqual(hears.frames, [[ChatType.AUTOTYPER, 'Bob', 'buying gf']]);
+    assert.deepEqual(speaker.frames, [['overhead', 'Buying gf'], [ChatType.AUTOTYPER, 'Bob', 'Buying gf']]);
+    assert.deepEqual(hears.frames, [[ChatType.AUTOTYPER, 'Bob', 'Buying gf']]);
     assert.deepEqual(hides.frames, [], 'her filter was asked with the autochat flag');
 
     const mod = listener('Mod Ash', 1, [2]);
     ChatPacketListener.handleText(mod.player, 'hello', true);
-    assert.deepEqual(mod.frames[1], [ChatType.MODAUTOTYPER, '<img=2>Mod Ash', 'hello']);
+    assert.deepEqual(mod.frames[1], [ChatType.MODAUTOTYPER, '<img=2>Mod Ash', 'Hello']);
+    assert.deepEqual(mod.frames[0], ['overhead', 'Hello'], 'the crown is not drawn over the head');
 
     const plain = listener('Dave', 2, []);
     ChatPacketListener.handleText(plain.player, 'hello');
-    assert.deepEqual(plain.frames[1], [2, 'Dave', 'hello'], 'ordinary public chat is still type 2');
+    assert.deepEqual(plain.frames[1], [2, 'Dave', 'Hello'], 'ordinary public chat is still type 2');
+  } finally {
+    World.getNearbyPlayersForUpdate = nearby;
+  }
+});
+
+// The OSRS client sentence-cases public chat when it decodes it; here the overhead line and the
+// chatbox line are both made from the typed text, so both carry the cased text.
+test('public chat is sentence-cased overhead and in the chatbox', () => {
+  const { Misc } = require('../dist/util/Misc');
+  assert.equal(Misc.sentenceCase('hello'), 'Hello');
+  assert.equal(Misc.sentenceCase('hello there. how are you? fine! ok'), 'Hello there. How are you? Fine! Ok');
+  assert.equal(Misc.sentenceCase('HELLO THERE'), 'Hello There', 'a capital after a space is kept, the rest of the word is not');
+  assert.equal(Misc.sentenceCase('selling rune 2H for 30K'), 'Selling rune 2H for 30K');
+  assert.equal(Misc.sentenceCase('wait...what'), 'Wait...What');
+  assert.equal(Misc.sentenceCase('  hi'), '  Hi');
+  assert.equal(Misc.sentenceCase('123 go'), '123 go');
+  assert.equal(Misc.sentenceCase(''), '');
+
+  const nearby = World.getNearbyPlayersForUpdate;
+  World.getNearbyPlayersForUpdate = () => [];
+  try {
+    const speaker = listener('Bob', 7, []);
+    const hears = listener('Alice', 8, []);
+    speaker.player.getLocalPlayers = () => [hears.player];
+    ChatPacketListener.handleText(speaker.player, 'hello there. how are you');
+    assert.deepEqual(speaker.frames, [['overhead', 'Hello there. How are you'], [2, 'Bob', 'Hello there. How are you']]);
+    assert.deepEqual(hears.frames, [[2, 'Bob', 'Hello there. How are you']]);
+  } finally {
+    World.getNearbyPlayersForUpdate = nearby;
+  }
+});
+
+// "<" and ">" go out as <lt> and <gt>, which the fonts draw literally. A raw "<" would start a
+// tag ("<img=1>" would draw a crown), and stripping them lost what was typed (#780).
+test('brackets in public chat are escaped, not stripped, after the 80-character cut', () => {
+  const nearby = World.getNearbyPlayersForUpdate;
+  World.getNearbyPlayersForUpdate = () => [];
+  try {
+    const speaker = listener('Bob', 7, []);
+    const hears = listener('Alice', 8, []);
+    speaker.player.getLocalPlayers = () => [hears.player];
+    ChatPacketListener.handleText(speaker.player, 'i <3 you <img=1> -> ok');
+    const text = 'I <lt>3 you <lt>img=1<gt> -<gt> ok';
+    assert.deepEqual(speaker.frames, [['overhead', text], [2, 'Bob', text]]);
+    assert.deepEqual(hears.frames, [[2, 'Bob', text]]);
+
+    const long = listener('Carol', 9, []);
+    ChatPacketListener.handleText(long.player, '<'.repeat(85));
+    assert.deepEqual(long.frames[0], ['overhead', '<lt>'.repeat(80)], 'cut at 80 typed characters, then escaped');
+
+    // The filter still reads the words without brackets: one can't split a blocked word.
+    const split = listener('Dave', 10, []);
+    const told = [];
+    split.player.sendMessage = (message) => told.push(message);
+    ChatPacketListener.handleText(split.player, 'visit site.c<o>m');
+    assert.deepEqual([split.frames, told], [[], ['Your message did not make it past the filter.']]);
   } finally {
     World.getNearbyPlayersForUpdate = nearby;
   }

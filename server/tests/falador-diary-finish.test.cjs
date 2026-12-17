@@ -8,6 +8,8 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 let core;
 
 const DIARY = require("../plugins/achievements/diaries/Data.AchievementDiaries").BY_KEY.get("falador");
+const Progress = require("../plugins/achievements/diaries/Progress.AchievementDiaries");
+Progress({ core: {}, persistAttribute() {}, onPlayerLogin() {}, emitCustomEvent() {} });
 const KEYS = {
   crestIdentified: "find-out-what-your-family-crest-is-from-sir-reni",
   crestChanged: "change-your-family-crest-to-the-saradomin-symbol",
@@ -50,6 +52,7 @@ function makeApi() {
 function makePlayer(options = {}) {
   const attrs = new Map(Object.entries(options.attributes ?? {}));
   const holdings = new Map(Object.entries(options.items ?? {}));
+  const messages = [];
   const skills = options.skills ?? {};
   const inventory = {
     getAmount: (id) => holdings.get(String(id)) ?? 0,
@@ -74,8 +77,9 @@ function makePlayer(options = {}) {
     getLocation: () => new core.Location(options.x ?? 2965, options.y ?? 3378, options.z ?? 0),
     getAttribute: (key) => attrs.get(key),
     setAttribute: (key, value) => (value === null ? attrs.delete(key) : attrs.set(key, value)),
+    messages,
     getDisplayName: () => "Tester",
-    sendMessage() {},
+    sendMessage(message) { messages.push(String(message)); },
     getPacketSender: () => new Proxy({}, { get: () => () => {} }),
     getInventory: () => inventory,
     getEquipment: () => ({ get: () => null }),
@@ -172,17 +176,21 @@ test("diary remainder credits every producer event only when its full condition 
     diaryEvents(api, "agility:obstacle", { player: northWall, objectId: 17047, method: "grapple", location: { x: 3033, y: 3390, z: 0 } }),
     [],
   );
+  assert.deepEqual(northWall.messages, ["<col=0040ff>Achievement Diary Stage Task - Current stage: 1.</col>"]);
   assert.deepEqual(
     diaryEvents(api, "agility:obstacle", { player: northWall, objectId: 17048, location: { x: 3033, y: 3390, z: 1 } }),
     [KEYS.grapple],
   );
+  assert.equal(northWall.messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 1);
   // A fresh player jumping down without grappling is not enough.
   assert.deepEqual(
     diaryEvents(api, "agility:obstacle", { player: makePlayer(), objectId: 17048, location: { x: 3033, y: 3390, z: 1 } }),
     [],
   );
 
-  assert.deepEqual(diaryEvents(api, "rogues-den:lobby-safe-cracked", { player: makePlayer() }), [KEYS.wallSafe]);
+  for (const safe of ["lobby", "maze"]) {
+    assert.deepEqual(diaryEvents(api, `rogues-den:${safe}-safe-cracked`, { player: makePlayer() }), [KEYS.wallSafe]);
+  }
   assert.deepEqual(
     diaryEvents(api, "shop:purchase", {
       player: makePlayer(), shopId: 1376, itemId: 6609, amount: 1, originalStock: true,

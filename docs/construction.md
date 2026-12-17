@@ -409,10 +409,25 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
 - **Traps** (challenge mode, Agility dodges) and oubliette floors hurt guests; damage the Wiki
   doesn't give is ours.
 - **Treasure chests** hold the owner's coins up to the chest's limit, added every 5 minutes;
-  guests take them in challenge mode once the guardian is dead.
+  guests take them in challenge mode once the guardian is dead. From the user's rsprox capture
+  (local rec 1001168, rev 230): a guest outside challenge mode reads "Guests can only open the
+  chest when the house is in challenge mode." (tick 58), with the guardian up "You must defeat
+  the guardian before you can open the chest." (116). A guest's Open plays human_lockedchest and
+  synth 2419 and turns the chest into its open loc (`poh_treasure_open*`) for 9 ticks; opening
+  or searching it again doesn't extend that (281-290, 291-300). With treasure, "In the chest you
+  find N coins!" comes on the click and "<name> has reached the treasure: Coins x N" on the next
+  tick (281-282; ours: every occupant reads it); an empty chest's Open or the open chest's Search
+  says "The prize chest is empty." with emote_cry on the next tick (291-296); a click on
+  that tick is dropped (296). Entering building mode shuts an open chest. The owner's Open
+  outside challenge mode says the amount and opens the chest for 9 ticks too; in challenge
+  mode it refuses with no loc change (rsprox.net recs 2902 tick 937, 2904 ticks 60 and 2315).
+  The owner's Search on an open chest says the amount (ours: not recorded). The open loc keeps
+  the chest's collision.
 - **Throne room:** thrones sit like chairs; the lever's Pull drops guests on a trapdoor floor
   into the oubliette ("The trapdoor opens!") or cages them for the owner to release, drop or
-  expel (captured menus); its second op turns challenge mode on and off (message ours).
+  expel (captured menus); its second op turns challenge mode on and off: "Challenge mode is
+  on." then "Treasure: Coins x N", and "Challenge mode has ended." (rec 1001168 ticks 115, 209,
+  242, a guest's view; ours: every occupant reads them, and no "Treasure:" line when empty).
 
 ### Mahogany Homes
 
@@ -420,8 +435,8 @@ Amy (Falador), then Marlo, Ellie and Angelo give contracts at the Wiki's tiers f
 client's home. Each home's hotspots show, per player, broken (Repair: a plank, or a steel bar
 for a sink, range or bath), repaired, old (Remove), empty (Build: the Wiki's planks) or the new piece.
 The client pays the tier's experience and Carpenter points and restores run energy (the Carpenter's
-outfit adds to the experience, see below). Last-tier contract repeats the last tier; Rewards opens the shop
-(673) with the Wiki's prices; the supply crate rolls the Wiki's table.
+outfit adds to the experience, see below). Last-tier contract repeats the last tier; Amy's Rewards, and
+"Could I see the reward shop?" in her Talk-to, open the shop (673) with the Wiki's prices; the supply crate rolls the Wiki's table.
 
 **rsprox captures** (the user's own rev 241/242 runs in `rsprox/mahogany-homes/`: 42 sessions,
 143 completed contracts at every tier but Expert, all twelve clients; cited by recording id and tick):
@@ -431,7 +446,14 @@ outfit adds to the experience, see below). Last-tier contract repeats the last t
   go help could be in any of those cities, it might be a bit of a journey to get there!". Continuing
   that line sets `con_contract_discussed` and offers "I'd like a construction contract." / "Thanks
   for the information."; the first is followed by "What kind of contract would you like?" and the
-  tier menu. A later Talk-to, and Marlo/Ellie/Angelo before Amy, are not captured (ours).
+  tier menu. Marlo/Ellie/Angelo's later Talk-to, and theirs before Amy, are not captured (ours).
+- **Amy's later Talk-to** is not in these captures (no public rsprox recording opens 673; the ones with Amy nearby
+  were not read) and follows the Wiki's
+  [Transcript:Amy](https://oldschool.runescape.wiki/w/Transcript:Amy) ("Subsequent dialogue"): "What's my current
+  contract?" or "I'd like a construction contract.", "Could I see the reward shop?" (opens 673), "How is the company
+  doing?", "Why don't you have a construction cape?" (Construction cape worn, trimmed or not) and "Nothing, never
+  mind.". The menu's title and the chathead animations are ours; a current contract answers with the captured
+  Last-tier reminder instead of the transcript's shorter line.
 - **Tier menu** (Contract, op3): "Select an option", `Beginner Contract`, `Novice Contract (Requires
   20 Construction)` ..., `I'll pass actually.`; a tier above the player's level is prefixed `<str>`.
   The pick says "Could I have a/an <tier> contract please?" ("an adept"), and on its continue the job
@@ -820,6 +842,11 @@ Developer commands:
   cape, the trophy displays show Vorkath's head and a swift marlin, and the prize chest holds
   100,000 coins. Levels, room counts and house size are ignored. `::restorehouse` brings back the
   house it replaced.
+- `::creativehouse` toggles free building, kept across logins. While it is on, furniture built on
+  a hotspot and rooms (from a door, the house viewer or stairs) need no Construction or second
+  skill level, tools, materials, nails, water or coins, go in at once, and give no experience.
+  Room counts and house size follow level 99; the layout rules (doorways, supports, ground-only
+  rooms) and upgrade chains still apply. Workbench flatpacks still cost their materials.
 
 `::hotspots` (developer) lists the build hotspots of the room you stand in, with their tiles, so
 furniture can be built with the agent MCP: `object_option` Build on the hotspot, then

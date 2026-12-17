@@ -18,14 +18,19 @@
  * under two conditions, and the repeat menu's "No." is "(Same as above)". The menu prompt names
  * the relic being traded.
  *
- * Ours: with several relics carried, Talk-to shows the first of them in item order. The lines
- * after all eight are handed in are not played.
+ * Ours: with several relics carried, Talk-to shows the first of them in item order. Once all
+ * eight have been handed in, his "After turning in all 8 relics" lines play on the continue
+ * of that hand-in's last line, or of a later coin hand-in if that moment was missed.
  */
 "use strict";
 
 const runtime = require("../../quests/QuestRuntime");
 
 const CLAIMED_ATTRIBUTE = "museum:salvaging-relics";
+const TOLD_ATTRIBUTE = "museum:salvaging-relics-told";
+const ALL_EIGHT_VARIANT = "turning-in-shipwreck-salvaging-relics-after-turning-in-all-8-relics";
+const THANK_YOU = "Anyway, thank you for bringing it to us. We'll make sure it's taken care of.";
+const GENEROSITY = "The museum thanks you for your generosity.";
 const AWARD_KUDOS_EVENT = "museum:award-kudos";
 const PAGE = "Curator Haig Halen";
 const RELIC_OPTION = "I found a strange relic while salvaging...";
@@ -97,6 +102,24 @@ function claimedOf(player) {
 
 function isClaimed(player, relic) {
   return (claimedOf(player) & relic.bit) !== 0;
+}
+
+function everyRelicClaimed(player) {
+  const claimed = claimedOf(player);
+  for (const relic of ids.relics.values()) if ((claimed & relic.bit) === 0) return false;
+  return ids.relics.size > 0;
+}
+
+/** The transcript's lines after the eighth relic, once, on the continue of the hand-in's last line. */
+function tellAllEight(message) {
+  const { player } = message;
+  if (player.getAttribute(TOLD_ATTRIBUTE) === true || !everyRelicClaimed(player)) return;
+  player.setAttribute(TOLD_ATTRIBUTE, true);
+  const previous = message.after;
+  message.after = () => {
+    previous?.();
+    runtime.startTranscript(api, player, ids.curator, PAGE, ALL_EIGHT_VARIANT);
+  };
 }
 
 function sendClaimed({ player }) {
@@ -222,16 +245,26 @@ function relicMessage(message) {
   message.box = { items: [relic.itemId] };
 }
 
+/** The thank-you and the coin line are spoken lines, not the hand-over boxes. */
+function relicLine(line) {
+  const { player, npcId } = line;
+  if (!player || npcId !== ids.curator) return;
+  const text = String(line.text ?? "");
+  if (text === THANK_YOU || text === GENEROSITY) tellAllEight(line);
+}
+
 module.exports = function attach(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
   ids = resolveIds();
   pluginApi.persistAttribute(CLAIMED_ATTRIBUTE, 0);
+  pluginApi.persistAttribute(TOLD_ATTRIBUTE, false);
   for (const name of RELIC_NAMES) pluginApi.onItemAction(name, { Inspect: inspectRelic });
   pluginApi.onItemOnNpc(useRelicOnCurator);
   pluginApi.onNpcDialogueCondition(answerRelicCondition);
   pluginApi.onCustomEvent("npc-dialogue:choice", chooseRelicOption);
   pluginApi.onCustomEvent("npc-dialogue:action", relicMessage);
+  pluginApi.onCustomEvent("npc-dialogue:line", relicLine);
   pluginApi.onPlayerLogin(sendClaimed);
   pluginApi.onCustomEvent("player:bootstrap-complete", sendClaimed);
 };

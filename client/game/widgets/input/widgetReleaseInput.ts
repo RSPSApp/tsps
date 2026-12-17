@@ -46,6 +46,20 @@ function resolveInventoryDropTargetSlot(
     return row * 4 + col;
 }
 
+/**
+ * Saves the left-click action of a widget picked up by this press, for the release to run.
+ */
+export function storePickupAction(
+    widgetInteraction: WidgetInteractionController,
+    getPrimaryWidgetAction: (w: any) => import("./widgetPrimaryAction").PrimaryWidgetAction,
+): void {
+    widgetInteraction.pickupAction = null;
+    const pressed = widgetInteraction.clickedWidget;
+    if (!pressed || !widgetInteraction.isWidgetDraggable(pressed)) return;
+    const widget = widgetInteraction.dragPassThroughWidget ?? pressed;
+    widgetInteraction.pickupAction = { widget, action: getPrimaryWidgetAction(widget) };
+}
+
 export function processWidgetReleaseInput(
     deps: WidgetInputControllerDeps,
     frame: WidgetInputFrame,
@@ -217,7 +231,11 @@ export function processWidgetReleaseInput(
                 // A script-draggable item with no op of its own runs the op of the widget beneath it.
                 const actionWidget = widgetInteraction.dragPassThroughWidget ?? widgetInteraction.clickedWidget;
                 widgetInteraction.dragPassThroughWidget = null;
-                const { option, target, slot, itemId, opIndex, opSubIndex, opensMenu } = getPrimaryWidgetAction(actionWidget);
+                // The action saved at the press, as natively; worked out now only if none was.
+                const pickup = widgetInteraction.pickupAction;
+                widgetInteraction.pickupAction = null;
+                const { option, target, slot, itemId, opIndex, opSubIndex, opensMenu } =
+                    pickup && pickup.widget === actionWidget ? pickup.action : getPrimaryWidgetAction(actionWidget);
                 if (opensMenu && deps.openWidgetMenuAt) {
                     // A draggable widget's click waits for the release; the menu opens where it was pressed.
                     const pressX = (widget._absX ?? 0) + widgetInteraction.clickedWidgetX;

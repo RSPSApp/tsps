@@ -37,6 +37,7 @@ before(async () => {
   const { CachePipeline } = require("../dist/game/cache/CachePipeline");
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   StorageItems.register(PluginManager.createApi("StorageItemsTest"));
+  require("../plugins/items/StorageItemsMembers.plugin").register(PluginManager.createApi("StorageItemsMembersTest"));
   // The relics plugin attaches the Knapsack's gathering (after Hotfoot's processing).
   // `product` stands in for Hotfoot's: a player marked with `hotfoot` (raw id -> processed id) wears the boots.
   Knapsack.gathering(PluginManager.createApi("KnapsackGatheringTest"), { product: (player, _skill, id) => player.hotfoot?.get(id) ?? null });
@@ -107,6 +108,10 @@ function createPlayer(inventoryItems = []) {
   const varps = new Map();
   const log = [];
   const sender = {
+    sendTypedMessage(type, text) {
+      player.messages.push(`${type}: ${text}`);
+      return sender;
+    },
     getVarp: (id) => varps.get(id) ?? 0,
     getVarbit(id) {
       const { baseVar, startBit, endBit } = CacheDefinitions.getVarbit(id);
@@ -216,6 +221,8 @@ function storedAmount(player, itemId) {
 }
 
 const family = (key) => Storage.FAMILIES.get(key);
+/** FreeToPlay's members-item line, chat type 4 (rsprox 3205 tick 1204). */
+const MEMBERS_LINE = `4: ${require("../plugins/modes/FreeToPlay.plugin").ITEM_MESSAGE}`;
 
 test("the coal bag fills to 27, or 36 with the Smithing cape's perk, and reports the count", () => {
   const bag = new Item(COAL_BAG, 1);
@@ -497,6 +504,103 @@ test("the Forestry kit's contents go with the last kit or forestry basket destro
   player.getInventory().getItems().length = 0;
   PluginManager.emitCustomEvent("destroy-item:destroyed", { player, itemId: Items.FORESTRY_BASKET, amount: 1 });
   assert.equal(Storage.total(player, family("forestry-kit")), 0);
+});
+
+/** Runs `fn` as on a free-to-play world. */
+function freeToPlay(fn) {
+  const members = Storage.core.WorldDefinition.isMembersWorld;
+  Storage.core.WorldDefinition.isMembersWorld = () => false;
+  try { return fn(); } finally { Storage.core.WorldDefinition.isMembersWorld = members; }
+}
+
+// Wiki (Free-to-play): "The forestry kit and felling axe handle are also available in free-to-play."; the other
+// containers are members items.
+test("the Forestry kit loads on every world, the other containers on members worlds only; a forestry basket stays the log basket's", () => {
+  assert.equal(StorageItems.members, undefined);
+  const members = require("../plugins/items/StorageItemsMembers.plugin");
+  assert.equal(members.members, true);
+  assert.deepEqual(members.dependsOn, ["StorageItems"], "switched off with StorageItems, which sets up what it uses");
+  assert.equal(Storage.familyOf(new Item(Items.FORESTRY_KIT, 1))?.key, "forestry-kit");
+  assert.equal(Storage.familyOf(new Item(Items.FORESTRY_BASKET, 1))?.key, "log-basket", "its bank op and Destroy stay the log basket's");
+});
+
+// Wiki (Forestry): the kit's contents "are only available to members (except for the reward currency which can be
+// collected by free-to-play players"). Ours: a members item is refused with the members line, as anywhere there.
+test("on a free-to-play world the Forestry kit takes bark, and Fill and deposit refuse members items with the members line", () => freeToPlay(() => {
+  const kit = new Item(Items.FORESTRY_KIT, 1);
+  const player = createPlayer([kit, new Item(Items.ANIMA_INFUSED_BARK, 40), ...items(Items.OAK_LEAVES, 3)]);
+  option(player, kit, "Fill");
+  assert.deepEqual(Storage.contents(player, family("forestry-kit")), [{ id: Items.ANIMA_INFUSED_BARK, amount: 40 }]);
+  assert.equal(player.getInventory().getAmount(Items.OAK_LEAVES), 3);
+  assert.equal(player.messages.at(-1), MEMBERS_LINE);
+  option(player, kit, "Fill");
+  assert.equal(player.messages.at(-1), MEMBERS_LINE, "only members items left");
+  option(player, kit, "View");
+  const leaves = player.getInventory().getItems().findIndex((item) => item.getId() === Items.OAK_LEAVES);
+  kitClick(player, 0, 5, leaves, 822);
+  assert.equal(player.getInventory().getAmount(Items.OAK_LEAVES), 3, "no deposit");
+  assert.equal(player.messages.at(-1), MEMBERS_LINE);
+  const nothing = createPlayer([new Item(Items.FORESTRY_KIT, 1), new Item(Items.LOGS, 1), new Item(Items.LOG_BASKET, 1)]);
+  option(nothing, nothing.getInventory().getItems()[0], "Fill");
+  assert.equal(nothing.messages.at(-1), ForestryKit.MESSAGE.NOTHING, "nothing storable at all, members item or not: the captured line");
+  option(nothing, nothing.getInventory().getItems()[0], "View");
+  kitClick(nothing, 0, 2, 2, 822);
+  assert.equal(nothing.messages.at(-1), ForestryKit.MESSAGE.CANT_HOLD, "a members item the kit never takes");
+}));
+
+// Ours: a forestry basket holds no kit on a free-to-play world, as it is a members item.
+test("on a free-to-play world earned bark goes into a carried or worn kit, but no leaves, and a forestry basket holds no kit", () => freeToPlay(() => {
+  const carried = createPlayer([new Item(Items.FORESTRY_KIT, 1)]);
+  assert.equal(gather(carried, Items.ANIMA_INFUSED_BARK, 4), 4);
+  assert.equal(gather(carried, Items.LEAVES, 2), 0, "leaves are members items");
+  assert.equal(room(carried, Items.LEAVES), false);
+  const worn = createPlayer([]);
+  worn.getEquipment().getItems()[Equipment.CAPE_SLOT] = new Item(Items.FORESTRY_KIT, 1);
+  assert.equal(gather(worn, Items.ANIMA_INFUSED_BARK, 2), 2);
+  const basket = createPlayer([new Item(Items.FORESTRY_BASKET, 1)]);
+  assert.equal(gather(basket, Items.ANIMA_INFUSED_BARK, 3), 0);
+  const wornBasket = createPlayer([]);
+  wornBasket.getEquipment().getItems()[Equipment.CAPE_SLOT] = new Item(Items.FORESTRY_BASKET, 1);
+  assert.equal(gather(wornBasket, Items.ANIMA_INFUSED_BARK, 3), 0, "a worn one neither");
+  const held = new Item(Items.FORESTRY_BASKET, 1);
+  const clicker = createPlayer([held, new Item(Items.ANIMA_INFUSED_BARK, 10)]);
+  option(clicker, held, "Fill", { subOpId: 1 });
+  assert.equal(clicker.messages.at(-1), MEMBERS_LINE, "its Forestry kit sub-options are refused");
+  assert.equal(Storage.total(clicker, family("forestry-kit")), 0);
+  option(clicker, held, "View", { subOpId: 1 });
+  assert.equal(clicker.messages.at(-1), MEMBERS_LINE);
+  assert.notEqual(clicker.interfaceId, 823);
+}));
+
+// Ours: what is already inside comes out, as only using a members item is members-only.
+test("on a free-to-play world members items already in the kit still come out", () => {
+  const kit = new Item(Items.FORESTRY_KIT, 1);
+  const player = createPlayer([kit]);
+  // Put in on a members world.
+  Storage.store(player, family("forestry-kit"), Items.OAK_LEAVES, 3);
+  Storage.store(player, family("forestry-kit"), Items.ANIMA_INFUSED_BARK, 5);
+  assert.equal(Storage.total(player, family("forestry-kit")), 8);
+  freeToPlay(() => {
+    option(player, kit, "View");
+    kitClick(player, 21, 5, 0);
+    assert.equal(player.getInventory().getAmount(Items.OAK_LEAVES), 3, "withdrawn");
+    kitClick(player, 16);
+    assert.equal(player.getInventory().getAmount(Items.ANIMA_INFUSED_BARK), 5, "emptied");
+    assert.equal(Storage.total(player, family("forestry-kit")), 0);
+  });
+});
+
+test("a banked forestry basket still holds the kit when the last kit is destroyed", () => {
+  const player = createPlayer([]);
+  player.getBank(0).getItems().push(new Item(Items.FORESTRY_BASKET, 1));
+  Storage.store(player, family("forestry-kit"), Items.LEAVES, 5);
+  PluginManager.emitCustomEvent("destroy-item:destroyed", { player, itemId: Items.FORESTRY_KIT, amount: 1 });
+  assert.equal(Storage.total(player, family("forestry-kit")), 5);
+  const wearer = createPlayer([]);
+  wearer.getEquipment().getItems()[Equipment.CAPE_SLOT] = new Item(Items.FORESTRY_BASKET, 1);
+  Storage.store(wearer, family("forestry-kit"), Items.LEAVES, 5);
+  PluginManager.emitCustomEvent("destroy-item:destroyed", { player: wearer, itemId: Items.FORESTRY_KIT, amount: 1 });
+  assert.equal(Storage.total(wearer, family("forestry-kit")), 5, "a worn basket too");
 });
 
 test("destroying the last container of a family loses its contents", () => {

@@ -580,7 +580,13 @@ module.exports = function registerJunglePotionQuest(api) {
     event.handled = true;
     const { player } = event;
     const inventory = player.getInventory();
-    if (inventory.getItems()[event.slot]?.getId() !== event.itemId) return;
+    const clicked = inventory.getItems()[event.slot];
+    if (clicked?.getId() !== event.itemId) return;
+    // A clean herb is a plain, tradeable item: a preset or untradeable grimy herb is not cleaned into one.
+    if (restricted(clicked)) {
+      player.sendMessage("Preset items cannot be used for this.");
+      return;
+    }
     const grimyName = api.core.ItemDefinition.forId(event.itemId).getName();
     if (herbloreLevel(player) < CLEAN_LEVEL) {
       player.sendMessage(`You need level ${CLEAN_LEVEL} Herblore to clean the ${grimyName}.`);
@@ -588,7 +594,7 @@ module.exports = function registerJunglePotionQuest(api) {
     }
     // As Cleaning.Herblore.js: content may clean every herb of the kind in one click.
     const slots = [event.slot, ...inventory.getItems()
-      .map((item, index) => (index !== event.slot && item?.getId() === event.itemId ? index : -1))
+      .map((item, index) => (index !== event.slot && item?.getId() === event.itemId && !restricted(item) ? index : -1))
       .filter((index) => index >= 0)];
     for (const at of slots.slice(0, cleanActionsPerCycle(player))) {
       inventory.setItem(at, new api.core.Item(herb.clean, 1));
@@ -598,6 +604,15 @@ module.exports = function registerJunglePotionQuest(api) {
     inventory.refreshItems();
     player.getPacketSender().sendSound(CLEAN_SOUNDS[Math.floor(Math.random() * CLEAN_SOUNDS.length)], 1, 0);
     player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, `You clean the ${grimyName}.`);
+  }
+
+  /** Preset, untradeable and unbankable copies keep their restrictions (as Herblore's Common.restricted). */
+  function restricted(item) {
+    const { Item } = api.core;
+    return item?.isPresetItem?.() === true
+      || item?.getMetaValue?.(Item.PRESET_META) === true
+      || item?.getMetaValue?.(Item.UNTRADEABLE_META) === true
+      || item?.getMetaValue?.(Item.UNBANKABLE_META) === true;
   }
 
   /** The Herblore level cleaning checks, raised by content as the Herblore plugin's is ("skills:level-boost"). */

@@ -13,6 +13,13 @@ function getMapDistanceSq(x: number, z: number, mapX: number, mapY: number): num
     return dx * dx + dz * dz;
 }
 
+function countMapsWithinAxis(position: number, range: number, minMap: number, maxMap: number): number {
+    // A square touching the view at its upper edge also intersects the footprint.
+    const first = Math.ceil((position - range) / Scene.MAP_SQUARE_SIZE) - 1;
+    const last = Math.floor((position + range) / Scene.MAP_SQUARE_SIZE);
+    return Math.max(0, Math.min(last, maxMap) - Math.max(first, minMap) + 1);
+}
+
 type LoadMapFunction = (mapX: number, mapY: number, streamGeneration?: number) => void;
 
 const MAP_LOAD_RETRY_BASE_DELAY_MS = 250;
@@ -31,7 +38,21 @@ export interface MapSquare {
     delete(): void;
 }
 
+interface MapStreamingPolicy {
+    concurrency: number;
+    waitForVisible: boolean;
+    preloadOffscreen: boolean;
+    retainOffscreen: boolean;
+}
+
 type MapListener<T> = { changed(map: T, replaced?: T): void }["changed"];
+
+function mapContainsTile(map: MapSquare, tileX: number, tileY: number): boolean {
+    const x = map.getRenderBaseTileX?.() ?? map.mapX * Scene.MAP_SQUARE_SIZE;
+    const y = map.getRenderBaseTileY?.() ?? map.mapY * Scene.MAP_SQUARE_SIZE;
+    const span = map.getLocalTileSpan?.() ?? Scene.MAP_SQUARE_SIZE;
+    return tileX >= x && tileX < x + span && tileY >= y && tileY < y + span;
+}
 
 export class MapManager<T extends MapSquare> {
     readonly preMapLoadListeners = new Set<MapListener<T>>();
@@ -78,8 +99,7 @@ export class MapManager<T extends MapSquare> {
     /** Map IDs that belong to world entity overlays — always included in visible set. */
     worldEntityMapIds: Set<number> = new Set();
 
-    // Legacy resident budget knobs kept for compatibility with existing settings UI.
-    // Top-level streaming retains maps inside the target scene window.
+    // Bounds warm scenery and the low-end square-footprint selection.
     maxResidentMaps: number = 128;
 
     // Current map square the player is in
@@ -90,6 +110,11 @@ export class MapManager<T extends MapSquare> {
     private rangeBuiltX = 0;
     private rangeBuiltZ = 0;
     private rangeBuiltTiles = -1;
+    private rangeBuiltMapBudget = -1;
+    /** A walk or run moves the view a fraction of a tile per frame; more than this is a teleport. */
+    static readonly VIEW_JUMP_TILES = 8;
+    /** The view jumped and its required near group is not built yet (see isSquareDrawnAt). */
+    private viewJumped = false;
     private viewX = 0;
     private viewZ = 0;
     private viewRangeTiles = -1;
@@ -122,6 +147,8 @@ export class MapManager<T extends MapSquare> {
     private activeSceneBaseY: number = -1;
     private activeExpandedMapLoading: number = 0;
     private gridTransitionPending: boolean = false;
+    private streamingPolicy?: MapStreamingPolicy;
+    private retainedSceneryMapIds = new Set<number>();
 
     visibleMapCount: number = 0;
     visibleMaps: T[] = [];
@@ -140,6 +167,10 @@ export class MapManager<T extends MapSquare> {
         readonly maxQueuedTasks: number,
         readonly loadMapFunction: LoadMapFunction,
     ) {}
+
+    setStreamingPolicy(policy: MapStreamingPolicy | undefined): void {
+        this.streamingPolicy = policy;
+    }
 
     setMaxResidentMaps(limit: number): void {
         // Hard safety cap to avoid accidental multi-GB GPU/CPU memory growth.
@@ -195,6 +226,7 @@ export class MapManager<T extends MapSquare> {
         this.loadingMapIds.clear();
         this.mapLoadFailureCounts.clear();
         this.mapLoadRetryAfter.clear();
+        this.retainedSceneryMapIds.clear();
         this.gridMapIdSet.clear();
         this.gridMinMapX = -1;
         this.gridMaxMapX = -1;
@@ -233,18 +265,12 @@ export class MapManager<T extends MapSquare> {
 
     /** Resolve world tiles against scene bounds; instances span multiple map squares. */
     getMapForWorldTile(tileX: number, tileY: number): T | undefined {
-        const contains = (map: T): boolean => {
-            const x = map.getRenderBaseTileX?.() ?? map.mapX * Scene.MAP_SQUARE_SIZE;
-            const y = map.getRenderBaseTileY?.() ?? map.mapY * Scene.MAP_SQUARE_SIZE;
-            const span = map.getLocalTileSpan?.() ?? Scene.MAP_SQUARE_SIZE;
-            return tileX >= x && tileX < x + span && tileY >= y && tileY < y + span;
-        };
         const id = getMapSquareId(Math.floor(tileX / Scene.MAP_SQUARE_SIZE), Math.floor(tileY / Scene.MAP_SQUARE_SIZE));
         const direct = this.mapSquares.get(id);
-        if (direct && !this.worldEntityMapIds.has(id) && contains(direct)) return direct;
+        if (direct && !this.worldEntityMapIds.has(id) && mapContainsTile(direct, tileX, tileY)) return direct;
         for (const [mapId, map] of this.mapSquares) {
             // Ship overlays have their own coordinate space and are selected by world view.
-            if (!this.worldEntityMapIds.has(mapId) && contains(map)) return map;
+            if (!this.worldEntityMapIds.has(mapId) && mapContainsTile(map, tileX, tileY)) return map;
         }
         return undefined;
     }
@@ -265,6 +291,10 @@ export class MapManager<T extends MapSquare> {
 
     isMapInTargetGrid(mapX: number, mapY: number): boolean {
         return this.gridMapIdSet.has(getMapSquareId(mapX, mapY));
+    }
+
+    isRetainedSceneryMap(mapId: number): boolean {
+        return this.retainedSceneryMapIds.has(mapId) && !this.gridMapIdSet.has(mapId);
     }
 
     private resolveGridTileBounds(
@@ -359,6 +389,7 @@ export class MapManager<T extends MapSquare> {
 
     removeMap(mapX: number, mapY: number): void {
         const mapId = getMapSquareId(mapX, mapY);
+        this.retainedSceneryMapIds.delete(mapId);
         const map = this.mapSquares.get(mapId);
         if (map) {
             for (const listener of this.mapRemovedListeners) listener(map);
@@ -401,20 +432,27 @@ export class MapManager<T extends MapSquare> {
         mapY: number,
         forceReload: boolean = false,
         streamGeneration: number = this.gridRevision,
-    ): void {
+    ): boolean {
         const mapId = getMapSquareId(mapX, mapY);
         if (
             (!forceReload && this.mapSquares.has(mapId)) ||
             this.invalidMapIds.has(mapId) ||
-            this.loadingMapIds.has(mapId)
+            this.loadingMapIds.has(mapId) ||
+            this.loadingMapIds.size >= (this.streamingPolicy?.concurrency ?? Infinity)
         ) {
-            return;
+            return false;
         }
         const retryAfter = this.mapLoadRetryAfter.get(mapId);
-        if (retryAfter !== undefined && Date.now() < retryAfter) return;
+        if (retryAfter !== undefined && Date.now() < retryAfter) return false;
         this.mapLoadRetryAfter.delete(mapId);
         this.loadingMapIds.add(mapId);
-        this.loadMapFunction(mapX, mapY, streamGeneration | 0);
+        try {
+            this.loadMapFunction(mapX, mapY, streamGeneration | 0);
+        } catch (error) {
+            this.loadingMapIds.delete(mapId);
+            throw error;
+        }
+        return true;
     }
 
     private pruneOutsideGrid(gridSet: Set<number>): void {
@@ -425,7 +463,9 @@ export class MapManager<T extends MapSquare> {
         for (const mapId of this.mapSquares.keys()) {
             // A world entity's map (a boat deck) is never in the grid: it lives as long as the
             // entity, or every move of the grid while sailing would drop the deck and rebuild it.
-            if (!gridSet.has(mapId) && !this.worldEntityMapIds.has(mapId)) {
+            const outsideView = this.streamingPolicy?.retainOffscreen === false && !this.isMapInView(mapId);
+            if ((!gridSet.has(mapId) || outsideView) && !this.worldEntityMapIds.has(mapId) &&
+                !this.retainedSceneryMapIds.has(mapId)) {
                 staleMapIds.push(mapId);
             }
         }
@@ -514,7 +554,8 @@ export class MapManager<T extends MapSquare> {
     isSquareReadyAt(tileX: number, tileZ: number, frameCount: number): boolean {
         if (ClientState.inInstance) return this.isSceneReady(frameCount);
         // Walking can bring an unfinished optional neighbor into the required near group.
-        // The loading UI and both frame holds must wait for that group, not only our own map.
+        // The loading UI must wait for that group, not only our own map. The frame holds ask
+        // isSquareDrawnAt.
         if (!this.isTargetGridReady(frameCount)) return false;
         const mapId = getMapSquareId(
             Math.floor(tileX / Scene.MAP_SQUARE_SIZE),
@@ -525,28 +566,84 @@ export class MapManager<T extends MapSquare> {
         return this.activeGridMapIdSet.has(mapId) && !map?.farOnly && map?.canRender(frameCount) === true;
     }
 
+    /**
+     * Whether the square holding the tile is on screen now: built, and in the grid being drawn.
+     * The frame holds ask this, not {@link isSquareReadyAt}. Walking brings an unbuilt neighbour
+     * into the required near group while the player's own square is still drawn; holding the
+     * last frame for that froze the world on every square edge where neighbours are not built
+     * ahead (a phone's 12 tile view: about half a second each time). A teleport is still held:
+     * its square is not in the drawn grid until its near group is built, and one that lands
+     * inside the drawn grid is held by the view's jump until that group is.
+     */
+    isSquareDrawnAt(tileX: number, tileZ: number, frameCount: number): boolean {
+        if (ClientState.inInstance) return this.isSceneReady(frameCount);
+        if (this.viewJumped || this.jumpedSinceUpdate(tileX, tileZ)) return false;
+        const mapId = getMapSquareId(
+            Math.floor(tileX / Scene.MAP_SQUARE_SIZE),
+            Math.floor(tileZ / Scene.MAP_SQUARE_SIZE),
+        );
+        if (this.invalidMapIds.has(mapId)) return true;
+        const map = this.mapSquares.get(mapId);
+        return this.activeGridMapIdSet.has(mapId) && !map?.farOnly && map?.canRender(frameCount) === true;
+    }
+
+    /**
+     * WebGL asks about the player's tile before this frame's update(), so on the frame of a
+     * teleport the view is still last frame's: the jump is measured here as well. A tile outside
+     * the streamed scene is left out, since update() keeps such a view at the scene's centre.
+     */
+    private jumpedSinceUpdate(tileX: number, tileZ: number): boolean {
+        if (this.gridRevision <= 0) return false;
+        if (this.usingSceneBaseStreaming && (tileX < this.currentSceneBaseX || tileZ < this.currentSceneBaseY ||
+            tileX >= this.currentSceneBaseX + MapManager.SCENE_STREAM_SIZE_TILES ||
+            tileZ >= this.currentSceneBaseY + MapManager.SCENE_STREAM_SIZE_TILES)) return false;
+        return Math.max(Math.abs(tileX - this.viewX), Math.abs(tileZ - this.viewZ)) > MapManager.VIEW_JUMP_TILES;
+    }
+
     private isTargetGridReady(frameCount: number): boolean {
         for (let i = 0; i < this.gridMapCount; i++) {
             const mapId = this.gridMapIds[i];
             if (!this.gatesScene(mapId)) continue;
-            const map = this.mapSquares.get(mapId);
-            if (this.invalidMapIds.has(mapId) || (!map?.farOnly && map?.canRender(frameCount))) {
-                continue;
-            }
-            return false;
+            if (!this.isTargetMapReady(mapId, frameCount)) return false;
         }
         return true;
+    }
+
+    private isTargetMapReady(mapId: number, frameCount: number): boolean {
+        if (this.invalidMapIds.has(mapId)) return true;
+        const map = this.mapSquares.get(mapId);
+        return !!map?.canRender(frameCount) && (!map.farOnly || !this.requiresFullDetail(mapId));
+    }
+
+    isWaitingForFullScene(frameCount: number): boolean {
+        return this.streamingPolicy?.waitForVisible === true && !ClientState.inInstance &&
+            !this.isTargetGridReady(frameCount);
     }
 
     hasPendingMapLoads(frameCount: number): boolean {
         for (let i = 0; i < this.gridMapCount; i++) {
             const mapId = this.gridMapIds[i];
+            if (this.streamingPolicy?.preloadOffscreen === false && !this.isMapInView(mapId)) continue;
             if (!this.invalidMapIds.has(mapId) && !this.mapSquares.get(mapId)?.canRender(frameCount)) return true;
         }
         return false;
     }
 
+    /** Quality recovery depends on the visible footprint, independently of warm scenery preloads. */
+    hasPendingVisibleMapLoads(frameCount: number): boolean {
+        if (ClientState.inInstance) return !this.isSceneReady(frameCount);
+        for (let i = 0; i < this.gridMapCount; i++) {
+            const mapId = this.gridMapIds[i];
+            if (this.isMapInView(mapId) && !this.isTargetMapReady(mapId, frameCount)) return true;
+        }
+        return false;
+    }
+
     private gatesScene(mapId: number): boolean {
+        return this.streamingPolicy?.waitForVisible ? this.isMapInView(mapId) : this.requiresFullDetail(mapId);
+    }
+
+    private requiresFullDetail(mapId: number): boolean {
         if (!this.usingSceneBaseStreaming || this.viewRangeTiles < 0) return this.isMapInView(mapId);
         return this.isMapWithin(mapId, Math.min(this.viewRangeTiles, MapManager.SCENE_READY_RANGE_TILES));
     }
@@ -594,6 +691,24 @@ export class MapManager<T extends MapSquare> {
         return this.activeGridMapIds;
     }
 
+    private retainReadyScenery(outgoing: readonly number[], frameCount: number): void {
+        // Reserve room for the new target even if its workers have yet to finish.
+        const capacity = Math.max(0, this.maxResidentMaps - this.gridMapCount - this.worldEntityMapIds.size);
+        const distance = (id: number) => getMapDistanceSq(this.viewX, this.viewZ, id >> 8, id & 255);
+        const candidates = [...new Set([...this.retainedSceneryMapIds, ...outgoing])]
+            .filter(id => !this.gridMapIdSet.has(id) && !this.worldEntityMapIds.has(id) &&
+                this.mapSquares.get(id)?.canRender(frameCount));
+        candidates.sort((a, b) => distance(a) - distance(b));
+        this.retainedSceneryMapIds = new Set(candidates.slice(0, capacity));
+    }
+
+    private releaseRetainedScenery(): void {
+        for (const id of this.retainedSceneryMapIds) {
+            if (!this.gridMapIdSet.has(id) && !this.worldEntityMapIds.has(id)) this.removeMap(id >> 8, id & 255);
+        }
+        this.retainedSceneryMapIds.clear();
+    }
+
     update(
         posX: number,
         posZ: number,
@@ -604,9 +719,11 @@ export class MapManager<T extends MapSquare> {
         sceneBaseY?: number,
         expandedMapLoading?: number,
         streamRangeTiles?: number,
+        retainReducedSceneryUntil?: number,
     ): void {
         // In instance mode, skip grid rebuild entirely — only render the instance scene
         if (ClientState.inInstance) {
+            if (this.retainedSceneryMapIds.size > 0) this.releaseRetainedScenery();
             this.visibleMapCount = 0;
             for (const mapSquare of this.mapSquares.values()) {
                 if (mapSquare.canRender(frameCount)) {
@@ -632,6 +749,12 @@ export class MapManager<T extends MapSquare> {
             posX = baseX + MapManager.SCENE_STREAM_HALF_TILES;
             posZ = baseY + MapManager.SCENE_STREAM_HALF_TILES;
         }
+        const previousViewRange = this.viewRangeTiles;
+        // A teleport can land in a square the drawn grid already holds, next to ones that are
+        // not built: unlike a walk, the view arrives there in one frame.
+        if (this.gridRevision > 0 && Math.max(Math.abs(posX - this.viewX), Math.abs(posZ - this.viewZ)) > MapManager.VIEW_JUMP_TILES) {
+            this.viewJumped = true;
+        }
         this.viewX = posX;
         this.viewZ = posZ;
         this.viewRangeTiles = streamRangeTiles === undefined ? -1 : Math.max(0, streamRangeTiles);
@@ -640,6 +763,11 @@ export class MapManager<T extends MapSquare> {
         const expandedLoadingLevel = this.resolveExpandedMapLoading(expandedMapLoading, streamRangeTiles);
 
         const useSceneBaseStreaming = baseFiniteAndPositive;
+        const sameFocus = useSceneBaseStreaming === this.usingSceneBaseStreaming && (useSceneBaseStreaming
+            ? baseX === this.currentSceneBaseX && baseY === this.currentSceneBaseY
+            : playerMapX === this.currentMapX && playerMapY === this.currentMapY);
+        const retainScenery = sameFocus && this.streamingPolicy?.retainOffscreen !== false && !MapManager.lowEnd &&
+            retainReducedSceneryUntil !== undefined && performance.now() < retainReducedSceneryUntil;
         const sortX = camera.getPosX();
         const sortZ = camera.getPosZ();
 
@@ -650,9 +778,11 @@ export class MapManager<T extends MapSquare> {
             MapManager.lowEnd && streamRangeTiles !== undefined
                 ? (streamRangeTiles | 0) + MapManager.LOW_END_RANGE_MARGIN_TILES
                 : -1;
+        const residentMapBudget = Math.max(0, this.maxResidentMaps - this.worldEntityMapIds.size);
         const rangeStale =
             cullRange >= 0 &&
             (cullRange !== this.rangeBuiltTiles ||
+                residentMapBudget !== this.rangeBuiltMapBudget ||
                 Math.max(Math.abs(posX - this.rangeBuiltX), Math.abs(posZ - this.rangeBuiltZ)) >
                     MapManager.LOW_END_REBUILD_MOVE_TILES);
         const mapSquareChanged = rangeStale || (useSceneBaseStreaming
@@ -666,6 +796,8 @@ export class MapManager<T extends MapSquare> {
               radiusChanged);
 
         if (mapSquareChanged) {
+            const outgoing = retainScenery && this.viewRangeTiles >= 0 && this.viewRangeTiles < previousViewRange
+                ? this.gridMapIds.slice(0, this.gridMapCount) : [];
             this.gridRevision = (this.gridRevision + 1) | 0;
             let minMapX = 0;
             let maxMapX = -1;
@@ -732,8 +864,15 @@ export class MapManager<T extends MapSquare> {
             this.rangeBuiltX = posX;
             this.rangeBuiltZ = posZ;
             this.rangeBuiltTiles = cullRange;
+            this.rangeBuiltMapBudget = residentMapBudget;
             const cullSq = cullRange * cullRange;
             const ownMapId = getMapSquareId(playerMapX, playerMapY);
+            // Both draw backends use a square radius in tile space. Its chunk padding
+            // covers the eight tiles of player travel between low-end grid rebuilds.
+            const footprint = this.viewRangeTiles + CHUNK_SIZE;
+            const useSquareFootprint = cullRange >= 0 &&
+                countMapsWithinAxis(posX, footprint, Math.max(0, minMapX), Math.min(MapManager.MAX_MAP_X - 1, maxMapX)) *
+                countMapsWithinAxis(posZ, footprint, Math.max(0, minMapY), Math.min(MapManager.MAX_MAP_Y - 1, maxMapY)) <= residentMapBudget;
 
             // Build the streaming grid.
             this.gridMapCount = 0;
@@ -759,7 +898,7 @@ export class MapManager<T extends MapSquare> {
                     if (
                         cullRange >= 0 &&
                         mapId !== ownMapId &&
-                        getMapDistanceSq(posX, posZ, mx, my) > cullSq
+                        (useSquareFootprint ? !this.isMapInView(mapId) : getMapDistanceSq(posX, posZ, mx, my) > cullSq)
                     ) {
                         continue;
                     }
@@ -803,7 +942,9 @@ export class MapManager<T extends MapSquare> {
 
             // Publish the near foreground together, including initial loads and teleports.
             this.gridTransitionPending = true;
+            if (retainScenery) this.retainReadyScenery(outgoing, frameCount);
         }
+        if (!retainScenery && this.retainedSceneryMapIds.size > 0) this.releaseRetainedScenery();
 
         // Required near squares build before optional foreground and off-screen scenery.
         let viewMapCount = 0;
@@ -812,22 +953,26 @@ export class MapManager<T extends MapSquare> {
             if (!this.isMapInView(mapId)) continue;
             viewMapCount++;
             if (!this.activeGridMapIdSet.has(mapId)) this.gridTransitionPending = true;
-            if (this.gatesScene(mapId)) this.loadMap(mapId >> 8, mapId & 0xff, !!this.mapSquares.get(mapId)?.farOnly, this.gridRevision);
+            if (this.requiresFullDetail(mapId)) this.loadMap(mapId >> 8, mapId & 0xff, !!this.mapSquares.get(mapId)?.farOnly, this.gridRevision);
         }
         for (let i = 0; i < this.gridMapCount; i++) {
             const mapId = this.gridMapIds[i];
-            if (this.isMapInView(mapId) && !this.gatesScene(mapId)) {
+            if (this.isMapInView(mapId) && !this.requiresFullDetail(mapId)) {
                 this.loadMap(mapId >> 8, mapId & 0xff, false, this.gridRevision);
             }
         }
         if (viewMapCount !== this.activeGridMapCount) this.gridTransitionPending = true;
 
         const foregroundReady = this.isTargetGridReady(frameCount);
+        if (foregroundReady) this.viewJumped = false;
         if (this.gridTransitionPending && foregroundReady) {
             this.commitTargetGridAsActive();
+        } else if (foregroundReady && this.streamingPolicy?.retainOffscreen === false) {
+            // A preload already running when the memory mode switched may finish after publication.
+            this.pruneOutsideGrid(this.gridMapIdSet);
         }
 
-        if (foregroundReady) {
+        if (foregroundReady && this.streamingPolicy?.preloadOffscreen !== false) {
             let backgroundLoading = false;
             for (const mapId of this.loadingMapIds) {
                 if (this.gridMapIdSet.has(mapId) && !this.isMapInView(mapId)) {
@@ -883,6 +1028,7 @@ export class MapManager<T extends MapSquare> {
     }
 
     cleanUp(): void {
+        this.viewJumped = false;
         this.gridRevision = 0;
         this.currentMapX = -1;
         this.currentMapY = -1;

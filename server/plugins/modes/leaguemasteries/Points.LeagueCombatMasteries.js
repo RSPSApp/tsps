@@ -4,8 +4,7 @@
  * NPC's name, combat level or Slayer requirement, alone or counted); the combat level challenge
  * is checked on every level-up and at login. As captured (227/00075), a point flips its
  * league_combat_mastery_point_unlock varbit, raises points_earned and points_to_spend and shows
- * the green game message. No Echo boss is in this cache, so `::mastery point` is the only way to
- * those three (the data says so).
+ * the green game message. Echo challenges use committed encounter progress, including saved progress at login.
  */
 const Common = require("./Common.LeagueCombatMasteries");
 
@@ -63,7 +62,7 @@ function npcDeath({ killer, damagers, npc }) {
   const earnedNow = [];
   for (const entry of challenges()) {
     const { rule } = entry;
-    if (!rule.kill || done[entry.key] || !killMatches(rule.kill, name, definition)) continue;
+    if (rule.track === "echo-bosses" || !rule.kill || done[entry.key] || !killMatches(rule.kill, name, definition)) continue;
     if (rule.kill.solo && (damagers ?? [killer]).some((damager) => damager !== killer)) continue;
     const track = rule.track ?? entry.key;
     if (rule.count) {
@@ -82,6 +81,14 @@ function npcDeath({ killer, damagers, npc }) {
   for (const key of earnedNow) award(killer, key);
 }
 
+/** Only committed encounter progress counts, including a saved-state login catch-up. */
+function echoStatistics({ player, distinct }) {
+  if (!Common.isEchoes(player) || !Number.isSafeInteger(distinct) || distinct < 0) return;
+  for (const entry of challenges()) {
+    if (entry.rule.track === "echo-bosses" && distinct >= entry.rule.unique) award(player, entry.key);
+  }
+}
+
 function checkCombatLevel(player) {
   if (!Common.isEchoes(player)) return;
   const level = player.getSkillManager().getCombatLevel();
@@ -98,12 +105,16 @@ function login({ player }) {
   if (!Common.isEchoes(player)) return;
   sendPoints(player);
   checkCombatLevel(player);
+  const progress = { player };
+  Common.api.emitCustomEvent("echo-boss:progress", progress);
+  echoStatistics(progress);
 }
 
 module.exports = function attach(api) {
   api.persistAttribute(Common.POINTS_ATTRIBUTE, {});
   api.persistAttribute(Common.PROGRESS_ATTRIBUTE, {});
   api.onNpcDeath(npcDeath);
+  api.onCustomEvent("league:echo-statistics", echoStatistics);
   api.onPlayerLevelUp(levelUp);
   api.onCustomEvent("league:login", login);
 };

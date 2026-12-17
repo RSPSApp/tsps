@@ -12,7 +12,7 @@
  * refused, and struck through on the menus, with that content's message.
  */
 const Common = require("./Common.LeagueRelics");
-const { startHomeTeleport, castOf } = require("../../combat/HomeTeleportSequence");
+const { startItemTeleport, castOf } = require("../../combat/HomeTeleportSequence");
 
 /** Four destinations a page and "More...", as the jewellery's own menus. */
 const PAGE_SIZE = 5;
@@ -152,23 +152,30 @@ function go(player, key, destination, { wildernessLevel = ANY_WILDERNESS_LEVEL, 
   TeleportHandler.confirm(player, location, () => {
     onStart?.();
     if (definition?.sound != null) player.getPacketSender().sendSoundEffect(definition.sound, 1, 0);
-    if (definition) startHomeTeleport(Common.core, player, location, arrived, castOf(definition));
+    if (definition) startItemTeleport(Common.core, player, location, arrived, castOf(definition));
     else TeleportHandler.teleport(player, location, TeleportType.NORMAL, false, arrived);
   }, limit, { item });
   return true;
 }
 
 /**
- * An item's own cast from its data ({ tick, landTick, animation, graphic, sound, synths }, seq and
- * spotanim by gameval name): the animation and graphic on `tick`, with its `synths` ([{ id, delay }],
- * the caster's own sounds, as live sends them with the cast), locked from it, the move on
+ * An item's own cast from its data ({ tick, landTick, animation, graphic?, mapGraphic?, sound, synths }, seq
+ * and spotanims by gameval name): the animation and graphic on `tick` (`mapGraphic` on the caster's tile
+ * rather than on the caster, a map_anim), with its `synths` ([{ id, delay }],
+ * the caster's own sounds, as live sends them with the cast), the move on
  * `landTick`; its `sound` (a synth) as it starts.
  */
 function itemCast(spec) {
   const { CacheDefinitions } = Common.core;
   const synths = Array.isArray(spec.synths) ? spec.synths.map(({ id, delay = 0 }) => ({ id, delay })) : undefined;
   return {
-    steps: [{ tick: spec.tick, animation: CacheDefinitions.getSeqId(spec.animation), graphic: CacheDefinitions.getSpotanimId(spec.graphic), synths }],
+    steps: [{
+      tick: spec.tick,
+      animation: CacheDefinitions.getSeqId(spec.animation),
+      graphic: spec.graphic === undefined ? undefined : CacheDefinitions.getSpotanimId(spec.graphic),
+      mapGraphic: spec.mapGraphic === undefined ? undefined : CacheDefinitions.getSpotanimId(spec.mapGraphic),
+      synths,
+    }],
     lockTick: spec.tick, landTick: spec.landTick, sound: Number.isInteger(spec.sound) ? spec.sound : null,
     // Combat doesn't end a teleport item's cast (rsprox.net 1137 ticks 6238-6254); walking still does.
     combatInterrupts: false,
@@ -359,8 +366,10 @@ function subOption(event) {
  * "teleporting to a shortcut does not require you to have the Agility level to use it"). Any
  * Wilderness level, with the league's area-teleport cast, or the item's own `cast` (a cast
  * definition), and with `lastVarp` the varp sent the destination's packed tile as the cast starts.
+ * `refuse(player, destination)`, when given, is the item's own further check: a message strikes the
+ * destination and refuses it (Bank Heist's guilds), null lets it through.
  */
-function areaTeleports({ key, title, areaTitle = (name) => name, areas, cast = true, lastVarp = null }) {
+function areaTeleports({ key, title, areaTitle = (name) => name, areas, cast = true, lastVarp = null, refuse = null }) {
   const byName = new Map(areas.flatMap((area) => area.destinations.map((destination) => [destination.name, { area, destination }])));
   const regionName = (area) => area.region ?? area.name;
 
@@ -375,6 +384,7 @@ function areaTeleports({ key, title, areaTitle = (name) => name, areas, cast = t
       Common.api.emitCustomEvent("quest:is-complete", query);
       if (query.complete === false) return Common.message("questNeeded", { quest: destination.quest });
     }
+    if (destination && refuse) return refuse(player, destination) ?? null;
     return null;
   }
 

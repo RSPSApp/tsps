@@ -113,6 +113,80 @@ test("login and a bot's registration activate nearby NPCs", () => {
   assert.equal(live(MAN).length, 1);
 });
 
+// A wanderer rolls 1/8 per tick for a new destination (docs/npc-spawns.md, "Wander rate").
+test("a wanderer picks a new destination on a roll under 1/8, and not above it", (t) => {
+  spawnFile([{ id: MAN, x: 3222, y: 3218 }]);
+  const [man] = live(MAN);
+  assert.ok(man, "the Man spawned");
+  assert.equal(man.getMovementCoordinator().getRadius(), 5, "with the default wander radius");
+  t.mock.method(World, "isLocationActive", () => true);
+  const steps = t.mock.method(man.getMovementQueue(), "addCheckpoint", () => {});
+  const rolls = (roll, ticks) => {
+    steps.mock.resetCalls();
+    // The same value serves the roll and both destination offsets (0.99: 5 tiles north-east of the spawn).
+    const random = t.mock.method(Math, "random", () => roll);
+    for (let tick = 0; tick < ticks; tick++) man.getMovementCoordinator().process();
+    random.mock.restore();
+    return steps.mock.callCount();
+  };
+  assert.equal(rolls(0.13, 100), 0, "0.13 is no wander");
+  assert.equal(rolls(0.99, 100), 0, "nor is a high roll");
+  assert.equal(rolls(0.12, 10), 10, "0.12 is one, every tick it comes up");
+});
+
+// A wander is walked at its destination, each step aimed at it afresh (docs/npc-spawns.md, "Wander route").
+// Edgeville: from 3097,3512 a walk to 3092,3509 meets a wall on its second diagonal and goes round by the west.
+const WANDER_FROM = { id: MAN, x: 3097, y: 3512 };
+const WANDER_ROUTE = ["3096,3512", "3095,3512", "3094,3511", "3093,3511", "3092,3511", "3092,3510", "3092,3509"];
+
+/** Rolls one wander to 5 west, 3 south of the spawn; every later roll fails. */
+function wanderWestSouth(t, man) {
+  t.mock.method(World, "isLocationActive", () => true);
+  const rolls = [0.1, 0, 0.2];
+  t.mock.method(Math, "random", () => rolls.shift() ?? 0.99);
+  man.getMovementCoordinator().process();
+  assert.equal(rolls.length, 0, "the roll and both offsets were drawn");
+}
+
+function walked(man, ticks) {
+  const tiles = [];
+  for (let i = 0; i < ticks; i++) {
+    man.process();
+    tiles.push(`${man.getLocation().getX()},${man.getLocation().getY()}`);
+  }
+  return tiles;
+}
+
+test("a wanderer slides along a wall to its destination", (t) => {
+  spawnFile([WANDER_FROM]);
+  const [man] = live(MAN);
+  wanderWestSouth(t, man);
+  assert.deepEqual(walked(man, 7), WANDER_ROUTE);
+  assert.deepEqual(walked(man, 2), ["3092,3509", "3092,3509"], "and stops there");
+  assert.equal(man.getMovementQueue().hasPendingWork(), false);
+});
+
+test("a blocked wanderer keeps its destination while someone can see it, and drops it once nobody can", (t) => {
+  spawnFile([WANDER_FROM]);
+  const [man] = live(MAN);
+  const blocker = NPC.create(MAN, new Location(3092, 3510, 0));
+  World.getNpcs().add(blocker);
+  wanderWestSouth(t, man);
+  assert.deepEqual(walked(man, 8).slice(4), ["3092,3511", "3092,3511", "3092,3511", "3092,3511"], "it stands before the NPC in its way");
+  assert.equal(man.getMovementQueue().hasPendingWork(), true, "with its destination kept");
+  blocker.moveTo(new Location(3100, 3509, 0));
+  assert.deepEqual(walked(man, 2), ["3092,3510", "3092,3509"], "and walks on once the way is clear");
+
+  // Blocked again on the way back north, in a region nobody is in.
+  blocker.moveTo(new Location(3092, 3510, 0));
+  man.getMovementQueue().addCheckpoint(new Location(3092, 3512, 0));
+  assert.deepEqual(walked(man, 2), ["3092,3509", "3092,3509"]);
+  assert.equal(man.getMovementQueue().hasPendingWork(), true);
+  World.isLocationActive.mock.mockImplementation(() => false);
+  walked(man, 1);
+  assert.equal(man.getMovementQueue().hasPendingWork(), false, "unseen, it gives the walk up");
+});
+
 test("Death Plateau's wounded soldier stays seated at the road fork", (t) => {
   const woundedSoldier = NpcIdentifiers.SOLDIER_8;
   const row = require("../data/definitions/npc-spawns.json").find(spawn => spawn.id === woundedSoldier);
@@ -128,10 +202,63 @@ test("Death Plateau's wounded soldier stays seated at the road fork", (t) => {
   assert.ok(soldier, "the real loader activates the canonical spawn");
   t.mock.method(World, "isLocationActive", () => true);
   t.mock.method(Math, "random", () => 0.1);
-  const steps = t.mock.method(soldier.getMovementQueue(), "addSteps");
+  const steps = t.mock.method(soldier.getMovementQueue(), "addCheckpoint");
   for (let tick = 0; tick < 100; tick++) soldier.getMovementCoordinator().process();
   assert.equal(steps.mock.callCount(), 0, "a visible wounded soldier never attempts to wander");
   assert.equal(soldier.getMovementCoordinator().getRadius(), 0);
+});
+
+// Issue #7140: active cache movement sequences for injured Jossik are all
+// wounded_sitting; the original quest transcript says his leg may be broken.
+// Disable this authored spawn's idle wander without immobilising scripted walks.
+test("injured Jossik stays seated at his production spawn but can still be moved by a script", (t) => {
+  const id = NpcIdentifiers.JOSSIK_2;
+  const row = require(process.env.JOSSIK_SPAWN_CONTROL || "../data/definitions/npc-spawns.json")
+    .find(spawn => spawn.id === id);
+  assert.ok(row, "the actual injured Jossik spawn exists");
+  const cached = CacheDefinitions.getNpc(id);
+  assert.equal(CacheDefinitions.getSeqName(cached.idleSeqId), "wounded_sitting");
+  for (const key of ["walkSeqId", "walkBackSeqId", "walkLeftSeqId", "walkRightSeqId"])
+    assert.equal(cached[key], cached.idleSeqId, key);
+  // #7645: capture HorrorFromTheDeep ticks 732, 919 and 1500 add him with spawnangle north, facing the
+  // cave's water; the cache's spawn direction (6, south) turned him to the wall.
+  spawnFile([row]);
+  const [npc] = live(id);
+  assert.ok(npc, "production loader activates the real injured row");
+  assert.equal(npc.getFace().getDirection(), Direction.NORTH, "Jossik faces the cave's water");
+  t.mock.method(World, "isLocationActive", () => true);
+  t.mock.method(Math, "random", () => 0.1);
+  const home = npc.getLocation().clone();
+  for (let tick = 0; tick < 100; tick++) {
+    npc.getMovementCoordinator().process();
+    assert.equal(npc.getMovementQueue().hasPendingWork(), false, "no idle wander is queued");
+    npc.getMovementQueue().process();
+    assert.ok(npc.getLocation().equals(home), "no sliding in the seated animation");
+  }
+  assert.equal(npc.getMovementQueue().getMobility().canMove(), true, "not frozen by a global mobility flag");
+  RegionManager.loadMapFiles(row.x, row.y);
+  let moved = false;
+  for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+    npc.getMovementQueue().reset();
+    npc.getMovementQueue().addCheckpoint(home.clone().add(dx, dy));
+    npc.getMovementQueue().process();
+    if (!npc.getLocation().equals(home)) { moved = true; break; }
+  }
+  assert.equal(moved, true, "a scripted movement queue still takes a real map step");
+});
+
+test("upstairs Jossik retains his normal production wander", (t) => {
+  const id = NpcIdentifiers.JOSSIK;
+  const row = require("../data/definitions/npc-spawns.json").find(spawn => spawn.id === id);
+  assert.ok(row);
+  spawnFile([row]);
+  const [npc] = live(id);
+  assert.ok(npc);
+  assert.equal(CacheDefinitions.getSeqName(CacheDefinitions.getNpc(id).walkSeqId), "human_walk_f");
+  t.mock.method(World, "isLocationActive", () => true);
+  t.mock.method(Math, "random", () => 0.1);
+  npc.getMovementCoordinator().process();
+  assert.equal(npc.getMovementQueue().hasPendingWork(), true, "normal Jossik still queues idle wander");
 });
 
 // Corsair Cove's seated crew: the cache gives each of these NPCs a seated or lying pose as its walk
@@ -153,7 +280,7 @@ for (const [label, id, walkSeq] of [
   assert.ok(npc, "the real loader activates the spawn");
   t.mock.method(World, "isLocationActive", () => true);
   t.mock.method(Math, "random", () => 0.1);
-  const steps = t.mock.method(npc.getMovementQueue(), "addSteps");
+  const steps = t.mock.method(npc.getMovementQueue(), "addCheckpoint");
   for (let tick = 0; tick < 100; tick++) npc.getMovementCoordinator().process();
   assert.equal(steps.mock.callCount(), 0, "a seated NPC never attempts to wander");
   assert.equal(npc.getMovementCoordinator().getRadius(), 0);
@@ -181,7 +308,7 @@ for (const id of [8573, 9193, 14227]) test(`NPC ${id} does not slide around in a
   assert.ok(npc, "the real loader activates the spawn");
   t.mock.method(World, "isLocationActive", () => true);
   t.mock.method(Math, "random", () => 0.1);
-  const steps = t.mock.method(npc.getMovementQueue(), "addSteps");
+  const steps = t.mock.method(npc.getMovementQueue(), "addCheckpoint");
   for (let tick = 0; tick < 100; tick++) npc.getMovementCoordinator().process();
   assert.equal(steps.mock.callCount(), 0, "a seated NPC never attempts to wander");
   assert.equal(npc.getMovementCoordinator().getRadius(), 0);
@@ -200,7 +327,7 @@ for (const [label, parentName] of [["Rimmington", "corsair_ferry_rimmington"], [
   assert.ok(ferry, "the real loader activates the canonical spawn");
   t.mock.method(World, "isLocationActive", () => true);
   t.mock.method(Math, "random", () => 0.1);
-  const steps = t.mock.method(ferry.getMovementQueue(), "addSteps");
+  const steps = t.mock.method(ferry.getMovementQueue(), "addCheckpoint");
   for (let tick = 0; tick < 100; tick++) ferry.getMovementCoordinator().process();
   assert.equal(steps.mock.callCount(), 0, "the ferry must not attempt random walking");
   assert.equal(ferry.getMovementCoordinator().getRadius(), 0);
@@ -225,7 +352,7 @@ for (const [name, parentName, childName, stage, pose] of [
   assert.ok(captain, "the real loader activates the canonical spawn");
   t.mock.method(World, "isLocationActive", () => true);
   t.mock.method(Math, "random", () => 0.1);
-  const steps = t.mock.method(captain.getMovementQueue(), "addSteps");
+  const steps = t.mock.method(captain.getMovementQueue(), "addCheckpoint");
   for (let tick = 0; tick < 100; tick++) captain.getMovementCoordinator().process();
   assert.equal(steps.mock.callCount(), 0, "the base captain must not attempt random walking");
   assert.equal(captain.getMovementCoordinator().getRadius(), 0);
@@ -572,4 +699,58 @@ test("a player who has not moved since logging in does not block NPCs until thei
     World.unregisterPlayerPosition(player, next);
     World.unregisterPlayerPosition(player, origin);
   }
+});
+
+
+// #7294: the actual captured non-combat buffalo, loaded on the real map, not a synthetic free tile.
+test("7294 Outer Fortis buffalo loads on its clear captured footprint and remains stationary", t => {
+  const row = require("../data/definitions/npc-spawns.json").find(spawn => spawn.id === 13005);
+  spawnFile([row]);
+  const [buffalo] = live(13005);
+  assert.ok(buffalo, "the real spawn loader activates the authored row");
+  assert.equal(buffalo.getSize(), 2, "the current cache footprint");
+  const at = buffalo.getLocation();
+  RegionManager.loadMapFiles(at.getX(), at.getY());
+  const footprint = () => Array.from({ length: buffalo.getSize() ** 2 }, (_, i) =>
+    buffalo.getLocation().transform(i % buffalo.getSize(), Math.floor(i / buffalo.getSize())));
+  assert.ok(footprint().every(tile => !RegionManager.blocked(tile, null)),
+    "every occupied tile is clear; the old home overlapped the actual solid crate at1662,3061");
+  assert.equal(RegionManager.blocked(new Location(1662, 3061, 0), null), true, "the real crate remains solid");
+  assert.deepEqual([at.getX(), at.getY(), at.getZ()], [1660, 3060, 0], "eight retail visibility windows agree");
+  t.mock.method(World, "isLocationActive", () => true);
+  t.mock.method(Math, "random", () => 0.1); // force the ordinary wander roll if radius is accidentally restored
+  for (let i = 0; i < 200; i++) {
+    buffalo.getMovementCoordinator().process();
+    buffalo.getMovementQueue().beginCycle();
+    buffalo.getMovementQueue().process();
+    assert.ok(buffalo.getLocation().equals(at), "the naturally loaded buffalo stays on the captured tile");
+    assert.ok(footprint().every(tile => !RegionManager.blocked(tile, null)));
+  }
+  assert.equal(buffalo.getMovementCoordinator().getRadius(), 0);
+});
+
+// #7457 item 1: this cache gives Ikniu the same idle sequence for walking, so wandering slides him.
+test("7457 Ikniu's authored idle-only spawn does not queue or walk random steps", t => {
+  const row = require("../data/definitions/npc-spawns.json").find(spawn => spawn.id === 14380);
+  const definition = CacheDefinitions.getNpc(row.id);
+  assert.equal(definition.idleSeqId, 12304);
+  assert.equal(CacheDefinitions.getSeqName(definition.idleSeqId), "vmq4_ikniu_idle");
+  assert.equal(definition.walkSeqId, definition.idleSeqId, "the current cache has no distinct walking pose");
+  spawnFile([row]);
+  const [ikniu] = live(row.id);
+  assert.ok(ikniu, "the actual authored row is activated by the real loader");
+  const home = ikniu.getLocation().clone();
+  RegionManager.loadMapFiles(home.getX(), home.getY());
+  assert.deepEqual([home.getX(), home.getY(), home.getZ()], [1675, 3175, 0], "the spawn tile is retained");
+  assert.equal(RegionManager.blocked(home, null), true, "the existing authored home/map collision is retained");
+  t.mock.method(World, "isLocationActive", () => true);
+  t.mock.method(Math, "random", () => 0.1); // a wander roll and nonzero offset if the default radius returns
+  for (let i = 0; i < 200; i++) {
+    ikniu.getMovementCoordinator().process();
+    assert.equal(ikniu.getMovementQueue().hasPendingWork(), false, "stationary Ikniu queues no wander steps");
+    ikniu.getMovementQueue().beginCycle();
+    ikniu.getMovementQueue().process();
+    assert.ok(ikniu.getLocation().equals(home), "idle-only Ikniu stays on his own natural tile");
+  }
+  assert.equal(ikniu.getMovementCoordinator().getRadius(), 0);
 });

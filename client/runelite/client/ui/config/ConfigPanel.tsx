@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import {
     type ConfigGroupDescriptor,
@@ -7,7 +7,7 @@ import {
 } from "@runelite/client/config/ConfigItem";
 import { parseConfigValue } from "@runelite/client/config/ConfigManager";
 import { FontType } from "@runelite/client/config/FontType";
-import { Keybind } from "@runelite/client/config/Keybind";
+import { Keybind, keybindLike } from "@runelite/client/config/Keybind";
 import type { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { runeliteImage } from "../runeliteImages";
 
@@ -65,6 +65,11 @@ function groupBySection(
     return groups;
 }
 
+/** RuneLite's tooltip: "<html>Name:<br>Description</html>". */
+export function configTooltip(name: string, description?: string): string | undefined {
+    return description ? `${name}:\n${description}` : undefined;
+}
+
 function ConfigField({
     descriptor,
     property,
@@ -83,18 +88,31 @@ function ConfigField({
     const value = parseConfigValue(item, raw ?? null);
     const update = (next: unknown) => configManager.setConfigValue(descriptor, property, next);
     const disabled = item.disabled?.() === true;
-    const label = (
-        <span className="rl-config-label">
-            <span>{item.name}</span>
-            {item.description ? (
-                <span className="rl-config-description">{item.description}</span>
-            ) : null}
+    const warning = typeof item.warning === "function" ? item.warning(configManager) : item.warning;
+    const notes = (
+        <>
+            {item.description ? <span className="rl-config-description">{item.description}</span> : null}
             {disabled && item.disabledReason ? (
                 <span className="rl-config-warning">{item.disabledReason}</span>
             ) : null}
-            {item.warning ? <span className="rl-config-warning">{item.warning}</span> : null}
-        </span>
+            {warning ? <span className="rl-config-warning">{warning}</span> : null}
+        </>
     );
+    // RuneLite's item: the name with the control to its right on one row; the description is the
+    // row's tooltip ("Name:<br>Description"). Text goes below its name. `label` makes the name
+    // click through to the control, which a button or a pair of inputs must not.
+    const row = (control: JSX.Element, options: { below?: boolean; label?: boolean } = {}): JSX.Element => {
+        const Row = options.label === false ? "div" : "label";
+        return (
+            <div className="rl-config-item" title={configTooltip(item.name, item.description)}>
+                <Row className={options.below ? "rl-config-row below" : "rl-config-row"}>
+                    <span className="rl-config-name">{item.name}</span>
+                    <span className="rl-config-control">{control}</span>
+                </Row>
+                {notes}
+            </div>
+        );
+    };
 
     if (item.enum) {
         const enumEntries = Object.entries(item.enum);
@@ -103,64 +121,58 @@ function ConfigField({
                 ([, enumValue]) =>
                     enumValue === value || String(enumValue) === String(value),
             )?.[0] ?? String(value);
-        return (
-            <label className="rl-sidebar-field">
-                {label}
-                <select
-                    value={selectedName}
-                    disabled={disabled}
-                    onChange={(event) => {
-                        const entry = enumEntries.find(([name]) => name === event.target.value);
-                        update(entry ? entry[1] : event.target.value);
-                    }}
-                >
-                    {enumEntries.map(([name]) => (
-                        <option key={name} value={name}>
-                            {item.enumLabels?.[name] ?? name}
-                        </option>
-                    ))}
-                </select>
-            </label>
+        return row(
+            <select
+                value={selectedName}
+                disabled={disabled}
+                onChange={(event) => {
+                    const entry = enumEntries.find(([name]) => name === event.target.value);
+                    update(entry ? entry[1] : event.target.value);
+                }}
+            >
+                {enumEntries.map(([name]) => (
+                    <option key={name} value={name}>
+                        {item.enumLabels?.[name] ?? name}
+                    </option>
+                ))}
+            </select>,
         );
     }
 
     if (item.keybind) {
-        return (
-            <label className="rl-sidebar-field">
-                {label}
-                <KeybindButton value={value instanceof Keybind ? value : Keybind.NOT_SET} onChange={update} />
-            </label>
+        return row(
+            <KeybindButton
+                value={value instanceof Keybind ? value : Keybind.NOT_SET}
+                onChange={(next) => update(keybindLike(item.default, next))}
+            />,
+            { label: false },
         );
     }
 
     if (item.fontType) {
         // RuneLite's createFont: a button that opens the font's own panel.
-        return (
-            <div className="rl-sidebar-row rl-sidebar-value-row">
-                <span className="rl-sidebar-field">{label}</span>
-                <button
-                    type="button"
-                    className="rl-config-font-button"
-                    onClick={() => onOpenFont(property)}
-                    aria-label={`${item.name} settings`}
-                    title="Edit font"
-                >
-                    <img src={runeliteImage("config_edit_icon.png")} alt="" width={18} height={18} />
-                </button>
-            </div>
+        return row(
+            <button
+                type="button"
+                className="rl-config-font-button"
+                onClick={() => onOpenFont(property)}
+                aria-label={`${item.name} settings`}
+                title="Edit font"
+            >
+                <img src={runeliteImage("config_edit_icon.png")} alt="" width={18} height={18} />
+            </button>,
+            { label: false },
         );
     }
 
     if (typeof item.default === "boolean") {
-        return (
-            <label className="rl-sidebar-check">
-                <input
-                    type="checkbox"
-                    checked={value === true}
-                    onChange={(event) => update(event.target.checked)}
-                />
-                {label}
-            </label>
+        return row(
+            <input
+                type="checkbox"
+                checked={value === true}
+                disabled={disabled}
+                onChange={(event) => update(event.target.checked)}
+            />,
         );
     }
 
@@ -170,38 +182,38 @@ function ConfigField({
         const alpha = item.alpha ? (argb >>> 24) || 255 : 255;
         const withAlpha = (rgb: number, a: number) =>
             item.alpha ? (((a & 0xff) << 24) | (rgb & 0xffffff)) >>> 0 : rgb & 0xffffff;
-        return (
-            <div className="rl-sidebar-row rl-sidebar-value-row">
-                <label className="rl-sidebar-field">{label}</label>
-                <input
-                    className="rl-sidebar-color-input"
-                    type="color"
-                    value={toColorInput(argb & 0xffffff)}
-                    onChange={(event) => {
-                        const color = parseInt(event.target.value.slice(1), 16) || 0;
-                        update(withAlpha(color, alpha));
-                    }}
-                />
+        return row(
+            <>
                 {item.alpha && (
                     <input
                         className="rl-sidebar-alpha-input"
                         type="range"
                         min={1}
                         max={255}
-                        aria-label={`${label} alpha`}
+                        aria-label={`${item.name} alpha`}
                         title={`Alpha ${alpha}`}
                         value={alpha}
                         onChange={(event) => update(withAlpha(argb, Number(event.target.value)))}
                     />
                 )}
-            </div>
+                <input
+                    className="rl-sidebar-color-input"
+                    type="color"
+                    aria-label={item.name}
+                    value={toColorInput(argb & 0xffffff)}
+                    onChange={(event) => {
+                        const color = parseInt(event.target.value.slice(1), 16) || 0;
+                        update(withAlpha(color, alpha));
+                    }}
+                />
+            </>,
+            { label: false },
         );
     }
 
     if (typeof item.default === "number") {
-        return (
-            <label className="rl-sidebar-field">
-                {label}
+        return row(
+            <span className="rl-config-number">
                 <input
                     type="number"
                     min={item.range?.min}
@@ -215,33 +227,29 @@ function ConfigField({
                     }}
                 />
                 {item.units ? <span className="rl-config-units">{item.units}</span> : null}
-            </label>
+            </span>,
         );
     }
 
     if (item.textArea) {
-        return (
-            <label className="rl-sidebar-field">
-                {label}
-                <textarea
-                    className="rl-sidebar-textarea"
-                    rows={3}
-                    value={String(value)}
-                    onChange={(event) => update(event.target.value)}
-                />
-            </label>
+        return row(
+            <textarea
+                className="rl-sidebar-textarea"
+                rows={3}
+                value={String(value)}
+                onChange={(event) => update(event.target.value)}
+            />,
+            { below: true },
         );
     }
 
-    return (
-        <label className="rl-sidebar-field">
-            {label}
-            <input
-                type={item.secret ? "password" : "text"}
-                value={String(value)}
-                onChange={(event) => update(event.target.value)}
-            />
-        </label>
+    return row(
+        <input
+            type={item.secret ? "password" : "text"}
+            value={String(value)}
+            onChange={(event) => update(event.target.value)}
+        />,
+        { below: true },
     );
 }
 
@@ -279,44 +287,54 @@ function FontPanel({
                 </button>
                 <span className="rl-plugin-config-title">{item.name}</span>
             </div>
-            <label className="rl-sidebar-field">
-                <span className="rl-config-label">
-                    <span>Font</span>
-                    <span className="rl-config-description">Configures the font.</span>
-                </span>
-                <select value={font.family} onChange={(event) => save(load().withFamily(event.target.value))}>
-                    {FontType.FAMILIES.map((family) => (
-                        <option key={family} value={family}>
-                            {family}
-                        </option>
-                    ))}
-                </select>
-            </label>
-            <label className="rl-sidebar-field">
-                <span className="rl-config-label">
-                    <span>Size</span>
-                    <span className="rl-config-description">Configures the font size.</span>
-                </span>
-                <input
-                    type="number"
-                    min={FontType.MIN_SIZE}
-                    max={FontType.MAX_SIZE}
-                    step={1}
-                    value={font.size}
-                    onChange={(event) => {
-                        const size = Number(event.target.value);
-                        if (event.target.value !== "" && Number.isFinite(size)) save(load().withSize(size));
-                    }}
-                />
-                <span className="rl-config-units">pt</span>
-            </label>
-            <label className="rl-sidebar-check">
-                <input type="checkbox" checked={font.bold} onChange={(event) => save(load().withBold(event.target.checked))} />
-                <span className="rl-config-label">
-                    <span>Bold</span>
-                    <span className="rl-config-description">Toggle bold styling for the font.</span>
-                </span>
-            </label>
+            <div className="rl-config-item" title={configTooltip("Font", "Configures the font.")}>
+                <label className="rl-config-row">
+                    <span className="rl-config-name">Font</span>
+                    <span className="rl-config-control">
+                        <select value={font.family} onChange={(event) => save(load().withFamily(event.target.value))}>
+                            {FontType.FAMILIES.map((family) => (
+                                <option key={family} value={family}>
+                                    {family}
+                                </option>
+                            ))}
+                        </select>
+                    </span>
+                </label>
+                <span className="rl-config-description">Configures the font.</span>
+            </div>
+            <div className="rl-config-item" title={configTooltip("Size", "Configures the font size.")}>
+                <label className="rl-config-row">
+                    <span className="rl-config-name">Size</span>
+                    <span className="rl-config-control rl-config-number">
+                        <input
+                            type="number"
+                            min={FontType.MIN_SIZE}
+                            max={FontType.MAX_SIZE}
+                            step={1}
+                            value={font.size}
+                            onChange={(event) => {
+                                const size = Number(event.target.value);
+                                if (event.target.value !== "" && Number.isFinite(size)) save(load().withSize(size));
+                            }}
+                        />
+                        <span className="rl-config-units">pt</span>
+                    </span>
+                </label>
+                <span className="rl-config-description">Configures the font size.</span>
+            </div>
+            <div className="rl-config-item" title={configTooltip("Bold", "Toggle bold styling for the font.")}>
+                <label className="rl-config-row">
+                    <span className="rl-config-name">Bold</span>
+                    <span className="rl-config-control">
+                        <input
+                            type="checkbox"
+                            checked={font.bold}
+                            onChange={(event) => save(load().withBold(event.target.checked))}
+                        />
+                    </span>
+                </label>
+                <span className="rl-config-description">Toggle bold styling for the font.</span>
+            </div>
         </div>
     );
 }
@@ -327,10 +345,17 @@ function FontPanel({
  */
 function KeybindButton({ value, onChange }: { value: Keybind; onChange: (next: Keybind) => void }): JSX.Element {
     const [listening, setListening] = useState(false);
+    /** Space was just bound: its release must not click the button again (Firefox). */
+    const boundSpace = useRef(false);
     return (
         <button
             type="button"
             className="rl-sidebar-keybind"
+            data-captures-keys={listening || undefined}
+            onKeyUp={(event) => {
+                if (event.key === " " && boundSpace.current) event.preventDefault();
+                boundSpace.current = false;
+            }}
             onClick={() => setListening(true)}
             onBlur={() => setListening(false)}
             onKeyDown={(event) => {
@@ -344,6 +369,7 @@ function KeybindButton({ value, onChange }: { value: Keybind; onChange: (next: K
                 if (event.key === "Backspace" || event.key === "Delete") {
                     onChange(Keybind.NOT_SET);
                 } else {
+                    boundSpace.current = event.key === " ";
                     onChange(Keybind.fromEvent(event.nativeEvent));
                 }
                 setListening(false);
@@ -358,10 +384,13 @@ export function ConfigPanel({
     descriptor,
     configManager,
     title,
+    footer,
 }: {
     descriptor: ConfigGroupDescriptor;
     configManager: ConfigManager;
     title?: string;
+    /** Shown below the settings, and not under a font's own panel. */
+    footer?: ReactNode;
 }): JSX.Element {
     const [, setVersion] = useState(0);
 
@@ -370,6 +399,15 @@ export function ConfigPanel({
             if (event.getGroup() === descriptor.group) setVersion((version) => version + 1);
         });
     }, [configManager, descriptor]);
+
+    // A warning may depend on the window's size (the sidebar's own settings).
+    useEffect(() => {
+        const dynamic = Object.values(descriptor.items).some((item) => typeof item.warning === "function");
+        if (!dynamic || typeof window === "undefined") return undefined;
+        const onResize = (): void => setVersion((version) => version + 1);
+        window.addEventListener("resize", onResize);
+        return () => window.removeEventListener("resize", onResize);
+    }, [descriptor]);
 
     const groups = useMemo(() => groupBySection(descriptor, orderItems(descriptor)), [descriptor]);
     // Sections fold like RuneLite's: closed at first when `closedByDefault`.
@@ -405,7 +443,7 @@ export function ConfigPanel({
         <div className="rl-config-panel">
             {title ? <div className="rl-sidebar-panel-title">{title}</div> : null}
             {groups.map((group, index) => (
-                <div key={group.id || `section-${index}`}>
+                <div className="rl-config-group" key={group.id || `section-${index}`}>
                     {group.section ? (
                         <button
                             type="button"
@@ -435,6 +473,7 @@ export function ConfigPanel({
             {groups.length === 0 ? (
                 <p className="rl-sidebar-panel-copy">This plugin has no settings.</p>
             ) : null}
+            {footer}
         </div>
     );
 }

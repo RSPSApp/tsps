@@ -61,7 +61,6 @@ import { Model } from "../../../rs/model/Model";
 import { ModelData } from "../../../rs/model/ModelData";
 import { Scene } from "../../../rs/scene/Scene";
 import { getUiScale } from "../../../ui/UiScale";
-import { ClickCrossOverlay } from "../../../ui/devoverlay/ClickCrossOverlay";
 import { GroundItemOverlay } from "../../../ui/devoverlay/GroundItemOverlay";
 import { HealthBarOverlay } from "../../../ui/devoverlay/HealthBarOverlay";
 import { HitsplatOverlay } from "../../../ui/devoverlay/HitsplatOverlay";
@@ -214,19 +213,30 @@ type InteractionPassInputs = {
     clientCycle: number;
     menuOpen: boolean;
     camera: Float32Array;
+    /** performance.now() of the last pass that ran. */
+    time: number;
 };
 const lastPassInputs = new WeakMap<object, InteractionPassInputs>();
 
 /**
+ * A moving camera alone (following a running player, the orbit) re-runs the pass at most this
+ * often, a client cycle, rather than at the display's frame rate. A change the pass has not seen
+ * yet is kept, so the hover catches up within this time once the camera stops.
+ */
+export const CAMERA_ONLY_PASS_INTERVAL_MS = 20;
+
+/**
  * True when nothing the world menu depends on changed since the last pass: the pointer, the
  * camera, the client cycle (the world itself only changes on cycles) and the menu. Without this
- * the scene is raycast at the display's frame rate under a still pointer.
+ * the scene is raycast at the display's frame rate under a still pointer. A camera change alone
+ * counts once CAMERA_ONLY_PASS_INTERVAL_MS has passed since the last pass.
  */
-function isInteractionPassUnchanged(
+export function isInteractionPassUnchanged(
     host: WebGLOsrsRendererHost,
     mouseX: number,
     mouseY: number,
     clicked: boolean,
+    now: number = performance.now(),
 ): boolean {
     const camera = host.osrsClient.camera;
     const clientCycle = getClientCycle() | 0;
@@ -240,17 +250,15 @@ function isInteractionPassUnchanged(
         last.clientCycle === clientCycle &&
         last.menuOpen === menuOpen;
     if (!last) {
-        last = { mouseX, mouseY, clientCycle, menuOpen, camera: new Float32Array(18) };
+        last = { mouseX, mouseY, clientCycle, menuOpen, camera: new Float32Array(18), time: -Infinity };
         lastPassInputs.set(host, last);
     }
     const cam = last.camera;
-    for (let i = 0; i < 16; i++) {
-        if (cam[i] !== camera.viewMatrix[i]) {
-            cam[i] = camera.viewMatrix[i];
-            unchanged = false;
-        }
-    }
-    if (cam[16] !== camera.projectionMatrix[0] || cam[17] !== camera.projectionMatrix[5]) {
+    let cameraChanged = cam[16] !== camera.projectionMatrix[0] || cam[17] !== camera.projectionMatrix[5];
+    for (let i = 0; i < 16 && !cameraChanged; i++) cameraChanged = cam[i] !== camera.viewMatrix[i];
+    if (unchanged && cameraChanged && now - last.time < CAMERA_ONLY_PASS_INTERVAL_MS) return true;
+    if (cameraChanged) {
+        for (let i = 0; i < 16; i++) cam[i] = camera.viewMatrix[i];
         cam[16] = camera.projectionMatrix[0];
         cam[17] = camera.projectionMatrix[5];
         unchanged = false;
@@ -259,6 +267,7 @@ function isInteractionPassUnchanged(
     last.mouseY = mouseY;
     last.clientCycle = clientCycle;
     last.menuOpen = menuOpen;
+    if (!unchanged) last.time = now;
     return unchanged;
 }
 
@@ -449,16 +458,18 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                     mapY: localY,
                     tile: walkTile ? { tileX, tileY, plane: (walkTile as any)?.plane } : undefined,
                     onClick: (_entry, evt?: MouseEvent) => {
-                        try {
-                            if (isServerConnected()) sendInteractStop();
-                        } catch {}
                         // use the tile determined at menu creation
                         // time, not a re-raycast.  The camera may have shifted
                         // while the menu was open, making a second computeTileAt
                         // return the wrong tile.
                         const wx = tileX;
                         const wy = tileY;
+                        // With no tile under the menu (the void) there is nowhere to walk, so
+                        // nothing is sent: the INTERACT_STOP goes out only with a walk (#778).
                         if (wx > 0 && wy > 0) {
+                            try {
+                                if (isServerConnected()) sendInteractStop();
+                            } catch {}
                             const xy = host.toGLClickXY(evt);
                             menuAction(
                                 (wx - baseX) | 0,
@@ -702,7 +713,9 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                         host.osrsClient.varManager,
                         host.osrsClient.npcTypeLoader,
                     );
-                    if (transformed) npcType = transformed;
+                    // No active form means no actor, including during stacked-actor menu expansion.
+                    if (!transformed) return;
+                    npcType = transformed;
                 }
                 if (npcType.name === "null" && !host.osrsClient.debugId) return;
                 // A non-interactable NPC adds nothing to the menu, not even Examine.
@@ -1614,6 +1627,11 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                         host.spawnClickCross(clicked, xy, "yellow");
                     } catch {}
                     host.osrsClient.closeMenu();
+                } else if (isWalk) {
+                    // No tile under the click, such as the void around a dungeon: there is
+                    // nowhere to walk, so nothing is sent. Invoking the entry's menu row, which
+                    // has no tile, sent INTERACT_STOP and a walk to tile (0,0) (#778).
+                    host.osrsClient.closeMenu();
                 } else if (typeof idx === "number") {
                     try {
                         host.osrsClient.menuState.invoke(idx, xy.sx, xy.sy, {
@@ -1643,17 +1661,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                         sy,
                     );
                     // No client prediction on click - wait for server
-                    const playerPlane = host.getPlayerBasePlane() | 0;
-                    const clickedPlane = clicked.plane ?? playerPlane;
-                    host.clickCrossOverlay?.spawn(
-                        clicked.tileX | 0,
-                        clicked.tileY | 0,
-                        sx,
-                        sy,
-                        clickedPlane,
-                        undefined,
-                        "yellow",
-                    );
+                    host.spawnClickCross(clicked, { sx, sy }, "yellow");
                 } catch {}
             }
             host.osrsClient.menuOpen = false;

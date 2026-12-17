@@ -1,3 +1,4 @@
+import { glideOffset } from "./RenderGlide";
 import type { ActorMutation } from "./ActorMutation";
 // Minimal specialized ECS for NPCs using a dense id space and typed arrays.
 // Focused on providing fast, GC-light storage for per-frame render data.
@@ -57,6 +58,13 @@ export class NpcEcs {
     // Spatial/render
     private x: Int16Array; // sub-tile (0..8191)
     private y: Int16Array; // sub-tile (0..8191)
+    // World position when the last cycle ended, and the cycle before: a frame is drawn between
+    // the two (see RenderGlide). World, not local: local wraps at a map square's edge.
+    private cycleEndX: Int32Array;
+    private cycleEndY: Int32Array;
+    private glideFromX: Int32Array;
+    private glideFromY: Int32Array;
+    private renderFraction = 1;
     private level: Uint8Array; // 0..3
     private rotation: Uint16Array; // 0..2047
     private npcTypeId: Int32Array; // interact id/type key
@@ -156,6 +164,10 @@ export class NpcEcs {
         this.active = new Uint8Array(this.capacity);
         this.x = new Int16Array(this.capacity);
         this.y = new Int16Array(this.capacity);
+        this.cycleEndX = new Int32Array(this.capacity);
+        this.cycleEndY = new Int32Array(this.capacity);
+        this.glideFromX = new Int32Array(this.capacity);
+        this.glideFromY = new Int32Array(this.capacity);
         this.level = new Uint8Array(this.capacity);
         this.rotation = new Uint16Array(this.capacity);
         this.npcTypeId = new Int32Array(this.capacity);
@@ -235,6 +247,10 @@ export class NpcEcs {
         this.active = grow(this.active, newCap);
         this.x = grow(this.x, newCap);
         this.y = grow(this.y, newCap);
+        this.cycleEndX = grow(this.cycleEndX, newCap);
+        this.cycleEndY = grow(this.cycleEndY, newCap);
+        this.glideFromX = grow(this.glideFromX, newCap);
+        this.glideFromY = grow(this.glideFromY, newCap);
         this.level = grow(this.level, newCap);
         this.rotation = grow(this.rotation, newCap);
         this.npcTypeId = grow(this.npcTypeId, newCap);
@@ -387,6 +403,8 @@ export class NpcEcs {
         this.overheadText[id] = undefined;
         this.overheadCycle[id] = 0;
         this.serverPathLen[id] = 0;
+        this.cycleEndX[id] = this.glideFromX[id] = this.cycleWorldX(id);
+        this.cycleEndY[id] = this.glideFromY[id] = this.cycleWorldY(id);
         this.targetX[id] = x | 0;
         this.targetY[id] = y | 0;
         this.targetRot[id] = rotation | 0;
@@ -648,11 +666,33 @@ export class NpcEcs {
     }
 
     // Accessors for renderer
+    /** The position to use: the cycle's, or while a frame is drawn the one it shows. */
     getX(id: number): number {
-        return this.x[id] | 0;
+        return ((this.x[id] | 0) + this.glideX(id)) | 0;
     }
     getY(id: number): number {
-        return this.y[id] | 0;
+        return ((this.y[id] | 0) + this.glideY(id)) | 0;
+    }
+    /**
+     * How far the frame being drawn is into the current cycle (0 to 1). The renderer sets it
+     * for the length of a frame and puts it back to 1, so game logic reads cycle positions.
+     */
+    setRenderFraction(fraction: number): void {
+        this.renderFraction = fraction >= 0 && fraction < 1 ? fraction : 1;
+    }
+    private cycleWorldX(id: number): number {
+        return (((this.getMapX(id) | 0) << 13) + (this.x[id] | 0)) | 0;
+    }
+    private cycleWorldY(id: number): number {
+        return (((this.getMapY(id) | 0) << 13) + (this.y[id] | 0)) | 0;
+    }
+    private glideX(id: number): number {
+        if (this.renderFraction >= 1) return 0;
+        return glideOffset(this.glideFromX[id], this.cycleWorldX(id), this.renderFraction);
+    }
+    private glideY(id: number): number {
+        if (this.renderFraction >= 1) return 0;
+        return glideOffset(this.glideFromY[id], this.cycleWorldY(id), this.renderFraction);
     }
     getLevel(id: number): number {
         return this.level[id] | 0;
@@ -707,10 +747,10 @@ export class NpcEcs {
         return (this.mapId[id] | 0) & 0xff;
     }
     getWorldX(id: number): number {
-        return (((this.getMapX(id) | 0) << 13) + (this.x[id] | 0)) | 0;
+        return (this.cycleWorldX(id) + this.glideX(id)) | 0;
     }
     getWorldY(id: number): number {
-        return (((this.getMapY(id) | 0) << 13) + (this.y[id] | 0)) | 0;
+        return (this.cycleWorldY(id) + this.glideY(id)) | 0;
     }
     getLocalXForMap(id: number, mapX: number): number {
         return (this.getWorldX(id) - ((mapX | 0) << 13)) | 0;
@@ -952,8 +992,8 @@ export class NpcEcs {
                     continue;
                 }
 
-                const cx = this.getX(id) | 0;
-                const cy = this.getY(id) | 0;
+                const cx = this.x[id] | 0;
+                const cy = this.y[id] | 0;
                 const tx = this.getTargetX(id) | 0;
                 const ty = this.getTargetY(id) | 0;
                 const dx = (tx - cx) | 0;
@@ -1024,6 +1064,15 @@ export class NpcEcs {
 
                 this.useWalkAnim[id] = this.stepActive[id] === 1 ? 1 : 0;
                 this.advanceSequence(id);
+            }
+            // Every NPC, also one with no server id: a stale start would be glided from forever.
+            // Ids come from the free list as well as the counter, so walk every slot.
+            for (let id = 1; id < this.capacity; id++) {
+                if (this.active[id] !== 1) continue;
+                this.glideFromX[id] = this.cycleEndX[id];
+                this.glideFromY[id] = this.cycleEndY[id];
+                this.cycleEndX[id] = this.cycleWorldX(id);
+                this.cycleEndY[id] = this.cycleWorldY(id);
             }
         }
     }

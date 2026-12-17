@@ -1,3 +1,4 @@
+import { glideOffset } from "./RenderGlide";
 import type { ActorMutation } from "./ActorMutation";
 import { PlayerAppearance } from "../../rs/config/player/PlayerAppearance";
 import type { SeqTypeLoader } from "../../rs/config/seqtype/SeqTypeLoader";
@@ -54,6 +55,13 @@ export class PlayerEcs {
     private y!: Int32Array; // sub-tile
     private prevX!: Int32Array; // previous sub-tile (for interpolation)
     private prevY!: Int32Array; // previous sub-tile (for interpolation)
+    // Where each player stood when the last cycle ended, and the cycle before: a frame is drawn
+    // between the two (see RenderGlide).
+    private cycleEndX!: Int32Array;
+    private cycleEndY!: Int32Array;
+    private glideFromX!: Int32Array;
+    private glideFromY!: Int32Array;
+    private renderFraction = 1;
     private level!: Uint8Array;
     private rotation!: Uint16Array; // 0..2047
     private targetRot!: Uint16Array; // desired orientation from path step
@@ -313,6 +321,8 @@ export class PlayerEcs {
         this.y[index] = 0;
         this.prevX[index] = 0;
         this.prevY[index] = 0;
+        this.cycleEndX[index] = this.cycleEndY[index] = 0;
+        this.glideFromX[index] = this.glideFromY[index] = 0;
         this.level[index] = 0;
         this.modelHeightOverrides.delete(index);
         this.animatedHeights.delete(index);
@@ -470,6 +480,10 @@ export class PlayerEcs {
         this.y = grow(this.y, Int32Array);
         this.prevX = grow(this.prevX, Int32Array);
         this.prevY = grow(this.prevY, Int32Array);
+        this.cycleEndX = grow(this.cycleEndX, Int32Array);
+        this.cycleEndY = grow(this.cycleEndY, Int32Array);
+        this.glideFromX = grow(this.glideFromX, Int32Array);
+        this.glideFromY = grow(this.glideFromY, Int32Array);
         this.level = grow(this.level, Uint8Array);
         this.rotation = grow(this.rotation, Uint16Array);
         this.targetRot = grow(this.targetRot, Uint16Array);
@@ -648,11 +662,21 @@ export class PlayerEcs {
         return this.serverIdToIndex.size;
     }
 
+    /** The position to use: the cycle's, or while a frame is drawn the one it shows. */
     getX(i: number): number {
-        return this.x[i] | 0;
+        const x = this.x[i] | 0;
+        return this.renderFraction < 1 ? x + glideOffset(this.glideFromX[i], x, this.renderFraction) : x;
     }
     getY(i: number): number {
-        return this.y[i] | 0;
+        const y = this.y[i] | 0;
+        return this.renderFraction < 1 ? y + glideOffset(this.glideFromY[i], y, this.renderFraction) : y;
+    }
+    /**
+     * How far the frame being drawn is into the current cycle (0 to 1). The renderer sets it
+     * for the length of a frame and puts it back to 1, so game logic reads cycle positions.
+     */
+    setRenderFraction(fraction: number): void {
+        this.renderFraction = fraction >= 0 && fraction < 1 ? fraction : 1;
     }
     getPrevX(i: number): number {
         return this.prevX[i] | 0;
@@ -2591,6 +2615,12 @@ export class PlayerEcs {
                 if (this.movementDebugEnabled) {
                     this._emitMovementDebug(i);
                 }
+            }
+            for (let i = 0; i < this.count; i++) {
+                this.glideFromX[i] = this.cycleEndX[i];
+                this.glideFromY[i] = this.cycleEndY[i];
+                this.cycleEndX[i] = this.x[i];
+                this.cycleEndY[i] = this.y[i];
             }
         }
     }

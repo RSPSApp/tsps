@@ -566,8 +566,11 @@ export class ShopManager {
         player.setInterfaceId(this.MAIN_INTERFACE_ID);
         player.setStatus(PlayerStatus.SHOPPING);
         sender.sendVarbit(this.QUANTITY_VARBIT, this.quantityMode(player));
+        // The sell inventory is a side modal, like the bank's, not the inventory tab's content
+        // (rsprox 235/03438 t79, a normal world: 300 on 164:16 and 301 on 164:71 = 161:74, both
+        // type 0, and t96 closes both).
         sender.sendSubInterface(targetUid, this.MAIN_INTERFACE_ID, 0)
-            .sendSubInterface((161 << 16) | 79, this.SIDE_INTERFACE_ID, 1)
+            .sendSubInterface((161 << 16) | 74, this.SIDE_INTERFACE_ID, 0)
             // shop_main_init(inv, title, obj, int, boolean): every recorded call passes obj -1 and
             // int 0 (no highlighted item, no extra "Buy N"); the boolean adds "Buy 50", which
             // only the infinite-stock shops leave out (Farming Supplies, The Pandemonium).
@@ -673,7 +676,7 @@ export class ShopManager {
      * takes no slot, so it can't be bought either.
      */
     private static stockVisible(player: any, shop: RuntimeShop, itemId: number): boolean {
-        const request = { player, shopId: shop.definition.getId(), shopName: shop.definition.getName(), itemId, visible: true };
+        const request = { player, shopId: shop.definition.getId(), shopName: shop.definition.getName(), itemId, amount: shop.stock.get(itemId) ?? 0, visible: true };
         PluginManager.emitCustomEvent("shop:stock-visible", request);
         return request.visible !== false;
     }
@@ -808,11 +811,13 @@ export class ShopManager {
         if (removed <= 0) {
             return;
         }
-        this.removeCurrency(
-            player,
-            shop.definition.getCurrency(),
-            unitPrices.slice(0, removed).reduce((total, each) => total + each, 0)
-        );
+        const due = unitPrices.slice(0, removed).reduce((total, each) => total + each, 0);
+        const payment = {
+            player, shopId: shop.definition.getId(), shopName: shop.definition.getName(),
+            currency: shop.definition.getCurrency(), amount: due, handled: false,
+        };
+        PluginManager.emitCustomEvent("shop:pay", payment);
+        if (payment.handled !== true) this.removeCurrency(player, shop.definition.getCurrency(), due);
         // Opt-in receipt for one nonstackable item: retain the actual newly filled slot and object.
         const deliveredSlot = delivery.captureDelivery && removed === 1 && perPurchase === 1 && !delivered.isStackable?.()
             ? inventory.getEmptySlot() : -1;
@@ -834,7 +839,7 @@ export class ShopManager {
      * stock charges each one at the stock it is taken from, so a large purchase costs more per item.
      */
     private static affordablePrices(player: any, shop: RuntimeShop, definition: ItemDefinition, first: number, quantity: number): number[] {
-        const funds = this.currencyAmount(player, shop.definition.getCurrency());
+        const funds = this.currencyAmount(player, shop.definition.getCurrency()) + this.extraFunds(player, shop);
         const varies = this.ratedBuyPrice(shop, definition, 0) !== null
             && (shop.definition.getSalesPolicy().changePer ?? 0) > 0;
         if (!varies) {
@@ -1260,6 +1265,17 @@ export class ShopManager {
      */
     private static currencyUnit(currency: ShopCurrency): string | null {
         return this.currencyHandlers.get(currency)?.unit ?? (currency === "COINS" ? "coins" : null);
+    }
+
+    /** `shop:extra-funds` { extra }: coins a plugin will take from somewhere other than the inventory. */
+    private static extraFunds(player: any, shop: RuntimeShop): number {
+        const request = {
+            player, shopId: shop.definition.getId(), shopName: shop.definition.getName(),
+            currency: shop.definition.getCurrency(), extra: 0,
+        };
+        PluginManager.emitCustomEvent("shop:extra-funds", request);
+        const extra = Number(request.extra);
+        return Number.isFinite(extra) && extra > 0 ? Math.floor(extra) : 0;
     }
 
     private static currencyAmount(player: any, currency: ShopCurrency): number {

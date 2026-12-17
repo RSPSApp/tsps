@@ -194,12 +194,50 @@ test('buttons are found by component, and only while the interface is open', () 
   install();
   const p = player();
   Common.kingdomOf(p);
-  assert.equal(Interface.onButton({ player: p, buttonId: Interface.uid(11) }), true);
+  // The cache's own component, not the plugin's table: revision 243 moved every one of them.
+  const miningAdd = core.CacheDefinitions.getComponentId('misc_both_manage:miscb_if_mining_up');
+  assert.equal(miningAdd, (391 << 16) | 41);
+  assert.equal(Interface.onButton({ player: p, buttonId: miningAdd }), true);
   assert.equal(Common.kingdomOf(p).workers.mine, 0);
   Interface.open(p);
-  assert.equal(Interface.onButton({ player: p, buttonId: Interface.uid(11) }), true);
+  assert.equal(Interface.onButton({ player: p, buttonId: miningAdd }), true);
   assert.equal(Common.kingdomOf(p).workers.mine, 1);
-  assert.equal(Interface.onButton({ player: p, buttonId: (390 << 16) | 11 }), false);
+  assert.equal(Interface.onButton({ player: p, buttonId: (390 << 16) | 41 }), false);
+});
+
+test('every button the cache gives an option is handled by its own job', () => {
+  install();
+  const cache = core.CacheDefinitions;
+  const at = (name) => cache.getComponentId(`misc_both_manage:${name}`);
+  const p = player();
+  quests.add('royal_trouble');
+  Common.kingdomOf(p);
+  Interface.open(p);
+  const jobs = { mining: 'mine', herbs: 'herbs', wood: 'wood', fishing: 'fish', rarewood: 'hardwood', farm: 'farm' };
+  for (const [name, job] of Object.entries(jobs)) {
+    assert.equal(Interface.onButton({ player: p, buttonId: at(`miscb_if_${name}_up`) }), true);
+    assert.equal(Common.kingdomOf(p).workers[job], 1, `${name} Add`);
+    assert.equal(Interface.onButton({ player: p, buttonId: at(`miscb_if_${name}_down`) }), true);
+    assert.equal(Common.kingdomOf(p).workers[job], 0, `${name} Remove`);
+  }
+  Interface.onButton({ player: p, buttonId: at('miscb_if_rarewood_chooseteak') });
+  assert.equal(Common.kingdomOf(p).hardwoodType, 1);
+  Interface.onButton({ player: p, buttonId: at('miscb_if_rarewood_choosebothtext') });
+  assert.equal(Common.kingdomOf(p).hardwoodType, 2);
+  Interface.onButton({ player: p, buttonId: at('miscb_if_herbs_chooseflax') });
+  assert.equal(Common.kingdomOf(p).flax, true);
+  Interface.onButton({ player: p, buttonId: at('miscb_if_herbs_chooseherbtext') });
+  assert.equal(Common.kingdomOf(p).flax, false);
+  // Every component the revision 243 interface gives an option (dump:widget 391; Close is the client's own).
+  for (const name of ['help_button', 'miscb_if_coffers_deposit', 'miscb_if_coffers_withdraw', 'miscb_if_fishing_cookedtext',
+    'miscb_if_rarewood_choosemahogany', 'miscb_if_rarewood_choosemahoganytext', 'miscb_if_rarewood_chooseteaktext',
+    'miscb_if_rarewood_chooseboth', 'miscb_if_herbs_chooseherb', 'miscb_if_herbs_chooseflaxtext']) {
+    assert.equal(Interface.onButton({ player: p, buttonId: at(name) }), true, name);
+  }
+  assert.equal(at('help_button'), (391 << 16) | 31);
+  const cooked = Boolean(Common.kingdomOf(p).cooked);
+  Interface.onButton({ player: p, buttonId: at('miscb_if_fishing_cooked') });
+  assert.equal(Boolean(Common.kingdomOf(p).cooked), !cooked);
 });
 
 test("the interface replaces Ghrim's chat: the chatbox closes as it opens", () => {

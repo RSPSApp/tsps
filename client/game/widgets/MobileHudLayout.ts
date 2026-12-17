@@ -7,6 +7,8 @@ import { TimersPlugin } from "../plugins/statustimer/TimersPlugin";
 import { adjustMobilePortraitWidget, isMobilePortraitLayoutActive } from "../plugins/portraitmode/PortraitLayout";
 import { TimersPosition } from "../plugins/statustimer/TimersConfig";
 import { packTimers, timersScale } from "../plugins/statustimer/TimersLayout";
+import { adjustMobileMainModalHost } from "./MobileMainModalFit";
+import { adjustMobileWorldMapWidget } from "./MobileWorldMapLayout";
 import { loadGameframePaneRedirect, STANDARD_GAMEFRAME_ROOT, SIDE_MODAL_CHILD } from "./gameframePanes";
 
 const MOBILE_ROOT = 601;
@@ -333,6 +335,10 @@ export function adjustMobileHudWidget(
     manager: MobileHudManager,
 ): void {
     adjustMobilePortraitWidget(node, parentW, parentH);
+    // After Portrait Mode: an open world map takes the screen whichever way the phone is held.
+    if (adjustMobileWorldMapWidget(node, parentW, parentH, manager)) return;
+    // A phone too narrow for the main modal next to the side panel.
+    adjustMobileMainModalHost(node, parentW, manager);
     const uid = (node as WidgetLike & { uid?: number }).uid;
     if (uid === MOBILE_MAIN_MODAL) {
         const allSettingsOpen = manager.getSubInterface?.(MOBILE_MAIN_MODAL)?.group === ALL_SETTINGS_GROUP;

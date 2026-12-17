@@ -7,6 +7,7 @@ const CameraShake = require('../../interface/CameraShake.plugin');
 class Fight {
   constructor(session) {
     this.session = session; this.player = session.player; this.awakened = session.awakened;
+    session.awakened = false; // one orb, one attempt (Wiki: Awakener's orb)
     this.stats = Common.data[this.awakened ? "awakened" : "normal"];
     this.normalKillsAtStart = Common.normalKills(this.player);
     this.tick = 0; this.events = []; this.pendingDamage = new Set(); this.tier = 0; this.shots = 0; this.stuns = 0; this.volleyEpoch = 0;
@@ -28,7 +29,7 @@ class Fight {
     boss.setMaxHitpoints(this.stats.hitpoints); boss.setHitpoints(this.stats.hitpoints);
     const stats = [...boss.getDefinition().getStats()];
     [stats[0], stats[1], stats[2], stats[3], stats[4]] = [this.stats.attack, this.stats.strength, this.stats.defence, this.stats.ranged, this.stats.magic];
-    boss.setCombatOverride({ stats, maxHit: Common.data.damage.melee });
+    boss.setCombatOverride({ stats, maxHit: this.stats.orbMax.melee });
     boss.setStatDrainImmune(this.awakened);
     boss.setScriptedMovement(true); boss.getMovementQueue().setBlockMovement(true);
     boss.setPositionToFace(this.player.getLocation());
@@ -71,7 +72,7 @@ class Fight {
       Common.animate(this.boss, "bite");
       this.session.biteTails?.();
       if (!Common.protectedFrom(this.player, "melee")) {
-        const amount = Common.random(0, Common.data.damage.melee);
+        const amount = Common.random(0, this.stats.orbMax.melee);
         if (this.awakened) Common.damage(this, amount);
         else Common.biteDamage(this, amount);
       }
@@ -111,7 +112,7 @@ class Fight {
       if (!this.alive()) return;
       this.player.performGraphic(Common.graphic(`${style}Impact`));
       const pierces = this.enraged && this.hazards.pathReady() && !this.hazards.inAura();
-      if (pierces || !Common.protectedFrom(this.player, style)) Common.damage(this, Common.random(0, Common.data.damage[style]));
+      if (pierces || !Common.protectedFrom(this.player, style)) Common.damage(this, Common.random(0, this.stats.orbMax[style]));
     });
   }
   roar() {

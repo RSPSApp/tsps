@@ -1,8 +1,8 @@
 /**
  * Which of an account's characters a save belongs to. Live OSRS keeps a separate character per
  * account on a Leagues world and on a Hardcore world; here a world that runs one (its plugin
- * config; a Grid Master world likewise) logs every account into that character, which lives in its
- * own save, never as a flag on the main one. They all share the account's name, so only one of them can be online at a time,
+ * config; a Grid Master world likewise) logs every account into that character, which lives in its own save, never as a flag on
+ * the main one. They all share the account's name, so only one of them can be online at a time,
  * as on live.
  */
 export type PlayerProfile = "main" | "league" | "hardcore" | "deadman" | "gridmaster";

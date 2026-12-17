@@ -16,8 +16,8 @@ close(gammaFromScreenBrightness(0), 1.0, "native continuous slider darkest endpo
 close(gammaFromScreenBrightness(100), 0.5, "native continuous slider brightest endpoint");
 close(gammaFromScreenBrightness(50), 0.75, "linear in between");
 assert.ok(gammaFromScreenBrightness(70) < gammaFromScreenBrightness(30), "a higher setting is a lower gamma (brighter)");
-close(gammaFromScreenBrightness(DEFAULT_SCREEN_BRIGHTNESS), 0.75, "the default is 50% brightness");
-assert.equal(DEFAULT_SCREEN_BRIGHTNESS, 50);
+close(gammaFromScreenBrightness(DEFAULT_SCREEN_BRIGHTNESS), 0.8, "the default is the native preferences gamma");
+assert.equal(DEFAULT_SCREEN_BRIGHTNESS, 40);
 assert.equal(DEFAULT_SCREEN_BRIGHTNESS % 5, 0, "the default is a slider step");
 
 assert.equal(normalizeScreenBrightness(-20), 0);

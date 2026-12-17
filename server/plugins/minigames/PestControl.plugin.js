@@ -20,13 +20,9 @@ const { Skill } = require("../../src/main/typescript/elvarg/game/model/Skill");
 const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
 const { NpcIdentifiers } = require("../../src/main/typescript/elvarg/util/NpcIdentifiers");
 const { ObjectIdentifiers } = require("../../src/main/typescript/elvarg/util/ObjectIdentifiers");
-const { createBotPlayer } = require("../bots/behaviours/spawn/PlayerFactory.PlayerBots");
-const { buildRoamingPvpMetadata } = require("../bots/behaviours/pvp/PvpAssignment.PlayerBots");
-const { applyGeneratedPvpLoadout } = require("../bots/behaviours/policies/PvpLoadoutPolicy.PlayerBots");
-const { ATTR_SKIP_PERSISTENCE } = require("../bots/runtime/PersistenceConstants.PlayerBots");
-const Bots = require("./pestcontrol/Bots.PestControl");
 const Rewards = require("./pestcontrol/Rewards.PestControl");
 const VoidSeal = require("./pestcontrol/VoidSeal.PestControl");
+const DodgySquire = require("./pestcontrol/DodgySquire.PestControl");
 const Scores = require("./pestcontrol/Scores.PestControl");
 
 const { getPoints, setPoints } = Rewards;
@@ -63,7 +59,12 @@ const SHIELD_INTERVAL_TICKS = 50;
 const PEST_SPAWN_INTERVAL_TICKS = 10;
 const MAX_PESTS = 100;
 const MIN_REWARD_ACTIVITY = 1;
-const MAX_ACTIVITY = 100;
+const INITIAL_ACTIVITY = 25;
+const MAX_ACTIVITY = 50;
+const FIRST_ACTIVITY_DECAY_TICK = 27;
+const ACTIVITY_DECAY_INTERVAL_TICKS = 3;
+// Live captures 4033 (rev 237) and 105512 (rev 241) show the counter starting at 25,
+// reaching 50, then first falling at tick 27 and once every 3 ticks after that.
 // Repair, from rsprox captures 4014/4020/4023/4025 (rev 237): each click takes one log, plays
 // pest_repair with synth 1728, lifts the barricade or gate one stage and adds 8 to
 // pest_activity_counter; the refusals and a destroyed gate's Open/Close answer with these lines.
@@ -73,7 +74,6 @@ const REPAIR_ACTIVITY = 8;
 const NO_HAMMER_MESSAGE = "You'll need a hammer to make any repairs!";
 const NO_LOGS_MESSAGE = "You'll need some logs to make any repairs!";
 const DESTROYED_GATE_MESSAGE = "It's been totally destroyed!";
-const ATTR_WAITING_BOAT = "pest-control:waiting-boat";
 /** This minigame's name to the Grouping plugin ("grouping:activity", "grouping:members"). */
 const GROUPING_ACTIVITY = "Pest Control";
 
@@ -374,10 +374,6 @@ function restorePlayer(player) {
   player.getPacketSender().updateSpecialAttackOrb();
 }
 
-function botsNeeded(queueLength) {
-  return Math.max(0, MAX_PLAYERS - queueLength);
-}
-
 /** Tells the Grouping plugin how many players a lander takes. */
 function announceToGrouping() {
   pluginApi.emitCustomEvent("grouping:activity", { name: GROUPING_ACTIVITY, maxSize: MAX_PLAYERS });
@@ -413,15 +409,6 @@ function boardingParty(queue) {
   return queue.filter((player) => boarding.has(player));
 }
 
-function adoptPendingBots(state, players) {
-  for (const bot of players) {
-    if (bot.isPlayerBot?.() !== true
-      || bot.getAttribute?.(ATTR_WAITING_BOAT) !== state.boat.key
-      || bot.getArea?.() === state.area) continue;
-    moveBetweenAreas(bot, state.area, state.boat.waitingLocation.clone());
-  }
-}
-
 function gateGroupKey(location) {
   if (location.getX() === 2643) return "west";
   if (location.getX() === 2670) return "east";
@@ -429,14 +416,7 @@ function gateGroupKey(location) {
   return null;
 }
 
-function logoutBot(player) {
-  player.setAttribute(ATTR_SKIP_PERSISTENCE, true);
-  player.getForcedLogoutTimer().start(0);
-  player.requestLogout();
-}
-
 function releaseMatchPlayer(player, area, boat) {
-  if (player.isPlayerBot?.() === true) return logoutBot(player);
   area.leave(player, false);
   player.moveTo(boat.returnLocation.clone());
 }
@@ -514,7 +494,6 @@ class PestControlMatch {
     this.portalByNpc = new Map();
     this.portals = new Map();
     this.structures = new Map();
-    this.bots = new Map();
     this.elapsedTicks = 0;
     this.lastCycle = -1;
     this.ended = false;
@@ -544,27 +523,19 @@ class PestControlMatch {
       this.portalByNpc.set(npc, state);
     });
 
-    const bots = players.filter((player) => player.isPlayerBot?.() === true);
-    const assignments = Bots.assignRoles(bots.length);
-    bots.forEach((bot, index) => {
-      if (assignments[index].role === Bots.ROLES.REPAIRER) Bots.equipRepairer(bot);
-      this.bots.set(bot, Bots.createBot(this, pluginApi, bot, assignments[index]));
-    });
     for (const player of players) {
-      this.players.set(player, { activity: 100, damage: 0, sent: new Map() });
+      this.players.set(player, {
+        activity: INITIAL_ACTIVITY,
+        damage: 0,
+        rewardEligible: true,
+        sent: new Map()
+      });
       moveBetweenAreas(player, this.area, GAME_START.clone());
     }
   }
 
   knightLocation() {
     return [KNIGHT_LOCATION.getX(), KNIGHT_LOCATION.getY()];
-  }
-
-  /** Every bot thinks once a tick, from the match's own tick: the world strides idle bots. */
-  processBots() {
-    if (this.bots.size === 0) return;
-    const nowMs = Date.now();
-    for (const bot of this.bots.values()) bot.tick(nowMs);
   }
 
   spawnNpc(id, location) {
@@ -678,7 +649,6 @@ class PestControlMatch {
     player.setAttribute("pest-control:match", null);
     if (!this.players.has(player)) return;
     this.players.delete(player);
-    this.bots.delete(player);
     if (logout) player.setLocation(this.boat.returnLocation.clone());
     if (!this.ended && this.players.size === 0) this.finish(false, "All players left the island.");
   }
@@ -689,6 +659,7 @@ class PestControlMatch {
     if (cycle === this.lastCycle) return;
     this.lastCycle = cycle;
     this.elapsedTicks++;
+    this.knightLowest = Math.min(this.knightLowest ?? Infinity, this.knight.getHitpoints());
 
     if (this.knight.getHitpoints() <= 0) {
       this.finish(false, "The Void Knight was killed. The island is lost.");
@@ -706,10 +677,13 @@ class PestControlMatch {
     const nextShieldTick = FIRST_SHIELD_TICK + this.shieldsDropped * SHIELD_INTERVAL_TICKS;
     if (this.shieldsDropped < 4 && this.elapsedTicks >= nextShieldTick) this.dropNextShield();
     if (this.elapsedTicks % PEST_SPAWN_INTERVAL_TICKS === 0) this.spawnWave();
-    if (this.elapsedTicks % 5 === 0) {
-      for (const state of this.players.values()) state.activity = clampActivity(state.activity - 1);
+    if (this.elapsedTicks >= FIRST_ACTIVITY_DECAY_TICK
+      && (this.elapsedTicks - FIRST_ACTIVITY_DECAY_TICK) % ACTIVITY_DECAY_INTERVAL_TICKS === 0) {
+      for (const state of this.players.values()) {
+        state.activity = clampActivity(state.activity - 1);
+        if (state.activity === 0) state.rewardEligible = false;
+      }
     }
-    this.processBots();
   }
 
   dropNextShield() {
@@ -738,7 +712,7 @@ class PestControlMatch {
       npc.__pcPortal = portal.key;
       npc.__pcNextAction = this.elapsedTicks;
       // Pests move as a horde: other mobiles must not make their static route stall.
-      npc.canWalkThroughNPCs = () => true;
+      npc.setFlag("movement:walk-through-entities");
       // These pests have a fixed objective. Radius zero disables the generic
       // random-wander coordinator without disabling their explicit routes.
       npc.getMovementCoordinator().setRadius(
@@ -849,6 +823,7 @@ class PestControlMatch {
     const state = this.players.get(player);
     if (!state || damage <= 0 || target.getPrivateArea?.() !== this.area) return;
     state.damage += damage;
+    if (!state.rewardEligible) return;
     const priority = this.portalByNpc.has(target) || SPINNER_IDS.has(target.getId?.());
     state.activity = clampActivity(state.activity + damage * (priority ? 2 : 1));
   }
@@ -860,6 +835,8 @@ class PestControlMatch {
     if (portal && !portal.dead) {
       portal.dead = true;
       portal.shielded = false;
+      // The heal must not hide a dip below the sampled lowest (a league's "without letting the Void Knight fall below 150").
+      this.knightLowest = Math.min(this.knightLowest ?? Infinity, this.knight.getHitpoints());
       this.knight.heal(50);
       this.burstSpinners(portal.key);
       return;
@@ -957,7 +934,7 @@ class PestControlMatch {
       this.replaceStructure(state);
       player.getSkillManager().addExperiences(Skill.CRAFTING, 5);
       const activity = this.players.get(player);
-      if (activity) activity.activity = clampActivity(activity.activity + REPAIR_ACTIVITY);
+      if (activity?.rewardEligible) activity.activity = clampActivity(activity.activity + REPAIR_ACTIVITY);
       return true;
     }
     return false;
@@ -991,10 +968,10 @@ class PestControlMatch {
     const players = [...this.players.keys()];
     for (const player of players) {
       const state = this.players.get(player);
-      if (won && state.activity >= MIN_REWARD_ACTIVITY) {
+      if (won && state.rewardEligible && state.activity >= MIN_REWARD_ACTIVITY) {
         const commendations = commendationsFor(player, this.boat.points);
-        // "pest-control:won" { player, boat }: a game won and rewarded (a league's "Complete a game of Novice Pest Control").
-        pluginApi.emitCustomEvent("pest-control:won", { player, boat: this.boat.key });
+        // "pest-control:won" { player, boat }: a game won and rewarded (a league's "Complete a game of Novice Pest Control"; `knightLowest`, the Void Knight's lowest hitpoints in it, for "without letting the Void Knight fall below 150").
+        pluginApi.emitCustomEvent("pest-control:won", { player, boat: this.boat.key, knightLowest: this.knightLowest ?? Infinity });
         setPoints(player, getPoints(player) + commendations);
         const coins = player.getSkillManager().getCombatLevel() * 10;
         player.getInventory().adds(ItemIdentifiers.COINS, coins);
@@ -1012,7 +989,6 @@ class PestControlMatch {
       this.players.delete(player);
       releaseMatchPlayer(player, this.area, this.boat);
     }
-    this.bots.clear();
     this.cleanupStructures();
     this.area.destroy();
     this.cleanupNpcs();
@@ -1037,10 +1013,6 @@ class PestControlWaitingArea extends Area {
     if (!mobile.isPlayer?.()) return;
     const player = mobile.getAsPlayer();
     if (!this.state.queue.includes(player)) this.state.queue.push(player);
-    if (player.isPlayerBot?.() === true && !this.state.queue.some((queued) => queued.isPlayerBot?.() !== true)) {
-      logoutBot(player);
-      return;
-    }
     player.getPacketSender().sendSubInterface(OVERLAY_HUD_UID, LANDER_OVERLAY, 1);
     player.sendMessage(`You have joined the ${this.state.boat.name.toLowerCase()} Pest Control lander.`);
     player.sendMessage(`You currently have ${getPoints(player)} commendation points.`);
@@ -1054,9 +1026,6 @@ class PestControlWaitingArea extends Area {
     if (index !== -1) this.state.queue.splice(index, 1);
     closeOverlay(player);
     if (this.state.queue.length < MIN_PLAYERS) this.state.countdown = LANDER_WAIT_TICKS;
-    if (player.isPlayerBot?.() !== true && !this.state.queue.some((queued) => queued.isPlayerBot?.() !== true)) {
-      this.state.queue.filter((queued) => queued.isPlayerBot?.() === true).forEach(logoutBot);
-    }
   }
 
   process(mobile) {
@@ -1080,35 +1049,9 @@ class PestControlOutpostArea extends Area {
   getName() { return "Void Knights' Outpost"; }
 }
 
-function deployLanderBots(world, state, count, create, track) {
-  const leaving = new Set(world.getRemovePlayerQueue());
-  const waiting = new Set(state.queue);
-  const includePending = bot => {
-    if (bot?.getAttribute?.(ATTR_WAITING_BOAT) === state.boat.key) waiting.add(bot);
-  };
-  world.getAddPlayerQueue().forEach(includePending);
-  world.getPlayers().forEach(includePending);
-  for (const player of leaving) waiting.delete(player);
-  if (waiting.size + count > MAX_PLAYERS) return { ok: false, status: 409, error: "Not enough space on the novice lander." };
-  const bots = [];
-  for (let i = 0; i < count; i++) {
-    // The same native gear sampler can roll a level below novice admission.
-    let bot;
-    for (let attempt = 0; !bot && attempt < 5; attempt++) bot = create(state, true);
-    if (!bot) {
-      for (const created of bots) created.requestLogout();
-      return { ok: false, status: 409, error: "Could not create an eligible novice lander roster." };
-    }
-    bots.push(bot);
-  }
-  for (const bot of bots) track(bot);
-  return { ok: true, spawned: bots.map(bot => bot.getUsername()) };
-}
-
 function createPestControl(api) {
   const matches = new Set();
   const stateByBoat = new Map();
-  let botSerial = 0;
   const boatByGangplank = new Map(BOATS.map((boat) => [boat.gangplankId, boat]));
   const boatByExit = new Map(BOATS.map((boat) => [boat.exitId, boat]));
 
@@ -1122,7 +1065,6 @@ function createPestControl(api) {
         const cycle = World.getProcessCycle();
         if (cycle === this.lastCycle) return;
         this.lastCycle = cycle;
-        adoptPendingBots(this, World.getPlayers());
         this.queue = this.queue.filter((player) => player?.isRegistered?.() !== false && player.getArea?.() === this.area);
         if (this.queue.length >= MAX_PLAYERS) return this.launch();
         if (this.queue.length < MIN_PLAYERS) return;
@@ -1133,7 +1075,6 @@ function createPestControl(api) {
         const players = boardingParty(this.queue);
         const boarding = new Set(players);
         this.queue = this.queue.filter((player) => !boarding.has(player));
-        for (const player of players) player.setAttribute(ATTR_WAITING_BOAT, null);
         this.countdown = LANDER_WAIT_TICKS;
         const match = new PestControlMatch(boat, players, (finished) => matches.delete(finished));
         matches.add(match);
@@ -1145,38 +1086,6 @@ function createPestControl(api) {
 
   const outpostArea = new PestControlOutpostArea();
   AreaManager.areas.push(...[...stateByBoat.values()].map((state) => state.area), outpostArea);
-
-  function spawnLanderBot(state, checkAdmission = false) {
-    const username = `PCBot${++botSerial}`;
-    const bot = createBotPlayer(username, state.boat.waitingLocation, {
-      api,
-      activity: "pest-control",
-      loadPersistence: false,
-      saveRandomizedAppearance: false,
-    });
-    if (!bot) return;
-    bot.setPlayerBot(true);
-    bot.setRunning(true);
-    bot.setAttribute(ATTR_SKIP_PERSISTENCE, true);
-    bot.setAttribute(ATTR_WAITING_BOAT, state.boat.key);
-    applyGeneratedPvpLoadout(
-      bot,
-      { pvp: buildRoamingPvpMetadata({ excludeF2p: true }) },
-      { api }
-    );
-    if (checkAdmission && (bot.getSkillManager().getCombatLevel() < state.boat.level || bot.getAttribute?.(CURRENT_PET_ATTRIBUTE))) {
-      const queue = World.getAddPlayerQueue();
-      const index = queue.indexOf(bot);
-      if (index >= 0) queue.splice(index, 1);
-      return null;
-    }
-    api.emitPlayerLogin({ player: bot, username });
-    return bot;
-  }
-
-  api.onCustomEvent("bots:deploy-pest-control-plan", request => {
-    request.result = deployLanderBots(World, stateByBoat.get("novice"), request.count, spawnLanderBot, request.track);
-  });
 
   function joinBoat(player, boat) {
     const combatLevel = player.getSkillManager().getCombatLevel();
@@ -1190,12 +1099,6 @@ function createPestControl(api) {
     }
     const state = stateByBoat.get(boat.key);
     moveBetweenAreas(player, state.area, boat.waitingLocation.clone());
-    if (player.isPlayerBot?.() !== true) {
-      const pendingBots = World.getAddPlayerQueue().filter((queued) =>
-        queued.isPlayerBot?.() === true && boat.waitingBounds.inside(queued.getLocation())
-      ).length;
-      for (let count = botsNeeded(state.queue.length + pendingBots); count > 0; count--) spawnLanderBot(state);
-    }
   }
 
   api.onPlayerLogin(({ player }) => {
@@ -1364,7 +1267,7 @@ function describeEncounters({ npcIds }) {
 
 module.exports = {
   name: "PestControl",
-  description: "Adds Pest Control: novice, intermediate and veteran boats, portals, void knight defence, commendation points, the Squire's shop, the outpost's score board of wins per lander and the Void seal's Rub.",
+  description: "Adds Pest Control: novice, intermediate and veteran boats, portals, void knight defence, commendation points, the Squire's shop, the Dodgy Squire's Void kit buy-back, the outpost's score board of wins per lander and the Void seal's Rub.",
   members: true,
   register(api) {
     api.onCustomEvent("bestiary:encounters", describeEncounters);
@@ -1380,6 +1283,7 @@ module.exports = {
     api.onServerStartup(announceToGrouping);
     createPestControl(api);
     VoidSeal(api);
+    DodgySquire(api, Rewards);
   },
   _test: {
     BOATS,
@@ -1389,15 +1293,10 @@ module.exports = {
     PORTAL_ORDERS,
     choosePortalOrder,
     clampActivity,
-    botsNeeded,
     boardingParty,
     moveBetweenAreas,
-    adoptPendingBots,
-    deployLanderBots,
-    chooseDefenceTarget: Bots.chooseDefenceTarget,
     DefilerCombatMethod,
     TorcherCombatMethod,
-    Bots,
     PestControlMatch,
     gateGroupKey,
     escapeCrystal,

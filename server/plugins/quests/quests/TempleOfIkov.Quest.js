@@ -4,31 +4,36 @@
  * The words come from the "Temple of Ikov" transcript page; this plugin supplies
  * the variant selector for Lucien, Winelda and the Guardians of Armadyl (all
  * indexed), the start hook, the prose-condition answers, the limpwurt-root
- * teleport, the Fire Warrior kill and the staff hand-in that completes the
- * quest.
+ * teleport, the Fire Warrior kill and the two endings.
  *
- * Stages (varp 26): 10 started, 50 crossed the lava, 60 killed the Fire Warrior,
- * 70 carrying the Staff of Armadyl, 80 complete.
+ * Stages (varp 26, ikov), as live sets them (the user's rev 243 capture TempleOfIkov ticks 212-3173,
+ * and rsprox 1002171): 10 started, 20 the trapped lever searched, 30 the lever pulled safely,
+ * 40 the Fire Warrior killed, 50 Winelda met, 60 the roots handed in (she teleports the player
+ * across the lava), 70 agreed to help the Guardians (Quest Helper: helping Lucien stays at 60 with
+ * the staff), 80 complete. Saves from the old 10/50/60/70 numbering are moved once at login.
  *
- * The world's Lucien spawns (3443/3444) are transform placeholders with no
- * options in this cache, so each quester gets a private working Lucien: 13608
- * (Talk-to only) at the Flying Horse Inn and 13607 (level 14, Talk-to/Attack)
- * at his house. Both are removed on completion/logout. The Fire Warrior (3448)
- * is spawned when his door is opened; Winelda's teleports cross the lava; the
- * push-wall and ice-arrow chest are wired. The staff and the Armadyl pendant
- * live on no map object in this cache, so the plugin grants them on the
- * transcript actions that hand them over.
+ * Lucien is two world NPCs on ikov_lucien_vis (varbit 10753): ikov_lucien1 (13645) at the Flying
+ * Horse Inn shows as 13609 while the value is 0; ikov_lucien2 (13644) at his house shows as
+ * 13608 (Talk-to) at 1 and 13607 (Talk-to, Attack) at 2; 3 hides both. Live moves it 0 -> 1
+ * when the trap is found, 1 -> 2 on "Ok! I'll help!" and 2 -> 3 at completion.
  *
- * The player's side (varp-less attribute) drives the Guardians: agreeing to help
- * them sets "guardians" and hands over the Armadyl pendant; taking Lucien's
- * side in the dialogue sets "lucien" and unlocks taking the staff.
+ * The player's side (varp-less attribute, read by the Varrock Museum) drives the Guardians:
+ * agreeing to help them sets "guardians" and hands over the Armadyl pendant; taking the staff
+ * after beating a guardian sets "lucien".
  */
 module.exports = function registerTempleOfIkovQuest(api) {
   const { Item, Skill, ItemIdentifiers, NpcIdentifiers } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   ObstacleRunner.init(api);
 
+  /** The world NPCs (ikov_lucien1, ikov_lucien2) and what they show as for one player. */
+  const INN_LUCIEN_BASE_ID = 13645;
+  const HOUSE_LUCIEN_BASE_ID = 13644;
+  const INN_LUCIEN_NPC_ID = 13609; // ikov_lucien1_vis: Talk-to
+  const HOUSE_LUCIEN_TALK_NPC_ID = 13608; // ikov_lucien2_vis_noattack: Talk-to
+  const HOUSE_LUCIEN_NPC_ID = 13607; // ikov_lucien2_vis: Talk-to, Attack (level 14)
+  const HOUSE_LUCIEN_IDS = new Set([HOUSE_LUCIEN_BASE_ID, HOUSE_LUCIEN_TALK_NPC_ID, HOUSE_LUCIEN_NPC_ID]);
   const LUCIEN_NPC_IDS = new Set([
     NpcIdentifiers.LUCIEN,
     NpcIdentifiers.LUCIEN_2,
@@ -38,12 +43,16 @@ module.exports = function registerTempleOfIkovQuest(api) {
     NpcIdentifiers.LUCIEN_6,
     3443,
     3444,
+    INN_LUCIEN_BASE_ID,
+    INN_LUCIEN_NPC_ID,
+    ...HOUSE_LUCIEN_IDS,
   ]);
-  /** 13608 has Talk-to only (the inn informant); 13607 is the level-14 fight. */
-  const INN_LUCIEN_NPC_ID = NpcIdentifiers.LUCIEN_5;
-  const HOUSE_LUCIEN_NPC_ID = NpcIdentifiers.LUCIEN_4;
+  const LUCIEN_VIS_VARBIT = 10753; // ikov_lucien_vis
   const WINELDA_NPC_ID = NpcIdentifiers.WINELDA;
+  /** Old saves only: the stages below replaced these flags. */
   const WINELDA_MET_ATTRIBUTE = "temple-of-ikov:met-winelda";
+  const STAGE_LAYOUT_ATTRIBUTE = "temple-of-ikov:stage-layout";
+  const STAGE_LAYOUT = 2;
   const GUARDIAN_NPC_IDS = new Set([
     NpcIdentifiers.GUARDIAN_OF_ARMADYL,
     NpcIdentifiers.GUARDIAN_OF_ARMADYL_2,
@@ -52,9 +61,12 @@ module.exports = function registerTempleOfIkovQuest(api) {
 
   const VARP_TEMPLE_OF_IKOV = 26;
   const STAGE_STARTED = 10;
-  const STAGE_CROSSED_LAVA = 50;
-  const STAGE_FIRE_WARRIOR_KILLED = 60;
-  const STAGE_HAS_STAFF = 70;
+  const STAGE_TRAP_FOUND = 20;
+  const STAGE_LEVER_PULLED = 30;
+  const STAGE_FIRE_WARRIOR_KILLED = 40;
+  const STAGE_MET_WINELDA = 50;
+  const STAGE_CROSSED_LAVA = 60;
+  const STAGE_HELPING_GUARDIANS = 70;
   const STAGE_COMPLETE = 80;
 
   const PENDANT_OF_LUCIEN_ITEM_ID = ItemIdentifiers.PENDANT_OF_LUCIEN;
@@ -64,12 +76,10 @@ module.exports = function registerTempleOfIkovQuest(api) {
   const LIMPWURT_ROOT_ITEM_ID = ItemIdentifiers.LIMPWURT_ROOT;
   const LIMPWURT_REQUIRED = 20;
 
-  // World tiles (cache placements): Lucien placeholders, the fire-warrior door,
-  // the wall north of the skeletons and the Temple of Ikov ice chest.
-  // Wiki: the start is the Flying Horse Inn in East Ardougne (the disguised 3444's placement);
-  // his house, where he is fought or given the staff, is between Edgeville and the GE (3443's).
-  const INN_LUCIEN_TILE = { x: 2573, y: 3321, z: 0 };
-  const HOUSE_LUCIEN_TILE = { x: 3122, y: 3483, z: 0 };
+  // World tiles (cache placements): the fire-warrior door, the wall north of the skeletons
+  // and the Temple of Ikov ice chest.
+  const DOOR_OF_FEAR_IDS = new Set([94, 95]); // ikov_dooroffearl, ikov_dooroffearr
+  const DOOR_OF_FEAR_Y = 9815;
   const BOOTS_STAIRS_DOWN_ID = 98;
   const BOOTS_STAIRS_DOWN_TILE = { x: 2650, y: 9804, z: 0 };
   const FIRE_WARRIOR_DOOR_ID = 93;
@@ -77,9 +87,17 @@ module.exports = function registerTempleOfIkovQuest(api) {
   /** The cache placement: a straight wall piece (shape 0) facing rotation 1. */
   const FIRE_WARRIOR_DOOR_TYPE = 0;
   const FIRE_WARRIOR_DOOR_FACE = 1;
-  const FIRE_WARRIOR_TILE = { x: 2646, y: 9867, z: 0 };
+  // The user's capture tick 1354 and rsprox 1002171: he appears two tiles inside the door.
+  const FIRE_WARRIOR_TILE = { x: 2646, y: 9866, z: 0 };
+  // The user's capture ticks 1353-1363: as he appears the camera cuts to (2641,9868) and turns to
+  // him, turns to the door a tick after his Fire Blast, and comes back 3 ticks after the knock-back.
+  const FIRE_WARRIOR_CAMERA_FROM = { x: 2641, y: 9868, height: 1000 };
+  const FIRE_WARRIOR_CAMERA_HEIGHT = 50;
+  const FIRE_WARRIOR_KNOCKBACK_TICKS = 3;
   const PUSH_WALL_ID = 1597;
   const PUSH_WALL_TILE = { x: 2643, y: 9892, z: 0 };
+  // Counted from the scene's end, a tick after the knock-back starts: 3 after it, as live (1360-1363).
+  const FIRE_WARRIOR_CAMERA_RESET_TICKS = 2;
   // Revision-242 cache gamevals ikov_leverbracket / ikov_mendedlever / ikov_leverdown.
   const LEVER_BRACKET_ID = api.core.ObjectIdentifiers.LEVER_BRACKET;
   const FITTED_LEVER_ID = api.core.ObjectIdentifiers.LEVER_5;
@@ -87,7 +105,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
   const LEVER_BRACKET_TILE = { x: 2671, y: 9804, z: 0 };
   // Rsprox rev 242 recording 912156: ikov_leverdown at t539, then at t543 a mesbox with this text.
   const LEVER_PULL_TEXT = "You hear the clunking of some hidden machinery.";
-  const LEVER_PULL_TEXT_DELAY = 4;
+  const LOCKED_SOUND = 2402; // locked
+  const BRACKET_RESET_TICKS = 19;
   const ICE_GATE_IDS = new Set([api.core.ObjectIdentifiers.GATE_10, api.core.ObjectIdentifiers.GATE_11]);
   const ICE_GATE_UNLOCKED_ATTRIBUTE = "temple-of-ikov:ice-gate-unlocked";
   const TRAPPED_LEVER_ID = api.core.ObjectIdentifiers.LEVER_6;
@@ -99,14 +118,12 @@ module.exports = function registerTempleOfIkovQuest(api) {
   const TRAP_EXIT_ID = api.core.ObjectIdentifiers.TRAPDOOR;
   const TRAP_EXIT_TILE = { x: 2665, y: 9849, z: 0 };
   const TRAP_DISARM_LEVEL = 42;
+  /** Where the unsearched pull drops the player (the user's capture tick 1261). */
+  const TRAP_PIT_TILE = { x: 2682, y: 9855, z: 0 };
+  const STUMBLE_LOOP_SOUND = 2493; // stumble_loop
   const TRAP_DAMAGE = 20;
   const TRAP_DISARMED_ATTRIBUTE = "temple-of-ikov:trap-disarmed";
   const TRAP_DOOR_UNLOCKED_ATTRIBUTE = "temple-of-ikov:trap-door-unlocked";
-  // rsprox_transcripts/242/912156.txt ticks 1236 and 1239-1247: Search plays lever_switch_up_down with its mesbox.
-  // Pull (handled at 1240) moves the quest on at once, macro_lever_switch_down follows a tick later, and a tick
-  // after that the lever shows as ikov_leverdown (88) with synth sound lever (2400) for 5 ticks.
-  const TRAP_PULL_ANIMATION_DELAY = 1;
-  const TRAP_PULL_EFFECT_DELAY = 2;
   const TRAP_LEVER_DOWN_TICKS = 5;
   const LEVER_SOUND = 2400; // lever
   const ICE_CHEST_CLOSED_ID = 103;
@@ -154,7 +171,9 @@ module.exports = function registerTempleOfIkovQuest(api) {
   const bridgeApproaches = new WeakMap(), bridgePassages = new WeakMap(), bridgeOrigins = new WeakMap();
 
 
-  const START_HOOK = "quest:temple-of-ikov:start";
+  const START_LINE_PREFIX = "Here is my pendant.";
+  const SKILL_WARNING_STEP_ID = "HHJ-zD";
+  const LOST_PENDANT_STEP_ID = "BH3ct0";
   /** Winelda's root hand-in (UB9hSI) and her repeat teleport (7xhwuW). */
   const WINELDA_ROOT_TELEPORT_STEP_ID = "UB9hSI";
   const WINELDA_REPEAT_TELEPORT_STEP_ID = "7xhwuW";
@@ -173,8 +192,22 @@ module.exports = function registerTempleOfIkovQuest(api) {
   /** Every hostile Guardian action in the imported Temple of Ikov transcript. */
   const GUARDIAN_ATTACK_STEP_IDS = new Set([
     "ir-ZYZ", "Z00rUz", "GUJaTp", "yrI1iq", "yPcDYb", "yW7QWI", "KcVBoC", TAKE_STAFF_ACTION_ID,
+    "1rbR2r", // after the quest, to a player who sided with Lucien
   ]);
-  const ARMADYL_PENDANT_LINE = "He must be gaining in power again. If you can defeat him he will be banished from this plane for a while. You will need this pendant to attack him.";
+  /** The Guardians' conversations after the quest are on their own page. */
+  const GUARDIAN_PAGE = "Guardian of Armadyl";
+  const GUARDIAN_AFTER_HELPING_VARIANT = "standard-dialogue-after-the-completion-of-temple-of-ikov-if-sided-against-lucien";
+  const GUARDIAN_AFTER_LUCIEN_VARIANT = "standard-dialogue-after-the-completion-of-temple-of-ikov-if-sided-with-lucien";
+  const ANOTHER_ARMADYL_PENDANT_STEP_ID = "ASjFMa"; // "The guardian gives you another pendant."
+  const GIVE_STAFF_STEP_ID = "VBn1hb"; // "You give Lucien the Staff of Armadyl."
+  const FIRE_WARRIOR_ATTACK_STEP_ID = "Ro3B9M"; // "A mighty hero!"
+  const GUARDIAN_INTRO_VARIANT = "inside-the-dungeon-talking-to-a-guardian-of-armadyl-while-not-wearing-the-pendant-of-lucien";
+  const HELP_GUARDIANS_OPTION = "Ok! I'll help!";
+  const LOST_ARMADYL_PENDANT_LINE = "Not yet, I've lost the pendant you gave me!";
+  const PENDANT_GIVEN_STEP_ID = "UvrBfr"; // "The guardian has given you a pendant."
+  const HOLY_WATER_STEP_ID = "SCMYbP"; // "The guardian splashes holy water over you." (a mesbox, tick 2496)
+  /** Live's house conversation once the player has agreed to kill him (tick 3141; not on the Wiki). */
+  const HOUSE_LUCIEN_GUARDIANS_VARIANT = "finishing-up-talking-to-lucien-after-agreeing-to-help-the-guardians";
   const STAFF_TABLE_TILE = { x: 2638, y: 9906, z: 0 };
   const STAFF_CHALLENGE_VARIANT = "inside-the-dungeon-taking-the-staff-of-armadyl-while-helping-lucien";
 
@@ -185,7 +218,6 @@ module.exports = function registerTempleOfIkovQuest(api) {
 
   let quest;
   /** Private owner-only NPCs, one set per player, never world-visible. */
-  const lucienSpawnsByPlayer = new WeakMap();
   const fireWarriorByPlayer = new WeakMap();
   const fireWarriorScenes = new WeakMap();
   const announcedFireWarriors = new WeakSet();
@@ -205,9 +237,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
   const STUMBLE_BACK_DELAY = 30;
   const iceChestsByPlayer = new WeakMap();
   const bracketByPlayer = new WeakMap();
-  const trapTasksByPlayer = new WeakMap();
   const trapLeverDownByPlayer = new WeakMap();
-  const LUCIEN_PRIVATE_NPC_IDS = new Set([INN_LUCIEN_NPC_ID, HOUSE_LUCIEN_NPC_ID]);
+  const trapTasksByPlayer = new WeakMap();
   const FIRE_WARRIOR_PRIVATE_NPC_IDS = new Set([FIRE_WARRIOR_NPC_ID]);
   const guardianChallenges = new WeakMap();
   const defeatedGuardian = new WeakMap();
@@ -226,6 +257,12 @@ module.exports = function registerTempleOfIkovQuest(api) {
   const ownsQuestItem = (player, itemId) =>
     held(player, itemId) || player.getEquipment().getAmount(itemId) > 0
       || player.getBanks().some(bank => bank?.getAmount(itemId) > 0);
+  /** Into the inventory, or on the floor when it is full (the Wiki transcript's note on both pendants). */
+  function giveOrDrop(player, itemId) {
+    const item = new Item(itemId, 1);
+    if (player.getInventory().getAddableAmount(item) > 0) player.getInventory().adds(itemId, 1);
+    else api.core.ItemOnGroundManager.registerLocation(player, item, player.getLocation().clone());
+  }
   const wearingLucienPendant = player =>
     player.getEquipment().getItems().some(item => item?.getId?.() === PENDANT_OF_LUCIEN_ITEM_ID);
 
@@ -242,50 +279,70 @@ module.exports = function registerTempleOfIkovQuest(api) {
     return new api.core.Location(tile.x, tile.y, tile.z);
   }
 
+  const hl = (text) => `<col=800000>${text}</col>`;
+  const struck = (lines) => lines.map((line) => `<str>${line}</str>`);
+  /** Live's journal (the user's capture TempleOfIkov ticks 525/604, 1494, 1898 and 2507). */
+  const JOURNAL_START = [
+    `${hl("Lucien")} has asked me to retrieve the ${hl("Staff of Armadyl")} from`,
+    `the ${hl("Temple of Ikov")}. The entrance is near ${hl("Hemenster")}. He has`,
+    `given me a ${hl("pendant")} so I can enter the ${hl("chamber of fear")}.`,
+  ];
+  const JOURNAL_START_DONE = [
+    "Lucien has asked me to retrieve the Staff of Armadyl from",
+    "the Temple of Ikov. The entrance is near Hemenster. He has",
+    "given me a pendant so I can enter the chamber of fear.",
+  ];
+  const JOURNAL_DUNGEON_DONE = [
+    "I have entered the chamber of fear. I found a trap on a lever",
+    "and have disabled it. I pulled the lever; I went into another",
+    "chamber and was attacked by a Fire Warrior! I killed it using",
+    "arrows made of ice and my trusty bow.",
+  ];
+  const JOURNAL_LAVA_DONE = [
+    "My path was blocked by lava. Winelda teleported me across",
+    "after I got her twenty limpwurt roots.",
+  ];
+
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
     if (stage >= STAGE_COMPLETE) {
-      return [
-        "<str>I recovered the Staff of Armadyl.</str>",
-        "<str>I decided the fate of Lucien and the guardians.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
+      // Ours: the completed page was not recorded.
+      return [...struck(JOURNAL_START_DONE), ...struck(JOURNAL_DUNGEON_DONE), "", ...struck(JOURNAL_LAVA_DONE),
+        "", "<col=ff0000>QUEST COMPLETE!</col>"];
     }
-    if (stage >= STAGE_HAS_STAFF) {
-      if (sideOf(player) === SIDE_GUARDIANS) {
-        return [
-          "I refused to steal the Staff of Armadyl.",
-          "I must defeat <col=800000>Lucien</col> while wearing the",
-          "Armadyl pendant.",
-        ];
+    if (stage >= STAGE_HELPING_GUARDIANS) {
+      return [...struck(JOURNAL_START_DONE), ...struck(JOURNAL_DUNGEON_DONE), "",
+        `I agreed to help the ${hl("Guardians of Armadyl")}, I will kill ${hl("Lucien")}. The`,
+        `guardians gave me a ${hl("pendant")} that I will need to enable me to`,
+        "attack him"];
+    }
+    if (stage >= STAGE_CROSSED_LAVA) {
+      const lines = [...struck(JOURNAL_START_DONE), ...struck(JOURNAL_DUNGEON_DONE), "", ...struck(JOURNAL_LAVA_DONE)];
+      // Ours (Quest Helper's step; Lucien's side was not recorded).
+      if (sideOf(player) === SIDE_LUCIEN) lines.push("", `I have the ${hl("Staff of Armadyl")}. I should take it to ${hl("Lucien")}.`);
+      return lines;
+    }
+    if (stage >= STAGE_MET_WINELDA) {
+      return [...struck(JOURNAL_START_DONE), ...struck(JOURNAL_DUNGEON_DONE), "",
+        `My path is blocked by lava. ${hl("Winelda")} will teleport me across if I`,
+        `first get her ${hl("twenty limpwurt roots")}`];
+    }
+    if (stage >= STAGE_TRAP_FOUND) {
+      // Ours: stages 20-40 were not recorded; their lines are live's stage-50 summary as far as it goes.
+      const lines = [...JOURNAL_START, "", "I have entered the chamber of fear. I found a trap on a lever",
+        stage >= STAGE_LEVER_PULLED ? "and have disabled it. I pulled the lever." : "and have disabled it."];
+      if (stage >= STAGE_FIRE_WARRIOR_KILLED) {
+        lines[lines.length - 1] = "and have disabled it. I pulled the lever; I went into another";
+        lines.push("chamber and was attacked by a Fire Warrior! I killed it using", "arrows made of ice and my trusty bow.");
       }
-      return [
-        "I found the Guardians of Armadyl.",
-        "I must decide who receives the <col=800000>Staff of Armadyl</col>.",
-      ];
+      return lines;
     }
-    if (stage >= STAGE_FIRE_WARRIOR_KILLED
-      || (player.getAttribute(FIRE_WARRIOR_DEFEATED_ATTRIBUTE) === 1 && stage >= STAGE_CROSSED_LAVA)) {
-      return [
-        "I defeated the Fire Warrior of Lesarkus.",
-        "I should search the Temple of Ikov for the guardians.",
-      ];
-    }
-    if (stage >= STAGE_STARTED && player.getAttribute(FIRE_WARRIOR_DEFEATED_ATTRIBUTE) === 1) {
-      return ["I defeated the Fire Warrior of Lesarkus.",
-        "I need <col=800000>20 limpwurt roots</col> and must find Winelda."];
-    }
-    if (stage >= STAGE_STARTED) {
-      return [
-        "Lucien gave me his pendant.",
-        "I need <col=800000>20 limpwurt roots</col> and must find Winelda.",
-      ];
-    }
+    if (stage >= STAGE_STARTED) return JOURNAL_START;
     return [
-      "I can start this quest by speaking to <col=800000>Lucien</col>",
-      "at the Flying Horse Inn in East Ardougne.",
-      "It requires 42 Thieving.",
+      `I can start this quest by speaking to ${hl("Lucien")} in the`,
+      `${hl("Flying Horse Inn")} in East Ardougne.`,
+      "",
+      `I must have level 42 ${hl("Thieving")} and level 40 ${hl("Ranged")}.`,
     ];
   }
 
@@ -296,25 +353,28 @@ module.exports = function registerTempleOfIkovQuest(api) {
     player.getSkillManager().addExperiences(Skill.FLETCHING, 8000);
   }
 
+  const lostLucienPendantAtHouse = (player) => {
+    const stage = quest.getStage(player);
+    return stage >= STAGE_TRAP_FOUND && stage < STAGE_HELPING_GUARDIANS && sideOf(player) !== SIDE_GUARDIANS
+      && !ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID);
+  };
+  /** The steps of the inn transcript's "If the player lost the pendant:" branch. */
+  const lostPendantBranch = (steps) =>
+    steps.find(step => step.type === "condition" && /lost the pendant/i.test(step.text ?? ""))?.steps ?? [];
+
   /** Which transcript variant each speaker plays, by quest stage and side. */
   function selectVariant({ npcId, player }) {
     const stage = quest.getStage(player);
     if (LUCIEN_NPC_IDS.has(npcId)) {
-      if (npcId === HOUSE_LUCIEN_NPC_ID || npcId === 3444) {
-        return stage >= STAGE_HAS_STAFF
-          ? "finishing-up-talking-to-lucien-near-varrock"
-          : "starting-out-talking-to-lucien-again";
+      if (HOUSE_LUCIEN_IDS.has(npcId) || npcId === 3443) {
+        return stage >= STAGE_HELPING_GUARDIANS ? HOUSE_LUCIEN_GUARDIANS_VARIANT : "finishing-up-talking-to-lucien-near-varrock";
       }
-      if (stage === 0) return "starting-out-talking-to-lucien";
-      if (stage < STAGE_COMPLETE) return "starting-out-talking-to-lucien-again";
-      return "finishing-up-talking-to-lucien-near-varrock";
+      return stage < STAGE_STARTED ? "starting-out-talking-to-lucien" : "starting-out-talking-to-lucien-again";
     }
     if (npcId === WINELDA_NPC_ID) {
-      // Existing paid saves keep the free repeat. Starting the quest alone is
-      // not a meeting; the documented full-root first-talk shortcut still applies.
+      // rsprox 1002171: with the twenty roots at the first talk she takes them at once (40 -> 60).
       if (stage >= STAGE_CROSSED_LAVA) return "inside-the-dungeon-talking-to-winelda-after-giving-the-limpwurts";
-      if (player.getAttribute(WINELDA_MET_ATTRIBUTE) === 1
-        || (stage >= STAGE_STARTED && limpwurtCount(player) >= LIMPWURT_REQUIRED))
+      if (stage >= STAGE_MET_WINELDA || (stage >= STAGE_STARTED && limpwurtCount(player) >= LIMPWURT_REQUIRED))
         return "inside-the-dungeon-talking-to-winelda-again";
       return "inside-the-dungeon-talking-to-winelda";
     }
@@ -322,7 +382,10 @@ module.exports = function registerTempleOfIkovQuest(api) {
       if (wearingLucienPendant(player)) {
         return "inside-the-dungeon-talking-to-a-guardian-of-armadyl-while-wearing-the-pendant-of-lucien";
       }
-      if (stage >= STAGE_HAS_STAFF) {
+      if (quest.isComplete(player)) {
+        return sideOf(player) === SIDE_LUCIEN ? GUARDIAN_AFTER_LUCIEN_VARIANT : GUARDIAN_AFTER_HELPING_VARIANT;
+      }
+      if (sideOf(player) === SIDE_LUCIEN && held(player, STAFF_OF_ARMADYL_ITEM_ID)) {
         return "inside-the-dungeon-talking-to-a-guardian-of-armadyl-while-carrying-the-staff-of-armadyl";
       }
       const side = sideOf(player);
@@ -344,9 +407,11 @@ module.exports = function registerTempleOfIkovQuest(api) {
   function answerCondition({ player, npcId, text }) {
     if (!LUCIEN_NPC_IDS.has(npcId) && !GUARDIAN_NPC_IDS.has(npcId) && npcId !== WINELDA_NPC_ID && npcId !== FIRE_WARRIOR_NPC_ID) return null;
     const value = String(text).toLowerCase();
-    if (value.includes("inventory is full")) return false;
-    if (value.includes("lost the pendant")) return !held(player, PENDANT_OF_LUCIEN_ITEM_ID);
-    if (value.includes("still has the pendant")) return held(player, PENDANT_OF_LUCIEN_ITEM_ID);
+    if (value.includes("inventory is full")) return player.getInventory().isFull();
+    // Wiki transcript: a warning before the start, not a refusal; the levels are needed to finish.
+    if (value.includes("skill levels are lower")) return startWarning(player) !== null;
+    if (value.includes("lost the pendant")) return !ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID);
+    if (value.includes("still has the pendant")) return ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID);
     if (value.includes("with 42 thieving")) return thievingLevel(player) >= 42;
     if (value.includes("without 42 thieving")) return thievingLevel(player) < 42;
     if (value.includes("chest has arrows")) return false;
@@ -357,15 +422,21 @@ module.exports = function registerTempleOfIkovQuest(api) {
       return count >= 1 && count <= 19;
     }
     if (value.includes("20 limpwurt roots")) return limpwurtCount(player) >= LIMPWURT_REQUIRED;
-    if (value.includes("lost the armadyl pendant")) return !held(player, ARMADYL_PENDANT_ITEM_ID);
-    if (value.includes("still has the armadyl pendant")) return held(player, ARMADYL_PENDANT_ITEM_ID);
+    if (value.includes("lost the armadyl pendant")) return !ownsQuestItem(player, ARMADYL_PENDANT_ITEM_ID);
+    if (value.includes("still has the armadyl pendant")) return ownsQuestItem(player, ARMADYL_PENDANT_ITEM_ID);
+    // The Guardians' page after the quest; a worn pendant counts as carried.
+    if (value.includes("armadyl pendant in their")) {
+      const owns = value.includes("bank") ? ownsQuestItem(player, ARMADYL_PENDANT_ITEM_ID)
+        : held(player, ARMADYL_PENDANT_ITEM_ID) || wearingArmadylPendant(player);
+      return value.includes("does not have") ? !owns : owns;
+    }
     if (value.includes("does not have the staff")) return !held(player, STAFF_OF_ARMADYL_ITEM_ID);
     if (value.includes("has the staff")) return held(player, STAFF_OF_ARMADYL_ITEM_ID);
     return null;
   }
 
   // ==========================================================================
-  // Private Lucien / Fire Warrior spawns
+  // The private Fire Warrior; Lucien's visibility
   // ==========================================================================
 
   function spawnPrivateNpc(player, id, tile) {
@@ -402,39 +473,40 @@ module.exports = function registerTempleOfIkovQuest(api) {
     for (const npc of stale) api.removeNpc(npc);
   }
 
-  /**
-   * The inn Lucien exists from login while the quest is open; his house double
-   * (the attackable one) exists once the quest has started.
-   */
-  function ensureLucien(player) {
-    if (quest.isComplete(player)) {
-      removeLucien(player);
-      return;
-    }
-    let entry = lucienSpawnsByPlayer.get(player);
-    if (!entry) {
-      removeStalePrivateSpawns(player, LUCIEN_PRIVATE_NPC_IDS);
-      entry = { inn: null, house: null };
-      lucienSpawnsByPlayer.set(player, entry);
-    }
-    if (!entry.inn) entry.inn = spawnPrivateNpc(player, INN_LUCIEN_NPC_ID, INN_LUCIEN_TILE);
-    if (quest.getStage(player) >= STAGE_STARTED && !entry.house) {
-      entry.house = spawnPrivateNpc(player, HOUSE_LUCIEN_NPC_ID, HOUSE_LUCIEN_TILE);
-    }
+  /** ikov_lucien_vis for a stage: see the header. */
+  function lucienVisibility(player) {
+    const stage = quest.getStage(player);
+    if (stage >= STAGE_COMPLETE) return 3;
+    if (stage >= STAGE_HELPING_GUARDIANS) return 2;
+    if (stage >= STAGE_TRAP_FOUND) return 1;
+    return 0;
   }
 
-  function removeLucien(player) {
-    lucienConversations.delete(player);
-    const entry = lucienSpawnsByPlayer.get(player);
-    if (!entry) return;
-    lucienSpawnsByPlayer.delete(player);
-    if (entry.inn) api.removeNpc(entry.inn);
-    if (entry.house) api.removeNpc(entry.house);
+  function showLucien(player) {
+    player.getPacketSender().sendVarbit(LUCIEN_VIS_VARBIT, lucienVisibility(player));
+  }
+
+  /**
+   * Saves from before the live numbering: 50 crossed the lava, 60 killed the Fire Warrior after
+   * crossing, 70 carried the staff on Lucien's side; the steps before them were flags.
+   */
+  function migrateStages(player) {
+    if (player.getAttribute(STAGE_LAYOUT_ATTRIBUTE) === STAGE_LAYOUT) return;
+    player.setAttribute(STAGE_LAYOUT_ATTRIBUTE, STAGE_LAYOUT);
+    const old = quest.getStage(player);
+    if (old <= 0 || old >= STAGE_COMPLETE) return;
+    const flag = (key) => player.getAttribute(key) === 1;
+    let stage = STAGE_STARTED;
+    if (old > STAGE_STARTED) stage = STAGE_CROSSED_LAVA;
+    else if (flag(FIRE_WARRIOR_DEFEATED_ATTRIBUTE)) stage = flag(WINELDA_MET_ATTRIBUTE) ? STAGE_MET_WINELDA : STAGE_FIRE_WARRIOR_KILLED;
+    else if (flag(TRAP_DOOR_UNLOCKED_ATTRIBUTE)) stage = STAGE_LEVER_PULLED;
+    else if (flag(TRAP_DISARMED_ATTRIBUTE)) stage = STAGE_TRAP_FOUND;
+    if (stage === STAGE_CROSSED_LAVA && sideOf(player) === SIDE_GUARDIANS) stage = STAGE_HELPING_GUARDIANS;
+    if (stage !== old) quest.setStage(player, stage);
   }
 
   function defeatedFireWarrior(player) {
-    return player.getAttribute(FIRE_WARRIOR_DEFEATED_ATTRIBUTE) === 1
-      || quest.getStage(player) >= STAGE_FIRE_WARRIOR_KILLED || quest.isComplete(player);
+    return quest.getStage(player) >= STAGE_FIRE_WARRIOR_KILLED;
   }
 
   function ensureFireWarrior(player) {
@@ -459,7 +531,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
   }
 
   function removeSpawns(player) {
-    removeLucien(player);
+    lucienConversations.delete(player);
     removeFireWarrior(player);
   }
 
@@ -468,6 +540,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
   // ==========================================================================
 
   /** Wiki: 42 Thieving and 40 Ranged. */
+  const RECOMMENDED_COMBAT_LEVEL = 45;
   const REQUIRED_SKILLS = [
     { skill: Skill.THIEVING, level: 42, label: "Thieving" },
     { skill: Skill.RANGED, level: 40, label: "Ranged" },
@@ -478,36 +551,52 @@ module.exports = function registerTempleOfIkovQuest(api) {
     return REQUIRED_SKILLS.filter((requirement) => skills.getMaxLevel(requirement.skill) < requirement.level);
   }
 
-  function notifySkillRequirements(player) {
-    for (const requirement of missingSkillRequirements(player)) {
-      player.sendMessage(
-        `You need a ${requirement.label} level of at least ${requirement.level} to start this quest.`
-      );
-    }
+  /**
+   * The Wiki shows the start warning "without the required skills or recommended combat level" but gives only the
+   * text for lacking both; the single-cause texts are the ones other quests' transcripts have.
+   */
+  function startWarning(player) {
+    const skills = missingSkillRequirements(player).length > 0;
+    const combat = player.getSkillManager().getCombatLevel() < RECOMMENDED_COMBAT_LEVEL;
+    if (!skills && !combat) return null;
+    const level = `lower than the recommended level of ${RECOMMENDED_COMBAT_LEVEL}.`;
+    if (!skills) return `Before starting this quest, be aware that your combat level is ${level}`;
+    return "Before starting this quest, be aware that one or more of your skill levels are lower than what is required to fully complete it."
+      + (combat ? ` Your combat level is also ${level}` : "");
   }
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (!LUCIEN_NPC_IDS.has(npcId) || hook !== START_HOOK) return;
-    if (quest.getStage(player) < STAGE_STARTED) {
-      if (missingSkillRequirements(player).length > 0) {
-        notifySkillRequirements(player);
-        return;
-      }
-      quest.setStage(player, STAGE_STARTED);
-      if (!held(player, PENDANT_OF_LUCIEN_ITEM_ID)) {
-        player.getInventory().adds(PENDANT_OF_LUCIEN_ITEM_ID, 1);
-      }
-      ensureLucien(player);
-    }
+  // The page hooks the start on "Yes."; live starts it, and hands over the pendant, as Lucien's
+  // "Here is my pendant." line opens (the user's rev 243 capture TempleOfIkov tick 276).
+  function startQuest(player) {
+    if (quest.getStage(player) >= STAGE_STARTED) return;
+    quest.setStage(player, STAGE_STARTED);
+    player.sendMessage(questStartMessage(player, PAGE));
+    if (!held(player, PENDANT_OF_LUCIEN_ITEM_ID)) player.getInventory().adds(PENDANT_OF_LUCIEN_ITEM_ID, 1);
   }
 
   /** Agreeing to help the Guardians hands over the Armadyl pendant (9p_LQ7). */
   function handleDialogueLine(event) {
+    const baseId = event.npc?.getId?.();
+    if ((baseId === INN_LUCIEN_BASE_ID || baseId === HOUSE_LUCIEN_BASE_ID) && event.step?.type === "line"
+      && event.step.speaker === "Lucien") {
+      // Live heads Lucien's lines with the world NPC's own id (ikov_lucien1/ikov_lucien2).
+      event.speakerId = baseId;
+      if (baseId === INN_LUCIEN_BASE_ID && event.text.startsWith(START_LINE_PREFIX)
+        && quest.getStage(event.player) < STAGE_STARTED) {
+        const { player } = event;
+        event.before = () => startQuest(player);
+      }
+      if (event.text === LUCIEN_DEFEAT_LINE && lucienDefeats.has(event.player)) event.holdTicks = LUCIEN_DEFEAT_LINE_HOLD_TICKS;
+      return;
+    }
     if (event.npcId === WINELDA_NPC_ID && WINELDA_INTRO_END_LINES.has(event.text)
       && event.pages?.some(page => page.page === PAGE && page.variants?.includes(WINELDA_INTRO_VARIANT))) {
       // Lines are compiled ahead of time. Mark only when this final line is
       // actually reached, so interrupting or double-clicking cannot skip the introduction.
-      event.before = () => event.player.setAttribute(WINELDA_MET_ATTRIBUTE, 1);
+      // Live: 50 as this last line of her introduction shows (the user's capture tick 1493).
+      event.before = () => {
+        if (quest.getStage(event.player) === STAGE_FIRE_WARRIOR_KILLED) quest.setStage(event.player, STAGE_MET_WINELDA);
+      };
       return;
     }
     if (event.npcId === FIRE_WARRIOR_NPC_ID && event.step?.presentation === "overhead"
@@ -517,59 +606,69 @@ module.exports = function registerTempleOfIkovQuest(api) {
       event.actors = scene && scene.npc === event.npc && currentFireWarriorScene(event.player, scene)
         ? [scene.npc] : [];
       const blast = event.text === FIRE_WARRIOR_BLAST_LINE;
+      // Live (ticks 1356-1360): his second line a tick after the first, the knock-back 3 ticks after that.
+      event.overheadTicks = blast ? FIRE_WARRIOR_KNOCKBACK_TICKS : 1;
       event.before = () => {
         if (scene && !currentFireWarriorScene(event.player, scene)) finishFireWarriorScene(event.player, scene);
         else if (scene && blast) playFireWarriorBlast(event.player, scene.npc);
+        else if (scene) fireWarriorCameraAt(event.player, FIRE_WARRIOR_TILE, WINELDA_CAMERA_PAN);
       };
       return;
     }
     if (!GUARDIAN_NPC_IDS.has(event.npcId)) return;
-    if (event.text === ARMADYL_PENDANT_LINE && event.pages?.some(page => page.page === PAGE
-      && page.variants?.includes("inside-the-dungeon-talking-to-a-guardian-of-armadyl-while-not-wearing-the-pendant-of-lucien"))) {
+    // Wiki (Armadyl pendant): a guardian gives another to a player helping them; the transcript's
+    // lost-pendant branch shows no hand-over, so this reuses the recorded wording (Ours, as a game message).
+    if (event.text === LOST_ARMADYL_PENDANT_LINE && event.step?.player === LOST_ARMADYL_PENDANT_LINE) {
       const { player } = event;
-      const conversation = guardianConversations.get(player);
-      const manager = player.getDialogueManager();
-      const finishHandover = () => {
-        if (!conversation || manager.getOwner() !== conversation.owner) return;
-        player.getPacketSender().closeChatboxFor(conversation.owner);
-        if (manager.getOwner() === conversation.owner) manager.reset();
-        if (guardianConversations.get(player) === conversation) guardianConversations.delete(player);
-      };
       event.before = () => {
-        const npc = conversation?.npc;
-        const here = player.getLocation(), there = npc?.getLocation();
-        if (!conversation || guardianConversations.get(player) !== conversation
-          || manager.getOwner() !== conversation.owner || !(manager.getCurrent() instanceof api.core.ActionDialogue)
-          || event.npc !== npc || event.npcId !== conversation.npcId || !player.isRegistered() || player.getHitpoints() <= 0
-          || !npc?.isRegistered() || npc.getHitpoints() <= 0 || npc.getId() !== conversation.npcId
-          || npc.getIndex() !== conversation.npcIndex
-          || api.core.World.getNpcs().get(conversation.npcIndex) !== npc
-          || (npc.getOwner() != null && npc.getOwner() !== player)
-          || npc.getPrivateArea() !== conversation.privateArea || player.getPrivateArea() !== conversation.privateArea
-          || here.getZ() !== conversation.plane || there.getZ() !== conversation.plane
-          || Math.max(Math.abs(here.getX() - there.getX()), Math.abs(here.getY() - there.getY())) > 1
-          || npc.getInteractingMobile() !== player || wearingLucienPendant(player)
-          || conversation.stage < STAGE_STARTED || quest.getStage(player) !== conversation.stage || quest.isComplete(player)) {
-          finishHandover(); return;
-        }
-        if (!ownsQuestItem(player, ARMADYL_PENDANT_ITEM_ID)) {
-          const inventory = player.getInventory();
-          if (inventory.getAddableAmount(new Item(ARMADYL_PENDANT_ITEM_ID, 1)) < 1) {
-            inventory.full();
-            // End this handover before its line/tail; a subsequent Talk-to can retry.
-            finishHandover();
-            return;
-          }
-          const before = inventory.getAmount(ARMADYL_PENDANT_ITEM_ID);
-          inventory.adds(ARMADYL_PENDANT_ITEM_ID, 1);
-          if (inventory.getAmount(ARMADYL_PENDANT_ITEM_ID) !== before + 1) {
-            finishHandover(); return;
-          }
-          player.sendMessage("The guardian hands you an Armadyl pendant.");
-        }
+        if (quest.getStage(player) !== STAGE_HELPING_GUARDIANS || sideOf(player) !== SIDE_GUARDIANS
+          || ownsQuestItem(player, ARMADYL_PENDANT_ITEM_ID)) return;
+        giveOrDrop(player, ARMADYL_PENDANT_ITEM_ID);
+        player.sendMessage("The guardian has given you a pendant.");
+      };
+      return;
+    }
+    // Live moves the quest to 70 (and Lucien to his attackable form) on the option itself (tick 2506).
+    if (event.text === HELP_GUARDIANS_OPTION && event.step?.player === HELP_GUARDIANS_OPTION
+      && event.pages?.some(page => page.page === PAGE && page.variants?.includes(GUARDIAN_INTRO_VARIANT))) {
+      const { player } = event;
+      event.before = () => {
+        const stage = quest.getStage(player);
+        if (stage < STAGE_CROSSED_LAVA || stage >= STAGE_HELPING_GUARDIANS || sideOf(player) === SIDE_LUCIEN) return;
         player.setAttribute(SIDE_ATTRIBUTE, SIDE_GUARDIANS);
+        quest.setStage(player, STAGE_HELPING_GUARDIANS);
       };
     }
+  }
+
+  /** "The guardian has given you a pendant." is an objectbox with the pendant (tick 2519), the item given with it. */
+  function handOverArmadylPendant(event) {
+    const { player } = event;
+    const conversation = guardianConversations.get(player);
+    const manager = player.getDialogueManager();
+    const npc = conversation?.npc;
+    const here = player.getLocation(), there = npc?.getLocation();
+    const finishHandover = () => {
+      event.handled = true;
+      event.end = true;
+      if (guardianConversations.get(player) === conversation) guardianConversations.delete(player);
+    };
+    if (!conversation || manager.getOwner() !== conversation.owner || !(manager.getCurrent() instanceof api.core.ActionDialogue)
+      || event.npc !== npc || event.npcId !== conversation.npcId || !player.isRegistered() || player.getHitpoints() <= 0
+      || !npc?.isRegistered() || npc.getHitpoints() <= 0 || npc.getId() !== conversation.npcId
+      || npc.getIndex() !== conversation.npcIndex
+      || api.core.World.getNpcs().get(conversation.npcIndex) !== npc
+      || (npc.getOwner() != null && npc.getOwner() !== player)
+      || npc.getPrivateArea() !== conversation.privateArea || player.getPrivateArea() !== conversation.privateArea
+      || here.getZ() !== conversation.plane || there.getZ() !== conversation.plane
+      || Math.max(Math.abs(here.getX() - there.getX()), Math.abs(here.getY() - there.getY())) > 1
+      || wearingLucienPendant(player) || quest.getStage(player) !== STAGE_HELPING_GUARDIANS
+      || sideOf(player) !== SIDE_GUARDIANS) {
+      finishHandover();
+      return;
+    }
+    if (!ownsQuestItem(player, ARMADYL_PENDANT_ITEM_ID)) giveOrDrop(player, ARMADYL_PENDANT_ITEM_ID);
+    event.box = { items: [ARMADYL_PENDANT_ITEM_ID] };
   }
 
   function takeLimpwurts(player) {
@@ -611,10 +710,39 @@ module.exports = function registerTempleOfIkovQuest(api) {
 
   function handleAction(event) {
     const { player, npcId, stepId } = event;
+    // Wiki transcript: "Lucien has given you another pendant!" as an item box; it drops to the floor
+    // when the inventory is full. Not recorded.
+    if (stepId === LOST_PENDANT_STEP_ID && event.kind === "message" && LUCIEN_NPC_IDS.has(npcId)) {
+      if (quest.getStage(player) < STAGE_STARTED || quest.isComplete(player)
+        || ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID)) { event.end = true; return; }
+      giveOrDrop(player, PENDANT_OF_LUCIEN_ITEM_ID);
+      event.box = { items: [PENDANT_OF_LUCIEN_ITEM_ID] };
+      return;
+    }
+    // The Wiki's warning before the start menu, shown as a box as other quests' start warnings are (Ours).
+    if (stepId === SKILL_WARNING_STEP_ID && event.kind === "message" && LUCIEN_NPC_IDS.has(npcId)) {
+      event.text = startWarning(player) ?? event.text;
+      event.box = { statement: true };
+      return;
+    }
+    // An item box with the staff (Wiki transcript); the staff itself goes with the completion below.
+    if (stepId === GIVE_STAFF_STEP_ID && event.kind === "message" && LUCIEN_NPC_IDS.has(npcId)) {
+      event.box = { items: [STAFF_OF_ARMADYL_ITEM_ID] };
+      return;
+    }
+    if (npcId === FIRE_WARRIOR_NPC_ID && stepId === FIRE_WARRIOR_ATTACK_STEP_ID) {
+      const npc = event.npc;
+      if (!npc?.isRegistered() || npc.getHitpoints() <= 0 || npc.getOwner() !== player) return;
+      event.handled = true;
+      event.end = true;
+      player.getPacketSender().sendInterfaceRemoval();
+      npc.getCombat().attack(player);
+      return;
+    }
     if (npcId === WINELDA_NPC_ID) {
       if (stepId === WINELDA_ROOT_TELEPORT_STEP_ID) {
-        if (quest.getStage(player) < STAGE_STARTED || quest.isComplete(player)) return;
-        if (quest.getStage(player) >= STAGE_CROSSED_LAVA) return;
+        const stage = quest.getStage(player);
+        if (stage < STAGE_FIRE_WARRIOR_KILLED || stage >= STAGE_CROSSED_LAVA) return;
         if (limpwurtCount(player) < LIMPWURT_REQUIRED || ObstacleRunner.isBusy(player)) return;
         takeLimpwurts(player);
         quest.setStage(player, STAGE_CROSSED_LAVA);
@@ -656,6 +784,18 @@ module.exports = function registerTempleOfIkovQuest(api) {
       api.getTaskManager().submit(task);
       return;
     }
+    if (GUARDIAN_NPC_IDS.has(npcId) && event.kind === "message") {
+      if (stepId === PENDANT_GIVEN_STEP_ID) handOverArmadylPendant(event);
+      else if (stepId === HOLY_WATER_STEP_ID) event.box = { statement: true };
+      else if (stepId === ANOTHER_ARMADYL_PENDANT_STEP_ID) {
+        // Wiki (Armadyl pendant): replaced after the quest for a player who sided with the Guardians.
+        if (!quest.isComplete(player) || sideOf(player) === SIDE_LUCIEN
+          || ownsQuestItem(player, ARMADYL_PENDANT_ITEM_ID)) { event.end = true; return; }
+        giveOrDrop(player, ARMADYL_PENDANT_ITEM_ID);
+        event.box = { items: [ARMADYL_PENDANT_ITEM_ID] };
+      }
+      return;
+    }
     if (GUARDIAN_NPC_IDS.has(npcId) && GUARDIAN_ATTACK_STEP_IDS.has(stepId)) {
       const npc = event.npc;
       if (quest.getStage(player) < STAGE_STARTED || !player.isRegistered() || !npc?.isRegistered()
@@ -690,13 +830,12 @@ module.exports = function registerTempleOfIkovQuest(api) {
           || !event.pages?.some(page => page.page === PAGE
             && page.variants?.includes("finishing-up-talking-to-lucien-near-varrock"))
           || !player.isRegistered() || player.getHitpoints() <= 0 || !npc?.isRegistered() || npc.getHitpoints() <= 0
-          || npcId !== HOUSE_LUCIEN_NPC_ID || npc.getId() !== npcId || npc.getIndex() !== conversation.npcIndex
+          || !HOUSE_LUCIEN_IDS.has(npcId) || npc.getId() !== HOUSE_LUCIEN_BASE_ID || npc.getIndex() !== conversation.npcIndex
           || api.core.World.getNpcs().get(conversation.npcIndex) !== npc
-          || lucienSpawnsByPlayer.get(player)?.house !== npc || npc.getOwner() !== player || !npc.isOwnerOnly()
           || player.getPrivateArea() !== conversation.privateArea || npc.getPrivateArea() !== conversation.privateArea
           || here.getZ() !== conversation.plane || there.getZ() !== conversation.plane
           || Math.max(Math.abs(here.getX() - there.getX()), Math.abs(here.getY() - there.getY())) > 1
-          || quest.getStage(player) !== conversation.stage || conversation.stage < STAGE_HAS_STAFF
+          || quest.getStage(player) !== conversation.stage || sideOf(player) !== SIDE_LUCIEN
           || quest.isComplete(player) || !held(player, STAFF_OF_ARMADYL_ITEM_ID)) {
           event.end = true;
           if (lucienConversations.get(player) === conversation) lucienConversations.delete(player);
@@ -708,10 +847,11 @@ module.exports = function registerTempleOfIkovQuest(api) {
         quest.complete(player);
         return;
       }
-      // The existing Armadyl death-transcript ending retains its current behavior.
-      if (!quest.isComplete(player)) {
-        if (held(player, STAFF_OF_ARMADYL_ITEM_ID)) player.getInventory().deleteNumber(STAFF_OF_ARMADYL_ITEM_ID, 1);
-        quest.complete(player);
+      // Continuing Lucien's defeat line before the scripted completion completes it there.
+      event.handled = true;
+      if (lucienDefeats.has(player)) {
+        lucienDefeats.delete(player);
+        completeByDefeat(player);
       }
     }
   }
@@ -788,8 +928,9 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (!held(player, STAFF_OF_ARMADYL_ITEM_ID) || quest.isComplete(player)
       || sideOf(player) === SIDE_GUARDIANS || quest.getStage(player) < STAGE_STARTED) return;
     defeatedGuardian.delete(player);
+    // Quest Helper (pinned TempleOfIkov.java): the quest stays at 60 while the staff goes to Lucien.
     player.setAttribute(SIDE_ATTRIBUTE, SIDE_LUCIEN);
-    quest.setStage(player, STAGE_HAS_STAFF);
+    refreshQuestList(player);
   }
 
   function handleGuardianDeath({ killer, npc, npcId }) {
@@ -820,24 +961,68 @@ module.exports = function registerTempleOfIkovQuest(api) {
     scene?.cancel?.();
     fireWarriorScenes.delete(killer);
     fireWarriorByPlayer.delete(killer);
-    killer.setAttribute(FIRE_WARRIOR_DEFEATED_ATTRIBUTE, 1);
-    if (quest.getStage(killer) >= STAGE_CROSSED_LAVA && quest.getStage(killer) < STAGE_FIRE_WARRIOR_KILLED) {
-      quest.setStage(killer, STAGE_FIRE_WARRIOR_KILLED);
-    }
-    refreshQuestList(killer);
+    if (quest.getStage(killer) < STAGE_FIRE_WARRIOR_KILLED) quest.setStage(killer, STAGE_FIRE_WARRIOR_KILLED);
   }
 
-  /** Killing the house Lucien wearing the Armadyl pendant is the good ending. */
-  function handleLucienDeath({ killer, npcId }) {
-    if (!killer || npcId !== HOUSE_LUCIEN_NPC_ID) return;
-    const entry = lucienSpawnsByPlayer.get(killer);
-    if (entry?.house) {
-      api.removeNpc(entry.house);
-      entry.house = null;
-    }
-    if (quest.isComplete(killer) || sideOf(killer) !== SIDE_GUARDIANS) return;
-    if (!wearingArmadylPendant(killer)) return;
-    startTranscript(api, killer, HOUSE_LUCIEN_NPC_ID, PAGE, "finishing-up-defeating-lucien");
+  /**
+   * Beating Lucien (the user's capture TempleOfIkov ticks 3164-3173): his hitpoints reach 0 with
+   * no death animation; a tick later his line opens without its continue, two ticks after that he
+   * vanishes in smoke (human_smokepuff_tele_disappear, smokepuff sound), he is gone at +7 as the
+   * line gains its continue, and the quest completes at +9 whether or not it was continued.
+   */
+  const LUCIEN_DEFEAT_LINE = "You have defeated me for now! I shall reappear in the North!";
+  const LUCIEN_DEFEAT_LINE_HOLD_TICKS = 6;
+  const LUCIEN_SMOKE_TICKS = 3;
+  const LUCIEN_COMPLETE_TICKS = 9;
+  const lucienDefeats = new WeakMap();
+
+  function lucienDefeatable(player) {
+    return player?.isPlayer?.() && player.isRegistered() && !quest.isComplete(player)
+      && quest.getStage(player) === STAGE_HELPING_GUARDIANS && sideOf(player) === SIDE_GUARDIANS;
+  }
+
+  function handleLucienBeforeDeath(event) {
+    const { npc } = event;
+    if (npc?.getId?.() !== HOUSE_LUCIEN_BASE_ID) return;
+    const killer = npc.getCombat().getKiller(false);
+    if (!lucienDefeatable(killer) || lucienDefeats.has(killer)) return;
+    // His defeat is played from here: gone at +7 as captured, even if he was walking (NPCDeathTask).
+    event.animateAtOnce = true;
+    const defeat = {};
+    lucienDefeats.set(killer, defeat);
+    let ticks = 0;
+    const task = new api.core.Task(1, killer, false);
+    task.execute = () => {
+      ticks++;
+      if (lucienDefeats.get(killer) !== defeat || !lucienDefeatable(killer)) {
+        if (lucienDefeats.get(killer) === defeat) lucienDefeats.delete(killer);
+        task.stop();
+        return;
+      }
+      if (ticks === 1) startTranscript(api, killer, HOUSE_LUCIEN_NPC_ID, PAGE, "finishing-up-defeating-lucien", undefined, npc);
+      if (ticks === LUCIEN_SMOKE_TICKS && npc.isRegistered()) {
+        // Capture tick 3167: the animation, a smokepuff map_anim on his tile and an area sound (range 10) everyone
+        // near him gets; he is a world NPC, so bystanders see and hear it too.
+        npc.performAnimation(new api.core.Animation(SMOKEPUFF_DISAPPEAR_ANIM));
+        const at = npc.getLocation().clone();
+        killer.getPacketSender().sendGlobalGraphic(new api.core.Graphic(SMOKEPUFF_SPOTANIM), at);
+        api.core.Sounds.playAreaSound({ soundId: SMOKEPUFF_SOUND, x: at.getX(), y: at.getY(), level: at.getZ(),
+          loops: 1, delay: 0, radius: FIRE_WARRIOR_SOUND_RANGE, source: npc });
+      }
+      if (ticks >= LUCIEN_COMPLETE_TICKS) {
+        lucienDefeats.delete(killer);
+        task.stop();
+        completeByDefeat(killer);
+      }
+    };
+    api.getTaskManager().submit(task);
+  }
+
+  function completeByDefeat(player) {
+    if (quest.isComplete(player)) return;
+    player.getDialogueManager().reset();
+    player.getPacketSender().sendInterfaceRemoval();
+    quest.complete(player);
   }
 
   function fireWarriorSpell() {
@@ -874,27 +1059,47 @@ module.exports = function registerTempleOfIkovQuest(api) {
       RangedWeapon.getFor(player)?.getAmmunitionData()?.some(ammo => ammo.getItemId() === ICE_ARROWS_ITEM_ID) === true;
   }
 
+  /**
+   * With the last arrow gone the player's attack on him goes on one more turn, so it is refused with his boast in
+   * place of the empty-quiver message (the user's capture: last arrow 1430, boast 1431, no message, no click).
+   */
+  function checkFireWarriorAmmo(player) {
+    if (player.getCombat().getTarget()?.getId?.() !== FIRE_WARRIOR_NPC_ID || !api.core.Ammunition.firesFromAmmoSlot(player)) return null;
+    return player.getEquipment().get(api.core.Equipment.AMMUNITION_SLOT)?.getId() > 0 ? null : true;
+  }
+
   function handleCanAttack(event) {
     const { attacker, target, method } = event;
+    // He answers no attack while his door scene plays (the user's rev 243 capture ticks 1353-1364).
+    if (attacker?.isNpc?.() && attacker.getId?.() === FIRE_WARRIOR_NPC_ID && target?.isPlayer?.()
+      && fireWarriorScenes.get(target)?.npc === attacker) {
+      event.allow = false;
+      return;
+    }
     if (!attacker?.getEquipment || !target) return;
     const targetId = typeof target.getId === "function" ? target.getId() : undefined;
+    const lucien = targetId === HOUSE_LUCIEN_BASE_ID;
     if (targetId === FIRE_WARRIOR_NPC_ID && attacker.isPlayer?.() && method) {
       // Judge ordinary attacks before launch; previously queued and reflected damage is unchanged.
-      if (!canLaunchFireWarriorAttack(attacker, method)) event.allow = false;
+      if (canLaunchFireWarriorAttack(attacker, method)) return;
+      event.allow = false;
+      // Wiki walkthrough: with the wrong weapon or no ice arrows left "he will stop the fight and boast". An arrow
+      // still in the air starts him again when it lands (the user's capture: boast 1431, hit 1432, his cast 1434).
+      if (target.getCombat().getTarget() === attacker) target.getCombat().reset();
+      // The user's capture tick 1431: his boast the tick after the quiver ran out of ice arrows.
+      if (!attacker.getDialogueManager?.()?.isActive?.()) {
+        startTranscript(api, attacker, FIRE_WARRIOR_NPC_ID, PAGE,
+          "inside-the-dungeon-attacking-the-fire-warrior-of-lesarkus-without-ice-arrows", undefined, target);
+      }
       return;
     }
     // Lucien instead requires the Armadyl pendant; his transcript explains a refusal.
-    if (targetId !== HOUSE_LUCIEN_NPC_ID) return;
-    if (wearingArmadylPendant(attacker)) return;
+    if (!lucien || !attacker.isPlayer?.()) return;
+    if (wearingArmadylPendant(attacker) && quest.getStage(attacker) === STAGE_HELPING_GUARDIANS) return;
     event.allow = false;
     if (!attacker.getDialogueManager?.()?.isActive?.()) {
-      startTranscript(
-        api,
-        attacker,
-        HOUSE_LUCIEN_NPC_ID,
-        PAGE,
-        "finishing-up-attacking-lucien-without-wearing-the-armadyl-pendant"
-      );
+      startTranscript(api, attacker, HOUSE_LUCIEN_NPC_ID, PAGE,
+        "finishing-up-attacking-lucien-without-wearing-the-armadyl-pendant", undefined, target);
     }
   }
 
@@ -907,7 +1112,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     return String(actions[event.clickType - 1] ?? "").toLowerCase();
   }
 
-  /** The private Luciens are not indexed, so their Talk-to is replayed here. */
+  /** Lucien's visible forms are not indexed, so their Talk-to is played here. */
   function handleNpcInteraction(event) {
     const { player, npcId } = event;
     const action = npcAction(event);
@@ -929,7 +1134,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
         || npc.getLocation().getZ() !== player.getLocation().getZ()) return;
       guardianConversations.delete(player);
       const variant = selectVariant({ player, npcId });
-      if (startTranscript(api, player, npcId, PAGE, variant, undefined, npc, { scoped: true })) {
+      const page = [GUARDIAN_AFTER_HELPING_VARIANT, GUARDIAN_AFTER_LUCIEN_VARIANT].includes(variant) ? GUARDIAN_PAGE : PAGE;
+      if (startTranscript(api, player, npcId, page, variant, undefined, npc, { scoped: true })) {
         const owner = player.getDialogueManager().getOwner();
         if (owner) guardianConversations.set(player, { owner, npc, npcId, npcIndex: npc.getIndex(),
           privateArea: player.getPrivateArea(), plane: player.getLocation().getZ(), stage: quest.getStage(player) });
@@ -937,26 +1143,26 @@ module.exports = function registerTempleOfIkovQuest(api) {
       }
       return;
     }
-    if (npcId === INN_LUCIEN_NPC_ID) {
+    if (npcId === INN_LUCIEN_NPC_ID && event.npc?.getId() === INN_LUCIEN_BASE_ID) {
       if (action !== "talk-to") return;
       event.handled = true;
-      const stage = quest.getStage(player);
-      const variant =
-        stage < STAGE_STARTED
-          ? "starting-out-talking-to-lucien"
-          : "starting-out-talking-to-lucien-again";
-      startTranscript(api, player, npcId, PAGE, variant);
+      startTranscript(api, player, npcId, PAGE, selectVariant({ npcId, player }), undefined, event.npc);
       return;
     }
-    if (npcId === HOUSE_LUCIEN_NPC_ID && action === "talk-to") {
+    if ((npcId === HOUSE_LUCIEN_NPC_ID || npcId === HOUSE_LUCIEN_TALK_NPC_ID) && action === "talk-to") {
       const npc = event.npc;
-      if (!player.isRegistered() || !npc?.isRegistered()
+      if (!player.isRegistered() || !npc?.isRegistered() || npc.getId() !== HOUSE_LUCIEN_BASE_ID
         || api.core.World.getNpcs().get(npc.getIndex()) !== npc
-        || lucienSpawnsByPlayer.get(player)?.house !== npc || npc.getOwner() !== player || !npc.isOwnerOnly()
         || npc.getPrivateArea() !== player.getPrivateArea() || npc.getLocation().getZ() !== player.getLocation().getZ()) return;
       event.handled = true;
       lucienConversations.delete(player);
-      if (startTranscript(api, player, npcId, PAGE, "finishing-up-talking-to-lucien-near-varrock", undefined, npc, { scoped: true })) {
+      // Wiki (Pendant of Lucien): once he has moved to his house he gives another pendant to a player still on
+      // his errand. The transcript has the exchange only at the inn, so its lost-pendant branch plays here.
+      if (lostLucienPendantAtHouse(player)) {
+        startTranscript(api, player, npcId, PAGE, "starting-out-talking-to-lucien-again", lostPendantBranch, npc);
+        return;
+      }
+      if (startTranscript(api, player, npcId, PAGE, selectVariant({ npcId, player }), undefined, npc, { scoped: true })) {
         const owner = player.getDialogueManager().getOwner();
         if (owner) lucienConversations.set(player, { owner, npc, npcIndex:npc.getIndex(),
           privateArea:player.getPrivateArea(), plane:player.getLocation().getZ(), stage:quest.getStage(player) });
@@ -1043,7 +1249,9 @@ module.exports = function registerTempleOfIkovQuest(api) {
     // state; it does not consume or reroll the one containing stock.
     state.selected = api.core.Misc.random(0, ICE_CHEST_TILES.length - 1);
     state.amount = null;
-    api.core.ItemStatementDialogue.send(player, ICE_ARROWS_ITEM_ID, "You found some ice arrows!");
+    // The user's capture: one arrow is "You found an ice arrow!" (tick 1012), more "some ice arrows".
+    api.core.ItemStatementDialogue.send(player, ICE_ARROWS_ITEM_ID,
+      amount === 1 ? "You found an ice arrow!" : "You found some ice arrows!");
     player.getPacketSender().sendSound(ICE_ARROWS_FOUND_SOUND, 10, 0);
   }
 
@@ -1070,6 +1278,17 @@ module.exports = function registerTempleOfIkovQuest(api) {
     fireWarriorScenes.delete(player);
     scene.task?.stop();
     scene.cancel?.(); // exact scoped owner, preserving a replacement dialogue
+    if (!scene.camera) return;
+    // After the knock-back as live has it; at once when the scene ends any other way.
+    const knockedBack = player.isRegistered() && player.getLocation().getY() === FIRE_WARRIOR_DOOR_TILE.y - 1;
+    if (!knockedBack) { player.getPacketSender().sendCameraReset(); return; }
+    api.core.TaskManager.submit(new api.core.CountdownTask(player, FIRE_WARRIOR_CAMERA_RESET_TICKS, () => {
+      if (player.isRegistered() && !fireWarriorScenes.has(player)) player.getPacketSender().sendCameraReset();
+    }));
+  }
+
+  function fireWarriorCameraAt(player, tile, motion) {
+    player.getPacketSender().sendCameraLookAt(tile.x, tile.y, FIRE_WARRIOR_CAMERA_HEIGHT, motion);
   }
 
   /** The Warrior is the owner's private NPC, so his scene effects go to the owner alone. */
@@ -1100,6 +1319,10 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (travel != null) sender.sendProjectile(from, door, 0, 130, travel, 31, 31, null, 76, 32, 128);
     fireWarriorTileEffect(player, "fireblast_impact", door, FIREBLAST_HIT_SOUND,
       { height: 124, delay: 130, soundDelay: 124, soundTile: player.getLocation() });
+    const scene = fireWarriorScenes.get(player);
+    api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => {
+      if (fireWarriorScenes.get(player) === scene && scene?.camera) fireWarriorCameraAt(player, FIRE_WARRIOR_DOOR_TILE, WINELDA_CAMERA_PAN);
+    }));
   }
 
   function beginFireWarriorEncounter(event) {
@@ -1124,6 +1347,11 @@ module.exports = function registerTempleOfIkovQuest(api) {
     fireWarriorScenes.set(player, scene);
     // Only a fresh spawn arrives in smoke; one still standing from an interrupted scene just speaks again.
     if (fresh) playFireWarriorArrival(player, npc);
+    const sender = player.getPacketSender();
+    sender.sendCameraMoveTo(FIRE_WARRIOR_CAMERA_FROM.x, FIRE_WARRIOR_CAMERA_FROM.y, FIRE_WARRIOR_CAMERA_FROM.height, WINELDA_CAMERA_CUT);
+    fireWarriorCameraAt(player, FIRE_WARRIOR_DOOR_TILE, WINELDA_CAMERA_CUT);
+    fireWarriorCameraAt(player, FIRE_WARRIOR_TILE, WINELDA_CAMERA_PAN);
+    scene.camera = true;
     let left = FIRE_WARRIOR_LOCAL_WAIT_TICKS;
     const task = new (class extends api.core.Task {
       constructor() { super(1, player); }
@@ -1149,7 +1377,10 @@ module.exports = function registerTempleOfIkovQuest(api) {
         if (!request.handled || !scene.dialogueOwner) finishFireWarriorScene(player, scene);
       }
       stop() {
-        if (!scene.played && fireWarriorScenes.get(player) === scene) fireWarriorScenes.delete(player);
+        if (!scene.played && fireWarriorScenes.get(player) === scene) {
+          fireWarriorScenes.delete(player);
+          if (scene.camera) player.getPacketSender().sendCameraReset();
+        }
         super.stop();
       }
     })();
@@ -1170,10 +1401,36 @@ module.exports = function registerTempleOfIkovQuest(api) {
     }
   }
 
+  /**
+   * The door of fear from the south without the Pendant of Lucien worn (the user's capture ticks
+   * 1159-1222, the Wiki's transcript): the message, and the player stumbles back a tile
+   * (human_stumble_back at delay 30, an exact move over cycles 30-56 still facing the door).
+   * Wiki (Pendant of Lucien, 10 July 2024): not needed once the quest is complete.
+   */
+  function guardDoorOfFear(event) {
+    const { player, objectId, location } = event;
+    if (!DOOR_OF_FEAR_IDS.has(objectId) || !location || location.y !== DOOR_OF_FEAR_Y || location.z !== 0
+      || (location.x !== 2661 && location.x !== 2662) || player.getPrivateArea()) return;
+    const here = player.getLocation();
+    if (here.getY() >= DOOR_OF_FEAR_Y || quest.isComplete(player) || wearingLucienPendant(player)) return;
+    event.handled = true;
+    if (player.getForceMovement() != null || ObstacleRunner.isBusy(player)) return;
+    player.sendMessage("As you reach to open the door a great terror overcomes you!");
+    const destination = here.transform(0, -1);
+    if (!api.core.RegionManager.canMovestart(here, destination, player.getSize(), player.getSize(), null)) return;
+    const stumble = api.core.CacheDefinitions.getSeqId("human_stumble_back") ?? -1;
+    const force = new api.core.ForceMovement(here.clone(), new api.core.Location(0, -1, 0), 30, 56, 0, stumble);
+    if (stumble >= 0) player.performAnimation(new api.core.Animation(stumble, STUMBLE_BACK_DELAY));
+    api.getTaskManager().submit(new api.core.ForceMovementTask(player, 1, force));
+  }
+
   function guardBootsStairs(event) {
     if (event.objectId !== BOOTS_STAIRS_DOWN_ID
       || !sameTile(event.object?.getLocation(), BOOTS_STAIRS_DOWN_TILE)) return;
-    if (!require("../../world/Darkness.plugin.js").hasLightSource(event.player)) event.handled = true;
+    if (require("../../world/Darkness.plugin.js").hasLightSource(event.player)) return;
+    event.handled = true;
+    // Wiki transcript (going downstairs without a light source); not recorded.
+    event.player.sendMessage("It's a bit dark down here! You decide not to venture far.");
   }
 
   function removeBracket(player) {
@@ -1193,17 +1450,30 @@ module.exports = function registerTempleOfIkovQuest(api) {
     bracketByPlayer.set(player, { base, object });
   }
 
+  /**
+   * The user's capture ticks 708-734: "You fit the lever into the bracket." as a box, the lever leaves
+   * the inventory and ikov_mendedlever (87) appears as the box is continued. Pull: macro_lever_switch_down
+   * a tick on, ikov_leverdown (88) with the lever sound the tick after, the locked sound on the next
+   * three ticks, then the clunking box; the empty bracket is back 19 ticks after the lever went down.
+   */
   function handleLeverOnBracket(event) {
     const { player, object, objectId, itemId, location } = event;
     if (objectId !== LEVER_BRACKET_ID || itemId !== ItemIdentifiers.LEVER
       || !sameTile(location, LEVER_BRACKET_TILE) || player.getPrivateArea() || object.getPrivateArea()) return false;
     event.handled = true;
-    if (!player.isRegistered() || bracketByPlayer.has(player)
-      || player.getAttribute(ICE_GATE_UNLOCKED_ATTRIBUTE) === 1 || !held(player, itemId)
+    if (!player.isRegistered() || bracketByPlayer.has(player) || ObstacleRunner.isBusy(player) || !held(player, itemId)
       || api.core.MapObjects.getPrivateArea(player, objectId, object.getLocation()) !== object) return;
-    if (!api.core.ObjectManager.hideMapObjectFor(player, LEVER_BRACKET_ID, object.getLocation())) return;
-    player.getInventory().deleteNumber(itemId, 1);
-    showBracket(player, object, FITTED_LEVER_ID);
+    const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = api.core;
+    const chain = new DialogueChainBuilder();
+    chain.add(new StatementDialogue(0, "You fit the lever into the bracket."));
+    chain.add(new ActionDialogue(1, { execute: () => {
+      player.getPacketSender().sendInterfaceRemoval();
+      if (!player.isRegistered() || bracketByPlayer.has(player) || !held(player, itemId)) return;
+      if (!api.core.ObjectManager.hideMapObjectFor(player, LEVER_BRACKET_ID, object.getLocation())) return;
+      player.getInventory().deleteNumber(itemId, 1);
+      showBracket(player, object, FITTED_LEVER_ID);
+    } }));
+    player.getDialogueManager().startDialogues(chain);
   }
 
   function handleFittedLever(event) {
@@ -1212,12 +1482,27 @@ module.exports = function registerTempleOfIkovQuest(api) {
       || player.getPrivateArea() || object.getPrivateArea()) return false;
     event.handled = true;
     const state = bracketByPlayer.get(player);
-    if (!player.isRegistered() || state?.object !== object || object.getOwner() !== player) return;
-    player.setAttribute(ICE_GATE_UNLOCKED_ATTRIBUTE, 1);
-    showBracket(player, state.base, LOWERED_LEVER_ID);
-    api.core.TaskManager.submit(new api.core.CountdownTask(player, LEVER_PULL_TEXT_DELAY, () => {
-      if (player.isRegistered()) api.core.StatementDialogue.send(player, LEVER_PULL_TEXT);
-    }));
+    if (!player.isRegistered() || state?.object !== object || object.getOwner() !== player || ObstacleRunner.isBusy(player)) return;
+    ObstacleRunner.run({ player }, [
+      { wait: 1 },
+      { anim: api.core.CacheDefinitions.getSeqId("macro_lever_switch_down") ?? -1 },
+      { wait: 1 },
+      { run: () => {
+        if (bracketByPlayer.get(player) !== state) return;
+        player.setAttribute(ICE_GATE_UNLOCKED_ATTRIBUTE, 1);
+        showBracket(player, state.base, LOWERED_LEVER_ID);
+        const lowered = bracketByPlayer.get(player);
+        api.core.TaskManager.submit(new api.core.CountdownTask(lowered.object, BRACKET_RESET_TICKS, () => {
+          if (bracketByPlayer.get(player) === lowered) removeBracket(player);
+        }));
+      } },
+      { sound: LEVER_SOUND },
+      { wait: 1 }, { sound: LOCKED_SOUND },
+      { wait: 1 }, { sound: LOCKED_SOUND },
+      { wait: 1 }, { sound: LOCKED_SOUND },
+      { wait: 1 },
+      { run: () => { if (player.isRegistered()) api.core.StatementDialogue.send(player, LEVER_PULL_TEXT); } },
+    ], { keepAnimation: true });
   }
 
   function isTrappedLever(event) {
@@ -1229,7 +1514,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (!isTrappedLever(event)) return false;
     event.handled = true;
     const { player, object } = event;
-    if (!player.isRegistered() || trapTasksByPlayer.has(player)
+    if (!player.isRegistered() || ObstacleRunner.isBusy(player)
       || api.core.MapObjects.getPrivateArea(player, TRAPPED_LEVER_ID, object.getLocation()) !== object) return;
     const search = api.core.CacheDefinitions.getSeqId("lever_switch_up_down");
     if (search != null) player.performAnimation(new api.core.Animation(search));
@@ -1237,12 +1522,15 @@ module.exports = function registerTempleOfIkovQuest(api) {
       api.core.StatementDialogue.send(player, "You find nothing.");
       return;
     }
-    player.setAttribute(TRAP_DISARMED_ATTRIBUTE, 1);
+    // Live: stage 20 and Lucien's move to his house with the box (tick 1281).
+    if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_TRAP_FOUND);
     api.core.StatementDialogue.send(player, "You find a trap on the lever! You disable the trap.");
   }
 
+  /** Leaving the dungeon stops a fall part-way; a logout lands it (ObstacleRunner's fast-forward). */
   function stopTrapTask(player) {
     trapTasksByPlayer.get(player)?.stop();
+    trapTasksByPlayer.delete(player);
     raiseTrapLever(player);
   }
 
@@ -1267,65 +1555,49 @@ module.exports = function registerTempleOfIkovQuest(api) {
     api.core.ObjectManager.showMapObjectFor(player, TRAPPED_LEVER_ID, state.base.getLocation());
   }
 
+  /**
+   * Pull, from the tick it is handled (H). Safe (rsprox 912156 ticks 1239-1247, the user's capture
+   * tick 1291): the stage moves at H, macro_lever_switch_down at H+1, the lowered lever and its
+   * sound at H+2, the lever back 5 ticks later. Unsearched (the user's capture ticks 1257-1266):
+   * the same pull, then human_falling_4 with stumble_loop at H+3, the player put down in the spike
+   * pit at H+4, one step south with "Ouch!" at H+6 and the 20 damage at H+9.
+   */
   function pullTrappedLever(event) {
     if (!isTrappedLever(event)) return false;
     event.handled = true;
     const { player, object } = event;
-    const movement = player.getMovementQueue();
-    if (!player.isRegistered() || trapTasksByPlayer.has(player) || movement.isMovementBlocked()
-      || player.getAttribute(TRAP_DOOR_UNLOCKED_ATTRIBUTE) === 1
+    if (!player.isRegistered() || ObstacleRunner.isBusy(player) || player.getMovementQueue().isMovementBlocked()
       || api.core.MapObjects.getPrivateArea(player, TRAPPED_LEVER_ID, object.getLocation()) !== object) return;
-    const disarmed = player.getAttribute(TRAP_DISARMED_ATTRIBUTE) === 1;
-    let landing = null;
+    const stage = quest.getStage(player);
+    const disarmed = stage >= STAGE_TRAP_FOUND || quest.isComplete(player);
+    if (stage === STAGE_TRAP_FOUND) quest.setStage(player, STAGE_LEVER_PULLED);
+    const pull = api.core.CacheDefinitions.getSeqId("macro_lever_switch_down") ?? -1;
+    const steps = [
+      { wait: 1 },
+      { anim: pull },
+      { wait: 1 },
+      { run: () => lowerTrapLever(player, object) },
+      { sound: LEVER_SOUND },
+    ];
     if (!disarmed) {
-      const ladder = api.core.MapObjects.get(TRAP_PIT_LADDER_ID, constructLocation(TRAP_PIT_LADDER_TILE), null);
-      // Authored pit routing model: use an actual usable stand beside the cache's
-      // ikov_trapladder, not an invented or claimed exact retail falling tile.
-      if (ladder) landing = require("../../objects/ClimbLinks").landingTile(ladder,
-        { x: TRAP_PIT_LADDER_TILE.x, y: TRAP_PIT_LADDER_TILE.y }, null);
-      if (!landing) return;
+      steps.push(
+        { wait: 1 },
+        { anim: api.core.CacheDefinitions.getSeqId("human_falling_4") ?? -1 },
+        { sound: STUMBLE_LOOP_SOUND, loops: 10 },
+        { wait: 1 },
+        { tele: [TRAP_PIT_TILE.x, TRAP_PIT_TILE.y, TRAP_PIT_TILE.z] },
+        { wait: 2 },
+        { walk: [[TRAP_PIT_TILE.x, TRAP_PIT_TILE.y - 1]], arrive: true },
+        { say: "Ouch!" },
+        { wait: 3 },
+        { hit: TRAP_DAMAGE },
+      );
     }
-    const sequence = api.core.CacheDefinitions.getSeqId("macro_lever_switch_down");
-    // The recorded quest stage moves on the tick the safe Pull is handled.
-    if (disarmed) player.setAttribute(TRAP_DOOR_UNLOCKED_ATTRIBUTE, 1);
-    const start = player.getLocation().clone(), key = { player, object };
-    movement.setBlockMovement(true).reset();
-    let ticks = 0;
-    const task = new (class extends api.core.Task {
-      constructor() { super(1, key); }
-      execute() {
-        let done = true;
-        try {
-          if (trapTasksByPlayer.get(player) !== this || !player.isRegistered() || player.getHitpoints() <= 0
-            || player.getPrivateArea() !== null || !player.getLocation().equals(start)
-            || api.core.MapObjects.getPrivateArea(player, TRAPPED_LEVER_ID, object.getLocation()) !== object) return;
-          if (++ticks === TRAP_PULL_ANIMATION_DELAY) {
-            if (sequence != null) player.performAnimation(new api.core.Animation(sequence));
-          }
-          if (ticks < TRAP_PULL_EFFECT_DELAY) { done = false; return; }
-          if (disarmed) {
-            lowerTrapLever(player, object);
-            player.getPacketSender().sendSound(LEVER_SOUND, 10, 0);
-          } else {
-            // The unsearched fall is unrecorded; it keeps to the same pull timing.
-            player.moveTo(landing);
-            player.getCombat().getHitQueue().addPendingDamage([
-              new api.core.HitDamage(TRAP_DAMAGE, api.core.HitMask.RED),
-            ]);
-            player.forceChat("Ouch!");
-          }
-        } finally { if (done) this.stop(); }
-      }
-      stop() {
-        if (trapTasksByPlayer.get(player) === this) {
-          trapTasksByPlayer.delete(player);
-          movement.setBlockMovement(false);
-        }
-        super.stop();
-      }
-    })();
+    const task = ObstacleRunner.run({ player }, steps, {
+      keepAnimation: true,
+      onFinish: () => { if (trapTasksByPlayer.get(player) === task) trapTasksByPlayer.delete(player); },
+    });
     trapTasksByPlayer.set(player, task);
-    api.getTaskManager().submit(task);
   }
 
   function guardTrapDoor(event) {
@@ -1333,23 +1605,19 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (objectId !== TRAP_DOOR_ID || !location || player.getPrivateArea() || object.getPrivateArea()) return;
     if (location.x !== TRAP_DOOR_TILE.x || (location.y !== TRAP_DOOR_TILE.y && location.y !== TRAP_DOOR_TILE.y + 1)
       || location.z !== 0) return;
-    if (quest.isComplete(player) || player.getAttribute(TRAP_DOOR_UNLOCKED_ATTRIBUTE) === 1) return;
+    if (quest.getStage(player) >= STAGE_LEVER_PULLED) return;
     event.handled = true;
   }
 
+  /** The spike pit's ladder puts the player on the trapdoor a tick after they reach it, with no climb (tick 1271). */
   function climbOutOfTrapPit(event) {
     const { player, object, objectId } = event;
     if (objectId !== TRAP_PIT_LADDER_ID || !sameTile(object?.getLocation(), TRAP_PIT_LADDER_TILE)
       || player.getPrivateArea() || object.getPrivateArea()) return;
     event.handled = true;
-    if (!player.isRegistered()
+    if (!player.isRegistered() || ObstacleRunner.isBusy(player)
       || api.core.MapObjects.getPrivateArea(player, objectId, object.getLocation()) !== object) return;
-    const exit = api.core.MapObjects.get(TRAP_EXIT_ID, constructLocation(TRAP_EXIT_TILE), null);
-    // Content-specific same-plane return association; cache-derived stand near
-    // the southern trapdoor. Not a claim of a recording-verified retail route.
-    const destination = exit && require("../../objects/ClimbLinks").landingTile(exit,
-      { x: TRAPPED_LEVER_TILE.x, y: TRAPPED_LEVER_TILE.y }, null);
-    if (destination) api.emitCustomEvent("ladders:climbUp", { player, object, destination });
+    ObstacleRunner.run({ player }, [{ wait: 1 }, { tele: [TRAP_EXIT_TILE.x, TRAP_EXIT_TILE.y, TRAP_EXIT_TILE.z] }]);
   }
 
   function guardIceGate(event) {
@@ -1360,15 +1628,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
       || (location.y !== 9803 && location.y !== 9802) || location.z !== 0) return;
     if (quest.isComplete(player) || player.getAttribute(ICE_GATE_UNLOCKED_ATTRIBUTE) === 1) return;
     event.handled = true;
-  }
-
-  function restorePulledBracket(player) {
-    if (player.getPrivateArea() || player.getAttribute(ICE_GATE_UNLOCKED_ATTRIBUTE) !== 1
-      || bracketByPlayer.has(player)) return;
-    const base = api.core.MapObjects.get(LEVER_BRACKET_ID, constructLocation(LEVER_BRACKET_TILE), null);
-    if (base && api.core.ObjectManager.hideMapObjectFor(player, LEVER_BRACKET_ID, base.getLocation())) {
-      showBracket(player, base, LOWERED_LEVER_ID);
-    }
+    // Wiki transcript (opening the south gate while it's still locked); not recorded.
+    player.sendMessage("The door won't open!");
   }
 
   function handleObjectInteraction(event) {
@@ -1380,12 +1641,12 @@ module.exports = function registerTempleOfIkovQuest(api) {
       beginFireWarriorEncounter(event);
       return;
     }
+    // The wall to the Guardians is a walk-over door in Doors.plugin.js; Push asks it to open.
     if (objectId === PUSH_WALL_ID && sameTile(location, PUSH_WALL_TILE)) {
+      const wall = api.core.MapObjects.get(PUSH_WALL_ID, constructLocation(PUSH_WALL_TILE), null);
+      if (!wall) return;
       event.handled = true;
-      const here = player.getLocation();
-      const north = here.getY() <= PUSH_WALL_TILE.y;
-      const y = north ? PUSH_WALL_TILE.y + 1 : PUSH_WALL_TILE.y - 1;
-      player.moveTo(new api.core.Location(PUSH_WALL_TILE.x, y, here.getZ()));
+      api.emitCustomEvent("door:open", { player, object: wall, handled: false });
       return;
     }
     if (objectId === ICE_CHEST_CLOSED_ID || objectId === ICE_CHEST_OPEN_ID) {
@@ -1395,8 +1656,13 @@ module.exports = function registerTempleOfIkovQuest(api) {
   }
 
   function handleLogin({ player }) {
+    migrateStages(player);
+    showLucien(player);
     refreshQuestList(player);
-    ensureLucien(player);
+  }
+
+  function handleStageChanged({ player, key }) {
+    if (key === "temple_of_ikov") showLucien(player);
   }
 
   // This slice covers the guide's negative displayed-weight region only.
@@ -1627,9 +1893,15 @@ module.exports = function registerTempleOfIkovQuest(api) {
   class TempleOfIkovIceChests extends api.core.Area {
     postEnter(mobile) {
       if (!mobile.isPlayer()) return;
-      const player = mobile.getAsPlayer();
-      restorePulledBracket(player);
       // AreaManager assigns getArea() after enter; provenance binds in process.
+    }
+    /**
+     * Wiki walkthrough: after interrupting the player, the Fire Warrior "will not attack until you either attack him
+     * first or talk to him". Recorded too: knock-back 1360, the player's attack 1370, his first cast 1374 (the user's
+     * rev 243 capture); 1786, 1838 and 1842 in local recording 1002171.
+     */
+    npcAggression(player, npc) {
+      return npc.getId() === FIRE_WARRIOR_NPC_ID ? false : null;
     }
     process(mobile) {
       if (mobile.isPlayer() && !bridgePassages.has(mobile.getAsPlayer())) bridgeOrigin(mobile.getAsPlayer());
@@ -1664,14 +1936,15 @@ module.exports = function registerTempleOfIkovQuest(api) {
       { skillId: Skill.RANGED.getIndex(), amount: 10500, label: "Ranged" },
       { skillId: Skill.FLETCHING.getIndex(), amount: 8000, label: "Fletching" },
     ],
-    scrollItemId: ItemIdentifiers.BOOTS_OF_LIGHTNESS,
-    otherRewards: ["Boots of lightness (optional dungeon pickup)", "Armies of Gielinor side unlocked"],
+    // The user's capture tick 3173: a yew longbow, and only these three lines.
+    scrollItemId: ItemIdentifiers.YEW_LONGBOW,
     buildJournal,
     onReward: grantReward,
   });
 
   api.registerArea(new TempleOfIkovIceChests([new api.core.Boundary(2624, 2753, 9758, 9916, 0)]));
   api.persistAttribute(WINELDA_MET_ATTRIBUTE, 0);
+  api.persistAttribute(STAGE_LAYOUT_ATTRIBUTE, 0);
   api.persistAttribute(BRIDGE_ORIGIN_ATTRIBUTE, 0);
   api.persistAttribute(SIDE_ATTRIBUTE);
   api.persistAttribute(ICE_GATE_UNLOCKED_ATTRIBUTE, 0);
@@ -1681,7 +1954,6 @@ module.exports = function registerTempleOfIkovQuest(api) {
   api.registerNpcCombatMethodProvider(FIRE_WARRIOR_NPC_ID, fireWarriorCombat());
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onNpcInteraction(handleNpcInteraction);
@@ -1690,13 +1962,15 @@ module.exports = function registerTempleOfIkovQuest(api) {
   api.onItemOnObject("Lever", "Lever bracket", handleLeverOnBracket);
   api.onObjectInteraction("Lever", { Pull: handleFittedLever });
   api.onCustomEvent("door:toggle", guardIceGate);
+  api.onCustomEvent("door:toggle", guardDoorOfFear);
   api.onCustomEvent("door:toggle", guardFireWarriorDoor);
   api.onObjectInteraction("Lever", { "Search for traps": searchTrappedLever, Pull: pullTrappedLever });
   api.onCustomEvent("door:toggle", guardTrapDoor);
   api.onCustomEvent("ladders:climb", climbOutOfTrapPit);
   api.onCanAttack(handleCanAttack);
+  api.registerRangedAmmoHandler({ checkAmmo: checkFireWarriorAmmo, decrementAmmo: () => false });
   api.onNpcDeath(handleFireWarriorDeath);
-  api.onNpcDeath(handleLucienDeath);
+  api.onNpcBeforeDeath(handleLucienBeforeDeath);
   api.onNpcDeath(handleGuardianDeath);
   api.onGroundItemPickup(handleStaffPickup);
   api.onCustomEvent("ground-items:take", handleStaffTransfer);
@@ -1704,5 +1978,6 @@ module.exports = function registerTempleOfIkovQuest(api) {
   api.onCustomEvent("magic:can-telekinetic-grab", handleStaffTelegrab);
   api.onWalkRoute(routeBridgeWalk);
   api.onPlayerLogin(handleLogin);
+  api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onPlayerLogout(handleLogout);
 };

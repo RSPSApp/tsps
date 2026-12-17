@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 
 import type { ConfigManager } from "@runelite/client/config/ConfigManager";
 import type { ClientToolbar } from "@runelite/client/ui/ClientToolbar";
@@ -9,6 +9,7 @@ import "./PluginHub.css";
 import { PortraitHandednessButton } from "../plugins/portraitmode/PortraitHandednessButton";
 import { SidebarPanel } from "./SidebarPanel";
 import { SidebarRail } from "./SidebarRail";
+import { SidebarTooltip } from "./SidebarTooltip";
 import type { SidebarStore } from "./SidebarStore";
 import { useSidebarMode } from "./useSidebarMode";
 import { sidebarShortcut, togglePanel } from "./sidebarShortcuts";
@@ -37,7 +38,8 @@ export function Sidebar({
         useCallback((listener: () => void) => store.subscribe(listener), [store]),
         () => store.getState(),
     );
-    const mode = useSidebarMode(configManager, mobile);
+    const { mode, largeIcons } = useSidebarMode(configManager, mobile);
+    const root = useRef<HTMLDivElement>(null);
     const open = buttons.find((button) => button.tooltip === selected && button.panel);
 
     useEffect(
@@ -86,7 +88,7 @@ export function Sidebar({
     };
 
     return (
-        <div className={`rl-sidebar ${mode}${open ? " open" : ""}${mobile ? " mobile" : ""}`}>
+        <div ref={root} className={`rl-sidebar ${mode}${open ? " open" : ""}${mobile ? " mobile" : ""}${largeIcons ? " large-icons" : ""}`}>
             {open ? <SidebarPanel button={open} /> : null}
             <SidebarRail
                 buttons={buttons}
@@ -95,6 +97,7 @@ export function Sidebar({
             >
                 <PortraitHandednessButton configManager={configManager} />
             </SidebarRail>
+            <SidebarTooltip root={root} />
         </div>
     );
 }

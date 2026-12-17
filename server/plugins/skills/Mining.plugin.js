@@ -8,7 +8,9 @@ const WorldDefinition = require("../../src/main/typescript/elvarg/game/definitio
 const { CacheDefinitions } = require("../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
 const { ItemIds, ObjectIds } = require("../../src/main/typescript/elvarg/util/IdEnums");
 const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
+const { ObjectIdentifiers } = require("../../src/main/typescript/elvarg/util/ObjectIdentifiers");
 const InfernalPickaxe = require("./mining/InfernalPickaxe.Mining");
+const Storage = require("../items/storage/Common.StorageItems");
 const CrystalPickaxe = require("./mining/CrystalPickaxe.Mining");
 const ClueGeodes = require("./mining/ClueGeodes.Mining");
 const CalcifiedWater = require("./mining/CalcifiedWater.Mining");
@@ -16,8 +18,10 @@ const Saltpetre = require("./mining/Saltpetre.Mining");
 const VarrockArmour = require("./mining/VarrockArmour.Mining");
 const ProspectorOutfit = require("./mining/ProspectorOutfit.Mining");
 const AncientEssence = require("./mining/AncientEssence.Mining");
+const DaeyaltEssence = require("./mining/DaeyaltEssence.Mining");
 const DenseRunestone = require("./mining/DenseRunestone.Mining");
-const { pauseForLevelUp, modalPause, actionInterval } = require("./SkillActions");
+const { pauseForLevelUp, modalPause, actionInterval, actionExperience, giveBonusItem } = require("./SkillActions");
+const SkillingTimer = require("./SkillingTimer");
 
 // rsprox recordings: a mined-out rock becomes "rocks1"/"rocks2" (the digit of the rock's own gameval,
 // copperrock2 -> rocks2) and the miner is sent a respawn timer by the cache's add_overlaytimer_loc.
@@ -36,6 +40,7 @@ const NO_ORE_MESSAGE = "There is currently no ore available in this rock.";
 const NO_ORE_SOUND = 2661;
 // Mined-out locs by name that still offer Mine: amethyst's wall, and the ash pile's fossil_ashpile_empty
 // (Ours: no capture clicks an empty ash pile, so it answers as the rocks do).
+const EMPTY_ROCK_GAMEVALS = [`${DEPLETED_ROCK_NAME}1`, `${DEPLETED_ROCK_NAME}2`, "punishrocks_no_ore"]; // the last: the Desert Mining Camp's prison rocks
 const EMPTY_ROCK_NAMES = ["Empty wall", "Wall", "Empty ash pile"];
 const SWING_MESSAGE = "You swing your pick at the rock.";
 const NO_PICKAXE_MESSAGE = "You need a pickaxe to mine this rock. You do not have a pickaxe which you have the Mining level to use.";
@@ -111,6 +116,8 @@ const PICKAXES = [
   { id: ItemIds.CRYSTAL_PICKAXE_INACTIVE_, key: "crystal", requiredLevel: 71, rank: 61, requiredAgility: 50, attemptIntervalTicks: 3, fastRollChance: 1 / 6, animation: new Animation(8347) },
   // The league's Echo pickaxe (Wiki): a crystal pickaxe with no requirement that always rolls every 2 ticks; `rank` places it above the crystal one.
   { id: ItemIds.ECHO_PICKAXE, key: "crystal", requiredLevel: 1, rank: 72, attemptIntervalTicks: 2, animation: new Animation(8347) },
+  // Trailblazer Reloaded's Infernal Gathering pickaxe (custom item 50004, Wiki): a crystal pickaxe, no requirement, a tick quicker.
+  { id: 50004, key: "crystal", requiredLevel: 1, rank: 72, attemptIntervalTicks: 2, animation: new Animation(8347) },
 ];
 
 /** Best first: by the level they need, a `rank` standing in for a tool whose requirement understates it. */
@@ -264,9 +271,17 @@ const ROCKS = [
   // Wiki Rubium rocks: stackable splinters, two a success from 72; at least two before the rock goes,
   // then a 1/6 chance on each. 35.4 s respawn. The chart is an estimate from the Wiki's splinter rates.
   { objectName: "Rubium rocks", level: 48, xp: 30, oreId: ItemIdentifiers.RUBIUM_SPLINTERS, chance: [107, 230], gems: true, respawnTicks: 59, yield: { min: 2, chance: 1 / 6 }, doubleFromLevel: 72, oreMessage: "You manage to mine some rubium splinters." },
-  // Wiki Sunstone rocks: 5.4 s respawn. Its chart is the Wiki's momentum rate (75% at 53, 100% at 80);
-  // momentum itself is not modelled. No gem pre-roll on the Wiki page.
+  // Wiki Sunstone rocks: 5.4 s respawn. A success starts momentum for 5 ticks. A later success
+  // inside that window pays 28 Mining XP and has a 20% chance of one more sunstone. The success
+  // chart stays the Wiki's momentum rate (75% at 53, 100% at 80); that curve is marked unconfirmed.
+  // No gem pre-roll on the Wiki page.
   { objectName: "Sunstone rocks", level: 53, xp: 23, oreId: ItemIdentifiers.SUNSTONE, petBase: 741600, chance: [69, 301], respawnTicks: 9 },
+  // Wiki Sunstone monolith: 53 Mining, 15 XP, never depletes, no momentum, and Mining enhancers
+  // apply. Its success chart is unpublished ("Needs skilling success chart"); [20, 70] is an
+  // estimate fitted to the only recorded data point (one success in four rolls at level 86 in
+  // recording 1002257), rolled at the pickaxe's interval and with its recorded swing line.
+  // Clue geodes and the rock golem use the Wiki's 741,600 base.
+  { objectName: "Sunstone monolith", objectIds: [ObjectIdentifiers.SUNSTONE_MONOLITH], level: 53, xp: 15, oreId: ItemIdentifiers.SUNSTONE, petBase: 741600, chance: [20, 70], respawnTicks: 0, infinite: true, momentum: false, enhancers: true, swingMessage: "You swing your pick at the monolith." },
   // Wiki Infernal shale rocks: one of ten XP values per shale, 9-tick respawn, no mining enhancers.
   // "Between iron and coal" to mine: the chart is an estimate.
   {
@@ -323,6 +338,15 @@ const ESSENCE_ROCKS = [
   // Wiki Ancient essence crystals: 75 Mining, 13.5 XP, 1-4 essence by level, never mined out (the active
   // spot moves instead, see AncientEssence.Mining), no pet. No published chart: every roll lands.
   { objectName: "Ancient essence crystals", level: 75, xp: 13.5, oreId: ItemIdentifiers.ANCIENT_ESSENCE, gems: true, respawnTicks: 0, infinite: true, essenceByLevel: true, oreMessage: "You manage to mine some ancient essence." },
+  // Wiki Daeyalt essence mine: 60 Mining, 2-3 shards and 5 XP a success, a gem roll first; the active rock moves
+  // (see DaeyaltEssence.Mining). "Mining level does not" change the rate. No chance: every roll lands, as
+  // recording 1002462 shows (62 rolls in a row, 2-3 ticks apart, dragon pickaxe); the Wiki's 4,000 an hour includes
+  // the walks to the moving rock. rsprox 1862: sound 3600, no success line.
+  {
+    objectName: "Daeyalt Essence", level: 60, xp: 5, oreId: ItemIdentifiers.DAEYALT_SHARD, gems: true,
+    respawnTicks: 0, infinite: true, silent: true,
+    outcomes: [{ itemId: ItemIdentifiers.DAEYALT_SHARD, min: 2, max: 3, weight: 1, xp: 5 }],
+  },
 ];
 
 /**
@@ -360,13 +384,14 @@ const ALL_ROCKS = [...ROCKS, ...ORE_VEINS, ...ESSENCE_ROCKS];
 const ROCK_BY_NAME = new Map(ALL_ROCKS.map((rock) => [rock.objectName, rock]));
 let activeSessions;
 const ACTIVE_MINERS = new Set();
-// The tick each player's skilling timer next allows a roll.
-const ROLL_READY_TICKS = new Map();
+/** player -> consecutive successful rolls on one rock type ("mining:streak"); it outlives a rock running dry, so five gem rocks (one gem each) can add up. */
+const ROLL_STREAKS = new Map();
 // Ore taken so far from rocks that give several before going (`yield`), by the standing rock.
 const ROCK_YIELDS = new WeakMap();
 // Saves belong to the standing rock and are cleared when it is exhausted. Tracking the
 // saves already used also bounds the effect if miners change gloves or share a rock.
 const ROCK_GLOVE_SAVES = new WeakMap();
+const ROCK_DEPLETION_SAVES = new WeakSet();
 const GLOVE_STANDARD_ROCKS = new Set([
   "Copper rocks", "Tin rocks", "Iron rocks", "Silver rocks", "Lead rocks", "Coal rocks", "Gold rocks",
 ]);
@@ -485,6 +510,18 @@ function rollInterval(pickaxe, rock) {
   return rock?.rollTicks ? Math.max(rock.rollTicks, ticks) : ticks;
 }
 
+/** player -> where they are in a rock's `pace`, kept between clicks so that a new click does not start it over. */
+const PACE_STEPS = new WeakMap();
+
+/** Ticks to a session's next roll: a rock's own `pace` (ticks, cycled through), whatever the pickaxe, else the pickaxe's. */
+function nextRollInterval(player, state) {
+  const { pace } = state.rock;
+  if (!pace) return rollInterval(state.pickaxe, state.rock);
+  const step = ((PACE_STEPS.get(player) ?? -1) + 1) % pace.length;
+  PACE_STEPS.set(player, step);
+  return pace[step];
+}
+
 function wearsChargedGlory(player) {
   const amulet = player.getEquipment().getItems()[Equipment.AMULET_SLOT];
   if (!amulet || amulet.getId() <= 0) return false;
@@ -536,7 +573,19 @@ function answerRollInterval(request) {
   }
 }
 
+/**
+ * The best pickaxe the player can use. Content may swap the row ("mining:pickaxe-row" { player, pickaxe }: a
+ * league relic whose pickaxe mines at another pace), so every caller, whatever loop it paces, sees one row.
+ */
 function findBestPickaxe(player) {
+  const pickaxe = bestOwnedPickaxe(player);
+  if (!pickaxe) return pickaxe;
+  const request = { player, pickaxe };
+  pluginApi?.emitCustomEvent("mining:pickaxe-row", request);
+  return request.pickaxe;
+}
+
+function bestOwnedPickaxe(player) {
   const miningLevel = getMiningLevel(player);
   const weapon = player.getEquipment().getItems()[Equipment.WEAPON_SLOT];
   const weaponId = weapon ? weapon.getId() : -1;
@@ -618,12 +667,21 @@ function nextStageId(rockObject, rock) {
 }
 
 /** Depletes the rock unless content keeps it standing ("mining:deplete-rock", a league relic's four ores a rock); true when it went. */
-function depleteRock(player, rockObject, rock, heldByGloves = false) {
+function depleteRock(player, rockObject, rock, heldByGloves = false, mayPreserve = false) {
   // Preserve existing finite-yield/staged behavior until its relic interaction is established.
   const gloveSaveAdditive = heldByGloves && !rock.yield && !rock.stages;
   const event = { player, object: rockObject, rock: rock.objectName, handled: heldByGloves, gloveSaveAdditive };
   pluginApi.emitCustomEvent("mining:deplete-rock", event);
   if (event.handled) return false;
+  if (mayPreserve && !ROCK_DEPLETION_SAVES.has(rockObject)) {
+    const request = { player, object: rockObject, oreId: rock.oreId, preserve: false };
+    pluginApi.emitCustomEvent("mining:rock-preservation", request);
+    if (request.preserve === true) {
+      ROCK_DEPLETION_SAVES.add(rockObject);
+      spam(player, "The rock remains intact.");
+      return false;
+    }
+  }
   // A staged rock grows back whole, from whichever stage it was mined out.
   const whole = rock.stages ? new GameObject(
     pluginApi.core.CacheDefinitions.getLocId(rock.stages[0]),
@@ -660,6 +718,7 @@ function exhaustRock(rockObject, rock, viewers, whole = rockObject) {
   ROCK_TIMERS.delete(rockObject);
   ROCK_YIELDS.delete(rockObject);
   ROCK_GLOVE_SAVES.delete(rockObject);
+  ROCK_DEPLETION_SAVES.delete(rockObject);
   const depleted = replaceRock(rockObject, depletedRockId(rockObject.getId(), rock));
   // `minerDepletionSound` (a sound id) is the miner's own sound as the rock goes (Weiss salt, rsprox recording 1634:
   // synth 2661 with the timer); `depletionSound` ({ id, delay, radius }) is an area sound for everyone near.
@@ -708,8 +767,10 @@ const NO_BREATHING_FILTER = "You'll choke on the fumes if you try to mine withou
 /** Whether the worn head slot is a breathing filter: a gas mask, facemask or slayer helmet (Wiki Sulphur mine). */
 function wearsBreathingFilter(player) {
   const head = player.getEquipment().get(Equipment.HEAD_SLOT);
-  if (!head || head.getId() <= 0) return false;
-  return BREATHING_FILTER_PATTERN.test(pluginApi.core.CacheDefinitions.getItem(head.getId())?.name ?? "");
+  if (head && head.getId() > 0 && BREATHING_FILTER_PATTERN.test(pluginApi.core.CacheDefinitions.getItem(head.getId())?.name ?? "")) return true;
+  const helmet = { player, worn: null }; // a league relic's helmet, unworn
+  pluginApi.emitCustomEvent("slayer:helmet", helmet);
+  return helmet.worn !== null;
 }
 
 const PURE_ESSENCE_LEVEL = 30;
@@ -764,7 +825,7 @@ function startMining(player, rockObject, rock, activeSessions) {
  */
 function firstRollTick(player, pickaxe, rock) {
   if (rock.freshRollTimer) return miningTick + actionInterval(pluginApi, player, Skill.MINING, "mine", rollInterval(pickaxe, rock));
-  const ready = ROLL_READY_TICKS.get(player) ?? 0;
+  const ready = SkillingTimer.readyAt(player, miningTick) ?? 0;
   // Weiss salt (rsprox recording 1634): with the timer clear the first roll is a full `rollTicks` after arrival
   // (3 after the swing); a running timer is waited out as elsewhere (a roll 2 ticks after the next click).
   if (rock.rollTicks && ready <= miningTick) return miningTick + rock.rollTicks;
@@ -782,7 +843,7 @@ function swing(player, state) {
   // A restart after a busy modal swings without the line (rsprox 227/00562 t179, a star).
   const silent = state.silentSwing === true;
   state.silentSwing = false;
-  if (!silent) spam(player, SWING_MESSAGE);
+  if (!silent) spam(player, state.rock.swingMessage ?? SWING_MESSAGE);
   player.performAnimation(swingAnimation(state.pickaxe, state.rock));
 }
 
@@ -854,9 +915,9 @@ function giveGem(player, { itemId }) {
   // "mining:gem" { player, itemId }: the gem pre-roll's find, for a league's "Obtain a Gem While Mining".
   pluginApi.emitCustomEvent("mining:gem", { player, itemId });
   player.sendMessage(gemMessage(itemId));
-  // Ours (no source covers it): with no room anywhere, which an open coal bag can bring about while
-  // still mining, the gem falls to the floor rather than vanishing.
+  // The find line is the only message. With no room in the inventory or an open gem bag, the gem is dropped.
   deliverOre(player, prepareOre(player, itemId, 1, 0));
+  pluginApi.emitCustomEvent("mining:gem-delivered", { player, itemId });
 }
 
 /**
@@ -886,9 +947,17 @@ function outcomeAmount(player, outcome) {
   return outcome.min + Math.floor(Math.random() * (outcome.max - outcome.min + 1));
 }
 
-/** One ore a success, or two from a rock's `doubleFromLevel` (rubium splinters at 72, the visible level). */
+/**
+ * One ore a success, or two from a rock's `doubleFromLevel` (rubium splinters at 72, the visible level). A rock with
+ * `amountByLevel` (`{ from, min, max }` bands, best first) gives that many, never more than the free slots.
+ */
 function oreAmount(player, rock) {
   if (rock.essenceByLevel) return AncientEssence.essenceAmount(getMiningLevel(player));
+  if (rock.amountByLevel) {
+    const level = getMiningLevel(player);
+    const { min, max } = rock.amountByLevel.find(({ from }) => level >= from) ?? rock.amountByLevel.at(-1);
+    return Math.max(1, Math.min(player.getInventory().getFreeSlots(), min + Math.floor(Math.random() * (max - min + 1))));
+  }
   return rock.doubleFromLevel !== undefined && getMiningLevel(player) >= rock.doubleFromLevel ? 2 : 1;
 }
 
@@ -902,6 +971,7 @@ class MiningTask extends Task {
   execute() {
     this.cycle++;
     miningTick = this.cycle;
+    SkillingTimer.step("mining");
     for (const [player, state] of this.activeSessions) {
       if (!player || !player.isRegistered() || player.getHitpoints() <= 0) {
         this.activeSessions.delete(player);
@@ -974,8 +1044,8 @@ class MiningTask extends Task {
         continue;
       }
       // Content may mine faster ("skills:action-interval", a league relic's 2-tick pace).
-      state.nextRollTick = this.cycle + actionInterval(pluginApi, player, Skill.MINING, "mine", rollInterval(pickaxe, state.rock));
-      ROLL_READY_TICKS.set(player, state.nextRollTick);
+      state.nextRollTick = this.cycle + actionInterval(pluginApi, player, Skill.MINING, "mine", nextRollInterval(player, state));
+      SkillingTimer.roll(player, state.nextRollTick, this.cycle);
       player.performAnimation(swingAnimation(state.pickaxe, state.rock));
 
       const result = rollAttempt(player, state.rock);
@@ -984,6 +1054,13 @@ class MiningTask extends Task {
       const attempt = { player, object: rockObject, rock: state.rock.objectName, oreId: state.rock.oreId, success: result !== null, chance: rollChance(player, state.rock) };
       pluginApi.emitCustomEvent("mining:attempt", attempt);
       const landed = result ?? (attempt.success ? { outcome: state.rock.outcomes ? rollOutcome(state.rock) : null } : null);
+      // "mining:streak" { player, rock, streak }: rolls landed in a row on one rock type, ended by a miss, a
+      // different rock or logging out; a rock running dry does not end it (a league's "Mine 5 gem rocks in a row without failing").
+      const run = ROLL_STREAKS.get(player);
+      const streak = landed ? (run?.rock === state.rock.objectName ? run.streak : 0) + 1 : 0;
+      if (landed) ROLL_STREAKS.set(player, { rock: state.rock.objectName, streak });
+      else ROLL_STREAKS.delete(player);
+      if (landed) pluginApi.emitCustomEvent("mining:streak", { player, rock: state.rock.objectName, streak });
       if (!landed) continue;
       if (landed.gem) {
         giveGem(player, landed.gem);
@@ -1005,14 +1082,17 @@ class MiningTask extends Task {
       // coal goes to Miner Magnus): no ore, no count and no sound, only the line naming who took it.
       const handOver = { player, object: rockObject, itemId: oreId, amount, taker: null };
       pluginApi.emitCustomEvent("mining:hand-over", handOver);
+      const regularOre = !state.npcRock && !state.rock.outcomes && !state.rock.infinite
+        && !handOver.taker && CacheDefinitions.getItem(oreId)?.isTradable;
       let pendingOre = null;
       let kept = false;
+      const after = [];
       if (!handOver.taker) {
         if (InfernalPickaxe.tryCombustOre(player, state.pickaxe.id, oreId)) {
           player.performGraphic(new pluginApi.core.Graphic(SMOKEPUFF_GRAPHIC, 0, SMOKEPUFF_HEIGHT));
           player.getPacketSender().sendSoundEffect(SMELT_SOUND, 1, 0, 1);
         } else {
-          pendingOre = prepareOre(player, oreId, amount, outcome?.xp ?? state.rock.xp);
+          pendingOre = prepareOre(player, oreId, amount, outcome?.xp ?? state.rock.xp, after);
           countOre(player, state.rock.countEach ? amount : 1);
           kept = true;
           oreYield.spend?.();
@@ -1027,15 +1107,21 @@ class MiningTask extends Task {
       // Only a charged crystal pickaxe mining spends a charge: one carried beside the pickaxe in use (a rune pickaxe
       // below the crystal's 50 Agility) is left alone.
       if (state.pickaxe?.id === ItemIds.CRYSTAL_PICKAXE) CrystalPickaxe.tryUseCharge(player);
-      player.getSkillManager().addExperiences(Skill.MINING, (outcome?.xp ?? state.rock.xp) * ProspectorOutfit.xpMultiplier(player));
+      const xp = (outcome?.xp ?? state.rock.xp) * ProspectorOutfit.xpMultiplier(player);
+      player.getSkillManager().addExperiences(Skill.MINING, regularOre
+        ? actionExperience(pluginApi, player, "MINING", oreId, xp) : xp);
       // OSRS gives a winning pet the last backpack slot before the resource.
       // Storage and XP retain their order; ordinary success consumers run after delivery.
       const petRoll = { player, skill: Skill.MINING, petBase: state.rock.petBase, handled: false };
       pluginApi.emitCustomEvent("pets:skilling-roll", petRoll);
       deliverOre(player, pendingOre);
-      if (kept && !state.rock.outcomes) mineExtraOre(player, state.rock, outcome, extraOreId);
+      if (kept && !state.rock.outcomes) mineExtraOre(player, state.rock, outcome, extraOreId, after);
       const minedNpcRock = state.npcRock;
-      pluginApi.emitCustomEvent("mining:success", { player, skill: Skill.MINING, petBase: state.rock.petBase, itemId: oreId, petRolled: petRoll.handled, amount: kept ? amount : 0, pickaxeId: state.pickaxe?.id ?? null, objectId: state.objectId, location: state.location });
+      pluginApi.emitCustomEvent("mining:success", { player, skill: Skill.MINING, petBase: state.rock.petBase, itemId: oreId, petRolled: petRoll.handled, amount: kept ? amount : 0, pickaxeId: state.pickaxe?.id ?? null, objectId: state.objectId, location: state.location, momentum: state.rock.momentum !== false });
+      // A relic's "You bank the Steel bar ..." after "You manage to mine some iron." (234/03285).
+      Storage.sendAfter(after);
+      const regularYield = regularOre && kept && amount === 1 && oreId === state.rock.oreId;
+      if (regularYield && giveBonusItem(pluginApi, player, "MINING", oreId)) spam(player, "You mine an extra piece of ore.");
       if (minedNpcRock) {
         stopMining(this.activeSessions, player);
         pluginApi.emitCustomEvent("mining:npc-rock-mined", { player, npc: minedNpcRock.npc });
@@ -1066,7 +1152,8 @@ class MiningTask extends Task {
       // fresh Amethyst yield until the rock really depletes and respawns.
       if (!ROCK_GLOVE_SAVES.get(rockObject)?.baseExhausted && rockHolds(rockObject, state.rock)) continue;
       const heldByGloves = gloveHolds(player, rockObject, state.rock);
-      if (!depleteRock(player, rockObject, state.rock, heldByGloves)) continue;
+      const mayPreserve = regularYield && !state.rock.yield && !state.rock.stages && !state.rock.cascade;
+      if (!depleteRock(player, rockObject, state.rock, heldByGloves, mayPreserve)) continue;
       stopMining(this.activeSessions, player);
     }
   }
@@ -1094,8 +1181,8 @@ function inventoryBlocks(player, oreId) {
 }
 
 /** An open container takes the ore first ("storage:gather"); the rest goes to the inventory. */
-function giveOre(player, oreId, amount, xp = 0) {
-  const request = { player, itemId: oreId, amount, stored: 0, skill: Skill.MINING, xp: xp * ProspectorOutfit.xpMultiplier(player) };
+function giveOre(player, oreId, amount, xp = 0, after = undefined) {
+  const request = { player, itemId: oreId, amount, stored: 0, skill: Skill.MINING, xp: xp * ProspectorOutfit.xpMultiplier(player), after };
   pluginApi.emitCustomEvent("storage:gather", request);
   // `stored` counts requested units even if a listener transforms or doubles output.
   const stored = Number.isFinite(request.stored) ? Math.max(0, Math.min(amount, request.stored)) : 0;
@@ -1107,9 +1194,9 @@ function giveOre(player, oreId, amount, xp = 0) {
   return stored + accepted;
 }
 
-/** Storage resolves first; a winning pet can take room reserved for the remaining ore. */
-function prepareOre(player, oreId, amount, xp) {
-  const request = { player, itemId: oreId, amount, stored: 0, skill: Skill.MINING, xp: xp * ProspectorOutfit.xpMultiplier(player) };
+/** Storage resolves first; a winning pet can take room reserved for the remaining ore. `after` holds storage listeners' lines. */
+function prepareOre(player, oreId, amount, xp, after = undefined) {
+  const request = { player, itemId: oreId, amount, stored: 0, skill: Skill.MINING, xp: xp * ProspectorOutfit.xpMultiplier(player), after };
   pluginApi.emitCustomEvent("storage:gather", request);
   return amount > request.stored ? new pluginApi.core.Item(oreId, amount - request.stored) : null;
 }
@@ -1128,8 +1215,8 @@ function deliverOre(player, ore) {
  * A sandstone or granite piece is doubled at its own size (Wiki Sandstone rocks; rsprox capture
  * 3165: "Your cape allows you to mine an additional ore.", two 1kg pieces, two counts).
  */
-function mineExtraOre(player, rock, outcome, minedOreId) {
-  if (rock.infinite || rock.noExtraOre) {
+function mineExtraOre(player, rock, outcome, minedOreId, after = undefined) {
+  if ((rock.infinite && !rock.enhancers) || rock.noExtraOre) {
     return;
   }
   // The rock's own ore decides who may add one; `minedOreId` is what that success actually yielded.
@@ -1139,7 +1226,7 @@ function mineExtraOre(player, rock, outcome, minedOreId) {
   const request = { player, oreId: rockOreId, rockLevel: rock.level, bonuses: [] };
   pluginApi.emitCustomEvent("mining:extra-ore", request);
   for (const bonus of request.bonuses) {
-    if (inventoryBlocks(player, oreId) || giveOre(player, oreId, 1, xp) !== 1) break;
+    if (inventoryBlocks(player, oreId) || giveOre(player, oreId, 1, xp, after) !== 1) break;
     if (bonus.message) spam(player, bonus.message);
     countOre(player);
     player.getSkillManager().addExperiences(Skill.MINING, xp * ProspectorOutfit.xpMultiplier(player));
@@ -1186,7 +1273,7 @@ function mineDepletedRock(event) {
     return true;
   }
   const gameval = CacheDefinitions.getLocNames().get(event.object.getId()) ?? "";
-  const depleted = [`${DEPLETED_ROCK_NAME}1`, `${DEPLETED_ROCK_NAME}2`].includes(gameval) || EMPTY_ROCK_PATTERN.test(gameval)
+  const depleted = EMPTY_ROCK_GAMEVALS.includes(gameval) || EMPTY_ROCK_PATTERN.test(gameval)
     || EMPTY_ROCK_NAMES.includes(CacheDefinitions.getObject(event.object.getId())?.name);
   if (!depleted) {
     return false;
@@ -1223,6 +1310,14 @@ function mineNpcRock({ player, npc, rockName, stands }) {
   }
 }
 
+/**
+ * "mining:mine-rock" `{ player, object, rock, handled }`: a rock another plugin owns, mined by the rules it passes (an
+ * entry as in ROCKS). For locs whose name says nothing about their ore, as the prison rocks' "Rocks".
+ */
+function mineOwnedRock(event) {
+  if (startMining(event.player, event.object, event.rock, activeSessions)) event.handled = true;
+}
+
 /** The loop's view of an NPC rock, as it reads a loc's. */
 function npcRockTarget({ npc, stands }) {
   if (!stands()) return null;
@@ -1246,9 +1341,27 @@ function interruptMiningForEmote({ player }) {
   stopMining(activeSessions, player, false);
 }
 
+const SUNSTONE_MOMENTUM = "mining:sunstone-momentum";
+const SUNSTONE_MOMENTUM_TICKS = 5;
+const SUNSTONE_MOMENTUM_XP = 28;
+
+/** A sunstone success starts 5 ticks of momentum. One already inside that window pays 28 XP and may give another sunstone. */
+function sunstoneMomentum(event) {
+  if (event.itemId !== ItemIdentifiers.SUNSTONE || !event.player || event.momentum === false) return;
+  const player = event.player;
+  const now = pluginApi.core.World.getProcessCycle();
+  const until = Number(player.getAttribute(SUNSTONE_MOMENTUM)) || 0;
+  if (now <= until) {
+    player.getSkillManager().addExperiences(Skill.MINING, (SUNSTONE_MOMENTUM_XP - 23) * ProspectorOutfit.xpMultiplier(player));
+    if (Math.random() < 0.2 && giveOre(player, ItemIdentifiers.SUNSTONE, 1) === 1) countOre(player);
+  }
+  player.setAttribute(SUNSTONE_MOMENTUM, now + SUNSTONE_MOMENTUM_TICKS);
+}
+
 function endMiningSession({ player }) {
   stopMining(activeSessions, player, false);
-  ROLL_READY_TICKS.delete(player);
+  ROLL_STREAKS.delete(player);
+  SkillingTimer.clear(player);
 }
 
 function pauseMining(event) {
@@ -1281,6 +1394,7 @@ module.exports = {
     api.onPlayerDisconnect(endMiningSession);
     api.onCustomEvent("player:interaction-cleared", interruptMining);
     api.onCustomEvent("player:emote", interruptMiningForEmote);
+    api.onCustomEvent("skills:delay", SkillingTimer.delay);
     api.onCustomEvent("level-up:popup-opened", pauseMining);
     api.onCustomEvent("mining:best-pickaxe", answerBestPickaxe);
     api.onCustomEvent("mining:pickaxe", answerPickaxe);
@@ -1290,7 +1404,9 @@ module.exports = {
     api.onPlayerLogin(sendOresMined);
     api.onCustomEvent("mining:count-ore", countKeptOre);
     api.onCustomEvent("mining:mine-npc-rock", mineNpcRock);
+    api.onCustomEvent("mining:mine-rock", mineOwnedRock);
     api.onCustomEvent("mining:ores-mined", answerOresMined);
+    api.onCustomEvent("mining:success", sunstoneMomentum);
     api.onObjectInteraction("Rocks", { Mine: mineDepletedRock });
     for (const name of EMPTY_ROCK_NAMES) api.onObjectInteraction(name, { Mine: mineDepletedRock });
     api.onObjectInteraction(DEPLETED_VEIN, { Mine: mineDepletedRock });
@@ -1307,6 +1423,7 @@ module.exports = {
     VarrockArmour.attach(api);
     ProspectorOutfit.attach(api);
     AncientEssence.attach(api);
+    DaeyaltEssence.attach(api);
     DenseRunestone.attach(api, { findBestPickaxe, xpMultiplier: ProspectorOutfit.xpMultiplier });
 
     api.log("registered", {

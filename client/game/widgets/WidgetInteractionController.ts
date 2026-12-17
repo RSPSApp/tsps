@@ -63,6 +63,12 @@ export class WidgetInteractionController {
      * slot under its bolts): a release without a drag runs this widget's op.
      */
     dragPassThroughWidget: any = null;
+    /**
+     * The left-click action a picked-up widget offered when it was pressed. Natively the top
+     * menu entry is saved at the pickup and a release without a drag runs that entry, whatever
+     * the menu would offer by then (Shift pressed or let go in between).
+     */
+    pickupAction: { widget: any; action: any } | null = null;
 
     dragRenderAreaAbsX?: number;
     dragRenderAreaAbsY?: number;
@@ -156,6 +162,7 @@ export class WidgetInteractionController {
         this.draggedOnWidget = null;
         this.deferredWidgetAction = null;
         this.dragPassThroughWidget = null;
+        this.pickupAction = null;
         this.lastDragHitX = -1;
         this.lastDragHitY = -1;
         delete this.dragRenderAreaAbsX;

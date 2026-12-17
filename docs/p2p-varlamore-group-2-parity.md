@@ -70,6 +70,15 @@ plus the delivery (11183/11184: 1 asked … 4 sent), recipe portion (11185-11188
   minotaur fights as captured: melee, a "Moo!" magic attack every fourth swing (gfx 2950, impact
   2951 or splash 85) and the "Moooooo!" shout with a camera shake at 50%/25% that makes it a tick
   faster. The kill returns the player to Lelia (22, 24) and Emelio completes (26).
+- **Revision 242 recheck (RSProx 105797, ticks 1107-2653):** a second full run agrees on every
+  stage, dialogue line and the minotaur's cadence. From it: the test kebab is used on a
+  connoisseur (`OpNpcT`, the Wiki's "give"), which now plays the taste test as Talk-to does; the
+  alpha's call plays sound 1736 (in both captures; its 6559 there is just its attack); the shout
+  plays sound 9707, and the magic swing has no sound of its own (8035 is the minotaur's defend
+  growl on the player's hits); the advert hides NPC
+  and ground-item ops until the fight (`HideLocOps` has no packet here yet). A death in the fight
+  is a dangerous Fortis Colosseum death (Wiki): the respawn and the grave are in the lobby, and
+  Lelia lets the player back in.
 
 ## At First Light (ticks 5134-5763)
 

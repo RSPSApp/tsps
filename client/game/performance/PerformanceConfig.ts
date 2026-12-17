@@ -27,8 +27,9 @@ export const PerformanceConfig = ConfigGroup("performance", {
         name: "Graphics preset",
         description:
             "Auto picks a preset from the device and a small startup GPU probe. Low keeps the scene " +
-            "at half resolution, one render worker and 30 FPS. Medium is a balanced desktop preset. " +
-            "High uses the normal desktop resolution and limits. Phone/tablet memory caps still apply " +
+            "at half resolution, one render worker and 30 FPS, and on a phone draws at no more " +
+            "than twice the CSS resolution (softer text, less GPU work). Medium is a balanced desktop preset. " +
+            "High uses the normal desktop resolution and limits. Phone/tablet cache and pixel limits apply " +
             "on High. Changing the worker count, cache budgets or map-building mode needs a reload; " +
             "scene resolution, draw distance, FPS, AA and HUD limits apply immediately.",
         position: 1,
@@ -77,6 +78,14 @@ export const PerformanceConfig = ConfigGroup("performance", {
         step: 1,
         default: -1,
     }),
+    displayFps: ConfigItem({
+        name: "Display FPS",
+        description:
+            "Shows the frame rate at the top right of the game. The ::displayfps command switches " +
+            "this as well.",
+        position: 5,
+        default: false,
+    }),
 });
 
 export type PerformanceConfigValues = {
@@ -84,4 +93,5 @@ export type PerformanceConfigValues = {
     sceneResolution: number;
     drawDistance: number;
     fpsLimit: number;
+    displayFps: boolean;
 };

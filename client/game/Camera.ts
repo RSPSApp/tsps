@@ -42,6 +42,10 @@ interface ScriptedCameraShot {
     heightAt?: (x: number, z: number) => number | undefined;
 }
 
+export const DEFAULT_NEAR_CLIP = 0.1;
+/** The native client clips faces 50 units in front of the camera. */
+export const NATIVE_NEAR_CLIP = 50 / 128;
+
 export class Camera {
     static moveCameraRotOrigin: vec3 = vec3.create();
     static deltaTemp: vec3 = vec3.create();
@@ -100,6 +104,11 @@ export class Camera {
     private viewportFovClampMax: number = 32767;
     private viewportZoomClampMin: number = 1;
     private viewportZoomClampMax: number = 32767;
+    /**
+     * Perspective near plane in tiles. The follow camera sets NATIVE_NEAR_CLIP while it places
+     * the camera itself; plugin, scripted and free cameras keep the close default.
+     */
+    nearClip: number = DEFAULT_NEAR_CLIP;
     private viewportZoomHeightMin: number = 256;
     private viewportZoomHeightMax: number = 320;
 
@@ -711,7 +720,7 @@ export class Camera {
             const fovY =
                 2 * Math.atan(this.viewportHeight / (2 * this.viewportZoom * this.viewZoomScale));
             const aspect = this.viewportAspect;
-            mat4.perspective(this.projectionMatrix, fovY, aspect, 0.1, 1024.0 * 4);
+            mat4.perspective(this.projectionMatrix, fovY, aspect, this.nearClip, 1024.0 * 4);
         } else {
             mat4.ortho(
                 this.projectionMatrix,

@@ -26,6 +26,7 @@ before(async () => {
     onPlayerLogin: fn => hooks.login = fn,
     onPlayerLogout: fn => hooks.logout = fn,
     onPlayerMapSquareChange: fn => hooks.enter = fn,
+    onItemOnNpc() {},
     onServerStartup: fn => hooks.startup.push(fn),
     registerArea() {},
   };

@@ -15,7 +15,7 @@ before(() => {
 const names = [];
 
 function scene(id = 2902) {
-  const tasks = [], messages = [], chats = [], steps = [], events = [], fed = [], animations = [];
+  const tasks = [], messages = [], chats = [], steps = [], events = [], fed = [], animations = [], petted = [];
   let actions, feed, following, indoors = false, head = -1, registered = true;
   const player = {
     getLocation: () => new core.Location(3200, 3400, 0),
@@ -37,12 +37,12 @@ function scene(id = 2902) {
     core: { ...core, TaskManager: { submit: task => tasks.push(task) }, RegionManager: { getRegion: () => ({ isUnderRoof: () => indoors }) } },
     onNpcInteraction: (name, handlers) => { actions = handlers; names.push(name); },
     onItemOnNpc: handler => { feed = handler; },
-    // The diary's events, and apart from them each "stray-dogs:fed".
-    emitCustomEvent: (name, payload) => (name === "stray-dogs:fed" ? fed : events).push([name, payload]),
+    // The diary's events, and apart from them each "stray-dogs:fed" and "stray-dogs:petted".
+    emitCustomEvent: (name, payload) => (name === "stray-dogs:fed" ? fed : name === "stray-dogs:petted" ? petted : events).push([name, payload]),
   });
   const definition = NpcDefinition.forId(id);
   return {
-    player, npc, tasks, messages, chats, steps, events, fed, actions, animations,
+    player, npc, tasks, messages, chats, steps, events, fed, petted, actions, animations,
     interact: action => actions[action]({ player, npc, definition }),
     feed: itemId => {
       inventory.setItem(3, new core.Item(itemId, 1));
@@ -159,9 +159,11 @@ test("Varlamore's Molossus and Xolo pet as captured and shoo like stray dogs; th
     s.interact("Shoo-away");
     assert.equal(s.following, null);
     assert.deepEqual(s.chats.slice(-2), ["Thbbbbt!", "Whine!"]);
+    assert.equal(s.petted.length, 1, "the pet is announced once, for the league tasks");
     s.head = core.ItemIdentifiers.CAT_EARS;
     s.interact("Pet");
     assert.equal(s.messages.at(-1), "The dog doesn't approve of your ears.");
+    assert.equal(s.petted.length, 1, "a cat-ears refusal is not a pet");
     assert.equal(s.feed(526).handled, true);
     assert.equal(s.events.length, 0, "only the stray dog's bone is the Varrock diary's");
   }

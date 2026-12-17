@@ -26,6 +26,8 @@ export function sunkenRangeIndices(locs: readonly LocAnimated[], alpha: boolean)
             const translucent = loc.getDrawRangeIndex(true, false, false);
             if (opaque !== -1) ranges.opaque.push(opaque);
             if (translucent !== -1) ranges.alpha.push(translucent);
+            if (opaque !== -1) for (let i = 1; i <= (loc.anim.hdRoutes?.opaque.length ?? 0); i++) ranges.opaque.push(opaque + i);
+            if (translucent !== -1) for (let i = 1; i <= (loc.anim.hdRoutes?.alpha.length ?? 0); i++) ranges.alpha.push(translucent + i);
         }
         cache.set(locs, ranges);
     }

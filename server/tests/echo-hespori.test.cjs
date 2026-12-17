@@ -425,8 +425,8 @@ test('a kill the Echo service refuses leaves no harvest; a kill by damage that i
   const fight = enter(f, 29);
   fight.echo.phase = 3;
   f.boss.setHitpoints(5);
-  // Refused: no longer a Leagues VI character when the Echo is credited.
-  f.player.setAttribute('league:type', 5);
+  // Refused: a league without Echo bosses when the Echo is credited.
+  f.player.setAttribute('league:type', 4);
   strike(f, f.boss, 5);
   tick(8);
   assert.equal(fight.accepted, false);

@@ -68,7 +68,7 @@ const configManager = new ConfigManager(undefined);
 const plugin = new PluginInjector(configManager)
     .provide(CLIENT_TOKEN, osrsClient)
     .runWith(() => new PuzzleSolverPlugin({ client: osrsClient, configManager, solveBackend: new InlineSolveBackend() }));
-assert.equal(PuzzleSolverPlugin.descriptor.enabledByDefault, false, "fresh installs start disabled, as the issue asks");
+assert.equal(PuzzleSolverPlugin.descriptor.enabledByDefault, true, "on by default, as RuneLite");
 void plugin.start();
 
 // ---- Light box: cs2 draws light_puzzle from varp trail_lights (a set bit is an unlit bulb).

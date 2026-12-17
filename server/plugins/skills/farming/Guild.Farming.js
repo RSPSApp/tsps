@@ -178,14 +178,28 @@ function bankStorageOp(event) {
     const inventory = player.getInventory(), container = inventory.forSlot(event.slot);
     if (container !== event.item || !containerKind(container)) return;
     event.handled = true;
+    bankStored(player, container, false);
+}
+function bankEmptyContainers({ player }) {
+    if (!core.Bank.isOpen(player)) return;
+    for (const item of player.getInventory().getValidItems()) {
+        const definition = core.CacheDefinitions.getItem(item.getId());
+        if (containerKind(item) !== "herb" || definition.noteTemplate >= 0 || definition.placeholderTemplate >= 0) continue;
+        if (core.PluginManager.emitCanUseItem(player, item.getId(), "action", "Empty") === false) continue;
+        bankStored(player, item, true);
+    }
+}
+function bankStored(player, container, bulk) {
     const stored = container.getMetaValue("farming:stored") ?? {}, seeds = containerKind(container) === "seed";
     const initial = Object.keys(stored).length;
+    if (bulk && !initial) return;
     if (!initial) player.sendMessage(seeds ? "Your seed box is already empty." : herbSackEmpty(container));
     for (const [key, count] of seeds ? SeedBox.entriesOf(container) : Object.entries(stored)) {
         const id = Number(key);
         if (!Number.isInteger(id) || id <= 0 || id >= core.CacheDefinitions.getCounts().items || !Number.isSafeInteger(count) || count <= 0) continue;
-        const bank = player.getBank(core.Bank.getTabForItem(player, id));
-        const item = new core.Item(id, count), amount = bank.getAddableAmount(item);
+        const item = new core.Item(id, count);
+        if (bulk && core.PluginManager.emitCanBankItem(player, item, { quiet: true }) === false) continue;
+        const bank = player.getBank(core.Bank.getTabForItem(player, id)), amount = bank.getAddableAmount(item);
         if (amount <= 0) continue;
         bank.add(item.setAmount(amount), false);
         stored[key] -= amount;
@@ -195,7 +209,7 @@ function bankStorageOp(event) {
     if (seeds) SeedBox.arrange(container);
     if (seeds && Object.keys(stored).length === 0 && initial) Patches.spam(player, "Your seed box is now empty."); // spam, as recorded
     player.getBank(player.getCurrentBankTab()).refreshItems();
-    inventory.refreshItems();
+    player.getInventory().refreshItems();
 }
 /**
  * A death that empties the herb sack or seed box (the storage items' death hook decides when)
@@ -554,8 +568,12 @@ function guardGuildTier(event) {
     if (!previous || previous.getZ() !== 0 || location.getZ() !== 0 || turningBack.has(player)) return;
     const tier = tierAt(location);
     // One tile inward along the lane's own axis, straight or diagonal: a teleport or a spirit tree arrival is not a step.
-    if (!tier || (tier.dx ? previous.getX() !== location.getX() + tier.dx : previous.getY() !== location.getY() + tier.dy)
-        || player.getSkillManager().getCurrentLevel(core.Skill.FARMING) >= tier.level) return;
+    if (!tier || (tier.dx ? previous.getX() !== location.getX() + tier.dx : previous.getY() !== location.getY() + tier.dy)) return;
+    if (player.getSkillManager().getCurrentLevel(core.Skill.FARMING) >= tier.level) {
+        // "farming-guild:tier-entered" { player, level }: stepped in through a tier's gate.
+        core.PluginManager.emitCustomEvent("farming-guild:tier-entered", { player, level: tier.level });
+        return;
+    }
     // The rest of this tick's run goes on; the turn back is from wherever it ended.
     turningBack.add(player);
     core.TaskManager.submit(new (class extends core.Task {
@@ -593,4 +611,4 @@ function openSeedVault(event) {
     Vault.open({ player: event.player, object: null, anywhere: true });
 }
 
-Object.assign(module.exports, { seedPackContents: contents, deathContainers, seedBoxGather, herbSackGather, seedBoxPickup, openHerbSack, CONTRACTS, guildNpc, completeContract, harvestContract, giveSeedPack, guildItemOnNpc, rewardItem, storeCrop, splitForOpenSack, pickup, storagePair, storageAction, bankStorageOp, guildObject, guardGuildDoor, guardGuildTier, openSeedVault });
+Object.assign(module.exports, { seedPackContents: contents, deathContainers, seedBoxGather, herbSackGather, seedBoxPickup, openHerbSack, CONTRACTS, guildNpc, completeContract, harvestContract, giveSeedPack, guildItemOnNpc, rewardItem, storeCrop, splitForOpenSack, pickup, storagePair, storageAction, bankStorageOp, bankEmptyContainers, guildObject, guardGuildDoor, guardGuildTier, openSeedVault });

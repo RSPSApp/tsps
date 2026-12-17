@@ -18,19 +18,21 @@ function qualifies(player) {
   return attack >= MAX_LEVEL || strength >= MAX_LEVEL || attack + strength >= COMBINED_LEVEL;
 }
 
-function useDoor({ player, object, location }) {
-  if (location.x !== DOOR.x || location.y !== DOOR.y || location.z !== DOOR.z) return false;
+function guardDoor(request) {
+  if (request.handled) return;
+  const { player, objectId, location } = request;
+  const { ObjectIdentifiers: O } = Guild.core;
+  if (location?.y !== DOOR.y || location?.z !== DOOR.z
+    || !((objectId === O.DOOR_485 && location.x === DOOR.x)
+      || (objectId === O.DOOR_486 && location.x === INSIDE[0]))) return;
   const entering = player.getLocation().getX() >= OUTSIDE[0];
   if (entering && !qualifies(player)) {
+    request.handled = true;
     // ponytail: no Wiki transcript covers the refusal at the door; these are Near-Reality's lines.
     Guild.npcSays(player, Guild.NPCS.GHOMMAL,
       "Adventurer, stop! You may not enter this guild yet.",
       "You need either level 99 in Attack or Strength, or a combination of both of at least 130 to enter the Warriors' guild.");
-    return true;
   }
-  const [x, y] = entering ? INSIDE : OUTSIDE;
-  Guild.crossDoor(player, object, Guild.tile(x, y, 0));
-  return true;
 }
 
 function ghommalCondition({ player, npcId, text }) {
@@ -41,7 +43,7 @@ function ghommalCondition({ player, npcId, text }) {
 }
 
 module.exports = function attachEntrance(api) {
-  api.onObjectInteraction("Door", { Open: useDoor });
+  api.onCustomEvent("door:toggle", guardDoor);
   api.onNpcDialogueCondition(ghommalCondition);
 };
 module.exports.qualifies = qualifies;

@@ -130,6 +130,16 @@ test('refusing to ignore a friend leaves them in the owner’s channel', () => {
   assert.equal(Manager.join(member, 'Owner', true), true);
 });
 
+test('ignoring a friend leaves them on the list and says to remove them first', () => {
+  const owner = player('Owner');
+  const member = player('Member');
+  Manager.handleAction(owner, { action: 'add_friend', name: 'Member' });
+  Manager.handleAction(owner, { action: 'add_ignore', name: 'Member' });
+  assert.match(owner.texts(), /Please remove Member from your friend list first\./);
+  assert.equal(owner.getRelations().hasFriend(member.getLongUsername()), true);
+  assert.equal(owner.getRelations().hasIgnore(member.getLongUsername()), false);
+});
+
 test('a full ignore list does not remove the requested member from the channel', () => {
   const owner = player('Owner');
   const member = player('Member');
@@ -553,8 +563,11 @@ test('a renamed player is found by their display name or held names, not a login
   assert.ok(alice.getRelations().hasFriend(bob.getLongUsername()));
   Manager.handlePrivateMessage(alice, 'bob', 'hello');
   assert.match(alice.texts(), /Please add that player to your friends list first\./);
-  Manager.handlePrivateMessage(alice, 'Zed Two', 'hi zed');
+  Manager.handlePrivateMessage(alice, 'Zed Two', 'hi zed. how are you');
   assert.match(bob.texts(), /Alice/);
+  // The OSRS client sentence-cases private messages as it decodes them, for both sides.
+  assert.match(bob.texts(), /Hi zed\. How are you/);
+  assert.match(alice.texts(), /Hi zed\. How are you/);
   assert.match(alice.texts(), /Zed Two/, 'the sender sees the name the recipient shows');
 }));
 
@@ -576,6 +589,7 @@ test('a channel shows its owner and members by display name, and is joined and k
   assert.doesNotMatch(snapshot, /Member/);
   Manager.handleChat(member, 'hi all');
   assert.match(owner.texts(), /Minion/);
+  assert.match(owner.texts(), /Hi all/, 'friends chat is sentence-cased as the OSRS client shows it');
   // The rejoin at login goes by the login name the channel saved, whatever the owner shows.
   assert.equal(member.getRelations().getFriendsChatLastOwner(), 'Owner');
   Manager.kick(owner, 'Minion');

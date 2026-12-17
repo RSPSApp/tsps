@@ -979,11 +979,9 @@ test('The Feud registers named NPC, object, item and item-on-object interactions
     assert.ok(namedObjectInteractions.get('Bed').Search);
     assert.ok(namedObjectInteractions.get('Landscape').Search);
     assert.ok(namedObjectInteractions.get('Door').Open);
-    assert.ok(namedObjectInteractions.get('Dung')['Pick-up']);
+    assert.equal(namedObjectInteractions.has('Dung'), false, 'the dung pile is UgthankiDung.plugin.js\'s');
 
     assert.ok(namedItemOnObject.some((entry) => entry.item === 'Coins' && entry.object === 'Money Pot'));
-    assert.ok(namedItemOnObject.some((entry) => entry.item === 'Red hot sauce' && entry.object === 'Trough'));
-    assert.ok(namedItemOnObject.some((entry) => entry.item === 'Bucket' && entry.object === 'Dung'));
     assert.ok(namedItemOnObject.some((entry) => entry.item === 'Hag\'s poison' && entry.object === 'Table'));
     assert.ok(namedItemOnObject.some((entry) => entry.item === 'Keys' && entry.object === 'Door'));
 
@@ -1024,7 +1022,8 @@ test('The desert disguise is rebuilt without duplication and quest leftovers are
     assert.equal(player.inventory.getAmount(I.FAKE_BEARD), 1);
     assert.ok(player.messages.some((message) => message.includes('already have a desert disguise')));
 
-    // Completion keeps the rewards and destroys the quest-only leftovers.
+    // Completion keeps the rewards and destroys the quest-only leftovers; the dung and the sauce
+    // stay for My Arm's Big Adventure and the Camulet (issue #7934).
     const completed = playerFixture({
       inventory: inventoryFixture(new Map([
         [I.KEYS, 1], [I.JEWELS, 1], [I.RECEIPT, 1], [I.NOTE, 1], [I.NOTE_2, 1],
@@ -1036,19 +1035,22 @@ test('The desert disguise is rebuilt without duplication and quest leftovers are
     action(completed, '_jFbux');
     assert.equal(quest.getStage(completed), 28);
     for (const itemId of [
-      I.KEYS, I.JEWELS, I.RECEIPT, I.NOTE, I.NOTE_2,
-      I.UGTHANKI_DUNG, I.HAGS_POISON, I.RED_HOT_SAUCE, I.SNAKE_BASKET_FULL,
+      I.KEYS, I.JEWELS, I.RECEIPT, I.NOTE, I.NOTE_2, I.HAGS_POISON, I.SNAKE_BASKET_FULL,
     ]) {
       assert.equal(completed.inventory.getAmount(itemId), 0, `leftover ${itemId} is cleaned up`);
     }
+    assert.equal(completed.inventory.getAmount(I.UGTHANKI_DUNG), 1, 'the dung is kept');
+    assert.equal(completed.inventory.getAmount(I.RED_HOT_SAUCE), 1, 'the sauce is kept');
     assert.equal(completed.inventory.getAmount(I.DESERT_DISGUISE), 1, 'the disguise is a reward');
     assert.equal(completed.inventory.getAmount(I.OAK_BLACKJACK), 1, 'the blackjack is a reward');
 
     // A save completed before this cleanup hook is cleaned on login too.
-    const oldSave = playerFixture({ inventory: inventoryFixture(new Map([[I.KEYS, 1]])) });
+    const oldSave = playerFixture({ inventory: inventoryFixture(new Map([[I.KEYS, 1], [I.UGTHANKI_DUNG, 3], [I.RED_HOT_SAUCE, 1]])) });
     quest.setStage(oldSave, 28);
     PluginManager.emitPlayerLogin({ player: oldSave });
     assert.equal(oldSave.inventory.getAmount(I.KEYS), 0);
+    assert.equal(oldSave.inventory.getAmount(I.UGTHANKI_DUNG), 3, 'a completed save keeps its dung at login');
+    assert.equal(oldSave.inventory.getAmount(I.RED_HOT_SAUCE), 1, 'and its sauce');
 
     // A player who somehow reached the end without the disguise still gets the
     // quest's disguise reward, once.

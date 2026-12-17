@@ -1,5 +1,5 @@
 import type { SeqFrameLoader } from "../../rs/model/seq/SeqFrameLoader";
-import type { DrawRange } from "../DrawRange";
+import { NULL_DRAW_RANGE, hdBlendSlotForRoute, type DrawRange } from "../DrawRange";
 import type { LocAnimated, LocFrameSoundHandler } from "./LocAnimated";
 
 type AnimationBatch = {
@@ -50,10 +50,25 @@ export class LocAnimationUpdater {
             if (samePose) continue;
             const frame = loc.drawFrame();
             const opaque = loc.anim.frames[frame], alpha = loc.anim.framesAlpha?.[frame];
-            applyFrame(geometry?.drawCall, loc.drawRangeIndex, opaque);
-            applyFrame(geometry?.drawCallLod, loc.drawRangeLodIndex, opaque);
-            applyFrame(geometry?.drawCallAlpha, loc.drawRangeAlphaIndex, alpha);
-            applyFrame(geometry?.drawCallLodAlpha, loc.drawRangeLodAlphaIndex, alpha);
+            applyFrame(geometry?.drawCall, loc.drawRangeIndex, opaque?.hdParts?.base ?? opaque);
+            applyFrame(geometry?.drawCallLod, loc.drawRangeLodIndex, opaque?.hdParts?.base ?? opaque);
+            applyFrame(geometry?.drawCallAlpha, loc.drawRangeAlphaIndex, alpha?.hdParts?.base ?? alpha);
+            applyFrame(geometry?.drawCallLodAlpha, loc.drawRangeLodAlphaIndex, alpha?.hdParts?.base ?? alpha);
+            loc.anim.hdRoutes?.opaque.forEach((route, i) => {
+                const conditional = opaque?.hdParts?.byRoute[route] ?? NULL_DRAW_RANGE;
+                const step = i + 1;
+                applyFrame(geometry?.drawCall, loc.drawRangeIndex + step, conditional);
+                if (loc.drawRangeLodIndex >= 0)
+                    applyFrame(geometry?.drawCallLod, loc.drawRangeLodIndex + step, conditional);
+            });
+            loc.anim.hdRoutes?.alpha.forEach((route, i) => {
+                const source = hdBlendSlotForRoute(route) ? opaque : alpha;
+                const conditional = source?.hdParts?.byRoute[route] ?? NULL_DRAW_RANGE;
+                const step = i + 1;
+                applyFrame(geometry?.drawCallAlpha, loc.drawRangeAlphaIndex + step, conditional);
+                if (loc.drawRangeLodAlphaIndex >= 0)
+                    applyFrame(geometry?.drawCallLodAlpha, loc.drawRangeLodAlphaIndex + step, conditional);
+            });
         }
         this.soundsUpdated = (samePose && this.soundsUpdated) || !!onFrameSound;
         this.cycle = cycle;

@@ -44,6 +44,7 @@ import { CreationMenu } from "../../../model/menu/CreationMenu"
 import { MovementQueue } from "../../../model/movement/MovementQueue";
 import { DonatorRights } from "../../../model/rights/DonatorRights"
 import { PlayerRights } from "../../../model/rights/PlayerRights";
+import { PlayerRanks } from "../../../model/rights/PlayerRanks";
 import { TaskManager } from "../../../task/TaskManager";
 import { CombatPoisonEffect } from "../../../task/impl/CombatPoisonEffect";
 import { PlayerDeathTask } from "../../../task/impl/PlayerDeath"
@@ -103,6 +104,8 @@ export class Player extends Mobile {
     public static readonly FAST_HITPOINTS_REGEN_TICKS = 50;
     /** `stat_boosts_hud_update_restore_up_timer`: (0 restore | 1 Rapid Restore, period, ticks left). */
     private static readonly RESTORE_UP_TIMER_SCRIPT = 4517;
+    /** `health_regen_timer`: [period ticks, start tick]. The hitpoints orb draws its ring from this. */
+    private static readonly HEALTH_REGEN_TIMER_SCRIPT = 4716;
     /** The overlay's timers are resent every quarter of the restore cycle. */
     private static readonly RESTORE_TIMER_SEND_TICKS = 25;
     /**
@@ -117,9 +120,17 @@ export class Player extends Mobile {
     private delayedUntil = -1;
     /** Cycle Rapid Restore's own restore is due on; it starts when the prayer is switched on. */
     private rapidRestoreDue = -1;
-    /** Cycle the Hitpoints countdown started on; switching Rapid Heal on or off restarts it. */
+    /** Cycle the Hitpoints countdown started on; switching Rapid Heal or Rejuvenation on or off restarts it. */
     private hitpointsTimerStart = -1;
     private rapidHealWasActive = false;
+    private rejuvenationWasActive = false;
+    /**
+     * Rapid Heal or Rejuvenation was switched on or off, and Rapid Restore switched on, since the last
+     * restore check: a click restarts the timer even when a second click the same tick put the prayer
+     * back as it was (a 1-tick flick), which comparing the state tick to tick can't see.
+     */
+    private hitpointsPrayerSwitched = false;
+    private rapidRestoreSwitchedOn = false;
     private hitpointsRegen: { player: Player; fast: boolean; amount: number } | null = null;
     private localPlayers: Player[] = [];
     private localNpcs: NPC[] = [];
@@ -179,7 +190,8 @@ export class Player extends Mobile {
     /**
      * Whether the player's tile blocks NPC movement. Live (LostCity's PLAYER_OCC): a player who
      * has not moved or teleported since logging in does not block NPCs yet - they walk through -
-     * so a login defers it until the first move. Only NPC movement reads it.
+     * so a login defers it until the first move, and so does an NPC stepping off the tile the
+     * player stands on (World.clearPlayerFlag). Only NPC movement reads it.
      */
     private occupiesTile = true;
 
@@ -216,6 +228,8 @@ export class Player extends Mobile {
      * PrayerHandler.processDrain each tick.
      */
     private prayerActivatedThisTick = false;
+    /** A Redemption heal took Prayer to 0: the other prayers stay on until the drain counter next fills. */
+    private prayerRunOutDeferred = false;
     private spellbook: MagicSpellbook = MagicSpellbook.NORMAL;
 
     // Skilling
@@ -288,6 +302,7 @@ export class Player extends Mobile {
 
     // Rights
     public rights = PlayerRights.NONE;
+    private rankId: number;
     private chatIcons: number[] = [];
     public donatorRights = DonatorRights.NONE;
     public id: number;
@@ -301,6 +316,9 @@ export class Player extends Mobile {
     constructor(playerIO: PlayerSession, spawnLocation?: Location) {
         super(spawnLocation ?? GameConstants.DEFAULT_LOCATION.clone());
         this.session = playerIO;
+        // A session flushes to its player: a server bot's (BotPlayerSession) has no login handshake to bind it. A client's
+        // session is bound by its login, so only a bot's is bound here.
+        if (playerIO?.bindsPlayerOnCreate === true) playerIO.setPlayer?.(this);
     }
 
     public onAdd() {
@@ -599,11 +617,9 @@ export class Player extends Mobile {
         movement.dropPendingClickRunOverride();
         movement.endClickRunOverrideWhenIdle();
 
-        // Process aggression
-        if (!isBot) {
-            this.aggressionTolerance.update(this.getLocation());
-            timed("npc_aggression", () => NpcAggression.process(this));
-        }
+        // Aggressive NPCs attack a bot as they attack a player, and it grows tolerant of them as a player does.
+        this.aggressionTolerance.update(this.getLocation());
+        timed("npc_aggression", () => NpcAggression.process(this));
 
         // Process areas..
         // Bots do not need full-frequency area processing while idle.
@@ -621,7 +637,7 @@ export class Player extends Mobile {
 
         // Increase run energy every tick not spent running (Wiki: Recovery).
         const delayed = this.isDelayed();
-        if (!isBot && !delayed && this.runEnergy < GameConstants.RUN_ENERGY_MAX_UNITS
+        if (!delayed && this.runEnergy < GameConstants.RUN_ENERGY_MAX_UNITS
             && !this.getMovementQueue().didRunThisCycle()) {
             const restored = MovementQueue.runEnergyRestoreUnits(this);
             if (restored > 0) {
@@ -668,6 +684,8 @@ export class Player extends Mobile {
      *   ("stats:hitpoints-regen", which also lets a regen bracelet double the amount), and Hitpoints
      *   above base drop a point a minute; switching Rapid Heal on or off restarts that countdown
      *   (Wiki: Hitpoints, Rapid Heal). Player bots keep their boosts.
+     * Each switch counts, even two in one tick: 1-tick flicking Rapid Heal stops Hitpoints regenerating
+     * (Wiki: Prayer 15424031, Prayer flicking), and Rapid Restore counts from when it was last switched on.
      */
     public processStatRestoration(cycle: number): void {
         const skills = this.getSkillManager();
@@ -677,11 +695,13 @@ export class Player extends Mobile {
 
         const rapidRestore = PrayerHandler.isActivated(this, PrayerHandler.RAPID_RESTORE);
         const rapidRestoreWasOn = this.rapidRestoreDue >= 0;
+        const rapidRestoreSwitchedOn = this.rapidRestoreSwitchedOn;
+        this.rapidRestoreSwitchedOn = false;
         if (!rapidRestore) this.rapidRestoreDue = -1;
-        else if (this.rapidRestoreDue < 0) this.rapidRestoreDue = cycle + Player.STAT_RESTORE_TICKS;
+        else if (this.rapidRestoreDue < 0 || rapidRestoreSwitchedOn) this.rapidRestoreDue = cycle + Player.STAT_RESTORE_TICKS;
         const rapidRestoreDue = rapidRestore && cycle >= this.rapidRestoreDue;
         if (rapidRestoreDue) this.rapidRestoreDue = cycle + Player.STAT_RESTORE_TICKS;
-        if (!this.isPlayerBot()) this.sendRestoreTimers(cycle, rapidRestore && (!rapidRestoreWasOn || rapidRestoreDue), rapidRestoreWasOn && !rapidRestore);
+        if (!this.isPlayerBot()) this.sendRestoreTimers(cycle, rapidRestore && (!rapidRestoreWasOn || rapidRestoreSwitchedOn || rapidRestoreDue), rapidRestoreWasOn && !rapidRestore);
 
         if (restoreDue || rapidRestoreDue) {
             // An area can pause non-Hitpoints restoration (Rogues' Den holds a drained Agility/
@@ -700,27 +720,51 @@ export class Player extends Mobile {
         }
 
         const rapidHeal = PrayerHandler.isActivated(this, PrayerHandler.RAPID_HEAL);
-        if (this.hitpointsTimerStart < 0 || rapidHeal !== this.rapidHealWasActive) this.restartHitpointsTimer(cycle);
+        const rejuvenation = PrayerHandler.isActivated(this, PrayerHandler.REJUVENATION);
+        if (this.hitpointsTimerStart < 0 || this.hitpointsPrayerSwitched || rapidHeal !== this.rapidHealWasActive || rejuvenation !== this.rejuvenationWasActive) this.restartHitpointsTimer(cycle);
+        this.hitpointsPrayerSwitched = false;
         this.rapidHealWasActive = rapidHeal;
+        this.rejuvenationWasActive = rejuvenation;
+        // Gear answers once per countdown, again after an equipment change: { fast } halves it,
+        // { amount } is what one regen heals. Asking at the start is what the orb's ring is sent.
+        this.syncHitpointsRegen(rapidHeal);
         const elapsed = cycle - this.hitpointsTimerStart;
         if (elapsed < Player.FAST_HITPOINTS_REGEN_TICKS) return;
         const current = skills.getCurrentLevel(Skill.HITPOINTS);
         const max = skills.getMaxLevel(Skill.HITPOINTS);
+        const regen = this.hitpointsRegen;
+        if (!regen) return;
         if (current < max) {
-            // Gear answers once per countdown, again after an equipment change: { fast } halves it,
-            // { amount } is what one regen heals.
-            if (this.hitpointsRegen === null) {
-                this.hitpointsRegen = { player: this, fast: rapidHeal, amount: 1 };
-                PluginManager.emitCustomEvent("stats:hitpoints-regen", this.hitpointsRegen);
-            }
-            if (!this.hitpointsRegen.fast && elapsed < Player.STAT_RESTORE_TICKS) return;
-            skills.increaseCurrentLevel(Skill.HITPOINTS, this.hitpointsRegen.amount, max);
+            if (!regen.fast && elapsed < Player.STAT_RESTORE_TICKS) return;
+            skills.increaseCurrentLevel(Skill.HITPOINTS, regen.amount, max);
         } else if (elapsed < Player.STAT_RESTORE_TICKS) {
             return;
-        } else if (current > max && !this.isPlayerBot()) {
-            skills.decreaseCurrentLevel(Skill.HITPOINTS, 1, max);
+        } else if (current > max) {
+            // Hitpoints above base are a temporary boost like the others: a relic that holds those holds this; `skill` lets an area (Rogues' Den, where Hitpoints still drain) tell them apart.
+            const pause = { player: this, skill: "HITPOINTS", allowed: true };
+            PluginManager.emitCustomEvent("stats:boost-decay", pause);
+            if (pause.allowed) skills.decreaseCurrentLevel(Skill.HITPOINTS, 1, max);
         }
         this.restartHitpointsTimer(cycle);
+        this.syncHitpointsRegen(rapidHeal);
+    }
+
+    /**
+     * One answer for this countdown. The hitpoints orb's ring (`health_regen_timer`, script 4716)
+     * is [period, start tick], the same clock as the heal: 50 ticks when the answer is fast and
+     * Hitpoints are not above base, otherwise 100. Overheal still decays once a minute.
+     */
+    private syncHitpointsRegen(rapidHeal: boolean): void {
+        if (this.hitpointsRegen !== null) return;
+        this.hitpointsRegen = { player: this, fast: rapidHeal, amount: 1 };
+        PluginManager.emitCustomEvent("stats:hitpoints-regen", this.hitpointsRegen);
+        if (!this.getSession()) return;
+        const skills = this.getSkillManager();
+        const aboveBase = skills.getCurrentLevel(Skill.HITPOINTS) > skills.getMaxLevel(Skill.HITPOINTS);
+        const period = this.hitpointsRegen.fast && !aboveBase
+            ? Player.FAST_HITPOINTS_REGEN_TICKS
+            : Player.STAT_RESTORE_TICKS;
+        this.getPacketSender().sendClientScript(Player.HEALTH_REGEN_TIMER_SCRIPT, period, this.hitpointsTimerStart);
     }
 
     /**
@@ -758,6 +802,12 @@ export class Player extends Mobile {
     private restartHitpointsTimer(cycle: number): void {
         this.hitpointsTimerStart = cycle;
         this.hitpointsRegen = null;
+    }
+
+    /** PrayerHandler: a prayer was switched on or off. The next restore check restarts the timers it runs. */
+    public notePrayerSwitched(prayerId: number, on: boolean): void {
+        if (prayerId === PrayerHandler.RAPID_HEAL || prayerId === PrayerHandler.REJUVENATION) this.hitpointsPrayerSwitched = true;
+        else if (prayerId === PrayerHandler.RAPID_RESTORE && on) this.rapidRestoreSwitchedOn = true;
     }
 
     /** Ticks after the last hit taken before the logout button works: "10 seconds" (rsprox captures). */
@@ -974,14 +1024,11 @@ export class Player extends Mobile {
      * OSRS hard interruption for item actions inside the inventory: clears the queued
      * interaction (combat target or walk-to callback) but leaves the walk queue intact,
      * so the player keeps walking to the clicked destination without completing the
-     * action. osrs-docs: Entity Interactions - Interruptions.
-     *
-     * `keepCombatTarget` leaves an attack running: a weapon or armour switch from the inventory
-     * does not end the fight on live, so the next swing comes off the old weapon's cooldown with
-     * no new click (rsprox captures, docs/weapon-switching.md).
+     * action. osrs-docs: Entity Interactions - Interruptions. A gear change (Wield/Wear)
+     * drops the attack with the rest (docs/weapon-switching.md).
      */
-    clearPendingAction(keepCombatTarget = false): void {
-        if (!keepCombatTarget) this.getCombat().clearInteraction();
+    clearPendingAction(): void {
+        this.getCombat().clearInteraction();
         TaskManager.cancelWalkToTasks(this.getIndex());
         // Following is an interaction too, so an inventory item action ends it.
         const following = this.getFollowing();
@@ -1028,7 +1075,7 @@ export class Player extends Mobile {
     }
 
     isStaff(): boolean {
-        return this.rights !== PlayerRights.NONE;
+        return this.getRights() !== PlayerRights.NONE;
     }
 
     isDonator(): boolean {
@@ -1093,6 +1140,7 @@ export class Player extends Mobile {
     }
 
     public setSession(session: PlayerSession): void {
+        if (this.session) session.takeFrameTapsFrom?.(this.session);
         this.session = session;
     }
 
@@ -1161,10 +1209,21 @@ export class Player extends Mobile {
     }
 
     public getRights(): PlayerRights {
-        return this.rights;
+        return this.rankId === undefined ? this.rights : PlayerRanks.rights(this.rankId);
+    }
+
+    public getRankId(): number {
+        return PlayerRanks.resolve(this.rankId ?? this.rights.getId()).id;
+    }
+
+    public setRankId(rankId: number): this {
+        this.rankId = PlayerRanks.resolve(rankId).id;
+        this.rights = PlayerRanks.rights(this.rankId);
+        return this;
     }
 
     public setRights(rights: PlayerRights): this {
+        this.rankId = undefined;
         this.rights = rights;
         return this;
     }
@@ -1554,6 +1613,14 @@ export class Player extends Mobile {
         return activated;
     }
 
+    public isPrayerRunOutDeferred(): boolean {
+        return this.prayerRunOutDeferred;
+    }
+
+    public setPrayerRunOutDeferred(deferred: boolean): void {
+        this.prayerRunOutDeferred = deferred;
+    }
+
     public getLastItemPickup(): TickStopwatch {
         return this.lastItemPickup;
     }
@@ -1745,10 +1812,11 @@ export class Player extends Mobile {
 
     /**
      * A bot no client is watching: it needs no client packets and wakes no regions. A bot an administrator drives
-     * (::botcontrol) has the admin's connection, so it gets both, as a player does.
+     * (::botcontrol) has the admin's connection, and a bot the player SDK mirrors has a frame tap, so each gets both, as a
+     * player does.
      */
     public isUnwatchedBot(): boolean {
-        return this.playerBot && this.getSession?.()?.hasNetworkClient?.() !== true;
+        return this.playerBot && this.getSession?.()?.isObserved?.() !== true;
     }
 
     public setPlayerBot(playerBot: boolean): void {
@@ -1812,7 +1880,9 @@ export class Player extends Mobile {
     }
 
     public setCreationMenu(creationMenu: CreationMenu): void {
+        const previous = this.creationMenu;
         this.creationMenu = creationMenu;
+        if (previous && previous !== creationMenu) previous.close?.();
     }
 
     public getDonatorRights(): DonatorRights {

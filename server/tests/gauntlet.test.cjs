@@ -684,6 +684,32 @@ test('a deposit gives its 3 ore a tick after the swing and every 3 ticks after, 
   }
 });
 
+test('each ore, bark and fish counts towards the ore, logs and fish trackers; linum does not (local 1000628)', () => {
+  bindPrep();
+  const { player, run } = startedRun('Tracker', { random: seeded(24) });
+  const api = Shared.api();
+  const original = api.emitCustomEvent;
+  const counted = [];
+  api.emitCustomEvent = (name, event) => {
+    if (/^(mining:count-ore|woodcutting:count-log|fishing:count-fish)$/.test(name)) counted.push([name, event.player === player, event.amount]);
+    return original(name, event);
+  };
+  try {
+    for (const [id, x] of [[36064, 5], [36066, 7], [36068, 9], [36072, 11]]) {
+      Resources.gather(run, player, placeNode(run, id, x, 9), noShards);
+      ticks(12);
+    }
+  } finally {
+    api.emitCustomEvent = original;
+    run.end('exit', { fade: false });
+  }
+  assert.deepEqual(counted, [
+    ...new Array(3).fill(['mining:count-ore', true, 1]),
+    ...new Array(3).fill(['woodcutting:count-log', true, 1]),
+    ...new Array(4).fill(['fishing:count-fish', true, 1]),
+  ]);
+});
+
 test('phren roots: the area chop sound each bark, and the captured last-bark line and sound', () => {
   bindPrep();
   const { player, run } = startedRun('Chopper', { random: seeded(22) });
@@ -1344,10 +1370,26 @@ test('the chest gives the waiting reward once, and needs a free slot', () => {
   Rewards.openChest(player, seeded(2));
   assert.ok(Rewards.waitingReward(player), 'kept for later');
   player.inventory.resetItems();
-  Rewards.openChest(player, seeded(2));
-  assert.ok(player.inventory.contains(Rewards.ID.CRYSTAL_SHARD));
-  assert.equal(Rewards.waitingReward(player), null);
-  assert.equal(player.varbits.get(9179), 0);
+  const tracked = [];
+  const origEmit = Shared.api().emitCustomEvent;
+  Shared.api().emitCustomEvent = (name, payload) => {
+    if (name === 'loot-tracker:add') tracked.push(payload);
+    return origEmit?.(name, payload);
+  };
+  try {
+    Rewards.openChest(player, seeded(2));
+    assert.ok(player.inventory.contains(Rewards.ID.CRYSTAL_SHARD));
+    assert.equal(Rewards.waitingReward(player), null);
+    assert.equal(player.varbits.get(9179), 0);
+    assert.equal(tracked.length, 1);
+    assert.equal(tracked[0].source, 12);
+    assert.equal(tracked[0].category, 3);
+    assert.ok(tracked[0].items.length > 0);
+    Rewards.openChest(player, seeded(2));
+    assert.equal(tracked.length, 1, 'reopening empty chest tracks nothing');
+  } finally {
+    Shared.api().emitCustomEvent = origEmit;
+  }
 });
 
 test('completing a run: messages, a personal best, the world\'s totals and the scoreboard', () => {
@@ -1914,6 +1956,7 @@ test('Echo Hunllef: its death plays out over 7 ticks: death form, then the kill 
   assert.equal(run.stage, 'ended');
   assert.equal(completed, 1);
   assert.ok(player.messages.some((m) => m.startsWith('Corrupted challenge duration:')));
+  assert.equal(events.filter((e) => e.name === 'gauntlet:timed' && e.payload.corrupted).length, 1, 'timed for the 4:30 league task');
   assert.ok(!player.messages.includes('Your reward awaits you in the nearby chest.'), 'said in the lobby');
   assert.notEqual(player.getLocation().getX(), 3032, 'still in the arena while the screen fades');
   const orange = fight.orange[0].npc, step = fight.orange[0].step;

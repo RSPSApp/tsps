@@ -173,6 +173,24 @@ test('an event needs an eligible tree, a kit, enough chopping, and none nearby; 
   assert.equal(Spawns.active.size, 1, 'none within 30 tiles of another');
 });
 
+test('no random event within 30 tiles of a Forestry event, on its plane, until it ends (Wiki, 12 July 2023)', () => {
+  const query = (x, y, z = 0, following = false) => {
+    const request = { player: fakePlayer({ at: new Location(x, y, z) }), kind: 'genie', following, allowed: null };
+    for (const fn of hooks.events.get('random-events:eligibility')) fn(request);
+    return request.allowed;
+  };
+  assert.equal(query(WILLOW.x, WILLOW.y), null, 'no event, no exclusion');
+  const event = startEvent('sapling', [fakePlayer()]);
+  assert.ok(event);
+  assert.equal(query(WILLOW.x + 1, WILLOW.y), false, 'beside the event');
+  assert.equal(query(WILLOW.x + 30, WILLOW.y - 30), false, 'its 30-tile range includes the edge');
+  assert.equal(query(WILLOW.x + 31, WILLOW.y), null, 'outside the range is untouched');
+  assert.equal(query(WILLOW.x, WILLOW.y, 1), null, 'another plane is untouched');
+  assert.equal(query(WILLOW.x + 2, WILLOW.y, 0, true), false, 'an invitation following the player in ends too');
+  Spawns.ended(event);
+  assert.equal(query(WILLOW.x + 1, WILLOW.y), null, 'released once the event is over');
+});
+
 test('an equipped Forestry kit also enables events', () => {
   const p = fakePlayer({ kit: false });
   p.getEquipment = () => ({ contains: (id) => id === 28136 });
@@ -368,6 +386,34 @@ test('saved: the thriving sapling, then bark, leaves and bonus XP; the tree back
   assert.equal(at(47489), false);
   assert.equal(Spawns.heldTrees.size, 0, 'the tree is free again');
 });
+
+// Wiki (Forestry): "Players who are in free-to-play worlds can only spawn the Struggling Sapling, Rising Roots, and
+// Friendly Ent events"; Friendly Ent (Forestry event): members = No. This file registers Forestry.plugin.js alone.
+test('the free-to-play events: the Struggling Sapling, the Friendly Ent and Rising Roots', () => {
+  assert.deepEqual([...Spawns.EVENT_TYPES.keys()].sort(), ['entlings', 'roots', 'sapling']);
+});
+
+/** Runs `fn` as on a free-to-play world. */
+function freeToPlay(fn) {
+  const members = core.WorldDefinition.isMembersWorld;
+  core.WorldDefinition.isMembersWorld = () => false;
+  try { return fn(); } finally { core.WorldDefinition.isMembersWorld = members; }
+}
+
+// A saved sapling on a free-to-play world gives bark and no leaves (youtube.com/watch?v=VDCJGRqp2g8 at 8:42-8:57).
+test('on a free-to-play world a saved sapling gives its bark and bonus XP, but no leaves', () => freeToPlay(() => {
+  const p = fakePlayer({ level: 80 });
+  const event = startEvent('sapling', [p]);
+  event.recipe = [1, 2, 3];
+  for (let i = 0; i < 15; i++) feedWith(p, event, [1, 2, 3]);
+  const fed = xp(p, 'Woodcutting');
+  const barked = bark(p);
+  ticks(1);
+  assert.ok(bark(p) > barked, 'the bark');
+  assert.ok(xp(p, 'Woodcutting') > fed, 'the bonus XP');
+  assert.ok(!p.messages.some((m) => m.includes('piles of')), 'no leaves line');
+  for (const id of [6020, 6022, 6024, 6026, 6028, 6030]) assert.equal(p.inventory.getAmount(id), 0, `no leaves (${id})`);
+}));
 
 const inspect = (player, object) => hooks.objects.get(`${core.CacheDefinitions.getObject(object.getId()).name}:Inspect`)({ player, object });
 /** The plaque's 11 lines (woodplaque:ms1-ms11, components 3-13 of 749), as sent. */
@@ -654,9 +700,10 @@ test('Friendly Forester native NPC services', async (t) => {
   api.onCustomEvent('ironman:mode', (event) => { event.mode = event.player.getAttribute('ironman:mode') ?? 'none'; });
   const cache = core.CacheDefinitions;
   core.RegionManager.loadMapFiles(3096, 3238);
+  // The Wiki's four Foresters (Friendly_Forester): Draynor Village, Seers' Village, Prifddinas and Nemus Retreat (#7319).
   const spawn = require('../data/definitions/npc-spawns.json').filter((row) => row.id === 12119);
-  assert.equal(spawn.length, 1);
-  assert.deepEqual([spawn[0].x, spawn[0].y, spawn[0].level, spawn[0].wanderRadius], [3096, 3238, 0, 0]);
+  assert.deepEqual(spawn.map((row) => [row.x, row.y, row.level, row.wanderRadius]),
+    [[3096, 3238, 0, 0], [2728, 3478, 0, 0], [3303, 6125, 0, 0], [1352, 3298, 0, 0]]);
   let nextIndex = 1800;
 
   function harness({ mode = 'none', level = 70 } = {}) {

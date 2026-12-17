@@ -1,4 +1,23 @@
-# Leagues VI Echo bosses
+# Leagues V and VI Echo bosses
+
+**Raging Echoes (Leagues V)** runs the same encounters, orbs and kill counts for the eight bosses the
+two leagues share (`plugins/modes/echobosses/Leagues.EchoBosses.js` says which league has which
+orb); its tasks are "Kill N unique Echo bosses" and "Kill 25 / 75 Echo bosses". Its committed
+distinct-boss progress also awards the three Combat Mastery points, including saved-state login catch-up.
+Its equipment includes the empty Drygore blowpipe (1/20 from the Kalphite Queen's Echo; the
+double accuracy roll, without Demonic Pacts' burn), the Amulet of the monarchs and the Emperor ring (1/25
+each from the Dagannoth Kings' Echo; the cache's stats), all guaranteed at twice the rate, from
+`plugins/modes/data/league-5-echo-equipment.json`. The Devil's element (1/25, Thermonuclear smoke devil's Echo) doubles the weakness a spell meets and supplies the
+runes; the crystal blessing (1/15, Hunllef's Echo) is melee only there; the Gloves of the Damned (1/25,
+Grotesque Guardians' Echo) are Barrows.ts's. The dogsword (1/25, Cerberus' Echo), the Thunder khopesh
+and the Thousand-dragon ward (1/25 each, King Black Dragon's Echo) are listed too; with the Sunlight spear and
+the Sunlit bracers they are Grid Master's items, so `EchoBosses.plugin.js` attaches `Weapons.GridMaster` and
+`Items.GridMaster` for a Raging Echoes character as well (a Grid Master world attaches them itself; the
+plugins register once). Missing: Nature's reprisal (Hespori's Echo, a salamander-type weapon),
+Sol Heredit's Echo with the Sunlight spear and Sunlit bracers (the items work, but no Echo drops them), and the Raging Echoes stats and
+models where they differ (the cache carries only Demonic Pacts' Echo stubs, so
+the Echoes look and fight as Demonic Pacts' do).
+
 
 A Demonic Pacts League (Leagues VI) character carrying a region's Echo orb is asked at the
 boss's entrance whether to fight its Echo. Yes starts a private encounter with that boss's
@@ -153,3 +172,9 @@ other Echo bosses.
 `echo-boss-controllers.test.cjs` (Cerberus, Queen, Kings), `echo-cerberus.test.cjs`, `echo-cerberus-core.test.cjs` and
 `echo-cerberus-drops.test.cjs` (Cerberus), and the Echo cases in the KBD,
 Thermonuclear, Guardians, Gauntlet and Hespori suites.
+
+Raging Echoes entrances ask “Fight the Raging Echo of …?”; the Kalphite Queen prompt retains the
+recorded “Kelphite” spelling (rsprox 95/96), and King Black Dragon follows that pattern without a
+recorded title. Demonic Pacts keeps its existing prompts. The Raging Echoes khopesh special uses
+150% maximum on its two hits and a bolt up to 225% of the ordinary maximum (Wiki Thunder khopesh,
+Past appearances); Grid Master keeps 100%/100%, and both keep the 20% passive chance/50% bolt.

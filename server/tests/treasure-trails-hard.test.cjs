@@ -538,14 +538,31 @@ for (const [name,id,x,y,z] of [
   assert.equal(f.state().completed,0);
 });
 
+/** The event ObjectActionPacketListener emits for a first-option click: its option is the menu text lower-cased. */
 function observatoryCrateEvent(f, object) {
-  const at = object.getLocation();
-  return { player:f.player,object,definition:object.getDefinition(),objectId:object.getId(),clickType:1,option:"Search",
+  const at = object.getLocation(), definition = object.getDefinition();
+  return { player:f.player,object,definition,objectId:object.getId(),clickType:1,option:definition.getInteractions()[0]?.toLowerCase(),
     location:{x:at.getX(),y:at.getY(),z:at.getZ()},handled:false };
 }
 
 test("Observatory map clue accepts the real cache crate variant at its exact target", () => {
   const f = fixture(),step = steps().find(s=>s.key === "cluehelper_map_hard_3");
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(step.location.x,step.location.y);
+  const objects = core.MapObjects.mapObjects.get(core.MapObjects.getHash(step.location.x,step.location.y,step.location.z)) ?? [];
+  const object = objects.find(o=>o.getDefinition().getName() === "Crate");
+  assert.ok(object,"crate placed by the actual cache at the clue tile");
+  assert.equal(step.locIds.includes(object.getId()),false,"reproduces stale helper loc id");
+  f.place(step,{completed:0});
+  const event = observatoryCrateEvent(f,object);
+  assert.equal(event.option,"search","the option as the packet listener passes it");
+  Runtime.search(event);
+  assert.equal(event.handled,true);
+  assert.equal(f.state().completed,1);
+});
+
+test("the Lumber Yard map clue accepts its real cache crate variant with the option the game sends", () => {
+  const f = fixture(),step = steps().find(s=>s.key === "cluehelper_map_hard_0");
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(step.location.x,step.location.y);
   const objects = core.MapObjects.mapObjects.get(core.MapObjects.getHash(step.location.x,step.location.y,step.location.z)) ?? [];
@@ -560,11 +577,11 @@ test("Observatory map clue accepts the real cache crate variant at its exact tar
 });
 
 for(const [name,id,x,y,z,option,family] of [
-  ["nearby crate",18506,2458,3182,0,"Search","map"],
-  ["crate on another plane",18506,2457,3182,1,"Search","map"],
-  ["unrelated object",299,2457,3182,0,"Search","map"],
-  ["non-search action",18506,2457,3182,0,"Examine","map"],
-  ["cryptic with a different required id",18506,2457,3182,0,"Search","cryptic"],
+  ["nearby crate",18506,2458,3182,0,"search","map"],
+  ["crate on another plane",18506,2457,3182,1,"search","map"],
+  ["unrelated object",299,2457,3182,0,"search","map"],
+  ["non-search action",18506,2457,3182,0,"examine","map"],
+  ["cryptic with a different required id",18506,2457,3182,0,"search","cryptic"],
 ]) test(`Observatory map fallback rejects ${name}`,()=>{
   const f=fixture(),step={...steps().find(s=>s.key === "cluehelper_map_hard_3"),family};
   // place retains the selected cache row; mutate the fixture's resolved step for this negative case.
@@ -579,4 +596,18 @@ for(const [name,id,x,y,z,option,family] of [
     assert.equal(event.handled,false);
     assert.equal(f.state().completed,0);
   } finally {trail.step.family=originalFamily;}
+});
+
+test("a hard clue is only given a step in an area the league player has unlocked", () => {
+  const f = fixture();
+  const OPEN_AREA = 1, LOCKED_AREA = 7;
+  f.api.onCustomEvent("league:area-at", query => { query.area = query.x < 3200 ? LOCKED_AREA : OPEN_AREA; });
+  f.api.onCustomEvent("league:areas", query => { query.unlocked = [OPEN_AREA]; });
+  const eligible = Runtime.data(HARD).rollable.filter(step => step.location);
+  assert.ok(eligible.some(step => step.location.x < 3200) && eligible.some(step => step.location.x >= 3200));
+  for (let i = 0; i < 200; i++) {
+    f.items[0] = new core.Item(eligible[0].itemId, 1);
+    const { state } = Runtime.stateOf(f.player, 0);
+    assert.ok(Runtime.data(HARD).byRow.get(state.row).location.x >= 3200, `step ${state.row} is in a locked area`);
+  }
 });

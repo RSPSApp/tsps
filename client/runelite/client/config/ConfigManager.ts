@@ -8,7 +8,7 @@ import {
 } from "./ConfigItem";
 import { type ConfigStorage, defaultConfigStorage } from "./ConfigStorage";
 import { FontType } from "./FontType";
-import { Keybind } from "./Keybind";
+import { Keybind, keybindLike } from "./Keybind";
 
 export const CONFIG_PREFIX = "rl.config.";
 
@@ -47,7 +47,9 @@ export function parseConfigValue(item: ConfigItemDef, raw: string | null | undef
     if (raw === null || raw === undefined) return item.default;
     // A text setting saved empty stays empty (a cleared list), as in RuneLite.
     if (raw === "") return typeof item.default === "string" && !item.enum && !item.keybind ? "" : item.default;
-    if (item.keybind) return Keybind.parse(raw, item.default instanceof Keybind ? item.default : Keybind.NOT_SET);
+    if (item.keybind) {
+        return keybindLike(item.default, Keybind.parse(raw, item.default instanceof Keybind ? item.default : Keybind.NOT_SET));
+    }
     if (item.fontType) return FontType.parse(raw, item.default instanceof FontType ? item.default : FontType.REGULAR);
     if (item.color) {
         if (raw.startsWith("#")) {
@@ -86,6 +88,8 @@ export class ConfigManager {
     private readonly accessors = new Map<ConfigGroupDescriptor, ConfigOf<ConfigGroupDescriptor>>();
     private readonly listeners = new Set<(event: ConfigChanged) => void>();
     private readonly storageEventHandler?: (event: StorageEvent) => void;
+    /** Changes another tab made (localStorage `storage` events), which RuneLite's one-client config never sees. */
+    private readonly fromOtherTabs = new WeakSet<ConfigChanged>();
 
     constructor(
         private readonly events?: EventBus,
@@ -95,10 +99,17 @@ export class ConfigManager {
             this.storageEventHandler = (event) => {
                 if (!event.key || !event.key.startsWith(CONFIG_PREFIX)) return;
                 const [group, ...rest] = event.key.slice(CONFIG_PREFIX.length).split(".");
-                this.emit(new ConfigChanged(group, rest.join("."), event.oldValue ?? undefined, event.newValue ?? undefined));
+                const changed = new ConfigChanged(group, rest.join("."), event.oldValue ?? undefined, event.newValue ?? undefined);
+                this.fromOtherTabs.add(changed);
+                this.emit(changed);
             };
             window.addEventListener("storage", this.storageEventHandler);
         }
+    }
+
+    /** Whether another browser tab made this change. */
+    isFromOtherTab(event: ConfigChanged): boolean {
+        return this.fromOtherTabs.has(event);
     }
 
     registerConfig(descriptor: ConfigGroupDescriptor): void {

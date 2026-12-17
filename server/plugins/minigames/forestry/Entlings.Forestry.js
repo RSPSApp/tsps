@@ -91,8 +91,9 @@ function haircuts(event) {
     player.sendMessage(Common.message("haircuts", { count }));
     Common.sound(player, entlings.sounds.haircuts);
     const key = Common.lootKey(player);
-    if (Math.random() < count * entlings.nestChancePerEntling) {
-      const nest = Common.pick(entlings.eggNests);
+    // No egg nest on a free-to-play world (Wiki: Forestry, "as long as eligible members prune"; Bird nest, "members only").
+    const nest = Math.random() < count * entlings.nestChancePerEntling ? Common.pick(entlings.eggNests) : null;
+    if (nest !== null && !Common.membersOnly(nest)) {
       Common.drop(player, nest, 1, entlings.nestDespawnTicks);
       Common.track(player, entlings.npcs.entling, [[nest, 1]], key);
     }
@@ -108,9 +109,14 @@ function gift(event, player, count, key) {
   const tiers = Object.keys(Common.data.leaves);
   const leaves = tiers[Common.randomInt(0, tiers.length - 1)];
   const amount = entlings.leavesPerEntling * count;
-  Common.award(player, Common.data.leaves[leaves], amount);
-  player.sendMessage(Common.message("leaves", { amount, leaves }));
-  Common.track(player, entlings.npcs.entling, [[Common.data.items.bark, bark], [Common.data.leaves[leaves], amount]], key);
+  const loot = [[Common.data.items.bark, bark]];
+  // Wiki (Forestry): "Members will additionally receive a random assortment of tree leaves".
+  if (!Common.membersOnly(Common.data.leaves[leaves])) {
+    Common.award(player, Common.data.leaves[leaves], amount);
+    player.sendMessage(Common.message("leaves", { amount, leaves }));
+    loot.push([Common.data.leaves[leaves], amount]);
+  }
+  Common.track(player, entlings.npcs.entling, loot, key);
   Common.xp(player, "WOODCUTTING", entlings.xp.bonusPerLevel * Common.level(player, "WOODCUTTING") * count);
 }
 

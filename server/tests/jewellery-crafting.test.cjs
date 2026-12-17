@@ -32,6 +32,7 @@ before(async () => {
     onItemOnObject: handler => { crafting[handler.name] = handler; },
     onInterfaceActionClick: handler => { crafting.button = handler; },
     onObjectInteraction: (name, actions) => { (crafting.objects ??= new Map()).set(name, actions); return api.onObjectInteraction(name, actions); },
+    onPlayerDisconnect: handler => { crafting.disconnect = handler; },
     getTaskManager: () => ({ submit: task => tasks.push(task) }),
   });
   // Legacy fake actors opt in explicitly; native diary behavior is covered separately.
@@ -74,6 +75,7 @@ function playerWith(entries = []) {
     closeSubInterface() { log.push(['close']); return sender; },
     sendEnterAmountPrompt() { log.push(['quantity']); return sender; },
     sendClientScript(id, ...args) { log.push(['script', id, ...args]); return sender; },
+    sendCreationMenu(menu) { log.push(['menu', menu]); return sender; },
   };
   const player = {
     amounts, log, pouch: new Map(), level: 99, book: core.MagicSpellbook.NORMAL,
@@ -273,6 +275,107 @@ function openFurnace(player) {
 }
 function button(player,component) { crafting.button({player,buttonId:(446 << 16)|component,handled:false}); }
 function tick(task,count) { for (let n=0;n<count;n++) task.execute(); }
+test('furnace jewellery menus open on All showing the bar count, remember each menu\'s choice, and clear it on disconnect', () => {
+  const clickMenu = (player, group, component) =>
+    crafting.button({ player, buttonId: (group << 16) | component, handled: false });
+  const furnace = { getDefinition: () => ({ getName: () => 'Furnace' }) };
+  for (const [bar, group, otherBar, otherGroup, components] of [
+    [2357, 446, 2355, 6, { five: 61, all: 64 }],
+    [2355, 6, 2357, 446, { five: 33, all: 36 }],
+  ]) {
+    // 7 bars of the opened menu's bar and 6 of the other, so the All default and 5 differ.
+    const player = playerWith([[bar, 7], [otherBar, 6], [1592, 1], [5523, 1]]);
+    const open = itemId => crafting.handleBarOnFurnace({ player, itemId, object: furnace });
+    const configs = () => player.log.filter(row => row[0] === 'config' && row[1] === 2224).map(row => row[2]);
+    open(bar);
+    assert.equal(configs().at(-1), 7, `group ${group} opens on All showing min(28, bars)`);
+    assert.equal(player.getAttribute('crafting:jewellery-menu').amount, 28);
+    clickMenu(player, group, components.five);
+    assert.equal(configs().at(-1), 5);
+    assert.equal(player.getAttribute('crafting:jewellery-menu').amount, 5);
+    // Reopening the same menu remembers 5; the other jewellery menu still defaults to All.
+    open(otherBar);
+    assert.equal(player.getInterfaceId(), otherGroup);
+    assert.equal(configs().at(-1), 6, `group ${otherGroup} keeps its own default All`);
+    open(bar);
+    assert.equal(player.getInterfaceId(), group);
+    assert.equal(configs().at(-1), 5, `group ${group} remembers 5`);
+    // Clicking All sends its 28 cap, never 0 (which the client draws as the selected X "?").
+    clickMenu(player, group, components.all);
+    assert.equal(configs().at(-1), 28, `group ${group} All sends 28`);
+    assert.ok(!configs().includes(0), '0 would select X, not All');
+    assert.equal(player.getAttribute('crafting:jewellery-menu').amount, 28);
+    open(bar);
+    assert.equal(configs().at(-1), 7, `group ${group} remembers All (shown as the bar count on open)`);
+    // A non-default value is cleared by disconnect, returning the menu to its All default.
+    clickMenu(player, group, components.five);
+    assert.equal(configs().at(-1), 5);
+    crafting.disconnect({ player });
+    open(bar);
+    assert.equal(configs().at(-1), 7, `group ${group} defaults to All after disconnect`);
+  }
+});
+test('selecting All at the furnace makes every carried bar and invalid X keeps the previous choice', () => {
+  const player = playerWith([[2357, 5], [1592, 1]]);
+  openFurnace(player);
+  button(player, 61); // 5
+  button(player, 63); // X
+  for (const bad of [0, -1, 1.5, NaN]) player.amountAction.execute(bad);
+  assert.equal(player.getAttribute('crafting:jewellery-menu').amount, 5, 'invalid X keeps 5');
+  button(player, 64); // All
+  const configs = player.log.filter(row => row[0] === 'config' && row[1] === 2224).map(row => row[2]);
+  assert.equal(configs.at(-1), 28, 'All sends 28');
+  assert.ok(!configs.includes(0), 'All never sends 0, which selects X');
+  button(player, 8); // gold ring
+  const task = tasks.at(-1);
+  tick(task, 2 + 3 * 4);
+  assert.equal(player.amounts.get(1635), 5);
+  assert.equal(player.amounts.get(2357), 0);
+});
+test('Smelt opens jewellery menus on the remembered quantity and players keep their own', () => {
+  const furnace = (player) => crafting.objects.get('Furnace').Smelt({ player, handled: false });
+  const first = playerWith([[2355, 7], [5523, 1]]);
+  const second = playerWith([[2355, 7], [5523, 1]]);
+  const config = player => player.log.filter(row => row[0] === 'config' && row[1] === 2224).at(-1)[2];
+  furnace(first);
+  assert.equal(first.getInterfaceId(), 6);
+  assert.equal(config(first), 7);
+  crafting.button({ player: first, buttonId: (6 << 16) | 33, handled: false }); // 5
+  assert.equal(config(first), 5);
+  furnace(first);
+  assert.equal(config(first), 5);
+  furnace(second);
+  assert.equal(config(second), 7, 'another player still opens on All');
+});
+test('a perfect gold bar opens the gold menu on 1 and makes one per click', () => {
+  const I = core.ItemIdentifiers;
+  const player = playerWith([[I.PERFECT_GOLD_BAR, 2], [I.RING_MOULD, 1]]);
+  const furnace = { getDefinition: () => ({ getName: () => 'Furnace' }) };
+  crafting.handleBarOnFurnace({ player, itemId: I.PERFECT_GOLD_BAR, object: furnace });
+  assert.equal(player.getInterfaceId(), 446);
+  assert.equal(player.log.filter(row => row[0] === 'config' && row[1] === 2224).at(-1)[2], 1);
+  assert.equal(player.getAttribute('crafting:jewellery-menu').amount, 1);
+  button(player, 8); // gold ring
+  tick(tasks.at(-1), 2);
+  assert.equal(player.amounts.get(I.GOLD_RING), 1, 'only one ring, not both perfect bars');
+  assert.equal(player.amounts.get(I.PERFECT_GOLD_BAR), 1);
+});
+test('furnace jewellery X remembers its clamped value on reopen', () => {
+  const player = playerWith([[2357, 20], [1592, 1]]);
+  openFurnace(player);
+  button(player, 63);
+  player.amountAction.execute(7);
+  openFurnace(player);
+  assert.equal(player.getAttribute('crafting:jewellery-menu').amount, 7);
+  assert.equal(player.log.filter(row => row[0] === 'config' && row[1] === 2224).at(-1)[2], 7);
+  button(player, 63);
+  player.amountAction.execute(99);
+  assert.equal(player.log.filter(row => row[0] === 'config' && row[1] === 2224).at(-1)[2], 28);
+  openFurnace(player);
+  assert.equal(player.log.filter(row => row[0] === 'config' && row[1] === 2224).at(-1)[2], 20);
+  assert.equal(player.getAttribute('crafting:jewellery-menu').amount, 28);
+});
+
 test('furnace uses group 446 and make-X, producing 2 ticks after the choice then every 3 ticks', () => {
   const player = playerWith([[2357,5],[1592,1]]);
   openFurnace(player); assert.ok(player.log.some(row => row[0] === 'open' && row[1] === 446));
@@ -347,6 +450,54 @@ test('salve stringing rechecks materials before the delayed craft',()=>{
   crafting.stringAmulet({player,usedItemId:1759,usedWithItemId:4082});
   player.amounts.set(1759,0);tick(tasks.at(-1),1);
   assert.equal(player.amounts.get(4082),1);assert.equal(player.amounts.get(4081),undefined);
+});
+
+/** Ticks a task as the task manager would, until it stops itself; returns `read()` after each tick. */
+function runUntilStopped(task,read) {
+  let stopped=false; const stop=task.stop.bind(task), seen=[];
+  task.stop=()=>{ stopped=true; stop(); };
+  for (let n=0;n<60 && !stopped;n++) { task.execute(); seen.push(read()); }
+  assert.ok(stopped,'the loop ends');
+  return seen;
+}
+// rsprox: rev 243 Haunted Mine run (ticks 2388-2397, 2418-2424) and recording 4211 (jade amulets).
+test('several shards and balls of wool open the string menu, then string one every 2 ticks', () => {
+  for (const [wool,shards,pairs] of [[7,9,7],[5,3,3]]) {
+    const player=playerWith([[1759,wool],[4082,shards]]);
+    const before=tasks.length;
+    crafting.stringAmulet({player,usedItemId:1759,usedWithItemId:4082});
+    assert.equal(tasks.length,before,'nothing is strung before the choice');
+    const menu=player.log.find(row=>row[0]==='menu')[1];
+    assert.equal(menu.getTitle(),'How many would you like to string?');
+    assert.deepEqual(menu.getItems(),[4081]);
+    assert.equal(menu.getOptions().maxAmount,pairs);
+    menu.getAction().execute(4081,pairs);
+    const made=runUntilStopped(tasks.at(-1),()=>player.amounts.get(4081) ?? 0);
+    assert.deepEqual(made.slice(0,5),[1,1,2,2,3],'first on the tick after the choice, then every 2 ticks');
+    assert.equal(player.amounts.get(4081),pairs);
+    assert.equal(player.amounts.get(1759),wool-pairs);
+    assert.equal(player.amounts.get(4082),shards-pairs);
+    assert.equal(player.log.filter(row=>row[0]==='spam' && row[1]==='You carefully string the shard of crystal.').length,pairs);
+  }
+});
+test('a chosen amount below the maximum strings only that many', () => {
+  const player=playerWith([[1759,4],[1673,4]]);
+  crafting.stringAmulet({player,usedItemId:1673,usedWithItemId:1759});
+  const menu=player.log.find(row=>row[0]==='menu')[1];
+  assert.deepEqual(menu.getItems(),[1692]);
+  menu.getAction().execute(1692,2);
+  runUntilStopped(tasks.at(-1),()=>0);
+  assert.equal(player.amounts.get(1692),2);
+  assert.equal(player.amounts.get(1673),2);
+  assert.equal(player.log.filter(row=>row[0]==='spam' && row[1]==='You put some string on your amulet.').length,2);
+});
+test('one shard among several balls of wool strings without a menu, with the salve message', () => {
+  const player=playerWith([[1759,5],[4082,1]]);
+  crafting.stringAmulet({player,usedItemId:4082,usedWithItemId:1759});
+  assert.ok(!player.log.some(row=>row[0]==='menu'));
+  tick(tasks.at(-1),1);
+  assert.equal(player.amounts.get(4081),1);
+  assert.ok(player.log.some(row=>row[0]==='spam' && row[1]==='You carefully string the shard of crystal.'));
 });
 
 test('all eight amulets string in either order on the next tick with real identifiers and the live message', () => {
@@ -520,7 +671,7 @@ test("native gold jewellery stops a pending conversion after a drained one-step 
     assert.equal(p.getInterfaceId(),446,"real bar-on-furnace must open native gold menu");
     if(mode==="approach")assert.notDeepEqual(pos(),initial);else assert.deepEqual(pos(),initial);
     assert.deepEqual(pos(),[3226,3218,0]);assert.equal(p.getMovementQueue().size(),0);untouched();
-    const menu=p.getAttribute("crafting:jewellery-menu");assert.ok(menu);assert.equal(menu.amount,1);
+    const menu=p.getAttribute("crafting:jewellery-menu");assert.ok(menu);assert.equal(menu.amount,28,"opens on All");
     await c.dispatch([{type:"widget_action",widgetId:(446<<16)|component,groupId:446,childId:component,buttonNum:1,opId:1,slot:-1,itemId:-1}]);
     turn();snapshot("accepted-pending");
     assert.equal(p.getInterfaceId(),-1);assert.equal(p.getAttribute(Shared.CRAFTING_TASK_ATTRIBUTE)?.isRunning(),true);
@@ -540,4 +691,89 @@ test("native gold jewellery stops a pending conversion after a drained one-step 
     assert.equal(p.getAttribute(Shared.CRAFTING_TASK_ATTRIBUTE),null);
     completed=true;
   });
+});
+
+test("native furnace silver jewellery All sends 28, survives reopening, and makes every bar", async t => {
+  process.env.DISABLE_PLAYER_BOTS = "1";
+  const path = require("node:path");
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { PlayerSession } = require("../dist/net/PlayerSession");
+  const { ClientConnection } = require("../dist/net/NetworkBuilder");
+  const Smithing = require("../plugins/skills/Smithing.plugin");
+  const Shared = require("../plugins/skills/crafting/Shared.Crafting");
+  PluginManager.loadFromDirectory(path.resolve(__dirname,"../plugins"));
+  core.RegionManager.init();core.RegionManager.loadMapFiles(3222,3218);
+  PluginManager.emitServerStartup({});
+  t.after(()=>PluginManager.emitServerShutdown({}));
+  const ids=core.ItemIdentifiers;
+  const channel={kind:"test",remoteAddress:"127.0.0.1",isOpen:()=>true,send:()=>true,close(){},onData(){},onError(){},onClose(){}};
+  const p=new Player(new PlayerSession(channel));p.setIndex(1870);p.setUsername("jewelall1870");p.setRegistered(true);
+  p.setLocation(new core.Location(3226,3218,0));p.needsPlacement=false;
+  p.getSkillManager().setCurrentLevel(core.Skill.CRAFTING,99,false).setMaxLevels(core.Skill.CRAFTING,99,false)
+    .setExperience(core.Skill.CRAFTING,core.SkillManager.getExperienceForLevel(99));
+  const c=new ClientConnection(channel);c.player=p;
+  t.after(()=>{
+    PluginManager.emitPlayerDisconnect({player:p,username:p.getUsername()});
+    PluginManager.emitPlayerLogout({player:p,username:p.getUsername()});
+    p.setRegistered(false);core.TaskManager.cancelTasks(p.getIndex());core.TaskManager.cancelTasks(p);
+  });
+  const inv=p.getInventory();
+  for(const id of [ids.SILVER_BAR, ids.TIARA_MOULD]) inv.add(new core.Item(id, id===ids.SILVER_BAR?5:1), false);
+  const furnaceId=[...Smithing.FURNACE_OBJECT_IDS].find(id=>{
+    const d=core.ObjectDefinition.forPlayer(id,p);return d?.getName()==="Furnace"&&d.getActions()?.includes("Smelt");
+  });
+  assert.ok(Number.isInteger(furnaceId));
+  const furnace=new core.GameObject(furnaceId,new core.Location(3223,3218,0),10,0,null);
+  core.ObjectManager.register(furnace,true);t.after(()=>core.ObjectManager.deregister(furnace,true));
+  let turns=0;
+  const turn=()=>{assert.ok(++turns<=120);p.resetUpdating();core.World.processCycle=(core.World.processCycle+1)&0x7fffffff;core.TaskManager.process();c.processTurnPackets();const q=p.getMovementQueue();q.beginCycle();q.processEntityPursuit();if(q.hasPendingWork())q.process();core.TaskManager.processWalkTo(p.getIndex());};
+  const openSilver=async()=>{
+    await c.dispatch([{type:"item_on_object",objectId:furnaceId,x:3223,y:3218,itemId:ids.SILVER_BAR,slot:inv.getSlotForItemId(ids.SILVER_BAR),widgetId:149<<16}]);
+    for(let i=0;i<10&&p.getInterfaceId()!==6;i++)turn();
+    assert.equal(p.getInterfaceId(),6,"real silver bar on furnace opens silver_crafting");
+  };
+  const click=async component=>{
+    await c.dispatch([{type:"widget_action",widgetId:(6<<16)|component,groupId:6,childId:component,buttonNum:1,opId:1,slot:-1,itemId:-1}]);
+    turn();
+  };
+  await openSilver();
+  assert.equal(p.getPacketSender().getVarp(2224),5,"the menu opens on All showing the 5 carried bars");
+  assert.equal(p.getAttribute("crafting:jewellery-menu").amount,28);
+  await c.dispatch([{type:"interface_close"}]);turn();
+  await openSilver();
+  assert.equal(p.getPacketSender().getVarp(2224),5,"All is still remembered after reopening");
+  await click(34); // 10
+  assert.equal(p.getPacketSender().getVarp(2224),10);
+  await c.dispatch([{type:"interface_close"}]);turn();
+  await openSilver();
+  assert.equal(p.getPacketSender().getVarp(2224),10,"10 is remembered after reopening");
+  await click(35); // X
+  await c.dispatch([{type:"dialogue_amount",amount:3}]);
+  turn();
+  assert.equal(p.getPacketSender().getVarp(2224),3,"X uses the entered amount");
+  assert.equal(p.getAttribute("crafting:jewellery-menu").amount,3);
+  await c.dispatch([{type:"interface_close"}]);turn();
+  await openSilver();
+  assert.equal(p.getPacketSender().getVarp(2224),3,"the X amount is remembered after reopening");
+  assert.equal(p.getAttribute("crafting:jewellery-menu").amount,3);
+  await click(35); // X, then abandon that prompt by closing the menu
+  await c.dispatch([{type:"interface_close"}]);turn();
+  await c.dispatch([{type:"dialogue_amount",amount:4}]);
+  turn();
+  assert.equal(p.getPacketSender().getVarp(2224),3,"a stale amount prompt changes nothing");
+  await openSilver();
+  assert.equal(p.getPacketSender().getVarp(2224),3,"and the remembered X amount is unchanged");
+  await click(36); // All
+  assert.equal(p.getPacketSender().getVarp(2224),28,"All sends 28, not 0");
+  await c.dispatch([{type:"interface_close"}]);turn();
+  await openSilver();
+  assert.equal(p.getPacketSender().getVarp(2224),5,"reopening All shows the carried bar count");
+  assert.equal(p.getAttribute("crafting:jewellery-menu").amount,28);
+  await click(28); // tiara
+  assert.equal(p.getInterfaceId(),-1);
+  for(let i=0;i<24;i++)turn();
+  assert.equal(inv.getAmount(ids.TIARA),5,"All makes every carried bar");
+  assert.equal(inv.getAmount(ids.SILVER_BAR),0);
+  assert.equal(inv.getAmount(ids.TIARA_MOULD),1);
+  assert.equal(p.getAttribute(Shared.CRAFTING_TASK_ATTRIBUTE),null);
 });

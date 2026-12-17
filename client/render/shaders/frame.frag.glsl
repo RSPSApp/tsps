@@ -6,7 +6,10 @@ uniform highp sampler2D u_frame;
 
 out vec4 fragColor;
 
+#include "./includes/hd-color-grade.glsl";
+
 void main() {
     ivec2 fragCoord = ivec2(gl_FragCoord.xy);
     fragColor = texelFetch(u_frame, fragCoord, 0);
+    fragColor.rgb = hdColorGrade(fragColor.rgb);
 }

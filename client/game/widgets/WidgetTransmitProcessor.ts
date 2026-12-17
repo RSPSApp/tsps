@@ -13,7 +13,12 @@ export type WidgetTransmitProcessorDeps = {
     getCs2Vm: () => Cs2Vm | undefined;
     queueScriptEvent: (event: ScriptEvent, priority: number) => void;
     executeScriptListener: (widget: any, listener: any[]) => void;
+    /** Whether the last scene is still on screen while the player's new one builds (SceneFrameHold). */
+    isSceneHeld?: () => boolean;
 };
+
+/** fade_overlay, the screen fade. Its timer takes one step of the fade each time it runs. */
+const FADE_OVERLAY_GROUP = 174;
 
 /**
  * Timer scripts that rebuild a box at the mouse: 4725, the enhanced client's mouseover text
@@ -47,18 +52,38 @@ export class WidgetTransmitProcessor {
     private mouseFollowingTimers = new Set<any>();
     private mouseFollowingX = -1;
     private mouseFollowingY = -1;
+    private mouseFollowingEntry: string | undefined;
+    /** Whether the fade now mounted has had its timer held, so it ends later than the server thinks. */
+    private fadeDelayed = false;
+    private heldFadeClose: { targetUid: number; close: () => void } | undefined;
 
     constructor(private readonly deps: WidgetTransmitProcessorDeps) {}
 
     /**
-     * Re-runs the mouse-following timers when the mouse has moved since they last ran. Called
+     * Re-runs the mouse-following timers when the mouse has moved since the last frame. Called
      * every frame: on the 20ms client tick alone the cursor box sits still between ticks and
-     * trails the pointer on any display faster than 50Hz.
+     * trails the pointer on any display faster than 50Hz. With the mouse still, the tick's own
+     * run is enough.
      */
     runMouseFollowingTimers(mouseX: number, mouseY: number): void {
         if (mouseX === this.mouseFollowingX && mouseY === this.mouseFollowingY) return;
         this.mouseFollowingX = mouseX;
         this.mouseFollowingY = mouseY;
+        this.rerunMouseFollowingTimers();
+    }
+
+    /**
+     * Re-runs the mouse-following timers when the hovered entry changed. Called after the frame's
+     * world pick, which comes after the run above: that one built the cursor box from the previous
+     * frame's entries. Undefined (nothing to follow, e.g. an open menu) only forgets the last entry.
+     */
+    runMouseFollowingTimersForEntry(entry: string | undefined): void {
+        if (entry === this.mouseFollowingEntry) return;
+        this.mouseFollowingEntry = entry;
+        if (entry !== undefined) this.rerunMouseFollowingTimers();
+    }
+
+    private rerunMouseFollowingTimers(): void {
         const cs2Vm = this.deps.getCs2Vm();
         if (!cs2Vm) return;
         const widgetManager = this.deps.getWidgetManager();
@@ -72,14 +97,53 @@ export class WidgetTransmitProcessor {
         }
     }
 
+    /** A server open at `targetUid` replaces whatever was there, and any close still waiting for it. */
+    onServerOpen(targetUid: number, groupId: number): void {
+        if (groupId === FADE_OVERLAY_GROUP) this.fadeDelayed = false;
+        if (this.heldFadeClose?.targetUid === targetUid) this.heldFadeClose = undefined;
+    }
+
+    /**
+     * Whether the server's close of `targetUid` waits. The server closes a fade in a few ticks after
+     * it starts, not knowing the map is still building; closing it then would show the old place.
+     * It waits for the new scene, and for the fade that was held up to finish. `close` then runs.
+     */
+    holdServerClose(targetUid: number, close: () => void): boolean {
+        if (this.deps.getWidgetManager()?.getSubInterface(targetUid)?.group !== FADE_OVERLAY_GROUP) return false;
+        if (!this.isFadeWaiting()) return false;
+        this.heldFadeClose = { targetUid, close };
+        return true;
+    }
+
+    private isFadeWaiting(): boolean {
+        if (this.deps.isSceneHeld?.() === true) return true;
+        if (!this.fadeDelayed) return false;
+        const timers = this.deps.getWidgetManager()?.getActiveTimerWidgets() ?? [];
+        for (const node of timers) if (node.uid >>> 16 === FADE_OVERLAY_GROUP) return true;
+        return false;
+    }
+
+    private runHeldFadeClose(): void {
+        const held = this.heldFadeClose;
+        if (!held || this.isFadeWaiting()) return;
+        this.heldFadeClose = undefined;
+        // A logout may have taken the fade away meanwhile; a layout switch may have moved it.
+        if (this.deps.getWidgetManager()?.getInterfaceParentContainerUid(FADE_OVERLAY_GROUP) !== undefined) held.close();
+    }
+
     processWidgetTimers(): void {
         this.mouseFollowingTimers.clear();
-        // The tick's own run picks up this position; the next frame only re-runs on a move.
-        this.mouseFollowingX = -1;
-        this.mouseFollowingY = -1;
+        this.runHeldFadeClose();
         const widgetManager = this.deps.getWidgetManager();
         if (!widgetManager || widgetManager.rootInterface === -1) return;
+        // OSRS runs no interface timers while it loads a map, so a fade in waits for the new place.
+        // Here the map builds while the client runs on, and the fade would lift on the old one.
+        const sceneHeld = this.deps.isSceneHeld?.() === true;
         for (const node of widgetManager.getActiveTimerWidgets()) {
+            if (sceneHeld && node.uid >>> 16 === FADE_OVERLAY_GROUP) {
+                this.fadeDelayed = true;
+                continue;
+            }
             const event = createTimerEvent(node);
             if (event) {
                 this.deps.queueScriptEvent(event, 1);

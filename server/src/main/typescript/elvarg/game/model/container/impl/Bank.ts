@@ -17,6 +17,7 @@ import { Sound } from "../../../Sound";
 import { Sounds } from "../../../Sounds";
 import { ChatType } from "../../../../net/protocol/ClientProtocol";
 import { examineItem } from "../../../content/ExaminePrice";
+import { CacheDefinitions } from "../../../cache/CacheDefinitions";
 const getPluginManager = () =>
     require("../../../../plugins/PluginManager").PluginManager as typeof import("../../../../plugins/PluginManager").PluginManager;
 
@@ -51,8 +52,12 @@ export class Bank extends ItemContainer {
     public static readonly MAX_SLOTS = 1410;
     /** Slots a tab starts with; it grows, up to MAX_SLOTS, as items are added. */
     private static readonly INITIAL_TAB_SLOTS = 352;
-    /** bank_locked_slots: the client's slots past the player's capacity. */
-    private static readonly LOCKED_SLOTS_VARP = 4611;
+    /**
+     * bank_locked_slots: the inventory's deposit locks, not bank space. The cache's varbits on it are
+     * bank_side_slot_overview (bits 0-27, one per locked slot), bank_side_slot_ignoreinvlocks (bit 30)
+     * and bank_side_slot_showop (bit 31); BankSettings' DepositLocks owns them.
+     */
+    private static readonly DEPOSIT_LOCKS_VARP = 4611;
     /**
      * `{ player, capacity }`, asked whenever the bank checks its room: a plugin sets `capacity`
      * to the player's bank space. Left alone, every slot is open (MAX_SLOTS).
@@ -62,6 +67,8 @@ export class Bank extends ItemContainer {
     public static readonly FULL_EVENT = "bank:full";
     /** `{ player }` once the bank interface has opened (not on a tab change). */
     public static readonly OPENED_EVENT = "bank:opened";
+    /** `{ player }` after the interface is sent, including a reopen while already banking. */
+    public static readonly INTERFACE_OPENED_EVENT = "bank:interface-opened";
     /** Live's line when a withdraw finds no inventory room, for plugin storages in the bank too. */
     public static readonly INVENTORY_FULL_MESSAGE = INVENTORY_FULL_MESSAGE;
     /** Players whose items move between tabs, or load, without the capacity applying. */
@@ -72,6 +79,7 @@ export class Bank extends ItemContainer {
     public static readonly INVENTORY_INTERFACE_ID = 5064;
     public static readonly MAIN_INTERFACE_ID = 12;
     public static readonly SIDE_INTERFACE_ID = 15;
+    public static readonly DEPOSIT_BOX_INTERFACE_ID = 192;
     /** The tab buttons: slot 10 is "all items", slots 11-19 are tabs 1-9. */
     public static readonly TABS_CHILD = 10;
     public static readonly TAB_BUTTON_SLOT_OFFSET = 10;
@@ -203,14 +211,16 @@ export class Bank extends ItemContainer {
     /** Ops 1-10, drag depth 1, drop target. */
     public static readonly TAB_BUTTON_FLAGS = 0x7fe | (1 << 17) | (1 << 20);
     public static readonly EXAMINE_OP = 11;
-    /** Capture (bankside:items op9): Wear/Wield on a bank inventory item equips it, bank open. */
-    public static readonly SIDE_EQUIP_OP = 9;
+    /** Cache scripts 172 and 297 set op 9 from the shared bank inventory option script 2576. */
+    public static readonly SIDE_ITEM_OP = 9;
     /**
      * if2: one bit per inventory slot whose op 9 is its equip op. Cache script 2576 labels op 9
      * from it while bank_hidesideops (10079) is off: oc_iop(obj, param 148), whose default is 2
      * (Wield/Wear; a slayer ring sets 1, its Wear). if3 (263) gives op 1 instead (Eat/Drink).
      */
     public static readonly SIDE_WEAR_OPS_VARP = 262;
+    public static readonly SIDE_CONSUME_OPS_VARP = 263;
+    private static readonly HIDE_SIDE_OPS_VARBIT = 10079; // bank_hidesideops
 
     constructor(public player: Player) {
         super(player, Bank.INITIAL_TAB_SLOTS);
@@ -938,10 +948,41 @@ export class Bank extends ItemContainer {
         return mask;
     }
 
-    /** Re-labels the bank inventory's Wield/Wear ops; sent before the inventory, which rebuilds them. */
+    /** Script 2576 takes the item's first inventory action for each enabled consumable slot. */
+    private static sideConsumeOption(itemId: number): "Eat" | "Drink" | null {
+        if (itemId <= 0) return null;
+        const option = CacheDefinitions.getItem(itemId).inventoryActions[0];
+        return option === "Eat" || option === "Drink" ? option : null;
+    }
+
+    private static sideConsumeOpsMask(player: Player): number {
+        let mask = 0;
+        player.getInventory().getItems().forEach((item, slot) => {
+            if (item && Bank.sideConsumeOption(item.getId())) mask |= 1 << slot;
+        });
+        return mask;
+    }
+
+    /** Sent before the inventory snapshot, which rebuilds the bank or deposit box menu. */
     public static sendSideOps(player: Player): void {
-        if (!Bank.isOpen(player)) return;
-        player.getPacketSender().sendConfig(Bank.SIDE_WEAR_OPS_VARP, Bank.sideWearOpsMask(player));
+        const interfaceId = player.getInterfaceId?.();
+        const bankOpen = interfaceId === Bank.MAIN_INTERFACE_ID && Bank.isOpen(player);
+        if (!bankOpen && interfaceId !== Bank.DEPOSIT_BOX_INTERFACE_ID) return;
+        const sender = player.getPacketSender();
+        sender.sendConfig(Bank.SIDE_WEAR_OPS_VARP, bankOpen ? Bank.sideWearOpsMask(player) : 0);
+        sender.sendConfig(Bank.SIDE_CONSUME_OPS_VARP, Bank.sideConsumeOpsMask(player));
+    }
+
+    /** The caller has checked the open interface and the item in the clicked slot. */
+    public static consumeFromSide(player: Player, itemId: number, slot: number): boolean {
+        const option = Bank.sideConsumeOption(itemId);
+        if (!option) return false;
+        if (player.getPacketSender().getVarbit(Bank.HIDE_SIDE_OPS_VARBIT) !== 1) {
+            const { ItemActionPacketListener } = require("../../../../net/packet/impl/ItemActionPacketListener") as
+                typeof import("../../../../net/packet/impl/ItemActionPacketListener");
+            ItemActionPacketListener.handleAction(player, Inventory.INTERFACE_ID, itemId, slot, 1, option, true);
+        }
+        return true;
     }
 
     /** Capture: the item moves to worn (synth_sound 2238) and the bank stays open. */
@@ -1036,8 +1077,10 @@ export class Bank extends ItemContainer {
             const event = { player, item, slot: packet.slot, op: packet.buttonNum, option: packet.option, handled: false };
             getPluginManager().emitCustomEvent(Bank.INVENTORY_OP_EVENT, event);
             if (event.handled) return true;
-            if (packet.buttonNum === Bank.SIDE_EQUIP_OP) {
-                Bank.equipFromSide(player, item.getId(), packet.slot);
+            if (packet.buttonNum === Bank.SIDE_ITEM_OP) {
+                if (!Bank.consumeFromSide(player, item.getId(), packet.slot)) {
+                    Bank.equipFromSide(player, item.getId(), packet.slot);
+                }
                 return true;
             }
             if (Bank.asksAmount("deposit", packet.buttonNum, packet.option, player.getBankCustomQuantity(), player.getBankQuantityMode())) {
@@ -1445,6 +1488,18 @@ export class Bank extends ItemContainer {
         return StackType.STACKS;
     }
 
+    /**
+     * The player's deposit locks as the whole bank_locked_slots varp, so opening the bank draws the
+     * locks Deposit inventory will keep ("bank:deposit-locks"); none without the plugin.
+     */
+    private static depositLocksVarp(player: Player): number {
+        const request: { player: Player; settings: { locks: number; ignoreLocks: boolean; showLockOps: boolean } | null } = { player, settings: null };
+        getPluginManager().emitCustomEvent("bank:deposit-locks", request);
+        const settings = request.settings;
+        if (!settings) return 0;
+        return (settings.locks & 0x0fffffff) | (settings.ignoreLocks ? 1 << 30 : 0) | (settings.showLockOps ? 1 << 31 : 0);
+    }
+
     public open(): Bank {
         const pluginCanBank = getPluginManager().emitCanBank(this.getPlayer(), "open");
         if (pluginCanBank === false) {
@@ -1464,7 +1519,8 @@ export class Bank extends ItemContainer {
         const varps = {
             548: 1,
             [Bank.SIDE_WEAR_OPS_VARP]: Bank.sideWearOpsMask(player),
-            [Bank.LOCKED_SLOTS_VARP]: Bank.MAX_SLOTS - Bank.getCapacity(player),
+            [Bank.SIDE_CONSUME_OPS_VARP]: Bank.sideConsumeOpsMask(player),
+            [Bank.DEPOSIT_LOCKS_VARP]: Bank.depositLocksVarp(player),
         };
         const varbits: Record<number, number> = {
             3755: player.isPlaceholders() ? 1 : 0,
@@ -1472,7 +1528,6 @@ export class Bank extends ItemContainer {
             3959: player.insertModeReturn() ? 1 : 0,
             [Bank.REQUESTED_QUANTITY_VARBIT]: player.getBankCustomQuantity(),
             4150: player.getCurrentBankTab(),
-            5450: 1,
             6590: player.getBankQuantityMode(),
         };
         for (let tab = 1; tab <= 9; tab++) {
@@ -1494,6 +1549,7 @@ export class Bank extends ItemContainer {
             .sendInterfaceFlagsRange((Bank.SIDE_INTERFACE_ID << 16) | Bank.SIDE_WORN_CHILD, 0, 27, Bank.SIDE_WORN_FLAGS)
             .sendVarbit(12393, 1)
             .sendString(`Bank of ${getWorldDefinition().name}`, (Bank.MAIN_INTERFACE_ID << 16) | 3);
+        getPluginManager().emitCustomEvent(Bank.INTERFACE_OPENED_EVENT, { player });
         // Captured: the bank opens on the inventory, not a container left in view last time.
         if (opening && sender.getVarbit(Bank.VIEW_CONTAINER_VARBIT) !== 0) {
             sender.sendVarbit(Bank.VIEW_CONTAINER_VARBIT, 0).sendConfig(Bank.VIEW_CONTAINER_OBJ_VARP, -1);

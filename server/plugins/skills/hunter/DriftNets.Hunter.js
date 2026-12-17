@@ -269,10 +269,16 @@ function finish(player, id, net, mode) {
   if (!target || !C.nearby(player, target)) return;
   if (mode === "take") {
     const remaining = [];
-    for (const item of net.rewards) if (!C.exchange(player, [], [item])) remaining.push(item);
+    for (const item of net.rewards) {
+      if (C.exchange(player, [], [item])) H.api.emitCustomEvent("drift-net:caught", { player, itemId: item[0], amount: item[1] });
+      else remaining.push(item);
+    }
     net.rewards = remaining;
     if (remaining.length) { player.getInventory().full(); return; }
-  } else if (mode === "bank" && !bank(player, net.rewards)) return;
+  } else if (mode === "bank") {
+    if (!bank(player, net.rewards)) return;
+    for (const [itemId, amount] of net.rewards) H.api.emitCustomEvent("drift-net:caught", { player, itemId, amount });
+  }
   delete state(player).nets[id];
   sync({ player });
 }

@@ -33,6 +33,19 @@ function isEchoes(player) {
   return Number(query.league) === data.league;
 }
 
+/**
+ * Whether the masteries' effects apply to the player: a Raging Echoes character, or a Grid Master
+ * one (Wiki: "identical to Raging Echoes"; its tiers are set by grid rewards, `league:set-masteries`,
+ * with no points, challenges or tree).
+ */
+function fights(player) {
+  if (isEchoes(player)) return true;
+  if (player?.isPlayer?.() !== true) return false;
+  const grid = { player, playing: false };
+  api.emitCustomEvent("gridmaster:is-playing", grid);
+  return grid.playing === true;
+}
+
 function emptyMasteries() {
   return { melee: 0, ranged: 0, magic: 0 };
 }
@@ -77,7 +90,7 @@ function tier(player, styleKey) {
 
 /** Whether a Raging Echoes character has reached `tierNumber` of `styleKey`. */
 function has(player, styleKey, tierNumber) {
-  return isEchoes(player) && tier(player, styleKey) >= tierNumber;
+  return fights(player) && tier(player, styleKey) >= tierNumber;
 }
 
 /** The effect numbers of a style's tier when the player has it, else null. */
@@ -95,9 +108,9 @@ function passive(tierNumber) {
   return data.passives[tierNumber - 1] ?? null;
 }
 
-/** The passive's effect numbers when a Raging Echoes character has reached its tier in any style, else null. */
+/** The passive's effect numbers when a character with masteries has reached its tier in any style, else null. */
 function passiveEffect(player, tierNumber) {
-  return isEchoes(player) && passiveTier(player) >= tierNumber ? passive(tierNumber).effect : null;
+  return fights(player) && passiveTier(player) >= tierNumber ? passive(tierNumber).effect : null;
 }
 
 function pointsEarned(player) {
@@ -144,7 +157,7 @@ function message(key, values = {}) {
 }
 
 module.exports = {
-  init, isEchoes, emptyMasteries, masteries, style, styleOfCombatType, mastery, required, tier, has, effect,
+  init, isEchoes, fights, emptyMasteries, masteries, style, styleOfCombatType, mastery, required, tier, has, effect,
   passiveTier, passive, passiveEffect, pointsEarned, earned, spent, available, progress, maxHit, uid, message,
   MASTERIES_ATTRIBUTE, POINTS_ATTRIBUTE, PROGRESS_ATTRIBUTE, STYLE_KEYS,
   get data() { return data; },

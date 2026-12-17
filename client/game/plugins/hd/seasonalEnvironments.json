@@ -1,0 +1,71 @@
+{
+  "OVERWORLD": {
+    "ambient": 1,
+    "lightStrength": 4,
+    "fogDepth": 6.5,
+    "ambientColor": [
+      0.592156862745098,
+      0.7294117647058823,
+      1.0
+    ],
+    "wind": {
+      "speed": 15,
+      "strength": 50,
+      "angle": 40,
+      "ceiling": 1280
+    },
+    "lightPitch": -52,
+    "lightYaw": 235
+  },
+  "AUTUMN": {
+    "ambient": 0.3,
+    "lightStrength": 1.7,
+    "fogDepth": 15,
+    "ambientColor": [
+      1.1601541176470587,
+      0.9637213725490197,
+      0.6940945098039216
+    ],
+    "directionalColor": [
+      1.1601541176470587,
+      0.9637213725490197,
+      0.6940945098039216
+    ],
+    "fogColor": [
+      0.9921568627450981,
+      0.8627450980392157,
+      0.7058823529411765
+    ],
+    "wind": {
+      "speed": 12,
+      "strength": 55,
+      "angle": 40,
+      "ceiling": 1280
+    },
+    "lightPitch": -35,
+    "lightYaw": 102
+  },
+  "WINTER": {
+    "ambient": 3.5,
+    "lightStrength": 1.5,
+    "fogDepth": 18,
+    "ambientColor": [
+      0.5607843137254902,
+      0.792156862745098,
+      1.0
+    ],
+    "fogColor": [
+      0.7215686274509804,
+      0.7725490196078432,
+      0.8588235294117647
+    ],
+    "wind": {
+      "speed": 10,
+      "strength": 30,
+      "angle": 40,
+      "ceiling": 1280
+    },
+    "lightPitch": -52,
+    "lightYaw": 235
+  }
+}

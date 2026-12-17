@@ -85,7 +85,10 @@ function makePlayer() {
     isPlayer: () => true,
     getAsPlayer: () => player,
     getPacketSender: () => sender,
-    getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues: noop, handleResume: noop, reset: noop }),
+    // Chains are recorded: `chatText` lists their text, `runChains` plays their scripted steps.
+    chains: [],
+    getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues: builder => player.chains.push(builder), handleResume: noop, reset: noop }),
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement: noop }),
     getLocation: () => location,
     moveTo: next => { location = next; moves.push([next.getX(), next.getY(), next.getZ()]); },
     performAnimation: noop,
@@ -104,7 +107,10 @@ function harness(options = {}) {
     // The quest opens the Stranger's crystal shop a tick after the chatbox closes.
     TaskManager: { submit: task => state.tasks.push(task) },
     CountdownTask: class { constructor(player, delay, callback) { this.player = player; this.delay = delay; this.callback = callback; } },
-    ShopManager: { open: (player, shopId) => { state.shops.push(shopId); return true; } } };
+    ShopManager: { open: (player, shopId) => { state.shops.push(shopId); return true; } },
+    // The stepping-stone hops: recorded, and the stand-in player moved to the landing tile.
+    ForceMovementTask: class { constructor(player, ticks, movement) { state.hops = (state.hops ?? 0) + 1; this.callback = () => player.moveTo(movement.getStart?.().transform?.(movement.getEnd().getX(), 0, 0) ?? player.getLocation()); } },
+  };
   const emit = (key, event) => {
     const handlers = events[key] ?? [];
     if (key === 'quest:is-complete' && event?.key === 'taste_of_hope') event.complete = state.tasteOfHope;
@@ -172,8 +178,18 @@ function harness(options = {}) {
     (events['npc-dialogue:line'] ?? []).forEach(handler => handler(event));
     if (typeof event.after === 'function') event.after();
   };
+  // Plays recorded chains' scripted steps, then every pending timer, until nothing new is queued.
+  const runChains = player => {
+    for (let guard = 0; guard < 20; guard++) {
+      const chains = player.chains.splice(0), tasks = state.tasks.splice(0);
+      if (!chains.length && !tasks.length) return;
+      chains.forEach(builder => [...builder.getDialogues().values()].forEach(entry => { if (entry instanceof core.ActionDialogue) entry.send(player); }));
+      tasks.forEach(task => task.callback?.());
+    }
+  };
+  const chatText = player => player.chains.flatMap(builder => [...builder.getDialogues().values()].map(entry => entry.getText?.()).filter(Boolean));
   const wire = (player, id = WIRE) => player.log.filter(row => row[0] === 'sendVarbit' && row[1] === id).at(-1)?.[2];
-  return { quest, events, conditions, itemActions, npcDeaths, objectInteractions, npcInteractions, itemOnObject, state,
+  return { runChains, chatText, quest, events, conditions, itemActions, npcDeaths, objectInteractions, npcInteractions, itemOnObject, state,
     emit, npc, fireObject, fireNpc, fireAction, fireLine, wire };
 }
 
@@ -302,6 +318,7 @@ test("Amy's saw takes Ranis' head like any saw (items/Saws.js)", () => {
   const coffin = h.fireObject(42532, 'Search', p);
   assert.equal(coffin.handled, true);
   assert.equal(p.messages.includes("You need a saw to remove Ranis' head."), false, p.messages.join(' | '));
+  h.runChains(p);
   assert.equal(p.items.get(I.RANIS_HEAD) ?? 0, 1, "the head is recovered with Amy's saw");
 });
 
@@ -317,14 +334,25 @@ test('registered mandatory handlers carry a fixture-started route to completion'
   h.fireObject(42523, 'Climb-down', p);
   assert.deepEqual(p.moves.at(-1), [3680, 9649, 0]);
 
-  h.npcDeaths.forEach(handler => handler({ killer: p, npcId: core.NpcIdentifiers.VYREWATCH_76, location: { x: 3680, y: 9640 } }));
-  assert.equal(p.items.get(I.CRYPT_KEY) ?? 0, 1, 'a crypt vyrewatch yields a key');
+  const drops = [];
+  const registerLocation = core.ItemOnGroundManager.registerLocation;
+  core.ItemOnGroundManager.registerLocation = (owner, item, at) => { drops.push([owner, item.getId(), at.getX(), at.getY()]); };
+  try {
+    h.npcDeaths.forEach(handler => handler({ killer: p, npcId: core.NpcIdentifiers.VYREWATCH_76, location: { x: 3680, y: 9640 } }));
+  } finally { core.ItemOnGroundManager.registerLocation = registerLocation; }
+  // Captured (1695 tick 9718): the key drops on the vyrewatch's tile for its killer.
+  assert.deepEqual(drops, [[p, I.CRYPT_KEY, 3680, 9640]], 'a crypt vyrewatch drops a key');
+  p.items.set(I.CRYPT_KEY, 1);
 
   h.fireObject(42529, 'Open', p);
   assert.equal(p.items.get(I.CRYPT_KEY) ?? 0, 0, 'the gate consumes the key');
   assert.equal(p.getAttribute('night-at-the-theatre:crypt-unlocked'), 1);
+  assert.ok(p.messages.includes('You unlock the gate.'));
+  assert.equal(h.quest.getStage(p), 12, 'the unlocked gate is native stage 12');
 
   h.fireObject(42532, 'Search', p);
+  assert.equal(p.items.get(I.RANIS_HEAD) ?? 0, 0, 'the head comes off after the scripted work, not at once');
+  h.runChains(p);
   assert.equal(p.items.get(I.RANIS_HEAD) ?? 0, 1, 'the coffin yields Ranis head');
 
   h.fireAction({ player: p, npcId: STRANGER, stepId: 'T6VA-h' });
@@ -345,7 +373,10 @@ test('registered mandatory handlers carry a fixture-started route to completion'
   assert.equal(p.items.get(I.SULPHURIC_ACID) ?? 0, 1);
   assert.equal(p.getAttribute('night-at-the-theatre:acid-given'), 1);
 
+  assert.equal(h.quest.getStage(p), 28, 'the acid hand-over is native stage 28');
+
   h.fireObject(42601, 'Open', p);
+  assert.ok(p.messages.includes('You use the acid to melt through the egg sac.<br>You take some strange spider eggs from within the egg sac.'));
   assert.equal(p.items.get(I.SULPHURIC_ACID) ?? 0, 0, 'acid is consumed on the egg sac');
   assert.equal(p.items.get(I.STRANGE_SPIDER_EGGS) ?? 0, 1);
   assert.equal(h.quest.getStage(p), 30);
@@ -364,15 +395,19 @@ test('registered mandatory handlers carry a fixture-started route to completion'
   // Cross the stepping stone so the registered Hespori area owns the player.
   p.setLocation(3498, 3355, 0);
   h.fireObject(42588, 'Cross', p);
-  assert.deepEqual(p.moves.at(-1), [3501, 3355, 0]);
+  assert.ok(p.messages.includes('You attempt to cross using the stepping stone...'));
+  h.state.tasks.splice(0).forEach(task => task.callback?.());
+  p.setLocation(3501, 3355, 0);
   h.fireObject(42591, 'Chop', p);
   assert.equal(h.quest.getStage(p), 41, 'chopping the ready hespori starts the encounter');
+  assert.ok(p.messages.includes("The hespori doesn't take kindly to your attempt to harvest it."));
   assert.ok(h.state.challenge, 'the farming Hespori challenge is requested');
   h.emit('hespori:quest-defeated', { player: p });
   assert.equal(h.quest.getStage(p), 44);
 
   h.fireObject(42592, 'Chop', p);
   assert.equal(p.items.get(I.HESPORI_BARK) ?? 0, 1, 'chopping the dead hespori yields bark');
+  assert.equal(h.quest.getStage(p), 46, 'the chopped bark is native stage 46');
   h.fireAction({ player: p, npcId: STRANGER, stepId: 'iMEbae' });
   assert.equal(p.items.get(I.HESPORI_BARK) ?? 0, 0);
   assert.equal(h.quest.getStage(p), 48);
@@ -414,9 +449,11 @@ test('a full bag at completion leaves lamps reclaimable, and lamp rub uses the 2
   const rub = { player: p, itemId: I.ANTIQUE_LAMP_23, option: 'Rub', handled: false };
   h.itemActions.forEach(handler => handler(rub));
   assert.equal(rub.handled, true);
-  assert.ok(h.state.xpReward, 'rub opens the combat XP reward prompt');
-  const before = p.xp.get(core.Skill.ATTACK) ?? 0;
-  assert.equal(h.state.xpReward.onConfirm(core.Skill.ATTACK, 'Attack'), 'You have been awarded 20,000 Attack XP!');
+  // Captured (1695 tick 11121): a chat menu, not the XP reward window; the test takes the first option.
+  assert.equal(h.state.prompts.at(-1).title, 'Choose the skill you wish to gain XP in.');
+  assert.deepEqual(h.state.prompts.at(-1).labels, ['Attack.', 'Strength.', 'Defence.', 'More options...']);
+  const before = (p.xp.get(core.Skill.ATTACK) ?? 0) - 20000;
+  assert.deepEqual(h.chatText(p).slice(-1), ['<col=0000ff>Your wish has been granted!</col><br>You have been awarded 20,000 Attack experience!']);
   assert.equal(p.xp.get(core.Skill.ATTACK), before + 20000);
   assert.equal(p.items.get(I.ANTIQUE_LAMP_23) ?? 0, 3, 'one lamp is consumed');
   assert.equal(p.getAttribute('night-at-the-theatre:lamps-used'), 1);
@@ -584,4 +621,68 @@ test('a normal-mode Theatre of Blood completion reaches the quest through the re
   Stats.countCompletion(veteran);
   assert.equal(veteran.getAttribute('tob:completions'), 2, 'the count keeps counting');
   assert.equal(h.quest.getStage(veteran), 78, 'the prior completion still advances the stage');
+});
+
+test('the nest leg holds the captured native stages 24 and 26 and opens the note scroll', () => {
+  const h = harness();
+  const p = makePlayer();
+  h.quest.setStage(p, 22);
+  h.fireObject(33112, 'Search', p);
+  assert.equal(p.items.get(I.STICKY_NOTE) ?? 0, 1);
+  assert.equal(h.quest.getStage(p), 24, 'the found note is native stage 24 (1695 tick 9947)');
+  assert.deepEqual(h.chatText(p), ['You search the skeleton and find a sticky note.']);
+  const read = { player: p, itemId: I.STICKY_NOTE, option: 'Read', handled: false };
+  h.itemActions.forEach(handler => handler(read));
+  assert.equal(read.handled, true);
+  assert.equal(h.quest.getStage(p), 26, 'reading it is native stage 26 (1695 tick 9950)');
+  assert.ok(p.log.some(row => row[0] === 'sendInterface' && row[1] === 291), 'the note opens interface 291');
+  assert.ok(p.log.some(row => row[0] === 'sendString' && row[1] === 'to Daer at the Sanctuary.'));
+});
+
+test('skipping the Theatre with a completion goes straight to the final memory', () => {
+  const h = harness({ raidComplete: true });
+  const p = makePlayer();
+  h.quest.setStage(p, 52);
+  const choice = { player: p, npcId: STRANGER, option: 'Yes.' };
+  h.events['npc-dialogue:choice'].forEach(handler => handler(choice));
+  assert.equal(choice.end, true, 'the skip takes over the closed menu');
+  assert.equal(h.quest.getStage(p), 78);
+  assert.match(h.chatText(p)[0], /^You guide the Mysterious Stranger through the Theatre of Blood/);
+});
+
+test('entering the spider cave after the first memory opens the nest leg (native stage 22)', () => {
+  const h = harness();
+  const p = makePlayer();
+  h.quest.setStage(p, 20);
+  h.emit('loc-teleports:arrived', { player: p, objectId: 42595 });
+  assert.equal(h.quest.getStage(p), 20, 'the cave exit does not advance');
+  h.emit('loc-teleports:arrived', { player: p, objectId: 42594 });
+  assert.equal(h.quest.getStage(p), 22);
+});
+
+test('the captured hand-out and hand-over messages are item boxes', () => {
+  const h = harness();
+  const p = makePlayer();
+  h.quest.setStage(p, 10);
+  p.items.set(I.RANIS_HEAD, 1);
+  const handIn = { player: p, npcId: STRANGER, stepId: 'T6VA-h', kind: 'message' };
+  h.fireAction(handIn);
+  assert.deepEqual(handIn.box, { items: [I.RANIS_HEAD] });
+  const shown = { player: p, npcId: STRANGER, stepId: 'uDIzPe', kind: 'message' };
+  h.fireAction(shown);
+  assert.deepEqual(shown.box, { items: [25962] }, 'tobquest_eggs, as 1695 tick 9630 shows');
+});
+
+test('a repeat coffin Search during the head removal gives no second head', () => {
+  const h = harness();
+  const p = makePlayer();
+  h.quest.setStage(p, 12);
+  p.items.set(I.AMYS_SAW, 1);
+  h.fireObject(42532, 'Search', p);
+  // Play the first chain's scripted step only: the removal is now under way.
+  p.chains.splice(0).forEach(builder => [...builder.getDialogues().values()].forEach(entry => { if (entry instanceof core.ActionDialogue) entry.send(p); }));
+  h.fireObject(42532, 'Search', p);
+  assert.equal(p.chains.length, 0, 'the repeat Search starts nothing');
+  h.runChains(p);
+  assert.equal(p.items.get(I.RANIS_HEAD) ?? 0, 1);
 });

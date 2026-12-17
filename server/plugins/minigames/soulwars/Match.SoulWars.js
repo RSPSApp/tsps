@@ -332,7 +332,11 @@ class Game {
     const zeal = award.points;
     Common.addVarp(player, "zeal", zeal);
     const tokens = Common.addVarp(player, "zeal_tokens", zeal);
-    if (result === "win") Common.addVarp(player, "total_wins", 1);
+    if (result === "win") {
+      Common.addVarp(player, "total_wins", 1);
+      // Leagues' "Win a Game of Soul Wars": live awards it with the victory line (rsprox 79, tick 885).
+      Common.api.emitCustomEvent("soul-wars:won", { player });
+    }
     player.sendMessage(first ? Common.message("zealFirst", { zeal }) : Common.message("zeal", { zeal, tokens }));
     this.endScreen(player, zeal, tokens);
   }
@@ -375,7 +379,7 @@ class Game {
 function clearGameItems(player) {
   player.setAttribute(IN_GAME_ATTRIBUTE, false);
   const { items, barricades } = Common.data;
-  const ids = [items.fragment, items.bones, items.bandages, ...items.potions, items.capes.blue, items.capes.red,
+  const ids = [items.fragment, items.bones, items.bandages, items.explosive, ...items.potions, items.capes.blue, items.capes.red,
     barricades.items.blue, barricades.items.red];
   const inventory = player.getInventory();
   for (const id of ids) {

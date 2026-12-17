@@ -1,6 +1,7 @@
 # Storage items
 
-`server/plugins/items/StorageItems.plugin.js`, with one unit per container in
+`server/plugins/items/StorageItems.plugin.js` (every world: the Forestry kit and what the containers share) and
+`server/plugins/items/StorageItemsMembers.plugin.js` (members worlds: the rest, and death), with one unit per container in
 `server/plugins/items/storage/`: the coal bag, gem bag, gem pouch and its upgrades, gem sack, fish barrel
 (and fish sack barrel), log basket (and forestry basket), Forestry kit, plank sack, tackle box, and the
 Hunters' Guild meat and fur pouches (`HunterPouches.StorageItems.js`).
@@ -40,7 +41,7 @@ Log basket, Tackle box). The open and closed variants are the same container (`C
 | Gem sack | 60 of each of the eight uncut gems held by the bag and tote | open: precious gems from the gem bag's sources; semi-precious gems from mining | - |
 | Fish barrel, fish sack barrel | 28 raw fish (no stackable fish) | open: caught fish | - |
 | Log basket, forestry basket | 28 logs or bark, carried or worn | open: chopped logs | - |
-| Forestry kit (and the kit in a forestry basket) | enum 817: bark, nature offerings, rations, secateurs attachment, leaves | carried or worn: Forestry bark and leaves | the Forestry Shop's bark |
+| Forestry kit (and the kit in a forestry basket) | enum 817: bark, nature offerings, rations, secateurs attachment, leaves; with the clothes/cape pouch the Lumberjack and Forestry outfits and the Woodcutting cape | carried or worn: Forestry bark and leaves | the Forestry Shop's bark |
 | Plank sack | 28 planks | always: sawmill planks | Construction, after the inventory's planks |
 | Tackle box | 35 kinds of tackle (`data/storage-items.json`) | - | fishing bait only; gear has to come out first |
 | Flamtaer bag | 60 timber beams, 60 limestone bricks and 500 swamp paste | - | the Flamtaer temple repair, after the inventory's materials |
@@ -120,6 +121,25 @@ Destroy. When the last container of a family is destroyed, its contents go with 
 
 ## Bank panel
 
+The bank's **Empty containers** button is separate from the per-item action below. It deposits
+from looting bags, herb sacks (including silklined), reagent pouches, fish barrels and fish sack
+barrels, plank sacks, log and Forestry baskets, essence pouches, gem pouches/satchels/totes and
+gem bags/sacks, Hunter meat and fur pouches, and coal bags. The Leagues Knapsack also supports it.
+Worn log baskets, Forestry baskets and fish sack barrels are included, as are containers in
+locked inventory slots. The container stays where it is, and anything that cannot be banked
+stays inside it.
+
+A Forestry basket first deposits its log-basket contents. If there are no logs at the start of
+the click, it deposits only the leaves from its Forestry kit store. A standalone Forestry kit,
+seed box, rune pouch, tackle box and shade coffin do not participate. Guardian essence stays
+inside its essence pouch because it cannot be banked.
+
+Sources: [Container items](https://oldschool.runescape.wiki/w/Container_items?oldid=15405728),
+[Bank](https://oldschool.runescape.wiki/w/Bank#Empty_containers), and the
+[4 February 2026 update](https://oldschool.runescape.wiki/w/Update:Deadman:_Annihilation_Tweaks,_Shellbane_Gryphon_CAs_%26_More!).
+The Heavy bonesack on the current Wiki was released after the server's 3 November cache and is
+not available in revision 242. The decoded widget is exercised in `server/tests/bank-empty-containers.test.cjs`.
+
 The bank's inventory panel puts each container's bank op on op9 (cache script 297, text from
 script 2576: the item's param 595, "Empty" or "Use"). The plank sack's op fills from the
 inventory while it holds planks and otherwise empties into the bank (Wiki). Since 27 August 2025
@@ -198,8 +218,9 @@ the inventory or a carried/worn Forestry kit has a 30% chance to restore 20 run
 energy points when energy is below 90%. The proc consumes one ration. This
 combines [Jagex's original rule](https://secure.runescape.com/m=news/forestry-the-way-of-the-forester---part-one?oldschool=1)
 with the current [Forestry kit threshold](https://oldschool.runescape.wiki/w/Forestry_kit);
-it is not a captured numeric observation. The separate felling-axe energy and
-ration-consumption interaction remains unimplemented and unverified.
+it is not a captured numeric observation. A felling axe's successful chop also spends its
+ration: it gives the felling axe's extra Woodcutting XP and may skip the log, and the ration's
+30% run-energy restore is then rolled without spending a second ration.
 
 ## Tree leaves
 
@@ -235,19 +256,45 @@ harness, each keeping its contents. The kit's bank op ("Use") empties it into th
 is ours, as neither the Wiki nor a capture shows it.
 
 The Lumberjack and Forestry outfits and the Woodcutting cape are also in enum 817, but only
-with the clothes or cape pouch installed (Wiki); tsps has no pouches, so they stay out.
+with the clothes or cape pouch installed (Wiki). The clothes pouch is made from its blueprint,
+leather and a needle (with thread, or a costume needle) at Crafting and Woodcutting 50, 47 XP and
+3 ticks; the cape pouch comes from the Forestry Shop. Using a pouch on a carried Forestry kit or
+basket installs it for that player's kit store, irreversibly; the cape pouch needs 99 Woodcutting.
+Installed, the kit accepts the matching pieces (the outfits' four slots, or the Woodcutting cape
+and its trimmed form) through the normal View/Fill/deposit paths. A carried or worn kit with the
+clothes pouch lends the stored outfit's slots to the Lumberjack XP bonus (worn and stored pieces
+may mix); a worn kit with the cape pouch lends the Woodcutting cape's nest bonus. Wearing another
+set-effect outfit in a slot is not used to suppress that slot's stored piece (not verified).
+
+## The Forestry kit on free-to-play worlds
+
+The kit is a free-to-play item (Wiki: Free-to-play, "The forestry kit and felling axe handle are also available in
+free-to-play."), and of what it stores only the bark is (Wiki: Forestry, "only available to members (except for the
+reward currency which can be collected by free-to-play players"; Wiki: Update:Forestry Q&A Summary 09/06/23, "The
+Forestry Kit itself will be F2P. The items that go in it will be members."); the cache marks the rest of enum 817 as
+members items. A free-to-play video shows the kit worn and viewed, and a Struggling Sapling's bark going into the worn
+kit (https://www.youtube.com/watch?v=VDCJGRqp2g8 at 8:38-8:57). So on a free-to-play world the kit takes earned bark and
+stores bark, and takes no leaves; the client already marks the members items in it. Ours:
+
+- a members item is refused with the members line, "To use this item please login to a members' server.", as anywhere
+  on a free-to-play world;
+- what is already inside still comes out (View, Empty, the bank's Use), as only using a members item is members-only;
+- a forestry basket, a members item, holds no kit there.
 
 ## Death
 
-`deathDrops` in `Events.StorageItems.js` decides, once per death, what happens to the contents of
+`deathDrops` in `Events.StorageItems.js`, which `StorageItemsMembers.plugin.js` attaches on members worlds only, decides, once per death, what happens to the contents of
 the fish barrel and tackle box, and of the containers other plugins add through
 `storage:death-containers`: the rune pouch, the essence pouches, the herb sack and the seed box
 (`tests/container-death.test.cjs`).
 
 - **PvM deaths:** the contents stay in the container, kept or lost; a lost one goes to the grave
   with them. With its "Always empty ... on death" setting on (All Settings 354-359), the contents
-  go to the grave as items, and the container, kept or lost, is left empty. A fish barrel or
-  tackle box that falls to the floor (no grave) takes its contents along.
+  go to the grave as items, and the container, kept or lost, is left empty. A fish barrel that
+  falls to the floor (no grave) takes its contents along. A tackle box keeps them in its storage
+  wherever it goes, an Ultimate Ironman's death pile or a deathbank (the Mimic's strange casket,
+  Torfinn) included, so a box that is lost leaves them for the next one (Wiki: Ultimate Ironman
+  Guide/Item Management, revision 15426949, ghost storage; `tests/mimic-retrieval.test.cjs`).
 - **PvP deaths** always empty them, kept or lost, and the contents drop for the killer with the
   rest of the loot ("The pouch is always emptied ... if the death is in PvP", the setting's own
   text). A seed box's seeds go to the bank first, where it has room (Wiki: Seed box, 7 March 2019).
@@ -305,12 +352,11 @@ rev 238; the pouch has no league rule of its own).
   (spam) with the pickup sound.
 - **Bank panel:** Fill (as above) while the inventory holds a secondary, otherwise "You empty
   your Reagent pouch into the bank."
-- **Not done:** Herblore taking secondaries from the pouch near a bank (Wiki), the deposit box's
-  Fill from inventory.
+- Mixing next to a bank takes the rest of a secondary from the open pouch.
+- **Not done:** the deposit box's Fill from inventory.
 
 ## Not done
 
-- The Forestry kit's clothes and cape pouches, and Forester's ration run-energy effects while using a felling axe.
 - The deposit box's container options; the Ultimate Ironman bank-booth emptying of the fish
   barrel.
 - The meat pouch's refusal at Emerald Benedict, Eniola and Odovacar and inside Mor Ul Rek (Wiki).

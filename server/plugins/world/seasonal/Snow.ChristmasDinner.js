@@ -1,6 +1,7 @@
 "use strict";
 
 const Scene=require('./Scene.ChristmasDinner');
+const SkillActions=require('../../skills/SkillActions');
 const sessions=new Map();
 const BATCH=3,FIRST_TICKS=2,REPEAT_TICKS=4;
 
@@ -22,6 +23,8 @@ function take(api,{player,object}){
   if(!owned(api,object))return false;
   if(!player.isRegistered()||player.getHitpoints()<=0||player.busy()||!reachable(api,player,object))return true;
   clear({player});
+  // Wiki Tick_manipulation: collecting snow delays the skilling timer by 3 ticks.
+  SkillActions.delaySkilling(api,player,3);
   const c=api.core,id=c.CacheDefinitions.getObjId('gublinch_snowball'),seq=c.CacheDefinitions.getSeqId('gub_xmas_human_snowball_making');
   if(id===null||seq===null)return true;
   let tick=0,animation;
@@ -49,4 +52,4 @@ function take(api,{player,object}){
   return true;
 }
 
-module.exports={take,clear,cancelAll};
+module.exports={take,clear,cancelAll,reachable};

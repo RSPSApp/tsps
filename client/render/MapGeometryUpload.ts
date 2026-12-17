@@ -1,18 +1,19 @@
 import type { SdMapData } from "./loader/SdMapData";
 import { ACTOR_VERTEX_STRIDE } from "./buffer/ActorNormals";
+import { VertexBuffer } from "./buffer/VertexBuffer";
 
 type GeometrySource = { data: Uint8Array | Int32Array; stride: number; index: boolean };
 
 /** Geometry only: textures and publication still finish together after these copies complete. */
 export function mapGeometrySources(data: Partial<SdMapData>, npcs = false): GeometrySource[] {
     const sources: GeometrySource[] = [];
-    const add = (vertices: Uint8Array | undefined, indices: Int32Array | undefined, stride = 12) => {
+    const add = (vertices: Uint8Array | undefined, indices: Int32Array | undefined, stride = VertexBuffer.STRIDE) => {
         if (!vertices?.byteLength || !indices?.byteLength) return;
         sources.push({ data: vertices, stride, index: false }, { data: indices, stride: 4, index: true });
     };
-    add(data.vertices, data.indices);
-    add(data.doorVertices, data.doorIndices);
-    add(data.loc?.vertices, data.loc?.indices);
+    add(data.vertices, data.indices, data.vertexStride);
+    add(data.doorVertices, data.doorIndices, data.vertexStride);
+    add(data.loc?.vertices, data.loc?.indices, data.loc?.vertexStride);
     if (npcs) add(data.npcVertices, data.npcIndices, ACTOR_VERTEX_STRIDE);
     return sources;
 }

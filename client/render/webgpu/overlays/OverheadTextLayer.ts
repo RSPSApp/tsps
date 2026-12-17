@@ -2,6 +2,7 @@ import { colourIdToHex } from "../../../common/chat/chatFormatting";
 import { getCustomModIconCanvas, getCustomModIconsRevision } from "../../../common/gamemode/GamemodeContentStore";
 import type { CacheIndex } from "../../../rs/cache/CacheIndex";
 import { IndexType } from "../../../rs/cache/IndexType";
+import { splitEscapedBracketsOsrs } from "../../../rs/chat/ChatText";
 import { BitmapFont } from "../../../rs/font/BitmapFont";
 import { IndexedSprite } from "../../../rs/sprite/IndexedSprite";
 import { SpriteLoader } from "../../../rs/sprite/SpriteLoader";
@@ -286,7 +287,8 @@ export class OverheadTextLayer {
                 style.yOffsets !== undefined;
 
             if (!hasPerChar) {
-                font.draw(ctx, text, penX, baseline, baseColorHex);
+                // Overhead text carries the native black shadow in every effect.
+                font.drawWithShadow(ctx, text, penX, baseline, baseColorHex);
                 penX += font.measure(text);
                 charIndex += text.length;
                 continue;
@@ -301,7 +303,7 @@ export class OverheadTextLayer {
                         ? (style.perCharColours[charIndex] ?? style.colour)
                         : style.colour;
                 const hex = `#${(colour >>> 0).toString(16).padStart(6, "0")}`;
-                font.draw(ctx, ch, penX + xOff, baseline + yOff, hex);
+                font.drawWithShadow(ctx, ch, penX + xOff, baseline + yOff, hex);
                 penX += font.measure(ch);
                 charIndex++;
             }
@@ -350,7 +352,8 @@ export class OverheadTextLayer {
             if (match.index > lastIndex) {
                 const slice = text.substring(lastIndex, match.index);
                 const cleaned = this.stripFormatting(slice);
-                if (cleaned.length > 0) segments.push({ type: "text", text: cleaned });
+                // A typed < or > comes as <lt> or <gt>, read once the tags are: it draws as itself.
+                for (const piece of splitEscapedBracketsOsrs(cleaned)) segments.push({ type: "text", text: piece });
             }
             const iconIdx = parseInt(match[1], 10);
             segments.push({ type: "icon", iconIndex: iconIdx });
@@ -358,8 +361,7 @@ export class OverheadTextLayer {
         }
         if (lastIndex < text.length || segments.length === 0) {
             const tail = this.stripFormatting(text.substring(lastIndex));
-            if (tail.length > 0 || segments.length === 0)
-                segments.push({ type: "text", text: tail });
+            for (const piece of splitEscapedBracketsOsrs(tail)) segments.push({ type: "text", text: piece });
         }
         let writeIdx = 0;
         for (let i = 0; i < segments.length; i++) {

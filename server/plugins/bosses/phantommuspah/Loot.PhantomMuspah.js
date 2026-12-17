@@ -38,7 +38,7 @@ function preciseTiming(player) {
 }
 
 function onMuspahDeath({ npc, killer }) {
-  const fight = npc?.__muspahFight;
+  const fight = npc?.__muspahFight?.session?.quest ? null : npc?.__muspahFight;
   if (!fight || fight.stopped) return;
   const player = fight.player;
   if (killer !== player) {

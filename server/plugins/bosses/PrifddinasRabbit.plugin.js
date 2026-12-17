@@ -47,10 +47,11 @@
  *   player, and never starts a fight. Standing, its attacks were 4 ticks apart every time
  *   (35 back to back in 20261115T080012-f20d3d7 ticks 8219-8251 and 20261115T101929-f20d3d7
  *   ticks 21-49); the longer gaps were all while it walked;
- * - its death (data/definitions/npc-combat-defs.json, deathTicks 5): the killing hit on tick T
+ * - its death (data/definitions/npc-combat-defs.json, deathTicks 3): the killing hit on tick T
  *   (13732), its menu options cleared on T+1, rabbit_update_death (6092) on T+3, and the grail
  *   (ObjAddSpecific 24000, on the rabbit's own tile, public after 100 ticks) with its removal on
- *   T+6. Ours plays the death animation on T+1 (NPCDeathTask) and drops on T+6;
+ *   T+6. An animation on T+3 is that of an NPC that stepped on the killing tick (NPCDeathTask), so
+ *   deathTicks, counted from the animation, is 3;
  * - a second player standing on its path (3295,12577, between it and its target, ticks
  *   9489-9496) was walked through both ways;
  * - Monster Examine: "A strange magic stops your spell from casting." (20261115T101929 tick 837);

@@ -1,0 +1,191 @@
+// OSRS Wiki: Teleother Lumbridge / Falador / Camelot (14 March 2005; 16 March 2017 PvP restriction).
+// Cache spell objs supply the Magic level and runes; XP is the Wiki infobox (84 / 92 / 100).
+// Confirmation is cache interface teleport_other (326): casters_name, teleport_location, Accept, Decline
+// (Joshua-F/osrs-dumps 853150e3f75e1463391b470f98caf5d3bf796339/interface/teleport_other.if).
+const SPELLS = new Map([
+  ["teleother lumbridge", { teleport: "lumbridge teleport", place: "Lumbridge", xp: 84 }],
+  ["teleother falador", { teleport: "falador teleport", place: "Falador", xp: 92 }],
+  ["teleother camelot", { teleport: "camelot teleport", place: "Camelot", xp: 100 }],
+]);
+const CAST_TICKS = 10;
+const TARGET_RANGE = 10;
+const COOLDOWN_ATTRIBUTE = "teleother:next-cast-at";
+// Wiki List of sound IDs/0–1000: 199 tele_other_cast.
+const CAST_SOUND = 199;
+// Same recorded Accept Aid refusal as Lunar Cure Group (rsprox rec 820); wiki Teleother does not quote a line.
+const NOT_ACCEPTING_AID = (name) => `That spell cannot be cast on ${name} as they are not accepting aid.`;
+const pending = new WeakMap();
+const spells = new WeakMap();
+let impactTeleport;
+
+function mustId(id, name) {
+  if (id == null) throw new Error(`Teleother: cache has no ${name}`);
+  return id;
+}
+
+function component(api, name) {
+  return mustId(api.core.CacheDefinitions.getComponentId(name), name);
+}
+
+function acceptsAid(player) {
+  return player.getAttribute("accept-aid") !== false;
+}
+
+function inDuel(player) {
+  return player?.getDueling?.()?.inDuel?.() === true;
+}
+
+function sameInstance(player, target) {
+  return (player.getPrivateArea() ?? null) === (target.getPrivateArea() ?? null);
+}
+
+/** Wiki 16 March 2017: single-way PvP (and single-way Wilderness) blocks Teleother. */
+function inSingleWayPvp(api, player) {
+  return api.core.Wilderness.isIn(player) && !api.getAreaManager().inMulti(player);
+}
+
+function spellFor(core, name, data) {
+  let cache = spells.get(core);
+  if (!cache) {
+    cache = new Map();
+    spells.set(core, cache);
+  }
+  if (cache.has(name)) return cache.get(name);
+  const widget = core.CacheDefinitions.getSpellByName(name);
+  const requirements = core.CacheDefinitions.getSpellRequirements(name);
+  if (!widget || !requirements) throw new Error(`Missing cache spell: ${name}`);
+  class TeleotherSpell extends core.Spell {
+    constructor() {
+      super();
+      this.members = true;
+    }
+    spellId() { return widget.widgetId; }
+    levelRequired() { return requirements.level; }
+    baseExperience() { return data.xp; }
+    itemsRequired() { return requirements.runes.map((rune) => new core.Item(rune.id, rune.amount)); }
+    equipmentRequired() { return []; }
+    startCast() {}
+    getSpellbook() { return core.MagicSpellbook.NORMAL; }
+    getCastCooldown() {
+      return {
+        attribute: COOLDOWN_ATTRIBUTE,
+        duration: CAST_TICKS * core.GameConstants.GAME_ENGINE_PROCESSING_CYCLE_RATE,
+      };
+    }
+  }
+  const spell = new TeleotherSpell();
+  cache.set(name, spell);
+  return spell;
+}
+
+/** Lands on the matching standard teleport's 5x5 square (SpellTeleports "spell:landing-tile"). */
+function landing(api, name) {
+  const request = { name, tile: undefined };
+  api.emitCustomEvent("spell:landing-tile", request);
+  if (request.tile) return request.tile;
+  return api.core.SpellTeleports.getTeleportDestinations().find((spell) => spell.name === name)?.destination;
+}
+
+function impactType(core) {
+  if (impactTeleport) return impactTeleport;
+  const cache = core.CacheDefinitions;
+  const seq = mustId(cache.getSeqId("human_teleport_other_impact"), "human_teleport_other_impact");
+  const gfx = mustId(cache.getSpotanimId("teleport_other_impact"), "teleport_other_impact");
+  // Same 1816 start as Lunar teleports (rsprox); gfx 342 at height 92 and area sound 200 range 10
+  // (Hallowvale Aeonisig teleother, rsprox rev 242 t4177).
+  impactTeleport = new core.TeleportType(
+    4,
+    new core.Animation(seq, core.Priority.HIGH),
+    null,
+    core.Animation.DEFAULT_RESET_ANIMATION,
+    core.Graphic.atHeight(gfx, 92),
+    null,
+    null,
+    { areaSoundRange: 10 },
+  );
+  return impactTeleport;
+}
+
+function showOffer(api, caster, target, data) {
+  const cache = api.core.CacheDefinitions;
+  const group = mustId(cache.getInterfaceId("teleport_other"), "teleport_other");
+  pending.set(target, { teleport: data.teleport });
+  const sender = target.getPacketSender();
+  sender.sendInterface(group);
+  sender.sendString(caster.getDisplayName(), component(api, "teleport_other:casters_name"), true);
+  sender.sendString(data.place, component(api, "teleport_other:teleport_location"), true);
+}
+
+function onCast(api, event) {
+  const name = event.spellName?.trim().toLowerCase();
+  const data = SPELLS.get(name);
+  if (!data || event.handled) return;
+  event.handled = true;
+  const { player, target } = event;
+  if (!target || target === player) return;
+  if (!acceptsAid(target)) {
+    player.sendMessage(NOT_ACCEPTING_AID(target.getDisplayName()));
+    return;
+  }
+  if (inDuel(player) || inDuel(target) || !sameInstance(player, target) || target.getHitpoints() <= 0) return;
+  if (!player.getLocation().isWithinDistance(target.getLocation(), TARGET_RANGE)) return;
+  if (inSingleWayPvp(api, player) || inSingleWayPvp(api, target)) return;
+  if (target.busy?.()) return;
+  const core = api.core;
+  const spell = spellFor(core, name, data);
+  if (!spell.canCast(player, false) || !spell.canCast(player, true)) return;
+  const cache = core.CacheDefinitions;
+  player.setPositionToFace(target.getLocation());
+  player.performAnimation(new core.Animation(
+    mustId(cache.getSeqId("human_teleport_other_casting"), "human_teleport_other_casting"),
+    core.Priority.HIGH,
+  ));
+  player.performGraphic(new core.Graphic(mustId(cache.getSpotanimId("teleport_other_casting"), "teleport_other_casting")));
+  player.getPacketSender().sendSoundEffect(CAST_SOUND, 1, 0, 255);
+  player.getSkillManager().addExperiences(core.Skill.MAGIC, spell.baseExperience());
+  showOffer(api, player, target, data);
+}
+
+function onAccept(api, event) {
+  const offer = pending.get(event.player);
+  if (!offer) return false;
+  pending.delete(event.player);
+  event.player.getPacketSender().sendInterfaceRemoval();
+  const destination = landing(api, offer.teleport);
+  if (!destination) return true;
+  const core = api.core;
+  if (!core.TeleportHandler.checkReqs(event.player, destination)) return true;
+  core.TeleportHandler.confirm(event.player, destination, () => {
+    core.TeleportHandler.teleport(event.player, destination, impactType(core), false);
+  });
+  return true;
+}
+
+function onDecline(_api, event) {
+  if (!pending.has(event.player)) return false;
+  pending.delete(event.player);
+  event.player.getPacketSender().sendInterfaceRemoval();
+  return true;
+}
+
+function onClosed(api, event) {
+  if (event.interfaceId !== api.core.CacheDefinitions.getInterfaceId("teleport_other")) return;
+  pending.delete(event.player);
+}
+
+function onLogout({ player }) {
+  pending.delete(player);
+}
+
+module.exports = {
+  name: "Teleother",
+  description: "The standard-spellbook Teleother Lumbridge, Falador and Camelot spells.",
+  members: true,
+  register(api) {
+    api.onCustomEvent("magic:spell-on-player", onCast.bind(null, api));
+    api.onInterfaceActionButton(component(api, "teleport_other:teleport_accept"), onAccept.bind(null, api));
+    api.onInterfaceActionButton(component(api, "teleport_other:teleport_decline"), onDecline.bind(null, api));
+    api.onCustomEvent("interface:closed", onClosed.bind(null, api));
+    api.onPlayerLogout(onLogout);
+  },
+};

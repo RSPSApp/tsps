@@ -29,9 +29,9 @@ const FIVE = LEVEL - 5 - 3;
 const TEN = LEVEL - 5 - 6;
 
 /**
- * Each bar's drink as the footage and Lost City time it, with every level at 60: `game` and `filtered` lines,
- * `drain` (the stats that drop then), `hit` (its damage), `shout` and `say` (the chatbox line), `shake`, and
- * `sign` (the card signed, noted after the tick's other steps).
+ * Each bar's drink as the rsprox capture AlfredGrimhandsBarcrawl (rev 243) times it, with every level at 60: `game`
+ * and `filtered` (type=spam) lines, `drain` (the stats that drop then), `hit` (its damage), `shout` and `say` (the
+ * chatbox line), `shake` and `reset` (the camera), and `sign` (the card signed, noted after the tick's other steps).
  */
 const DRINKS = {
   1312: [
@@ -41,23 +41,24 @@ const DRINKS = {
     "6 drain ATTACK DEFENCE SMITHING STRENGTH",
     "9 game The bartender signs your card.",
     "9 sign",
-    "12 hit 1",
     "12 shout Blearrgh!",
+    "12 hit 1",
   ],
   6531: [
     "0 filtered You buy a Fire Toad Blast.",
     "3 filtered Your mouth and throat burn as you gulp it down.",
     "6 game Blurberry signs your card.",
     "6 sign",
-    "8 hit 3",
+    "9 hit 3",
+    "9 say Danks bery mush...",
   ],
   1314: [
     "0 game The bartender serves you a glass of strange thick dark liquid.",
-    "0 sign",
     "3 filtered You wince and drink it.",
     "7 filtered You stagger backwards.",
     "7 drain ATTACK COOKING DEFENCE HERBLORE PRAYER",
     "10 game You think you see 2 bartenders signing 2 barcrawl cards.",
+    "10 sign",
   ],
   1320: [
     "0 game The bartender hands you a small glass and sets light to the contents.",
@@ -97,7 +98,7 @@ const DRINKS = {
     "0 filtered You buy some Ape Bite Liqueur.",
     "3 filtered You swirl it around and swallow it.",
     "6 game Zembo signs your card.",
-    "9 sign",
+    "6 sign",
     "9 say Mmmmm, dat was luverly...",
   ],
   1317: [
@@ -107,7 +108,7 @@ const DRINKS = {
     "6 filtered You stumble around the room.",
     "6 shake 0,0,15,2",
     "10 game Tina giggles and signs your card.",
-    "10 shake 0,0,0,0",
+    "10 reset camera",
     "10 hit 1",
     "10 sign",
   ],
@@ -178,6 +179,7 @@ function actor(t, { coins = 208, level = LEVEL } = {}) {
     return sendTyped(type, text, ...rest);
   });
   t.mock.method(sender, "sendCameraShake", (...args) => { note("shake", args.join(",")); return sender; });
+  t.mock.method(sender, "sendCameraReset", () => { note("reset", "camera"); return sender; });
   t.mock.method(p, "forceChat", (text) => { note("shout", text); return p; });
   const queue = p.getCombat().getHitQueue();
   const add = queue.addPendingDamage.bind(queue);
@@ -453,7 +455,8 @@ test("a death stops the rest of the drink", async (t) => {
   f.p.setHitpoints(0); // a death that is no hit (damage waits until the drink ends)
   for (let i = 0; i < 14; i++) tick(f);
   assert.ok(f.seen.some((line) => line.endsWith("Oh dear, you are dead!")), "the player died");
-  const rest = f.seen.filter((line) => !line.endsWith("Oh dear, you are dead!") && !line.endsWith(" sign"));
+  // The death's own camera resets are the death's, not the drink's.
+  const rest = f.seen.filter((line) => !line.endsWith("Oh dear, you are dead!") && !line.endsWith(" sign") && !line.endsWith(" reset camera"));
   assert.deepEqual(rest, ["0 game You buy some Uncle Humphrey's Gutrot."]);
   assert.notEqual(signed(f), 0, "the card it was paid for is signed");
 });
@@ -598,9 +601,10 @@ test("clicks during the drink are dropped", async (t) => {
   tick(f);
   assert.equal(shownText(f), "", "the card's Read does nothing");
   for (let i = 0; i < 9; i++) tick(f);
+  const strings = t.mock.method(f.p.getPacketSender(), "sendString");
   await read();
   tick(f);
-  assert.match(shownText(f), /Blue Moon Inn: signed/, "afterwards the card reads");
+  assert.ok(strings.mock.calls.some((call) => call.arguments[0] === "<col=00ff00>Blue Moon Inn - Completed!"), "afterwards the card reads");
 });
 
 /** The spellbook's component for a spell. */
@@ -871,11 +875,11 @@ test("the drink delays the player's run energy until its last step; Prayer drain
   f.p.setRunEnergyUnits(5000);
   f.p.getSkillManager().setCurrentLevel(Skill.STRENGTH, 60);
   P.activatePrayerPrayerId(f.p, P.PROTECT_FROM_MELEE);
-  talk(f, 6531); // Fire Toad Blast: its last step on tick 8, no stat drops
+  talk(f, 6531); // Fire Toad Blast: its last step on tick 9, no stat drops
   await finish(f);
   f.p.statRestoreDue = core.World.processCycle + 3; // a restore that comes due during the drink
   const prayer = level(f, "PRAYER");
-  for (let i = 1; i < 8; i++) {
+  for (let i = 1; i < 9; i++) {
     core.World.processCycle = start + i;
     f.p.process();
   }
@@ -883,7 +887,7 @@ test("the drink delays the player's run energy until its last step; Prayer drain
   // osrs-docs (Timers): prayer draining and stat replenishment are soft timers, which run regardless.
   assert.ok(level(f, "PRAYER") < prayer, "Prayer drains");
   assert.equal(level(f, "STRENGTH"), 61, "the restore that came due happens on its tick");
-  core.World.processCycle = start + 8;
+  core.World.processCycle = start + 9;
   f.p.process();
   assert.ok(f.p.getRunEnergyUnits() > 5000, "run energy comes back on the last step's tick");
 });
@@ -896,7 +900,7 @@ test("a death during the Rising Sun's sway stops the sway", async (t) => {
   assert.ok(f.seen.includes("6 shake 0,0,15,2"), "swaying");
   f.p.setHitpoints(0);
   for (let i = 0; i < 10; i++) tick(f);
-  assert.ok(f.seen.some((line) => line.endsWith(" shake 0,0,0,0")), "stopped");
+  assert.ok(f.seen.some((line) => line.endsWith(" reset camera")), "stopped with a camera reset");
 });
 
 test("a stat drop is a share of the level on its own tick", async (t) => {

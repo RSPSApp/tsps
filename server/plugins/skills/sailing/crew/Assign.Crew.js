@@ -158,6 +158,9 @@ function prompt(player, title, choices, offset = 0) {
 }
 
 function openMenu(player, boat, owned, member) {
+  const permission = {player, allowed:true};
+  pluginApi.emitCustomEvent("sailing:can-order-crew", permission);
+  if (!permission.allowed) return;
   const title = `Crewmate Assignation: ${member.crew.name} (${common.statLine(member.crew)})`;
   const current = member.position;
   const helm = helmJob(owned);
@@ -182,6 +185,9 @@ function orderLine(member, job) {
 
 /** Gives a crewmate a job: checks their stat, frees the facility, orders them and sends them there. */
 function order(player, boat, owned, member, job) {
+  const permission = {player, allowed:true};
+  pluginApi.emitCustomEvent("sailing:can-order-crew", permission);
+  if (!permission.allowed) return;
   if (common.core().Sailing.instanceAboard(player) !== boat || !common.crewAboard(boat).includes(member)) return;
   const [stat, level] = job.requirement ?? [];
   if (stat && common.statOf(owned, member.crew, stat) < level) {
@@ -269,7 +275,7 @@ function workTile(boat, owned, position) {
  */
 function startJob(player, boat, member, { resumed = false } = {}) {
   const owned = ownedAboard(player, boat);
-  if (!owned || member.position === POSITION.IDLE) return;
+  if (!owned || member.position === POSITION.IDLE || member.position === POSITION.PANIC) return;
   const tile = workTile(boat, owned, member.position);
   const begin = () => {
     member.walk = undefined;

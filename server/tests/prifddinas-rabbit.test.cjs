@@ -236,12 +236,13 @@ test("it attacks at the Wiki's speed, 3, from the generated data: the plugin doe
   assert.equal(Rabbit.ATTACK_SPEED, undefined);
 });
 
-test("its death plays rabbit_update_death and keeps it 5 ticks before the grail lands, as captured", () => {
+test("its death plays rabbit_update_death and keeps it 3 ticks before the grail lands, as captured", () => {
   const definition = core.NpcDefinition.forId(RABBIT);
   assert.equal(gamevals.namesOf(GamevalKind.SEQ).get(definition.getDeathAnim()), "rabbit_update_death");
   assert.deepEqual([definition.getAttackAnim(), definition.getDefenceAnim(), definition.getDeathAnim()], [6090, 6091, 6092]);
-  // Live: killing hit T, the drop and removal on T+6; NPCDeathTask animates on T+1 and removes deathTicks later.
-  assert.equal(definition.getDeathTicks(), 5);
+  // Live: killing hit T after a step, the animation on T+3, the drop and removal on T+6. NPCDeathTask animates
+  // 3 ticks after the last step and removes deathTicks later.
+  assert.equal(definition.getDeathTicks(), 3);
 });
 
 test("its Magic defence roll uses its Defence level in place of its Magic level", () => {

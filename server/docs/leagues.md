@@ -965,7 +965,10 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
   Holding the item is the only check (it is untradeable and only a relic grants it; a spawned one
   works for any league character). It also acts as a Book of the Dead for the
   resurrection spells, worn or carried (Wiki; core `ArceuusSpells`). Raging Echoes' Grimoire unlocks every prayer
-  too (`prayer:unlocks-bypass`, Wiki, no rsprox); the prayer level still counts.
+  too (`prayer:unlocks-bypass`, Wiki, no rsprox); the prayer level still counts. It also opens the Arceuus, Ancient and Lunar
+  books with no Tyss, Desert Treasure I or Lunar Diplomacy (`magic:spellbook-unlocked` { player, book, unlocked } from core `lockingQuest`;
+  the Arceuus book through its existing query; rsprox 1764 tick 413 shows the swap to Arceuus on a fresh character, the other two are the
+  Wiki's "regardless of quest"). Demonic Pacts' Grimoire keeps the cache proc for Arceuus only.
 - **Archer's Embrace** (tier 4): ranged speed halved (`onAttackSpeed`: above 4 rounded down,
   below 3 rounded up, so 3, 4 and 5 all become 2 as the Wiki's notes say), ranged accuracy x2,
   on a landed ranged hit a 10% chance of an extra `PendingHit` at the same target with a roll of

@@ -14,7 +14,11 @@ Using a clean necklace on any of the six archaeologists selects that item's exis
 Its three narrative steps appear as necklace item dialogue boxes, with the normal one-box-at-a-time
 continues and chat echoes. The hand-in consumes one necklace at the canonical taking step and
 remembers the discovery; subsequent cleaning cannot award another necklace after it is known.
-The generated transcript is unchanged.
+The lesson also unlocks enchanting ruby necklaces into Digsite pendants with Lvl-3 Enchant:
+before it, a ruby necklace cast is refused with "You have not yet discovered the secret to
+enchanting ruby necklaces." without spending runes or XP. The generated transcript is unchanged.
+No live recording covers that enchant refusal or its precedence over level/rune checks; those
+follow the Wiki only.
 
 Sources: the reporter's [video](https://www.youtube.com/watch?v=Ex2EkL8Q4BE), Take at 12:23,
 Clean at 12:28 and the necklace hand-in at 13:13–13:20; the accelerated cleaning segment's in-game
@@ -22,10 +26,13 @@ clock and inventory changes support the six-tick cadence. The sequence names/ids
 revision-242 cache. The [Uncleaned find](https://oldschool.runescape.wiki/w/Uncleaned_find) page
 confirms the cleaning kit, existing reward probabilities and necklace consumption/no further drops.
 The [Barnabus Hurma transcript](https://oldschool.runescape.wiki/w/Transcript:Barnabus_Hurma)
-supplies the item-box words. `server/tests/qh728-museum.test.cjs` covers the registered actions,
-canonical dialogue, input costs, repeated use and interrupted cleaning. Existing museum display,
-Kudos and storage-crate behavior remains covered by its neighboring suites. The content inventory
-has no separate Museum entry; no content-task completion status changes with this repair.
+supplies the item-box words. The [Clean necklace](https://oldschool.runescape.wiki/w/Clean_necklace)
+and [Digsite pendant](https://oldschool.runescape.wiki/w/Digsite_pendant) pages supply the
+enchantment lesson and its refusal message. `server/tests/qh728-museum.test.cjs` covers the
+registered actions, canonical dialogue, input costs, repeated use and interrupted cleaning. Existing
+museum display, Kudos and storage-crate behavior remains covered by its neighboring suites. The
+content inventory has no separate Museum entry; no content-task completion status changes with
+this repair.
 
 ## Cleaning-area entrance
 

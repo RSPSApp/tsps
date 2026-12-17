@@ -90,7 +90,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     { name: "Evil Dave", page: "Recipe for Disaster/Freeing Evil Dave", ids: [NpcIdentifiers.EVIL_DAVE_3], item: ItemIdentifiers.SPICY_STEW, flag: 16, variant: "starting-out-inspecting-evil-dave", finish: "saving-dave-giving-dave-the-right-stew" },
     { name: "Skrach Uglogwee", page: "Recipe for Disaster/Freeing Skrach Uglogwee", ids: [NpcIdentifiers.SKRACH_UGLOGWEE], item: ItemIdentifiers.COOKED_JUBBLY, flag: 32, variant: "starting-off-inspecting-skrach-uglogwee", finish: "jubbly-hunt-freeing-skrach-uglogwee",
       // RFD-SkrachUglogwee tick 1868.
-      scroll: { title: "You have freed Skrach 'Bone Crusher' Uglogwee!", model: ItemIdentifiers.COOKED_JUBBLY, position: [78, 128],
+      scroll: { title: "You have freed Skrach 'Bone Crusher' Uglogwee!", model: ItemIdentifiers.COOKED_JUBBLY, zoom: 400, position: [78, 128],
         lines: ["1 Quest Point", "1,500 Cooking XP", "1,500 Woodcutting XP", "1,500 Ranged XP", "1,500 Crafting XP", "Increased Culinaromancer's", "Chest Access"] } },
     { name: "Sir Amik Varze", page: "Recipe for Disaster/Freeing Sir Amik Varze", ids: [NpcIdentifiers.SIR_AMIK_VARZE_3, NpcIdentifiers.SIR_AMIK_VARZE_4], item: ItemIdentifiers.BRULEE_SUPREME, flag: 64, variant: "starting-out-inspecting-sir-amik-varze", finish: "finishing-up-using-the-brulee-supreme-on-sir-amik-varze" },
     { name: "King Awowogei", page: "Recipe for Disaster/Freeing King Awowogei", ids: [NpcIdentifiers.AWOWOGEI], item: ItemIdentifiers.STUFFED_SNAKE, flag: 128, variant: "starting-out-inspecting-king-awowogei", finish: "finishing-up-feeding-king-awowogei" },
@@ -1594,6 +1594,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const left = RESCUES.filter((entry) => !hasFlag(player, entry.flag)).length;
     const finish = () => startTranscript(api, player, npcId, rescue.page, rescue.finish,
       (steps) => JSON.parse(JSON.stringify(steps).replaceAll("[number]", String(left))));
+    if (rescue.scroll?.before) {
+      finishAroundScroll(player, npcId, rescue, left);
+      return;
+    }
     if (rescue.scroll) {
       openRescueScroll(player, rescue.scroll);
       RESCUE_SCROLL_PENDING.set(player, finish);
@@ -1613,9 +1617,39 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     sender.sendInterface(153);
     sender.sendInterfaceFlagsRange(uid(16), -1, -1, 1 << 1);
     sender.sendString(scroll.title, uid(4));
-    sender.sendItemOnInterfaces(uid(5), scroll.model, 1);
+    sender.sendItemOnInterfaces(uid(5), scroll.model, scroll.zoom ?? 1);
     sender.sendInterfacePosition?.(uid(5), scroll.position[0], scroll.position[1]);
     for (let i = 0; i < 7; i++) sender.sendString(scroll.lines[i] ?? "", uid(9 + i));
+  }
+
+  const RESCUE_SCROLL_MID = new WeakMap();
+  /**
+   * A rescue whose scroll comes in the middle of its finish (RFD-EvilDave ticks 3545-3574): the
+   * stew goes and the ice gate sounds on the tick of the hand-in, the freed guest's lines play,
+   * then the chat closes for the scroll; the `before` speaker (Aris) talks once it is closed.
+   */
+  function finishAroundScroll(player, npcId, rescue, left) {
+    if (rescue.flag === 16) player.getPacketSender().sendSound(1860, 1, 0);
+    RESCUE_SCROLL_MID.set(player, rescue.scroll);
+    require("../QuestRuntime").startTranscript(api, player, npcId, rescue.page, rescue.finish, (raw) => {
+      // Evil Dave's page writes the count as "[X] council member[s]".
+      const steps = JSON.parse(JSON.stringify(raw).replaceAll("[number]", String(left))
+        .replaceAll("[X] council member[s]", `${left} council member${left === 1 ? "" : "s"}`));
+      const at = steps.findIndex((step) => step.speaker === rescue.scroll.before);
+      return at < 0 ? steps : [...steps.slice(0, at), { type: "action", action: "recipe-for-disaster:rescue-scroll" }, ...steps.slice(at)];
+    });
+  }
+  /** The `before` scroll's action (shared rescue code, from #8158's version). */
+  function handleRescueScrollAction(action) {
+    const scroll = action.player && RESCUE_SCROLL_MID.get(action.player);
+    if (action.action !== "recipe-for-disaster:rescue-scroll" || !scroll) return;
+    action.handled = true;
+    action.wait = (resume) => {
+      RESCUE_SCROLL_MID.delete(action.player);
+      openRescueScroll(action.player, scroll);
+      if (scroll.zoom) action.player.getPacketSender().sendItemOnInterfaces((153 << 16) | 5, scroll.model, scroll.zoom);
+      RESCUE_SCROLL_PENDING.set(action.player, resume);
+    };
   }
 
   function rescueScrollClosed({ player, interfaceId }) {
@@ -3671,6 +3705,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onNpcInteraction("Rohak", { "Talk-to": handleDwarfNpc });
   api.onCustomEvent("quest:completed-scroll-closed", rescueScrollClosed);
   api.onCustomEvent("interface:closed", rescueScrollClosed);
+  api.onCustomEvent("npc-dialogue:action", handleRescueScrollAction);
   api.onNpcInteraction("Emily", { "Talk-to": handleDwarfNpc });
   api.onNpcInteraction("Kaylee", { "Talk-to": handleDwarfNpc });
   api.onNpcInteraction("Tina", { "Talk-to": handleDwarfNpc });

@@ -28,6 +28,13 @@
  *   rubbish, 5 the plaster fragment, 10 the dusty scroll; the 15th sets 110 with the plaque camera.
  * - The plaque's Search (t1133) sets 1973 once. The rubble pile's Search (t1242-1255) hands back the
  *   plaster and scroll and asks to empty the buckets; dropping one in town is refused (t1187).
+ * - The garlic chests of Burgh de Rott (Chests.plugin.js opens and closes them). They hold garlic once
+ *   the quest is complete (Wiki, Myreque's Rest 15318695: "After In Aid of the Myreque, players can search
+ *   the chest in the basement to find garlic"), as it was in every recording. Search plays
+ *   human_closechest 535 and synth 51, and two ticks later "You search the chest..." with a bulb and
+ *   varbit 2009 + 1 (rsprox 365 t15337-15339, 1 -> 2; 3056 t2960-2962, 2 -> 3), with no bulb for a full
+ *   inventory (365 t15187-15189) or with an empty chest at 3 (3056 t2964-2967).
+ *   Ours: before the quest is complete it says that too, as it is the only recorded line for no garlic.
  */
 module.exports = function attachBurgh(context) {
   const { api, state, common, STAGE, VARBIT, PAGE } = context;
@@ -44,6 +51,7 @@ module.exports = function attachBurgh(context) {
   const AUREL = N.AUREL; // 4445 burgh_general_store_owner
 
   const FOOD_CHEST = O.OPEN_CHEST_21; // 12736 burgh_quest_food_chest_open
+  const GARLIC_CHEST = O.OPEN_CHEST_22; // 12769 burgh_chest_open
   const BROKEN_WALL = O.BROKEN_WALL_7; // 12737 burgh_inn_climb_over
   const COLLAPSED_WALL = 12738; // burgh_inn_colapsed_wall_multiloc (varbit 1970), nameless base
   const TRAPDOOR = 12743; // burgh_inn_trapdoor_multiloc (varbit 1971), nameless base
@@ -69,6 +77,7 @@ module.exports = function attachBurgh(context) {
   const STEEL_NAILS = I.STEEL_NAILS; // 1539 nails
   const BROKEN_GLASS = I.BROKEN_GLASS_2; // 1469 broken_glass
   const ROCK = I.ROCK; // 968
+  const GARLIC = I.GARLIC; // 1550
   /** The rubbish left on the floor (t856, t975: owner-only, 200 ticks), in live's order. */
   const RUBBISH_FLOOR = [[I.BRONZE_NAILS, 10], [I.IRON_NAILS, 5], [ROCK, 1], [I.BLACK_NAILS, 2], [I.MITHRIL_NAILS, 1]];
   const RUBBISH_DESPAWN_TICKS = 200;
@@ -83,6 +92,8 @@ module.exports = function attachBurgh(context) {
   const GATE_OPEN = 67;
   const CRUMBLED_WALL_WALK = 840; // human_walk_crumbledwall
   const CLIMB_WALL = 2453;
+  const CLOSE_CHEST = 535; // human_closechest
+  const CHEST_CLOSE = 51;
   const MINE_ORE = 3600;
   const TRAPDOOR_OPEN = 91;
   const PICKUP_FLOOR = 827; // human_pickupfloor
@@ -105,6 +116,8 @@ module.exports = function attachBurgh(context) {
   const WALL_BREAK_TICKS = 4; // t799 -> t803
   const CLIMB_TICKS = 2; // busy t794-796, exactmove delay2 60
   const CHEST_LINE_TICKS = 11; // t373 -> t384
+  const GARLIC_TICKS = 2; // rsprox 3056 t2960 -> t2962
+  const GARLIC_BULBS = 3; // a player's total over all the chests: varbit 2009 holds two bits
 
   const GATE_TILES = Object.freeze({ y: 3244, closed: [[GATE_LEFT, 3485, 3244, 0, 3], [GATE_RIGHT, 3484, 3244, 0, 3]],
     opened: [[INVISWALL, 3484, 3244, 0, 3], [GATE_LEFT_OPEN, 3485, 3243, 0, 2], [INVISWALL, 3485, 3244, 0, 3],
@@ -537,9 +550,38 @@ module.exports = function attachBurgh(context) {
   }
 
   function searchChest(event) {
+    if (event.objectId === GARLIC_CHEST) return searchGarlicChest(event.player);
     if (event.objectId !== FOOD_CHEST) return false;
     common.message(event.player, TEXT.chestSearch());
     return true;
+  }
+
+  /** Players whose Search has not answered yet: a second one meanwhile does nothing. */
+  const searchingGarlic = new WeakSet();
+
+  function searchGarlicChest(player) {
+    if (searchingGarlic.has(player)) return true;
+    searchingGarlic.add(player);
+    const at = player.getLocation().clone();
+    common.anim(player, CLOSE_CHEST);
+    common.sound(player, CHEST_CLOSE);
+    common.later(player, GARLIC_TICKS, () => {
+      searchingGarlic.delete(player);
+      if (player.getLocation().equals(at)) takeGarlic(player);
+    });
+    return true;
+  }
+
+  function takeGarlic(player) {
+    const taken = state.get(player, VARBIT.GARLIC_CHEST);
+    common.message(player, "You search the chest...");
+    if (stage(player) < STAGE.COMPLETE || taken >= GARLIC_BULBS) return common.message(player, "...but the chest is empty.");
+    if (common.freeSlots(player) === 0) {
+      return common.message(player, "...you find a bulb of garlic, but you have no free space.");
+    }
+    common.message(player, "...you find a bulb of garlic which you add to your inventory.");
+    state.set(player, VARBIT.GARLIC_CHEST, taken + 1);
+    player.getInventory().add(new core.Item(GARLIC, 1));
   }
 
   /** Florin's chest line, held without a continue while the camera looks at him (t373-384). */

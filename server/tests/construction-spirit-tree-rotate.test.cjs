@@ -139,6 +139,7 @@ test("the first spade turn plays the long dialogue, turns the tree, and leaves R
   assert.equal(player.getAnimation().getId(), core.CacheDefinitions.getSeqId("human_dig"));
   clickUntil(player, DONE);
   assert.equal(furniture.turn, 1);
+  assert.equal(house.save.spiritTreeUprooted, true);
   assert.equal(furniture.face, hotspotFace);
   const turned = house.furnitureObjects.find(object => object.getId() === tree.getId());
   assert.equal(turned.getFace(), (hotspotFace + 1) & 3);
@@ -147,8 +148,10 @@ test("the first spade turn plays the long dialogue, turns the tree, and leaves R
   assert.equal(house.getFurnitureAt(spot, turned.getId(), turned.getType()), furniture);
   assert.equal(house.canRemoveFurniture(spot, turned.getId(), turned.getType()), null);
 
+  player.getPacketSender().sendVarbit(uprooted, 0);
   House.releaseHouse(player, true);
   assert.equal(House.enterHouse(player, true), true);
+  assert.equal(player.getPacketSender().getVarbit(uprooted), 1);
   const reloaded = House.houseFor(player);
   const again = reloaded.furnitureObjects.find(object => object.getId() === tree.getId());
   const kept = reloaded.getFurnitureAt(spot, again.getId(), again.getType());
@@ -156,11 +159,14 @@ test("the first spade turn plays the long dialogue, turns the tree, and leaves R
   assert.equal(kept.face, hotspotFace);
   assert.equal(again.getFace(), (hotspotFace + 1) & 3);
   assert.equal(reloaded.canRemoveFurniture(spot, again.getId(), again.getType()), null);
+  assert.equal(useSpade(player, again).handled, true);
+  choose(player, 1);
+  assert.equal(player.getDialogueManager().getCurrent().getText(), "Oh please no... Not again...");
 });
 
 test("a later turn uses the short dialogue, and anti-clockwise and 180 degrees add up", (t) => {
   const { player, house } = owner(t, true);
-  player.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId("poh_spirit_tree_uprooted"), 1);
+  house.save.spiritTreeUprooted = true;
   const tree = plant(house, "SPIRIT_TREE_AND_FAIRY_RING");
   const furniture = house.getFurnitureAt(
     { x: tree.getLocation().getX(), y: tree.getLocation().getY(), z: tree.getLocation().getZ() },

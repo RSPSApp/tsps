@@ -123,8 +123,9 @@ and restores input itself.
   tree or a spirit tree & fairy ring, in building mode, asks which way to turn it
   ("Which direction would you like to rotate the tree?": Clockwise / Anti-clockwise / 180 degrees)
   and plays the dig dialogue (rsprox.net [2884](https://rsprox.net/download/2884), rev 230). The
-  first time is the long objection; `poh_spirit_tree_uprooted` then makes later turns the short
-  one. Outside building mode: "You must be in building mode to try rotating the tree." The turn
+  first time is the long objection; the house save remembers that (`spiritTreeUprooted`, resent as
+  `poh_spirit_tree_uprooted` on login and on entering the house), so later turns, including after
+  a relog, are the short one. Outside building mode: "You must be in building mode to try rotating the tree." The turn
   is kept off the hotspot's face, so Remove still finds the tree, and the 2×2 footprint (and the
   house landing beside it) stays where it is.
 - **Lecterns:** Study opens `teletabs_craft_if` (403) after setting varp 4074 to the lectern's
@@ -666,11 +667,12 @@ keeps its search and scroll when the same storage reopens, upgraded or not (rspr
 229/2808, 229/2812, 229/271). Ours: the open state isn't saved, an upgrade builds the piece closed,
 and the remembered tier lasts until logout.
 
-Goblin decorations (`GoblinDecorations`, item `xmas20_decor`): use on POH curtains, a
-limestone/marble fireplace, a pool, or a spirit tree / spirit tree & fairy ring draws the
-Christmas locs (`xmas20_poh_curtains_*`, `xmas20_poh_fireplace_2` / `_3`, `xmas20_poh_pool_*`,
+Goblin decorations (`GoblinDecorations`, item `xmas20_decor`): in building mode, use on POH
+curtains, a limestone/marble fireplace, a pool, or a spirit tree / spirit tree & fairy ring draws
+the Christmas locs (`xmas20_poh_curtains_*`, `xmas20_poh_fireplace_2` / `_3`, `xmas20_poh_pool_*`,
 `xmas20_poh_spirit_tree` / `xmas20_poh_spirit_ring`) and leaves the item in the inventory, with
-"You decorate the Curtains/Limestone fireplace/... using your goblin decorations." A clay
+"You decorate the Curtains/Limestone fireplace/... using your goblin decorations." Outside
+building mode: "You must be in building mode to try installing furniture." A clay
 fireplace answers "Only ordinary logs can be used to light the fireplace." Remove-decorations
 needs building mode ("You can only remove this kit in building mode."), then "Remove
 decorations?" (Yes - remove it. / No - leave it.) and clears the look with
@@ -681,9 +683,9 @@ fireplace/..." Evidence: rsprox.net
 public capture; user). The item is not consumed (user). One use or remove updates every
 compatible piece of that category in the house (all curtains, all stone/marble fireplaces, all
 pools, all spirit trees). Varbits `xmas20_curtain` / `xmas20_fireplace` / `xmas20_pool` /
-`xmas20_tree` follow whether that category is decorated. Frozen pools keep Drink;
-Christmas-Spirit Tree keeps Travel. Not done: decorate animation/ticks (not decoded from those
-binaries), lighting a decorated fireplace.
+`xmas20_tree` follow whether that category is decorated. Decorating and removing then reload the
+house behind `poh_loading` with that style's loading jingle. Frozen pools keep Drink;
+Christmas-Spirit Tree keeps Travel. Not done: the decorate animation, lighting a decorated fireplace.
 
 Pools of restoration to ornate rejuvenation (RejuvenationPool plugin) play `poh_pool_drink`
 when drunk from, with no message or sound (captures).

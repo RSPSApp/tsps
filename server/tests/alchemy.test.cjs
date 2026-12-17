@@ -65,7 +65,7 @@ function fakePlayer(items) {
     amounts,
     slots,
     getInventory: () => inventory,
-    getEquipment: () => ({ getWeapon: () => null }),
+    getEquipment: () => ({ getWeapon: () => null, getItems: () => [] }),
     getSkillManager: () => ({ getCurrentLevel: () => 99, addExperiences: (_skill, xp) => { log.xp += xp; } }),
     getSpellbook: () => MagicSpellbook.NORMAL,
     getAttribute: (key) => attributes.get(key),
@@ -75,7 +75,7 @@ function fakePlayer(items) {
     sendMessage: (message) => log.messages.push(message),
     performAnimation: (animation) => log.animations.push(animation.getId()),
     performGraphic: (graphic) => log.graphics.push(graphic.id),
-    getPacketSender: () => ({ sendTab() {}, sendInterfaceRemoval() {} }),
+    getPacketSender: () => ({ sendTab() {}, sendInterfaceRemoval() {}, getVarbit: () => 0 }),
     getDialogueManager: () => ({ startDialogues: (chain) => log.dialogues.push([...chain.getDialogues().values()]) }),
   };
   return player;

@@ -34,6 +34,7 @@ const Dungeon = require("./Dungeon.Construction");
 const ThroneRoom = require("./ThroneRoom.Construction");
 const Menagerie = require("./Menagerie.Construction");
 const Decorations = require("./Decorations.Construction");
+const GoblinDecorations = require("./GoblinDecorations.Construction");
 const GamesRoom = require("./GamesRoom.Construction");
 const CombatRings = require("./CombatRings.Construction");
 const Tea = require("./Tea.Construction");
@@ -310,6 +311,7 @@ function enterHouse(player, buildingMode, diaryEntryContext = null, via = "telep
   player.getPacketSender().sendVarbit(HOUSE_LOCKED_VARBIT, house.save.locked ? 1 : 0);
   syncHouseOptions(player);
   syncKickOption(player);
+  GoblinDecorations.onHouseEnter(player, house);
   if (via === "options") player.sendMessage(buildingMode ? "Building mode is now on." : "Building mode is now off.");
   if (canCreditDiaryTask && house.owner === player && houseFor(player) === house) {
     api.emitCustomEvent("diary:task", { player, diary: "ardougne", task: ARDOUGNE_HARD_POH_TASK });
@@ -2123,6 +2125,7 @@ function attach(api) {
   ThroneRoom.attachThroneRoom(api);
   Menagerie.attachMenagerie(api);
   Decorations.attachDecorations(api);
+  GoblinDecorations.attachGoblinDecorations(api);
   GamesRoom.attachGamesRoom(api);
   CombatRings.attachCombatRings(api);
   Tea.attachTea(api);

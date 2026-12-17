@@ -228,6 +228,7 @@
       "startingLevels": { "HERBLORE": 3, "RUNECRAFTING": 5 },
       "passives": {
         "dropRate": { "fromTier": { "1": 2, "4": 5 } },
+        "minigameXpOff": { "fromTier": 0, "minigames": ["soul-wars", "pest-control"], "message": "Buying XP from Soul wars & Pest Control has been disabled this league." },
         "synapseInstant": { "fromTier": 0 },
         "zulrahUncapped": { "fromTier": 0 },
         "runEnergy": { "fromTier": 1 },

@@ -137,6 +137,34 @@ function refundBiggerAndBadderLater({ player }) {
   Common.later(player, 1, () => refundBiggerAndBadder({ player }));
 }
 
+/** `loot-keys:disabled` { player, disabled }: loot keys are off on Raging Echoes and Demonic Pacts worlds. */
+function lootKeysOff(request) {
+  if (passive(request.player, "lootKeysOff")) request.disabled = true;
+}
+
+/** The victims of a Wilderness PvP death treated as PvM (their grave goes to the respawn point), and when. */
+const pvpAsPvm = new WeakMap();
+
+/** `player-death:treat-as-pvm` { player, killer, pvm }: a Wilderness PvP death is a PvM death (items to a grave). */
+function wildernessPvm(request) {
+  if (!passive(request.player, "lootKeysOff") || !Common.core.Wilderness.isIn(request.player)) return;
+  request.pvm = true;
+  pvpAsPvm.set(request.player, { time: Date.now() });
+}
+
+/** `gravestones:grave-location` { player, location, tile }: that death's grave moves to the respawn point (Wiki, Areas/Wilderness). */
+function pvpGraveLocation(request) {
+  const death = pvpAsPvm.get(request.player);
+  if (!death || Date.now() - death.time > 5000 || request.tile) return;
+  const point = { player: request.player, location: null };
+  Common.api.emitCustomEvent("respawn-point:location", point);
+  // The league's own landing: a respawn point in a locked area lands at the league home (`league:respawn-tile`).
+  const landing = { player: request.player, tile: point.location ?? Common.core.GameConstants.DEFAULT_LOCATION };
+  Common.api.emitCustomEvent("league:respawn-tile", landing);
+  const respawn = landing.tile;
+  request.tile = { x: respawn.getX(), y: respawn.getY(), z: respawn.getZ() };
+}
+
 /**
  * The league world's respawn rule (Raging Echoes and Demonic Pacts): the recorded ticks for the rocks and trees measured in
  * league recordings (`respawn.rocks` / `respawn.trees`, by name), else the Wiki's "3x in most cases" (`divisor`), at least a tick.
@@ -203,6 +231,9 @@ module.exports = function attach(api) {
   api.onCustomEvent("slayer:task-reward", slayerTaskReward);
   api.onCustomEvent("slayer:superior-spawn", superiorSpawn);
   api.onCustomEvent("treasure-trails:scroll-boxes", scrollBoxes);
+  api.onCustomEvent("loot-keys:disabled", lootKeysOff);
+  api.onCustomEvent("player-death:treat-as-pvm", wildernessPvm);
+  api.onCustomEvent("gravestones:grave-location", pvpGraveLocation);
   api.onCustomEvent("npc:respawn-ticks", respawnNpc);
   api.onCustomEvent("mining:respawn-ticks", respawnRock);
   api.onCustomEvent("woodcutting:deplete-tree", respawnTree);

@@ -49,3 +49,30 @@ Murphy's existing dive receipt now lands at the revision 242 cache's actual anch
 The existing equipment, weight, free-slot, pet, five-rock and Nung-unlock checks remain. Focused checks use the real cache map, World turns and decoded client object actions for rock collection and both pen directions, alongside the existing council/hand-in controls. The ordinary Murphy dialogue was also reproduced on the original source: it earned the gear, landed inside the cliff and could not walk out.
 
 This is a reachable-route correction, not a new boat cutscene or a complete Recipe for Disaster parity claim. The missing departure cutscene in the follow-up report remains unverified. Refs #7599.
+
+## Freeing the Lumbridge Guide parity — 16 December 2026
+
+Played start to finish on `6a338f9698` (agent, claude-opus-5-5, slot 8, headless MCP), from Traiborn's first ask at guide stage 1 to the hand-in. The account was placed by Traiborn at RFD stage 4. The kitchen range and the dining room were reached by teleport. Checked against the live recording RFD-LumbridgeGuide (2,407 ticks) and [Freeing the Lumbridge Guide](https://oldschool.runescape.wiki/w/Recipe_for_Disaster/Freeing_the_Lumbridge_Guide).
+
+| Step | Varbits after (1896 / 1894 egg / 1898 milk / 1897 flour / 1899 given) | Matches the recording |
+| --- | --- | --- |
+| Traiborn's first ask ("Ask about helping the Lumbridge Guide.") | 2 / 0 / 0 / 0 / 0, at "An eggy peggy..." | yes, ticks 553-578 |
+| Egg: rules, quiz track 577, vision room (chunk copy) with the person, spotanim, projectile and overlay 0; back in the room, "Name that person!" and five names | 2 / 0 / 0 / 0 / 0 (1900-1903 keep the count and picks) | yes, ticks 625-665 |
+| Wrong name: "Nope, that's not right...", "Try again?", the rules again | count back to 0 | yes, ticks 665-675 |
+| Three names in a row: win sting, "Congratulations!", the magic words; Traiborn keeps the egg | 2 / 1 / 0 / 0 / 0 | yes, ticks 787-1462 |
+| Milk: "--- Question N ---", overlay 3, a wrong answer; the retry goes straight to question 1; three right | 2 / 1 / 1 / 0 / 0 | yes, ticks 1529-1625 |
+| Flour: item sets on interface 264 (continue button and Escape both lead to the question), overlay 1, three right; all three enchanted items handed out | 3 / 1 / 1 / 1 / 1 | yes, ticks 1648-1858 |
+| Relog mid-way (egg and milk done) | kept | yes |
+| Enchanted milk lost: "I lost the milk!", another milk, "Thank you." | unchanged | yes, ticks 1874-1883 |
+| Enchanted milk on the cake tin: pot, raw cake and bucket in place, tin gone, "You made an uncooked Cake of Guidance mix!" | unchanged | yes, tick 1945 |
+| Cook on the Lumbridge Castle range: cake in its slot, tin back, 60 Cooking XP, "You successfully bake a Cake of Guidance." | 4 | yes, tick 1995 |
+| Inspect after baking: "I have made the cake!" | 4 | yes |
+| Cake on the Guide: scroll "You have freed the Lumbridge Guide!" (cake at zoom 400, the five captured lines), quiz varbits and 1861 to 0; Aris's "[number] left" after the scroll closes | 5 / 0 / 0 / 0 / 0 | yes, ticks 2403-2407 |
+
+Differences left as they are:
+- Milk questions 7 and 9-14 and their options, and Hetty's and Gronigen's egg answers, are the Wiki's: the recording asked only the others.
+- Not recorded, ours: a flour retry repeats the rules; a partial mix says "Nothing interesting happens."; a replacement with a full inventory; the journal's stage 1 and 5 lines and the not-yet-enchanted ingredient lines.
+- Not implemented: the empty chair (12318) left where the Guide sat. The capture places it for every rescue, so it belongs to the shared council code.
+- The Cook's and Traiborn's transcript gaps are left to the generated data.
+
+Tests: `qh728-q094`, `quest-helper-rfd`, `quest-plugins` (RFD), `quests-login-death-hooks`.

@@ -36,7 +36,12 @@ export class CombatRange {
 
         const attackerBounds = this.bounds(attacker, attackerLocation);
         const targetBounds = this.bounds(target, targetLocation);
-        const range = this.attackDistance(attacker, method, target);
+        const baseRange = this.baseDistance(attacker, method);
+        const range = this.attackDistance(attacker, method, target, baseRange);
+        // The weapon's own reach decides the kind of melee check, not the distance a plugin left:
+        // a halberd shortened to 1 tile (the Colosseum's Myopia) still strikes from a corner tile
+        // (live, Myopia I-III: 47 swings on 3x3 NPCs), where a one-tile weapon cannot.
+        const extendedMelee = range > 1 || baseRange > 1;
         const overlapped = this.overlaps(attackerBounds, targetBounds);
         // Wiki (Aggressiveness): "The tile underneath the NPC itself is not part of the attack
         // range", whatever its size; an NPC over its target steps off first (Combat.processNpcUnderTarget).
@@ -48,11 +53,11 @@ export class CombatRange {
         // An NPC built into the scenery stands inside solid locs, so collision can't answer for
         // it: what's in range reaches it, melee from a side, not a corner.
         if (target.hasFlag?.(CombatRange.BUILT_INTO_SCENERY_FLAG)) {
-            return method.type() !== CombatType.MELEE || range !== 1 || this.sharesEdge(attackerBounds, targetBounds);
+            return method.type() !== CombatType.MELEE || extendedMelee || this.sharesEdge(attackerBounds, targetBounds);
         }
 
         if (method.type() === CombatType.MELEE) {
-            if (range === 1) {
+            if (!extendedMelee) {
                 return this.hasOpenSharedEdge(attackerBounds, targetBounds, attackerLocation.getZ(), area);
             }
             // Extended melee can strike over water and low obstacles (Wiki: Attack range).
@@ -73,8 +78,17 @@ export class CombatRange {
             this.hasProjectileLine(targetBounds, attackerBounds, area, attackerLocation.getZ()));
     }
 
-    /** The method's reach, as plugins adjust it (a minigame shortening every attack, say). */
-    static attackDistance(attacker: Mobile, method: CombatMethod, target: Mobile): number {
+    /** The method's own reach, before plugins adjust it (WeaponProfiles for a player's weapon). */
+    private static baseDistance(attacker: Mobile, method: CombatMethod): number {
+        return Math.max(1, method.attackDistance(attacker) | 0);
+    }
+
+    /**
+     * The method's reach, as plugins adjust it (a minigame shortening every attack, say). `base` is
+     * the method's own reach, for a caller that already read it.
+     */
+    static attackDistance(attacker: Mobile, method: CombatMethod, target: Mobile,
+        base = CombatRange.baseDistance(attacker, method)): number {
         const combatType = method.type();
         const combat = attacker.isPlayer() ? attacker.getCombat() : null;
         const castSpell = combat?.getCastSpell() ?? null;
@@ -83,7 +97,7 @@ export class CombatRange {
             target,
             combatType,
             manualCast: combatType === CombatType.MAGIC && castSpell != null && castSpell !== combat?.getAutocastSpell(),
-            distance: Math.max(1, method.attackDistance(attacker) | 0),
+            distance: base,
         });
     }
 

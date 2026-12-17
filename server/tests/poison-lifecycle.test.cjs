@@ -232,3 +232,17 @@ test('native item-on-item applies poison and whip mixes without losing item prov
   });
  }
 });
+
+test('the venom damage tick carries the venom splat type, the poison tick the plain green mask',t=>{
+ for(const venom of [false,true]){
+  const p=player(t,venom),effect=new CombatPoisonEffect(p);TaskManager.submit(effect);
+  const hits=[];t.mock.method(p.getCombat().getHitQueue(),'addPendingDamage',values=>hits.push(...values));
+  for(let i=0;i<35;i++)effect.tick();
+  assert.equal(hits.length,1);
+  assert.equal(hits[0].getDamage(),venom?10:6);
+  // The venom tick must not draw the poison splat the green mask maps to (65):
+  // live shows the dark green venom splat - RuneLite HitsplatID.VENOM is 5.
+  assert.equal(hits[0].getSplatType(true),venom?5:null);
+  assert.equal(hits[0].getSplatType(false),venom?5:null);
+ }
+});

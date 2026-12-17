@@ -238,3 +238,38 @@ test("the policy check reads the dying player's own settings: with PK Skull Prev
     assert.deepEqual(told, [], "still nothing is said to the dying player");
   }
 });
+
+// The check used to drop only send* calls, so a write with another name went to the real sender:
+// setBusyModal(true) reached the client as varbit 12393 and left the dying player marked busy.
+test("the policy check lets only reads reach the dying player's real packet sender: writes with other names are dropped too", () => {
+  const player = dyingPlayer();
+  delete player.getPacketSender;
+  const packets = [];
+  player.getSession = () => ({ sendClientPacket: (packet) => packets.push(packet) });
+  const real = player.getPacketSender();
+  const open = fakeMobile("Open", 3201, 3200, { npc: false });
+  world.players.push(player, open);
+  const read = {};
+  stub(core.CombatFactory, "canAttackByPolicy", (attacker) => {
+    const quiet = attacker.getPacketSender();
+    const before = packets.length;
+    quiet.setBusyModal(true).updateSpecialAttackOrb().clearHintArrow().sendMessage("You can't attack here.");
+    read.sent = packets.length - before;
+    read.busy = quiet.isBusyModal();
+    read.busyVarbit = quiet.getVarbit(12393);
+    read.grave = quiet.worldMapGrave();
+    read.where = quiet.worldMapLocation();
+    read.text = `${quiet}`;
+    return core.CanAttackResponse.CAN_ATTACK;
+  });
+  die(player);
+  submitted[0].execute();
+  assert.equal(read.sent, 0, "nothing reached the dying player's client during the check");
+  assert.equal(real.isBusyModal(), false, "setBusyModal did not reach the real sender");
+  assert.equal(real.getVarbit(12393), 0);
+  assert.equal(open.hits.length, 1, "the check still answered");
+  assert.deepEqual([read.busy, read.busyVarbit, read.grave], [false, 0, -1], "reads returned the real sender's values");
+  assert.ok(read.where instanceof Location && read.where.equals(new Location(3200, 3200, 0)), "the world map's lookups are reads too");
+  assert.equal(read.text, "[object Object]", "the sender can still be printed");
+  assert.equal(player.getPacketSender(), real, "the real sender is back afterwards");
+});

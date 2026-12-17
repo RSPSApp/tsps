@@ -294,6 +294,15 @@ function withHarnessConditions(h, fn) {
   }
 }
 
+/** Inspecting a frozen guest: Aris's rescue conversation for that guest. */
+function arisInspect(h, page, variant) {
+  return (event) => {
+    runtime.startTranscript(h.api, event.player, event.npcId, page, variant);
+    event.handled = true;
+    return true;
+  };
+}
+
 function runRegisteredTranscript(h, player, npcId, handler, choice = 'Ask about helping the Lumbridge Guide.') {
   const choices = Array.isArray(choice) ? choice : [choice];
   const texts = [];
@@ -346,7 +355,15 @@ test('fresh stage 0 starts, makes the dirty blast and opens the banquet', () => 
 
     custom(h, 'npc-dialogue:hook').forEach(handler => handler({ player: p, npcId: core.NpcIdentifiers.COOK,
       hook: 'quest:recipe-for-disaster:start' }));
+    assert.equal(h.quest.getStage(p), 0, '"Yes." alone does not start it yet');
+    const coinsLine = { player: p, npcId: core.NpcIdentifiers.COOK,
+      text: 'I have given you 100 coins to cover any expenses you may incur, feel free to keep the change.' };
+    custom(h, 'npc-dialogue:line').forEach(handler => handler(coinsLine));
+    assert.equal(h.quest.getStage(p), 0, 'nothing until the 100-coins line shows');
+    coinsLine.before();
     assert.equal(h.quest.getStage(p), 1);
+    assert.match(p.messages.at(-1) ?? '', /^You've started a new quest: <col=[0-9a-f]+>Recipe for Disaster<\/col>$/,
+      'the start message (RFD-Start capture tick 218)');
     assert.equal(p.items.get(core.ItemIdentifiers.COINS), 100);
 
     p.items.set(core.ItemIdentifiers.FRUIT_BLAST, 1);
@@ -395,10 +412,8 @@ test('Mountain Dwarf QH milestones follow canonical accepted dialogue and replay
     sync({ player: p });
     assertLatestVarbit(p, 1892, 0);
 
-    const aris = h.npcInteraction.find(([target]) => typeof target === 'function'
-      && target.name === 'handleArisInteraction')?.[0];
-    assert.ok(aris);
-    const arisLines = runRegisteredTranscript(h, p, core.NpcIdentifiers.ARIS_3, aris, 'Free the Mountain Dwarf');
+    const aris = arisInspect(h, 'Recipe for Disaster/Freeing the Mountain Dwarf', 'starting-out-inspecting-the-dwarf');
+    const arisLines = runRegisteredTranscript(h, p, core.NpcIdentifiers.ARIS_3, aris, 'none');
     assert.ok(arisLines.some(text => text.includes('His fondness for rock cakes could prove key in')),
       JSON.stringify(arisLines));
     assertLatestVarbit(p, 1892, 10);
@@ -465,9 +480,8 @@ test('Goblin rescue QH milestones follow canonical dialogue and action boundarie
     sync({ player: p });
     assertLatestVarbit(p, 1867, 0);
 
-    const aris = h.npcInteraction.find(([target]) => typeof target === 'function'
-      && target.name === 'handleArisInteraction')?.[0];
-    runRegisteredTranscript(h, p, core.NpcIdentifiers.ARIS_3, aris, 'Free the goblin generals');
+    const aris = arisInspect(h, 'Recipe for Disaster/Freeing the Goblin generals', 'starting-out-inspecting-the-goblin-generals');
+    runRegisteredTranscript(h, p, core.NpcIdentifiers.ARIS_3, aris, 'none');
     assertLatestVarbit(p, 1867, 5);
 
     const goblinCook = h.npcInteraction.find(([name, actions]) => name === 'Goblin Cook'
@@ -517,9 +531,8 @@ test('Evil Dave QH milestones follow his canonical conversation and stew result'
     sync({ player: p });
     assertLatestVarbit(p, 1878, 0);
 
-    const aris = h.npcInteraction.find(([target]) => typeof target === 'function'
-      && target.name === 'handleArisInteraction')?.[0];
-    runRegisteredTranscript(h, p, core.NpcIdentifiers.ARIS_3, aris, 'Free Evil Dave');
+    const aris = arisInspect(h, 'Recipe for Disaster/Freeing Evil Dave', 'starting-out-inspecting-evil-dave');
+    runRegisteredTranscript(h, p, core.NpcIdentifiers.ARIS_3, aris, 'none');
     assertLatestVarbit(p, 1878, 1);
 
     const daveTalk = h.npcInteraction.find(([target]) => typeof target === 'function'
@@ -1399,6 +1412,71 @@ test('Rantz ownership: OSF stages win, including after Skrach starts, and RFD re
       ['Recipe for Disaster/Freeing Skrach Uglogwee', 'ranting-with-rantz-talking-to-rantz']);
   } finally {
     hooks.cleanup();
+    h.restoreTranscripts();
+  }
+});
+
+test('Inspecting Pirate Pete and King Awowogei sets their first stage as the live inspect does', () => {
+  const h = harness();
+  const p = dialoguePlayer();
+  try {
+    h.quest.setStage(p, 4);
+    const sync = custom(h, 'player:bootstrap-complete').find(handler => handler.name === 'syncQuestState'
+      && handler.toString().includes('syncRescueQuestVarbits'));
+    sync({ player: p });
+    assertLatestVarbit(p, 1895, 0);
+    assertLatestVarbit(p, 1914, 0);
+    // RFD-Start capture: 1895 0 -> 10 and 1914 0 -> 5 as each inspect conversation ends.
+    runImportedVariant(h, p, core.NpcIdentifiers.ARIS_3,
+      'Recipe for Disaster/Freeing Pirate Pete', 'starting-out-inspecting-pirate-pete');
+    assertLatestVarbit(p, 1895, 10);
+    runImportedVariant(h, p, core.NpcIdentifiers.ARIS_3,
+      'Recipe for Disaster/Freeing King Awowogei', 'starting-out-inspecting-king-awowogei');
+    assertLatestVarbit(p, 1914, 5);
+    sync({ player: p });
+    assertLatestVarbit(p, 1895, 10, 'the inspect stages persist across login replay');
+    assertLatestVarbit(p, 1914, 5);
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
+test('the Cook\'s time-bubble talk plays once and sets hundred_timebubble_exposition', () => {
+  const h = harness();
+  const p = dialoguePlayer();
+  try {
+    h.quest.setStage(p, 4);
+    p.setAttribute('recipe-for-disaster:feast-seen', true);
+    const sync = custom(h, 'player:bootstrap-complete').find(handler => handler.name === 'syncQuestState'
+      && handler.toString().includes('syncRescueQuestVarbits'));
+    sync({ player: p });
+    assertLatestVarbit(p, 1854, 0);
+    const page = "Recipe for Disaster/Another Cook's Quest";
+    const first = runImportedVariant(h, p, core.NpcIdentifiers.COOK, page, 'recipe-for-success', ['Defeating the Culinaromancer', 'More...']);
+    assert.ok(first.some(text => text.includes("time-bubble thing")), JSON.stringify(first.slice(0, 12)));
+    assertLatestVarbit(p, 1854, 1, 'set on "So... I don\'t suppose you can remember..." (capture tick 1248)');
+    const again = runImportedVariant(h, p, core.NpcIdentifiers.COOK, page, 'recipe-for-success', ['Defeating the Culinaromancer', 'More...']);
+    assert.ok(!again.some(text => text.includes('time-bubble thing')), 'the first-time talk does not repeat');
+    sync({ player: p });
+    assertLatestVarbit(p, 1854, 1);
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
+test('the Cook\'s "go and see the feast" line brings live\'s game message as it shows', () => {
+  const h = harness();
+  try {
+    const p = dialoguePlayer();
+    h.quest.setStage(p, 4);
+    const event = { player: p, npcId: core.NpcIdentifiers.COOK,
+      text: 'You absolutely MUST go through into the dining room just there and see the feast I have prepared.' };
+    custom(h, 'npc-dialogue:line').forEach(handler => handler(event));
+    assert.ok(!p.messages.some(m => m.startsWith('Honestly')), 'nothing until the line is shown');
+    event.before();
+    assert.equal(p.messages.at(-1), "Honestly, you must go and look at the amazing feast that's been prepared!",
+      'RFD-Start capture tick 364');
+  } finally {
     h.restoreTranscripts();
   }
 });

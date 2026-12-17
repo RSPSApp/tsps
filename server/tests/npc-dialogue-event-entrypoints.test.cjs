@@ -2165,7 +2165,7 @@ function rfdFeastFixture(t, { historical = false, selim = false } = {}) {
       for (const method of ['performAnimation', 'performGraphic', 'setBaseAnimations', 'exactMove', 'forceChat']) {
         const original = npc[method];
         t.mock.method(npc, method, function(...values) {
-          f.effects.push({ id: npc.getId(), method, values });
+          f.effects.push({ id: npc.getId(), method, values, tick: core.World.processCycle });
           return original.apply(this, values);
         });
       }
@@ -2225,37 +2225,73 @@ async function rfdHandover(f) {
 }
 async function finishRfdFeast(f) {
   const lines = [];
-  for (let n = 0; n < 180 && f.player.getAttribute(RFD_FEAST_PENDING); n++) {
-    const current = f.player.getDialogueManager().getCurrent();
-    const text = current?.getText?.()?.replace(/\s+/g, ' ');
-    if (text) { lines.push(text); await nextLine(f); }
+  for (let n = 0; n < 400 && f.player.getAttribute(RFD_FEAST_PENDING); n++) {
+    const text = f.player.getDialogueManager().getCurrent()?.getText?.()?.replace(/\s+/g, ' ');
+    if (text && text !== lines.at(-1)) {
+      lines.push(text);
+      // Live holds the Continue back: clicking it neither skips nor stops the scene.
+      if (lines.length === 2) await nextLine(f);
+    }
     f.tick();
   }
-  assert.equal(f.player.getAttribute(RFD_FEAST_PENDING), false, `canonical final fade completes the feast: ${JSON.stringify({last:lines.slice(-4),current:f.player.getDialogueManager().getCurrent()?.constructor.name, area:!!f.player.getPrivateArea()})}`);
+  assert.equal(f.player.getAttribute(RFD_FEAST_PENDING), false, `the timed feast completes: ${JSON.stringify({last:lines.slice(-4),current:f.player.getDialogueManager().getCurrent()?.constructor.name, area:!!f.player.getPrivateArea()})}`);
+  f.tick(5); // The fade back in and the cutscene's release (capture ticks 745 and 748).
   return lines;
 }
 
-test('RFD native first dining entry plays the complete feast and freezes the owned council', async t => {
-  const f = rfdFeastFixture(t), { player } = f;
+test('RFD first dining entry plays the feast on the capture\'s ticks and freezes the owned council', async t => {
+  const capture = require('./fixtures/rfd-feast-capture.json');
+  const f = rfdFeastFixture(t, { selim: true }), { player } = f;
   const points = Number(player.getAttribute('quest.points')) || 0;
   await rfdHandover(f);
   assert.equal(player.getAttribute(RFD_FEAST_PENDING), true);
   assert.equal(player.getAttribute('quest.points'), points + 1);
   assert.equal(player.getPacketSender().getVarbit(1850), 2, 'the pre-feast chest and finale portal stay hidden');
-  const camera = [];
-  for (const method of ['sendCameraMoveTo', 'sendCameraLookAt', 'sendCameraReset']) {
-    const original = player.getPacketSender()[method];
-    t.mock.method(player.getPacketSender(), method, function(...values) {
-      camera.push([method, ...values.slice(0, 2)]);
-      return original.apply(this, values);
+  const sender = player.getPacketSender();
+  const seen = { camera: [], chat: [], history: [], overhead: [], resets: 0 };
+  for (const [method, kind] of [['sendCameraMoveTo', 'moveto'], ['sendCameraLookAt', 'lookat']]) {
+    const original = sender[method];
+    t.mock.method(sender, method, function(x, y, height, motion) {
+      seen.camera.push([core.World.processCycle, kind, x, y, height, motion.rate, motion.rate2]);
+      return original.apply(this, arguments);
     });
   }
+  const reset = sender.sendCameraReset;
+  t.mock.method(sender, 'sendCameraReset', function() { seen.resets++; return reset.apply(this, arguments); });
+  const sendString = sender.sendString;
+  t.mock.method(sender, 'sendString', function(text, uid) {
+    if (uid === ((231 << 16) | 6) || uid === ((217 << 16) | 6)) seen.chat.push([core.World.processCycle, text]);
+    return sendString.apply(this, arguments);
+  });
+  const typed = sender.sendTypedMessage;
+  t.mock.method(sender, 'sendTypedMessage', function(type, text) {
+    if (String(text).includes('|')) seen.history.push([core.World.processCycle, text]);
+    return typed.apply(this, arguments);
+  });
+  const forceChat = player.forceChat;
+  t.mock.method(player, 'forceChat', function(text) { seen.overhead.push([core.World.processCycle, text]); return forceChat.apply(this, arguments); });
+  // World.process order: tasks first, then NPCs and players move, so a scripted walk steps that tick.
+  const tiles = new Map();
+  f.tick = (count = 1) => {
+    for (let n = 0; n < count; n++) {
+      ++core.World.processCycle;
+      core.TaskManager.process();
+      player.getArea()?.process(player);
+      core.TaskManager.processWalkTo(player.getIndex());
+      for (const npc of f.owned()) npc.getMovementQueue().process();
+      player.getMovementQueue().process();
+      const npcs = f.owned();
+      core.World.updateLocalNpcs(player, npcs);
+      player.getSession().flush(core.World.getProcessCycle());
+      for (const npc of npcs) { npc.resetUpdating(); npc.setNeedsPlacement(false); }
+      player.setNeedsPlacement(false);
+      tiles.set(core.World.processCycle, [player.getLocation().getX(), player.getLocation().getY()]);
+    }
+  };
   await f.enter();
   const scene = player.getPrivateArea();
   assert.ok(scene, 'real dining-door dispatch creates a private feast');
-  assert.deepEqual(camera.filter(([method]) => method === 'sendCameraLookAt').slice(0, 2).map(([, x, y]) => [x, y]),
-    [[1863, 5341], [1863, 5341]], 'the camera opens on Duke Horacio, not on the hidden player');
-  assert.match(player.getDialogueManager().getCurrent()?.getText(), /Welcome, gentlemen/);
+  assert.equal(player.getNpcTransformationId(), 5264, 'the player plays the late Awowogei');
   const actors = f.owned();
   core.World.updateLocalNpcs(player, actors);
   assert.ok(player.getLocalNpcs().some(npc => npc.getId() === core.NpcIdentifiers.DUKE_HORACIO));
@@ -2264,42 +2300,49 @@ test('RFD native first dining entry plays the complete feast and freezes the own
   core.World.updateLocalNpcs(stranger, actors);
   assert.equal(stranger.getLocalNpcs().length, 0, 'the feast cast is private to its owner');
   const lines = await finishRfdFeast(f);
-  for (const phrase of ['I welcome Osman', 'Excuse me while I deal with this', 'Nooooooooooooo!',
-    'Ooh – nice food!', "Aha! I'm BACK!", "And now I'll kill you!", "Sorry I'm late", 'TEMPUS CESSIT!']) {
-    assert.ok(lines.some(line => line.includes(phrase)), phrase);
+
+  // Every camera move, chat box, history line and overhead lands on the capture's tick (its first
+  // camera move, capture tick 407, anchors the clock).
+  const start = seen.camera[0][0] - 407;
+  const ticked = rows => rows.map(([tick, ...rest]) => [tick - start, ...rest]);
+  assert.deepEqual(ticked(seen.camera), capture.camera, 'the captured camera, move for move');
+  const name = player.getDisplayName();
+  const live = text => text.replace('<player>', name);
+  assert.deepEqual(ticked(seen.chat), capture.chat.map(([tick, text]) => [tick, live(text)]), 'the captured chat boxes');
+  assert.deepEqual(ticked(seen.history), capture.history.map(([tick, text]) => [tick, live(text)]),
+    'only the lines live logs reach the chat history');
+  const overheads = [...seen.overhead, ...f.effects.filter(e => e.method === 'forceChat').map(e => [e.tick, e.values[0]])]
+    .sort((a, b) => a[0] - b[0] || capture.overhead.findIndex(([, text]) => text === a[1]) - capture.overhead.findIndex(([, text]) => text === b[1]));
+  assert.deepEqual(ticked(overheads), capture.overhead, 'the captured overheads');
+  assert.equal(lines.length, capture.chat.length);
+  // Where the capture has the player: in the doorway as the monkey, run in and kicked back to his
+  // seat, then walked in as themselves and pushed aside for the Culinaromancer.
+  for (const [at, x, y] of [[406, 1869, 5348], [543, 1865, 5352], [555, 1866, 5350], [557, 1866, 5349],
+    [564, 1866, 5351], [570, 1866, 5345], [573, 1861, 5339], [640, 1861, 5342], [652, 1861, 5351],
+    [656, 1862, 5352], [661, 1864, 5354]]) {
+    assert.deepEqual(tiles.get(at + start), [x, y], `the player's tile at capture tick ${at}`);
   }
-  const looks = camera.filter(([method]) => method === 'sendCameraLookAt').map(([, x, y]) => `${x},${y}`);
-  // Horacio, Osman, then each guest in the order Horacio welcomes them, then the empty chair.
-  const welcomes = ['1863,5341', '1865,5351', '1862,5345', '1862,5347', '1862,5350', '1864,5353', '1865,5349',
-    '1865,5347', '1865,5345', '1865,5343', '1863,5341'];
-  let from = 0;
-  for (const seat of welcomes) {
-    const at = looks.indexOf(seat, from);
-    assert.ok(at >= from, `the camera follows the welcomes to ${seat}: ${looks.join(' ')}`);
-    from = at + 1;
-  }
-  for (const seat of ['1866,5351', '1868,5348', '1867,5349', '1863,5346']) {
-    assert.ok(looks.slice(from).includes(seat), `the camera follows the later arrivals to ${seat}`);
-  }
-  assert.equal(camera.at(-1)[0], 'sendCameraReset', 'the camera comes back to the player when the feast ends');
-  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [1866, 5347]);
+
+  assert.ok(seen.resets > 0, 'the camera comes back to the player when the feast ends');
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [1866, 5348],
+    'the feast leaves the player on live\'s 1866,5324, in this room 24 tiles north');
+  assert.equal(player.getNpcTransformationId(), -1);
   assert.ok(rfdFrozenRoomLocs(player).some(([gameval]) => gameval === '100_rings_froze'),
     'the Culinaromancer is ringed once time is frozen');
   assert.equal(!!player.getPrivateArea(), false);
   assert.equal(player.getMovementQueue().isMovementBlocked(), false);
   assert.equal(player.isUntargetable(), false);
   assert.equal(player.getPacketSender().getVarbit(1850), 3);
+  for (const varbit of [1858, 1859, 1860, 1861, 1862, 1863, 1864, 1865, 1866]) {
+    assert.equal(player.getPacketSender().getVarbit(varbit), 1, `guest visibility varbit ${varbit}`);
+  }
   assert.equal(player.getAttribute('quest.points'), points + 1, 'the feast does not award another opening point');
   for (const [id, freeze] of [[3390,3376],[3389,3373],[3391,3388],[3392,3384],[3393,3361],
     [3394,3367],[3395,3370],[3396,3392],[3398,3380],[3400,3364]]) {
     assert.ok(f.effects.some(e => e.id === id && e.method === 'performAnimation' && e.values[0].getId() === freeze), `model-specific freeze ${id}`);
   }
-  assert.ok(f.effects.some(e => e.id === 11891 && e.method === 'performAnimation' && e.values[0].getId() === 3397));
-  assert.ok(f.effects.some(e => e.id === 3397 && e.method === 'exactMove'), 'the monkey visibly moves when kicked');
-  assert.ok(f.effects.some(e => e.id === 11891 && e.method === 'performGraphic' && e.values[0].getId() === 601), 'Aris is targeted before freezing time');
-  for (const text of ['Greetings, Horacio!', 'Meoooooow!', 'Ikik...']) {
-    assert.ok(f.effects.some(e => e.method === 'forceChat' && e.values[0] === text), `actual actor overhead: ${text}`);
-  }
+  for (const seq of [2105, 710]) assert.ok(f.effects.some(e => e.id === 11891 && e.method === 'performAnimation' && e.values[0].getId() === seq), `Aris ${seq}`);
+  assert.ok(f.effects.some(e => e.id === 11561 && e.method === 'performGraphic' && e.values[0].getId() === 111), 'Selim is teleported away');
   assert.ok(f.nativeFrames.some(packet => packet[0] === 21 && packet.length > 12), 'actual PlayerSession emits the visible cast in native NPC_INFO');
   assert.ok(f.owned().some(npc => npc.getId() === 4849), 'the Culinaromancer remains visibly frozen');
   assert.ok(f.owned().filter(npc => npc.getId() !== 11891 && npc.getId() !== 4849).every(npc => npc.getBaseAnimationsForUpdate()?.length), 'the ordinary rescue IDs retain frozen poses');
@@ -2309,13 +2352,23 @@ test('RFD native first dining entry plays the complete feast and freezes the own
   assert.equal(player.getAttribute(RFD_FEAST_SEEN), true);
 });
 
+test('RFD feast without Beneath Cursed Sands welcomes Osman', async t => {
+  const f = rfdFeastFixture(t);
+  await rfdHandover(f);
+  await f.enter();
+  const lines = await finishRfdFeast(f);
+  assert.ok(lines.includes('I welcome Osman, Spymaster for the Emir of Al Kharid.'), JSON.stringify(lines.slice(0, 3)));
+  assert.ok(!lines.some(line => line.includes('Selim')));
+  assert.ok(f.effects.some(e => e.id === core.NpcIdentifiers.OSMAN_4 && e.method === 'performAnimation' && e.values[0].getId() === 714));
+});
+
 test('RFD native feast selects Selim, cancels safely and resumes without repeating ingredients or rewards', async t => {
   const f = rfdFeastFixture(t, { selim: true }), { player } = f;
   await rfdHandover(f);
   const points = player.getAttribute('quest.points');
   await f.enter();
   const first = player.getPrivateArea();
-  await nextLine(f); f.tick();
+  for (let n = 0; n < 30 && !/I welcome Selim/.test(player.getDialogueManager().getCurrent()?.getText?.() ?? ''); n++) f.tick();
   assert.match(player.getDialogueManager().getCurrent()?.getText(), /I welcome Selim/);
   await f.connection.dispatch([{ type: 'interface_close' }]); f.connection.processTurnPackets(); f.tick();
   assert.equal(!!player.getPrivateArea(), false);
@@ -2487,14 +2540,13 @@ test('RFD stale final-fade callback preserves a replacement native prompt and pe
   const f = rfdFeastFixture(t), { player } = f;
   await rfdHandover(f); await f.enter();
   let finalLine = false;
-  for (let n = 0; n < 160; n++) {
+  for (let n = 0; n < 400; n++) {
     const text = player.getDialogueManager().getCurrent()?.getText?.();
     if (text?.includes('you must help me defeat this evil!')) { finalLine = true; break; }
-    if (text) await nextLine(f);
     f.tick();
   }
   assert.equal(finalLine,true);
-  await nextLine(f); // The canonical final fade is now pending.
+  f.tick(8); // The final fade-out (capture tick 741) is now on screen.
   PM.createApi('RfdReplacement').sendMultiChatboxPrompt(player,'Keep this question', 'Yes',()=>{},'No',()=>{});
   const replacement = player.getDialogueManager().getCurrent();
   f.tick(4);
@@ -2591,7 +2643,8 @@ test('RFD already-loaded unmarked saves recover through native Cook and dining-d
     if (input === 'cook') assert.equal(await rfdCookTalk(f), "How's that banquet going?");
     else { await f.enter(); assert.ok(f.player.getPrivateArea()); }
     assert.equal(f.player.getAttribute(RFD_FEAST_PENDING), true);
-    assert.equal(f.player.getPacketSender().getVarbit(1850), 2);
+    // The feast itself shows state 3 as the room is entered (RFD-Start capture tick 405).
+    assert.equal(f.player.getPacketSender().getVarbit(1850), input === 'door' ? 3 : 2);
     assert.equal(rfdSavedProgress(f.player), progress);
   });
 });

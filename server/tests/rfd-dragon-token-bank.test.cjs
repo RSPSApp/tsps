@@ -120,12 +120,13 @@ async function councilSend(f, packet, ticks = 6) {
 function councilLoc(f, row) { return core.MapObjects.getPrivateArea(f.p, row.id, new core.Location(...row.at)); }
 
 
-test("council control: Aris still offers the two eligible rescues after the feast", async t => {
+test("council control: Talk-to Aris after the feast is her own conversation, as live plays it", async t => {
   const f = councilActor(t);
   const aris = [...core.World.getNpcs()].find(n => n.getId() === 11891 && n.getOwner() === f.p);
   assert.ok(aris, "the normal post-feast producer spawned Aris for this player");
   await councilSend(f, { type: "npc_option", index: aris.getIndex(), clickType: 1 });
-  assert.ok(f.scripts.some(([id, title, options]) => id === 58 && title === "Which council member would you like to help?" && options === "Free the goblin generals|Free Pirate Pete"), JSON.stringify(f.scripts));
+  // RFD-Start capture: "Hi." / "Hello there adventurer. How can I assist you?"; the rescues start from Inspect.
+  assert.equal(f.p.getDialogueManager().getCurrent()?.getText?.(), "Hi.");
 });
 
 test("post-feast council exposes the cache Inspect objects at the actual seats", t => {

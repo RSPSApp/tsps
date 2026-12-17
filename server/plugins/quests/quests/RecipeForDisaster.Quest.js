@@ -4,13 +4,12 @@
  */
 module.exports = function registerRecipeForDisasterQuest(api) {
   const { CombatType, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
-  const { registerQuest, QUEST_POINTS_ATTRIBUTE, refreshQuestList, loadTranscripts } = require("../QuestRuntime");
+  const { registerQuest, QUEST_POINTS_ATTRIBUTE, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
 
   const PAGE = "Recipe for Disaster/Another Cook's Quest";
   const QUEST = "recipe_for_disaster";
   const FEAST_PENDING_ATTRIBUTE = "recipe-for-disaster:feast-pending";
   const FEAST_SEEN_ATTRIBUTE = "recipe-for-disaster:feast-seen";
-  const FEAST_VARIANT = "chef-surprise-the-lumbridge-secret-council";
   const FLAGS_ATTRIBUTE = "recipe-for-disaster:rescues";
   const PIRATE_ATTRIBUTE = "recipe-for-disaster:pirate-state";
   const PIRATE_HIDES_ATTRIBUTE = "recipe-for-disaster:pirate-hides-given";
@@ -131,8 +130,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const DINING_KITCHEN_DOOR = ObjectIdentifiers.DOOR_302;
   const DIMENSION_LARGE_DOORS = new Set([ObjectIdentifiers.LARGE_DOOR_15, ObjectIdentifiers.LARGE_DOOR_17]);
   const DIMENSION_KITCHEN_DOOR = ObjectIdentifiers.DOOR_30;
-  /** Where the feast's walk-in from the large doors ends. */
-  const DINING_ENTRY = { x: 1867, y: 5348, z: 0 };
   // Live lands a large-door entrant on 1866,5323 in the cache's frozen copy of the room (the
   // Shortest Path transport in plugins/agent/data/transports.json): just inside the barrier.
   // This room is that copy 24 tiles north, so the same tile is 1866,5347.
@@ -176,40 +173,25 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     [NpcIdentifiers.SKRACH_UGLOGWEE, "ogre"], [NpcIdentifiers.CULINAROMANCER, "cul"],
   ]);
   const FEAST_HEAD = [1863, 5341, 0];
-  const FEAST_DOOR = [1868, 5347, 0];
-  const FEAST_DOOR_OBJECT = ObjectIdentifiers.LARGE_DOOR_15; // castledoubledoorl, 1521
-  // The feast's camera, one shot per stage direction of the Wiki transcript ("Camera pans to
-  // Mountain Dwarf.", "Camera switches to Wartface and Bentnoze." ...) and on each later actor
-  // as they act. No live recording covers this cutscene, so the framing is ours: the camera sits
-  // across the table from whoever speaks, at the heights the captured quest cutscenes use
-  // (move 450-900, look 80-260). A "switch" cuts at the captured cut rates; a "pan" glides at
-  // a captured quest-cutscene glide (cam_moveto rate=10, rate2=20) that lands within a line.
-  const FEAST_PAN = { rate: 10, rate2: 20 };
-  const FEAST_OPENING_SHOT = { move: [1863, 5353, 800], look: [1863, 5341, 150] };
-  const FEAST_HORACIO_SHOT = { move: [1863, 5346, 560], look: [1863, 5341, 180] };
-  const FEAST_SPY_SHOT = { move: [1861, 5349, 500], look: [1865, 5351, 180] };
-  const FEAST_WIDE_SHOT = { move: [1863, 5354, 900], look: [1863, 5346, 100] };
-  const FEAST_SHOTS = new Map([
-    ["XaiZ99", { ...FEAST_HORACIO_SHOT, pan: true }],
-    ["3Yulm_", FEAST_SPY_SHOT], ["9XHwuQ", FEAST_SPY_SHOT],
-    ["8J08ap", { move: [1866, 5344, 450], look: [1862, 5345, 110], pan: true }],
-    ["6oXtXi", { move: [1866, 5346, 480], look: [1862, 5347, 170], pan: true }],
-    ["C8WkoA", { move: [1866, 5349, 470], look: [1862, 5350, 110] }],
-    ["QkbX04", { move: [1864, 5347, 600], look: [1864, 5353, 260] }],
-    ["uD2WTl", { move: [1861, 5348, 480], look: [1865, 5349, 170] }],
-    ["yFRs14", { move: [1861, 5346, 480], look: [1865, 5347, 170], pan: true }],
-    ["-ph0H8", { move: [1861, 5344, 480], look: [1865, 5345, 180], pan: true }],
-    ["SPJBD9", { move: [1861, 5343, 450], look: [1865, 5343, 80] }],
-    ["2dDdeS", FEAST_HORACIO_SHOT],
-    ["lDT9yg", { move: [1863, 5346, 560], look: [1862, 5341, 180] }],
-    ["j-YkVf", { move: [1861, 5349, 500], look: [1866, 5351, 150] }],
-    ["smgzvU", { move: [1863, 5345, 600], look: [1868, 5348, 180] }],
-    ["YKM4VY", { move: [1863, 5347, 600], look: [1863, 5341, 200] }],
-    ["8R1_CN", { ...FEAST_WIDE_SHOT, pan: true }],
-    ["44MzE_", { move: [1862, 5345, 600], look: [1867, 5349, 180] }],
-    ["keglCJ", { move: [1862, 5344, 650], look: [1865, 5349, 150], pan: true }],
-    ["UOCpz9", FEAST_WIDE_SHOT],
-  ]);
+  // The feast plays as live's timed cutscene (RFD-Start capture, ticks 402-748): no Continue, and
+  // each line, camera move, spawn and sound on the capture's tick.
+  const FEAST_FIRST_TICK = 405;
+  const FEAST_STARTING = new WeakSet();
+  /** Where the feast leaves the player: live's 1866,5324 in the cache's frozen copy, 24 tiles south. */
+  const FEAST_LANDING = { x: 1866, y: 5348, z: 0 };
+  /** 100_mm_awowogei_cutscene_player: the player plays the late king until he is kicked to his seat. */
+  const FEAST_AWOWOGEI_FORM = 5264;
+  /** desert_treasure_invisible_npc: says the monkey's "Ikik..." from behind him. */
+  const FEAST_INVISIBLE_NPC = 716;
+  const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
+  const FEAST_SILENCE = 147;
+  const FEAST_JINGLE = 4; // "100th banquest cutscene"
+  /** 100dwarfvisible ... 100monkeyvisible (varp 679 bits 0-7) and the rescue each follows. */
+  const GUEST_VISIBLE_VARBITS = [[1858, 1], [1859, 2], [1860, 4], [1861, 8], [1862, 16], [1863, 32], [1864, 64], [1865, 128]];
+  const CULINAROMANCER_VISIBLE_VARBIT = 1866;
+  /** hundred_timebubble_exposition (varp 678 bit 22): the Cook's time-bubble talk has played. */
+  const TIMEBUBBLE_EXPOSITION_VARBIT = 1854;
+  const TIMEBUBBLE_ATTRIBUTE = "recipe-for-disaster:timebubble-exposition";
   const { createQuestScenes } = require("../QuestScenes");
   const Feast = createQuestScenes(api, { onEnd: feastEnded });
   function ensureOgreBoatTalkActions() {
@@ -324,6 +306,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     syncAwowogeiQuestVarbits(player);
     const sender = player.getPacketSender();
     const main = mainQuestValue(stage(player), player);
+    // The guests' 100*visible varbits (varp 679): all on as the feast starts, each off once its guest is
+    // freed (RFD captures). The Culinaromancer's stays on until the quest is done.
+    const council = stage(player) >= STAGE_OPENING_COMPLETE && !quest.isComplete(player)
+      && !player.getAttribute(FEAST_PENDING_ATTRIBUTE);
+    for (const [varbitId, flag] of GUEST_VISIBLE_VARBITS) sender.sendVarbit(varbitId, council && !hasFlag(player, flag) ? 1 : 0);
+    sender.sendVarbit(CULINAROMANCER_VISIBLE_VARBIT, council ? 1 : 0);
+    sender.sendVarbit(TIMEBUBBLE_EXPOSITION_VARBIT, player.getAttribute(TIMEBUBBLE_ATTRIBUTE) ? 1 : 0);
     const completedRescues = [...RESCUE_QUEST_VARBITS.values()]
       .filter(([varbitId, completedValue]) => (sender.getVarbit?.(varbitId) ?? 0) >= completedValue).length;
     // Native RFD children include Another Cook's Quest (state 2) and the final battle (5).
@@ -347,8 +336,15 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     player.setAttribute(PIRATE_STAGE_ATTRIBUTE, next);
     syncPirateQuestVarbits(player);
   }
-  function handlePirateMilestoneLine({ player, npcId, text }) {
-    if (!MURPHY_IDS.has(npcId) || hasFlag(player, 4) || stage(player) < STAGE_OPENING_COMPLETE) return;
+  function handlePirateMilestoneLine({ player, npcId, text, pages }) {
+    if (hasFlag(player, 4) || stage(player) < STAGE_OPENING_COMPLETE) return;
+    // Live sets 10 as Aris's inspect conversation ends (RFD-Start capture, varbit 1895 0 -> 10).
+    if (BANQUET_ARIS_IDS.has(npcId) && text === "Ooooh yeah... I'll be right back!"
+      && pages?.some(({ page, variants }) => page === PIRATE_PAGE && variants?.includes("starting-out-inspecting-pirate-pete"))) {
+      setPirateStage(player, 10);
+      return;
+    }
+    if (!MURPHY_IDS.has(npcId)) return;
     if (text?.includes("In the meantime I'll wait, and if you want me to take you diving I'll be ready.")) {
       setPirateStage(player, 20);
     }
@@ -369,9 +365,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       setAmikStage(player, 10);
     }
   }
-  function handleAwowogeiMilestoneLine({ player, npcId, text }) {
+  function handleAwowogeiMilestoneLine({ player, npcId, text, pages }) {
     if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 128)) return;
-    if (npcId === NpcIdentifiers.AWOWOGEI && text === "What? No. Definitely not.") {
+    // Live sets 5 as Aris's inspect ends (RFD-Start capture, varbit 1914 0 -> 5); the king's own line too.
+    if ((npcId === NpcIdentifiers.AWOWOGEI && text === "What? No. Definitely not.")
+      || (BANQUET_ARIS_IDS.has(npcId) && text === "Yes, of course."
+        && pages?.some(({ page, variants }) => page === "Recipe for Disaster/Freeing King Awowogei"
+          && variants?.includes("starting-out-inspecting-king-awowogei")))) {
       setAwowogeiStage(player, 5);
     } else if (WISE_MONKEY_BITS.has(npcId)
       && (text === "What? eh? Did you say something?" || text === "Who's there? Hello?")) {
@@ -412,7 +412,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   }
   function handleGuideMilestoneLine({ player, npcId, text, pages }) {
     if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 8)) return;
-    if (BANQUET_ARIS_IDS.has(npcId) && text === "Okay, thanks, I'll get right on it!"
+    // Live sets 1 as the player accepts (RFD-Start capture, varbit 1896 0 -> 1 on this line).
+    if (BANQUET_ARIS_IDS.has(npcId) && text === "Yes, I'm sure I can make a cake."
       && pages?.some(({ page, variants }) => page === "Recipe for Disaster/Freeing the Lumbridge Guide"
         && variants?.includes("starting-out-inspecting-the-lumbridge-guide"))) {
       setGuideStage(player, 1);
@@ -478,7 +479,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function handleDaveMilestoneLine(event) {
     const { player, npcId, text } = event;
     if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 16)) return;
-    if (BANQUET_ARIS_IDS.has(npcId) && text?.includes("In her basement. I make no judgement about that.")) {
+    // Live sets 1 on this line (RFD-Start capture, varbit 1878 0 -> 1).
+    if (BANQUET_ARIS_IDS.has(npcId) && text === "Yes. He lives in Edgeville.") {
       setDaveStage(player, 1);
       return;
     }
@@ -517,7 +519,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const { player, npcId, text } = event;
     if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 1)) return;
     if (BANQUET_ARIS_IDS.has(npcId)
-      && text?.includes("His fondness for rock cakes could prove key in")) {
+      // Live sets 10 on Aris's first line (RFD-Start capture, varbit 1892 0 -> 10).
+      && text?.startsWith("To protect our short angry friend from the culinaromancer's magics")) {
       setDwarfStage(player, 10);
       return;
     }
@@ -535,6 +538,30 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | 0x400);
       setDwarfStage(player, 40);
     }
+  }
+  /**
+   * Live sets hundred_timebubble_exposition on "So... I don't suppose..." (RFD-Start capture tick 1248, varp
+   * 678 bit 22), the line after the first-time talk. The imported transcript ends that talk one line early
+   * (its "end" after "Gah!..."), so its last line sets it too.
+   */
+  const TIMEBUBBLE_LINES = new Set(["So... I don't suppose you can remember exactly how I defeated him can you?",
+    "Gah! This time travel stuff makes my head hurt!"]);
+  /** RFD-Start capture tick 364: the game message arrives with the Cook's first line after the hand-in. */
+  const FEAST_PROMPT_LINE = "You absolutely MUST go through into the dining room just there and see the feast I have prepared.";
+  function handleFeastPromptLine(event) {
+    if (!COOK_IDS.has(event.npcId) || event.text !== FEAST_PROMPT_LINE) return;
+    const before = event.before;
+    event.before = () => {
+      before?.();
+      event.player.sendMessage("Honestly, you must go and look at the amazing feast that's been prepared!");
+    };
+  }
+
+  function handleTimebubbleLine({ player, npcId, text }) {
+    if (!COOK_IDS.has(npcId) || stage(player) < STAGE_OPENING_COMPLETE || player.getAttribute(TIMEBUBBLE_ATTRIBUTE)
+      || !TIMEBUBBLE_LINES.has(text)) return;
+    player.setAttribute(TIMEBUBBLE_ATTRIBUTE, true);
+    player.getPacketSender().sendVarbit(TIMEBUBBLE_EXPOSITION_VARBIT, 1);
   }
   function handleRescueStatusQuery(event) {
     const { player, rescue } = event;
@@ -846,16 +873,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
           return { page: finalPage, variant: portalOpen ? "starting-off-talking-to-aris-again" : "starting-off" };
         }
       }
-      if (stage(player) >= STAGE_OPENING_COMPLETE) {
-        const nextRescue = RESCUES.find((entry) => !hasFlag(player, entry.flag));
-        if (nextRescue && pages.some((entry) => entry.page === nextRescue.page)) {
-          return { page: nextRescue.page, variant: nextRescue.variant };
-        }
-      }
-      const arisPage = pages.find((entry) => entry.page === "Recipe for Disaster/Another Cook's Quest");
-      if (arisPage && stage(player) < STAGE_OPENING_COMPLETE) {
-        return { page: arisPage.page, variant: "chef-surprise-talking-to-aris" };
-      }
+      // Talk-to in the frozen room is her own conversation (RFD-Start capture: "Hi." / "Hello there
+      // adventurer. How can I assist you?"); each rescue starts from Inspect on its guest.
+      const arisPage = pages.find((entry) => entry.page === PAGE);
+      if (arisPage) return { page: arisPage.page, variant: "chef-surprise-talking-to-aris" };
     }
     if (DWARF_NPCS.has(npcId) && stage(player) >= STAGE_OPENING_COMPLETE && !hasFlag(player, 1)
       && pages.some((entry) => entry.page === DWARF_PAGE)) {
@@ -949,6 +970,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     // to the F2P line on a members world and makes RFD appear unavailable.
     if (ownCondition && value.includes("free-to-play world")) return false;
     if (ownCondition && value.includes("members' world")) return true;
+    // hundred_timebubble_exposition: the Cook's time-bubble talk plays once.
+    if (ownPage && COOK_IDS.has(npcId) && value === "when talking to the cook for the first time:") {
+      return !player.getAttribute(TIMEBUBBLE_ATTRIBUTE);
+    }
     if (ownPage && stepId === "2hoQn_") return !completedQuest(player, "beneath_cursed_sands");
     if (ownPage && stepId === "thzrOu") return completedQuest(player, "beneath_cursed_sands");
     if (ownCondition && (value.includes("does not meet the requirements") || value.includes("doesn't meet the requirements"))) {
@@ -1052,10 +1077,29 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return null;
   }
 
+  /**
+   * The transcript's start hook comes with "Yes.", but live starts the quest later. At RFD-Start capture
+   * tick 218, varp 678 = 1 and "You've started a new quest" arrive as the Cook's 100-coins line shows,
+   * after he has listed the ingredients. A player who closes the chat before then has not started it.
+   */
+  const START_ACCEPTED = new WeakSet();
+  const START_LINE = "I have given you 100 coins to cover any expenses you may incur, feel free to keep the change.";
   function handleHook({ player, npcId, hook }) {
     if (!COOK_IDS.has(npcId) || hook !== START_HOOK || stage(player) !== 0) return;
-    quest.setStage(player, STAGE_STARTED);
-    player.getInventory().adds(ItemIdentifiers.COINS, 100);
+    START_ACCEPTED.add(player);
+  }
+
+  function handleStartLine(event) {
+    const { player, npcId, text } = event;
+    if (!COOK_IDS.has(npcId) || text !== START_LINE || !START_ACCEPTED.has(player)) return;
+    const before = event.before;
+    event.before = () => {
+      before?.();
+      if (!START_ACCEPTED.delete(player) || stage(player) !== 0) return;
+      quest.setStage(player, STAGE_STARTED);
+      player.sendMessage(questStartMessage(player, "Recipe for Disaster"));
+      player.getInventory().adds(ItemIdentifiers.COINS, 100);
+    };
   }
 
   function handleMurphy(event) {
@@ -1658,35 +1702,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (rescue.flag === 4) setPirateState(player, pirateState(player) | 16);
     if (rescue.flag === 64 && !Number(player.getAttribute(AMIK_STATE_ATTRIBUTE))) player.setAttribute(AMIK_STATE_ATTRIBUTE, 1);
     require("../QuestRuntime").startTranscript(api, player, NpcIdentifiers.ARIS_3, rescue.page, rescue.variant);
-  }
-
-  function handleArisInteraction(event) {
-    const { player, npcId } = event;
-    if (!BANQUET_ARIS_IDS.has(npcId) || stage(player) < STAGE_OPENING_COMPLETE || canBeginFinale(player)) return false;
-    const option = event.definition?.getActions?.()?.[event.clickType - 1];
-    if (option !== "Talk-to") return false;
-    event.handled = true;
-    const pending = RESCUES.filter((entry) => !hasFlag(player, entry.flag));
-    const available = pending.filter((entry) => rescueRequirement(player, entry.flag));
-    if (available.length === 0) {
-      if (pending.length === 0) return false;
-      player.sendMessage(rescueRequirementText(pending[0].flag));
-      return true;
-    }
-    if (available.length === 1) {
-      startRescue(player, available[0]);
-      return true;
-    }
-    const showRescueChoices = (offset = 0) => {
-      const page = available.slice(offset, offset + 4);
-      const choices = page.flatMap((rescue) => [`Free ${rescue.name}`, () => startRescue(player, rescue)]);
-      if (offset + page.length < available.length) {
-        choices.push("More rescues…", () => showRescueChoices(offset + page.length));
-      }
-      api.sendMultiChatboxPrompt(player, "Which council member would you like to help?", ...choices);
-    };
-    showRescueChoices();
-    return true;
   }
 
   function handleAmikWiseOldMan(event) {
@@ -3139,42 +3154,421 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return flags(player) === ALL_RESCUES ? 4 : 3;
   }
 
-  function frozenPose(npc, prefix, animate = false) {
-    const { Animation, CacheDefinitions } = api.core;
-    const idle = CacheDefinitions.getSeqId(`100_${prefix}_froze`);
+  function frozenPose(npc, prefix) {
+    const idle = api.core.CacheDefinitions.getSeqId(`100_${prefix}_froze`);
     if (idle !== null) npc.setBaseAnimations?.({ idle, walk: idle });
-    if (animate) npc.performAnimation(new Animation(CacheDefinitions.getSeqId(`100_${prefix}_freeze`)));
   }
 
-  function feastActor(scene, name, id, tile, face = FEAST_HEAD) {
-    const npc = Feast.actor(scene, id, tile, face);
-    if (npc) scene.cast.set(name, npc);
-    return npc;
+  /** Each speaker's chat-head name and the NPC whose head the box shows (Selim or Osman is the scene's spy). */
+  const FEAST_SPEAKERS = {
+    duke: "Duke Horacio", guide: "Lumbridge Guide", dave: "Evil Dave", amik: "Sir Amik Varze",
+    skrach: "Skrach Uglogwee", dwarf: "Mountain Dwarf", pirate: "Pirate Pete", bentnoze: "General Bentnoze",
+    wartface: "General Wartface", cul: "Culinaromancer", aris: "Aris",
+  };
+
+  /**
+   * A feast line: live shows each in a chat box with its Continue held back and moves the scene on by
+   * itself. Only the Duke's introductions, the Culinaromancer's "MUAHAHAHA!" and Aris's last line go to
+   * the chat history (`logged`); the rest are on screen only (RFD-Start capture, ticks 409-733).
+   */
+  function feastChat(scene, speaker, text, anim, logged = false) {
+    const player = scene.owner;
+    const { ActionDialogue, DialogueChainBuilder, NpcDialogue } = api.core;
+    const isPlayer = speaker === "player";
+    const name = isPlayer ? player.getDisplayName() : speaker === "spy" ? scene.spy : FEAST_SPEAKERS[speaker];
+    const headId = isPlayer ? -1 : speaker === "spy" ? scene.spyId : scene.cast.get(speaker)?.getId();
+    const group = isPlayer ? 217 : 231;
+    const uid = (component) => (group << 16) | component;
+    let historyWritten = !logged;
+    const show = () => {
+      if (!historyWritten) NpcDialogue.sendDialogueChatLine(player, name, text);
+      historyWritten = true;
+      const sender = player.getPacketSender();
+      sender.sendChatboxInterface(group);
+      if (isPlayer) sender.sendPlayerHeadOnInterface(uid(2));
+      else sender.sendNpcHeadOnInterface(headId, uid(2));
+      sender.sendInterfaceAnimation(uid(2), anim);
+      sender.sendString(name, uid(4)).sendString(text, uid(6))
+        .sendClientScript(600, 1, 1, NpcDialogue.chatLineHeight(text), uid(6))
+        .sendString("", uid(5)).sendInterfaceFlagsRange(uid(5), -1, -1, 0);
+    };
+    const line = new ActionDialogue(0, { execute: show }, true);
+    line.getText = () => text.replace(/<br>/g, " ");
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(line));
+    scene.holdDialogue = player.getDialogueManager().getCurrent();
   }
 
-  function feastAnimation(npc, name) {
-    if (npc) npc.performAnimation(new api.core.Animation(api.core.CacheDefinitions.getSeqId(name)));
+  /**
+   * The feast, tick by tick as the RFD-Start capture plays it (ticks 402-748, keyed by capture tick):
+   * the player watches as Awowogei, late, is kicked to his seat; walks in as themselves; and the
+   * Culinaromancer freezes the council until Aris stops time.
+   */
+  function feastTimeline(scene) {
+    const { Animation, ForceMovement, Graphic, Location } = api.core;
+    const player = scene.owner;
+    const out = () => player.getPacketSender();
+    const who = (name) => (name === "player" ? player : scene.cast.get(name));
+    const say = (name, text) => who(name)?.forceChat(text);
+    const chat = (name, text, anim, logged) => feastChat(scene, name, text, anim, logged);
+    const face = (name, [x, y]) => { const mobile = who(name); if (mobile) Feast.face(mobile, [x, y]); };
+    const cut = { rate: 232, rate2: 232 };
+    const rates = (rate, rate2 = rate) => ({ rate, rate2 });
+    const move = ([x, y, h], motion = cut) => out().sendCameraMoveTo(x, y, h, motion);
+    const look = ([x, y, h], motion = cut) => out().sendCameraLookAt(x, y, h, motion);
+    const shot = (from, to) => { move(from); look(to); };
+    const seq = (name, id, delay = 0) => who(name)?.performAnimation(new Animation(id, delay));
+    const spot = (name, id, height, delay = 0) => who(name)?.performGraphic(Graphic.atHeight(id, height, delay));
+    const mapAnim = (id, height, [x, y]) => out().sendGraphic(Graphic.atHeight(id, height), new Location(x, y, 0));
+    const smoke = (tile) => mapAnim(86, 124, tile);
+    const sound = (id, loops = 1, delay = 0) => out().sendSoundEffect(id, loops, delay, 255);
+    const step = (name, [x, y]) => who(name)?.getMovementQueue().reset().addSteps(new Location(x, y, 0));
+    const add = (name, id, tile, faceTile, direction) => {
+      const npc = Feast.actor(scene, id, [...tile, 0], faceTile, { direction: direction?.getId?.() });
+      if (npc) scene.cast.set(name, npc);
+    };
+    const remove = (name) => {
+      const npc = scene.cast.get(name);
+      scene.cast.delete(name);
+      if (npc) Feast.removeActor(scene, npc);
+    };
+    const place = ([x, y]) => player.moveTo(new Location(x, y, 0));
+    const walk = (tile, run) => feastWalk(scene, tile, run);
+    const wind = ([x, y]) => out().sendProjectile(new Location(x, y, 0), new Location(x, 5354, 0), 0, 500, 159,
+      114 / 4, 114 / 4, null, 30, 0, 0);
+    const { Direction } = api.core;
+    const selim = scene.spy === "Selim";
+    const timeline = new Map();
+    const at = (tick, run) => timeline.set(tick, [...(timeline.get(tick) ?? []), run]);
+
+    at(405, () => {
+      Feast.controls(player, true, true);
+      Feast.hideTabs(player);
+      out().sendVarbit(VARBIT_RFD, 3);
+      for (const [varbitId] of GUEST_VISIBLE_VARBITS) out().sendVarbit(varbitId, 1);
+      out().sendVarbit(CULINAROMANCER_VISIBLE_VARBIT, 1);
+    });
+    at(406, () => {
+      // The player is the late Awowogei until he is kicked to his seat.
+      player.setNpcTransformationId(FEAST_AWOWOGEI_FORM);
+      player.getUpdateFlag().flag(api.core.Flag.APPEARANCE);
+      add("guide", NpcIdentifiers.LUMBRIDGE_GUIDE_4, [1865, 5349], [1864, 5349]);
+      add("dave", NpcIdentifiers.EVIL_DAVE_3, [1865, 5347], [1864, 5347]);
+      add("amik", NpcIdentifiers.SIR_AMIK_VARZE_3, [1865, 5345], [1864, 5345]);
+      add("duke", NpcIdentifiers.DUKE_HORACIO, [1867, 5348], [1866, 5348]);
+      add("skrach", NpcIdentifiers.SKRACH_UGLOGWEE, [1863, 5352], null, Direction.SOUTH);
+      add("dwarf", NpcIdentifiers.MOUNTAIN_DWARF, [1862, 5345], [1863, 5345]);
+      add("pirate", NpcIdentifiers.PIRATE_PETE_3, [1862, 5347], [1863, 5347]);
+      add("bentnoze", NpcIdentifiers.GENERAL_BENTNOZE_5, [1862, 5349], [1862, 5350]);
+      add("wartface", NpcIdentifiers.GENERAL_WARTFACE_5, [1862, 5351], null, Direction.SOUTH);
+      add("monkey", NpcIdentifiers.AWOWOGEI_2, [1860, 5351], null, Direction.SOUTH);
+      add("spy", scene.spyId, [1862, 5343], [1863, 5343]);
+    });
+    at(407, () => {
+      shot([1861, 5348, 275], [1867, 5348, 250]);
+      Feast.fade(player, false);
+      feastMusic(player);
+    });
+    at(409, () => {
+      say("duke", "Welcome, gentlemen,");
+      move([1864, 5348, 275], rates(1));
+      chat("duke", "Welcome, gentlemen, to Lumbridge Castle.", 568);
+    });
+    at(414, () => say("duke", "to Lumbridge Castle."));
+    at(419, () => {
+      shot([1865, 5345, 275], [1862, 5343, 250]);
+      chat("duke", selim ? "I welcome Selim, Acting Spymaster<br>for the Emir of Al Kharid."
+        : "I welcome Osman, Spymaster<br>for the Emir of Al Kharid.", 568, true);
+    });
+    at(426, () => { say("spy", "I thank you for your"); chat("spy", "I thank you for your hospitality.", 593); });
+    at(431, () => say("spy", "hospitality."));
+    at(436, () => {
+      look([1862, 5345, 250], rates(2));
+      chat("duke", "I welcome the chief guard of<br>the White Wolf Mountain dwarves.", 568, true);
+    });
+    at(444, () => { say("dwarf", "The beer's good!"); chat("dwarf", "The beer's good!", 567); });
+    at(448, () => { look([1862, 5347, 250], rates(2)); chat("duke", "I welcome Pirate Pete<br>from Braindeath Island.", 568, true); });
+    at(456, () => { say("pirate", "Your rum's got no flavour!"); chat("pirate", "Your rum's got no flavour!", 600); });
+    at(461, () => { shot([1865, 5350, 250], [1862, 5350, 250]); chat("duke", "I welcome the chief<br>of the Goblin Village.", 568, true); });
+    at(469, () => { say("bentnoze", "That me!"); chat("bentnoze", "That me! Give me chair!", 615); });
+    at(472, () => say("bentnoze", "Give me chair!"));
+    at(475, () => { say("wartface", "No, it me!"); chat("wartface", "No, it me! Chair mine!", 615); });
+    at(478, () => say("wartface", "Chair mine!"));
+    at(481, () => {
+      face("duke", [1863, 5352]);
+      shot([1866, 5350, 325], [1864, 5352, 250]);
+      chat("duke", "I welcome Skrach Uglogwee<br>of the Feldip Hills ogres.", 568, true);
+    });
+    // A monkey wanders behind the goblins through the welcomes (the capture's steps), then goes.
+    for (const [tick, x, y] of [[427, 1859, 5350], [434, 1860, 5351], [438, 1860, 5352], [446, 1861, 5351],
+      [447, 1861, 5350], [448, 1861, 5351], [449, 1861, 5352], [450, 1860, 5351], [451, 1860, 5350],
+      [452, 1859, 5351], [464, 1860, 5350], [471, 1859, 5350], [472, 1860, 5351], [473, 1861, 5351],
+      [474, 1861, 5350]]) at(tick, () => step("monkey", [x, y]));
+    at(474, () => say("monkey", "Eeek scrtch squee?"));
+    at(486, () => remove("monkey"));
+    at(489, () => {
+      say("skrach", "Der ogres, dey call me");
+      face("skrach", [1867, 5348]);
+      chat("skrach", "Der ogres, dey call me Bone Cruncher.", 563);
+    });
+    at(494, () => say("skrach", "Bone Cruncher."));
+    at(499, () => {
+      face("duke", [1865, 5349]);
+      face("skrach", [1863, 5351]);
+      shot([1862, 5347, 250], [1865, 5349, 250]);
+      chat("duke", "I welcome my neighbour,<br>Phileas the Lumbridge Guide.", 568, true);
+    });
+    at(507, () => { say("guide", "I didn't have far to travel!"); chat("guide", "I didn't have far to travel!", 605); });
+    at(512, () => {
+      face("duke", [1865, 5347]);
+      look([1865, 5347, 250], rates(2));
+      chat("duke", "From the town of Edgeville,<br>I welcome Evil Dave.", 568, true);
+    });
+    at(520, () => { say("dave", "These secret meetings are"); chat("dave", "These secret meetings are SOOO EVIL!", 606); });
+    at(525, () => say("dave", "SOOO EVIL!"));
+    at(530, () => {
+      face("duke", [1865, 5345]);
+      look([1865, 5345, 250], rates(2));
+      chat("duke", "A hearty welcome to Sir Amik Varze,<br>leader of the White Knights...", 568, true);
+    });
+    at(538, () => { place([1865, 5352]); say("amik", "Do get a move on!"); chat("amik", "Do get a move on!", 562); });
+    at(543, () => {
+      face("player", [1867, 5348]);
+      face("duke", [1865, 5343]);
+      shot([1862, 5343, 250], [1865, 5343, 250]);
+      chat("duke", "... and finally, I welcome the<br>ruler of Ape Atoll, Awowogei.", 568, true);
+    });
+    at(548, () => shot([1864, 5348, 275], [1867, 5348, 250]));
+    at(551, () => { say("duke", "Awowogei?"); face("duke", [1864, 5347]); chat("duke", "Awowogei?", 575); });
+    at(555, () => { walk([1866, 5350], true); shot([1865, 5346, 250], [1867, 5349, 200]); });
+    at(556, () => { walk([1866, 5349], false); face("duke", [1866, 5349]); });
+    at(557, () => { face("player", [1867, 5348]); say("duke", "Please sit down!"); chat("duke", "Please sit down!", 610); });
+    // The monkey's "Ikik..." comes from an invisible NPC behind him, as live does it.
+    at(561, () => add("ikik", FEAST_INVISIBLE_NPC, [1867, 5352], null, Direction.SOUTH));
+    at(563, () => { say("ikik", "Ikik..."); sound(630); });
+    at(564, () => {
+      // The kick: two tiles back, sliding (exactmove 15-25 cycles, facing south) as he blocks.
+      const from = new Location(1866, 5349, 0);
+      place([1866, 5351]);
+      const slide = new ForceMovement(from, new Location(0, 2, 0), 15, 25, 2, -1);
+      player.setForceMovement(slide);
+      player.performAnimation(new Animation(1393, 10));
+      Feast.later(scene, 1, () => { if (player.getForceMovement() === slide) player.setForceMovement(null); });
+      say("duke", "SIT DOWN!");
+      seq("duke", 423);
+      remove("ikik");
+      sound(2565);
+      sound(634, 1, 15);
+      chat("duke", "SIT DOWN!", 614);
+    });
+    at(568, () => {
+      face("duke", [1865, 5343]);
+      add("awowogei", NpcIdentifiers.AWOWOGEI, [1865, 5343], [1864, 5343]);
+      sound(632, 3);
+      walk([1866, 5345], true);
+    });
+    at(571, () => place([1861, 5339]));
+    at(573, () => {
+      player.setNpcTransformationId(-1);
+      player.getUpdateFlag().flag(api.core.Flag.APPEARANCE);
+      say("guide", "I think he's lost his");
+      face("duke", [1865, 5349]);
+      shot([1862, 5351, 300], [1865, 5349, 250]);
+      chat("guide", "I think he's lost his Amulet of humanspeak.", 606);
+    });
+    at(578, () => say("guide", "Amulet of humanspeak."));
+    at(583, () => { say("duke", "Aris seems"); move([1864, 5349, 300], rates(1, 0)); chat("duke", "Aris seems to be late...", 589); });
+    at(587, () => say("duke", "to be late..."));
+    at(591, () => {
+      face("duke", [1867, 5349]);
+      add("oldman", NpcIdentifiers.MYSTERIOUS_OLD_MAN_2, [1867, 5349], [1867, 5348]);
+      say("oldman", "Greetings, Horacio!");
+      seq("oldman", 858, 10);
+      smoke([1867, 5349]);
+      sound(1930);
+    });
+    at(592, () => { say("duke", "Oh, what now?"); smoke([1867, 5349]); chat("duke", "Oh, what now?", 614); });
+    at(596, () => say("oldman", "Here you go Horacio, it's all yours!"));
+    at(598, () => {
+      say("duke", "Excuse me while I");
+      face("duke", [1866, 5348]);
+      remove("oldman");
+      smoke([1867, 5349]);
+      sound(1930);
+      chat("duke", "Excuse me while I deal with this...", 563);
+    });
+    at(599, () => smoke([1867, 5349]));
+    at(602, () => say("duke", "deal with this..."));
+    at(607, () => step("duke", [1868, 5348]));
+    at(608, () => shot([1865, 5345, 275], [1862, 5343, 250]));
+    at(609, () => {
+      remove("duke");
+      say("spy", "We should do something");
+      sound(62);
+      chat("spy", "We should do something about that old man.", 593);
+    });
+    at(614, () => say("spy", "about that old man."));
+    at(619, () => { say("dwarf", "Agreed."); look([1862, 5345, 250], rates(2)); chat("dwarf", "Agreed.", 567); });
+    at(623, () => look([1862, 5343, 250], rates(3)));
+    at(624, () => {
+      add("bob", NpcIdentifiers.EVIL_BOB, [1862, 5342], [1862, 5343]);
+      say("bob", "Meoooooow!");
+      smoke([1862, 5342]);
+      sound(1930);
+      sound(339);
+    });
+    at(625, () => smoke([1862, 5342]));
+    at(626, () => { say("spy", "Nooooooooooooo!"); chat("spy", "Nooooooooooooo!", 571); });
+    at(629, () => { spot("spy", 111, 92); seq("spy", 714); sound(200); });
+    at(630, () => remove("bob"));
+    at(631, () => smoke([1862, 5342]));
+    at(632, () => { remove("spy"); smoke([1862, 5342]); sound(1930); look([1862, 5345, 250], rates(2)); });
+    at(634, () => { say("dwarf", "Wow - another one!"); chat("dwarf", "Wow - another one!", 575); });
+    at(638, () => { shot([1867, 5346, 325], [1861, 5340, 250]); sound(62); walk([1861, 5342], false); });
+    at(639, () => { say("player", "Ooh - nice food!"); sound(60); chat("player", "Ooh - nice food!", 567); });
+    at(644, () => {
+      say("skrach", "You come here.");
+      face("skrach", [1861, 5342]);
+      shot([1863, 5342, 400], [1864, 5350, 375]);
+      chat("skrach", "You come here.", 567);
+      walk([1861, 5351], false);
+    });
+    at(648, () => { say("player", "Hello?"); chat("player", "Hello?", 554); });
+    at(652, () => {
+      say("skrach", "Is you my dinner?");
+      say("bentnoze", "Let go!");
+      chat("skrach", "Is you my dinner?", 554);
+    });
+    at(653, () => face("player", [1863, 5352]));
+    at(656, () => {
+      say("player", "No, I'm not!");
+      face("skrach", [1861, 5351]);
+      chat("player", "No, I'm not!", 614);
+      walk([1862, 5352], false);
+    });
+    at(660, () => shot([1864, 5350, 400], [1863, 5342, 375]));
+    at(661, () => {
+      place([1864, 5354]);
+      face("skrach", [1863, 5341]);
+      add("cul", NpcIdentifiers.CULINAROMANCER, [1863, 5341], [1863, 5346]);
+      say("cul", "Ahah! I'm BACK!");
+      seq("cul", 715);
+      mapAnim(601, 30, [1863, 5341]);
+      move([1863, 5346, 375], rates(1, 0));
+      sound(1595, 3);
+      sound(201);
+      chat("cul", "Ahah! I'm BACK!", 605);
+    });
+    at(665, () => say("awowogei", "Ek uhuh!"));
+    at(666, () => { say("amik", "Did we invite you?"); shot([1862, 5347, 300], [1865, 5345, 250]); chat("amik", "Did we invite you?", 554); });
+    at(667, () => step("cul", [1864, 5341]));
+    at(668, () => step("cul", [1865, 5341]));
+    at(669, () => face("cul", [1865, 5343]));
+    at(671, () => {
+      say("cul", "Hah! Your chef did!");
+      look([1865, 5342, 275], rates(3));
+      chat("cul", "Hah! Your chef did! And now I'll kill you!", 615);
+    });
+    at(672, () => step("cul", [1865, 5342]));
+    at(675, () => say("cul", "And now I'll kill you!"));
+    // A wind wave down each side of the table; each guest freezes as it passes.
+    at(679, () => { spot("cul", 158, 92); seq("cul", 727); wind([1865, 5342]); sound(222); });
+    at(680, () => {
+      seq("awowogei", 3392);
+      shot([1860, 5353, 350], [1865, 5342, 200]);
+      chat("cul", "MUAHAHAHA!", 605, true);
+    });
+    at(682, () => { seq("amik", 3370); look([1865, 5345, 200], rates(1)); sound(518, 1, 10); });
+    at(683, () => step("cul", [1864, 5342]));
+    at(684, () => { seq("dave", 3367); step("cul", [1863, 5342]); look([1865, 5347, 200], rates(1)); sound(519, 1, 10); });
+    at(685, () => step("cul", [1862, 5342]));
+    at(686, () => { seq("guide", 3361); face("cul", [1862, 5343]); look([1865, 5349, 200], rates(1)); sound(520, 1, 10); });
+    at(688, () => { seq("skrach", 3380); look([1865, 5351, 200], rates(1)); sound(451, 1, 20); });
+    at(691, () => {
+      spot("cul", 158, 92);
+      seq("cul", 727);
+      wind([1862, 5342]);
+      shot([1866, 5350, 275], [1862, 5343, 200]);
+      sound(222);
+    });
+    at(694, () => { seq("dwarf", 3376); look([1862, 5345, 200], rates(2, 3)); sound(419, 1, 10); });
+    at(696, () => { seq("pirate", 3373, 10); look([1862, 5347, 200], rates(2, 3)); sound(521, 1, 10); });
+    at(697, () => step("cul", [1863, 5342]));
+    at(698, () => { seq("bentnoze", 3384); face("cul", [1867, 5347]); look([1862, 5349, 200], rates(2, 3)); sound(472, 1, 10); });
+    at(699, () => { seq("wartface", 3388); look([1862, 5351, 200], rates(3)); sound(472, 1, 20); });
+    at(701, () => { add("aris", NpcIdentifiers.ARIS_3, [1868, 5347], null, Direction.SOUTH); shot([1861, 5355, 375], [1866, 5345, 250]); });
+    at(703, () => { step("aris", [1867, 5347]); say("aris", "Sorry I'm late..."); sound(45); chat("aris", "Sorry I'm late...", 567); });
+    at(704, () => face("aris", [1866, 5347]));
+    at(708, () => {
+      say("cul", "I remember you...");
+      seq("cul", 2891, 10);
+      face("aris", [1863, 5342]);
+      shot([1863, 5347, 375], [1863, 5342, 300]);
+      chat("cul", "I remember you...", 575);
+    });
+    at(713, () => { say("aris", "Aaargh!"); seq("aris", 2105, 10); look([1867, 5347, 300], rates(20)); chat("aris", "Aaargh!", 571); });
+    at(717, () => {
+      say("cul", "Muahahaha!");
+      spot("cul", 158, 92, 30);
+      seq("cul", 727, 30);
+      look([1863, 5342, 300], rates(20));
+      chat("cul", "Muahahaha!", 605);
+    });
+    at(719, () => {
+      say("aris", "TEMPUS CESSIT!");
+      seq("aris", 710, 30);
+      shot([1866, 5344, 275], [1867, 5347, 225]);
+      sound(1036);
+      chat("aris", "TEMPUS CESSIT!", 614);
+    });
+    at(722, () => Feast.fade(player, true, 15, 255, 0xffffff));
+    at(726, () => seq("cul", 3364));
+    at(729, () => { shot([1862, 5355, 375], [1866, 5342, 325]); Feast.fade(player, false, 50, 255, 0xffffff); sound(1039); });
+    at(733, () => {
+      face("aris", [1864, 5354]);
+      move([1858, 5346, 375], rates(2, 1));
+      chat("aris", `${player.getDisplayName()}, you must help me defeat this evil!`, 610, true);
+    });
+    at(741, () => Feast.fade(player, true));
+    at(744, () => finishFeast(scene));
+    return timeline;
   }
 
-  function feastGraphic(npc, name) {
-    if (npc) npc.performGraphic(new api.core.Graphic(api.core.CacheDefinitions.getSpotanimId(name)));
+  /** The feast's own music: silence, then its jingle (100th banquest cutscene). */
+  function feastMusic(player) {
+    const session = player.getSession?.();
+    if (typeof session?.setCurrentMusicTrack === "function") session.setCurrentMusicTrack(FEAST_SILENCE);
+    else player.getPacketSender().sendSong(FEAST_SILENCE);
+    player.getPacketSender().sendJingle(FEAST_JINGLE);
   }
 
-  function feastTeleportOut(scene, name) {
-    const npc = scene.cast.get(name);
-    if (!npc) return;
-    // The named human teleport asset lasts three ticks in this cache. Cats use
-    // the graphic only; a human sequence would deform Evil Bob's model.
-    if (name !== "Evil Bob") feastAnimation(npc, "human_castteleport");
-    feastGraphic(npc, "teleport_casting");
-    scene.cast.delete(name);
-    Feast.later(scene, 3, () => Feast.removeActor(scene, npc));
+  /**
+   * A scripted walk or run for the held player, in the capture's straight line; it goes through the
+   * shut kitchen door, which live opens and closes as the player passes (door sounds 62 and 60).
+   * The hold comes back once they arrive.
+   */
+  function feastWalk(scene, [x, y], run) {
+    const player = scene.owner;
+    const queue = player.getMovementQueue();
+    queue.setBlockMovement(false);
+    queue.setClickRunOverride(run);
+    queue.reset();
+    player.setFlag(IGNORE_CLIPPING_FLAG, true);
+    queue.addSteps(new api.core.Location(x, y, 0));
+    scene.walkingTo = [x, y];
   }
 
-  function openFeastDoor(scene) {
-    const { MapObjects, Location } = api.core;
-    const object = MapObjects.get(FEAST_DOOR_OBJECT, new Location(...FEAST_DOOR), scene.area);
-    if (object) api.emitCustomEvent("door:open", { player: scene.owner, object, handled: false });
+  /** Ends the walk once the player arrives, or at once (`abandon`) when the scene ends. */
+  function settleFeastWalk(scene, abandon = false) {
+    const target = scene.walkingTo;
+    const player = scene.owner;
+    const at = player.getLocation();
+    if (!target || (!abandon && (at.getX() !== target[0] || at.getY() !== target[1]))) return;
+    scene.walkingTo = null;
+    player.removeFlag(IGNORE_CLIPPING_FLAG);
+    const queue = player.getMovementQueue();
+    queue.endClickRunOverride();
+    if (abandon) queue.reset();
+    else queue.reset().setBlockMovement(true);
   }
 
   function canContinueFeast(scene) {
@@ -3184,190 +3578,94 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       && player.getPrivateArea() === scene.area;
   }
 
+  /** Capture tick 402, the tick after the door click: the screen fades out; the room is entered at 405. */
   function startFeast(player) {
-    if (Feast.get(player)) return;
+    if (Feast.get(player) || FEAST_STARTING.has(player)) return;
+    FEAST_STARTING.add(player);
     for (const npc of COUNCIL_BY_PLAYER.get(player) ?? []) api.removeNpc(npc);
     COUNCIL_BY_PLAYER.delete(player);
     hideFrozenRoom(player);
-    const scene = Feast.open(player, "recipe-for-disaster-feast", [[1855, 1870, 5338, 5358, 0]], {
-      process(mobile) {
-        if (mobile === player && (!canContinueFeast(scene)
-          || (scene.started && (scene.finishing || scene.transitioning
-            ? player.getDialogueManager().getCurrent() !== scene.holdDialogue
-            : player.getDialogueManager().getOwner() !== scene.dialogueOwner)))) Feast.end(player, false);
-      },
+    player.getMovementQueue().reset().setBlockMovement(true);
+    Feast.fade(player, true);
+    Feast.later(player, FEAST_FIRST_TICK - 402, () => {
+      if (!FEAST_STARTING.delete(player)) return;
+      if (player.getHitpoints() > 0 && !player.isDying && player.getAttribute(FEAST_PENDING_ATTRIBUTE)
+        && stage(player) === STAGE_OPENING_COMPLETE) return openFeast(player);
+      player.getMovementQueue().setBlockMovement(false);
+      Feast.closeFade(player);
     });
+  }
+
+  function openFeast(player) {
+    const scene = Feast.open(player, "recipe-for-disaster-feast", [[1855, 1870, 5338, 5358, 0]], {
+      musicTrack: FEAST_SILENCE,
+      process(mobile) {
+        // Closing the chat box (or anything else taking it over) stops the scene, as a death or logout does.
+        if (mobile === player && !scene.finished && (!canContinueFeast(scene)
+          || player.getDialogueManager().getCurrent() !== scene.holdDialogue)) Feast.end(player, false);
+      },
+    }, { at: [1869, 5348, 0] });
     scene.cast = new Map();
     scene.finished = false;
-    scene.spy = completedQuest(player, "beneath_cursed_sands") ? "Selim" : "Osman";
-    Feast.controls(player, true, true);
-    Feast.fade(player, true);
+    const selim = completedQuest(player, "beneath_cursed_sands");
+    scene.spy = selim ? "Selim" : "Osman";
+    scene.spyId = selim ? NpcIdentifiers.SELIM_2 : NpcIdentifiers.OSMAN_4;
     Feast.hold(player);
     scene.holdDialogue = player.getDialogueManager().getCurrent();
-    // The ordinary upper room and the guests' seats are the cache-authored
-    // banquet template. Transient entrants are staged beside its real doors/table.
-    moveTo(player, 1869, 5348, 0);
-    for (const spawn of COUNCIL_SPAWNS) {
-      if (spawn.id === NpcIdentifiers.ARIS_3 || spawn.id === NpcIdentifiers.AWOWOGEI) continue;
-      const name = api.core.NpcDefinition.forId(spawn.id).getName();
-      feastActor(scene, name, spawn.id, [spawn.x, spawn.y, 0]);
-    }
-    feastActor(scene, "Duke Horacio", NpcIdentifiers.DUKE_HORACIO, FEAST_HEAD, [1863, 5348]);
-    feastActor(scene, scene.spy, scene.spy === "Selim" ? NpcIdentifiers.SELIM_2 : NpcIdentifiers.OSMAN_4, [1865, 5351, 0]);
-    feastActor(scene, "Awowogei", NpcIdentifiers.AWOWOGEI_2, [1866, 5343, 0]);
-    Feast.later(scene, 2, () => {
-      if (Feast.get(player) !== scene) return;
-      if (!canContinueFeast(scene) || player.getDialogueManager().getCurrent() !== scene.holdDialogue) return Feast.end(player, false);
-      // The camera leaves the hidden player (the room is loaded by now) as the screen fades in.
-      feastShot(player, FEAST_OPENING_SHOT);
-      Feast.fade(player, false);
-      scene.started = true;
-      playFeast(scene);
-    });
-  }
-
-  function playFeast(scene, afterStep) {
-    const player = scene.owner;
-    scene.transitioning = false;
-    scene.playback = { player, npc: scene.cast.get("Duke Horacio"), npcId: NpcIdentifiers.DUKE_HORACIO,
-      variant: { page: PAGE, variant: FEAST_VARIANT }, exact: true,
-      select: afterStep ? steps => steps.slice(steps.findIndex(step => step.id === afterStep) + 1) : undefined };
-    api.emitCustomEvent("npc-dialogue:start", scene.playback);
-    if (!scene.playback.handled) return Feast.end(player, false);
-    scene.dialogueOwner = player.getDialogueManager().getOwner();
-  }
-
-  function waitForFeastActor(scene, afterStep) {
-    const player = scene.owner;
-    scene.playback.cancel();
-    // A close callback may have installed a different dialogue. It owns its UI.
-    if (player.getDialogueManager().isActive()) return Feast.end(player, false);
-    scene.transitioning = true;
-    Feast.hold(player);
-    scene.holdDialogue = player.getDialogueManager().getCurrent();
-    // A newly spawned actor must pass a completed native NPC_INFO update before
-    // the dialogue runner can safely resolve its first overhead line.
-    Feast.later(scene, 2, () => {
-      if (Feast.get(player) !== scene) return;
-      if (!canContinueFeast(scene) || player.getDialogueManager().getCurrent() !== scene.holdDialogue) return Feast.end(player, false);
-      playFeast(scene, afterStep);
-    });
+    const timeline = feastTimeline(scene);
+    let tick = FEAST_FIRST_TICK;
+    const play = () => {
+      if (Feast.get(player) !== scene || scene.finished) return;
+      if (!canContinueFeast(scene)) return Feast.end(player, false);
+      settleFeastWalk(scene);
+      for (const run of timeline.get(tick) ?? []) {
+        run();
+        if (Feast.get(player) !== scene || scene.finished) return;
+      }
+      tick++;
+      Feast.later(scene, 1, play);
+    };
+    play();
   }
 
   function feastEnded(player, scene) {
-    Feast.closeFade(player);
     const manager = player.getDialogueManager();
-    scene.playback?.cancel?.();
     if (manager.getCurrent() === scene.holdDialogue) {
       player.getPacketSender().sendInterfaceRemoval();
       if (manager.getCurrent() === scene.holdDialogue) manager.reset();
     }
-    if (!scene.finished) moveTo(player, DINING_EXIT.x, DINING_EXIT.y, DINING_EXIT.z);
+    if (player.getNpcTransformationId?.() === FEAST_AWOWOGEI_FORM) {
+      player.setNpcTransformationId(-1);
+      player.getUpdateFlag().flag(api.core.Flag.APPEARANCE);
+    }
+    if (player.getForceMovement?.()) player.setForceMovement(null);
+    settleFeastWalk(scene, true);
+    if (scene.finished) return;
+    Feast.closeFade(player);
+    Feast.restoreTabs(player);
+    syncRescueQuestVarbits(player);
+    moveTo(player, DINING_EXIT.x, DINING_EXIT.y, DINING_EXIT.z);
   }
 
+  /**
+   * Capture tick 744: the player lands in the frozen room (live rebuilds to the cache's copy; this room
+   * is that copy 24 tiles north), the screen fades in a tick later and the cutscene lets go at 748.
+   */
   function finishFeast(scene) {
-    if (scene.finishing) return;
-    scene.finishing = true;
     const player = scene.owner;
-    Feast.hold(player);
-    scene.holdDialogue = player.getDialogueManager().getCurrent();
-    Feast.fade(player, true);
-    Feast.later(scene, 2, () => {
-      if (Feast.get(player) !== scene) return;
-      if (!canContinueFeast(scene) || player.getDialogueManager().getCurrent() !== scene.holdDialogue) return Feast.end(player, false);
-      scene.finished = true;
-      player.setAttribute(FEAST_SEEN_ATTRIBUTE, true);
-      player.setAttribute(FEAST_PENDING_ATTRIBUTE, false);
-      Feast.end(player, false);
-      moveTo(player, COUNCIL_ENTRY.x, COUNCIL_ENTRY.y, COUNCIL_ENTRY.z);
-      syncRescueQuestVarbits(player);
-      spawnCouncil(player);
+    scene.finished = true;
+    player.setAttribute(FEAST_SEEN_ATTRIBUTE, true);
+    player.setAttribute(FEAST_PENDING_ATTRIBUTE, false);
+    Feast.end(player, false, { release: false });
+    moveTo(player, FEAST_LANDING.x, FEAST_LANDING.y, FEAST_LANDING.z);
+    player.getPacketSender().sendCameraReset();
+    syncRescueQuestVarbits(player);
+    spawnCouncil(player);
+    Feast.later(player, 1, () => Feast.fade(player, false));
+    Feast.later(player, 4, () => {
+      Feast.controls(player, false);
+      Feast.restoreTabs(player);
     });
-  }
-
-  function handleFeastLine(event) {
-    const scene = Feast.get(event.player);
-    if (!scene || !event.pages?.some(({ page, variants }) => page === PAGE && variants?.includes(FEAST_VARIANT))) return;
-    const name = event.step.speaker === "Osman/Selim" ? scene.spy : event.step.speaker;
-    const npc = scene.cast.get(name);
-    if (!npc) return;
-    event.speakerId = npc.getId();
-    event.speakerName = name;
-    if (event.step.presentation === "overhead") event.actors = [npc];
-  }
-
-  function feastShot(player, { move, look, pan }) {
-    Feast.camera(player, move, look, pan ? FEAST_PAN : Feast.CAMERA_RATES);
-  }
-
-  // Full canonical story, with model-specific game-authored assets. Dialogue
-  // Continue drives reading pace; FEAST_SHOTS frames each stage direction.
-  function handleFeastAction(event) {
-    const scene = Feast.get(event.player);
-    if (!scene || !event.pages?.some(({ page, variants }) => page === PAGE && variants?.includes(FEAST_VARIANT))) return;
-    const actor = name => scene.cast.get(name);
-    const { Location, ForceMovement, ForceMovementTask, TaskManager, CacheDefinitions } = api.core;
-    const { stepId } = event;
-    event.handled = true;
-    const shot = FEAST_SHOTS.get(stepId);
-    if (shot) feastShot(event.player, shot);
-    if (stepId === "51KbmY") {
-      actor("Awowogei").getMovementQueue().reset().addSteps(new Location(1864, 5342, 0));
-    } else if (stepId === "uAnh15") {
-      feastAnimation(actor("Duke Horacio"), "human_unarmedkick");
-      actor("Awowogei").getMovementQueue().reset();
-      actor("Awowogei").exactMove(new Location(1866, 5343, 0));
-    } else if (stepId === "wkskGX") {
-      actor("Awowogei").moveTo(new Location(1865, 5343, 0));
-      actor("Awowogei").setNpcTransformationId(NpcIdentifiers.AWOWOGEI);
-      Feast.face(actor("Awowogei"), [1863, 5343]);
-    } else if (stepId === "lDT9yg") {
-      const oldMan = feastActor(scene, "Mysterious Old Man", NpcIdentifiers.MYSTERIOUS_OLD_MAN, [1862, 5341, 0]);
-      feastGraphic(oldMan, "teleport_casting");
-      feastAnimation(oldMan, "emote_bow");
-      waitForFeastActor(scene, stepId);
-    } else if (stepId === "lFBUM6") feastTeleportOut(scene, "Mysterious Old Man");
-    else if (stepId === "V4KsQO") feastTeleportOut(scene, "Duke Horacio");
-    else if (stepId === "j-YkVf") {
-      const bob = feastActor(scene, "Evil Bob", NpcIdentifiers.EVIL_BOB, [1866, 5351, 0], [1865, 5351]);
-      feastGraphic(bob, "teleport_casting");
-      waitForFeastActor(scene, stepId);
-    } else if (stepId === "jRldYp") {
-      feastTeleportOut(scene, scene.spy);
-      feastTeleportOut(scene, "Evil Bob");
-    } else if (stepId === "smgzvU") {
-      openFeastDoor(scene);
-      const player = event.player;
-      const start = player.getLocation().clone();
-      const walk = new ForceMovementTask(player, 2, new ForceMovement(start,
-        new Location(DINING_ENTRY.x - start.getX(), DINING_ENTRY.y - start.getY(), 0),
-        0, 60, 3, CacheDefinitions.getSeqId("human_walk_f")));
-      walk.key = scene;
-      TaskManager.submit(walk);
-    } else if (stepId === "YKM4VY") {
-      feastGraphic(feastActor(scene, "Culinaromancer", NpcIdentifiers.CULINAROMANCER, FEAST_HEAD, [1863, 5348]), "teleport_casting");
-    } else if (stepId === "8R1_CN") {
-      feastAnimation(actor("Culinaromancer"), "human_casting");
-      for (const [name, npc] of scene.cast) if (FEAST_POSES.has(npc.getId()) && name !== "Culinaromancer") feastGraphic(npc, "100_rings_spot");
-    } else if (stepId === "44MzE_") {
-      openFeastDoor(scene);
-      const aris = feastActor(scene, "Aris", NpcIdentifiers.ARIS_3, [1868, 5348, 0], FEAST_HEAD);
-      aris.getMovementQueue().reset().addSteps(new Location(1866, 5351, 0));
-    } else if (stepId === "j3mNp4") feastAnimation(actor("Aris"), "emote_panic");
-    else if (stepId === "keglCJ") {
-      Feast.face(actor("Culinaromancer"), [1866, 5351]);
-      feastAnimation(actor("Culinaromancer"), "human_casting");
-      feastGraphic(actor("Aris"), "100_rings_spot");
-    } else if (stepId === "U-DQ9S") feastAnimation(actor("Aris"), "100_gypsy_freeze");
-    else if (stepId === "UOCpz9") {
-      for (const npc of scene.cast.values()) {
-        const prefix = FEAST_POSES.get(npc.getId());
-        if (prefix) frozenPose(npc, prefix, true);
-      }
-      event.player.getPacketSender().sendSubInterface((161 << 16) | 1, 174, 1,
-        { postScripts: [{ scriptId: 948, args: [0xffffff, 0, 0xffffff, 255, 50] }] });
-      Feast.later(scene, 2, () => { if (Feast.get(event.player) === scene && !scene.finishing) Feast.closeFade(event.player); });
-    } else if (stepId === "Fx3emi") finishFeast(scene);
   }
 
   // Recover unmarked opening-only saves; recorded rescue progress keeps its access.
@@ -3652,6 +3950,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
 
   function handleLogout({ player }) {
     if (player) {
+      FEAST_STARTING.delete(player);
       Feast.end(player, true);
       Feast.cancel(player);
       hideFrozenRoom(player);
@@ -3823,6 +4122,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.persistAttribute(FLAGS_ATTRIBUTE);
   api.persistAttribute(FEAST_PENDING_ATTRIBUTE, false);
   api.persistAttribute(FEAST_SEEN_ATTRIBUTE, false);
+  api.persistAttribute(TIMEBUBBLE_ATTRIBUTE, false);
   api.persistAttribute(PIRATE_ATTRIBUTE);
   api.persistAttribute(PIRATE_HIDES_ATTRIBUTE);
   api.persistAttribute(PIRATE_STAGE_ATTRIBUTE, 0);
@@ -3869,6 +4169,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleHook);
+  api.onCustomEvent("npc-dialogue:line", handleStartLine);
   api.onCustomEvent("recipe-for-disaster:rescue-status", handleRescueStatusQuery);
   api.onCustomEvent("recipe-for-disaster:breadcrumbs", handleBreadcrumbsQuery);
   api.onCustomEvent("recipe-for-disaster:complete-rescue", handleCompleteRescue);
@@ -3879,9 +4180,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleAmikWiseOldManChoice);
   api.onCustomEvent("interface:closed", handleAmikWiseOldManBriefingClosed);
   api.onCustomEvent("npc-dialogue:condition", handleGuideConditionGrant);
-  api.onCustomEvent("npc-dialogue:action", handleFeastAction);
   api.onCustomEvent("npc-dialogue:action", handleAction);
-  api.onCustomEvent("npc-dialogue:line", handleFeastLine);
   api.onCustomEvent("npc-dialogue:line", handleFlambeLine);
   api.onCustomEvent("npc-dialogue:line", handleDwarfMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleGoblinMilestoneLine);
@@ -3890,6 +4189,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleAmikWiseOldManBriefing);
   api.onCustomEvent("npc-dialogue:line", handleMurphyGearReceipt);
   api.onCustomEvent("npc-dialogue:line", handlePirateMilestoneLine);
+  api.onCustomEvent("npc-dialogue:line", handleTimebubbleLine);
+  api.onCustomEvent("npc-dialogue:line", handleFeastPromptLine);
   api.onCustomEvent("npc-dialogue:line", handlePirateNungMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleSkrachMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleAmikMilestoneLine);
@@ -3931,7 +4232,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onPrayerDisabled(disableFinalRoomPrayers);
   api.onPlayerDeath(handleFinalRoomDeath);
   api.onNpcDeath(coolCakeAfterIcefiend);
-  api.onNpcInteraction(handleArisInteraction);
   api.onNpcInteraction("Murphy", { "Talk-to": handleMurphy });
   api.onNpcInteraction("Goblin Cook", { "Talk-to": handleGoblinCook });
   api.onObjectInteraction("Ladder", { "Climb-down": handleGoblinLadder, "Climb-up": handleGoblinLadder });

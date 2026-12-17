@@ -449,6 +449,16 @@ module.exports = function attachDialogue(api, osf) {
 
   const DECLINES = new Set(["I'm okay, thanks.", "Ok, thanks.", "Hmm, sorry, not interested."]);
 
+  /**
+   * The NPC's own copy of the option picked: in its first menu or one menu down ("Talk about something else." >
+   * "Talk about Romeo & Juliet."), else in a menu under a condition (the Apothecary's follows his Combat path voucher check).
+   */
+  function ownOption(steps, text) {
+    const inMenu = (menu) => findOption(menu?.options, text) ?? (menu?.options ?? []).map((entry) => nestedOption(entry, text)).find(Boolean);
+    const menus = (list) => (list ?? []).flatMap((step) => (step?.type === "choice" ? [step] : step?.type === "condition" ? menus(step.steps) : []));
+    return inMenu(steps.find((step) => step?.type === "choice")) ?? menus(steps).map(inMenu).find(Boolean) ?? null;
+  }
+
   function handOver(event) {
     const { player, npc, option } = event;
     const npcId = event.npcId;
@@ -458,8 +468,7 @@ module.exports = function attachDialogue(api, osf) {
       const request = {
         player, npc, npcId, handled: false,
         select: (steps) => {
-          const menu = steps.find((step) => step?.type === "choice");
-          const own = findOption(menu?.options, option);
+          const own = ownOption(steps, option);
           if (own) return own.steps;
           // A way out of the menu ("I'm okay, thanks.") that the NPC's own page doesn't have just ends the chat.
           return DECLINES.has(option) ? [] : steps;

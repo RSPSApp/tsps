@@ -359,6 +359,30 @@ test("a pick in another page's conversation is not the quest's, though its page 
   }
 });
 
+test("a pick handed back plays the NPC's own option under a condition or one menu down (the Apothecary)", () => {
+  // His menu follows his Combat path voucher check, and Romeo & Juliet's option is under "Talk about something else.":
+  // not found, the hand-over replayed his whole talk and the player had to pick again.
+  const pages = require("../data/definitions/npc-dialogues.json");
+  const own = pages.Apothecary.variants["standard-dialogue"];
+  const romeo = pages["Romeo & Juliet"].variants["making-the-cadava-potion-talking-to-the-apothecary"];
+  const variant = "the-various-favours-are-asked-asking-the-apothecary-for-medicine";
+  const started = [];
+  (handlers["npc-dialogue:start"] ??= []).push((request) => started.push(request));
+  try {
+    const handBack = (option) => {
+      const event = { player: player(osf.STAGE.HORVIK), npcId: osf.NPC.APOTHECARY, option, pages: [{ page: PAGE }], playing: { page: PAGE, variant } };
+      for (const handler of handlers["npc-dialogue:choice"]) handler(event);
+      assert.equal(event.end, true, `"${option}" is handed back`);
+      return started.at(-1).select;
+    };
+    assert.equal(handBack("Can you make potions for me?")(own)[0].player, "Can you make potions for me?");
+    assert.match(handBack("Talk about Romeo & Juliet.")(romeo)[0].player, /^Apothecary, Father Lawrence sent me/);
+    assert.equal(handBack("Talk about Romeo & Juliet.")(own)[0].type, "reference");
+  } finally {
+    handlers["npc-dialogue:start"] = [];
+  }
+});
+
 test("the third vane part fitted sets 185 at once, so an Escape before its box cannot strand the quest at 180", () => {
   const { STAGE, BIT, ITEM, state } = osf;
   const p = player(STAGE.VANE_PARTS, [[ITEM.PILLAR], [ITEM.HAMMER]]);

@@ -607,7 +607,7 @@ export class WeatherGround {
         const cameraPlane = renderer.getPlayerRawPlane?.() ?? 0;
         const visible: GroundRegion[] = [];
         const maps = visibleMaps.filter(map => !worldEntityMapIds.has(map.id) && map.heightMapData?.length);
-        const [playerX, playerZ] = renderer.playerPosUni;
+        const playerX = renderer.playerPosUni[0], playerZ = renderer.playerPosUni[1];
         for (const map of maps) {
             const offsetX = Math.floor(map.getRenderBaseWorldX()) - this.originX;
             const offsetZ = Math.floor(map.getRenderBaseWorldY()) - this.originZ;

@@ -58,6 +58,7 @@ Played start to finish on `d2914912bd` (agent, claude-opus-5-5, slot 1, headless
 | Sober Rohak takes 100 gold (item box) | 40 / 1 / 2 / 3, then one less about every 100 ticks | yes |
 | Ingredients: egg box, 21-tick bake, hot cake on the table, game message and box | 50 | yes |
 | Take the cake in ice gloves: cool cake and message | 50 | yes |
+| Bare hands: the cake is juggled, then burns for 2 and drops at the player's feet; leather gloves take it hot with "Your gloves sizzle..." (review fix, played) | 50 | yes, rsprox 3250 |
 | Cake lost (it despawns after 50 ticks): Rohak bakes again from new ingredients | 50 | Wiki branch, now playable |
 | Hand-in: subquest scroll, QP +1, Cooking and Slayer +1,000; 1858 0 | 60 | yes; tally 1852 and Aris's "[number] left" line wait until the scroll is closed |
 | Relog | 60, dwarf gone | yes |
@@ -66,9 +67,8 @@ Played start to finish on `d2914912bd` (agent, claude-opus-5-5, slot 1, headless
 Found in play and fixed: the barmaids' 3-coin check was never answered, so every ale was refused. Rohak's lost-cake check missed his 4811/4812 ids. The remake ended on an unfollowable "same as above" jump.
 
 Differences left as they are:
-- The coin message keeps the recording's "a coin"; Wiki trivia has "the coin".
+- The coin message follows Wiki trivia's "the coin"; the recordings (RFD-MountainDwarf, 1003231, 1003072, 1003172) send "a coin".
 - Sober Rohak's "Oh my aching head...." has four dots in the recording and three in the generated transcript, which is not edited by hand.
-- Taking the hot cake bare-handed hurts for 2 and leaves it on the table, as the Wiki says. No recording covers it, so it shows no message.
 - Not implemented: Rohak walking to his oven and the beers fade.
 - Journal lines for stages the recording does not show are authored (marked `// ours`).
 

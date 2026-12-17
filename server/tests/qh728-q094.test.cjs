@@ -499,7 +499,7 @@ test('Mountain Dwarf items follow RFD-MountainDwarf: golden ale, the ales, the t
     assert.equal(coinOnAle.handled, true);
     assert.equal(p.items.get(core.ItemIdentifiers.COINS), 9);
     assert.equal(p.items.get(core.ItemIdentifiers.ASGOLDIAN_ALE), 1);
-    assert.ok(p.messages.includes('You drop a coin into the ale and watch it dissolve.'));
+    assert.ok(p.messages.includes('You drop the coin into the ale and watch it dissolve.'));
     assert.ok(p.log.some(([method, id]) => method === 'sendSound' && id === 1015));
     // Tick 632: Drink refuses.
     const drink = h.itemActions.find(([name]) => name === 'Asgoldian ale')?.[1]?.Drink;
@@ -527,18 +527,55 @@ test('Mountain Dwarf items follow RFD-MountainDwarf: golden ale, the ales, the t
     beers.after();
     assertLatestVarbit(p, 1890, 2, 'drunk Rohak at his table (tick 1015)');
 
-    // Tick 1152: ice gloves cool the table cake as it is taken; bare hands leave it there.
+    // rsprox 3250 ticks 7266-7278: bare hands juggle the cake, then burn for 2 above 3 Hitpoints and drop it at the
+    // player's feet.
     const take = h.groundPickup.find(handler => handler.name === 'takeDwarfCake');
-    const floor = h.core.ItemOnGroundManager.registerLocation(p, new core.Item(core.ItemIdentifiers.DWARVEN_ROCK_CAKE, 1),
+    const tableCake = () => h.core.ItemOnGroundManager.registerLocation(p, new core.Item(core.ItemIdentifiers.DWARVEN_ROCK_CAKE, 1),
       new core.Location(2867, 9875, 0), null, { goesGlobal: false, despawnDelay: 50 });
-    const bare = { player: p, groundItem: floor, groundItemId: core.ItemIdentifiers.DWARVEN_ROCK_CAKE,
-      location: { x: 2867, y: 9875, z: 0 }, handled: false };
-    p.getHitpointsAfterPendingDamage = () => 2;
+    const pickup = (groundItem) => ({ player: p, groundItem, groundItemId: core.ItemIdentifiers.DWARVEN_ROCK_CAKE,
+      location: { x: 2867, y: 9875, z: 0 }, handled: false });
+    const hits = [];
+    p.getCombat = () => ({ getHitQueue: () => ({ addPendingDamage: (list) => hits.push(...list) }) });
+    p.getHitpointsAfterPendingDamage = () => 10;
+    p.setLocation(2866, 9875);
+    const juggled = tableCake();
+    const bare = pickup(juggled);
     take(bare);
     assert.equal(bare.handled, true);
-    assert.equal(p.items.get(core.ItemIdentifiers.DWARVEN_ROCK_CAKE_2) ?? 0, 0);
+    assert.equal(juggled.isPendingRemoval(), true, 'off the table while juggled');
+    assert.ok(p.log.some(([method, id]) => method === 'sendSound' && id === 1016));
+    assert.ok(!p.messages.some(text => text.startsWith('Ow! Ow!')));
+    const manager = h.core.ItemOnGroundManager, register = manager.registerLocation;
+    const drops = [];
+    manager.registerLocation = (...args) => { const made = register.apply(manager, args); drops.push([args, made]); return made; };
+    try {
+      for (let tick = 0; tick < 11; tick++) core.TaskManager.process();
+    } finally {
+      manager.registerLocation = register;
+    }
+    assert.equal(drops.length, 1);
+    const [[, dropItem, dropAt, , dropOptions], dropped] = drops[0];
+    assert.deepEqual([dropItem.getId(), dropAt.getX(), dropAt.getY(), dropOptions.despawnDelay],
+      [core.ItemIdentifiers.DWARVEN_ROCK_CAKE, 2866, 9875, 50], 'dropped at the player\'s feet');
+    manager.deregister(dropped);
+    assert.ok(p.messages.includes("Ow! Ow! That's hot!<br>You burn your hands on the hot rock cake then drop it."));
+    assert.equal(hits.length, 1);
+    assert.ok(p.log.some(([method, id, , delay]) => method === 'sendSound' && id === 521 && delay === 20));
+    assert.equal(p.items.get(core.ItemIdentifiers.DWARVEN_ROCK_CAKE) ?? 0, 0);
+
+    // rsprox 3250 ticks 7285-7286: other gloves take the dropped cake from the floor, hot, with a sizzle.
+    p.equipment.set(core.Equipment.HANDS_SLOT, core.ItemIdentifiers.LEATHER_GLOVES);
+    const sizzled = { ...pickup(tableCake()), location: { x: 2866, y: 9875, z: 0 } };
+    take(sizzled);
+    assert.equal(sizzled.handled, true);
+    assert.equal(p.items.get(core.ItemIdentifiers.DWARVEN_ROCK_CAKE), 1);
+    assert.ok(p.messages.includes('Your gloves sizzle with the heat from the hot rock cake.'));
+    p.items.delete(core.ItemIdentifiers.DWARVEN_ROCK_CAKE);
+
+    // Tick 1152: ice gloves cool the table cake as it is taken.
+    const floor = tableCake();
     p.equipment.set(core.Equipment.HANDS_SLOT, core.ItemIdentifiers.ICE_GLOVES);
-    const gloved = { ...bare, handled: false };
+    const gloved = pickup(floor);
     take(gloved);
     assert.equal(gloved.handled, true);
     assert.equal(p.items.get(core.ItemIdentifiers.DWARVEN_ROCK_CAKE_2), 1);

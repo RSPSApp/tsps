@@ -36,6 +36,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const DWARF_BOUGHT_CAKE_DESPAWN = 500;
   /** Rohak bakes for 21 ticks after the hand-over box is continued (ticks 1108-1129, 1555-1576). */
   const DWARF_BAKE_TICKS = 21;
+  const DWARF_JUGGLE_TICKS = 11;
   const DWARF_SOBER_TIMERS = new WeakMap();
   /** A rescue's Aris line, held until its completion scroll closes. */
   const RESCUE_SCROLL_PENDING = new WeakMap();
@@ -2552,32 +2553,48 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   }
 
   /**
-   * Taking Rohak's hot cake from his table. Ice gloves (or Smiths gloves (i)) cool it as it is picked up
-   * (capture ticks 1152-1153; Wiki: Dwarven rock cake); bare hands are burnt for 2 above 3 Hitpoints and the cake
-   * stays where it is (Wiki: Freeing the Mountain Dwarf, no recorded message); other gloves take it hot.
+   * Taking Rohak's hot cake (Wiki: Dwarven rock cake). Ice gloves or Smiths gloves (i) cool it as it is
+   * picked up (RFD-MountainDwarf ticks 1152-1153). Other gloves take it hot with a sizzle, and bare hands juggle it and
+   * drop it at the player's feet, burnt for 2 above 3 Hitpoints (rsprox 3250 ticks 6483-6484 and 7266-7278).
    */
   function takeDwarfCake(event) {
     const { player, groundItem } = event;
-    if (event.groundItemId !== ItemIdentifiers.DWARVEN_ROCK_CAKE
-      || event.location.x !== DWARF_CAKE_TABLE.x || event.location.y !== DWARF_CAKE_TABLE.y) return;
+    // The table or wherever a juggled cake was dropped (rsprox 3250 tick 7285 takes it from the floor).
+    if (event.groundItemId !== ItemIdentifiers.DWARVEN_ROCK_CAKE) return;
     const { Equipment } = api.core;
     const hands = equipmentId(player, Equipment.HANDS_SLOT);
-    if (hands === ItemIdentifiers.ICE_GLOVES || hands === ItemIdentifiers.SMITHS_GLOVES_I_) {
+    const sender = player.getPacketSender();
+    if (hands != null && hands >= 0) {
       if (!hasSpace(player)) return;
       event.handled = true;
+      const cools = hands === ItemIdentifiers.ICE_GLOVES || hands === ItemIdentifiers.SMITHS_GLOVES_I_;
       api.core.ItemOnGroundManager.deregister(groundItem);
-      player.getInventory().adds(ItemIdentifiers.DWARVEN_ROCK_CAKE_2, 1);
-      player.getPacketSender().sendSound(1014, 1, 0);
-      player.sendMessage("Your ice gloves cool the hot rock cake as you pick it up.");
-      player.getPacketSender().sendSound(1019, 1, 0); // 100_sizzle_gloves
+      player.getInventory().adds(cools ? ItemIdentifiers.DWARVEN_ROCK_CAKE_2 : ItemIdentifiers.DWARVEN_ROCK_CAKE, 1);
+      sender.sendSound(1014, 1, 0); // 100_drop_rockcake
+      player.sendMessage(cools ? "Your ice gloves cool the hot rock cake as you pick it up."
+        : "Your gloves sizzle with the heat from the hot rock cake.");
+      sender.sendSound(1019, 1, 0); // 100_sizzle_gloves
       return;
     }
-    if (hands == null || hands < 0) {
-      event.handled = true;
-      if (player.getHitpointsAfterPendingDamage?.() > 3) {
+    event.handled = true;
+    api.core.ItemOnGroundManager.deregister(groundItem);
+    sender.sendSound(1014, 1, 0);
+    const juggle = api.core.CacheDefinitions.getSeqId("hot_cake_juggle");
+    player.performAnimation(new api.core.Animation(juggle != null && juggle >= 0 ? juggle : 3399));
+    sender.sendSound(1016, 1, 0);
+    // 11 ticks of juggling (7267-7278), then the burn and the drop.
+    api.core.TaskManager.submit(new api.core.CountdownTask(player, DWARF_JUGGLE_TICKS, () => {
+      if (player.isRegistered?.() === false) return;
+      if ((player.getHitpointsAfterPendingDamage?.() ?? player.getHitpoints?.() ?? 0) > 3) {
         player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(2, api.core.HitMask.RED)]);
       }
-    }
+      player.sendMessage("Ow! Ow! That's hot!<br>You burn your hands on the hot rock cake then drop it.");
+      player.getPacketSender().sendSound(521, 1, 20); // human_hit
+      const at = player.getLocation();
+      api.core.ItemOnGroundManager.registerLocation(player, new api.core.Item(ItemIdentifiers.DWARVEN_ROCK_CAKE, 1),
+        new api.core.Location(at.getX(), at.getY(), at.getZ()), player.getPrivateArea(),
+        { goesGlobal: false, despawnDelay: DWARF_CAKE_DESPAWN });
+    }));
   }
 
   /**
@@ -2760,7 +2777,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         inventory.adds(ItemIdentifiers.ASGOLDIAN_ALE, 1);
       }
       player.getPacketSender().sendSound(1015, 1, 0); // 100_drop_coin
-      player.sendMessage("You drop a coin into the ale and watch it dissolve.");
+      // Wiki (Asgoldian ale, Trivia): "the coin"; the recordings send "a coin" (RFD-MountainDwarf, rsprox 1003231).
+      player.sendMessage("You drop the coin into the ale and watch it dissolve.");
       return;
     }
   }

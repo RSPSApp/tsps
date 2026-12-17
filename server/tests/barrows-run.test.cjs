@@ -63,6 +63,8 @@ before(async () => {
   diaryApi.onCustomEvent("collection-log:obtain", (event) => event.player.collected?.push([event.itemId, event.amount]));
   diaryApi.onCustomEvent("loot-tracker:add", (event) => event.player.trackedLoot?.push(event));
   diaryApi.onCustomEvent("barrows:chest-looted", (event) => { event.player.chestEvents = (event.player.chestEvents ?? 0) + 1; });
+  // A stand-in for Combat Achievements' tiers: what a test sets on its player (`caTiers.Medium = { claimed, ... }`).
+  diaryApi.onCustomEvent("combat-achievements:tier", (event) => Object.assign(event, event.player?.caTiers?.[event.tier] ?? {}));
   // Hook order as on the server: the Death's Office's first-grave arrival (deathsoffice loads before minigames).
   diaryApi.onPlayerDeath((event) => {
     if (!event.player.firstGrave || event.handled) return;
@@ -305,7 +307,7 @@ test("Barrows: defeated brothers appear on the drain tick, on the atmosphere ove
   assert.equal(faceScripts().length, 1);
 });
 
-test("Barrows: tunnel entry starts a fresh countdown and protected hilts suppress drain and faces", () => {
+test("Barrows: tunnel entry starts a fresh countdown and protected hilts suppress drain and faces while the Medium tier is held", () => {
   const subject = player();
   const skills = subject.getSkillManager();
   skills.setMaxLevel(core.Skill.PRAYER, 99).setCurrentLevel(core.Skill.PRAYER, 99);
@@ -316,19 +318,27 @@ test("Barrows: tunnel entry starts a fresh countdown and protected hilts suppres
   assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 99);
   Barrows._test.processPlayer({ player: subject });
   assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 88);
+  // The Medium tier's reward: a worn hilt protects nobody without it, nor once its points fall short.
+  subject.getEquipment().setItem(core.Equipment.SHIELD_SLOT, new core.Item(core.ItemIdentifiers.GHOMMALS_HILT_2));
+  for (let i = 0; i < 30; i++) Barrows._test.processPlayer({ player: subject });
+  assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 77, "hilt 2 without the Medium tier");
+  subject.caTiers = { Medium: { unlocked: true, claimed: true, currentThresholdMet: false } };
+  for (let i = 0; i < 30; i++) Barrows._test.processPlayer({ player: subject });
+  assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 66, "hilt 2 with the Medium tier's points no longer met");
+  subject.caTiers = { Medium: { unlocked: true, claimed: true, currentThresholdMet: true } };
   for (const id of [core.ItemIdentifiers.GHOMMALS_HILT_2, core.ItemIdentifiers.GHOMMALS_HILT_6,
     core.ItemIdentifiers.GHOMMALS_AVERNIC_DEFENDER_5, core.ItemIdentifiers.GHOMMALS_AVERNIC_DEFENDER_6_L_]) {
     subject.getEquipment().setItem(core.Equipment.SHIELD_SLOT, new core.Item(id));
     const scripts = subject.sent.scripts.length;
     const messages = subject.sent.messages.length;
     for (let i = 0; i < 30; i++) Barrows._test.processPlayer({ player: subject });
-    assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 88, `protected by ${id}`);
+    assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 66, `protected by ${id}`);
     assert.equal(subject.sent.scripts.length, scripts);
     assert.equal(subject.sent.messages.length, messages);
   }
   subject.getEquipment().setItem(core.Equipment.SHIELD_SLOT, new core.Item(core.ItemIdentifiers.GHOMMALS_HILT_1));
   for (let i = 0; i < 30; i++) Barrows._test.processPlayer({ player: subject });
-  assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 77, "hilt 1 does not protect");
+  assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 55, "hilt 1 does not protect");
 });
 
 test("Barrows: each slain brother selects his own captured face models", () => {

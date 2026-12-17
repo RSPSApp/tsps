@@ -42,7 +42,8 @@ function actor(t, level = 1) {
 function lay(p, kind, x) {
   p.setLocation(new core.Location(x, 3200, 0));
   Traps.lay(p, kind, p.getLocation());
-  for (let i = 0; i < 3; i++) { H.tick++; SkillingTimer.step('hunter'); C.processActions(); }
+  // Snares laid in a row stand 4 ticks apart (tests/hunter-bird-snare-timing.test.cjs).
+  for (let i = 0; i < 4; i++) { H.tick++; SkillingTimer.step('hunter'); C.processActions(); }
 }
 
 test('current Hunter table applies to every shared multi-trap kind at each boundary', t => {

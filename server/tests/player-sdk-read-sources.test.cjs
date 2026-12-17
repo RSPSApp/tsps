@@ -11,11 +11,11 @@ test("every client read declares where it comes from, exactly once", () => {
       seen.set(name, source);
     }
   }
-  assert.deepEqual(CLIENT_READS.filter((name) => !seen.has(name)), [], "a client read needs a source in READ_SOURCES: packets, static, rule or own (server only for the existing debt)");
+  assert.deepEqual(CLIENT_READS.filter((name) => !seen.has(name)), [], "a client read needs a source in READ_SOURCES: packets, static, rule or own (never server: a read comes from the packets, the cache or the map)");
   assert.deepEqual([...seen.keys()].filter((name) => !CLIENT_READS.includes(name)), [], "READ_SOURCES names a read that is not a client read");
 });
 
 test("the reads still built on the server's own objects only shrink: new reads come from packets, the cache and the map", () => {
   // Move a read to `packets` (built on ClientView) and lower this number; never raise it.
-  assert.ok(READ_SOURCES.server.length <= 53, `${READ_SOURCES.server.length} reads still read the server's objects directly`);
+  assert.ok(READ_SOURCES.server.length <= 0, `${READ_SOURCES.server.length} reads still read the server's objects directly`);
 });

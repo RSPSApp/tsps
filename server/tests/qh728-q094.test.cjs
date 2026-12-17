@@ -594,8 +594,23 @@ test('Mountain Dwarf items follow RFD-MountainDwarf: golden ale, the ales, the t
     assert.deepEqual(stalls, []);
     p.items.delete(core.ItemIdentifiers.DWARVEN_ROCK_CAKE);
 
-    // Ticks 1152-1153: ice gloves cool the table cake as it is taken.
+    // Gloves and space are asked again when the cake is taken: a pack filled or gloves taken off in the pickup tick
+    // leave it on the table, to be taken again.
     const floor = tableCake();
+    p.equipment.set(core.Equipment.HANDS_SLOT, core.ItemIdentifiers.ICE_GLOVES);
+    const messagesBefore = p.messages.length;
+    take(pickup(floor));
+    p.setFull(true);
+    core.TaskManager.process();
+    p.setFull(false);
+    take(pickup(floor));
+    p.equipment.delete(core.Equipment.HANDS_SLOT);
+    core.TaskManager.process();
+    assert.equal(floor.isPendingRemoval(), false, 'still on the table');
+    assert.equal(p.items.get(core.ItemIdentifiers.DWARVEN_ROCK_CAKE_2) ?? 0, 0);
+    assert.equal(p.messages.length, messagesBefore);
+
+    // Ticks 1152-1153: ice gloves cool the table cake as it is taken.
     p.equipment.set(core.Equipment.HANDS_SLOT, core.ItemIdentifiers.ICE_GLOVES);
     const gloved = pickup(floor);
     take(gloved);

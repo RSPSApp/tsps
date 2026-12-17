@@ -2587,9 +2587,16 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         if (!gloved) player.getCombat().releaseFullStall();
         return;
       }
+      // Gloves and space are asked again: the rest of the pickup tick may have filled the pack or taken the gloves off.
+      // Then the cake stays where it is and can be taken again.
+      const handsNow = equipmentId(player, api.core.Equipment.HANDS_SLOT);
+      if (gloved && (handsNow == null || handsNow < 0 || !hasSpace(player))) {
+        DWARF_CAKES_TAKEN.delete(groundItem);
+        return;
+      }
       api.core.ItemOnGroundManager.deregister(groundItem);
       if (gloved) {
-        const cools = hands === ItemIdentifiers.ICE_GLOVES || hands === ItemIdentifiers.SMITHS_GLOVES_I_;
+        const cools = handsNow === ItemIdentifiers.ICE_GLOVES || handsNow === ItemIdentifiers.SMITHS_GLOVES_I_;
         player.getInventory().adds(cools ? ItemIdentifiers.DWARVEN_ROCK_CAKE_2 : ItemIdentifiers.DWARVEN_ROCK_CAKE, 1);
         player.sendMessage(cools ? "Your ice gloves cool the hot rock cake as you pick it up."
           : "Your gloves sizzle with the heat from the hot rock cake.");

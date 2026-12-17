@@ -1999,7 +1999,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     // Keyed on the record, not the player, so nothing that cancels the player's own tasks drops it.
     api.core.TaskManager.submit(new api.core.CountdownTask(mid, 1, () => {
       if (RESCUE_SCROLL_MID.get(player) !== mid || player.isRegistered?.() === false) return;
-      if (player.getDialogueManager().isActive()) {
+      // A chain or a chatbox menu (a transcript's or an item's options) is still up: wait for it.
+      if (player.getDialogueManager().isActive() || api.core.MultiChatboxPrompt?.getPending?.(player)) {
         watchScrollMid(player, mid);
         return;
       }

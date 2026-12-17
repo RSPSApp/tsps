@@ -96,11 +96,23 @@ function tick() {
 }
 
 /** A stand-in for the NPC an item is used on: every method answers and does nothing. */
-const npcStub = (id) => new Proxy({}, { get: (_, key) => key === "getId" ? () => id : () => undefined });
+// It stands beside the player, as the real NPC would for a click to reach it, and carries its definition.
+function npcStub(id, p) {
+  const at = p.getLocation();
+  const location = new core.Location(at.getX() + 1, at.getY(), at.getZ());
+  const definition = core.NpcDefinition.forId(id);
+  const known = {
+    getId: () => id, getDefinition: () => definition, getCurrentDefinition: () => definition,
+    getLocation: () => location, getPosition: () => location,
+    getX: () => location.getX(), getY: () => location.getY(), getZ: () => location.getZ(),
+  };
+  return new Proxy(known, { get: (target, key) => target[key] ?? (() => undefined) });
+}
 
 function useOnNpc(p, npcId, slot = 0) {
   const item = p.getInventory().get(slot);
-  const event = { player: p, npcId, item, itemId: item.getId(), slot, target: npcStub(npcId), handled: false };
+  const target = npcStub(npcId, p);
+  const event = { player: p, npcId, item, itemId: item.getId(), slot, target, definition: target.getDefinition(), handled: false };
   PM.emitItemOnNpc(event);
   return event;
 }
@@ -109,7 +121,7 @@ function handIn(p) {
 }
 function talkTo(p, npcId) {
   const definition = core.NpcDefinition.forId(npcId);
-  const event = { player: p, npcId, npc: npcStub(npcId), definition, clickType: definition.getActions().indexOf("Talk-to") + 1, handled: false };
+  const event = { player: p, npcId, npc: npcStub(npcId, p), definition, clickType: definition.getActions().indexOf("Talk-to") + 1, handled: false };
   PM.emitNpcInteraction(event);
   return event;
 }
@@ -160,8 +172,14 @@ test("another chat started over Dave's lines delays the scroll until it ends", (
   handIn(p);
   assert.equal(talkTo(p, N.DORIS).handled, true);
   tick();
-  assert.equal(interfaces.includes(SCROLL), false, "not over another chat");
-  p.getDialogueManager().reset();
+  assert.equal(interfaces.includes(SCROLL), false, "not over another chat's lines");
+  while (p.getDialogueManager().isActive()) p.getDialogueManager().advance();
+  const menu = MultiChatboxPrompt.getPending(p);
+  assert.ok(menu, "Doris's menu is up");
+  tick();
+  assert.equal(interfaces.includes(SCROLL), false, "not over another chat's menu");
+  assert.deepEqual(MultiChatboxPrompt.getPending(p)?.options, menu.options, "the menu is left open");
+  p.getPacketSender().sendInterfaceRemoval(); // the player walks off from it
   tick();
   assert.ok(interfaces.includes(SCROLL));
 });

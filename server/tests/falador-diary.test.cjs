@@ -29,6 +29,7 @@ const IMPLEMENTED = new Set([
 
 function player({ x = 2965, y = 3378, z = 0, items = ~0, equipment = {}, attributes = {}, bank = [] } = {}) {
   const attrs = new Map(Object.entries(attributes));
+  const messages = [];
   const sender = new Proxy({}, { get: () => () => sender });
   const inventoryItems = new Map();
   const inventory = {
@@ -43,9 +44,10 @@ function player({ x = 2965, y = 3378, z = 0, items = ~0, equipment = {}, attribu
     isRegistered: () => true,
     getHitpoints: () => 10,
     getLocation: () => new core.Location(x, y, z),
+    messages,
     getAttribute: (key) => attrs.get(key),
     setAttribute: (key, value) => attrs.set(key, value),
-    sendMessage() {},
+    sendMessage(message) { messages.push(String(message)); },
     getPacketSender: () => sender,
     getSkillManager: () => ({ getCurrentLevel: () => 99, getMaxLevel: () => 99 }),
     getInventory: () => inventory,
@@ -197,7 +199,9 @@ test("willow needs both a chop and a burn in Taverley", () => {
   const p = player({ x: 2930, y: 3430 });
   assert.deepEqual(run("custom:firemaking:success", { player: p, itemId: 1519 }), []);
   assert.deepEqual(run("custom:woodcutting:success", { player: p, logId: 1519 }), []);
+  assert.deepEqual(p.messages, ["<col=0040ff>Achievement Diary Stage Task - Current stage: 1.</col>"]);
   assert.deepEqual(run("custom:firemaking:success", { player: p, itemId: 1519 }), ["chop-and-burn-some-willow-logs-in-taverley"]);
+  assert.equal(p.messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 1);
   const elsewhere = player({ x: 2965, y: 3378 });
   assert.deepEqual(run("custom:woodcutting:success", { player: elsewhere, logId: 1519 }), []);
   assert.deepEqual(run("custom:firemaking:success", { player: elsewhere, itemId: 1519 }), []);

@@ -59,7 +59,7 @@ function memoirs({ player, city }) {
   seen.add(city);
   player.setAttribute(CITIES_ATTRIBUTE, [...seen]);
   if (MEMOIRS_CITIES.every((name) => seen.has(name))) credit(player, MEMOIRS_TASK);
-  else DiaryProgress.notifyTaskProgress(player, DIARY_DATA, MEMOIRS_TASK);
+  else DiaryProgress.notifyTaskProgress(player, DIARY_DATA, MEMOIRS_TASK, seen.size);
 }
 
 function xericsTalisman({ player, destination }) {

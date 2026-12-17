@@ -57,9 +57,13 @@ function fixture(t, { at = [3220, 3220, 0], privateArea = null } = {}) {
   player.setAttribute(Progress.TASKS_ATTRIBUTE, {});
   player.setAttribute(ATTRIBUTES.oakChopped, false);
   player.setAttribute(ATTRIBUTES.amuletStage, 0);
+  player.messages = [];
+  t.mock.method(player, "sendMessage", (message) => player.messages.push(String(message)));
   t.after(() => player.setRegistered(false));
   return player;
 }
+
+const stageMessage = (stage) => `<col=0040ff>Achievement Diary Stage Task - Current stage: ${stage}.</col>`;
 
 function done(player, task) {
   return Progress.doneTasks(player, diary).has(task);
@@ -116,8 +120,10 @@ test("Lumbridge oak credit requires both a successful local chop and burn", (t) 
   emit("firemaking:success", { player, itemId: items.OAK_LOGS });
   assert.equal(done(player, TASKS.oakLogs), false);
   emit("woodcutting:success", { player, logId: items.OAK_LOGS, location: new core.Location(3221, 3220, 0) });
+  assert.deepEqual(player.messages, [stageMessage(1)]);
   emit("firemaking:success", { player, itemId: items.OAK_LOGS });
   assert.equal(done(player, TASKS.oakLogs), true);
+  assert.equal(player.messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 1);
   const countBefore = count(player, "easy");
   emit("firemaking:success", { player, itemId: items.OAK_LOGS });
   assert.equal(count(player, "easy"), countBefore, "repeated burns remain idempotent");
@@ -182,10 +188,12 @@ test("the amulet task requires crafting, stringing and enchanting in Lumbridge",
 
   emit("skills:produced", { player, skill: core.Skill.CRAFTING, itemId: items.DIAMOND_AMULET_U_, kind: "furnace" });
   emit("skills:produced", { player, skill: core.Skill.CRAFTING, itemId: items.DIAMOND_AMULET, kind: "string" });
+  assert.deepEqual(player.messages, [stageMessage(1), stageMessage(2)]);
   emit("magic:enchanted", {
     player, spellName: "Lvl-4 Enchant", itemId: items.DIAMOND_AMULET, productId: items.AMULET_OF_POWER,
   });
   assert.equal(done(player, TASKS.amulet), true);
+  assert.equal(player.messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 2);
 
   const upstairs = fixture(t, { at: [3220, 3220, 1] });
   emit("skills:produced", { player: upstairs, skill: core.Skill.CRAFTING, itemId: items.DIAMOND_AMULET_U_, kind: "furnace" });

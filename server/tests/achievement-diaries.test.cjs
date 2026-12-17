@@ -215,6 +215,23 @@ test("tier notices keep their delay and varbit without replacing dialogue or sur
   activeDialogue = false;
 });
 
+test("accepted stage progress prints the OSRS stage line only when a stage is given", () => {
+  const player = createPlayer();
+  const task = ARDOUGNE.tiers.easy.tasks[0].key;
+  assert.equal(Progress.notifyTaskProgress(player, ARDOUGNE, task, 2), true);
+  assert.deepEqual(player.log, ["<col=0040ff>Achievement Diary Stage Task - Current stage: 2.</col>"]);
+  player.log.length = 0;
+  assert.equal(Progress.notifyTaskProgress(player, ARDOUGNE, task), true, "a stage-less progress update stays chat-silent");
+  assert.deepEqual(player.log, []);
+  assert.equal(Progress.notifyTaskProgress(player, ARDOUGNE, "not-a-diary-task", 1), false);
+  assert.equal(Progress.notifyTaskProgress(player, ARDOUGNE, task, 0), true, "a non-positive stage is not printed");
+  assert.deepEqual(player.log, []);
+  assert.equal(Progress.completeTask(player, ARDOUGNE, task), true);
+  player.log.length = 0;
+  assert.equal(Progress.notifyTaskProgress(player, ARDOUGNE, task, 3), false, "completed tasks print nothing");
+  assert.deepEqual(player.log, []);
+});
+
 test("accepted task events report new progress once and preserve player and diary identity", async () => {
   const ardougne = createPlayer();
   const start = acceptedTasks.length;

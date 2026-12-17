@@ -203,7 +203,7 @@ function fished({ player, itemId }) {
   if (itemId === I.RAW_BASS && inBox(at, APE_ATOLL)) done(player, TASK.bassApeAtoll);
   else if (itemId === I.RAW_MONKFISH && inBox(at, PISCATORIS_COLONY) && !monkfishCaught.has(player)) {
     monkfishCaught.add(player);
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.monkfishPiscatoris);
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.monkfishPiscatoris, 1);
   }
 }
 
@@ -225,10 +225,10 @@ function chopped({ player, logId }) {
   const I = api.core.ItemIdentifiers;
   if (logId === I.TEAK_LOGS && !teakChopped.has(player)) {
     teakChopped.add(player);
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.teakApeAtoll);
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.teakApeAtoll, 1);
   } else if (logId === I.MAHOGANY_LOGS && !mahoganyChopped.has(player)) {
     mahoganyChopped.add(player);
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.mahoganyApeAtoll);
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.mahoganyApeAtoll, 1);
   }
 }
 

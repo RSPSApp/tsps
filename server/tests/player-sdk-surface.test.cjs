@@ -13,7 +13,7 @@ require("../dist/Server").Server.installProductionPathResolver();
 const SERVER = path.join(__dirname, "..");
 const SCRIPTS = path.join(SERVER, "plugins", "bots", "bot-scripts");
 const { CLIENT_READS, PLAN_READS } = require("../plugins/player-sdk/Reads.PlayerSdk");
-const { BotServer, PLAYER_ACTIONS } = require("../plugins/player-sdk/Server.PlayerSdk");
+const { ClientQueries, PLAYER_ACTIONS } = require("../plugins/player-sdk/Queries.PlayerSdk");
 const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -22,18 +22,18 @@ const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =
 });
 const code = (file) => fs.readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
 
-test("every BotServer method is classified: client read, plan read (the briefing's) or admin", () => {
-  const methods = Object.getOwnPropertyNames(BotServer.prototype).filter((n) => n !== "constructor");
+test("every ClientQueries method is classified: client read, plan read (the briefing's) or admin", () => {
+  const methods = Object.getOwnPropertyNames(ClientQueries.prototype).filter((n) => n !== "constructor");
   const known = new Set([...CLIENT_READS, ...PLAN_READS]);
   // The admin surface (the agent MCP's): everything else. A name in both lists is a mistake.
   assert.deepEqual(CLIENT_READS.filter((n) => PLAN_READS.includes(n)), []);
-  for (const name of known) assert.ok(methods.includes(name), `${name} is listed as a read but BotServer has no such method`);
+  for (const name of known) assert.ok(methods.includes(name), `${name} is listed as a read but ClientQueries has no such method`);
   const ADMIN = methods.filter((n) => !known.has(n));
   // A hack must never be a read: every own-player hack is admin.
   for (const hack of ["resetCombat", "setFollowing", "queueRoute", "holdMovement", "setup"]) assert.ok(ADMIN.includes(hack), `${hack} must stay admin`);
   const fixture = path.join(__dirname, "fixtures", "player-sdk-admin.json");
   if (process.env.SURFACE_RECORD) fs.writeFileSync(fixture, JSON.stringify(ADMIN.sort(), null, 2) + "\n");
-  assert.deepEqual(ADMIN.sort(), JSON.parse(fs.readFileSync(fixture, "utf8")), "a new BotServer method must be listed as a client read in Reads.PlayerSdk, or it is admin (then record with SURFACE_RECORD=1 and justify it)");
+  assert.deepEqual(ADMIN.sort(), JSON.parse(fs.readFileSync(fixture, "utf8")), "a new ClientQueries method must be listed as a client read in Reads.PlayerSdk, or it is admin (then record with SURFACE_RECORD=1 and justify it)");
 });
 
 test("sdk itself carries each client read and no hidden read, no admin, no server", () => {
@@ -42,7 +42,7 @@ test("sdk itself carries each client read and no hidden read, no admin, no serve
   for (const name of PLAN_READS) assert.ok(!(name in sdk) || !["isBot", "instance"].includes(name), `sdk.${name} would be a hidden fact`);
   assert.equal(sdk.server, undefined);
   assert.throws(() => sdk.admin, /sdk\.admin is for the agent MCP/);
-  assert.throws(() => sdk.plan, /not for scripts/);
+  assert.throws(() => sdk.plan, /sdk\.plan is for the agent MCP/);
 });
 
 test("no script names sdk.plan, sdk.admin or sdk.server, or an own-player hack", () => {

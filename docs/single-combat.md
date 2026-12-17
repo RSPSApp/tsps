@@ -21,6 +21,34 @@ An aggressive NPC that has taken a player but not hit them yet holds them in sin
 recording shows the walk-in window (the druids' Bind lands on its cast tick); this reads the Wiki's single-way
 rule, one monster at a time, as holding from when the monster takes the player.
 
+## Singles-plus combat
+
+Single-way combat in which a player attacking another goes before a monster that player is fighting. It applies in
+the Wilderness Agility Course and the dungeon under it (world.json zones tagged `singles-plus`), the Revenant
+Caves, and Artio's, Calvar'ion's and Spindel's lairs (`Area.isSinglesPlus`). `AreaManager.inSinglesPlus` answers it
+and `AreaManager` sends the icon (varbit 5961, `singleway_plus_indicator`). Multi-combat wins where both apply.
+
+From the Wiki ([Singles-plus combat](https://oldschool.runescape.wiki/w/Singles-plus_combat),
+[PJ timer](https://oldschool.runescape.wiki/w/PJ_timer)); no recording shows a player interrupting a monster fight:
+
+- A player may attack one a monster is fighting. On the first swing the monster stops, and no player may attack it
+  for 12 seconds (20 ticks) (`CombatFactory.interruptMonsterFight`).
+- A player a monster is fighting may attack another player at once.
+- Artio, Calvar'ion and Spindel (`CombatFactory.UNINTERRUPTED_FLAG`) and the Revenant maledictus (always multi) keep
+  attacking. Their hits don't free the player for a third one to attack.
+- Two players fighting each other can't be joined by a third, as in single-way combat.
+
+Ours, where the Wiki says nothing:
+
+- The monster on a player who starts the fight keeps attacking them until the other player hits back, which interrupts
+  it like any other.
+- The interrupted monster attacks nobody during its 12 seconds.
+- The tile of the player being attacked decides whether the rule applies.
+- Another player's thrall counts as that player's attack, not as a monster.
+
+The places and the course's edges are captured (the icon is on over the whole course in rsprox 449-461 and in the
+dungeon in 458 and 459). The dungeon isn't a `pvp` zone here, so only the icon shows there.
+
 ## An NPC set on one player, hit by another
 
 A second player may attack an NPC once 8 ticks have passed since the first player's last hit on it, whether

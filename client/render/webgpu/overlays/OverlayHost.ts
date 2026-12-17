@@ -825,6 +825,7 @@ export class OverlayHost {
         } catch (error) {
             console.warn("[webgpu] checkInteractions failed", error);
         }
+        this.osrsClient.refreshMouseoverAfterPick();
     }
 
     computeTileAt(mouseX: number, mouseY: number) {

@@ -82,13 +82,13 @@ class Execution {
 /** Compile an async function body; trusted code runs in a fresh vm context (no require). */
 function compile(code) {
   const context = vm.createContext({ console: undefined });
-  const source = `(async function run(sdk, actions, log, params, state) {\n${code}\n})`;
+  const source = `(async function run(sdk, log, params, state) {\n${code}\n})`;
   return new vm.Script(source, { filename: "execute_code.js" }).runInContext(context, { timeout: COMPILE_TIMEOUT_MS });
 }
 
 /**
  * Start a run for `username`. `run` is either code (a string) or a function
- * `(sdk, actions, log, params, state) => Promise`. `createSdk({ username, execution })` makes the pair.
+ * `(sdk, log, params, state) => Promise`. `createSdk({ username, execution })` makes the sdk.
  * Returns the Execution; await `execution.done` for its end.
  */
 function start({ username, createSdk, code, run, params = {}, name, kind = "code", interject = false, pause = false, timeoutMs = DEFAULT_TIMEOUT_MS, sandbox = false, sandboxBlocked = [], origin = null }) {
@@ -108,10 +108,10 @@ function start({ username, createSdk, code, run, params = {}, name, kind = "code
     mains.set(key, execution);
   }
   if (!playerState.has(key)) playerState.set(key, {});
-  const { sdk, actions } = createSdk({ username, execution });
+  const { sdk } = createSdk({ username, execution });
   execution.done = (async () => {
     try {
-      execution.result = await fn(sdk, actions, (...values) => execution.log(...values), params, playerState.get(key), execution);
+      execution.result = await fn(sdk, (...values) => execution.log(...values), params, playerState.get(key), execution);
       execution.status = execution.signal.aborted ? execution.signal.reason?.kind ?? "cancelled" : "finished";
     } catch (error) {
       if (error instanceof ExecutionStopped || execution.signal.aborted) {

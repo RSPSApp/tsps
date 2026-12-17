@@ -18,21 +18,21 @@ function note(victim, attacker, nowMs = Date.now(), handle = null) {
 
 /** Looks at the players around (and this one) and remembers who is hitting whom. Call once a turn. */
 function observe(S, nowMs = Date.now()) {
-  const self = S.self();
-  for (const player of [self, ...(S.nearbyPlayers(self) ?? [])]) {
+  const self = S.read.self();
+  for (const player of [self, ...(S.read.nearbyPlayers(self) ?? [])]) {
     if (!player) continue;
-    for (const foe of [S.target(player), S.attacker(player)]) {
-      if (!foe || foe === player || !S.isPlayer(foe)) continue;
-      const hunter = S.target(player) === foe ? player : foe;
+    for (const foe of [S.read.target(player), S.read.attacker(player)]) {
+      if (!foe || foe === player || !S.read.isPlayer(foe)) continue;
+      const hunter = S.read.target(player) === foe ? player : foe;
       const victim = hunter === player ? foe : player;
-      note(S.name(victim), S.name(hunter), nowMs, hunter);
+      note(S.read.name(victim), S.read.name(hunter), nowMs, hunter);
     }
   }
 }
 
 /** The players seen hitting `victim` lately: `[{ name, handle }]`. */
 function damagersOf(S, victim, nowMs = Date.now()) {
-  const map = seen.get(lower(S.name(victim)));
+  const map = seen.get(lower(S.read.name(victim)));
   if (!map) return [];
   return [...map].filter(([, seenAt]) => nowMs - seenAt.at <= KEEP_MS).map(([name, seenAt]) => ({ name, handle: seenAt.handle }));
 }

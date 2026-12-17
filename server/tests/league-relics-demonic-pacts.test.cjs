@@ -593,37 +593,71 @@ test("Woodsman: Fletching at once (ammunition 10), logs burnt while toggled, Hun
   }
 });
 
-test("Woodsman: every harvested trap also gives one herb or tree seed from the Wiki's lists, banked; nobody else gets one", () => {
+test("Woodsman: every harvest and moth catch finds one seed, by the counted weights, with live's lines; a catch counts twice", () => {
   const who = cases(WOODSMAN);
-  const names = Common.data.effects.woodsman.trapSeeds;
-  assert.equal(names.length, 20, "the Wiki's 15 herb seeds and 5 tree seeds");
-  const ids = names.map((key) => core.ItemIdentifiers[key]);
-  assert.ok(ids.every(Number.isInteger) && new Set(ids).size === 20, "every key is an ItemIdentifiers item");
-  assert.ok(!names.includes("GOUT_TUBER"), "the Gout tuber is left out on purpose");
+  const table = Common.data.effects.woodsman.trapSeeds;
+  assert.ok(table.every(([key, weight]) => Number.isInteger(core.ItemIdentifiers[key]) && weight > 0), "[ItemIdentifiers key, weight] pairs");
+  const keys = table.map(([key]) => key);
+  assert.equal(new Set(keys).size, keys.length, "each seed once");
+  for (const key of ["GUAM_SEED", "TORSTOL_SEED", "HUASCA_SEED", "ACORN", "MAHOGANY_SEED", "APPLE_TREE_SEED", "CALQUAT_TREE_SEED", "DRAGONFRUIT_TREE_SEED"]) {
+    assert.ok(keys.includes(key), `${key}: seen in the counted streams`);
+  }
+  for (const key of ["GOUT_TUBER", "REDWOOD_TREE_SEED", "CELASTRUS_SEED", "SPIRIT_SEED", "HESPORI_SEED"]) assert.ok(!keys.includes(key), `${key}: left out`);
+  const ours = ["MAGIC_SEED", "TEAK_SEED", "PINEAPPLE_SEED", "PALM_TREE_SEED"];
+  for (const key of ours) assert.deepEqual(table.find(([seed]) => seed === key), [key, 1], `${key}: never seen, weight 1 (ours)`);
+  assert.equal(table.filter(([key]) => !ours.includes(key)).reduce((sum, [, weight]) => sum + weight, 0), 911, "the counted seeds' weights are the 911 counted");
+  const ids = keys.map((key) => core.ItemIdentifiers[key]);
   const seeds = (player) => ids.reduce((sum, id) => sum + banked(player, id), 0);
-  for (let harvest = 1; harvest <= 3; harvest++) {
-    emit("hunter:rewards", { player: who.relic, kind: "bird", rewards: [[I.RAW_BIRD_MEAT, 1]], xp: 34 });
-    assert.equal(seeds(who.relic), harvest, `${harvest} seeds after ${harvest} harvests`);
-  }
-  for (const player of others(who)) {
-    emit("hunter:rewards", { player, kind: "bird", rewards: [[I.RAW_BIRD_MEAT, 1]], xp: 34 });
-    assert.equal(seeds(player), 0, `${player.getUsername()} gets no seed`);
-  }
-  const seen = new Set();
+  const name = (key) => core.ItemDefinition.forId(core.ItemIdentifiers[key]).getName();
   const real = Math.random;
   try {
-    for (let pick = 0; pick < 20; pick++) {
-      Math.random = () => (pick + 0.5) / 20;
+    Math.random = () => 0;
+    const first = emit("hunter:rewards", { player: who.relic, kind: "box", rewards: [[I.RED_CHINCHOMPA_2, 1]], xp: 265, catches: 1 });
+    assert.deepEqual([first.rewards, first.xp, first.catches], [[], 530, 2], "the loot banked, double XP, two catches for the tasks");
+    assert.equal(banked(who.relic, core.ItemIdentifiers[keys[0]]), 1, "the table's first seed for the lowest roll");
+    assert.deepEqual(first.lines, [
+      `You find an extra ${name(keys[0])} while hunting!`,
+      `You bank the ${core.ItemDefinition.forId(I.RED_CHINCHOMPA_2).getName()} you would have gained, giving you a total of 2.`,
+    ], "the seed's line, then the banked catch's (Faux's chat), and no banked line for the seed");
+    assert.equal(who.relic.sent.typed.length, 0, "the trap sends them when the catch is collected, not at the roll");
+    Math.random = () => 0.999999;
+    const second = emit("hunter:rewards", { player: who.relic, kind: "box", rewards: [[I.RED_CHINCHOMPA_2, 1]], xp: 265 });
+    assert.equal(banked(who.relic, core.ItemIdentifiers[keys.at(-1)]), 1, "the last seed for the highest roll");
+    assert.equal(second.lines.at(-1).endsWith("total of 4."), true, "the bank's running total");
+    // A weight is its share: a key with twice the weight comes for twice the rolls.
+    const total = table.reduce((sum, [, weight]) => sum + weight, 0);
+    const counts = new Map();
+    const steps = 2000;
+    for (let i = 0; i < steps; i++) {
+      Math.random = () => (i + 0.5) / steps;
       const before = ids.map((id) => banked(who.relic, id));
       emit("hunter:rewards", { player: who.relic, kind: "bird", rewards: [[I.RAW_BIRD_MEAT, 1]], xp: 34 });
-      const gained = ids.filter((id, index) => banked(who.relic, id) > before[index]);
-      assert.equal(gained.length, 1);
-      seen.add(gained[0]);
+      const gained = ids.findIndex((id, index) => banked(who.relic, id) > before[index]);
+      counts.set(keys[gained], (counts.get(keys[gained]) ?? 0) + 1);
+    }
+    for (const [key, weight] of table) {
+      assert.ok(Math.abs((counts.get(key) ?? 0) - steps * weight / total) <= 1, `${key}: its weight's share of the rolls`);
     }
   } finally {
     Math.random = real;
   }
-  assert.equal(seen.size, 20, "each of the twenty seeds can come");
+  const harvested = seeds(who.relic);
+  emit("hunter:success", { player: who.relic, method: "butterfly", npcId: 0, xp: 34 });
+  assert.equal(seeds(who.relic), harvested + 1, "a moth caught finds a seed, banked");
+  emit("hunter:success", { player: who.relic, method: "box", npcId: 0, xp: 34 });
+  assert.equal(seeds(who.relic), harvested + 1, "a trap's catch finds its seed at the harvest, not twice");
+  toggle(who.relic, "league_relic_woodsman_toggle_bank");
+  const kept = emit("hunter:rewards", { player: who.relic, kind: "bird", rewards: [[I.RAW_BIRD_MEAT, 1]], xp: 34 });
+  assert.equal(kept.rewards.length, 2, "banking off: the doubled meat and the seed go with the trap's own delivery");
+  const carried = ids.reduce((sum, id) => sum + who.relic.getInventory().getAmount(id), 0);
+  emit("hunter:success", { player: who.relic, method: "butterfly", npcId: 0, xp: 34 });
+  assert.equal(ids.reduce((sum, id) => sum + who.relic.getInventory().getAmount(id), 0), carried + 1, "banking off: a moth's seed to the inventory");
+  for (const player of others(who)) {
+    const request = emit("hunter:rewards", { player, kind: "bird", rewards: [[I.RAW_BIRD_MEAT, 1]], xp: 34, catches: 1 });
+    emit("hunter:success", { player, method: "butterfly", npcId: 0, xp: 34 });
+    assert.equal(seeds(player), 0, `${player.getUsername()} gets no seed`);
+    assert.equal(request.catches, 1, "and a catch counts once");
+  }
 });
 
 test("Bank Heist, Grimoire, Reloaded and Nature's Fairy mushroom answer for Demonic Pacts' holders", () => {

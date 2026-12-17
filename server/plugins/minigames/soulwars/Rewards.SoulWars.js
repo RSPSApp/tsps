@@ -141,7 +141,7 @@ function buyXp({ player, slot }) {
   const claim = { player, minigame: "soul-wars", allow: true };
   Common.api.emitCustomEvent("minigame:xp-reward", claim);
   if (!claim.allow) {
-    player.sendMessage("You can't claim experience rewards on this character.");
+    player.sendMessage(claim.message ?? "You can't claim experience rewards on this character.");
     return true;
   }
   const [skill] = rewards().xpRows[row];

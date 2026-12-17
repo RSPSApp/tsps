@@ -107,6 +107,37 @@ function joinWaitingRoom(player, requestedTeam, portalGod = requestedTeam ?? "gu
   moveToWaitingRoom(player, teamId);
 }
 
+/**
+ * The Grand Exchange's recruiters (Wiki, Saradominist/Zamorakian recruiter): "Join Castle Wars", or Talk-to's "Yes.",
+ * queues the player for the recruiter's team as its lobby portal does, or says "There isn't enough space on this team!".
+ * The transcript narrates the move after the recruiter's last line and repeats the portals' refusals as conditions;
+ * the join runs once the player continues past that line and gives the refusals itself, so the conditions stay false.
+ */
+const RECRUITERS = { "Saradominist recruiter": "saradomin", "Zamorakian recruiter": "zamorak" };
+const RECRUITER_SEND_LINES = new Set(["Praise Saradomin, I'll send you there right away!", "Bring death to Saradomin in his great name."]);
+
+function recruit(player, team) {
+  if (chooseTeam(queueCountsWithJoining(), team) == null) {
+    player.sendMessage("There isn't enough space on this team!");
+    return;
+  }
+  joinWaitingRoom(player, team);
+}
+
+function recruiterTeam(npcId) {
+  const { SARADOMINIST_RECRUITER, ZAMORAKIAN_RECRUITER } = core.NpcIdentifiers;
+  return npcId === SARADOMINIST_RECRUITER ? data.TEAM.SARADOMIN : npcId === ZAMORAKIAN_RECRUITER ? data.TEAM.ZAMORAK : null;
+}
+
+function recruiterLine(request) {
+  const team = recruiterTeam(request.npcId);
+  if (team && RECRUITER_SEND_LINES.has(request.text)) request.after = () => recruit(request.player, team);
+}
+
+function answerRecruiterCondition({ npcId }) {
+  return recruiterTeam(npcId) ? false : null;
+}
+
 function handleLobbyObject(player, object, clickType) {
   const id = object.getId();
   if (id === core.ObjectIdentifiers.BANK_CHEST_2) {
@@ -165,6 +196,11 @@ module.exports = function attachCastleWarsLobby(registry, castleWars) {
   registry.onObjectInteraction(useCastleWarsPortal);
   registry.persistAttribute?.(data.COMBAT_XP_DISABLED_ATTRIBUTE, false);
   registry.onNpcInteraction("Lanthus", { Trade: RewardShop.open, "Disable-XP": toggleCombatExperience });
+  for (const [name, team] of Object.entries(RECRUITERS)) {
+    registry.onNpcInteraction(name, { "Join Castle Wars": ({ player }) => recruit(player, team) });
+  }
+  registry.onCustomEvent("npc-dialogue:line", recruiterLine);
+  registry.onNpcDialogueCondition?.(answerRecruiterCondition);
 };
 
-module.exports._test = { chooseTeam };
+module.exports._test = { chooseTeam, recruit, recruiterLine, answerRecruiterCondition };

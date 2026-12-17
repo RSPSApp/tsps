@@ -87,6 +87,7 @@ function recordingPlayer() {
     sendContentData: () => sender,
     sendInterfaceFlagsRange: () => sender,
     sendEnterAmountPrompt: (title) => { sent.push(`amount prompt ${title}`); return sender; },
+    setBusyModal: (open) => { sent.push(`busy ${open ? 1 : 0}`); return sender; },
   };
   const player = {
     sent,
@@ -100,67 +101,26 @@ function recordingPlayer() {
   return player;
 }
 
-test('XP Drops Tracker and Goal start/end options prompt, store, and restore their skill XP varps', () => {
-  const { interfaceClicks, events, logins } = registered();
+test('XP drops setup: saved tracker and goal points come back at login, the open row and type (638) do not', () => {
+  // The screen always opens on the skill list (user rsprox 243 xp3 t7412); its working state lives in
+  // 261/262/4703/4704 and is set by the server (tests/xpdrops-setup.test.cjs covers the screen itself).
+  const { events, logins } = registered();
   const player = recordingPlayer();
-  const select = (slot) => interfaceClicks[0]({
-    player, buttonId: (137 << 16) | 18, groupId: 137, childId: 18, action: 1, slot,
-  });
-  assert.equal(select(0), true, 'native Configure op on the first picker row selects Attack');
-  assert.equal(player.getPacketSender().getVarbit(4703), 1);
-  assert.equal(player.getAttribute('settings:xpdrops-setup')['638'], 8388608);
-  const click = (childId, action) => interfaceClicks[1]({
-    player, buttonId: (137 << 16) | childId, groupId: 137, childId, action,
-  });
-
-  player.sent.length = 0;
-  assert.equal(click(38, 7), true, 'Goal start: Set to XP value');
-  assert.deepEqual(player.sent, ['amount prompt Enter the XP value:']);
-  player.enteredAmountAction.execute(12345);
-  assert.deepEqual(player.sent, ['amount prompt Enter the XP value:', 'varp 1229=12345']);
-
-  player.sent.length = 0;
-  assert.equal(click(42, 7), true, 'Goal end: Set to XP value');
-  player.enteredAmountAction.execute(54321);
-  assert.deepEqual(player.sent, ['amount prompt Enter the XP value:', 'varp 1253=54321']);
-
-  player.sent.length = 0;
-  assert.equal(click(38, 10), true, 'Goal start: Set to current XP');
-  assert.deepEqual(player.sent, ['varp 1229=1000']);
-  assert.equal(click(42, 10), false, 'Goal end has no Set to current XP action in the cache');
-  assert.equal(click(38, 6), false, 'the default menu action is not treated as an XP value');
-  assert.equal(click(38, 7), true);
-  player.enteredAmountAction.execute(0);
-  assert.equal(player.getPacketSender().getVarp(1229), 0, 'zero clears the selected start point');
-  assert.equal(player.getAttribute('settings:xpdrops-setup')['1229'], 0);
-
-  assert.equal(select(1), true, 'the second picker row selects Strength by cache enum 681');
-  assert.equal(player.getPacketSender().getVarbit(4703), 2);
-  assert.equal(click(38, 7), true, 'Goal start now targets Strength');
-  player.enteredAmountAction.execute(33333);
-  assert.equal(player.getPacketSender().getVarp(1230), 33333);
-  assert.equal(click(42, 7), true, 'Goal end now targets Strength');
-  player.enteredAmountAction.execute(44444);
-  assert.equal(player.getPacketSender().getVarp(1254), 44444);
-  assert.equal(click(38, 10), true, 'Set to current XP uses the selected Strength skill');
-  assert.equal(player.getPacketSender().getVarp(1230), 1002);
-
-  assert.equal(select(24), true, 'the final picker row selects Total XP');
-  assert.equal(player.getPacketSender().getVarbit(4703), 25);
-  assert.equal(select(0), true, 'select Attack again for the persisted setup');
-
   const transmit = events.get('player:varp-transmit');
   const tracker = { player, varpId: 1253, value: 23456, handled: false };
   transmit(tracker);
   assert.equal(tracker.handled, true);
   assert.equal(player.getAttribute('settings:xpdrops-setup')['1253'], 23456);
+  const state = { player, varpId: 638, value: 8388608, handled: false };
+  transmit(state);
+  assert.equal(state.handled, false, 'the setup state varp is not kept');
+  // An older save still holding 638 (it reopened on a subscreen).
+  player.setAttribute('settings:xpdrops-setup', { ...player.getAttribute('settings:xpdrops-setup'), 638: 8388608, 1229: -1 });
   player.sent.length = 0;
-  player.getPacketSender().sendConfig(638, 32); // unrelated bits in this shared cache varp.
-  player.sent.length = 0;
-  logins[1]({ player });
-  assert.ok(player.sent.includes('varp 1229=0'));
+  logins.forEach((login) => login({ player }));
   assert.ok(player.sent.includes('varp 1253=23456'));
-  assert.ok(player.sent.includes('varp 638=8388640'), 'login restores XP setup bits without replacing unrelated varp bits');
+  assert.ok(player.sent.includes('varp 1229=-1'), 'a saved tracker end of -1 survives');
+  assert.ok(!player.sent.some((line) => line.startsWith('varp 638=')), 'login leaves the setup on the skill list');
 });
 
 test('responsive gameframes validate messages, ignore duplicates and restore the saved desktop layout', () => {
@@ -245,7 +205,7 @@ test('XP orb mounts the counter only while enabled, and Setup opens the cached s
   assert.deepEqual(player.sent, ['varbit 4702=0', `close ${(161 << 16) | 9}`]);
   player.sent.length = 0;
   click({ player, opId: 2 });
-  assert.deepEqual(player.sent, [`open ${(161 << 16) | 16}:137:0`]);
+  assert.deepEqual(player.sent, ['busy 1', `open ${(161 << 16) | 16}:137:0`], 'busy as live (rsprox 243 xp2a t4803), on the skill list already');
   assert.equal(player.getAttribute('xp-drops:enabled'), false);
   player.sent.length = 0;
   assert.equal(click({ player, opId: 3 }), false);
@@ -634,9 +594,14 @@ function varpPlayer({ native = false } = {}) {
       varps.set(baseVar, (sender.getVarp(baseVar) & ~mask) | ((value << startBit) & mask));
       return sender;
     },
+    getVarbit: (id) => {
+      const { baseVar, startBit, endBit } = CacheDefinitions.getVarbit(id);
+      return (sender.getVarp(baseVar) >>> startBit) & ((1 << (endBit - startBit + 1)) - 1);
+    },
     sendInterfaceFlagsRange: (uid, from, to, value) => { flags.push([uid, from, to, value]); return sender; },
     sendContentData: () => sender,
     sendSubInterface: () => sender,
+    setBusyModal: () => sender,
   };
   return { varps, flags, getPacketSender: () => sender, setAttribute: (k, v) => attributes.set(k, v), getAttribute: (k) => attributes.get(k) };
 }

@@ -1091,6 +1091,23 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 69,
     }),
+    // Lumbridge Swamp shed door (zanarisdoor 2406 at 3202,3169, face 0), rsprox 3174 (rev 232) ticks
+    // 55, 65-67 (in) and 460-463 (out): Open puts inviswall 38848 on the doorway and zanarisdoor_open
+    // (10363) on the outside tile west with door_open (62), the player steps onto the doorway tile
+    // inside, and the closed door is back two ticks later. LostCity.Quest claims this door first on
+    // door:toggle when the staff, diary or clue scroll changes what Open does.
+    Object.freeze({
+      closed: [[O.DOOR_72, 3202, 3169, 0, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3202, 3169, 0, 0],
+        [core.CacheDefinitions.getLocId("zanarisdoor_open"), 3201, 3169, 0, 1],
+      ],
+      crossX: 3202,
+      walkOver: true,
+      operateBeforeMovement: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    }),
     // Sophanem's north gate (sophanem_gate_left/right 44036/44038), crossed inward in the user's rsprox capture
     // (local 1002026 ticks 2150-2154; rev 242) and rsprox.net 331 (rev 230, ticks 1367-1372, 1680, 1744): Open puts
     // inviswall 38848 on both gate tiles and the nameless sophanem_gate_left/right_inactive leaves on the tiles

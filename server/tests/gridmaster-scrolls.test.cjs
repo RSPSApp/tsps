@@ -16,17 +16,17 @@ const Scrolls = require("../plugins/modes/gridmaster/Scrolls.GridMaster");
 const sounds = [];
 const tasks = [];
 class Dialogue {
-  constructor(index, ...args) { this.args = args; }
+  constructor(index, ...args) { this.index = index; this.args = args; }
 }
 class ItemStatementDialogue extends Dialogue {}
 class StatementDialogue extends Dialogue {}
 class ActionDialogue extends Dialogue {}
 class DialogueChainBuilder {
-  constructor() { this.chain = []; }
-  add(...dialogues) { this.chain.push(...dialogues); return this; }
+  constructor() { this.chain = new Map(); }
+  add(...dialogues) { for (const dialogue of dialogues) this.chain.set(dialogue.index, dialogue); return this; }
 }
 class OptionDialogue {
-  constructor(index, action, ...options) { this.action = action; this.options = options; }
+  constructor(index, action, ...options) { this.index = index; this.action = action; this.options = options; }
   setTitle(title) { this.title = title; return this; }
   getTitle() { return this.title; }
   execute(option) { this.action.executeOption(option); }
@@ -63,7 +63,8 @@ function character() {
     setAttribute: (key, value) => attributes.set(key, value),
     sendMessage: () => {},
     getPacketSender: () => sender,
-    getDialogueManager: () => ({ startDialogues: (builder) => shown.push(builder.chain) }),
+    // As DialogueManager.startDialogues: it starts at index 0, so a chain with no entry there shows nothing.
+    getDialogueManager: () => ({ startDialogues: (builder) => { if (builder.chain.has(0)) shown.push([...builder.chain.values()]); } }),
     getInventory: () => ({ contains: (id) => held.has(id), deleteNumber: (id) => held.delete(id), refreshItems: () => {} }),
     getSkillManager: () => ({
       addExperience: (skill, experience, multipliers) => {

@@ -152,7 +152,8 @@ Locs live OSRS turned some players away from need their requirement before they 
 - a total level;
 - worn items (any one set);
 - an item used on the loc once before, which stays (a rope tied to a crevice);
-- a skill level (`skill`, `atLeast`) or a Slayer task (`slayerTask`, any of the names; the Slayer plugin's `slayer:current-task` answers it).
+- a skill level (`skill`, `atLeast`) or a Slayer task (`slayerTask`, any of the names; the Slayer plugin's `slayer:current-task` answers it);
+- a completed quest (`quest`) or a started quest (`questStarted`).
 
 **Refusal kinds:**
 - a game message;
@@ -167,6 +168,7 @@ Locs live OSRS turned some players away from need their requirement before they 
 | The Elid crevice (all three tiles) | A rope used on it once | A message box: "That looks too steep to safely climb down with just your bare hands." |
 | Araxxor's lair web tunnel (3655, 9814) | 92 Slayer, Priest in Peril, an araxyte or spider task | Not captured: the lair's own lines ("You need a Slayer level of at least 92 to enter Araxxor's lair.") |
 | Kalphite Lair tunnel (3515, 9520, 2) | Death to the Dorgeshuun ([Wiki](https://oldschool.runescape.wiki/w/Tunnel_(Kalphite_Lair))) | "It looks like the tunnel is blocked at the other end." (rsprox local 1001685, tick 8528) |
+| Ancient Pyramid south tunnel (3233, 2888) | Desert Treasure I ([Wiki](https://oldschool.runescape.wiki/w/Ancient_Pyramid): the outside entrance to Level 4 can only be used after the quest) | "This passage doesn't seem to lead anywhere..." (Transcript:Desert_Treasure_I, "Trying to use the passage") |
 
 **Kalphite Lair and the Dorgesh-Kaan South Dungeon:** the Lair's Tunnel (23596) and the dungeon's two Blocked tunnel tiles (22656, 22657 at 2710, 5206-5207) lead to each other ([Wiki](https://oldschool.runescape.wiki/w/Blocked_tunnel)). Only the refusal is captured: live sent the message two ticks after the player arrived (local 1001685, ticks 8526 and 8528); the plugin refuses on the handler's tick, one after arriving. The crossing itself isn't captured, so the landings are the walkable tiles in front of the other end (west of the Lair tunnel, where the recording's player stood to use it; east of the blocked tunnel, each Lair tile to the tile opposite; the agent's Shortest Path transports land both Lair tiles at 2711, 5206, equally uncaptured) and the move comes two ticks after arriving, with no animation or sound (ours). The dungeon's darkness is not part of these entries.
 
@@ -561,3 +563,18 @@ animation, sound or fade.
 The way out isn't captured: none of the recordings in the dungeon leaves through the Tunnel. The Tunnel lands on
 2796,3615, the tile the agent `transports.json` gives and the one captured players stood on to enter,
 and it takes the entrance's one-tick move with nothing played (ours).
+
+## Jatizso's wall towers
+
+Jatizso's five wall towers each have a ladder (`frisd_izso_ladder_bottom`, 21395, Climb-up) on
+planes 0 and 1 and its top (`frisd_izso_ladder_top`, 21396, Climb-down) on plane 2. Only the tower at
+2373,3800 is captured: its ladder goes from plane 0 to plane 2 and back, past the middle floor, with
+`human_reachforladder` (828) both ways. The other four (2388,3793; 2388,3804; 2410,3823; 2421,3823)
+were left to Ladders. Going up, it found no top on plane 1 and its fallback took the player to plane 1;
+going down, it landed them on plane 1 beside a ladder that only climbs up, so they had to teleport out.
+
+They now have entries of their own, added by hand with a `source` on each. Each copies the captured
+tower's animation and ticks, and lands on the tile in front of the ladder (west of the first two,
+north of the other two), as the captured tower does and as the agent `transports.json` gives both
+ways. rsprox's LOC search finds 21395 and 21396 only in recordings 3027 and 1858, and the sync took
+no entry for these four from either, so none of them is captured.

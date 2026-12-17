@@ -914,9 +914,9 @@ test("registered tutor training gates all Gianne order entry paths", async (t) =
   }
   async function cut(p, fruit, choice, output) {
     use(p, "knife", fruit);
-    if (fruit === "pineapple") {
-      // RSProx 227/01858: pineapple uses skillmulti; the other fruit still
-      // use the two-option prompt. Select one fruit through the real packet.
+    if (fruit === "pineapple" || fruit === "orange") {
+      // RSProx 227/01858: pineapple uses skillmulti, and so does the orange (RFD-GoblinGenerals tick 1129);
+      // the other fruit still use the two-option prompt. Select one fruit through the real packet.
       const { CREATION_MENU_GROUP_ID, CREATION_MENU_FIRST_ITEM_COMPONENT } = require("../dist/net/packet/PacketSender");
       const menu = p.getCreationMenu();
       assert.ok(menu, "pineapple opens its native creation menu");

@@ -5,7 +5,7 @@ status: in-progress
 tested: 2026-12-16
 tester: agent
 model: claude-opus-5-5
-commit: b1c922e0bc
+commit: a1a4bb1ea0
 cache: osrs-241_2026-10-20
 start: fresh
 travel: travel_to
@@ -34,7 +34,7 @@ The opening (Another Cook's Quest, the feast and the frozen room) was played on 
 
 - **Start:** fresh account with Cook's Assistant complete and Cooking 10, placed at the Lumbridge Cook with `::tele`. The four ingredients were supplied as setup, and Fishing Contest was completed as setup for the dwarf inspect.
 - **Route:** Cook start conversation (live's choices), hand-in, kitchen door into the feast, frozen room (Aris Talk-to, Inspect the dwarf), out through the barrier, the Cook's time-bubble talk, relog.
-- **Result:** 1850 1 → 2 → 3; quest-start message on the 100-coins line; opening point awarded once. The feast ran 340 ticks with Continue ignored, Osman as spymaster, the kick slide on the captured ticks, and the landing on 1866,5348. 1892 = 10 after the dwarf inspect, 1854 = 1 after the Cook's talk. All of it held after the relog.
+- **Result:** 1850 1 → 2 → 3; quest-start message on the 100-coins line; opening point awarded once. The feast ran 340 ticks with Continue ignored, Osman as spymaster, the kick slide on the captured ticks, and the landing on 1866,5348. 1892 = 10 after the dwarf inspect, 1854 = 1 after the Cook's talk. All of it held after the relog. Rechecked after switching the frozen Aris to multinpc 4847: she spawns as 4847, resolves to Aris 11890 for the player, and Talk-to and the dwarf inspect both play.
 - **Not checked:** rescues and finale; the Selim spymaster in game (covered by tests); a real client's view of the cutscene camera.
 
 ### date not recorded · agent · model not recorded

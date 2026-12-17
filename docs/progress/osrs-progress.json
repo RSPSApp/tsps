@@ -24503,7 +24503,7 @@
           "tasks": [
             "done",
             "done",
-            "in-progress",
+            "done",
             "done"
           ],
           "plugin": {
@@ -24529,7 +24529,8 @@
             "docs/giants-foundry.md",
             "server/tests/giants-foundry.test.cjs",
             "server/tests/smithing.test.cjs",
-            "server/tests/colossal-blade.test.cjs"
+            "server/tests/colossal-blade.test.cjs",
+            "server/tests/giants-foundry-rewards.test.cjs"
           ],
           "devNotes": [
             "Main 62d662706: #1488 preform feedback from captures.",
@@ -24538,7 +24539,8 @@
             "Main 3b61a15a8 (6 November 2026): #2534 Implement Ardougne Hard and Elite diary gameplay tasks. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4284 Giants' Foundry: hammer progress rides the room's hammer; Kovac leaves with the quest. #4281 Giants' Foundry: cool the poured mould with a bucket of water. #3768 Sleeping Giants: walk the cutscene, hover the mould jig, two-handed preform. 6 merged PRs changed recorded implementation files for this entry.",
             "2026-11-24, main 74609edfe: Smiths gloves (i) Dismantle gives the separated message and a worn pair gets no prompt (https://github.com/RSPSApp/tsps/pull/5130). Objectives and rewards remains in-progress: the catalyst's Blast Furnace behaviour is still a documented follow-up. Existing task statuses are unchanged.",
-            "2026-11-26, the Giants' Foundry lava pool and waterfall follow the recorded steps. Heat-preform and Cool-preform open with a zero-change dip. Dunk-preform and Quench-preform reach a sixteenth step of 95, and clicking the same option restarts the ramp (Heat/Cool at 7 after the first dip; Dunk/Quench at 27). RSProx 227/96, 227/101 and 227/565 supply the game evidence. Main-game captures 1001431 and 1001434 establish the slow ramp through 89 and Heat/Cool re-click resets. The slow continuation to 95, fast re-click behavior and stopping at 1000 remain inferred; see docs/giants-foundry.md for limits. Historical verification: server/tests/giants-foundry.test.cjs (14 passed and 8 intended failures before, 22 passed after), preset-metal (4 passed), and an in-game check. The 2026-12-07 ramp/re-click correction passes 31 focused tests (27 foundry and 4 preset-metal); its new tests fail six cases against the prior temperature module. No new in-game check is claimed for this correction. Objectives and rewards remains in-progress."
+            "2026-11-26, the Giants' Foundry lava pool and waterfall follow the recorded steps. Heat-preform and Cool-preform open with a zero-change dip. Dunk-preform and Quench-preform reach a sixteenth step of 95, and clicking the same option restarts the ramp (Heat/Cool at 7 after the first dip; Dunk/Quench at 27). RSProx 227/96, 227/101 and 227/565 supply the game evidence. Main-game captures 1001431 and 1001434 establish the slow ramp through 89 and Heat/Cool re-click resets. The slow continuation to 95, fast re-click behavior and stopping at 1000 remain inferred; see docs/giants-foundry.md for limits. Historical verification: server/tests/giants-foundry.test.cjs (14 passed and 8 intended failures before, 22 passed after), preset-metal (4 passed), and an in-game check. The 2026-12-07 ramp/re-click correction passes 31 focused tests (27 foundry and 4 preset-metal); its new tests fail six cases against the prior temperature module. No new in-game check is claimed for this correction. Objectives and rewards remains in-progress.",
+            "2026-12-16, main 6cebc4bb8f: Objectives and rewards is now done. The gap the 2026-11-24 note named, the Smithing catalyst at the Blast Furnace, shipped on 2026-11-06 (https://github.com/RSPSApp/tsps/pull/2881): there it doubles the XP without further coal savings (docs/giants-foundry.md, docs/blast-furnace.md). A sword of quality q pays the Wiki's (floor(q^2/73) + floor(1.5q) + 1) x 30 Smithing XP, twice that in coins and q Foundry Reputation; the reputation and the foundry state are saved with the player (State.GiantsFoundry.js), and the reward shop's stock is the cache's (enum 4379). The new server/tests/giants-foundry-rewards.test.cjs checks the acceptance directly, except the XP's size, which the formula test below covers. A finished sword is paid for once, however often Hand-in is clicked or the chat continued, and a second Hand-in pays nothing; an unfinished sword is refused and pays nothing. A shop purchase debits cost x quantity once; a refused one (too little reputation or room) debits nothing, and a mould already owned is not charged again. The test fails if Kovac pays twice, keeps the sword after paying or skips the completion check, or if the shop debits twice, debits before checking for room or charges for an owned mould. The notes' other open point, achievement, diary and league hooks, is outside this task's acceptance: league tasks count hand-ins since https://github.com/RSPSApp/tsps/pull/1898, and the Wiki's page names no achievement diary or combat achievement task for the Foundry (https://oldschool.runescape.wiki/w/Giants%27_Foundry?oldid=15421997). Verified by that file (3/3) and giants-foundry.test.cjs (28/28), which includes \"hand-in XP follows the Wiki formula\". Other task statuses are unchanged."
           ],
           "taskDetails": [
             {

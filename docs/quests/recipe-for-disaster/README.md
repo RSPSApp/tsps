@@ -2,20 +2,24 @@
 quest: Recipe for Disaster
 key: recipe_for_disaster
 status: in-progress
-tested:
+tested: 2026-12-16
 tester: agent
-model:
-commit:
+model: claude-opus-5-5
+commit: b1c922e0bc
 cache: osrs-241_2026-10-20
-start: checkpoint
-travel:
+start: fresh
+travel: travel_to
 ---
 
 # Recipe for Disaster
 
-Only the Mountain Dwarf rescue was played naturally with its reward; the goblin generals route was started but not reached.
+The opening (Another Cook's Quest, the feast and the frozen room) was played on a fresh account and matched to the RFD-Start capture. The rescues and the finale were not replayed in this run; the Mountain Dwarf rescue was played earlier.
 
 ## Findings
+
+- **fixed** The opening against the RFD-Start capture (a full live run): the feast is now live's timed cutscene, tick for tick (camera, chat boxes, history, overheads, walks, the kick), and Continue no longer skips it. The player lands on live's tile. Aris's Talk-to is her own conversation, with no invented rescue menu. Inspect milestones are set on live's lines (Pirate Pete 1895=10 added). The Cook's time-bubble talk sets 1854 once. The quest-start message and the "Honestly, you must go…" message come where live sends them.
+- **open** Transcript (osrsreboxed-db) differences from the capture: the Cook's "Angry! It makes me angry!" answer ends the chat (its `continue` jump has no body); the ingredient line loses its line breaks; the Cook's greeting and the end of his first-time time-bubble talk differ; Aris's "Who are you?" is missing live's extra lines.
+- **open** The frozen Aris stays NPC 11891 (live: 4847), and the room keeps its 24-tile offset from live's.
 
 - **fixed** Sir Amik Varze's Wise Old Man briefing is accepted only after the canonical Strange beasts → The Evil Chicken lair warning. The unrelated generic-jobs option does not grant this quest milestone; cancellation leaves it available. Verified through imported transcript tests; no new whole-quest completion claim. [Wiki transcript](https://oldschool.runescape.wiki/w/Transcript:Recipe_for_Disaster/Freeing_Sir_Amik_Varze?oldid=15320992).
 
@@ -24,6 +28,13 @@ Only the Mountain Dwarf rescue was played naturally with its reward; the goblin 
 - **open** Parked for a rescue-wire source correction; later loaded hash differs from the reviewed one.
 
 ## Runs
+
+### 2026-12-16 · agent · claude-opus-5-5
+
+- **Start:** fresh account with Cook's Assistant complete and Cooking 10, placed at the Lumbridge Cook with `::tele`. The four ingredients were supplied as setup, and Fishing Contest was completed as setup for the dwarf inspect.
+- **Route:** Cook start conversation (live's choices), hand-in, kitchen door into the feast, frozen room (Aris Talk-to, Inspect the dwarf), out through the barrier, the Cook's time-bubble talk, relog.
+- **Result:** 1850 1 → 2 → 3; quest-start message on the 100-coins line; opening point awarded once. The feast ran 340 ticks with Continue ignored, Osman as spymaster, the kick slide on the captured ticks, and the landing on 1866,5348. 1892 = 10 after the dwarf inspect, 1854 = 1 after the Cook's talk. All of it held after the relog.
+- **Not checked:** rescues and finale; the Selim spymaster in game (covered by tests); a real client's view of the cutscene camera.
 
 ### date not recorded · agent · model not recorded
 

@@ -690,11 +690,51 @@ test('Mountain Dwarf items follow RFD-MountainDwarf: golden ale, the ales, the t
   }
 });
 
-test('Goblin rescue QH milestones follow canonical dialogue and action boundaries', () => {
+test("the generals' asking-around menus follow the RFD-GoblinGenerals capture", () => {
   const h = harness();
+  const p = dialoguePlayer();
+  h.quest.setStage(p, 4);
+  completeQuest(h, p, 'goblin_diplomacy');
+  p.setAttribute('recipe-for-disaster:goblin-stage', 5);
+  const talk = h.npcInteraction.find(([name, actions]) => name === 'General Wartface'
+    && actions?.['Talk-to']?.name === 'handleGoblinVillageTalk')?.[1]?.['Talk-to'];
+  assert.ok(talk);
+  const menus = [];
+  const pick = wanted => options => (menus.push(options), options.find(option => wanted.includes(option)));
+  runRegisteredTranscript(h, p, core.NpcIdentifiers.GENERAL_WARTFACE, talk,
+    pick(['Can I ask about what food you like?', 'Market research.']));
+  // Recording 1003228 ticks 549 and 583: both questions on the first menu; tick 555: three answers after "What? Why?".
+  assert.deepEqual(menus[0], ['Can I ask about what food you like?', 'So how is life for the goblins?']);
+  assert.deepEqual(menus[1], ["I need to save you from the Culinaromancer's spell.", 'Market research.', 'Erm... no particular reason.']);
+
+  menus.length = 0;
+  const texts = runRegisteredTranscript(h, p, core.NpcIdentifiers.GENERAL_WARTFACE, talk, pick(['So how is life for the goblins?']));
+  assert.equal(menus.length, 1, 'asked from the first menu');
+  assert.ok(texts.includes('So how is life for the goblins?'));
+  assert.ok(h.transcriptCalls.some(([, , , page, variant]) => page === 'General Wartface'
+    && variant === 'standard-dialogue-talking-to-general-bentnoze-or-general-wartface'), "it plays the general's standard dialogue (tick 583)");
+});
+
+test('Goblin rescue QH milestones follow canonical dialogue and action boundaries', () => {
+  // The explosion scene builds a copy of the kitchen and walks real mobiles; a recorder stands in for it here.
+  const cookFile = require.resolve('../plugins/quests/quests/GoblinCook.RecipeForDisaster');
+  const savedCook = require.cache[cookFile];
+  const played = new Set();
+  let explode = null;
+  require.cache[cookFile] = { id: cookFile, filename: cookFile, loaded: true,
+    exports: (_, { onCharcoal, onExplosion }) => (explode = onExplosion, {
+      play: player => { played.add(player); onCharcoal(player); },
+      playing: player => played.has(player),
+      ladder: () => false,
+      recover: () => {},
+    }) };
+  const h = harness();
+  if (savedCook) require.cache[cookFile] = savedCook; else delete require.cache[cookFile];
   try {
     const p = dialoguePlayer();
     h.quest.setStage(p, 4);
+    // Past the opening feast, so the frozen council (100*visible) is up.
+    p.setAttribute('recipe-for-disaster:feast-seen', true);
     completeQuest(h, p, 'goblin_diplomacy');
     const sync = custom(h, 'player:bootstrap-complete').find(handler => handler.name === 'syncQuestState'
       && handler.toString().includes('syncRescueQuestVarbits'));
@@ -714,25 +754,52 @@ test('Goblin rescue QH milestones follow canonical dialogue and action boundarie
 
     p.items.set(core.ItemIdentifiers.CHARCOAL, 1);
     const action = custom(h, 'npc-dialogue:action').find(handler => handler.name === 'handleAction');
-    action({ player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK, stepId: 'aDep1a', handled: false });
+    const gather = { player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK, stepId: 'fASNA-', handled: false };
+    action(gather);
+    assert.equal(gather.end, true, 'the conversation ends where live plays the explosion scene');
     assertLatestVarbit(p, 1867, 15);
-    assertLatestVarbit(p, 1868, 1);
+    assertLatestVarbit(p, 1868, 0, 'the explosion varbit waits for the cauldron to go up');
+    assert.equal(p.items.get(core.ItemIdentifiers.CHARCOAL) ?? 0, 0);
+    assert.ok(played.has(p), 'the explosion scene starts');
+    explode(p);
+    assertLatestVarbit(p, 1868, 2, 'the cauldron goes up 55 ticks into the scene (tick 919)');
+    played.delete(p);
+    sync({ player: p });
+    assertLatestVarbit(p, 1868, 2, 'a relog after the scene has started comes back after the explosion');
 
     runRegisteredTranscript(h, p, core.NpcIdentifiers.GOBLIN_COOK_3, goblinCook, 'I need your help...');
     assertLatestVarbit(p, 1867, 30);
     sync({ player: p });
     assertLatestVarbit(p, 1867, 30, 'the accepted recipe milestone replays after bootstrap');
+    assertLatestVarbit(p, 1859, 1, 'the generals stay frozen at the table until the hand-in');
 
     p.items.set(core.ItemIdentifiers.DYED_ORANGE, 1);
     p.items.set(core.ItemIdentifiers.SOGGY_BREAD, 1);
     p.items.set(core.ItemIdentifiers.SPICY_MAGGOTS, 1);
-    action({ player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK_3, stepId: 'n9iLpk', handled: false });
+    const box = { player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK_3, stepId: 'PfpaeX', kind: 'message', handled: false };
+    action(box);
     assertLatestVarbit(p, 1867, 35);
+    assert.deepEqual(box.box?.items, [core.ItemIdentifiers.SLOP_OF_COMPROMISE], 'the slop is shown in an item box');
     p.items.set(core.ItemIdentifiers.SLOP_OF_COMPROMISE, 1);
+    const finishes = [];
+    runtime.startTranscript = (...args) => { finishes.push(args[4]); return true; };
     const handIn = h.itemOnNpc.find(handler => handler.name === 'rescueByItem');
     handIn({ player: p, npcId: core.NpcIdentifiers.GENERAL_WARTFACE_5,
       itemId: core.ItemIdentifiers.SLOP_OF_COMPROMISE, handled: false });
     assertLatestVarbit(p, 1867, 40);
+    assertLatestVarbit(p, 1859, 0, 'the frozen generals go with the hand-in');
+    // RFD-GoblinGenerals ticks 1431-1439: the scroll first; the tally and Aris's count once it is closed.
+    const scroll = (153 << 16);
+    assert.ok(p.log.some(([method, id]) => method === 'sendInterface' && id === 153), 'the completion scroll opens');
+    assert.ok(p.log.some(([method, text, uid]) => method === 'sendString' && text === 'You have freed the Goblin Generals!' && uid === (scroll | 4)));
+    assert.ok(p.log.some(([method, uid, item, zoom]) => method === 'sendItemOnInterfaces' && uid === (scroll | 5)
+      && item === core.ItemIdentifiers.SLOP_OF_COMPROMISE && zoom === 400), 'the slop at its recorded zoom');
+    assert.deepEqual(finishes, [], 'Aris waits for the scroll');
+    sync({ player: p });
+    assertLatestVarbit(p, 1852, 0, 'the tally holds the new rescue while the scroll is open');
+    custom(h, 'interface:closed').forEach(handler => handler({ player: p, interfaceId: 153 }));
+    assertLatestVarbit(p, 1852, 1, 'the tally counts the generals once the scroll is closed');
+    assert.deepEqual(finishes, ['finishing-up-freeing-the-goblin-generals']);
     sync({ player: p });
     assertLatestVarbit(p, 1867, 40);
   } finally {
@@ -1508,9 +1575,10 @@ test('goblin slop can be recovered after the first one is lost', () => {
       'an empty inventory naturally selects the lost-slop branch');
     assert.deepEqual(h.variants.find(handler => handler.name === 'selectVariant')({ player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK,
       pages }), { page, variant });
-    const receive = { player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK, stepId: 'jKFpD-', handled: false };
+    const receive = { player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK, stepId: 'oV__ZZ', kind: 'message', handled: false };
     custom(h, 'npc-dialogue:action').forEach(handler => handler(receive));
     assert.equal(receive.handled, true);
+    assert.deepEqual(receive.box?.items, [core.ItemIdentifiers.SLOP_OF_COMPROMISE], 'the new slop is shown in an item box');
     assert.equal(p.items.get(core.ItemIdentifiers.SLOP_OF_COMPROMISE), 1);
     assert.equal(Number(p.attrs.get('recipe-for-disaster:goblin-state')) & 4, 4);
     assert.equal(answer({ player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK, text: still, pages }), true);

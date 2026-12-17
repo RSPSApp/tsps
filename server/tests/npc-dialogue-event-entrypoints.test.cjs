@@ -2529,6 +2529,27 @@ test('RFD feast logout persists the pending handoff and replays after real Playe
   assert.equal(restored.player.getInventory().getAmount(core.ItemIdentifiers.DIRTY_BLAST), 0);
 });
 
+test('RFD feast ignores a walk click during its scripted walks, as live does', async t => {
+  const f = rfdFeastFixture(t, { selim: true }), { player } = f;
+  await rfdHandover(f); await f.enter();
+  let walking = false;
+  for (let n = 0; n < 200 && !walking; n++) {
+    f.tick();
+    walking = !!player.getPrivateArea() && !player.getMovementQueue().isMovementBlocked();
+  }
+  assert.equal(walking, true, 'the feast reaches a scripted walk');
+  const held = player.getDialogueManager().getCurrent();
+  assert.ok(held, 'a chat box is held during the walk');
+  const at = player.getLocation();
+  await f.connection.dispatch([{ type: 'move', worldX: at.getX() - 3, worldY: at.getY(), modifierFlags: 0, run: false }]);
+  f.connection.processTurnPackets();
+  assert.equal(player.getDialogueManager().getCurrent(), held, 'the click leaves the chat box up');
+  f.tick(3);
+  assert.equal(!!player.getPrivateArea(), true, 'the feast goes on');
+  assert.equal(player.getAttribute(RFD_FEAST_PENDING), true);
+  await finishRfdFeast(f);
+});
+
 test('RFD feast cancels on real death without consuming its pending retry', async t => {
   const f = rfdFeastFixture(t);
   await rfdHandover(f); await f.enter();

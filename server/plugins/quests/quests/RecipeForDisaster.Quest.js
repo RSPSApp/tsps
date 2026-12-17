@@ -378,7 +378,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   }
   function handlePirateMilestoneLine({ player, npcId, text, pages }) {
     if (hasFlag(player, 4) || stage(player) < STAGE_OPENING_COMPLETE) return;
-    // Live sets 10 as Aris's inspect conversation ends (RFD-Start capture, varbit 1895 0 -> 10).
+    // Live sets 10 on the Continue after this last line of Aris's inspect (RFD-Start ticks 1015 -> 1016, varbit
+    // 1895 0 -> 10); it is set as the line shows, one click early, so closing the chat here still gives the stage.
     if (BANQUET_ARIS_IDS.has(npcId) && text === "Ooooh yeah... I'll be right back!"
       && pages?.some(({ page, variants }) => page === PIRATE_PAGE && variants?.includes("starting-out-inspecting-pirate-pete"))) {
       setPirateStage(player, 10);
@@ -407,7 +408,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   }
   function handleAwowogeiMilestoneLine({ player, npcId, text, pages }) {
     if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 128)) return;
-    // Live sets 5 as Aris's inspect ends (RFD-Start capture, varbit 1914 0 -> 5); the king's own line too.
+    // Live sets 5 on the Continue after Aris's last inspect line (RFD-Start ticks 991 -> 992, varbit 1914 0 -> 5);
+    // it is set as the line shows, one click early, so closing the chat here still gives the stage. The king's own line too.
     if ((npcId === NpcIdentifiers.AWOWOGEI && text === "What? No. Definitely not.")
       || (BANQUET_ARIS_IDS.has(npcId) && text === "Yes, of course."
         && pages?.some(({ page, variants }) => page === "Recipe for Disaster/Freeing King Awowogei"
@@ -4246,6 +4248,15 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     else queue.reset().setBlockMovement(true);
   }
 
+  /**
+   * `player:world-input`: live ignores clicks on the world for the whole feast (RFD-Start: `busy` 1 and
+   * minimap state 2 from tick 403/405 to 748). Movement is unblocked during the scripted walks, so a walk
+   * click would otherwise close the held chat box and end the scene.
+   */
+  function holdFeastWorldInput(event) {
+    if (Feast.get(event.player) || FEAST_STARTING.has(event.player)) event.handled = true;
+  }
+
   function canContinueFeast(scene) {
     const player = scene.owner;
     return player.isRegistered() && player.getHitpoints() > 0 && !player.isDying
@@ -4990,6 +5001,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onObjectRoute(routeAwowogeiDungeonExit);
   api.onObjectRoute(routeCulinaromancerChest);
   api.onCustomEvent("door:toggle", handleDiningDoors);
+  api.onCustomEvent("player:world-input", holdFeastWorldInput);
   api.onObjectInteraction("Barrier", { "Pass-through": passDiningBarrier });
   api.onObjectInteraction(handleCulinaromancerChest);
   api.onCustomEvent("shop:buy-price", priceCulinaromancerChest);

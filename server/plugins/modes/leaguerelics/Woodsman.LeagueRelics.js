@@ -97,17 +97,17 @@ function rollSeed() {
 }
 
 /** "You find an extra Guam seed while hunting!" ("...an extra Acorn...": the item's own name). */
-function seedLine(player, seedId) {
+function seedLine(seedId) {
   const name = core.ItemDefinition.forId(seedId)?.getName?.();
-  if (name) player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, `You find an extra ${name} while hunting!`);
+  return name ? `You find an extra ${name} while hunting!` : null;
 }
 
 /** "You bank the Red chinchompa you would have gained, giving you a total of 500.": the bank's total after the deposit. */
 function bankedLine(player, itemId) {
   const item = core.ItemDefinition.forId(itemId)?.getName?.();
-  if (!item) return;
+  if (!item) return null;
   const total = player.getBank(core.Bank.getTabForItem(player, itemId)).getAmount(itemId);
-  player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, Common.message("harvestBanked", { item, total: total.toLocaleString("en-US") }));
+  return Common.message("harvestBanked", { item, total: total.toLocaleString("en-US") });
 }
 
 /**
@@ -115,6 +115,7 @@ function bankedLine(player, itemId) {
  * stream completed "Catch 500 Chinchompas" as his banked red chinchompas reached 500, 250 harvests);
  * the loot to the bank while the toggle is on (what it has no room for stays with the trap's own delivery),
  * and a seed. Lines as that stream's chat has them, before the trap's own: the seed, then each banked item.
+ * They go on `request.lines`, which the trap sends only when the catch is collected (none on a refused Check).
  */
 function trapRewards(request) {
   const { player } = request;
@@ -124,32 +125,36 @@ function trapRewards(request) {
   const rewards = request.rewards.map(([itemId, amount]) => [itemId, amount * effect.trapMultiplier]);
   const banks = Toggles.on(player, effect.bankToggle);
   const seed = rollSeed();
+  const lines = request.lines ?? (request.lines = []);
   let seedLeft = null;
   if (seed !== null) {
-    seedLine(player, seed);
+    lines.push(seedLine(seed));
     if (!banks || !Common.bank(player, seed, 1)) seedLeft = [seed, 1];
   }
   const left = banks
     ? rewards.filter(([itemId, amount]) => {
       if (!Common.bank(player, itemId, amount)) return true;
-      bankedLine(player, itemId);
+      lines.push(bankedLine(player, itemId));
       return false;
     })
     : rewards;
   request.rewards = seedLeft ? left.concat([seedLeft]) : left;
+  request.lines = lines.filter(Boolean);
 }
 
 /**
  * A butterfly or moth caught (netted or barehanded, `hunter:success` "butterfly") finds a seed too: no trap
  * to carry it, so it goes to the bank while the toggle is on, else the inventory, else the ground.
- * Faux's stream: every moonlight and sunlight moth he caught barehanded had its seed line.
+ * Faux's stream: every moonlight and sunlight moth he caught barehanded had its seed line. Butterflies and
+ * netted catches finding one too is ours: no recording shows either, and the Wiki names only traps.
  */
 function caught(event) {
   const { player, method } = event;
   if (method !== "butterfly" || !active(player)) return;
   const seed = rollSeed();
   if (seed === null) return;
-  seedLine(player, seed);
+  const line = seedLine(seed);
+  if (line) player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, line);
   if (Toggles.on(player, effect.bankToggle) && Common.bank(player, seed, 1)) return;
   const item = new core.Item(seed, 1);
   if (player.getInventory().getAddableAmount(item) >= 1) player.getInventory().adds(seed, 1);

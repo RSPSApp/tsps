@@ -603,8 +603,9 @@ test("Woodsman: every harvest and moth catch finds one seed, by the counted weig
     assert.ok(keys.includes(key), `${key}: seen in the counted streams`);
   }
   assert.ok(!keys.includes("GOUT_TUBER"), "the Gout tuber is not a seed");
-  const share = (test) => table.filter(([key]) => test(key)).reduce((sum, [, weight]) => sum + weight, 0) / table.reduce((sum, [, weight]) => sum + weight, 0);
-  assert.ok(Math.abs(share((key) => key.endsWith("_TREE_SEED")) - 45 / 911) < 1e-9, "fruit tree seeds: 45 of the 911 counted");
+  const ours = ["MAGIC_SEED", "TEAK_SEED", "REDWOOD_TREE_SEED", "PINEAPPLE_SEED", "PALM_TREE_SEED", "CELASTRUS_SEED"];
+  for (const key of ours) assert.deepEqual(table.find(([seed]) => seed === key), [key, 1], `${key}: never seen, weight 1 (ours)`);
+  assert.equal(table.filter(([key]) => !ours.includes(key)).reduce((sum, [, weight]) => sum + weight, 0), 911, "the counted seeds' weights are the 911 counted");
   const ids = keys.map((key) => core.ItemIdentifiers[key]);
   const seeds = (player) => ids.reduce((sum, id) => sum + banked(player, id), 0);
   const name = (key) => core.ItemDefinition.forId(core.ItemIdentifiers[key]).getName();
@@ -614,14 +615,15 @@ test("Woodsman: every harvest and moth catch finds one seed, by the counted weig
     const first = emit("hunter:rewards", { player: who.relic, kind: "box", rewards: [[I.RED_CHINCHOMPA_2, 1]], xp: 265, catches: 1 });
     assert.deepEqual([first.rewards, first.xp, first.catches], [[], 530, 2], "the loot banked, double XP, two catches for the tasks");
     assert.equal(banked(who.relic, core.ItemIdentifiers[keys[0]]), 1, "the table's first seed for the lowest roll");
-    assert.deepEqual(who.relic.sent.typed.map(({ text }) => text), [
+    assert.deepEqual(first.lines, [
       `You find an extra ${name(keys[0])} while hunting!`,
       `You bank the ${core.ItemDefinition.forId(I.RED_CHINCHOMPA_2).getName()} you would have gained, giving you a total of 2.`,
     ], "the seed's line, then the banked catch's (Faux's chat), and no banked line for the seed");
+    assert.equal(who.relic.sent.typed.length, 0, "the trap sends them when the catch is collected, not at the roll");
     Math.random = () => 0.999999;
-    emit("hunter:rewards", { player: who.relic, kind: "box", rewards: [[I.RED_CHINCHOMPA_2, 1]], xp: 265 });
+    const second = emit("hunter:rewards", { player: who.relic, kind: "box", rewards: [[I.RED_CHINCHOMPA_2, 1]], xp: 265 });
     assert.equal(banked(who.relic, core.ItemIdentifiers[keys.at(-1)]), 1, "the last seed for the highest roll");
-    assert.equal(who.relic.sent.typed.at(-1).text.endsWith("total of 4."), true, "the bank's running total");
+    assert.equal(second.lines.at(-1).endsWith("total of 4."), true, "the bank's running total");
     // A weight is its share: a key with twice the weight comes for twice the rolls.
     const total = table.reduce((sum, [, weight]) => sum + weight, 0);
     const counts = new Map();

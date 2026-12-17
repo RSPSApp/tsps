@@ -205,6 +205,28 @@ test("speaking to Konar and Krystilia's first task set the varbits that unlock t
   } finally { h.close(); }
 });
 
+test("Krystilia warns before the first Wilderness task only, not after a skip resets the streak (#8215)", async () => {
+  const WARNING = /^Before I assign you anything, I want to make something clear\./;
+  const h = harness(7663);
+  try {
+    await h.option("Assignment");
+    await h.toMenu();
+    assert.ok(h.lines.some((line) => WARNING.test(line)), "the first task brings the warning");
+    await h.choose("Yes, I understand I must kill it in the Wilderness.");
+    await h.toMenu();
+    assert.ok(Tasks.current(h.player), "and a task");
+    h.player.getPacketSender().sendInterfaceRemoval();
+    // Turael's skip: the task goes and the Wilderness streak is 0 again (Masters.replaceTask).
+    Tasks.clear(h.player);
+    State.setVarbit(h.player, "slayer_wilderness_tasks_completed", 0);
+    h.lines.length = 0;
+    await h.option("Assignment");
+    await h.toMenu();
+    assert.ok(Tasks.current(h.player), "a new task");
+    assert.ok(!h.lines.some((line) => WARNING.test(line)), h.lines.join(" | "));
+  } finally { h.close(); }
+});
+
 test("Aya's replacement of another master's task is followed by the same menu", async () => {
   const h = harness(13619);
   try {

@@ -991,6 +991,27 @@ test("Barrows: a brother takes the player from the crypt monster attacking them"
   }
 });
 
+// 226/01694 ticks 8804-8807, 227/00550 ticks 27406-27409: a brother's first attack is three ticks after he appears.
+test("Barrows: a risen brother's first attack waits three ticks", () => {
+  const subject = player();
+  arrive(subject, CHEST_ROOM);
+  const queue = core.World.getAddNPCQueue();
+  const before = queue.length;
+  try {
+    Object.assign(subject.getAttribute("barrows"), { killed: [], kills: 0, chestOpen: false });
+    Barrows._test.searchChest(subject, 1);
+    const npc = queue.at(-1);
+    assert.equal(Barrows._test.session(subject).brother, npc);
+    npc.forceChat = () => npc;
+    npc.getCombat().attack = () => {};
+    assert.equal(npc.getCombat().getAttackDelay(), 0);
+    try { npc.onAdd(); } catch { /* the fixture world's combat wiring; the delay is set before it */ }
+    assert.equal(npc.getCombat().getAttackDelay(), 3);
+  } finally {
+    queue.length = before;
+  }
+});
+
 // The Wiki (Barrows/Strategies): "Once the chest is looted, the tunnels will shake and start to collapse, causing
 // occasional damage to the player, and the arrangement of the doors and rooms will shift." Recorded difference:
 // 37 loots show neither (docs/barrows-tunnels.md).

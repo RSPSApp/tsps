@@ -152,7 +152,8 @@ Locs live OSRS turned some players away from need their requirement before they 
 - a total level;
 - worn items (any one set);
 - an item used on the loc once before, which stays (a rope tied to a crevice);
-- a skill level (`skill`, `atLeast`) or a Slayer task (`slayerTask`, any of the names; the Slayer plugin's `slayer:current-task` answers it).
+- a skill level (`skill`, `atLeast`) or a Slayer task (`slayerTask`, any of the names; the Slayer plugin's `slayer:current-task` answers it);
+- a completed quest (`quest`) or a started quest (`questStarted`).
 
 **Refusal kinds:**
 - a game message;
@@ -167,6 +168,7 @@ Locs live OSRS turned some players away from need their requirement before they 
 | The Elid crevice (all three tiles) | A rope used on it once | A message box: "That looks too steep to safely climb down with just your bare hands." |
 | Araxxor's lair web tunnel (3655, 9814) | 92 Slayer, Priest in Peril, an araxyte or spider task | Not captured: the lair's own lines ("You need a Slayer level of at least 92 to enter Araxxor's lair.") |
 | Kalphite Lair tunnel (3515, 9520, 2) | Death to the Dorgeshuun ([Wiki](https://oldschool.runescape.wiki/w/Tunnel_(Kalphite_Lair))) | "It looks like the tunnel is blocked at the other end." (rsprox local 1001685, tick 8528) |
+| Ancient Pyramid south tunnel (3233, 2888) | Desert Treasure I ([Wiki](https://oldschool.runescape.wiki/w/Ancient_Pyramid): the outside entrance to Level 4 can only be used after the quest) | "This passage doesn't seem to lead anywhere..." (Transcript:Desert_Treasure_I, "Trying to use the passage") |
 
 **Kalphite Lair and the Dorgesh-Kaan South Dungeon:** the Lair's Tunnel (23596) and the dungeon's two Blocked tunnel tiles (22656, 22657 at 2710, 5206-5207) lead to each other ([Wiki](https://oldschool.runescape.wiki/w/Blocked_tunnel)). Only the refusal is captured: live sent the message two ticks after the player arrived (local 1001685, ticks 8526 and 8528); the plugin refuses on the handler's tick, one after arriving. The crossing itself isn't captured, so the landings are the walkable tiles in front of the other end (west of the Lair tunnel, where the recording's player stood to use it; east of the blocked tunnel, each Lair tile to the tile opposite; the agent's Shortest Path transports land both Lair tiles at 2711, 5206, equally uncaptured) and the move comes two ticks after arriving, with no animation or sound (ours). The dungeon's darkness is not part of these entries.
 

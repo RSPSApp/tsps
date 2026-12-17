@@ -820,7 +820,7 @@ test("combo boss drops: Raging Echoes and Demonic Pacts drop each part as its fi
   const players = { 4: character("combo4", "league", 0, TRAILBLAZER), 5: character("combo5", "league", 0, ECHOES), 6: character("combo6", "league", 0, 6) };
   const main = character("combomain", "main");
   const npcNamed = (name) => ({ getDefinition: () => ({ getName: () => name }) });
-  assert.equal(DATA.items.length, 19);
+  assert.equal(DATA.items.length, 20);
   for (const { source, part, finished, leagues, npcs } of DATA.items) {
     assert.ok(id(part) > 0 && id(finished) > 0, `${source}: ${part} and ${finished} are in the cache`);
     const npc = npcs ? npcNamed(npcs[0]) : undefined;

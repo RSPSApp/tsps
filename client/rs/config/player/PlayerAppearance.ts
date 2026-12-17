@@ -8,12 +8,36 @@ export enum Gender {
 
 /** Reused output for getHash/getCacheKey (single-threaded; read straight away). */
 const HASH_SCRATCH: [number, number] = [0, 0];
-/** The two hash lanes while getHashLanes runs (module state, so folding allocates nothing). */
-let laneLo = 0;
-let laneHi = 0;
+/**
+ * The two hash lanes while getHashLanes runs. A typed array, not module variables: a module
+ * variable holding a value outside the small-integer range is a heap number, so each fold
+ * allocated two of them.
+ */
+const LANES = new Int32Array(2);
 function fold(value: number): void {
-    laneLo = (Math.imul(laneLo, 31) + value) | 0;
-    laneHi = (Math.imul(laneHi ^ value, 0x01000193) + (laneLo >>> 16)) | 0;
+    const lo = (Math.imul(LANES[0], 31) + value) | 0;
+    LANES[0] = lo;
+    LANES[1] = (Math.imul(LANES[1] ^ value, 0x01000193) + (lo >>> 16)) | 0;
+}
+
+/** getCacheKey's last key and what it was built from. */
+type CacheKeyMemo = {
+    key: string;
+    lo: number;
+    hi: number;
+    gender: number;
+    npcTransformationId: number;
+    firstPersonArmsOnly: boolean;
+    gearKey: string;
+    equip: Int32Array;
+    equipCount: number;
+};
+
+/** Whether the kept slots match the equipment as getEquipKey reads it (the first 14, a hole as -1). */
+function sameEquip(kept: Int32Array, keptCount: number, equip: number[]): boolean {
+    if (Math.min(equip.length, 14) !== keptCount) return false;
+    for (let i = 0; i < keptCount; i++) if (kept[i] !== ((equip[i] ?? -1) | 0)) return false;
+    return true;
 }
 
 // Minimal OSRS-like appearance representation for Phase A
@@ -37,6 +61,7 @@ export class PlayerAppearance {
     kits: number[];
     headIcons: { prayer?: number; skull?: number };
     npcTransformationId: number;
+    private cacheKeyMemo?: CacheKeyMemo;
     /** Render only the components that should remain visible in first-person view. */
     firstPersonArmsOnly: boolean;
 
@@ -67,8 +92,8 @@ export class PlayerAppearance {
      * The value is only ever a cache key inside this session.
      */
     getHashLanes(out: [number, number] = [0, 0]): [number, number] {
-        laneLo = (this.npcTransformationId + 1) | 0;
-        laneHi = 0x9e3779b9 | 0;
+        LANES[0] = (this.npcTransformationId + 1) | 0;
+        LANES[1] = 0x9e3779b9 | 0;
         fold(this.gender & 1);
         for (let i = 0; i < this.kits.length; i++) fold(((this.kits[i] ?? -1) + 1) | 0);
         for (let i = 0; i < this.colors.length; i++) fold(this.colors[i] & 0xff);
@@ -86,8 +111,8 @@ export class PlayerAppearance {
         if (this.compositionItems.size > 0) {
             for (const [slot, item] of this.compositionItems) fold(((slot << 20) + item) | 0);
         }
-        out[0] = laneLo >>> 0;
-        out[1] = laneHi >>> 0;
+        out[0] = LANES[0] >>> 0;
+        out[1] = LANES[1] >>> 0;
         return out;
     }
 
@@ -107,9 +132,46 @@ export class PlayerAppearance {
         return key;
     }
 
+    /**
+     * The key composites are cached under. Several renderer paths ask for it for every player on
+     * every frame, so the last key is kept with everything it was built from and returned while all
+     * of that is unchanged: the hash lanes, each equipment slot, gender, transformation, the
+     * first-person flag and the gear visuals key. Equal inputs build an equal string, so a kept key
+     * is exactly the one building it again would give.
+     */
     getCacheKey(): string {
-        const [lo, hi] = this.getHashLanes(HASH_SCRATCH);
-        return `${hi.toString(36)}.${lo.toString(36)}|${this.getEquipKey()}|${this.firstPersonArmsOnly ? "first-person" : "full"}${this.npcTransformationId<0?GearVisualRegistry.appearanceKey(this.equip,this.visualClockKey):''}`;
+        const lanes = this.getHashLanes(HASH_SCRATCH);
+        const lo = lanes[0];
+        const hi = lanes[1];
+        const gearKey = this.npcTransformationId < 0
+            ? GearVisualRegistry.appearanceKey(this.equip, this.visualClockKey) : "";
+        const memo = this.cacheKeyMemo;
+        if (memo && memo.lo === lo && memo.hi === hi && memo.gender === this.gender &&
+            memo.npcTransformationId === this.npcTransformationId &&
+            memo.firstPersonArmsOnly === this.firstPersonArmsOnly && memo.gearKey === gearKey &&
+            sameEquip(memo.equip, memo.equipCount, this.equip)) {
+            return memo.key;
+        }
+        const key = this.buildCacheKey(lo, hi, gearKey);
+        const equipCount = Math.min(this.equip.length, 14);
+        const kept = memo ?? (this.cacheKeyMemo = {
+            key, lo, hi, gender: 0, npcTransformationId: 0, firstPersonArmsOnly: false, gearKey,
+            equip: new Int32Array(14), equipCount: 0,
+        });
+        kept.key = key;
+        kept.lo = lo;
+        kept.hi = hi;
+        kept.gender = this.gender;
+        kept.npcTransformationId = this.npcTransformationId;
+        kept.firstPersonArmsOnly = this.firstPersonArmsOnly;
+        kept.gearKey = gearKey;
+        for (let i = 0; i < equipCount; i++) kept.equip[i] = this.equip[i] ?? -1;
+        kept.equipCount = equipCount;
+        return key;
+    }
+
+    private buildCacheKey(lo: number, hi: number, gearKey: string): string {
+        return `${hi.toString(36)}.${lo.toString(36)}|${this.getEquipKey()}|${this.firstPersonArmsOnly ? "first-person" : "full"}${gearKey}`;
     }
 
     static defaultMale(idkLoader: IdkTypeLoader): PlayerAppearance {

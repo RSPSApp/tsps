@@ -1450,8 +1450,8 @@ test("every port with a shipwright offers Buy-boat, Customise-boat and Recover-b
 
 test("the sailing plugins register their hooks and load the boat and dock data", () => {
   const gangplank = registerPlugin("Gangplank.Sailing").objects;
-  assert.deepEqual(Object.keys(gangplank.Gangplank), ["Board", "Board-friend", "Disembark"]);
-  assert.deepEqual(Object.keys(gangplank["Mooring point"]), ["Board", "Board-friend", "Disembark"],
+  assert.deepEqual(Object.keys(gangplank.Gangplank), ["Board", "Board-previous", "Board-friend", "Disembark"]);
+  assert.deepEqual(Object.keys(gangplank["Mooring point"]), ["Board", "Board-previous", "Board-friend", "Disembark"],
     "island mooring points share the gangplank handlers");
   assert.equal(typeof gangplank["Mooring point"].Board, "function");
   assert.equal(gangplank["Mooring point"].Board.name, gangplank.Gangplank.Board.name, "both use the registered board handler");
@@ -1570,6 +1570,38 @@ test("Board refuses on the click with a message box, before any fade", () => {
   assert.equal(player.boxes[0].getDialogues().get(0).getText(), text);
   assert.equal(TaskManager.pendingTasks.shift() ?? null, null, "no fade queued");
   assert.equal(BoatManager.getBoatAboard(player), undefined);
+  clearTasks();
+});
+
+test("Board-previous boards the last boat used without asking, and never another one", () => {
+  clearTasks();
+  const plugin = registerPlugin("Gangplank.Sailing");
+  const pandemonium = content().docks.find((dock) => dock.id === "the_pandemonium");
+  const previous = (player) => plugin.objects.Gangplank["Board-previous"]({ player, location: pandemonium.gangplank });
+  const boxText = (player) => player.boxes.at(-1)?.getDialogues().get(0).getText();
+  const player = sailor();
+  Sailing.giveBoat(player, "raft", pandemonium.id);
+  const skiff = Sailing.giveBoat(player, "skiff", pandemonium.id);
+  player.getSailing().activeBoatSlot = skiff.slot;
+  previous(player);
+  for (let tick = 0; tick < 2; tick++) TaskManager.process();
+  assert.equal(Sailing.activeBoat(player), skiff);
+  assert.ok(Sailing.instanceAboard(player), "aboard, with no boat selection in between");
+  assert.equal(player.messages.at(-1), "spam: You board your boat.");
+  Sailing.disembark(player, pandemonium.id);
+  skiff.location = { kind: "docked", dock: "catherby" };
+  previous(player);
+  assert.equal(boxText(player), "You cannot board your boat as it is currently docked at Catherby.");
+  skiff.location = { kind: "sunk" };
+  previous(player);
+  assert.equal(boxText(player), Sailing.LOST_AT_SEA);
+  assert.equal(Sailing.instanceAboard(player), undefined, "the raft moored here isn't boarded instead");
+  const first = sailor();
+  Sailing.giveBoat(first, "raft", pandemonium.id);
+  first.getSailing().activeBoatSlot = null;
+  previous(first);
+  for (let tick = 0; tick < 2; tick++) TaskManager.process();
+  assert.ok(Sailing.instanceAboard(first), "with no last boat it boards as Board does");
   clearTasks();
 });
 
@@ -2572,6 +2604,27 @@ test("a stack takes one slot, and a full hold says so", () => {
     assert.equal(cargo.countIn(h.boat(), 31964), 19, "the raft's 20 slots, one used by the cannonballs");
     assert.equal(h.player.getInventory().getAmount(31964), 7);
     assert.deepEqual(h.player.messages.slice(-1), ["Your cargo hold is full."]);
+  } finally {
+    h.done();
+  }
+});
+
+test("withdrawing onto a stack takes only what fits under 2,147,483,647; the rest stays in the hold (#773)", () => {
+  const h = holdHarness();
+  try {
+    const MAX = 2147483647;
+    h.give(2, 1000);
+    h.open();
+    h.click(943, 24, 1); // All
+    h.click(944, 1, 1, h.slotOf(2), 2);
+    assert.equal(cargo.countIn(h.boat(), 2), 1000);
+    h.give(2, MAX - 600);
+    h.click(943, 10, 6, 0, 2); // Withdraw-All
+    assert.equal(h.player.getInventory().getAmount(2), MAX, "the stack fills to the cap");
+    assert.equal(cargo.countIn(h.boat(), 2), 400, "and the 400 that don't fit stay in the hold");
+    h.click(943, 10, 6, 0, 2);
+    assert.equal(cargo.countIn(h.boat(), 2), 400, "a full stack takes none");
+    assert.deepEqual(h.player.messages.slice(-1), ["You don't have enough inventory space."]);
   } finally {
     h.done();
   }

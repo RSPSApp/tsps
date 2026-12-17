@@ -12,7 +12,8 @@
  * (`hunter:rumour-reward`), a Hunters' loot sack rolls its loot twice as many times
  * (`hunter:sack-rolls`; its rare rolls stay one each), and a quetzal whistle keeps its charge
  * (`quetzals:whistle-charge`; an empty one still needs recharging).
- * Not here: the herb or tree seed every trap drops (the Wiki gives no list or chances).
+ * Every harvested trap also gives one random herb or tree seed (the Wiki's two seed lists, `trapSeeds`; ours: all
+ * twenty equally likely, the Wiki gives no chances).
  */
 const Common = require("./Common.LeagueRelics");
 const Toggles = require("./Toggles.LeagueRelics");
@@ -73,11 +74,18 @@ function lure(request) {
   if (active(request.player)) request.ticks = Math.min(request.ticks, effect.lureTicks);
 }
 
+/** The item ids of the Wiki's herb and tree seeds (`trapSeeds`, ItemIdentifiers keys). */
+function trapSeeds() {
+  return effect.trapSeeds.map((key) => core.ItemIdentifiers[key]).filter((id) => Number.isInteger(id));
+}
+
 /** Double loot and XP; the loot to the bank while the toggle is on (what it has no room for stays with the trap's own delivery). */
 function trapRewards(request) {
   if (!active(request.player)) return;
   request.xp *= effect.trapMultiplier;
   const rewards = request.rewards.map(([itemId, amount]) => [itemId, amount * effect.trapMultiplier]);
+  const seeds = trapSeeds();
+  if (seeds.length > 0) rewards.push([seeds[Math.floor(Math.random() * seeds.length)], 1]);
   request.rewards = Toggles.on(request.player, effect.bankToggle)
     ? rewards.filter(([itemId, amount]) => !Common.bank(request.player, itemId, amount))
     : rewards;

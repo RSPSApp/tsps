@@ -27,8 +27,9 @@ module.exports = function attachDialogue(api, osf) {
   /** The vane part a player is fixing or fitting, for the conditions of the section that says so. */
   const pendingPart = new WeakMap();
 
-  const onPage = (event) => (event.pages ?? []).some((entry) => String(entry?.page ?? entry).replace(/^Transcript:/, "") === PAGE)
-    || String(event.playing?.page ?? "").replace(/^Transcript:/, "") === PAGE;
+  const isPage = (page) => String(page ?? "").replace(/^Transcript:/, "") === PAGE;
+  // `pages` lists every page that reaches the NPC (the Apothecary's eight); once a transcript plays, only it counts.
+  const onPage = (event) => (event.playing ? isPage(event.playing.page) : (event.pages ?? []).some((entry) => isPage(entry?.page ?? entry)));
   const idOf = (event) => event.definition?.getId?.() ?? event.npcId;
   const is = (set, id) => (set instanceof Set ? set.has(id) : set === id);
   const otherQuest = (player, key, what) => {

@@ -506,6 +506,7 @@ test('Goblin rescue QH milestones follow canonical dialogue and action boundarie
 
     runRegisteredTranscript(h, p, core.NpcIdentifiers.GOBLIN_COOK_3, goblinCook, 'I need your help...');
     assertLatestVarbit(p, 1867, 30);
+    assertLatestVarbit(p, 1859, 1, 'the generals stay frozen at the table until the hand-in');
     sync({ player: p });
     assertLatestVarbit(p, 1867, 30, 'the accepted recipe milestone replays after bootstrap');
 
@@ -517,10 +518,25 @@ test('Goblin rescue QH milestones follow canonical dialogue and action boundarie
     assertLatestVarbit(p, 1867, 35);
     assert.deepEqual(box.box?.items, [core.ItemIdentifiers.SLOP_OF_COMPROMISE], 'the slop is shown in an item box');
     p.items.set(core.ItemIdentifiers.SLOP_OF_COMPROMISE, 1);
+    const finishes = [];
+    runtime.startTranscript = (...args) => { finishes.push(args[4]); return true; };
     const handIn = h.itemOnNpc.find(handler => handler.name === 'rescueByItem');
     handIn({ player: p, npcId: core.NpcIdentifiers.GENERAL_WARTFACE_5,
       itemId: core.ItemIdentifiers.SLOP_OF_COMPROMISE, handled: false });
     assertLatestVarbit(p, 1867, 40);
+    assertLatestVarbit(p, 1859, 0, 'the frozen generals go with the hand-in');
+    // RFD-GoblinGenerals ticks 1431-1439: the scroll first; the tally and Aris's count once it is closed.
+    const scroll = (153 << 16);
+    assert.ok(p.log.some(([method, id]) => method === 'sendInterface' && id === 153), 'the completion scroll opens');
+    assert.ok(p.log.some(([method, text, uid]) => method === 'sendString' && text === 'You have freed the Goblin Generals!' && uid === (scroll | 4)));
+    assert.ok(p.log.some(([method, uid, item, zoom]) => method === 'sendItemOnInterfaces' && uid === (scroll | 5)
+      && item === core.ItemIdentifiers.SLOP_OF_COMPROMISE && zoom === 400), 'the slop at its recorded zoom');
+    assert.deepEqual(finishes, [], 'Aris waits for the scroll');
+    sync({ player: p });
+    assertLatestVarbit(p, 1852, 0, 'the tally holds the new rescue while the scroll is open');
+    custom(h, 'interface:closed').forEach(handler => handler({ player: p, interfaceId: 153 }));
+    assertLatestVarbit(p, 1852, 1, 'the tally counts the generals once the scroll is closed');
+    assert.deepEqual(finishes, ['finishing-up-freeing-the-goblin-generals']);
     sync({ player: p });
     assertLatestVarbit(p, 1867, 40);
   } finally {

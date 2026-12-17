@@ -31,7 +31,8 @@ Only the Mountain Dwarf rescue was played naturally with its reward; the goblin 
 - **Start:** checkpoint: a stage-4 account with the opening done, placed beside the generals at goblin stage 5 (1867=5) with an account setup.
 - **Route:** generals (both branches) and a village goblin; village ladder to the intact kitchen; cook without charcoal (1867=10), then with it: the scene (15, then 1868=2 at +55 ticks, ending at 2987,9871); burnt cook recipe talk (30); bread and bucket, spice and bait, knife and orange (cut menu), dye on slices; slop hand-in (item box, 35); dropped slop re-given; ladders both ways; `travel_to` Lumbridge, large doors into the dining room, slop on General Wartface.
 - **Result:** 1867=40, 1868=2, both generals gone; relog keeps them. A logout mid-scene comes back at the burnt kitchen (2981,9875) with 15/2 and movement free. Code commit c44a88d1a3.
-- **Not checked:** the live completion scroll, subquest tally (1852) and Aris's council count come from the shared rescue code in the Mountain Dwarf branch; on this branch Aris still says "[number]". Journal text not compared.
+- **Hand-in (shared rescue scroll):** with two rescues done, the slop on General Bentnoze opens "You have freed the Goblin Generals!" (slop at zoom 400, the six captured reward lines); QP +1 and 1,000 Cooking, Crafting and Farming XP; 1867=40 and 1859=0 at once; 1852 stays 2 until the scroll closes, then 3, and Aris says "...You only have 5 council members left to protect!", as live (ticks 1429-1439). Relog keeps them.
+- **Not checked:** journal text not compared.
 
 ### date not recorded · agent · model not recorded
 

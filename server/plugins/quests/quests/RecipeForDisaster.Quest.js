@@ -86,7 +86,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const BANQUET_ARIS_IDS = new Set([NpcIdentifiers.ARIS_2, NpcIdentifiers.ARIS_3]);
   const RESCUES = [
     { name: "the Mountain Dwarf", page: "Recipe for Disaster/Freeing the Mountain Dwarf", ids: [NpcIdentifiers.MOUNTAIN_DWARF], item: ItemIdentifiers.DWARVEN_ROCK_CAKE_2, flag: 1, variant: "starting-out-inspecting-the-dwarf", finish: "finishing-up-freeing-the-dwarf" },
-    { name: "the goblin generals", page: "Recipe for Disaster/Freeing the Goblin generals", ids: [NpcIdentifiers.GENERAL_WARTFACE_5, NpcIdentifiers.GENERAL_BENTNOZE_5], item: ItemIdentifiers.SLOP_OF_COMPROMISE, flag: 2, variant: "starting-out-inspecting-the-goblin-generals", finish: "finishing-up-freeing-the-goblin-generals" },
+    { name: "the goblin generals", page: "Recipe for Disaster/Freeing the Goblin generals", ids: [NpcIdentifiers.GENERAL_WARTFACE_5, NpcIdentifiers.GENERAL_BENTNOZE_5], item: ItemIdentifiers.SLOP_OF_COMPROMISE, flag: 2, variant: "starting-out-inspecting-the-goblin-generals", finish: "finishing-up-freeing-the-goblin-generals",
+      // RFD-GoblinGenerals tick 1431: the slop at zoom 400, opened two ticks after the hand-in; Aris speaks once it closes (1439).
+      scroll: { title: "You have freed the Goblin Generals!", model: ItemIdentifiers.SLOP_OF_COMPROMISE, zoom: 400, position: [78, 128],
+        lines: ["1 Quest Point", "1,000 Cooking XP", "1,000 Crafting XP", "1,000 Farming XP", "Increased Culinaromancer's", "Chest Access"] } },
     { name: "Pirate Pete", page: "Recipe for Disaster/Freeing Pirate Pete", ids: [NpcIdentifiers.PIRATE_PETE_3], item: ItemIdentifiers.COOKED_FISHCAKE, flag: 4, variant: "starting-out-inspecting-pirate-pete", finish: "finishing-up-using-the-fishcake-on-pirate-pete" },
     { name: "the Lumbridge Guide", page: "Recipe for Disaster/Freeing the Lumbridge Guide", ids: [NpcIdentifiers.LUMBRIDGE_GUIDE, NpcIdentifiers.LUMBRIDGE_GUIDE_4], item: ItemIdentifiers.CAKE_OF_GUIDANCE, flag: 8, variant: "starting-out-inspecting-the-lumbridge-guide", finish: "finishing-up-freeing-the-lumbridge-guide" },
     { name: "Evil Dave", page: "Recipe for Disaster/Freeing Evil Dave", ids: [NpcIdentifiers.EVIL_DAVE_3], item: ItemIdentifiers.SPICY_STEW, flag: 16, variant: "starting-out-inspecting-evil-dave", finish: "saving-dave-giving-dave-the-right-stew" },
@@ -461,6 +464,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function syncGoblinQuestVarbits(player, exploding = false) {
     const state = goblinState(player);
     player.getPacketSender().sendVarbit(1867, goblinQuestStage(player));
+    // 100goblinsvisible: the frozen generals at the council table, 0 from the hand-in (RFD-GoblinGenerals tick 1430).
+    player.getPacketSender().sendVarbit(1859, stage(player) >= STAGE_OPENING_COMPLETE && goblinQuestStage(player) < 40 ? 1 : 0);
     // 100goblin_explosion: 2 once the cauldron has gone up (RFD-GoblinGenerals tick 919).
     player.getPacketSender().sendVarbit(1868, (state & 2) !== 0 && (exploding || !GoblinCook.playing(player)) ? 2 : 0);
   }
@@ -1652,6 +1657,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const left = RESCUES.filter((entry) => !hasFlag(player, entry.flag)).length;
     const finish = () => startTranscript(api, player, npcId, rescue.page, rescue.finish,
       (steps) => JSON.parse(JSON.stringify(steps).replaceAll("[number]", String(left))));
+    if (rescue.scroll?.before) {
+      finishAroundScroll(player, npcId, rescue, left);
+      return;
+    }
     if (rescue.scroll) {
       openRescueScroll(player, rescue.scroll);
       RESCUE_SCROLL_PENDING.set(player, finish);
@@ -1671,7 +1680,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     sender.sendInterface(153);
     sender.sendInterfaceFlagsRange(uid(16), -1, -1, 1 << 1);
     sender.sendString(scroll.title, uid(4));
-    sender.sendItemOnInterfaces(uid(5), scroll.model, 1);
+    // `zoom`: the model's recorded zoom (RFD-EvilDave tick 3562, RFD-GoblinGenerals tick 1431: 400).
+    sender.sendItemOnInterfaces(uid(5), scroll.model, scroll.zoom ?? 1);
     sender.sendInterfacePosition?.(uid(5), scroll.position[0], scroll.position[1]);
     for (let i = 0; i < 7; i++) sender.sendString(scroll.lines[i] ?? "", uid(9 + i));
   }
@@ -1684,6 +1694,35 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     RESCUE_TALLY_HELD.delete(player);
     syncRescueQuestVarbits(player);
     finish();
+  }
+
+  const RESCUE_SCROLL_MID = new WeakMap();
+  /**
+   * A rescue whose scroll comes in the middle of its finish (RFD-EvilDave ticks 3545-3574): the
+   * stew goes and the ice gate sounds on the tick of the hand-in, the freed guest's lines play,
+   * then the chat closes for the scroll; the `before` speaker (Aris) talks once it is closed.
+   */
+  function finishAroundScroll(player, npcId, rescue, left) {
+    if (rescue.flag === 16) player.getPacketSender().sendSound(1860, 1, 0);
+    RESCUE_SCROLL_MID.set(player, rescue.scroll);
+    require("../QuestRuntime").startTranscript(api, player, npcId, rescue.page, rescue.finish, (raw) => {
+      // Evil Dave's page writes the count as "[X] council member[s]".
+      const steps = JSON.parse(JSON.stringify(raw).replaceAll("[number]", String(left))
+        .replaceAll("[X] council member[s]", `${left} council member${left === 1 ? "" : "s"}`));
+      const at = steps.findIndex((step) => step.speaker === rescue.scroll.before);
+      return at < 0 ? steps : [...steps.slice(0, at), { type: "action", action: "recipe-for-disaster:rescue-scroll" }, ...steps.slice(at)];
+    });
+  }
+  /** The `before` scroll's place in the finish: the chat waits until the scroll is closed. */
+  function handleRescueScrollAction(action) {
+    const scroll = action.player && RESCUE_SCROLL_MID.get(action.player);
+    if (action.action !== "recipe-for-disaster:rescue-scroll" || !scroll) return;
+    action.handled = true;
+    action.wait = (resume) => {
+      RESCUE_SCROLL_MID.delete(action.player);
+      openRescueScroll(action.player, scroll);
+      RESCUE_SCROLL_PENDING.set(action.player, resume);
+    };
   }
 
   function councilObjectRescue(event) {
@@ -3963,6 +4002,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleAmikWiseOldManChoice);
   api.onCustomEvent("interface:closed", handleAmikWiseOldManBriefingClosed);
   api.onCustomEvent("npc-dialogue:condition", handleGuideConditionGrant);
+  api.onCustomEvent("npc-dialogue:action", handleRescueScrollAction);
   api.onCustomEvent("npc-dialogue:action", handleFeastAction);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleFeastLine);

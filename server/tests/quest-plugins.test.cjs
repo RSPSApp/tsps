@@ -20702,7 +20702,7 @@ test('RFD Awowogei stuffing the snake needs both the sliced red banana and tchik
 });
 
 
-test('RFD goblin cellar ladders connect only the mapped village and cook-room ends', () => {
+test('RFD goblin cellar ladders lead to the intact kitchen until the explosion, then the burnt one', () => {
   const { api: base } = mockApi();
   const objectActions = [];
   const emitted = [];
@@ -20733,7 +20733,8 @@ test('RFD goblin cellar ladders connect only the mapped village and cook-room en
   ladder['Climb-down'](down);
   assert.equal(down.handled, true);
   assert.equal(emitted[0].name, 'ladders:climbDown');
-  assert.deepEqual([emitted[0].event.destination.getX(), emitted[0].event.destination.getY(), emitted[0].event.destination.getZ()], [2980, 9871, 0]);
+  // RFD-GoblinGenerals tick 633: Mudknuckles's kitchen before the explosion.
+  assert.deepEqual([emitted[0].event.destination.getX(), emitted[0].event.destination.getY(), emitted[0].event.destination.getZ()], [2981, 9915, 0]);
 
   const wrong = { player, objectId: 12389, clickType: 1,
     definition: { getActions: () => ['Climb-down'] }, location: { x: 2961, y: 3507, z: 0 }, handled: false };
@@ -20747,6 +20748,20 @@ test('RFD goblin cellar ladders connect only the mapped village and cook-room en
   assert.equal(up.handled, true);
   assert.equal(emitted[1].name, 'ladders:climbUp');
   assert.deepEqual([emitted[1].event.destination.getX(), emitted[1].event.destination.getY(), emitted[1].event.destination.getZ()], [2960, 3506, 0]);
+
+  const kitchenUp = { player, objectId: 12390, clickType: 1,
+    definition: { getActions: () => ['Climb-up'] }, location: { x: 2981, y: 9916, z: 0 }, handled: false };
+  ladder['Climb-up'](kitchenUp);
+  assert.equal(kitchenUp.handled, true);
+  assert.deepEqual([emitted[2].event.destination.getX(), emitted[2].event.destination.getY()], [2960, 3506]);
+
+  // After the cauldron goes up (goblin state bit 2) the ladder leads to the burnt kitchen (tick 1610).
+  attributes.set('recipe-for-disaster:goblin-state', 2);
+  const after = { player, objectId: 12389, clickType: 1,
+    definition: { getActions: () => ['Climb-down'] }, location: { x: 2960, y: 3507, z: 0 }, handled: false };
+  ladder['Climb-down'](after);
+  assert.equal(after.handled, true);
+  assert.deepEqual([emitted[3].event.destination.getX(), emitted[3].event.destination.getY(), emitted[3].event.destination.getZ()], [2981, 9875, 0]);
 });
 
 

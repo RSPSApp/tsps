@@ -41497,7 +41497,10 @@
             "server/plugins/interface/EquipmentStats.plugin.js",
             "server/src/main/typescript/elvarg/net/packet/impl/EquipPacketListener.ts",
             "server/scripts/combat-xp-smoke.ts",
-            "server/plugins/areas/WarriorsGuild.plugin.js"
+            "server/plugins/areas/WarriorsGuild.plugin.js",
+            "server/plugins/combat/DragonfireProtection.js",
+            "docs/dragonfire.md",
+            "server/tests/dragonfire.test.cjs"
           ],
           "devNotes": [
             "Main 4b1eac7f6: #1254 matches the Wiki dragonfire table: shield alone max 5, Protect from Magic max 10, antifire subtracted after the roll, every shield by cache name.",
@@ -41508,7 +41511,8 @@
             "WarriorsGuild supplies ordered bronze-to-rune defender drops and rune-unlocked dragon defenders; the catapult defensive shield has a dedicated equipment/interface flow. Other shield passives remain incomplete.",
             "PR #797 (4b572c780): finished the remaining Weapons & equipment tasks, so every task is now done.",
             "Main 8403b60db (4 November 2026): #2170 — An unhandled equipment Check/Activate no longer falls through to Remove. Existing named item handlers retain priority. Open follow-up PRs are not credited.",
-            "Main 3b61a15a8 (6 November 2026): #2377 Make Wield and Remove act on the clicked item; #2381 Delete across split stacks, and stop two-handed swaps splitting them; #2534 Implement Ardougne Hard and Elite diary gameplay tasks. Existing completion credit and documented limitations are retained unless explicitly updated below."
+            "Main 3b61a15a8 (6 November 2026): #2377 Make Wield and Remove act on the clicked item; #2381 Delete across split stacks, and stop two-handed swaps splitting them; #2534 Implement Ardougne Hard and Elite diary gameplay tasks. Existing completion credit and documented limitations are retained unless explicitly updated below.",
+            "2026-12-17, branch fix/dragonfire-magic-roll: the Magic accuracy roll of regular dragonfire (chromatic, brutal and metallic dragons, against a player with no anti-dragon shield and no Protect from Magic) now runs the right way round. When the player wins it they read \"You manage to resist some of the dragon fire!\" and take at most 30 (15 with an antifire potion); when the dragon wins it they read \"You're horribly burnt by the dragon fire!\" and take up to the full 50 (35). The two outcomes had been swapped since #1254, so a higher Magic defence meant more full burns (Wiki Dragonfire, revision 15341966: \"When the player wins the accuracy roll, the damage dealt is reduced\"; Vorkath's breath already ran this way). server/plugins/combat/DragonfireProtection.js, docs/dragonfire.md. Verified by server/tests/dragonfire.test.cjs, which now also runs the real accuracy roll (a green dragon burns a 99 Magic, 99 Defence player on about 36% of breaths and a level 1 player on about 95%), and in game over the agent MCP: brutal green dragons in the Ancient Cavern burnt a 99 Magic and Defence player on 30 of 38 breaths and a level 1 player on 36 of 38, and the resisted breaths hit at most 12. The King Black Dragon, Vorkath and Elvarg resolve their own breaths and are unchanged. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {

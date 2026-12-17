@@ -5,7 +5,7 @@ const Data = require("./Data.BeginnerTreasureTrails");
 const { playDig } = require("../trails/Dig.TreasureTrails");
 const Dialogue = require("../trails/Dialogue.TreasureTrails");
 const League = require("../trails/LeagueAreas.TreasureTrails");
-const { TIERS, completedAttribute, sharedCompletedCount, sharedSteps, stepDone } = require("../trails/Tiers.TreasureTrails");
+const { TIERS, completedAttribute, sharedCompletedCount, trailStarted, stepDone, stepsLine } = require("../trails/Tiers.TreasureTrails");
 const TRAIL_META = "treasure-trails:beginner";
 const COMPLETED_ATTRIBUTE = completedAttribute({ name: "beginner" });
 const COUNT_VARBIT_NAME = "collection_clues_beginner_completed";
@@ -59,9 +59,9 @@ function stateOf(item, player = null) {
     item.setMetaValue(TRAIL_META, rerolled);
     return rerolled;
   }
-  const length = lengthFor(player);
-  const state = newStep({ version: 1, token: randomUUID(), revision: 0, completed: sharedSteps(api, player, "beginner", length), length }, Math.random, player);
+  const state = newStep({ version: 1, token: randomUUID(), revision: 0, completed: 0, length: lengthFor(player) }, Math.random, player);
   item.setMetaValue(TRAIL_META, state);
+  trailStarted(api, player, "beginner");
   return state;
 }
 
@@ -101,7 +101,7 @@ function checkSteps(event) {
   const item = clicked(event, data().scroll);
   if (!item) return false;
   // rsprox: "You have completed N steps on this beginner clue scroll."
-  event.player.sendMessage(`You have completed ${stateOf(item, event.player).completed} steps on this beginner clue scroll.`);
+  event.player.sendMessage(stepsLine(stateOf(item, event.player).completed, "beginner"));
   return true;
 }
 
@@ -364,6 +364,7 @@ module.exports = function attachBeginnerTreasureTrails(pluginApi) {
   for (const tier of TIERS) api.persistAttribute(completedAttribute(tier), 0);
   api.onItemAction("Clue scroll (beginner)", { Read: read, "Check steps": checkSteps });
   api.onCustomEvent("treasure-trails:box-check", canOpenBox);
+  api.onCustomEvent("treasure-trails:clue-gained", ({ player }) => { trails(player, true); });
   api.onItemAction("Strange device", { Feel: feel });
   api.onBeforeNpcInteraction(talk);
   api.onCanUseItem(dig);

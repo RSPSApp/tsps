@@ -109,22 +109,25 @@ work on another of the same tier.
 - **Paused while logged out.** Wiki Guide:Clue Juggling: "Logging out pauses
   the timer". The Wiki's beginner clue page says instead that the timers reset
   at a logout; no recording shows either.
-- **One step count per tier.** Steps done belong to the tier, not to the
-  scroll. rsprox 91 (Leagues V, ticks 14320-14381): a beginner clue fresh from
-  a scroll box read "You have completed 2 steps on this beginner clue scroll."
-  (tick 14364). Those were the two steps done on the clue dropped at 14356, and
-  the new clue gave its casket one step later. The runtimes ask
-  `treasure-trails:step-count` {player, tier, count} when a trail starts and
-  send `treasure-trails:step-done` {player, tier, completed, casket} after each
-  step. The count is saved per tier (`treasure-trails:<tier>-step-count`).
-  - A step moves the tier's clues on the floor with it. A clue's own length
-    stays its own, so a clue whose count reaches its length ends on its next
-    step.
-  - A new clue starts at the count. Opening a scroll box does not reset it,
-    although the Wiki guide says it does: the recording wins.
-  - A casket sets the count, and every clue of the tier on the floor, back
-    to 0 (Wiki guide: "the steps-progress on all scrolls on the ground will be
-    reset to zero").
+- **Steps done are the tier's.**
+  - A new clue (from a box, a vessel or the floor) sets them back to 0, for the
+    tier's clues on the floor too, as soon as it is obtained. Normal-world
+    recording, rev 243, 17 December 2026 (local capture): an elite clue reads
+    "You have completed 1 step on this elite clue scroll." (tick 241) and is
+    dropped (251); a scroll box is opened (253); the new clue reads 0 steps
+    (264), and so does the first one once picked up again (276). Wiki
+    Guide:Clue Juggling says the same.
+  - Recorded difference: in rsprox 91 (Leagues V, rev 227) a beginner clue
+    fresh from a box read 2 steps (tick 14364). That is a league world, from
+    2024, so the normal-world recording and the Wiki are followed.
+  - A step counts for the tier's clues on the floor as well, and a casket sets
+    them back to 0 (Wiki Guide:Clue Juggling, no recording). A clue keeps its
+    own length, so one at its last step ends on its next.
+  - `treasure-trails:clue-gained` {player, tier} tells the runtimes to start a
+    new clue's trail, so a box's clue arrives as its step's own item (ticks 117
+    and 253). They answer with `treasure-trails:trail-started` {player, tier},
+    and send `treasure-trails:step-done` {player, tier, completed, casket}
+    after each step.
 - **Not done.** Dropped clues do not survive a server restart, as no ground
   item does (the Wiki says live keeps them through a system update). There are
   no other worlds for them to follow the player to.

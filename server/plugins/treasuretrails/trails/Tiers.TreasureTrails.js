@@ -31,17 +31,9 @@ function sharedCompletedCount(player) {
   return TIERS.reduce((sum, tier) => sum + (Number(player.getAttribute(completedAttribute(tier))) || 0), beginner);
 }
 
-/**
- * "treasure-trails:step-count" { player, tier, count }: the steps done on the tier's trail, which every clue of the
- * tier shares (rsprox 91, Leagues V, tick 14364: a beginner clue fresh from a box read "You have completed 2 steps",
- * the two done on the clue then on the floor, and gave its casket one step later). A new trail starts there, short
- * of its own last step.
- */
-function sharedSteps(api, player, tier, length) {
-  if (!player) return 0;
-  const request = { player, tier, count: 0 };
-  api?.emitCustomEvent?.("treasure-trails:step-count", request);
-  return Number.isInteger(request.count) ? Math.max(0, Math.min(length - 1, request.count)) : 0;
+/** "treasure-trails:trail-started" { player, tier }: a new clue's trail began, at no steps done. */
+function trailStarted(api, player, tier) {
+  if (player) api?.emitCustomEvent?.("treasure-trails:trail-started", { player, tier });
 }
 
 /** "treasure-trails:step-done" { player, tier, completed, casket }: a step was finished; `casket` when it ended the trail. */
@@ -49,4 +41,9 @@ function stepDone(api, player, tier, completed, casket) {
   api?.emitCustomEvent?.("treasure-trails:step-done", { player, tier, completed, casket });
 }
 
-module.exports = { TIERS, byName, META_PREFIX, completedAttribute, sharedCompletedCount, sharedSteps, stepDone };
+/** Check steps' line: "1 step" (rsprox 1034, a master clue), "N steps" otherwise. */
+function stepsLine(completed, tier) {
+  return `You have completed ${completed} ${completed === 1 ? "step" : "steps"} on this ${tier} clue scroll.`;
+}
+
+module.exports = { TIERS, byName, META_PREFIX, completedAttribute, sharedCompletedCount, trailStarted, stepDone, stepsLine };

@@ -6,15 +6,13 @@
 // "Miscellaneous Quality of Life Changes" (6 March 2024): player-dropped clues last an hour, not two minutes; NPC
 // drops unchanged. Wiki "Guide:Clue Juggling": challenge scrolls and Mimics too, and "Logging out pauses the timer".
 //
-// The steps done are the tier's, shared by every clue of it: rsprox 91 (Leagues V) tick 14364, a beginner clue just out
-// of a scroll box reads "You have completed 2 steps", the two done on the clue dropped the tick before, and gives its
-// casket one step later. So a step moves the clues on the floor too, a new clue starts at the count (opening a box
-// does not reset it, as the Wiki guide says it does), and a casket sets every clue of the tier back to 0 (the guide).
+// The steps done are the tier's. A new clue sets them back to 0, the clues on the floor too: a normal-world recording
+// (rev 243, 17 December 2026) has an elite clue at "1 step" (tick 241) dropped (251), a scroll box opened (253), and
+// both the new clue (264) and the first one, picked up again (276), at "0 steps". Wiki "Guide:Clue Juggling" says the
+// same, that a step counts for the clue on the floor as well, and that a reward sets the floor's clues back to 0.
 const JUGGLE_DESPAWN_TICKS = 6100;
 const JUGGLED = /^(Clue scroll|Challenge scroll) \((beginner|easy|medium|hard|elite|master)\)$/;
 const TIERS = Object.freeze(["beginner", "easy", "medium", "hard", "elite", "master"]);
-/** The steps done on the tier's trail. */
-const stepCountAttribute = tier => `treasure-trails:${tier}-step-count`;
 const trailMeta = tier => `treasure-trails:${tier}`;
 let api, core;
 const kinds = new Map();
@@ -41,16 +39,9 @@ function onFloor(player) {
 function pause({ player }) { onFloor(player).forEach(stack => stack.setAgingPaused(true)); }
 function resume({ player }) { onFloor(player).forEach(stack => stack.setAgingPaused(false)); }
 
-function stepCount(request) {
-  if (!request?.player || !TIERS.includes(request.tier)) return;
-  request.count = Math.max(0, Number(request.player.getAttribute(stepCountAttribute(request.tier))) || 0);
-}
-
-/** The count moves with the step; each of the tier's started clues on the floor follows it, short of its own last step. */
-function stepDone({ player, tier, completed, casket }) {
+/** The tier's started clues on the floor stand at `count` steps, short of their own last one. */
+function setFloorSteps(player, tier, count) {
   if (!player || !TIERS.includes(tier)) return;
-  const count = casket ? 0 : Math.max(0, completed);
-  player.setAttribute(stepCountAttribute(tier), count);
   for (const stack of core.ItemOnGroundManager.ownedBy(player.getUsername())) {
     const item = stack.getItem();
     const state = clueTier(item.getId()) === tier ? item.getMetaValue(trailMeta(tier)) : null;
@@ -59,14 +50,16 @@ function stepDone({ player, tier, completed, casket }) {
   }
 }
 
+function trailStarted({ player, tier }) { setFloorSteps(player, tier, 0); }
+function stepDone({ player, tier, completed, casket }) { setFloorSteps(player, tier, casket ? 0 : completed); }
+
 function attach(pluginApi) {
   api = pluginApi; core = api.core;
-  for (const tier of TIERS) api.persistAttribute(stepCountAttribute(tier), 0);
   api.onItemDropPolicy(dropPolicy);
   api.onPlayerLogout(pause);
   api.onPlayerLogin(resume);
-  api.onCustomEvent("treasure-trails:step-count", stepCount);
+  api.onCustomEvent("treasure-trails:trail-started", trailStarted);
   api.onCustomEvent("treasure-trails:step-done", stepDone);
 }
 
-module.exports = { attach, JUGGLE_DESPAWN_TICKS, stepCountAttribute, juggled, onFloor, dropPolicy, pause, resume, stepCount, stepDone };
+module.exports = { attach, JUGGLE_DESPAWN_TICKS };

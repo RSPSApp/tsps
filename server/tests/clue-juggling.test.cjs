@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/clue-juggling.test.cjs
 // Clue juggling: a dropped clue scroll, challenge scroll or Mimic lies an hour (rsprox 91, 1768: despawn=6100,
 // ownership=self, neverturnpublic=true), its timer paused while its owner is logged out (Wiki Guide:Clue Juggling),
-// and the steps done are the tier's, shared by every clue of it (rsprox 91 tick 14364).
+// and the steps done are the tier's: a new clue sets them back to 0, on the floor too (normal-world recording, rev 243).
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { Server } = require("../dist/Server");
@@ -18,9 +18,12 @@ const { DropItemPacketListener } = require("../dist/net/packet/impl/DropItemPack
 const { Wilderness } = require("../dist/game/content/wilderness/Wilderness");
 const { Sounds } = require("../dist/game/Sounds");
 const Juggling = require("../plugins/treasuretrails/Juggling.ClueCapacity");
+const { Inventory } = require("../dist/game/model/container/impl/Inventory");
+const CapacityPlugin = require("../plugins/treasuretrails/ClueCapacity.plugin");
+const TrailsPlugin = require("../plugins/treasuretrails/TreasureTrails.plugin");
+const Trails = require("../plugins/treasuretrails/trails/Runtime.TreasureTrails");
 const BeginnerPlugin = require("../plugins/treasuretrails/BeginnerTreasureTrails.plugin");
 const Beginner = require("../plugins/treasuretrails/beginner/Runtime.BeginnerTreasureTrails");
-const Tiers = require("../plugins/treasuretrails/trails/Tiers.TreasureTrails");
 
 const core = PluginManager.getCoreApi();
 const I = core.ItemIdentifiers;
@@ -112,104 +115,120 @@ test("the juggled clue's timer runs out after 6100 ticks, and stops while its ow
   assert.ok(World.getProcessCycle() - added > 16000);
 }));
 
-/** A beginner clue of `NAME`'s on the floor, its trail `completed` of `length` steps. */
-function floorClue(completed, length, token) {
-  const item = new Item(I.CLUE_SCROLL_BEGINNER_, 1).setMetaValue(Beginner.TRAIL_META,
-    { version: 1, token, revision: 1, completed, length, row: Beginner.data().steps[0].row, task: null, hotcold: null, previous: null });
-  const stack = new ItemOnGround(State.SEEN_BY_PLAYER, NAME, new Location(3222, 3218, 0), item, false, -1, null);
-  stack.setDespawnDelay(Juggling.JUGGLE_DESPAWN_TICKS);
-  World.getItems().push(stack);
-  return stack;
-}
-
-function beginner() {
-  const { api } = attach();
+/** The clue plugins as the game loads them, on one event bus, with a real inventory, drop path and ground pickup. */
+function game(t) {
+  const events = new Map(), actions = new Map(), said = [], hooks = {};
+  const emit = (name, request) => { for (const fn of events.get(name) ?? []) fn(request); };
+  const target = { core: { ...core, WorldDefinition: { isMembersWorld: () => true } }, emitCustomEvent: emit,
+    onCustomEvent: (name, fn) => events.set(name, [...(events.get(name) ?? []), fn]),
+    onItemAction: (name, handlers) => actions.set(name, { ...actions.get(name), ...handlers }),
+    onItemDropPolicy: fn => { hooks.drop = fn; } };
+  const api = new Proxy(target, { get: (object, key) => key in object ? object[key] : () => {} });
   const p = player();
-  p.getEquipment = () => ({ getItems: () => [] });
-  p.getDialogueManager = () => ({ startDialogues(chain) { for (const d of chain.getDialogues().values()) if (d instanceof core.ActionDialogue) d.send(p); } });
-  const inventory = p.getInventory();
-  Object.assign(inventory, {
-    getFreeSlots: () => p.slots.filter(i => !i).length, isFull: () => !p.slots.includes(null),
-    deleteAtSlot(slot, amount) { const item = p.slots[slot]; if (item.getAmount() <= amount) p.slots[slot] = null; else item.setAmount(item.getAmount() - amount); },
-    adds(id, amount) { p.slots[p.slots.indexOf(null)] = new Item(id, amount); },
-  });
-  BeginnerPlugin.register(new Proxy(api, { get: (target, key) => key in target ? target[key] : () => {} }));
-  return p;
+  Object.assign(p, { getAsPlayer: () => p, getEquipment: () => ({ getItems: () => [] }), getBank: () => ({ getItems: () => [] }),
+    getSkillManager: () => ({ getCurrentLevel: () => 99, stopSkillable() {}, addExperiences() {} }), isRegistered: () => true,
+    getMovementQueue: () => ({ reset() {} }), getLastItemPickup: () => ({ reset() {} }),
+    getDialogueManager: () => ({ startDialogues() {} }), sendMessage: message => said.push(message) });
+  const inventory = new Inventory(p);
+  p.getInventory = () => inventory;
+  for (const plugin of [CapacityPlugin, BeginnerPlugin, TrailsPlugin]) plugin.register(api);
+  t.mock.method(PluginManager, "emitItemDropPolicy", event => { hooks.drop(event); return event.handled === true; });
+  t.mock.method(PluginManager, "emitCustomEvent", emit);
+  t.mock.method(PluginManager, "emitGroundItemPickup", () => false);
+  t.mock.method(Wilderness, "isIn", () => false);
+  t.mock.method(Sounds, "sendSound", () => {});
+  const clue = tier => inventory.getItems().findIndex(item => item?.getAmount() > 0 && core.ItemDefinition.forId(item.getId()).getName() === `Clue scroll (${tier})`);
+  const act = (slot, option) => {
+    const item = inventory.getItems()[slot];
+    return actions.get(core.ItemDefinition.forId(item.getId()).getName())[option]({ player: p, slot, item, itemId: item.getId() });
+  };
+  return { p, inventory, said, clue, emit,
+    open(tier, kind = "SCROLL_BOX") {
+      const id = I[`${kind}_${tier.toUpperCase()}_`];
+      inventory.adds(id, 1);
+      act(inventory.getItems().findIndex(item => item?.getId() === id), "Open");
+    },
+    check(tier) { said.length = 0; act(clue(tier), "Check steps"); return said.at(-1); },
+    step(tier) {
+      const [trail] = (tier === "beginner" ? Beginner : Trails).trails(p);
+      if (tier !== "beginner") return Trails.advance(p, trail);
+      // Long enough that this step is not its last.
+      trail.item.setMetaValue(Beginner.TRAIL_META, { ...trail.state, length: 3 });
+      return Beginner.advance(p, Beginner.trails(p)[0]);
+    },
+    drop(tier) {
+      const slot = clue(tier), before = new Set(World.getItems());
+      DropItemPacketListener.drop(p, inventory.getItems()[slot].getId(), INVENTORY, slot);
+      return World.getItems().find(stack => !before.has(stack));
+    },
+    take: stack => ItemOnGroundManager.transferToInventory(p, stack) };
 }
 
-/** A fresh beginner clue in slot `slot`, its trail started as Read starts it, `length` steps long. */
-function start(p, length, slot = 0) {
-  p.slots[slot] = new Item(I.CLUE_SCROLL_BEGINNER_, 1);
-  const random = Math.random;
-  // Beginner length: under 0.1 one step, under 0.55 two, else three.
-  Math.random = () => ({ 1: 0.05, 2: 0.3, 3: 0.9 })[length];
-  try { Beginner.stateOf(p.slots[slot], p); } finally { Math.random = random; }
-  return Beginner.trails(p).find(trail => trail.slot === slot);
+const steps = (count, tier) => `You have completed ${count} on this ${tier} clue scroll.`;
+
+// The recording (normal world, rev 243): check 241, drop 251, box 253, check 264, drop 272, take 274, check 276.
+for (const tier of ["elite", "beginner"]) {
+  test(`${tier}: opening a box sets the new clue and the one on the floor to 0 steps, read or not`, t => withWorld(() => {
+    const f = game(t);
+    f.open(tier);
+    assert.equal(f.check(tier), steps("0 steps", tier));
+    assert.equal(f.step(tier), true);
+    assert.equal(f.check(tier), steps("1 step", tier));
+    const first = f.drop(tier);
+    f.open(tier);
+    const second = f.drop(tier); // never read or checked: the opening itself resets
+    assert.equal(f.take(first), 1);
+    assert.equal(f.check(tier), steps("0 steps", tier));
+    f.drop(tier);
+    assert.equal(f.take(second), 1);
+    assert.equal(f.check(tier), steps("0 steps", tier));
+  }));
 }
 
-test("a step moves the tier's clues on the floor, short of their own last step", () => withWorld(() => {
-  const p = beginner();
-  const floor = floorClue(0, 3, "floor"), short = floorClue(0, 2, "short");
-  assert.equal(Beginner.advance(p, start(p, 3)), true);
-  assert.equal(floor.getItem().getMetaValue(Beginner.TRAIL_META).completed, 1);
-  assert.equal(short.getItem().getMetaValue(Beginner.TRAIL_META).completed, 1);
-  assert.equal(Beginner.advance(p, Beginner.trails(p)[0]), true);
-  assert.equal(floor.getItem().getMetaValue(Beginner.TRAIL_META).completed, 2);
-  assert.equal(short.getItem().getMetaValue(Beginner.TRAIL_META).completed, 1, "its next step ends it");
-  assert.equal(p.attributes.get(Juggling.stepCountAttribute("beginner")), 2);
+test("the box's clue arrives as its step's own item (recording ticks 117, 253)", t => withWorld(() => {
+  const f = game(t);
+  f.open("elite");
+  const [trail] = Trails.trails(f.p);
+  assert.equal(trail?.item.getId(), trail?.step.itemId);
 }));
 
-// rsprox 91 (Leagues V) ticks 14320-14381: clue C, fresh from a box, has two steps done, is dropped (14356); D, fresh
-// from the next box, reads "You have completed 2 steps on this beginner clue scroll." (14364) and gives its casket one
-// step later (14381).
-test("a new clue starts at the tier's count, and a casket sets every clue of the tier back to 0 (rsprox 91)", () => withWorld(() => {
-  const p = beginner();
-  const juggled = floorClue(1, 3, "juggled");
-  start(p, 3);
-  assert.equal(Beginner.trails(p)[0].state.completed, 0);
-  Beginner.advance(p, Beginner.trails(p)[0]);
-  Beginner.advance(p, Beginner.trails(p)[0]);
-  p.slots[0] = null; // C on the floor
-  const d = start(p, 3);
-  assert.equal(d.state.completed, 2);
-  const said = [];
-  p.sendMessage = message => said.push(message);
-  Beginner.checkSteps({ player: p, slot: d.slot, item: d.item, itemId: d.item.getId() });
-  assert.deepEqual(said, ["You have completed 2 steps on this beginner clue scroll."]);
-  assert.equal(Beginner.advance(p, d), true);
-  assert.equal(p.slots[0].getId(), Beginner.data().casket, "one more step gives the casket");
-  assert.equal(juggled.getItem().getMetaValue(Beginner.TRAIL_META).completed, 0, "Wiki: reset to zero on the reward");
-  assert.equal(p.attributes.get(Juggling.stepCountAttribute("beginner")), 0);
-  p.slots[0] = null;
-  assert.equal(start(p, 3).state.completed, 0);
+test("a new clue taken from the floor resets the tier; a started one does not, nor does another tier's", t => withWorld(() => {
+  const f = game(t);
+  f.open("elite"); f.step("elite");
+  const started = f.drop("elite");
+  f.open("hard");
+  assert.equal(f.take(started), 1);
+  assert.equal(f.check("elite"), steps("1 step", "elite"));
+  const again = f.drop("elite");
+  const fresh = ItemOnGroundManager.registerLocation(f.p, new Item(I.CLUE_SCROLL_ELITE_, 1), f.p.getLocation(), null);
+  assert.equal(f.take(fresh), 1);
+  f.drop("elite");
+  assert.equal(f.take(again), 1);
+  assert.equal(f.check("elite"), steps("0 steps", "elite"));
 }));
 
-test("the shared count never starts a trail at or past its own end", () => {
-  const { api } = attach();
-  const p = player();
-  p.attributes.set(Juggling.stepCountAttribute("hard"), 9);
-  assert.equal(Tiers.sharedSteps(api, p, "hard", 4), 3);
-  assert.equal(Tiers.sharedSteps(api, p, "easy", 4), 0);
-  assert.equal(Tiers.sharedSteps(api, null, "hard", 4), 0);
-});
+test("a step counts for the tier's clue on the floor, and a casket sets it back to 0 (Wiki)", t => withWorld(() => {
+  const f = game(t);
+  f.open("elite");
+  const first = f.drop("elite");
+  f.open("elite");
+  f.step("elite"); f.step("elite");
+  const second = f.drop("elite");
+  f.take(first);
+  assert.equal(f.check("elite"), steps("2 steps", "elite"));
+  for (let i = 0; i < 7 && f.clue("elite") >= 0; i++) f.step("elite");
+  assert.equal(f.inventory.getAmount(I.REWARD_CASKET_ELITE_), 1);
+  f.take(second);
+  assert.equal(f.check("elite"), steps("0 steps", "elite"));
+}));
 
-test("the easy to master runtime shares the count too: a step moves the floor, a new trail starts at it", () => withWorld(() => {
-  const { api } = attach();
-  const TrailsPlugin = require("../plugins/treasuretrails/TreasureTrails.plugin");
-  const Trails = require("../plugins/treasuretrails/trails/Runtime.TreasureTrails");
-  const easy = Tiers.byName.get("easy");
-  const p = player();
-  Object.assign(p, { getEquipment: () => ({ getItems: () => [] }), getSkillManager: () => ({ getCurrentLevel: () => 99 }),
-    getDialogueManager: () => ({ startDialogues() {} }), getAsPlayer: () => p });
-  TrailsPlugin.register(new Proxy(api, { get: (target, key) => key in target ? target[key] : () => {} }));
-  const step = Trails.data(easy).rollable[0];
-  const floorItem = new Item(step.itemId, 1).setMetaValue(Trails.metaKey(easy), { version: 1, token: "floor", revision: 0, completed: 0, length: 4, row: step.row });
-  const floor = new ItemOnGround(State.SEEN_BY_PLAYER, NAME, new Location(3222, 3218, 0), floorItem, false, -1, null);
-  World.getItems().push(floor);
-  p.slots[0] = new Item(step.itemId, 1).setMetaValue(Trails.metaKey(easy), { version: 1, token: "held", revision: 0, completed: 0, length: 4, row: step.row });
-  assert.equal(Trails.advance(p, Trails.trails(p)[0], () => 0.5, {}, false), true);
-  assert.equal(floor.getItem().getMetaValue(Trails.metaKey(easy)).completed, 1);
-  assert.equal(p.attributes.get(Juggling.stepCountAttribute("easy")), 1);
-  p.slots[0] = new Item(I.CLUE_SCROLL_EASY_, 1);
-  assert.equal(Trails.stateOf(p, 0, () => 0.99).state.completed, 1, "a new easy clue starts at the count");
+test("a clue from a bottle, before scroll boxes are unlocked, resets the tier as it is opened", t => withWorld(() => {
+  const f = game(t);
+  f.open("elite"); f.step("elite");
+  const first = f.drop("elite");
+  f.open("elite", "CLUE_BOTTLE");
+  assert.ok(f.clue("elite") >= 0);
+  f.drop("elite");
+  f.take(first);
+  assert.equal(f.check("elite"), steps("0 steps", "elite"));
 }));

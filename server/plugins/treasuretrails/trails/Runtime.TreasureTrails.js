@@ -155,9 +155,6 @@ function tierOfItem(id) {
   return TIERS.find(tier => data(tier).byItem.has(id)) ?? null;
 }
 
-function sharedSteps(player, tier, length) { return Tiers.sharedSteps(api, player, tier, length); }
-function stepDone(player, tier, completed, casket) { Tiers.stepDone(api, player, tier, completed, casket); }
-
 function trailLength(tier, random = Math.random, player = null) {
   const [minimum, maximum] = tier.length;
   const length = minimum + Math.floor(random() * (maximum - minimum + 1));
@@ -213,11 +210,11 @@ function stateOf(player, slot, random = Math.random) {
   }
   // A clue without a trail (a drop, box or vessel) starts one on a random step of its tier.
   const step = pick(League.openSteps(player, data(tier).rollable), random);
-  const length = trailLength(tier, random, player);
-  const state = { version: 1, token: randomUUID(), revision: 0, completed: sharedSteps(player, tier.name, length), length, row: step.row, ...stepState(tier, step, random, player) };
+  const state = { version: 1, token: randomUUID(), revision: 0, completed: 0, length: trailLength(tier, random, player), row: step.row, ...stepState(tier, step, random, player) };
   const replacement = stepItem(tier, step, state);
   inventory.setItem(slot, replacement);
   inventory.refreshItems();
+  Tiers.trailStarted(api, player, tier.name);
   return { tier, item: replacement, slot, state, step };
 }
 
@@ -322,7 +319,7 @@ function checkSteps(event) {
   const tier = tierOfItem(item.getId());
   // A challenge scroll counts its clue's steps; without its clue, the copy it was handed with.
   const completed = stateOf(event.player, event.slot)?.state.completed ?? item.getMetaValue(metaKey(tier))?.completed ?? 0;
-  event.player.sendMessage(`You have completed ${completed} steps on this ${tier.name} clue scroll.`);
+  event.player.sendMessage(Tiers.stepsLine(completed, tier.name));
   return true;
 }
 
@@ -396,7 +393,7 @@ function advance(player, snapshot, random = Math.random, said = {}, show = true,
   if (!mergeCasket) inventory.setItem(trail.slot, received);
   inventory.refreshItems();
   if (show) Dialogue.itemBox(player, received.getId(), words);
-  stepDone(player, trail.tier.name, trail.state.completed + 1, casket);
+  Tiers.stepDone(api, player, trail.tier.name, trail.state.completed + 1, casket);
   return true;
 }
 
@@ -909,6 +906,7 @@ module.exports = function attachTreasureTrails(pluginApi) {
   Dialogue.attach(api);
   for (const tier of TIERS) api.onItemAction(`Clue scroll (${tier.name})`, readActions());
   for (const tier of TIERS) api.onItemAction(`Challenge scroll (${tier.name})`, { Read: read, "Check steps": checkSteps, "Check completion": checkCompletion });
+  api.onCustomEvent("treasure-trails:clue-gained", ({ player }) => { startedTrails(player); });
   api.onCustomEvent("npc-drops:add", keyDrop);
   api.onBeforeNpcInteraction(talk);
   api.onBeforeObjectInteraction(search);
@@ -926,4 +924,4 @@ module.exports = function attachTreasureTrails(pluginApi) {
 
 Object.assign(module.exports, { META_PREFIX, EMOTE_RADIUS, MUSIC_RADIUS, data, tierOfItem, trailLength, stateOf, trails, read, checkSteps,
   advance, nextItem, partOffered, puzzleSlot, lightSlot, boxSlot, auxiliarySlot, handOutPuzzle, summon, liveEncounter, partsText, wearing, TORN_PARTS, MASTER_PARTS, startedTrails, stillHeld, rollable, talk, search, keyDrop, killDrop, holdsKillStep, dig, emote, encounterDied,
-  songPlayed, emoteReady, answered, clueText, restore, categoryCount, completedAttribute, metaKey, requirementWaived, stepState, sharedSteps, stepDone });
+  songPlayed, emoteReady, answered, clueText, restore, categoryCount, completedAttribute, metaKey, requirementWaived, stepState });

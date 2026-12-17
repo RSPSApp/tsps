@@ -40,6 +40,12 @@ function gridPerks(player) {
   return Array.isArray(query.keys) ? query.keys : null;
 }
 
+/** Whether a league's character loses this item on death: Trailblazer (2020)'s axe, pickaxe and harpoon (`infernalGathering.destroyOnDeath`). */
+function destroyedOnDeath(type, itemId) {
+  const gathering = data.effects.infernalGathering;
+  return gathering.destroyOnDeath.includes(type) && [gathering.axe, gathering.pickaxe, gathering.harpoon].includes(itemId);
+}
+
 /** The league whose per-league effect settings apply: the character's, or Grid Master's. */
 function effectLeague(player) {
   return leagueOf(player) ?? (gridPerks(player) ? GRID_EFFECT_LEAGUE : null);
@@ -303,7 +309,7 @@ function message(key, values = {}, type = null) {
 }
 
 module.exports = {
-  init, leagueOf, effectLeague, gridPerks, GRID_EFFECT_LEAGUE, catalog, league, relic, chosen, points, highestTier, hasRelic, effectActive, reloadedPick,
+  init, leagueOf, effectLeague, destroyedOnDeath, gridPerks, GRID_EFFECT_LEAGUE, catalog, league, relic, chosen, points, highestTier, hasRelic, effectActive, reloadedPick,
   RELOADED_ATTRIBUTE, reloadedTiers, cacheLeague, slug, ids, message, maxHitFor, restoreSpecial, bankHasRoom, bank, noted, multipliable,
   multipliedLoot, isPotion, hasStackableSecondary, batchActions, derivedHit, isBuildingDerivedHit,
   RELICS_ATTRIBUTE, structIds,

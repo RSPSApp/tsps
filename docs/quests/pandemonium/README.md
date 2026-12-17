@@ -19,8 +19,27 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
 
 ## Findings
 
-- **open** The raft gangplank's Board-previous does nothing; live boards the last boat with it
-  (rsprox 242 tick 3613). General Sailing, not this quest's code.
+- **fixed** Board-previous did nothing on any port's gangplank; live boards the last boat with it
+  (rsprox 242, 1002482 tick 3613).
+- **fixed** On Will and Anne's ship: Trim and Disembark did nothing, the sails and mast had only some
+  of the skiff's animations, and boarding put the camera on the ship instead of the player.
+- **fixed** The ship's position wasn't saved, and neither was having left it: a relog put the player
+  back aboard, away from the wreck.
+- **fixed** Only lowering the sails counted as arriving. Letting go of the helm at the wreck didn't,
+  and the hook then said to sail there. Stage 12 was stuck if the explanation was interrupted.
+- **fixed** Cutscenes: the fade hid the push and lifted before the player lay on the beach; the beach
+  showed again on the way to the pub and the walk there was missing; the sets ended in black; boarding,
+  the shipyard trip and Old Grog's exit moved people in view. All on live's ticks now (below).
+- **fixed** The client lifted a fade on the old place while the new map was still building ("Loading -
+  please wait"). Every faded teleport had this. The fade now waits for the new
+  map, as live's does, and so does the server's close of it (for up to 10 seconds).
+- **fixed** Walking away during one of Jim's two camera shots left the camera there.
+- **open** The ship can appear a moment after the screen fades in on boarding: the client builds it apart
+  from the map. Seen in a slow software-rendered client.
+- **open** The client has no packet to hide object menus (live's `hidelocops`) during Jim's shots; NPC
+  and item menus are hidden.
+- **open** The client draws the deck without its players and NPCs for one frame shortly after the sails
+  are set and after the helm is let go. The ship itself stays. Seen in a 10 fps clip; cause not traced.
 - **open** Live sends "You trim the sails, ..." on the spam channel; Sailing sends it as a game
   message. General Sailing.
 - **open** The dump has "notice boards found *in* various ports" (VOIS_P) where live says "*at*",
@@ -74,10 +93,22 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
 - **Ledger tables** (not in this world's maps; the quest places them): Port Sarim's 60322 at
   3028,3194 rotation 3 and the Pandemonium's 60324 at 3061,2985 rotation 1. Their access mask (27)
   leaves one side open, and live uses them from 3029,3194 (east) and 3060,2985 (west).
-- **Relog on the voyage** (ours; no capture relogs aboard): the ship is rebuilt at the start with the
-  player on deck, not at the helm, as an owned boat's login is. The HUD shows the helm step and
-  arrow; Navigate takes the helm and, if the sails were up before the relog, raises them again.
-  Rev 231 had the hook at (3,4) and the sails at (4,4); rev 235 the hook at (3,2).
+- **Start**: the ship starts at 3054.5,3193.5 in every rev 242 recording. The camera stays on the
+  player when boarding and moves to the ship when the helm is taken. Boarding plays sound 10754 and
+  says "You board the boat."; the sails' at-rest animations play the tick after.
+- **Animations**: the ship uses the skiff's set (`boatType` in `static-ships.json`) for its helm, mast,
+  sails and trim.
+- **Relog on the voyage** (ours; no capture relogs aboard): the ship is where it was left, stopped, with
+  the player on deck and the helm free, as an owned boat's login is. Beside the wreck it arrives. A
+  stage 12 or 14 save with no position gets one of live's stops, 3032,3039.75.
+- **Going ashore** (ours; no capture does it): the crew's "go back" and Disembark at Port Sarim both
+  fade to the dock beside Will and Anne, with no teleport animation. Anywhere else Disembark says the
+  boat isn't close enough. After that, a teleport or a death, a login stays ashore; Will and Anne
+  take the player aboard again, from the start before stage 12 and at the wreck from 12 on.
+- **At the wreck** (ours): however the ship stops within the arrival range counts as arriving. At stage
+  12 the hook, helm and sails replay the crew's explanation; at 14 the helm and sails give "Time for
+  some salvaging".
+- **Older decks**: rev 231 had the hook at (3,4) and the sails at (4,4); rev 235 the hook at (3,2).
 - **Intro HUD**: interface 345 on overlay_hud, opened on boarding (and at the shipyard), closed at
   Deploy (and at the shipyard portal). Clientscript 627 picks its text: 1 helm, 2 heading, 3 stop
   (sails set, and after each lull), 5 trim (gust), 6 boost (trimmed), 12 stop here, 0 at arrival,
@@ -112,6 +143,18 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
   the materials required to build the cargo hold." is a game message, then Jim's line.
 - **Shipyard visit**: fade, Junior Jim (14973) at 2083,2724; the portal's Exit at stage 30 fades back
   to the docks and Jim carries on from "Okay, looks like that's you all sorted, mate".
+- **Cutscene ticks** (1001910, 1001955, 1002185, 1002482; fades are `fade_overlay` cycles):
+  - boarding: 0 fade out (15), 1 aboard, 2 fade in, 3 Will speaks.
+  - Deploy: 0 fade out (50), 2 the set, 3 camera, 4 fade in, 6 "Right then, let's give this a go".
+    The player walks up to Will on "What do you make of these?".
+  - the push: 0 the push (13083, 13084), 1 fade out and silence, 7 the shore, 8 lying down (10044) and
+    the camera, 11 fade in (80), 12 getting up (8328), 14 "Eugh...".
+  - to the pub: four steps from tick 0, 2 fade out, 4 the landing at 3049,2970, 6 fade in, two steps to
+    3050,2968, then Steve.
+  - to the shipyard: 0 fade out (15), 1 there, 2 fade in, 3 Jim speaks.
+  - Old Grog: 0 fade out, 1 minimap off, 3 gone, 4 fade in and the box's continue.
+  - During the salvage scene and Jim's shots `fov_clamp` (varbit 4606) is 3 and 4, and NPC and item menus
+    are hidden.
 - **Item boxes**: the cup (shown, given), saw, hammer, log book (31985: given, updated), crate
   (picked up, delivered), and Jim's tutorials: shipwright icon 32916, port task board 32913 with
   camera 3063,2985,640 to 3058,2986,280 and an arrow at 3058,2986 centre 140, log 31986 with camera
@@ -123,6 +166,25 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
   at the delivery (100 XP) and level 5 at completion (Wiki: 300 XP).
 
 ## Runs
+
+### 2026-12-16 · agent · claude-fable-5-2 (cutscenes)
+
+- **Scope:** the cutscenes, on `fix/pandemonium-cutscenes`, recorded in the vision client at about 4 fps
+  and compared with the rev 242 recordings.
+- **Result:** Deploy to the pub, the shipyard trip, Old Grog, Jim's two shots and boarding.
+- **Not checked:** how smooth the fades are; 4 fps can't show it.
+
+### 2026-12-16 · agent · claude-fable-5-2
+
+- **Scope:** the voyage only, stages 6 to 16, on `fix/pandemonium-voyage`, with test accounts over the
+  agent MCP.
+- **Result:** Disembark and "go back" to Port Sarim and a relog after each; a relog halfway, at the
+  wreck with the explanation unfinished, and at stage 14; Trim; arriving with Stop-navigating; the
+  hook replaying the explanation, then Deploy through to Steve. Board-previous boards a boat at the
+  Pandemonium and is refused at Port Sarim.
+- **Vision client:** the sail and mast at rest, filling and settling match an owned skiff's. See the
+  open one-frame flicker above.
+- **Not checked:** Board-previous with two boats in game (covered by a test).
 
 ### 2026-11-12 · agent · claude-opus-5-5
 

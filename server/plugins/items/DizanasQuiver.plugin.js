@@ -714,7 +714,7 @@ function shouldKeepQuiver({ player, item }) {
 }
 
 function dropCoins(event, amount) {
-  if (!event.location) return;
+  if (!event.location || !PlayerDeathTask.allowsLoot(event.player, event.killer, COINS)) return;
   const { Item, ItemOnGroundManager } = core();
   ItemOnGroundManager.registerLocation(PlayerDeathTask.lootOwner(event.player, event.killer), new Item(COINS, amount), event.location);
 }

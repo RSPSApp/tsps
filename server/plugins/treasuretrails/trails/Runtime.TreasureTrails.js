@@ -66,7 +66,15 @@ function loadCatalogue(tier) {
   loaded.parts = loaded.steps.filter(step => isPart(loaded, step) && partRollable(step));
   loaded.hotcold = loaded.steps.filter(step => step.family === "hotcold");
   loaded.rollable = loaded.steps.filter(step => rollable(loaded, step));
+  // A kill step has no tile: the league rule reads where its NPCs spawn (LeagueAreas stepOpen).
+  for (const step of loaded.steps) if (step.target === "kill") step.sites = spawnSites(step.npcIds);
   return loaded;
+}
+
+/** The world-spawn tiles (npc-spawns.json) of any of `npcIds`. */
+function spawnSites(npcIds) {
+  const ids = new Set(npcIds);
+  return NPC_SPAWNS.filter(entry => ids.has(entry.id ?? core.NpcIdentifiers[entry.key])).map(entry => ({ x: entry.x, y: entry.y }));
 }
 
 let spawned = null;
@@ -136,7 +144,7 @@ function stepState(tier, step, random = Math.random, player = null) {
   // Parts the player's unlocked areas allow come first; with fewer than three, every offered part is kept.
   const offered = data(tier).parts.filter(part => partOffered(player, part));
   const unlocked = League.unlockedAreas(player);
-  const allowed = offered.filter(part => League.open(player, part.location, unlocked));
+  const allowed = offered.filter(part => League.stepOpen(player, part, unlocked));
   const pool = allowed.length >= 3 ? allowed : offered, parts = [];
   while (parts.length < 3) parts.push(pool.splice(Math.floor(random() * pool.length), 1)[0].row);
   return { parts, found: [false, false, false] };
@@ -191,7 +199,7 @@ function stateOf(player, slot, random = Math.random) {
     return trails(player).find(trail => trail.state.token === current?.token && trail.state.revision === current?.revision) ?? null;
   if (validState(tier, item, current)) {
     const kept = { tier, item, slot, state: current, step: data(tier).byRow.get(current.row) };
-    if (!player || League.open(player, kept.step.location, League.unlockedAreas(player))) return kept;
+    if (!player || League.stepOpen(player, kept.step)) return kept;
     // A step in an area the player has since lost is rolled again; the progress is kept.
     const { state, step } = rerollLocked(tier, current, random, player);
     const replacement = stepItem(tier, step, state);

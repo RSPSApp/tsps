@@ -115,7 +115,7 @@
     {"name":"death_hermitcave_entrance","id":3735,"display":"Cave Entrance","option":"Enter","op":1,"x":2857,"y":3578,"z":0,"to":[2269,4752,0],"tick":2,"recordings":1},
     {"name":"death_hermitcave_exit","id":3736,"display":"Cave Exit","option":"Exit","op":1,"x":2268,"y":4750,"z":0,"to":[2858,3577,0],"tick":2,"recordings":1},
     {"name":"desert_laddertop","id":6497,"display":"Ladder","option":"Climb-down","op":1,"x":3233,"y":2897,"z":0,"to":[2913,4954,3],"anim":828,"animTick":2,"tick":3,"recordings":1},
-    {"name":"desert_trasure_back_door_skew","id":6481,"display":"Tunnel","option":"Enter","op":1,"x":3233,"y":2888,"z":0,"to":[3233,9312,0],"anim":844,"animTick":1,"tick":2,"recordings":4},
+    {"name":"desert_trasure_back_door_skew","id":6481,"display":"Tunnel","option":"Enter","op":1,"x":3233,"y":2888,"z":0,"to":[3233,9312,0],"anim":844,"animTick":1,"tick":2,"requires":[{"quest":"desert_treasure_i","refuse":{"message":"This passage doesn't seem to lead anywhere..."}}],"recordings":4},
     {"name":"dk_spiralstairs","id":17143,"display":"Staircase","option":"Climb-up","op":1,"x":3010,"y":3515,"z":0,"to":[3010,3514,1],"tick":2,"recordings":1},
     {"name":"dorgesh_2stairs_posh","id":22941,"display":"Stairs","option":"Climb-up","op":1,"x":2722,"y":5252,"z":1,"to":[2722,5249,3],"tick":2,"recordings":4},
     {"name":"dorgesh_2stairs_posh_top","id":22942,"display":"Stairs","option":"Climb-down","op":1,"x":2722,"y":5250,"z":3,"to":[2722,5255,1],"tick":2,"recordings":1},

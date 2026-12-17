@@ -49,13 +49,23 @@ function setsOff(player) {
 }
 
 /**
+ * Packet sender members that only read. PacketSender names its reads get*, has* and is*, apart
+ * from the world map's two lookups; its other methods write to the client. Symbols and Object's
+ * own members (toString, valueOf) read too, so the sender can still be printed.
+ */
+const READ_NAME = /^(?:get|has|is)[A-Z]|^worldMap(?:Grave|Location)$/;
+const readsOnly = (key) => typeof key !== "string" || key in Object.prototype || READ_NAME.test(key);
+
+/**
  * The area policy as the dying player would meet it, without telling them. Areas answer a refused
  * attack with a message to the attacker (the Wilderness level range, quest rules); the fire is not
- * an attack the player chose, so what their packet sender would send is dropped for the check.
- * Reads still go to their real sender: PK Skull Prevention reads its varbit there, and a stand-in
- * that answered every read with itself made the setting look on for every player, so the fire
- * skipped anyone the dying player would be skulled for attacking. With the setting off, attacks that
- * hit several targets do hit players who have not attacked yet (Wiki: Skull (status) 15409474).
+ * an attack the player chose, so for the check only reads reach their real packet sender. Every
+ * other call is dropped: messages, and writes named otherwise, such as closing an interface or
+ * updating the special attack orb. Reads must still be real: PK Skull Prevention reads its varbit
+ * there, and a stand-in that answered every read with itself made the setting look on for every
+ * player, so the fire skipped anyone the dying player would be skulled for attacking. With the
+ * setting off, attacks that hit several targets do hit players who have not attacked yet (Wiki:
+ * Skull (status) 15409474).
  */
 function allowedQuietly(dying, target) {
   const hadOwn = Object.prototype.hasOwnProperty.call(dying, "getPacketSender");
@@ -63,8 +73,9 @@ function allowedQuietly(dying, target) {
   const sender = own.call(dying) ?? {};
   const mute = new Proxy(sender, {
     get(real, key) {
-      if (typeof key === "string" && key.startsWith("send")) return () => mute;
       const value = Reflect.get(real, key);
+      // A send* the sender lacks is dropped too, so a player without a sender still gets a quiet check.
+      if (!readsOnly(key) && (typeof value === "function" || key.startsWith("send"))) return () => mute;
       return typeof value === "function" ? value.bind(real) : value;
     },
   });

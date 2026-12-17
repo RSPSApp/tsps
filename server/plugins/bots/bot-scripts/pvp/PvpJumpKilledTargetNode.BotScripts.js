@@ -164,7 +164,8 @@ class PvpJumpKilledTargetNode {
     if (server().read.spellbook(player) !== "normal") {
       return false;
     }
-    return !!target && !server().read.teleblocked(target);
+    // The target’s Tele Block timer is private. The game resolves the opening cast.
+    return !!target;
   }
 }
 

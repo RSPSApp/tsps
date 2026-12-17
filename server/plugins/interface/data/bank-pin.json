@@ -15,9 +15,14 @@
   "keypad": {
     "bankTitle": "Bank of Gielinor",
     "settingsTitle": "Bank of Gielinor",
+    "newTitle": "Set new PIN",
+    "confirmTitle": "Confirm new PIN",
     "instruction": "Please enter your PIN using the buttons below.",
+    "newInstruction": "Please choose a new FOUR DIGIT PIN using the buttons below.",
     "_again": "Calibrated: the second entry when setting or changing a PIN.",
-    "again": "Now please enter that number again."
+    "again": "Now please enter that number again.",
+    "_confirmSound": "Recorded: sound 1040 plays as the confirm keypad opens.",
+    "confirmSound": 1040
   },
   "_guardTitles": "The keypad's title for each \"bank-pin:guard\" feature. Recorded: grand-exchange (rsprox 3250), bond (1375), poh-building-mode (a house portal's Build mode, rsprox 2593), boat-recovery (a shipwright's Recover-boat, rsprox 1037). Anything else shows the bank's title, uncalibrated.",
   "guardTitles": { "grand-exchange": "Grand Exchange", "bond": "Old School Bonds", "clan-info": "Clan Info", "poh-building-mode": "Housing Security System",

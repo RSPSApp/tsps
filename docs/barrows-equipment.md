@@ -39,10 +39,11 @@ chance of a second hit for half the damage, Ahrim's 25% chance of 30% more spell
 
 ## Repair
 
-`server/plugins/items/EquipmentRepair.plugin.js` repairs Barrows equipment and the other
-degrading families on one menu; each family answers `equipment-repair:pieces` with its damaged
-inventory pieces and their price at an NPC. Recorded in rsprox 2600 and 2601 (revision 229) and
-the Wiki transcripts of Bob, Aneirin, Dunstan and the Void Knights' smith squire:
+`server/plugins/items/EquipmentRepair.plugin.js` repairs Barrows equipment and
+[Moon equipment](moon-equipment.md) on one menu; each family answers `equipment-repair:pieces`
+with its damaged inventory pieces and their price at an NPC. Recorded in rsprox 2600 and 2601
+(revision 229) and the Wiki transcripts of Bob, Aneirin, Dunstan and the Void Knights' smith
+squire:
 
 - **The menu:** "What would you like to do?" with "Repair that item: N coins.", "Repair all
   items: N coins." (only when more than one piece is damaged) and "Cancel.". Only pieces in the

@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * The one repair that Barrows equipment and other degrading families share, at Bob, Aneirin, Dunstan, Tindel Marchant,
+ * The one repair that Barrows equipment and Moon equipment share, at Bob, Aneirin, Dunstan, Tindel Marchant,
  * the Void Knights' smith squire and a player-owned house's armour repair stand. Each family answers
  * "equipment-repair:pieces" { player, pieces } by pushing { item, cost, repair } for every damaged piece it owns in the
  * inventory: `cost` is the NPC's price in coins and `repair()` makes the piece whole. Every family shares one menu
@@ -184,7 +184,7 @@ function attach(api) {
 
 module.exports = {
   name: "EquipmentRepair",
-  description: "Repairs damaged Barrows equipment at Bob, Aneirin, Dunstan, Tindel Marchant, the Void Knights' smith squire and the house armour repair stand, on one menu, with Smithing experience at the stand.",
+  description: "Repairs damaged Barrows and Moon equipment at Bob, Aneirin, Dunstan, Tindel Marchant, the Void Knights' smith squire and the house armour repair stand, on one menu, with Smithing experience at the stand.",
   register(api) {
     attach(api);
     api.onNpcInteraction("Bob", { Repair: repairOption });

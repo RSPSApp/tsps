@@ -63,6 +63,6 @@ Sailing creatures provide their immunity through a query; birds are exempt.
   animation/graphic sequences; no duplicate manual sound is added.
 - Scorching bow has no registered special in this checkout. The shared tracker accepts its
   five-damage burns, but implementing that separate weapon's missing special is outside this fix.
-- This update does not add Eclipse armour degradation/repair mechanics.
+- Eclipse armour's degradation and repair are in [Moon equipment](../../docs/moon-equipment.md).
 - Verification results for the TSPS integration are recorded in the pull request. The focused
   regressions cover cache IDs, formula choices, ammunition, special attacks and burn lifecycle.

@@ -333,6 +333,19 @@ test('the Civitas blacksmith repairs Barrows gear for coins, only at NPC 13332',
   assert.equal(B._test.blacksmithCondition({ player: p, npcId: 13038, text: 'If the player has enough coins:' }), null);
 });
 
+test('the Civitas blacksmith repairs an Echo Ahrim\'s piece to its Echo form', (t) => {
+  const B = Barrows();
+  const p = stand(wp(t));
+  const hood = new core.Item(I.ECHO_AHRIMS_HOOD, 1);
+  B._test.setDurability(hood, 999); // one point: 60 coins
+  assert.equal(hood.getId(), I.ECHO_AHRIMS_HOOD_100);
+  p.getInventory().setItem(0, hood);
+  p.getInventory().adds(I.COINS, 1000);
+  B._test.blacksmithChoice({ player: p, npcId: 13332, option: 'Repair that item: 60 coins.' });
+  assert.equal(p.getInventory().getAmount(I.COINS), 940);
+  assert.equal(hood.getId(), I.ECHO_AHRIMS_HOOD, 'not the plain Ahrim\'s hood');
+});
+
 // --- The real transcript, driven by native dialogue_continue packets -------------------------------
 // The repair row is drawn with a fee; the repair runs when it is chosen. A refused repair must not play
 // the NPC's thank-you line, and a fee that changed while the menu stayed open must not be charged.
@@ -358,7 +371,7 @@ async function drain(f) {
   for (let i = 0; i < 10 && f.p.getDialogueManager().getCurrent(); i++) await continueDialogue(f);
 }
 
-function blacksmithActor(t, name) {
+function blacksmithActor(t, name, { talk = true } = {}) {
   const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const p = new Player(new PlayerSession(channel));
   p.setIndex(9600 + name.length); p.setUsername(name); p.setRegistered(true); p.setAttribute('bot-skip-persistence', true);
@@ -372,8 +385,8 @@ function blacksmithActor(t, name) {
   const send = core.NpcDialogue.prototype.send;
   t.mock.method(core.NpcDialogue.prototype, 'send', function (player) { lines.push(this.getText()); return send.call(this, player); });
   const npc = core.NPC.create(13332, p.getLocation());
-  PM.emitCustomEvent('npc-dialogue:start', { player: p, npc, npcId: 13332, handled: false });
-  return { p, c, messages, lines };
+  if (talk) PM.emitCustomEvent('npc-dialogue:start', { player: p, npc, npcId: 13332, handled: false });
+  return { p, c, messages, lines, npc };
 }
 
 async function repairMenu(f) {
@@ -404,6 +417,30 @@ test('the Civitas blacksmith repairs on the transcript menu and says his thank-y
   assert.ok(f.lines.includes('There you go, happy doing business with you!'), f.lines.join(' | '));
 });
 
+test("the Civitas blacksmith's Repair option plays his transcript's repair branch, not the old prompt", async (t) => {
+  const f = blacksmithActor(t, 'bsrepairop', { talk: false });
+  const helm = new core.Item(I.GUTHANS_HELM, 1);
+  Barrows()._test.setDurability(helm, 250);
+  f.p.getInventory().setItem(0, helm);
+  f.p.getInventory().adds(I.COINS, 100000);
+  const repair = () => PM.emitNpcInteraction({ player: f.p, npc: f.npc, npcId: 13332, clickType: 4, handled: false });
+
+  assert.equal(repair(), true);
+  // Ours: straight to his menu, without the player's "Can you repair something for me?" (as Bob's Repair option).
+  assert.deepEqual(core.MultiChatboxPrompt.getPending(f.p),
+    { title: 'What would you like to do?', options: ['Repair that item: 45,000 coins.', 'Cancel.'] });
+  await continueDialogue(f, 1);
+  await drain(f);
+  assert.equal(f.p.getInventory().getAmount(I.COINS), 55000);
+  assert.equal(helm.getId(), I.GUTHANS_HELM);
+  assert.ok(f.lines.includes('There you go, happy doing business with you!'), f.lines.join(' | '));
+
+  assert.equal(repair(), true);
+  await drain(f);
+  assert.ok(f.lines.includes("You don't have anything I can repair."), f.lines.join(' | '));
+  assert.ok(!f.messages.some((message) => /Barrows equipment/.test(message)), f.messages.join(' | '));
+});
+
 test('a repair refused at the choice ends the chat without the thank-you line', async (t) => {
   const f = blacksmithActor(t, 'bsshort');
   const helm = new core.Item(I.GUTHANS_HELM, 1);
@@ -421,7 +458,7 @@ test('a repair refused at the choice ends the chat without the thank-you line', 
 
   assert.equal(f.p.getInventory().getAmount(I.COINS), 10000, 'nothing was charged');
   assert.equal(helm.getId(), I.GUTHANS_HELM_25, 'the helm is still damaged');
-  assert.ok(f.messages.some((message) => /You need 45,000 coins/.test(message)), f.messages.join(' | '));
+  assert.ok(!f.messages.some((message) => /Barrows equipment/.test(message)), 'the old flow\'s game message is gone');
   assert.ok(!f.lines.includes('There you go, happy doing business with you!'), f.lines.join(' | '));
 });
 

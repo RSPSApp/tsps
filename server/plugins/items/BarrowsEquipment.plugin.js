@@ -220,27 +220,19 @@ function breakOnDrop({ item }) {
   if (Barrows.isBarrowsItem(item?.getId?.())) setDurability(item, 0);
 }
 
-/** Repairs every damaged piece; returns false when it refuses (nothing to fix, or too few coins). */
-function repairAll(player, costMultiplier = 1, announce = true) {
+/** Repairs every damaged piece; returns false, silently, when it refuses (nothing to fix, or too few coins). */
+function repairAll(player) {
   const items = barrowsItems(player);
-  const cost = Math.floor(items.reduce((total, item) => total + repairCost(item), 0) * costMultiplier);
-  if (cost <= 0) {
-    player.sendMessage("You have no damaged Barrows equipment to repair.");
-    return false;
-  }
-  if (player.getInventory().getAmount(995) < cost) {
-    player.sendMessage(`You need ${cost.toLocaleString("en-US")} coins to repair your Barrows equipment.`);
-    return false;
-  }
+  const cost = items.reduce((total, item) => total + repairCost(item), 0);
+  if (cost <= 0 || player.getInventory().getAmount(995) < cost) return false;
   player.getInventory().deleteNumber(995, cost);
   let weaponChanged = false;
   for (const item of items) {
     const base = Barrows.baseItemId(item.getId());
     weaponChanged ||= BARROWS_WEAPONS.has(base);
-    item.setId(base).setMetaValue(META_KEY, undefined);
+    restore(item);
   }
   refresh(player, weaponChanged);
-  if (announce) player.sendMessage(`Your Barrows equipment has been repaired for ${cost.toLocaleString("en-US")} coins.`);
   return true;
 }
 
@@ -291,17 +283,18 @@ function defilerDamage({ attacker, target, damage }) {
 }
 
 /**
- * `barrows:repair` { player, itemId, costMultiplier }: a repair somewhere other than an NPC (a
- * player-owned house's armour repair stand, which charges less with Smithing).
+ * "equipment-repair:pieces": every damaged piece in the inventory at its NPC price, for EquipmentRepair's menu (worn
+ * pieces are not repaired there: rsprox 2600 tick 1649). A repaired piece is its family's undamaged item.
  */
-function repairElsewhere({ player, itemId, costMultiplier = 1 }) {
-  if (!Barrows.isBarrowsItem(itemId)) return;
-  const cost = Math.floor(barrowsItems(player).reduce((total, item) => total + repairCost(item), 0) * costMultiplier);
-  if (cost <= 0) {
-    player.sendMessage("You have no damaged Barrows equipment to repair.");
-    return;
+function repairPieces(request) {
+  for (const item of request.player.getInventory().getItems()) {
+    const cost = Barrows.isBarrowsItem(item?.getId?.()) ? repairCost(item) : 0;
+    if (cost > 0) request.pieces.push({ item, cost, repair: () => restore(item) });
   }
-  pluginApi.sendMultiChatboxPrompt(player, `Repair all Barrows equipment for ${cost.toLocaleString("en-US")} coins?`, "Repair", () => repairAll(player, costMultiplier), "Cancel", () => {});
+}
+
+function restore(item) {
+  item.setId(Barrows.pristineItemId(item.getId())).setMetaValue(META_KEY, undefined);
 }
 
 /**
@@ -325,22 +318,6 @@ function placeholderIdentity(event) {
   if (partial.some((stageId) => pluginApi.core.ItemDefinition.forId(stageId).getPlaceholderId() >= 0)) return;
   event.placeholderId = pristine;
   event.itemIds = [...new Set([pristine, ...partial])];
-}
-
-function repairEquipment(event) {
-  const { player } = event;
-  const cost = barrowsItems(player).reduce((total, item) => total + repairCost(item), 0);
-  if (cost <= 0) {
-    // Talk-to must fall through so the NPC apostrophe-s own dialogue (e.g. Troll Stronghold Dunstan) plays;
-    // only the Repair option answers when there is nothing to fix.
-    if (Number(event.clickType) <= 1) return false;
-    player.sendMessage("You have no damaged Barrows equipment to repair.");
-    event.handled = true;
-    return true;
-  }
-  pluginApi.sendMultiChatboxPrompt(player, `Repair all Barrows equipment for ${cost.toLocaleString("en-US")} coins?`, "Repair", () => repairAll(player), "Cancel", () => {});
-  event.handled = true;
-  return true;
 }
 
 /**
@@ -392,13 +369,25 @@ function blacksmithMenu(notice) {
 function blacksmithChoice(choice) {
   if (!isCivitasBlacksmith(choice.npcId) || !String(choice.option ?? "").startsWith("Repair that item:")) return;
   const quoted = Number(String(choice.option).replace(/\D/g, ""));
-  if (blacksmithCost(choice.player) !== quoted || !repairAll(choice.player, 1, false)) choice.end = true;
+  if (blacksmithCost(choice.player) !== quoted || !repairAll(choice.player)) choice.end = true;
 }
 
-/** The right-click Repair option, only on the Civitas blacksmith. */
+/**
+ * The repair branch of Transcript:Blacksmith (15029102). Ours: without the player's "Can you repair something for
+ * me?", as Bob's recorded Repair option opens on his menu with no line of the player's (rsprox 2600 tick 2792).
+ */
+function repairBranch(steps) {
+  const menu = steps.find((step) => step.type === "choice");
+  const option = menu?.options?.find((entry) => entry.text === "Can you repair something for me?");
+  return (option?.steps ?? []).filter((step) => step.player == null);
+}
+
+/** The right-click Repair option, only on the Civitas blacksmith: the repair branch his Talk-to plays. */
 function civitasRepair(event) {
   if (!isCivitasBlacksmith(event.npcId)) return false;
-  return repairEquipment(event);
+  const request = { player: event.player, npc: event.npc, npcId: event.npcId, select: repairBranch, handled: false };
+  pluginApi.emitCustomEvent("npc-dialogue:start", request);
+  return request.handled === true;
 }
 
 module.exports = {
@@ -503,16 +492,12 @@ module.exports = {
     api.onCustomEvent("item:dropping", breakOnDrop);
     api.onItemAction(checkDurability);
     api.onItemAction("Amulet of the Damned", { Check: checkDamnedAmulet });
-    api.onNpcInteraction("Bob", { Repair: repairEquipment });
-    api.onNpcInteraction("Aneirin", { Repair: repairEquipment });
-    api.onNpcInteraction("Dunstan", { "Talk-to": repairEquipment });
-    api.onNpcInteraction("Tindel Marchant", { "Talk-to": repairEquipment });
     api.onNpcInteraction("Blacksmith", { Repair: civitasRepair });
     api.onNpcDialogueCondition(blacksmithCondition);
     api.onCustomEvent("npc-dialogue:line", blacksmithLine);
     api.onCustomEvent("npc-dialogue:menu", blacksmithMenu);
     api.onCustomEvent("npc-dialogue:choice", blacksmithChoice);
-    api.onCustomEvent("barrows:repair", repairElsewhere);
+    api.onCustomEvent("equipment-repair:pieces", repairPieces);
     api.onCustomEvent("equipment:effects", addSetTexts);
     api.onCustomEvent(api.core.Bank.PLACEHOLDER_IDENTITY_EVENT, placeholderIdentity);
   },

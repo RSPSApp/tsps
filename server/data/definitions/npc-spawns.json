@@ -23464,7 +23464,7 @@
   {"level":0,"name":"Monkey Guard","x":2803,"y":2785,"id":5276},
   {"level":0,"name":"Muruwoi","x":2804,"y":2764,"id":5266},
   {"level":0,"name":"Scorpion","x":2804,"y":2797,"id":5242},
-  {"level":0,"name":"Garkor","x":2805,"y":2762,"id":7181},
+  {"level":0,"name":"Garkor","x":2805,"y":2762,"id":7181,"wanderRadius":2},
   {"level":0,"name":"Monkey Guard","x":2805,"y":2783,"id":5276},
   {"level":0,"name":"Monkey Guard","x":2805,"y":2786,"id":5276},
   {"level":0,"name":"Snake","x":2809,"y":2754,"id":5244},

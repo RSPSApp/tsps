@@ -294,9 +294,17 @@ function die(f, npc) {
   task.execute();
 }
 /** A killing blow as the combat hook sees it: a spell, a style, a total damage. */
+/** A resolved hit with the surface every combat-hit listener reads (the real PendingHit's accessors), not just the ones the league task reads. */
+function hitOf(attacker, target, { spell = null, type = null, damage = 1 } = {}) {
+  return {
+    getSpell: () => spell, getCombatType: () => type, getTotalDamage: () => damage,
+    isAccurate: () => damage > 0, getHits: () => [], getCombatMethod: () => null, getHandleAfterHitEffects: () => false,
+    getAttacker: () => attacker, getTarget: () => target,
+  };
+}
 function blow(f, npc, { spell = null, style = null, damage = 1 } = {}) {
   const type = style === null ? null : core.CombatType[style.toUpperCase()];
-  PM.emitCombatHitResolved({ attacker: f.player, target: npc, hit: { getSpell: () => spell, getCombatType: () => type, getTotalDamage: () => damage } });
+  PM.emitCombatHitResolved({ attacker: f.player, target: npc, hit: hitOf(f.player, npc, { spell, type, damage }) });
 }
 const wield = (f, id) => f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(id, 1));
 const unequip = (f) => f.player.getEquipment().resetItems?.();
@@ -310,7 +318,7 @@ const CONDITIONS = {
   spells: { ok: (f, npc, tr) => blow(f, npc, { spell: spellNamed(tr.spells[0]) }), bad: (f, npc) => blow(f, npc, { spell: spellNamed("wind strike") }) },
   style: { ok: (f, npc, tr) => blow(f, npc, { style: tr.style }), bad: (f, npc, tr) => blow(f, npc, { style: tr.style === "melee" ? "ranged" : "melee" }) },
   oneHit: { ok: (f, npc) => blow(f, npc, { damage: npc.getMaxHitpoints() }), bad: (f, npc) => blow(f, npc, { damage: Math.max(0, npc.getMaxHitpoints() - 1) }) },
-  noDamage: { ok: () => {}, bad: (f, npc) => PM.emitCombatHitResolved({ attacker: npc, target: f.player, hit: { getTotalDamage: () => 3 } }) },
+  noDamage: { ok: () => {}, bad: (f, npc) => PM.emitCombatHitResolved({ attacker: npc, target: f.player, hit: hitOf(npc, f.player, { damage: 3 }) }) },
   worn: { ok: (f, npc, tr) => { f.player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(tr.worn[0], 1)); blow(f, npc); }, bad: (f, npc) => blow(f, npc) },
 };
 

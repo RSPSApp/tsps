@@ -52,6 +52,15 @@ test("a PvP death breaks only the unprotected Barrows piece", (t) => {
   for (const item of [kept, lost]) assert.equal(broken(item), !wasKept(item), `${wasKept(item) ? "kept" : "lost"} piece`);
 });
 
+test("a developer, who keeps everything, killed in the Wilderness keeps every Barrows piece unbroken", (t) => {
+  const killer = wp(t), victim = wp(t);
+  victim.setRights(core.PlayerRights.DEVELOPER);
+  core.CombatFactory.skull(victim, core.SkullType.WHITE_SKULL, core.CombatFactory.PVP_SKULL_SECONDS);
+  const { kept, lost } = dressed(victim);
+  PlayerDeathTask.dropItems(victim, killer, victim.getLocation());
+  assert.equal(broken(kept) || broken(lost), false, "neither piece broken");
+});
+
 test("a player kill outside the Wilderness breaks no Barrows piece, as Death.BrokenItems breaks nothing there", (t) => {
   const killer = stand(wp(t)), victim = stand(wp(t));
   const { kept, lost } = dressed(victim);

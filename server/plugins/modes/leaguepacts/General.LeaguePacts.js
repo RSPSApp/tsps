@@ -6,9 +6,11 @@
  *
  * PvP (Wiki): "Stat boosts, attack speed increases, and melee range increases apply, but effects
  * like Thorns, Echoes, and Blindbag do not work against players." Here accuracy (12), Defence
- * (13), the off-hand's stats (16), Regenerate (1) and free specials (24) apply; prayer penetration
- * (40), the max accuracy roll (57) and the style swap (76) do not (ours: the Wiki names neither);
- * special energy from range (62) does (ours).
+ * (13), the off-hand's stats (16), and the self-only Regenerate (1), free specials (24) and Prayer
+ * restore (61) apply; prayer penetration (40), the max accuracy roll (57), the style swap (76) and
+ * special energy from range (62) do not. Ours, reading the sentence as its rule: what changes a
+ * stat (accuracy, max or min hit, strength, speed, range) applies, any other effect of hitting or
+ * being hit by a player does not.
  *
  * - 1 `talent_regen_ammo_chance`, Regenerate: a value% chance that what a cast, a shot or a charged
  *   weapon spends comes back. Above 100% it always does, and the rest is a chance of one more copy
@@ -393,8 +395,8 @@ function hitRoll(roll) {
   const { attacker, target } = roll ?? {};
   if (attacker?.isPlayer?.() !== true || !target || !Common.isPacts(attacker)) return;
   const tiles = distance(attacker, target);
-  if (Common.effect(attacker, DISTANCE_SPEC) > 0 && tiles >= DISTANCE_SPEC_TILES && Number.isFinite(tiles)) distanceSpecial(attacker);
   if (pvp(target)) return;
+  if (Common.effect(attacker, DISTANCE_SPEC) > 0 && tiles >= DISTANCE_SPEC_TILES && Number.isFinite(tiles)) distanceSpecial(attacker);
   const penetration = Common.effect(attacker, PRAYER_PENETRATION);
   if (penetration > 0) penetrate(roll, penetration);
   if (Common.effect(attacker, MAX_ACCURACY) > 0 && Number.isFinite(tiles)) maxAccuracy(roll, tiles);

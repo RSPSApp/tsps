@@ -368,6 +368,45 @@ function checkDodgyNecklace({ player }) {
   player.sendMessage(`Your dodgy necklace has ${charges} charge${charges === 1 ? "" : "s"} left.`);
 }
 
+function showNecklaceStatement(player, text) {
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+    new core.ItemStatementDialogue(0, core.ItemIdentifiers.DODGY_NECKLACE, text),
+  ));
+}
+
+/** Confirmed Break: the necklace is looked up again, since the menu may have stayed open. */
+function shatterDodgyNecklace(player, necklace) {
+  const inventory = player.getInventory();
+  const slot = inventory.getItems().indexOf(necklace);
+  if (slot < 0 || inventory.getItems()[slot]?.getId?.() !== core.ItemIdentifiers.DODGY_NECKLACE) return;
+  inventory.deleteAtSlot(slot, 1);
+  player.setAttribute(DODGY_NECKLACE_ATTRIBUTE, DODGY_NECKLACE_CHARGES);
+  showNecklaceStatement(player,
+    `The necklace shatters. Your next dodgy necklace will start afresh from ${DODGY_NECKLACE_CHARGES} charges.`);
+}
+
+/**
+ * Inventory Break (Wiki options; its update history adds it): a full necklace is refused; a used one
+ * asks, then shatters. No recording has it: the flow is the recorded ring of recoil's (1001536) and
+ * amulet of chemistry's (4211).
+ */
+function breakDodgyNecklace({ player, item, interfaceId }) {
+  if (item?.getId?.() !== core.ItemIdentifiers.DODGY_NECKLACE || interfaceId === core.Equipment.INVENTORY_INTERFACE_ID) return false;
+  const left = dodgyNecklaceCharges(player);
+  if (left >= DODGY_NECKLACE_CHARGES) {
+    showNecklaceStatement(player, "The necklace is fully charged. There would be no point in breaking it.");
+    return;
+  }
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+    new core.OptionDialogue(0, {
+      executeOption(option) {
+        player.getPacketSender().sendInterfaceRemoval();
+        if (Number(option) === 1) shatterDodgyNecklace(player, item);
+      },
+    }, "Break the necklace.", "Cancel.").setTitle(`Status: ${left} charge${left === 1 ? "" : "s"} left.`),
+  ));
+}
+
 function wearOutGloves(player) {
   if (wornName(player, core.Equipment.HANDS_SLOT) !== "gloves of silence") return;
   const failures = (Number(player.getAttribute(GLOVES_OF_SILENCE_ATTRIBUTE)) || 0) + 1;
@@ -787,7 +826,7 @@ function register(api) {
   for (const target of TARGETS.filter((t) => t.option)) {
     for (const name of target.npcs) api.onNpcInteraction(name, { [target.option]: pickpocket });
   }
-  api.onItemAction("Dodgy necklace", { Check: checkDodgyNecklace });
+  api.onItemAction("Dodgy necklace", { Check: checkDodgyNecklace, Break: breakDodgyNecklace });
   api.onItemAction("Gloves of silence", { Check: checkGloves });
 }
 
@@ -797,5 +836,5 @@ module.exports = {
   POUCH_COINS,
   TARGETS,
   targetFor,
-  _test: { addRogueSetText, stunHits, stunDeathSkipsRetribution, pickpocket, successChance, rollLoot, dropBoost, giveLoot, lootLine, targetFor, messageName, dodgyNecklaceProtects, wearOutGloves, checkGloves, checkDodgyNecklace, rateOf },
+  _test: { addRogueSetText, stunHits, stunDeathSkipsRetribution, pickpocket, successChance, rollLoot, dropBoost, giveLoot, lootLine, targetFor, messageName, dodgyNecklaceProtects, wearOutGloves, checkGloves, checkDodgyNecklace, breakDodgyNecklace, rateOf },
 };

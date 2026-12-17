@@ -144,7 +144,8 @@ export class PlayerPunishment {
     }
 
     public static IPMuted(IP: string): boolean {
-        return IP.trim().length > 0 && this.IPSMuted.includes(IP);
+        // A player with no address (a test or scripted player) cannot be IP-muted; it must not make chat throw.
+        return typeof IP === "string" && IP.trim().length > 0 && this.IPSMuted.includes(IP);
     }
 
     public static unban(player: string) {

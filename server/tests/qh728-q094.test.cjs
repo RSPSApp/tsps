@@ -1120,8 +1120,9 @@ test('real imported Murphy run grants gear from FY6rCP and leaves the no-fishbow
     h.quest.setStage(p, 4);
     p.attrs.set('recipe-for-disaster:pirate-state', 1);
     p.items.set(core.ItemIdentifiers.EMPTY_FISHBOWL, 1);
-    runRegisteredTranscript(h, p, core.NpcIdentifiers.MURPHY, murphy, choice);
-    assert.ok(p.messages.some(text => text.includes('Murphy attaches some tubes')), JSON.stringify(p.messages));
+    // RFD-PiratePete: an item box with the helmet, not a chat message.
+    const gearTexts = runRegisteredTranscript(h, p, core.NpcIdentifiers.MURPHY, murphy, choice);
+    assert.ok(gearTexts.some(text => text.includes('Murphy attaches some tubes')), JSON.stringify(gearTexts));
     assert.equal(p.items.get(core.ItemIdentifiers.EMPTY_FISHBOWL) ?? 0, 0);
     assert.equal(p.items.get(core.ItemIdentifiers.DIVING_APPARATUS), 1);
     assert.equal(p.items.get(core.ItemIdentifiers.FISHBOWL_HELMET), 1);

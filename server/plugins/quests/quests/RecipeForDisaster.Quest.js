@@ -1972,6 +1972,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const left = RESCUES.filter((entry) => !hasFlag(player, entry.flag)).length;
     const finish = () => startTranscript(api, player, npcId, rescue.page, rescue.finish,
       (steps) => JSON.parse(JSON.stringify(steps).replaceAll("[number]", String(left))));
+    if (rescue.scroll?.before) {
+      finishAroundScroll(player, npcId, rescue, left);
+      return;
+    }
     if (rescue.scroll) {
       openRescueScroll(player, rescue.scroll);
       RESCUE_SCROLL_PENDING.set(player, finish);
@@ -2027,6 +2031,36 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       return;
     }
     startRescue(player, rescue);
+  }
+
+  const RESCUE_SCROLL_MID = new WeakMap();
+  /**
+   * A rescue whose scroll comes in the middle of its finish (RFD-EvilDave ticks 3545-3574): the
+   * stew goes and the ice gate sounds on the tick of the hand-in, the freed guest's lines play,
+   * then the chat closes for the scroll; the `before` speaker (Aris) talks once it is closed.
+   */
+  function finishAroundScroll(player, npcId, rescue, left) {
+    if (rescue.flag === 16) player.getPacketSender().sendSound(1860, 1, 0);
+    RESCUE_SCROLL_MID.set(player, rescue.scroll);
+    require("../QuestRuntime").startTranscript(api, player, npcId, rescue.page, rescue.finish, (raw) => {
+      // Evil Dave's page writes the count as "[X] council member[s]".
+      const steps = JSON.parse(JSON.stringify(raw).replaceAll("[number]", String(left))
+        .replaceAll("[X] council member[s]", `${left} council member${left === 1 ? "" : "s"}`));
+      const at = steps.findIndex((step) => step.speaker === rescue.scroll.before);
+      return at < 0 ? steps : [...steps.slice(0, at), { type: "action", action: "recipe-for-disaster:rescue-scroll" }, ...steps.slice(at)];
+    });
+  }
+  /** #8158's rescue-scroll action (in Evil Dave's branch it sits inside handleDaveScrollAction). */
+  function handleRescueScrollAction(action) {
+    const scroll = action.player && RESCUE_SCROLL_MID.get(action.player);
+    if (action.action !== "recipe-for-disaster:rescue-scroll" || !scroll) return;
+    action.handled = true;
+    action.wait = (resume) => {
+      RESCUE_SCROLL_MID.delete(action.player);
+      openRescueScroll(action.player, scroll);
+      if (scroll.zoom) action.player.getPacketSender().sendItemOnInterfaces((153 << 16) | 5, scroll.model, scroll.zoom);
+      RESCUE_SCROLL_PENDING.set(action.player, resume);
+    };
   }
 
   function feedCouncil(event) {
@@ -4272,6 +4306,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleAmikWiseOldManChoice);
   api.onCustomEvent("interface:closed", handleAmikWiseOldManBriefingClosed);
   api.onCustomEvent("npc-dialogue:condition", handleGuideConditionGrant);
+  api.onCustomEvent("npc-dialogue:action", handleRescueScrollAction);
   api.onCustomEvent("npc-dialogue:action", handleFeastAction);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleFeastLine);

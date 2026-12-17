@@ -4,7 +4,7 @@ import type { NPC } from "../game/entity/impl/npc/NPC";
 import { PluginManager } from "../plugins/PluginManager";
 import { MAX_GAME_MESSAGE_BYTES } from "./BinaryChannel";
 import { BoatManager } from "../game/content/sailing/BoatManager";
-import { TemplatedInstanceArea } from "../game/model/areas/impl/TemplatedInstanceArea";
+import { TemplatedInstanceArea, encodeIdentityScene } from "../game/model/areas/impl/TemplatedInstanceArea";
 import { WorldEntitySync } from "../game/content/sailing/WorldEntitySync";
 import { Packet } from "./packet/Packet";
 import { PacketBuilder } from "./packet/PacketBuilder";
@@ -90,14 +90,18 @@ export function sceneCentreZone(sceneBase: number): number {
  * the client is leaving a templated instance: it stays in instance mode until a `normal`
  * rebuild arrives, and would otherwise show nothing at the new tile.
  */
+function drawnAsInstance(area: PrivateArea | null): boolean {
+  return area instanceof TemplatedInstanceArea || (area?.identityInstanceRegions?.()?.length ?? 0) > 0;
+}
+
 export function sceneRebuildFor(
   area: PrivateArea | null,
   replayedArea: PrivateArea | null,
   sceneChanged: boolean,
 ): "region" | "normal" | null {
   if (!sceneChanged) return null;
-  if (area instanceof TemplatedInstanceArea) return "region";
-  if (area == null || replayedArea instanceof TemplatedInstanceArea) return "normal";
+  if (drawnAsInstance(area)) return "region";
+  if (area == null || drawnAsInstance(replayedArea)) return "normal";
   return null;
 }
 
@@ -629,7 +633,9 @@ export class PlayerSession {
     const sceneZoneX = sceneCentreZone(this.sceneBaseX);
     const sceneZoneY = sceneCentreZone(this.sceneBaseY);
     if (rebuild && !(rebuild === "region"
-      ? this.sendClientPacket(templated!.encodeScene(sceneZoneX, sceneZoneY))
+      ? this.sendClientPacket(templated
+        ? templated.encodeScene(sceneZoneX, sceneZoneY)
+        : encodeIdentityScene(privateArea!.identityInstanceRegions()!, sceneZoneX, sceneZoneY))
       : this.sendRebuildNormal(sceneZoneX, sceneZoneY, this.replayedPrivateArea != null))) {
       return;
     }
@@ -713,6 +719,7 @@ export class PlayerSession {
           jump: npc.isTeleportingWithoutJump?.() ? false : undefined,
           modelCustomisation: npc.getModelCustomisationForUpdate?.() ?? undefined,
           typeCustomisation: npc.getTypeCustomisationForUpdate?.() ?? undefined,
+          enabledOps: npc.getEnabledOps?.() ?? undefined,
           baseAnimations: npc.getBaseAnimationsForUpdate?.() ?? undefined,
           transparency: npc.getTransparency?.() ?? undefined,
           tint: npc.getTint?.() ?? undefined,

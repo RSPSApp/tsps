@@ -177,6 +177,8 @@ export class NPC extends Mobile {
      */
     private typeCustomisation: NpcTypeCustomisationView | undefined = undefined;
     private typeCustomisationResetUntil = 0;
+    /** This one NPC's enabled menu options (live's `enabled_ops`); undefined: the type's own. */
+    private enabledOps: number | undefined = undefined;
     private isDying: boolean;
     private owner: Player;
     private ownerOnly: boolean = false;
@@ -977,6 +979,19 @@ export class NPC extends Mobile {
             return undefined;
         }
         return this.typeCustomisation;
+    }
+
+    /**
+     * Which of this type's five menu options are enabled for this one NPC (live's per-NPC
+     * `enabled_ops`): bit i set means option i+1, 0x1f all of them. Undefined: the type's own.
+     */
+    public setEnabledOps(mask: number): NPC {
+        this.enabledOps = mask & 0x1f;
+        return this;
+    }
+
+    public getEnabledOps(): number | undefined {
+        return this.enabledOps;
     }
 
     /** The customisation to send this update, or undefined when there is none (or a reset expired). */

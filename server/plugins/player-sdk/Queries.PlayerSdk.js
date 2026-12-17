@@ -380,6 +380,8 @@ class ClientQueries {
 
   /** A player's username. */
   name(handle) {
+    // Scripts start before the first scene update. The client already knows its own login.
+    if (handle && this.actor === "self" && ClientQueries.playerOf(handle) === ClientQueries.playerOf(this.self())) return this.username;
     const shown = this.#shown(handle);
     if (shown !== undefined) return shown?.kind === "player" ? shown.name : null;
     return ClientQueries.playerOf(handle)?.getUsername?.() ?? null;
@@ -1102,11 +1104,14 @@ class ClientQueries {
       containsAllItem: (items) => (items ?? []).every((need) => list.filter((item) => item?.id === need.getId()).reduce((sum, item) => sum + item.amount, 0) >= need.getAmount()),
     });
     const bag = this.inventory(handle).filter(Boolean);
-    const worn = this.equipment(handle).filter(Boolean);
+    const equipment = this.equipment(handle);
+    const worn = equipment.filter(Boolean);
+    // A client can check base costs and the worn staff. Server payment hooks need a real player.
+    const supplied = require("../items/ElementalStaves.plugin").staffRunes(equipment[this.core.Equipment.WEAPON_SLOT]?.id);
     const player = clientPlayer({ getSpellbook: () => book, getInventory: () => container(bag), getEquipment: () => container(worn) });
     return spell.getSpellbook() === book &&
       spell.levelRequired() <= this.level(handle, "magic") &&
-      container(bag).containsAllItem(spell.itemsToConsume(player)) &&
+      container(bag).containsAllItem((spell.itemsRequired(player) ?? []).filter(item => item && !supplied.includes(item.getId()))) &&
       container(worn).containsAllItem(spell.equipmentRequired(player) ?? []);
   }
 

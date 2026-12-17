@@ -1181,6 +1181,11 @@ test("Clean at the specimen table processes successive finds and cancels after r
 
 test("using a clean necklace on an archaeologist presents item boxes and consumes the hand-in once", () => {
   const world = makeApi(questFixtures()), player = cleaner({ [I.CLEAN_NECKLACE]: 1 });
+  const enchantRecipe = () => ({ player, spellName: "Lvl-3 Enchant", itemId: I.RUBY_NECKLACE, resultId: I.DIGSITE_PENDANT_5_, declined: false });
+  const before = enchantRecipe();
+  world.api.emitCustomEvent("magic:enchant-item-policy", before);
+  assert.equal(before.declined, true, "holding a clean necklace does not teach the enchantment yet");
+  assert.equal(before.message, "You have not yet discovered the secret to enchanting ruby necklaces.");
   const event = itemOnNpc(world, player, I.CLEAN_NECKLACE, BARNABUS);
   assert.equal(event.handled, true, "the selected necklace starts its canonical assessment");
   const boxes = [];
@@ -1198,9 +1203,63 @@ test("using a clean necklace on an archaeologist presents item boxes and consume
   assert.equal(player.inventory.getAmount(I.CLEAN_NECKLACE), 0);
   assert.equal(player.messages.filter((text) => text.includes("The archaeologist shows")).length, 1, "each box has its ordinary single chat echo");
   assert.ok(player.snapshot()[STATE].dig.shown.includes(I.CLEAN_NECKLACE));
+  const after = enchantRecipe();
+  world.api.emitCustomEvent("magic:enchant-item-policy", after);
+  assert.equal(after.declined, false, "the lesson unlocks ruby necklace enchanting");
+  assert.equal(after.message, undefined);
   cleanAt(world, player, 24 / 102, 0);
   assert.equal(player.inventory.getAmount(I.CLEAN_NECKLACE), 0, "the learned necklace slot becomes an unremarkable find");
   assert.equal(player.inventory.getAmount(687), 1);
+});
+
+test("Museum: any of the six archaeologists teaches the ruby necklace enchantment", () => {
+  const world = makeApi(questFixtures());
+  for (const archaeologist of [1903, 1904, 1905, 1906, 1907, 1908]) {
+    const player = cleaner({ [I.CLEAN_NECKLACE]: 1 });
+    const event = itemOnNpc(world, player, I.CLEAN_NECKLACE, archaeologist);
+    assert.equal(event.handled, true, `${archaeologist}: the clean necklace starts an assessment`);
+    play(player);
+    assert.equal(player.inventory.getAmount(I.CLEAN_NECKLACE), 0, `${archaeologist}: hand-in consumes it`);
+    const recipe = {
+      player, spellName: "Lvl-3 Enchant", itemId: I.RUBY_NECKLACE,
+      resultId: I.DIGSITE_PENDANT_5_, declined: false,
+    };
+    world.api.emitCustomEvent("magic:enchant-item-policy", recipe);
+    assert.equal(recipe.declined, false, `${archaeologist}: the lesson unlocks ruby necklace enchanting`);
+  }
+});
+
+test("Museum: talking to an archaeologist about a clean necklace consumes it and teaches the lesson", () => {
+  const world = makeApi(questFixtures());
+  const player = cleaner({ [I.CLEAN_NECKLACE]: 1 });
+  const originalRandom = Math.random;
+  Math.random = () => 0.7; // choose the "I found something interesting." alternative uniformly.
+  try {
+    world.anyNpc["Talk-to"]({
+      player, npc: { getId: () => BARNABUS }, npcId: BARNABUS,
+      definition: world.api.core.NpcDefinition.forId(BARNABUS), handled: false,
+    });
+    play(player, "I found something interesting");
+  } finally {
+    Math.random = originalRandom;
+  }
+  assert.equal(player.inventory.getAmount(I.CLEAN_NECKLACE), 0);
+  assert.ok(player.snapshot()[STATE].dig.shown.includes(I.CLEAN_NECKLACE));
+  const recipe = {
+    player, spellName: "Lvl-3 Enchant", itemId: I.RUBY_NECKLACE,
+    resultId: I.DIGSITE_PENDANT_5_, declined: false,
+  };
+  world.api.emitCustomEvent("magic:enchant-item-policy", recipe);
+  assert.equal(recipe.declined, false);
+
+  const incomplete = makeApi(new Set());
+  const newcomer = makePlayer({ [STATE]: { dig: { shown: [I.CLEAN_NECKLACE] } } }, { [I.CLEAN_NECKLACE]: 1 }, []);
+  const refused = {
+    player: newcomer, spellName: "Lvl-3 Enchant", itemId: I.RUBY_NECKLACE,
+    resultId: I.DIGSITE_PENDANT_5_, declined: false,
+  };
+  incomplete.api.emitCustomEvent("magic:enchant-item-policy", refused);
+  assert.equal(refused.declined, true, "The Dig Site completion is required even with a shown necklace");
 });
 
 

@@ -13,15 +13,24 @@
  * league_bank_heist_last_destination (plane << 28 | x << 14 | y), as live sends it.
  * Alchemy Guild's 70 Herblore is the recordings' (the Wiki says 60; live strikes it at 68 with the
  * quest done, and no recording shows 69).
+ *
+ * Demonic Pacts (the data's `demonicPacts`): the briefcase has the Evil eye's area submenu in this
+ * cache, so Teleport lists the regions and a region its banks in the same menu interface
+ * (Teleports.areaTeleports), struck and refused as above; Misthalin's banks are not listed, as the
+ * league never opens it. The cast is the relic's own, as other players' casts show it (rsprox.net
+ * 1104): bank_heist01 and map_anim leagues_6_bank_heist on the caster's tile, the move four ticks later.
  */
 const Common = require("./Common.LeagueRelics");
 const Teleports = require("./Teleports.LeagueRelics");
 const DATA = require("../data/league-bank-heist.json");
 
 const KEY = "bankers-briefcase";
+const DEMONIC_PACTS = 6;
 
 let effect;
 let list = null;
+/** Demonic Pacts' region menu (Teleports.areaTeleports), built on attach. */
+let regions = null;
 
 function active(player) {
   return Common.effectActive(player, effect);
@@ -87,6 +96,24 @@ function choose(player, bank) {
   Teleports.go(player, KEY, bank, { onStart: () => sendLast(player, Teleports.landing(bank.location)) });
 }
 
+/** Demonic Pacts' menu, by region; any other league (and Grid Master) has live's single list. */
+function byRegion(player) {
+  return Common.leagueOf(player) === DEMONIC_PACTS;
+}
+
+/** Demonic Pacts' areas for Teleports.areaTeleports: each region's banks, with their tiles and requirements. */
+function regionAreas() {
+  const byName = new Map(DATA.destinations.map((bank) => [bank.name, bank]));
+  return DATA.demonicPacts.areas.map(({ name, region, area, banks: names }) => ({
+    name, region, area,
+    destinations: names.map((bankName) => {
+      const bank = byName.get(bankName);
+      if (!bank) throw new Error(`Bank Heist: ${name} lists ${bankName}, which is not a destination`);
+      return { name: bank.name, x: bank.x, y: bank.y, z: bank.z ?? 0, quest: bank.quest, requires: bank.requires ?? null };
+    }),
+  }));
+}
+
 function teleport(player) {
   Teleports.listMenu(player, Common.message("bankHeistTitle"), banks().map((bank) => ({
     label: bank.label,
@@ -101,18 +128,26 @@ function only(fn) {
   return (event) => {
     if (!active(event.player)) return false;
     event.handled = true;
-    fn(event.player);
+    fn(event.player, event);
   };
 }
 
 module.exports = function attach(api) {
   effect = Common.data.effects.bankHeist;
+  const { menu, cast } = DATA.demonicPacts;
+  regions = Teleports.areaTeleports({
+    key: KEY, title: menu.title, areaTitle: (region) => menu.areaTitle.replace("{region}", region), areas: regionAreas(),
+    cast: Teleports.itemCast(cast), lastVarp: api.core.CacheDefinitions.getVarpId(effect.lastVarp),
+    refuse: (player, bank) => (meets(player, bank) ? null : Common.message("requirementsNeeded")),
+  });
   api.persistAttribute(Teleports.lastAttribute(KEY), null);
   Teleports.attachMenu(api);
   api.onItemAction(effect.toolName, {
-    Teleport: only(teleport),
-    "Last-destination": only((player) => Teleports.goLast(player, KEY, { onStart: (location) => sendLast(player, location) })),
+    Teleport: only((player, event) => (byRegion(player) ? regions.teleport(event) : teleport(player))),
+    "Last-destination": only((player, event) => (byRegion(player)
+      ? regions.last(event)
+      : Teleports.goLast(player, KEY, { onStart: (location) => sendLast(player, location) }))),
   });
 };
 
-module.exports._test = { banks };
+module.exports._test = { banks, regionAreas };

@@ -1329,7 +1329,8 @@ that live reads the completion rather than the cape is inferred, as both changed
   recording shows 69). `plugins/modes/data/league-bank-heist.json` (hand-kept) has each bank's
   tile: a recorded landing (20), else the Wiki's pin (Bank Heist (Raging Echoes League), which
   matches every recorded landing; 88), else the bank there for three places newer than that list
-  (its `source`), and Bank Heist (Demonic Pacts League)'s map pins for Mistrock and Tal Teklan. In
+  (its `source`), Bank Heist (Demonic Pacts League)'s map pin for Mistrock, and the tile before the booth for Tal
+  Teklan (its pin there, 1245,3120, is closed in behind the booths). In
   Raging Echoes the teleport is the standard one, from any Wilderness level, onto the nearest open
   tile with floor to walk from; as it starts the tile goes to varp league_bank_heist_last_destination
   (plane << 28 | x << 14 | y), as live sends it. Last-destination repeats the last.

@@ -96,7 +96,7 @@
     { "name": "Shilo Village", "x": 2852, "y": 2954, "z": 0, "source": "wiki" },
     { "name": "Sophanem", "x": 2799, "y": 5169, "z": 0, "source": "wiki", "quest": "Contact!" },
     { "name": "Sulphur Mine", "x": 1454, "y": 3858, "z": 0, "source": "wiki" },
-    { "name": "Tal Teklan", "x": 1245, "y": 3120, "z": 0, "source": "wiki (the map pin on Bank Heist (Demonic Pacts League), read 2026-12-17)" },
+    { "name": "Tal Teklan", "x": 1243, "y": 3121, "z": 0, "source": "ours: the customers' side of the bank booth at 1244,3121 (the Wiki's pin on Bank Heist (Demonic Pacts League), 1245,3120, is the bankers' closed-in side)" },
     { "name": "Tarn's Lair", "x": 3195, "y": 4569, "z": 0, "source": "wiki", "quest": "Haunted Mine" },
     { "name": "Tombs of Amascut", "x": 3354, "y": 9120, "z": 0, "source": "wiki", "quest": "Beneath Cursed Sands" },
     { "name": "Trahaearn Mine", "x": 3307, "y": 12443, "z": 0, "source": "wiki" },

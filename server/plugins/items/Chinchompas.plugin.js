@@ -113,7 +113,7 @@ function consumeChinchompa(player, _pos, amount) {
     return false;
   }
   // Content may keep some throws from costing a chinchompa (a league relic), as core asks for quiver ammunition.
-  // `extra`: throws given back on top (Demonic Pacts' Regenerate above 100%), added to the same stack.
+  // `extra`: throws given back on top (Demonic Pacts' Regenerate), added to the same stack.
   const saving = { player, itemId: weapon.getId(), amount, saved: 0, extra: 0 };
   pluginApi.emitCustomEvent("ranged:ammo-saving", saving);
   const thrown = amount - Math.min(amount, Math.max(0, saving.saved | 0));

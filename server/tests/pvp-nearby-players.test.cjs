@@ -29,7 +29,7 @@ const fake = {
   location: (who) => who.at,
   target: (who) => (who === human ? victim : null),
   attacker: () => null,
-  combatFollowing: () => null,
+  
   healthRatio: () => 1,
 };
 

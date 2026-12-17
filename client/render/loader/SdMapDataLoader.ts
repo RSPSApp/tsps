@@ -50,8 +50,10 @@ import {
     ModelFace,
     ModelMergeGroup,
     SceneBuffer,
+    SceneChunk,
     SceneFragment,
     SceneModel,
+    countModelFaces,
     getModelFaces,
     modelRoofTile,
     isModelFaceTransparent,
@@ -697,6 +699,17 @@ function onlySingleCopyGroups(models: SceneModel[]): boolean {
     return true;
 }
 
+/** getModelFaces split by isModelFaceTransparent, each in model order. */
+function splitModelFaces(model: Model, textureLoader: TextureLoader): { opaque: ModelFace[]; transparent: ModelFace[] } {
+    const opaque: ModelFace[] = [];
+    const transparent: ModelFace[] = [];
+    for (const face of getModelFaces(model)) {
+        if (isModelFaceTransparent(textureLoader, face)) transparent.push(face);
+        else opaque.push(face);
+    }
+    return { opaque, transparent };
+}
+
 function addWindModels(sceneBuf: SceneBuffer, models: SceneModel[], opaque: ModelFace[], transparent: ModelFace[], flags: number): void {
     const first = models[0];
     first.model.calculateBoundsCylinder();
@@ -769,22 +782,16 @@ export function* addSceneModels(
         yield;
         const model = sceneModels[0].model;
         const doubleSided = sceneModels[0].doubleSided;
-        const faces = getModelFaces(model);
-
-        const opaqueFaces: ModelFace[] = [];
-        const transparentFaces: ModelFace[] = [];
-        for (const face of faces) {
-            if (isModelFaceTransparent(textureLoader, face)) {
-                transparentFaces.push(face);
-            } else {
-                opaqueFaces.push(face);
-            }
-        }
+        // Most groups are merged and only need the counts: the face lists are made when packed here.
+        const counts = countModelFaces(model, textureLoader);
+        const opaqueCount = counts[0], transparentCount = counts[1];
+        let split: { opaque: ModelFace[]; transparent: ModelFace[] } | undefined;
+        const faceLists = () => split ??= splitModelFaces(model, textureLoader);
 
         const first = sceneModels[0];
         const wind = hdMaterials && !far && !first.forceMerge ? hdWindFlags(first.interactId) : 0;
         if (wind) {
-            addWindModels(sceneBuf, sceneModels, opaqueFaces, transparentFaces, wind);
+            addWindModels(sceneBuf, sceneModels, faceLists().opaque, faceLists().transparent, wind);
             continue;
         }
 
@@ -803,7 +810,7 @@ export function* addSceneModels(
         }
 
         createModelGroups(modelGroupMap, mergeModels, false, hdMaterials, roofCutawayGeometry);
-        if (transparentFaces.length > 0) {
+        if (transparentCount > 0) {
             createModelGroups(modelGroupMap, mergeModels, true, hdMaterials, roofCutawayGeometry);
         }
 
@@ -812,12 +819,12 @@ export function* addSceneModels(
         const mergeOpaque =
             instanceCount === 1 ||
             singleCopies ||
-            instanceCount * opaqueFaces.length < MERGE_INSTANCED_FACES ||
+            instanceCount * opaqueCount < MERGE_INSTANCED_FACES ||
             minimizeDrawCalls;
         const mergeTransparent =
             instanceCount === 1 ||
             singleCopies ||
-            instanceCount * transparentFaces.length < MERGE_INSTANCED_FACES ||
+            instanceCount * transparentCount < MERGE_INSTANCED_FACES ||
             minimizeDrawCalls;
         const singleOpaque: SceneModel[] = [];
         const singleTransparent: SceneModel[] = [];
@@ -827,9 +834,9 @@ export function* addSceneModels(
 
         if (mergeOpaque) {
             createModelGroups(modelGroupMap, instancedModels, false, hdMaterials, roofCutawayGeometry);
-        } else if (opaqueFaces.length > 0) {
+        } else if (opaqueCount > 0) {
             const indexOffset = sceneBuf.indexByteOffset();
-            sceneBuf.addModel(model, opaqueFaces, undefined, true, undefined, doubleSided,
+            sceneBuf.addModel(model, faceLists().opaque, undefined, true, undefined, doubleSided,
                 first.interactId, "loc", first.hdGroundColor, first.hdFaceProfile);
             const elementCount = (sceneBuf.indexByteOffset() - indexOffset) / 4;
 
@@ -863,11 +870,11 @@ export function* addSceneModels(
             }
         }
 
-        if (mergeTransparent && transparentFaces.length > 0) {
+        if (mergeTransparent && transparentCount > 0) {
             createModelGroups(modelGroupMap, instancedModels, true, hdMaterials, roofCutawayGeometry);
-        } else if (transparentFaces.length > 0) {
+        } else if (transparentCount > 0) {
             const indexOffset = sceneBuf.indexByteOffset();
-            sceneBuf.addModel(model, transparentFaces, undefined, true, undefined, doubleSided,
+            sceneBuf.addModel(model, faceLists().transparent, undefined, true, undefined, doubleSided,
                 first.interactId, "loc", first.hdGroundColor, first.hdFaceProfile);
             const elementCount = (sceneBuf.indexByteOffset() - indexOffset) / 4;
 
@@ -911,6 +918,17 @@ export function* addSceneModels(
     if (!far) yield* appendFarSceneModels(modelHashBuf, textureLoader, sceneBuf, sceneModels);
 }
 
+const CHUNK_SIGNATURE_HEADER = 4;
+const CHUNK_SIGNATURE_WORDS = 25;
+let chunkSignatureScratch = new Float64Array(1024);
+
+/** Whether a stored chunk signature equals the first `words` of `scratch` (NaN never matches: a repack). */
+function sameSignature(stored: Float64Array | string, scratch: Float64Array, words: number): stored is Float64Array {
+    if (!(stored instanceof Float64Array) || stored.length !== words) return false;
+    for (let i = 0; i < words; i++) if (stored[i] !== scratch[i]) return false;
+    return true;
+}
+
 /** Scenery chunks packed by loc-only builds, per worker state (a new cache gets an empty one). */
 const sceneChunkCaches = new WeakMap<object, SceneChunkCache>();
 
@@ -937,7 +955,6 @@ export function* addSceneModelsByChunk(
     // Chunk output also depends on the texture slots the buffer packs into.
     let textureSlots = sceneBuf.textureIdIndexMap.size;
     for (const [id, index] of sceneBuf.textureIdIndexMap) textureSlots = (Math.imul(textureSlots, 31) + id * 4099 + index) | 0;
-    const context = `${minimizeDrawCalls ? 1 : 0}:${textureSlots}:${sceneBuf.vertexBuf.stride}:${Number(sceneBuf.roofCutawayGeometry)}`;
 
     const byChunk = new Map<number, SceneModel[]>();
     for (const sceneModel of sceneModels) {
@@ -949,11 +966,19 @@ export function* addSceneModelsByChunk(
 
     const modelSignatures = new Map<Model, number>();
     const previous = cache.chunksOf(squareId);
-    const next = new Map<number, { signature: string; fragment: SceneFragment;
-        vertexByteOffset: number; vertexOffset: number; indexOffset: number }>();
+    const placed: { key: number; signature: Float64Array; chunk: SceneChunk }[] = [];
+    let signatureBytes = 0;
     for (const [key, models] of byChunk) {
         yield;
-        const parts: string[] = [context];
+        // Every input the packing reads, as numbers (a string per chunk was garbage, then kept).
+        const words = CHUNK_SIGNATURE_HEADER + models.length * CHUNK_SIGNATURE_WORDS;
+        if (chunkSignatureScratch.length < words) chunkSignatureScratch = new Float64Array(Math.max(words, chunkSignatureScratch.length * 2));
+        const sig = chunkSignatureScratch;
+        sig[0] = minimizeDrawCalls ? 1 : 0;
+        sig[1] = textureSlots;
+        sig[2] = sceneBuf.vertexBuf.stride;
+        sig[3] = Number(sceneBuf.roofCutawayGeometry);
+        let at = CHUNK_SIGNATURE_HEADER;
         for (const sm of models) {
             const model = sm.model;
             let hash = modelSignatures.get(model);
@@ -962,27 +987,43 @@ export function* addSceneModelsByChunk(
                 modelSignatures.set(model, hash);
             }
             const ground = sm.hdGroundColor;
-            const groundKey = ground === undefined ? "none" : `${ground.rule}:${ground.hsl}:${Number(ground.winterOnly)}`;
-            parts.push(
-                `${hash},${model.faceCount},${model.verticesCount},${sm.interactId},${sm.interactType},${sm.level},` +
-                `${sm.planeCullLevel ?? sm.level},${sm.priority},${sm.sceneX},${sm.sceneZ},${sm.sceneHeight},` +
-                `${sm.roofTile?.join(":") ?? ""},${sm.heightOffset},${sm.doubleSided ? 1 : 0},${sm.lowDetail ? 1 : 0},${sm.forceMerge ? 1 : 0},` +
-                `${sm.groundConforming ? 1 : 0},${sm.contourGround},${sm.hdFaceProfile ?? 0},${groundKey}`,
-            );
+            sig[at++] = hash; sig[at++] = model.faceCount; sig[at++] = model.verticesCount;
+            sig[at++] = sm.interactId; sig[at++] = sm.interactType; sig[at++] = sm.level;
+            sig[at++] = sm.planeCullLevel ?? sm.level; sig[at++] = sm.priority;
+            sig[at++] = sm.sceneX; sig[at++] = sm.sceneZ; sig[at++] = sm.sceneHeight;
+            sig[at++] = sm.roofTile ? 1 : 0; sig[at++] = sm.roofTile?.[0] ?? 0; sig[at++] = sm.roofTile?.[1] ?? 0;
+            sig[at++] = sm.heightOffset; sig[at++] = sm.doubleSided ? 1 : 0; sig[at++] = sm.lowDetail ? 1 : 0;
+            sig[at++] = sm.forceMerge ? 1 : 0; sig[at++] = sm.groundConforming ? 1 : 0; sig[at++] = sm.contourGround;
+            sig[at++] = sm.hdFaceProfile ?? 0;
+            sig[at++] = ground ? 1 : 0; sig[at++] = ground?.rule ?? 0; sig[at++] = ground?.hsl ?? 0;
+            sig[at++] = ground ? Number(ground.winterOnly) : 0;
         }
-        const signature = parts.join(";");
         const stored = previous?.get(key);
-        let fragment = stored?.signature === signature ? stored.fragment : undefined;
-        if (!fragment) {
-            const chunkBuf = new SceneBuffer(textureLoader, sceneBuf.textureIdIndexMap, 1024, false, sceneBuf.hdMaterials, sceneBuf.roofCutawayGeometry);
-            yield* addSceneModels(modelHashBuf, textureLoader, chunkBuf, models, minimizeDrawCalls);
-            fragment = chunkBuf.toFragment();
-        }
+        const kept = stored !== undefined && sameSignature(stored.signature, sig, words) ? stored.signature : undefined;
+        const signature = kept ?? sig.slice(0, words);
+        signatureBytes += signature.byteLength;
         // Animated geometry may already precede these chunks in the destination buffer.
-        next.set(key, { signature, fragment, vertexByteOffset: sceneBuf.vertexBuf.byteOffset(),
-            vertexOffset: sceneBuf.vertexCount(), indexOffset: sceneBuf.indices.length });
-        sceneBuf.appendFragment(fragment);
+        const chunk = stored && kept
+            ? sceneBuf.appendFragment(stored.fragment)
+            : yield* sceneBuf.buildChunk(addSceneModels(modelHashBuf, textureLoader, sceneBuf, models, minimizeDrawCalls));
+        placed.push({ key, signature, chunk });
     }
+    // The destination's own buffers keep growing and are handed off: keep one compact copy of the
+    // chunks for the next build, unless the cache would refuse it anyway.
+    const last = placed[placed.length - 1]?.chunk;
+    const geometryBytes = !last ? 0 : (last.vertexOffset + last.vertexCount - placed[0].chunk.vertexOffset) * sceneBuf.vertexBuf.stride +
+        (last.indexOffset + last.indexCount - placed[0].chunk.indexOffset) * 4;
+    if (!cache.fits(geometryBytes + signatureBytes)) {
+        cache.forget(squareId);
+        return;
+    }
+    const fragments = sceneBuf.chunkFragments(placed.map((entry) => entry.chunk));
+    const next = new Map<number, { signature: Float64Array; fragment: SceneFragment;
+        vertexByteOffset: number; vertexOffset: number; indexOffset: number }>();
+    placed.forEach(({ key, signature, chunk }, i) => next.set(key, {
+        signature, fragment: fragments[i],
+        vertexByteOffset: chunk.vertexOffset * sceneBuf.vertexBuf.stride, vertexOffset: chunk.vertexOffset, indexOffset: chunk.indexOffset,
+    }));
     cache.store(squareId, next);
 }
 
@@ -997,7 +1038,7 @@ export function buildLocGeometryData(sceneBuf: SceneBuffer): LocGeometryData {
     return {
         vertexStride: sceneBuf.vertexBuf.stride,
         vertices: sceneBuf.vertexBuf.byteArray().slice(),
-        indices: new Int32Array(sceneBuf.indices),
+        indices: sceneBuf.indices.slice(),
 
         modelTextureData: sceneBuf.createModelInfoTextureData(sceneBuf.drawCommands),
         modelTextureDataAlpha: sceneBuf.createModelInfoTextureData(sceneBuf.drawCommandsAlpha),
@@ -2361,11 +2402,11 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             : buildTerrainPickData(scene, usedBorderSize, maxLevel, coreSize, usedBorderSize);
 
         const vertices = sceneBuf.vertexBuf.byteArray().slice();
-        const indices = new Int32Array(sceneBuf.indices);
+        const indices = sceneBuf.indices.slice();
         const doorVertices = doorSceneBuf.vertexBuf.byteArray().slice();
-        const doorIndices = new Int32Array(doorSceneBuf.indices);
+        const doorIndices = doorSceneBuf.indices.slice();
         const npcVertices = npcSceneBuf.vertexBuf.byteArray().slice();
-        const npcIndices = new Int32Array(npcSceneBuf.indices);
+        const npcIndices = npcSceneBuf.indices.slice();
 
         const minimapBlobs: Blob[] = shouldLoadPartial ? [] : new Array(Scene.MAX_LEVELS);
         if (!shouldLoadPartial && !farOnly) {
@@ -2745,7 +2786,7 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
         );
 
         const vertices = npcSceneBuf.vertexBuf.byteArray().slice();
-        const indices = new Int32Array(npcSceneBuf.indices);
+        const indices = npcSceneBuf.indices.slice();
 
         const loadedTextures = new Map<number, Int32Array>();
         for (const textureId of npcSceneBuf.usedTextureIds) {

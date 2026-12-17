@@ -2405,7 +2405,8 @@ test('RFD kitchen door enters and leaves the same dining dimension as the large 
     'the kitchen door lands inside the dimension kitchen doorway');
   assert.equal(player.getPrivateArea(), null);
   assert.ok(f.owned().some(npc => npc.getId() === core.NpcIdentifiers.CULINAROMANCER_2), 'the frozen council is there');
-  await f.click(core.CacheDefinitions.getLocId('elfdoor'), 1861, 5340);
+  // The barrier drawn for this player stands in that doorway and blocks them, so it is what they click.
+  await f.click(core.CacheDefinitions.getLocId('hundred_portal_door1'), 1861, 5340);
   assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3207, 3217],
     'the dimension kitchen door leads back into the Lumbridge kitchen');
   player.setLocation(new core.Location(3207, 3218));

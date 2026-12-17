@@ -240,6 +240,8 @@ function createObstacleTask(Task) {
       // Ticks run, and the tick this obstacle last started an animation on.
       this.ticksRun = 0;
       this.animatedTick = -1;
+      // The player's teleport serial after this run's own last tick; null until its first tick.
+      this.teleportSerial = null;
     }
 
     execute() {
@@ -252,6 +254,23 @@ function createObstacleTask(Task) {
         this.finish(false);
         return;
       }
+      // Something else moved the player since this run's last tick (an admin teleport, the end of a
+      // Castle Wars match): the run ends where they are, without pulling them back (#7939).
+      if (this.movedElsewhere()) {
+        this.finish(false);
+        return;
+      }
+      this.advance();
+      // The run's own moves (`tele`, `land`, a `run` step's or a `complete` step's) are not an interruption.
+      this.teleportSerial = this.player.getTeleportSerial?.();
+    }
+
+    /** Whether the player was teleported since this run's last tick by anything but the run itself. */
+    movedElsewhere() {
+      return this.teleportSerial != null && this.player.getTeleportSerial?.() !== this.teleportSerial;
+    }
+
+    advance() {
       if (this.walkPath) {
         this.advanceWalk();
         if (this.walkPath) return;
@@ -394,6 +413,11 @@ function createObstacleTask(Task) {
     /** Applies every remaining tile change at once, for logouts mid-obstacle. */
     fastForward() {
       if (this.finished) return;
+      // Already moved by something else: they stay there, uncrossed (#7939).
+      if (this.movedElsewhere()) {
+        this.finish(false);
+        return;
+      }
       if (this.walkPath && this.walkPath.length > 0) {
         const last = this.walkPath[this.walkPath.length - 1];
         this.player.setLocation(toLocation(this.player, last));
@@ -465,7 +489,10 @@ function lock(player, task) {
   if (player.getAttribute(BUSY_ATTRIBUTE)?.agility && !task.agility) player.getCombat().releaseFullStall();
   player.setAttribute(BUSY_ATTRIBUTE, task);
   player.getMovementQueue().reset();
-  player.getMovementQueue().setBlockMovement(true);
+  // The hold is the run's own while nothing else sets one: `release` leaves a newer hold alone.
+  const movement = player.getMovementQueue();
+  movement.setBlockMovement(true);
+  task.holdGeneration = movement.getBlockMovementGeneration?.();
   if (task.busyVarbit) player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
   // Wiki: Animation stall. An agility obstacle is a full stall: the player can't act (attack,
   // eat, walk or click anything else; those clicks are dropped, rsprox 241/1001438) and the hits
@@ -477,7 +504,10 @@ function release(player, keepAnimation = false) {
   const task = player.getAttribute(BUSY_ATTRIBUTE);
   if (task == null) return;
   player.setAttribute(BUSY_ATTRIBUTE, null);
-  player.getMovementQueue().setBlockMovement(false);
+  const movement = player.getMovementQueue();
+  if (task.holdGeneration === undefined || movement.getBlockMovementGeneration?.() === task.holdGeneration) {
+    movement.setBlockMovement(false);
+  }
   if (task.busyVarbit) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
   if (task.agility) player.getCombat().releaseFullStall();
   // A fade step's overlay closes as the run ends, cut short or not (rsprox 4001: with BUSY's clear).
@@ -508,6 +538,9 @@ function run(context, steps, { render = null, onFinish = null, busyVarbit = fals
   if (render != null) {
     setRender(context.player, render);
   }
+  // The first tick runs inside `submit` and records the run's baseline, so a move by anything else
+  // from here on (the end of a Castle Wars match on the next cycle) ends the run. Content that places
+  // the player does it before `run()` or in a `tele` step.
   TaskManager.submit(task);
   return task;
 }

@@ -72,3 +72,27 @@ test("a Temple Trekking tome stays when its experience can't land, and is read w
   assert.equal(p.getInventory().getAmount(FISHING_TOME_1), 0);
   assert.ok(p.getSkillManager().getExperience(core.Skill.FISHING) > before);
 });
+
+test("Duradel's notes stay when their Slayer XP can't land, but still unlock at the Slayer cap", () => {
+  const NOTES = 29596;
+  const READ = "while-guthix-sleeps:duradel-notes-read";
+  let readNotes;
+  require("../plugins/quests/wgs/Rewards.WhileGuthixSleeps")({
+    api: new Proxy({ core, onItemAction: (handler) => { if (typeof handler === "function") readNotes = handler; } },
+      { get: (target, key) => (key in target ? target[key] : () => {}) }),
+    stage: () => 900, held: (p, id) => p.getInventory().getAmount(id) > 0, give() {},
+    val: (p, key) => p.getAttribute(key), play() {}, ATTRIBUTES: [],
+  });
+  const { p, messages } = player();
+  p.getInventory().add(new core.Item(NOTES, 1));
+  p.setAttribute(SkillManager.XP_LOCKED_ATTRIBUTE, true);
+  readNotes({ player: p, itemId: NOTES, option: "Read" });
+  assert.equal(p.getInventory().getAmount(NOTES), 1, "the notes are kept");
+  assert.notEqual(p.getAttribute(READ), 1);
+  assert.deepEqual(messages, ["You cannot gain experience in that skill right now."]);
+
+  p.getSkillManager().setExperience(core.Skill.SLAYER, SkillManager.MAX_EXPERIENCE);
+  readNotes({ player: p, itemId: NOTES, option: "Read" });
+  assert.equal(p.getInventory().getAmount(NOTES), 0, "at the cap they are read for the unlock");
+  assert.equal(p.getAttribute(READ), 1);
+});

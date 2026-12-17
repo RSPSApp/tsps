@@ -16,7 +16,7 @@
 // on the bot from outside (the MCP) holds its script meanwhile (Control.Bots).
 
 const { scriptAction, PARAMS_ATTRIBUTE } = require("../player-sdk/ScriptRuntime.PlayerSdk");
-const { BotServer, worldServer, playerServer, asTurn, ATTR_BOT_OWNER } = require("../player-sdk/Server.PlayerSdk");
+const { ClientQueries, worldServer, playerServer, asTurn, ATTR_BOT_OWNER } = require("../player-sdk/Queries.PlayerSdk");
 const { startObjectIndex } = require("../player-sdk/ObjectIndex.PlayerSdk");
 const { createInitialState, clearAllBehaviorStates } = require("./bot-scripts/BotState.BotScripts");
 const { createPvpRuntime } = require("./bot-scripts/pvp/PvpRuntime.BotScripts");
@@ -145,7 +145,7 @@ function directNext(entry, nowMs) {
   clearAllBehaviorStates(entry.state);
   setMode(entry.state, child);
   child.prepare?.({ state: entry.state, params });
-  child.enter?.({ player: BotServer.handleOf(entry.player), state: entry.state });
+  child.enter?.({ player: ClientQueries.handleOf(entry.player), state: entry.state });
   entry.action = scriptAction(child, createSdk, { params });
   entry.playing = { script: child.id, params, label: pick.label ?? child.name, since: nowMs, until: nowMs + (pick.forMs ?? Infinity) };
 }
@@ -400,7 +400,7 @@ function turnHere(entry, nowMs) {
     host.api.emitPlayerLogin?.({ player, username: entry.username, isNewAccount: false });
     host.api.emitCustomEvent?.("account:skip-onboarding", { player });
     for (const plan of entry.setup ?? []) applySetup(player, plan, host.api.core);
-    entry.script.enter?.({ player: BotServer.handleOf(player), state: entry.state });
+    entry.script.enter?.({ player: ClientQueries.handleOf(player), state: entry.state });
     rememberLoadout(entry);
   }
   if (entry.held) return;
@@ -449,6 +449,9 @@ function tickAll() {
   const nowMs = Date.now();
   const entries = entryList();
   require("./Briefing.Bots").refresh(entries, (args) => require("./Control.Bots").actions.params(args));
+  // A client sees every tick whether or not its player acts: the scene remembers health bars and who faced whom.
+  const scenes = require("../player-sdk/ClientScene.PlayerSdk");
+  for (const entry of entries) if (entry.player) scenes.clientScene(host.api.core, entry.player);
   for (const entry of entries) turn(entry, nowMs);
   walkRunners(nowMs);
 }

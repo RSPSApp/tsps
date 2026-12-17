@@ -94,6 +94,7 @@ export type PluginSocialPacketEvent = {
     | { type: "chat_filter"; publicMode: number; privateMode: number; tradeMode: number }
     | { type: "report_abuse"; name: string; ruleId: number; mute: boolean }
     | { type: "chat"; text: string; messageType: "friends_chat" }
+    // As typed (cut to 80): "<" and ">" are not escaped, so escape them before showing the text.
     | { type: "public_chat"; text: string; autoChat: boolean };
 };
 
@@ -311,6 +312,17 @@ export interface PluginNpcBeforeDeathEvent {
    * tick after, even if the NPC was walking (NPCDeathTask otherwise waits for it to stand still).
    */
   animateAtOnce?: boolean;
+}
+
+/**
+ * Fired when an NPC's death animation starts: the tick the client is shown it, which can be
+ * later than the killing hit (a moving NPC waits to stand still, see NPCDeathTask). The NPC is
+ * still in the world; `onNpcDeath` follows when it is removed.
+ */
+export interface PluginNpcDeathAnimationEvent {
+  npc: any;
+  npcId: number;
+  location: { x: number; y: number; z: number };
 }
 
 /**
@@ -1199,6 +1211,7 @@ export interface PluginApi {
     definition: PluginNpcInteractionDefinition
   ): void;
   onNpcDeath(handler: (event: PluginNpcDeathEvent) => void): void;
+  onNpcDeathAnimation(handler: (event: PluginNpcDeathAnimationEvent) => void): void;
   onNpcBeforeDeath(handler: (event: PluginNpcBeforeDeathEvent) => void): void;
   /**
    * Last-second changes to a hit landing on an NPC. `stage: "base"` handlers (target stats such
@@ -1868,7 +1881,6 @@ export interface PluginCoreApi {
   dispatchClientMessages: (player: any, messages: any[]) => boolean;
   /** Gives a server bot a client input queue, so client messages can drive it (the player SDK). */
   attachBotInput: (player: any) => boolean;
-  dispatchClientMessagesNow: (player: any, messages: any[]) => boolean;
   connectHeadlessClient: (username: string, password: string) => Promise<{ player?: any; error?: string }>;
   CachePipeline: typeof import("../game/cache/CachePipeline").CachePipeline;
   CacheIndexDat2: typeof import("../game/cache/codec/rs/cache/CacheIndex").CacheIndexDat2;

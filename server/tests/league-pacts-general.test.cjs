@@ -191,8 +191,10 @@ test("Regenerate: a value% chance to keep a cast's runes, a shot's ammunition or
   regenerated.length = 0;
 
   randoms([0.1, 0.9, 0.2]);
-  const shots = emit("ranged:ammo-saving", { player: pacts, itemId: RUNE_ARROW, amount: 3, saved: 0 });
-  assert.equal(shots.saved, 2);
+  // A proc doesn't save the shot (it still breaks, drops or is recovered): the arrow comes back on top, as `extra`
+  // (rsprox recording rec-1098: the worn count kept while the fired arrows still landed).
+  const shots = emit("ranged:ammo-saving", { player: pacts, itemId: RUNE_ARROW, amount: 3, saved: 0, extra: 0 });
+  assert.deepEqual([shots.saved, shots.extra], [0, 2]);
   assert.deepEqual(regenerated.map(({ kind, itemId, amount }) => [kind, itemId, amount]), [["ammo", RUNE_ARROW, 2]]);
   regenerated.length = 0;
   randoms([0.1]);
@@ -268,10 +270,11 @@ test("Regenerate above 100%: the runes are always kept and the rest is a chance 
   assert.deepEqual(rows(regenerated, "itemId", "amount", "extra"), [[BLIGHTED_SURGE_SACK, 1, 0]]);
   regenerated.length = 0;
 
-  // Ammunition: each shot kept, a second copy at the same chance; one event, its amount all of them.
+  // Ammunition: each shot's copy always comes back, a second at the same chance, all on top of the shot (which is
+  // still spent as usual); one event, its amount all of them.
   randoms([0.44, 0.45, 0]);
   const shots = emit("ranged:ammo-saving", { player: pacts, itemId: RUNE_ARROW, amount: 3, saved: 0, extra: 0 });
-  assert.deepEqual([shots.saved, shots.extra], [3, 2]);
+  assert.deepEqual([shots.saved, shots.extra], [0, 5]);
   assert.deepEqual(rows(regenerated, "kind", "amount", "extra"), [["ammo", 5, 2]]);
   regenerated.length = 0;
 
@@ -292,7 +295,7 @@ test("Regenerate above 100%: the runes are always kept and the rest is a chance 
   const max = character("regen-155", { pacts: [...REGENERATE_145, NODES.regenerate5b, NODES.regenerate5c] });
   assert.equal(Common.effect(max, "talent_regen_ammo_chance"), 155);
   randoms([0.54, 0.55]);
-  assert.equal(emit("ranged:ammo-saving", { player: max, itemId: RUNE_ARROW, amount: 2, saved: 0, extra: 0 }).extra, 1, "54 < 55, then 55 is not");
+  assert.equal(emit("ranged:ammo-saving", { player: max, itemId: RUNE_ARROW, amount: 2, saved: 0, extra: 0 }).extra, 3, "54 < 55: two copies, then 55 is not: one");
 });
 
 test("Regenerate makes the runes a staff supplied as real runes, below 100% too", () => {
@@ -587,6 +590,17 @@ test("special energy from range: an attack from 2+ tiles restores 2%, once per a
   }
 });
 
+// Wiki (Demonic Pacts): only stat boosts, attack speed and melee range apply against players.
+test("PvP: special energy from range is not restored attacking a player", () => {
+  const { pacts } = cast("pvpdistancespec", [NODES.distanceSpec]);
+  pacts.setSpecialPercentage(50);
+  core.World.processCycle = 30;
+  const victim = character("pvpdistancespec-victim");
+  victim.setLocation(new Location(3205, 3200, 0));
+  hooks.onCombatHitRoll(rollEvent(pacts, victim, core.CombatType.MAGIC));
+  assert.equal(pacts.getSpecialPercentage(), 50);
+});
+
 test("style swap: a max hit from 3+ tiles makes the next hit in another style deal +25%", () => {
   const { pacts, others } = cast("styleswap", [NODES.styleSwap]);
   const far = npcAt(3203, 3200);
@@ -606,4 +620,28 @@ test("style swap: a max hit from 3+ tiles makes the next hit in another style de
     rolled(other, far, RANGED, 30, 30);
     assert.equal(rolled(other, near, MELEE, 20, 30), 20);
   }
+});
+
+// rsprox recording rec-1098 (League VI, iron arrows, no device): the worn count stayed while the fired arrows still landed
+// by the target. The Wiki's money-making guide's onyx bolts at Jewelled Crabs rely on it: "at least 80% ammo
+// regeneration" with a device to "automatically retrieve fired ammo" is a net gain.
+test("Regenerate on worn ammunition: the fired arrow still lands by the target, and a copy comes back to the stack", (t) => {
+  const pacts = character("regen-drop", { pacts: REGENERATE_145 });
+  const { CombatFactory, Equipment, RangedWeapon, Ammunition, ItemOnGroundManager, Misc, Item } = core;
+  pacts.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(841, 1)); // shortbow
+  pacts.getEquipment().setItem(Equipment.AMMUNITION_SLOT, new Item(882, 10)); // bronze arrows
+  pacts.getCombat().setRangedWeapon(RangedWeapon.getFor(pacts));
+  pacts.getCombat().setAmmunition(Ammunition.getForItem(882));
+  // The core's events reach this file's plugins (the ammo-saving question is what Regenerate answers).
+  const coreEmit = PluginManager.emitCustomEvent;
+  t.mock.method(PluginManager, "emitCustomEvent", (name, payload) => (name === "ranged:ammo-saving" ? emit(name, payload) : coreEmit.call(PluginManager, name, payload)));
+  t.mock.method(Misc, "getRandom", () => 50); // 20 <= 50 < 100: the shot lands on the floor
+  t.mock.method(CombatFactory, "ammoRecovery", () => 0);
+  const landed = [];
+  t.mock.method(ItemOnGroundManager, "registerLocation", (_player, item) => { landed.push([item.getId(), item.getAmount()]); return null; });
+  randoms([0.99]); // 145%: one copy, the 45% second missed
+  CombatFactory.decrementAmmo(pacts, pacts.getLocation(), 1);
+  assert.deepEqual(landed, [[882, 1]], "the fired arrow lands as any shot's does");
+  assert.equal(pacts.getEquipment().get(Equipment.AMMUNITION_SLOT).getAmount(), 10, "and the regenerated one is back in the quiver");
+  assert.deepEqual(rows(regenerated, "kind", "itemId", "amount"), [["ammo", 882, 1]]);
 });

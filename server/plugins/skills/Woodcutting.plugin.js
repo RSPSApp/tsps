@@ -1736,6 +1736,7 @@ function endWoodcuttingSession({ player }) {
 
 module.exports = {
   name: "Woodcutting",
+  AXES_BEST_FIRST,
   description: "Woodcutting: chopping trees with the Forestry despawn timer, stump respawns, the logs-chopped tracker, and bird's nest and ring drops.",
   register(api) {
     pluginApi = api;

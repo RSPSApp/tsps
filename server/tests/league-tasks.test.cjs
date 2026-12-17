@@ -288,7 +288,17 @@ test("Demonic Pacts, the cache's own league: no catalog overrides, and a task's 
   const pacts = character("pacts");
   worldLeague = 4;
   assert.equal(dataset(pacts, "enumOverrides")?.find((row) => row.enumId === 5950), undefined, "the client's own task enum stands");
-  assert.equal((dataset(pacts, "dbRowOverrides") ?? []).length, 0, "and its own rows");
+  // Only the row rev 243 added after the league (no Wiki row), sent as not in this league so the
+  // list script (9428, column 34) hides it; every other column as the cache has it.
+  assert.deepEqual(catalog.leagues["6"].hiddenRows, [{ position: 1593, rowId: 17314, name: "Reach Level 99 Sailing" }]);
+  const rows = dataset(pacts, "dbRowOverrides") ?? [];
+  assert.deepEqual(rows.map((row) => row.rowId), [17314], "and its own rows, but for the one it hides");
+  const cached = CacheDefinitions.getDbRow(17314);
+  const expected = Object.fromEntries([...cached.columns].map(([column, values]) => [column, [...values]]));
+  expected[list.columns.inCurrentLeague] = [0];
+  assert.deepEqual(rows[0], { rowId: 17314, tableId: list.table, columns: expected });
+  assert.equal(cached.columns.get(list.columns.inCurrentLeague)[0], 1, "the cache itself still lists it");
+  assert.ok(!catalog.leagues["6"].tasks.some((task) => task.position === 1593), "no task for it");
   const giant = catalog.leagues["6"].tasks.find((task) => task.id === "defeat-a-hill-giant");
   const last = catalog.leagues["6"].tasks.at(-1);
   assert.deepEqual([last.position, catalog.leagues["6"].tasks.length], [1592, 1592], "past the one row the cache leaves out of the league, a task keeps its cache position");
@@ -1651,4 +1661,9 @@ test("Raging Echoes maps the deeds it shares with the other leagues (Puro-Puro c
     assert.ok(overlay["5"][id]?.kind, `league 5: ${id} is mapped`);
     assert.deepEqual(overlay["5"][id], overlay["4"][id], `the same trigger as Trailblazer Reloaded's`);
   }
+});
+
+test("Obtain a Cake from a Nest is a Raging Echoes deed on a swapped cake from the Aldarin nest", () => {
+  const row = require("../plugins/modes/data/league-task-triggers.json")["5"]["obtain-a-cake-from-a-nest"];
+  assert.deepEqual(row, { kind: "deed", event: "aldarin-nest:retrieved", where: { itemId: 1891, swapped: true }, count: 1 });
 });

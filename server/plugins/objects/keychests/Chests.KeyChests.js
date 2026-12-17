@@ -246,18 +246,26 @@ function poison(chest, player) {
   if (player.isPoisoned() && !player.isVenomed() && clock.finished()) clock.resetPhase();
 }
 
+/** busy (12393) while a `busy` chest opens: on from the unlock to the tick it closes (rsprox 1149, Elven chest only;
+ * the crystal and brimstone recordings 2963, 2962 never set it). */
+function setBusy(chest, player, on) {
+  if (chest.busy) player.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId("busy"), on ? 1 : 0);
+}
+
 function openTreasureChest(chest, player, object) {
+  const done = () => { setBusy(chest, player, false); finish(player); };
+  setBusy(chest, player, true);
   animate(player, "human_openchest", chest.animDelay ?? 0);
   playSound(player, chest.sounds ? chest.sounds.open : [OPEN_CHEST_SOUND, 0]);
   if (!chest.itemBox && chest.unlockLine) player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, chest.unlockLine);
   later(1, () => {
-    if (!holdsKey(chest, player)) return finish(player);
+    if (!holdsKey(chest, player)) return done();
     if (chest.gasLine) player.sendMessage(chest.gasLine);
     if (chest.poison) poison(chest, player);
     // The line goes out before the key and the loot change the inventory (rsprox 2963, 2962, 1149).
     if (!chest.itemBox && chest.lootLine) player.sendMessage(chest.lootLine);
     const drops = unlock(chest, player);
-    if (!drops) return finish(player);
+    if (!drops) return done();
     if (chest.findLines) for (const drop of drops) player.sendMessage(findLine(drop));
     playSound(player, chest.sounds?.loot);
     if (chest.itemBox) showItemBox(chest, player, drops);
@@ -266,7 +274,7 @@ function openTreasureChest(chest, player, object) {
     later(chest.openTicks ?? 1, () => {
       close?.();
       if (chest.count && !chest.countWithLoot) player.sendMessage(countMessage(chest, player));
-      finish(player);
+      done();
     });
   });
 }

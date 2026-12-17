@@ -975,7 +975,8 @@ test("deed: a bucket filled from a compost bin of supercompost (Fill a Bucket Wi
   core.RegionManager.loadMapFiles(bin.x, bin.y);
   const f = pactsCharacter(t);
   f.player.setAttribute("league:areas", [21, 3]); // Varlamore and Asgarnia
-  f.player.moveTo(new core.Location(bin.x - 1, bin.y, bin.z));
+  // South of it: the side the bin's access mask (7836: 27, face 0) leaves open (#7942).
+  f.player.moveTo(new core.Location(bin.x, bin.y - 1, bin.z));
   f.player.needsPlacement = false;
   // A bin rotted to supercompost and opened, as the bin's own state keeps it.
   Patches.stateFor(f.player, bin).bin = { count: 3, super: 3, tomatoes: 0, tier: 2, closedAt: 1, open: true };
@@ -1343,6 +1344,25 @@ test("burn: logs lit for a fire (Burn Some Normal Logs)", async (t) => {
   await send(f, { type: "inventory_use_on", itemId: item("Tinderbox"), slot: 0, target: { kind: "inventory", slot: 1 } }, 10);
   assert.equal(f.player.getInventory().getAmount(item("Logs")), 0, `the real Firemaking lights it: ${f.messages}`);
   assert.ok(done(f, "burn-some-normal-logs"));
+});
+
+test("burn: logs Woodsman burns as they are chopped count, Endless Harvest's doubled set too, none banked", async (t) => {
+  const f = pactsCharacter(t);
+  // Demonic Pacts' Endless Harvest (tier 1, slot 1) and Woodsman (tier 2, slot 3), their toggles on (the default).
+  f.player.setAttribute("league:relics", { 0: 1, 1: 3 });
+  const skills = f.player.getSkillManager();
+  skills.setMaxLevel(core.Skill.FIREMAKING, 99);
+  skills.setCurrentLevel(core.Skill.FIREMAKING, 99);
+  const firemaking = skills.getExperience(core.Skill.FIREMAKING);
+  const burnt = [];
+  PM.createApi("WoodsmanBurnObserver").onCustomEvent("league:log-burnt", (event) => event.player === f.player && burnt.push(event.amount));
+  assert.equal(await chop(t, f, 1666, 3136), 0, `the logs are burnt, not carried: ${f.messages}`);
+  const logs = burnt.reduce((sum, amount) => sum + amount, 0);
+  assert.ok(logs > 0 && logs % 2 === 0, `each chop burns two logs (Endless Harvest's doubled set): ${JSON.stringify(burnt)}`);
+  const magic = item("Magic logs");
+  assert.equal(f.player.getBank(core.Bank.getTabForItem(f.player, magic)).getAmount(magic), 0, "nothing banked");
+  assert.ok(skills.getExperience(core.Skill.FIREMAKING) > firemaking, "the Firemaking XP");
+  assert.ok(done(f, "burn-some-magic-logs"), `Burn Some Magic Logs: ${JSON.stringify(f.player.getAttribute("league:task-progress"))}`);
 });
 
 test("burn-food: food burnt on a fire (Burn Some Food)", async (t) => {
@@ -1960,17 +1980,50 @@ test("equip-count: distinct echo items, the same one twice is no new one (Equip 
   const { EquipPacketListener } = require("../dist/net/packet/impl/EquipPacketListener");
   const f = pactsCharacter(t);
   const skills = f.player.getSkillManager();
-  skills.setMaxLevel(core.Skill.ATTACK, 99);
-  skills.setCurrentLevel(core.Skill.ATTACK, 99);
-  await wearAll(f, ["Echo axe"], "Wield");
+  for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH, core.Skill.DEFENCE]) { skills.setMaxLevel(skill, 99); skills.setCurrentLevel(skill, 99); }
+  await wearAll(f, ["Infernal tecpatl"], "Wield");
   assert.ok(done(f, "equip-one-unique-echo-item"), f.messages.join(" | "));
   assert.ok(!done(f, "equip-2-unique-echo-items"), "one is not two");
   assert.equal(EquipPacketListener.unequip(f.player, core.Equipment.WEAPON_SLOT), true);
-  await wearAll(f, ["Echo axe"], "Wield");
-  assert.ok(!done(f, "equip-2-unique-echo-items"), "the same axe worn twice is still one unique item");
-  await wearAll(f, ["Echo pickaxe"], "Wield");
+  await wearAll(f, ["Infernal tecpatl"], "Wield");
+  assert.ok(!done(f, "equip-2-unique-echo-items"), "the same tecpatl worn twice is still one unique item");
+  await wearAll(f, ["V's helm"]);
   assert.ok(done(f, "equip-2-unique-echo-items"), f.messages.join(" | "));
   assert.ok(!done(f, "equip-3-unique-echo-items"));
+});
+
+test("equip-count: items merely named Echo are not Demonic Pacts echo items (Echo boots, the Raging Echoes tools)", async (t) => {
+  const f = pactsCharacter(t);
+  const skills = f.player.getSkillManager();
+  for (const skill of [core.Skill.ATTACK, core.Skill.DEFENCE]) { skills.setMaxLevel(skill, 99); skills.setCurrentLevel(skill, 99); }
+  await wearAll(f, ["Echo boots"]);
+  await wearAll(f, ["Echo axe"], "Wield");
+  assert.equal(done(f, "equip-one-unique-echo-item"), false, "Echo boots are the Colosseum's and the Echo axe a Raging Echoes relic tool");
+  const tasks = require("../plugins/modes/data/league-tasks.json").leagues[6].tasks.filter((task) => /^Equip .* unique Echo Items?$/i.test(task.name));
+  assert.equal(tasks.length, 4);
+  const uniques = ["Infernal tecpatl", "Fang of the hound", "Shadowflame quadrant", "Devil's element", "Nature's recurve", "V's helm", "King's barrage", "Lithic sceptre", "Drygore blowpipe", "Crystal blessing"];
+  for (const task of tasks) assert.deepEqual([...task.trigger.items].sort(), [...uniques].sort(), task.name);
+});
+
+test("equip-each/count: progress is kept by item, and an older save's index keys move to their items or, for the changed echo lists, are dropped", async (t) => {
+  const f = pactsCharacter(t);
+  const skills = f.player.getSkillManager();
+  for (const skill of [core.Skill.ATTACK, core.Skill.DEFENCE]) { skills.setMaxLevel(skill, 99); skills.setCurrentLevel(skill, 99); }
+  // An older save: indexes into the lists. Echo index 3 was Echo boots in the old 23-entry list (Devil's element's place now);
+  // the godswords' list is unchanged, so indexes 0-3 are still the Armadyl, Bandos, Saradomin and Zamorak godswords.
+  f.player.setAttribute("league:task-worn", {
+    "equip-2-unique-echo-items": { 3: 1 },
+    "equip-every-godsword": { 0: 1, 1: 1, 2: 1, 3: 1 },
+  });
+  await wearAll(f, ["Infernal tecpatl"], "Wield");
+  assert.ok(done(f, "equip-one-unique-echo-item"), f.messages.join(" | "));
+  assert.equal(done(f, "equip-2-unique-echo-items"), false, "the old Echo boots index is not a second echo item");
+  assert.deepEqual(Object.keys(f.player.getAttribute("league:task-worn")["equip-2-unique-echo-items"]), ["infernal tecpatl"], "kept by item name");
+  const swords = f.player.getAttribute("league:task-worn")["equip-every-godsword"];
+  assert.equal(Object.keys(swords).length, 4, "the four godswords moved to their keys");
+  assert.ok(Object.keys(swords).every((stored) => !/^\d+$/.test(stored)), Object.keys(swords).join(", "));
+  await wearAll(f, ["Ancient godsword"], "Wield");
+  assert.ok(done(f, "equip-every-godsword"), f.messages.join(" | "));
 });
 
 test("Raging Echoes unique-equipment tasks use its own catalog and real equip packets", async t => {
@@ -1981,7 +2034,7 @@ test("Raging Echoes unique-equipment tasks use its own catalog and real equip pa
     f.player.getSkillManager().setCurrentLevel(skill, 99);
   }
   await wearAll(f, ["Echo axe"], "Wield");
-  assert.equal(done(f, "equip-one-unique-echo-item"), false, "Demonic Pacts echo tools are not Raging Echoes equipment");
+  assert.equal(done(f, "equip-one-unique-echo-item"), false, "the Echo axe is not one of Raging Echoes' echo items");
   await wearAll(f, ["Amulet of the monarchs"]);
   assert.ok(done(f, "equip-one-unique-echo-item"), f.messages.join(" | "));
   await wearAll(f, ["Amulet of the monarchs"]);
@@ -3262,6 +3315,61 @@ test("deed: the dusty key's gate opened through the real door (Unlock a gate in 
   assert.ok(done(f, "unlock-a-gate-in-taverley-dungeon"), f.messages.join(" | "));
 });
 
+test("Barbarian Gathering: a shark caught with bare hands is a barehanded one (Barehand Catch a Shark); a harpoon's is not", (t) => {
+  const Fishing = require("../plugins/skills/Fishing.plugin");
+  const tool = Fishing.TOOLS.SHARK_HARPOON;
+  const shark = tool.fish.find((fish) => fish.id === item("Raw shark"));
+  t.mock.method(Math, "random", () => 0.99); // no big shark in place of the raw one
+  const fisher = () => {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:relics", { 0: 2 }); // Demonic Pacts' Barbarian Gathering
+    f.player.getSkillManager().setMaxLevel(core.Skill.FISHING, 99);
+    f.player.getSkillManager().setCurrentLevel(core.Skill.FISHING, 99);
+    return f;
+  };
+  const harpooned = fisher();
+  harpooned.player.getInventory().add(new core.Item(item("Harpoon")), true);
+  Fishing.landCatch(harpooned.player, tool, Fishing.hasToolRequirements(harpooned.player, tool), [shark]);
+  assert.equal(harpooned.player.getInventory().getAmount(item("Raw shark")), 1, "a harpooned shark");
+  assert.ok(!done(harpooned, "barehand-catch-a-shark"), "a harpoon is no bare hand");
+  const bare = fisher();
+  const hands = Fishing.hasToolRequirements(bare.player, tool);
+  assert.equal(hands?.barehand, true, "no harpoon: the relic's bare hands");
+  Fishing.landCatch(bare.player, tool, hands, [shark]);
+  assert.equal(bare.player.getInventory().getAmount(item("Raw shark")), 1, `caught by hand: ${bare.messages}`);
+  assert.ok(done(bare, "barehand-catch-a-shark"), "Barehand Catch a Shark");
+});
+
+test("Barbarian Gathering: only a harpoon spot's hand catch is barehanded; a netted shrimp leaves Otto's harpoon lesson open, a tuna finishes it", (t) => {
+  const Fishing = require("../plugins/skills/Fishing.plugin");
+  t.mock.method(Math, "random", () => 0.99); // no big fish
+  const TASKED = 1, DONE = 2;
+  const fisher = () => {
+    const f = pactsCharacter(t);
+    f.player.setAttribute("league:relics", { 0: 2 }); // Barbarian Gathering
+    f.player.setAttribute("barbarian-training", { harpoon: TASKED }); // Otto asked about harpoons
+    for (const skill of [core.Skill.FISHING, core.Skill.STRENGTH]) {
+      f.player.getSkillManager().setMaxLevel(skill, 99);
+      f.player.getSkillManager().setCurrentLevel(skill, 99);
+    }
+    return f;
+  };
+  const lesson = (f) => f.player.getAttribute("barbarian-training")?.harpoon;
+  const netted = fisher();
+  const net = Fishing.TOOLS.NET;
+  const hands = Fishing.hasToolRequirements(netted.player, net);
+  assert.equal(hands?.barehand, false, "a net spot's hands are not barehanded");
+  Fishing.landCatch(netted.player, net, hands, [net.fish.find((fish) => fish.id === item("Raw shrimps"))]);
+  assert.equal(netted.player.getInventory().getAmount(item("Raw shrimps")), 1, "the shrimp is caught");
+  assert.equal(lesson(netted), TASKED, "a shrimp is no harpoon lesson");
+  const harpooned = fisher();
+  const harpoon = Fishing.TOOLS.HARPOON;
+  const tunaHands = Fishing.hasToolRequirements(harpooned.player, harpoon);
+  assert.equal(tunaHands?.barehand, true, "a harpoon spot's hands are barehanded");
+  Fishing.landCatch(harpooned.player, harpoon, tunaHands, [harpoon.fish.find((fish) => fish.id === item("Raw tuna"))]);
+  assert.equal(lesson(harpooned), DONE, "a barehanded tuna finishes the lesson (Wiki: relic holders can)");
+});
+
 test("Asgarnia, Kandarin and Fremennik deeds through their events: minnows, Castle Wars, the dusty key, the pyre ship, barehanded sharks", (t) => {
   const f = pactsCharacter(t);
   const { player } = f;
@@ -4208,6 +4316,7 @@ test("a dense jungle cleared, a Paramaya ticket bought, mithril smelted at the V
   assert.ok(!done(f, "fully-clear-a-dense-jungle"));
   jungle("dense");
   assert.ok(done(f, "fully-clear-a-dense-jungle"), `${f.messages}`);
+  assert.ok(f.messages.some((line) => line.includes("completed a medium task: <col=FE206A>Fully clear a dense jungle</col>")), `the line names the task as the list does: ${f.messages}`);
   f.player.getInventory().adds(995, 100);
   const kaleb = npcAt(t, f, "Kaleb Paramaya", 1, 0);
   PM.emitNpcInteraction({ player: f.player, npc: kaleb, npcId: kaleb.getId(), definition: kaleb.getDefinition(), clickType: 1, handled: false });
@@ -5786,6 +5895,24 @@ test('7455 Hotfoot: actual Fishing delivery counts accepted cooked swordfish, in
   }
   const noRecipe=fresh();for(let i=0;i<100;i++)catchFish(noRecipe,'Seaweed');
   assert.equal(done(noRecipe,task),false,'no cooked recipe is no cooked swordfish');
+});
+
+test("Hotfoot: its cooked fish count as food cooked (Successfully Cook 5 Pieces of Food), each fish once", (t) => {
+  const Fishing = require("../plugins/skills/Fishing.plugin");
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:relics", { 1: 1 });
+  f.player.getEquipment().setItem(core.Equipment.FEET_SLOT, new core.Item(core.ItemIdentifiers.SEARING_BOOTS));
+  for (const skill of [core.Skill.COOKING, core.Skill.FISHING]) {
+    f.player.getSkillManager().setMaxLevel(skill, 99);
+    f.player.getSkillManager().setCurrentLevel(skill, 99);
+  }
+  const progress = () => (f.player.getAttribute("league:task-progress") ?? {})["successfully-cook-5-pieces-of-food"] ?? 0;
+  for (let i = 0; i < 4; i++) Fishing.giveCatch(f.player, item("Raw shrimps"), 1, 10);
+  assert.equal(f.player.getInventory().getAmount(item("Shrimps")), 4, "the boots cook the catch");
+  assert.equal(progress(), 4, "one a fish");
+  assert.ok(!done(f, "successfully-cook-5-pieces-of-food"), "four cooked");
+  Fishing.giveCatch(f.player, item("Raw shrimps"), 1, 10);
+  assert.ok(done(f, "successfully-cook-5-pieces-of-food"), "five cooked by the boots");
 });
 
 test("7455 Ent trail: walking over the reported pair grants task credit and activates the perk", async (t) => {

@@ -66,3 +66,18 @@ test("a draft script is a plan row of an unsaved run, but a saved plan refuses i
   control("plan-save", { plan: { id: "ok", name: "Ok", rows: [{ script: "file_script", count: 1 }] } }); // a script file saves
   assert.throws(() => control("plan-save-run", { run: "nope", id: "x" }), /No run/);
 });
+
+test("the sdk:scripts listing carries a script's activity, so a trigger deploys a minigame's bots as that activity, not developer", () => {
+  setup();
+  Scripts.resetScripts([
+    Scripts.defineBotScript({ id: "file_script", name: "File script", run: async () => {} }),
+    Scripts.defineBotScript({ id: "lms_like", name: "LMS like", activity: "last-man-standing", run: async () => {} }),
+  ]);
+  Host.host.scripts = null;
+  assert.equal(Host.scripts().get("lms_like").activity, "last-man-standing");
+  assert.equal("activity" in Host.scripts().get("file_script"), false);
+  Plan.useHost({ ...Host, scripts: Host.scripts, api: { core: {} } });
+  const deps = Plan.triggerDeps({});
+  assert.equal(deps.activityOf("lms_like"), "last-man-standing");
+  assert.equal(deps.activityOf("file_script"), "developer");
+});

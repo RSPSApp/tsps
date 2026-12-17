@@ -609,7 +609,7 @@ function decrementAmmo(player, pos, amount, delayTicks = 0, target) {
   const ammoId = stored(player).id;
   const dropChance = 80 - PluginManager.rangedAmmoRecovery(player);
   // Content may keep some shots out of the roll altogether (a league relic), as the core asks for
-  // worn ammunition. `extra`: shots given back on top (Demonic Pacts' Regenerate above 100%),
+  // worn ammunition. `extra`: shots given back on top (Demonic Pacts' Regenerate),
   // added to the same stack.
   const saving = { player, target, itemId: ammoId, amount, saved: 0, extra: 0 };
   pluginApi.emitCustomEvent("ranged:ammo-saving", saving);

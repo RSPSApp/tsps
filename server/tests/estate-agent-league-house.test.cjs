@@ -126,6 +126,13 @@ test("a Raging Echoes character buys a starter house in Brimhaven (227/01723 and
   assert.equal(core.TeleportHandler.destinationAllowed(f.p, exit), true, "the house is reachable with the starting areas");
 });
 
+test("a Trailblazer (2020) character buys a starter house in Brimhaven (Wiki, no recording)", async (t) => {
+  const f = actor(t, { leagueType: 2, areas: [MISTHALIN, KARAMJA] });
+  await buy(f);
+  assert.match(said(f), /I can sell you a starting house in Brimhaven for 1000/);
+  assert.equal(House.houseStateFor(f.p).location, BRIMHAVEN);
+});
+
 test("a Demonic Pacts house can't be moved to Brimhaven before Karamja is unlocked; the coins stay", async (t) => {
   const f = actor(t, { leagueType: 6, construction: 99 });
   House.houseStateFor(f.p).owned = true;

@@ -10,7 +10,7 @@
  *   the entrances.
  * - The Revenant cave teleport scroll: "Teleport" to an entrance (its sub-options, or the one
  *   chosen with "Config" on a left-click).
- * - Singles-plus indicator (varbit 5961) while inside.
+ * - Singles-plus combat inside (docs/single-combat.md).
  * - The caves are Wilderness: an actor holds one area, so the caves' area runs the Wilderness
  *   plugin's own rules ("wilderness:rules") first - PvP attacks, the overlay, teleport limits.
  */
@@ -27,7 +27,6 @@ const MAX_FEE = 2_147_483_647;
 const FEE_CONFIG = "RevenantCaves:entryFee";
 
 const BUSY_VARBIT = 12393;
-const SINGLES_PLUS_VARBIT = 5961;
 const SCROLL_LOCATION_VARBIT = 20096;
 const CREVICE_WARNING_VARBIT = 6506;
 
@@ -381,12 +380,14 @@ function createCavesArea() {
 
     postEnter(mobile) {
       rules()?.postEnter(mobile);
-      if (mobile.isPlayer()) mobile.getAsPlayer().getPacketSender().sendVarbit(SINGLES_PLUS_VARBIT, 1);
     }
 
     postLeave(mobile, logout) {
       rules()?.postLeave(mobile, logout);
-      if (mobile.isPlayer()) mobile.getAsPlayer().getPacketSender().sendVarbit(SINGLES_PLUS_VARBIT, 0);
+    }
+
+    isSinglesPlus() {
+      return true;
     }
 
     canAttack(attacker, target, method) {

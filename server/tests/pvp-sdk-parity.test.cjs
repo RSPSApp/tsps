@@ -26,7 +26,7 @@ const { WeaponInterfaceManager } = require("../dist/game/content/combat/WeaponIn
 const { RegionManager } = require("../dist/game/collision/RegionManager");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const Effects = require("../plugins/bots/bot-scripts/pvp/PvpEffects.BotScripts");
-const { asTurn, playerServer } = require("../plugins/player-sdk/Server.PlayerSdk");
+const { asTurn, playerServer } = require("../plugins/player-sdk/Queries.PlayerSdk");
 
 // The reference every click is held to: the PvP brain's effects as it made them before they
 // were clicks (the game's handlers, called directly), recording its own trace.
@@ -107,7 +107,8 @@ function snapshot(p, target) {
     special: [p.isSpecialActivated?.() === true, p.getSpecialPercentage?.() ?? null],
     autoRetaliate: p.autoRetaliateReturn(),
     running: p.isRunningReturn(),
-    said: p.said.slice(),
+    // Area music a watched client is played (its unlocks pick a track at random) is the world's, not the effect's.
+    said: p.said.filter((line) => !/^You have unlocked a new music track/.test(line)),
     target: target ? { hitpoints: target.getHitpoints(), frozen: target.getTimers().has(core.TimerKey.FREEZE) } : null,
   };
 }
@@ -141,12 +142,18 @@ function play(mode, scenario, { ticks = 0, seed = 7 } = {}) {
     const target = scenario.target ? fighter("target", 1) : null;
     if (target) players.push(target);
     scenario.setup?.(bot, target);
+    // Every bot the SDK drives is mirrored (its session has a frame tap), so it is told what a client is told: both modes alike,
+    // from the state the setup made (as the SDK's first read starts the mirror), and it sees the others a tick later.
+    for (const p of players) require("../plugins/player-sdk/ClientView.PlayerSdk").track(p, core.World);
+    core.World.process(); // a client sees the others from its next player sync, as at login
     directTrace = [];
     const fx = mode === "direct" ? directEffects({}, directTrace) : Effects;
     Effects.startTrace();
     // The effects are the bot's own: they run as its turn (one script = one player's brain).
     const returned = asTurn(playerServer(bot), () => scenario.act(bot, target, fx));
     const clicked = Effects.stopTrace();
+    // The bot's clicks are acted on at its turn, later in the same tick (the brain runs before the turns), as a client's are.
+    if (mode !== "direct") bot.getSession().processPackets();
     const trace = (mode === "direct" ? directTrace : clicked).map(({ player, ...rest }) => JSON.parse(JSON.stringify(rest).replace(/(player:[a-z]+)\d+/g, "$1")));
     const now = snapshot(bot, target);
     for (let i = 0; i < ticks; i++) core.World.process();
@@ -220,7 +227,6 @@ test("weapon and ammunition switches through Wield", () => {
       fx.equip(bot, I().MAGIC_SHORTBOW, 1);
       fx.equip(bot, I().RUNE_ARROW, 2);
       fx.equip(bot, I().RUNE_SCIMITAR, 0);
-      return bot.getEquipment().get(Equipment.WEAPON_SLOT).getId();
     },
   });
 });
@@ -277,7 +283,8 @@ test("special attack through the spec bar", () => {
       return fx.specialAttack(bot);
     },
   });
-  assert.equal(sdk.returned, true, "the special attack is on");
+  assert.equal(sdk.returned, true, "the bar was clicked");
+  assert.equal(sdk.now.special[0], true, "and the special attack is on after the bot's turn");
 });
 
 test("autocast set through the combat tab's spell selector", () => {
@@ -305,19 +312,21 @@ test("autocast set through the combat tab's spell selector", () => {
   });
 });
 
-test("a pvp_fighter bot clicks through its own SDK, at once", () => {
+test("a pvp_fighter bot clicks through its own SDK, acted on at its turn as a client's click is", () => {
   const bot = fighter("bound");
   try {
     const sent = [];
     const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
-    const sdk = new PlayerSDK({ core, username: bot.getUsername(), immediate: true, owner: bot });
-    const sendNow = sdk.sendNow.bind(sdk);
-    sdk.sendNow = (message) => { sent.push(message.type); return sendNow(message); };
+    const sdk = new PlayerSDK({ core, username: bot.getUsername(), owner: bot });
+    const send = sdk.send.bind(sdk);
+    sdk.send = (message) => { sent.push(message.type); return send(message); };
     Effects.bindSdk(bot, sdk);
     assert.equal(Effects.boundSdk(bot), sdk);
     Effects.prayerOn(bot, PrayerHandler.PROTECT_FROM_MELEE);
-    assert.equal(PrayerHandler.isActivated(bot, PrayerHandler.PROTECT_FROM_MELEE), true, "acted in the same tick");
+    assert.ok(!PrayerHandler.isActivated(bot, PrayerHandler.PROTECT_FROM_MELEE), "queued: not acted on inside the call");
     assert.deepEqual(sent, ["widget_action"]);
+    bot.getSession().processPackets();
+    assert.equal(PrayerHandler.isActivated(bot, PrayerHandler.PROTECT_FROM_MELEE), true, "acted on at the bot's turn");
     Effects.unbindSdk(bot, { other: true });
     assert.equal(Effects.boundSdk(bot), sdk, "another SDK cannot unbind it");
     Effects.unbindSdk(bot, sdk);
@@ -325,6 +334,8 @@ test("a pvp_fighter bot clicks through its own SDK, at once", () => {
     // Unbound (a bot on any routine eating when hit): the click goes through the bot's own client
     // (sdk.admin.client), on its own turn.
     asTurn(playerServer(bot), () => Effects.prayerOff(bot, PrayerHandler.PROTECT_FROM_MELEE));
+    bot.getSession().processPackets(); // its turn
+    assert.ok(!PrayerHandler.isActivated(bot, PrayerHandler.PROTECT_FROM_MELEE));
     // Outside any player's turn the engine only reads: acting throws.
     assert.throws(() => Effects.prayerOn(bot, PrayerHandler.PROTECT_FROM_MELEE), /one script = one player's brain/);
     // And on another player's turn too: a script acts only on its own player.
@@ -342,14 +353,14 @@ test("a pvp_fighter bot clicks through its own SDK, at once", () => {
 });
 
 test("auto retaliate and run settings", () => {
-  assertParity({
+  // One change of each a tick: a second change in the same tick would read the setting the client was last sent, as a client does.
+  const { sdk } = assertParity({
     act(bot, target, fx) {
       fx.setAutoRetaliate(bot, false);
-      fx.setRunning(bot, true);
-      fx.setAutoRetaliate(bot, true);
       fx.setRunning(bot, false);
     },
   });
+  assert.equal(sdk.now.autoRetaliate, false);
 });
 
 test("a PvP kit's style and free-to-play are read from its gear, and a hotspot draws kits in its band", () => {
@@ -385,9 +396,11 @@ test("a standard PvP bot activates an offensive prayer alongside Smite", () => {
     const state = { pvp: { hotspotId: "edge_mains" } };
     asTurn(playerServer(bot), () => {
       node.reviewPrayers(bot, state, target, Date.now(), { confidenceTier: 2 });
+      bot.getSession().processPackets();
       assert.ok(PrayerHandler.isActivated(bot, PrayerHandler.SMITE));
       assert.ok(node.resolveOffensivePrayerPriority(state, "melee").some(id => PrayerHandler.isActivated(bot, id)));
       node.reviewPrayers(bot, state, target, Date.now(), { confidenceTier: 1 });
+      bot.getSession().processPackets();
       assert.ok(!node.resolveOffensivePrayerPriority(state, "melee").some(id => PrayerHandler.isActivated(bot, id)));
     });
   } finally {
@@ -415,6 +428,7 @@ test("a Lunar PvP bot can actually cast Vengeance from its starting inventory", 
     bot.setSpellbook(MagicSpellbook.LUNAR);
     setup.inventory.forEach(([id, amount], slot) => bot.getInventory().set(slot, new core.Item(id, amount)));
     asTurn(playerServer(bot), () => Effects.castSelf(bot, "Vengeance"));
+    bot.getSession().processPackets();
     assert.ok(bot.hasVengeanceReturn(), bot.said.join(", "));
   } finally {
     cleanup([bot]);

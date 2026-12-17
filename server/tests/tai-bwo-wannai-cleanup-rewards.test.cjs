@@ -701,3 +701,87 @@ test("a deferred parcel request preserves a newer native shop modal", async t =>
     assert.deepEqual(resources().experience, initial.experience);
   });
 });
+
+// ------------------------------------------------------------------ "I've been doing some work around the village."
+
+const WORK = "I've been doing some work around the village.";
+const ALREADY = "I've already given you some trading sticks and I don't have any more on me at the moment.";
+
+/** A player with favour to claim, Layleen (`villager`) on her cooldown or due. */
+function worker(t, onCooldown, name = "Layleen") {
+  const p = villager(t, { progress: Common.data.progress.claimed });
+  login(p);
+  require("../plugins/minigames/taibwowannaicleanup/Favour.TaiBwoWannaiCleanup").gain(p, 500);
+  if (onCooldown) p.setAttribute(Common.ATTR.COOLDOWNS, { [name]: Common.data.villagerCooldown.claimed });
+  return p;
+}
+
+test("on a villager's cooldown, the work option is their 'already given' line: no [amount] box, nothing paid", (t) => {
+  const Favour = require("../plugins/minigames/taibwowannaicleanup/Favour.TaiBwoWannaiCleanup");
+  // Fanellaman's work option is on his "after earning enough favour" page, which is chosen elsewhere.
+  for (const name of ["Layleen", "Sharimika", "Gabooty", "Karaday", "Safta Doc", "Jagbakoba", "Rionasta", "Murcaily"]) {
+    const npc = Common.data.villagers.find((villager) => villager.name === name).npc;
+    const p = worker(t, true, name);
+    const favour = Favour.points(p);
+    npcOp(p, npc);
+    const lines = play(p, [WORK]);
+    assert.ok(lines.some((line) => line.includes(name === "Murcaily" ? "trading sticks" : ALREADY)), `${name}: ${lines.join(" | ")}`);
+    assert.ok(!lines.some((line) => line.includes("[amount]") || line.includes("[percentage]") || line.includes("[some")), `${name}: ${lines.join(" | ")}`);
+    assert.ok(!p.messages.some((line) => line.includes("[amount]")), name);
+    assert.equal(held(p, STICKS), 0, `${name}: no sticks`);
+    assert.equal(Favour.points(p), favour, `${name}: no favour spent`);
+  }
+});
+
+test("the claim side, when a villager gives sticks: its hand-over is the real claim, with the numbers in the box", (t) => {
+  const Villagers = require("../plugins/minigames/taibwowannaicleanup/Villagers.TaiBwoWannaiCleanup");
+  const Favour = require("../plugins/minigames/taibwowannaicleanup/Favour.TaiBwoWannaiCleanup");
+  const named = (name) => ({ getName: () => name });
+  const p = worker(t, false);
+  const ask = (name, text) => Villagers.answerCondition({ player: p, definition: named(name), text });
+  assert.equal(ask("Layleen", "If the player can claim trading sticks from Layleen:"), true);
+  assert.equal(ask("Layleen", "If the player can't claim trading sticks from Layleen:"), false);
+  assert.equal(ask("Karaday", "If the player is due to receive trading sticks:"), true);
+  assert.equal(ask("Murcaily", "If Murcaily already gave some trading sticks recently:"), false);
+  const favour = Favour.points(p);
+  const event = { player: p, definition: named("Layleen"), kind: "message", text: "You get [amount] trading sticks. You are left with [amount]% favour.", stepId: "MWSvDY", step: { type: "message" }, handled: false };
+  Villagers.claimStep(event);
+  assert.equal(event.handled, true, "the placeholder box is not shown");
+  const sticks = held(p, STICKS);
+  assert.ok(sticks > 0, "sticks paid");
+  assert.equal(Favour.points(p), favour - sticks, "one favour point a stick");
+  const box = play(p).join(" | ");
+  const shown = /You get (\d+) trading sticks\. You are left with (\d+)% favour\./.exec(box);
+  assert.ok(shown, box);
+  assert.equal(Number(shown[1]), sticks, "the box names the sticks paid");
+  // Now on her cooldown: the claim side is no longer hers, the refusal is.
+  assert.equal(ask("Layleen", "If the player can claim trading sticks from Layleen:"), false);
+  assert.equal(ask("Layleen", "If the player can't claim trading sticks from Layleen:"), true);
+  // Karaday's claim is a step the Wiki marks missing: it is the claim too.
+  const missing = { player: p, definition: named("Karaday"), step: { type: "missing" }, stepId: "XlUgxz", handled: false };
+  Villagers.claimStep(missing);
+  assert.equal(missing.handled, true);
+  assert.ok(held(p, STICKS) > sticks, "Karaday pays as well");
+});
+
+// Review (#8053): the claim side with a full inventory. Layleen's and Rionasta's branches have two
+// hand-over steps; a refused claim ends the branch, so the refusal is said once, not once a step.
+test("a claim refused for a full inventory says so once, and pays nothing, through either hand-over", (t) => {
+  const Favour = require("../plugins/minigames/taibwowannaicleanup/Favour.TaiBwoWannaiCleanup");
+  const NO_ROOM = "You don't have enough inventory space.";
+  for (const name of ["Layleen", "Rionasta"]) {
+    const npc = Common.data.villagers.find((villager) => villager.name === name).npc;
+    const p = worker(t, true, name);
+    p.getInventory().resetItems();
+    for (let slot = 0; slot < 28; slot++) give(p, "bronze_axe");
+    const favour = Favour.points(p);
+    npcOp(p, npc);
+    play(p);
+    // The cooldown runs out while the menu is open: the work option takes the claim side.
+    p.setAttribute(Common.ATTR.COOLDOWNS, {});
+    play(p, [WORK]);
+    assert.equal(p.messages.filter((line) => line === NO_ROOM).length, 1, `${name}: ${JSON.stringify(p.messages)}`);
+    assert.equal(held(p, STICKS), 0, `${name}: no sticks`);
+    assert.equal(Favour.points(p), favour, `${name}: no favour spent`);
+  }
+});

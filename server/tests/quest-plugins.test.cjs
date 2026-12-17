@@ -12590,7 +12590,7 @@ test('Akrisae’s Ice Mountain teleport requires the castle chapter and can be u
 test('Duradel’s notes can be reclaimed until read and only grant Slayer XP once', () => {
  const {api}=mockApi(),attrs=new Map(),items=new Map();let banked=false,xp=0;
  const inventory={contains:id=>(items.get(id)||0)>0,getFreeSlots:()=>28,deleteNumber:(id,n)=>items.set(id,(items.get(id)||0)-n),adds:(id,n)=>items.set(id,(items.get(id)||0)+n)};
- const player={getInventory:()=>inventory,getBank:()=>({contains:()=>banked}),getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getSkillManager:()=>({getCurrentLevel:()=>70,addExperience:(skill,amount)=>{assert.equal(skill,api.core.Skill.SLAYER);xp+=amount;}}),sendMessage(){}};
+ const player={getInventory:()=>inventory,getBank:()=>({contains:()=>banked}),getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getSkillManager:()=>({getCurrentLevel:()=>70,getExperience:()=>0,canGainExperience:()=>true,addExperience:(skill,amount)=>{assert.equal(skill,api.core.Skill.SLAYER);xp+=amount;}}),sendMessage(){}};
  const f=require('../plugins/quests/wgs/Rewards.WhileGuthixSleeps')({api,stage:()=>900,held:(p,id)=>inventory.contains(id),give:(p,id)=>{inventory.adds(id,1);return true;},val:(p,k)=>attrs.get(k)||0,ATTRIBUTES:[]});
  const condition=id=>f.condition({player,stepId:id,pages:[{page:'While Guthix Sleeps'}]});
  assert.equal(condition('omXWyi'),true);f.action({player,npcId:13623,stepId:'PGNPip'});assert.equal(items.get(29596),1);
@@ -23513,6 +23513,39 @@ test('The Slug Menace: stage 0 carries the start sentence in the overview form; 
   assert.match(startedText, /The Slug Menace/, 'the stage-1 journal shows the quest title');
   assert.match(startedText, /Sir Tiffy Cashien has given me a new task for the Temple/, 'the stage-1 journal shows the started section');
   assert.doesNotMatch(startedText, /I can start this quest/, 'stage 1 journal does not show the not-started line');
+});
+
+test('the overview start sentences recorded for quests with no Wiki journal transcript', () => {
+  // Script 6821's second argument after Read journal at stage 0: Icthlarin's Little Helper in the rev 243 run
+  // the quest was rebuilt from (t343), Underground Pass in a rev 242 run (t132).
+  const { api } = mockApi();
+  const { getRegisteredQuests, openJournal } = require('../plugins/quests/QuestRuntime');
+  if (!getRegisteredQuests().some((quest) => quest.name === 'Underground Pass')) require('../plugins/quests/Quests.plugin').register(api);
+  const recorded = {
+    "Icthlarin's Little Helper": 'talking to the <col=800000>Wanderer<col=000080> in her camp north of <col=800000>Sophanem<col=000080>.',
+    'Underground Pass': 'talking to <col=800000>King Lathas<col=000080> in <col=800000>East Ardougne Castle<col=000080>.',
+  };
+  for (const [name, sentence] of Object.entries(recorded)) {
+    const quest = getRegisteredQuests().find((entry) => entry.name === name);
+    assert.ok(quest, `${name} is registered`);
+    const scripts = [];
+    const sender = new Proxy({}, {
+      get: (_target, key) => {
+        if (key === 'getVarbit') return () => 0;
+        if (key === 'sendInterfaceScript') return (id, args) => (scripts.push([id, args]), sender);
+        return () => sender;
+      },
+    });
+    const player = {
+      getAttribute: () => undefined, setAttribute: () => {}, getPacketSender: () => sender,
+      getSkillManager: () => ({ getCombatLevel: () => 3, getMaxLevel: () => 1, getCurrentLevel: () => 1 }),
+      getInventory: () => ({ contains: () => false, getAmount: () => 0 }), getEquipment: () => ({ contains: () => false }),
+    };
+    openJournal(player, quest);
+    const setup = scripts.find(([id]) => id === 6821);
+    assert.ok(setup, `${name}: stage 0 opens the overview`);
+    assert.equal(setup[1][1], sentence, `${name}: the recorded start sentence`);
+  }
 });
 
 test('In Search of Knowledge feeds Aimeri, fills the tomes and completes through Logosia', () => {

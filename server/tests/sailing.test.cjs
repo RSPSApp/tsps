@@ -1450,8 +1450,8 @@ test("every port with a shipwright offers Buy-boat, Customise-boat and Recover-b
 
 test("the sailing plugins register their hooks and load the boat and dock data", () => {
   const gangplank = registerPlugin("Gangplank.Sailing").objects;
-  assert.deepEqual(Object.keys(gangplank.Gangplank), ["Board", "Board-friend", "Disembark"]);
-  assert.deepEqual(Object.keys(gangplank["Mooring point"]), ["Board", "Board-friend", "Disembark"],
+  assert.deepEqual(Object.keys(gangplank.Gangplank), ["Board", "Board-previous", "Board-friend", "Disembark"]);
+  assert.deepEqual(Object.keys(gangplank["Mooring point"]), ["Board", "Board-previous", "Board-friend", "Disembark"],
     "island mooring points share the gangplank handlers");
   assert.equal(typeof gangplank["Mooring point"].Board, "function");
   assert.equal(gangplank["Mooring point"].Board.name, gangplank.Gangplank.Board.name, "both use the registered board handler");
@@ -1570,6 +1570,38 @@ test("Board refuses on the click with a message box, before any fade", () => {
   assert.equal(player.boxes[0].getDialogues().get(0).getText(), text);
   assert.equal(TaskManager.pendingTasks.shift() ?? null, null, "no fade queued");
   assert.equal(BoatManager.getBoatAboard(player), undefined);
+  clearTasks();
+});
+
+test("Board-previous boards the last boat used without asking, and never another one", () => {
+  clearTasks();
+  const plugin = registerPlugin("Gangplank.Sailing");
+  const pandemonium = content().docks.find((dock) => dock.id === "the_pandemonium");
+  const previous = (player) => plugin.objects.Gangplank["Board-previous"]({ player, location: pandemonium.gangplank });
+  const boxText = (player) => player.boxes.at(-1)?.getDialogues().get(0).getText();
+  const player = sailor();
+  Sailing.giveBoat(player, "raft", pandemonium.id);
+  const skiff = Sailing.giveBoat(player, "skiff", pandemonium.id);
+  player.getSailing().activeBoatSlot = skiff.slot;
+  previous(player);
+  for (let tick = 0; tick < 2; tick++) TaskManager.process();
+  assert.equal(Sailing.activeBoat(player), skiff);
+  assert.ok(Sailing.instanceAboard(player), "aboard, with no boat selection in between");
+  assert.equal(player.messages.at(-1), "spam: You board your boat.");
+  Sailing.disembark(player, pandemonium.id);
+  skiff.location = { kind: "docked", dock: "catherby" };
+  previous(player);
+  assert.equal(boxText(player), "You cannot board your boat as it is currently docked at Catherby.");
+  skiff.location = { kind: "sunk" };
+  previous(player);
+  assert.equal(boxText(player), Sailing.LOST_AT_SEA);
+  assert.equal(Sailing.instanceAboard(player), undefined, "the raft moored here isn't boarded instead");
+  const first = sailor();
+  Sailing.giveBoat(first, "raft", pandemonium.id);
+  first.getSailing().activeBoatSlot = null;
+  previous(first);
+  for (let tick = 0; tick < 2; tick++) TaskManager.process();
+  assert.ok(Sailing.instanceAboard(first), "with no last boat it boards as Board does");
   clearTasks();
 });
 
@@ -2577,6 +2609,27 @@ test("a stack takes one slot, and a full hold says so", () => {
   }
 });
 
+test("withdrawing onto a stack takes only what fits under 2,147,483,647; the rest stays in the hold (#773)", () => {
+  const h = holdHarness();
+  try {
+    const MAX = 2147483647;
+    h.give(2, 1000);
+    h.open();
+    h.click(943, 24, 1); // All
+    h.click(944, 1, 1, h.slotOf(2), 2);
+    assert.equal(cargo.countIn(h.boat(), 2), 1000);
+    h.give(2, MAX - 600);
+    h.click(943, 10, 6, 0, 2); // Withdraw-All
+    assert.equal(h.player.getInventory().getAmount(2), MAX, "the stack fills to the cap");
+    assert.equal(cargo.countIn(h.boat(), 2), 400, "and the 400 that don't fit stay in the hold");
+    h.click(943, 10, 6, 0, 2);
+    assert.equal(cargo.countIn(h.boat(), 2), 400, "a full stack takes none");
+    assert.deepEqual(h.player.messages.slice(-1), ["You don't have enough inventory space."]);
+  } finally {
+    h.done();
+  }
+});
+
 test("tools go to the tools compartment and come back out, without using space", () => {
   const h = holdHarness();
   try {
@@ -2857,7 +2910,7 @@ test("boarding a new skiff sends its base-tier stats and only its cargo hold", (
       19137: 1, // boat type: skiff
       19156: 0, 19160: 0, 19161: 0, 19162: 1, // only the basic cargo hold, in hotspot 6
       19154: 0, 19155: 0, 19167: 0, 19168: 0, 19172: 0, // every part at its base tier
-      19248: 0, 19249: 0, 19252: 0, 19253: 0, // no resistances
+      19248: 0, 19249: 0, 19252: 0, 19253: 0, 19254: 0, 19255: 0, // no resistances
       19250: 192, 19251: 384, 19256: 20, 19257: 64, 19177: 80, // speed cap from the wooden hull's row
     };
     for (const [id, value] of Object.entries(expected)) assert.equal(varbits.get(Number(id)), value, `varbit ${id}`);
@@ -2889,6 +2942,26 @@ test("the Build trigger's argument decodes as the live capture's option row", ()
   assert.equal(readOptionRow(Buffer.alloc(0)), undefined);
 });
 
+test("the side panel shows an inoculation station's fetid water and a helm's tangled kelp resistance", () => {
+  const { boatType } = require("../plugins/skills/sailing/SailingContent.Sailing");
+  const facilities = require("../plugins/skills/sailing/BoatFacilities.Sailing");
+  const { describeBoat } = require("../plugins/skills/sailing/Sidepanel.Sailing");
+  const boat = { type: "sloop", parts: { hull: 0, keel: 0, sails: 0, helm: 3 } };
+  const shown = () => {
+    const values = describeBoat(boatType("sloop"), boat);
+    return { fetid: values[19252], kelp: values[19254] };
+  };
+  assert.deepEqual(shown(), { fetid: 0, kelp: 0 });
+  boat.parts.helm = 4;
+  assert.deepEqual(shown(), { fetid: 0, kelp: 1 }, "an adamant helm");
+  const STATIONS = [8519, 8520];
+  const hotspot = facilities.hotspotsOf("sloop").find(({ allowed }) => STATIONS.some((row) => allowed.includes(row)));
+  facilities.setFacility(boat, hotspot.id, STATIONS.find((row) => hotspot.allowed.includes(row)));
+  assert.deepEqual(shown(), { fetid: 1, kelp: 1 }, "an inoculation station");
+  facilities.setFacility(boat, hotspot.id, undefined);
+  assert.deepEqual(shown(), { fetid: 0, kelp: 1 }, "and none once it's removed");
+});
+
 test("a boat's parts rebuild the captured upgraded boats from the cache", () => {
   const parts = require("../plugins/skills/sailing/BoatParts.Sailing");
   const { boatType } = require("../plugins/skills/sailing/SailingContent.Sailing");
@@ -2901,7 +2974,8 @@ test("a boat's parts rebuild the captured upgraded boats from the cache", () => 
   assert.deepEqual(locIds(skiffSpec), { helm: 59579, sails: 59539, sailCloth: 29517, keel: 59518, trim: 59628 });
   assert.deepEqual(parts.boatStats(skiff), {
     hitpoints: 180, armour: 300, baseSpeed: 320, speedCap: 384, acceleration: 64,
-    speedBoostDuration: 24, stormResistance: 1, rapidResistance: 1, crystalFleckedResistance: 0, icySeasResistance: 0,
+    speedBoostDuration: 24, stormResistance: 1, rapidResistance: 1, crystalFleckedResistance: 0, tangledKelpResistance: 0, icySeasResistance: 0,
+    fetidWaterResistance: 0,
   });
   // The captured sloop: camphor hull, adamant keel, camphor sails, mahogany helm.
   const sloop = { type: "sloop", parts: { hull: 4, keel: 4, sails: 4, helm: 3 } };
@@ -4941,7 +5015,7 @@ test("::maxboat presets fill every hotspot with a facility it allows, the best p
   assert.equal(count("Rosewood cargo hold"), 1);
 });
 
-test("::maxboat keeps a boat's painted trim, flag and brazier", () => {
+test("::maxboat keeps a boat's painted trim and flag, and builds the brazier", () => {
   const commands = {};
   require("../plugins/skills/sailing/Commands.Sailing").register({
     registerCommand: (name, handler) => { commands[name] = handler; },
@@ -4949,7 +5023,7 @@ test("::maxboat keeps a boat's painted trim, flag and brazier", () => {
   });
   const player = sailor();
   const boat = Sailing.giveBoat(player, "sloop", "the_pandemonium");
-  boat.parts = { ...boat.parts, trim: 10, flag: 2, brazier: 1 };
+  boat.parts = { ...boat.parts, trim: 10, flag: 2 };
   commands.maxboat({ player, parts: ["maxboat"] });
   assert.deepEqual(boat.parts, { hull: 6, keel: 6, sails: 6, helm: 6, trim: 10, flag: 2, brazier: 1 }, player.messages.at(-1));
 });

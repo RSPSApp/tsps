@@ -261,7 +261,7 @@ test('the cathedral doors from outside, before the player is in, are "firmly loc
   assert.equal(h.custom('madangel:cathedral-door', { player: p, objectId: 62368, handled: false }).handled, false, 'after the quest, the ordinary doors');
 });
 
-test('the monolith: the notebook in an item box at stage 4 (P1 tick 156), then mined 11 ticks after the swing (P1 ticks 168-180)', () => {
+test('the monolith: the notebook in an item box at stage 4 (P1 tick 156), then Mining owns it from stage 5', () => {
   const h = setup(), p = h.p;
   h.quest.setStage(p, 4);
   const definition = { getInteractions: () => ['Mine'] };
@@ -278,14 +278,7 @@ test('the monolith: the notebook in an item box at stage 4 (P1 tick 156), then m
   h.advance();
 
   p.items.set(I.BRONZE_PICKAXE, 1);
-  assert.equal(click().handled, true);
-  assert.deepEqual(p.messages.slice(-1), ['You swing your pick at the monolith.']);
-  runTicks(10);
-  assert.equal(p.items.get(I.SUNSTONE) ?? 0, 0);
-  runTicks(1);
-  assert.equal(p.items.get(I.SUNSTONE), 1);
-  assert.deepEqual(p.messages.slice(-1), ['You manage to mine some sunstone.']);
-  assert.ok(p.log.includes('sound 3600'));
+  assert.equal(click().handled, false, 'from the notebook on Mining handles the monolith (golem-crafting test)');
 });
 
 test('a troll killed before Mortimer\'s request still counts; the call comes with his request', () => {

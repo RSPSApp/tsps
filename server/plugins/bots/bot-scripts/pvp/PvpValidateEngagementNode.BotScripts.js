@@ -33,7 +33,23 @@ class PvpValidateEngagementNode {
       pvp.targetUsername = S.read.name(attacker);
       pvp.endsAt = Math.max(pvp.endsAt ?? 0, nowMs + 30_000);
       if (S.read.target(player) !== attacker) PvpEffects.attack(player, attacker);
+      return;
     }
+    // A monster hitting it (the Wilderness has plenty): a player fights back as a client would, with
+    // an Attack click, unless it is busy with a live player opponent.
+    if (this.attackableMonster(player, attacker) && S.read.target(player) !== attacker) {
+      const foe = pvp.targetPlayer;
+      const fightingPlayer = !!foe && S.read.isPlayer(foe) && S.read.online(foe) && S.read.healthRatio(foe) > 0 &&
+        S.read.target(player) === foe;
+      if (!fightingPlayer) PvpEffects.attack(player, attacker);
+    }
+  }
+
+  /** A monster in view that shows an Attack option, as a client's menu would: a face-me NPC (a banker) is no attacker. */
+  attackableMonster(player, npc) {
+    const S = server();
+    if (!npc || S.read.isPlayer(npc) || S.read.healthRatio(npc) <= 0) return false;
+    return PvpEffects.npcOffersAttack(player, npc);
   }
 
   tick(context) {
@@ -44,6 +60,16 @@ class PvpValidateEngagementNode {
       return { handled: true, status: "failure", target: null };
     }
     this.retaliate(context);
+    // Fighting the monster that attacks it: not a missing target, so no reset (it would click Stand on the fight).
+    if (!pvp.targetUsername) {
+      const S0 = server();
+      // Its target is a monster, or a monster's attack is pending its click (the scene shows the target a turn late).
+      const fighting = S0.read.target(player) ?? S0.read.attacker(player);
+      if (fighting && this.attackableMonster(player, fighting)) {
+        this.setPhase?.(state, this.pvpPhase?.COMBAT ?? "combat");
+        return { handled: true, status: "running", target: null };
+      }
+    }
     if (!pvp.targetUsername) {
       this.setPhase?.(state, this.pvpPhase?.SEEKING ?? "seeking");
       if (pvpOnly) {

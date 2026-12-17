@@ -501,3 +501,32 @@ function rotateSquare(x: number, y: number, last: number, rotation: number): [nu
         default: return [last - y, x];
     }
 }
+
+const IDENTITY_PLANES = 3;
+
+/**
+ * The REBUILD_REGION for a scene whose chunks are the real map's own, limited to `regions`
+ * (planes 0-2): the client builds an instanced scene that looks at the cache map where it stands.
+ */
+export function encodeIdentityScene(regions: number[], centerChunkX: number, centerChunkY: number): Buffer {
+    const palette = Array.from({ length: PLANES }, () =>
+        Array.from({ length: SCENE_CHUNKS }, () => new Array<number>(SCENE_CHUNKS).fill(-1)));
+    const seen = new Set<number>();
+    const xteas: number[][] = [];
+    for (let plane = 0; plane < IDENTITY_PLANES; plane++) {
+        for (let x = 0; x < SCENE_CHUNKS; x++) {
+            for (let y = 0; y < SCENE_CHUNKS; y++) {
+                const chunkX = centerChunkX - 6 + x;
+                const chunkY = centerChunkY - 6 + y;
+                const regionId = ((chunkX >> 3) << 8) | (chunkY >> 3);
+                if (!regions.includes(regionId)) continue;
+                palette[plane][x][y] = packTemplateChunk({ sourceChunkX: chunkX, sourceChunkY: chunkY, sourcePlane: plane, rotation: 0 });
+                if (!seen.has(regionId)) {
+                    seen.add(regionId);
+                    xteas.push(CachePipeline.getXtea(regionId));
+                }
+            }
+        }
+    }
+    return encodeRebuildRegion(centerChunkX, centerChunkY, true, palette, xteas);
+}

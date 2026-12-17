@@ -2813,6 +2813,7 @@ export class PluginManager {
       orbsGroupFor: require("../net/protocol/ClientProtocol").orbsGroupFor,
       dataOrbsHidden: require("../net/protocol/ClientProtocol").dataOrbsHidden,
       encodeFinePosition: require("../net/protocol/ClientProtocol").encodeFinePosition,
+      encodePlayJingle: require("../net/protocol/ClientProtocol").encodePlayJingle,
       Boundary: require(`${model}/Boundary`).Boundary,
       PolygonalBoundary: require(`${model}/PolygonalBoundary`).PolygonalBoundary,
       Area: require(`${model}/areas/Area`).Area,

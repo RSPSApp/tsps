@@ -65,7 +65,7 @@ function fakePlayer(items) {
     amounts,
     slots,
     getInventory: () => inventory,
-    getEquipment: () => ({ getWeapon: () => null }),
+    getEquipment: () => ({ getWeapon: () => null, getItems: () => [] }),
     getSkillManager: () => ({ getCurrentLevel: () => 99, addExperiences: (_skill, xp) => { log.xp += xp; } }),
     getSpellbook: () => MagicSpellbook.NORMAL,
     getAttribute: (key) => attributes.get(key),
@@ -75,7 +75,7 @@ function fakePlayer(items) {
     sendMessage: (message) => log.messages.push(message),
     performAnimation: (animation) => log.animations.push(animation.getId()),
     performGraphic: (graphic) => log.graphics.push(graphic.id),
-    getPacketSender: () => ({ sendTab() {}, sendInterfaceRemoval() {} }),
+    getPacketSender: () => ({ sendTab() {}, sendInterfaceRemoval() {}, getVarbit: () => 0 }),
     getDialogueManager: () => ({ startDialogues: (chain) => log.dialogues.push([...chain.getDialogues().values()]) }),
   };
   return player;
@@ -464,5 +464,26 @@ test('short of runes, alchemy names the first rune it lacks, nature before fire 
     assert.deepEqual(messages, [expected], `${spellId}: ${natures} nature, ${fires} fire`);
     assert.equal(inventory.getAmount(RUNE_PLATELEGS), 1, 'the item is kept');
     assert.equal(inventory.getAmount(COINS), 0);
+  }
+});
+
+// A dead caster cannot resolve a pending utility cast: the waiting alchemy is the one left after a click.
+test('a waiting alchemy does nothing for a caster who has since died or logged out', (t) => {
+  const { tasks, listener, advance } = harness(t);
+  const dead = fakePlayer([fakeItem(RUNE_PLATELEGS), fakeItem(RUNE_PLATELEGS)]);
+  const gone = fakePlayer([fakeItem(RUNE_PLATELEGS), fakeItem(RUNE_PLATELEGS)]);
+  for (const player of [dead, gone]) {
+    listener.castOnItem(player, HIGH_ALCHEMY, RUNE_PLATELEGS, 0);
+    listener.castOnItem(player, HIGH_ALCHEMY, RUNE_PLATELEGS, 1);
+  }
+  assert.equal(tasks.length, 2, 'each second click waits');
+  dead.getHitpoints = () => 0;
+  gone.isRegistered = () => false;
+  advance(5);
+  for (const [what, player] of [['died', dead], ['logged out', gone]]) {
+    assert.equal(coins(player), 38400, `${what}: only the first cast paid`);
+    assert.notEqual(player.slots[1], null, `${what}: the waiting item is kept`);
+    assert.equal(player.amounts.get(NATURE_RUNE), 99, `${what}: no runes for the waiting cast`);
+    assert.equal(player.log.xp, 65, `${what}: no experience for it`);
   }
 });

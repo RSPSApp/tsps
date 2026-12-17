@@ -34,8 +34,11 @@ const MODEL_WORLD_SCALE = 1.0 / 128.0;
 // Fog boundary corner rounding in tiles; must match FOG_CORNER_ROUNDING in the shaders.
 const FOG_CORNER_ROUNDING = 0.0;
 
-/** `count` points as x, y, z runs in `points`, which may be longer. */
-export type FlatPoints = { points: Float32Array; count: number };
+/**
+ * `count` points as x, y, z runs in `points`, which may be longer. A posed model also gives
+ * `originY`, the world height its model origin was placed at.
+ */
+export type FlatPoints = { points: Float32Array; count: number; originY?: number };
 
 /** How far from its anchor tile a loc's footprint or model is looked for. */
 const LOC_SEARCH_RANGE = 6;
@@ -927,7 +930,7 @@ export class SceneRaycaster {
                     ? this.npcPickTrianglesProvider(ecsId, serverId)
                     : this.flattenPoints(this.npcTrianglesProvider?.(ecsId, serverId));
                 if (triangles && triangles.count >= 3) {
-                    tHit = this.intersectNpcModel(ray, maxDistance, triangles, size === 1);
+                    tHit = this.intersectNpcModel(ray, maxDistance, triangles, size === 1, groundY);
                 } else {
                     // Model still streaming: its footprint up to its height.
                     const half = Math.max(0.32, size * 0.42);
@@ -1468,8 +1471,9 @@ export class SceneRaycaster {
     private intersectNpcModel(
         ray: Ray,
         maxDistance: number,
-        { points, count }: FlatPoints,
+        { points, count, originY }: FlatPoints,
         boxOnly: boolean,
+        groundY: number,
     ): number | undefined {
         let minX = Infinity, minY = Infinity, minZ = Infinity;
         let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
@@ -1484,6 +1488,12 @@ export class SceneRaycaster {
             if (z < minZ) minZ = z;
             if (z > maxZ) maxZ = z;
         }
+        // Model.calculateBoundsCylinder starts height and bottomY at 0, so the client's bounds
+        // always reach the model's origin: a model drawn above it (a butterfly, Snowy knight
+        // 5554) is clickable down to the ground beneath it.
+        const origin = originY ?? groundY;
+        if (origin < minY) minY = origin;
+        if (origin > maxY) maxY = origin;
         const pad = boxOnly ? 8 * MODEL_WORLD_SCALE : 0;
         const halfX = Math.max((maxX - minX) / 2, 32 * MODEL_WORLD_SCALE) + pad;
         const halfZ = Math.max((maxZ - minZ) / 2, 32 * MODEL_WORLD_SCALE) + pad;

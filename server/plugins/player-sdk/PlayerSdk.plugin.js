@@ -121,8 +121,7 @@ function answerRunScript(event) {
     return;
   }
   try {
-    // `timeoutMs`: the run's own limit (a plan row's minutes, Infinity until the plan stops); left out, the Runner's default.
-    event.execution = startScript({ username: event.username, script, params: event.params ?? {}, createSdk, origin: event.origin ?? null, ...(event.timeoutMs !== undefined ? { timeoutMs: event.timeoutMs } : {}) });
+    event.execution = startScript({ username: event.username, script, params: event.params ?? {}, createSdk, origin: event.origin ?? null });
     announce(event);
   } catch (error) {
     event.error = error.message;

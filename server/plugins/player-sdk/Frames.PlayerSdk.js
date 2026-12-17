@@ -92,6 +92,8 @@ function reader(body) {
   let at = 0;
   return {
     u8: () => body[at++],
+    i8: () => body.readInt8(at++),
+    i16: () => { const value = body.readInt16BE(at); at += 2; return value; },
     u16: () => { const value = body.readUInt16BE(at); at += 2; return value; },
     i32: () => { const value = body.readInt32BE(at); at += 4; return value; },
     str: () => { const end = body.indexOf(0, at); const value = body.subarray(at, end < 0 ? body.length : end).toString("latin1"); at = end < 0 ? body.length : end + 1; return value; },
@@ -113,10 +115,10 @@ function applyClan(state, frame) {
     if (!read.u8()) { clan.settings = null; return true; }
     read.i32(); read.i32(); // update number, creation time
     const name = read.str();
-    read.u8(); read.u8(); read.u8(); // guests, talk rank, kick rank
-    const ownerSlot = read.u16();
-    read.u16(); // the replacement owner
-    const members = Array.from({ length: read.u16() }, () => { const member = { name: read.str(), rank: read.u8(), muted: read.u8() === 1, extraInfo: read.i32() }; read.u16(); return member; });
+    read.u8(); read.i8(); read.i8(); // guests, talk rank, kick rank
+    const ownerSlot = read.i16();
+    read.i16(); // the replacement owner
+    const members = Array.from({ length: read.u16() }, () => { const member = { name: read.str(), rank: read.i8(), muted: read.u8() === 1, extraInfo: read.i32() }; read.u16(); return member; });
     const banned = read.u16();
     for (let i = 0; i < banned; i++) read.str();
     const vars = {};
@@ -127,12 +129,12 @@ function applyClan(state, frame) {
     read.i32(); read.i32(); // key, update number
     const name = read.str();
     read.u8(); read.u8();
-    const users = Array.from({ length: read.u16() }, () => ({ name: read.str(), rank: read.u8(), world: read.u16() }));
+    const users = Array.from({ length: read.u16() }, () => ({ name: read.str(), rank: read.i8(), world: read.u16() }));
     clan.channel = { name, users };
   } else if (opcode === CLAN_CHANNEL_DELTA) {
     read.i32(); read.i32();
     for (let i = read.u16(); i > 0 && clan.channel; i--) {
-      if (read.u8() === 1) clan.channel.users.push({ name: read.str(), rank: read.u8(), world: read.u16() });
+      if (read.u8() === 1) clan.channel.users.push({ name: read.str(), rank: read.i8(), world: read.u16() });
       else clan.channel.users.splice(read.u16(), 1);
     }
   } else {
@@ -142,7 +144,7 @@ function applyClan(state, frame) {
       const kind = read.u8();
       if (kind === 1) { const name = read.str(); read.u16(); members.push({ name, rank: 0, muted: false, extraInfo: 0 }); }
       else if (kind === 2) members.splice(read.u16(), 1);
-      else if (kind === 3) { const member = members[read.u16()]; const rank = read.u8(); if (member) member.rank = rank; }
+      else if (kind === 3) { const member = members[read.u16()]; const rank = read.i8(); if (member) member.rank = rank; }
       else if (kind === 4) { const member = members[read.u16()]; const muted = read.u8() === 1; if (member) member.muted = muted; }
       else if (kind === 5) {
         const member = members[read.u16()]; const value = read.i32(); const start = read.u8(); const end = read.u8();

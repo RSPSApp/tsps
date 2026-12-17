@@ -48,6 +48,31 @@ test("the deltas: a member joins the channel and leaves it, one is added to the 
   assert.equal(s.sdk.queries.getGroup(), null);
 });
 
+test("clan settings and channel keep signed guest ranks and the missing owner slot across updates", async (t) => {
+  const s = await bot(t);
+  const cfg = settings(["Guest", "Bob"]);
+  cfg.ownerSlot = -1;
+  cfg.members[0].rank = -1;
+  const chat = channel(["Guest"]);
+  chat.users[0].rank = -1;
+  const frame = P.encodeClanSettingsFull(GIM, cfg);
+  const mirror = { clans: {} };
+  require("../plugins/player-sdk/Frames.PlayerSdk").applyClan(mirror, frame);
+  assert.equal(mirror.clans[GIM].settings.ownerSlot, -1);
+  await s.send(frame);
+  await s.send(P.encodeClanChannelFull(GIM, chat));
+  const clan = s.sdk.read.getClan(GIM);
+  assert.equal(clan.owner, null);
+  assert.equal(clan.members[0].rank, -1);
+  assert.equal(clan.channel.users[0].rank, -1);
+
+  await s.send(P.encodeClanSettingsDelta(GIM, 2, [{ type: "member_rank", index: 1, rank: -1 }]));
+  await s.send(P.encodeClanChannelDelta(GIM, 7, 2, [{ type: "add", user: { name: "Bob", rank: -1, world: 1 } }]));
+  const updated = s.sdk.read.getClan(GIM);
+  assert.equal(updated.members[1].rank, -1);
+  assert.equal(updated.channel.users[1].rank, -1);
+});
+
 test("group chat comes through getChat as a clan line with the group's channel name (chat type 41)", async (t) => {
   const s = await bot(t);
   await s.send(P.encodeChatMessage("clan", "anyone got a pickaxe?", "Bob", "Iron Pals", 1, 41));

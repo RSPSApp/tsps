@@ -6,7 +6,7 @@
 // and closed doors on the map, with each transport's requirements checked for the player; and the
 // click a transport takes (the loc or NPC near its origin, and the option).
 const path = require("node:path");
-const { planTravel, toLegs, indexTransports, unmetRequirements, key, BLOCKED } = require("../agent/mcp/TravelRoutes.AgentMcp");
+const { searchTravel, toLegs, indexTransports, unmetRequirements, key, BLOCKED } = require("../agent/mcp/TravelRoutes.AgentMcp");
 const { clientWorld, tile } = require("./ClientWorld.PlayerSdk");
 const Quests = require("./ClientQuests.PlayerSdk");
 
@@ -38,6 +38,11 @@ function describeLeg(leg) {
 }
 
 /** The planner and click resolver over `core` (the plugin core API). */
+/** Run a generator to its end at once (a search that is not spread over ticks). */
+function drive(search) {
+  for (;;) { const next = search.next(); if (next.done) return next.value; }
+}
+
 function createTravel(core) {
   const { World, Skill, RegionManager, MapObjects, ObjectDefinition, PluginManager, CacheDefinitions, RsmodRouteFinding, ItemDefinition } = core;
   const nearby = (p, radius) => {
@@ -113,7 +118,10 @@ function createTravel(core) {
     });
   };
 
-  const plan = (p, goal, { exact, failed, ignoreRequirements, from, reach: goalReach = null }) => {
+  // `planning` is plan as a generator: it yields while the search runs (every `slice` tiles) so a caller can spread it over ticks.
+  // `maxExpansions` bounds the search; a search stopped by it returns { limited: true } (not proven unreachable).
+  const plan = (p, goal, options) => drive(planning(p, goal, options));
+  function* planning(p, goal, { exact, failed, ignoreRequirements, from, maxExpansions, slice, reach: goalReach = null }) {
     const index = transports();
     const getFlag = flagsOf(p);
     // Some annotations start on the blocked floor loc itself. Offer only a native reachable
@@ -155,13 +163,15 @@ function createTravel(core) {
       if (!reasons.has(transport)) reasons.set(transport, unmet(p, transport, itemGroups));
       return reasons.get(transport).length === 0;
     };
-    const route = planTravel({
+    const route = yield* searchTravel({
       from: from ?? require("./ClientScene.PlayerSdk").ownTile(p), to: goal, getFlag,
       transportsAt: at,
       doorAt: doorAt(p), usable, goalReach: exact ? 0 : goalReach ?? undefined,
+      ...(maxExpansions ? { maxExpansions } : {}), ...(slice ? { slice } : {}),
     });
+    if (route?.limited) return route;
     return route && { legs: toLegs(route.steps), cost: route.cost };
-  };
+  }
 
   // Finds the loc or NPC a transport clicks, near the player, and the option to click.
   const resolveClick = (p, transport) => {
@@ -209,7 +219,7 @@ function createTravel(core) {
     ? npcClick(thing, option)
     : { type: "object_option", id: thing.id, x: thing.x, y: thing.y, action: option };
 
-  return { plan, resolveClick, clickPacket, unmet, family, descent, opens, nearby };
+  return { plan, planning, resolveClick, clickPacket, unmet, family, descent, opens, nearby };
 }
 
 /** The teleports a player casts from anywhere (the spells and home teleports transports.json imports): `{ type, to, name, ticks, wilderness, skills, items, quests, varbits, varps }`. */
@@ -222,7 +232,9 @@ const teleports = () => {
 };
 
 module.exports = {
-  teleports,
+  teleports, drive,
+  // The key of the sdk's generator form of planTravel (not a method name, so not on the script surface): actions.planRoute's.
+  PLANNING: Symbol("planTravel.planning"),
   createTravel, describe, describeLeg, transportKey, asTile, chebyshev, itemGroupsOf, CLICK_RADIUS,
   // For tests: plan over these transports (the same shape as transports.json) instead of the
   // imported table; null goes back to it.

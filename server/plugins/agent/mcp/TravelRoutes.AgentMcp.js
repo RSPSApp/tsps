@@ -121,7 +121,17 @@ function indexTransports(data) {
  * @returns {{ steps: {x, y, z, via?}[], cost, expansions } | null} where `via` is the transport
  *   that reached that step (walks have none)
  */
-function planTravel({ from, to, getFlag, transportsAt, doorAt = () => null, usable = () => true, goalReach = GOAL_REACH, maxExpansions = MAX_EXPANSIONS }) {
+function planTravel(options) {
+  const search = searchTravel(options);
+  for (;;) { const next = search.next(); if (next.done) return next.value?.limited ? null : next.value; }
+}
+
+/**
+ * planTravel as a generator: the same search, yielding after every `slice` expansions (never, by default) so a caller can spread
+ * one search over several game ticks. Its return value is planTravel's; `limited` marks a search stopped by `maxExpansions`
+ * with tiles still open (unknown, not proven unreachable), on a null result as `{ limited: true }`.
+ */
+function* searchTravel({ from, to, getFlag, transportsAt, doorAt = () => null, usable = () => true, goalReach = GOAL_REACH, maxExpansions = MAX_EXPANSIONS, slice = Infinity }) {
   const g = new Map();
   const parent = new Map();
   const via = new Map();
@@ -157,6 +167,7 @@ function planTravel({ from, to, getFlag, transportsAt, doorAt = () => null, usab
     if (closed.has(current)) continue;
     closed.add(current);
     expansions += 1;
+    if (expansions % slice === 0) yield expansions;
     const { x, y, z } = unkey(current);
     // Arrival by the real distance: the folded estimate puts the ground above a dungeon next to it.
     if (z === to.z && Math.max(Math.abs(x - to.x), Math.abs(y - to.y)) <= goalReach) {
@@ -195,7 +206,7 @@ function planTravel({ from, to, getFlag, transportsAt, doorAt = () => null, usab
       relax(current, key(tx, ty, tz), Math.max(1, transport.ticks ?? span, span <= 1 ? DOOR_COST : 0), transport);
     }
   }
-  if (found === null) return null;
+  if (found === null) return open.size > 0 && expansions >= maxExpansions ? { limited: true, expansions } : null;
   const steps = [];
   for (let at = found; at !== undefined; at = parent.get(at)) {
     steps.push({ ...unkey(at), ...(via.has(at) ? { via: via.get(at) } : {}) });
@@ -301,4 +312,4 @@ function skipPlan(tiles, { areaAt, unsafe = () => false, margin = SKIP_MARGIN, m
   return steps;
 }
 
-module.exports = { planTravel, toLegs, indexTransports, unmetRequirements, skipPlan, key, BLOCKED };
+module.exports = { planTravel, searchTravel, toLegs, indexTransports, unmetRequirements, skipPlan, key, BLOCKED };

@@ -26,7 +26,10 @@ const RING_LAST = forward("fairy-rings:last-destination");
 
 function attachSuperiorGarden(api) {
   api.onObjectInteraction("Spirit Tree", { Travel: SPIRIT_TREE, "Last-destination": SPIRIT_TREE_LAST });
+  // Goblin decorations: Christmas-Spirit Tree (xmas20_poh_spirit_tree) keeps Travel / Last-destination.
+  api.onObjectInteraction("Christmas-Spirit Tree", { Travel: SPIRIT_TREE, "Last-destination": SPIRIT_TREE_LAST });
   api.onObjectInteraction("Fairy Ring", { Zanaris: RING_ZANARIS, Configure: RING_CONFIGURE, "Last-destination": RING_LAST });
+  // Plain and goblin-decorated spirit tree & fairy ring share the cache name "Spiritual Fairy Tree".
   api.onObjectInteraction("Spiritual Fairy Tree", {
     Tree: SPIRIT_TREE, "Ring-Zanaris": RING_ZANARIS, "Ring-configure": RING_CONFIGURE, "Ring-last-destination": RING_LAST,
   });

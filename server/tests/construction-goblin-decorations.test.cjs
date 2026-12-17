@@ -163,6 +163,47 @@ test("marble fireplace follows the limestone pattern (user)", (t) => {
   assert.ok(house.furnitureObjects.some((object) => object.getId() === XMAS_MARBLE()));
 });
 
+test("decorating one fireplace decorates every stone and marble fireplace in the house (user)", (t) => {
+  const channel = {
+    kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
+    close() {}, onData() {}, onError() {}, onClose() {},
+  };
+  const player = new Player(new PlayerSession(channel));
+  player.getSession().setPlayer?.(player);
+  player.setUsername(`goblindecor${nextIndex++}`);
+  player.setAttribute("bot-skip-persistence", true);
+  assert.equal(core.World.getPlayers().add(player), true);
+  const sent = [];
+  t.mock.method(player, "sendMessage", (text) => { sent.push({ message: text }); });
+  t.after(() => {
+    try { House.releaseHouse(player, true); } finally {
+      core.TaskManager.cancelTasks(player);
+      core.World.getPlayers().remove(player);
+    }
+  });
+  const save = Instance.createDefaultHouseSave();
+  save.rooms[1][4][6] = { roomKey: "PARLOUR", rotation: 0, furniture: { FIREPLACE: "STONE_FIREPLACE" } };
+  save.rooms[1][5][6] = { roomKey: "BEDROOM", rotation: 0, furniture: { BEDROOM_FIREPLACE: "MARBLE_FIREPLACE" } };
+  player.setAttribute("construction:house", save);
+  player.moveTo(new core.Location(2954, 3224, 0));
+  player.setNeedsPlacement(false);
+  assert.equal(House.enterHouse(player, true), true);
+  const house = House.houseFor(player);
+  player.getInventory().add(new core.Item(Goblin.ITEM, 1), true);
+  useItem(player, drawn(house, PLAIN_STONE()), Goblin.ITEM);
+  assert.ok(house.furnitureObjects.some((object) => object.getId() === XMAS_STONE()));
+  assert.ok(house.furnitureObjects.some((object) => object.getId() === XMAS_MARBLE()));
+  assert.equal(house.furnitureObjects.some((object) => object.getId() === PLAIN_STONE()), false);
+  assert.equal(house.furnitureObjects.some((object) => object.getId() === PLAIN_MARBLE()), false);
+  sent.length = 0;
+  clickOption(player, drawn(house, XMAS_STONE()), "Remove-decorations");
+  choose(player, "Yes - remove it.");
+  assert.ok(house.furnitureObjects.some((object) => object.getId() === PLAIN_STONE()));
+  assert.ok(house.furnitureObjects.some((object) => object.getId() === PLAIN_MARBLE()));
+  assert.equal(house.furnitureObjects.some((object) => object.getId() === XMAS_STONE()), false);
+  assert.equal(house.furnitureObjects.some((object) => object.getId() === XMAS_MARBLE()), false);
+});
+
 test("clay fireplace refuses goblin decorations (Wiki / rsprox 261)", (t) => {
   const { player, sent, house } = ownerInParlour(t, { FIREPLACE: "CLAY_FIREPLACE" });
   player.getInventory().add(new core.Item(Goblin.ITEM, 1), true);
@@ -171,4 +212,76 @@ test("clay fireplace refuses goblin decorations (Wiki / rsprox 261)", (t) => {
   assert.equal(player.getInventory().contains(Goblin.ITEM), true);
   assert.deepEqual(sent.map((row) => row.message), [Goblin.CLAY_REFUSAL]);
   assert.ok(house.furnitureObjects.some((object) => object.getId() === PLAIN_CLAY()));
+});
+
+function ownerInSuperiorGarden(t, furniture, buildingMode = false) {
+  const channel = {
+    kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
+    close() {}, onData() {}, onError() {}, onClose() {},
+  };
+  const player = new Player(new PlayerSession(channel));
+  player.getSession().setPlayer?.(player);
+  player.setUsername(`goblindecor${nextIndex++}`);
+  player.setAttribute("bot-skip-persistence", true);
+  assert.equal(core.World.getPlayers().add(player), true);
+  const sent = [];
+  t.mock.method(player, "sendMessage", (text) => { sent.push({ message: text }); });
+  t.after(() => {
+    try { House.releaseHouse(player, true); } finally {
+      core.TaskManager.cancelTasks(player);
+      core.World.getPlayers().remove(player);
+    }
+  });
+  const save = Instance.createDefaultHouseSave();
+  save.rooms[1][4][6] = { roomKey: "SUPERIOR_GARDEN", rotation: 0, furniture };
+  player.setAttribute("construction:house", save);
+  player.moveTo(new core.Location(2954, 3224, 0));
+  player.setNeedsPlacement(false);
+  assert.equal(House.enterHouse(player, buildingMode), true);
+  return { player, sent, house: House.houseFor(player) };
+}
+
+const PLAIN_POOL = () => C.getLocId("poh_pool_regeneration") ?? 29241;
+const XMAS_POOL = () => Goblin.POOL_BY_BUILDABLE.ORNATE_REJUVENATION_POOL;
+const PLAIN_TREE = () => C.getLocId("poh_spirit_tree") ?? 29227;
+const XMAS_TREE = () => Goblin.TREE_BY_BUILDABLE.SPIRIT_TREE;
+const PLAIN_TREE_RING = () => C.getLocId("poh_spirit_ring") ?? 29229;
+const XMAS_TREE_RING = () => Goblin.TREE_BY_BUILDABLE.SPIRIT_TREE_AND_FAIRY_RING;
+
+test("ornate pool decorates to the frozen loc and keeps the kit (user)", (t) => {
+  const { player, sent, house } = ownerInSuperiorGarden(t, { POOL_SPACE: "ORNATE_REJUVENATION_POOL" }, true);
+  player.getInventory().add(new core.Item(Goblin.ITEM, 1), true);
+  useItem(player, drawn(house, PLAIN_POOL()), Goblin.ITEM);
+  assert.equal(player.getInventory().contains(Goblin.ITEM), true);
+  assert.ok(house.furnitureObjects.some((object) => object.getId() === XMAS_POOL()));
+  assert.deepEqual(sent.map((row) => row.message), [Goblin.DECORATE("Ornate pool of Rejuvenation")]);
+  sent.length = 0;
+  clickOption(player, drawn(house, XMAS_POOL()), "Remove-decorations");
+  choose(player, "Yes - remove it.");
+  assert.equal(player.getInventory().getAmount(Goblin.ITEM), 1);
+  assert.ok(house.furnitureObjects.some((object) => object.getId() === PLAIN_POOL()));
+  assert.deepEqual(sent.map((row) => row.message), [Goblin.REMOVE("Frozen ornate pool of Rejuvenation")]);
+});
+
+test("spirit tree decorates to Christmas-Spirit Tree and keeps the kit (user)", (t) => {
+  const { player, sent, house } = ownerInSuperiorGarden(t, { TELEPORT_SPACE: "SPIRIT_TREE" });
+  player.getInventory().add(new core.Item(Goblin.ITEM, 1), true);
+  useItem(player, drawn(house, PLAIN_TREE()), Goblin.ITEM);
+  assert.equal(player.getInventory().contains(Goblin.ITEM), true);
+  assert.ok(house.furnitureObjects.some((object) => object.getId() === XMAS_TREE()));
+  assert.deepEqual(sent.map((row) => row.message), [Goblin.DECORATE("Spirit Tree")]);
+});
+
+test("spirit tree and fairy ring decorates and removes like the other kit targets (user)", (t) => {
+  const { player, sent, house } = ownerInSuperiorGarden(t, { TELEPORT_SPACE: "SPIRIT_TREE_AND_FAIRY_RING" }, true);
+  player.getInventory().add(new core.Item(Goblin.ITEM, 1), true);
+  useItem(player, drawn(house, PLAIN_TREE_RING()), Goblin.ITEM);
+  assert.ok(house.furnitureObjects.some((object) => object.getId() === XMAS_TREE_RING()));
+  assert.deepEqual(sent.map((row) => row.message), [Goblin.DECORATE("Spiritual Fairy Tree")]);
+  sent.length = 0;
+  clickOption(player, drawn(house, XMAS_TREE_RING()), "Remove-decorations");
+  choose(player, "Yes - remove it.");
+  assert.equal(player.getInventory().getAmount(Goblin.ITEM), 1);
+  assert.ok(house.furnitureObjects.some((object) => object.getId() === PLAIN_TREE_RING()));
+  assert.deepEqual(sent.map((row) => row.message), [Goblin.REMOVE("Spiritual Fairy Tree")]);
 });

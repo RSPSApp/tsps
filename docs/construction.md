@@ -24,7 +24,7 @@ covers something, this page says so.
 | `GamesRoom` with `Prizes`, `RangingGames`, `Hangman`, `ElementalBalance`, `AttackStone`, `Jester`, `TreasureHunt` | The games room |
 | `Menagerie` | Pet houses, the pet list, roaming pets, the desert habitat's cactus |
 | `Dungeon`, `ThroneRoom` | Guards, traps, doors, treasure, oubliette; the throne room lever, trapdoors and cages, challenge mode |
-| `GoblinDecorations` | Christmas goblin kit on curtains and limestone/marble fireplaces (rsprox 260/261) |
+| `GoblinDecorations` | Christmas goblin kit on curtains, limestone/marble fireplaces, pools and spirit trees (rsprox 260/261; pools/trees by the same pattern) |
 | `MahoganyHomes` | Contractors, contracts, the clients' homes, the reward shop |
 | `Menu`, `Commands` | The generic option menu (script 217); `::hotspots` |
 | `Ids` | Ids by the cache's gameval names (`Ids.loc("poh_exit_portal")`); a name the cache lacks stops the plugin loading |
@@ -656,9 +656,10 @@ keeps its search and scroll when the same storage reopens, upgraded or not (rspr
 229/2808, 229/2812, 229/271). Ours: the open state isn't saved, an upgrade builds the piece closed,
 and the remembered tier lasts until logout.
 
-Goblin decorations (`GoblinDecorations`, item `xmas20_decor`): use on POH curtains or a
-limestone/marble fireplace draws the Christmas locs (`xmas20_poh_curtains_*`,
-`xmas20_poh_fireplace_2` / `_3`) and leaves the item in the inventory, with
+Goblin decorations (`GoblinDecorations`, item `xmas20_decor`): use on POH curtains, a
+limestone/marble fireplace, a pool, or a spirit tree / spirit tree & fairy ring draws the
+Christmas locs (`xmas20_poh_curtains_*`, `xmas20_poh_fireplace_2` / `_3`, `xmas20_poh_pool_*`,
+`xmas20_poh_spirit_tree` / `xmas20_poh_spirit_ring`) and leaves the item in the inventory, with
 "You decorate the Curtains/Limestone fireplace/... using your goblin decorations." A clay
 fireplace answers "Only ordinary logs can be used to light the fireplace." Remove-decorations
 needs building mode ("You can only remove this kit in building mode."), then "Remove
@@ -666,10 +667,13 @@ decorations?" (Yes - remove it. / No - leave it.) and clears the look with
 "You carefully remove the decorations from the Christmas curtains/Decorated limestone
 fireplace/..." Evidence: rsprox.net
 [260](https://rsprox.net/download/260) (curtains) and [261](https://rsprox.net/download/261)
-(limestone fireplace), rev 229; marble matches limestone (no separate capture). The item is not
-consumed (user). Varbits `xmas20_curtain` / `xmas20_fireplace` follow whether any of those
-pieces stay decorated. Not done: pools, spirit trees, decorate animation/ticks (not decoded
-from those binaries), lighting a decorated fireplace.
+(limestone fireplace), rev 229; marble, pools and spirit trees match that pattern (no separate
+public capture; user). The item is not consumed (user). One use or remove updates every
+compatible piece of that category in the house (all curtains, all stone/marble fireplaces, all
+pools, all spirit trees). Varbits `xmas20_curtain` / `xmas20_fireplace` / `xmas20_pool` /
+`xmas20_tree` follow whether that category is decorated. Frozen pools keep Drink;
+Christmas-Spirit Tree keeps Travel. Not done: decorate animation/ticks (not decoded from those
+binaries), lighting a decorated fireplace.
 
 Pools of restoration to ornate rejuvenation (RejuvenationPool plugin) play `poh_pool_drink`
 when drunk from, with no message or sound (captures).

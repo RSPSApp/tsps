@@ -383,7 +383,9 @@ test("Clue Compass: STASH units and Falo, the last-read clue's step; it is the i
   const before = teleports.length;
   click("Clue compass", "Current-step", who.relic);
   custom["treasure-trails:current-step"] = custom["treasure-trails:current-step"].filter((handler) => handler !== unreachable);
-  assert.equal(who.relic.messages.at(-1), "The Clue Compass doesn't respond to that clue step.");
+  const box = who.relic.getDialogueManager().getCurrent();
+  assert.equal(box?.getItemId?.(), I.CLUE_COMPASS, "an item box with the compass (rsprox 1768 tick 611)");
+  assert.equal(box.getText(), "The Clue Compass doesn't respond to that clue step.");
   assert.equal(teleports.length, before, "no teleport");
 
   const falo = (player, itemId) => {

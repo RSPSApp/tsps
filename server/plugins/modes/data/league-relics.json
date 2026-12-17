@@ -102,7 +102,7 @@
     "clueCompassTitle": { "text": "Where would you like to go?", "source": "ours" },
     "stashTitle": { "text": "Which STASH unit?", "source": "ours" },
     "stashUnit": { "text": "{tier} STASH {number} ({x}, {y})", "source": "ours" },
-    "noClueStep": { "text": "You haven't read a clue you still carry.", "source": "ours" },
+    "noClueStep": { "text": "<col=ff0000>Read a Clue Scroll to allow the compass to find its location.", "source": "rsprox Raging Echoes, 69 lines in 14 recordings (126 tick 53, 1763 tick 5215, 1768 tick 539)" },
     "clueStepKill": { "text": "The compass can't lead you to something you must kill.", "source": "ours" },
     "clueStepHidden": { "text": "The compass can't find where this clue's treasure lies.", "source": "ours" },
     "memoriesNothing": { "text": "The crystal has no memory of a teleport to take you back to.", "source": "ours" },

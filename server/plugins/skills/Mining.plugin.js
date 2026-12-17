@@ -8,6 +8,7 @@ const WorldDefinition = require("../../src/main/typescript/elvarg/game/definitio
 const { CacheDefinitions } = require("../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
 const { ItemIds, ObjectIds } = require("../../src/main/typescript/elvarg/util/IdEnums");
 const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
+const { ObjectIdentifiers } = require("../../src/main/typescript/elvarg/util/ObjectIdentifiers");
 const InfernalPickaxe = require("./mining/InfernalPickaxe.Mining");
 const Storage = require("../items/storage/Common.StorageItems");
 const CrystalPickaxe = require("./mining/CrystalPickaxe.Mining");
@@ -275,6 +276,12 @@ const ROCKS = [
   // chart stays the Wiki's momentum rate (75% at 53, 100% at 80); that curve is marked unconfirmed.
   // No gem pre-roll on the Wiki page.
   { objectName: "Sunstone rocks", level: 53, xp: 23, oreId: ItemIdentifiers.SUNSTONE, petBase: 741600, chance: [69, 301], respawnTicks: 9 },
+  // Wiki Sunstone monolith: 53 Mining, 15 XP, never depletes, no momentum, and Mining enhancers
+  // apply. Its success chart is unpublished ("Needs skilling success chart"); [20, 70] is an
+  // estimate fitted to the only recorded data point (one success in four rolls at level 86 in
+  // recording 1002257), rolled at the pickaxe's interval and with its recorded swing line.
+  // Clue geodes and the rock golem use the Wiki's 741,600 base.
+  { objectName: "Sunstone monolith", objectIds: [ObjectIdentifiers.SUNSTONE_MONOLITH], level: 53, xp: 15, oreId: ItemIdentifiers.SUNSTONE, petBase: 741600, chance: [20, 70], respawnTicks: 0, infinite: true, momentum: false, enhancers: true, swingMessage: "You swing your pick at the monolith." },
   // Wiki Infernal shale rocks: one of ten XP values per shale, 9-tick respawn, no mining enhancers.
   // "Between iron and coal" to mine: the chart is an estimate.
   {
@@ -836,7 +843,7 @@ function swing(player, state) {
   // A restart after a busy modal swings without the line (rsprox 227/00562 t179, a star).
   const silent = state.silentSwing === true;
   state.silentSwing = false;
-  if (!silent) spam(player, SWING_MESSAGE);
+  if (!silent) spam(player, state.rock.swingMessage ?? SWING_MESSAGE);
   player.performAnimation(swingAnimation(state.pickaxe, state.rock));
 }
 
@@ -1110,7 +1117,7 @@ class MiningTask extends Task {
       deliverOre(player, pendingOre);
       if (kept && !state.rock.outcomes) mineExtraOre(player, state.rock, outcome, extraOreId, after);
       const minedNpcRock = state.npcRock;
-      pluginApi.emitCustomEvent("mining:success", { player, skill: Skill.MINING, petBase: state.rock.petBase, itemId: oreId, petRolled: petRoll.handled, amount: kept ? amount : 0, pickaxeId: state.pickaxe?.id ?? null, objectId: state.objectId, location: state.location });
+      pluginApi.emitCustomEvent("mining:success", { player, skill: Skill.MINING, petBase: state.rock.petBase, itemId: oreId, petRolled: petRoll.handled, amount: kept ? amount : 0, pickaxeId: state.pickaxe?.id ?? null, objectId: state.objectId, location: state.location, momentum: state.rock.momentum !== false });
       // A relic's "You bank the Steel bar ..." after "You manage to mine some iron." (234/03285).
       Storage.sendAfter(after);
       const regularYield = regularOre && kept && amount === 1 && oreId === state.rock.oreId;
@@ -1209,7 +1216,7 @@ function deliverOre(player, ore) {
  * 3165: "Your cape allows you to mine an additional ore.", two 1kg pieces, two counts).
  */
 function mineExtraOre(player, rock, outcome, minedOreId, after = undefined) {
-  if (rock.infinite || rock.noExtraOre) {
+  if ((rock.infinite && !rock.enhancers) || rock.noExtraOre) {
     return;
   }
   // The rock's own ore decides who may add one; `minedOreId` is what that success actually yielded.
@@ -1340,7 +1347,7 @@ const SUNSTONE_MOMENTUM_XP = 28;
 
 /** A sunstone success starts 5 ticks of momentum. One already inside that window pays 28 XP and may give another sunstone. */
 function sunstoneMomentum(event) {
-  if (event.itemId !== ItemIdentifiers.SUNSTONE || !event.player) return;
+  if (event.itemId !== ItemIdentifiers.SUNSTONE || !event.player || event.momentum === false) return;
   const player = event.player;
   const now = pluginApi.core.World.getProcessCycle();
   const until = Number(player.getAttribute(SUNSTONE_MOMENTUM)) || 0;

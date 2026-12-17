@@ -72,8 +72,10 @@ function familyContainer(family) {
     },
     varbit: family.emptyOnDeathVarbit,
     keptInPvp: !family.emptiedOnPvpDeath,
-    // A family's contents follow the last one carried when it heads for the floor (or a grave).
-    follows: (event) => event.items.some(isOurs) && !event.untradeables.some(isOurs),
+    // A family's contents follow the last one carried when it heads for the floor (or a grave), unless they stay
+    // in its storage wherever it goes (the tackle box).
+    follows: (event) =>
+      !family.keepsContentsWhenDropped && event.items.some(isOurs) && !event.untradeables.some(isOurs),
   };
 }
 
@@ -110,8 +112,8 @@ function intoBank(player, { id, amount }) {
  *   a fish barrel the death keeps, or gives back as an untradeable, keeps them;
  * - otherwise the contents stay in the container, kept or lost (a lost one goes to the grave
  *   with them), unless its "Always empty" setting is on: then they go to the grave as they are,
- *   even when the container is kept. A fish barrel or tackle box heading for the floor takes them
- *   along.
+ *   even when the container is kept. A fish barrel heading for the floor takes them along; a tackle
+ *   box keeps them in its storage there too.
  */
 function deathDrops(event) {
   if (handledDeaths.has(event)) return;

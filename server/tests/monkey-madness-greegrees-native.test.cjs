@@ -323,13 +323,17 @@ for (const greegree of [4029,4030]) test(`RFD hot-coal crack retains zombie ${gr
   const form=greegree===4029?'small-zombie-monkey':'large-zombie-monkey';
   assert.equal(f.p.getAttribute('greegrees:form'),form);
   await input(f,{type:'object_option',id:16061,x:2805,y:9199,clickType:1});
-  for(let n=0;n<10 && position(f)[0]!==3055;n++)turn();
-  assert.deepEqual(position(f),[3055,5484,0],'native crack entry reaches the actual RFD room');
+  for(let n=0;n<10 && position(f)[0]!==3068;n++)turn();
+  // RFD-KingAwowogei tick 4408: through the gap at the coals' east end.
+  assert.deepEqual(position(f),[3068,5485,0],'native crack entry reaches the actual RFD room');
   assert.equal(f.p.getEquipment().getItems()[core.Equipment.WEAPON_SLOT].getId(),greegree,'area exit must not wrench off the greegree');
   assert.equal(f.p.getAttribute('greegrees:form'),form);assert.equal(f.p.getArea()?.constructor.name,'GreegreeArea');
   f.p.setRunning(true);turn();assert.equal(f.p.isRunningReturn(),false,'zombie stays walk-only');
+  t.mock.method(Math,'random',()=>0);
+  // Ticks 4408-4441: the zombie walks across the coals to the long hot rock; the snake comes back four ticks after the use.
   await input(f,{type:'item_on_object',widgetId:149<<16,objectId:26175,x:3056,y:5484,itemId:I.RAW_STUFFED_SNAKE,slot:f.p.getInventory().getSlotForItemId(I.RAW_STUFFED_SNAKE)});
-  assert.equal(amount(f,I.RAW_STUFFED_SNAKE),0);assert.equal(amount(f,I.STUFFED_SNAKE),1);
+  for(let n=0;n<40 && amount(f,I.STUFFED_SNAKE)===0;n++)turn();
+  assert.equal(amount(f,I.RAW_STUFFED_SNAKE),0,'used on the rock from across the coals: '+position(f));assert.equal(amount(f,I.STUFFED_SNAKE),1);
   assert.equal(f.p.getAttribute('recipe-for-disaster:awowogei-stage'),40);
   const saved=PlayerSave.fromPlayer(f.p);PM.emitPlayerLogout({player:f.p,username:f.p.getUsername()});
   saved.applyToPlayer(f.p);f.p.onLogin();PM.emitPlayerLogin({player:f.p,username:f.p.getUsername(),isNewAccount:false});

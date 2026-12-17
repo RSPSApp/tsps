@@ -384,6 +384,9 @@ function createRfdRenderer({core, getQuests}) {
       }
 
       if (part === 'MONKEY_AMBASSADOR') {
+        // awowogei-state bits (RecipeForDisaster.Quest.js): 8 King refused, 16 told of the red banana tree, 32 told of
+        // the Tchiki nut bush, 128 snake corpse dropped, 1024 hot-coal room entered, 2048 red banana picked,
+        // 4096 monkeys' recipe briefing heard, 8192 Tchiki nuts picked.
         const state=number('awowogei-state');
         speech();
         const monkeys=()=>npc([N.MIZARU,N.KIKAZARU,N.IWAZARU]);
@@ -393,20 +396,21 @@ function createRfdRenderer({core, getQuests}) {
           return step('awowogei-dungeon','Wear a zombie monkey greegree and enter the crack (16061) in the Ape Atoll temple dungeon to reach the hot rocks. Cook the snake there.',[object(16061),item(I.RAW_STUFFED_SNAKE)]);
         }
         if(!(state&8))return step('awowogei-king','With an M\'speak amulet, talk to King Awowogei on Ape Atoll. The live King interaction is a mapped object; the council Awowogei in Lumbridge is a separate NPC.',[object([O.AWOWOGEI,O.AWOWOGEI_2,O.AWOWOGEI_3])]);
-        if((state&7)!==7)return step('awowogei-monkeys','Talk to all three wise monkeys on Ape Atoll while carrying or wearing an M\'speak amulet.',[monkeys()]);
-        if(!(state&16)){ingredient('Banana',I.BANANA);return step('awowogei-banana-offer','Use an ordinary banana on one of the three wise monkeys to learn about the red banana.',[monkeys(),item(I.BANANA)]);}
-        if(!(state&32)){ingredient('Monkey nuts',I.MONKEY_NUTS);return step('awowogei-nuts-offer','Use ordinary monkey nuts on one of the three wise monkeys to learn about Tchiki nuts.',[monkeys(),item(I.MONKEY_NUTS)]);}
-        if(!has(I.SNAKE_CORPSE))return step('awowogei-snake','Travel to Crash Island, enter the snake pit, kill the Big Snake and collect its corpse.',[npc(N.BIG_SNAKE),item(I.SNAKE_CORPSE)]);
-        const preparedFilling=[I.SLICED_RED_BANANA,I.TCHIKI_NUT_PASTE].find(id=>has(id));
-        if(preparedFilling){need('One empty inventory slot',inv.getFreeSlots()>=1);return step('awowogei-stuff','Use either filling on the snake corpse: sliced red banana or Tchiki nut paste. One filling is sufficient on this server; you do not need to gather the other.',[item(I.SNAKE_CORPSE),item(preparedFilling)]);}
-        if(has(I.RED_BANANA)){ingredient('Knife',I.KNIFE);return step('awowogei-slice','Use a knife on the red banana. Then use the sliced banana on the snake corpse; this filling alone is sufficient.',[item(I.KNIFE),item(I.RED_BANANA)]);}
-        if(has(I.TCHIKI_MONKEY_NUTS)){ingredient('Pestle and mortar',I.PESTLE_AND_MORTAR);return step('awowogei-grind','Grind the Tchiki monkey nuts with a pestle and mortar. Then use the paste on the snake corpse; this filling alone is sufficient.',[item(I.TCHIKI_MONKEY_NUTS),item(I.PESTLE_AND_MORTAR)]);}
-        if(state&256){
+        if(!(state&4096))return step('awowogei-monkeys','Talk to one of the three wise monkeys on Ape Atoll while carrying or wearing an M\'speak amulet.',[monkeys()]);
+        if(!(state&16)){ingredient('Banana',I.BANANA);return step('awowogei-banana-offer','Talk to the wise monkeys while carrying an ordinary banana to learn about the red banana tree.',[monkeys(),item(I.BANANA)]);}
+        if(!(state&32)){ingredient('Monkey nuts',I.MONKEY_NUTS);return step('awowogei-nuts-offer','Talk to the wise monkeys while carrying ordinary monkey nuts to learn about Tchiki nuts.',[monkeys(),item(I.MONKEY_NUTS)]);}
+        const banana=has(I.RED_BANANA)||has(I.SLICED_RED_BANANA), nuts=has(I.TCHIKI_MONKEY_NUTS)||has(I.TCHIKI_NUT_PASTE);
+        if(!banana)return step('awowogei-red-banana','Wear a gorilla greegree and use a rope on the red banana tree in the west of Ape Atoll.',[object([O.RED_BANANA_TREE,O.RED_BANANA_TREE_2,15580]),item(I.ROPE)]);
+        if(!nuts){
           need('Ninja monkey greegree worn',equipped(core.Equipment.WEAPON_SLOT,[I.NINJA_MONKEY_GREEGREE,I.NINJA_MONKEY_GREEGREE_2,I.NINJA_MONKEY_GREEGREE_3,I.NINJA_MONKEY_GREEGREE_4]));
-          if(!(state&512)||!at(3018,3027,5454,5460))return step('awowogei-hole','After swinging across the course rope, enter the hole to reach the Tchiki cave at 3020,5457.',[object(O.HOLE_18)]);
-          return step('awowogei-nuts','Pick the Tchiki nut bush in this cave while wearing a ninja monkey greegree. Leave through the exit at 3025,5457.',[object([O.TCHIKI_MONKEY_NUT_BUSH,16059],3020,5457),object(16060,3025,5457)]);
+          if(at(3018,3027,5454,5460))return step('awowogei-nuts','Pick the Tchiki nut bush in this cave. Leave through the exit at 3025,5457.',[object([O.TCHIKI_MONKEY_NUT_BUSH,16059],3020,5457),object(16060,3025,5457)]);
+          if(!(state&256))return step('awowogei-rope','Wearing a ninja monkey greegree, put away pets and followers and swing across the Ape Atoll course rope.',[object(O.ROPE_20)]);
+          return step('awowogei-hole','Enter the vine-choked hole beyond the course rope to reach the Tchiki nut bush.',[object(O.HOLE_18)]);
         }
-        return step('awowogei-filling-choice','Choose one filling route. Red banana: wear a gorilla greegree, use a rope on the red banana tree, then slice the banana with a knife. Tchiki paste: wear a ninja greegree, put away pets/followers, cross the Ape Atoll course rope, enter its hole, pick Tchiki nuts and grind them. Either prepared filling alone can stuff the snake on this server.',[object([O.RED_BANANA_TREE,O.RED_BANANA_TREE_2,15580]),item(I.ROPE),object(O.ROPE_20),object(O.HOLE_18)]);
+        if(!has(I.SNAKE_CORPSE))return step('awowogei-snake','Travel to Crash Island, enter the snake pit, kill a big snake and pick up its corpse.',[npc(N.BIG_SNAKE),item(I.SNAKE_CORPSE)]);
+        if(has(I.RED_BANANA)){ingredient('Knife',I.KNIFE);return step('awowogei-slice','Use a knife on the red banana.',[item(I.KNIFE),item(I.RED_BANANA)]);}
+        if(has(I.TCHIKI_MONKEY_NUTS)){ingredient('Pestle and mortar',I.PESTLE_AND_MORTAR);return step('awowogei-grind','Grind the Tchiki monkey nuts with a pestle and mortar.',[item(I.TCHIKI_MONKEY_NUTS),item(I.PESTLE_AND_MORTAR)]);}
+        return step('awowogei-stuff','Use the snake corpse on the sliced red banana (or the nut paste) to stuff it with both fillings.',[item(I.SNAKE_CORPSE),item(I.SLICED_RED_BANANA),item(I.TCHIKI_NUT_PASTE)]);
       }
 
       if (part === 'FINALE') {

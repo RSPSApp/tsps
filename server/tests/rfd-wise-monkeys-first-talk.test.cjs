@@ -391,9 +391,25 @@ test('the first Talk-to with the amulet plays the first conversation and sets th
     // The existing milestone fires while the run of lines is built, so stage 10 is already set when
     // the first line is shown (unchanged by this fix); the contract here is the page and the end state.
     assert.equal(r.shown[hello][0], "Who's there? Hello?");
-    assert.equal(stage(p), 10, 'stage 10 once the briefing has been played');
+    // RFD-KingAwowogei tick 701: hundred_ilm_quest is 20 once the monkeys have told the recipe.
+    assert.equal(stage(p), 20, 'stage 20 once the briefing has been played');
     assert.ok(r.shown.some(([text]) => text.includes('secret party')), 'the surprise-party briefing was displayed');
     assert.ok(p.attrs.get(STATE) & BRIEFED, 'the briefing is remembered');
+  } finally { h.restoreTranscripts(); }
+});
+
+test('the monkeys\' stage directions show as boxes, not chat lines', () => {
+  const { h, p } = setup();
+  try {
+    const page = 'Recipe for Disaster/Freeing King Awowogei';
+    // RFD-KingAwowogei ticks 641-686: "Mizaru gives Kikazaru a slap." and the rest are boxes.
+    const message = { player: p, kind: 'message', stepId: 'TpePQ7', text: "It doesn't look like this monkey can hear you.",
+      playing: { page }, pages: [{ page }], handled: false };
+    h.api.emitCustomEvent('npc-dialogue:action', message);
+    assert.deepEqual(message.box, { statement: true });
+    const elsewhere = { player: p, kind: 'message', stepId: 'x', text: 'x', playing: { page: 'Other' }, pages: [], handled: false };
+    h.api.emitCustomEvent('npc-dialogue:action', elsewhere);
+    assert.equal(elsewhere.box, undefined, 'other pages keep their chat lines');
   } finally { h.restoreTranscripts(); }
 });
 
@@ -419,34 +435,38 @@ test('without the amulet the briefing is not consumed', () => {
   } finally { h.restoreTranscripts(); }
 });
 
-test('the banana and nut hand-overs still reveal the recipe after the briefing', () => {
+// RFD-KingAwowogei ticks 706-746 and 892-906: once briefed, a Talk-to (or a use) with an ordinary banana or monkey
+// nuts not yet shown plays that showing, the item is kept, and the clue is set on the monkey's pointing line.
+test('showing the ordinary banana and nuts reveals both clues and keeps the items', () => {
   const { h, p, talk } = setup();
   try {
     talkAndRecord(h, p, talk, BRIEF);
     const ids = core.ItemIdentifiers;
     p.items.set(ids.BANANA, 1);
     p.items.set(ids.MONKEY_NUTS, 1);
-    const offer = h.itemOnNpc.find(handler => handler.name === 'handleAwowogeiOffer');
-    offer({ player: p, npcId: core.NpcIdentifiers.MIZARU, itemId: ids.BANANA, handled: false });
-    offer({ player: p, npcId: core.NpcIdentifiers.MIZARU, itemId: ids.MONKEY_NUTS, handled: false });
-    assert.equal(stage(p), 15);
-    assert.ok((p.attrs.get(STATE) & 48) === 48);
+    const banana = talkAndRecord(h, p, talk, []);
+    assert.equal(banana.variant, 'ape-atoll-showing-the-wise-monkeys-the-wrong-ingredients-banana');
+    assert.equal(p.attrs.get(STATE) & 48, 16);
+    const nuts = talkAndRecord(h, p, talk, []);
+    assert.equal(nuts.variant, 'ape-atoll-showing-the-wise-monkeys-the-wrong-ingredients-monkey-nuts');
+    assert.equal(p.attrs.get(STATE) & 48, 48);
+    assert.equal(stage(p), 20);
+    assert.deepEqual([p.items.get(ids.BANANA), p.items.get(ids.MONKEY_NUTS)], [1, 1], 'the banana and nuts are kept');
   } finally { h.restoreTranscripts(); }
 });
 
-// Wiki transcript, "Showing the wise monkeys the wrong ingredients" > "Talking to them again" (after either hand-over).
-for (const [label, item] of [['banana', 'BANANA'], ['monkey nuts', 'MONKEY_NUTS']]) {
-  test(`after the ${label} hand-over a Talk-to plays the wrong-ingredients "again" page, not the first conversation`, () => {
+// After the showing: the tree's reminder is recorded (ticks 734-748); the nut bush's is the Wiki's "Talking to them again".
+for (const [label, item, first] of [['banana', 'BANANA', "Where's this red banana tree again?"],
+  ['monkey nuts', 'MONKEY_NUTS', "Where's this tchiki monkey nut bush again?"]]) {
+  test(`after the ${label} has been shown a Talk-to plays the reminder, not the first conversation`, () => {
     const { h, p, talk } = setup();
     try {
       talkAndRecord(h, p, talk, BRIEF);
-      const id = core.ItemIdentifiers[item];
-      p.items.set(id, 1);
-      const offer = h.itemOnNpc.find(handler => handler.name === 'handleAwowogeiOffer');
-      offer({ player: p, npcId: core.NpcIdentifiers.MIZARU, itemId: id, handled: false });
+      p.items.set(core.ItemIdentifiers[item], 1);
+      talkAndRecord(h, p, talk, []);
       const again = talkAndRecord(h, p, talk, []);
       assert.equal(again.variant, 'ape-atoll-showing-the-wise-monkeys-the-wrong-ingredients-talking-to-them-again');
-      assert.equal(again.shown[0][0], "Where's this tchiki monkey nut bush again?");
+      assert.equal(again.shown[0][0], first);
     } finally { h.restoreTranscripts(); }
   });
 }

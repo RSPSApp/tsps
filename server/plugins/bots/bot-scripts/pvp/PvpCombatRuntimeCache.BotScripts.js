@@ -12,9 +12,9 @@ const { KIT_DEFINITIONS } = require("./PvpKits.BotScripts");
 function resolveOffensiveSpell(player) {
   const S = server();
   const presetSpell = S.read.autocastSpell(player);
-  const spells = presetSpell ? [presetSpell] : S.read.spellbook(player) === "ancient"
+  const spells = S.read.spellbook(player) === "ancient"
     ? ["Ice Barrage", "Ice Blitz", "Ice Burst", "Ice Rush"]
-    : [];
+    : presetSpell ? [presetSpell] : [];
   return spells.find((spell) => S.queries.canCast(player, spell)) ?? null;
 }
 

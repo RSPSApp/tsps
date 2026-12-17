@@ -21,6 +21,29 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const GOBLIN_SLOP_RECEIVED = 4;
   const DWARF_STATE_ATTRIBUTE = "recipe-for-disaster:dwarf-state";
   const DWARF_STAGE_ATTRIBUTE = "recipe-for-disaster:dwarf-stage";
+  // Mountain Dwarf state bits beside the ale count (bits 0-2): 16 the barmaid's secret is known,
+  // 0x100 Rohak's first talk is over, 0x200/0x400/0x800 the fee agreed/paid/cake made.
+  const DWARF_BEER_KNOWN = 16;
+  const DWARF_DAD_MET = 0x100;
+  /** After "Several beers later....": Rohak sits drunk at his table (multi_dad 2) until the fee is agreed. */
+  const DWARF_DRUNK_AT_TABLE = 0x1000;
+  /** Ticks per sobering step once the fee is paid (RFD-MountainDwarf ticks 1089-1392: 4 -> 0). */
+  const DWARF_SOBER_TICKS = 100;
+  /** Rohak's table, where his hot rock cake is put down (capture ticks 1129, 1576). */
+  const DWARF_CAKE_TABLE = { x: 2867, y: 9875, z: 0 };
+  /** The capture's ground timers for that cake: the quest's first one, then a bought one. */
+  const DWARF_CAKE_DESPAWN = 50;
+  const DWARF_BOUGHT_CAKE_DESPAWN = 500;
+  /** Rohak bakes for 21 ticks after the hand-over box is continued (ticks 1108-1129, 1555-1576). */
+  const DWARF_BAKE_TICKS = 21;
+  const DWARF_JUGGLE_TICKS = 11;
+  // Hot cakes being taken: a second click in the tick before one is removed does nothing.
+  const DWARF_CAKES_TAKEN = new WeakSet();
+  const DWARF_SOBER_TIMERS = new WeakMap();
+  /** A rescue's Aris line, held until its completion scroll closes. */
+  const RESCUE_SCROLL_PENDING = new WeakMap();
+  // Players whose completion scroll is open: the tally (1852) counts the new rescue once it is closed (tick 1309).
+  const RESCUE_TALLY_HELD = new WeakSet();
   const GUIDE_STATE_ATTRIBUTE = "recipe-for-disaster:guide-state";
   const GUIDE_STAGE_ATTRIBUTE = "recipe-for-disaster:guide-stage";
   const DAVE_STATE_ATTRIBUTE = "recipe-for-disaster:evil-dave-state";
@@ -81,7 +104,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   // The public Varrock Aris starts Demon Slayer; these are her banquet forms.
   const BANQUET_ARIS_IDS = new Set([NpcIdentifiers.ARIS_2, NpcIdentifiers.ARIS_3]);
   const RESCUES = [
-    { name: "the Mountain Dwarf", page: "Recipe for Disaster/Freeing the Mountain Dwarf", ids: [NpcIdentifiers.MOUNTAIN_DWARF], item: ItemIdentifiers.DWARVEN_ROCK_CAKE_2, flag: 1, variant: "starting-out-inspecting-the-dwarf", finish: "finishing-up-freeing-the-dwarf" },
+    { name: "the Mountain Dwarf", page: "Recipe for Disaster/Freeing the Mountain Dwarf", ids: [NpcIdentifiers.MOUNTAIN_DWARF], item: ItemIdentifiers.DWARVEN_ROCK_CAKE_2, flag: 1, variant: "starting-out-inspecting-the-dwarf", finish: "finishing-up-freeing-the-dwarf",
+      // RFD-MountainDwarf tick 1301: the subquest's own scroll (hot cake model at 78,128); Aris speaks once it closes.
+      scroll: { title: "You have freed the Mountain Dwarf!", model: ItemIdentifiers.DWARVEN_ROCK_CAKE, position: [78, 128],
+        lines: ["1 Quest Point", "1,000 Cooking XP", "1,000 Slayer XP", "Increased Culinaromancer's", "Chest Access"] } },
     { name: "the goblin generals", page: "Recipe for Disaster/Freeing the Goblin generals", ids: [NpcIdentifiers.GENERAL_WARTFACE_5, NpcIdentifiers.GENERAL_BENTNOZE_5], item: ItemIdentifiers.SLOP_OF_COMPROMISE, flag: 2, variant: "starting-out-inspecting-the-goblin-generals", finish: "finishing-up-freeing-the-goblin-generals" },
     { name: "Pirate Pete", page: "Recipe for Disaster/Freeing Pirate Pete", ids: [NpcIdentifiers.PIRATE_PETE_3], item: ItemIdentifiers.COOKED_FISHCAKE, flag: 4, variant: "starting-out-inspecting-pirate-pete", finish: "finishing-up-using-the-fishcake-on-pirate-pete" },
     { name: "the Lumbridge Guide", page: "Recipe for Disaster/Freeing the Lumbridge Guide", ids: [NpcIdentifiers.LUMBRIDGE_GUIDE, NpcIdentifiers.LUMBRIDGE_GUIDE_4], item: ItemIdentifiers.CAKE_OF_GUIDANCE, flag: 8, variant: "starting-out-inspecting-the-lumbridge-guide", finish: "finishing-up-freeing-the-lumbridge-guide" },
@@ -252,7 +278,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const EVIL_CHICKEN_BY_PLAYER = new WeakMap();
   const FAIRY_DRAGON_BY_PLAYER = new WeakMap();
   const OLD_DWARF_IDS = new Set([NpcIdentifiers.OLD_DWARF, 4810, 6254, 6255]);
-  const DWARF_NPCS = new Set([...OLD_DWARF_IDS, NpcIdentifiers.ROHAK, NpcIdentifiers.ROHAK_2,
+  // Rohak under all his names: the multi NPC shows as 4810-4812 by quest progress, and a talk reports that id.
+  const ROHAK_IDS = new Set([...OLD_DWARF_IDS, NpcIdentifiers.ROHAK, NpcIdentifiers.ROHAK_2]);
+  const DWARF_NPCS = new Set([...ROHAK_IDS,
     NpcIdentifiers.EMILY, NpcIdentifiers.KAYLEE, NpcIdentifiers.TINA, NpcIdentifiers.TINA_2]);
   const TRAIBORN_IDS = new Set([NpcIdentifiers.WIZARD_TRAIBORN, NpcIdentifiers.WIZARD_TRAIBORN_2]);
   const DORIS_IDS = new Set([NpcIdentifiers.DORIS]);
@@ -326,6 +354,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const main = mainQuestValue(stage(player), player);
     const completedRescues = [...RESCUE_QUEST_VARBITS.values()]
       .filter(([varbitId, completedValue]) => (sender.getVarbit?.(varbitId) ?? 0) >= completedValue).length;
+    // hundred_subquest_tally: the freed council members alone (RFD-MountainDwarf: 1 with Evil Dave, 2 after the dwarf).
+    sender.sendVarbit(1852, Math.max(0, completedRescues - (RESCUE_TALLY_HELD.has(player) ? 1 : 0)));
     // Native RFD children include Another Cook's Quest (state 2) and the final battle (5).
     sender.sendVarbit(SUBQUESTS_COMPLETED_VARBIT, completedRescues + (main >= 2 ? 1 : 0) + (main >= STAGE_COMPLETE ? 1 : 0));
   }
@@ -425,14 +455,45 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const saved = Number(player.getAttribute(DWARF_STAGE_ATTRIBUTE)) || 0;
     const state = dwarfState(player);
     const legacy = state & 0x800 ? 50 : state & 0x400 ? 40 : state & 0x200 ? 30
-      : (state & 7) > 0 ? 20 : state !== 0 ? 10 : 0;
+      : (state & 7) > 0 || state & DWARF_DAD_MET ? 20 : 0;
     return Math.max(saved, legacy);
   }
+  /** Rohak has told his name (his first talk), or later: anything he did since implies it. */
+  function dwarfDadMet(player) {
+    return (dwarfState(player) & (DWARF_DAD_MET | 7 | 0xE00)) !== 0 || hasFlag(player, 1) || quest.isComplete(player);
+  }
+  /**
+   * The capture's varbits (RFD-MountainDwarf): hundred_dwarf_quest 1892 is the stage; hundred_dwarf_beer 1891 is
+   * the barmaid's secret (tick 464); hundred_dwarf_multi_dad 1890 picks Rohak's form, 0 "An old Dwarf", 1 Rohak,
+   * 2 drunk Rohak at his table (npc 6255), from the "Several beers later" box (1015) until the fee is agreed (1046), then again
+   * from the paid fee on (1089, and still after the rescue); hundred_dwarf_drunk 1893 counts the ales and sobers
+   * down a step every 100 ticks once the fee is paid (1089-1392).
+   */
   function syncDwarfQuestVarbits(player) {
     const state = dwarfState(player);
-    player.getPacketSender().sendVarbit(1892, dwarfQuestStage(player));
-    player.getPacketSender().sendVarbit(1891, dwarfQuestStage(player) >= 20 ? 1 : 0);
-    player.getPacketSender().sendVarbit(1893, state & 7);
+    const progress = dwarfQuestStage(player);
+    const sender = player.getPacketSender();
+    sender.sendVarbit(1892, progress);
+    sender.sendVarbit(1891, state & DWARF_BEER_KNOWN || progress >= 60 ? 1 : 0);
+    sender.sendVarbit(1890, progress >= 40 ? 2 : progress >= 30 ? 1 : state & DWARF_DRUNK_AT_TABLE ? 2 : dwarfDadMet(player) ? 1 : 0);
+    sender.sendVarbit(1893, state & 7);
+    // 100dwarfvisible: the frozen dwarf still sits at the banquet (cleared on the rescue, tick 1301).
+    sender.sendVarbit(1858, stage(player) >= STAGE_OPENING_COMPLETE && progress < 60 ? 1 : 0);
+  }
+  /** One sobering step every 100 ticks while Rohak still has ales in him after the paid fee. */
+  function startDwarfSobering(player) {
+    if (DWARF_SOBER_TIMERS.has(player) || (dwarfState(player) & 7) === 0 || dwarfQuestStage(player) < 40) return;
+    const task = new api.core.CountdownTask(player, DWARF_SOBER_TICKS, () => {
+      DWARF_SOBER_TIMERS.delete(player);
+      if (player.isRegistered?.() === false) return;
+      const count = dwarfState(player) & 7;
+      if (count === 0) return;
+      player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~7) | (count - 1));
+      syncDwarfQuestVarbits(player);
+      startDwarfSobering(player);
+    });
+    DWARF_SOBER_TIMERS.set(player, task);
+    api.core.TaskManager.submit(task);
   }
   function goblinQuestStage(player) {
     if (quest.isComplete(player) || hasFlag(player, 2)) return 40;
@@ -523,17 +584,31 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     if ([NpcIdentifiers.EMILY, NpcIdentifiers.KAYLEE, NpcIdentifiers.TINA, NpcIdentifiers.TINA_2].includes(npcId)
       && text?.startsWith("Mmmmm... the secret is in the gold.")) {
-      player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | 16);
-      setDwarfStage(player, 20);
+      // Only hundred_dwarf_beer: the stage stays 10 until Rohak's first talk (capture tick 464).
+      player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | DWARF_BEER_KNOWN);
+      syncDwarfQuestVarbits(player);
       return;
     }
     if (!DWARF_NPCS.has(npcId)) return;
-    if (text === "Fer you! Anyfin'! Fer a price of course!") {
+    if (text?.startsWith("You're delusional. Never would old Rohak give away his special recipe")) {
+      // Capture tick 839: stage 20 and Rohak's name (multi_dad 1) as he says it.
+      player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | DWARF_DAD_MET);
+      setDwarfStage(player, 20);
+    } else if (text === "Fer you! Anyfin'! Fer a price of course!") {
       player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | 0x200);
       setDwarfStage(player, 30);
-    } else if (text?.startsWith("Also... you'll need to get the ingredients too.")) {
+    } else if (text?.startsWith("You didn't say I'd have to run around... but ok!")) {
+      // Stage 40 on the line after the fee's box (tick 1086); Rohak goes back to his table a little
+      // drunk three ticks later (1089: multi_dad 2, drunk 4 -> 3) and sobers from there.
       player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | 0x400);
       setDwarfStage(player, 40);
+      api.core.TaskManager.submit(new api.core.CountdownTask(player, 3, () => {
+        if (player.isRegistered?.() === false) return;
+        const count = dwarfState(player) & 7;
+        if (count > 3) player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~7) | 3);
+        syncDwarfQuestVarbits(player);
+        startDwarfSobering(player);
+      }));
     }
   }
   function handleRescueStatusQuery(event) {
@@ -915,6 +990,17 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const ownPage = pageNames.some(page => page.startsWith("Recipe for Disaster"));
     // The castle Cook's shared menu is the only non-RFD page RFD answers.
     const ownCondition = ownPage || (COOK_IDS.has(npcId) && pageNames.includes("Cook (Lumbridge)"));
+    if (ROHAK_IDS.has(npcId)) {
+      const cake = [ItemIdentifiers.DWARVEN_ROCK_CAKE, ItemIdentifiers.DWARVEN_ROCK_CAKE_2];
+      // Rohak's talk once the dwarf is freed (Transcript:Rohak), and the quest's lost-cake check.
+      if (pageNames.includes("Rohak")) {
+        if (stepId === "9LEXSe") return cake.some((id) => has(player, id));
+        if (stepId === "RCICmB") return !has(player, ItemIdentifiers.COINS, 100);
+        if (stepId === "BY_3gG") return has(player, ItemIdentifiers.COINS, 100);
+      }
+      if (stepId === "NYvt8V") return cake.some((id) => owns(player, id));
+      if (stepId === "Gznnkq") return !cake.some((id) => owns(player, id));
+    }
     if (OGRE_BOAT_IDS.has(npcId)) {
       const inventory = player.getInventory();
       const chompies = [ItemIdentifiers.RAW_CHOMPY, ItemIdentifiers.RAW_CHOMPY_2,
@@ -1015,6 +1101,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       if (value.includes("has all the items")) return count === ingredients.length;
       if (value.includes("doesn't have enough money")) return !has(player, ItemIdentifiers.COINS, 100);
       if (value.includes("has enough money")) return has(player, ItemIdentifiers.COINS, 100);
+      // The barmaids' ale menu (3 coins a drink).
+      if (value.includes("does not have 3 or more coins")) return !has(player, ItemIdentifiers.COINS, 3);
+      if (value.includes("has 3 or more coins")) return has(player, ItemIdentifiers.COINS, 3);
     }
     if (stepId === "WmehZl") return player.getInventory().getAmount(ItemIdentifiers.ROCK_7) < 5;
     if (stepId === "-Rkyte") return player.getInventory().getAmount(ItemIdentifiers.ROCK_7) >= 5;
@@ -1333,42 +1422,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       event.handled = true;
       return;
     }
-    if (DWARF_NPCS.has(event.npcId) && ["v6k1zE", "ALTCu0"].includes(stepId)) {
-      for (const id of [ItemIdentifiers.BOWL_OF_WATER, ItemIdentifiers.EGG,
-        ItemIdentifiers.POT_OF_FLOUR, ItemIdentifiers.BUCKET_OF_MILK]) player.getInventory().deleteNumber(id, 1);
-      return;
-    }
-    if (DWARF_NPCS.has(event.npcId) && stepId === "wpCexm") {
-      if (hasSpace(player)) {
-        player.getInventory().adds(ItemIdentifiers.DWARVEN_ROCK_CAKE, 1);
-        player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | 0x800);
-        setDwarfStage(player, 50);
-      }
-      else player.sendMessage("You need an empty inventory slot to take the hot rock cake.");
-      return;
-    }
-    if (DWARF_NPCS.has(event.npcId) && stepId === "dqFo5Y") {
-      const count = dwarfState(player) & 7;
-      if (count === 0 && has(player, ItemIdentifiers.ASGOLDIAN_ALE)) {
-        player.getInventory().deleteNumber(ItemIdentifiers.ASGOLDIAN_ALE, 1);
-        player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~7) | 1);
-        syncDwarfQuestVarbits(player);
-      }
-      return;
-    }
-    if (DWARF_NPCS.has(event.npcId) && stepId === "f9I7o9") {
-      player.getInventory().deleteNumber(ItemIdentifiers.COINS, 100);
-      return;
-    }
-    if (DWARF_NPCS.has(event.npcId) && ["9KHClW", "VIoVIB", "QrDkgJ", "nEtD3S"].includes(stepId)) {
-      const cost = { "9KHClW": 50, VIoVIB: 100, QrDkgJ: 200, nEtD3S: 150 }[stepId];
-      player.getInventory().deleteNumber(ItemIdentifiers.COINS, cost);
-      if (stepId === "9KHClW") player.getInventory().deleteNumber(ItemIdentifiers.CHOCOLATE_BAR, 1);
-      if (stepId === "VIoVIB") player.getInventory().deleteNumber(ItemIdentifiers.PLAIN_PIZZA, 1);
-      player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | 16);
-      syncDwarfQuestVarbits(player);
-      return;
-    }
+    if (DWARF_NPCS.has(event.npcId) && event.pages?.some(({ page }) => page === DWARF_PAGE)
+      && handleDwarfStep(event)) return;
+    if (ROHAK_IDS.has(event.npcId) && event.pages?.some(({ page }) => page === "Rohak")
+      && handleRohakCakeStep(event)) return;
     if (event.npcId === NpcIdentifiers.MURPHY && event.pages?.some(({ page }) => page === PIRATE_PAGE)
       && stepId === "FY6rCP") {
       if (!has(player, ItemIdentifiers.EMPTY_FISHBOWL) || !hasSpace(player)) {
@@ -1602,6 +1659,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       return;
     }
     player.getInventory().deleteNumber(rescue.item, 1);
+    if (rescue.scroll) RESCUE_TALLY_HELD.add(player);
     completed(player, rescue.flag);
     if (rescue.flag === 4) {
       const skills = player.getSkillManager();
@@ -1619,8 +1677,42 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       for (const [skill, amount] of rewards) player.getSkillManager().addExperiences(skill, amount);
     }
     const { startTranscript } = require("../QuestRuntime");
-    startTranscript(api, player, npcId, rescue.page, rescue.finish);
+    // Aris's "[number] council members left" (capture tick 1309: 6 left after the second rescue).
+    const left = RESCUES.filter((entry) => !hasFlag(player, entry.flag)).length;
+    const finish = () => startTranscript(api, player, npcId, rescue.page, rescue.finish,
+      (steps) => JSON.parse(JSON.stringify(steps).replaceAll("[number]", String(left))));
+    if (rescue.scroll) {
+      openRescueScroll(player, rescue.scroll);
+      RESCUE_SCROLL_PENDING.set(player, finish);
+      return;
+    }
+    finish();
     player.sendMessage(`You have freed ${rescue.name}.`);
+  }
+
+  /** A subquest's completion scroll, as live sends it (RFD-MountainDwarf tick 1301). */
+  function openRescueScroll(player, scroll) {
+    const sender = player.getPacketSender();
+    const uid = (child) => (153 << 16) | child;
+    sender.sendJingle(152, 0); // quest complete 1
+    sender.sendInterfaceRemoval();
+    sender.sendInterfaceScript(2524, [-1, -1]);
+    sender.sendInterface(153);
+    sender.sendInterfaceFlagsRange(uid(16), -1, -1, 1 << 1);
+    sender.sendString(scroll.title, uid(4));
+    sender.sendItemOnInterfaces(uid(5), scroll.model, 1);
+    sender.sendInterfacePosition?.(uid(5), scroll.position[0], scroll.position[1]);
+    for (let i = 0; i < 7; i++) sender.sendString(scroll.lines[i] ?? "", uid(9 + i));
+  }
+
+  function rescueScrollClosed({ player, interfaceId }) {
+    if (interfaceId !== undefined && interfaceId !== 153) return;
+    const finish = RESCUE_SCROLL_PENDING.get(player);
+    if (!finish) return;
+    RESCUE_SCROLL_PENDING.delete(player);
+    RESCUE_TALLY_HELD.delete(player);
+    syncRescueQuestVarbits(player);
+    finish();
   }
 
   function councilObjectRescue(event) {
@@ -1648,6 +1740,11 @@ module.exports = function registerRecipeForDisasterQuest(api) {
 
   function feedCouncil(event) {
     const rescue = councilObjectRescue(event);
+    if (rescue?.flag === 1 && event.itemId === ItemIdentifiers.DWARVEN_ROCK_CAKE) {
+      refuseHotCake({ ...event, npcId: NpcIdentifiers.MOUNTAIN_DWARF });
+      event.handled = true;
+      return;
+    }
     if (!rescue || event.itemId !== rescue.item) return;
     const handover = { ...event, npcId: rescue.ids[0] };
     rescueByItem(handover);
@@ -2306,14 +2403,15 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   }
 
   function dwarfNpcVariant(player, npcId) {
-    if (OLD_DWARF_IDS.has(npcId) && dwarfState(player) === 0 && !has(player, ItemIdentifiers.ASGOLDIAN_ALE)) {
+    // "An old Dwarf" until his first talk ends, even with Asgoldian ale in the pack (capture tick 809).
+    if (OLD_DWARF_IDS.has(npcId) && !dwarfDadMet(player)) {
       return "below-white-wolf-mountain-talking-to-an-old-dwarf";
     }
     if ([NpcIdentifiers.EMILY, NpcIdentifiers.KAYLEE, NpcIdentifiers.TINA, NpcIdentifiers.TINA_2].includes(npcId)) {
       const names = new Map([[NpcIdentifiers.EMILY, "emily"], [NpcIdentifiers.KAYLEE, "kaylee"],
         [NpcIdentifiers.TINA, "tina"], [NpcIdentifiers.TINA_2, "tina"]]);
       const name = names.get(npcId);
-      return `the-golden-nectar-talking-to-${name}${dwarfState(player) & 16 ? "-again" : ""}`;
+      return `the-golden-nectar-talking-to-${name}${dwarfState(player) & DWARF_BEER_KNOWN ? "-again" : ""}`;
     }
     const ales = dwarfState(player) & 7;
     if (dwarfState(player) & 0x800) return "getting-the-recipe-talking-to-rohak-after-he-has-made-the-rock-cake";
@@ -2327,6 +2425,239 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       if (ales === 3) return "getting-the-recipe-talking-to-rohak-with-a-fourth-asgoldian-ale-in-inventory";
     }
     return "below-white-wolf-mountain-talking-to-rohak-again";
+  }
+
+  /** Rohak's hot rock cake on his table, the player's own (capture: obj_add_specific, ownership self). */
+  function placeDwarfCake(player, despawnDelay) {
+    const { Item, Location } = api.core;
+    api.core.ItemOnGroundManager.registerLocation(player, new Item(ItemIdentifiers.DWARVEN_ROCK_CAKE, 1),
+      new Location(DWARF_CAKE_TABLE.x, DWARF_CAKE_TABLE.y, DWARF_CAKE_TABLE.z), player.getPrivateArea(),
+      { goesGlobal: false, despawnDelay });
+    player.getPacketSender().sendSound(1014, 1, 0); // 100_drop_rockcake
+  }
+
+  /** Rohak bakes (seq dwarf_mountain_dad_cooking, sound 100_dwarf_cooking) 3 ticks after the hand-over. */
+  function startDwarfBaking(player, npc) {
+    api.core.TaskManager.submit(new api.core.CountdownTask(player, 3, () => {
+      if (player.isRegistered?.() === false) return;
+      const sequence = api.core.CacheDefinitions.getSeqId("dwarf_mountain_dad_cooking");
+      if (npc && sequence != null && sequence >= 0) npc.performAnimation(new api.core.Animation(sequence));
+      player.getPacketSender().sendSound(1017, 1, 0);
+    }));
+  }
+
+  function dwarfIngredients() {
+    return [ItemIdentifiers.BOWL_OF_WATER, ItemIdentifiers.EGG, ItemIdentifiers.POT_OF_FLOUR, ItemIdentifiers.BUCKET_OF_MILK];
+  }
+
+  /** The Rising Sun's three ales at 3 coins, sold in the talk itself (capture ticks 524-525). */
+  const DWARF_BAR_SALES = {
+    sDOJm1: [ItemIdentifiers.ASGARNIAN_ALE, "You buy an Asgarnian Ale."],
+    // rsprox 105340 / 105366: the Rising Sun's other two sale messages.
+    HdmZhe: [ItemIdentifiers.WIZARDS_MIND_BOMB, "You buy a Wizard's Mind Bomb."],
+    "6PAoLg": [ItemIdentifiers.DWARVEN_STOUT, "You buy a Dwarven Stout."],
+  };
+
+  /**
+   * The Mountain Dwarf transcript's message and action steps, as RFD-MountainDwarf shows them: hand-overs are item
+   * boxes, the cake is baked over 21 ticks and put on Rohak's table. True when the step was the dwarf's.
+   */
+  function handleDwarfStep(event) {
+    const { player, stepId } = event;
+    const coinBox = { items: [ItemIdentifiers.COINS] };
+    const aleBox = { items: [ItemIdentifiers.ASGOLDIAN_ALE] };
+    const sale = DWARF_BAR_SALES[stepId];
+    if (sale) {
+      event.handled = true;
+      if (!has(player, ItemIdentifiers.COINS, 3)) return true;
+      if (!hasSpace(player) && player.getInventory().getAmount(ItemIdentifiers.COINS) !== 3) {
+        player.sendMessage("You don't have enough inventory space.");
+        return true;
+      }
+      player.getInventory().deleteNumber(ItemIdentifiers.COINS, 3);
+      player.getInventory().adds(sale[0], 1);
+      player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, sale[1]);
+      return true;
+    }
+    switch (stepId) {
+      case "QrDkgJ": case "nEtD3S": case "9KHClW": case "VIoVIB": {
+        const cost = { "9KHClW": 50, VIoVIB: 100, QrDkgJ: 200, nEtD3S: 150 }[stepId];
+        player.getInventory().deleteNumber(ItemIdentifiers.COINS, cost);
+        if (stepId === "9KHClW") player.getInventory().deleteNumber(ItemIdentifiers.CHOCOLATE_BAR, 1);
+        if (stepId === "VIoVIB") player.getInventory().deleteNumber(ItemIdentifiers.PLAIN_PIZZA, 1);
+        // "You hand over 200 gold." is a coins box (tick 462).
+        if (stepId === "QrDkgJ" || stepId === "nEtD3S") event.box = coinBox;
+        return true;
+      }
+      case "dqFo5Y":
+        // The first ale (tick 976): an ale box, and hundred_dwarf_drunk 1 as it opens.
+        if ((dwarfState(player) & 7) === 0 && has(player, ItemIdentifiers.ASGOLDIAN_ALE)) {
+          player.getInventory().deleteNumber(ItemIdentifiers.ASGOLDIAN_ALE, 1);
+          player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~7) | 1);
+          syncDwarfQuestVarbits(player);
+        }
+        event.box = aleBox;
+        return true;
+      case "OH0YOi":
+        event.box = aleBox;
+        return true;
+      case "mP-U6j":
+        // "Several beers later...." (1011); Rohak is at his table drunk once it is continued (1015) and
+        // "looks very drunk" three ticks on (1018).
+        event.box = { statement: true };
+        event.after = () => {
+          player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | DWARF_DRUNK_AT_TABLE);
+          syncDwarfQuestVarbits(player);
+          api.core.TaskManager.submit(new api.core.CountdownTask(player, 3, () => {
+            if (player.isRegistered?.() !== false) player.sendMessage("Rohak the dwarf looks very drunk.");
+          }));
+        };
+        return true;
+      case "f9I7o9":
+        player.getInventory().deleteNumber(ItemIdentifiers.COINS, 100);
+        event.box = coinBox;
+        return true;
+      case "v6k1zE": case "ALTCu0":
+        // An egg box (1106); once continued the chat closes while Rohak bakes (1108-1129).
+        event.box = { items: [ItemIdentifiers.EGG], pauseTicks: DWARF_BAKE_TICKS };
+        event.after = () => startDwarfBaking(player, event.npc);
+        return true;
+      case "wpCexm":
+        // Tick 1129: the ingredients go, the hot cake is on the table, a game message and the same words in a box.
+        for (const id of dwarfIngredients()) player.getInventory().deleteNumber(id, 1);
+        placeDwarfCake(player, DWARF_CAKE_DESPAWN);
+        player.sendMessage("Rohak places the cake on the table.");
+        player.setAttribute(DWARF_STATE_ATTRIBUTE, dwarfState(player) | 0x800);
+        setDwarfStage(player, 50);
+        event.box = { statement: true };
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /** The second to fourth ales: drunk on Rohak's "Don't mind if I do!" (ticks 994, 1004, 1008). */
+  function handleDwarfAleLine(event) {
+    const { player, npcId, text, playing } = event;
+    if (!DWARF_NPCS.has(npcId) || playing?.page !== DWARF_PAGE || text !== "Don't mind if I do!"
+      || stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 1)) return;
+    const count = dwarfState(player) & 7;
+    if (count < 1 || count >= 4 || !has(player, ItemIdentifiers.ASGOLDIAN_ALE)) return;
+    player.getInventory().deleteNumber(ItemIdentifiers.ASGOLDIAN_ALE, 1);
+    player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~7) | (count + 1));
+    syncDwarfQuestVarbits(player);
+    const said = { 2: "Rohak the dwarf looks a bit drunk.", 3: "Rohak the dwarf looks a little more drunk." }[count + 1];
+    if (said) {
+      api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => {
+        if (player.isRegistered?.() !== false) player.sendMessage(said);
+      }));
+    }
+  }
+
+  /**
+   * Taking Rohak's hot cake (Wiki: Dwarven rock cake). On the pickup tick the player reaches down (human_pickupfloor,
+   * sound 1014). The cake is taken a tick later (rsprox 3250 ticks 6483-6484, 7266-7267, 7285-7286; RFD-MountainDwarf
+   * 1152-1153). Ice gloves or Smiths gloves (i) cool it, and other gloves take it hot with a sizzle. Bare hands juggle it
+   * for 11 ticks, held where they stand (a walk click at 7277 is ignored). Then they are burnt for 2 above 3 Hitpoints
+   * and drop it on that tile (7278).
+   */
+  function takeDwarfCake(event) {
+    const { player, groundItem } = event;
+    // The table or wherever a juggled cake was dropped (rsprox 3250 tick 7285 takes it from the floor).
+    if (event.groundItemId !== ItemIdentifiers.DWARVEN_ROCK_CAKE) return;
+    const hands = equipmentId(player, api.core.Equipment.HANDS_SLOT);
+    const gloved = hands != null && hands >= 0;
+    if (gloved && !hasSpace(player)) return;
+    event.handled = true;
+    if (DWARF_CAKES_TAKEN.has(groundItem)) return;
+    DWARF_CAKES_TAKEN.add(groundItem);
+    const sender = player.getPacketSender();
+    const reach = api.core.CacheDefinitions.getSeqId("human_pickupfloor");
+    player.performAnimation(new api.core.Animation(reach != null && reach >= 0 ? reach : 827));
+    sender.sendSound(1014, 1, 0); // 100_drop_rockcake
+    const juggleTile = player.getLocation();
+    const dropAt = new api.core.Location(juggleTile.getX(), juggleTile.getY(), juggleTile.getZ());
+    if (!gloved) {
+      // Held for the reach and the juggle: clicks are dropped and the player stays on the tile the cake falls to.
+      player.getCombat().holdFullStall(true);
+      player.delayFor(1 + DWARF_JUGGLE_TICKS);
+    }
+    api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => {
+      if (player.isRegistered?.() === false || groundItem.isPendingRemoval?.()) {
+        if (!gloved) player.getCombat().releaseFullStall();
+        return;
+      }
+      // Gloves and space are asked again: the rest of the pickup tick may have filled the pack or taken the gloves off.
+      // Then the cake stays where it is and can be taken again.
+      const handsNow = equipmentId(player, api.core.Equipment.HANDS_SLOT);
+      if (gloved && (handsNow == null || handsNow < 0 || !hasSpace(player))) {
+        DWARF_CAKES_TAKEN.delete(groundItem);
+        return;
+      }
+      api.core.ItemOnGroundManager.deregister(groundItem);
+      if (gloved) {
+        const cools = handsNow === ItemIdentifiers.ICE_GLOVES || handsNow === ItemIdentifiers.SMITHS_GLOVES_I_;
+        player.getInventory().adds(cools ? ItemIdentifiers.DWARVEN_ROCK_CAKE_2 : ItemIdentifiers.DWARVEN_ROCK_CAKE, 1);
+        player.sendMessage(cools ? "Your ice gloves cool the hot rock cake as you pick it up."
+          : "Your gloves sizzle with the heat from the hot rock cake.");
+        sender.sendSound(1019, 1, 0); // 100_sizzle_gloves
+        return;
+      }
+      const juggle = api.core.CacheDefinitions.getSeqId("hot_cake_juggle");
+      player.performAnimation(new api.core.Animation(juggle != null && juggle >= 0 ? juggle : 3399));
+      sender.sendSound(1016, 1, 0);
+      api.core.TaskManager.submit(new api.core.CountdownTask(player, DWARF_JUGGLE_TICKS, () => {
+        player.getCombat().releaseFullStall();
+        if (player.isRegistered?.() === false) return;
+        if ((player.getHitpointsAfterPendingDamage?.() ?? player.getHitpoints?.() ?? 0) > 3) {
+          player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(2, api.core.HitMask.RED)]);
+        }
+        player.sendMessage("Ow! Ow! That's hot!<br>You burn your hands on the hot rock cake then drop it.");
+        player.getPacketSender().sendSound(521, 1, 20); // human_hit
+        api.core.ItemOnGroundManager.registerLocation(player, new api.core.Item(ItemIdentifiers.DWARVEN_ROCK_CAKE, 1),
+          dropAt, player.getPrivateArea(), { goesGlobal: false, despawnDelay: DWARF_CAKE_DESPAWN });
+      }));
+    }));
+  }
+
+  /**
+   * Another rock cake from Rohak once the dwarf is freed (Transcript:Rohak; RFD-MountainDwarf ticks 1551-1582): the
+   * 100 coins go with the choice, he bakes for 21 ticks with the chat closed, then the cake is on his table with a
+   * cake-and-coins box.
+   */
+  function handleRohakCakeStep(event) {
+    const { player, stepId } = event;
+    if (stepId === "XpQQHh") {
+      event.handled = true;
+      player.getInventory().deleteNumber(ItemIdentifiers.COINS, 100);
+      return true;
+    }
+    if (stepId === "90AKbB") {
+      event.handled = true;
+      startDwarfBaking(player, event.npc);
+      event.wait = (resume) => api.core.TaskManager.submit(new api.core.CountdownTask(player, DWARF_BAKE_TICKS, () => {
+        if (player.isRegistered?.() === false) return;
+        placeDwarfCake(player, DWARF_BOUGHT_CAKE_DESPAWN);
+        resume();
+      }));
+      return true;
+    }
+    if (stepId === "WKEEcw") {
+      event.box = { items: [ItemIdentifiers.DWARVEN_ROCK_CAKE, 1001] }; // coins_100
+      return true;
+    }
+    return false;
+  }
+
+  /** Rohak's own talk after the rescue (Transcript:Rohak "After the Recipe for Disaster subquest"). */
+  function handleRohakAfterRescue(event) {
+    const { player, npcId } = event;
+    if (!ROHAK_IDS.has(npcId) || !(hasFlag(player, 1) || quest.isComplete(player))) return false;
+    if (event.definition?.getActions?.()?.[event.clickType - 1] !== "Talk-to") return false;
+    event.handled = true;
+    require("../QuestRuntime").startTranscript(api, player, npcId, "Rohak", "after-the-recipe-for-disaster-subquest",
+      undefined, event.npc ?? null);
+    return true;
   }
 
   function fillDwarfBartenderJump(steps, npcId, variant, speaker) {
@@ -2344,16 +2675,63 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         key === "speaker" && nested === "Emily" ? speaker : replaceSpeaker(nested),
       ]));
     };
+    // Emily's Wiki variant leaves "What ales are you serving?" empty: her sisters' ale menu, in her name.
+    const alesOption = loadTranscripts(api)?.[DWARF_PAGE]?.variants?.["the-golden-nectar-talking-to-kaylee"]
+      ?.find((step) => step.type === "choice")?.options?.find((option) => option.text === "What ales are you serving?");
+    const asSpeaker = (value) => {
+      if (Array.isArray(value)) return value.map(asSpeaker);
+      if (!value || typeof value !== "object") return value;
+      return Object.fromEntries(Object.entries(value).map(([key, nested]) => [
+        key, key === "speaker" && nested === "Kaylee" ? speaker : asSpeaker(nested)]));
+    };
     const fill = (list) => (list ?? []).map((step) => {
       if (!step || typeof step !== "object") return step;
       if (step.type === "choice") {
-        return { ...step, options: (step.options ?? []).map((option) =>
+        const options = (step.options ?? []).map((option) =>
           option.text === "What can you tell me about dwarves and ale?"
             && (option.steps ?? []).some((entry) => entry?.type === "jump")
             ? { ...option, steps: replaceSpeaker(sourceOption.steps) }
-            : { ...option, steps: fill(option.steps) }) };
+            : option.text === "What ales are you serving?" && !(option.steps ?? []).length && alesOption?.steps
+              ? { ...option, steps: fill(asSpeaker(alesOption.steps)) }
+              : { ...option, steps: fill(option.steps) });
+        // Live's ale menu ends with the dwarves question too (RFD-MountainDwarf tick 488); the Wiki's lists four.
+        if (options.some((option) => option.text === "One Asgarnian Ale, please.")
+          && !options.some((option) => option.text === "What can you tell me about dwarves and ale?")) {
+          options.push({ text: "What can you tell me about dwarves and ale?", steps: replaceSpeaker(sourceOption.steps) });
+        }
+        return { ...step, options };
       }
       return { ...step, ...(Array.isArray(step.steps) ? { steps: fill(step.steps) } : {}) };
+    });
+    return fill(steps);
+  }
+
+  const DWARF_REMAKE_VARIANT = "getting-the-recipe-talking-to-rohak-after-he-has-made-the-rock-cake";
+  /**
+   * A lost cake baked again: the Wiki's remake ends on "same as above" (GHjqha), a jump into the first bake in
+   * another variant, which the dialogue runner cannot follow. Play that bake's end (the cake on the table, wpCexm,
+   * and Rohak's line) there instead.
+   */
+  function fillDwarfRemakeJump(steps) {
+    const first = loadTranscripts(api)?.[DWARF_PAGE]?.variants?.["getting-the-recipe-talking-to-rohak-again"];
+    const find = (list) => {
+      for (const step of list ?? []) {
+        if (!step || typeof step !== "object") continue;
+        const at = Array.isArray(step.steps) ? step.steps.findIndex((entry) => entry?.id === "wpCexm") : -1;
+        if (at >= 0) return step.steps.slice(at);
+        const nested = find(step.steps) ?? (step.options ?? []).map((option) => find(option.steps)).find(Boolean);
+        if (nested) return nested;
+      }
+      return null;
+    };
+    const end = find(first);
+    if (!end) return steps;
+    const fill = (list) => (list ?? []).flatMap((step) => {
+      if (!step || typeof step !== "object") return [step];
+      if (step.type === "jump" && step.id === "GHjqha") return end;
+      return [{ ...step,
+        ...(Array.isArray(step.steps) ? { steps: fill(step.steps) } : {}),
+        ...(Array.isArray(step.options) ? { options: step.options.map((option) => ({ ...option, steps: fill(option.steps) })) } : {}) }];
     });
     return fill(steps);
   }
@@ -2395,23 +2773,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const { startTranscript } = require("../QuestRuntime");
     const variant = dwarfNpcVariant(player, npcId);
     const speaker = event.definition?.getName?.() ?? api.core.NpcDefinition.forId(npcId)?.getName?.();
-    const select = [NpcIdentifiers.KAYLEE, NpcIdentifiers.KAYLEE_2,
+    const select = [NpcIdentifiers.EMILY, NpcIdentifiers.KAYLEE, NpcIdentifiers.KAYLEE_2,
       NpcIdentifiers.TINA, NpcIdentifiers.TINA_2].includes(npcId)
-      ? (steps) => fillDwarfBartenderJump(steps, npcId, variant, speaker) : undefined;
+      ? (steps) => fillDwarfBartenderJump(steps, npcId, variant, speaker)
+      : variant === DWARF_REMAKE_VARIANT ? fillDwarfRemakeJump : undefined;
+    // The ales are handed over on their own lines (handleAction's dqFo5Y, handleDwarfAleLine), as live
+    // counts them (capture ticks 976, 994, 1004, 1008), not when the talk starts.
     startTranscript(api, player, npcId, DWARF_PAGE, variant, select);
-    if ([...OLD_DWARF_IDS, NpcIdentifiers.ROHAK, NpcIdentifiers.ROHAK_2].includes(npcId)) {
-      const count = dwarfState(player) & 7;
-      if (count === 0 && variant.includes("asgoldian-ale-in-inventory")) {
-        player.getInventory().deleteNumber(ItemIdentifiers.ASGOLDIAN_ALE, 1);
-        player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~7) | 1);
-      } else if (count > 0 && count < 4 && variant.includes("second-asgoldian-ale")) {
-        player.getInventory().deleteNumber(ItemIdentifiers.ASGOLDIAN_ALE, 1);
-        player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~7) | (count + 1));
-      } else if (count > 0 && count < 4 && (variant.includes("third-asgoldian-ale") || variant.includes("fourth-asgoldian-ale"))) {
-        player.getInventory().deleteNumber(ItemIdentifiers.ASGOLDIAN_ALE, 1);
-        player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~7) | (count + 1));
-      }
-    }
     syncDwarfQuestVarbits(player);
     return true;
   }
@@ -2421,18 +2789,26 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 1)) return;
     if (isItemPair(event, ItemIdentifiers.COINS, ItemIdentifiers.ASGARNIAN_ALE)) {
       event.handled = true;
-      player.getInventory().deleteNumber(ItemIdentifiers.COINS, 1);
-      player.getInventory().deleteNumber(ItemIdentifiers.ASGARNIAN_ALE, 1);
-      addItem(player, ItemIdentifiers.ASGOLDIAN_ALE);
+      // The ale turns golden in its own slot, one coin goes (capture ticks 530-537).
+      const aleSlot = event.usedItemId === ItemIdentifiers.ASGARNIAN_ALE ? event.usedItemSlot : event.usedWithItemSlot;
+      const inventory = player.getInventory();
+      inventory.deleteNumber(ItemIdentifiers.COINS, 1);
+      if (inventory.get?.(aleSlot)?.getId?.() === ItemIdentifiers.ASGARNIAN_ALE) {
+        inventory.setItem(aleSlot, new api.core.Item(ItemIdentifiers.ASGOLDIAN_ALE, 1)).refreshItems();
+      } else {
+        inventory.deleteNumber(ItemIdentifiers.ASGARNIAN_ALE, 1);
+        inventory.adds(ItemIdentifiers.ASGOLDIAN_ALE, 1);
+      }
+      player.getPacketSender().sendSound(1015, 1, 0); // 100_drop_coin
+      // Wiki (Asgoldian ale, Trivia): "the coin"; the recordings send "a coin" (RFD-MountainDwarf, rsprox 1003231).
+      player.sendMessage("You drop the coin into the ale and watch it dissolve.");
       return;
     }
   }
 
-  function handleDwarfBarChoice(event) {
-    if (![NpcIdentifiers.EMILY, NpcIdentifiers.KAYLEE, NpcIdentifiers.TINA, NpcIdentifiers.TINA_2].includes(event.npcId)
-      || event.option !== "What ales are you serving?") return;
-    event.handled = true;
-    api.core.ShopManager.open(event.player, 1301, true);
+  /** Asgoldian ale's Drink (capture tick 632; Wiki: Asgoldian ale). */
+  function refuseAsgoldianAle({ player }) {
+    player.sendMessage("I don't think I'd like gold in beer thanks. Leave it for the dwarves.");
   }
 
   function handleSkrachItems(event) {
@@ -3623,15 +3999,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (event.npcId !== NpcIdentifiers.MOUNTAIN_DWARF
       || event.itemId !== ItemIdentifiers.DWARVEN_ROCK_CAKE || stage(event.player) < STAGE_OPENING_COMPLETE) return;
     event.handled = true;
-    if (equipmentId(event.player, api.core.Equipment.HANDS_SLOT) === ItemIdentifiers.ICE_GLOVES) {
-      event.player.getInventory().deleteNumber(ItemIdentifiers.DWARVEN_ROCK_CAKE, 1);
-      addItem(event.player, ItemIdentifiers.DWARVEN_ROCK_CAKE_2);
-      require("../QuestRuntime").startTranscript(api, event.player, event.npcId, DWARF_PAGE,
-        "getting-the-recipe-cooling-the-rock-cake-by-wearing-ice-gloves");
-    } else {
-      require("../QuestRuntime").startTranscript(api, event.player, event.npcId, DWARF_PAGE,
-        "getting-the-recipe-attempting-to-free-the-dwarf-with-a-hot-rock-cake");
-    }
+    // Ice gloves cool the cake as it is taken from Rohak's table (takeDwarfCake), not here.
+    require("../QuestRuntime").startTranscript(api, event.player, NpcIdentifiers.ARIS_3, DWARF_PAGE,
+      "getting-the-recipe-attempting-to-free-the-dwarf-with-a-hot-rock-cake");
   }
 
   function coolCakeAfterIcefiend(event) {
@@ -3753,6 +4123,49 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return match ? lines.map(value => `${match[1]}${value}${match[3]}`) : lines;
   }
 
+  /**
+   * The Mountain Dwarf's journal as live writes it (RFD-MountainDwarf tick 1097, at stage 40): each step done is a
+   * struck line, the ingredients are listed, then the next thing to do. Live's lines for the other stages' next
+   * step were not recorded, so those (marked) are ours.
+   */
+  function dwarfJournal(player) {
+    const progress = dwarfQuestStage(player);
+    const done = progress >= 60;
+    const strike = (text) => `<str>${text}</str>`;
+    const lines = [];
+    const todo = (...next) => lines.push(...next.map((text) => `<col=000080>${text}`));
+    const intro = ["I have to free the Mountain Dwarf!", "I should inspect his frozen self in the Lumbridge Castle Dining room."];
+    if (progress < 10) {
+      todo(intro[0], "I should inspect his frozen self in the Lumbridge Castle", "Dining room.");
+      return lines;
+    }
+    lines.push(...intro.map(strike), strike("I have completed the Fishing Contest quest!"));
+    if (progress >= 20) lines.push(strike("I have spoken to the dwarf's Dad in the tunnel under the mountain."));
+    if (dwarfState(player) & DWARF_BEER_KNOWN || done) lines.push(strike("I know how to make Golden Asgarnian Ale."));
+    if (progress >= 30) lines.push(strike("Rohak has agreed to make the rock cake for a fee."));
+    if (progress >= 40) {
+      lines.push(strike("I have paid Rohak his fee and need to gather ingredients for the rock cake."));
+      for (const [id, name] of [[ItemIdentifiers.POT_OF_FLOUR, "Pot of flour"], [ItemIdentifiers.EGG, "Egg"],
+        [ItemIdentifiers.BOWL_OF_WATER, "Bowl of water"], [ItemIdentifiers.BUCKET_OF_MILK, "Bucket of milk"]]) {
+        lines.push(progress >= 50 || has(player, id) ? strike(name) : `<col=800000>${name}`);
+      }
+    }
+    if (done) {
+      lines.push(strike("Rohak baked me a rock cake and I used it to free the Mountain Dwarf."), "", "<col=ff0000>QUEST COMPLETE!</col>"); // ours
+    } else if (progress >= 50) {
+      todo("I need to cool Rohak's hot rock cake, then use it", "on the Mountain Dwarf in the dining room."); // ours
+    } else if (progress >= 40) {
+      lines.push("<col=000080>I should take the ingredients to", "<col=800000>Rohak<col=000080> beneath the mountain.");
+    } else if (progress >= 30) {
+      todo("I should ask Rohak how much he wants for the rock cake."); // ours
+    } else if (progress >= 20) {
+      todo("I need to get Rohak drunk enough to bake me his rock cakes."); // ours
+    } else {
+      todo("I should find the dwarf's father in the tunnel under", "White Wolf Mountain."); // ours
+    }
+    return lines;
+  }
+
   function amikJournalDetails(player) {
     if (has(player, ItemIdentifiers.BRULEE_SUPREME)) return ["I need to use the creme brulee supreme on Sir Amik Varze in the dining room."];
     if (has(player, ItemIdentifiers.BRULEE_3)) return ["My brulee is ready to flambe. I need to rub a dragon token and ask the dragon to help."];
@@ -3779,6 +4192,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (readStage) {
       if (stage(player) < STAGE_OPENING_COMPLETE) return ["I must help the Cook prepare the banquet before I can rescue the council members."];
       if (player.getAttribute(FEAST_PENDING_ATTRIBUTE)) return ["I should enter the dining room in Lumbridge Castle to attend the banquet."];
+      if (child === "Mountain Dwarf") return dwarfJournal(player);
       const progress = readStage(player);
       const steps = rescueJournals[child];
       const current = steps.filter(([value]) => value <= progress).pop() ?? steps[0];
@@ -3809,6 +4223,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     ensureOgreBoatTalkActions();
     syncRescueQuestVarbits(player);
+    startDwarfSobering(player);
     player.getPacketSender().sendVarbit(VARBIT_OGRE_BOAT,
       (skrachState(player) & 1) || hasFlag(player, 32) ? 1 : 0);
     spawnCouncil(player);
@@ -3875,7 +4290,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("npc-drops:quest-item", handleAmikQuestItemDrop);
   api.onCustomEvent("npc-dialogue:choice", handlePirateChoice);
   api.onCustomEvent("npc-dialogue:choice", handleSkrachChoice);
-  api.onCustomEvent("npc-dialogue:choice", handleDwarfBarChoice);
   api.onCustomEvent("npc-dialogue:choice", handleAmikWiseOldManChoice);
   api.onCustomEvent("interface:closed", handleAmikWiseOldManBriefingClosed);
   api.onCustomEvent("npc-dialogue:condition", handleGuideConditionGrant);
@@ -3938,6 +4352,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onNpcInteraction("Old dwarf", { "Talk-to": handleDwarfNpc });
   api.onNpcInteraction(handleDwarfNpc);
   api.onNpcInteraction("Rohak", { "Talk-to": handleDwarfNpc });
+  api.onNpcInteraction(handleRohakAfterRescue);
+  api.onNpcInteraction("Rohak", { "Talk-to": handleRohakAfterRescue });
+  api.onGroundItemPickup(takeDwarfCake);
+  api.onItemAction("Asgoldian ale", { Drink: refuseAsgoldianAle });
+  api.onCustomEvent("npc-dialogue:line", handleDwarfAleLine);
+  api.onCustomEvent("quest:completed-scroll-closed", rescueScrollClosed);
+  api.onCustomEvent("interface:closed", rescueScrollClosed);
   api.onNpcInteraction("Emily", { "Talk-to": handleDwarfNpc });
   api.onNpcInteraction("Kaylee", { "Talk-to": handleDwarfNpc });
   api.onNpcInteraction("Tina", { "Talk-to": handleDwarfNpc });

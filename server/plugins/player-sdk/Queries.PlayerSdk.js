@@ -967,8 +967,10 @@ class ClientQueries {
   /** The special attack of the weapon the player wields (sdk.data.special's record), or null. */
   special(handle) {
     const weapon = this.#wornWeapon(handle);
-    if (weapon !== undefined) return weapon > 0 ? specialRecord(this.core, this.core.CombatSpecial.getForWeaponId(weapon)) : null;
-    return specialRecord(this.core, this.#srv(handle)?.getCombatSpecial?.() ?? null);
+    if (weapon !== undefined) return weapon > 0 ? specialRecord(this.core, this.core.CombatSpecial.getForWeaponId(weapon), weapon) : null;
+    const player = this.#srv(handle);
+    const special = player?.getCombatSpecial?.();
+    return special ? specialRecord(this.core, special, player.getEquipment().get(this.core.Equipment.WEAPON_SLOT)?.getId()) : null;
   }
 
   /** The player's special attack energy, in percent. */

@@ -517,3 +517,25 @@ test("coordinated PvP outfits fit the wearer and never increase the rolled equip
     assert.ok(kit.equipment.every(({ id }) => data.canWearWithStats(kit.stats, id)), kitId);
   }
 });
+
+test("F2P PKers cover all three styles at pure, adamant and rune Defence with room for finishers", () => {
+  const { eligibleKits, kitStyle } = require("../plugins/bots/bot-scripts/pvp/PvpKits.BotScripts");
+  const { stateKitSetup } = require("../plugins/bots/bot-scripts/pvp/PvpLoadoutPolicy.BotScripts");
+  const buckets = new Map([1, 30, 40].map(def => [def, new Set()]));
+  for (const kit of eligibleKits({ f2p: true })) {
+    const state = { pvp: { kitId: kit.id, profileId: "standard" } };
+    const setup = stateKitSetup(state);
+    assert.ok(buckets.has(setup.skills.defence), kit.id);
+    buckets.get(setup.skills.defence).add(kitStyle(kit));
+    const food = setup.inventory.filter(([id]) => id === I().SWORDFISH || id === I().ANCHOVY_PIZZA);
+    assert.equal(food.length, 22, kit.id);
+    if (kit.magic) {
+      assert.ok(state.pvp.f2pAutocast);
+      const rune = kit.magic.tier === "bolt" ? I().CHAOS_RUNE : I().DEATH_RUNE;
+      assert.ok(setup.inventory.some(([id, amount]) => id === rune && amount === 32), kit.id);
+      assert.ok(setup.equipment.some(([id]) => id === I().STAFF_OF_AIR) ||
+        setup.inventory.some(([id]) => id === I().AIR_RUNE), kit.id);
+    }
+  }
+  for (const styles of buckets.values()) assert.deepEqual(styles, new Set(["melee", "range", "hybrid"]));
+});

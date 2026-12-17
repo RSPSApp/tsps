@@ -446,3 +446,29 @@ test("Talk-to's assignment offers it too, without the praise", async () => {
     assert.equal(h.lines.at(-2), ASSIGNMENT);
   } finally { h.close(); }
 });
+
+test("Aya replaces a Krystilia task even on a monster she assigns, with the captured lines (#8216)", async () => {
+  const h = harness(13619);
+  try {
+    const masters = [...require("../plugins/skills/slayer/Data.Slayer").get().masters.values()];
+    const named = (name) => masters.find((master) => master.names.includes(name));
+    const skeletons = named("Krystilia").tasks.find((row) => row.task.displayName === "Skeletons");
+    assert.ok(named("Aya").tasks.some((own) => own.task.id === skeletons.task.id), "skeletons are on Aya's own list");
+    Tasks.assignPicked(h.player, named("Krystilia"), skeletons, 0, 85);
+    State.setVarbit(h.player, "slayer_tasks_completed", 192);
+    await h.option("Assignment");
+    assert.deepEqual(await h.toMenu(), ["Yes, please.", "No, thanks."]);
+    // User capture (rev 243), Aya on Krystilia's 85 skeletons:
+    assert.deepEqual(h.lines, [
+      "You're still hunting skeletons in the Wilderness on assignment from Krystilia, with 85 to go.",
+      "Slaying in the Wilderness is hard - I could give you a new assignment, if you'd like.",
+      "If I replace your assignment, you will reset your current Wilderness task streak of 0. Is that okay? It won't affect your standard task streak of 192.",
+    ]);
+    await h.choose("Yes, please.");
+    await h.toMenu();
+    const task = Tasks.current(h.player);
+    assert.equal(task.masterId, named("Aya").id, "Aya's own task now");
+    assert.equal(h.lines.at(-1), `Your new task is to kill ${task.count} ${task.task.displayName}.`);
+    assert.equal(State.varbit(h.player, "slayer_tasks_completed"), 192, "the standard streak stays");
+  } finally { h.close(); }
+});

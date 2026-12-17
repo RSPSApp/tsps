@@ -668,7 +668,7 @@ test("Turael replaces another master's task and resets the streak", () => {
   assert.equal(varbit(player, "slayer_master"), 1);
 });
 
-test("Turael replacing a Krystilia task resets only the Wilderness streak (Wiki, Slayer reward point)", () => {
+test("Turael replacing a Krystilia task resets only the Wilderness streak (Wiki, Slayer reward point; line from a rev 243 capture, #8216)", () => {
   const player = createPlayer();
   setVarbit(player, "slayer_tasks_completed", 12);
   setVarbit(player, "slayer_wilderness_tasks_completed", 7);
@@ -676,7 +676,7 @@ test("Turael replacing a Krystilia task resets only the Wilderness streak (Wiki,
   const offer = "If you do get a new one, you will reset your standard task streak of [task streak amount]. Is that okay? It won't affect your Wilderness task streak of [task streak amount].";
   const line = { player, definition: { getName: () => "Turael" }, text: offer };
   Masters.fillLine(line);
-  assert.equal(line.text, "If you do get a new one, you will reset your Wilderness task streak of 7. Is that okay? It won't affect your standard task streak of 12.");
+  assert.equal(line.text, "If I replace your assignment, you will reset your current Wilderness task streak of 7. Is that okay? It won't affect your standard task streak of 12.");
   assert.match(Masters.replaceTask(player, master(1)), /^Your new task is to kill/);
   assert.equal(varbit(player, "slayer_wilderness_tasks_completed"), 0);
   assert.equal(varbit(player, "slayer_tasks_completed"), 12);

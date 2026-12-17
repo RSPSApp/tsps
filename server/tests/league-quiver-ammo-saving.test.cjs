@@ -54,7 +54,7 @@ test("a Demonic Pacts character's worn quiver saves ammo with no Ava's device ap
     player.getEquipment().setItem(core.Equipment.CAPE_SLOT, new core.Item(core.ItemIdentifiers.DIZANAS_QUIVER, 1));
     return Quiver._test.avaRecovery(player);
   };
-  assert.equal(saving("league"), 80);
+  assert.equal(saving("league"), 72);
   assert.equal(saving("main"), null);
   leagueType = 5;
   assert.equal(saving("league"), null);

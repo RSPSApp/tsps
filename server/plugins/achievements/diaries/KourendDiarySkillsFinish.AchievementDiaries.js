@@ -9,6 +9,8 @@
  * The Sand Crab (easy) credit stays in DormantNpcs, which owns the crab pair and its area check.
  */
 const DIARY = "kourend";
+const DiaryProgress = require("./Progress.AchievementDiaries");
+const DIARY_DATA = require("./Data.AchievementDiaries").BY_KEY.get(DIARY);
 const CELASTRUS_HARVESTED_ATTRIBUTE = "kourend:celastrus-harvested";
 const TASKS = {
   saltpetre: "dig-up-some-saltpetre",
@@ -55,7 +57,10 @@ function harvested({ player, crop, patch, itemId, amount }) {
   if (!eligible(player) || crop !== "CELASTRUS" || itemId !== item.CELASTRUS_BARK || !(amount > 0)) return;
   if (patch?.z === 0 && patch.x >= FARMING_GUILD[0] && patch.x <= FARMING_GUILD[1]
     && patch.y >= FARMING_GUILD[2] && patch.y <= FARMING_GUILD[3]) {
-    player.setAttribute(CELASTRUS_HARVESTED_ATTRIBUTE, true);
+    if (player.getAttribute(CELASTRUS_HARVESTED_ATTRIBUTE) !== true) {
+      player.setAttribute(CELASTRUS_HARVESTED_ATTRIBUTE, true);
+      DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASKS.battlestaff, 1);
+    }
   }
 }
 

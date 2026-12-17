@@ -35,6 +35,7 @@ function character(t, type) {
   for (let i = 0; i < 3; i++) core.TaskManager.process();
   player.setAttribute("league:tutorial-stage", 14);
   player.setAttribute("league:type", type);
+  player.setAttribute("league:areas", [1, 2, 8]); // a task completes only with its area unlocked: Fremennik, Fossil Island's
   t.after(() => { PM.emitPlayerLogout({ player, username: player.getUsername() }); player.setRegistered(false); core.TaskManager.cancelTasks(player.getIndex()); });
   return player;
 }

@@ -25,10 +25,14 @@ const {
 const collectionAwards = [];
 const streakEvents = [];
 let voucherBoost = 1;
+let agilityAlwaysSucceeds = false;
+const rolledObjects = [];
 init({
   core: PluginManager.getCoreApi(),
   emitCustomEvent(event, award) {
     if (event === "collection-log:obtain") collectionAwards.push(award);
+    if (event === "agility:roll") rolledObjects.push(award.objectId);
+    if (event === "agility:roll" && agilityAlwaysSucceeds) award.success = true;
     if (event === "brimhaven-agility-arena:streak") streakEvents.push(award);
     if (event === "minigame:points" && award.minigame === "brimhaven-agility-arena") {
       award.points *= award.player.ticketBoost ?? 1;
@@ -311,6 +315,21 @@ test("floor spikes jump the whole span for 24 XP once, never fail at 50+ and ref
   assert.deepEqual([unlucky.x, unlucky.y], [2772, 9550]);
   assert.ok(unlucky.messages.includes("You were hit by some floor spikes!"));
   assert.equal(trapDamage(99), 6);
+});
+
+test("content that makes Agility rolls succeed (a league relic) carries a player past a trap the roll would fail", () => {
+  agilityAlwaysSucceeds = true;
+  try {
+    const lucky = player({ agility: 30, hitpoints: 99, x: 2772, y: 9551 });
+    setRandom(() => 0.99);
+    stepTrap(lucky, trapSpanAt(2772, 9551), { x: 2772, y: 9550 });
+    for (let i = 0; i < 12; i++) TaskManager.process();
+    assert.equal(lucky.hits.length, 0);
+    assert.ok(!lucky.messages.includes("You were hit by some floor spikes!"));
+    assert.ok(lucky.xp > 0);
+  } finally {
+    agilityAlwaysSucceeds = false;
+  }
 });
 
 test("pressure pads pay twice, then sit out eight ticks", () => {
@@ -662,4 +681,11 @@ test("30 tags in a row tell Leagues 30 tickets, and one missed pillar starts the
   setActive(tileOfId(3608));
   tagActive(runner);
   assert.equal(streakEvents.filter((event) => event.player === runner).at(-1).tickets, 1);
+});
+
+test("the trap roll names the darts dispenser, and -1 for a pressure pad (no loc)", () => {
+  const Shared = require("../plugins/minigames/brimhavenagilityarena/Shared.BrimhavenAgilityArena");
+  rolledObjects.length = 0;
+  for (const kind of ["DARTS", "FLOOR_SPIKES", "PRESSURE_PAD"]) Shared.trapRoll({}, kind, true);
+  assert.deepEqual(rolledObjects, [Shared.OBJECTS.DARTS_DISPENSER, Shared.OBJECTS.FLOOR_SPIKES, -1]);
 });

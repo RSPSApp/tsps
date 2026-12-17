@@ -4,7 +4,7 @@
 // stopped together. A plan is
 //
 //   { id, name, description?, variables?, trigger?, auto?,
-//     rows: [{ script, count, params?, location?, setup?, prefix?, keep?, near?, persistent? }
+//     rows: [{ script, count, params?, location?, setup?, prefix?, keep?, near?, persistent?, brain? }
 //          | { script, players: [names], params? }] }
 //
 // A row with `players` runs the script on players already online (real ones too); a row with
@@ -33,6 +33,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { choiceKey } = require("../Script.PlayerSdk");
+const Llm = require("./Llm.PlayerSdk");
 
 const MAX_ROWS = 12;
 const MAX_SAVED = 50;
@@ -103,6 +104,8 @@ const state = {
   auto: new Map(),
   /** Automatic plans made but not deployed yet: not pruned until their deploy is over. */
   autoPending: new Set(),
+  /** lower-case username → the run (record.source) whose script a named player runs now: the last run that played it. */
+  playedBy: new Map(),
   loaded: false,
   /** () → [{ id, name, description, script }]: the host's scripts, each of which has a solo plan. */
   solo: null,
@@ -462,7 +465,11 @@ function normalizeLeaf(row, where, known, declared) {
   if (row.players !== undefined) {
     const players = Array.isArray(row.players) ? row.players.map((name) => String(name).trim()).filter(Boolean) : fail(`${where}: players must be a list of names`);
     if (!players.length || players.length > MAX_COUNT) fail(`${where}: players must name 1-${MAX_COUNT} players`);
-    return { script, count: players.length, params: { ...params }, players: [...new Set(players)], ...(row.setup ? { setup: row.setup } : {}) };
+    let brain;
+    if (row.brain != null && row.brain !== false) {
+      try { brain = Llm.normalizePolicy(row.brain); } catch (error) { fail(`${where}: ${error.message}`); }
+    }
+    return { script, count: players.length, params: { ...params }, players: [...new Set(players)], ...(row.setup ? { setup: row.setup } : {}), ...(brain ? { brain } : {}) };
   }
   const counted = declared(row.count, where);
   const count = counted ? row.count : Number(row.count ?? 1);
@@ -484,6 +491,9 @@ function normalizeLeaf(row, where, known, declared) {
   if (row.activity) out.activity = String(row.activity).slice(0, 32);
   // Saved accounts: the bots are saved players (normal player saving) that come back as themselves.
   if (row.persistent === true) out.persistent = true;
+  if (row.brain != null && row.brain !== false) {
+    try { out.brain = Llm.normalizePolicy(row.brain); } catch (error) { fail(`${where}: ${error.message}`); }
+  }
   return out;
 }
 
@@ -733,7 +743,10 @@ function deploy(id, { location, deploy: deployBots, play, setup: setUp = null, s
             }
             if (!row.script) continue;
             play({ username, script: row.script, params: row.params, origin: `${source}:${name}` });
+            notePlayed(record, username);
             record.players.push(username);
+            // The plan grants a named player a model as it does a bot, once the player's script has started: a failed start grants nothing.
+            if (row.brain) Llm.grant(username, row.brain, { by: record.source });
           } catch (error) {
             problems.push(`row ${index + 1}: ${username}: ${error.message}`);
           }
@@ -814,6 +827,7 @@ function preview(id, { location, variables = {}, rows: given = null, scripts = n
     out.count = row.count;
     if (row.keep) out.keep = true;
     if (row.persistent) out.persistent = true;
+    if (row.brain) out.brain = row.brain;
     if (row.near) Object.assign(out, { near: row.near, perRegion: row.perRegion, where: null });
     if (!Number.isInteger(row.count) || row.count < 0 || row.count > maxCount(row)) problems.push(`row ${index + 1}: count must be 0-${maxCount(row)}`);
     else if (row.count > 0 && !at && !row.near) problems.push(`row ${index + 1} has no location: deploy the plan from a place`);
@@ -839,6 +853,8 @@ function stop(id, { removeBot, unplay }) {
   const stopped = [];
   for (const [name, record] of found) {
     state.deployed.delete(name);
+    // A plan's grants end with it: its bots and players no longer think with its model.
+    for (const who of [...record.bots, ...record.players]) Llm.revoke(who, { by: record.source }); // a newer run's grant stays
     for (const bot of record.bots) {
       try {
         removeBot(bot);
@@ -849,8 +865,7 @@ function stop(id, { removeBot, unplay }) {
     }
     for (const player of record.players) {
       try {
-        unplay(player);
-        stopped.push(player);
+        if (unplayIfMine(record, player, unplay)) stopped.push(player);
       } catch {
         // gone already
       }
@@ -859,9 +874,28 @@ function stop(id, { removeBot, unplay }) {
   return { plan: key, instances: found.map(([name]) => name), removed, stopped };
 }
 
+/** The run has started its script on a named player: that player's script is this run's until another run plays it. */
+function notePlayed(record, username) {
+  state.playedBy.set(String(username).toLowerCase(), record.source);
+}
+
+/**
+ * Stops the script a run started on a named player, only if it is still that run's: a newer run that played the same player
+ * since owns what it runs now, and an older run stopping or dropping the player leaves it alone. Returns whether it stopped it.
+ */
+function unplayIfMine(record, username, unplay) {
+  const key = String(username).toLowerCase();
+  const owner = state.playedBy.get(key);
+  if (owner !== undefined && owner !== record.source) return false;
+  state.playedBy.delete(key);
+  unplay(username);
+  return true;
+}
+
 /** A bot logged out some other way: it is no longer part of its plan. */
 function forget(name) {
   const lower = String(name).toLowerCase();
+  Llm.revoke(name);
   for (const record of state.deployed.values()) record.bots = record.bots.filter((bot) => bot.toLowerCase() !== lower);
 }
 
@@ -875,13 +909,14 @@ function spawnRow(record, index, at, count, deployBots) {
   for (const name of spawned) {
     record.bots.push(name);
     record.rowOf.set(name, index);
+    if (row.brain) Llm.grant(name, row.brain, { by: record.source }); // a model is a plan's grant: the row names it, no script holds one
   }
   return spawned.length;
 }
 
 const sameJson = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 /** What makes a row's bots different players (not just a different brain setting): a change here logs them in again. */
-const identityOf = (row) => ({ script: row.script, setup: row.setup, names: row.names, activity: row.activity, persistent: row.persistent, prefix: row.prefix, location: row.location, near: row.near, players: undefined });
+const identityOf = (row) => ({ script: row.script, setup: row.setup, names: row.names, activity: row.activity, persistent: row.persistent, brain: row.brain, prefix: row.prefix, location: row.location, near: row.near, players: undefined });
 
 /**
  * Brings a running copy in line with a changed plan, live, matching rows by index: a row that is gone loses its bots (and its
@@ -893,6 +928,34 @@ const identityOf = (row) => ({ script: row.script, setup: row.setup, names: row.
 function applyRows(name, newRows, deps, { trigger } = {}) {
   const record = state.deployed.get(name);
   if (!record) fail(`No run '${name}'`);
+  const before = [...record.bots, ...record.players];
+  try {
+    return applyRowsTo(record, name, newRows, deps, { trigger });
+  } finally {
+    syncGrants(record, before); // whatever changed, the run's grants end as its rows now say
+  }
+}
+
+/**
+ * Makes the run's grants what its rows say: each bot and named player on a row with a `brain` holds that grant (a re-grant keeps its
+ * usage), and everyone in `before` who no longer is on such a row loses theirs.
+ */
+function syncGrants(record, before = []) {
+  const want = new Map();
+  for (const bot of record.bots) {
+    const brain = record.rows?.[record.rowOf.get(bot)]?.brain;
+    if (brain) want.set(bot.toLowerCase(), [bot, brain]);
+  }
+  for (const player of record.players) {
+    const lower = player.toLowerCase();
+    const row = (record.rows ?? []).find((entry) => entry.players?.some((named) => String(named).toLowerCase() === lower));
+    if (row?.brain && row.script) want.set(lower, [player, row.brain]);
+  }
+  for (const [, [who, brain]] of want) Llm.grant(who, brain, { by: record.source });
+  for (const who of before) if (!want.has(String(who).toLowerCase())) Llm.revoke(who, { by: record.source });
+}
+
+function applyRowsTo(record, name, newRows, deps, { trigger } = {}) {
   const done = { run: name, added: [], removed: [], restarted: [], params: [], problems: [] };
   const oldRows = record.rows ?? [];
   record.rows = newRows; // spawnRow reads the row it logs in from the record
@@ -917,6 +980,7 @@ function applyRows(name, newRows, deps, { trigger } = {}) {
       if (row.setup) { deps.setup({ username, setup: row.setup, script: row.script, params: row.params }); if (!record.setUp.includes(username)) record.setUp.push(username); }
       if (!row.script) continue;
       deps.play({ username, script: row.script, params: row.params, origin: record.source });
+      notePlayed(record, username);
       if (!record.players.includes(username)) record.players.push(username);
       done.added.push(username);
     }
@@ -929,7 +993,7 @@ function applyRows(name, newRows, deps, { trigger } = {}) {
     try {
       if (!row) {
         if (!waiting) for (const bot of botsOf(index)) dropBot(bot);
-        for (const player of before?.players ?? []) { try { deps.unplay(player); } catch { /* gone */ } record.players = record.players.filter((entry) => entry !== player); done.removed.push(player); }
+        for (const player of before?.players ?? []) { try { unplayIfMine(record, player, deps.unplay); } catch { /* gone */ } record.players = record.players.filter((entry) => entry !== player); done.removed.push(player); }
         continue;
       }
       if (waiting) continue;
@@ -939,7 +1003,7 @@ function applyRows(name, newRows, deps, { trigger } = {}) {
       }
       if (row.players || before.players) {
         const now = new Set((row.players ?? []).map((n) => n.toLowerCase()));
-        for (const player of before.players ?? []) if (!now.has(player.toLowerCase())) { try { deps.unplay(player); } catch { /* gone */ } record.players = record.players.filter((entry) => entry !== player); done.removed.push(player); }
+        for (const player of before.players ?? []) if (!now.has(player.toLowerCase())) { try { unplayIfMine(record, player, deps.unplay); } catch { /* gone */ } record.players = record.players.filter((entry) => entry !== player); done.removed.push(player); }
         const had = new Set((before.players ?? []).map((n) => n.toLowerCase()));
         const changed = !sameJson(before.params, row.params) || before.script !== row.script || !sameJson(before.setup, row.setup);
         playOn(row, (row.players ?? []).filter((n) => changed || !had.has(n.toLowerCase())));
@@ -1073,6 +1137,7 @@ function reset() {
   state.deployed.clear();
   state.auto.clear();
   state.autoPending.clear();
+  state.playedBy.clear();
   state.loaded = false;
 }
 

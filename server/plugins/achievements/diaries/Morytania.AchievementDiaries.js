@@ -147,7 +147,7 @@ function chopped({ player, logId, logAmount }) {
   if (logId === I.MAHOGANY_LOGS && inside(at(player), MOS_LE_HARMLESS)) {
     if (player.getAttribute(MAHOGANY_ATTRIBUTE) !== true) {
       player.setAttribute(MAHOGANY_ATTRIBUTE, true);
-      DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "chop-and-burn-some-mahogany-logs-on-mos-le-harml");
+      DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "chop-and-burn-some-mahogany-logs-on-mos-le-harml", 1);
     }
   }
 }

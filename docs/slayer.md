@@ -29,6 +29,7 @@ The plugin is `server/plugins/skills/Slayer.plugin.js`; its units are in
 | `Finishers.Slayer.js` | Rock hammer, bag of salt, ice cooler, fungicide spray |
 | `Superiors.Slayer.js` | Superior monsters |
 | `Keys.Slayer.js` | Brimstone and Larran's keys from Konar's and Krystilia's task kills |
+| `NotedDrops.Slayer.js` | Duly Noted: noted mithril bars from mithril dragons on assignment |
 
 ## From the cache
 
@@ -141,6 +142,40 @@ Krystilia: not the Abyssal Sire or the King Black Dragon).
   roll is saved (`slayer:offered-tasks`) and offered again until any task is assigned. A pick
   is set as the master would set it (Konar's area, the master's streak and points).
 
+### TzTok-Jad and TzKal-Zuk (Hot Stuff)
+
+- **The offer:** with Hot Stuff, a TzHaar task from Chaeldar, Nieve/Steve or Duradel/Kuradal (the
+  three masters whose rows give it) is not said as a task line. The master offers the bosses in its
+  place, with the lines and menu of rsprox 75 (Mazchna, Leagues V) and 198 (Duradel): "Ah... Tzhaar...
+  as you are undertaking this task alone, for an extra reward you could choose to slay TzTok-Jad or
+  TzKal-Zuk instead of the TzHaar.", then "Switch task to TzKal-Zuk.", "Switch task to TzTok-Jad." and
+  "Keep current Tzhaar task.". Every such assignment is offered: the unlock's own text in the cache
+  promises the chance, and both recorded TzHaar assignments came with it. TzKal-Zuk is offered only
+  once the player's TzKal-Zuk kill count is at least 1 (Combat Achievements' count,
+  `combat-achievements:count`); without it the line and menu name TzTok-Jad alone, as in 75. A task
+  shared with a Slayer partner gets no offer, as the line's "alone" says. On Talk-to the offer comes
+  without the praise (ours: both recordings use Assignment). `Tasks.tzhaarOffer`.
+- **Keeping:** the TzHaar task is set before the offer, so "Keep current Tzhaar task." (or leaving
+  the talk) keeps it. Keeping says its task line, then the menu after a new task (ours: no recording
+  keeps it).
+- **Swapping:** "Good luck!", then "Your new task is to kill 1 TzTok-Jad." and the menu after a new
+  task (recorded). The task stays the same master's, for the streak and the points.
+- **How many:** one kill. With the Master Combat Achievement rewards claimed and their points still
+  held, up to 2, and up to 3 with the Grandmaster ones (Wiki: Combat Achievements). Then a swap ends
+  the talk for the amount prompt "How many would you like to slay? (1-2)" (Offered choices' wording,
+  ours: no recording shows more than one), and the talk's rest plays once a count in range is typed.
+  Out of range says "You must choose an amount between 1 and 2." and keeps the TzHaar task.
+  `Tasks.tzhaarBossMax`, `Tasks.takeTzhaarOffer`.
+- **Tips:** TzKal-Zuk's is recorded (198): "You must complete the entire Inferno, including
+  TzKal-Zuk. Beware, only those skilled in combat should attempt this and death will cancel your
+  task." TzTok-Jad's is ours, the same line for the Fight Cave.
+- **On the task:** every monster of the run, healers included, counts as on task
+  (`slayer:on-task-match`, answered by the Fight Caves and the Inferno): the Slayer helmet's bonus for
+  the whole run, and each kill's hitpoints in Slayer XP without taking a kill off the task (Kills,
+  below). TzTok-Jad gives 25,250 Slayer XP and TzKal-Zuk 101,890, each with its recorded line
+  ([tzhaar-fight-cave.md](tzhaar-fight-cave.md), [inferno.md](inferno.md)). Losing the run (a death,
+  the exit or leaving it any other way) ends the task without using points, and the streak is kept.
+
 ### Superior uniques
 
 A superior rolls two unique tables, each at 1 in (200 - (Slayer level + 55)² / 125) (Wiki,
@@ -158,6 +193,10 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
 - **Counting:** a kill counts when the monster counts for the task. Konar's kills must be in her
   area, and Krystilia's in the Wilderness.
 - **XP:** a monster's hitpoints in Slayer XP.
+- **Counted as the task's by an encounter** (`slayer:on-task-match`: the Fight Caves' monsters on a
+  TzTok-Jad task, the Inferno's on a TzKal-Zuk one): the monster's hitpoints in Slayer XP, added to
+  the task's XP for its completion line, and no kill taken off the task (Wiki, Slayer task/TzHaar:
+  25,250 from Jad and 11,760 from the waves and healers; rsprox 83 and 198 give each of them XP).
 - **Morytania Diary:** a completed Morytania Diary tier gives 2.5/5/7.5/10% (easy to elite) more Slayer XP for a task kill in the Slayer Tower (a kill the Slayer Master relic counts as on task too), with the legs worn or not: the Wiki lists it as a reward of its own, apart from the legs (it says "completed" on the Slayer changes and "claiming" on the legs page; completion is used, as for the Karamja Tokkul perk). The tower is the floors (Slayer area 9's first box), the basement (`SlayerTower.plugin.js` bounds, inferred to count) and the Grotesque Guardians' roof, so Dusk's 1,350 XP is boosted too. Stacking with Mortimer's XP modifier is not on the Wiki; they multiply. `MorytaniaDiary.Slayer.js`.
 - **Keys (Wiki: Brimstone key, Larran's key):** a kill that counts for a Konar task may drop a
   brimstone key, one for a Krystilia task a Larran's key, at a chance set by the monster's combat
@@ -166,6 +205,9 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
   inside the Wilderness Slayer Cave. A superior on such a task always drops its key. The keys are
   on no monster's drop table: `NpcDrops` strips the Wiki's "Konar task bonus" rows, which dropped
   a brimstone key from every superior kill, on task or not.
+- **Duly Noted (Wiki, Slayer Rewards and Mithril dragon):** with the unlock, mithril dragons drop their
+  mithril bars noted while they count for the assignment, whether it is mithril dragons or metal
+  dragons. A bonus that only counts them as on task does not note the bars.
 
 ### Cave horrors
 
@@ -424,8 +466,8 @@ screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w
     partner task (Wiki: "stored tasks will no longer count as partner tasks when unstored").
   - **Content's choice of tasks** (`slayer:task-offer`, a league relic) is not offered to a
     partnered player, who gets the shared assignment instead (ours: the offer is one player's pick).
-  - The Wiki's "TzHaar but not TzTok-Jad or TzKal-Zuk" rule has nothing to act on here: no master
-    offers those two in tsps yet.
+  - **TzHaar but not TzTok-Jad or TzKal-Zuk** (Wiki): a TzHaar task shared with a partner gets no
+    Hot Stuff offer (the master's line offers it "as you are undertaking this task alone").
 - **State:** `PartnerStore.Slayer.js` keeps both sides in `data/saves/slayer-partners.json`
   (git-ignored, `TSPS_SLAYER_PARTNERS_FILE` for tests), keyed `profile|encoded` the way the
   grouping store keys accounts, so a dismissal by one player is the same fact for an offline

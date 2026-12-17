@@ -162,7 +162,7 @@ function newState() {
     messages: [], client: emptyClientLog(),
     animatedAt: -Infinity, consumed: null, vengeanceCastAt: -Infinity, vengeanceSpentAt: -Infinity,
     // The SDK's mirror.
-    chat: [], chatSeen: 0, chatSerial: 0, senderCalls: 0,
+    chat: [], chatSeen: 0, chatSerial: 0, senderCalls: 0, clans: {},
     // Ground-item stacks the client was sent (Frames.PlayerSdk: GROUND_ITEMS, GROUND_ITEMS_DELTA), by stack id.
     ground: new Map(),
     // The scene the client was sent (Scene.PlayerSdk: the players, NPCs, locs and boats in view, its map and its own tile).
@@ -204,6 +204,7 @@ function track(player, World) {
         const line = state.senderCalls === 0 ? Frames.decodeChat(frame) : null;
         if (line) { state.recordChatFrame?.(line); return true; }
         if (Frames.applyGround(state, frame)) return true;
+        if (Frames.applyClan(state, frame)) return true;
         // A restarted stream is decoded into a scene of its own, and the client keeps the one it had until the new one knows
         // where it stands: a client never stands nowhere (watching a bot restarts its stream; its reads come before the flush).
         const next = state.nextScene;

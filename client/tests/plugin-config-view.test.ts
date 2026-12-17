@@ -53,6 +53,16 @@ const render = (props: Record<string, unknown> = {}): string =>
     assert.ok(last >= 0 && reset > last && back > reset, "settings, Reset, Back");
 }
 
+// A custom settings view keeps the hub's switch and footer without rendering the standard rows.
+{
+    const html = render({ enabled: true, onToggle: () => {}, children: createElement("p", null, "Forecast") });
+    const body = html.slice(html.indexOf("rl-plugin-config-body"));
+    assert.match(html, /role="switch" aria-checked="true"/);
+    assert.doesNotMatch(body, /Draw distance/);
+    assert.ok(body.indexOf(">Forecast<") >= 0 && body.indexOf(">Forecast<") < body.indexOf(">Reset<")
+        && body.indexOf(">Reset<") < body.indexOf(">Back<"));
+}
+
 // --- A row is the name with its control beside it; the description is the row's tooltip.
 {
     const html = render();

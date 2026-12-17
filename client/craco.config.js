@@ -140,6 +140,10 @@ module.exports = {
                 webpackConfig.plugins = webpackConfig.plugins.filter(
                     (plugin) => plugin.constructor.name !== "ForkTsCheckerWebpackPlugin",
                 );
+            } else if (webpackConfig.mode === "production") {
+                // The full client exceeds the checker's default 2048 MiB heap in release builds.
+                const checker = webpackConfig.plugins.find((plugin) => plugin.constructor.name === "ForkTsCheckerWebpackPlugin");
+                if (checker) checker.options.typescript.memoryLimit = 3072;
             }
 
             webpackConfig.module.rules.push({

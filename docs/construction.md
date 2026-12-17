@@ -199,8 +199,11 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   bench's level. The player sits down on the bench's stool as the flatpack is finished and works
   from it (captures); moving or any other action gets them up again, and the stool is drawn
   back. Using a flatpack on a hotspot installs it in building mode.
-- **Armour repair stand:** Barrows repair at Bob's price x (1 - Smithing / 200) (Wiki), through
-  the `barrows:repair` event.
+- **Armour repair stand:** the repair menu of `EquipmentRepair` (see
+  [Barrows equipment](barrows-equipment.md#repair)) for the piece used on it, through the
+  `equipment-repair:stand` event: each item at Bob's price x (1 - Smithing / 200) (Wiki), rounded
+  up (Module:Moons item repair calculator) for each item on its own (rsprox 2600 tick 224); 25
+  Smithing experience per item repaired (rsprox 2600, 2601).
 - **Larders, shelves:** "Select an option", four at a time with More... (captures; contents
   from the Wiki). The shelves' cup is from captures (the Wiki's table leaves it out).
 - **Barrels:** a beer glass on a barrel fills it, with the barrel's pour animation.

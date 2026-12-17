@@ -17,6 +17,7 @@ The opening (Another Cook's Quest, the feast and the frozen room) was played on 
 
 ## Findings
 
+- **fixed** Freeing the Goblin generals now follows a full live recording (RFD-GoblinGenerals, 1,669 ticks). Mudknuckles's explosion plays as a scene in copies of the kitchen, the village and the burnt kitchen instead of chat boxes; `100goblin_explosion` (1868) is 2, 55 ticks in, when the cauldron goes up; the village ladder reaches the intact kitchen until then. The generals and village goblins speak their RFD lines; 1867 is 10 on the charcoal line; the slop comes in an item box (35); the ingredients keep their slots and live messages (spice kept, jug or bucket of water); knife on an orange opens the cut menu. The generals' first menu has "So how is life for the goblins?" and "What? Why?" has three answers, as recorded (ticks 549, 555, 583; osrsreboxed-db#212), and the green goblin says "Ah. That'd be Mudknuckles again then." (tick 921). Code commit c44a88d1a3.
 - **fixed** The opening against the RFD-Start capture (a full live run): the feast is now live's timed cutscene, tick for tick (camera, chat boxes, history, overheads, walks, the kick), and Continue no longer skips it. The player lands on live's tile. Aris's Talk-to is her own conversation, with no invented rescue menu. Inspect milestones are set on live's lines (Pirate Pete 1895=10 added). The Cook's time-bubble talk sets 1854 once. The quest-start message and the "Honestly, you must go…" message come where live sends them.
 - **open** Transcript (osrsreboxed-db) differences from the capture: the Cook's "Angry! It makes me angry!" answer ends the chat (its `continue` jump has no body); the ingredient line loses its line breaks; the Cook's greeting and the end of his first-time time-bubble talk differ; Aris's "Who are you?" is missing live's extra lines.
 - **fixed** The frozen-room Aris is live's multinpc 4847, showing Aris 11890 on varbit 1850 (it was the plain 11891).
@@ -28,6 +29,60 @@ The opening (Another Cook's Quest, the feast and the frozen room) was played on 
 - **fixed** The Pirate Pete subquest claimed every Murphy, so the copies on the Fishing Trawler at sea (5608-5610) lost their own dialogue and the crew could not bail out. Only the Port Khazard Murphy (5607) is claimed now; the at-sea Murphy plays his standard at-sea dialogue and his wreck action ends the voyage as sunk. [Transcript:Murphy](https://oldschool.runescape.wiki/w/Transcript:Murphy). Fixed in #3796.
 - **fixed** The opening feast and the dining dimension ([#3839](https://github.com/RSPSApp/tsps/issues/3839)): the Lumbridge kitchen door (`hundred_lumbridge_door`) now enters the same dimension as the large doors and the dimension's kitchen door (`elfdoor`) leads back to the kitchen; the feast camera frames each Wiki stage direction instead of staying on the hidden player; the frozen room shows the cache's time-bubble walls, doorway barriers (Pass-through leads out) and the rings on the Culinaromancer. No recording covers this cutscene, so the camera framing is ours.
 - **open** Parked for a rescue-wire source correction; later loaded hash differs from the reviewed one.
+
+## Freeing Skrach Uglogwee parity — 16 December 2026
+
+Played start to finish on `907ebc6610` (agent, claude-opus-5-5, slot 6, headless MCP), from the frozen Skrach to the reward scroll and Aris's count. The account had Big Chompy Bird Hunting done and the opening feast seen. Checked against the live recording RFD-SkrachUglogwee and [Freeing Skrach Uglogwee](https://oldschool.runescape.wiki/w/Recipe_for_Disaster/Freeing_Skrach_Uglogwee).
+
+| Step | 1904 after | Matches the recording |
+| --- | --- | --- |
+| Aris: "Oh Ok then, I guess I'll talk to Rantz." | 10 | yes |
+| Rantz's "Skrach...he big boss?" continued | 20 | yes, on the player's next line |
+| "Ok, I'll do it." (Rantz by the tree appears, 1905=1) | 30 | yes |
+| Tree scene ("Close!" held, fade, kick, 1906 1 then 2, "...very good...") | 40, then 50 | yes, same tick gaps |
+| Axe on the tree: "You trim the roots of the tree back." / "You hollow out a bit of the boat..." | 60 / 70 | yes, box at +4 |
+| Bow shot ("Rantz prepares to shoot the bow...", arrow, 1907=1) | 80 | yes, 80 at +10 |
+| Skewered chompy on a Karamja beach fire; commotion box and boat scene | 90, then 100 (1908=1) | yes, 90 two ticks after the cook |
+| Free ride: game message, minimap off, 11-tick ship journey, arrival game message (1909=1) | 100 | yes |
+| Rantz's balloon toad line | 110 | yes |
+| Rock pile, then bellows on a bloated toad ("You blow the bloated toad up into a balloon toad.") | 120 | yes |
+| Drop the balloon toad ("You carefully place the balloon toad bait.") | 130 | yes |
+| A jubbly arrives (hint arrow, 14192=7) | 140 | yes |
+| Kill with the ogre bow, pluck (raw jubbly, big bones, feathers) | 150 | yes |
+| Raw jubbly on Rantz's spit-roast (1770 6, 7, 0; cooked at +5) | 160 | yes, 160 at +6 |
+| Cooked jubbly on Skrach: the scroll, then "You only have 7 council members left to protect!" | 170 | yes |
+
+Also checked:
+- The paid trip from the Feldip Hills to Karamja takes two chompies. No player line is spoken, and the arrival message is "The barely sea-worthy log arrives at Karamja beach."
+- Eating the cooked jubbly asks "Are you sure you want to eat this?". No gives "You decided not to eat the jubbly bird."
+- The journal follows the recorded log, with earlier lines struck.
+- After a relog following the rescue, 1904 stays 170 and Rantz no longer stands by the tree.
+
+Ours, not the recording:
+- The scenes use a private area on the real tiles. Live builds an instance.
+- If the bait roll fails, the toad floats off.
+- The jubbly leaves after 100 ticks.
+- A burnt jubbly says "You accidentally burn the Jubbly." The recording never burns one.
+- Wool is used up 1 time in 15, as the Wiki says. The recording never used any.
+- The journal's highlighted words are plain text.
+- Where the Wiki and the recording word a line differently, the Wiki's wording is kept.
+
+Travel: `travel_to` could not route Lumbridge to the Feldip Hills or the Feldip Hills to Karamja beach (canoe and charter legs), so those legs used `::tele`. Everything else used `travel_to`.
+
+Rechecked on 17 December 2026 on `3a7a54ad90`, after merging main (#8155, #8157, #8158, #8159, #8167, #8169):
+- **Hand-in:** cooked jubbly on the frozen Skrach (12343). The scroll comes up on the same tick, as at tick 1868: jingle 152, the title, the jubbly model at zoom 400 placed at 78,128, and the 7 recorded lines. Varbit 1904 goes to 170 and 1863 to 0. The tally (1852) waits until the scroll is closed, then Aris says "...You only have 7 council members left to protect!". The recording says 2 here because that account had freed more guests.
+- **Shared code:** the scroll now uses main's shared code and main's guest varbits. Skrach adds only his `scroll` row.
+- **Eat prompt:** Eat on the cooked jubbly asks "Are you sure you want to eat this?". No gives "You decided not to eat the jubbly bird.". It now uses main's `food:confirm` event, not a `food.json` field.
+- **Old saves:** progress is stored as `skrach-progress`. A save from before this change keeps main's `skrach-stage`, whose numbers meant different steps. They are read through a table that never moves a player past a step they had reached; for example, main's 130, the rock, reads as 110.
+- **Logout:** a logout while the jubbly is on the spit gives back the raw jubbly. A logout just after the chompy is cooked still brings the boat.
+
+Known difference until the combined osrsreboxed-db PR: the Wiki's transcript names the speaker of the Inspect-again line "Skrach needs Jubbly chompy in order to be unfrozen, ..." as "Fortuneteller". The recording shows Aris (ticks 88 and 1856, head 4847), so tsps renames her when the line plays. Dumper fixes for the RFD quest line will come together in one osrsreboxed-db PR after the whole quest line is merged.
+
+Review fixes on `0e11b15c25` (17 December 2026):
+- **Old saves at 80:** main's `skrach-stage` 80, and its state bit 16, read as 100, because on main the boat had already come by then. A cooked chompy on the beach also replays the boat from 90, so a save made during the boat's lead-in is no longer stuck.
+- **Holds:** the axe's box and Bugs's last line still hold the player until they are gone, as live does (ticks 692-698). Any close now releases them. Checked in game: with "You trim the roots of the tree back." up, dropping a bucket closed the box and freed the player (12393 back to 0). The next axe use hollowed the boat (70).
+- **Brutal arrows:** brutal arrows with the comp ogre bow can now shoot the jubbly, as the Wiki's Items required says.
+- **Revision:** the recording is revision 243.1.
 
 ## Runs
 
@@ -44,6 +99,16 @@ The opening (Another Cook's Quest, the feast and the frozen room) was played on 
 - **Route:** Cook start conversation (live's choices), hand-in, kitchen door into the feast, frozen room (Aris Talk-to, Inspect the dwarf), out through the barrier, the Cook's time-bubble talk, relog.
 - **Result:** 1850 1 → 2 → 3; quest-start message on the 100-coins line; opening point awarded once. The feast ran 340 ticks with Continue ignored, Osman as spymaster, the kick slide on the captured ticks, and the landing on 1866,5348. 1892 = 10 after the dwarf inspect, 1854 = 1 after the Cook's talk. All of it held after the relog. Rechecked after switching the frozen Aris to multinpc 4847: she spawns as 4847, resolves to Aris 11890 for the player, and Talk-to and the dwarf inspect both play.
 - **Not checked:** rescues and finale; the Selim spymaster in game (covered by tests); a real client's view of the cutscene camera.
+
+### 2026-12-16 · agent · claude-opus-5-5 (Goblin generals)
+
+- **Start:** checkpoint: a stage-4 account with the opening done, placed beside the generals at goblin stage 5 (1867=5) with an account setup.
+- **Route:** generals (both branches) and a village goblin; village ladder to the intact kitchen; cook without charcoal (1867=10), then with it: the scene (15, then 1868=2 at +55 ticks, ending at 2987,9871); burnt cook recipe talk (30); bread and bucket, spice and bait, knife and orange (cut menu), dye on slices; slop hand-in (item box, 35); dropped slop re-given; ladders both ways; `travel_to` Lumbridge, large doors into the dining room, slop on General Wartface.
+- **Result:** 1867=40, 1868=2, both generals gone; relog keeps them. A logout mid-scene comes back at the burnt kitchen (2981,9875) with 15/2 and movement free. Code commit c44a88d1a3.
+- **Hand-in (shared rescue scroll):** with two rescues done, the slop on General Bentnoze opens "You have freed the Goblin Generals!" (slop at zoom 400, the six captured reward lines); QP +1 and 1,000 Cooking, Crafting and Farming XP; 1867=40 and 1859=0 at once; 1852 stays 2 until the scroll closes, then 3, and Aris says "...You only have 5 council members left to protect!", as live (ticks 1429-1439). Relog keeps them.
+- **After merging main (#8155, #8157, #8158, #8167):** the goblin row uses main's shared scroll code and main's guest-visible varbits (1859 now comes from `syncRescueQuestVarbits`); the explosion scene's exit is restored by the quest's own login handler. The hand-in was replayed: same scroll, QP +1, XP, 1867=40 and 1859=0 at once, 1852 2 → 3 on close, Aris's "5 council members" line; relog keeps them.
+- **Review 1 (tsps#8159):** the generals' menus follow the recording through osrsreboxed-db#212 (imported, this record only); the green goblin says the Mudknuckles line; charcoal given to the charred cook in the burnt kitchen (old saves) starts the scene on the kitchen's tile; `rfd-goblin-cook-scene.test.cjs` runs the real scene (1868 at t55, end tile, movement, area, exit attribute, recover). In game: an account at goblin stage 10 standing in the burnt kitchen talked to the charred cook; the scene played in the copied kitchen (on the cauldron tile after the walk), 1868 went to 2, and it ended on 2987,9871 with movement free and the exit cleared. With the #212 record imported, General Wartface's first menu was "Can I ask about what food you like? / So how is life for the goblins?", and the second option played his standard dialogue.
+- **Not checked:** journal text not compared.
 
 ### date not recorded · agent · model not recorded
 
@@ -165,3 +230,53 @@ Review 1 fixes, 17 December 2026 (agent, claude-opus-5-5, slot 8, headless MCP):
 Unit-tested only: a wrong flour answer brings back the area track (tick 1705); a quiz won after its raw ingredient was dropped enchants nothing; a new quiz starts its count from 0.
 
 Review 2 fixes, 17 December 2026: a milk retry plays Traiborn's rules again before question 1 (ticks 1537-1539, 1578-1580), checked in game. Escape on the flour item set also resets the running count, as the Wiki says ("will reset that portion of the test"); no recording closes it with a count running (unit-tested).
+
+## Freeing Pirate Pete parity — 16 December 2026
+
+Played start to finish on `e9f0cd8411` (agent, claude-opus-5-5, slot 7, headless MCP). The account had the opening feast seen, Goblin Diplomacy done and Cooking 40. It entered the dining room by the large doors. After the start, travel was by `travel_to` and the Lumbridge Home Teleport only; Cook's Assistant was added as declared setup when the castle range refused. Checked against the live recording RFD-PiratePete and [Freeing Pirate Pete](https://oldschool.runescape.wiki/w/Recipe_for_Disaster/Freeing_Pirate_Pete).
+
+| Step | 1895 after | Matches the recording |
+| --- | --- | --- |
+| Inspect Pirate Pete (Aris) | 10 | yes |
+| Cook: recipe, then cod, kelp and breadcrumbs answers (1877, 1873, 1874, 1876 set), "Thanks!" | 20 | yes |
+| Murphy's crab talk | 30 | yes |
+| Fishbowl to Murphy: gear item box | 40 | yes (item box checked after a restart) |
+| Dive: fade, boat copy at +3, two timed lines, slide at +18, sea bed at +24, weapon and shield unequipped, 1872 = 1 | 40 | yes |
+| Kelp: pick animation, "You take some Kelp." two ticks later | 40 | yes |
+| Rocks: five ground items into the pocket (1869 1 to 5), sixth refused, rocks respawn | 40 | yes |
+| Cave before Nung: "You have no idea what is in there..." | 40 | yes |
+| Nung: camera on the cave mouth for four ticks, then the talk goes on | 50 | yes |
+| Cave: in with five rocks (1871 = 1), five mudskippers, out with the kick-off three ticks later | 50 | yes |
+| Nung: hides handed over (1875 = 5), needle talk, needle and wire | 60, 70, 80 | yes |
+| Pen: the guards' three lines once (1870 = 1), then on the sea bed with both messages; a giant crab killed | 90 | yes |
+| Pen exit, kick-off, weapon and shield unequipped | 90 | yes |
+| Anchor: "You have to drop all of your rocks to surface.", boat at +4, three timed lines, dock at +26, "You return to port." at +31 | 90 | yes |
+| Grinding; combining before the Cook explains: "You do not yet know how to make fishcakes." | 90 | yes |
+| Cook with all four ingredients | 100 | yes |
+| Combine, cook on the range ("You manage to cook a fishcake.") | 100 | yes |
+| Eat a fishcake: item box, then "I think I'll leave it." keeps it; "Yes, I'm hungry!" eats ("You eat the fishcake.") | 100 | yes |
+| Inspect with a fishcake: "Stop messing about and use the fishcakes on him!" | 100 | yes |
+| Fishcake on Pete: QP +1, Cooking, Fishing, Smithing and Crafting +1,000, scroll; Aris's line and tally 1852 once it closes | 110 | yes |
+| Relog | 110 | yes |
+| A second dive, one rock, then a home teleport: "You have lost all of the rocks you had collected." | 40 | yes |
+
+Found in play and fixed: once Aris had been asked, the Cook always played the "I have all the ingredients" branch, which set the stage to 100 with no ingredients.
+
+This replaces the authored rock piles and the instant dive in "Pirate Pete diving route" above: the recording's rocks are ground items on the sea bed, and the player lands at `(2964, 9478, 1)` after the boat scene.
+
+Differences left as they are:
+- The boat copy plays the Fishing Trawler's music area, so a new account unlocks Trawler there; the recording does not show it.
+- The recording dives with a weapon only; a shield is unequipped too, as the recording does at the pen exit.
+- The journal lines for stages 30 and 40 are authored.
+
+Tests: `qh728-q094`, `quest-plugins`, `rfd-dragon-token-bank`, `quest-helper-rfd`, `quests-login-death-hooks`, `npc-dialogue-event-entrypoints`, `cooking`, `food-effects`.
+
+After main's opening, Mountain Dwarf, goblin generals, Lumbridge Guide and Evil Dave parity were merged in, Pete uses the shared rescue code from main. The frozen Aris speaks on Inspect and sets 1895 to 10 on "Ooooh yeah... I'll be right back!". The scroll shows the diving apparatus (7535) at zoom 400, as recorded. Rechecked in game on a fresh account: Inspect (10), the "-again" and "holding fishcakes" variants, the hand-in (110, QP +1, four times 1,000 XP), the scroll's title, model, zoom and position, then Aris's "7 council members left" line, tally 1852 = 1 and guest varbit 1860 = 0 after it closes, and a relog.
+
+Review 1 fixes, played in game:
+- Carried mudskipper hides go on the way up the anchor, with main's line "The mudskipper hides slip away in the water. Nung wanted them before you surfaced.". A teleport out loses them too. This is from the Wiki only: no recording surfaces with hides.
+- A quick out-and-in at the pen door no longer runs the exit's kick-off inside the pen; the weapon stays wielded.
+- A death underwater loses the pocket rocks and the sea-bed flag as a teleport does. This is inferred: no recording or Wiki page covers it.
+- Taken rocks come back after 7 ticks, as all ten of the recording's pairs show.
+
+No Pete line needs an osrsreboxed-db correction. Dumper fixes for the RFD quest line will come together in one osrsreboxed-db PR after the whole quest line is merged.

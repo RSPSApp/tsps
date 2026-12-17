@@ -82,4 +82,77 @@ function decodeChat(frame) {
   return { kind, chatType, text: line, from: from || null, channel: prefix || null, fromIndex: fromIndex === 0xffff ? -1 : fromIndex };
 }
 
-module.exports = { applyGround, decodeChat, GROUND_ITEMS, GROUND_ITEMS_DELTA, CHAT_MESSAGE };
+const CLAN_SETTINGS_FULL = 124;
+const CLAN_CHANNEL_FULL = 125;
+const CLAN_CHANNEL_DELTA = 126;
+const CLAN_SETTINGS_DELTA = 127;
+
+/** A reader over one payload, as the client reads it: big-endian, strings ended by a zero byte (latin1). */
+function reader(body) {
+  let at = 0;
+  return {
+    u8: () => body[at++],
+    i8: () => body.readInt8(at++),
+    i16: () => { const value = body.readInt16BE(at); at += 2; return value; },
+    u16: () => { const value = body.readUInt16BE(at); at += 2; return value; },
+    i32: () => { const value = body.readInt32BE(at); at += 4; return value; },
+    str: () => { const end = body.indexOf(0, at); const value = body.subarray(at, end < 0 ? body.length : end).toString("latin1"); at = end < 0 ? body.length : end + 1; return value; },
+  };
+}
+
+/**
+ * The clan frames (CLAN_SETTINGS_FULL / _DELTA, CLAN_CHANNEL_FULL / _DELTA), applied to `state.clans[clanType]` as
+ * `{ settings, channel }`: settings { name, ownerSlot, members: [{ name, rank, muted, extraInfo }], vars: { id: value } }, channel
+ * { name, users: [{ name, rank, world }] }; a full frame with no clan clears it. True when the frame was one of them.
+ */
+function applyClan(state, frame) {
+  const opcode = frame[0];
+  if (opcode < CLAN_SETTINGS_FULL || opcode > CLAN_SETTINGS_DELTA) return false;
+  const read = reader(shortPayload(frame));
+  const type = read.u8();
+  const clan = (state.clans[type] ??= { settings: null, channel: null });
+  if (opcode === CLAN_SETTINGS_FULL) {
+    if (!read.u8()) { clan.settings = null; return true; }
+    read.i32(); read.i32(); // update number, creation time
+    const name = read.str();
+    read.u8(); read.i8(); read.i8(); // guests, talk rank, kick rank
+    const ownerSlot = read.i16();
+    read.i16(); // the replacement owner
+    const members = Array.from({ length: read.u16() }, () => { const member = { name: read.str(), rank: read.i8(), muted: read.u8() === 1, extraInfo: read.i32() }; read.u16(); return member; });
+    const banned = read.u16();
+    for (let i = 0; i < banned; i++) read.str();
+    const vars = {};
+    for (let i = read.u16(); i > 0; i--) { const id = read.u16(); vars[id] = read.i32(); }
+    clan.settings = { name, ownerSlot, members, vars };
+  } else if (opcode === CLAN_CHANNEL_FULL) {
+    if (!read.u8()) { clan.channel = null; return true; }
+    read.i32(); read.i32(); // key, update number
+    const name = read.str();
+    read.u8(); read.u8();
+    const users = Array.from({ length: read.u16() }, () => ({ name: read.str(), rank: read.i8(), world: read.u16() }));
+    clan.channel = { name, users };
+  } else if (opcode === CLAN_CHANNEL_DELTA) {
+    read.i32(); read.i32();
+    for (let i = read.u16(); i > 0 && clan.channel; i--) {
+      if (read.u8() === 1) clan.channel.users.push({ name: read.str(), rank: read.i8(), world: read.u16() });
+      else clan.channel.users.splice(read.u16(), 1);
+    }
+  } else {
+    read.i32();
+    const members = clan.settings?.members ?? [];
+    for (let i = read.u16(); i > 0; i--) {
+      const kind = read.u8();
+      if (kind === 1) { const name = read.str(); read.u16(); members.push({ name, rank: 0, muted: false, extraInfo: 0 }); }
+      else if (kind === 2) members.splice(read.u16(), 1);
+      else if (kind === 3) { const member = members[read.u16()]; const rank = read.i8(); if (member) member.rank = rank; }
+      else if (kind === 4) { const member = members[read.u16()]; const muted = read.u8() === 1; if (member) member.muted = muted; }
+      else if (kind === 5) {
+        const member = members[read.u16()]; const value = read.i32(); const start = read.u8(); const end = read.u8();
+        if (member) { const width = end - start + 1; const mask = (width >= 32 ? -1 : ((1 << width) - 1)) << start; member.extraInfo = (member.extraInfo & ~mask) | ((value << start) & mask); }
+      } else { const id = read.u16(); const value = read.i32(); if (clan.settings) clan.settings.vars[id] = value; }
+    }
+  }
+  return true;
+}
+
+module.exports = { applyGround, applyClan, decodeChat, GROUND_ITEMS, GROUND_ITEMS_DELTA, CHAT_MESSAGE, CLAN_SETTINGS_FULL, CLAN_CHANNEL_FULL };

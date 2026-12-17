@@ -690,11 +690,51 @@ test('Mountain Dwarf items follow RFD-MountainDwarf: golden ale, the ales, the t
   }
 });
 
-test('Goblin rescue QH milestones follow canonical dialogue and action boundaries', () => {
+test("the generals' asking-around menus follow the RFD-GoblinGenerals capture", () => {
   const h = harness();
+  const p = dialoguePlayer();
+  h.quest.setStage(p, 4);
+  completeQuest(h, p, 'goblin_diplomacy');
+  p.setAttribute('recipe-for-disaster:goblin-stage', 5);
+  const talk = h.npcInteraction.find(([name, actions]) => name === 'General Wartface'
+    && actions?.['Talk-to']?.name === 'handleGoblinVillageTalk')?.[1]?.['Talk-to'];
+  assert.ok(talk);
+  const menus = [];
+  const pick = wanted => options => (menus.push(options), options.find(option => wanted.includes(option)));
+  runRegisteredTranscript(h, p, core.NpcIdentifiers.GENERAL_WARTFACE, talk,
+    pick(['Can I ask about what food you like?', 'Market research.']));
+  // Recording 1003228 ticks 549 and 583: both questions on the first menu; tick 555: three answers after "What? Why?".
+  assert.deepEqual(menus[0], ['Can I ask about what food you like?', 'So how is life for the goblins?']);
+  assert.deepEqual(menus[1], ["I need to save you from the Culinaromancer's spell.", 'Market research.', 'Erm... no particular reason.']);
+
+  menus.length = 0;
+  const texts = runRegisteredTranscript(h, p, core.NpcIdentifiers.GENERAL_WARTFACE, talk, pick(['So how is life for the goblins?']));
+  assert.equal(menus.length, 1, 'asked from the first menu');
+  assert.ok(texts.includes('So how is life for the goblins?'));
+  assert.ok(h.transcriptCalls.some(([, , , page, variant]) => page === 'General Wartface'
+    && variant === 'standard-dialogue-talking-to-general-bentnoze-or-general-wartface'), "it plays the general's standard dialogue (tick 583)");
+});
+
+test('Goblin rescue QH milestones follow canonical dialogue and action boundaries', () => {
+  // The explosion scene builds a copy of the kitchen and walks real mobiles; a recorder stands in for it here.
+  const cookFile = require.resolve('../plugins/quests/quests/GoblinCook.RecipeForDisaster');
+  const savedCook = require.cache[cookFile];
+  const played = new Set();
+  let explode = null;
+  require.cache[cookFile] = { id: cookFile, filename: cookFile, loaded: true,
+    exports: (_, { onCharcoal, onExplosion }) => (explode = onExplosion, {
+      play: player => { played.add(player); onCharcoal(player); },
+      playing: player => played.has(player),
+      ladder: () => false,
+      recover: () => {},
+    }) };
+  const h = harness();
+  if (savedCook) require.cache[cookFile] = savedCook; else delete require.cache[cookFile];
   try {
     const p = dialoguePlayer();
     h.quest.setStage(p, 4);
+    // Past the opening feast, so the frozen council (100*visible) is up.
+    p.setAttribute('recipe-for-disaster:feast-seen', true);
     completeQuest(h, p, 'goblin_diplomacy');
     const sync = custom(h, 'player:bootstrap-complete').find(handler => handler.name === 'syncQuestState'
       && handler.toString().includes('syncRescueQuestVarbits'));
@@ -714,25 +754,52 @@ test('Goblin rescue QH milestones follow canonical dialogue and action boundarie
 
     p.items.set(core.ItemIdentifiers.CHARCOAL, 1);
     const action = custom(h, 'npc-dialogue:action').find(handler => handler.name === 'handleAction');
-    action({ player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK, stepId: 'aDep1a', handled: false });
+    const gather = { player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK, stepId: 'fASNA-', handled: false };
+    action(gather);
+    assert.equal(gather.end, true, 'the conversation ends where live plays the explosion scene');
     assertLatestVarbit(p, 1867, 15);
-    assertLatestVarbit(p, 1868, 1);
+    assertLatestVarbit(p, 1868, 0, 'the explosion varbit waits for the cauldron to go up');
+    assert.equal(p.items.get(core.ItemIdentifiers.CHARCOAL) ?? 0, 0);
+    assert.ok(played.has(p), 'the explosion scene starts');
+    explode(p);
+    assertLatestVarbit(p, 1868, 2, 'the cauldron goes up 55 ticks into the scene (tick 919)');
+    played.delete(p);
+    sync({ player: p });
+    assertLatestVarbit(p, 1868, 2, 'a relog after the scene has started comes back after the explosion');
 
     runRegisteredTranscript(h, p, core.NpcIdentifiers.GOBLIN_COOK_3, goblinCook, 'I need your help...');
     assertLatestVarbit(p, 1867, 30);
     sync({ player: p });
     assertLatestVarbit(p, 1867, 30, 'the accepted recipe milestone replays after bootstrap');
+    assertLatestVarbit(p, 1859, 1, 'the generals stay frozen at the table until the hand-in');
 
     p.items.set(core.ItemIdentifiers.DYED_ORANGE, 1);
     p.items.set(core.ItemIdentifiers.SOGGY_BREAD, 1);
     p.items.set(core.ItemIdentifiers.SPICY_MAGGOTS, 1);
-    action({ player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK_3, stepId: 'n9iLpk', handled: false });
+    const box = { player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK_3, stepId: 'PfpaeX', kind: 'message', handled: false };
+    action(box);
     assertLatestVarbit(p, 1867, 35);
+    assert.deepEqual(box.box?.items, [core.ItemIdentifiers.SLOP_OF_COMPROMISE], 'the slop is shown in an item box');
     p.items.set(core.ItemIdentifiers.SLOP_OF_COMPROMISE, 1);
+    const finishes = [];
+    runtime.startTranscript = (...args) => { finishes.push(args[4]); return true; };
     const handIn = h.itemOnNpc.find(handler => handler.name === 'rescueByItem');
     handIn({ player: p, npcId: core.NpcIdentifiers.GENERAL_WARTFACE_5,
       itemId: core.ItemIdentifiers.SLOP_OF_COMPROMISE, handled: false });
     assertLatestVarbit(p, 1867, 40);
+    assertLatestVarbit(p, 1859, 0, 'the frozen generals go with the hand-in');
+    // RFD-GoblinGenerals ticks 1431-1439: the scroll first; the tally and Aris's count once it is closed.
+    const scroll = (153 << 16);
+    assert.ok(p.log.some(([method, id]) => method === 'sendInterface' && id === 153), 'the completion scroll opens');
+    assert.ok(p.log.some(([method, text, uid]) => method === 'sendString' && text === 'You have freed the Goblin Generals!' && uid === (scroll | 4)));
+    assert.ok(p.log.some(([method, uid, item, zoom]) => method === 'sendItemOnInterfaces' && uid === (scroll | 5)
+      && item === core.ItemIdentifiers.SLOP_OF_COMPROMISE && zoom === 400), 'the slop at its recorded zoom');
+    assert.deepEqual(finishes, [], 'Aris waits for the scroll');
+    sync({ player: p });
+    assertLatestVarbit(p, 1852, 0, 'the tally holds the new rescue while the scroll is open');
+    custom(h, 'interface:closed').forEach(handler => handler({ player: p, interfaceId: 153 }));
+    assertLatestVarbit(p, 1852, 1, 'the tally counts the generals once the scroll is closed');
+    assert.deepEqual(finishes, ['finishing-up-freeing-the-goblin-generals']);
     sync({ player: p });
     assertLatestVarbit(p, 1867, 40);
   } finally {
@@ -898,52 +965,40 @@ test('Pirate Pete QH stages and verified underwater varbits follow the rescue ro
     assertLatestVarbit(p, 1895, 0);
     assertLatestVarbit(p, 1875, 0);
 
-    const choice = custom(h, 'npc-dialogue:choice').find(handler => handler.name === 'handlePirateChoice');
-    choice({ player: p, npcId: core.NpcIdentifiers.MURPHY, option: 'Talk about Recipe for Disaster.' });
-    assertLatestVarbit(p, 1895, 10);
-    custom(h, 'npc-dialogue:line').find(handler => handler.name === 'handlePirateMilestoneLine')({
-      player: p, npcId: core.NpcIdentifiers.MURPHY,
-      text: "In the meantime I'll wait, and if you want me to take you diving I'll be ready.",
-    });
+    // RFD-PiratePete: each stage moves when its line is continued (the line's `after`), not when it is built.
+    const line = (npcId, text) => {
+      const event = { player: p, npcId, text };
+      for (const handler of custom(h, 'npc-dialogue:line')) handler(event);
+      assertLatestVarbit(p, 1895, Number(p.getAttribute('recipe-for-disaster:pirate-stage')) || 0);
+      event.after?.();
+    };
+    line(core.NpcIdentifiers.COOK, 'Apparently you need Ground Cod, Ground Kelp, Ground Giant Crab Meat and Breadcrumbs.');
     assertLatestVarbit(p, 1895, 20);
+    line(core.NpcIdentifiers.COOK, 'Well, if you use a pestle and mortar on a raw cod that will grind it up nicely.');
+    assertLatestVarbit(p, 1877, 1);
+    line(core.NpcIdentifiers.MURPHY, 'Well, I guess some people will do anything for a bit of fresh seafood.');
+    assertLatestVarbit(p, 1895, 30);
 
     p.items.set(core.ItemIdentifiers.EMPTY_FISHBOWL, 1);
     const action = custom(h, 'npc-dialogue:action').find(handler => handler.name === 'handleAction');
     action({ player: p, npcId: core.NpcIdentifiers.MURPHY, pages: [{ page: 'Recipe for Disaster/Freeing Pirate Pete' }],
       stepId: 'FY6rCP', handled: false });
-    assertLatestVarbit(p, 1895, 30);
-
-    p.equipment.set(core.Equipment.HEAD_SLOT, core.ItemIdentifiers.FISHBOWL_HELMET);
-    p.equipment.set(core.Equipment.CAPE_SLOT, core.ItemIdentifiers.DIVING_APPARATUS);
-    action({ player: p, npcId: core.NpcIdentifiers.MURPHY, stepId: 'azBBMr', handled: false });
     assertLatestVarbit(p, 1895, 40);
-    assertLatestVarbit(p, 1872, 1);
-    assertLatestVarbit(p, 1871, 1);
 
-    const rocks = h.objectInteraction.find(([handler]) => handler.name === 'handlePirateObjects')?.[0];
-    assert.ok(rocks);
-    const rockEvent = { player: p, objectId: core.ObjectIdentifiers.PILE_OF_ROCK_5, clickType: 1,
-      definition: { getActions: () => ['Take'] }, handled: false };
-    rocks(rockEvent);
-    assert.equal(rockEvent.handled, true, `rock action route at ${p.getLocation().getX()},${p.getLocation().getY()},${p.getLocation().getZ()}`);
-    assertLatestVarbit(p, 1895, 50, `rock pickup advances stage; messages=${p.messages.join('|')} items=${JSON.stringify([...p.items])}`);
-    assertLatestVarbit(p, 1869, 1);
-
+    line(core.NpcIdentifiers.NUNG, 'You do dis, den maybe Nung let you swaps da big crunchy claws.');
+    assertLatestVarbit(p, 1895, 50);
     p.items.set(core.ItemIdentifiers.MUDSKIPPER_HIDE, 5);
-    const nung = h.itemOnNpc.find(handler => handler.name === 'handleNungItem');
-    for (let i = 0; i < 5; i++) nung({ player: p, npcId: core.NpcIdentifiers.NUNG,
-      itemId: core.ItemIdentifiers.MUDSKIPPER_HIDE, handled: false });
+    line(core.NpcIdentifiers.NUNG, 'Silly round head fishy done good!  Gimme!');
     assertLatestVarbit(p, 1895, 60);
     assertLatestVarbit(p, 1875, 5);
-    custom(h, 'npc-dialogue:line').find(handler => handler.name === 'handlePirateNungMilestoneLine')({
-      player: p, npcId: core.NpcIdentifiers.NUNG,
-      text: "You's gotta go up to da topsies, and your gotta get a needly-thing and some wirey stuff.",
-    });
+    assert.equal(p.items.get(core.ItemIdentifiers.MUDSKIPPER_HIDE), 0, 'every hide goes at once');
+    line(core.NpcIdentifiers.NUNG, 'Yeah, sounds it.');
     assertLatestVarbit(p, 1895, 70);
     p.items.set(core.ItemIdentifiers.NEEDLE, 1);
     p.items.set(core.ItemIdentifiers.BRONZE_WIRE, 3);
-    nung({ player: p, npcId: core.NpcIdentifiers.NUNG, itemId: core.ItemIdentifiers.NEEDLE, handled: false });
+    line(core.NpcIdentifiers.NUNG, 'Nung thinks this is a useful fishy he finds. Gimme!');
     assertLatestVarbit(p, 1895, 80);
+    assert.equal(p.items.get(core.ItemIdentifiers.BRONZE_WIRE), 0);
     sync({ player: p });
     assertLatestVarbit(p, 1895, 80, 'intermediate progress and auxiliary facts replay at login');
   } finally {
@@ -973,36 +1028,48 @@ test('Skrach QH milestones require the imported accepted Rantz choices and repla
       'Recipe for Disaster/Freeing Skrach Uglogwee', 'starting-off-inspecting-skrach-uglogwee',
       ['Yes, I\'m sure I can get some Jubbly Chompy.', 'Oh Ok then, I guess I\'ll talk to Rantz.']);
     assertLatestVarbit(p, 1904, 10, 'the accepted Aris branch advances to the first Rantz step');
-    assertLatestVarbit(p, 1905, 1, 'Rantz becomes a helper target after the accepted Aris clue');
+    assertLatestVarbit(p, 1905, 0, 'Rantz by the tree only shows once he is helped (capture: 1905 with 30)');
     sync({ player: p });
     assertLatestVarbit(p, 1904, 10, 'the accepted step persists across login replay');
 
-    runImportedVariant(h, p, core.NpcIdentifiers.RANTZ,
+    runImportedVariant(h, p, 1470,
       'Recipe for Disaster/Freeing Skrach Uglogwee', 'ranting-with-rantz-talking-to-rantz',
-      ['I\'m trying to free Skrach, can you help?', 'Ok, I\'ll do it.']);
-    assertLatestVarbit(p, 1904, 20, 'Rantz acceptance is a distinct milestone');
-    assertLatestVarbit(p, 1908, 1, 'the Ogre boat becomes visible after Rantz accepts the route');
-    const action = custom(h, 'npc-dialogue:action').find(handler => handler.name === 'handleAction');
-    action({ player: p, npcId: core.NpcIdentifiers.RANTZ, stepId: 'AKuMx3', handled: false });
-    assertLatestVarbit(p, 1906, 1, 'the imported tree-push action replays');
-    action({ player: p, npcId: core.NpcIdentifiers.RANTZ, stepId: 'rPhLu8', handled: false });
-    assertLatestVarbit(p, 1907, 1, 'the imported arrow action replays');
-    runImportedVariant(h, p, core.NpcIdentifiers.RANTZ,
+      ['I\'m trying to free Skrach, can you help?', 'No way am I doing that!']);
+    assertLatestVarbit(p, 1904, 20, 'Rantz explaining Skrach is its own step (capture tick 547)');
+    runImportedVariant(h, p, 1470,
       'Recipe for Disaster/Freeing Skrach Uglogwee', 'ranting-with-rantz-talking-to-rantz-after-refusing-to-help-him',
       ['Actually, I don\'t need to talk to you...sorry.']);
     assertLatestVarbit(p, 1904, 20, 'closing the follow-up dialogue does not erase or advance a milestone');
+    runImportedVariant(h, p, 1470,
+      'Recipe for Disaster/Freeing Skrach Uglogwee', 'ranting-with-rantz-talking-to-rantz',
+      ['I\'m trying to free Skrach, can you help?', 'Ok, I\'ll do it.']);
+    assertLatestVarbit(p, 1904, 30, 'Rantz acceptance is 30 (capture tick 582)');
+    assertLatestVarbit(p, 1905, 1, 'Rantz by the tree shows from 30');
+    assertLatestVarbit(p, 1908, 0, 'the boat only comes with the chompy (capture: 1908 with 100)');
 
-    const line = custom(h, 'npc-dialogue:line').find(handler => handler.name === 'handleSkrachMilestoneLine');
-    line({ player: p, npcId: core.NpcIdentifiers.RANTZ,
-      text: "You's creatures says what Rantz need for da going over da big water to da over'der place." });
-    assertLatestVarbit(p, 1904, 30);
-    line({ player: p, npcId: core.NpcIdentifiers.RANTZ,
-      text: "Is what me's says...you's creature no helpsies...just says Rantz saysies back!" });
-    assertLatestVarbit(p, 1904, 40);
-    const choice = custom(h, 'npc-dialogue:choice').find(handler => handler.name === 'handleSkrachChoice');
-    choice({ player: p, npcId: core.NpcIdentifiers.OGRE_BOAT,
-      option: "Yes please, I'll get a lift back with you." });
-    assertLatestVarbit(p, 1909, 1, 'the accepted boat ride records the cache free-ride flag');
+    // The rest of varp 684 follows the progress (capture ticks 663-1073).
+    for (const [progress, expected] of [[50, { 1906: 2, 1907: 0, 1908: 0 }], [60, { 1906: 3 }], [70, { 1906: 4 }],
+      [80, { 1906: 4, 1907: 1 }], [90, { 1906: 5, 1908: 0 }], [100, { 1906: 5, 1907: 1, 1908: 1 }]]) {
+      p.attrs.set('recipe-for-disaster:skrach-progress', progress);
+      sync({ player: p });
+      for (const [varbit, value] of Object.entries(expected)) assertLatestVarbit(p, Number(varbit), value, `${varbit} at ${progress}`);
+    }
+    const line = custom(h, 'npc-dialogue:line').find(handler => handler.name === 'dialogueLine');
+    const toadLine = { player: p, npcId: 6259, text: "Ok then you's creature...you's use da big blowers on da fatsie toady." };
+    line(toadLine);
+    assertLatestVarbit(p, 1904, 100, 'not as the chain is built');
+    toadLine.before();
+    assertLatestVarbit(p, 1904, 110, 'Rantz explaining the balloon toad is 110 (capture tick 1306)');
+
+    // The free ride: the flag once the boat lands at the Feldip Hills (capture tick 1073).
+    h.api.onCustomEvent('ferries:travel', (request) => { request.handled = true; });
+    const action = custom(h, 'npc-dialogue:action').find(handler => handler.name === 'dialogueAction');
+    const ride = { player: p, npcId: core.NpcIdentifiers.OGRE_BOAT, stepId: 'tOD_lg', handled: false };
+    action(ride);
+    assert.equal(ride.handled, true);
+    assert.ok(p.messages.includes('You accept a free ride from Fycie and Bugs on the makeshift boat.'));
+    custom(h, 'ferries:arrived').forEach((handler) => handler({ player: p, route: 'ogre-boat-feldip' }));
+    assertLatestVarbit(p, 1909, 1, 'the free ride records the cache free-ride flag');
   } finally {
     h.restoreTranscripts();
   }
@@ -1191,7 +1258,7 @@ test('RFD Rantz yields to Big Chompy until the Skrach prerequisite is complete',
     const p = makePlayer();
     h.quest.setStage(p, 4);
     const rantz = h.npcInteraction.find(([name, actions]) => name === 'Rantz'
-      && actions?.['Talk-to']?.name === 'handleRantzTalk')?.[1]?.['Talk-to'];
+      && actions?.['Talk-to']?.name === 'rantzTalk')?.[1]?.['Talk-to'];
     assert.ok(rantz);
     const event = { player: p, npcId: core.NpcIdentifiers.RANTZ, clickType: 1,
       definition: { getActions: () => ['Talk-to'] }, handled: false };
@@ -1204,6 +1271,10 @@ test('RFD Rantz yields to Big Chompy until the Skrach prerequisite is complete',
       'the generic Big Chompy Rantz variant remains selectable');
 
     completeQuest(h, p, 'big_chompy_bird_hunting');
+    const early = { player: p, npcId: core.NpcIdentifiers.RANTZ, clickType: 1,
+      definition: { getActions: () => ['Talk-to'] }, handled: false };
+    assert.equal(rantz(early), false, 'before Aris sends the player (1904 10), Rantz stays with Big Chompy');
+    p.attrs.set('recipe-for-disaster:skrach-progress', 10);
     const rfd = { player: p, npcId: core.NpcIdentifiers.RANTZ, clickType: 1,
       definition: { getActions: () => ['Talk-to'] }, handled: false };
     assert.equal(rantz(rfd), true, 'RFD claims Rantz in its canonical rescue window');
@@ -1397,8 +1468,9 @@ test('real imported Murphy run grants gear from FY6rCP and leaves the no-fishbow
     h.quest.setStage(p, 4);
     p.attrs.set('recipe-for-disaster:pirate-state', 1);
     p.items.set(core.ItemIdentifiers.EMPTY_FISHBOWL, 1);
-    runRegisteredTranscript(h, p, core.NpcIdentifiers.MURPHY, murphy, choice);
-    assert.ok(p.messages.some(text => text.includes('Murphy attaches some tubes')), JSON.stringify(p.messages));
+    // RFD-PiratePete: an item box with the helmet, not a chat message.
+    const gearTexts = runRegisteredTranscript(h, p, core.NpcIdentifiers.MURPHY, murphy, choice);
+    assert.ok(gearTexts.some(text => text.includes('Murphy attaches some tubes')), JSON.stringify(gearTexts));
     assert.equal(p.items.get(core.ItemIdentifiers.EMPTY_FISHBOWL) ?? 0, 0);
     assert.equal(p.items.get(core.ItemIdentifiers.DIVING_APPARATUS), 1);
     assert.equal(p.items.get(core.ItemIdentifiers.FISHBOWL_HELMET), 1);
@@ -1508,9 +1580,10 @@ test('goblin slop can be recovered after the first one is lost', () => {
       'an empty inventory naturally selects the lost-slop branch');
     assert.deepEqual(h.variants.find(handler => handler.name === 'selectVariant')({ player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK,
       pages }), { page, variant });
-    const receive = { player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK, stepId: 'jKFpD-', handled: false };
+    const receive = { player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK, stepId: 'oV__ZZ', kind: 'message', handled: false };
     custom(h, 'npc-dialogue:action').forEach(handler => handler(receive));
     assert.equal(receive.handled, true);
+    assert.deepEqual(receive.box?.items, [core.ItemIdentifiers.SLOP_OF_COMPROMISE], 'the new slop is shown in an item box');
     assert.equal(p.items.get(core.ItemIdentifiers.SLOP_OF_COMPROMISE), 1);
     assert.equal(Number(p.attrs.get('recipe-for-disaster:goblin-state')) & 4, 4);
     assert.equal(answer({ player: p, npcId: core.NpcIdentifiers.GOBLIN_COOK, text: still, pages }), true);
@@ -2032,6 +2105,7 @@ test('Rantz ownership: OSF stages win, including after Skrach starts, and RFD re
       'RFD resumes after OSF advances');
 
     p.attrs.delete('recipe-for-disaster:skrach-state');
+    p.attrs.set('recipe-for-disaster:skrach-progress', 10);
     osf.setStage(p, osf.completionValue);
     h.transcriptCalls.length = 0;
     assert.equal(PluginManager.emitNpcInteraction(event()), true);
@@ -2108,9 +2182,15 @@ test('with Pirate Pete inspected, the first talk after the feast is still the Co
       ['Protecting the Pirate', 'More...']);
     assert.ok(first.includes('With the foods, and that big portal thingy, and everything!'), JSON.stringify(first.slice(0, 8)));
     assert.equal(p.getAttribute('recipe-for-disaster:timebubble-exposition'), true);
+    // RFD-PiratePete ticks 129 and 1776: later talks are the pirate page's recipe talk until all four
+    // ingredients are carried, then "I have all the ingredients for fishcakes!".
     assert.deepEqual(select({ player: p, npcId: core.NpcIdentifiers.COOK, pages }),
-      { page: 'Recipe for Disaster/Freeing Pirate Pete', variant: 'finishing-up-talking-to-the-cook' },
-      'later talks keep the pirate page\'s recap');
+      { page: 'Recipe for Disaster/Freeing Pirate Pete', variant: 'starting-out-talking-to-the-cook' },
+      'later talks keep the pirate page');
+    for (const id of [core.ItemIdentifiers.GROUND_COD, core.ItemIdentifiers.GROUND_KELP,
+      core.ItemIdentifiers.GROUND_GIANT_CRAB_MEAT, core.ItemIdentifiers.BREADCRUMBS]) p.items.set(id, 1);
+    assert.deepEqual(select({ player: p, npcId: core.NpcIdentifiers.COOK, pages }),
+      { page: 'Recipe for Disaster/Freeing Pirate Pete', variant: 'finishing-up-talking-to-the-cook' });
   } finally {
     h.restoreTranscripts();
   }

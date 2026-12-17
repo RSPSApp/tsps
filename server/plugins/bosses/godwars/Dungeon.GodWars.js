@@ -19,7 +19,15 @@ const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 
 const TROLL_STRONGHOLD_STAGE_ATTRIBUTE = "quest.troll_stronghold.stage";
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
-const BOULDER_PASSED_TILE = [2898, 3718, 0];
+/**
+ * The boulder (loc 26415, "Move", 60 Strength: Wiki, Boulder (God Wars Dungeon)) is 4x3 at 2898-2901,
+ * 3716-3718 and blocks the whole pass (the cache's collision), so it is passed from either side: from
+ * the south (y 3715 and below) to 2898,3719, the first open tile north of it, and back to 2898,3715.
+ * It used to land on 2898,3718, inside the boulder, and step to whichever open tile was nearest, which
+ * could be the side the player came from. No capture moves it (rsprox.net 801, 1461, 3279 only click
+ * it and take the crack), so no animation is played.
+ */
+const BOULDER = { minY: 3716, maxY: 3718, north: [2898, 3719, 0], south: [2898, 3715, 0] };
 const FADE_OVERLAY = 174;
 const FADE_MESSAGE_UID = (FADE_OVERLAY << 16) | 4;
 const FADE_SCRIPT = 948;
@@ -137,17 +145,14 @@ function trollStrongholdStage(player) {
 function moveBoulder({ player }) {
   const { Skill } = Common.core;
   const skills = player.getSkillManager();
-  const result = Rules.canMoveBoulder(
-    trollStrongholdStage(player),
-    skills.getCurrentLevel(Skill.STRENGTH),
-    skills.getCurrentLevel(Skill.AGILITY)
-  );
+  const result = Rules.canMoveBoulder(trollStrongholdStage(player), skills.getCurrentLevel(Skill.STRENGTH));
   if (!result.ok) {
     player.sendMessage(result.reason);
     return true;
   }
   player.sendMessage("You roll the boulder aside and slip past.");
-  player.smartMove(Common.toLocation(BOULDER_PASSED_TILE), 2);
+  const goingNorth = player.getLocation().getY() < BOULDER.minY;
+  player.moveTo(Common.toLocation(goingNorth ? BOULDER.north : BOULDER.south));
   return true;
 }
 
@@ -334,4 +339,4 @@ function attachDungeon(api) {
   api.registerCommand("essence", essenceCommand, Common.core.PlayerRights.ADMINISTRATOR, "Set God Wars essence: ::essence [amount] [god]");
 }
 
-module.exports = { attachDungeon, openOverlay, closeOverlay, inGodWars, chamberOccupants, resetChamber };
+module.exports = { attachDungeon, openOverlay, closeOverlay, inGodWars, chamberOccupants, resetChamber, _test: { moveBoulder, BOULDER } };

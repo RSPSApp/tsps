@@ -1408,6 +1408,9 @@ Tier 1 counts once the character chose its first relic.
 - **Combat XP** (Raging Echoes tier 3 x2; Demonic Pacts tier 3 x1.5): Attack, Strength, Defence,
   Ranged, Magic, Hitpoints and Prayer gains multiplied on top of the league rate (multiplicative, as the Wiki says; Slayer is not
   listed and not included).
+- **Tormented synapse** (Raging Echoes, always): Inspect offers the emberlight, scorching bow and purging staff and
+  converts at once, with no notes, levels or materials (Wiki: the Leagues V FAQ, "Tormented Synapse has had its
+  inspect option adjusted"; what it waives is ours): `tormented-synapse:instant`.
 - **Zulrah** (Raging Echoes and Demonic Pacts, always): no damage cap, so hits are not reduced to 45-50
   ([Wiki](https://oldschool.runescape.wiki/w/Demonic_Pacts_League#Boss_and_drop_changes),
   [Raging Echoes](https://oldschool.runescape.wiki/w/Raging_Echoes_League)): `zulrah:damage-cap`.

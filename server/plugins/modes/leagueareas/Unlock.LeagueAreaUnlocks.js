@@ -66,7 +66,13 @@ function completeAreaContent(player, type, areaId) {
   const diaries = listOf(player, DIARIES_ATTRIBUTE);
   if (rules?.diaryTasks?.[areaId] && !diaries.includes(areaId)) {
     player.setAttribute(DIARIES_ATTRIBUTE, [...diaries, areaId]);
-    for (const [diary, , task] of rules.diaryTasks[areaId]) Common.api.emitCustomEvent("diary:task", { player, diary, task });
+    // Only tasks not already done: a character whose diary tasks were given under `league:area-content` (Demonic Pacts)
+    // must not re-fire `diary:task`, which resets other diaries' multi-step progress (the Fremennik kings and tiara).
+    for (const [diary, , task] of rules.diaryTasks[areaId]) {
+      const query = { player, diary, task, done: false };
+      Common.api.emitCustomEvent("diary:has-task", query);
+      if (!query.done) Common.api.emitCustomEvent("diary:task", { player, diary, task });
+    }
   }
   const given = contentGiven(player);
   if (given.includes(areaId)) return;

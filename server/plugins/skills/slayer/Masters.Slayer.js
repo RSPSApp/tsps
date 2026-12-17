@@ -332,8 +332,18 @@ function playSteps(player, master, npc, npcId, build) {
 function assignmentTalk(player, master) {
   const task = Tasks.current(player);
   if (task) return master.replacesTasks === true;
-  return master.wilderness === true && State.varbit(player, "slayer_wilderness_tasks_completed") === 0
+  return master.wilderness === true && neverHadWildernessTask(player)
     && !waitingElsewhere(player, master) && Tasks.meetsMaster(player, master);
+}
+
+/**
+ * "If the player has not received a Wilderness assignment before" (Transcript:Krystilia): her first task sets
+ * wilderness_master_warning (Tasks.setTask), so skipping one at Turael no longer brings the warning back (#8215).
+ * A Wilderness streak also counts, for accounts from before that varbit was set.
+ */
+function neverHadWildernessTask(player) {
+  return State.varbit(player, "wilderness_master_warning") === 0
+    && State.varbit(player, "slayer_wilderness_tasks_completed") === 0;
 }
 
 /** Plays that branch of the master's transcript, without the player asking. */
@@ -415,7 +425,7 @@ const CONDITIONS = [
   [/^If the player already has an assignment from Krystilia:/, ({ task, master }) => task != null && task.masterId === master.id],
   [/^If the player already has an assignment from another slayer master:/, ({ task, master }) => task != null && task.masterId !== master.id],
   [/^If the player has not received a Wilderness assignment before and does not have a current assignment:/,
-    ({ player, task }) => task == null && State.varbit(player, "slayer_wilderness_tasks_completed") === 0],
+    ({ player, task }) => task == null && neverHadWildernessTask(player)],
   // Mortimer: his introduction, the modifier of the task just picked, his task count.
   [/^If this is the first time talking to Mortimer:/, ({ player }) => State.varbit(player, "mortimer_introduction") === 0],
   [/^If the player has talked to Mortimer before:/, ({ player }) => State.varbit(player, "mortimer_introduction") === 1],
@@ -688,7 +698,7 @@ function choice(event) {
 function talkToAssignment(event, master) {
   const { player } = event;
   if (Tasks.current(player)) return false;
-  if (master.wilderness === true && State.varbit(player, "slayer_wilderness_tasks_completed") === 0) return false;
+  if (master.wilderness === true && neverHadWildernessTask(player)) return false;
   const steps = [
     { player: ASSIGNMENT_OPTION },
     { type: "action", action: "slayer_assignment", target: master.names[0], text: praises(master) ? PRAISE : "" },
